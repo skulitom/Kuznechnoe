@@ -1,5 +1,5 @@
 import { asset } from './assets.js'
-import { inSlices } from './frameBudget.js'
+import { inSlices, inTurns } from './frameBudget.js'
 import { raining, roofRunoff } from './conditions.js'
 import { groundRoll, quarryReport } from './quarryAudio.js'
 import { aboard } from './stationPlan.js'
@@ -1439,7 +1439,9 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
           p => (p === state ? last?.onRoof : p.roof) ? null : roomAround(p.x, p.z))
         firstSteps()
         glass = glassSounds(context)
-        inSlices(glass.ahead())
+        // There may be no idle time at all between picking up a bottle
+        // and throwing it. Give input a turn between short sound batches.
+        inTurns(glass.ahead(), undefined, 1)
       } catch {
         return
       }
