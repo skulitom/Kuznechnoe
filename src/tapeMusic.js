@@ -1,7 +1,7 @@
 import { flatStep } from './flatPlan.js'
 import { toolOf } from './fitPlan.js'
 import { flatRoom } from './stairPlan.js'
-import { deckId, deskTop, home } from './tapePlan.js'
+import { deckId, deskTop, home, side } from './tapePlan.js'
 import { bandpass, dice, tau } from './synth.js'
 
 // Short pieces for the cassettes, written for this walk and played note by note: a guitar, an
@@ -161,6 +161,15 @@ export function deckHeard({ x, z, stairStep }, deck, room = () => null, y = deck
   return { level, tone: 9000 * cloth / (1 + away / 16) }
 }
 export const tunes = ['guitar', 'waltz', 'dance', 'kantele', 'train', 'cat', 'moon', 'eight', 'rain']
+
+// Campfire guitar has two pieces, three times through on one side. Count on the
+// shared tape clock so a decoder's extra samples never shift a friend's next song.
+export const guitarPair = side / 3
+export function tapePosition(at, first, second) {
+  const place = at % (second ? guitarPair : first.duration)
+  if (place >= first.duration) return { buffer: second, offset: place - first.duration }
+  return { buffer: first, offset: place }
+}
 
 // A small loudspeaker in a plastic box has no depth and no sparkle. The filters run in before the
 // start, so that the end still meets the beginning.

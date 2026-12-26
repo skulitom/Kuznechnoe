@@ -156,6 +156,12 @@ clips('meal', mealRows, mouthfuls, mealStride, mealLength, .13)
 console.log(Object.keys(recorded).length * contacts, 'footsteps and splashes,', mealRows.length * mouthfuls, 'bites and sips checked')
 const doors = clips('doors', doorRows, doorTakes, doorStride, doorLength, .095, .95)
 console.log(doorRows.length * doorTakes, 'door and handling clips checked')
+const guitar = decode('embers', 1)
+assert.equal(guitar.length, Math.round(47.776 * rate))
+const rms = Math.sqrt(guitar.reduce((sum, v) => sum + v * v, 0) / guitar.length)
+assert.ok(Math.abs(rms - .115) < .01 && guitar.every(v => Math.abs(v) < .7), 'Campfire guitar level')
+assert.ok(Math.abs(guitar[0]) + Math.abs(guitar.at(-1)) < .002, 'Campfire guitar join')
+console.log('Campfire guitar, second piece', guitar.length / rate, 's, RMS', decibels(rms), 'dBFS')
 // These files have unequal rows. Check the actual playback windows, including
 // both edges of each loop, against the decoded assets that ship.
 for (const [file, rows, select] of [['cats', catRows, catTake], ['fireworks', fireworkRows, fireworkTake], ['water', waterRows, waterTake],

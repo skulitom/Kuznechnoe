@@ -11,7 +11,7 @@ import { pocket } from '../src/pocket.js'
 import { hides } from '../src/rarePlan.js'
 import { coaches, datum, deck, express, railPoint, trainBlocked } from '../src/stationPlan.js'
 import { deckId, isTape, secretTapes, tapeIds, tapeNumber } from '../src/tapeList.js'
-import { deckHeard, musicRate, musicWave, outOfHearing, tunes } from '../src/tapeMusic.js'
+import { deckHeard, guitarPair, musicRate, musicWave, outOfHearing, tapePosition, tunes } from '../src/tapeMusic.js'
 import { play as playGame } from '../src/gameMode.js'
 import { apply, beats, caseSpots, cassettes, fresh, home, playing, readDeck, readDeed, side, swapping, wind, writeDeck, writeDeed } from '../src/tapePlan.js'
 import { tapePlay } from '../src/tapePlay.js'
@@ -526,6 +526,19 @@ test('the state survives the wire, and nonsense does not', () => {
 })
 
 // ----- The music -----
+test('the two guitar pieces keep their place on the shared tape, even on a late arrival', () => {
+  const guitar = { duration: 52.224 }, embers = { duration: 47.8 }
+  for (const start of [0, 100, 200]) {
+    for (const [time, expected, offset] of [[0, guitar, 0], [52.22, guitar, 52.22], [52.23, embers, .006],
+      [72, embers, 19.776], [99.99, embers, 47.766]]) {
+      const head = tapePosition(start + time, guitar, embers)
+      assert.equal(head.buffer, expected)
+      assert.ok(near(head.offset, offset, .0001))
+    }
+  }
+  assert.deepEqual(tapePosition(72, guitar), { buffer: guitar, offset: 72 - guitar.duration })
+})
+
 test('the music is quiet, clean, in time and goes round without a click', () => {
   assert.equal(tunes.length, cassettes.length)
   assert.deepEqual(Object.keys(hidden).length, secretTapes.length)
@@ -536,6 +549,7 @@ test('the music is quiet, clean, in time and goes round without a click', () => 
     assert.equal(next.done, false, name)
     while (!next.done) next = run.next()
     const wave = next.value, seconds = wave.length / musicRate
+    if (name === 'guitar') assert.equal(seconds + 47.776, guitarPair)
     let sum = 0, peak = 0, mean = 0
     for (const v of wave) { sum += v * v; mean += v; peak = max(peak, abs(v)) }
     assert.ok(seconds > 45 && seconds < 60, name)

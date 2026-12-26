@@ -49,6 +49,7 @@ const slots = {
   meal: [mouthfuls * mealRows.length, mealStride, mealLength],
   doors: [doorTakes * doorRows.length, doorStride, doorLength],
   deck: [11, .48, .41],
+  embers: [1, 0, 47.77],
   water: [1, 0, 21.305],
   winter: [1, 0, 28.98],
   fireworks: [1, 0, 34.36],
@@ -103,6 +104,8 @@ export function walkFoley(read, random = Math.random) {
     },
     prepareFloors() { ask('floors') },
     prepareDeck() { ask('deck') },
+    prepareGuitar() { ask('embers') },
+    get embers() { return buffers.get('embers') },
     deck(kind) {
       if (!Object.hasOwn(deckRows, kind)) return
       ask('deck')

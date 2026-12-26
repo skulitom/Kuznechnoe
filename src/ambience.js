@@ -39,7 +39,7 @@ import { hums, humMap, humLoop } from './townHums.js'
 import { own as ownTapes, playing as tapeRuns } from './tapePlan.js'
 import { airRate, airWave } from './airSound.js'
 import { senders } from './fitPlan.js'
-import { deckHeard, musicRate, musicWave } from './tapeMusic.js'
+import { deckHeard, musicRate, musicWave, tapePosition, tunes } from './tapeMusic.js'
 import { runRate, waterVoices } from './tapSound.js'
 import { foldInside } from './foldRoomPlan.js'
 import { spot } from './teaPlan.js'
@@ -486,6 +486,8 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       const chain = filter.connect(gain)
       if (pan) chain.connect(pan).connect(master)
       else chain.connect(master)
+      // Start making the first tune without waiting for the second to download.
+      if (tunes[it.tape] === 'guitar') foley.prepareGuitar()
       // Played note by note the first time that somebody listens to it.
       // The hidden tunes are fetched only then.
       Promise.resolve(stage.sound('tape' + deck.tape, async () => {
@@ -499,16 +501,29 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     }
     if (tune.buffer) {
       // Start it where it has got to, and again if it has fallen out of step with the friends.
-      const long = tune.buffer.duration, off = tune.src ? ((time - tune.from - deck.at) % long + long * 1.5) % long - long / 2 : Infinity
-      if (Math.abs(off) > .6) {
-        tune.src?.stop()
+      const second = tunes[tune.tape] === 'guitar' && foley.embers
+      const { buffer, offset } = tapePosition(deck.at, tune.buffer, second)
+      const long = buffer.duration
+      const off = tune.src ? ((time - tune.from - offset) % long + long * 1.5) % long - long / 2 : Infinity
+      if (tune.src?.buffer !== buffer || Math.abs(off) > .6) {
+        // A listener can join halfway through a note, or the recording may arrive
+        // while the first piece is repeating. Ease between the two playheads.
+        if (tune.src) {
+          tune.fade.gain.setTargetAtTime(0, time, .007)
+          tune.src.stop(time + .05)
+        }
         const src = tune.src = context.createBufferSource()
-        src.buffer = tune.buffer
-        src.loop = true
-        src.connect(tune.filter)
-        src.start(0, deck.at % long)
-        tune.from = time - deck.at
+        const fade = tune.fade = context.createGain()
+        fade.gain.setValueAtTime(0, time)
+        fade.gain.linearRampToValueAtTime(1, time + .018)
+        src.buffer = buffer
+        src.loop = !second
+        src.connect(fade).connect(tune.filter)
+        src.start(time, offset)
+        tune.from = time - offset
       }
+      // Don't let the opening note repeat in the gap before the second piece.
+      if (second) tune.src.loop = false
     }
     const dx = deck.x - state.x, dz = deck.z - state.z
     tune.gain.gain.setTargetAtTime(level, time, .12)
