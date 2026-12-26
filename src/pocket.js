@@ -524,6 +524,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     assignSlot,
     get lenses() { return lenses },
     takeLens() {
+      clips.beforePickup('lens')
       lenses++
       save()
     },
@@ -678,6 +679,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
         if (meals.has(id)) return
         notes.devices.add(id)
       }
+      clips.beforePickup(id)
       meals.set(id, (meals.get(id) ?? 0) + portions)
       save()
     },

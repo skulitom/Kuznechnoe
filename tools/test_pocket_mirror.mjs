@@ -36,7 +36,7 @@ test('checking the mirror leaves the hand, grouped inventory and number assignme
   s.food = 'syroezhka'
   const keys = kinds(s, bag).map(i => i.key)
   assert.match(view(), /In hand.*Russula/)
-  assert.match(view(), /Backpack.*2 \/ 20/)
+  assert.match(view(), /Backpack.*1 \/ 20/, 'both mushrooms share one slot and the worn binoculars use none')
   assert.equal(s.food, 'syroezhka')
   assert.deepEqual(kinds(s, bag).map(i => i.key), keys)
   s.food = null

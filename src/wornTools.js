@@ -13,34 +13,51 @@ export const clips = () => ({
 export function toolClips(saved, owns, save) {
   const options = clips()
   const places = Object.keys(options)
-  const chosen = {}
+  const tools = new Set(Object.values(options).flat())
+  let chosen = {}
   for (const place of places) {
     const id = saved?.[place]
     if (id === null || (options[place].includes(id) && !Object.values(chosen).includes(id))) chosen[place] = id
   }
-  function worn() {
+  function resolve(selection, incoming = []) {
+    const available = id => owns(id) || incoming.includes(id)
     const gear = {}
-    for (const [place, id] of Object.entries(chosen)) if (id && owns(id)) gear[place] = id
+    for (const [place, id] of Object.entries(selection)) if (id && available(id)) gear[place] = id
     for (const place of places) {
-      if (Object.hasOwn(chosen, place)) continue
-      const id = options[place].find(id => owns(id) && !Object.values(gear).includes(id))
+      if (Object.hasOwn(selection, place)) continue
+      const id = options[place].find(id => available(id) && !Object.values(gear).includes(id))
       if (id) gear[place] = id
     }
     return gear
   }
-  function clip(place, id) {
+  // A new tool can use a free loop, never eject something into a full bag.
+  // Preview the same arrangement before pickup that we will save afterwards.
+  function worn(incoming = []) {
+    const current = resolve(chosen)
+    return incoming.some(id => tools.has(id)) ? resolve({ ...chosen, ...current }, incoming) : current
+  }
+  function beforePickup(id) {
+    if (!tools.has(id) || owns(id)) return
+    const next = resolve(chosen, [id])
+    for (const [place, tool] of Object.entries(resolve(chosen))) {
+      if (next[place] !== tool) chosen[place] = tool
+    }
+  }
+  function clip(place, id, accept) {
     if (!places.includes(place) || id !== null && (!options[place].includes(id) || !owns(id))) return false
-    const current = worn()
+    const current = worn(), next = { ...chosen }
     // Explicitly stowing a tool must not make it spring up on a
     // neighbouring clip. Preserve that clip, even if it is empty.
     for (const other of places) {
       if (other === place) continue
-      if (id && current[other] === id) chosen[other] = current[place] ?? null
-      else if (options[other].includes(current[place])) chosen[other] = current[other] ?? null
+      if (id && current[other] === id) next[other] = current[place] ?? null
+      else if (options[other].includes(current[place])) next[other] = current[other] ?? null
     }
-    chosen[place] = id
+    next[place] = id
+    if (accept && !accept(current, resolve(next))) return false
+    chosen = next
     save()
     return true
   }
-  return { worn, clip, saved: () => Object.keys(chosen).length ? { clips: { ...chosen } } : {} }
+  return { worn, clip, beforePickup, saved: () => Object.keys(chosen).length ? { clips: { ...chosen } } : {} }
 }

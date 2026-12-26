@@ -2250,6 +2250,7 @@ function interact(expected) {
 }
 // Tie the rope in the hand to the tree behind, take hold of one that hangs, or take it back.
 function useRope(what) {
+  if (what?.act === 'untie' && (bag.portions(ropeId) || !fits(s, bag, ropeId))) return refuse()
   const done = ropes.act(what)
   if (done === 'bare') tip('bareRope', [Rope, TreePine], tr('Верёвку привязывают к дереву у края', 'The rope is tied to a tree near the edge'))
   else if (done === 'level') tip('levelRope', [Rope, MountainSnow], tr('Верёвку спускают с края обрыва', 'The rope goes over the edge of a cliff'))

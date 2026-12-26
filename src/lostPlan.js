@@ -46,12 +46,36 @@ export const lost = [
 // all the mushrooms, all the fish, all the radio parts and all the rare rockets. The cassette player
 // has a handle, the map a clip, and cassettes hardly take any room, so they always fit. Whoever already carries more keeps it all.
 const light = id => id === 'snowball' || id === deckId || isDevice(id) || isTape(id)
-const alike = (a, b) => slotOf(a) === slotOf(b)
 export const space = bag => bag.pack ? 20 : 10
-export const kinds = (s, bag) => carried(s, bag).filter((i, n, all) => !light(i.id) && (i.count !== 0 || i.held) && n === all.findIndex(j => alike(i.id, j.id)))
+// Number keys still reach everything. A clip carries one actual item, so
+// any spare binoculars still share a place in the bag.
+function stored(items, gear) {
+  const worn = Object.values(gear), seen = new Set()
+  return items.filter(({ id, slot, count, held }) => {
+    if (light(id) || count === 0 && !held || seen.has(slot)) return false
+    if (worn.includes(id) && !(count > 1)) return false
+    seen.add(slot)
+    return true
+  })
+}
+export const kinds = (s, bag) => stored(carried(s, bag), bag.wornTools())
+
+export function changeClip(s, bag, place, id) {
+  const items = carried(s, bag)
+  return bag.clip(place, id, (before, after) =>
+    stored(items, after).length <= Math.max(space(bag), stored(items, before).length))
+}
+
 export function fits(s, bag, ...ids) {
-  const here = kinds(s, bag), fresh = ids.filter(id => !light(id) && !isRest(id) && !here.some(i => alike(i.id, id)))
-  return !fresh.length || here.length + fresh.length <= space(bag)
+  const here = new Set(kinds(s, bag).map(item => item.slot))
+  const limit = Math.max(space(bag), here.size)
+  const worn = new Set(Object.values(bag.wornTools(ids)))
+  for (const id of ids) {
+    if (light(id) || isRest(id)) continue
+    if (worn.delete(id) && !(id === 'lens' ? bag.lenses : bag.amount(id))) continue
+    here.add(slotOf(id))
+  }
+  return here.size <= limit
 }
 
 // What lies there for this player and is close and near the middle of view. What is

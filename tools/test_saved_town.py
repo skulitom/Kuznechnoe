@@ -52,7 +52,11 @@ def lying(p):
 def put_down(p, item):
     """Lay it on the ground from the inventory."""
     p.keyboard.press('i')
-    p.click(f'.slot[data-item={item}]')
+    if p.locator(f'[data-equipped={item}]').count():
+        p.click(f'[data-equipped={item}]')
+        p.click(f'[data-inspect={item}]')
+    else:
+        p.click(f'.slot[data-item={item}]')
     p.click(f'[data-put={item}]')
     p.click('#dismiss')
 

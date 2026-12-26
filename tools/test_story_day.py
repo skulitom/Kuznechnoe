@@ -7,6 +7,14 @@ from test_strand import state
 def exercise(p):
     p.wait_for_function("document.querySelector('#eyelids').style.getPropertyValue('--shut')==='0'")
     p.keyboard.press('i')
+    assert not p.locator('.slot[data-item=lens], .slot[data-item=nitka], .slot[data-item=kryuk]').count()
+    used = p.locator('.packMeter progress')
+    n = int(used.get_attribute('value'))
+    p.click('[data-wear=neck] summary')
+    p.click('[data-wear=neck] [data-clip=""]')
+    assert int(used.get_attribute('value')) == n + 1 and p.locator('.slot[data-item=lens]').count() == 1
+    p.click('[data-wear=neck] [data-clip=lens]')
+    assert int(used.get_attribute('value')) == n and not p.locator('.slot[data-item=lens]').count()
     p.click('[data-wear=watch] summary')
     p.wait_for_selector('.watchFace strong')
     before = state(p)['watch']
@@ -36,6 +44,19 @@ def exercise(p):
     assert after['phone']['pack'] and after['phone']['clips']['hip'] == 'kryuk'
     assert after['condition']['health'] == 100 and not errors, errors
     print('The watch, flashlight, swapped clips, paused inventory, storage limit and morning reset passed.')
+
+    p.wait_for_function("document.querySelector('#eyelids').style.getPropertyValue('--shut')==='0'")
+    if state(p)['seated']:
+        p.keyboard.press('e')
+        until(p, '!s.seated')
+    go(p, 438, -99, 437, -100.6, 6)
+    p.keyboard.press('i')
+    p.click('[data-equipped=lens]')
+    p.click('[data-inspect=lens]')
+    p.click('[data-put=lens]')
+    until(p, "s.phone.lenses===0")
+    assert not errors, errors
+    print('Equipped binoculars put down from their neck slot.')
 
 
 if __name__ == '__main__':

@@ -241,3 +241,27 @@
     flex-basis: 100%;
   }
 }
+.inventoryMirror [data-equipped] kbd {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #dae7eb;
+  font: 700 11px/1 'Onest Variable', sans-serif;
+}
+.inventoryMirror summary.over {
+  outline: 2px solid #ffcd79;
+}
+.wearInfo small[role=status] {
+  color: #ffbd94;
+}
+.wearInfo small[role=status]:empty {
+  display: none;
+}
+.inventoryBag .item .onWalker {
+  color: var(--highlight);
+  font-weight: 620;
+}

@@ -184,8 +184,9 @@ function wardrobe({ s, bag, slot, icon, helmet, hurt, resting }) {
     let use = ''
     if (id === 'lens') use = `<button data-use="lens" ${walking}>${s.binoculars ? tr('Опустить', 'Lower') : tr('Посмотреть', 'Look through')}</button>`
     else if (id) use = `<button data-draw="${id}" ${walking}>${s.food === id ? tr('Убрать', 'Put away') : tr('Взять в руку', 'Take in hand')}</button>`
-    return [place, shape, label, id && titleOf(id), hint,
-      use + (pick.length ? `<div class="mirrorPairs">${pick.join('')}</div>` : ''), bagArt({ id })]
+    const inspect = id ? `<button data-inspect="${id}">${tr('Об этом предмете', 'Item actions')}</button>` : ''
+    const controls = pick.length ? `<div class="mirrorPairs">${use}${inspect}${pick.join('')}</div><small role="status"></small>` : ''
+    return [place, shape, label, id && titleOf(id), hint, controls, bagArt({ id }), id]
   }
   function clothing(id, label, everyday) {
     const on = bag.layer(id), found = bag.hasLayer(id)
@@ -222,9 +223,11 @@ function wardrobe({ s, bag, slot, icon, helmet, hurt, resting }) {
   return `<div class="mirrorHeading"><b>${label}</b><time data-clock></time><span>${rows.filter(row => row[3]).length} / ${rows.length}</span></div>
     <section class="mirrorWardrobe" aria-label="${label}">
       ${equipmentPortrait({ s, bag, slot, helmet, hurt, resting, gear })}
-      ${rows.map(([id, shape, place, item, note, actions = '', picture]) =>
+      ${rows.map(([id, shape, place, item, note, actions = '', picture, tool]) =>
         `<details class="mirrorWear" name="mirror" data-wear="${id}">
-          <summary class="${item ? 'worn' : 'vacant'}" aria-label="${place} · ${item || empty}" title="${item || empty}">
+          <summary class="${item ? 'worn' : 'vacant'}" ${tool ? `data-equipped="${tool}"` : ''}
+            ${tool && bag.slotFor(tool) ? `data-key="${bag.slotFor(tool)}"` : ''} aria-label="${place} · ${item || empty}" title="${item || empty}">
+            ${tool && bag.slotFor(tool) ? `<kbd class="hotkey">${bag.slotFor(tool)}</kbd>` : ''}
             <span>${place}</span>${item ? picture || draw(id) : icon(shape, 28)}<b>${item || empty}</b>
             ${item ? icon(Check, 12) : ''}
           </summary>

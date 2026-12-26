@@ -19,11 +19,12 @@ const friend = more => ({ slot: 1, x: 0, y: 5, z: -1.4, crouch: 0, burs: 0, ...m
 
 test('pockets hold ten different things and the backpack twice that, and nobody loses anything', () => {
   const store = shelf(), bag = pocket(() => {}, () => store), s = walker(), goods = foodIds.filter(id => !isRest(id) && !single(id))
-  for (const id of goods.slice(0, 9)) bag.buyFood(id)
+  for (const id of goods.slice(0, 10)) bag.buyFood(id)
   assert.equal(kinds(s, bag).length, 10)
   assert.equal(space(bag), 10)
   assert.ok(!fits(s, bag, goods[20]) && !fits(s, bag, 'rockets', 'sparklers'), 'an eleventh thing does not fit')
-  assert.ok(fits(s, bag, goods[3]) && fits(s, bag, 'lens') && fits(s, bag, 'snowball'), 'more of the same does')
+  assert.ok(fits(s, bag, goods[3]) && fits(s, bag, 'snowball'), 'more of the same and snowballs still fit')
+  assert.ok(!fits(s, bag, 'lens'), 'the first spare pair needs a pocket')
   assert.ok(fits(s, bag, 'rest-buratino'), 'an empty bottle never gets in the way')
   bag.takePack()
   assert.equal(space(bag), 20)

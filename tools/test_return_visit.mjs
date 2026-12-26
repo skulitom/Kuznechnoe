@@ -59,7 +59,8 @@ test('opening the map does not turn indoor, injured, busy or airborne walkers in
   assert.ok(returnObstacle(s, player, 99))
   assert.ok(returnObstacle(s, player, 100, true))
   for (const change of [bedside, { stuck: 'bog' }, { stuck: 'snow' }, { swimming: true }, { wading: true }, { seat: {} },
-    { jump: .5 }, { limp: 1 }, { smart: .2 }, { arms: .9 }, { food: 'kryuk' }, { hold: 'log' }, { ride: {} },
+    { seat: { cycle: { speed: 0 } } }, { seatMotion: {} }, { ride: {} }, { jump: .5 }, { limp: 1 }, { smart: .2 },
+    { arms: .9 }, { food: 'kryuk' }, { hold: 'log' },
     { onShoulders: true }, { tied: {} }, { offer: 'belay' }, { fling: 0 }]) {
     assert.ok(returnObstacle({ ...s, ...change }, player, 100), JSON.stringify(change))
   }

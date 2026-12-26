@@ -733,7 +733,8 @@ def inventory(mobile=False):
     use('.slot[data-item=rockets]')
     shot('mobile-inventory' if mobile else 'inventory')
     if mobile:
-        assert p.locator('.slot').count() == 3
+        assert p.locator('.slot').count() == 2
+        assert p.locator('[data-wear=neck] [data-equipped=lens]').count() == 1
         use('.take')
     else:
         slot = p.locator('.slot[data-item=rockets]')
@@ -741,7 +742,7 @@ def inventory(mobile=False):
         assert slot.get_attribute('data-key') == '7'
         # A number swaps with whatever had it.
         key('1')
-        assert slot.get_attribute('data-key') == '1' and p.locator('.slot[data-item=lens]').get_attribute('data-key') == '7'
+        assert slot.get_attribute('data-key') == '1' and p.locator('[data-equipped=lens]').get_attribute('data-key') == '7'
         key('2')
         p.locator('.slot[data-item=rockets]').dblclick()
     step(300)
