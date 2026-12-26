@@ -1,8 +1,15 @@
 // The page's own side of a shared walk: src/together.js with just enough of a browser around it.
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
-import test from 'node:test'
+import nodeTest, { beforeEach } from 'node:test'
 import { internet, until, wait } from './coopNetwork.mjs'
+import { ownTime } from './ownTime.mjs'
+
+// Advance the page's animation clock together with the network and its timers.
+ownTime()
+const origin = Date.now()
+performance.now = () => Date.now() - origin
+const test = (name, run) => nodeTest(name, { timeout: 15000 }, run)
 
 registerHooks({ resolve: (name, context, next) =>
   name.endsWith('.css') ? { url: 'data:text/javascript,', shortCircuit: true } :
@@ -12,6 +19,7 @@ const pen = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addCol
 // Whatever is asked of an element, it takes without a word.
 const element = () => new Proxy({ style: { setProperty: nothing }, dataset: {}, classList: { add: nothing, remove: nothing, toggle: nothing, contains: () => false }, querySelector: element, querySelectorAll: () => [], get children() { return Array.from({ length: 9 }, element) }, getContext: () => pen, getBoundingClientRect: () => ({}) }, { get: (o, k) => k in o ? o[k] : k === 'parentNode' ? element() : typeof k === 'string' && !/^on/.test(k) ? nothing : undefined })
 const kept = new Map(), page = element(), heard = {}
+beforeEach(() => kept.clear())
 Object.assign(globalThis, {
   Path2D: class { constructor() { return pen } },
   requestAnimationFrame: run => setTimeout(run, 16),
@@ -288,7 +296,6 @@ test('everybody has the same drawings on the map: friends, whoever comes later, 
 })
 
 test('whoever leads on after the host has all the drawings, and anybody may rub out those of the one who left', async t => {
-  kept.clear()
   const host = await friend('other', {}, true), people = [host]
   const page = open(1)
   t.after(() => {
