@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { surveyCells, terrainHalf, terrainSize, tileGrid, tilesAcross } from './terrainGrid.js'
 import { indexedNormals } from './meshNormals.js'
 import { inStrips } from './stretches.js'
 import { findPond } from './forestPondPlan.js'
@@ -21,8 +22,10 @@ import {
 const mix = (a, b, t) => a + (b - a) * t
 const clamp = (t) => Math.max(0, Math.min(1, t))
 const smooth = (t) => clamp(t) ** 2 * (3 - 2 * clamp(t))
-const cell = (x) => Math.floor((x + 2800) / 4)
-const key = (x, z) => x + z * 1400
+const surveySide = surveyCells + 1
+const { n: tileCells, points: tilePoints, cell: spacing } = tileGrid(surveySide)
+const cell = (x) => Math.floor((x + terrainHalf) / spacing)
+const key = (x, z) => x + z * surveyCells
 const grid = (x, z) => key(cell(x), cell(z))
 const pool = (x, z) => Math.abs(x - 344.1) < 4.1 && z > -5 && z < 16
 // Half-width at the water line, also used for the map stroke.
@@ -94,7 +97,7 @@ function reach(line, kind, H) {
 export function channels(data, H, roads) {
   // `cut` marks the same squares as `cells`, for the many plants that ask only that. It says 2 where water runs.
   const cells = new Map(),
-    cut = new Uint8Array(1400 * 1400),
+    cut = new Uint8Array(surveyCells ** 2),
     lines = [],
     tiles = new Map()
   function register(x, z) {
@@ -102,7 +105,7 @@ export function channels(data, H, roads) {
     if (!cells.has(k)) {
       cells.set(k, [])
       cut[k] = 1
-      const tile = Math.floor(z / 100) * 14 + Math.floor(x / 100)
+      const tile = Math.floor(z / tileCells) * tilesAcross + Math.floor(x / tileCells)
       if (!tiles.has(tile)) tiles.set(tile, [])
       tiles.get(tile).push([x, z])
     }
@@ -150,12 +153,12 @@ export function channels(data, H, roads) {
       const seg = { a, b, dx, dz, len2: dx * dx + dz * dz }
       for (
         let z = Math.max(0, cell(Math.min(a.z, b.z) - r));
-        z <= Math.min(1399, cell(Math.max(a.z, b.z) + r));
+        z <= Math.min(surveyCells - 1, cell(Math.max(a.z, b.z) + r));
         z++
       )
         for (
           let x = Math.max(0, cell(Math.min(a.x, b.x) - r));
-          x <= Math.min(1399, cell(Math.max(a.x, b.x) + r));
+          x <= Math.min(surveyCells - 1, cell(Math.max(a.x, b.x) + r));
           x++
         ) {
           register(x, z).push(seg)
@@ -241,7 +244,7 @@ export function channels(data, H, roads) {
   function treeGround(x, z) {
     const raw = H(x, z)
     if (!cut[grid(x, z)]) return raw
-    const step = 4 / fine(cell(x), cell(z))
+    const step = spacing / fine(cell(x), cell(z))
     const a = Math.floor(x / step) * step,
       b = Math.floor(z / step) * step
     const u = (x - a) / step,
@@ -271,14 +274,14 @@ export function channels(data, H, roads) {
   // Subdivide only cells touching a bank, stream or drainage ditch. The border vertices lie
   // on the original terrain triangles. Both levels share the same rim.
   function carve(row, col, g, original, banks) {
-    const patch = tiles.get(row * 14 + col)
+    const patch = tiles.get(row * tilesAcross + col)
     if (!patch) {
       g.setAttribute('wet', dry)
       return original
     }
     // Each subdivided cell replaces one coarse quad. Write straight to
     // the final index buffer, including the untouched part of the tile.
-    let count = 10201, quads = 10000 - patch.length
+    let count = tilePoints, quads = tileCells ** 2 - patch.length
     for (const [x, z] of patch) {
       const n = fine(x, z)
       count += (n + 1) ** 2
@@ -295,7 +298,9 @@ export function channels(data, H, roads) {
       idx[cursor++] = a + stride
       idx[cursor++] = a + stride + 1
     }
-    for (const [i, j] of squares) if (!cells.has(key(col * 100 + i, row * 100 + j))) quad(j * 101 + i, 101)
+    const side = tileCells + 1
+    for (const [i, j] of squares)
+      if (!cells.has(key(col * tileCells + i, row * tileCells + j))) quad(j * side + i, side)
     const positions = new Float32Array(count * 3),
       uv = new Float32Array(count * 2),
       wet = new Float32Array(count)
@@ -305,24 +310,25 @@ export function channels(data, H, roads) {
     // Each fine cell has its own vertices. Write neighbouring cells
     // consecutively so a busy tile can draw just the banks in view.
     const split = banks && quads > 48000
-    const sector = ([x, z]) => Math.floor(x / 25) + Math.floor(z / 25) * 56
+    const block = tileCells / 4
+    const sector = ([x, z]) => Math.floor(x / block) + Math.floor(z / block) * (4 * tilesAcross)
     if (split) patch.sort((a, b) => sector(a) - sector(b))
-    let k = 10201, first = k, start = cursor
+    let k = tilePoints, first = k, start = cursor
     for (let c = 0; c < patch.length; c++) {
       const [cx, cz] = patch[c]
       const n = fine(cx, cz)
       for (let j = 0; j <= n; j++)
         for (let i = 0; i <= n; i++) {
-          const x = (cx + i / n) * 4 - 2800,
-            z = (cz + j / n) * 4 - 2800,
+          const x = (cx + i / n) * spacing - terrainHalf,
+            z = (cz + j / n) * spacing - terrainHalf,
             h = H(x, z)
           const s = shape(x, z, h)
           positions[3 * k] = x
           positions[3 * k + 1] = s?.y ?? h
           positions[3 * k + 2] = z
           wet[k] = s?.wet ?? 0
-          uv[k * 2] = x / 5600 + 0.5
-          uv[k * 2 + 1] = 0.5 - z / 5600
+          uv[k * 2] = x / terrainSize + 0.5
+          uv[k * 2 + 1] = 0.5 - z / terrainSize
           if (i < n && j < n) quad(k, n + 1)
           k++
         }
@@ -344,7 +350,7 @@ export function channels(data, H, roads) {
     if (split) g.setIndex(new T.BufferAttribute(idx.subarray(0, streamStart), 1))
     return g.index
   }
-  const dry = new T.BufferAttribute(new Float32Array(10201), 1), squares = inStrips(100)
+  const dry = new T.BufferAttribute(new Float32Array(tilePoints), 1), squares = inStrips(tileCells)
   function inside(x, z, margin = 0) {
     if (nearMarsh(x, z)) return marshDepth(x, z) > -1.21 - margin
     if (!cut[grid(x, z)]) return false
@@ -370,8 +376,8 @@ export function channels(data, H, roads) {
   function ridgeGrid(heights) {
     const grid = heights.slice()
     for (const patch of tiles.values()) for (const [x, z] of patch) {
-      const i = x + z * 1401
-      grid[i] = grid[i + 1] = grid[i + 1401] = grid[i + 1402] = -32768
+      const i = x + z * surveySide
+      grid[i] = grid[i + 1] = grid[i + surveySide] = grid[i + surveySide + 1] = -32768
     }
     return grid
   }

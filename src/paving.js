@@ -1,10 +1,12 @@
+import { terrainHalf, terrainSize } from './terrainGrid.js'
+
 export function sampler(d) {
   const clamp = (t, lo, hi) => Math.min(hi, Math.max(lo, t))
   const n = Math.sqrt(d.length),
-    step = 5600 / (n - 1)
+    step = terrainSize / (n - 1)
   return (x, z) => {
-    let u = clamp((x + 2800) / step, 0, n - 1.00001),
-      v = clamp((z + 2800) / step, 0, n - 1.00001)
+    let u = clamp((x + terrainHalf) / step, 0, n - 1.00001),
+      v = clamp((z + terrainHalf) / step, 0, n - 1.00001)
     const col = u | 0, row = v | 0
     const i = row * n + col
     u -= col

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { terrainHalf, tileGrid, tilesAcross } from './terrainGrid.js'
 import { pathDistance, sandDistance, sedgeDistance, stripDistance } from './ridgeClearings.js'
 import { thicketDistance } from './churchThicket.js'
 import { basinDistance, pineDistance } from './eastRidge.js'
@@ -13,13 +14,11 @@ const clamp = (x, low, high) => Math.max(low, Math.min(high, x))
 // of the lists as well (see stretches.js). The page does that later, bit by bit.
 export function groundTiles(heights, streams, infill, measuring = false) {
   const dim = Math.sqrt(heights.length),
-    cell = 5600 / (dim - 1),
-    n = (dim - 1) / 14,
-    count = (n + 1) ** 2,
+    { cell, n, points: count } = tileGrid(dim),
     whole = measuring && gridFaces(n)
   const tiles = []
-  for (let row = 0; row < 14; row++)
-    for (let col = 0; col < 14; col++) {
+  for (let row = 0; row < tilesAcross; row++)
+    for (let col = 0; col < tilesAcross; col++) {
       const g = new T.BufferGeometry()
       const positions = new Float32Array(count * 3),
         uv = new Float32Array(count * 2),
@@ -29,9 +28,9 @@ export function groundTiles(heights, streams, infill, measuring = false) {
           const x = col * n + i,
             z = row * n + j,
             q = z * dim + x
-          positions[k * 3] = x * cell - 2800
+          positions[k * 3] = x * cell - terrainHalf
           positions[k * 3 + 1] = heights[q] * 0.01
-          positions[k * 3 + 2] = z * cell - 2800
+          positions[k * 3 + 2] = z * cell - terrainHalf
           uv[k * 2] = x / (dim - 1)
           uv[k * 2 + 1] = 1 - z / (dim - 1)
           const a = (heights[q - 1] ?? 0) - (heights[q + 1] ?? 0),

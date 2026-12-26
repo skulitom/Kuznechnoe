@@ -1,7 +1,7 @@
 // Metres in the world, cells between height samples, and tiles in a row.
 // Adjacent tiles both own the samples along their shared edge.
 export const terrainSize = 5600, terrainHalf = terrainSize / 2
-export const tilesAcross = 14
+export const tilesAcross = 14, surveyCells = 1400
 
 // The survey has 1,401 samples across. Smaller grids use the same tile layout.
 export function tileGrid(dim) {
