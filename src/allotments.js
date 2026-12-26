@@ -603,8 +603,8 @@ export function allotments({
       !pathBounds.some((f) => f.contains(x, z, 0.68)) &&
       !roadLookup.blocked(x, z, null, 1)
     ) {
-      const { local: p } = frame(x, H(x, z), z, random() * PI)
-      rod(p(0, -0.11, 0), p(0.134, h * 0.441, 0.093), h * 0.0097, k < 0 ? 0x594433 : 0x746b60)
+      // The number that its trunk once took keeps the bushes around it in place.
+      random()
       plants.trees.push([x, z, h, k])
       for (let j = 0; j < 17; j++) {
         const X = x + random() * 4.2 - 2.1,

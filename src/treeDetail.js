@@ -433,8 +433,9 @@ const solidTrees = foliageGLSL => ({
       attribute vec3 surface;
       uniform vec3 season;
       varying vec3 st,lightNormal,tint;
-      varying float weight,level,bare,kind,blossom;
-      flat varying float frost;
+      varying float weight,level,bare,blossom;
+      // Whole numbers would come out a hair less between the corners, and the bark would change from point to point.
+      flat varying float frost,kind;
       varying vec3 toEye,vViewPosition;
       ${detailGLSL}
       ${foliageGLSL}
@@ -517,8 +518,9 @@ const solidTrees = foliageGLSL => ({
       uniform float overcast;
       uniform vec3 season;
       varying vec3 st,lightNormal,tint;
-      varying float weight,level,bare,kind,blossom;
-      flat varying float frost;
+      varying float weight,level,bare,blossom;
+      // Whole numbers would come out a hair less between the corners, and the bark would change from point to point.
+      flat varying float frost,kind;
       varying vec3 toEye,vViewPosition;
       ${detailGLSL}
       ${woodGLSL}

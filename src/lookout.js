@@ -186,7 +186,7 @@ export function hillGarden(H, ground, plants, roads, tree) {
   }
   // Tree cover by the turn, including the low birches and the darker
   // understorey visible behind the roadway.
-  for (const [x, z, h, k] of [
+  for (const planted of [
     [1047, -47, 7.2, 2],
     [1043, -39, 3.8, 0],
     [1044, -43, 4.6, 1],
@@ -212,7 +212,9 @@ export function hillGarden(H, ground, plants, roads, tree) {
     [1224, 19, 10.13, 1],
     [1202, 10.47, 13.2, 1],
   ]) {
-    plants.trees.push([x, z, h, k])
+    const [x, z, h] = planted
+    // Those of the verge are planted with the lane.
+    if (!vergeTrees.includes(planted)) plants.trees.push(planted)
     clump(x, z, h * 0.32, 2.92, 8)
   }
   for (const [x, z, h, r, n] of [
