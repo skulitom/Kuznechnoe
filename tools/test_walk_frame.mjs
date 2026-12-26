@@ -85,7 +85,7 @@ test('landings sound without counting a pace, and progress uses the new position
     bag: { earned: new Set(), step() { seen.push('pace') }, unlock(name) { seen.push(name) } },
     player: { stand: () => 'deck', onRoof: false, step(time, x, z, fast, footfall, duck, nearby) {
       assert.equal(nearby, others)
-      footfall(1, false)
+      footfall(1, false, .7)
       footfall(2, true)
       ;[s.x, s.z] = railPoint(20, express.w)
       return true
@@ -97,7 +97,7 @@ test('landings sound without counting a pace, and progress uses the new position
   })
   assert.equal(walk(dt, 0, -1, true, false), true)
   assert.deepEqual(seen, [
-    'pace', [1, false, 'deck', 'company', false], [2, true, 'deck', 'company', false],
+    'pace', [1, false, 'deck', 'company', false, .7], [2, true, 'deck', 'company', false, 0],
     'moved', 'lesson', 'train', 'climb', 'controls', 'swim', ['outing', dt],
   ])
 })

@@ -13,7 +13,7 @@ import { hums, humLoop, humMap } from '../src/townHums.js'
 import { splashes, stepLevel, stepSound, surfaces, takes, wetStep } from '../src/stepAudio.js'
 import { doorGain, doorKinds, doorSound } from '../src/doorAudio.js'
 import { callKinds, callSound, callWatch } from '../src/farCalls.js'
-import { contacts, contactLength, stepRows, floorRows, trackRows, stride, stormRain, mouthfuls, mealLength, mealRows, mealStride,
+import { contacts, contactLength, stepRows, floorRows, trackRows, stride, brushes, brushStride, brushLength, iceLoop, stormRain, mouthfuls, mealLength, mealRows, mealStride,
   doorRows, doorTakes, doorStride, doorLength, deckRows, deckTake, waterRows, waterTake, winterRows, winterTake } from '../src/walkFoley.js'
 import { footing } from '../src/footing.js'
 import { gust } from '../src/soundStage.js'
@@ -154,6 +154,12 @@ Object.assign(recorded, clips('tracks', trackRows, contacts, stride, contactLeng
 const { leaves: fallen } = clips('underfoot', ['leaves'], contacts, stride, contactLength, .06)
 recorded.leaves = [...fallen, ...recorded.litter]
 clips('meal', mealRows, mouthfuls, mealStride, mealLength, .13)
+clips('brush', ['leaves on sleeves'], brushes, brushStride, brushLength, .06)
+const glide = decode('glide', 1)
+const from = Math.round(iceLoop.offset * rate), to = from + Math.round(iceLoop.duration * rate)
+assert.equal(glide.length, from + to)
+assert.ok(glide.every(v => Math.abs(v) < .7) && glide.some(v => Math.abs(v) > .15), 'ice slide level')
+assert.ok(Math.abs(glide[from] - glide[to - 1]) < .08, 'ice slide seam')
 console.log(Object.keys(recorded).length * contacts, 'footsteps and splashes,', mealRows.length * mouthfuls, 'bites and sips checked')
 const doors = clips('doors', doorRows, doorTakes, doorStride, doorLength, .095, .95)
 console.log(doorRows.length * doorTakes, 'door and handling clips checked')

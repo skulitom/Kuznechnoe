@@ -88,7 +88,7 @@ export function simulation(game, page) {
     if (world?.ship.step(s, dt)) dirty = true
     if (world?.picker && world.picker.step(s, dt, friends.slot, friends.others, ambience.forage)) dirty = true
     if (game.stepWildlife(dt, time, lastFrame)) dirty = true
-    if (s.mode === 'walk') ambience.update(time * .001, game.player.onRoof, friends.others, petards.live, fireworkShow.shells)
+    if (s.mode === 'walk') ambience.update(time * .001, game.player.onRoof, friends.others, petards.live, fireworkShow.shells, game.player.iceSpeed)
     if (world?.tv.on) world.tv.update(s, !ambience.enabled, page.tapeFailed)
     return dirty
   }

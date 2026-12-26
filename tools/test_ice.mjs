@@ -81,13 +81,16 @@ test('only winter ice slides, on the water and not on a bridge over it', () => {
   w.step(2, 0, -1, false)
   w.step(.1, 0, 0, false)
   assert.ok(w.sliding && !s.onIce)
+  assert.ok(w.stand().ice && w.iceSpeed > 0, 'boots coast on the frozen stream')
   s.season = 1
+  assert.ok(!w.stand().ice && !w.iceSpeed)
   assert.equal(w.surface(0, 0), 5)
   const bridge = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, season: 3 }
   const over = walker({ buildings: [], lakes: [] }, bridge, true, () => 6, () => 6, [], undefined, stream)
   over.step(2, 0, -1, false)
   over.step(.4, 0, 0, false)
   assert.ok(!over.sliding && hypot(over.velocity().x, over.velocity().z) < .01)
+  assert.ok(!over.stand().ice && !over.iceSpeed)
 })
 
 test('feet rest while sliding: no steps, no footprints, no walking friend', t => {
@@ -147,6 +150,7 @@ test('the hockey rink and the streams of the town freeze over', () => {
   assert.ok(onRink(...rinkPoint(0, 0)) && !onRink(...rinkPoint(0, 16)) && !onRink(...rinkPoint(23, 14)))
   assert.equal(w.surface(...rinkPoint(5, 3)), iceLevel)
   assert.ok(glides(rinkPoint(0, 0)))
+  assert.ok(w.stand().ice && w.iceSpeed > 0)
   s.season = 1
   assert.ok(!glides(rinkPoint(0, 0)), 'asphalt in summer')
   s.season = 3

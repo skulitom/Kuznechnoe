@@ -4,6 +4,9 @@ export const stepRows = ['asphalt', 'gravel', 'earth', 'grass', 'litter', 'wet']
 export const floorRows = ['boards', 'tile', 'concrete', 'wood']
 export const trackRows = ['sand', 'stone', 'bog', 'ballast', 'metal', 'carriage']
 export const contacts = 6, stride = .48, contactLength = .41
+export const brushes = 5, brushStride = .56, brushLength = .49
+// Leave matching audio either side of the loop for resampling.
+export const iceLoop = { offset: .1, duration: 2.4 }
 export const mealRows = ['crunch', 'fruit', 'munch', 'berries', 'sip']
 export const mouthfuls = 3, mealStride = .80, mealLength = .74
 export const doorRows = [
@@ -46,6 +49,8 @@ const slots = {
   floors: [contacts * floorRows.length, stride, contactLength],
   tracks: [contacts * trackRows.length, stride, contactLength],
   underfoot: [contacts, stride, contactLength],
+  brush: [brushes, brushStride, brushLength],
+  glide: [1, 0, iceLoop.offset + iceLoop.duration],
   meal: [mouthfuls * mealRows.length, mealStride, mealLength],
   doors: [doorTakes * doorRows.length, doorStride, doorLength],
   deck: [11, .48, .41],
@@ -110,6 +115,16 @@ export function walkFoley(read, random = Math.random) {
       }
     },
     prepareFloors() { ask('floors') },
+    brush() {
+      ask('brush')
+      return pick('brush', 'brush', 0, brushes)
+    },
+    glide() {
+      ask('glide')
+      const buffer = buffers.get('glide')
+      if (buffer === null) return this.winter('sledIce')
+      if (buffer) return { buffer, ...iceLoop }
+    },
     prepareDeck() { ask('deck') },
     prepareMusic(recording) {
       // Each decoded mono recording costs about 9 MiB. Keep the current

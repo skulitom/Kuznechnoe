@@ -1021,7 +1021,36 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       offset: Math.floor(Math.random() * snowSlots) * snowSeconds, duration: snowSeconds,
     })
   }
-  function footfall(pace, landing, stand, share, roof = !!last?.onRoof) {
+  // Keep one sliding sound under both boots. No extra impacts or footprints.
+  let glide, nextBrush = 0
+  function syncGlide(speed) {
+    const time = context.currentTime
+    if (!active || state.season !== 3 || speed < .25 || !footsteps) {
+      if (glide) {
+        glide.gain.gain.setTargetAtTime(0, time, .022)
+        glide.src.stop(time + .12)
+        glide = null
+      }
+      return
+    }
+    if (!glide) {
+      const clip = foley.glide()
+      if (!clip) return
+      const src = context.createBufferSource(), gain = context.createGain()
+      src.buffer = clip.buffer
+      src.loop = true
+      src.loopStart = clip.offset
+      src.loopEnd = clip.offset + clip.duration
+      gain.gain.value = 0
+      src.connect(gain).connect(master)
+      src.start(time, clip.offset + Math.random() * clip.duration)
+      glide = { src, gain }
+    }
+    const fast = clamp(speed / 8)
+    glide.gain.gain.setTargetAtTime(footsteps * .095 * Math.sqrt(fast), time, .045)
+    glide.src.playbackRate.setTargetAtTime(.65 + .55 * fast, time, .06)
+  }
+  function footfall(pace, landing, stand, share, roof = !!last?.onRoof, brush = 0) {
     const audible = active && context.state === 'running'
     if (!audible && !share) return
     const inside = !roof && indoors(state.x, state.z)
@@ -1029,10 +1058,21 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     // the edge of a road or when standing on a raised object.
     let surface = state.season === 3 && !inside ? 'snow' : ground(state, roof, stand)
     if (surface === 'brook') surface = 'bog'
-    if (surface === 'snow' && state.onIce) surface = 'ice'
+    if (surface === 'snow' && (stand?.ice ?? state.onIce)) surface = 'ice'
     share?.((landing ? 'land ' : 'step ') + surface + ' ' + Math.min(8, Math.round(pace)))
     if (!audible) return
-    if (surface === 'ice' && iceStep(pace, landing, state.crouch > .3)) return
+    if (surface === 'ice') {
+      foley.glide()
+      if (iceStep(pace, landing, state.crouch > .3)) return
+    }
+    if (brush > .06 && !inside && !roof && context.currentTime >= nextBrush && footsteps) {
+      nextBrush = context.currentTime + .3
+      const side = footfalls % 2 ? .21 : -.21
+      playEffect(foley.brush(), 'foragerustle', () => forageSound(context, 'rustle'), {
+        level: footsteps * brush * (.057 + .006 * Math.min(4, pace)) * (state.crouch > .3 ? .55 : 1),
+        pan: side, to: -side, rate: .86 + .2 * Math.random(), dull: state.season === 3 ? 2700 : 7400,
+      })
+    }
     if (surface !== 'snow' && surface !== 'ice') return dryStep(surface, pace, landing, inside, state.crouch > .3)
     const track = tracks.get('snow')
     if (!track?.buffer) return
@@ -1224,8 +1264,9 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     }
   }
 
-  function update(time, onRoof = false, friends = [], crackers = [], shells = []) {
+  function update(time, onRoof = false, friends = [], crackers = [], shells = [], iceSpeed = 0) {
     if (!active) return
+    if (iceSpeed || glide) syncGlide(iceSpeed)
     // There may only be a fraction of a second between seeing a friend
     // pick up an apple and hearing the first bite. Warm it on approach.
     if (state.food || mouthful[state.finds] || friends?.some(p =>
@@ -1284,6 +1325,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     if (!wanted) {
       if (active) {
         active = false
+        syncGlide(0)
         stopThunder()
         stage.stop()
         fireworks.stop()

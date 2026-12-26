@@ -32,11 +32,11 @@ export function walkFrame({
     return changed
   }
 
-  function footfall(pace, landing) {
+  function footfall(pace, landing, brush = 0) {
     if (!landing) bag.step()
     const stand = player.stand()
     if (!player.onRoof) groundStep?.(pace, landing, stand)
-    ambience.footfall(pace, landing, stand, friends.sound, player.onRoof)
+    ambience.footfall(pace, landing, stand, friends.sound, player.onRoof, brush)
   }
 
   return (dt, x, z, fast, duck) => {

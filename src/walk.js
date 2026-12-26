@@ -2090,7 +2090,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
             icy = onIce(ground)
             feel(ground)
             landed = Math.min(0.6, -0.07 * vy) * give.sink
-            onFootfall?.(pace, true)
+            onFootfall?.(pace, true, thick)
             slip(pace, 2, low)
             const { dip: deep, bent, limp, flat } = landing(-vy, give.sink)
             rushing = false
@@ -2113,7 +2113,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           footPhase += (pace * t) / (1.1 + 0.2 * pace)
           if (footPhase >= 1) {
             footPhase -= 1
-            onFootfall?.(pace, false)
+            onFootfall?.(pace, false, thick)
             slip(pace, 1, low)
           }
         }
@@ -2278,7 +2278,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     // separate step or block. Footsteps use it to tell paving from grass.
     stand(x = s.x, z = s.z) {
       const level = baseSurface(x, z)
-      return { level, raised: level - (terrain?.(x, z) ?? level), block: landingHeight(x, z) >= level - 0.001, on: Number.isFinite(roofY) && x === s.x && z === s.z ? 'metal' : beneath?.(x, z) }
+      return { level, raised: level - (terrain?.(x, z) ?? level), block: landingHeight(x, z) >= level - 0.001,
+        ice: s.season === 3 && !Number.isFinite(roofY) && level <= iceAt(x, z) + .04,
+        on: Number.isFinite(roofY) && x === s.x && z === s.z ? 'metal' : beneath?.(x, z) }
     },
     giveWay,
     waterAt,
@@ -2286,6 +2288,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     blockedAt: (x, z, y) => obstacle(x, z, true, y),
     // Carried along by the ice, or down a wet stone, with both feet still.
     get sliding() { return sliding },
+    get iceSpeed() {
+      return sliding && icy && s.season === 3 && !s.jump && !s.seat && !s.ride && !s.hang && !s.climb ? Math.hypot(vx, vz) : 0
+    },
     // How the view tips while a sole shoots away.
     kick() {
       if (s.climb && !reduced) {

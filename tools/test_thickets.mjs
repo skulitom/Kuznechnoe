@@ -32,6 +32,17 @@ test('thick bushes slow every way of walking, and nobody gets stuck', () => {
   assert.ok(out.s.z < -11 && hypot(out.w.velocity().x, out.w.velocity().z) > 3.7, 'free again behind them')
 })
 
+test('the footfall hears only the bushes tall enough to touch the walker', () => {
+  for (const height of [.45, 2]) {
+    const { w } = cross(hedge(height), { z: 0, seconds: .1 })
+    const contacts = []
+    w.step(14, 0, -1, false, (pace, landing, brush) => contacts.push(brush))
+    assert.equal(contacts[0], 0)
+    assert.equal(contacts.at(-1), 0)
+    assert.equal(contacts.some(value => value > .7), height === 2)
+  }
+})
+
 test('low growth is stepped over, and the taller the bush the harder', () => {
   assert.equal(hold(.45), 0)
   assert.ok(hold(.8) < hold(1.1) && hold(1.1) < hold(1.5) && hold(3) < 1)

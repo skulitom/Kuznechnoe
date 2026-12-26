@@ -512,6 +512,29 @@ test('short door and water files fall back until the next sound activation', asy
   assert.ok(sounds.door('lightOn') && sounds.water('bubble'))
 })
 
+test('brush and ice contacts load independently and do not repeat with the same foot', async () => {
+  const requests = []
+  const sounds = walkFoley(async name => {
+    requests.push(name)
+    return { name, duration: name === 'brush' ? 2.8 : 2.6 }
+  }, () => 0)
+  assert.ok(!sounds.brush())
+  await Promise.resolve()
+  const offsets = new Set()
+  for (let i = 0; i < 5; i++) {
+    const clip = sounds.brush()
+    assert.ok(clip.offset + clip.duration < 2.8)
+    offsets.add(clip.offset)
+  }
+  assert.equal(offsets.size, 5)
+  assert.deepEqual(requests, ['brush'])
+  assert.ok(!sounds.glide())
+  await Promise.resolve()
+  const { offset, duration, buffer } = sounds.glide()
+  assert.ok(offset > 0 && offset + duration < buffer.duration)
+  assert.deepEqual(requests, ['brush', 'glide'])
+})
+
 test('winter only loads once on snow, varies throws and keeps runner loops away from the bangs', async () => {
   const requests = []
   const sounds = walkFoley(async name => {
