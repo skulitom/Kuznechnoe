@@ -660,6 +660,9 @@ test('the small sounds are clean and stay close to where they happen', () => {
     assert.ok(forageLevel(kind, 0) > forageLevel(kind, 3) && (kind === 'whistle' ? forageLevel(kind, 300) > .01 : forageLevel(kind, kind === 'bell' ? 200 : 40) === 0))
   }
   assert.ok(throwTime < 1)
+  // A scraped palm is local to the walker. A cow tearing grass carries farther.
+  assert.equal(forageLevel('graze', 9), 0)
+  assert.ok(forageLevel('grazing', 9) > 0)
 })
 
 test('a bur that missed can be picked up, and the ones around it stay', () => {

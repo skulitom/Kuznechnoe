@@ -576,7 +576,7 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
         sounds.push({ name: 'bell', x: c.x, y: c.y + 1, z: c.z })
       }
     }
-    if (c.pose.eat > .8 && random() < .22 * dt) sounds.push({ name: 'graze', x: c.x, y: c.y, z: c.z })
+    if (c.pose.eat > .8 && random() < .22 * dt) sounds.push({ name: 'grazing', x: c.x, y: c.y, z: c.z })
   }
   function drive(clock, dt) {
     const p = herdSpot(herdSize, clock), far = hypot(p.x - herder.x, p.z - herder.z), go = far > (herder.speed > .1 ? .3 : 1.2)

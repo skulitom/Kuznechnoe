@@ -337,12 +337,6 @@ const recipes = {
   huff: { level: 0.05, reach: 7, seconds: 0.6, paint(w, r) {
     for (const [at, level] of [[0.005, 1], [0.21, 0.6]]) puff(w, rate, r, { at, attack: 0.012, decay: 19, length: 0.2, hertz: 1900, q: 0.5, level, rough: 0.55 })
   } },
-  // Grass torn off by the mouthful.
-  graze: { level: 0.06, reach: 15, seconds: 0.55, paint(w, r) {
-    grains(w, rate, r, { at: 0.01, length: 0.15, count: 80, low: 1100, high: 4400, level: 0.45, decay: 700 })
-    puff(w, rate, r, { at: 0.02, attack: 0.06, decay: 17, length: 0.26, hertz: 1700, q: 0.5, level: 0.5, rough: 0.8 })
-    puff(w, rate, r, { at: 0.31, attack: 0.02, decay: 24, length: 0.18, hertz: 520, q: 0.7, level: 0.4, rough: 0.5 })
-  } },
   // A bell of folded sheet iron on a strap: dull, with hardly any ring.
   bell: { level: 0.055, reach: 190, seconds: 1.1, paint(w, r) {
     for (const [at, level] of [[0.004, 1], [0.24, 0.42]]) strike(w, rate, r, { at, level: level * 0.5, soft: 0.003, modes: [[612, 1, 9], [941, 0.55, 13], [1498, 0.3, 20], [2210, 0.12, 34], [318, 0.3, 18]] })
@@ -570,6 +564,12 @@ recipes.stowItem = { ...recipes.drawItem, paint(w, r) {
 } }
 recipes.dish = { ...recipes.clink, level: .055 }
 recipes.fillCup = { ...recipes.pour, seconds: .86 }
+// Grass torn off by the mouthful.
+recipes.grazing = { level: 0.06, reach: 15, seconds: 0.55, paint(w, r) {
+  grains(w, rate, r, { at: 0.01, length: 0.15, count: 80, low: 1100, high: 4400, level: 0.45, decay: 700 })
+  puff(w, rate, r, { at: 0.02, attack: 0.06, decay: 17, length: 0.26, hertz: 1700, q: 0.5, level: 0.5, rough: 0.8 })
+  puff(w, rate, r, { at: 0.31, attack: 0.02, decay: 24, length: 0.18, hertz: 520, q: 0.7, level: 0.4, rough: 0.5 })
+} }
 export const forageSounds = Object.keys(recipes)
 
 export function forageSound(context, kind) {
