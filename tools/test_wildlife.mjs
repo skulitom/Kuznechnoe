@@ -29,6 +29,17 @@ test('a redraw for a snake still advances the remaining wildlife and handles the
     'birds', 'pigeons', 'animals', 'bark', 'crumb', 100])
 })
 
+test('a neighbour going inside just after a paint still gets a final redraw', () => {
+  const { world, step } = walk(true)
+  let count = 0
+  world.residents = () => ++count === 1
+  assert.equal(step(.01, 101, 100), false)
+  assert.equal(step(.04, 141, 100), false)
+  assert.equal(step(.05, 191, 100), true)
+  assert.equal(step(.1, 291, 191), false)
+  assert.equal(count, 4)
+})
+
 test('software draws nearby cat movement immediately and still simulates quiet frames', () => {
   const { world, calls, step } = walk(true)
   for (const name of groups.slice(2)) world[name].moved = world[name].close = true

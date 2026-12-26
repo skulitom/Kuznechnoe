@@ -22,6 +22,12 @@ test('an offered wave reaches both people ahead, once, without teaching guests a
   assert.ok(!signals.notice(listener))
 })
 
+test('a high five between friends is private', () => {
+  const signals = outdoors()
+  signals.begin({ ...player, wave: { five: true } })
+  assert.equal(signals.notice(listener), undefined)
+})
+
 test('a hit beside a shoulder beats the whistle, but not a blast, and only in range', () => {
   const signals = outdoors()
   signals.whistle(player)

@@ -9,6 +9,7 @@ export function wildlife({ s, world, friends, ambience, bag, seeds, wild, player
   }
   const { cats, snakes, glowworms, crickets, insects, dragonflies, birds, animals } = world
   const none = []
+  let residentsChanged = false
   return function step(dt, time, lastFrame) {
     const { others } = friends, { software } = world, elapsed = time - lastFrame
     const petting = cats.petting, purring = cats.purring
@@ -18,7 +19,11 @@ export function wildlife({ s, world, friends, ambience, bag, seeds, wild, player
     s.petting = cats.stroked
     // Resolve nearby footfalls even on software WebGL. Save the slower
     // refresh budget for distant cats and small changes of pose.
-    let dirty = !!world.residents?.(s, dt, player, friends, bag, ambience) && elapsed > (software ? 85 : 16)
+    // Going indoors can be the last change for a while. Remember it
+    // even when this tick is too close to the previous paint.
+    if (world.residents?.(s, dt, player, friends, bag, ambience)) residentsChanged = true
+    let dirty = residentsChanged && elapsed > (software ? 85 : 16)
+    if (dirty) residentsChanged = false
     if (catsMoved && (petting || cats.closeMotion || elapsed > (software ? 85 : 28))) dirty = true
     if (cats.purring !== purring) {
       if (cats.purring) ambience.purr(cats.purring.nature)

@@ -4437,6 +4437,7 @@ async function start() {
               summits: { signed: [...bag.signed], lines: summits.count },
               cat: world.cats.status(s, player.surface),
               cats: world.cats.locations(s),
+              residents: world.residents.activities,
               snakes: world.snakes.status(s),
               insects: world.insects.status(s),
               dragonflies: world.dragonflies.status(s),
