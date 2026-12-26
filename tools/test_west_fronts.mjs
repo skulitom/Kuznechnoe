@@ -119,3 +119,38 @@ test('No. 11 has doors to the twelve balconies and a folded throw on just one up
   assert.equal(outlets.length, 2)
   for (const [, p] of outlets) assert.ok(Math.abs(p.y - at(p.x, p.z) - .21) < .001)
 })
+
+test('No. 17 keeps occupants off the stairs and fits the doors to all eighteen balcony slabs', () => {
+  const { side, boxes, rooms, prints } = facade(58881418)
+  assert.equal(rooms.length, 80)
+  for (const { u } of side.doors) {
+    assert.ok(rooms.every(([, x]) => Math.abs(x - u) > 1.5))
+    assert.equal(prints.filter(([style, x]) => style < 8 && Math.abs(x - u) < .1).length, 3)
+  }
+  const slabs = boxes.filter(([, , , w, , d]) => w > 2.8 && d === 1.164)
+  assert.equal(slabs.length, 18)
+  for (const [u, v, , , thickness] of slabs) {
+    const surface = v + thickness / 2
+    assert.ok(boxes.some(([x, y, , w, h]) =>
+      x < u && x > u - .88 && w > .6 && h > .74 && Math.abs(y - h / 2 - surface) < .003))
+  }
+})
+
+test('No. 17 drains all four cellar hoods outward and clears the ground below the six pipe bends', () => {
+  const { at, faces, rods, rooms } = facade(58881418)
+  const hoods = faces.filter(f => f.length === 4)
+  assert.equal(hoods.length, 4)
+  for (const [a, b, c, d] of hoods) {
+    const u = (a.x + d.x) / 2
+    const sill = Math.min(...rooms.filter(([, x]) => Math.abs(u - x) < .01).map(([, , y]) => y))
+    assert.ok(Number.isFinite(sill) && sill > a.y && a.y > b.y && d.y > c.y)
+    assert.ok(c.x - b.x <= 1.68 + .001 && b.z > 1 && b.z <= 1.23)
+    for (const p of [b, c]) assert.ok(p.y > at(p.x, p.z))
+  }
+  const outlets = rods.filter(([, , r]) => r === .091)
+  assert.equal(outlets.length, 6)
+  for (const [bend, end] of outlets) {
+    assert.ok(rods.some(([a, b]) => a.equals(bend) && b.y > 11))
+    assert.ok(bend.y > end.y && end.y - at(end.x, end.z) > .2)
+  }
+})

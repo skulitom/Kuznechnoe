@@ -772,15 +772,17 @@ export function westHomes(scene, assets, rod, steps) {
       return true
     }
     if (id === seventeen) {
-      const pieces = Math.ceil(L / 2.44)
+      // Use the bare concrete between the corner and the first vent,
+      // above the grass at the bottom of 186281.
+      const pieces = Math.ceil(L / 1.91)
       for (let j = 0; j < pieces; j++)
         wall(
           5,
           [
-            [427, 875],
-            [517, 876],
-            [516, 882],
-            [427, 883],
+            [606, 877],
+            [654, 875],
+            [654, 890],
+            [606, 890],
           ],
           (j * L) / pieces,
           L / pieces,
@@ -811,12 +813,15 @@ export function westHomes(scene, assets, rod, steps) {
         )
         return true
       }
+      // Four whole repeats between the centres of two red crosses.
+      // Follow the same mortar beds at each end of the perspective crop.
       const motif = [
-        [355, 262],
-        [547, 191],
-        [548, 421],
-        [356, 475],
+        [371, 240],
+        [552, 166],
+        [552, 430],
+        [371, 481],
       ]
+      box(L / 2, .552, .034, L, .045, .113, 0x6d6860)
       const count = Math.round(L / 4.25)
       for (const top of [5.146, 11.066])
         for (let j = 0; j < count; j++)
@@ -836,8 +841,11 @@ export function westHomes(scene, assets, rod, steps) {
         box(u, y + 2.492, 0.987, 3.12, 0.049, 2.48, 0x565253)
         box(u, y + 1.14, 0.057, 2.28, 2.3, 0.141, 0x464744)
         image(20, u, y, 1.73, 2.24, 0.14)
-        box(u + 0.55, y + 1.17, 0.193, 0.056, 0.37, 0.086, 0x867462)
-        box(u, y + 2.165, 0.286, 0.344, 0.104, 0.138, 0xe5ddc4)
+        doorParts(box, u, y, .14, 1.73, 2.24, 20)
+        box(u, y + 2.259, .463, .418, .056, .194, steel)
+        box(u, y + 2.201, .463, .344, .074, .138, 0xe5ddc4)
+        box(u, y + 2.447, 2.219, 3.12, .094, .037, steel)
+        shadow(u, y + 2.28, 3.02, 1.89)
         for (const dir of [-1, 1]) {
           const side = u + dir * 1.18
           box(side, y + 1.04, 0.947, 0.252, 2.54, 1.91, 0xb2a796)
@@ -894,10 +902,16 @@ export function westHomes(scene, assets, rod, steps) {
           // A narrow return and paired steel rainwater pipes break
           // the brick bands at the stair towers.
           const x = side + dir * 0.395
-          pipe(x, 0.41, x, eaves - 0.21, 0.221, 0.082, 0x88898b)
-          for (let j = 0; j < 6; j++) box(x, 1.04 + j * 1.98, 0.193, 0.196, 0.044, 0.199, 0x525453)
-          rod(local(x, 0.445, 0.221), local(x, 0.296, 0.527), 0.091, 0x76777a)
-          rod(local(x, eaves - 0.82, 0.221), local(x, eaves - 0.183, 0.518), 0.089, 0x77787a)
+          const out = at(x, .527) + .217
+          pipe(x, out + .153, x, eaves - .82, .221, .082, 0x93999d)
+          for (let j = 0; j < 6; j++) {
+            const band = 1.04 + j * 1.98
+            box(x, band, .112, .082, .053, .221, steel)
+            pipe(x, band - .024, x, band + .024, .221, .098, steel)
+          }
+          rod(local(x, out + .153, .221), local(x, out, .527), .091, 0x76777a)
+          rod(local(x, eaves - .82, .221), local(x, eaves - .235, .518), .089, 0x77787a)
+          pipe(x, eaves - .398, x, eaves - .252, .518, .154, 0x77787a)
         }
       }
       // Kitchen windows and the paired enclosed balconies between
@@ -914,13 +928,40 @@ export function westHomes(scene, assets, rod, steps) {
           const slab = 0.56 + i * 2.96,
             sill = slab + (stair ? -0.39 : 0.818)
           const width = balcony ? 1.73 : stair ? 0.85 : 1.17
-          image(((i + j) % 8) + (balcony ? 8 : 0), u, sill, width, 1.51, 0.069)
-          box(u, sill - 0.048, 0.098, width + 0.137, 0.07, 0.209, 0xbbb9b3)
+          const style = ((i + j) % 8) + (balcony ? 8 : 0)
+          if (i && balcony) balconyDoor(u, slab, width, style)
+          else {
+            const pane = stair ? image : roomImage
+            pane(style, u, sill, width, 1.51, .069)
+            box(u, sill - .048, .098, width + .137, .07, .209, 0xbbb9b3)
+          }
+          box(u, sill + 1.547, .052, width + .191, .089, .115, 0xa39d91)
           shadow(u, sill, width + 0.26, 0.246)
+          if (!i && [1, 9, 17].includes(j)) {
+            box(u, .294, .052, .532, .348, .057, 0x43484b)
+            for (let n = 0; n < 5; n++) box(u, .163 + n * .063, .095, .502, .028, .086, 0x859199)
+            box(u, .295, .132, .021, .338, .029, steel)
+          }
           if (!i && [4, 5, 12, 13].includes(j)) {
-            box(u, 0.785, 0.614, 1.7, 0.13, 1.25, 0x5b4e46)
-            for (const k of [-1, 1]) box(u + k * 0.735, 0.14, 0.65, 0.128, 1.19, 1.15, 0xa9a190)
-            box(u, 0.42, 0.12, 1.46, 0.53, 0.084, 0x3b3838)
+            // Two pairs of cellar wells. Keep the drips inside the mapped
+            // 1.68 by 1.23 m footprint and the high side below the sill.
+            const front = .677, high = 1.107
+            for (const k of [-1, 1]) {
+              const x = u + k * .724
+              const foot = Math.min(at(x, 0), at(x, 1.14)) - .125
+              box(x, (foot + front) / 2, .57, .174, front - foot, 1.14, 0xa9a190)
+              for (const edge of [x - .087, x + .087])
+                solid.face([local(edge, front, 0), local(edge, front, 1.14), local(edge, high, 0)],
+                  0xa9a190, null, [0, 1, 2])
+            }
+            box(u, .484, .12, 1.293, .923, .084, 0x3b3838)
+            solid.face([local(u - .84, high, 0), local(u - .84, front, 1.2),
+              local(u + .84, front, 1.2), local(u + .84, high, 0)], 0x544b45)
+            for (let k = -3; k <= 3; k++) {
+              const x = u + k * .272
+              rod(local(x, high, 0), local(x, front, 1.2), .017, 0x776456)
+            }
+            box(u, front - .042, 1.197, 1.68, .098, .058, 0x58483f)
           }
           if (!balcony || !i) continue
           const closed = j === 0 ? i === 2 : !((i === 2 && j === 7) || (j === 14 && i === 3))
@@ -931,6 +972,8 @@ export function westHomes(scene, assets, rod, steps) {
             box(u, slab + 0.53, 1.081, 2.751, 0.96, 0.067, rail)
             for (let m = 1; m < 9; m++) box(u, slab + 0.052 + m * 0.105, 1.121, 2.758, 0.018, 0.018, 0x817b72)
             image(16 + ((i + j) % 4), u, slab + 1, 2.76, 1.818, 1.097, 0xe4e4de)
+            box(u, slab + 1.002, 1.105, 2.792, .051, .133, 0xe3e0d5)
+            box(u, slab + 2.784, 1.112, 2.792, .068, .078, 0xc5c2b8)
             box(u, slab + 2.864, 0.54, 2.842, 0.112, 1.23, 0x898785)
             for (const k of [-1, 1]) {
               box(u + k * 1.35, slab + 0.53, 0.528, 0.079, 0.967, 1.068, rail)
@@ -975,11 +1018,13 @@ export function westHomes(scene, assets, rod, steps) {
                 5,
               )
           } else {
-            box(u, slab + 1.068, 1.078, 2.76, 0.041, 0.052, steel)
+            const paint = i === 1 ? 0x42695e : 0x71564a
+            box(u, slab + 1.068, 1.078, 2.76, .041, .052, paint)
             box(u, slab + 0.453, 1.066, 2.67, 0.779, 0.053, 0xa49f94)
             for (let m = -8; m <= 8; m++) box(u + m * 0.164, slab + 0.945, 1.058, 0.02, 0.253, 0.022, steel)
             for (const k of [-1, 1]) {
-              box(u + k * 1.343, slab + 1.067, 0.543, 0.035, 0.046, 1.087, steel)
+              box(u + k * 1.343, slab + 1.067, .543, .035, .046, 1.087, paint)
+              box(u + k * 1.343, slab + .554, 1.076, .046, 1.056, .049, paint)
               for (let m = 0; m <= 6; m++)
                 box(u + k * 1.342, slab + 0.55, 0.122 + m * 0.158, 0.022, 0.99, 0.028, steel)
             }
@@ -999,12 +1044,17 @@ export function westHomes(scene, assets, rod, steps) {
             )
             if (i === 1)
               for (const d of [-0.94, 0.74]) {
-                box(u + d, slab + 0.995, 0.992, 0.583, 0.18, 0.263, 0x654c3c)
+                for (const k of [-1, 1]) {
+                  const x = u + d + k * .211
+                  box(x, slab + .889, .923, .032, .036, .352, paint)
+                  box(x, slab + .975, 1.036, .032, .188, .034, paint)
+                }
+                box(u + d, slab + .995, .862, .583, .18, .263, 0x654c3c)
                 for (let k = -3; k <= 3; k++)
                   box(
                     u + d + k * 0.085,
                     slab + 1.09 + (k % 3) * 0.037,
-                    1.046,
+                    .916,
                     0.105,
                     0.166,
                     0.19,
