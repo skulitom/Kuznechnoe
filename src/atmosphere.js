@@ -44,7 +44,6 @@ export function atmosphere(profiles, still = false) {
     // The shadow sheet is painted only on the first evening.
     profiles: { value: null, paint: profiles },
     windowTime: { value: -1, still },
-    windowFrost: { value: 0 },
     stormTime: { value: -1 },
     lightning: { value: new T.Vector4(0, 0, 0, 0) },
     // Drawing buffer centre (pixels), inverse focal length (1/pixel), enabled.
@@ -147,7 +146,6 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   // The same limit as in the shader of the surfaces.
   const lampsOn = uniforms.air.value.y > .1
   uniforms.windowTime.value = lampsOn ? (uniforms.windowTime.still ? 0 : time) : -1
-  uniforms.windowFrost.value = !rain && (state.season === 3 || snow) ? night ? 1 : timeOfDay === 'morning' ? .72 : 0 : 0
   if (lampsOn) {
     uniforms.streetMap.value = uniforms.streetMap.sheet
     uniforms.profiles.value ??= uniforms.profiles.paint?.()
@@ -425,12 +423,6 @@ export function outdoorMaterials(uniforms, misty = true) {
                 }
               ` : ''}
               gl_FragColor.rgb += (air.y < 0. ? vec3(1.,.5,.16) : warmth) * lit * glass * pane * (.23 + diffuseColor.g * 1.69);
-              ${occupied ? `
-                if (vIce > 0. && glass > 0. && vViewPosition.z < 60.) {
-                  float ice = rime(paneAt, vRoom.z, vViewPosition.z) * glass * pane * (1. - smoothstep(30., 60., vViewPosition.z));
-                  gl_FragColor.rgb = mix(gl_FragColor.rgb, daylight * vec3(.61,.77,.84) + .23 * lit * warmth, ice);
-                }
-              ` : ''}
             ` : ''}
             if(air.x > 0.) {
               float depthInAir = air.x / max(gl_FragCoord.w,.00001);

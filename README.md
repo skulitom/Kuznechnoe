@@ -194,7 +194,7 @@ Feed a street cat twice near the same spot at the same time of day. On another w
 
 Walk the same line across [the meadow](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=daytime&sky=clear#walk=61.11915902,29.85072184,0,24,64) several times to wear a path. The town saves the worn grass, loose snow, discarded objects and branches shaken down by blasts. Boot and paw prints survive a reload for as long as the tracks last. Fresh snow builds up over the older ground cover, buries tracks and slowly thaws.
 
-Watch for windblown scraps of paper [on Molodyozhnaya](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=daytime&sky=clear#walk=61.12465054,29.87793561,21,25,60). After a shower, stand by an entrance and listen to the last drops coming off the canopy. On winter nights, look for frost around the edges of apartment windows. The next morning, look up at the [roof vents on Novostroyek](https://skulitom.github.io/Kuznechnoe/?lang=en&season=winter&time=morning&sky=clear#walk=61.12227475,29.88215601,112,-40,58) for drifting vapour.
+Watch for windblown scraps of paper [on Molodyozhnaya](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=daytime&sky=clear#walk=61.12465054,29.87793561,21,25,60). After a shower, stand by an entrance and listen to the last drops coming off the canopy. On winter nights, watch the lamplight change behind the curtains. The next morning, look up at the [roof vents on Novostroyek](https://skulitom.github.io/Kuznechnoe/?lang=en&season=winter&time=morning&sky=clear#walk=61.12227475,29.88215601,112,-40,58) for drifting vapour.
 
 ### Quarry blasts
 
