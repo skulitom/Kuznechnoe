@@ -33,20 +33,23 @@ export function lastPlace(browser = window) {
 // a refresh, which may be the town of a walk with friends. The player's own town is there for every
 // later visit too.
 export function townBook(browser = window) {
-  let known
+  let known, saved = true
   return {
     last: (back = returned(browser)) => back && read(townKey, browser) || read(homeKey, browser, 'localStorage') || {},
     // How the town is as this page begins. As long as nothing changes here, another tab may have
     // something newer to say.
     begin(own) { known = JSON.stringify(own) },
-    keep(town, own = town) {
+    keep(town, own = town, force = false) {
       keep(townKey, town, browser)
       const text = JSON.stringify(own)
-      if (text === known) return
-      known = text
-      try {
-        browser.localStorage.setItem(ownKey(homeKey), text)
-      } catch { /* Storage may be blocked or full. */ }
+      if (force || !saved || text !== known) {
+        known = text
+        try {
+          browser.localStorage.setItem(ownKey(homeKey), text)
+          saved = true
+        } catch { saved = false }
+      }
+      return saved
     },
   }
 }
@@ -59,7 +62,7 @@ export function lastGroup(browser = window, back = returned(browser)) {
   const group = read(groupKey, browser)
   keepGroup(null, browser)
   if (!back || !group) return null
-  const { code, host, slot, me, faces, term, at, sky } = group
+  const { code, host, slot, me, faces, term, at, sky, waiting } = group
   if (typeof code !== 'string' || !invitation(code) || typeof host !== 'boolean' || !Number.isInteger(slot) || !/^[a-f0-9]{32}$/.test(me)) return null
-  return { code, host, slot, me, ...(readFaces(faces) && { faces }), ...(readTerm(term) && { term }), at: readPosition(JSON.stringify(at)), sky: readConditionsMessage(JSON.stringify(sky) ?? '', true) }
+  return { code, host, slot, me, ...([2, 3, 4].includes(waiting) && { waiting }), ...(readFaces(faces) && { faces }), ...(readTerm(term) && { term }), at: readPosition(JSON.stringify(at)), sky: readConditionsMessage(JSON.stringify(sky) ?? '', true) }
 }

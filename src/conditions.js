@@ -24,16 +24,18 @@ export const periods = ['morning', 'daytime', 'evening', 'night']
 export const events = ['none', 'new-year']
 const seasonIds = seasons.map(name => name.toLowerCase())
 
+export const storyStart = Object.freeze({ season: 'summer', weather: 'clear', timeOfDay: 'morning', event: 'none' })
+
 // A link overrides only the choices it specifies. Saved values and URL
 // parameters are both untrusted, including on older standalone builds.
-export function readConditions(params, saved = {}) {
+export function readConditions(params, saved = {}, initial = {}) {
   const pick = (choices, requested, previous, fallback) =>
     choices.includes(requested) ? requested : choices.includes(previous) ? previous : fallback
   return {
-    season: seasonIds.indexOf(pick(seasonIds, params.get('season'), saved.season, 'summer')),
-    weather: pick(skies, params.get('sky') || params.get('weather'), saved.weather, 'clear'),
-    timeOfDay: pick(periods, params.get('time'), saved.timeOfDay, 'daytime'),
-    event: pick(events, params.get('event'), saved.event, 'none'),
+    season: seasonIds.indexOf(pick(seasonIds, params.get('season'), saved.season, initial.season ?? 'summer')),
+    weather: pick(skies, params.get('sky') || params.get('weather'), saved.weather, initial.weather ?? 'clear'),
+    timeOfDay: pick(periods, params.get('time'), saved.timeOfDay, initial.timeOfDay ?? 'daytime'),
+    event: pick(events, params.get('event'), saved.event, initial.event ?? 'none'),
   }
 }
 
@@ -64,12 +66,10 @@ export function readPreference(key, browser = window) {
 export function loadPreferences(browser = window) {
   const read = key => readPreference(key, browser)
   const saved = Object.fromEntries(Object.keys(fields).map(key => [key, read(key)]))
-  // The story begins in the morning.
-  if (story() && !periods.includes(saved.timeOfDay)) saved.timeOfDay = 'morning'
   // Invitations get the host's sky over the walk connection.
   const params = new URLSearchParams(story() ? '' : browser.location.search)
   return {
-    ...readConditions(params, saved),
+    ...readConditions(params, saved, story() ? storyStart : undefined),
     labels: read('labels') !== 'false',
   }
 }

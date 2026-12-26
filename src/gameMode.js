@@ -6,7 +6,20 @@ const chosen = 'kuznechnoe.game'
 export let game = 'explore'
 export const story = () => game === 'tuesday'
 // For tests, which have no address.
-export const play = next => { game = next }
+export let crew = ''
+const validCrew = id => typeof id === 'string' && /^[0-9a-f]{12}$/.test(id)
+export const play = (next, id) => {
+  game = next
+  crew = story() && validCrew(id) ? id : ''
+}
+
+// A group save has its own town and a separate bag on each computer.
+// This identifier lasts across invitations. It is never the network key.
+export function crewAt({ search, hash = '' }) {
+  if (hash.startsWith('#together=')) return /^#together=K2-[a-f0-9]{32}-[a-f0-9]{32}~([a-f0-9]{12})$/.exec(hash)?.[1] ?? ''
+  const id = new URLSearchParams(search).get('crew')
+  return validCrew(id) ? id : ''
+}
 
 // An invitation says itself which game it leads to: K1 to the one, K2 to the other.
 export const codeMark = () => 'K' + (games.indexOf(game) + 1) + '-'
@@ -26,11 +39,15 @@ export function gameLink(next, hash = '', from = location.href) {
   const url = new URL(from), english = url.searchParams.get('lang') === 'en'
   url.search = new URLSearchParams({ ...(english && { lang: 'en' }), ...(next !== 'explore' && { game: next }) })
   url.hash = hash
+  // A pasted invite can change saves without changing games. Make that a
+  // navigation too, so that the old town and bag cannot follow the guest.
+  const id = crewAt(url)
+  if (next === 'tuesday' && id) url.searchParams.set('crew', id)
   return url.href
 }
 
 // What belongs to one game is kept under a name of its own. The older names are those of `explore`.
-export const ownName = name => story() ? 'tuesday.' + name : name
+export const ownName = name => !story() ? name : crew ? 'tuesday.crew.' + crew + '.' + name : 'tuesday.' + name
 export const ownKey = name => 'kuznechnoe.' + ownName(name)
 
 function lastGame() {
@@ -48,10 +65,12 @@ export function enterGame(next, hash) {
 }
 // `location` is missing when this runs outside a browser.
 if (globalThis.location?.href) {
-  game = gameAt(location, lastGame())
+  play(gameAt(location, lastGame()), crewAt(location))
   try {
     const url = new URL(location.href), now = url.searchParams.get('game')
-    if (now !== (story() ? game : null)) {
+    if (now !== (story() ? game : null) || (url.searchParams.get('crew') ?? '') !== crew) {
+      if (crew) url.searchParams.set('crew', crew)
+      else url.searchParams.delete('crew')
       if (story()) url.searchParams.set('game', game)
       else url.searchParams.delete('game')
       history.replaceState(history.state, '', url)

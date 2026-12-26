@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict'
+import test, { afterEach } from 'node:test'
+import { loadPreferences, savePreference } from '../src/conditions.js'
+import { discoveryLog, hosted, openCrew, readInvite, recordCrew, takeStart } from '../src/crewSave.js'
+import { crewAt, gameAt, gameLink, ownKey, play } from '../src/gameMode.js'
+import { inviteText } from '../src/walkParty.js'
+
+afterEach(() => play('explore'))
+const site = 'https://example.test/Kuznechnoe/?lang=en&season=winter&time=night'
+const one = '0123456789ab', two = 'fedcba987654'
+const code = 'K2-' + 'a'.repeat(32) + '-' + 'b'.repeat(32)
+function shelf(kept = {}) {
+  return { getItem: k => kept[k] ?? null, setItem(k, v) { kept[k] = String(v) }, removeItem(k) { delete kept[k] } }
+}
+function visitor() {
+  const location = new URL(site)
+  location.assign = url => { location.href = url }
+  return { location, localStorage: shelf(), sessionStorage: shelf() }
+}
+
+test('a fresh group starts on the same morning for everyone, leaving earlier walks as they were', () => {
+  const b = visitor(), morning = { season: 1, weather: 'clear', timeOfDay: 'morning', event: 'none', labels: true }
+  play('tuesday')
+  assert.deepEqual(loadPreferences(b), morning)
+  savePreference('timeOfDay', 'evening', b)
+  play('tuesday', one)
+  assert.equal(ownKey('pocket.v1'), 'kuznechnoe.tuesday.crew.' + one + '.pocket.v1')
+  assert.deepEqual(loadPreferences(b), morning)
+  for (const [k, v] of Object.entries({ season: 3, weather: 'snow', timeOfDay: 'night', event: 'new-year' })) savePreference(k, v, b)
+  play('tuesday', two)
+  assert.deepEqual(loadPreferences(b), morning)
+  play('tuesday', one)
+  assert.deepEqual(loadPreferences(b), { season: 3, weather: 'snow', timeOfDay: 'night', event: 'new-year', labels: true })
+  play('tuesday')
+  assert.equal(loadPreferences(b).timeOfDay, 'evening')
+  play('explore', one)
+  assert.equal(ownKey('pocket.v1'), 'kuznechnoe.pocket.v1')
+  assert.equal(loadPreferences(b).timeOfDay, 'night')
+})
+
+test('a fresh invite selects its own save even when the recipient has another one open', () => {
+  const ticket = code + '~' + two, link = inviteText(site, ticket)
+  const url = new URL(link)
+  for (const from of ['https://example.test/?game=tuesday', 'file:///game.html?game=tuesday']) {
+    const pasted = new URL(gameLink('tuesday', url.hash, from))
+    assert.equal(pasted.searchParams.get('crew'), two)
+    assert.equal(pasted.hash, url.hash)
+  }
+  url.searchParams.set('crew', one)
+  assert.equal(gameAt(url), 'tuesday')
+  assert.equal(crewAt(url), two)
+  assert.deepEqual(readInvite(' ' + ticket + '\n'), readInvite(link))
+  assert.deepEqual(readInvite(link), { ...readInvite(code), ticket, crew: two })
+  for (const old of [code, code.replace('K2', 'K1')]) {
+    assert.equal(readInvite(old).crew, '')
+    assert.equal(crewAt({ search: '?crew=' + one, hash: '#together=' + old }), '')
+  }
+  for (const bad of [code + '~abc', ticket + '~' + one, ticket.replace('K2', 'K1')]) assert.equal(readInvite(bad), null)
+})
+
+test('only a local choice can start hosting, once and for the matching save', () => {
+  const b = visitor()
+  for (const host of [true, false]) {
+    openCrew(one, host, b)
+    assert.equal(b.location.search, '?lang=en&game=tuesday&crew=' + one)
+    play(gameAt(b.location), crewAt(b.location))
+    assert.equal(takeStart(b), host ? 'host' : 'solo')
+    assert.equal(takeStart(b), false)
+  }
+  openCrew(two, true, b)
+  assert.equal(takeStart(b), false)
+  openCrew(one, true, b)
+  b.location.hash = 'together=' + code
+  assert.equal(takeStart(b), false)
+  b.location.hash = ''
+  assert.equal(takeStart(b), false)
+})
+
+test('damaged entries are ignored and returning to a save moves it to the front just once', () => {
+  const b = visitor(), key = 'kuznechnoe.tuesday.groups.v1'
+  b.localStorage.setItem(key, '{')
+  assert.deepEqual(hosted(b), [])
+  b.localStorage.setItem(key, JSON.stringify([null, { id: '../', bits: 1, at: 8 }, { id: one, bits: -1, at: 8 }, { id: one, bits: 2, at: 0 }]))
+  assert.deepEqual(hosted(b), [])
+  assert.equal(recordCrew(1, true, b), false)
+  for (const [id, bits] of [[one, 1], [two, 4], [one, 3]]) {
+    play('tuesday', id)
+    assert.equal(recordCrew(bits, id === one, b), true)
+  }
+  assert.deepEqual(hosted(b).map(r => [r.id, r.bits, r.together]), [[one, 3, true], [two, 4, false]])
+})
+
+test('discoveries merge once per save, ignoring unknown bits and malformed records', () => {
+  const b = visitor(), mask = 0x80000003
+  play('tuesday', one)
+  b.localStorage.setItem(ownKey('discoveries.v1'), '4')
+  const log = discoveryLog(mask, b)
+  assert.equal(log.bits, 0)
+  for (const n of [false, '1', 1.5, 4, -1, 0x100000001]) assert.equal(log.add(n), false)
+  assert.ok(log.add(3) && log.add(0x80000000))
+  assert.equal(log.add(1), false)
+  assert.equal(discoveryLog(mask, b).bits, mask)
+  play('tuesday', two)
+  assert.equal(discoveryLog(mask, b).bits, 0)
+})
+
+test('blocked storage keeps discoveries in memory and opens the group without auto-hosting', () => {
+  const b = visitor(), blocked = () => { throw new Error('blocked') }
+  for (const key of ['sessionStorage', 'localStorage']) Object.defineProperty(b, key, { get: blocked })
+  openCrew(one, true, b)
+  play(gameAt(b.location), crewAt(b.location))
+  assert.equal(crewAt(b.location), one)
+  assert.equal(takeStart(b), false)
+  assert.equal(recordCrew(1, true, b), false)
+  assert.deepEqual(hosted(b), [])
+  const log = discoveryLog(3, b)
+  assert.ok(log.add(1))
+  assert.equal(log.bits, 1)
+  assert.equal(log.saved, false)
+  assert.equal(loadPreferences(b).timeOfDay, 'morning')
+})

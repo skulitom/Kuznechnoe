@@ -1,0 +1,79 @@
+import { crew, crewAt, gameLink, ownKey } from './gameMode.js'
+import { invitation } from './walkParty.js'
+
+const index = 'kuznechnoe.tuesday.groups.v1'
+const start = 'kuznechnoe.tuesday.start'
+const valid = id => typeof id === 'string' && /^[0-9a-f]{12}$/.test(id)
+
+export function readInvite(text) {
+  const ticket = text.trim().split('#together=').at(-1)
+  const id = crewAt({ hash: '#together=' + ticket })
+  const pass = invitation(id ? ticket.split('~')[0] : ticket)
+  return pass && { ...pass, crew: id, ticket }
+}
+
+export function hosted(browser = window) {
+  try {
+    const list = JSON.parse(browser.localStorage.getItem(index))
+    return Array.isArray(list) ? list.filter(row => valid(row?.id) && Number.isSafeInteger(row.at) &&
+      row.at > 0 && row.at < 8640000000000000 && Number.isInteger(row.bits) && row.bits >= 0 && row.bits <= 0xffffffff) : []
+  } catch { return [] }
+}
+export function recordCrew(bits, together, browser = window) {
+  if (!crew) return false
+  const row = { id: crew, bits, together: !!together, at: Date.now() }
+  try {
+    browser.localStorage.setItem(index, JSON.stringify([row, ...hosted(browser).filter(r => r.id !== crew)]))
+    return true
+  } catch { return false }
+}
+
+// Change the storage prefix before constructing any part of the town. Only
+// a local button press can automatically host a walk after navigation.
+export function openCrew(id, together = false, browser = window) {
+  id ??= Array.from(crypto.getRandomValues(new Uint8Array(6)), n => n.toString(16).padStart(2, '0')).join('')
+  const url = new URL(gameLink('tuesday', '', browser.location.href))
+  if (id) {
+    if (!valid(id)) return
+    url.searchParams.set('crew', id)
+    try { browser.sessionStorage.setItem(start, (together ? 'host.' : 'solo.') + id) } catch { /* Open Together manually. */ }
+  }
+  browser.location.assign(url.href)
+}
+export function takeStart(browser = window) {
+  try {
+    const intent = browser.sessionStorage.getItem(start)
+    browser.sessionStorage.removeItem(start)
+    if (!crew || browser.location.hash) return false
+    if (intent === 'host.' + crew) return 'host'
+    return intent === 'solo.' + crew && 'solo'
+  } catch { return false }
+}
+
+export function discoveryLog(mask, browser = window) {
+  const key = ownKey('discoveries.v1')
+  const valid = value => Number.isInteger(value) && value >= 0 && value <= 0xffffffff && ((value & mask) >>> 0) === value
+  let bits = 0, saved = true
+  try {
+    const n = JSON.parse(browser.localStorage.getItem(key))
+    if (valid(n)) bits = n
+  } catch { /* No previous discoveries. */ }
+  function save() {
+    try {
+      browser.localStorage.setItem(key, JSON.stringify(bits))
+      saved = true
+    } catch { saved = false }
+    return saved
+  }
+  return {
+    save,
+    get bits() { return bits },
+    get saved() { return saved },
+    add(n) {
+      if (!valid(n) || ((n | bits) >>> 0) === bits) return false
+      bits = (bits | n) >>> 0
+      save()
+      return true
+    },
+  }
+}
