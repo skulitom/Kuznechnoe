@@ -277,7 +277,7 @@ test('friends hear the line, the catch and the fish, and see no rings', () => {
     others[0] = { ...pose, line }
     assert.ok(t.play.step(1 / 60))
   }
-  assert.deepEqual(t.heard, ['slush', 'reel', 'slush', 'flap'])
+  assert.deepEqual(t.heard, ['slush', 'bite', 'strike', 'reel', 'slush', 'flap'])
   assert.equal(t.splashes.length, 0)
   // The numbers are the same as in summer, so older pages read them.
   for (const stage of stages.slice(1)) {

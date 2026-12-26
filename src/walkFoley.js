@@ -34,6 +34,19 @@ export function kitchenTake(kind, take) {
   const [first, spacing] = kitchenRows[kind]
   return { offset: first + take * spacing, duration: spacing - .06 }
 }
+// Size each action for its animation and leave 60 ms of silence between takes.
+// Store slot lengths as whole milliseconds so offsets don't drift down a row.
+export const actions = {
+  angling: {
+    reel: [440, 5], cast: [880, 3], run: [960, 3], plip: [440, 4],
+    bite: [520, 3], strike: [520, 3], slip: [880, 3],
+  },
+}
+const byAction = new Map()
+export function actionTake(kind, take) {
+  const { start, width } = byAction.get(kind)
+  return { offset: (start + width * take) / 1000, duration: (width - 60) / 1000 }
+}
 // First offset, slot length and number of variations.
 export const waterRows = {
   wade: [0, .72, 5], stroke: [3.6, 1.32, 5], splash: [10.2, 1.92, 2],
@@ -72,6 +85,14 @@ const slots = {
   winter: [1, 0, 28.98],
   fireworks: [1, 0, 34.36],
   cats: [1, 0, 77.885],
+}
+for (const [file, rows] of Object.entries(actions)) {
+  let start = 0
+  for (const [kind, [width, count]] of Object.entries(rows)) {
+    byAction.set(kind, { file, start, width, count })
+    start += width * count
+  }
+  slots[file] = [1, 0, (start - 60) / 1000]
 }
 
 // Replace part of the patter with a heavier bed when a storm arrives.
@@ -183,6 +204,14 @@ export function walkFoley(read, random = Math.random) {
       if (buffer) return { buffer, ...waterTake(kind, next(kind, waterRows[kind][2])) }
     },
     prepareMeal() { ask('meal') },
+    prepareAngling() { ask('angling') },
+    action(kind) {
+      const row = byAction.get(kind)
+      if (!row) return
+      ask(row.file)
+      const buffer = buffers.get(row.file)
+      if (buffer) return { buffer, ...actionTake(kind, next(kind, row.count)) }
+    },
     prepareKitchen() { ask('kitchen') },
     kitchen(kind) {
       if (!Object.hasOwn(kitchenRows, kind)) return

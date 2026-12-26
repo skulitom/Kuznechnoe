@@ -109,8 +109,11 @@ test('from the cast to the fish in the hand, kept or let go', () => {
     t.run(40, () => t.play.line.stage !== 'bite')
     if (t.play.line.stage !== 'bite') continue
     t.run(.5)
+    assert.equal(t.heard.at(-1), 'bite')
+    assert.equal(t.heard.filter(kind => kind === 'bite').length, 1)
     const { id } = t.play.line
     assert.equal(t.play.press(), 'hooked')
+    assert.equal(t.heard.at(-1), 'strike')
     t.bring()
     // Nobody who lets it run loses it.
     t.until('caught', lasts.lifting + .1)
@@ -314,6 +317,7 @@ test('a friend sees the whole of it in the pose, and hears it', () => {
   for (const stage of ['swing', 'flying', 'waiting', 'bite', 'playing', 'lifting', 'caught']) assert.ok(stagesSeen.has(stage), stage)
   assert.ok(early >= 7, 'each step is told at once')
   for (const kind of ['cast', 'plip', 'reel', 'slip']) assert.ok(friend.heard.includes(kind), kind)
+  assert.deepEqual(friend.heard.filter(k => k === 'bite' || k === 'strike'), ['bite', 'strike'])
   assert.ok(friend.splashes.some(e => e.kind === 'rise' && Math.abs(e.y + .3) < 1e-9))
   // Nobody can say it about something else in the hand.
   const other = JSON.parse(JSON.stringify(position(s, body)))

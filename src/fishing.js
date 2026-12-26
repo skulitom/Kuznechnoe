@@ -248,6 +248,9 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
       heard.set(p.slot, now)
       any = true
       const at = { x: p.floatX, z: p.floatZ }, ice = s.season === 3, y = !ice && lineOut(now) && player.waterAt(at.x, at.z)?.level
+      // The pull comes from the float or ice hole, the reel from the angler.
+      if (now === 'bite') sound('bite', at, ice ? .3 : .8)
+      if (now === 'playing') sound('strike', at, ice ? .5 : 1)
       if (ice) {
         if (now === 'flying' || now === 'lifting' || now === 'back') sound('slush', at, now === 'back' ? .5 : 1)
         if (now === 'playing') sound('reel', p, .3)
@@ -324,7 +327,7 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
         from = { x: line.x, z: line.z }
         heading = { x: (.45 * dx - side * .9 * dz) / far, z: (.45 * dz + side * .9 * dx) / far }
         ring('plip')
-        sound('plip', line, line.ice ? .3 : .8)
+        sound('bite', line, line.ice ? .3 : .8)
         turn('bite', { id: plan.id })
       } else if (clock >= plan.touches[touch]) {
         touch++

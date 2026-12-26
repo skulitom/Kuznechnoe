@@ -721,6 +721,28 @@ test('the kitchen loads once and each action varies within its own time window',
   assert.deepEqual(requests, ['kitchen'])
 })
 
+test('the reel fits between winds and varies independently of the float', async () => {
+  const requests = []
+  const foley = walkFoley(async name => {
+    requests.push(name)
+    return { name, duration: 15.24 }
+  }, () => 0)
+  assert.ok(!foley.action('pip'))
+  assert.deepEqual(requests, [])
+  assert.ok(!foley.action('plip'))
+  foley.prepareAngling()
+  await Promise.resolve()
+  const offsets = new Set()
+  for (let i = 0; i < 5; i++) {
+    const clip = foley.action('reel')
+    assert.ok(clip.duration / .92 < .42)
+    offsets.add(clip.offset)
+    assert.ok(foley.action('bite').offset > foley.action('plip').offset)
+  }
+  assert.equal(offsets.size, 5)
+  assert.deepEqual(requests, ['angling'])
+})
+
 test('the stage cuts each shoe contact in buffer time even with a pitch shift', () => {
   const starts = [], node = { connect: target => target }
   const stage = soundStage({

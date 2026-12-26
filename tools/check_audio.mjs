@@ -15,7 +15,7 @@ import { doorGain, doorKinds, doorSound } from '../src/doorAudio.js'
 import { callKinds, callSound, callWatch } from '../src/farCalls.js'
 import { contacts, contactLength, stepRows, floorRows, trackRows, stride, brushes, brushStride, brushLength, iceLoop, stormRain, mouthfuls, mealLength, mealRows, mealStride,
   handlingRows, handlingTakes, handlingStride, handlingLength,
-  kitchenRows, kitchenTake,
+  kitchenRows, kitchenTake, actions, actionTake,
   doorRows, doorTakes, doorStride, doorLength, deckRows, deckTake, waterRows, waterTake, winterRows, winterTake } from '../src/walkFoley.js'
 import { footing } from '../src/footing.js'
 import { gust } from '../src/soundStage.js'
@@ -174,6 +174,24 @@ for (const { file, seconds } of Object.values(recordings)) {
   assert.ok(Math.abs(rms - .115) < .01 && samples.every(v => Math.abs(v) < .7), file + ' level')
   assert.ok(Math.abs(samples[0]) + Math.abs(samples.at(-1)) < .002, file + ' join')
   console.log(file, 'second piece', samples.length / rate, 's, RMS', decibels(rms), 'dBFS')
+}
+// Action banks include the quiet guard at the end of every slot.
+for (const [file, rows] of Object.entries(actions)) {
+  const samples = decode(file, 1)
+  let cursor = 0, count = 0
+  for (const [kind, [width, takes]] of Object.entries(rows)) {
+    for (let take = 0; take < takes; take++) {
+      const { offset, duration } = actionTake(kind, take)
+      assert.equal(Math.round(offset * rate), cursor, kind)
+      const clip = samples.subarray(cursor, cursor + Math.round(duration * rate))
+      cursor += Math.round(width * rate / 1000)
+      assert.ok(clip.some(v => Math.abs(v) > .08) && clip.every(v => Math.abs(v) < .8), kind + ' level')
+      assert.ok(Math.abs(clip[0]) < .012 && Math.abs(clip.at(-1)) < .005, kind + ' cut')
+      count++
+    }
+  }
+  assert.equal(samples.length, cursor, file)
+  console.log(count, file, 'action clips checked')
 }
 // These files have unequal rows. Check the actual playback windows, including
 // both edges of each loop, against the decoded assets that ship.
