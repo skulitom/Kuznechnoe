@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { cycleAt, pedal, footingAt, racks, fromRack } from '../src/cyclePlan.js'
+import { visitor } from './land.mjs'
+
+const street = { rough: () => 0, level: () => 0, stops: () => false }
+const bicycle = () => cycleAt(0, { x: 0, z: 0, yaw: 0 }, 0)
+
+test('the shop bikes leave the rail on either side, and the grocer bike clears the door', () => {
+  const { s, player } = visitor(...racks[0])
+  const ground = { ...player.sled, rough: () => .2 }
+  for (const [id, [x, z, angle]] of racks.entries()) for (const side of id === 2 ? [1] : [-1, 1]) {
+    s.x = x - side * 1.3 * Math.sin(angle)
+    s.z = z + side * 1.3 * Math.cos(angle)
+    player.reset()
+    const start = fromRack(id, s)
+    const p = cycleAt(id, start, ground.level(start.x, start.z))
+    assert.ok(footingAt(ground, p.x, p.z, p.yaw, p.level))
+    assert.ok(Math.hypot(p.x - s.x, p.z - s.z) < .8)
+    for (let i = 0; i < 50; i++) pedal(p, .05, 0, -1, false, ground)
+    assert.ok(Math.hypot(p.x - start.x, p.z - start.z) > 7, String(id))
+  }
+})
+
+test('pedalling turns the cranks, freewheeling leaves them still, and braking holds a stop', () => {
+  const p = bicycle(), sprint = bicycle()
+  for (let i = 0; i < 100; i++) {
+    pedal(p, .05, 0, -1, false, street)
+    pedal(sprint, .05, 0, -1, true, street)
+  }
+  assert.ok(p.speed > 6 && sprint.speed > p.speed + 2 && p.z < -20)
+  const { crank, wheel, speed } = p
+  assert.ok(crank > 0 && wheel > crank)
+  pedal(p, .5, 0, 0, false, street)
+  assert.ok(p.speed < speed && p.speed > 4 && p.wheel > wheel && !p.pedalling)
+  assert.equal(p.crank, crank)
+  pedal(p, 2, 0, 1, false, street)
+  assert.equal(p.speed, 0)
+  const stopped = p.z
+  pedal(p, .5, 0, 1, false, street)
+  assert.equal(p.z, stopped)
+  pedal(p, .1, 0, 0, false, street)
+  pedal(p, .5, 0, 1, false, street)
+  assert.ok(p.z > stopped && p.speed < 0)
+})
+
+test('steering mirrors through both turns and rough or uphill ground costs speed', () => {
+  const ride = (turn, ground = street) => {
+    const p = bicycle()
+    for (let i = 0; i < 90; i++) pedal(p, 1 / 60, turn, -1, false, ground)
+    return p
+  }
+  const left = ride(-1), right = ride(1)
+  assert.ok(left.x < -1 && left.lean > 0 && left.yaw > 0)
+  assert.equal(left.x, -right.x)
+  assert.equal(left.z, right.z)
+  const normal = ride(0)
+  assert.ok(ride(0, { ...street, rough: () => 1 }).speed < normal.speed)
+  assert.ok(ride(0, { ...street, level: (x, z) => -.2 * z }).speed < normal.speed)
+})
+
+test('a long frame cannot carry the front wheel through a rail or over a drop', () => {
+  for (const ground of [
+    { stops: (x, z) => Math.abs(z + 4) < .08 },
+    { level: (x, z) => z < -4 ? 1 : 0 },
+    { level: (x, z) => z < -4 ? -1 : 0 },
+  ]) {
+    const p = bicycle()
+    p.speed = 11
+    pedal(p, .65, 0, -1, true, { ...street, ...ground })
+    assert.ok(p.z > -3.5 && p.z < -3)
+    assert.equal(p.speed, 0)
+  }
+})

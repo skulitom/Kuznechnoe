@@ -3,10 +3,12 @@ import { washingLines } from './stationGardens.js'
 import { gust } from './soundStage.js'
 import { raining } from './conditions.js'
 import { pieces } from './pickerModel.js'
-import { shopPoint, shopAngle, curb } from './shopPlan.js'
-import { grocerPoint, grocerAngle } from './grocerPlan.js'
+import { racks } from './cyclePlan.js'
+import { bicycle } from './cycleModel.js'
 
-const { sin, cos, PI, hypot } = Math
+export { racks, bicycle }
+
+const { sin, cos, hypot } = Math
 
 // The two lines in stationPlots.js sag twelve centimetres in the middle.
 // Each towel can move below its pegs. Folds catch the light on both faces.
@@ -67,53 +69,6 @@ export function washing(scene, H, still) {
   }
 }
 
-export function bicycle(paint) {
-  const { rod, slab, ring, oval, wire, finish } = pieces()
-  const tyre = 0x282626, silver = 0xb5b6ad, leather = 0x4d3025
-  for (const x of [-.52, .52]) {
-    ring(tyre, x, .345, 0, .323, .022)
-    ring(silver, x, .345, 0, .298, .009)
-    rod(silver, [x, .345, -.065], [x, .345, .065], .022)
-    for (let i = 0; i < 14; i++) {
-      const a = i * PI / 7
-      rod(silver, [x, .345, i % 2 ? .032 : -.032], [x + .3 * sin(a), .345 + .3 * cos(a), 0], .0023, .0023, 3)
-    }
-    const arch = Array.from({ length: 8 }, (_, i) => [x - .373 * cos(i * .37), .345 + .373 * sin(i * .37), 0])
-    wire(paint, .019, ...arch)
-  }
-  const crank = [-.08, .283, 0], post = [-.21, .76, 0], front = [.38, .8, 0]
-  for (const side of [-1, 1]) {
-    const axle = [-.52, .345, .047 * side]
-    rod(paint, axle, post, .012)
-    rod(paint, axle, crank, .014)
-    rod(paint, [.52, .345, .05 * side], [.416, .69, 0], .014)
-    rod(silver, crank, [-.08, .283 + .16 * side, .083 * side], .011)
-    slab(tyre, -.08, .283 + .16 * side, .108 * side, .091, .023, .082)
-    rod(tyre, [.243, 1.04, .284 * side], [.326, 1.038, .179 * side], .02)
-    rod(silver, axle, [-.59, .755, .06 * side], .007)
-  }
-  rod(paint, post, front, .018)
-  rod(paint, crank, [.42, .68, 0], .022)
-  rod(paint, crank, post, .021)
-  rod(paint, front, [.42, .68, 0], .023)
-  rod(silver, post, [-.248, .89, 0], .014)
-  oval(leather, -.217, .89, 0, .136, .038, .084)
-  rod(silver, front, [.339, 1, 0], .014)
-  wire(silver, .013, [.27, 1.04, -.25], [.34, 1, 0], [.27, 1.04, .25])
-  oval(0xffecbf, .472, .83, 0, .055, .041, .046)
-  slab(silver, -.544, .755, 0, .43, .021, .139)
-  slab(0xc5372c, -.767, .743, 0, .027, .055, .065)
-  ring(silver, -.08, .283, .058, .09, .009)
-  for (const h of [-1, 1]) rod(tyre, [-.52, .345 + h * .037, .058], [-.08, .283 + h * .09, .058], .006)
-  return finish()
-}
-
-export const racks = [
-  [...shopPoint(3.66, curb - .36), shopAngle, 0x436879],
-  [...shopPoint(15.65, curb - .36), shopAngle, 0x953c35],
-  [...grocerPoint(7.4, -.4), grocerAngle, 0x53735a],
-]
-
 // A bicycle comes or goes between visits, never under the walker's eyes.
 export function parked(scene, H) {
   const metal = new T.MeshLambertMaterial({ vertexColors: true })
@@ -130,7 +85,7 @@ export function parked(scene, H) {
       const d = hypot(s.x - x, s.z - z)
       if (d > 90) present = undefined
       else if (present == null) present = s.timeOfDay !== 'night' && s.season !== 3 && s.weather !== 'snow' &&
-        !raining(s.weather) && (Math.floor(time / 73) + 2 * i) % 3 !== 2
+        !raining(s.weather) && (i !== 0 || Math.floor(time / 73) % 3 !== 2)
       bike.visible = !!present
     }
   })
