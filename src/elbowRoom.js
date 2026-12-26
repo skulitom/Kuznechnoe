@@ -33,21 +33,22 @@ export function elbowRoom() {
 export const isRooted = (k, lift = 0, crowns) => !crowns && k < 4 && lift <= .5
 
 // Which of the trees that the town plants itself have a place, and where their roots find a hold: `spots` has
-// nothing for the others. The tallest choose first. `posts` are the trunks that are modelled one by one, four
-// numbers each: x, top, z and radius. `room` then knows them all.
+// nothing for the others. The tallest choose first, to the metre. `posts` are the trunks that are modelled one
+// by one, four numbers each: x, top, z and radius. `room` then knows them all.
 export function* rootedApart(trees, posts, { refused, foothold }) {
-  const room = elbowRoom(), spots = [], whole = []
+  const room = elbowRoom(), spots = [], byHeight = []
   for (const [n, [x, z, h, k, lift = 0, crowns]] of trees.entries()) {
     if (n % 256 === 0) yield
     const rooted = isRooted(k, lift, crowns)
     if (refused(x, z, h, rooted, lift, crowns)) continue
     spots[n] = rooted ? foothold(x, z) : [x, z]
-    if (!crowns && k < 4) whole.push(n)
+    if (!crowns && k < 4) (byHeight[max(0, floor(h))] ??= []).push(n)
   }
   for (let i = 0; i < posts.length; i += 4) room.add(posts[i], posts[i + 2], posts[i + 3])
-  whole.sort((a, b) => trees[b][2] - trees[a][2] || a - b)
-  yield
-  for (const n of whole) if (!room.take(...spots[n], trunkOf(trees[n][2]))) spots[n] = undefined
+  for (const row of byHeight.reverse()) {
+    yield
+    for (const n of row ?? []) if (!room.take(...spots[n], trunkOf(trees[n][2]))) spots[n] = undefined
+  }
   yield
   return { spots, room }
 }
