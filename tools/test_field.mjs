@@ -270,6 +270,48 @@ test('a flower fades at its exact distance and the next takes its place in the b
   }
 })
 
+test('a wider view reveals the new flowers after a season changed out of sight', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(45, 1, .1, 100)
+  const season = { value: new T.Vector3() }
+  const plant = (x, z, rank) => [Math.fround(x + (rank - turnOf(x, z)) / 7.13), 0, z, .2, flowers.indexOf('buttercup')]
+  const front = plant(7, 1.5, .01), summer = plant(8, 14.5, .7), spring = plant(9, 14.5, .01)
+  const plan = { further: () => true, plot: (i, j) => ({ tufts: [], blooms: i || j ? [] : [...front, ...summer, ...spring] }) }
+  const field = fieldView(scene, plan, season, { value: 0 }, { value: 0 }, false)
+  camera.position.set(7.5, 1.7, 7.5)
+  function look(pitch) {
+    camera.rotation.x = pitch
+    field.draw(camera)
+    const { instanceCount, attributes: { root } } = scene.children.find(m => m.name === 'buttercup' && m.visible).geometry
+    return Array.from({ length: instanceCount }, (_, i) => root.getX(i))
+  }
+  assert.deepEqual(look(-Math.PI / 2), [front[0], summer[0], spring[0]])
+  season.value.x = 1
+  assert.deepEqual(look(0), [front[0]])
+  // The second row now belongs to another flower.
+  assert.deepEqual(look(-Math.PI / 2), [front[0], spring[0]])
+})
+
+test('grass switches between the same two meshes through steps and reversals', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1.5, .1, 100)
+  const tufts = [8, 0, 8, 1, .01, 8.5, 0, 8, .5, .5]
+  const plan = { further: () => true, plot: (i, j) => ({ tufts: i || j ? [] : tufts, arid: new Float32Array(2), blooms: [] }) }
+  const field = fieldView(scene, plan, { value: new T.Vector3() }, { value: 0 }, { value: 0 }, true)
+  function look(z, yaw = 0) {
+    camera.position.set(8, 1.7, z)
+    camera.rotation.y = yaw
+    field.draw(camera)
+    const { near, far } = field.plots.get(plotKey(0, 0))
+    return [near, far].map(m => m?.visible ? m.geometry.instanceCount : 0)
+  }
+  assert.deepEqual(look(22), [2, 0])
+  assert.deepEqual(look(32), [0, 1])
+  const { near, far } = field.plots.get(plotKey(0, 0))
+  assert.deepEqual(look(32, Math.PI), [0, 0])
+  assert.deepEqual(look(22), [2, 0])
+  assert.equal(field.plots.get(plotKey(0, 0)).near, near)
+  assert.equal(field.plots.get(plotKey(0, 0)).far, far)
+})
+
 test('the grass near the walker is drawn, and gives way round a mushroom', () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1.5, .1, 300), plan = fieldPlan({ ...bare, soil: () => 0 })
   camera.position.set(40, 1.7, 40)

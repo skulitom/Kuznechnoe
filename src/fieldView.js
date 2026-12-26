@@ -598,13 +598,15 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
       let count = 0, upload = false
       for (let k = 0; k < used; k += 5) {
         if (outsideView(rows[k] - x, rows[k + 2] - z, forward, slope, (2.2 + 4 * rows[k + 3]) * padding)) continue
-        if (changed || shown[count] !== k) {
+        // Keep the array through turns. Beyond the last draw count the
+        // same index can refer to a different flower after repacking.
+        if (changed || count >= geometry.instanceCount || shown[count] !== k) {
           shown[count] = k
           upload = true
         }
         count++
       }
-      shown.length = geometry.instanceCount = count
+      geometry.instanceCount = count
       mesh.visible = count > 0
       if (!upload) continue
       if (!geometry.attributes.root || geometry.attributes.root.count < count) {
@@ -620,6 +622,12 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
       }
       root.needsUpdate = rank.needsUpdate = true
     }
+  }
+
+  function showGrass(mesh, on, count) {
+    if (!mesh) return
+    mesh.visible = on && count > 0
+    mesh.geometry.instanceCount = count
   }
 
   function draw(camera, people = []) {
@@ -645,10 +653,8 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
       const close = range < reach * .3
       if (count && close) plot.near ??= plant(plot, full)
       if (count && !close) plot.far ??= plant(plot, winter ? full : simple)
-      for (const [mesh, on] of [[plot.near, close], [plot.far, !close]]) if (mesh) {
-        mesh.visible = on && count > 0
-        mesh.geometry.instanceCount = count
-      }
+      showGrass(plot.near, close, count)
+      showGrass(plot.far, !close, count)
     }
     const time = winter ? 3 : season.value.y > .5 ? 2 : season.value.x > .5 ? 0 : 1, now = `${floor(x / 3)} ${floor(z / 3)} ${time}`
     const changed = fresh && !waiting.length || now !== packed
