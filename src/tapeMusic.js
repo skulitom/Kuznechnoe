@@ -167,6 +167,9 @@ export const recordings = {
   guitar: { file: 'embers', seconds: 47.776 },
   waltz: { file: 'tape-waltz', seconds: 43.552 },
   dance: { file: 'tape-dance', seconds: 49.473667 },
+  kantele: { file: 'tape-kantele', seconds: 50.4 },
+  train: { file: 'tape-train', seconds: 52 },
+  cat: { file: 'tape-cat', seconds: 48.4 },
 }
 
 // Two pieces, three times through on one side. Count on the
