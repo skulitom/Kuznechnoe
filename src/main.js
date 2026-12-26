@@ -3775,7 +3775,16 @@ async function start() {
     sound: handSound, send: shot => friends.throwBur(shot), stick: (slot, bur, seed) => friends.stickBur(slot, bur, seed),
     leave: thing => friends.toss({ ...thing, legs: null }), tasted: bag.taste,
     drawn: groundSeen })
-  remedy = remedyPlay({ s, player, near: wild.around, friends: () => friends?.others ?? [], sound: ambience.forage,
+  // These features start before Together connects. Read the current group
+  // on each use, including after a visitor becomes the host.
+  const company = () => friends?.others ?? []
+  const mySlot = () => friends?.slot ?? 0
+  const guest = () => !!friends && !friends.schedulesBlasts
+  const homeMessages = kind => ({
+    send: text => friends?.tellHome(kind + ' ' + text),
+    ask: text => friends.askHome(kind + ' ' + text),
+  })
+  remedy = remedyPlay({ s, player, near: wild.around, friends: company, sound: ambience.forage,
     cried(friend) {
       ambience.forage('sting', friend)
       // Their number shows what would help.
@@ -3804,19 +3813,19 @@ async function start() {
     open: (x, z) => !player.start(x, z, 0).error })
   // They would all wait for the first picture that somebody sees.
   const splash = event => { if (!document.hidden) world?.splash(event) }
-  toys = toyPlay({ s, player, friends: () => friends?.others ?? [], sound: ambience.forage, splash })
-  poppers = popperPlay({ s, player, rooms, friends: () => friends?.others ?? [], sound: ambience.cracker,
+  toys = toyPlay({ s, player, friends: company, sound: ambience.forage, splash })
+  poppers = popperPlay({ s, player, rooms, friends: company, sound: ambience.cracker,
     cling: (slot, color, from) => friends.dust(slot, color, from), heard: (at, who) => friends?.startle(at, 4, who) })
-  fishing = fishPlay({ s, player, bag, friends: () => friends?.others ?? [], hold: putInHand, stow: id => meals.stow(id), sound: ambience.forage, splash, turned: rodTip })
+  fishing = fishPlay({ s, player, bag, friends: company, hold: putInHand, stow: id => meals.stow(id), sound: ambience.forage, splash, turned: rodTip })
   campfire = campfirePlay({ s, player, bag, fits: room, clear: world?.hearthSpot, drawn: groundSeen, hold: putInHand, sound: ambience.forage,
-    guest: () => !!friends && !friends.schedulesBlasts, send: news => friends?.tellFire(news), ask: deed => friends.askFire(deed) })
+    guest, send: news => friends?.tellFire(news), ask: deed => friends.askFire(deed) })
   kitchen = cookPlay({ s, bag, fits: room, offBy, hold: putInHand, sound: ambience.forage })
   tea = teaPlay({ s, bag, fits: room, offBy, sound: ambience.forage,
     hold(id) {
       putInHand(id)
       belt.show(2400, { [id]: 1 })
     },
-    friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
+    friends: company, slot: mySlot, guest,
     send: text => friends?.tellTea(text), ask: text => friends.askTea(text),
     treated: slot => friends.mark(slot, 'tea') })
   // What there is to hear with an aerial. The line is quiet once somebody has lifted the receiver, and
@@ -3824,12 +3833,12 @@ async function start() {
   const openBins = world ? openings(world.terrain, data.roads, newOpenings(data)) : [], ringing = { call: [phoneAt], stone: [markAt], bin: openBins }, quiet = { ...ringing, call: [] }
   const inTheAir = () => powered(s) && !s.dutyPhoneOpen ? ringing : quiet
   music = tapePlay({ s, player, bag, offBy, reduced, sound: ambience.forage, eye: () => walkEye() + (s.jump || 0), touch: rooms && ((...ray) => rooms.touch(...ray)), changed: deckTip, places: inTheAir, hold: putInHand, pile: () => tosses?.solid,
-    drops: () => friends?.drops ?? [], friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
-    send: text => friends?.tellHome('tape ' + text), ask: text => friends.askHome('tape ' + text) })
-  fort = fortPlay({ s, player, offBy, friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
-    send: text => friends?.tellHome('sofa ' + text), ask: text => friends.askHome('sofa ' + text), empty: () => putInHand(null), sound: ambience.forage })
-  plumbing = waterPlay({ s, player, offBy, free: () => !heldItem(s), sound: ambience.forage, friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0,
-    guest: () => !!friends && !friends.schedulesBlasts, send: text => friends?.tellHome('water ' + text), ask: text => friends.askHome('water ' + text),
+    drops: () => friends?.drops ?? [], friends: company, slot: mySlot, guest,
+    ...homeMessages('tape') })
+  fort = fortPlay({ s, player, offBy, friends: company, slot: mySlot, guest,
+    ...homeMessages('sofa'), empty: () => putInHand(null), sound: ambience.forage })
+  plumbing = waterPlay({ s, player, offBy, free: () => !heldItem(s), sound: ambience.forage, friends: company, slot: mySlot,
+    guest, ...homeMessages('water'),
     // Everything goes red or blue for a moment, and the friend at the other tap shows at their number.
     felt(how, by) {
       ambience.forage('ouch', s)
@@ -3844,32 +3853,33 @@ async function start() {
       bag.note('clean', what)
       if (what === 'flush') tip('hands', [Hand, Droplets], tr('А руки помыть?', 'Now wash your hands'))
     } })
-  heavy = heavyPlay({ s, player, reduced, friends: () => friends?.others ?? [], guest: () => !!friends && !friends.schedulesBlasts,
+  heavy = heavyPlay({ s, player, reduced, friends: company, guest,
     empty: () => putInHand(null), sound: ambience.forage, fires: campfire.around, feed: campfire.feed })
-  treads = sandPrints(s, player, (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z)))
-  sledding = sledPlay({ s, player, reduced, indoors, friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, underfoot: (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z)),
+  const groundAt = (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z))
+  treads = sandPrints(s, player, groundAt)
+  sledding = sledPlay({ s, player, reduced, indoors, friends: company, slot: mySlot, underfoot: groundAt,
     drawn: underPaws, sound: ambience.forage, puff: snow.puff, splash })
   // Untouched snow, on land and on the lakes.
-  const deepSnow = (x, z) => !indoors(x, z) && (player.waterAt(x, z) ? bareIce(x, z) : !onRink(x, z) && softGround(underfoot({ x, z, season: s.season }, false, player.stand(x, z)), s.season))
-  angels = angelPlay({ s, player, reduced, friends: () => friends?.others ?? [], fires: campfire.around, guest: () => !!friends && !friends.schedulesBlasts,
+  const deepSnow = (x, z) => !indoors(x, z) && (player.waterAt(x, z) ? bareIce(x, z) : !onRink(x, z) && softGround(groundAt(x, z), s.season))
+  angels = angelPlay({ s, player, reduced, friends: company, fires: campfire.around, guest,
     soft: deepSnow,
     send: text => friends.tellAngel(text), ask: text => friends.askAngel(text), empty: () => putInHand(null), sound: ambience.forage, puff: snow.puff })
-  ropes = ropePlay({ s, player, trees: world?.nature.trunks, faces: world?.nature.rock.faces, friends: () => friends?.others ?? [], busy: path => belaying?.busy(path), guest: () => !!friends && !friends.schedulesBlasts,
+  ropes = ropePlay({ s, player, trees: world?.nature.trunks, faces: world?.nature.rock.faces, friends: company, busy: path => belaying?.busy(path), guest,
     send: text => friends?.tellRope(text), ask: text => friends.askRope(text), gain: () => bag.buyFood(ropeId),
     spend() {
       bag.eatFood(ropeId)
       putInHand(null)
     }, lose: () => bag.eatFood(ropeId) })
-  mapper = onFoot() ? mapperPlay({ s, data, bag, friends: () => friends?.shown ?? [], company: () => friends?.others ?? [], things: () => friends ? [...friends.drops.values()] : [] }) : null
-  summits = summitPlay({ s, player, bag, friends: () => friends?.others ?? [], guest: () => !!friends && !friends.schedulesBlasts, name: () => tuning.name,
+  mapper = onFoot() ? mapperPlay({ s, data, bag, friends: () => friends?.shown ?? [], company, things: () => friends ? [...friends.drops.values()] : [] }) : null
+  summits = summitPlay({ s, player, bag, friends: company, guest, name: () => tuning.name,
     send: text => friends.tellSummit(text), ask: text => friends.askSummit(text),
     signed({ top }, by) {
       if (by) friends.mark(by.slot, 'signed', 3.6)
       if (readingNotebook() && modal.dataset.top === top) writeNotebook('friend')
     } })
-  snowmen = snowmanPlay({ s, player, offBy, reduced, friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts,
+  snowmen = snowmanPlay({ s, player, offBy, reduced, friends: company, slot: mySlot, guest,
     soft: deepSnow, open: (x, z) => !indoors(x, z) && (!player.waterAt(x, z) || bareIce(x, z)),
-    send: text => friends?.tellHome('snow ' + text), ask: text => friends.askHome('snow ' + text), empty: () => putInHand(null), moved: () => friends.moved(), sound: ambience.forage, puff: snow.puff,
+    ...homeMessages('snow'), empty: () => putInHand(null), moved: () => friends.moved(), sound: ambience.forage, puff: snow.puff,
     whole: (id, n) => isFind(id) ? s[id] >= n : bag.portions(id) >= n * food(id).portions,
     fits: id => room(id) && !(single(id) && bag.portions(id)),
     spend(id, n) {
