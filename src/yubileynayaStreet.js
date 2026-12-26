@@ -1,6 +1,6 @@
 import { addCrown } from './treePlacement.js'
 import { kerbLayer } from './kerbstones.js'
-import { blot, roadFurniture, spread } from './roadFurniture.js'
+import { blot, roadFurniture, rutPool, spread } from './roadFurniture.js'
 import { rowan } from './rowan.js'
 import {
   yubileynaya, half, spot, beside, dashes, bumps, kerbs, crossing, islandDeep, gutter, puddles, apron, fence, gate, fenceHigh, hatch,
@@ -9,7 +9,7 @@ import {
 
 // Paint, the yard drive of No. 9, bare ground by No. 7 and the gutter by the market. The road
 // itself is laid with the others.
-export function yubileynayaRoad(name, { strip, asphalt, roads, H }) {
+export function yubileynayaRoad(name, { strip, asphalt, roads, H, pools }) {
   if (name !== yubileynaya) return
   // No. 7 has a long scalloped apron. Lay one short strip per pair of
   // samples so the triangle fan cannot bridge a scallop or turn inside out
@@ -84,7 +84,7 @@ export function yubileynayaRoad(name, { strip, asphalt, roads, H }) {
     banks[1].push([s, centre + radius])
   }
   spread(roads, banks, .1, 0x5c554c, { spot, H })
-  for (const puddle of puddles) blot(roads, puddle, .106, 0x565a5b, { spot, H })
+  for (const puddle of puddles) rutPool(roads, puddle, .106, 0x565a5b, { spot, H, pools })
   // Soil worn dark under the poplars.
   for (const [s, off, , kind, white] of trees) if (white && kind === 3 && s > 200) blot(roads, [s, off, 2.6, 1.5], .03, 0x71654f, { spot, H })
 }

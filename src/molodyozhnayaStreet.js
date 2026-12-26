@@ -3,7 +3,7 @@ import { Color } from 'three'
 import { addCrown, dandelion } from './treePlacement.js'
 import { kerbLayer } from './kerbstones.js'
 import { paving } from './paving.js'
-import { blot, roadFurniture, spread, zebraBars } from './roadFurniture.js'
+import { blot, roadFurniture, rutPool, spread, zebraBars } from './roadFurniture.js'
 import {
   molodyozhnaya, roadWidth, half, streetLength, spot, along, beside, asphaltFrom, puddles, kerbs, schoolMouth, gravelMouth, corner, flush, dirtMouths, pavements, railings, railPanel, zebras,
   bump, lamps, topped, poplars, thicket, willow, hedge, roses, gapPath, wicketPath, playground, apron as gravelApron, patch, mesh, slats, meshHigh,
@@ -16,7 +16,7 @@ const replaced = new Set(['986.1,-217.3', '1044.2,-396.7', '1030.3,-340.2', '104
 
 // The road with its paint, the pavements, the sports ground and the trails over the meadow.
 // Returns true when it has laid this line of the map.
-export function molodyozhnayaRoad(points, name, w, { strip, asphalt, gravel, roads, footway, H }) {
+export function molodyozhnayaRoad(points, name, w, { strip, asphalt, gravel, roads, footway, H, pools }) {
   if (w === 1.55 && replaced.has(points[0].join())) return true
   if (name !== molodyozhnaya) return false
   // Mud and gravel by No. 8, with two ruts worn below the crown.
@@ -24,7 +24,7 @@ export function molodyozhnayaRoad(points, name, w, { strip, asphalt, gravel, roa
   for (const off of [-1.05, .95]) strip(roads, beside(0, asphaltFrom, off, 4), .85, .057, 0x8d806c)
   for (const puddle of puddles) {
     blot(roads, puddle, .061, 0x7d725f, { spot, H })
-    blot(roads, [...puddle.slice(0, 2), ...puddle.slice(2).map((r) => .7 * r)], .065, 0x625a4e, { spot, H })
+    rutPool(roads, [...puddle.slice(0, 2), ...puddle.slice(2).map(r => .8 * r)], .065, 0x625a4e, { spot, H, pools })
   }
 
   strip(roads, beside(asphaltFrom, streetLength, 0), roadWidth + .5, .05, 0xaaa08c)

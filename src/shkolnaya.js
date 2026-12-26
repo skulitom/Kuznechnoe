@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { paving } from './paving.js'
-import { blot, roadFurniture, zebraBars } from './roadFurniture.js'
+import { blot, roadFurniture, rutPool, zebraBars } from './roadFurniture.js'
 import { dandelion } from './treePlacement.js'
 import { third, village } from './villageHouses.js'
 import {
@@ -246,7 +246,7 @@ export function shkolnayaStreet(kit) {
   for (const [line, s, off, long, wide] of [[tracks[0].points, 11, .75, 1.2, .3], [tracks[0].points, 13.4, -.75, .8, .24], [villageTrack, 31.4, .75, 1, .28], [lane, 100, -.75, 1.1, .3]]) {
     const { spot } = streetLine(line)
     blot(roads, [s, off, 1.2 * long, 1.35 * wide], .092, 0x84735f, { spot, H })
-    blot(roads, [s, off, long, wide], .096, 0x5f574e, { spot, H })
+    rutPool(roads, [s, off, long, wide], .096, 0x5f574e, { spot, H, pools: kit.pools })
   }
 
   // ----- Gardens -----

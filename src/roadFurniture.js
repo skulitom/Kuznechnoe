@@ -169,6 +169,13 @@ export function blot(batch, [s, off, long, wide], lift, tone, { spot, H }) {
   })
   paving(batch, rim, lift, new Color(tone), H)
 }
+// The stain is still visible when the water draws back. Use the same
+// measured centre for both and keep the water just above the mud.
+export function rutPool(batch, shape, lift, tone, { spot, H, pools }) {
+  blot(batch, shape, lift, tone, { spot, H })
+  const [s, off, long, wide] = shape
+  pools?.push({ long, wide, lift: lift + .004, spot: (u, v) => spot(s + u, off + v) })
+}
 // A lot of trodden sand, which thins out over the last half metre.
 export function sandLot(batch, ring, lift, sand, H) {
   const { hypot, max } = Math

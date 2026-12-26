@@ -117,6 +117,7 @@ import { zaozyornayaRoad, zaozyornayaStreet } from './zaozyornaya.js'
 import { isLakeHouse, isLaneWire } from './zaozyornayaPlan.js'
 import { ladozhskayaRoad, ladozhskayaStreet } from './ladozhskaya.js'
 import { isLadozhskayaHouse } from './ladozhskayaPlan.js'
+import { standingWater } from './hike.js'
 import { shkolnayaRoad, shkolnayaStreet } from './shkolnaya.js'
 import { isShkolnayaHouse, onShkolnayaFloor, onShkolnayaPlots, schoolHouse } from './shkolnayaPlan.js'
 import { outskirtWoods } from './outskirtWoods.js'
@@ -600,6 +601,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     [gravel, 'gravel'], [roseRoad, 'red'], [downhill, 'trail'], [turnoff, 'trail'],
     [forestLane, 'trail'], [footway, 'trail'], [sandyPath, 'trail'],
   ])
+  const streetPools = []
   const axes = pondAxes(data)
   forkPaving({ axes, H, Batch, scene, assets, season })
   const hillside = westStairs(H, frame, rod, apron)
@@ -717,7 +719,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
       continue
     }
     if (line === busLoop?.entry || line === busLoop?.exit) continue
-    yubileynayaRoad(name, { strip, asphalt, roads, H })
+    yubileynayaRoad(name, { strip, asphalt, roads, H, pools: streetPools })
     if (line[0][0]===1081.3 && line[0][1]===-173.4) {
       // The pavement past the hall is broad enough for the paired planters.
       strip(asphalt,line,2.88,0.079,0x938b85)
@@ -802,7 +804,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
     }
     if (gagarinaRoad(line, name, w, { strip, asphalt, roads })) continue
     if (pionerskayaRoad(line, name, w, { strip, asphalt, roads, footway, H })) continue
-    if (molodyozhnayaRoad(line, name, w, { strip, asphalt, gravel, roads, footway, H })) continue
+    if (molodyozhnayaRoad(line, name, w, { strip, asphalt, gravel, roads, footway, H, pools: streetPools })) continue
     if (zelyonayaRoad(line, name, w, { strip, gravel, footway, boulder })) continue
     if (zaozyornayaRoad(line, name, w, { strip, gravel, footway, asphalt, boulder })) continue
     if (ladozhskayaRoad(line, name, w, { strip, asphalt, gravel })) continue
@@ -1442,7 +1444,19 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   })
   await breathe()
   const hasOutskirts = data.buildings.some(([id]) => id === schoolHouse)
-  if (hasOutskirts) shkolnayaStreet({ H, V, frame, rod, cable, solid, tops, strip, gravel, asphalt, roads, plants, petals, garageBatches, roadLookup, Batch, surface, scene, boulder })
+  // Keep the far village lanes outside the bounds of the market puddles.
+  const drawPools = (pools, name) => {
+    if (!pools.length) return
+    const water = standingWater(H, { overcast, season }, pools, { open: .83 })
+    water.name = name
+    scene.add(water)
+  }
+  drawPools(streetPools, 'market gutter and Molodyozhnaya ruts')
+  if (hasOutskirts) {
+    const pools = []
+    shkolnayaStreet({ H, V, frame, rod, cable, solid, tops, strip, gravel, asphalt, roads, plants, petals, garageBatches, roadLookup, Batch, surface, scene, boulder, pools })
+    drawPools(pools, 'puddles on Shkolnaya')
+  }
   await breathe()
   if (data.buildings.some(([id]) => id === markHouse)) almazStreet({ H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, garageBatches, roadLookup, Batch, surface, scene })
   if (data.buildings.some(([id]) => id === markHouse)) gardenStreets({ H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, garageBatches, roadLookup, Batch, surface, scene })

@@ -160,11 +160,14 @@ test('the streets are laid once and draw only finite points', () => {
   let plants
   const run = () => {
     plants = { trees: [], shrubs: [], meadow: [], grass: [], flowers: [] }
+    const pools = []
     shkolnayaStreet({
-      H, V, frame, rod: put, cable: put, solid, tops: batch(), strip: (...a) => strips.push(a), gravel, asphalt, roads, plants, scene: new T.Scene(), Batch, boulder: () => {},
+      pools, H, V, frame, rod: put, cable: put, solid, tops: batch(), strip: (...a) => strips.push(a), gravel, asphalt, roads, plants, scene: new T.Scene(), Batch, boulder: () => {},
       petals: { face: (points) => put(points.map((p) => V(...(p.isVector3 ? [p.x, p.y, p.z] : p)))) }, surface: () => null,
       garageBatches: { boards: batch(), metal: batch(), stone: batch(), cover: (...points) => put(points.slice(0, 3)) }, roadLookup: { blocked: () => false },
     })
+    assert.equal(pools.length, 4)
+    assert.ok(pools.every(p => p.lift > .096 && p.lift < .102))
   }
   run()
   // The bare opening in the end of the block house must have actual depth.
