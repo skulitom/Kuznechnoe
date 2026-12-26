@@ -2,6 +2,7 @@ import './phone.css'
 import { improvements } from './retrofit.js'
 import { kerchiefCard, turnCloth } from './kerchief.js'
 import { careCard } from './aidView.js'
+import { mirrorButton, mirrorTitle, pocketMirror } from './pocketMirror.js'
 import { story } from './gameMode.js'
 import { shoeRack, shoeNames, shoeNotes, canChangeShoes } from './shoes.js'
 import { winds } from './compass.js'
@@ -238,7 +239,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, aid, bench, retrofit, fitDial, openDial, bag, s, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
+export function makePhone({ modal, dialog, icon, aid, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
   let page, basePage, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
@@ -267,10 +268,26 @@ export function makePhone({ modal, dialog, icon, aid, bench, retrofit, fitDial, 
     const heading = (Math.round(Math.atan2(dx, -dz) * 4 / Math.PI) + 8) % 8
     return metres <= 2 ? tr('Рядом', 'Nearby') : amount(Math.round(metres)) + tr(' м · ', ' m · ') + winds()[heading]
   }
+  let lastMirror, mirrorScroll
+  function reflect() {
+    const html = pocketMirror({ s, aid, bag, icon, slot: slot(), used: inPockets(s, bag).length })
+    if (lastMirror === html) return
+    lastMirror = html
+    const list = modal.querySelector('.phoneList'), { scrollTop } = list
+    const treating = document.activeElement?.hasAttribute('data-bandage')
+    list.innerHTML = html
+    list.scrollTop = scrollTop
+    if (treating) (list.querySelector('[data-bandage]') ?? list).focus({ preventScroll: true })
+  }
+  function returnToBag() {
+    render('inventory', '[data-app="mirror"]')
+    modal.querySelector('.phoneList').scrollTop = mirrorScroll
+  }
   const tick = () => {
     const now = new Date()
     const clock = modal.querySelector('time')
     if (clock) clock.textContent = now.toTimeString().slice(0, 5)
+    if (page === 'mirror') return reflect()
     const fire = modal.querySelector('[data-blast]')
     if (fire) {
       fire.disabled = !!quarry.cooldown || s.mode !== 'walk'
@@ -501,7 +518,7 @@ export function makePhone({ modal, dialog, icon, aid, bench, retrofit, fitDial, 
     const note = !walking ? tr('Предметы можно взять в руки на прогулке.', 'You can take items in hand on a walk.')
       : keyed ? tr('Чтобы сменить цифру, перетащите предмет в другую ячейку или нажмите новую.', 'To change an item’s number, drag it to another slot or press the new number.') : ''
     const care = careCard(s, aid, icon), urgent = s.stuck || aid && aid.status().health < 100
-    return `${urgent ? care : ''}${workshop()}<div class="slots ${keyed ? '' : 'loose'}">${(keyed ? Array.from(slotKeys, key => tile(key, places.find(i => i.key === key))) : []).join('')}${loose.map(i => tile('', i)).join('')}</div>
+    return `${urgent ? care : ''}${mirrorButton(icon)}${workshop()}<div class="slots ${keyed ? '' : 'loose'}">${(keyed ? Array.from(slotKeys, key => tile(key, places.find(i => i.key === key))) : []).join('')}${loose.map(i => tile('', i)).join('')}</div>
       ${card}${kinds}${kerchiefCard(bag.kerchief)}${footwear()}${urgent ? '' : care}${note && `<small class="slotHint">${note}</small>`}`
   }
   function cheats() {
@@ -534,6 +551,8 @@ export function makePhone({ modal, dialog, icon, aid, bench, retrofit, fitDial, 
   const read = () => { if (page === 'achievements') fresh.clear() }
   function render(view, focus) {
     if (view !== page) read()
+    if (view === 'mirror') mirrorScroll = modal.querySelector('.phoneList')?.scrollTop ?? 0
+    lastMirror = undefined
     page = view
 
     const kinds = inPockets(s, bag).length
@@ -550,7 +569,8 @@ export function makePhone({ modal, dialog, icon, aid, bench, retrofit, fitDial, 
     // After visiting Home, even an app first opened by a shortcut goes back here.
     if (home) basePage = view
     const cheatTitle = tr('Читы', 'Cheats')
-    const title = home ? tr('Кузнечное', 'Kuznechnoe') : view === 'cheats' ? cheatTitle : view === 'wallpaper' ? tr('Обои', 'Wallpaper') : apps[view][0]
+    const parent = view === 'mirror' ? 'inventory' : 'home'
+    const title = view === 'mirror' ? mirrorTitle() : home ? tr('Кузнечное', 'Kuznechnoe') : view === 'cheats' ? cheatTitle : view === 'wallpaper' ? tr('Обои', 'Wallpaper') : apps[view][0]
     const steps = amount(bag.steps)
     const content = home
       ? `
@@ -574,12 +594,12 @@ export function makePhone({ modal, dialog, icon, aid, bench, retrofit, fitDial, 
         <b>${cheatTitle}</b>${icon(unlocked ? LockKeyholeOpen : LockKeyhole, 16)}
       </button>`
       : `${view === 'wallpaper' ? lakeWallpaper(bag.wallpaper) : ''}<div class="phoneTitle">
-         <button data-app="home" aria-label="${tr('Назад', 'Back')}">${icon(ChevronLeft, 22)}</button>
+         <button data-app="${parent}" aria-label="${tr('Назад', 'Back')}">${icon(ChevronLeft, 22)}</button>
          <h2>${title}</h2>
        </div>
        <div class="phoneList" tabindex="0" aria-label="${title}">
          ${
-           view === 'cheats' ? cheats() : view === 'wallpaper' ? wallpapers() : view === 'inventory'
+           view === 'mirror' ? '' : view === 'cheats' ? cheats() : view === 'wallpaper' ? wallpapers() : view === 'inventory'
              ? inventory()
              : `
            <div class="meter"><progress value="${apps[view][2]}" max="${apps[view][3]}"></progress>
@@ -597,6 +617,7 @@ export function makePhone({ modal, dialog, icon, aid, bench, retrofit, fitDial, 
     if (view === 'achievements') root.querySelector('.entry.fresh')?.scrollIntoView({ block: 'center' })
   }
   function open(view = 'home') {
+    if (isOpen() && page === 'mirror' && view === 'inventory') return returnToBag()
     if (isOpen()) return render(view, view === 'inventory' ? '.slot[aria-pressed=true]' : undefined)
     if (modal.open) return
     basePage = view
@@ -695,6 +716,8 @@ export function makePhone({ modal, dialog, icon, aid, bench, retrofit, fitDial, 
       }
       const { app, item, use, theme } = b.dataset
       if (app === 'close') return modal.close()
+      if (app === 'inventory' && page === 'mirror') return returnToBag()
+      if (app === 'mirror') return render('mirror', '.phoneList')
       if (app) {
         const focus = app === 'cheats' && !unlocked ? 'input' : '[data-app="home"]'
         render(app, app === 'home' ? `[data-app="${page}"]` : focus)
@@ -783,9 +806,11 @@ export function makePhone({ modal, dialog, icon, aid, bench, retrofit, fitDial, 
   }
   // Something has changed hands while the page is open.
   function refresh() {
-    if (!isOpen() || page !== 'inventory') return
+    if (!isOpen()) return
+    if (page === 'mirror') return reflect()
+    if (page !== 'inventory') return
     const list = modal.querySelector('.phoneList'), from = list.contains(document.activeElement) && document.activeElement
-    const [key, value] = from && Object.entries(from.dataset).find(([key]) => ['music', 'put', 'tape', 'item', 'hold', 'shoes'].includes(key)) || [], { scrollTop } = list
+    const [key, value] = from && Object.entries(from.dataset).find(([key]) => ['music', 'put', 'tape', 'item', 'hold', 'shoes', 'app'].includes(key)) || [], { scrollTop } = list
     render('inventory')
     const now = modal.querySelector('.phoneList')
     now.scrollTop = scrollTop
@@ -797,6 +822,11 @@ export function makePhone({ modal, dialog, icon, aid, bench, retrofit, fitDial, 
     render('inventory', `[data-item="${id}"]`)
   }
   function number(e) {
+    if ((page === 'inventory' || page === 'mirror') && e.code === 'KeyV' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault()
+      if (!e.repeat) page === 'mirror' ? returnToBag() : render('mirror', '.phoneList')
+      return
+    }
     if (page !== 'inventory') return
     // What the letters do on a walk they do here, with what is picked out.
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat, digit = slotKey(e)
@@ -819,6 +849,10 @@ export function makePhone({ modal, dialog, icon, aid, bench, retrofit, fitDial, 
   const deep = () => isOpen() && page !== basePage
   function back() {
     if (!deep()) return false
+    if (page === 'mirror') {
+      returnToBag()
+      return true
+    }
     render('home', `[data-app="${page}"]`)
     return true
   }

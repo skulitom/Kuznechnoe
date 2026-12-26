@@ -2913,7 +2913,7 @@ function navigate(groundStep) {
     dialog(html, kind)
     if (kind === 'phone') teacher.did('phone')
   }
-  phone = makePhone({ modal, bag, s, icon, aid,
+  phone = makePhone({ modal, bag, s, icon, aid, slot: () => friends?.slot ?? 0,
     bench: () => workbench(s, walkEye),
     retrofit(id) {
       if (fitAt(s, walkEye, bag, id)) {
