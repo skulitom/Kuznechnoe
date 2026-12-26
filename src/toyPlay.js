@@ -11,7 +11,7 @@ const everyBubble = .062, everyJet = .034, jetSpeed = 9.5
 
 export function toyPlay({ s, player, friends = () => [], sound = () => {}, splash = () => {}, impact = () => {}, random = Math.random }) {
   const bubbles = [], drops = [], hits = [], users = new Map(), fresh = { bubbles: [], drops: [] }, at = {}
-  let now = 0, blown = 0, squirted = 0, soaked = 0
+  let now = 0, blown = 0, squirted = 0, soaked = 0, nextPop = 0
   const wide = n => (random() * 2 - 1) * n
   // The water, the ground, a wall, a counter or what is overhead.
   function blocked(x, y, z) {
@@ -83,6 +83,7 @@ export function toyPlay({ s, player, friends = () => [], sound = () => {}, splas
   const wayOf = id => id === 'puzyri' ? 'soap' : id === 'pistolet' ? 'squirt' : null
 
   function step(dt) {
+    const previous = now
     now += dt
     const mine = s.mode === 'walk' && !(s.fling < Infinity) && wayOf(s.food)
     if (mine && s.mealAge < mealTime[mine]) use('me', mine, s.mealAge, () => ({ x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z, yaw: s.yaw, pitch: s.pitch }), dt)
@@ -106,6 +107,21 @@ export function toyPlay({ s, player, friends = () => [], sound = () => {}, splas
       if (hit.on === 'me') soaked++
       impact(hit)
       sound('spatter', hit, hit.on === 'me' ? 1 : .6)
+    }
+    // Bubbles can hit a wall out of order. Use the actual burst, not removal
+    // from the queue, and leave space between pops even with several players.
+    if (s.mode === 'walk' && now >= nextPop) {
+      for (const b of bubbles) {
+        const end = b.born + b.life
+        if (end <= previous || end > now || now - end > .12) continue
+        bubbleAt(b, b.life, at)
+        if (hypot(at.x - s.x, at.z - s.z) >= 4) continue
+        const ear = player.surface(s.x, s.z) + s.jump + eyeHeight(s)
+        if (Math.abs(at.y - ear) > 2.5) continue
+        sound('soapPop', { ...at }, b.size / .046)
+        nextPop = now + .18
+        break
+      }
     }
     const alive = one => now < one.born + one.life
     while (bubbles.length && !alive(bubbles[0])) bubbles.shift()

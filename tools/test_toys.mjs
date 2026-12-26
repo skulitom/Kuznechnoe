@@ -126,6 +126,36 @@ test('bubbles drift off while the button is held and burst on what they meet', (
   wall.meals.press()
   wall.run(3)
   for (const b of wall.toys.bubbles) assert.ok(bubbleAt(b, b.life).z > -1.25)
+  const pops = wall.heard.filter(kind => kind === 'soapPop').length
+  assert.ok(pops > 0 && pops <= 17, 'leave space between bursts at a wall')
+})
+
+test('only nearby bubbles pop, once at the end of their own flight', () => {
+  const { toys, heard } = child()
+  const add = (life, x = 1, y = 1.6) => toys.bubbles.push({ x, y, z: 0, born: 0, life, size: .03, seed: 0, vx: 0, vy: 0, vz: 0 })
+  add(2)
+  add(.2)
+  add(.21)
+  add(.45, 9)
+  add(.52, 0, 6)
+  add(.6)
+  toys.step(.19)
+  assert.deepEqual(heard, [])
+  toys.step(.02)
+  assert.deepEqual(heard, ['soapPop'])
+  toys.step(.25)
+  toys.step(.09)
+  assert.deepEqual(heard, ['soapPop'])
+  toys.step(2)
+  assert.deepEqual(heard, ['soapPop'], 'no late pops after missing a frame')
+})
+
+test('one pump when a long frame crosses both trigger and repeat', () => {
+  const t = child()
+  t.give('pistolet')
+  t.meals.press()
+  t.meals.step(.4)
+  assert.deepEqual(t.heard, ['squirt'])
 })
 
 test('a water pistol wets the ground, the lake and a friend', () => {

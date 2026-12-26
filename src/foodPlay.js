@@ -106,11 +106,11 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     const passed = at => before < at && s.mealAge >= at
     // A toy never runs out. Holding on goes on blowing or squirting.
     if (way === 'soap' || way === 'squirt') {
-      if (passed(swallow[way])) sound(way === 'soap' ? 'breath' : 'squirt', s, way === 'soap' ? .3 : 1)
-      if (s.mealMore && passed(loop.at)) {
+      const repeat = s.mealMore && passed(loop.at)
+      if (repeat || passed(swallow[way])) sound(way === 'soap' ? 'breath' : 'squirt', s, way === 'soap' ? .3 : 1)
+      if (repeat) {
         s.mealAge = swallow[way]
         s.mealRound++
-        sound(way === 'soap' ? 'breath' : 'squirt', s, way === 'soap' ? .3 : 1)
       } else if (s.mealAge >= mealTime[way]) s.mealAge = Infinity
       return true
     }

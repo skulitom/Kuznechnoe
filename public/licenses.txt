@@ -344,6 +344,8 @@ Five short turns of the reel fit between pulls on the handle.
 ChatGPT Sound generated the hand grips, glass taps, tin clatter,
 plastic knocks, rubber ball and breaking bottle in audio/objects.mp3.
 The impact sounds layer a soft thud with the ring of the material.
+ChatGPT Sound generated the pops, small water drops, squirting
+trigger and water impacts in audio/toys.mp3.
 ChatGPT Sound generated the source effects for audio/deck.mp3.
 Separate key presses and releases, opening and closing the lid and
 sliding a cassette into place follow the hands on the player.
