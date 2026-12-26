@@ -396,3 +396,59 @@ dialog.together {
     padding: 22px;
   }
 }
+
+/* A group can wait here without time passing in the town. */
+.together .crewSize {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 18px;
+  align-items: center;
+}
+.crewSize span { margin-right: auto; }
+.crewSize button {
+  width: 44px;
+  height: 42px;
+  border-radius: 12px;
+  background: #ffffff14;
+  font-weight: 650;
+}
+.crewSize button[aria-pressed=true] {
+  background: var(--sun);
+  color: var(--ink);
+}
+.companion .voted { color: var(--sun); }
+.together > :is(#readyWalk, #newCrew) {
+  width: 100%;
+}
+.together #readyWalk, .together #readyWalk + #inviteLink { margin-top: 12px; }
+.together .own div { min-width: 0; }
+.together #dismiss[hidden] { display: none; }
+.together .storyCard {
+  padding: 16px;
+  background: #ffffff0d;
+  border-radius: 16px;
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+.storyCard div {
+  font-size: 13px;
+  color: var(--sun);
+}
+.storyList {
+  display: grid;
+  gap: 6px;
+  margin-top: 18px;
+}
+.storyList .saveRow {
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: #ffffff0d;
+  text-align: left;
+}
+.saveRow svg { color: var(--sun); flex: none; }
+.saveRow:hover, .crewSize button[aria-pressed=false]:hover { background: #ffffff20; }
+.storyList .saveRow small { margin-top: 3px; }

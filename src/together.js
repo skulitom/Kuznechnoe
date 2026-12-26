@@ -1,7 +1,11 @@
 import { UsersRound, Check, CircleX, Copy, Crown, Footprints, UserRoundPlus, LogOut, Hand, EyeOff } from 'lucide'
 import { tr } from './language.js'
-import { enterGame, game, gameOfCode } from './gameMode.js'
-import { invitation, inviteText, poseActions, position, walkParty } from './walkParty.js'
+import { crew, enterGame, game, gameOfCode } from './gameMode.js'
+import { hosted, openCrew, readInvite, recordCrew, takeStart } from './crewSave.js'
+import { crewStart } from './crewStart.js'
+import { storySaves } from './storySaves.js'
+import { questMask } from './questTracker.js'
+import { inviteText, poseActions, position, walkParty } from './walkParty.js'
 import { eyeHeight } from './walk.js'
 import { friendsWalk } from './walkLink.js'
 import { maxEarshot } from './nearbySound.js'
@@ -38,7 +42,7 @@ const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) ===
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ world, s, player, ground, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, tea, home = () => ({}), doing = () => null, onWords, onNear = () => {}, letGo, lockMouse }) {
+export function together({ journal, bagSaved, keepSky, world, s, player, ground, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, tea, home = () => ({}), doing = () => null, onWords, onNear = () => {}, letGo, lockMouse }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
@@ -265,7 +269,8 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
   const localAddress = /^(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)$/.test(location.hostname)
   // While somebody types their name into the dialog it is neither closed nor drawn anew.
   const naming = () => !!document.activeElement && document.activeElement === el('ownName')
-  const showing = () => modal.open && modal.classList.contains('together') && !naming()
+  const inParty = () => modal.open && modal.classList.contains('together') && !modal.classList.contains('saves')
+  const showing = () => inParty() && !naming()
   const label = () => tr('Гулять вместе', 'Walk together')
 
   const errors = () => ({
@@ -347,11 +352,21 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
     // The host leaves, and somebody else leads and looks after the town from now on. `late` if
     // that happened while I was away. Then it may have been my own lead.
     onHeir(next, left, lead, late, shared) {
+      if (gate?.waiting) {
+        if (lead) gate.host(Math.max(2, gate.waiting))
+        else gate.join()
+      }
       morning.forget()
       if (lead) {
         // Theirs is the town that everybody shares, and mine waits. If it was mine before somebody
         // else led for a while, it is mine again.
-        if (shared && !mine?.items) mine = null
+        if (gate) {
+          // This save belongs to the group. The new host can resume the town
+          // they took over, including its current weather, on this browser.
+          mine = null
+          keepsSave = sharedSave = true
+          keepSky()
+        } else if (shared && !mine?.items) mine = null
         else {
           const { planted, summits, ...rest } = ownTown()
           mine = rest
@@ -490,13 +505,17 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
     teaNow: () => tea().row(),
     // The things to play with in the flat, each by its name.
     onHome(text, pose, slot) {
+      if (gate && text.startsWith('group ')) return pose ? gate.requested(text.slice(6), slot) : gate.match(text.slice(6))
       const [, name, rest] = /^(\w+) (.*)$/.exec(text) ?? [], thing = Object.hasOwn(home(), name ?? '') && home()[name]
       if (!thing) return false
       if (!pose) visiting()
       invalidate()
       return pose ? thing.requested(rest, pose, slot) : thing.match(rest)
     },
-    homeNow: () => Object.entries(home()).map(([name, thing]) => name + ' ' + thing.row()),
+    homeNow: () => [
+      ...Object.entries(home()).map(([name, thing]) => name + ' ' + thing.row()),
+      ...(gate ? ['group ' + gate.row()] : []),
+    ],
     onHeavy(text) {
       visiting()
       return heavy().match(text)
@@ -594,6 +613,7 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
       visitors.get(slot)?.avatar.wear()
       points.forget(slot)
       const i = others.findIndex(p => p.slot === slot)
+      gate?.left(slot)
       if (i < 0) return
       others.splice(i, 1)
       const entry = visitors.get(slot)
@@ -655,7 +675,9 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
         }
         invalidate()
       }
+      if (gate?.waiting && next === 'waiting' && host) gate.host(gate.waiting)
       if (!party.active) {
+        gate?.reset()
         last = null
         sketch?.alone()
         morning.forget()
@@ -672,7 +694,8 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
         back = false
         settling = performance.now() + 2600
         catNews = 0
-        if (showing()) modal.close()
+        if (gate?.waiting) open()
+        else if (showing()) modal.close()
         if (away) {
           // What they have planted and what clings to them is told anew.
           standing.clear()
@@ -698,6 +721,27 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
       if (document.hidden && party.active) keepSession()
     },
   })
+  const gate = crew && journal ? crewStart({
+    log: journal, mask: questMask, self: () => party.slot, leads: () => party.schedulesBlasts,
+    present: () => party.guests, ask: text => party.askHome('group ' + text),
+    tell: text => party.tellHome('group ' + text), changed: () => { if (party.active) redraw() },
+    begin() {
+      if (inParty()) modal.close()
+      invalidate()
+    },
+  }) : null
+  const ticket = code => crew ? code + '~' + crew : code
+  const owned = gate && hosted().find(row => row.id === crew)
+  let keepsSave = !!owned, sharedSave = !!owned?.together
+  function saves() {
+    if (!journal) return
+    storySaves({ dialog, modal, icon, journal, active: party.active, multiplayer: !privateCopy,
+      guest: party.active && !host,
+      save() {
+        walked()?.save()
+        return keepWorld(true) && journal.save() && bagSaved()
+      } })
+  }
   // Who leaves and who leads from now on. If that is me, no number of mine could show it.
   function crown() {
     const { left, next, lead } = successor
@@ -738,18 +782,26 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
   function begin(code) {
     if (!code && !startHost()) return
     host = !code
-    guestCode = code || ''
+    guestCode = code ? ticket(code) : ''
     // Nobody from an earlier walk is here.
     names.clear()
     sketch?.begin(host)
     // A phone can leave the cursor in the field while another button is tapped.
     el('ownName')?.blur()
     party.start(code)
+    if (gate && party.active) {
+      if (code) gate.join()
+      else {
+        keepsSave = sharedSave = true
+        gate.host()
+      }
+      open()
+    }
     remember()
   }
   // Their own name, which friends see. It is kept a moment after the last letter.
   const nameField = () => `<input id="ownName" maxlength="${longest}" placeholder="${tr('Ваше имя', 'Your name')}" aria-label="${tr('Ваше имя', 'Your name')}" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" spellcheck="false">`
-  const drawn = () => JSON.stringify([mode, others.map(p => p.slot), party.lead, party.heir, [...ways], [...names], newest, s.hid])
+  const drawn = () => JSON.stringify([mode, gate?.row(), others.map(p => p.slot), party.lead, party.heir, [...ways], [...names], newest, s.hid])
   function listenToName(field) {
     let timer, before
     const save = () => {
@@ -780,11 +832,16 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
       const role = [me && tr('Вы', 'You'), slot === party.lead && tr('Ведущий', 'Host'), !me && connection(slot)].filter(Boolean).join(' · ').replace(/^./, letter => letter.toUpperCase())
       const person = others.find(p => p.slot === slot)
       const near = person?.hid || s.hid && (me || person) ? me || person.hid ? tr('прячется', 'hiding') : '' : person && last ? Math.round(Math.hypot(person.x - last.x, person.z - last.z, person.y - last.y)) + tr(' м', ' m') : ''
-      return `<div class="companion${me ? ' own' : ''}">${number(slot)}<div>${me ? nameField() : playerName(slot)}<small>${role}</small></div><b>${near}</b></div>`
+      const status = gate?.waiting ? gate.voted(slot) ? tr('Готово', 'Ready') : tr('Ждём', 'Waiting') : near
+      return `<div class="companion${me ? ' own' : ''}">${number(slot)}<div>${me ? nameField() : playerName(slot)}<small>${role}</small></div><b class="${gate?.voted(slot) ? 'voted' : ''}">${status}</b></div>`
     }).join('')
   }
   const gathered = () => {
     const count = others.length + 1
+    if (gate?.waiting) {
+      const voted = [party.slot, ...others.map(p => p.slot)].filter(gate.voted).length
+      return tr('Готовы', 'Ready to start') + '<b>' + voted + ' / ' + Math.max(gate.waiting, count) + '</b>'
+    }
     return `${mode === 'waiting' ? tr('Ждём друзей', 'Waiting for friends')
       : count === partySize ? tr('Все в сборе', 'Group full') : tr('На прогулке', 'On this walk')}<b>${count} / ${partySize}</b>`
   }
@@ -805,10 +862,12 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
     onPage = drawn()
   }
   function open() {
-    const title = '<h2>' + icon(UsersRound, 24) + label() + '</h2>'
+    const heading = gate?.waiting ? tr('Начать вместе', 'Start together') : label()
+    const title = '<h2>' + icon(UsersRound, 24) + heading + '</h2>'
     const action = (id, shape, text, style = 'accent') =>
       '<button id="' + id + '" class="pill ' + style + '">' + icon(shape, 17) + text + '</button>'
-    const info = tr(
+    const info = journal ? tr('У каждого свой рюкзак. Начните новую игру с общей целью или пригласите друзей в текущую.',
+      'Everyone keeps their own bag. Start a new story with shared objectives or invite friends into this one.') : tr(
       'До четырёх человек в одной прогулке. У каждого своя карта и камера. Любой может менять время года, погоду и время суток для всей группы.',
       'Walk together with up to four people. Everyone has their own map and camera. Anyone can change the season, weather and time of day for the group.',
     )
@@ -817,7 +876,7 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
       'Friends find each other through PeerJS, HiveMQ and EMQX and play over a direct link, so they may see each other’s IP addresses. If your networks allow no direct link, play goes through HiveMQ or EMQX, encrypted. Invite only people you trust.',
     )
     // Whoever leads can also leave the walk to a friend.
-    const heir = party.heir
+    const heir = gate?.waiting ? undefined : party.heir
     const end = heir !== undefined
       ? action('leaveWalk', LogOut, tr('Уйти', 'Leave'), 'quiet') + action('endWalk', CircleX, tr('Закончить для всех', 'End for everyone'), 'quiet')
       : action('leaveWalk', LogOut, host ? tr('Завершить', 'End walk') : tr('Выйти', 'Leave'), 'quiet')
@@ -854,7 +913,20 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
           : tr('Отправьте одну ссылку трём друзьям. Не закрывайте эту вкладку.',
               'Send the same link to up to three friends. Keep this tab open.')
       const invite = host && others.length + 1 < partySize
-      content = `<div class="partyCount">${gathered()}</div>
+      if (gate?.waiting === 1) {
+        content = '<p role="status">' + tr('Сверяем записи…', 'Checking in with the host…') + '</p>' + end
+      } else if (gate?.waiting) {
+        const yes = gate.voted(party.slot)
+        const size = host ? `<div class="crewSize" role="group" aria-label="${tr('Число игроков', 'Players')}">
+          <span>${tr('Игроков', 'Players')}</span>${[2, 3, 4].map(n =>
+            `<button data-size="${n}" aria-pressed="${gate.waiting === n}">${n}</button>`).join('')}</div>` : ''
+        content = `${size}<div class="partyCount" role="status">${gathered()}</div>
+          <div class="partyRoster">${roster()}</div>
+          <small>${tr('Начнём, как только все соберутся и подтвердят готовность.', 'The story starts when everyone is here and ready.')}</small>
+          ${action('readyWalk', Check, yes ? tr('Подождите', 'Undo ready') : tr('Можно начинать', 'I’m ready'), yes ? 'quiet' : 'accent')}
+          ${invite ? '<input id="inviteLink" aria-label="' + copy + '" readonly>' : ''}
+          <div class="pairActions">${invite ? action('copyInvite', Copy, copy, 'quiet') : ''}${end}</div>`
+      } else content = `<div class="partyCount">${gathered()}</div>
         <div class="partyRoster">${roster()}</div>
         ${newest && newest !== page ? '<p class="newerPage">' + tr('Вышла новая версия игры. Обновите страницу, прогулка продолжится.', 'A newer version is out. Reload the page and the walk carries on.') + '</p>' : ''}
         ${mode === 'connected' ? `<button id="hide" class="hideAway" role="switch" aria-checked="${!!s.hid}">${icon(EyeOff)}<span>${tr('Я прячусь', 'I’m hiding')}</span><i class="switch"></i></button>` : ''}
@@ -881,14 +953,15 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
         info +
         '</p>' +
         '<label class="ownName">' + tr('Ваше имя для друзей', 'Your name for friends') + nameField() + '</label>' +
+        (journal && !guestCode ? action('newCrew', UsersRound, tr('Начать новую игру вместе', 'New game together')) : '') +
         (guestCode
           ? ''
           : action(
               'hostWalk',
               UserRoundPlus,
-              standalone
-                ? tr('Создать приглашение', 'Create invite')
-                : tr('Пригласить друзей', 'Invite friends'),
+              journal ? crew ? tr('Продолжить вместе', 'Continue together') : tr('Пригласить в эту игру', 'Invite into this story')
+                : standalone ? tr('Создать приглашение', 'Create invite') : tr('Пригласить друзей', 'Invite friends'),
+              journal ? 'quiet' : 'accent',
             )) +
         '<form id="inviteForm"><label for="invitation">' +
         (guestCode
@@ -911,6 +984,12 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
     }
     dialog(title + content, 'together')
     onPage = drawn()
+    if (gate?.waiting) {
+      el('dismiss').hidden = true
+      if (el('readyWalk')) el('readyWalk').onclick = () => gate.toggle()
+      for (const option of modal.querySelectorAll('[data-size]')) option.onclick = () => gate.size(Number(option.dataset.size))
+    }
+    if (el('newCrew')) el('newCrew').onclick = () => openCrew(null, true)
     if (el('hide')) el('hide').onclick = () => {
       s.hid = !s.hid
       el('hide').setAttribute('aria-checked', String(s.hid))
@@ -924,21 +1003,21 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
       field.oninput = () => field.setCustomValidity('')
       el('inviteForm').onsubmit = (e) => {
         e.preventDefault()
-        const token = invitation(field.value)
+        const token = readInvite(field.value)
         if (!token) {
           field.setCustomValidity(errors().invalid)
           field.reportValidity()
           return
         }
         // Friends play the game of whoever invites them. The invitation is there again after that.
-        if (gameOfCode(token.code) !== game) return enterGame(gameOfCode(token.code), 'together=' + token.code)
+        if (gameOfCode(token.code) !== game || token.crew !== crew) return enterGame(gameOfCode(token.code), 'together=' + token.ticket)
         begin(token.code)
       }
     }
     if (el('inviteLink')) {
       const field = el('inviteLink'),
         copy = el('copyInvite')
-      field.value = inviteText(location.href, pass)
+      field.value = inviteText(location.href, ticket(pass))
       field.onclick = () => field.select()
       copy.onclick = async () => {
         try {
@@ -957,7 +1036,7 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
         // Somebody may have looked away since this was drawn.
         const first = party.heir, next = heir !== undefined && first !== undefined && playerName(first)
         // They can come back by the same invite, unless the walk ends with them.
-        if (host) guestCode = next ? pass : ''
+        if (host) guestCode = next ? ticket(pass) : ''
         if (next) party.handOver()
         else party.leave()
         modal.close()
@@ -970,8 +1049,8 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
   }
   function acceptLink() {
     if (!world || !location.hash.startsWith('#together=')) return false
-    const code = invitation(location.hash)?.code
-    if (code && gameOfCode(code) !== game && !party.active) {
+    const token = readInvite(location.hash), code = token?.ticket
+    if (code && (gameOfCode(code) !== game || token.crew !== crew) && !party.active) {
       enterGame(gameOfCode(code), 'together=' + code)
       return true
     }
@@ -989,10 +1068,15 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
   function resume(group) {
     if (!group) return
     host = group.host
-    guestCode = host ? '' : group.code
+    guestCode = host ? '' : ticket(group.code)
     // The host decides the season and the weather, whoever chose them.
     if (host && group.sky) onConditions(group.sky)
     party.start(group.code, group)
+    if (gate && party.active) {
+      if (!host) gate.join()
+      else if (group.waiting) gate.host(group.waiting)
+      if (gate.waiting) open()
+    }
     last = group.at
     back = !!last?.hid
   }
@@ -1068,11 +1152,13 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
   }
   // The town stays as it was left. A refresh among friends also needs theirs: what I was holding is
   // in my hand there.
-  function keepWorld() {
+  function keepWorld(force = false) {
     keeping = often
     if (!world || !settled || closed) return
     const own = ownTown(), drawn = { sketch: sketch?.keep() }
-    book.keep(party.active && mine ? { ...town(), ...drawn, own: mine } : { ...own, ...drawn }, own)
+    const kept = book.keep(party.active && mine ? { ...town(), ...drawn, own: mine } : { ...own, ...drawn }, own, force)
+    if (keepsSave && !mine) return recordCrew(journal.bits, sharedSave) && kept
+    return kept
   }
   function returnWorld(back) {
     const { sketch: drawn, own, ...rest } = book.last(back)
@@ -1086,7 +1172,7 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
     keepWorld()
     if (!party.active) return
     const { season, weather, timeOfDay, event } = s
-    keepGroup({ ...party.session, at: remember(), sky: { season, weather, timeOfDay, event } })
+    keepGroup({ ...party.session, waiting: gate?.waiting, at: remember(), sky: { season, weather, timeOfDay, event } })
   }
   window.addEventListener('pagehide', () => {
     keepSession()
@@ -1184,14 +1270,31 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
     get active() { return party.active },
     changeCondition: party.changeCondition,
     remember,
-    acceptLink,
+    acceptLink, saves,
+    get waiting() { return !!gate?.waiting || !!(gate && guestCode && mode === 'idle' && inParty()) },
+    discover(bits) {
+      if (gate) gate.discover(bits)
+      else journal?.add(bits)
+    },
     resume() {
       if (world) returnWorld()
       const group = world && lastGroup()
       if (group) {
         onTown(ownTown(), true)
         resume(group)
-      } else if (world) goHome()
+      } else if (world) {
+        goHome()
+        const start = gate && takeStart()
+        if (start) {
+          keepsSave = true
+          sharedSave = start === 'host'
+          recordCrew(journal.bits, sharedSave)
+          if (sharedSave && !privateCopy) {
+            open()
+            begin()
+          }
+        }
+      }
     },
     // Someone would like a new morning. With friends there it is a question first.
     propose: () => morning.propose(),
@@ -1215,6 +1318,8 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
       return party.active && last
     },
     update(dt, now = performance.now()) {
+      if (gate?.waiting && !inParty()) open()
+      gate?.flush(dt)
       framed = timeline()
       keeping -= dt
       if (keeping < 0) keepWorld()
@@ -1316,6 +1421,7 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
     },
     state: () => ({
       status: mode,
+      ...(gate && { waiting: gate.waiting, ready: gate.ready, progress: journal.bits }),
       ...(news.textContent ? { news: news.textContent } : {}),
       ...(party.active ? { ways: Object.fromEntries(Array.from(ways, ([slot, { way }]) => [slot, way])), servers: party.servers } : {}),
       ...(party.active ? { host, slot: party.slot, players: others } : {}),

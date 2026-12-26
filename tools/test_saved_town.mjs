@@ -12,6 +12,9 @@ const { test } = ownTime()
 const net = internet()
 const document = installWalkPage(net.on('here'))
 const { together } = await import('../src/together.js')
+const gameMode = await import('../src/gameMode.js')
+const { discoveryLog, hosted } = await import('../src/crewSave.js')
+const { questBits, questMask } = await import('../src/questTracker.js')
 const { angelPlay } = await import('../src/angels.js')
 const { campfirePlay } = await import('../src/campfire.js')
 const { fortPlay } = await import('../src/fortPlay.js')
@@ -29,6 +32,7 @@ let pages = []
 afterEach(() => {
   for (const p of pages) p.stop()
   pages = []
+  gameMode.play('explore')
 })
 after(() => net.close())
 // A browser with its own storage. `open` is a visit, `refresh` one in the same tab.
@@ -40,7 +44,7 @@ function browser(x) {
     last?.stop()
     if (type === 'navigate') tab = new Map()
     const heard = {}, timing = { getEntriesByType: () => [{ type }], now: () => performance.now() }
-    globalThis.window = { addEventListener: (what, then) => { heard[what] = then }, removeEventListener: nothing, document, performance: timing, sessionStorage: storage(tab), localStorage: storage(stored) }
+    globalThis.window = { addEventListener: (what, then) => { heard[what] = then }, removeEventListener: nothing, document, location, performance: timing, sessionStorage: storage(tab), localStorage: storage(stored) }
     last = page(x, heard, globalThis.window)
     last.friends.resume()
     return last
@@ -50,6 +54,8 @@ function browser(x) {
 function page(x, heard, window) {
   const s = { mode: 'walk', x, z: 0, yaw: 0, pitch: 0, crouch: 0, immersion: 0, jump: 0, season: 3, weather: 'clear', timeOfDay: 'daytime', event: 'none', planted: [], worn: [], fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity }
   const modal = element(), said = [], bag = pocket(nothing, null, null), towns = [], mornings = []
+  const journal = gameMode.crew ? discoveryLog(questMask, window) : null
+  modal.querySelectorAll = () => []
   const player = quiet({ surface: () => 10, snowGround: () => 10, climbing: false, onRoof: false, giveWay: () => false, beside: p => ({ x: p.x + 1, z: 0 }) })
   const world = quiet({ cats: quiet({ news: () => [], petting: false, stirred: false, visiting: false }), tv: { study: { elapsed: null }, lounge: { elapsed: null } } })
   let friends
@@ -69,17 +75,17 @@ function page(x, heard, window) {
     globalThis.window = window
     try { return run(...args) } finally { globalThis.window = other }
   }
-  friends = together(quiet({ world, s, player, modal, reduced: true, icon: () => '', tell: text => said.push(text), startHost: () => true, travel: at => Object.assign(s, at), sledding: nothing, points: quiet({}), sketch: quiet({}),
+  friends = together(quiet({ world, s, player, modal, journal, reduced: true, icon: () => '', tell: text => said.push(text), startHost: () => true, travel: at => Object.assign(s, at), sledding: nothing, points: quiet({}), sketch: quiet({}),
     belaying: () => quiet({}), summits: () => quiet({ news: () => [] }), ...Object.fromEntries(Object.entries(plays).map(([k, play]) => [k, () => play])),
     onFire: (text, pose) => pose ? plays.fires.requested(text, pose) : plays.fires.receive(text),
     onTown: (town, away) => towns.push([town, away]), onDawn: turn => mornings.push(turn),
     dialog(html, kind) {
       modal.classList.add(kind)
-      Object.assign(modal, { innerHTML: html, open: true, close: () => { modal.open = false } })
+      Object.assign(modal, { innerHTML: '<button id="dismiss"></button>' + html, open: true, close: () => { modal.open = false } })
     } }))
   friends.mount()
   const step = here(() => friends.update(.03)), timer = setInterval(step, 30), open = found.get('together').onclick
-  const me = { s, said, friends, plays, towns, mornings, open, sees: () => friends.others.map(p => p.slot),
+  const me = { s, said, friends, plays, towns, mornings, open, bag, modal, sees: () => friends.others.map(p => p.slot),
     press(id) {
       open()
       here(found.get(id).onclick)()
@@ -247,6 +253,45 @@ test('whoever leads a friend’s walk keeps the friend’s town going, also over
   heir.press('endWalk')
   assert.deepEqual(heir.town(), mine)
   assert.deepEqual(two.open().town(), mine)
+})
+
+test('a shared story waits through a refresh, shares finds both ways and stays with the next host', async () => {
+  gameMode.play('tuesday', '012345abcdef')
+  const one = browser(0), two = browser(6), first = one.open()
+  first.use('baikal', 105)
+  const town = first.town(), link = await invite(first)
+  assert.ok(link.endsWith('~' + gameMode.crew))
+  const host = one.refresh(), guest = two.open()
+  assert.ok(host.friends.waiting)
+  guest.join(link)
+  await reunited(host, guest)
+  await until(() => guest.friends.state().waiting === 2)
+  host.press('readyWalk')
+  await until(() => guest.friends.state().ready === 1)
+  assert.ok([host, guest].every(p => p.modal.open && p.friends.waiting))
+  guest.press('readyWalk')
+  await until(() => [host, guest].every(p => !p.modal.open && !p.friends.waiting))
+  await same(guest, town)
+
+  host.bag.stitch('greet')
+  const greeting = questBits(host.s, host.bag)
+  host.friends.discover(greeting)
+  await until(() => guest.friends.state().progress === greeting)
+  guest.bag.takeDial()
+  const find = questBits(guest.s, guest.bag), both = greeting | find
+  guest.friends.discover(find)
+  await until(() => [host, guest].every(p => p.friends.state().progress === both))
+  assert.equal(host.bag.dial, undefined)
+  assert.equal(guest.bag.kerchief, null)
+
+  host.press('leaveWalk')
+  await until(() => guest.friends.state().host && guest.friends.state().status === 'waiting', 9000)
+  assert.ok(!guest.friends.waiting)
+  guest.press('leaveWalk')
+  const next = two.open()
+  assert.deepEqual(next.town(), town)
+  assert.equal(next.friends.state().progress, both)
+  assert.ok(hosted().some(row => row.id === gameMode.crew && row.bits === both && row.together))
 })
 
 test('alone, a new morning puts everything back, and it stays that way', async () => {

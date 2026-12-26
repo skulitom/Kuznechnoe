@@ -2,7 +2,7 @@ import { readGrip, writeGrip, writePress } from './gripPlan.js'
 import { readCycle, writeCycle } from './cyclePose.js'
 import { canSet, sharedDial, validDial } from './dialPlan.js'
 import { reach, strandKind } from './strandTools.js'
-import { codeMark, story } from './gameMode.js'
+import { codeMark, crew, story } from './gameMode.js'
 import { cleanWords, readName, writeName } from './names.js'
 import { bounds } from './walk.js'
 import { longestCut } from './powerCut.js'
@@ -638,7 +638,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     }
     // Their world is now the one that everybody shares. My own waits until I am alone.
     function lead(next, faces, items, pause = 0) {
-      const before = r.shared ? [] : [...local.values()]
+      const before = r.shared || crew ? [] : [...local.values()]
       local.clear()
       nextItem = Math.max(nextItem, ...Array.from(items.keys(), id => id + 1))
       for (const [id, item] of items) local.set(id > 0 ? id : nextItem++, item)
@@ -1711,6 +1711,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     get slot() { return number(room?.slot ?? 0) },
     // The number of whoever leads the walk.
     get lead() { return number(0) },
+    // Include a connected guest even while their first pose is still in flight.
+    get guests() { return room?.host ? Array.from(room.links.keys(), number) : [] },
     // What has gone through each server.
     get servers() { return room?.peer?.line?.list.map(({ name, open, parcels, bytes }) => ({ name, open, parcels, bytes })) },
     get active() { return !!room },

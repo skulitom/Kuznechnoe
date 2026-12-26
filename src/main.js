@@ -69,6 +69,7 @@ import {
   Fish as FishIcon,
   Flashlight,
   PawPrint,
+  NotebookTabs,
   Smartphone,
   Backpack,
   Coffee,
@@ -182,7 +183,10 @@ import { eyelids } from './eyelids.js'
 import { cassettes, readDeck } from './tapePlan.js'
 import { deckId, isTape, tapeNumber } from './tapeList.js'
 import { toolOf } from './fitPlan.js'
-import { enterGame, game, games, story } from './gameMode.js'
+import { discoveryLog } from './crewSave.js'
+import { mountQuest, questBits, questMask } from './questTracker.js'
+import './questTracker.css'
+import { crew, enterGame, game, games, story } from './gameMode.js'
 import { bedside } from './flatSeats.js'
 import { markAt } from './rockShip.js'
 import { tapeSpots } from './tapeSpots.js'
@@ -707,6 +711,7 @@ function header(keepSearch = false) {
       <div role="group" aria-labelledby="gameLabel">
         ${choices('game', games, [Trees, AlarmClock], [tr('Просто гулять', 'Explore'), tr('Снова вторник', 'Tuesday Again')])}
       </div>
+      ${story() ? row('storySaves', NotebookTabs, tr('Сохранения', 'Story saves'), '', 'aria-haspopup="dialog"') : ''}
       ${row('menuPhone', Smartphone, tr('Телефон', 'Phone'), key('Q'), 'class="onWalk" aria-keyshortcuts="Q"')}
       <div class="menuPair">
         ${row('help', Keyboard, tr('Управление', 'Controls'), key('F1'), 'aria-keyshortcuts="F1" aria-haspopup="dialog"')}
@@ -745,6 +750,7 @@ function header(keepSearch = false) {
   el('flashlight').setAttribute('aria-keyshortcuts', 'F')
   el('flashlight').onclick = el('menuFlashlight').onclick = toggleFlashlight
   el('menuPhone').onclick = () => phone.open()
+  if (el('storySaves')) el('storySaves').onclick = () => friends.saves()
   el('sound').setAttribute('aria-keyshortcuts', 'N')
   el('sound').onclick = ambience.toggle
   el('language').onclick = changeLanguage
@@ -3959,7 +3965,12 @@ async function start() {
     world.puddles.ripple(at, landing ? 1.4 : .55 + .08 * pace)
     world.groundLife.footfall(at, pace, landing, surface)
   }
+  const journal = onFoot() ? discoveryLog(questMask) : null
   friends = together({
+    journal, bagSaved: () => bag.saved,
+    keepSky() {
+      for (const key of ['season', 'weather', 'timeOfDay', 'event']) savePreference(key, s[key])
+    },
     ground: groundMemory(s, snow, treads, { paths, branches }),
     sketch,
     doing: () => doingNow({ hidden: document.hidden, mode: s.mode, dialog: modal.open && (['railMap', 'computer', 'phone'].find(kind => modal.classList.contains(kind)) ?? 'page'),
@@ -4049,6 +4060,9 @@ async function start() {
     darkness: () => outage.now,
     onDark: (left, age) => outage.receive(left, age),
     onConditions(changes) {
+      if (crew && friends.schedulesBlasts) {
+        for (const [key, value] of Object.entries(changes)) if (s[key] !== value) savePreference(key, value)
+      }
       if (!Object.keys(changes).some(k => s[k] !== changes[k])) return
       Object.assign(s, changes)
       showConditions()
@@ -4120,6 +4134,7 @@ async function start() {
     if (keepMap && world && guide.selected && !guide.selected.lines) visit(guide.selected)
   }
   friends.resume()
+  const track = journal && mountQuest({ app: el('app'), icon })
   back ??= pageHistory()
   back.sync()
   const remember = () => {
@@ -4175,6 +4190,12 @@ async function start() {
     },
   })
   const update = (dt, time, now) => {
+    if (friends.waiting) {
+      friends.update(dt, now)
+      back.sync()
+      track?.(journal.bits, false)
+      return
+    }
     input(dt)
     lines.step(dt)
     back.sync()
@@ -4183,6 +4204,10 @@ async function start() {
     if (care?.step(dt)) dirty = true
     if (!modal.open && aid?.step(dt)) dirty = true
     showAid?.()
+    if (track) {
+      friends.discover(questBits(s, bag))
+      track(journal.bits, s.mode === 'walk' && !modal.open && !s.binoculars && !s.picking && !phone.isOpen())
+    }
     if (flight) {
       if (flight.step(time)) flight = null
       dirty = true
