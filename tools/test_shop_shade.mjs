@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import { unused } from '../src/shaderText.js'
 import { batch } from '../src/shopBatch.js'
 
 test('floor shading follows the turned plinth and leaves the aisle and raised shelf clear', () => {
@@ -18,4 +19,9 @@ test('floor shading follows the turned plinth and leaves the aisle and raised sh
   assert.equal(at(6, 3), 255)
   assert.equal(at(7, 5), 255)
   assert.equal(map.version, 0)
+  // A map whose branch is gone from the shader text stops the program, and the floor is not drawn.
+  const removed = new Set([...Object.keys(unused), ...Object.values(unused).flat()])
+  for (const { material } of scene.children) for (const [name, value] of Object.entries(material)) {
+    if (value?.isTexture) assert.ok(!removed.has('USE_' + name.toUpperCase()), name)
+  }
 })
