@@ -386,6 +386,7 @@ export function carryView(camera, ball) {
   const tip = new T.Vector3(), sway = carrySway(), pickup = pickupView(camera)
   const sleeve = new T.MeshLambertMaterial({ userData: { held: true } })
   const group = new HandGroup()
+  group.visible = false
   camera.add(group)
   function forearm(parent) {
     const arm = new T.Group()
@@ -740,10 +741,9 @@ export function carryView(camera, ball) {
       yield
     }
   }
-  let pointing
+  let pointing, lowering
   function draw(s, play, visible, slot, reduced, sleeveFromPoint) {
     const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can, cracker = s.cracker, finds = s.finds, meal = s.food
-    pickup.reset()
     camera.userData.nozzle = null
     leftWay = 'left'
     const follow = !reduced && !cracker && !finds && !meal && play?.release < swingTime
@@ -751,6 +751,26 @@ export function carryView(camera, ball) {
     rummage?.hide()
     if (bits) bits.visible = false
     if (dropped) dropped.visible = false
+    // Manual pocket changes share one dip. Take the current grip below
+    // the frame before drawing its replacement. A use always takes priority.
+    const swap = play?.pickup === 'swap', stow = play?.pickup === 'stow'
+    if (!visible || reduced || !(swap || stow) || play.lift >= pickupTime || play.lift < lowering?.age) lowering = null
+    if (visible && !reduced && (swap || stow) && play.lift < contactTime) {
+      lowering ??= { y: group.position.y }
+      lowering.age = play.lift
+      if (!group.visible || follow || s.pull || s.fling < Infinity || s.spraying || s.reaching || s.cast || s.crackerLit ||
+        s.raised || s.tapesUp || s.mealAge < Infinity || s.eating < eatTime || s.blowing < blowTime ||
+        s.stoking < stokeTime || s.strewing < strewTime || s.laying < layTime) lowering.cancelled = true
+      if (!lowering.cancelled) {
+        const low = group.position.z * 2.4 / camera.projectionMatrix.elements[5]
+        group.position.y = T.MathUtils.lerp(lowering.y, Math.min(low, lowering.y), smooth(play.lift, 0, contactTime))
+        pointing = null
+        sway(s, play, false)
+        return
+      }
+    }
+    if (lowering) lowering.age = play.lift
+    pickup.reset()
     group.visible = visible && (rocket || sparkler || can || !!cracker || !!finds || !!meal || !!s.lens || !!s.snowball || follow)
     if (pole.at != null && (!group.visible || meal !== rodId)) {
       pole.at = undefined
@@ -1209,7 +1229,9 @@ export function carryView(camera, ball) {
     }
     // A use can start on the same frame as a pickup. Let the action
     // take over by the time the hands meet or the item has to aim.
-    const age = play.lift ?? 1, data = shown.userData
+    const age = swap && lowering && !lowering.cancelled ?
+      (play.lift - contactTime) * pickupTime / (pickupTime - contactTime) : play.lift ?? 1
+    const data = shown.userData
     const steady = data.level || data.way === 'drink' || data.kind === 'cup' || mouthful[finds]
     const suspended = data.kind === 'handle' || data.kind === 'bar' || data.kind === 'coil'
     const drift = sway(s, play, !reduced && !follow && data.kind !== 'rod', steady, suspended)

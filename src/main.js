@@ -1462,7 +1462,8 @@ function putInHand(item, pickup, origin) {
 // Take something out, or put it away, and show what else there is.
 function take(item, gained, origin) {
   const before = s.food ?? heldItem(s)
-  putInHand(item, gained ? 'reach' : 'pocket', origin)
+  const pickup = gained ? 'reach' : !item ? 'stow' : before && before !== item ? 'swap' : 'pocket'
+  putInHand(item, pickup, origin)
   const after = s.food ?? heldItem(s)
   if (!gained && before !== after) ambience.forage(after ? 'drawItem' : 'stowItem', s)
   belt.show(item ? 2400 : 1500, gained)

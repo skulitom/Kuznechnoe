@@ -240,7 +240,7 @@ export function snowView(scene, camera, roads, reduced) {
   function draw(s, play, visible, slot, pointing) {
     group.visible = !!play && s.mode === 'walk' && s.season === 3
     hold(s, play, visible && !!play && s.mode === 'walk' && !s.swimming && !play.climbing &&
-      (s.season === 3 || !!s.rocket || !!s.sparkler || !!s.lens || !!s.can || !!s.cracker || !!s.finds || !!s.food), slot, reduced, pointing)
+      (s.season === 3 || play.pickup === 'stow' || !!s.rocket || !!s.sparkler || !!s.lens || !!s.can || !!s.cracker || !!s.finds || !!s.food), slot, reduced, pointing)
     if (!group.visible) return
     trail(play)
     pawTrail(play.paws)

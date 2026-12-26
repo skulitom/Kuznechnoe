@@ -140,3 +140,31 @@ test('throwing during a scoop starts at the current wrist and meets the actual f
     assert.equal(view.occupied(), false)
   }
 })
+
+test('manual swaps change grips below the screen and stowing ends with a free hand', () => {
+  for (const aspect of [16 / 9, .46]) {
+    const { camera, group, view, draw } = rig(aspect)
+    const rest = draw(1), snack = { food: 'mishka', foodLeft: 3 }
+    const before = draw(0, null, snack, false, 'swap')
+    close(before.wrist.distanceTo(rest.wrist), 0)
+    const low = draw(.106, null, snack, false, 'swap')
+    assert.equal(low.glove, rest.glove)
+    assert.ok(low.item.project(camera).y < -1)
+    const change = draw(contactTime, null, snack, false, 'swap')
+    assert.notEqual(change.glove, rest.glove)
+    assert.ok(change.item.project(camera).y < -1)
+    draw(pickupTime, null, snack, false, 'swap')
+    const height = group.position.y
+    const stow = (lift, reduced = false) => view({}, { pickup: 'stow', lift, release: 9 }, true, 0, reduced)
+    stow(0)
+    close(group.position.y, height)
+    stow(.065)
+    assert.ok(group.position.y < height)
+    assert.equal(view.occupied(), true)
+    stow(.14)
+    assert.equal(view.occupied(), false)
+    draw(1)
+    stow(0, true)
+    assert.equal(view.occupied(), false)
+  }
+})
