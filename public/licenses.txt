@@ -330,9 +330,10 @@ Separate key presses and releases, opening and closing the lid and
 sliding a cassette into place follow the hands on the player.
 ChatGPT Sound generated the original music in audio/embers.mp3,
 audio/tape-waltz.mp3, audio/tape-dance.mp3, audio/tape-kantele.mp3,
-audio/tape-train.mp3 and audio/tape-cat.mp3. Each recording was edited
-to fit the side and processed with the same tape and speaker simulation
-as the opening piece on its cassette.
+audio/tape-train.mp3, audio/tape-cat.mp3, audio/tape-moon.mp3,
+audio/tape-eight.mp3 and audio/tape-rain.mp3. Each recording was
+edited to fit the side and processed with the same tape and speaker
+simulation as the opening piece on its cassette.
 ChatGPT Sound also generated the original effects in fireworks.mp3.
 The edited takes combine separate lift, whistle and burst recordings
 with cascading sparks, two sizes of firecracker, party poppers,

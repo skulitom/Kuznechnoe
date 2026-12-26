@@ -170,6 +170,9 @@ export const recordings = {
   kantele: { file: 'tape-kantele', seconds: 50.4 },
   train: { file: 'tape-train', seconds: 52 },
   cat: { file: 'tape-cat', seconds: 48.4 },
+  moon: { file: 'tape-moon', seconds: 52 },
+  eight: { file: 'tape-eight', seconds: 50.08 },
+  rain: { file: 'tape-rain', seconds: 52.64 },
 }
 
 // Two pieces, three times through on one side. Count on the

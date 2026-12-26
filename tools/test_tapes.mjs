@@ -565,6 +565,8 @@ test('only the chosen recordings load, and a short one can be retried independen
 
 test('the music is quiet, clean, in time and goes round without a click', () => {
   assert.equal(tunes.length, cassettes.length)
+  assert.deepEqual(Object.keys(recordings), tunes)
+  assert.equal(new Set(Object.values(recordings).map(r => r.file)).size, tunes.length)
   assert.deepEqual(Object.keys(hidden).length, secretTapes.length)
   for (const [i, name] of tunes.entries()) {
     const run = musicWave(i, hidden)
@@ -573,7 +575,7 @@ test('the music is quiet, clean, in time and goes round without a click', () => 
     assert.equal(next.done, false, name)
     while (!next.done) next = run.next()
     const wave = next.value, seconds = wave.length / musicRate
-    if (recordings[name]) assert.ok(near(seconds + recordings[name].seconds, pairDuration, 1 / musicRate), name)
+    assert.ok(near(seconds + recordings[name].seconds, pairDuration, 1 / musicRate), name)
     let sum = 0, peak = 0, mean = 0
     for (const v of wave) { sum += v * v; mean += v; peak = max(peak, abs(v)) }
     assert.ok(seconds > 45 && seconds < 60, name)
