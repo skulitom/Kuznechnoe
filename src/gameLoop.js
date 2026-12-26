@@ -36,6 +36,8 @@ export function gameLoop({ s, friends, update, draw, skipDraw }, browser = windo
   }
   return {
     start() {
+      // Manual steps can run while the page is still waiting for the world.
+      previous = time
       frame(time)
       browser.setInterval(background, 1000)
     },

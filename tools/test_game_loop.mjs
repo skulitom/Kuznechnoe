@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { gameLoop, catchUp } from '../src/gameLoop.js'
 
-function setup() {
+function setup(beforeStart) {
   const s = { climb: true, arms: 8 }
   const friends = { others: [{}], schedulesBlasts: true }
   const events = []
@@ -25,6 +25,7 @@ function setup() {
     skipDraw: stamp => stamp === 510,
     draw: (time, force = false) => events.push(['draw', time, force]),
   }, browser)
+  beforeStart?.(loop)
   loop.start()
   return { browser, events, s, friends, loop }
 }
@@ -90,4 +91,11 @@ test('catch-up takes ten steps per second and skips all but the latest minute', 
     assert.equal(stamps[0], gap - count * 100 + 100)
     assert.equal(stamps.at(-1), gap)
   }
+})
+
+test('the first live tick adds no time after a manual step during loading', () => {
+  const { events } = setup(loop => loop.advance(160))
+  assert.deepEqual(events.slice(-3), [
+    ['draw', 660, true], ['step', 0, 660, undefined], ['draw', 660, false],
+  ])
 })
