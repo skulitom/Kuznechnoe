@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import * as T from 'three'
@@ -162,7 +164,7 @@ test('painters cut the same parts out of a whole picture and out of a strip', as
 
 test('the build only uses packed pictures of the originals as they are now', async t => {
   const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs')
-  const root = mkdtempSync('.cache/packed-')
+  const root = mkdtempSync(join(tmpdir(), 'packed-'))
   t.after(() => rmSync(root, { recursive: true }))
   assert.deepEqual(packedPictures({}, root), [])
   for (const dir of ['packed', 'public/textures']) mkdirSync(root + '/' + dir, { recursive: true })
@@ -186,16 +188,18 @@ test('the build only uses packed pictures of the originals as they are now', asy
   assert.equal(said.length, 2)
 })
 
-// The whole town, built once for three tests.
-let leaks, posts, planted
-const photographed = usedParts(16, built => {
-  leaks = gaps(built, solidHouses(built.data.buildings, built.H), 250);
-  ({ posts, trees: planted } = built.plants)
-})
-photographed.catch(() => {})
+// Build the town once, and only if a selected test needs it.
+let photographed, leaks, posts, planted
+function photograph() {
+  return photographed ??= usedParts(16, built => {
+    leaks = gaps(built, solidHouses(built.data.buildings, built.H), 250)
+    posts = built.plants.posts
+    planted = built.plants.trees
+  })
+}
 
 test('lamps, poles and the legs of pylons stop a person like trunks', async () => {
-  await photographed
+  await photograph()
   const found = (x, z) => { for (let i = 0; i < posts.length; i += 4) if (Math.hypot(posts[i] - x, posts[i + 2] - z) < posts[i + 3] + .1) return true }
   // Two street lamps, two poles by the road and two legs of a pylon.
   for (const [x, z] of [[250.86, 534.87], [710.98, 769.37], [285.7, 562.6], [-21.3, -446.9], [-37.47, -535.36], [-39.96, -539.93]]) assert.ok(found(x, z), `${x} ${z}`)
@@ -248,7 +252,7 @@ test('lamps, poles and the legs of pylons stop a person like trunks', async () =
 // A trunk that is modelled by itself would stick out of the one that comes with the tree. `rootedApart` leaves
 // out a tree that chance puts there, but a plan that gives both would lose its tree.
 test('no whole tree is planted on a trunk that the town models itself', async () => {
-  await photographed
+  await photograph()
   const cells = new Map(), key = (x, z) => Math.floor(x) * 8192 + Math.floor(z)
   for (let i = 0; i < posts.length; i += 4) cells.set(key(posts[i], posts[i + 2]), [...cells.get(key(posts[i], posts[i + 2])) ?? [], [posts[i], posts[i + 2]]])
   const whole = planted.filter(([, , h, k, lift, crowns]) => h > 3 && k < 4 && !crowns)
@@ -258,7 +262,7 @@ test('no whole tree is planted on a trunk that the town models itself', async ()
 })
 
 test('nothing can be seen through a house that hides what is behind it', async () => {
-  await photographed
+  await photograph()
   const listed = JSON.parse(readFileSync('src/solidHouses.json', 'utf8')), known = new Set(JSON.parse(readFileSync('public/geo/town.json', 'utf8')).buildings.map(([id]) => String(id)))
   assert.ok(Object.values(listed).filter(Boolean).length > 250)
   for (const id in listed) assert.ok(known.has(id) && (listed[id] === 0 || listed[id] > 2), `house ${id}`)
@@ -266,7 +270,7 @@ test('nothing can be seen through a house that hides what is behind it', async (
 })
 
 test('the walls only show parts that the packed photographs keep', async () => {
-  const used = await photographed, list = JSON.parse(readFileSync('packed/index.json', 'utf8'))
+  const used = await photograph(), list = JSON.parse(readFileSync('packed/index.json', 'utf8'))
   for (const name of ['eastwork', 'courtwork', 'brickwork', 'schoolwork', 'terraces', 'endwall', 'pioner12']) {
     const { cells } = used[name], shown = cells.filter(Boolean).length / cells.length
     assert.ok(shown > 0.05 && shown < 0.7, name + ' shows ' + shown)
@@ -2632,6 +2636,49 @@ test('resolution falls only for a slow graphics chip and recovers with room to s
   for (let i = 0; i < 3000; i++) still.frame(false, i * 66)
   assert.equal(still.ratio, 1)
   assert.equal(still.fit(2), 2)
+})
+
+test('recurring missed refreshes lower the resolution, isolated stalls do not', () => {
+  for (const every of [1, 4, 12]) {
+    const budget = frameBudget(1.5)
+    let now = 0, changes = 0, misses = 0
+    for (let i = 0; i < 240; i++) {
+      const late = budget.ratio > 1.4 && i % every === 0
+      if (late) misses++
+      now += late ? 33.33 : 16.67
+      if (budget.frame(true, now)) changes++
+    }
+    if (every === 12) assert.equal(changes, 0)
+    else {
+      assert.equal(changes, 1, 'keep the setting that brought smooth motion back')
+      assert.ok(misses <= 32 / every, 'react within the first second')
+    }
+  }
+})
+
+test('failed increases return to the smooth setting and become less frequent', () => {
+  const budget = frameBudget(1.5), changes = []
+  let now = 0
+  for (let i = 0; i < 1500; i++) {
+    now += budget.ratio > 1.4 ? 33.33 : 16.67
+    if (budget.frame(true, now)) changes.push({ i, ratio: budget.ratio })
+  }
+  const [first, up, back, later, again] = changes
+  assert.ok(up.ratio > 1.4 && first.ratio < 1.4)
+  assert.equal(back.ratio, first.ratio)
+  assert.equal(again.ratio, first.ratio)
+  assert.ok(later.i - back.i > up.i - first.i)
+})
+
+test('a fixed refresh rate restores sharpness and a new screen gets a fresh trial', () => {
+  const budget = frameBudget(1.5)
+  let now = 0, changes = 0
+  for (let i = 0; i < 400; i++) if (budget.frame(true, now += 33.33)) changes++
+  assert.equal(changes, 2)
+  assert.equal(budget.ratio, 1.5)
+  budget.fit(1.75)
+  for (let i = 0; i < 100; i++) budget.frame(true, now += 8 + 20 * budget.ratio ** 2)
+  assert.ok(budget.ratio < 1.1)
 })
 
 test('the town behind you and its rooms are sent in small portions after the first view, without showing any of it', async () => {

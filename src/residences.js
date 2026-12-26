@@ -22,6 +22,7 @@ import { shopFronts } from './shopFronts.js'
 import { pierced } from './shopKit.js'
 import { localFrontages } from './shops.js'
 import { doorParts } from './doorParts.js'
+import { balconyDetails } from './balconyDetails.js'
 import { railHip as stationHips } from './eastLayout.js'
 import { eastHomes, easternHeights } from './eastHomes.js'
 import { courts } from './courts.js'
@@ -542,6 +543,7 @@ export function residences({
               for (let j = 0; j <= 17; j++)
                 box(u + span * (j / 17 - 0.5), slab + 0.5, depth, 0.029, 0.92, 0.038, 0x3d4444)
               box(u, slab + 0.19, depth, span, 0.046, 0.045, 0x333b3c)
+              balconyDetails({ solid, local, box, u, slab, depth, span })
             }
           }
         }

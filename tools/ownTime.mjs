@@ -53,10 +53,13 @@ export function ownTime() {
       }
     }
   }
-  beforeEach(() => { run(running = {}) })
+  beforeEach(() => {
+    // A test's t.after callbacks can schedule more timers after afterEach.
+    timers.clear()
+    run(running = {})
+  })
   afterEach(() => {
     running = null
-    timers.clear()
     wake?.()
   })
   return {

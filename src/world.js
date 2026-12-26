@@ -256,8 +256,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const sharpest = () => Math.min(devicePixelRatio, small ? 1.6 : 1.75)
   // Give the canvas its size while the graphics card has nothing else to do. Later on
   // the page would have to wait for everything that has been sent there by then.
-  renderer.setPixelRatio(software ? 0.55 : sharpest())
-  renderer.setSize(innerWidth, innerHeight, false)
+  renderer.setDrawingBufferSize(innerWidth, innerHeight, software ? 0.55 : sharpest())
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(48, 1, 0.5, 6300)
   // The world frame never moves. Let each animated child update its own
@@ -999,14 +998,15 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     return { from, way, distance: distance(from, way.clone().add(from)) }
   }
   const budget = frameBudget(sharpest())
-  let tick = 0, drawnTick = 0
-  if (!software) requestAnimationFrame(function count() {
+  let tick = 0, drawnTick = 0, frameTime
+  if (!software) requestAnimationFrame(function count(time) {
     tick++
+    frameTime = time
     requestAnimationFrame(count)
   })
   function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others = [], crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys, treads, sledding, ropes, belaying, poppers, loose, snowmen) {
     if (tick !== drawnTick) {
-      if (budget.frame(tick === drawnTick + 1, performance.now())) resize()
+      if (budget.frame(tick === drawnTick + 1, frameTime)) resize()
       drawnTick = tick
     }
     const { x, z, yaw, pitch, r, mode } = state
@@ -1274,8 +1274,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     return [snow, showAngels.furnish(), snowmen, camera, showPoints.group, showSplash.group, showToys.group, showLines.group, showTreads.group]
   })
   function resize() {
-    renderer.setPixelRatio(software ? 0.55 : budget.fit(sharpest()))
-    renderer.setSize(innerWidth, innerHeight, false)
+    // setPixelRatio resizes the canvas too. Change both at once.
+    renderer.setDrawingBufferSize(innerWidth, innerHeight, software ? 0.55 : budget.fit(sharpest()))
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
     lake.refresh()

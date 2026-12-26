@@ -16,6 +16,8 @@ import { callKinds, callSound, callWatch } from '../src/farCalls.js'
 import { contacts, contactLength, stepRows, stride, stormRain, mouthfuls, mealLength, mealRows, mealStride } from '../src/walkFoley.js'
 import { footing } from '../src/footing.js'
 import { gust } from '../src/soundStage.js'
+import { catRows, catTake } from '../src/catVoice.js'
+import { fireworkRows, fireworkTake } from '../src/fireworkAudio.js'
 import { bandpass, dice, limited, limitRange } from '../src/synth.js'
 
 const town = eastMap(JSON.parse(readFileSync('dist/geo/town.json')))
@@ -149,6 +151,31 @@ const { leaves: fallen } = clips('underfoot', ['leaves'], contacts, stride, cont
 recorded.leaves = [...fallen, ...recorded.litter]
 clips('meal', mealRows, mouthfuls, mealStride, mealLength, .13)
 console.log((stepRows.length + 1) * contacts, 'footsteps and splashes,', mealRows.length * mouthfuls, 'bites and sips checked')
+// These files have unequal rows. Check the actual playback windows, including
+// both edges of each loop, against the decoded assets that ship.
+for (const [file, rows, select] of [['cats', catRows, catTake], ['fireworks', fireworkRows, fireworkTake]]) {
+  const samples = decode(file, 1)
+  let end = 0, checked = 0
+  for (const [kind, [first, spacing, count]] of Object.entries(rows)) {
+    assert.equal(Math.round(first * rate), end, kind)
+    for (let i = 0; i < count; i++) {
+      const { offset, duration } = select(kind, i)
+      const start = Math.round(rate * offset), stop = Math.round(rate * (offset + duration))
+      end = Math.round((first + (i + 1) * spacing) * rate)
+      const clip = samples.subarray(start, stop)
+      assert.ok(start >= end - Math.round(spacing * rate) && stop < end, kind)
+      assert.ok(clip.some(v => Math.abs(v) > .05) && clip.every(v => Math.abs(v) < .98), kind)
+      if (kind === 'spark' || kind === 'fuse') {
+        assert.ok(Math.abs(clip[0] - clip.at(-1)) < .08, kind + ' loop seam')
+      } else {
+        assert.ok(Math.abs(clip[0]) < .012 && Math.abs(clip.at(-1)) < .004, kind + ' cut')
+      }
+      checked++
+    }
+  }
+  assert.equal(end, samples.length)
+  console.log(checked, file, 'clips checked')
+}
 const loops = { createBuffer(channels, frames) {
   const data = Array.from({ length: channels }, () => new Float32Array(frames))
   return { getChannelData: (ch) => data[ch] }

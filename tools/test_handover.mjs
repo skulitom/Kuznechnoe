@@ -1,8 +1,9 @@
 // The host goes home, and the walk goes on: whole pages with their links and servers, on a small
 // internet of their own. tools/test_rejoin.mjs has the rules one by one.
 import assert from 'node:assert/strict'
-import test, { describe } from 'node:test'
+import nodeTest, { describe } from 'node:test'
 import { internet, stopwatch, until, wait } from './coopNetwork.mjs'
+import { ownTime } from './ownTime.mjs'
 import { writeAngel } from '../src/angelPlan.js'
 import { angelPlay } from '../src/angels.js'
 import { campfirePlay } from '../src/campfire.js'
@@ -14,6 +15,10 @@ import { sharedDoors } from '../src/sharedDoors.js'
 import { teaPlay } from '../src/teaPlay.js'
 import { position, walkParty } from '../src/walkParty.js'
 import { walkPeer } from '../src/walkPeer.js'
+
+// Run one network at a time on its own clock. Only the test timeout uses real time.
+ownTime()
+const test = (name, run) => nodeTest(name, { timeout: 15000 }, run)
 
 const player = { surface: () => 10, snowGround: () => 10, climbing: false, onRoof: false }
 // What of src/together.js matters here. `calm` is how long this page waits for a lost host.
@@ -27,7 +32,7 @@ function page(net, name, x, calm) {
   me.heavy = heavyPlay({ s, player, guest })
   me.angels = angelPlay({ s, player, guest, send: text => me.party.tellAngel(text), ask: text => me.party.askAngel(text) })
   me.party = walkParty({
-    calm, makePeer: (id, pass, lead) => walkPeer(Peer, id, pass, { Socket, ...lead }), clock: () => performance.now(), sample: () => position(s, player),
+    calm, makePeer: (id, pass, lead) => walkPeer(Peer, id, pass, { Socket, ...lead }), clock: Date.now, sample: () => position(s, player),
     receive: (p, first, slot) => me.seen.set(slot, p), removed: slot => me.seen.delete(slot),
     changed(state, code) {
       me.states.push(state)
@@ -151,8 +156,7 @@ async function walk(net, strict, calms) {
   return all
 }
 
-// They mostly wait, so they do it at the same time.
-describe('when the host is just gone', { concurrency: true }, () => {
+describe('when the host is just gone', () => {
   for (const [how, strict] of [['over direct links', false], ['through a server', true]]) test(`a friend leads on when the host has only closed the tab, ${how}`, async () => {
     const net = internet(), pages = await walk(net, strict, Array(3).fill(2000)), [one, two, three] = pages
     let again

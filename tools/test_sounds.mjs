@@ -479,6 +479,23 @@ test('the stage cuts each shoe contact in buffer time even with a pitch shift', 
   assert.deepEqual(starts, [[2.5, stride, contactLength], [2]])
 })
 
+test('a rising or falling call bends over its own slot at the cat’s speed', () => {
+  const points = []
+  const record = (v, t) => points.push([v, t])
+  const stage = soundStage({
+    currentTime: 3,
+    createGain: () => ({ gain: {}, connect() {} }),
+    createBufferSource: () => ({
+      playbackRate: {}, connect: target => target, start() {},
+      detune: { setValueAtTime: record, linearRampToValueAtTime: record },
+    }),
+  }, {})
+  for (const bend of [-120, 120]) {
+    stage.play({ duration: 77.94 }, { level: .2, bend, rate: .8, duration: .8, delay: .5 })
+    assert.deepEqual(points.splice(0), [[-.7 * bend, 3.5], [0, 3.96], [bend, 4.4]])
+  }
+})
+
 test('autumn and food clips are independent and loaded only on demand', async () => {
   const requests = []
   const sounds = walkFoley(async name => {

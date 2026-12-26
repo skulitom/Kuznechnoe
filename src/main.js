@@ -26,6 +26,7 @@ import { treadOf, wetnessOf } from './tread.js'
 import { onRink } from './centralPlan.js'
 import { choose } from './offers.js'
 import { gamepad, plugged } from './gamepad.js'
+import { WalkKeys } from './walkKeys.js'
 import { shown, tune, tuning, tuningSheet } from './tuning.js'
 import { fishPlay } from './fishing.js'
 import { sledPlay } from './sledding.js'
@@ -391,7 +392,7 @@ let route = null,
   lastFrame = 0,
   toastTimer,
   stripScroll = 0
-const keys = new Set()
+const keys = new WalkKeys()
 const ctrlHeld = () => keys.has('ctrlLeft') || keys.has('ctrlRight')
 // Windowed browsers may handle Ctrl+(Shift+)W before the page gets KeyW.
 // Only ask about leaving while the player is holding the crouch modifier.
@@ -2048,7 +2049,6 @@ function interact() {
       ambience.forage('munch', what, .3)
     }
     el('status').hidden = true
-    ambience.purr()
     bag.petCat(what.name)
     if (treat) bag.unlock('catTreat')
   } else if (kind === 'animal') {
@@ -3488,7 +3488,8 @@ function navigate() {
     }
     if (movement.includes(k)) {
       e.preventDefault()
-      keys.add(k)
+      if (s.mode === 'walk' && k !== 'shift' && !e.repeat) keys.press(k, e.timeStamp)
+      else keys.add(k)
       if (s.mode === 'walk' && menuOpen()) {
         closeMenus()
         document.activeElement?.blur()
@@ -3499,7 +3500,7 @@ function navigate() {
   // that. A jump has to stop it, because Firefox would press the button as well.
   let taken = false
   addEventListener('keydown', e => { if (e.key === ' ') taken = e.defaultPrevented })
-  window.onkeyup = (e) => keys.delete(keyName(e)) || e.key === ' ' && !taken
+  window.onkeyup = (e) => keys.release(keyName(e), e.timeStamp) || e.key === ' ' && !taken
   const poll = gamepad()
   let pad = poll()
   // In a panel the D-pad goes from button to button by where they are on the screen.
@@ -3629,9 +3630,9 @@ function navigate() {
   return (dt) => {
     readPad(dt)
     if (route || modal.open) return
-    let x = +keys.has('d') - keys.has('a') + keys.has('arrowright') - keys.has('arrowleft') + joy[0] + pad.move[0]
-    let z = +keys.has('s') - keys.has('w') + keys.has('arrowdown') - keys.has('arrowup') + joy[1] + pad.move[1]
-    const turn = Number(keys.has('j')) - Number(keys.has('l'))
+    const { x: across, z: along, turn } = keys.sample(dt)
+    let x = across + joy[0] + pad.move[0]
+    let z = along + joy[1] + pad.move[1]
     const speed = dt * (keys.has('shift') ? 3 : 1) * (s.mode === 'map' ? 405 : s.r * 0.56)
     if (turn) {
       s.yaw += turn * dt
@@ -3742,7 +3743,7 @@ async function start() {
         muted ? tr('Звуки игры выключены', 'Game sounds off') : tr('Звуки игры включены', 'Game sounds on'),
         1400,
       )
-  })
+  }, () => walkEye() + s.jump)
   climbs = climbLog({ s, player, bag })
   climbing = climbPlay({ s, player, sound: ambience.climb, hint, say: tell, hand: lastHand,
     log(kind, limb) {
@@ -4194,7 +4195,7 @@ async function start() {
     if (treads.step(dt, friends.others) && s.mode === 'walk') dirty = true
     if (spray?.step(dt)) dirty = true
     if (world?.ship.step(s, dt)) dirty = true
-    const petting = world?.cats.petting
+    const petting = world?.cats.petting, purring = world?.cats.purring
     const catsMoved = world?.cats.step(s, dt, friends.others, !friends.led)
     if (world?.cats.about) ambience.expectCats()
     for (const word of world?.cats.words ?? []) ambience.meow(word)
@@ -4205,7 +4206,10 @@ async function start() {
       if (petting || (world.cats.closeMotion && !world.software) || time - lastFrame > (world.software ? 85 : 28))
         dirty = true
     }
-    if (petting && !world.cats.petting) ambience.stopPurr()
+    if (world?.cats.purring !== purring) {
+      if (world.cats.purring) ambience.purr(world.cats.purring.nature)
+      else ambience.stopPurr()
+    }
     if (world?.snakes.step(s, dt, friends.others)) dirty = true
     if (world?.snakes.noticed) bag.unlock('snake')
     if (world?.glowworms.step(s, dt, friends.others) && !world.software && time - lastFrame > 28) dirty = true
@@ -4223,7 +4227,7 @@ async function start() {
     for (const voice of world?.animals.voices ?? []) ambience.yard(voice)
     for (const id of world?.animals.cleared ?? []) friends.clear(id)
     if (world?.birds.mirrored) world.ripple(time)
-    if (s.mode === 'walk') ambience.update(time * 0.001, player.onRoof, friends.others)
+    if (s.mode === 'walk') ambience.update(time * 0.001, player.onRoof, friends.others, petards.live, fireworkShow.shells)
     if (world?.tv.on) world.tv.update(s, !ambience.enabled, tapeFailed)
     if (flight) {
       flight.start ??= time

@@ -2,6 +2,14 @@ name: Publish Kuznechnoe on GitHub Pages
 on:
   push:
     branches: [main]
+    # Publish a mixed push as usual. These files alone cannot change dist/.
+    paths-ignore:
+      - '*.md'
+      - 'docs/**'
+      - 'references/**'
+      - 'tools/test_*.mjs'
+      - 'tools/*.py'
+      - 'tools/requirements*.txt'
   workflow_dispatch:
 
 permissions:
