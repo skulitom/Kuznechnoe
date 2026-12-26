@@ -9,6 +9,7 @@ import { flowerHeads } from '../src/flowerHeads.js'
 import { insects } from '../src/insects.js'
 import { kinds } from '../src/wildPlants.js'
 import { treeKinds } from '../src/treeKinds.js'
+import { hash } from '../src/fallenSticks.js'
 import * as T from 'three'
 
 const town = JSON.parse(readFileSync('public/geo/town.json'))
@@ -74,6 +75,27 @@ test('everybody sees the same meadow', () => {
   for (const [i, j] of [[0, 0], [0, 1], [1, 0], [1, 1]]) assert.ok(first.filter(([x, , z]) => x > 48 + 8 * i && x < 56 + 8 * i && z > -64 + 8 * j && z < -56 + 8 * j).length > 6)
   for (const r of rows(a.herbs)) assert.ok(['mugwort', 'clover', 'cream', 'grass'].includes(kinds[r[4]]) && r[3] > .1 && r[3] < 1.2)
   for (const r of rows(a.blooms)) assert.ok(flowers[r[4]])
+})
+
+test('overlapping flower sequences survive pauses, jumps and reuse of their storage', () => {
+  const plan = fieldPlan(bare), close = [[-1, -1], [-1, -2], [-2, -1], [0, 0]]
+  // Work on neighbouring plots together, leaving one unfinished while the
+  // walker goes far enough to replace all the saved flower coordinates.
+  for (let n = 0; n < 12; n++) for (const [i, j] of close) plan.further(i, j)
+  for (let n = 1; n <= 12; n++) plan.plot(7 * n, -8 * n)
+  for (const [i, j] of close) {
+    const { blooms } = plan.plot(i, j)
+    assert.deepEqual(blooms, fieldPlan(bare).plot(i, j).blooms)
+    // Dandelions still appear in the order of the original 1024 draws.
+    let next = 0
+    for (const [x, , z, , k] of rows(blooms)) if (flowers[k] === 'dandelion') {
+      while (next < 1024 && Math.fround(i * side + side * hash(i * 97 + next, j, 50)) !== x) next++
+      assert.ok(next < 1024)
+      assert.equal(z, Math.fround(j * side + side * hash(i, j * 97 + next, 60)))
+      next++
+    }
+    assert.ok(next > 0)
+  }
 })
 
 test('nothing grows on rock, in the quarry, by the houses or where something is in the way', () => {

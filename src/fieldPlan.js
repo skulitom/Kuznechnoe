@@ -187,6 +187,24 @@ export function fieldPlan({ kind, house, taken, woods, soil, clear, grit = () =>
   const heights = (slow, quick) => (x, z) => .24 + .5 * slow(x, z) + .16 * quick(x, z)
   const tall = heights((x, z) => drift(x, z, 21, 33), (x, z) => drift(x, z, 5, 34))
 
+  // Adjacent plots shift the sequence for each flower by 97 places.
+  // Keep the original doubles. Recycling 1024 runs per axis bounds storage at 1.6 MB.
+  const stride = 97
+  function draws(alongX) {
+    const runs = new Map(), pool = []
+    return (i, j, seed) => {
+      const key = plotKey(i, j) * 1000 + seed
+      let values = runs.get(key)
+      if (values) return values
+      if (runs.size === 1024) runs.clear()
+      values = pool[runs.size] ??= new Float64Array(stride)
+      for (let n = 0; n < stride; n++) values[n] = alongX ? hash(i * stride + n, j, seed) : hash(i, j * stride + n, seed)
+      runs.set(key, values)
+      return values
+    }
+  }
+  const drawsX = draws(true), drawsZ = draws(false)
+
   // Takes a few milliseconds, so it stops for breath after each fraction of one.
   function* grow(i, j) {
     const x0 = i * side, z0 = j * side, tufts = [], arid = [], { herbs, blooms } = yield* edge(i, j)
@@ -284,17 +302,23 @@ export function fieldPlan({ kind, house, taken, woods, soil, clear, grit = () =>
       const count = ceil(many * side * side), patches = name === 'hawkweed' ? mats : driftOver(x0, z0, size, own(2))
       // The best chance that any place of the plot could give this kind. Most lots miss even that.
       const best = 1.0001 * (.006 + smooth(1 - share, 1.08 - .5 * share, patches.most)) * bright * max(damply, fond(driest)) * (small ? thinnest : 1) * (want ? 2 : 1)
-      for (let n = 0; n < count; n++) {
-        if (n % 500 === 499) yield
-        const x = x0 + side * hash(i * 97 + n, j, own(0)), z = z0 + side * hash(i, j * 97 + n, own(1))
-        // Thickest in the middle of a patch, with a few outside. That decides most of them at once.
-        const lot = hash(x, z, own(3))
-        if (lot > best) continue
-        const chance = .006 + smooth(1 - share, 1.08 - .5 * share, patches(x, z))
-        if (lot > 2 * chance) continue
-        const open = net(sunny, x, z), d = net(dry, x, z)
-        if (open < .15 || lot > chance * open * fond(d) * (small ? net(thin, x, z) : 1) * (want ? want(net(gritty, x, z), net(thick, x, z) - open, d) : 1) || !room(x, z, .3)) continue
-        blooms.push(x, net(height, x, z) - .01, z, low + more * hash(x, z, own(4)), k)
+      const xSeed = own(0), zSeed = own(1), lotSeed = own(3), highSeed = own(4)
+      for (let block = 0; block * stride < count; block++) {
+        // Pause only between runs: another plot may reuse their storage.
+        if (block && block % 5 === 0) yield
+        const xs = drawsX(i + block, j, xSeed), zs = drawsZ(i, j + block, zSeed)
+        const length = min(stride, count - block * stride)
+        for (let n = 0; n < length; n++) {
+          const x = x0 + side * xs[n], z = z0 + side * zs[n]
+          // Thickest in the middle of a patch, with a few outside. That decides most of them at once.
+          const lot = hash(x, z, lotSeed)
+          if (lot > best) continue
+          const chance = .006 + smooth(1 - share, 1.08 - .5 * share, patches(x, z))
+          if (lot > 2 * chance) continue
+          const open = net(sunny, x, z), d = net(dry, x, z)
+          if (open < .15 || lot > chance * open * fond(d) * (small ? net(thin, x, z) : 1) * (want ? want(net(gritty, x, z), net(thick, x, z) - open, d) : 1) || !room(x, z, .3)) continue
+          blooms.push(x, net(height, x, z) - .01, z, low + more * hash(x, z, highSeed), k)
+        }
       }
     }
     yield
