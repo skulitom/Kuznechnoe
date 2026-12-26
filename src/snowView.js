@@ -338,6 +338,18 @@ export function snowView(scene, camera, roads, reduced, snowDepth) {
     }
     for (const burst of play.bursts) {
       const t = play.time - burst.born
+      if (burst.step) {
+        for (let i = 0; i < 9; i++) {
+          const a = burst.yaw + burst.side * (i * .35 - 1.4)
+          const r = burst.side * (.066 + t * (.38 + .16 * (i % 4)))
+          const h = t * ((.6 + .27 * (i % 5)) * Math.sqrt(burst.step) - 4.9 * t)
+          if (h < -.015) continue
+          const size = (.006 + .003 * (i % 3)) * burst.step
+          matrix.makeScale(size, size, size).setPosition(burst.x + r * Math.cos(a), burst.y + h, burst.z - r * Math.sin(a))
+          powder.setMatrixAt(powder.count++, matrix)
+        }
+        continue
+      }
       for (let i = 0; i < (reduced ? 8 : 24); i++) {
         // Snow hitting a coat fans back towards the thrower. Ground
         // impacts keep their low, upward spray.

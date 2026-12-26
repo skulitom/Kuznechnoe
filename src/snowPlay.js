@@ -138,7 +138,17 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
   function press(x, z, yaw, side) {
     x += Math.cos(yaw) * side * 0.112
     z -= Math.sin(yaw) * side * 0.112
-    if (indoors(x, z) || Math.abs(player.surface(x, z) - player.snowGround(x, z)) > 0.18) return
+    if (indoors(x, z)) return
+    const base = player.snowGround(x, z)
+    if (Math.abs(player.surface(x, z) - base) > .18) return
+    // A boot flicks a few grains out to the side of the fresh hollow.
+    if (!reduced && player.snowTop) {
+      const y = snowTop(x, z), depth = y - base
+      if (depth > .13) {
+        if (bursts.length >= 10) bursts.shift()
+        bursts.push({ x, y, z, born: time, step: Math.min(1, (depth - .13) / .34), side, yaw })
+      }
+    }
     if (prints.length >= maxPrints) prints.shift()
     prints.push({ x, z, yaw: yaw - side * 0.11, side, born: time })
     revision++

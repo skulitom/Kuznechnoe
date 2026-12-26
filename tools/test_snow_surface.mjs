@@ -79,3 +79,19 @@ test('the rolling track settles with the ball as the loose snow melts', () => {
   s.mode = 'aerial'
   draw(s, men, player.snowGround, null, 3, sun, 1)
 })
+
+test('only steps in deep snow flick up loose powder, with no extra motion in reduced mode', () => {
+  for (const [depth, reduced, expected] of [[.04, false, 0], [.48, false, 1], [.48, true, 0]]) {
+    const { s, player } = drift()
+    player.snowTop = () => 5 + depth
+    const play = snowPlay(s, player, undefined, reduced)
+    play.step(.1)
+    s.z--
+    play.step(.1)
+    assert.equal(play.prints.length, 1)
+    assert.equal(play.bursts.length, expected)
+    if (expected) assert.equal(play.bursts[0].y, 5 + depth)
+    play.step(.5)
+    assert.equal(play.bursts.length, 0)
+  }
+})

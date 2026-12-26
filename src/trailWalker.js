@@ -1200,8 +1200,15 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     const walk = Math.sin(phase) * pace * (1 - tuck)
     const bend = duck * 1.105
     const onFeet = now === 'standing', knees = landed < .36 && !still ? .24 * Math.sin(Math.PI * landed / .36) : 0
-    const floor = around.ground && p.depth < .03 ? (x, z) => around.ground(x, z, p.y) - p.y : undefined
-    const gait = steps.walk({ x: pos.x, z: pos.z, dx, dz, dt, facing: yaw, ground: onFeet ? floor : undefined, snap: snap || instant || turned || !onFeet, glide: !!p.sliding, duck: Math.min(1, duck + knees), kneel: duck * (1 - heave) })
+    // The shared position is already at the soles. On a drift follow
+    // the same compression under each foot, even on the uphill side.
+    const bed = onFeet && !p.sliding && around.snowDepth
+    const snow = bed && bed(p.x, p.z) > 0 ? Math.max(0, bed.surface(p.x, p.z) - p.y) : 0
+    const floor = around.ground && p.depth < .03 ? (x, z) => {
+      const y = around.ground(x, z, p.y)
+      return (snow ? Math.max(y, bed.surface(x, z) - snow) : y) - p.y
+    } : undefined
+    const gait = steps.walk({ x: pos.x, z: pos.z, dx, dz, dt, facing: yaw, snow, ground: onFeet ? floor : undefined, snap: snap || instant || turned || !onFeet, glide: !!p.sliding, duck: Math.min(1, duck + knees), kneel: duck * (1 - heave) })
     // Turn the back and the arm on the same frame. Nothing stays in a hand
     // that has just thrown it, even if word of that comes later.
     const cord = p.food === sledId

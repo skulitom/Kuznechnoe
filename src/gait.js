@@ -26,7 +26,7 @@ export function stride(speed) {
 }
 // Where a foot is at a moment of its stride, along the way, with the body at 0.
 // On the ground it goes back exactly as fast as the body goes ahead.
-export function footAt(u, { long, ground, lift, push, land }) {
+export function footAt(u, { long, ground, lift, push, land }, clearance = 0) {
   const far = ground * long, front = .41 * far
   let along, up = 0, tip
   if (u < ground) {
@@ -37,7 +37,7 @@ export function footAt(u, { long, ground, lift, push, land }) {
     const t = (u - ground) / (1 - ground), slope = -long * (1 - ground) * .3, back = front - far
     along = (2 * t ** 3 - 3 * t * t + 1) * back + (t ** 3 - 2 * t * t + t) * slope + (3 * t * t - 2 * t ** 3) * front + (t ** 3 - t * t) * slope
     // The heel comes up behind first and the foot swings through below the knee.
-    up = lift * sin(PI * t ** .78) ** 1.35
+    up = (lift + clearance) * sin(PI * t ** .78) ** 1.35
     tip = mix(push * .985, land, ramp(t, .12, .92)) + .35 * push * sin(PI * min(1, t / .55)) * (lift > .12 ? 1 : 0)
   }
   // The foot rolls over its ball or its heel, which stays where it is.
@@ -58,7 +58,7 @@ export function footwork(reduced = false) {
     return [x + rx * out + ax * on, z + rz * out + az * on, stand - foot.side * .13]
   }
   // `ground` gives the height of the floor at a place, from the soles.
-  function walk({ x, z, dx, dz, dt, facing, ground, snap = false, glide = false, duck = 0, kneel = 0, still = false }) {
+  function walk({ x, z, dx, dz, dt, facing, ground, snow = 0, snap = false, glide = false, duck = 0, kneel = 0, still = false }) {
     const far = hypot(dx, dz), v = still || glide || snap || !placed ? 0 : far / max(.001, dt)
     if (snap || !placed) {
       placed = true
@@ -99,6 +99,9 @@ export function footwork(reduced = false) {
     }
     going = moving ? min(1, going + (reduced ? 1 : dt / .14)) : 0
     const pace = stride(speed)
+    // Draw a buried boot up through the powder on its forward swing.
+    // Keep the planted sole and the timing of the step unchanged.
+    const clearance = !reduced && snow > .05 ? min(.23, .72 * (snow - .05)) * (1 - .65 * duck) : 0
     if (moving) phase = frac(phase + (back ? -1 : 1) * far / pace.long)
     out.pace += ((moving ? min(1, speed / 3.2) : 0) - out.pace) * ease(10, dt)
     const body = facing + turn, [rx, rz] = right(body), [ax, az] = ahead(axis), across = hipX * mix(1.04, .62, ramp(speed, 1, 5)), straight = max(0, cos(wrap(axis - body)))
@@ -107,7 +110,7 @@ export function footwork(reduced = false) {
     const tall = hipHeight - mix(.012, pace.sink, going) - .46 * duck
     for (const [i, foot] of feet.entries()) {
       let wx, wz, wyaw, wup, tip, loose = 0
-      const u = frac(phase + (foot.side > 0 ? .5 : 0)), f = footAt(u, pace)
+      const u = frac(phase + (foot.side > 0 ? .5 : 0)), f = footAt(u, pace, clearance)
       out.swing[i] = going * max(-1, min(1, f.along / (.5 * pace.ground * pace.long)))
       if (moving) {
         const roll = f.tip * (back ? .45 : 1) * mix(.45, 1, straight), along = f.along + f.shift * straight

@@ -153,3 +153,19 @@ test('friends see the same supported height before and after takeoff', async () 
   step(.15)
   near(position(s, p).y, 5 + s.jump)
 })
+
+test('deep snow lifts the swinging boot without shifting its planted partner', async () => {
+  const { footwork } = await import('../src/gait.js')
+  const steps = [footwork(), footwork()]
+  let extra = 0
+  for (let i = 0; i < 120; i++) {
+    const [dry, deep] = steps.map((g, j) => g.walk({ x: 0, z: -.024 * i, dx: 0, dz: -.024, dt: 1 / 60, facing: 0, snow: .38 * j }))
+    for (let k = 0; k < 2; k++) {
+      const sole = dry.feet[k], raised = deep.feet[k]
+      near(sole.z, raised.z)
+      if (sole.down) near(sole.y, raised.y)
+      extra = Math.max(extra, raised.y - sole.y)
+    }
+  }
+  assert.ok(extra > .2 && extra < .24)
+})
