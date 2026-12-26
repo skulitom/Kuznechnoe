@@ -11,6 +11,9 @@ import * as T from 'three'
 // The ground goes back and forth in narrow strips. Half as many triangles
 // in each stretch keep a turn of the strip from covering most of a tile.
 const ordinary = 3 * 1024, groundStep = 3 * 512, least = 2 * ordinary
+// Distant tiles have fewer than 2,048 triangles. They still span 400 m.
+// Smaller stretches let the same hill and frustum checks reject them.
+const coarseStep = 3 * 128
 // How far the walker may go and the view may turn before the next choice.
 const stride = 1, turn = 2 * Math.PI / 180, straight = 1 + 2 * Math.cos(turn)
 // Room for raised snow and for what sways in the wind.
@@ -161,11 +164,12 @@ export function drawStretches(renderer, scene, land) {
   // One new shape for each picture, because it takes a while.
   function roomOf(geometry, ground) {
     const { index, attributes: { position } } = geometry, room = rooms.get(geometry)?.get(index)
-    if (room || index.count < least || !atHand(position) || !atHand(index)) return room
+    const step = !ground ? ordinary : index.count < least ? coarseStep : groundStep
+    if (room || index.count < 2 * step || !atHand(position) || !atHand(index)) return room
     if (measured) open = true
     else {
       measured = true
-      measure(geometry, ground ? groundStep : ordinary)
+      measure(geometry, step)
       return rooms.get(geometry).get(index)
     }
   }
@@ -193,8 +197,9 @@ export function drawStretches(renderer, scene, land) {
       // A tile can cross the view several times, particularly where it also
       // holds the banks of a stream. Skip the largest hidden stretch inside
       // the two ends, at the cost of at most one more draw with the same setup.
+      // On the coarse list too few triangles would be saved to pay for that draw.
       rest = 0
-      if (ground && renderer.renderBufferDirect && (cuts || revision) && last - first >= 6) {
+      if (ground && list.count >= least && renderer.renderBufferDirect && (cuts || revision) && last - first >= 6) {
         let gap = 0, longest = 3
         for (let i = first + 1; i < last - 1; i++) {
           if (seen(room, i, mesh, true)) gap = 0

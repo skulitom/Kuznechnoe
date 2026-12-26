@@ -203,6 +203,43 @@ test('terrain skips a hidden strip between visible banks, retaining the whole li
   }
 })
 
+test('coarse terrain can skip a draw or shorten it, without splitting into two draws', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .1, 400)
+  const geo = new T.BufferGeometry(), material = new T.MeshLambertMaterial()
+  material.userData.terrain = true
+  const mesh = new T.Mesh(geo, material)
+  // Two sides of the tile lie outside the view, but their common box crosses it.
+  geo.setAttribute('position', new T.Float32BufferAttribute([
+    -90, 0, -40, -89, 0, -40, -90, 1, -40,
+    90, 0, -40, 91, 0, -40, 90, 1, -40,
+    -1, 0, -40, 1, 0, -40, 1, 1, -40,
+  ], 3))
+  const faces = strips => new T.Uint16BufferAttribute(
+    strips.flatMap(k => Array.from({ length: 3 * 128 }, (_, i) => 3 * k + i % 3)), 1,
+  )
+  const near = faces(Array(20).fill(2))
+  geo.setIndex(near)
+  let list = faces([0, 0, 0, 0, 1, 1, 1, 1])
+  mesh.onBeforeRender = () => geo.setIndex(list)
+  scene.add(mesh)
+  const { renderer, draw } = painter(scene)
+  renderer.renderBufferDirect = () => assert.fail('a second draw for a coarse tile')
+  drawStretches(renderer, scene, flat)
+  assert.equal(draw(camera).get(mesh).share, 0)
+  assert.equal(draw(camera, {}).get(mesh).share, 1)
+  camera.rotation.y = Math.PI / 3
+  camera.updateMatrixWorld()
+  const part = draw(camera).get(mesh)
+  assert.equal(part.share, .5)
+  complete(camera, mesh, part)
+  camera.rotation.y = 0
+  camera.updateMatrixWorld()
+  list = near
+  assert.equal(draw(camera).get(mesh).share, 1)
+  list = faces([2, 0, 0, 0, 0, 0, 0, 2])
+  assert.equal(draw(camera).get(mesh).share, 1)
+})
+
 test('the ground lists each of its squares once, and those that follow each other lie together', () => {
   for (const stride of [1, 2, 4]) {
     const squares = inStrips(100, stride)
