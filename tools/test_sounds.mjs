@@ -677,6 +677,27 @@ test('a truncated file leaves synthesis available and retries only on re-entry',
   assert.ok(sounds.contact('earth'))
 })
 
+test('handling cues vary within their own row and never borrow meal or deck sounds', async () => {
+  const requested = []
+  const foley = walkFoley(async name => {
+    requested.push(name)
+    return { name, duration: 14.4 }
+  }, () => 0)
+  assert.ok(!foley.handling('key') && !foley.handling('munch'))
+  assert.deepEqual(requested, [])
+  assert.ok(!foley.handling('coins'))
+  foley.prepareHandling()
+  await Promise.resolve()
+  for (let i = 0; i < 3; i++) {
+    for (const [row, kind] of ['drawItem', 'stowItem', 'wrapper', 'uncap', 'fizz', 'coins'].entries()) {
+      const clip = foley.handling(kind)
+      assert.equal(clip.offset, (row * 3 + i) * .8)
+      assert.ok(clip.offset + clip.duration < clip.buffer.duration)
+    }
+  }
+  assert.deepEqual(requested, ['handling'])
+})
+
 test('the stage cuts each shoe contact in buffer time even with a pitch shift', () => {
   const starts = [], node = { connect: target => target }
   const stage = soundStage({

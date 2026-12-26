@@ -9,6 +9,8 @@ export const brushes = 5, brushStride = .56, brushLength = .49
 export const iceLoop = { offset: .1, duration: 2.4 }
 export const mealRows = ['crunch', 'fruit', 'munch', 'berries', 'sip']
 export const mouthfuls = 3, mealStride = .80, mealLength = .74
+export const handlingRows = ['drawItem', 'stowItem', 'wrapper', 'uncap', 'fizz', 'coins']
+export const handlingTakes = 3, handlingStride = .8, handlingLength = .73
 export const doorRows = [
   ...['timber', 'flat', 'steel', 'gate', 'shop', 'slider', 'flap', 'window', 'switch']
     .flatMap(kind => ['open', 'close', 'shut'].map(move => kind + move)),
@@ -53,6 +55,7 @@ const slots = {
   puddle: [contacts, stride, contactLength],
   glide: [1, 0, iceLoop.offset + iceLoop.duration],
   meal: [mouthfuls * mealRows.length, mealStride, mealLength],
+  handling: [handlingTakes * handlingRows.length, handlingStride, handlingLength],
   doors: [doorTakes * doorRows.length, doorStride, doorLength],
   deck: [11, .48, .41],
   water: [1, 0, 21.305],
@@ -170,6 +173,13 @@ export function walkFoley(read, random = Math.random) {
       if (buffer) return { buffer, ...waterTake(kind, next(kind, waterRows[kind][2])) }
     },
     prepareMeal() { ask('meal') },
+    prepareHandling() { ask('handling') },
+    handling(kind) {
+      const row = handlingRows.indexOf(kind)
+      if (row < 0) return
+      ask('handling')
+      return pick('handling', kind, row, handlingTakes)
+    },
     prepareCats() { ask('cats') },
     get cats() { return buffers.get('cats') },
     prepareFireworks() { ask('fireworks') },

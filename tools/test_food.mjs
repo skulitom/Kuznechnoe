@@ -264,6 +264,23 @@ test('buy it, open it and finish it in as many goes as it has', () => {
   }
 })
 
+test('the seal breaks once, before the first mouthful, and glasses arrive open', () => {
+  for (const [id, cue] of [['pepsi', 'fizz'], ['steklo', 'uncap'], ['alenka', 'wrapper'], ['gazirovka', null]]) {
+    const { meals, heard, run } = shopper(id)
+    assert.equal(meals.buy(), id)
+    assert.deepEqual(heard, ['coins'])
+    assert.ok(meals.use())
+    run(.25)
+    assert.deepEqual(heard, ['coins'])
+    run(.05)
+    if (cue) assert.equal(heard.at(-1), cue)
+    run(3)
+    assert.ok(meals.use())
+    run(3)
+    assert.deepEqual(heard.filter(name => ['uncap', 'fizz', 'wrapper'].includes(name)), cue ? [cue] : [], id)
+  }
+})
+
 test('the next one is taken out by itself, and changing hands stops a sip', () => {
   const { s, bag, meals, snow, run } = shopper('steklo')
   meals.buy()
@@ -285,9 +302,10 @@ test('the next one is taken out by itself, and changing hands stops a sip', () =
 })
 
 test('a shopping bag has a bottom, and shops only sell indoors', () => {
-  const { s, bag, player, meals, look } = shopper('alenka')
+  const { s, bag, player, meals, look, heard } = shopper('alenka')
   for (let i = 0; i < roomFor; i++) assert.equal(meals.buy(), 'alenka')
   assert.equal(meals.buy(), 'full')
+  assert.equal(heard.length, roomFor)
   assert.equal(bag.amount('alenka'), roomFor)
   look(null)
   assert.equal(meals.buy(), undefined)

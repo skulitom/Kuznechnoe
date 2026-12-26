@@ -1456,7 +1456,10 @@ function putInHand(item, pickup) {
 }
 // Take something out, or put it away, and show what else there is.
 function take(item, gained) {
+  const before = s.food ?? heldItem(s)
   putInHand(item, gained ? 'reach' : 'pocket')
+  const after = s.food ?? heldItem(s)
+  if (!gained && before !== after) ambience.forage(after ? 'drawItem' : 'stowItem', s)
   belt.show(item ? 2400 : 1500, gained)
 }
 function letGo() {
@@ -3706,7 +3709,12 @@ async function start() {
   world?.cats.explore({ iced, open: (x, z) => !player.start(x, z, 0, false, iced(x, z)).error, thawed: (x, z) => s.season !== 3 && !!player.waterAt(x, z), level: player.surface, drawn: (x, y, z) => groundSeen(x, y, z) ?? underPaws(x, y, z), aloft: () => player.onRoof || player.climbing, prey: world.birds.prey, trust: bag.catTrust })
   world?.birds.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: underPaws })
   world?.animals.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: underPaws })
-  petards = crackerPlay({ s, player, bag, rooms, reduced, spent: () => take(null), force: () => tosses?.force ?? 0,
+  petards = crackerPlay({ s, player, bag, rooms, reduced, force: () => tosses?.force ?? 0,
+    spent() {
+      // Nothing goes back into the bag after throwing the last one.
+      putInHand(null, 'pocket')
+      belt.show(1500)
+    },
     sound: ambience.cracker, send: shot => friends.throwCracker(shot), bangs(at) {
       reactions.cracker(at)
       friends?.startle(at, at.kind === 'owls' ? 13 : 5)

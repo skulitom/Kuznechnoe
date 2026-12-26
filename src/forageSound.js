@@ -560,6 +560,14 @@ const recipes = {
 // Until the cassette recording arrives, use the same springs in both directions.
 recipes.releaseKey = recipes.key
 recipes.closeLid = recipes.lid
+// Cloth sliding over a hand, with a muffled tap at the bottom of the bag.
+recipes.drawItem = { level: .055, reach: 4, seconds: .36, paint(w, r) {
+  puff(w, rate, r, { at: 0, attack: .07, decay: 14, length: .35, hertz: 1150, q: .55, level: .5, rough: .65 })
+} }
+recipes.stowItem = { ...recipes.drawItem, paint(w, r) {
+  recipes.drawItem.paint(w, r)
+  strike(w, rate, r, { at: .19, level: .5, soft: .007, modes: [[178, 1, 42], [355, .35, 66]] })
+} }
 export const forageSounds = Object.keys(recipes)
 
 export function forageSound(context, kind) {

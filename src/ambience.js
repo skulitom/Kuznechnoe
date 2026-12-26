@@ -722,9 +722,15 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       pan: distance < .2 ? 0 : .5 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1, distance),
     })
   }
+  let nextPocket = 0
   function forage(kind, at, loud = 1, nearby) {
     const { x, z } = at
     if (!active || state.mode !== 'walk') return
+    // A quick turn of the wheel can pass several things in one reach.
+    if (kind === 'drawItem' || kind === 'stowItem') {
+      if (context.currentTime < nextPocket) return
+      nextPocket = context.currentTime + .18
+    }
     const dx = x - state.x, dz = z - state.z, distance = nearby?.distance ?? Math.hypot(dx, dz)
     const level = (.4 + .6 * loud) * forageLevel(kind, distance) * (nearby?.gain ?? 1)
     if (level < .002) return
@@ -737,7 +743,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         pan: nearby?.pan, dull: nearby?.dull,
       })
     }
-    playEffect(foley.deck(kind), 'forage' + kind, () => forageSound(context, kind), {
+    playEffect(foley.handling(kind) ?? foley.deck(kind), 'forage' + kind, () => forageSound(context, kind), {
       level, rate: kind === 'pip' ? 1 : .92 + .16 * Math.random(), ...(kind === 'whistle' && { rate: .99 + .02 * Math.random(), dull: 1700 + 14000 * Math.exp(-distance / 130), room: 'open', echo: .08 + .4 * Math.min(1, distance / 260) }),
       pan: nearby?.pan ?? (distance < .5 ? 0 : (kind === 'whistle' ? .85 : .6) * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.2, distance)),
       ...(nearby && { dull: nearby.dull }),
@@ -1304,7 +1310,10 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     // There may only be a fraction of a second between seeing a friend
     // pick up an apple and hearing the first bite. Warm it on approach.
     if (state.food || mouthful[state.finds] || friends?.some(p =>
-      Math.hypot(p.x - state.x, p.z - state.z) < 10)) foley.prepareMeal()
+      Math.hypot(p.x - state.x, p.z - state.z) < 10)) {
+      foley.prepareMeal()
+      foley.prepareHandling()
+    }
     if (state.deck && Math.hypot(state.deck.x - state.x, state.deck.z - state.z) < 8) foley.prepareDeck()
     fireworks.update(friends, crackers, shells)
     syncSpray()
@@ -1340,6 +1349,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     mix = mixAt(last)
     foley.prepare(last)
     if (!onRoof && indoors(x, z)) foley.prepareFloors()
+    if (!onRoof && (inShop(x, z, true) || inSunShop(x, z) || inGrocer(x, z) || shopAt(x, z))) foley.prepareHandling()
     if (mix.shore > 0 || swimming || wading) foley.prepareWater()
     mix.downpour = weather === 'thunderstorm' ? mix.rain * stormRain.downpour : 0
     Object.assign(mix, humsAt({ ...last, mains: +power, stairStep: state.stairStep, sunUpper: state.sunUpper }, onRoof, mix.outside))

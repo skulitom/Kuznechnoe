@@ -331,6 +331,10 @@ leaf contacts vary with the thickness of the bush. The continuous
 slide blends fine ice crystals with a lower scrape under the sole.
 ChatGPT Sound generated the shallow splashes and trickling water
 combined in audio/puddle.mp3 for steps and impacts in puddles.
+ChatGPT Sound generated the canvas bag, wrappers, caps, soda,
+carbonation and coin recordings edited into audio/handling.mp3.
+Each action has three variations. Coins on wood accompany the
+jingle of change, and a cap release leads into the fizz.
 ChatGPT Sound generated the source effects for audio/deck.mp3.
 Separate key presses and releases, opening and closing the lid and
 sliding a cassette into place follow the hands on the player.

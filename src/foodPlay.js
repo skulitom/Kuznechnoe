@@ -4,7 +4,7 @@ import { aimedWare, restock, takeWare } from './wares.js'
 import { treats } from './cookPlan.js'
 import { strewTime } from './feedPlan.js'
 
-const fizzy = new Set(['buratino', 'kremsoda', 'sayany', 'dushes', 'baikal', 'tarhun', 'chernoburatino', 'borjomi', 'ess4', 'ess17', 'narzan', 'nikola', 'ochakovo'])
+const fizzy = new Set(['buratino', 'kremsoda', 'sayany', 'pepsi', 'dushes', 'baikal', 'tarhun', 'chernoburatino', 'borjomi', 'ess4', 'ess17', 'narzan', 'nikola', 'ochakovo'])
 const crisp = new Set(['sushki', 'rakovye', 'monpanse', 'kozinaki', 'kurabye', 'ovsyanoe', 'artek', 'solomka', 'tort', 'petushok', 'ledenets', 'korochki', 'vafli', 'kirieshki', 'kartofel', 'palochki', 'semechki', 'semerenko', 'aport', 'cucumber', 'carrot', 'onion', 'ogurtsy', 'rafinad', 'askorbinka', 'fistashki', 'arahis', 'doshirak', 'kurochka', 'rollton', 'bigbon', 'kapusta'])
 const tins = new Set('goroshek kukuruza tushonka turist shproty kilka saira tresk kapusta vetchina ikra kabachok ogurtsy lecho honey jam gorchitsa hren dip-salsa dip-ranch'.split(' '))
 const crunchy = id => crisp.has(id) || /^(chips|snack|hanging)-/.test(id) || /^sweets-(?!pie|banana|cocoa)/.test(id)

@@ -14,6 +14,7 @@ import { splashes, stepLevel, stepSound, surfaces, takes, wetStep } from '../src
 import { doorGain, doorKinds, doorSound } from '../src/doorAudio.js'
 import { callKinds, callSound, callWatch } from '../src/farCalls.js'
 import { contacts, contactLength, stepRows, floorRows, trackRows, stride, brushes, brushStride, brushLength, iceLoop, stormRain, mouthfuls, mealLength, mealRows, mealStride,
+  handlingRows, handlingTakes, handlingStride, handlingLength,
   doorRows, doorTakes, doorStride, doorLength, deckRows, deckTake, waterRows, waterTake, winterRows, winterTake } from '../src/walkFoley.js'
 import { footing } from '../src/footing.js'
 import { gust } from '../src/soundStage.js'
@@ -154,6 +155,7 @@ Object.assign(recorded, clips('tracks', trackRows, contacts, stride, contactLeng
 const { leaves: fallen } = clips('underfoot', ['leaves'], contacts, stride, contactLength, .06)
 recorded.leaves = [...fallen, ...recorded.litter]
 clips('meal', mealRows, mouthfuls, mealStride, mealLength, .13)
+clips('handling', handlingRows, handlingTakes, handlingStride, handlingLength, .1)
 clips('brush', ['leaves on sleeves'], brushes, brushStride, brushLength, .06)
 clips('puddle', ['shallow splash'], contacts, stride, contactLength, .035)
 const glide = decode('glide', 1)
