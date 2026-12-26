@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import { terrainMeshes } from '../src/terrainMeshes.js'
+
+const n = 12, dim = 14 * n + 1
+function tile(cut = false) {
+  const plane = new T.PlaneGeometry(400, 400, n, n).rotateX(-Math.PI / 2)
+  const { position, normal, uv } = plane.attributes, faces = plane.index.array
+  // The first square belongs to a separate bank on a cut tile.
+  return {
+    position: position.array, normal: normal.array, uv: uv.array,
+    box: [-200, -1, -200, 200, 1, 200], sphere: [0, 0, 0, 283],
+    index: cut && faces.subarray(6), wet: cut && new Float32Array(position.count),
+    banks: cut ? [{ box: [-200, -1, -200, -160, 1, -160], index: faces.subarray(0, 6) }] : [],
+  }
+}
+
+function lay(...tiles) {
+  const scene = new T.Scene()
+  const ground = terrainMeshes(scene, dim, [new T.MeshLambertMaterial()], tiles.map(() => 0))
+  ground.lay(tiles)
+  return { meshes: scene.children, shelter: ground.shelter }
+}
+
+function view(mesh, distance, fov = 60) {
+  mesh.onBeforeRender(null, mesh.parent, { position: new T.Vector3(distance, 0, 0), fov })
+  return mesh.geometry.index
+}
+
+// Interior edges occur in opposite directions and cancel out.
+function rim({ array }) {
+  const edges = new Set()
+  for (let i = 0; i < array.length; i += 3) {
+    const [a, b, c] = array.subarray(i, i + 3)
+    for (const [u, v] of [[a, b], [b, c], [c, a]]) {
+      if (!edges.delete(v + '/' + u)) edges.add(u + '/' + v)
+    }
+  }
+  return edges
+}
+
+test('distant tiles shed interior triangles but meet their neighbours along the same edges', () => {
+  const { meshes: [plain, next] } = lay(tile(), tile())
+  const full = plain.geometry.index
+  assert.equal(view(plain, 805), full)
+  const middle = view(plain, 806, 50)
+  assert.equal(view(plain, 806, 49), full, 'zoom keeps the full grid')
+  const coarse = view(plain, 1150)
+  assert.ok(full.count > middle.count && middle.count > coarse.count)
+  const boundary = rim(full)
+  assert.equal(boundary.size, 4 * n)
+  assert.deepEqual(rim(middle), boundary)
+  assert.deepEqual(rim(coarse), boundary)
+  assert.equal(view(next, 1150), coarse)
+  assert.equal(view(plain, 0), full)
+})
+
+test('a cut tile and its off-centre bank switch together at the far threshold', () => {
+  const cut = tile(true)
+  const { meshes: [main, bank, next] } = lay(cut, tile())
+  const part = bank.geometry, full = main.geometry.index
+  assert.equal(full.array, cut.index)
+  assert.equal(part.index.array, cut.banks[0].index)
+  assert.equal(view(main, 1149), full)
+  view(bank, 1149)
+  assert.equal(part.drawRange.count, part.index.count)
+  assert.equal(view(main, 1150), view(next, 1150))
+  view(bank, 1150)
+  assert.equal(part.drawRange.count, 0)
+  assert.equal(view(main, 0), full)
+  view(bank, 0)
+  assert.equal(part.drawRange.count, part.index.count)
+  part.drawRange.count = 3
+  view(bank, 1150)
+  assert.equal(part.drawRange.count, 3, 'leave the one-triangle warm-up alone')
+})
+
+test('a bank and its tile share their corners and the same grove bytes, with or without a worker', () => {
+  const { meshes: [main, bank, next], shelter } = lay(tile(true), tile())
+  const cover = new Uint8Array((dim - 1) ** 2)
+  cover[0] = 8 // meadow
+  shelter(null, [], 0, 1, [], 0, cover)
+  const local = main.geometry.attributes.grove
+  assert.equal(bank.geometry.attributes.grove, local)
+  assert.ok(local.getY(0) > 0 && local.getY(1) === 0)
+  const bytes = local.array.slice()
+  shelter([bytes, null])
+  const { grove } = main.geometry.attributes
+  assert.equal(grove.array, bytes)
+  assert.ok(grove.normalized)
+  assert.equal(next.geometry.attributes.grove, undefined)
+  for (const key of ['position', 'uv', 'normal', 'wet', 'fillDepth', 'grove'])
+    assert.equal(bank.geometry.attributes[key], main.geometry.attributes[key], key)
+})
