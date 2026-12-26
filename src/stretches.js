@@ -8,9 +8,9 @@ import * as T from 'three'
 //
 // The choice leaves some room, so it holds until the walker has gone on or turned a little. Most
 // pictures cost next to nothing this way.
-// The ground goes back and forth in narrow strips. Half as many triangles
-// in each stretch keep a turn of the strip from covering most of a tile.
-const ordinary = 3 * 1024, groundStep = 3 * 512, least = 2 * ordinary
+// The ground goes back and forth in narrow strips. A quarter as many triangles
+// in each stretch keep the bounds close to a patch of 8 by 16 cells.
+const ordinary = 3 * 1024, groundStep = 3 * 256, least = 2 * ordinary
 // Distant tiles have fewer than 2,048 triangles. They still span 400 m.
 // Smaller stretches let the same hill and frustum checks reject them.
 const coarseStep = 3 * 128
@@ -18,7 +18,7 @@ const coarseStep = 3 * 128
 const stride = 1, turn = 2 * Math.PI / 180, straight = 1 + 2 * Math.cos(turn)
 // Room for raised snow and for what sways in the wind.
 const slack = .5
-const questions = 300
+const questions = 300, interiorQuestions = 72
 
 // Six numbers for each stretch, and at the end the room of all of them.
 export function roomsAlong(list, { array, itemSize }, step = groundStep) {
@@ -96,7 +96,7 @@ export function drawStretches(renderer, scene, land) {
   const place = new T.Matrix4(), lens = new T.Matrix4()
   let round = 0, revision = 0, cuts = 0
   // The picture that is being drawn, and what has been done for it.
-  let camera = null, frame = -1, apart = false, asked = 0, measured = false, open = false
+  let camera = null, frame = -1, apart = false, asked = 0, interior = 0, measured = false, open = false
 
   function holds({ matrixWorld: { elements: a }, projectionMatrix }) {
     const b = place.elements
@@ -110,7 +110,7 @@ export function drawStretches(renderer, scene, land) {
     // Mirrors see the town from elsewhere, and a warm-up has its own way.
     apart = !!renderer.getRenderTarget()
     if (apart) return
-    asked = 0
+    asked = interior = 0
     measured = false
     if (round && holds(camera)) return
     round++
@@ -141,12 +141,16 @@ export function drawStretches(renderer, scene, land) {
   }
   // Behind a hill or a house, as far as the land knows. The answer holds until the walker has gone on
   // a little. Then only a few hundred are asked about again for each picture, and the others are drawn.
-  function covered({ boxes, behind }, i, mesh) {
+  function covered({ boxes, behind }, i, mesh, inside) {
     if (behind[i] !== revision && behind[i] !== -revision) {
-      if (asked === questions) {
+      // Reserve most of the budget for trimming the ends of later shapes.
+      // During repeated turns, spend a few queries on the middle of a tile
+      // too. Once known, these answers hold in every direction.
+      if (asked === questions || (inside && interior === interiorQuestions)) {
         open = true
         return false
       }
+      if (inside) interior++
       asked++
       hull.min.fromArray(boxes, 6 * i).addScalar(-slack)
       hull.max.fromArray(boxes, 6 * i + 3).addScalar(slack)
@@ -157,9 +161,7 @@ export function drawStretches(renderer, scene, land) {
   function seen(room, i, mesh, inside = false) {
     const { boxes } = room, margin = cuts && moves(boxes, 6 * i)
     for (let k = 0; k < cuts; k++) if (inmost(boxes, 6 * i, cutting[k]) + margin < 0) return false
-    // Spend the limited hill tests on the ends. Inside the tile only use
-    // answers already known from an earlier view at this spot.
-    return !revision || (inside ? room.behind[i] !== -revision : !covered(room, i, mesh))
+    return !revision || !covered(room, i, mesh, inside)
   }
   // One new shape for each picture, because it takes a while.
   function roomOf(geometry, ground) {
@@ -199,8 +201,8 @@ export function drawStretches(renderer, scene, land) {
       // the two ends, at the cost of at most one more draw with the same setup.
       // On the coarse list too few triangles would be saved to pay for that draw.
       rest = 0
-      if (ground && list.count >= least && renderer.renderBufferDirect && (cuts || revision) && last - first >= 6) {
-        let gap = 0, longest = 3
+      if (ground && list.count >= least && renderer.renderBufferDirect && (cuts || revision) && last - first >= least / step + 2) {
+        let gap = 0, longest = least / step - 1
         for (let i = first + 1; i < last - 1; i++) {
           if (seen(room, i, mesh, true)) gap = 0
           else if (++gap > longest) {

@@ -276,3 +276,45 @@ test('what lies behind a hill is left out, once the land has been asked about it
   }
   complete(camera, meshes[5], draw(camera).get(meshes[5]), ({ x }) => x > beyond)
 })
+
+test('turns can find hills inside a tile without using up the end checks or hiding unknown ground', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .1, 400)
+  const material = new T.MeshLambertMaterial(), geo = new T.BufferGeometry(), step = 3 * 256
+  material.userData.terrain = true
+  // The entire tile fits the lens. A hill hides 100 of 102 patches.
+  geo.setAttribute('position', new T.Float32BufferAttribute([
+    -1, 0, -40, 1, 0, -40, 1, 1, -40, -1, 0, -80, 1, 0, -80, 1, 1, -80,
+  ], 3))
+  geo.setIndex(Array.from({ length: 102 * step }, (_, i) => i % 3 + (i >= step && i < 101 * step ? 3 : 0)))
+  const mesh = new T.Mesh(geo, material)
+  scene.add(mesh)
+  let checks = 0
+  const land = { revision: 1, hidden: box => { checks++; return land.revision === 1 && box.max.z < -60 } }
+  const { renderer } = painter(scene)
+  drawStretches(renderer, scene, land)
+  const ranges = []
+  renderer.renderBufferDirect = () => {
+    const { start, count } = geo.drawRange
+    ranges.push([start / step, Math.min(count, geo.index.count - start) / step])
+  }
+  function draw(yaw) {
+    camera.rotation.y = yaw
+    camera.updateMatrixWorld()
+    renderer.info.render.frame++
+    const args = [renderer, scene, camera, geo, material, null]
+    mesh.onBeforeRender(...args)
+    renderer.renderBufferDirect()
+    mesh.onAfterRender(...args)
+    assert.deepEqual(geo.drawRange, { start: 0, count: Infinity })
+    return ranges.splice(0)
+  }
+  const first = draw(0)
+  assert.ok(checks < 102 && checks > 10)
+  assert.deepEqual(first, [[0, 1], [checks - 1, 103 - checks]])
+  assert.deepEqual(draw(0), [[0, 1], [101, 1]])
+  assert.equal(checks, 102)
+  assert.deepEqual(draw(.12), [[0, 1], [101, 1]])
+  assert.equal(checks, 102)
+  land.revision++
+  assert.deepEqual(draw(.12), [[0, 102]])
+})
