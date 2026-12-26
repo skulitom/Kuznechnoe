@@ -21,6 +21,10 @@ const knots = shoreNodes.map(([x, z]) => {
 const clamp = (t) => Math.min(1, Math.max(0, t))
 const fade = (t) => clamp(t) ** 2 * (3 - 2 * clamp(t))
 const arc = (d, r) => 1 - fade(Math.abs(d) / r)
+// On the lake side the packed shoulder breaks over into the hollow.
+// Its lip wanders less than the ditch bottom and stays clear of the lane.
+const bend = u => .17 * Math.sin(.48 * u) + .088 * Math.cos(1.16 * u)
+export const shoulderLip = (u, edge = bend(u)) => 4.09 + .35 * edge
 function centre(u) {
   let w = knots[0][1]
   for (let i = 1; i < knots.length; i++) {
@@ -63,21 +67,23 @@ function heightOffset(x, z) {
   const [u, w] = vergeCoord(x, z)
   if (u <= -35 || u >= 88 || Math.abs(w) < 3.55 || Math.abs(w) > 10.3) return 0
   const blend = fade((u + 35) / 11) * fade((88 - u) / 18)
-  const edge = 0.17 * Math.sin(u * 0.48) + 0.088 * Math.cos(u * 1.16)
+  const edge = bend(u)
+  const lip = shoulderLip(u, edge)
   const rough = 0.041 * Math.sin(2.61 * x + z) * Math.sin(3.7 * z - 0.89 * x)
   const margin = fade((Math.abs(w) - 3.82) / 0.36)
   // A shallow rounded crown beside the packed shoulder, a hollow at
   // about five metres and a raised root mat before the shore drops away.
   const profile =
     w > 0
-      ? 0.088 * arc(w - 4.09, 0.42) -
-        (0.365 + 0.03 * Math.sin(0.47 * u)) * arc(w - 4.97 - edge, 1.17) +
+      ? 0.078 * arc(w - lip, 0.47) -
+        (0.365 + 0.03 * Math.sin(0.47 * u)) * arc(w - 4.97 - edge, 1.17) * fade((w - lip + .11) / .54) +
         (0.397 + 0.056 * Math.cos(u * 0.77)) * arc(w - 7.02 - edge, 3.16) * fade((w - 5.18 - edge) / 1.3)
       : 0.295 * arc(w + 4.47 + edge, 1.24) - 0.124 * arc(w + 6.14, 1.38)
   // At the winter viewpoints the near bank masks the bottom of the
   // ice. Lift the root shelf locally, leaving the ditch and culvert alone.
   const shelf = w > 0 ? arc(u - 2, 22) * fade((w - 5.08) / 2.36) * fade((10.3 - w) / 2.12) : 0
-  return blend * margin * (profile + .48 * shelf + rough * fade((10.3 - Math.abs(w)) * 0.43))
+  const stony = fade((Math.abs(w) - 4.07) / .54) * fade((10.3 - Math.abs(w)) * 0.43)
+  return blend * margin * (profile + .48 * shelf + rough * stony)
 }
 
 // Only refine the terrain cells that intersect the two banks.
@@ -117,15 +123,22 @@ export const vergeSurface = `
       float bark=texture2D(floorMap,q*.89).r;
       float duff=texture2D(floorMap,q*.107).g;
       float snowdrift=smoothstep(.58,.81,duff*.84+bark*.43+grit*.35);
-      float rim=1.-smoothstep(.0,.68,abs(d-3.8)+.24*(bark-.42));
-      float channel=1.-smoothstep(.18,1.12,abs(lateral-4.97-.17*sin(along*.48)));
-      float coarse=1.-smoothstep(3.8,4.79,d);
+      float bend=.17*sin(along*.48)+.088*cos(along*1.16);
+      float lip=lateral>0. ? 4.09+.35*bend : 4.47+bend;
+      float rim=1.-smoothstep(.0,.61,abs(d-lip+.21)+.24*(bark-.42));
+      float channel=1.-smoothstep(.18,.94,abs(lateral-4.97-bend));
+      // Grader spoil lies just outside the compacted strip. The fines
+      // wash down to the darker bottom where the snow breaks up.
+      float coarse=1.-smoothstep(-.24,.48,d-lip+.43*(bark-.38)+.52*(duff-.37));
       vec3 roots=moss*vec3(.374,.346,.192)*(.33+1.71*bark);
       vec3 gravel=vec3(.28,.225,.174)*(.38+grit*2.);
       vec3 earth=mix(roots,gravel,coarse)*mix(vec3(1.),vec3(1.04,.92,.84),season.y);
+      earth=mix(earth,vec3(.23,.179,.137)*(.37+1.28*grit),.59*channel);
       earth*=.76+duff*.76-.41*channel;
       float debris=.59*noise(q*1.53)+.27*noise(q*4.91)+.14*noise(q*16.);
       float drift=.76*noise(vec2(along*.31,lateral*1.79))+.24*noise(q*6.24);
+      float spill=smoothstep(.48,.69,drift+.52*(grit-.28))*rim;
+      earth=mix(earth,gravel*1.2,.41*spill);
       float scour=(debris-.5)*.346+(drift-.5)*.173;
       float rootsEdge=smoothstep(5.28,7.42,d);
       // Break through the snow in patches of litter, with speckled edges

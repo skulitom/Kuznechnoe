@@ -1,4 +1,4 @@
-import { vergeCoord, vergePoint, vergeRise } from './okunovkaVerge.js'
+import { shoulderLip, vergeCoord, vergePoint, vergeRise } from './okunovkaVerge.js'
 import { roadIndex } from './roads.js'
 import { lakeView } from './lakeWoods.js'
 
@@ -83,10 +83,16 @@ export function forestShoulders({ scene, H: base, plants, roads, Batch, assets, 
   const shrub = (x, y, z, h, k) =>
     plants.shrubs.push(x, y, z, h, k, random() * 0.53, random() * 0.64, random())
   for (const point of verges) {
-    const [x, z] = point(0.59 + random() * 0.81)
-    if (!lakeView(x, z)) continue
+    const spot = point(0.59 + random() * 0.81)
+    if (!lakeView(...spot)) continue
+    // Keep a packed strip up to the lip. Shorter tufts grow along the
+    // rim, the taller ones farther down the bank. Hold the seeded order.
+    const [along, off] = vergeCoord(...spot)
+    const lip = off > 0 ? shoulderLip(along) : 4.04
+    const gap = Math.abs(off) - lip
+    const [x, z] = gap < .11 ? vergePoint(along, Math.sign(off) * (lip + .11 + (.11 - gap) * .47)) : spot
     const y = H(x, z),
-      h = 0.16 + random() * 0.39
+      h = (0.16 + random() * 0.39) * Math.min(1, .51 + 1.8 * Math.abs(gap))
     plants.grass.push(x, y - 0.04, z, h)
     if (random() < 0.63) plants.meadow.push(x, y - 0.033, z, h * 0.82)
     if (random() < 0.25) plants.flowers.push(x, y - 0.04, z, h * 0.96)

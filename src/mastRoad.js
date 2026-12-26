@@ -1,5 +1,6 @@
 import { Color } from 'three'
 import { paving } from './paving.js'
+import { toLine } from './highway.js'
 import { radioMast } from './radioMast.js'
 import { roadsidePine } from './novostroyekWing.js'
 import {
@@ -10,6 +11,7 @@ import {
   brickHouse,
   brickPath,
   workshop,
+  workshopDrive,
   stacks,
   lights,
   yardEntry,
@@ -17,7 +19,7 @@ import {
   vergeTrees,
 } from './mastPlan.js'
 
-function outbound({ frame, rod, H, tops, asphalt }) {
+function stopPaving({ frame, H, asphalt }) {
   const pave = (batch, points, lift, tint) =>
     paving(
       batch,
@@ -28,22 +30,24 @@ function outbound({ frame, rod, H, tops, asphalt }) {
     )
   pave(asphalt, layBy, 0.087, 0x85817d)
   pave(asphalt, platform.ring, platformLift, 0x847974)
-  // Alternating painted stones around the shallow pull-in.
-  for (const side of [-1, 0, 1]) {
-    const n = side ? 5 : 14
-    for (let i = 0; i < n; i++) {
-      const [x, z] = platform.point(side ? side * 6.332 : (i - 6.5) * 0.907, side ? (i - 2) * 0.889 : 2.225)
-      frame(x, H(x, z), z, platform.a).box(
-        0,
-        0.09,
-        0,
-        side ? 0.13 : 0.902,
-        0.3,
-        side ? 0.882 : 0.142,
-        (i + (side < 0 ? 1 : 0)) % 2 ? 0x4b4741 : 0xe5e3d8,
-      )
-    }
+  // Keep the painted blocks inside the walking footprint. The returns
+  // butt against the front course and the exposed back shows a low riser.
+  const { laid } = frame(platform.x, 0, platform.z, platform.a)
+  const w = platform.w, d = platform.d, stone = .14
+  const paint = i => i % 2 ? 0x4b4741 : 0xe5e3d8
+  for (let i = 0; i < 14; i++) {
+    const u = (i - 6.5) * w / 14
+    laid(u, platformLift - .107, (d - stone) / 2, w / 14 - .006, .23, stone, paint(i))
+    const back = (w - 2 * stone) / 14
+    laid((i - 6.5) * back, platformLift - .12, .04 - d / 2, back, .23, .08, 0x655d54)
   }
+  for (const side of [-1, 1]) for (let i = 0; i < 5; i++)
+    laid(side * (w - stone) / 2, platformLift - .107, (i - 2) * (d - stone) / 5 - stone / 2,
+      stone, .23, (d - stone) / 5 - .006, paint(i + (side < 0 ? 1 : 0)))
+}
+
+function outbound({ frame, rod, H, tops, asphalt }) {
+  stopPaving({ frame, H, asphalt })
   const { x, z, a } = blueStop
   const { box: b, local: p } = frame(x, H(x, z) + platformLift, z, a)
   const blue = 0x416f8c,
@@ -86,6 +90,7 @@ function outbound({ frame, rod, H, tops, asphalt }) {
   }
 }
 
+const gates = [-3.46, .07, 3.5]
 // The three paired steel gates on the gravel turn. Keep the same spans,
 // but let the blockwork turn back into the opening. The recess and the
 // individual heights of the cast sills are estimates.
@@ -102,7 +107,7 @@ function workshopFront({ b: box, p }, { stone, metal }, H, height, colour) {
   }
   wall(-edge, edge, head, height)
   let left = -edge
-  for (const u of [-3.46, .07, 3.5]) {
+  for (const u of gates) {
     pier(left, u - 1.52)
     left = u + 1.52
     const ground = [-1.52, 0, 1.52].map(k => H(...workshop.point(u + k, front + .11)))
@@ -190,18 +195,16 @@ function buildings({ H, frame, rod, brick, tops, garageBatches, strip, gravel })
   box(2.42, 3.556, -1.756, 2.657, 1.17, 2.51, 0x857769)
   box(2.42, 4.197, -1.756, 2.91, 0.164, 2.78, 0x51473f)
   strip(gravel, yardEntry, 5.43, 0.044, 0xa99e8a, 5)
-  strip(
-    gravel,
-    [
-      [1608, -67.88],
-      [1619, -67.4],
-      [1629.86, -69.5],
-    ],
-    4.55,
-    0.051,
-    0x928775,
-    4,
-  )
+  strip(gravel, workshopDrive, 4.55, 0.051, 0x928775, 4)
+  // Gravel spills out from each pair of gates onto the turn. Follow
+  // the slope to each sill, beneath the wheel marks of the drive.
+  for (const u of gates) {
+    const toe = [[-1.49, .04], [1.49, .04], [1.64, 1.58], [-1.64, 1.58]]
+    paving(gravel, toe.map(([along, out]) => {
+      const [x, z] = workshop.point(u + along, workshop.d / 2 + out)
+      return [x, z, x / 4, z / 4]
+    }), .039, new Color(0x928775), H)
+  }
   for (const [i, f] of stacks.entries()) {
     const at = frame(f.x, H(f.x, f.z)-.11, f.z, f.a).box
     at(0, -0.427, 0, f.w + 0.012, 0.88, f.d + 0.018, 0x8a8176)
@@ -267,6 +270,8 @@ function roadside({ H, frame, rod, cable, plants }) {
     for (let j = 0; j < w * d * 1.53; j++) {
       const x = cx + 0.48 * w * Math.sin(j * 37.344),
         z = cz + 0.5 * d * Math.cos(j * 7.815)
+      if (toLine(workshopDrive, x, z) < 2.55 || toLine(yardEntry, x, z) < 3.06 ||
+          toLine(brickPath, x, z) < .56 + h * .35 || platform.contains(x, z, h * .35)) continue
       plants.shrubs.push(
         x,
         H(x, z) - 0.09,
@@ -282,7 +287,7 @@ function roadside({ H, frame, rod, cable, plants }) {
   for (let i = 0; i < 650; i++) {
     const x = 1593 + 48 * (0.5 + 0.5 * Math.sin(i * 77.166)),
       z = -49.88 + 9.51 * (0.5 + 0.5 * Math.cos(i * 4.11))
-    if ((x < 1619 && x > 1603) || platform.contains(x, z, 0.19)) continue
+    if (brickHouse.contains(x, z, .18) || toLine(brickPath, x, z) < .67 || platform.contains(x, z, .19)) continue
     plants.meadow.push(x, H(x, z) - 0.038, z, 0.33 + 0.15 * Math.sin(i * 2.1))
   }
 }
@@ -296,7 +301,8 @@ function mastVerge({ H, gravel, tops, plants }) {
   for (let i = 1; i < edge.length; i++) {
     const a = edge[i - 1], b = edge[i]
     const quad = [inside(a[0]), a, b, inside(b[0])]
-    paving(gravel, quad.map(([x, z]) => [x, z, x / 4.6, z / 4.6]), 0.052, new Color(0xab907b), H)
+    // Stay above the sandy verge at 52 mm and under the main road.
+    paving(gravel, quad.map(([x, z]) => [x, z, x / 4.6, z / 4.6]), 0.063, new Color(0xab907b), H)
     for (let j = 0; j < (b[0] - a[0]) * 15; j++) {
       const t = j / ((b[0] - a[0]) * 15)
       const x = a[0] + (b[0] - a[0]) * t

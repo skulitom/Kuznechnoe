@@ -60,6 +60,9 @@ export const yardEntry = [
   [1640, -88.9],
   [1650, -90],
 ]
+// The worn centre of the workshop turn swings between the last gate
+// and the concrete stacks before meeting the drive to the garage rows.
+export const workshopDrive = [[1608, -67.88], [1619, -67.4], [1624.13, -69.84], [1629.86, -69.5]]
 // The truck warning faces outbound traffic. The faded blue plate is
 // several metres nearer town, at the other end of the disturbed ground.
 export const truckWarning = [1676.43, -51.11]
@@ -85,7 +88,7 @@ export const vergeTrees = [
   [1643, -47.6, 8.27, -2],
   [1599.63, -68.9, 14.6, -3],
   [1604.4, -72.68, 13.62, -1],
-  [1630.11, -80.75, 10.54, -2],
+  [1628.15, -80.75, 10.54, -2], // On the bank, outside the turn to the garages.
   [1637.6, -66.1, 7.71, 3],
   [1642.67, -69.25, 10, -1],
   [1646.6, -69.48, 11.46, 2],
