@@ -3339,6 +3339,8 @@ function navigate() {
   // Every frame, in menus too.
   function readPad(dt) {
     pad = poll()
+    if (!pad.on && padded) playWith(false)
+    if (pad.switched) keys.delete('padRun')
     if (pad.on && (pad.pressed.length || Math.hypot(...pad.move, ...pad.look) > .3)) {
       playWith(true)
       nudged = 0

@@ -220,3 +220,47 @@ test('checking the map releases movement and keeps crouch until the matching rel
     assert.equal(keys.size, 0)
   }
 })
+
+test('a fresh press takes over once and releases the previous controller’s crouch', () => {
+  const a = pad({ axes: [-1, 0] }), b = pad({ index: 1, axes: [1, 0] })
+  const poll = gamepad(() => [a, b])
+  poll()
+  a.buttons[1].pressed = true
+  assert.deepEqual(poll().pressed, ['b'])
+  b.buttons[2].pressed = true
+  const first = poll()
+  assert.deepEqual(first.released, ['b'])
+  assert.deepEqual(first.pressed, ['x'])
+  assert.ok(first.switched)
+  for (let i = 0; i < 4; i++) {
+    const next = poll()
+    assert.deepEqual(next.move, [1, 0])
+    assert.deepEqual(next.pressed, [])
+    assert.deepEqual(next.released, [])
+  }
+  a.buttons[1].pressed = false
+  assert.deepEqual(poll().released, [])
+  a.buttons[7].value = .8
+  const back = poll()
+  assert.deepEqual(back.move, [-1, 0])
+  assert.deepEqual(back.pressed, ['rt'])
+  assert.deepEqual(back.released, ['x'])
+})
+
+test('disconnecting with another controller connected releases buttons without pretending to press any', () => {
+  const a = pad(), b = pad({ index: 1 })
+  const poll = gamepad(() => [a, b])
+  poll()
+  a.buttons[0].pressed = true
+  assert.deepEqual(poll().pressed, ['a'])
+  b.connected = false
+  poll()
+  b.buttons[2].pressed = true
+  b.connected = true
+  assert.deepEqual(poll().pressed, [])
+  a.connected = false
+  const next = poll()
+  assert.equal(next.on, true)
+  assert.deepEqual(next.released, ['a'])
+  assert.deepEqual(next.pressed, [])
+})

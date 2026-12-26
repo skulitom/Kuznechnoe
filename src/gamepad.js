@@ -12,20 +12,30 @@ export function stick(x = 0, y = 0, bend = 1) {
 // Whether there is one that the game understands. Browsers only tell after its first button.
 export const plugged = (read = () => navigator.getGamepads?.() ?? []) => Array.from(read()).some(p => p?.connected && p.mapping === 'standard')
 export function gamepad(read = () => navigator.getGamepads?.() ?? []) {
-  let index = null, held = null
+  let index = null, previous = new Map()
   return () => {
     const all = Array.from(read()).filter(p => p?.connected && p.mapping === 'standard')
-    const down = p => new Set(order.filter((_, i) => p.buttons[i]?.pressed || p.buttons[i]?.value > .5))
-    const pad = all.find(p => p.index !== index && down(p).size) ?? all.find(p => p.index === index) ?? all[0]
-    if (!pad) {
-      const released = [...held ?? []]
-      index = held = null
-      return { on: false, move: [0, 0], look: [0, 0], pressed: [], released }
+    const held = previous.get(index) ?? []
+    if (!all.length) {
+      previous.clear()
+      index = null
+      return { on: false, move: [0, 0], look: [0, 0], pressed: [], released: held }
     }
-    const now = down(pad), before = pad.index === index && held ? held : now
+    // A fresh press can take over. With buttons held on two controllers,
+    // looking only at what is down would swap them on every frame.
+    const down = new Map()
+    for (const p of all) down.set(p.index, order.filter((_, i) => p.buttons[i]?.pressed || p.buttons[i]?.value > .5))
+    const fresh = p => {
+      const before = previous.get(p.index)
+      return before && down.get(p.index).some(button => !before.includes(button))
+    }
+    const active = all.find(p => p.index === index)
+    const pad = active && fresh(active) ? active : all.find(fresh) ?? active ?? all[0]
+    const now = down.get(pad.index), before = previous.get(pad.index) ?? now
+    const switched = index != null && pad.index !== index
+    previous = down
     index = pad.index
-    held = now
-    return { on: true, move: stick(pad.axes[0], pad.axes[1]), look: stick(pad.axes[2], pad.axes[3], 1.7),
-      pressed: [...now].filter(b => !before.has(b)), released: [...before].filter(b => !now.has(b)) }
+    return { on: true, switched, move: stick(pad.axes[0], pad.axes[1]), look: stick(pad.axes[2], pad.axes[3], 1.7),
+      pressed: now.filter(b => !before.includes(b) && !held.includes(b)), released: held.filter(b => !now.includes(b)) }
   }
 }
