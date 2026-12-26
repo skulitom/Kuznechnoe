@@ -1,3 +1,5 @@
+import { wholeTree } from './treePlacement.js'
+
 // Local axes parallel to the edges of OSM 32956092. The equipment and
 // planting are approximations. Keep way 1304723641 open across the sand.
 const angle = -0.463,
@@ -290,17 +292,8 @@ export function hillCourt({
   }
   // Irregular undergrowth on the bank. Don't plant through the path or
   // in the doorway aprons, even where the road turns tightly.
-  for (const [x, z, h, type, lift] of trees) {
-    plants.trees.push([x, z, h, type, lift])
-    if (lift) {
-      const { local } = frame(x, H(x, z), z, 0)
-      rod(local(0, -0.23, 0), local(0.06, lift + 0.4 * h, 0), h * 0.011, type < 0 ? 0x584a3b : 0x706759)
-      for (let i = 0; i < 8; i++) {
-        const a = i * 2.416,
-          y = lift + h * (0.11 + 0.031 * i)
-        rod(local(0, y, 0), local(1.61 * Math.cos(a), y + 0.564, 1.64 * Math.sin(a)), 0.048, 0x564938)
-      }
-    }
+  for (const [x, z, h, type, lift = 0] of trees) {
+    plants.trees.push(wholeTree(x, z, h, type, lift))
   }
   for (const args of [
     [-290.46, -422.3, 10.1, 12.6, 1495],

@@ -1,9 +1,9 @@
-import { addCrown } from './treePlacement.js'
+import { addCrown, wholeTree } from './treePlacement.js'
 // Only replace the automatic trees within the photographed lawns. These
 // are estimates of crown positions, fitted to the July views in courts.js.
 export const courtTrees = [
   [187.64, 114.28, 14.3, -3, 4.35],
-  [192, 118, 11.8, 2, 1.94],
+  [192.07, 118.5, 11.8, 2, 1.94],
   [-310.1, -343.28, 15.25, -2, 3.73],
   [-321.2, -414.34, 14.98, -3, 3.9],
   [49.28, -179.56, 12.68, 2, 1.35],
@@ -36,30 +36,10 @@ export function courtGardens({
       if (!roadLookup.blocked(u, v, null, 0.47)) shrub(u, v, h * (0.73 + 0.33 * random()))
     }
   }
-  function grove(x, z, h, species, lift) {
-    const { local } = frame(x, H(x, z), z, 0)
-    plants.trees.push([x, z, h, species, lift])
-    rod(local(0, -0.32, 0), local(0, lift + h * 0.47, 0), 0.013 * h, 0x51493a)
-    for (let i = 0; i < 7; i++) {
-      const a = i * 2.4,
-        y = lift + h * (0.19 + 0.035 * i),
-        reach = h * (0.15 + 0.13 * random()) * (species === -2 ? 0.48 : 1)
-      const tip = local(Math.cos(a) * reach, y + 0.6 + random(), Math.sin(a) * reach)
-      rod(local(0, y, 0), tip, h * 0.0038, 0x564b3d)
-      if (species >= 0)
-        addCrown(
-          plants,
-          tip.x,
-          tip.y - 0.19,
-          tip.z,
-          h * 0.218,
-          5 + (i % 3),
-          random() * 0.58,
-          random(),
-          random(),
-          0.19 / (h * 0.218),
-        )
-    }
+  function grove(...tree) {
+    plants.trees.push(wholeTree(...tree))
+    // The numbers that its branches once took keep everything sown later in place.
+    for (let i = 0; i < (tree[3] < 0 ? 14 : 35); i++) random()
   }
   // Low, irregular lawn under the pine by the corner of 4. Keep the two
   // drives and the footpath through the middle of the block open.

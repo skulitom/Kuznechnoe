@@ -480,11 +480,12 @@ function landscape({ site, ground, H, rod, cable, solid, apron, footway, gravel,
     plants.shrubs.push(x, H(x, z), z, ...foliage)
   }
   const tree = (u, w, h, k, paint = false, hue, light) => {
+    // Lime wash lies over the bark, whose thickness follows from the hue of the tree.
+    if (paint) hue ??= Math.abs(u * 0.37) % 1
     plants.trees.push([...railPoint(u, w), h, k, 0, undefined, undefined, hue, light])
     if (paint) {
       const f = site(u, w)
-      rod(f.local(0, -0.14, 0), f.local(0, 1.278, 0), 0.152, 0xd1cdba)
-      rod(f.local(0, 1.259, 0), f.local(0.073, 3.69, 0.114), 0.112, 0x544836)
+      rod(f.local(0, -0.14, 0), f.local(0, 1.278, 0), h * (k < 0 ? 0.0105 : 0.0187) * (0.82 + 0.36 * hue) + 0.006, 0xd1cdba)
     }
   }
   for (const [u, w, h, k, hue, light] of [

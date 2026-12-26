@@ -202,13 +202,13 @@ export function ascentGround(ctx) {
   ])
     plants.trees.push([...rear.point(u, v), h, 1])
   for (const [u, v, h] of [
-    [4.3, 4.98, 12.39],
+    [4.4, 5.37, 12.39],
     [12.26, 4.83, 14.2],
     [20.68, 6.07, 13.12],
-    [32.89, -4.98, 10.61],
+    [32.29, -4.64, 10.61],
     [39.71, 3.91, 11.47],
     [39.42, -4.53, 10.45],
   ]) {
-    roadsidePine({ H, frame, rod, plants }, ...forty.point(u, v), h, u)
+    roadsidePine(plants, ...forty.point(u, v), h)
   }
 }

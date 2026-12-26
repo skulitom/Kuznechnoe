@@ -492,38 +492,11 @@ function terrace(box, tube, p, apron, tile, facing, frame) {
   tile(p, 25, 35.85, -0.815, -0.097, 3.973)
 }
 
-export function roadsidePine({ H, frame, rod, plants }, x, z, h, u) {
-  const foot = H(x, z)
-  const { local: p } = frame(x, foot, z, u)
-  const lean = 0.024 * h
-  const trunk = (t) => p(lean * t, h * t, 0.037 * t)
-  rod(trunk(-0.02), trunk(0.45), 0.164, 0x694932)
-  rod(trunk(0.44), trunk(0.67), 0.111, 0x6c5039)
-  rod(trunk(0.66), trunk(0.86), 0.061, 0x765438)
-  rod(p(0, -0.14, 0), p(lean * 0.29, h * 0.269, 0.009), 0.19, 0x4c4134)
-  for (let i = 0; i < 9; i++) {
-    const a = i * 2.43 + u,
-      y = h * (0.394 + 0.048 * i)
-    const reach = 1.65 - 0.083 * i
-    const end = p(lean + reach * cos(a), y + 0.63, reach * sin(a))
-    rod(trunk(y / h), end, 0.053 - 0.003 * i, 0x634832)
-    if (i >= 4) {
-      const size = h * (0.22 - i * 0.012)
-      plants.shrubs.push(end.x, end.y - size * 0.31, end.z, size, 8 + (i % 4), 0.31, 0.54, 0.42)
-    }
-  }
-  plants.trees.push([x, z, h * 0.69, -3, h * 0.38])
-  for (let k = 0; k < 6; k++) {
-    const t = k * 2.4 + u
-    const a = 1.6 * cos(t),
-      b = 1.6 * sin(t)
-    const y = h * (0.45 + 0.04 * k)
-    rod(trunk(y / h), p(a, y + 0.83, b), 0.064, 0x68482f)
-    // Centre needles on the end of the branch, without a second trunk.
-    const end = p(a, y + 0.83, b)
-    const size = h * (0.24 - 0.01 * k)
-    plants.trees.push([end.x, end.z, size, 8 + (k % 4), end.y - H(end.x, end.z) - size * 0.42])
-  }
+// A tall pine with a bare lower trunk. It comes whole from the forest.
+export function roadsidePine(plants, x, z, h) {
+  plants.trees.push([x, z, h, -4])
+  // Empty crowns keep the random sequence of everything planted later.
+  for (let i = 0; i < 9; i++) plants.trees.push([x, z, h, 0, 0, []])
 }
 
 export function wingGround({ H, strip, gravel, apron, plants, rod, frame, roadLookup, cable }) {
@@ -623,7 +596,7 @@ export function wingGround({ H, strip, gravel, apron, plants, rod, frame, roadLo
   // underneath their crowns, and leave both paths clear.
   for (const [u, v, h] of wingPines) {
     const [x, z] = wing.point(u, v)
-    roadsidePine({ H, frame, rod, plants }, x, z, h, u)
+    roadsidePine(plants, x, z, h)
   }
   for (const [u, v, h] of [
     [26.2, 38.8, 7],

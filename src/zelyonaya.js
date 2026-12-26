@@ -246,7 +246,8 @@ function wires({ frame, H, rod, cable }) {
 }
 
 function verge({ frame, H, plants, rod }, rand) {
-  for (const [u, v, h, k] of [[8.17, 6.28, 5.42, 2], [5.21, 25.4, 9.4, 0], [19, 20, 6.3, 3],
+  // The first is a rowan. It frames the low shed without closing off the driveway.
+  for (const [u, v, h, k] of [[8.17, 6.28, 5.42, 2.75], [5.21, 25.4, 9.4, 0], [19, 20, 6.3, 3],
     [15, 32.5, 8, 2], [25, 27, 8.9, 1], [26, 2.8, 5.9, 0], [28, 18, 7, -1], [18, -9, 4.7, 2]]) {
     plants.trees.push([...point(u, v), h, k])
   }
@@ -254,13 +255,8 @@ function verge({ frame, H, plants, rod }, rand) {
     [526, 526, 5.3], [543, 513, 8.8], [505, 584, 3.7], [521, 602, 4.4]]) {
     plants.trees.push([x, z, h, 2])
   }
-  // A forked rowan frames the low shed without closing off the driveway.
-  const [x, z] = point(8.17, 6.28)
-  const { local } = frame(x, H(x, z), z, angle)
-  for (const k of [-1, 1]) {
-    rod(local(0, 0.08, 0), local(k * 0.52, 2.64, 0.32), 0.057, 0x504737)
-    plants.trees.push([x + k * 0.59, z + 0.32, 2.36, 5, 1.75])
-  }
+  // An empty crown keeps the random sequence of everything planted later.
+  for (let i = 0; i < 3; i++) plants.trees.push([...point(8.17, 6.28), 5.42, 2, 0, []])
 
   for (let i = 0; i < 175; i++) {
     const [x, z] = point(4.25 + rand() * 18, -9.54 + rand() * 17.34)
