@@ -36,7 +36,7 @@ const byPillow = p => distance(p, pillow) < .45
 const responses = { greet: 'wave', show: 'point', tea: 'offer', help: 'offer', sew: 'mend' }
 
 // The walker in the bed still has to be able to get up with a single press.
-export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = () => 'resting', friends = () => [], guest = () => false, slot = () => 0, reduced, send, ask,
+export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyusha = () => 'resting', friends = () => [], guest = () => false, slot = () => 0, reduced, send, ask,
   terrain, feet = () => s.y, gather, leave }) {
   const pose = s.grandma = {}
   const outing = terrain && grandmaForage({ s, pose, terrain, feet, friends, gather, leave, reduced })
@@ -46,6 +46,18 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
   const inFlat = () => s.mode === 'walk' && s.stairStep === flatStep && flatRoom(s.x, s.z)
   const here = p => p ? !p.hid && !p.lying && p.busy !== 'away' && floor(p) : inFlat() && !s.hid && !s.seat?.lying
   const atHome = () => inFlat() || friends().some(p => p.busy !== 'away' && floor(p))
+  // Each walker hears nearby gestures. Personal replies wait for the
+  // confirmation that changes this walker's bag, even on a guest's page.
+  const repeat = new Map()
+  let elapsed = 0, quietUntil = 0
+  function say(key, reply = false) {
+    if (!speak || !story() || !reply && elapsed < quietUntil || elapsed < repeat.get(key)) return
+    if (distance(s, pose) >= 3.8) return
+    if (key === 'gather' ? abs(feet() - pose.y) > 1.5 : !here(null) || !grandmaSees(pose, s)) return
+    repeat.set(key, key === 'pulse' ? Infinity : elapsed + (reply ? 12 : 60))
+    quietUntil = elapsed + 5
+    speak(key)
+  }
   // Nyusha keeps the near side. Leave the pillow to a walker who got there first.
   const taken = () => s.seat?.lying && s.stairStep === flatStep && byPillow(s) ||
     friends().some(p => p.lying && floor(p) && byPillow(p))
@@ -67,6 +79,8 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
   }
   function reset() {
     outing?.reset()
+    repeat.clear()
+    quietUntil = 0
     const { x, y, z, yaw } = stops.bedroom
     Object.assign(pose, { x, y, z, yaw, stop: 'bedroom', turn: 0, tilt: 0, walk: 0,
       stride: 0, time: 0, act: 'watch', progress: 0, cup: true, basket: false, picked: false })
@@ -128,6 +142,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
     const pocket = cloth?.pocket && !before?.pocket
     if (pocket) aid.enlarge()
     changed(act, pocket)
+    say(pocket ? 'pocket' : act, true)
   }
   function target() {
     if (!story() || s.binoculars || s.jump || s.wave || !near(null)) return
@@ -358,6 +373,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
       return shared.use(act)
     },
     step(dt) {
+      elapsed += dt
       const hadCap = pose.picked
       const active = shared.step(dt)
       const leg = outing?.way(pose.stop)
@@ -366,11 +382,16 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
       const visible = leg ? s.mode === 'walk' && distance(s, pose) < 28 : !!inFlat()
       if (pose.picked && !hadCap) {
         if (guest()) gather(grandmaPick)
-        if (visible && leg.gathering) sound('pluck', pose, .4)
+        if (visible && leg.gathering) {
+          sound('pluck', pose, .4)
+          if (lastAct === 'gather') say('gather')
+        }
       }
       const update = visible !== pose.visible
       pose.visible = visible
+      if (visible && s.quarryPulse && pose.act === 'listen' && !repeat.has('pulse')) say('pulse')
       if (visible && pose.act !== lastAct) {
+        if (pose.act === 'wave' || pose.act === 'shush' || pose.act === 'stroke') say(pose.act)
         if (pose.act === 'offer') sound(pose.cup ? 'clink' : 'rip', pose, .36)
         if (pose.act === 'mend') sound('rip', pose, .22)
         if (pose.act === 'point') sound('pickup', pose, .32)

@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { flatStep } from '../src/flatPlan.js'
+import { foodIds } from '../src/foodPlan.js'
+import { play } from '../src/gameMode.js'
+import { grandmaTrail } from '../src/grandmaOutdoors.js'
+import { grandmaPlay } from '../src/grandmaPlay.js'
+import { pocket } from '../src/pocket.js'
+import { glass, spot } from '../src/teaPlan.js'
+
+test.beforeEach(() => play('tuesday'))
+test.afterEach(() => play('explore'))
+
+function visit(options = {}) {
+  const s = { ...spot([4.5, -2.7]), mode: 'walk', stairStep: flatStep, pitch: .28,
+    timeOfDay: 'morning', season: 1, weather: 'clear' }
+  const lines = [], bag = pocket(() => {}, () => null, null)
+  const aid = { status: () => ({ bleeding: s.bleeding }), receive: () => true, enlarge() {} }
+  const grandma = grandmaPlay({ s, bag, aid, sound() {}, changed() {}, eye: () => s.y + 1.66,
+    speak: key => lines.push(key), ...options })
+  s.yaw = Math.atan2(s.x - s.grandma.x, s.z - s.grandma.z)
+  function run(seconds) {
+    for (let n = 0; n < seconds * 20; n++) grandma.step(.05)
+  }
+  return { grandma, s, lines, run }
+}
+
+test('personal answers take precedence over the gesture and repeated toasts stay quiet', () => {
+  const { grandma, s, lines, run } = visit()
+  assert.ok(!grandma.use('show'))
+  assert.ok(grandma.use('greet'))
+  run(.8)
+  assert.deepEqual(lines, ['greet'])
+  s.food = glass
+  assert.ok(grandma.use('tea'))
+  run(.8)
+  assert.ok(grandma.use('tea'))
+  run(.8)
+  s.food = 'kryuk'
+  assert.ok(grandma.use('show'))
+  run(.8)
+  s.surveyOn = true
+  assert.ok(grandma.use('sew'))
+  run(.8)
+  s.bleeding = true
+  assert.ok(grandma.use('help'))
+  assert.deepEqual(lines, ['greet', 'tea', 'pocket', 'sew', 'help'])
+})
+
+test('only the guest whose request was confirmed hears the answer, even on a repeated frame', () => {
+  let request, frame
+  const host = visit({ send: text => { frame = text } })
+  const guest = visit({ guest: () => true, slot: () => 1, ask: text => !!(request = text) })
+  const other = visit({ guest: () => true, slot: () => 2 })
+  guest.s.food = 'kryuk'
+  assert.ok(guest.grandma.use('show'))
+  assert.deepEqual(guest.lines, [])
+  assert.ok(host.grandma.requested(request, { ...guest.s, food: foodIds.indexOf('kryuk') }, 1))
+  for (const visitor of [guest, other, guest]) {
+    assert.ok(visitor.grandma.match(frame))
+    visitor.run(.25)
+  }
+  host.run(.25)
+  assert.deepEqual(guest.lines, ['show'])
+  assert.deepEqual(other.lines, [])
+  assert.deepEqual(host.lines, [])
+})
+
+test('a passing greeting reaches a nearby guest once and a distant host stays out of earshot', () => {
+  const guest = visit({ guest: () => true, slot: () => 1 })
+  const host = visit({ friends: () => [{ ...guest.s, slot: 1 }], send: guest.grandma.match })
+  host.s.stairStep--
+  for (let n = 0; n < 6; n++) {
+    host.run(.5)
+    guest.run(.5)
+  }
+  assert.deepEqual(guest.lines, ['wave'])
+  assert.deepEqual(host.lines, [])
+})
+
+test('hush for a sleeping cat, a kind word while petting her and one comment on the quarry', () => {
+  let mood = 'asleep'
+  const { grandma, lines, run, s } = visit({ nyusha: () => mood })
+  assert.ok(grandma.match('cat'))
+  Object.assign(s, spot([4.54, 6.54]))
+  run(6)
+  mood = 'ready'
+  run(8)
+  for (let i = 0; i < 2; i++) {
+    s.quarryPulse = true
+    run(1)
+    s.quarryPulse = false
+    run(5)
+  }
+  assert.deepEqual(lines, ['shush', 'stroke', 'pulse'])
+})
+
+test('only a successful pick in earshot gets a line', () => {
+  for (const [distance, picked] of [[2, true], [2, false], [12, true]]) {
+    const { grandma, lines, run, s } = visit({ terrain: () => 26, gather: () => picked })
+    Object.assign(s, grandmaTrail.at(-1), { stairStep: 0, y: 26 })
+    s.x += distance
+    assert.ok(grandma.match('gather'))
+    run(6)
+    assert.deepEqual(lines, distance === 2 && picked ? ['gather'] : [])
+  }
+})
