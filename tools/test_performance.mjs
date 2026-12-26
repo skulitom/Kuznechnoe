@@ -3128,7 +3128,9 @@ test('a room is furnished in the pauses of the walk before its turn, or at once 
   await drawLater(renderer, scene, camera, queue, () => [], [market, kiosk, library], undefined, () => new Promise(resolve => setImmediate(resolve)))
   clearInterval(count)
   const work = log.filter(entry => !entry.startsWith('turn')), parts = name => ['walls', 'shelves', 'goods'].map(part => part + ' of the ' + name)
-  assert.deepEqual(work, [...parts('kiosk'), 'ask kiosk', ...parts('market'), 'ask market', 'ask library', 'kiosk', 'market', 'library'])
+  assert.deepEqual(work.filter(entry => entry.includes(' ')), [...parts('kiosk'), 'ask kiosk', ...parts('market'), 'ask market', 'ask library'])
+  assert.deepEqual(work.filter(entry => !entry.includes(' ')), ['kiosk', 'market', 'library'])
+  assert.ok(work.indexOf('kiosk') < work.indexOf('ask market'), 'the nearby kiosk reaches the card while the market is being furnished')
   for (const name of ['kiosk', 'market']) {
     const [walls, shelves, goods] = parts(name).map(part => log.indexOf(part))
     assert.ok(shelves > walls + 1 && goods > shelves + 1, 'others get a turn between two steps')
