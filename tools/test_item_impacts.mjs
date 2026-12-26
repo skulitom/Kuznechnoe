@@ -18,23 +18,24 @@ const player = {
   dropPoint: () => ({ x: 6, y: 2, z: 9 }),
 }
 
-// All three groups hear the same event, at the place and time of contact.
+// Every group hears the same event, at the place and time of contact.
 function listeners() {
   const hear = () => ({ events: [], disturb(event) { this.events.push(event) } })
-  const cats = hear(), birds = hear(), animals = hear()
+  const world = { cats: hear(), birds: hear(), animals: hear(), crickets: hear(), glowworms: hear(),
+    snakes: hear(), insects: hear(), dragonflies: hear() }
   function check(...expected) {
-    for (const group of [cats, birds, animals]) {
+    for (const group of Object.values(world)) {
       assert.equal(group.events.length, expected.length)
       for (const [i, [kind, at]] of expected.entries()) {
         const event = group.events[i]
         assert.deepEqual([event.kind, event.x, event.y, event.z], [kind, at.x, at.y, at.z])
         assert.ok(Number.isFinite(event.radius) && event.radius > 0)
       }
-      assert.deepEqual(group.events, cats.events)
+      assert.deepEqual(group.events, world.cats.events)
     }
-    return cats.events
+    return world.cats.events
   }
-  return { reactions: itemReactions({ cats, birds, animals }), check }
+  return { reactions: itemReactions(world), check }
 }
 
 function throwing(k, impact) {

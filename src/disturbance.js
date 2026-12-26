@@ -3,8 +3,16 @@ import { treats } from './cookPlan.js'
 import { food } from './foodPlan.js'
 
 // Check height too, so something landing upstairs leaves the street below quiet.
-export const inRange = (animal, event) =>
-  Math.hypot(animal.x - event.x, animal.y - event.y, animal.z - event.z) <= event.radius
+export const inRange = (animal, event, reach = event.radius) =>
+  Math.hypot(animal.x - event.x, animal.y - event.y, animal.z - event.z) <= Math.min(reach, event.radius)
+
+// A jolt to the flowers or the reeds can dislodge an insect. A shell
+// high overhead makes a noise but doesn't shake the stem under its feet.
+export function stirPerches(list, event) {
+  for (const b of list) {
+    if (b.mode === 'sit' && inRange(b, event, b.kind === 'bees' ? .65 : 5)) b.alarm = event
+  }
+}
 
 // Local and shared throws use the same impact points. Copy the coordinates
 // now: the flight sampler reuses its scratch point at the next bounce.
@@ -15,6 +23,11 @@ export function itemReactions(world) {
     world.cats.disturb(event)
     world.birds.disturb(event)
     world.animals.disturb(event)
+    world.crickets.disturb(event)
+    world.glowworms.disturb(event)
+    world.snakes.disturb(event)
+    world.insects.disturb(event)
+    world.dragonflies.disturb(event)
   }
   return {
     cracker: at => alert('blast', at, (at.kind === 'owls' ? 32 : 14) * (at.wet ? .45 : 1)),

@@ -226,3 +226,18 @@ test('they are as small as real ones and sit on broad leaves', () => {
   assert.ok(leaf.boundingBox.min.y > -.01 && leaf.boundingBox.max.y < .06 && leaf.boundingBox.max.x < .13)
   assert.ok(min(...leaf.attributes.normal.array.filter((_, i) => i % 3 === 1)) > -.2)
 })
+
+test('a bang silences one patch of grass, and the singers come back on their own beats', () => {
+  const { grass, go } = meadow()
+  go(.1)
+  const singer = grass.list.find(c => c.sings && c.d > 3 && c.leaves.length > 1)
+  const event = { kind: 'blast', x: singer.x, y: singer.y, z: singer.z, radius: 14 }
+  const far = grass.list.filter(c => hypot(c.x - singer.x, c.z - singer.z) > 15)
+  grass.disturb(event)
+  assert.ok(singer.leap)
+  assert.ok(far.length && far.every(c => !c.quiet))
+  go(5, { each: () => assert.ok(!singer.sings) })
+  let cameBack = false
+  go(60, { fps: 10, each: () => cameBack ||= singer.sings })
+  assert.ok(cameBack)
+})

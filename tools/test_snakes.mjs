@@ -282,3 +282,15 @@ test('bodies are reused and hidden when a snake is out of sight', () => {
   assert.equal(visible(), 0)
   assert.equal(scene.children.length, count)
 })
+
+test('a snake feels a nearby impact on the ground and slips away from it', () => {
+  const { snakes, c, run } = meeting()
+  const hit = { x: c.x, y: c.y, z: c.z + .5, kind: 'impact', radius: 2 }
+  snakes.disturb({ ...hit, kind: 'paper' })
+  snakes.disturb({ ...hit, y: c.y + 65, kind: 'blast', radius: 80 })
+  assert.equal(c.mood, 'bask')
+  snakes.disturb(hit)
+  run(.2)
+  assert.equal(c.mood, 'flee')
+  assert.ok(c.goal[1] < c.z)
+})

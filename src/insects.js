@@ -3,6 +3,7 @@
 import { abroad, bees, butterflies, pick } from './insectPlan.js'
 import { eyeHeight } from './walk.js'
 import { trackPace } from './walkerPace.js'
+import { stirPerches } from './disturbance.js'
 
 const { PI, sin, cos, min, max, hypot, atan2, exp, abs, sign } = Math
 const wrap = a => atan2(sin(a), cos(a))
@@ -120,7 +121,8 @@ export function insects({ heads, ground, clear = () => true, breeze = { value: 0
         const rest = b.sort.basks ? open + (b.goal.kind === 'ground' ? .25 : .9) * pump ** 3 : closed - .5 * max(0, pump - .8)
         b.flap = damp(b.flap, rest, 5, dt)
       }
-      const scare = !bee && people.find(p => hypot(p.x - b.x, p.z - b.z, (p.y - b.y) / 2) < (p.pace > 5 ? 2.4 : p.pace > .35 ? p.crouch > .3 ? .55 : 1.3 : .4))
+      const scare = b.alarm || !bee && people.find(p => hypot(p.x - b.x, p.z - b.z, (p.y - b.y) / 2) < (p.pace > 5 ? 2.4 : p.pace > .35 ? p.crouch > .3 ? .55 : 1.3 : .4))
+      b.alarm = null
       if (scare || gone(b.goal) || b.age > b.rest) {
         const h = !scare && bee && b.visits > 9 + b.seed % 8 ? null : next(b, s, scare)
         if (h) fly(b, h, s, scare ? 1.5 : 1)
@@ -206,6 +208,7 @@ export function insects({ heads, ground, clear = () => true, breeze = { value: 0
   }
   return {
     step,
+    disturb: event => stirPerches(list, event),
     get list() { return list },
     // Something is on the wing nearby, so every frame counts.
     get close() { return close },

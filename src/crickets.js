@@ -4,6 +4,7 @@
 // one sees it leap to another leaf. Where they live is made up, but it comes from shared numbers
 // and they sing by the clock, so friends hear the same one at the same moment.
 import { hash } from './fallenSticks.js'
+import { inRange } from './disturbance.js'
 
 const { PI, atan2, cos, exp, floor, hypot, max, min, sin } = Math
 // `cell` is a square of grass with one singer at most, and `reach` how far off one is heard, in metres.
@@ -96,6 +97,17 @@ export function crickets({ ground, place }) {
   }
 
   return {
+    disturb(event) {
+      // One patch goes quiet. Each singer comes back on its own beat.
+      for (const c of list) if (inRange(c, event)) {
+        c.quiet = max(c.quiet, (event.kind === 'blast' ? 6 : 2) + 4 * c.seed)
+        c.shake = 0
+        if (!c.leap && !c.rested && inRange(c, event, 1)) {
+          leap(c, event)
+          c.rested = 1.2
+        }
+      }
+    },
     step(s, dt, others = [], clock = Date.now() / 1000) {
       sounds = []
       close = false

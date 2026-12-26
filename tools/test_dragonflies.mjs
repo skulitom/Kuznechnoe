@@ -242,3 +242,11 @@ test('only what is in view is drawn, and leaves to sit on only in July', () => {
   for (const part of ['objectNormal = vec3(-wing.x', 'transformed = vec3(wing.x', 'vMapUv = vec2(uv.x']) assert.ok(shader.vertexShader.includes(part), part)
   assert.ok(shader.fragmentShader.includes('*= vVeil'))
 })
+
+test('a splash sends a resting dragonfly off its perch', () => {
+  const { life, run } = visit(541, -122)
+  const b = life.list.find(b => b.mode === 'sit')
+  life.disturb({ x: b.x, y: b.y, z: b.z, radius: 1.2, kind: 'impact' })
+  run(.02)
+  assert.ok(['fly', 'leave'].includes(b.mode))
+})

@@ -13,7 +13,8 @@ const by = (c, dx = 0, dz = 1.3) => ({ mode: 'walk', x: c.x + dx, z: c.z + dz,
 function street() {
   const scene = new Scene(), pets = neighbourhoodCats(scene, floor, undefined, dice(5), dice(7))
   const quiet = { disturb() {} }
-  const actions = itemReactions({ cats: pets, birds: quiet, animals: quiet })
+  const actions = itemReactions({ cats: pets, birds: quiet, animals: quiet, crickets: quiet,
+    glowworms: quiet, snakes: quiet, insects: quiet, dragonflies: quiet })
   const s = by(home), at = () => pets.status(s, floor)
   function run(seconds, lead = true) {
     const calls = []

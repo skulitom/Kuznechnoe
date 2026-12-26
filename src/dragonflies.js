@@ -4,6 +4,7 @@
 import { abroad, pick, seatOf } from './dragonflyPlan.js'
 import { eyeHeight } from './walk.js'
 import { trackPace } from './walkerPace.js'
+import { stirPerches } from './disturbance.js'
 
 const { PI, abs, atan2, cos, exp, floor, hypot, max, min, sign, sin } = Math
 const wrap = a => atan2(sin(a), cos(a))
@@ -170,7 +171,8 @@ export function dragonflyLife({ places, water, ground, clear = () => true, reduc
       b.hind = damp(b.hind, hind - flick, 14, dt)
       b.sweep = damp(b.sweep, sweep, 12, dt)
       const shy = sort.narrow ? .5 : 1
-      const scare = people.find(p => hypot(p.x - b.x, p.z - b.z, (p.y - b.y) / 2) < shy * (p.pace > 5 ? 3 : p.pace > .35 ? p.crouch > .3 ? .8 : 1.8 : .45))
+      const scare = b.alarm || people.find(p => hypot(p.x - b.x, p.z - b.z, (p.y - b.y) / 2) < shy * (p.pace > 5 ? 3 : p.pace > .35 ? p.crouch > .3 ? .8 : 1.8 : .45))
+      b.alarm = null
       if (scare || b.age > b.rest) {
         const spot = scare || random() < (sort.life === 'post' ? .25 : .8) ? next(b, scare) : null
         if (spot) fly(b, spot, scare ? 1.4 : 1)
@@ -250,6 +252,7 @@ export function dragonflyLife({ places, water, ground, clear = () => true, reduc
   }
   return {
     step,
+    disturb: event => stirPerches(list, event),
     get list() { return list },
     // Stalks and leaves to sit on, for the picture. They stay where they are.
     get seats() { return near },

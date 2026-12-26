@@ -214,3 +214,15 @@ test('corncrakes rasp in the meadows and nightjars purr in the woods, away from 
   for (const change of [{ season: 0 }, { season: 2 }, { timeOfDay: 'evening' }, { weather: 'rain' }]) for (const k of ['corncrake', 'nightjar']) assert.equal(calls[k].when({ ...s, ...change }), false)
   assert.equal(calls.cuckoo.when({ ...night, season: 0 }), false)
 })
+
+test('glow-worms dim under a firework and recover after it has faded', () => {
+  const { worms, run, nearest } = meadow()
+  const w = nearest(), far = worms.list.find(o => hypot(o.x - w.x, o.z - w.z) > 12)
+  run(1)
+  worms.disturb({ kind: 'blast', x: w.x, y: w.y + 10, z: w.z, radius: 12 })
+  run(1)
+  assert.equal(w.lit, 0)
+  assert.ok(far.lit > .3)
+  run(20)
+  assert.ok(w.lit > .3)
+})

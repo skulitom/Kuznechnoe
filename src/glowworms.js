@@ -4,6 +4,7 @@
 // decides, so friends find the same ones. Whoever stamps past or shines a torch at one puts
 // it out for a while.
 import { hash } from './fallenSticks.js'
+import { inRange } from './disturbance.js'
 import { eyeHeight } from './walk.js'
 import { nightOf, whiteNight } from './summerNight.js'
 
@@ -65,6 +66,12 @@ export function glowworms({ place, ground }) {
     return pace
   }
   return {
+    disturb(event) {
+      for (const w of list) if (inRange(w, event)) {
+        const until = time + (event.kind === 'blast' ? 9 : 3) + 7 * w.seed
+        out.set(w.id, max(until, out.get(w.id) ?? 0))
+      }
+    },
     step(s, dt, others = [], seconds = Date.now() / 1000) {
       if (s.mode !== 'walk' || !isShining(s)) {
         list = []

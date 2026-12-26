@@ -3,6 +3,7 @@
 import { dayOf, dice, haunts, outOn, snakeLength, snakesOut } from './snakePlan.js'
 import { eyeHeight } from './walk.js'
 import { trackPace } from './walkerPace.js'
+import { inRange } from './disturbance.js'
 
 const { PI, sin, cos, min, max, hypot, atan2, floor, exp } = Math
 const wrap = a => atan2(sin(a), cos(a))
@@ -76,6 +77,7 @@ export function grassSnakes({ ground, open = () => true, covers = () => [], toda
   function head(c) {
     const p = point(c, 0)
     c.x = p[0]
+    c.y = p[1]
     c.z = p[2]
   }
   // Where the body is, so many metres behind the tip of the nose.
@@ -233,6 +235,11 @@ export function grassSnakes({ ground, open = () => true, covers = () => [], toda
   }
   return {
     step, point,
+    disturb(event) {
+      // Only a vibration close to the ground. A paper plane is too light.
+      if (event.kind === 'paper') return
+      for (const c of list) if (c.mood !== 'gone' && c.mood !== 'flee' && inRange(c, event, 6)) flee(c, [event])
+    },
     get list() { return list },
     // Someone has had a good look at one.
     get noticed() { return seen > .7 },
