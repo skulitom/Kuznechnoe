@@ -766,7 +766,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     needles.material.color.setRGB(1 + 2.2 * season.value.y, 1 + .35 * season.value.y, 1 - .55 * season.value.y)
     const at = state.target
     lens.place(state, time, features)
-    showDrifts(state, camera.position)
+    showDrifts(state, camera.position, snow, visitors)
     // On the sled the rope is in both hands, and those belong to the body.
     const wall = mode === 'walk' && !at ? state.climb : null, edge = mode === 'walk' && !at ? state.press : null
     showSnow(state, snow, !state.wave && !state.binoculars && !wall && !edge && !cats.petting && !(state.ride && isSled(state.food)), slot, showPoints?.sleeve)

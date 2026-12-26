@@ -1,6 +1,7 @@
 // The winter bed is anchored to the survey grid, with one metre triangles.
 // The walker, marks left in the snow and the surface drawn round the camera
 // all use these same three heights, even across a tile boundary.
+export const driftNear = 27, driftFar = 42
 const { sin, cos, floor, min, max } = Math
 function smooth(t) {
   t = max(0, min(1, t))

@@ -144,17 +144,19 @@ export function footsteps(scene, roads, { material, life = printLife, turned = f
     laid.set(print, patch)
     return patch
   }
-  let revision = -1, cover
+  let revision = -1, cover, pressed
   return (play, fresh = 0) => {
     const { prints, time } = play
     mesh.visible = prints.length > 0
     if (!mesh.visible) return
     const changed = revision !== play.revision, settled = snowDepth && cover !== fresh
-    if (!changed && !settled && time - prints[0].born <= life - 7) return
+    if (!changed && !settled && pressed === snowDepth?.revision && time - prints[0].born <= life - 7) return
+    pressed = snowDepth?.revision
     let start = 0, end = 0
     for (const print of prints) {
       const { born, side } = print, { points, c, s, index, paved } = laid.get(print) ?? lay(print)
-      const fade = T.MathUtils.smoothstep(life - time + born, 0, 7)
+      const hollow = paws ? 0 : snowDepth?.hollow?.(print) ?? 0
+      const fade = T.MathUtils.smoothstep(life - time + born, 0, 7) * (1 - hollow)
       if (changed) for (const v of index) indices.setX(end++, start + v)
       for (const p of points) {
         if (changed || settled) {
