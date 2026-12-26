@@ -184,6 +184,16 @@ canvas:active {
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
 }
+/* On touch screens, keep the dark glass but don't filter the changing
+   landscape again under each control and label. */
+@media (pointer: coarse) {
+  .glass,
+  #status,
+  .pin span {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
 header,
 #tools,
 nav,

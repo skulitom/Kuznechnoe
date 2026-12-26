@@ -199,3 +199,19 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
     },
   }
 }
+
+// A modal leaves only the edges of the landscape visible. On a phone
+// five updates per second keep those edges alive without spending a full
+// frame on them for every scroll. Never throttle a map or a panorama.
+export function behindDialog() {
+  let next = 0
+  return (time, mode, covered) => {
+    if (!covered || (mode !== 'walk' && mode !== 'aerial')) {
+      next = 0
+      return false
+    }
+    if (time < next) return true
+    next = time + 200
+    return false
+  }
+}

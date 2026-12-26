@@ -263,7 +263,7 @@ import { hadGroup, keepPlace, lastPlace } from './resume.js'
 import { walkView } from './walkView.js'
 import { aerialFrame, firstStep, mapFrame, photoPosition, startsAtDoor, viewMode, windowView } from './viewModes.js'
 import { viewState } from './viewState.js'
-import { walkPicture } from './frameBudget.js'
+import { behindDialog, walkPicture } from './frameBudget.js'
 import { backButton } from './backButton.js'
 import { compass } from './compass.js'
 import { makeBelt } from './belt.js'
@@ -4214,13 +4214,16 @@ async function start() {
       (_, v) => (typeof v === 'number' ? +v.toFixed(3) : v),
     )
   }
+  const restScene = behindDialog()
   const frame = (time) => {
     // Asked for first, so that an error in one frame does not stop all the others.
     requestAnimationFrame(frame)
     update(clamp((time - elapsed) / 1000, 0, 0.1))
     elapsed = time
     // Input has already run. Keep the redraw pending for the next frame.
-    if (!picture.uncover(s)) draw()
+    // Keep the walk, sound and friends in real time while reading the phone.
+    // Only the obscured scene can wait. Preserve dirty for the next paint.
+    if (!restScene(time, s.mode, modal.open && !finePointer()) && !picture.uncover(s)) draw()
   }
   await world?.ready(s)
   elapsed = simTime
