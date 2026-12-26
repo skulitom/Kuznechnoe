@@ -9,7 +9,7 @@ import { blow, emptyBottles, glassKind, isGlass, pieces, withstands } from '../s
 import { newOpenings } from '../src/litterPlan.js'
 import { bottleSpots } from '../src/partField.js'
 import { pocket } from '../src/pocket.js'
-import { drawnGround, impactGround, surfaces } from '../src/surfaces.js'
+import { drawnGround, faceFields, impactGround, surfaces } from '../src/surfaces.js'
 import { flight, tossPlay } from '../src/toss.js'
 import { along, readThing, writeThing } from '../src/tossPlan.js'
 import { deckId } from '../src/tapeList.js'
@@ -261,6 +261,32 @@ test('one ground search serves a full bottle, with a fresh height after settling
     assert.equal(height(x, 1), drawnGround({ready: true, collect}, x, .12, 1))
   }
   assert.equal(visits - before, 2)
+})
+
+test('spilled drink and glass hit the same faces without checking a whole furnished room per drop', () => {
+  const scene = new T.Scene()
+  const rug = new T.Mesh(new T.PlaneGeometry(6, 6, 96, 96).rotateX(-Math.PI / 2 + .05), new T.MeshLambertMaterial())
+  const shelf = new T.Mesh(new T.PlaneGeometry(.6, 1).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ side: T.DoubleSide }))
+  shelf.position.set(.24, .2, .13)
+  scene.add(rug, shelf)
+  const ground = surfaces(scene)
+  ground.prepare(Infinity)
+  // Each exact ray test reads the face normal at least once. The broad
+  // phase can inspect the corners and discard whole groups of faces.
+  let reads = 0
+  const height = impactGround({ ready: true, collect(...args) {
+    const { data, count } = ground.collect(...args)
+    const observed = new Proxy(data, { get(array, key) {
+      if (key % faceFields === 18) reads++
+      return array[key]
+    } })
+    return { data: observed, count }
+  } }, 0, .12, 0)
+  const spots = [-1, -.5, -.25, -.01, 0, .25, .5, 1, 1.01, -2.4]
+  for (const x of spots) for (const z of spots) {
+    assert.equal(height(x, z), drawnGround(ground, x, .12, z), `${x}, ${z}`)
+  }
+  assert.ok(reads < spots.length ** 2 * 800, reads + ' normal reads')
 })
 
 test('empty bottles lie among the litter to be picked up, thrown away or broken', () => {

@@ -417,10 +417,10 @@ export function within({ data, count }, x0, y0, z0, x1, y1, z1) {
 }
 
 // Nearest face in front of a ray. A sheet with two sides turns to face you.
-export function cast({ data, count }, x, y, z, dx, dy, dz, far) {
+export function cast({ data, count, offsets }, x, y, z, dx, dy, dz, far) {
   let near = far, hit = -1, side = 1
   for (let i = 0; i < count; i++) {
-    const o = i * fields
+    const o = offsets ? offsets[i] : i * fields
     const facing = data[o + 18] * dx + data[o + 19] * dy + data[o + 20] * dz
     if (facing > -1e-6 && !(data[o + 21] & twoSided && facing > 1e-6)) continue
     const px = data[o] - x, py = data[o + 1] - y, pz = data[o + 2] - z
@@ -453,26 +453,45 @@ export function drawnGround(surfaces, x, y, z) {
   return under(surfaces.collect(x - .1, y - .4, z - .1, x + .1, y + .5, z + .1), x, y, z)
 }
 
-// All the pieces of one break settle together. Search the scene once and
-// cast against those faces for every splinter and drop. A fall from high up
-// can scatter pieces well outside the first patch. Keep those searches local too.
+// A break in a furnished room can have thousands of faces within reach
+// of the shards. Keep just the offsets of the faces under each square,
+// in their original order. Use the same edge allowance as drawnGround.
+function landing(faces, x, y, z, radius) {
+  if (faces.count < 256) return (u, v) => under(faces, u, y, v)
+  const { data, count } = faces, side = 8
+  const cell = d => Math.max(0, Math.min(side - 1, Math.floor((d + radius) * side / (2 * radius))))
+  const squares = Array.from({ length: side * side }, () => ({ data, count: 0, offsets: [] }))
+  for (let o = 0; o < count * fields; o += fields) {
+    const west = cell(Math.min(data[o], data[o + 3], data[o + 6]) - x - .1)
+    const east = cell(Math.max(data[o], data[o + 3], data[o + 6]) - x + .1)
+    const north = cell(Math.min(data[o + 2], data[o + 5], data[o + 8]) - z - .1)
+    const south = cell(Math.max(data[o + 2], data[o + 5], data[o + 8]) - z + .1)
+    for (let j = north; j <= south; j++) for (let i = west; i <= east; i++) {
+      const square = squares[j * side + i]
+      square.count = square.offsets.push(o)
+    }
+  }
+  return (u, v) => under(squares[cell(v - z) * side + cell(u - x)], u, y, v)
+}
+
+// Search once for nearby splinters and drops. A fall from high up can
+// scatter pieces outside the first patch. Keep those searches local too.
 export function impactGround(surfaces, x, y, z) {
   if (!surfaces?.ready) return
-  const patches = [], radius = 2
+  const patches = [], radius = 1
   function patch(x, z) {
     const r = radius + .1
     const faces = surfaces.collect(x - r, y - .4, z - r, x + r, y + .5, z + r)
-    patches.push({ x, z, faces })
-    return faces
+    const part = { x, z, height: landing(faces, x, y, z, radius) }
+    patches.push(part)
+    return part
   }
-  const home = patch(x, z)
+  patch(x, z)
   return (u, v) => {
-    if (Math.abs(u - x) <= radius && Math.abs(v - z) <= radius) return under(home, u, y, v)
-    for (let i = 1; i < patches.length; i++) {
-      const p = patches[i]
-      if (Math.abs(u - p.x) <= radius && Math.abs(v - p.z) <= radius) return under(p.faces, u, y, v)
+    for (const p of patches) {
+      if (Math.abs(u - p.x) <= radius && Math.abs(v - p.z) <= radius) return p.height(u, v)
     }
-    return under(patch(u, v), u, y, v)
+    return patch(u, v).height(u, v)
   }
 }
 
