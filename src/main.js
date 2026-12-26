@@ -155,7 +155,7 @@ import { tapeSpots } from './tapeSpots.js'
 import { sprayPaint } from './spray.js'
 import { sketchMap } from './sketch.js'
 import { pointPlay } from './pointing.js'
-import { cans, isCan, nozzles } from './sprayPlan.js'
+import { canRest, cans, isCan, nozzles } from './sprayPlan.js'
 import { fireworks, nearbyThing } from './fireworks.js'
 import { tossPlay } from './toss.js'
 import { openings } from './bins.js'
@@ -217,7 +217,8 @@ import { under } from './dive.js'
 import { splashWatch } from './splash.js'
 import { oldWest } from './hikePlan.js'
 import { oldEast, oldNorth, oldSouth } from './outskirts.js'
-import { captureMouse, mouseLook, walkLens } from './mouseLook.js'
+import { captureMouse, mouseLook, walkLens, widen } from './mouseLook.js'
+import { notches, turnOf } from './wheel.js'
 import { atlas } from './atlas.js'
 import { mapGuide } from './mapGuide.js'
 import { english, toggleLanguage, t, tr, nameOf, labelOf, streetName } from './language.js'
@@ -1246,11 +1247,10 @@ function startWalk(p, capture = true, upper = false, roof = false, step = 0) {
   outing?.land()
   if (roof) player.standOnRoof(roof)
   player.refreshWater()
-  // A photo stop can open on its measured lens. Leave a wider field on
-  // portrait screens and retain the normal zoom range once walking.
-  s.walkLens = walkLens(innerWidth, innerHeight, tuning.lens)
-  s.autoLens = !p?.walkFov || innerWidth <= innerHeight
-  s.fov = s.autoLens ? s.walkLens : p.walkFov
+  // Always the widest view. The `walkFov` of a place is the lens that it was measured with.
+  s.fov = s.walkLens = walkLens(innerWidth, innerHeight, tuning.lens)
+  s.autoLens = true
+  s.pinched = false
   s.pitch = p?.tilt ?? (p?.id === 'station' ? -0.112 : 0.018)
   s.r = 15
   s.lift = 0
@@ -1491,7 +1491,8 @@ function toggleItem(id) {
 }
 function holdCan(id) {
   take(id)
-  ambience.rattle()
+  // Not for one that only goes by under the wheel.
+  setTimeout(() => s.can === id && ambience.rattle(), 1000 * canRest)
 }
 let capShown = 0
 // Swap the cap for a thinner or wider line.
@@ -2673,9 +2674,9 @@ function zoom(factor, x, y) {
   if (s.mode === 'map') chart.zoom(factor, x, y)
   else if (s.mode === 'photo') fov = clamp(fov / factor, 32, 95)
   else if (s.mode === 'walk') {
-    // All the way out is the usual lens again.
-    s.fov = clamp(s.fov / factor, 12, s.walkLens)
-    s.autoLens = s.fov === s.walkLens
+    s.fov = clamp(s.fov / factor, 12, s.binoculars ? s.walkLens / 1.5 : s.walkLens)
+    // Two fingers do it without binoculars. All the way out is the usual lens again.
+    if (!s.binoculars) s.pinched = !(s.autoLens = s.fov === s.walkLens)
   } else s.r = clamp(s.r / factor, 12, 1940)
   dirty = true
 }
@@ -2975,24 +2976,15 @@ function navigate() {
   }
   window.addEventListener('pointerup', endSpark, true)
   window.addEventListener('pointercancel', endSpark, true)
-  // One notch of a wheel, or the same distance on a trackpad, is one cap.
-  let turned = 0, turnedAt = 0
-  function turnCap(e) {
-    if (e.timeStamp - turnedAt > 260) turned = 0
-    turnedAt = e.timeStamp
-    turned += e.deltaMode ? e.deltaY * 33 : e.deltaY
-    if (Math.abs(turned) < 60) return
-    changeNozzle(turned < 0 ? 1 : -1)
-    turned = 0
-  }
-  // The same for the cassettes in the hands.
-  function turnTapes(e) {
-    if (e.timeStamp - turnedAt > 260) turned = 0
-    turnedAt = e.timeStamp
-    turned += e.deltaMode ? e.deltaY * 33 : e.deltaY
-    if (Math.abs(turned) < 60) return
-    leafTapes(turned < 0 ? -1 : 1)
-    turned = 0
+  // On a walk the wheel goes along the bar with your things.
+  const count = notches()
+  function roll(e) {
+    const by = count(e)
+    if (!by || route || !canThrow()) return
+    if (s.tapes) return leafTapes(Math.sign(by))
+    // Nothing leaves the hand in the middle of a press. While the paint flows, it gets another cap.
+    if (e.buttons & 3) return s.can && changeNozzle(-Math.sign(by))
+    nextItem(by, pockets(s, bag))
   }
   el('nozzle').onclick = () => changeNozzle()
   el('mixtape').innerHTML = icon(CassetteTape, 21)
@@ -3146,9 +3138,8 @@ function navigate() {
     }
     layer.onwheel = (e) => {
       e.preventDefault()
-      if (layer === canvas && s.mode === 'walk' && s.can) return turnCap(e)
-      if (layer === canvas && s.mode === 'walk' && (s.food === deckId || isTape(s.food))) return turnTapes(e)
-      zoom(Math.exp(-clamp(e.deltaY, -150, 150) * 0.00195), e.clientX, e.clientY)
+      if (s.mode === 'walk' && !s.binoculars) return roll(e)
+      zoom(Math.exp(-clamp(turnOf(e), -150, 150) * 0.00195), e.clientX, e.clientY)
     }
     layer.ondblclick = (e) => {
       if (route || s.mode !== 'aerial') return
@@ -3164,6 +3155,7 @@ function navigate() {
   pins.onwheel = e => {
     if (s.mode === 'map') map.onwheel(e)
   }
+  el('belt').onwheel = canvas.onwheel
   function joystick(e) {
     const b = stick.getBoundingClientRect()
     let x = e.clientX - b.x - b.width / 2,
@@ -3427,7 +3419,7 @@ function navigate() {
       return
     }
     if (e.target.tagName === 'INPUT' || route) return
-    if (['+', '=', '-'].includes(k)) zoom(k === '-' ? 0.81 : 1.25)
+    if (['+', '=', '-'].includes(k) && (s.mode !== 'walk' || s.binoculars)) zoom(k === '-' ? 0.81 : 1.25)
     if (k === 'shift' && s.mode === 'walk' && tuning.stride) {
       if (!e.repeat) keys.has('stride') ? keys.delete('stride') : keys.add('stride')
       return
@@ -3474,12 +3466,11 @@ function navigate() {
     const page = [modal, ...modal.querySelectorAll('*')].find(n => n.scrollHeight > n.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(n).overflowY))
     page?.scrollBy(0, by * 1100)
   }
-  function nextItem(by) {
-    // Everything in turn, with one place for all the cassettes.
-    const list = pockets(s, bag).flatMap(i => i.slot === 'tapes' ? i : i.items).filter(i => i.count !== 0 || i.held)
-    if (!list.length) return belt.show()
+  function nextItem(by, things) {
+    const list = things.filter(i => i.count !== 0 || i.held), places = list.length + 1
     // Between the last thing and the first one the hand is empty.
-    const next = list[(list.findIndex(i => i.held) + 1 + by + list.length + 1) % (list.length + 1) - 1]
+    const next = list[((list.findIndex(i => i.held) + 1 + by) % places + places) % places - 1]
+    if (!list.length || next?.held) return belt.show()
     next ? toggleItem(next.id) : take(null)
   }
   function press(b) {
@@ -3522,7 +3513,8 @@ function navigate() {
     else if (b === 'x') interact()
     else if (b === 'ls') keys.has('padRun') ? keys.delete('padRun') : keys.add('padRun')
     else if (b === 'rs') useLens()
-    else if (b === 'lb' || b === 'rb') nextItem(b === 'rb' ? 1 : -1)
+    // Without number keys every kind has its turn. Only the cassettes share one place.
+    else if (b === 'lb' || b === 'rb') nextItem(b === 'rb' ? 1 : -1, pockets(s, bag).flatMap(i => i.slot === 'tapes' ? i : i.items))
     else if (b === 'lt') windUp()
     else if (b === 'rt') primaryAction()
     else if (b === 'up') toggleFlashlight()
@@ -3585,6 +3577,7 @@ function navigate() {
     }
     if (s.mode === 'walk') {
       if ((x || z) && paused()) strolled += dt
+      if (widen(s, dt, x || z, reduced)) dirty = true
       if (slideDoor(s, dt, reduced)) dirty = true
       if (swingSunDoors(s, dt, reduced)) dirty = true
       if (swingTicketDoor(s, dt, reduced)) dirty = true

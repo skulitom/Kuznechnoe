@@ -24,7 +24,7 @@ import { cans } from './sprayPlan.js'
 
 // One line on what each thing does. The words suit a click and a tap alike.
 const kinds = {
-  lens: [Binoculars, ['Бинокль', 'Binoculars'], ['Приближает вид. Нажмите ещё раз, чтобы опустить.', 'Brings the view closer. Press again to lower them.']],
+  lens: [Binoculars, ['Бинокль', 'Binoculars'], ['Приближает вид, а колесом или двумя пальцами — ещё ближе. Нажмите ещё раз, чтобы опустить.', 'Brings the view closer, and the wheel or two fingers bring it closer still. Press again to lower them.']],
   rockets: [Rocket, ['Ракеты', 'Rockets'], ['Поставьте на улице и подожгите фитиль.', 'Stand one outside, then light its fuse.']],
   sparklers: [Sparkles, ['Бенгальские огни', 'Sparklers'], ['Зажгите и удерживайте, чтобы рисовать на снегу.', 'Light one, then hold to draw on snow.']],
   snowball: [Snowflake, ['Снежок', 'Snowball'], ['Прицельтесь и бросьте. Растает после зимы.', 'Aim and throw. It melts after winter.']],

@@ -1,5 +1,5 @@
 import { eyeHeight } from './walk.js'
-import { cans, canIds, canTall, aimedAt, dabAlpha, dabRadius, nozzles, packetDabs, paintLog, readPaint, sprayReach, writePaint } from './sprayPlan.js'
+import { canRest, cans, canIds, canTall, aimedAt, dabAlpha, dabRadius, nozzles, packetDabs, paintLog, readPaint, sprayReach, writePaint } from './sprayPlan.js'
 import { cast, within } from './surfaces.js'
 
 const flow = 400 // dabs in a second, enough for a thin line drawn quickly
@@ -175,7 +175,7 @@ export function sprayPaint({ s, player, view, surfaces, found, blocked = () => f
     if (s.can !== shown) {
       if (pressed) release()
       shown = s.can
-      s.canAge = 0
+      s.canAge = -canRest
     } else if (!s.can || s.canAge > 1) return false
     s.canAge += dt
     return true
