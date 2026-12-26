@@ -313,10 +313,13 @@ as MP3. The water excerpts are crossfaded into loops. The recordings come
 from other locations and evoke the landscape of Kuznechnoe.
 
 ChatGPT Sound generated the original effects in audio/steps.mp3,
-rain.mp3, downpour.mp3, thunder.mp3 and hills.mp3. The footsteps
+rain.mp3, downpour.mp3, thunder.mp3, hills.mp3, underfoot.mp3,
+meal.mp3 and autumn.mp3. The footsteps
 and splashes were cut into individual contacts and the two rain
 beds crossfaded for looping. The game can synthesize footsteps,
-rain and thunder if these files are unavailable.
+rain, thunder and eating sounds if these files are unavailable.
+Autumn mixes the synthesized treetop bed with new leaf rustles.
+Underfoot combines fallen leaves with the weight of a step on soil.
 
 Wind, reeds and the seasonal sounds are original synthesis.
 See tools/reeds.py for the reed bed and

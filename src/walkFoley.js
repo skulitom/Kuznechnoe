@@ -1,13 +1,19 @@
-// One mono file, six contacts per row. The last 70 ms in every slot
-// is a guard against codec padding and a neighbouring shoe attack.
+// Times within the mono MP3s, in seconds. The end of each slot is silent
+// so a pitch change or a decoder rounding error cannot start the next sound.
 export const stepRows = ['asphalt', 'gravel', 'earth', 'grass', 'litter', 'wet']
 export const contacts = 6, stride = .48, contactLength = .41
+export const mealRows = ['crunch', 'fruit', 'munch', 'berries', 'sip']
+export const mouthfuls = 3, mealStride = .80, mealLength = .74
+const produce = new Set(['semerenko', 'aport', 'cucumber', 'carrot', 'onion', 'ogurtsy'])
+const slots = {
+  steps: [contacts * stepRows.length, stride, contactLength],
+  underfoot: [contacts, stride, contactLength],
+  meal: [mouthfuls * mealRows.length, mealStride, mealLength],
+}
 
 // Replace part of the patter with a heavier bed when a storm arrives.
 export const stormRain = { rain: .62, downpour: .8 }
 
-// Each surface remembers its last take even when crossing a verge and
-// coming straight back. Splash selection is independent of the dry foot.
 export function walkFoley(read, random = Math.random) {
   // An entry is pending (undefined), failed (null) or a decoded buffer.
   const previous = new Map(), buffers = new Map()
@@ -15,37 +21,51 @@ export function walkFoley(read, random = Math.random) {
     if (buffers.has(name)) return
     buffers.set(name, undefined)
     read(name).then(buffer => {
-      if (name === 'steps' && buffer.duration < (stepRows.length * contacts - 1) * stride + contactLength)
-        throw new Error('Incomplete footsteps')
+      if (slots[name]) {
+        const [count, spacing, length] = slots[name]
+        if (buffer.duration < (count - 1) * spacing + length) throw new Error('Incomplete ' + name)
+      }
       buffers.set(name, buffer)
     }).catch(error => {
       buffers.set(name, null)
-      console.warn('Using synthesized sound for', name, error)
+      console.warn('Using fallback sound for', name, error)
     })
+  }
+  // Keep a separate history per surface and per kind of food. Crossing a
+  // verge or adding a splash must not reset the last step.
+  function pick(name, kind, row, count) {
+    const buffer = buffers.get(name)
+    if (!buffer || row < 0) return
+    const old = previous.get(kind)
+    const take = old == null ? Math.floor(random() * count)
+      : (old + 1 + Math.floor(random() * (count - 1))) % count
+    previous.set(kind, take)
+    const [, spacing, duration] = slots[name]
+    return { buffer, offset: (row * count + take) * spacing, duration }
   }
   return {
     // A late download must never delay a footfall or replay an old strike.
     prepare({ season, weather }) {
       if (season !== 3) ask('steps')
+      if (season === 2) ask('underfoot')
       if (weather === 'thunderstorm') {
         ask('thunder')
         ask('hills')
       }
     },
+    prepareMeal() { ask('meal') },
     retryMissing() {
       for (const [name, buffer] of buffers) if (buffer === null) buffers.delete(name)
     },
     contact(surface) {
-      const buffer = buffers.get('steps')
-      if (!buffer) return
-      const name = surface === 'leaves' ? 'litter' : surface
-      const row = stepRows.indexOf(name)
-      if (row < 0) return
-      const old = previous.get(row)
-      const take = old == null ? Math.floor(random() * contacts)
-        : (old + 1 + Math.floor(random() * (contacts - 1))) % contacts
-      previous.set(row, take)
-      return { buffer, offset: (row * contacts + take) * stride, duration: contactLength }
+      if (surface === 'leaves' && buffers.get('underfoot')) return pick('underfoot', surface, 0, contacts)
+      const kind = surface === 'leaves' ? 'litter' : surface
+      return pick('steps', kind, stepRows.indexOf(kind), contacts)
+    },
+    meal(kind, food) {
+      if (kind === 'crunch' && produce.has(food)) kind = 'fruit'
+      if (kind === 'munch' && !food) kind = 'berries'
+      return pick('meal', kind, mealRows.indexOf(kind), mouthfuls)
     },
     thunder(distance, seed) {
       // The same bolt can crack overhead for one walker and roll across

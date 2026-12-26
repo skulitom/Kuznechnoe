@@ -13,7 +13,7 @@ import { hums, humLoop, humMap } from '../src/townHums.js'
 import { splashes, stepLevel, stepSound, surfaces, takes, wetStep } from '../src/stepAudio.js'
 import { doorGain, doorKinds, doorSound } from '../src/doorAudio.js'
 import { callKinds, callSound, callWatch } from '../src/farCalls.js'
-import { contacts, contactLength, stepRows, stride, stormRain } from '../src/walkFoley.js'
+import { contacts, contactLength, stepRows, stride, stormRain, mouthfuls, mealLength, mealRows, mealStride } from '../src/walkFoley.js'
 import { footing } from '../src/footing.js'
 import { gust } from '../src/soundStage.js'
 import { bandpass, dice, limited, limitRange } from '../src/synth.js'
@@ -100,6 +100,8 @@ function measureLayer(name) {
   return { name, peak }
 }
 const sounds = layers.map(measureLayer)
+const leaves = sounds.find(s => s.name === 'leaves')
+leaves.peak = Math.max(leaves.peak, measureLayer('autumn').peak)
 
 let allocated = false
 const pendingShower = rainLoop({
@@ -130,17 +132,23 @@ for (const name of ['thunder', 'hills']) {
   assert.ok(wave.every(v => Math.abs(v) <= .16), name + ' exceeds thunder allowance')
   assert.ok(Math.abs(wave[0]) + Math.abs(wave.at(-1)) < .003, name + ' clicks at ends')
 }
-const shoes = decode('steps', 1), width = Math.round(rate * stride), length = Math.round(rate * contactLength)
-assert.equal(shoes.length, stepRows.length * contacts * width)
-const recorded = Object.fromEntries(stepRows.map((name, row) => [name, Array.from({ length: contacts }, (_, i) => {
-  const at = (row * contacts + i) * width, take = shoes.subarray(at, at + length)
-  assert.ok(take.subarray(0, rate * .035).some(v => Math.abs(v) > .02), name + ' late step ' + i)
-  assert.ok(take.some(v => Math.abs(v) > .2) && take.every(v => Math.abs(v) < .7), name + ' level ' + i)
-  assert.ok(Math.abs(take[0]) < .004 && shoes.subarray(at + length - 1, at + width - 128).every(v => Math.abs(v) < .002),
-    name + ' step boundary ' + i)
-  return take
-})]))
-console.log(stepRows.length * contacts, 'footsteps and splashes checked')
+function clips(file, rows, count, spacing, duration, late) {
+  const samples = decode(file, 1), width = Math.round(rate * spacing), length = Math.round(rate * duration)
+  assert.equal(samples.length, rows.length * count * width)
+  return Object.fromEntries(rows.map((name, row) => [name, Array.from({ length: count }, (_, i) => {
+    const at = (row * count + i) * width, take = samples.subarray(at, at + length)
+    assert.ok(take.subarray(0, rate * late).some(v => Math.abs(v) > .02), name + ' late attack ' + i)
+    assert.ok(take.some(v => Math.abs(v) > .2) && take.every(v => Math.abs(v) < .7), name + ' level ' + i)
+    assert.ok(Math.abs(take[0]) < .004 && samples.subarray(at + length - 1, at + width - 128).every(v => Math.abs(v) < .002),
+      name + ' clip boundary ' + i)
+    return take
+  })]))
+}
+const recorded = clips('steps', stepRows, contacts, stride, contactLength, .035)
+const { leaves: fallen } = clips('underfoot', ['leaves'], contacts, stride, contactLength, .06)
+recorded.leaves = [...fallen, ...recorded.litter]
+clips('meal', mealRows, mouthfuls, mealStride, mealLength, .13)
+console.log((stepRows.length + 1) * contacts, 'footsteps and splashes,', mealRows.length * mouthfuls, 'bites and sips checked')
 const loops = { createBuffer(channels, frames) {
   const data = Array.from({ length: channels }, () => new Float32Array(frames))
   return { getChannelData: (ch) => data[ch] }
@@ -160,7 +168,7 @@ const landings = {}
 for (const name of surfaces) {
   const level = stepLevel(name, 0, true) * 1.08
   const steps = await waves(take => stepSound(loops, name, take))
-  steps.push(...(recorded[name === 'leaves' ? 'litter' : name] ?? []))
+  steps.push(...(recorded[name] ?? []))
   const contact = splash => {
     let peak = 0, tail = 0
     const over = splash ? spray : []
@@ -256,7 +264,8 @@ for (const path of paths)
               if (gains[name] > 0) heard.add(name)
             }
             bedMax = Math.max(bedMax, bed)
-            max = Math.max(max, bed + contact + thunder + doorPeak + callPeak)
+            // At full footstep volume, allow a bite at the same instant as a landing.
+            max = Math.max(max, bed + contact + thunder + doorPeak + callPeak + .12 * 1.45 * .7)
             count++
           }
         }

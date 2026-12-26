@@ -166,7 +166,9 @@ test('soft ground gives way gently, and hard floors knock once without ringing',
     for (let take = 0; take < takes; take++) assert.ok(shape(name, take).second < -8, name + ' taps twice')
   for (const name of ['asphalt', 'concrete', 'tile', 'boards', 'wood']) assert.ok(mean(name, 'ringing') < 0.4, name + ' rings like a drum')
   for (const name of ['asphalt', 'concrete', 'grass', 'sand', 'boards']) assert.ok(stepLevel(name, 3.8) < 0.7 * stepLevel('gravel', 3.8), name + ' is too loud')
-  for (const name of surfaces) assert.ok(stepLevel(name, 3.8) < 0.07, name + ' is too loud')
+  // Pavement and grass need to carry over the wind even below full volume.
+  for (const name of ['asphalt', 'grass']) assert.ok(stepLevel(name, 3.8) * .8 > .04, name + ' is lost in wind')
+  for (const name of surfaces) assert.ok(stepLevel(name, 3.8) < .13, name + ' is too loud')
 })
 
 test('doors, windows, water and small handling sounds are clean and distinct', () => {
@@ -475,4 +477,33 @@ test('the stage cuts each shoe contact in buffer time even with a pitch shift', 
   stage.play({ duration: 18 }, { level: .1, rate: .88, delay: .5, offset: stride, duration: contactLength })
   stage.play({ duration: .2 }, { level: .1 })
   assert.deepEqual(starts, [[2.5, stride, contactLength], [2]])
+})
+
+test('autumn and food clips are independent and loaded only on demand', async () => {
+  const requests = []
+  const sounds = walkFoley(async name => {
+    requests.push(name)
+    return { name, duration: 18 }
+  }, () => 0)
+  sounds.prepare({ season: 1 })
+  await Promise.resolve()
+  assert.deepEqual(requests, ['steps'])
+  sounds.prepare({ season: 2 })
+  assert.equal(sounds.contact('leaves').buffer.name, 'steps')
+  await Promise.resolve()
+  assert.equal(sounds.contact('leaves').buffer.name, 'underfoot')
+  assert.equal(sounds.contact('litter').buffer.name, 'steps')
+  sounds.prepareMeal()
+  sounds.prepareMeal()
+  assert.ok(!sounds.meal('crunch', 'aport'))
+  await Promise.resolve()
+  assert.deepEqual(requests, ['steps', 'underfoot', 'meal'])
+  const choices = [['crunch', 'kartofel'], ['crunch', 'aport'], ['munch', 'alenka'], ['munch', null], ['sip', 'buratino']]
+  for (let take = 0; take < 4; take++) for (const [row, [kind, food]] of choices.entries()) {
+    const bite = sounds.meal(kind, food)
+    assert.equal(bite.offset, (row * 3 + take % 3) * .8)
+    assert.equal(bite.buffer.name, 'meal')
+    assert.equal(bite.duration, .74)
+  }
+  assert.ok(!sounds.meal('wrapper', 'alenka'))
 })
