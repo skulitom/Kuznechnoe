@@ -81,14 +81,23 @@ export function sharePlaces(places, tiles, most = 4, work = places.map(({ from, 
   const length = (keep) => [...keep].reduce((sum, i) => sum + work[i], 0)
   const groups = new Map()
   tiles.forEach(([west, east, north, south], tile) => {
-    const keep = places.flatMap(({ box }, i) => (box[0] < east + rim && box[1] > west - rim && box[2] < south + rim && box[3] > north - rim ? [i] : []))
+    const keep = []
+    for (let i = 0; i < places.length; i++) {
+      const { box } = places[i]
+      if (box[0] < east + rim && box[1] > west - rim && box[2] < south + rim && box[3] > north - rim) keep.push(i)
+    }
     const key = keep.join()
-    if (!groups.has(key)) groups.set(key, { keep: new Set(keep), tiles: [] })
+    if (!groups.has(key)) groups.set(key, { keep, tiles: [] })
     groups.get(key).tiles.push(tile)
   })
   // The smallest first, each to the program where it does the least harm. Then move single ones for as long as that helps.
   const list = [...groups.values()].sort((a, b) => length(a.keep) - length(b.keep))
-  const all = Array.from({ length: Math.min(most, list.length) }, () => []), join = some => new Set(some.flatMap(({ keep }) => [...keep]))
+  const all = Array.from({ length: Math.min(most, list.length) }, () => [])
+  function join(some) {
+    const result = new Set()
+    for (const { keep } of some) for (const place of keep) result.add(place)
+    return result
+  }
   const sizes = all.map(() => 0)
   function better(group, from) {
     const others = sizes.slice()
