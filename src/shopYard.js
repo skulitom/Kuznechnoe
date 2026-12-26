@@ -2,6 +2,7 @@ import { looseGround } from './grit.js'
 import { courtWinter } from './courtWinter.js'
 import * as T from 'three'
 import { paving } from './paving.js'
+import { wholeTree } from './treePlacement.js'
 import {
   shopAngle,
   shopPoint,
@@ -746,8 +747,7 @@ export function shopYard({ frame, rod, H, scene, surface, assets, Batch, season,
     [31.6, 48.4, 12.2],
   ]) {
     const [x, z] = shopPoint(u, w)
-    plants.trees.push([x, z, h, -2, 2.784])
-    tube([u, H(x, z) - 0.15, w], [u, H(x, z) + 7.88, w], 0.145, 0x645041)
+    plants.trees.push(wholeTree(x, z, h, -2, 2.784))
   }
   for (const [l, r, a, b] of [
     [20.67, 33.6, 18.92, 19.87],

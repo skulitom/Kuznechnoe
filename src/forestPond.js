@@ -97,7 +97,10 @@ export function forestPond(ctx) {
     [1926.3, 228.2, 12.9], [1925, 243.1, 16.8], [1928.5, 255, 15.4],
     [1934.8, 241, 14.3], [1939.4, 254.1, 13.6], [1948, 241, 12.8], [1953, 249.5, 15.5],
     [1967, 156, 15], [2005, 163, 13.2], [2028, 201, 12.3], [2013, 214, 14.2],
-  ]) roadsidePine(ctx, x, z, height, rand() * 6.28)
+  ]) {
+    rand() // so that everything planted later stays where it was
+    roadsidePine(ctx.plants, x, z, height)
+  }
 
   function brush(x, z, h) {
     plants.shrubs.push(x, H(x, z) - 0.09, z, h, 4 + Math.floor(rand() * 4), rand(), rand(), rand())
