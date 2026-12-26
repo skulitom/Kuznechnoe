@@ -1,5 +1,7 @@
 import { under } from './dive.js'
 
+export const inWater = p => !p.onShoulders && !p.jumping && (p.swimming || p.depth > 0.03)
+
 // Follow everyone in the water and say where its surface breaks. A lake hides
 // whoever is below it, so their bubbles show friends where to swim.
 export function splashWatch(random = Math.random) {
@@ -8,7 +10,7 @@ export function splashWatch(random = Math.random) {
     const events = []
     for (const who of known.keys()) if (!people.some(p => p.who === who)) known.delete(who)
     for (const p of people) {
-      const wet = !p.onShoulders && !p.jumping && (p.swimming || p.depth > 0.03)
+      const wet = inWater(p)
       const down = wet && under(p) > 0.5
       const add = (kind, size, aside = 0) => {
         const a = 2 * Math.PI * random()
