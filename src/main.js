@@ -265,6 +265,7 @@ import { tipReader } from './loadingTips.js'
 import { hadGroup, keepPlace, lastPlace } from './resume.js'
 import { walkView } from './walkView.js'
 import { aerialFrame, firstStep, mapFrame, photoPosition, startsAtDoor, viewMode, windowView } from './viewModes.js'
+import { aerialFlight, pose, stepRoute } from './cameraMotion.js'
 import { viewState } from './viewState.js'
 import { gameLoop } from './gameLoop.js'
 import { behindDialog, walkPicture } from './frameBudget.js'
@@ -374,7 +375,6 @@ const allowedMode = mode => viewMode(mode, onFoot(), canMap())
 const modesNow = () => modes.filter(([id]) => allowedMode(id) === id)
 const seasonIcons = [Sprout, Sun, Leaf, Snowflake]
 const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -2.85, 0.43, 715, 4])
-const pose = ([x, z, yaw, pitch, r, lift]) => ({ x, z, yaw, pitch, r, lift })
 const s = { ...pose(home()), ...loadPreferences(), mode: 'aerial', flashlight: false, petted: bag.petted, ...openAllDay, ...standingOpen }
 // Keep a new phone's view clear until Places is opened. Honour either saved choice.
 const savedStrip = readPreference('folded')
@@ -436,7 +436,7 @@ let player,
   H,
   trip,
   viewer,
-  flight,
+  flight = null,
   folded = s.folded,
   dirty = true,
   photo = 0,
@@ -982,12 +982,7 @@ function syncReset() {
   el('walkView')?.toggleAttribute('hidden', !mine || s.r > 500 || hypot(mine.x - s.x, mine.z - s.z) < 60)
 }
 function fly(to) {
-  const from = { ...s }
-  const end = pose(to)
-  let delta = end.yaw - s.yaw
-  end.yaw = s.yaw + atan2(sin(delta), cos(delta))
-  const d = hypot(end.x - s.x, end.z - s.z)
-  flight = { from, end, d, start: null, duration: reduced ? 0 : Math.min(2200, 840 + d * 0.63) }
+  flight = aerialFlight(s, to, reduced)
   dirty = true
 }
 // A map can cover the current walk without starting a new one. Keep the
@@ -4000,19 +3995,10 @@ async function start() {
     if (s.mode === 'walk') ambience.update(time * 0.001, player.onRoof, friends.others, petards.live, fireworkShow.shells)
     if (world?.tv.on) world.tv.update(s, !ambience.enabled, tapeFailed)
     if (flight) {
-      flight.start ??= time
-      const { from, end, start, duration, d } = flight
-      const f = duration ? clamp((time - start) / duration, 0, 1) : 1
-      const t = f * f * (3 - 2 * f)
-      for (let k in end) s[k] = from[k] + (end[k] - from[k]) * t
-      s.r += Math.min(420, d * 0.43) * sin(Math.PI * t)
-      if (f === 1) flight = null
+      if (flight.step(time)) flight = null
       dirty = true
     }
-    if (route && !document.hidden && !phone.isOpen() && (dirty || route.playing)) {
-      Object.assign(s, route.update(dt))
-      dirty = true
-    }
+    if (route && stepRoute(s, route, dt, dirty, document.hidden || phone.isOpen())) dirty = true
   }
   // The water closes over the view from below.
   let murky = 0
