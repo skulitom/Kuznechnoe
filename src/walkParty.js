@@ -1,4 +1,5 @@
 import { readGrip, writeGrip, writePress } from './gripPlan.js'
+import { codeMark } from './gameMode.js'
 import { cleanWords, readName, writeName } from './names.js'
 import { bounds } from './walk.js'
 import { longestCut } from './powerCut.js'
@@ -32,7 +33,7 @@ import { tired } from './climbPlay.js'
 
 // One invite per group. The server sees a random routing ID. The second
 // half of the invite is checked over the data channel before sending a pose.
-const ticket = /^K1-([a-f0-9]{32})-([a-f0-9]{32})$/
+const ticket = /^K[12]-([a-f0-9]{32})-([a-f0-9]{32})$/
 const nonce = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('')
 export function invitation(text) {
@@ -499,7 +500,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     // Somebody who takes over the walk, or gives it up to a friend, has not left it.
     if (!before?.along) end()
     const host = before ? before.host : !code
-    const pass = invitation(code || 'K1-' + nonce() + '-' + nonce())
+    const pass = invitation(code || codeMark() + nonce() + '-' + nonce())
     if (!pass) return end('invalid')
     const r = (room = { host, code: pass.code, slot: before?.slot ?? 0, me: before?.me ?? nonce(), links: new Map(), tvRequests: new Map(), lastTry: 0, tries: 0,
       faces: readFaces(before?.faces) ?? readFaces(plain), term: readTerm(before?.term), seen: new Set(), missing: new Set(), due: 0, ticked: Date.now(), waited: 0, asked: 0,

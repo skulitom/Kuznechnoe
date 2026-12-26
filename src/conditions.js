@@ -1,3 +1,5 @@
+import { ownName, story } from './gameMode.js'
+
 export const seasons = ['Spring', 'Summer', 'Autumn', 'Winter']
 export const skies = ['clear', 'overcast', 'rain', 'snow', 'mist', 'thunderstorm']
 export const raining = weather => weather === 'rain' || weather === 'thunderstorm'
@@ -29,20 +31,24 @@ export function shareConditions(params, { season, weather, timeOfDay, event = 'n
 
 const prefix = 'kuznechnoe.'
 const fields = { season: 'season', weather: 'sky', timeOfDay: 'time', event: 'event' }
+// Each of the two games has a season, a sky and an hour of its own.
+const own = key => prefix + (key in fields ? ownName(key) : key)
 
 export function readPreference(key, browser = window) {
   try {
-    const value = browser.localStorage.getItem(prefix + key)
+    const value = browser.localStorage.getItem(own(key))
     if (value !== null) return value
   } catch { /* Storage may be blocked. */ }
   try {
-    return browser.sessionStorage.getItem(prefix + key)
+    return browser.sessionStorage.getItem(own(key))
   } catch { return null }
 }
 
 export function loadPreferences(browser = window) {
   const read = key => readPreference(key, browser)
   const saved = Object.fromEntries(Object.keys(fields).map(key => [key, read(key)]))
+  // The story begins in the morning.
+  if (story()) saved.timeOfDay ??= 'morning'
   return {
     ...readConditions(new URLSearchParams(browser.location.search), saved),
     labels: read('labels') !== 'false',
@@ -55,12 +61,12 @@ export function savePreference(key, value, browser = window) {
   const text = key === 'season' ? seasonIds[value] : String(value)
   let saved = false
   try {
-    browser.localStorage.setItem(prefix + key, text)
+    browser.localStorage.setItem(own(key), text)
     saved = true
   } catch { /* Fall back to the tab if persistent storage is unavailable. */ }
   if (!saved || browser.location.protocol === 'file:') {
     try {
-      browser.sessionStorage.setItem(prefix + key, text)
+      browser.sessionStorage.setItem(own(key), text)
     } catch { /* Settings still work in memory. */ }
   }
 

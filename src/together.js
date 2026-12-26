@@ -1,5 +1,6 @@
 import { UsersRound, Check, CircleX, Copy, Footprints, UserRoundPlus, LogOut, Hand, EyeOff } from 'lucide'
 import { tr } from './language.js'
+import { enterGame, game, gameOfCode } from './gameMode.js'
 import { invitation, inviteText, poseActions, position, walkParty } from './walkParty.js'
 import { eyeHeight } from './walk.js'
 import { trailWalker } from './trailWalker.js'
@@ -867,6 +868,8 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
           field.reportValidity()
           return
         }
+        // Friends play the game of whoever invites them. The invitation is there again after that.
+        if (gameOfCode(token.code) !== game) return enterGame(gameOfCode(token.code), 'together=' + token.code)
         begin(token.code)
       }
     }
@@ -908,6 +911,10 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
   function acceptLink() {
     if (!world || !location.hash.startsWith('#together=')) return false
     const code = invitation(location.hash)?.code
+    if (code && gameOfCode(code) !== game && !party.active) {
+      enterGame(gameOfCode(code), 'together=' + code)
+      return true
+    }
     try {
       history.replaceState(history.state, '', location.href.split('#')[0])
     } catch {}
@@ -1099,6 +1106,7 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
     switchTV: party.switchTV,
     get schedulesBlasts() { return party.schedulesBlasts },
     get slot() { return party.slot },
+    get active() { return party.active },
     changeCondition: party.changeCondition,
     remember,
     acceptLink,

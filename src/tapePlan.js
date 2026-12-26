@@ -99,7 +99,7 @@ export function writeDeck(deck, act) {
 const wire = new RegExp(`^(\\d{1,2}) ([01]) (-?\\d{1,4})(?: (b\\d(?:g[-\\d,]+)?|g[-\\d,]+))?(?: f(\\d))?(?: (${deeds.join('|')}))?$`)
 export function readDeck(text) {
   const [, tape, on, at, place, fit, act] = typeof text === 'string' && wire.exec(text) || []
-  if (at === undefined || !cassettes[tape] || at > side * 10 || -at > swapping * 10 || fit !== undefined && fitting(deckId, fitIds[fit]) === undefined) return
+  if (at === undefined || !cassettes[tape] || at > side * 10 || -at > swapping * 10 || fit !== undefined && !toolOf(deckId, fit)) return
   const held = place?.[0] === 'b', spot = held ? place.slice(2) : place
   let where = spot ? readPlace(spot) : held ? {} : { home: true, ...home }
   if (!where) return
