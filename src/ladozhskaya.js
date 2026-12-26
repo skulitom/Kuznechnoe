@@ -169,11 +169,39 @@ function workshopSix({ H, V, frame, rod, solid, garageBatches }) {
   const p = (x, y, z) => V(x, base + y, z)
   // Walls run south, east, north and west, so that the outside always lies on the right hand.
   const sides = ({ west, east, south, north }) => [[[west, south], [east, south]], [[east, south], [east, north]], [[east, north], [west, north]], [[west, north], [west, south]]]
-  function siding(box, high, tones, from = -1.4) {
+  function siding(box, high, tones, top = () => high) {
+    const n = ceil((high - .3) / .22)
     for (const [[a, b], [c, d]] of sides(box)) {
-      const n = ceil((high - .3) / .22)
-      solid.face([p(a, from, b), p(c, from, d), p(c, .3, d), p(a, .3, b)], 0x7f7b71)
-      for (let i = 0; i < n; i++) { const lo = .3 + (high - .3) * i / n, hi = .3 + (high - .3) * (i + 1) / n; solid.face([p(a, lo, b), p(c, lo, d), p(c, hi, d), p(a, hi, b)], tones[i % tones.length]) }
+      solid.face([p(a, -1.4, b), p(c, -1.4, d), p(c, .3, d), p(a, .3, b)], 0x7f7b71)
+      for (let i = 0; i < n; i++) {
+        const lo = .3 + (high - .3) * i / n, hi = .3 + (high - .3) * (i + 1) / n
+        solid.face([p(a, lo, b), p(c, lo, d), p(c, hi, d), p(a, hi, b)], tones[i % tones.length])
+      }
+      // Rip the last courses to the underside of the sloping sheets.
+      // The high edge has complete boards, the ends taper to a point.
+      const l = top(a, b) - high, r = top(c, d) - high
+      const rows = ceil(max(l, r) / .22)
+      const point = (u, t) => p(a + (c - a) * u, high + max(l, r) * t, b + (d - b) * u)
+      for (let i = 0; i < rows; i++) {
+        const lo = i / rows, hi = (i + 1) / rows
+        const pts = [point(l ? 0 : lo, lo), point(r ? 1 : 1 - lo, lo), point(r ? 1 : 1 - hi, hi)]
+        if (hi < 1 || (l && r)) pts.push(point(l ? 0 : hi, hi))
+        solid.face(pts, tones[(i + n) % tones.length], null, pts.length === 3 ? [0, 1, 2] : undefined)
+      }
+    }
+  }
+  // Both lean-tos meet a taller wing. Use the actual overhanging sheet
+  // to set the cut line on the walls, including the low end.
+  function leanTo(box, first, last, opposite) {
+    cover(p(...first), p(...last), p(...opposite), roof)
+    const [x, y, z] = first, [X, Y, Z] = opposite
+    const top = (u, w) => y + (Y - y) * (x === X ? (w - z) / (Z - z) : (u - x) / (X - x))
+    const low = top(box.east, box.south)
+    siding(box, low, white, top)
+    const far = [last[0] + X - x, Y, last[2] + Z - z]
+    for (const [a, b] of [[first, opposite], [last, far], [opposite, far]]) {
+      const down = ([u, h, w]) => p(u, h - .115, w)
+      solid.face([down(a), down(b), p(...b), p(...a)], 0x4b2b25)
     }
   }
   const planks = (a, b, tint, w = 0) => {
@@ -184,16 +212,18 @@ function workshopSix({ H, V, frame, rod, solid, garageBatches }) {
   function gabled({ west, east, south, north }, eave, rise, lap = .45, tint = roof, wall = 0xd0d0c8) {
     const mid = (west + east) / 2
     for (const [x, k] of [[west, -1], [east, 1]]) cover(p(x + k * lap, eave - .12, south + lap), p(x + k * lap, eave - .12, north - lap), p(mid, eave + rise, south + lap), tint)
-    for (const z of [south, north]) solid.face([p(west, eave, z), p(east, eave, z), p(mid, eave + rise - .06, z)], wall, null, [0, 1, 2])
+    const edge = eave - .12 + lap * (rise + .12) / (mid - west + lap)
+    for (const z of [south, north]) solid.face([
+      p(west, eave, z), p(east, eave, z), p(east, edge, z), p(mid, eave + rise, z), p(west, edge, z),
+    ], wall, null, [0, 1, 2, 0, 2, 4, 4, 2, 3])
     for (const [x, k] of [[west, -1], [east, 1]]) for (const z of [south + lap, north - lap]) rod(p(x + k * lap, eave - .14, z), p(mid, eave + rise - .02, z), .05, 0x4b2b25)
   }
   siding(hall, hall.high, white)
   gabled(hall, hall.high, 1.15)
-  siding(garage, garage.high, white)
-  cover(p(garage.west - .1, garage.high + .75, garage.north), p(garage.east + .35, garage.high + .75, garage.north), p(garage.west - .1, garage.high - .08, garage.south + .5), roof)
-  rod(p(garage.west, garage.high - .1, garage.south + .48), p(garage.east + .35, garage.high - .1, garage.south + .48), .045, 0x4b2b25)
-  siding(porch, porch.high, white)
-  cover(p(porch.west, porch.high + .7, porch.south + .35), p(porch.west, porch.high + .7, porch.north - .3), p(porch.east + .35, porch.high - .05, porch.south + .35), roof)
+  leanTo(garage, [garage.west - .1, garage.high + .75, garage.north], [garage.east + .35, garage.high + .75, garage.north],
+    [garage.west - .1, garage.high - .08, garage.south + .5])
+  leanTo(porch, [porch.west, porch.high + .7, porch.south + .35], [porch.west, porch.high + .7, porch.north - .3],
+    [porch.east + .35, porch.high - .05, porch.south + .35])
 
   // Garage doors of ribbed steel, the dark slit of a window, the brown door and a blue board without words.
   const face = hall.south + .03
