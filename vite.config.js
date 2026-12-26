@@ -4,9 +4,10 @@ import { defineConfig } from 'vite'
 // don't become config dependencies that restart the server on every edit.
 // Without knowing which parts of the photographs the walls show, publish whole ones.
 async function upToDate() {
+  const { cachedWalls } = await import('./tools/wallCache.mjs')
+  const used = await cachedWalls(16).catch(error => console.warn('The town could not be built to look at its walls:', error))
   const { packedPictures } = await import('./tools/pagesAssets.mjs')
-  const { usedParts } = await import('./tools/usedPhotos.mjs')
-  return packedPictures(await usedParts(16).catch(error => console.warn('The town could not be built to look at its walls:', error)))
+  return packedPictures(used)
 }
 
 // In one piece our script would be compiled and run only after its last byte. Cut at these
