@@ -1,10 +1,12 @@
 // Evaluated by profile_hitches.py after the walk is ready. Drive the page
 // from inside the frame loop so the test runner's IPC never paces the walk.
-async ({scenario, entrance, finger}) => {
+async ({scenario, entrance, finger, courtyard, upstairs}) => {
   const frame = () => new Promise(requestAnimationFrame)
   const state = () => {
-    const {mode, heading, x, z, timeOfDay, shop} = JSON.parse(render_game_to_text())
-    return {mode, heading, x, z, timeOfDay, shop}
+    const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight} = JSON.parse(render_game_to_text())
+    const view = {mode, heading, x, z, timeOfDay, shop}
+    if (scenario === 'flat') Object.assign(view, {room: apartment.room, flashlight})
+    return view
   }
   const key = (key, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {
     key, code: key === 'Shift' ? 'ShiftLeft' : 'Key' + key.toUpperCase(), bubbles: true, cancelable: true
@@ -133,6 +135,22 @@ async ({scenario, entrance, finger}) => {
       await hold(1200)
     })
     await measure('entry', (_, hold) => enterShop(hold))
+  } else if (scenario === 'flat') {
+    // Visit the exact same upstairs view twice. Measure the action and
+    // return separately so a slow first visit cannot hide a repeat stall.
+    for (const visit of ['first', 'repeat']) {
+      await measure(visit, async step => {
+        location.hash = 'walk=' + upstairs
+        for (let i = 0; i < 6; i++) await step()
+        document.querySelector('#flashlight').click()
+        for (let i = 0; i < 6; i++) await step()
+      })
+      await measure(visit + '-return', async step => {
+        document.querySelector('#flashlight').click()
+        location.hash = 'walk=' + courtyard
+        for (let i = 0; i < 12; i++) await step()
+      })
+    }
   } else if (scenario === 'night') {
     await measure('night', async (_, hold) => {
       document.querySelector('#menu [data-time=night]').click()

@@ -15,7 +15,7 @@ For a focused local check, run `python tools/profile_hitches.py http://127.0.0.1
 
 ## What runs
 
-Each case starts in a fresh browser context on a clear summer day. Desktop uses 1280 × 720. Mobile uses a 390 × 844 touch viewport and a fourfold CPU slowdown. Set `--mobile-cpu 1` for normal speed. By default both devices run the original four cases once. For sustained reversals, moving turns and busy interiors, add `--case spins --case weave --case market` on both builds. These cases are opt-in so existing baseline files still work.
+Each case starts in a fresh browser context on a clear summer day. Desktop uses 1280 × 720. Mobile uses a 390 × 844 touch viewport and a fourfold CPU slowdown. Set `--mobile-cpu 1` for normal speed. By default both devices run the original four cases once. For sustained reversals, moving turns and busy interiors, add `--case spins --case weave --case market --case flat` on both builds. These cases are opt-in so existing baseline files still work.
 
 | Case | Input and validation |
 | --- | --- |
@@ -25,6 +25,7 @@ Each case starts in a fresh browser context on a clear summer day. Desktop uses 
 | `market` | Start at the closed supermarket door, open it and walk in. Immediately look 90° right, back, 90° left and back. Require over five metres of movement and a finish inside. |
 | `sprint` | Hold Shift and W for 4.5 seconds of movement along the pine route. Require over 25 metres of displacement. |
 | `shop` | Jump from town to Pyaterochka via a walk link. Check the door is closed and offers Open. Press E, wait for the sliding doors and hold W to enter. Verify the doors opened, the walker moved over five metres and the shop reports the walker inside. Compare `arrival` and `entry` separately. |
+| `flat` | Use walk links to visit Nyusha’s room from the courtyard twice. Switch the flashlight on upstairs and off before each return. Check both locations and the light on every leg. Compare the 12-frame samples for `first`, `first-return`, `repeat` and `repeat-return` separately. |
 | `night` | Start at [the courtyard](http://127.0.0.1:5177/#walk=61.12220847,29.88232697,206.7,4,72). After three seconds in the daytime walk, select Night and record the next three seconds. Verify the time changed in place. |
 
 Both `weave` and `market` check each change in heading, include 12 frames after movement stops and verify the final heading.

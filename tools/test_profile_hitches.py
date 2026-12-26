@@ -70,6 +70,24 @@ class TestHitches(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Spins missed'):
             profile.validate('spins', data)
 
+    def test_flat_requires_both_visits_light_switches_and_returns(self):
+        outside = dict(walk(profile.starts['flat']), room=None, flashlight=False)
+        inside = dict(walk(profile.upstairs), room='nyusha', flashlight=True)
+        rows = {name: dict(sample(dict(end)), gaps=[16] * 12) for name, end in (
+            ('first', inside), ('first-return', outside), ('repeat', inside), ('repeat-return', outside))}
+        data = {'start': outside, 'results': rows}
+        profile.validate('flat', data)
+        for name in rows:
+            with patch.dict(rows[name]['end'], flashlight=not rows[name]['end']['flashlight']):
+                with self.assertRaises(ValueError):
+                    profile.validate('flat', data)
+        with patch.dict(rows['repeat-return'], gaps=[16] * 11):
+            with self.assertRaisesRegex(ValueError, 'Incomplete repeat'):
+                profile.validate('flat', data)
+        rows['repeat']['end']['room'] = None
+        with self.assertRaisesRegex(ValueError, 'repeat missed'):
+            profile.validate('flat', data)
+
     def test_weave_requires_reversals_and_movement(self):
         start = walk(profile.starts['weave'])
         row = dict(sample(dict(start, x=start['x'] - 30)), headings=[347, 317, 287, 317] * 4)
