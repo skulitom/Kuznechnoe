@@ -754,7 +754,7 @@ export function stairwell(scene, surface, preparePatterns = false) {
     return flat
   }, flat)
   furnish.sent = () => { ready = true }
-  function update(eye, state, time, ray) {
+  function update(eye, state, time, ray, simple = false) {
     lamp.value = (state.timeOfDay === 'night' ? 1 : state.timeOfDay === 'evening' ? 0.27 : 0) * mains(state)
     stairPower.value.set(roomLevel(state), mains(state))
     door.rotation.y = stairDoor.rotation(state)
@@ -768,7 +768,11 @@ export function stairwell(scene, surface, preparePatterns = false) {
     // its textures have arrived. A jump straight to the landing or inside
     // must always show the full room, even if it overtook the background job.
     const upstairs = eye.y >= root.position.y + flatLevel && inStairs(eye.x, eye.z)
-    flat.visible = dist < 48 ** 2 && (ready || upstairs)
+    // From street level a software walk can use the lit window panes.
+    // Keep real rooms when looking up, with open windows or on the stairs.
+    const street = simple && eye.y < root.position.y + flatLevel - 1 && !inStairs(eye.x, eye.z) &&
+      state.pitch >= -.2 && !Object.values(state.windows ?? {}).some(pane => pane?.swing)
+    flat.visible = !street && dist < 48 ** 2 && (ready || upstairs)
     distant.visible = !flat.visible
     if (distant.visible) lightPanes(state)
     if (flat.visible) {

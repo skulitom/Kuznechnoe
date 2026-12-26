@@ -236,6 +236,12 @@ test('a walk past the flat never forces the remaining furniture or reveals it be
   update.furnish.sent()
   update(eye, state)
   assert.equal(flat.visible, true)
+  update(eye, { ...state, pitch: 0 }, 0, undefined, true)
+  assert.equal(flat.visible, false, 'street-level software view uses the lit panes')
+  update(eye, { ...state, pitch: -.5 }, 0, undefined, true)
+  assert.equal(flat.visible, true, 'looking up')
+  update(eye, { ...state, pitch: 0, windows: { kitchen: { swing: 1 } } }, 0, undefined, true)
+  assert.equal(flat.visible, true, 'open windows')
   eye.x -= 50
   update(eye, state)
   assert.equal(flat.visible, false)

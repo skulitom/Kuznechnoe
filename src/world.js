@@ -856,7 +856,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     updateShops(camera.position, state)
     updatePower?.(state)
     updatePowerHouse?.(camera.position, state, [state.helmet, ...(others ?? []).map(p => p.helmet)].filter(Boolean))
-    updateStairs(camera.position, state, reduced ? 0 : time, climate.sunRay.value)
+    updateStairs(camera.position, state, reduced ? 0 : time, climate.sunRay.value,
+      software && mode === 'walk' && !at && camera.fov >= 50)
     showCooking(state.pot, others, mode === 'walk' && updateStairs.furnish.at.visible ? camera.position : null, time, state.season)
     showActivities(state, time, features)
     roadside(camera)
