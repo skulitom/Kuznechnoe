@@ -14,7 +14,8 @@ Start with the feature module when changing a single rule.
 | --- | --- | --- |
 | Map search and labels | [mapLayout.js](../src/mapLayout.js) indexes streets and places and fits labels around controls. [mapText.js](../src/mapText.js) places house numbers. | `npm test -- map` |
 | Place photos or captions | [places.js](../src/places.js) lists photos in order. [gallery.js](../src/gallery.js) chooses the caption and handles paging. | `npm test -- gallery language` |
-| When to load wall photos | [pictures.js](../src/pictures.js) chooses which images to decode early. Keep loading decisions here because changes to the asset definitions in [sceneAssets.js](../src/sceneAssets.js) invalidate the WebP cache. | `npm test -- loading downloads` |
+| World loading | [worldAssets.js](../src/worldAssets.js) groups requests by when the game needs their contents. [pictures.js](../src/pictures.js) budgets decoding and uploads. | `npm test -- world_assets loading` |
+| Asset packaging | [sceneAssets.js](../src/sceneAssets.js) lists the textures and their published formats. [pagesAssets.mjs](../tools/pagesAssets.mjs) packs pictures and [packedData.mjs](../tools/packedData.mjs) packs geography. | `npm test -- downloads` and `npm run build` |
 | Frame timing and the background host | [gameLoop.js](../src/gameLoop.js) advances the simulation and requests paints. [frameBudget.js](../src/frameBudget.js) handles covered views. | `npm test -- game_loop dialog_frames friends_page` |
 | Gameplay updates | [simulation.js](../src/simulation.js) runs the systems in order. [splash.js](../src/splash.js) follows swimmers. | `npm test -- simulation dive wildlife` |
 | Camera motion and redraws | [cameraMotion.js](../src/cameraMotion.js) moves the aerial camera and follows the route. [drawTiming.js](../src/drawTiming.js) decides when animation and labels are due. | `npm test -- camera_motion draw_timing` |
@@ -35,6 +36,17 @@ Start with the feature module when changing a single rule.
 | Wildlife reacting to walkers | [walkerPace.js](../src/walkerPace.js) estimates speed. [wildlife.js](../src/wildlife.js) runs each group and decides whether to redraw. | `npm test -- wildlife` plus the group suite, such as `birds` |
 | Quarry blasts | [quarry.js](../src/quarry.js) schedules the event and calculates the tremor. [quarryAudio.js](../src/quarryAudio.js) generates the sound. | `npm test -- quarry` |
 | A walk with friends | [together.js](../src/together.js) connects the page to [walkParty.js](../src/walkParty.js) for messages and [walkPeer.js](../src/walkPeer.js) for connections. See [Together](together.md). | `npm test -- together rejoin friends_page` |
+
+## Trace a world download
+
+Start at `createWorld` in [world.js](../src/world.js). [worldAssets.js](../src/worldAssets.js) starts downloads together and gives materials texture handles immediately. Follow the first piece of code that needs actual pixels or data.
+
+- **Terrain** waits for the town map and both height grids. The statue and tree survey arrive independently. If July ground cover is unavailable, the meadows use closed turf.
+- **Town** waits for the source photographs in `paints`. A page doing the painting itself also waits for the other wall photographs. Set texture wrapping, size and colour space before the first upload.
+- **Forest** needs the geology map for planting. The shader keeps its RGB channels. [knollPlants.js](../src/knollPlants.js) keeps a granite byte and a quarry bit per sample for the walk.
+- **Lighting** finishes required uploads. The two market labels start after the main pictures and stay out of the progress total. Only a visit starting inside the market waits for them before the first view.
+
+Use `npm test -- world_assets` to simulate a delayed or missing file without WebGL. Put changes to request order in the loader. Editing [sceneAssets.js](../src/sceneAssets.js) or the image conversion code invalidates the WebP cache. See [the build cache notes](../README.md#publish-on-github-pages) for what survives between builds.
 
 ## Trace one frame
 
