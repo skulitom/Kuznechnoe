@@ -172,7 +172,7 @@ import { approaches, routePlants } from './okunovka.js'
 import { asset, binary } from './assets.js'
 import { picturePlan, pictures } from './pictures.js'
 import { roomLamps } from './roomLamps.js'
-import { changePrograms, drawLater, drawn, lightsOf, nearestFirst, prepareFacades, roomsAhead, sized, surfacesOf } from './warmUp.js'
+import { changePrograms, drawLater, drawn, largeFacades, lightsOf, nearestFirst, prepareFacades, roomsAhead, sized, surfacesOf } from './warmUp.js'
 import { firstView, programQueue, visiblePrograms } from './programQueue.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
@@ -369,7 +369,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // In each pause from here on, send the graphics card one picture that is ready.
   // Ask for some of the programs too, once they are known. The graphics card takes one
   // thing after another, and the page stands still while too much is waiting there.
-  let queue = null, upTo = 0
+  let queue = null, upTo = 0, walls
   const inView = firstView(places, innerWidth / innerHeight), shadowed = new Set()
   function rest() {
     // What has been built since the last pause. All of it is looked through again now and then.
@@ -378,6 +378,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       queue.ask()
     }
     if (!small) for (const sheet of painting?.collect() ?? []) renderer.initTexture(sheet)
+    if (walls?.next().done) walls = null
     images.uploadSome(renderer, [], 1)
     return breathe()
   }
@@ -438,6 +439,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   )
   await rest()
   if (!small) prepareFacades(renderer, scene)
+  else if (software && !coarse && navigator.deviceMemory >= 8) walls = largeFacades(renderer, scene)
   await rest()
   // Most programs are known by now. Let them compile during the planting.
   const link = parallel ? null : visiblePrograms(renderer, camera, scene, dress)

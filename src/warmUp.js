@@ -64,14 +64,14 @@ export async function calm(gl, rest = pause, now = () => performance.now(), pati
 // A turn opens several streets at once. Get their large painted sheets to
 // the GPU while the forest is being built. Leave the room painters asleep
 // and let pictures.js handle images that are still decoding.
-export function prepareFacades(renderer, scene) {
-  const seen = new Set()
+function facades(scene) {
+  const seen = new Set(), sheets = []
   function upload(map) {
     if (!map?.version || seen.has(map) || pendingPaint(map)) return
     seen.add(map)
     const image = map.image
     if (image?.nodeName === 'CANVAS' && image.width * image.height >= 512 * 1024)
-      renderer.initTexture(map)
+      sheets.push(map)
   }
   function visit(material) {
     if (!material || seen.has(material)) return
@@ -83,6 +83,26 @@ export function prepareFacades(renderer, scene) {
     if (Array.isArray(material)) material.forEach(visit)
     else visit(material)
   })
+  return sheets
+}
+
+export function prepareFacades(renderer, scene) {
+  for (const map of facades(scene)) renderer.initTexture(map)
+}
+
+// On a desktop drawing in software, the painted walls otherwise arrive
+// together on the first turn. Spend a bounded amount on the largest sheets,
+// one per existing loading pause. Leave room for the photographs and terrain.
+export function* largeFacades(renderer, scene, pixels = 24e6) {
+  const area = ({ image }) => image.width * image.height
+  for (const map of facades(scene).sort((a, b) => area(b) - area(a))) {
+    const size = area(map)
+    if (size < 2e6) break
+    if (size > pixels) continue
+    renderer.initTexture(map)
+    pixels -= size
+    yield
+  }
 }
 
 // A surface is sent to the graphics card when it first comes into view, and
@@ -319,18 +339,30 @@ export function nearestFirst(surfaces, { x, z }) {
   return surfaces.map(object => [gap(object), object]).sort((a, b) => a[0] - b[0]).map(([, object]) => object)
 }
 
-// What is sent to the graphics card together.
-export function portions(surfaces, most = 24, points = 12000) {
-  const parts = []
-  let count = Infinity
+// A single triangle can upload a whole street. Count the actual arrays,
+// including indices and copies, but charge shared vertex buffers only once.
+// A phone may already have released an array. Reading it back would block.
+export function portions(surfaces, most = 24, points = 12000, bytes = 512 * 1024) {
+  const parts = [], seen = new Set()
+  function cost(holder) {
+    if (!holder || seen.has(holder) || holder.numberSize) return 0
+    seen.add(holder)
+    return holder.array?.byteLength ?? 0
+  }
+  let count = 0, used = 0, part
   for (const object of surfaces) {
-    const size = object.geometry.attributes.position.count
-    if (count + size > points || parts.at(-1).length >= most) {
-      parts.push([])
-      count = 0
+    const { geometry, instanceMatrix, instanceColor } = object
+    const { attributes, index } = geometry, position = attributes.position
+    const size = seen.has(position.data ?? position) ? 0 : position.count
+    let weight = cost(index) + cost(instanceMatrix) + cost(instanceColor)
+    for (const key in attributes) weight += cost(attributes[key].data ?? attributes[key])
+    if (!part || count + size > points || used + weight > bytes || part.length >= most) {
+      parts.push(part = [])
+      count = used = 0
     }
-    parts.at(-1).push(object)
+    part.push(object)
     count += size
+    used += weight
   }
   return parts
 }
