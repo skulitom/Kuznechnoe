@@ -237,3 +237,24 @@ test('a street cat remembers a particular thrower and forgives a returning walke
   kind.run(4.6)
   assert.equal(invite(), true)
 })
+
+test('the evening pair groom on clear ground, then part, and a splash can interrupt them', () => {
+  for (const interrupt of [true, false]) {
+    const { pets, s, actions, run } = street()
+    Object.assign(s, { x: 1241, z: 186, timeOfDay: 'evening', weather: 'clear' })
+    pets.explore({ open: () => true, level: floor })
+    run(11)
+    const a = pets.roaming.find(c => c.name === 'Iskra'), b = pets.roaming.find(c => c.name === 'Luchik')
+    const apart = () => Math.hypot(a.x - b.x, a.z - b.z)
+    assert.ok(a.groom > .95 && b.nuzzle > .95)
+    assert.ok(apart() >= .35 && apart() <= .38)
+    assert.ok(Math.cos(a.heading - b.heading) < -.95)
+    if (interrupt) {
+      actions.squirt(a)
+      run(.7)
+      assert.ok(a.bristle && b.bristle && a.groom < .03 && b.nuzzle < .03)
+    }
+    run(15)
+    assert.ok(!a.groom && !b.nuzzle && apart() > 3)
+  }
+})

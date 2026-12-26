@@ -3,7 +3,7 @@ import { raining } from './conditions.js'
 import { inRange } from './disturbance.js'
 import { stepwise } from './frameBudget.js'
 import { catLighting, catModel, petModel, strideLength, trotLength, turnRadius } from './catModel.js'
-import { acts, angling, comfort, dash, doze, fright, interest, irritated, keen, lie, natures, offered, pastime, sees, sit, solitude, springs, stalk, startled, stretch, stretching, wash, welcome } from './catNature.js'
+import { acts, angling, comfort, dash, doze, fright, groom, interest, irritated, keen, lie, natures, nuzzle, offered, pastime, sees, sit, solitude, springs, stalk, startled, stretch, stretching, wash, welcome } from './catNature.js'
 import { catCall, cries, cryKinds, mouthAt } from './catVoice.js'
 import { catPaths, junctions } from './catPaths.js'
 import { pathLift } from './footpaths.js'
@@ -95,7 +95,7 @@ const bristling = 2.4
 
 // What every cat has in common: its poses, its character and its voice.
 function living(c, roll) {
-  Object.assign(c, { nature: { ...natures[c.name] }, act: sit, said: 0, cry: null, hush: 1 + 4 * roll(), news: false,
+  Object.assign(c, { nature: { ...natures[c.name] }, act: sit, said: 0, cry: null, hush: 1 + 4 * roll(), news: false, groom: 0, nuzzle: 0,
     lie: 0, sleep: 0, wash: 0, beat: 0, stretch: 0, tail: 0, bristle: 0, mouth: 0, run: 0, crouch: 0, wiggle: 0, up: 0, mood: 0, pace: 0 })
   c.become = act => {
     if (act === c.act) return
@@ -120,7 +120,7 @@ function living(c, roll) {
   }
   c.say = (kind, hush = 16) => {
     // Not in its sleep, nor with a paw in its mouth, nor with a bird in view.
-    if (c.hush > 0 || c.cry || c.sleep > .3 || c.wash > .1 || c.act === wash || c.act === stalk) return
+    if (c.act === groom || c.act === nuzzle || c.hush > 0 || c.cry || c.sleep > .3 || c.wash > .1 || c.act === wash || c.act === stalk) return
     c.utter(10 * ((Math.floor(c.said / 10) + 1) % 100) + cryKinds.indexOf(kind))
     c.hush = hush * (.8 + .5 * roll())
     c.news = true
@@ -145,6 +145,8 @@ function living(c, roll) {
     const moving = [
       ease('lie', down ? 1 : 0, down ? 2.6 : 3.4, dt),
       ease('sleep', down && c.act === doze && c.lie > .9 ? 1 : 0, c.act === doze ? 1.3 : 4, dt),
+      ease('groom', calm && c.act === groom && c.rise < .1 ? 1 : 0, 6, dt),
+      ease('nuzzle', calm && c.act === nuzzle && c.rise < .1 ? 1 : 0, 6, dt),
       ease('wash', calm && c.act === wash && c.rise < .1 ? 1 : 0, 5, dt),
       ease('stretch', calm && c.act === stretch && c.rise > .9 && rest > .6 ? 1 : 0, 4.2, dt),
       ease('bristle', tense ? 1 : 0, tense ? 14 : 5, dt),
@@ -155,7 +157,7 @@ function living(c, roll) {
       ease('wiggle', wiggle, 9, dt),
       ease('up', petting ? 0 : up, 6, dt),
     ]
-    return moving.includes(true) || c.wash > 0 || !!c.cry || c.bristle > 0
+    return moving.includes(true) || c.groom > 0 || c.wash > 0 || !!c.cry || c.bristle > 0
   }
   return c
 }
@@ -228,7 +230,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
   function reset() {
     Object.assign(c, { x: home.x, z: home.z, surface: home.surface, lift: home.lift,
       heading: home.yaw, rise: 0, stride: 0, cycle: 0, forward: 0, bend: 0, gaze: 0,
-      act: sit, lie: 0, sleep: 0, wash: 0, stretch: 0, tail: 0, bristle: 0, run: 0, crouch: 0, wiggle: 0, up: 0, mood: 0, pace: 0, cry: null, mouth: 0, away: false })
+      act: sit, lie: 0, sleep: 0, wash: 0, groom: 0, nuzzle: 0, stretch: 0, tail: 0, bristle: 0, run: 0, crouch: 0, wiggle: 0, up: 0, mood: 0, pace: 0, cry: null, mouth: 0, away: false })
     speed = yawRate = over = level = 0
     remaining = 14 + index * 1.6
     rest = 1.8 + (index % 4) * 0.35
@@ -528,7 +530,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
       c.hush = 0
       c.say('trill', 12)
     }
-    if (visit?.phase === 'hunt') part()
+    if (visit?.phase === 'hunt' || visit?.phase === 'groom') part()
     const more = interest(towards(k), roll) * (treat ? 1.5 : .8)
     if (visit?.phase === 'with') visit.left = Math.max(visit.left, more)
     else if (visit) {
@@ -646,6 +648,11 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
         return
       }
     }
+    if (c.act === nuzzle) {
+      if (regard?.cat.act === groom) return
+      c.become(sit)
+      rest = .7
+    }
     if (visit) return
     if (scared || !land.open || c.act === dash) return
 
@@ -668,9 +675,24 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     }
     // Two cats that see each other stop and stare, as cats do.
     if (!met && !rest) {
-      const other = others.find(o => o !== c && !o.away && !upset(o.act) && o.lie < .1 && distance(o, c) < 8)
+      const other = others.find(o => o !== c && !o.away && !o.friend && !o.alarm && !upset(o.act) && o.act !== nuzzle && o.lie < .1 && distance(o, c) < 8)
       if (other && !clear([c.x, c.z], [other.x, other.z])) met = 6
       else if (other) {
+        const gap = distance(other, c)
+        // Friends meet on the lane at dusk. Elsewhere an occasional pair
+        // gets close enough for one to wash the other's forehead.
+        if (gap > .75 && gap < 6.5 && !raining(sky.weather) && !other.stroked &&
+            (dusk[c.name] && dusk[other.name] || roll() < .24)) {
+          met = 80
+          other.greet(c, 22)
+          visit = { phase: 'groom', other, track: [[c.x, c.z]], left: 16, together: 0 }
+          c.away = c.news = true
+          regard = null
+          rest = haste = 0
+          sampled = null
+          c.become(sit)
+          return
+        }
         const seconds = 3.5 + 4 * roll()
         for (const [one, two] of [[c, other], [other, c]]) one.greet(two, seconds + 1.5 * roll())
         if (roll() < .5) say('trill')
@@ -681,6 +703,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     if (d < 26 && c.act !== doze && roll() < c.nature.chatty / 150 * dt) say(roll() < .7 ? 'meow' : 'mew', 45)
   }
   c.visits = k => visit?.k === k && visit.phase === 'with'
+  c.watching = other => regard?.cat === other && !visit && !c.friend && !c.stroked && !upset(c.act)
   c.greet = (other, seconds) => {
     met = 80
     regard = { cat: other, left: seconds }
@@ -857,6 +880,29 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     let to = null, want = 0, stop = Infinity
     if (visit?.phase === 'with' && lead) keepCompany(others, dt, petting, hushed)
     let pose
+    if (visit?.phase === 'groom') {
+      const v = visit, { other } = v
+      const gap = distance(c, other), left = Math.max(0, gap - .36)
+      if (petting || !others.includes(other) || !other.watching(c) || (v.left -= dt) <= 0 || v.together > 5.6) {
+        if (other.watching(c)) other.greet(c, 1)
+        const before = shy
+        part(.6)
+        shy = before
+      } else {
+        // The resting cat turns to face the visitor. Slow down before
+        // contact and tuck in the forepaws before starting to lick.
+        if (left > .002) {
+          rest = 0
+          return tread(other, within(other, .36), .81, dt, false, null, left)
+        }
+        rest = 1
+        if ((v.together += dt) > .55 && c.act !== groom) {
+          c.become(groom)
+          other.become(nuzzle)
+        }
+        return tread(other, null, 0, dt, false)
+      }
+    }
     if (visit?.phase === 'flee') {
       const { to, from } = visit, left = Math.hypot(to[0] - c.x, to[1] - c.z)
       if (left > 1e-7) return tread(s, to, trot, dt, false, null, left)
@@ -874,6 +920,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
       }
     }
     if (led) {
+      if (c.act === groom) s = others.find(o => o.act === nuzzle && distance(c, o) < 1) ?? s
       const lag = Math.hypot(led.x - c.x, led.z - c.z)
       if (led.home && lag < 1e-7) {
         rest = led.still
@@ -1020,6 +1067,10 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
       react(c.alarm)
     }
     if (lead) think(people, others, petting, dt, hushed)
+    else if (c.act === nuzzle) {
+      const cat = others.find(o => o.act === groom && distance(c, o) < 1)
+      if (cat) regard = { cat, left: .4 }
+    }
     // The ice has gone from under it, so it is back in its own street.
     if (visit && land.thawed?.(c.x, c.z)) {
       ;[c.x, c.z] = visit.phase === 'home' ? visit.way.at(-1) : visit.track[0]
@@ -1041,7 +1092,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     const aheadOfCat = o => (o.x - c.x) * offset.x + (o.z - c.z) * offset.z > 0.02
     const blocked = aheadOfCat(s)
     if ((d < 0.68 && blocked) ||
-        others.some(o => o !== c && distance(c, o) < 0.75 && aheadOfCat(o))) {
+        others.some(o => o !== c && o !== regard?.cat && distance(c, o) < 0.75 && aheadOfCat(o))) {
       direction *= -1
       offset.negate()
       speed = 0
@@ -1304,6 +1355,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     const here = s.mode === 'walk' && !s.target, people = watched(here ? [s, ...friends] : friends, s, dt)
     if (content && lead) content.cat.petted(people.find(k => k.mine), !!content.treat)
     for (const c of all) {
+      c.stroked = stroke?.cat === c
       c.alarm = lead && c.pending
       c.pending = null
       const busy = c.alarm || upset(c.act)
@@ -1465,7 +1517,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     const nod = offer && !reduced ? offer * (0.1 + 0.035 * Math.sin(17 * t)) : 0
     const tilt = Math.min(0.53, Math.atan2(camera.y - c.y - 0.39, d))
     c.animate(time, turn, tilt * attention * (1 - c.crouch) + c.up * (1 - focus) + 0.19 * focus - 0.11 * rise - nod, rub, phase,
-      rise, c.stride * rise, c.cycle, c.forward, c.bend, c)
+      rise, c.stride * rise, c.cycle, c.forward, c.bend, c, reduced)
     if (!t) return fov
 
     // Move only the rendered camera. Walking, jumping or looking away

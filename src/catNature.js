@@ -44,8 +44,8 @@ export const natures = Object.fromEntries([
 ].map(([name, bold, chatty, lazy, pitch, voice, bend]) => [name, { bold, chatty, lazy, pitch, voice, bend }]))
 
 // What a cat does while it stays in one place. The numbers go to friends.
-export const acts = ['sit', 'wash', 'lie', 'doze', 'stretch', 'dash', 'stalk', 'irritated', 'startled']
-export const [sit, wash, lie, doze, stretch, dash, stalk, irritated, startled] = acts.keys()
+export const acts = ['sit', 'wash', 'lie', 'doze', 'stretch', 'dash', 'stalk', 'irritated', 'startled', 'groom', 'nuzzle']
+export const [sit, wash, lie, doze, stretch, dash, stalk, irritated, startled, groom, nuzzle] = acts.keys()
 export const stretching = 1.9
 
 const between = (random, low, high) => low + (high - low) * random()

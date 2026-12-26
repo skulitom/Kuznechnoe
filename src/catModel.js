@@ -421,7 +421,7 @@ export function catModel(root, coat, material, name) {
 
   const inverse = new T.Matrix4()
   const delay = (iris % 71) * .092
-  return (time, look, tilt, rub, phase, rise, stride, cycle, forward = 1, bend = 0, mood = calm) => {
+  return (time, look, tilt, rub, phase, rise, stride, cycle, forward = 1, bend = 0, mood = calm, reduced = false) => {
     const { lie, sleep, wash, stretch, mouth, run, crouch = 0, wiggle = 0, bristle = 0 } = mood
     const wipe = wash > 0 ? washed(mood.beat) : null, busy = wash * (wipe?.licks ?? 0), over = wash * (wipe?.over ?? 0)
     const breath = Math.sin(time * (3 - 1.6 * sleep)), up = Math.max(rise, 1 - lie)
@@ -461,7 +461,11 @@ export function catModel(root, coat, material, name) {
     }
     const wink = (time + delay) % 4.7
     const blink = smoothstep(wink, 2.3, 2.39) * (1 - smoothstep(wink, 2.42, 2.58))
-    const shut = Math.max(blink, rub, sleep, busy, over, 0.45 * mouth, stretch)
+    // One cat tucks its chin under the other's nose. Three short licks,
+    // then a pause, with both sets of feet still planted.
+    const groom = mood.groom || 0, nuzzle = mood.nuzzle || 0, together = Math.max(groom, nuzzle)
+    const lap = reduced ? 0 : groom * (time % 2.4 < 1.8 ? .5 - .5 * Math.cos(time * Math.PI / .3) : 0)
+    const shut = Math.max(blink, rub, sleep, busy, over, 0.45 * mouth, stretch, nuzzle, lap)
     eyes.scale.y = 1 - 0.98 * shut
     closed.visible = shut > 0.73
     eyes.visible = !closed.visible
@@ -470,13 +474,19 @@ export function catModel(root, coat, material, name) {
       jaw.scale.set(1 + 0.25 * mouth, 0.3 + 1.05 * mouth, 1)
       jaw.position.y = -0.033 - 0.012 * mouth
     }
-    tongue.visible = busy > 0.7 && wipe.lap > -0.2
+    tongue.visible = lap > .35 || busy > 0.7 && wipe.lap > -0.2
+    tongue.position.z = .024 * lap
+    tongue.position.y = .009 * lap
     neck.position.set(shoulders * 0.5 + lean * 0.024,
       0.371 - 0.047 * rise + bob * 0.46 + 0.004 * breath + rub * 0.017 - (0.125 + 0.05 * sleep) * lie - 0.075 * stretch - 0.018 * wash - 0.118 * crouch,
       0.064 + rise * 0.141 + stride * 0.008 + (0.096 + 0.02 * sleep) * lie + 0.045 * stretch + 0.012 * wash + 0.036 * crouch)
+    neck.position.z += .044 * groom + .014 * nuzzle
+    neck.position.y += .031 * groom - .078 * nuzzle - .012 * lap
+    look *= 1 - together
+    tilt *= 1 - together
     // Washing, the head bends to the paw, and leans into it past the ear.
     const nod = 0.52 * busy + 0.05 * busy * (wipe?.lap ?? 0) + 0.3 * over + 0.22 * sleep * lie - 0.13 * mouth + 0.16 * stretch
-    neck.rotation.set((-tilt - rub * 0.16) * (1 - 0.8 * Math.max(wash, sleep)) + nod, look * (1 - Math.max(wash, sleep)) + 0.24 * over - 0.06 * busy,
+    neck.rotation.set((-tilt - rub * 0.16) * (1 - 0.8 * Math.max(wash, sleep)) + nod + .42 * nuzzle + .18 * lap, look * (1 - Math.max(wash, sleep)) + 0.24 * over - 0.06 * busy,
       0.045 * Math.sin(time * 1.47) * up * (1 - sleep) + rub * (0.17 + 0.12 * Math.sin(phase)) + over * (0.24 - 0.2 * (wipe?.swipe ?? 0)) + 0.1 * sleep, 'YXZ')
   }
 }
