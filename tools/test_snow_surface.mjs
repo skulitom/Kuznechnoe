@@ -5,6 +5,8 @@ import { snowmanView } from '../src/snowmanView.js'
 import { radius, snowPlay } from '../src/snowPlay.js'
 import { height } from '../src/snowmanPlan.js'
 import { snowmanPlay } from '../src/snowmen.js'
+import { packedDepth } from '../src/snowDepth.js'
+import { walker } from '../src/walk.js'
 
 function drift() {
   const s = { mode: 'walk', season: 3, x: 0, z: 0, yaw: 0, pitch: 1, jump: 0, crouch: 0, bob: 0, snowDepth: .25, snowLift: .14 }
@@ -12,6 +14,56 @@ function drift() {
   const player = { surface: base, soil: base, snowGround: base, snowTop: () => 5.25, snowBlocked: () => false, blockedAt: () => false }
   return { s, player }
 }
+
+test('scooping checks the visible powder under the crosshair, not the ground under the walker', () => {
+  const { s } = drift()
+  const base = () => 5, events = []
+  let cover = 0
+  const snowDepth = (x, z) => z < -.5 ? cover : z <= 0 ? .25 : 0
+  snowDepth.surface = (x, z) => base() + snowDepth(x, z)
+  const player = walker({ buildings: [], lakes: [] }, s, true, base, base, [], undefined, { snowDepth })
+  const play = snowPlay(s, player, kind => events.push(kind))
+  for (cover of [0, .018, packedDepth]) {
+    assert.equal(play.action(), undefined)
+    assert.equal(play.use(), undefined)
+    assert.ok(!s.hasSnowball && !s.snowball && !play.pickupOrigin)
+  }
+  assert.deepEqual(events, [])
+  // Step back onto hard ground. The thin bank ahead is within reach.
+  s.z = .25
+  s.snowLift = s.snowDepth = 0
+  cover = .06
+  assert.equal(play.action(), 'scoop')
+  cover = 0
+  assert.equal(play.use(), undefined)
+  cover = .06
+  assert.equal(play.use(), 'scoop')
+  assert.ok(play.pickupOrigin.z < -.5)
+  assert.equal(play.pickupOrigin.y, 5 + cover + radius)
+  cover = 0
+  assert.equal(play.use(), 'throw')
+  assert.deepEqual(events, ['scoop', 'throw'])
+})
+
+test('bare ice, a raised slab and roofs cannot provide snowballs or trigger the scoop animation', () => {
+  for (const change of [{ snowTop: () => 5 }, { surface: () => 5.35 }, { onRoof: true }, { snowTop: undefined }]) {
+    const { s, player } = drift()
+    const play = snowPlay(s, Object.assign(player, change))
+    assert.equal(play.action(), undefined)
+    assert.equal(play.use(), undefined)
+    assert.ok(!play.pickupOrigin && !s.hasSnowball)
+  }
+})
+
+test('the glove can reach straight down through the final sightline interval into a thin layer', () => {
+  const { s } = drift()
+  const snowDepth = Object.assign(() => .05, { surface: () => 5.05 })
+  const player = walker({ buildings: [], lakes: [] }, s, true, () => 5, undefined, [], undefined, { snowDepth })
+  s.pitch = 1.48
+  const play = snowPlay(s, player)
+  assert.equal(play.use(), 'scoop')
+  assert.ok(play.pickupOrigin.z < -.1 && play.pickupOrigin.z > -.2)
+})
 
 test('scooping and writing meet the snow while footprints keep their bare ground reference', () => {
   const { s, player } = drift(), play = snowPlay(s, player)

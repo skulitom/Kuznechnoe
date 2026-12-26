@@ -93,7 +93,7 @@ test('found cans take the first free number and are still there on the next visi
 
 test('a can replaces whatever was in hand, and stops snowballs until it is put away', () => {
   const s = { mode: 'walk', season: 3, x: 0, z: 0, yaw: 0, pitch: 1, jump: 0, bob: 0, crouch: 0 }
-  const player = { surface: () => 0, snowGround: () => 0, snowBlocked: () => false }
+  const player = { surface: () => 0, snowGround: () => 0, snowTop: () => .15, snowBlocked: () => false }
   const snow = snowPlay(s, player)
   snow.takeInHand('rocket')
   snow.takeInHand('sprayRed')

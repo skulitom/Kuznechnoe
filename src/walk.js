@@ -2340,7 +2340,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       ice(x, z) { const ice = iceAt(x, z); return Number.isFinite(ice) && baseSurface(x, z) <= ice + .01 } },
     // People stand a little beside a stone, too. A thing falls past it.
     soil: (x, z) => supportSurface(x, z, true),
-    snowGround, snowTop,
+    snowGround, snowTop, snowDepth,
     room,
     // Turned a little to one side, it finds a free spot next to another one. `far` is how far ahead.
     dropPoint(turn = 0, far = s.seat ? 1.6 : 1.2) {

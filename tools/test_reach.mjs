@@ -73,11 +73,12 @@ test('a repeated gather reaches toward the next bunch with a closed hand and res
 
 test('origins are a snapshot of one successful pickup, including the surface under a scoop', () => {
   const s = { mode: 'walk', season: 3, x: 0, z: 0, yaw: 0, pitch: .94 }
-  const player = walker({ buildings: [], lakes: [] }, s, true, () => 10)
+  const snowDepth = Object.assign(() => .14, { surface: () => 10.14 })
+  const player = walker({ buildings: [], lakes: [] }, s, true, () => 10, undefined, [], undefined, { snowDepth })
   const play = snowPlay(s, player)
   play.step(0)
   assert.equal(play.use(), 'scoop')
-  close(play.pickupOrigin.y, player.snowGround(0, play.pickupOrigin.z) + radius)
+  close(play.pickupOrigin.y, player.snowTop(0, play.pickupOrigin.z) + radius)
   assert.ok(play.pickupOrigin.z < -1)
   const at = { x: 1, y: 2, z: 3 }
   play.takeInHand('berries', 'reach', at)

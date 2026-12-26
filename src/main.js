@@ -3933,7 +3933,8 @@ async function start() {
       if (readingNotebook() && modal.dataset.top === top) writeNotebook('friend')
     } })
   snowmen = snowmanPlay({ s, player, offBy, reduced, friends: company, slot: mySlot, guest,
-    soft: deepSnow, open: (x, z) => !indoors(x, z) && (!player.waterAt(x, z) || bareIce(x, z)),
+    soft: (x, z) => deepSnow(x, z) && snow.loose(x, z),
+    open: (x, z) => !indoors(x, z) && (!player.waterAt(x, z) || bareIce(x, z)),
     ...homeMessages('snow'), empty: () => putInHand(null), moved: () => friends.moved(), sound: ambience.forage, puff: snow.puff,
     whole: (id, n) => isFind(id) ? s[id] >= n : bag.portions(id) >= n * food(id).portions,
     fits: id => room(id) && !(single(id) && bag.portions(id)),
@@ -4455,7 +4456,7 @@ async function start() {
               velocity: player.velocity(),
               mouseLocked: document.pointerLockElement === canvas,
               wasdLocked: keyboard.wasdLocked,
-              controls: 'WASD or arrows, swim automatically in lakes, Shift run or swim faster, hold C to crouch with WASD or Ctrl with arrows, Space jump, jump facing a nearby roof to pull up, jump and keep moving toward a fence or ledge to climb, E sit down, lie on a bed in the flat or get up, hang from the pull-up bars at the lake beach and press again for each pull-up, any step lets go, use a door or window or pet a nearby cat, in winter left-click or tap nearby snow to scoop and again to throw, F flashlight, G fullscreen, N game sounds, Esc release, M map',
+              controls: 'WASD or arrows, swim automatically in lakes, Shift run or swim faster, hold C to crouch with WASD or Ctrl with arrows, Space jump, jump facing a nearby roof to pull up, jump and keep moving toward a fence or ledge to climb, E sit down, lie on a bed in the flat or get up, hang from the pull-up bars at the lake beach and press again for each pull-up, any step lets go, use a door or window or pet a nearby cat, in winter left-click or tap loose snow in a nearby drift to scoop and again to throw, F flashlight, G fullscreen, N game sounds, Esc release, M map',
             }
           : {}),
         ...(route ? { routeMetres: route.d, playing: route.playing, onFoot: route.foot } : {}),

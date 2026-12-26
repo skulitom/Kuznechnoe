@@ -6,7 +6,8 @@ import { heldItem, pocket } from '../src/pocket.js'
 
 function winterWalk() {
   const s = { mode: 'walk', season: 3, x: 0, z: 0, yaw: 0, pitch: 0 }
-  const player = walker({ buildings: [], lakes: [] }, s, true, () => 10)
+  const snowDepth = Object.assign(() => .1, { surface: () => 10.1 })
+  const player = walker({ buildings: [], lakes: [] }, s, true, () => 10, undefined, [], undefined, { snowDepth })
   const snow = snowPlay(s, player)
   snow.step(0)
   return { s, snow, player }

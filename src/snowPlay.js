@@ -9,6 +9,7 @@ import { fall } from './rooms.js'
 import { leavesAt, swingTime } from './throwPose.js'
 import { pickupTime } from './carryMotion.js'
 import { pawPrints } from './pawPrints.js'
+import { packedDepth } from './snowDepth.js'
 
 export const printLife = 180
 export const maxPrints = 256
@@ -169,24 +170,19 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     localTrail(null)
     for (const track of trails) track(null)
   }
+  // Test the snow at the hand's destination, even when the walker is
+  // standing on a cleared path. A white roof or packed trail has no powder.
+  function loose(x, z) {
+    const top = snowTop(x, z), base = player.snowGround(x, z)
+    if (!(top > base && top >= player.surface(x, z))) return false
+    return player.snowDepth ? player.snowDepth(x, z) > packedDepth : top > base + packedDepth
+  }
   function action(at) {
     if (s.mode !== 'walk' || s.season !== 3 || s.wave || s.binoculars || s.lens || s.rocket || s.sparkler || s.can || s.cracker || s.finds || s.food ||
         s.swimming || player.climbing) return
     if (s.snowball) return 'throw'
-    // Only a successful scoop needs a grip position. Reuse the hit from
-    // the availability check, including its interpolated ground height.
-    if (player.onRoof) {
-      if (s.pitch <= .5) return
-      if (at) {
-        const d = (eyeHeight(s) - radius) / Math.tan(s.pitch)
-        at.x = s.x - d * Math.sin(s.yaw)
-        at.z = s.z - d * Math.cos(s.yaw)
-        at.y = player.surface(s.x, s.z) + radius
-      }
-      return 'scoop'
-    }
-    const spot = !s.jump && !indoors(s.x, s.z) && snowTarget(s)
-    if (!spot) return
+    const spot = !player.onRoof && !s.jump && !indoors(s.x, s.z) && snowTarget(s)
+    if (!spot || !loose(spot.x, spot.z)) return
     if (at) Object.assign(at, spot, { y: snowTop(spot.x, spot.z) + radius })
     return 'scoop'
   }
@@ -200,12 +196,12 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     let previous = y - snowTop(p.x, p.z)
     for (let d = .1; d <= 2.61; d += .1) {
       const a = p.x + dx * d, b = p.z + dz * d, h = y - slope * d
-      if (player.snowBlocked(a, h, b) || indoors(a, b)) return
       const ground = snowTop(a, b)
+      if (player.snowBlocked(a, Math.max(h, ground), b) || indoors(a, b)) return
       if (player.surface(a, b) > Math.max(ground + .18, h)) return
       const gap = h - ground
-      if (gap <= .04) {
-        const r = d - .1 * Math.max(0, -gap) / Math.max(.001, previous - gap)
+      if (gap <= 0) {
+        const r = d + .1 * gap / Math.max(.001, previous - gap)
         return { x: p.x + dx * r, z: p.z + dz * r }
       }
       previous = gap
@@ -398,7 +394,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
   const play = {
     // Snowmen, which get in the way of a snowball.
     men: null,
-    prints, paws, balls, bursts, puff, step, action: () => action(), use, clear, ground: player.snowGround, kick,
+    prints, paws, balls, bursts, puff, step, action: () => action(), use, clear, loose, ground: player.snowGround, kick,
     replacePrints(rows) {
       prints.splice(0, prints.length, ...rows)
       localTrail(null)
