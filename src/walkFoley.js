@@ -2,6 +2,7 @@
 // so a pitch change or a decoder rounding error cannot start the next sound.
 export const stepRows = ['asphalt', 'gravel', 'earth', 'grass', 'litter', 'wet']
 export const floorRows = ['boards', 'tile', 'concrete', 'wood']
+export const trackRows = ['sand', 'stone', 'bog', 'ballast', 'metal', 'carriage']
 export const contacts = 6, stride = .48, contactLength = .41
 export const mealRows = ['crunch', 'fruit', 'munch', 'berries', 'sip']
 export const mouthfuls = 3, mealStride = .80, mealLength = .74
@@ -35,6 +36,7 @@ const produce = new Set(['semerenko', 'aport', 'cucumber', 'carrot', 'onion', 'o
 const slots = {
   steps: [contacts * stepRows.length, stride, contactLength],
   floors: [contacts * floorRows.length, stride, contactLength],
+  tracks: [contacts * trackRows.length, stride, contactLength],
   underfoot: [contacts, stride, contactLength],
   meal: [mouthfuls * mealRows.length, mealStride, mealLength],
   doors: [doorTakes * doorRows.length, doorStride, doorLength],
@@ -118,15 +120,17 @@ export function walkFoley(read, random = Math.random) {
       for (const [name, buffer] of buffers) if (buffer === null) buffers.delete(name)
     },
     contact(surface) {
-      // The same planks and concrete also turn up outside, or under a friend's feet.
-      const floor = floorRows.indexOf(surface)
-      if (floor >= 0) {
-        ask('floors')
-        return pick('floors', surface, floor, contacts)
-      }
       if (surface === 'leaves' && buffers.get('underfoot')) return pick('underfoot', surface, 0, contacts)
       const kind = surface === 'leaves' ? 'litter' : surface
-      return pick('steps', kind, stepRows.indexOf(kind), contacts)
+      const row = stepRows.indexOf(kind)
+      if (row >= 0) return pick('steps', kind, row, contacts)
+      // A footbridge, a train or a friend's step can be the first use of these sounds.
+      const floor = floorRows.indexOf(kind)
+      const file = floor >= 0 ? 'floors' : 'tracks'
+      const slot = floor >= 0 ? floor : trackRows.indexOf(kind)
+      if (slot < 0) return
+      ask(file)
+      return pick(file, kind, slot, contacts)
     },
     meal(kind, food) {
       if (kind === 'crunch' && produce.has(food)) kind = 'fruit'

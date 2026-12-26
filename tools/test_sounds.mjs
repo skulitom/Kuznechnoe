@@ -19,7 +19,7 @@ import { handKinds, handSound, handWatch } from '../src/handAudio.js'
 import { nearbySwimmers, waterKinds, waterSound, waterTakes, waterWatch } from '../src/waterAudio.js'
 import { humLoop, humMap, hums } from '../src/townHums.js'
 import { callKinds, calls, callSites, callSound, callWatch, hearing } from '../src/farCalls.js'
-import { contacts, contactLength, stepRows, floorRows, stride, walkFoley, doorRows, doorStride, waterRows } from '../src/walkFoley.js'
+import { contacts, contactLength, stepRows, floorRows, trackRows, stride, walkFoley, doorRows, doorStride, waterRows } from '../src/walkFoley.js'
 import { gust, soundStage } from '../src/soundStage.js'
 import { bandpass, limitCurve, limited, limitKnee, limitRange, space } from '../src/synth.js'
 
@@ -590,6 +590,29 @@ test('floor contacts load once on entry or on an outdoor plank and vary separate
     assert.equal(step.duration, contactLength)
   }
   assert.deepEqual(requests, ['floors'])
+})
+
+test('all surfaces have recordings and the less common ones wait for a step', async () => {
+  const requests = []
+  const sounds = walkFoley(async name => {
+    requests.push(name)
+    return { name, duration: trackRows.length * contacts * stride }
+  }, () => 0)
+  assert.deepEqual([...stepRows.filter(name => name !== 'wet'), 'leaves', ...floorRows, ...trackRows].sort(),
+    [...surfaces].sort())
+  sounds.prepare({ season: 1 })
+  assert.ok(!sounds.contact('unknown'))
+  assert.deepEqual(requests, ['steps'])
+  assert.ok(!sounds.contact('sand'))
+  await Promise.resolve()
+  for (const [row, name] of trackRows.entries()) {
+    const a = sounds.contact(name), b = sounds.contact(name)
+    assert.equal(a.buffer.name, 'tracks')
+    assert.equal(a.offset, row * contacts * stride)
+    assert.equal(b.offset, (row * contacts + 1) * stride)
+    assert.equal(b.duration, contactLength)
+  }
+  assert.deepEqual(requests, ['steps', 'tracks'])
 })
 
 test('a truncated file leaves synthesis available and retries only on re-entry', async t => {

@@ -13,7 +13,7 @@ import { hums, humLoop, humMap } from '../src/townHums.js'
 import { splashes, stepLevel, stepSound, surfaces, takes, wetStep } from '../src/stepAudio.js'
 import { doorGain, doorKinds, doorSound } from '../src/doorAudio.js'
 import { callKinds, callSound, callWatch } from '../src/farCalls.js'
-import { contacts, contactLength, stepRows, floorRows, stride, stormRain, mouthfuls, mealLength, mealRows, mealStride,
+import { contacts, contactLength, stepRows, floorRows, trackRows, stride, stormRain, mouthfuls, mealLength, mealRows, mealStride,
   doorRows, doorTakes, doorStride, doorLength, waterRows, waterTake, winterRows, winterTake } from '../src/walkFoley.js'
 import { footing } from '../src/footing.js'
 import { gust } from '../src/soundStage.js'
@@ -149,6 +149,7 @@ function clips(file, rows, count, spacing, duration, late, limit = .7) {
 }
 const recorded = clips('steps', stepRows, contacts, stride, contactLength, .035)
 Object.assign(recorded, clips('floors', floorRows, contacts, stride, contactLength, .035))
+Object.assign(recorded, clips('tracks', trackRows, contacts, stride, contactLength, .035))
 const { leaves: fallen } = clips('underfoot', ['leaves'], contacts, stride, contactLength, .06)
 recorded.leaves = [...fallen, ...recorded.litter]
 clips('meal', mealRows, mouthfuls, mealStride, mealLength, .13)
