@@ -54,12 +54,20 @@ export function soundStage(context, output) {
     return sends.get(room)
   }
   function play(buffer, {
-    level, pan = 0, to = pan, rate = 1, delay = 0, dull = 20000, room, echo = 0, offset = 0, duration,
+    level, pan = 0, to = pan, rate = 1, bend = 0, delay = 0, dull = 20000, room, echo = 0, offset = 0, duration,
   }) {
     const source = context.createBufferSource(), gain = context.createGain()
     const start = context.currentTime + delay
     source.buffer = buffer
     source.playbackRate.value = rate
+    // Start a little below the note on a rising call, above on a falling
+    // one. Balance the two halves to keep the mouth and voice in time.
+    if (bend) {
+      const span = (duration ?? buffer.duration) / rate
+      source.detune.setValueAtTime(-bend * .7, start)
+      source.detune.linearRampToValueAtTime(0, start + span * .46)
+      source.detune.linearRampToValueAtTime(bend, start + span * .9)
+    }
     gain.gain.value = level
     let end = source
     if (dull < 14000) {

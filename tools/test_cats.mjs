@@ -16,7 +16,7 @@ import { fishIds, rodId } from '../src/fishPlan.js'
 import { groundSheets } from '../src/surfaces.js'
 import { catModel, strideLength, trotLength, washing } from '../src/catModel.js'
 import { acts, angling, comfort, doze, fright, keen, lie, natures, offered, pastime, sit, springs, stalk, wash, welcome } from '../src/catNature.js'
-import { cries, cryHeard, cryKinds, cryRange, crySound, cryTakes, cryWave, mouthAt } from '../src/catVoice.js'
+import { catCall, catRows, catTake, cries, cryHeard, cryKinds, cryRange, crySound, cryTakes, cryWave, mouthAt, voiceTakes } from '../src/catVoice.js'
 import { readCats } from '../src/sharedCats.js'
 import { bandpass, dice } from '../src/synth.js'
 
@@ -69,6 +69,40 @@ test('every cat has a character of its own', () => {
     for (const v of [bold, chatty, lazy]) assert.ok(v > 0 && v <= 1)
     assert.ok(pitch > .75 && pitch < 1.3)
   }
+})
+
+test('each cat keeps its own voice through every kind of call and purr', () => {
+  const profiles = new Set()
+  for (const { name } of albumCats) {
+    const n = natures[name]
+    profiles.add([n.voice, n.pitch, n.bend].join())
+    for (const [id, kind] of cryKinds.entries()) {
+      const takes = new Set(), deliveries = new Set()
+      for (let i = 0; i < cryTakes; i++) {
+        const call = catCall(n, 10 * i + id)
+        assert.equal(call.voice, n.voice)
+        assert.equal(call.kind, kind)
+        assert.equal(Math.sign(call.bend), Math.sign(n.bend))
+        const { offset } = catTake(kind, call.take, call.voice)
+        takes.add(offset)
+        deliveries.add([offset, call.pitch, call.bend].join())
+      }
+      assert.equal(takes.size, voiceTakes)
+      assert.equal(deliveries.size, cryTakes)
+    }
+  }
+  assert.equal(profiles.size, albumCats.length)
+  // Every recorded slot is reachable, with different sources for cats
+  // that have exactly the same pitch.
+  for (const [kind, [, , count]] of Object.entries(catRows)) {
+    const clips = n => Array.from({ length: voiceTakes }, (_, i) => catTake(kind, i, n.voice).offset)
+    const heard = new Set(Object.values(natures).flatMap(clips))
+    assert.equal(heard.size, count)
+    for (let i = 0; i < count; i++) assert.ok(heard.has(catTake(kind, i).offset))
+    assert.notDeepEqual(clips(natures.Busya), clips(natures.Metel))
+  }
+  assert.ok(mouthAt('trill', .17, 1, 'rolled') > .4)
+  assert.ok(mouthAt('trill', .17, 1, 'airy') < .1)
 })
 
 test('cats lie down where it is warm and dry, and the lazy ones for longest', () => {
@@ -177,7 +211,12 @@ test('a shy cat stays away until somebody crouches or brings something, and warm
   s.yaw = Math.atan2(s.x - cat().x, s.z - cat().z)
   s.pitch = .4
   assert.ok(pets.pet(s, H, 'sosiski'))
-  run(4.7)
+  run(1.6)
+  assert.equal(pets.purring, null, 'no purring over the bite')
+  run(.5)
+  assert.equal(pets.purring.name, 'Sima')
+  run(2.6)
+  assert.equal(pets.purring, null)
   assert.ok(!pets.petting && cat().visiting && cat().distance < 1.3)
 })
 
@@ -193,6 +232,10 @@ test('petting stops a visiting cat where it is, whatever it was doing', () => {
   run(1)
   assert.deepEqual([cat().x, cat().z], [held.x, held.z])
   assert.ok(cat().petting && !cat().walking)
+  assert.equal(pets.purring.name, 'Ryzhik')
+  s.yaw += .5
+  run(.1)
+  assert.equal(pets.purring, null, 'turning away interrupts the purr')
 })
 
 // The town as somebody at (x, z) finds it, with every cat about its own business.
@@ -355,7 +398,7 @@ for (const seed of [1, 2, 3, 4]) test('friends see the same visit and hear the s
       soon = .2
       if (next < 0) next = 1
     }
-    for (const [k, town] of [host, guest].entries()) for (const w of town.words) if (Math.hypot(w.x - g.x, w.z - g.z) < 20 && Math.hypot(w.x - h.x, w.z - h.z) < 40) heard[k].push(w.kind + w.take)
+    for (const [k, town] of [host, guest].entries()) for (const w of town.words) if (Math.hypot(w.x - g.x, w.z - g.z) < 20 && Math.hypot(w.x - h.x, w.z - h.z) < 40) heard[k].push([w.kind, w.take, w.voice, w.pitch, w.bend])
     if (host.visiting) visited++
     if (t > 2) worst = Math.max(worst, far(at(host, h), at(guest, g)))
   }
