@@ -68,6 +68,21 @@ function yardScene(t, still = false) {
 
 const yard = { ...dry, mode: 'walk', yaw: 0, crouch: 0 }, flat = { ...yard, x: 1204.468, z: 81.539 }
 
+test('preparing the kitchen window leaves the neighbour hidden until opening time', t => {
+  const { step, sash, neighbour } = yardScene(t)
+  const body = neighbour.getObjectByProperty('isSkinnedMesh', true)
+  assert.equal(step.prepareWindow(), neighbour)
+  const coat = body.geometry
+  assert.ok(coat.attributes.position.count > 0)
+  assert.equal(neighbour.visible, false)
+  step(flat, 1)
+  assert.equal(sash.rotation.y, 0)
+  assert.equal(neighbour.visible, false)
+  step(flat, .5)
+  assert.ok(sash.rotation.y > 0 && neighbour.visible)
+  assert.equal(body.geometry, coat)
+})
+
 test('broom strokes make a swish and two handfuls of seed go through the open kitchen window', t => {
   const { step, keeper, sash, neighbour } = yardScene(t)
   const flock = flocks({ ground: H, where: () => 'square', water: () => false, random: dice(4123) })

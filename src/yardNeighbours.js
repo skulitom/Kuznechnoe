@@ -99,7 +99,7 @@ function window(scene, still) {
   const person = { ...standing, x: .26, y: 0, z: -.48, yaw: PI }
   const here = { x, y, z }
   let clock = 0, seed = 428, closing = 0, start
-  return (s, dt, birds, outside, notice) => {
+  function step(s, dt, birds, outside, notice) {
     const before = clock
     if (!outside || hypot(s.x - x, s.z - z) > 24) {
       if (!clock && !neighbour.root.visible) return false
@@ -140,13 +140,20 @@ function window(scene, still) {
     right.fore.rotation.set(1.42 - 1.03 * reach, 0, 0)
     return true
   }
+  // Upload the figure without advancing the sash or the feeding clock.
+  function prepare() {
+    neighbour.view.dress(1)
+    return neighbour.root
+  }
+  return Object.assign(step, { prepare })
 }
 
 export function yardNeighbours(scene, H, still) {
   const yard = sweep(scene, H, still), feed = window(scene, still)
-  return (s, dt, ambience, birds, ctx = {}) => {
+  function step(s, dt, ambience, birds, ctx = {}) {
     const outside = s.mode === 'walk' && !s.target && !raining(s.weather) && s.weather !== 'snow' && s.timeOfDay !== 'night'
     const sweeping = yard(s, dt, ambience, outside && s.season !== 3 && ctx.outside !== false, ctx.notice)
     return feed(s, dt, birds, outside, ctx.notice) || sweeping
   }
+  return Object.assign(step, { prepareWindow: feed.prepare })
 }

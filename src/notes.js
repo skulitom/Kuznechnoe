@@ -84,7 +84,8 @@ export function notesView(scene, still) {
   })
   const groups = [...walls.values()]
   let canvas, g, map, meshes, written = 0, language
-  function write() {
+  const inRange = (note, x, z) => hypot(note.x - x, note.z - z) < (note.indoors ? 26 : 55)
+  function write(x, z) {
     if (!canvas) {
       canvas = document.createElement('canvas')
       canvas.width = wide * across
@@ -100,23 +101,39 @@ export function notesView(scene, still) {
     outside.userData.streetObjects = outside.userData.late = true
     meshes = groups.map(list => {
       const mesh = new Mesh(sheet(list, down), list[0].note.indoors ? inside : outside)
+      mesh.visible = inRange(list[0].note, x, z)
       scene.add(mesh)
       return mesh
     })
   }
-  return function update({ x, z, mode }) {
-    let near = false
-    groups.forEach(([{ note }], i) => {
-      const seen = hypot(note.x - x, note.z - z) < (note.indoors ? 26 : 55)
-      near ||= seen
-      if (meshes) meshes[i].visible = seen
-    })
-    if (mode !== 'walk' || !near) return
+  function remaining() {
     if (language !== english) {
       language = english
       written = 0
     }
-    do if (written < pages.length) write()
+    return written < pages.length
+  }
+  function update({ x, z, mode }) {
+    let near = false
+    groups.forEach(([{ note }], i) => {
+      const seen = inRange(note, x, z)
+      near ||= seen
+      if (meshes) meshes[i].visible = seen
+    })
+    if (mode !== 'walk' || !near) return
+    do if (remaining()) write(x, z)
     while (still && written < pages.length)
   }
+  // All the pages share one texture. Write them a page at a time, but
+  // only submit the nearby indoor sheets with the opening room.
+  function* prepare({ x, z, mode }) {
+    const nearby = ([{ note }]) => note.indoors && inRange(note, x, z)
+    if (mode !== 'walk' || !groups.some(nearby)) return []
+    while (remaining()) {
+      write(x, z)
+      if (written < pages.length) yield
+    }
+    return meshes.filter((_, i) => nearby(groups[i]))
+  }
+  return Object.assign(update, { prepare })
 }

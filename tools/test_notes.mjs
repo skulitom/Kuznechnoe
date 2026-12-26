@@ -77,3 +77,47 @@ test('the two games hang different sheets and redraw them in place in either lan
     }
   }
 })
+
+test('opening the landing prepares just its indoor meshes, a page at a time', t => {
+  const before = globalThis.document, path = globalThis.Path2D
+  t.after(() => {
+    globalThis.document = before
+    globalThis.Path2D = path
+    play('explore')
+  })
+  installCanvas()
+  for (const [game, pages] of [['explore', notes], ['tuesday', sketches]]) {
+    play(game)
+    const meshes = [], show = notesView({ add: mesh => meshes.push(mesh) }, true)
+    const here = { ...at('singer'), mode: 'walk' }
+    for (const away of [{ ...here, mode: 'aerial' }, { ...here, x: here.x + 30 }, { ...at('bus'), mode: 'walk' }])
+      assert.deepEqual(show.prepare(away).next(), { done: true, value: [] })
+    const start = show.prepare(here)
+    for (let i = 1; i < pages.length; i++) {
+      assert.equal(start.next().done, false)
+      assert.equal(meshes.length, 0)
+    }
+    const { done, value: ready } = start.next()
+    assert.ok(done)
+    assert.equal(ready.length, game === 'explore' ? 3 : 2)
+    assert.ok(ready.every(mesh => mesh.material.isMeshBasicMaterial))
+    assert.deepEqual(meshes.filter(mesh => mesh.visible), ready)
+    assert.deepEqual(show.prepare(here).next(), { done: true, value: ready })
+    show({ ...here, x: here.x + 30 })
+    assert.ok(ready.every(mesh => !mesh.visible))
+    show(here)
+    assert.deepEqual(meshes.filter(mesh => mesh.visible), ready)
+  }
+})
+
+test('ordinary first draw culls distant notes even when writing the sheet all at once', t => {
+  const before = globalThis.document, path = globalThis.Path2D
+  t.after(() => { globalThis.document = before; globalThis.Path2D = path })
+  installCanvas()
+  const meshes = [], show = notesView({ add: mesh => meshes.push(mesh) }, true)
+  const bus = at('bus')
+  show({ mode: 'walk', x: bus.x + 54, z: bus.z })
+  assert.equal(meshes.filter(mesh => mesh.visible).length, 1)
+  show({ mode: 'walk', x: bus.x + 56, z: bus.z })
+  assert.ok(meshes.every(mesh => !mesh.visible))
+})
