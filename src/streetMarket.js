@@ -123,9 +123,12 @@ function lettering({ scene, surface, Batch }) {
 
 // The grey pavilions have separate display windows, one shallow door
 // recess, and corrugated cladding. The taller centre booth is panelled.
-function shopPavilions({ frame, tops, glass }, sign) {
-  for (const step of thresholds)
-    frame(step.x, step.top, step.z, step.a).box(0, -0.242, 0, step.w, 0.484, step.d, 0x938f88)
+export function shopPavilions({ frame, tops, glass, rod }, sign) {
+  for (const step of thresholds) {
+    const { box } = frame(step.x, step.top, step.z, step.a)
+    box(0, -0.267, 0, step.w, 0.434, step.d, 0x817b73)
+    box(0, -0.025, 0, step.w + 0.012, 0.05, step.d + 0.023, 0xa9a49a)
+  }
   for (const [i, P] of pavilions.entries()) {
     const { w, d, height: h, a } = P
     const [x, z] = P.point(0, d / 2)
@@ -160,27 +163,36 @@ function shopPavilions({ frame, tops, glass }, sign) {
       b(0, 2.903, 0.053, w, 0.265, 0.208, trim)
       b(0, 2.469, 0.106, 1.085, 0.163, 0.233, trim)
     }
-    function pane(u, y, w, h, off = 0.084) {
+    function pane(u, y, w, h, open = false) {
+      const off = 0.084
       const l = u - w / 2,
         r = u + w / 2
-      b(u, y + h / 2, off - 0.047, w + 0.12, h + 0.12, 0.044, 0x413735)
-      glass.face(
-        [p(l, y, off), p(r, y, off), p(r, y + h, off), p(l, y + h, off)],
-        0xacb4b8,
-        [0, 0, 0.75, 0, 0.75, 1, 0, 1],
-      )
+      b(u, y + h / 2, off - 0.047, w + 0.12, h + 0.12, 0.044, open ? 0x241f1b : 0x413735)
+      if (!open)
+        glass.face(
+          [p(l, y, off), p(r, y, off), p(r, y + h, off), p(l, y + h, off)],
+          0xacb4b8,
+          [0, 0, 0.75, 0, 0.75, 1, 0, 1],
+        )
       for (const j of [l, r]) b(j, y + h / 2, off + 0.018, 0.056, h + 0.087, 0.085, frameCol)
       for (const j of [y, y + h]) b(u, j, off + 0.018, w, 0.057, 0.085, frameCol)
     }
-    function shutter(u, top, height, width) {
+    function shutter(u, top, height, width, sill) {
       b(u, top, 0.124, width + 0.104, 0.156, 0.165, 0x463c36)
+      for (const s of [-1, 1]) {
+        const end = u + s * (width / 2 + 0.019)
+        const run = top - 0.078 - sill
+        b(end, sill + run / 2, 0.114, 0.046, run, 0.153, 0x584e4a)
+        b(end + s * 0.02, top, 0.121, 0.041, 0.174, 0.191, 0x756a64)
+      }
       for (let j = 0; j < height; j++)
         b(u, top - 0.093 - j * 0.052, 0.151, width, 0.048, 0.056, j % 3 === 2 ? 0x635958 : 0x706764)
       b(u, top - 0.067 - height * 0.052, 0.152, width, 0.048, 0.066, 0x383436)
     }
     const threshold = wood ? 0.33 : 0.122
-    pane(0, threshold + 0.064, 0.876, 2.256 - threshold)
-    b(0, threshold + 0.418, 0.114, 0.82, 0.735, 0.055, wood ? 0x483936 : 0xb8baba)
+    pane(0, threshold + 0.064, 0.876, 2.256 - threshold, i === 0)
+    b(0, threshold + 0.022, 0.126, 0.918, 0.044, 0.19, 0x807a73)
+    if (i) b(0, threshold + 0.418, 0.114, 0.82, 0.735, 0.055, wood ? 0x483936 : 0xb8baba)
     for (const s of [-1, 1]) {
       const u = s * (wood ? 1.42 : 1.078)
       pane(u, 0.826, 0.884, wood ? 1.57 : 1.39)
@@ -190,7 +202,7 @@ function shopPavilions({ frame, tops, glass }, sign) {
           b(u + (j - 3) * 0.115, 1.6, 0.098, 0.102, 1.49, 0.012, j % 2 ? 0xb5b198 : 0x938d7b)
         if (s === 1) b(u, 0.982, 0.112, 0.282, 0.258, 0.015, 0xcfcebc)
       } else {
-        shutter(u, 2.308, i === 2 ? 12 : 1, 0.966)
+        shutter(u, 2.308, i === 2 ? 12 : 1, 0.966, 0.805)
         if (i === 0)
           sign(p, u, 1.487, 0.132, 0.838, 1.253, s < 0 ? 'ПИРОЖКИ' : 'ВЫПЕЧКА', '#382923', '#ffefbd', 'poster')
         else
@@ -206,26 +218,31 @@ function shopPavilions({ frame, tops, glass }, sign) {
             )
       }
     }
-    if (wood) shutter(0, 2.406, 24, 1.012)
+    if (wood) shutter(0, 2.406, 24, 1.012, threshold)
     else {
       b(0.28, 2.647, 0.095, 0.156, 0.105, 0.171, 0xd6d3c5)
-      b(-0.308, 1.124, 0.189, 0.043, 0.297, 0.054, 0x55565b)
       if (!i) {
-        // Inclined white door leaf against the dark interior.
-        b(0, 1.249, 0.154, 0.842, 2.129, 0.045, 0x241f1b)
+        // Fit the whole leaf to the hinge from the walk plan, including the
+        // pull. The recessed opening behind it has no second door.
         const [ex, ez] = breadDoor.point(0.42, 0)
         const door = frame(ex, 14.565, ez, breadDoor.a)
         const pane = door.local
         glass.face(
-          [pane(-0.793, 1, 0), pane(-0.044, 1, 0), pane(-0.044, 2.21, 0), pane(-0.793, 2.21, 0)],
+          [pane(-0.82, 0.97, 0), pane(-0.02, 0.97, 0), pane(-0.02, 2.24, 0), pane(-0.82, 2.24, 0)],
           0xc4c2b5,
           [0.1, 0.28, 0.48, 0.28, 0.48, 0.9, 0.1, 0.9],
         )
+        for (const s of [-1, 1])
+          rod(pane(-0.42, 2.24, 0.026), pane(-0.42 + s * 0.167, 1.72, 0.022), 0.005, 0x403533)
+        door.box(-0.42, 1.66, 0.022, 0.43, 0.142, 0.02, 0x422c26)
         sign(pane, -0.42, 1.66, 0.037, 0.416, 0.127, 'ОТКРЫТО', '#782c20', '#f3dfae')
         for (const u of [-0.84, 0]) door.box(u, 1.198, 0, 0.066, 2.132, 0.065, frameCol)
         for (const y of [0.191, 0.951, 2.257]) door.box(-0.42, y, 0, 0.87, 0.067, 0.065, frameCol)
-        door.box(-0.42, 0.553, 0, 0.813, 0.69, 0.055, 0xb7b7b1)
-        door.box(-0.756, 1.238, 0.083, 0.043, 0.389, 0.054, 0xa7a8a4)
+        door.box(-0.42, 0.57, 0, 0.813, 0.71, 0.055, 0xb7b7b1)
+        for (const y of [0.368, 2.046]) b(0.439, y, 0.16, 0.048, 0.137, 0.086, 0x85847e)
+        for (const y of [1.068, 1.408]) door.box(-0.792, y, 0.058, 0.103, 0.036, 0.084, 0x757573)
+        door.box(-0.756, 1.238, 0.097, 0.043, 0.389, 0.054, 0xa7a8a4)
+        b(-w / 2 - 0.017, 1.813, -d / 2, 0.029, 1.408, 3.362, 0x575254)
         const side = (u, y, v) => p(-v - w / 2, y, u - d / 2)
         for (const [j, title] of ['КУПИТЕ ЗДЕСЬ', 'ПРИОЗЕРСКИЙ', 'ХЛЕБ', 'ВКУСНЫЕ ПИРОЖКИ'].entries()) {
           sign(
@@ -243,8 +260,10 @@ function shopPavilions({ frame, tops, glass }, sign) {
           )
         }
       } else {
-        b(0.084, 1.477, 0.174, 0.191, 0.313, 0.015, 0xdbdbd9)
-        shutter(0, 2.387, 2, 1)
+        for (const y of [1.003, 1.245]) b(-0.366, y, 0.149, 0.143, 0.035, 0.08, 0x424142)
+        b(-0.308, 1.124, 0.189, 0.043, 0.297, 0.054, 0x55565b)
+        b(0.084, 1.477, 0.09, 0.191, 0.313, 0.015, 0xdbdbd9)
+        shutter(0, 2.387, 2, 1, threshold)
       }
     }
   }
