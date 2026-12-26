@@ -1,19 +1,21 @@
+import { ownKey } from './gameMode.js'
 import { invitation, readConditionsMessage, readFaces, readPosition, readTerm } from './walkParty.js'
 
 // A refresh, or a phone that dropped the tab to save memory, puts you back
 // where you were walking, together with whoever you were walking with. A new
 // visit or a link starts afresh, in the town as you left it.
-const placeKey = 'kuznechnoe.place', groupKey = 'kuznechnoe.group', townKey = 'kuznechnoe.town', homeKey = 'kuznechnoe.town.v1'
+const placeKey = 'place', groupKey = 'group', townKey = 'town', homeKey = 'town.v1'
 
-function keep(key, value, browser) {
+function keep(name, value, browser) {
+  const key = ownKey(name)
   try {
     if (value) browser.sessionStorage.setItem(key, JSON.stringify(value))
     else browser.sessionStorage.removeItem(key)
   } catch { /* Storage may be blocked. */ }
 }
-function read(key, browser, store = 'sessionStorage') {
+function read(name, browser, store = 'sessionStorage') {
   try {
-    return JSON.parse(browser[store].getItem(key)) || null
+    return JSON.parse(browser[store].getItem(ownKey(name))) || null
   } catch { return null }
 }
 function returned(browser) {
@@ -43,7 +45,7 @@ export function townBook(browser = window) {
       if (text === known) return
       known = text
       try {
-        browser.localStorage.setItem(homeKey, text)
+        browser.localStorage.setItem(ownKey(homeKey), text)
       } catch { /* Storage may be blocked or full. */ }
     },
   }

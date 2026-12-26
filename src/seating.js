@@ -72,8 +72,14 @@ export function findSeat(rows, s, surface, blocked, other, nearby = []) {
 export function findBed(rows, s, blocked, other) {
   if (!canRest(s) || s.onIce || s.pitch < -0.68) return
   let nearest, range = 1.5
-  for (const { head, feet, y, yaw, lookYaw, eye, exits } of rows) {
+  for (const { sofa, head, feet, y, yaw, lookYaw, eye, exits } of rows) {
     const dx = feet.x - head.x, dz = feet.z - head.z
+    // On a sofa one only lies down when looking at the pillow, and otherwise sits.
+    const aim = t => {
+      const u = s.x - head.x - t * dx, v = s.z - head.z - t * dz
+      return (u * sin(s.yaw) + v * cos(s.yaw)) / hypot(u, v)
+    }
+    if (sofa && aim(0) < aim(0.6)) continue
     // Closest point along the mattress, and how far away it is.
     const from = ({ x, z }) => {
       const t = max(0, min(1, ((x - head.x) * dx + (z - head.z) * dz) / (dx * dx + dz * dz)))

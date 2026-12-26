@@ -12,6 +12,7 @@ import { isPart, partIds } from './partPlan.js'
 import { isRare, rareIds } from './rarePlan.js'
 import { deckId, isTape, secretTapes } from './tapeList.js'
 import { places } from './places.js'
+import { ownKey } from './gameMode.js'
 import { badges, collected, goals, sealed } from './badges.js'
 import { readEntry, tops } from './summitPlan.js'
 
@@ -100,7 +101,6 @@ export function slotKey(e) {
   if (/^[0-9]$/.test(e.key)) return e.key
 }
 
-const key = 'kuznechnoe.pocket.v1'
 const catIds = albumCats.map((c) => c.name), hidingIds = hiders.map(c => c.name), openIds = catIds.filter(id => !hidingIds.includes(id))
 const secretIds = secrets.map((e) => e.id)
 const berryIds = Object.keys(mouthful)
@@ -130,6 +130,7 @@ function offlineTab() {
 // `counted` hears about each new thing of a kind that is counted: which one, how many there are
 // now and how many it takes.
 export function pocket(notify = () => {}, storage = () => localStorage, tab = offlineTab(), counted = () => {}) {
+  const key = ownKey('pocket.v1')
   let data, saved = true
   try {
     data = JSON.parse(storage().getItem(key) ?? 'null')

@@ -1,5 +1,6 @@
 import { Check, Eraser, PencilLine, Undo2 } from 'lucide'
 import { tr, english } from './language.js'
+import { ownKey } from './gameMode.js'
 import { markerColor } from './partyPlayers.js'
 import { bends, grain, long, sketchBook, tracer } from './sketchPlan.js'
 import { nudge } from './nudge.js'
@@ -7,11 +8,11 @@ import './sketch.css'
 
 // Drawing on the map. Whoever is on the walk sees it at once, each line in the colour of the one who
 // drew it. My own lines are there again on the next visit.
-const file = 'kuznechnoe.sketch.v1'
 const { exp, floor, hypot, max, min, round } = Math
 const dark = '#152d30'
 
 export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends, walker, drew, refresh, browser = window }) {
+  const file = ownKey('sketch.v1')
   const el = id => document.getElementById(id), app = el('app'), root = el('sketch'), c = root.getContext('2d')
   const book = sketchBook(stored()), paths = new WeakMap(), history = []
   let tool = null, unsaved = false

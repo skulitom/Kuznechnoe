@@ -44,6 +44,15 @@ export function eyelids(parent, later = setTimeout, clock = () => performance.no
       woken = clock()
       to(0, .3)
     },
+    // The first thing of a visit that begins in bed.
+    open() {
+      doing = 'night'
+      to(1, 0)
+      after(1, () => {
+        doing = null
+        to(0, 2.4)
+      })
+    },
     // The night: `dark` runs while nothing can be seen.
     night(dark) {
       const closing = level === 1 ? .2 : .9
