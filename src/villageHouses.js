@@ -165,7 +165,10 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
       // Round logs. They cross at the corners, so those of the end walls lie half a log higher.
       for (let y = end ? .2 : .1, k = 0; y < eave - .06; y += .205, k++) {
         if (y < lo + .02 || y > hi - .02) continue
-        const out = .24 + .05 * sin(7 * y + long)
+        // The upper cross logs end under the falling roof. Leave room for
+        // their full radius and the underside of the sheets at both ends.
+        const pitch = h.knee ? (h.knee[1] + .1) / h.knee[0] : h.rise / (h.d / 2)
+        const out = min(.24 + .05 * sin(7 * y + long), end ? (eave - y - .182) / pitch : Infinity)
         rod(f.local(l <= -long / 2 + .01 ? l - out : l, y, 0), f.local(r >= long / 2 - .01 ? r + out : r, y, 0), .112, tone(tint, .86 + .22 * abs(sin(3.7 * k + long + l))))
       }
     }
@@ -271,7 +274,7 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
         const grain = tri.flatMap(([u, y]) => h.walls === 'timber' ? [y / 2.4, turned(u, long)] : [u / 2.35, .18 + .8 * (y - eave) / max(2.4, rise)])
         boards.face(tri.map(([u, y]) => f.local(u, y, .03)), tone(h.gable, 1.75), grain, [0, 1, 2])
       }
-      f.box(0, eave, .06, d + .1, .14, .08, trim)
+      f.box(0, eave, .06, logs ? d - .22 / pitch : d + .1, .14, .08, trim)
       verge(f, hip ? [...slopes.slice(0, -1), [half * hip / rise, eave + rise - hip]] : slopes, over, trim, hip)
       for (const [u, , sill, head, kind] of holes) if (head > eave && kind in sashOf && !knee) f.box(u, head, .1, .2, .1, .1, trim)
       if (!holes.length && rise > 1.5 && !hip) { f.box(0, eave + rise * .38, .05, .72, .72, .05, trim); f.box(0, eave + rise * .38, .075, .54, .54, .05, 0x2f3a3f) }

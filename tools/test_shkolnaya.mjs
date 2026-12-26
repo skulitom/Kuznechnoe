@@ -173,6 +173,14 @@ function checkOutbuildings({ rods, boxes, boards, metal }) {
     return { h, local: p => p.clone().applyMatrix4(inverse) }
   }
   const { h, local } = building(1)
+  // The top cross logs used to appear through the corrugated sheet.
+  const courses = rods.filter(([a, b, r]) => r === .112 && Math.abs(Math.abs(local(a).x) - h.w / 2) < .001 &&
+    Math.abs(local(a).x - local(b).x) < .001 && Math.abs(local(a).z + local(b).z) < .001)
+  assert.ok(courses.length >= 14)
+  for (const [a, b, r] of courses) for (const end of [local(a), local(b)]) {
+    const sheet = h.eave + h.rise * (1 - 2 * Math.abs(end.z) / h.d)
+    assert.ok(end.y + r <= sheet - .069)
+  }
   const posts = rods.filter(([a, b]) => local(a).z > h.d / 2 && local(a).z < h.d / 2 + h.over &&
     Math.abs(local(a).x) < h.w / 2 && b.y > a.y + 1)
   assert.equal(posts.length, 2)
@@ -191,6 +199,8 @@ function checkOutbuildings({ rods, boxes, boards, metal }) {
   assert.equal(logs.length, 45)
   const [u, width] = h.front[0], player = walker(town, {}, true, H)
   assert.ok(!player.start(...h.point(u, h.d / 2 + .45), 0).error)
+  for (const side of [u - width / 2, u + width / 2]) for (const out of [.45, 1.2, 2.2])
+    assert.ok(onShkolnayaFloor(...h.point(side, h.d / 2 + out)))
   for (const [a, b, r] of logs) for (const { x, z } of [local(a), local(b)]) {
     assert.ok(x > -h.w / 2 + r && x < u - width / 2 - r)
     assert.ok(z > h.d / 2 && z < h.d / 2 + h.over)

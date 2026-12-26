@@ -135,6 +135,7 @@ import { wildlifeScene } from './wildlifeScene.js'
 import { betweenHouses } from './flowerHeads.js'
 import { underRoof } from './birdPlan.js'
 import { onBackyard } from './backyardPlan.js'
+import { onShkolnayaFloor } from './shkolnayaPlan.js'
 import { plantAtlas } from './plantAtlas.js'
 import { stationFloor } from './stationPlan.js'
 import { crossingFloor } from './levelCrossing.js'
@@ -561,7 +562,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // The road index doesn't include shortcuts laid by the neighbourhoods.
   // Keep later drifts of woodland plants off those treads as well.
   const openWood = (x, z, r, rock) => !trodden.blocked(x, z, null, r + .35) && !walks.onTread(x, z, r + .12) &&
-    !onBackyard(x, z, r) && trackMargin(x, z) > r + .3 && !railLines.blocked(x, z, null, r + 2) && !streams.inside(x, z, r + .1) &&
+    !onBackyard(x, z, r) && !onShkolnayaFloor(x, z, r) && trackMargin(x, z) > r + .3 && !railLines.blocked(x, z, null, r + 2) && !streams.inside(x, z, r + .1) &&
     !lakeAt(x, z) && !exposed(x, z, rock) && Math.abs(soil(x, z) - H(x, z)) < .3 && !brush(x, z) && camps.every(([a, b]) => Math.hypot(a - x, b - z) > 6) && offPads(x, z, r) &&
     houses(x - 12, z, x + 12, z) && houses(x, z - 12, x, z + 12)
   const onStones = boulderPlants(strewn, H, (x, z) => rockFloor(x, z, H(x, z)), 16, (x, z, r) => openWood(x, z, r, false)), shoreGreen = shoreGrowth(growth.shore, rockFloor)

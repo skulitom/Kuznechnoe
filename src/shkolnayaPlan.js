@@ -232,11 +232,14 @@ export const beltTrees = []
 }
 
 // ----- Ground that stays clear -----
+// Short walk from the dirt yard to the step of the hut by the bus stop.
+const hut = houses.find(h => h.id === 1)
+const hutEntry = site(...hut.point(hut.front[0][0], hut.d / 2 + 1.15), 1.42, 2.3, hut.a)
 const onTrack = strips([...tracks, ...yards].map(({ points, width }) => ({ points, reach: width / 2 - .15 })))
 const here = (x, z) => z > 2615 && (x > 110 && x < 345 || x > -850 && x < -745)
 const onFloor = bySquares((x, z, margin) =>
   houses.some(h => h.contains(x, z, .25 + margin)) || shell.parts.some(p => p.contains(x, z, .1 + margin)) ||
-  onTrack(x, z, margin) ||
+  hutEntry.contains(x, z, margin) || onTrack(x, z, margin) ||
   [platform, shelter, footing].some(p => hypot(x - p.x, z - p.z) < max(p.w, p.d) / 2 + .2 + margin) ||
   beds.some(([a, b, , w]) => abs(x - a) < w / 2 + margin && abs(z - b) < .75 + margin))
 export const onShkolnayaFloor = (x, z, margin = 0) => here(x, z) && onFloor(x, z, margin)
