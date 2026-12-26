@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
+import { ascentGround } from '../src/ascentGround.js'
 import { roadLampSites } from '../src/lampPosts.js'
+import { bankWalks, utilityPoles } from '../src/novostroyekAscent.js'
+import { trunkRadius } from '../src/woodFloorPlan.js'
 import { linePaint, novostroyekRoad, novostroyekVerges, shoulderTone } from '../src/novostroyekRoad.js'
 import {
   brokenLines, coatWidth, crossingAt, crossingSigns, freshTar, mouths, poles, poleSpot, prioritySigns, road, roadsideShop, route, sandLots, shoreStart, shoulders, solidLines, stopSign, streetName,
@@ -33,6 +36,22 @@ const others = town.roads.filter(([line, , , name]) => name !== streetName && li
 const lane = (x, z) => Math.min(...others.map(([line, width]) => distance(x, z, line) - width / 2))
 const walls = town.buildings.filter(([, ring]) => ring.some(([x, z]) => street(x, z) < 60)).map(([, ring]) => ring)
 const { trees, bushes } = townGrowth(town), blocks = townBlocks(town)
+
+test('a walker on either edge of the Forty Steps shortcuts clears the pines and poles', () => {
+  const plants = { trees: [], grass: [], shrubs: [] }, skip = () => {}
+  ascentGround({
+    H, plants, strip: skip, apron: { face: skip }, rod: skip, cable: skip,
+    frame: () => ({ local: V, box: skip }),
+  })
+  const pines = plants.trees.filter(([, , , kind]) => kind === -4)
+  assert.equal(pines.length, 6)
+  for (const [line, width] of bankWalks) {
+    for (const [x, z, h] of pines)
+      assert.ok(distance(x, z, line) > width / 2 + trunkRadius(h), [x, z, width])
+    for (const [x, z] of utilityPoles)
+      assert.ok(distance(x, z, line) > width / 2 + .133 + .19, [x, z, width])
+  }
+})
 
 test('the drawn line follows the mapped street', () => {
   assert.ok(total > 1500 && total < 1540, total)

@@ -58,8 +58,8 @@ export const paths = [
 const turn = forty.point(-.03, 3.24)
 const sidePaths = [
   [paths[1][2], forty.point(-.51, 2.38), turn, [1215.61, 8.01], [1213.78, 6.4], [1209, 5.2]],
-  [turn, forty.point(.28, 4.35), forty.point(1.43, 4.83), forty.point(3.75, 5.91),
-    forty.point(5.06, 5.95), [1212.9, 14.7], [1203.4, 32.2], [1196.9, 40.8]],
+  [turn, forty.point(.28, 4.35), forty.point(1.43, 4.83), forty.point(3.75, 6.25),
+    forty.point(5.06, 6.27), [1212.9, 14.7], [1203.4, 32.2], [1196.9, 40.8]],
 ]
 
 // The approach and worn tracks are shared by the detailed map and the ground.
