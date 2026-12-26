@@ -91,10 +91,14 @@ test('a connected station advances one stack per registered walker, leaving an u
   const panel = () => collectionPanel(b, bag, () => '', 0, s)
   bag.buyFood('alenka')
   assert.ok(!expressAvailable(s, bag))
+  assert.ok(bag.takeToken() && bag.installChip())
   s.neural = true
   assert.ok(!expressAvailable(s, bag))
-  const normal = panel()
+  assert.ok(bag.registerKit())
   s.overnight.gear = true
+  s.feederOn = false
+  const normal = panel()
+  s.feederOn = true
   assert.ok(expressAvailable(s, bag))
   assert.notEqual(panel(), normal)
   assert.ok(bag.deposit('alenka', binKey(b)) && bag.expedite())

@@ -37,6 +37,12 @@ export const things = [...plain, ...crackerIds, ...canIds, ...findIds]
 // bur is dry, or the seconds a sparkler still burns.
 const most = id => isFood(id) ? food(id).portions : id === 'clocks' ? puffs : id === 'burs' ? 1 : id === 'sparklers' ? sparkLife : 0
 
+// A handoff gives its recipient the whole automatic catch window. If they
+// cannot take it, the gift becomes an ordinary pickup at their feet.
+export const handoffGrace = 2
+export const canPickUp = (item, slot) => item.to === undefined || item.to === slot ||
+  (item.age ?? 0) >= (item.time ?? 0) + handoffGrace
+
 // The words after "pick up".
 const names = {
   rockets: ['ракету', 'rocket'], sparklers: ['бенгальский огонь', 'sparkler'], lens: ['бинокль', 'binoculars'], snowball: ['снежок', 'snowball'],

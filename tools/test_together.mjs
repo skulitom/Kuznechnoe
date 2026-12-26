@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
+import { nearbyThing } from '../src/fireworks.js'
+import { handoffGrace } from '../src/tossPlan.js'
 import { invitation, inviteText, poseActions, position, readPosition, walkParty } from '../src/walkParty.js'
 import { longestCut } from '../src/powerCut.js'
 import { wavePose, waveDuration } from '../src/wave.js'
@@ -1636,6 +1638,67 @@ test('a thrown thing flies for everybody and goes to whoever picks it up first',
   assert.equal(host.drops.size, 399)
 })
 
+test('a handoff reserves exactly one item for its intended walker, even against the host', t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const peer = new EventEmitter(), got = []
+  peer.open = true
+  peer.destroy = () => peer.emit('close')
+  let ticket
+  const host = walkParty({
+    makePeer: () => peer, changed: (_, key) => { ticket = key }, sample: () => base,
+    receive() {}, onPickup: item => got.push(item),
+  })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  const join = () => {
+    const c = connection()
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(ticket).key)
+    c.emit('data', JSON.stringify(base))
+    return c
+  }
+  const sender = join(), recipient = join(), other = join()
+  const offer = slot => nearbyThing(host.drops, { mode: 'walk', x: 0, z: 0, jump: 0, yaw: 0 }, { surface: () => 0 }, slot)
+  sender.emit('data', 'toss ' + JSON.stringify({ ...thrown, to: 2 }))
+  const gift = host.drops.get(1)
+  other.emit('data', 'take 1')
+  gift.age = gift.time
+  host.pickUp(1)
+  sender.emit('data', 'take 1')
+  assert.equal(offer(0), undefined)
+  assert.equal(offer(2), 1)
+  assert.equal(got.length, 0)
+  // Another object within reach remains available.
+  host.dropRocket({ x: 0, y: 0, z: -1.5 })
+  assert.equal(offer(3), 2)
+  other.emit('data', 'take 2')
+  recipient.emit('data', 'take 1')
+  sender.emit('data', 'take 1')
+  assert.deepEqual(sender.out.filter(m => m.startsWith('taken ')), ['taken 2 3', 'taken 1 2'])
+
+  // A full bag leaves the gift on the ground until the catch window closes.
+  host.toss({ ...thrown, to: 1 })
+  const missed = host.drops.get(3)
+  missed.age = missed.time + handoffGrace - .001
+  recipient.emit('data', 'take 3')
+  assert.equal(host.drops.get(3), missed)
+  missed.age = missed.time + handoffGrace
+  assert.equal(offer(2), 3)
+  recipient.emit('data', 'take 3')
+  assert.equal(other.out.at(-1), 'taken 3 2')
+
+  sender.emit('data', 'toss ' + JSON.stringify({ ...thrown, to: 0 }))
+  other.emit('data', 'take 4')
+  host.pickUp(4)
+  assert.equal(got.length, 1)
+  host.toss({ ...thrown, to: 3 })
+  other.emit('data', 'bye')
+  host.pickUp(5)
+  assert.equal(got.length, 2)
+  assert.equal(host.drops.size, 0)
+})
+
 test('the host makes the tea for everybody, and guests only ask', t => {
   t.mock.timers.enable({ apis: ['setInterval'] })
   const peer = new EventEmitter(), asked = []
@@ -1815,15 +1878,18 @@ test('a guest sees their own throw at once and gets it back if it was refused', 
   c.emit('open')
   c.emit('data', 'welcome 2')
   c.emit('data', JSON.stringify(base))
-  assert.ok(guest.toss(thrown))
+  let credits = 0
+  assert.ok(guest.toss(thrown, () => credits++))
+  assert.equal(credits, 0)
   assert.equal(c.out.at(-1), 'toss ' + JSON.stringify(thrown))
   const [[id, mine]] = guest.drops
   assert.ok(id < 0)
   mine.age = .4
   c.emit('data', 'item 5 ' + JSON.stringify({ ...thrown, by: 2 }))
+  assert.equal(credits, 1)
   assert.deepEqual([...guest.drops.keys()], [5])
   assert.equal(guest.drops.get(5), mine, 'the flight goes on')
-  assert.ok(guest.toss({ ...thrown, s: 78 }))
+  assert.ok(guest.toss({ ...thrown, s: 78 }, () => credits++))
   // Another player's comes in between.
   c.emit('data', 'item 6 ' + JSON.stringify({ ...thrown, by: 1 }))
   assert.equal(guest.drops.size, 3)
@@ -1832,6 +1898,7 @@ test('a guest sees their own throw at once and gets it back if it was refused', 
   assert.equal(returned[0].s, 78)
   c.emit('data', 'back')
   assert.equal(returned.length, 1)
+  assert.equal(credits, 1)
   c.emit('data', 'item 7 ' + JSON.stringify({ ...thrown, k: 'tank' }))
   assert.equal(guest.drops.size, 2)
   assert.ok(!guest.toss({ ...thrown, r: 99 }))

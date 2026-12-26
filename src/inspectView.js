@@ -1,0 +1,79 @@
+// Angles are in radians. Pan is measured in fractions of the window, so a
+// resize won't lose the spot on the label the player was looking at.
+export function inspectionView() {
+  const state = {}
+  const clamp = (x, limit) => limit ? Math.max(-limit, Math.min(x, limit)) : 0
+  function reset() {
+    Object.assign(state, { yaw: 0, pitch: 0, zoom: 1, panX: 0, panY: 0 })
+  }
+  reset()
+  function turn(x, y) {
+    state.yaw = (state.yaw + x) % (2 * Math.PI)
+    state.pitch = (state.pitch + y) % (2 * Math.PI)
+  }
+  function zoom(factor, x = 0, y = 0, dx = 0, dy = 0) {
+    const scale = Math.max(1, Math.min(6, state.zoom * factor))
+    const ratio = scale / state.zoom, limit = (scale - 1) / 2
+    state.panX = clamp(x + (state.panX - x) * ratio + dx, limit)
+    state.panY = clamp(y + (state.panY - y) * ratio + dy, limit)
+    state.zoom = scale
+  }
+  function key(k) {
+    const step = Math.PI / 12
+    switch (k) {
+      case 'arrowleft': turn(-step, 0); break
+      case 'arrowright': turn(step, 0); break
+      case 'arrowup': turn(0, -step); break
+      case 'arrowdown': turn(0, step); break
+      case '+': case '=': zoom(1.25); break
+      case '-': case '_': zoom(1 / 1.25); break
+      case 'home': case '0': reset(); break
+      default: return false
+    }
+    return true
+  }
+  return { state, turn, zoom, key }
+}
+
+export function inspectGestures(surface, view, redraw) {
+  const points = new Map()
+  surface.oncontextmenu = e => e.preventDefault()
+  surface.onpointerdown = e => {
+    if (![0, 2].includes(e.button) || points.size >= 2) return
+    surface.setPointerCapture(e.pointerId)
+    points.set(e.pointerId, e)
+    surface.style.cursor = 'grabbing'
+  }
+  surface.onlostpointercapture = surface.onpointercancel = surface.onpointerup = e => {
+    points.delete(e.pointerId)
+    if (!points.size) surface.style.cursor = ''
+  }
+  surface.onpointermove = e => {
+    const last = points.get(e.pointerId)
+    if (!last) return
+    const { width, height, left, top } = surface.getBoundingClientRect()
+    const x = e.clientX - last.clientX, y = e.clientY - last.clientY
+    if (points.size === 2) {
+      const other = [...points.values()].find(p => p !== last)
+      const gap = p => Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY)
+      view.zoom(gap(e) / Math.max(1, gap(last)),
+        ((last.clientX + other.clientX) / 2 - left) / width - .5,
+        ((last.clientY + other.clientY) / 2 - top) / height - .5, x / (2 * width), y / (2 * height))
+    } else if (e.buttons & 2 || e.shiftKey) view.zoom(1, 0, 0, x / width, y / height)
+    else {
+      const scale = Math.PI / Math.min(width, height)
+      view.turn(x * scale, y * scale)
+    }
+    points.set(e.pointerId, e)
+    redraw()
+  }
+  surface.onwheel = e => {
+    e.preventDefault()
+    const rect = surface.getBoundingClientRect()
+    const delta = e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 120 : 1)
+    view.zoom(Math.exp(-Math.max(-400, Math.min(400, delta)) / 510),
+      (e.clientX - rect.left) / rect.width - .5, (e.clientY - rect.top) / rect.height - .5)
+    redraw()
+  }
+  surface.ondblclick = () => { view.key('home'); redraw() }
+}

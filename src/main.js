@@ -46,6 +46,8 @@ import { WalkKeys } from './walkKeys.js'
 import { walkKeyboard } from './walkKeyboard.js'
 import { wristGlance } from './wristGlance.js'
 import './wristGlance.css'
+import { canInspect, itemInspector } from './inspectHeld.js'
+import './inspectHeld.css'
 import { shown, tune, tuning, tuningSheet } from './tuning.js'
 import { fishPlay } from './fishing.js'
 import { cyclePlay } from './cycling.js'
@@ -381,7 +383,7 @@ const calledIt = (kind, id) => kind === 'places' ? labelOf(places.find(p => p.id
   : kind === 'poster' ? tr(...posterOf(id).title) + ' ' + tr(album[id][0], id)
   : kind === 'hills' ? tr('Холм выше 60 м', 'A hill above 60 m') : kind === 'rings' ? tr('Старое кострище', 'An old campfire')
   : kind === 'paint' ? tr(...cans.find(c => c.id === id).name) : titleOf(id)
-let phone, showRailMap, chooseTape, pc, showComputer, showNotebook
+let inspector, phone, showRailMap, chooseTape, pc, showComputer, showNotebook
 // Which of the two sets answers, 'study' or 'lounge'.
 const nearSet = () => !player.onRoof && nearTV(s)
 const canUseComputer = () => nearComputer(s) && !player.onRoof
@@ -498,7 +500,7 @@ const keyboard = walkKeyboard({ s, modal, canvas, keys, tuning, hint })
 const { standStill } = keyboard
 const wrist = wristGlance(el('app'), s, bag)
 
-const belt = makeBelt({ root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, uses: deckUses, openBag: () => phone.open('inventory') })
+const belt = makeBelt({ root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, uses: handUses, openBag: () => phone.open('inventory') })
 // Words are for keys, and for what somebody would be stuck without. The rest is a sign.
 function tell(text, ms = 3300) {
   clearTimeout(toastTimer)
@@ -1332,6 +1334,7 @@ const stepsIn = () => [
   menuOpen(),
   modal.open,
   phone.deep,
+  phone.isOpen() && inspector?.active,
 ].filter(Boolean).length
 // Step back once: out of a card, back from the map, off the route.
 function stepBack() {
@@ -1475,12 +1478,11 @@ function nightPasses(turn, automatic, resumedDay) {
       if (modal.open) modal.close()
       letGo()
       putInHand(null)
-      bag.nextDay(s.overnight)
+      bag.nextDay()
       s.pack = bag.pack
-      if (!s.overnight.gear) {
-        delete s.helmet
-        delete s.packedHelmet
-      }
+      if (!s.neural) delete s.helmet
+      delete s.packedHelmet
+      for (const { id } of cans) spray?.bring(id)
       s.worn.length = 0
       remedy.clear()
       if (s.flashlight) toggleFlashlight()
@@ -1537,7 +1539,7 @@ function tapeFailed(at) {
 }
 const walkEye = () => player.surface(s.x, s.z) + eyeHeight(s)
 function pickupTarget() {
-  return friends && (tosses?.aimed() ?? nearbyThing(friends.drops, s, player) ?? tosses?.top())
+  return friends && (tosses?.aimed() ?? nearbyThing(friends.drops, s, player, friends.slot) ?? tosses?.top())
 }
 function putInHand(item, pickup, origin) {
   if (item && s.seat?.cycle) cycling.park()
@@ -1764,12 +1766,23 @@ function putDeck() {
 const playMusic = () => tapes(music?.toggle())
 // Its keys, for the bar with the things you carry. On a computer they are only named there, so in
 // the bag there is nothing but the one that works from there.
+function examine() {
+  if (!canThrow() || route || turningDay || underMe() || menuOpen()) return
+  if (canInspect(s)) inspector.open()
+  else if (!heldItem(s)) belt.show()
+}
+function handUses() {
+  const uses = deckUses()
+  if (canInspect(s) && finePointer() && !padded)
+    uses.unshift({ key: 'R', shape: Scan, name: tr('Осмотреть', 'Inspect'), run: examine })
+  return uses
+}
 function deckUses() {
   if (!music?.mine()) return []
   const held = s.food === deckId, touch = !finePointer(), pad = lastHand() === 'pad', { on } = s.deck
   return [
     (held || on || touch) && { key: pad ? held ? 'RT' : '▸' : 'P', shape: on ? Square : Play, name: on ? tr('Остановить', 'Stop') : tr('Включить', 'Play'), run: playMusic },
-    held !== touch && music.choices().length > 0 && { key: pad ? '◂ ▸' : 'R', shape: CassetteTape, name: tr('Кассета', 'Cassette'), run: () => tapes(music.change(1)) },
+    held !== touch && music.choices().length > 0 && { key: pad ? '◂ ▸' : 'K', shape: CassetteTape, name: tr('Кассета', 'Cassette'), run: () => tapes(music.change(1)) },
     held !== touch && { key: pad ? 'LT' : 'Z', shape: ArrowDownToLine, name: tr('Поставить', 'Put down'), run: putDeck },
   ].filter(Boolean)
 }
@@ -1825,6 +1838,7 @@ function rodTip(stage) {
   else if (stage === 'caught') hint('catch', press + tr(' — в рюкзак', ' to keep it'), 3600, 2)
 }
 function syncThrow() {
+  el('inspectHeld').toggleAttribute('hidden', !canInspect(s) || underMe() || finePointer())
   const button = el('throw'), force = tosses?.charging ? .06 + .94 * tosses.force : 0, cast = fishing?.line.stage === 'swing' && .06 + .94 * fishing.line.force
   button.toggleAttribute('hidden', s.mode !== 'walk' || underMe() || !!s.tapes || !tosses?.inHand())
   const verb = s.food === deckId ? tr('Поставить', 'Put down') : tr('Бросить', 'Throw')
@@ -2126,7 +2140,7 @@ function collectionAvailable() {
 
 function openCollection(bin) {
   const source = binKey(bin)
-  dialog(collectionPanel(bin, bag, icon, tosses.empties(), s), 'collection')
+  dialog(collectionPanel(bin, bag, icon, tosses.empties(), s, !!crew || !!friends.others.length), 'collection')
   const panel = modal.querySelector('.collectionPanel')
   modal.setAttribute('aria-label', tr('Пункт сбора', 'Collection point'))
   panel.onclick = e => {
@@ -2138,17 +2152,19 @@ function openCollection(bin) {
       modal.close()
       return tosses.tidy()
     }
-    const id = button.dataset.sendStack, recall = !id && !bag.parcel?.ready
+    const { limit, gear } = s.overnight
+    const id = button.dataset.sendStack
+    const parcel = bag.parcels.find(p => p.id === button.dataset.reclaim)
     const fail = words => { panel.querySelector('[role=status]').textContent = words }
     if (id) {
-      if (!bag.deposit(id, source)) return fail(tr('Отправление не принято. Припасы остались в сумке.',
+      if (!bag.deposit(id, source, limit, gear)) return fail(tr('Отправление не принято. Припасы остались в сумке.',
         'Dispatch failed. The supplies are still in your bag.'))
-      if (s.food === id || s.finds === id) putInHand(null)
+      if ((s.food || heldItem(s)) === id) putInHand(null)
     } else if (button.hasAttribute('data-reclaim')) {
-      if (!bag.parcel || !fits(s, bag, bag.parcel.id) || !bag.collect(source))
+      if (!parcel || !fits(s, bag, parcel.id) || !bag.collect(source, parcel.id, gear))
         return fail(tr('Проверь место в сумке. Отправление осталось в баке.', 'Check your bag space. The bin still has your parcel.'))
     } else return
-    const early = id && expressAvailable(s, bag) && bag.expedite()
+    const early = id && expressAvailable(s, bag) && bag.expedite(s.overnight.gear)
     modal.close()
     ambience.forage('clunk', bin)
     friends.moved(true)
@@ -2156,7 +2172,7 @@ function openCollection(bin) {
     tell(early ? tr('Уже доставлено. В любом другом баке. Петля благодарит за пунктуальность.',
       'Already delivered. Try any other bin. The loop appreciates your punctuality.')
       : id ? tr('Квитанция выдана. После полуночи — в любой другой бак.', 'Receipt issued. Try any other bin after midnight.')
-      : recall ? tr('Отправка отменена. Вчерашний день уведомят.', 'Dispatch cancelled. Yesterday will be notified.')
+      : !parcel.ready ? tr('Отправка отменена. Вчерашний день уведомят.', 'Dispatch cancelled. Yesterday will be notified.')
       : tr('Выдано. Во всех остальных баках одновременно закончилось.', 'Collected. Every other bin just ran out.'))
   }
 }
@@ -2536,13 +2552,15 @@ function syncDoor() {
     const name = help.act === 'give' ? tr('Подать руку · ', 'Give a hand to ') + friends.nameOf(help.friend.slot) : help.act === 'take' ? tr('Взяться за руку', 'Take the hand') : tr('Убрать руку', 'Take your hand back')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
   } else if (pal || find) {
-    const name = find && (isRare(find.id) || isTape(find.id) || find.id === dialId || strandKind(find.id)) ? tr('Взять ', 'Take the ') + tr(...food(find.id).ask) : find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider'), [mapperId]: tr('Взять прибор', 'Take the device') }[find.id]
+    const verb = find && (isRare(find.id) || isTape(find.id) || find.id === dialId || strandKind(find.id)) ? tr('Взять ', 'Take the ') + tr(...food(find.id).ask) : find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider'), [mapperId]: tr('Взять прибор', 'Take the device') }[find.id]
       : pal.act === 'found' ? tr('Нашёл!', 'Found you!') : pal.act === 'five' ? tr('Дать пять', 'High five') : pal.act === 'clink' ? tr('Чокнуться', 'Clink') : pal.act === 'bur' ? tr('Снять репей', 'Pick off a bur') : pal.act === 'leaf' ? tr('Приложить подорожник · ', 'Plantain leaf for ') + friends.nameOf(pal.friend.slot)
         : pal.act === 'pour' ? tr('Налить чаю', 'Pour some tea') : tr('Отдать ', 'Give ') + tr(...askFor(pal.k))
+    const name = find && story() && friends.others.length ? verb + tr(' · каждому', ' · one each') : verb
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId || find?.id === dialId || strandKind(find?.id) ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
   } else if (is('token')) {
-    const name = tr('Взять шахтёрский жетон', 'Take the mine token')
+    const name = friends.others.length ? tr('Взять свой жетон', 'Take your token · one each')
+      : tr('Взять шахтёрский жетон', 'Take the mine token')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
   } else if (is('sketch')) {
     const name = tr('Прочитать записку', 'Read note')
@@ -2553,13 +2571,14 @@ function syncDoor() {
   } else if (is('shift') || is('parcel')) {
     const shift = is('shift')
     const name = !shift ? tr('Пункт сбора', 'Collection point')
-      : crew ? tr('Отметить снаряжение бригады', 'Register crew gear') : tr('Отметить снаряжение', 'Register gear')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(shift ? Backpack : Trash2, 17) + name
+      : tr('Подключить баки', 'Activate bins')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Trash2, 17) + name
   } else if (bin) {
     const count = tosses.empties(), name = count > 1 ? tr('Выбросить пустое · ', 'Bin the empties · ') + count : tr('Выбросить', 'Put in the bin')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Trash2, 17) + name
   } else if (plant || burs) {
-    const name = burs ? tr('Снять репьи · ', 'Pull off burs · ') + burs : plant.kind === 'part' ? tr('Взять ', 'Take the ') + tr(...food(plant.food).ask) : plant.food ? tr('Сорвать ', 'Pick a ') + tr(...food(plant.food).ask) : {
+    const name = burs ? tr('Снять репьи · ', 'Pull off burs · ') + burs : plant.kind === 'part' ? tr('Взять ', 'Take the ') + tr(...food(plant.food).ask) +
+      (story() && friends.others.length ? tr(' · каждому', ' · one each') : '') : plant.food ? tr('Сорвать ', 'Pick a ') + tr(...food(plant.food).ask) : {
       strawberry: tr('Сорвать землянику', 'Pick a strawberry'), blueberry: tr('Собрать чернику', 'Pick blueberries'), lingonberry: tr('Собрать бруснику', 'Pick lingonberries'),
       raspberry: tr('Сорвать малину', 'Pick a raspberry'), dandelion: tr('Сорвать одуванчик', 'Pick a dandelion'), plantain: tr('Сорвать подорожник', 'Pick a plantain leaf'),
       burdock: tr('Оторвать репьи', 'Pull off burs'), branch: tr('Поднять палку', 'Pick up a stick'),
@@ -3153,7 +3172,17 @@ function navigate(groundStep) {
     dialog(html, kind)
     if (kind === 'phone') teacher.did('phone')
   }
-  phone = makePhone({ modal, bag, s, icon, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
+  inspector = itemInspector({ s, bag, modal, icon, dialog, freeCursor, mapPicture: () => mapper?.picture() })
+  // Right-click belongs to the inventory even over an empty cell, the
+  // portrait or a popup. Leave ordinary browser actions alone elsewhere.
+  modal.addEventListener('contextmenu', e => {
+    if (phone?.page === 'inventory' || inspector.active) e.preventDefault()
+  })
+  const inspectButton = el('inspectHeld')
+  inspectButton.innerHTML = icon(Scan, 23)
+  inspectButton.setAttribute('aria-label', tr('Осмотреть', 'Inspect'))
+  inspectButton.onclick = examine
+  phone = makePhone({ modal, bag, s, icon, inspectItem: inspector.open, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
     listen: ambience.speak, hearing: () => ambience.supported && ambience.enabled && tuning.volume > 0,
     gearChanged() {
       s.pack = bag.pack
@@ -3506,6 +3535,10 @@ function navigate(groundStep) {
       return
     }
     if (e.altKey || e.metaKey) return
+    if (inspector.active) {
+      if (!e.ctrlKey) inspector.key(e, k)
+      return
+    }
     // Q is the phone. I goes straight to the inventory on it.
     if ((k === 'q' || k === 'i') && !e.ctrlKey && (!modal.open || phone.isOpen()) && e.target.tagName !== 'INPUT') {
       e.preventDefault()
@@ -3568,13 +3601,19 @@ function navigate(groundStep) {
       toggleItem(id)
       return
     }
-    if (s.mode === 'walk' && !e.ctrlKey && e.target.tagName !== 'INPUT' && ['x', 'z', 'r', 'y'].includes(k)) {
+    if (s.mode === 'walk' && !e.ctrlKey && !e.isComposing && !e.target.isContentEditable &&
+      !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && ['x', 'z', 'k', 'r', 'y'].includes(k)) {
+      if (k === 'r') {
+        e.preventDefault()
+        if (!e.repeat) examine()
+        return
+      }
       if (e.repeat) return
-      if (k === 'r' && s.can) changeNozzle()
+      if (k === 'k' && s.can) changeNozzle()
       else if (k === 'z') putDown()
-      else if (k === 'r' && s.tapes) putDeck()
-      else if (k === 'r' && (s.food === deckId || isTape(s.food))) leafTapes(1)
-      else rocketAction({ r: 'launch', x: 'hold', y: 'sparkler' }[k])
+      else if (k === 'k' && s.tapes) putDeck()
+      else if (k === 'k' && (s.food === deckId || isTape(s.food))) leafTapes(1)
+      else rocketAction({ k: 'launch', x: 'hold', y: 'sparkler' }[k])
       return
     }
     if (k === 'p' && !e.ctrlKey && s.mode === 'walk' && e.target.tagName !== 'INPUT') {
@@ -3727,6 +3766,7 @@ function navigate(groundStep) {
   }
   function press(b) {
     if (lids.dozing) return lids.wake()
+    if (inspector.active && ['menu', 'b', 'y'].includes(b)) return inspector.close()
     const box = modal.open ? modal : menuOpen() && el(menus[menuOpen()])
     if (b === 'menu') {
       if (modal.open) return modal.close()
@@ -3871,7 +3911,8 @@ function pageHistory() {
     open: () => opening ? opening.depth() : stepsIn(),
     close() {
       if (opening) return opening.back()
-      if (modal.open) phone.back() || modal.close()
+      if (inspector?.active) inspector.close()
+      else if (modal.open) phone.back() || modal.close()
       else if (menuOpen()) closeMenus()
       else stepBack()
     },
@@ -4219,9 +4260,15 @@ async function start() {
   }) : null
   finds = world && lostPlay({ s, player, bag, ground: world.terrain, hidden: [...rareSpots(tuesday), ...tapeSpots] })
   tosses = tossPlay({ s, player, bag, rooms, fits: room, self: () => friends.slot, take: id => friends.pickUp(id), hold: putInHand, stop: () => meals.release(),
-    drops: () => friends.drops, send: thing => friends.toss(thing), remove: id => friends.clear(id), hosting: () => friends.schedulesBlasts,
+    drops: () => friends.drops, send: (thing, confirmed) => friends.toss(thing, confirmed), remove: id => friends.clear(id), hosting: () => friends.schedulesBlasts,
     bases: () => [...heavy?.boxes() ?? [], ...fort?.boxes() ?? [], ...music ? [['deck', music.box()]] : []],
     crack: petards.hurl, prick: wild.toss, impact: reactions.landing,
+    recycled(earned, at) {
+      if (!earned) return tell(tr('Касса не отвечает. Попробуй ещё раз.', 'Cashier offline. Try again.'))
+      ambience.forage('coins', at)
+      tell(tr('Утиль принят. ', 'Waste accepted. ') + '+' + earned + ' ₽ · ' + tr('Баланс ', 'Balance ') + bag.roubles + ' ₽')
+      dirty = true
+    },
     lob(speed) {
       if (snow.use(speed) !== 'throw') return false
       friends.throwSnowball(snow.aimed)
@@ -4256,10 +4303,10 @@ async function start() {
     s.workshopKnown = knowsWorkshop(bits)
     s.overnight = overnight(bits)
     if (!before) return
-    if (!before.gear && s.overnight.gear) tell(crew
-      ? tr('Бригада на смене. Снаряжение не подлежит ночному сбору.', 'Crew clocked in. Gear exempt from night collection.')
-      : tr('Смена началась. Снаряжение не подлежит ночному сбору.', 'Clocked in. Gear exempt from night collection.'), 5200)
-    if (before.limit < s.overnight.limit) tell(tr('Полночь пошла на уступки. Мест в тайнике · ', 'Midnight made concessions. Overnight slots · ') + s.overnight.limit, 5500)
+    if (!before.gear && s.overnight.gear && s.neural) tell(tr('Смена началась. Баки принимают посылки на завтра. За пустую тару платят.',
+      'Clocked in. Bins now accept parcels for tomorrow. Empties earn roubles.'), 6000)
+    else if (before.limit < s.overnight.limit && s.neural && s.overnight.gear)
+      tell(tr('Бак стал больше внутри. Мест для посылок · ', 'The bin grew on the inside. Parcel slots · ') + bag.binCapacity(s.overnight.limit, true), 5500)
     if (phone?.page === 'inventory') phone.refresh()
   }
   if (journal) progress(questBits(s, bag))
@@ -4515,7 +4562,7 @@ async function start() {
     connected = on
     linked = registered
     if (!on) return
-    const early = expressAvailable(s, bag) && bag.expedite()
+    const early = expressAvailable(s, bag) && bag.expedite(s.overnight.gear)
     if (modal.open && modal.classList.contains('collection')) {
       const bin = tosses.opening()
       if (bin && collectionAvailable()) openCollection(bin)
@@ -4529,6 +4576,7 @@ async function start() {
       tell(feederReading(s, bag), 5200)
   }
   const update = (dt, time, now) => {
+    if (inspector?.active) inspector.sync()
     if (friends.waiting) {
       if (wrist.active) dirty = wrist.clear()
       friends.update(dt, now)
@@ -4549,10 +4597,10 @@ async function start() {
     if (s.watch && !turningDay) {
       if (!warnedTonight && s.watch.late) {
         const { limit, gear } = s.overnight
-        const locked = bag.protectedItems(limit, gear).length
-        if (bag.atRisk(gear).length > locked) tell(locked < limit
-          ? tr('Скоро полночь. В инвентаре остался свободный замок.', 'Midnight is due. There’s a spare lock in Inventory.')
-          : tr('Скоро полночь. Припасы без замка отойдут вечности.', 'Midnight is due. Unlocked supplies will be donated to eternity.'), 6000)
+        const loose = bag.atRisk()
+        if (loose.length) tell(loose.some(id => bag.canDeposit(id, limit, gear))
+          ? tr('Скоро полночь. Бак ещё принимает посылки на завтра.', 'Midnight is due. The bin is still taking parcels for tomorrow.')
+          : tr('Скоро полночь. Содержимое сумки отойдёт вечности.', 'Midnight is due. Your bag’s contents will be donated to eternity.'), 6000)
       }
       warnedTonight = s.watch.late
     }
@@ -4649,7 +4697,7 @@ async function start() {
   const restScene = behindDialog()
   const loop = gameLoop({
     s, friends, update, draw,
-    skipDraw: stamp => restScene(stamp, s.mode, modal.open && !finePointer()) || world?.frames?.busy(s.mode) || picture.uncover(s),
+    skipDraw: stamp => restScene(stamp, s.mode, modal.open && (!finePointer() || inspector?.active || phone?.page === 'inventory')) || world?.frames?.busy(s.mode) || picture.uncover(s),
   })
   window.advanceTime = ms => {
     world?.whole()
@@ -4697,7 +4745,7 @@ async function start() {
         tv: world?.tv.on ? ['study', 'lounge'].filter(set => world.tv[set].on).join(' ') + ' on' : nearSet() ? 'nearby' : null,
         computer: { state: pc?.state ?? 'off', using: usingComputer(), nearby: canUseComputer(), programs: pc?.programs ?? [], game: pc?.playing?.status },
         outing: outing.status(),
-        phone: { page: phone.page, ...bag.state(), binoculars: !!s.binoculars,
+        phone: { page: phone.page, ...bag.state(), parcel: bag.parcel, parcels: bag.parcels, roubles: bag.roubles, binoculars: !!s.binoculars,
           held: heldItem(s) ?? null, shortcuts: (list => Array.from(slotKeys, key => list.find(i => i.key === key)?.slot))(pockets(s, bag)),
           nearbySecret: world?.ship.action(s, walkEye) ? 'granite' : null },
         rockShip: world?.ship.status(),
@@ -4713,7 +4761,7 @@ async function start() {
         ...(!powered(s) && { power: 'out' }),
         ...(s.watch && { feeder: { ...feederState(s), expressUsed: bag.expressUsed } }),
         timeOfDay: s.timeOfDay,
-        ...(s.watch && { watch: { day: s.watch.day, time: s.watch.time, left: s.watch.left, ...s.overnight, kept: bag.protectedItems(s.overnight.limit, s.overnight.gear) } }),
+        ...(s.watch && { watch: { day: s.watch.day, time: s.watch.time, left: s.watch.left, ...s.overnight, kept: bag.parcels.map(p => p.id) } }),
         event: s.event,
         place: views.selected?.name,
         axes: 'Metres from 61.123 N, 29.86 E. +x east, +z south. Heading clockwise from north.',

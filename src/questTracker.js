@@ -8,8 +8,8 @@ import { hookId, wireId } from './strandTools.js'
 
 // The bit numbers travel with the walk. Append new finds at the end.
 // They record things seen or done, not who is holding an object right now.
-// Bit 1 has always entitled the crew to carry gear. New greetings have
-// their own bit so earlier saves keep exactly the allowance they earned.
+// The old registration bit now activates the crew's bins. Each walker's
+// equipment travels with their own chip.
 const issued = 1, tea = 2, map = 4, hook = 8, mark = 16
 const dial = 32, hour = 64, weather = 128, season = 256
 const wire = 512, power = 1024, latch = 2048, room = 4096
@@ -110,11 +110,23 @@ const nearby = {
 const sharedOrder = [power, latch, room, hour, weather, season, inside, fitted, tea, mark, span, survey, hook, wire, dial, met, map, issued, feeder]
 const roadOrder = [dial, inside, hour, weather, season, power, latch, room, hook, wire, fitted, span, survey, mark, met, map, tea, 0]
 
+// A crew learns where somebody found a tool. Claiming it, dropping it
+// or deciding to take it home is per player.
+const sources = [
+  [map, mapperId, ['Старый телевизор', 'Old TV']],
+  [hook, hookId, ['Синее кольцо во дворе', 'Blue ring in the yard']],
+  [dial, dialId, ['Телефон в дежурке', 'Duty room telephone']],
+  [wire, wireId, ['За гаражами подстанции', 'Behind the substation garages']],
+]
+export function personalFinds(bits, bag) {
+  if (!bag.neural) return []
+  return sources.filter(([flag, id]) => (bits & flag) && !bag.noted.devices.has(id)).map(([, id, at]) => ({ id, at: tr(...at) }))
+}
+
 function canStore(s, bag) {
-  if (!s?.watch?.late || !s.overnight?.limit) return false
+  if (!s?.watch?.late || !s.overnight?.gear || !bag?.neural) return false
   const { limit, gear } = s.overnight
-  const locked = bag.protectedItems(limit, gear).length
-  return locked < limit && locked < bag.atRisk(gear).length
+  return bag.atRisk().some(id => bag.canDeposit(id, limit, gear))
 }
 
 // The short line is for the walker. The second, in Inventory, can say
@@ -196,13 +208,15 @@ export function dayPlan(bits, s, bag) {
           'The season control has one socket left. It takes a transformer.'],
     ][n]
     add(next, !ready && n === 2 && current(clues.ice) ? clues.ice : last,
-      ready && current(next) ? ['Деталь в сумке. Установи её в свой прибор. Общий тайник уже открыт.',
-        'The part fits your device. Your crew already unlocked this storage slot.']
-      : ready ? ['Подходящая деталь уже в сумке. Вставь её в прибор, чтобы сохранить ещё одни припасы.',
-        'The part is in your bag. Fit it to the device to protect another stack.'] : clue,
+      !ready ? clue : !current(issued)
+        ? ['Деталь в сумке. Вставь её в свободное гнездо.', 'The part is in your bag. Fit it to the empty socket.']
+      : current(next) ? ['Деталь в сумке. Установи её в свой прибор. Бригада уже добавила место в баке.',
+        'The part fits your device. Your crew already added this bin slot.']
+      : ['Деталь в сумке. Вставь её в прибор, чтобы в баке стало на одно место больше.',
+        'The part is in your bag. Fit it to the device to add a slot to the bins.'],
       ready ? [['Вставить конденсатор', 'Fit the capacitor'], ['Вставить плату', 'Fit the circuit board'], ['Вставить трансформатор', 'Fit the transformer']][n] : notes[next])
   }
-  if (!s?.feederOn && (!current(feeder) || bag?.parcel?.ready === false && !bag.expressUsed) &&
+  if (!s?.feederOn && (!current(feeder) || bag?.parcels.some(p => !p.ready) && !bag.expressUsed) &&
     (s ? station && (on || s.surveyOn) : bits & (power | survey))) {
     const after = current(survey) && !on ? survey : power
     if (station) {
@@ -263,27 +277,28 @@ export function dayPlan(bits, s, bag) {
     if (area === 'flat' || area === 'bins') order.unshift(issued)
     else order.push(issued)
     add(issued, 0,
-      ['Чип нашёл считыватель на старом телевизоре напротив дома. Отметься, чтобы сберечь снаряжение.',
-        'The chip detected a reader on the old TV across from home. Clock in to keep your gear.'])
+      ['Чип нашёл считыватель на старом телевизоре напротив дома. Отметься, чтобы узнать, что он включает.',
+        'The chip detected a reader on the old TV across from home. Clock in to see what it switches on.'])
   }
-  if (current(issued) && bag?.neural && !bag.delivered && !bag.parcel) {
+  const store = canStore(s, bag)
+  if (current(issued) && bag?.neural && !bag.delivered && !bag.parcel && !store) {
     if (area === 'bins') order.unshift('dispatch')
     else order.push('dispatch')
     add('dispatch', bag.issued ? issued : 0, ['После отметки бригады доступны баки. Оставь еду или радиодеталь в баке у телевизора. Утром проверь другой бак.',
       'Clocking in linked the crew to the bins. Leave food or a loose radio part in the bin beside the TV. Try a different bin in the morning.'],
       ['Проверить ночной сбор', 'Try the night collection'])
   }
-  if (bag?.parcel?.ready) {
+  if (bag?.parcels.some(p => p.ready)) {
     order.unshift('parcel')
     add('parcel', 0, ['Загляни в любой другой бак. Отправитель и получатель совпадают. Даты — нет.',
       'Look into any other bin. The sender and recipient match. The dates don’t.'],
       ['Забрать отправление', 'Collect your parcel'])
   }
-  if (canStore(s, bag)) {
+  if (store) {
     order.unshift('store')
-    add('store', 0, ['В полночь проводится опись. Всё без замка спишут. Замки внизу страницы.',
-      'Midnight audit. Unlocked supplies go missing. The locks are at the bottom of this page.'],
-      ['Сберечь припасы', 'Protect supplies'])
+    add('store', issued, ['Полночь проверяет сумки. Сдай припасы в бак, а утром забери из другого.',
+      'Midnight inspects bags. Deposit supplies in a bin and collect them from a different one tomorrow.'],
+      ['Сдать припасы в бак', 'Leave supplies in a bin'])
   }
   return [...new Set(order)].filter(id => leads.has(id)).slice(0, 2).map(id => leads.get(id))
 }
@@ -298,7 +313,7 @@ export function questRows(bits, s, bag) {
 
 export function dayContext(s, bag) {
   return [neighbourhood(s), canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
-    bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.parcel?.ready, bag.kerchief?.met, bag.kerchief?.tea, bag.kerchief?.mark, bag.kerchief?.inside, !!bag.portions(hookId), bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
+    bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.kerchief?.met, bag.kerchief?.tea, bag.kerchief?.mark, bag.kerchief?.inside, !!bag.portions(hookId), bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),
     bag.noted.devices.has(dialId), !!bag.portions(wireId), !!(bag.portions(mapperId) || bag.portions(hookId) || bag.portions(wireId) || bag.portions(dialId))].join()
 }

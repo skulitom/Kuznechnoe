@@ -56,7 +56,7 @@ def put_down(p, item):
         p.click(f'[data-equipped={item}]')
         p.click(f'[data-inspect={item}]')
     else:
-        p.click(f'.slot[data-item={item}]')
+        p.click(f'.slot[data-item={item}]', button='right')
     p.click(f'[data-put={item}]')
     p.click('#dismiss')
 

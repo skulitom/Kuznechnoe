@@ -875,7 +875,7 @@ def music_walk():
         same(host, guest, tape=0, by=0)
         shot(guest, 'music-carried')
         # Another cassette: look through them, choose, and it is put in before the friend's eyes.
-        host.keyboard.press('r')
+        host.keyboard.press('k')
         until(host, "s.music.stage==='look'&&s.music.choosing===1")
         host.keyboard.press('ArrowRight')
         until(host, "s.music.choosing===2")

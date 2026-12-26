@@ -786,7 +786,8 @@ def inventory(mobile=False):
         use('#belt [data-bag]')
     else:
         key('i')
-    use('.slot[data-item=rockets]')
+    slot = p.locator('.slot[data-item=rockets]')
+    slot.tap() if mobile else slot.click(button='right')
     use('[data-put=rockets]')
     step(200)
     [thing] = state()['toss']['lying']

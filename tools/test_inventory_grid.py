@@ -34,7 +34,9 @@ def grid(p, touch=False):
         p.set_viewport_size({'width': 390, 'height': 730})
     p.wait_for_selector('.slots')
     portrait = p.locator('canvas.equipmentPortrait')
-    if not touch and portrait.count():
+    if not touch and p.evaluate('Boolean(window.Worker && window.OffscreenCanvas)'):
+        # The paper portrait remains visible until the worker delivers a frame.
+        portrait.wait_for()
         portrait.focus()
         p.keyboard.press('Home')
         p.keyboard.press('ArrowRight')
@@ -51,6 +53,8 @@ def grid(p, touch=False):
     assert p.locator('.slots > .slot[data-key]').count() <= 10
     for name in ['rockets', 'alenka', 'sparklers']:
         p.click(item(name))
+        if p.locator('.itemMenu').is_visible():
+            p.keyboard.press('Escape')
         assert p.evaluate("""() => ['.inventoryBag','.inventoryMirror','.phoneList'].every(k => {
           const e = document.querySelector(k)
           return e.scrollTop === 0 && e.scrollLeft === 0 && e.scrollHeight <= e.clientHeight + 1

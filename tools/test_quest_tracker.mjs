@@ -225,21 +225,26 @@ test('home, roadside and yard give local leads from the same discoveries', t => 
   assert.doesNotMatch(todo(memory, home).join(' '), /other side/)
 })
 
-test('a local fitting or a free overnight slot becomes actionable at the right time', t => {
+test('a local fitting and an active bin both need a real supply in hand', t => {
   const bag = registered(t)
   bag.takeDial(0)
   const bits = questBits({}, bag)
-  const s = { x: 462, z: -107, watch: { late: false }, overnight: { limit: 1, gear: false } }
+  const s = { x: 462, z: -107, watch: { late: false }, overnight: { limit: 0, gear: true } }
   const leads = () => questRows(bits, s, bag).filter(r => !r.done).map(r => r.text)
   assert.match(leads()[0], /clock/)
   bag.buyFood(sockets[0])
   assert.match(leads()[0], /Fit the capacitor/)
   s.watch.late = true
-  assert.match(leads()[0], /Protect/)
-  bag.mark(sockets[0], 1, false)
-  assert.doesNotMatch(leads().join(' '), /Protect/)
+  assert.match(leads()[0], /in a bin/)
+  assert.ok(bag.deposit(sockets[0], 'a'))
+  bag.buyFood('alenka')
+  assert.doesNotMatch(leads().join(' '), /in a bin|Fit the capacitor/)
+  s.overnight.limit = 1
+  assert.match(leads()[0], /in a bin/)
+  assert.ok(bag.collect('a', sockets[0]))
   bag.fitDial(sockets[0])
-  assert.doesNotMatch(leads().join(' '), /Protect|Fit the capacitor/)
+  assert.ok(bag.deposit('alenka', 'a'))
+  assert.doesNotMatch(leads().join(' '), /in a bin|Fit the capacitor/)
 })
 
 test('a companion’s discovery cannot claim another player’s personal shortcut', t => {
@@ -263,10 +268,10 @@ test('a companion’s discovery cannot claim another player’s personal shortcu
   assert.doesNotMatch(personal(), /other side/)
   assert.match(personal(), /night collection/)
   bag.buyFood('alenka')
-  assert.ok(bag.deposit('alenka', 'a'))
+  assert.ok(bag.deposit('alenka', 'a', 3, true))
   bag.nextDay({ gear: true, limit: 3 })
   assert.match(questRows(questMask, { x: 1190, z: 115 }, bag).find(row => !row.done).text, /parcel/)
-  assert.ok(bag.collect('b'))
+  assert.ok(bag.collect('b', 'alenka', true))
   assert.deepEqual(questRows(questMask, { x: 1190, z: 115 }, bag), [])
 })
 

@@ -153,7 +153,7 @@ test('gear can change places without taking a second slot, or taking anything aw
   assert.equal(s.packedHelmet, undefined)
 })
 
-test('stowed clothes and shoes persist like equipped ones, and cannot be worn while climbing or before pickup', t => {
+test('clothing must be found before wearing, stays put while climbing and resets if stowed', t => {
   const { bag, load, s } = visit(t)
   s.mode = 'walk'
   for (const [place, id] of [['coat', 'coat'], ['feet', 'studs'], ['back', 'backpack'], ['head', 'helmet']]) assert.equal(changeWear(s, bag, place, id), false)
@@ -163,12 +163,14 @@ test('stowed clothes and shoes persist like equipped ones, and cannot be worn wh
   assert.equal(changeWear(s, bag, 'coat', null), false)
   s.climb = false
   for (const place of ['feet', 'coat', 'back']) assert.ok(changeWear(s, bag, place, null))
-  bag.nextDay({ gear: true, limit: 0 })
-  const tomorrow = load()
-  assert.deepEqual(kinds(s, tomorrow).map(i => i.id), ['backpack', 'coat', 'studs'])
-  for (const [place, id] of [['coat', 'coat'], ['feet', 'studs'], ['back', 'backpack']]) assert.ok(changeWear(s, tomorrow, place, id))
-  assert.deepEqual(kinds(s, tomorrow), [])
-  tomorrow.nextDay({ gear: false, limit: 0 })
+  const now = load()
+  assert.deepEqual(kinds(s, now).map(i => i.id), ['backpack', 'coat', 'studs'])
+  for (const [place, id] of [['coat', 'coat'], ['feet', 'studs'], ['back', 'backpack']]) assert.ok(changeWear(s, now, place, id))
+  assert.deepEqual(kinds(s, now), [])
+  assert.ok(now.takeToken() && now.installChip() && now.registerKit())
+  for (const place of ['feet', 'coat', 'back']) assert.ok(changeWear(s, now, place, null))
+  now.nextDay({ gear: true, limit: 0 })
+  assert.deepEqual(kinds(s, load()), [])
   assert.equal(load().hasPack, false)
   assert.equal(load().hasLayer('coat'), false)
   assert.equal(load().hasPair('studs'), false)

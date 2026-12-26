@@ -33,6 +33,13 @@ export function mapperPlay({ s, data, bag, friends = () => [], company = friends
   }
   return {
     step,
+    picture() {
+      // The device can be inspected straight from its strap before it
+      // has ever been visible to the world camera.
+      const fresh = screen.draw(s, friends())
+      if (fresh) model.sync({ canvas: screen.canvas, fresh }, 0)
+      return screen.canvas
+    },
     // Whoever has just picked one up sees the way there drawn again, from the first step.
     found() {
       bag.note('devices', mapperId)

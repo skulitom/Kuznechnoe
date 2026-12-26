@@ -267,6 +267,8 @@ export function mapperModel({ asleep = false } = {}) {
   }
   return group
 }
+export const mapperPicture = () => picture?.image
+
 // The small screen takes its picture from here as soon as there is one. True if there is anything to redraw.
 let shone = -1
 export function syncMappers({ canvas, fresh }, time) {

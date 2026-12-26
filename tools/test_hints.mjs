@@ -36,6 +36,23 @@ test('phones never hear about keys', () => {
       assert(!/(press|\u043d\u0430\u0436\u043c\u0438\u0442\u0435) [A-Z\u0415]\b|left.click|\u041b\u041a\u041c/i.test(note || ''), place.id)
 })
 
+test('both walks distinguish inspection from rocket, paint and cassette actions', t => {
+  const sheet = (tale, touch) => controlSheet({ icon: () => '', mode: 'walk', tale, touch })
+  for (const tale of [true, false]) {
+    assert.match(sheet(tale, false), /<kbd>R<\/kbd><\/dt><dd>осмотреть предмет/)
+    assert.match(sheet(tale, false), /<kbd>K<\/kbd><\/dt><dd>[^<]*ракету[^<]*кассету/)
+    assert.match(sheet(tale, true), /Осмотреть<\/dt><dd>[^<]*два пальца/)
+  }
+  toggleLanguage()
+  t.after(toggleLanguage)
+  for (const tale of [true, false]) {
+    assert.match(sheet(tale, false), /<kbd>R<\/kbd><\/dt><dd>inspect what you’re holding/)
+    assert.match(sheet(tale, false), /<kbd>K<\/kbd><\/dt><dd>[^<]*rocket[^<]*spray width[^<]*cassette/)
+    assert.match(sheet(tale, true), /Inspect<\/dt><dd>[^<]*two fingers/)
+    assert.doesNotMatch(sheet(tale, true), /<kbd>/)
+  }
+})
+
 test('Controls opens with just the current view expanded, other topics within reach', () => {
   for (const touch of [true, false]) {
     for (const [mode, name] of [['aerial', 'Вид сверху'], ['walk', 'Прогулка'], ['map', 'Карта']]) {

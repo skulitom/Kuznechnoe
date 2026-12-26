@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { play } from '../src/gameMode.js'
 import { pockets } from '../src/items.js'
 import { pocket } from '../src/pocket.js'
-import { inventoryGrid } from '../src/inventoryGrid.js'
+import { inventoryGrid, menuPosition, inspectionTarget } from '../src/inventoryGrid.js'
 import { gearCells } from '../src/pocketMirror.js'
 import { changeWear, space } from '../src/lostPlan.js'
 
@@ -78,4 +78,31 @@ test('a bag with more lightweight items than squares still renders each item exa
   const grid = inventoryGrid(extra, 20, { position: () => 18 })
   assert.equal(new Set(grid).size, 24)
   assert.ok(extra.every(item => grid.includes(item)))
+})
+
+test('inspection follows the pointed cell, worn equipment or a single row in a stack', () => {
+  const entries = [
+    { slot: 'mushrooms', id: 'ryzhik', held: true, items: [{ id: 'bely' }, { id: 'ryzhik', held: true }] },
+    { slot: 'alenka', id: 'alenka', count: 1 },
+    { slot: 'rockets', id: 'rockets', count: 0 },
+    { slot: 'sparklers', id: 'sparklers', count: 0, held: true },
+  ]
+  assert.equal(inspectionTarget(entries, 'mushrooms'), 'ryzhik')
+  assert.equal(inspectionTarget(entries, 'mushrooms', null, 'bely'), 'bely')
+  assert.equal(inspectionTarget(entries, 'mushrooms', null, 'missing'), undefined)
+  assert.equal(inspectionTarget(entries, 'mushrooms', { item: 'alenka' }), 'alenka')
+  assert.equal(inspectionTarget(entries, 'mushrooms', { equipped: 'watch' }), 'watch')
+  assert.equal(inspectionTarget(entries, 'rockets'), undefined)
+  assert.equal(inspectionTarget(entries, 'sparklers'), 'sparklers')
+  assert.equal(inspectionTarget([], 'alenka'), undefined)
+})
+
+test('actions open on the roomier side of the cell and fit against the screen edges', () => {
+  const card = { width: 320, height: 260 }
+  const left = { left: 15, right: 50, top: 4, bottom: 34 }
+  const right = { left: 699, right: 750, top: 452, bottom: 495 }
+  assert.deepEqual(menuPosition(800, 500, card, left), { left: 58, top: 8 })
+  assert.deepEqual(menuPosition(800, 500, card, right), { left: 371, top: 232 })
+  assert.deepEqual(menuPosition(336, 276, card, left), { left: 8, top: 8 })
+  assert.deepEqual(menuPosition(800, 500, card, null), { left: 240, top: 120 })
 })

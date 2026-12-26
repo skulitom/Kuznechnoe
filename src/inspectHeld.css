@@ -1,0 +1,156 @@
+#inspectHeld {
+  position: absolute;
+  right: calc(var(--gutter) + 79px);
+  bottom: 196px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  touch-action: manipulation;
+}
+#inspectHeld[hidden] { display: none }
+@media (width <= 370px) {
+  #inspectHeld { right: calc(var(--gutter) + 142px) }
+}
+@media (height <= 520px) and (orientation: landscape) {
+  #inspectHeld {
+    right: calc(var(--gutter) + 9px);
+    bottom: 110px;
+  }
+}
+
+dialog.glass.inspection {
+  color: #effcfa;
+  width: min(1060px, 94vw);
+  height: min(860px, 92dvh);
+  max-height: 96dvh;
+  padding: 0;
+  margin: auto;
+  border: 1px solid #d0fff239;
+  border-radius: 26px;
+  background: radial-gradient(ellipse at 50% 46%, #35575a 0%, #19373d 56%, #10272d 95%);
+  box-shadow: 0 18px 75px #0007;
+  overflow: hidden;
+  user-select: none;
+  overscroll-behavior: none;
+  backdrop-filter: none;
+}
+dialog.inspection::backdrop {
+  background: #051416b8;
+  backdrop-filter: none;
+}
+.inspection > #dismiss, .phone:has(.inspection[open]) .equipmentPortrait {
+  display: none;
+}
+[data-inspection] {
+  display: flex;
+  position: absolute;
+  inset: 0;
+  flex-direction: column;
+  justify-content: space-between;
+  --mint: #87e4d5;
+}
+.inspectTop, .inspectDock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  gap: 12px;
+}
+.inspectTop > div, .inspectDock > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.inspectTop > div > svg {
+  color: var(--mint);
+  flex-shrink: 0;
+}
+.inspectTop h2 {
+  font-size: clamp(17px, 2.8vw, 23px);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.inspectStage {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, black 3%, black 97%, transparent);
+  touch-action: none;
+}
+.inspectStage canvas, .inspectPaper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.inspectStage canvas {
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  outline: none;
+}
+.inspectPaper:not([hidden]) {
+  display: grid;
+  place-items: center;
+}
+.inspectPaper > svg {
+  width: 48%;
+  height: 52%;
+  opacity: .38;
+  filter: drop-shadow(0 10px 6px #03191f77);
+}
+.paperOnly .inspectPaper > svg { opacity: 1 }
+.inspectDock > span {
+  font-size: 14px;
+  font-weight: 480;
+  text-wrap: balance;
+  color: #c1d9da;
+}
+.inspectDock > div {
+  background: #05171c80;
+  border: 1px solid #d0fff226;
+  border-radius: 28px;
+  gap: 2px;
+  padding: 4px;
+}
+.inspectDock output {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  width: 60px;
+  font-size: 15px;
+  font-weight: 640;
+}
+.inspection [data-inspection] button {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 50%;
+  border: 0;
+  background: #e0f6fc10;
+  color: inherit;
+  touch-action: manipulation;
+}
+.inspection [data-inspection] [data-reset-view] {
+  margin-left: 8px;
+  background: #285357;
+  color: var(--mint);
+}
+.inspection [data-inspection] button:disabled { opacity: .42 }
+@media (hover: hover) {
+  .inspection [data-inspection] button:enabled:hover { background: #ffffff30 }
+}
+@media (width < 625px) {
+  .inspectTop, .inspectDock { padding: 10px 14px }
+  .inspectDock { flex-direction: column; gap: 10px }
+  .inspectDock > span { font-size: 12px; text-align: center }
+}
+@media (height < 475px) {
+  dialog.glass.inspection { height: 96dvh }
+  .inspectTop, .inspectDock { padding: 5px 10px }
+  .inspectDock { flex-direction: row; justify-content: center }
+  .inspectDock > span { display: none }
+}

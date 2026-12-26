@@ -961,7 +961,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
             `<button data-size="${n}" aria-pressed="${gate.waiting === n}">${n}</button>`).join('')}</div>` : ''
         content = `${size}<div class="partyCount" role="status">${gathered()}</div>
           <div class="partyRoster">${roster()}</div>
-          <small>${tr('Начнём, как только все соберутся и подтвердят готовность.', 'The story starts when everyone is here and ready.')}</small>
+          <small>${tr('Начнём, когда все будут готовы. Улики общие, а ключевые вещи каждый берёт для себя.', 'The story starts when everyone is here and ready. Clues are shared. Each player can pick up their own set of key items.')}</small>
           ${action('readyWalk', Check, yes ? tr('Подождите', 'Undo ready') : tr('Можно начинать', 'I’m ready'), yes ? 'quiet' : 'accent')}
           ${invite ? '<input id="inviteLink" aria-label="' + copy + '" readonly>' : ''}
           <div class="pairActions">${invite ? action('copyInvite', Copy, copy, 'quiet') : ''}${end}</div>`

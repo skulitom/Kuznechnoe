@@ -1,6 +1,7 @@
-import { ArrowUpRight, Check, CupSoda, House, LockKeyhole, LockKeyholeOpen, Map as MapFold, MapPin, Sunrise } from 'lucide'
+import { ArrowUpRight, Check, CupSoda, House, UsersRound, Map as MapFold, MapPin, MoonStar, Sunrise } from 'lucide'
 import { tr } from './language.js'
-import { dayPlan } from './questTracker.js'
+import { crew } from './gameMode.js'
+import { dayPlan, personalFinds } from './questTracker.js'
 import { chipCard, collectionNote, gearNote } from './collection.js'
 import { dialId } from './dialPlan.js'
 import { mapEquipped, returnStops } from './returnVisit.js'
@@ -24,12 +25,14 @@ export function tickets(s, bag, icon, bearingTo) {
     ${rides ? `<div>${rides}</div>` : ''}<small role="status">${note}</small></section>`
 }
 
-export function storageNote(bag) {
+function storageNote(s, bag) {
+  if (!s.neural || !s.overnight.gear) return tr('В полночь спишут припасы. Память списать не удалось.',
+    'Midnight claims loose supplies. Memory proved harder to confiscate.')
   return bag.noted.devices.has(dialId)
-    ? tr('Почини часы в приборе с подстанции, чтобы сберечь одну стопку припасов до утра.',
-      'Repair the clock in the substation device to keep one stack overnight.')
-    : tr('В полночь спишут припасы. Память списать не удалось.',
-      'Midnight claims loose supplies. Memory proved harder to confiscate.')
+    ? tr('Припасы на завтра сдай в бак. Каждая починка прибора с подстанции добавляет одно место.',
+      'Deposit supplies in a bin for tomorrow. Each repair to the substation device adds one more slot.')
+    : tr('В полночь припасы в сумке спишут. Баки в опись не входят.',
+      'Midnight confiscates loose supplies. The bins have diplomatic immunity.')
 }
 
 function skyline(night) {
@@ -47,12 +50,9 @@ function skyline(night) {
 }
 
 export function daySheet(s, bag, icon, bearingTo, bins) {
-  const { gear, limit } = s.overnight
   const { day } = s.watch
   const plan = dayPlan(s.discoveries ?? 0, s, bag)
-  const safe = bag.protectedItems(limit, gear)
-  const supplies = bag.atRisk(gear)
-  const lost = supplies.length - safe.length
+  const unclaimed = crew ? personalFinds(s.discoveries, bag) : []
   const dawn = bag.morning
   const note = dawn && (dawn.lost || dawn.kept.length)
     ? `<div class="lastDawn">${icon(Sunrise, 19)}<span><b>${tr('С утра', 'This morning')}</b>${[
@@ -60,15 +60,6 @@ export function daySheet(s, bag, icon, bearingTo, bins) {
         dawn.lost && tr('Списано за ночь · ' + dawn.lost,
           dawn.lost === 1 ? 'Midnight claimed one stack' : `Midnight claimed ${dawn.lost} stacks`),
       ].filter(Boolean).join(' · ')}</span></div>` : ''
-  const buttons = !limit ? '' : supplies.map(id => {
-    const held = safe.includes(id)
-    return `<button data-save-stack="${id}" aria-pressed="${held}" ${!held && safe.length >= limit ? 'disabled' : ''}>
-      ${icon(held ? LockKeyhole : LockKeyholeOpen, 15)}${titleOf(id)}</button>`
-  }).join('')
-  const storage = !limit ? storageNote(bag)
-    : !supplies.length ? tr('Под замком припасы доживут до утра.', 'Lock a stack to keep it overnight.')
-    : !lost ? tr('Всё под замком. Полночь уйдёт с пустыми руками.', 'All supplies locked. Midnight gets nothing.')
-    : tr('Замок сохранит припасы. Без защиты · ', 'Lock a stack to keep it. At risk · ') + lost
   return `<section class="daySlip">
       <div><b>${tr('Вторник', 'Tuesday')} · ${tr('День', 'Day')} ${day}</b>
         <strong>${periodName(s.timeOfDay)}</strong></div>
@@ -80,12 +71,16 @@ export function daySheet(s, bag, icon, bearingTo, bins) {
       'На кухне чай. Восстанавливает здоровье на ходу. Рецепт засекречен бабушкой.',
       'Tea on the kitchen table restores health on the move. Grandma has classified the recipe.')}</span></div>` : ''}
     <ol class="dayLeads">${plan.map(row => `<li><b>${tr(...row.text)}</b><small>${tr(...row.detail)}</small></li>`).join('')}</ol>
+    ${unclaimed.length ? `<section class="daySaves crewFinds">
+      <h3>${icon(UsersRound, 17)}${tr('Находки бригады', 'Crew finds')}</h3>
+      <small>${tr('Каждому по экземпляру. Твои ещё на месте.', 'One each. Yours are still there.')}</small>
+      ${unclaimed.map(({ id, at }) => `<small><b>${titleOf(id)}</b> · ${at}</small>`).join('')}
+    </section>` : ''}
     ${collectionNote(s, bag, icon, bearingTo, bins)}
     ${tickets(s, bag, icon, bearingTo)}
     <section class="daySaves">
-      <h3>${icon(LockKeyhole, 16)}${tr('До утра', 'Overnight')}${limit ? `<span>${safe.length} / ${limit}</span>` : ''}</h3>
-      <small>${storage}</small>
-      ${buttons ? '<div>' + buttons + '</div>' : ''}
-      <small class="dayGear">${gear ? icon(Check, 16) : ''}${gearNote(s)}</small>
+      <h3>${icon(MoonStar, 16)}${tr('До утра', 'Overnight')}</h3>
+      <small>${storageNote(s, bag)}</small>
+      <small class="dayGear">${s.neural ? icon(Check, 16) : ''}${gearNote(s)}</small>
     </section>`
 }

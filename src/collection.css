@@ -104,7 +104,6 @@ dialog.glass.collection { width: min(92vw, 445px); padding: clamp(17px, 4vw, 28p
 }
 .collectionPanel .bagArt { position: static; width: 37px; height: 37px; flex: none }
 .collectionPanel svg { flex: none }
-.collectionPanel [data-reclaim], .collectionPanel [data-tidy] { margin-top: 12px }
 .collectionPanel [role=status]:not(:empty) { display: block; margin-top: 15px; color: #ffda94 }
 @media (max-width: 520px) {
   .inventoryBag .chipCard { gap: 7px; padding: 11px }
@@ -112,3 +111,10 @@ dialog.glass.collection { width: min(92vw, 445px); padding: clamp(17px, 4vw, 28p
   .inventoryBag .chipCard button { padding-inline: 10px }
   .collectionPanel [data-send-stack] { padding-inline: 8px; gap: 8px }
 }
+.collectionPanel h2, .binRefund { display: flex; align-items: center; gap: 8px }
+.collectionPanel h2 small, .parcelLine > small { margin-left: auto; color: #ffda94; font-size: 13px }
+.parcelLine > small { text-align: right }
+.collectionPanel [data-reclaim], .binRefund button { margin-left: auto; padding: 8px 10px; flex: none; gap: 5px }
+.binRefund { margin: 13px 0; padding: 12px 0; border-block: 1px dashed #f5d59b45; font-size: 13px }
+.binRefund button { color: var(--highlight); background: #83dfc714; border-radius: 9px; font-weight: 650 }
+.binRefund button:hover { background: #83dfc72e }

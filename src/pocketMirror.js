@@ -164,6 +164,7 @@ const basic = {
   backpack: [['Рюкзак', 'Backpack'], ['В рюкзаке ещё десять мест для вещей.', 'Your backpack adds ten spaces for items.']],
 }
 const gearName = id => tr(...(basic[id]?.[0] ?? layerNames[id] ?? shoeNames[id]))
+export const inspectionName = id => basic[id] || layerNames[id] || shoeNames[id] ? gearName(id) : titleOf(id)
 const gearNote = id => tr(...(basic[id]?.[1] ?? layerNotes[id] ?? shoeNotes[id]))
 
 // Use the same art on either side of the inventory. The helmet keeps the

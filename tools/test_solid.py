@@ -55,7 +55,7 @@ def put_down(p, item):
     """Lay it on whatever is in front of the eyes, from the inventory."""
     n = len(state(p)['toss']['lying'])
     p.keyboard.press('i')
-    p.click(f'.slot[data-item={item}]')
+    p.click(f'.slot[data-item={item}]', button='right')
     p.click(f'[data-put={item}]')
     p.click('#dismiss')
     until(p, f'L.length==={n + 1}')

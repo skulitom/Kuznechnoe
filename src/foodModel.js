@@ -59,6 +59,7 @@ const treat = { tushonka: 0x8b5a3c, vetchina: 0xdf8f88, kilka: 0xb8502c, shproty
 export function foodPhotos(assets) {
   photos = assets
 }
+export const foodPhoto = name => photos[name]?.image
 function photo(name) {
   if (!photos[name]) return plain()
   return (paper[name] ??= new T.MeshLambertMaterial({ userData: late, map: photos[name], side: T.DoubleSide }))

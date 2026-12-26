@@ -131,7 +131,7 @@ export function lostPlay({ s, player, bag, ground, hidden = [] }) {
     if (loose) return { ...it, y: (at(.05, 0) + at(-.05, 0)) / 2 + .002, tip: Math.atan((at(.05, 0) - at(-.05, 0)) / .1), bank: Math.atan((at(0, .05) - at(0, -.05)) / .1) }
     return { ...it, y: Math.max(y, (at(.4, 0) + at(-.4, 0)) / 2), tip: Math.atan((at(.4, 0) - at(-.4, 0)) / .8), bank: Math.atan((at(0, .17) - at(0, -.17)) / .34) }
   })
-  // A hidden cassette is found once, and then it is gone from there for good. So is the map.
+  // A claimed tool stays gone even if it has changed hands during the day.
   const has = (id, { winter, day, story: told } = {}) => winter && s.season !== 3 || told && !story() || (isDevice(id) ? !bag.neural || bag.noted.devices.has(id) : isTape(id) ? bag.noted.tapes.has(id) : day !== undefined ? bag.hunted(id) === day : id === 'backpack' ? bag.hasPack : bag.portions(id) > 0)
   s.lost = spots
   function target() {

@@ -58,7 +58,7 @@ def stand(p, x, z, to, tilt):
 def in_hand(p, item):
     """Straight from the inventory. The parts share one place there."""
     p.keyboard.press('i')
-    p.click(f'.slot[data-item={"parts" if item != "magnitofon" else item}]')
+    p.click(f'.slot[data-item={"parts" if item != "magnitofon" else item}]', button='right')
     p.click(f'.phoneList [data-hold={item}]')
     until(p, f"s.food.held==='{item}'")
 
@@ -104,7 +104,7 @@ def alone(pw):
     p.wait_for_timeout(700)
     shot(p, 'in-the-hand')
     p.keyboard.press('i')
-    p.click('.slot[data-item=magnitofon]')
+    p.click('.slot[data-item=magnitofon]', button='right')
     assert p.inner_text('.phoneList .item .entry b') == 'Receiver'
     shot(p, 'inventory')
     p.click('#dismiss')
@@ -120,9 +120,11 @@ def alone(pw):
     shot(p, 'outside')
     # The part comes out again in the inventory, and the coil takes its place.
     p.keyboard.press('i')
+    p.click('.slot[data-item=magnitofon]', button='right')
     p.click('[data-fit=""]')
     until(p, 'm.fit===null&&m.air===null')
-    p.click('.slot[data-item=parts]')
+    p.keyboard.press('Escape')
+    p.click('.slot[data-item=parts]', button='right')
     p.click('.phoneList [data-fit=katushka]')
     until(p, "m.fit==='katushka'")
     p.click('.phoneList [data-fit=dinamik]')

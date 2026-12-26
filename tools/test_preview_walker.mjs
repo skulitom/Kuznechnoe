@@ -89,18 +89,20 @@ test('closing the preview releases the miniature without recolouring or disposin
   assert.equal(scene.children.length, 0)
 })
 
-test('a browser with no second WebGL context keeps the SVG portrait and retries only on reopening', t => {
-  let tries = 0
+test('a browser without a bitmap display keeps its portrait and never starts WebGL on the main thread', t => {
+  const contexts = []
+  globalThis.OffscreenCanvas = globalThis.Worker = class {}
+  t.after(() => { delete globalThis.OffscreenCanvas; delete globalThis.Worker })
   t.mock.method(document, 'createElement', () => ({
-    style: {}, setAttribute() {}, getContext() { tries++; return null },
+    style: {}, setAttribute() {}, getContext(name) { contexts.push(name); return null },
   }))
   const preview = previewWalker({ s: {}, bag: pocket() })
   const svg = { replaceWith() { assert.fail('removed the fallback') } }
   preview.mount(svg)
   preview.mount(svg)
-  assert.equal(tries, 1)
+  assert.deepEqual(contexts, ['bitmaprenderer', '2d'])
   preview.dispose()
   preview.mount(svg)
-  assert.equal(tries, 2)
+  assert.deepEqual(contexts, ['bitmaprenderer', '2d', 'bitmaprenderer', '2d'])
   preview.dispose()
 })

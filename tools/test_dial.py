@@ -63,7 +63,7 @@ def alone(pw):
         assert p.locator('#visitTree').is_hidden()
         p.keyboard.press('Escape')
         p.keyboard.press('i')
-        p.click('.slot[data-item=pogoda]')
+        p.click('.slot[data-item=pogoda]', button='right')
         p.click('.itemActions [data-clip=pogoda]')
         p.wait_for_selector('.slot[data-item=watch]')
         assert not p.locator('.slot[data-item=pogoda]').count()

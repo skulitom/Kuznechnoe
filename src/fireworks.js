@@ -1,6 +1,7 @@
 import { bounds, edgeNormal, openGround } from './outskirts.js'
 import { story } from './gameMode.js'
 import { partySize } from './partyPlayers.js'
+import { canPickUp } from './tossPlan.js'
 import { club, clubPoint } from './plazas.js'
 import { apart, freshSeed, isRareKind, paletteOf, styleOf } from './burstPlan.js'
 import { isRare, rareNumber } from './rarePlan.js'
@@ -42,12 +43,12 @@ export const withinReach = (item, pose) => item && pose && item.y - pose.y > -.9
 
 // The nearest thing in front of you, once it has stopped. A swimmer can only
 // reach what floats.
-export function nearbyThing(drops, s, player) {
+export function nearbyThing(drops, s, player, slot) {
   if (!drops.size || s.mode !== 'walk' || player.climbing || s.seat) return
   const pose = { x: s.x, z: s.z, y: player.surface(s.x, s.z) + s.jump }
   let nearest, best = Infinity
   for (const [id, item] of drops) {
-    if (id < 0 || item.b !== undefined || item.g || item.age < item.time || (s.swimming && !item.w) || !withinReach(item, pose)) continue
+    if (id < 0 || item.b !== undefined || item.g || item.age < item.time || !canPickUp(item, slot) || (s.swimming && !item.w) || !withinReach(item, pose)) continue
     const dx = item.x - s.x, dz = item.z - s.z
     const d = Math.hypot(dx, dz)
     // Of those that lie on each other it is the upper one.

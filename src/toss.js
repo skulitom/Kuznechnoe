@@ -15,7 +15,7 @@ import { isRare } from './rarePlan.js'
 import { eatTime, throwTime as burTime } from './forage.js'
 import { blowTime, puffs } from './dandelion.js'
 import { strewTime } from './feedPlan.js'
-import { along, flingTime, gliders, knocks, loft, mostNumbers, power, share, speedOf, standing, tapTime } from './tossPlan.js'
+import { along, canPickUp, flingTime, gliders, handoffGrace, knocks, loft, mostNumbers, power, share, speedOf, standing, tapTime } from './tossPlan.js'
 import { hand, meets, rebound } from './rooms.js'
 import { leavesAt, throwWay } from './throwPose.js'
 import { sizeOf, solidThings } from './solid.js'
@@ -295,7 +295,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
 // hand. It then belongs to whoever picks it up.
 // `hold` takes something else in hand, `stop` ends a meal after this mouthful,
 // and `drops` is everything lying about.
-export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, send, crack = () => {}, prick = () => {}, lob = () => {}, impact = () => {}, sound = () => {}, friends = () => [], drawn, hosting = () => true, remove = () => {}, bases = () => [], bins = [], fits = () => true, self = () => 0, take = () => {}, strength = () => 7.3, random = Math.random }) {
+export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, stop = () => {}, drops, send, crack = () => {}, prick = () => {}, lob = () => {}, impact = () => {}, sound = () => {}, friends = () => [], drawn, hosting = () => true, remove = () => {}, bases = () => [], bins = [], fits = () => true, self = () => 0, take = () => {}, strength = () => 7.3, random = Math.random }) {
   s.pull = s.flung = 0
   s.fling = Infinity
   let held, pressed = false, late = false, after, thrown = 0, waiting = false, swept = 0, trod
@@ -437,8 +437,15 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     if (k === 'burs' && force && prick(.55 + .75 * force)) return k
     if (k === 'snowball' && force && lob(6 + 13 * force)) return k
     const glide = gliders[k], list = glide ? [] : around(k), shot = towards(launch(force, glide), list), a = glide ? atan2(-shot.vx, -shot.vz) : anyWay(), end = course(shot, k, list, glide && drift(glide), a)
-    if (!send(landed(thing, end, a))) return 'full'
+    // A guest can get a refused throw back. Pay only after the host
+    // confirms this particular flight, never from a replay or a saved drop.
+    const active = s.overnight?.gear
+    const pay = end.bin !== undefined && isRest(k) && bag.binCapacity(0, active)
+      ? () => recycled(bag.recycle(1, active), end) : undefined
+    const local = hosting()
+    if (!send(landed(thing, end, a), local ? undefined : pay)) return 'full'
     after = part(thing)
+    if (local) pay?.()
     s.fling = 0
     sound('toss', s)
     return k
@@ -513,7 +520,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
   function caught(item) {
     if (item.asked || item.b !== undefined || item.g && item.age >= item.crash || item.by === undefined || item.by === self() || s.mode !== 'walk' || s.swimming || player.climbing || refuses(item)) return
     const age = item.age ?? 0
-    if (item.to === self()) return age >= item.legs?.[0][6] && age < item.time + 2
+    if (item.to === self()) return age >= item.legs?.[0][6] && age < item.time + handoffGrace
     // What only falls because its pile gave way is no throw.
     if (item.to !== undefined || !item.legs || !(hypot(item.legs[0][3], item.legs[0][5]) > .4) || age >= item.time || age < .12 || inHand() || heldItem(s) || !quiet()) return
     const { x, y, z } = along(item, age, spot), dx = x - s.x, dz = z - s.z, far = hypot(dx, dz), high = y - player.surface(s.x, s.z) - s.jump
@@ -527,6 +534,14 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
   function tidy() {
     const to = bin()
     if (!to) return
+    if (bag.binCapacity(0, s.overnight?.gear)) {
+      const count = empties(), earned = bag.recycleEmpties(s.overnight?.gear)
+      recycled(earned, to)
+      if (!earned) return
+      if (isRest(s.food)) hold(null)
+      for (let i = 0; i < count; i++) bag.bin()
+      return true
+    }
     let n = 0, lies = filled(to.i)
     for (const k of [...(isRest(s.food) ? [s.food] : []), ...bag.rests()]) while (bag.eatFood(k)) {
       if (n >= 5) continue
@@ -548,6 +563,10 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     }
     return true
   }
+  // A visitor may have a working reader even if the host does not.
+  // Clear shared empties on landing so a refund cannot be claimed twice.
+  const collected = item => item.b !== undefined && isRest(item.k) && story() &&
+    (s.overnight?.gear || friends().length || item.by !== undefined && item.by !== self())
   // What lies on top in the bin that you look down into. What you have just thrown away yourself
   // is left alone for a while.
   function top() {
@@ -555,7 +574,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     const b = binAhead(bins, { x: s.x, y: player.surface(s.x, s.z) + eyeHeight(s), z: s.z }, s.yaw, s.pitch)
     if (!b || hypot(b.x - s.x, b.z - s.z) > 1.5) return
     let best
-    for (const [id, item] of drops()) if (id > 0 && item.b === b.i && !item.g && !(item.age < item.time + (item.by === self() ? 6 : .3))) best = id
+    for (const [id, item] of drops()) if (id > 0 && item.b === b.i && !item.g && !collected(item) && !(item.age < item.time + (item.by === self() ? 6 : .3))) best = id
     return best
   }
   // Something else is in the hand now.
@@ -605,7 +624,7 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     if (!quiet() || s.seat) return
     const feet = player.surface(s.x, s.z) + s.jump, y = feet + eyeHeight(s), c = cos(s.pitch), way = [-sin(s.yaw) * c, -sin(s.pitch), -cos(s.yaw) * c]
     const hit = solid.seen(s.x, y, s.z, ...way, 2.6)
-    if (!hit || !(hit.box.id > 0) || drops().get(hit.box.id) !== hit.box.of || !withinReach(hit.box.of, { x: s.x, y: feet, z: s.z })) return
+    if (!hit || !(hit.box.id > 0) || drops().get(hit.box.id) !== hit.box.of || !canPickUp(hit.box.of, self()) || !withinReach(hit.box.of, { x: s.x, y: feet, z: s.z })) return
     return rooms?.touch?.(feeler, s.x, y, s.z, ...way, hit.distance)?.distance < hit.distance - .05 ? undefined : hit.box.id
   }
 
@@ -702,7 +721,8 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
       }
       // Snow melts and a sparkler burns down, wherever they lie. The bins are emptied and broken
       // glass is swept up while nobody is near.
-      if (hosting() && id > 0 && (sweeping && (item.b !== undefined && (isRest(item.k) || isFind(item.k) || item.g) && item.age > 240 || item.g && item.age > 420) && alone(item) || item.k === 'snowball' && s.season !== 3 || item.k === 'sparklers' && item.r > 0 && item.age >= item.r)) remove(id)
+      if (hosting() && id > 0 && collected(item) && item.age >= (item.time ?? 0)) remove(id)
+      else if (hosting() && id > 0 && (sweeping && (item.b !== undefined && (isRest(item.k) || isFind(item.k) || item.g) && item.age > 240 || item.g && item.age > 420) && alone(item) || item.k === 'snowball' && s.season !== 3 || item.k === 'sparklers' && item.r > 0 && item.age >= item.r)) remove(id)
     }
     return moving
   }

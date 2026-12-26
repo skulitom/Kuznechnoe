@@ -114,7 +114,6 @@
 .inventoryBag .daySaves h3 {
   color: #ffda94;
 }
-.daySaves h3 span { margin-left: auto }
 .inventoryBag .dayRides > div {
   display: grid;
   grid-template-columns: repeat(2, minmax(0,1fr));
@@ -124,7 +123,7 @@
   gap: 7px;
   margin: 9px 0;
 }
-.inventoryBag .dayRides button, .inventoryBag .daySaves button {
+.inventoryBag .dayRides button {
   background-color: #a6d3d814;
   border: 1px solid #a5d4da33;
   border-radius: 11px;
@@ -142,18 +141,6 @@
 .dayRides button svg { flex: none; color: var(--highlight) }
 .dayRides button svg:last-child { margin-left: auto }
 .inventoryBag .dayRides button small { font-size: 12px; margin-top: 1px }
-.daySaves > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin-block: 10px;
-}
-.daySaves button svg { flex: none }
-.inventoryBag .daySaves button[aria-pressed=true] {
-  color: #ffe0a1;
-  border-color: #ffda947a;
-  background-color: #edb65c1c;
-}
 .inventoryBag .daySaves .dayGear {
   display: flex;
   gap: 7px;
@@ -176,7 +163,6 @@
   .daySlip > svg { width: 38% }
   .daySlip > div { font-size: 12px }
   .daySheet { padding-bottom: 16px }
-  .daySaves button { min-height: 42px }
 }
 @media (max-width: 345px), (max-height: 560px) and (max-width: 839px) {
   .phoneTitle button[data-today] svg { display: none }

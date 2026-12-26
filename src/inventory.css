@@ -1,5 +1,11 @@
+dialog.glass.phone:has([data-page=inventory]),
+dialog.glass.phone:has([data-page=inventory])::backdrop {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 }
 /* Inventory shares navigation with the phone. On a wide screen the bag
-   stays open beside the walker, with independent room for long item notes. */
+   stays open beside the walker. Actions appear beside the selected item. */
 .inventoryBag {
   min-width: 0;
 }
@@ -23,14 +29,11 @@
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
-.emptyBag {
-  padding: 14px;
-  text-align: center;
-  font-size: 14px;
-  color: var(--faint);
-}
-.emptyBag + .slotHint {
-  display: none;
+.packMeter .roubles {
+  white-space: nowrap;
+  color: #f8da95;
+  padding-left: 8px;
+  border-left: 1px solid #e2d09a4a;
 }
 .inventoryBag svg.bagArt {
   width: 36px;
@@ -66,8 +69,7 @@
     color: #f0f6f4;
     border: 1px solid #bdd9da48;
     border-radius: 25px;
-    background: #0d252bee;
-    backdrop-filter: blur(14px);
+    background: #0d252b;
     box-shadow: 0 22px 72px #031e2866, inset 0 1px 0 #dbfaff0a;
   }
   .screen[data-page=inventory] {
@@ -158,88 +160,19 @@
     border-color: var(--highlight);
     box-shadow: inset 0 0 0 1px var(--highlight);
   }
-  .inventoryBag .item {
-    padding: 15px;
-    background: #3154576b;
-    border: 1px solid #bdd9da1f;
-    border-radius: 15px;
-  }
-  .inventoryBag .item .entry {
-    padding-bottom: 14px;
-  }
-  .inventoryBag .entry b {
-    font-size: 16px;
-  }
-  .inventoryBag .item small {
-    font-size: 13px;
-    line-height: 1.45;
-  }
-  .inventoryBag .itemActions button {
-    min-height: 40px;
-    font-size: 14px;
-  }
   .inventoryBag .slotHint {
-    margin-bottom: 14px;
+    margin-bottom: 0;
     text-align: left;
     line-height: 1.55;
     padding: 0 3px;
     color: #a5bfc3;
   }
 }
-.inventoryBag .protected {
-  position: absolute;
-  right: 3px;
-  top: 3px;
-  border-radius: 6px;
-  background: #f3ce82;
-  color: #1a3135;
-  padding: 3px;
-  display: flex;
-  z-index: 1;
-}
-.phone .inventoryBag .protect {
-  color: #f3ce82;
-  border: 1px solid #f3ce8259;
-}
-.phone .inventoryBag .protect[aria-pressed=true] {
-  color: #24353a;
-  background: #f3ce82;
-}
-.overnight {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  font-size: 13px;
-  line-height: 1.4;
-  margin: 12px 0;
-  padding: 11px;
-  background: #d6a65410;
-  border-radius: 10px;
-  color: #ffe0a2;
-}
-.overnight svg {
-  flex: none;
-}
-@media (width < 840px), (height < 560px) {
-  .inventoryBag .groceries > div:has(.protect) {
-    flex-wrap: wrap;
-    gap: 5px;
-  }
-  .inventoryBag .groceries > div:has(.protect) > span {
-    flex-basis: calc(100% - 30px);
-  }
-}
-
 .inventoryBag .itemActions button {
   flex-basis: auto;
   white-space: normal;
   padding-inline: 10px;
   overflow-wrap: anywhere;
-}
-@media (width < 840px), (height < 560px) {
-  .inventoryBag .itemActions .protect {
-    flex-basis: auto;
-  }
 }
 .inventoryMirror [data-equipped] kbd {
   position: absolute;
@@ -261,7 +194,7 @@
 .wearInfo small[role=status]:empty {
   display: none;
 }
-.inventoryBag .item .onWalker {
+.inventoryBag .item .onWalker, .phone .wearInfo .fieldState, .itemMenu .item .entry .fieldState {
   color: var(--highlight);
   font-weight: 620;
 }
@@ -269,6 +202,7 @@
 /* Items stay in place as their actions and the watch change. Only the
    separate day journal is a reading list. */
 .screen[data-page=inventory] .phoneList:has(.slots) {
+  position: relative;
   overflow: clip;
   min-height: 0;
 }
@@ -280,8 +214,7 @@
 .inventoryBag:has(.slots) {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  column-gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
 }
 .inventoryBag .slots {
@@ -299,7 +232,7 @@
   min-width: 0;
   align-self: center;
   height: 100%;
-  max-height: 90px;
+  max-height: none;
 }
 .inventoryBag .slot[data-item], .mirrorWear summary[data-equipped] {
   cursor: grab;
@@ -331,18 +264,12 @@
 .inventoryBag .slotHint {
   margin: 11px 0 0;
 }
-.itemPane, .statusPane {
+.itemMenu, .statusPane {
   display: flex;
   flex-direction: column;
   min-height: 0;
   min-width: 0;
   gap: 6px;
-}
-.itemPane {
-  grid-row: 1 / -1;
-  grid-column: 2;
-  border-left: 1px solid #bdd9da22;
-  padding-left: 16px;
 }
 .cardWindow {
   flex: 1;
@@ -376,14 +303,6 @@
   width: 44px;
   border-radius: 10px;
   background: #b3d8e11c;
-}
-.emptyBag {
-  display: grid;
-  justify-items: center;
-  gap: 15px;
-  padding: 28px;
-  background: #2f484b55;
-  border-radius: 14px;
 }
 .mirrorStatus[open] {
   flex: 1;
@@ -420,12 +339,12 @@
 }
 @media (min-width: 840px) and (min-height: 560px) {
   dialog.glass.phone:has([data-page=inventory] .slots) {
-    width: min(1160px, 97vw);
-    height: min(702px, 96dvh);
+    width: min(888px, 96vw);
+    height: min(658px, 96dvh);
     max-height: 96dvh;
   }
   .screen[data-page=inventory] .phoneList:has(.slots) {
-    grid-template-columns: clamp(255px, 28vw, 335px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 39fr) minmax(0, 61fr);
     column-gap: 15px;
     padding-left: 15px;
   }
@@ -444,9 +363,6 @@
   .inventoryBag:has(.slots) {
     padding: 12px 16px;
   }
-  .inventoryBag .slots:not(:has(:nth-child(21))) {
-    max-height: 387px;
-  }
   .inventoryBag .slotHint {
     align-self: start;
     font-size: 12px;
@@ -457,9 +373,6 @@
     padding-inline: 10px;
     column-gap: 10px;
   }
-  .itemPane {
-    padding-left: 10px;
-  }
   .inventoryBag .slot kbd {
     top: 3px;
     left: 4px;
@@ -468,12 +381,6 @@
     right: 4px;
     bottom: 4px;
     font-size: 12px;
-  }
-  .inventoryBag .item {
-    padding: 9px;
-  }
-  .inventoryBag .item .entry {
-    flex-wrap: wrap;
   }
 }
 @media (width < 840px), (height < 560px) {
@@ -507,8 +414,7 @@
     gap: 3px;
   }
   .inventoryBag:has(.slots) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) minmax(0, .93fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
     gap: 6px;
   }
   .inventoryBag .packMeter {
@@ -518,7 +424,7 @@
   }
   .inventoryBag .slot {
     border-radius: 8px;
-    max-height: 64px;
+    max-height: none;
   }
   .inventoryBag .slot :is(kbd, span) {
     font-size: 10px;
@@ -530,13 +436,6 @@
   .inventoryBag .slot span {
     bottom: 3px;
     right: 4px;
-  }
-  .inventoryBag .itemPane {
-    grid-row: 3;
-    grid-column: 1;
-    border-left: 0;
-    border-top: 1px solid #bdd9da22;
-    padding: 5px 0 0;
   }
   .inventoryBag .entry .bagArt {
     width: 28px;
@@ -575,10 +474,6 @@
   .inventoryMirror .mirrorStatus summary {
     grid-template-columns: 42px 1fr;
     padding-block: 2px;
-  }
-  .inventoryBag .emptyBag {
-    padding: 8px;
-    gap: 7px;
   }
 }
 @media (height < 560px) and (orientation: landscape) {
@@ -716,9 +611,182 @@
     width: auto;
   }
   .inventoryMirror .mirrorWardrobe {
-    --high: clamp(37px, 13dvh, 50px);
+    --high: clamp(35px, 12.5dvh, 50px);
+  }
+  .inventoryMirror .mirrorWear summary {
+    font-size: clamp(9px, 1.5vw, 11px);
   }
   .screen[data-page=inventory] .phoneList:has(.slots):has(.mirrorStatus[open]) {
     grid-template-columns: 1fr;
+  }
+}
+
+.itemMenu {
+  position: absolute;
+  z-index: 6;
+  width: 320px;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  padding: 12px;
+  color: #eef9f8;
+  border: 1px solid #91ceca77;
+  border-radius: 17px;
+  background: linear-gradient(155deg, #214952, #102e35);
+  box-shadow: 0 8px 38px #001018aa, 0 1px 4px #00101855;
+}
+.itemMenu:has(.groceries, .kerchief) {
+  width: 428px;
+}
+.itemMenu:not(.paged) .cardWindow {
+  flex: 0 1 auto;
+}
+.itemMenu:not(.paged) .cardFlow {
+  height: auto;
+}
+.itemMenu.paged {
+  height: calc(100% - 16px);
+}
+.phone .itemMenu .closeActions {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  z-index: 1;
+  height: 32px;
+  width: 32px;
+  border-radius: 50%;
+  color: #c0e2e2;
+  background: #14363f;
+}
+.itemMenu .item .entry, .itemMenu .selvage {
+  padding-right: 27px;
+}
+.itemMenu .item:not(.kerchief) .entry {
+  align-items: flex-start;
+  padding-bottom: 10px;
+}
+.itemMenu .item .entry b {
+  font-size: 15px;
+  line-height: 1.25;
+}
+.itemMenu .item .entry small {
+  font-size: 12px;
+  color: var(--faint);
+  line-height: 1.35;
+}
+.itemMenu .itemActions {
+  display: block;
+}
+.itemMenu .itemActions button {
+  width: 100%;
+  justify-content: flex-start;
+  font-size: 14px;
+  padding: 6px 12px;
+  margin-top: 4px;
+  min-height: 36px;
+  border-radius: 9px;
+}
+.itemMenu .itemActions .hotkey {
+  margin-left: auto;
+  font-weight: 500;
+  opacity: .84;
+}
+.itemMenu .groceries > div {
+  gap: 5px;
+  flex-wrap: wrap;
+  padding-block: 4px;
+  border-top: 1px solid #d7ffff26;
+}
+.itemMenu .groceries > div > span {
+  flex: 1 0 calc(100% - 32px);
+}
+.itemMenu .groceries button {
+  flex: 1;
+}
+.itemMenu .groceries .lay {
+  min-width: 34px;
+  flex: 0 0 40px;
+}
+.phone .itemMenu [data-examine] {
+  color: var(--highlight);
+}
+.itemMenu .kerchief .itemActions {
+  display: flex;
+}
+.itemMenu .kerchief .itemActions button {
+  width: auto;
+}
+.itemMenu .kerchief .linen svg {
+  max-height: 28dvh;
+}
+.fieldNotes {
+  margin-top: 8px;
+}
+.fieldNotes .item, .inventoryBag .fieldNotes .chipCard {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 9px;
+  font-size: 13px;
+  background-color: #ffffff0b;
+  border-radius: 12px;
+}
+.fieldNotes .entry {
+  padding: 0;
+  flex: 1;
+}
+.fieldNotes .itemActions {
+  flex: none;
+  max-width: 42%;
+}
+.fieldNotes .item .entry small, .inventoryBag .fieldNotes .chipCard p {
+  font-size: 12px;
+  line-height: 1.2;
+  margin: 2px 0;
+}
+.fieldNotes .chipCard .mineToken {
+  width: 44px;
+}
+.fieldNotes .chipCard > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 8px;
+}
+.inventoryBag .fieldNotes .chipCard b {
+  font-size: 14px;
+  margin: 2px 0;
+}
+.fieldNotes .chipCard button {
+  grid-area: 1 / 2 / 4 / 3;
+}
+.inventoryBag .fieldNotes .chipCard button {
+  padding: 6px 10px;
+  font-size: 13px;
+  white-space: normal;
+  max-width: 128px;
+}
+@media (width < 840px), (height < 560px) {
+  .fieldNotes .chipCard :is(p, small) {
+    display: none;
+  }
+  .inventoryBag .itemMenu .itemActions button {
+    font-size: 13px;
+    min-height: 37px;
+  }
+}
+@media (height < 480px) {
+  .itemMenu .item .entry small {
+    font-size: 11px;
+  }
+  .itemMenu .kerchief .linen svg {
+    max-height: 18dvh;
+  }
+  .itemMenu .kerchief .linen p {
+    font-size: 14px;
+  }
+  .inventoryBag .itemMenu .itemActions button {
+    min-height: 29px;
+    padding-block: 4px;
   }
 }

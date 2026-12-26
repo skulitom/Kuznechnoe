@@ -1,0 +1,299 @@
+import * as T from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { bodyShape, boneNames } from './bodyShape.js'
+import { torchHand } from './busyModel.js'
+import { findsHand } from './carryHand.js'
+import { isCracker } from './crackerPlan.js'
+import { fluffLeft, puffs } from './dandelion.js'
+import { dialId } from './dialPlan.js'
+import { rodId } from './fishPlan.js'
+import { foodModel, foodPhoto, foodPhotos } from './foodModel.js'
+import { food, fromFire, isFood, left } from './foodPlan.js'
+import { isFind } from './foragePlan.js'
+import { gestureGlove } from './handModel.js'
+import { addCuff } from './handWool.js'
+import { helmetGeometry } from './helmet.js'
+import { mapperModel, mapperPicture, syncMappers } from './mapperModel.js'
+import { mapperId } from './mapperPlan.js'
+import { sodaIds } from './marketProducts.js'
+import { packModel } from './packModel.js'
+import { heldItem } from './pocket.js'
+import { helmets, heldHelmet } from './powerHousePlan.js'
+import { isCan } from './sprayPlan.js'
+import { strandKind } from './strandTools.js'
+import { deckId } from './tapeList.js'
+import { deckModel, innards } from './tapeModel.js'
+import { model } from './thingView.js'
+import { watchCase } from './wristView.js'
+
+// The slot can be a whole family (mushrooms, cassettes, spare parts).
+// Keep the exact object in the right hand. The torch is in the other one.
+export const inspectedId = s => s.inspectId ?? (s.food || heldItem(s) || (s.flashlight ? 'light' : null))
+
+// Only data the artist needs crosses to the worker. Choosing a packed item
+// leaves the actual hands and their active poses untouched.
+export function inspectSnapshot(s, bag, id = inspectedId(s)) {
+  const snap = { inspectId: id }
+  if (isFood(id)) {
+    snap.food = id
+    const portions = bag?.portions?.(id)
+    snap.foodLeft = (s.food === id ? s.foodLeft : null) ?? (portions ? left(id, portions) : food(id).portions)
+    if (id === rodId) snap.line = { ice: s.line?.ice ?? s.season === 3 }
+    if (id === dialId) snap.dial = s.dial ?? bag?.dial ?? 0
+    if (id === deckId) snap.player = innards({ tape: 0, on: false, ...s.deck })
+    if (fromFire(id)) snap.toasts = { [id]: s.toasts?.[id] ?? bag?.toast?.(id) ?? 0 }
+    if (strandKind(id) && s.food === id) {
+      if (s.cast) snap.cast = { 4: s.cast[4] }
+      if (s.quarryPulse) snap.quarryPulse = true
+    }
+  } else if (isFind(id)) {
+    snap[id] = s[id] ?? 1
+    if (id === 'clocks') snap.fluff = s.fluff ?? puffs
+    if (id === 'burs') snap.burDry = !!s.burDry
+  } else if (id === 'helmet') snap.helmet = heldHelmet(s) ?? 1
+  else if (id === 'felt') snap.padded = !!(s.padded || bag?.fitted?.('felt'))
+  else if (id === 'watch') snap.watch = { time: s.watch?.time ?? new Date().toTimeString().slice(0, 5), day: s.watch?.day ?? 0 }
+  return snap
+}
+
+// Almost all labels are painted from code. These two photographs and
+// the map display live on the page, so send a copy on opening only.
+function photoName(id) {
+  const label = food(id)?.of ?? id
+  if (sodaIds.includes(label)) return 'lemonade'
+  if (label === 'korochki') return label
+}
+export async function inspectionBitmap(s, map) {
+  const id = inspectedId(s), photo = photoName(id)
+  const image = id === mapperId ? map || mapperPicture() : photo && foodPhoto(photo)
+  if (!image?.width || !image.height || !globalThis.createImageBitmap) return null
+  try {
+    return await createImageBitmap(image)
+  } catch { return null }
+}
+
+const goods = {}
+export function applyInspectionBitmap(s, bitmap) {
+  if (!bitmap) return
+  try {
+    const id = inspectedId(s), photo = photoName(id)
+    if (id !== mapperId && !photo) return
+    const canvas = document.createElement('canvas')
+    canvas.width = bitmap.width
+    canvas.height = bitmap.height
+    canvas.getContext('2d').drawImage(bitmap, 0, 0)
+    if (id === mapperId) {
+      mapperModel()
+      syncMappers({ canvas, fresh: true }, 0)
+    } else {
+      const texture = goods[photo] ??= new T.CanvasTexture(canvas)
+      texture.image = canvas
+      texture.colorSpace = T.SRGBColorSpace
+      texture.anisotropy = 8
+      texture.needsUpdate = true
+      foodPhotos(goods)
+    }
+  } finally {
+    bitmap.close()
+  }
+}
+
+// Cut the coat and shoes from the very same rest pose as the player.
+// Keep only those triangles, so there is no invisible head above a shoe.
+function garment(id) {
+  const { geometry } = bodyShape(0, { own: true, hatless: true, coat: 0xb5975a })
+  const { index, attributes: { skinIndex, color } } = geometry
+  const cloth = new T.BufferGeometry(), vertices = [], swatch = new T.Color()
+  for (const { start, count, materialIndex } of geometry.groups) {
+    for (let i = start; i < start + count; i += 3) {
+      const at = index.getX(i), bone = boneNames[skinIndex.getX(at)]
+      const keep = id === 'coat'
+        ? materialIndex === 1 || bone === 'chest' || /^(arm|fore)/.test(bone)
+        : /^(toe|foot)/.test(bone) || (bone.startsWith('shin') && swatch.fromBufferAttribute(color, at).getHex() === 0x6a4a35)
+      if (keep) vertices.push(at, index.getX(i + 1), index.getX(i + 2))
+    }
+  }
+  for (const name of ['position', 'normal', 'color']) {
+    const a = new T.BufferAttribute(new Float32Array(3 * vertices.length), 3)
+    vertices.forEach((v, i) => a.copyAt(i, geometry.attributes[name], v))
+    cloth.setAttribute(name, a)
+  }
+  const shoe = { rubber: 0x51654d, felt: 0xc7a078 }[id]
+  if (shoe) {
+    const paint = new T.Color(shoe), dye = cloth.attributes.color
+    for (let i = 0; i < dye.count; i++) {
+      if (swatch.fromBufferAttribute(dye, i).getHex() === 0x6a4a35) dye.setXYZ(i, paint.r, paint.g, paint.b)
+    }
+  }
+  return new T.Mesh(cloth, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
+}
+
+function clothes(id, padded) {
+  const group = new T.Group()
+  function piece(geometry, x, y, z, color) {
+    const part = new T.Mesh(geometry, new T.MeshLambertMaterial({ color, side: T.DoubleSide }))
+    part.position.set(x, y, z)
+    group.add(part)
+    return part
+  }
+  const block = (x, y, z, w, h, d, color) => piece(new RoundedBoxGeometry(w, h, d, 2, .006), x, y, z, color)
+  const band = (x, y, r, h, color) => piece(new T.CylinderGeometry(r, r, h, 24, 1, true), x, y, 0, color)
+  if (id === 'hands') {
+    const glove = gestureGlove({
+      fingers: [[.12, .18, .07, -.06], [.17, .19, .08, .01], [.20, .21, .07, .02], [.23, .24, .10, .06]],
+      thumb: [.15, .15, .3, .16, .14],
+    })
+    for (const side of [-1, 1]) {
+      const hand = piece(glove, .09 * side, 0, 0, 0xdb8840)
+      hand.scale.x = side
+      addCuff(hand)
+    }
+    return group
+  }
+  if (id === 'legs') {
+    for (const x of [-.1, .1]) {
+      band(x, 0, .089, .215, 0x738665)
+      block(x, 0, .089, .016, .21, .006, 0x3b5147)
+      for (const y of [-.086, .086]) {
+        band(x, y, .092, .021, 0xe3b269)
+        block(x, y, .093, .043, .03, .01, 0xb9cccd)
+        block(x, y, .099, .028, .017, .004, 0x624731)
+      }
+    }
+    return group.rotateX(.3)
+  }
+  group.add(garment(id))
+  if (id === 'coat') {
+    for (const side of [-1, 1]) {
+      block(.09 * side, 1.225, -.128, .104, .095, .022, 0xa98649).rotation.y = -.35 * side
+      block(.09 * side, 1.265, -.136, .112, .035, .02, 0xc5a971).rotation.y = -.35 * side
+    }
+    return group.rotateY(Math.PI)
+  }
+  for (const x of [-.1, .1]) {
+    if (id === 'rubber') {
+      band(x, .2, .087, .191, 0x51654d)
+      band(x, .286, .091, .025, 0xffca64)
+    } else if (id === 'felt') {
+      band(x, .202, .085, .054, 0xffedcd)
+      if (padded) block(x, .005, -.048, .14, .018, .254, 0xa4e9de)
+    } else {
+      for (const z of [-.12, .02]) {
+        block(x, .012, z, .15, .025, .046, 0xde7339)
+        for (const dx of [-.043, .043]) piece(new T.ConeGeometry(.016, .026, 6), x + dx, -.006, z, 0xb9cccd).rotation.z = Math.PI
+      }
+    }
+  }
+  return group.rotateX(.28).rotateY(Math.PI - .64)
+}
+
+// The tape deck registers itself for updates. Keep one listener and take
+// a fresh snapshot of its switches and reels on each look.
+let deck
+function inHand(s, id) {
+  if (id === 'watch') {
+    const group = new T.Group()
+    watchCase(group, document.createElement('canvas'))({ wrist: id, time: s.watch?.time ?? '--:--', day: s.watch?.day })
+    group.children[0].rotation.z = -1.39
+    return group
+  }
+  if (id === 'helmet') {
+    const { color } = helmets[(heldHelmet(s) ?? 1) - 1]
+    return new T.Mesh(helmetGeometry(), new T.MeshPhongMaterial({ color, side: T.DoubleSide })).rotateX(.24).rotateY(Math.PI - .45)
+  }
+  if (id === 'backpack') return packModel(false)
+  if (['coat', 'legs', 'hands', 'felt', 'rubber', 'studs'].includes(id)) return clothes(id, s.padded)
+  if (id === 'light') return torchHand().userData.item.rotateX(.55)
+  if (id === deckId) {
+    deck ??= deckModel()
+    deck.show(s.player ?? innards({ tape: 0, on: false, ...s.deck }))
+    return deck.group.clone()
+  }
+  if (isFood(id)) {
+    const { group, show, rod, hold: [grip] } = foodModel(id)
+    const { portions, way } = food(id), remaining = s.foodLeft ?? portions
+    rod?.winter(s.line?.ice ?? s.season === 3)
+    group.userData.setSlots?.(s.dial)
+    group.userData.setActive?.(!!s.cast, s.cast?.[4], true, s.quarryPulse)
+    show(remaining, remaining < portions && id !== 'thermos', s.toasts?.[id], false)
+    // Show the whole sled or coil, including what trails behind the grip.
+    if (['plate', 'cord', 'handle', 'coil'].includes(grip) || id === 'tarelka' || id === 'samolyotik') group.rotateX(.95)
+    if (id === 'pistolet' || rod) group.rotateY(1.27)
+    if (way === 'rocket') group.rotateY(.36)
+    return group
+  }
+  if (isFind(id)) {
+    const { item, show } = findsHand(id).userData, count = s[id] ?? 1
+    if (id === 'clocks') show(fluffLeft(s.fluff ?? puffs), count)
+    else if (id === 'burs') show(count, s.burDry)
+    else show(count)
+    return item
+  }
+  if (id === 'rockets') return model({ k: id }).rotateY(.36)
+  if (isCan(id) || isCracker(id) || ['lens', 'snowball', 'sparklers'].includes(id)) return model({ k: id })
+  return null
+}
+
+// These meshes are made for this view, but the town owns their shared
+// geometry, labels and paint. Give the second renderer its own copies.
+function isolate(body) {
+  const copies = new Map(), instances = []
+  function copy(source) {
+    if (copies.has(source)) return copies.get(source)
+    const local = source.isTexture
+      ? new source.constructor().copy({ ...source, source: new T.TextureSource(source.image) })
+      : source.clone()
+    copies.set(source, local)
+    if (source.isMaterial) {
+      if (source.map) local.map = copy(source.map)
+      // Keep the fresh liquid shaders so a partly full drink stays level
+      // while the bottle turns. Leave the town's weather and fog outside.
+      if (!source.customProgramCacheKey().includes('-weather-')) {
+        local.onBeforeCompile = source.onBeforeCompile
+        local.customProgramCacheKey = source.customProgramCacheKey
+      }
+    }
+    return local
+  }
+  function prepare(node) {
+    if (node.isMesh) {
+      if (node.isInstancedMesh) instances.push(node)
+      node.geometry = copy(node.geometry)
+      node.material = Array.isArray(node.material) ? node.material.map(copy) : copy(node.material)
+    }
+    // Hidden lids and spare handfuls would distort the centre of rotation.
+    for (const child of [...node.children]) {
+      if (child.visible) prepare(child)
+      else node.remove(child)
+    }
+  }
+  prepare(body)
+  return () => {
+    for (const instance of instances) instance.dispose()
+    for (const asset of copies.values()) asset.dispose()
+    copies.clear()
+    instances.length = 0
+  }
+}
+
+export function inspectModel(s) {
+  const id = inspectedId(s), body = id && inHand(s, id)
+  if (!body) return null
+  const root = new T.Group(), release = isolate(body)
+  root.name = id
+  root.add(body)
+  const box = new T.Box3().setFromObject(root, true)
+  if (box.isEmpty()) {
+    release()
+    return null
+  }
+  body.position.sub(box.getCenter(new T.Vector3()))
+  root.updateMatrixWorld(true)
+  return {
+    root,
+    dispose() {
+      root.removeFromParent()
+      release()
+    },
+  }
+}

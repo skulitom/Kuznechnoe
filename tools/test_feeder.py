@@ -1,21 +1,14 @@
 """Follow a registered delivery through the substation and the next morning."""
-from test_bin_route import browser, errors, get_up, go, state, sync_playwright, take, until, visit
+from test_bin_route import browser, collect_stack, errors, get_up, go, send_stack, state, sync_playwright, take, until, visit
 
 
 def meter(p):
     go(p, 458.327, -104.392, 457.629, -105.647, -2.8)
 
 
-def send(p, item):
-    go(p, 1185.890, 112.987, 1185.412, 114.232, 17.55)
-    take(p, 'collection')
-    p.click(f'[data-send-stack={item}]')
-    until(p, f"s.phone.parcel?.id==='{item}' && !s.phone.food.{item}")
-
-
 def exercise(p):
     get_up(p)
-    send(p, 'alenka')
+    send_stack(p, 'alenka')
     meter(p)
     take(p, 'check the meter')
     assert not state(p)['feeder']['ready']
@@ -30,12 +23,9 @@ def exercise(p):
     meter(p)
     take(p, 'connect return line')
     until(p, 's.feeder.engaged && s.feeder.expressUsed && s.phone.parcel.ready')
-    go(p, 1188.055, 113.765, 1188.306, 115.343, 15.38)
-    take(p, 'collection')
-    p.click('[data-reclaim]')
-    until(p, '!s.phone.parcel && s.phone.food.alenka===2')
+    collect_stack(p)
     assert state(p)['watch']['day'] == 1
-    send(p, 'buratino')
+    send_stack(p, 'buratino')
     assert not state(p)['phone']['parcel']['ready']
     p.click('#settings')
     p.click('#putBack')

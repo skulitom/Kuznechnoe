@@ -7,6 +7,7 @@ import { findIds } from '../src/foragePlan.js'
 import { rodId } from '../src/fishPlan.js'
 import { food, foodIds, isRest, remainder, roomFor, staysInHand } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
+import { play } from '../src/gameMode.js'
 import { nearbyThing } from '../src/fireworks.js'
 import { pocket } from '../src/pocket.js'
 import { snowPlay } from '../src/snowPlay.js'
@@ -725,4 +726,37 @@ test('the cassette player is never thrown', () => {
   t.hold(deckId)
   assert.equal(t.go(.05), undefined)
   assert.ok(!t.lying.size && t.bag.portions(deckId))
+})
+
+test('an active bin removes empties and only the person depositing them gets a refund once', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const bins = [{ i: 0, x: 0, y: .6, z: -1.1, r: .34, deep: .25, wide: .1 }]
+  const payments = []
+  const { bag, s, toss, run, lying, hold } = thrower({ pitch: .6, overnight: { gear: true } },
+    open, () => .37, bins, { recycled: amount => payments.push(amount) })
+  assert.ok(bag.takeToken() && bag.installChip())
+  bag.buyFood('rest-alenka', 3)
+  bag.buyFood('alenka', 1)
+  hold('rest-alenka')
+  assert.ok(toss.tidy())
+  assert.equal(lying.size, 0)
+  assert.equal(toss.empties(), 0)
+  assert.equal(bag.portions('alenka'), 1)
+  assert.ok(!s.food)
+  assert.ok(!toss.tidy())
+  bag.buyFood('rest-baikal')
+  hold('rest-baikal')
+  assert.equal(toss.put(), 'rest-baikal')
+  const empty = lying.get(1)
+  assert.equal(empty.b, 0)
+  run(2)
+  assert.equal(lying.size, 0)
+  lying.set(2, { ...empty, by: 1, age: 0 })
+  run(2)
+  assert.equal(lying.size, 0)
+  assert.deepEqual(payments, [15, 5])
+  assert.equal(bag.roubles, 20)
+  bag.nextDay()
+  assert.equal(bag.roubles, 20)
 })

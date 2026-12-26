@@ -39,7 +39,7 @@ function paint(ctx, { wrist, time, day }) {
 }
 
 const matte = color => new T.MeshLambertMaterial({ color, userData: { held: true } })
-function watchCase(sleeve, canvas) {
+export function watchCase(sleeve, canvas) {
   const band = new T.Group()
   band.position.y = -.084
   sleeve.add(band)

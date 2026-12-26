@@ -16,6 +16,15 @@ export function inventoryGrid(items, capacity, bag) {
   return cells
 }
 
+// A grid cell can represent several items. The stack's top item follows
+// what is in hand, unless a specific row in the menu was pointed out.
+export function inspectionTarget(entries, selected, tile, variant) {
+  if (tile?.equipped) return tile.equipped
+  const stack = entries.find(i => i.slot === (tile?.item ?? selected))
+  const item = variant ? stack?.items.find(i => i.id === variant) : stack
+  if (item && (item.count !== 0 || item.held)) return item.id
+}
+
 // The drag image lives inside the modal so it stays over both panes.
 // Decide on release, using the actual destination even with touch capture.
 export function inventoryDrag(root, drop) {
@@ -112,4 +121,32 @@ export function sizeCards(root) {
     flow.onfocusin = e => select(Math.floor((e.target.getBoundingClientRect().left - flow.getBoundingClientRect().left) / width))
     select(+nav.dataset.page || 0)
   }
+}
+
+// Keep actions near their cell without covering the close button or
+// extending the list. On a narrow screen centre the card over the grid.
+export function menuPosition(width, height, size, cell, margin = 8) {
+  const fit = (at, room) => Math.max(margin, Math.min(at, room - margin))
+  const x = width - size.width, y = height - size.height
+  if (!cell) return { left: x / 2, top: y / 2 }
+  const left = cell.left > width - cell.right ? cell.left - size.width - margin : cell.right + margin
+  return { left: fit(left, x), top: fit((cell.top + cell.bottom - size.height) / 2, y) }
+}
+
+export function placeMenu(menu, anchor) {
+  const container = menu.offsetParent
+  if (!container) return
+  const area = container.getBoundingClientRect(), rect = anchor?.getBoundingClientRect()
+  const cell = rect && {
+    left: rect.left - area.left, right: rect.right - area.left,
+    top: rect.top - area.top, bottom: rect.bottom - area.top,
+  }
+  const nav = menu.querySelector('.cardNav')
+  if (nav) nav.hidden = true
+  menu.classList.remove('paged')
+  const flow = menu.querySelector('.cardFlow')
+  if (flow.offsetHeight > flow.parentNode.clientHeight) menu.classList.add('paged')
+  const { left, top } = menuPosition(area.width, area.height, menu.getBoundingClientRect(), cell)
+  menu.style.left = left + 'px'
+  menu.style.top = top + 'px'
 }

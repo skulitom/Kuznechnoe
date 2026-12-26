@@ -93,19 +93,27 @@ const validPlace = (id, pos) => (kept.has(id) || gearSlots.has(id)) && Number.is
 const equipment = new Set(['whistle', 'thermos', rodId, ropeId, sledId, discId])
 const isDigit = digit => typeof digit === 'string' && /^[0-9]$/.test(digit)
 
+export const recyclingRate = 5
+
 // Only stacks completely described by their id and quantity can travel.
 // Skewers have a cooking state, and burs can be fresh or dry.
+const fireworks = new Set(['rockets', 'sparklers', ...crackerIds])
 const looseFinds = findOrder.filter(id => id !== 'burs')
-const packable = new Set(foodIds.filter(id => !single(id) && !isSkewer(id) &&
-  (isPart(id) || isFish(id) || ['drink', 'bite', 'bag', 'cook'].includes(food(id).way))))
+const packable = new Set(foodIds.filter(id => !single(id) && !isSkewer(id) && !isRest(id)))
 const validSource = source => typeof source === 'string' && /^[a-z0-9:.,_+-]{1,96}$/i.test(source)
 function validStack(id, n) {
   return Number.isSafeInteger(n) && n > 0 &&
-    (looseFinds.includes(id) ? n <= handful[id] : packable.has(id) && n <= roomFor * food(id).portions)
+    (fireworks.has(id) || (looseFinds.includes(id) ? n <= handful[id] : packable.has(id) && n <= roomFor * food(id).portions))
 }
-function readParcel(value) {
-  if (!story() || !value || !validSource(value.source) || typeof value.ready !== 'boolean' || !validStack(value.id, value.count)) return null
-  return { id: value.id, count: value.count, source: value.source, ready: value.ready }
+function readParcels(data) {
+  if (!story()) return []
+  const parcels = []
+  for (const p of Array.isArray(data.parcels) ? data.parcels : [data.parcel]) {
+    if (!p || !validSource(p.source) || typeof p.ready !== 'boolean' || !validStack(p.id, p.count) || parcels.some(row => row.id === p.id)) continue
+    parcels.push({ id: p.id, count: p.count, source: p.source, ready: p.ready })
+    if (parcels.length === 4) break
+  }
+  return parcels
 }
 
 export function heldItem(s) {
@@ -298,7 +306,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let issued = neural && data.issued === true
   const pairs = known(story() && data.pairs, shoeRack.map(pair => pair.id))
   const fitted = known(story() && data.fitted, ['lens', 'felt'])
-  if (!pairs.has('felt')) fitted.delete('felt')
+  if (!neural && !pairs.has('felt')) fitted.delete('felt')
   const layers = known(story() && data.layers, ['coat', 'hands', 'legs'])
   const wearing = known(data.wearing, [...layers])
   const clips = toolClips(data.clips, id => id === 'lens' ? lenses > 0 : id === 'watch' || id === 'light' || meals.has(id), save)
@@ -316,6 +324,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let signatures = Array.isArray(data.signatures) ? data.signatures.filter(text => readEntry(text)).slice(-mostSignatures) : []
   const climbs = Object.fromEntries(Object.entries(metres).map(([id, most]) => [id, data.climbs?.[id] > 0 && data.climbs[id] <= most ? data.climbs[id] : 0]))
   const notes = Object.fromEntries(Object.entries(noted).map(([kind, ids]) => [kind, known(data.notes?.[kind], ids)]))
+  // A hidden cassette can return to its hiding place without erasing
+  // progress towards the collection badge.
+  const tapeLog = known(story() && data.tapeLog, secretTapes)
   // Older saves may hold an item passed by a friend without its discovery.
   if (story()) for (const id of noted.devices) if (meals.has(id)) notes.devices.add(id)
   let hasToken = neural || story() && data.hasToken === true
@@ -334,24 +345,28 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     cats: () => cats.filter(c => petted.has(c.name)).length, visitors: () => visitors.filter(c => petted.has(c.name)).length,
     hiders: () => hiders.filter(c => petted.has(c.name)).length, allCats: () => petted.size,
     ...Object.fromEntries(Object.keys(noted).map(kind => [kind, () => notes[kind].size])),
+    tapes: () => new Set([...tapeLog, ...notes.tapes]).size,
     rares: () => Object.keys(hunted).length, tidy: () => binned,
   }
   const availableThemes = () => Object.keys(themes).filter(id => id !== 'signal' || found.has('granite'))
   let wallpaper = availableThemes().includes(data.wallpaper) ? data.wallpaper : null
 
-  // Tomorrow's Forecast keeps marked stacks in the bag. Counts and partly
-  // used items still live in one place. Eating or sharing spends them normally.
   const supplies = ['rockets', 'sparklers', ...crackerIds, ...findOrder, ...foodIds]
   let morning
   if (story() && Number.isSafeInteger(data.morning?.lost) && data.morning.lost >= 0 && data.morning.lost <= supplies.length)
-    morning = { lost: data.morning.lost, kept: [...known(data.morning.kept, supplies)].slice(0, 3) }
-  let marked = [...known(story() && data.marked, [...kept, ...foodIds])].slice(0, 3)
-  let parcel = readParcel(data.parcel), delivered = story() && data.delivered === true
+    morning = { lost: data.morning.lost, kept: [...known(data.morning.kept, supplies)].slice(0, 4) }
+  let parcels = readParcels(data), delivered = story() && data.delivered === true
   let expressUsed = story() && data.expressUsed === true
-  const received = known(story() && data.received, looseFinds)
+  let roubles = story() && Number.isSafeInteger(data.roubles) && data.roubles > 0 ? data.roubles : 0
+  const active = gear => story() && neural && (issued || gear === true)
+  const binCapacity = (limit, gear) => active(gear) ? 1 + ([1, 2, 3].includes(limit) ? limit : 0) : 0
+  // Older marks referred to stacks still in the bag. Keep their quantities,
+  // including loose finds, without creating parcels the player never posted.
+  const received = known(story() && data.received, findOrder)
+  for (const id of known(story() && data.marked, findOrder)) received.add(id)
   let forage
   function savedFind(id) {
-    if (!marked.includes(id) && !received.has(id)) return 0
+    if (!received.has(id)) return 0
     const n = (forage ?? data.provisions)?.[id]
     return Number.isInteger(n) && n > 0 && n <= handful[id] ? n : 0
   }
@@ -363,61 +378,59 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     }
     forage = s
   }
-  function canMark(id) {
-    if (!story() || !id || lent.has(id)) return false
-    if (id === 'rockets') return !!rockets
-    if (id === 'sparklers') return !!sparklers
-    if (crackerIds.includes(id)) return !!crackers[id]
-    if (findOrder.includes(id)) return forage?.[id] > 0
-    return meals.has(id) && !isRest(id) && !isTape(id) && !isDevice(id) && id !== deckId
-  }
-  function atRisk(gear) {
-    return [...meals.keys(), ...findOrder, ...crackerIds, 'rockets', 'sparklers']
-      .filter(id => canMark(id) && !(gear && equipment.has(id)))
-  }
-  const protectedItems = (limit, gear) => marked.filter(id => canMark(id) && !(gear && equipment.has(id))).slice(0, limit)
-  function mark(id, limit, gear) {
-    if (!canMark(id) || gear && equipment.has(id) || ![1, 2, 3].includes(limit)) return false
-    const present = protectedItems(limit, gear)
-    if (present.includes(id)) marked = present.filter(item => item !== id)
-    else if (present.length < limit) marked = [...present, id]
-    else return false
-    save()
-    return true
-  }
   const foods = () => [...meals.keys()].filter(id => !isRest(id))
   const portions = id => meals.get(id) ?? 0
-  const stackSize = id => looseFinds.includes(id) ? forage?.[id] ?? 0 : portions(id)
-  function canDeposit(id) {
-    return story() && !parcel && !marked.includes(id) && !lent.has(id) && validStack(id, stackSize(id))
+  function stackSize(id) {
+    if (id === 'rockets') return rockets
+    if (id === 'sparklers') return sparklers
+    if (crackerIds.includes(id)) return crackers[id]
+    if (findOrder.includes(id)) return forage?.[id] ?? savedFind(id)
+    return portions(id)
   }
-  // Move both sides in one save. If the browser refuses the write,
-  // restore the stack and leave the previous delivery available.
-  function transfer(id, n, next) {
-    const previous = parcel, past = delivered, before = stackSize(id), tracked = received.has(id)
-    function carry(amount, remember) {
-      if (looseFinds.includes(id)) {
-        forage[id] = amount
-        if (remember) received.add(id)
-        else received.delete(id)
-      } else if (amount) meals.set(id, amount)
-      else meals.delete(id)
-    }
-    carry(n, !next)
-    if (!next && previous?.ready) delivered = true
-    parcel = next
+  // Capture the clips once, before removing anything can cause another
+  // tool to slide automatically into a vacant slot.
+  const inField = () => new Set(neural ? Object.values(clips.worn()) : [])
+  function atRisk() {
+    if (!story()) return []
+    const worn = inField()
+    return [...meals.keys(), ...findOrder, ...fireworks].filter(id =>
+      !lent.has(id) && !isRest(id) && id !== deckId && !worn.has(id) && stackSize(id) > 0)
+  }
+  function canDeposit(id, limit, gear) {
+    return parcels.length < binCapacity(limit, gear) && !parcels.some(p => p.id === id) &&
+      !lent.has(id) && (!looseFinds.includes(id) || !!forage) && validStack(id, stackSize(id))
+  }
+  function carry(id, amount, remember) {
+    if (looseFinds.includes(id)) {
+      forage[id] = amount
+      if (remember) received.add(id)
+      else received.delete(id)
+    } else if (id === 'rockets') rockets = amount
+    else if (id === 'sparklers') sparklers = amount
+    else if (crackerIds.includes(id)) crackers[id] = amount
+    else if (amount) meals.set(id, amount)
+    else meals.delete(id)
+  }
+  // Both sides of the transfer go into one save. A failed write must leave
+  // the original order, quantity and collection point available for retry.
+  function transfer(parcel, amount) {
+    const { id } = parcel, previous = parcels, past = delivered, before = stackSize(id), tracked = received.has(id)
+    carry(id, amount, !!amount)
+    if (amount && parcel.ready) delivered = true
+    parcels = amount ? parcels.filter(p => p !== parcel) : [...parcels, parcel]
     if (save(true)) return true
-    parcel = previous
+    parcels = previous
     delivered = past
-    carry(before, tracked)
+    carry(id, before, tracked)
     return false
   }
-  function deposit(id, source) {
-    if (!validSource(source) || !canDeposit(id)) return false
-    return transfer(id, 0, { id, count: stackSize(id), source, ready: false })
+  function deposit(id, source, limit, gear) {
+    if (!validSource(source) || !canDeposit(id, limit, gear)) return false
+    return transfer({ id, count: stackSize(id), source, ready: false }, 0)
   }
-  function expedite() {
-    if (!story() || expressUsed || !parcel || parcel.ready) return false
+  function expedite(gear) {
+    const parcel = parcels.find(p => !p.ready)
+    if (!active(gear) || expressUsed || !parcel) return false
     parcel.ready = true
     expressUsed = true
     if (save(true)) return true
@@ -425,50 +438,81 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     expressUsed = false
     return false
   }
-  function collect(source) {
-    if (!story() || !parcel || !validSource(source) || lent.has(parcel.id)) return false
+  function collect(source, id = parcels[0]?.id, gear) {
+    const parcel = parcels.find(p => p.id === id)
+    if (!active(gear) || !parcel || !validSource(source) || lent.has(id)) return false
     if (parcel.ready ? source === parcel.source : source !== parcel.source) return false
-    const { id } = parcel, here = stackSize(id), n = here + parcel.count
-    if (!validStack(id, n)) return false
-    if (looseFinds.includes(id)) {
-      if (!forage) return false
-    } else if (foodCount({ foods, portions }) - count(id, here) + count(id, n) > roomFor) return false
-    return transfer(id, n, null)
+    const here = stackSize(id), n = here + parcel.count
+    if (!validStack(id, n) || looseFinds.includes(id) && !forage) return false
+    if (packable.has(id) && foodCount({ foods, portions }) - count(id, here) + count(id, n) > roomFor) return false
+    return transfer(parcel, n)
   }
-  function nextDay({ gear, limit }) {
+  function recycle(n = 1, gear) {
+    if (!active(gear) || !Number.isSafeInteger(n) || n < 1) return 0
+    const earned = n * recyclingRate
+    if (!Number.isSafeInteger(roubles + earned)) return 0
+    roubles += earned
+    if (save(true)) return earned
+    roubles -= earned
+    return 0
+  }
+  function recycleEmpties(gear) {
+    if (!active(gear)) return 0
+    const before = [...meals]
+    let n = 0
+    for (const [id, quantity] of before) {
+      if (!isRest(id) || lent.has(id)) continue
+      n += quantity
+      meals.delete(id)
+    }
+    if (!n) return 0
+    const paid = recycle(n, gear)
+    if (!paid) {
+      meals.clear()
+      for (const [id, quantity] of before) meals.set(id, quantity)
+    }
+    return paid
+  }
+  function nextDay() {
     if (!story()) return
+    const worn = inField()
     if (!neural) hasToken = false
     layout.delete('helmet')
     expressUsed = false
-    if (parcel) parcel.ready = true
+    for (const parcel of parcels) parcel.ready = true
+    morning = { kept: parcels.map(p => p.id), lost: atRisk().length }
     received.clear()
-    marked = protectedItems(limit, gear)
-    morning = { kept: [...marked], lost: atRisk(gear).length - marked.length }
+
+    // Clocking in opens the bins. Only the wearer's own chip carries gear.
+    // The watch, torch and one pair of binoculars belong to the starter kit.
+    lenses = Math.min(lenses, 1)
+    cans.clear()
+    if (!neural || packedBag) pack = false
+    packedBag = false
+    if (!neural) wearing.clear()
+    for (const id of layers) if (!wearing.has(id)) layers.delete(id)
+    if (!neural) shoes = 'street'
+    for (const id of pairs) if (shoes !== id) pairs.delete(id)
+    if (!neural) fitted.clear()
+
+    // A found tool can be picked up at its original spot tomorrow. Clear
+    // its claim even if it was on the ground when the town reset.
+    for (const id of notes.tapes) tapeLog.add(id)
+    notes.tapes.clear()
+    if (!neural || notes.devices.has(dialId) && !meals.has(dialId)) dialParts = []
+    for (const id of notes.devices) if (!worn.has(id)) notes.devices.delete(id)
     for (const id of meals.keys()) {
-      if (isDevice(id)) {
-        if (neural) continue
-        notes.devices.delete(id)
-        if (id === dialId) dialParts = []
+      if (id === deckId) continue // Borrowed from the shared town.
+      if (worn.has(id) && !lent.has(id)) {
+        meals.set(id, Math.min(meals.get(id), food(id).portions))
+        continue
       }
-      if (isTape(id) || id === deckId || marked.includes(id)) continue
-      if (gear && equipment.has(id)) continue
       meals.delete(id)
       lent.delete(id)
     }
-    for (const id of findOrder) if (forage && !marked.includes(id)) forage[id] = 0
-    for (const id of crackerIds) if (!marked.includes(id)) crackers[id] = 0
-    if (!marked.includes('rockets')) rockets = 0
-    if (!marked.includes('sparklers')) sparklers = 0
-    if (!gear) {
-      pack = false
-      packedBag = false
-      layers.clear()
-      wearing.clear()
-      pairs.clear()
-      // A fitted pair is itself a story tool.
-      if (fitted.has('felt')) pairs.add('felt')
-      if (!pairs.has(shoes)) shoes = 'street'
-    }
+    if (forage) for (const id of findOrder) forage[id] = 0
+    for (const id of crackerIds) crackers[id] = 0
+    rockets = sparklers = 0
     save()
   }
   function state() {
@@ -491,6 +535,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(sparklers && { sparklers }),
       ...Object.fromEntries(crackerIds.filter(id => crackers[id]).map(id => [id, crackers[id]])),
       ...(dialParts.length && { dialParts }),
+      ...(tapeLog.size && { tapeLog: [...tapeLog] }),
       ...(meals.size > lent.size && { food: keepable() }),
       ...(fireIds.some(id => toasts[id] && meals.has(id)) && { toast: Object.fromEntries(fireIds.filter(id => toasts[id] && meals.has(id)).map(id => [id, toasts[id]])) }),
       ...(pack && { pack }),
@@ -501,12 +546,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(morning && { morning }),
       ...(fitted.size && { fitted: [...fitted] }),
       ...clips.saved(),
-      ...(parcel && { parcel: { ...parcel } }),
+      ...(parcels.length && { parcels: parcels.map(p => ({ ...p })) }),
+      ...(roubles && { roubles }),
       ...(expressUsed && { expressUsed }),
       ...(delivered && { delivered }),
-      ...(marked.length && { marked }),
       ...(received.size && { received: [...received] }),
-      ...((marked.length || received.size) && { provisions: Object.fromEntries(findOrder.filter(savedFind).map(id => [id, savedFind(id)])) }),
+      ...(received.size && { provisions: Object.fromEntries(findOrder.filter(savedFind).map(id => [id, savedFind(id)])) }),
       ...(layers.size && { layers: [...layers], wearing: [...wearing] }),
       ...(pairs.size && { pairs: [...pairs], shoes }),
       ...(Object.keys(hunted).length && { hunted: { ...hunted } }),
@@ -735,7 +780,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       care = record
       save()
     },
-    fitted: id => fitted.has(id),
+    fitted: id => fitted.has(id) && (id !== 'felt' || pairs.has(id)),
     retrofit(id) {
       if (!story() || fitted.has(id)) return false
       if (id === 'lens' ? !lenses : id !== 'felt' || !pairs.has(id)) return false
@@ -745,13 +790,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     get morning() { return morning },
     get delivered() { return delivered },
-    get parcel() { return parcel && { ...parcel } },
+    get parcel() { return parcels.length ? { ...parcels[0] } : null },
+    get parcels() { return parcels.map(p => ({ ...p })) },
+    get roubles() { return roubles },
     get expressUsed() { return expressUsed },
-    stackSize, canDeposit, deposit, expedite, collect,
-    bindForage, canMark, protectedItems, atRisk, mark, nextDay,
+    stackSize, binCapacity, canDeposit, deposit, expedite, collect, recycle, recycleEmpties,
+    bindForage, atRisk, nextDay,
     equipment: id => equipment.has(id),
     keepForage() {
-      if (received.size || marked.some(id => findOrder.includes(id))) save()
+      if (received.size) save()
     },
     wornTools: clips.worn,
     clip: clips.clip,
@@ -843,7 +890,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     portions,
     amount: id => meals.has(id) ? count(id, meals.get(id)) : 0,
     get dial() { return meals.has(dialId) ? dialParts.length : undefined },
-    takeDial(level = 0) {
+    // Finding the same instrument restores its repairs. An explicit level
+    // instead describes the actual instrument handed over by a friend.
+    takeDial(level = neural ? dialParts.length : 0) {
       if (meals.has(dialId) || !validDial(level)) return false
       clips.beforePickup(dialId)
       meals.set(dialId, 1)

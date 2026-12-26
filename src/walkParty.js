@@ -12,7 +12,7 @@ import { sparkLife } from './snowPlay.js'
 import { skies, periods, events } from './conditions.js'
 import { partySize } from './partyPlayers.js'
 import { blastCooldown } from './quarry.js'
-import { passes, readThing, writeThing } from './tossPlan.js'
+import { canPickUp, passes, readThing, writeThing } from './tossPlan.js'
 import { signs } from './pals.js'
 import { readAid } from './aidTogether.js'
 import { holds, readHeavy } from './heavyPlan.js'
@@ -371,10 +371,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
   const readItem = text => /"k":/.test(text) ? readThing(text) : readDrop(text)
   const writeItem = item => item.k ? writeThing(item) : JSON.stringify({ x: item.x, y: item.y, z: item.z })
   function put(item) {
+    if (item.to !== undefined && item.to !== number(0) && !room?.seen.has(item.to)) delete item.to
     if (local.size >= capacity) {
       // Broken glass and what is in the bins make room, then the oldest berries, burs and
       // snowballs, then food. Nothing else is swept away.
-      const old = [...local], [stale] = old.find(([, i]) => i.g) ?? old.find(([, i]) => i.b !== undefined && isRest(i.k)) ?? old.find(([, i]) => findIds.includes(i.k) || i.k === 'snowball') ?? old.find(([, i]) => isRest(i.k)) ?? old.find(([, i]) => !isDevice(i.k) && foodIds.includes(i.k)) ?? []
+      const old = [...local].filter(([, item]) => canPickUp(item, nobody)), [stale] = old.find(([, i]) => i.g) ?? old.find(([, i]) => i.b !== undefined && isRest(i.k)) ?? old.find(([, i]) => findIds.includes(i.k) || i.k === 'snowball') ?? old.find(([, i]) => isRest(i.k)) ?? old.find(([, i]) => !isDevice(i.k) && foodIds.includes(i.k)) ?? []
       if (!stale) return false
       take(stale, nobody)
     }
@@ -386,11 +387,14 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
   }
   // Everything on the ground of this player's own world, lying still, with a
   // sparkler partly burnt.
-  const lying = () => Array.from(local, ([id, item]) => [id, writeItem(item.k ? { ...item, legs: null, ...(item.k === 'sparklers' && { r: Math.max(0, item.r - (item.age ?? 0)) }) } : item)])
+  const lying = () => Array.from(local, ([id, item]) => [id, writeItem(item.k ? { ...item, legs: null, to: canPickUp(item, nobody) ? undefined : item.to, ...(item.k === 'sparklers' && { r: Math.max(0, item.r - (item.age ?? 0)) }) } : item)])
   const nobody = 9
   function take(id, slot) {
     const item = local.get(id)
-    if (!local.delete(id)) return
+    // Both a guest's request and the host's own pickup go through here.
+    // Handoffs address walker numbers, which can differ from wire slots.
+    if (!item || slot !== nobody && !canPickUp(item, number(slot))) return
+    local.delete(id)
     broadcast('taken ' + id + ' ' + slot, 0, true)
     if (!slot) onPickup?.(item)
     onItems?.()
@@ -455,7 +459,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     if (r.conn && !r.conn.open) r.conn.close()
     if (!r.host) return r
     // Alone again, my own number is the first one, and what lay in my own world comes back.
-    for (const item of local.values()) if (r.faces.includes(item.by)) item.by = r.faces.indexOf(item.by)
+    for (const item of local.values()) {
+      if (r.faces.includes(item.by)) item.by = r.faces.indexOf(item.by)
+      delete item.to
+    }
     for (const item of r.before ?? []) if (local.size < capacity) local.set(nextItem++, item)
     return r
   }
@@ -560,6 +567,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       receive(pose, first, number(place))
     }
     function hide(who) {
+      for (const item of r.items.values()) if (item.to === who) delete item.to
       r.seen.delete(who)
       r.missing.delete(who)
       removed?.(who)
@@ -853,7 +861,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
             if (!thing) return
             // My own throw is already in the air. It only gets its number.
             const mine = thing.k && thing.by === number(r.slot) && r.flying[0]?.s === thing.s && r.flying.shift()
-            if (mine) r.items.delete(-mine.s - 1)
+            if (mine) {
+              r.items.delete(-mine.s - 1)
+              mine.confirmed?.()
+              delete mine.confirmed
+            }
             if (r.items.size < capacity) {
               r.items.set(id, mine || thing)
               onItems?.(mine ? undefined : thing)
@@ -1645,7 +1657,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       if (!Array.isArray(texts)) return
       for (const text of texts.slice(0, capacity)) {
         const item = typeof text === 'string' && text.length < 440 && readItem(text)
-        if (item) local.set(nextItem++, item)
+        if (!item) continue
+        delete item.to
+        local.set(nextItem++, item)
       }
       if (local.size) onItems?.()
     },
@@ -1692,12 +1706,13 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       return !!item && put(item)
     },
     // Throw something for anybody to pick up.
-    toss(thing) {
+    toss(thing, confirmed) {
       const item = readThing(writeThing(thing))
       if (!item) return false
       if (!room || room.host) return put({ ...item, by: number(0) })
       if (room.flying.length >= 8 || room.items.size >= capacity || room.items.has(-item.s - 1) || !request('toss ' + writeThing(item))) return false
       item.by = number(room.slot)
+      if (confirmed) item.confirmed = confirmed
       room.flying.push(item)
       room.items.set(-item.s - 1, item)
       onItems?.(item)
@@ -1709,7 +1724,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     },
     pickUp(id) {
       if (!room || room.host) take(id, 0)
-      else request('take ' + id)
+      else {
+        const item = room.items.get(id)
+        if (item && canPickUp(item, number(room.slot))) request('take ' + id)
+      }
     },
     get schedulesBlasts() { return !room || room.host },
     lightning({ x, z, seed }) {

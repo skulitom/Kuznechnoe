@@ -4,7 +4,7 @@ import { play } from '../src/gameMode.js'
 import { food, roomFor } from '../src/foodPlan.js'
 import { handful } from '../src/foragePlan.js'
 import { partIds } from '../src/partPlan.js'
-import { pocket } from '../src/pocket.js'
+import { pocket, recyclingRate } from '../src/pocket.js'
 
 const a = '18.50:-55.13', b = '16.30:-55.13', c = '21.12:115.53'
 const dawn = { gear: false, limit: 1 }
@@ -12,7 +12,7 @@ test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
 
 function visit(initial = {}) {
-  let row = JSON.stringify(initial), writes = 0, blocked = false
+  let row = JSON.stringify({ neural: true, issued: true, ...initial }), writes = 0, blocked = false
   const store = { getItem: () => row, setItem(_, value) {
     if (blocked) throw new Error('Storage full')
     writes++
@@ -34,7 +34,8 @@ test('an open stack moves as a unit and can only be recalled at its starting poi
   assert.equal(bag.portions('buratino'), 0)
   assert.deepEqual(bag.parcel, { id: 'buratino', count: 7, source: a, ready: false })
   bag.parcel.count = 100
-  bag.state().parcel.ready = true
+  bag.state().parcels[0].ready = true
+  bag.parcels.length = 0
   assert.equal(bag.parcel.count, 7)
   assert.equal(bag.collect(b), false)
   assert.equal(bag.canDeposit('alenka'), false)
@@ -52,12 +53,11 @@ test('an open stack moves as a unit and can only be recalled at its starting poi
 test('a delivery waits through later mornings and merges once with new supplies', () => {
   const { load } = visit({ food: { alenka: 7, buratino: 1, 'home-tea': 2 } })
   const bag = load()
-  assert.ok(bag.mark('home-tea', 1))
-  assert.equal(bag.deposit('home-tea', a), false)
   assert.ok(bag.deposit('alenka', a))
-  assert.equal(bag.mark('alenka', 1), false)
+  assert.ok(bag.deposit('home-tea', b, 1))
+  assert.equal(bag.portions('home-tea'), 0)
   bag.nextDay(dawn)
-  assert.deepEqual(bag.morning, { kept: ['home-tea'], lost: 1 })
+  assert.deepEqual(bag.morning, { kept: ['alenka', 'home-tea'], lost: 1 })
   assert.equal(bag.parcel.ready, true)
   assert.equal(bag.collect(a), false)
   load().nextDay(dawn)
@@ -65,17 +65,20 @@ test('a delivery waits through later mornings and merges once with new supplies'
   later.buyFood('alenka', 3)
   assert.ok(later.collect(c))
   assert.equal(later.portions('alenka'), 10)
-  assert.equal(later.collect(b), false)
+  assert.equal(later.collect(b, 'alenka'), false)
+  assert.deepEqual(load().parcels, [{ id: 'home-tea', count: 2, source: b, ready: true }])
+  assert.ok(later.collect(a, 'home-tea'))
+  assert.equal(load().portions('home-tea'), 2)
   assert.equal(load().parcel, null)
-  assert.deepEqual(load().protectedItems(1), ['home-tea'])
 })
 
 test('fitted parts stay in their sockets, loose parts leave individually despite the shared number', () => {
-  const { load } = visit()
+  const { load } = visit({ neural: false, issued: false })
   const bag = load()
   assert.equal(bag.installChip(), false)
-  assert.ok(bag.takeToken() && bag.installChip())
+  assert.ok(bag.takeToken() && bag.installChip() && bag.registerKit())
   bag.takeDial(1)
+  assert.ok(bag.clip('watch', 'pogoda'))
   assert.equal(bag.deposit('kondensator', a), false)
   for (const id of partIds) bag.buyFood(id)
   for (const id of partIds) assert.ok(bag.canDeposit(id), id)
@@ -114,7 +117,7 @@ test('picked supplies keep their exact count through collection and reloading un
   const saved = load(), restored = {}
   saved.bindForage(restored)
   assert.equal(restored.blueberries, handful.blueberries - 3)
-  assert.deepEqual(saved.protectedItems(1), [])
+  assert.deepEqual(saved.parcels, [])
   saved.nextDay(dawn)
   assert.equal(restored.blueberries, 0)
   assert.deepEqual(load().morning, { kept: [], lost: 1 })
@@ -138,7 +141,7 @@ test('the grocery cap refuses the whole stack and a later collection can use an 
 test('only personal supplies are eligible and corrupt rows cannot create gear, food or invalid destinations', () => {
   const { load } = visit()
   const bag = load()
-  for (const id of ['karta', 'pogoda', 'nitka', 'kryuk', 'tape-guitar', 'thermos', 'whistle', 'verevka', 'fire-bread', 'rest-alenka', 'puzyri']) {
+  for (const id of ['karta', 'pogoda', 'nitka', 'kryuk', 'tape-guitar', 'thermos', 'whistle', 'verevka', 'fire-bread', 'rest-alenka', 'sanki']) {
     bag.buyFood(id)
     assert.ok(bag.portions(id))
     assert.equal(bag.deposit(id, a), false, id)
@@ -181,7 +184,7 @@ test('the destination follows the physical opening across a reordering of the bi
   const player = { x: 16, z: -5 }
   const bag = visit({ food: { alenka: 2 } }).load()
   assert.equal(collectionStop(bins, player), source)
-  const panel = at => collectionPanel(at, bag, () => '', 0)
+  const panel = at => collectionPanel(at, bag, () => '', 0, { neural: true, overnight: { gear: true, limit: 0 } })
   assert.match(panel(source), /data-send-stack="alenka"/)
   assert.match(panel(source), /<small>2\/4<\/small>/)
   assert.ok(bag.deposit('alenka', binKey(source)))
@@ -277,6 +280,7 @@ test('early dispatch stays in the personal crew bag and is disabled in Explore',
     return pocket(undefined, () => store, null)
   }
   const id = 'abcd1234abcd', bag = open(id)
+  assert.ok(bag.takeToken() && bag.installChip() && bag.registerKit())
   bag.buyFood('alenka', 3)
   assert.ok(bag.deposit('alenka', a) && bag.expedite())
   for (const other of [open(), open('abcd1234abce')]) {
@@ -292,4 +296,142 @@ test('early dispatch stays in the personal crew bag and is disabled in Explore',
   assert.equal(other.expressUsed, false)
   assert.equal(other.expedite(), false)
   assert.equal(other.parcel, null)
+})
+
+test('bin access needs a personal chip and a shift, which the crew may share', () => {
+  const { load } = visit({ neural: false, issued: false, food: { alenka: 3, 'rest-alenka': 2 } })
+  const bag = load()
+  assert.equal(bag.binCapacity(3, true), 0)
+  assert.equal(bag.deposit('alenka', a, 3, true), false)
+  assert.equal(bag.recycleEmpties(true), 0)
+  assert.ok(bag.takeToken() && bag.installChip())
+  assert.equal(bag.binCapacity(3), 0)
+  assert.equal(bag.deposit('alenka', a, 3), false)
+  assert.equal(bag.recycleEmpties(), 0)
+  assert.equal(bag.portions('rest-alenka'), 2)
+  assert.equal(bag.binCapacity(0, true), 1)
+  assert.ok(bag.deposit('alenka', a, 0, true))
+  assert.equal(bag.expedite(), false)
+  assert.equal(bag.collect(a), false)
+  assert.equal(bag.recycleEmpties(true), 2 * recyclingRate)
+  assert.ok(bag.expedite(true))
+  const next = load()
+  assert.equal(next.collect(b), false)
+  assert.ok(next.collect(b, 'alenka', true))
+  assert.equal(next.portions('alenka'), 3)
+  assert.equal(next.issued, false)
+})
+
+test('repairs add one bin space apiece and only the first pending stack can go early', () => {
+  const { load } = visit({ food: { alenka: 2, puzyri: 2 }, rockets: 3, sparklers: 4, petards: 2 })
+  const bag = load()
+  for (const [limit, id] of ['rockets', 'sparklers', 'alenka', 'puzyri'].entries()) {
+    assert.equal(bag.binCapacity(limit), 1 + limit)
+    assert.ok(bag.deposit(id, limit === 0 ? a : b, limit))
+    assert.equal(bag.stackSize(id), 0)
+    assert.equal(bag.canDeposit('petards', limit), false)
+  }
+  assert.equal(bag.deposit('petards', c, 99), false)
+  assert.ok(bag.expedite())
+  assert.equal(bag.expedite(), false)
+  assert.deepEqual(bag.parcels.map(p => p.ready), [true, false, false, false])
+  assert.ok(bag.collect(b, 'rockets'))
+  assert.equal(bag.rockets, 3)
+  bag.buyFood('alenka', 1)
+  assert.equal(bag.deposit('alenka', a, 3), false, 'a second identically named parcel could not be addressed')
+  assert.ok(bag.deposit('petards', a, 3))
+  assert.equal(bag.crackers('petards'), 0)
+  bag.nextDay(dawn)
+  const next = load()
+  assert.ok(next.parcels.every(p => p.ready))
+  assert.equal(next.rockets, 0)
+  assert.equal(next.portions('alenka'), 0)
+  assert.ok(next.collect(c, 'petards'))
+  assert.equal(next.crackers('petards'), 2)
+  assert.equal(next.collect(c, 'petards'), false)
+  assert.equal(next.collect(b, 'sparklers'), false)
+  assert.ok(next.collect(a, 'sparklers'))
+  assert.equal(next.sparklers, 4)
+  assert.ok(next.collect(a, 'puzyri'))
+  assert.equal(next.portions('puzyri'), 2)
+  assert.equal(load().parcels.length, 1)
+})
+
+test('recycling removes every personal empty in a single write and keeps the balance across days', () => {
+  const { load, writes, block } = visit({ food: { 'rest-alenka': 3, 'rest-buratino': 2, buratino: 2 } })
+  const bag = load()
+  assert.equal(recyclingRate, 5)
+  block(true)
+  assert.equal(bag.recycleEmpties(), 0)
+  assert.equal(bag.recycle(1), 0)
+  assert.equal(bag.roubles, 0)
+  assert.deepEqual(bag.state(), load().state())
+  block(false)
+  assert.equal(bag.recycleEmpties(), 25)
+  assert.equal(writes(), 1)
+  assert.equal(bag.recycleEmpties(), 0)
+  assert.equal(writes(), 1)
+  assert.equal(bag.portions('buratino'), 2)
+  assert.deepEqual(bag.rests(), [])
+  assert.equal(bag.recycle(2), 10)
+  bag.nextDay(dawn)
+  assert.equal(load().roubles, 35)
+  assert.equal(load().portions('buratino'), 0)
+  for (const bad of [-1, 0, 1.5, null, '1', Number.MAX_SAFE_INTEGER]) assert.equal(bag.recycle(bad), 0)
+  assert.equal(visit({ roubles: -8 }).load().roubles, 0)
+  play('explore')
+  const other = visit({ roubles: 100, food: { 'rest-alenka': 1 } }).load()
+  assert.equal(other.roubles, 0)
+  assert.equal(other.recycleEmpties(true), 0)
+  assert.equal(other.portions('rest-alenka'), 1)
+})
+
+test('old marks remain carried until spent or deposited, and a real old parcel survives exactly once', () => {
+  const parcel = { id: 'alenka', count: 3, source: a, ready: true }
+  const { load } = visit({ parcel, marked: ['buratino', 'leaves', 'berries'], food: { buratino: 2 },
+    provisions: { leaves: 8, berries: 7 } })
+  load().step()
+  const bag = load(), s = {}
+  bag.bindForage(s)
+  assert.equal(s.leaves, 8)
+  assert.equal(s.berries, 7)
+  assert.equal(bag.portions('buratino'), 2)
+  assert.deepEqual(bag.parcels, [parcel])
+  assert.ok(!('marked' in bag.state()) && !('mark' in bag))
+  assert.ok(bag.deposit('leaves', b, 1))
+  bag.nextDay(dawn)
+  const next = load(), day = {}
+  next.bindForage(day)
+  assert.equal(next.portions('buratino'), 0)
+  assert.equal(day.berries ?? 0, 0)
+  assert.ok(next.collect(c, 'leaves'))
+  assert.equal(day.leaves, 8)
+  assert.ok(next.collect(c, 'alenka'))
+  assert.deepEqual(load().parcels, [])
+  assert.equal(load().portions('alenka'), 3)
+  assert.deepEqual(visit({ parcel, parcels: [parcel, parcel, null, { ...parcel, id: 'pogoda' }] }).load().parcels, [parcel])
+})
+
+test('a collection point routes each posted stack separately and lists only unposted supplies', async () => {
+  const { binKey, collectionPanel, collectionNote } = await import('../src/collection.js')
+  const bag = visit({ food: { alenka: 2, buratino: 3 }, rockets: 3 }).load()
+  const places = [{ x: 1, z: 0, i: 0 }, { x: 2, z: 0, i: 1 }]
+  const [first, second] = places
+  const s = { neural: true, x: 0, z: 0, overnight: { gear: true, limit: 2 } }
+  const panel = b => collectionPanel(b, bag, () => '', 2, s, true)
+  const note = () => collectionNote(s, bag, () => '', b => 'at-' + b.i, places)
+  assert.ok(bag.deposit('alenka', binKey(first), 2))
+  assert.ok(bag.deposit('buratino', binKey(second), 2))
+  assert.match(panel(first), /data-reclaim="alenka"/)
+  assert.doesNotMatch(panel(first), /data-reclaim="buratino"/)
+  assert.match(panel(first), /data-send-stack="rockets"/)
+  assert.match(panel(first), /data-tidy[^<]+\+10 ₽/)
+  assert.match(note(), /at-0[\s\S]+at-1/)
+  bag.nextDay()
+  assert.match(panel(first), /data-reclaim="buratino"/)
+  assert.doesNotMatch(panel(first), /data-reclaim="alenka"/)
+  assert.match(note(), /at-1[\s\S]+at-0/)
+  assert.ok(bag.collect(binKey(first), 'buratino'))
+  assert.equal(bag.portions('buratino'), 3)
+  assert.equal(bag.parcel.id, 'alenka')
 })

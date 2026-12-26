@@ -1,15 +1,15 @@
-import * as T from 'three'
+import { previewFrames } from './previewFrames.js'
 import { tr } from './language.js'
-import { dressedWalker, outfit } from './previewOutfit.js'
+import { outfit } from './previewOutfit.js'
 
 const turn = Math.PI * 2
 const wrap = angle => ((angle % turn) + turn) % turn
 
-// A separate, small drawing buffer leaves the town and its camera untouched.
-// Keep this canvas across updates of the wardrobe and its live readouts.
+// The paper portrait stays in place until the first frame is ready. Changing
+// a slot never waits for a model, a shader, or a readback from the graphics card.
 export function previewWalker({ s, bag, slot = () => 0, reduced = false }) {
-  let canvas, fallback, renderer, camera, scene, observer, figure, signature, motion
-  let frame, drag, last, pause = 0, angle = .31, failed = false
+  let canvas, fallback, frames, observer, motion, subject, signature, width, height
+  let frame, drag, last, pause = 0, angle = .31, failed = false, ready = false
   const calm = () => reduced || motion?.matches
 
   function stop() {
@@ -19,17 +19,12 @@ export function previewWalker({ s, bag, slot = () => 0, reduced = false }) {
 
   function dispose() {
     stop()
+    frames?.stop()
     observer?.disconnect()
     motion?.removeEventListener?.('change', fit)
-    if (canvas) {
-      canvas.removeEventListener?.('webglcontextlost', fail)
-      if (canvas.parentNode && fallback) canvas.replaceWith(fallback)
-    }
-    figure?.dispose()
-    renderer?.dispose()
-    if (renderer && !renderer.getContext().isContextLost()) renderer.forceContextLoss()
-    canvas = fallback = renderer = camera = scene = observer = figure = signature = drag = motion = undefined
-    failed = false
+    if (canvas?.parentNode && fallback) canvas.replaceWith(fallback)
+    canvas = fallback = frames = observer = signature = drag = motion = undefined
+    ready = failed = false
     pause = 0
     angle = .31
   }
@@ -40,47 +35,46 @@ export function previewWalker({ s, bag, slot = () => 0, reduced = false }) {
   }
 
   function paint() {
-    if (!renderer || !figure) return
-    figure.root.rotation.y = angle
+    if (!frames || !width || !height) return
     canvas.setAttribute('aria-valuenow', Math.round(angle * 360 / turn) % 360)
-    try {
-      renderer.render(scene, camera)
-    } catch {
-      fail()
+    frames.draw({ kind: 'player', subject, width, height, yaw: angle })
+  }
+
+  function presented() {
+    if (!canvas || !fallback) return
+    if (!ready && fallback.isConnected) {
+      ready = true
+      fallback.replaceWith(canvas)
+      observer.disconnect()
+      observer.observe(canvas)
     }
+    if (!calm() && canvas.isConnected && frame === undefined) frame = requestAnimationFrame(spin)
   }
 
   function spin(time) {
     frame = undefined
     if (!canvas?.isConnected || calm()) return
-    // Limit the secondary view to 24 frames per second.
-    if (last === undefined || time - last >= 40) {
-      // Leave a keyboard user's chosen angle alone until they leave the slider.
-      if (!drag && time >= pause && !canvas.matches(':focus-visible')) {
-        angle = wrap(angle + Math.min(100, time - (last ?? time)) * turn / 18000)
-        paint()
-      }
+    // Let slow frames finish before requesting another, and keep a
+    // keyboard user's chosen angle until they leave the slider.
+    if (!drag && time >= pause && !canvas.matches(':focus-visible') && (last === undefined || time - last >= 50)) {
+      angle = wrap(angle + Math.min(100, time - (last ?? time)) * turn / 18000)
       last = time
-    }
-    if (renderer) frame = requestAnimationFrame(spin)
+      paint()
+    } else frame = requestAnimationFrame(spin)
   }
 
   function fit() {
-    if (!canvas) return
+    const element = ready ? canvas : fallback
+    if (!element?.isConnected) return
+    const { clientWidth: w, clientHeight: h } = element
+    if (!w || !h) return stop()
+    const scale = Math.min(2, 512 / h, 384 / w, window.devicePixelRatio || 1)
+    const x = Math.max(1, Math.round(w * scale)), y = Math.max(1, Math.round(h * scale))
+    if (width === x && height === y && ready && (calm() || frame !== undefined)) return
+    width = x
+    height = y
     stop()
-    const { clientWidth: width, clientHeight: height } = canvas
-    if (!width || !height || !canvas.isConnected) return
-    try {
-      const scale = Math.min(2, 512 / height, 384 / width, window.devicePixelRatio || 1)
-      renderer.setSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)), false)
-      const h = Math.max(1.1, .46 * height / width), w = h * width / height
-      Object.assign(camera, { left: -w, right: w, top: h, bottom: -h })
-      camera.updateProjectionMatrix()
-      paint()
-      if (renderer && !calm()) frame = requestAnimationFrame(spin)
-    } catch {
-      fail()
-    }
+    paint()
   }
 
   function rotate(next) {
@@ -121,42 +115,32 @@ export function previewWalker({ s, bag, slot = () => 0, reduced = false }) {
       e.stopPropagation()
       rotate(next[e.key])
     }
-    const context = canvas.getContext('webgl2', { alpha: true, antialias: true })
-    if (!context) return fail()
-    renderer = new T.WebGLRenderer({ canvas, context, alpha: true })
-    renderer.debug.onShaderError = () => { throw new Error('Preview shader failed') }
-    canvas.addEventListener('webglcontextlost', fail)
+    frames = previewFrames(canvas, presented, fail)
+    if (!frames) return fail()
     motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
     motion?.addEventListener?.('change', fit)
-    scene = new T.Scene()
-    camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 10)
-    camera.position.set(0, 1.5, -5)
-    camera.lookAt(0, 1, 0)
-    const key = new T.DirectionalLight(0xffefd9, 2.35), rim = new T.DirectionalLight(0xc5f4ff, 2.2)
-    key.position.set(3, 5, -4)
-    rim.position.set(-4, 3, 2)
-    scene.add(new T.HemisphereLight(0xfff8ee, 0xc7d2eb, 1.9), key, rim)
     observer = new ResizeObserver(fit)
-    observer.observe(canvas)
   }
 
   function mount(element) {
     if (!element || failed) return
     try {
       if (!canvas) start()
-      if (!renderer) return
+      if (!frames) return
       const kit = outfit(s, bag, slot()), next = JSON.stringify(kit)
       if (next !== signature) {
-        figure?.dispose()
-        figure = dressedWalker(kit)
-        scene.add(figure.root)
+        stop()
+        frames.stop()
+        width = height = undefined
+        subject = kit
         signature = next
       }
-      if (element !== canvas) {
-        fallback = element
-        element.replaceWith(canvas)
-      }
-      fit()
+      fallback = element
+      observer.disconnect()
+      if (ready) element.replaceWith(canvas)
+      observer.observe(ready ? canvas : element)
+      // ResizeObserver runs after layout. Never force it during a slot change.
+      if (ready && !calm() && frame === undefined) frame = requestAnimationFrame(spin)
     } catch {
       fail()
     }

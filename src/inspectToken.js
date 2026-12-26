@@ -111,8 +111,8 @@ const pages = {
   },
   linked: {
     title: ['С возвращением', 'Welcome back'],
-    note: ['Нейросвязь установлена. Ваш первый рабочий день успешно повторён.\n\nБлижайший считыватель смены подаёт сигнал из старого телевизора напротив дома.',
-      'Neural link established. Your first day on the job has been repeated successfully.\n\nA shift reader is transmitting from the old TV across from home.'],
+    note: ['Нейросвязь установлена. В полночь поле телепортации вернёт домой вас и всё, что на вас надето. Содержимое сумки едет за свой счёт.\n\nБлижайший считыватель смены подаёт сигнал из старого телевизора напротив дома.',
+      'Neural link established. At midnight the teleport field takes you and your worn gear home. Your bag’s contents must arrange their own transport.\n\nA shift reader is transmitting from the old TV across from home.'],
     action: ['Принято', 'Acknowledge'],
     button: 'token-finish',
   },

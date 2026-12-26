@@ -44,6 +44,9 @@ def exercise(p, host=None):
     card.locator('[data-kerchief]').click()
     assert card.locator('.linen:visible').text_content() != before
     p.keyboard.press('Escape')
+    card.wait_for(state='hidden')
+    assert state(p)['phone']['page'] == 'inventory'
+    p.keyboard.press('Escape')
     print('Both sides visible', flush=True)
     for item, act, flag in [('home-tea', 'tea', 'tea'), ('kryuk', 'show', 'pocket')]:
         carry(p, item)
@@ -56,6 +59,10 @@ def exercise(p, host=None):
             until(host, "s.grandma.act==='" + ('offer' if act == 'tea' else 'point') + "'")
     assert state(p)['condition']['dressings'] == 3
     p.keyboard.press('i')
+    p.click('.mirrorStatus summary')
+    unfold = p.locator('[data-mirror-cloth]')
+    unfold.focus()
+    unfold.click()
     card.wait_for()
     card.scroll_into_view_if_needed()
     assert card.locator('.itemActions small').is_visible()
@@ -63,6 +70,8 @@ def exercise(p, host=None):
 
 
 def nyusha(p, host=None):
+    p.keyboard.press('Escape')
+    p.wait_for_selector('.kerchief', state='hidden')
     p.keyboard.press('Escape')
     p.wait_for_selector('dialog[open]', state='hidden')
     # Leave the path from the sofa clear. The room has three separate targets.

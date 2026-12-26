@@ -31,7 +31,7 @@ def workwear(p):
         p.click(button)
         until(p, f'!s.{effect}')
         p.wait_for_selector(f'{summary}[title="Empty"]')
-        p.click(f'.slot[data-item={slot}]')
+        p.click(f'.slot[data-item={slot}]', button='right')
         p.click(f'.itemActions [data-clip={slot}]')
         assert not p.locator(f'.slot[data-item={slot}]').count()
         until(p, f's.{effect}')

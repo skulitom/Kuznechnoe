@@ -190,7 +190,7 @@ test('blocked storage keeps discoveries in memory and opens the group without au
   assert.equal(loadPreferences(b).timeOfDay, 'morning')
 })
 
-test('old journals keep both milestones while a new registration only grants equipment', () => {
+test('old journals keep both milestones while a new registration only activates bins', () => {
   const b = visitor()
   play('tuesday', one)
   b.localStorage.setItem(ownKey('discoveries.v1'), '1')
