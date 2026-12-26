@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { gravity, maxPrints, printLife, radius } from './snowPlay.js'
+import { cutPrint, printFade, printHeight } from './snowImprint.js'
 import { maxPaws } from './pawPrints.js'
 import { carryView } from './carryHand.js'
 import { snowWriting } from './sparklerView.js'
@@ -7,12 +8,13 @@ import { smooth } from './throwPose.js'
 
 // One sole, mirrored for the other boot. The bright lip is displaced powder,
 // with a darker toe and heel where the lugs compressed the snow.
+const outline = () => new Path2D('M 61 19 C 99 15 110 56 97 97 Q 84 135 94 157 Q 104 204 64 204 Q 27 204 34 160 Q 39 143 28 101 C 15 51 30 23 61 19')
 function bootTexture() {
   const c = document.createElement('canvas')
   c.width = 128
   c.height = 224
   const g = c.getContext('2d')
-  const sole = new Path2D('M 61 19 C 99 15 110 56 97 97 Q 84 135 94 157 Q 104 204 64 204 Q 27 204 34 160 Q 39 143 28 101 C 15 51 30 23 61 19')
+  const sole = outline()
   g.lineJoin = g.lineCap = 'round'
   g.shadowBlur = 6
   g.shadowColor = '#29436288'
@@ -53,61 +55,136 @@ function bootTexture() {
   return texture
 }
 
-// Batch the whole trail. Only resample slopes when prints are added or retired.
-// `turned` hands the direction of each print to the shader in place of its colour.
-export function footsteps(scene, roads, { material, life = printLife, turned = false, paws = false } = {}) {
-  const capacity = paws ? maxPaws : maxPrints, width = paws ? .052 : .119, length = paws ? .056 : .2
-  const geometry = new T.BufferGeometry()
-  const positions = new T.BufferAttribute(new Float32Array(capacity * 12), 3)
-  const colors = new T.BufferAttribute(new Float32Array(capacity * 16).fill(1), 4)
-  const uv = [], indices = []
-  for (let i = 0; i < capacity; i++) {
-    const j = 4 * i
-    uv.push(0, 1, 1, 1, 0, 0, 1, 0)
-    indices.push(j, j + 2, j + 1, j + 2, j + 3, j + 1)
+// Red is the opening and green the loose snow pushed out along the edge.
+// Looking down the hollow reveals the opposite wall, with the tread at
+// its bottom. The opening stays put as the eye moves.
+function deepSole(material) {
+  const c = document.createElement('canvas')
+  c.width = 128
+  c.height = 224
+  const g = c.getContext('2d'), sole = outline()
+  g.fillStyle = '#000'
+  g.fillRect(0, 0, c.width, c.height)
+  // Clumps of powder break up the rim, particularly around the toe.
+  g.lineCap = 'round'
+  for (const [width, ink, dash] of [[21, '#004600', [3, 35, 1, 46, 2, 29]],
+    [16, '#008000', [5, 22, 2, 17]], [10, '#00de00', []]]) {
+    g.setLineDash(dash)
+    g.lineWidth = width
+    g.strokeStyle = ink
+    g.stroke(sole)
   }
+  g.fillStyle = '#f00'
+  g.fill(sole)
+  const mask = new T.CanvasTexture(c)
+  mask.anisotropy = 4
+  material.customProgramCacheKey = () => 'deep-boot'
+  material.onBeforeCompile = shader => {
+    shader.uniforms.imprint = { value: mask }
+    shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', `
+      vec3 ray = normalize(position - cameraPosition);
+      vec2 across = vec2(color.x, -color.y);
+      vec2 along = vec2(-color.y, -color.x);
+      vec2 slant = vec2(dot(ray.xz, across) * sign(color.z), dot(ray.xz, along));
+      float shown = color.z == 0. ? color.w : color.w * (1. - ${printFade});
+      vColor = vec4(.043 * slant * abs(color.z) / vec2(.238, .4), abs(color.z), shown);`)
+    shader.fragmentShader = 'uniform sampler2D imprint;\n' + shader.fragmentShader.replace('#include <color_fragment>', `
+      if (vColor.z > 0.) {
+        vec2 edge = texture2D(imprint, vMapUv).rg;
+        vec2 below = vMapUv + vColor.xy;
+        float floorSeen = texture2D(imprint, below).r;
+        vec4 tread = texture2D(map, below);
+        vec4 wall = vec4(.068, .124, .21, .64);
+        vec4 base = vec4(tread.rgb * .74 + .022, .21 + .74 * tread.a);
+        vec4 deep = mix(diffuseColor, mix(wall, base, floorSeen), edge.r);
+        deep = mix(deep, vec4(.9, .96, 1., .69), edge.g);
+        diffuseColor = mix(diffuseColor, deep, vColor.z);
+      }
+      diffuseColor.a *= vColor.w;`)
+  }
+}
+
+// Batch the whole trail. Only resample slopes when prints or the depth
+// change. Sand uses the original four vertices and the direction of the sole.
+export function footsteps(scene, roads, { material, life = printLife, turned = false, paws = false, snowDepth } = {}) {
+  const capacity = paws ? maxPaws : maxPrints, width = paws ? .052 : .119, length = paws ? .056 : .2
+  // Each of three cuts can add two points and two triangles per face.
+  const split = !!snowDepth?.surface, count = capacity * (split ? 18 : 4)
+  const geometry = new T.BufferGeometry()
+  const positions = new T.BufferAttribute(new Float32Array(count * 3), 3)
+  const colors = new T.BufferAttribute(new Float32Array(count * 4).fill(1), 4)
+  const uv = new T.BufferAttribute(new Float32Array(count * 2), 2)
+  const indices = new T.BufferAttribute(new Uint16Array(capacity * (split ? 48 : 6)), 1)
+  if (split) for (const attribute of [positions, colors, uv, indices]) attribute.setUsage(T.DynamicDrawUsage)
   geometry.setIndex(indices)
   geometry.setAttribute('position', positions)
-  geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geometry.setAttribute('uv', uv)
   geometry.setAttribute('color', colors)
-  material ??= new T.MeshBasicMaterial({
-    map: bootTexture(), vertexColors: true, transparent: true, depthWrite: false,
-    side: T.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -1,
-  })
+  if (!material) {
+    material = new T.MeshBasicMaterial({
+      map: bootTexture(), vertexColors: true, transparent: true, depthWrite: false,
+      side: T.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -1,
+    })
+    if (snowDepth) deepSole(material)
+  }
   const mesh = new T.Mesh(geometry, material)
   mesh.frustumCulled = false
   mesh.visible = false
   scene.add(mesh)
-  let revision = -1
-  return (play) => {
+  const laid = new WeakMap()
+  function lay(print) {
+    const { x, z, yaw, side } = print
+    const c = Math.cos(yaw), s = Math.sin(yaw), points = []
+    for (let j = 0; j < 4; j++) {
+      const u = (j % 2 ? width : -width) * side, v = j < 2 ? -length : length
+      points.push({ x: x + c * u + s * v, z: z - s * u + c * v, u: j % 2, v: j < 2 ? 1 : 0 })
+    }
+    const index = split ? cutPrint(points) : [0, 2, 1, 2, 3, 1]
+    const patch = { c, s, points, index, paved: roads.blocked(x, z, null, 0) }
+    laid.set(print, patch)
+    return patch
+  }
+  let revision = -1, cover
+  return (play, fresh = 0) => {
     const { prints, time } = play
     mesh.visible = prints.length > 0
     if (!mesh.visible) return
-    const changed = revision !== play.revision
-    for (let i = 0; i < prints.length; i++) {
-      const { x, z, yaw, side, born } = prints[i]
+    const changed = revision !== play.revision, settled = snowDepth && cover !== fresh
+    if (!changed && !settled && time - prints[0].born <= life - 7) return
+    let start = 0, end = 0
+    for (const print of prints) {
+      const { born, side } = print, { points, c, s, index, paved } = laid.get(print) ?? lay(print)
       const fade = T.MathUtils.smoothstep(life - time + born, 0, 7)
-      for (let j = 0; j < 4; j++) colors.setW(i * 4 + j, fade)
-      if (!changed) continue
-      const c = Math.cos(yaw), s = Math.sin(yaw)
-      const lift = roads.blocked(x, z, null, 0) ? 0.104 : 0.014
-      for (let j = 0; j < 4; j++) {
-        const u = (j % 2 ? width : -width) * side, v = j < 2 ? -length : length
-        const a = x + c * u + s * v, b = z - s * u + c * v
-        positions.setXYZ(i * 4 + j, a, play.ground(a, b) + lift, b)
-        if (turned) colors.setXYZ(i * 4 + j, c, s, side)
+      if (changed) for (const v of index) indices.setX(end++, start + v)
+      for (const p of points) {
+        if (changed || settled) {
+          if (settled || p.y == null) {
+            const depth = snowDepth?.(p.x, p.z) || 0
+            p.base ??= play.ground(p.x, p.z)
+            p.y = printHeight(p.base, p.x, p.z, snowDepth, depth, paved)
+            p.press = smooth(depth, 0, .22)
+          }
+          if (changed) uv.setXY(start, p.u, p.v)
+          positions.setXYZ(start, p.x, p.y, p.z)
+          if (turned || paws || snowDepth) colors.setXYZ(start, c, s, turned ? side : side * p.press)
+        }
+        colors.setW(start++, fade)
       }
     }
-    if (changed) positions.needsUpdate = true
+    if (changed) {
+      uv.needsUpdate = indices.needsUpdate = true
+      geometry.setDrawRange(0, end)
+    }
+    if (changed || settled) positions.needsUpdate = true
     colors.needsUpdate = true
-    geometry.setDrawRange(0, prints.length * 6)
     revision = play.revision
+    cover = fresh
   }
 }
 
 // Four toe pads around a soft, lobed heel. Multiply the compressed patch
 // and its raised edge into the colour of the ground, including at night.
-export function pawSteps(scene, roads, life = printLife) {
+export function pawSteps(scene, roads, life = printLife, snowDepth) {
   const material = new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true,
     polygonOffset: true, polygonOffsetFactor: -1,
@@ -115,16 +192,17 @@ export function pawSteps(scene, roads, life = printLife) {
     vertexShader: `
       attribute vec4 color;
       varying vec2 paw;
-      varying float shown;
+      varying float shown, pressed;
       void main() {
         paw = (uv - .5) * 10.;
+        pressed = abs(color.z);
         vec4 seen = modelViewMatrix * vec4(position, 1.);
         shown = color.w * (1. - smoothstep(8., 21., length(seen.xyz)));
         gl_Position = projectionMatrix * seen;
       }`,
     fragmentShader: `
       varying vec2 paw;
-      varying float shown;
+      varying float shown, pressed;
       void main() {
         vec2 p = vec2(abs(paw.x), paw.y + .06 * paw.x);
         vec2 toe = p - vec2(2.58, 1.03);
@@ -136,10 +214,12 @@ export function pawSteps(scene, roads, life = printLife) {
         float d = min(min(outer, inner), min(heel, lobe));
         float hollow = 1. - smoothstep(.58, 1.08, d);
         float rim = smoothstep(.9, 1.12, d) * (1. - smoothstep(1.12, 1.46, d));
-        gl_FragColor = vec4(vec3(.5 + shown * (.075 * rim - .185 * hollow)), .5);
+        float wall = smoothstep(.44, .76, d) * (1. - smoothstep(.76, 1.04, d));
+        float relief = .066 * rim - .048 * hollow - .074 * wall;
+        gl_FragColor = vec4(vec3(.5 + shown * (.075 * rim - .185 * hollow + pressed * relief)), .5);
       }`,
   })
-  return footsteps(scene, roads, { material, life, paws: true })
+  return footsteps(scene, roads, { material, life, paws: true, snowDepth })
 }
 
 let packed
@@ -217,10 +297,10 @@ export function snowFlight(camera, releasePose) {
   }
 }
 
-export function snowView(scene, camera, roads, reduced) {
+export function snowView(scene, camera, roads, reduced, snowDepth) {
   const group = new T.Group()
   scene.add(group, camera)
-  const trail = footsteps(group, roads), pawTrail = pawSteps(group, roads)
+  const trail = footsteps(group, roads, { snowDepth }), pawTrail = pawSteps(group, roads, printLife, snowDepth)
   let writing
   const ball = snowballModel(), { geometry, material } = ball
   const hold = carryView(camera, ball), flight = snowFlight(camera, hold.releasePose)
@@ -242,8 +322,9 @@ export function snowView(scene, camera, roads, reduced) {
     hold(s, play, visible && !!play && s.mode === 'walk' && !s.swimming && !play.climbing &&
       (s.season === 3 || play.pickup === 'stow' || !!s.rocket || !!s.sparkler || !!s.lens || !!s.can || !!s.cracker || !!s.finds || !!s.food), slot, reduced, pointing)
     if (!group.visible) return
-    trail(play)
-    pawTrail(play.paws)
+    const cover = Math.round((s.freshSnow || 0) * 255)
+    trail(play, cover)
+    pawTrail(play.paws, cover)
     if (play.marks.length) writing ??= snowWriting(group, roads)
     writing?.(play)
     balls.count = powder.count = 0

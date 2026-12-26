@@ -15,14 +15,16 @@ export function angelPlay({ s, player, soft = () => true, friends = () => [], fi
   const own = angelField(), shared = angelField()
   const field = () => guest() ? shared : own
   let mine = null, phase = 0, goal = 0, falling = 0, pressed = false, told = 0, swishes = 0
-  let known = '', found
+  let known = '', found, settled
+  const cover = () => Math.round((s.freshSnow || 0) * 255)
   const heard = new Map()
   s.sweep = s.aside = 0
 
   // The height of open snow, if that is what is there.
   function snow(x, z) {
     const y = player.snowGround(x, z)
-    if (abs(player.surface(x, z) - y) < .03 && !player.blockedAt(x, z, y + .3)) return y
+    // Test the bare ground for a floor or obstacle, then rest on the drift.
+    if (abs(player.surface(x, z) - y) < .03 && !player.blockedAt(x, z, y + .3)) return player.snowTop?.(x, z) ?? y
   }
   const free = () => s.mode === 'walk' && s.season === 3 && s.pitch > .62 && !s.seat && !s.seatMotion && !s.jump && !s.swimming && !s.onShoulders && !s.hold && !s.wave &&
     !s.binoculars && !player.climbing && !player.onRoof && !heldItem(s) && hypot(player.velocity().x, player.velocity().z) < .3
@@ -42,7 +44,7 @@ export function angelPlay({ s, player, soft = () => true, friends = () => [], fi
     // Not while looking at one that is there already.
     const d = 1.77 / Math.tan(s.pitch)
     if (field().near(s.x - d * sin(s.yaw), s.z - d * cos(s.yaw), .8)) return
-    const key = [s.x.toFixed(2), s.z.toFixed(2), s.yaw.toFixed(1), field().revision].join(' ')
+    const key = [s.x.toFixed(2), s.z.toFixed(2), s.yaw.toFixed(1), field().revision, cover()].join(' ')
     if (key !== known) {
       known = key
       found = room()
@@ -55,6 +57,7 @@ export function angelPlay({ s, player, soft = () => true, friends = () => [], fi
     empty()
     const { angel, y, exit } = to
     mine = { ...angel }
+    settled = cover()
     phase = s.sweep = s.aside = told = swishes = 0
     // The first two strokes come by themselves.
     goal = 2
@@ -91,6 +94,10 @@ export function angelPlay({ s, player, soft = () => true, friends = () => [], fi
       s.sweep = s.aside = 0
       pressed = false
       return false
+    }
+    if (player.snowTop && settled !== cover()) {
+      settled = cover()
+      s.seat.y = lies(mine, player.snowTop) ?? s.seat.y
     }
     if (falling > 0) {
       falling -= dt

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { Scene, Raycaster, Vector3 } from 'three'
+import { snowDrifts } from '../src/snowDrifts.js'
 import { roadIndex } from '../src/roads.js'
 import { snowCatch, snowField } from '../src/snowDepth.js'
 
@@ -66,4 +68,27 @@ test('samples follow both triangles on sloping ground across zero and cache wrap
   for (const x of [-128, -1, -.5, 0, 1, 128]) {
     assert.ok(Math.abs(depth(x - 1e-6, .5) - depth(x + 1e-6, .5)) < 1e-6)
   }
+})
+
+test('a ray hits the same snow that carries the feet, even after moving and fresh snowfall', () => {
+  const scene = new Scene(), depth = snowField((x, z) => 4 + .11 * z, () => 1)
+  const draw = snowDrifts(scene, depth, null, {})
+  const mesh = scene.children[0], state = { season: 2, mode: 'walk' }, eye = { x: -4.1, z: 6 }
+  draw(state, eye)
+  assert.ok(!mesh.visible)
+  state.season = 3
+  for (const [x, z, freshSnow] of [[-4.2, 1.75, 0], [-2.6, 5.35, .4], [5.3, 6.5, 1]]) {
+    draw(Object.assign(state, { freshSnow }), { x, z })
+    assert.ok(mesh.visible)
+    const ray = new Raycaster(new Vector3(x, 20, z), new Vector3(0, -1, 0))
+    const hit = ray.intersectObject(mesh)[0]
+    assert.ok(hit.normal.y > .9)
+    assert.ok(Math.abs(hit.point.y - depth.surface(x, z)) < .00001)
+  }
+  const before = mesh.geometry.attributes.position.version
+  draw(state, { x: 7, z: 7 })
+  assert.equal(mesh.geometry.attributes.position.version, before)
+  state.mode = 'aerial'
+  draw(state, eye)
+  assert.ok(!mesh.visible)
 })

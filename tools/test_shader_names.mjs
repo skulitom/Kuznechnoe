@@ -8,6 +8,7 @@ import { atmosphere, outdoorMaterials } from '../src/atmosphere.js'
 import { fieldView } from '../src/fieldView.js'
 import { graniteField } from '../src/granite.js'
 import { turf } from '../src/landscape.js'
+import { snowDrifts } from '../src/snowDrifts.js'
 import { outcrop } from '../src/outcrop.js'
 import { wildPlants } from '../src/wildPlants.js'
 
@@ -135,6 +136,7 @@ test('the rock, the ground and the plants use no name twice, with the weather an
   fieldView(scene, { tufts: [], flowers: new Map() }, season, zero, zero, false)
   const { samples } = turf(scene, new Int16Array(57 * 57), map, season, assets, map, map, map)
   scene.add(...samples)
+  snowDrifts(scene, null, map, { map, centre: new T.Vector2() })
   const { prepare } = outdoorMaterials(atmosphere()), seen = new Set()
   scene.traverse(({ material }) => { for (const mat of [material ?? []].flat()) seen.add(mat) })
   assert.ok(seen.size > 9 && samples.length > 1, `${seen.size} materials, ${samples.length} of them for the ground`)

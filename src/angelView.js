@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { across, armAngle, legAngle, most, steps } from './angelPlan.js'
+import { printFade, printHeight } from './snowImprint.js'
 import { trailWalker } from './trailWalker.js'
 
 // A patch of snow around each angel, from above the hands to beyond the heels.
@@ -19,7 +20,7 @@ const material = () => new T.ShaderMaterial({
     void main() {
       at = spot;
       vMade = made;
-      vWay = way;
+      vWay = vec4(way.xyz, 1. - way.w * ${printFade});
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
     }`,
   fragmentShader: `
@@ -97,22 +98,23 @@ const material = () => new T.ShaderMaterial({
       float bare = ice * here.y * .8;
       vec3 glass = mix(vec3(.17, .24, .275), vec3(.31, .395, .435), grain(at * 23. + vWay.z) * .7 + grain(at * 90.) * .3);
       float alpha = bare + cover * (1. - bare);
-      gl_FragColor = vec4((glass * bare + color * cover * (1. - bare)) / max(alpha, .001), alpha);
+      gl_FragColor = vec4((glass * bare + color * cover * (1. - bare)) / max(alpha, .001), alpha * vWay.w);
       #include <colorspace_fragment>
     }`,
 })
 
-export function angelView(scene, { ready = () => {}, reduced }) {
+export function angelView(scene, { ready = () => {}, reduced, snowDepth }) {
   const geometry = new T.BufferGeometry(), mesh = new T.Mesh(geometry, material())
   mesh.frustumCulled = mesh.visible = false
   // Footprints go on top.
   mesh.renderOrder = -1
   scene.add(mesh)
-  const attribute = (name, size) => geometry.setAttribute(name, new T.BufferAttribute(new Float32Array(most * points * size), size)).attributes[name]
-  let position, spot, made, way, me
+  const attribute = (name, size) => geometry.setAttribute(name, new T.BufferAttribute(new Float32Array(most * points * size), size).setUsage(T.DynamicDrawUsage)).attributes[name]
+  let position, spot, made, way, me, base
   function furnish() {
     if (position) return mesh
     position = attribute('position', 3)
+    if (snowDepth) base = new Float32Array(most * points)
     spot = attribute('spot', 2)
     made = attribute('made', 4)
     way = attribute('way', 4)
@@ -130,7 +132,9 @@ export function angelView(scene, { ready = () => {}, reduced }) {
     const c = Math.cos(angel.yaw), n = Math.sin(angel.yaw), seed = 1 + Math.abs(angel.x * 7.13 + angel.z * 3.7) % 40
     for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {
       const u = (j / cells - .5) * wide, v = top + i / cells * long, at = across(angel, u, v), p = k * points + i * side + j
-      position.setXYZ(p, at.x, player.snowGround(at.x, at.z) + .014, at.z)
+      const y = player.snowGround(at.x, at.z)
+      if (base) base[p] = y
+      position.setXYZ(p, at.x, y + .014, at.z)
       spot.setXY(p, u, v)
       way.setXYZW(p, c, -n, seed, 0)
     }
@@ -155,7 +159,8 @@ export function angelView(scene, { ready = () => {}, reduced }) {
     mesh.visible = list.length > 0 && s.season === 3 && (s.mode === 'walk' || s.mode === 'aerial')
     if (!mesh.visible) return
     furnish()
-    let moved = false
+    const cover = s.mode === 'walk' ? Math.round((s.freshSnow || 0) * 255) : -1
+    let moved = false, settled = false
     list.forEach((angel, k) => {
       if (laid[k]?.angel !== angel) {
         lay(k, angel, player)
@@ -164,6 +169,17 @@ export function angelView(scene, { ready = () => {}, reduced }) {
         if (!angels.busy || angel.rub) Object.assign(laid[k], { arm: angel.arm, leg: angel.leg, rub: angel.rub })
       }
       const was = laid[k], f = reduced ? 1 : 1 - Math.exp(-9 * dt)
+      // A thaw moves the surface without restarting a sweep.
+      if (snowDepth && was.cover !== cover) {
+        for (let p = k * points; p < (k + 1) * points; p++) {
+          const x = position.getX(p), z = position.getZ(p)
+          const depth = cover < 0 ? 0 : snowDepth(x, z)
+          position.setY(p, printHeight(base[p], x, z, snowDepth, depth))
+          way.setW(p, depth > 0 ? 1 : 0)
+        }
+        was.cover = cover
+        settled = true
+      }
       for (const key of ['arm', 'leg', 'rub']) was[key] = Math.abs(angel[key] - was[key]) < .02 ? angel[key] : was[key] + (angel[key] - was[key]) * f
       const now = [was.arm, was.leg, was.rub].join()
       if (now === was.shown) return
@@ -171,7 +187,8 @@ export function angelView(scene, { ready = () => {}, reduced }) {
       for (let p = k * points; p < (k + 1) * points; p++) made.setXYZW(p, armAngle(was.arm / steps), legAngle(was.leg / steps), Math.min(1, was.rub / 5) * 5, was.ice)
       made.needsUpdate = true
     })
-    if (moved) position.needsUpdate = spot.needsUpdate = way.needsUpdate = true
+    if (moved) spot.needsUpdate = true
+    if (moved || settled) position.needsUpdate = way.needsUpdate = true
     geometry.setDrawRange(0, list.length * cells * cells * 6)
   }, { furnish })
 }
