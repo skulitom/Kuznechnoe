@@ -4,7 +4,7 @@ import { earshot, readCue } from '../src/nearbySound.js'
 import { forageLevel } from '../src/forageSound.js'
 import { surfaces } from '../src/stepAudio.js'
 
-test('only footsteps on known ground and small hand sounds can be sent as cues', () => {
+test('only known footsteps, hand sounds and the bicycle bell can be sent as cues', () => {
   for (const surface of [...surfaces, 'snow', 'ice']) {
     assert.deepEqual(readCue('land ' + surface + ' 8'), { surface, pace: 8, landing: true })
   }
@@ -13,7 +13,8 @@ test('only footsteps on known ground and small hand sounds can be sent as cues',
     assert.ok(forageLevel(kind, 1) > 0)
     assert.equal(forageLevel(kind, 24), 0)
   }
-  for (const bad of ['whistle', 'constructor', 'step snow 9', 'step tile -1', 'step asphalt 1 2', 'land fake 1', 'step __proto__ 0', 'sip 10']) {
+  assert.deepEqual(readCue('bikeBell'), { kind: 'bikeBell' })
+  for (const bad of ['bikeBell 5', 'whistle', 'constructor', 'step snow 9', 'step tile -1', 'step asphalt 1 2', 'land fake 1', 'step __proto__ 0', 'sip 10']) {
     assert.equal(readCue(bad), undefined)
   }
 })

@@ -72,6 +72,15 @@ test('a new offer must still refer to the same object, even in a pile', () => {
   assert.ok(!sameOffer(drop, { ...drop, what: 'can' }))
 })
 
+test('a tap on a bicycle follows that frame, even when a different bike is left beside it', () => {
+  const cycle = id => ({ kind: 'cycle', at: spot, what: { ...spot, id } })
+  const blue = cycle(0)
+  assert.equal(tappedOffer(blue, mark, tap), blue)
+  assert.ok(sameOffer(blue, cycle(0)))
+  assert.ok(!sameOffer(blue, cycle(1)))
+  assert.ok(!sameOffer(blue, { kind: 'cycle', what: 'park' }))
+})
+
 test('recomputing a seat or light is safe only while its place and action stay the same', () => {
   const place = extra => {
     const what = { ...spot, ...extra }

@@ -17,6 +17,7 @@ const { discoveryLog, hosted } = await import('../src/crewSave.js')
 const { questBits, questMask } = await import('../src/questTracker.js')
 const { angelPlay } = await import('../src/angels.js')
 const { campfirePlay } = await import('../src/campfire.js')
+const { cyclePlay } = await import('../src/cycling.js')
 const { fortPlay } = await import('../src/fortPlay.js')
 const { heavyPlay } = await import('../src/heavy.js')
 const { pocket } = await import('../src/pocket.js')
@@ -56,7 +57,13 @@ function page(x, heard, window) {
   const modal = element(), said = [], bag = pocket(nothing, null, null), towns = [], mornings = []
   const journal = gameMode.crew ? discoveryLog(questMask, window) : null
   modal.querySelectorAll = () => []
-  const player = quiet({ surface: () => 10, snowGround: () => 10, climbing: false, onRoof: false, giveWay: () => false, beside: p => ({ x: p.x + 1, z: 0 }) })
+  const player = quiet({
+    surface: () => 10, snowGround: () => 10, snowTop: () => 10, climbing: false, onRoof: false, reeling: false,
+    giveWay: () => false, beside: p => ({ x: p.x + 1, z: 0 }), start: (x, z) => ({ x, z }),
+    sled: { level: () => 10, stops: () => false, thick: () => 0 },
+    rest(seat) { Object.assign(s, { seat, x: seat.x, z: seat.z, yaw: seat.yaw, pitch: seat.pitch }) },
+    toggleSeat() { Object.assign(s, s.seat.exit, { seat: null }) },
+  })
   const world = quiet({ cats: quiet({ news: () => [], petting: false, stirred: false, visiting: false }), tv: { study: { elapsed: null }, lounge: { elapsed: null } } })
   let friends
   const both = { s, player, bag, offBy: () => 1, friends: () => friends?.others ?? [], slot: () => friends?.slot ?? 0, guest: () => !!friends && !friends.schedulesBlasts }
@@ -67,7 +74,7 @@ function page(x, heard, window) {
     angels: angelPlay({ ...both, send: text => friends.tellAngel(text), ask: text => friends.askAngel(text) }),
     tea: teaPlay({ ...both, send: text => friends?.tellTea(text), ask: text => friends.askTea(text) }),
     heavy: heavyPlay(both),
-    home: { tape: tapePlay({ ...at('tape'), hold: id => { s.food = id } }), sofa: fortPlay(at('sofa')), water: waterPlay(at('water')), snow: snowmanPlay(at('snow')) },
+    home: { tape: tapePlay({ ...at('tape'), hold: id => { s.food = id } }), sofa: fortPlay(at('sofa')), water: waterPlay(at('water')), snow: snowmanPlay(at('snow')), bikes: cyclePlay(at('bikes')) },
   }
   // Storage belongs to the page, whichever of them runs.
   const here = run => (...args) => {
@@ -214,6 +221,38 @@ for (const [name, slow] of [['', false], [', although the host has put it down',
   guest.press('leaveWalk')
   assert.deepEqual([guest.town(), guest.plays.home.tape.row()], [mine, alone])
   assert.deepEqual(two.open().town(), mine)
+})
+
+test('friends can take turns on one bicycle and the host keeps its last parking spot across a refresh', async () => {
+  const one = browser(0), two = browser(6), host = one.open(), guest = two.open()
+  const home = host.plays.home.bikes, away = guest.plays.home.bikes
+  home.match('[[1,1,0,0]]')
+  guest.join(await invite(host))
+  await reunited(host, guest)
+  await until(() => away.left(1)?.x === 1)
+  home.visible[1] = away.visible[1] = true
+  assert.ok(away.mount(1))
+  away.drive(1.5, 0, -1)
+  await until(() => home.occupied(1) && host.friends.others[0].z < -2)
+  // Park between position updates. The request must include the last metre.
+  away.drive(.25, 0, -1)
+  const stop = guest.s.z
+  assert.ok(away.park())
+  await until(() => !home.occupied(1) && home.left(1)?.z < -2 && home.row() === away.row())
+  const { x, z } = home.left(1)
+  assert.ok(Math.abs(z - stop) < .001)
+  Object.assign(host.s, { x, z })
+  assert.ok(home.mount(1))
+  home.drive(1.5, 0, -1)
+  await until(() => away.occupied(1) && guest.friends.others[0].z < z - 2)
+  assert.ok(home.park())
+  const parked = home.row()
+  await until(() => !away.occupied(1) && away.row() === parked)
+  guest.leave()
+  await until(() => !host.sees().length)
+  host.press('leaveWalk')
+  assert.equal(one.refresh().plays.home.bikes.row(), parked)
+  assert.equal(two.open().plays.home.bikes.row(), '[]')
 })
 
 test('a guest who leaves is home at once, and is told what is there', async () => {
