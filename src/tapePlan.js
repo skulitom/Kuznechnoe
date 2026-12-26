@@ -1,4 +1,5 @@
 import { deckId, cassettes, own, tapeIds } from './tapeList.js'
+import { fitIds, fitting, toolOf } from './fitPlan.js'
 import { spot } from './teaPlan.js'
 
 // The cassette player on the dark desk in the room with the cacti, and the cassettes beside it.
@@ -28,10 +29,13 @@ export const beats = [[0.4, 'lid', 0.8], [0.85, 'shuffle', 0.7], [1.62, 'shuffle
 export const reach = 2.4, within = 3
 
 // `by` is the number of whoever carries it. It stands at `x`, `y`, `z` otherwise, with its front to
-// the way `a`. `old` is the cassette that is still being taken out.
-export const fresh = () => ({ tape: 0, on: false, at: 0, swap: 0, old: null, by: null, home: true, ...home })
+// the way `a`. `old` is the cassette that is still being taken out, and `fit` the number of the part
+// that has been put into the player.
+export const fresh = () => ({ tape: 0, on: false, at: 0, swap: 0, old: null, fit: null, by: null, home: true, ...home })
 export const playing = deck => deck.on && !(deck.swap > 0)
-export const deeds = ['play', 'stop', 'take', 'put', 'give', 'swap', 'quick', 'left']
+// With an aerial in it, it listens for as long as no tape runs.
+export const listening = deck => !deck.on && !(deck.swap > 0) && !!toolOf(deckId, deck.fit)?.far
+export const deeds = ['play', 'stop', 'take', 'put', 'give', 'swap', 'quick', 'left', 'fit', 'unfit']
 // What `by` does with it. `what` is the place, the friend or the cassette.
 export function apply(deck, act, by = 0, what) {
   const busy = deck.swap > 0, mine = deck.by === by
@@ -50,6 +54,14 @@ export function apply(deck, act, by = 0, what) {
   } else if (act === 'swap' || act === 'quick') {
     if (busy || !mine || !cassettes[what] || what === deck.tape) return false
     Object.assign(deck, { old: deck.tape, tape: what, on: true, at: 0, swap: act === 'swap' ? swapping : hurried })
+  } else if (act === 'fit') {
+    if (busy || !mine || what === deck.fit || fitting(deckId, fitIds[what]) === undefined) return false
+    deck.fit = what
+    // The tape stops for an aerial, so that one hears what has changed.
+    if (toolOf(deckId, what).far) deck.on = false
+  } else if (act === 'unfit') {
+    if (busy || !mine || deck.fit === null) return false
+    deck.fit = null
   } else return false
   return true
 }
@@ -79,30 +91,31 @@ export function readPlace(text) {
 // Which tape, whether it runs, for how many tenths of a second, where the player is, and what was just
 // done. On its desk nothing is said about the place, as it was before anybody could carry it. With
 // whoever carries it goes the ground under their feet. A time below zero is what is left of changing
-// the cassette.
+// the cassette. A part in it comes after its place.
 export function writeDeck(deck, act) {
-  const { tape, on, at, swap, by, low } = deck
-  return `${tape} ${+on} ${swap > 0 ? -round(swap * 10) || -1 : round(at * 10)}${by !== null ? ' b' + by + (Number.isFinite(low) ? writePlace({ ...deck, home: false, y: low }) : '') : deck.home ? '' : ' ' + writePlace(deck)}${act ? ' ' + act : ''}`
+  const { tape, on, at, swap, by, low, fit } = deck
+  return `${tape} ${+on} ${swap > 0 ? -round(swap * 10) || -1 : round(at * 10)}${by !== null ? ' b' + by + (Number.isFinite(low) ? writePlace({ ...deck, home: false, y: low }) : '') : deck.home ? '' : ' ' + writePlace(deck)}${fit != null ? ' f' + fit : ''}${act ? ' ' + act : ''}`
 }
-const wire = new RegExp(`^(\\d{1,2}) ([01]) (-?\\d{1,4})(?: (b\\d(?:g[-\\d,]+)?|g[-\\d,]+))?(?: (${deeds.join('|')}))?$`)
+const wire = new RegExp(`^(\\d{1,2}) ([01]) (-?\\d{1,4})(?: (b\\d(?:g[-\\d,]+)?|g[-\\d,]+))?(?: f(\\d))?(?: (${deeds.join('|')}))?$`)
 export function readDeck(text) {
-  const [, tape, on, at, place, act] = typeof text === 'string' && wire.exec(text) || []
-  if (at === undefined || !cassettes[tape] || at > side * 10 || -at > swapping * 10) return
+  const [, tape, on, at, place, fit, act] = typeof text === 'string' && wire.exec(text) || []
+  if (at === undefined || !cassettes[tape] || at > side * 10 || -at > swapping * 10 || fit !== undefined && fitting(deckId, fitIds[fit]) === undefined) return
   const held = place?.[0] === 'b', spot = held ? place.slice(2) : place
   let where = spot ? readPlace(spot) : held ? {} : { home: true, ...home }
   if (!where) return
   if (held) where = { ...where, by: +place[1], home: false, ...(spot && { low: where.y }) }
-  return { deck: { tape: +tape, on: on === '1', at: Math.max(0, at / 10), swap: Math.max(0, -at / 10), by: null, ...where }, ...(act && { act }) }
+  return { deck: { tape: +tape, on: on === '1', at: Math.max(0, at / 10), swap: Math.max(0, -at / 10), fit: fit === undefined ? null : +fit, by: null, ...where }, ...(act && { act }) }
 }
 // What a friend asks for: a deed, and the place, the friend or the cassette.
 export const writeDeed = (act, what) => act + (what === undefined ? '' : ' ' + (act === 'put' ? writePlace(what) : what))
 export function readDeed(text) {
   const [act, rest, more] = typeof text === 'string' ? text.split(' ') : []
   if (more !== undefined) return
-  if (act === 'play' || act === 'stop' || act === 'take') return rest === undefined ? { act } : undefined
+  if (act === 'play' || act === 'stop' || act === 'take' || act === 'unfit') return rest === undefined ? { act } : undefined
   if (act === 'put') {
     const what = readPlace(rest ?? '')
     return what && { act, what }
   }
+  if (act === 'fit' && /^\d$/.test(rest ?? '') && fitting(deckId, fitIds[rest]) !== undefined) return { act, what: +rest }
   if ((act === 'swap' || act === 'quick' || act === 'give') && /^\d{1,2}$/.test(rest ?? '') && (act === 'give' || cassettes[rest])) return { act, what: +rest }
 }

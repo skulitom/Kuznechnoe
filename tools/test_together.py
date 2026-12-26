@@ -749,7 +749,8 @@ def snowman_walk():
         guest.wait_for_function("()=>document.body.innerText.includes('Тяжёлый')")
         me, ball = state(guest), heap(guest, middle)
         at = {'x': me['x'] + .6 * math.cos(math.radians(me['heading'])), 'z': me['z'] + .6 * math.sin(math.radians(me['heading']))}
-        go(host, at['x'], at['z'], bearing(at, ball), 30)
+        # The two balls touch, so the one in the friend's hands is looked at squarely.
+        go(host, at['x'], at['z'], bearing(at, ball), round(math.degrees(math.atan2(1.4, math.dist((at['x'], at['z']), (ball['x'], ball['z']))))))
         door(host, 'Помочь катить')
         press(host)
         until(guest, "s.snowmen.rolling.crew===2")
