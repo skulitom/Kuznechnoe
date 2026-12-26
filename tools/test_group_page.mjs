@@ -1,22 +1,16 @@
 // The host leaves, seen from src/together.js itself: what the pages of the others say and keep.
 // tools/test_handover.mjs has the town and the links, and tools/test_rejoin.mjs the rules.
 import assert from 'node:assert/strict'
-import { registerHooks } from 'node:module'
 import { after, afterEach } from 'node:test'
 import { ownTime } from './ownTime.mjs'
 import { internet, until, wait } from './coopNetwork.mjs'
-import { element, found, paint } from './pageParts.mjs'
+import { element, found, installWalkPage } from './pageParts.mjs'
 
 const { test } = ownTime()
-const net = internet(), { Peer, Socket } = net.on('here')
-registerHooks({ resolve: (name, from, next) => name.endsWith('.css') ? { url: 'data:text/javascript,', shortCircuit: true }
-  : name === 'peerjs' ? { url: 'data:text/javascript,export const Peer = globalThis.TestPeer', shortCircuit: true } : next(name, from) })
-
+const net = internet()
 const kept = []
-const listen = { addEventListener() {}, removeEventListener() {} }
-const document = { ...listen, hidden: false, body: element(), createElement: element, getElementById: id => found.get(id) ?? (['app', 'tools', 'menu'].includes(id) ? element() : null) }
 const sessionStorage = { getItem: () => null, removeItem() {}, setItem: (key, text) => key.endsWith('group') && kept.push(JSON.parse(text)) }
-Object.assign(globalThis, { document, requestAnimationFrame: run => setTimeout(run, 16), window: { ...listen, document, performance, sessionStorage }, location: new URL('http://127.0.0.1/?lang=en'), history: {}, MutationObserver: class { observe() {} }, WebSocket: Socket, TestPeer: Peer })
+const document = installWalkPage(net.on('here'), { sessionStorage, removeEventListener() {} })
 const { together } = await import('../src/together.js')
 
 const pages = []

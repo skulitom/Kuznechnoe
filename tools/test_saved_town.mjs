@@ -1,20 +1,16 @@
 // The town stays as it was left, on every visit and through every walk with friends, until somebody
 // begins a new morning: whole pages of src/together.js with the real doors, fires, ropes and rooms.
 import assert from 'node:assert/strict'
-import { registerHooks } from 'node:module'
 import { after, afterEach } from 'node:test'
 import { ownTime } from './ownTime.mjs'
 import { isDeepStrictEqual } from 'node:util'
 import { internet, until, wait } from './coopNetwork.mjs'
-import { element, found } from './pageParts.mjs'
+import { element, found, installWalkPage } from './pageParts.mjs'
 
 const { test } = ownTime()
 
-registerHooks({ resolve: (name, from, next) => name.endsWith('.css') ? { url: 'data:text/javascript,', shortCircuit: true }
-  : name === 'peerjs' ? { url: 'data:text/javascript,export const Peer = globalThis.TestPeer', shortCircuit: true } : next(name, from) })
-const document = { addEventListener() {}, removeEventListener() {}, hidden: false, body: element(), createElement: element, getElementById: id => found.get(id) ?? (['app', 'tools', 'menu'].includes(id) ? element() : null) }
-const net = internet(), { Peer, Socket } = net.on('here')
-Object.assign(globalThis, { TestPeer: Peer, WebSocket: Socket, document, requestAnimationFrame: run => setTimeout(run, 16), window: { addEventListener() {}, document, performance }, location: new URL('http://127.0.0.1/?lang=en'), history: {}, MutationObserver: class { observe() {} } })
+const net = internet()
+const document = installWalkPage(net.on('here'))
 const { together } = await import('../src/together.js')
 const { angelPlay } = await import('../src/angels.js')
 const { campfirePlay } = await import('../src/campfire.js')

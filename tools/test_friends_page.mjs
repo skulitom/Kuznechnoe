@@ -1,15 +1,12 @@
 // The page's own side of a shared walk: src/together.js with just enough of a browser around it.
 import assert from 'node:assert/strict'
-import { registerHooks } from 'node:module'
 import { beforeEach } from 'node:test'
 import { internet, until, wait } from './coopNetwork.mjs'
 import { ownTime } from './ownTime.mjs'
+import { installPageImports } from './pageParts.mjs'
 
 const { test } = ownTime()
 
-registerHooks({ resolve: (name, context, next) =>
-  name.endsWith('.css') ? { url: 'data:text/javascript,', shortCircuit: true } :
-  name === 'peerjs' ? { url: 'data:text/javascript,export const Peer = globalThis.TestPeer', shortCircuit: true } : next(name, context) })
 const nothing = () => {}
 const pen = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop: nothing }) : k === 'measureText' ? words => ({ width: words.length }) : nothing, set: () => true })
 // Whatever is asked of an element, it takes without a word.
@@ -26,8 +23,8 @@ Object.assign(globalThis, {
 })
 window.document = document
 
-const net = internet(), mine = net.on('host')
-Object.assign(globalThis, { TestPeer: mine.Peer, WebSocket: mine.Socket })
+const net = internet()
+installPageImports(net.on('host'))
 const { together } = await import('../src/together.js')
 const { keepGroup } = await import('../src/resume.js')
 const { position, walkParty } = await import('../src/walkParty.js')

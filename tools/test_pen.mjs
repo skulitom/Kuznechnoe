@@ -1,9 +1,9 @@
 // The pens of the map: src/sketch.js with just enough of a page around it.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { registerHooks } from 'node:module'
+import { installPageImports } from './pageParts.mjs'
 
-registerHooks({ resolve: (name, context, next) => name.endsWith('.css') ? { url: 'data:text/javascript,', shortCircuit: true } : next(name, context) })
+installPageImports()
 const nothing = () => {}
 const element = () => {
   const names = new Set()

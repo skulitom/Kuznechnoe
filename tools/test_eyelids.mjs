@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import { registerHooks } from 'node:module'
 import test from 'node:test'
-import { element } from './pageParts.mjs'
+import { element, installPageImports } from './pageParts.mjs'
 
-registerHooks({ resolve: (name, from, next) => name.endsWith('.css') ? { url: 'data:text/javascript,', shortCircuit: true } : next(name, from) })
+installPageImports()
 globalThis.document ??= { createElement: element }
 const { dozing, eyelids } = await import('../src/eyelids.js')
 
