@@ -6,7 +6,7 @@ import { toLine } from '../src/highway.js'
 import { brickHouse, brickPath } from '../src/mastPlan.js'
 import { monumentLoop, stairAprons, stairways } from '../src/novostroyekPlan.js'
 import { sampler } from '../src/paving.js'
-import { playPath } from '../src/plazas.js'
+import { clubPoint, playPath, squareTrees } from '../src/plazas.js'
 import { streetLine } from '../src/streetLine.js'
 import { batchesFor } from '../src/townBatch.js'
 import { townPaving } from '../src/townPaving.js'
@@ -84,6 +84,8 @@ test('the Stonemason loop goes outside both stair walls and meets both landings'
 
 test('the playground shortcut returns to the verge before the kindergarten hedge', () => {
   checkWalk(playPath, .25)
+  // The low flares of the hand-built trunks are wider than their collision posts.
+  for (const [u, w] of squareTrees) assert.ok(toLine(playPath, ...clubPoint(u, w)) > 1.1, [u, w])
   for (const end of [playPath[0], playPath.at(-1)]) {
     const [, off] = along(...end)
     assert.ok(Math.abs(off + half) < .2)
