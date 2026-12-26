@@ -206,19 +206,28 @@ export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surfa
     box(u, y - 0.044, 0.146, width + 0.185, 0.072, 0.184, grey)
     if (style === 'shut' || style === 'open') {
       box(u, y + h + 0.132, 0.128, width + 0.233, 0.276, 0.213, cream)
+      // In the winter view the middle blind stops just below the roll.
+      // The tracks continue to the sill even on that open bay.
+      for (const k of [-1, 1]) {
+        box(u + k * (width / 2 - .012), y + h / 2, .172, .072, h + .04, .104, 0xaca99f)
+        box(u + k * (width / 2 - .004), y + h / 2, .224, .041, h + .028, .016, cream)
+        box(u + k * (width / 2 + .084), y + h + .132, .235, .043, .264, .019, 0x96948b)
+      }
       const drop = style === 'shut' ? h + 0.026 : 0.232
       box(u, y + h - drop * 0.5, 0.164, width - 0.016, drop, 0.052, 0xc7c4bb)
       for (let i = 0; i < drop / 0.057; i++)
         box(u, y + h - i * 0.057, 0.192, width - 0.022, 0.009, 0.008, 0xa5a29a)
-      box(u, y + h - drop, 0.18, width, 0.031, 0.084, 0x89877f)
+      box(u, y + h - drop, .176, width - .08, .036, .086, 0x89877f)
+      for (const k of [-1, 1]) box(u + k * .442, y + h - drop, .221, .114, .024, .024, 0x63625d)
     } else if (style === 'high') box(u, y + h * 0.61, 0.109, width, 0.046, 0.081, cream)
   }
+  const lowerSill = .538, lowerHeight = 1.604, upperSill = 3.535
   const front = (...p) => windowAt([0, 0, 0], 0, ...p)
   for (const [j, u] of [2.32, 4.91, 7.424].entries()) {
-    front(u, 0.538, 1.545, 1.604, j === 1 ? 'open' : 'shut')
-    front(u, 3.535, 0.813, 1.61, 'high')
+    front(u, lowerSill, 1.545, lowerHeight, j === 1 ? 'open' : 'shut')
+    front(u, upperSill, 0.813, 1.61, 'high')
   }
-  front(10.115, 3.535, 0.759, 1.61, 'high')
+  front(10.115, upperSill, 0.759, 1.61, 'high')
   front(10.115, 5.754, 0.672, 1.526, 'fixed')
   for (const u of [1.926, 6.371]) {
     windowAt([12, 0, 0], -Math.PI * 0.5, u, 3.51, 0.841, 1.61, 'high')
@@ -257,7 +266,12 @@ export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surfa
     )
     for (const a of [8.554, 11.29]) {
       box(a, h + 0.385, depth - 0.065, 0.038, 0.811, 0.038, dark)
-      if (i) tube([a, h + 0.795, depth - 0.065], [a, h + 0.945, depth - 0.411], 0.024, dark)
+      box(a, h + .024, depth - .065, .103, .046, .103, 0x4a4846)
+      if (i) {
+        const [prev, level] = landingSteps[i - 1]
+        for (const lift of [.306, .795])
+          tube([a, h + lift, depth - .065], [a, level - base + lift, prev - .065], lift > .7 ? .024 : .014, dark)
+      }
       else {
         box(a, h + 0.79, 0.593, 0.051, 0.052, 1.171, dark)
         for (let j = 0; j < 6; j++) box(a, h + 0.375, 0.126 + j * 0.177, 0.021, 0.816, 0.021, dark)
@@ -277,13 +291,24 @@ export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surfa
     tube([a, cy(0), 0], [a, cy(1.85), 1.85], 0.016, 0x92928c)
   }
   box(9.92, cy(1.82) - 0.054, 1.796, 3.796, 0.106, 0.065, 0x4c4b43)
+  // Fold the sheet down over both ends. Carry the braces through to
+  // the wall plates rather than leaving their lower ends in mid-air.
+  for (const x of [8.025, 11.815]) {
+    const edge = (v, h) => local(x, cy(v) - h, v)
+    tin.face([edge(0, 0), edge(0, .107), edge(1.839, .107), edge(1.839, 0)], 0x585850)
+  }
   for (const a of [8.477, 11.563]) {
-    tube([a, 1.956, 0.085], [a, cy(1.34) - 0.087, 1.34], 0.037, dark)
-    tube([a, cy(0) - 0.064, 0], [a, cy(1.8) - 0.09, 1.8], 0.039, dark)
+    box(a, 2.298, .032, .118, .854, .073, dark)
+    for (const y of [1.922, 2.596]) tube([a, y, .068], [a, y, .087], .018, grey)
+    tube([a, 1.956, .06], [a, cy(1.34) - .064, 1.34], .037, dark)
+    tube([a, cy(0) - .064, 0], [a, cy(1.8) - .064, 1.8], .039, dark)
   }
   // White roller boxes, the sun sign, a small security camera and conduit.
-  box(6.04, 2.944, 0.079, 2.178, 1.156, 0.147, 0x655842)
-  sign.face(face(4.969, 7.111, 2.383, 3.505, 0.188), 0xffffff, [0, 0, 1, 0, 1, 1, 0, 1])
+  // Fit the casing between the top of the rollers and the upstairs drips.
+  const lower = lowerSill + lowerHeight + .291, upper = upperSill - .098
+  box(6.04, (lower + upper) / 2, .088, 2.178, upper - lower, .188, 0x655842)
+  sign.face(face(4.969, 7.111, lower + .016, upper - .016, .188), 0xffffff, [0, 0, 1, 0, 1, 1, 0, 1])
+  for (const edge of [lower, upper]) box(6.04, edge, .114, 2.195, .027, .216, 0x836b49)
   tube([0.052, 2.258, 0.079], [0.78, 2.258, 0.079], 0.019, grey)
   tube([0.78, 2.258, 0.079], [0.78, 2.604, 0.079], 0.019, grey)
   box(0.78, 2.604, 0.174, 0.116, 0.137, 0.289, grey)
