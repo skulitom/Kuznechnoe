@@ -3,6 +3,8 @@ import { courtWinter } from './courtWinter.js'
 import { looseGround } from './grit.js'
 import { litterMap } from './forestFloor.js'
 import { cell, pathTiles } from './pathTiles.js'
+import { cellKey, cullByBox } from './spatialBatches.js'
+import { terrainSize, tilesAcross } from './terrainGrid.js'
 
 // Use the terrain's 4 m squares. Each square is drawn once, regardless of
 // how many treads meet in it. Distance to a capped line also covers forks
@@ -16,8 +18,9 @@ export function footpaths(wooded) {
   function draw({ scene, H, Batch, assets, season }) {
     const tiles = drawn
     if (!tiles.size) return
-    const ground = new Batch()
-    ground.draped = []
+    // Keep the two-triangle walks together. The much denser woodland
+    // sections can leave the view independently, with their terrain tile.
+    const batches = new Map()
     // Two texels per segment, addressed by the start and count on each face.
     const columns = 512
     let total = 0
@@ -26,7 +29,10 @@ export function footpaths(wooded) {
     const data = new Float32Array(columns * rows * 8)
     let next = 0
     for (const { x, z, parts } of tiles.values()) {
-      const n = H.trailSteps?.(x, z) ?? 1, from = ground.vertices.length / 3
+      const n = H.trailSteps?.(x, z) ?? 1
+      const key = n === 1 ? null : cellKey(x, z, terrainSize / tilesAcross)
+      if (!batches.has(key)) batches.set(key, new Batch())
+      const ground = batches.get(key), from = ground.vertices.length / 3
       // Same half-metre triangles as the worn ground. Interpolate the four
       // original canopy samples rather than sampling trees at each step.
       const a = canopy(x / cell, z / cell), b = canopy(x / cell, z / cell + 1)
@@ -44,24 +50,27 @@ export function footpaths(wooded) {
           ground.index.push(k, k + 1, k + n + 1, k + n + 1, k + 1, k + n + 2)
         }
       }
-      // Only the original coarse triangles need the wide normal filter.
-      if (n === 1) {
-        const last = ground.draped.at(-1)
-        if (last?.to === from) last.to += 4
-        else ground.draped.push({ from, to: from + 4, height: H })
-      }
       for (const s of parts)
         data.set([s.x, s.z, s.dx, s.dz, s.inv, s.r, +s.gravel, s.invLength], next++ * 8)
     }
     const field = new T.DataTexture(data, columns * 2, rows, T.RGBAFormat, T.FloatType)
     field.needsUpdate = true
-    const mesh = ground.finish(scene, assets.gravel_road, {
-      transparent: true, depthWrite: false, side: T.FrontSide,
-    })
-    mesh.renderOrder = -3 // under the flared mouths of vehicle junctions
-    mesh.material.userData.pavement = true
-    mesh.material.userData.unpaved = true
-    mesh.material.onBeforeCompile = s => {
+    const options = { transparent: true, depthWrite: false, side: T.FrontSide }
+    let material
+    for (const [key, ground] of batches) {
+      // Only the original coarse triangles need the wide normal filter.
+      if (key === null) ground.draped = [{ from: 0, to: ground.vertices.length / 3, height: H }]
+      const mesh = ground.finish(scene, assets.gravel_road, options, false, material)
+      mesh.renderOrder = -3 // under the flared mouths of vehicle junctions
+      material ??= mesh.material
+      if (key !== null) {
+        mesh.geometry.computeBoundingBox()
+        cullByBox(mesh, mesh.geometry.boundingBox)
+      }
+    }
+    material.userData.pavement = true
+    material.userData.unpaved = true
+    material.onBeforeCompile = s => {
       courtWinter(s, season, assets)
       s.uniforms.links = { value: field }
       s.uniforms.aggregate = { value: assets.rocky_gravel }

@@ -6,6 +6,7 @@ import { footpaths, pathLift } from '../src/footpaths.js'
 import { trail } from '../src/forestPlan.js'
 import { pondPaths } from '../src/forestPondPlan.js'
 import { deckSpot, trailSpot } from '../src/hikePlan.js'
+import { batchBox } from '../src/spatialBatches.js'
 import { channels } from '../src/streams.js'
 import { surveyCells, terrainHalf, terrainSize, tilesAcross } from '../src/terrainGrid.js'
 import { gradeTerrain } from '../src/terrainPlan.js'
@@ -72,6 +73,13 @@ test('boots, ground triangles and the thin path surface agree between sample poi
   const scene = new T.Scene(), paths = footpaths()
   for (const [line, width] of routes) paths.add(line.map(([x, z]) => ({ x, z })), width)
   paths.draw({ scene, H, Batch: batchesFor(H), assets: {} })
+  const detailed = scene.children.filter(mesh => batchBox(mesh))
+  assert.ok(detailed.length >= routes.length)
+  assert.equal(new Set(scene.children.map(mesh => mesh.material)).size, 1)
+  for (const mesh of detailed) {
+    const box = batchBox(mesh)
+    assert.ok(Math.max(box.max.x - box.min.x, box.max.z - box.min.z) <= terrainSize / tilesAcross)
+  }
   const ray = new T.Raycaster()
   ray.ray.direction.set(0, -1, 0)
   for (const [, , [x, z]] of routes) {
