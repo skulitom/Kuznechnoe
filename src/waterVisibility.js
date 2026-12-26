@@ -30,14 +30,14 @@ export function reuseReflection(last, camera, age) {
 // Sample the actual lake draw against the opaque scene depth. Never wait
 // for the GPU. A missing result means we keep the last visibility decision.
 // Every frame asks again, so water that comes into view while turning gets its
-// reflection a frame or two later. Only a sudden jump to another view, an
-// exposed stream or swimming requests one before the answer is known.
+// reflection a frame or two later. Also wait for that answer when jumping
+// across town on foot, unless a shore or stream is close enough to matter.
 export function waterVisibility() {
   const free = [], asked = []
   let active = null, made = 0, visible = true, ignore = 0
   let x, y, z, yawX, yawY, yawZ, fov, aspect
   return {
-    needsMirror(gl, camera, nearWater) {
+    needsMirror(gl, camera, nearWater, inland = false) {
       while (asked.length && gl.getQueryParameter(asked[0], gl.QUERY_RESULT_AVAILABLE)) {
         const seen = !!gl.getQueryParameter(asked[0], gl.QUERY_RESULT)
         free.push(asked.shift())
@@ -45,7 +45,8 @@ export function waterVisibility() {
         else visible = seen
       }
       const m = camera.matrixWorld.elements
-      const still = (m[12] - x) ** 2 + (m[13] - y) ** 2 + (m[14] - z) ** 2 <= 9 &&
+      const across = (m[12] - x) ** 2 + (m[14] - z) ** 2
+      const still = across + (m[13] - y) ** 2 <= 9 &&
         m[8] * yawX + m[9] * yawY + m[10] * yawZ >= 0.95 &&
         Math.abs(camera.fov - fov) < 5 && camera.aspect === aspect
       x = m[12]; y = m[13]; z = m[14]
@@ -53,7 +54,9 @@ export function waterVisibility() {
       fov = camera.fov
       aspect = camera.aspect
       if (!still) {
-        visible = true
+        // Keep the first reflection, turns, and close water immediate. A
+        // distant inland jump can otherwise upload the town behind us too.
+        visible = !(inland && across >= 32 ** 2)
         // These answers are about the view before the jump.
         ignore = asked.length
       }

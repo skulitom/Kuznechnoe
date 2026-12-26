@@ -1894,9 +1894,9 @@ test('reflection culling never blocks on the GPU or reuses a hidden view after a
       return visible
     },
   }
-  const draw = (stream = false) => {
+  const draw = (stream = false, inland = false) => {
     camera.updateMatrixWorld()
-    const reflect = visibility.needsMirror(gl, camera, stream)
+    const reflect = visibility.needsMirror(gl, camera, stream, inland)
     visibility.begin(gl, camera)
     visibility.end(gl)
     return reflect
@@ -1940,6 +1940,19 @@ test('reflection culling never blocks on the GPU or reuses a hidden view after a
   assert.equal(draw(), false)
   camera.fov = 35
   assert.ok(draw())
+  // An inland map jump does not draw the town a second time unseen.
+  ready = 0
+  camera.position.x += 300
+  assert.equal(draw(false, true), false)
+  visible = true
+  ready = 1
+  assert.equal(draw(false, true), false, 'discard the old view')
+  ready = Infinity
+  assert.equal(draw(false, true), true, 'a glimpse of water gets a fresh mirror')
+  camera.position.x += 300
+  assert.ok(draw(true, true), 'a stream still needs its mirror')
+  camera.position.x += 300
+  assert.ok(draw(), 'arriving by the shore')
   assert.equal(issued, ended)
 })
 

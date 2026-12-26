@@ -1191,10 +1191,11 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       testStream = lakeLevel == null && level != null
       const dy = (level ?? pond?.level ?? mainLevel) - mainLevel
       const river = testStream && streamVisibility.needsMirror(gl, camera, false)
-      const visible = visibility.needsMirror(gl, camera, playerLevel != null || river)
+      const inland = walking && level == null && (!pond || pond.distance > 32)
+      const visible = visibility.needsMirror(gl, camera, playerLevel != null || river, inland)
       const reuse = walking && playerLevel == null && lastPlane === dy && !relight &&
         lastFov === camera.fov && reuseReflection(last, camera, now - lastTime)
-      if (lastFov && (!visible || reuse)) {
+      if ((lastFov || inland && lastTime !== -Infinity) && (!visible || reuse)) {
         visibility.begin(gl)
         return
       }
