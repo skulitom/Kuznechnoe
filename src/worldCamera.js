@@ -13,7 +13,7 @@ export function worldCamera(camera, { H, floor = H, eye, treeAt, cats, reduced }
   const view = new T.Vector3()
   let hugged = {}, rush = 0, drawnAt = 0
 
-  function aim(state, time, walkSurface) {
+  function aim(state, time, walkSurface, slot) {
     const { x, z, yaw, pitch, r, mode, target: at } = state
     let fov = mode === 'walk' ? (state.fov ?? 73) : (state.orbitFov ?? (innerWidth < 700 ? 62 : 46))
     if (at) {
@@ -46,14 +46,14 @@ export function worldCamera(camera, { H, floor = H, eye, treeAt, cats, reduced }
       camera.position.set(X, Math.max(eye(X, Z), height + Math.sin(pitch) * r), Z)
       view.set(x, height, z)
     }
-    return cats.draw(state, time, camera.position, view, fov, reduced, camera.aspect)
+    return cats.draw(state, time, camera.position, view, fov, reduced, camera.aspect, slot)
   }
 
   function place(state, time, {
-    walkSurface = floor, blast, shells, hearth, snow, crackers, meals, player, belaying, loose,
+    walkSurface = floor, slot, blast, shells, hearth, snow, crackers, meals, player, belaying, loose,
   } = {}) {
     const { r, mode, target: at } = state
-    let fov = aim(state, time, walkSurface)
+    let fov = aim(state, time, walkSurface, slot)
     // The view opens a little with the speed.
     const riding = state.ride && mode === 'walk' && !reduced && !state.binoculars
     const speed = riding ? T.MathUtils.smoothstep(state.ride.speed, 3, 13) : 0

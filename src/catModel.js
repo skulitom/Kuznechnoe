@@ -3,6 +3,9 @@ import * as T from 'three'
 import { raining } from './conditions.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { catFur, cream, linear, mix, pelt } from './catCoat.js'
+import { gestureGlove } from './handModel.js'
+import { cuffBands, woolColor } from './handWool.js'
+import { jacketColor } from './partyPlayers.js'
 
 const ink = 0x221b24
 
@@ -511,19 +514,33 @@ export function catModel(root, coat, material, name) {
   }
 }
 
-// A knitted glove and cuff, with the wrist trailing out of frame.
-// The fingertips touch the forehead between the ears.
+// The same gently cupped fingers stroke the forehead and turn palm up for a treat.
+// Share the pose across cats, including those furnished before the first stroke.
+let sleeveCount, fingertips
+function petHand(parent, material) {
+  const shape = sculpt(parent, material, 'glove')
+  shape.add(() => {
+    const sleeve = new T.CylinderGeometry(.057, .083, .69, 24).translate(0, -.39, 0)
+    sleeveCount = sleeve.attributes.position.count
+    return sleeve
+  }, jacketColor(0))
+  shape.add(() => {
+    const glove = gestureGlove({
+      fingers: [[.04, .14, .08, -.045], [.02, .18, .08, 0], [.04, .19, .08, .02], [.08, .2, .1, .075]],
+      thumb: [-.08, .18, .5, .14, .16],
+    })
+    fingertips = glove.userData.fingers
+    return glove
+  }, woolColor)
+  for (const [y, band, paint] of cuffBands()) shape.add(() => band.clone().translate(0, y, 0), paint.color.toArray())
+  const hand = shape.finish()
+  hand.geometry.userData.fingers = fingertips
+  return hand
+}
+
 export function petModel(root, material, heartMaterial) {
-  const glove = group(root)
-  const hand = sculpt(glove, material, 'glove')
-  const wool = 0x215367
-  hand.oval(wool, 0.051, 0.015, 0, 0.079, 0.039, 0.049, 0.19)
-  hand.oval(0x183f51, 0.049, 0.002, 0.039, 0.041, 0.022, 0.022, 0.22)
-  hand.add(() => new T.CylinderGeometry(0.083, 0.05, 0.69, 20).rotateZ(-Math.PI * 0.5).translate(0.505, 0.026, 0), 0x244459)
-  for (let j = 0; j < 9; j++)
-    hand.add(() => new T.CylinderGeometry(0.057, 0.057, 0.008, 22, 1, j !== 0 && j !== 8)
-      .rotateZ(-Math.PI * 0.5).translate(0.10 + j * 0.008, 0.026, 0), j === 2 || j === 5 ? 0xfbc758 : 0x38728a)
-  hand.finish()
+  const glove = group(root), hand = petHand(glove, material)
+  let jacket = jacketColor(0)
   const outline = new T.Shape()
   outline.moveTo(0, -0.9)
   outline.bezierCurveTo(-0.28, -0.61, -1, -0.11, -1, 0.39)
@@ -532,13 +549,23 @@ export function petModel(root, material, heartMaterial) {
   outline.bezierCurveTo(1, -0.11, 0.28, -0.61, 0, -0.9)
   const heart = new T.Mesh(new T.ShapeGeometry(outline), heartMaterial)
   root.add(heart)
-  // A piece of something good between the fingers, by its kind.
+  // A piece of something good on the fingertips, by its kind.
   const pieces = {}
-  return (rub, phase, progress, offer = 0, treat, eaten = 0) => {
+  return (rub, phase, progress, offer = 0, treat, eaten = 0, slot) => {
     for (const id in pieces) pieces[id].visible = id === treat && offer > 0 && eaten < 1
     glove.visible = offer > 0 || rub > 0
     heart.visible = rub > 0
+    const coat = jacketColor(slot)
+    if (jacket !== coat) {
+      // The sleeve comes first in the single, vertex-coloured mesh.
+      jacket = coat
+      const { color } = hand.geometry.attributes, tint = linear(coat)
+      for (let i = 0; i < sleeveCount; i++) color.setXYZ(i, ...tint)
+      color.needsUpdate = true
+    }
     if (offer > 0) {
+      hand.position.set(.12, .009, .021)
+      hand.rotation.set(Math.PI / 2 - .3, 0, Math.PI / 2)
       if (!pieces[treat]) root.add(pieces[treat] = morsel(treat))
       const away = 1 - offer
       pieces[treat].position.set(0.022 + 0.4 * away, 0.346 - 0.05 * away, 0.226 + 0.06 * away)
@@ -548,6 +575,9 @@ export function petModel(root, material, heartMaterial) {
       glove.position.set(0.086 + 0.4 * away, 0.32 - 0.05 * away, 0.246 + 0.06 * away)
       return
     }
+    // Bend the wrist a little as the fingertips pass over the crown.
+    hand.position.set(.171, .024, 0)
+    hand.rotation.set(-Math.PI / 2, -.1 - .05 * Math.cos(phase - .4), Math.PI / 2)
     glove.rotation.y = -0.64
     glove.rotation.z = 0.13 + Math.cos(phase) * 0.11
     glove.position.set(0.014 + (1 - rub) * 0.47, 0.495 + 0.013 * Math.cos(phase), 0.091 + 0.047 * Math.sin(phase))

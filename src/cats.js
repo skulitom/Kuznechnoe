@@ -1653,7 +1653,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
   }, { getWorldPosition: to => to.set(c.x, c.y, c.z) }))
   const furnish = () => models.map(make => make())
   const vertical = new T.Vector3(0, 1, 0), up = new T.Vector3()
-  function draw(s, time, camera, view, fov, reduced, aspect) {
+  function draw(s, time, camera, view, fov, reduced, aspect, slot) {
     // Only build models in sight. Animate neighbours before a close-up
     // changes the camera, keeping the petted cat in focus throughout.
     for (const c of all) {
@@ -1674,9 +1674,9 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
       if (visible && stroke?.cat !== c) pose(c, s, time, camera, view, fov, reduced, aspect)
     }
     if (!stroke || !outNow(stroke.cat, s)) return fov
-    return pose(stroke.cat, s, time, camera, view, fov, reduced, aspect)
+    return pose(stroke.cat, s, time, camera, view, fov, reduced, aspect, slot)
   }
-  function pose(c, s, time, camera, view, fov, reduced, aspect) {
+  function pose(c, s, time, camera, view, fov, reduced, aspect, slot) {
     if (!c.root) place(c)
     c.root.position.set(c.x, c.y, c.z)
     // Sample across the paws so even the church bank changes slope smoothly.
@@ -1711,7 +1711,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     // immediately releases the view without changing position or heading.
     if (!c.hand) reach(c)
     c.hand.visible = true
-    c.hand.animate(rub, phase, late / duration, offer, treat, eaten)
+    c.hand.animate(rub, phase, late / duration, offer, treat, eaten, slot)
     point.set(c.x + Math.sin(facing) * 0.8, c.y + (c.lens ?? 0.695), c.z + Math.cos(facing) * 0.8)
     camera.lerp(point, focus)
     view.lerp(point.set(c.x, c.y + 0.303, c.z), focus)

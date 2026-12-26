@@ -9,13 +9,15 @@ export const trim = new MeshLambertMaterial({ userData: { held: true }, color: t
 // and the sleeve runs down -Y. All three bands share their geometry
 // across both arms, held items and gestures.
 let bands
-export function addCuff(parent) {
-  bands ??= [
+export function cuffBands() {
+  return bands ??= [
     [-.019, new CylinderGeometry(.044, .057, .067, 24), wool],
     [-.015, new CylinderGeometry(.052, .053, .006, 24), trim],
     [-.028, new CylinderGeometry(.054, .055, .004, 24), trim],
   ]
-  for (const [y, geometry, material] of bands) {
+}
+export function addCuff(parent) {
+  for (const [y, geometry, material] of cuffBands()) {
     const mesh = new Mesh(geometry, material)
     mesh.position.y = y
     parent.add(mesh)

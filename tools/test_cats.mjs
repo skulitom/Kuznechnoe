@@ -13,7 +13,9 @@ import { besideWays } from '../src/birdPlan.js'
 import { flocks } from '../src/birds.js'
 import { fishIds, rodId } from '../src/fishPlan.js'
 import { groundSheets } from '../src/surfaces.js'
-import { catModel, strideLength, trotLength, washing } from '../src/catModel.js'
+import { catModel, petModel, strideLength, trotLength, washing } from '../src/catModel.js'
+import { trimColor, woolColor } from '../src/handWool.js'
+import { jacketColor } from '../src/partyPlayers.js'
 import { acts, angling, comfort, doze, fright, keen, lie, natures, offered, pastime, sit, springs, stalk, wash, welcome } from '../src/catNature.js'
 import { catCall, catRows, catTake, cries, cryHeard, cryKinds, cryRange, crySound, cryTakes, cryWave, mouthAt, voiceTakes } from '../src/catVoice.js'
 import { readCats } from '../src/sharedCats.js'
@@ -329,6 +331,41 @@ test('a cry has the pitch and the mouth of a cat, and starts and ends in silence
   assert.ok(mouthAt('meow', .4 * cries.meow.seconds) > .9 && mouthAt('trill', .2) < .1)
   const steps = [...cryWave('mew', 0)]
   assert.ok(steps.length > 3, 'it is drawn in slices')
+})
+
+test('the same glove supports a treat and strokes the forehead between the ears', () => {
+  const root = new T.Group(), light = new T.MeshLambertMaterial(), heart = new T.MeshBasicMaterial(), show = petModel(root, light, heart)
+  const other = new T.Group()
+  petModel(other, light, heart)
+  const hand = root.getObjectByProperty('material', light)
+  const { position, color } = hand.geometry.attributes
+  assert.equal(position, other.getObjectByProperty('material', light).geometry.attributes.position)
+  const tint = new T.Color(), palette = () => new Set(Array.from({ length: color.count }, (_, i) => tint.fromBufferAttribute(color, i).getHex()))
+  assert.deepEqual(palette(), new Set([trimColor, woolColor, jacketColor(0)]))
+  const { fingers } = hand.geometry.userData
+  const tips = () => fingers.slice(0, 4).map(({ curve }) => hand.localToWorld(curve.getPoint(1)))
+  const back = () => new T.Vector3(0, 0, 1).transformDirection(hand.matrixWorld)
+  for (const offer of [.5, 1]) {
+    show(0, 0, 0, offer, 'okun', 0, 2)
+    root.updateMatrixWorld()
+    const food = root.children.find(o => o.isMesh && o.material !== heart)
+    assert.ok(food.visible && back().y < -.8)
+    assert.ok(tips().some(t => t.y < food.position.y && t.distanceTo(food.position) < .026))
+    assert.ok(palette().has(jacketColor(2)))
+  }
+  const body = new T.Group(), sit = catModel(body, 'ginger', new T.MeshLambertMaterial())
+  const head = body.getObjectByName('left ear').parent
+  for (let phase = 0; phase < 2 * Math.PI; phase += Math.PI / 4) {
+    sit(.78 + phase / 8, 0, .19, 1, phase, 0, 0, 0)
+    show(1, phase, .5)
+    root.updateMatrixWorld()
+    const gap = Math.min(...tips().map(t => t.distanceTo(head.position)))
+    assert.ok(back().y > .8 && gap > .088 && gap < .116, [phase, gap])
+  }
+  assert.ok(palette().has(jacketColor(0)))
+  assert.ok(root.getObjectByProperty('material', heart).visible)
+  show(0, 0, 1)
+  root.traverseVisible(o => assert.ok(!o.isMesh))
 })
 
 test('no pose sinks into the ground or comes apart', () => {
