@@ -17,6 +17,7 @@ import { crackerModel, prop } from './crackerModel.js'
 import { popperString } from './popperModel.js'
 import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, lingonberryGeometry, lingonSize, looseMaterial, plantainLeaf, raspberryGeometry, raspSize } from './forageModel.js'
 import { layTime, letGo, pressAt } from './remedy.js'
+import { leafContact, leafSize } from './soreView.js'
 import { strewAt, strewTime } from './feedPlan.js'
 import { eatTime, throwTime as tossTime } from './forage.js'
 import { burrUp, leavesAt, smooth, swingTime, throwPose, throwWay, thumbOut } from './throwPose.js'
@@ -227,7 +228,22 @@ export function findsHand(kind) {
       return blade
     })
     const hand = carryHand('pinch', posy, kind)
-    hand.userData.show = count => blades.forEach((blade, i) => { blade.visible = i < count })
+    // The front leaf goes onto the palm. Fan the spare stalks back into
+    // their usual places as the fingers come away from the leaf.
+    const rests = blades.map(b => ({ at: b.position.clone(), turn: b.quaternion.clone(), size: b.scale.x }))
+    let last = 0
+    hand.userData.show = (count, placed = 0) => {
+      blades.forEach((b, i) => {
+        b.visible = i < count
+        if (placed === last) return
+        const from = rests[i], to = rests[Math.min(i + 1, rests.length - 1)]
+        b.position.lerpVectors(from.at, to.at, placed)
+        b.quaternion.slerpQuaternions(from.turn, to.turn, placed)
+        b.scale.setScalar(from.size + (to.size - from.size) * placed)
+        if (i === rests.length - 1) b.position.z -= .003 * placed
+      })
+      last = placed
+    }
     return hand
   }
   if (kind === 'burs') return burrHand()
@@ -933,16 +949,22 @@ export function carryView(camera, ball) {
       group.position.set(h * mix(camera.aspect * (.5 - .04 * narrow), .1), h * mix(-.74 + .17 * narrow, -.66), -.43 + .03 * raise)
       group.rotation.set(-.1 - .12 * raise + .012 * shake, 0, mix(.13, .05) + .01 * shake)
     } else if (finds === 'leaves') {
-      // Across to the other hand, a gentle press, and back.
-      const ease = T.MathUtils.smoothstep, age = s.tended ? layTime : s.laying ?? layTime, laying = age < layTime
-      const over = reduced || !laying ? 0 : ease(age, .3, pressAt) * (1 - ease(age, letGo, letGo + .5)), press = over * ease(age, pressAt - .1, pressAt + .12) * (1 - ease(age, letGo - .3, letGo))
-      const mix = (a, b) => a + (b - a) * over
-      // From the touch on the leaf lies on the other hand.
-      gathered.leaves.userData.show(Math.min(3, s.leaves))
-      if (!s.leaves && age > letGo) lift *= 1 - ease(age, letGo + .2, letGo + .6)
-      group.scale.setScalar(h * Math.min(2.75, camera.aspect * 3.1))
-      group.position.set(h * mix(camera.aspect * (.5 - .04 * narrow), camera.aspect * (-.03 + .06 * narrow)), h * (mix(-.74 + .17 * narrow, -.63 + .07 * narrow) - .03 * press), -.43 - .02 * press)
-      group.rotation.set(mix(-.1, -.3), 0, mix(.13, 1.02))
+      const age = s.tended ? layTime : s.laying ?? layTime
+      const over = reduced ? 0 : smooth(age, .3, pressAt) * (1 - smooth(age, letGo, letGo + .55))
+      gathered.leaves.userData.show(s.leaves, age < pressAt ? 0 : over)
+      if (!reduced && !s.leaves && age > letGo) lift *= 1 - smooth(age, letGo + .2, letGo + .6)
+      group.scale.setScalar(leafSize(camera))
+      group.position.set(h * camera.aspect * (.5 - .04 * narrow), h * (-.74 + .17 * narrow), -.43)
+      group.rotation.set(-.1, 0, .13)
+      if (over) {
+        leafContact(camera, age, spot, mealTurn)
+        spot.sub(tip.set(0, .012, .0008).multiplyScalar(group.scale.x).applyQuaternion(mealTurn))
+        group.position.lerp(spot, over)
+        const arc = 4 * over * (1 - over)
+        group.position.y += h * (age < pressAt ? .24 : .13) * arc
+        group.position.z += .065 * arc
+        group.quaternion.slerp(mealTurn, over + .09 * arc)
+      }
     } else if (finds === 'sticks') {
       // Lean over and lay one on the fire.
       const since = reduced ? 1 : s.stoking ?? 1, reach = since < .5 ? Math.sin(Math.PI * since / .5) : 0

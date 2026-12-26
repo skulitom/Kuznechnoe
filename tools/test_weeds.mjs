@@ -354,3 +354,27 @@ test('both hands meet over the leaf, on a friend and in your own view', () => {
     assert.equal(camera.children.some(o => o.visible && o.children.some(c => c.scale.x === -1)), false)
   }
 })
+
+test('a single leaf crosses from the fingers onto the palm without doubling or moving at contact', () => {
+  for (const aspect of [1.78, .46, 2.35]) {
+    const camera = new T.PerspectiveCamera(58, aspect, .02, 80)
+    const draw = carryView(camera, new T.Group()), sore = soreView(camera)
+    const s = { mode: 'walk', finds: 'leaves', smart: 1, sore: 'sting', ache: lookTime }
+    const at = age => {
+      s.laying = age
+      s.leaves = Number(age < pressAt)
+      draw(s, { lift: 2, release: 2, time: age }, true, 1, false)
+      sore(s, 1, false)
+      camera.updateMatrixWorld(true)
+      const seen = []
+      camera.traverseVisible(o => { if (o.geometry === plantainLeaf()) seen.push(o.matrixWorld.clone()) })
+      assert.equal(seen.length, 1)
+      return seen[0]
+    }
+    at(pressAt - .07)
+    const before = at(pressAt - .00001), after = at(pressAt)
+    assert.ok(before.elements.every((v, i) => Math.abs(v - after.elements[i]) < .00001))
+    at(pressAt + .05)
+    at(2.7)
+  }
+})
