@@ -116,7 +116,7 @@ function checkImports(graph) {
 test('all names are defined and local modules load without circular imports', () => {
   const known = new Set([...Object.getOwnPropertyNames(globalThis), ...`addEventListener cancelAnimationFrame createImageBitmap devicePixelRatio document getComputedStyle getSelection history
     HTMLCanvasElement Image ImageBitmap ImageData innerHeight innerWidth localStorage location matchMedia MutationObserver OffscreenCanvas onmessage Path2D postMessage
-    requestAnimationFrame requestIdleCallback ResizeObserver sessionStorage window Worker WorkerGlobalScope`.split(/\s+/)])
+    requestAnimationFrame requestIdleCallback ResizeObserver self sessionStorage window Worker WorkerGlobalScope`.split(/\s+/)])
   assert.deepEqual(undefinedNames('const far = { near }\nexport const go = ({ x: y = x }, [z]) => { for (const i of z) y += i.x; return { x: far } }', known), ['near, line 1', 'x, line 2'])
   assert.deepEqual(undefinedNames('let a\nfunction go(b) { try { c = a } catch (e) { return e + b } var c; class D { e() { return D } } switch (a) { case b: const f = 1; return f } }', known), [])
   const graph = new Map()
