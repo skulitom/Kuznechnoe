@@ -9,6 +9,7 @@ import { sampler } from '../src/landscape.js'
 import { bankClumps } from '../src/marshAlders.js'
 import { marshGrowth, marshPlants } from '../src/marshPlants.js'
 import { surveyWoods } from '../src/mushroomPlan.js'
+import { approaches } from '../src/okunovka.js'
 import { fitRailLake } from '../src/railMarsh.js'
 import { roadIndex } from '../src/roads.js'
 import { strandPlay, strandShots, traceStrand } from '../src/strandPlay.js'
@@ -29,7 +30,8 @@ fitRailLake(raw, town.lakes)
 bogPlan(town).fit(raw)
 eastGrade(raw, town)
 const H = sampler(raw), streams = channels(town, H, roadIndex(town.roads))
-const ground = (x, z) => streams.floor(x, z, H(x, z))
+const works = approaches(town, H)
+const ground = (x, z) => streams.floor(x, z, works.level(x, z))
 const underfoot = footing(town), water = waterField(town.lakes)
 const data = readFileSync(new URL('../public/geo/trees.bin', import.meta.url))
 const trees = surveyWoods(new Uint16Array(data.buffer, data.byteOffset, data.byteLength / 2))

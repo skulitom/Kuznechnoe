@@ -86,6 +86,7 @@ def test(pw):
         b.close()
 
 
-with sync_playwright() as pw:
-    test(pw)
-assert not errors, errors
+if __name__ == '__main__':
+    with sync_playwright() as pw:
+        test(pw)
+    assert not errors, errors
