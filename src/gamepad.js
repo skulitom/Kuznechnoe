@@ -12,14 +12,15 @@ export function stick(x = 0, y = 0, bend = 1) {
 // Whether there is one that the game understands. Browsers only tell after its first button.
 export const plugged = (read = () => navigator.getGamepads?.() ?? []) => Array.from(read()).some(p => p?.connected && p.mapping === 'standard')
 export function gamepad(read = () => navigator.getGamepads?.() ?? []) {
-  let index = null, previous = new Map()
+  let index = null, previous = new Map(), held = []
   return () => {
     const all = Array.from(read()).filter(p => p?.connected && p.mapping === 'standard')
-    const held = previous.get(index) ?? []
     if (!all.length) {
+      const released = held
+      held = []
       previous.clear()
       index = null
-      return { on: false, move: [0, 0], look: [0, 0], pressed: [], released: held }
+      return { on: false, move: [0, 0], look: [0, 0], pressed: [], released }
     }
     // A fresh press can take over. With buttons held on two controllers,
     // looking only at what is down would swap them on every frame.
@@ -33,9 +34,16 @@ export function gamepad(read = () => navigator.getGamepads?.() ?? []) {
     const pad = active && fresh(active) ? active : all.find(fresh) ?? active ?? all[0]
     const now = down.get(pad.index), before = previous.get(pad.index) ?? now
     const switched = index != null && pad.index !== index
+    // Finish each press on the pad that started it, even for two A presses
+    // in the same frame. A held button on an inactive pad stays inactive.
+    const pressed = now.filter(b => !before.includes(b))
+    const released = switched ? held : held.filter(b => !now.includes(b))
+    if (index == null) held = now
+    else if (switched) held = pressed
+    else held = now.filter(b => held.includes(b) || pressed.includes(b))
     previous = down
     index = pad.index
     return { on: true, switched, move: stick(pad.axes[0], pad.axes[1]), look: stick(pad.axes[2], pad.axes[3], 1.7),
-      pressed: now.filter(b => !before.includes(b) && !held.includes(b)), released: held.filter(b => !now.includes(b)) }
+      pressed, released }
   }
 }

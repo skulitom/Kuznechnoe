@@ -264,3 +264,22 @@ test('disconnecting with another controller connected releases buttons without p
   assert.deepEqual(next.released, ['a'])
   assert.deepEqual(next.pressed, [])
 })
+
+test('the same button on a new controller ends the old press and starts a new one', () => {
+  const a = pad(), b = pad({ index: 1 })
+  const poll = gamepad(() => [a, b])
+  poll()
+  a.buttons[0].pressed = true
+  assert.deepEqual(poll().pressed, ['a'])
+  b.buttons[0].pressed = true
+  const next = poll()
+  assert.deepEqual(next.released, ['a'])
+  assert.deepEqual(next.pressed, ['a'])
+  // Switch back with X while the old A is still physically down.
+  a.buttons[2].pressed = true
+  const back = poll()
+  assert.deepEqual(back.released, ['a'])
+  assert.deepEqual(back.pressed, ['x'])
+  a.buttons[0].pressed = false
+  assert.deepEqual(poll().released, [], 'the old A press already ended at the handoff')
+})
