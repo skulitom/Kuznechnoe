@@ -1,5 +1,5 @@
 import { mealTime, swallow } from './foodPlan.js'
-import { before, bubbleAt, dropAt } from './toyPlan.js'
+import { before, bubbleAt, dropAt, toyRelease } from './toyPlan.js'
 import { eyeHeight, inBody } from './walk.js'
 
 // Soap bubbles and water pistols. Friends only say that they are blowing or
@@ -28,7 +28,7 @@ export function toyPlay({ s, player, friends = () => [], sound = () => {}, splas
   }
 
   function blow(eyes) {
-    const from = before(eyes, .01, .1, .42), aim = before(eyes, wide(.32), .05 + wide(.26), 1.6), push = .75 + 1.35 * random()
+    const from = before(eyes, ...toyRelease.soap.from), aim = before(eyes, wide(.32), .05 + wide(.26), 1.6), push = .75 + 1.35 * random()
     const l = hypot(aim.x - from.x, aim.y - from.y, aim.z - from.z)
     const one = { ...from, vx: (aim.x - from.x) / l * push, vy: (aim.y - from.y) / l * push + .1, vz: (aim.z - from.z) / l * push,
       seed: random() * 6.28, size: .012 + .034 * random() ** 2, born: now, life: 3.4 + 5.2 * random() }
@@ -44,7 +44,7 @@ export function toyPlay({ s, player, friends = () => [], sound = () => {}, splas
     blown++
   }
   function squirt(eyes, who) {
-    const from = before(eyes, .15, .13, .62), aim = before(eyes, 0, 0, 9), l = hypot(aim.x - from.x, aim.y - from.y, aim.z - from.z)
+    const from = before(eyes, ...toyRelease.squirt.from), aim = before(eyes, 0, 0, 9), l = hypot(aim.x - from.x, aim.y - from.y, aim.z - from.z)
     if (player.wallAt(from.x, from.y, from.z)) Object.assign(from, { x: eyes.x, z: eyes.z })
     const speed = jetSpeed * (1 + wide(.035)), way = { ...from, vx: (aim.x - from.x) / l * speed, vy: (aim.y - from.y) / l * speed + .55, vz: (aim.z - from.z) / l * speed }
     const people = [{ me: true, x: s.x, y: player.surface(s.x, s.z) + s.jump, z: s.z, crouch: s.crouch, seatYaw: s.seat?.yaw, lying: s.seat?.lying }, ...friends()].filter(p => (p.me ? 'me' : p.slot) !== who)
@@ -70,7 +70,7 @@ export function toyPlay({ s, player, friends = () => [], sound = () => {}, splas
     let user = users.get(who)
     if (!user || user.way !== way) users.set(who, user = { way, late: 0 })
     // From the breath or the trigger until the hand comes down.
-    if (age < swallow[way] || age > (way === 'soap' ? 1.04 : .38)) return void (user.late = 0)
+    if (age < swallow[way] || age > toyRelease[way].until) return void (user.late = 0)
     const every = way === 'soap' ? everyBubble : everyJet
     user.late = min(user.late + dt, 4 * every)
     while (user.late >= every) {

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import { food, mealTime, swallow } from '../src/foodPlan.js'
+import { again, food, mealTime, swallow } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
+import { eyeHeight } from '../src/walk.js'
 import { pocket } from '../src/pocket.js'
 import { tossPlay } from '../src/toss.js'
 import { along, readThing, standing, writeThing } from '../src/tossPlan.js'
@@ -287,5 +288,58 @@ test('the notebook goes below the frame before the plane comes up, except with r
     }
     assert.ok(top(false) < -1)
     assert.ok(top(true) > -1)
+  }
+})
+
+test('a long breath or a repeated squirt stays on the release point and joins up at the wrist', async () => {
+  const { carryView } = await import('../src/carryHand.js')
+  for (const aspect of [.54, 1.65]) {
+    const camera = new T.PerspectiveCamera(60, aspect, .02, 50)
+    const draw = carryView(camera, new T.Mesh(new T.BufferGeometry())), [hand] = camera.children
+    for (const [id, particles] of [['puzyri', 'bubbles'], ['pistolet', 'drops']]) {
+      const { way } = food(id), c = child({ x: 4, z: -2, pitch: .18, yaw: -.6 })
+      c.give(id)
+      c.meals.press()
+      c.run(swallow[way] + .08)
+      const { x, y, z } = c.toys[particles][0]
+      const source = new T.Vector3(x, y, z)
+      camera.position.set(c.s.x, eyeHeight(c.s), c.s.z)
+      camera.rotation.set(-c.s.pitch, c.s.yaw, 0, 'YXZ')
+      function pose(age, round = 0) {
+        draw({ ...c.s, mealAge: age, mealRound: round }, { lift: 1, release: 12 }, true, 1, false)
+        camera.updateMatrixWorld(true)
+        const item = hand.children.find(o => o.visible && o.userData.lips)
+        const tip = item.userData.lips.clone().applyMatrix4(item.matrixWorld)
+        assert.ok(tip.distanceTo(source) < .0001, id + ' at ' + age)
+        const part = item.getObjectByName(way === 'soap' ? 'soap film' : 'trigger')
+        return { turn: hand.quaternion.clone(), part: part.matrix.clone() }
+      }
+      const first = pose(swallow[way]), middle = pose(way === 'soap' ? .51 : .132)
+      assert.ok(middle.turn.angleTo(first.turn) > .05)
+      const last = pose(again[way].at), next = pose(swallow[way], 1)
+      assert.ok(last.turn.angleTo(next.turn) < .0001)
+      assert.ok(last.part.elements.every((v, i) => Math.abs(v - next.part.elements[i]) < .0001))
+      pose(way === 'soap' ? 1.04 : .38)
+    }
+  }
+})
+
+test('the fingers follow the page through the tear, crease and handoff', async () => {
+  const { carryView } = await import('../src/carryHand.js')
+  for (const aspect of [.54, 2.3]) {
+    const camera = new T.PerspectiveCamera(60, aspect, .02, 50)
+    const draw = carryView(camera, new T.Mesh(new T.BufferGeometry())), [right, other] = camera.children
+    for (const age of [.26, .3, .45, .62, .76, .84, .95]) {
+      draw({ mode: 'walk', food: 'tetrad', foodLeft: 12, mealAge: age, fling: Infinity, pitch: 0 },
+        { lift: 1, release: 12 }, true, 1, false)
+      camera.updateMatrixWorld(true)
+      const book = right.children.find(o => o.userData.lips)
+      const pinch = book.userData.lips.clone().applyMatrix4(book.matrixWorld)
+      assert.ok(other.visible && pinch.distanceTo(other.position) < .0001)
+      if (age < .84) {
+        const nose = book.getObjectByName('folding page').getWorldPosition(new T.Vector3()).project(camera)
+        assert.ok(Math.abs(nose.x) < .65 && Math.abs(nose.y) < .6, 'plane visible at ' + age)
+      }
+    }
   }
 })

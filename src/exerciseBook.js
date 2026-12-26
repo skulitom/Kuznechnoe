@@ -148,10 +148,15 @@ export function exerciseBook() {
     lips.set(side - width * .38, up + .076, .006)
     if (!active) return
     const tear = ease(age, .26, .52), crease = ease(age, .54, .78), leave = ease(age, .8, mealTime.fold)
-    page.position.set(side - .224 * tear, up + height / 2 + .088 * tear - .43 * leave, .005 + .085 * tear)
-    page.rotation.set(-.12 * tear, .18 * tear, .66 * crease)
+    // Lift the loose corner clear of the binding in an arc. The wings
+    // spring apart slightly after the long folds have been pressed flat.
+    const lift = 4 * tear * (1 - tear)
+    const press = ease(age, .62, .75) * (1 - ease(age, .75, .84))
+    page.position.set(side - .224 * tear, up + height / 2 + .088 * tear + .038 * lift - .43 * leave,
+      .005 + .085 * tear + .023 * lift)
+    page.rotation.set(-.12 * tear - .17 * lift, .18 * tear, .66 * crease - .14 * lift)
     for (const { s, long, short, face, edge, outer, inner } of wings) {
-      face.rotation.y = -s * .28 * crease
+      face.rotation.y = -s * (.28 * crease + .22 * press)
       // Turn both top corners down, then bring the long edges to the centre.
       // The two halves of a corner part company at the second crease.
       const start = age - s * .018

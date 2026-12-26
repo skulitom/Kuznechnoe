@@ -29,6 +29,7 @@ import { food, mealPose, mealTime, openTime, plated, remainder, remains, sealed,
 import { lasts, lineOut, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
 import { deckId } from './tapeList.js'
+import { toyRelease } from './toyPlan.js'
 import { tapeHands } from './tapeHands.js'
 import { barAt } from './tapeModel.js'
 
@@ -778,16 +779,34 @@ export function carryView(camera, ball) {
         // Level across the view, with its nose to the right.
         group.position.set(h * camera.aspect * (.4 - .16 * narrow), h * (-.42 + .14 * narrow), -.47)
         group.quaternion.setFromEuler(euler.set(.16, -.3, -Math.PI / 2 - .07))
+      } else if (way === 'squirt' || way === 'soap') {
+        const pump = way === 'squirt', { from, until } = toyRelease[way]
+        const raised = smooth(now, 0, swallow[way]) * (1 - smooth(now, until, mealTime[way]))
+        const arc = 4 * raised * (1 - raised)
+        if (pump) {
+          group.position.set(h * camera.aspect * (.52 - .05 * narrow), h * (-.47 + .15 * narrow), -.47)
+          group.rotation.set(.05, .15, .02)
+          // Squeeze the handle and let the wrist roll slightly as the pump
+          // returns. Keep the barrel pointing along the initial stream.
+          const spring = smooth(now, .14, .23) * (1 - smooth(now, .23, .35))
+          euler.set(.073, .018, -.055 - .105 * tug + .045 * spring)
+        } else {
+          // A soft turn of the wrist between breaths, round the ring itself.
+          const breath = smooth(now, .26, .51) * (1 - smooth(now, .51, 1))
+          euler.set(.075 + .036 * breath, .04 - .07 * breath, .14 - .22 * breath)
+        }
+        // Pivot at the nozzle or the centre of the film. Once in position
+        // the release stays fixed, even as the hand turns or the FOV changes.
+        group.quaternion.slerp(mealTurn.setFromEuler(euler), raised)
+        spot.copy(lips).multiplyScalar(-size).applyQuaternion(group.quaternion)
+        spot.add(mouth.set(from[0], -from[1], -from[2]))
+        group.position.lerp(spot, raised)
+        group.position.y += h * (pump ? .035 : .12) * arc
+        group.position.z -= (pump ? .009 : .034) * arc
       } else if (kind === 'grip') {
-        // A water pistol or a paper plane points where you look.
-        const plane = meal === 'samolyotik'
-        group.position.set(h * (camera.aspect * (.52 - .05 * narrow - .07 * raise) - (plane ? .05 : 0)), h * ((plane ? -.5 : -.47) + .15 * narrow + .05 * raise), -.47 + .03 * tug)
-        group.quaternion.setFromEuler(euler.set(plane ? .3 : .05 + .07 * tug, plane ? .42 : .15, plane ? -.1 : .02))
-      } else if (way === 'soap') {
-        // The ring comes up in front of the lips, where it can still be seen.
-        group.quaternion.slerp(mealTurn.setFromEuler(euler.set(.12, .24, .1)), raise)
-        spot.copy(lips).multiplyScalar(-size).applyQuaternion(group.quaternion).add(mouth.set(h * .05, -h * .2, -.4))
-        group.position.lerp(spot, raise)
+        // The paper plane points where you look.
+        group.position.set(h * (camera.aspect * (.52 - .05 * narrow) - .05), h * (-.5 + .15 * narrow), -.47)
+        group.rotation.set(.3, .42, -.1)
       } else if (way === 'pop') {
         // Its mouth goes up ahead, away from the face. The other hand takes the
         // string from below, pulls it out and keeps it.
@@ -807,16 +826,23 @@ export function carryView(camera, ball) {
           other.rotation.set(-.3, .25, -.85 + .25 * twist)
         }
       } else if (way === 'fold' && reach > 0) {
-        // Put the notebook below the frame before the plane rises in its place.
-        group.position.x -= h * wide * (.3 * reach - .035 * twist * reach)
-        group.position.y += h * (.13 * reach - .02 * Math.sin(Math.PI * twist) - smooth(age, .84, mealTime.fold))
-        group.quaternion.slerp(mealTurn.setFromEuler(euler.set(.3, side ? .1 : -.1, side ? .12 : .2 + .1 * twist)), reach)
-        snackHand('', tornStrip).visible = open && tears(meal)
+        // Bring the book between the hands, brace against the tear, and
+        // turn the fold toward the eye. The page leads the pinching hand.
+        const pull = 4 * twist * (1 - twist), crease = smooth(age, .54, .78)
+        const press = 4 * crease * (1 - crease), reachArc = 4 * reach * (1 - reach)
+        group.position.lerp(spot.set(h * wide * (.45 + .1 * narrow + .055 * pull), h * (-.32 - .06 * pull + .045 * press), -.425), reach)
+        group.position.y -= h * smooth(age, .84, mealTime.fold)
+        group.quaternion.slerp(mealTurn.setFromEuler(euler.set(.22 + .08 * pull, .075 - .14 * press, .08 + .08 * pull - .07 * crease)), reach)
+        snackHand('', tornStrip).visible = false
         other.visible = true
         other.scale.setScalar(size)
         spot.copy(lips).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
-        other.position.set(-h * .75 * wide, -h * 1.7, -.4).lerp(spot, twist > 0 ? 1 : reach)
-        other.rotation.set(-.25 + .3 * twist, .25, -.95 + .35 * twist)
+        other.position.set(-h * .75 * wide, -h * 1.55, -.4).lerp(spot, twist > 0 ? 1 : reach)
+        if (!twist) {
+          other.position.y += h * .32 * reachArc
+          other.position.z += .055 * reachArc
+        }
+        other.rotation.set(-.32 + .28 * twist - .21 * press, .22 - .37 * pull + .23 * crease, -.91 + .3 * twist + .21 * crease)
       } else if (reach > 0 || way === 'bag' && eating && !reduced) {
         // Brace a new pack in front. For a handful or spoonful, keep it
         // there through the handoff and between repeated dips.

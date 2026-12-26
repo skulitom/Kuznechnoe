@@ -37,6 +37,12 @@ export const dropAt = ({ x, y, z, vx, vy, vz }, t, out = {}) => {
   out.z = z + vz * t
   return out
 }
+// The same release point for the simulated drops and the toy in the hand.
+// Distances are right, down and forward from the eyes, in metres.
+export const toyRelease = {
+  soap: { from: [.01, .1, .42], until: 1.04 },
+  squirt: { from: [.15, .13, .62], until: .38 },
+}
 // The front of a toy, for someone with these eyes: so far to the right, down
 // and ahead of them. A positive pitch looks down.
 export function before({ x, y, z, yaw, pitch }, right, down, ahead) {

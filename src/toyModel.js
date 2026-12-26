@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { printedToy, squaredPaper, discPrint, topPrint, dollFace, soapLabel } from './toyPrint.js'
+import { again, swallow } from './foodPlan.js'
 import { drinkIn, late } from './liquid.js'
 import { block, gloss, merge, oval, part, plain, round, solid } from './foodParts.js'
 
@@ -197,8 +198,13 @@ function puzyri() {
   film.name = 'soap film'
   film.position.y = ringUp
   function animate(age) {
-    const blowing = ease(age, .17, .28) * (1 - ease(age, .98, 1.08))
-    film.scale.z = .06 + (blowing ? blowing * (.55 - .32 * cos((age - .26) * 8 * PI)) : 0)
+    // The film bows, thins and recovers between clusters of bubbles.
+    // Both depth and reflected colours join up across a long breath.
+    const blowing = ease(age, .15, swallow.soap) * (1 - ease(age, again.soap.at, 1.11))
+    const phase = 2 * PI * T.MathUtils.clamp((age - swallow.soap) / (again.soap.at - swallow.soap), 0, 1)
+    const swell = .5 - .5 * cos(phase * 3)
+    film.scale.z = .06 + blowing * (.27 + swell * (.8 + .18 * sin(phase)))
+    film.rotation.z = blowing * (.34 * sin(phase) - .23 * swell)
   }
   animate(Infinity)
   return { group, hold: ['wrap', .0245], lips: new T.Vector3(0, ringUp, 0), animate, show() {} }
@@ -261,8 +267,10 @@ function pistolet() {
   tank.group.position.set(0, .058, .033)
   group.add(tank.group)
   function animate(age) {
-    // Pivot the paddle toward the grip during the jet and let it spring back.
-    const pull = ease(age, .03, .13) * (1 - ease(age, .25, .36))
+    // Take up the slack before the first jet. Keep the same light pressure
+    // on the paddle as the spring returns it between successive squirts.
+    const contact = ease(age, .025, swallow.squirt) * (1 - ease(age, again.squirt.at, .48))
+    const pull = .3 * contact + .7 * ease(age, swallow.squirt, .143) * (1 - ease(age, .228, .35))
     trigger.rotation.x = -.57 * pull
     return pull
   }
