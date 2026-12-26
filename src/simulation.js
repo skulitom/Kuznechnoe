@@ -90,6 +90,7 @@ export function simulation(game, page) {
         dirty = true
       }
     }
+    if (world?.groundLife?.step(dt, s.mode === 'walk')) dirty = true
     const cats = world?.cats?.roaming
     if (game.snow.step(dt, friends.others, cats) && s.mode === 'walk') dirty = true
     if (game.treads.step(dt, friends.others, cats) && s.mode === 'walk') dirty = true

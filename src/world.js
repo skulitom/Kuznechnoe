@@ -129,6 +129,7 @@ import { thickets } from './thickets.js'
 import { worldRenderer, worldLights, frameSizing } from './worldRenderer.js'
 import { worldCamera, screenQueries } from './worldCamera.js'
 import { activityViews } from './activityViews.js'
+import { groundLife } from './groundLife.js'
 import { standingPools } from './standingPools.js'
 import { wildlifeScene } from './wildlifeScene.js'
 import { betweenHouses } from './flowerHeads.js'
@@ -673,6 +674,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const parts = partField(H, (x, y, z) => paving && drawnGround(paving, x, y, z), [...partSpots(), ...bottleSpots(data)])
   const showParts = mushroomView(scene, camera, shade.centre, parts, season, small, { geometry: id => isPart(id) ? partGeometry(id) : lyingBottle(id), first: partIds[0], name: 'parts ', most: 12, lean: .05 })
   const orchard = appleView(scene, camera, apples, season, small)
+  const groundEffects = groundLife(scene, { season, floor, climbs, roofed, reduced })
   const puddles = standingPools(season)
   const { wildlife, showWildlife } = await wildlifeScene({
     scene, camera, renderer, prepare: materials.prepare, reduced, rest, breeze,
@@ -1052,6 +1054,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   return {
     cats,
     puddles,
+    groundLife: groundEffects,
     grass: grassTrail(scene),
     picker,
     ...wildlife,

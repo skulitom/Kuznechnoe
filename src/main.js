@@ -3890,8 +3890,10 @@ async function start() {
     } })
   // Friends have moved while the map is open: they are drawn again, and later its labels.
   let stirred = false, crowded = false
-  function groundStep(at, pace, landing) {
-    if (!reduced) world?.puddles.ripple(at, landing ? 1.4 : .55 + .08 * pace)
+  function groundStep(at, pace, landing, surface) {
+    if (!world || reduced) return
+    world.puddles.ripple(at, landing ? 1.4 : .55 + .08 * pace)
+    world.groundLife.footfall(at, pace, landing, surface)
   }
   friends = together({
     sketch,
@@ -3910,7 +3912,7 @@ async function start() {
     onPaint: (strokes, link) => spray?.receive(strokes, link),
     nextPaint: (link, own) => spray?.next(link, own),
     onSound(cue, friend) {
-      if (cue.surface && !friend.roof) groundStep(friend, cue.pace, cue.landing)
+      if (cue.surface && !friend.roof) groundStep(friend, cue.pace, cue.landing, cue.surface)
       ambience.nearby(cue, friend, player.surface(s.x, s.z) + s.jump, player.onRoof)
     },
     onSign(what, friend, mine) {
@@ -4034,8 +4036,11 @@ async function start() {
   if (early && !keepMap && world) views.enter('aerial')
   header(keepMap)
   drawPins = pins()
-  const input = navigate((pace, landing) => {
-    groundStep({ x: s.x, y: player.surface(s.x, s.z), z: s.z, yaw: s.yaw }, pace, landing)
+  const input = navigate((pace, landing, stand) => {
+    if (!world || reduced) return
+    const v = player.velocity()
+    const surface = s.season !== 3 && (landing || pace > 4) && underfoot(s, false, stand)
+    groundStep({ x: s.x, y: player.surface(s.x, s.z), z: s.z, yaw: Math.atan2(-v.x, -v.z) }, pace, landing, surface)
   })
   dock()
   sync()

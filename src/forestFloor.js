@@ -171,15 +171,19 @@ export const fallenLeaves = `
   }
 `
 
-// Start at actual broadleaf crowns. One batch follows the same local grid
-// as the ferns. Derive the phase from the tree so it survives a cell change.
-export function driftingLeaves(scene, shade, { base, species }, { season, treeEye, breeze }) {
-  const geometry = new T.InstancedBufferGeometry()
+export function leafShape(geometry = new T.BufferGeometry()) {
   geometry.setAttribute('position', new T.Float32BufferAttribute([
     -0.056, 0, 0, -0.026, 0.01, -0.029, 0.009, 0.008, -0.033, 0.061, 0, 0,
     0.011, 0.009, 0.033, -0.028, 0.011, 0.026, -0.005, -0.006, 0,
   ], 3))
   geometry.setIndex([0, 1, 6, 1, 2, 6, 2, 3, 6, 3, 4, 6, 4, 5, 6, 5, 0, 6])
+  return geometry
+}
+
+// Start at actual broadleaf crowns. One batch follows the same local grid
+// as the ferns. Derive the phase from the tree so it survives a cell change.
+export function driftingLeaves(scene, shade, { base, species }, { season, treeEye, breeze }) {
+  const geometry = leafShape(new T.InstancedBufferGeometry())
   const source = new T.InstancedBufferAttribute(new Float32Array(4 * 512), 4)
   geometry.setAttribute('source', source.setUsage(T.DynamicDrawUsage))
   const mesh = new T.Mesh(geometry, new T.ShaderMaterial({
