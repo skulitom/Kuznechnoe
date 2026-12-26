@@ -3704,7 +3704,7 @@ async function start() {
         muted ? tr('Звуки игры выключены', 'Game sounds off') : tr('Звуки игры включены', 'Game sounds on'),
         1400,
       )
-  })
+  }, () => walkEye() + s.jump)
   climbs = climbLog({ s, player, bag })
   climbing = climbPlay({ s, player, sound: ambience.climb, hint, say: tell, hand: lastHand,
     log(kind, limb) {
@@ -4170,7 +4170,7 @@ async function start() {
     for (const voice of world?.animals.voices ?? []) ambience.yard(voice)
     for (const id of world?.animals.cleared ?? []) friends.clear(id)
     if (world?.birds.mirrored) world.ripple(time)
-    if (s.mode === 'walk') ambience.update(time * 0.001, player.onRoof, friends.others)
+    if (s.mode === 'walk') ambience.update(time * 0.001, player.onRoof, friends.others, petards.live, fireworkShow.shells)
     if (world?.tv.on) world.tv.update(s, !ambience.enabled, tapeFailed)
     if (flight) {
       flight.start ??= time

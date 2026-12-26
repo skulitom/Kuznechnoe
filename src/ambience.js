@@ -16,8 +16,8 @@ import { bogLake } from './volkovskoye.js'
 import { beachReeds } from './shoreAccess.js'
 import { atSpillway, culvertInlet } from './shoreline.js'
 import { rattleBeat } from './sprayPlan.js'
-import { crackerVoice } from './crackerSound.js'
-import { rareBurst } from './burstSound.js'
+import { fireworkAudio } from './fireworkAudio.js'
+export { fireworkSound } from './fireworkAudio.js'
 import { fade, nearest, outline } from './nearby.js'
 import { earshot } from './nearbySound.js'
 import { footing } from './footing.js'
@@ -297,47 +297,6 @@ export function catPurr(context) {
   return buffer
 }
 
-// Short synthesised sounds shared by all rockets. Start the boom at the
-// burst, rather than scheduling a second, independent network event.
-export function fireworkSound(context, burst) {
-  const rate = 24000
-  const buffer = context.createBuffer(1, rate * (burst ? 2 : 1.5), rate)
-  const wave = buffer.getChannelData(0)
-  let low = 0, phase = 0, seed = 713
-  for (let i = 0; i < wave.length; i++) {
-    const t = i / rate
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    const noise = seed / 2147483648 - 1
-    low += .11 * (noise - low)
-    if (burst) {
-      phase += 2 * Math.PI * (57 + 96 * Math.exp(-19 * t)) / rate
-      const crackle = Math.pow(Math.max(0, Math.sin(t * 118) * Math.cos(51 * t)), 12)
-      wave[i] = Math.min(1, t * 600) * (.4 * Math.sin(phase) * Math.exp(-9*t) +
-        low * Math.exp(-3.8*t) + noise * (.52 * Math.exp(-52*t) + .31 * crackle * Math.exp(-1.9*t)))
-    } else {
-      phase += 2 * Math.PI * (630 + 720 * t + 14 * Math.sin(38*t)) / rate
-      wave[i] = Math.min(1, t * 110) * (1 - t / 1.5) *
-        (.44 * noise * Math.exp(-7*t) + low * .45 + .075 * Math.sin(phase) * Math.min(1, t * 5))
-    }
-  }
-  return buffer
-}
-
-// A short loop of soft hiss with irregular, fast-decaying pops.
-function fizz(context) {
-  const rate = 24000, buffer = context.createBuffer(1, rate * 2, rate)
-  const wave = buffer.getChannelData(0)
-  let pop = 0, low = 0
-  for (let i = 0; i < wave.length; i++) {
-    const sample = Math.random() * 2 - 1
-    if (Math.random() < .003) pop = Math.random() * .48
-    low += .58 * (sample - low)
-    wave[i] = low * (.065 + pop) * Math.min(1, i / 140, (wave.length - i) / 140)
-    pop *= .963
-  }
-  return buffer
-}
-
 // Paint leaving a nozzle: a bright rush of air over a softer body, with the
 // uneven pressure of an old can. Loops without a seam.
 export function sprayHiss(context) {
@@ -411,7 +370,7 @@ export function capSound(context, valve) {
   return buffer
 }
 
-export function walkAmbience(data, state, notify) {
+export function walkAmbience(data, state, notify, earHeight = () => 0) {
   const Context = window.AudioContext || window.webkitAudioContext
   const mixAt = natureMap(data), humsAt = humMap(data)
   const tracks = new Map()
@@ -469,23 +428,7 @@ export function walkAmbience(data, state, notify) {
     source.start()
   }
   const fireBuffers = {}, playing = new Set()
-  let sparkSound
-  function syncSparkler() {
-    if (!!sparkSound === !!(state.sparkTime || state.crackerLit)) return
-    if (sparkSound) {
-      sparkSound.gain.gain.setTargetAtTime(0, context.currentTime, .015)
-      sparkSound.src.stop(context.currentTime + .08)
-      sparkSound = null
-      return
-    }
-    const src = context.createBufferSource(), gain = context.createGain()
-    src.buffer = fireBuffers.fuse ??= fizz(context)
-    src.loop = true
-    gain.gain.value = .24
-    src.connect(gain).connect(master)
-    src.start()
-    sparkSound = { src, gain }
-  }
+  let fireworks
   // A hiss while the nozzle is held. A thin cap whistles, a wide one roars.
   let hiss, takes = 0
   const caps = [{ rate: 1.24, tone: 6400, gain: .1 }, { rate: 1, tone: 4300, gain: .15 }, { rate: .8, tone: 2300, gain: .21 }]
@@ -709,35 +652,8 @@ export function walkAmbience(data, state, notify) {
   function capClick() {
     if (active && state.mode === 'walk') playOnce(fireBuffers.cap ??= capSound(context, false))
   }
-  function firework(kind, point, rare) {
-    if (!active || state.mode !== 'walk') return
-    // The sound of a rare burst is made while the fuse burns.
-    if (kind === 'fuse' && point.rare) fireBuffers['burst' + point.rare] ??= rareBurst(context, point.rare)
-    const dx = point.x - state.x, dz = point.z - state.z
-    const distance = Math.hypot(dx, dz)
-    const burst = kind === 'burst'
-    const level = fade(distance, kind === 'fuse' ? 12 : burst ? 950 : 190) / (1 + distance / (burst ? 145 : 42))
-    if (level < .01) return
-    const src = context.createBufferSource(), volume = context.createGain()
-    src.buffer = fireBuffers[rare ? kind + rare : kind] ??= rare ? rareBurst(context, rare) : kind === 'fuse' ? fizz(context) : fireworkSound(context, burst)
-    volume.gain.value = .29 * level * (indoors(state.x, state.z) ? .42 : 1)
-    const pan = context.createStereoPanner?.()
-    if (pan) {
-      pan.pan.value = .8 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1, distance)
-      src.connect(pan).connect(volume)
-    } else src.connect(volume)
-    volume.connect(master)
-    playing.add(src)
-    src.onended = () => playing.delete(src)
-    src.start()
-  }
-  let bangs
-  function cracker(kind, point) {
-    if (!active || state.mode !== 'walk') return
-    const source = (bangs ??= crackerVoice(context, master))(kind, point, state, last?.onRoof ? null : roomAround(state.x, state.z))
-    if (!source) return
-    playing.add(source)
-    source.onended = () => playing.delete(source)
+  function firework(kind, point, rare, seed) {
+    if (active && state.mode === 'walk') fireworks.report(kind, point, rare, seed)
   }
   // A friend landing in the lake, going under or coming up.
   function water(kind, { x, z }, loud = 1) {
@@ -1223,13 +1139,13 @@ export function walkAmbience(data, state, notify) {
     }
   }
 
-  function update(time, onRoof = false, friends) {
+  function update(time, onRoof = false, friends = [], crackers = [], shells = []) {
     if (!active) return
     // There may only be a fraction of a second between seeing a friend
     // pick up an apple and hearing the first bite. Warm it on approach.
     if (state.food || mouthful[state.finds] || friends?.some(p =>
       Math.hypot(p.x - state.x, p.z - state.z) < 10)) foley.prepareMeal()
-    syncSparkler()
+    fireworks.update(friends, crackers, shells)
     syncSpray()
     const below = under({ crouch: state.crouch, depth: state.immersion }) > .5
     if (below !== submerged) {
@@ -1281,8 +1197,7 @@ export function walkAmbience(data, state, notify) {
         active = false
         stopThunder()
         stage.stop()
-        sparkSound?.src.stop(context.currentTime + .09)
-        sparkSound = null
+        fireworks.stop()
         hiss?.src.stop(context.currentTime + .09)
         hiss = null
         blaze?.src.stop(context.currentTime + .09)
@@ -1317,6 +1232,8 @@ export function walkAmbience(data, state, notify) {
         breeze = context.createGain()
         breeze.connect(master)
         stage = soundStage(context, master)
+        fireworks = fireworkAudio(context, master, stage, foley, state, earHeight,
+          p => (p === state ? last?.onRoof : p.roof) ? null : roomAround(p.x, p.z))
         ground ??= footing(data)
         firstSteps()
       } catch {
@@ -1389,7 +1306,7 @@ export function walkAmbience(data, state, notify) {
     rattle,
     capClick,
     firework,
-    cracker,
+    cracker: firework,
     forage,
     climb,
     water,

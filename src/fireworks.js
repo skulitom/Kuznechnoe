@@ -196,7 +196,7 @@ export function fireworks({ s, player, bag, inside, sound, send }) {
       }
       shell.age += dt
       if (previous < 0 && shell.age >= 0) sound('launch', shell)
-      if (previous < ascent && shell.age >= ascent) sound('burst', shell.peak, shell.rare)
+      if (previous < ascent && shell.age >= ascent) sound('burst', shell.peak, shell.rare, shell.seed)
       if (shell.age >= ascent + styleOf(shell).lasts) shells.splice(i, 1)
     }
     return true
