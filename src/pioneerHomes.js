@@ -9,9 +9,10 @@ export const pionerEaves = new Map([
 ])
 const iron = 0x403933,
   limestone = 0xd4cec2
-export function pioneerHomes({ scene, assets, rod, solid, steps, Batch }) {
+export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface }) {
   const art = new Map(),
-    lime = new Batch()
+    lime = new Batch(),
+    bricks = new Batch()
   function project(number, local, pts, x, w, low, high, z = 0.024) {
     if (!art.has(number)) art.set(number, panels(scene, assets['pioner' + number]))
     const sample = photoPlane(...pts)
@@ -22,7 +23,8 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch }) {
       12,
     )
   }
-  function draw({ id, L, angle, box, local, doors, image, base, at, terrace, shadow, eaves, numberTile }) {
+  function draw({ id, sides, side, box, local, image, base, at, terrace, shadow, eaves, numberTile }) {
+    const {length: L, angle, doors} = side
     const end = angle > 1.9 && angle < 1.99
     if (id === 170846912 && end && L > 10) {
       project(
@@ -73,17 +75,33 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch }) {
     ])
       box(L / 2, upper - h, d / 2, L + 0.11, 0.12, d, plaster)
     if (ten) {
-      // The apparent third storey is set into the roof above the wide eaves.
-      box(L / 2, upper, 0.36, L + 0.99, 0.13, 1.08, 0x61594d)
-      box(L / 2, upper + 0.695, 0.031, L, 1.36, 0.09, 0x9a6f5b)
-      for (let j = 1; j <= 5; j++) box(L / 2, upper + j * 0.195, 0.085, L, 0.078, 0.026, 0xd8c9b1)
-      if (L > 3)
-        for (let j = 0; j < Math.round(L / 5); j++) {
-          const u = (L * (0.5 + j)) / Math.round(L / 5)
-          box(u, upper + 0.74, 0.103, 2.08, 1.01, 0.064, limestone)
-          box(u, upper + 0.75, 0.141, 1.91, 0.861, 0.027, 0x414651)
-          box(u, upper + 0.75, 0.169, 0.066, 0.903, 0.048, 0x998e7d)
-        }
+      // No. 10 has a band of silicate brick above the original cornice.
+      // Mitre the skirt into both returns of the recessed middle section.
+      const i = sides.indexOf(side)
+      const turn = (k) => Math.tan((angle - sides[(i + k + sides.length) % sides.length].angle) / 2)
+      const left = turn(-1), right = turn(1)
+      const edge = (t, d, h) => local(left * d * (1 - t) + (L + right * d) * t, upper + h, d)
+      const strip = (d, h, z, y, colour) =>
+        solid.face([edge(0, d, h), edge(1, d, h), edge(1, z, y), edge(0, z, y)], colour)
+      strip(0, -.03, .91, -.03, 0x5c5146)
+      strip(.91, -.03, .91, .046, 0x746f65)
+      strip(.91, .046, .036, .37, 0xa9a69b)
+      rod(edge(0, .93, .052), edge(0, .034, .38), .047, 0x955e46)
+      const repeat = L / 2.08
+      bricks.face([edge(0, .036, .32), edge(1, .036, .32), edge(1, .036, 1.4), edge(0, .036, 1.4)],
+        0xffffff, [0, 0, repeat, 0, repeat, 1, 0, 1])
+      // Two groups on each projecting wing, set towards the corners on the ends.
+      const count = L < 3 ? 0 : short ? 2 : Math.round(L / 5)
+      for (let j = 0; j < count; j++) {
+        const u = short && L > 10 ? (j ? L - 2.42 : 2.42) : L * (j + .5) / count
+        const trim = j % 3 === 2 ? 0x77523c : 0xb5ae98
+        box(u, upper + .838, .063, 2.22, 1.004, .08, 0x51493d)
+        box(u, upper + .84, .108, 2.108, .94, .04, trim)
+        for (let pane = -1; pane <= 1; pane++)
+          box(u + .682 * pane, upper + .838, .132, .621, .814, .02,
+            [0x33383f, 0x43526a, 0x555963, 0x353c4d][(pane + 1 + j) % 4])
+        box(u, upper + .382, .148, 2.21, .058, .264, 0x878578)
+      }
     }
     if (L < 3) return true
     if (twelve && front)
@@ -313,6 +331,26 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch }) {
     draw,
     finish() {
       for (const a of art.values()) a.finish()
+      // The two red courses enclose a row of alternating headers in pioner10.jpg.
+      const bond = surface(256, 168, (g) => {
+        g.fillStyle = '#848076'
+        g.fillRect(0, 0, 256, 168)
+        for (let row = 0; row < 14; row++) {
+          const step = row === 7 ? 16 : 32
+          for (let x = row % 2 ? 0 : -16; x < 256; x += step) {
+            const red = row === 5 || row === 9 || (row === 7 && x % 32 === 0)
+            const pale = ['#dad7cc', '#c6c4bd', '#d2cec5', '#e1ded5', '#c8cbc7']
+            g.fillStyle = red ? '#a45940' : pale[(row * 3 + (x + 16) / 16) % pale.length]
+            g.fillRect(x, row * 12, step - 1, 10.8)
+          }
+        }
+        const shadow = g.createLinearGradient(0, 0, 0, 63)
+        shadow.addColorStop(0, '#1b140dbb')
+        shadow.addColorStop(1, '#1b140d00')
+        g.fillStyle = shadow
+        g.fillRect(0, 0, 256, 63)
+      })
+      bricks.finish(scene, bond)
       // Damp bands at ground level, broken patches of older limewash and roughcast.
       const walls = lime.finish(scene, assets.concrete_wall_004)
       walls.material.onBeforeCompile = (shader) => {
