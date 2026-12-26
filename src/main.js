@@ -265,6 +265,7 @@ import { hadGroup, keepPlace, lastPlace } from './resume.js'
 import { walkView } from './walkView.js'
 import { aerialFrame, firstStep, mapFrame, photoPosition, startsAtDoor, viewMode, windowView } from './viewModes.js'
 import { viewState } from './viewState.js'
+import { gameLoop } from './gameLoop.js'
 import { behindDialog, walkPicture } from './frameBudget.js'
 import { backButton } from './backButton.js'
 import { compass } from './compass.js'
@@ -440,7 +441,6 @@ let player,
   compareModel = false,
   fov = 73
 let route = null,
-  elapsed = 0,
   lastFrame = 0,
   toastTimer,
   stripScroll = 0
@@ -3951,11 +3951,10 @@ async function start() {
     dirty = true
     el('strip')?.onscroll()
   }
-  let simTime = performance.now()
   const breaks = splashWatch()
   const stepWildlife = wildlife({ s, world, friends, ambience, bag, seeds, wild })
   // What the lake shows of everybody in it.
-  function stirWater(dt) {
+  function stirWater(dt, time) {
     if (!world || (s.mode !== 'walk' && s.mode !== 'aerial')) return
     const people = friends.others.map(p => ({ ...p, who: p.slot }))
     if (s.mode === 'walk') people.push({ who: 'me', x: s.x, y: player.surface(s.x, s.z) + s.jump, z: s.z, crouch: s.crouch,
@@ -3968,11 +3967,10 @@ async function start() {
     }
     const { stirring } = friends
     if (stirring > 1) world.reflect()
-    else if (stirring) world.ripple(simTime)
+    else if (stirring) world.ripple(time)
     if (world.splashing) dirty = true
   }
-  const update = (dt, now) => {
-    const time = (simTime += dt * 1000)
+  const update = (dt, time, now) => {
     input(dt)
     lines.step(dt)
     back.sync()
@@ -3985,7 +3983,7 @@ async function start() {
     if (lids.dozing && abed && !inBed()) lids.wake()
     const { question } = friends
     lids.heavy(question ? question.answered ? .38 : .2 : 0)
-    stirWater(dt)
+    stirWater(dt, time)
     const schedule = friends.schedulesBlasts
     if (storm.step(dt, schedule) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     const lit = powered(s)
@@ -4076,8 +4074,13 @@ async function start() {
     el('murk').style.setProperty('--cover', cover.toFixed(3))
   }
   let placed = false, placedAt = -Infinity, sketchedAt = 0
-  function draw() {
-    const time = simTime
+  function draw(time, force = false) {
+    if (force) {
+      // A deterministic step draws even with reduced motion enabled.
+      dirty = placed = true
+      placedAt = -Infinity
+      prompt.clear()
+    }
     syncMurk()
     // Friends walk about on top of the map. Its labels make way for them now and then.
     if (crowded && time - lastFrame > 400) dirty = true
@@ -4140,17 +4143,14 @@ async function start() {
     if (s.mode === 'map') sketch.step(clamp((time - sketchedAt) / 1000, 0, .1), redrawn)
     sketchedAt = time
   }
-  window.advanceTime = (ms) => {
+  const restScene = behindDialog()
+  const loop = gameLoop({
+    s, friends, update, draw,
+    skipDraw: stamp => restScene(stamp, s.mode, modal.open && !finePointer()) || picture.uncover(s),
+  })
+  window.advanceTime = ms => {
     world?.whole()
-    const n = Math.max(1, Math.ceil(ms / 16.667))
-    for (let i = 0; i < n; i++) update(ms / (n * 1000))
-    // A deterministic frame step must draw animated water even with
-    // reduced motion enabled in the test browser.
-    dirty = placed = true
-    placedAt = -Infinity
-    prompt.clear()
-    draw()
-    elapsed = performance.now()
+    loop.advance(ms)
   }
   window.render_game_to_text = () => {
     const { x, z } = s.mode === 'map' ? chart.view : s
@@ -4274,36 +4274,11 @@ async function start() {
       (_, v) => (typeof v === 'number' ? +v.toFixed(3) : v),
     )
   }
-  const restScene = behindDialog()
-  const frame = (time) => {
-    // Asked for first, so that an error in one frame does not stop all the others.
-    requestAnimationFrame(frame)
-    update(clamp((time - elapsed) / 1000, 0, 0.1))
-    elapsed = time
-    // Input has already run. Keep the redraw pending for the next frame.
-    // Keep the walk, sound and friends in real time while reading the phone.
-    // Only the obscured scene can wait. Preserve dirty for the next paint.
-    if (!restScene(time, s.mode, modal.open && !finePointer()) && !picture.uncover(s)) draw()
-  }
   if (!early) await world?.ready(s)
-  elapsed = simTime
-  frame(elapsed)
-  // A page in the background draws nothing, but the host's friends play on in its world.
-  setInterval(() => {
-    if (!document.hidden) return
-    const now = performance.now()
-    let left = friends.others.length && friends.schedulesBlasts ? Math.min(60, (now - elapsed) / 1000) : 0
-    elapsed = now
-    // Each step at its own moment, or friends would run through the whole second in the first.
-    // Nobody can look for a better hold, so the arms do not tire.
-    for (const { arms } = s; left > 0; left -= .1) {
-      update(Math.min(.1, left), now - 1000 * Math.max(0, left - .1))
-      if (s.climb) s.arms = Math.max(s.arms, arms)
-    }
-  }, 1000)
+  loop.start()
   if (await world?.complete()) {
     dirty = true
-    draw()
+    loop.draw()
   }
   await world?.shown()
   closeTips()

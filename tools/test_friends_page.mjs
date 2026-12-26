@@ -1,6 +1,7 @@
 // The page's own side of a shared walk: src/together.js with just enough of a browser around it.
 import assert from 'node:assert/strict'
 import { beforeEach } from 'node:test'
+import { catchUp } from '../src/gameLoop.js'
 import { internet, until, wait } from './coopNetwork.mjs'
 import { ownTime } from './ownTime.mjs'
 import { installPageImports } from './pageParts.mjs'
@@ -225,14 +226,12 @@ test('a page in the background catches up once a second without seeing anybody r
   for (let i = 0; i < 4; i++) {
     await wait(1000)
     const now = performance.now()
-    // The steps that src/main.js takes. The last one is shorter, or the next would be longer than it says.
-    for (let left = (now - caught) / 1000; left > 0; left -= .1) {
-      const dt = Math.min(.1, left)
-      page.friends.update(dt, now - 1000 * Math.max(0, left - .1))
+    catchUp(caught, now, (dt, stamp) => {
+      page.friends.update(dt, stamp)
       const { x } = page.friends.others[0]
       if (i) fastest = Math.max(fastest, (x - was) / dt)
       was = x
-    }
+    })
     caught = now
   }
   assert.ok(was > 14 && fastest < 5, `${fastest} m/s instead of 3, up to ${was}`)
