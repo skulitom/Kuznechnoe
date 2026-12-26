@@ -154,3 +154,31 @@ dialog.inspection::backdrop {
   .inspectDock { flex-direction: row; justify-content: center }
   .inspectDock > span { display: none }
 }
+
+.paperOnly .inspectStage canvas { opacity: 0 }
+.inspectPaper:not(.reversed) .inspectBack, .inspectPaper.reversed > svg:not(.inspectBack) { display: none }
+.inspectPaper > svg.inspectBack { width: 76%; height: 76% }
+.inspectDock:has(.traceDock:not([hidden])) > span, .traceDock[hidden],
+.inspection [data-inspection] [data-trace][hidden] { display: none }
+.traceDock { color: #ffe0a0; font-size: 15px; font-weight: 600; text-align: center; text-wrap: balance }
+.traceDock [data-traced] { color: var(--mint) }
+.inspection [data-inspection] [data-trace] {
+  background: #ffe1a0;
+  color: #1b3536;
+  width: auto;
+  height: auto;
+  min-height: 42px;
+  padding: 7px 17px;
+  border-radius: 16px;
+  font-weight: 700;
+  white-space: normal;
+}
+.inspection [data-inspection] [data-trace]:hover { background: #fff0ca }
+@media (width < 625px) and (height >= 475px) {
+  .inspectDock:has(.traceDock) > span, .traceDock { display: grid; place-items: center; min-height: 42px }
+  .traceDock { font-size: 13px }
+}
+@media (height < 475px) {
+  .traceDock { font-size: 12px }
+  .inspection [data-inspection] [data-trace] { padding-inline: 6px; font-size: 12px }
+}

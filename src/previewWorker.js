@@ -3,6 +3,7 @@ import './quickShapes.js'
 import * as T from 'three'
 import { play } from './gameMode.js'
 import { english, toggleLanguage } from './language.js'
+import { visiblePlate } from './inspectFace.js'
 import { dressedWalker } from './previewOutfit.js'
 import { inspectModel, applyInspectionBitmap } from './inspectModel.js'
 
@@ -54,6 +55,10 @@ function render({ kind, game, english: en, subject, width, height, yaw, pitch = 
     previous?.root.removeFromParent()
     scene.add(figure.root)
     view.figure = figure
+    if (item) {
+      view.plate = null
+      figure.root.traverse(o => { if (o.userData.imprint) view.plate = o })
+    }
     view.signature = signature
   }
   const aspect = width / height
@@ -78,7 +83,9 @@ if (worker) self.onmessage = ({ data }) => {
       if (views.item) views.item.signature = null
     }
     const bitmap = render(data)
-    self.postMessage(bitmap, bitmap ? [bitmap] : [])
+    const item = data.kind === 'item' && views.item
+    if (bitmap && item?.plate) self.postMessage({ bitmap, visible: visiblePlate(item.plate, item.camera) }, [bitmap])
+    else self.postMessage(bitmap, bitmap ? [bitmap] : [])
   } catch (error) {
     console.warn('Could not draw preview', error)
     self.postMessage(null)

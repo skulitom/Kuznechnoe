@@ -6,6 +6,10 @@ import { previewFrames } from './previewFrames.js'
 import { inspectionView, inspectGestures } from './inspectView.js'
 import { mapperId } from './mapperPlan.js'
 import { bagArt } from './bagArt.js'
+import { story } from './gameMode.js'
+import { imprintDigits } from './imprintPlan.js'
+import { paperPlate } from './inspectFace.js'
+import { inspectionDrawing } from './inspectionDrawing.js'
 
 export const canInspect = s => s.mode === 'walk' && inspectedId(s) && !s.crackerLit && !s.sparkTime &&
   !s.tapes && !s.ride && !s.climb && !s.hang && !s.wave && !s.binoculars && !(s.fling < Infinity)
@@ -16,6 +20,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, mapPict
     if (active || !id) return
     const nested = modal.open
     const title = inspectionName(id), view = inspectionView()
+    const marked = story() && imprintDigits.has(id)
     const label = tr('Осмотреть', 'Inspect')
     const hint = tr('Тяните, чтобы повернуть. Колесо или два пальца меняют масштаб.',
       'Drag to rotate. Scroll or pinch to zoom.')
@@ -27,7 +32,11 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, mapPict
         <div class="inspectPaper" aria-hidden="true">${bagArt({ id }) || icon(Move3d, 60)}</div>
         <canvas aria-label="${hint}" tabindex="0"></canvas>
       </div>
-      <div class="inspectDock"><span>${hint}</span><div>
+      <div class="inspectDock"><span>${hint}</span>
+        ${marked ? `<aside class="traceDock" hidden>
+          <span role="status"></span>
+          <button data-trace aria-keyshortcuts="E" hidden>${tr('Снять оттиск', 'Trace stamp')} · E</button>
+        </aside>` : ''}<div>
         ${button('zoom-out', Minus, tr('Отдалить', 'Zoom out'))}
         <output>100%</output>
         ${button('zoom-in', Plus, tr('Приблизить', 'Zoom in'))}
@@ -52,12 +61,37 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, mapPict
     if (nested && picture) paper.replaceChildren(picture.cloneNode(true))
     const subject = inspectSnapshot(s, bag, id)
     const image = id === mapperId && mapPicture?.()
-    let width, height, frames
+    const dock = panel.querySelector('.traceDock'), trace = dock?.querySelector('[data-trace]')
+    const status = dock?.querySelector('[role=status]')
+    let width, height, frames, back
+    function reveal(clear) {
+      if (!dock) return
+      dock.hidden = !clear
+      if (!clear) {
+        trace.hidden = true
+        return
+      }
+      const copied = bag.tracings.includes(id)
+      trace.hidden = copied || view.state.zoom < 1.5
+      status.toggleAttribute('data-traced', copied)
+      status.textContent = copied ? tr('Оттиск в «На сегодня»', 'Filed in Today') + ' · ' + imprintDigits.get(id)
+        : trace.hidden ? tr('Мелкое клеймо · Приблизить', 'Tiny stamp · Zoom in') : ''
+    }
+    if (trace) trace.onclick = () => {
+      if (active?.panel !== panel || !box.open || trace.hidden || dock.hidden) return
+      if (bag.traceImprint(id)) reveal(true)
+      else status.textContent = tr('Не удалось сохранить', 'Couldn’t save')
+    }
     const failed = () => {
       frames?.stop()
       frames = null
       paper.hidden = false
       panel.classList.add('paperOnly')
+      if (marked) {
+        paper.insertAdjacentHTML('beforeend', inspectionDrawing(id))
+        back = paper.lastElementChild
+        back.classList.add('inspectBack')
+      }
       redraw()
     }
     function redraw() {
@@ -67,12 +101,23 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, mapPict
       minus.disabled = zoom <= 1
       plus.disabled = zoom >= 6
       if (!width || !height) return
-      if (frames) frames.draw({ kind: 'item', subject, width, height, ...view.state }, image)
+      if (frames) {
+        reveal(false)
+        frames.draw({ kind: 'item', subject, width, height, ...view.state }, image)
+      } else if (back) {
+        const face = paperPlate(id, view.state, width, height)
+        paper.classList.toggle('reversed', face.back)
+        reveal(face.clear)
+      }
       if (!paper.hidden) paper.style.transform = `translate(${panX * 100}%, ${panY * 100}%) scale(${zoom})`
     }
     function key(k) {
       if (k === 'escape' || k === 'r') {
         box.close()
+        return true
+      }
+      if (k === 'e' && trace && !trace.hidden) {
+        trace.click()
         return true
       }
       if (!view.key(k)) return false
@@ -110,7 +155,12 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, mapPict
     minus.onclick = () => key('-')
     plus.onclick = () => key('+')
     inspectGestures(surface, view, redraw)
-    frames = previewFrames(surface, () => { paper.hidden = true }, failed)
+    frames = previewFrames(surface, (visible, frame) => {
+      paper.hidden = true
+      // A worker may still be drawing the last angle when the next drag starts.
+      if (visible && frame.width === width && frame.height === height &&
+        Object.keys(view.state).every(key => frame[key] === view.state[key])) reveal(true)
+    }, failed)
     if (!frames) failed()
     observer.observe(surface)
     redraw()

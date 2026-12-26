@@ -25,6 +25,8 @@ import { deckId } from './tapeList.js'
 import { deckModel, innards } from './tapeModel.js'
 import { model } from './thingView.js'
 import { watchCase } from './wristView.js'
+import { story } from './gameMode.js'
+import { attachInspectionMark } from './inspectionMarks.js'
 
 // The slot can be a whole family (mushrooms, cassettes, spare parts).
 // Keep the exact object in the right hand. The torch is in the other one.
@@ -279,6 +281,7 @@ function isolate(body) {
 export function inspectModel(s) {
   const id = inspectedId(s), body = id && inHand(s, id)
   if (!body) return null
+  if (story()) attachInspectionMark(body, id)
   const root = new T.Group(), release = isolate(body)
   root.name = id
   root.add(body)

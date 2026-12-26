@@ -14,6 +14,7 @@ import { isRare, rareIds } from './rarePlan.js'
 import { dialId, readSockets, sockets, validDial } from './dialPlan.js'
 import { hookId, strandKind, wireId } from './strandTools.js'
 import { mapperId } from './mapperPlan.js'
+import { completeSet, imprintDigits, matchingPunch } from './imprintPlan.js'
 import { deckId, isTape, secretTapes } from './tapeList.js'
 import { places } from './places.js'
 import { toolClips } from './wornTools.js'
@@ -363,6 +364,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let parcels = readParcels(data), delivered = story() && data.delivered === true
   let receipt = neural && data.receipt === true
   let weighbill = neural && [1, 2, 3].includes(data.weighbill) ? data.weighbill : 0
+  const tracings = known(story() && data.tracings, [...imprintDigits.keys()])
+  let counterfoil = weighbill === 3 && completeSet([...tracings]) && data.counterfoil === true
   let expressUsed = story() && data.expressUsed === true
   let roubles = story() && Number.isSafeInteger(data.roubles) && data.roubles > 0 ? data.roubles : 0
   const active = gear => story() && neural && (issued || gear === true)
@@ -484,6 +487,24 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     weighbill = before
     return false
   }
+  function traceImprint(id) {
+    if (!story() || !imprintDigits.has(id) || (id !== 'watch' && !portions(id))) return false
+    if (tracings.has(id)) return true
+    tracings.add(id)
+    if (save(true)) return true
+    tracings.delete(id)
+    return false
+  }
+  function punchRoll(digits) {
+    if (!story() || !neural || weighbill !== 3 || counterfoil || !completeSet([...tracings]) ||
+      !matchingPunch(digits) || !Number.isSafeInteger(roubles + stampPrice)) return false
+    counterfoil = true
+    roubles += stampPrice
+    if (save(true)) return true
+    roubles -= stampPrice
+    counterfoil = false
+    return false
+  }
   function recycleEmpties(gear) {
     if (!active(gear)) return 0
     const before = [...meals]
@@ -584,6 +605,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(delivered && { delivered }),
       ...(receipt && { receipt }),
       ...(weighbill && { weighbill }),
+      ...(tracings.size && { tracings: [...tracings] }),
+      ...(counterfoil && { counterfoil }),
       ...(stamped.size && { stamped: [...stamped] }),
       ...(received.size && { received: [...received] }),
       ...(received.size && { provisions: Object.fromEntries(findOrder.filter(savedFind).map(id => [id, savedFind(id)])) }),
@@ -828,7 +851,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get delivered() { return delivered },
     get receipt() { return receipt },
     get weighbill() { return weighbill },
-    fileWeighing,
+    fileWeighing, traceImprint, punchRoll,
+    get tracings() { return [...tracings] },
+    get tracingCount() { return tracings.size },
+    get counterfoil() { return counterfoil },
     get parcel() { return parcels.length ? parcelCopy(parcels[0]) : null },
     get parcels() { return parcels.map(parcelCopy) },
     get roubles() { return roubles },

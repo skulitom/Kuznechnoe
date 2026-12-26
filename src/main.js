@@ -201,6 +201,9 @@ import { hasLight } from './wornTools.js'
 import { scalePoint } from './quarryPath.js'
 import { matchStep, spareJaw, syncSpareJaw, worksLabel, worksSheet, worksTarget } from './quarryShift.js'
 import './quarryShift.css'
+import { reversePage } from './shiftCarbon.js'
+import { completeSet, imprintDigits, matchingPunch } from './imprintPlan.js'
+import './shiftCarbon.css'
 import { sketchTarget } from './readSketch.js'
 import { clues, knowsRoute, knowsWorkshop, mountQuest, overnight, quarryStage, questBits, questMask } from './questTracker.js'
 import './questTracker.css'
@@ -2289,6 +2292,7 @@ function useFeeder(what) {
 
 function openWorks(kind, at) {
   let step = 3, bits = s.discoveries
+  let reverse = false, digits = '', rejected = false
   function discover(bit) {
     friends.discover(bit)
     bits |= bit
@@ -2300,7 +2304,7 @@ function openWorks(kind, at) {
   const page = modal.querySelector('.worksPage')
   const spare = () => kind === 'scale' && crew && spareJaw(bits, friends.others)
   function render() {
-    page.innerHTML = worksSheet(kind, bits, bag, step)
+    page.innerHTML = reverse ? reversePage(bag, digits, rejected) : worksSheet(kind, bits, bag, step)
     const second = page.querySelector('[data-second]')
     if (second) syncSpareJaw(second, bits, friends.others)
     modal.setAttribute('aria-label', page.querySelector('h2').textContent)
@@ -2327,7 +2331,32 @@ function openWorks(kind, at) {
     if ('leave' in cmd) return modal.close()
     bits |= s.discoveries
     const stage = quarryStage(bits, bag)
-    if (kind === 'meter' && stage === 'meter') {
+    if (kind === 'printer' && bag.weighbill === 3) {
+      if ('carbonRoll' in cmd || 'face' in cmd) {
+        reverse = 'carbonRoll' in cmd
+        digits = ''
+        rejected = false
+        ambience.forage('rustle', at)
+      } else if (reverse && !bag.counterfoil && completeSet(bag.tracings) &&
+        [...imprintDigits.values()].includes(cmd.punch)) {
+        ambience.forage('clunk', at)
+        digits += cmd.punch
+        rejected = false
+        if (digits.length === 3) {
+          const punched = digits
+          digits = ''
+          rejected = !matchingPunch(punched)
+          if (!rejected && !bag.punchRoll(punched)) {
+            render()
+            return failed()
+          }
+        }
+      } else return
+      render()
+      const focus = cmd.punch ? page.querySelector('[data-punch="' + cmd.punch + '"]') : null
+      const target = focus || page.querySelector('[data-face], [data-carbon-roll]')
+      target?.focus({ preventScroll: true })
+    } else if (kind === 'meter' && stage === 'meter') {
       if ('operate' in cmd) {
         const meter = feederTarget(s, walkEye())
         modal.close()

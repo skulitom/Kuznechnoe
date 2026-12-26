@@ -2,6 +2,7 @@ import { crew, story } from './gameMode.js'
 import { tr } from './language.js'
 import { dispatchPoint, scalePoint, trail } from './quarryPath.js'
 import { clues, quarryStage } from './questTracker.js'
+import { reverseTab } from './shiftCarbon.js'
 import { feederAt } from './powerHousePlan.js'
 
 const notches = clues.left | clues.right
@@ -204,7 +205,7 @@ function printout(bits) {
 export function worksSheet(kind, bits, bag, step = 3) {
   const title = kind === 'printer' ? tr('Накладная', 'Waybill') : kind === 'meter' ? substation()
     : kind === 'dispatch' ? tr('Наряд на смену', 'Shift order') : scale()
-  const body = kind === 'printer' ? printout(bits) : kind === 'meter' ? meter(bits, bag, step)
+  const body = kind === 'printer' ? printout(bits) + reverseTab(bag) : kind === 'meter' ? meter(bits, bag, step)
     : kind === 'dispatch' ? dispatch(quarryStage(bits, bag)) : weighing(bits, bag)
   return `<section data-works="${kind}" data-cuts="${bits & (notches | clues.developed)}"><div class="pitPlate">${tr('РОВНОЕ','ROVNOYE')} · 7–20</div>
     <h2>${title}</h2>${body}<p role="status" hidden></p>

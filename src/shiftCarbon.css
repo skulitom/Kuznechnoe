@@ -1,0 +1,58 @@
+.worksPage .carbonTab, .carbonNote {
+  color: #233e4d;
+  background: repeating-linear-gradient(#32537c0c 0 1px, transparent 1px 5px), linear-gradient(115deg,#e5ecdd,#b1d3d8);
+  border-radius: 4px;
+  border-block: 1px dashed #52697a;
+  font-size: 14px;
+}
+.carbonNote { padding: 13px; margin-block: 12px }
+.carbonNote small { display: block; color: inherit; font-size: 14px; line-height: 1.38 }
+.carbonNote .carbonOrder, .worksPage .carbonTab, .carbonTab span, .rubbings, .punchGuide, .carbonActions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+}
+.carbonNote .carbonOrder { margin-top: 8px }
+.worksPage .carbonTab { justify-content: space-between; padding-inline: 14px; white-space: normal }
+.worksPage .carbonTab svg, .carbonNote svg { width: 23px; height: 23px }
+.worksPage .carbonTab span, .carbonOrder { color: #335684 }
+.worksPage .carbonActions button { margin-top: 10px; white-space: normal }
+.punchCard {
+  color: #304967;
+  padding: 14px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(0deg, #44678610 0 1px, transparent 1px 17px), linear-gradient(116deg, #f6eed8, #d8e3dd);
+}
+.punchGuide span {
+  color: #2e5683;
+  border: 2px solid;
+  border-radius: 9px;
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 6px;
+}
+.punchGuide b { border-top: 1px dashed; width: 100%; text-align: center; font: bold 22px monospace }
+.worksPage .punchGuide svg { width: 31px }
+.worksPage .punchCard small { font-size: 15px; color: inherit }
+.rubbings:not(:empty) { margin-block: 12px; gap: 6px }
+.rubbings span, .worksPage .rubbings button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font: bold 23px monospace;
+  color: #934132;
+  border: 1.5px solid #836748;
+  border-radius: 4px;
+  padding: 6px;
+  background: #f5e4bb;
+  flex: 1;
+}
+.rubbings span { background: #e2edf085; border-style: dashed; border-color: #47738d }
+.worksPage .rubbings button { min-height: 48px; box-shadow: 0 3px #78604c }
+.worksPage .rubbings button:active { transform: translateY(2px); box-shadow: none }
+.worksPage .rubbings svg, .rubbings svg { width: 25px; color: #273f42 }
+.punchStatus { text-align: center; font-size: 14px; font-weight: 650; color: #843727; margin-top: 6px }

@@ -13,7 +13,7 @@ export function mailbox(hire) {
     try {
       if (!worker) {
         worker = await hire()
-        worker.onmessage = e => finish(e.data)
+        worker.onmessage = ({ data }) => data?.bitmap ? finish(data.bitmap, data.visible) : finish(data)
         worker.onerror = worker.onmessageerror = () => {
           worker.terminate()
           worker = lastItem = null
@@ -38,11 +38,11 @@ export function mailbox(hire) {
       if (job === running) finish()
     }
   }
-  function finish(picture) {
+  function finish(picture, visible = false) {
     const job = running
     running = null
     if (!job || job.cancelled) picture?.close()
-    else job.present(picture)
+    else job.present(picture, visible, job.frame)
     send()
   }
   return {
@@ -67,7 +67,7 @@ export function previewFrames(canvas, onFrame, onFail) {
   if (!globalThis.OffscreenCanvas || !globalThis.Worker) return null
   const output = canvas.getContext('bitmaprenderer') || canvas.getContext('2d')
   if (!output) return null
-  function present(bitmap) {
+  function present(bitmap, visible, frame) {
     if (!bitmap) return onFail()
     if (canvas.width !== bitmap.width) canvas.width = bitmap.width
     if (canvas.height !== bitmap.height) canvas.height = bitmap.height
@@ -77,7 +77,7 @@ export function previewFrames(canvas, onFrame, onFail) {
       output.drawImage(bitmap, 0, 0)
       bitmap.close()
     }
-    onFrame()
+    onFrame(visible, frame)
   }
   return {
     draw(frame, image) { studio.draw({ ...frame, game, english }, present, image) },

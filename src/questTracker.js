@@ -387,6 +387,19 @@ export function dayPlan(bits, s, bag) {
     else order.push('quarry')
     add('quarry', after || 0, detail, text)
   }
+  if (stage === 'filed' && !bag.counterfoil) {
+    const ready = bag.tracingCount === 3
+    if (area === 'flat' || ready) order.unshift('imprint')
+    else order.push('imprint')
+    if (ready) add('imprint', 0,
+      ['Три оттиска подошли к рисункам. Переверни накладную в принтере у дивана.',
+        'All three rubbings match the drawings. Turn over the waybill in the printer by the sofa bed.'],
+      ['Сверить оттиски дома', 'Compare the marks at home'])
+    else add('imprint', 0,
+      ['На обороте накладной три значка. Осмотри вещи в инвентаре (R) со всех сторон. Мелкие клейма лучше видны вблизи.',
+        'Three symbols on the back of the waybill. Inspect items in Inventory (R) from all sides. Look closely for small stamps.'],
+      ['Найти клейма', 'Look for matching stamps'])
+  }
   if (bag?.parcels.some(p => p.ready)) {
     order.unshift('parcel')
     add('parcel', 0, ['Загляни в любой другой бак. Отправитель и получатель совпадают. Даты — нет.',
@@ -412,7 +425,7 @@ export function questRows(bits, s, bag) {
 
 export function dayContext(s, bag) {
   return [neighbourhood(s), canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
-    bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.roubles >= stampPrice,
+    bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
     bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.kerchief?.met, bag.kerchief?.tea, bag.kerchief?.mark, bag.kerchief?.inside, !!bag.portions(hookId), bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),
     bag.noted.devices.has(dialId), !!bag.portions(wireId), !!(bag.portions(mapperId) || bag.portions(hookId) || bag.portions(wireId) || bag.portions(dialId))].join()
