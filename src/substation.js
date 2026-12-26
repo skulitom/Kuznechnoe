@@ -13,12 +13,12 @@ export function substation(ctx) {
   const boundary = powerBoundary(data)
   if (!boundary) return
   const cement = new Batch()
-  const lettering = new Batch()
+  const details = new Batch()
   const panelUV = []
   // Painted triangular warning plaque. Draw it as flat ink on the plate.
   function warning(local, x) {
     const shape = (points, depth, color, indices = [0, 1, 2]) =>
-      lettering.face(
+      details.face(
         points.map(([u, y]) => local(x + u, 1.363 + y, depth)),
         color,
         null,
@@ -194,15 +194,43 @@ export function substation(ctx) {
       const h = y - low + 0.16
       for (const side of [-1, 1]) {
         box(side * 1.065, -h * 0.5 - 0.09, -0.146, 2.09, h, 0.062, shade)
-        for (let j = 0; j < 11; j++)
-          box(side * (0.081 + j * 0.193), -h * 0.5 - 0.091, -0.185, 0.042, h, 0.06, 0x78817a)
-        for (const v of [-0.58, -h + 0.62]) box(side * 1.83, v, -0.216, 0.52, 0.08, 0.048, 0x343c36)
-        box(side * 0.142, H(x, z) - y + 1.06, -0.238, 0.05, 0.38, 0.092, 0x302e29)
+        // Pressed ribs end under the head cover. The folds sit on the
+        // leaf itself, leaving the gaps between ribs for the pull feet.
+        for (let j = 0; j < 11; j++) {
+          const u = side * (0.081 + j * 0.193)
+          const fold = (dx, d) => [local(u + dx, -h - 0.09, d), local(u + dx, -0.09, d)]
+          const [a, A] = fold(-0.036, -0.175), [b, B] = fold(-0.015, -0.211)
+          const [c, C] = fold(0.015, -0.211), [e, E] = fold(0.036, -0.175)
+          details.face([a, A, B, b], shade)
+          details.face([b, B, C, c], 0x78817a)
+          details.face([c, C, E, e], shade)
+        }
+        // Follow the grade at each jamb, especially the downhill end.
+        const foot = local(side * 2.13, 0, -0.2)
+        for (const v of [-0.58, H(foot.x, foot.z) - y + 0.58]) {
+          box(side * 1.87, v, -0.216, 0.55, 0.08, 0.048, 0x343c36)
+          const pin = (t) => local(side * 2.133, v + t, -0.223)
+          rod(pin(-0.107), pin(0.107), 0.039, 0x464836)
+        }
+        const grip = H(x, z) - y + 1.06
+        for (const v of [-0.149, 0.149])
+          box(side * 0.177, grip + v, -0.229, 0.046, 0.042, 0.126, 0x302e29)
+        box(side * 0.177, grip, -0.288, 0.035, 0.34, 0.037, 0x514b3f)
         box(side * 2.173, -h * 0.5, -0.148, 0.068, h + 0.16, 0.169, 0x424843)
       }
+      box(0, -h * 0.5 - 0.09, -0.184, 0.062, h, 0.035, 0x424843)
       box(0, -0.012, -0.207, 4.74, 0.13, 0.91, 0x60665e)
       box(0, -0.106, -0.48, 4.68, 0.079, 0.41, 0x343f3a)
-      box(2.97, (low - y) * 0.5, -0.173, 0.089, h + 0.94, 0.082, 0x717771)
+      // The fascia is level but the lane falls over two metres. Size
+      // each rainwater pipe to the roof and turn it out above the apron.
+      const pipe = (v, d = -0.173) => local(2.97, v, d)
+      const foot = pipe(0, -0.398)
+      const outlet = H(foot.x, foot.z) - y + 0.214
+      const head = roof - y - 0.176
+      rod(pipe(head), pipe(outlet + 0.19), 0.0445, 0x717771)
+      rod(pipe(outlet + 0.22), pipe(outlet, -0.398), 0.048, 0x636960)
+      for (const v of [head - 0.43, outlet + 0.56])
+        box(2.97, v, -0.126, 0.122, 0.051, 0.211, 0x444942)
       box(-2.64, 0.1, -0.167, 0.53, 0.25, 0.25, 0x43474a)
       box(-2.64, 0.038, -0.254, 0.474, 0.133, 0.178, 0xe5dfce)
       const apron = [
@@ -214,7 +242,7 @@ export function substation(ctx) {
       paving(gravel, apron, 0.061, new T.Color(0xaba594), H)
     }
   }
-  lettering.finish(scene)
+  details.finish(scene)
   const face = cement.finish(scene, assets.concrete_wall_004, { flatShading: true }, true)
   face.geometry.setAttribute('panelUV', new T.Float32BufferAttribute(panelUV, 3))
   const paint = wallPaint(ctx.surface)
