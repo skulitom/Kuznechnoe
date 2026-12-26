@@ -388,6 +388,8 @@ Run `python tools/check_placement.py` from the project root to check for overlap
 
 Use the [Node checks](#choose-a-check) above. For example, `npm test -- slide` checks collisions in small scenes. `npm test -- walk` also tests the actual town. Use `npm test -- start` to check names and startup order across the source tree, and `npm test -- downloads performance` for asset packing and visibility.
 
+Use the [frame pacing benchmark](docs/frame-pacing.md) to compare rapid turns, a sprint through the woods, a shop visit and an early switch to night on desktop and emulated mobile. Run `python tools/profile_hitches.py dist --runs 3 --output baseline.json` on an idle computer with hardware acceleration, then compare a new build with `--baseline baseline.json`.
+
 The published page says nothing about a shader that does not compile, it just leaves the thing out. `node --test tools/test_shader_names.mjs` puts the shaders of the rock, the ground, the meadows and the wild plants together with the weather, as the page does, and looks for names that are given twice. Set `window.checkShaders = true` before the page loads to see every shader error in the console.
 
 After a build, `node tools/check_audio.mjs` uses FFmpeg to check the audio loops and bound the peak level along the route in all four seasons, with footsteps, thunder, a door and a distant call on top.

@@ -1,0 +1,227 @@
+"""Measure actual gameplay frame intervals and optionally compare to a saved run."""
+import argparse
+import json
+import math
+import statistics
+import sys
+from pathlib import Path
+
+from playwright.sync_api import Error, sync_playwright
+
+from pointer import ignore_real_mouse
+from profile_walk import serve, views
+
+
+starts = {
+    'turn': views['town'],
+    'sprint': views['pine'],
+    'shop': views['town'],
+    'night': '61.12220847,29.88232697,206.7,4,72',
+}
+entrance = '61.12283027,29.88452301,311.6177,1.2,68'  # Pyaterochka
+screens = {'desktop': (1280, 720), 'mobile': (390, 844)}
+probe = Path(__file__).with_name('hitchProbe.js').read_text(encoding='utf-8')
+
+
+def visit(browser, base, scenario, device, cpu, timeout):
+    mobile = device == 'mobile'
+    width, height = screens[device]
+    page = browser.new_page(viewport={'width': width, 'height': height},
+                            is_mobile=mobile, has_touch=mobile, reduced_motion='no-preference')
+    try:
+        ignore_real_mouse(page)
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.set_default_timeout(timeout * 1000)
+        cdp = page.context.new_cdp_session(page)
+        if mobile:
+            cdp.send('Emulation.setCPUThrottlingRate', {'rate': cpu})
+        # Time the switch from the removal of the loading screen, even if a busy
+        # first frame delays the next Playwright command.
+        page.add_init_script("""{
+          const observer = new MutationObserver(() => {
+            if (!window.render_game_to_text || document.getElementById('loading')) return
+            observer.disconnect()
+            window.walkReady = performance.now()
+          })
+          observer.observe(document, {childList: true, subtree: true})
+        }""")
+        page.goto(base + '?season=summer&sky=clear&time=daytime&lang=en#walk=' + starts[scenario], wait_until='commit')
+        page.wait_for_function('window.walkReady !== undefined')
+        finger = None
+        if scenario == 'turn':
+            if mobile:
+                page.evaluate("""() => document.querySelector('#world').addEventListener('pointerdown',
+                  e => window.finger = {id:e.pointerId, x:e.clientX, y:e.clientY}, {once:true})""")
+                cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': 195, 'y': 360}]})
+                finger = page.wait_for_function('window.finger').json_value()
+            else:
+                page.mouse.click(width / 2, height / 2)
+                page.wait_for_function("document.pointerLockElement === document.querySelector('#world')")
+        page.evaluate("""args => { (""" + probe + """)(args).then(
+          result => window.measurement = result, error => window.measurement = {error:String(error)}) }""",
+                      {'scenario': scenario, 'finger': finger, 'entrance': entrance})
+        result = page.wait_for_function('window.measurement', polling=250).json_value()
+        if errors or 'error' in result:
+            raise ValueError(errors or result['error'])
+        # A query can wait for queued graphics work. Keep it out of the measured frames.
+        result['renderer'] = page.evaluate('''() => {
+          const gl = document.querySelector('#world').getContext('webgl2')
+          if (!gl || gl.isContextLost()) throw Error('Lost WebGL context')
+          const debug = gl.getExtension('WEBGL_debug_renderer_info')
+          return gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER)
+        }''')
+        return result
+    finally:
+        page.close()
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def metrics(gaps):
+    # Nearest-rank percentiles. Round off sub-microsecond subtraction noise
+    # before counting strict thresholds such as 50.00000000001 ms.
+    ordered = sorted(round(gap, 3) for gap in gaps)
+    require(ordered and all(math.isfinite(x) and x > 0 for x in ordered), 'Invalid frame interval')
+    return {
+        'median': statistics.median(ordered),
+        'p95': ordered[math.ceil(len(ordered) * .95) - 1],
+        'p99': ordered[math.ceil(len(ordered) * .99) - 1],
+        'max': ordered[-1],
+        'over33': sum(x > 33.34 for x in ordered),
+        'over50': sum(x > 50 for x in ordered),
+    }
+
+
+def distance(a, b):
+    return math.hypot(a['x'] - b['x'], a['z'] - b['z'])
+
+
+def check_view(state, link):
+    lat, lon, heading, *_ = map(float, link.split(','))
+    target = {'x': (lon - 29.86) * 53890, 'z': (61.123 - lat) * 111430}
+    require(distance(state, target) < 2 and abs(state['heading'] - heading) < 1, f'Wrong walk location: {state}')
+
+
+def validate(scenario, data):
+    start, rows = data['start'], data['results']
+    require(start['mode'] == 'walk' and start['timeOfDay'] == 'daytime', f'Expected daytime walk: {start}')
+    check_view(start, starts[scenario])
+    for name, row in rows.items():
+        require(row['end']['mode'] == 'walk' and len(row['gaps']) >= 10, f'Incomplete {name} sample')
+    if scenario == 'turn':
+        for name in ('first', 'repeat'):
+            row = rows[name]
+            require(len(row['headings']) == 3 and len(row['gaps']) == 60, f'Incomplete {name} sweep')
+            # A stationary view would also finish a full revolution facing
+            # the original direction. Check both halves independently.
+            for angle, heading in zip((180, 360, 540, 540), [*row['headings'], row['end']['heading']]):
+                error = (heading - start['heading'] - angle + 180) % 360 - 180
+                require(abs(error) < 3, f'{name} turn missed {angle} degrees: {heading}')
+    elif scenario == 'sprint':
+        metres = distance(start, rows['sprint']['end'])
+        require(metres > 25, f'Sprint advanced only {metres:.1f} m')
+    elif scenario == 'shop':
+        outside, inside = rows['arrival']['end'], rows['entry']['end']
+        check_view(outside, entrance)
+        require(outside['shop']['action'] == 'open' and not outside['shop']['inside']
+                and outside['shop']['door'] == 0, f'Expected closed shop door: {outside}')
+        require(inside['shop']['door'] == 1 and inside['shop']['inside'] and distance(outside, inside) > 5,
+                f'Did not walk through the shop door: {inside}')
+    elif scenario == 'night':
+        require(rows['night']['inputAfterReadyMs'] >= 3000, 'Premature night switch')
+        end = rows['night']['end']
+        require(end['timeOfDay'] == 'night' and distance(start, end) < .5, f'Night did not start in place: {end}')
+
+
+def compare(report, baseline, fields, tolerance):
+    require(baseline['schema'] == report['schema'], 'Incompatible baseline format')
+    checks = {}
+    for name, sample in report['samples'].items():
+        require(name in baseline['samples'], f'Baseline missing {name}')
+        previous = baseline['samples'][name]
+        require(previous['settings'] == sample['settings'], f'{name} baseline uses different renderer, viewport or CPU settings')
+        for field in fields:
+            value, before = sample['median'][field], previous['median'][field]
+            require(math.isfinite(before) and before >= 0, f'Invalid baseline for {name}/{field}')
+            limit = before * (1 + tolerance / 100)
+            checks[f'{name}/{field}'] = {'baseline': before, 'actual': value, 'limit': limit,
+                                         'regression': value > limit}
+    return checks
+
+
+def measure(browser, base, args):
+    samples = {}
+    for run in range(args.runs):
+        for device in dict.fromkeys(args.device or screens):
+            settings = {'viewport': list(screens[device]), 'cpu': args.mobile_cpu if device == 'mobile' else 1}
+            for scenario in dict.fromkeys(args.case or starts):
+                label = f'{device}/{scenario}'
+                print(f'Run {run + 1}/{args.runs} {label}', file=sys.stderr, flush=True)
+                data = visit(browser, base, scenario, device, settings['cpu'], args.timeout)
+                validate(scenario, data)
+                current = {**settings, 'renderer': data['renderer']}
+                for phase, row in data['results'].items():
+                    name = label if phase == scenario else f'{label}/{phase}'
+                    record = samples.setdefault(name, {'settings': current, 'runs': []})
+                    require(record['settings'] == current, f'{name} renderer changed between runs')
+                    timings = metrics(row['gaps'])
+                    record['runs'].append({**row, 'metrics': timings})
+                    print(f"  {name}   p95 {timings['p95']:.1f}   p99 {timings['p99']:.1f}   "
+                          f"max {timings['max']:.1f} ms   >33 ms {timings['over33']}   >50 ms {timings['over50']}",
+                          file=sys.stderr)
+    for sample in samples.values():
+        runs = sample['runs']
+        sample['median'] = {k: statistics.median(r['metrics'][k] for r in runs) for k in runs[0]['metrics']}
+    return {'schema': 1, 'browser': browser.version, 'build': args.build, 'samples': samples}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('build', nargs='?', default='http://127.0.0.1:5177/', help='Build folder or URL')
+    parser.add_argument('--case', choices=starts, action='append', help='Repeat to select a subset')
+    parser.add_argument('--device', choices=screens, action='append', help='By default both')
+    launch = parser.add_mutually_exclusive_group()
+    launch.add_argument('--channel', help='Use chrome for the installed browser')
+    launch.add_argument('--executable-path', help='Path to an installed Chromium executable')
+    parser.add_argument('--mobile-cpu', type=float, default=4, help='Mobile CPU slowdown factor')
+    parser.add_argument('--runs', type=int, default=1)
+    parser.add_argument('--timeout', type=int, default=180, help='Seconds per load or scenario')
+    parser.add_argument('--output', type=Path, help='JSON report file, otherwise stdout')
+    parser.add_argument('--baseline', type=Path, help='A previous JSON report')
+    parser.add_argument('--tolerance', type=float, default=20, help='Allowed increase in percent')
+    parser.add_argument('--metric', action='append', choices=('median', 'p95', 'p99', 'max', 'over33', 'over50'),
+                        help='Compare these fields, default p95, p99 and max')
+    args = parser.parse_args()
+    if args.runs < 1 or args.timeout < 1 or not 1 <= args.mobile_cpu < math.inf or not 0 <= args.tolerance < math.inf:
+        parser.error('Runs, timeout and CPU slowdown must be at least one. Tolerance must be non-negative.')
+    if args.baseline and args.output and args.baseline.resolve() == args.output.resolve():
+        parser.error('Write to a different file from the baseline.')
+    try:
+        baseline = json.loads(args.baseline.read_text()) if args.baseline else None
+        base = args.build if args.build.startswith(('http://', 'https://')) else serve(args.build)
+        with sync_playwright() as pw:
+            with pw.chromium.launch(headless=True, channel=args.channel, executable_path=args.executable_path,
+                                    args=['--mute-audio']) as browser:
+                report = measure(browser, base, args)
+        if args.baseline:
+            report['comparison'] = compare(report, baseline, args.metric or ['p95', 'p99', 'max'], args.tolerance)
+        text = json.dumps(report, indent=2, allow_nan=False) + '\n'
+        if args.output:
+            args.output.write_text(text, encoding='utf-8')
+        else:
+            sys.stdout.write(text)
+        failed = [name for name, item in report.get('comparison', {}).items() if item['regression']]
+        if failed:
+            print('Regressions:', ', '.join(failed), file=sys.stderr)
+        return int(bool(failed))
+    except (Error, OSError, AssertionError, KeyError, ValueError, TypeError) as error:
+        print(f'No valid benchmark: {error}', file=sys.stderr)
+        return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main())

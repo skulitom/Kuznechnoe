@@ -1,0 +1,43 @@
+# Check frame pacing on a walk
+
+Use [profile_hitches.py](../tools/profile_hitches.py) to compare a candidate against a known build on the same machine. Install Python Playwright and Chromium with `python -m pip install playwright` and `python -m playwright install chromium`. Follow the [browser safeguards](../AGENTS.md#browser-tests-must-leave-the-users-mouse-and-keyboard-alone). The runner launches headless Chromium and installs the pointer and keyboard lock substitute before opening each page.
+
+## Compare two builds
+
+Run from the repository root. Give each command a build directory or a running site URL. Use an idle machine and the same browser, GPU, power settings, refresh rate and test options for both builds. To use a browser already installed on the machine, add `--channel chrome` or `--executable-path /usr/bin/chromium` to both commands.
+
+```sh
+python tools/profile_hitches.py ../before/dist --runs 3 --output baseline.json
+python tools/profile_hitches.py dist --runs 3 --baseline baseline.json --tolerance 20 --output candidate.json
+```
+
+For a focused local check, run `python tools/profile_hitches.py http://127.0.0.1:5177/ --case turn --case shop --device desktop`. Without `--output`, JSON goes to stdout and progress goes to stderr. Use `python tools/test_profile_hitches.py` to check validation, statistics and exit codes without a browser.
+
+## What runs
+
+Each case starts in a fresh browser context on a clear summer day. Desktop uses 1280 × 720. Mobile uses a 390 × 844 touch viewport and a fourfold CPU slowdown. Set `--mobile-cpu 1` for normal speed. By default both devices run every case once.
+
+| Case | Input and validation |
+| --- | --- |
+| `turn` | From the town walk, turn 180° and then a further 360° in 36 animation frames. Check headings every half turn and watch the next 24 frames. Return to the starting heading, pause briefly and repeat in the same scene. The report separates `first` and `repeat`. |
+| `sprint` | Hold Shift and W for 4.5 seconds of movement along the pine route. Require over 25 metres of displacement. |
+| `shop` | Jump from town to Pyaterochka via a walk link. Check the door is closed and offers Open. Press E, wait for the sliding doors and hold W to enter. Verify the doors opened, the walker moved over five metres and the shop reports the walker inside. Compare `arrival` and `entry` separately. |
+| `night` | Start at [the courtyard](http://127.0.0.1:5177/#walk=61.12220847,29.88232697,206.7,4,72). After three seconds in the daytime walk, select Night and record the next three seconds. Verify the time changed in place. |
+
+The [page probe](../tools/hitchProbe.js) dispatches events through the game's controls. Desktop turns use relative mouse deltas and mobile turns use a continuous synthetic swipe after a real touch start. Both use the same keyboard controls for walking and the shop door. The turn advances about 15° per animation frame, so replay speed varies with frame rate. Movement durations follow the game's 100 ms cap on simulation steps. Recorded stalls retain their full length.
+
+## Read the report
+
+Each sample records the WebGL renderer when exposed by the browser. The runner rejects comparisons across different reported renderers, screen sizes or CPU slowdowns.
+
+Each entry in `samples` contains all runs, including individual frame gaps in milliseconds and the checked game states. Each run stores `inputAfterReadyMs`, the actual delay from walk readiness to the first measured input. Check this value for `night` when a busy frame delays the switch beyond 3000 ms. Its `median` object summarizes each metric across runs. `p95` and `p99` use nearest ranks. For samples shorter than 100 frames, p99 equals the longest interval. `over33` and `over50` count intervals strictly above 33.34 ms and 50 ms respectively.
+
+With `--baseline`, the `comparison` entries give the previous value, measured value, allowed limit and regression flag. The default compares p95, p99 and max with a 20% tolerance. A single large stall in a long run can raise the maximum while leaving p99 unchanged. To change the metrics, repeat `--metric` for each of `median`, `p95`, `p99`, `max`, `over33` and `over50` of interest. A baseline count of zero allows no increases when comparing that count.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Valid run within tolerance, or a new reference run |
+| 1 | At least one selected metric exceeded its limit. The report includes the failures. |
+| 2 | Invalid scenario, browser failure, incompatible baseline or input error. No new timing report is produced. |
+
+The probe measures elapsed time between successive `requestAnimationFrame` callbacks, starting immediately before input. The game clock, loading queues and WebGL draws run normally. The intervals include main-thread work and browser scheduling. They cannot isolate GPU time, prove presentation on a physical display or predict a particular phone's performance. Use hardware acceleration for useful comparisons. A diagnostic run with WebGL draws disabled can verify the route and input checks, but its timings cannot serve as a baseline. This runner always leaves rendering enabled. Software WebGL can be very slow, and `--timeout` controls the waiting limit in seconds. For page loading and network measurements use [profile_walk.py](../tools/profile_walk.py).

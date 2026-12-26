@@ -1,0 +1,103 @@
+"""Browser-free checks for the hitch benchmark. Run python tools/test_profile_hitches.py."""
+import contextlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import profile_hitches as profile
+
+
+def walk(link):
+    lat, lon, heading, *_ = map(float, link.split(','))
+    return {'mode': 'walk', 'x': (lon - 29.86) * 53890, 'z': (61.123 - lat) * 111430,
+            'heading': heading, 'timeOfDay': 'daytime'}
+
+
+def sample(end, gap=16):
+    return {'gaps': [gap] * 60, 'end': end, 'inputAfterReadyMs': 3000}
+
+
+class TestHitches(unittest.TestCase):
+    def test_percentiles_and_strict_counts(self):
+        gaps = [16] * 94 + [33.34, 33.35, 45, 50.000000001, 51, 1500]
+        self.assertEqual(profile.metrics(gaps[::-1]), {
+            'median': 16, 'p95': 33.34, 'p99': 51, 'max': 1500, 'over33': 5, 'over50': 2,
+        })
+        for invalid in ([], [0], [float('nan')], [float('inf')]):
+            with self.assertRaises(ValueError):
+                profile.metrics(invalid)
+
+    def test_each_half_of_the_turn_and_the_repeat_must_run(self):
+        start = walk(profile.starts['turn'])
+        end = dict(start, heading=157)
+        data = {'start': start, 'results': {name: dict(sample(end), headings=[157, 337, 157])
+                                           for name in ('first', 'repeat')}}
+        profile.validate('turn', data)
+        data['results']['repeat']['headings'][1] = 157
+        with self.assertRaisesRegex(ValueError, 'repeat turn'):
+            profile.validate('turn', data)
+
+    def test_door_and_entry_are_distinct_requirements(self):
+        start = walk(profile.starts['shop'])
+        outside = dict(walk(profile.entrance), shop={'action': 'open', 'inside': False, 'door': 0})
+        inside = dict(outside, z=outside['z'] - 6, shop={'inside': True, 'door': 1})
+        data = {'start': start, 'results': {'arrival': sample(outside), 'entry': sample(inside)}}
+        profile.validate('shop', data)
+        for broken in ({'inside': False}, {'door': 0}):
+            inside['shop'] = {'inside': True, 'door': 1, **broken}
+            with self.assertRaisesRegex(ValueError, 'shop door'):
+                profile.validate('shop', data)
+
+    def test_sprint_must_cover_new_ground(self):
+        start = walk(profile.starts['sprint'])
+        with self.assertRaisesRegex(ValueError, 'Sprint'):
+            profile.validate('sprint', {'start': start, 'results': {'sprint': sample(start)}})
+
+    def test_switching_early_invalidates_night_timing(self):
+        start = walk(profile.starts['night'])
+        row = sample(dict(start, timeOfDay='night'))
+        row['inputAfterReadyMs'] = 2800
+        with self.assertRaisesRegex(ValueError, 'Premature'):
+            profile.validate('night', {'start': start, 'results': {'night': row}})
+
+    def test_cli_regression_and_failed_scenario(self):
+        start = walk(profile.starts['night'])
+        night = dict(start, timeOfDay='night')
+        with tempfile.TemporaryDirectory() as folder, patch.object(profile, 'sync_playwright') as runner:
+            runner.return_value.__enter__.return_value.chromium.launch.return_value.__enter__.return_value.version = 'test'
+            file = Path(folder) / 'baseline.json'
+
+            def invoke(gap, *options, end=night, renderer='Card A'):
+                row = sample(end)
+                row['gaps'] = gap if isinstance(gap, list) else [gap] * 120
+                data = {'start': start, 'results': {'night': row}, 'renderer': renderer}
+                output = io.StringIO()
+                with patch.object(profile, 'visit', return_value=data), contextlib.redirect_stdout(output), \
+                        contextlib.redirect_stderr(io.StringIO()), patch('sys.argv', [
+                            'profile_hitches', '--case', 'night', '--device', 'desktop', *options]):
+                    return profile.main(), output.getvalue()
+
+            self.assertEqual(invoke(20, '--output', str(file)), (0, ''))
+            args = ['--baseline', str(file), '--tolerance', '10']
+            self.assertEqual(invoke(22, *args)[0], 0)
+            code, text = invoke(23, *args)
+            self.assertEqual(code, 1)
+            self.assertTrue(json.loads(text)['comparison']['desktop/night/p99']['regression'])
+            code, text = invoke([20] * 119 + [50], *args)
+            self.assertEqual(code, 1)
+            checks = json.loads(text)['comparison']
+            self.assertTrue(checks['desktop/night/max']['regression'])
+            self.assertFalse(checks['desktop/night/p99']['regression'])
+            self.assertEqual(invoke(16, *args, end=start), (2, ''))
+            self.assertEqual(invoke(16, *args, renderer='Software'), (2, ''))
+            baseline = json.loads(file.read_text())
+            baseline['samples']['desktop/night']['settings']['cpu'] = 4
+            file.write_text(json.dumps(baseline))
+            self.assertEqual(invoke(16, *args), (2, ''))
+
+
+if __name__ == '__main__':
+    unittest.main()

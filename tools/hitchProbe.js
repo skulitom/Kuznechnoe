@@ -1,0 +1,95 @@
+// Evaluated by profile_hitches.py after the walk is ready. Drive the page
+// from inside the frame loop so the test runner's IPC never paces the walk.
+async ({scenario, entrance, finger}) => {
+  const frame = () => new Promise(requestAnimationFrame)
+  const state = () => {
+    const {mode, heading, x, z, timeOfDay, shop} = JSON.parse(render_game_to_text())
+    return {mode, heading, x, z, timeOfDay, shop}
+  }
+  const key = (key, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {
+    key, code: key === 'Shift' ? 'ShiftLeft' : 'Key' + key.toUpperCase(), bubbles: true, cancelable: true
+  }))
+  const start = state(), results = {}
+  async function measure(name, play, delay = 0) {
+    const gaps = [], origin = state()
+    let stamp = await frame()
+    while (performance.now() - window.walkReady < delay) stamp = await frame()
+    // Start immediately before the input, then sample after each game frame.
+    let last = performance.now()
+    const inputAfterReadyMs = last - window.walkReady
+    async function step() {
+      const time = await frame(), now = performance.now()
+      gaps.push(now - last)
+      last = now
+      // Match the game's 100 ms movement cap only for holding controls.
+      // The recorded frame intervals above always include the whole stall.
+      const dt = Math.min(100, time - stamp)
+      stamp = time
+      return dt
+    }
+    async function hold(ms) {
+      while (ms > 0) ms -= await step()
+    }
+    await play(step, hold)
+    results[name] = {start: origin, inputAfterReadyMs, gaps, end: state()}
+  }
+
+  if (scenario === 'turn') {
+    const canvas = document.querySelector('#world')
+    // Same town lens on every visit. One continuous horizontal swipe, or
+    // short relative mouse samples below the stray-delta filter threshold.
+    let x = finger && finger.x - 6
+    const move = dx => canvas.dispatchEvent(new PointerEvent('pointermove', {
+      bubbles: true, pointerId: finger?.id ?? 1, pointerType: finger ? 'touch' : 'mouse',
+      clientX: finger ? x -= dx : 0, clientY: finger?.y ?? 0, movementX: dx
+    }))
+    const turn = async step => {
+      if (finger) move(Math.PI / 12 * innerWidth / 1.7)
+      else for (const dx of [38, 38, 38]) move(dx)
+      await step()
+    }
+    for (const pass of ['first', 'repeat']) {
+      const headings = []
+      await measure(pass, async step => {
+        for (let i = 1; i <= 36; i++) {
+          await turn(step)
+          if (i % 12 === 0) headings.push(state().heading)
+        }
+        // Include work deferred until the player stops turning.
+        for (let i = 0; i < 24; i++) await step()
+      })
+      results[pass].headings = headings
+      if (pass === 'first') {
+        for (let i = 0; i < 12; i++) await turn(frame)
+        for (let i = 0; i < 12; i++) await frame()
+      }
+    }
+  } else if (scenario === 'sprint') {
+    await measure('sprint', async (_, hold) => {
+      key('Shift', true)
+      key('w', true)
+      await hold(4500)
+      key('w', false)
+      key('Shift', false)
+    })
+  } else if (scenario === 'shop') {
+    await measure('arrival', async (_, hold) => {
+      location.hash = 'walk=' + entrance
+      await hold(1200)
+    })
+    await measure('entry', async (_, hold) => {
+      key('e', true)
+      key('e', false)
+      await hold(850)
+      key('w', true)
+      await hold(2250)
+      key('w', false)
+    })
+  } else if (scenario === 'night') {
+    await measure('night', async (_, hold) => {
+      document.querySelector('#menu [data-time=night]').click()
+      await hold(3000)
+    }, 3000)
+  }
+  return {start, results}
+}
