@@ -1,5 +1,6 @@
 import { houseDistance } from './fieldPlan.js'
 import { trackMargin } from './forestPlan.js'
+import { gardenRound } from './animalPlan.js'
 
 // The same terrain queries serve the animals on the ground and those looking
 // for a perch. They depend on the planted landscape, independent of the view.
@@ -43,7 +44,12 @@ export function habitats({
     if (roofed(x, z) || lakeAt(x, z) || streams.inside(x, z, .2) || railLines.blocked(x, z, null, 1)) return false
     const land = landKind(x, z), wooded = land === 1 || land === 9
     if (kind === 'squirrel') return trackMargin(x, z) > 1 && trunks(x, z, 13, 8) > 2
-    if (kind === 'hedgehog') return nearHouse(x, z) < 32 && land !== 6 && trackMargin(x, z) > .6 && fieldGround.lush(x, z) < .4
+    if (kind === 'hedgehog') {
+      // The sheds are outside the built-up area. The worn lane through
+      // the gardens stays open even where the fields would be tall.
+      if (land === 7 && Math.hypot(x - gardenRound[0].x, z - gardenRound[0].z) < 8) return true
+      return nearHouse(x, z) < 32 && land !== 6 && trackMargin(x, z) > .6 && fieldGround.lush(x, z) < .4
+    }
     if (kind === 'hare') return (land === 8 || land === 4) && nearHouse(x, z) > 44 && trackMargin(x, z) > 2 && trunks(x, z, 13, 8) < 3
     return land === 8 || wooded
   }

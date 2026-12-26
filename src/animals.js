@@ -1,7 +1,7 @@
 // The animals around the walker. All but the cows are shy: whoever walks up to them sees them
 // go, and whoever stands still sees them come back. With something they like in the hand, the
 // squirrel, the hedgehog and the cows come by themselves.
-import { animals, coatOf, eats, elkOut, hiding, homeIn, homes, isAbout } from './animalPlan.js'
+import { animals, coatOf, eats, elkOut, gardenRound, hiding, homeIn, homes, isAbout } from './animalPlan.js'
 import { homeSquares } from './birdPlan.js'
 import { roundLength, stillness, strides } from './animalPose.js'
 import { herdMiddle, herdSize, herdSpot } from './herdPlan.js'
@@ -77,6 +77,10 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
         const d = hypot(p.x - s.x, p.z - s.z)
         if (d > sight || !(fresh ? d > shy + 3 : hidden(p, s, .62 * sight))) continue
         const c = animal(kind, id, p.x, p.z, p.seed)
+        if (p.garden) {
+          c.gardenStop = 1
+          c.yaw = atan2(gardenRound[1].x - c.x, gardenRound[1].z - c.z)
+        }
         if (kind === 'squirrel') {
           const tree = nearestTree(p.x, p.z, 16)
           if (!tree) live.delete(id)
@@ -376,17 +380,24 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
     let goal = c.goal, quick = .17
     if (host) {
       const a = host.yaw + PI, x = host.x + .62 * sin(a), z = host.z + .62 * cos(a)
-      goal = hypot(x - c.x, z - c.z) > .2 ? { x, z } : null
+      // An outstretched hand can be on the other side of the garden wire.
+      const d = hypot(x - c.x, z - c.z)
+      goal = d > .2 && (c.gardenStop == null || open(c.x + .2 * (x - c.x) / d, c.z + .2 * (z - c.z) / d)) ? { x, z } : null
       c.goal = null
       c.host = host
       quick = .34
     } else {
       c.host = null
       if (!goal && (c.wait -= dt) < 0) {
-        const a = c.yaw + between(-1.5, 1.5), d = between(1, 4), x = c.x + d * sin(a), z = c.z + d * cos(a), far = hypot(x - c.home.x, z - c.home.z) > 13
-        if (far) goal = c.goal = { ...c.home }
-        else if (free(x, z, 'hedgehog')) goal = c.goal = { x, z }
-        else c.yaw = wrap(c.yaw + .8)
+        if (c.gardenStop != null) {
+          goal = c.goal = gardenRound[c.gardenStop]
+          c.age = 0
+        } else {
+          const a = c.yaw + between(-1.5, 1.5), d = between(1, 4), x = c.x + d * sin(a), z = c.z + d * cos(a), far = hypot(x - c.home.x, z - c.home.z) > 13
+          if (far) goal = c.goal = { ...c.home }
+          else if (free(x, z, 'hedgehog')) goal = c.goal = { x, z }
+          else c.yaw = wrap(c.yaw + .8)
+        }
       }
     }
     if (goal) {
@@ -395,6 +406,7 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
       walk(c, dt, turn < 1 ? quick : .05, 6, 'walk')
       if (floor(c.age * .45) !== floor((c.age - dt) * .45)) sounds.push({ name: 'snuffle', x: c.x, y: c.y, z: c.z })
       if (hypot(goal.x - c.x, goal.z - c.z) < .12 || c.goal && c.age > 40) {
+        if (c.gardenStop != null && c.goal) c.gardenStop = (c.gardenStop + 1) % gardenRound.length
         c.goal = null
         become(c, 'rest', between(1.5, 5))
       }
@@ -402,7 +414,9 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
       walk(c, dt, 0, 8, 'walk')
       if (host) face(c, host.x, host.z, 2, dt)
     }
-    ease(c, 'tip', goal ? -.05 : host ? .22 : -.18, 4, dt)
+    const sniff = c.gardenStop != null && !host && !goal && c.wait < 1.5
+    if (sniff && c.wait + dt >= 1.5) sounds.push({ name: 'snuffle', x: c.x, y: c.y, z: c.z })
+    ease(c, 'tip', goal ? -.05 : host ? .22 : sniff ? -.32 + .13 * sin(11 * time) : -.18, 4, dt)
     ease(c, 'look', goal ? 0 : .5 * sin(.8 * time + c.seed), 4, dt)
   }
 

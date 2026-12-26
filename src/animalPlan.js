@@ -59,11 +59,27 @@ export const homes = {
   hedgehog: { cell: 36, share: .5, salt: 411 },
   hare: { cell: 96, share: .6, salt: 421 },
 }
+// One familiar hedgehog under the wire by the sheds on the lane from
+// Novostroyek to the church. It visits the opposite verge and doubles back.
+export const gardenRound = [
+  [1265.85, 257.65], [1264.8, 257.9], [1262.65, 257.56], [1261.85, 258.45],
+  [1260.4, 259.25], [1259.9, 261.22], [1260.78, 260.69], [1262.85, 259.68],
+  [1264.97, 259.76], [1266.05, 259.22],
+].map(([x, z]) => ({ x, z }))
+
 export function homeIn(kind, i, j, s, place) {
   const { cell, share, salt } = homes[kind]
+  if (!isAbout(kind, s)) return
+  if (kind === 'hedgehog') {
+    const { x, z } = gardenRound[0]
+    if (i === floor(x / cell) && j === floor(z / cell)) {
+      if (place(x, z, kind)) return { id: `${kind} ${i} ${j}`, kind, x, z, seed: hash(i, j, salt + 3), garden: true }
+      return
+    }
+  }
   // The hare and the hedgehog are never long in one place.
   const hour = kind === 'squirrel' ? 0 : ['morning', 'daytime', 'evening', 'night'].indexOf(s.timeOfDay) + 5 * s.season
-  if (!isAbout(kind, s) || hash(i, j + 97 * hour, salt) > share) return
+  if (hash(i, j + 97 * hour, salt) > share) return
   for (let go = 0; go < 7; go++) {
     const x = (i + .1 + .8 * hash(i * 7 + go, j + 31 * hour, salt + 1)) * cell, z = (j + .1 + .8 * hash(i * 7 + go, j + 31 * hour, salt + 2)) * cell
     if (place(x, z, kind)) return { id: `${kind} ${i} ${j}`, kind, x, z, seed: hash(i, j, salt + 3) }
