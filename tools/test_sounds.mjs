@@ -8,6 +8,8 @@ import { market } from '../src/novostroyekPlan.js'
 import { courtFloor, shopPoint } from '../src/shopPlan.js'
 import { depot } from '../src/plazas.js'
 import { express, railPoint } from '../src/stationPlan.js'
+import { crossing, gate } from '../src/levelCrossing.js'
+import { crossingBells } from '../src/crossingSound.js'
 import { halfWidth, stairDoor, stairEntry, stairPoint, stairBay } from '../src/stairPlan.js'
 import { flatDepth, flatStep, rooms } from '../src/flatPlan.js'
 import { tanks } from '../src/substationPlan.js'
@@ -414,6 +416,53 @@ test('calls come from their own direction, fade with distance and never pile up 
   assert.deepEqual(watch(4000, at), [])
   assert.deepEqual(watch(4000.1, at), [])
   assert.ok(callSites(town).line.length > 15 && callSites(town).yards.length > 30)
+})
+
+test('the two road bells strike on the flashing clock and never catch up after a pause', () => {
+  const listener = { ...crossing, yaw: 0 }, strikes = []
+  const stage = { ...soundStage(context, {}), play: (clip, mix) => strikes.push({ clip, ...mix }) }
+  const signal = crossingBells(context, stage, listener)
+  assert.equal(signal(false, 0), false)
+  assert.ok(signal(true, .04))
+  assert.equal(strikes.length, 0) // Sound takes about 61 ms to reach the middle.
+  for (let i = 5; i < 100; i++) signal(true, i / 100)
+  assert.equal(strikes.length, 4)
+  const [left, right] = strikes
+  assert.ok(left.pan < -.5 && right.pan > .5)
+  assert.equal(left.level, right.level)
+  assert.notEqual(left.rate, right.rate)
+  assert.ok(strikes.every(s => s.clip === left.clip && s.clip.duration / s.rate < .5))
+  const { wave, peak, loud } = sampled(left.clip)
+  assert.ok(!wave[0] && !wave.at(-1) && peak < .8 && loud > .15)
+  listener.yaw = Math.PI
+  signal(true, 1.07, 0)
+  assert.ok(strikes[4].pan > .5 && strikes[4].dull < left.dull && strikes[4].level < left.level / 4)
+  signal(false, 1.1)
+  signal(false, 6.07)
+  signal(true, 18.4)
+  assert.equal(strikes.length, 6)
+  signal(true, 18.57)
+  assert.equal(strikes.length, 8)
+})
+
+test('a bell by the near gate arrives first and fades out before the next street', () => {
+  const c = Math.cos(crossing.angle), s = Math.sin(crossing.angle)
+  const post = crossing.x + (gate.u + .95) * c + gate.verge * s
+  const listener = { x: post - 2, z: crossing.z + (gate.u + .95) * s - gate.verge * c, yaw: 0 }
+  const strikes = []
+  const signal = crossingBells(context, { sound() {}, play: (_, mix) => strikes.push(mix) }, listener)
+  signal(true, .015)
+  assert.equal(strikes.length, 1)
+  signal(true, .14)
+  assert.equal(strikes.length, 2)
+  const [near, far] = strikes
+  assert.ok(near.pan > .8 && far.pan < -.5 && near.level > 2 * far.level && near.dull > far.dull)
+  listener.x = post + 164
+  assert.ok(signal(true, .98))
+  assert.ok(strikes[2].level > 0 && strikes[2].level < .00001)
+  listener.x = post + 166
+  assert.equal(signal(true, 1.49), false)
+  assert.equal(strikes.length, 3)
 })
 
 test('one freight take follows the engine, waits at a stop and rolls past the listener', async () => {

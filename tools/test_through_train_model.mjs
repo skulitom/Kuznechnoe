@@ -1,19 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { throughTrainModel } from '../src/throughTrainModel.js'
+import { throughTrainModel, freightLength } from '../src/throughTrainModel.js'
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < .00001, a + ' vs ' + b)
 const wheels = truck => truck.children.find(o => o.isInstancedMesh)
+const hull = car => car.children.find(o => o.isMesh && o.material.vertexColors)
 
-test('M62 and six gondolas couple without gaps at the measured vehicle lengths', () => {
-  const train = throughTrainModel()
+function checkLengths(train) {
   assert.equal(train.length, 7)
-  let tip = 0, high = 0, empty = 0
+  let tip = 0
   for (const [i, car] of train.entries()) {
     const length = i ? 13.92 : 17.4
     assert.ok(car.isGroup)
     near(car.userData.length, length)
+    assert.equal(car.userData.couplers.length, 2)
+    assert.equal(car.userData.bogies.length, 2)
     car.position.x = tip - length / 2
     const bounds = new T.Box3().setFromObject(car)
     near(bounds.max.x, tip)
@@ -27,19 +29,66 @@ test('M62 and six gondolas couple without gaps at the measured vehicle lengths',
       assert.ok(light && light.material.emissive.r > light.material.emissive.b)
       light.geometry.computeBoundingBox()
       assert.ok(light.geometry.boundingBox.min.x > 8)
-    } else {
-      const { position } = car.children.find(o => o.isMesh).geometry.attributes
-      let peak = 0
-      for (let v = 0; v < position.count; v++) {
-        if (Math.abs(position.getX(v)) < 5 && Math.abs(position.getZ(v)) < 1.3)
-          peak = Math.max(peak, position.getY(v))
-      }
-      if (peak > 3.4) high++
-      if (peak < 2) empty++
     }
   }
-  near(-tip, 100.92)
-  assert.ok(high && empty)
+  near(-tip, freightLength)
+}
+
+test('both services couple without gaps and retain the original southbound gravel loads', () => {
+  const south = throughTrainModel(), north = throughTrainModel(-1)
+  near(freightLength, 100.92)
+  checkLengths(south)
+  checkLengths(north)
+  const loaded = south.slice(1).map(car => {
+    const { position } = hull(car).geometry.attributes
+    for (let v = 0; v < position.count; v++) {
+      if (Math.abs(position.getX(v)) < 5 && Math.abs(position.getZ(v)) < 1.3 && position.getY(v) > 3.4) return true
+    }
+    return false
+  })
+  assert.deepEqual(loaded, [true, true, false, true, false, true])
+})
+
+test('all fourteen hatch lids are visible from above in every northbound gondola', () => {
+  const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0))
+  const train = throughTrainModel(-1), liveries = new Set()
+  for (const car of train.slice(1)) {
+    const body = hull(car), steel = new Set()
+    for (const side of [-1, 1]) for (let j = -3; j <= 3; j++) {
+      ray.ray.origin.set(1.8 * j, 5, side * .75)
+      const [hit] = ray.intersectObject(body)
+      assert.ok(hit && hit.point.y > 1.38 && hit.point.y < 1.5)
+      steel.add(new T.Color().fromBufferAttribute(body.geometry.attributes.color, hit.face.a).getHex())
+    }
+    assert.ok(steel.size > 1)
+    ray.set(new T.Vector3(.5, 2.3, 2), new T.Vector3(0, 0, -1))
+    const [side] = ray.intersectObject(body)
+    liveries.add(new T.Color().fromBufferAttribute(body.geometry.attributes.color, side.face.a).getHex())
+    ray.ray.direction.set(0, -1, 0)
+  }
+  assert.equal(liveries.size, 6)
+})
+
+test('each freight has just one round red reflector low on the right of the trailing car', () => {
+  for (const direction of [1, -1]) {
+    const cars = throughTrainModel(direction)
+    for (const car of cars.slice(1)) {
+      const { position, color } = hull(car).geometry.attributes
+      const board = new T.Box3()
+      for (let i = 0; i < color.count; i++) {
+        if (color.getX(i) > .4 && color.getY(i) < .08 && color.getZ(i) < .05)
+          board.expandByPoint(new T.Vector3().fromBufferAttribute(position, i))
+      }
+      if (car !== cars.at(-1)) assert.ok(board.isEmpty())
+      else {
+        assert.ok(!board.isEmpty() && board.max.x < -6.5 && board.min.z > .85)
+        assert.ok(board.min.y > 1 && board.max.y < 1.75)
+        const size = board.getSize(new T.Vector3())
+        near(size.y, size.z)
+        assert.ok(size.y > .25 && size.y < .4)
+      }
+    }
+  }
 })
 
 test('each truck steers on its pivot and rolls its own wheelsets along +X', () => {
@@ -84,8 +133,8 @@ test('each truck steers on its pivot and rolls its own wheelsets along +X', () =
   }
 })
 
-test('the train batches all fittings, shares wagon running gear and has bounded draw cost', () => {
-  const train = throughTrainModel(), materials = new Set(), geometries = new Set()
+function checkBudget(train) {
+  const materials = new Set(), geometries = new Set()
   let calls = 0, triangles = 0
   for (const car of train) car.traverse(o => {
     if (!o.isMesh) return
@@ -102,4 +151,9 @@ test('the train batches all fittings, shares wagon running gear and has bounded 
   assert.equal(materials.size, 2)
   assert.ok(geometries.size <= 13)
   assert.equal(wheels(train[1].userData.bogies[0]).geometry, wheels(train[6].userData.bogies[1]).geometry)
+}
+
+test('both trains batch all fittings, share wagon running gear and have bounded draw cost', () => {
+  checkBudget(throughTrainModel(1))
+  checkBudget(throughTrainModel(-1))
 })

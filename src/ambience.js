@@ -49,6 +49,7 @@ import { foldInside } from './foldRoomPlan.js'
 import { spot } from './teaPlan.js'
 import { powered } from './powerCut.js'
 import { callWatch, callSound, hearing } from './farCalls.js'
+import { crossingBells } from './crossingSound.js'
 import { homeWatch, homeHeard, homeSound } from './homeSounds.js'
 import { birds } from './birdPlan.js'
 import { hourOf } from './summerNight.js'
@@ -1307,7 +1308,16 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   // Follow what the walker does and what goes on around them. These events
   // come from the state that is drawn, so nothing sounds without a cause.
   let doors, hands, waters, swimmers, farther, flocks, lastCall = null, called = 0, breathing = 0
-  let neighbours, television, freight, distantTrain
+  let neighbours, television, freight, distantTrain, bells, warning = false
+  function stopDistantTrain() {
+    distantTrain?.stop()
+    distantTrain = null
+  }
+  function crossing(lit, seconds) {
+    if (!bells || !lit && !warning) return
+    warning = bells(lit && active && state.mode === 'walk', seconds, mix?.outside)
+    if (warning && distantTrain) stopDistantTrain()
+  }
   function train(at) {
     if (!at || !active || state.mode !== 'walk') {
       freight?.(null)
@@ -1315,8 +1325,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       return
     }
     if (!freight) {
-      distantTrain?.stop()
-      distantTrain = null
+      stopDistantTrain()
       freight = passingTrain(context, stage, master, state)
     }
     freight(at, mix?.outside)
@@ -1362,7 +1371,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       breathing = now + .5
       breeze.gain.setTargetAtTime(gust(time, state.weather === 'thunderstorm'), now, .8)
     }
-    for (const event of farther(time, state)) if (event.kind !== 'train' || !freight) call(event)
+    for (const event of farther(time, state)) if (event.kind !== 'train' || !freight && !warning) call(event)
     const home = neighbours(time, state, onRoof)
     if (home) household(home)
   }
@@ -1384,7 +1393,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       const takes = [...new Set(times.map(t => t.take))]
       const ready = new Map(await Promise.all(takes.map(async take =>
         [take, await stage.sound('call' + kind + take, () => callSound(context, kind, take))])))
-      if (!active || (kind === 'train' && freight)) return
+      if (!active || (kind === 'train' && (freight || warning))) return
       for (const { delay, take, level: own } of times) {
         const source = stage.play(ready.get(take), {
           level: level * own * through, delay, rate, dull: tone, room: 'open', echo, pan: pan - drift, to: pan + drift,
@@ -1475,6 +1484,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         cycle.update()
         stopThunder()
         train(null)
+        crossing(false)
         distantTrain = null
         stage.stop()
         television = null
@@ -1513,6 +1523,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         breeze = context.createGain()
         breeze.connect(master)
         stage = soundStage(context, master)
+        bells = crossingBells(context, stage, state)
         cycle = cycleAudio(context, master, stage, foley, state)
         fireworks = fireworkAudio(context, master, stage, foley, state, earHeight,
           p => (p === state ? last?.onRoof : p.roof) ? null : roomAround(p.x, p.z))
@@ -1588,6 +1599,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   return {
     update,
     train,
+    crossing,
     speak: voices?.speak,
     stepDialogue: voices?.step,
     loudness,

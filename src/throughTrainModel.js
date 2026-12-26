@@ -3,7 +3,7 @@ import * as T from 'three'
 const { PI, cos, sin } = Math
 const sides = [-1, 1]
 const black = 0x201f1e, steel = 0x353838, iron = 0x4e4840, rust = 0x784939, silver = 0x9c9c90
-const pine = 0x215653, teal = 0x38776c, cream = 0xf1d8a4, glass = 0x263946, red = 0xb53625
+const cream = 0xf1d8a4, glass = 0x263946, red = 0xb53625
 
 // Build one indexed mesh for a whole car. Keep the ridges sharp and
 // paint the steel in the vertices, including the stencils and rust marks.
@@ -129,10 +129,13 @@ function frame({ box, rod }, half) {
 
 // Twin cabs. The corners of the engine are cut back and the split
 // windscreen leans toward a projecting visor under the central lamp.
-function diesel(body, lamps) {
+function diesel(body, lamps, north) {
   const { box, face, rod } = body
+  const [paint, trim, stripe, serial] = north
+    ? [0x365b44, 0x203d35, 0xe6b359, '1268']
+    : [0x38776c, 0x215653, cream, '1573']
   frame(body, 8.7)
-  box(0, 2.567, 0, 15.75, 2.47, 2.98, teal)
+  box(0, 2.567, 0, 15.75, 2.47, 2.98, paint)
   const roof = 0x73756d
   box(0, 4.012, 0, 15.82, .426, 2.12, roof)
   box(0, .723, 0, 4.85, .903, 2.34, steel)
@@ -150,19 +153,19 @@ function diesel(body, lamps) {
   }
   for (const a of sides) {
     const end = 8.235 * a
-    box(7.983 * a, 2.573, 0, .504, 2.475, 2.29, teal)
+    box(7.983 * a, 2.573, 0, .504, 2.475, 2.29, paint)
     box(7.97 * a, 4.012, 0, .49, .426, 2.12, roof)
     box(end, 1.461, 0, .15, .32, 2.342, red)
-    box(end, 2.186, 0, .037, .228, 2.296, cream)
-    box(end, 2.417, 0, .039, .041, 2.296, cream)
-    box(end, 3.735, 0, .224, .075, 2.461, pine)
+    box(end, 2.186, 0, .037, .228, 2.296, stripe)
+    box(end, 2.417, 0, .039, .041, 2.296, stripe)
+    box(end, 3.735, 0, .224, .075, 2.461, trim)
     box(end, 2.614, 0, .048, .079, 2.304, red)
-    box(end, 1.844, 0, .068, .359, 1.231, pine)
+    box(end, 1.844, 0, .068, .359, 1.231, trim)
     const label = (tint, ...points) => face(tint, ...points.map(([u, y]) => [8.28 * a, y, -a * u]))
-    number(label, '1573', 0, 1.714, 1, .239)
+    number(label, serial, 0, 1.714, 1, .239)
     box(end, .641, 0, .099, .239, 2.75, red)
     for (let i = -5; i <= 5; i++) box(end, .373, i * .229, .081, .344, .067, steel)
-    box(7.972 * a, 4.036, 0, .742, .524, .657, pine)
+    box(7.972 * a, 4.036, 0, .742, .524, .657, trim)
     box(8.19 * a, 4.309, 0, .511, .059, .718, roof)
     rod([8.322 * a, 4.044, 0], [8.373 * a, 4.044, 0], .226, steel, 16)
     const light = a === 1 ? lamps : body
@@ -172,9 +175,9 @@ function diesel(body, lamps) {
         const point = (t, y) => [(8.235 - .36 * t + offset) * a, y, (1.145 + .345 * t + offset) * s]
         face(color, point(0, lo), point(1, lo), point(1, hi), point(0, hi))
       }
-      corner(1.34, 3.803, teal)
-      corner(2.072, 2.3, cream, .01)
-      corner(2.397, 2.438, cream, .01)
+      corner(1.34, 3.803, paint)
+      corner(2.072, 2.3, stripe, .01)
+      corner(2.397, 2.438, stripe, .01)
       corner(2.575, 2.654, red, .01)
       face(roof, [8.235 * a, 3.803, 1.145 * s], [7.875 * a, 3.803, 1.5 * s],
         [7.875 * a, 4.225, 1.06 * s], [8.215 * a, 4.225, 1.06 * s])
@@ -197,34 +200,34 @@ function diesel(body, lamps) {
     }
     // Corrugated engine-room panels, radiator shutters and cab doors.
     const z = 1.5 * a
-    box(0, 1.467, z, 15.79, .307, .098, pine)
-    box(0, 2.186, z, 15.785, .228, .033, cream)
-    box(0, 2.417, z, 15.785, .041, .035, cream)
+    box(0, 1.467, z, 15.79, .307, .098, trim)
+    box(0, 2.186, z, 15.785, .228, .033, stripe)
+    box(0, 2.417, z, 15.785, .041, .035, stripe)
     box(0, 3.81, z, 15.85, .074, .127, iron)
     face(roof, [-7.875, 3.803, z], [7.875, 3.803, z], [7.875, 4.225, 1.06 * a], [-7.875, 4.225, 1.06 * a])
     for (let j = -4; j <= 4; j++) {
       rod([j * 1.45, 3.833, 1.48 * a], [j * 1.45, 4.236, 1.063 * a], .019, iron)
     }
-    for (let i = 0; i < 4; i++) box(0, 1.67 + i * .114, z, 10, .035, .045, pine)
+    for (let i = 0; i < 4; i++) box(0, 1.67 + i * .114, z, 10, .035, .045, trim)
     for (const s of sides) {
       const x = s * 6.304
-      box(x, 2.626, z, 1.008, 2.287, .049, pine)
+      box(x, 2.626, z, 1.008, 2.287, .049, trim)
       for (const [pos, width] of [[x, .762], [s * 7.364, .923]]) {
         box(pos, 3.124, a * 1.529, width, .933, .056, black)
         box(pos, 3.124, a * 1.559, width - .096, .837, .014, glass)
         box(pos, 3.393, a * 1.571, width - .096, .277, .012, 0x516b6f)
       }
-      box(x, 2.186, a * 1.533, .949, .226, .032, cream)
+      box(x, 2.186, a * 1.533, .949, .226, .032, stripe)
       for (const b of sides) rod([x + b * .57, 1.285, z], [x + b * .57, 2.814, z], .024, silver)
       for (let j = 0; j < 4; j++) box(x, .393 + j * .287, 1.44 * a, .674, .061, .241, iron)
     }
     for (const x of [-3.93, -1.987, 2.32, 4.264]) {
       box(x, 3.124, z, 1.795, 1.141, .05, black)
-      for (let i = 0; i < 9; i++) box(x, 2.634 + .121 * i, 1.535 * a, 1.674, .055, .085, pine)
+      for (let i = 0; i < 9; i++) box(x, 2.634 + .121 * i, 1.535 * a, 1.674, .055, .085, trim)
     }
     for (const x of [-.67, .158, .986]) box(x, 3.135, z, .596, .71, .059, glass)
-    box(.16, 2.826, 1.54 * a, 2.065, .458, .06, pine)
-    number(face, '1573', .164, 2.684, 1.578 * a, .29)
+    box(.16, 2.826, 1.54 * a, 2.065, .458, .06, trim)
+    number(face, serial, .164, 2.684, 1.578 * a, .29)
     rod([-2.56, 1.041, a * 1.21], [2.56, 1.041, a * 1.21], .171, iron, 10)
   }
 }
@@ -239,11 +242,24 @@ const loads = [
 
 export const freightLength = 17.4 + loads.length * 13.92
 
-function wagon(body, index) {
+// Oxide trails run down from the top angle and the rivets.
+function streaks(face, x, y, z, edge, noise) {
+  for (const sign of sides) {
+    const start = x + sign * (.07 + .034 * noise()), wide = .018 + .124 * noise()
+    face(noise() < .45 ? rust : edge, [start, y, z], [start + sign * wide, y, z],
+      [start + .018, y - .067 - noise() * 1.13, z])
+  }
+}
+
+function lettering({ box, face }, serial, x, z, h, noise) {
+  number(face, serial.slice(0, 4), x, 2.965, z, h)
+  number(face, serial.slice(4), x, 2.623, z, h)
+  const s = Math.sign(z)
+  for (let i = 0; i < 3; i++) box(x - .044 * s, 2.421 - .101 * i, z - .004 * s, .27 + noise() * .437, .036, .013, 0xcac1a5)
+}
+
+function gravelWagon(body, index, noise) {
   const { box, face, rod } = body, [paint, edge, load] = loads[index]
-  let seed = 5189 + index
-  const noise = () => (seed = seed * 16807 % 2147483647) / 2147483647
-  frame(body, 6.96)
   box(0, 1.412, 0, 13.008, .185, 2.805, iron)
   for (const x of [-4, 0, 4]) {
     box(x, 1.515, 0, .096, .07, 2.886, rust)
@@ -270,27 +286,14 @@ function wagon(body, index) {
       const x = i * 1.343
       box(x, 2.633, s * 1.49, .139, 2.245, .138, edge)
       box(x, 1.656, s * 1.512, .242, .25, .124, iron)
-      // Oxide trails run down from the top angle and the rivets.
-      for (const sign of sides) {
-        const start = x + sign * (.07 + .034 * noise()), wide = .018 + .124 * noise()
-        face(noise() < .45 ? rust : edge, [start, 3.803, 1.46 * s], [start + sign * wide, 3.803, 1.46 * s],
-          [start + .018, 3.736 - noise() * 1.13, 1.46 * s])
-      }
+      streaks(face, x, 3.803, 1.46 * s, edge, noise)
     }
     for (const end of sides) {
       rod([end * 5.534, 1.51, s * 1.458], [end * 6.634, 3.818, s * 1.458], .093, edge)
       box(end * 5.909, 1.066, s * 1.388, .638, .061, .311, iron)
     }
     for (let i = 0; i < 6; i++) box(-4.726 * s, 1.678 + .378 * i, s * 1.527, .514, .041, .147, iron)
-    const serial = String(53121804 + index * 73163)
-    number(face, serial.slice(0, 4), s * 3.365, 2.965, s * 1.469, .266)
-    number(face, serial.slice(4), s * 3.365, 2.623, s * 1.469, .266)
-    for (let i = 0; i < 3; i++) box(s * 3.321, 2.421 - .101 * i, s * 1.465, .27 + noise() * .437, .036, .013, 0xcac1a5)
-    // A pair of red tail boards on the last car.
-    if (index === loads.length - 1) {
-      box(-6.584, 3.476, s * 1.08, .086, .337, .307, cream)
-      box(-6.641, 3.476, s * 1.08, .041, .262, .231, red)
-    }
+    lettering(body, String(53121804 + index * 73163), s * 3.365, s * 1.469, .266, noise)
   }
   if (!load) return
   // Broken granite in low overlapping heaps bleached on the high faces.
@@ -313,10 +316,88 @@ function wagon(body, index) {
   }
 }
 
+// Universal four-axle gondolas, with drop-bottom hatches and end doors.
+// Ladders at diagonally opposite corners as in ru.wikipedia.org/wiki/Полувагон.
+const empties = [
+  [0x914e39, 0x67392d, '62654124'], [0x587366, 0x3f5144, '64027519'],
+  [0x6b4338, 0x53362c, '61108262'], [0x486256, 0x303e36, '63574107'],
+  [0x416267, 0x2e4246, '66105479'], [0x835344, 0x5e3d34, '65094179'],
+]
+
+function emptyGondola(body, index, noise) {
+  const { box, face } = body, [paint, edge, serial] = empties[index]
+  const worn = [0x716258, 0x60554b, 0x68594e, 0x76675b]
+  box(0, 1.367, 0, 12.74, .042, 2.88, steel)
+  box(0, 1.411, 0, 12.74, .079, .16, iron)
+  for (const s of sides) {
+    // Seven hinged lids on each side of the spine. Abrasion across each
+    // lid and the last little wedges of stone trapped against the wall.
+    for (let j = -3; j <= 3; j++) {
+      const x = 1.8 * j
+      box(x, 1.399, s * .752, 1.751, .062, 1.293, worn[Math.floor(noise() * worn.length)])
+      for (const sign of sides) {
+        box(x + sign * .57, 1.446, s * .114, .215, .065, .123, iron)
+        box(x + sign * .57, 1.233, s * 1.518, .135, .253, .075, iron)
+      }
+      for (let i = 0; i < 4; i++) {
+        const a = x - .76 + .83 * noise(), z = s * (.23 + i * .24 + .11 * noise())
+        face(i % 2 ? 0x968677 : iron, [a, 1.435, z], [a + .139, 1.435, z + .052],
+          [a + .31 + .43 * noise(), 1.435, z + .088])
+      }
+      if (noise() < .27) continue
+      const span = .2 + .61 * noise(), centre = x + (.85 - span) * (noise() * 2 - 1)
+      const a = [centre - span, 1.419, s * 1.42], b = [centre + span, 1.419, s * 1.42]
+      const toe = [centre + .18 * noise(), 1.422, s * (1.22 - span * .43)]
+      const ridge = [centre - .14 * noise(), 1.45 + .22 * span, s * 1.42]
+      face(0x726e68, a, toe, ridge)
+      face(0x89827a, toe, b, ridge)
+    }
+
+    // End doors meet over a vertical lock. Stiffeners, hinges and latch
+    // bars sit proud of the plates, clear of the next car on a bend.
+    box(s * 6.37, 3.786, 0, .13, .144, 2.975, edge)
+    box(s * 6.399, 2.563, 0, .128, 2.323, .104, steel)
+    for (const side of sides) {
+      box(s * 6.351, 2.565, side * .733, .078, 2.337, 1.404, paint)
+      for (const y of [1.63, 2.564, 3.523]) {
+        box(s * 6.41, y, side * .728, .078, .116, 1.34, edge)
+        box(s * 6.446, y, side * 1.308, .091, .165, .233, iron)
+      }
+      box(s * 6.471, 2.57, side * .177, .062, .071, .335, silver)
+    }
+    box(0, 2.59, s * 1.44, 12.74, 2.4, .04, paint)
+    box(0, 1.355, s * 1.437, 12.864, .23, .175, edge)
+    box(0, 3.785, s * 1.464, 12.864, .146, .176, edge)
+    const inside = s * 1.415
+    face(iron, [-6.316, 1.38, inside], [6.316, 1.38, inside], [6.316, 3.734, inside], [-6.316, 3.734, inside])
+    for (let i = -7; i <= 7; i++) {
+      const x = i * .91
+      box(x, 2.585, s * 1.489, .117, 2.301, .165, edge)
+      if (Math.abs(i) < 7) {
+        streaks(face, x, 3.717, s * 1.466, edge, noise)
+        box(x, 2.567, s * 1.403, .07, 2.309, .061, 0x5c5046)
+      }
+    }
+    box(s * 5.914, 1.067, s * 1.447, .595, .061, .263, steel)
+    for (let i = 0; i < 6; i++) box(s * 5.914, 1.462 + i * .398, s * 1.522, .511, .047, .155, iron)
+    lettering(body, serial, -s * 3.185, s * 1.475, .236, noise)
+  }
+}
+
+// Russian goods trains carry a single red reflective disc on the right
+// of the rear buffer beam, seen from behind (+Z in vehicle space).
+function tailDisc({ box, rod }) {
+  box(-6.539, 1.267, 1.107, .097, .402, .082, steel)
+  rod([-6.554, 1.41, 1.107], [-6.603, 1.41, 1.107], .186, silver, 16)
+  rod([-6.604, 1.41, 1.107], [-6.617, 1.41, 1.107], .17, red, 16)
+  rod([-6.618, 1.41, 1.107], [-6.626, 1.41, 1.107], .118, 0xef4231, 16)
+}
+
 // Distances measured from the rail crowns. The M62 with jaw-type trucks
 // has 8.60 m between pivots and a 4.20 m wheelbase on each truck.
 // See the technical table at ru.wikipedia.org/wiki/М62_(тепловоз).
-export function throughTrainModel() {
+export function throughTrainModel(direction = 1) {
+  const north = direction < 0, wagon = north ? emptyGondola : gravelWagon
   const enamel = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   const light = new T.MeshLambertMaterial({ color: 0xffe8b6, emissive: 0xffcf83, emissiveIntensity: 1.26 })
   const matrix = new T.Matrix4()
@@ -345,11 +426,15 @@ export function throughTrainModel() {
     const root = new T.Group(), body = metalwork(), pivot = i ? 4.37 : 4.3
     const truck = i ? freightTruck : dieselTruck
     const bogies = sides.map(s => truck(pivot * s))
-    root.name = i ? 'Gravel wagon ' + i : 'M62 diesel'
-    if (i) wagon(body, i - 1)
-    else {
+    root.name = i ? (north ? 'Empty gondola ' : 'Gravel wagon ') + i : 'M62 diesel'
+    if (i) {
+      let seed = 5188 + i
+      frame(body, 6.96)
+      wagon(body, i - 1, () => (seed = seed * 16807 % 2147483647) / 2147483647)
+      if (i === loads.length) tailDisc(body)
+    } else {
       const lamps = metalwork()
-      diesel(body, lamps)
+      diesel(body, lamps, north)
       root.add(new T.Mesh(lamps.finish(), light))
     }
     const hull = body.finish()
