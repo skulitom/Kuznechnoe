@@ -72,7 +72,7 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
   s.worn ??= []
   for (const id of findIds) s[id] ??= 0
 
-  const eye = () => ({ x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z, yaw: s.yaw, pitch: s.pitch })
+  const eye = (soles = player.surface(s.x, s.z) + s.jump) => ({ x: s.x, y: soles + eyeHeight(s), z: s.z, yaw: s.yaw, pitch: s.pitch })
   const busy = () => s.mode !== 'walk' || s.swimming || player.climbing || !!s.wave || !!s.binoculars
   const taken = p => picked.get(p)?.mask ?? 0
   const left = p => ripe(p, s.season) & ~taken(p)
@@ -87,26 +87,40 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
   // The plant closest to the line of sight that still has something on it.
   function target() {
     if (busy() || s.seat) return
-    const aloft = s.jump || s.onShoulders, soles = player.surface(s.x, s.z) + s.jump
-    const e = eye(), c = cos(e.pitch), dx = -sin(e.yaw) * c, dy = -sin(e.pitch), dz = -cos(e.yaw) * c
-    let best, least = 1
+    const aloft = s.jump || s.onShoulders
+    let best, least = 1, soles, e, dx, dy, dz
     for (const p of around()) {
       if (!left(p)) continue
-      const { low, high, wide } = heart(p), { reach, high: top } = crops[p.kind]
+      const { reach, high: top } = crops[p.kind]
       // Only what hangs above is picked in the air.
-      if (top ? low - soles > top : aloft) continue
-      const ax = p.x - e.x, az = p.z - e.z
+      if (aloft && !top) continue
+      const ax = p.x - s.x, az = p.z - s.z
       if (hypot(ax, az) > reach) continue
-      if (behind(e, p) || p.reachable && !p.reachable(s.x, s.z)) continue
+      // A turn over empty ground need not ask what is underfoot.
+      if (!e) {
+        soles = player.surface(s.x, s.z) + s.jump
+        e = eye(soles)
+        const c = cos(e.pitch)
+        dx = -sin(e.yaw) * c
+        dy = -sin(e.pitch)
+        dz = -cos(e.yaw) * c
+      }
+      const { low, high, wide } = heart(p)
+      if (top && low - soles > top) continue
       // Nearest point of the upright plant to the sightline, in a few steps.
+      let closest = least
       for (let i = 0; i <= 4; i++) {
         const ay = low + (high - low) * i / 4 - e.y, along = ax * dx + ay * dy + az * dz
         if (along <= 0 || along > reach + .4) continue
-        const off = hypot(ax - dx * along, ay - dy * along, az - dz * along) / (wide + .035 * along)
-        if (off < least) {
-          least = off
-          best = p
-        }
+        const x = ax - dx * along, y = ay - dy * along, z = az - dz * along, radius = wide + .035 * along
+        if (Math.abs(x) > radius || Math.abs(y) > radius || Math.abs(z) > radius) continue
+        const off = hypot(x, y, z) / radius
+        if (off < closest) closest = off
+      }
+      // Look for a trunk in the way only if this plant would win.
+      if (closest < least && !behind(e, p) && (!p.reachable || p.reachable(s.x, s.z))) {
+        least = closest
+        best = p
       }
     }
     return best

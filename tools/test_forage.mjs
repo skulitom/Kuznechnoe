@@ -105,6 +105,41 @@ test('each plant has its season', () => {
   }
 })
 
+test('turning checks the ground once and only tests obstructions for a better aim', () => {
+  let reads = 0, open = false
+  const blocked = { ...berry }, gate = { ...berry, reachable: () => open }
+  const beside = { ...berry, x: .08 }, tied = { ...beside }, back = { ...berry, z: 1.2 }
+  const checked = [], plants = [blocked, gate, beside, tied, back]
+  const { s, player, play } = gatherer({ plants, behind: (eye, p) => {
+    checked.push(p)
+    return p === blocked
+  } })
+  player.surface = () => { reads++; return 7 }
+  lookAt(s, berry, 7.1)
+  assert.equal(play.target(), beside)
+  assert.deepEqual(checked, [blocked, gate, beside])
+  assert.equal(reads, 1)
+  checked.length = 0
+  open = true
+  assert.equal(play.target(), gate)
+  assert.deepEqual(checked, [blocked, gate])
+  checked.length = 0
+  s.yaw += Math.PI
+  assert.equal(play.target(), back)
+  assert.deepEqual(checked, [back])
+  assert.equal(reads, 3)
+  // All out of reach, then unripe, then below a jumper.
+  s.x = 4
+  assert.equal(play.target(), undefined)
+  s.x = 0
+  s.season = 3
+  assert.equal(play.target(), undefined)
+  s.season = 1
+  s.jump = .2
+  assert.equal(play.target(), undefined)
+  assert.equal(reads, 3)
+})
+
 test('berries are picked one at a time, eaten, and grow back', () => {
   const tasted = []
   const { s, play, heard, run } = gatherer({ plants: [berry], tasted: id => tasted.push(id) })
