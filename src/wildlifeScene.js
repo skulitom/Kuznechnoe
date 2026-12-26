@@ -89,7 +89,7 @@ export async function wildlifeScene({
     stem: sites.stemAt, edges: () => elkPlaces(sites.elkEdge), clear: houses,
   })
   const showAnimals = animalView(scene, prepare, reduced)
-  const glowworms = shiningWorms({ ground: floor, place: sites.glowwormGround })
+  const glowworms = shiningWorms({ ground: floor, place: sites.glowwormGround, reduced })
   const showGlowworms = glowwormView(scene, prepare)
   const crickets = chirpers({ ground: floor, place: sites.cricketGround })
   const showCrickets = cricketView(scene, prepare)
@@ -105,7 +105,7 @@ export async function wildlifeScene({
     if (walking && birds.nest) showNest ??= nestView(scene)
     showNest?.(walking && birds.nest)
     showAnimals(walking ? animals : null, camera, time)
-    showGlowworms(walking ? glowworms.list : [], camera, renderer)
+    showGlowworms(walking ? glowworms.list : [], camera, renderer, walking ? glowworms.flying : [])
   }
   return { wildlife: { snakes, insects, dragonflies, glowworms, crickets, birds, animals }, showWildlife }
 }

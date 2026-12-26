@@ -3,8 +3,12 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { hourOf, nightOf, silverClouds, whiteNight } from '../src/summerNight.js'
 import { layMist, mistAt, mistCells, mistiness, mistReach } from '../src/groundMist.js'
-import { glowReach, glowworms, isShining, wormIn } from '../src/glowworms.js'
-import { wormGeometry } from '../src/glowwormView.js'
+import { fireflyGlades, glowReach, glowworms, isShining, wormIn } from '../src/glowworms.js'
+import { glowwormView, wormGeometry } from '../src/glowwormView.js'
+import * as T from 'three'
+import { surveyWoods } from '../src/mushroomPlan.js'
+import { sampler } from '../src/landscape.js'
+import { readHeights } from './townData.mjs'
 import { callKinds, calls, callSites, callWatch } from '../src/farCalls.js'
 import { houseDistance, landCover } from '../src/fieldPlan.js'
 import { waterField } from '../src/swimming.js'
@@ -107,6 +111,37 @@ test('a long night walk never loses the glow-worms on the way, nor does the next
   }
   now += 86400
   step()
+})
+
+test('fireflies drift in real woodland clearings on summer nights without flying blades of grass', () => {
+  const raw = readFileSync('public/geo/trees.bin'), woods = surveyWoods(new Uint16Array(raw.buffer, raw.byteOffset, raw.length / 2))
+  const ground = sampler(readHeights()), place = () => false
+  const scene = new T.Scene(), render = glowwormView(scene, () => {})
+  for (const [x, z] of fireflyGlades) {
+    assert.ok(kind(x, z) === 1 && house(x, z) > 40 && woods.trunk(x, z, 20) > 5 && woods.trunk(x, z, 20) < 14)
+    const s = { ...night, x, z: z + 6, yaw: 0, bob: 0, mode: 'walk' }
+    const swarm = glowworms({ ground, place }), again = glowworms({ ground, place })
+    const tick = (life, seconds) => life.step(s, .05, [], 1.7e9 + seconds)
+    assert.ok(tick(swarm, 0))
+    tick(again, 0)
+    assert.deepEqual(swarm.flying, again.flying)
+    assert.ok(swarm.flying.length > 8 && !swarm.list.length)
+    render(swarm.list, {}, { getDrawingBufferSize: () => ({ y: 720 }) }, swarm.flying)
+    assert.ok(scene.children.filter(o => o.visible).every(o => o.isPoints))
+    const first = swarm.flying[0].at.slice()
+    tick(swarm, 2)
+    assert.notDeepEqual(swarm.flying[0].at, first)
+    for (const { at: [u, y, v] } of swarm.flying) {
+      assert.ok(hypot(u - x, v - z) < 5 && !water(u, v))
+      assert.ok(y > ground(u, v) + .4 && y < ground(u, v) + 2.5)
+    }
+    swarm.disturb({ kind: 'blast', x, y: ground(x, z), z, radius: 10 })
+    tick(swarm, 3)
+    assert.ok(swarm.flying.every(f => f.lit === 0))
+    assert.ok(!tick(glowworms({ ground, place, reduced: true }), 4))
+    s.weather = 'rain'
+    assert.ok(!tick(swarm, 5) && !swarm.flying.length)
+  }
 })
 
 test('glow-worms sit in the same places for everybody and in others the next night', () => {

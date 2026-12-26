@@ -14,6 +14,23 @@ export const isShining = s => whiteNight(s) && s.weather !== 'rain' && s.weather
 // Where the light sits on the model, in metres from the foot of its blade of grass.
 export const lamp = [.035, .222, 0]
 
+// Two woodland berry clearings. The flying lights are separate from the
+// steady, wingless glow-worms in the grass below.
+export const fireflyGlades = [[1484, -35], [869, 550]]
+function fireflies(glade, ground, seconds, swarm, brightness) {
+  const [x, z] = glade, clock = seconds % 240, night = nightOf(seconds)
+  for (let i = 0; i < 14; i++) {
+    const f = swarm[i] ??= { at: [] }
+    const seed = hash(i, night, 837), phase = 2 * PI * seed, t = 2 * PI * clock / 240
+    const a = phase + t * (4 + i % 5), r = 1.1 + 2.2 * seed + .48 * sin(t * 13 + i)
+    f.at[0] = x + r * cos(a) + .32 * sin(i + t * 28)
+    f.at[2] = z + .86 * r * sin(a) + .47 * sin(i + t * 17)
+    f.at[1] = ground(f.at[0], f.at[2]) + 1.35 + .67 * sin(phase + t * 15) + .22 * cos(i + t * 31)
+    const glow = .5 + .5 * sin(phase + t * (38 + i % 13))
+    f.lit = brightness * (.07 + .93 * glow ** 3)
+  }
+}
+
 // Some stretches have many of them and most have none.
 export function wormIn(i, j, night, place) {
   const a = floor(i / 6), b = floor(j / 6), f = i / 6 - a, g = j / 6 - b, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), at = (m, n) => hash(m, n, 811)
@@ -25,8 +42,10 @@ export function wormIn(i, j, night, place) {
   }
 }
 
-export function glowworms({ place, ground }) {
+export function glowworms({ place, ground, reduced = false }) {
   const known = new Map(), out = new Map(), paces = new Map()
+  const flying = []
+  let darkUntil = 0
   let list = [], here = '', time = 0
   function gather(s, night) {
     const now = `${floor(s.x / glowCell)} ${floor(s.z / glowCell)} ${night}`
@@ -67,6 +86,7 @@ export function glowworms({ place, ground }) {
   }
   return {
     disturb(event) {
+      for (const { at: [x, y, z] } of flying) if (inRange({ x, y, z }, event)) darkUntil = time + (event.kind === 'blast' ? 9 : 3)
       for (const w of list) if (inRange(w, event)) {
         const until = time + (event.kind === 'blast' ? 9 : 3) + 7 * w.seed
         out.set(w.id, max(until, out.get(w.id) ?? 0))
@@ -75,10 +95,14 @@ export function glowworms({ place, ground }) {
     step(s, dt, others = [], seconds = Date.now() / 1000) {
       if (s.mode !== 'walk' || !isShining(s)) {
         list = []
+        flying.length = 0
         here = ''
         return false
       }
       time += dt
+      const glade = !reduced && fireflyGlades.find(([x, z]) => hypot(s.x - x, s.z - z) < glowReach + 5)
+      if (glade) fireflies(glade, ground, seconds, flying, darkUntil ? max(0, min(1, (time - darkUntil) / 2)) : 1)
+      else flying.length = 0
       gather(s, nightOf(seconds))
       const people = [{ x: s.x, z: s.z, pace: paceOf(s, 'me', dt) }, ...others.map((p, i) => ({ x: p.x, z: p.z, pace: paceOf(p, p.id ?? i, dt) }))]
       const eye = ground(s.x, s.z) + eyeHeight(s), level = cos(s.pitch ?? 0), way = [-sin(s.yaw) * level, -sin(s.pitch ?? 0), -cos(s.yaw) * level]
@@ -93,16 +117,17 @@ export function glowworms({ place, ground }) {
         w.lit += max(-rate * dt, min(rate * dt, goal - w.lit))
         if (abs(w.lit) < .002) w.lit = 0
       }
-      return list.length > 0
+      return list.length > 0 || flying.length > 0
     },
     get list() { return list },
+    get flying() { return flying },
     status(s) {
       let nearest = null
       for (const w of list) {
         const d = hypot(w.x - s.x, w.z - s.z)
         if (!(nearest?.d <= d)) nearest = { d: +d.toFixed(2), lit: +w.lit.toFixed(2), x: +w.x.toFixed(2), y: +w.at[1].toFixed(2), z: +w.z.toFixed(2) }
       }
-      return { count: list.length, lit: list.filter(w => w.lit > .3).length, nearest }
+      return { count: list.length, lit: list.filter(w => w.lit > .3).length, nearest, ...(flying.length && { flying: flying.length }) }
     },
   }
 }

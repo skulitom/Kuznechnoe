@@ -94,8 +94,8 @@ export function glowwormView(scene, prepare) {
       scene.add(o)
     }
   }
-  return (list, camera, renderer) => {
-    if (!list.length) {
+  return (list, camera, renderer, flying = []) => {
+    if (!list.length && !flying.length) {
       if (bodies) bodies.visible = pools.visible = halos.visible = false
       return
     }
@@ -103,6 +103,10 @@ export function glowwormView(scene, prepare) {
     uniforms.tall.value = renderer.getDrawingBufferSize(buffer).y
     const spots = halos.geometry.attributes.position, lit = halos.geometry.attributes.lit
     let n = 0, m = 0
+    for (const f of flying) {
+      spots.setXYZ(n, ...f.at)
+      lit.setX(n++, f.lit)
+    }
     for (const w of list) {
       if (n < most) {
         spots.setXYZ(n, ...w.at)
