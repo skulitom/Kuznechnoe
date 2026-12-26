@@ -1,5 +1,6 @@
 import { Matrix4 } from 'three'
 import { courtyardSight } from './courtyardSight.js'
+import { marketWalls } from './marketWalls.js'
 import { flatSight } from './flatSight.js'
 import { inHouse, wallAcross } from './solidHouses.js'
 import { batchBox, batchReach } from './spatialBatches.js'
@@ -242,7 +243,7 @@ export function exteriorScenery(scene) {
 
 export function ridgeCulling(scene, renderer, sun, heights, houses, exterior) {
   const horizon = ridgeHorizon(heights, houses), identity = new Matrix4()
-  const shadow = sun.shadow.getFrustum(), flat = flatSight(), court = courtyardSight()
+  const shadow = sun.shadow.getFrustum(), flat = flatSight(), court = courtyardSight(), shop = marketWalls()
   let active = false, revision = 0, x, z, height, zoom, camera
   // For each batch: how it is tested against the view, how far it can be seen, and what was
   // found out for the present place of the walker.
@@ -257,7 +258,7 @@ export function ridgeCulling(scene, renderer, sun, heights, houses, exterior) {
     if (!tests[i].call(this, frustum)) return false
     if (!walking || state === revision) return true
     const box = batchBox(this), reach = reaches[i]
-    const visible = !(reach && beyond(box, reach(height, zoom))) && !court.hidden(box) && !flat.hidden(box) && !horizon.hidden(box)
+    const visible = !(reach && beyond(box, reach(height, zoom))) && !shop.hidden(box) && !court.hidden(box) && !flat.hidden(box) && !horizon.hidden(box)
     found[i] = visible ? revision : -revision
     return visible || !this.matrixWorld.equals(identity)
   }
@@ -284,16 +285,16 @@ export function ridgeCulling(scene, renderer, sun, heights, houses, exterior) {
     },
     hidden(box, mesh) {
       const reach = reaches[mesh.hillAt]
-      return !!reach && beyond(box, reach(height, zoom)) || court.hidden(box) || flat.hidden(box) || horizon.hidden(box)
+      return !!reach && beyond(box, reach(height, zoom)) || shop.hidden(box) || court.hidden(box) || flat.hidden(box) || horizon.hidden(box)
     },
   }
-  return Object.assign((eye, tall = 0, closer = 1, inside = null) => {
+  return Object.assign((eye, tall = 0, closer = 1, inside = null, market = null) => {
     active = !!eye
     camera = inside
     if (!active) return
     const zoomed = tall !== height || closer !== zoom, changed = flat.update(eye, inside)
-    const moved = court.update(eye)
-    if (!horizon.update(eye) && !zoomed && !changed && !moved) return
+    const moved = court.update(eye), pastShop = shop.update(eye, market)
+    if (!horizon.update(eye) && !zoomed && !changed && !moved && !pastShop) return
     revision++
     height = tall
     zoom = closer

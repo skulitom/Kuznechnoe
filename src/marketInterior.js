@@ -122,6 +122,7 @@ export function installMarket(scene, surface, signs, assets) {
     if (show(distance, inside || distance < 3 ** 2 || near && (state.doorOpen || state.doorSlide))) {
       gate(eye)
       staff(eye, time)
+      return staff.walls
     } else if (near && !approaching) {
       approaching = true
       inTurns(furnish.ahead(), () => new Promise(resolve => setTimeout(resolve, 0)), 4)
@@ -613,8 +614,8 @@ function* salesFloor(parent, surface, assets) {
   yield* shelves.steps()
   yield* parts.steps()
   yield* marketSight(parent.children.slice(first), parts.boxMesh, backs)
-  return (eye, time) => {
+  return Object.assign((eye, time) => {
     staff(eye, time)
     scan(time)
-  }
+  }, { walls: parts.boxMesh })
 }

@@ -858,7 +858,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showHike.update(camera.position)
     lovers.update(camera.position)
     updateTrain(camera.position, state, camera.projectionMatrix.elements[5] * Math.max(1, pixels.height / 1080))
-    updateMarket(camera.position, state, reduced ? null : time)
+    const salesFloor = updateMarket(camera.position, state, reduced ? null : time)
     updateSunShop(camera.position, state)
     updateOffice(camera.position, state)
     updateGrocer(camera.position, state)
@@ -902,7 +902,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     limitHaze(camera, mode === 'walk' && !(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) ? climate.air.value.x : 0)
     const flat = updateStairs.furnish.at
     const inside = !at && flat.visible && flat.wallBoxes && (software || alreadyDrawn(renderer, flat.wallBoxes))
-    limitRidges(mode === 'walk' ? camera.position : null, pixels.height, camera.projectionMatrix.elements[5], inside ? camera : null)
+    const shop = !at && salesFloor?.visible && salesFloor.material.visible && salesFloor.layers.test(camera.layers) &&
+      (software || alreadyDrawn(renderer, salesFloor))
+    limitRidges(mode === 'walk' ? camera.position : null, pixels.height, camera.projectionMatrix.elements[5],
+      inside ? camera : null, shop ? camera : null)
     // The mirror lacked the same.
     if (queue.news) {
       queue.news = false
