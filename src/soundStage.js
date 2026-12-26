@@ -53,7 +53,9 @@ export function soundStage(context, output) {
     }
     return sends.get(room)
   }
-  function play(buffer, { level, pan = 0, to = pan, rate = 1, delay = 0, dull = 20000, room, echo = 0 }) {
+  function play(buffer, {
+    level, pan = 0, to = pan, rate = 1, delay = 0, dull = 20000, room, echo = 0, offset = 0, duration,
+  }) {
     const source = context.createBufferSource(), gain = context.createGain()
     const start = context.currentTime + delay
     source.buffer = buffer
@@ -71,7 +73,7 @@ export function soundStage(context, output) {
     const side = (pan || to) && context.createStereoPanner?.()
     if (side) {
       side.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), start)
-      if (to !== pan) side.pan.linearRampToValueAtTime(Math.max(-1, Math.min(1, to)), start + buffer.duration / rate)
+      if (to !== pan) side.pan.linearRampToValueAtTime(Math.max(-1, Math.min(1, to)), start + (duration ?? buffer.duration) / rate)
       end = end.connect(side)
     }
     end.connect(output)
@@ -86,7 +88,8 @@ export function soundStage(context, output) {
       playing.delete(source)
       end.disconnect()
     }
-    source.start(start)
+    if (duration == null) source.start(start)
+    else source.start(start, offset, duration)
   }
   function stop() {
     for (const source of playing) source.stop(context.currentTime + 0.09)
