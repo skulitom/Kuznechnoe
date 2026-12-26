@@ -175,14 +175,26 @@ export const noise = `
     p3+=dot(p3,p3.yzx+33.33);
     return fract((p3.x+p3.y)*p3.z);
   }
+  // Between the hash values of the four corners, all worked out at once. The ground calls this over a
+  // hundred times, and the graphics driver puts a copy in for each call: every step here costs it time.
   float noise(vec2 x){
-    vec2 p=floor(x),f=fract(x);f=f*f*(3.-2.*f);
-    return mix(mix(hash(p),hash(p+vec2(1.,0.)),f.x),
-               mix(hash(p+vec2(0.,1.)),hash(p+vec2(1.)),f.x),f.y);
+    vec2 p=floor(x),f=x-p;
+    f*=f*(3.-2.*f);
+    vec4 c=fract(vec4(p,p+1.)*.1031),a=c.xzxz,b=c.yyww,d=a*(a+2.*b+66.66)+33.33*b;
+    a+=d;
+    return dot(fract((a+d+b)*a),vec4(1.-f.x,f.x,1.-f.x,f.x)*vec4(1.-f.yy,f.yy));
   }
   float fbm(vec2 p){
     return noise(p)*.52+noise(p*2.04)*.26+noise(p*4.2)*.13+noise(p*8.7)*.07+noise(p*17.4)*.04;
   }`
+// The same for the ground, which calls fbm ten times. The sum never gets anywhere near 9. The driver cannot
+// know that, or it would write all five steps out for each call.
+export const groundNoise = noise.replace(/float fbm\([^]*?\n  }/, `float fbm(vec2 p){
+    const float finer[5]=float[5](1.,2.04,4.2,8.7,17.4),part[5]=float[5](.52,.26,.13,.07,.04);
+    float sum=0.;
+    for(int i=0;i<5&&sum<9.;i++)sum+=part[i]*noise(p*finer[i]);
+    return sum;
+  }`)
 
 export const parishSoil = `
  if(rockP.x>1080. && rockP.x<1246. && rockP.z>320. && rockP.z<482.){

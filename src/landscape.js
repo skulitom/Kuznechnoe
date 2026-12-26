@@ -1,4 +1,4 @@
-import { findPlaces, sharePlaces, withPlaces } from './groundPlaces.js'
+import { findPlaces, placeWork, sharePlaces, withPlaces } from './groundPlaces.js'
 import { onRailApron } from './zelyonaya.js'
 import { onPlotFloor } from './zelyonayaPlan.js'
 import { onLakeFloor } from './zaozyornayaPlan.js'
@@ -11,7 +11,7 @@ import { waterVisibility, reuseReflection, spareView } from './waterVisibility.j
 import { snowPrints, winterSand, winterIce } from './lakeWinter.js'
 import { shoreOpening, beachClearing, shoreSurface, sandTrack } from './shoreAccess.js'
 import { pathDistance } from './ridgeClearings.js'
-import { eastSurface, parishSoil, noise } from './stoneSurface.js'
+import { eastSurface, groundNoise, parishSoil, noise } from './stoneSurface.js'
 import { looseGround } from './grit.js'
 import { pondFinder, wildPonds } from './pondPlan.js'
 import { lifeTexture, lilyPads, mireLilies, pondWater } from './pondWater.js'
@@ -114,7 +114,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
   ground.anisotropy = 8
   const litter = litterMap()
   const surface = (s) => {
-    courtWinter(s, season, assets)
+    courtWinter(s, season, assets, undefined, 'rockP.x>1143. && rockP.x<1225. && rockP.z>43. && rockP.z<123. && ')
     minerals(s, assets)
     s.vertexShader =
       'attribute float wet; attribute vec4 grove; attribute vec4 fillDepth; varying float bankWet,sandFill; varying vec4 stand; varying vec3 woodland;\n' +
@@ -142,7 +142,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
     }))
       s.uniforms[k] = { value: v }
     s.fragmentShader =
-      noise +
+      groundNoise +
       '\n' +
       snowPrints +
       'varying float bankWet,sandFill; varying vec4 stand; varying vec3 woodland; float knollRise=0.; uniform sampler2D fen,haul,geology,cover,grass,floorMap; uniform vec3 season;\n' +
@@ -767,7 +767,8 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
     const west = (i % 14) * span - 2800, north = Math.floor(i / 14) * span - 2800
     return [west, west + span, north, north + span]
   })
-  const { programs, uses } = sharePlaces(findPlaces(draft.fragmentShader), tiles)
+  const everywhere = findPlaces(draft.fragmentShader)
+  const { programs, uses } = sharePlaces(everywhere, tiles, 4, placeWork(draft.fragmentShader, everywhere))
   const grounds = programs.map((keep, i) => {
     const mat = new T.MeshLambertMaterial({ map: ground })
     mat.userData.terrain = true
