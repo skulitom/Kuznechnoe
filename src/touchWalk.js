@@ -1,23 +1,21 @@
+import { touchStick } from './touch.js'
+
 // Each thumb keeps its own pointer. A view change can end a press before
 // the browser delivers lostpointercapture, even after a new walk has begun.
 export function touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpOrStand }) {
   const stick = el('joystick'), duck = el('duck'), jump = el('jump')
   const move = [0, 0]
-  let stickId, duckId, swimId
+  let stickId, stickBounds, duckId, swimId
   let stay = false, tapped, swam = false
 
   function steer(e) {
-    const b = stick.getBoundingClientRect()
-    const x = e.clientX - b.x - b.width / 2, y = e.clientY - b.y - b.height / 2
-    const distance = Math.hypot(x, y), scale = Math.max(31, distance)
-    move[0] = x / scale
-    move[1] = y / scale
-    // Cross the rim to run. Come back a little further to walk, so a thumb
-    // resting on the rim does not keep switching between the two.
-    const rim = b.width / 2, runs = distance > rim * (keys.has('stickRun') ? .95 : 1.15)
+    const b = stickBounds, rim = b.width / 2
+    const { move: [x, y], runs } = touchStick(e.clientX - b.x - rim, e.clientY - b.y - b.height / 2, rim, keys.has('stickRun'))
+    move[0] = x
+    move[1] = y
     keys[runs ? 'add' : 'delete']('stickRun')
     stick.classList.toggle('run', runs)
-    const out = runs ? rim * .86 : 31
+    const out = rim * (runs ? .86 : .6)
     stick.firstChild.style.transform = 'translate(' + move[0] * out + 'px,' + move[1] * out + 'px)'
   }
   function centre() {
@@ -28,15 +26,16 @@ export function touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpO
     stick.firstChild.style.transform = ''
   }
   stick.onpointerdown = e => {
-    if (stickId != null) return
+    if (stickId != null || modal.open || e.button > 0) return
     stickId = e.pointerId
+    stickBounds = stick.getBoundingClientRect()
     stick.setPointerCapture(stickId)
     steer(e)
   }
   stick.onpointermove = e => {
     if (!modal.open && e.pointerId === stickId) steer(e)
   }
-  stick.onlostpointercapture = e => {
+  stick.onpointerup = stick.onpointercancel = stick.onlostpointercapture = e => {
     if (e.pointerId === stickId) centre()
   }
 

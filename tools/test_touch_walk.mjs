@@ -37,7 +37,9 @@ function controls() {
 test('only the steering thumb moves the stick, and the rim holds a run until it comes back inside', () => {
   const { stick, touch, keys, modal } = controls()
   stick.down(0)
-  stick.drag(0, 15.5, 0)
+  stick.drag(0, 6, 0)
+  assert.deepEqual(touch.move, [0, 0])
+  stick.drag(0, 19.5, 0)
   assert.deepEqual(touch.move, [.5, 0])
   stick.down(1)
   stick.drag(1, 0, -80)
