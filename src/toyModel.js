@@ -302,7 +302,7 @@ function ball() {
     const ends = rows.map(a => [radius * sin(a), radius * cos(a)])
     const half = [[-.012, .0781], [-.0113, .0786], [-.0106, .0782], [-.0103, .0784], [-.0095, .0786]]
     const lower = [...ends, ...half]
-    const profile = [...lower, [0, .079], ...lower.toReversed().map(([y, r]) => [-y, r])]
+    const profile = [...lower, [0, .079], ...lower.map(([y, r]) => [-y, r]).reverse()]
     const shell = solid(profile, (x, y) => Math.abs(y) < .0105 ? stripe : Math.abs(y) < .011 ? 0x93231b : red, 52)
     const valve = solid([[.0784, .006], [.0794, .0054], [.0797, .0046], [.0794, .0039],
       [.0792, .0022], [.0793, .0014], [.079, .0009], [.079, 0]],
