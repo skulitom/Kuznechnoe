@@ -7,7 +7,7 @@ import { blot, roadFurniture, rutPool, spread, zebraBars } from './roadFurniture
 import {
   molodyozhnaya, roadWidth, half, streetLength, spot, along, beside, asphaltFrom, puddles, kerbs, schoolMouth, gravelMouth, corner, flush, dirtMouths, pavements, railings, railPanel, zebras,
   bump, lamps, topped, poplars, thicket, willow, hedge, roses, gapPath, wicketPath, playground, apron as gravelApron, patch, mesh, slats, meshHigh,
-  bars, swing, bin, meadow, trails, rocks, meadowTrees, greenhouse, plotFence, gate, wicket, gateHigh, schoolFence, fenceHigh, driveLamp,
+  bars, swing, bin, meadow, trails, trailWidths, trailEdge, rocks, meadowTrees, greenhouse, plotFences, gate, wicket, gateHigh, schoolFence, fenceHigh, driveLamp,
   onMeadow, trodden,
 } from './molodyozhnayaPlan.js'
 
@@ -87,7 +87,7 @@ export function molodyozhnayaRoad(points, name, w, { strip, asphalt, gravel, roa
   const slab = (ring, lift, tone) => paving(asphalt, ring.map(([x, z]) => [x, z, x / 5.3, z / 5.3]), lift, new Color(tone), H)
   slab(playground, .066, 0xa29e97)
   slab(patch, .074, 0x8c8882)
-  for (const [i, trail] of trails.entries()) strip(footway, trail, i ? .7 : .9, .046, 0xa89a80, 2.4)
+  for (const [i, trail] of trails.entries()) strip(footway, trail, trailWidths[i], .046, 0xa89a80, 2.4)
   return true
 }
 
@@ -212,12 +212,22 @@ export function molodyozhnayaStreet({ H, V, frame, rod, cable, solid, apron, bou
     for (let k = 0; k < 9; k++) solid.face([at(p, .16 + .26 * k), at(q, .16 + .26 * k), at(q, .33 + .26 * k), at(p, .33 + .26 * k)], [0x4a443c, 0x534c43, 0x443f39][(i + 2 * k) % 3])
   }
 
-  // Grey boards round the first garden, and its greenhouse behind them.
-  for (let i = 1; i < plotFence.length; i++) {
-    const [a, b] = [plotFence[i - 1], plotFence[i]], n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / .8)
+  // Both ends of the gap have a square post. The rails on the garden
+  // side follow the bank and stop with the boards at the footpath.
+  for (const fence of plotFences) for (let i = 1; i < fence.length; i++) {
+    const a = fence[i - 1], b = fence[i], angle = Math.atan2(b[1] - a[1], b[0] - a[0])
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]), spans = Math.ceil(length / 2.4)
+    const { on, laid } = frame(a[0], H(...a), a[1], angle)
+    for (let k = 0; k <= spans; k++) {
+      const u = k * length / spans
+      if (k || i === 1) laid(u, .74, 0, .11, 1.78, .11, 0x605547)
+      if (k < spans) for (const h of [.34, 1.17])
+        laid(u + length / (2 * spans), h, -.04, length / spans, .09, .05, 0x736654)
+    }
+    const n = Math.round(length / .16)
     for (let k = 0; k < n; k++) {
-      const p = between(a, b, k / n), q = between(a, b, (k + .96) / n), high = 1.42 + .16 * rand()
-      solid.face([at(p, -.05), at(q, -.05), at(q, high), at(p, high - .04)], [0x8b8274, 0x7b7266, 0x968c7d, 0x70675c][Math.floor(4 * rand())])
+      const p = length * k / n, q = length * (k + .94) / n, high = 1.42 + .13 * rand()
+      solid.face([on(p, -.05, 0), on(q, -.05, 0), on(q, high, 0), on(p, high - .018, 0)], [0x8b8274, 0x7b7266, 0x968c7d, 0x70675c][Math.floor(4 * rand())])
     }
   }
   {
@@ -239,17 +249,16 @@ export function molodyozhnayaStreet({ H, V, frame, rod, cable, solid, apron, bou
   // Long grass where nobody mows: the meadow, the ditch by the kerb and the bank by the school.
   const tuft = (x, z, h) => plants.meadow.push(x, H(x, z) + .012, z, h)
   const clear = (x, z, r) => !roadLookup.blocked(x, z, null, r) && !trodden(x, z)
-  const offTrail = (x, z) => trails.every((trail) => trail.every((b, i) => {
-    if (!i) return true
-    const [p, q] = trail[i - 1], dx = b[0] - p, dz = b[1] - q, t = Math.max(0, Math.min(1, ((x - p) * dx + (z - q) * dz) / (dx * dx + dz * dz)))
-    return Math.hypot(x - p - dx * t, z - q - dz * t) > .55
-  }))
   const xs = meadow.map(([x]) => x), zs = meadow.map(([, z]) => z), [x0, z0] = [Math.min(...xs), Math.min(...zs)], [x1, z1] = [Math.max(...xs), Math.max(...zs)]
   for (let i = 0; i < 9600; i++) {
     const x = x0 + (x1 - x0) * rand(), z = z0 + (z1 - z0) * rand()
-    if (!onMeadow(x, z) || !clear(x, z, .2) || !offTrail(x, z)) continue
+    if (!onMeadow(x, z) || !clear(x, z, .2)) continue
     const wave = Math.sin(x * .23 + 1.7 * Math.sin(z * .11)) + Math.cos(z * .31 - x * .07)
-    tuft(x, z, Math.max(.2, Math.min(.78, .42 + .11 * wave + .2 * (rand() - .4))))
+    // At the fork both arms wear the grass down. The long stems and
+    // flowers start a few steps farther up the bank.
+    const edge = trailEdge(x, z)
+    tuft(x, z, Math.min(.09 + .85 * edge, Math.max(.2, Math.min(.78, .42 + .11 * wave + .2 * (rand() - .4)))))
+    if (edge < .32) continue
     if (wave > .7 && i % 7 === 0) dandelion(petals, x, H(x, z) + .16, z, i, .9 + .5 * rand())
     else if (i % 31 === 0) plants.flowers.push(x, H(x, z), z, .5 + .25 * rand())
   }

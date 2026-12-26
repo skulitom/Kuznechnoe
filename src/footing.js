@@ -1,6 +1,6 @@
 import { roadIndex } from './roads.js'
 import { toLine } from './highway.js'
-import { molodyozhnaya, asphaltFrom, along, gapPath, wicketPath, trails, pavements } from './molodyozhnayaPlan.js'
+import { molodyozhnaya, asphaltFrom, along, gapPath, wicketPath, trailEdge, pavements } from './molodyozhnayaPlan.js'
 import { along as pioneerAlong, footpath, onShortcut, schoolApproach } from './pionerskayaPlan.js'
 import { hillPaths } from './lookout.js'
 import { yardTracks } from './novYards.js'
@@ -102,8 +102,7 @@ function schoolGround(x, z, road, approach) {
   if (x > 932 && x < 1056 && z > -396 && z < -216) {
     const [s, off] = along(x, z)
     if (pavements.some(p => s >= p.from && s <= p.to && Math.abs(off - p.off) <= p.wide / 2)) return 'asphalt'
-    if (toLine(gapPath, x, z) < .55 || toLine(wicketPath, x, z) < .47 ||
-      trails.some((path, i) => toLine(path, x, z) < (i ? .35 : .45))) return 'earth'
+    if (toLine(gapPath, x, z) < .55 || toLine(wicketPath, x, z) < .47 || trailEdge(x, z) < 0) return 'earth'
   }
   if (onShortcut(x, z)) return 'earth'
   if (approach && x > 1047 && x < 1177 && z > -396 && z < -338) {

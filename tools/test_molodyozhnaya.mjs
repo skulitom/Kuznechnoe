@@ -131,6 +131,7 @@ test('the street, both pavements, the sports ground, the meadow and the wicket c
     at([3, 0], [44, 0], [54, 4.05], [91, 4.05], [97, 4.2], [104, 4.05], [134, 4.05], [143, 4.05], [176, 4.05], [179, 0], [181, -4.3], [186, -4.3], [226, -4.3]),
     [...at([88, 0]), ...gapPath, [984, -284], [990.6, -293], [992.4, -298], ...at([137, -4], [137, 0])],
     [...at([137, 0]), [1002.6, -305.8], ...trails[0].slice(1)],
+    trails[1], trails[1].toReversed(),
     [...at([178, 0], [178, -5.6]), [1019.4, -346.4], wayIn, [1014, -349], [1003, -352], [998, -360]],
   ]) {
     const [x, z] = way[0], s = { mode: 'walk', season: 0, x, z, yaw: 0, pitch: 0 }, p = walker(town, s, true, H)

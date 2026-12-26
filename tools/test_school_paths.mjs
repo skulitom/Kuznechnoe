@@ -5,7 +5,7 @@ import { sampler } from '../src/paving.js'
 import { toLine } from '../src/highway.js'
 import { mix } from '../src/lineGeometry.js'
 import { molodyozhnayaRoad } from '../src/molodyozhnayaStreet.js'
-import { along, gapPath, kerbs, molodyozhnaya, roadWidth, route, spot, trodden, wicket, wicketPath, zebras } from '../src/molodyozhnayaPlan.js'
+import { along, gapPath, kerbs, molodyozhnaya, onStreet, plotFences, roadWidth, rocks, route, spot, trails, trodden, wicket, wicketPath, zebras } from '../src/molodyozhnayaPlan.js'
 import { along as alongPioneer, footpath } from '../src/pionerskayaPlan.js'
 
 const H = sampler(new Int16Array(readFileSync(new URL('../public/geo/height.bin', import.meta.url)).buffer))
@@ -54,4 +54,17 @@ test('the two footworn approaches are clear of grass and the school path fits th
     }
   }
   assert.ok(!trodden(...spot(92, -6)))
+})
+
+test('the garden fork skirts the granite and passes between the ends of the board fence', () => {
+  const path = trails[1], posts = [plotFences[0].at(-1), plotFences[1][0]]
+  const [, , width] = strips.find(([kind, line]) => kind === 'path' && line === path)
+  assert.ok(toLine(trails[0], ...path[0]) < .01)
+  assert.ok(toLine(path, ...mix(...posts, .5)) < .01)
+  for (const p of posts) assert.ok(toLine(path, ...p) > width / 2 + .15)
+  for (const [x, z, w] of rocks) assert.ok(toLine(path, x, z) > (w + width) / 2, [x, z])
+  for (const trail of trails) for (let i = 1; i < trail.length; i++) for (let k = 0; k <= 16; k++) {
+    const p = mix(trail[i - 1], trail[i], k / 16)
+    assert.ok(trodden(...p) && onStreet(...p), p)
+  }
 })

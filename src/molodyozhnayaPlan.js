@@ -6,6 +6,7 @@
 // the depth of the hedges and the bars on the sports ground are estimates.
 import { covers, patch as bounded } from './patches.js'
 import { toLine } from './highway.js'
+import { mix } from './lineGeometry.js'
 import { run, streetLine, turnIn, turnOut } from './streetLine.js'
 
 export const molodyozhnaya = 'Молодёжная улица'
@@ -134,10 +135,23 @@ export const bars = [979.6, -293.6, 1.19], swing = [975.4, -284.4, 1.19], bin = 
 export const meadow = [
   [1012.4, -341.6], [1002, -344.4], [978, -351.8], [947, -362], [940.5, -344], [940.5, -316], [945, -308], [976, -303.4], [992, -305], [1001, -308.6], [1009, -311.6], [1013, -322],
 ]
+// The far end of the smaller tread is inside the first plot. Estimate
+// a break in the boards two bays from the corner, beyond the granite.
+const top = [943.6, -291.8], cornerPost = [940.2, -300.4]
+const opening = [mix(top, cornerPost, 8 / 12), mix(top, cornerPost, 10 / 12)]
+export const plotFences = [[top, opening[0]], [opening[1], cornerPost, [928.8, -304]]]
 export const trails = [
   [[1002.6, -305.8], [992, -306.4], [980, -305], [968, -304.6], [955.4, -305.8], [947.4, -308.6], [940.6, -313.8], [935.8, -321.4], [934.2, -331.6]],
-  [[955.4, -305.8], [948.6, -303.4], [939, -299.6], [932.6, -300.8]],
+  [[955.4, -305.8], [953.5, -304.9], [952.5, -303.6], [951.1, -302.2], [950.2, -300.9], [949, -300.3],
+    [946.5, -300.1], [943.9, -299.4], [942.4, -298.8], mix(...opening, .5), [939.4, -298.3], [935, -300.4], [932.6, -300.8]],
 ]
+export const trailWidths = [.9, .7]
+// Signed distance to the edge of the nearest worn strip, including
+// the part beyond the meadow where the short arm enters the garden.
+export function trailEdge(x, z) {
+  if (x < 930 || x > 1005 || z < -334 || z > -296) return Infinity
+  return Math.min(toLine(trails[0], x, z) - trailWidths[0] / 2, toLine(trails[1], x, z) - trailWidths[1] / 2)
+}
 // Flat grey granite beside the trail: [x, z, width, height, turn, tint].
 export const rocks = [
   [945.6, -303.6, 4.2, 1.1, .5, 0xa39d94], [941.8, -301.8, 3.1, .9, 1.4, 0x989289], [949, -302.1, 2.2, .7, 2.4, 0xada69b], [938.4, -304.6, 2.6, .8, .2, 0x9b958c],
@@ -149,7 +163,6 @@ export const meadowTrees = [
 ]
 // A greenhouse and a plank fence in the first garden: [x, z, turn].
 export const greenhouse = [934.4, -293, .37]
-export const plotFence = [[943.6, -291.8], [940.2, -300.4], [928.8, -304]]
 
 // Green gates across the school drive, shut in 2019, with a wicket that stands open.
 export const gate = [[1015.7, -342.8], [1017, -346.6]]
@@ -173,7 +186,7 @@ export const driveLamp = [1000.8, -352.6, 2.8]
 const inside = covers, area = ring => bounded([0, ring])
 const mead = area(meadow), sports = area(playground)
 export const onMeadow = (x, z) => x > 940 && x < 1013 && z > -362 && z < -303 && inside(mead, x, z)
-const near = (x, z) => x > 936 && x < 1056 && z > -396 && z < -172
+const near = (x, z) => x > 930 && x < 1056 && z > -396 && z < -172
 const court = area([[991.6, -264.8], [1001.8, -293], [976, -303.4], [964, -275.2]])
 const yard = area([[1017, -348.5], [1022, -368], [1024.6, -384.4], [986, -397.2], [981, -372], [984.6, -354.4], [1002, -349.4]])
 const forecourt = area([...schoolMouth[0], ...[...schoolMouth[1]].reverse()].map(([s, off]) => spot(s, off).slice(0, 2)))
@@ -183,7 +196,7 @@ const paved = area([[1011.4, -307.6], [1009.2, -295.4], [1004, -293.6], [994.4, 
 export function onStreet(x, z) {
   if (!near(x, z)) return false
   const [s, off] = along(x, z)
-  return (s > 46 && s < 231 && off > -15 && off < 8.6) || onMeadow(x, z) || inside(court, x, z) || inside(yard, x, z) || inside(paved, x, z)
+  return (s > 46 && s < 231 && off > -15 && off < 8.6) || onMeadow(x, z) || inside(court, x, z) || inside(yard, x, z) || inside(paved, x, z) || trailEdge(x, z) < .65
 }
 // The hedge has grown out to the kerb, closer than bushes may stand to other roads.
 export function inHedge(x, z) {
@@ -195,6 +208,7 @@ export function inHedge(x, z) {
 export function trodden(x, z) {
   if (!near(x, z)) return false
   if (inside(paved, x, z) || inside(sports, x, z) || inside(forecourt, x, z)) return true
+  if (trailEdge(x, z) < .04) return true
   if (x > 988 && x < 996 && z > -272 && z < -263 && toLine(gapPath, x, z) < .61) return true
   if (x > 1008 && x < 1023 && z > -351 && z < -344 && toLine(wicketPath, x, z) < .57) return true
   const [s, off] = along(x, z)
@@ -218,7 +232,7 @@ export function streetObstacles() {
     const c = Math.cos(turn), t = Math.sin(turn), u = w * .4, v = w * .3
     list.push({ ring: [[-u, -v], [u, -v], [u, v], [-u, v]].map(([a, b]) => [x + a * c - b * t, z + a * t + b * c]), height: h * .62 })
   }
-  for (const path of [...mesh, slats, ...schoolFence, plotFence]) for (let i = 1; i < path.length; i++) wall(path[i - 1], path[i], undefined)
+  for (const path of [...mesh, slats, ...schoolFence, ...plotFences]) for (let i = 1; i < path.length; i++) wall(path[i - 1], path[i], undefined)
   wall(...gate, undefined)
   list.push({ ring: square(bin[0], bin[1], .4), height: .7 })
   for (const [x, z, a, half] of [[...bars, 1.9], [...swing, 1.6]]) for (const side of [-1, 1])
