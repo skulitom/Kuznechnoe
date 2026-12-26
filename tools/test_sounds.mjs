@@ -274,6 +274,23 @@ test('nearby wet steps and strokes follow each friend without repeating surface 
   assert.deepEqual(listen(b), [])
 })
 
+test('wading alternates feet at walking intervals even with less frequent poses', () => {
+  for (const interval of [.1, .5]) {
+    const watch = waterWatch(), heard = []
+    const move = x => watch({ x, z: 0, wading: true, immersion: .4 })
+    for (let i = 0; i * interval <= 16; i++) heard.push(...move(i * interval))
+    assert.equal(heard.length, 10)
+    for (const [i, event] of heard.entries()) {
+      assert.equal(event.kind, 'wade')
+      assert.ok(Math.abs(event.pan) > 0 && Math.abs(event.pan) < .2)
+      if (i) assert.equal(event.pan, -heard[i - 1].pan)
+    }
+    assert.deepEqual(move(16), [])
+    assert.deepEqual(move(100), [])
+    assert.deepEqual(move(100.8), [heard[0]])
+  }
+})
+
 test('water answers wading, strokes and a jump, and stays quiet otherwise', () => {
   const lakes = [[0, [[-40, -40], [40, -40], [40, 40], [-40, 40]], []]]
   const swim = (s, seconds, drive) => {

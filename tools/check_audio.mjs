@@ -213,11 +213,13 @@ for (const [file, rows, select] of [['cats', catRows, catTake], ['fireworks', fi
   let end = 0, checked = 0
   for (const [kind, [first, spacing, count]] of Object.entries(rows)) {
     assert.equal(Math.round(first * rate), end, kind)
+    const takes = []
     for (let i = 0; i < count; i++) {
       const { offset, duration, loop } = select(kind, i)
       const start = Math.round(rate * offset), stop = Math.round(rate * (offset + duration))
       end = Math.round((first + (i + 1) * spacing) * rate)
       const clip = samples.subarray(start, stop)
+      if (file === 'water') takes.push(clip)
       assert.ok(start >= end - Math.round(spacing * rate) && stop < end, kind)
       assert.ok(clip.some(v => Math.abs(v) > .05) && clip.every(v => Math.abs(v) < .98), kind)
       if (kind === 'boot') assert.ok(clip.every(v => Math.abs(v) <= snowPeak), 'ice exceeds snow allowance')
@@ -228,6 +230,7 @@ for (const [file, rows, select] of [['cats', catRows, catTake], ['fireworks', fi
       }
       checked++
     }
+    if (file === 'water') checkBalance(kind, takes)
   }
   assert.equal(end, samples.length)
   console.log(checked, file, 'clips checked')

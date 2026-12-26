@@ -10,19 +10,15 @@ export const waterTakes = 4
 // swimming stroke, so nothing sounds while standing still or after a jump
 // across the map.
 export function waterWatch() {
-  let last, travelled = 0
+  let last, travelled = 0, steps = 0
   return state => {
     const { x, z, swimming = false, wading = false, jump = 0 } = state
     const wet = swimming || wading, before = last
     const down = wet && under({ crouch: state.crouch, depth: state.immersion }) > 0.5
     last = { x, z, swimming, wading, wet, down, jump, frozen: state.season === 3 }
-    if (!before || last.frozen || before.frozen) {
-      travelled = 0
-      return []
-    }
-    const moved = Math.hypot(x - before.x, z - before.z)
-    if (moved > 3) {
-      travelled = 0
+    const moved = before && Math.hypot(x - before.x, z - before.z)
+    if (!before || last.frozen || before.frozen || moved > 3) {
+      travelled = steps = 0
       return []
     }
     const events = []
@@ -30,22 +26,27 @@ export function waterWatch() {
     // A jump lands in the water once, when the feet stop falling.
     if (wet && before.jump > 0.02 && jump <= 0.02) {
       events.push({ kind: 'splash', level: swimming ? 1 : 0.62 })
-      travelled = 0
     } else if (down !== before.down && wet && before.wet) events.push({ kind: down ? 'dip' : 'drain', level: 0.8 })
     else if (swimming && before.wading && moved > 0) {
       events.push({ kind: 'stroke', level: 0.8 })
-      travelled = 0
-      return events
     } else if (before.wet && !wet) {
       events.push({ kind: 'drain', level: 0.7 })
-      travelled = 0
     }
-    if (!wet || jump > 0.02 || !moved || events.length) return events
+    if (!wet || jump > 0.02 || events.length) {
+      travelled = steps = 0
+      return events
+    }
+    if (swimming !== before.swimming) travelled = steps = 0
+    if (!moved) return events
     travelled += moved
-    const stride = swimming ? 1.35 : 0.72
-    if (travelled >= stride) {
-      travelled %= stride
-      events.push({ kind: swimming || down ? 'stroke' : 'wade', level: down ? 0.45 : swimming ? 0.8 : 0.5 + 0.5 * depth })
+    // Catch the first foot entering the shallows, then leave a full pace
+    // between splashes so the two tails don't mask the next foot.
+    const stride = swimming ? 1.35 : 1.6
+    const next = !swimming && !steps ? 0.72 : stride
+    if (travelled >= next) {
+      travelled = (travelled - next) % stride
+      const pan = steps++ % 2 ? 0.12 : -0.12
+      events.push({ kind: swimming || down ? 'stroke' : 'wade', pan, level: down ? 0.45 : swimming ? 0.8 : 0.5 + 0.5 * depth })
     }
     return events
   }

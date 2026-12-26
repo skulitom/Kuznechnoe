@@ -1283,8 +1283,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         { level: level * handGain(kind), rate: .96 + .08 * Math.random(),
           ...(hollow && { room: 'hall', echo: .18 }) })
     }
-    for (const { kind, level } of waters(state))
-      playWater(kind, level, kind === 'splash' ? 0 : .3 * (Math.random() - .5))
+    for (const { kind, level, pan = 0 } of waters(state)) playWater(kind, level, pan)
     if (television && !powered(state)) {
       television.stop()
       television = null
