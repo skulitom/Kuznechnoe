@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { atmosphere, outdoorMaterials } from '../src/atmosphere.js'
+import { maxRings, standingPools } from '../src/standingPools.js'
+import { itemReactions } from '../src/disturbance.js'
 import { standingWater } from '../src/hike.js'
 import { molodyozhnayaRoad } from '../src/molodyozhnayaStreet.js'
 import { molodyozhnaya, route, roadWidth, puddles as ruts, spot } from '../src/molodyozhnayaPlan.js'
@@ -42,4 +44,38 @@ test('the water follows terrain folds between vertices and the weather reaches i
     assert.equal(shader.uniforms.air, climate.air)
     assert.ok(shader.fragmentShader.includes('uniform vec4 air'))
   }
+})
+
+test('a wet foot or a thrown object sends travelling rings across the same draped hollow', () => {
+  const season = { value: { z: 0 } }, sky = { season, overcast: {} }
+  const pools = standingPools(season)
+  const { material } = standingWater(H, sky, kit.pools.slice(0, 6))
+  const market = standingWater(H, sky, kit.pools.slice(6))
+  assert.equal(pools.sites.length, kit.pools.length)
+  assert.equal(material.uniforms.rings, market.material.uniforms.rings)
+  const { ringCount, rings } = material.uniforms
+  for (const [i, p] of pools.sites.entries()) {
+    assert.ok(Math.abs(Math.hypot(p.dx, p.dz) - 1) < 1e-6)
+    const [x, z] = kit.pools[i].spot(.65 * p.long, 0)
+    assert.ok(pools.ripple({ x, z, y: H(x, z) }))
+    assert.ok(!pools.ripple({ x: p.x + 2 * p.wide * p.dz, z: p.z - 2 * p.wide * p.dx }))
+    assert.ok(!pools.ripple({ x, z, y: H(x, z) + 3 }))
+    assert.ok(ringCount.value <= maxRings)
+  }
+  pools.step(.6, true)
+  const { x, y, z } = pools.sites[0]
+  // Even a soft landing too quiet to disturb wildlife ripples the water.
+  itemReactions({ puddles: pools }).landing({ k: 'ball' }, { x, y, z }, .1)
+  assert.equal(ringCount.value, maxRings)
+  pools.step(.5, true)
+  assert.equal(ringCount.value, 1)
+  assert.deepEqual(rings.value[0].toArray().slice(0, 3), [x, z, .5])
+  assert.ok(pools.step(.5, true))
+  assert.equal(ringCount.value, 0)
+  assert.ok(!pools.step(.2, true))
+  pools.ripple({ x, y, z })
+  pools.step(.1, false)
+  assert.equal(ringCount.value, 0)
+  season.value.z = 1
+  assert.ok(!pools.ripple({ x, y, z }))
 })

@@ -2801,7 +2801,7 @@ function syncAim(cat) {
   if (ring) aim.style.setProperty('--ring', Math.max(4, spray.spread(hit) * innerHeight / 2 / Math.tan(s.fov * Math.PI / 360)).toFixed(1) + 'px')
 }
 
-function navigate() {
+function navigate(groundStep) {
   const gestures = viewGestures((finger, e) => {
     if (touchLook(finger, e, s, tuning, innerWidth, innerHeight)) dirty = true
   })
@@ -3462,7 +3462,7 @@ function navigate() {
   window.addEventListener('pointermove', e => { if (padded && (nudged += Math.abs(e.movementX) + Math.abs(e.movementY)) > 80) playWith(false) }, true)
   const walk = walkFrame({
     s, reduced, surfaces: world?.surfaces, player, friends, ambience, bag, teacher, outing, dialLevel: () => dial?.level(),
-    heavy, snowmen, belaying, sledding, helping, climbing,
+    heavy, snowmen, belaying, sledding, helping, climbing, groundStep,
     stepped() {
       touch.stepped()
       if (syncJump.shown !== thumbs()) syncJump()
@@ -3830,6 +3830,9 @@ async function start() {
     } })
   // Friends have moved while the map is open: they are drawn again, and later its labels.
   let stirred = false, crowded = false
+  function groundStep(at, pace, landing) {
+    if (!reduced) world?.puddles.ripple(at, landing ? 1.4 : .55 + .08 * pace)
+  }
   friends = together({
     sketch,
     doing: () => doingNow({ hidden: document.hidden, mode: s.mode, dialog: modal.open && (['railMap', 'computer', 'phone'].find(kind => modal.classList.contains(kind)) ?? 'page'),
@@ -3838,7 +3841,10 @@ async function start() {
     onThrow: snow.receive,
     onPaint: (strokes, link) => spray?.receive(strokes, link),
     nextPaint: (link, own) => spray?.next(link, own),
-    onSound: (cue, friend) => ambience.nearby(cue, friend, player.surface(s.x, s.z) + s.jump, player.onRoof),
+    onSound(cue, friend) {
+      if (cue.surface && !friend.roof) groundStep(friend, cue.pace, cue.landing)
+      ambience.nearby(cue, friend, player.surface(s.x, s.z) + s.jump, player.onRoof)
+    },
     onSign(what, friend, mine) {
       if (what === 'whistle') return whistle(friend)
       if (what === 'tear') {
@@ -3959,7 +3965,9 @@ async function start() {
   if (early && !keepMap && world) views.enter('aerial')
   header(keepMap)
   drawPins = pins()
-  const input = navigate()
+  const input = navigate((pace, landing) => {
+    groundStep({ x: s.x, y: player.surface(s.x, s.z), z: s.z, yaw: s.yaw }, pace, landing)
+  })
   dock()
   sync()
   const place = world && lastPlace()

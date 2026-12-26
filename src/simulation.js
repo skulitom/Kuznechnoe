@@ -80,6 +80,7 @@ export function simulation(game, page) {
     if (emptyHand(s)) page.putInHand(null)
 
     if (game.quarry.step(dt, schedule && !page.covered) && !game.reduced) dirty = true
+    if (world?.puddles?.step(dt, s.mode === 'walk' && !game.reduced)) dirty = true
     const cats = world?.cats?.roaming
     if (game.snow.step(dt, friends.others, cats) && s.mode === 'walk') dirty = true
     if (game.treads.step(dt, friends.others, cats) && s.mode === 'walk') dirty = true

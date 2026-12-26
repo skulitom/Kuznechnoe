@@ -101,3 +101,20 @@ test('landings sound without counting a pace, and progress uses the new position
     'moved', 'lesson', 'train', 'climb', 'controls', 'swim', ['outing', dt],
   ])
 })
+
+test('only boots on the ground stir the mud below, even with footsteps muted', () => {
+  const contacts = []
+  const player = {
+    onRoof: false, stand: () => 'earth',
+    step(time, x, z, fast, footfall) {
+      footfall(4, false)
+      footfall(2, true)
+      this.onRoof = true
+      footfall(6, false)
+    },
+  }
+  frame({ x: 2, z: 3 }, {
+    player, bag: { earned: new Set(), step() {} }, ambience: { footfall() {} }, groundStep(...args) { contacts.push(args) },
+  })(dt, 1, 0, false, false)
+  assert.deepEqual(contacts, [[4, false, 'earth'], [2, true, 'earth']])
+})

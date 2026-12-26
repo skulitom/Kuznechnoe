@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { barkFinish, ferns, woodland } from './undergrowth.js'
 import { pathLift } from './footpaths.js'
+import { maxRings, standingPools } from './standingPools.js'
 import { drape } from './paving.js'
 import { Numbers } from './numbers.js'
 import {
@@ -168,7 +169,9 @@ export function standingWater(H, { overcast, season }, pools, { lift = .061, ope
   // Keep the two axes in the UVs, so the waterline stays round after clipping.
   const batch = { vertices: new Numbers(), uv: new Numbers(), colours: [], index: [] }
   const white = new T.Color(0xffffff)
+  const water = standingPools(season)
   for (const { long, wide, spot, lift: height = lift } of pools) {
+    water.add(H, spot, long, wide, height)
     const at = (u, v) => [...spot(long * u, wide * v).slice(0, 2), u, v]
     const n = Math.ceil(1.6 * long)
     for (let i = -n; i < n; i++) {
@@ -182,7 +185,7 @@ export function standingWater(H, { overcast, season }, pools, { lift = .061, ope
   shape.setIndex(batch.index)
   return new T.Mesh(shape, new T.ShaderMaterial({
     transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
-    uniforms: { overcast, season, open: { value: open } },
+    uniforms: { overcast, season, open: { value: open }, rings: water.rings, ringCount: water.ringCount },
     vertexShader: `
       varying vec2 poolUV;
       varying vec3 p;
@@ -193,6 +196,8 @@ export function standingWater(H, { overcast, season }, pools, { lift = .061, ope
       }`,
     fragmentShader: `
       uniform float overcast, open;
+      uniform vec4 rings[${maxRings}];
+      uniform int ringCount;
       uniform vec3 season;
       varying vec2 poolUV;
       varying vec3 p;
@@ -205,13 +210,28 @@ export function standingWater(H, { overcast, season }, pools, { lift = .061, ope
         r += .08 - .19*air.z;
         if (r >= 1.27) discard;
         float water = 1. - smoothstep(.79, .89, r), mud = 1. - smoothstep(.86, 1.27, r);
-        vec3 away = normalize(p - cameraPosition), up = reflect(away, vec3(0.,1.,0.));
+        // Two small travelling crests catch the sky and turn the
+        // reflection. Distances are in metres, even in a narrow rut.
+        vec2 tilt = vec2(0.);
+        float glint = 0.;
+        for (int i = 0; i < ${maxRings}; i++) {
+          if (i >= ringCount) break;
+          vec2 delta = p.xz - rings[i].xy;
+          float d = length(delta), t = rings[i].z;
+          if (d > 1.3) continue;
+          float wave = d - 1.15*t;
+          float pulse = (1. - smoothstep(.035, .14, abs(wave))) * (1. - t) * rings[i].w;
+          tilt += .28 * pulse * sin(62.*wave) * delta / max(d, .01);
+          glint += pulse * cos(62.*wave);
+        }
+        vec3 away = normalize(p - cameraPosition), up = reflect(away, normalize(vec3(tilt.x,1.,tilt.y)));
         vec2 sky = up.xz / max(.12, up.y);
         float gap = smoothstep(.1, 1.1, sin(4.1*sky.x + 1.7*sin(2.3*sky.y)) + sin(3.3*sky.y - 1.9*sky.x) + .4*sin(11.*sky.x + 7.*sky.y));
         gap = mix(gap, .8 + .2*gap, open);
         vec3 crowns = mix(vec3(.028,.041,.02), mix(vec3(.42,.52,.63), vec3(.5,.53,.55), overcast), gap);
         float shine = .06 + .94*pow(1. - clamp(up.y, 0., 1.), 2.6);
         vec3 pool = mix(vec3(.066,.046,.028), crowns, shine);
+        pool += vec3(.24,.27,.29) * max(-.06, glint);
         vec3 c = mix(vec3(.062,.043,.029), pool, water);
         gl_FragColor = vec4(c * mix(1., .8, overcast), mix(.62*mud, .93, water));
         #include <colorspace_fragment>

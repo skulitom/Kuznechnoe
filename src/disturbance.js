@@ -41,6 +41,7 @@ export function itemReactions(world, self = () => 0) {
     snow: at => alert('impact', at, 2, at.by),
     squirt: at => alert('impact', at, 1.2, at.by),
     landing({ k, g, by }, at, hard) {
+      world?.puddles?.ripple(at, .45 + .65 * hard)
       if (g) alert('blast', at, 9, by)
       else if (k === 'samolyotik' || k === 'tetrad' || food(k)?.kind === 'wrapper') alert('paper', at, 1.8, by)
       // Hens peck at bread thrown into the yard and dogs go after meat.

@@ -13,7 +13,7 @@ import { aboard } from './stationPlan.js'
 
 export function walkFrame({
   s, reduced, surfaces, player, friends, ambience, bag, teacher, outing, dialLevel,
-  heavy, snowmen, belaying, sledding, helping, climbing, stepped,
+  heavy, snowmen, belaying, sledding, helping, climbing, stepped, groundStep,
 }) {
   // Even while standing still, every door needs its turn before the walker tests the gaps.
   function surroundings(dt, moving) {
@@ -34,7 +34,9 @@ export function walkFrame({
 
   function footfall(pace, landing) {
     if (!landing) bag.step()
-    ambience.footfall(pace, landing, player.stand(), friends.sound, player.onRoof)
+    const stand = player.stand()
+    if (!player.onRoof) groundStep?.(pace, landing, stand)
+    ambience.footfall(pace, landing, stand, friends.sound, player.onRoof)
   }
 
   return (dt, x, z, fast, duck) => {
