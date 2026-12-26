@@ -117,6 +117,7 @@ import { fieldPlan, houseDistance, landCover, planted } from './fieldPlan.js'
 import { greenness } from './greenness.js'
 import { edgePlants } from './edgePlants.js'
 import { nettleBeds, plantainSpots } from './weedPlan.js'
+import { grassTrail } from './grassTrail.js'
 import { fieldView } from './fieldView.js'
 import { woodFloor, trunkRadius } from './woodFloorPlan.js'
 import { woodFloorView } from './woodFloorModel.js'
@@ -866,7 +867,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     if (mode === 'walk') showWoodFloor.draw(reduced ? 0 : time)
     showWildlife(mode === 'walk' && !at, state.season, time)
     grassVisibility(camera)
-    field.draw(camera, mode === 'walk' ? [state, ...others] : [])
+    field.draw(camera, mode === 'walk' ? [!player?.onRoof && !player?.climbing && state, ...others] : [])
     sedge(camera)
     reedTops(camera)
     dryGrass(camera)
@@ -1051,6 +1052,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   return {
     cats,
     puddles,
+    grass: grassTrail(scene),
     picker,
     ...wildlife,
     tv,

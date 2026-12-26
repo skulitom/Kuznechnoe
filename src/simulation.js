@@ -81,6 +81,7 @@ export function simulation(game, page) {
 
     if (game.quarry.step(dt, schedule && !page.covered) && !game.reduced) dirty = true
     if (world?.puddles?.step(dt, s.mode === 'walk' && !game.reduced)) dirty = true
+    if (world?.grass?.step(dt, s, game.player, friends.others, game.reduced)) dirty = true
     const cats = world?.cats?.roaming
     if (game.snow.step(dt, friends.others, cats) && s.mode === 'walk') dirty = true
     if (game.treads.step(dt, friends.others, cats) && s.mode === 'walk') dirty = true

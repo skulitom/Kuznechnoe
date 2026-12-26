@@ -1,0 +1,92 @@
+import { Vector3 } from 'three'
+
+export const mostWalkers = 6
+const steps = 12
+const byScene = new WeakMap()
+const grounded = p => p && !p.jump && !p.jumping && !p.roof && !p.swimming && !p.climbing &&
+  !p.seat && p.seatYaw == null && !p.onShoulders && p.busy !== 'away'
+
+// All the grasses in the scene share a few temporary bends. Leave the
+// planted roots alone so nothing gets baked into a plot as it is loaded.
+export function grassTrail(scene) {
+  if (byScene.has(scene)) return byScene.get(scene)
+  const row = count => ({ value: Array.from({ length: count }, () => new Vector3()) })
+  const walkers = row(mostWalkers), bends = row(steps)
+  const previous = new WeakMap()
+  let count = 0, elapsed = 0
+
+  function draw(people) {
+    let n = 0
+    for (const p of people) {
+      if (grounded(p)) walkers.value[n++].set(p.x, p.z, 1)
+      if (n === mostWalkers) break
+    }
+    if (n < mostWalkers) walkers.value[n].z = 0
+  }
+
+  function follow(p, near) {
+    if (!near || !grounded(p)) return previous.delete(p)
+    const last = previous.get(p)
+    if (!last) return previous.set(p, { x: p.x, z: p.z })
+    const gap = Math.hypot(p.x - last.x, p.z - last.z)
+    if (gap < .44) return
+    // Start fresh after a warp, never trace a line between distant places.
+    if (gap < 1.8) {
+      if (count === steps) bends.value.push(bends.value.shift())
+      else count++
+      bends.value[count - 1].set(last.x, last.z, 1)
+    }
+    last.x = p.x
+    last.z = p.z
+  }
+
+  function step(dt, s, player, others, reduced) {
+    const active = !reduced && s.mode === 'walk' && s.season !== 3
+    const changed = count > 0
+    for (let i = 0; i < count; i++) bends.value[i].z -= dt / 1.35
+    while (count && (!active || bends.value[0].z <= 0)) {
+      const done = bends.value.shift()
+      done.z = 0
+      bends.value.push(done)
+      count--
+    }
+    follow(s, active && !player.onRoof && !player.climbing)
+    for (const p of others) follow(p, active && Math.hypot(p.x - s.x, p.z - s.z) < 16)
+    // A short repaint after stopping lets the last stems spring back.
+    elapsed += dt
+    if (!changed || count && elapsed < 1 / 24) return false
+    elapsed = 0
+    return true
+  }
+
+  const trail = { step, draw, uniforms: { walkers, bends } }
+  byScene.set(scene, trail)
+  return trail
+}
+
+// A clump under two feet still has only one stem length. Average the
+// direction and take the strongest pressure to avoid stretching the tips.
+export const partGLSL = `
+  uniform vec3 walkers[${mostWalkers}], bends[${steps}];
+  void pressStem(vec2 foot, vec3 at, inout vec2 push, inout float down){
+    vec2 d=foot-at.xy;
+    float r2=dot(d,d);
+    if(r2>=.78*.78)return;
+    float weight=(1.-smoothstep(.1,.78,sqrt(r2)))*smoothstep(0.,1.,at.z);
+    push+=d*inversesqrt(max(.0001,r2))*weight;
+    down=max(down,weight);
+  }
+  vec3 parted(vec2 foot,float high,float range){
+    if(range>=18.)return vec3(0.,0.,1.);
+    vec2 push=vec2(0.); float down=0.;
+    for(int i=0;i<${mostWalkers};i++){
+      if(walkers[i].z==0.)break;
+      pressStem(foot,walkers[i],push,down);
+    }
+    for(int i=0;i<${steps};i++){
+      if(bends[i].z==0.)break;
+      pressStem(foot,bends[i],push,down);
+    }
+    down*=1.-smoothstep(15.,18.,range);
+    return vec3(push*(.57*high*down/max(.7,length(push))),1.-.62*down);
+  }`

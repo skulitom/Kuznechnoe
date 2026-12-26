@@ -1,11 +1,12 @@
 import * as T from 'three'
+import { grassTrail, partGLSL } from './grassTrail.js'
 import { breezeGLSL } from './treeDetail.js'
 import { outsideView, viewSlope } from './spatialBatches.js'
 import { spareView } from './waterVisibility.js'
 import { blooming, flowers, plotGap, plotKey, plotOf, side, tuftsPerPlot, turnOf } from './fieldPlan.js'
 
 const { PI, ceil, cos, floor, hypot, max, min, sin, sqrt } = Math
-export const mostWalkers = 6
+export { mostWalkers } from './grassTrail.js'
 
 // How many of the tufts are left at a distance, from 1 at the feet. Those
 // that remain grow wider, so the meadow looks as thick as before.
@@ -20,24 +21,6 @@ const leftGLSL = `
     float keep=left(range/limit);
     return clamp((keep-rank)/(.2*keep),0.,1.)*(1.-smoothstep(.72*limit,limit,range));
   }`
-// Stems give way to whoever walks through them. Most are out of reach
-// of every walker, and a solo walk only needs one distance check.
-const partGLSL = `
-  uniform vec3 walkers[${mostWalkers}];
-  vec3 parted(vec2 foot,float high){
-    vec2 push=vec2(0.); float down=0.;
-    for(int i=0;i<${mostWalkers};i++){
-      if(walkers[i].z==0.)break;
-      vec2 d=foot-walkers[i].xy;
-      float r2=dot(d,d);
-      if(r2>=.78*.78)continue;
-      float near=1.-smoothstep(.1,.78,sqrt(r2));
-      push+=normalize(d+vec2(.001,.0007))*near;
-      down=max(down,near);
-    }
-    return vec3(push*.42*high,1.-.62*down);
-  }`
-
 // A tuft of bent blades, and two stalks with ears that stand above them. On dry ground the ears are
 // loose panicles: slivers round the stalk, which have no width where it is damp.
 function tuft(small) {
@@ -328,10 +311,10 @@ const output = `
 
 export function fieldView(scene, plan, season, overcast, breeze, small) {
   const reach = small ? 46 : 84, bloomReach = small ? 34 : 62, rich = small ? 7 : 13
-  const walkers = { value: Array.from({ length: mostWalkers }, () => new T.Vector3()) }
+  const trail = grassTrail(scene)
   const grass = new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { season, overcast, breeze, walkers, limit: { value: reach } },
+    uniforms: { season, overcast, breeze, ...trail.uniforms, limit: { value: reach } },
     vertexShader: `
       ${breezeGLSL}
       ${leftGLSL}
@@ -358,7 +341,7 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
         // Ears come out in summer.
         if(look.y>0.&&season.x>.5)high*=.6;
         float swath=.5+.25*sin(dot(root.xz,vec2(.23,.17)))+.25*cos(dot(root.xz,vec2(.13,-.31)));
-        vec3 way=parted(root.xz,high);
+        vec3 way=parted(root.xz,high,range);
         vec3 p=root.xyz;
         p.xz+=axis*(position.xz*spread+lateral*wide);
         float wind=gust(root.xz);
@@ -387,7 +370,7 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
   })
   const bloom = new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { season, overcast, breeze, walkers, limit: { value: bloomReach } },
+    uniforms: { season, overcast, breeze, ...trail.uniforms, limit: { value: bloomReach } },
     vertexShader: `
       ${breezeGLSL}
       ${leftGLSL}
@@ -404,7 +387,7 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
         mat2 axis=mat2(cos(rot),-sin(rot),sin(rot),cos(rot));
         // From afar the heads count more than their true size.
         vec3 q=hub+(position-hub)*(1.+.05*max(0.,range-6.));
-        vec3 way=parted(root.xz,root.w);
+        vec3 way=parted(root.xz,root.w,range);
         float t=clamp(hub.y,0.,1.);
         vec3 p=root.xyz;
         p.xz+=axis*q.xz*root.w;
@@ -607,12 +590,7 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
 
   function draw(camera, people = []) {
     const { x, y, z } = camera.position
-    let count = 0
-    for (const p of people) {
-      if (p) walkers.value[count++].set(p.x, p.z, 1)
-      if (count === mostWalkers) break
-    }
-    if (count < mostWalkers) walkers.value[count].z = 0
+    trail.draw(people)
     tend(x, z)
     const slope = viewSlope(camera, forward), winter = season.value.z > .5
     for (const plot of plots.values()) {

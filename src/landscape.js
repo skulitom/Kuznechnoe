@@ -61,6 +61,7 @@ import { inHedge } from './molodyozhnayaPlan.js'
 import { onStadium } from './stadiumPlan.js'
 import { powerClearing, onPowerApron } from './substationPlan.js'
 import * as T from 'three'
+import { grassTrail, partGLSL } from './grassTrail.js'
 import { chosen, leafy, rare, surveyedTrees } from './surveyedTrees.js'
 import { billboards, billboardTiles, cullByBox, forestRange } from './spatialBatches.js'
 import { gridFaces, inStrips, remember } from './stretches.js'
@@ -1674,9 +1675,10 @@ export function verges(scene, sown, season, plants, overcast, breeze, tiles) {
   card.setAttribute('position', new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3))
   card.setIndex([0, 1, 2, 0, 2, 3])
   const mat = new T.ShaderMaterial({
-    uniforms: { tuft: { value: new T.CanvasTexture(c) }, season, overcast, breeze },
+    uniforms: { tuft: { value: new T.CanvasTexture(c) }, season, overcast, breeze, ...grassTrail(scene).uniforms },
     vertexShader: `
       ${breezeGLSL}
+      ${partGLSL}
       attribute vec4 base;varying vec2 v;varying float brightness;
       uniform vec3 season;
       void main(){
@@ -1697,7 +1699,9 @@ export function verges(scene, sown, season, plants, overcast, breeze, tiles) {
         right=mix(right,axis,.8*nearby);
         float reach=spire?.4:flower?.56:mix(1.02,.64,nearby);
         vec3 p=base.xyz+right*position.x*h*reach+vec3(0.,(position.y-.18)*h,0.);
-        p.xz+=vec2(.13,.055)*position.y*h*gust(base.xz);
+        vec3 way=parted(base.xz,h,d);
+        p.xz+=position.y*(vec2(.13,.055)*h*gust(base.xz)+way.xy);
+        p.y-=position.y*h*(1.-way.z);
         float flip=spire && fract(blade*1.37)<.5?-1.:1.;
         v=vec2(position.x*.5*flip+.5,spire?.004+.492*position.y:.505+.24*position.y+(flower?0.:.25));
         brightness=.4+.64*fract(base.x*5.)+.56*position.y;

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { grassTrail, partGLSL } from './grassTrail.js'
 import { breezeGLSL } from './treeDetail.js'
 import { woodland, ferns } from './undergrowth.js'
 
@@ -295,9 +296,10 @@ export function tussocks(scene, roots, season, overcast, rand, small, breeze, wi
     .getBoundingSphere(new T.Sphere())
   const material = new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { tuft: { value: map }, season, overcast, breeze, pale: { value: pale } },
+    uniforms: { tuft: { value: map }, season, overcast, breeze, ...grassTrail(scene).uniforms, pale: { value: pale } },
     vertexShader: `
       ${breezeGLSL}
+      ${partGLSL}
       attribute vec4 root;
       varying vec2 tex;
       varying float thin;
@@ -319,7 +321,9 @@ export function tussocks(scene, roots, season, overcast, rand, small, breeze, wi
         vec3 p=root.xyz;
         p.xz+=mat2(cos(a),-sin(a),sin(a),cos(a))*position.xz*h*(1.02+.43*smoothstep(9.,60.,d));
         p.xz+=t*h*(vec2(k-.37,.18-k*.42)*.51+vec2(.22,.095)*wave);
-        p.y+=(t-.17-.11*season.z)*h;
+        vec3 way=parted(root.xz,h,d);
+        p.xz+=way.xy*t;
+        p.y+=(t*way.z-.17-.11*season.z)*h;
         tex=vec2(.5+.5*(position.x+position.z),t);
         vec3 stalk=mix(vec3(.063,.164,.031),vec3(.402,.361,.086),.52*k+.48*swath);
         if(root.w<0.)stalk=mix(vec3(.092,.053,.024),vec3(.372,.236,.089),k);

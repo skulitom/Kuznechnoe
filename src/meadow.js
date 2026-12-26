@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { grassTrail, partGLSL } from './grassTrail.js'
 import { breezeGLSL } from './treeDetail.js'
 import { outsideView, viewSlope } from './spatialBatches.js'
 
@@ -19,9 +20,10 @@ export function meadow(scene, points, season, overcast, small, breeze) {
   const bendRange = { value: 0 }
   const mat = new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { season, overcast, breeze, bendRange },
+    uniforms: { season, overcast, breeze, bendRange, ...grassTrail(scene).uniforms },
     vertexShader: `
       ${breezeGLSL}
+      ${partGLSL}
       attribute vec4 root;
       attribute vec2 lateral;
       attribute float tone;
@@ -48,7 +50,9 @@ export function meadow(scene, points, season, overcast, small, breeze) {
         p.xz+=axis*((position.xz+straighten.xy*blend)*scale+
                     lateral*(1.+straighten.z*blend)*bladeWidth);
         float height=reach*(root.w*(.93+.31*swath)+.045);
-        p.y+=t*height-.044;
+        vec3 way=parted(root.xz,height,range);
+        p.y+=t*height*way.z-.044;
+        p.xz+=way.xy*t*t;
         p.xz+=vec2(.23,.10)*wind*(t*t+straighten.w*blend)*height;
         vec3 green=mix(vec3(.054,.115,.026),vec3(.31,.33,.082),.44*tone+.18*seed+.38*swath);
         green=mix(green,vec3(.25,.2,.075),season.y*mix(.2,.75,step(.75,tone)));

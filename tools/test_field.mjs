@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { blooming, fieldPlan, flowers, houseDistance, landCover, openFlowers, planted, plotGap, plotKey, plotOf, side, tuftsPerPlot, turnOf } from '../src/fieldPlan.js'
 import { fieldView, flowerShape, mostWalkers } from '../src/fieldView.js'
+import { grassTrail } from '../src/grassTrail.js'
 import { spareView } from '../src/waterVisibility.js'
 import { flowerHeads } from '../src/flowerHeads.js'
 import { insects } from '../src/insects.js'
@@ -293,4 +294,50 @@ test('the grass near the walker is drawn, and gives way round a mushroom', () =>
   field.part(40, 40, .5)
   assert.ok(!near().length || Math.max(...near()) <= before)
   assert.equal(side, 16)
+})
+
+test('nearby walkers bend the grass behind them briefly without uprooting the meadow', () => {
+  const scene = new T.Scene()
+  const trail = grassTrail(scene)
+  const s = { mode: 'walk', season: 1, x: 1, z: 1 }
+  const friend = { x: 3, z: 2 }
+  const { bends, walkers } = trail.uniforms
+  const step = (dt = .05, reduced = false) => trail.step(dt, s, {}, [friend], reduced)
+  const bent = () => bends.value.filter(p => p.z > 0)
+  for (let i = 0; i < 10; i++) step()
+  assert.equal(bent().length, 0)
+  s.x += .6
+  friend.z += .5
+  step()
+  assert.deepEqual(bent().map(p => p.toArray()), [[1, 1, 1], [3, 2, 1]])
+  assert.ok(step(.5))
+  assert.ok(bent().every(p => p.z > 0 && p.z < 1))
+  assert.ok(step(.9))
+  assert.equal(bent().length, 0)
+  assert.ok(!step())
+
+  // Neither a jump, climbing nor a warp should trace a path.
+  s.jump = .6
+  friend.climbing = true
+  trail.draw([s, friend])
+  assert.equal(walkers.value[0].z, 0)
+  step()
+  s.x += .6
+  friend.z += .5
+  s.jump = 0
+  friend.climbing = false
+  step()
+  s.x += 10
+  step()
+  assert.equal(bent().length, 0)
+  const capacity = bends.value.length
+  for (let i = 0; i < 50; i++) {
+    s.z += .5
+    step(.02)
+  }
+  assert.equal(bent().length, capacity)
+  assert.ok(bent()[0].y > 1)
+  step(.02, true)
+  assert.equal(bent().length, 0)
+  assert.notEqual(grassTrail(new T.Scene()), trail)
 })
