@@ -2,8 +2,8 @@ import { writeFileSync } from 'node:fs'
 import { foodIds } from '../src/foodPlan.js'
 import { things } from '../src/tossPlan.js'
 
-// How big everything is that can lie about, taken from its model: half a minute saved for everybody
-// who only wants to know what stands on what. Run it after adding or changing a thing:
+// How big everything is that can lie about, taken from its model, so that the game
+// need not build all the models to know what stands on what. Run it after adding or changing a thing:
 //   node tools/measure_things.mjs
 const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }

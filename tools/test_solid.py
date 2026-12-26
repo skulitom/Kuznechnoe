@@ -152,15 +152,20 @@ def car(pw):
     beside = state(p)
     assert beside['x'] < 511.9 and abs(beside['elevation'] - ground) < .2, 'it is in the way'
     p.keyboard.press('Space')
-    high = []
-    for _ in range(12):
-        now = state(p)
-        high.append(now['elevation'] - ground)
-        if high[-1] > .7 and now['jump'] < .3:
-            p.keyboard.up('w')
-        p.wait_for_timeout(70)
+    # Let go in the page itself, the moment the feet are over the bonnet.
+    p.evaluate("""ground => new Promise(done => {
+      const began = performance.now(), look = () => {
+        if (JSON.parse(render_game_to_text()).elevation - ground < .7 && performance.now() - began < 4000) return requestAnimationFrame(look)
+        dispatchEvent(new KeyboardEvent('keyup', { key: 'w', code: 'KeyW' }))
+        done()
+      }
+      look()
+    })""", ground)
     p.keyboard.up('w')
-    assert max(high) > .7, high
+    # A jump alone goes higher than the bonnet. What counts is standing there afterwards.
+    p.wait_for_timeout(2500)
+    now = state(p)
+    assert now['jump'] == 0 and now['elevation'] - ground > .6, (now['elevation'] - ground, now['jump'])
     shot(p, 'on-the-car')
     b.close()
     print('Car passed', flush=True)
