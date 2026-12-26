@@ -238,7 +238,7 @@ const shapes = {
   'fire-mushroom': () => ({ style: cap, middle: .34, tall: .0945, crumb: 0xd9c7a0, pieces: [-.033, 0, .033].map(mushroom) }),
 }
 
-// `show(left, open, toast)` like any other food, along the stick from the
+// `show(left, open, toast, turn)` like any other food, along the stick from the
 // grip up. `turn` rolls the stick between the fingers.
 const made = {}
 export function onSkewer(id, portions, cut) {
@@ -262,14 +262,14 @@ export function onSkewer(id, portions, cut) {
     return one
   }
   return {
-    group, lips, crumb, show(left, open, browned = 0) {
+    group, lips, crumb, show(left, open, browned = 0, turn = true) {
       const now = left > 0 && stage(portions - left)
       for (const one of stages.values()) one.visible = one === now
       if (now) lips.set(0, middle + now.userData.end, 0)
       // Shades rather than a smooth change, so that friends see the same.
       toast.value = browned
       // It is turned over the fire as it browns.
-      food.rotation.y = stick.rotation.y = 1.1 * sin(23 * browned)
+      food.rotation.y = stick.rotation.y = turn ? 1.1 * sin(23 * browned) : 0
     },
   }
 }
