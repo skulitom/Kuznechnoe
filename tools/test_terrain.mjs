@@ -81,11 +81,14 @@ test('a cut tile and its off-centre bank switch together at the far threshold', 
   assert.equal(view(main, 1150), view(next, 1150))
   view(bank, 1150)
   assert.equal(part.drawRange.count, 0)
+  bank.onAfterRender()
+  assert.equal(part.drawRange.count, part.index.count, 'a later warm-up sees the full range')
   assert.equal(view(main, 0), full)
   view(bank, 0)
   assert.equal(part.drawRange.count, part.index.count)
   part.drawRange.count = 3
   view(bank, 1150)
+  bank.onAfterRender()
   assert.equal(part.drawRange.count, 3, 'leave the one-triangle warm-up alone')
 })
 

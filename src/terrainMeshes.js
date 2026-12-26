@@ -98,6 +98,11 @@ export function terrainMeshes(scene, dim, grounds, uses) {
           if (part.drawRange.count > 0 && part.drawRange.count < index.count) return // one-triangle warm-up
           part.drawRange.count = camera.position.distanceTo(g.boundingSphere.center) >= reach ? 0 : index.count
         }
+        // The next pass may warm the entire bank with just one triangle.
+        // Leave its full range available between pictures, even after a distant view.
+        mesh.onAfterRender = () => {
+          if (!part.drawRange.count) part.drawRange.count = index.count
+        }
         scene.add(mesh)
       }
     })

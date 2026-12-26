@@ -49,6 +49,9 @@ export function drawAgain(renderer) {
   }
 
   renderer.renderBufferDirect = (camera, scene, geometry, surface, object, group) => {
+    // A coarse terrain tile covers its stream banks. Three would still set up
+    // their vertex arrays and issue drawElements with zero indices.
+    if (geometry.drawRange.count === 0 && surface.userData.terrain) return
     let item = known.get(object)
     if (surface !== material || surface.version !== version || surface.uniformsNeedUpdate || group !== null ||
         object.receiveShadow !== shaded || !fits(item, object, geometry) || mirrored(object) !== turned) {

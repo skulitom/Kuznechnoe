@@ -885,6 +885,18 @@ test('what shares its material with the thing before it is drawn the short way, 
     ])
   }
   short()
+  // Distant terrain banks draw nothing, including one that has never been uploaded.
+  material.userData.terrain = true
+  const unseen = box()
+  unseen.geometry.setDrawRange(0, 0)
+  scene.add(unseen)
+  second.geometry.setDrawRange(0, 0)
+  assert.equal(picture(), 2, 'no first draw of an empty range')
+  assert.equal(drawn.length, 3, 'no repeat draw of an empty range')
+  scene.remove(unseen)
+  delete material.userData.terrain
+  second.geometry.setDrawRange(6, 12)
+  short()
   // Each of these is seen once by Three, and then the short way is right again.
   const list = () => new T.InstancedBufferAttribute(new Float32Array(48), 16)
   for (const change of [
