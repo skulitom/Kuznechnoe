@@ -1,14 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { shopperView } from '../src/shopperView.js'
+import { shopperView, shopperViews } from '../src/shopperView.js'
+import { atOnce } from '../src/frameBudget.js'
 import { shopperModel } from '../src/shopperModel.js'
 
 const shoppers = ['vera', 'tamara', 'pavel']
 test('all the clothes, features and shopping of each neighbour share one bounded mesh', () => {
   const heights = []
   for (const id of shoppers) {
-    const { geometry, names, size } = shopperModel(id)
+    const { geometry, names, size } = atOnce(shopperModel(id))
     heights.push(size)
     assert.equal(new Set(names).size, names.length)
     assert.equal(names.includes('goods'), id !== 'pavel')
@@ -21,6 +22,24 @@ test('all the clothes, features and shopping of each neighbour share one bounded
     }
   }
   assert.ok(heights[0] < heights[1] && heights[1] < heights[2])
+})
+
+test('idle work gives back the actual poseable figures, even on early arrival', () => {
+  assert.equal(shopperViews.length, shoppers.length)
+  for (const [i, make] of shopperViews.entries()) {
+    const where = make.at.getWorldPosition(new T.Vector3())
+    assert.equal(where.x, 1195)
+    assert.equal(where.z, 70)
+    const work = make.ahead()
+    if (i === 0) assert.ok(Array.from(work).length > 16)
+    else assert.equal(work.next().done, false)
+    const { root } = shopperView(shoppers[i])
+    assert.equal(make(), root)
+    assert.equal(work.next().done, true)
+    const next = shopperView(shoppers[i]).root
+    assert.notEqual(next, root)
+    assert.equal(root.children.at(-1).geometry, next.children.at(-1).geometry)
+  }
 })
 
 const dry = { x: 1200, y: 27, z: 90, yaw: 0, speed: 0, time: 2, loaded: false, winter: false }

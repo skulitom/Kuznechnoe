@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { shopperModel } from './shopperModel.js'
+import { stepwise } from './frameBudget.js'
 import { footwork } from './gait.js'
 import { calf, handDown, hipX, thigh, upperArm } from './bodyShape.js'
 
@@ -26,10 +27,7 @@ function limbs() {
   }
 }
 
-const models = new Map()
-export function shopperView(id, reduced = false) {
-  if (!models.has(id)) models.set(id, shopperModel(id))
-  const { geometry, names, size, width } = models.get(id)
+function rig(id, { geometry, names, size }) {
   const root = new T.Group()
   root.name = id
   root.scale.setScalar(size)
@@ -39,7 +37,7 @@ export function shopperView(id, reduced = false) {
     joints[name] = bone
     return bone
   })
-  const { hips, coat, head, eyes, mouth, scarf, hat, handL, handR, parcel, goods } = joints
+  const { coat, head, eyes, mouth, scarf, hat, parcel, goods } = joints
   root.add(...bones)
   coat.add(head, scarf)
   head.add(eyes, mouth)
@@ -55,6 +53,27 @@ export function shopperView(id, reduced = false) {
   body.boundingSphere = new T.Sphere(new T.Vector3(0, .96, 0), 1.28)
   body.castShadow = body.receiveShadow = true
   root.add(body)
+  return { root, joints }
+}
+
+// Make each joint in a separate pause. Reserve the prepared skeleton for
+// the first view. Any subsequent view can still reuse its geometry.
+const models = new Map()
+const byShop = { getWorldPosition: to => to.set(1195, 28, 70) }
+const builders = Object.fromEntries(['vera', 'tamara', 'pavel'].map(id => [id, stepwise(function* () {
+  const model = yield* shopperModel(id)
+  const first = rig(id, model)
+  models.set(id, { model, first })
+  return first.root
+}, byShop)]))
+export const shopperViews = Object.values(builders)
+
+export function shopperView(id, reduced = false) {
+  builders[id]()
+  const entry = models.get(id), { size, width } = entry.model
+  const { root, joints } = entry.first ?? rig(id, entry.model)
+  entry.first = null
+  const { hips, coat, head, eyes, mouth, scarf, hat, handL, handR, parcel, goods } = joints
   const vera = id === 'vera', pavel = id === 'pavel', phase = vera ? .71 : pavel ? 2.97 : 1.58
   const legs = ['L', 'R'].map((suffix, i) => ({
     side: i * 2 - 1, arm: joints['arm' + suffix], fore: joints['fore' + suffix], hand: joints['hand' + suffix],

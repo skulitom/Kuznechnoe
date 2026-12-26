@@ -268,10 +268,10 @@ function newspaper({ slab, rod }) {
 
 // Assign each piece one joint in its own coordinates. The hands, shopping,
 // eyes and boots can all move independently in a single draw.
-export function shopperModel(id) {
+export function* shopperModel(id) {
   const palette = neighbours[id], { pants, skin, size, wool } = palette
   const names = [], chunks = []
-  const joint = (name, draw) => {
+  function* joint(name, draw) {
     const p = pieces()
     draw(p)
     const g = p.finish(), n = g.attributes.position.count
@@ -284,38 +284,39 @@ export function shopperModel(id) {
     g.setAttribute('skinWeight', new T.BufferAttribute(weights, 4))
     names.push(name)
     chunks.push(g)
+    yield
   }
-  joint('hips', ({ oval }) => oval(pants, 0, -.033, 0, palette.width * .96, .132, .142))
-  joint('coat', p => jacket(p, id, palette))
-  joint('scarf', p => woollens(p, id, palette))
-  if (id === 'tamara') joint('hat', ({ oval, ring }) => {
+  yield* joint('hips', ({ oval }) => oval(pants, 0, -.033, 0, palette.width * .96, .132, .142))
+  yield* joint('coat', p => jacket(p, id, palette))
+  yield* joint('scarf', p => woollens(p, id, palette))
+  if (id === 'tamara') yield* joint('hat', ({ oval, ring }) => {
     oval(wool, 0, .238, .013, .164, .122, .162, 0, 18)
     ring(0x245963, 0, .237, .01, .154, .028, PI / 2)
     ring(cream, 0, .249, .01, .179, .004, PI / 2)
     oval(cream, 0, .363, .023, .054, .053, .05)
   })
-  joint('head', p => portrait(p, id, palette))
-  joint('eyes', ({ oval }) => {
+  yield* joint('head', p => portrait(p, id, palette))
+  yield* joint('eyes', ({ oval }) => {
     for (const s of sides) {
       oval(dark, s * .049, 0, -.135, .0128, .0185, .01)
       oval(white, s * .049 - .0028, .006, -.144, .0044, .0047, .003)
     }
   })
-  joint('mouth', ({ oval, wire }) => {
+  yield* joint('mouth', ({ oval, wire }) => {
     wire(0x732f29, .0043, [-.032, .006, -.138], [-.014, 0, -.144], [0, -.001, -.145], [.014, 0, -.144], [.032, .006, -.138])
     oval(0x612d2a, 0, -.001, -.144, .022, .006, .004)
   })
   for (const side of ['L', 'R']) {
-    joint('arm' + side, p => sleeve(p, false, palette))
-    joint('fore' + side, p => sleeve(p, true, palette))
-    joint('hand' + side, p => hands(p, skin, side === 'R'))
-    joint('leg' + side, ({ turn }) =>
+    yield* joint('arm' + side, p => sleeve(p, false, palette))
+    yield* joint('fore' + side, p => sleeve(p, true, palette))
+    yield* joint('hand' + side, p => hands(p, skin, side === 'R'))
+    yield* joint('leg' + side, ({ turn }) =>
       turn(pants, 0, 0, 0, [[0, -thigh - .077], [.061, -thigh - .053], [.087, -thigh], [.108, -.105], [.116, -.035], [.091, .061], [0, .081]], 1.15, 12))
-    joint('shin' + side, ({ turn }) =>
+    yield* joint('shin' + side, ({ turn }) =>
       turn(pants, 0, 0, 0, [[0, -calf], [.077, -calf + .007], [.079, -calf + .081], [.09, -.115], [.085, .019], [.059, .054], [0, .079]], 1, 12))
-    joint('boot' + side, p => boot(p, id, palette))
+    yield* joint('boot' + side, p => boot(p, id, palette))
   }
-  joint('parcel', id === 'vera' ? basket : id === 'tamara' ? marketBag : newspaper)
-  if (id !== 'pavel') joint('goods', p => shopping(p, id === 'vera'))
+  yield* joint('parcel', id === 'vera' ? basket : id === 'tamara' ? marketBag : newspaper)
+  if (id !== 'pavel') yield* joint('goods', p => shopping(p, id === 'vera'))
   return { geometry: mergeGeometries(chunks), names, size, width: palette.width }
 }
