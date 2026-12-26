@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { packModel } from './packModel.js'
-import { block, gloss, merge, part } from './foodParts.js'
+import { whistle } from './whistleModel.js'
 import { cordModel, sledModel } from './sledModel.js'
 import { discInHand, discModel } from './discModel.js'
 import { ropeCoil, ropeInHand } from './ropeModel.js'
@@ -14,27 +14,6 @@ import { lampGlow, mapperModel } from './mapperModel.js'
 import { rocketModel } from './rocketModel.js'
 import { cup, thermos } from './flaskModel.js'
 
-const steel = 0xb4babd, shade = 0x7f868a
-const made = {}
-const mesh = (group, name, make, material) => {
-  const m = new T.Mesh(made[name] ??= make(), material)
-  group.add(m)
-  return m
-}
-const tube = (points, radius, color) => part(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p))), 6 * points.length, radius, 6), color)
-
-// A referee's whistle with a pea in it, on a red cord.
-function whistle() {
-  const group = new T.Group()
-  mesh(group, 'whistle', () => merge([
-    part(new T.CylinderGeometry(.0115, .0115, .018, 22).rotateX(Math.PI / 2), steel), block(.034, .0085, .0165, steel, { soft: .0015, fine: .008 }).translate(-.021, .0068, 0),
-    block(.0055, .004, .0125, 0x24282a, { soft: .0008, fine: .008 }).translate(-.0055, .0105, 0), part(new T.TorusGeometry(.0042, .0009, 6, 14).translate(.0148, .002, 0), shade),
-    tube([[.0185, .001, 0], [.034, -.02, .006], [.03, -.064, .009], [.008, -.082, .004], [.004, -.05, -.007], [.0185, .001, 0]], .0012, 0x9c3a2e),
-  ]), gloss())
-  // Held by the ring, so that all of it can be seen.
-  for (const m of group.children) m.position.x = -.02
-  return { group, hold: ['stem', 'edge'], lips: new T.Vector3(-.057, .0068, 0), show() {} }
-}
 // The sled as it stands in the snow. The hand has only the end of its rope.
 function sled() {
   const group = new T.Group(), body = sledModel()
