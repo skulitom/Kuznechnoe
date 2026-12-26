@@ -75,6 +75,16 @@ def state():
     return json.loads(p.evaluate("render_game_to_text()"))
 
 
+# The game without the line over the view. A language switch clears that line, and what was found on
+# the way may still have been on it.
+def game():
+    return {**state(), 'line': None, 'sign': None}
+
+
+def differ(before, after):
+    return {k: (before.get(k), after.get(k)) for k in {*before, *after} if before.get(k) != after.get(k)}
+
+
 # What is drawn under the boots is measured in the first moments at a new place, and the eyes follow
 # smoothly. Without a graphics card that begins up to one and a half seconds late, so wait until they
 # have been still for longer than that.
@@ -1306,11 +1316,9 @@ with sync_playwright() as pw:
         assert state()["start"] is None
         p.mouse.click(619, 400)
         assert state()["start"]
-        # The line is cleared with the language, and what was found on the way may still have been on it.
-        before = {**state(), 'line': None, 'sign': None}
+        before = game()
         setting('language')
-        after = {**state(), 'line': None, 'sign': None}
-        assert after == before, {key: (before.get(key), after.get(key)) for key in {*before, *after} if before.get(key) != after.get(key)}
+        assert not (changed := differ(before, game())), changed
         assert p.locator('#confirmWalk').inner_text() == 'Идти отсюда'
         setting('language')
         shot("picked")
@@ -1355,9 +1363,10 @@ with sync_playwright() as pw:
         shot("power")
         click('[data-stop="2"]')
         shot("rail")
-        before = state()
+        before = game()
         setting('language')
-        assert state() == before and 'Лесная дорога' in p.locator('.stops').inner_text()
+        assert not (changed := differ(before, game())), changed
+        assert 'Лесная дорога' in p.locator('.stops').inner_text()
         setting('language')
         click('[data-stop="3"]')
         p.wait_for_function("Math.abs(JSON.parse(render_game_to_text()).x+375.9)<.1")
@@ -1473,12 +1482,12 @@ with sync_playwright() as pw:
         # After a jump the insects come with the first frame that is drawn there.
         p.wait_for_function("Object.keys(JSON.parse(render_game_to_text()).insects.kinds).length")
         stand()
-        before = state()
+        before = game()
         setting('language')
         p.wait_for_function("document.querySelector('#address').textContent.includes('Гагарина')")
         # Sound buffers can finish decoding between these two frames.
         # Check the saved mute preference along with the full Walk pose.
-        after = state()
+        after = game()
         assert after.pop("nature")["muted"] == before.pop("nature")["muted"]
         # The cats keep strolling between the frames, but none may jump back home.
         # "cat" only repeats whichever of them is within sight.
@@ -1492,7 +1501,7 @@ with sync_playwright() as pw:
         assert before.pop("animals")["kinds"].keys() == after.pop("animals")["kinds"].keys(), "the switch drove the animals away"
         # Crickets start and stop by the clock.
         assert before.pop("crickets")["count"] == after.pop("crickets")["count"], "the switch drove the crickets away"
-        assert after == before, {k: (before.get(k), v) for k, v in after.items() if v != before.get(k)}
+        assert after == before, differ(before, after)
         setting('language')
         p.wait_for_function("document.querySelector('#address').textContent.includes('Gagarina')")
         shot("gagarin")
