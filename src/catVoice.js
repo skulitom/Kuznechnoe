@@ -2,7 +2,7 @@
 // throat buzzing at 400 to 700 Hz behind a mouth that opens and closes again:
 // "m" with the lips shut, "ya" as they part and "ow" as they come together.
 // A trill is the rolled greeting that a cat gives with its mouth shut.
-import { bandpass, dice, even, path, swell, tau } from './synth.js'
+import { bandpass, dice, even, path, puff, swell, tau } from './synth.js'
 import { clamp, fade } from './nearby.js'
 import { inSlices } from './frameBudget.js'
 
@@ -22,6 +22,7 @@ export const catRows = {
   purr: [55.44, 2.5, 9],
 }
 export function catTake(kind, take, voice) {
+  if (!catRows[kind]) return
   const [first, spacing] = catRows[kind]
   const bank = voice && banks[voice][kind === 'purr' ? 1 : 0]
   const index = voice ? bank * voiceTakes + take % voiceTakes : take
@@ -56,6 +57,10 @@ export const cries = {
     open: [[0, 0], [.8, .05], [1, .16]], smile: [[0, .3], [1, .5]],
     loud: [[0, 0], [.18, .8], [.7, 1], [1, 0]],
   },
+  hiss: {
+    seconds: .63, level: .8,
+    open: [[0, 0], [.09, 1], [.55, .85], [.8, .55], [1, 0]],
+  },
 }
 export const cryKinds = Object.keys(cries)
 // The host already sends the kind and counter. Use only those and the
@@ -77,10 +82,19 @@ export function mouthAt(kind, seconds, pitch = 1, voice) {
 }
 
 export function* cryWave(kind, take, wave = new Float32Array(Math.round(1.2 * cries[kind].seconds * rate) + 1)) {
-  const { seconds, pitch, smile, loud, roll } = cries[kind], random = dice(50021 + 7919 * cryKinds.indexOf(kind) + 104729 * take)
+  const { seconds, level: gain, pitch, smile, loud, roll } = cries[kind], random = dice(50021 + 7919 * cryKinds.indexOf(kind) + 104729 * take)
   for (let i = 0; i < 8; i++) random()
   // No cat says it twice alike.
   const length = seconds * (.86 + .3 * random()), tune = .95 + .1 * random(), sway = .03 * (random() - .5), shift = .9 + .2 * random()
+  if (kind === 'hiss') {
+    // A sharp spit, then breath rushing between the teeth. The low rasp
+    // at the back of the throat dies away before the teeth close.
+    puff(wave, rate, random, { at: 0, attack: .012, decay: 32, length: .13, hertz: 5800 * tune, q: .8, level: .75, rough: .24 })
+    puff(wave, rate, random, { at: .008, attack: .046, decay: 5, length: length * .77, hertz: 1550 * tune, q: 1.2, level: .66, rough: .38 })
+    yield
+    puff(wave, rate, random, { at: .018, attack: .055, decay: 3.8, length: length - .018, hertz: 4200 * tune, q: 1, level: 1, rough: .12 })
+    return even(wave, rate, .2 * gain, .8)
+  }
   const size = Math.min(wave.length, Math.round(length * rate))
   const tone = path(...pitch), corners = path(...smile), swelling = path(...loud), open = openness[kind], ends = swell(.03, .07)
   const gains = new Float32Array(count + 1), aims = new Float32Array(count + 1)
@@ -122,8 +136,7 @@ export function* cryWave(kind, take, wave = new Float32Array(Math.round(1.2 * cr
     wave[i] = level * (v * weight + breath * (.5 + phase))
   }
   yield
-  even(wave, rate, .2 * cries[kind].level, .8)
-  return wave
+  return even(wave, rate, .2 * gain, .8)
 }
 export function crySound(context, kind, take) {
   return inSlices(function* () {

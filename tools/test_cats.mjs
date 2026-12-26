@@ -81,11 +81,13 @@ test('each cat keeps its own voice through every kind of call and purr', () => {
         assert.equal(call.voice, n.voice)
         assert.equal(call.kind, kind)
         assert.equal(Math.sign(call.bend), Math.sign(n.bend))
-        const { offset } = catTake(kind, call.take, call.voice)
-        takes.add(offset)
-        deliveries.add([offset, call.pitch, call.bend].join())
+        const clip = catTake(kind, call.take, call.voice)
+        assert.equal(!clip, kind === 'hiss')
+        const source = clip?.offset ?? call.take
+        takes.add(source)
+        deliveries.add([source, call.pitch, call.bend].join())
       }
-      assert.equal(takes.size, voiceTakes)
+      assert.equal(takes.size, kind === 'hiss' ? cryTakes : voiceTakes)
       assert.equal(deliveries.size, cryTakes)
     }
   }
@@ -308,10 +310,15 @@ test('a cry has the pitch and the mouth of a cat, and starts and ends in silence
       assert.ok(peak > .1 && peak < .81, `${kind} ${peak}`)
       assert.ok(Math.abs(wave[0]) < .002 && Math.abs(wave.at(-1)) < .002)
       const energy = hertz => { const f = bandpass(hertz, 2, rate); return wave.reduce((sum, v) => sum + f(v) ** 2, 0) }
-      // The body of a meow lies between 500 and 2500 Hz, without a boom or a hiss.
+      // The body of a meow lies between 500 and 2500 Hz. A hiss is
+      // strongest above that band, while the mouth is wide open.
       const body = energy(600) + energy(1200) + energy(2000)
       // The trill starts lower, with the mouth shut.
-      assert.ok(energy(130) < (kind === 'trill' ? .08 : .01) * body && energy(8000) < .03 * body, kind)
+      assert.ok(energy(130) < (kind === 'trill' ? .08 : .01) * body, kind)
+      if (kind === 'hiss') {
+        assert.ok(energy(4000) > body && energy(8000) > .1 * body)
+        assert.ok(mouthAt(kind, .08) > .9 && mouthAt(kind, .3) > .8)
+      } else assert.ok(energy(8000) < .03 * body, kind)
       takes.push(wave.join())
     }
     assert.equal(new Set(takes).size, cryTakes, 'no two takes are alike')

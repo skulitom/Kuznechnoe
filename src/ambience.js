@@ -792,7 +792,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   function expectCats() {
     if (active) foley.prepareCats()
   }
-  // Play immediately. If the recording isn't ready, synthesize just this call.
+  // Always synthesize hisses. For the other calls use the recording when ready.
   async function meow({ kind, take, pitch, voice, bend, ...cat }) {
     if (!active || state.mode !== 'walk') return
     const heard = cryHeard(cat, state, !last?.onRoof && indoors(state.x, state.z))
@@ -800,8 +800,9 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     expectCats()
     const mix = { ...heard, rate: pitch, bend }
     if (take >= voiceTakes) mix.level *= .88
-    if (foley.cats) {
-      stage.play(foley.cats, { ...mix, ...catTake(kind, take, voice) })
+    const clip = foley.cats && catTake(kind, take, voice)
+    if (clip) {
+      stage.play(foley.cats, { ...mix, ...clip })
     } else {
       const now = context.currentTime
       const buffer = await stage.sound('cat' + kind + take, () => crySound(context, kind, take))
