@@ -2,7 +2,6 @@ import * as T from 'three'
 import { barkTexture } from './branchAtlas.js'
 import { treePose, variationOf, leavesOnly } from './treePlacement.js'
 import { viewSlope, outsideView } from './spatialBatches.js'
-import { brightest } from './treeViews.js'
 import { shapeOf } from './treeKinds.js'
 import { blossomGLSL } from './birdCherry.js'
 
@@ -395,6 +394,10 @@ export function treeLimits({ base, species }, forestCount, planted, range, near 
   }
   return limits
 }
+
+// The tree shader scales the leaf channel to this range when writing the
+// distant views. The landscape shader uses the same scale to read it back.
+export const brightest = 4.5
 
 // The main and reflected views must agree on which trees are present.
 export const detailGLSL = `
