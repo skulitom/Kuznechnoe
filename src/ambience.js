@@ -16,8 +16,8 @@ import { bogLake } from './volkovskoye.js'
 import { beachReeds } from './shoreAccess.js'
 import { atSpillway, culvertInlet } from './shoreline.js'
 import { rattleBeat } from './sprayPlan.js'
-import { crackerVoice } from './crackerSound.js'
-import { rareBurst } from './burstSound.js'
+import { fireworkAudio } from './fireworkAudio.js'
+export { fireworkSound } from './fireworkAudio.js'
 import { fade, nearest, outline } from './nearby.js'
 import { earshot } from './nearbySound.js'
 import { footing } from './footing.js'
@@ -28,7 +28,7 @@ import { doorWatch, doorSound, doorGain } from './doorAudio.js'
 import { handWatch, handSound, handGain } from './handAudio.js'
 import { forageSound, forageLevel } from './forageSound.js'
 import { climbLevel, climbSound, climbTakes } from './climbAudio.js'
-import { cryHeard, cryKinds, crySound, cryTakes } from './catVoice.js'
+import { catRows, catTake, cryHeard, crySound } from './catVoice.js'
 import { yardHeard, yardSound, yardTakes } from './yardVoice.js'
 import { cricketHeard, cricketSound } from './cricketSound.js'
 import { hearthLevel, hearthRate, hearthWave } from './hearthSound.js'
@@ -297,47 +297,6 @@ export function catPurr(context) {
   return buffer
 }
 
-// Short synthesised sounds shared by all rockets. Start the boom at the
-// burst, rather than scheduling a second, independent network event.
-export function fireworkSound(context, burst) {
-  const rate = 24000
-  const buffer = context.createBuffer(1, rate * (burst ? 2 : 1.5), rate)
-  const wave = buffer.getChannelData(0)
-  let low = 0, phase = 0, seed = 713
-  for (let i = 0; i < wave.length; i++) {
-    const t = i / rate
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    const noise = seed / 2147483648 - 1
-    low += .11 * (noise - low)
-    if (burst) {
-      phase += 2 * Math.PI * (57 + 96 * Math.exp(-19 * t)) / rate
-      const crackle = Math.pow(Math.max(0, Math.sin(t * 118) * Math.cos(51 * t)), 12)
-      wave[i] = Math.min(1, t * 600) * (.4 * Math.sin(phase) * Math.exp(-9*t) +
-        low * Math.exp(-3.8*t) + noise * (.52 * Math.exp(-52*t) + .31 * crackle * Math.exp(-1.9*t)))
-    } else {
-      phase += 2 * Math.PI * (630 + 720 * t + 14 * Math.sin(38*t)) / rate
-      wave[i] = Math.min(1, t * 110) * (1 - t / 1.5) *
-        (.44 * noise * Math.exp(-7*t) + low * .45 + .075 * Math.sin(phase) * Math.min(1, t * 5))
-    }
-  }
-  return buffer
-}
-
-// A short loop of soft hiss with irregular, fast-decaying pops.
-function fizz(context) {
-  const rate = 24000, buffer = context.createBuffer(1, rate * 2, rate)
-  const wave = buffer.getChannelData(0)
-  let pop = 0, low = 0
-  for (let i = 0; i < wave.length; i++) {
-    const sample = Math.random() * 2 - 1
-    if (Math.random() < .003) pop = Math.random() * .48
-    low += .58 * (sample - low)
-    wave[i] = low * (.065 + pop) * Math.min(1, i / 140, (wave.length - i) / 140)
-    pop *= .963
-  }
-  return buffer
-}
-
 // Paint leaving a nozzle: a bright rush of air over a softer body, with the
 // uneven pressure of an old can. Loops without a seam.
 export function sprayHiss(context) {
@@ -411,7 +370,7 @@ export function capSound(context, valve) {
   return buffer
 }
 
-export function walkAmbience(data, state, notify) {
+export function walkAmbience(data, state, notify, earHeight = () => 0) {
   const Context = window.AudioContext || window.webkitAudioContext
   const mixAt = natureMap(data), humsAt = humMap(data)
   const tracks = new Map()
@@ -469,23 +428,7 @@ export function walkAmbience(data, state, notify) {
     source.start()
   }
   const fireBuffers = {}, playing = new Set()
-  let sparkSound
-  function syncSparkler() {
-    if (!!sparkSound === !!(state.sparkTime || state.crackerLit)) return
-    if (sparkSound) {
-      sparkSound.gain.gain.setTargetAtTime(0, context.currentTime, .015)
-      sparkSound.src.stop(context.currentTime + .08)
-      sparkSound = null
-      return
-    }
-    const src = context.createBufferSource(), gain = context.createGain()
-    src.buffer = fireBuffers.fuse ??= fizz(context)
-    src.loop = true
-    gain.gain.value = .24
-    src.connect(gain).connect(master)
-    src.start()
-    sparkSound = { src, gain }
-  }
+  let fireworks
   // A hiss while the nozzle is held. A thin cap whistles, a wide one roars.
   let hiss, takes = 0
   const caps = [{ rate: 1.24, tone: 6400, gain: .1 }, { rate: 1, tone: 4300, gain: .15 }, { rate: .8, tone: 2300, gain: .21 }]
@@ -709,35 +652,8 @@ export function walkAmbience(data, state, notify) {
   function capClick() {
     if (active && state.mode === 'walk') playOnce(fireBuffers.cap ??= capSound(context, false))
   }
-  function firework(kind, point, rare) {
-    if (!active || state.mode !== 'walk') return
-    // The sound of a rare burst is made while the fuse burns.
-    if (kind === 'fuse' && point.rare) fireBuffers['burst' + point.rare] ??= rareBurst(context, point.rare)
-    const dx = point.x - state.x, dz = point.z - state.z
-    const distance = Math.hypot(dx, dz)
-    const burst = kind === 'burst'
-    const level = fade(distance, kind === 'fuse' ? 12 : burst ? 950 : 190) / (1 + distance / (burst ? 145 : 42))
-    if (level < .01) return
-    const src = context.createBufferSource(), volume = context.createGain()
-    src.buffer = fireBuffers[rare ? kind + rare : kind] ??= rare ? rareBurst(context, rare) : kind === 'fuse' ? fizz(context) : fireworkSound(context, burst)
-    volume.gain.value = .29 * level * (indoors(state.x, state.z) ? .42 : 1)
-    const pan = context.createStereoPanner?.()
-    if (pan) {
-      pan.pan.value = .8 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1, distance)
-      src.connect(pan).connect(volume)
-    } else src.connect(volume)
-    volume.connect(master)
-    playing.add(src)
-    src.onended = () => playing.delete(src)
-    src.start()
-  }
-  let bangs
-  function cracker(kind, point) {
-    if (!active || state.mode !== 'walk') return
-    const source = (bangs ??= crackerVoice(context, master))(kind, point, state, last?.onRoof ? null : roomAround(state.x, state.z))
-    if (!source) return
-    playing.add(source)
-    source.onended = () => playing.delete(source)
+  function firework(kind, point, rare, seed) {
+    if (active && state.mode === 'walk') fireworks.report(kind, point, rare, seed)
   }
   // A friend landing in the lake, going under or coming up.
   function water(kind, { x, z }, loud = 1) {
@@ -829,40 +745,51 @@ export function walkAmbience(data, state, notify) {
     playOnce(panes(event))
   }
 
-  let purrBuffer, voice, cries = 0, chirps = 0, lastCry = null
+  let purrBuffer, voice, lastPurr, cries = 0, chirps = 0, lastCry = null
   function stopPurr() {
     if (!voice) return
-    voice.gain.setTargetAtTime(0, context.currentTime, 0.024)
+    voice.gain.gain.setTargetAtTime(0, context.currentTime, .024)
+    voice.src.stop(context.currentTime + .12)
     voice = null
   }
-  function purr() {
+  function purr(pitch) {
     if (!active) return
     stopPurr()
-    const src = context.createBufferSource()
-    src.buffer = purrBuffer ??= catPurr(context)
-    voice = context.createGain()
-    src.connect(voice).connect(master)
-    src.start(context.currentTime + 0.34)
+    const src = context.createBufferSource(), gain = context.createGain()
+    src.connect(gain).connect(master)
+    voice = { src, gain }
+    // A little of each cat's pitch carries over into its breathing.
+    src.playbackRate.value = 1 + (pitch - 1) * .36
+    if (foley.cats) {
+      const count = catRows.purr[2]
+      lastPurr = lastPurr == null ? Math.floor(Math.random() * count)
+        : (lastPurr + 1 + Math.floor(Math.random() * (count - 1))) % count
+      const { offset, duration } = catTake('purr', lastPurr)
+      src.buffer = foley.cats
+      src.start(0, offset, duration)
+    } else {
+      src.buffer = purrBuffer ??= catPurr(context)
+      src.start()
+    }
   }
 
-  const cry = (kind, take) => stage.sound('cat' + kind + take, () => crySound(context, kind, take))
-  // The voice belongs to the moving mouth, so have every cry ready, one after
-  // the other, as soon as a cat is about.
-  let catsHeard = false
-  async function expectCats() {
-    if (!active || catsHeard) return
-    catsHeard = true
-    for (let take = 0; take < cryTakes; take++) for (const kind of cryKinds) await cry(kind, take)
+  function expectCats() {
+    if (active) foley.prepareCats()
   }
-  // A cat speaks up, from where it is.
+  // Play immediately. If the recording isn't ready, synthesize just this call.
   async function meow({ kind, take, pitch, ...cat }) {
     if (!active || state.mode !== 'walk') return
     const heard = cryHeard(cat, state, !last?.onRoof && indoors(state.x, state.z))
     if (!heard) return
-    const now = context.currentTime, buffer = await cry(kind, take)
-    // By then the mouth has shut again.
-    if (!active || context.currentTime - now > .3) return
-    stage.play(buffer, { ...heard, rate: pitch })
+    expectCats()
+    if (foley.cats) {
+      stage.play(foley.cats, { ...heard, rate: pitch, ...catTake(kind, take) })
+    } else {
+      const now = context.currentTime
+      const buffer = await stage.sound('cat' + kind + take, () => crySound(context, kind, take))
+      if (!active || context.currentTime - now > .3) return
+      stage.play(buffer, { ...heard, rate: pitch })
+    }
     lastCry = kind
     cries++
   }
@@ -1223,13 +1150,13 @@ export function walkAmbience(data, state, notify) {
     }
   }
 
-  function update(time, onRoof = false, friends) {
+  function update(time, onRoof = false, friends = [], crackers = [], shells = []) {
     if (!active) return
     // There may only be a fraction of a second between seeing a friend
     // pick up an apple and hearing the first bite. Warm it on approach.
     if (state.food || mouthful[state.finds] || friends?.some(p =>
       Math.hypot(p.x - state.x, p.z - state.z) < 10)) foley.prepareMeal()
-    syncSparkler()
+    fireworks.update(friends, crackers, shells)
     syncSpray()
     const below = under({ crouch: state.crouch, depth: state.immersion }) > .5
     if (below !== submerged) {
@@ -1281,8 +1208,7 @@ export function walkAmbience(data, state, notify) {
         active = false
         stopThunder()
         stage.stop()
-        sparkSound?.src.stop(context.currentTime + .09)
-        sparkSound = null
+        fireworks.stop()
         hiss?.src.stop(context.currentTime + .09)
         hiss = null
         blaze?.src.stop(context.currentTime + .09)
@@ -1317,6 +1243,8 @@ export function walkAmbience(data, state, notify) {
         breeze = context.createGain()
         breeze.connect(master)
         stage = soundStage(context, master)
+        fireworks = fireworkAudio(context, master, stage, foley, state, earHeight,
+          p => (p === state ? last?.onRoof : p.roof) ? null : roomAround(p.x, p.z))
         ground ??= footing(data)
         firstSteps()
       } catch {
@@ -1389,7 +1317,7 @@ export function walkAmbience(data, state, notify) {
     rattle,
     capClick,
     firework,
-    cracker,
+    cracker: firework,
     forage,
     climb,
     water,

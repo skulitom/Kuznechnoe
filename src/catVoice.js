@@ -1,4 +1,4 @@
-// The cats' voices, drawn sample by sample like the other animals. A meow is a
+// Synthesis for slow or unavailable downloads. A meow is a
 // throat buzzing at 400 to 700 Hz behind a mouth that opens and closes again:
 // "m" with the lips shut, "ya" as they part and "ow" as they come together.
 // A trill is the rolled greeting that a cat gives with its mouth shut.
@@ -7,7 +7,21 @@ import { clamp, fade } from './nearby.js'
 import { inSlices } from './frameBudget.js'
 
 const rate = 24000, count = 18
-export const cryTakes = 4
+export const cryTakes = 6
+// Start, spacing and count in cats.mp3. Each call fits the animated mouth
+// below. Leave the silent end of the slot out of the playback window.
+export const catRows = {
+  mew: [0, .52, cryTakes],
+  meow: [3.12, .88, cryTakes],
+  plea: [8.4, 1.12, cryTakes],
+  trill: [15.12, .56, cryTakes],
+  purr: [18.48, 2.5, 3],
+}
+export function catTake(kind, take) {
+  const [first, spacing] = catRows[kind]
+  return { offset: first + spacing * take, duration: spacing - .055 }
+}
+
 // Points of [time, value] over the length of the sound. `open` is the mouth,
 // `smile` how far its corners are drawn back, which brightens the vowel.
 export const cries = {
