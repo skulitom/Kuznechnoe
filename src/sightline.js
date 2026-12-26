@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // How far it is to whatever can be seen in some direction: a wall, a branch, a
 // cat, a friend. Draw one pixel the way the walk is drawn and read its depth.
-// The materials are the ones already in use, so nothing has to be compiled.
+// Only the last pass, packing the depth into bytes, needs its own program.
 export function sightline(renderer, scene, camera, { hidden = [] } = {}) {
   const eye = new T.PerspectiveCamera(.06, 1, .12, camera.far)
   const seen = new T.WebGLRenderTarget(1, 1, { minFilter: T.NearestFilter, magFilter: T.NearestFilter })
@@ -22,6 +22,16 @@ export function sightline(renderer, scene, camera, { hidden = [] } = {}) {
       }`,
     depthTest: false, depthWrite: false,
   })))
+  // Submit this with the town's other programs. Compiling it during a
+  // click would also wait for everything already queued on the card.
+  const before = renderer.getRenderTarget()
+  try {
+    renderer.initRenderTarget(seen)
+    renderer.setRenderTarget(packed)
+    renderer.compile(page, flat)
+  } finally {
+    renderer.setRenderTarget(before)
+  }
   // The town further off than this is behind the haze, and then there is only sky.
   const horizon = 3000
 

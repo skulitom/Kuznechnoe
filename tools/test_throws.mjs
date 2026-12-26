@@ -123,6 +123,14 @@ test('your own view shows the thing until it leaves, and then an open hand', () 
     const shown = group.children.find(o => o.userData.wrist && o.visible)
     return { shown, seen: group.visible, item: shown?.userData.item.visible, at: shown && new T.Vector3().setFromMatrixPosition(shown.matrixWorld).project(camera) }
   }
+  // Only the snowball hand is prepared before the first click.
+  const before = group.children.length
+  view.prepareBall()
+  const palm = group.children.at(-1)
+  assert.equal(group.children.length, before + 1)
+  assert.equal(draw({ snowball: true }).shown, palm)
+  view.prepareBall()
+  assert.equal(group.children.length, before + 1)
   for (const [state, thrown] of [
     [{ food: 'dushes', foodLeft: 4 }, t => ({ fling: t, food: 'dushes' })], [{ rocket: true }, t => ({ fling: t, rocket: true })],
     [{ finds: 'sticks', sticks: 1 }, t => ({ finds: 'sticks', sticks: 0, fling: t })], [{ can: cans[0].id }, t => ({ can: cans[0].id, fling: t })],

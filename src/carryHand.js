@@ -904,5 +904,5 @@ export function carryView(camera, ball) {
       camera.userData.nozzle = tip.set(x, y + canGrip, z).applyMatrix4(group.matrix)
     }
   }
-  return Object.assign(draw, { furnish, tackle })
+  return Object.assign(draw, { furnish, tackle, prepareBall: make.palm })
 }

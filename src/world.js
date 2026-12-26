@@ -1260,8 +1260,6 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     yield
     showStrip ??= stripHand(camera)
     yield
-    showPoints ??= pointView(scene, camera, distance, reduced)
-    yield
     showSplash ??= splashView(scene, reduced)
     yield
     showToys ??= toyView(scene)
@@ -1332,6 +1330,14 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // The page has things of its own to do while the last programs compile and the last sheets
   // dry. It waits for them right before the first picture. `s` is where the visit begins.
   async function ready(s) {
+    // A click can point or scoop as soon as the walk opens. The rest of
+    // the pocket can wait behind the rooms, without delaying either hand.
+    if (!small || s.season === 3) {
+      showPoints ??= pointView(scene, camera, distance, reduced)
+      if (s.season === 3) showSnow.prepareBall()
+      for (const object of surfacesOf([camera, showPoints.group])) queue.add(object, () => 0)
+      await rest()
+    }
     // What is in sight from the start has to be there now, and so do its programs.
     const inSight = ({ make }) => make === showNewYear.furnish ? s.event === 'new-year' : roomAtStart(make, s)
     const indoors = small ? nearby.filter(inSight) : later.map(madeLater)
