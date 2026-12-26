@@ -27,9 +27,9 @@ const still = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, depth: 0 }
 const ground = { x: 1200, y: 27, z: 80, yaw: -2.123, pitch: -.123, crouch: .123, depth: 0, upper: false, roof: false, jumping: false, swimming: false, climbing: false }
 const walkerAt = { surface: () => 27, climbing: false, onRoof: false }
 const wire = pose => JSON.stringify({ ...ground, ...pose })
-function friend(pose, { slot = 1, frames = 40, around, avatar = trailWalker(true) } = {}) {
+function friend(pose, { slot = 1, frames = 40, around, avatar = trailWalker(true), matrices = true } = {}) {
   for (let i = 0; i < frames; i++) avatar.update({ ...still, ...pose }, .05, slot, null, i === 0, null, 0, null, Infinity, null, 0, null, 40, around)
-  avatar.root.updateWorldMatrix(true, true)
+  if (matrices) avatar.root.updateWorldMatrix(true, true)
   return avatar
 }
 const drawn = root => {
@@ -285,7 +285,8 @@ test('whatever a friend puts on or takes up arrives with the material that is dr
   scene.add(avatar.root)
   const poses = [{ helmet: 1 }, { helmet: 3 }, { snowball: true }, { pack: true }, ...foodIds.map(food => ({ food, left: .7 })), ...findIds.map(finds => ({ finds }))]
   for (const pose of poses) {
-    friend(pose, { frames: 2, avatar })
+    // Materials need no world positions. The avatar keeps every previous item attached.
+    friend(pose, { frames: 2, avatar, matrices: false })
     for (const { material } of drawn(avatar.root)) for (const m of [material].flat()) assert.ok(known.has(m), JSON.stringify(pose))
   }
 })

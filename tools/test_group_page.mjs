@@ -2,10 +2,12 @@
 // tools/test_handover.mjs has the town and the links, and tools/test_rejoin.mjs the rules.
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
-import test, { after } from 'node:test'
+import { after, afterEach } from 'node:test'
+import { ownTime } from './ownTime.mjs'
 import { internet, until, wait } from './coopNetwork.mjs'
 import { element, found, paint } from './pageParts.mjs'
 
+const { test } = ownTime()
 const net = internet(), { Peer, Socket } = net.on('here')
 registerHooks({ resolve: (name, from, next) => name.endsWith('.css') ? { url: 'data:text/javascript,', shortCircuit: true }
   : name === 'peerjs' ? { url: 'data:text/javascript,export const Peer = globalThis.TestPeer', shortCircuit: true } : next(name, from) })
@@ -18,10 +20,12 @@ Object.assign(globalThis, { document, requestAnimationFrame: run => setTimeout(r
 const { together } = await import('../src/together.js')
 
 const pages = []
-after(() => {
-  for (const p of pages) p.stop()
-  net.close()
+afterEach(() => {
+  for (const p of pages.splice(0)) p.stop()
+  kept.length = 0
+  document.hidden = false
 })
+after(() => net.close())
 const nothing = () => {}, quiet = things => new Proxy(things, { get: (_, key) => key in things ? things[key] : nothing })
 function page(x) {
   const s = { mode: 'walk', x, z: 0, yaw: 0, pitch: 0, crouch: 0, immersion: 0, jump: 0, season: 1, weather: 'clear', timeOfDay: 'daytime', event: 'none', fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity }

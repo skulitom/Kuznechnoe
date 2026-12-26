@@ -51,8 +51,9 @@ const poses = { standing: {}, crouching: { crouch: .67 }, sitting: { seatYaw: 0 
 
 test('berries lie on a level palm whose fingers carry on from the forearm', t => {
   canvas(t)
+  const avatar = trailWalker(true)
   for (const finds of ['berries', 'blueberries', 'raspberries', 'lingonberries', 'burs']) for (const [name, pose] of Object.entries(poses)) {
-    const f = friend({ finds, ...pose })
+    const f = friend({ finds, ...pose }, avatar)
     assert.equal(f.count, 1)
     bends(f.right)
     assert.ok(along(f.held, 0, 1, 0).y > .95, `${finds} ${name}: the palm faces up`)
@@ -66,8 +67,9 @@ test('berries lie on a level palm whose fingers carry on from the forearm', t =>
 
 test('eating brings the palm to the lips', t => {
   canvas(t)
+  const avatar = trailWalker(true)
   for (const finds of ['berries', 'blueberries', 'raspberries', 'lingonberries']) for (const [name, pose] of Object.entries(poses)) {
-    const f = friend({ finds, eating: true, ...pose })
+    const f = friend({ finds, eating: true, ...pose }, avatar)
     bends(f.right)
     const lips = spot(f.head, 0, .05, -.145), palm = spot(f.held, 0, -.04, 0)
     assert.ok(palm.distanceTo(lips) < .13, `${finds} ${name}: ${palm.distanceTo(lips)}`)
@@ -82,8 +84,9 @@ test('eating brings the palm to the lips', t => {
 
 test('both hands hold the binoculars, and raise them to the eyes', t => {
   canvas(t)
+  const avatar = trailWalker(true)
   for (const looking of [false, true]) for (const [name, pose] of Object.entries(poses)) {
-    const f = friend({ lens: true, ...(looking && { looking }), ...pose }), label = `${name}${looking ? ', raised' : ''}`
+    const f = friend({ lens: true, ...(looking && { looking }), ...pose }, avatar), label = `${name}${looking ? ', raised' : ''}`
     assert.equal(f.count, 1)
     const [rightWrist, leftWrist] = f.held.userData.wrists.map(w => spot(f.held, ...w.toArray()))
     assert.ok(rightWrist.distanceTo(hand(f.right)) < .012, `${label}: right ${rightWrist.distanceTo(hand(f.right))}`)
@@ -145,21 +148,25 @@ test('your own forearm leads into the wrist of the hand', t => {
 
 // The least space between each finger and what is held, in metres. Less than
 // nothing means that the finger is inside it. The thumb comes last.
-const face = new T.Triangle(), near = new T.Vector3()
+const near = new T.Vector3()
 function spaces(held, item = held.userData.item) {
   held.updateWorldMatrix(true, true)
   const mitten = held.children.find(o => o.geometry?.userData.fingers), faces = []
-  const seen = o => !o.visible ? false : o === item || seen(o.parent)
-  item.traverse(o => {
-    if (!o.isMesh || o.userData.soft || !seen(o)) return
+  item.traverseVisible(o => {
+    if (!o.isMesh || o.userData.soft) return
     const { attributes: { position }, index } = o.geometry, n = index ? index.count : position.count
-    const at = i => new T.Vector3().fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(o.matrixWorld)
-    for (let i = 0; i < n; i += 3) faces.push([at(i), at(i + 1), at(i + 2)])
+    // Neighbouring triangles share corners, and all 25 finger samples use the same faces.
+    const points = [], at = i => points[i] ??= new T.Vector3().fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld)
+    const corner = i => at(index ? index.getX(i) : i)
+    for (let i = 0; i < n; i += 3) {
+      const a = corner(i), b = corner(i + 1), c = corner(i + 2)
+      faces.push({ low: Math.min(a.y, b.y, c.y), high: Math.max(a.y, b.y, c.y), face: new T.Triangle(a, b, c) })
+    }
   })
   return mitten.geometry.userData.fingers.map(({ radius, curve }) => Math.min(...[5, 7, 9, 11, 12].map(i => {
     const p = curve.getPoint(i / 12).applyMatrix4(mitten.matrixWorld)
     let least = Infinity
-    for (const [a, b, c] of faces) if (Math.min(a.y, b.y, c.y) < p.y + .03 && Math.max(a.y, b.y, c.y) > p.y - .03) least = Math.min(least, face.set(a, b, c).closestPointToPoint(p, near).distanceToSquared(p))
+    for (const { low, high, face } of faces) if (low < p.y + .03 && high > p.y - .03) least = Math.min(least, face.closestPointToPoint(p, near).distanceToSquared(p))
     return Math.sqrt(least) - radius
   })))
 }

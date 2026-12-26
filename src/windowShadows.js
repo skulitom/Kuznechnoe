@@ -75,13 +75,16 @@ export const residentVertex = `
   uniform float windowTime;
   flat varying vec4 vResident;
   vec4 resident(float seed) {
-    if (windowTime < 0. || seed <= .5 || roomAspect == 0. || fract(seed * 71.) > .72) return vec4(0.);
+    if (windowTime < 0. || seed <= .5 || roomAspect == 0.) return vec4(0.);
+    // Keep the shape of the window for the lamplight even in an empty room.
+    vec4 emptyRoom = vec4(0., 0., -1., roomAspect);
+    if (fract(seed * 71.) > .72) return emptyRoom;
     float period = 18. + 15. * fract(seed * 127.);
     float clock = windowTime + period * fract(seed * 391.);
     float trip = floor(clock / period);
     float t = mod(clock, period) * (.84 + .34 * fract(seed * 223.));
     float pause = max(0., 11. * fract(seed * 51. + trip * .618) - 3.);
-    if (t > 5. + pause) return vec4(0.);
+    if (t > 5. + pause) return emptyRoom;
     float side = mod(trip + step(.5, fract(seed * 113.)), 2.) * 2. - 1.;
     float stop = -.22 + .38 * fract(seed * 97.);
     // Even the tip of the cup is behind the wall when a trip starts.
@@ -102,9 +105,26 @@ export const residentVertex = `
 
 export const residentFragment = `
   uniform sampler2D profiles;
+  uniform float windowTime;
   flat varying vec4 vResident;
+  // A pool of light from above, or from a reading lamp to one side.
+  // In a few rooms the lower half catches the changing light of a TV.
+  vec3 lamplight(vec2 paneAt, vec3 bulb, float seed) {
+    float side = fract(seed * 47.) - .5;
+    bool reading = fract(seed * 89.) < .38;
+    vec2 centre = reading ? vec2(sign(side) * .32, .23) : vec2(side * .6, -.36);
+    vec2 d = (paneAt - centre) * vec2(abs(vResident.w), 1.);
+    float pool = 1. / (1. + dot(d, d) * (reading ? 7. : 4.));
+    vec3 glow = bulb * (vec3(.54, .49, .47) + vec3(1., 1.06, 1.13) * pool);
+    if (fract(seed * 43.) < .13) {
+      float t = windowTime + 115. * seed;
+      float screen = .5 + .10 * sin(1.7 * t) + .08 * sin(4.6 * t);
+      glow = mix(glow, vec3(.31, .52, .91), screen * smoothstep(-.56, .32, paneAt.y));
+    }
+    return glow;
+  }
   float passingShadow(vec2 paneAt, float depth, float seed) {
-    if (vResident.w == 0. || depth > 95.) return 0.;
+    if (vResident.z < 0.) return 0.;
     float scale = 1.09 + .22 * fract(seed * 83.);
     vec2 uv = (paneAt - vResident.xy) * vec2(vResident.w, 80./112.) * scale + vec2(.5, .08);
     if (abs(uv.x - .5) > .49 || uv.y <= 0.) return 0.;
@@ -117,6 +137,6 @@ export const residentFragment = `
     float blur = 1.25 + 1.25 * smoothstep(7., 62., depth);
     float a = textureLod(profiles, at, blur).a;
     float b = textureLod(profiles, at + vec2(1./16., 0.), blur).a;
-    return fade * mix(a, b, fract(vResident.z)) * (1. - smoothstep(55., 95., depth));
+    return fade * mix(a, b, fract(vResident.z));
   }
 `

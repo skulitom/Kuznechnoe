@@ -761,36 +761,52 @@ dialog a {
 dialog.controls {
   width: min(95vw, 690px);
 }
-.sheet {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px 34px;
-  margin-bottom: 20px;
+dialog.controls[open] {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
 }
-.controls h3,
+.controls h2 {
+  padding: 18px 56px 16px 22px;
+}
+.controls :is(.sheet, .tuning) {
+  padding: 0 22px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
 .controls summary {
   display: flex;
   align-items: center;
   gap: 9px;
   font-size: 15px;
   font-weight: 620;
+  min-height: 48px;
+  cursor: pointer;
+  list-style: none;
+  outline-offset: -2px;
 }
-.controls h3 {
-  margin: 20px 0 6px;
-}
-.controls h3 svg,
 .controls summary svg:first-child {
   color: var(--sun);
 }
 .controls dl {
-  margin: 0;
+  margin: 0 0 12px;
+}
+@media (min-width: 680px) {
+  .controls dl:has(> :nth-child(8)) {
+    columns: 2;
+    column-gap: 26px;
+  }
 }
 .controls dl > div {
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 31px;
+  padding-block: 4px;
   font-size: 13px;
+  break-inside: avoid;
 }
 .controls dt {
   display: flex;
@@ -806,11 +822,6 @@ dialog.controls {
 }
 .controls details {
   border-top: 1px solid var(--edge);
-}
-.controls summary {
-  min-height: 48px;
-  cursor: pointer;
-  list-style: none;
 }
 .controls summary::-webkit-details-marker {
   display: none;
@@ -831,11 +842,6 @@ dialog.controls {
 }
 .controls li + li {
   margin-top: 5px;
-}
-@media (max-width: 560px) {
-  .sheet {
-    grid-template-columns: 1fr;
-  }
 }
 .tvView {
   position: fixed;

@@ -1,9 +1,10 @@
-import test from 'node:test'
+import { ownTime } from './ownTime.mjs'
 import assert from 'node:assert/strict'
 import { meeting, brokers, talk } from '../src/meeting.js'
 import { walkPeer } from '../src/walkPeer.js'
 import { Cloud, townSquare, until, wait } from './coopNetwork.mjs'
 
+const { test } = ownTime()
 const secret = '0123456789abcdef'.repeat(2)
 const offer = { type: 'OFFER', dst: 'host', payload: { connectionId: 'c1', sdp: { type: 'offer', sdp: 'v=0 203.0.113.7' }, metadata: { me: 'я' } } }
 const address = (n, connectionId = 'c1') => ({ connectionId, candidate: { candidate: 'candidate:' + n } })
@@ -120,18 +121,16 @@ test('an invite nobody answers is reported once', async t => {
     assert.deepEqual(guest.types(), ['OPEN', 'EXPIRE'])
     guest.line.close()
   })
-  await t.test('after a while when a broker could still reach them', async t => {
+  await t.test('after a while when a broker could still reach them', async () => {
     const square = townSquare()
     const guest = side('guest', { square, answer: working })
     await until(() => guest.got.length && [...square.topics.values()].flat().length)
-    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() })
     guest.line.send(offer)
     guest.cloud.emit('message', { type: 'EXPIRE', src: 'host' })
-    t.mock.timers.tick(7900)
+    await wait(7900)
     assert.deepEqual(guest.types(), ['OPEN'])
-    t.mock.timers.tick(300)
+    await wait(300)
     assert.deepEqual(guest.types(), ['OPEN', 'EXPIRE'])
-    t.mock.timers.reset()
     guest.line.close()
   })
 })
@@ -148,15 +147,17 @@ test('a host lets PeerJS say first whether the invite is already in use', async 
   host.line.close()
 })
 
-test('whoever took over believes PeerJS once it would have forgotten a page that is gone', async () => {
-  const square = townSquare(), begun = Date.now(), speed = 400
+test('whoever took over believes PeerJS once it would have forgotten a page that is gone', async t => {
+  const square = townSquare(), begun = Date.now()
   let told
-  const line = meeting({ cloud: new Cloud(cloud => cloud.emit('message', { type: 'ID-TAKEN' })), host: true, secret, urls: ['wss://one.test'], Socket: square.Socket, speed, sure: true,
-    deliver() {}, lost() {}, taken() { told ??= (Date.now() - begun) * speed / 1000 } })
+  const line = meeting({ cloud: new Cloud(cloud => cloud.emit('message', { type: 'ID-TAKEN' })), host: true, secret, urls: ['wss://one.test'], Socket: square.Socket, sure: true,
+    deliver() {}, lost() {}, taken() { told ??= (Date.now() - begun) / 1000 } })
+  t.after(() => line.close())
   line.start('host', 'token')
-  await until(() => told)
+  await wait(60000)
+  assert.equal(told, undefined)
+  await until(() => told, 60000)
   assert.ok(told > 60, `${told} s`)
-  line.close()
 })
 
 test('losing one way is quiet and losing every way is not', async () => {

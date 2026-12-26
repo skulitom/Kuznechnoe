@@ -17,10 +17,10 @@ import { footing } from '../src/footing.js'
 import { splashes, stepLevel, stepSound, surfaces, takes, wetStep } from '../src/stepAudio.js'
 import { doorKinds, doorSound, doorWatch, leaves } from '../src/doorAudio.js'
 import { handKinds, handSound, handWatch } from '../src/handAudio.js'
-import { waterKinds, waterSound, waterTakes, waterWatch } from '../src/waterAudio.js'
+import { nearbySwimmers, waterKinds, waterSound, waterTakes, waterWatch } from '../src/waterAudio.js'
 import { humLoop, humMap, hums } from '../src/townHums.js'
 import { callKinds, calls, callSites, callSound, callWatch, hearing } from '../src/farCalls.js'
-import { contacts, contactLength, stepRows, stride, walkFoley } from '../src/walkFoley.js'
+import { contacts, contactLength, stepRows, stride, walkFoley, doorRows, doorStride, waterRows } from '../src/walkFoley.js'
 import { gust, soundStage } from '../src/soundStage.js'
 import { bandpass, limitCurve, limited, limitKnee, limitRange, space } from '../src/synth.js'
 
@@ -232,6 +232,49 @@ test('the switch and the seats sound once for each change', () => {
   assert.deepEqual(watch(s).map(e => e.kind), ['bed'])
 })
 
+test('nearby wet steps and strokes follow each friend without repeating surface breaks', () => {
+  const hear = nearbySwimmers(), listener = { x: 0, z: 0, season: 1 }
+  const a = { slot: 1, x: 2, z: 0, depth: .2 }, b = { slot: 2, x: -3, z: 0, depth: 1, swimming: true }
+  function listen(...friends) {
+    const heard = []
+    hear(listener, friends, (kind, p, level) => heard.push([p.slot, kind, level]))
+    return heard
+  }
+  assert.deepEqual(listen(a, b), [])
+  a.z = b.z = .8
+  assert.deepEqual(listen(b, a), [[1, 'wade', .6]])
+  b.z = 1.4
+  assert.deepEqual(listen(a, b), [[2, 'stroke', .8]])
+  b.crouch = 1
+  assert.deepEqual(listen(a, b), [])
+  b.z = 2.8
+  assert.deepEqual(listen(a, b), [[2, 'stroke', .45]])
+  b.crouch = 0
+  assert.deepEqual(listen(a, b), [])
+  for (const absent of [[], [{ ...a, jumping: true }], [{ ...a, depth: 0 }], [{ ...a, onShoulders: true }]]) {
+    assert.deepEqual(listen(...absent), [])
+    a.z++
+    assert.deepEqual(listen(a), [])
+  }
+  b.x = 50
+  assert.deepEqual(listen(b), [])
+  b.x += 2
+  assert.deepEqual(listen(b), [])
+  b.x = 2
+  assert.deepEqual(listen(b), [])
+  b.x += 6
+  assert.deepEqual(listen(b), [])
+  listener.season = 3
+  b.x += 2
+  assert.deepEqual(listen(b), [])
+  listener.season = 1
+  b.x += 2
+  assert.deepEqual(listen(b), [])
+  b.x += 2.8
+  assert.equal(listen(b).length, 1)
+  assert.deepEqual(listen(b), [])
+})
+
 test('water answers wading, strokes and a jump, and stays quiet otherwise', () => {
   const lakes = [[0, [[-40, -40], [40, -40], [40, 40], [-40, 40]], []]]
   const swim = (s, seconds, drive) => {
@@ -420,6 +463,54 @@ test('rooms answer briefly and the open air answers late', () => {
   assert.ok(peak > 0 && Math.abs(wave.at(-1)) < 1e-6)
   const energy = (from, to) => wave.slice(from * 48000, to * 48000).reduce((sum, v) => sum + v * v, 0)
   assert.ok(energy(0, 0.1) > 20 * energy(0.3, 0.4))
+})
+
+test('door, handling and water takes are cached separately and vary within their playback windows', async () => {
+  const requests = []
+  const sounds = walkFoley(async name => {
+    requests.push(name)
+    return { name, duration: name === 'water' ? 21.36 : 47.52 }
+  }, () => 0)
+  sounds.prepareDoors()
+  sounds.prepareDoors()
+  assert.ok(!sounds.door('flat', 'shut'))
+  await Promise.resolve()
+  assert.deepEqual(requests, ['doors'])
+  assert.ok(!sounds.door('candle', 'open'))
+  assert.ok(!sounds.water('wade'))
+  sounds.prepareWater()
+  await Promise.resolve()
+  assert.deepEqual(requests, ['doors', 'water'])
+  for (let i = 0; i < 3; i++) {
+    for (const [row, key] of doorRows.entries()) {
+      const clip = key === 'flatshut' ? sounds.door('flat', 'shut') : sounds.door(key)
+      assert.equal(clip.buffer.name, 'doors')
+      assert.equal(clip.offset, (row * 2 + i % 2) * doorStride)
+      assert.ok(clip.offset + clip.duration < clip.buffer.duration)
+    }
+    for (const [key, [first, spacing, count]] of Object.entries(waterRows)) {
+      const clip = sounds.water(key)
+      assert.equal(clip.buffer.name, 'water')
+      assert.equal(clip.offset, first + spacing * (i % count))
+      assert.ok(clip.offset + clip.duration < clip.buffer.duration)
+    }
+  }
+  assert.deepEqual(requests, ['doors', 'water'])
+})
+
+test('short door and water files fall back until the next sound activation', async () => {
+  let ready = false
+  const sounds = walkFoley(async () => ({ duration: ready ? 48 : 21 }))
+  sounds.prepareDoors()
+  sounds.prepareWater()
+  await new Promise(setImmediate)
+  ready = true
+  assert.ok(!sounds.door('lightOn') && !sounds.water('bubble'))
+  sounds.retryMissing()
+  sounds.prepareDoors()
+  sounds.prepareWater()
+  await Promise.resolve()
+  assert.ok(sounds.door('lightOn') && sounds.water('bubble'))
 })
 
 test('outdoor steps and thunder load once, on demand, without delaying contacts', async () => {

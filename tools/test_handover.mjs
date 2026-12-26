@@ -1,7 +1,7 @@
 // The host goes home, and the walk goes on: whole pages with their links and servers, on a small
 // internet of their own. tools/test_rejoin.mjs has the rules one by one.
 import assert from 'node:assert/strict'
-import nodeTest, { describe } from 'node:test'
+import { describe } from 'node:test'
 import { internet, stopwatch, until, wait } from './coopNetwork.mjs'
 import { ownTime } from './ownTime.mjs'
 import { writeAngel } from '../src/angelPlan.js'
@@ -16,9 +16,7 @@ import { teaPlay } from '../src/teaPlay.js'
 import { position, walkParty } from '../src/walkParty.js'
 import { walkPeer } from '../src/walkPeer.js'
 
-// Run one network at a time on its own clock. Only the test timeout uses real time.
-ownTime()
-const test = (name, run) => nodeTest(name, { timeout: 15000 }, run)
+const { test } = ownTime()
 
 const player = { surface: () => 10, snowGround: () => 10, climbing: false, onRoof: false }
 // What of src/together.js matters here. `calm` is how long this page waits for a lost host.

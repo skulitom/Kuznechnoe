@@ -33,7 +33,7 @@ import { yardHeard, yardSound, yardTakes } from './yardVoice.js'
 import { cricketHeard, cricketSound } from './cricketSound.js'
 import { hearthLevel, hearthRate, hearthWave } from './hearthSound.js'
 import { rushLevel, sledRate, sledTone, sledWave } from './sledSound.js'
-import { waterWatch, waterSound, waterGain, waterTakes } from './waterAudio.js'
+import { nearbySwimmers, waterWatch, waterSound, waterGain, waterTakes, waterReach } from './waterAudio.js'
 import { under } from './dive.js'
 import { hums, humMap, humLoop } from './townHums.js'
 import { own as ownTapes, playing as tapeRuns } from './tapePlan.js'
@@ -655,16 +655,24 @@ export function walkAmbience(data, state, notify, earHeight = () => 0) {
   function firework(kind, point, rare, seed) {
     if (active && state.mode === 'walk') fireworks.report(kind, point, rare, seed)
   }
-  // A friend landing in the lake, going under or coming up.
+  function playEffect(clip, key, fallback, mix) {
+    if (clip) stage.play(clip.buffer, { ...mix, offset: clip.offset, duration: clip.duration })
+    else stage.play(stage.sound(key, fallback), mix)
+  }
+  function playWater(kind, level, pan) {
+    const recipe = kind === 'bubble' ? 'drain' : kind, take = Math.floor(Math.random() * waterTakes)
+    playEffect(foley.water(kind), recipe + take, () => waterSound(context, recipe, take),
+      { level: level * waterGain(recipe), rate: .93 + .14 * Math.random(), pan })
+  }
+  // A friend's strokes are much quieter than a jump into the lake.
   function water(kind, { x, z }, loud = 1) {
     if (!active || state.mode !== 'walk') return
-    const dx = x - state.x, dz = z - state.z, distance = Math.hypot(dx, dz), near = Math.max(0, 1 - distance / 70)
-    if (!near) return
-    const sound = kind === 'rise' || kind === 'bubble' ? 'drain' : kind, take = Math.floor(Math.random() * waterTakes)
-    stage.play(stage.sound(sound + take, () => waterSound(context, sound, take)), {
-      level: (.3 + .7 * loud) * waterGain(sound) * near * near, rate: .93 + .14 * Math.random(),
-      pan: distance < .5 ? 0 : .6 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.2, distance),
-    })
+    const dx = x - state.x, dz = z - state.z, distance = Math.hypot(dx, dz)
+    const near = 1 - distance / (waterReach[kind] ?? 70)
+    if (!(near > 0)) return
+    const pan = distance < .5 ? 0 : .6 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.2, distance)
+    const level = kind === 'bubble' ? loud : .3 + .7 * loud
+    playWater(kind === 'rise' ? 'drain' : kind, level * near * near, pan)
   }
   // Picking, eating, and burs that fly and cling. A whistle carries far, and
   // the air and the trees dull it on the way.
@@ -1099,24 +1107,24 @@ export function walkAmbience(data, state, notify, earHeight = () => 0) {
 
   // Follow what the walker does and what goes on around them. These events
   // come from the state that is drawn, so nothing sounds without a cause.
-  let doors, hands, waters, farther, flocks, lastCall = null, called = 0, breathing = 0
+  let doors, hands, waters, swimmers, farther, flocks, lastCall = null, called = 0, breathing = 0
   function liven(time, onRoof) {
     const stairs = !onRoof && inStairs(state.x, state.z)
     for (const { kind, move, from } of doors(state)) {
       const dx = from ? from.x - state.x : 0, dz = from ? from.z - state.z : 0, distance = Math.hypot(dx, dz), near = 1 - distance / 32
       if (!(near > 0)) continue
       const room = kind === 'steel' || kind === 'flat' ? 'stairs' : kind === 'window' || kind === 'gate' ? undefined : 'hall'
-      stage.play(stage.sound(kind + move, () => doorSound(context, kind, move)),
+      playEffect(foley.door(kind, move), kind + move, () => doorSound(context, kind, move),
         { level: doorGain(kind) * (from ? near * near : 1), rate: .97 + .06 * Math.random(), room, echo: room ? room === 'stairs' ? stairs ? .4 : .2 : .16 : 0,
           ...(distance > .5 && { pan: .6 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.2, distance) }) })
     }
-    for (const { kind, level } of hands(state))
-      stage.play(stage.sound(kind, () => handSound(context, kind)), { level: level * handGain(kind), rate: .96 + .08 * Math.random() })
-    for (const { kind, level } of waters(state)) {
-      const take = Math.floor(Math.random() * waterTakes)
-      stage.play(stage.sound(kind + take, () => waterSound(context, kind, take)),
-        { level: level * waterGain(kind), rate: .93 + .14 * Math.random(), pan: kind === 'splash' ? 0 : .3 * (Math.random() - .5) })
+    for (const { kind, level } of hands(state)) {
+      const action = kind === 'switch' ? state.flashlight ? 'lightOn' : 'lightOff' : kind
+      playEffect(foley.door(action), kind, () => handSound(context, kind),
+        { level: level * handGain(kind), rate: .96 + .08 * Math.random() })
     }
+    for (const { kind, level } of waters(state))
+      playWater(kind, level, kind === 'splash' ? 0 : .3 * (Math.random() - .5))
     if (time == null) return
     const now = context.currentTime
     if (now > breathing) {
@@ -1171,6 +1179,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0) {
     syncWater(active && state.mode === 'walk' && !last?.onRoof)
     syncSleds()
     liven(time, onRoof)
+    swimmers(state, friends, water)
     if (mix?.store && !onRoof) tracks.get('store')?.scan?.(time, state)
     const { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading } = state
     const air = onRoof ? 0 : airing(state), power = powered(state)
@@ -1190,6 +1199,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0) {
     last = { x, z, yaw, season, overcast, weather, timeOfDay, swimming, wading, onRoof, air, power }
     mix = mixAt(last)
     foley.prepare(last)
+    if (mix.shore > 0 || swimming || wading) foley.prepareWater()
     mix.downpour = weather === 'thunderstorm' ? mix.rain * stormRain.downpour : 0
     Object.assign(mix, humsAt({ ...last, mains: +power, stairStep: state.stairStep, sunUpper: state.sunUpper }, onRoof, mix.outside))
     if (weather !== 'thunderstorm') stopThunder()
@@ -1256,12 +1266,14 @@ export function walkAmbience(data, state, notify, earHeight = () => 0) {
     clearTimeout(pauseTimer)
     context.resume().catch(() => {})
     if (!active) foley.retryMissing()
+    foley.prepareDoors()
     active = true
     last = null
     // Start afresh, so a door used while muted does not slam on return.
     doors = doorWatch()
     hands = handWatch()
     waters = waterWatch()
+    swimmers = nearbySwimmers()
     farther ??= callWatch(data, Math.random, kind => flocks?.heard(kind) ?? [])
     update()
     master.gain.setTargetAtTime(volume, context.currentTime, 0.16)

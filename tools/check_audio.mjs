@@ -13,7 +13,8 @@ import { hums, humLoop, humMap } from '../src/townHums.js'
 import { splashes, stepLevel, stepSound, surfaces, takes, wetStep } from '../src/stepAudio.js'
 import { doorGain, doorKinds, doorSound } from '../src/doorAudio.js'
 import { callKinds, callSound, callWatch } from '../src/farCalls.js'
-import { contacts, contactLength, stepRows, stride, stormRain, mouthfuls, mealLength, mealRows, mealStride } from '../src/walkFoley.js'
+import { contacts, contactLength, stepRows, stride, stormRain, mouthfuls, mealLength, mealRows, mealStride,
+  doorRows, doorTakes, doorStride, doorLength, waterRows, waterTake } from '../src/walkFoley.js'
 import { footing } from '../src/footing.js'
 import { gust } from '../src/soundStage.js'
 import { catRows, catTake } from '../src/catVoice.js'
@@ -134,13 +135,13 @@ for (const name of ['thunder', 'hills']) {
   assert.ok(wave.every(v => Math.abs(v) <= .16), name + ' exceeds thunder allowance')
   assert.ok(Math.abs(wave[0]) + Math.abs(wave.at(-1)) < .003, name + ' clicks at ends')
 }
-function clips(file, rows, count, spacing, duration, late) {
+function clips(file, rows, count, spacing, duration, late, limit = .7) {
   const samples = decode(file, 1), width = Math.round(rate * spacing), length = Math.round(rate * duration)
   assert.equal(samples.length, rows.length * count * width)
   return Object.fromEntries(rows.map((name, row) => [name, Array.from({ length: count }, (_, i) => {
     const at = (row * count + i) * width, take = samples.subarray(at, at + length)
     assert.ok(take.subarray(0, rate * late).some(v => Math.abs(v) > .02), name + ' late attack ' + i)
-    assert.ok(take.some(v => Math.abs(v) > .2) && take.every(v => Math.abs(v) < .7), name + ' level ' + i)
+    assert.ok(take.some(v => Math.abs(v) > .2) && take.every(v => Math.abs(v) < limit), name + ' level ' + i)
     assert.ok(Math.abs(take[0]) < .004 && samples.subarray(at + length - 1, at + width - 128).every(v => Math.abs(v) < .002),
       name + ' clip boundary ' + i)
     return take
@@ -151,9 +152,11 @@ const { leaves: fallen } = clips('underfoot', ['leaves'], contacts, stride, cont
 recorded.leaves = [...fallen, ...recorded.litter]
 clips('meal', mealRows, mouthfuls, mealStride, mealLength, .13)
 console.log((stepRows.length + 1) * contacts, 'footsteps and splashes,', mealRows.length * mouthfuls, 'bites and sips checked')
+const doors = clips('doors', doorRows, doorTakes, doorStride, doorLength, .095, .95)
+console.log(doorRows.length * doorTakes, 'door and handling clips checked')
 // These files have unequal rows. Check the actual playback windows, including
 // both edges of each loop, against the decoded assets that ship.
-for (const [file, rows, select] of [['cats', catRows, catTake], ['fireworks', fireworkRows, fireworkTake]]) {
+for (const [file, rows, select] of [['cats', catRows, catTake], ['fireworks', fireworkRows, fireworkTake], ['water', waterRows, waterTake]]) {
   const samples = decode(file, 1)
   let end = 0, checked = 0
   for (const [kind, [first, spacing, count]] of Object.entries(rows)) {
@@ -211,7 +214,11 @@ for (const name of surfaces) {
   landings[name] = { dry: contact(false), wet: contact(splashes(name)) }
   assert.ok(landings[name].dry.peak <= snowPeak * snowMaxGain * 1.02, `Landing on ${name} is louder than on snow`)
 }
-const doorPeak = await loudest(doorKinds.flatMap(kind => ['open', 'close', 'shut'].map(async move => doorGain(kind) * await peakOf(doorSound(loops, kind, move)))))
+const doorPeak = await loudest(doorKinds.flatMap(kind => ['open', 'close', 'shut'].map(async move => {
+  const takes = doors[kind + move] ?? []
+  const peak = await peakOf(doorSound(loops, kind, move))
+  return doorGain(kind) * Math.max(peak, ...takes.map(wave => wave.reduce((max, v) => Math.max(max, Math.abs(v)), 0)))
+})))
 // Follow the distant calls for five minutes in many places and conditions.
 const callPeaks = Object.fromEntries(await Promise.all(callKinds.map(async kind => [kind, await peakOf(callSound(loops, kind, 0))])))
 let callPeak = 0, called = 0

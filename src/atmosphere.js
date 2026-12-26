@@ -389,9 +389,11 @@ export function outdoorMaterials(uniforms, misty = true) {
               float pane=1.-smoothstep(.21,.54,diffuseColor.g);
               lit += .2 * step(1. + .11 * air.y, fract(vRoom.z * 53.));
               ${occupied ? `
-                if (lit > 0. && glass > 0. && air.y > .1) {
+                if (vResident.w != 0. && lit > 0. && glass > 0. && vViewPosition.z < 95.) {
                   vec2 paneAt = ${photo ? 'vRoom.xy' : '(px - vec2(128., 96.)) / vec2(204., 138.)'};
-                  lit *= 1. - .88 * passingShadow(paneAt, vViewPosition.z, vRoom.z);
+                  float nearby = 1. - smoothstep(55., 95., vViewPosition.z);
+                  warmth = mix(warmth, lamplight(paneAt, warmth, vRoom.z), nearby);
+                  lit *= 1. - .88 * nearby * passingShadow(paneAt, vViewPosition.z, vRoom.z);
                 }
               ` : ''}
               gl_FragColor.rgb += (air.y < 0. ? vec3(1.,.5,.16) : warmth) * lit * glass * pane * (.23 + diffuseColor.g * 1.69);
