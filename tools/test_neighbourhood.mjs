@@ -51,3 +51,44 @@ test('bicycles change between visits to the shop but stay parked when watched', 
     assert.ok(size.x > 1.65 && size.y > 1 && size.z > .5)
   }
 })
+
+import { yardNeighbours, kitchen } from '../src/yardNeighbours.js'
+import { middle, dice } from '../src/feedPlan.js'
+import { flocks } from '../src/birds.js'
+import { stairLocal } from '../src/stairPlan.js'
+
+test('broom strokes make a swish and two handfuls of seed go through the open kitchen window', t => {
+  const paint = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }), before = globalThis.document
+  globalThis.document = { createElement: () => ({ getContext: () => paint }) }
+  t.after(() => { globalThis.document = before })
+  const scene = new T.Scene(), step = yardNeighbours(scene, H, false)
+  const yard = { ...dry, mode: 'walk', yaw: 0, crouch: 0 }, flat = { ...yard, x: 1204.468, z: 81.539 }
+  const flock = flocks({ ground: H, where: () => 'square', water: () => false, random: dice(4123) })
+  const [keeper, wall] = scene.children, [, sash, neighbour] = wall.children
+  const sounds = [], shots = [], ambience = { forage: name => sounds.push(name) }
+  const birds = { strew(shot) {
+    assert.ok(neighbour.visible && sash.rotation.y > 1)
+    assert.ok(shot.hand > 32)
+    assert.ok(Math.abs(stairLocal(...middle(shot))[1] - 2.8) < .01)
+    shots.push(shot)
+    flock.strew(shot)
+  } }
+  const wait = (s, seconds) => {
+    for (let i = 0; i < seconds * 20; i++) {
+      step(s, .05, ambience, birds)
+      if (s === flat) flock.step(s, .05, [], 0)
+    }
+  }
+  wait(yard, 9)
+  assert.ok(keeper.visible)
+  assert.deepEqual(sounds, ['sweep', 'sweep', 'sweep'])
+  wait(flat, 12)
+  assert.equal(shots.length, 2)
+  assert.ok(flock.feeding(...middle(shots[0])) > 0)
+  assert.ok(!keeper.visible && !neighbour.visible && !sash.rotation.y)
+  wait(flat, 25)
+  wait({ ...flat, weather: 'rain' }, 6)
+  wait({ ...yard, timeOfDay: 'night' }, 9)
+  assert.equal(shots.length, 2)
+  assert.equal(sounds.length, 3)
+})

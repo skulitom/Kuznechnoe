@@ -8,6 +8,7 @@ import { elevations } from '../src/frontage.js'
 import { wingId, upperOutline } from '../src/novostroyekPlan.js'
 import { pitch, stairBay, stairLights, ceiling, yardOpening, gableOpening } from '../src/stairPlan.js'
 import { yardWindows, cactusWindow } from '../src/flatPlan.js'
+import { kitchen } from '../src/yardNeighbours.js'
 import { eaves, endFoot, endPitch, endPlan, joint, levels, openings, paintStrips, plinthTop, scale, stairWidth, storeys, tiledEnd, wallPlan } from '../src/tiledPlan.js'
 import { addressCells, marksSheet, paneCells, paneSheet, rustCell, sealantCells, stains } from '../src/tiledPaint.js'
 import { tiledBlock } from '../src/tiledBlock.js'
@@ -146,9 +147,16 @@ test('the cladding of number 4 fills each wall once and leaves every opening cle
 })
 
 test('light at number 4 only shows inside window openings', () => {
-  let lit = 0
+  let lit = 0, working = 0
   for (const side of walls) {
-    const { panes, room } = draw([side]), holes = openings(side, base).filter(h => !h.own)
+    const { panes, room } = draw([side]), windows = openings(side, base)
+    for (const h of windows.filter(h => h.neighbour)) {
+      near(side.x + Math.cos(side.angle) * h.u, kitchen[0], .01)
+      near(side.z + Math.sin(side.angle) * h.u, kitchen[1], .01)
+      near(h.sill, floor(1) + yardWindows.kitchen.sill)
+      working++
+    }
+    const holes = windows.filter(h => !h.own && !h.neighbour)
     const { loggias } = wallPlan(side)
     assert.equal(panes.faces.length, holes.length + loggias.length * storeys)
     panes.faces.forEach(({ points, uv }, i) => {
@@ -173,6 +181,7 @@ test('light at number 4 only shows inside window openings', () => {
     })
   }
   assert.ok(lit > 100 && lit < 260, `${lit} windows are lit`)
+  assert.equal(working, 1)
 })
 
 test('graffiti on number 4 is within reach, clear of windows and never overlaps on its sheet', () => {

@@ -214,7 +214,10 @@ export function tiledBlock({ scene, surface, Batch }) {
       const { u, n, style, left, right, sill, head, own } = hole
       const width = right - left, stairs = style === 'stair', depth = stairs ? 0.1 : reveal
       if (!own || stairs) cheeks(hole, depth, stairs ? 0x8f7468 : pale)
-      if (!own) glass(paneCells[style], pick(u, n + sill, paneCells[style].length), left, right, sill, head, -depth, stairs)
+      if (!own) {
+        // The neighbour across the landing has a working casement (yardNeighbours.js).
+        if (!hole.neighbour) glass(paneCells[style], pick(u, n + sill, paneCells[style].length), left, right, sill, head, -depth, stairs)
+      }
       else if (!stairs) {
         // Stop at the plaster. The sashes and curtains hang close behind.
         for (const x of [left, right]) box(x, (sill + head) / 2, -0.056, 0.081, head - sill, 0.193, 0xd6d6cc)

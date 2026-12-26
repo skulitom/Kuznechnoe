@@ -93,6 +93,7 @@ export function openings(side, base) {
     for (let n = 0; n < storeys; n++)
       holes.push({
         u, n, style, left: u - width / 2, right: u + width / 2, sill: floor(n) + sill, head: floor(n) + head,
+        neighbour: n === 1 && role === 'entrance' && side.doors[0].node === 28 && u < stair,
         own: n === 1 && (role === 'garden' ? side.length < 11 && u < 6 : !!flat && abs((flat.left + flat.right) / 2 - u) < 0.01),
       })
   if (stair !== undefined)

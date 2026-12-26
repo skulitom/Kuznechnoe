@@ -1556,7 +1556,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       ? Math.hypot(camera.x - pos.x, camera.z - pos.z) > 0.75
       : camera.riding || Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > (rides ? .2 : seated ? .45 : .55))
   }
-  return { root, chest, head, limbs, face: view.face, view, update, touch, wear, fluff, dust,
+  return { root, chest, head, limbs, face: view.face, view, update, touch, wear, fluff, dust, reachFor,
     // Where the light in their hand comes out.
     lamp: () => shining && root.visible ? shining.children[0].userData.lens.localToWorld(lens.set(0, .0905, 0)) : null,
     // `force` is 0 for a gentle toss and 1 for all their strength.

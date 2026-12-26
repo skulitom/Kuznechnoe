@@ -29,6 +29,7 @@ import { compileShadows } from './shadowPrograms.js'
 import { shadowSheet } from './windowShadows.js'
 import { chimneySmoke } from './chimneySmoke.js'
 import { neighbourhood } from './neighbourhood.js'
+import { yardNeighbours } from './yardNeighbours.js'
 import { layMist } from './groundMist.js'
 import { precipitation } from './precipitation.js'
 import { indoors as inRoom } from './ambience.js'
@@ -711,6 +712,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const showHearths = hearthView(scene, climate, floor, season, { reduced, small, software })
   const showSmoke = chimneySmoke(scene, flues, reduced || calm)
   const neighbours = neighbourhood(scene, H, reduced || calm)
+  const nextDoor = yardNeighbours(scene, H, reduced || calm)
   materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small, inRoom)
   const showLightning = lightningView(scene, climate.lightning)
@@ -1071,6 +1073,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     grass: grassTrail(scene),
     picker,
     ...wildlife,
+    nextDoor,
     tv,
     monitor,
     ship,

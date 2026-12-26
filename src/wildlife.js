@@ -18,7 +18,7 @@ export function wildlife({ s, world, friends, ambience, bag, seeds, wild }) {
     s.petting = cats.stroked
     // Resolve nearby footfalls even on software WebGL. Save the slower
     // refresh budget for distant cats and small changes of pose.
-    let dirty = false
+    let dirty = !!world.nextDoor?.(s, dt, ambience, birds) && elapsed > (software ? 85 : 28)
     if (catsMoved && (petting || cats.closeMotion || elapsed > (software ? 85 : 28))) dirty = true
     if (cats.purring !== purring) {
       if (cats.purring) ambience.purr(cats.purring.nature)
