@@ -34,9 +34,9 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     bag.buyFood(id)
     return true
   }
-  function buy() {
-    const found = target()
-    if (!found) return
+  // A press has already resolved the shelf and all competing actions.
+  function buy(found = target()) {
+    if (!found || found.ware.gone) return
     const { id, price } = found.ware
     if (!stow(id)) return 'full'
     takeWare(found)

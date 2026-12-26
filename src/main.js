@@ -24,7 +24,7 @@ import { snowmanPlay } from './snowmen.js'
 import { footing, softGround } from './footing.js'
 import { treadOf, wetnessOf } from './tread.js'
 import { onRink } from './centralPlan.js'
-import { choose, focusPosition, sameOffer, tappedOffer } from './offers.js'
+import { actionPrompt, choose, focusPosition, sameOffer, tappedOffer } from './offers.js'
 import { warePosition } from './wares.js'
 import { gamepad, plugged } from './gamepad.js'
 import { WalkKeys } from './walkKeys.js'
@@ -384,8 +384,7 @@ const finePointer = () => pointerQuery.matches
 // What they play with: whatever was used last. The first prompt is drawn while the page still loads.
 let padded = false
 const lastHand = () => padded ? 'pad' : finePointer() ? 'keys' : 'touch'
-// What was on offer, and when. A key asks anew, so the button may be a moment late.
-let offered, offeredAt = -Infinity, askAgain = false
+const prompt = actionPrompt(s, offer, shelfOffer, id => !friends.drops.has(id))
 let player,
   releaseControls,
   friends,
@@ -1228,7 +1227,7 @@ function startWalk({ place, position, capture = true } = {}) {
     return
   }
   Object.assign(s, view)
-  offeredAt = -Infinity
+  prompt.clear()
   views.enter('walk')
   outing?.land()
   if (position?.roof) player.standOnRoof(position.y ?? true)
@@ -1309,7 +1308,7 @@ function enterWalk(capture) {
     if (!views.overWalk) return travel(walkSpot(), capture)
     leave({ keepWalk: true })
     views.enter('walk')
-    offeredAt = -Infinity
+    prompt.clear()
     // The phone may have turned or the lens setting changed over the map.
     s.walkLens = walkLens(innerWidth, innerHeight, tuning.lens)
     if (s.autoLens) s.fov = s.walkLens
@@ -1493,8 +1492,8 @@ function consume(id) {
   primaryAction()
   letGo()
 }
-function shop() {
-  const result = meals.buy()
+function shop(stock) {
+  const result = meals.buy(stock)
   if (!result) return
   dirty = true
   if (result === 'full') return refuse()
@@ -1740,6 +1739,10 @@ const near = .13, roomy = .12
 function located(kind, what, at, allowance = 0) {
   return { kind, what, at, off: Math.max(0, offBy(at) - allowance) }
 }
+function shelfOffer() {
+  const stock = meals?.target()
+  return stock && { kind: 'ware', what: stock.ware, stock, at: warePosition(stock), off: 0 }
+}
 const providers = [
   () => {
     const what = sledding?.target()
@@ -1839,10 +1842,7 @@ const providers = [
     if (what?.fire) return located('hearth', what, ground(what.fire, .15), .2)
     return what && { kind: 'hearth', what, off: near }
   },
-  () => {
-    const stock = !s.seat && meals?.target()
-    return stock && { kind: 'ware', what: stock.ware, at: warePosition(stock), off: 0 }
-  },
+  shelfOffer,
   // The taps, the shower and the toilet. The kettle is offered from anywhere near it, so the sink
   // beside it goes first.
   () => {
@@ -1932,17 +1932,9 @@ function reachOut(left = useTime, door) {
 }
 function interact(expected) {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
-  // The label can be up to a tenth of a second old. Never transfer a tap
-  // from the object under the finger to the next one in sight.
-  const current = offer()
-  offeredAt = -Infinity
-  if (expected && !sameOffer(expected, current)) {
-    dirty = true
-    return
-  }
-  const { kind, what, id } = current ?? {}
-  if (!kind) return
+  const { kind, what, id, stock } = prompt.action(expected) ?? {}
   dirty = true
+  if (!kind) return
   if (what === 'busy') return
   if (handled.has(kind) || kind === 'action' && what !== 'computer' && what !== 'diagram') reachOut(kind === 'animal' ? 1.6 : useTime, kind === 'action')
   if (kind === 'action') {
@@ -2019,7 +2011,7 @@ function interact(expected) {
   else if (kind === 'plant') gather()
   else if (kind === 'leaf') layLeaf()
   else if (kind === 'hearth') tend()
-  else if (kind === 'ware') shop()
+  else if (kind === 'ware') shop(stock)
   else if (kind === 'dish') cook()
   else if (kind === 'tea') serveTea()
   else if (kind === 'tape') tapes(music.use(what))
@@ -2124,15 +2116,6 @@ function takeFind({ id, day }) {
   }
   take(id, { [id]: 1 })
 }
-function recentOffer() {
-  const now = performance.now()
-  // Somebody may have just taken what was on offer, or it came down with its pile.
-  const gone = offered?.what === 'pickup' && !friends.drops.has(offered.id)
-  askAgain = now - offeredAt < 100 && s.mode === 'walk' && !gone
-  if (askAgain) return offered
-  offeredAt = now
-  return offered = offer()
-}
 function syncDoor() {
   const quick = el('bagButton')
   if (quick) {
@@ -2140,7 +2123,7 @@ function syncDoor() {
     belt.sync()
   }
   const button = el('shopDoor')
-  const here = recentOffer(), is = kind => here?.kind === kind && here.what
+  const here = prompt.update(performance.now()), is = kind => here?.kind === kind && here.what
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
     dish = is('dish'), cuppa = is('tea'), tape = is('tape'), build = is('fort'), lump = is('lump'), light = is('lamp'), wet = is('water'), duty = is('duty'), seat = is('seat'), bed = is('bed'), bar = is('bar'), edge = is('edge'), rope = is('rope'), belay = is('belay'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), help = is('help'), find = is('find'), tin = is('tin'), strip = is('strip'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf'), feeding = is('seeds')
   // During a ride nothing covers the view. E still gets up, and on a phone
@@ -2740,8 +2723,8 @@ function syncAim(cat) {
   aim.classList.toggle('arms', arms !== null)
   const mark = el('focusMark')
   const position = looking && arms === null && !ring && !heldItem(s) && !el('shopDoor').hidden &&
-    focusPosition(offered, world.project, innerWidth, innerHeight)
-  markedOffer = position && offered
+    focusPosition(prompt.shown, world.project, innerWidth, innerHeight)
+  markedOffer = position && prompt.shown
   if (position) mark.style.transform = `translate3d(${position[0]}px, ${position[1]}px, 0)`
   if (mark.hidden === !!position) mark.hidden = !position
   if (arms !== null) {
@@ -4091,7 +4074,7 @@ async function start() {
     let redrawn = stirred
     stirred = false
     // The walker may have come to a stop just after the last question.
-    if (askAgain && performance.now() - offeredAt >= 100) dirty = true
+    if (prompt.due(performance.now())) dirty = true
     if (placed && s.mode === 'walk' && !document.pointerLockElement && time - placedAt > 250) {
       placed = false
       placedAt = time
@@ -4154,7 +4137,8 @@ async function start() {
     // A deterministic frame step must draw animated water even with
     // reduced motion enabled in the test browser.
     dirty = placed = true
-    placedAt = offeredAt = -Infinity
+    placedAt = -Infinity
+    prompt.clear()
     draw()
     elapsed = performance.now()
   }

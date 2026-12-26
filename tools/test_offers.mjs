@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import { choose, focusPosition, sameOffer, tappedOffer } from '../src/offers.js'
-import { warePosition } from '../src/wares.js'
+import { actionPrompt, choose, focusPosition, sameOffer, tappedOffer } from '../src/offers.js'
+import { aimedWare, stall, warePosition } from '../src/wares.js'
+import { foodPlay } from '../src/foodPlay.js'
 
 test('only the point of the winning action is projected, using its actual height', () => {
   const seat = { kind: 'seat', off: .12, at: { x: 3, y: 16, z: 2 } }
@@ -83,4 +84,89 @@ test('recomputing a seat or light is safe only while its place and action stay t
   const lamp = on => ({ kind: 'lamp', at: spot, what: { name: 'hall', on } })
   assert.ok(sameOffer(lamp(true), lamp(true)))
   assert.ok(!sameOffer(lamp(true), lamp(false)))
+})
+
+const walker = () => ({ mode: 'walk', yaw: 0, pitch: 0, x: 0, z: 0, jump: 0, crouch: 0, bob: 0 })
+
+test('the first turn finds a target immediately, a long sweep bounds searches and the last frame catches up', () => {
+  const s = walker()
+  let searches = 0
+  const prompt = actionPrompt(s, () => {
+    searches++
+    if (s.yaw > .1) return { kind: 'plant', what: s.yaw }
+  })
+  prompt.update(0)
+  for (let i = 1; i < 90; i++) {
+    s.z -= .008 // running over empty ground
+    s.yaw = i % 2 * .002
+    prompt.update(i)
+  }
+  assert.equal(searches, 1)
+  s.yaw = .2
+  assert.equal(prompt.update(90).what, .2)
+  for (let i = 1; i <= 120; i++) {
+    s.yaw += .06
+    prompt.update(90 + i * 1000 / 120)
+  }
+  assert.ok(searches <= 33, searches)
+  s.pitch = .4
+  s.yaw += .2
+  prompt.update(1091)
+  assert.ok(prompt.due(1124))
+  assert.equal(prompt.update(1124).what, s.yaw)
+  assert.ok(!prompt.due(1300), 'a settled target does not cause idle redraws')
+})
+
+test('a shelf correction between full searches follows the exact pack, and pressing never buys its neighbour', () => {
+  const s = walker(), shop = stall(new T.Group()), taken = []
+  for (const x of [-.045, .045]) shop.offer('alenka', x, 1.67, 1.5, [.08, .2, .1], { take: () => taken.push(x) })
+  const [left, right] = shop.goods
+  let searches = 0, rays = 0
+  const meals = foodPlay({
+    s, player: { surface: () => 0 }, inside: () => true, bag: { foods: () => [], buyFood() {} }, hold() {},
+    aim(...args) { rays++; return aimedWare(...args) },
+  })
+  function shelf() {
+    const stock = meals.target()
+    return stock && { kind: 'ware', what: stock.ware, stock, at: warePosition(stock) }
+  }
+  const prompt = actionPrompt(s, () => { searches++; return shelf() }, shelf)
+  s.yaw = .03
+  assert.equal(prompt.action(), undefined, 'a purchase needs a visible offer')
+  const initial = searches
+  assert.equal(prompt.update(0).what, left)
+  s.yaw = -.03
+  assert.equal(prompt.update(8).what, right)
+  s.yaw = .03
+  assert.equal(prompt.update(16).what, left)
+  assert.equal(prompt.shown.at.x, left.x)
+  s.yaw = -.03
+  assert.equal(prompt.update(24).what, right)
+  assert.equal(searches - initial, 2)
+  s.yaw = .03
+  assert.equal(prompt.action(), undefined, 'the finger is faster than the next frame')
+  assert.equal(prompt.update(25).what, left)
+  const before = rays
+  assert.equal(meals.buy(prompt.action().stock), 'alenka')
+  assert.equal(rays - before, 1, 'one fresh ray on the press')
+  assert.deepEqual(taken, [left.x])
+  assert.ok(!right.gone)
+  assert.equal(prompt.update(26), undefined)
+})
+
+test('a vanished pickup, a stale tap and a map visit cannot carry a target forward', () => {
+  const s = walker()
+  let drop = { kind: 'action', what: 'pickup', at: spot, id: 'a' }
+  const prompt = actionPrompt(s, () => drop, undefined, id => drop.id !== id)
+  const tapped = prompt.update(0)
+  drop = { ...drop, id: 'b' }
+  assert.equal(prompt.update(1), drop)
+  assert.equal(prompt.action(tapped), undefined)
+  assert.equal(prompt.action(drop), drop)
+  s.mode = 'map'
+  assert.equal(prompt.update(2), undefined)
+  assert.equal(prompt.shown, undefined)
+  assert.ok(!prompt.due(200))
+  s.mode = 'walk'
+  assert.equal(prompt.update(3), drop)
 })

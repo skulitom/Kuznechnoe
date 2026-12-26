@@ -13,6 +13,56 @@ export function choose(providers) {
   return best
 }
 
+// While walking, an ordinary glance can reuse the last answer for 100 ms.
+// Check a turn immediately, then limit full searches during a continuous pan.
+// At a shelf even a small correction can point at a different pack, so in
+// between those searches check just the shelf under the crosshair.
+export function actionPrompt(s, find, shelf, missing) {
+  let shown, x, z, height, yaw, pitch
+  let checked = -Infinity, turnAt = -Infinity, next = Infinity
+  function clear() {
+    shown = undefined
+    checked = turnAt = -Infinity
+    next = Infinity
+  }
+  function update(now) {
+    if (s.mode !== 'walk') return clear()
+    const y = s.jump - s.crouch + s.bob
+    const buying = shown?.kind === 'ware'
+    const turned = Math.max(Math.abs(yaw - s.yaw), Math.abs(pitch - s.pitch)) > (buying ? .005 : .045)
+    // Walking straight across empty ground keeps the usual search rate.
+    const moved = shown && Math.max(Math.abs(x - s.x), Math.abs(z - s.z), Math.abs(height - y)) > (buying ? .01 : .12)
+    const changed = checked !== -Infinity && (turned || moved)
+    const gone = buying ? shown.what.gone : shown?.what === 'pickup' && missing(shown.id)
+    next = Math.min(next, checked + 100, changed ? turnAt : Infinity)
+    if (now < next && !gone) {
+      if (!buying || !changed) return shown
+      shown = shelf()
+    } else {
+      if (changed) turnAt = now + 32
+      checked = now
+      next = Infinity
+      shown = find()
+    }
+    x = s.x
+    z = s.z
+    height = y
+    yaw = s.yaw
+    pitch = s.pitch
+    return shown
+  }
+  // Input can arrive before the next paint. Re-check reach and competing
+  // actions, and never substitute another pack for the one on the button.
+  function action(expected) {
+    const current = find()
+    checked = -Infinity
+    if (expected && !sameOffer(expected, current)) return
+    if ((shown?.kind === 'ware' || current?.kind === 'ware') && shown?.what !== current?.what) return
+    return current
+  }
+  return { clear, update, action, due: now => now >= next, get shown() { return shown } }
+}
+
 // A seat can still be offered directly below the player, or behind them.
 // Let the action button stand alone if the ring would fall outside the view.
 export function focusPosition(offer, project, width, height) {
