@@ -87,6 +87,32 @@ test('everybody meets the same flocks on the ground, and not everywhere', () => 
   assert.equal(cranePair(() => 0), null)
 })
 
+test('only possible flocks ask about the ground and a pigeon spot is checked on approach', () => {
+  const spot = { kind: 'pigeon', id: 'east', x: sight.ground, z: 0, count: 3, seed: .3 }
+  let checks = 0, visits = 0
+  const life = flocks({ spots: [spot], ground: () => 0, random: chance(5), where(x, z, kind) {
+    checks++
+    if (kind !== 'pigeon') return
+    if (x === spot.x && z === spot.z) visits++
+    return 'square'
+  } })
+  const step = more => life.step({ ...fair, ...more }, 1 / 60, [], 0)
+  step({ timeOfDay: 'night' })
+  step({ weather: 'thunderstorm' })
+  assert.equal(checks, 0)
+  step({ x: 0 })
+  assert.equal(visits, 0, 'just outside the open radius')
+  assert.ok(checks > 0 && checks < 5 * 16, 'some of the sixteen squares in reach cannot have a flock')
+  step({ x: 6 })
+  assert.equal(life.list.length, spot.count)
+  step({ x: 12 })
+  assert.equal(visits, 1, 'the flock is already here')
+  step({ x: -100 })
+  step({ x: 12 })
+  assert.equal(visits, 2, 'the spot is checked again on a return visit')
+  assert.equal(life.list.length, spot.count)
+})
+
 test('no bird stands inside a house', () => {
   const roofed = underRoof([['a', [[0, 0], [30, 0], [30, 10], [10, 10], [10, 30], [0, 30]]]])
   assert.ok(roofed(5, 5) && roofed(5, 25) && roofed(25, 5) && roofed(30.4, 5))
