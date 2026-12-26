@@ -1007,6 +1007,14 @@ def run_and_search():
         }''')
         assert xy
         p.touchscreen.tap(*xy)
+    # Escape or switching to another control must put away the results.
+    p.locator('#mapQuery').fill('cafe')
+    assert 'Milka' in p.locator('#mapResults [role=option]').first.inner_text()
+    key('Escape')
+    assert not p.locator('#mapResults').is_visible()
+    p.locator('#mapQuery').fill('кафе')
+    p.locator('#settings').focus()
+    assert not p.locator('#mapResults').is_visible()
     # Dismissing suggestions or a place must not also start a new walk.
     p.locator('#mapQuery').tap()
     p.fill('#mapQuery', 'церк')
