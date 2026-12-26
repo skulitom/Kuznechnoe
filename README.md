@@ -38,6 +38,8 @@ Keep Vite running while editing. It serves the original assets and reloads chang
 
 Suite names match `tools/test_<name>.mjs`. Giving names runs only those files. The full command discovers every Node suite, including new ones. All of these work without a build, browser or Python. Use focused checks while editing, then run the quick checks and the suites your change affects before pushing. For changes to shared systems such as the walker, terrain or renderer, run the full suite. The [browser and data checks](#verification-and-optional-data-preparation) are separate.
 
+Node reuses compiled modules in `.cache/test-compile/`. Tests still run each time in separate processes. Set `NODE_DISABLE_COMPILE_CACHE=1` to check a cold start.
+
 When working directly on `main`, start with `git pull --ff-only origin main`. Push small, tested commits with `git push origin main`. If someone else pushes first, fetch their changes, rebase your unpublished commits onto `origin/main`, and recheck the affected areas before pushing again. Never force-push the shared branch.
 
 ## Explore
@@ -206,6 +208,8 @@ The original project code is available under the [MIT License](LICENSE). Third-p
 For a manual static build, run `npm run build`. The output uses relative URLs for project subpaths. Serve `dist/` over HTTP. The site requires no API keys, database, or live tile server.
 
 Local and Pages builds reuse WebP conversions in `.cache/webp/`. Each entry is checked against the original bytes, encoding code and Sharp versions. Removing just this directory forces fresh conversions.
+
+Local builds of the site and Friends share the latest scan of which parts of the photographs appear on walls. Changes to `src/`, `public/geo/`, the scanner or the dependency lockfile invalidate `.cache/walls.bin`. Both builds check the packed pictures against their originals every time. The tests and `tools/pack_pictures.mjs` always scan the town afresh.
 
 The build converts selected scene textures to WebP at their original dimensions and verifies that the compressed elevation and tree data decode byte for byte. The page lists its terrain and texture files by their contents and keeps them in the browser's cache storage once a walk has begun, so a later visit downloads only those that have changed, even after a new publication. Pages uses 320-pixel previews in the places strip and keeps the full pictures for the gallery. The standalone editions use the embedded pictures. The development server uses the originals. To compare loading times, serve the built site with `npm run preview` and use the same browser, network speed, cache settings and camera position for each run. Measure until the loading screen disappears. Check walking performance both in town and facing open water, where the renderer draws the reflected landscape. Town-wide surfaces are divided into blocks that can be skipped behind the viewer (`src/cellMeshes.js`), and cars and carvings use a shorter face list once its steps are narrower than a pixel. On a graphics chip that stays below about 30 frames a second while walking, `src/frameBudget.js` lowers the drawing resolution and restores it when there is room.
 
