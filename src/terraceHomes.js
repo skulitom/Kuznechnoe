@@ -144,10 +144,13 @@ export function terraceHomes(side, skin) {
       for (let j = -1; j <= 1; j++) box(i + 0.76 + 0.108 * j, 0.387, 0.093, 0.021, 0.207, 0.028, 0x8a8780)
     }
   }
-  const coping = (u, w, c) => {
-    box(u, (top + eaves) / 2 - 0.06, 0.045, w - 0.036, eaves - top + 0.028, 0.104, c)
-    box(u, eaves - 0.423, 0.109, 0.321, 0.177, 0.019, dark)
-    box(u, eaves - 0.506, 0.125, 0.366, 0.037, 0.051, trim)
+  const coping = (u, w, c, out = 0) => {
+    // The ventilated attic steps out over the loggias. Carry the dark
+    // folded edge of the roof round the returns as in 186271.
+    box(u, (top + eaves) / 2 - 0.06, out / 2 + 0.045, w - 0.036, eaves - top + 0.028, out + 0.104, c)
+    box(u, eaves - 0.423, out + 0.109, 0.321, 0.177, 0.019, dark)
+    box(u, eaves - 0.506, out + 0.125, 0.366, 0.037, 0.051, trim)
+    if (out) box(u, eaves - 0.047, out / 2 + 0.121, w, 0.083, out + 0.092, 0x494b4c)
   }
   const sill = (u, y, w, d = 0.09) => {
     box(u, y, d, w, 0.065, 0.164, trim)
@@ -288,12 +291,23 @@ export function terraceHomes(side, skin) {
     }
     return
   }
-  const w = L / run.count
+  const w = L / run.count, d = 1.25
   for (let j = 0; j < run.count; j++) {
     const i = run.first + j,
       u = (j + 0.5) * w
     const balcony = recessed(i)
-    coping(u, w, balcony ? 0xa6a69e : 0xd4d3cc)
+    coping(u, w, balcony ? 0xa6a69e : 0xd4d3cc, balcony ? d - 0.097 : 0)
+    // One full-height web on each joint, with a foot directly underneath.
+    // The two outer webs sit just inside the ends of the projecting slab.
+    const left = u - w / 2 + (recessed(i - 1) ? 0 : 0.055)
+    const right = u + w / 2 - (recessed(i + 1) ? 0 : 0.055)
+    if (balcony) {
+      for (const v of recessed(i + 1) ? [left] : [left, right]) {
+        box(v, (bottom + top) / 2, d / 2, 0.11, top - bottom, d, 0xb8b6ac)
+        const low = Math.min(at(v, 0.1), at(v, d)) - 0.12
+        box(v, (low + bottom) / 2, d / 2, 0.11, bottom - low, d, 0x948d80)
+      }
+    }
     for (let n = 0; n < 5; n++) {
       const y = bottom + n * pitch,
         k = (number + n * 7 + i * 13) & 3
@@ -305,12 +319,10 @@ export function terraceHomes(side, skin) {
         sill(u, y + 0.736, w * 0.69)
         continue
       }
-      const d = 1.25
       box(u, y + 1.504, 0.047, w - 0.022, 2.82, 0.097, 0x746f65)
       image(2 + k, u, y + 0.718, 2.405, 1.746, 0.111)
-      box(u, y, d * 0.5, w, 0.159, d + 0.106, 0x939189)
-      box(u - w * 0.5 + 0.047, y + pitch * 0.5, d * 0.5, 0.109, pitch, d, 0xb8b6ac)
-      if (!recessed(i + 1)) box(u + w * 0.5 - 0.047, y + pitch * 0.5, d * 0.5, 0.109, pitch, d, 0xb8b6ac)
+      const edge = ten ? d - 0.09 : d + 0.053
+      box(u, y, edge / 2, w, 0.159, edge, 0x939189)
       box(u, y + (ten ? 0.665 : 0.551), d - 0.022, w, ten ? 0.792 : 1.018, 0.147, trim)
       wall(
         2,
@@ -335,44 +347,56 @@ export function terraceHomes(side, skin) {
       )
       sill(u, y + 1.053, w, d + 0.038)
       if (ten) {
-        // Between the squared posts each concrete spandrel curves up over the opening below.
+        // No. 10. The arch dies into the underside of the slab. End the
+        // slab here so a straight concrete lip never crosses the opening.
         const arch = (k, high) =>
           local(
             u + w * (k / 12 - 0.5),
             y + (high ? 0.31 : 0.237 * Math.sin((k * Math.PI) / 12) - 0.033),
             d + 0.072,
           )
+        const foot = (j, h = -0.0795) => local(u + w * (j / 12 - 0.5), y + h, edge)
         for (let k = 0; k < 12; k++) {
           side.solid.face([arch(k, false), arch(k + 1, false), arch(k + 1, true), arch(k, true)], trim)
-          const foot = (j) =>
-            local(u + w * (j / 12 - 0.5), y + 0.237 * Math.sin((j * Math.PI) / 12) - 0.033, d - 0.194)
           side.solid.face([arch(k, false), foot(k), foot(k + 1), arch(k + 1, false)], 0x7f766f)
         }
+        side.solid.face([foot(0, 0.0795), foot(0, 0.31), foot(12, 0.31), foot(12, 0.0795)], 0x908e83)
+        side.solid.face([foot(0, 0.31), arch(0, true), arch(12, true), foot(12, 0.31)], trim)
+        if (!recessed(i - 1)) side.solid.face([foot(0), arch(0, false), arch(0, true), foot(0, 0.31)], trim)
+        if (!recessed(i + 1)) side.solid.face([foot(12), foot(12, 0.31), arch(12, true), arch(12, false)], trim)
       }
       const sample = panes[loggias.indexOf(i)][n]
       const open = grey ? sample < 0 : (i * 3 + n * 5) % 7 < 4
       if (!open) {
         const t = grey ? sample : (i * 3 + n * 11) % glazing.length
-        wall(2, glazing[t], u - w * 0.48, w * 0.96, y + 1.059, y + pitch - 0.071, d + 0.008, 3, 2)
+        // Glazing fits between the webs and under the slab. On No. 10
+        // the frames stand back behind the arch, on a wider bottom rail.
+        const span = right - left - 0.11, mid = (left + right) / 2
+        const z = ten ? edge - 0.043 : d + 0.008
+        const timber = t === 2, paint = timber ? 0x6c4937 : trim
+        wall(2, glazing[t], mid - span / 2, span, y + 1.059, y + pitch - 0.071, z, 3, 2)
+        box(mid, y + pitch - 0.104, z, span, 0.066, 0.084, paint)
+        if (ten) box(mid, y + 1.076, d - 0.094, span, 0.076, 0.172, paint)
         for (let b = 0; b < 5; b++)
-          box(u + w * (b * 0.242 - 0.484), y + 1.921, d + 0.027, 0.046, 1.742, 0.061, t === 2 ? 0x6c4937 : trim)
+          box(mid + (span - 0.046) * (b / 4 - 0.5), y + 1.921, z + 0.019, 0.046, 1.742, 0.061, paint)
+        if (timber) box(mid, y + 2.38, z + 0.021, span, 0.057, 0.065, paint)
       } else {
         for (let a = 0; a < 4; a++) box(u - w * 0.354 + a * w * 0.233, y + 1.183, d, 0.027, 0.266, 0.035, dark)
         box(u, y + 1.308, d, w, 0.048, 0.047, 0x726e68)
       }
       if (n === 4) box(u, top, d * 0.5, w, 0.143, d + 0.081, 0x88847b)
     }
-    if (balcony && i % 2 === 0) {
-      for (const a of [-1, 1]) {
-        const v = u + w * 0.47 * a,
-          low = at(v, 0.9)
-        box(v, (low + bottom) / 2 - 0.04, 0.68, 0.136, bottom - low + 0.089, 1.176, 0x948d80)
-      }
-    }
     if (i === 1 || i === 5 || i === 10) {
       const h = (i === 1 ? 4 : 2) * pitch + 1.74
-      tube([u - 0.93, h, 1.28], [u - 1.16, h + 0.188, 1.73], 0.042, dark)
-      tube([u - 1.16, h + 0.168, 1.69], [u - 1.189, h + 0.236, 1.772], 0.301, 0xbdbcb6)
+      // A bracket through the parapet, with the receiver held off the
+      // lower rim of the dish. Keep the original three locations.
+      box(u - 0.93, h, 1.327, 0.18, 0.165, 0.048, 0x74716a)
+      const hub = [u - 1.16, h + 0.168, 1.69]
+      tube([u - 0.93, h, 1.33], hub, 0.042, dark)
+      tube(hub, [u - 1.189, h + 0.236, 1.772], 0.301, 0xbdbcb6)
+      const feed = [u - 1.287, h + 0.307, 2.061]
+      tube([u - 1.238, h + 0.022, 1.923], feed, 0.014, 0x706e68)
+      tube(feed, [u - 1.254, h + 0.279, 1.966], 0.038, 0x48484a)
     }
   }
 }
