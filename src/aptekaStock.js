@@ -30,8 +30,8 @@ export const goods = {
 }
 
 function shell(kit, ground) {
-  const { box, panel, print } = kit, { left, right, front, back } = room, high = height
-  panel(ground, [[left, 0.002, front], [right, 0.002, front], [right, 0.002, back], [left, 0.002, back]], [0, 0, 1, 1], bright(1.62, 1.62, 1.58))
+  const { box, panel, floorPanel, print } = kit, { left, right, front, back } = room, high = height
+  floorPanel(ground, room, bright(1.62, 1.62, 1.58))
   coatedWalls(kit, { room, height }, [{ ...opening, low: 0, high: opening.top }, pane], [[0.1, deep, 0.014], [1.18, mint], [1.23, green, 0.006], [high, white]])
   // Squares of a hung ceiling, with four of them lit.
   print.glow([[left, high, front], [right, high, front], [right, high, back], [left, high, back]], 0xe6e9e3)

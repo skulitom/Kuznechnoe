@@ -42,9 +42,9 @@ export const flavours = [
   [['lasunka', 'stakan', 'vafli', 'sovcup'], ['leningrad', 'fruktovoe', 'kopeek', 'lakomka']],
 ]
 
-function shellOfRoom({ box, panel, print, produce, cylinder }, floorMap) {
+function shellOfRoom({ box, panel, floorPanel, print, produce, cylinder }, floorMap) {
   const { left, right, front, back } = room, mid = (left + right) / 2, deep = (front + back) / 2
-  panel(floorMap, [[left, 0.002, front], [right, 0.002, front], [right, 0.002, back], [left, 0.002, back]], [0, 0, 1, 1], bright(1.85))
+  floorPanel(floorMap, room, bright(1.85))
   box((opening.left + opening.right) / 2, -0.012, 0.13, opening.right - opening.left, 0.034, 0.3, 0x7a5a40)
   print.glow([[left, height, front], [right, height, front], [right, height, back], [left, height, back]], 0xdcdad0)
   for (let d = front + 1.18; d < back; d += 1.18) box(mid, height - 0.008, d, wide, 0.018, 0.04, 0xe9e6dc)

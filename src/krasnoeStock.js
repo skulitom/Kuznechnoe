@@ -36,8 +36,8 @@ export const cold = {
 export const frozen = [['lasunka', 'vafli', 'kopeek', 'fruktovoe'], ['russkie', 'leningrad', 'lakomka', 'vareniki']]
 
 function shell(kit, ground) {
-  const { box, panel, print } = kit, { left, right, front, back } = room
-  panel(ground, [[left, 0.002, front], [right, 0.002, front], [right, 0.002, back], [left, 0.002, back]], [0, 0, 1, 1], bright(1.7, 1.66, 1.6))
+  const { box, panel, floorPanel, print } = kit, { left, right, front, back } = room
+  floorPanel(ground, room, bright(1.7, 1.66, 1.6))
   coatedWalls(kit, { room, height }, [{ ...opening, low: 0, high: opening.top }, pane], [[0.1, 0x4a3024, 0.014], [2.5, cream], [2.58, red, 0.006], [height, pale]])
   print.glow([[left, height, front], [right, height, front], [right, height, back], [left, height, back]], 0xefe9dd)
   // Three pairs of long tubes in trays, over the till and over the way round.

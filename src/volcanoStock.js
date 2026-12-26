@@ -44,8 +44,8 @@ const walls = {
 }
 
 function shellOfRoom(kit, ground) {
-  const { box, panel, print, produce, cylinder } = kit, { left, right, front, back } = room, long = back - front, wide = right - left, deep = (front + back) / 2
-  panel(ground, [[left, 0.002, front], [right, 0.002, front], [right, 0.002, back], [left, 0.002, back]], [0, 0, 1, 1], bright(1.75, 1.72, 1.66))
+  const { box, panel, floorPanel, print, produce, cylinder } = kit, { left, right, front, back } = room, long = back - front, wide = right - left, deep = (front + back) / 2
+  floorPanel(ground, room, bright(1.75, 1.72, 1.66))
   print.glow([[left, height, front], [right, height, front], [right, height, back], [left, height, back]], 0xe9e4d6)
   // Oil paint below, whitewash above, with a line between them.
   const coat = (w, l, r, color, line) => {

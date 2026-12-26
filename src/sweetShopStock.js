@@ -48,8 +48,8 @@ const mid = (opening.left + opening.right) / 2
 const glazed = [panes.filter(p => p.left < mid), panes.filter(p => p.left > mid)].map(list => ({ left: Math.max(room.left, list[0].left), right: Math.min(room.right, list.at(-1).right), low: panesAt.low, high: panesAt.high }))
 
 function shell(kit, ground) {
-  const { box, panel, print } = kit, { left, right, front, back } = room
-  panel(ground, [[left, 0.002, front], [right, 0.002, front], [right, 0.002, back], [left, 0.002, back]], [0, 0, 1, 1], bright(1.6, 1.58, 1.53))
+  const { box, panel, floorPanel, print } = kit, { left, right, front, back } = room
+  floorPanel(ground, room, bright(1.6, 1.58, 1.53))
   coatedWalls(kit, { room, height }, [{ ...opening, low: 0, high: opening.top }, ...glazed], [[0.1, 0x5a4a40, 0.014], [2.66, pale], [2.69, 0x8c1f1c, 0.006], [3.03, pale], [3.06, 0x8c1f1c, 0.006], [height, pale]])
   // The frieze of food goes round three walls.
   const tall = 0.34, eight = tall * 8

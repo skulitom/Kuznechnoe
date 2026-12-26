@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { putAway } from './putAway.js'
+import { floorShade } from './shopFloorShade.js'
 import { atOnce } from './frameBudget.js'
 
 // Local y is measured from the floor and d increases towards the back wall.
@@ -41,6 +42,11 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
       f.uv.push(u, 1 - v - h, u + w, 1 - v - h, u + w, 1 - v, u, 1 - v)
     }
     f.indices.push(k, k + 1, k + 2, k, k + 2, k + 3)
+  }
+  function floorPanel(map, room, tint) {
+    const { left, right, front, back } = room
+    panel(map, [[left, 0.002, front], [right, 0.002, front], [right, 0.002, back], [left, 0.002, back]], undefined, tint)
+    faces.get(map).floor = room
   }
   // A curved surface through a grid of points, shaded smoothly from its own
   // slope. Seen from its front, rows run down and columns run to the right.
@@ -147,8 +153,9 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
       const mat = map?.isMaterial
         ? map
         : new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide, alphaTest: 0.4 })
+      if (f.floor) mat.aoMap = floorShade(f.floor, cubes)
       group.add(new T.Mesh(g, mat))
     }
   }
-  return { box, cylinder, produce, panel, sheet, label, steps, finish: () => atOnce(steps()), mark, since, hide: putAway(meshes) }
+  return { box, cylinder, produce, panel, floorPanel, sheet, label, steps, finish: () => atOnce(steps()), mark, since, hide: putAway(meshes) }
 }

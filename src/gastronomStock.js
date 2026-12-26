@@ -45,9 +45,9 @@ export const bins = [
 const local = new Set(['carrot', 'beet', 'cabbage'])
 
 function shellOfRoom(kit, { floor: ground, tiles }) {
-  const { box, panel, print, produce, cylinder } = kit
+  const { box, panel, floorPanel, print, produce, cylinder } = kit
   const { left, right, front, back } = room, mid = (left + right) / 2, deep = (front + back) / 2
-  panel(ground, [[left, 0.002, front], [right, 0.002, front], [right, 0.002, back], [left, 0.002, back]], [0, 0, 1, 1], bright(1.8, 1.77, 1.7))
+  floorPanel(ground, room, bright(1.8, 1.77, 1.7))
   box((opening.left + opening.right) / 2, -0.012, 0.15, opening.right - opening.left, 0.034, 0.32, 0x8f8b82)
   // A coffered ceiling with opal globes.
   print.glow([[left, height, front], [right, height, front], [right, height, back], [left, height, back]], 0xe6e2d6)
