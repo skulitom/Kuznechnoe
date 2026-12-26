@@ -258,7 +258,8 @@ import { mistiness } from './groundMist.js'
 import { loadingBar } from './loadingBar.js'
 import { tipReader } from './loadingTips.js'
 import { hadGroup, keepPlace, lastPlace } from './resume.js'
-import { standing, walkView } from './walkView.js'
+import { walkView } from './walkView.js'
+import { viewState } from './viewState.js'
 import { walkPicture } from './frameBudget.js'
 import { backButton } from './backButton.js'
 import { compass } from './compass.js'
@@ -420,8 +421,6 @@ let player,
   campfire,
   fluff,
   outing,
-  pickError,
-  spot = null,
   world,
   data,
   chart,
@@ -429,7 +428,6 @@ let player,
   H,
   trip,
   viewer,
-  selected = null,
   flight,
   folded = s.folded,
   dirty = true,
@@ -473,7 +471,7 @@ function dialog(html, kind = '') {
   }
   el('dismiss').onclick = () => modal.close()
   // Help and settings can also open during a drag or a held touch.
-  releaseControls?.(overWalk)
+  releaseControls?.(views.overWalk)
   if (!modal.open) modal.showModal()
   keyboard.sync()
   modal.scrollTop = 0
@@ -561,7 +559,7 @@ function changeLanguage() {
   if (s.picking) startBar()
   else if (route) route.show()
   else if (s.mode === 'photo') photoBar()
-  else if (selected) detail(selected)
+  else if (views.selected) detail(views.selected)
   else dock()
   sync()
   el('settings').focus({ preventScroll: true })
@@ -590,11 +588,8 @@ function soundButton() {
 }
 
 let drawPins, guide, showConditions
-// Where you were walking. It stays yours while you look at the map, a place or
-// the 3D view, until you start walking again. The map can also lie over a walk,
-// and then Back returns to it.
-let stood = null, overWalk = false
-const walkSpot = () => stood || friends?.saved
+const views = viewState(s, () => friends?.saved)
+const { walkSpot } = views
 let mapFolded = true
 // The season menu and the general one. Only one is open at a time.
 const menus = { season: 'menu', settings: 'settingsMenu' }
@@ -838,15 +833,15 @@ function pins() {
   }
   return () => {
     const onMap = s.mode === 'map'
-    if (spot) {
-      const [x, y] = chart.point(spot.x, spot.z)
+    if (views.spot) {
+      const [x, y] = chart.point(views.spot.x, views.spot.z)
       Object.assign(el('spawn').style, { left: x + 'px', top: y + 'px' })
     }
     if (onMap) {
       // Only the places somebody has come to are on the map of the story.
       const there = p => !onFoot() || bag.visited.has(p.id) || mapper.known(...p.pose)
       for (const p of all) if (!there(p)) p.node.hidden = true
-      return { ...guide.layout(s, all.filter(there), walkSpot(), friends.shown, spot, selected, marked, bag.signed), ...(onFoot() && { fog: mapper.fog() }) }
+      return { ...guide.layout(s, all.filter(there), walkSpot(), friends.shown, views.spot, views.selected, views.marked, bag.signed), ...(onFoot() && { fog: mapper.fog() }) }
     }
     if (el('pins').hidden) return
     const used = []
@@ -860,7 +855,7 @@ function pins() {
         s.labels &&
         s.mode !== 'photo' &&
         !route &&
-        !selected &&
+        !views.selected &&
         s.mode !== 'walk' &&
         depth < 1 &&
         depth >= 0 &&
@@ -921,11 +916,11 @@ function sync() {
   syncBare()
   el('app').dataset.mode = s.mode
   el('app').classList.toggle('picking', !!s.picking)
-  el('spawn').hidden = !spot
+  el('spawn').hidden = !views.spot
   for (const b of document.querySelectorAll('nav [data-mode]')) {
     b.setAttribute('aria-pressed', b.dataset.mode === s.mode)
     if (b.dataset.mode === 'walk') {
-      const resume = walkSpot() && !s.picking && !route && s.mode !== 'photo' && s.mode !== 'walk'
+      const resume = views.canResume(route)
       b.querySelector('span').textContent = resume ? tr('Продолжить', 'Resume') : t('Walk')
       b.title = b.ariaLabel = resume ? tr('Продолжить прогулку', 'Resume walk') : t('Walk')
     }
@@ -934,14 +929,13 @@ function sync() {
   el('mapGuide').hidden = map.hidden || s.picking || onFoot()
   el('bezel').hidden = map.hidden || !onFoot()
   el('mapScale').hidden = map.hidden
-  if (map.hidden) overWalk = false
   el('locate').hidden = map.hidden || !walkSpot()
   const northLabel = map.hidden ? t('Face north') : tr('Вся карта', 'Map overview')
   el('north').title = northLabel
   el('north').setAttribute('aria-label', northLabel)
   // The opaque map covers the walk. Leave its last frame on the page.
-  canvas.inert = overWalk
-  canvas.hidden = !map.hidden && !overWalk
+  canvas.inert = views.overWalk
+  canvas.hidden = !map.hidden && !views.overWalk
   el('weather').hidden = s.mode === 'photo' || s.mode === 'map' || !world
   syncDoor()
   syncJump()
@@ -989,25 +983,16 @@ function fly(to) {
 // A map can cover the current walk without starting a new one. Keep the
 // walker's own seat, footing and camera while dismissing the old controls.
 function leave({ keepWalk = false } = {}) {
-  if (s.mode === 'walk') stood = standing(s, player)
+  views.remember(player)
   if (phone?.isOpen() || readingRailMap() || readingNotebook() || usingComputer()) modal.close()
   world?.tv.unload()
-  if (!keepWalk) {
-    overWalk = false
-    s.flashlight = false
-    s.binoculars = null
-  }
+  views.clear(keepWalk)
   el('app').classList.remove('binoculars')
   releaseControls(keepWalk)
   friends?.remember()
   sketch?.close()
   route = null
-  s.target = null
-  s.orbitFov = null
-  selected = marked = null
   flight = null
-  s.picking = false
-  spot = null
   if (!keepWalk) player.reset()
   el('status').hidden = true
 }
@@ -1022,7 +1007,7 @@ function reset() {
     return
   }
   const aerial = s.mode === 'aerial'
-  s.mode = 'aerial'
+  views.enter('aerial')
   folded = s.folded
   stripScroll = 0
   if (aerial) fly(home())
@@ -1031,13 +1016,13 @@ function reset() {
   dock()
 }
 function closePlace() {
-  selected = null
+  views.selected = null
   sync()
   dock()
 }
 function clearMapFocus() {
   guide.reset()
-  if (selected) closePlace()
+  if (views.selected) closePlace()
 }
 function visit(p, { showCard = false } = {}) {
   if (!world) {
@@ -1045,8 +1030,8 @@ function visit(p, { showCard = false } = {}) {
     return
   }
   if (el('strip')) stripScroll = el('strip').scrollLeft
-  leave({ keepWalk: overWalk && !showCard })
-  selected = p
+  leave({ keepWalk: views.overWalk && !showCard })
+  views.selected = p
   if (s.mode === 'walk' && !showCard) {
     startWalk({ place: p })
     return
@@ -1059,7 +1044,7 @@ function visit(p, { showCard = false } = {}) {
     return
   }
   if (s.mode !== 'aerial') Object.assign(s, pose(home()))
-  s.mode = 'aerial'
+  views.enter('aerial')
   fly(p.pose)
   sync()
   detail(p)
@@ -1077,19 +1062,18 @@ const firstStep = { x: 1203.3, z: 86.6, yaw: 1.92 }
 // every place that happens to pass through the middle of the screen.
 function expectWalk() {
   if (!world) return
-  if ((s.mode === 'map' || s.mode === 'aerial') && !onFoot() && selected) {
-    const [x, z] = selected.walk || selected.pose
+  if ((s.mode === 'map' || s.mode === 'aerial') && !onFoot() && views.selected) {
+    const [x, z] = views.selected.walk || views.selected.pose
     return world.expectWalk(x, z)
   }
-  const start = spot || (s.mode === 'aerial' && !route && !walkSpot() && s.r > 500 && firstStep)
+  const start = views.spot || (s.mode === 'aerial' && !route && !walkSpot() && s.r > 500 && firstStep)
   world.expectWalk(start?.x, start?.z)
 }
 // Where something is, marked on the map for as long as that stays open. Nothing on a walk points
 // the way there, because finding it by the land is the game.
-let marked = null
 function showOnMap({ x, z, name }) {
   switchMode('map')
-  marked = { x, z, name }
+  views.marked = { x, z, name }
   mapAround([x, z, x, z])
 }
 // The map around a box in metres (left, top, right, bottom), with the walker in the picture as well and
@@ -1102,16 +1086,13 @@ function mapAround([left, top, right, bottom]) {
   dirty = true
 }
 function pickStart(point) {
-  selected = null
   sketch?.take(null)
-  const where = point ? player.start(...point, 25, false, true) : null
-  s.picking = true
-  spot = where?.error ? null : where
+  views.pick(point ? player.start(...point, 25, false, true) : null)
   sync()
-  pickError = where?.error
   startBar()
 }
 function startBar() {
+  const { spot, pickError } = views
   const message = t(pickError || 'Select a spot on the map')
   const origin = walkSpot()
   const distance = spot && origin ? round(hypot(origin.x - spot.x, origin.z - spot.z)) : null
@@ -1124,7 +1105,7 @@ function startBar() {
     ${btn('cancelPick', X, 'Cancel selection', 'round')}`
   if (spot) el('confirmWalk').onclick = () => switchMode('walk')
   el('cancelPick').onclick = () => {
-    leave({ keepWalk: overWalk })
+    leave({ keepWalk: views.overWalk })
     sync()
     dock()
   }
@@ -1180,6 +1161,7 @@ function lockMouse(tries = 5) {
 // Keep the orbit target in front of the window so zoom and rotate remain available.
 function lookout([x, z, height, heading, down, fov]) {
   leave()
+  views.enter('aerial')
   // A narrow portrait screen would otherwise crop out the shop on the right.
   const narrow = clamp((0.74 - innerWidth / innerHeight) / 0.28, 0, 1)
   const yaw = (-(heading + 14 * narrow) * Math.PI) / 180,
@@ -1188,7 +1170,6 @@ function lookout([x, z, height, heading, down, fov]) {
   const a = x - sin(yaw) * cos(pitch) * r,
     b = z - cos(yaw) * cos(pitch) * r
   Object.assign(s, {
-    mode: 'aerial',
     x: a,
     z: b,
     yaw,
@@ -1231,14 +1212,14 @@ function travel(position, capture = false) {
 }
 function startHost() {
   if (s.mode !== 'walk') {
-    if (s.mode === 'map' && !spot && !selected && !walkSpot()) {
+    if (s.mode === 'map' && !views.spot && !views.selected && !walkSpot()) {
       const at = player.start(chart.view.x, chart.view.z, 110, false, true)
       if (at.error) {
         modal.close()
         tell(at.error)
         return false
       }
-      spot = at
+      views.spot = at
     }
     switchMode('walk', false)
   }
@@ -1251,14 +1232,13 @@ function startWalk({ place, position, capture = true } = {}) {
   if (!view) {
     const { x, z } = position ?? s
     Object.assign(chart.view, { x, z, scale: 0.65 })
-    s.mode = 'map'
+    views.enter('map')
     pickStart([x, z])
     return
   }
   Object.assign(s, view)
   offeredAt = -Infinity
-  s.mode = 'walk'
-  stood = null
+  views.enter('walk')
   outing?.land()
   if (position?.roof) player.standOnRoof(position.y ?? true)
   player.refreshWater()
@@ -1269,9 +1249,9 @@ function startWalk({ place, position, capture = true } = {}) {
 }
 // What Back would step out of, from the view up to the window on top of it.
 const stepsIn = () => [
-  s.mode !== (onFoot() ? 'walk' : 'aerial') || route || selected || s.orbitFov,
-  overWalk && !onFoot(),
-  s.mode === 'map' && selected,
+  s.mode !== (onFoot() ? 'walk' : 'aerial') || route || views.selected || s.orbitFov,
+  views.overWalk && !onFoot(),
+  s.mode === 'map' && views.selected,
   s.mode === 'map' && guide.searching,
   s.picking || sketch?.tool,
   belt.opened,
@@ -1286,8 +1266,8 @@ function stepBack() {
   else if (sketch?.tool) sketch.take(null)
   else if (belt.opened) belt.hide()
   else if (s.mode === 'walk') switchMode('aerial')
-  else if (selected) closePlace()
-  else if (overWalk) switchMode('walk', false)
+  else if (views.selected) closePlace()
+  else if (views.overWalk) switchMode('walk', false)
   else reset()
 }
 function switchMode(mode, capture = true) {
@@ -1302,19 +1282,19 @@ function switchMode(mode, capture = true) {
     openPhoto(photo)
     return
   }
-  if (mode === s.mode && !route && !selected) {
-    if (mode === 'walk') lockMouse()
+  if (mode === s.mode && !route && !views.selected) {
+    if (mode === 'walk' && capture) lockMouse()
     return
   }
   // The card is all that lies over the map.
-  if (mode === 'map' && s.mode === 'map' && selected) {
+  if (mode === 'map' && s.mode === 'map' && views.selected) {
     closePlace()
     return
   }
   const prev = s.mode,
-    p = selected,
+    p = views.selected,
     hadRoute = !!route,
-    chosen = spot
+    chosen = views.spot
   if (mode === 'walk' && route) {
     const { x, z, yaw, pitch } = trip.pose(route.d, H, true)
     leave()
@@ -1335,12 +1315,11 @@ function switchMode(mode, capture = true) {
     s.pitch = clamp(pitch, -1.5, 1.5)
     return
   }
-  if (mode === 'walk' && !chosen && !s.picking && walkSpot()) {
-    if (!overWalk || !stood) return travel(walkSpot(), capture)
+  if (mode === 'walk' && views.canResume(route)) {
+    if (!views.overWalk) return travel(walkSpot(), capture)
     leave({ keepWalk: true })
-    s.mode = 'walk'
-    stood = null
-    offeredAt = -Infinity
+    views.enter('walk')
+      offeredAt = -Infinity
     // The phone may have turned or the lens setting changed over the map.
     s.walkLens = walkLens(innerWidth, innerHeight, tuning.lens)
     if (s.autoLens) s.fov = s.walkLens
@@ -1361,10 +1340,9 @@ function switchMode(mode, capture = true) {
   leave({ keepWalk: mode === 'map' && prev === 'walk' })
   if (mode === 'map') {
     teacher?.did('map')
-    overWalk = prev === 'walk'
     guide.reset()
     chart.home()
-    s.mode = 'map'
+    views.enter('map')
     if (p || prev === 'photo' || hadRoute || prev === 'walk' || s.r < 500)
       Object.assign(chart.view, { x: p ? p.pose[0] : s.x, z: p ? p.pose[1] : s.z, scale: !onFoot() ? 0.62 : mapper.squares < 200 ? 2 : 1.2 })
     // Friends have drawn something, and that is what the map was opened for.
@@ -1390,7 +1368,7 @@ function switchMode(mode, capture = true) {
       })
     else if (prev === 'map') Object.assign(s, pose(home()))
     else if (prev !== 'aerial' || hadRoute) Object.assign(s, { r: 230, pitch: 0.46, lift: 3 })
-    s.mode = mode
+    views.enter(mode)
   }
   sync()
   dock()
@@ -2576,7 +2554,7 @@ async function openPhoto(i) {
   photo = (i + local.length) % local.length
   const p = local[photo]
   compareModel = false
-  s.mode = 'photo'
+  views.enter('photo')
   s.x = p.x
   s.z = p.z
   s.yaw = p.yaw || 0
@@ -2633,7 +2611,7 @@ function photoBar() {
 function beginRoute({ d = 0, playing = !reduced, foot = false } = {}) {
   leave()
   route = routePlayer({ trip, H, bar, icon, btn, exit: reset, redraw: () => { dirty = true } }, { d, playing, foot })
-  s.mode = 'aerial'
+  views.enter('aerial')
   sync()
   route.show()
 }
@@ -2928,7 +2906,7 @@ function navigate() {
       lockWorks = dirty = true
       if (s.mode !== 'walk' || modal.open) document.exitPointerLock()
     } else {
-      releaseControls(overWalk)
+      releaseControls(views.overWalk)
       lockAsked = 0
       if (s.mode === 'walk' && !modal.open) document.body.classList.remove('clean')
     }
@@ -3136,7 +3114,7 @@ function navigate() {
       }
       if (layer === map) {
         if (f.pin) f.pin.click()
-        else if (selected) clearMapFocus()
+        else if (views.selected) clearMapFocus()
         else if (world && !onFoot()) pickStart(chart.unproject(e.clientX, e.clientY))
       }
     }
@@ -3178,7 +3156,7 @@ function navigate() {
   })
   const directions = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
   keyboard.listen((e, k) => {
-    if (s.mode === 'map' && !e.altKey && !modal.open && !s.picking && !selected && e.target.tagName !== 'INPUT' && sketch.key(e, k)) {
+    if (s.mode === 'map' && !e.altKey && !modal.open && !s.picking && !views.selected && e.target.tagName !== 'INPUT' && sketch.key(e, k)) {
       e.preventDefault()
       return
     }
@@ -3316,8 +3294,7 @@ function navigate() {
     }
     if (k === 'm' && !e.repeat) {
       document.body.classList.remove('clean')
-      if (s.mode === 'map' && walkSpot() && !s.picking) switchMode('walk')
-      else switchMode('map')
+      switchMode(views.mapButton())
       return
     }
     if (k === 'e' && s.mode === 'walk' && e.target.tagName !== 'INPUT') {
@@ -3422,7 +3399,7 @@ function navigate() {
       return
     }
     if (route) return b === 'a' ? el('play').click() : b === 'b' ? stepBack() : undefined
-    if (b === 'view') return switchMode(s.mode === 'map' && walkSpot() ? 'walk' : 'map', false)
+    if (b === 'view') return switchMode(views.mapButton(), false)
     if (s.mode === 'map' && (b === 'rt' || b === 'lt')) return sketch.press(b === 'rt' ? 'pen' : 'rubber')
     if (s.mode === 'map' && b === 'x') return sketch.undo()
     if (s.mode !== 'walk') return b === 'a' ? switchMode('walk', false) : b === 'b' && stepsIn() ? stepBack() : undefined
@@ -3580,7 +3557,7 @@ async function start() {
     gradeSquare(grid)
     gradeStadium(grid)
     H = sampler(grid)
-    s.mode = 'map'
+    views.enter('map')
     tell('WebGL 2 is unavailable. Showing the interactive map.', 6000)
   }
   trip = journey(data.route)
@@ -3817,7 +3794,7 @@ async function start() {
     friends: () => friends.others, sound: ambience.forage, drawn: groundSeen, bins: openBins })
   chart = atlas(map, data, H, () => { dirty = true })
   guide = mapGuide(places, chart, icon, result => {
-    if (result?.lines && selected) closePlace()
+    if (result?.lines && views.selected) closePlace()
     if (result && !result.lines && world) visit(result)
     dirty = true
   })
@@ -3974,7 +3951,7 @@ async function start() {
   // can come before the next frame.
   for (const type of ['click', 'keydown']) window.addEventListener(type, back.sync)
   const remember = () => {
-    keepPlace(s.mode === 'walk' ? standing(s, player) : overWalk && stood)
+    keepPlace(views.checkpoint(player))
     mapper?.save()
   }
   window.addEventListener('pagehide', remember)
@@ -4163,7 +4140,7 @@ async function start() {
         syncThrow()
         if (s.mode !== 'map') drawPins()
         syncReset()
-        const at = s.mode === 'map' ? spot || chart.view : s
+        const at = s.mode === 'map' ? views.spot || chart.view : s
         // The name of the street and the two links need not follow every step.
         placed = true
         const altitude = s.mode === 'walk' ? player.surface(s.x, s.z) + s.jump : H(at.x, at.z)
@@ -4172,7 +4149,7 @@ async function start() {
         if (s.mode === 'walk') needle.turn(s.yaw)
         else $('#north svg').style.transform = 'rotate(' + (s.mode === 'map' ? 0 : s.yaw) + 'rad)'
       }
-      picture.drawn(s, overWalk)
+      picture.drawn(s, views.overWalk)
       lastFrame = time
       dirty = crowded = false
     }
@@ -4244,7 +4221,7 @@ async function start() {
         ...(!powered(s) && { power: 'out' }),
         timeOfDay: s.timeOfDay,
         event: s.event,
-        place: selected?.name,
+        place: views.selected?.name,
         axes: 'Metres from 61.123 N, 29.86 E. +x east, +z south. Heading clockwise from north.',
         x,
         z,
@@ -4252,7 +4229,7 @@ async function start() {
         heading: facing,
         pitchDown: (s.pitch * 180) / Math.PI,
         ...(s.mode === 'walk' ? { verticalFov: s.fov } : {}),
-        ...(s.mode === 'map' ? { scale: chart.view.scale, picking: !!s.picking, start: spot, marked, sketch: sketch.status() } : {}),
+        ...(s.mode === 'map' ? { scale: chart.view.scale, picking: !!s.picking, start: views.spot, marked: views.marked, sketch: sketch.status() } : {}),
         ...(s.mode === 'walk'
           ? {
               jump: s.jump,
