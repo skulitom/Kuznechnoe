@@ -11,7 +11,7 @@ const point = p => new T.Vector3(...p)
 const direction = (a, b) => new T.Quaternion().setFromUnitVectors(a, b.normalize())
 
 // One batch per joint. All the small fittings move with the cloth.
-function pieces() {
+export function pieces() {
   const list = []
   function add(g, color) {
     g.deleteAttribute('uv')
