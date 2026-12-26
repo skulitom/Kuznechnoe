@@ -141,6 +141,12 @@ class TestHitches(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Premature'):
             profile.validate('night', {'start': start, 'results': {'night': row}})
 
+    def test_gap_limit_checks_every_run(self):
+        rows = [{'metrics': profile.metrics([16, gap])} for gap in (16, 1000, 999.999)]
+        report = {'samples': {'desktop/flat/first': {'runs': rows}}}
+        self.assertEqual(profile.gap_failures(report, 1000), [
+            {'sample': 'desktop/flat/first', 'run': 2, 'max': 1000}])
+
     def test_cli_regression_and_failed_scenario(self):
         start = walk(profile.starts['night'])
         night = dict(start, timeOfDay='night')
@@ -161,6 +167,14 @@ class TestHitches(unittest.TestCase):
             self.assertEqual(invoke(20, '--output', str(file)), (0, ''))
             args = ['--baseline', str(file), '--tolerance', '10']
             self.assertEqual(invoke(22, *args)[0], 0)
+            limit = ['--gap-limit-ms', '1000']
+            self.assertEqual(invoke(999.9, *limit)[0], 0)
+            code, text = invoke([20] * 119 + [1000], *limit)
+            self.assertEqual(code, 1)
+            self.assertEqual(json.loads(text)['gapLimit'], {'ms': 1000, 'failures': [
+                {'sample': 'desktop/night', 'run': 1, 'max': 1000}]})
+            self.assertEqual(invoke(21, *args, '--gap-limit-ms', '20')[0], 1)
+            self.assertEqual(invoke(23, *args, *limit)[0], 1)
             code, text = invoke(23, *args)
             self.assertEqual(code, 1)
             self.assertTrue(json.loads(text)['comparison']['desktop/night/p99']['regression'])

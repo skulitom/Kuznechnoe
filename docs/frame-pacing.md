@@ -13,6 +13,10 @@ python tools/profile_hitches.py dist --runs 3 --baseline baseline.json --toleran
 
 For a focused local check, run `python tools/profile_hitches.py http://127.0.0.1:5177/ --case turn --case shop --device desktop`. Without `--output`, JSON goes to stdout and progress goes to stderr. Use `python tools/test_profile_hitches.py` to check validation, statistics and exit codes without a browser.
 
+To catch any pause of a second or longer on the flat route, run
+`python tools/profile_hitches.py dist --case flat --device desktop --runs 3 --gap-limit-ms 1000`.
+This optional limit checks every run, including outliers that disappear from the median. You can combine it with a baseline or use it alone. The report lists each failing sample, run number and maximum interval under `gapLimit.failures`.
+
 ## What runs
 
 Each case starts in a fresh browser context on a clear summer day. Desktop uses 1280 × 720. Mobile uses a 390 × 844 touch viewport and a fourfold CPU slowdown. Set `--mobile-cpu 1` for normal speed. By default both devices run the original four cases once. For sustained reversals, moving turns and busy interiors, add `--case spins --case weave --case market --case flat` on both builds. These cases are opt-in so existing baseline files still work.
@@ -43,7 +47,7 @@ With `--baseline`, the `comparison` entries give the previous value, measured va
 | Exit | Meaning |
 | --- | --- |
 | 0 | Valid run within tolerance, or a new reference run |
-| 1 | At least one selected metric exceeded its limit. The report includes the failures. |
+| 1 | A comparison failed or an interval reached the specified gap limit. The report includes the failures. |
 | 2 | Invalid scenario, browser failure, incompatible baseline or input error. No new timing report is produced. |
 
 The probe measures elapsed time between successive `requestAnimationFrame` callbacks, starting immediately before input. The game clock, loading queues and WebGL draws run normally. The intervals include main-thread work and browser scheduling. They cannot isolate GPU time, prove presentation on a physical display or predict a particular phone's performance. Use hardware acceleration for useful comparisons. A diagnostic run with WebGL draws disabled can verify the route and input checks, but its timings cannot serve as a baseline. This runner always leaves rendering enabled. Software WebGL can be very slow, and `--timeout` controls the waiting limit in seconds. For page loading and network measurements use [profile_walk.py](../tools/profile_walk.py).

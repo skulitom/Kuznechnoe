@@ -227,6 +227,13 @@ def compare(report, baseline, fields, tolerance):
     return checks
 
 
+def gap_failures(report, limit):
+    # One pause matters even if the median of several runs stays low.
+    return [{'sample': name, 'run': i, 'max': row['metrics']['max']}
+            for name, sample in report['samples'].items()
+            for i, row in enumerate(sample['runs'], 1) if row['metrics']['max'] >= limit]
+
+
 def measure(browser, base, args):
     samples = {}
     for run in range(args.runs):
@@ -277,11 +284,14 @@ def main():
     parser.add_argument('--output', type=Path, help='JSON report file, otherwise stdout')
     parser.add_argument('--baseline', type=Path, help='A previous JSON report')
     parser.add_argument('--tolerance', type=float, default=20, help='Allowed increase in percent')
+    parser.add_argument('--gap-limit-ms', type=float, help='Require every measured frame interval to be below this limit')
     parser.add_argument('--metric', action='append', choices=('median', 'p95', 'p99', 'max', 'over33', 'over50'),
                         help='Compare these fields, default p95, p99 and max')
     args = parser.parse_args()
     if args.runs < 1 or args.timeout < 1 or not 1 <= args.mobile_cpu < math.inf or not 0 <= args.tolerance < math.inf:
         parser.error('Runs, timeout and CPU slowdown must be at least one. Tolerance must be non-negative.')
+    if args.gap_limit_ms is not None and not 0 < args.gap_limit_ms < math.inf:
+        parser.error('The gap limit must be positive and finite')
     if args.baseline and args.output and args.baseline.resolve() == args.output.resolve():
         parser.error('Write to a different file from the baseline.')
     try:
@@ -293,6 +303,10 @@ def main():
                 report = measure(browser, base, args)
         if args.baseline:
             report['comparison'] = compare(report, baseline, args.metric or ['p95', 'p99', 'max'], args.tolerance)
+        pauses = []
+        if args.gap_limit_ms is not None:
+            pauses = gap_failures(report, args.gap_limit_ms)
+            report['gapLimit'] = {'ms': args.gap_limit_ms, 'failures': pauses}
         text = json.dumps(report, indent=2, allow_nan=False) + '\n'
         if args.output:
             args.output.write_text(text, encoding='utf-8')
@@ -301,7 +315,10 @@ def main():
         failed = [name for name, item in report.get('comparison', {}).items() if item['regression']]
         if failed:
             print('Regressions:', ', '.join(failed), file=sys.stderr)
-        return int(bool(failed))
+        for pause in pauses:
+            print(f"{pause['sample']} run {pause['run']} reached the gap limit "
+                  f"({pause['max']} ms >= {args.gap_limit_ms} ms)", file=sys.stderr)
+        return int(bool(failed or pauses))
     except (Error, OSError, AssertionError, KeyError, ValueError, TypeError) as error:
         print(f'No valid benchmark: {error}', file=sys.stderr)
         return 2
