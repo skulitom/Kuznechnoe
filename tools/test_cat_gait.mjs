@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { catModel, strideLength, trotLength, turnRadius } from '../src/catModel.js'
+import { albumCats } from '../src/cats.js'
+import { catLighting, catModel, strideLength, trotLength, turnRadius } from '../src/catModel.js'
 
 const calm = { lie: 0, sleep: 0, wash: 0, beat: 0, stretch: 0, tail: 0, mouth: 0, run: 0, crouch: 0, wiggle: 0 }
 function cat() {
@@ -65,4 +66,20 @@ test('the ears follow a glance and fold back under the petting hand', () => {
     assert.ok(ear.rotation.x < still[i].x)
     assert.ok(Math.abs(ear.rotation.z) > Math.abs(still[i].z))
   }
+})
+
+test('cats with the same coat keep their own faces on a shared mesh', () => {
+  const faces = new Map(), maps = new Set()
+  for (const { coat, name } of albumCats) {
+    const root = new T.Group(), { material } = catLighting()
+    catModel(root, coat, material, name)
+    const head = root.getObjectByName('face').geometry
+    const first = faces.get(coat)
+    if (first) {
+      assert.equal(head.attributes.position, first.attributes.position)
+      assert.notDeepEqual(head.attributes.color.array, first.attributes.color.array, name)
+    } else faces.set(coat, head)
+    maps.add(material.map)
+  }
+  assert.equal(maps.size, 1)
 })
