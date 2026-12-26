@@ -50,7 +50,7 @@ test('far away the relief blurs to level ground of the same brightness', () => {
 })
 
 test('the blades cover the ground, a few of them dry, and a meadow is as bright close by as farther off', () => {
-  // The size that phones paint, and the numbers of the ground's shader in landscape.js.
+  // The size that phones paint, and the numbers of the ground shader in terrainSurface.js.
   const all = 512 * 512, { data } = gritLayers(512)
   let bare = 0, dry = 0, light = 0, open = 0
   for (let i = 8 * all; i < 12 * all; i += 4) {

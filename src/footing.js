@@ -67,7 +67,7 @@ function shopFront(x, z) {
   if (yard.some(([left, right, near, far]) => u > left && u < right && w >= near && w < far)) return 'gravel'
 }
 
-// Loose ground that the map knows nothing about and landscape.js draws by itself: the pine
+// Loose ground painted over the map includes the pine
 // hollow, the car park of the beach and the sandy yard beside Priozerskoye.
 function looseGround(x, z) {
   if (sandDistance(x, z) === 0) return 'sand'

@@ -163,7 +163,7 @@ import {
   bendRoad,
 } from '../src/eastRidge.js'
 import { outlineDistance, pathDistance, pinePaths, sedgeDistance, stripDistance } from '../src/ridgeClearings.js'
-import { courtWinter } from '../src/courtWinter.js'
+import { courtOnGround } from '../src/courtWinter.js'
 import { eastSurface, groundNoise, noise } from '../src/stoneSurface.js'
 import { onKnoll, plantThicket, thicketDistance } from '../src/churchThicket.js'
 import { footRoad, paces, plantFoothill, roadWidth, underHill } from '../src/foothillRoad.js'
@@ -2835,9 +2835,6 @@ test('every tile of ground keeps the shader details of the places on it', () => 
     if(d<7.){ d=7.; }`
   const places = findPlaces(glsl)
   assert.deepEqual(places.map((p) => p.box), [[10, 30, -20, 20], [-90.5, -60, -8, 0], [40, Infinity, -Infinity, Infinity]])
-  // The texture coordinates behind `town` start at the south-west corner of the ground.
-  const [ground, shapes] = ['landscape', 'groundTiles'].map(name => readFileSync(new URL(`../src/${name}.js`, import.meta.url), 'utf8'))
-  assert.ok(shapes.includes('uv[k * 2 + 1] = 1 - z / (dim - 1)') && ground.includes('vec2 town=m-vec2(2800.);'))
   const none = withPlaces(glsl, new Set())
   for (const kept of ['only a comment', 'd=3.', 'd=4.', 'd=5.', 'd=7.']) assert.ok(none.includes(kept), kept)
   for (const cut of ['d=1.', 'd=2.', 'd=6.']) assert.ok(!none.includes(cut), cut)
@@ -2879,10 +2876,8 @@ test('the ground has a noise of its own and shares the rest with everything else
 })
 
 test('the thaw in the court lies within the limits the ground knows it by', () => {
-  const limits = ground => ground.match(/courtWinter\(s, season, assets, undefined, '([^']*)'\)/)[1]
-  const within = limits(readFileSync(new URL('../src/landscape.js', import.meta.url), 'utf8'))
   const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>\n#include <project_vertex>', fragmentShader: '#include <common>\n#include <alphamap_fragment>' }
-  courtWinter(shader, {}, {}, undefined, within)
+  courtOnGround(shader, {}, {})
   const [{ box }] = findPlaces(shader.fragmentShader)
   // The same turn as in the vertex shader.
   const [x0, z0, ...turn] = shader.vertexShader.match(/vec2 rel=[^]*?courtXY=[^;]*;/)[0].match(/-?\d*\.\d+/g).map(Number)

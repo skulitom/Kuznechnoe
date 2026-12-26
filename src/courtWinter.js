@@ -1,3 +1,8 @@
+// Only tiles intersecting the rotated court need its thaw in the ground program.
+export function courtOnGround(shader, season, assets) {
+  courtWinter(shader, season, assets, undefined, 'rockP.x>1143. && rockP.x<1225. && rockP.z>43. && rockP.z<123. && ')
+}
+
 // All overlapping ground batches use a single field of compacted snow.
 // Project from town metres so a rut crosses the join between road and lawn.
 // `within` limits the court once more, for the ground: see groundPlaces.js.

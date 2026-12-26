@@ -1,9 +1,22 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
+import { groundTiles } from '../src/groundTiles.js'
+import { terrainSurface } from '../src/terrainSurface.js'
 import { terrainMeshes } from '../src/terrainMeshes.js'
 
 const n = 12, dim = 14 * n + 1
+
+test('texture coordinates give the shader town metres from the south-west corner', () => {
+  const tiles = groundTiles(new Int16Array(29 * 29), { carve: () => null })
+  assert.match(terrainSurface, /vec2 m=vMapUv\*5600\.;/)
+  assert.match(terrainSurface, /vec2 town=m-vec2\(2800\.\);/)
+  for (const { position, uv } of tiles) for (let i = 0; i < uv.length / 2; i++) {
+    assert.ok(Math.abs(uv[2 * i] * 5600 - 2800 - position[3 * i]) < .001)
+    assert.ok(Math.abs(uv[2 * i + 1] * 5600 - 2800 + position[3 * i + 2]) < .001)
+  }
+})
+
 function tile(cut = false) {
   const plane = new T.PlaneGeometry(400, 400, n, n).rotateX(-Math.PI / 2)
   const { position, normal, uv } = plane.attributes, faces = plane.index.array
