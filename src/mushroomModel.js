@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { gloss, plain } from './foodParts.js'
+import { late } from './liquid.js'
 import { ripe } from './foragePlan.js'
 import { mushroomIds } from './mushroomPlan.js'
 
@@ -12,17 +12,108 @@ const dice = n => {
 }
 const swatch = new T.Color(), other = new T.Color()
 
+
+// A single set of tiles for picked mushrooms. The long side of each
+// strip runs round the stalk or the rim. All patterns meet at the seam.
+const gills = new Set(['muhomor', 'syroezhka', 'ryzhik', 'openok', 'lisichka'])
+function mushroomSkin() {
+  const w = 512, h = 256, data = new Uint8Array(w * h * 4)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const a = 2 * PI * x / w, t = (y % 64) / 64, i = y * w + x
+    const noise = dice(i + 1), grain = dice(floor(x / 3) + w * floor(y / 2))
+    let shade, earth = 0
+    if (y < 64) {
+      // Soft, irregular blooms in the cap skin with little weathered spots.
+      const bloom = sin(9 * a + 23 * t + 2 * sin(6 * a - 15 * t)) * cos(16 * a - 21 * t)
+      shade = 232 + 18 * bloom + 20 * (noise - .5) + 17 * (grain - .5)
+      if (grain > .976) shade *= .67 + noise * .19
+    } else if (y < 128) {
+      // Interleaved long and short gills.
+      const arc = 38 * a + .52 * sin(6 * a + t * 4) + .28 * sin(17 * a - t * 2)
+      const short = min(1, max(0, 3 * t - .8 + .6 * sin(11 * a)))
+      shade = 241 - 122 * max(0, cos(arc)) ** 3 - short * 96 * max(0, -cos(arc)) ** 3
+    } else if (y < 192) {
+      // The sponge under a bolete.
+      shade = 232 + noise * 23 - (grain > .63 ? 76 : 15) * noise
+    } else {
+      const fibre = sin(54 * a + 2 * sin(6 * t + 6 * a)) + .7 * sin(90 * a - 3 * t)
+      shade = 223 + fibre * 16 + noise * 21
+      // Birch and aspen boletes have dark, broken scales on a pale stem.
+      if (x < w / 2 && grain > .87) shade *= .15 + .32 * noise
+      earth = min(1, max(0, 1.15 - t * 6 + .38 * sin(6 * a) + .8 * (grain - .5)))
+      shade *= 1 - earth * (.5 + .39 * noise)
+    }
+    data[4 * i] = min(255, shade)
+    data[4 * i + 1] = min(255, shade * (1 - .46 * earth))
+    data[4 * i + 2] = min(255, shade * (1 - .77 * earth))
+    data[4 * i + 3] = 255
+  }
+  const map = new T.DataTexture(data, w, h)
+  map.wrapS = T.RepeatWrapping
+  map.generateMipmaps = true
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.magFilter = T.LinearFilter
+  map.anisotropy = 4
+  map.needsUpdate = true
+  return map
+}
+
+// Unwrap after smoothing so the texture seam and the underside of the rim
+// don't change the normals. The forest and basket keep the plain indexed mesh.
+function picked(g, id, surface, sides, rows) {
+  const stem = surface === 'stem' || id === 'lisichka'
+  if (stem) {
+    // The end normally buried in the moss is exposed in the hand.
+    const indices = Array.from(g.index.array)
+    for (let j = 1; j < sides - 1; j++) indices.push(0, j, j + 1)
+    g.setIndex(indices)
+  }
+  const trumpet = id === 'lisichka', scales = id === 'osinovik' || id === 'berezovik'
+  const foot = trumpet ? .18 : 0, lip = trumpet ? .51 : .24
+  const out = g.toNonIndexed(), uv = new T.BufferAttribute(new Float32Array(out.attributes.position.count * 2), 2)
+  for (let row = 0; row < rows; row++) {
+    const t = (row + .5) / rows, stalk = surface === 'stem' || t < foot
+    const below = !stalk && (surface === 'veil' || t < lip)
+    const strip = stalk ? 3 : !below ? 0 : gills.has(id) ? 1 : 2
+    const low = stalk || surface === 'veil' ? 0 : below ? foot : lip
+    const high = stalk ? foot || 1 : below && surface !== 'veil' ? lip : 1
+    for (let j = 0; j < sides; j++) for (let k = 0; k < 6; k++) {
+      const i = (row * sides + j) * 6 + k, vertex = g.index.getX(i)
+      const v = min(1, max(0, (floor(vertex / sides) / rows - low) / (high - low)))
+      const u = (j + (k === 2 || k >= 4 ? 1 : 0)) / sides
+      uv.setXY(i, stalk ? u * .49 + (scales ? .005 : .505) : u, (strip * 64 + 2 + 60 * v) / 256)
+    }
+  }
+  if (stem) for (let i = rows * sides * 6; i < uv.count; i++) {
+    const p = out.attributes.position
+    uv.setXY(i, .41 + p.getX(i) * 3, .61 + p.getZ(i) * 3)
+    out.attributes.normal.setXYZ(i, 0, -1, 0)
+    swatch.set(0x62391f).multiplyScalar(.82 + .46 * dice(g.index.getX(i))).toArray(out.attributes.color.array, 3 * i)
+  }
+  out.setAttribute('uv', uv)
+  return out
+}
+
 // Turned from a curve through [radius, height, colour]. `wave` bends the rim
 // and `paint` adds flecks. Points close together keep a colour edge sharp.
-function turned(points, { sides = 18, fine = 3, wave, paint, lean = 0 } = {}) {
+function turned(points, { sides = 18, fine = 3, wave, paint, lean = 0, held, surface = 'veil' } = {}) {
   const curve = new T.SplineCurve(points.map(([r, y]) => new T.Vector2(r, y))), rows = (points.length - 1) * fine, place = [], colour = [], index = []
+  // Varying the height around the rim must not split the pole into a slit.
+  const cap = held && surface === 'cap'
+  const apex = cap && wave ? max(...Array.from({ length: sides }, (_, j) => wave(j * 2 * PI / sides, 1)[1])) : 0
   for (let i = 0; i <= rows; i++) {
     const t = i / rows, at = t * (points.length - 1), k = min(points.length - 2, floor(at)), p = curve.getPoint(t)
     for (let j = 0; j < sides; j++) {
-      const a = 2 * PI * j / sides, [grow, lift] = wave?.(a, t) ?? [1, 0], r = max(0, p.x) * grow, y = p.y + lift
+      const a = 2 * PI * j / sides, [grow, lift] = wave?.(a, t) ?? [1, 0], r = max(0, p.x) * grow
+      const y = p.y + (cap ? lift * min(1, t * 9) + max(0, (t - .74) / .26) * (apex - lift) : lift)
       const x = r * cos(a) + lean * y, z = r * sin(a)
       swatch.set(points[k][2]).lerp(other.set(points[k + 1][2]), at - k)
       paint?.(swatch, a, t, y, r, x, z)
+      if (cap && t > .28) {
+        const bloom = .11 * sin(x * 221 + 2 * sin(z * 139)) * cos(z * 169 - x * 38)
+        swatch.multiplyScalar(1.05 + bloom)
+      }
+      if (held && surface === 'stem') swatch.multiplyScalar(1 - .28 * max(0, 1 - t * 4) - .22 * max(0, 6 * t - 5))
       place.push(x, y, z)
       colour.push(swatch.r, swatch.g, swatch.b)
       if (!i) continue
@@ -35,7 +126,8 @@ function turned(points, { sides = 18, fine = 3, wave, paint, lean = 0 } = {}) {
   g.setAttribute('color', new T.Float32BufferAttribute(colour, 3))
   g.setIndex(index)
   g.computeVertexNormals()
-  return g
+  if (cap) for (let j = sides * rows; j < place.length / 3; j++) g.attributes.normal.setXYZ(j, 0, 1, 0)
+  return held ? picked(g, held, surface, sides, rows) : g
 }
 const mix = (colour, to, share) => colour.lerp(other.set(to), share)
 // Soft patches over the top of a cap, and streaks down a stem.
@@ -47,9 +139,9 @@ const dome = ({ low, high, dent = 0, full = 1 }, out) => low + (high - low) * ma
 // The cap from the stem out under the rim and over the top.
 function cap({ r, low, under, skin, middle = skin, rim = skin, gills = under, droop = .006, ...more }) {
   const shape = { low: low + .002, ...more }, over = [.985, .93, .83, .68, .5, .3, .12, 0].map(out => [r * out, dome(shape, out), out > .95 ? rim : out > .6 ? skin : middle])
-  return turned([[0, low + .014, gills], [r * .45, low + .007, under], [r * .92, low - droop, under], [r, low - .4 * droop, rim], ...over], { fine: 2, ...more })
+  return turned([[0, low + .014, gills], [r * .45, low + .007, under], [r * .92, low - droop, under], [r, low - .4 * droop, rim], ...over], { fine: 2, ...more, surface: 'cap' })
 }
-const stem = (radii, colours, high, more) => turned(radii.map((r, i) => [r, -.04 + (high + .054) * i / (radii.length - 1), colours[min(i, colours.length - 1)]]), { fine: 2, ...more, sides: floor((more.sides ?? 18) * .7) })
+const stem = (radii, colours, high, more) => turned(radii.map((r, i) => [r, -.04 + (high + .054) * i / (radii.length - 1), colours[min(i, colours.length - 1)]]), { fine: 2, ...more, surface: 'stem', sides: floor((more.sides ?? 18) * .7) })
 // Small dark scales all the way up a pale stem.
 const scaly = (colour, share) => (c, a, t, y) => { if (y > .008 && dice(a * 31 + y * 977) > .64) mix(c, colour, share * (.6 + .4 * dice(a * 7 + y * 311))) }
 const mottled = (colour, share, k = 0) => (c, a, t, y, r, x, z) => { if (t > .36) mix(c, colour, share * patch(x, z, k)) }
@@ -79,11 +171,11 @@ const shapes = {
     cap({ ...q, r: .083, low: .096, high: .152, full: .86, under: 0xece0b4, skin: 0x86512a, middle: 0x6e4120, rim: 0xc49a66, droop: .009, lean: .1, wave: a => [1 + .025 * sin(3 * a), .003 * sin(2 * a + 1)], paint: mottled(0x9d683a, .5) }),
   ],
   osinovik: q => [
-    stem([.02, .025, .0235, .021, .019, .018], [0xd8d2c4, 0xe7e2d6, 0xeeeae0], .134, { ...q, fine: (q.fine ?? 3) + 1, lean: -.09, paint: scaly(0x33291f, .85) }),
+    stem([.02, .025, .0235, .021, .019, .018], [0xd8d2c4, 0xe7e2d6, 0xeeeae0], .134, { ...q, fine: (q.fine ?? 3) + 1, lean: -.09, paint: scaly(0x33291f, q.held ? .27 : .85) }),
     cap({ ...q, r: .068, low: .131, high: .187, full: .84, under: 0xd9cfb9, skin: 0xc4481c, middle: 0xb23c15, rim: 0xd97a3c, droop: .009, lean: -.09, wave: a => [1 + .02 * sin(3 * a + 2), .002 * sin(2 * a)], paint: mottled(0xdb6a30, .5, 2) }),
   ],
   berezovik: q => [
-    stem([.016, .022, .0205, .0175, .0155, .0145], [0xcfc8b9, 0xe2ddd0, 0xe9e5da], .128, { ...q, fine: (q.fine ?? 3) + 1, lean: .13, paint: scaly(0x453b32, .75) }),
+    stem([.016, .022, .0205, .0175, .0155, .0145], [0xcfc8b9, 0xe2ddd0, 0xe9e5da], .128, { ...q, fine: (q.fine ?? 3) + 1, lean: .13, paint: scaly(0x453b32, q.held ? .24 : .75) }),
     cap({ ...q, r: .066, low: .125, high: .166, under: 0xd8cfbc, skin: 0x7c6049, middle: 0x664b37, rim: 0xa88c6f, lean: .13, wave: a => [1 + .03 * sin(2 * a), .004 * sin(2 * a + .6)], paint: mottled(0x99795c, .55, 4) }),
   ],
   maslenok: q => [
@@ -99,7 +191,7 @@ const shapes = {
   lisichka: q => [turned([
     [.008, -.03, 0xf3c763], [.0085, .01, 0xf2bd48], [.0125, .034, 0xf0ad2a], [.026, .051, 0xf0a41c], [.042, .061, 0xf2a81e], [.0445, .065, 0xf7ba3c],
     [.036, .064, 0xf3ab22], [.02, .056, 0xeea01a], [.008, .046, 0xe6951a], [0, .043, 0xe08e18],
-  ], { ...q, sides: floor((q.sides ?? 18) * 1.4), lean: .12, wave: (a, t) => { const out = max(0, sin(PI * min(1, t * 1.05))) ** 2; return [1 + out * (.1 * sin(3 * a) + .06 * sin(7 * a + 1)), out * (.006 * sin(4 * a + .5) + .003 * sin(7 * a))] },
+  ], { ...q, surface: 'cap', sides: floor((q.sides ?? 18) * 1.4), lean: .12, wave: (a, t) => { const out = max(0, sin(PI * min(1, t * 1.05))) ** 2; return [1 + out * (.1 * sin(3 * a) + .06 * sin(7 * a + 1)), out * (.006 * sin(4 * a + .5) + .003 * sin(7 * a))] },
     paint: (c, a, t) => { if (t < .5 && t > .16 && sin(a * 12) > .2) mix(c, 0xd9860f, .4) } })],
   syroezhka: q => [
     stem([.0135, .0155, .0145, .014, .015], [0xe9e4da, 0xf8f5ee], .066, { ...q, lean: .05 }),
@@ -142,10 +234,30 @@ export function mushroomGeometry(id, small = false) {
   return made.get(key)
 }
 
+const heldMeshes = new Map()
+let matte, silk, texture
+function inHand(id) {
+  if (heldMeshes.has(id)) return heldMeshes.get(id)
+  const parts = shapes[id]({ held: id })
+  // The raised scales on the fly agaric keep their own ivory colour.
+  for (const g of parts) if (!g.attributes.uv) {
+    const uv = new T.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, .5, .125)
+    g.setAttribute('uv', uv)
+  }
+  const body = mergeGeometries(parts)
+  heldMeshes.set(id, body)
+  return body
+}
+
 // In the hand it is held by the stem, a little below the cap.
 const stems = { bely: .05, osinovik: .072, berezovik: .07, maslenok: .026, mokhovik: .04, lisichka: .012, syroezhka: .03, ryzhik: .02, openok: .02, muhomor: .05 }
 export function mushroomModel(id) {
-  const group = new T.Group(), scale = .8, at = stems[id], mesh = new T.Mesh(mushroomGeometry(id), ['maslenok', 'muhomor'].includes(id) ? gloss() : plain())
+  const options = { userData: late, vertexColors: true, map: texture ??= mushroomSkin() }
+  const material = id === 'maslenok' || id === 'muhomor'
+    ? silk ??= new T.MeshPhongMaterial({ ...options, shininess: 42, specular: 0x453d36 })
+    : matte ??= new T.MeshLambertMaterial(options)
+  const group = new T.Group(), scale = .8, at = stems[id], mesh = new T.Mesh(inHand(id), material)
   mesh.scale.setScalar(scale)
   mesh.position.y = -at * scale
   group.add(mesh)
