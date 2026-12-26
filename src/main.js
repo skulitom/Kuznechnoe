@@ -3856,7 +3856,8 @@ async function start() {
     },
     after: id => campfire.after(id) })
   seeds = seedPlay({ s, player, meals, inside: indoors, carried: (x, z) => !!aboard(x, z), sound: (name, at) => ambience.forage(name, at, s.season === 3 ? .5 : 1),
-    strew: shot => world?.birds.strew(shot), send: shot => friends.strewSeeds(shot),
+    strew: shot => world?.birds.strew(shot, s.snowDepth ? player.surface(s.x, s.z) + s.snowLift + 1.05 : undefined),
+    send: shot => friends.strewSeeds(shot),
     open: (x, z) => !player.start(x, z, 0).error })
   // They would all wait for the first picture that somebody sees.
   const splash = event => { if (!document.hidden) world?.splash(event) }

@@ -8,6 +8,7 @@ import { inRange } from './disturbance.js'
 import { raining } from './conditions.js'
 import { building, nestSite } from './birdNests.js'
 import { lowBank, scramble } from './ducklings.js'
+import { animalFloor } from './snowDepth.js'
 
 const { PI, atan2, cos, exp, floor, hypot, max, min, sin } = Math
 const wrap = a => atan2(sin(a), cos(a))
@@ -19,7 +20,7 @@ const rest = 75
 
 // `where` names the ground, `water` the level of open water, `crown` finds a tree to
 // hide in and `clear` whether the way there is free of houses.
-export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges = [], beside = [], spots = pigeonSpots, cranes, trees, where, water, ground, crown = () => null, clear = () => true, reduced = false, random = Math.random }) {
+export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges = [], beside = [], spots = pigeonSpots, cranes, trees, where, water, ground, snowDepth, crown = () => null, clear = () => true, reduced = false, random = Math.random }) {
   const live = new Map(), gone = new Map(), last = new Map(), place = (x, z, kind) => open(x, z) && where(x, z, kind)
   // Seeds on the ground, and the meals they belong to.
   let grain = [], meals = [], served = 0, wetUntil = 0, nest
@@ -30,6 +31,18 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
   function stand(x, z) {
     const y = ground(x, z)
     return drawn(x, y, z) ?? y
+  }
+  // Only the bare ground can be cached. Even a resting bird follows a thaw
+  // or the taper of the snow mesh as the walker comes closer.
+  let eye
+  function plant(b, hop = 0, base = stand(b.x, b.z)) {
+    b.base = base
+    b.floor = animalFloor(snowDepth, eye, b.x, b.z, base, b.kind)
+    b.y = b.floor + hop
+  }
+  function touchdown(x, z) {
+    const base = stand(x, z)
+    return { x, y: base, z, base }
   }
   // Whoever has an eye on them learns that they are not there any more.
   function forget(f) {
@@ -68,7 +81,9 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
       const [x, z] = from(flock, .6 + .55 * plan.count + (plan.kind === 'crow' ? 5 : plan.kind === 'crane' ? 4 : 0))
       // Pigeons do not mind somebody in their midst.
       if (!place(x, z, plan.kind) || plan.kind === 'pigeon' && near(s, { x, z }, 2.2)) continue
-      bird(plan.kind, flock, x, z, stand(x, z)).order = i
+      const b = bird(plan.kind, flock, x, z, stand(x, z))
+      b.base = b.y
+      b.order = i
       break
     }
     live.set(plan.id, flock)
@@ -228,7 +243,7 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
         const spread = 1 + .5 * f.members.length
         let x = goal.x + between(-spread, spread), z = goal.z + between(-spread, spread)
         if (water_ ? !water(x, z) : !place(x, z, f.kind) || !clear(b.x, b.z, x, z)) [x, z] = [goal.x, goal.z]
-        b.escape = { x, z, y: water_ ? f.level : stand(x, z) }
+        b.escape = water_ ? { x, z, y: f.level } : touchdown(x, z)
       } else {
         // By the time there are more houses it is above them.
         let a, tries = 0
@@ -243,18 +258,27 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
   function flying(b, dt) {
     const u = min(1, b.age / b.time), e = .22 * u + .78 * ease(u), [x, y, z] = b.from, { to } = b, dx = to.x - x, dz = to.z - z, d = hypot(dx, dz) || 1
     const side = b.bend * sin(PI * e), X = x + dx * e + dz / d * side, Z = z + dz * e - dx / d * side
+    // Ease into the live surface on final approach. Water, canopy and
+    // eaves have their own fixed heights and never get this correction.
+    if (to.base !== undefined && u > .5) {
+      const top = animalFloor(snowDepth, eye, to.x, to.z, to.base, b.kind)
+      to.y = to.base + (top - to.base) * ease(2 * u - 1)
+    }
     const Y = y + (to.y - y) * ease(u) + b.rise * sin(PI * min(1, u ** .8)) ** .8
     move(b, X, Y, Z, dt, 9)
     if (b.glance) b.glance = damp(b.glance, 0, 20, dt)
     b.open = min(1, b.open + dt * 9)
     b.floor = u < .5 ? b.from[1] : to.y
     b.legs = u < .1 || u > .88 && !to.hide ? birds[b.kind].on === 'ground' ? 1 : 0 : 0
+    // The small contact shadow crosses the slope before the feet arrive.
+    if (b.legs && u < 1 && snowDepth && eye.season === 3 && (u < .5 ? b.base : to.base) !== undefined)
+      b.floor = animalFloor(snowDepth, eye, X, Z, stand(X, Z), b.kind)
     // It brakes with the body upright before it lands.
     if (u > .85 && !to.hide) b.pitch = damp(b.pitch, .6, 10, dt)
     beat(b, dt, u < .3 || u > .8 ? 1 : .8, b.kind === 'crow' || b.kind === 'gull' || b.kind === 'pigeon' ? .12 : b.kind === 'magpie' ? .3 : 0)
     if (u < 1) return
     if (to.hide) b.gone = true
-    else Object.assign(b, { stride: null, mode: birds[b.kind].on === 'water' ? 'swim' : 'stand', age: 0, wait: between(.6, 3), open: 0, pitch: 0, roll: 0, y: to.y, speed: 0 })
+    else Object.assign(b, { stride: null, mode: birds[b.kind].on === 'water' ? 'swim' : 'stand', age: 0, wait: between(.6, 3), open: 0, pitch: 0, roll: 0, y: to.y, base: to.base, speed: 0 })
   }
   function move(b, x, y, z, dt, quick) {
     const vx = x - b.x, vy = y - b.y, vz = z - b.z, flat = hypot(vx, vz)
@@ -444,9 +468,8 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
     if (back) {
       const x = b.x - dx / d * hop * dt, z = b.z - dz / d * hop * dt
       if (place(x, z, b.kind)) { b.x = x; b.z = z }
-      b.floor = stand(b.x, b.z)
-      b.y = b.floor + .085 * hop
-    }
+      plant(b, .085 * hop)
+    } else plant(b, 0, b.base)
     if (t >= 1) b.squabble = null
   }
   function standing(b, f, people, dt) {
@@ -487,8 +510,7 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
       const step = hops ? pace * 1.6 * max(0, sin(2 * PI * b.stride.hop)) : pace, go = min(d, step * dt * max(.15, cos(turn)))
       b.x += sin(b.yaw) * go
       b.z += cos(b.yaw) * go
-      b.floor = stand(b.x, b.z)
-      b.y = b.floor + (hops ? .22 * length * max(0, sin(2 * PI * b.stride.hop)) : 0)
+      plant(b, hops ? .22 * length * max(0, sin(2 * PI * b.stride.hop)) : 0)
       // A pigeon holds its head still and lets the body catch up.
       const u = b.stride.hop % 1
       b.head = hops ? 0 : (b.kind === 'pigeon' || b.kind === 'wagtail' || big ? .8 : .3) * (u < .3 ? u / .3 : 1 - (u - .3) / .7)
@@ -513,7 +535,7 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
     } else {
       b.speed = 0
       b.stepping = 0
-      b.y = b.floor ??= stand(b.x, b.z)
+      plant(b, 0, b.base)
       // Peck a few times, then look round.
       if (b.peck >= 0) b.peck += dt
       if (b.bite && b.peck > .19) {
@@ -574,16 +596,27 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
   }
 
   // ----- Sunflower seeds -----
-  // `shot` is a handful from feedPlan.js, thrown by the player or by a friend.
-  function strew(shot) {
-    const [x, z] = middle(shot), hand = shot.hand ?? stand(shot.x, shot.z) + 1.05, at = [shot.x - .4 * sin(shot.yaw), hand, shot.z - .4 * cos(shot.yaw)]
+  function foodLevel(x, z, base) {
+    return animalFloor(snowDepth, eye, x, z, base, 'scrap')
+  }
+  function foodSpot(x, z, lake, height) {
+    const base = lake ? lake.level : stand(x, z)
+    const y = lake ? base : foodLevel(x, z, base)
+    return { base, height, to: [x, y + height, z], wet: !!lake }
+  }
+  // A player's hand may be lower in the snow. Only shot.hand itself
+  // identifies a handful from a window, which the flock won't remember.
+  function strew(shot, handY) {
+    const [x, z] = middle(shot)
+    const hand = shot.hand ?? handY ?? foodLevel(shot.x, shot.z, stand(shot.x, shot.z)) + 1.05
+    const at = [shot.x - .4 * sin(shot.yaw), hand, shot.z - .4 * cos(shot.yaw)]
     let meal = meals.find(m => near(m, { x, z }, oneMeal))
     if (!meal) meals.push(meal = { id: `m${served++}`, x, z, handfuls: 0, left: 0 })
     Object.assign(meal, { x, z, last: time, handfuls: meal.handfuls + 1, seed: shot.seed })
     const onLand = place(x, z, 'pigeon'), offer = shot.hand == null ? {} : null
     for (const { x, z, wait, time: t, arc, turn } of seedsOf(shot)) {
-      const lake = water(x, z), y = lake ? lake.level + .006 : stand(x, z) + .006
-      grain.push({ from: at, to: [x, y, z], x: at[0], y: at[1], z: at[2], wait, fall: t, time: t, arc, turn, age: 0, wet: !!lake, lost: !lake && !place(x, z, 'pigeon'), meal, offer })
+      const lake = water(x, z)
+      grain.push({ from: at, ...foodSpot(x, z, lake, .006), x: at[0], y: at[1], z: at[2], wait, fall: t, time: t, arc, turn, age: 0, lost: !lake && !place(x, z, 'pigeon'), meal, offer })
     }
     if (grain.length > mostSeeds) grain.splice(0, grain.length - mostSeeds)
     if (onLand) meal.call = true
@@ -612,7 +645,7 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
   function landing(b, m, people, from = b) {
     for (let i = 0; i < 10; i++) {
       const a = 2 * PI * random(), r = between(.5, 1.9), x = m.x + r * sin(a), z = m.z + r * cos(a)
-      if (place(x, z, b.kind) && !people.some(p => near(p, { x, z }, 1.3)) && clear(from.x, from.z, x, z)) return { x, y: stand(x, z), z }
+      if (place(x, z, b.kind) && !people.some(p => near(p, { x, z }, 1.3)) && clear(from.x, from.z, x, z)) return touchdown(x, z)
     }
   }
   function arrive(f, people) {
@@ -651,7 +684,7 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
         let x = home.x + between(-2.5, 2.5), z = home.z + between(-2.5, 2.5)
         if (!place(x, z, f.kind) || !clear(b.x, b.z, x, z)) ({ x, z } = home)
         b.alarm = between(0, 1.2)
-        b.escape = { x, y: stand(x, z), z }
+        b.escape = touchdown(x, z)
       }
     }
   }
@@ -693,14 +726,20 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
     for (const m of meals) m.left = 0
     for (const c of grain) {
       if (c.wait > 0) c.wait -= dt
-      else if (c.fall > 0) drop(c, dt, c.arc)
-      else c.age += dt
+      else drop(c, dt, c.arc)
       if (!c.eaten && !c.lost && !c.wet) c.meal.left++
     }
     grain = grain.filter(c => !c.eaten && c.age < lieFor)
     meals = meals.filter(m => m.left || time < m.last + lingers + 2)
   }
   function drop(c, dt, arc) {
+    // The same seed may still be here after the snow has settled.
+    if (snowDepth && eye.season === 3 && !c.wet) c.to[1] = foodLevel(c.to[0], c.to[2], c.base) + c.height
+    if (c.fall <= 0) {
+      c.y = c.to[1]
+      c.age += dt
+      return
+    }
     c.fall -= dt
     const u = 1 - max(0, c.fall) / c.time
     c.x = c.from[0] + (c.to[0] - c.from[0]) * u
@@ -729,17 +768,14 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
         if (!place(x, z, q.kind)) continue
         q.x = x
         q.z = z
-        q.floor = stand(x, z)
+        plant(q, q.y - q.floor)
       }
     }
   }
 
   // Crumbs fall by themselves while birds are close and the hand holds something.
   function feed(people, dt) {
-    for (const c of scraps) {
-      if (c.fall > 0) drop(c, dt, .45)
-      else c.age += dt
-    }
+    for (const c of scraps) drop(c, dt, .45)
     scraps = scraps.filter(c => !c.eaten && c.age < 40)
     shed -= dt
     const host = people.find(p => p.offer && p.still > 1.5)
@@ -752,13 +788,14 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
     shed = between(1.8, 3.4)
     // Towards one of them, a little short of it.
     const guest = guests[floor(random() * guests.length)], swims = birds[guest.kind].on === 'water', offer = {}
+    const hand = host.y + 1.05 + (host.id === 'me' ? eye.snowLift || 0 : 0)
     for (let i = 0; i < 3; i++) {
       for (let go = 0; go < 5; go++) {
         const a = atan2(guest.x - host.x, guest.z - host.z) + between(-.4, .4), r = min(4.6, hypot(guest.x - host.x, guest.z - host.z)) * between(.75, 1.05), x = host.x + sin(a) * r, z = host.z + cos(a) * r
         const lake = water(x, z), swim = !!lake
         if (swim !== swims || !swim && !place(x, z)) continue
-        const y = swim ? lake.level + .008 : stand(x, z) + .012, t = between(.4, .6)
-        scraps.push({ from: [host.x + sin(a) * .35, host.y + 1.05, host.z + cos(a) * .35], to: [x, y, z], x: host.x, y: host.y + 1, z: host.z, fall: t, time: t, age: 0, wet: swim, seed: random(), offer })
+        const t = between(.4, .6)
+        scraps.push({ from: [host.x + sin(a) * .35, hand, host.z + cos(a) * .35], ...foodSpot(x, z, lake, swim ? .008 : .012), x: host.x, y: hand - .05, z: host.z, fall: t, time: t, age: 0, seed: random(), offer })
         break
       }
     }
@@ -769,6 +806,7 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
     calls = []
     close = mirrored = false
     if (s.mode !== 'walk' || s.target) return false
+    eye = s
     time += dt
     if (s.season === 3 || s.weather === 'snow') wetUntil = 0
     else if (raining(s.weather)) wetUntil = time + 90
