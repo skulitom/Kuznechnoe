@@ -155,6 +155,26 @@ On wet days, look under awnings and between the wheels of tall parked cars. In s
 
 Run through autumn leaves and look back as the grass springs up. In winter, a hard landing can shake snow from the branches. At dusk, watch curtains move and lights come on one room at a time. Listen near the flats for voices, a television or a door falling shut. More stoves burn on cold evenings, and the wind bends the smoke over the roofs.
 
+### A few places worth revisiting
+
+Feed a street cat twice near the same spot at the same time of day. On another walk it may wait there again when its route takes it close by. A familiar cat can recognise you from across a yard, trill and trot over, or leave a little birch sprig at your feet. The sprig stays on the ground for about a minute. Pigeons remember a good feeding spot during a walk too. Let them eat two handfuls, walk a street away and come back.
+
+| Where to stand | What to watch for |
+| --- | --- |
+| [Outside Solnishko at dusk](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=evening&sky=clear#walk=61.12227309,29.88236036,171,24,32) | Stay a few steps away. Ryzhik may climb into a discarded carton, turn round and curl up. Switch to a thunderstorm to wake him. |
+| [Between the yards](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=evening&sky=clear#walk=61.12251539,29.88594173,251,0,62) | Listen for a watchdog starting up and another answering from across the lane on a dry evening. |
+| [By the kitchen window](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=daytime&sky=clear#walk=61.12226825,29.88235049,112,-10,66) | A neighbour opens the window and scatters seeds. Follow the pigeons down to the ground. |
+| [Station gardens](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=daytime&sky=clear#walk=61.11318397,29.87812952,68,5,65) | Listen for the broom on the path. Turn left to see the washing move in the wind. Bikes come and go between visits to the shops. |
+| [Under the spring trees](https://skulitom.github.io/Kuznechnoe/?lang=en&season=spring&time=daytime&sky=clear#walk=61.11442062,29.86890703,17,-6,49) | Watch a magpie make several trips with twigs in its bill. Look for the nest a little way up the trunk. |
+| [A woodland road at dawn](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=morning&sky=clear#walk=61.12211238,29.86947699,145,7,40) | Give the fox a few seconds to reach the verge. It looks both ways before trotting across. Getting too close sends it running. |
+| [The summer lake bank](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=daytime&sky=clear#walk=61.12297308,29.89141585,116,11,60) | Stand still without food in hand. A duckling may try a few times to climb the bank before sliding back to the brood. |
+| [A clearing after dark](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=night&sky=clear#walk=61.12326025,29.88753758,0,6,56) | Fireflies drift above the berry bushes. The steady lights on individual blades of grass are glow-worms. |
+| [Over Lake Okunovka](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=morning&sky=thunderstorm#walk=61.13676649,29.84457970,257,-26,71) | Let the storm run briefly, then choose **Clear**. Look away from the morning sun for a rainbow and a fainter second arc. |
+
+Walk the same line across [the meadow](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=daytime&sky=clear#walk=61.11915902,29.85072184,0,24,64) several times to wear a path. The town saves the worn grass, loose snow, discarded objects and branches shaken down by blasts. Boot and paw prints survive a reload for as long as the tracks last. Fresh snow builds up over the older ground cover, buries tracks and slowly thaws.
+
+Watch for windblown scraps of paper [on Molodyozhnaya](https://skulitom.github.io/Kuznechnoe/?lang=en&season=summer&time=daytime&sky=clear#walk=61.12465054,29.87793561,21,25,60). After a shower, stand by an entrance and listen to the last drops coming off the canopy. On winter nights, look for frost around the edges of apartment windows. The next morning, look up at the [roof vents on Novostroyek](https://skulitom.github.io/Kuznechnoe/?lang=en&season=winter&time=morning&sky=clear#walk=61.12227475,29.88215601,112,-40,58) for drifting vapour.
+
 ### Quarry blasts
 
 During morning and daytime walks, Rovnoye quarry blasts every 7–14 minutes of active play. The ground trembles first. The sound follows at its real speed, about six seconds later in the town centre, as a low roll with echoes off the ridges. In town the view only sways. On the rim of the pit it shakes hard, row by row of the shot, and close to the drill holes the pressure wave pushes you back as well. Farther away the blast is duller and quieter. Loose windows knock in their frames, a few times across town and in a clatter nearer the pit, and glasses clink in the cupboards indoors. Try standing [by Solnishko](https://skulitom.github.io/Kuznechnoe/?lang=en#walk=61.12239960,29.88213813,21.0032,6,65) to hear the windows rattle. The host sets the timing for a shared walk. Each player hears the blast from their own position. Press **N** to mute game sounds or use your device’s reduced motion setting to disable the shake.
