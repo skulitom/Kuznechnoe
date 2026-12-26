@@ -1,5 +1,6 @@
 // Wooden village houses with their windows, sheds, fences and garden beds, for the streets beyond the
 // old walking limits. A plan gives each house its walls, roof and openings, see shkolnayaPlan.js.
+import { dressings, sashes } from './cottagePanes.js'
 import { windowAspect } from './windowShadows.js'
 import * as T from 'three'
 import { away } from './sheet.js'
@@ -70,24 +71,6 @@ function render(c, w, h) {
     for (let i = 0; i < 40; i++) { c.fillStyle = 'rgba(80,74,60,.05)'; c.fillRect(rand() * w, top + rand() * half * .3, 3 + 9 * rand(), half * (.2 + .4 * rand())) }
   }
 }
-// Window sashes: the old kind with one pane over two, two plain panes, and a white cross.
-function sashes(c, w, h) {
-  const tile = w / 3
-  for (let i = 0; i < 3; i++) {
-    const x = i * tile, g = c.createLinearGradient(x, 0, x + tile, h)
-    for (const [k, tone] of [[0, '#5a6a70'], [.45, '#27323a'], [1, '#39464a']]) g.addColorStop(k, tone)
-    c.fillStyle = g
-    c.fillRect(x, 0, tile, h)
-    c.fillStyle = i === 1 ? 'rgba(214,206,186,.5)' : 'rgba(236,232,220,.72)'
-    for (const [l, r] of [[.06, .3], [.7, .94]]) { c.beginPath(); c.moveTo(x + l * tile, 0); c.lineTo(x + r * tile, 0); c.lineTo(x + (l < .5 ? .16 : .94) * tile, h); c.lineTo(x + (l < .5 ? .06 : .84) * tile, h); c.fill() }
-    c.fillStyle = '#eceae2'
-    const bar = (u, v, U, W) => c.fillRect(x + u * tile, v * h, U * tile, W * h)
-    bar(0, 0, 1, .055); bar(0, .945, 1, .055); bar(0, 0, .065, 1); bar(.935, 0, .065, 1)
-    if (i === 0) { bar(0, .29, 1, .05); bar(.47, .29, .06, .71) }
-    if (i === 1) bar(.465, 0, .07, 1)
-    if (i === 2) { bar(.47, 0, .06, 1); bar(0, .33, 1, .035); bar(0, .65, 1, .035) }
-  }
-}
 export const third = (k, l = 0, r = 1, lo = 0, hi = 1) => [[l, lo], [r, lo], [r, hi], [l, hi]].flatMap(([u, v]) => [(k + .004 + .992 * u) / 3, v])
 const sashOf = { sash: 0, plain: 1, cross: 2 }
 const doorOf = { door: 0x6d4a35, dark: 0x2c2925, green: 0x8a9a8e }
@@ -131,8 +114,10 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
     const { trim } = h, y = (sill + head) / 2, tall = head - sill
     if (kind in sashOf) {
       f.box(u, y, deep, w + .2, tall + .2, .07, trim)
-      panes.face(quad(f, u - w / 2, u + w / 2, sill, head, deep + .04), 0xffffff, third(sashOf[kind]))
       const lit = rand(), glow = lit > .62 ? lit : lit * .5
+      const row = head > h.eave ? 0 : floor(lit * 53) % dressings
+      const uv = third(sashOf[kind], 0, 1, 1 - (row + .996) / dressings, 1 - (row + .004) / dressings)
+      panes.face(quad(f, u - w / 2, u + w / 2, sill, head, deep + .04), 0xffffff, uv)
       rooms.push(-.5, .5, glow, .5, .5, glow, .5, -.5, glow, -.5, -.5, glow)
       const aspect = head > h.eave ? 0 : windowAspect(w, tall)
       aspects.push(aspect, aspect, aspect, aspect)
@@ -356,7 +341,7 @@ export function village({ H, V, frame, rod, cable, solid, tops, plants, garageBa
 
   function finish(name) {
     // Both pictures are drawn once for all the streets.
-    const [courses, frames] = drawn.get(scene) ?? drawn.set(scene, [surface(768, 256, masonry), surface(768, 256, sashes)]).get(scene)
+    const [courses, frames] = drawn.get(scene) ?? drawn.set(scene, [surface(768, 256, masonry), surface(768, 256 * dressings, sashes)]).get(scene)
     if (plaster) plaster.finish(scene, coatPicture(scene, surface), {}, true).name = name + ' brick and plaster'
     const masonwork = stone.finish(scene, courses, {}, true)
     masonwork.name = name + ' masonry'
