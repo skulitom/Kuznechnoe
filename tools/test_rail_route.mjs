@@ -2,8 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Scene, Vector3 } from 'three'
 import { freightTraffic, placeTrain } from '../src/freight.js'
+import { atmosphere } from '../src/atmosphere.js'
 import { throughTrainModel, freightLength } from '../src/throughTrainModel.js'
 import { terrain as H, town } from './land.mjs'
+import { levelCrossing } from '../src/levelCrossing.js'
+import { streetProps } from '../src/streetProps.js'
 import { footRails } from '../src/railFootpath.js'
 import { trackRuns } from '../src/railTrack.js'
 import { railPoint, serviceWagons, shunter } from '../src/stationPlan.js'
@@ -114,7 +117,10 @@ test('a single freight rolls past, disappears offstage and returns engine first'
   assert.ok(away >= 749 && away <= 751)
   assert.equal(returning.speed, 10)
   train.draw(observer(walk.x, walk.z))
-  assert.ok(group.visible && group.children[0].position.z < group.children[1].position.z)
+  const back = scene.children[1]
+  assert.ok(!group.visible && back.visible)
+  assert.ok(back.children[0].position.z < back.children[1].position.z)
+  assert.ok(back.children[1].name.startsWith('Empty'))
 })
 
 test('the train keeps running behind the observer without forcing a repaint', () => {
@@ -142,5 +148,75 @@ test('standing on the track stops the diesel, and stepping clear lets it pull aw
     assert.ok(release.speed > .2 && release.speed < .25)
     assert.ok(run(walk, 450).sinceRear > 9)
     assert.ok(!train.blocked(person.x, person.z))
+  }
+})
+
+test('looking down the line brings the first working towards the observer and never resets it mid-run', () => {
+  const s = { ...walk, yaw: -205 * Math.PI / 180 }
+  const { run } = fixture()
+  const first = run(s, 1)
+  assert.equal(first.direction, -1)
+  assert.equal(first.cargo, 'empty')
+  const later = run({ ...walk, yaw: 0 }, 70)
+  assert.equal(later.direction, -1)
+  assert.ok(Math.abs(first.head - later.head - 70) < .001)
+  assert.equal(fixture().run({ ...walk, yaw: 0 }, 1).cargo, 'gravel')
+})
+
+test('the searchlight follows each leading cab, lights the track at night and leaves the fire lights alone', () => {
+  for (const yaw of [0, -Math.PI]) {
+    const scene = new Scene(), climate = atmosphere()
+    const crossing = { update() {}, blocked() { return false } }
+    const train = freightTraffic(scene, { route, crossing }, () => {}, climate)
+    const s = { ...walk, yaw }
+    for (let i = 0; i < 180; i++) train.step(s, .1)
+    const eye = observer(walk.x, walk.z)
+    eye.lookAt(587, 11, 827)
+    const data = climate.fires.value.elements
+    data[3] = .6
+    data[7] = .4
+    climate.dusk.value = 1
+    train.draw(eye)
+    assert.equal(data[11], 1)
+    const engine = scene.children[0].children[0]
+    const lamp = new Vector3().fromArray(data, 8).applyMatrix4(eye.matrixWorld)
+    assert.ok(lamp.distanceTo(engine.localToWorld(new Vector3(8.42, 4.044, 0))) < .0001)
+    const aim = new Vector3().fromArray(data, 12).transformDirection(eye.matrixWorld)
+    const dir = train.status().direction
+    assert.ok(aim.z * dir > .8 && aim.y < -.05)
+    assert.equal(data[3], .6)
+    assert.equal(data[7], .4)
+    train.draw(observer(1600, 800))
+    assert.equal(data[11], 0)
+    climate.dusk.value = 0
+    train.draw(eye)
+    assert.equal(data[11], 0)
+  }
+})
+
+test('the gate lamps and sound share one warning clock in both directions', () => {
+  for (const yaw of [0, Math.PI]) {
+    const s = { ...walk, yaw }
+    const scene = new Scene(), plants = { posts: [], shrubs: [] }
+    const batch = { vertices: [], uv: [], colours: [], index: [], face() {} }
+    const crossing = levelCrossing({
+      ...streetProps(scene, H, plants.posts), data: town, scene, H, plants,
+      apron: batch, asphalt: batch, roads: batch, solid: batch, tops: batch, gravel: batch,
+    })
+    const train = freightTraffic(scene, { route, crossing }, () => {})
+    let ringing, last = 0, changes = 0
+    const ambience = { crossing(value, seconds) {
+      assert.ok(seconds > last)
+      assert.equal(value, crossing.warning)
+      if (value !== (ringing ?? false)) changes++
+      ringing = value
+      last = seconds
+    } }
+    for (let i = 0; i < 460; i++) {
+      train.step(s, .1, ambience)
+      if (train.status().untilFront < 0 && train.status().sinceRear < 0) assert.equal(ringing, true)
+    }
+    assert.equal(changes, 2)
+    assert.equal(ringing, false)
   }
 })

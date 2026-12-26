@@ -10,6 +10,7 @@ import { trackRuns } from '../src/railTrack.js'
 import { streetProps } from '../src/streetProps.js'
 import { railWires } from '../src/streets.js'
 import { freightLength } from '../src/throughTrainModel.js'
+import { freightTraffic } from '../src/freight.js'
 
 const { beds } = footRails(town, H), runs = trackRuns(town.rails, beds, H)
 const route = throughRoute(runs, beds)
@@ -100,5 +101,20 @@ test('signals face the incoming driver on the right, clear of the tracks, roads,
       const t = T.MathUtils.clamp(((x - p.x) * dx + (z - p.z) * dz) / (dx * dx + dz * dz), 0, 1)
       assert.ok(Math.hypot(x - p.x - t * dx, z - p.z - t * dz) > 3.5)
     }
+  }
+})
+
+test('a first visit beside either mast lets its inbound train in, then protects it with a red light', () => {
+  for (const direction of [1, -1]) {
+    const entrances = fixture()
+    const post = entrances.signals.find(p => p.direction === direction)
+    const state = { x: post.x, z: post.z, mode: 'walk', yaw: direction > 0 ? Math.PI : 0 }
+    const train = freightTraffic(new T.Scene(), { route, entrances, crossing: { update() {} } }, () => {})
+    train.step(state, .05)
+    assert.equal(train.status().direction, direction)
+    assert.ok(post.clear)
+    for (let tick = 0; tick < 300; tick++) train.step(state, .1)
+    assert.ok((train.status().head - post.s) * direction > 0)
+    assert.deepEqual(lit(post), ['red'])
   }
 })

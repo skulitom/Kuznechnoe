@@ -1,5 +1,6 @@
 import { Frustum, Group, MathUtils, Matrix4, Quaternion, Sphere, Vector3 } from 'three'
 import { throughTrainModel, freightLength } from './throughTrainModel.js'
+import { locomotiveLight } from './locomotiveLight.js'
 
 const yardSpeed = 10, lineSpeed = 15, traction = .24, brake = .52
 
@@ -53,13 +54,14 @@ function limit(head, direction) {
   return Math.min(lineSpeed, Math.sqrt(yardSpeed ** 2 + 2 * traction * outside))
 }
 
-export function freightTraffic(scene, { route, crossing }, prepare) {
+export function freightTraffic(scene, { route, crossing, entrances }, prepare, climate) {
   if (!route) return null
-  const nose = new Vector3(), ahead = new Vector3(), group = new Group(), paint = new Set()
+  const nose = new Vector3(), ahead = new Vector3(), services = new Map()
   const clip = new Matrix4(), view = new Frustum(), bounds = new Sphere(new Vector3(), freightLength / 2 + 6)
   const roadBounds = new Sphere(route.sample(route.crossing, new Vector3()), 33)
+  const beamBounds = new Sphere(new Vector3(), 47)
   let camera
-  let cars, direction, head, speed, untilFront, sinceRear
+  let active, direction, head, speed, untilFront, sinceRear
   let seconds = 0, layover = 0, audible = false, nextCheck = 0
 
   function dispatch(s) {
@@ -69,9 +71,13 @@ export function freightTraffic(scene, { route, crossing }, prepare) {
       nextCheck = seconds + 1
       return false
     }
-    // Start the first run about twenty seconds up the line from the
-    // observer. Subsequent runs always enter from outside the town.
-    direction = near.s < 500 ? -1 : 1
+    // By an entrance signal, start with traffic into the yard. Elsewhere
+    // favour the line of sight. Only this first dispatch uses the observer.
+    const entrance = entrances?.signals.find(p => Math.hypot(p.x - s.x, p.z - s.z) < 60)
+    const tangent = route.sample(near.s + 10, ahead).sub(route.sample(near.s - 10, nose)).normalize()
+    const lookingSouth = s.mode === 'walk' && s.yaw != null &&
+      -Math.sin(s.yaw) * tangent.x - Math.cos(s.yaw) * tangent.z > .45
+    direction = entrance?.direction ?? (near.s < 500 || (lookingSouth && near.s < route.length - 500) ? -1 : 1)
     head = near.s - direction * 20 * limit(near.s, direction)
     speed = limit(head, direction)
     return true
@@ -112,6 +118,8 @@ export function freightTraffic(scene, { route, crossing }, prepare) {
     untilFront = road / yardSpeed
     sinceRear = (-road - freightLength) / yardSpeed
     const changed = crossing.update(seconds, untilFront, sinceRear)
+    const aspectChanged = entrances?.update(head, direction, seconds)
+    ambience?.crossing?.(walking && crossing.warning, seconds)
     if (walking && distance < 230) {
       route.sample(head + direction, ahead).sub(nose)
       ambience?.train?.({ x: nose.x, z: nose.z, dx: ahead.x, dz: ahead.z, speed })
@@ -124,9 +132,16 @@ export function freightTraffic(scene, { route, crossing }, prepare) {
     // Keep the timetable and sound running off camera without asking
     // for a full repaint of a stationary view for the entire journey.
     if (!camera || changed && view.intersectsSphere(roadBounds)) return true
+    if (aspectChanged && entrances.signals.some(signal => view.intersectsSphere(signal.bounds))) return true
     if (!speed || nose.distanceToSquared(camera.position) > 1460 ** 2) return false
     route.sample(head - direction * freightLength / 2, bounds.center)
-    return view.intersectsSphere(bounds)
+    if (view.intersectsSphere(bounds)) return true
+    // The headlight can be visible on the track before the cab enters view.
+    if (climate?.dusk.value > .08 && nose.distanceToSquared(camera.position) < 215 ** 2) {
+      route.sample(head + direction * 40, beamBounds.center)
+      return view.intersectsSphere(beamBounds)
+    }
+    return false
   }
 
   function blocked(x, z) {
@@ -139,7 +154,23 @@ export function freightTraffic(scene, { route, crossing }, prepare) {
     return near.distance < 1.94 && ahead > -freightLength - .35 && ahead < 1 + 1.6 * speed
   }
 
+  function build() {
+    const cars = throughTrainModel(direction), group = new Group(), paint = new Set()
+    group.add(...cars)
+    group.traverse(o => { if (o.material) paint.add(o.material) })
+    for (const mat of paint) {
+      mat.forceSinglePass = true
+      prepare(mat)
+    }
+    const light = climate && locomotiveLight(cars[0], climate)
+    scene.add(group)
+    const service = { group, cars, paint, light }
+    services.set(direction, service)
+    return service
+  }
+
   function draw(lens) {
+    if (climate) climate.fires.value.elements[11] = 0
     if (!direction) return
     camera = lens
     camera.updateMatrixWorld()
@@ -149,18 +180,11 @@ export function freightTraffic(scene, { route, crossing }, prepare) {
     // consist in the distance before any wheel could leave the rails.
     const edge = Math.min(head, tail, route.length - tail, route.length - head)
     const opacity = MathUtils.smoothstep(edge, 0, 95) * (1 - MathUtils.smoothstep(nose.distanceTo(camera.position), 1100, 1450))
-    group.visible = layover <= 0 && opacity > 0
-    if (!group.visible) return
-    if (!cars) {
-      cars = throughTrainModel()
-      group.add(...cars)
-      group.traverse(o => { if (o.material) paint.add(o.material) })
-      for (const mat of paint) {
-        mat.forceSinglePass = true
-        prepare(mat)
-      }
-      scene.add(group)
-    }
+    if (active) active.group.visible = false
+    if (layover > 0 || !opacity) return
+    active = services.get(direction) ?? build()
+    const { group, cars, paint, light } = active
+    group.visible = true
     for (const mat of paint) {
       if (mat.transparent !== (opacity < 1)) {
         mat.transparent = opacity < 1
@@ -169,11 +193,16 @@ export function freightTraffic(scene, { route, crossing }, prepare) {
       mat.opacity = opacity
     }
     placeTrain(cars, route, head, direction)
+    light?.(camera, opacity)
   }
 
   function status() {
     if (!direction || layover > 0) return null
-    return { x: nose.x, z: nose.z, head, direction, speed, untilFront, sinceRear }
+    return {
+      x: nose.x, z: nose.z, head, direction, speed, untilFront, sinceRear,
+      cargo: direction > 0 ? 'gravel' : 'empty', crossingWarning: crossing.warning,
+      signals: entrances?.signals.map(p => ({ x: p.x, z: p.z, clear: p.clear, upper: p.upper })),
+    }
   }
   return { step, draw, blocked, status }
 }

@@ -49,8 +49,8 @@ export function atmosphere(profiles, still = false) {
     lightning: { value: new T.Vector4(0, 0, 0, 0) },
     // Drawing buffer centre (pixels), inverse focal length (1/pixel), enabled.
     flashlight: { value: new T.Vector4(0, 0, 0, 0) },
-    // The two nearest campfires, one to a column: where they are from the camera, and how
-    // bright. Three.js sends a list again for every material, but a matrix only when it changes.
+    // Camera-space light sources in one upload. Two nearby fires, then
+    // the locomotive lamp (xyz and intensity) and its aim (xyz).
     fires: { value: new T.Matrix4().multiplyScalar(0) },
     // distance extinction, illuminated windows, amount of rain, night: 1 for a dark one, 2 for a light one
     air: { value: new T.Vector4() },
@@ -262,6 +262,22 @@ export const beam = (loose, held) => `
     vec3 warm = 6.5 * power * (bounce + .006);
     return vec3(1., .47, .17) * warm / (1. + 1.5 * bounce + .7 * warm);
   }
+  vec3 trainLight(vec3 reflectance) {
+    if (fires[2].w == 0. || gl_FragCoord.w < 1./225.) return vec3(0.);
+    vec3 p = vec3((gl_FragCoord.xy - flashlight.xy) * flashlight.z, -1.) / gl_FragCoord.w;
+    vec3 ray = p - fires[2].xyz;
+    float along = dot(ray, fires[3].xyz);
+    float radius = .65 + .125 * max(0., along);
+    vec3 offAxis = ray - along * fires[3].xyz;
+    float spread = dot(offAxis, offAxis) / (radius * radius);
+    float footprint = (1. - smoothstep(.02, 1., spread)) + .24 * (1. - smoothstep(.1, 3., spread));
+    float throwLight = smoothstep(0., 2., along) * (1. - smoothstep(48., 80., along));
+    vec3 n = cross(dFdx(p), dFdy(p));
+    float incidence = -dot(ray, n) * inversesqrt(max(dot(n,n) * dot(ray,ray), 1.e-24));
+    float power = fires[2].w * footprint * throwLight * clamp(.18 + 2. * incidence, 0., 1.);
+    vec3 bounce = max(reflectance, vec3(0.));
+    return vec3(1., .825, .55) * power * (bounce + .012) * 4. / (1. + 3. * bounce);
+  }
 `
 
 // Grade the outdoor materials in linear space. The landscape uses a mix
@@ -335,7 +351,7 @@ export function outdoorMaterials(uniforms, misty = true) {
           (mapped ? streetFieldGLSL : '') +
           'uniform vec4 air; uniform vec3 horizon,daylight,sunRay;\n' + (held ? 'uniform vec4 roomlight;\n' : '') +
           shader.fragmentShader.replace('#include <colorspace_fragment>', `
-            vec3 reflectedBeam = beamLight(gl_FragColor.rgb) + fireLight(gl_FragColor.rgb);
+            vec3 reflectedBeam = beamLight(gl_FragColor.rgb) + fireLight(gl_FragColor.rgb) + trainLight(gl_FragColor.rgb);
             ${held ? `
               // Between walls the light has no colour of the sunset or the moon in it.
               float walls = smoothstep(14., 9., length(vViewPosition));

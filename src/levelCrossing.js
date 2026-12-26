@@ -96,6 +96,8 @@ function movingGates(scene, posts) {
   lens.attributes.position.setZ(0, .023)
   lens.rotateY(Math.PI / 2)
   const lamps = [0, 1].map(() => new T.MeshLambertMaterial({ color: 0x480807, emissive: 0xff210d, emissiveIntensity: 0 }))
+  // Self-lit lenses keep their red even under the blue night sky.
+  for (const lamp of lamps) lamp.userData.cabin = true
   const arms = posts.map(({ side, origin }) => {
     const root = new T.Group()
     root.position.copy(origin)

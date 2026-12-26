@@ -400,6 +400,7 @@ export function throughTrainModel(direction = 1) {
   const north = direction < 0, wagon = north ? emptyGondola : gravelWagon
   const enamel = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   const light = new T.MeshLambertMaterial({ color: 0xffe8b6, emissive: 0xffcf83, emissiveIntensity: 1.26 })
+  light.userData.cabin = true
   const matrix = new T.Matrix4()
   function gear(axles, radius) {
     const frame = suspension(axles, radius), wheels = wheelset(radius)
