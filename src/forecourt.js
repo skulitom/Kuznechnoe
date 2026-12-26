@@ -217,17 +217,35 @@ export function forecourt({
     rod(eave(s * 6.18, -3.15), eave(s * 6.18, 2.84), 0.055, 0xa79f93)
     shop.box(u, 1.68, 2.581, 0.095, 3.34, 0.088, 0x723736)
   }
-  shop.box(0, 3.234, 2.54, 11.84, 0.49, 0.06, 0x803635)
+  // Close the seams above the wall plates against the single pitch.
+  // Rafters run out from the low wall under the folded edge of the roof.
+  shop.box(0, 3.24, 2.54, shell.width - 0.03, 0.51, 0.082, 0x803635)
+  shop.box(0, 2.982, -2.54, shell.width - 0.03, 0.094, 0.11, 0x743533)
   shop.box(0, 2.937, -3.139, 12.42, 0.117, 0.09, 0xab9c8f)
   shop.box(0, 2.868, -2.687, 12.24, 0.121, 0.171, brown)
+  for (let i = -7; i <= 7; i++) {
+    const x = i * 0.84
+    shop.box(x, 2.928, -2.83, 0.062, 0.089, 0.59, 0x674e40)
+  }
   for (let i = 0; i < 18; i++) rod(eave(-5.95 + i * 0.7, -3.15), eave(-5.95 + i * 0.7, 2.84), 0.018, 0xa6998a)
   const shopEnd = site(-36.312, -54.87, 11.077, Math.PI / 2 - 0.032)
   shopEnd.box(-1.17, 1.17, 0.035, 1.12, 2.34, 0.092, 0x652c30)
   shopEnd.box(-1.17, 1.14, 0.089, 1.025, 2.268, 0.042, 0xa85554)
-  for (const y of [0.36, 1.84]) shopEnd.box(-1.69, y, 0.119, 0.038, 0.17, 0.035, metal)
-  shopEnd.box(-0.747, 1.08, 0.129, 0.094, 0.078, 0.069, metal)
+  // The red leaf on the end stays barred. Two strap hinges and a sliding
+  // bar with its keeper on the jamb distinguish it from the working door.
+  for (const y of [0.36, 1.84]) {
+    shopEnd.box(-1.69, y, 0.113, 0.048, 0.17, 0.07, metal)
+    shopEnd.box(-1.549, y, 0.12, 0.272, 0.049, 0.027, 0x634340)
+  }
+  shopEnd.box(-1.135, 1.08, 0.148, 1.168, 0.053, 0.034, 0x614741)
+  for (const u of [-1.54, -0.79]) shopEnd.box(u, 1.08, 0.14, 0.055, 0.138, 0.081, metal)
+  shopEnd.box(-0.564, 1.08, 0.089, 0.055, 0.138, 0.188, metal)
+  shopEnd.box(-0.911, 1.045, 0.178, 0.038, 0.105, 0.053, 0x484446)
+  shopEnd.box(-1.17, 0.023, 0.104, 1.151, 0.065, 0.122, 0x776e64)
   shopEnd.box(-0.42, 2.689, 0.094, 3.16, 0.598, 0.134, 0x7d5433)
   sign(shopEnd, -0.42, 2.689, 0.17, 3.11, 0.552, '#dbb970', '#7d3928', ['ПРОДУКТЫ'])
+  shopEnd.box(-0.42, 2.983, 0.12, 3.228, 0.032, 0.262, 0x85776b)
+  for (const x of [-2.004, 1.164]) shopEnd.box(x, 2.67, 0.091, 0.041, 0.59, 0.19, 0x825733)
   // Low weathered return against the garage wall, with lapped metal sheets.
   for (let i = 0; i < 5; i++) {
     const w = 2.86 + i * 0.61
@@ -236,11 +254,14 @@ export function forecourt({
   }
   shop.box(-5.74, 2.112, 4.067, 0.32, 0.09, 3.13, 0x948d82)
   const updateGrocer = grocer({ shop, scene, surface, Batch })
-  shop.box(2.737, 0.035, -2.967, 1.81, 0.135, 0.712, 0x989085)
-  shop.box(2.724, 2.68, -2.62, 0.17, 0.17, 0.1, metal)
-  shop.lamp([2.724, 2.67, -2.8], [2.724, 2.7, -2.99], 0.4)
+  shop.box(across, 2.68, -2.62, 0.17, 0.17, 0.1, metal)
+  shop.lamp([across, 2.67, -2.64], [across, 2.7, -2.99], 0.4)
   openBin(shop.box, 3.838, -3.139, 0.5, 0.488, -0.04, 0.67, 0x635447, { rim: 0x27292b, edge: 0.11 })
   shop.box(6.219, 2.487, -1.461, 0.494, 0.668, 0.935, 0xe2e1d3)
+  for (const z of [-1.79, -1.132]) {
+    shop.box(5.945, 2.27, z, 0.045, 0.385, 0.052, metal)
+    shop.box(6.194, 2.131, z, 0.516, 0.049, 0.052, metal)
+  }
   for (let j = 0; j < 9; j++) shop.box(6.47, 2.244 + j * 0.061, -1.461, 0.019, 0.023, 0.734, metal)
   const annex = site(-21.27, -55.24, 11.071, -0.032)
   facade(annex, 6.32, 4.75, 2.446, 0xeee9e1, true)

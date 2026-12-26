@@ -192,13 +192,27 @@ class Batch {
     return mesh
   }
 }
-function openShop() {
+function openShop(box = () => {}) {
   const scene = new THREE.Scene(), surface = () => new THREE.Texture()
   const middle = grocerPoint(shell.width / 2, shell.depth / 2), a = grocerAngle - Math.PI
   const local = (u, y, w) => new THREE.Vector3(middle[0] + Math.cos(a) * u - Math.sin(a) * w, lot.level + y, middle[1] + Math.sin(a) * u + Math.cos(a) * w)
-  const update = grocer({ shop: { local, box() {} }, scene, surface, Batch })
+  const update = grocer({ shop: { local, box }, scene, surface, Batch })
   return { scene, surface, update, root: scene.children[0] }
 }
+
+test('the concrete tread and the raised lip below the green door follow the walk plan', () => {
+  const boxes = []
+  openShop((x, y, z, w, h, d) => {
+    if (y + h / 2 <= sill + 1e-6)
+      boxes.push({ x: shell.width / 2 - x, d: z + shell.depth / 2, width: w, depth: d, top: lot.level + y + h / 2 })
+  })
+  for (const x of [doorstep.left + 0.01, entry.x, doorstep.right - 0.01]) {
+    for (const d of [-doorstep.out + 0.01, -0.4, -0.3, -0.1]) {
+      const underfoot = boxes.filter(b => Math.abs(b.x - x) < b.width / 2 && Math.abs(b.d - d) < b.depth / 2)
+      assert.ok(Math.abs(Math.max(...underfoot.map(b => b.top)) - grocerFloor(...grocerPoint(x, d))) < 1e-6)
+    }
+  }
+})
 
 test('the room is fitted on the approach, hidden from afar, and light enough for a phone', () => {
   const { root, update } = openShop(), far = root.position.clone().add(new THREE.Vector3(70, 0, 0))

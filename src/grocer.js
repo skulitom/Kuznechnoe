@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { stepwise } from './frameBudget.js'
 import { lamplit } from './roomLamps.js'
-import { chest, counter, entry, grocerAngle, grocerDoor, shell, sill } from './grocerPlan.js'
+import { chest, counter, doorstep, entry, grocerAngle, grocerDoor, shell, sill } from './grocerPlan.js'
 import { batch } from './shopBatch.js'
 import { prepareClassics } from './classicPrint.js'
 import { classicStock } from './classicShelves.js'
@@ -80,6 +80,15 @@ export function grocer({ shop, scene, surface, Batch }) {
   for (const s of [-1, 1]) post(entry.x + s * (entry.width / 2 + 0.05), (top + 0.1) / 2, 0.03, 0.1, top + 0.1, 0.35, timber)
   post(entry.x, top + 0.045, 0.03, entry.width, 0.11, 0.35, timber)
   post(entry.x, sill / 2 - 0.04, 0.03, entry.width, sill + 0.08, 0.35, 0x6d655a)
+  // The concrete tread is slightly off centre. Its thin projecting top
+  // meets the higher threshold under the green door.
+  const { left, right, out, top: rise } = doorstep
+  const center = (left + right) / 2
+  post(center, rise - 0.15, -out / 2, right - left - 0.044, 0.2, out - 0.04, 0x786e60)
+  post(center, rise - 0.025, -out / 2, right - left, 0.05, out, 0x989085)
+  post(entry.x, (sill + rise) / 2, -0.2325, entry.width, sill - rise, 0.175, 0x928271)
+  for (const y of [0.32, 1.86])
+    post(entry.x + entry.width / 2, sill + y, -entry.w, 0.044, 0.148, 0.069, 0x393b3a)
   const door = plankDoor(root, surface, Batch)
   // From far off only a dim doorway shows.
   const dusk = new T.Mesh(new T.PlaneGeometry(entry.width, entry.height), new T.MeshBasicMaterial({ color: 0x3a2b20 }))
