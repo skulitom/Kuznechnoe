@@ -4350,7 +4350,12 @@ async function start() {
           time * 0.001,
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
-      else world.render(s, time * 0.001, player.surface, snow, friends.slot, quarry.event, fireworkShow.shells, friends.drops, friends.others, petards, wild, fluff.seeds, meals, points, campfire, finds, heavy, angels, player, toys, treads, sledding, ropes, belaying, poppers, loose, snowmen)
+      else world.render(s, time * 0.001, {
+        player, walkSurface: player.surface, slot: friends.slot, others: friends.others, things: friends.drops,
+        blast: quarry.event, shells: fireworkShow.shells, crackers: petards, poppers,
+        gathered: wild, drifting: fluff.seeds, meals, hearth: campfire, finds,
+        snow, snowmen, angels, sledding, treads, points, heavy, toys, ropes, belaying, loose,
+      })
       if (dirty) {
         const cat = syncDoor()
         syncAim(cat)

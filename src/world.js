@@ -1010,7 +1010,13 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     frameTime = time
     requestAnimationFrame(count)
   })
-  function render(state, time, walkSurface = floor, snow, slot, blast, shells, things, others = [], crackers, gathered, drifting, meals, points, hearth, finds, heavy, angels, player, toys, treads, sledding, ropes, belaying, poppers, loose, snowmen) {
+  // The panorama comparison supplies only the camera state and time.
+  function render(state, time, {
+    player, walkSurface = floor, slot, others = [], things,
+    blast, shells, crackers, poppers,
+    gathered, drifting, meals, hearth, finds,
+    snow, snowmen, angels, sledding, treads, points, heavy, toys, ropes, belaying, loose,
+  } = {}) {
     if (tick !== drawnTick) {
       if (budget.frame(tick === drawnTick + 1, frameTime)) resize()
       drawnTick = tick
