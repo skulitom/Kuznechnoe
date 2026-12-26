@@ -12,7 +12,7 @@ import { pendingPaint } from '../src/latePaint.js'
 import { boardNumbers, frontNumbers, houseFronts, iceNumbers, iceTexture, rinkBoards, sandNumbers, vergeSand } from '../src/streetPaint.js'
 import { pictures } from '../src/pictures.js'
 import { surface } from '../src/model.js'
-import { paints, sizes, texturePath, townTextures } from '../src/sceneAssets.js'
+import { paints, photographs, picturePlan, sizes, texturePath, townTextures } from '../src/sceneAssets.js'
 import { trails, yard } from '../src/milkaPlan.js'
 
 // A canvas that accepts everything.
@@ -402,6 +402,25 @@ function browser(t, sizes) {
   const settle = async () => { for (let i = 0; i < 30; i++) await turn() }
   return { asked, decoding, bitmaps, sent, renderer, settle }
 }
+
+test('only software desktops with enough memory send the largest wall photos ahead of a turn', () => {
+  const desktop = picturePlan(true, false, 8)
+  assert.equal(desktop.limit, 17)
+  const walls = photographs.filter(desktop.decoded)
+  assert.ok(walls.includes('eastwork') && walls.includes('schoolwork'))
+  const pixels = walls.map(name => sizes[name][0] * sizes[name][1])
+  assert.ok(pixels.every(size => size >= 8e6 && size <= desktop.limit * 1e6))
+  assert.ok(pixels.reduce((n, size) => n + size, 0) <= 54e6)
+  for (const plan of [picturePlan(true, false, 4), picturePlan(true, false), picturePlan(true, true, 16)]) {
+    assert.equal(plan.limit, 0)
+    assert.ok(!photographs.some(plan.decoded))
+  }
+  const phone = picturePlan(false, true, 8), card = picturePlan(false, false)
+  assert.equal(phone.limit, 17)
+  assert.ok(phone.decoded('grass_ground') && !phone.decoded('brickwork'))
+  assert.equal(card.limit, 72)
+  assert.ok(card.decoded('brickwork') && !card.decoded('school'))
+})
 
 test('decoded pictures keep to the memory allowance and cannot block each other', async t => {
   const sizes = { a: 40, big: 50, b: 20, c: 20, d: 20, e: 20 }

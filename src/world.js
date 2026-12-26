@@ -177,7 +177,7 @@ import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
 import { pointView } from './pointView.js'
 import { splashView } from './splashView.js'
-import { cutouts, maskPath, paints, photographs, sizes, landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
+import { picturePlan, maskPath, paints, photographs, sizes, landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
 import { climbView } from './climbView.js'
@@ -254,7 +254,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     debug = gl.getExtension('WEBGL_debug_renderer_info')
   quickSheets(gl)
   const software = debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
-  const small = software || matchMedia('(pointer:coarse)').matches
+  const coarse = matchMedia('(pointer:coarse)').matches, small = software || coarse
   const sharpest = () => Math.min(devicePixelRatio, small ? 1.6 : 1.75)
   // Give the canvas its size while the graphics card has nothing else to do. Later on
   // the page would have to wait for everything that has been sent there by then.
@@ -275,7 +275,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // of three pictures. Everything else only needs handles until the first
   // frame, so keep loading it while the town is being built.
   // A phone has memory for one large picture at a time.
-  const images = pictures(software ? 0 : small ? 17 : 72, progress.fetching)
+  const { limit, decoded } = picturePlan(software, coarse, navigator.deviceMemory)
+  const images = pictures(limit, progress.fetching)
   const sources = images.batch(), townImages = images.batch(), landscape = images.batch()
   // The offline editions are a single file, without a second one for the workers.
   // Drawing without a graphics card keeps every core busy as it is.
@@ -286,7 +287,6 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const assets = {}
   // The ground is in every view, but a phone only takes those photographs of
   // houses that it comes across.
-  const decoded = name => !cutouts.includes(name) && !(small && (townTextures.includes(name) || photographs.includes(name)))
   function texture(name, { load }) {
     const tex = load(asset(texturePath(name)), decoded(name))
     tex.wrapS = tex.wrapT = T.RepeatWrapping
