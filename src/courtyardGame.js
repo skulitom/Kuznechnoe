@@ -65,7 +65,7 @@ function players(floor, winter) {
     shadow(game.ball, game.radius, game.kids[game.owner].present)
   }
   pose()
-  return { group, reset() {
+  return { group, listen: context => game.listen(context), reset() {
     game = null
     group.visible = false
   }, enter() {
@@ -116,7 +116,10 @@ export function courtyardGame(scene, floor, reduced, prepare) {
     }
     if (!current || reduced) return changed
     elapsed += dt
-    if (elapsed <= 0 || distance > 22 ** 2 && elapsed < .05) return changed
+    if (elapsed <= 0 || distance > 22 ** 2 && elapsed < .05) {
+      current.listen(context)
+      return changed
+    }
     current.step(elapsed, s, context)
     elapsed = 0
     return true

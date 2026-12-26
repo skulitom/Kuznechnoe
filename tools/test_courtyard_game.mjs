@@ -238,3 +238,108 @@ test('indoors skips construction and releases any pass before the next visit', (
     assert.equal(group.visible, false)
   }
 })
+
+const eventAtSide = kind => ({ kind, x: observer.x, y: floor(observer.x, observer.z), z: observer.z, radius: 12 })
+
+test('the pair can spot a wave from the sidelines without a blocked throw', () => {
+  for (const who of [0, 1]) {
+    const game = courtyardPass(floor, false), wave = eventAtSide('wave')
+    game.step(.04, observer, { notice: k => k === game.kids[who] && wave })
+    for (let i = 0; i < 25; i++) game.step(.04, observer, {})
+    const child = game.kids[who]
+    assert.ok(child.wave > .9 && child.look.x === wave.x && child.look.z === wave.z)
+    assert.ok(!game.kids[1 - who].wave && !game.flight)
+    assert.equal(game.owner, 0)
+    // Repeated gestures during the reply do not restart it.
+    for (let i = 0; i < 65; i++) game.step(.05, observer, { notice: k => k === child && wave })
+    assert.ok(game.passes > 0 && !child.wave && !child.attention)
+  }
+})
+
+test('a blast interrupts a wave without jerking the ball or the raised hand', () => {
+  const game = courtyardPass(floor, false)
+  game.step(.1, observer, { notice: () => eventAtSide('wave') })
+  for (let i = 0; i < 9; i++) game.step(.1, observer, {})
+  const child = game.kids[0], previous = game.ball.clone()
+  assert.equal(child.wave, 1)
+  const blast = { ...eventAtSide('blast'), z: -414 }
+  let duck = 0
+  for (let i = 0; i < 80; i++) {
+    const was = child.wave
+    game.step(1 / 60, observer, { notice: () => blast })
+    assert.ok(Math.abs(was - child.wave) < .11)
+    assert.ok(previous.distanceTo(game.ball) < .06)
+    previous.copy(game.ball)
+    duck = Math.max(duck, child.duck)
+  }
+  assert.ok(duck > .8 && !child.duck && !child.wave)
+})
+
+test('a whistle draws a glance, paper a flinch, a nearby explosion a deeper crouch', () => {
+  const dips = []
+  for (const kind of ['whistle', 'paper', 'impact', 'blast']) {
+    const event = eventAtSide(kind), game = courtyardPass(floor, false)
+    game.step(1 / 60, observer, { notice: () => event })
+    let dip = 0, drop = 0
+    const initial = game.ball.y
+    for (let i = 0; i < 85; i++) {
+      game.step(1 / 60, observer, {})
+      assert.ok(!game.flight)
+      assert.ok(game.kids.every(k => k.wave === 0))
+      dip = Math.max(dip, game.kids[0].duck)
+      drop = Math.max(drop, initial - game.ball.y)
+      if (i === 34) assert.ok(game.kids.every(k => k.look.x === event.x && k.look.z === event.z))
+    }
+    if (kind === 'blast') assert.ok(drop > .135 && dip > .75)
+    dips.push(dip)
+    for (let i = 0; i < 30; i++) game.step(.2, observer, {})
+    assert.ok(game.kids.every(k => !k.duck && k.look === game.ball))
+    assert.ok(game.passes >= 2)
+  }
+  assert.equal(dips[0], 0)
+  for (let i = 1; i < dips.length; i++) assert.ok(dips[i] > dips[i - 1])
+})
+
+test('they finish an airborne pass or its deflection, then react and resume', () => {
+  for (const deflect of [false, true]) {
+    const game = courtyardPass(floor, true)
+    for (let i = 0; i < 6; i++) game.step(.2, observer, {})
+    assert.ok(game.flight)
+    const before = game.ball.clone()
+    game.step(.02, deflect ? before : observer, { notice: () => eventAtSide('blast') })
+    assert.equal(!!game.flight.returning, deflect)
+    let startled = false
+    for (let i = 0; i < 170; i++) {
+      assert.ok(before.distanceTo(game.ball) < .18)
+      before.copy(game.ball)
+      if (game.flight) assert.ok(game.kids.every(k => !k.duck && k.look === game.ball))
+      if (game.kids[0].duck > .6) startled = true
+      game.step(1 / 60, observer, {})
+    }
+    assert.ok(startled)
+    assert.equal(game.owner, deflect ? 0 : 1)
+    for (let i = 0; i < 28; i++) game.step(.2, observer, {})
+    assert.ok(game.passes >= 2)
+  }
+})
+
+test('a brief event between distant draws still reaches the court, never indoors or in reduced motion', () => {
+  const distant = { ...observer, x: courtyard.x + 31 }, scene = new T.Scene()
+  const step = courtyardGame(scene, floor, false, () => {})
+  const context = { day: 6, notice: () => eventAtSide('blast') }
+  step(distant, .01, context)
+  const child = scene.children[0].children.find(o => o.isSkinnedMesh)
+  child.computeBoundingBox()
+  const before = child.boundingBox.max.y
+  for (let i = 0; i < 5; i++) step(distant, .05, { day: 6 })
+  child.computeBoundingBox()
+  assert.ok(child.boundingBox.max.y < before - .12)
+  const ball = scene.getObjectByName('Rubber ball')
+  checkGrip(child, ball, false)
+  const forbidden = { day: 6, notice: () => assert.fail('no active outdoor reaction') }
+  step(observer, .1, { ...forbidden, outside: false })
+  step(observer, .1, { ...forbidden, remaining: 5 })
+  const still = courtyardGame(new T.Scene(), floor, true, () => {})
+  still(observer, .1, forbidden)
+  assert.ok(!still(observer, .1, forbidden))
+})

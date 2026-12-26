@@ -21,6 +21,14 @@ const across = (x, z) => (x - doorX) * outZ - (z - doorZ) * outX
 // Leave time for the longest throw, including a late deflection back.
 const lastPass = 10.5
 
+const interruptions = {
+  blast: { span: 2.44, dip: 1 },
+  impact: { span: 1.48, dip: .61 },
+  paper: { span: 1.22, dip: .31 },
+  whistle: { span: 1.69, dip: 0 },
+  wave: { span: 1.94, dip: 0 },
+}
+
 // The longer run starts a little earlier. Swing round the lamp on the
 // asphalt before lining up with the two leaves between the portico posts.
 function home(k, index, remaining, ground) {
@@ -61,6 +69,7 @@ function child(i) {
     ...courtPoint(along), along, scale: i ? 1.035 : .94,
     side: 0, from: 0, to: 0, shuffle: 1,
     reach: 0, ready: 0, wave: 0, look: null,
+    reply: 0, duck: 0, twist: 0, quiet: 0, alarm: 0,
     turn: 0, run: 0, stride: 0, bob: 0, present: 1, ahead: new Vector3(),
   }
 }
@@ -69,10 +78,11 @@ function child(i) {
 // targets for the palms. Both arms cushion a catch before the next pass.
 export const handHeight = reach => .91 + .072 * reach
 export const handAhead = reach => .254 + .15 * reach
+export const tuck = kid => -.066 * kid.reply
 function palms(at, kid, reach) {
-  const ahead = handAhead(reach) * kid.scale
-  return at.set(kid.x + sin(kid.yaw) * ahead, kid.y + (handHeight(reach) + kid.bob) * kid.scale,
-    kid.z + cos(kid.yaw) * ahead)
+  const ahead = handAhead(reach) * kid.scale, left = tuck(kid) * kid.scale
+  return at.set(kid.x + sin(kid.yaw) * ahead + cos(kid.yaw) * left, kid.y + (handHeight(reach) + kid.bob) * kid.scale,
+    kid.z + cos(kid.yaw) * ahead - sin(kid.yaw) * left)
 }
 
 const g = 9.81
@@ -101,6 +111,46 @@ export function courtyardPass(floor, winter) {
   const kids = [child(0), child(1)], ball = new Vector3(), radius = ballRadius(winter)
   let owner = 0, flight, age = .36, count = 0, clock = 0, turn = 0, blocker
   const hold = () => 1.06 + .17 * sin(count * 2.1) + (winter ? .18 : 0)
+
+  // Keep a one-frame event even if the next picture is several frames
+  // away. Once a ball has left the palms, finish the catch before turning.
+  function listen({ notice, remaining = Infinity }) {
+    if (!notice || remaining <= lastPass) return
+    for (let i = 0; i < kids.length; i++) {
+      const k = kids[i], event = notice(k)
+      if (!event || clock < k.alarm || clock < k.quiet && event.kind !== 'blast') continue
+      const { kind, x, z, radius = 1 } = event, cue = interruptions[kind]
+      if (!cue) continue
+      const close = ease(1 - hypot(x - k.x, z - k.z) / radius)
+      const high = (event.y ?? ground(x, z)) + (kind === 'whistle' || kind === 'wave' ? 1.47 : 0)
+      const delay = cue.dip ? .035 + i * .046 : .12 + i * .21
+      const angle = atan2(x - k.x, z - k.z) - (k.yaw - k.twist)
+      k.attention = {
+        kind, at: new Vector3(x, high, z), age: -delay, span: cue.span, dip: cue.dip * (.57 + .43 * close),
+        angle: max(-.81, min(.81, .74 * atan2(sin(angle), cos(angle)))),
+        from: { twist: k.twist, reply: k.reply, duck: k.duck },
+      }
+      k.quiet = clock + cue.span + 2.6 + i * .47
+      if (kind === 'blast') k.alarm = clock + 3.6
+    }
+  }
+
+  function react(k, dt, remaining) {
+    const cue = k.attention
+    if (!cue) return
+    cue.age += dt
+    const { age, from } = cue, left = min(cue.span - age, remaining - 8.4)
+    // A blast can cut a greeting short. Lower the same raised hand and
+    // turn from the current pose rather than snapping back to the ball.
+    const turn = ease(age / .39)
+    k.twist = (from.twist + (cue.angle - from.twist) * turn) * ease(left / .4)
+    k.yaw += k.twist
+    k.reply = cue.kind === 'wave' ? ease((age - .08) / .34) * ease((left - .16) / .43) :
+      from.reply * (1 - ease(age / .26)) * ease(left / .26)
+    k.duck = (from.duck + (cue.dip - from.duck) * ease(age / .15)) * ease((.87 - age) / .55) * ease(left / .26)
+    k.bob = -.204 * k.duck
+    if (left <= 0) k.attention = null
+  }
 
   function place() {
     for (const k of kids) {
@@ -138,8 +188,9 @@ export function courtyardPass(floor, winter) {
       palms(ball, holder, holder.reach)
     }
     for (const k of kids) {
-      k.look = k.turn ? k.ahead : blocker && !flight ? blocker : ball
-      k.wave = other === k ? ease(turn) : 0
+      const focus = k.attention?.age > 0 && k.attention.at
+      k.look = k.turn ? k.ahead : focus || (blocker && !flight ? blocker : ball)
+      k.wave = max(k.reply, other === k ? ease(turn) : 0)
     }
   }
 
@@ -172,14 +223,16 @@ export function courtyardPass(floor, winter) {
     clock += dt
     const leaving = remaining <= lastPass
     blocker = leaving ? null : nearby(s) ? s : others?.find(nearby)
-    turn = blocker && !flight ? min(1, turn + dt * 2.5) : max(0, turn - dt * 2.5)
+    const paused = kids[0].attention || kids[1].attention
+    turn = blocker && !paused && !flight ? min(1, turn + dt * 2.5) : max(0, turn - dt * 2.5)
     if (!flight) {
       const other = kids[1 - owner]
       other.shuffle = min(1, other.shuffle + dt / .72)
       other.side = other.from + (other.to - other.from) * ease(other.shuffle)
       place()
+      if (paused) for (const k of kids) react(k, dt, remaining)
       if (leaving) for (let i = 0; i < 2; i++) home(kids[i], i, remaining, ground)
-      if (blocker || leaving) age += max(-dt, min(dt, .36 - age))
+      if (blocker || leaving || paused) age += max(-dt, min(dt, .36 - age))
       else age += dt
       if (age >= hold()) {
         const a = palms(new Vector3(), kids[owner], 1), b = palms(new Vector3(), other, 1)
@@ -212,12 +265,14 @@ export function courtyardPass(floor, winter) {
   place()
   pose()
   return {
-    kids, ball, ground, radius, winter,
+    kids, ball, ground, radius, winter, listen,
     get clock() { return clock },
     get flight() { return flight },
     get passes() { return count },
     get owner() { return owner },
-    step(dt, s, { others, ambience, remaining = Infinity }) {
+    step(dt, s, context) {
+      const { others, ambience, remaining = Infinity } = context
+      listen(context)
       // Resolve short contacts on a slow device too. A suspended tab
       // does not replay several minutes of throws on its first frame.
       for (let left = min(dt, .25); left > 0; left -= 1 / 90)

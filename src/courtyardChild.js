@@ -2,7 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { pieces } from './pickerModel.js'
 import { footAt } from './gait.js'
-import { courtPoint, handAhead, handHeight } from './courtyardPass.js'
+import { courtPoint, handAhead, handHeight, tuck } from './courtyardPass.js'
 
 const { sin, cos, atan2, hypot, PI, sqrt, max } = Math
 const { lerp, smoothstep, clamp } = T.MathUtils
@@ -127,7 +127,7 @@ export function courtyardChild(index, winter) {
     mesh.rotation.y = k.yaw
     mesh.scale.setScalar(k.scale)
     const breath = sin(3.3 * clock + index * 2.8), hips = .663 + .027 * k.reach + .006 * breath + k.bob
-    torso.makeRotationX(.058 + .091 * k.reach + .104 * k.run).setPosition(.016 * breath, hips, 0)
+    torso.makeRotationX(.058 + .091 * k.reach + .104 * k.run + .38 * k.duck).setPosition(.016 * breath, hips, -.076 * k.duck)
     const target = k.look, x = target.x - k.x, z = target.z - k.z
     const yaw = atan2(x, z) - k.yaw, high = (target.y ?? ground(target.x, target.z)) + (target.isVector3 ? 0 : 1.47)
     const track = dt ? 1 - Math.exp(-12 * dt) : 1
@@ -139,9 +139,15 @@ export function courtyardChild(index, winter) {
       const wave = s === 1 ? k.wave : 0
       start.set(s * .149, .348, 0).applyMatrix4(torso)
       const swing = s * k.run * cos(2 * PI * k.stride)
-      end.set(s * lerp(.214, radius / k.scale + .019, k.ready) + wave * (.079 + .068 * sin(11 * clock)),
-        lerp(.733 + .009 * breath + .148 * k.run, handHeight(k.reach), k.ready) + .56 * wave + k.bob,
+      // Free hands come up to shield the face. With the ball, keep one
+      // palm under it and cradle it on the left while waving with the right.
+      end.set(s * lerp(.214 - .07 * k.duck, radius / k.scale + .019, k.ready) + tuck(k) * k.ready,
+        lerp(.733 + .009 * breath + .148 * k.run + .425 * k.duck, handHeight(k.reach), k.ready) + k.bob,
         lerp(.18 + .213 * swing, handAhead(k.reach), k.ready))
+      if (wave) {
+        end.x = lerp(end.x, .293 + .068 * sin(11 * clock + index * 2), wave)
+        end.y = lerp(end.y, 1.293 + k.bob, wave)
+      }
       pole.set(s * .85, -.82, -.64)
       bend(arm, forearm, .226, .22)
       hand.makeRotationX(-wave * 1.55).setPosition(end)
