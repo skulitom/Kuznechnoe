@@ -20,7 +20,7 @@ import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockM
 import { layTime, letGo, pressAt } from './remedy.js'
 import { leafContact, leafSize } from './soreView.js'
 import { strewAt, strewTime } from './feedPlan.js'
-import { eatTime, throwTime as tossTime } from './forage.js'
+import { berryBite, eatTime, throwTime as tossTime } from './forage.js'
 import { burrUp, leavesAt, smooth, swingTime, throwPose, throwWay, thumbOut } from './throwPose.js'
 import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
 import { steamer } from './kitchenSpace.js'
@@ -506,6 +506,52 @@ export function carryView(camera, ball) {
     inLeft = snacks[id]
     for (const key in snacks) snacks[key].visible = key === id
     return snacks[id].userData.bit
+  }
+  // Follow the actual top of the pile, including a last pinch of one or
+  // two blueberries. The stock changes later, when they reach the mouth.
+  const centre = new T.Vector3(), picked = new T.Quaternion()
+  function taste(id, count, age, h, wide) {
+    const hand = gathered[id], pile = hand.userData.item.children
+    const end = Math.min(count, pile.length), n = Math.min(mouthful[id], end)
+    const take = .18, reach = smooth(age, 0, take), carry = smooth(age, take, berryBite)
+    const down = smooth(age, berryBite + .05, eatTime - .05)
+    const pinch = snackHand('pinch ' + id, () => {
+      const bit = new T.Group()
+      for (let i = 0; i < mouthful[id]; i++) bit.add(pile[i].clone())
+      return bit
+    })
+    const size = group.scale.x
+    other.visible = true
+    other.scale.setScalar(size)
+    pinch.visible = age >= take && age < berryBite
+    centre.set(0, 0, 0)
+    for (let i = end - n; i < end; i++) centre.add(pile[i].position)
+    centre.divideScalar(n || 1)
+    picked.multiplyQuaternions(group.quaternion, hand.quaternion)
+    spot.copy(centre).multiplyScalar(size).applyQuaternion(picked).add(group.position)
+    const arc = 4 * carry * (1 - carry)
+    other.position.set(-h * wide * .62, -h * 1.58, -.4).lerp(spot, reach)
+    other.position.y += h * .34 * 4 * reach * (1 - reach)
+    other.position.lerp(mouth.set(-h * .035, -h * .51, -.2), carry)
+    other.position.x -= h * wide * .14 * arc
+    other.position.y += h * .32 * arc
+    other.position.lerp(mouth.set(-h * wide * .76, -h * 1.63, -.44), down)
+    other.rotation.set(-.31 + .56 * carry - .54 * down, .31 - .37 * carry + .27 * down, -.94 + .4 * carry - .18 * down)
+    const loose = 1 - smooth(age, .1, take) + .46 * smooth(age, berryBite, berryBite + .12)
+    letOpen(inLeft.children[0], .35 * loose)
+    if (!pinch.visible) return
+    // Start with the same positions and turns in the new hand's frame.
+    // As the fingers close the little cluster gathers towards the thumb.
+    hand.userData.show(end - n)
+    pinch.position.set(0, 0, 0)
+    pinch.quaternion.copy(other.quaternion).invert().multiply(picked).slerp(mealTurn.identity(), carry)
+    pinch.children.forEach((berry, i) => {
+      berry.visible = i < n
+      if (!berry.visible) return
+      const from = pile[end - n + i]
+      berry.position.subVectors(from.position, centre).multiplyScalar(1 - .36 * carry)
+      berry.quaternion.copy(from.quaternion)
+    })
   }
   // The cassette player hangs from the fist. For another cassette it comes up in front.
   let rummage
@@ -1081,15 +1127,17 @@ export function carryView(camera, ball) {
       group.position.set(h * camera.aspect * (.5 - .06 * narrow), h * (-.52 + .16 * narrow), -.43)
       group.rotation.set(0, 0, 0)
     } else if (finds) {
-      const ease = T.MathUtils.smoothstep, eating = reduced ? 1 : (s.eating ?? eatTime) / eatTime
-      // Up to the mouth, a bite, and back down.
-      const bite = ease(eating, 0, .36) * (1 - ease(eating, .56, 1))
-      const chew = eating > .5 && eating < 1 ? .012 * Math.sin(eating * 38) : 0
+      const age = reduced || s.tasting && s.tasting !== finds ? Infinity : s.eating ?? Infinity
+      const present = smooth(age, 0, .18) * (1 - smooth(age, .35, eatTime))
       if (thrown < 0) gathered[finds].userData.show(s[finds])
       const x = camera.aspect * (.56 - .06 * narrow), y = -.53 + .16 * narrow
       group.scale.setScalar(h * Math.min(2.65, camera.aspect * 3.4))
-      group.position.set(h * (x * (1 - bite) + .02 * bite), h * (y - .22 * bite + chew), -.43 + .06 * bite)
-      group.rotation.set(.3 + .36 * bite, 0, .06 + .2 * bite)
+      group.position.set(h * x * (1 - .64 * present), h * (y + .075 * present), -.43 - .018 * present)
+      group.rotation.set(.3 + .1 * present, -.24 * present, .06 + .085 * present)
+      if (age < eatTime && thrown < 0) {
+        taste(finds, s[finds], age, h, Math.min(1, camera.aspect))
+        if (!s[finds]) lift *= 1 - smooth(age, .44, eatTime)
+      }
     } else {
       const rest = rocket ? .79 + .22 * narrow : .91 + .16 * narrow
       group.scale.setScalar(h * Math.min(rocket ? 2.15 : 2.65, camera.aspect * (rocket ? 2.95 : 3.4)))
@@ -1123,7 +1171,7 @@ export function carryView(camera, ball) {
     if (s.mealAge < duration) {
       const since = s.mealAge + (sealed(meal, s.foodLeft) ? openTime : 0)
       free = (s.mealRound ? 0 : 1 - smooth(since, 0, .08)) + smooth(s.mealAge, duration - .12, duration)
-    } else if (s.eating < eatTime) {
+    } else if (s.eating < eatTime && (!s.tasting || s.tasting === finds)) {
       free = 1 - smooth(s.eating, 0, .12) + smooth(s.eating, eatTime - .16, eatTime)
     } else if (s.crackerLit) {
       free = 1 - smooth(lighting, 0, .12)

@@ -4,6 +4,7 @@ import { isPart } from './partPlan.js'
 import { fall, hand } from './rooms.js'
 
 export const eatTime = .82, throwTime = .5
+export const berryBite = eatTime * .42
 export const maxLoose = 72, maxWorn = 14
 export const looseLife = 150, wornLife = 420
 export const burThrow = 10.5
@@ -68,7 +69,7 @@ const heart = p => p.kind === 'apple' ? { low: p.y, high: p.y, wide: .1 } : p.ki
 export function foragePlay({ s, player, rooms, plants, fits = () => true, more = () => [], basket = () => false, behind = () => false, clothes = [], friends = () => [], touch = () => {}, drawn,
   sound = () => {}, send = () => {}, stick = () => {}, leave, blow = () => {}, onStuck = () => {}, onCaught = () => {}, tasted = () => {}, random = Math.random }) {
   const picked = new Map(), loose = [], brushed = new Set()
-  let time = 0, revision = 0, near = [], from = { x: Infinity, z: 0 }, season = s.season, stuck = 0, eaten = 0, food
+  let time = 0, revision = 0, near = [], from = { x: Infinity, z: 0 }, season = s.season, stuck = 0, eaten = 0
   s.worn ??= []
   for (const id of findIds) s[id] ??= 0
 
@@ -153,7 +154,7 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
 
   function eat() {
     if (!s[s.finds] || s.eating < eatTime || busy()) return
-    food = s.finds
+    s.tasting = s.finds
     s.eating = 0
     return true
   }
@@ -321,13 +322,14 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
       const before = s.eating
       s.eating += dt
       moving = true
-      const bite = eatTime * .42
-      if (before < bite && s.eating >= bite && s[food]) {
+      const food = s.tasting
+      if (before < berryBite && s.eating >= berryBite && s[food]) {
         s[food] = max(0, s[food] - mouthful[food])
         eaten++
         sound('munch', s)
         tasted(food)
       }
+      if (s.eating >= eatTime) s.tasting = null
     }
     if (s.burThrow < throwTime) {
       s.burThrow += dt
