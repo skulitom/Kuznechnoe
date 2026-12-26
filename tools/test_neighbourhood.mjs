@@ -4,7 +4,7 @@ import * as T from 'three'
 import { washing, parked, racks } from '../src/neighbourhood.js'
 import { washingLines } from '../src/stationGardens.js'
 import { readHeights } from './townData.mjs'
-import { sampler } from '../src/landscape.js'
+import { sampler } from '../src/paving.js'
 
 const H = sampler(readHeights())
 const dry = { x: 977, z: 1093.8, weather: 'clear', timeOfDay: 'daytime', season: 1 }

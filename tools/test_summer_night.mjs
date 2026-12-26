@@ -7,7 +7,7 @@ import { fireflyGlades, glowReach, glowworms, isShining, wormIn } from '../src/g
 import { glowwormView, wormGeometry } from '../src/glowwormView.js'
 import * as T from 'three'
 import { surveyWoods } from '../src/mushroomPlan.js'
-import { sampler } from '../src/landscape.js'
+import { sampler } from '../src/paving.js'
 import { readHeights } from './townData.mjs'
 import { callKinds, calls, callSites, callWatch } from '../src/farCalls.js'
 import { houseDistance, landCover } from '../src/fieldPlan.js'

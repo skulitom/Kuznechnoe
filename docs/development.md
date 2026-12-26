@@ -15,6 +15,8 @@ Start with the feature module when changing a single rule.
 | Map search and labels | [mapLayout.js](../src/mapLayout.js) indexes streets and places and fits labels around controls. [mapText.js](../src/mapText.js) places house numbers. | `npm test -- map` |
 | Place photos or captions | [places.js](../src/places.js) lists photos in order. [gallery.js](../src/gallery.js) chooses the caption and handles paging. | `npm test -- gallery language` |
 | World loading | [worldAssets.js](../src/worldAssets.js) groups requests by when the game needs their contents. [pictures.js](../src/pictures.js) budgets decoding and uploads. | `npm test -- world_assets loading` |
+| Terrain and shorelines | [Follow a tile](#trace-a-terrain-tile) from the height survey to the screen. [lakeGeometry.js](../src/lakeGeometry.js) builds water surfaces and [lakeSurface.js](../src/lakeSurface.js) updates reflections. | `npm test -- terrain lake_surface shader_names` |
+| Forest and roadside plants | [forestPlacement.js](../src/forestPlacement.js) places trees and shrubs. [forestScene.js](../src/forestScene.js) draws them. [verges.js](../src/verges.js) continues the seed from [roadsideGrass.js](../src/roadsideGrass.js). | `npm test -- climb_trees bird_cherry` |
 | Building outlines, poles and lamps | [genericBuildings.js](../src/genericBuildings.js) builds houses without a dedicated model. [streetProps.js](../src/streetProps.js) places fittings, lights and collision posts together. | `npm test -- town_batch street_props station_roads` |
 | Road layout and finishes | [mappedRoads.js](../src/mappedRoads.js) routes mapped links to street builders. [townPaving.js](../src/townPaving.js) lays the strips. [pavementMaterials.js](../src/pavementMaterials.js) sets their appearance. | `npm test -- town_paving joins south_road` |
 | Rendering and picking | [worldRenderer.js](../src/worldRenderer.js) sets canvas resolution and updates shadows. [worldCamera.js](../src/worldCamera.js) positions the lens, projects labels and finds the ground under the pointer. | `npm test -- world_camera shadow_programs` |
@@ -52,6 +54,15 @@ Start at `createWorld` in [world.js](../src/world.js). [worldAssets.js](../src/w
 - **Lighting** finishes required uploads. The two market labels start after the main pictures and stay out of the progress total. Only a visit starting inside the market waits for them before the first view.
 
 Use `npm test -- world_assets` to simulate a delayed or missing file without WebGL. Put changes to request order in the loader. Editing [sceneAssets.js](../src/sceneAssets.js) or the image conversion code invalidates the WebP cache. See [the build cache notes](../README.md#publish-on-github-pages) for what survives between builds.
+
+## Trace a terrain tile
+
+1. [terrainPlan.js](../src/terrainPlan.js) grades a fresh height grid in place. The game and [land.mjs](../tools/land.mjs) call the same function. Add new grading passes here. For a test that only reads heights from a grid, import `sampler` directly from [paving.js](../src/paving.js) to avoid loading the renderer.
+2. [terrainGrid.js](../src/terrainGrid.js) sets the tile order and dimensions. [groundTiles.js](../src/groundTiles.js) builds each mesh, lets [streams.js](../src/streams.js) cut its banks, then measures the finished geometry. [groundCrew.js](../src/groundCrew.js) uses this builder on the page if the worker fails.
+3. [landscape.js](../src/landscape.js) prepares materials while the worker runs. [terrainSurface.js](../src/terrainSurface.js) applies [town patches](../src/townGround.js) before seasonal changes and [rock and shore colours](../src/rockAndShore.js) before grass and leaf litter. Keep local bounds visible to [groundPlaces.js](../src/groundPlaces.js) so unrelated tiles can skip those shader instructions.
+4. In [terrainMeshes.js](../src/terrainMeshes.js), `lay` attaches the geometry and `shelter` adds [grove coverage](../src/groveGround.js) after planting. Banks share their tile’s vertices and disappear when its coarse faces cover the stream cuts.
+
+Run `npm test -- terrain` for seams, zoom, banks and grove coverage on small grids. Use `npm test -- background` for the full survey, worker transfers and fallback paths.
 
 ## Trace a road from the map to the screen
 
