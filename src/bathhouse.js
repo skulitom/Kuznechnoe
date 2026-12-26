@@ -3,6 +3,39 @@ import { bathAxis, bathFlights, bathId, bathSlabs, middle, high, lower } from '.
 import { elevations } from './frontage.js'
 import { doorParts } from './doorParts.js'
 
+// The town name is all that can be made out above the trees. Keep the
+// open steelwork visible between the letters and through the О. Outlines
+// are in a 10 by 12 grid from the top left of each painted metal face.
+function roofLetters(local, solid) {
+  const oval = (w, h) => Array.from({ length: 20 }, (_, j) => [5 + w * Math.cos(j * Math.PI / 10), 6 + h * Math.sin(j * Math.PI / 10)])
+  const shapes = {
+    К: [[0,0],[2.3,0],[2.3,5],[3.3,5],[7,0],[9.8,0],[5.48,5.8],[10,12],[7.15,12],[3.55,7],[2.3,7],[2.3,12],[0,12]],
+    У: [[0,0],[2.6,0],[5.25,6.1],[7.55,0],[10,0],[5.9,9.7],[5,11.2],[3.7,12],[1.45,12],[1.45,10],[2.9,10],[3.6,9.7],[4.05,8.95]],
+    З: [[.3,3],[1,1.5],[2.4,.4],[4.6,0],[6.9,.22],[8.5,1],[9.3,2.35],[9.3,3.8],[8.7,5],[7.56,5.8],
+      [9.05,6.6],[9.8,8],[9.6,9.7],[8.5,11.05],[6.8,11.8],[4.5,12],[2.1,11.5],[.8,10.4],[.1,8.6],[2.45,8.25],
+      [3,9.35],[4,9.95],[5.8,10],[7.1,9.45],[7.38,8.2],[6.85,7.4],[5.6,7],[3.8,7],[3.8,5],[5.5,5],[6.65,4.55],
+      [7,3.45],[6.65,2.5],[5.6,2],[4,2],[3,2.48],[2.5,3.35]],
+    Н: [[0,0],[2.4,0],[2.4,4.8],[7.6,4.8],[7.6,0],[10,0],[10,12],[7.6,12],[7.6,7],[2.4,7],[2.4,12],[0,12]],
+    Е: [[0,0],[9.6,0],[9.6,2],[2.4,2],[2.4,4.9],[9.1,4.9],[9.1,7],[2.4,7],[2.4,10],[9.8,10],[9.8,12],[0,12]],
+    Ч: [[0,0],[2.4,0],[2.4,4.4],[2.75,5.35],[3.8,5.8],[5.65,5.8],[7.6,5.4],[7.6,0],[10,0],[10,12],[7.6,12],[7.6,7.55],[5.5,7.94],[3.2,7.94],[1.5,7.4],[.43,6.3],[0,4.85]],
+    О: oval(5, 6),
+  }
+  for (const [i, name] of Array.from('КУЗНЕЧНОЕ').entries()) {
+    const loops = [shapes[name]]
+    if (name === 'О') loops.push(oval(2.62, 3.98).reverse())
+    const outlines = loops.map(loop => loop.map(([x, y]) => new T.Vector2(x, 12 - y)))
+    const triangles = T.ShapeUtils.triangulateShape(outlines[0], outlines.slice(1)).flat()
+    const at = (p, d) => local(8.05 + i * .89 + p.x * .078, 34.73 + p.y * .075, d)
+    const points = outlines.flat(), front = -.31, back = -.37
+    solid.face(points.map(p => at(p, front)), 0x8d3934, null, triangles)
+    solid.face(points.map(p => at(p, back)), 0x653733, null, triangles.slice().reverse())
+    for (const loop of outlines) loop.forEach((p, j) => {
+      const q = loop[(j + 1) % loop.length]
+      solid.face([at(p, back), at(q, back), at(q, front), at(p, front)], 0x682d28)
+    })
+  }
+}
+
 // The two projecting wings, bare brick and roof line are visible from the
 // junction. Windows behind the trees and along the rear are inferred.
 export function bathhouse({
@@ -16,9 +49,6 @@ export function bathhouse({
   glazing,
   atlas,
   steps,
-  scene,
-  Batch,
-  surface,
 }) {
   const ring = data.buildings.find(([id]) => id === bathId)?.[1]
   if (!ring) return
@@ -39,8 +69,10 @@ export function bathhouse({
     if (wing) {
       // Square, blind end walls with the bent light fixture near the coping.
       const u = L * 0.43
-      rod(local(u, eave, 0), local(u, eave + 0.75, 0.37), 0.032, 0x423d37)
+      rod(local(u, eave, 0), local(u, eave + .53, .06), .032, 0x423d37)
+      rod(local(u, eave + .53, .06), local(u, eave + .75, .37), .032, 0x423d37)
       box(u, eave + 0.77, 0.46, 0.203, 0.129, 0.38, 0x30302f)
+      box(u, eave + .702, .46, .164, .028, .337, 0xe1d8b6)
       continue
     }
     const count = front ? 11 : Math.round(L / 3.42)
@@ -60,7 +92,7 @@ export function bathhouse({
         const width = front ? 1.16 : 1.54,
           y = k ? 30.83 : 27.58,
           height = k ? 1.924 : 1.83
-        box(u, y + height / 2, 0.008, width + 0.12, height + 0.095, 0.044, 0x655651)
+        box(u, y + height / 2, .025, width + .12, height + .095, .071, 0x655651)
         glazing.face(
           wall(u - width / 2, u + width / 2, y, y + height, 0.065),
           k ? 0xece7e2 : 0xbdb6b0,
@@ -72,23 +104,16 @@ export function bathhouse({
       }
     }
     if (front || L > 14) {
-      for (const u of [0.53, L - 0.53]) {
+      // Leave the two outside windows clear of the downpipes.
+      const corner = front ? .265 : .53
+      for (const u of [corner, L - corner]) {
         rod(local(u, 27.17, 0.157), local(u, 34.05, 0.157), 0.078, 0x756d65)
         rod(local(u, 27.17, 0.157), local(u, 26.99, 0.437), 0.083, 0x66635e)
         for (const y of [27.58, 30.36, 33.34]) box(u, y, 0.147, 0.205, 0.05, 0.21, 0x504640)
       }
     }
     if (!front) continue
-    // Lettering is visible in part. Use only the town name on open steelwork.
-    const letters = new Batch()
-    const map = surface(1024, 128, (g) => {
-      g.fillStyle = '#8d3934'
-      g.font = 'bold 108px Arial'
-      g.textAlign = 'center'
-      g.fillText('КУЗНЕЧНОЕ', 512, 105, 976)
-    })
-    letters.face(wall(6, 18, 34.46, 35.96, -0.327), 0xffffff, [0, 0, 1, 0, 1, 1, 0, 1])
-    letters.finish(scene, map, { alphaTest: 0.45 }, true)
+    roofLetters(local, solid)
     for (let u = 8; u <= 16; u += 2) {
       box(u, 34.86, -0.405, 0.037, 1.41, 0.039, 0x403531)
       rod(local(u, eave, -1.12), local(u, 35.38, -0.41), 0.026, 0x514641)
@@ -127,12 +152,19 @@ export function bathhouse({
     steps.add(local(u, 0, v), a, w, d, y)
   }
   bathSlabs(cap)
-  for (const [start, end, v, width, , base, top] of bathFlights) {
+  for (const [start, end, v, width, n, base, top] of bathFlights) {
     for (const s of [-1, 1]) {
       const w = v + s * (width / 2 - 0.042)
       if (v && Math.sign(v) !== s) continue
       const bar = (t, h) => [start + (end - start) * t, base + t * (top - base) + h, w]
-      for (let j = 0; j <= 3; j++) tube(bar(j / 3, -0.047), bar(j / 3, 0.964), 0.037)
+      for (let j = 0; j <= 3; j++) {
+        // The rail slopes continuously, the sockets sit on individual treads.
+        const t = j / 3, step = Math.min(n, 1 + Math.floor(n * t))
+        const foot = (step / n - t) * (top - base)
+        tube(bar(t, foot - .047), bar(t, .964), .037)
+        tube(bar(t, foot), bar(t, foot + .059), .046, 0x947146)
+        tube(bar(t, .927), bar(t, .979), .048, 0xd09b40)
+      }
       tube(bar(0, 0.965), bar(1, 0.965), 0.044)
       tube(bar(0, 0.49), bar(1, 0.49), 0.021)
     }
@@ -170,7 +202,8 @@ export function bathhouse({
         v += w + 0.009
       }
     }
-    box(7.116, high - 0.063, s * 5.865, 0.302, 0.142, 8.84, 0xbdb4a4)
+    for (let j = 0; j < 8; j++)
+      box(7.116, high - .063, s * (1.445 + (j + .5) * 1.105), .302, .142, 1.094, [0xbdb4a4, 0xb0a998, 0xb9ae9d][j % 3])
     for (let j = 0; j <= 5; j++) {
       const v = s * (2.13 + 1.584 * j)
       tube([7.298, high - 0.01, v], [7.298, high + 0.892, v], 0.035)
