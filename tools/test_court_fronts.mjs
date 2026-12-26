@@ -60,3 +60,31 @@ test('the railway trellises stand on the landing and the rungs end at the inclin
   const sills = boxes.filter(([, , , , h, d]) => h === .075 && d === .211)
   assert.ok(sills.every(([x, , , width]) => x - width / 2 > u + w / 2))
 })
+
+const garden = wall => !wall.doors.length && wall.length > 16
+
+function checkBalconyDoors(boxes, count) {
+  const doors = boxes.filter(([, , , w, h]) => w === .827 && h > 2)
+  assert.equal(doors.length, count)
+  for (const [u, y, , w, h] of doors) {
+    const slab = boxes.find(([x, v, , width, depth, d]) =>
+      d > 1 && depth === .149 && Math.abs(u - x) + w / 2 < width / 2 && Math.abs(y - h / 2 - v - depth / 2) < .01)
+    assert.ok(slab, 'door meets the slab')
+    assert.ok(!boxes.some(([x, v, , width, height, d]) =>
+      height < .1 && d > .17 && d < .24 && v > y - h / 2 + .1 && v < y && Math.abs(x - u) < (w + width) / 2 - .05),
+      'no window sill across the doorway')
+  }
+}
+
+test('No. 7 has open cream frames over the brown balcony boards and an open basement well', () => {
+  const { boxes, geometry } = facade(58881420, garden)
+  checkBalconyDoors(boxes, 8)
+  const { roomAspect, position } = geometry.attributes
+  assert.equal(roomAspect.array.filter(x => x > 0).length, 3 * 12 * 12)
+  for (let i = 0; i < roomAspect.count; i++)
+    if (roomAspect.getX(i)) assert.ok(position.getZ(i) < .05, 'only light the glass behind the boards')
+  const end = facade(58881420, wall => wall.length < 16 && Math.cos(wall.angle) < 0)
+  const [sheet] = end.faces
+  assert.ok(sheet[0].y > sheet[1].y)
+  assert.ok(end.boxes.every(([, y, , w, h]) => w < 3 || y + h / 2 < .6 || y - h / 2 > 1.2))
+})

@@ -70,26 +70,14 @@ const frames = [
   ],
   [0, rect(575, 513, 633, 573)],
   [0, rect(575, 614, 633, 672)],
-  [0, rect(857, 616, 935, 695)],
-  [
-    4,
-    [
-      [303, 269],
-      [365, 242],
-      [365, 366],
-      [303, 390],
-    ],
-  ],
-  [
-    4,
-    [
-      [304, 459],
-      [369, 444],
-      [369, 570],
-      [304, 582],
-    ],
-  ],
-  [5, rect(821, 451, 906, 586)],
+  [0, [[860, 627], [930, 630], [930, 689], [860, 684]]],
+  // Follow the white frames inside the splayed brick reveals. The
+  // photographed wall on the left must not light up with the room.
+  [4, [[327, 270], [365, 258], [365, 359], [327, 369]]],
+  [4, [[328, 464], [365, 457], [365, 561], [328, 563]]],
+  [5, [[829, 458], [899, 466], [899, 580], [831, 573]]],
+  // Yellow transom under the corner balconies at 7, visible in 186275.
+  [4, [[568, 659], [671, 656], [671, 764], [568, 769]]],
 ]
 const recessed = [
   [
@@ -154,7 +142,8 @@ export function courts(scene, assets, rod, steps) {
     }
     function windowAt(u, n, i, width = 1.37, h = 1.55, y = 1.29 + 2.97 * n) {
       const [tile, sample] = frames[i]
-      const lit = id === rail && i !== 5 ? [.5, .49, .85, .86] : null
+      const landing = stair && doors.some(door => door.u === u)
+      const lit = (id === rail ? i !== 5 : id === seven && !landing) ? [.5, .49, .85, .86] : null
       wall(tile, sample, u - width / 2, width, y, y + h, .046, 3, 2, lit)
       if (id === rail) {
         // Deep red courses laid on edge beneath the white projecting sills.
@@ -231,12 +220,62 @@ export function courts(scene, assets, rod, steps) {
           tube([u + side, top - 0.79, 0.09], [u + side, top - 0.06, 1.45], 0.045, metal)
       }
     }
+    // One side of the opening continues down to the balcony threshold.
+    // Keep the sill only under the fixed light, clear of the door swing.
+    function balconyDoor(u, n, hand, i) {
+      const y = .56 + n * 2.97, x = u + hand * .599, fixed = u - hand * .415
+      const [tile, sample] = frames[i]
+      wall(tile, sample, fixed - .578, 1.156, y + .73, y + 2.28, .046, 3, 2, [.5, .49, .84, .86])
+      box(fixed, y + .705, .096, 1.217, .066, .195, 0xb6b5ad)
+      box(u, y + 2.299, .057, 2.156, .096, .107, concrete)
+      box(x, y + 1.163, .073, .827, 2.192, .095, 0xcfcdc1)
+      box(x, y + .415, .123, .688, .499, .023, 0xadafa7)
+      box(x, y + 1.451, .123, .688, 1.432, .023, 0x48575b)
+      box(x - hand * .364, y + 1.032, .151, .033, .162, .068, metal)
+    }
+    function cornerAtSeven(u, n, w) {
+      // 186275: an open frame with cream lap siding stands above the
+      // weathered brown sheets. The flowers sit behind the boards.
+      const y = .56 + 2.97 * n, top = n === 2, d = 1.15
+      const tint = top ? 0xdcd5bc : 0x9c835e
+      box(u, y + .551, d, w, .945, .066, tint)
+      const crop = top
+        ? [[572, 317], [742, 350], [742, 418], [572, 392]]
+        : [[572, 546], [742, 554], [742, 618], [572, 614]]
+      wall(4, crop, u - w / 2, w, y + .09, y + 1.018, d + .036)
+      for (const k of [-1, 1]) {
+        const edge = u + k * w / 2
+        box(edge, y + .551, d / 2, .054, .945, d, tint)
+        box(edge, y + .549, d, .048, .977, .104, top ? 0xe9e7d7 : metal)
+        if (top) {
+          box(edge, y + 1.82, d / 2, .057, 1.601, d, 0xc1b89d)
+          box(edge, y + 1.834, d, .074, 1.656, .086, 0xd4c9a4)
+        }
+      }
+      if (top) {
+        box(u, y + 2.645, d / 2, w + .16, .102, d + .222, 0x8c8677)
+        box(u, y + 2.596, d + .074, w + .186, .142, .038, 0xc7baa0)
+        box(u + .127, y + 1.81, d, .047, 1.574, .056, 0x978566)
+        for (const h of [1.84, 1.97]) tube([u - w / 2, y + h, .71], [u + w / 2, y + h, .71], .007)
+      }
+      if (u < 3) {
+        const x = u - .792
+        box(x, y + .915, .972, 1.02, .225, .263, 0x655242)
+        for (const dx of [-.341, .341]) box(x + dx, y + .994, 1.043, .042, .103, .232, metal)
+        for (let i = 0; i < 7; i++) {
+          const v = x - .411 + i * .137, h = y + 1.061 + .048 * Math.sin(i * 4 + n)
+          box(v, h, .996, .16, .177, .172, i % 3 ? 0x53663e : 0x384527)
+          if (i % 2 === n - 1) box(v, h + .087, 1.046, .086, .088, .105, top ? 0x95485a : 0xcf689e)
+        }
+      }
+    }
     function balcony(u, n, w, style) {
       const y = 0.56 + 2.97 * n,
         iron = style === 'iron',
         d = iron ? 0.95 : 1.15
       shadow(u, y, w + 0.62, 2.05)
       box(u, y, d * 0.49, w + 0.12, 0.149, d + 0.12, iron ? 0x726e69 : concrete)
+      if (style === 'boarded') return cornerAtSeven(u, n, w)
       const sides = [u - w / 2, u + w / 2]
       for (const a of sides) {
         box(a, y + 1.02, d * 0.5, 0.056, 0.065, d, metal)
@@ -258,7 +297,7 @@ export function courts(scene, assets, rod, steps) {
       const glass = style === 'glass' || style === 'mint' || style === 'cream'
       const height = glass ? 2.63 : 1
       const c =
-        style === 'mint' ? 0x99ae9d : style === 'cream' ? 0xdcd5bc : style === 'ochre' ? 0xaa8957 : 0x939397
+        style === 'mint' ? 0x99ae9d : style === 'cream' ? 0xdcd5bc : 0x939397
       box(u, y + 0.56, d, w, 1, 0.078, c)
       if (glass) {
         box(u, y + height, d / 2, w + 0.13, 0.098, d + 0.12, metal)
@@ -299,25 +338,7 @@ export function courts(scene, assets, rod, steps) {
                     [581, 468],
                   ],
                 ]
-              : style === 'ochre'
-                ? [
-                    4,
-                    [
-                      [537, 540],
-                      [741, 559],
-                      [741, 627],
-                      [537, 610],
-                    ],
-                  ]
-                : [
-                    1,
-                    [
-                      [584, 260],
-                      [735, 246],
-                      [735, 286],
-                      [584, 305],
-                    ],
-                  ]
+              : [1, [[584, 260], [735, 246], [735, 286], [584, 305]]]
       wall(tile, crop, u - w / 2, w, y + 0.074, y + height, d + 0.048)
     }
 
@@ -627,8 +648,20 @@ export function courts(scene, assets, rod, steps) {
           17,
           9,
         )
-        box(L * 0.212, 1.387, 0.66, 4.1, 0.126, 1.49, 0x806653)
-        box(L * 0.212, 0.42, 0.418, 3.78, 1.74, 0.835, 0x737477)
+        // Open basement well, within the existing curb in westLayout.
+        const x = L * .212
+        box(x, .145, .657, 3.78, .162, 1.286, 0x353230)
+        box(x, .205, 1.217, 3.78, .748, .166, 0x99978f)
+        box(x, .205, .069, 3.68, .76, .129, 0x717171)
+        for (const k of [-1, 1]) {
+          const edge = x + 1.802 * k
+          box(edge, .19, .585, .176, .743, 1.143, concrete)
+          tube([edge, .55, 1.08], [edge, 1.38, 1.08], .021, 0x675146)
+          tube([edge, 1.35, 1.392], [edge, 1.572, .02], .046, 0x654335)
+        }
+        const cover = (a, z) => local(x + a, 1.607 - .158 * z, z)
+        solid.face([cover(-2.05, 0), cover(-2.05, 1.41), cover(2.05, 1.41), cover(2.05, 0)], 0x655d58)
+        box(x, 1.322, 1.394, 4.1, .128, .041, 0x674335)
       } else if (id === six && forward) {
         wall(
           1,
@@ -684,9 +717,14 @@ export function courts(scene, assets, rod, steps) {
           const u = ((j + 0.727) * L) / (count + 0.45)
           const stack = levels === 3 ? [0, 4, 7, 11].includes(j) : j % 5 === 2
           for (let n = 0; n < levels; n++) {
-            windowAt(u, n, 8 + ((j + n) % 4), stack ? 1.73 : 1.31)
-            if (stack && n)
-              balcony(u, n, id === seven ? 3.06 : 2.57, id === seven ? (n === 2 ? 'cream' : 'ochre') : 'iron')
+            if (id === seven && stack && n) balconyDoor(u, n, j % 2 ? -1 : 1, 9 + (n + j) % 2)
+            else {
+              const frame = id === seven
+                ? (!n && j < 2 ? 12 : [0, 9, 3, 10, 2, 1, 8][(j * 3 + n * 4) % 7])
+                : 8 + ((j + n) % 4)
+              windowAt(u, n, frame, stack ? 1.73 : 1.31)
+            }
+            if (stack && n) balcony(u, n, id === seven ? 3.06 : 2.57, id === seven ? 'boarded' : 'iron')
           }
         }
         pipe(0.29)
