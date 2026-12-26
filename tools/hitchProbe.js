@@ -9,9 +9,9 @@ async ({scenario, entrance, finger}) => {
   const key = (key, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {
     key, code: key === 'Shift' ? 'ShiftLeft' : 'Key' + key.toUpperCase(), bubbles: true, cancelable: true
   }))
-  const start = state(), results = {}
+  const start = state(), results = {}, profile = window.walkProfiler
   async function measure(name, play, delay = 0) {
-    const gaps = [], origin = state()
+    const gaps = [], origin = state(), frames = profile && []
     let stamp = await frame()
     while (performance.now() - window.walkReady < delay) stamp = await frame()
     // Start immediately before the input, then sample after each game frame.
@@ -20,6 +20,7 @@ async ({scenario, entrance, finger}) => {
     async function step() {
       const time = await frame(), now = performance.now()
       gaps.push(now - last)
+      if (profile) frames.push(profile.sample(time))
       last = now
       // Match the game's 100 ms movement cap only for holding controls.
       // The recorded frame intervals above always include the whole stall.
@@ -32,6 +33,7 @@ async ({scenario, entrance, finger}) => {
     }
     await play(step, hold)
     results[name] = {start: origin, inputAfterReadyMs, gaps, end: state()}
+    if (profile) results[name].frames = frames
   }
 
   if (scenario === 'turn' || scenario === 'spins') {
@@ -110,6 +112,10 @@ async ({scenario, entrance, finger}) => {
       document.querySelector('#menu [data-time=night]').click()
       await hold(3000)
     }, 3000)
+  }
+  if (profile) {
+    delete window.walkProfiler
+    profile.close()
   }
   return {start, results}
 }

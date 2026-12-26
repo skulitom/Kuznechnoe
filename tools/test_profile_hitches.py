@@ -21,6 +21,21 @@ def sample(end, gap=16):
 
 
 class TestHitches(unittest.TestCase):
+    def test_diagnostics_follow_the_longest_interval(self):
+        frame = dict(update=1, prepare=2, render=4, finish=3, gpu=None)
+        row = dict(gaps=[15, 44, 19], frames=[frame, dict(frame, render=33, gpu=24), frame])
+        worst = profile.breakdown(row)
+        self.assertEqual((worst['index'], worst['outside'], worst['gpuSamples']), (1, 5, 1))
+        row['frames'].pop()
+        with self.assertRaises(ValueError):
+            profile.breakdown(row)
+
+    def test_renderer_check_rejects_hidden_and_software_devices(self):
+        for value in (None, '', 'Mesa llvmpipe', 'ANGLE (SwiftShader Device)', 'Microsoft Basic Render Driver'):
+            with self.assertRaises(ValueError):
+                profile.check_gpu(value)
+        profile.check_gpu('ANGLE (NVIDIA, GeForce)')
+
     def test_percentiles_and_strict_counts(self):
         gaps = [16] * 94 + [33.34, 33.35, 45, 50.000000001, 51, 1500]
         self.assertEqual(profile.metrics(gaps[::-1]), {

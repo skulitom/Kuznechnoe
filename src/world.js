@@ -898,7 +898,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       queue.news = false
       lake.refresh()
     }
+    const profile = window.walkProfiler
+    profile?.submit()
     renderer.render(scene, camera)
+    profile?.submitted(renderer.info.render, canvas)
     if (mode === 'walk') furnishAhead?.(camera.position)
     showPoints?.look(marks)
     tv.project(state, visitors)

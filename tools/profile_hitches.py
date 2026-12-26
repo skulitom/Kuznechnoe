@@ -22,10 +22,11 @@ starts = {
 }
 entrance = '61.12283027,29.88452301,311.6177,1.2,68'  # Pyaterochka
 screens = {'desktop': (1280, 720), 'mobile': (390, 844)}
+frame_probe = Path(__file__).with_name('frameProbe.js').read_text(encoding='utf-8')
 probe = Path(__file__).with_name('hitchProbe.js').read_text(encoding='utf-8')
 
 
-def visit(browser, base, scenario, device, cpu, timeout):
+def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, require_gpu=False):
     mobile = device == 'mobile'
     width, height = screens[device]
     page = browser.new_page(viewport={'width': width, 'height': height},
@@ -50,6 +51,13 @@ def visit(browser, base, scenario, device, cpu, timeout):
         }""")
         page.goto(base + '?season=summer&sky=clear&time=daytime&lang=en#walk=' + starts[scenario], wait_until='commit')
         page.wait_for_function('window.walkReady !== undefined')
+        if require_gpu:
+            renderer = page.evaluate('''() => {
+              const gl = document.querySelector('#world').getContext('webgl2')
+              const debug = gl.getExtension('WEBGL_debug_renderer_info')
+              return debug && gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)
+            }''')
+            check_gpu(renderer)
         finger = None
         if scenario in ('turn', 'spins'):
             if mobile:
@@ -60,6 +68,9 @@ def visit(browser, base, scenario, device, cpu, timeout):
             else:
                 page.mouse.click(width / 2, height / 2)
                 page.wait_for_function("document.pointerLockElement === document.querySelector('#world')")
+        if diagnostics:
+            page.evaluate("""() => { window.walkProfiler = (""" + frame_probe +
+                          """)(document.querySelector('#world').getContext('webgl2')) }""")
         page.evaluate("""args => { (""" + probe + """)(args).then(
           result => window.measurement = result, error => window.measurement = {error:String(error)}) }""",
                       {'scenario': scenario, 'finger': finger, 'entrance': entrance})
@@ -81,6 +92,23 @@ def visit(browser, base, scenario, device, cpu, timeout):
 def require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def check_gpu(renderer):
+    software = ('llvmpipe', 'softpipe', 'swiftshader', 'software rasterizer', 'microsoft basic render', 'lavapipe')
+    require(renderer and not any(s in renderer.lower() for s in software),
+            f'Hardware renderer required, got {renderer or "unknown renderer"}')
+
+
+def breakdown(row):
+    frames, gaps = row['frames'], row['gaps']
+    require(len(frames) == len(gaps), 'Incomplete frame diagnostics')
+    worst = max(range(len(gaps)), key=gaps.__getitem__)
+    parts = ('update', 'prepare', 'render', 'finish')
+    frame = frames[worst]
+    return {'index': worst, 'gap': gaps[worst], **frame,
+            'outside': max(0, gaps[worst] - sum(frame[p] for p in parts)),
+            'gpuSamples': sum(f['gpu'] is not None for f in frames)}
 
 
 def metrics(gaps):
@@ -173,14 +201,22 @@ def measure(browser, base, args):
             for scenario in dict.fromkeys(args.case or default_cases):
                 label = f'{device}/{scenario}'
                 print(f'Run {run + 1}/{args.runs} {label}', file=sys.stderr, flush=True)
-                data = visit(browser, base, scenario, device, settings['cpu'], args.timeout)
+                data = visit(browser, base, scenario, device, settings['cpu'], args.timeout,
+                             args.diagnostics, args.require_gpu)
                 validate(scenario, data)
                 current = {**settings, 'renderer': data['renderer']}
+                if args.diagnostics:
+                    current['diagnostics'] = True
                 for phase, row in data['results'].items():
                     name = label if phase == scenario else f'{label}/{phase}'
                     record = samples.setdefault(name, {'settings': current, 'runs': []})
                     require(record['settings'] == current, f'{name} renderer changed between runs')
                     timings = metrics(row['gaps'])
+                    if args.diagnostics:
+                        worst = row['slowest'] = breakdown(row)
+                        print("  Longest gap (ms) " + ' '.join(f"{part} {worst[part]:.1f}"
+                              for part in ('update', 'prepare', 'render', 'finish', 'outside')) +
+                              f"   GPU samples {worst['gpuSamples']}/{len(row['gaps'])}", file=sys.stderr)
                     record['runs'].append({**row, 'metrics': timings})
                     print(f"  {name}   p95 {timings['p95']:.1f}   p99 {timings['p99']:.1f}   "
                           f"max {timings['max']:.1f} ms   >33 ms {timings['over33']}   >50 ms {timings['over50']}",
@@ -200,6 +236,8 @@ def main():
     launch.add_argument('--channel', help='Use chrome for the installed browser')
     launch.add_argument('--executable-path', help='Path to an installed Chromium executable')
     parser.add_argument('--mobile-cpu', type=float, default=4, help='Mobile CPU slowdown factor')
+    parser.add_argument('--diagnostics', action='store_true', help='Record update, scene, render and optional GPU times')
+    parser.add_argument('--require-gpu', action='store_true', help='Reject known software or undisclosed renderers')
     parser.add_argument('--runs', type=int, default=1)
     parser.add_argument('--timeout', type=int, default=180, help='Seconds per load or scenario')
     parser.add_argument('--output', type=Path, help='JSON report file, otherwise stdout')

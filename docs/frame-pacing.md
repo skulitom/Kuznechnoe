@@ -42,3 +42,17 @@ With `--baseline`, the `comparison` entries give the previous value, measured va
 | 2 | Invalid scenario, browser failure, incompatible baseline or input error. No new timing report is produced. |
 
 The probe measures elapsed time between successive `requestAnimationFrame` callbacks, starting immediately before input. The game clock, loading queues and WebGL draws run normally. The intervals include main-thread work and browser scheduling. They cannot isolate GPU time, prove presentation on a physical display or predict a particular phone's performance. Use hardware acceleration for useful comparisons. A diagnostic run with WebGL draws disabled can verify the route and input checks, but its timings cannot serve as a baseline. This runner always leaves rendering enabled. Software WebGL can be very slow, and `--timeout` controls the waiting limit in seconds. For page loading and network measurements use [profile_walk.py](../tools/profile_walk.py).
+
+## Locate the slow frames
+
+Add `--diagnostics` to **both** commands to record where time goes. This requires builds with the game loop and renderer probes. Older builds still work with ordinary timing. Add `--require-gpu` to reject hidden renderer names and known software devices. Verify the reported renderer as that check cannot identify every driver.
+
+For each phase, `frames[i]` accompanies `gaps[i]`. Times are in milliseconds. The `slowest` record shows the longest interval and its zero-based index.
+
+- `update` measures simulation and input processing during the game step.
+- `prepare` covers scene updates before the main Three.js render. `render` measures that call, including any wait for the graphics driver. `finish` covers the remaining game callback, including UI work. On updates without a scene draw, all work after the step is in `finish`.
+- `outside` is the remainder of the longest gap outside that callback. It can include other tasks, frame scheduling and waiting for the graphics pipeline.
+- `calls`, `triangles` and `pixels` describe the main render counters and drawing buffer. Separate graphics passes may reset Three.js counters.
+- `gpu` is elapsed GPU time for the main render, where the WebGL timer extension is available. It overlaps CPU work. A missing, pending or disjoint measurement is null. Up to 512 queries are issued per visit, including warm-up. The probe reads available results only after the last measured frame.
+
+Use ordinary timing to confirm a change since the diagnostics themselves add some overhead.

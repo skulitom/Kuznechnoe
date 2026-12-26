@@ -17,10 +17,14 @@ export function gameLoop({ s, friends, update, draw, skipDraw }, browser = windo
   function frame(stamp) {
     // An error in one frame mustn't stop all the others.
     browser.requestAnimationFrame(frame)
+    const profile = browser.walkProfiler
+    profile?.begin(stamp)
     step(Math.max(0, Math.min(.1, (stamp - previous) / 1000)))
+    profile?.updated()
     previous = stamp
     // Input, sound and friends keep running even when the picture can wait.
     if (!skipDraw(stamp)) draw(time)
+    profile?.end()
   }
   function background() {
     if (!browser.document.hidden) return
