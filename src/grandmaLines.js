@@ -1,4 +1,7 @@
 export const grandmaLines = {
+  askKettle: ['Поставь чайник, а? И свой стакан принеси.', 'Put the kettle on, would you? Bring your glass.'],
+  askHook: ['У синего кольца во дворе крюк с моим узелком. Покажешь?', 'There’s a hook by the blue ring in the yard. My knot’s on it. Show me?'],
+  askQuarry: ['У карьера ящик с такой же меткой. Там я увидела изнанку.', 'There’s a box with that mark by the quarry. That’s where I saw the other side.'],
   wave: ['А, вот и ты!', 'Ah, there you are!'],
   help: ['Дай-ка я перевяжу. Вот так. Не туго?', 'Let me bandage that. There. Too tight?'],
   toast: ['Ну, за здоровье!', 'To your health!'],

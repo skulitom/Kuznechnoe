@@ -4211,18 +4211,10 @@ async function start() {
       if (act === 'sew') tell(bag.portions(mapperId)
         ? tr('Открыт путь домой. Расстояние подало жалобу.', 'Return home unlocked. Distance has filed a complaint.')
         : tr('Путь домой подшит. Осталось раздобыть свою карту.', 'Route home stitched in. Bring your own map.'))
-      else if (act === 'show' || act === 'tea' || act === 'greet') {
-        const line = act === 'show' ? tr('Бабушка · У карьера ящик с такой же меткой. Там я увидела изнанку.',
-          'Grandma · There’s a box with that mark by the quarry. That’s where I saw the other side.')
-          : act === 'tea' ? tr('Бабушка · У синего кольца во дворе крюк с моим узелком. Покажешь?',
-            'Grandma · There’s a hook by the blue ring in the yard. My knot’s on it. Show me?')
-          : tr('Бабушка · Поставь чайник, а? И свой стакан принеси.',
-            'Grandma · Put the kettle on, would you? Bring your glass.')
-        tell(line + (pocket ? tr('  ·  Место для бинта +1', '  ·  Dressing capacity +1') : ''), 6500)
-      }
+      // Spoken clues already have their own caption. Keep rewards separate.
+      else if (pocket) tell(tr('Место для бинта +1', 'Dressing capacity +1'))
       else if (act === 'help') tell(tr('Бабушка остановила кровь. Без записи.', 'Grandma stopped the bleeding. No appointment necessary.'))
-      else if (act === 'tea') tell(tr('Утренний чай открыт. Кухня берёт на себя медобслуживание.', 'Morning tea unlocked. The kitchen now provides health care.'))
-      else tell(sign([Hand, Backpack], tr('Бабушкин платок', 'Grandma’s handkerchief')))
+      else if (act === 'greet') tell(sign([Hand, Backpack], tr('Бабушкин платок', 'Grandma’s handkerchief')))
     },
   }) : null
   finds = world && lostPlay({ s, player, bag, ground: world.terrain, hidden: [...rareSpots(tuesday), ...tapeSpots] })

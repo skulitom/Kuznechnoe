@@ -96,6 +96,9 @@ export function dialogue(s, decode, output, { covered, caption, pickerPose, redu
     if (!present(line)) return
     if (key === 'wave') key = greetings[waves++ % greetings.length]
     if (key === 'help') key = dressings[help++ % dressings.length]
+    // If only the longer version is voiced, use its matching words too.
+    if (!english && key === 'askKettle') key = 'greet'
+    if (!english && key === 'askHook') key = 'tea'
     const words = tr(...(picker ? pickerLines : grandmaLines)[key])
     const language = tr('ru', 'en'), take = dialogueTakes[language][key]
     if (button && (!take || !output())) return

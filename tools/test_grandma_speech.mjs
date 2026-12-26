@@ -30,7 +30,7 @@ test('personal answers take precedence over the gesture and repeated toasts stay
   assert.ok(!grandma.use('show'))
   assert.ok(grandma.use('greet'))
   run(.8)
-  assert.deepEqual(lines, ['greet'])
+  assert.deepEqual(lines, ['askKettle'])
   s.food = glass
   assert.ok(grandma.use('tea'))
   run(.8)
@@ -44,7 +44,7 @@ test('personal answers take precedence over the gesture and repeated toasts stay
   run(.8)
   s.bleeding = true
   assert.ok(grandma.use('help'))
-  assert.deepEqual(lines, ['greet', 'tea', 'pocket', 'sew', 'help'])
+  assert.deepEqual(lines, ['askKettle', 'askHook', 'askQuarry', 'sew', 'help'])
 })
 
 test('a later glass gets a toast instead of repeating the old hook clue', () => {
@@ -54,7 +54,7 @@ test('a later glass gets a toast instead of repeating the old hook clue', () => 
   run(13)
   s.yaw = Math.atan2(s.x - s.grandma.x, s.z - s.grandma.z)
   assert.ok(grandma.use('tea'))
-  assert.deepEqual(lines, ['tea', 'toast'])
+  assert.deepEqual(lines, ['askHook', 'toast'])
 })
 
 test('only the guest whose request was confirmed hears the answer, even on a repeated frame', () => {
@@ -71,7 +71,7 @@ test('only the guest whose request was confirmed hears the answer, even on a rep
     visitor.run(.25)
   }
   host.run(.25)
-  assert.deepEqual(guest.lines, ['show'])
+  assert.deepEqual(guest.lines, ['askQuarry'])
   assert.deepEqual(other.lines, [])
   assert.deepEqual(host.lines, [])
 })

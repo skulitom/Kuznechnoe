@@ -142,8 +142,12 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
     const pocket = cloth?.pocket && !before?.pocket
     if (pocket) aid.enlarge()
     changed(act, pocket)
-    if (act === 'tea' && elapsed < repeat.get('tea')) return
-    say(pocket ? 'pocket' : act === 'tea' && before?.tea ? 'toast' : act, true)
+    // The quest clue belongs to this action even if it also unlocked the
+    // extra pocket. The handkerchief keeps her longer explanation of the gift.
+    if (act === 'tea' && elapsed < repeat.get('askHook')) return
+    const cue = act === 'tea' ? before?.tea ? 'toast' : 'askHook'
+      : act === 'show' ? 'askQuarry' : act === 'greet' ? 'askKettle' : act
+    say(cue, true)
   }
   function target() {
     if (!story() || s.binoculars || s.jump || s.wave || !near(null)) return

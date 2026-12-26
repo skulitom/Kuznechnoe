@@ -110,6 +110,26 @@ test('the chosen language and character determine both the audio and subtitles',
   assert.deepEqual(starts.at(-1), [10, ...dialogueTakes.ru.pickerPair])
 })
 
+test('the short quest directions and longer cloth readings follow the player’s language', async () => {
+  for (const en of [false, true]) {
+    if (en) toggleLanguage()
+    const { speak, room, files, starts, stop } = visit()
+    const lang = tr('ru', 'en')
+    for (const [question, cloth] of [['askKettle', 'greet'], ['askHook', 'tea'], ['askQuarry', 'mark']]) {
+      const key = en || question === 'askQuarry' ? question : cloth
+      const before = starts.length
+      speak(question)
+      await ready()
+      assert.equal(room.text, tr(...grandmaLines[key]))
+      const take = dialogueTakes[lang][key]
+      if (take) assert.deepEqual(starts.at(-1), [10, ...take])
+      else assert.equal(starts.length, before)
+      assert.deepEqual(files, ['grandma-' + lang])
+      stop()
+    }
+  }
+})
+
 test('only the visible speaker moves, and reduced motion keeps both still', async () => {
   for (const reduced of [true, false]) {
     const { s, room, speak, step, samples, stop } = visit(undefined, reduced)
