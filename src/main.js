@@ -243,6 +243,7 @@ import { oldWest } from './hikePlan.js'
 import { oldEast, oldNorth, oldSouth } from './outskirts.js'
 import { captureMouse, mouseLook, walkLens, widen } from './mouseLook.js'
 import { touchWalk } from './touchWalk.js'
+import { viewGestures } from './viewGestures.js'
 import { touchLook } from './touch.js'
 import { notches, turnOf } from './wheel.js'
 import { atlas } from './atlas.js'
@@ -2770,10 +2771,12 @@ function syncAim(cat) {
 }
 
 function navigate() {
-  const fingers = new Map()
+  const gestures = viewGestures((finger, e) => {
+    if (touchLook(finger, e, s, tuning, innerWidth, innerHeight)) dirty = true
+  })
   const touch = touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpOrStand })
   window.addEventListener('resize', () => touch.release(true))
-  let pan = false, sparkPointer
+  let sparkPointer
   // A held thumb or drag belongs to the view where it started.
   releaseControls = (keepWalk = false) => {
     sparkPointer = undefined
@@ -2785,8 +2788,7 @@ function navigate() {
     else keys.clear()
     touch.release(keepWalk)
     player.stop()
-    for (const f of fingers.values()) clearTimeout(f.chews)
-    fingers.clear()
+    gestures.reset()
     dirty = true
   }
   function showPanel(html, kind) {
@@ -2901,7 +2903,7 @@ function navigate() {
     strolled = 0
     syncBare()
     if (locked) {
-      fingers.clear()
+      gestures.reset()
       document.activeElement?.blur()
       lockWorks = dirty = true
       if (s.mode !== 'walk' || modal.open) document.exitPointerLock()
@@ -2915,10 +2917,8 @@ function navigate() {
   document.addEventListener(window.PointerEvent ? 'pointermove' : 'mousemove', (e) => {
     if (!modal.open && document.pointerLockElement === canvas && s.mode === 'walk' && look.move(e)) dirty = true
   })
-  const separation = () => {
-    let [a, b] = fingers.values()
-    return hypot(a.x - b.x, a.y - b.y)
-  }
+  // The same mouse can press a menu button before its last click points.
+  window.addEventListener('pointerdown', gestures.cancel, true)
   function cancelSpark() {
     if (sparkPointer == null) return
     sparkPointer = undefined
@@ -3004,7 +3004,7 @@ function navigate() {
       const walking = layer === canvas && s.mode === 'walk'
       const viewTouch = walking && !mouse
       const draw = s.sparkler || s.can
-      const spark = walking && !fingers.size && (fishing.urgent || mouse && draw) && e.button === 0
+      const spark = walking && !gestures.active && (fishing.urgent || mouse && draw) && e.button === 0
       if (spark) {
         sparkPointer = e.pointerId
         primaryAction()
@@ -3019,60 +3019,28 @@ function navigate() {
       } else layer.setPointerCapture(e.pointerId)
       // Let a swipe or a pinch start without lighting a sparkler or leaving a
       // dab of paint. A short hold starts drawing, a longer one keeps eating.
-      const chews = viewTouch && !spark && !fingers.size && (draw || s.food || mouthful[s.finds] || (s.seat?.snow && !heldItem(s)))
-      fingers.set(e.pointerId, {
-        viewTouch,
-        spark,
-        points,
-        chews: chews && setTimeout(() => {
-          const f = fingers.get(e.pointerId)
-          if (!f?.tap) return
-          f.spark = true
-          sparkPointer = e.pointerId
+      const chews = viewTouch && !spark && (draw || s.food || mouthful[s.finds] || (s.seat?.snow && !heldItem(s)))
+      const many = gestures.down(e, {
+        viewTouch, spark, points, searching, draw, pin: layer === map && e.target.closest('.pin'),
+        hold: chews && (id => {
+          sparkPointer = id
           primaryAction()
-        }, draw ? 150 : 340),
-        x: e.clientX,
-        y: e.clientY,
-        startX: e.clientX,
-        startY: e.clientY,
-        pin: layer === map && e.target.closest('.pin'),
-        tap: !searching && e.button === 0 && !e.shiftKey,
+        }),
       })
-      if (fingers.size > 1) {
-        if (viewTouch) cancelSpark()
-        for (const f of fingers.values()) {
-          clearTimeout(f.chews)
-          f.tap = f.swiping = false
-        }
-      }
-      pan = e.button !== 0 || e.shiftKey
-      if (layer === map && !searching) sketch.down(e, fingers.size > 1)
+      if (many && viewTouch) cancelSpark()
+      if (layer === map && !searching) sketch.down(e, many)
     }
     layer.onpointermove = (e) => {
-      const f = fingers.get(e.pointerId)
-      if (!f || route || document.pointerLockElement === canvas) return
-      if (f.viewTouch && fingers.size === 1) {
-        if (touchLook(f, e, s, tuning, innerWidth, innerHeight)) dirty = true
-        return
-      }
-      if (hypot(e.clientX - f.startX, e.clientY - f.startY) > 5) f.tap = false
-      if (layer === map && sketch.move(e)) return void Object.assign(f, { x: e.clientX, y: e.clientY })
-      if (s.mode === 'map' && f.tap) return
-      const dx = e.clientX - f.x,
-        dy = e.clientY - f.y
-      const two = fingers.size === 2,
-        before = two ? separation() : 0
-      f.x = e.clientX
-      f.y = e.clientY
-      if (f.viewTouch && fingers.size > 2) return
-      if (two && before && s.mode === 'map') {
-        // Only one pointer moved. Zoom at the previous midpoint, then follow its shift.
-        const [a, b] = fingers.values()
-        zoom(separation() / before, (a.x + b.x - dx) / 2, (a.y + b.y - dy) / 2)
+      if (route || document.pointerLockElement === canvas) return
+      const drag = gestures.drag(e, s.mode === 'map', layer === map && sketch.move)
+      if (!drag) return
+      const { dx, dy, two, pan, factor } = drag
+      if (factor != null && s.mode === 'map') {
+        zoom(factor, drag.cx, drag.cy)
         move(-dx / 2, -dy / 2)
         return
       }
-      if (two && before) zoom(separation() / before)
+      if (factor != null) zoom(factor)
       if (s.mode === 'map') move(-dx, -dy)
       else if (s.mode === 'aerial' && (pan || two)) {
         const k = (s.r * (two ? 0.45 : 0.91)) / innerHeight
@@ -3089,28 +3057,22 @@ function navigate() {
     }
     layer.onlostpointercapture = layer.onpointercancel = (e) => {
       if (sparkPointer === e.pointerId) cancelSpark()
-      clearTimeout(fingers.get(e.pointerId)?.chews)
-      fingers.delete(e.pointerId)
+      gestures.cancel(e)
       if (layer === map) sketch.cancel(e)
     }
     layer.onpointerup = (e) => {
-      const f = fingers.get(e.pointerId)
-      // On a busy frame the release may be the only sample of a quick swipe.
-      if (f?.viewTouch && fingers.size === 1) layer.onpointermove(e)
-      clearTimeout(f?.chews)
-      fingers.delete(e.pointerId)
+      const f = gestures.up(e)
       if (layer === map && sketch.up(e)) return
-      if (!f?.tap || !f.viewTouch && hypot(e.clientX - f.startX, e.clientY - f.startY) > 5) return
+      if (!f) return
       if (f.viewTouch && !f.spark) {
         primaryAction({ x: e.clientX, y: e.clientY })
         endPress()
       } else if (layer === canvas && f.points) {
         // The first click only takes the mouse. Where the browser won't give
         // it, the click points instead.
-        const at = { x: e.clientX, y: e.clientY }
-        setTimeout(() => {
+        gestures.pointLater(e, at => {
           if (document.pointerLockElement !== canvas && canThrow() && !heldItem(s)) point(at)
-        }, 250)
+        })
       }
       if (layer === map) {
         if (f.pin) f.pin.click()
