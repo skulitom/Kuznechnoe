@@ -6,6 +6,8 @@ import * as T from 'three'
 import { periods, skies } from '../src/conditions.js'
 import { birdIds, birds, crew, crumbIds, crumbs, cranePair, groundFlock, gulls, inWedge, isAbout, roofPigeons, swifts, underRoof, waterFlocks, wedge } from '../src/birdPlan.js'
 import { roofField } from '../src/roofWalk.js'
+import { nestView } from '../src/nestView.js'
+import { treeIndex } from '../src/fallenSticks.js'
 import { flocks, sight } from '../src/birds.js'
 import { birdGeometry, birdShapes, birdView } from '../src/birdView.js'
 import { calls } from '../src/farCalls.js'
@@ -87,6 +89,31 @@ test('pigeons rise in a staggered group from a real roof, out of reach of cats a
   quiet.life.disturb({ kind: 'paper', x: 60, y: 13, z: 0, radius: 2 })
   quiet.run(1)
   assert.ok(quiet.life.list.every(b => b.mode === 'fly'))
+})
+
+test('in spring a magpie takes fallen sticks to a fork and leaves a woven nest', () => {
+  const trees = { woods: treeIndex([60, 0, -11, 12], 1), stems: () => () => ({ x: 60, z: -11, r: .16 }) }
+  const options = { trees, flock: null, season: 0, spots: [], where: (x, z, kind) => kind === 'magpie' && 'yard' }
+  const { life, run, of } = scene(options), { nest } = life, [builder] = of('magpie')
+  assert.ok(nest && nest.sticks.length === 4)
+  const group = new T.Group(), draw = nestView(group), [mesh] = group.children
+  draw(nest)
+  const start = mesh.count, carried = new Set(), matrix = new T.Matrix4()
+  run(35, [], () => {
+    draw(life.nest)
+    if (!nest.carrier || builder.mode !== 'fly') return
+    carried.add(nest.built)
+    assert.equal(nest.carrier, builder)
+    mesh.getMatrixAt(mesh.count - 2, matrix)
+    const bill = new T.Vector3().setFromMatrixPosition(matrix)
+    assert.ok(bill.distanceTo(builder) < .38)
+  })
+  assert.equal(carried.size, 4)
+  assert.ok(nest.built === 4 && mesh.count > start + 30 && !nest.carrier)
+  assert.ok(builder.mode === 'weave' && builder.y > 2)
+  draw(null)
+  assert.ok(!mesh.visible)
+  for (const more of [{ season: 1 }, { reduced: true }, { clear: () => false }]) assert.ok(!scene({ ...options, ...more }).life.nest)
 })
 
 test('a shower draws sparrows down to a puddle, their bills ripple the water and a cat scatters them', () => {

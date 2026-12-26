@@ -6,6 +6,7 @@ import { calmAfter, dice, lieFor, lingers, middle, mostGuests, mostSeeds, near, 
 import { trackPace } from './walkerPace.js'
 import { inRange } from './disturbance.js'
 import { raining } from './conditions.js'
+import { building, nestSite } from './birdNests.js'
 
 const { PI, atan2, cos, exp, floor, hypot, max, min, sin } = Math
 const wrap = a => atan2(sin(a), cos(a))
@@ -17,10 +18,10 @@ const rest = 75
 
 // `where` names the ground, `water` the level of open water, `crown` finds a tree to
 // hide in and `clear` whether the way there is free of houses.
-export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges = [], beside = [], spots = pigeonSpots, cranes, where, water, ground, crown = () => null, clear = () => true, reduced = false, random = Math.random }) {
+export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges = [], beside = [], spots = pigeonSpots, cranes, trees, where, water, ground, crown = () => null, clear = () => true, reduced = false, random = Math.random }) {
   const live = new Map(), gone = new Map(), last = new Map(), place = (x, z, kind) => open(x, z) && where(x, z, kind)
   // Seeds on the ground, and the meals they belong to.
-  let grain = [], meals = [], served = 0, wetUntil = 0
+  let grain = [], meals = [], served = 0, wetUntil = 0, nest
   let list = [], time = 0, close = false, setting, asked, scraps = [], shed = 0, calls = [], company = 0, mirrored = false, over, open = () => true, drawn = () => undefined
   const between = (a, b) => a + (b - a) * random()
 
@@ -103,6 +104,19 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
       if (d < far && (fresh ? plan.ledge || d > (plan.air || plan.kind === 'pigeon' ? 0 : birds[plan.kind ?? 'duck'].shy + 3) : hidden(plan, s, least))) settle(plan, s)
     }
     if (puddles && !reduced && time < wetUntil && isAbout('sparrow', s)) visitPools(s)
+    if (nest && !near(s, nest, 65)) {
+      live.delete('nest')
+      nest = null
+    }
+    if (trees && !reduced && !nest && s.season === 0 && isAbout('magpie', s) && !raining(s.weather) && s.weather !== 'snow') {
+      nest = nestSite(s, trees, place, stand, clear)
+      if (nest) {
+        const { x, y, z, yaw, seed } = nest, f = { id: 'nest', nest, x, z, seed, kind: 'magpie', members: [] }
+        const b = bird(f.kind, f, x + .19 * sin(yaw), z + .19 * cos(yaw), y)
+        b.yaw = yaw + PI
+        live.set(f.id, f)
+      }
+    }
   }
 
   // After a shower a few sparrows come down to drink. Sit on alternating
@@ -167,6 +181,10 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
     if (f.fled) return
     f.fled = true
     if (f.pool) f.pool = f.way = null
+    if (f.nest) {
+      f.nest.carrier = null
+      f.nest = null
+    }
     // One launches from the eaves and the others peel off after it, taking
     // the same heading out over the street with a little room between wings.
     if (f.ledge) {
@@ -715,6 +733,7 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
     else if (raining(s.weather)) wetUntil = time + 90
     const now = `${s.season} ${s.weather} ${s.timeOfDay}`, jumped = !asked || hypot(asked.x - s.x, asked.z - s.z) > 45, fresh = jumped || now !== setting
     if (fresh) {
+      nest = null
       for (const f of live.values()) forget(f)
       live.clear()
       if (now !== setting) gone.clear()
@@ -757,7 +776,7 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
         if (time >= f.launch || people.some(p => near(p, f, 5) && Math.abs(p.y - f.ledge[0].y) < 2.5)) flee(f)
       } else if (flies && !f.fled) for (const b of f.members) {
         if (b.mode === 'fly') continue
-        const { shy } = birds[b.kind]
+        const shy = f.nest ? 3.6 : birds[b.kind].shy
         const scare = people.find(p => {
           const d = hypot(p.x - b.x, p.z - b.z), offer = p.offer && beggars.has(b.kind) && p.pace < 2
           // While there is food they put up with a good deal, but not with being run at.
@@ -780,6 +799,7 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
         else if (b.mode === 'circle') circling(b, f, dt)
         else if (b.mode === 'swim') swimming(b, f, s, people, dt)
         else if (f.pool) drink(b, f, dt)
+        else if (f.nest) building(b, f.nest, dt, depart)
         else standing(b, f, people, dt)
       }
       f.members = f.members.filter(b => !b.gone)
@@ -820,6 +840,7 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
   return {
     step, strew, disturb,
     get grain() { return grain },
+    get nest() { return nest },
     get meals() { return meals },
     // How many have come down at a place where seeds were thrown.
     feeding(x, z) {

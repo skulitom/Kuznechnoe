@@ -14,6 +14,7 @@ import { catPaths } from './catPaths.js'
 import { cats as catHomes } from './cats.js'
 import { flocks } from './birds.js'
 import { birdView } from './birdView.js'
+import { nestView } from './nestView.js'
 import { livestock } from './backyardLife.js'
 import { elkPlaces } from './animalPlan.js'
 import { animalView } from './animalView.js'
@@ -76,11 +77,13 @@ export async function wildlifeScene({
     ponds: waterFlocks(lakes, lakeAt), puddles, soaring: gulls(lakes),
     roofs: swifts(buildings.filter(b => b[2] === 'apartments').map(b => middle(b[1]))),
     ledges: roof && roofPigeons(buildings, roof),
+    trees: { woods: land.woods, stems: land.stems },
     beside: besideWays(new Set([...catPaths(catHomes).values()].flat())),
     cranes: cranePair(sites.craneGrass), crown: sites.crown,
     where: sites.birdGround, water: lakeAt, ground: floor, clear: houses, reduced,
   })
   const showBirds = birdView(scene)
+  let showNest
   const animals = livestock({
     ground: floor, where: sites.animalGround, trees: everyTree, reduced,
     stem: sites.stemAt, edges: () => elkPlaces(sites.elkEdge), clear: houses,
@@ -99,6 +102,8 @@ export async function wildlifeScene({
     showCrickets(walking ? crickets.list : [], camera, reduced ? 0 : time)
     const scraps = animals.scraps.length ? [...birds.scraps, ...animals.scraps] : birds.scraps
     showBirds(walking ? birds.list : [], scraps, camera, walking ? birds.grain : undefined)
+    if (walking && birds.nest) showNest ??= nestView(scene)
+    showNest?.(walking && birds.nest)
     showAnimals(walking ? animals : null, camera, time)
     showGlowworms(walking ? glowworms.list : [], camera, renderer)
   }
