@@ -1,6 +1,6 @@
 import { candles } from './candles.js'
 import * as T from 'three'
-import { stepwise } from './frameBudget.js'
+import { atOnce, stepwise } from './frameBudget.js'
 import { batch } from './shopBatch.js'
 import { bathroom, curtain, toilet } from './flatBath.js'
 import { flatHeight as H, flatEntry, furniture, walls, openings, rooms, roomAt, yardWindows, cactusWindow } from './flatPlan.js'
@@ -119,7 +119,7 @@ function lighting(material, lights, bulb = 0) {
   }
 }
 
-function fittings(root, { map, textile, weave, glaze }, lights, detail) {
+function fittings(root, { map, textile, weave, glaze }, lights, detail, pending) {
   // The live scene captures the shader and its cache key on childadded.
   // Finish the room lighting first, so a nearby shop can't share this program.
   const fixtures = new T.Group()
@@ -159,14 +159,21 @@ function fittings(root, { map, textile, weave, glaze }, lights, detail) {
     cylinder(x + dx / 2, y + dy / 2, d + dd / 2, r, Math.hypot(dx, dy, dd), color,
       Math.atan2(-dd, dy), -Math.atan2(dx, Math.hypot(dy, dd)))
   }
-  function finish() {
-    b.finish()
-    fine.finish()
+  function* finishSteps() {
+    // Keep the batches off the scene until both have their room lighting.
+    yield* b.steps()
+    yield* fine.steps()
     for (const mesh of fixtures.children) lighting(mesh.material, lights, shining.indexOf(mesh.material) + 1)
     root.add(fixtures)
   }
   const print = key => [ink(key), uv(key)]
-  return { ...b, cylinder, ...softShapes({ sheet, print, rod, oval }), oval, face, top, mat, rod, print, finish, fabric }
+  // A single piece of furniture can contain dozens of curved surfaces. Keep
+  // their order within each material when spreading them over several frames.
+  const surfaces = { panel, sheet, label, face, top, mat, ...softShapes({ sheet, print, rod, oval }) }
+  if (pending) for (const [name, draw] of Object.entries(surfaces)) {
+    if (typeof draw === 'function') surfaces[name] = (...args) => { pending.push(() => draw(...args)) }
+  }
+  return { ...b, cylinder, ...surfaces, oval, rod, print, finishSteps, finish: () => atOnce(finishSteps()), fabric }
 }
 
 function bedroomWindow(kit, glass) {
@@ -207,7 +214,7 @@ function bedroomWindow(kit, glass) {
   kit.drape('frill', [rail - 0.03, l + 0.04], [rail - 0.03, r - 0.07], 2.47, 2.272, { folds: 13, depth: 0.024, map: net, flare: 0, hem: 0.012 })
 }
 
-function shell(kit) {
+function* shell(kit) {
   const { box, face, top, cylinder, oval, panel } = kit
   const glass = kit.glass = pane()
   kit.papers = papers
@@ -245,6 +252,7 @@ function shell(kit) {
       kit.lathe(u, H - drop - 0.012, d, [[0.153, 0], [0.147, -0.03], [0.122, -0.06], [0.078, -0.082], [0.03, -0.091], [0, -0.092]], glow, { segments: 28, key: 'bulb' })
     }
   }
+  yield
   for (const { vertical, at, a: start, b, hinge } of [...walls, ...openings]) {
     const a = !vertical && start === 0 ? lining : start
     const inner = vertical && at === 0
@@ -342,6 +350,7 @@ function shell(kit) {
     wall(a + inset, b - inset, H - 0.032, 0.061, 0.132, enamel)
   }
 
+  yield
   for (const { vertical, at, a, b, leaf } of openings) {
     if (vertical && at === 0) continue // The stairwell supplies the moving door and frame.
     const w = b - a,
@@ -397,6 +406,7 @@ function shell(kit) {
     [4.98, -4.239, 2.5, [['brocade', 6, 3.72, 4.27, 0.045], ['brocade', 6, 5.7, 6.24, 0.045]]],
     [1.7, -5.175, 2.06, [['suns', 2, 0.76, 0.935, 0.36], ['suns', 9, 1.8, 2.73, 0.36]]],
   ]) {
+    yield
     // The rail of the lounge hangs right under the ceiling.
     const front = d < 0 ? 1 : -1, rail = front < 0 ? 2.57 : 2.46
     cylinder(x, rail, d, 0.018, w + 0.1, iron, 0, half)
@@ -479,6 +489,7 @@ function* lounge(kit) {
   yield* livingRoom(kit, plant)
   yield
   yield* bedrooms(kit, plant)
+  yield
   plant(kit, 5.75, 0, 7.58, 1.15)
   // Leave the middle of the balcony sill clear for the window that opens.
   for (let i = 0; i < 3; i++) plant(kit, 3.66 + i * 0.22, 0.95, 8.02, 0.43, true)
@@ -654,15 +665,8 @@ export const flatPatterns = surface => ({
   textile: textiles(surface), weave: fabrics(surface), glaze: wetPatterns(surface),
 })
 
-// The flat is furnished in steps, so that a walk can go on in between.
-export function* furnishFlat(root, surface, patterns = flatPatterns(surface)) {
-  const light = flatLight(), lights = { ...light.uniforms, shadeMap: { value: floorShade(surface) } }
-  lights.shadeMap.value.wrapS = lights.shadeMap.value.wrapT = T.RepeatWrapping
-  const maps = { map: flatPaint(surface), ...patterns }
-  const kit = fittings(root, maps, lights, { sides: 12, ball: [10, 7] })
-  Object.assign(kit, { weave: maps.weave, wet: maps.glaze, light: material => lighting(material, lights), chair })
-  yield
-  shell(kit)
+function* arrange(kit, root, surface, glass) {
+  yield* shell(kit)
   switches(kit)
   yield
   yield* kitchen(kit)
@@ -670,20 +674,46 @@ export function* furnishFlat(root, surface, patterns = flatPatterns(surface)) {
   yield* lounge(kit)
   yield
   study(kit, { books, armchair })
-  const labels = tvCabinet(kit, surface)
+  yield
+  tvCabinet(kit, surface)
+  yield
   passage(kit)
   yield
-  const glass = { mist: { value: 0 }, cloth: { value: curtain.from } }
   bathroom(kit, root, glass)
-  toilet(kit)
   yield
-  kit.finish()
+  toilet(kit)
+}
+
+// The flat is furnished in steps, so that a walk can go on in between.
+export function* furnishFlat(root, surface, patterns = flatPatterns(surface)) {
+  const light = flatLight(), lights = { ...light.uniforms, shadeMap: { value: floorShade(surface) } }
+  lights.shadeMap.value.wrapS = lights.shadeMap.value.wrapT = T.RepeatWrapping
+  const maps = { map: flatPaint(surface), ...patterns }
+  const glass = { mist: { value: 0 }, cloth: { value: curtain.from } }
+  const pending = []
+  const kit = fittings(root, maps, lights, { sides: 12, ball: [10, 7] }, pending)
+  Object.assign(kit, { weave: maps.weave, wet: maps.glaze, light: material => lighting(material, lights), chair })
+  const layout = arrange(kit, root, surface, glass)
+  yield
+  // Finish each group before laying out the next, so only one group of
+  // unbuilt surfaces (and its grids of points) is held in memory at a time.
+  for (;;) {
+    const { done } = layout.next()
+    yield
+    for (let i = 0; i < pending.length; i++) {
+      if (i && i % 8 === 0) yield
+      pending[i]()
+    }
+    pending.length = 0
+    if (done) break
+  }
+  yield* kit.finishSteps()
   yield
   const showWindows = flatWindows(root, group => fittings(group, maps, lights), kit.veils)
+  yield
   const showTea = teaThings(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }))
   yield
   const showSofa = sofaCushions(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }))
-  yield
   yield
   const showWater = waterThings(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }), material => lighting(material, lights), glass)
   yield
