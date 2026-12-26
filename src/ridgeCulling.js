@@ -34,19 +34,24 @@ for (let i = 0; i <= sectors; i++) {
 
 // The lowest corner of each square of the grid, and of 2 by 2 and 4 by 4 of them.
 function lowest(heights) {
-  const dim = Math.sqrt(heights.length), grids = [{ low: heights, n: dim, size: 4 }]
+  const dim = Math.sqrt(heights.length), grids = [{ low: heights, n: dim, scale: .25 }]
   let peak = -32768
   for (let level = 0; level < 3; level++) {
-    const { low: from, n: wide, size } = grids.at(-1), step = level ? 2 : 1, n = level ? wide >> 1 : wide - 1
+    const { low: from, n: wide, scale } = grids.at(-1), step = level ? 2 : 1, n = level ? wide >> 1 : wide - 1
     const low = new Int16Array(n * n)
     for (let j = 0, k = 0; j < n; j++) for (let i = 0, q = j * step * wide; i < n; i++, k++, q += step) {
       low[k] = Math.min(from[q], from[q + 1], from[q + wide], from[q + wide + 1])
       if (low[k] > peak) peak = low[k]
     }
-    grids.push({ low, n, size: level ? 2 * size : size })
+    grids.push({ low, n, scale: scale / step })
   }
   grids.shift()
   return { grids, edge: 2 * (dim - 1), peak: peak * .01 }
+}
+
+function groundSlope(height, d, y) {
+  const rise = height * .01 - y
+  return rise / (rise > 0 ? d + slack : d - slack)
 }
 
 export function ridgeHorizon(heights, houses = []) {
@@ -80,7 +85,7 @@ export function ridgeHorizon(heights, houses = []) {
   // Keep how many rings were asked for and how far we have looked so far.
   const table = () => ({
     x: Infinity, y: 0, z: 0, buried: false, steep: new Float32Array(sectors * rings.length),
-    rays: Array.from({ length: sectors }, () => ({ houses: [], walls: [], best: -Infinity, steepestWall: -Infinity, made: 0, wanted: 0 })),
+    rays: Array.from({ length: sectors }, () => ({ houses: [], walls: [], best: -Infinity, steepestWall: -Infinity, nextWall: Infinity, made: 0, wanted: 0 })),
   })
   let now = table(), next = table(), done = Infinity
 
@@ -92,6 +97,7 @@ export function ridgeHorizon(heights, houses = []) {
       ray.houses.length = ray.walls.length = 0
       ray.made = ray.wanted = 0
       ray.best = ray.steepestWall = -Infinity
+      ray.nextWall = Infinity
     }
     if (houses.length) gather(next)
     done = 0
@@ -102,17 +108,19 @@ export function ridgeHorizon(heights, houses = []) {
     // Keep the full precision slope and the walls beyond the last ring so
     // looking farther later gives the same result as looking there first.
     const ray = rays[sector], { walls } = ray
-    let { best, steepestWall } = ray
+    let { best, steepestWall, nextWall } = ray
     if (!ray.made) for (const { ring, top } of ray.houses) {
       const wall = wallAcross(ring, x, z, c0, s0, c1, s1, wide), rise = top - y
       if (wall?.near > clear) {
         const slope = rise / (rise > 0 ? wall.far + slack : wall.near - slack)
         walls.push(wall.end, slope)
+        nextWall = Math.min(nextWall, wall.end)
         if (slope > steepestWall) steepestWall = slope
       }
     }
+    const left = Math.min(c0, c1), right = Math.max(c0, c1), top = Math.min(s0, s1), bottom = Math.max(s0, s1)
     for (let k = ray.made, at = sector * rings.length + k; k < count; k++, at++) {
-      const d = rings[k], { low, n, size } = grids[d < 150 ? 0 : d < 400 ? 1 : 2]
+      const d = rings[k], { low, n, scale } = grids[d < 150 ? 0 : d < 400 ? 1 : 2]
       // Once this rising line clears the highest ground, no later ring can
       // raise it. A taller wall further along must still get its turn.
       if (best >= 0 && best >= steepestWall && best * (d + slack) > peak - y) {
@@ -120,19 +128,34 @@ export function ridgeHorizon(heights, houses = []) {
         ray.made = rings.length
         return
       }
-      const xa = west + d * c0, xb = west + d * c1, za = north + d * s0, zb = north + d * s1
-      const i0 = Math.floor((Math.min(xa, xb) - wide) / size), i1 = Math.floor((Math.max(xa, xb) + wide) / size)
-      const j0 = Math.floor((Math.min(za, zb) - wide) / size), j1 = Math.floor((Math.max(za, zb) + wide) / size)
-      if (i0 >= 0 && j0 >= 0 && i1 < n && j1 < n) {
-        let least = 32767
-        for (let j = j0; j <= j1; j++) for (let q = j * n + i0, last = j * n + i1; q <= last; q++) if (low[q] < least) least = low[q]
-        const rise = least * .01 - y, slope = rise / (rise > 0 ? d + slack : d - slack)
-        if (slope > best) best = slope
+      // The lowest cell sets the slope. If even one cell falls below
+      // the horizon, the rest of this patch cannot raise it.
+      const i0 = Math.floor((west + d * left - wide) * scale), j0 = Math.floor((north + d * top - wide) * scale)
+      if (i0 >= 0 && j0 >= 0 && i0 < n && j0 < n) {
+        let least = low[j0 * n + i0]
+        if (groundSlope(least, d, y) > best) {
+          const i1 = Math.floor((west + d * right + wide) * scale), j1 = Math.floor((north + d * bottom + wide) * scale)
+          if (i1 < n && j1 < n) {
+            for (let j = j0; j <= j1; j++) {
+              for (let q = j * n + i0, last = j * n + i1; q <= last; q++) least = Math.min(least, low[q])
+            }
+            best = Math.max(best, groundSlope(least, d, y))
+          }
+        }
       }
-      for (let i = 0; i < walls.length; i += 2) if (walls[i] <= d && walls[i + 1] > best) best = walls[i + 1]
+      // A house only starts screening things beyond its back wall.
+      // Between houses no wall can change the answer.
+      if (d >= nextWall) {
+        nextWall = Infinity
+        for (let i = 0; i < walls.length; i += 2) {
+          if (walls[i] <= d) best = Math.max(best, walls[i + 1])
+          else nextWall = Math.min(nextWall, walls[i])
+        }
+      }
       steep[at] = best
     }
     ray.made = count
+    ray.nextWall = nextWall
     ray.best = best
     ray.steepestWall = steepestWall
   }
