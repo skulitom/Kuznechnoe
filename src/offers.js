@@ -12,3 +12,13 @@ export function choose(providers) {
   }
   return best
 }
+
+// A seat can still be offered directly below the player, or behind them.
+// Let the action button stand alone if the ring would fall outside the view.
+export function focusPosition(offer, project, width, height) {
+  if (!offer?.at) return
+  const { x, y, z } = offer.at
+  const [u, v, depth] = project(x, y, z)
+  if (depth >= -1 && depth <= 1 && u >= 10 && v >= 10 && u <= width - 10 && v <= height - 10)
+    return [Math.round(u), Math.round(v)]
+}

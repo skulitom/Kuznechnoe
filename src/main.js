@@ -24,7 +24,8 @@ import { snowmanPlay } from './snowmen.js'
 import { footing, softGround } from './footing.js'
 import { treadOf, wetnessOf } from './tread.js'
 import { onRink } from './centralPlan.js'
-import { choose } from './offers.js'
+import { choose, focusPosition } from './offers.js'
+import { warePosition } from './wares.js'
 import { gamepad, plugged } from './gamepad.js'
 import { WalkKeys } from './walkKeys.js'
 import { walkKeyboard } from './walkKeyboard.js'
@@ -1728,6 +1729,11 @@ const ground = (p, up) => ({ x: p.x, y: (p.y ?? player.surface(p.x, p.z)) + up, 
 // For what has no middle to look at. It never takes the place of another thing,
 // but a seat does when that thing lies well to the side.
 const near = .13, roomy = .12
+// Keep the point used for aiming with the offer. Only the winning action
+// needs projecting, and nothing else in the scene needs a second search.
+function located(kind, what, at, allowance = 0) {
+  return { kind, what, at, off: Math.max(0, offBy(at) - allowance) }
+}
 const providers = [
   () => {
     const what = sledding?.target()
@@ -1740,7 +1746,7 @@ const providers = [
   },
   () => {
     const id = pickupTarget(), item = id && friends.drops.get(id)
-    return id && { kind: 'action', what: 'pickup', id, off: offBy(ground(item, .06)) }
+    return id && { ...located('action', 'pickup', ground(item, .06)), id }
   },
   () => {
     const id = spray?.target()
@@ -1750,13 +1756,13 @@ const providers = [
   // How high the eyes are takes some finding out, so this is asked only in the flat.
   () => {
     const what = s.stairStep === flatStep && lampInView(s, walkEye())
-    return what && { kind: 'lamp', what, off: what.off }
+    return what && { kind: 'lamp', what, at: what.at, off: what.off }
   },
   // A strip off a poster. It goes before a door beside it only while the poster is looked at.
   () => {
     if (paperwork?.busy) return { kind: 'strip', what: 'busy', off: 0 }
     const what = paperwork?.target()
-    return what && { kind: 'strip', what, off: Math.max(0, Math.min(offBy(what), offBy({ ...what, y: what.y - sheetHalf[1] })) - .12) }
+    return what && { kind: 'strip', what, at: what, off: Math.max(0, Math.min(offBy(what), offBy({ ...what, y: what.y - sheetHalf[1] })) - .12) }
   },
   // The telephone and the helmets in the control house of the substation.
   () => {
@@ -1772,16 +1778,16 @@ const providers = [
   },
   () => {
     const what = world?.cats.action(s, player.surface)
-    return what && { kind: 'cat', what, off: offBy(ground(what, .2)) }
+    return what && located('cat', what, ground(what, .2))
   },
   () => {
     const beast = world?.animals.action(s), what = beast && (world.animals.friendly(beast) || meals?.treat(likesOf(beast.kind))) && beast
-    return what && { kind: 'animal', what, off: offBy(ground(what, { cow: 1.1, dog: .6 }[what.kind] ?? .15)) }
+    return what && located('animal', what, ground(what, { cow: 1.1, dog: .6 }[what.kind] ?? .15))
   },
   () => world?.ship.action(s, walkEye) && { kind: 'secret', what: true, off: 0 },
   () => {
     const what = finds?.target()
-    return what && { kind: 'find', what, off: offBy(ground(what, what.tall)) }
+    return what && located('find', what, ground(what, what.tall))
   },
   // A hand down to a friend, or theirs.
   () => {
@@ -1796,7 +1802,7 @@ const providers = [
   // The tin in a cairn on one of the tops.
   () => {
     const what = summits?.target()
-    return what && { kind: 'tin', what, off: Math.max(0, offBy(ground(what, .6)) - .3) }
+    return what && located('tin', what, ground(what, .6), .3)
   },
   // A cushion of the house is taken even while a friend sits behind it.
   () => {
@@ -1816,19 +1822,20 @@ const providers = [
   // Next to a bin a bottle on the ground goes first while you look at the bottle, but no seat does.
   () => {
     const b = !s.seat && tosses?.bin()
-    return b && { kind: 'bin', what: true, off: Math.min(.2, Math.max(0, offBy(b) - .12)) }
+    return b && { kind: 'bin', what: true, at: b, off: Math.min(.2, Math.max(0, offBy(b) - .12)) }
   },
   () => {
     const what = !s.seat && wild?.target()
-    return what && { kind: 'plant', what, off: offBy(ground(what, what.kind === 'part' ? .04 : .2)) }
+    return what && located('plant', what, ground(what, what.kind === 'part' ? .04 : .2))
   },
   () => {
     const what = campfire?.target()
-    return what && { kind: 'hearth', what, off: what.fire ? Math.max(0, offBy(ground(what.fire, .15)) - .2) : near }
+    if (what?.fire) return located('hearth', what, ground(what.fire, .15), .2)
+    return what && { kind: 'hearth', what, off: near }
   },
   () => {
-    const what = !s.seat && meals?.target()?.ware
-    return what && { kind: 'ware', what, off: 0 }
+    const stock = !s.seat && meals?.target()
+    return stock && { kind: 'ware', what: stock.ware, at: warePosition(stock), off: 0 }
   },
   // The taps, the shower and the toilet. The kettle is offered from anywhere near it, so the sink
   // beside it goes first.
@@ -1861,7 +1868,7 @@ const providers = [
   () => inBed() && { kind: 'bed', what: true, off: roomy },
   () => {
     const what = s.seat || player?.seatAction(friends?.others)
-    return what && { kind: 'seat', what, off: roomy }
+    return what && { kind: 'seat', what, at: s.seat ? null : what, off: roomy }
   },
   () => {
     const what = !s.seat && player?.barAction(friends?.others)
@@ -2702,7 +2709,8 @@ function primaryAction(aim) {
 function syncAim(cat) {
   syncGoOn()
   const aim = el('aim')
-  const free = s.mode === 'walk' && !paused() && !cat && !world.cats.petting && !modal.open && !s.wave && !s.binoculars
+  const looking = s.mode === 'walk' && !paused() && !world.cats.petting && !modal.open && !s.wave && !s.binoculars
+  const free = looking && !cat
   const hit = free && s.can && spray.aim()
   const ring = hit?.holds || (free && s.can && performance.now() < capShown)
   aim.toggleAttribute('data-ready', !!(free && (heldItem(s) || snow.action() || fireworkShow.target())))
@@ -2710,6 +2718,11 @@ function syncAim(cat) {
   // What the arms have left on a wall.
   const arms = s.mode === 'walk' && !modal.open ? climbing?.arms ?? null : null
   aim.classList.toggle('arms', arms !== null)
+  const mark = el('focusMark')
+  const position = looking && arms === null && !ring && !heldItem(s) && !el('shopDoor').hidden &&
+    focusPosition(offered, world.project, innerWidth, innerHeight)
+  if (position) mark.style.transform = `translate3d(${position[0]}px, ${position[1]}px, 0)`
+  if (mark.hidden === !!position) mark.hidden = !position
   if (arms !== null) {
     aim.style.setProperty('--arms', arms)
     aim.classList.toggle('tired', arms < tired)

@@ -625,12 +625,14 @@ def sit_down(mobile=False):
     prompt = p.locator('#shopDoor.bench')
     assert ('Сесть' if mobile else 'Sit down') in prompt.inner_text()
     if mobile:
+        p.locator('#focusMark').wait_for(state='visible')
         prompt.tap()
     else:
         p.keyboard.press('e')
     step(650)
     seated = state()
     assert seated['seated'] and not seated['canSit']
+    assert not p.locator('#focusMark').is_visible()
     assert abs(seated['heading'] - 211.51) < 0.02
     assert abs(seated['elevation'] + seated['eyeHeight'] - 17.263) < 0.002
     assert ('Встать' if mobile else 'Stand up') in prompt.inner_text()

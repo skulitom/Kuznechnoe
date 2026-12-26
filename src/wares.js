@@ -32,6 +32,10 @@ export function stall(parent, arm = 2.3) {
   stalls.set(parent, shop)
   return shop
 }
+// Goods are kept in the shop's local coordinates, including on rotated shelves.
+export function warePosition({ ware, shop }) {
+  return new T.Vector3().copy(ware).applyMatrix4(shop.parent.matrixWorld)
+}
 export const allStalls = () => [...stalls.values()]
 
 // How far along the ray a turned box is met, or how widely it is missed.

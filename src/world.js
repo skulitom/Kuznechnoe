@@ -963,7 +963,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // A small signed distance tolerance keeps a ground-level camera off the lake bed.
   const eye = (x, z) => rockFloor(x, z, crags.level(x, z, H(x, z))) + 2.12
   function point(x, z, h = 0) {
-    projected.set(x, H(x, z) + h, z).project(camera)
+    return project(x, H(x, z) + h, z)
+  }
+  function project(x, y, z) {
+    projected.set(x, y, z).project(camera)
     return [((projected.x + 1) * innerWidth) / 2, ((1 - projected.y) * innerHeight) / 2, projected.z]
   }
   function groundAt(x, y) {
@@ -1487,6 +1490,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // From now on no picture lacks anything, even if the page has to wait for it.
     whole() { queue.whole = true },
     point,
+    project,
     groundAt,
     sight,
     renderer,

@@ -1728,6 +1728,24 @@ dialog.gallery {
 .picking #map {
   cursor: crosshair;
 }
+/* A single open ring in the same colour as the action icon. */
+#focusMark {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--sun);
+  box-shadow: 0 0 3px #041511cc, inset 0 0 3px #041511aa;
+  pointer-events: none;
+}
+#app:not([data-mode='walk']) #focusMark,
+#app:has(dialog[open], #menu:not([hidden]), #settingsMenu:not([hidden])) #focusMark,
+#belt.show ~ #focusMark,
+#shopDoor[hidden] ~ #focusMark {
+  display: none;
+}
 #app.locked #aim,
 #app[data-mode='walk'] #aim.power,
 #app[data-mode='walk'] #aim.arms,
