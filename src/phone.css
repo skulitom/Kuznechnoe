@@ -1075,6 +1075,32 @@ div.slot {
     height: 19px;
   }
 }
+/* On short screens, fit all six apps above the home indicator. */
+@media (max-height: 365px) {
+  .screen[data-page='home'] {
+    display: grid;
+    grid-template-columns: 54fr 46fr;
+    grid-template-rows: auto 1fr;
+    column-gap: 7px;
+  }
+  .screen[data-page='home'] > :not(.cheatApp) {
+    grid-column: 1 / -1;
+  }
+  .cheatApp {
+    margin-left: 0;
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .topsApp {
+    margin-inline: 12px 0;
+  }
+  .topsApp span {
+    font-size: 12px;
+  }
+  .topsApp small {
+    font-size: 10px;
+  }
+}
 @media (pointer: coarse) {
   .phone #dismiss {
     top: 46px;
