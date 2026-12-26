@@ -1,5 +1,6 @@
 import './phone.css'
 import { improvements } from './retrofit.js'
+import { kerchiefCard, turnCloth } from './kerchief.js'
 import { careCard } from './aidView.js'
 import { story } from './gameMode.js'
 import { shoeRack, shoeNames, shoeNotes, canChangeShoes } from './shoes.js'
@@ -501,7 +502,7 @@ export function makePhone({ modal, dialog, icon, aid, bench, retrofit, fitDial, 
       : keyed ? tr('Чтобы сменить цифру, перетащите предмет в другую ячейку или нажмите новую.', 'To change an item’s number, drag it to another slot or press the new number.') : ''
     const care = careCard(s, aid, icon), urgent = s.stuck || aid && aid.status().health < 100
     return `${urgent ? care : ''}${workshop()}<div class="slots ${keyed ? '' : 'loose'}">${(keyed ? Array.from(slotKeys, key => tile(key, places.find(i => i.key === key))) : []).join('')}${loose.map(i => tile('', i)).join('')}</div>
-      ${card}${kinds}${footwear()}${urgent ? '' : care}${note && `<small class="slotHint">${note}</small>`}`
+      ${card}${kinds}${kerchiefCard(bag.kerchief)}${footwear()}${urgent ? '' : care}${note && `<small class="slotHint">${note}</small>`}`
   }
   function cheats() {
     const km = (quarryDistance(s.x, s.z) / 1000).toLocaleString(english ? 'en-US' : 'ru-RU', { maximumFractionDigits: 1 })
@@ -711,6 +712,7 @@ export function makePhone({ modal, dialog, icon, aid, bench, retrofit, fitDial, 
         root.querySelector('.phoneList').scrollTop = scrollTop
         return root.querySelector('.phoneList .slots + .item')?.scrollIntoView({ block: 'nearest' })
       }
+      if (b.hasAttribute('data-kerchief')) return turnCloth(b)
       if (b.hasAttribute('data-bandage')) {
         if (aid?.bandage()) refresh()
         return

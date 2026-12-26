@@ -146,6 +146,7 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
     waving = waveDuration
     reply = 0
     party.wave()
+    home().grandma?.wave()
     invalidate()
   }
   function refreshGroup() {
@@ -617,6 +618,7 @@ export function together({ world, s, player, ground, sketch, sledding = () => {}
       const entry = visitors.get(slot)
       if (entry.incoming) return
       entry.incoming = waveDuration
+      home().grandma?.wave(p)
       if (!waving) reply = 5
       mark(slot, 'wave', 2.3)
       invalidate()

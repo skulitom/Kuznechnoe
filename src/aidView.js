@@ -27,7 +27,7 @@ export function careCard(s, aid, icon) {
       <small>${tr('Идите медленно или присядьте, чтобы выбраться.', 'Walk slowly or crouch to work free.')} ${tr('Помогут', 'Try')} · ${tr(...shoeNames[pair])}</small></div></div>` : ''}
     <div class="entry">${icon(symbol, 24)}<div><b>${label} · ${h.health}/100</b>
     ${advice ? `<small>${advice}</small>` : ''}
-    <small>${tr('Бинты', 'Dressings')} × ${h.dressings}${h.dressings < 2 ? tr(' · Пополнить у кассы в аптеке на Юбилейной, 3', ' · Refill at the pharmacy counter, 3 Yubileynaya') : ''}</small></div></div>
+    <small>${tr('Бинты', 'Dressings')} × ${h.dressings}${h.dressings < (aid.capacity ?? 2) ? tr(' · Пополнить у кассы в аптеке на Юбилейной, 3', ' · Refill at the pharmacy counter, 3 Yubileynaya') : ''}</small></div></div>
     ${action ? `<div class="itemActions"><button data-bandage>${icon(Bandage, 16)}${tr('Перевязать', 'Bandage cut')}</button></div>` : ''}
   </section>`
 }

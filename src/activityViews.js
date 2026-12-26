@@ -6,6 +6,7 @@ import { strandView, strandMuzzle } from './strandModel.js'
 import { sightMarks } from './sightMarks.js'
 import { surveyBoxView } from './surveyBox.js'
 import { strandMarkers } from './strandMarkers.js'
+import { grandmaView } from './grandmaView.js'
 import { pickerView } from './pickerView.js'
 import { notesView } from './notes.js'
 import { postersView } from './posterView.js'
@@ -25,8 +26,10 @@ function storyViews(scene, camera, reduced, prepare, floor, picker) {
   const showChairs = chairView(scene, reduced)
   const showSites = strandMarkers(scene, floor, prepare, reduced)
   const showCasts = strandView(scene, reduced)
+  const showGrandma = grandmaView(scene, reduced, prepare)
   const showPicker = pickerView(scene, floor, prepare)
   return (state, time, others) => {
+    showGrandma(state, camera)
     showPicker(state, picker.pose)
     showRoom(state, time)
     showSurvey(state, time)

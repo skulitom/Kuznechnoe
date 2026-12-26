@@ -3,11 +3,11 @@ import { pharmacy, counter } from './pharmacyPlan.js'
 
 const [x, z] = pharmacy.point(counter.left + .86, counter.front + .06)
 const windowAt = { x, z, y: pharmacy.level + 1.1 }
-const supply = 2
 
 // Part of the walker's own bag. A visitor in somebody else's town still
 // has the same dressings and the same sore knee.
 export function firstAid({ s, bag, sound }) {
+  let supply = bag.kerchief?.pocket ? 3 : 2
   const patient = injuries({ s, sound, saved: bag.care?.injury })
   const n = bag.care?.dressings
   let dressings = Number.isInteger(n) && n >= 0 && n <= supply ? n : supply
@@ -26,6 +26,13 @@ export function firstAid({ s, bag, sound }) {
   }
   return {
     status, target,
+    get capacity() { return supply },
+    enlarge() {
+      if (supply === 3 || !bag.kerchief?.pocket) return
+      supply = 3
+      dressings++
+      save()
+    },
     impact(speed, kind, sink) {
       if (patient.impact(speed, kind, sink)) save()
     },

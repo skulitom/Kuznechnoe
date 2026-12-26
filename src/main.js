@@ -12,6 +12,7 @@ import { belayPlay } from './belay.js'
 import { movables } from './solid.js'
 import { heavyPlay } from './heavy.js'
 import { angelPlay } from './angels.js'
+import { grandmaPlay } from './grandmaPlay.js'
 import { summitPlay } from './summits.js'
 import { mapperPlay } from './mapperPlay.js'
 import { canSet, dialId, sockets } from './dialPlan.js'
@@ -427,7 +428,7 @@ let player,
   heavy,
   angels,
   summits,
-  mapper, strands, aid, care,
+  mapper, strands, grandma, aid, care,
   climbs,
   climbing,
   teacher,
@@ -1406,6 +1407,7 @@ function nightPasses(turn) {
     strands?.clear()
     care?.clear()
     aid?.dawn()
+    if (story()) bag.stitch('dawn')
     bag.forgetHunts()
     wild.regrow()
     if (friends.schedulesBlasts) {
@@ -1821,6 +1823,7 @@ const providers = [
     const what = paperwork?.target()
     return what && { kind: 'strip', what, at: what, off: Math.max(0, Math.min(offBy(what), offBy({ ...what, y: what.y - sheetHalf[1] })) - .12) }
   },
+  () => grandma?.target(),
   () => shoeOffer(s, walkEye, offBy),
   () => !care?.pending && aid?.target(offBy),
   // The telephone and the helmets in the control house of the substation.
@@ -2001,6 +2004,10 @@ function interact(expected) {
   if (!kind) return
   if (what === 'busy') return
   if (kind === 'strand') return strands.fire(what)
+  if (kind === 'grandma') {
+    if (grandma.use(what) && what !== 'read') reachOut()
+    return
+  }
   if (kind === 'aidFriend') {
     if (care.use(what)) {
       reachOut()
@@ -2239,7 +2246,16 @@ function syncDoor() {
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
   const site = is('strand'), pair = is('shoes')
-  if (is('aidFriend')) {
+  if (is('grandma')) {
+    const act = is('grandma')
+    const name = act === 'tea' ? tr('Чокнуться с бабушкой', 'Toast Grandma')
+      : act === 'show' ? tr('Показать бабушке', 'Show Grandma')
+      : act === 'help' ? tr('Попросить бабушку перевязать', 'Ask Grandma for a bandage')
+      : act === 'sew' ? tr('Спросить бабушку про 7–20', 'Ask Grandma about 7–20')
+      : act === 'read' ? tr('Бабушкин платок', 'Grandma’s handkerchief')
+      : tr('Поздороваться с бабушкой', 'Greet Grandma')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(act === 'tea' ? CupSoda : act === 'help' ? Bandage : HandHelping, 17) + name
+  } else if (is('aidFriend')) {
     const name = is('aidFriend').act === 'ask' ? tr('Попросить о перевязке', 'Ask for a dressing') : tr('Перевязать друга', 'Bandage friend')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Bandage, 17) + name
   } else if (is('dressings')) {
@@ -3880,6 +3896,22 @@ async function start() {
   snow.men = snowmen
   s.pack = bag.pack
   strands = onFoot() ? strandPlay({ s, player, eye: () => walkEye() + s.jump, friends: () => friends, sound: ambience.forage, reduced }) : null
+  grandma = onFoot() ? grandmaPlay({ s, bag, aid, eye: walkEye, sound: ambience.forage, friends: company,
+    guest, slot: mySlot, reduced, ...homeMessages('grandma'),
+    read() {
+      phone.open('inventory')
+      const turn = modal.querySelector('[data-kerchief]')
+      turn?.focus({ preventScroll: true })
+      turn?.closest('.kerchief').scrollIntoView({ block: 'center' })
+    },
+    changed(act, pocket) {
+      dirty = true
+      phone?.refresh()
+      if (pocket) tell(sign([Backpack, Bandage], tr('Ещё один карман для бинта', 'Another pocket for a dressing'), { count: '+1' }))
+      else if (act === 'help') tell(sign([HandHelping, Bandage], tr('Бабушка перевязала порез', 'Grandma bandaged your cut')))
+      else tell(sign([act === 'tea' ? CupSoda : Hand, Backpack], tr('Бабушкин платок', 'Grandma’s handkerchief')))
+    },
+  }) : null
   finds = world && lostPlay({ s, player, bag, ground: world.terrain, hidden: [...rareSpots(tuesday), ...tapeSpots] })
   tosses = tossPlay({ s, player, bag, rooms, fits: room, self: () => friends.slot, take: id => friends.pickUp(id), hold: putInHand, stop: () => meals.release(),
     drops: () => friends.drops, send: thing => friends.toss(thing), remove: id => friends.clear(id), hosting: () => friends.schedulesBlasts,
@@ -3976,7 +4008,7 @@ async function start() {
     summits: () => summits,
     walked: () => mapper,
     tea: () => tea,
-    home: () => ({ tape: music, sofa: fort, water: plumbing, snow: snowmen }),
+    home: () => ({ tape: music, sofa: fort, water: plumbing, snow: snowmen, ...(grandma && { grandma }) }),
     onThing(thing) {
       if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)
       if (thing.legs && thing.by !== friends.slot && !document.hidden) ambience.forage('toss', along(thing, 0, {}))
@@ -4094,7 +4126,7 @@ async function start() {
   const simulate = simulation({
     s, world, friends, player, ambience, reduced, stirWater, stepWildlife,
     sledding, storm, outage, fireworkShow, petards, points, tosses, pals, heavy, angels,
-    summits, mapper, strands, climbs, snowmen, kitchen, tea, music, fort, plumbing, meals, seeds,
+    summits, mapper, strands, grandma, climbs, snowmen, kitchen, tea, music, fort, plumbing, meals, seeds,
     toys, poppers, fishing, ropes, belaying, loose, remedy, paperwork, wild, campfire,
     fluff, quarry, snow, treads, spray,
   }, {
@@ -4261,6 +4293,7 @@ async function start() {
         rockShip: world?.ship.status(),
         season: seasons[s.season],
         labels: s.labels,
+        ...(grandma && { grandma: { ...s.grandma, offer: prompt.shown?.kind === 'grandma' ? prompt.shown.what : null, cloth: bag.kerchief || null } }),
         ...(world?.picker?.pose.visible && { picker: { item: world.picker.pose.item, pointing: world.picker.pose.point > .95 } }),
         ...(strands && { strand: { power: !!s.strandPower, bridge: !!s.strandSpan, survey: !!s.surveyOn, pulse: !!s.quarryPulse, latch: !!s.strandLatch, opened: !!s.foldOpen, on: !!s.foldOn, reeling: player.reeling, target: prompt.shown?.kind === 'strand' ? prompt.shown.what.act : null } }),
         ...(mapper && { dial: { mine: s.dial ?? -1, shared: dial.level() }, mapper: { mine: !!s.mapper, opens: canMap(), squares: mapper.squares } }),

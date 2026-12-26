@@ -132,6 +132,13 @@ function offlineTab() {
   }
 }
 
+function readKerchief(v) {
+  if (v?.met !== true) return null
+  const tea = v.tea === true, mark = v.mark === true, inside = v.inside === true
+  const days = Number.isInteger(v.days) && v.days >= 0 && v.days < 100 ? v.days : 0
+  return { met: true, tea, mark, inside, days, pocket: tea && (mark || inside) }
+}
+
 // `counted` hears about each new thing of a kind that is counted: which one, how many there are
 // now and how many it takes.
 export function pocket(notify = () => {}, storage = () => localStorage, tab = offlineTab(), counted = () => {}) {
@@ -219,6 +226,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const lent = new Set(), keepable = () => Object.fromEntries([...meals].filter(([id]) => !lent.has(id)))
   let pack = data.pack === true
   let care = story() && data.care
+  let kerchief = story() && readKerchief(data.kerchief)
   const pairs = known(story() && data.pairs, shoeRack.map(pair => pair.id))
   const fitted = known(story() && data.fitted, ['lens', 'felt'])
   if (!pairs.has('felt')) fitted.delete('felt')
@@ -278,6 +286,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(fireIds.some(id => toasts[id] && meals.has(id)) && { toast: Object.fromEntries(fireIds.filter(id => toasts[id] && meals.has(id)).map(id => [id, toasts[id]])) }),
       ...(pack && { pack }),
       ...(care && { care }),
+      ...(kerchief && { kerchief }),
       ...(fitted.size && { fitted: [...fitted] }),
       ...(pairs.size && { pairs: [...pairs], shoes }),
       ...(Object.keys(hunted).length && { hunted: { ...hunted } }),
@@ -450,6 +459,20 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       lenses--
       save()
       return true
+    },
+    get kerchief() { return kerchief },
+    stitch(act) {
+      if (!story()) return
+      const field = { greet: 'met', help: 'met', tea: 'tea', show: 'mark', sew: 'inside' }
+      if (act === 'dawn') {
+        if (!kerchief || kerchief.days === 99) return kerchief
+        kerchief = { ...kerchief, days: kerchief.days + 1 }
+      } else {
+        if (!Object.hasOwn(field, act) || kerchief?.[field[act]]) return kerchief
+        kerchief = readKerchief({ ...kerchief, met: true, [field[act]]: true })
+      }
+      save()
+      return kerchief
     },
     get care() { return care },
     saveCare(record) {
