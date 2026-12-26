@@ -40,6 +40,27 @@ export function tsentralnayaHomes(kit) {
   const { boards } = garageBatches
   const built = Object.fromEntries(Object.entries(homes).map(([name, h]) => [name, house(h)]))
   for (const wing of wings) lean(built[wing.of], wing)
+  // The little green porch on the brick end of No. 7. Keep the hardware
+  // on the boarded leaf and the weather rails clear of the glazing.
+  {
+    const { from, to, out, front, trim } = wings.find(w => w.of === 'seven' && w.side === 'right')
+    const [{ box }] = built.seven.sides.right
+    for (const [offset, width, sill, head, kind] of front) {
+      const u = (from + to) / 2 + offset
+      box(u, head + .104, out + .084, width + .29, .052, .196, 0x556255)
+      if (kind === 'green') {
+        for (const y of [sill + .32, head - .32]) {
+          box(u, y, out + .077, width - .025, .122, .046, trim)
+          box(u - width / 2, y, out + .092, .044, .155, .087, 0x3c403b)
+          box(u - width / 2 + .118, y, out + .106, .235, .045, .022, 0x51544e)
+        }
+        box(u, sill - .016, out + .11, width + .16, .041, .203, 0x84786c)
+      } else {
+        for (const side of [-1, 1]) box(u + side * width / 2, (sill + head) / 2, out + .06, .078, head - sill + .19, .078, trim)
+        box(u, sill - .063, out + .14, width + .26, .054, .119, 0x9a9a92)
+      }
+    }
+  }
   for (const s of sheds) house(s)
   for (const f of fences) fence(f)
   for (const b of beds) bed(b)
@@ -159,12 +180,30 @@ export function tsentralnayaHomes(kit) {
     box(0, high * .275 - .15, 0, w - .1, high * .55 + .3, d - .1, 0x6f6a58)
   }
   {
-    const { x, z, w, d, a, high, low } = canopy, { local, on: ground } = at(x, z, a), on = (u, v, y) => local(u * (w / 2 + .15), y, v * (d / 2 + .2))
-    for (const u of [-1, 0, 1]) for (const [v, y] of [[-1, high], [1, low]]) rod(local(u * w / 2, -.2, v * d / 2), local(u * w / 2, y, v * d / 2), .06, 0x6a5c4c)
+    const { w, d, a, high, low, x, z } = canopy
+    // The ground falls nearly half a metre across the six posts. Keep the
+    // opening at full height at its uphill corner and bury each foot.
+    const datum = max(...canopy.ring.map(p => H(...p))) + .114
+    const { local, box, on: ground } = frame(x, datum, z, a)
+    const on = (u, v, y) => local(u * (w / 2 + .15), y, v * (d / 2 + .2))
+    for (const [v, y] of [[-1, high], [1, low]]) {
+      box(0, y - .052, v * d / 2, w + .19, .123, .102, 0x70543d)
+      box(0, y, v * (d / 2 + .202), w + .32, .101, .053, 0x81766c)
+      for (const u of [-w / 2, 0, w / 2]) {
+        rod(ground(u, -.12, v * d / 2), local(u, y, v * d / 2), .06, 0x6a5c4c)
+        if (v === -1 && u) rod(local(u, y - .63, -d / 2), local(u * .76, y - .064, -d / 2), .046, 0x7b5e40)
+      }
+    }
     garageBatches.cover(on(-1, 1, low + .05), on(1, 1, low + .05), on(-1, -1, high + .05), tone(0xa9a69e, 1.9))
     solid.face([on(-1, 1, low), on(1, 1, low), on(1, -1, high), on(-1, -1, high)], 0x4e443a)
-    // Firewood and boards kept dry under it.
-    for (let row = 0; row < 4; row++) for (let i = 0; i < 9; i++) rod(ground(-w / 2 + .5 + .23 * i + .1 * (row % 2), .1 + .19 * row, -d / 2 + .3), ground(-w / 2 + .5 + .23 * i + .1 * (row % 2), .1 + .19 * row, -d / 2 + .8), .1, [0x8b7655, 0x77583a, 0xa98a5e][floor(3 * rand())])
+    // The short stack rests on runners. A half-log offset cradles each
+    // row in the one below, leaving the front of the shelter open.
+    const wood = -w / 2 + .46, bed = H(...canopy.point(wood, -d / 2 + .72)) - datum + .107
+    for (const v of [.34, .72]) box(wood + .91, bed - .15, v - d / 2, 2.12, .3, .112, 0x624831)
+    for (let row = 0; row < 4; row++) for (let i = 0; i < 9; i++) {
+      const u = wood + .214 * i + .107 * (row % 2), y = bed + .106 + .185 * row
+      rod(local(u, y, -d / 2 + .225), local(u, y, -d / 2 + .846 + .041 * sin(i * 3 + row)), .107, [0x8b7655, 0x77583a, 0xa98a5e][floor(3 * rand())])
+    }
   }
 
   // ----- Gates, kerbs and small things -----

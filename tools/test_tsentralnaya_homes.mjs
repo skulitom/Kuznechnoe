@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
 import {
-  beds, blocks, bushes, byMiddleStreet, dirtLane, fences, heaps, homeCars, homes, isMiddleHome, kerbs, lanes, manholes, middleObstacles, middleStreet, onMiddleFloor, onMiddlePlots, pavedLane, pillars,
+  beds, blocks, bushes, byMiddleStreet, canopy, dirtLane, fences, heaps, homeCars, homes, isMiddleHome, kerbs, lanes, manholes, middleObstacles, middleStreet, onMiddleFloor, onMiddlePlots, pavedLane, pillars,
   planks, sheds, solids, street, tarpaulins, thicket, trees, tyres, unfinished, wickets, wings,
 } from '../src/tsentralnayaHomesPlan.js'
 import { middlePaving, middleRoad, tsentralnayaHomes } from '../src/tsentralnayaHomes.js'
@@ -98,13 +98,27 @@ test('the drawing uses its own numbers and stays within a small budget', () => {
       }
       return { local, on, box, laid: box, lamp() {}, flood() {} }
     }
-    const line = (name) => (a, b) => { assert.ok([a.x, a.y, a.z, b.x, b.y, b.z].every(Number.isFinite), name); count[name] = (count[name] ?? 0) + 1 }
+    const posts = [], logs = []
+    const line = (name) => (a, b, radius) => {
+      assert.ok([a.x, a.y, a.z, b.x, b.y, b.z].every(Number.isFinite), name)
+      count[name] = (count[name] ?? 0) + 1
+      if (!canopy.contains(a.x, a.z, .01)) return
+      if (b.y - a.y > 1.6) posts.push([a, b])
+      if (radius === .107) logs.push([a, b])
+    }
     const plants = Object.fromEntries(['trees', 'shrubs', 'meadow', 'grass', 'flowers'].map((k) => [k, []])), petals = batch('petals')
     const boards = batch('boards'), stone = batch('stone'), metal = batch('metal')
     class Batch { constructor() { Object.assign(this, batch('own')) } }
     const garageBatches = { boards, stone, metal, cover(...p) { assert.ok(p.slice(0, 3).every((q) => Number.isFinite(q.x + q.y + q.z))); count.cover = (count.cover ?? 0) + 1 } }
     const surface = () => ({ clone() { return this }, repeat: { set() {} }, offset: { set() {} } })
     tsentralnayaHomes({ H, V, frame, rod: line('rod'), cable: line('cable'), solid: batch('solid'), tops: batch('tops'), gravel: batch('gravel'), strip() {}, plants, petals, garageBatches, roadLookup: roads, Batch, surface, scene: { add() {} } })
+    assert.equal(posts.length, 6)
+    for (const [a, b] of posts) {
+      assert.ok(a.y < H(a.x, a.z))
+      assert.ok(b.y >= H(b.x, b.z) + canopy.low)
+    }
+    assert.equal(logs.length, 36)
+    assert.ok(logs.every(([a, b]) => a.y === b.y && a.y - H(a.x, a.z) > .1 && b.y - H(b.x, b.z) > .1))
     for (const { boxes, width, height } of gates) {
       const sill = boxes.find(({ size }) => abs(size[0] - width - .21) < .001)
       const { centre, size } = boxes.find(({ size }) => size[1] > height)
