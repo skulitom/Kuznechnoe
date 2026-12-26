@@ -3,10 +3,10 @@ import { tr } from './language.js'
 
 const { abs, atan2, cos, hypot, sin } = Math
 
-// There is one line for words over the view. A warning takes it at once, through `tell` in main.js.
-// Good news, which is a sign with a picture and a number, waits here for its turn, and the lessons further down wait for everybody else. All of it
-// counts in game time, so nothing goes by unread behind the phone. `say` gives the words in the
-// language of the moment.
+// There is one line over the view. A warning takes it at once, through `tell` in main.js. Good news,
+// which is a sign with a picture and a number, waits here for its turn, and the lessons further down
+// wait for everybody else. All of it counts in game time, so nothing goes by unread behind the phone.
+// `say` gives the sign or the words in the language of the moment.
 const pause = .3, least = 1.2, enough = 3
 export function lineUp({ read, write, covered = () => false }) {
   const queue = []

@@ -1308,7 +1308,9 @@ with sync_playwright() as pw:
         assert state()["start"]
         before = state()
         setting('language')
-        assert state() == before and p.locator('#confirmWalk').inner_text() == 'Идти отсюда'
+        after = state()
+        assert after == before, {key: (before.get(key), after.get(key)) for key in {*before, *after} if before.get(key) != after.get(key)}
+        assert p.locator('#confirmWalk').inner_text() == 'Идти отсюда'
         setting('language')
         shot("picked")
         p.mouse.click(542, 352)
