@@ -1,3 +1,4 @@
+import { gradeTerrain } from './terrainPlan.js'
 import { sceneOutput } from './sceneOutput.js'
 import { slimText } from './shaderText.js'
 import { fireworkView } from './fireworkView.js'
@@ -40,15 +41,13 @@ import { angelView } from './angelView.js'
 import { stepAhead, walkGround } from './stepAhead.js'
 import { snowmanView } from './snowmanView.js'
 import { treeShade } from './treeShade.js'
-import { yardTracks, yardGrade } from './novYards.js'
-import { fitPonds, pondBlocks } from './pondPlan.js'
+import { pondBlocks } from './pondPlan.js'
 import { lilyShare } from './lakeBed.js'
 import { pondSedge } from './pondSedge.js'
-import { shopWalks } from './shopApproaches.js'
 import { pavedYards } from './litterPlan.js'
 import { openShops } from './openShops.js'
 import { eastWood } from './eastWood.js'
-import { eastGrade, fillBlocks, woodlandRoad } from './eastRidge.js'
+import { fillBlocks, woodlandRoad } from './eastRidge.js'
 import { pathDistance, sandDistance, trailX } from './ridgeClearings.js'
 import { hollowBlocks } from './hollowPlan.js'
 import { lakeWood } from './lakeWoods.js'
@@ -56,25 +55,12 @@ import { hikeBlocks, hikeFloor } from './hikePlan.js'
 import { hike } from './hike.js'
 import { covers, patch } from './patches.js'
 import { plantQuarryWood } from './quarryWood.js'
-import { gradeServiceYard } from './novostroyekPlan.js'
-import { gradeSquare } from './plazas.js'
-import { gradeStadium } from './stadiumPlan.js'
-import { gradeHospital } from './hospitalPlan.js'
-import { gradeMilka } from './milkaPlan.js'
-import { gradeZaozyornaya } from './zaozyornayaPlan.js'
-import { gradeGardens } from './gardenStreetsPlan.js'
-import { gradeFireStation } from './fireStationPlan.js'
-import { gradeTsentralnaya } from './tsentralnayaPlan.js'
-import { gradeVolcano } from './volcanoPlan.js'
-import { gradePineRoad } from './pineRoadPlan.js'
 import { bankBlocks } from './southRoadPlan.js'
 import { forkMouth, townBlocks } from './novostroyekRoadPlan.js'
 import { cornerBlocks } from './stationRoadsPlan.js'
 import { bogForest, tussocks } from './bogForest.js'
 import { onBendPaving } from './railBendPlan.js'
 import { oldGroves, yardStraw } from './oldTrees.js'
-import { bogPlan } from './volkovskoye.js'
-import { fitRailLake } from './railMarsh.js'
 import { waterField, waterLevels } from './swimming.js'
 import { findPond } from './forestPondPlan.js'
 import { waterLilies } from './waterLilies.js'
@@ -98,7 +84,7 @@ import { ridgeCulling } from './ridgeCulling.js'
 import { drawStretches } from './stretches.js'
 import { breathe, inSlices, inTurns, stepwise } from './frameBudget.js'
 import { keepOnCard } from './onCard.js'
-import { cutExcavation, ruinsLocal, ruinsZone, trackMargin, trail as ruinsTrail, wallDistance } from './forestPlan.js'
+import { ruinsLocal, ruinsZone, trackMargin, trail as ruinsTrail, wallDistance } from './forestPlan.js'
 import { camps } from './firePlan.js'
 import { meadow } from './meadow.js'
 import { onArrival, partPlants, plantPatches, wildPlants } from './wildPlants.js'
@@ -141,7 +127,7 @@ import { onShkolnayaFloor } from './shkolnayaPlan.js'
 import { plantAtlas } from './plantAtlas.js'
 import { stationFloor } from './stationPlan.js'
 import { crossingFloor } from './levelCrossing.js'
-import { hillPaths, hillRock } from './lookout.js'
+import { hillRock } from './lookout.js'
 import { ridgeDetails } from './ridges.js'
 import { lateShapes } from './lateShapes.js'
 import { bring, settle } from './unshaped.js'
@@ -189,10 +175,8 @@ import { loversRock } from './loversRock.js'
 import { shoreRock } from './shoreRock.js'
 import { shoreBlocks } from './shoreRockPlan.js'
 import { farHills } from './farHills.js'
-import { gradeTower } from './waterTowerPlan.js'
-import { gradePowerHouse } from './powerHousePlan.js'
 import { outcrop } from './outcrop.js'
-import { sampler, sky, turf, plantForest, water, verges } from './landscape.js'
+import { sky, turf, plantForest, water, verges } from './landscape.js'
 import { closer, swayed } from './climbTrees.js'
 import { town, paintWith } from './model.js'
 import { paintShop, stagePaint } from './paintShop.js'
@@ -221,39 +205,17 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const [data, elevation, beyond] = await geography
   await progress.stage('terrain')
   const raw = new Int16Array(elevation)
-  cutExcavation(raw)
-  fitRailLake(raw, data.lakes)
-  const bog = bogPlan(data)
-  bog.fit(raw)
-  eastGrade(raw, data)
-  gradeSquare(raw)
-  gradeStadium(raw)
-  gradeServiceYard(raw)
-  gradeHospital(raw)
-  gradeFireStation(raw)
-  gradeTsentralnaya(raw)
-  gradePineRoad(raw)
-  gradeMilka(raw)
-  gradeZaozyornaya(raw)
-  gradeGardens(raw, data.lakes)
-  gradeVolcano(raw)
-  gradeTower(raw)
-  gradePowerHouse(raw)
+  const { H, bog, paved, roads } = gradeTerrain(raw, data)
   assets.bog = new T.DataTexture(bog.mask, bog.size, bog.size)
   assets.bog.magFilter = T.LinearFilter
   assets.bog.minFilter = T.LinearMipmapLinearFilter
   assets.bog.generateMipmaps = true
   assets.bog.needsUpdate = true
-  const H = sampler(raw)
   const season = { value: new T.Vector3() }
   const { sun, ambient, updateShadows } = worldLights(display)
   const overcast = { value: 0 }
   const climate = atmosphere(shadowSheet, calm)
   const dome = sky(scene, overcast, season, climate)
-  const paved = [...data.roads, ...hillPaths, ...yardTracks, ...shopWalks]
-  const roads = roadIndex(paved)
-  yardGrade(raw, H, roads)
-  fitPonds(raw, data.lakes, roads)
   const easternTracks = roadIndex(data.roads.filter(([line]) => woodlandRoad(line)))
   // The paving at the staircases came later. What is sown before it keeps its place and gets trimmed.
   const doorways = [...pavedYards(data), forkMouth], trodden = roadIndex([...paved, ...doorways])

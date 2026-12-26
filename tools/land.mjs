@@ -1,66 +1,32 @@
 // The land of the game in Node, for tools and tests that walk and climb on it: the terrain graded as on the
 // page, the cliffs, the bedrock on top of it, roads, houses, trees and what lies in the forest.
+import { gradeTerrain } from '../src/terrainPlan.js'
 import { readFileSync } from 'node:fs'
 import { climbable } from '../src/climbable.js'
 import { cragBlocks } from '../src/cragBlocks.js'
 import { cragField } from '../src/cragField.js'
 import { cragPlan } from '../src/cragPlan.js'
-import { eastGrade } from '../src/eastRidge.js'
 import { readHeights, readTown } from './townData.mjs'
 import { houseDistance, landCover } from '../src/fieldPlan.js'
-import { gradeFireStation } from '../src/fireStationPlan.js'
-import { cutExcavation } from '../src/forestPlan.js'
-import { gradeGardens } from '../src/gardenStreetsPlan.js'
 import { greenness } from '../src/greenness.js'
-import { gradeHospital } from '../src/hospitalPlan.js'
-import { sampler } from '../src/paving.js'
-import { hillPaths, hillRock } from '../src/lookout.js'
-import { gradeMilka } from '../src/milkaPlan.js'
+import { hillRock } from '../src/lookout.js'
 import { surveyWoods } from '../src/mushroomPlan.js'
-import { gradeServiceYard } from '../src/novostroyekPlan.js'
-import { yardGrade, yardTracks } from '../src/novYards.js'
 import { outcropSurface } from '../src/outcrop.js'
 import { outcropFaces, outcropLevel, outcropShape } from '../src/outcropShape.js'
-import { gradePineRoad } from '../src/pineRoadPlan.js'
-import { gradeSquare } from '../src/plazas.js'
-import { fitPonds } from '../src/pondPlan.js'
-import { gradePowerHouse } from '../src/powerHousePlan.js'
-import { fitRailLake } from '../src/railMarsh.js'
-import { roadIndex } from '../src/roads.js'
 import { ropePath } from '../src/ropePath.js'
 import { cragFaces, highSites } from '../src/rockWork.js'
 import { schoolSite } from '../src/schoolLedges.js'
-import { shopWalks } from '../src/shopApproaches.js'
-import { gradeStadium } from '../src/stadiumPlan.js'
 import { waterField } from '../src/swimming.js'
-import { gradeTsentralnaya } from '../src/tsentralnayaPlan.js'
-import { gradeVolcano } from '../src/volcanoPlan.js'
-import { bogPlan } from '../src/volkovskoye.js'
 import { walker } from '../src/walk.js'
-import { gradeTower } from '../src/waterTowerPlan.js'
-import { gradeZaozyornaya } from '../src/zaozyornayaPlan.js'
 
 const bytes = name => {
   const file = readFileSync(new URL('../public/geo/' + name, import.meta.url))
   return file.buffer.slice(file.byteOffset, file.byteOffset + file.length)
 }
 export const town = readTown()
-const raw = readHeights()
-cutExcavation(raw)
-fitRailLake(raw, town.lakes)
-bogPlan(town).fit(raw)
-eastGrade(raw, town)
-for (const grade of [gradeSquare, gradeStadium, gradeServiceYard, gradeHospital, gradeFireStation, gradeTsentralnaya, gradePineRoad, gradeMilka, gradeZaozyornaya]) grade(raw)
-gradeGardens(raw, town.lakes)
-for (const grade of [gradeVolcano, gradeTower, gradePowerHouse]) grade(raw)
-
-export const terrain = sampler(raw)
-export const roads = roadIndex([...town.roads, ...hillPaths, ...yardTracks, ...shopWalks]), land = landCover(town.areas), house = houseDistance(town.buildings)
+export const { H: terrain, roads } = gradeTerrain(readHeights(), town)
+export const land = landCover(town.areas), house = houseDistance(town.buildings)
 export const seen = greenness(new Uint8Array(bytes('greens.bin')))
-// Every step of the page counts. The blocks of all the cliffs come out of one long row of chances, so a pond
-// beside one of them gives all that follow other ledges.
-yardGrade(raw, terrain, roads)
-fitPonds(raw, town.lakes, roads)
 export const trees = surveyWoods(new Uint16Array(bytes('trees.bin'))), water = waterField(town.lakes)
 export const crags = cragPlan(cragFaces(town.crags, terrain), terrain, roads.blocked)
 const cliffs = cragField(crags, cragBlocks(crags)), cliffTop = (x, z) => crags.level(x, z, terrain(x, z))

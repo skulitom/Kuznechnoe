@@ -2,7 +2,6 @@
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { readFileSync } from 'node:fs'
 import { PerspectiveCamera, Scene } from 'three'
 import { badges, chapters, goals } from '../src/badges.js'
 import { cairnGeometry } from '../src/cairns.js'
@@ -609,15 +608,6 @@ test('the climbing chapter lists its achievements once and names all of them', (
   assert.equal(new Set(ids).size, ids.length)
   assert.deepEqual([...ids].sort(), Object.keys(badges).sort())
   for (const id of chapter.ids) assert.equal(badges[id].length, 4)
-})
-
-test('the land of these tests is made in the same steps as the land on the page', () => {
-  const read = file => readFileSync(new URL(file, import.meta.url), 'utf8'), here = read('land.mjs').split(/^import .*\n/m).at(-1)
-  const steps = Array.from(read('../src/world.js').matchAll(/^ {2}(?:\w+\.)?(\w+)\(raw\b/gm), ([, name]) => name), places = steps.map(name => here.search(new RegExp(`\\b${name}\\b`)))
-  assert.ok(steps.length > 15 && steps.at(-1) === 'fitPonds', steps.join(', '))
-  // One step less, and the tests climb rock that nobody sees.
-  assert.deepEqual(steps.filter((_, i) => places[i] < 0), [])
-  assert.deepEqual(places, places.toSorted((a, b) => a - b), 'in the same order')
 })
 
 test('the cliffs are in the first picture after a jump across the map', () => {
