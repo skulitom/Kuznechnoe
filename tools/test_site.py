@@ -1280,6 +1280,10 @@ with sync_playwright() as pw:
         click('#settings')
         assert p.locator('#language').inner_text() == 'English'
         shot('menu')
+        key('ArrowDown')
+        assert p.locator('#language').evaluate('b => b === document.activeElement')
+        key('ArrowDown')
+        assert p.locator('#settingsMenu [data-game]:focus').count()
         setting('help')
         assert p.locator('#dialog h2').inner_text() == 'Управление'
         assert p.locator('#dialog details[open] summary').inner_text() == 'Вид сверху'
@@ -1312,6 +1316,12 @@ with sync_playwright() as pw:
         start = state()
         shot("walk")
         assert not start["crouching"] and start["eyeHeight"] == 1.77
+        # Help opened from a walk needs a free cursor, then returns it to the walk.
+        key('F1')
+        expect(False)
+        assert p.locator('#dialog details[open] summary').inner_text() == 'Walk'
+        click('#dismiss')
+        expect(True)
         if args.smoke:
             return
         # Holding the interaction key away from a target must never steer the camera.

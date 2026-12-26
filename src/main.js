@@ -3301,6 +3301,11 @@ function navigate() {
   }
   // Preserve the physical controls when the keyboard is set to Cyrillic.
   const movement = ['arrowup', 'arrowdown', 'arrowright', 'arrowleft', 'w', 's', 'a', 'd', 'shift', 'j', 'l']
+  document.addEventListener('focusin', e => {
+    const open = menuOpen()
+    if (open && !el(open).closest('.dropdown').contains(e.target)) closeMenus()
+  })
+  const directions = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
   const keyName = (e) => {
     if (e.key === 'Control') return e.code === 'ControlRight' ? 'ctrlRight' : 'ctrlLeft'
     return /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase()
@@ -3334,7 +3339,17 @@ function navigate() {
     }
     if (k === 'f1') {
       e.preventDefault()
-      if (!e.repeat) help()
+      if (!e.repeat) {
+        freeCursor()
+        help()
+      }
+      return
+    }
+    // Use the same visible rows as the D-pad instead of steering the walk behind the menu.
+    const open = k.startsWith('arrow') && !e.ctrlKey && menuOpen()
+    if (open) {
+      e.preventDefault()
+      focusOn(el(menus[open]), ...directions[k.slice(5)])
       return
     }
     // A friend has asked for a new morning.
@@ -3552,7 +3567,7 @@ function navigate() {
       return focusOn(modal)
     }
     if (box) {
-      const way = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[b]
+      const way = directions[b]
       const at = document.activeElement
       if (way?.[0] && at?.type === 'range' && box.contains(at)) {
         way[0] < 0 ? at.stepDown() : at.stepUp()
