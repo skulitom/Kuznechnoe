@@ -56,6 +56,36 @@ test('every mapped house by the road has a model of its own', () => {
   }
 })
 
+test('the uphill doors are reachable over three low treads, all clear of the lane', () => {
+  const houses = longHouses.filter(h => h.steps)
+  assert.deepEqual(houses.map(h => h.id).sort((a, b) => a - b), [166152613, 171779340])
+  for (const h of houses) {
+    assert.ok(isRoadHouse(h.id))
+    const [l, r, sill] = h.front.find(([, , y]) => y < .3), u = (l + r) / 2
+    const [x, z] = h.at(u, 2.2), state = { x, z, yaw: -h.a, season: 1 }
+    const player = walker(town, state, true, H)
+    let previous = sill
+    for (const step of h.steps) {
+      assert.ok(previous > step.y && previous - step.y < .18)
+      assert.ok(step.l < l && step.r > r)
+      const level = player.surface(...h.at(u, (step.from + step.to) / 2))
+      assert.ok(Math.abs(level - h.base - step.y) < 1e-5)
+      for (const side of [step.l, step.r]) {
+        const point = h.at(side, step.to)
+        assert.ok(clear(...point) > .3 && onSouthRoad(...point))
+        assert.ok(level > H(...point))
+      }
+      previous = step.y
+    }
+    const rise = h.base + previous - H(...h.at(u, h.steps.at(-1).to))
+    assert.ok(rise > .08 && rise < .18)
+    for (let i = 0; i < 60; i++) player.step(1 / 60, 0, -1, false)
+    const [centre, stop] = h.from(state.x, state.z)
+    assert.ok(Math.abs(centre - u) < .03 && stop > .3 && stop < .5)
+    assert.equal(player.surface(state.x, state.z), h.base + h.steps[0].y)
+  }
+})
+
 test('houses, sheds and fences keep off the roads and off each other', () => {
   const rings = [
     ...lots.map(({ id, ring }) => [id, ring]), ...longHouses.map((h) => [h.id, footing(h)]), ...roadSheds.map(({ x, z, ring }) => [`shed ${x}, ${z}`, ring]),
@@ -126,7 +156,7 @@ test('a walker can follow the road and reach the stone, but not walk through it'
 
 test('everything that is drawn has a finite place', () => {
   const seen = [], put = (...points) => { for (const p of points.flat()) if (p?.isVector3) seen.push(p) }
-  const finite = (list) => list.every(Number.isFinite), strips = [], stones = []
+  const finite = (list) => list.every(Number.isFinite), strips = [], stones = [], flues = [], slabs = [], drains = []
   const house = longHouses.find(h => h.porch), { l, deep } = house.porch, panels = [], steps = []
   class Batch {
     constructor() { Object.assign(this, { count: 0, vertices: [], uv: [], colours: [], index: [] }) }
@@ -142,14 +172,34 @@ test('everything that is drawn has a finite place', () => {
     const box = (u, h, v, w, t, d) => {
       assert.ok([w, t, d].every((n) => n > 0), [w, t, d]); put(at(u, h, v))
       if (x === house.x && Math.abs(u - l - .6) < .001 && v > deep && t < .05) steps.push(h + t / 2)
+      if (t === .05 && Math.abs(w - 1.62) < 1e-5 && v > 0) slabs.push(at(u, h + t / 2, v))
     }
     return { local: at, on: (u, h, v) => { const p = at(u, 0, v); return p.setY(H(p.x, p.z) + h) }, box, lamp: (p, q) => put(at(...p), at(...q)) }
   }
   southRoadside({
-    data: town, H, V, frame, rod: put, cable: put, solid: batch, petals: batch, plants, Batch, season: {}, scene: {}, strip: (...a) => strips.push(a), gravel: 'gravel', roads: 'roads',
-    tops: Object.assign(new Batch(), { roof: { sheet: put } }), garageBatches: { boards: batch, cover: put }, boulder: (...a) => stones.push(a), surface: () => ({}),
+    data: town, H, V, frame, rod(a, b, r, tint) {
+      put(a, b)
+      if (tint === 0x8b918f && r === .05) drains.push(b)
+    }, cable: put, solid: batch, petals: batch, plants, Batch, season: {}, scene: {}, strip: (...a) => strips.push(a), gravel: 'gravel', roads: 'roads',
+    tops: Object.assign(new Batch(), { roof: { sheet: put }, flues }), garageBatches: { boards: batch, cover: put }, boulder: (...a) => stones.push(a), surface: () => ({}),
   })
   assert.ok(seen.length > 6000 && seen.every((p) => finite([p.x, p.y, p.z])), seen.length)
+  // The new stairs and the stove smoke meet the actual built surfaces.
+  const near = (points, x, y, z) => points.some(p => Math.hypot(p.x - x, p.y - y, p.z - z) < 1e-4)
+  for (const h of longHouses.filter(h => h.steps)) {
+    for (const { l, r, from, to, y } of h.steps) {
+      const [x, z] = h.at((l + r) / 2, (from + to) / 2 + .01)
+      assert.ok(near(slabs, x, h.base + y, z))
+    }
+    for (const [u, tall] of h.chimneys) {
+      const [x, z] = h.at(u, -h.depth / 2 + .7)
+      assert.ok(near(flues, x, h.base + h.ridge + tall + .05, z))
+    }
+    for (const u of [.2, h.length - .2]) {
+      const [x, z] = h.at(u, .34)
+      assert.ok(near(drains, x, H(x, z) + .14, z))
+    }
+  }
   // At No. 6A the steel door must clear the projecting plinth and the two
   // treads must bridge the drop to the lane without a high last step.
   assert.ok(panels.some(points => points.every(p => house.from(p.x, p.z)[1] > .035 && house.from(p.x, p.z)[1] < .09)))

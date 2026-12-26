@@ -37,6 +37,15 @@ const place = (id, x, z, dx, dz, length, depth, base) => {
 const row = (from, to, n, wide = 1.12, kind = 'white', sill = .95, head = 2.3) =>
   Array.from({ length: n }, (_, i) => { const u = from + (to - from) * i / (n - 1 || 1); return [u, u + wide, sill, head, kind] })
 const ochre = 0xc8b187, cream = 0xdcd6c6, grey = 0xb9b2a2
+const green = 0xa2bbb3, sand = 0xc5a379
+// From the landing down to the lane. The walker uses the same slabs as the model.
+function entrance(u, finish, before, after) {
+  const front = [...before, [u - .52, u + .52, .05, 2.11, finish], ...after]
+  const steps = [[0, .78, .02], [.78, 1.09, -.135], [1.09, 1.4, -.29]].map(([from, to, y]) => ({
+    l: u - .81, r: u + .81, from, to, y,
+  }))
+  return { front, steps }
+}
 export const longHouses = [
   // 6А. The southern half is ochre, the northern half whitish. A board porch near the south end.
   {
@@ -69,6 +78,23 @@ export const longHouses = [
       { l: 7.4, r: 13.2, tint: [1.12, 1.12, 1.1] }, { l: 13.2, r: 22.9, tint: [.58, .33, .3], ridge: 6 },
     ],
     chimneys: [[10.6, .9, .5]], moss: 0,
+  },
+  // Two more one-storey houses off the highway. Only the footprints are mapped.
+  // Keep the town model's colours and estimate the openings and rooflines from
+  // the neighbouring plastered houses. Put the entrances on the high side.
+  {
+    ...place(171779340, 157.6, -22.8, 19.4, -9.4, 21.56, 12.3, 25.52), eaves: 2.96, ridge: 5.82,
+    coat: [[0, 21.56, green]], ends: [green, green], back: green,
+    ...entrance(18.5, 'red', row(1.25, 14.36, 5), [[19.61, 20.61, .95, 2.23, 'white']]),
+    right: row(2.2, 8.7, 2), left: row(2.1, 8.8, 2, 1.12, 'brown'), rear: row(1.3, 19.2, 7, 1.12, 'brown'),
+    roofs: [{ l: 0, r: 21.56, tint: [.94, .98, .96] }], chimneys: [[6.3, .81, .47], [16.2, .89, .45]], moss: .18,
+  },
+  {
+    ...place(166152613, 251.7, 80.2, 9.3, 21, 22.97, 11.68, 19.15), eaves: 2.96, ridge: 5.8,
+    coat: [[0, 22.97, sand]], ends: [sand, sand], back: ochre,
+    ...entrance(4.25, 'steel', [[1.2, 2.36, .95, 2.3, 'brown']], row(6.3, 20.6, 5, 1.15)),
+    right: row(2.3, 8.2, 2), left: [[5.22, 6.41, .95, 2.3, 'brown']], rear: row(1.65, 20.15, 6),
+    roofs: [{ l: 0, r: 22.97, tint: [.86, .57, .43] }], chimneys: [[8.3, .93, .5]], pipe: [17.2, .82], moss: .08,
   },
 ]
 const longIds = new Set(longHouses.map(h => h.id))
@@ -234,13 +260,13 @@ const shaded = [[376.5, 649.7], [319.5, 593.9], [262.4, 491], [178.8, 130.9]]
 const annexes = longHouses.map(h => h.annex && annexRing(h)), porches = longHouses.map(h => h.porch && porchRing(h))
 const bySheds = bySquares((x, z, margin) => roadSheds.some(s => s.contains(x, z, .3 + margin)) || sheetFences.some(f => toLine(f.line, x, z) < .2 + margin))
 const byLongHouses = bySquares((x, z, margin) =>
-  longHouses.some((h, i) => gapTo(h, x, z) < 1 + margin || (h.annex && toLine(annexes[i], x, z) < 1.4 + margin) || (h.porch && toLine(porches[i], x, z) < 1 + margin)))
+  longHouses.some((h, i) => gapTo(h, x, z) < (h.steps ? 1.65 : 1) + margin || (h.annex && toLine(annexes[i], x, z) < 1.4 + margin) || (h.porch && toLine(porches[i], x, z) < 1 + margin)))
 const onPlots = bySquares((x, z, margin) =>
   shaded.some(([a, b]) => hypot(x - a, z - b) < .7 + margin) || hypot(x - 244.6, z - 213.4) < 4.4 + margin || flowerBeds.some(([a, b, r]) => hypot(x - a, z - b) < r + .3 + margin) || hypot(x - 253.4, z - 238) < 5.4 + margin ||
   roof.some(([a, b, r]) => hypot(x - a, z - b) < r + margin))
 export function onSouthRoad(x, z, margin = 0) {
   if (x < 0 || x > 470 || z < -45 || z > 700) return false
-  return bySheds(x, z, margin) || (x < 165 && z < 125 ? byLongHouses : onPlots)(x, z, margin)
+  return bySheds(x, z, margin) || (x < 280 && z < 125 && byLongHouses(x, z, margin)) || onPlots(x, z, margin)
 }
 // Open ground where the only trees are the ones listed above: the hilltop, the plots and the yards.
 const open = [
@@ -310,6 +336,9 @@ export function southObstacles() {
   return [
     ...strips, ...roadSheds.map(({ ring }) => ({ ring })), ...roadUnmapped.map(([, ring]) => ({ ring })),
     ...longHouses.flatMap(h => [h.annex && { ring: annexRing(h) }, h.porch && { ring: porchRing(h) }].filter(Boolean)),
+    ...longHouses.flatMap(h => (h.steps ?? []).map(({ l, r, from, to, y }) => ({
+      ring: [h.at(l, from), h.at(r, from), h.at(r, to), h.at(l, to)], top: () => h.base + y,
+    }))),
     { ring: townStone.ring }, ...flowerBeds.map(([x, z, r]) => ({ ring: square(x, z, r * .8), height: .3 })),
   ]
 }

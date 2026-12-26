@@ -111,6 +111,24 @@ export function southRoadside({ data, frame, H, V, scene, rod, cable, solid, top
     // From the eave to the ridge as [distance from the ridge line, height].
     const pitch = knee ? (knee[1] - h.eaves) / knee[0] : (ridge - h.eaves) / half
     const line = [[half + lap, h.eaves - pitch * lap], ...knee ? [[half - knee[0], knee[1]]] : [], [0, ridge]]
+    // Follow each pitch separately, including the short overhang at No. 8А.
+    const lip = h.eaves - pitch * lap, zinc = 0x8b918f
+    f.box((start + end) / 2, lip - .089, lap + .066, end - start, .081, .126, zinc)
+    f.box((start + end) / 2, lip - .042, lap + .066, end - start, .014, .1, 0x494e4c)
+    f.box((start + end) / 2, lip - .043, lap + .128, end - start, .047, .018, 0xa0a6a2)
+    for (const u of [.2, h.length - .2]) {
+      if (u < l || u > r || (h.annex?.front && u > h.annex.l && u < h.annex.r)) continue
+      const neck = f.local(u, lip - .21, lap + .065), elbow = f.local(u, lip - .48, .124)
+      const foot = f.on(u, .29, .124)
+      rod(f.local(u, lip - .1, lap + .065), neck, .061, zinc)
+      rod(neck, elbow, .047, zinc)
+      rod(elbow, foot, .047, zinc)
+      rod(foot, f.on(u, .14, .34), .05, zinc)
+      for (const y of [foot.y + .28 - h.base, lip - .72]) {
+        f.box(u, y, .061, .079, .044, .122, 0x626662)
+        rod(f.local(u, y - .023, .124), f.local(u, y + .023, .124), .057, 0x656965)
+      }
+    }
     for (const k of [-1, 1]) {
       for (let i = 1; i < line.length; i++) {
         const [a, y] = line[i - 1], [b, Y] = line[i], run = hypot(a - b, Y - y)
@@ -216,15 +234,66 @@ export function southRoadside({ data, frame, H, V, scene, rod, cable, solid, top
     rod(tyre.clone().setY(ground + .19), tyre.clone().setY(ground + .21), .19, 0x4c4234)
   }
 
-  for (const h of longHouses) {
+  // A second course on the downhill side, under the usual cement foot.
+  // Only fit a vent where the whole grille clears the bank.
+  function cellar(f, length, holes) {
+    for (let u = -.03; u < length; u += 7) {
+      const end = min(length + .03, u + 7)
+      if (min(f.on(u, 0, 0).y, f.on(end, 0, 0).y) > f.local(u, limeLow, 0).y) continue
+      art.face(quad(f, u, end, 2 * limeLow - .4, limeLow - .1, .035), 0xbfb7ae, part(tiles.plinth, 0, (end - u) / 7))
+    }
+    for (const [l, r, sill] of holes) {
+      const u = (l + r) / 2
+      if (sill < .8 || max(f.on(l, 0, .1).y, f.on(r, 0, .1).y) > f.local(u, -.61, 0).y) continue
+      f.box(u, -.28, .048, .47, .25, .04, 0x696763)
+      solid.face(quad(f, u - .195, u + .195, -.37, -.19, .07), 0x302e2c)
+      for (const x of [-.1, 0, .1]) f.box(u + x, -.28, .078, .016, .185, .02, 0x77746b)
+    }
+  }
+
+  function landing(h, f) {
+    const { l, r } = h.steps[0], u = (l + r) / 2
+    const low = min(f.on(l, -.14, 1.4).y, f.on(r, -.14, 1.4).y, f.on(u, -.22, 0).y) - h.base
+    for (const { from, to, y } of h.steps) {
+      const w = (from + to) / 2
+      f.box(u, (y + low - .05) / 2, w, r - l - .04, y - low - .05, to - from, 0x827c72)
+      f.box(u, y - .025, w + .01, r - l, .05, to - from + .02, 0xa9a49a)
+    }
+    f.box(u, .035, .02, 1.1, .03, .25, 0x6d6052)
+    f.box(u, 2.16, .033, 1.22, .1, .09, 0x76695a)
+    const iron = 0x515451
+    for (const sign of [-1, 1]) {
+      f.box(u + sign * .56, 1.08, .033, .08, 2.06, .09, 0x817566)
+      const x = u + sign * .72
+      rod(f.local(x, 1.81, 0), f.local(x, 2.24, .76), .028, iron)
+      rod(f.local(x, 2.36, 0), f.local(x, 2.22, .92), .032, iron)
+    }
+    // A shallow folded hood over the landing, held clear of the door.
+    const rim = [f.local(l - .1, 2.24, .96), f.local(r + .1, 2.24, .96), f.local(r + .1, 2.39, 0), f.local(l - .1, 2.39, 0)]
+    solid.face(rim, 0x818985)
+    solid.face([...rim].reverse(), 0x605e55)
+    f.box(u, 2.21, .96, r - l + .2, .07, .04, 0x747774)
+    f.box(u + .33, 1, -.045, .03, .19, .045, iron)
+    for (const y of [.92, 1.08]) f.box(u + .33, y, -.08, .03, .03, .053, iron)
+  }
+
+  function longHouse(h) {
     const f = face(h, 0, 0, 0), back = face(h, h.length, -h.depth, PI)
     f.front = f
     back.turn = h.a + PI
     const [right, left] = h.ends
     wall(f, h.length, h.eaves, h.front, h.coat)
-    wall(face(h, h.length, 0, -PI / 2), h.depth, h.eaves, h.right, [[0, h.depth, right]])
+    const end = face(h, h.length, 0, -PI / 2), start = face(h, 0, -h.depth, PI / 2)
+    wall(end, h.depth, h.eaves, h.right, [[0, h.depth, right]])
     wall(back, h.length, h.eaves, h.rear, [[0, h.length, h.back]])
-    wall(face(h, 0, -h.depth, PI / 2), h.depth, h.eaves, h.left, [[0, h.depth, left]])
+    wall(start, h.depth, h.eaves, h.left, [[0, h.depth, left]])
+    if (h.steps) {
+      cellar(f, h.length, h.front)
+      cellar(back, h.length, h.rear)
+      cellar(start, h.depth, h.left)
+      cellar(end, h.depth, h.right)
+      landing(h, f)
+    }
     for (const piece of h.roofs ?? [{ l: 0, r: h.length }]) roof(h, f, piece, h.moss)
     if (h.annex) annex(h, h.annex.front ? f : back, h.annex)
     if (h.porch) porch(h, f, h.porch)
@@ -246,8 +315,16 @@ export function southRoadside({ data, frame, H, V, scene, rod, cable, solid, top
       f.box(u, up, -h.depth / 2 + .7, thick + .24, .1, thick + .24, 0x75503f)
       tops.flues?.push(f.local(u, up + .05, -h.depth / 2 + .7))
     }
-    // Rain runs off the eaves at both ends of the front.
-    for (const u of [.2, h.length - .2]) rod(f.on(u, .2, .1), f.local(u, h.eaves - .3, .1), .045, 0x8b918f)
+  }
+  for (const h of longHouses) {
+    if (!h.steps) longHouse(h)
+    else {
+      // Keep the lighting, slate and roadside vegetation of the original street.
+      const saved = seed
+      seed = h.id
+      longHouse(h)
+      seed = saved
+    }
   }
 
   // ----- Fences of profiled sheets -----
