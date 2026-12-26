@@ -597,7 +597,7 @@ const tuftless = (x, z) => hypot(x - tower.x, z - tower.z) < 3.4 || walls.some((
   shedPath.some(([a, b], i) => { const o = shedPath[i - 1]; if (!o) return false; const t = Math.max(0, Math.min(1, ((x - o[0]) * (a - o[0]) + (z - o[1]) * (b - o[1])) / ((a - o[0]) ** 2 + (b - o[1]) ** 2))); return hypot(x - o[0] - t * (a - o[0]), z - o[1] - t * (b - o[1])) < 1.1 })
 
 // Sheds of old boards under felt and slate, a plastic greenhouse, beds and a patched fence.
-function hutWork({ V, H, frame, solid, rod, tops }) {
+export function hutWork({ V, H, frame, solid, rod, tops }) {
   const plank = (colour, i) => new T.Color(colour).multiplyScalar(.8 + .3 * Math.abs(sin(i * 12.9)))
   function hut(x, z, wide, deep, high, roof, wall, cover, turn, sloping = false) {
     const ends = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [i * wide / 2, j * deep / 2]), c = cos(turn), s = sin(turn)
@@ -611,29 +611,82 @@ function hutWork({ V, H, frame, solid, rod, tops }) {
       }
     })
     const over = .3, W = wide / 2 + over, D = deep / 2 + over, rim = new T.Color(cover).multiplyScalar(.6)
-    if (sloping) {
-      const p = [P(-W, -D, top(-D) + .06), P(W, -D, top(-D) + .06), P(W, D, top(D) + .06), P(-W, D, top(D) + .06)]
+    // Join the underside to the sheet along every exposed edge. On the
+    // pitched huts the two sheets already meet along the ridge (edge 2).
+    function sheet(p, thickness) {
+      const under = p.map(v => v.clone().add(V(0, -thickness, 0)))
       tops.face(p, cover)
-      solid.face(p.map((v) => v.clone().add(V(0, -.09, 0))), rim)
-      return P
+      solid.face(under, rim)
+      for (let i = 0; i < 4; i++) {
+        if (i === 2 && !sloping) continue
+        const j = (i + 1) % 4
+        solid.face([under[i], under[j], p[j], p[i]], rim)
+      }
     }
-    for (const j of [-1, 1]) {
-      const p = [P(-W, j * D, y - roof * over / (deep / 2)), P(W, j * D, y - roof * over / (deep / 2)), P(W, 0, y + roof), P(-W, 0, y + roof)]
-      tops.face(p.map((v) => v.clone().add(V(0, .05, 0))), cover)
-      solid.face(p, rim)
+    if (sloping) {
+      const at = (u, w, lift = 0) => P(u, w, top(w) + .06 + lift)
+      sheet([at(-W, -D), at(W, -D), at(W, D), at(-W, D)], .09)
+      const n = Math.ceil(2 * W / .9)
+      for (let k = 1; k < n; k++) {
+        const u = W * (2 * k / n - 1)
+        for (const sign of [-1, 1]) solid.face([
+          at(u, -D, .032), at(u, D, .032), at(u + sign * .035, D), at(u + sign * .035, -D),
+        ], sign < 0 ? rim : cover)
+      }
+    } else {
+      for (const j of [-1, 1]) {
+        const edge = y + .05 - roof * over / (deep / 2)
+        sheet([P(-W, j * D, edge), P(W, j * D, edge), P(W, 0, y + roof + .05), P(-W, 0, y + roof + .05)], .05)
+      }
+      for (const i of [-1, 1]) solid.face([P(i * wide / 2, -deep / 2, y), P(i * wide / 2, deep / 2, y), P(i * wide / 2, 0, y + roof)], plank(wall, 7 + i), null, [0, 1, 2])
     }
-    for (const i of [-1, 1]) solid.face([P(i * wide / 2, -deep / 2, y), P(i * wide / 2, deep / 2, y), P(i * wide / 2, 0, y + roof)], plank(wall, 7 + i), null, [0, 1, 2])
     return P
   }
-  // The long dark shed has a pale roof that slopes to the back, a lighter patch and a lean-to.
-  const S = shed, P = hut(S.x, S.z, S.wide, S.deep, S.high, .5, 0x3a302a, 0xb4b7b4, S.turn, true), g = H(S.x, S.z), front = S.deep / 2 + .02
-  const sheet = (u0, u1, y0, y1, colour) => solid.face([P(u0, front, g + y0), P(u1, front, g + y0), P(u1, front, g + y1), P(u0, front, g + y1)], colour)
-  sheet(-1.5, .5, .5, 1.25, 0x7d5a3e)
-  sheet(1.4, 1.9, .9, 1.5, 0x9da19d)
-  sheet(-3.1, -2.2, .1, 1.7, 0x2a2523)
+
+  // The shed's dark opening and patches follow the winter view. The
+  // boards and joinery, and the fronts on the allotments, are estimates.
+  function boardedDoor(P, box, d, u, head, timber) {
+    const bank = a => { const p = P(a, d, 0); return H(p.x, p.z) }
+    const foot = Math.max(bank(u - .45), bank(u + .45)) + .055
+    const mid = (head + foot) / 2, h = head - foot
+    box(u, mid, d + .016, 1.03, h + .115, .055, 0x28231e)
+    for (let k = -2; k <= 2; k++)
+      box(u + k * .18, mid, d + .052, .174, h, .044, plank(timber, k + 7).getHex())
+    for (const sign of [-1, 1]) {
+      box(u + sign * .491, mid, d + .063, .074, h + .1, .072, 0x594638)
+      const y = mid + sign * (h / 2 - .2)
+      box(u, y, d + .092, .872, .114, .044, timber)
+      box(u - .31, y, d + .12, .392, .045, .019, 0x413c36)
+    }
+    const brace = (x, y) => P(u + x, d + .092, y)
+    solid.face([brace(-.43, foot + .254), brace(-.31, foot + .254),
+      brace(.43, head - .254), brace(.31, head - .254)], timber)
+    box(u + .407, mid, d + .09, .194, .054, .046, 0x524b42)
+  }
+  const S = shed, P = hut(S.x, S.z, S.wide, S.deep, S.high, .5, 0x3a302a, 0xb4b7b4, S.turn, true)
+  const g = H(S.x, S.z), d = S.deep / 2
+  const { box } = frame(S.x, 0, S.z, S.turn)
+  boardedDoor(P, box, d, -2.65, g + 1.7, 0x362e28)
+  for (let k = 0; k < 5; k++)
+    box(-.5, g + .575 + .15 * k, d + .026, 2, .144, .061, plank(0x7d5a3e, k + 12).getHex())
+  for (const u of [-1.41, .42]) box(u, g + .875, d + .069, .055, .842, .038, 0x554339)
+  box(1.65, g + 1.2, d + .028, .5, .6, .067, 0x9da19d)
   const [leanX, leanZ, wide, deep] = lean
   hut(leanX, leanZ, wide, deep, 1.55, .35, 0x41362f, 0x8f8f89, S.turn, true)
-  for (const h of huts) hut(...h)
+  for (const h of huts) {
+    const p = hut(...h), [x, z, wide, deep, high, , timber, , turn] = h
+    const { box } = frame(x, 0, z, turn)
+    const d = deep / 2, eave = H(x, z) + high
+    // Put the leaf on the lower end of the bank, below the eaves.
+    const point = a => { const v = p(a, d, 0); return H(v.x, v.z) }
+    const offset = Math.min(1.48, wide / 4)
+    const u = point(-offset) < point(offset) ? -offset : offset
+    boardedDoor(p, box, d, u, Math.min(eave - .19, point(u) + 1.97), timber)
+    box(-u, eave - .81, d + .032, 1.031, .761, .085, 0x423931)
+    box(-u, eave - .81, d + .08, .886, .624, .021, 0x435154)
+    box(-u, eave - .81, d + .095, .051, .681, .049, timber)
+    box(-u, eave - 1.19, d + .086, 1.125, .071, .194, 0x92846f)
+  }
   // The hoops of the greenhouse, with old turquoise film over them.
   const G = greenhouse, gy = Math.min(...[-1, 1].flatMap(k => [-1, 1].map(j => H(G.x + k * G.wide / 2, G.z + j * G.long / 2)))) - .1, arc = (k) => [G.wide / 2 * cos(PI * k / 8), G.high * sin(PI * k / 8) ** .8]
   for (let k = 0; k < 8; k++) {
