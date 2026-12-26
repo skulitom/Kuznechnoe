@@ -53,3 +53,16 @@ test('the tail stays above ground when curled up or startled in a crouch', () =>
     for (const part of tail) assert.ok(box.setFromObject(part, true).min.y >= 0, JSON.stringify(mood))
   }
 })
+
+test('the ears follow a glance and fold back under the petting hand', () => {
+  const { body, pose } = cat()
+  const ears = ['left ear', 'right ear'].map(name => body.getObjectByName(name))
+  pose(1, 0, 0, 0, 0, 0, 0, 0)
+  const still = ears.map(ear => ear.rotation.clone())
+  pose(1, .5, 0, 1, 0, 0, 0, 0)
+  for (const [i, ear] of ears.entries()) {
+    assert.ok(ear.rotation.y > still[i].y)
+    assert.ok(ear.rotation.x < still[i].x)
+    assert.ok(Math.abs(ear.rotation.z) > Math.abs(still[i].z))
+  }
+})

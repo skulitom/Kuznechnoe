@@ -1,4 +1,4 @@
-import { pioneerHomes, pionerEaves } from './pioneerHomes.js'
+import { pioneerGable, pioneerHomes, pionerEaves } from './pioneerHomes.js'
 import { house23, house23Front } from './house23.js'
 import { bathhouse } from './bathhouse.js'
 import { wingId, upperOutline } from './novostroyekPlan.js'
@@ -655,11 +655,14 @@ export function residences({
       const q = local(hip ? L - width * 0.43 : r, eaves + roofRise, -width / 2)
       tops.face([a, b, q, p], roof)
       tops.face([c, d, p, q], roof)
-      for (const triangle of [
-        [a, p, d],
-        [b, c, q],
-      ])
-        (hip ? tops : solid).face(triangle, hip ? roof : tint, null, [0, 1, 2])
+      if (id === 183583315) {
+        for (const [x, out] of [[l, -1], [r, 1]])
+          pioneerGable({ local, box, solid, eaves, width, rise: roofRise, x, out })
+      } else {
+        const ends = hip ? tops : solid
+        ends.face([a, p, d], hip ? roof : tint, null, [0, 1, 2])
+        ends.face([b, c, q], hip ? roof : tint, null, [0, 1, 2])
+      }
       if (schoolRow.has(id)) {
         schoolRoof(schoolRow.get(id), { local, box, rod, solid, L, width, eaves, rise: roofRise })
         return

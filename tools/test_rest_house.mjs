@@ -6,6 +6,7 @@ import { parked } from '../src/eastLayout.js'
 import { outside } from '../src/hospitalPlan.js'
 import { sampler } from '../src/landscape.js'
 import { places } from '../src/places.js'
+import { restPorch } from '../src/restHouse.js'
 import { walker } from '../src/walk.js'
 import {
   backWindows, bench, birches, door, eaves, endWindows, front, frontWindows, groundLevel, levels, onRestHouse, onTurning,
@@ -62,6 +63,28 @@ test('the tower rises above the eaves but stays below the main ridge', () => {
   assert.ok(Math.abs(roofAt(0) - eaves) < 1e-9)
   assert.ok(tower.brick > eaves && tower.ridge > tower.brick && tower.ridge < ridge)
   assert.ok(towerRoof(tower.left) > tower.brick)
+})
+
+test('the porch folds meet the sloping roof and all tread caps follow the walking surface', () => {
+  const boxes = [], sides = [], roofs = []
+  const main = { local: (...p) => p, box: (...b) => boxes.push(b) }
+  restPorch(main, { face: p => sides.push(p) }, { face: p => roofs.push(p) }, () => {})
+  assert.equal(roofs.length, 1)
+  const [[l, peak, reach], [r, foot]] = roofs[0]
+  assert.equal(l, tower.right)
+  assert.ok(r >= porch.right && reach > porch.landing && peak > foot)
+  const folds = sides.filter(points => points.some(p => p[2] > reach))
+  assert.ok(folds.length > 2)
+  for (const face of folds) {
+    for (const [x, y] of face) {
+      const roof = peak + (x - l) / (r - l) * (foot - peak)
+      assert.ok(y <= roof + 1e-6 && y > porch.top - groundLevel + 2.1)
+    }
+  }
+  const caps = boxes.filter(([, y, , w, h, d]) => y < 1 && w >= porch.right - porch.left && h < .1 && d >= porch.run)
+  assert.equal(caps.length, porch.treads + 1)
+  for (const [, y, w, , h] of caps)
+    assert.ok(Math.abs(y + h / 2 + groundLevel - porchLevel(w)) < 1e-6)
 })
 
 test('visitors can walk from the drive up the steps to the entrance', () => {

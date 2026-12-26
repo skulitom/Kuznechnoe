@@ -714,7 +714,10 @@ function header() {
   el('phoneButton').setAttribute('aria-haspopup', 'dialog')
   el('phoneButton').onclick = () => phone.open()
   el('bagButton').setAttribute('aria-controls', 'belt')
-  el('bagButton').onclick = () => belt.toggle()
+  el('bagButton').onclick = () => {
+    if (s.binoculars) useLens(true)
+    belt.toggle()
+  }
   el('flashlight').setAttribute('aria-keyshortcuts', 'F')
   el('flashlight').onclick = el('menuFlashlight').onclick = toggleFlashlight
   el('menuPhone').onclick = () => phone.open()
@@ -1308,6 +1311,7 @@ const stepsIn = () => [
   s.mode === 'map' && selected,
   s.mode === 'map' && guide.searching,
   s.picking || sketch?.tool,
+  belt.opened,
   menuOpen(),
   modal.open,
   phone.deep,
@@ -1317,6 +1321,7 @@ function stepBack() {
   if (s.mode === 'map' && guide.searching) guide.dismiss()
   else if (s.picking) el('cancelPick').click()
   else if (sketch?.tool) sketch.take(null)
+  else if (belt.opened) belt.hide()
   else if (s.mode === 'walk') switchMode('aerial')
   else if (selected) closePlace()
   else if (overWalk) switchMode('walk', false)
@@ -2783,6 +2788,7 @@ function useLens(keepHeld = false) {
     if (!keepHeld) s.lens = false
   } else {
     putInHand('lens')
+    belt.hide()
     s.binoculars = { fov: s.fov, autoLens: s.autoLens }
     s.autoLens = false
     s.fov = Math.max(12, s.fov / 3)
@@ -3314,6 +3320,11 @@ function navigate() {
   }
   // Preserve the physical controls when the keyboard is set to Cyrillic.
   const movement = ['arrowup', 'arrowdown', 'arrowright', 'arrowleft', 'w', 's', 'a', 'd', 'shift', 'j', 'l']
+  document.addEventListener('focusin', e => {
+    const open = menuOpen()
+    if (open && !el(open).closest('.dropdown').contains(e.target)) closeMenus()
+  })
+  const directions = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
   const keyName = (e) => {
     if (e.key === 'Control') return e.code === 'ControlRight' ? 'ctrlRight' : 'ctrlLeft'
     return /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase()
@@ -3347,7 +3358,17 @@ function navigate() {
     }
     if (k === 'f1') {
       e.preventDefault()
-      if (!e.repeat) help()
+      if (!e.repeat) {
+        freeCursor()
+        help()
+      }
+      return
+    }
+    // Use the same visible rows as the D-pad instead of steering the walk behind the menu.
+    const open = k.startsWith('arrow') && !e.ctrlKey && menuOpen()
+    if (open) {
+      e.preventDefault()
+      focusOn(el(menus[open]), ...directions[k.slice(5)])
       return
     }
     // A friend has asked for a new morning.
@@ -3415,7 +3436,7 @@ function navigate() {
         el(open).focus({ preventScroll: true })
         return
       }
-      if (s.picking || sketch.tool) {
+      if (s.picking || sketch.tool || belt.opened) {
         stepBack()
         return
       }
@@ -3565,7 +3586,7 @@ function navigate() {
       return focusOn(modal)
     }
     if (box) {
-      const way = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[b]
+      const way = directions[b]
       const at = document.activeElement
       if (way?.[0] && at?.type === 'range' && box.contains(at)) {
         way[0] < 0 ? at.stepDown() : at.stepUp()

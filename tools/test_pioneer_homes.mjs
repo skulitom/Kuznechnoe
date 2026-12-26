@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Vector3 } from 'three'
 import { elevations } from '../src/frontage.js'
-import { pioneerHomes, pionerEaves } from '../src/pioneerHomes.js'
+import { pioneerGable, pioneerHomes, pionerEaves } from '../src/pioneerHomes.js'
 
 const town = JSON.parse(readFileSync(new URL('../public/geo/town.json', import.meta.url)))
 
@@ -56,4 +56,42 @@ test('the four lower windows and cellar hatches on No. 10 leave both staircases 
   assert.equal(hatches.length, 2)
   for (const {u} of front.doors)
     for (const [x, , , w] of [...lower, ...hatches]) assert.ok(Math.abs(u - x) > w / 2 + 1.55)
+})
+
+test('No. 12 has nine street windows, two on the end and boarded gables up to the ridge', () => {
+  const walls = house(183583315)
+  const front = walls.find(wall => wall.doors.length)
+  const end = walls.find(wall => wall.angle > 1.9)
+  const sills = wall => wall.boxes.filter(([, , , w, h, d]) => w > 1.4 && h < .1 && d === .26)
+  assert.equal(sills(front).length, 9)
+  assert.equal(sills(end).length, 2)
+  for (const [u, y, , w] of sills(front))
+    if (y < 3) assert.ok(Math.abs(u - front.doors[0].u) > 1 + w / 2)
+  const width = end.length, rise = 1.75
+  let area = 0
+  pioneerGable({
+    local: (...p) => new Vector3(...p), box() {}, eaves: 0, width, rise, x: 0, out: -1,
+    solid: { face(points, _, uv, indices) {
+      for (let i = 0; i < indices.length; i += 3) {
+        const [a, b, c] = indices.slice(i, i + 3).map(j => points[j].clone())
+        area += b.sub(a).cross(c.sub(a)).length() / 2
+      }
+    } },
+  })
+  assert.ok(Math.abs(area - (width + .98) * rise / 2) < 1e-6)
+})
+
+test('the two colours of cladding meet on the continuous balcony at No. 14', () => {
+  const walls = house(183583321)
+  const front = walls.find(wall => wall.doors.length)
+  const skin = front.boxes.filter(([, y, d, w]) => d > 1.6 && y > 4.8 && y < 5 && w > 3)
+  const [a, b] = skin.filter(([, , , , h]) => h > 1)
+  assert.notEqual(a[6], b[6])
+  assert.ok(Math.abs(a[0] + a[3] / 2 - b[0] + b[3] / 2) < 1e-6)
+  for (const x of [a[0] - a[3] / 2, b[0] + b[3] / 2])
+    assert.ok(front.boxes.some(([u, y, d, , h, depth]) =>
+      Math.abs(x - u) < 1e-6 && y > 4.8 && h > 1 && d - depth / 2 <= 0 && d + depth / 2 > 1.69))
+  const outer = front.faces.filter(points => points.every(p => p.y < 2.6))
+  assert.equal(outer.length, 5)
+  assert.ok(outer.flat().every(p => p.y > .22 && p.z < 1.45))
 })
