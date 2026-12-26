@@ -379,3 +379,34 @@ test('the unused photograph of 4 Novostroyek stays off the eastern sheet', async
     else assert.ok(painted > 50000, `place ${i} on the sheet has lost its photograph`)
   }
 })
+
+test('people appear in the windows of flats, clear of the landings and the outer glass of the loggias', () => {
+  let windows = 0, stairs = 0
+  for (const side of walls) {
+    const { panes } = draw([side]), { roomAspect } = panes.mesh
+    assert.equal(roomAspect.length, 4 * panes.faces.length)
+    for (const [i, { points }] of panes.faces.entries()) {
+      const e = extent(points)
+      const hole = openings(side, base).find(h => Math.abs(e.left - h.left) + Math.abs(e.low - h.sill) < .001)
+      const aspect = roomAspect[i * 4]
+      for (let j = 1; j < 4; j++) assert.equal(roomAspect[i * 4 + j], aspect)
+      if (hole?.style === 'stair') stairs++
+      if (e.out > 1 || hole?.style === 'stair') assert.equal(aspect, 0)
+      else if (aspect) {
+        near(aspect, (e.right - e.left) / (e.high - e.low))
+        assert.ok(!hole?.own)
+        windows++
+      }
+    }
+  }
+  assert.ok(windows > 100 && stairs > 0)
+})
+
+test('the size of a window in a photograph comes from the part that is glass', () => {
+  const skin = panels({ add() {} }, { image: { width: 4, height: 4 } })
+  for (const glass of [[.5, .5, .55, .5], [.5, .5, .55, .5, .999], [.5, .5, .55, .2], null])
+    skin.add((s, t) => [1.8 * s, 3 - 3 * t, 2.4 * s], (s, t) => [s, t], 2, 2, glass)
+  const aspect = skin.finish().geometry.getAttribute('roomAspect')
+  assert.equal(aspect.count, 36)
+  for (let i = 0; i < aspect.count; i++) near(aspect.getX(i), i < 9 ? 1.1 : 0)
+})

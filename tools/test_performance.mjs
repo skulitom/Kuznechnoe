@@ -1094,6 +1094,40 @@ test('a hidden part of a group in view waits, and is in place as soon as it is s
   assert.equal(ware.matrixWorld.elements[12], 9, 'whoever asks where it is gets an answer that is half a second old at most')
 })
 
+test('houses settling together do not scan the whole town in one frame', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera()
+  const renderer = { shadowMap: { enabled: false }, renderLists: {} }
+  scene.matrixAutoUpdate = false
+  const houses = new T.Group()
+  houses.position.z = -5
+  scene.add(houses)
+  const blocks = Array.from({ length: 48 }, (_, i) => {
+    const geometry = new T.BufferGeometry(), count = i === 3 ? 50000 : 10000
+    geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(3 * count), 3))
+    geometry.boundingSphere = new T.Sphere(new T.Vector3(), 1)
+    const mesh = new T.Mesh(geometry)
+    if (i < 16) houses.add(mesh)
+    else {
+      mesh.position.z = -5
+      scene.add(mesh)
+    }
+    return geometry
+  })
+  skipStill(scene)(renderer)
+  let measured = 0, busiest = 0
+  for (let i = 0; i < 160; i++) {
+    scene.updateMatrixWorld()
+    scene.onBeforeRender(renderer, scene, camera)
+    assert.equal(scene.children.length, 33, 'the larger bounds keep the houses in view while waiting')
+    scene.onAfterRender(renderer)
+    const total = blocks.filter(g => g.boundingBox).length
+    busiest = Math.max(busiest, total - measured)
+    measured = total
+  }
+  assert.equal(measured, blocks.length, 'even a shape larger than the allowance gets a turn')
+  assert.ok(busiest <= 3, String(busiest))
+})
+
 test('a mesh at rest is asked in turns, and in every frame once it has moved', () => {
   const scene = new T.Scene(), gate = new T.Mesh(), lamp = new T.PointLight(), sky = new T.Mesh(), hidden = new T.Mesh()
   scene.matrixAutoUpdate = false
@@ -1725,6 +1759,49 @@ test('each tree sheet is photographed once, and the leafless one waits until it 
   assert.deepEqual([target, renderer.autoClear, renderer.background[1]], ['the screen', true, .5])
   // The solid trees keep their own shapes.
   for (const { type } of forms) assert.ok(shapes[type].attributes.position.count && shapes[type].index)
+})
+
+test('leafless trees take one shape per frame until the weather needs them', () => {
+  const shapes = Array.from({ length: 15 }, (_, type) => treeShape(type))
+  const views = treeViews({ vertexShader: '', fragmentShader: '', uniforms: {}, shapes, small: false })
+  const frames = [], schedule = fn => frames.push(fn)
+  let target = null, drawn = 0, finished = 0
+  const renderer = {
+    autoClear: true, getRenderTarget: () => target, getClearColor: colour => colour.set(0x123456), getClearAlpha: () => .5,
+    setRenderTarget: next => { target = next }, setClearColor: (_, alpha) => { renderer.alpha = alpha }, clear() {},
+    render() { drawn++; if (target.texture.generateMipmaps) finished++ },
+  }
+  const expected = forms.flatMap((form, i) => form.sheds ? form.kinds.map(() => 2 * viewsOf(i)) : [])
+  const warm = () => views.prepare(renderer, schedule)
+  warm()
+  warm()
+  assert.equal(drawn, 0)
+  for (const count of expected) {
+    const before = drawn
+    assert.equal(frames.length, 1)
+    frames.shift()()
+    assert.equal(drawn - before, count)
+    assert.deepEqual([target, renderer.autoClear, renderer.alpha], [null, true, .5])
+  }
+  assert.equal(finished, 1)
+  assert.equal(views.take(renderer, true), false)
+  assert.equal(frames.length, 0)
+  const total = drawn
+  views.forget()
+  warm()
+  frames.shift()()
+  assert.equal(views.take(renderer, true), true, 'finish the rest immediately on a season change')
+  frames.shift()()
+  assert.equal(drawn, total * 2)
+  assert.equal(finished, 2)
+  views.forget()
+  warm()
+  frames.shift()()
+  views.forget()
+  frames.shift()()
+  assert.equal(drawn, total * 2 + expected[0], 'old work stops after context loss')
+  assert.equal(views.take(renderer, true), true)
+  assert.equal(drawn, total * 3 + expected[0])
 })
 
 test('the pictures of distant trees fill separate cells and hold the whole tree from every side', () => {
@@ -2963,6 +3040,38 @@ test('long work rests while nobody has a use for it', async () => {
   goOn()
   assert.equal(await work, 'done')
   assert.equal(steps, 3)
+})
+
+test('background jobs take turns even when the browser has no spare time', async t => {
+  const turns = [], log = []
+  const original = globalThis.requestIdleCallback
+  t.after(() => {
+    if (original) globalThis.requestIdleCallback = original
+    else delete globalThis.requestIdleCallback
+  })
+  globalThis.requestIdleCallback = callback => turns.push(callback)
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  function* work(name) {
+    for (let i = 0; i < 2; i++) {
+      log.push(name)
+      now++
+      yield
+    }
+    return name
+  }
+  const names = ['room', 'rain', 'map']
+  const results = Promise.all(names.map(name => inSlices(work(name))))
+  const settle = () => new Promise(setImmediate)
+  await settle()
+  for (let i = 0; i < 9; i++) {
+    assert.equal(turns.length, 1)
+    turns.shift()({ didTimeout: true, timeRemaining: () => 0 })
+    await settle()
+  }
+  assert.deepEqual(log, [...names, ...names])
+  assert.deepEqual(await results, names)
+  assert.equal(turns.length, 0)
 })
 
 test('a room is furnished in the pauses of the walk before its turn, or at once for whoever comes earlier', async () => {

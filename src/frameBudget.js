@@ -1,9 +1,16 @@
-// Wait for time that no frame needs. A few batches in a row would hold the
-// next frame up, so there is one in each pause between two frames. A busy
-// page still gets one every tenth of a second. Safari has no such callback.
+// Rooms, sounds and the map can all be waiting for a pause. Share one
+// callback so their timeouts cannot all claim a slice of the same frame.
+const idle = []
+function askForTime() {
+  if (globalThis.requestIdleCallback) requestIdleCallback(resume, { timeout: 100 })
+  else setTimeout(resume, 0)
+}
+function resume(deadline) {
+  idle.shift()(deadline)
+  if (idle.length) askForTime()
+}
 const spareTime = () => new Promise(resolve => {
-  if (globalThis.requestIdleCallback) requestIdleCallback(resolve, { timeout: 100 })
-  else setTimeout(resolve, 0)
+  if (idle.push(resolve) === 1) askForTime()
 })
 
 // Let everybody else have a turn between two pieces of loading work: finished
@@ -45,8 +52,11 @@ export function atOnce(steps) {
 export async function inSlices(steps, wanted = () => {}) {
   while (true) {
     await wanted()
-    const spare = (await spareTime())?.timeRemaining() ?? 0
-    const end = performance.now() + Math.min(8, Math.max(3, spare / 2))
+    const deadline = await spareTime()
+    // Make a little progress even on a busy page. Without idle callbacks
+    // keep the short timer batches used by Safari.
+    const span = deadline ? Math.min(8, Math.max(1, deadline.timeRemaining() / 2)) : 3
+    const end = performance.now() + span
     do {
       const step = steps.next()
       if (step.done) return step.value

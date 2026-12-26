@@ -1,7 +1,7 @@
 // The birds around the walker: they feed, swim, watch out and fly up when somebody comes too
 // close. Whoever stands still with bread in the hand soon has company, and pigeons come from
 // all around for a handful of sunflower seeds.
-import { beggars, birds, block, catches, crew, crumbs, groundFlock, inWedge, isAbout, pigeonSpots, wedge } from './birdPlan.js'
+import { beggars, birds, block, catches, crew, crumbs, groundFlock, homeSquares, inWedge, isAbout, pigeonSpots, wedge } from './birdPlan.js'
 import { calmAfter, dice, lieFor, lingers, middle, mostGuests, mostSeeds, near, newcomers, notices, oneMeal, seedId, seedsOf, skyway } from './feedPlan.js'
 
 const { PI, atan2, cos, exp, floor, hypot, max, min, sin } = Math
@@ -68,9 +68,8 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
     return d > least || d > 16 && (sin(s.yaw) * (s.x - p.x) + cos(s.yaw) * (s.z - p.z)) / d < .15
   }
   function gather(s, fresh) {
-    const reach = floor(sight.ground / block) + 1, i = floor(s.x / block), j = floor(s.z / block)
     const plans = []
-    for (let a = i - reach; a <= i + reach; a++) for (let b = j - reach; b <= j + reach; b++) {
+    for (const [a, b] of homeSquares(s, block, sight.ground)) {
       const id = `${a}.${b}`
       if (live.has(id) || time < (gone.get(id) ?? 0)) continue
       const plan = groundFlock(a, b, s, place)
@@ -81,7 +80,9 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
       const kind = p.kinds.find(k => isAbout(k, s)), spot = kind && p.sides.find(([x, z]) => place(x, z, kind))
       if (spot) plans.push([{ ...p, kind, x: spot[0], z: spot[1] }, sight.ground, 42])
     }
-    if (isAbout('pigeon', s)) for (const p of spots) if (place(p.x, p.z, 'pigeon')) plans.push([p, sight.ground, 42])
+    if (isAbout('pigeon', s)) for (const p of spots) {
+      if (!live.has(p.id) && near(p, s, sight.ground) && place(p.x, p.z, 'pigeon')) plans.push([p, sight.ground, 42])
+    }
     for (const p of ponds) if (isAbout(p.swans ? 'swan' : 'duck', s)) plans.push([p, sight.water, 60])
     for (const p of soaring) if (isAbout('gull', s)) plans.push([{ ...p, kind: 'gull', air: true }, sight.air, 0])
     for (const p of roofs) if (isAbout('swift', s)) plans.push([{ ...p, kind: 'swift', air: true }, sight.air, 0])

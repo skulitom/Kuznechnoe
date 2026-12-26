@@ -1591,7 +1591,7 @@ export function* plantForest(
     return true
   }
   // Leafless trees are photographed at the first need, or in a quiet moment before it.
-  const prepareSeasons = renderer => { views.take(renderer, true) }
+  const prepareSeasons = views.prepare
   return { refreshTrees, shoots: updateDetail, prepareSeasons, askViews: views.ask, forgetViews: views.forget, bushes, woods: treeIndex(geom.attributes.base.array, forestCount), posts: treeIndex(new Float32Array(posts), posts.length / 4), stems: i => standingStem(geom.attributes.base.array, geom.attributes.species.array, i), climbs: climbTrees(geom.attributes.base.array, geom.attributes.species.array, forestCount, common), stand: [geom.attributes.base.array, forestCount, forestCount / (forestCount + spared.length / 4), geom.attributes.species.array, geom.attributes.base.count] }
 }
 

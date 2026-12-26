@@ -161,6 +161,18 @@ export function underRoof(buildings, margin = .7) {
   })
 }
 
+// Flocks and animal homes are picked in the middle eight tenths of a square.
+// Skip whole squares only. The first suitable spot still wins even if it is
+// just out of sight, so coming closer reveals the same flock in the same place.
+export function* homeSquares({ x, z }, cell, sight) {
+  const gap = (i, v) => Math.max(0, (i + .1) * cell - v, v - (i + .1 + .8) * cell)
+  for (let i = floor((x - sight) / cell); i <= (x + sight) / cell; i++) {
+    const dx = gap(i, x)
+    for (let j = floor((z - sight) / cell); j <= (z + sight) / cell; j++)
+      if (hypot(dx, gap(j, z)) <= sight) yield [i, j]
+  }
+}
+
 // Birds on the ground: at most one flock in each square of this size.
 export const block = 38
 const habits = [
@@ -174,17 +186,25 @@ const habits = [
   { place: 'wood', list: [['tit', .1, 2, 4], ['magpie', .04, 1, 2], ['bullfinch', .13, 2, 5]] },
 ]
 const byPlace = Object.fromEntries(habits.map(({ place, list }) => [place, list]))
+function pick(list, roll, s) {
+  for (const row of list) {
+    const [kind, odds] = row
+    if (isAbout(kind, s) && (roll -= odds) < 0) return row
+  }
+}
 // `place(x, z)` names the kind of ground, or nothing where a bird could not stand.
 export function groundFlock(i, j, s, place) {
+  // One roll per square. Often no kind of ground would give a flock, so
+  // there is no need to look for trees, water and walls at up to five spots.
+  const roll = hash(i, j, 241)
+  if (!habits.some(({ list }) => pick(list, roll, s))) return
   for (let go = 0; go < 5; go++) {
     const x = (i + .1 + .8 * hash(i, j, 221 + go)) * block, z = (j + .1 + .8 * hash(i, j, 231 + go)) * block, where = place(x, z)
     if (!where) continue
-    let roll = hash(i, j, 241)
-    for (const [kind, odds, least, most] of byPlace[where]) {
-      if (!isAbout(kind, s)) continue
-      if ((roll -= odds) < 0) return { kind, x, z, where, id: `${i}.${j}`, seed: hash(i, j, 242), count: least + floor((most - least + 1) * hash(i, j, 243)) }
-    }
-    return
+    const chosen = pick(byPlace[where], roll, s)
+    if (!chosen) return
+    const [kind, , least, most] = chosen
+    return { kind, x, z, where, id: `${i}.${j}`, seed: hash(i, j, 242), count: least + floor((most - least + 1) * hash(i, j, 243)) }
   }
 }
 

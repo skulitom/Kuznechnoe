@@ -144,7 +144,7 @@ test('the streets are laid once and draw only finite points', () => {
     count = 0
     face(points) { put(points); this.count++ }
     finish() {
-      const mesh = { material: { userData: {} }, geometry: { setAttribute: (_, a) => { mesh.rooms = a.count } } }
+      const mesh = { material: { userData: {} }, geometry: { setAttribute: (name, a) => { mesh[name] = a } } }
       Object.defineProperty(mesh, 'name', { set: (name) => { quads.set(name, this.count); rooms.set(name, mesh) } })
       return mesh
     }
@@ -171,7 +171,15 @@ test('the streets are laid once and draw only finite points', () => {
   assert.ok([solid, asphalt, roads].every(({ vertices }) => vertices.length > 30 && vertices.every(Number.isFinite)))
   assert.ok(Object.values(plants).flat(4).every(Number.isFinite))
   // Every window has its own room behind it, so that it can be lit at night.
-  assert.equal(rooms.get('shkolnaya windows').rooms, quads.get('shkolnaya windows') * 4)
+  const { room, roomAspect } = rooms.get('shkolnaya windows')
+  assert.equal(room.count, quads.get('shkolnaya windows') * 4)
+  assert.equal(roomAspect.count, room.count)
+  for (let i = 0; i < room.count; i += 4) {
+    assert.ok(room.getY(i) > room.getY(i + 2), 'the bottom of the shadow is at the sill')
+    assert.ok(Number.isFinite(roomAspect.getX(i)))
+    assert.equal(roomAspect.getX(i), roomAspect.getX(i + 2))
+  }
+  assert.ok(roomAspect.array.some(a => a > 0))
   assert.ok(quads.get('shkolnaya windows') > 40 && quads.get('shkolnaya windows') < 140, quads.get('shkolnaya windows'))
   assert.ok(plants.trees.length > 300 && plants.trees.length < 2800, plants.trees.length)
   // Nothing of the garden grows in a house or on the gravel.

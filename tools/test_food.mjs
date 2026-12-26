@@ -372,17 +372,11 @@ test('hands move to the mouth and back in one go', () => {
 const foreArm = .3, spot = (node, x = 0, y = 0, z = 0) => node.localToWorld(new T.Vector3(x, y, z))
 function friend(pose, avatar = trailWalker(true)) {
   for (let i = 0; i < 3; i++) avatar.update({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, depth: 0, ...pose }, .1, 1, null, true)
-  avatar.root.updateWorldMatrix(true, true)
-  const fores = [], held = []
-  let head
-  avatar.root.traverse(o => {
-    if (o.position.y === -.299) fores.push(o)
-    if (o.userData.wrist && o.visible) held.push(o)
-    if (o.isGroup && o.position.y === .64) head = o
-  })
-  const [, right] = fores.sort((a, b) => a.parent.position.x - b.parent.position.x)
+  // localToWorld updates the joints we measure. Skip all the meals put away earlier.
+  const held = []
+  avatar.root.traverseVisible(o => { if (o.userData.wrist) held.push(o) })
   assert.equal(held.length, 1)
-  return { avatar, right, held: held[0], head }
+  return { right: avatar.limbs[1].fore, held: held[0], head: avatar.head }
 }
 
 test('two people on a short bench see each other eat', () => {
@@ -522,14 +516,13 @@ test('bottles and glasses that can be seen through show what is left', () => {
     wet[0].onBeforeRender()
     return { wet: wet[0], level: shader.uniforms.level.value }
   }
-  const clear = foodIds.filter(id => !isRest(id)).filter(id => {
-    let found
-    foodModel(id).group.traverse(o => { found ||= o.isMesh && o.onBeforeRender !== T.Object3D.prototype.onBeforeRender })
-    return found
-  })
-  assert.equal(clear.length, 26 + dishIds.filter(id => food(id).way === 'drink').length)
-  for (const id of clear) {
+  let clear = 0
+  for (const id of foodIds.filter(id => !isRest(id))) {
     const { portions } = food(id), model = foodModel(id)
+    let found
+    model.group.traverse(o => { found ||= o.isMesh && o.onBeforeRender !== T.Object3D.prototype.onBeforeRender })
+    if (!found) continue
+    clear++
     let before = Infinity
     for (let left = portions; left > 0; left--) {
       model.show(left, left < portions)
@@ -545,4 +538,5 @@ test('bottles and glasses that can be seen through show what is left', () => {
     const { level } = planes(model)
     assert.ok(Math.abs(level.x - 1) < 1e-6 && Math.abs(level.y) < 1e-6, `${id}: ${level.toArray()}`)
   }
+  assert.equal(clear, 26 + dishIds.filter(id => food(id).way === 'drink').length)
 })

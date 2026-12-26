@@ -57,7 +57,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
       ]
   // In the story nobody sets out from the map, and it cannot be searched.
   const chart = [
-    ...tale ? [] : [[touch ? tr('Коснуться', 'Tap') : tr('Щёлкнуть', 'Click'), tr('начать прогулку оттуда', 'start a walk there')]],
+    ...tale ? [] : [[touch ? tr('Коснуться', 'Tap') : tr('Щёлкнуть', 'Click'), tr('выбрать точку старта', 'pick a starting point')]],
     ...(touch
       ? [
           [tr('Карандаш', 'Pen'), tr('рисовать пальцем, двумя пальцами двигать карту; все на прогулке видят рисунок', 'draw with a finger, move the map with two; everybody on the walk sees it')],
@@ -141,12 +141,20 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
     tr('Карта общая, и на ней можно рисовать, каждый своим цветом. Отметьте, где встретиться, проведите дорогу, обведите хорошую скалу.', 'The map is shared, and everybody can draw on it in their own colour. Mark where to meet, draw the way there, circle a good rock.'),
     tr('В настройках можно изменить скорость взгляда, поле зрения, громкость и имя, которое видят друзья. Геймпад тоже работает.', 'Settings change how fast you look around, the field of view, the volume and the name friends see. A gamepad works too.'),
   ]
-  const part = (shape, title, body) => `<section><h3>${icon(shape, 18)}${title}</h3>${body}</section>`
-  const overview = (tale ? '' : part(Box, tr('Вид сверху', '3D view'), rows(view))) + (mapped ? part(MapIcon, tr('Карта', 'Map'), rows(chart)) : '') +
-    (items.length ? part(Hand, tr('Предметы', 'Items'), rows(items)) : '')
-  const walking = part(Footprints, tr('Прогулка', 'Walk'), rows(walk)) + (pad ? part(Gamepad2, tr('Геймпад', 'Gamepad'), rows(padded)) : '')
-  return `<h2>${tr('Управление', 'Controls')}</h2>
-    <div class="sheet">${(mode === 'walk' ? [walking, overview] : [overview, walking]).map((half) => `<div>${half}</div>`).join('')}</div>
-    <details><summary>${icon(Sparkles, 18)}${tr('Чем заняться', 'Things to try')}${icon(ChevronDown, 16)}</summary>
-      <ul>${ideas.map((i) => `<li>${i}</li>`).join('')}</ul></details>`
+  // Keep the current view first. Other controls and ideas are there when asked for.
+  const sections = [
+    ['walk', Footprints, tr('Прогулка', 'Walk'), walk],
+    ['map', MapIcon, tr('Карта', 'Map'), mapped ? chart : []],
+    ['aerial', Box, tr('Вид сверху', '3D view'), tale ? [] : view],
+    ['items', Hand, tr('Предметы', 'Items'), items],
+    ['pad', Gamepad2, tr('Геймпад', 'Gamepad'), padded],
+  ]
+  const current = mode === 'photo' ? 'aerial' : mode
+  const part = (shape, title, body, open = false) =>
+    `<details${open ? ' open' : ''}><summary>${icon(shape, 18)}${title}${icon(ChevronDown, 16)}</summary>${body}</details>`
+  const sheet = sections.filter(([, , , list]) => list.length)
+    .sort(([a], [b]) => (b === current) - (a === current))
+    .map(([id, shape, title, list]) => part(shape, title, rows(list), id === current))
+  sheet.push(part(Sparkles, tr('Чем заняться', 'Things to try'), '<ul>' + ideas.map(i => `<li>${i}</li>`).join('') + '</ul>'))
+  return `<h2>${tr('Управление', 'Controls')}</h2><div class="sheet">${sheet.join('')}</div>`
 }
