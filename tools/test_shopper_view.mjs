@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import * as T from 'three'
+import { shopperView } from '../src/shopperView.js'
 import { shopperModel } from '../src/shopperModel.js'
 
 const shoppers = ['vera', 'tamara', 'pavel']
@@ -19,4 +21,78 @@ test('all the clothes, features and shopping of each neighbour share one bounded
     }
   }
   assert.ok(heights[0] < heights[1] && heights[1] < heights[2])
+})
+
+const dry = { x: 1200, y: 27, z: 90, yaw: 0, speed: 0, time: 2, loaded: false, winter: false }
+const point = (root, name) => root.getObjectByName(name).getWorldPosition(new T.Vector3())
+const pose = (view, state, frames = 1) => {
+  for (let n = 0; n < frames; n++) view.update({ ...dry, ...state }, 1 / 60)
+  view.root.updateMatrixWorld(true)
+}
+
+test('the feet stand on the pavement, wave and feeding reach track the right hand, bags stay on the left', () => {
+  for (const id of shoppers) {
+    const view = shopperView(id), { root, hand } = view
+    root.visible = false
+    pose(view, dry)
+    assert.equal(root.visible, false, 'visibility belongs to the street')
+    root.visible = true
+    const mesh = root.getObjectByProperty('isSkinnedMesh', true)
+    assert.equal(mesh.skeleton.bones.length, mesh.skeleton.boneInverses.length)
+    for (const yaw of [0, 1, Math.PI]) {
+      pose(view, { yaw }, 60)
+      mesh.computeBoundingBox()
+      assert.ok(Math.abs(mesh.boundingBox.min.y) < .005)
+      assert.ok(mesh.boundingBox.max.y * root.scale.y > 1.6)
+      pose(view, { wave: 1, yaw })
+      assert.ok(point(root, 'handR').y > point(root, 'coat').y + .6)
+      assert.ok(point(root, 'parcel').distanceTo(point(root, 'handL')) < .001)
+      pose(view, { feed: 1, yaw }, 30)
+      const toss = hand.getWorldPosition(new T.Vector3()).sub(root.position).applyAxisAngle(new T.Vector3(0, 1, 0), -yaw)
+      assert.ok(toss.y > .42 && toss.y < .61 && toss.z < -.58 && toss.x > .15)
+      if (id === 'vera') assert.ok(toss.distanceTo(new T.Vector3(.19, .51, -.65)) < .035)
+      mesh.computeBoundingBox()
+      assert.ok(Math.abs(mesh.boundingBox.min.y) < .005)
+    }
+  }
+})
+
+test('winter layers, return shopping, conversation and reduced motion', () => {
+  for (const id of shoppers) {
+    for (const still of [false, true]) {
+      const view = shopperView(id, still), { root } = view
+      pose(view, dry)
+      const hidden = id === 'pavel' ? ['scarf'] : id === 'tamara' ? ['goods', 'scarf', 'hat'] : ['goods', 'scarf']
+      for (const key of hidden) assert.equal(root.getObjectByName(key).scale.y, 0)
+      const open = { loaded: true, winter: true, talk: 1, wave: .14, look: -.25, pitch: .1 }
+      pose(view, open, 30)
+      for (const key of hidden) assert.equal(root.getObjectByName(key).scale.y, 1)
+      const mouth = root.getObjectByName('mouth'), lips = mouth.scale.y, wave = point(root, 'handR')
+      pose(view, { ...open, time: 3 })
+      assert.equal(lips === mouth.scale.y, still)
+      assert.equal(wave.distanceTo(point(root, 'handR')) < .0001, still)
+      root.traverse(node => assert.ok(node.matrixWorld.elements.every(Number.isFinite), node.name))
+    }
+  }
+})
+
+test('soles plant during a stride, shoulders stay connected and pupils follow the turn', () => {
+  const view = shopperView('tamara'), { root } = view
+  const previous = new T.Vector3()
+  let planted = 0, lifted = 0
+  for (let i = 0; i < 180; i++) {
+    pose(view, { time: i / 60, speed: 1.27, z: dry.z - 1.27 * i / 60, loaded: true })
+    const toe = point(root, 'bootR')
+    if (toe.distanceTo(previous) < .002) planted++
+    if (toe.y > dry.y + .18) lifted++
+    previous.copy(toe)
+    const lower = point(root, 'foreR')
+    assert.ok(Math.abs(lower.distanceTo(point(root, 'handR')) - .321 * root.scale.y) < 1e-5)
+    assert.ok(Math.abs(lower.distanceTo(point(root, 'armR')) - .299 * root.scale.y) < 1e-5)
+    assert.ok(point(root, 'handL').x < dry.x - .25)
+  }
+  assert.ok(planted > 20 && lifted > 5, [planted, lifted])
+  pose(view, { look: .55, pitch: .26 }, 50)
+  const forward = new T.Vector3(0, 0, -1).transformDirection(root.getObjectByName('head').matrixWorld)
+  assert.ok(forward.y < -.2 && forward.x < -.39)
 })
