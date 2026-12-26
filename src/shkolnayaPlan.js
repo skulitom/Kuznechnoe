@@ -6,7 +6,7 @@
 // is older than them, and the map. No. 1 had burnt down by 2025. It stands here as the older view
 // shows it, with the log walls and the brick stove that its ruins still have. The heights of all the
 // houses, the colours of walls that no view shows and the places of the poles are estimates.
-import { site } from './allotmentPlan.js'
+import { site, solidFences, squareRing } from './allotmentPlan.js'
 import { streetLine } from './streetLine.js'
 import { bySquares, covers, patch, strips } from './patches.js'
 
@@ -236,14 +236,9 @@ const openings = open.map(points => patch([0, points]))
 export const onShkolnayaPlots = (x, z) => here(x, z) && openings.some(p => covers(p, x, z))
 
 // What a visitor cannot walk through. Outlines of the houses and fences with their heights.
-const square = (x, z, r) => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]
-const strip = ([a, b], [c, d], r = .07) => {
-  const l = hypot(c - a, d - b), u = -(d - b) / l * r, v = (c - a) / l * r
-  return [[a + u, b + v], [c + u, d + v], [c - u, d - v], [a - u, b - v]]
-}
 export function shkolnayaObstacles() {
   return [
-    ...[...houses, ...shell.parts].map(h => h.ring), square(notice.x, notice.z, .08), ...gateposts.map(([x, z]) => square(x, z, .27)), site(shelter.x, shelter.z, shelter.w, shelter.d, shelter.a).ring,
-    ...fences.flatMap(({ points, high, worn }) => worn ? [] : points.slice(1).map((p, i) => ({ ring: strip(points[i], p), height: high }))),
+    ...[...houses, ...shell.parts].map(h => h.ring), squareRing(notice.x, notice.z, .08), ...gateposts.map(([x, z]) => squareRing(x, z, .27)), site(shelter.x, shelter.z, shelter.w, shelter.d, shelter.a).ring,
+    ...solidFences(fences),
   ]
 }

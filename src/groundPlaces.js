@@ -54,13 +54,31 @@ export function withPlaces(glsl, keep) {
   return text + glsl.slice(at)
 }
 
-// Share the tiles out among at most `most` programs, keeping the longest one short. A
+// About how much work a place is for the graphics driver: the length of its text, and that of every
+// function it calls each time it does, because the driver puts a copy in for each call.
+export function placeWork(glsl, places) {
+  const functions = new Map(), bare = glsl.replace(/\/\/[^\n]*/g, '')
+  for (const { 1: name, index, 0: head } of bare.matchAll(/\b(?:float|vec[234])\s+(\w+)\s*\([^(){};]*\)\s*\{/g)) {
+    const from = index + head.length - 1, text = bare.slice(from, closing(bare, from) + 1)
+    functions.set(name, (functions.get(name) ?? '') + text)
+  }
+  const known = new Map()
+  const call = name => {
+    if (!known.has(name)) known.set(name, work(functions.get(name)))
+    return known.get(name)
+  }
+  const work = text => [...text.matchAll(/\b(\w+)\s*\(/g)].reduce((sum, [, name]) => sum + (functions.has(name) ? call(name) : 0), text.replace(/\s+/g, '').length)
+  return places.map(({ from, to }) => work(glsl.slice(from, to).replace(/\/\/[^\n]*/g, '')))
+}
+
+// Share the tiles out among at most `most` programs, keeping the largest one small. A
 // place that crosses tiles may be in several. Returns each program's places and each
-// tile's program.
-export function sharePlaces(places, tiles, most = 4) {
+// tile's program. The driver's time grows faster than the length, so the largest one counts
+// most, and the sum of them all a little.
+export function sharePlaces(places, tiles, most = 4, work = places.map(({ from, to }) => to - from)) {
   // Rounding in the shader can put the rim of a tile just across its edge.
   const rim = .5
-  const length = (keep) => [...keep].reduce((sum, i) => sum + places[i].to - places[i].from, 0)
+  const length = (keep) => [...keep].reduce((sum, i) => sum + work[i], 0)
   const groups = new Map()
   tiles.forEach(([west, east, north, south], tile) => {
     const keep = places.flatMap(({ box }, i) => (box[0] < east + rim && box[1] > west - rim && box[2] < south + rim && box[3] > north - rim ? [i] : []))
@@ -68,19 +86,29 @@ export function sharePlaces(places, tiles, most = 4) {
     if (!groups.has(key)) groups.set(key, { keep: new Set(keep), tiles: [] })
     groups.get(key).tiles.push(tile)
   })
-  const list = [...groups.values()]
-  // Join the two groups that make the shortest program until few enough are left.
-  while (list.length > most) {
+  // The smallest first, each to the program where it does the least harm. Then move single ones for as long as that helps.
+  const list = [...groups.values()].sort((a, b) => length(a.keep) - length(b.keep))
+  const all = Array.from({ length: Math.min(most, list.length) }, () => []), join = some => new Set(some.flatMap(({ keep }) => [...keep]))
+  const sizes = all.map(() => 0)
+  function better(group, from) {
+    const others = sizes.slice()
+    if (from !== undefined) others[from] = length(join(all[from].filter(one => one !== group)))
     let best
-    for (let a = 0; a < list.length; a++)
-      for (let b = a + 1; b < list.length; b++) {
-        const keep = new Set([...list[a].keep, ...list[b].keep]), size = length(keep)
-        if (!best || size < best.size) best = { a, b, keep, size }
-      }
-    list[best.a] = { keep: best.keep, tiles: [...list[best.a].tiles, ...list[best.b].tiles] }
-    list.splice(best.b, 1)
+    all.forEach((some, i) => {
+      const next = others.slice()
+      next[i] = i === from ? sizes[from] : length(join([...some, group]))
+      const value = Math.max(...next) + next.reduce((sum, one) => sum + one) / 20
+      if (!best || value < best.value - 1e-6 || i === from && value < best.value + 1e-6) best = { i, value, next }
+    })
+    if (best.i === from) return false
+    if (from !== undefined) all[from].splice(all[from].indexOf(group), 1)
+    all[best.i].push(group)
+    sizes.splice(0, sizes.length, ...best.next)
+    return true
   }
-  const uses = new Array(tiles.length)
-  list.forEach((group, i) => { for (const tile of group.tiles) uses[tile] = i })
-  return { programs: list.map(({ keep }) => keep), uses }
+  for (const group of list) better(group)
+  for (let go = 0; go < 20; go++) if (!list.filter(group => better(group, all.findIndex(some => some.includes(group)))).length) break
+  const uses = new Array(tiles.length), used = all.filter(some => some.length)
+  used.forEach((some, i) => { for (const { tiles } of some) for (const tile of tiles) uses[tile] = i })
+  return { programs: used.map(join), uses }
 }

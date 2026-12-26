@@ -196,7 +196,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
       // Drawn from the hand, a little to the right of the eyes. Your own leaves it a moment later.
       held: remote ? 0 : leavesAt('arm', s.flung), aside: [.17 * Math.cos(p.yaw), -.16, -.17 * Math.sin(p.yaw)],
     })
-    if (!remote) sound('throw')
+    if (s.mode === 'walk') sound('throw', remote ? p : undefined)
     return true
   }
   // Part of the run goes into the throw, as with everything else.
@@ -267,7 +267,11 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
         }
         if (bursts.length >= 10) bursts.shift()
         bursts.push(burst)
-        if (s.mode === 'walk') sound('hit', Math.hypot(x - s.x, z - s.z))
+        if (s.mode === 'walk') {
+          // Snowmen crumble like the ground. Walls and indoor surfaces give a sharper slap.
+          const hard = blocked && (blocked.ny <= .5 || player.room?.(x, y, z))
+          sound(hit ? 'coat' : hard ? 'wall' : 'powder', hit?.slot === 'local' ? undefined : burst)
+        }
         return true
       }
     }

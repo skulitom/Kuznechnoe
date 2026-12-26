@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { plantedModel, rocketModel } from '../src/rocketModel.js'
 import { rareIds } from '../src/rarePlan.js'
+import { fireworkView } from '../src/fireworkView.js'
+import { rocketPath } from '../src/fireworks.js'
 
 test('all six papers fit the same stick, with a separate burn for each planted rocket', () => {
   const hand = rocketModel(), papers = new Set([hand.material])
@@ -31,4 +33,49 @@ test('all six papers fit the same stick, with a separate burn for each planted r
   }
   a.burn(0)
   assert.deepEqual(geometry.drawRange, b.model.geometry.drawRange)
+})
+
+test('the rocket lifts from the burning fuse, joins the shared path and can be planted again', t => {
+  const paint = new Proxy({}, { get: (_, k) => k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {} })
+  const old = globalThis.document
+  globalThis.document = { createElement: () => ({ getContext: () => paint }) }
+  t.after(() => { globalThis.document = old })
+  for (const reduced of [false, true]) {
+    const scene = new T.Scene(), draw = fireworkView(scene, reduced)
+    const at = { x: 123, y: 9, z: 48, rare: 2 }
+    const shot = { ...at, fuse: true, yaw: 1, angle: 1.48, seed: 135, age: -.001 }
+    draw([shot], [], [{ planted: [at] }])
+    const [rocket] = scene.children
+    assert.equal(scene.children.filter(o => o.isMesh).length, 1, 'no duplicate from a friend')
+    const standing = rocket.position.clone(), start = rocket.geometry.drawRange.start
+    assert.ok(start > 0)
+    let previous = standing.y
+    for (const age of [0, .01, .03, .06, .12, .24, .32]) {
+      shot.age = age
+      draw([shot])
+      const cloud = scene.getObjectByName('Fireworks').geometry
+      assert.ok(cloud.drawRange.count > 0 && cloud.drawRange.count <= 128)
+      if (age === 0) {
+        assert.ok(standing.distanceTo(rocket.position) < 1e-6)
+        assert.ok(rocket.geometry.drawRange.start > start)
+      } else if (age === .32) {
+        const p = rocketPath(shot, age, new T.Vector3())
+        assert.ok(!rocket.visible)
+        const tip = new T.Vector3(), dot = new T.Vector3()
+        for (let i = 0; i < cloud.drawRange.count; i++) {
+          dot.fromBufferAttribute(cloud.attributes.position, i)
+          if (dot.y > tip.y) tip.copy(dot)
+        }
+        assert.ok(tip.distanceTo(p) < .0001)
+      } else {
+        assert.ok(rocket.visible && rocket.position.y > previous)
+        previous = rocket.position.y
+      }
+    }
+    draw([], [at])
+    assert.ok(rocket.visible && rocket.position.equals(standing))
+    assert.equal(rocket.geometry.drawRange.start, 0)
+    assert.equal(rocket.quaternion.angleTo(new T.Quaternion()), 0)
+    assert.ok(!scene.getObjectByName('Fireworks').visible)
+  }
 })

@@ -26,6 +26,17 @@ export function site(x, z, w, d, a) {
   const rect = { x, z, w, d, a, point, ring, contains, outside }
   return { ...rect, overlaps: (other, pad = 0) => !outside(other, pad) && !other.outside(rect, pad) }
 }
+
+// Footprints for the walker. Fences and wickets have the same thickness.
+export const squareRing = (x, z, r) => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]
+export function fenceSegment([a, b], [c, d], height) {
+  const halfWidth = .07, length = Math.hypot(c - a, d - b)
+  const u = -(d - b) / length * halfWidth, v = (c - a) / length * halfWidth
+  return { ring: [[a + u, b + v], [c + u, d + v], [c - u, d - v], [a - u, b - v]], height }
+}
+export const fenceSegments = ({ points, high }) => points.slice(1).map((p, i) => fenceSegment(points[i], p, high))
+export const solidFences = fences => fences.flatMap(fence => fence.worn ? [] : fenceSegments(fence))
+
 export const gardens = roofs.map(([x, z, w, d, a], i) => ({
   ...site(x, z, w, d, a),
   tunnel: w / d > 1.76 && d < 3.18,

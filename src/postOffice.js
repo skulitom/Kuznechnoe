@@ -11,6 +11,12 @@ const upstairs = [[-9.69, 1.96], [-7.11, 1.96], [-4.03, 1.12], [-2.24, 1.08],
 const downstairs = [[-9.69, 1.96, 0.84], [-7.11, 1.96, 1], [-4.03, 1.12, 1],
   [-2.24, 1.08, 1], [4.56, 1.62, 0.23], [6.98, 2.06, 0.24], [9.47, 1.87, 0]]
 const width = 1536, height = 768
+// The front print starts two pixels in, at the surveyed left corner.
+// Use the same conversion for the drawn shutters and their metalwork.
+const pixels = (width - 4) / Math.hypot(21.3, 8.3)
+const across = u => 2 + (u + 11.588) * pixels
+const above = row => 7.3 - (row - 2) * (7.3 - .58) / 508
+const bayHeight = 156
 const fascia = [4, 517, 878, 645], lettering = [4, 655, 878, 764]
 const plaque = [896, 518, 1196, 730], hours = [1210, 518, 1374, 735], number = [1390, 518, 1530, 613]
 
@@ -40,7 +46,7 @@ export function postFront(surface) {
     shade(0, 0, width, 37)
     shade(0, 245, width, 14)
     function bay(u, span, y, shutter = 0) {
-      const w = span * 67, x = (u + 11.55) * 67 - w / 2, h = 156
+      const w = span * pixels, x = across(u) - w / 2, h = bayHeight
       const frame = u === -4.03 || y > 245 ? '#eeeae0' : '#b4afa2'
       rect(x - 4, y - 5, w + 8, h + 9, '#615c55')
       rect(x, y, w, h, frame)
@@ -59,7 +65,11 @@ export function postFront(surface) {
         for (let k = 0; k < h; k += 7) rect(x, y + k, w, 2, '#aea99b')
       if (shutter) {
         rect(x, y, w, h * shutter, '#dddeda')
-        for (let k = 4; k < h * shutter; k += 4) rect(x, y + k, w, 1, '#b8b8b6')
+        for (let k = 4; k < h * shutter; k += 4) {
+          rect(x, y + k, w, 1, '#aaa9a4')
+          rect(x, y + k + 1, w, 1, '#efefea')
+        }
+        for (const left of [x, x + w - 6]) rect(left, y, 6, h * shutter, '#3d3e3536')
         rect(x, y + h * shutter - 4, w, 4, '#898b86')
       }
       shade(x, y, w, 20)
@@ -67,6 +77,7 @@ export function postFront(surface) {
     }
     for (const [u, w] of upstairs) bay(u, w, 35)
     for (const [u, w, shutter] of downstairs) bay(u, w, 295, shutter)
+    shade(across(-1.83), 268, 3.66 * pixels, 151)
     for (let i = 0; i < 35000; i++) rect(rand() * width, rand() * 510, 1 + rand() * 3, 1.5, '#2e2b2214')
 
     function sign([x, y, r, b], bg, ink, text, size) {
@@ -122,10 +133,23 @@ export function postOffice({ data, frame, H, scene, rod, solid, tops, walls, pla
     T.ShapeUtils.triangulateShape(outline.map(p => new T.Vector2(...p)), []).flat())
   box(-0.13, 7.43, 0.09, 23.07, 0.19, 0.33, 0x777770)
   box(-0.13, 4.11, 0.027, 22.87, 0.07, 0.093, stone)
-  for (const [bays, h] of [[upstairs, 4.78], [downstairs, 1.35]]) {
-    for (const [u, span] of bays) {
-      box(u, h, 0.073, span + 0.21, 0.077, 0.197, 0xbcb9ac)
-      if (bays === downstairs) box(u, 3.49, 0.072, span + 0.13, 0.15, 0.18, 0xd1cfc8)
+  for (const [bays, row] of [[upstairs, 35], [downstairs, 295]]) {
+    const low = above(row + bayHeight), high = above(row)
+    for (const [u, span, shutter] of bays) {
+      box(u, low - .034, .073, span + .21, .077, .197, 0xbcb9ac)
+      box(u, low - .075, .154, span + .21, .027, .032, 0x878578)
+      if (bays !== downstairs) continue
+      box(u, high + .072, .072, span + .13, .15, .18, 0xd1cfc8)
+      for (const s of [-1, 1]) {
+        const jamb = u + s * (span / 2 - .015)
+        box(jamb, (high + low) / 2, .046, .055, high - low, .084, 0xb9b9b3)
+        box(jamb, high + .072, .165, .041, .152, .018, 0x93948c)
+      }
+      if (shutter) {
+        const bar = above(row + shutter * bayHeight) + .026
+        box(u, bar, .043, span - .064, .052, .067, 0x868982)
+        box(u, bar + .014, .077, span - .076, .014, .012, 0xcacac2)
+      }
     }
   }
   // Recessed entrance, canopy, mail box and shopfront.
@@ -137,8 +161,21 @@ export function postOffice({ data, frame, H, scene, rod, solid, tops, walls, pla
     box(x, 2.13, 0.25, 0.54, 0.045, 0.034, steel)
     box(x, 0.58, 0.215, 0.54, 0.39, 0.057, 0x5a4037)
   }
-  box(0.78, 1.4, 0.63, 1.03, 2.27, 0.08, 0x95483a, 1.14)
-  rod(local(0.88, 1.19, 1), local(0.88, 1.53, 1), 0.029, stone)
+  // The outer leaf stands open. Mount the pull and the folded edges in
+  // its own frame so the grip follows the angle of the door.
+  const swing = 1.14
+  const leaf = (u, d) => [.78 + u * Math.cos(swing) - d * Math.sin(swing), .63 + u * Math.sin(swing) + d * Math.cos(swing)]
+  box(.78, 1.4, .63, 1.03, 2.27, .08, 0x95483a, swing)
+  for (const u of [-.486, .486]) {
+    const [x, w] = leaf(u, .039)
+    box(x, 1.4, w, .055, 2.27, .024, 0x783b31, swing)
+  }
+  const pull = (y, d) => {
+    const [x, w] = leaf(.391, d)
+    return local(x, y, w)
+  }
+  for (const h of [1.19, 1.53]) rod(pull(h, .04), pull(h, .113), .023, steel)
+  rod(pull(1.19, .113), pull(1.53, .113), .026, stone)
   for (const u of [-1.61, 1.55]) box(u, 1.58, 0.53, 0.24, 2.82, 1.09, stone)
   box(0, 2.93, 0.91, 3.73, 0.25, 1.88, 0xb9b496)
   box(0, 3.27, 1.77, 3.73, 0.49, 0.17, steel)
@@ -147,8 +184,17 @@ export function postOffice({ data, frame, H, scene, rod, solid, tops, walls, pla
   sign(0, 3.78, 1.88, 4, 0.47, lettering)
   sign(-1.14, 1.88, 0.058, 0.43, 0.59, hours)
   sign(-2.87, 3.79, 0.08, 0.48, 0.326, number)
-  box(-1.61, 1.31, 1.17, 0.45, 0.56, 0.23, 0x1d4083)
-  box(-1.61, 1.49, 1.29, 0.36, 0.035, 0.037, 0x21232b)
+  // Blue letter box on the left pier. The folded hood sheds water
+  // over the slot, with a separate locked collection panel underneath.
+  box(-1.61, 1.31, 1.17, .45, .56, .23, 0x1d4083)
+  box(-1.61, 1.49, 1.288, .36, .039, .01, 0x151f2b)
+  const lip = (s, y, w) => local(-1.61 + s * .202, y, w)
+  solid.face([lip(-1, 1.526, 1.33), lip(1, 1.526, 1.33), lip(1, 1.556, 1.284), lip(-1, 1.556, 1.284)], 0x3760a6)
+  box(-1.61, 1.523, 1.327, .404, .013, .01, 0x152e66)
+  box(-1.61, 1.248, 1.29, .398, .364, .014, 0x102d56)
+  box(-1.61, 1.248, 1.299, .38, .346, .012, 0x214b91)
+  rod(local(-1.61, 1.367, 1.303), local(-1.61, 1.367, 1.321), .017, stone)
+  box(-1.61, 1.367, 1.322, .004, .019, .004, 0x322d28)
   sign(-1.61, 2.42, 1.1, 0.53, 0.38, plaque)
   box(2.69, 1.6, 0.087, 1.56, 2.47, 0.18, 0x186943)
   for (let j = 0; j < 15; j++) box(2.69, 0.49 + 0.147 * j, 0.19, 1.48, 0.13, 0.047, 0x26945e)

@@ -78,7 +78,7 @@ export function tvProjection(camera, w, h, { pixels, width, height } = sets.stud
 
 // Fit the whole image inside the curved glass, retaining the source aspect.
 // The unlit glass remains visible at the edges of a letterboxed picture.
-export function picture(video, { wide, tall, corner, glass } = sets.study) {
+export function picture(video, { wide, tall, corner, glass } = sets.study, map = new T.VideoTexture(video)) {
   const aspect = video.videoWidth / video.videoHeight
   const w = Math.min(wide, tall * aspect)
   const h = Math.min(tall, wide / aspect)
@@ -93,12 +93,26 @@ export function picture(video, { wide, tall, corner, glass } = sets.study) {
   const { position, uv } = geometry.attributes
   for (let i = 0; i < position.count; i++)
     uv.setXY(i, position.getX(i) / w + 0.5, position.getY(i) / h + 0.5)
-  const map = new T.VideoTexture(video)
   map.colorSpace = T.SRGBColorSpace
   const mesh = new T.Mesh(geometry, new T.MeshBasicMaterial({ map, toneMapped: false, fog: false }))
   mesh.applyMatrix4(glass)
   mesh.translateZ(0.002)
   return mesh
+}
+
+// Snow on the glass, for a tape that will not play.
+const flakes = [96, 72], snowing = 1700
+function snowPicture(set) {
+  const [w, h] = flakes, pixels = new Uint8Array(4 * w * h)
+  return picture({ videoWidth: 4, videoHeight: 3 }, set, new T.DataTexture(pixels, w, h))
+}
+function snowfall({ material: { map } }) {
+  const { data } = map.image
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = data[i + 1] = data[i + 2] = 20 + 170 * Math.random() ** 2
+    data[i + 3] = 255
+  }
+  map.needsUpdate = true
 }
 
 // Load the official API only when the embedded channel is actually in view.
@@ -160,12 +174,21 @@ export function televisions(scene, camera) {
 
 function television(scene, camera, set) {
   let started = null, view, frame, player, channel, video, tube, fileURL, presented
-  let nextCheck = 0, lastVolume
+  let nextCheck = 0, lastVolume, snow = null, snowUntil = 0
   let source = window.bundledAssets?.['local/tape.mp4'] || (window.localViews?.length && './local/tape.mp4')
   const online = !window.bundledAssets && /^https?:$/.test(location.protocol)
   const elapsed = () => started === null ? null : Math.max(0, performance.now() - started)
 
+  function clear() {
+    if (!snow) return
+    snow.removeFromParent()
+    snow.material.map.dispose()
+    snow.material.dispose()
+    snow.geometry.dispose()
+    snow = null
+  }
   function unload() {
+    clear()
     channel?.destroy()
     view?.remove()
     player = channel = view = frame = null
@@ -261,7 +284,11 @@ function television(scene, camera, set) {
       if (video !== tape) return
       source = null
       unload()
-      failed()
+      snow = snowPicture(set)
+      snowfall(snow)
+      snowUntil = performance.now() + snowing
+      scene.add(snow)
+      failed(set.at)
     }
     tape.onerror = fail
     if (typeof source !== 'string') fileURL = URL.createObjectURL(source)
@@ -274,8 +301,12 @@ function television(scene, camera, set) {
   function update(s, muted, failed) {
     if (started === null) return
     if (!inRoom(s, set.room) || document.hidden) {
-      if (video || frame) unload()
+      if (video || frame || snow) unload()
       return
+    }
+    if (snow) {
+      if (performance.now() < snowUntil) return snowfall(snow)
+      clear()
     }
     if (!frame && !video && source) playTape(failed)
     const distance = Math.hypot(s.x - set.at.x, s.z - set.at.z)
@@ -290,7 +321,7 @@ function television(scene, camera, set) {
 
   function project(s, visitors) {
     if (tube) presented = tube.material.map.version
-    if (started === null || source || !online || !inRoom(s, set.room) || document.hidden) return
+    if (started === null || source || snow || !online || !inRoom(s, set.room) || document.hidden) return
     const projection = sight(s, set) && tvProjection(camera, innerWidth, innerHeight, set)
     const clear = projection && !(visitors.length && blockedByVisitor(camera, visitors, set))
     if (!frame) {
@@ -309,7 +340,7 @@ function television(scene, camera, set) {
     get on() { return started !== null },
     get needsTape() { return !source && !online },
     get needsFrame() {
-      return !!tube && (!video.requestVideoFrameCallback || tube.material.map.version !== presented)
+      return !!snow || !!tube && (!video.requestVideoFrameCallback || tube.material.map.version !== presented)
     },
   }
 }

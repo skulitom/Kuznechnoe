@@ -19,6 +19,17 @@ export function waterTake(kind, take) {
   const [first, spacing] = waterRows[kind]
   return { offset: first + take * spacing, duration: spacing - .055 }
 }
+// Sled loops have 60 ms of matching audio on either side of the seam.
+export const winterRows = {
+  scoop: [0, .84, 3], throw: [2.52, .48, 3], powder: [3.96, .72, 3],
+  coat: [6.12, .72, 3], wall: [8.28, .84, 3], boot: [10.8, .48, 8],
+  sledSnow: [14.64, 4.8, 1], sledIce: [19.44, 4.8, 1], sledHard: [24.24, 4.8, 1],
+}
+export function winterTake(kind, take) {
+  const [first, spacing] = winterRows[kind]
+  if (kind.startsWith('sled')) return { offset: first + .06, duration: spacing - .12, loop: true }
+  return { offset: first + take * spacing, duration: spacing - .055 }
+}
 const produce = new Set(['semerenko', 'aport', 'cucumber', 'carrot', 'onion', 'ogurtsy'])
 const slots = {
   steps: [contacts * stepRows.length, stride, contactLength],
@@ -26,6 +37,7 @@ const slots = {
   meal: [mouthfuls * mealRows.length, mealStride, mealLength],
   doors: [doorTakes * doorRows.length, doorStride, doorLength],
   water: [1, 0, 21.305],
+  winter: [1, 0, 28.98],
   fireworks: [1, 0, 34.36],
   cats: [1, 0, 77.885],
 }
@@ -69,7 +81,7 @@ export function walkFoley(read, random = Math.random) {
   return {
     // A late download must never delay a footfall or replay an old strike.
     prepare({ season, weather }) {
-      if (season !== 3) ask('steps')
+      ask(season === 3 ? 'winter' : 'steps')
       if (season === 2) ask('underfoot')
       if (weather === 'thunderstorm') {
         ask('thunder')
@@ -81,6 +93,12 @@ export function walkFoley(read, random = Math.random) {
     door(kind, move = '') {
       const key = kind + move
       return pick('doors', key, doorRows.indexOf(key), doorTakes)
+    },
+    winter(kind) {
+      const buffer = buffers.get('winter')
+      if (!buffer || !Object.hasOwn(winterRows, kind)) return
+      const count = winterRows[kind][2]
+      return { buffer, ...winterTake(kind, count === 1 ? 0 : next(kind, count)) }
     },
     water(kind) {
       if (!waterRows[kind]) return

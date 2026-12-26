@@ -23,9 +23,9 @@ function holds(least, most = 1, kind = quarried) {
   return list
 }
 function page(at = {}, friends = [], ropes = []) {
-  const s = { mode: 'walk', x: 0, z: 30, jump: 0, crouch: 0, arms: 1, ...at }, news = { sounds: [], said: [], calls: [], hurt: [] }
+  const s = { mode: 'walk', x: 0, z: 30, jump: 0, crouch: 0, arms: 1, ...at }, news = { sounds: [], ouch: [], calls: [], hurt: [] }
   const rock = looseRock({ s, player: { floor, surface: () => s.y ?? 0 }, ground, faces, ropes: () => ropes, friends: () => friends, sound: (kind, at, loud) => news.sounds.push([kind, loud]),
-    say: text => news.said.push(text), hint: (id, text) => news.said.push(text), startle: p => news.hurt.push(p.slot), call: slot => news.calls.push(slot) })
+    hurt: () => news.ouch.push(1), startle: p => news.hurt.push(p.slot), call: slot => news.calls.push(slot) })
   const run = seconds => { for (let t = 0; t < seconds; t += 1 / 60) rock.step(1 / 60) }
   return { s, rock, run, ...news }
 }
@@ -134,12 +134,12 @@ test('whoever stands right below is hit, a helmet makes it a click, and nobody i
   const under = { x: big.x, z: big.z, y: 0 }
   const bare = drop(under)
   bare.run(3)
-  assert.ok(bare.said.some(text => /Ай!/.test(text)), bare.said)
+  assert.ok(bare.ouch.length)
   assert.ok(bare.sounds.some(([kind]) => kind === 'stone'))
   const safe = drop({ ...under, helmet: 2 })
   safe.run(3)
   assert.ok(safe.sounds.some(([kind]) => kind === 'helm'))
-  assert.ok(!safe.said.some(text => /Ай!/.test(text)))
+  assert.equal(safe.ouch.length, 0)
   // It takes the strength of somebody who climbs there.
   const [weak, strong] = [undefined, 1].map(helmet => {
     const p = drop({ ...under, ...climbing, helmet })
@@ -150,7 +150,7 @@ test('whoever stands right below is hit, a helmet makes it a click, and nobody i
   // Two metres to the side is far enough, and a friend is startled on every page.
   const aside = drop({ ...under, x: under.x + 2 })
   aside.run(3)
-  assert.deepEqual(aside.said, [])
+  assert.equal(aside.ouch.length, 0)
   const watching = page({ x: 9, z: 9 }, [{ slot: 1, ...under }])
   watching.rock.crumble(hold, quarried, 0, 1, 3)
   watching.run(3)

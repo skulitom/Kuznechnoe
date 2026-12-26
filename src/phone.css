@@ -529,6 +529,24 @@ dialog.phone::backdrop {
 .entry.earned {
   background: #ffffff15;
 }
+/* Not read about yet. */
+.entry.fresh {
+  box-shadow: inset 0 0 0 1.5px var(--highlight);
+}
+.apps .fresh i {
+  position: relative;
+}
+.apps .fresh i::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid #102a37;
+  border-radius: 50%;
+  background: var(--sun);
+}
 .earned i {
   color: #283136;
   background: var(--highlight);
@@ -1055,6 +1073,32 @@ div.slot {
   }
   .gesture {
     height: 19px;
+  }
+}
+/* On short screens, fit all six apps above the home indicator. */
+@media (max-height: 365px) {
+  .screen[data-page='home'] {
+    display: grid;
+    grid-template-columns: 54fr 46fr;
+    grid-template-rows: auto 1fr;
+    column-gap: 7px;
+  }
+  .screen[data-page='home'] > :not(.cheatApp) {
+    grid-column: 1 / -1;
+  }
+  .cheatApp {
+    margin-left: 0;
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .topsApp {
+    margin-inline: 12px 0;
+  }
+  .topsApp span {
+    font-size: 12px;
+  }
+  .topsApp small {
+    font-size: 10px;
   }
 }
 @media (pointer: coarse) {

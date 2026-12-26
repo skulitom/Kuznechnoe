@@ -11,11 +11,10 @@ import { choose } from '../src/offers.js'
 import { trailWalker } from '../src/trailWalker.js'
 import { walker } from '../src/walk.js'
 import { invitation, position, readPosition, walkParty } from '../src/walkParty.js'
+import { installCanvas } from './pageParts.mjs'
 
 const { hypot, abs, PI } = Math
-const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
-globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
-globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
+installCanvas()
 
 const lake = [5, [[-60, -60], [60, -60], [60, 60], [-60, 60]], []]
 // Somebody on a frozen lake, looking down at the snow.

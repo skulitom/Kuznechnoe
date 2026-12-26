@@ -5,7 +5,7 @@
 // stands here: seven houses, a bath house, a few sheds, mown yards and rough meadow. Views of 2019, 2022
 // and 2024 and the map helped with the outlines and with colours of roofs. Ten buildings of today came
 // later and are left out. There is no picture from the ground, so walls, windows, heights and poles are estimates.
-import { site } from './allotmentPlan.js'
+import { site, solidFences, squareRing } from './allotmentPlan.js'
 import { streetLine } from './streetLine.js'
 import { bySquares, covers, patch, strips } from './patches.js'
 
@@ -181,15 +181,10 @@ export const onMown = (x, z) => here(x, z) && lawns.some(p => covers(p, x, z))
 export const onAlmazPlots = (x, z) => onMown(x, z) || here(x, z) && fields.some(p => covers(p, x, z))
 
 // What a visitor cannot walk through.
-const square = (x, z, r) => [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]]
-const strip = ([a, b], [c, d], r = .07) => {
-  const l = hypot(c - a, d - b), u = -(d - b) / l * r, v = (c - a) / l * r
-  return [[a + u, b + v], [c + u, d + v], [c - u, d - v], [a - u, b - v]]
-}
 export function almazObstacles() {
   return [
     ...houses.map(h => h.ring), greenhouse.ring,
-    ...piles.map(([x, z, a, l]) => ({ ring: site(x, z, l, .9, a).ring, height: .9 })), ...heaps.map(([x, z, r]) => ({ ring: square(x, z, r * .7), height: 1.1 })),
-    ...fences.flatMap(({ points, high, worn }) => worn ? [] : points.slice(1).map((p, i) => ({ ring: strip(points[i], p), height: high }))),
+    ...piles.map(([x, z, a, l]) => ({ ring: site(x, z, l, .9, a).ring, height: .9 })), ...heaps.map(([x, z, r]) => ({ ring: squareRing(x, z, r * .7), height: 1.1 })),
+    ...solidFences(fences),
   ]
 }

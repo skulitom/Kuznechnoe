@@ -3,6 +3,7 @@
 // all around for a handful of sunflower seeds.
 import { beggars, birds, block, catches, crew, crumbs, groundFlock, homeSquares, inWedge, isAbout, pigeonSpots, wedge } from './birdPlan.js'
 import { calmAfter, dice, lieFor, lingers, middle, mostGuests, mostSeeds, near, newcomers, notices, oneMeal, seedId, seedsOf, skyway } from './feedPlan.js'
+import { trackPace } from './walkerPace.js'
 
 const { PI, atan2, cos, exp, floor, hypot, max, min, sin } = Math
 const wrap = a => atan2(sin(a), cos(a))
@@ -586,14 +587,10 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
     }
     const people = [{ id: 'me', x: s.x, z: s.z, y: ground(s.x, s.z), yaw: s.yaw, crouch: s.crouch ?? 0, food: s.food },
       ...others.map(p => ({ id: p.slot, x: p.x, z: p.z, y: p.y ?? 0, yaw: p.yaw ?? 0, crouch: p.crouch ?? 0, food: p.food }))]
-    for (const p of people) {
-      const old = last.get(p.id), moved = old ? hypot(p.x - old.x, p.z - old.z) : 0
-      p.pace = old && dt > 0 && moved < 3 ? damp(old.pace, moved / dt, 6, dt) : 0
+    trackPace(people, last, dt, (p, old) => {
       p.still = p.pace < .3 ? (old?.still ?? 0) + dt : 0
       p.offer = crumbs(p.food)
-    }
-    last.clear()
-    for (const p of people) last.set(p.id, p)
+    })
 
     fallen(dt)
     for (const m of meals) if (m.call && time > m.last + .5) invite(m, s)

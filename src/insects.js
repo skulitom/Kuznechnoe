@@ -2,6 +2,7 @@
 // nobody has to be afraid of the bees: they only care about the flowers.
 import { abroad, bees, butterflies, pick } from './insectPlan.js'
 import { eyeHeight } from './walk.js'
+import { trackPace } from './walkerPace.js'
 
 const { PI, sin, cos, min, max, hypot, atan2, exp, abs, sign } = Math
 const wrap = a => atan2(sin(a), cos(a))
@@ -194,12 +195,7 @@ export function insects({ heads, ground, clear = () => true, breeze = { value: 0
     }
     const people = [{ id: 'me', x: s.x, z: s.z, y: ground(s.x, s.z), crouch: s.crouch ?? 0 },
       ...others.map(p => ({ id: p.slot, x: p.x, z: p.z, y: p.y ?? 0, crouch: p.crouch ?? 0 }))]
-    for (const p of people) {
-      const old = last.get(p.id), moved = old ? hypot(p.x - old.x, p.z - old.z) : 0
-      p.pace = old && dt > 0 && moved < 3 ? damp(old.pace, moved / dt, 6, dt) : 0
-    }
-    last.clear()
-    for (const p of people) last.set(p.id, p)
+    trackPace(people, last, dt)
     let moving = fresh
     for (const b of list) {
       if (!live(b, s, people, dt)) continue

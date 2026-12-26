@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { parseSync } from 'vite'
 
-// Three faults that stop the page and that no other test can see, because nothing else runs all of
-// the code. Every push to main publishes it.
+// Check every module, including paths that an ordinary walk never takes.
+const scripts = readdirSync('src', { recursive: true }).filter(name => name.endsWith('.js'))
 const isFunction = n => n?.type === 'ArrowFunctionExpression' || n?.type === 'FunctionExpression' || n?.type === 'FunctionDeclaration'
 const names = p => !p ? [] : p.type === 'Identifier' ? [p.name] : p.type === 'ObjectPattern' ? p.properties.flatMap(q => names(q.value ?? q.argument))
   : p.type === 'ArrayPattern' ? p.elements.flatMap(names) : names(p.left ?? p.argument)
@@ -17,7 +18,7 @@ const own = list => list.map(plain).flatMap(n => n.type === 'ImportDeclaration' 
   : n.type === 'VariableDeclaration' ? n.declarations.flatMap(d => names(d.id)) : n.id && n.type.endsWith('Declaration') ? [n.id.name] : [])
 
 // Names that a module uses and nobody defines, with their lines.
-function undefinedNames(text, known) {
+function undefinedNames(text, known, program = parseSync('module.js', text).program) {
   const found = []
   function walk(n, scope) {
     const inside = (more, ...parts) => { const next = { up: scope, own: new Set(more) }; parts.flat().filter(Boolean).forEach(p => walk(p, next)) }
@@ -41,7 +42,7 @@ function undefinedNames(text, known) {
     else if (type === 'ExportNamedDeclaration') n.source || go(n.declaration, n.specifiers.map(s => s.local))
     else if (!['ImportDeclaration', 'ExportAllDeclaration', 'MetaProperty', 'BreakStatement', 'ContinueStatement'].includes(type)) go(children(n))
   }
-  walk(parseSync('module.js', text).program, null)
+  walk(program, null)
   return found
 }
 
@@ -96,16 +97,37 @@ function tooEarly(text) {
   return [...new Set(found)]
 }
 
-test('every name in the code is defined somewhere', () => {
-  const known = new Set([...Object.getOwnPropertyNames(globalThis), ...`addEventListener cancelAnimationFrame createImageBitmap devicePixelRatio document getComputedStyle history
+// A cycle can make a module read a binding before it is initialized. Only
+// follow static imports and re-exports here. Lazy imports run later.
+function checkImports(graph) {
+  const checked = new Set(), path = []
+  function visit(file) {
+    if (checked.has(file)) return
+    if (path.includes(file)) assert.fail('Circular import: ' + [...path.slice(path.indexOf(file)), file].join(' -> '))
+    assert.ok(graph.has(file), `${path.at(-1)} imports missing ${file}`)
+    path.push(file)
+    for (const dependency of graph.get(file)) visit(dependency)
+    path.pop()
+    checked.add(file)
+  }
+  for (const file of graph.keys()) visit(file)
+}
+
+test('all names are defined and local modules load without circular imports', () => {
+  const known = new Set([...Object.getOwnPropertyNames(globalThis), ...`addEventListener cancelAnimationFrame createImageBitmap devicePixelRatio document getComputedStyle getSelection history
     HTMLCanvasElement Image ImageBitmap ImageData innerHeight innerWidth localStorage location matchMedia MutationObserver OffscreenCanvas onmessage Path2D postMessage
     requestAnimationFrame requestIdleCallback ResizeObserver sessionStorage window Worker WorkerGlobalScope`.split(/\s+/)])
   assert.deepEqual(undefinedNames('const far = { near }\nexport const go = ({ x: y = x }, [z]) => { for (const i of z) y += i.x; return { x: far } }', known), ['near, line 1', 'x, line 2'])
   assert.deepEqual(undefinedNames('let a\nfunction go(b) { try { c = a } catch (e) { return e + b } var c; class D { e() { return D } } switch (a) { case b: const f = 1; return f } }', known), [])
-  for (const file of readdirSync('src').filter(name => name.endsWith('.js'))) {
-    const missing = undefinedNames(readFileSync('src/' + file, 'utf8'), known)
+  const graph = new Map()
+  for (const file of scripts) {
+    const text = readFileSync(join('src', file), 'utf8'), { program } = parseSync(file, text)
+    const missing = undefinedNames(text, known, program)
     assert.deepEqual(missing, [], `src/${file}. If a browser knows the name, add it to the list above.`)
+    const sources = program.body.map(node => node.source?.value)
+    graph.set(file, sources.filter(name => name?.startsWith('.') && name.endsWith('.js')).map(name => join(dirname(file), name)))
   }
+  checkImports(graph)
 })
 
 test('nothing is used while the page loads before it is defined', () => {
@@ -118,5 +140,5 @@ test('nothing is used while the page loads before it is defined', () => {
 test('no call needs a newer browser than there is for Windows 7', () => {
   // That is Chrome 109. The build changes what it cannot read, but does not add what it lacks.
   const late = /\.(toReversed|toSorted|toSpliced|with|groupBy|withResolvers|fromAsync)\(/g
-  for (const file of readdirSync('src').filter(name => name.endsWith('.js'))) assert.deepEqual(readFileSync('src/' + file, 'utf8').match(late) ?? [], [], 'src/' + file)
+  for (const file of scripts) assert.deepEqual(readFileSync(join('src', file), 'utf8').match(late) ?? [], [], 'src/' + file)
 })

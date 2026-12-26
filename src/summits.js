@@ -1,4 +1,3 @@
-import { tr } from './language.js'
 import { makeEntry, notebooks, reach, readEntry, topOf, tops, wallClock, writeEntry } from './summitPlan.js'
 
 const { sin, cos, hypot, abs, floor } = Math
@@ -9,11 +8,10 @@ export const company = 15, arm = 8
 
 // Cairns on the tops: open the tin, read what others wrote, sign and put it back.
 // The notebooks belong to the town of the host, like the fires, so everybody reads the same page.
-export function summitPlay({ s, player, bag, friends = () => [], guest = () => false, send = () => {}, ask = () => {}, name = () => '', signed = () => {}, hint = () => {}, random = Math.random }) {
+export function summitPlay({ s, player, bag, friends = () => [], guest = () => false, send = () => {}, ask = () => {}, name = () => '', signed = () => {}, random = Math.random }) {
   const own = notebooks(), shared = notebooks()
   const book = () => guest() ? shared : own
   const hand = floor(36 * random()).toString(36)
-  let clock = 0, lastX, lastZ
   const add = (book, text) => {
     const entry = readEntry(text)
     return entry && book.add(entry) && entry
@@ -51,7 +49,7 @@ export function summitPlay({ s, player, bag, friends = () => [], guest = () => f
   function noticed(entry) {
     const { x, z } = topOf(entry.top)
     if (!ready(entry.top) && s.mode === 'walk' && hypot(x - s.x, z - s.z) < company) bag.unlock('samePen')
-    signed(entry)
+    signed(entry, friends().find(p => hypot(p.x - x, p.z - z) < company))
   }
   // Lines that are on both lists keep the order in which they were written there.
   function restore(texts) {
@@ -63,17 +61,8 @@ export function summitPlay({ s, player, bag, friends = () => [], guest = () => f
     own.clear()
     for (const entry of [...before.filter(entry => !there.has(writeEntry(entry))), ...written]) own.add(entry)
   }
-  // What the heap of stones is, the first time somebody comes close to one. Whoever starts right beside it
-  // is still reading how to walk.
-  function step(dt) {
+  function step() {
     if (!guest() && shared.list.length) shared.clear()
-    if (s.mode !== 'walk' || (clock += dt) < .5) return
-    clock = 0
-    const moved = hypot(s.x - lastX, s.z - lastZ) > .3
-    lastX = s.x
-    lastZ = s.z
-    if (moved && tops.some(({ x, z }) => hypot(x - s.x, z - s.z) < 12))
-      hint('cairn', tr('Груда камней на вершине называется тур. В нём коробка с тетрадью', 'The heap of stones is a cairn. There is a tin with a notebook in it'), 4600)
   }
   return {
     target, ready, sign, step, mine,

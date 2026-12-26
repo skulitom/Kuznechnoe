@@ -30,11 +30,11 @@ function page(t, { kept = {}, mouse = true, padded = false } = {}) {
   let time = 1000, wall = 1e6
   t.mock.method(performance, 'now', () => time)
   t.mock.method(Date, 'now', () => wall)
-  const s = { mode: 'map' }, said = [], hints = [], bar = element(), view = { x: 0, z: 0, scale: 1 }
+  const s = { mode: 'map' }, marks = [], bar = element(), view = { x: 0, z: 0, scale: 1 }
   const chart = { view, unproject: (x, y) => [view.x + (x - 500) / view.scale, view.z + (y - 480) / view.scale], point: (x, z) => [(x - view.x) * view.scale + 500, (z - view.z) * view.scale + 480], onto: nothing, people: nothing }
-  const sketch = sketchMap({ s, chart, bar, icon: () => '', reduced: false, mouse: () => mouse, padded: () => padded, friends: () => ({ shown: [], nameOf: n => 'Friend ' + (n + 1) }), walker: () => null,
-    tell: text => said.push(text), hint: (id, text) => hints.push(text), refresh: () => sketch.tool ? sketch.show() : bar.className = 'dock', browser: { localStorage: kept, addEventListener: nothing } })
-  const p = { sketch, s, chart, said, hints, kept, bar, app: nodes.app,
+  const sketch = sketchMap({ s, chart, bar, icon: () => '', reduced: false, mouse: () => mouse, padded: () => padded, friends: () => ({ shown: [], mark: (who, kind) => marks.push([who, kind]) }), walker: () => null,
+    refresh: () => sketch.tool ? sketch.show() : bar.className = 'dock', browser: { localStorage: kept, addEventListener: nothing } })
+  const p = { sketch, s, chart, marks, kept, bar, app: nodes.app,
     wait(ms) { time += ms; wall += ms },
     // Some frames of the map.
     frames(n) { while (n--) { p.wait(16); sketch.step(.016) } },
@@ -144,23 +144,26 @@ test('the map can be moved on under a pen that rests, and opens without a pen', 
   assert.equal(p.lines, 2)
 })
 
-test('a full map says so, also in the middle of a line', t => {
+test('a full map takes no more, also in the middle of a line, and the rubber lights up', t => {
   const p = page(t)
   p.sketch.take('pen')
   // Points that all lie on one line would be left out.
   const zigzag = (n, y) => Array.from({ length: n }, (_, i) => [i % 1000, y + 40 * (i % 2)])
   for (let i = 0; i < 12; i++) p.stroke(zigzag(990, 50 * i))
-  assert.equal(p.said.length, 0)
+  const full = () => p.app.classList.contains('sketchFull') && nodes.pen.classList.contains('nudged'), quiet = () => (p.app.classList.remove('sketchFull'), nodes.pen.classList.remove('nudged'))
+  assert.ok(!full())
   p.stroke(zigzag(990, 700))
-  assert.deepEqual(p.said, ['На карте больше нет места. Сотрите что-нибудь.'])
+  assert.ok(full())
+  quiet()
   const { lines } = p
   p.stroke(across)
   assert.equal(p.lines, lines)
-  assert.equal(p.said.length, 2)
+  assert.ok(full())
+  quiet()
   p.sketch.undo()
   p.stroke(across)
   assert.equal(p.lines, lines)
-  assert.equal(p.said.length, 2)
+  assert.ok(!full())
 })
 
 test('the right mouse button draws at once, and with the pen in hand it moves the map', t => {
@@ -296,49 +299,54 @@ function friend(p) {
   return f
 }
 
-test('on a walk I hear of it when a friend draws, and the map opens where they did', t => {
+test('on a walk a pencil shows when a friend draws, and the map opens where they did', t => {
   const p = page(t), f = friend(p)
   p.s.mode = 'walk'
   const id = f.book.begin(800, -300, Date.now())
   for (let i = 1; i < 6; i++) f.book.extend(id, 800 + 40 * i, -300 + 20 * (i % 2), Date.now())
   f.carry()
-  assert.equal(p.said.length, 1)
-  assert.match(p.said[0], /^Friend 1 рисует на карте/)
+  assert.deepEqual(p.marks.at(-1), [0, 'pen'])
   assert.ok(p.app.classList.contains('sketched'))
   assert.equal(p.app.style['--sketcher'], '#68d5ff')
   const [left, top, right, bottom] = p.sketch.unseen
   assert.ok(left === 800 && right === 1000 && top === -300 && bottom === -280, [left, top, right, bottom].join())
-  // They go on for a while, and I am not told again.
+  // It is there again for as long as they go on.
+  const before = p.marks.length
   p.wait(20000)
   f.book.extend(id, 900, 100, Date.now())
   f.carry()
-  assert.equal(p.said.length, 1)
+  assert.equal(p.marks.length, before + 1)
   p.s.mode = 'map'
   p.frames(2)
   assert.equal(p.sketch.unseen, null)
   assert.ok(!p.app.classList.contains('sketched'))
-  // Only they themselves can rub it out while they are here, and I am told once in a wipe.
+  // Only they themselves can rub it out while they are here. The rubber shakes its head.
   p.sketch.take('rubber')
   p.chart.view.x = 900
   p.stroke([[500, 0], [500, 900], [500, 0], [500, 900]])
   assert.equal(p.lines, 1)
-  assert.equal(p.hints.length, 1)
+  assert.ok(nodes.rubber.classList.contains('nudged'))
 })
 
-test('with the map open I only hear of a friend who draws where I cannot see it', t => {
-  const p = page(t), f = friend(p), dash = (x, z) => {
-    const id = f.book.begin(x, z, Date.now())
-    for (let i = 1; i < 6; i++) f.book.extend(id, x + 20 * i, z + 9 * (i % 2), Date.now())
-    f.carry()
-    p.frames(2)
+test('with the map open, the number of a friend who draws out of sight waits at the edge on that side', t => {
+  nodes.sketch ??= element()
+  const numbers = [], pen = new Proxy({}, { get: (_, key) => key === 'fillText' ? (text, x, y) => numbers.push([text, x, y]) : nothing, set: () => true })
+  t.mock.method(nodes.sketch, 'getContext', () => pen)
+  const q = page(t), g = friend(q)
+  const dash = (x, z) => {
+    const id = g.book.begin(x, z, Date.now())
+    for (let i = 1; i < 6; i++) g.book.extend(id, x + 20 * i, z + 9 * (i % 2), Date.now())
+    g.carry()
+    numbers.length = 0
+    q.frames(2)
+    return numbers.at(-1)
   }
-  dash(-200, 100)
-  assert.deepEqual(p.said, [])
-  p.wait(2000)
-  dash(1500, 100)
-  assert.deepEqual(p.said, ['Friend 1 рисует в другом месте карты'])
-  dash(1500, 200)
-  assert.equal(p.said.length, 1)
+  const [who, x, y] = dash(-200, 100)
+  assert.ok(who === '1' || who === 1)
+  assert.ok(x > 200 && x < 500 && y > 500 && y < 640, `beside the line: ${x} ${y}`)
+  const [, right] = dash(1500, 100)
+  assert.ok(right > 940 && right < 1000, `at the right edge: ${right}`)
+  assert.deepEqual(q.marks, [], 'and nothing at the numbers of the walk')
 })
 
 test('a friend’s line comes in pieces and grows evenly', t => {

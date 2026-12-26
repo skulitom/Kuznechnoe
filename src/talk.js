@@ -1,6 +1,7 @@
 import { CornerDownLeft, MessageCircle, SendHorizontal } from 'lucide'
 import { tr } from './language.js'
 import { longestWords } from './names.js'
+import { nudge } from './nudge.js'
 import { eyeHeight } from './walk.js'
 import { allowance, onScreen, ownWords, phrases, readingTime, readWords, wayName, whereabouts, writePhrase } from './words.js'
 import './talk.css'
@@ -15,7 +16,7 @@ const writing = place => /^(INPUT|TEXTAREA|SELECT)$/.test(place.tagName)
 // What lies over the view. Nobody can read words behind it.
 const panes = '#walkFriend, #talkPanel, #status, nav, #tools, #controls, #joystick, #jump, #belt, #shopDoor, #bottom'
 
-export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, number, tagOf, me, send, sound, letGo, lockMouse, invalidate, connected = () => true }) {
+export function talking({ s, modal, hud, icon, sight, others, nameOf, number, tagOf, me, send, sound, letGo, lockMouse, invalidate, connected = () => true }) {
   const app = hud.parentNode, status = document.getElementById('status')
   // Either '', 'list' or 'field'.
   let open = '', unused = 0, locked = false, deaf = 0
@@ -81,12 +82,9 @@ export function talking({ s, modal, hud, icon, tell, sight, others, nameOf, numb
   }
   function say(text) {
     // While everybody waits for the host, friends stand there but hear nothing.
-    if (!connected()) {
-      tell(tr('Пока нет связи, вас никто не слышит', 'Nobody can hear you until the connection is back'), 3000)
-      return false
-    }
-    if (!allowed(performance.now())) {
-      tell(tr('Помедленнее, они записывают', 'Slower, please. They are taking notes'), 2300)
+    // Nor does anybody listen to more than they can take in. The words stay, and shake their head.
+    if (!connected() || !allowed(performance.now())) {
+      nudge(open === 'field' ? form : panel)
       return false
     }
     send(text)

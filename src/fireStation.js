@@ -376,11 +376,27 @@ export function fireStation({
   plinth(north, first[1], L)
   crown(north, 0, L)
   const metal = 0xa7b0b8, deep = 0x7c8a96, edge = 0x59676e
-  const ribbed = (f, l, r, lo, hi, w, tint) =>
-    steel.face(quad(f, l, r, lo, hi, w), tint, [l / steelWidth, lo, r / steelWidth, lo, r / steelWidth, hi, l / steelWidth, hi])
+  // Fold the steel at the dark seams in profiled(). Cut the last rib at
+  // each jamb so a narrow leaf still has the same pitch as the wide one.
+  function ribbed(l, r, lo, hi, w, tint) {
+    const pitch = steelWidth / 8
+    const depth = u => w + .012 * min(1, Math.abs(u - pitch * round(u / pitch)) / .019)
+    let left = l
+    for (let j = floor(l / pitch); j <= ceil(r / pitch); j++) {
+      for (const edge of [-.019, 0, .019]) {
+        const right = min(r, j * pitch + edge)
+        if (right - left < .0001) continue
+        const p = u => local(u, lo, depth(u)), q = u => local(u, hi, depth(u))
+        const a = left / steelWidth, b = right / steelWidth
+        steel.face([p(left), p(right), q(right), q(left)], tint, [a, lo, b, lo, b, hi, a, hi])
+        left = right
+      }
+    }
+  }
   const seam = 3.47
-  ribbed(north, old[0], seam, 0.02, old[3], 0.075, 0xa1aeb3)
-  ribbed(north, seam, old[1], 0.02, old[3] - 0.02, 0.09, 0xafbcc0)
+  ribbed(old[0], seam, 0.02, old[3], 0.075, 0xa1aeb3)
+  ribbed(seam, old[1], 0.02, old[3] - 0.02, 0.09, 0xafbcc0)
+  box(seam, old[3] / 2, .09, .029, old[3] - .04, .033, deep)
   for (const [u, k] of [[old[0], 0.075], [old[1], 0.09]]) box(u, old[3] / 2, k / 2, 0.05, old[3], k + 0.03, edge)
   box((old[0] + old[1]) / 2, old[3], 0.045, old[1] - old[0] + 0.04, 0.03, 0.1, edge)
   box(old[0] - 0.12, old[3] - 0.03, 0.03, 0.5, 0.05, 0.08, 0xd4d0d2)
@@ -389,21 +405,41 @@ export function fireStation({
     for (const u of [l, r])
       solid.face([local(u, 0, 0), local(u, hi, 0), local(u, hi, -recess), local(u, 0, -recess)], 0x55636b)
     solid.face([local(l, hi, 0), local(r, hi, 0), local(r, hi, -recess), local(l, hi, -recess)], 0x4b575d)
-    ribbed(north, l, r, 0.03, hi, -recess, tint)
+    ribbed(l, r, 0.03, hi, -recess, tint)
     const w = -recess + 0.02
     for (const u of [l + 0.05, r - 0.05]) box(u, hi / 2, w, 0.1, hi, 0.05, deep)
     box((l + r) / 2, hi - 0.03, w, r - l, 0.07, 0.05, deep)
-    box(split, hi / 2, w, 0.035, hi - 0.05, 0.035, 0x7d9194)
-    box((l + r) / 2, 0.05, w, r - l, 0.06, 0.04, edge)
-    for (const u of [l + 0.09, r - 0.09]) for (const y of [0.55, hi * 0.57, hi - 0.42]) box(u, y, w + 0.03, 0.05, 0.2, 0.04, 0x46525a)
+    box(split, hi / 2, w, .057, hi - .05, .032, 0x3c484d)
+    box(split + .012, hi / 2, w + .017, .04, hi - .05, .024, 0x7d9194)
+    box((l + r) / 2, .087, w, r - l, .076, .04, edge)
+    for (const u of [l + .09, r - .09]) for (const y of [.55, hi * .57, hi - .42]) {
+      const hand = u < split ? 1 : -1
+      box(u + hand * .047, y, w + .024, .135, .13, .019, 0x55636b)
+      rod(local(u, y - .114, w + .042), local(u, y + .114, w + .042), .029, 0x46525a)
+      rod(local(u, y - .012, w + .042), local(u, y + .012, w + .042), .034, 0x859192)
+    }
+  }
+  function bayGlass(l, r, lo, hi, tile, glow, w) {
+    glazed(north, [l, r, lo, hi], tile, glow, w)
+    for (const u of [l, r]) box(u, (hi + lo) / 2, w - .008, .033, hi - lo, .059, 0x596164)
+    for (const y of [lo, hi]) box((l + r) / 2, y, w - .006, r - l + .034, .032, .067, 0x717d82)
   }
   bay(first, 0.09, 9.81, metal)
-  glazed(north, [8.66, 9.23, 1.05, 2.54], tiles.bay, 0.52, -0.055)
+  bayGlass(8.66, 9.23, 1.05, 2.54, tiles.bay, 0.52, -0.055)
   sign(north, 10.605, 1.14, 0.89, 2.06, tiles.wicket, -0.045)
+  // A smaller pedestrian door is set into the right leaf of bay one.
+  // Its hinge barrels follow the three dark plates on the door print.
+  for (const t of [.13, .52, .86]) {
+    const y = 2.17 - t * 2.06
+    rod(local(11.02, y, -.027), local(11.02, y - .145, -.027), .022, edge)
+  }
+  box(10.237, 1.09, -.038, .047, .126, .027, edge)
+  rod(local(10.237, 1.124, -.031), local(10.237, 1.124, .022), .015, edge)
+  rod(local(10.237, 1.124, .022), local(10.363, 1.124, .022), .017, 0x414b50)
   sign(north, 9.62, 2.63, 0.2, 0.2, tiles.first, -0.06)
   bay(second, 0.05, 15.76, 0xb0bac0)
-  glazed(north, [14.17, 14.77, 0.96, 3.01], tiles.tall, 0.82, -0.015)
-  glazed(north, [16.61, 17.2, 0.96, 3.01], tiles.tall, 0.78, -0.015)
+  bayGlass(14.17, 14.77, 0.96, 3.01, tiles.tall, 0.82, -0.015)
+  bayGlass(16.61, 17.2, 0.96, 3.01, tiles.tall, 0.78, -0.015)
   sign(north, 15.31, 2.65, 0.2, 0.2, tiles.second, -0.02)
   // Plain sheets continue above the doors to the slope of the lean-to.
   const under = u => annexRoof(u) - 0.1
@@ -494,8 +530,14 @@ export function fireStation({
   }
   gable(north, false)
   gable(south, true)
-  box(6.895, 5.24, 0.035, 0.75, 1.14, 0.03, 0xe4af7a)
-  for (const u of [6.52, 6.71, 6.9, 7.08, 7.27]) box(u, 5.24, 0.052, 0.014, 1.14, 0.006, 0xa37a50)
+  // Vertical hatch boards stand proud of the horizontal weatherboarding.
+  box(6.895, 5.24, .039, .79, 1.17, .033, 0x785238)
+  const boards = [6.52, 6.71, 6.9, 7.08, 7.27]
+  for (let j = 1; j < boards.length; j++) {
+    const left = boards[j - 1], right = boards[j]
+    box((left + right) / 2, 5.24, .064, right - left - .012, 1.14, .033, j % 2 ? 0xe4af7a : 0xdba776)
+  }
+  box(6.895, 5.84, .07, .835, .035, .112, 0x928271)
   box(6.4, 7.9, 0.16, 0.16, 0.18, 0.24, 0xcfae86)
   sign(north, 6.375, 3.145, 1.03, 0.51, tiles.plaque, 0.03)
   rod(local(6.47, 4.02, 0), local(6.47, 4.02, 0.16), 0.02, 0x2a2c2f)

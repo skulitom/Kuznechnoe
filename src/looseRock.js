@@ -1,4 +1,3 @@
-import { tr } from './language.js'
 import { natural, quarried } from './cragField.js'
 
 // Loose rock. Blasting has shaken the walls of the quarry, and frost works in the cracks of every
@@ -29,8 +28,9 @@ export function looseness(x, y, z, kind) {
 }
 
 // `ground(x, z)` is the bare ground, which also lies under overhanging rock, `ropes` are the ways of
-// those that hang there, and `call(slot)` lets a friend shout a warning.
-export function looseRock({ s, player, ground = () => -Infinity, faces = () => {}, ropes = () => [], friends = () => [], sound = () => {}, say = () => {}, hint = () => {}, startle = () => {}, call = () => {} }) {
+// those that hang there, `call(slot)` lets a friend shout a warning, and `hurt` hears of a stone on a
+// bare head.
+export function looseRock({ s, player, ground = () => -Infinity, faces = () => {}, ropes = () => [], friends = () => [], sound = () => {}, hurt = () => {}, startle = () => {}, call = () => {} }) {
   const stones = [], gone = new Set(), grips = new Map()
   let jerk = 0
 
@@ -58,8 +58,6 @@ export function looseRock({ s, player, ground = () => -Infinity, faces = () => {
     // The fright costs some strength.
     s.arms = max(0, s.arms - .06)
     jerk = max(jerk, .5)
-    if (friends().some(under)) hint('loose', tr('Камень вырвался, и вы крикнули друзьям внизу: «Камень!»', 'That foothold came off, and you shouted “Rock!” to your friends below'), 3600, 3)
-    else hint('loose', tr('Камень вырвался из-под ноги. Проверяйте, куда ступаете', 'That foothold came off. Test them before you trust them'), 3400, 2)
   }
   // For whatever the walker's own hands and boots do.
   function tell(what, limb) {
@@ -99,8 +97,7 @@ export function looseRock({ s, player, ground = () => -Infinity, faces = () => {
     if (!own) return startle(p)
     jerk = 1
     if (s.climb) s.arms = max(0, s.arms - (p.helmet ? .05 : .3))
-    if (p.helmet) hint('helmet', tr('Камень щёлкнул по каске. Хорошо, что она есть', 'A stone clicks off your helmet. Good thing you wear it'), 3200, 3)
-    else say(tr('Ай! Сверху летят камни. Отойдите в сторону или наденьте каску', 'Ow! Stones are coming down. Step aside, or find a helmet'), 3600)
+    if (!p.helmet) hurt()
   }
   function fall(stone, dt, all) {
     const before = stone.y

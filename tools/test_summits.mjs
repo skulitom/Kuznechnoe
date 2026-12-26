@@ -14,10 +14,9 @@ import { cairnRadius, makeEntry, mostPerTop, notebooks, oldEntries, readEntry, r
 import { skipEmpty, skipStill } from '../src/stillScene.js'
 import { summitPlay } from '../src/summits.js'
 import { climbRope, crags, floor, house, roads, ropeOver, terrain, trees, visitor, wallNear, water } from './land.mjs'
+import { installCanvas } from './pageParts.mjs'
 
-const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
-globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
-globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
+installCanvas()
 const { position, walkParty } = await import('../src/walkParty.js')
 
 const { hypot, sin, cos, atan2, max, min, abs, PI } = Math
@@ -139,8 +138,11 @@ test('a page has room for a few lines of every top and drops the oldest one firs
 function reader(id, { back = 1.5, ...more } = {}, hooks = {}) {
   const { x, z } = topOf(id), earned = [], drawers = hooks.drawers ?? drawer(), bag = drawers.open(id => earned.push(id))
   const s = { mode: 'walk', x, z: z + back, yaw: 0, pitch: .3, season: 1, weather: 'clear', timeOfDay: 'daytime', ...more }
-  const player = { surface: () => 40, climbing: false, onRoof: false }, told = []
-  return { s, bag, earned, told, drawers, summits: summitPlay({ s, player, bag, signed: entry => told.push(entry.name), random: () => .5, ...hooks }) }
+  const player = { surface: () => 40, climbing: false, onRoof: false }, told = [], writers = []
+  return { s, bag, earned, told, writers, drawers, summits: summitPlay({ s, player, bag, signed(entry, by) {
+    told.push(entry.name)
+    writers.push(by?.slot)
+  }, random: () => .5, ...hooks }) }
 }
 test('one press signs, once, and the page is still there after a reload', () => {
   const me = reader('south', {}, { name: () => 'Лена' })
@@ -192,15 +194,6 @@ test('a line from a day that has not come yet does not close the page for good',
   assert.ok(me.summits.sign('pit') && !me.summits.ready('pit'))
 })
 
-test('the word about the cairns comes to somebody who walks up to one, not over the first words on how to walk', () => {
-  const said = [], me = reader('south', { back: 1.5 }, { hint: id => said.push(id) }), wait = seconds => { for (let t = 0; t < seconds; t += .1) me.summits.step(.1) }
-  wait(3)
-  assert.deepEqual(said, [], 'started beside it')
-  me.s.z += .8
-  wait(1)
-  assert.deepEqual(said, ['cairn'])
-})
-
 // Players in one process, joined by plain objects in place of the network, as in test_party.
 const hosts = new Map(), walks = []
 function makePeer(id) {
@@ -232,7 +225,7 @@ function makePeer(id) {
 function walkerAt(id, name, side) {
   let party
   const me = reader(id, { crouch: 0, immersion: 0, jump: 0, fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity }, {
-    name: () => name, guest: () => me.guest, send: text => party.tellSummit(text), ask: text => party.askSummit(text) })
+    name: () => name, friends: () => [...me.seen].map(([slot, p]) => ({ ...p, slot })), guest: () => me.guest, send: text => party.tellSummit(text), ask: text => party.askSummit(text) })
   me.s.x += side
   me.seen = new Map()
   me.party = party = walkParty({
@@ -267,6 +260,7 @@ test('friends read the same page in the same order, also one who joins later and
   await until(() => one.page().length === 2)
   assert.deepEqual([host.page(), one.page()], [['Боря', 'Аня'], ['Боря', 'Аня']], 'the first one up is the first on the page')
   assert.deepEqual([host.told, one.told], [['Боря'], ['Аня']], 'and nobody is told of their own line')
+  assert.deepEqual([host.writers, one.writers], [[1], [0]], 'the pen shows at the number of whoever stands there')
   late.party.start(host.code)
   await until(() => late.page().length === 2, 'the late guest reads the page')
   assert.deepEqual([late.page(), late.told], [['Боря', 'Аня'], []], 'old lines are not news')

@@ -9,8 +9,10 @@ on:
       - 'references/**'
       - 'tools/test_*.mjs'
       - 'tools/tests.mjs'
+      - 'tools/audioTiming.mjs'
       - 'tools/coopNetwork.mjs'
       - 'tools/ownTime.mjs'
+      - 'tools/pageParts.mjs'
       - 'tools/*.py'
       - 'tools/requirements*.txt'
   workflow_dispatch:

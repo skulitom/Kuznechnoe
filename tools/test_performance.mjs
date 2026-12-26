@@ -2369,6 +2369,21 @@ test('answers about the hills are worked out a little at a time and never from a
   assert.ok(!horizon.hidden(box), 'the ground hides nothing from somebody under it')
 })
 
+test('a low wall can hide all the ground beyond it without hiding a taller wall', () => {
+  const wall = (z, top) => ({ ring: [[-16, z], [16, z], [16, z - 8], [-16, z - 8]], top })
+  const eye = new T.Vector3(0, 2, 0), ground = new Int16Array(201 ** 2)
+  const low = wall(-20, 6), high = wall(-90, 60)
+  const behind = (houses, z, top) => {
+    const horizon = ridgeHorizon(ground, houses)
+    horizon.update(eye)
+    return horizon.hidden(new T.Box3(new T.Vector3(-1, 0, z - 2), new T.Vector3(1, top, z)))
+  }
+  assert.ok(behind([low], -240, 8), 'the low wall still screens distant ground')
+  assert.ok(!behind([low], -240, 60), 'the tower would be visible over the low wall')
+  assert.ok(behind([low, high], -240, 60), 'the second wall screens the tower')
+  assert.ok(!behind([high, low], -70, 24), 'nothing in front of that wall is screened by it')
+})
+
 test('the horizon is worked out only in the directions that are asked about', () => {
   const read = new Set(), houses = [[0, -60], [60, 0], [0, 60], [-60, 0]].map(([x, z], i) => ({
     ring: new Proxy([[x - 9, z - 9], [x + 9, z - 9], [x + 9, z + 9], [x - 9, z + 9]], { get(ring, key) { read.add(i); return ring[key] } }), top: 9,

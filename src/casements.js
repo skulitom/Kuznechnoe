@@ -1,39 +1,13 @@
 import { casements, flatDepth, flatStep, windowSpans } from './flatPlan.js'
 import { flatRoom, halfWidth, rise as stairRise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
+import { clearance, progress, sashAngle, walkerRadius } from './windowSash.js'
+export { handleTurn, sashAngle, sashBlocked, veilDrawn } from './windowSash.js'
 
-// Opening a window turns the handle, draws the net curtain aside and then
-// swings the sash into the room. One value from 0 to 1 drives all three.
-const { abs, cos, hypot, max, min, sin } = Math
-const ease = (t) => {
-  const u = max(0, min(1, t))
-  return u * u * (3 - 2 * u)
-}
-const progress = (s, name) => s.windows?.[name]?.swing ?? 0
-export const handleTurn = (s, name) => ease(progress(s, name) / 0.25)
-export const veilDrawn = (s, name) => ease(progress(s, name) / 0.4)
-export const sashAngle = (s, name) => casements[name].angle * ease((progress(s, name) - 0.3) / 0.7)
-
-const walkerRadius = 0.25
+const { abs, cos, max, min, sin } = Math
 function flatPosition(s) {
   if (s.stairStep !== flatStep || !flatRoom(s.x, s.z)) return
   const [u, w] = stairLocal(s.x, s.z)
   return [u - halfWidth, -w - flatDepth]
-}
-// Distance from a point on the floor to the sash at a given angle.
-function clearance({ hinge, along, into, width }, angle, x, d) {
-  const dx = x - hinge[0], dd = d - hinge[1]
-  const c = cos(angle), n = sin(angle)
-  const ux = along[0] * c + into[0] * n, ud = along[1] * c + into[1] * n
-  const t = max(0, min(width, dx * ux + dd * ud))
-  return hypot(dx - ux * t, dd - ud * t)
-}
-export function sashBlocked(x, d, s) {
-  if (!s.windows) return false
-  for (const name in casements) {
-    const angle = sashAngle(s, name)
-    if (angle && clearance(casements[name], angle, x, d) < walkerRadius - 0.01) return true
-  }
-  return false
 }
 
 // Something thrown at an open window goes out through the gap beside the sash.

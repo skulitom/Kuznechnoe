@@ -139,10 +139,10 @@ test('the streets are laid once and draw only finite points', () => {
   assert.equal(strips.filter(([kind]) => kind === 'asphalt').length, 5)
   assert.ok(strips.every(([, points]) => points.flat().every(Number.isFinite)))
 
-  const seen = [], quads = new Map(), rooms = new Map(), put = (...points) => { for (const p of points.flat()) if (p?.isVector3) seen.push(p) }
+  const seen = [], panels = [], quads = new Map(), rooms = new Map(), put = (...points) => { for (const p of points.flat()) if (p?.isVector3) seen.push(p) }
   class Batch {
     count = 0
-    face(points) { put(points); this.count++ }
+    face(points) { put(points); panels.push(points); this.count++ }
     finish() {
       const mesh = { material: { userData: {} }, geometry: { setAttribute: (name, a) => { mesh[name] = a } } }
       Object.defineProperty(mesh, 'name', { set: (name) => { quads.set(name, this.count); rooms.set(name, mesh) } })
@@ -167,6 +167,16 @@ test('the streets are laid once and draw only finite points', () => {
     })
   }
   run()
+  // The bare opening in the end of the block house must have actual depth.
+  const main = shell.parts[0], top = Math.min(...main.ring.map(p => H(...p))) + shell.high
+  const [x, z] = main.point(main.w / 2, 0), end = new T.Matrix4().makeRotationY(Math.PI / 2 - main.a).setPosition(x, 0, z).invert()
+  const wall = panels.map(points => points.map(p => p.clone().applyMatrix4(end))).filter(points => points.every(p => Math.abs(p.z) < 1e-6))
+  const opening = new T.Box3(V(-2.199, top - 1.749, -.01), V(-1.001, top - .651, .01))
+  assert.ok(wall.length >= 6 && wall.every(points => !opening.intersectsBox(new T.Box3().setFromPoints(points))))
+  for (const u of [-2.2, -1]) for (const depth of [0, -.3]) {
+    const point = V(u, top - 1.75, depth).applyMatrix4(end.clone().invert())
+    assert.ok(seen.some(p => p.distanceTo(point) < 1e-6))
+  }
   assert.ok(seen.length > 20000 && seen.every((p) => [p.x, p.y, p.z].every(Number.isFinite)), seen.length)
   assert.ok([solid, asphalt, roads].every(({ vertices }) => vertices.length > 30 && vertices.every(Number.isFinite)))
   assert.ok(Object.values(plants).flat(4).every(Number.isFinite))

@@ -2,10 +2,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
+import { installCanvas } from './pageParts.mjs'
 
-const paint = new Proxy({}, { get: (_, key) => /Gradient$/.test(key) ? () => ({ addColorStop() {} }) : key === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
-globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
-globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
+installCanvas()
 const { belayPlay, knotOf, knotsOn, room, stance, tight, waist } = await import('../src/belay.js')
 const { climbView } = await import('../src/climbView.js')
 const { signs } = await import('../src/pals.js')
@@ -43,7 +42,7 @@ function party(rock, ...places) {
   const wire = [], tied = [0, ...rock.more ?? []].map((x, i) => ({ ...knotted, id: i + 1, x, y: rock.tall + .75 }))
   const pages = places.map((at, slot) => {
     const s = { mode: 'walk', season: 1, weather: 'clear', pitch: .5, fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity, immersion: 0, crouch: 0, ...at }
-    const me = { slot, s, news: [], said: [], sounds: [], held: [] }, friends = () => pages.filter(o => o !== me).map(o => ({ ...o.pose(), ...o.seen?.(), slot: o.slot }))
+    const me = { slot, s, news: [], marks: [], sounds: [], held: [] }, friends = () => pages.filter(o => o !== me).map(o => ({ ...o.pose(), ...o.seen?.(), slot: o.slot }))
     let ropes, belay
     me.player = walker({ buildings: [], lakes: [], roads: [] }, s, false, rock.level, rock.level, [], null, { chance: () => .999, rock: { near: () => true, faces: rock.faces, wet: () => 0, tell: kind => me.news.push(kind),
       ropes: (...v) => s.tied ? belay.knots(...v) : ropes.knots(...v), ropeBy: (...v) => s.tied ? belay.stop(...v) : ropes.by(...v),
@@ -54,8 +53,8 @@ function party(rock, ...places) {
     me.friends = friends
     me.ropes = ropes = ropePlay({ s, player: me.player, trees: x => [{ x, z: -3, foot: rock.tall, r: .14 }], faces: rock.faces, friends, busy: path => belay.busy(path) })
     ropes.restore(tied.map(writeRope))
-    me.belay = belay = belayPlay({ s, player: me.player, ropes: () => ropes, faces: rock.faces, friends, slot: () => slot, nameOf: n => 'ABCD'[n], sign: (what, to) => wire.push([what, to, slot]),
-      sound: kind => me.sounds.push(kind), say: text => me.said.push(text), hint: (id, text) => me.said.push(text), held: (...v) => me.held.push(v) })
+    me.belay = belay = belayPlay({ s, player: me.player, ropes: () => ropes, faces: rock.faces, friends, slot: () => slot, mark: (who, kind) => me.marks.push([who, kind]), sign: (what, to) => wire.push([what, to, slot]),
+      sound: kind => me.sounds.push(kind), held: (...v) => me.held.push(v) })
     me.height = () => me.player.surface(s.x, s.z) + s.jump
     me.walk = [0, 0, false, false]
     return me
@@ -133,12 +132,12 @@ test('one friend holds the rope at the edge, and the other ties in at the foot',
   const tie = low.belay.target()
   assert.equal(tie?.act, 'tie')
   assert.equal(tie.friend.slot, 0)
-  assert.match(low.said.join(), /A (держит|holds)/, 'told where to go')
+  assert.deepEqual([low.marks.at(-1), low.sounds.at(-1)], [[0, 'rope'], 'cord'], 'who has a rope, and it can be heard where it hangs')
   assert.equal(low.belay.use(tie), 'tie')
   run(.1)
   assert.equal(low.pose().up, 'tied')
   assert.equal(low.belay.target()?.act, 'untie')
-  assert.match(top.said.at(-1), /^B/)
+  assert.deepEqual(top.marks.at(-1), [1, 'rope'])
   // Both pages agree about who holds whom, and so would a third.
   for (const me of [top, low]) assert.deepEqual(me.belay.status().ropes, [{ rope: 1, by: 0, top: true, climber: 1 }])
   // The host passes both on as they are, and pages of today know no other words for it.
@@ -179,9 +178,9 @@ test('whoever is tied in goes up the rope, never the bare rock', () => {
   assert.ok(took < 13, `${took}`)
   assert.ok(longest < 420, `a pose fits into its message: ${longest}`)
   assert.ok(highest > 8.9 && !low.s.climb)
-  assert.match(low.said.at(-1), /наверху|are up/)
+  assert.equal(low.sounds.at(-1), 'cord', 'the knot comes undone')
   run(.2)
-  assert.match(top.said.at(-1), /^B (наверху|is up)/)
+  assert.ok(top.marks.some(([who, kind]) => who === 1 && kind === 'top'))
   assert.equal(top.pose().up, 'belay', 'the rope stays in the hands for the next one')
 })
 
@@ -200,7 +199,7 @@ test('a fall ends on the rope, where the arms rest until the climb goes on', () 
   assert.ok(!low.s.landing && !low.s.hurt)
   run(.1)
   // Both ends feel it, and the friend above learns who hangs there.
-  assert.match(top.said.at(-1), /B/)
+  assert.ok(top.marks.some(([who, kind]) => who === 1 && kind === 'held'))
   assert.equal(top.held.length, 1)
   assert.equal(top.held[0][1], false)
   assert.ok(top.sounds.includes('cord') && top.belay.kick()?.pitch > 0)
@@ -246,7 +245,7 @@ test('friends see and hear that a climber has no strength left', () => {
   low.walk[1] = 0
   run(1)
   assert.ok(low.s.climb && !low.pose().weak)
-  top.said.length = top.sounds.length = 0
+  top.marks.length = top.sounds.length = 0
   // On an edge like these they would come back at once.
   const worn = () => { low.s.arms = .2 }
   run(.2, worn)
@@ -254,12 +253,11 @@ test('friends see and hear that a climber has no strength left', () => {
   // It goes through a host as well, and only to whoever holds on to something.
   assert.equal(readPosition(passOn(JSON.stringify(low.pose()))).weak, true)
   assert.ok(!readPosition(JSON.stringify({ ...low.pose(), climbing: false })).weak)
-  assert.deepEqual([top.said.length, top.sounds.filter(kind => kind === 'pant').length], [1, 1])
-  assert.match(top.said[0], /^B /)
+  const weak = () => top.marks.filter(([who, kind]) => who === 1 && kind === 'weak').length, pants = () => top.sounds.filter(kind => kind === 'pant').length
+  assert.deepEqual([weak(), pants()], [1, 1])
   run(4, worn)
   assert.ok(low.s.climb, 'still on the wall')
-  assert.equal(top.said.length, 1, 'said once')
-  assert.ok(top.sounds.filter(kind => kind === 'pant').length > 2)
+  assert.ok(pants() > 2 && weak() === pants(), 'their number shows it for as long as it lasts')
   // One boot shakes, and the other stands still. Nothing shakes where motion is reduced.
   const shakes = (weak, reduced, grip = [0, -20, 143, -48, 30, 187, -48, -10, 42, -48, 20, 9, -48]) => {
     const pose = { ...low.pose(), grip, weak, slot: 1 }, figure = trailWalker(reduced), feet = [[], []]
@@ -314,7 +312,7 @@ test('careful steps at the edge, and nobody walks off while a friend is up on th
   top.walk = [0, 1, false, false]
   run(4)
   assert.ok(top.pose().up === 'belay' && hypot(top.s.x, top.s.z) < 4.6, `${top.s.x} ${top.s.z}`)
-  assert.match(top.said.join(), /держите верёвку|hold the rope/)
+  assert.ok(top.sounds.includes('cord') && top.marks.some(([who, kind]) => who === 1 && kind === 'held'), 'the rope pulls at the hands')
   // E lets go all the same. Then nobody holds the climber.
   assert.equal(top.belay.use(), 'rest')
   run(2)
@@ -385,7 +383,8 @@ test('whoever loses the rope hears about it', () => {
   Object.assign(top.s, { x: 14, z: -4 })
   run(.1)
   assert.ok(!top.s.offer)
-  assert.match(top.said.at(-1), /(выскользнула|slipped).*B$/)
+  assert.ok(top.marks.some(([who, kind]) => who === 1 && kind === 'slack') && top.sounds.includes('slip'))
+  assert.deepEqual(top.marks.at(-1), [1, null], 'and the rope at their number is gone')
 })
 
 test('steep rock that cannot be stood on ends on the rope too', () => {
@@ -423,7 +422,7 @@ test('whoever holds the rope hears that the friend is up, although their body is
   })
   assert.ok(low.height() > 8.9)
   run(.1)
-  assert.match(top.said.at(-1), /^B (наверху|is up)!$/)
+  assert.ok(top.marks.some(([who, kind]) => who === 1 && kind === 'top'))
 })
 
 test('two teams side by side keep their own ropes', () => {

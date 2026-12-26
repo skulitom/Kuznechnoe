@@ -40,7 +40,7 @@ function page(x) {
     } }))
   friends.mount()
   const timer = setInterval(() => friends.update(.03), 30), open = found.get('together').onclick
-  const me = { s, said, friends, sees: () => friends.others.map(p => p.slot), open: () => (open(), modal.innerHTML),
+  const me = { s, said, friends, get news() { return friends.state().news }, sees: () => friends.others.map(p => p.slot), open: () => (open(), modal.innerHTML),
     press(id) {
       assert.match(me.open(), new RegExp(`id="${id}"`))
       found.get(id).onclick()
@@ -84,11 +84,14 @@ test('whoever takes over says so, and still leads after a phone has dropped the 
   assert.equal(found.get('heir').textContent, 'If you leave, Player 2 leads on.')
   document.hidden = true
   host.press('leaveWalk')
-  assert.equal(host.said.at(-1), 'Walking solo. Your friends follow Player 2')
+  assert.equal(host.said.length, 0)
+  await until(() => other.status === 'returning' && heir.said.length)
+  const news = [heir, other].map(p => p.news)
   await reunited(heir, other)
   document.hidden = false
-  assert.equal(heir.said.at(-1), 'Player 1 left. You lead the walk now, with the same invite')
-  assert.equal(other.said.at(-1), 'Player 1 left. Player 2 leads now')
+  assert.deepEqual(heir.said.map(sign => sign.words), ['You lead the walk now, with the same invite'], 'a crown on the line')
+  assert.match(news[0], /Player 1 left/)
+  assert.match(news[1], /Player 1 left.*Player 2 leads now/)
   assert.deepEqual([heir, other].map(p => p.friends.slot), [1, 2])
   assert.match(other.open(), /Player 2<small>Host/)
   const { code, faces } = kept.findLast(g => g.host)
