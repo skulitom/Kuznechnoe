@@ -35,6 +35,9 @@ test('the two types of residential glass share the clock, other lit buildings ke
     keys.add(material.customProgramCacheKey())
     material.onBeforeCompile(shader, {})
     assert.equal(shader.vertexShader.includes('vResident = resident(vRoom.z)'), kind !== 'photo')
+    assert.equal(shader.vertexShader.includes('vHousehold.x = smoothstep'), kind !== 'photo')
+    assert.equal(shader.fragmentShader.includes('mix(lit, other, vHousehold.x)'), kind !== 'photo')
+    assert.equal(shader.fragmentShader.includes('curtain(paneAt)'), kind !== 'photo')
     assert.equal(shader.fragmentShader.includes('passingShadow(paneAt'), kind !== 'photo')
     assert.equal(shader.uniforms.windowTime, climate.windowTime)
   }

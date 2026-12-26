@@ -394,6 +394,14 @@ export function outdoorMaterials(uniforms, misty = true) {
             ${windows ? `
               ${photo ? 'float glass=1.-smoothstep(.397,.5,max(abs(vRoom.x),abs(vRoom.y)));' : ''}
               float lit = smoothstep(.98-.48*air.y,1.-.48*air.y,vRoom.z)*max(air.y,0.);
+              ${occupied ? `
+                // Complementing the seed keeps roughly the same number of
+                // lights at each hour. Candlelight has its own clock below.
+                if (vHousehold.x > 0.) {
+                  float other = smoothstep(.98-.48*air.y,1.-.48*air.y,1.-vRoom.z)*air.y;
+                  lit = mix(lit, other, vHousehold.x);
+                }
+              ` : ''}
               vec3 warmth = mix(vec3(1.,.44,.13),vec3(1.,.85,.64),fract(vRoom.z*27.));
               float pane=1.-smoothstep(.21,.54,diffuseColor.g);
               lit += .2 * step(1. + .11 * air.y, fract(vRoom.z * 53.));
@@ -403,6 +411,7 @@ export function outdoorMaterials(uniforms, misty = true) {
                   float nearby = 1. - smoothstep(55., 95., vViewPosition.z);
                   warmth = mix(warmth, lamplight(paneAt, warmth, vRoom.z), nearby);
                   lit *= 1. - .88 * nearby * passingShadow(paneAt, vViewPosition.z, vRoom.z);
+                  lit *= mix(1., curtain(paneAt), nearby * (1. - smoothstep(22., 52., vViewPosition.z)));
                 }
               ` : ''}
               gl_FragColor.rgb += (air.y < 0. ? vec3(1.,.5,.16) : warmth) * lit * glass * pane * (.23 + diffuseColor.g * 1.69);

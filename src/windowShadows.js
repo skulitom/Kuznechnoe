@@ -74,8 +74,30 @@ export const residentVertex = `
   attribute float roomAspect;
   uniform float windowTime;
   flat varying vec4 vResident;
+  flat varying vec3 vHousehold;
   vec4 resident(float seed) {
-    if (windowTime < 0. || seed <= .5 || roomAspect == 0.) return vec4(0.);
+    vHousehold = vec3(0.);
+    if (windowTime < 0. || seed == 0. || roomAspect == 0.) return vec4(0.);
+    // Most rooms stay as they were. Elsewhere somebody turns on a lamp
+    // for a while or leaves the room. Each has its own interval and offset.
+    if (fract(seed * 241.) < .28) {
+      float span = 88. + 144. * fract(seed * 137.);
+      float age = mod(windowTime + span * fract(seed * 173.), span);
+      float end = span * (.28 + .33 * fract(seed * 97.));
+      vHousehold.x = smoothstep(0., .58, age) - smoothstep(end, end + .36, age);
+    }
+    if (seed <= .5 && vHousehold.x == 0.) return vec4(0.);
+    // A curtain slides along its rail. A little of it hangs in the
+    // opening even when drawn back. Only the hem stirs in the draught.
+    if (fract(seed * 67.) < .54) {
+      float span = 54. + 73. * fract(seed * 109.);
+      float age = mod(windowTime + span * fract(seed * 149.), span);
+      float end = span * (.18 + .41 * fract(seed * 83.));
+      float draw = smoothstep(0., 2.1, age) - smoothstep(end, end + 1.6, age);
+      float side = fract(seed * 79.) < .5 ? -1. : 1.;
+      vHousehold.y = side * (.15 + draw * (.29 + .31 * fract(seed * 89.)));
+      vHousehold.z = .022 * sin(1.31 * windowTime + 57. * seed) + .015 * sin(2.23 * windowTime + 92. * seed);
+    }
     // Keep the shape of the window for the lamplight even in an empty room.
     vec4 emptyRoom = vec4(0., 0., -1., roomAspect);
     if (fract(seed * 71.) > .72) return emptyRoom;
@@ -107,6 +129,16 @@ export const residentFragment = `
   uniform sampler2D profiles;
   uniform float windowTime;
   flat varying vec4 vResident;
+  flat varying vec3 vHousehold;
+  float curtain(vec2 paneAt) {
+    if (vHousehold.y == 0.) return 1.;
+    float down = paneAt.y + .5;
+    float across = .5 - sign(vHousehold.y) * paneAt.x;
+    float edge = abs(vHousehold.y) - .045 * sin(3.5 * down) + vHousehold.z * down * down;
+    float pleat = (across - edge) / max(edge, .1);
+    float folds = cos(33. * pleat) * .09 + cos(56. * pleat) * .04;
+    return mix(.54 + folds, 1., smoothstep(edge - .018, edge + .018, across));
+  }
   // A pool of light from above, or from a reading lamp to one side.
   // In a few rooms the lower half catches the changing light of a TV.
   vec3 lamplight(vec2 paneAt, vec3 bulb, float seed) {
