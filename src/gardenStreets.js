@@ -5,6 +5,7 @@ import {
   beds, boat, bushes, central, centralEast, endTrees, fences, footpaths, gardens, greenhouses, houses, kalinovaya, klenovaya, lakeLevel, landing, lampPoles, lesnaya, lines, beryozovaya, onGardenFloor, onGardenStreets,
   pads, piers, plots, poleRuns, sands, spur, tanks, trees, woodpiles,
 } from './gardenStreetsPlan.js'
+import { lineDistances } from './lineGeometry.js'
 import { village } from './villageHouses.js'
 
 const { PI, abs, atan2, ceil, cos, floor, hypot, max, min, round, sin, sqrt } = Math
@@ -17,19 +18,41 @@ const pale = new T.Color(2.75, 3.3, 2.75), track = new T.Color(1.95, 2.35, 1.95)
 const laid = [
   [central, [[45, Infinity, 5.2, pale], [0, 48, 2.5, faint]]], [centralEast, [[0, Infinity, 4.6, pale]]], [spur, [[0, Infinity, 3.4, pale]]],
   // It widens from the junction with Tsentralnaya, and the landing begins where it ends.
-  [beryozovaya, [[landing, 50, 5, pale], [50, 56, 6.6, pale], [56, 61, 5.7, pale], [61, 66, 4.7, pale], [66, 74, 3.8, pale], [72, Infinity, 2.9, track]]], [klenovaya, [[0, 108, 2.9, track], [106, Infinity, 2.3, faint]]],
-  [kalinovaya, [[0, Infinity, 3, track]]], [lesnaya, [[92, Infinity, 3.3, track], [0, 94, 2.3, faint]]],
+  [beryozovaya, [[landing, 50, 5, pale], [49, 56, 6.6, pale], [55, 61, 5.7, pale], [60, 66, 4.7, pale], [65, 74, 3.8, pale], [72, Infinity, 2.9, track]]], [klenovaya, [[0, 108, 2.9, track], [106, Infinity, 2.5, faint]]],
+  [kalinovaya, [[0, Infinity, 3, track]]], [lesnaya, [[92, Infinity, 3.3, track], [0, 94, 2.5, faint]]],
 ]
 export function gardenRoad(line, { strip, gravel }) {
   const found = laid.find(([points]) => same(line, points))
   if (!found) return false
+  // Preserve every surveyed bend and junction. Even a four-metre sample
+  // cut the inside of the two close bends at the north end of Lesnaya.
   const street = Object.values(lines).find(({ spot }) => { const [x, z] = spot(0); return hypot(x - line[0][0], z - line[0][1]) < .01 })
-  found[1].forEach(([from, to, width, tint], i) => strip(gravel, street.beside(from, min(to, street.length), 0, 4), width, .066 + .0015 * (found[1].length - i), tint))
+  const at = lineDistances(line)
+  found[1].forEach(([from, to, width, tint], i) => {
+    const points = line.filter((p, k) => at[k] > from && at[k] < to)
+    points.unshift(street.spot(from).slice(0, 2))
+    if (to < street.length) points.push(street.spot(to).slice(0, 2))
+    // Even the faint ends of the garden lanes have two wheel tracks,
+    // with the grass down the middle. At less than 2.5 m the tread is single.
+    strip(gravel, points, width, .066 + .0015 * (found[1].length - i), tint)
+  })
   return true
 }
 
+export function gardenPaths({ strip, gravel }) {
+  // Sand widens where cars turn at the lake. Tuck each section under
+  // the previous one so that the outside of the bend has no open wedge.
+  for (const [i, { points, width }] of sands.entries()) {
+    const [[x, z], [a, b]] = points
+    const lap = .42 / hypot(a - x, b - z)
+    strip(gravel, [[x - lap * (a - x), z - lap * (b - z)], ...points.slice(1)], width, .064 - i * .002, sand)
+  }
+  for (const { points, width } of pads) strip(gravel, points, width, .062, track)
+  for (const { points, width } of footpaths) strip(gravel, points, width, .05, faint)
+}
+
 export function gardenStreets(kit) {
-  const { H, V, frame, rod, cable, solid, tops, strip, gravel, plants, petals, roadLookup } = kit
+  const { H, V, frame, rod, cable, solid, tops, plants, petals, roadLookup } = kit
   let seed = 60913
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const { at, house, fence, bed, poles, finish } = village(kit, rand)
@@ -125,9 +148,7 @@ export function gardenStreets(kit) {
   }))
 
   // ----- Ground, trees and grass -----
-  for (const { points, width } of sands) strip(gravel, points, width, .07, sand)
-  for (const { points, width } of pads) strip(gravel, points, width, .062, track)
-  for (const { points, width } of footpaths) strip(gravel, points, width, .05, faint)
+  gardenPaths(kit)
   for (const tree of [...trees, ...endTrees]) plants.trees.push(tree)
   for (const [x, z, h] of bushes) plants.shrubs.push(x, H(x, z) - .05 - .08 * h, z, h, 4 + floor(4 * rand()), rand(), rand(), rand())
   const free = (x, z, margin) => !roadLookup.blocked(x, z, null, margin) && !onGardenFloor(x, z, margin)

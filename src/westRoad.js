@@ -56,6 +56,14 @@ export function westStairs(H, frame, rod, stone) {
       const pad = frame(a, 0, b, 0)
       const top = H(a, b) + 0.06
       pad.box(0, top - 0.27, 0.44, 1.6, 0.54, 1.31, 0x938f85)
+      // The path doubles back here. Lay the two halves flush with
+      // the square landing, including the apron that meets the path.
+      if (stone) for (const side of [-1, 1]) {
+        const l = side * .4 - .394, r = side * .4 + .394
+        stone.face([pad.local(l, top + .004, -.21), pad.local(l, top + .004, 1.09),
+          pad.local(r, top + .004, 1.09), pad.local(r, top + .004, -.21)],
+          0xb1ada5, [.04, .025, .04, .471, .31, .471, .31, .025])
+      }
       steps.add(pad.local(0, 0, 0.44), 0, 1.6, 1.31, top)
     }
     const n = count || Math.max(2, Math.round(Math.abs(end - start) / 0.145))
@@ -68,42 +76,54 @@ export function westStairs(H, frame, rod, stone) {
       const u = i * run + (i ? landing : 0) + span / 2
       const top = start + ((end - start) * (i + (end >= start ? 1 : 0))) / n + 0.078
       box(u, top - 0.285, 0, span, 0.49, w, timber ? 0x60574a : 0x898581)
-      box(u, top - 0.036, 0, span - 0.018, 0.072, w + 0.031, timber ? 0x917957 : 0xb1aca6)
+      box(u, top - 0.036, 0, span - 0.018, 0.072, w + 0.031, timber ? 0x584634 : 0xb1aca6)
       if (stone) {
-        const l = u - span * 0.487,
-          r = u + span * 0.487,
-          a = w * 0.502
-        // The same weathered concrete and snow accumulation as the landings.
-        const t = i * 0.317
-        stone.face(
-          [
-            local(l, top + 0.004, -a),
-            local(l, top + 0.004, a),
-            local(r, top + 0.004, a),
-            local(r, top + 0.004, -a),
-          ],
-          timber ? 0xa28a6a : i % 3 === 0 ? 0xc6c1b9 : 0xb8b4af,
-          [t, 0, t, 0.487, t + 0.29, 0.487, t + 0.29, 0],
-        )
-        const nose = end >= start ? u - span / 2 - 0.003 : u + span / 2 + 0.003
-        if (!timber)
-          stone.face(
-            [
-              local(nose, top - 0.253, -a),
-              local(nose, top - 0.253, a),
-              local(nose, top, a),
-              local(nose, top, -a),
-            ],
-            0x948f88,
-            [t, 0, t, 0.487, t + 0.099, 0.487, t + 0.099, 0],
-          )
+        // Keep the grain at the same scale on the long terraces and
+        // short station treads. The concrete texture has joints every
+        // half repeat, so start each slab just inside a joint.
+        const a = w / 2 + .008
+        const laid = (l, r, tint, phase) => {
+          const t = .018 + phase, v = .019, end = t + (r - l) / 3.4
+          const across = v + w / (timber ? 4.1 : 3.1)
+          stone.face([local(l, top + .004, -a), local(l, top + .004, a),
+            local(r, top + .004, a), local(r, top + .004, -a)],
+            tint, [t, v, t, across, end, across, end, v])
+        }
+        const left = u - span / 2, right = u + span / 2
+        if (timber) {
+          // Four transverse boards per tread, with the darker wood of
+          // the support showing between them. Keep a single walking plane.
+          for (let j = 0; j < 4; j++)
+            laid(left + span * j / 4 + .01, left + span * (j + 1) / 4 - .01,
+              [0xb89b76, 0xa78c6a, 0xad926d][(i + j) % 3], (i * 4 + j) % 6 * .067)
+        } else {
+          laid(left + .009, right - .009, i % 3 === 0 ? 0xc6c1b9 : 0xb8b4af, (i % 2) * .5)
+          const nose = end >= start ? left - .003 : right + .003
+          const drop = Math.max(.074, Math.abs(end - start) / n)
+          const face = (low, high, tint) => stone.face([
+            local(nose, top - low, -a), local(nose, top - low, a),
+            local(nose, top - high, a), local(nose, top - high, -a),
+          ], tint, [.02, .019, .02, .47, .02 + (low - high) / 3.4, .47, .02 + (low - high) / 3.4, .019])
+          face(drop, .048, 0x948f88)
+          face(.048, 0, 0xc4beb1)
+        }
       }
       steps.add(local(u, 0, 0), ang, span, w, top)
-      if (rail) {
-        const pos = local(u, top + 0.882, w * 0.488)
-        if (i % 2 === 0 || i === n - 1) rod(local(u, top - 0.03, w * 0.488), pos, 0.036, 0x515452)
-        if (last) rod(last, pos, 0.04, 0x615c51)
-        last = pos
+      if (rail && (i % 2 === 0 || i === n - 1)) {
+        // Priozerskoye. Seat the posts inside the outer edges of the
+        // treads and return the grip to the two end posts.
+        const side = w / 2 - .092
+        const grip = local(u, top + .882, side)
+        rod(local(u, top - .03, side), grip, .036, 0x515452)
+        rod(local(u, top + .004, side), local(u, top + .035, side), .078, 0x454342)
+        if (last) rod(last, grip, .04, 0x615c51)
+        if (!i || i === n - 1) {
+          const outer = u + (i ? 1 : -1) * Math.min(.19, span * .38)
+          const tip = local(outer, top + .882, side)
+          rod(grip, tip, .04, 0x615c51)
+          rod(tip, local(u, top + .684, side), .036, 0x515452)
+        }
+        last = grip
       }
     }
     return true

@@ -3358,8 +3358,9 @@ function navigate() {
       playWith(true)
       nudged = 0
     }
-    pad.pressed.forEach(press)
+    // Let go of the old tool before starting another one in the same frame.
     pad.released.forEach(lift)
+    pad.pressed.forEach(press)
     if (padded) syncBare()
     // A run lasts until the stick comes back.
     if (Math.hypot(...pad.move) < .3) keys.delete('padRun')

@@ -31,11 +31,18 @@ export const shorePath = [
   [1834, 2430], [1841, 2460], [1852, 2490], [1873, 2524], [1899, 2560], [1920, 2588], [1936.9, 2609.1],
 ]
 export const woodPath = [[2304, 2747], [2322, 2756], [2346, 2759], [2378, 2768], [2412, 2776], [2446, 2774], [2482, 2779], [2516, 2787], [2545.9, 2784.9]]
-// Footpaths between the plots.
+// Footpaths between the plots. Widen the last few steps on the wet
+// bank and centre the worn tread on the first plank of each pier.
+export const piers = [{ from: [2048, 2753.6], to: [2040.4, 2768.6], wide: 1.15 }, { from: [2076.4, 2796], to: [2073.4, 2801.5], wide: 3 }]
+function pierPath(points, width, { from, wide }) {
+  const [x, z] = points.at(-1), [a, b] = from
+  const t = 1.7 / hypot(a - x, b - z), bank = [a + t * (x - a), b + t * (z - b)]
+  return [{ points: [...points, bank], width }, { points: [bank, from], width: min(1.65, wide + .14) }]
+}
 export const footpaths = [
   { points: shorePath, width: 1.15 }, { points: woodPath, width: 1.05 },
-  { points: [[2071.6, 2714.4], [2064, 2734], [2058, 2745], [2048, 2754]], width: 1.1 },
-  { points: [[2107, 2762], [2094, 2774], [2084, 2786], [2076, 2796]], width: 1 },
+  ...pierPath([[2071.6, 2714.4], [2064, 2734], [2058, 2745]], 1.1, piers[0]),
+  ...pierPath([[2107, 2762], [2094, 2774], [2084, 2786]], 1, piers[1]),
   { points: [[2211.5, 2647.8], [2217.5, 2639], [2222, 2630]], width: 1.1 },
   { points: [[2289, 2719], [2297, 2734], [2304, 2747]], width: 1.1 },
 ]
@@ -161,7 +168,6 @@ export const woodpiles = [[2101.6, 2665.6, .5, 3.4], [2151.6, 2664.6, -1.4, 2.6]
 
 // ----- The landing: planks out to the open water, and a boat pulled up beside them -----
 export const lakeLevel = 8
-export const piers = [{ from: [2048, 2753.6], to: [2040.4, 2768.6], wide: 1.15 }, { from: [2076.4, 2796], to: [2073.4, 2801.5], wide: 3 }]
 export const boat = [2049.6, 2764.4, 1.9]
 // The outer edge of the reeds along the gardens, with open water on its left, and the wet flat by the piers.
 export const reedBelt = [[1836, 2498], [1882, 2565], [1896, 2600], [1903, 2618], [1927, 2672], [1945, 2713], [1968, 2730], [1999, 2750]].reverse()
