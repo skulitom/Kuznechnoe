@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readTown } from './townData.mjs'
 import { places } from '../src/places.js'
 import { dice } from '../src/synth.js'
+import { halfWidth, stairPoint, stairLocal } from '../src/stairPlan.js'
 import { homeWatch, homeHeard, homeSound } from '../src/homeSounds.js'
 
 const home = { x: 0, z: 0, yaw: 0, weather: 'clear', timeOfDay: 'evening' }
@@ -65,7 +66,24 @@ test('walls, weather, distance, a change of direction and a late power cut affec
   assert.equal(homeHeard(event, { ...home, x: 50 }), undefined)
 })
 
-test('voices, the television and doors have distinct finite, quiet-ended takes', async () => {
+test('footsteps and conversations behind closed doors stay on their own landing', () => {
+  const [x, z] = stairPoint(0, -5.5)
+  const s = { ...home, x, z, stairStep: 24, weather: 'thunderstorm' }
+  const events = listen(block, s)
+  assert.deepEqual(new Set(events.map(e => e.kind)), new Set(['steps', 'murmur']))
+  assert.ok(events[0].t <= 5)
+  for (const e of events) {
+    const [u] = stairLocal(...e.site)
+    assert.ok(u < 0 && u >= -halfWidth - .01)
+    const heard = homeHeard(e, s, 0)
+    assert.ok(heard.room === 'stairs' && heard.dull < 700 && heard.level > 0)
+    assert.equal(homeHeard(e, { ...s, stairStep: 8 }, 0), undefined)
+    const [x, z] = stairPoint(halfWidth + .5, -5.5)
+    assert.equal(homeHeard(e, { ...s, x, z }, 0), undefined)
+  }
+})
+
+test('voices, footsteps, the television and doors have distinct finite, quiet-ended takes', async () => {
   const context = {
     createBuffer(channels, length, rate) {
       const wave = new Float32Array(length)
@@ -73,7 +91,7 @@ test('voices, the television and doors have distinct finite, quiet-ended takes',
     },
   }
   const signatures = new Set()
-  for (const kind of ['murmur', 'tv', 'door']) for (let take = 0; take < (kind === 'door' ? 2 : 3); take++) {
+  for (const kind of ['murmur', 'tv', 'door', 'steps']) for (let take = 0; take < (kind === 'door' ? 2 : 3); take++) {
     const buffer = await homeSound(context, kind, take)
     const wave = buffer.getChannelData(0)
     assert.ok(buffer.duration > .5 && buffer.duration <= 3)
@@ -84,8 +102,8 @@ test('voices, the television and doors have distinct finite, quiet-ended takes',
       sum += v * v
     }
     assert.ok(peak < 1 && peak > .2)
-    assert.ok(Math.sqrt(sum / wave.length) > .04)
+    assert.ok(Math.sqrt(sum / wave.length) > (kind === 'steps' ? .018 : .04))
     signatures.add(sum)
   }
-  assert.equal(signatures.size, 8)
+  assert.equal(signatures.size, 11)
 })

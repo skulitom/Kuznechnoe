@@ -1,4 +1,6 @@
-import { dice, bandpass, even, path, swell, tau, voice } from './synth.js'
+import { dice, bandpass, even, impact, path, swell, tau, voice } from './synth.js'
+import { back, flatRoom, halfWidth, inStairs, stairPoint } from './stairPlan.js'
+import { flatDepth, flatStep } from './flatPlan.js'
 import { inSlices } from './frameBudget.js'
 import { doorSound } from './doorAudio.js'
 import { fade } from './nearby.js'
@@ -28,17 +30,34 @@ function sources({ buildings, architecture }) {
   return { rooms, doors }
 }
 
+// Three doors around each inner landing. The right one on the second
+// floor belongs to the walkable flat, so nobody else lives behind it.
+function landing(s) {
+  const step = s.stairStep
+  if (!step || !inStairs(s.x, s.z) || flatRoom(s.x, s.z)) return
+  const floor = 8 + 16 * Math.round((step - 8) / 16)
+  if (Math.abs(step - floor) <= 2) return floor
+}
+
 export function homeWatch(data, random = Math.random) {
   const { rooms, doors } = sources(data)
-  let previous, hour, due
-  return (time, s) => {
+  let previous, hour, due, floor
+  return (time, s, onRoof = false) => {
     const night = s.timeOfDay === 'night', evening = s.timeOfDay === 'evening'
-    if (previous == null || time < previous || time - previous > 2 || hour !== s.timeOfDay) {
+    const here = onRoof ? undefined : landing(s)
+    if (previous == null || time < previous || time - previous > 2 || hour !== s.timeOfDay || here !== floor) {
+      floor = here
       hour = s.timeOfDay
-      due = time + (night ? 23 : 6) + 10 * random()
+      due = time + (floor ? 2 + 3 * random() + (night ? 14 : 0) : (night ? 23 : 6) + 10 * random())
     }
     previous = time
     if (time < due) return
+    if (floor) {
+      const side = Math.floor(random() * (floor === flatStep ? 2 : 3)) - 1
+      const site = stairPoint(side * halfWidth || -.704, side ? -flatDepth : -back)
+      due = time + (night ? 60 : 14) * (1 + random())
+      return { kind: random() < .5 ? 'steps' : 'murmur', floor, site, take: Math.floor(random() * 3), rate: .92 + .16 * random() }
+    }
     due = time + 4
     if (s.weather === 'thunderstorm') return
     const pick = sites => {
@@ -56,10 +75,15 @@ export function homeWatch(data, random = Math.random) {
 
 // Check again after the sound has been made. The walker may have turned,
 // gone into a shop, or gone out of earshot altogether.
-export function homeHeard({ kind, site: [x, z], rate }, s, outside = 1) {
+export function homeHeard({ kind, site: [x, z], rate, floor }, s, outside = 1) {
   if (kind === 'tv' && !powered(s)) return
   const dx = x - s.x, dz = z - s.z, distance = Math.hypot(dx, dz)
   const door = kind === 'door', quiet = s.timeOfDay === 'night' ? .6 : 1
+  if (floor) {
+    if (landing(s) !== floor) return
+    const pan = .66 * (dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw)) / Math.max(.75, distance)
+    return { level: .044 * quiet * fade(distance, 5), pan, rate, room: 'stairs', echo: .19, dull: 620 }
+  }
   const level = (door ? .083 : .054) * fade(distance, reach) * quiet * outside * (raining(s.weather) ? .56 : 1)
   if (level < .001) return
   return {
@@ -92,7 +116,16 @@ export function homeSound(context, kind, take) {
   return inSlices(function* () {
     const random = dice(37003 + 104729 * take)
     const buffer = context.createBuffer(1, rate * 3, rate), wave = buffer.getChannelData(0)
-    if (kind === 'tv') {
+    if (kind === 'steps') {
+      // A short crossing on floorboards, closest to the door in the middle.
+      let at = .05
+      for (const level of [.31, .69, 1, .67, .34]) {
+        yield
+        impact(wave, rate, random, { at, level, balance: [-16, -6, -4, -11, -18, -28, -36, -46], decay: 19 })
+        impact(wave, rate, random, { at: at + .1, level: .32 * level, balance: [-28, -14, -9, -7, -11, -18, -25, -39], decay: 36 })
+        at += .46 + .13 * random()
+      }
+    } else if (kind === 'tv') {
       // A fast commentator on a small, tinny speaker. The crowd swells
       // behind the voice and the set hums at twice the mains frequency.
       yield* murmur(wave, random, .12, 2.64, 147 + 38 * random(), .155)

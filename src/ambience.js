@@ -1237,7 +1237,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   let doors, hands, waters, swimmers, farther, flocks, lastCall = null, called = 0, breathing = 0
   let neighbours, television
   async function household(event) {
-    if (!mix?.outside) return
+    if (!mix?.outside && !event.floor) return
     const { kind, take } = event, now = context.currentTime
     try {
       const buffer = await stage.sound('home' + kind + take, () => homeSound(context, kind, take))
@@ -1278,7 +1278,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       breeze.gain.setTargetAtTime(gust(time, state.weather === 'thunderstorm'), now, .8)
     }
     for (const event of farther(time, state)) call(event)
-    const home = neighbours(time, state)
+    const home = neighbours(time, state, onRoof)
     if (home) household(home)
   }
   // Walls keep out the small birds and dull the rest. Shops drown them out.
