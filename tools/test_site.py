@@ -80,11 +80,12 @@ def state():
 # have been still for longer than that.
 def stand():
     p.evaluate("delete window.stood")
-    p.wait_for_function("""() => {
+    # Before the paving is there the walker stands just as still, on the ground below it.
+    p.wait_for_function("""ms => {
         const { elevation, eyeHeight } = JSON.parse(render_game_to_text()), at = elevation + ' ' + eyeHeight, now = performance.now()
         if (window.stood?.at !== at) window.stood = { at, now }
-        return eyeHeight === 1.77 && now - window.stood.now > 2500
-    }""")
+        return eyeHeight === 1.77 && now - window.stood.now > ms
+    }""", arg=2500 * busy)
 
 
 def click(selector):
@@ -664,6 +665,8 @@ def inventory(mobile=False):
         assert held() == 'lens'
         use('#belt [data-item=lens]')
         assert held() is None
+        # The bar is about to go away by itself. Called up by hand it stays longer.
+        use('#bagButton')
         use('#belt [data-bag]')
     else:
         for k, item in (('1', 'lens'), ('3', 'sparklers'), ('2', 'rockets'), ('2', None)):
