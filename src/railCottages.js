@@ -24,6 +24,101 @@ function windowFrame({ box }, u, v, bottom, width, height, paint) {
   box(u, bottom - 0.063, v + 0.079, width + 0.24, 0.064, 0.22, paint)
 }
 
+// The two broad windows of the mapped timber house keep their original
+// positions. Carry the board joints across both openings at the same pitch.
+// Rebate depth, the little opening lights and the side door are estimates.
+function timberFront({ solid, garageBatches }, { local: p, box }, { w, d, eave, paint }, trim) {
+  const v = d / 2, low = .97, high = 2.33, half = w / 2
+  const panel = (l, r, a, b) => {
+    const u = x => (x + half) / 2.64, t = y => (y - .19) / 2.6
+    garageBatches.boards.face([p(l, a, v), p(r, a, v), p(r, b, v), p(l, b, v)], paint,
+      [u(l), t(a), u(r), t(a), u(r), t(b), u(l), t(b)])
+  }
+  panel(-half, half, .19, low)
+  panel(-half, half, high, eave)
+  let start = -half
+  for (const u of [-1.52, 1.52]) {
+    panel(start, u - .88, low, high)
+    start = u + .88
+    const at = (x, y, z) => p(u + x, y, v + z)
+    for (const k of [-1, 1]) {
+      const x = .88 * k
+      solid.face([at(x, low, 0), at(x, high, 0), at(x, high, -.12), at(x, low, -.12)], 0x9a917c)
+      box(u + .925 * k, 1.65, v + .026, .119, 1.48, .092, trim)
+    }
+    solid.face([at(-.88, high, 0), at(.88, high, 0), at(.88, high, -.12), at(-.88, high, -.12)], 0x827a6b)
+    box(u, 1.65, v - .134, 1.77, 1.37, .052, 0xbab19c)
+    // Slightly different reflections under the transom. One narrow
+    // ventilator at the outside corner of each sash.
+    for (const k of [-1, 1]) {
+      const l = k < 0 ? -.82 : .041, r = k < 0 ? -.041 : .82
+      const glass = (a, b, tint) => solid.face([at(l, a, -.097), at(r, a, -.097),
+        at(r, b, -.097), at(l, b, -.097)], tint)
+      glass(1.04, 1.928, k * u > 0 ? 0x3f4948 : 0x374142)
+      glass(1.99, 2.27, k * u > 0 ? 0x536268 : 0x505e60)
+    }
+    box(u, 1.65, v - .076, .078, 1.34, .079, trim)
+    box(u, 1.959, v - .071, 1.75, .059, .086, trim)
+    box(u + Math.sign(u) * .493, 2.13, v - .068, .046, .292, .07, trim)
+    box(u, high + .054, v + .041, 2.04, .115, .122, trim)
+    box(u, high + .126, v + .074, 2.13, .045, .161, 0x8b887e)
+    box(u, low - .032, v + .026, 2.04, .09, .327, trim)
+  }
+  panel(start, half, low, high)
+}
+
+// The footpath comes round the corner to a house door. Stop the stone
+// sill just short of its rounded end.
+function timberDoor({ frame, rod, garageBatches }, site, p, trim) {
+  const { box, local } = frame(...p(-site.w / 2, .2, 2.2), site.a + Math.PI / 2)
+  box(0, -.084, .155, 1.29, .176, .36, 0x817965)
+  box(0, 1.035, .03, 1.17, 2.12, .09, 0x362f2a)
+  box(0, 1.04, .077, 1, 2.02, .068, 0x614335)
+  for (const k of [-1, 1]) {
+    box(.566 * k, 1.035, .074, .105, 2.07, .12, trim)
+    box(.205 * k, .58, .115, .357, .817, .027, 0x795541)
+    box(.208 * k, 1.562, .115, .37, .72, .028, 0x3e494a)
+  }
+  box(0, 2.127, .083, 1.29, .127, .127, trim)
+  box(.398, 1.055, .132, .069, .19, .047, 0x393636)
+  box(.344, 1.09, .178, .167, .031, .061, 0x9c9886)
+  // The small corrugated hood falls away from the wall. The two
+  // braces are fixed outside the casing, above head height.
+  const lip = k => local(k * .789, 2.335, .694)
+  garageBatches.cover(lip(-1), lip(1), local(-.789, 2.49, -.018), 0x717575)
+  box(0, 2.302, .682, 1.59, .071, .048, 0x504d44)
+  for (const k of [-1, 1]) {
+    const tip = local(k * .695, 2.308, .663)
+    rod(local(k * .695, 2.45, 0), tip, .031, 0x484842)
+    rod(local(k * .695, 1.982, 0), tip, .026, 0x484842)
+  }
+}
+
+function chimney({ solid, brick }, p, { w, d, eave, rise }) {
+  const u = w * .14, v = d * .22, peak = eave + rise
+  const roof = x => peak - 2 * rise * (u + x) / w
+  const cap = peak + .77, collar = roof(-.17) + .14
+  // Fold the lower edge of the flashing over the sloping sheet. The
+  // courses above its level top continue round all four corners.
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
+  const foot = (x, z) => p(u + x * .29, roof(x * .29) - .012, v + z * .29)
+  const edge = (x, z, h, r = .165) => p(u + x * r, h, v + z * r)
+  const r = .33 / 4.2, t = (cap - collar) / 3.2
+  for (const [i, [a, b]] of corners.entries()) {
+    const [c, e] = corners[(i + 1) % 4]
+    solid.face([foot(a, b), foot(c, e), edge(c, e, collar), edge(a, b, collar)], 0x585758)
+    brick.face([edge(a, b, collar), edge(c, e, collar), edge(c, e, cap), edge(a, b, cap)],
+      0xb98771, [i * r, 0, (i + 1) * r, 0, (i + 1) * r, t, i * r, t])
+    const band = (r, h, R, H, tint) => solid.face([edge(a, b, cap + h, r), edge(c, e, cap + h, r),
+      edge(c, e, cap + H, R), edge(a, b, cap + H, R)], tint)
+    band(.165, 0, .215, .025, 0x554a41)
+    band(.215, .025, .215, .1, 0x64564b)
+    band(.215, .1, .108, .1, 0x72675d)
+    band(.108, .1, .108, -.072, 0x342e29)
+  }
+  solid.face(corners.map(([a, b]) => edge(a, b, cap - .072, .108)), 0x211e1c)
+}
+
 function cottage(context, site, i) {
   const { solid, rod, frame, garageBatches: batches } = context
   const { w, d, paint, eave, rise } = site
@@ -38,10 +133,13 @@ function cottage(context, site, i) {
     batches.boards.face([a(0.19), b(0.19), b(eave), a(eave)], paint, [0, 0, 0, u, v, u, v, 0])
   }
   for (const k of [-1, 1]) {
-    wall(h => p(-w / 2, h, k * d / 2), h => p(w / 2, h, k * d / 2), w)
+    if (large && k === 1) timberFront(context, f, site, trim)
+    else wall(h => p(-w / 2, h, k * d / 2), h => p(w / 2, h, k * d / 2), w)
     wall(h => p(k * w / 2, h, -d / 2), h => p(k * w / 2, h, d / 2), d)
-    solid.face([p(-half, eave, k * length), p(half, eave, k * length),
-      p(0, eave + rise, k * length)], paint, null, [0, 1, 2])
+    // Continue the siding into the gable, with a cover board at the joint.
+    batches.boards.face([p(-half, eave, k * length), p(half, eave, k * length),
+      p(0, eave + rise, k * length)], paint, [0, 0, w / 2.64, 0, half / 2.64, rise / 2.6], [0, 1, 2])
+    box(0, eave, k * (length + .016), w + .07, .114, .061, 0x58483c)
     const edge = z => p(k * (half + 0.23), eave - rise * 0.23 / half, z)
     const overhang = length + 0.28
     batches.cover(edge(-overhang), edge(overhang), p(0, eave + rise, -overhang), sheet)
@@ -56,18 +154,20 @@ function cottage(context, site, i) {
   const v = d / 2
   box(0, eave + rise * 0.35, v + 0.04, 0.56, 0.64, 0.14, trim)
   box(0, eave + rise * 0.35, v + 0.12, 0.42, 0.52, 0.04, 0x3a3d39)
-  if (large) {
-    for (const u of [-1.52, 1.52]) windowFrame(f, u, v, 0.97, 1.76, 1.36, trim)
-    shedDoor(frame(...p(-w / 2, 0.2, 2.2), site.a + Math.PI / 2), batches, 1.05, 2.07, paint, i, true)
-  } else {
+  for (let j = -1; j <= 2; j++) {
+    const y = eave + rise * .35 + .11 * j
+    solid.face([p(-.21, y, v + .136), p(.21, y, v + .136),
+      p(.21, y - .074, v + .185), p(-.21, y - .074, v + .185)], trim)
+  }
+  if (large) timberDoor(context, site, p, trim)
+  else {
     shedDoor(frame(...p(-w * 0.233, 0.21, v), site.a), batches, 0.92, 1.95, paint, i, true)
     box(-w * 0.233, 0.11, v + 0.26, 1.29, 0.21, 0.62, 0x857d6b)
     windowFrame(f, w * 0.19, v, 0.93, w * 0.25, 1.16, trim)
   }
   windowFrame(side, -d * 0.19, 0, 0.94, 1.02, 1.14, trim)
   for (const k of [-1, 1]) windowFrame(back, k * w / 4, 0, 0.91, 0.84, 1.19, trim)
-  box(w * 0.14, eave + rise - 0.43, d * 0.22, .33, 2.46, .33, 0x775748)
-  box(w * 0.14, eave + rise + 0.82, d * 0.22, .43, 0.1, .43, 0x524942)
+  chimney(context, p, site)
 }
 
 // February 2021 view through the spruce. The wall openings and stair

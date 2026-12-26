@@ -112,19 +112,34 @@ export function railHomes({
     }
     shadow(u, 1.48, w + 0.47, 0.5)
   }
+  // Keep the photographed positions and tilt. The wall brackets,
+  // receiver heads and short loops of cable are estimates.
   function dish(u, y, dia) {
-    const p = local(u, y, 0.375)
-    tube([u, y, 0.05], [u, y, 0.39])
-    for (let j = 0; j < 16; j++) {
-      const point = (k) =>
-        local(
-          u + 0.5 * dia * Math.cos((k * Math.PI) / 8),
-          y + 0.5 * dia * Math.sin((k * Math.PI) / 8),
-          0.51 + 0.086 * Math.cos((k * Math.PI) / 8),
-        )
-      solid.face([p, point(j), point(j + 1)], 0xb5b8b9, null, [0, 1, 2])
+    // The highest dish at No. 52 sits above the flat roof. Anchor its
+    // bracket below the fascia and carry the mast up past the edge.
+    const h = Math.min(y, top - .25), rim = .5 * dia
+    box(u, h - .094, .059, .125, .353, .083, steel)
+    tube([u, h, .075], [u, h, .375], .032, steel)
+    tube([u, h - .242, .076], [u, h, .34], .019, steel)
+    if (y > h) tube([u, h, .375], [u, y, .375], .029, steel)
+    const point = (k, r, back = 0) => {
+      const a = k * Math.PI / 8, side = Math.cos(a) * r
+      return local(u + rim * side, y + rim * r * Math.sin(a), .375 + .135 * r * r + .086 * side - back)
     }
-    tube([u, y - 0.47 * dia, 0.5], [u - 0.1, y, 0.756], 0.014)
+    const centre = local(u, y, .375)
+    for (let j = 0; j < 16; j++) {
+      const a = point(j, .55), b = point(j + 1, .55), l = point(j, 1), r = point(j + 1, 1)
+      solid.face([centre, a, b], 0xb5b8b9, null, [0, 1, 2])
+      solid.face([a, l, r, b], 0xb5b8b9)
+      solid.face([l, point(j, 1, .023), point(j + 1, 1, .023), r], 0x797d7d)
+    }
+    const feed = [u - .1, y, .756]
+    tube([u, y - rim, .51], feed, .014, steel)
+    tube(feed, [u - .076, y, .659], .037, 0xd0caba)
+    // A drip loop before the cable enters the brickwork below the bracket.
+    const loop = [u + .13, h - .441, .106]
+    tube([u, h, .28], loop, .009, 0x383635)
+    tube(loop, [u + .172, h - .287, .01], .009, 0x383635)
   }
   if (seven || eight || nine) {
     if (end) {
