@@ -200,7 +200,7 @@ import { dryBurs, handful, isFind, mouthful } from './foragePlan.js'
 import { Mushroom } from './mushroomIcon.js'
 import { blowTime, dandelionPlay } from './dandelion.js'
 import { layTime, remedyPlay } from './remedy.js'
-import { flockful } from './feedPlan.js'
+import { wildlife } from './wildlife.js'
 import { seedPlay } from './seedPlay.js'
 import { Plantain } from './plantainIcon.js'
 import { Snowballs } from './snowmanIcon.js'
@@ -4083,6 +4083,7 @@ async function start() {
   }
   let simTime = performance.now()
   const breaks = splashWatch()
+  const stepWildlife = wildlife({ s, world, friends, ambience, bag, seeds, wild })
   // What the lake shows of everybody in it.
   function stirWater(dt) {
     if (!world || (s.mode !== 'walk' && s.mode !== 'aerial')) return
@@ -4176,38 +4177,7 @@ async function start() {
     if (treads.step(dt, friends.others) && s.mode === 'walk') dirty = true
     if (spray?.step(dt)) dirty = true
     if (world?.ship.step(s, dt)) dirty = true
-    const petting = world?.cats.petting, purring = world?.cats.purring
-    const catsMoved = world?.cats.step(s, dt, friends.others, !friends.led)
-    if (world?.cats.about) ambience.expectCats()
-    for (const word of world?.cats.words ?? []) ambience.meow(word)
-    s.petting = world?.cats.stroked
-    if (catsMoved) {
-      // Resolve nearby footfalls even on software WebGL. Save the slower
-      // refresh budget for distant cats and small changes of pose.
-      if (petting || world.cats.closeMotion || time - lastFrame > (world.software ? 85 : 28))
-        dirty = true
-    }
-    if (world?.cats.purring !== purring) {
-      if (world.cats.purring) ambience.purr(world.cats.purring.nature)
-      else ambience.stopPurr()
-    }
-    if (world?.snakes.step(s, dt, friends.others)) dirty = true
-    if (world?.snakes.noticed) bag.unlock('snake')
-    if (world?.glowworms.step(s, dt, friends.others) && !world.software && time - lastFrame > 28) dirty = true
-    // The clock sets the beat of the crickets too, so friends hear the same ones.
-    if (world?.crickets.step(s, dt, friends.others, Date.now() / 1000) && !world.software && (world.crickets.close || time - lastFrame > 28)) dirty = true
-    for (const voice of world?.crickets.sounds ?? []) ambience.chirp(voice)
-    if (world?.insects.step(s, dt, friends.others, wild) && !world.software && (world.insects.close || time - lastFrame > 28)) dirty = true
-    if (world?.dragonflies.step(s, dt, friends.others) && !world.software && (world.dragonflies.close || time - lastFrame > 28)) dirty = true
-    // The clock on the wall is the same for everybody, and so is what passes high above.
-    if (world?.birds.step(s, dt, friends.others, Date.now() / 1000, world.cats.prowling) && !world.software && (world.birds.close || time - lastFrame > 28)) dirty = true
-    if (world) ambience.birds(world.birds)
-    if (seeds.handfuls && world?.birds.feeding(s.x, s.z) >= flockful) bag.unlock('pigeons')
-    if (world?.animals.step(s, dt, friends.others, Date.now() / 1000, friends.drops) && !world.software && (world.animals.close || time - lastFrame > 28)) dirty = true
-    for (const { name, x, z } of world?.animals.sounds ?? []) ambience.forage(name, { x, z }, .5 + .5 * Math.random())
-    for (const voice of world?.animals.voices ?? []) ambience.yard(voice)
-    for (const id of world?.animals.cleared ?? []) friends.clear(id)
-    if (world?.birds.mirrored) world.ripple(time)
+    if (stepWildlife(dt, time, lastFrame)) dirty = true
     if (s.mode === 'walk') ambience.update(time * 0.001, player.onRoof, friends.others, petards.live, fireworkShow.shells)
     if (world?.tv.on) world.tv.update(s, !ambience.enabled, tapeFailed)
     if (flight) {

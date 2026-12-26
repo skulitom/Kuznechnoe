@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { wildlife } from '../src/wildlife.js'
+import { flockful } from '../src/feedPlan.js'
+
+const groups = ['cats', 'snakes', 'glowworms', 'crickets', 'insects', 'dragonflies', 'birds', 'animals']
+function walk(software = false) {
+  const calls = [], s = { x: 10, z: 12 }
+  const world = { software, ripple: time => calls.push(time) }
+  for (const name of groups) world[name] = { step() { calls.push(name); return this.moved } }
+  const heard = value => calls.push(value)
+  const friends = { others: [], clear: heard }, bag = { unlock: heard }, seeds = {}
+  const ambience = { birds() {}, meow: heard, purr: heard, stopPurr: () => heard('stop'), chirp: heard, yard: heard }
+  const step = wildlife({ s, world, friends, ambience, bag, seeds })
+  return { calls, s, world, seeds, step }
+}
+
+test('a redraw for a snake still advances the remaining wildlife and handles their events', () => {
+  const { calls, world, seeds, step } = walk()
+  world.snakes.moved = world.snakes.noticed = true
+  world.crickets.sounds = ['chirp']
+  seeds.handfuls = 1
+  world.birds.feeding = (x, z) => x === 10 && z === 12 ? flockful : 0
+  world.birds.mirrored = true
+  world.animals.voices = ['bark']
+  world.animals.cleared = ['crumb']
+  assert.equal(step(.01, 100, 90), true)
+  assert.deepEqual(calls, ['cats', 'snakes', 'snake', 'glowworms', 'crickets', 'chirp', 'insects', 'dragonflies',
+    'birds', 'pigeons', 'animals', 'bark', 'crumb', 100])
+})
+
+test('software draws nearby cat movement immediately and still simulates quiet frames', () => {
+  const { world, calls, step } = walk(true)
+  for (const name of groups.slice(2)) world[name].moved = world[name].close = true
+  assert.equal(step(.1, 100, 0), false)
+  assert.deepEqual(calls, groups)
+  world.cats.moved = true
+  assert.equal(step(.01, 100, 15), false)
+  assert.equal(step(.01, 101, 15), true)
+  world.cats.closeMotion = true
+  assert.equal(step(.01, 102, 101), true)
+  world.software = false
+  world.cats.moved = false
+  assert.equal(step(.01, 103, 102), true)
+  for (const name of groups.slice(2)) world[name].close = false
+  assert.equal(step(.01, 130, 102), false)
+  assert.equal(step(.01, 131, 102), true)
+})
+
+test('without a 3D world, a step clears petting and leaves the map alone', () => {
+  const s = { petting: true }
+  assert.equal(wildlife({ s })(.01, 100, 10), false)
+  assert.equal(s.petting, undefined)
+})
