@@ -7,18 +7,14 @@ import { onBendPaving } from './railBendPlan.js'
 import { onPioneerPaving, hallMeadow } from './pioneerGreen.js'
 import { inCourt } from './fountainPlan.js'
 import { byYard } from './novYards.js'
-import { waterVisibility, reuseReflection, spareView } from './waterVisibility.js'
-import { snowPrints, winterSand, winterIce } from './lakeWinter.js'
+import { snowPrints, winterSand } from './lakeWinter.js'
 import { shoreOpening, beachClearing, shoreSurface, sandTrack } from './shoreAccess.js'
 import { pathDistance } from './ridgeClearings.js'
-import { eastSurface, groundNoise, parishSoil, noise } from './stoneSurface.js'
+import { eastSurface, groundNoise, parishSoil } from './stoneSurface.js'
 import { looseGround } from './grit.js'
-import { pondFinder, wildPonds } from './pondPlan.js'
-import { lifeTexture, lilyPads, mireLilies, pondWater } from './pondWater.js'
-import { runningWater } from './streams.js'
 import { minerals } from './granite.js'
 import { knollGround, knollLight } from './knollGround.js'
-import { atOnce, inSlices } from './frameBudget.js'
+import { atOnce } from './frameBudget.js'
 import { blossomGLSL } from './birdCherry.js'
 import { forestFloor } from './treeShade.js'
 import { litterMap, fallenLeaves, driftingLeaves } from './forestFloor.js'
@@ -31,13 +27,11 @@ import { climbTrees } from './climbTrees.js'
 import { rootedApart, isRooted, trunkOf } from './elbowRoom.js'
 import { plantTree, plantShrub, treePose, heldAt, raised, variationGLSL } from './treePlacement.js'
 import { brightest, formLimits, treeViews, viewGLSL } from './treeViews.js'
-import { clearing } from './centralPlan.js'
 import { courtWinter } from './courtWinter.js'
 import { yardWood } from './stationRoads.js'
 import { onCentreBay } from './centrePlan.js'
 import { onHospital } from './hospitalPlan.js'
 import { onLawn, onRestHouse } from './restHousePlan.js'
-import { mistGLSL } from './groundMist.js'
 import { onMilka } from './milkaPlan.js'
 import { bankGround } from './dutyPlan.js'
 import { onFireStation, stationGrounds } from './fireStationPlan.js'
@@ -48,15 +42,13 @@ import { onShkolnayaFloor } from './shkolnayaPlan.js'
 import { onAlmazFloor } from './almazPlan.js'
 import { onBackyard } from './backyardPlan.js'
 import { onGardenFloor } from './gardenStreetsPlan.js'
-import { onMiddleFloor, onMiddlePlots } from './tsentralnayaHomesPlan.js'
-import { bedTexture, clearWater, growOnBed, lakeLilies, lilyRafts, troddenSand } from './lakeBed.js'
+import { onMiddleFloor } from './tsentralnayaHomesPlan.js'
+import { troddenSand } from './lakeBed.js'
 import { vergeSurface } from './okunovkaVerge.js'
 import { lakeFloor } from './lakeWoods.js'
-import { matPicture, matStep, matWater } from './railMat.js'
 import { meadowShader, marshTreeHeight, onSandHeaps } from './railMarsh.js'
 import { thinSnow } from './junctionSnow.js'
 import { bankSurface, forkMargin } from './gagarinaFork.js'
-import { trodden } from './pionerskayaPlan.js'
 import { inHedge } from './molodyozhnayaPlan.js'
 import { onStadium } from './stadiumPlan.js'
 import { powerClearing, onPowerApron } from './substationPlan.js'
@@ -68,7 +60,6 @@ import { gridFaces, inStrips, remember } from './stretches.js'
 import { treeIndex } from './fallenSticks.js'
 import { drawnKind, grownAmongOthers, treeKind } from './treeKinds.js'
 import { besideGrid, groves } from './groveGround.js'
-import { Reflector } from 'three/addons/objects/Reflector.js'
 import { sceneryRandom } from './scenery.js'
 
 export const rand = sceneryRandom()
@@ -868,395 +859,8 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
   return { samples, lay, shelter }
 }
 
-// Fractal cirrus, haze at the horizon and a warm directional glow.
-export function sky(scene, overcast, season, climate) {
-  let dome = new T.Mesh(
-    new T.SphereGeometry(5100, 48, 24),
-    new T.ShaderMaterial({
-      side: T.BackSide,
-      uniforms: { overcast, season, ...climate },
-      depthWrite: false,
-      vertexShader: `varying vec3 v;
-      void main(){v=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,
-      fragmentShader: `varying vec3 v; uniform float overcast; uniform vec3 season;
-      uniform vec3 sunRay, zenith, horizon;
-      uniform vec4 air, lightning;
-      uniform float stormTime,silver;
-      ${mistGLSL}
-      ${noise}
-      void main(){
-        vec3 d=normalize(v),rim=horizon;float h=max(.001,d.y);
-        float glow=clamp(dot(d,sunRay),0.,1.);
-        float dusk=1.-smoothstep(.12,.40,sunRay.y);
-        vec3 c=mix(horizon,zenith,smoothstep(.0,.64,pow(h,.72)));
-        float cloud=fbm(d.xz*vec2(2.2,3.)/(h+.03));
-        float cover=smoothstep(.46,.76,cloud)*smoothstep(.02,.25,h);
-        if(overcast>.5){
-          vec2 sky=d.xz/(.078+h);
-          sky-=vec2(.017,.008)*max(0.,stormTime);
-          float sheet=fbm(sky*vec2(.83,1.74)+vec2(4.,8.));
-          float density=.43*sheet+.17*cloud+.24*fbm(sky*.45+3.);
-          vec3 grey=mix(vec3(.34,.39,.41),vec3(1.17,1.11,1.06),smoothstep(.19,.68,density));
-          grey=mix(grey,vec3(.86,.908,.966),.73*season.z);
-          c=horizon*(grey+.12*glow)*(1.-.31*air.z);
-          if(stormTime>=0.){
-            float edge=smoothstep(.24,.63,density);
-            c=horizon*mix(vec3(1.08,1.04,1.02),vec3(.105,.14,.21),edge);
-            if(lightning.w>0.){
-              vec3 origin=normalize(lightning.xyz-cameraPosition);
-              float flare=pow(max(0.,dot(d,origin)),13.);
-              c+=lightning.w*vec3(.59,.71,1.)*(.08+flare*(1.22-.82*edge));
-            }
-          }
-        }else if(air.w>1.5){
-          // The sun is just under the horizon in the north. Its glow lies along the ground there
-          // and turns from apricot through pale yellow and green to blue higher up.
-          float side=.5+.5*dot(normalize(d.xz+1e-5),vec2(.2,-.98)),north=side*side*(.35+.65*side);
-          vec3 glowing=mix(vec3(.30,.47,.60),mix(vec3(.86,.74,.50),vec3(1.1,.55,.28),exp(-h*8.)),exp(-h*3.1));
-          c=mix(horizon*vec3(.96,.93,1.02),zenith,smoothstep(0.,.72,pow(h,.62)));
-          c=mix(c,glowing,north*exp(-h*1.7));
-          // Only the brightest stars show.
-          vec2 q=d.xz/(d.y+1.5)*187.;
-          float star=smoothstep(.9935,.9995,hash(floor(q)))*(1.-smoothstep(.0,.15,length(fract(q)-.5)));
-          c+=star*smoothstep(.2,.7,h)*(1.-.8*north)*.62;
-          vec3 veil=mix(vec3(.125,.165,.26),vec3(.86,.42,.33),clamp(1.5*north*exp(-h*4.2),0.,1.));
-          c=mix(c,veil,cover*mix(.5,.72,north));
-          if(silver>0.){
-            vec2 up=d.xz/(h+.045);
-            float fold=fbm(up*vec2(.55,.9)+17.),wave=.5+.5*sin(dot(up,vec2(2.1,6.4))+7.*fold);
-            float band=smoothstep(.045,.1,h)*(1.-smoothstep(.17,.34,h))*smoothstep(.62,.93,side);
-            c+=silver*band*smoothstep(.36,.72,fold)*(.4+.6*wave)*vec3(.34,.52,.68)*(1.-.75*cover);
-          }
-          // A summer moon stays low in the south.
-          float moon=dot(d,normalize(vec3(.52,.17,.84)));
-          c+=vec3(1.,.83,.58)*(.09*pow(max(0.,moon),60.)+1.1*smoothstep(.99986,.99991,moon));
-          rim=mix(horizon,vec3(1.,.54,.31),.9*north);
-        }else if(air.w>.5){
-          vec2 q=d.xz/(d.y+1.5)*187.;
-          float star=hash(floor(q));
-          float point=1.-smoothstep(.0,.15,length(fract(q)-.5));
-          c+=smoothstep(.957,.999,star)*point*smoothstep(.04,.38,h)*.88;
-          c+=vec3(.63,.79,1.)*(.18*pow(glow,97.)+1.8*smoothstep(.99986,.99991,glow));
-          c=mix(c,vec3(.032,.046,.081),cover*.62);
-        }else{
-          vec3 cloudColor=mix(vec3(1.,.973,.925),vec3(.88,.4,.29)+vec3(.43,.29,.15)*glow,dusk);
-          c=mix(c,cloudColor,cover*.95);
-          vec3 sunColor=mix(vec3(1.,.82,.51),vec3(1.,.44,.14),dusk);
-          c+=sunColor*(.36*pow(glow,6.)+(.7*pow(glow,110.)+2.*smoothstep(.9998,.99992,glow))*(1.-cover*.86));
-        }
-        c=mix(rim,c,smoothstep(0.,air.w>1.5&&overcast<.5?.05:.14,h));
-        // Mist around the eye also dims the foot of the sky.
-        if(mist.x>0.){
-          vec4 veil=groundMist(vec3(d.x,0.,d.z),vec2(0.),vec2(0.));
-          c=mix(c,veil.rgb,1.-exp(-mist.x*mistEye.x*exp(-max(0.,mistEye.y)*mist.y)*min(500.,1./(mist.y*h))));
-        }
-        gl_FragColor=vec4(c,1.);
-        #include <colorspace_fragment>
-      }`,
-    }),
-  )
-  dome.frustumCulled = false
-  dome.renderOrder = 100
-  scene.add(dome)
-  return dome
-}
-
-export function water(scene, lakes, shore, season, small, streams, overcast, tracks, flashlight, camera, fires, mist) {
-  const verts = [],
-    idx = []
-  const mainLevel =
-    lakes.find(([, ring]) => ring.some(([x, z]) => x > 1100 && x < 1350 && z > 440 && z < 650))?.[0] ?? 12
-  for (const [h, outer, holes] of lakes) {
-    const ring = (r) => r.map(([x, z]) => new T.Vector2(x, -z))
-    const path = ring(outer),
-      cuts = holes.map(ring)
-    const start = verts.length / 3
-    const faces = T.ShapeUtils.triangulateShape(path, cuts)
-    for (const ring of [path, ...cuts]) for (const p of ring) verts.push(p.x, p.y, h - mainLevel)
-    for (const face of faces) idx.push(...face.map((i) => i + start))
-  }
-  // Let the water reach a little way under the banks, so that the ground draws the edge.
-  for (const [h, ring] of wildPonds(lakes)) {
-    let area = 0
-    for (const [i, [x, z]] of ring.entries()) {
-      const [u, v] = ring[(i + 1) % ring.length]
-      area += x * v - u * z
-    }
-    const reach = area > 0 ? 2.6 : -2.6
-    for (const [i, [x, z]] of ring.entries()) {
-      const [u, v] = ring[(i + 1) % ring.length], [a, b] = ring[(i + 2) % ring.length]
-      const l = Math.hypot(u - x, v - z) || 1, m = Math.hypot(a - u, b - v) || 1
-      const nx = (v - z) / l * reach, nz = (x - u) / l * reach, k = verts.length / 3
-      for (const [e, f] of [[x, z], [u, v], [u + nx, v + nz], [x + nx, z + nz], [u + (b - v) / m * reach, v + (u - a) / m * reach]])
-        verts.push(e, -f, h - mainLevel)
-      for (const [i, j, l] of [[k, k + 1, k + 2], [k, k + 2, k + 3], [k + 1, k + 4, k + 2]]) {
-        const [a, b, c] = [i, j, l].map(n => 3 * n)
-        const up = (verts[b] - verts[a]) * (verts[c + 1] - verts[a + 1]) - (verts[b + 1] - verts[a + 1]) * (verts[c] - verts[a])
-        if (up) idx.push(i, up > 0 ? j : l, up > 0 ? l : j)
-      }
-    }
-  }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
-  geo.setIndex(idx)
-  const shader = {
-    uniforms: {
-      tDiffuse: { value: null },
-      color: { value: null },
-      textureMatrix: { value: null },
-      shore: { value: null },
-      bed: { value: null },
-      pondLife: { value: null },
-      floatingMat: { value: null },
-      matSize: { value: new T.Vector2() },
-      mirrorLevel: { value: -1000 },
-      snowTracks: { value: null },
-      clock: { value: 0 },
-      swimmer: { value: new T.Vector4() },
-      season: { value: null },
-    },
-    vertexShader: `uniform mat4 textureMatrix;
-      varying vec4 proj; varying vec3 wp;
-      void main(){proj=textureMatrix*vec4(position,1.);wp=(modelMatrix*vec4(position,1.)).xyz;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `
-      varying vec4 proj;varying vec3 wp;
-      uniform sampler2D tDiffuse,shore,bed,pondLife,floatingMat;
-      uniform vec2 matSize;
-      ${snowPrints}
-      uniform float clock,cloudLevel,mirrorLevel,dusk;uniform vec3 season,zenith;
-      uniform vec4 swimmer;
-      ${noise}
-      ${lilyPads}
-      ${lilyRafts}
-      void main(){
-        vec3 ray=cameraPosition-wp;float dist=length(ray);ray/=dist;
-        float t=clock*.36;
-        vec2 p=wp.xz;
-        float depth=texture2D(shore,p*vec2(1.,-1.)/5600.+.5).r;
-        float ripple=noise(p*vec2(.32,1.8)+t)*.57+noise(p*vec2(1.2,4.1)-t)*.26+noise(p*vec2(.073,.4)-t*.66)*.23;
-        float a=fbm(p*.037);
-        vec2 bend=vec2(a-.5,ripple-.52)*.068;
-        // Short ripples around the swimmer spread farther during a stroke.
-        float crest=0.;
-        if(swimmer.z>0.){
-          vec2 offset=p-swimmer.xy;
-          float radius=length(offset);
-          float wake=swimmer.z*(.4+.6*swimmer.w)*(1.-smoothstep(.26,1.15+1.65*swimmer.w,radius));
-          float detail=noise(p*vec2(7.,13.)+clock*.92);
-          float phase=radius*17.-clock*5.+ripple*2.4+detail*1.25;
-          float wave=sin(phase)*wake;
-          bend+=offset/max(.05,radius)*wave*.047;
-          crest=pow(max(wave,0.),5.)*(.4+detail);
-        }
-        vec3 reflected=texture2D(tDiffuse,clamp(proj.xy/proj.w+bend,.001,.999)).rgb;
-        vec3 blue=mix(vec3(.046,.255,.245),vec3(.011,.135,.209),smoothstep(.0,.5,depth));
-        bool okunovka=p.x> -1050.&&p.x< -644.&&p.y> -1545.&&p.y< -1177.;
-        blue*=.75+.4*a+.27*ripple;
-        float fresnel=.12+.74*pow(1.-max(0.,ray.y),4.);
-        if(okunovka){
-          ${clearWater}
-          // Darken the little pools where the stream beds meet the sand.
-          float outlet=min(length(p+vec2(691.,1442.4)),length(p+vec2(1042.2,1512.6)));
-          blue=mix(under,vec3(.027,.059,.043),1.-smoothstep(.95,5.61,outlet+.68*(a-.5)));
-          // Small waves tilt towards the viewer and mirror higher, bluer sky than still water would.
-          float open=smoothstep(2.,14.,bank);
-          bend*=.22+.33*open;
-          bend.y-=.02*open*(1.-ray.y);
-          reflected=texture2D(tDiffuse,clamp(proj.xy/proj.w+bend,.001,.999)).rgb*vec3(.74,.83,.92);
-          fresnel=.02+.84*pow(1.-max(0.,ray.y),4.6);
-        }
-        vec3 c=mix(blue,reflected,fresnel);
-        float straw=0.;
-        if(p.x>1945.&&p.x<2040.&&p.y>158.&&p.y<218.) {
-          // Quieter ripples in the shelter of the alders.
-          bend*=.14+.12*depth;
-          reflected=texture2D(tDiffuse,clamp(proj.xy/proj.w+bend,.001,.999)).rgb;
-          vec3 shallows=mix(vec3(.074,.087,.043),vec3(.013,.053,.042),smoothstep(0.,.42,depth));
-          c=mix(shallows,reflected*vec3(.67,.77,.75),fresnel);
-        }
-        else if(p.x>1355.&&p.x<1655.&&p.y> -785.&&p.y< -477.) {
-          // Dark peat and nearly still water under a mirrored skyline.
-          bend*=.047+.056*depth;
-          reflected=texture2D(tDiffuse,clamp(proj.xy/proj.w+bend,.001,.999)).rgb;
-          vec3 bog=mix(vec3(.005,.010,.008),vec3(.026,.033,.018),a);
-          float glass=.20+.61*pow(1.-max(0.,ray.y),3.);
-          reflected*=mix(vec3(.29,.34,.27),vec3(.49,.61,.68),smoothstep(.026,.59,reflected.g));
-          c=mix(bog*.54,reflected,glass);
-          float leaf=smoothstep(.851,.962,noise(p*18.)*.74+.4*fbm(.61*p));
-          c=mix(c,vec3(.143,.144,.037),leaf*(1.-smoothstep(.025,.25,depth)));
-          ${mireLilies}
-        }
-        else if(p.x>182.&&p.x<299.&&p.y< -90.&&p.y> -384.){
-          // From duckweed under the deck into one sheltered, reflective lake.
-          bend*=.25;
-          reflected=texture2D(tDiffuse,clamp(proj.xy/proj.w+bend*.35,.001,.999)).rgb;
-          float marsh=smoothstep(-181.,-118.,p.y+23.*(a-.5));
-          // Brown with peat, and nearly black in the deeper pools.
-          vec3 tea=mix(vec3(.013,.014,.0085),vec3(.008,.035,.017),marsh);
-          vec3 tint=mix(vec3(.74,.75,.68),vec3(.35,.5,.24),marsh);
-          vec3 skyTint=mix(vec3(.36,.383,.272),vec3(.101,.142,.061),marsh);
-          float haze=smoothstep(35.,133.,dist);
-          c=mix(tea,mix(reflected*tint,skyTint,.48*haze),fresnel*(.72+.18*haze-.36*marsh));
-          if(marsh>0.){
-            float weed=fbm(p*1.17+vec2(.007*t,0.));
-            float dots=noise(p*102.+ripple*.48);
-            float leaves=marsh*smoothstep(.36,.68,weed)*smoothstep(.26,.71,dots);
-            c=mix(c,vec3(.098,.178,.03)*(.57+dots*.56),leaves);
-            float shade=abs(dot(p-vec2(273.8,-104.15),vec2(.205,.979)));
-            c*=.41+.59*smoothstep(.51,1.39,shade);
-          }
-        }
-        else if(okunovka){
-          c+=vec3(.64,.8,.91)*smoothstep(.82,.98,ripple)*.05;
-          ${lakeLilies(small)}
-        }
-        else {
-          ${pondWater}
-        }
-        c+=vec3(1.,.88,.58)*pow(max(0.,dot(reflect(-ray,normalize(vec3(bend.x*9.,1.,bend.y*7.))),sunRay)),170.)*1.7*(1.-cloudLevel)*step(air.w,1.5);
-        c+=vec3(.18,.25,.26)*crest;
-        c=mix(c,vec3(.55,.66,.72)*(.78+.25*a),season.z);
-        ${winterIce}
-        ${matWater}
-        c=mix(c,vec3(.36,.29,.17),straw*.8);
-        c=mix(c,vec3(.69,.81,.87),1.-exp(-pow(dist*.00031,2.)));
-        gl_FragColor=vec4(c,1.);
-        #include <colorspace_fragment>
-      }`,
-  }
-  const lake = new Reflector(geo, {
-    shader,
-    textureWidth: (small ? 384 : 768) * spareView,
-    textureHeight: (small ? 384 : 512) * spareView,
-    multisample: 0,
-  })
-  // Reflector clones its source camera on first use. Cache that camera before
-  // attaching the hands, or the clone copies every prop and serializes the
-  // textures referenced by their userData. Each reflection updates the lens.
-  lake.getReflectionCamera(camera)
-  lake.rotation.x = -Math.PI / 2
-  lake.position.y = mainLevel
-  const u = lake.material.uniforms
-  u.shore.value = shore
-  u.bed.value = bedTexture(lakes)
-  u.pondLife.value = lifeTexture()
-  const { data: mat, cols, rows } = matPicture()
-  const floating = u.floatingMat.value = new T.DataTexture(mat, cols, rows)
-  floating.magFilter = floating.minFilter = T.LinearFilter
-  floating.needsUpdate = true
-  u.matSize.value.set(cols * matStep, rows * matStep)
-  u.snowTracks.value = tracks
-  u.cloudLevel = overcast
-  u.season = season
-  const creek = runningWater(scene, streams, u, mainLevel, noise, overcast)
-  lake.frustumCulled = false
-  // Draw after buildings, terrain and trees so hidden water fails the depth test.
-  lake.renderOrder = 90
-  const visibility = waterVisibility(), streamVisibility = waterVisibility()
-  // Streams draw separately after the opaque water. Measure their own
-  // depth-tested pixels when they could use this mirror. A hillside or a
-  // railway bank can hide the whole stream even a few metres from it.
-  let testStream = false
-  creek.mesh.onBeforeRender = renderer => {
-    if (testStream) streamVisibility.begin(renderer.getContext())
-  }
-  creek.mesh.onAfterRender = renderer => {
-    if (testStream) streamVisibility.end(renderer.getContext())
-  }
-  lake.onAfterRender = renderer => visibility.end(renderer.getContext())
-  scene.add(lake)
-  // Reuse the reflected landscape while only the ripples are animating.
-  const before = lake.onBeforeRender
-  const last = new T.Matrix4()
-  let lastFov = 0, playerLevel = null, relight = false
-  const findMirror = pondFinder(lakes)
-  let walking = false, lastPlane, lastTime = -Infinity, now = 0
-  lake.onBeforeRender = function (renderer, scene, camera) {
-    // The lake and stream shaders replace the entire reflection with ice.
-    // Skip the second town render and start with a fresh mirror on thaw.
-    if (season.value.z === 1) {
-      lastFov = 0
-      testStream = false
-      return
-    }
-    const gl = renderer.getContext()
-    if (relight || !last.equals(camera.matrixWorld) || lastFov !== camera.fov) {
-      // Only one reflection pass. Use the plane of the pond that fills most of the view.
-      const { x, y, z } = camera.position
-      const pond = findMirror(x, y, z)
-      const lakeLevel = playerLevel ?? (pond?.distance < 12 ? pond.level : null)
-      const level = lakeLevel ?? creek.level(camera)
-      testStream = lakeLevel == null && level != null
-      const dy = (level ?? pond?.level ?? mainLevel) - mainLevel
-      const river = testStream && streamVisibility.needsMirror(gl, camera, false)
-      const inland = walking && level == null && (!pond || pond.distance > 32)
-      const visible = visibility.needsMirror(gl, camera, playerLevel != null || river, inland)
-      const reuse = walking && playerLevel == null && lastPlane === dy && !relight &&
-        lastFov === camera.fov && reuseReflection(last, camera, now - lastTime)
-      if ((lastFov || inland && lastTime !== -Infinity) && (!visible || reuse)) {
-        visibility.begin(gl)
-        return
-      }
-      relight = false
-      last.copy(camera.matrixWorld)
-      lastTime = now
-      lastPlane = dy
-      u.mirrorLevel.value = mainLevel + dy
-      lastFov = camera.fov
-      // Reflector renders this scene again. Three.js can rebuild matrixWorld
-      // in that pass, so subtracting dy a second time sinks the lake on
-      // every frame with camera motion. Restore the saved height exactly.
-      const baseY = this.matrixWorld.elements[13]
-      this.matrixWorld.elements[13] = baseY + dy
-      // The reflection camera must not project a second, mirrored beam.
-      const enabled = flashlight.value.w, misty = mist.value.x
-      flashlight.value.w = mist.value.x = 0
-      const glow = fires.value.elements, one = glow[3], two = glow[7]
-      glow[3] = glow[7] = 0
-      creek.mesh.visible = false
-      const lens = camera.projectionMatrix.elements, across = lens[0], up = lens[5]
-      lens[0] /= spareView
-      lens[5] /= spareView
-      try {
-        before.call(this, renderer, scene, camera)
-      } finally {
-        lens[0] = across
-        lens[5] = up
-        flashlight.value.w = enabled
-        mist.value.x = misty
-        glow[3] = one
-        glow[7] = two
-        creek.mesh.visible = true
-        this.matrixWorld.elements[13] = baseY
-      }
-      if (dy) u.textureMatrix.value.multiply(new T.Matrix4().makeTranslation(0, 0, -dy))
-    }
-    visibility.begin(gl)
-  }
-  return {
-    target: lake.getRenderTarget(),
-    mirrors: [lake, creek.mesh],
-    // What is planted on Okunovka once its shore is known.
-    grow: cover => growOnBed(u.bed.value, cover),
-    tick: (t, state) => {
-      u.clock.value = t
-      walking = state.mode === 'walk' && !state.target
-      now = t
-      playerLevel = state.mode === 'walk' ? state.waterLevel : null
-      const wet = playerLevel != null && !state.onIce
-      u.swimmer.value.set(state.x, state.z, wet ? state.immersion : 0, state.swimPace ?? 0)
-    },
-    // Lighting changes need a new mirror only if water can be seen.
-    // A resize or a change of geometry can also expose hidden water.
-    relight: () => {
-      relight = true
-    },
-    refresh: () => {
-      lastFov = 0
-    },
-  }
-}
+export { sky } from './sky.js'
+export { water } from './lakeSurface.js'
 
 // Paint a small atlas of layered branches. The instanced crowns lean toward
 // overhead cameras, keeping a full silhouette at high viewing angles.

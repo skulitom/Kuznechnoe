@@ -30,6 +30,17 @@ export function wildPonds(lakes) {
     !(railway && railway[1].includes(pond[1][0])))
 }
 
+// The sign tells the bank mesh and plants which side of the ring faces land.
+// The magnitude tells the mirror how much water a pond covers.
+export function signedArea(ring) {
+  let area = 0
+  for (const [i, [x, z]] of ring.entries()) {
+    const [u, v] = ring[(i + 1) % ring.length]
+    area += x * v - u * z
+  }
+  return area / 2
+}
+
 // Round the corners of the map and let the bank wander by up to a metre.
 const smoothed = new WeakMap()
 export function shoreLine(ring) {
@@ -130,12 +141,7 @@ export function pondEdges(lakes, register, onRoad = () => false) {
     const rows = new Map()
     for (const ring of [outer, ...holes]) {
       const line = shoreLine(ring)
-      let area = 0
-      for (const [i, [x, z]] of line.entries()) {
-        const [u, v] = line[(i + 1) % line.length]
-        area += x * v - u * z
-      }
-      const out = (area > 0 ? 1 : -1) * (ring === outer ? 1 : -1)
+      const out = (signedArea(line) > 0 ? 1 : -1) * (ring === outer ? 1 : -1)
       for (const [i, [x, z]] of line.entries()) {
         const [u, v] = line[(i + 1) % line.length], dx = u - x, dz = v - z, len2 = dx * dx + dz * dz
         if (!len2) continue
@@ -283,12 +289,7 @@ export function lifeAt(x, z, part) {
 export function pondFinder(levels) {
   const ponds = levels.map(([level, ring]) => {
     const xs = ring.map(p => p[0]), zs = ring.map(p => p[1])
-    let area = 0
-    for (const [i, [x, z]] of ring.entries()) {
-      const [u, v] = ring[(i + 1) % ring.length]
-      area += x * v - u * z
-    }
-    return { level, ring, box: [min(...xs), min(...zs), max(...xs), max(...zs)], size: max(3, Math.abs(area / 2)) ** .25 }
+    return { level, ring, box: [min(...xs), min(...zs), max(...xs), max(...zs)], size: max(3, Math.abs(signedArea(ring))) ** .25 }
   })
   let lastX, lastY, lastZ, last = null
   return (x, y, z) => {
@@ -327,13 +328,8 @@ export function pondGreens(lakes, H, blocked) {
   const banks = (level, outer, holes, inBox) => {
     for (const ring of [outer, ...holes]) {
       const line = shoreLine(ring)
-      let area = 0
-      for (const [i, [x, z]] of line.entries()) {
-        const [u, v] = line[(i + 1) % line.length]
-        area += x * v - u * z
-      }
       // Towards the land. Islands run the other way.
-      const out = (area > 0 ? 1 : -1) * (ring === outer ? 1 : -1)
+      const out = (signedArea(line) > 0 ? 1 : -1) * (ring === outer ? 1 : -1)
       for (const [i, [x, z]] of line.entries()) {
         if (!inBox(x, z)) continue
         const [u, v] = line[(i + 1) % line.length], length = hypot(u - x, v - z)
