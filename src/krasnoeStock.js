@@ -42,8 +42,8 @@ function shell(kit, ground) {
   print.glow([[left, height, front], [right, height, front], [right, height, back], [left, height, back]], 0xefe9dd)
   // Three pairs of long tubes in trays, over the till and over the way round.
   for (const x of [1.7, 4.3]) for (const d of [1.7, 4.1, 6.5]) {
+    for (const s of [-1, 1]) kit.lamp(x + s * 0.075, height - 0.062, d, 0.06, 1.44, bright(1.25))
     box(x, height - 0.03, d, 0.3, 0.05, 1.5, white)
-    for (const s of [-1, 1]) print.glow([[x + s * 0.075 - 0.03, height - 0.062, d - 0.72], [x + s * 0.075 + 0.03, height - 0.062, d - 0.72], [x + s * 0.075 + 0.03, height - 0.062, d + 0.72], [x + s * 0.075 - 0.03, height - 0.062, d + 0.72]], bright(1.25))
   }
   for (const x of [opening.left - 0.035, opening.right + 0.035]) box(x, opening.top / 2, front + 0.01, 0.07, opening.top, 0.024, walnut)
   box((opening.left + opening.right) / 2, opening.top + 0.035, front + 0.01, opening.right - opening.left + 0.14, 0.07, 0.024, walnut)

@@ -42,7 +42,7 @@ export const flavours = [
   [['lasunka', 'stakan', 'vafli', 'sovcup'], ['leningrad', 'fruktovoe', 'kopeek', 'lakomka']],
 ]
 
-function shellOfRoom({ box, panel, floorPanel, print, produce, cylinder }, floorMap) {
+function shellOfRoom({ box, panel, floorPanel, lamp, print, produce, cylinder }, floorMap) {
   const { left, right, front, back } = room, mid = (left + right) / 2, deep = (front + back) / 2
   floorPanel(floorMap, room, bright(1.85))
   box((opening.left + opening.right) / 2, -0.012, 0.13, opening.right - opening.left, 0.034, 0.3, 0x7a5a40)
@@ -66,8 +66,8 @@ function shellOfRoom({ box, panel, floorPanel, print, produce, cylinder }, floor
   // Fluorescent tubes in three rows.
   for (const x of [3.4, 5.85, 8.3]) for (const d of [1.9, 4.7, 7.5, 9.9]) {
     const y = height - 0.12, a = 0.055, b = 0.61
+    lamp(x, y, d, 2 * a, 2 * b)
     box(x, height - 0.055, d, 0.15, 0.09, 1.28, 0xdcddd6)
-    print.glow([[x - a, y, d - b], [x + a, y, d - b], [x + a, y, d + b], [x - a, y, d + b]])
     for (const s of [-1, 1]) {
       print.glow([[x + s * a, y, d - b], [x + s * a, y, d + b], [x + s * a, y + 0.03, d + b], [x + s * a, y + 0.03, d - b]])
       print.glow([[x - a, y, d + s * b], [x + a, y, d + s * b], [x + a, y + 0.03, d + s * b], [x - a, y + 0.03, d + s * b]])

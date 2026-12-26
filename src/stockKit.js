@@ -1,4 +1,5 @@
 import { classicStock } from './classicShelves.js'
+import { caseGlass } from './caseGlass.js'
 import { batch } from './shopBatch.js'
 import { stall } from './wares.js'
 
@@ -7,7 +8,7 @@ export function* stockKit(group, surface, glass, printing, arm, name, fit) {
   const parts = batch(group, { sides: 14, ball: [12, 8] }), print = printing(surface, parts)
   const shop = stall(group, arm), classics = classicStock(group, surface, parts, name)
   yield
-  yield* fit({ ...parts, print, classics, glass, shop }) ?? []
+  yield* fit({ ...parts, print, classics, ...caseGlass(glass, print), shop }) ?? []
   yield* classics.steps()
   yield* parts.steps()
 }

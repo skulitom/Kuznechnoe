@@ -39,7 +39,7 @@ function shell(kit, ground) {
   for (let d = front + 0.35; d < back; d += 0.6) box((left + right) / 2, high - 0.004, d, wide, 0.012, 0.022, 0xf4f6f1)
   for (const [i, j] of [[2, 1], [6, 1], [2, 6], [6, 6]]) {
     const x = left + 0.35 + (i + 0.5) * 0.6, d = front + 0.35 + (j + 0.5) * 0.6
-    print.glow([[x - 0.28, high - 0.012, d - 0.28], [x + 0.28, high - 0.012, d - 0.28], [x + 0.28, high - 0.012, d + 0.28], [x - 0.28, high - 0.012, d + 0.28]], bright(1.25))
+    kit.lamp(x, high - 0.012, d, 0.56, 0.56, bright(1.25))
   }
   // Trims of the doorway and the window, and the wide white sill.
   for (const x of [opening.left - 0.035, opening.right + 0.035]) box(x, opening.top / 2, front + 0.01, 0.07, opening.top, 0.024, laminate)

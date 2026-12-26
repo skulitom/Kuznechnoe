@@ -96,7 +96,7 @@ function shellOfRoom(kit, ground) {
     for (const s of [-1, 1]) {
       cylinder(u + s * 0.45, (y + height) / 2 + 0.03, d, 0.006, height - y - 0.06, chrome)
       const v = d + s * 0.055, a = 0.02
-      print.glow([[u - 0.6, y, v - a], [u + 0.6, y, v - a], [u + 0.6, y, v + a], [u - 0.6, y, v + a]])
+      kit.lamp(u, y, v, 1.2, 2 * a)
       for (const k of [-a, a]) print.glow([[u - 0.6, y, v + k], [u + 0.6, y, v + k], [u + 0.6, y + 0.03, v + k], [u - 0.6, y + 0.03, v + k]])
     }
   }

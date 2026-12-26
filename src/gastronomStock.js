@@ -56,6 +56,7 @@ function shellOfRoom(kit, { floor: ground, tiles }) {
   for (const x of [1.75, 4.65, 7.55, 10.45]) for (const d of [1.42, 3.65, 5.9]) {
     cylinder(x, height - 0.02, d, 0.075, 0.04, chrome)
     cylinder(x, height - 0.09, d, 0.012, 0.14, chrome)
+    kit.globe(x, height - 0.29, d, 0.15)
     produce(x, height - 0.29, d, 0.15, 0.145, 0.15, bright(1.95, 1.86, 1.62))
   }
   // White tiles to above head height on every wall, a green line and

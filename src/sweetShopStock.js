@@ -63,8 +63,8 @@ function shell(kit, ground) {
   print.glow([[left, height, front], [right, height, front], [right, height, back], [left, height, back]], 0xeeebe0)
   // Long tubes in trays: two rows over the hall and one over the sellers.
   for (const x of [2.3, 5.3, 8.3, 11.3]) for (const d of [1.9, 4.75, 7.1]) {
+    for (const s of [-1, 1]) kit.lamp(x, height - 0.062, d + s * 0.075, 1.44, 0.06, bright(1.25))
     box(x, height - 0.03, d, 1.5, 0.05, 0.3, milk)
-    for (const s of [-1, 1]) print.glow([[x - 0.72, height - 0.062, d + s * 0.075 - 0.03], [x + 0.72, height - 0.062, d + s * 0.075 - 0.03], [x + 0.72, height - 0.062, d + s * 0.075 + 0.03], [x - 0.72, height - 0.062, d + s * 0.075 + 0.03]], bright(1.25))
   }
   for (const x of [opening.left - 0.04, opening.right + 0.04]) box(x, opening.top / 2, front + 0.012, 0.08, opening.top, 0.028, wood)
   box(mid, opening.top + 0.04, front + 0.012, opening.right - opening.left + 0.16, 0.08, 0.028, wood)
