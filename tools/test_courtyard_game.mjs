@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import * as T from 'three'
+import { courtyardGame } from '../src/courtyardGame.js'
 import { courtyard, courtyardPass, playtime } from '../src/courtyardPass.js'
 import { floor, visitor } from './land.mjs'
 
@@ -76,4 +78,53 @@ test('entering mid-throw deflects the ball back to the sender', () => {
   assert.equal(game.owner, 0)
   for (let i = 0; i < 12; i++) game.step(.2, observer, {})
   assert.equal(game.owner, 1)
+})
+
+test('the seasonal figures are prepared once, only on approach and in sight', () => {
+  const scene = new T.Scene(), ready = []
+  const step = courtyardGame(scene, floor, false, group => {
+    assert.equal(group.parent, null)
+    ready.push(group)
+  })
+  const context = { day: 6, clear: () => true }
+  assert.equal(step({ ...observer, x: 0 }, .1, context), false)
+  assert.equal(step(observer, .1, { ...context, clear: () => false }), false)
+  assert.equal(ready.length, 0)
+  assert.equal(step(observer, .1, context), true)
+  assert.ok(ready[0].getObjectByName('Rubber ball'))
+  const children = ready[0].children.filter(o => o.isSkinnedMesh)
+  assert.equal(children.length, 2)
+  assert.notEqual(children[0].scale.x, children[1].scale.x)
+  const ball = ready[0].getObjectByName('Rubber ball')
+  const original = ball.position.clone()
+  let farthest = 0
+  for (let frame = 0; frame < 80; frame++) {
+    step(observer, .05, context)
+    farthest = Math.max(farthest, ball.position.distanceTo(original))
+    for (const child of children) {
+      child.computeBoundingBox()
+      const { min, max } = child.boundingBox
+      assert.ok(Math.abs(min.y) < .055)
+      assert.ok(max.y * child.scale.y > 1.22 && max.y * child.scale.y < 1.56)
+    }
+  }
+  assert.ok(farthest > 5)
+  assert.ok(step({ ...observer, season: 3, weather: 'snow' }, .01, context))
+  assert.ok(!ready[0].visible && ready[1].visible)
+  assert.ok(ready[1].getObjectByName('Snowball'))
+  assert.ok(step({ ...observer, mode: 'map' }, .01, context))
+  assert.ok(ready.every(o => !o.visible))
+  assert.ok(step(observer, .04, context))
+  assert.ok(ready[0].visible && !ready[1].visible)
+  assert.equal(scene.children.length, 2)
+  assert.equal(ready.length, 2)
+})
+
+test('reduced motion keeps the pair in a quiet holding pose without redrawing', () => {
+  const scene = new T.Scene()
+  const step = courtyardGame(scene, floor, true, () => {})
+  assert.ok(step(observer, .1, { day: 1 }))
+  const ball = scene.getObjectByName('Rubber ball'), held = ball.position.clone()
+  for (let i = 0; i < 30; i++) assert.ok(!step(observer, .1, { day: 1 }))
+  assert.ok(ball.position.equals(held))
 })
