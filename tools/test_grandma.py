@@ -1,7 +1,8 @@
-"""Wake up, visit Grandma, inspect both sides and check personal supplies."""
+"""Visit Grandma, inspect both sides and check personal supplies. Add --friends to visit as a guest."""
 import math
+import sys
 from playwright.sync_api import sync_playwright
-from test_strand import browser, errors, state, until, visit
+from test_strand import browser, errors, go, state, until, visit
 
 
 def face(p):
@@ -9,7 +10,7 @@ def face(p):
     g = state(p)['grandma']
     yaw = math.degrees(math.atan2(g['x'] - x, z - g['z'])) % 360
     p.evaluate("h => {location.hash=h}", f'walk={61.123-z/111430:.8f},{29.86+x/53890:.8f},{yaw:.2f},16,65,25')
-    until(p, 's.grandma.visible && s.grandma.offer')
+    until(p, "s.grandma.visible && s.grandma.offer==='greet'")
 
 
 def carry(p, item):
@@ -18,14 +19,20 @@ def carry(p, item):
     until(p, f"s.phone.held==='{item}'")
 
 
-def exercise(p):
+def wake(p):
     p.wait_for_function("document.querySelector('#eyelids').style.getPropertyValue('--shut')==='0'")
-    assert state(p)['seated'] and not state(p)['grandma']['offer']
-    p.keyboard.press('e')
-    until(p, '!s.seated')
-    p.wait_for_timeout(700)
+    if state(p)['seated']:
+        assert not state(p)['grandma']['offer']
+        p.keyboard.press('e')
+        until(p, '!s.seated')
+        p.wait_for_timeout(700)
+
+
+def exercise(p, host=None):
+    wake(p)
     face(p)
-    until(p, "s.grandma.offer==='greet'")
+    if host:
+        until(host, "s.grandma.act==='wave'")
     p.keyboard.press('e')
     until(p, "s.grandma.offer==='read'")
     p.keyboard.press('e')
@@ -39,9 +46,12 @@ def exercise(p):
     for item, act, flag in [('home-tea', 'tea', 'tea'), ('kryuk', 'show', 'pocket')]:
         carry(p, item)
         until(p, f"s.grandma.offer==='{act}'")
-        p.wait_for_timeout(750)
+        since = state(p)['grandma']['time']
+        until(p, f's.grandma.time > {since + .8}')
         p.keyboard.press('e')
-        until(p, f's.grandma.cloth.{flag}')
+        until(p, f's.grandma.cloth?.{flag}')
+        if host:
+            until(host, "s.grandma.act==='" + ('offer' if act == 'tea' else 'point') + "'")
     assert state(p)['condition']['dressings'] == 3
     p.keyboard.press('i')
     card.wait_for()
@@ -50,18 +60,42 @@ def exercise(p):
     print('Pocket enlarged', flush=True)
 
 
+def invite(pw, c):
+    b, town = browser(pw)
+    try:
+        host = visit(town, '?game=tuesday&lang=en')
+        wake(host)
+        go(host, 435, -108.5, 435, -106.7, 15)
+        host.click('#together')
+        host.click('#hostWalk')
+        host.wait_for_selector('#inviteLink')
+        code = host.input_value('#inviteLink').split('#')[1]
+        host.click('#dismiss')
+        guest = visit(c, '?lang=en&game=tuesday#' + code)
+        guest.click('#joinWalk')
+        guest.wait_for_selector('dialog[open]', state='hidden')
+        for w in (host, guest):
+            until(w, "t.status==='connected' && !!t.friend")
+        exercise(guest, host)
+        assert not state(host)['grandma']['cloth']
+        assert state(host)['condition']['dressings'] == 2
+        print('Independent progress', flush=True)
+    finally:
+        b.close()
+
+
 if __name__ == '__main__':
     with sync_playwright() as pw:
         b, c = browser(pw)
-        c.add_init_script("""localStorage['kuznechnoe.tuesday.pocket.v1'] ??= JSON.stringify({
-            food:{'home-tea':4, kryuk:1}})""")
-        p = visit(c, '?game=tuesday&lang=en')
         try:
-            exercise(p)
+            c.add_init_script("""localStorage['kuznechnoe.tuesday.pocket.v1'] ??= JSON.stringify({
+                food:{'home-tea':4, kryuk:1}})""")
+            if '--friends' in sys.argv:
+                invite(pw, c)
+            else:
+                p = visit(c, '?game=tuesday&lang=en')
+                assert state(p)['seated']
+                exercise(p)
             assert not errors, errors
-        except Exception:
-            s = state(p)
-            print(s['grandma'], s['phone']['shortcuts'], s['x'], s['z'], p.locator('#shopDoor').text_content())
-            raise
         finally:
             b.close()

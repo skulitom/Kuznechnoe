@@ -15,6 +15,8 @@ const level = stops.bedroom.y
 const floor = p => Math.abs(level - p.y) < .85 && flatRoom(p.x, p.z)
 const tea = p => p.food === glass || p.food === 'flask-tea'
 const device = p => isDevice(p.food)
+const seated = p => p.seat || p.seatYaw != null
+const atTable = p => seated(p) && tea(p) && flatRoom(p.x, p.z) === 'kitchen'
 const routines = {
   morning: ['kitchen', 'table', 'cat', 'window', 'bedroom', 'lounge'],
   daytime: ['window', 'desk', 'cat', 'kitchen', 'cactus', 'lounge'],
@@ -32,7 +34,7 @@ const responses = { greet: 'wave', show: 'point', tea: 'offer', help: 'offer', s
 export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, friends = () => [], guest = () => false, slot = () => 0, reduced, send, ask }) {
   const pose = s.grandma = {}
   let route, previous, dwell, next, interruption, attention, greeting, nearby, resting, listening
-  let hour, rain, power, boiling, cooking, pulse, watched, clock, lastAct
+  let hour, rain, power, boiling, cooking, pulse, waiting, watched, clock, lastAct
   const inFlat = () => s.mode === 'walk' && s.stairStep === flatStep && flatRoom(s.x, s.z)
   const here = p => p ? !p.hid && !p.lying && p.busy !== 'away' && floor(p) : inFlat() && !s.hid && !s.seat?.lying
   const atHome = () => inFlat() || friends().some(p => p.busy !== 'away' && floor(p))
@@ -48,7 +50,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, friends = 
     hour = s.timeOfDay
     power = powered(s)
     rain = s.weather
-    boiling = cooking = pulse = false
+    boiling = cooking = pulse = waiting = false
   }
   function reset() {
     const { x, y, z, yaw } = stops.bedroom
@@ -90,7 +92,9 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, friends = 
     changed(act, pocket)
   }
   function target() {
-    if (!story() || s.binoculars || s.seat || s.jump || s.wave || !near(null)) return
+    if (!story() || s.binoculars || s.jump || s.wave || !near(null)) return
+    // Only the first toast can take the place of standing up at the table.
+    if (s.seat && (!atTable(s) || bag.kerchief?.tea)) return
     const d = distance(pose, s)
     if (d <= .3) return
     const across = abs(arc(bearing(pose, s) - s.yaw))
@@ -110,7 +114,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, friends = 
   // corner before changing rooms, even if the destination changes on the way.
   function choose(visitors) {
     const list = routines[hour] ?? routines.daytime
-    const busy = visitors.some(p => flatRoom(p.x, p.z) === 'kitchen')
+    const busy = visitors.some(p => !seated(p) && flatRoom(p.x, p.z) === 'kitchen')
     if (busy && stops[interruption]?.room === 'kitchen') interruption = 'cupboard'
     for (let i = 0; i <= list.length; i++) {
       const name = interruption || list[next++ % list.length]
@@ -124,7 +128,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, friends = 
     }
     dwell = 4
   }
-  function observe(dt) {
+  function observe(dt, visitors) {
     const ready = !!s.tea && hot(s.tea)
     if (s.timeOfDay !== hour) {
       hour = s.timeOfDay
@@ -135,6 +139,9 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, friends = 
     if (power && !powered(s)) interruption = 'lounge'
     if (ready && !boiling) interruption = 'kettle'
     if (!cooking && s.pot) interruption = 'kitchen'
+    const invited = visitors.some(atTable)
+    if (invited && !waiting) interruption = 'table'
+    waiting = invited
     if (interruption) {
       route = []
       dwell = 0
@@ -181,7 +188,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, friends = 
     if (!story() || !atHome()) return false
     const visitors = friends().filter(here)
     if (here(null)) visitors.unshift(s)
-    observe(dt)
+    observe(dt, visitors)
     clock += dt
     greeting -= dt
     if (attention && (attention.remaining -= dt) <= 0) attention = undefined
@@ -209,7 +216,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, friends = 
     }
     const who = attention?.who
     const focus = who == null ? watched : who === slot() ? s : visitors.find(p => p.slot === who)
-    const engaged = watched && distance(pose, watched) < 2.45 && nearby < (tea(watched) || device(watched) ? 10 : 4)
+    const engaged = watched && !(atTable(watched) && route.length) && distance(pose, watched) < 2.45 && nearby < (tea(watched) || device(watched) ? 10 : 4)
     const stop = stops[pose.stop]
     const by = !attention && !engaged && !listening ? move(dt, visitors) : undefined
     const walking = by !== undefined
@@ -221,7 +228,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, friends = 
     pose.yaw = arc(pose.yaw + max(-speed, min(speed, arc(yaw - pose.yaw))))
     const look = focus && !listening && (attention || nearby < 6)
     const turn = look ? arc(bearing(pose, focus) - pose.yaw) : 0
-    const tilt = look ? atan2(1.38 - (focus.seat || focus.seatYaw != null ? 1.08 : 1.65 - (focus.crouch || 0)), max(.4, distance(pose, focus))) : 0
+    const tilt = look ? atan2(1.38 - (seated(focus) ? 1.08 : 1.65 - (focus.crouch || 0)), max(.4, distance(pose, focus))) : 0
     const ease = reduced ? 1 : min(1, 7 * dt)
     pose.walk += (Number(walking) - pose.walk) * ease
     pose.turn += (max(-.88, min(.88, turn)) - pose.turn) * ease

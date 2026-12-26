@@ -23,7 +23,7 @@ function visit(data = {}) {
     pitch: .28, tea: { boil: null }, jump: 0 }
   const effects = [], sound = id => effects.push(id), bag = load(), aid = firstAid({ s, bag, sound })
   const actions = []
-  const grandma = grandmaPlay({ s, bag, aid, sound, eye: () => s.y + 1.66, friends: () => [], slot: () => 0,
+  const grandma = grandmaPlay({ s, bag, aid, sound, eye: () => s.y + (s.seat ? 1.31 : 1.66), friends: () => [], slot: () => 0,
     changed: (act, pocket) => actions.push([act, !!pocket]), read: () => actions.push(['read']) })
   const g = s.grandma
   s.yaw = Math.atan2(s.x - g.x, s.z - g.z)
@@ -186,4 +186,15 @@ test('the figure is built once, only when present, hidden outside and clear of t
   show(s, camera)
   assert.equal(root.visible, false)
   assert.equal(scene.children.length, 1)
+})
+
+test('a walker drinking tea at the bench can invite Grandma, then stand up without a second toast', () => {
+  const { advance, doIt, g, grandma, s } = visit()
+  Object.assign(s, spot([2.99, -4.5]), { seat: {}, pitch: .02, food: glass })
+  for (let i = 0; i < 30 * 20 && Math.hypot(g.x - grandmaStops.table.x, g.z - grandmaStops.table.z) > .01; i++) advance(.05)
+  assert.equal(g.stop, 'table')
+  assert.ok(Math.hypot(g.x - grandmaStops.table.x, g.z - grandmaStops.table.z) < .01)
+  s.yaw = Math.atan2(s.x - g.x, s.z - g.z)
+  doIt('tea')
+  assert.ok(!grandma.target())
 })
