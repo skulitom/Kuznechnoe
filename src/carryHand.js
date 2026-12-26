@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { pickupPose, pickupTime } from './carryMotion.js'
+import { carrySway, pickupPose, pickupTime } from './carryMotion.js'
 import { hanging } from './discModel.js'
 import { barrelRadius, betweenBarrels, binocularModel } from './binocularModel.js'
 import { feel } from './gripFit.js'
@@ -11,7 +11,7 @@ import { canModel, nozzle } from './sprayTin.js'
 import { jacketColor } from './partyPlayers.js'
 import { cans, rattleBeat } from './sprayPlan.js'
 import { crackerIds, crackerKinds, strikeTime, throwTime } from './crackerPlan.js'
-import { findOrder } from './foragePlan.js'
+import { findOrder, mouthful } from './foragePlan.js'
 import { crackerModel, prop } from './crackerModel.js'
 import { popperString } from './popperModel.js'
 import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, lingonberryGeometry, lingonSize, looseMaterial, plantainLeaf, raspberryGeometry, raspSize } from './forageModel.js'
@@ -23,7 +23,7 @@ import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
 import { steamer } from './kitchenSpace.js'
 import { flow } from './liquid.js'
 import { foodModel } from './foodModel.js'
-import { food, mealPose, mealTime, plated, remainder, remains, sealed, swallow } from './foodPlan.js'
+import { food, mealPose, mealTime, openTime, plated, remainder, remains, sealed, swallow } from './foodPlan.js'
 import { lasts, lineOut, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
 import { deckId } from './tapeList.js'
@@ -357,7 +357,7 @@ class HandGroup extends T.Group {
 }
 
 export function carryView(camera, ball) {
-  const tip = new T.Vector3()
+  const tip = new T.Vector3(), sway = carrySway()
   const sleeve = new T.MeshLambertMaterial({ userData: { held: true } })
   const group = new HandGroup()
   camera.add(group)
@@ -463,6 +463,12 @@ export function carryView(camera, ball) {
     arm.quaternion.setFromUnitVectors(down, toElbow)
   }
   const euler = new T.Euler(), spot = new T.Vector3(), mouth = new T.Vector3()
+  function offset(pose, amount, h, wide) {
+    group.position.x += h * wide * pose.x * amount
+    group.position.y += h * pose.y * amount
+    group.position.z += pose.z * amount
+    group.quaternion.premultiply(handTurn.setFromEuler(euler.set(pose.pitch * amount, pose.yaw * amount, pose.roll * amount)))
+  }
   // A piece out of the packet, between the finger and thumb of the left hand.
   // The same hand opens a new pack.
   function snackHand(id, make = () => new T.Group()) {
@@ -601,7 +607,10 @@ export function carryView(camera, ball) {
     rummage?.hide()
     if (bits) bits.visible = false
     group.visible = visible && (rocket || sparkler || can || !!cracker || !!finds || !!meal || !!s.lens || !!s.snowball || follow)
-    if (!group.visible) return
+    if (!group.visible) {
+      sway(s, play, false)
+      return
+    }
     if (rocket) make.rocket()
     if (sparkler) make.sparkler()
     if (s.lens) make.lens()
@@ -974,13 +983,26 @@ export function carryView(camera, ball) {
     if (shown?.userData.item) shown.userData.item.visible = way === 'flick' || !gone && (shown !== palm || !!s.snowball || follow) && !(meal && !s.foodLeft && meals[meal].userData.way === 'bite')
     // A use can start on the same frame as a pickup. Let the action
     // take over by the time the hands meet or the item has to aim.
-    const age = play.lift, data = shown.userData
-    const picking = !reduced && age < pickupTime && thrown < 0 && !s.reaching && !s.cast
-    const entry = picking && pickupPose(age, play.pickup, data.level || data.way === 'drink' || data.kind === 'cup')
-    const busy = other.visible && !cracker || s.mealAge < mealTime[data.way] ||
-      s.crackerLit || s.spraying || s.roasting || s.eating < eatTime
-    const weight = entry ? (busy ? 1 - smooth(age, 0, .17) : 1) * (1 - smooth(pull, 0, .25)) : 0
-    const opening = weight ? weight * entry.open : 0
+    const age = play.lift ?? 1, data = shown.userData
+    const steady = data.level || data.way === 'drink' || data.kind === 'cup' || mouthful[finds]
+    const suspended = data.kind === 'handle' || data.kind === 'bar' || data.kind === 'coil'
+    const drift = sway(s, play, !reduced && !follow && data.kind !== 'rod', steady, suspended)
+    // Steady the load on the way to the lips. Repeated bites and gulps
+    // start partway through the action and must not restart the sway.
+    let free = 1
+    const duration = mealTime[data.way]
+    if (s.mealAge < duration) {
+      const since = s.mealAge + (sealed(meal, s.foodLeft) ? openTime : 0)
+      free = (s.mealRound ? 0 : 1 - smooth(since, 0, .08)) + smooth(s.mealAge, duration - .12, duration)
+    } else if (s.eating < eatTime) {
+      free = 1 - smooth(s.eating, 0, .12) + smooth(s.eating, eatTime - .16, eatTime)
+    } else if (s.strewing < strewTime || s.blowing < blowTime || s.laying < layTime || s.stoking < .5 ||
+      s.crackerLit || s.tapesUp || s.cast || s.binoculars || s.raised || s.spraying || s.reaching) free = 0
+    if (thrown >= 0 || reduced) free = 0
+    free *= (1 - smooth(pull, 0, .27)) * (1 - Math.max(s.canReach || 0, s.sparkReach || 0, s.roastReach || 0))
+    const entry = free && age < pickupTime && pickupPose(age, play.pickup, steady)
+    const opening = entry ? free * entry.open : 0
+    const swayWeight = drift && free * (play.pickup === 'more' ? 1 : smooth(age, .12, pickupTime))
     // The spray valve and water pump already pose the fingers while held.
     if (!s.lens && way !== 'flick' && (arms.open || !can && shown.userData.way !== 'squirt')) letOpen(shown, Math.max(arms.open, opening))
     if (gone && reduced && way !== 'flick') lift = 0
@@ -992,7 +1014,7 @@ export function carryView(camera, ball) {
     group.quaternion.premultiply(handTurn.setFromEuler(euler.set(arms.pitch, arms.yaw, arms.roll)))
     // Apply the same movement about the grip to both hands. In particular
     // a fast opening must keep the other fingertips on the cap.
-    const together = other.visible && (weight || play.refusal < 1)
+    const together = other.visible && (entry || swayWeight || play.refusal < 1)
     if (together) {
       spot.subVectors(other.position, group.position)
       mealTurn.copy(group.quaternion).invert()
@@ -1006,12 +1028,8 @@ export function carryView(camera, ball) {
         group.rotation.z += .1 * Math.sin(no * Math.PI * 5) * (1 - no)
       }
     }
-    if (weight) {
-      group.position.x += h * camera.aspect * entry.x * weight
-      group.position.y += h * entry.y * weight
-      group.position.z += entry.z * weight
-      group.quaternion.premultiply(handTurn.setFromEuler(euler.set(entry.pitch * weight, entry.yaw * weight, entry.roll * weight)))
-    }
+    if (entry) offset(entry, free, h, camera.aspect)
+    if (swayWeight) offset(drift, swayWeight, h, Math.min(1, camera.aspect))
     if (together) {
       mealTurn.premultiply(group.quaternion)
       other.position.copy(spot).applyQuaternion(mealTurn).add(group.position)

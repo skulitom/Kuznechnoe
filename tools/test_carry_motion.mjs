@@ -84,3 +84,52 @@ test('using a new bottle immediately keeps the other hand in register with the c
     if (t > .2) same(now, expected)
   }
 })
+
+test('steps swing a loose item more than a drink and settle at a stop', () => {
+  const frame = hands(), slow = hands(), calm = hands()
+  const held = { food: 'mishka', foodLeft: 4 }, drink = { food: 'kruzhka', foodLeft: 3 }
+  const still = calm(held, 1, 'pocket', true)
+  let wide = 0, narrow = 0
+  for (let i = 0; i < 150; i++) {
+    const time = i / 60, stride = Math.min(time, 1.2) * 13
+    const motion = { time, stride }
+    const hand = frame(held, 1, 'pocket', false, motion)
+    const mug = slow(drink, 1, 'pocket', false, motion)
+    const swing = Math.abs(hand.at.z + .43)
+    wide = Math.max(wide, swing)
+    narrow = Math.max(narrow, Math.abs(mug.at.z + .43))
+    if (time > 1.65) assert.ok(swing < .004)
+    same(still, calm({ ...held, yaw: time }, 1, 'pocket', true, motion))
+    same(hand, frame(held, 1, 'pocket', false, motion))
+  }
+  assert.ok(wide > .012 && wide < .022 && narrow < .65 * wide)
+})
+
+test('the hand trails a turn smoothly through north at different frame rates', () => {
+  function turn(rate, wrap) {
+    const frame = hands()
+    let pose
+    for (let i = 0; i <= rate; i++) {
+      const time = i / rate, yaw = Math.PI - 1 + 2 * time
+      pose = frame({ rocket: true, yaw: wrap && yaw > Math.PI ? yaw - 2 * Math.PI : yaw },
+        1, 'pocket', false, { time, stride: 8 * time })
+    }
+    return pose
+  }
+  const a = turn(30, true), b = turn(120, false)
+  same(a, b)
+  assert.ok(a.at.x > hands()({ rocket: true }, 1).at.x)
+})
+
+test('movement leaves spray aim, an extended sparkler and a spoon at the mouth undisturbed', () => {
+  const frame = hands()
+  for (const item of [{ can: 'sprayRed', canReach: 1, spraying: 2 }, { sparkler: true, sparkReach: 1, reaching: true, sparkTime: 10 },
+    { food: 'home-borsch', foodLeft: 2, mealAge: .72 }]) {
+    const rest = frame(item, 1)
+    for (let i = 0; i <= 20; i++) {
+      const pose = frame({ ...item, pitch: 0, yaw: i * .06 }, 1, 'pocket', false, { time: i / 60, stride: i * .3 })
+      same(pose, rest)
+      if (rest.other) assert.ok(rest.other.equals(pose.other))
+    }
+  }
+})

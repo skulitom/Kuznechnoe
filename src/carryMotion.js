@@ -28,3 +28,43 @@ export function pickupPose(age, source, level) {
     open: more ? 0 : (scoop ? .46 : pocket ? .17 : .38) * (1 - close),
   }
 }
+
+// Follow the actual step cycle, so stopping, strafing or running never
+// puts the hands on a separate clock from the boots. The wrist trails
+// the eyes briefly on a turn. Keep this state local to one camera.
+export function carrySway() {
+  let last, heading, pitch, phase, pace = 0, horizontal = 0, vertical = 0
+  const limit = n => Math.max(-1, Math.min(1, n))
+  const move = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 }
+  return (s, play, enabled, steady, hanging) => {
+    const time = play?.time
+    if (!enabled || !Number.isFinite(time)) {
+      last = undefined
+      return
+    }
+    const dt = time - last, yaw = s.yaw || 0, look = s.pitch || 0, stride = play.stride || 0
+    if (dt > 0 && dt < .25) {
+      const turn = yaw - heading, across = Math.atan2(Math.sin(turn), Math.cos(turn))
+      const follow = 1 - Math.exp(-dt * 12)
+      // A warp or a new view has no follow-through.
+      horizontal += ((Math.abs(across) > .7 ? 0 : limit(across / (4 * dt))) - horizontal) * follow
+      vertical += ((Math.abs(look - pitch) > .7 ? 0 : limit((look - pitch) / (3 * dt))) - vertical) * follow
+      pace += (Math.max(0, limit((stride - phase) / (14 * dt))) - pace) * follow
+    } else if (dt !== 0) horizontal = vertical = pace = 0
+    last = time
+    phase = stride
+    heading = yaw
+    pitch = look
+    const breath = Math.sin(1.76 * time) + .22 * Math.sin(3.52 * time + .7)
+    const step = pace * Math.sin(.5 * stride - .48), rise = pace * Math.sin(stride - .72)
+    // A case swings low, a bowl or a palmful of fruit is carried level.
+    const amount = steady ? .54 : hanging ? 1.32 : 1
+    move.x = amount * (.046 * step + .064 * horizontal + .004 * breath)
+    move.y = amount * (-.032 * rise + .057 * vertical + .012 * breath)
+    move.z = amount * (.017 * step - .003 * breath)
+    move.yaw = amount * (.029 * step - .059 * horizontal)
+    move.pitch = amount * (.025 * rise + .048 * vertical + .009 * breath)
+    move.roll = amount * (.036 * step - .046 * horizontal - .006 * breath)
+    return move
+  }
+}

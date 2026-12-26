@@ -2273,6 +2273,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     },
     roofTop: (x, z) => roof?.height(x, z, true) ?? -Infinity,
     velocity: () => ({ x: vx, z: vz, up: vy }),
+    get stride() { return stride },
     // How far the floor stands above the bare ground, and whether that is a
     // separate step or block. Footsteps use it to tell paving from grass.
     stand(x = s.x, z = s.z) {

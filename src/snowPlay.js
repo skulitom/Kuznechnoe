@@ -357,6 +357,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     get time() { return time },
     get revision() { return revision },
     get lift() { return time - picked },
+    get stride() { return player.stride },
     get pickup() { return pickup },
     // Picking into an occupied palm leaves its contents and any ongoing action alone.
     gatherMore() { if (time - picked >= pickupTime) liftFrom('more') },
