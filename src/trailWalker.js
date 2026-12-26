@@ -1133,7 +1133,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     }
     // One place that is no number would stay in every joint that moves smoothly.
     if (!Number.isFinite(p.x + p.y + p.z)) return
-    view.dress(slot, p.helmet)
+    view.dress(slot, p.helmet, own && !!p.cycle)
     for (let i = downy.length - 1; i >= 0; i--) {
       if ((downy[i].left -= dt) > 0) continue
       downy[i].model.removeFromParent()

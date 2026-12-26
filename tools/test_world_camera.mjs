@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PerspectiveCamera, Vector3 } from 'three'
+import { Euler, PerspectiveCamera, Vector3 } from 'three'
+import { cycleGrip } from '../src/cycleModel.js'
 import { screenQueries, worldCamera } from '../src/worldCamera.js'
 
 const walk = { mode: 'walk', x: 3, z: 4, yaw: 0, pitch: 0, bob: 0, jump: 0 }
@@ -113,5 +114,26 @@ test('picking a projected ground point and sighting along its ray agree after re
     assert.equal(ray.distance, 42)
     close(ray.way.distanceTo(new Vector3(2, 2, 1).sub(camera.position).normalize()), 0)
     close(sight().way.distanceTo(camera.getWorldDirection(new Vector3())), 0)
+  }
+})
+
+test('the camera follows the bars up a hill and keeps free look independent of steering', () => {
+  const { lens, camera, direction } = setup()
+  const cycle = { yaw: .45, speed: 0, lean: 0, pitch: 0 }
+  const rider = { ...walk, yaw: cycle.yaw, pitch: .31, fov: 64, seat: { cycle, eye: 1.52 } }
+  for (const slope of [-.25, 0, .25]) {
+    cycle.pitch = slope
+    lens.place(rider, 1)
+    camera.updateMatrixWorld()
+    const rotation = new Euler(slope, cycle.yaw, 0, 'YXZ')
+    for (const side of [-1, 1]) {
+      const grip = cycleGrip(side, 0).applyEuler(rotation).add(new Vector3(walk.x, 10, walk.z)).project(camera)
+      assert.ok(grip.z < 1 && grip.z > 0 && grip.y < -.42 && grip.y > -.94)
+      assert.ok(grip.x * side > .15 && grip.x * side < .62)
+    }
+    const before = camera.position.clone()
+    lens.place({ ...rider, yaw: -1 }, 2)
+    close(camera.position.distanceTo(before), 0)
+    close(direction().x, Math.sin(1) * Math.cos(rider.pitch))
   }
 })

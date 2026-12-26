@@ -53,7 +53,7 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
     cycle.pitch = at.pitch
     cycle.y = shown(x, z, at.y)
     empty()
-    player.rest({ x, z, yaw, y: cycle.y, cycle, eye: 1.55, pitch: .285, exit: { x, z } })
+    player.rest({ x, z, yaw, y: cycle.y, cycle, eye: 1.52, pitch: .31, exit: { x, z } })
     sound('mount', cycle)
     return true
   }
@@ -61,13 +61,13 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
   // Check the whole step to the side, so the rider never gets off on
   // the other side of a rail. In a tight gap put both feet straight down.
   function beside(p) {
-    for (const side of [-.85, .85, -.58, .58]) {
+    for (const side of [-1.05, 1.05, -.8, .8, -.58, .58]) {
       const dx = cos(p.yaw) * side, dz = -sin(p.yaw) * side
       const x = p.x + dx, z = p.z + dz
       if (player.start(x, z, 0).error || player.start(p.x + dx / 2, p.z + dz / 2, 0).error ||
           abs(ground.level(x, z) - p.level) > .24 || ground.stops(x, z, p.level) ||
           friends().some(q => hypot(q.x - x, q.z - z) < .6)) continue
-      return { x, z, yaw: atan2(dx, dz), pitch: .57 }
+      return { x, z, yaw: atan2(dx, dz), pitch: .75 }
     }
     return { x: p.x, z: p.z, pitch: .2 }
   }

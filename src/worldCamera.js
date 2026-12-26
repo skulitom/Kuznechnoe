@@ -32,10 +32,13 @@ export function worldCamera(camera, { H, floor = H, eye, treeAt, cats, reduced }
       // Sit just behind the cranks, with the handlebars in the lower view.
       const cycle = state.seat?.cycle
       if (cycle) {
-        const back = .2 * (1 - (state.seatMotion?.remaining ?? 0))
+        const seated = 1 - (state.seatMotion?.remaining ?? 0)
+        // Follow the grips up a slope without tilting the horizon.
+        const back = (.27 + Math.sin(cycle.pitch)) * seated, side = -Math.sin(cycle.lean) * seated
+        const sin = Math.sin(cycle.yaw), cos = Math.cos(cycle.yaw)
         for (const point of [camera.position, view]) {
-          point.x += back * Math.sin(cycle.yaw)
-          point.z += back * Math.cos(cycle.yaw)
+          point.x += back * sin + side * cos
+          point.z += back * cos - side * sin
         }
       }
       // Whoever hangs on a tree moves with it in the wind.

@@ -141,8 +141,8 @@ function tube(top, bottom, length, columns = 10) {
 const made = new Map()
 // The whole figure as one mesh. Your own body has three sets: the limbs, the coat and the
 // head. Somebody `hatless` wears something else there.
-export function bodyShape(slot = 0, { own = false, hatless = false, coat } = {}) {
-  const key = [slot, own, hatless, coat].join()
+export function bodyShape(slot = 0, { own = false, hatless = false, coat, cycling = false } = {}) {
+  const key = [slot, own, hatless, coat, cycling].join()
   if (made.has(key)) return made.get(key)
   const { add, into, done } = pieces(), { hat, skin, hair } = lookOf(slot)
   const jacket = new T.Color(coat ?? jacketColor(slot)), shade = jacket.clone().multiplyScalar(.62), navy = 0x2b3947, dark = 0x1b242d, cream = 0xf3dfb6, boot = 0x6a4a35, sole = 0x2a2522
@@ -171,7 +171,11 @@ export function bodyShape(slot = 0, { own = false, hatless = false, coat } = {})
       const [x, y, z] = restAt[name + s]
       return g.translate(x, y, z)
     }
+    // Leaning over the bars brings the shoulders inside the lens. Keep
+    // their shadow with the coat and show the forearms from the elbows.
+    if (own && cycling) into(1)
     add(from('arm', tube(.079, .069, upperArm)), jacket, 'arm' + s)
+    into(0)
     add(from('fore', tube(.069, .058, .225)), jacket, 'fore' + s)
     // The cuff and wrist stay on the forearm when a gesture replaces the hand.
     add(from('fore', loft([[-.292, .04, .04], [-.286, .055, .055], [-.243, .061, .061], [-.236, .052, .052]], 10, 2)), woolColor, 'fore' + s)

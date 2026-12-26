@@ -24,11 +24,11 @@ export function bodyView(root, { hips, chest, head, limbs }, { own = false, hatl
   root.add(body)
   let worn, tone
   // Under a helmet they wear no hat.
-  function dress(slot, helmet) {
-    const bare = hatless || !!helmet, now = 2 * slot + bare
+  function dress(slot, helmet, cycling = false) {
+    const bare = hatless || !!helmet, now = 4 * slot + 2 * cycling + bare
     if (now === worn) return tone
     worn = now
-    const made = bodyShape(slot, { own, hatless: bare, coat })
+    const made = bodyShape(slot, { own, hatless: bare, coat, cycling })
     body.geometry = made.geometry
     return tone = made.tone
   }

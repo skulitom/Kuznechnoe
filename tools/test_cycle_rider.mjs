@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import { ankleHeight } from '../src/bodyShape.js'
+import { ankleHeight, boneNames } from '../src/bodyShape.js'
 import { cycleGrip, cyclePedal } from '../src/cycleModel.js'
 import { cycleAt, racks } from '../src/cyclePlan.js'
 import { evenPace, stay } from '../src/evenPace.js'
@@ -101,5 +101,24 @@ test('in both views the hands stay on the grips and the soles on the pedals arou
     assert.equal(frames().length, 0)
     assert.equal(figure.root.rotation.z, 0)
     assert.equal(figure.root.rotation.x, 0)
+  }
+})
+
+test('upper sleeves stay out of the riding view while both forearms and gloves remain', () => {
+  const p = readPosition(JSON.stringify(ride(1)))
+  for (const own of [true, false]) {
+    const figure = trailWalker(false, own)
+    figure.update(p, 1 / 60, 0)
+    const { body } = figure.view
+    const { index, groups, attributes } = body.geometry
+    const front = new Set()
+    for (const { start, count, materialIndex } of own ? groups : [{ start: 0, count: index.count }]) {
+      if (own && !body.material[materialIndex].colorWrite) continue
+      for (let i = start; i < start + count; i++) front.add(boneNames[attributes.skinIndex.getX(index.getX(i))])
+    }
+    for (const side of ['L', 'R']) {
+      assert.equal(front.has('arm' + side), !own)
+      assert.ok(front.has('fore' + side) && front.has('hand' + side))
+    }
   }
 })
