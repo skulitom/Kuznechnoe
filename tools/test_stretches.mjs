@@ -335,3 +335,20 @@ test('software can skip a hidden middle stretch of several new streets on the fi
   for (const part of draw(camera, {}).values()) assert.equal(part.share, 1, 'full mirror')
   assert.equal(resumes.length, 4)
 })
+
+test('software skips two short hidden streets while leaving the junctions in view', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .1, 400)
+  const { renderer, draw } = painter(scene), resumes = [], step = 3 * 256
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute([-1, 0, -40, 1, 0, -40, 1, 1, -40, -1, 0, 40, 1, 0, 40, 1, 1, 40], 3))
+  const visible = [true, false, false, true, false, false, false, true]
+  g.setIndex(Array.from({ length: visible.length * step }, (_, i) => i % 3 + (visible[Math.floor(i / step)] ? 0 : 3)))
+  const mesh = new T.Mesh(g, new T.MeshLambertMaterial())
+  scene.add(mesh)
+  renderer.renderBufferDirect = (eye, where, geo) => resumes.push({ ...geo.drawRange })
+  drawStretches(renderer, scene, flat, true)
+  assert.equal(draw(camera).get(mesh).end, step)
+  assert.deepEqual(resumes, [{ start: 3 * step, count: step }, { start: 7 * step, count: step }])
+  assert.equal(draw(camera, {}).get(mesh).share, 1)
+  assert.equal(resumes.length, 2)
+})

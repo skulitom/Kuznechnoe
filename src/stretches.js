@@ -178,7 +178,7 @@ export function drawStretches(renderer, scene, land, software = false) {
   // Bound the work of measuring newly encountered lists, even on software.
   function roomOf(geometry, ground) {
     const { index, attributes: { position } } = geometry, room = rooms.get(geometry)?.get(index)
-    const step = !ground ? ordinary : index.count < least ? coarseStep : groundStep
+    const step = ground ? (index.count < least ? coarseStep : groundStep) : (software ? groundStep : ordinary)
     if (room || index.count < 2 * step || !atHand(position) || !atHand(index)) return room
     if (measured >= measurements) open = true
     else {
@@ -194,7 +194,7 @@ export function drawStretches(renderer, scene, land, software = false) {
     // What was chosen, from which list of faces, and in which round.
     let list, room, chosen = 0, start = 0, count = Infinity, original
     const split = ground || (software && !mesh.material.transparent && !geometry.groups.length)
-    const extra = cables ? new Int32Array(4) : split ? new Int32Array(2) : null
+    const extra = cables || (software && split) ? new Int32Array(4) : split ? new Int32Array(2) : null
     let used = 0
     function resume(from, to, step) {
       extra[used++] = from * step
@@ -215,11 +215,11 @@ export function drawStretches(renderer, scene, land, software = false) {
       // Beyond the end there is nothing to draw.
       start = first < last || !room ? first * step : Infinity
       count = last - first < all ? (last - first) * step : Infinity
-      // A tile can cross the view several times. Skip the longest hidden
-      // gap of at least 2,048 triangles. Cables cross the whole town, so
-      // allow two gaps of at least 2,048 segments, still drawn in order.
+      // A street can cross the view several times. Software can save a
+      // draw's worth of work with a shorter gap in a row of buildings.
+      // Keep at most two gaps and preserve the order of the pieces.
       used = 0
-      const minimum = cables ? 4 : least / step
+      const minimum = cables ? 4 : Math.ceil((software && !ground ? least / 4 : least) / step)
       if (extra && renderer.renderBufferDirect && (cuts || revision) && last - first >= minimum + 2 &&
           (cables || list.count >= least)) {
         let longest = minimum - 1, second = longest, end = 0, other = 0
@@ -235,7 +235,7 @@ export function drawStretches(renderer, scene, land, software = false) {
           }
           i++
         }
-        if (cables && other) {
+        if (extra.length === 4 && other) {
           // Draw up to the earlier gap, between the gaps and after both.
           const earlier = Math.min(end, other), later = Math.max(end, other)
           count = (earlier - first - (earlier === end ? longest : second)) * step
