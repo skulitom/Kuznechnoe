@@ -55,6 +55,26 @@ test('starting a walk by a shop prepares the nearby room, but browsing the map l
   assert.ok(!roomAtStart({}, start))
 })
 
+test('the starting street can wait for the Sun shop shelves, the entrance cannot', () => {
+  const update = installSunShop(new THREE.Scene(), surface)
+  const state = { mode: 'walk', sunSwing: 0, sunLift: 0 }
+  const outside = update.furnish.at.position.clone()
+  outside.x += 32
+  const steps = update.furnish.ahead()
+  update(outside, state)
+  assert.equal(steps.next().done, false)
+  const inside = update.furnish()
+  update(outside, state)
+  assert.equal(inside.visible, false)
+  update.furnish.sent()
+  update(outside, state)
+  assert.equal(inside.visible, true)
+  const early = installSunShop(new THREE.Scene(), surface)
+  early(early.furnish.at.position, state)
+  assert.equal(early.furnish.ahead().next().done, true)
+  assert.equal(early.furnish().visible, true)
+})
+
 test('a map pick prepares only the closest doorway and walking takes up the same queue', async () => {
   const asked = [], rooms = [60, 18, 36].map(x => {
     const at = new THREE.Group()

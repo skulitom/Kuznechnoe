@@ -272,7 +272,7 @@ export function installSunShop(scene, surface) {
   })
   const print = shopPrint(surface)
   const swing = entrance(root, glass, print)
-  let interior, lift, expected
+  let interior, lift, expected, ready = false
   const furnish = stepwise(function* () {
     const inside = lamplit(new T.Group())
     const floor = tiledFloor(surface)
@@ -297,9 +297,11 @@ export function installSunShop(scene, surface) {
       if (classics) yield* classics.steps()
       yield* parts.steps()
     }
+    inside.visible = false
     root.add(interior = inside)
     return interior
   }, root)
+  furnish.sent = () => { ready = true }
   function update(eye, state) {
     const distance = eye.distanceToSquared(root.position)
     root.visible = distance < 600 ** 2
@@ -309,9 +311,15 @@ export function installSunShop(scene, surface) {
       expected = true
       prepareClassics(surface)
     }
-    if (distance < 44 ** 2) furnish()
+    // The starting street is close enough to see through the windows.
+    // Let the shared product sheet arrive in strips before exposing the
+    // shelves, unless the walker has already reached the shop itself.
+    if (!ready && distance < 20 ** 2) {
+      furnish()
+      ready = true
+    }
     if (interior) {
-      interior.visible = distance < 55 ** 2
+      interior.visible = ready && distance < 55 ** 2
       if (interior.visible) lift(state)
     }
   }
