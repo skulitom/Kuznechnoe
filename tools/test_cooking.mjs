@@ -20,10 +20,9 @@ import { flatRoom, halfWidth, rise, stairBay, stairPoint } from '../src/stairPla
 import { flight } from '../src/toss.js'
 import { readThing, writeThing } from '../src/tossPlan.js'
 import { position, readPosition } from '../src/walkParty.js'
+import { installCanvas } from './pageParts.mjs'
 
-const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
-globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
-globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
+installCanvas()
 
 const memory = (value = null) => ({ getItem: () => value, setItem: (_, v) => { value = v } })
 const at = (x, d) => { const [a, b] = stairPoint(halfWidth + x, -flatDepth - d); return { x: a, z: b } }

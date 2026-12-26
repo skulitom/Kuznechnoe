@@ -14,10 +14,9 @@ import { binAhead, bins, openings, urns } from '../src/bins.js'
 import { flight, thick, tossPlay } from '../src/toss.js'
 import { along, askFor, flingTime, fullTime, isThing, knocks, power, readThing, speedOf, tapTime, things, writeThing } from '../src/tossPlan.js'
 import { deckId } from '../src/tapeList.js'
+import { installCanvas } from './pageParts.mjs'
 
-const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
-globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
-globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
+installCanvas()
 const { thingModel, thingView } = await import('../src/thingView.js')
 
 const open = { surface: () => 0, wallAt: () => false, roofTop: () => -Infinity }
