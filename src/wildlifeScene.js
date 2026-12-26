@@ -1,3 +1,4 @@
+import { foxView, morningFox } from './fox.js'
 import { habitats } from './habitats.js'
 import { openFlowers } from './fieldPlan.js'
 import { lifeAt } from './pondPlan.js'
@@ -89,6 +90,7 @@ export async function wildlifeScene({
     stem: sites.stemAt, edges: () => elkPlaces(sites.elkEdge), clear: houses,
   })
   const showAnimals = animalView(scene, prepare, reduced)
+  const fox = morningFox(floor, reduced), showFox = foxView(scene, prepare)
   const glowworms = shiningWorms({ ground: floor, place: sites.glowwormGround, reduced })
   const showGlowworms = glowwormView(scene, prepare)
   const crickets = chirpers({ ground: floor, place: sites.cricketGround })
@@ -105,7 +107,8 @@ export async function wildlifeScene({
     if (walking && birds.nest) showNest ??= nestView(scene)
     showNest?.(walking && birds.nest)
     showAnimals(walking ? animals : null, camera, time)
+    showFox(walking && fox.active)
     showGlowworms(walking ? glowworms.list : [], camera, renderer, walking ? glowworms.flying : [])
   }
-  return { wildlife: { snakes, insects, dragonflies, glowworms, crickets, birds, animals }, showWildlife }
+  return { wildlife: { fox, snakes, insects, dragonflies, glowworms, crickets, birds, animals }, showWildlife }
 }

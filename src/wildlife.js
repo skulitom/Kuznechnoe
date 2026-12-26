@@ -24,6 +24,7 @@ export function wildlife({ s, world, friends, ambience, bag, seeds, wild }) {
       if (cats.purring) ambience.purr(cats.purring.nature)
       else ambience.stopPurr()
     }
+    if (world.fox?.step(s, dt, others) && elapsed > (software ? 62 : 16)) dirty = true
     if (snakes.step(s, dt, others)) dirty = true
     if (snakes.noticed) bag.unlock('snake')
     if (glowworms.step(s, dt, others) && !software && elapsed > 28) dirty = true

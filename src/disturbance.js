@@ -24,6 +24,7 @@ export function itemReactions(world, self = () => 0, splashInPool) {
     world.cats.disturb(event)
     world.birds.disturb(event)
     world.animals.disturb(event)
+    world.fox?.disturb(event)
     world.crickets.disturb(event)
     world.glowworms.disturb(event)
     world.snakes.disturb(event)

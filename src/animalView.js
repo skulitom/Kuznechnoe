@@ -4,7 +4,7 @@ import { animalShapes, cowBell, restOf } from './animalModel.js'
 import { animalRig, bodies } from './animalPose.js'
 import { coats } from './animalCoats.js'
 import { chains } from './chains.js'
-import { collar, dogPose, dogRest, dogShape } from './dogModel.js'
+import { collar, dogPose, dogRest, dogShape, foxPose, foxRest } from './dogModel.js'
 import { henPose, henRest, henShape } from './henModel.js'
 import { onHand } from './animals.js'
 import { disc } from './birdView.js'
@@ -17,8 +17,8 @@ const smooth = t => t * t * (3 - 2 * t)
 // The coat of one animal. The hair is a fine grain that stays with the skin. White hide of a cow
 // takes on patches, and an elk among far trees can fade out.
 // [hairs in a metre, how much they show]
-const hairs = { squirrel: [520, .34], hedgehog: [420, .22], hare: [330, .3], elk: [95, .3], cow: [120, .13], dog: [150, .24], hen: [300, .12] }
-const rests = { ...restOf, dog: dogRest, hen: henRest }, poses = { ...bodies, dog: dogPose, hen: henPose }, shapes = { ...animalShapes, dog: dogShape, hen: henShape }
+const hairs = { squirrel: [520, .34], hedgehog: [420, .22], hare: [330, .3], elk: [95, .3], cow: [120, .13], fox: [190, .26], dog: [150, .24], hen: [300, .12] }
+const rests = { ...restOf, dog: dogRest, fox: foxRest, hen: henRest }, poses = { ...bodies, dog: dogPose, fox: foxPose, hen: henPose }, shapes = { ...animalShapes, dog: dogShape, fox: () => dogShape('fox'), hen: henShape }
 function skin(kind) {
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   const uniforms = { hair: { value: new T.Vector2(...hairs[kind]) }, seen: { value: 1 }, dark: { value: new T.Color() }, light: { value: new T.Color() }, patches: { value: 0 } }

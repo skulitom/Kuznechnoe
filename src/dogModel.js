@@ -7,14 +7,22 @@ const { PI, abs, cos, floor, hypot, max, min, sin } = Math
 const mix = (a, b, t) => a + (b - a) * t
 const clamp01 = t => max(0, min(1, t))
 
-export const dogRest = skeleton({
+const frame = {
   spine: [[.56, -.3], [.575, -.08], [.57, .15], [.62, .29], [.8, .42], [.755, .655]],
   tail: [[.585, -.4], [.545, -.47], [.48, -.52], [.405, -.555], [.33, -.57], [.255, -.565]],
   front: [[.085, .47, .2], [.1, .335, .135], [.092, .125, .17], [.092, .02, .195]],
   hind: [[.085, .5, -.3], [.112, .335, -.2], [.096, .165, -.38], [.096, .02, -.335]],
   ears: [[.052, .872, .425], [.082, .978, .415]],
   jaw: [[.772, .475], [.728, .635]],
+}
+export const dogRest = skeleton(frame)
+// A narrower stride and high, black-backed ears above a long white bib.
+// The brush trails almost a body length behind the hips.
+export const foxRest = skeleton({ ...frame,
+  ears: [[.052, .872, .425], [.095, 1.029, .39]],
+  tail: [[.585, -.4], [.516, -.53], [.41, -.68], [.34, -.85], [.31, -1.03], [.36, -1.19]],
 })
+const russet = { back: 0x9b401a, flank: 0xd76623, under: 0xffedcd, leg: 0x281c18, face: 0xcf561d, nose: 0xd38347, ear: 0x241812, tail: 0x99401b, eye: 0x9c5814, chest: 0xffefd1 }
 // `back`, `flank`, `under`, the legs, the face and the muzzle.
 export const dogCoats = {
   shepherd: { back: 0x1f1b19, flank: 0x9a6a3d, under: 0xc09a68, leg: 0xa87a48, face: 0x8a5d36, nose: 0x1b1715, ear: 0x2a221d, tail: 0x3a2b20, eye: 0x6b3a14 },
@@ -25,11 +33,13 @@ export const dogCoats = {
 
 export const dogGeometry = coat => shaped(dogShape(coat))
 export function dogShape(coat = 'shepherd') {
-  const rest = dogRest, s = sculpture(rest, .24), c = dogCoats[coat]
+  const fox = coat === 'fox', rest = fox ? foxRest : dogRest
+  const s = sculpture(rest, .24), c = fox ? russet : dogCoats[coat]
   const fleck = p => .35 * grain(floor(p[0] * 60), floor(p[1] * 60), floor(p[2] * 40))
   const fur = (t, up, side, p) => {
     // The nose, the muzzle, the mask and the neck, from the front to the back.
     if (t > 15.4) return 0x0c0a0a
+    if (fox && t > 9.6 && up < -.14) return c.under
     if (t > 12.6) return blend(c.nose, c.face, clamp01((13.6 - t) + .3 * up))
     if (t > 10) return c.tan && up < .2 && abs(side) > .5 ? c.tan : blend(c.face, up > .3 ? c.back : c.under, up > .3 ? .35 * up : clamp01(-up * .9))
     if (up < -.45 && t > 4.2 && t < 9.6 && c.chest) return c.chest
@@ -70,7 +80,10 @@ export function dogShape(coat = 'shepherd') {
     }
     // A pricked ear, dark behind and pale within.
     const [a, b] = rest.pieces[boneOf['ear' + k]], at = t => a.map((v, i) => mix(v, b[i], t))
-    s.tube([[...at(-.15), .034, .014, .014], [...at(.2), .036, .009, .01], [...at(.6), .024, .006, .007], [...at(1), .003, .003, .003]], 'ear' + k, (t, up, side, p) => p[2] > at(t / 3)[2] + .004 ? blend(c.under, 0xb08a78, .5) : c.ear, { sides: 12, steps: 3 })
+    const ear = fox ?
+      [[...at(-.16), .049, .049, .042], [...at(.16), .047, .036, .026], [...at(.6), .025, .021, .009], [...at(1), .003, .003, .003]] :
+      [[...at(-.15), .034, .014, .014], [...at(.2), .036, .009, .01], [...at(.6), .024, .006, .007], [...at(1), .003, .003, .003]]
+    s.tube(ear, 'ear' + k, (t, up, side, p) => p[2] > at(t / 3)[2] + .004 ? blend(c.under, 0xb08a78, .5) : c.ear, { sides: 12, steps: 3 })
     s.ball([x * .0505, .829, .507], [.0125, .0135, .0125], 'head', (_, p) => hypot(p[0] - x * .061, p[1] - .829, p[2] - .5145) < .0095 ? 0x080606 : c.eye, 14, [0, .5 * x, 0])
     s.ball([x * .0608, .8345, .5165], [.0021, .0026, .0026], 'head', 0xffffff, 5)
     // The brow over the eye gives it its frown.
@@ -78,13 +91,15 @@ export function dogShape(coat = 'shepherd') {
     s.ball([x * .034, .764, .59], [.0065, .011, .045], 'head', 0x17100f, 7)
   })
   // The tail and its brush.
-  const bones = ['tail0', 'tail1', 'tail2', 'tail3', 'tail4'], line = rest.tail, core = [.034, .032, .031, .028, .021, .006]
-  s.tube([[0, .575, -.36, .03, .03, .03], ...line.map((p, i) => [...p, core[i], core[i], core[i]])], ['hips', ...bones], (t, up) => blend(c.tail, up > 0 ? c.back : c.under, .35 * abs(up)), { sides: 10, steps: 2 })
+  const bones = ['tail0', 'tail1', 'tail2', 'tail3', 'tail4'], line = rest.tail
+  const core = fox ? [.045, .075, .092, .106, .083, .012] : [.034, .032, .031, .028, .021, .006]
+  s.tube([[0, .575, -.36, .03, .03, .03], ...line.map((p, i) => [...p, core[i], core[i], core[i]])], ['hips', ...bones], (t, up) => fox && t > 4.86 ? c.under : blend(c.tail, up > 0 ? c.back : c.under, .35 * abs(up)), { sides: 10, steps: 2 })
   const hair = []
   for (let i = 0; i < 330; i++) {
     const t = (i + grain(i, 1)) / 330 * 4.95, k = min(4, floor(t)), f = t - k, p = [0, 1, 2].map(n => mix(line[k][n], line[k + 1][n], f)), a = 2 * PI * grain(i, 2), r = mix(core[k], core[k + 1], f), way = [0, 1, 2].map(n => line[k + 1][n] - line[k][n]), l = hypot(...way)
     const n = [cos(a), sin(a) * -way[2] / l, sin(a) * way[1] / l], long = .045 + .04 * grain(i, 4), from = p.map((v, j) => v + n[j] * r * .8)
-    hair.push([from, from.map((v, j) => v + n[j] * long * .45 + way[j] / l * long), .005, blend(c.tail, c.back, .5 * grain(i, 6)), blend(c.tail, c.under, .25 + .5 * grain(i, 7)), [n[1], -n[0], .01]])
+    const tint = fox && t > 3.81 ? c.under : c.tail
+    hair.push([from, from.map((v, j) => v + n[j] * long * .45 + way[j] / l * long), .005, blend(tint, tint === c.under ? tint : c.back, .5 * grain(i, 6)), blend(tint, c.under, .25 + .5 * grain(i, 7)), [n[1], -n[0], .01]])
   }
   s.blades(hair, bones)
   // The ruff round the neck and shoulders, and the breeches.
@@ -106,7 +121,7 @@ export function dogShape(coat = 'shepherd') {
     return [[x, y, z], [x * 1.3, y + .006 + .007 * grain(i, 33), z - .05], .005, c.back, blend(c.back, c.flank, .3 * grain(i, 34)), [1, 0, 0]]
   }), ['hips', 'waist', 'chest'])
   // A leather collar.
-  s.tube([[.68, .3535, .1015, .104, .1265], [.7, .365, .0985, .1, .1215]].map(ring), ['chest', 'neck'], () => 0x3d2616, { sides: 18, steps: 1 })
+  if (!fox) s.tube([[.68, .3535, .1015, .104, .1265], [.7, .365, .0985, .1, .1215]].map(ring), ['chest', 'neck'], () => 0x3d2616, { sides: 18, steps: 1 })
   return s.finish()
 }
 
@@ -144,4 +159,13 @@ export function dogPose(b, rest) {
     tail: [0, .1, .2, .25, .3].map((v, i) => -mix(mix(v * .2, .95 + .28 * i, clamp01(max(.8 * snarl, .75 * wags, .5 * alert, .45 * trot))), .55 + .12 * i, max(l * .9, fast))), wag: wags * .55 * sin(11 * time) + .12 * snarl * sin(5 * time) + .06 * alert * sin(2 * time) - .64 * curl,
     jaw: .62 * thrust + .17 * max(snarl, pant * (.8 + .4 * breath)) + eat * .16 * (1 + sin(8 * time)) - .11, feet,
   }
+}
+
+export function foxPose(state, rest) {
+  const p = dogPose(state, rest)
+  const sway = sin(state.time * 3.2)
+  p.tail = p.tail.map((_, i) => -.13 * state.go + .047 * sin(state.time * 3 - i * .65))
+  p.jaw = -.13
+  p.wag = .085 * sway - state.look * .16
+  return p
 }
