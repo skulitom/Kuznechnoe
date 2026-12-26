@@ -61,7 +61,7 @@ export function humMap(data) {
     if (!onRoof && powerHouse.inside(x, z)) {
       mix.transformer = Math.max(mix.transformer, powerHouse.floorAt(x, z) === 'tile' ? 0.21 : 0.15)
       const near = 1 / (1 + (Math.hypot(x - phoneAt.x, z - phoneAt.z) / 0.9) ** 2)
-      if (s.dutyPhoneOpen && !s.dutyDialOpen) mix[s.dutyCall ? 'ringing' : 'dialtone'] = 0.05 * near
+      if (s.dutyPhoneOpen && !s.dutyDialOpen && !s.dutyLine) mix[s.dutyCall ? 'ringing' : 'dialtone'] = 0.05 * near
       mix.clock = 0.08 * near ** 0.3
     }
 

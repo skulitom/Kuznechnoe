@@ -673,3 +673,76 @@ test('the player stands on what lies about, and comes down with it', () => {
   me.run(.2)
   assert.ok(near(s.deck.y, floor, .001) && near(s.deck.x, 40), String(s.deck.y - floor))
 })
+
+// ----- Parts -----
+test('a part goes into the player on the desk in both hands, and another one takes its place', () => {
+  const me = person({ places: () => ({ call: [{ x: 0, z: 0 }] }) }), { s, bag, play } = me
+  for (const id of ['ferrit', 'katushka', 'lampa']) bag.buyFood(id)
+  me.look(speaker(home))
+  me.hold('lampa')
+  assert.equal(play.target().act, 'fit')
+  assert.equal(play.use(), 'refused')
+  assert.ok(s.food === 'lampa' && bag.portions('lampa') && s.deck.home && s.deck.fit === null, 'what does not fit stays in the hand')
+  me.hold('ferrit')
+  assert.equal(play.use(), 'take')
+  assert.ok(s.tapes.stage === 'fit' && s.food === deckId && s.deck.fit === 0 && !bag.portions('ferrit'))
+  assert.equal(play.target().act, 'wait')
+  me.run(1)
+  assert.equal(me.heard.filter(kind => kind === 'clip').length, 1)
+  me.run(1)
+  assert.ok(!s.tapes && s.deck.home && s.deck.by === null && s.deck.fit === 0 && s.food === null, 'back on the desk')
+  // The coil instead. The aerial is in the bag again.
+  me.hold('katushka')
+  assert.equal(play.use(), 'take')
+  assert.ok(s.deck.fit === 1 && bag.portions('ferrit') === 1 && !bag.portions('katushka'))
+  me.run(3)
+  assert.ok(s.deck.home && !s.tapes)
+  // It comes out with the hand empty.
+  me.look(part(home, -0.1, 0.2))
+  assert.equal(play.target().act, 'unfit')
+  play.use()
+  me.run(2)
+  assert.ok(s.deck.fit === null && s.deck.home && bag.portions('katushka') === 1)
+})
+test('a click puts a part into the player in the bag, the inventory does it without a look, and a morning leaves it in', () => {
+  const me = person({ places: () => ({ call: [{ x: 40, z: 0 }] }) }), { s, bag, play } = me
+  for (const id of ['ferrit', 'dinamik', 'lampa']) bag.buyFood(id)
+  me.look(handle(home))
+  play.use()
+  me.stand(40, 60, { x: 40, y: floor, z: 0 })
+  play.press()
+  me.run(.2)
+  assert.ok(s.deck.on)
+  me.hold('lampa')
+  assert.equal(play.press(), 'refused')
+  assert.equal(s.food, 'lampa')
+  me.hold('ferrit')
+  assert.equal(play.press(), 'fit')
+  assert.ok(s.food === deckId && !s.deck.on && s.tapes.stage === 'fit')
+  me.run(2)
+  assert.ok(!s.tapes && s.deck.by === 0, 'it stays in the hand')
+  const ahead = s.deck.air.call
+  assert.ok(ahead > .5)
+  s.yaw += Math.PI
+  me.run(.1)
+  assert.ok(s.deck.air.call < ahead / 4)
+  for (const lit of [.2, 0]) {
+    s.dutyLine = { lit }
+    me.run(.05)
+    assert.equal(s.deck.air.line, +(lit > 0))
+  }
+  delete s.dutyLine
+  // A tape is louder than whatever is in the air.
+  play.press()
+  me.run(.1)
+  assert.equal(s.deck.air, null)
+  assert.equal(play.refit('dinamik'), 'fit')
+  assert.ok(!s.tapes && s.deck.on && bag.portions('ferrit') === 1)
+  assert.equal(play.refit('lampa'), 'refused')
+  assert.equal(play.refit(), 'unfit')
+  assert.equal(play.refit(), undefined)
+  assert.ok(s.deck.fit === null && bag.portions('dinamik') === 1)
+  play.refit('ferrit')
+  play.fresh()
+  assert.ok(s.deck.home && s.deck.fit === 0 && !bag.portions(deckId), 'the player is on its desk again, and still a receiver')
+})

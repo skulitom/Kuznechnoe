@@ -1,6 +1,7 @@
 import { flatStep } from './flatPlan.js'
+import { toolOf } from './fitPlan.js'
 import { flatRoom } from './stairPlan.js'
-import { deskTop, home } from './tapePlan.js'
+import { deckId, deskTop, home } from './tapePlan.js'
 import { bandpass, dice, tau } from './synth.js'
 
 // Short pieces for the cassettes, written for this walk and played note by note: a guitar, an
@@ -141,17 +142,19 @@ const through = { cactus: [1, 9000], hall: [0.55, 3200], nyusha: [0.42, 1900], l
 export const outOfHearing = 72
 const flatFloor = home.y - deskTop, silent = { level: 0 }
 export function deckHeard({ x, z, stairStep }, deck, room = () => null, y = deck.y) {
+  // A second loudspeaker carries farther.
+  const { loud = 1, wide = 1 } = toolOf(deckId, deck.fit) ?? {}
   // In the own hand it is right here, and in the bag it is behind a layer of cloth.
-  if (deck.mine) return deck.bagged ? { level: 0.12, tone: 1500 } : { level: 0.23, tone: 9000 }
-  const dx = deck.x - x, dz = deck.z - z
+  if (deck.mine) return deck.bagged ? { level: 0.12 * loud, tone: 1500 } : { level: 0.23 * loud, tone: 9000 }
+  const dx = (deck.x - x) / wide, dz = (deck.z - z) / wide
   if (abs(dx) > outOfHearing || abs(dz) > outOfHearing) return silent
-  const cloth = deck.bagged ? 0.55 : 1, away = hypot(dx, dz, deck.y - y - 0.6), here = stairStep === flatStep && flatRoom(x, z), there = abs(deck.y - flatFloor - 0.8) < 1.6 && flatRoom(deck.x, deck.z)
+  const cloth = deck.bagged ? 0.55 : 1, away = hypot(dx, dz, (deck.y - y - 0.6) / wide), here = stairStep === flatStep && flatRoom(x, z), there = abs(deck.y - flatFloor - 0.8) < 1.6 && flatRoom(deck.x, deck.z)
   if (here && there) {
     const [pass, tone] = here === there ? through.cactus : there === 'cactus' ? through[here] ?? [0.26, 1300] : [0.4, 1900]
-    return { level: 0.26 * cloth * pass / (1 + (away / 2.6) ** 2), tone: tone * cloth }
+    return { level: 0.26 * loud * cloth * pass / (1 + (away / 2.6) ** 2), tone: tone * cloth }
   }
   if (away > outOfHearing) return silent
-  const fade = min(1, (outOfHearing - away) / 26), level = 0.3 * cloth * fade * fade / (1 + (away / 6) ** 2)
+  const fade = min(1, (outOfHearing - away) / 26), level = 0.3 * loud * cloth * fade * fade / (1 + (away / 6) ** 2)
   // Through a wall, or a window at the most.
   if (here || there) return { level: 0.14 * level, tone: 700 }
   if (room(x, z) !== room(deck.x, deck.z)) return { level: 0.3 * level, tone: 900 }
