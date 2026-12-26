@@ -101,8 +101,8 @@ export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surfa
   panel([0, -8.65], [0, 0], eave)
   // The shallow profiled roof runs behind a taller cross gable over the door.
   const ridge = 7.161
-  const plane = (pts, col) => {
-    tops.roof?.face(pts.map((p) => local(...p)))
+  const plane = (pts, col, slope) => {
+    tops.roof?.face(pts.map((p) => local(...p)), undefined, true, 0, undefined, slope)
     tin.face(
       pts.map((p) => local(...p)),
       col,
@@ -125,6 +125,8 @@ export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surfa
         [-0.31, ridge, edge + (back ? 1.22 : -1.22)],
       ],
       roof,
+      // Too steep for hands to pull up on, but it carries whoever comes down it from the flat top.
+      1.5,
     )
     for (let a = -0.268; a < end; a += 0.106) {
       tube([a, toe, edge], [a, ridge, edge + (back ? 1.22 : -1.22)], 0.0126, 0x655d37)

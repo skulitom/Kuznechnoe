@@ -6,6 +6,10 @@ export const sill = landingSteps[0][1]
 export const doorX = 9.922,
   leaf = 0.749
 export const rise = 2.86
+// Whoever is this far above the ground floor is on the roof.
+export const lid = 5.2
+// The top of the doorway.
+const lintel = 2.25
 export const stair = { wall: 7.82, divider: 9.42, start: 3.43, end: 6.59, count: 9 }
 export const counter = { front: 4.89, back: 5.83, left: 6.04, right: 7.26 }
 export const rocketStand = { x: 4.79, d: 5.11, pack: 6 }
@@ -146,17 +150,18 @@ const displays = [
   [0.17, 7.76, 7.78, 8.53],
   freezer,
 ]
-export function sunBlocked(x, z, state, upper) {
+// `height` is how high somebody or something gets over what is in the way.
+export function sunBlocked(x, z, state, upper, height = -Infinity) {
   const p = sunCoords(x, z)
   if (!p) return false
   const [u, d] = p
   const r = 0.27,
     edge = r + 0.15
   if (u < -r || u > width + r || d < -1.18 || d > depth + r) return false
-  const offset = Math.abs(u - doorX)
+  const offset = Math.abs(u - doorX), door = !upper && height < sill + lintel
   if (d > -r && (u < edge || u > width - edge || d > depth - edge)) return true
-  if (d < edge && d > -r && (upper || offset > leaf - r)) return true
-  if (!upper && offset < leaf + 0.33 && Math.abs(d) < 1.18) {
+  if (d < edge && d > -r && (!door || offset > leaf - r)) return true
+  if (door && offset < leaf + 0.33 && Math.abs(d) < 1.18) {
     // Point-to-segment distance to the nearer moving leaf, including its handle.
     const a = opening(state.sunSwing),
       c = Math.cos(a),
@@ -187,11 +192,11 @@ export function sunBlocked(x, z, state, upper) {
 export function sunCeiling(x, z, upper, feet = -Infinity) {
   const p = sunCoords(x, z)
   // Neither counts for whoever walks on the roof.
-  if (!p || feet > sill + 5.2) return Infinity
+  if (!p || feet > sill + lid) return Infinity
   const [u, d] = p
   // The doorway lintel is below a player standing on the outside canopy.
-  if (d < 0 && feet >= sill + 2.25) return Infinity
-  if (!upper && Math.abs(u - doorX) <= 1.35 && d >= -1.9 && d < 0.4) return sill + 2.25
+  if (d < 0 && feet >= sill + lintel) return Infinity
+  if (!upper && Math.abs(u - doorX) <= 1.35 && d >= -1.9 && d < 0.4) return sill + lintel
   if (!inSunShop(x, z)) return Infinity
   return sill + (upper || (u > stair.wall && d >= stair.start) ? 5.51 : rise - 0.14)
 }
