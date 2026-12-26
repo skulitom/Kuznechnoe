@@ -205,9 +205,11 @@ test('every sound of the water exists, is soft on top and goes round without a c
     const run = runningWave(kind)
     let next, slowest = 0
     do {
-      const start = performance.now()
+      // Charge only this synchronous slice, not time waiting for other test processes.
+      const start = process.threadCpuUsage()
       next = run.next()
-      slowest = Math.max(slowest, performance.now() - start)
+      const { user, system } = process.threadCpuUsage(start)
+      slowest = Math.max(slowest, (user + system) / 1000)
     } while (!next.done)
     const wave = next.value
     let sum = 0, peak = 0, top = 0, step = 0
