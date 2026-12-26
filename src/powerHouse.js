@@ -16,6 +16,18 @@ const dusk = new T.Color(0x5d5a50), lamp = new T.Color(0xf4e8c4), dull = new T.C
 const wide = opening.right - opening.left, mid = (opening.left + opening.right) / 2
 
 // ----- Seen from the yard -----
+// The two stoops face different ways. Give both their original walking
+// heights, with a worn concrete edge and a ribbed mat below the swing.
+function stoop(block, centre, width, depth, run, mat) {
+  for (const [near, far, top] of [[0, depth, sill], [depth, depth + run, sill / 2]]) {
+    const reach = far - near
+    block(centre, (top - .25) / 2, near + reach / 2, width, top + .15, reach, 0x878173)
+    block(centre, top - .025, near + reach / 2, width + .024, .05, reach, 0xa59f93)
+    block(centre, top - .024, far + .007, width - .052, .044, .023, 0xb9b3a8)
+  }
+  block(centre, sill + .0015, .44, mat, .003, .442, 0x393937)
+  for (let j = 0; j < 8; j++) block(centre, sill + .005, .25 + .054 * j, mat - .034, .004, .03, 0x595851)
+}
 function front({ local, box, rod }) {
   const lined = ({ left, right, low, high }, color) => {
     const y = sill + (low + high) / 2, w = -room.front / 2 + 0.01, deep = room.front + 0.02
@@ -29,16 +41,28 @@ function front({ local, box, rod }) {
     // Painted wooden frames with a small pane to open at the top.
     for (const v of [low + 0.035, high - 0.035]) box(x, sill + v, -0.13, right - left, 0.07, 0.07, white)
     for (let i = 0; i <= count; i++) box(left + 0.03 + i * (right - left - 0.06) / count, y, -0.13, 0.06, high - low, 0.07, white)
-    box(left + (right - left) / count / 2, sill + high - 0.5, -0.13, (right - left) / count, 0.045, 0.06, white)
-    box(x, sill + low - 0.03, 0.05, right - left + 0.16, 0.035, 0.2, 0x8f9694)
+    // The narrow top sash has its own rebate inside the left bay. Keep the
+    // glazing at its existing depth, clear of the fittings on the sill.
+    const pitch = (right - left - .06) / count, centre = left + .03 + pitch / 2
+    box(centre, sill + high - .5, -.13, pitch - .06, .045, .074, white)
+    for (const s of [-1, 1]) {
+      box(centre + s * (pitch / 2 - .041), sill + high - .273, -.096, .038, .416, .043, 0xd7d2c7)
+      box(centre, sill + high - .273 + s * .191, -.095, pitch - .1, .034, .042, 0xd7d2c7)
+      box(centre + s * pitch * .3, sill + high - .481, -.068, .085, .044, .02, 0x857f72)
+    }
+    box(x, sill + low - .03, .016, right - left + .16, .035, .274, 0x8f9694)
+    box(x, sill + low - .057, .149, right - left + .16, .041, .012, 0x6c7471)
   }
   // Two steps, a hood on brackets, a lamp under it and the frame that the door closes against.
-  box(mid, sill / 2 - 0.1, 0.525, 1.8, sill + 0.2, 1.05, 0x9a968b)
-  box(mid, sill / 4 - 0.1, 1.215, 1.8, sill / 2 + 0.2, 0.33, 0x928e84)
-  box(mid, sill + 0.006, 0.42, 0.72, 0.014, 0.42, 0x4b4a45)
+  stoop(box, mid, 1.8, 1.05, .33, .72)
   for (const s of [-1, 1]) {
     box(mid + s * (wide / 2 - 0.02), sill + opening.top / 2, entry.w, 0.04, opening.top, 0.1, dark)
-    rod(local(mid + s * 0.78, sill + 2.02, 0.03), local(mid + s * 0.78, sill + 2.45, 0.86), 0.018, iron)
+    const x = mid + s * .78
+    box(x, sill + 2.182, .026, .073, .54, .058, iron)
+    box(x, sill + 2.442, .49, .056, .072, .942, iron)
+    rod(local(x, sill + 2.02, .03), local(x, sill + 2.45, .86), .018, iron)
+    box(mid + s * .934, sill + 2.441, .5, .028, .114, 1.02, 0x6a7371)
+    box(mid + s * .322, sill + 2.52, .5, .026, .035, 1.02, 0x9ea5a1)
   }
   box(mid, sill + opening.top - 0.015, entry.w, wide, 0.03, 0.1, dark)
   box(mid, sill + 2.49, 0.5, 1.9, 0.045, 1.02, 0x7d8684)
@@ -54,12 +78,17 @@ function front({ local, box, rod }) {
   for (const [y, s] of [[pane, -1], [0, 1]]) end(m, sill + y + s * 0.008, deep, across, 0.016, reveal + 0.02, 0xb7ab94)
   for (const y of [top, pane - 0.03]) end(m, sill + y, mainEntry.w, across, 0.06, 0.1, dark)
   for (const u of [m - across / 6, m + across / 6]) end(u, sill + (top + pane) / 2, mainEntry.w, 0.035, pane - top, 0.05, dark)
-  end(m, sill / 2 - 0.1, 0.675, 2.8, sill + 0.2, 1.35, 0x9a968b)
-  end(m, sill / 4 - 0.1, 1.525, 2.8, sill / 2 + 0.2, 0.35, 0x928e84)
-  end(m, sill + 0.006, 0.5, 1.2, 0.014, 0.5, 0x4b4a45)
+  stoop(end, m, 2.8, 1.35, .35, 1.2)
   end(m, sill + 3.12, 0.68, 3, 0.1, 1.36, 0x9c988e)
   end(m, sill + 3.18, 0.68, 3.04, 0.02, 1.4, 0x7d8684)
-  for (const s of [-1, 1]) rod(local(shell.right + 0.03, sill + 2.55, -m - s * 1.34), local(shell.right + 1.2, sill + 3.07, -m - s * 1.34), 0.022, iron)
+  end(m, sill + 3.132, 1.372, 3.04, .112, .026, 0x696f6c)
+  for (const s of [-1, 1]) {
+    const u = m + s * 1.34
+    end(u, sill + 2.763, .03, .082, .595, .063, iron)
+    end(u, sill + 3.038, .65, .076, .078, 1.295, iron)
+    rod(local(shell.right + .03, sill + 2.55, -u), local(shell.right + 1.2, sill + 3.042, -u), .022, iron)
+    end(m + s * 1.498, sill + 3.132, .68, .027, .112, 1.39, 0x6d7775)
+  }
   end(m, sill + 3.03, 0.12, 0.16, 0.05, 0.18, iron)
   rod(local(shell.right + 0.17, sill + 3.0, -m), local(shell.right + 0.17, sill + 2.93, -m), 0.05, 0xf0e6bd)
   // The duct from the yard climbs into the wall.
@@ -97,8 +126,13 @@ function mainLeaf(side, Batch, map, s) {
   for (const k of [-1, 1]) {
     for (const [y, tall] of [[0.42, 0.54], [1.14, 0.72], [1.95, 0.6]]) { block(x, y, k * 0.028, w - 0.24, tall, 0.012, 0x7f4c33); block(x, y, k * 0.036, w - 0.36, tall - 0.12, 0.01, leafColor) }
     block(x, 0.075, k * 0.03, w - 0.02, 0.13, 0.01, 0x8a8f8c)
-    block(inside, 1.05, k * 0.05, 0.028, 0.34, 0.02, 0xb0a88e)
-    for (const y of [0.91, 1.19]) block(inside, y, k * 0.036, 0.028, 0.028, 0.03, 0xb0a88e)
+    // Mount the brass pulls proud of both faces and keep the fittings
+    // on the moving leaves as the pair swings into the yard.
+    block(inside, 1.05, k * .101, .028, .318, .025, 0xb0a88e)
+    for (const y of [.91, 1.19]) {
+      block(inside, y, k * .029, .057, .057, .012, 0x766d57)
+      block(inside, y, k * .064, .024, .024, .066, 0xb0a88e)
+    }
   }
   // A strip on the right leaf covers the gap where the two meet.
   if (s > 0) block(-w - 0.002, 0.008 + h / 2, 0.03, 0.05, h, 0.012, 0x5f351f)
