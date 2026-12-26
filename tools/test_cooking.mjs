@@ -205,6 +205,22 @@ test('friends see the pot on the cooker', () => {
   for (const pot of [-1, 1.5, 'x', foodIds.length, foodIds.indexOf('alenka')]) assert.equal(readPosition(JSON.stringify({ ...raw, pot })).pot, undefined)
 })
 
+test('the winter table waits for a nearby walk and stays out of distant views', () => {
+  const scene = new T.Scene(), draw = cookView(scene, true), { x, z } = at(...stove)
+  const here = new T.Vector3(x, 33, z), far = here.clone()
+  far.x += 100
+  draw(null, [], far, 1, feast.season)
+  assert.equal(scene.children.length, 0)
+  draw.prepare(feast.season, here)
+  draw(null, [], here, 2, feast.season)
+  const [flat] = scene.children
+  assert.equal(flat.visible, true)
+  draw(null, [], far, 3, feast.season)
+  assert.equal(flat.visible, false)
+  draw(null, [], here, 4, 1)
+  assert.equal(flat.visible, false)
+})
+
 test('pots come and go in the flat, one for each cook', () => {
   for (const reduced of [false, true]) {
     const scene = new T.Scene(), draw = cookView(scene, reduced), { x, z } = at(...stove), eye = new T.Vector3(x, 35, z)

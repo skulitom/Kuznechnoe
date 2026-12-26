@@ -1109,7 +1109,6 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showFireworks(shells, state.planted, others)
     showThings(things, mode === 'walk' ? camera.position : null, time, state.season === 3)
     showGlass(things, mode === 'walk' ? camera.position : null)
-    showCooking(state.pot, others, mode === 'walk' ? camera.position : null, time, state.season)
     showCrackers(crackers, state)
     showConfetti(poppers)
     showStones(loose?.stones)
@@ -1173,6 +1172,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     updatePower?.(state)
     updatePowerHouse?.(camera.position, state, [state.helmet, ...(others ?? []).map(p => p.helmet)].filter(Boolean))
     updateStairs(camera.position, state, reduced ? 0 : time, climate.sunRay.value)
+    showCooking(state.pot, others, mode === 'walk' && updateStairs.furnish.at.visible ? camera.position : null, time, state.season)
     showNotes(state)
     showPosters(state)
     if (state.heavy) showHeavy(state.heavy, time, mode === 'walk' ? camera.position : null, state.ladder)
@@ -1343,7 +1343,9 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // The normal aerial opening already has a first step at the foot of
     // the stairs. Prepare that ground and flat before the player presses
     // Walk, without guessing a destination for somebody browsing the map.
-    const start = !small && s.mode === 'aerial' && places.at(-1)?.mode === 'walk' ? places.at(-1) : s
+    const first = s.mode === 'aerial' && places.at(-1)?.mode === 'walk' ? places.at(-1) : s
+    if (first.mode === 'walk') showCooking.prepare(s.season, first)
+    const start = small ? s : first
     const inSight = ({ make }) => make === showNewYear.furnish ? s.event === 'new-year' :
       roomAtStart(make, make === updateStairs.furnish ? start : s)
     const indoors = small ? nearby.filter(inSight) : later.map(madeLater)

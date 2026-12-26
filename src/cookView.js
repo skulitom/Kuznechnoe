@@ -26,7 +26,7 @@ const enamel = () => {
 export function cookView(scene, reduced) {
   const { flat, kitchen } = kitchenSpace(), shown = [], puffs = steamer(kitchen, reduced, rings.length)
   let pot, supper, steamed = false
-  const middle = new T.Vector3(x, 1, -d)
+  const middle = kitchen.localToWorld(new T.Vector3(x, 1, -d))
 
   function furnish(dish, slot) {
     const { on } = recipes.get(dish), group = new T.Group(), inside = new T.Group()
@@ -62,9 +62,15 @@ export function cookView(scene, reduced) {
     supper.position.set(feast.at[0], tableTop + .001, -feast.at[1])
     kitchen.add(supper)
   }
-  return (mine, others, eye, time, season) => {
-    const festive = season === feast.season
-    if (festive && eye && !supper) serve()
+  // Hundreds of pieces make up the winter salad. A visit starting at
+  // the flat can make them while loading. Elsewhere leave the table alone.
+  function prepare(season, start) {
+    if (season === feast.season && !supper && Math.hypot(start.x - middle.x, start.z - middle.z) < 16) serve()
+  }
+  function draw(mine, others, eye, time, season) {
+    const near = !!eye && middle.distanceToSquared(eye) < 16 ** 2
+    const festive = season === feast.season && near
+    if (festive && !supper) serve()
     if (supper) supper.visible = festive
     const pots = [mine, ...(others ?? []).map(p => p.pot).filter(Boolean)].slice(0, rings.length)
     if (!eye || !pots.some(Boolean)) {
@@ -92,9 +98,9 @@ export function cookView(scene, reduced) {
     while (shown.length && !shown.at(-1)) shown.pop()
     if (!steaming.length && !festive) return
     flat.updateWorldMatrix(false, true)
-    flat.visible = kitchen.localToWorld(spot.copy(middle)).distanceTo(eye) < 16
+    flat.visible = near
     if (flat.visible && (steaming.length || steamed)) puffs(steaming, time)
     steamed = steaming.length > 0
   }
+  return Object.assign(draw, { prepare })
 }
-const spot = new T.Vector3()
