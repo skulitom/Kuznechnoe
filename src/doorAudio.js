@@ -2,6 +2,11 @@ import { creak, dice, draw, finish, impact, puff, tau } from './synth.js'
 import { dialling, figures, keys } from './powerHousePlan.js'
 import { doorSounds } from './openShops.js'
 import { lamps } from './flatLamps.js'
+import { shopPoint } from './shopPlan.js'
+import { doorX } from './sunPlan.js'
+
+const [x, z] = shopPoint(doorX, 0)
+const shopDoor = { x, z }
 
 const rate = 32000
 
@@ -30,6 +35,9 @@ export function doorWatch() {
   return state => {
     const now = new Map()
     for (const { kind, open, at } of leaves) now.set(at, { kind, open: !!state[open], at: state[at] || 0 })
+    const shop = now.get('sunSwing')
+    if (state.sunPassing) shop.open = true
+    if (state.sunPassing || !shop.open && shop.at && last?.get('sunSwing').from) shop.from = shopDoor
     for (const name in state.windows)
       now.set('window ' + name, { kind: 'window', open: state.windows[name].open, at: state.windows[name].swing })
     for (const name in state.lamps) now.set('lamp ' + name, { kind: lamps[name]?.flame ? 'candle' : 'switch', open: state.lamps[name], at: +state.lamps[name] })
@@ -37,7 +45,8 @@ export function doorWatch() {
     if (last) for (const [key, { kind, open, at }] of now) {
       const before = last.get(key) ?? { open: false, at: 0 }
       // A door that a friend has moved is heard from where they stand.
-      const from = state.doorsBy?.[key], say = move => events.push({ kind, move, ...(from && { from }) })
+      const from = now.get(key).from || (!open && before.from) || state.doorsBy?.[key]
+      const say = move => events.push({ kind, move, ...(from && { from }) })
       if (open && !before.open) say('open')
       if (!open && before.open && at) say('close')
       if (!at && before.at) say('shut')

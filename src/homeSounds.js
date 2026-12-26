@@ -75,10 +75,16 @@ export function homeWatch(data, random = Math.random) {
 
 // Check again after the sound has been made. The walker may have turned,
 // gone into a shop, or gone out of earshot altogether.
-export function homeHeard({ kind, site: [x, z], rate, floor }, s, outside = 1) {
+export function homeHeard({ kind, site: [x, z], rate, floor, yard }, s, outside = 1) {
   if (kind === 'tv' && !powered(s)) return
   const dx = x - s.x, dz = z - s.z, distance = Math.hypot(dx, dz)
   const door = kind === 'door', quiet = s.timeOfDay === 'night' ? .6 : 1
+  if (yard) {
+    const level = .097 * fade(distance, 15) * outside
+    if (level < .001) return
+    return { level, rate, room: 'open', echo: .08, dull: 6800 / (1 + .2 * distance),
+      pan: .78 * (dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw)) / Math.max(1, distance) }
+  }
   if (floor) {
     if (landing(s) !== floor) return
     const pan = .66 * (dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw)) / Math.max(.75, distance)

@@ -114,7 +114,7 @@ export function useSunDoor(s) {
   return true
 }
 export function swingSunDoors(s, dt, reduced) {
-  if (!s.sunOpen && !s.sunHatch && !s.sunSwing && !s.sunLift) return false
+  if (!s.sunPassing && !s.sunOpen && !s.sunHatch && !s.sunSwing && !s.sunLift) return false
   const p = sunCoords(s.x, s.z)
   if (p) {
     const [u, d] = p
@@ -136,7 +136,9 @@ export function swingSunDoors(s, dt, reduced) {
   const swing = s.sunSwing || 0,
     lift = s.sunLift || 0,
     clear = !sunBlocked(s.x, s.z, s, s.sunUpper)
-  s.sunSwing = advance(swing, s.sunOpen)
+  // Passing shoppers hold the door just long enough to get through.
+  // Only a walker's own choice to leave it open goes into the town save.
+  s.sunSwing = advance(swing, s.sunOpen || s.sunPassing)
   // The leaves stop at whoever stands in their way.
   if (clear && sunBlocked(s.x, s.z, s, s.sunUpper)) s.sunSwing = swing
   s.sunLift = advance(lift, s.sunHatch)

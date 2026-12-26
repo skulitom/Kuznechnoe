@@ -1511,6 +1511,11 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     update,
     loudness,
     footfall,
+    // A conversation outside the shop has the same pair of voices as
+    // the neighbours behind a door. Locate it between the two speakers.
+    chat({ x, z }, take) {
+      if (active && state.mode === 'walk') household({ kind: 'murmur', site: [x, z], take, rate: 1, yard: true })
+    },
     splashInPool,
     nearby,
     snowEffect,
