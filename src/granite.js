@@ -462,11 +462,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     slab.setPosition(x, H(x, z) - 0.18 * rise, z)
     add(slab.elements)
   }
-  const loose = []
-  const fields = [...groups.values()].flatMap(list => stoneGroups(list, rows))
-  fields.push(...rubble.values())
-  for (const list of fields) {
-    const small = list[0] >= large
+  function field(list, small) {
     // Largest first, so that a distant group can leave out stones too small to see.
     if (!small) list.sort((a, b) => radii[b] - radii[a])
     // With their number given here, every copy would first get a matrix that is thrown away.
@@ -476,8 +472,7 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     mesh.renderOrder = rockOrder
     list.forEach((rock, i) => copy(mesh, i, rock))
     boundInstances(mesh)
-    if (small) loose.push(mesh)
-    else {
+    if (!small) {
       mesh.castShadow = true
       mesh.customDepthMaterial = depth
       const { center, radius } = mesh.boundingSphere, total = list.length
@@ -505,6 +500,29 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     }
     mesh.receiveShadow = true
     scene.add(mesh)
+    return mesh
+  }
+  for (const list of groups.values()) for (const part of stoneGroups(list, rows)) field(part, false)
+
+  // Turning in a dense patch used to submit thousands of small stones
+  // even with almost all of them behind the eye. Cull in 100 m squares,
+  // keeping the original 300 m patch's distance switch for every part.
+  const loose = [], stoneSphere = new T.Sphere(), transform = new T.Matrix4()
+  for (const list of rubble.values()) {
+    if (list.length < 1500) {
+      const mesh = field(list, true)
+      loose.push({ sphere: mesh.boundingSphere, meshes: [mesh] })
+      continue
+    }
+    const sphere = new T.Sphere(), parts = new Map()
+    for (const rock of list) {
+      const at = 20 * rock
+      // Match InstancedMesh's Float32 positions and original union order.
+      for (let k = 0; k < 16; k++) transform.elements[k] = Math.fround(rows[at + k])
+      sphere.union(stoneSphere.copy(plainShapes.boundingSphere).applyMatrix4(transform))
+      put(parts, Math.floor(rows[at + 12] / 100) + 128 * Math.floor(rows[at + 14] / 100), rock)
+    }
+    loose.push({ sphere, meshes: Array.from(parts.values(), part => field(part, true)) })
   }
   // The small stones are drawn from copies and nobody walks on them.
   rubble.clear()
@@ -610,9 +628,9 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
   // Reject distant debris before Three builds and sorts the render list.
   // Horizontal distance is shared by the eye and the lake reflection.
   floor.showRubble = ({ x, z }) => {
-    for (const mesh of loose) {
-      const { center, radius } = mesh.boundingSphere
-      mesh.visible = (center.x - x) ** 2 + (center.z - z) ** 2 < (radius + 193) ** 2
+    for (const { sphere: { center, radius }, meshes } of loose) {
+      const visible = (center.x - x) ** 2 + (center.z - z) ** 2 < (radius + 193) ** 2
+      for (const mesh of meshes) mesh.visible = visible
     }
     focus(x, z)
   }
