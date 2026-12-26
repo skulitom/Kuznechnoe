@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { roadIndex as mapRoads, searchIndex, labelSpace, mapScale, visibleLines } from '../src/mapLayout.js'
+import { walkPicture } from '../src/frameBudget.js'
 import { houseNumber } from '../src/mapText.js'
 import { places } from '../src/places.js'
 import { oldWest } from '../src/hikePlan.js'
@@ -19,6 +20,33 @@ test('map culling keeps crossing roads, enclosing areas and the edges of wide st
   assert.ok(visible(road, 2))
   assert.ok(visibleLines(11, 3, 20, 4)(road))
   assert.ok(!visibleLines(11, 9, 20, 15)(road))
+})
+
+test('only the same walk can show its previous picture for one frame on return', () => {
+  const picture = walkPicture()
+  const walk = { mode: 'walk', x: 12, z: 6, yaw: 1, fov: 75 }
+  const map = { mode: 'map' }
+  picture.drawn(map, true)
+  assert.ok(!picture.uncover(walk))
+  picture.drawn(walk)
+  picture.drawn(map, true)
+  assert.ok(!picture.uncover(map))
+  picture.drawn(map, true)
+  assert.ok(picture.uncover(walk))
+  assert.ok(!picture.uncover(walk))
+  for (const change of [{ x: 45 }, { yaw: .9 }, { fov: 60 }, { jump: 1 }, { mode: 'aerial' }]) {
+    picture.drawn(walk)
+    picture.drawn(map, true)
+    assert.ok(!picture.uncover({ ...walk, ...change }))
+  }
+  picture.drawn(walk)
+  picture.drawn(map, true)
+  picture.clear() // Resize or lost WebGL context.
+  assert.ok(!picture.uncover(walk))
+  picture.drawn(walk)
+  picture.drawn({ mode: 'photo' })
+  picture.drawn(map, false)
+  assert.ok(!picture.uncover(walk))
 })
 
 test('map search finds the same destination in either language and excludes remote road fragments', () => {

@@ -255,6 +255,7 @@ import { mistiness } from './groundMist.js'
 import { loadingBar } from './loadingBar.js'
 import { tipReader } from './loadingTips.js'
 import { hadGroup, keepPlace, lastPlace } from './resume.js'
+import { walkPicture } from './frameBudget.js'
 import { backButton } from './backButton.js'
 import { compass } from './compass.js'
 import { makeBelt } from './belt.js'
@@ -949,6 +950,8 @@ function syncJump() {
 function sync() {
   syncWalkKeyboard()
   if (s.mode !== 'walk' && document.pointerLockElement === canvas) document.exitPointerLock()
+  // Pointer lock can outlast the switch by a frame. Show the map controls now.
+  syncBare()
   el('app').dataset.mode = s.mode
   el('app').classList.toggle('picking', !!s.picking)
   el('spawn').hidden = !spot
@@ -969,7 +972,9 @@ function sync() {
   const northLabel = map.hidden ? t('Face north') : tr('Вся карта', 'Map overview')
   el('north').title = northLabel
   el('north').setAttribute('aria-label', northLabel)
-  canvas.hidden = !map.hidden
+  // The opaque map covers the walk. Leave its last frame on the page.
+  canvas.inert = overWalk
+  canvas.hidden = !map.hidden && !overWalk
   el('weather').hidden = s.mode === 'photo' || s.mode === 'map' || !world
   syncDoor()
   syncJump()
@@ -1147,7 +1152,8 @@ function paused() {
 }
 // Whoever plays with a captured mouse or a gamepad has the whole window for the walk.
 function syncBare() {
-  const app = el('app'), bare = document.pointerLockElement === canvas || padded && s.mode === 'walk' && !route && !modal.open && !menuOpen()
+  const app = el('app'), bare = s.mode === 'walk' &&
+    (document.pointerLockElement === canvas || padded && !route && !modal.open && !menuOpen())
   if (app.classList.contains('locked') === bare) return
   app.classList.toggle('locked', bare)
   dirty = true
@@ -3666,12 +3672,14 @@ function beginning() {
   return view ? [{ mode: 'walk', x: view.x, z: view.z, yaw: view.yaw }] : []
 }
 async function start() {
+  const picture = walkPicture()
   const townData = download(asset('geo/town.json')).then(r => r.json()).then(eastMap)
   if (location.hash.startsWith('#together=') || hadGroup()) networking().catch(() => {})
   if (canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
     world = await createWorld(canvas, townData, loadingBar(el('loading')), mistiness(s) > 0, beginning(), reduced)
     // A lost graphics card comes back with an empty picture, even when nobody moves.
-    canvas.addEventListener('webglcontextrestored', () => { dirty = true })
+    canvas.addEventListener('webglcontextlost', picture.clear)
+    canvas.addEventListener('webglcontextrestored', () => { picture.clear(); dirty = true })
     data = world.data
     H = world.H
   } else {
@@ -4082,6 +4090,7 @@ async function start() {
   window.addEventListener('pagehide', remember)
   document.addEventListener('visibilitychange', () => document.hidden && remember())
   window.onresize = () => {
+    picture.clear()
     world?.resize()
     if (s.mode === 'map') chart.resize()
     if (s.mode === 'walk') {
@@ -4273,6 +4282,7 @@ async function start() {
         if (s.mode === 'walk') needle.turn(s.yaw)
         else $('#north svg').style.transform = 'rotate(' + (s.mode === 'map' ? 0 : s.yaw) + 'rad)'
       }
+      picture.drawn(s, overWalk)
       lastFrame = time
       dirty = crowded = false
     }
@@ -4417,7 +4427,8 @@ async function start() {
     requestAnimationFrame(frame)
     update(clamp((time - elapsed) / 1000, 0, 0.1))
     elapsed = time
-    draw()
+    // Input has already run. Keep the redraw pending for the next frame.
+    if (!picture.uncover(s)) draw()
   }
   await world?.ready(s)
   elapsed = simTime
