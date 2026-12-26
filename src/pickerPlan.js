@@ -3,6 +3,7 @@ import { strandKind } from './strandTools.js'
 import { foldRoom } from './foldRoomPlan.js'
 import { mapperId } from './mapperPlan.js'
 import { isMushroom, poisonous } from './mushroomPlan.js'
+import { pickerLine } from './pickerLines.js'
 
 const { hypot, abs, sin, cos, atan2, min } = Math
 export const pickerGlade = [587.4, -106.6]
@@ -21,10 +22,14 @@ const accepts = (id, season) => isMushroom(id) && !poisonous(id) || instrument(i
 // offers in slot order, independent of which side of the walk draws the scene.
 export function pickerPlay(ground, still = false) {
   const pose = { interest: 0, point: 0, visible: false }
+  const spoken = new Set()
   let held, age = 0, linger = 0, clock = 0
-  function step(s, dt, slot, others, sound) {
+  function step(s, dt, slot, others, sound, speak) {
     const at = watchPost(s.season)
-    const near = s.mode === 'walk' && abs(s.x - at.x) < 58 && hypot(s.x - at.x, s.z - at.z) < 58
+    const distance = abs(s.x - at.x) < 58 ? hypot(s.x - at.x, s.z - at.z) : Infinity
+    const near = s.mode === 'walk' && distance < 58
+    // Opening the map or backing up to read the board is still the same visit.
+    if (spoken.size && (distance > 10 || at !== pose.at)) spoken.clear()
     if (!near && !pose.visible) return false
     if (!near || !pose.visible || at !== pose.at) {
       held = pose.item = undefined
@@ -40,8 +45,7 @@ export function pickerPlay(ground, still = false) {
     }
     pose.visible = true
     let visitor, offer, rank = Infinity, closest = 4
-    function see(p, who) {
-      const d = hypot(p.x - at.x, p.z - at.z)
+    function see(p, who, d = hypot(p.x - at.x, p.z - at.z)) {
       if (d > 4 || abs((p.y ?? pose.y) - pose.y) > 2.5) return
       if (d < closest) {
         visitor = p
@@ -51,8 +55,9 @@ export function pickerPlay(ground, still = false) {
         offer = p
         rank = who
       }
+      return true
     }
-    see(s, slot)
+    const close = see(s, slot, distance)
     for (const p of others) see(p, p.slot)
     if (offer) {
       linger = 2.8
@@ -65,9 +70,18 @@ export function pickerPlay(ground, still = false) {
       age = 0
       held = pose.item = undefined
     }
-    if (held) {
-      if (age < 1.35 && age + dt >= 1.35) sound('pip', at)
-      age += dt
+    const pip = held && age < 1.35 && age + dt >= 1.35
+    if (pip) sound('pip', at)
+    if (held) age += dt
+    // Don't ask for a specimen already on its way into reach. A companion
+    // can still hear the answer from a little farther down the path.
+    const greet = close && !spoken.size && !held && !accepts(s.food, s.season)
+    if (speak && (greet || pip && distance <= 10 && abs((s.y ?? pose.y) - pose.y) <= 4)) {
+      const cue = pickerLine(s.season, held, s.foldOn)
+      if (!spoken.has(cue)) {
+        spoken.add(cue)
+        speak(cue)
+      }
     }
     const turn = age >= 1.35, look = offer ?? visitor
     const face = look ? atan2(look.x - at.x, look.z - at.z) : at.yaw

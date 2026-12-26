@@ -7,20 +7,71 @@ import { goodMushrooms } from '../src/mushroomPlan.js'
 import { hookId, wireId } from '../src/strandTools.js'
 import { foldRoom } from '../src/foldRoomPlan.js'
 import { exchangeFace, fieldSlip } from '../src/pickerView.js'
-import { toggleLanguage } from '../src/language.js'
+import { pickerLines } from '../src/pickerLines.js'
+import { toggleLanguage, tr } from '../src/language.js'
 
 const visitor = (season, food, slot = 0) => {
   const { x, z } = watchPost(season)
   return { mode: 'walk', x: x + 2, z, food, slot, season }
 }
 function walk(still = false) {
-  const heard = [], { pose, step } = pickerPlay(() => 19, still)
+  const heard = [], spoken = [], { pose, step } = pickerPlay(() => 19, still)
   function wait(n, me, ...company) {
-    for (let i = 0; i < n; i++) step(me, .05, me.slot, company, kind => heard.push(kind))
+    for (let i = 0; i < n; i++) step(me, .05, me.slot, company, kind => heard.push(kind), key => spoken.push(key))
     return pose
   }
-  return { wait, pose, heard }
+  return { wait, pose, heard, spoken }
 }
+
+test('each spoken cue matches both lines on the instrument in either language', () => {
+  const text = []
+  const g = { beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, fillRect() {}, arc() {}, fill() {}, fillText(line) { text.push(line) } }
+  for (let lang = 0; lang < 2; lang++) {
+    for (const [key, season, item, foldOn] of [
+      ['pickerCap', 1], ['pickerDevice', 0], ['pickerIce', 3, mapperId], ['pickerCopper', 2, 'bely'],
+      ['pickerStem', 1, hookId, true], ['pickerRing', 2, hookId], ['pickerPair', 3, wireId],
+    ]) {
+      const { wait, spoken } = walk(true)
+      wait(80, { ...visitor(season, item), foldOn })
+      assert.deepEqual(spoken, [key])
+      text.length = 0
+      exchangeFace(g, season, item, [1, 1, 1], foldOn)
+      assert.equal(text.slice(-2).join(' '), tr(...pickerLines[key]))
+      if (key === 'pickerPair') assert.equal(text.at(-1), tr('Дёрнете одну — встанут обе.', 'Pull one. Both stand up.'))
+    }
+    toggleLanguage()
+  }
+})
+
+test('a greeting lasts a visit and changing specimens only prompts new replies', () => {
+  const { wait, spoken } = walk(), me = visitor(2)
+  wait(1, { ...me, x: me.x + 3 })
+  assert.deepEqual(spoken, [])
+  wait(80, me)
+  wait(1, { ...me, mode: 'map' })
+  wait(1, { ...me, x: me.x + 3 })
+  wait(80, me)
+  assert.deepEqual(spoken, ['pickerCap'])
+  for (const food of ['bely', 'lisichka', hookId, 'bely', null]) wait(80, { ...me, food })
+  assert.deepEqual(spoken, ['pickerCap', 'pickerCopper', 'pickerRing'])
+  wait(20, { ...me, x: me.x + 15 })
+  wait(10, me)
+  assert.equal(spoken.at(-1), 'pickerCap')
+})
+
+test('the selected offer speaks at the pip to walkers within earshot', () => {
+  const me = visitor(0, dialId, 2), other = visitor(0, wireId, 1)
+  for (const distance of [6, 16]) {
+    const { wait, spoken, heard } = walk()
+    wait(1, { ...me, x: watchPost(0).x + 3.8 })
+    wait(25, me, other)
+    assert.deepEqual(heard, ['pickup'])
+    assert.deepEqual(spoken, [])
+    wait(4, { ...me, x: watchPost(0).x + distance })
+    assert.deepEqual(heard, ['pickup', 'pip'])
+    assert.deepEqual(spoken, distance === 6 ? ['pickerPair'] : [])
+  }
+})
 
 test('a specimen is inspected, kept in the walker’s hand, and gets one reply', () => {
   for (const food of goodMushrooms) {

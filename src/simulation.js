@@ -19,6 +19,7 @@ function emptyHand(s) {
 export function simulation(game, page) {
   const { s, world, friends, ambience, sledding, petards, fireworkShow, wild, campfire } = game
   const scene = () => s.mode === 'walk' || s.mode === 'aerial'
+  const speak = key => ambience.speak?.(key)
 
   return function step(dt, time, now, lastFrame) {
     let dirty = false
@@ -101,7 +102,7 @@ export function simulation(game, page) {
     if (game.spray?.step(dt)) dirty = true
     if (world?.ship.step(s, dt)) dirty = true
     if (game.grandma?.step(dt)) dirty = true
-    if (world?.picker && world.picker.step(s, dt, friends.slot, friends.others, ambience.forage)) dirty = true
+    if (world?.picker && world.picker.step(s, dt, friends.slot, friends.others, ambience.forage, speak)) dirty = true
     if (game.stepWildlife(dt, time, lastFrame)) dirty = true
     if (s.mode === 'walk') ambience.update(time * .001, game.player.onRoof, friends.others, petards.live, fireworkShow.shells, game.player.iceSpeed)
     if (world?.tv.on) world.tv.update(s, !ambience.enabled, page.tapeFailed)

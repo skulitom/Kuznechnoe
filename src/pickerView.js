@@ -3,11 +3,17 @@ import { tr, english } from './language.js'
 import { groups } from './powerHousePlan.js'
 import { mushrooms } from './mushroomPlan.js'
 import { pickerModel } from './pickerModel.js'
+import { pickerLine, pickerLines } from './pickerLines.js'
 import { strandKind } from './strandTools.js'
 import { stash } from './pickerPlan.js'
 
 const red = '#af3922', ink = '#243b3a', paper = '#ffedbd'
 const { PI, sin, cos } = Math
+const specimens = {
+  pickerStem: ['Гриб сидячий', 'Sitting bolete'],
+  pickerRing: ['Сморчок обратный', 'Backwards morel'],
+  pickerPair: ['Дождевик парный', 'Paired puffball'],
+}
 // The field instrument has a replaceable paper slip and three banks of lamps.
 export function exchangeFace(g, season, item, counts, seated = false) {
   g.fillStyle = '#284d45'
@@ -60,19 +66,10 @@ export function exchangeFace(g, season, item, counts, seated = false) {
   }
   g.fillStyle = red
   g.fillRect(336, 102, 3, 334)
-  const winter = season === 3, specimen = mushrooms[item]
-  const crop = season === 1 || season === 2
-  const reply = kind && (seated
-    ? [tr('Гриб сидячий', 'Sitting bolete'), tr('Не шевелитесь.', 'Hold still.'), tr('У вас ножка растёт.', 'You’re growing a stem.')]
-    : kind === 'hook'
-      ? [tr('Сморчок обратный', 'Backwards morel'), tr('Видите синее кольцо?', 'See the blue ring?'), tr('Это он вас соберёт.', 'It picks you.')]
-      : [tr('Дождевик парный', 'Paired puffball'), tr('Две красные шляпки.', 'Two red caps.'), tr('Дёрнете одну — встанут обе.', 'Pull one. Both stand up.')])
-  const words = reply ? reply.slice(1) : !item
-    ? crop ? [tr('Покажите гриб.', 'Show me a mushroom.'), tr('Шляпкой к уху.', 'Cap to your ear.')]
-      : [tr('Грибы не отвечают.', 'No answer from the ceps.'), tr('Покажите прибор.', 'Show me your device.')]
-    : winter ? [tr('Слышите?', 'Hear that?'), tr('Подо льдом звонят.', 'Ringing under the ice.')]
-      : [tr('Медь в ивняке.', 'Copper in the willows.'), tr('Опять подслушивают.', 'Someone’s listening in.')]
-  const name = reply ? reply[0] : specimen ? specimen.name[english ? 2 : 0] : item ? tr('гриб железный', 'iron bolete') : tr('приём с 7:20', 'office hours from 7:20')
+  const cue = pickerLine(season, item, seated), specimen = mushrooms[item]
+  // Only the first sentence goes on the top line, even for a three-sentence reply.
+  const words = tr(...pickerLines[cue]).replace(/([.?]) /, '$1\n').split('\n')
+  const name = kind ? tr(...specimens[cue]) : specimen ? specimen.name[english ? 2 : 0] : item ? tr('гриб железный', 'iron bolete') : tr('приём с 7:20', 'office hours from 7:20')
   label(name.toUpperCase(), 605, 183, 'bold 40px monospace', red, 470)
   for (let i = 0; i < 2; i++) label(words[i], 605, 273 + i * 78, 'italic bold 50px Georgia, serif', ink, 477)
   for (let bank = 0; bank < 3; bank++) {
