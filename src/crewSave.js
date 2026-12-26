@@ -1,5 +1,5 @@
 import { crew, crewAt, gameLink, ownKey, storyKey } from './gameMode.js'
-import { previousDiscoveries, questMask } from './questTracker.js'
+import { clues, previousDiscoveries, questMask } from './questTracker.js'
 import { invitation } from './walkParty.js'
 
 const index = storyKey + 'groups.v1'
@@ -71,14 +71,32 @@ export function crewCalendar(browser = window) {
   }
 }
 
+// The host calls this only for a completed night. Rejoining or adjusting the
+// clock reads the shared journal without advancing anything in it.
+export function advanceSample(bits, beforeDay, afterDay) {
+  if (!Number.isInteger(beforeDay) || beforeDay < 1 || afterDay !== beforeDay + 1 || afterDay > 999999) return 0
+  return bits & (clues.left | clues.right) && !(bits & clues.developed) ? clues.developed : 0
+}
+
+// Snapshots carry the whole journal. A returning walker can restore an
+// earlier find even when the host has an older copy of this save.
+function checkedProgress(bits) {
+  if (!(bits & clues.dispatch)) bits &= ~(clues.left | clues.right)
+  if (!(bits & (clues.left | clues.right))) bits &= ~clues.developed
+  if (!(bits & clues.developed)) bits &= ~clues.weighed
+  return bits
+}
+
 export function discoveryLog(mask, browser = window) {
   const key = ownKey('discoveries.v2')
   const valid = value => Number.isInteger(value) && value >= 0 && value <= 0xffffffff && ((value & mask) >>> 0) === value
+  const validSnapshot = n => valid(n) && (mask !== questMask || n === checkedProgress(n))
   let bits = 0, saved = true
   try {
     const value = browser.localStorage.getItem(key)
     const n = JSON.parse(value ?? browser.localStorage.getItem(ownKey('discoveries.v1')))
     if (valid(n)) bits = value == null && mask === questMask ? previousDiscoveries(n) : n
+    if (mask === questMask) bits = checkedProgress(bits)
   } catch { /* No previous discoveries. */ }
   function save() {
     try {
@@ -88,12 +106,14 @@ export function discoveryLog(mask, browser = window) {
     return saved
   }
   return {
-    save,
+    save, validSnapshot,
     get bits() { return bits },
     get saved() { return saved },
     add(n) {
-      if (!valid(n) || ((n | bits) >>> 0) === bits) return false
-      bits = (bits | n) >>> 0
+      if (!valid(n)) return false
+      const next = (bits | n) >>> 0
+      if (bits === next || !validSnapshot(next)) return false
+      bits = next
       save()
       return true
     },

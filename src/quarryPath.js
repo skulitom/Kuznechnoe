@@ -1,0 +1,31 @@
+import { story } from './gameMode.js'
+
+// Panel centres, 1.2 m above the feet. Both cases face south.
+export const dispatchPoint = { x: 583, y: 46.06, z: -1326, yaw: 0 }
+export const scalePoint = { x: 573, y: 6.01, z: -1483, yaw: 0 }
+
+// Pass the lip on the west, then follow the slope back towards the bench.
+export const trail = [
+  dispatchPoint,
+  { x: 570, z: -1323 },
+  { x: 559, z: -1325 },
+  { x: 560, z: -1334 },
+  { x: 572, z: -1348 },
+  { x: 582, z: -1365 },
+  { x: 590, z: -1384 },
+  { x: 585, z: -1401 },
+  { x: 580, z: -1421 },
+  { x: 577, z: -1441 },
+  { x: 575, z: -1460 },
+  scalePoint,
+]
+
+function atCase(x, z, point, halfWidth, depth) {
+  const side = Math.abs(x - point.x) - halfWidth, along = z - point.z
+  return side < .38 && Math.hypot(Math.max(0, side), Math.max(0, along - .06, -along - depth)) < .38
+}
+
+export function quarryBlocks(x, z) {
+  if (Math.abs(x - dispatchPoint.x) > 12 || !story()) return false
+  return atCase(x, z, dispatchPoint, .4, .24) || atCase(x, z, scalePoint, .54, .52)
+}

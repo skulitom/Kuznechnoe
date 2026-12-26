@@ -1,0 +1,115 @@
+"""Run a shift from the quarry rim through the night, meter and home printer."""
+import sys
+from playwright.sync_api import sync_playwright
+from test_bin_route import get_up
+from test_feeder import meter
+from test_ridge_route import today
+from test_strand import browser, errors, go, state, take, until, visit
+
+
+def works(p, action, kind):
+    take(p, action)
+    p.wait_for_selector(f'dialog[open] [data-works="{kind}"]')
+
+
+def objective(p, text):
+    p.locator('#questList li:not(.done)').filter(has_text=text).wait_for(state='attached')
+
+
+def exercise(p, midnight=False):
+    side, weight, delta, direction = ('left', '19.980 kg', '+20 g', -1) if midnight else ('right', '19.960 kg', '+40 g', 1)
+    get_up(p)
+    go(p, 583, -1324.5, 583, -1326, 21)
+    objective(p, 'Check the transfer')
+    works(p, 'read the shift order', 'dispatch')
+    assert p.locator('.pitSketch').evaluate("""svg => {
+        const path = svg.querySelector('polyline').getBBox(), box = svg.viewBox.baseVal
+        return path.width && path.height && path.x >= box.x && path.y >= box.y &&
+            path.x + path.width <= box.x + box.width && path.y + path.height <= box.y + box.height
+    }""")
+    p.click('[data-leave]')
+    objective(p, 'Find the scales')
+
+    go(p, 573, -1481.5, 573, -1483, 21)
+    works(p, 'use the scales', 'scale')
+    assert '20.000 kg' in p.text_content('[data-works=scale] output')
+    p.click(f'[data-chip={side}]')
+    assert weight in p.text_content('[data-works=scale] output')
+    assert not p.locator('[data-chip], [data-rubbing]').count()
+    p.click('[data-leave]')
+    objective(p, 'Leave the sample overnight')
+    today(p)
+    p.wait_for_selector('[data-stage=wait]')
+    assert not p.locator('[data-return=bench]').count()
+    p.click('#dismiss')
+
+    if midnight:
+        p.evaluate("advanceTime(JSON.parse(render_game_to_text()).watch.left * 1000)")
+    else:
+        p.click('#settings')
+        p.click('#putBack')
+    until(p, 's.watch.day===2 && s.seated')
+    get_up(p)
+    # A fresh approach also changes the walk link left in the URL overnight.
+    go(p, 573.15, -1481.5, 573, -1483, 21)
+    objective(p, 'Check the weight')
+    works(p, 'take a rubbing', 'scale')
+    assert '20.000 kg' in p.text_content('[data-works=scale] output')
+    log = p.text_content('.scaleLog')
+    assert weight in log and '20.000 kg' in log
+    p.click('[data-rubbing]')
+    until(p, 's.phone.weighbill===1')
+    p.click('[data-leave]')
+    objective(p, 'Match the two strips')
+    today(p)
+    p.wait_for_selector('[data-stage=meter]')
+    p.wait_for_selector('[data-return=bench]')
+    p.click('#dismiss')
+
+    meter(p)
+    works(p, 'compare strips', 'meter')
+    p.click(f'[data-shift="{direction}"]')
+    assert not p.locator('[data-aligned]').count()
+    assert state(p)['phone']['weighbill'] == 1
+    p.click(f'[data-shift="{direction}"]')
+    assert 'printer' in p.text_content('[data-aligned]')
+    until(p, 's.phone.weighbill===2')
+    p.click('[data-leave]')
+
+    p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
+    objective(p, 'Check the printer at home')
+    works(p, 'read the printout', 'printer')
+    roll = p.text_content('.endRoll')
+    assert delta in roll and '+1 Tuesday' in roll
+    until(p, 's.phone.weighbill===3')
+    p.click('[data-leave]')
+    go(p, 583, -1324.5, 583, -1326, 21)
+    today(p)
+    p.wait_for_selector('[data-stage=filed]')
+    p.click('[data-return=bench]')
+    until(p, "s.mode==='walk' && !s.phone.page && Math.hypot(s.x-573,s.z+1483)<2.2")
+    works(p, 'use the scales', 'scale')
+    assert not p.locator('[data-rubbing]').count()
+    p.click('[data-leave]')
+    assert state(p)['phone']['roubles'] == 5
+    assert not errors, errors
+    print('Weighed the sample twice, matched the meter, read the printout and returned to the scales.')
+
+
+if __name__ == '__main__':
+    with sync_playwright() as pw:
+        b, c = browser(pw)
+        try:
+            midnight = '--midnight' in sys.argv
+            if midnight:
+                c.add_init_script("localStorage['kuznechnoe.tuesday.v2.watch.v1'] ??= '1 2650'")
+            c.add_init_script("""{
+                const key = 'kuznechnoe.tuesday.v2.'
+                localStorage[key+'discoveries.v2'] ??= String(1 | 4 | (1<<24) | (1<<25))
+                localStorage[key+'pocket.v1'] ??= JSON.stringify({
+                    neural:true, issued:true, pack:true, food:{karta:1}, clips:{map:'karta'},
+                    signed:['cliff'], stamped:['cliff'], receipt:true, delivered:true, roubles:5})
+            }""")
+            exercise(visit(c, '?game=tuesday&lang=en'), midnight)
+        finally:
+            b.close()

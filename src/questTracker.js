@@ -4,6 +4,7 @@ import { dialId, sockets, validDial } from './dialPlan.js'
 import { story } from './gameMode.js'
 import { english, tr } from './language.js'
 import { mapperId } from './mapperPlan.js'
+import { dispatchPoint, scalePoint } from './quarryPath.js'
 import { stampPrice } from './pocket.js'
 import { hookId, wireId } from './strandTools.js'
 
@@ -18,10 +19,11 @@ const span = 8192, survey = 16384, inside = 32768, fitted = 65536
 const met = 131072, feeder = 262144
 // Reading a paper is a discovery. Walking past its wall is not.
 export const clues = Object.freeze({ air: 1 << 19, call: 1 << 20, shift: 1 << 21, ice: 1 << 22, meter: 1 << 23,
-  receipt: 1 << 24, copy: 1 << 25 })
+  receipt: 1 << 24, copy: 1 << 25, dispatch: 1 << 26, left: 1 << 27, right: 1 << 28,
+  developed: 1 << 29, weighed: 1 << 30 })
 export const knowsRecorder = bits => !!(bits & survey)
 export const knowsRoute = bits => !!(bits & clues.receipt) && !!(bits & clues.copy)
-export const questMask = 2 * clues.copy - 1
+export const questMask = 2 * clues.weighed - 1
 export const previousDiscoveries = bits => bits & issued ? bits | met : bits
 
 export const morningCups = (bits, walkers) => bits & tea ? Math.min(walkers, 4) + Number(!!(bits & inside)) : 0
@@ -88,6 +90,10 @@ const notes = {
   [clues.ice]: ['Рисунок у ворот', 'Gate sketch'],
   [clues.receipt]: ['Получить ночную квитанцию', 'Collect the night receipt'],
   [clues.copy]: ['Прочитать второй экземпляр', 'Read the carbon copy'],
+  [clues.dispatch]: ['Прочитать наряд', 'Read the shift order'],
+  [clues.left]: ['Сколоть левый край', 'Chip the left edge'],
+  [clues.right]: ['Сколоть правый край', 'Chip the right edge'],
+  [clues.weighed]: ['Снять ленту с весов', 'Take the scale strip'],
   [clues.meter]: ['Проверить счётчик', 'Check the meter'],
 }
 
@@ -104,6 +110,7 @@ function neighbourhood(s) {
   if (near(579, -113, 42)) return 'pond'
   if (near(265, -126, 59)) return 'bridge'
   if (near(1193, -1498, 50)) return 'cliff'
+  if (near(dispatchPoint.x, dispatchPoint.z, 55) || near(scalePoint.x, scalePoint.z, 145)) return 'bench'
   if (near(947, -1524, 86)) return 'quarry'
   return ''
 }
@@ -129,6 +136,37 @@ const sources = [
 export function personalFinds(bits, bag) {
   if (!bag.neural) return []
   return sources.filter(([flag, id]) => (bits & flag) && !bag.noted.devices.has(id)).map(([, id, at]) => ({ id, at: tr(...at) }))
+}
+
+// The mark is shared. Each person can take a rubbing of the paper.
+export function quarryStage(bits, bag) {
+  if (!bag?.neural || !knowsRoute(bits)) return
+  if (!(bits & clues.dispatch)) return bag.stampCount ? 'rim' : undefined
+  if (!(bits & (clues.left | clues.right))) return 'down'
+  if (!(bits & clues.developed)) return 'wait'
+  if (!(bits & clues.weighed) || !bag.weighbill) return 'collect'
+  return ['meter', 'printer', 'filed'][bag.weighbill - 1]
+}
+
+const workOrders = {
+  rim: [['Проверить пересадку', 'Check the transfer'],
+    ['На обороте билета указан край карьера «Ровное». Ищи зелёный ящик у каменной пирамидки.',
+      'The ticket lists a transfer at the rim of Rovnoye quarry. Look for the green box beside the cairn.']],
+  down: [['Спуститься к весовой', 'Find the scales'],
+    ['По наряду спуск начинается на западе. Следуй вдоль жёлтых столбиков. На весах лежит контрольная проба.',
+      'The shift order sends you west first. Follow the yellow posts down to the test block on the scales.']],
+  wait: [['Оставить пробу до утра', 'Leave the sample overnight'],
+    ['Камень взвешен. Сравни показания после сна или полуночи. Перевод стрелок смену не закроет.',
+      'The scales have your reading. Compare after sleep or midnight. Moving the hands won’t end the shift.']],
+  collect: [['Сверить вес', 'Check the weight'],
+    ['Смена кончилась. Возьми оттиск ленты на весовой. От края карьера иди по жёлтым столбикам.',
+      'The shift is over. Copy the strip at the scales. Follow the yellow posts from the quarry rim.']],
+  meter: [['Сопоставить две ленты', 'Match the two strips'],
+    ['На ленте указан счётчик обратной линии. Он напротив телефона в дежурке старой подстанции.',
+      'The strip names the return meter opposite the telephone in the old substation’s duty room.']],
+  printer: [['Проверить принтер дома', 'Check the printer at home'],
+    ['На обеих лентах один получатель. Принтер на столе у дивана, где ты просыпаешься.',
+      'Both strips name the same recipient. The printer beside the sofa bed where you wake up.']],
 }
 
 function canStore(s, bag) {
@@ -339,6 +377,16 @@ export function dayPlan(bits, s, bag) {
       'Clocking in linked the crew to the bins. Leave food or a loose radio part in the bin beside the TV. Try a different bin in the morning.'],
       ['Проверить ночной сбор', 'Try the night collection'])
   }
+  const stage = quarryStage(bits, bag)
+  if (stage && workOrders[stage]) {
+    const close = area === 'bench' || stage === 'meter' && station || stage === 'printer' && area === 'flat'
+    const [text, detail] = workOrders[stage]
+    const notch = bits & clues.left || bits & clues.right
+    const after = { down: clues.dispatch, wait: notch, collect: notch, meter: clues.weighed }[stage]
+    if (close || bag.stampCount && (stage === 'collect' || stage !== 'wait' && area !== 'flat' && !station)) order.unshift('quarry')
+    else order.push('quarry')
+    add('quarry', after || 0, detail, text)
+  }
   if (bag?.parcels.some(p => p.ready)) {
     order.unshift('parcel')
     add('parcel', 0, ['Загляни в любой другой бак. Отправитель и получатель совпадают. Даты — нет.',
@@ -364,7 +412,7 @@ export function questRows(bits, s, bag) {
 
 export function dayContext(s, bag) {
   return [neighbourhood(s), canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
-    bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.roubles >= stampPrice,
+    bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.roubles >= stampPrice,
     bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.kerchief?.met, bag.kerchief?.tea, bag.kerchief?.mark, bag.kerchief?.inside, !!bag.portions(hookId), bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),
     bag.noted.devices.has(dialId), !!bag.portions(wireId), !!(bag.portions(mapperId) || bag.portions(hookId) || bag.portions(wireId) || bag.portions(dialId))].join()

@@ -69,7 +69,9 @@ export function crewStart({ log, mask, self, present, leads, tell, ask, changed,
     requested(text, slot) {
       if (!leads() || !present().includes(slot)) return false
       if (/^ready [01]$/.test(text)) return vote(slot, text === 'ready 1')
-      if (waiting || !/^find \d{1,10}$/.test(text) || !log.add(Number(text.slice(5)))) return false
+      if (waiting || !/^find \d{1,10}$/.test(text)) return false
+      const bits = Number(text.slice(5))
+      if (!log.validSnapshot(bits) || !log.add(bits)) return false
       publish()
       return true
     },
@@ -77,7 +79,7 @@ export function crewStart({ log, mask, self, present, leads, tell, ask, changed,
       const state = /^state ([0234]) (\d{1,2}) (\d{1,10})$/.exec(text)
       if (leads() || !state) return false
       const [, size, votes, bits] = state.map(Number)
-      if (votes > 15 || (!size && votes) || ((bits & mask) >>> 0) !== bits) return false
+      if (votes > 15 || (!size && votes) || ((bits & mask) >>> 0) !== bits || !log.validSnapshot(bits)) return false
       const was = pending || waiting
       pending = false
       waiting = size

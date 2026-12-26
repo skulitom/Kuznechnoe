@@ -193,12 +193,15 @@ import { eyelids } from './eyelids.js'
 import { cassettes, readDeck } from './tapePlan.js'
 import { deckId, isTape, tapeNumber } from './tapeList.js'
 import { toolOf } from './fitPlan.js'
-import { discoveryLog } from './crewSave.js'
+import { advanceSample, discoveryLog } from './crewSave.js'
 import { storyClock } from './storyClock.js'
-import { printerTray, tokenTarget } from './mineToken.js'
+import { printerTarget, printerTray, tokenTarget } from './mineToken.js'
 import { hasLight } from './wornTools.js'
+import { scalePoint } from './quarryPath.js'
+import { matchStep, spareJaw, worksLabel, worksSheet, worksTarget } from './quarryShift.js'
+import './quarryShift.css'
 import { sketchTarget } from './readSketch.js'
-import { clues, knowsRoute, knowsWorkshop, mountQuest, overnight, questBits, questMask } from './questTracker.js'
+import { clues, knowsRoute, knowsWorkshop, mountQuest, overnight, quarryStage, questBits, questMask } from './questTracker.js'
 import './questTracker.css'
 import { crew, enterGame, game, games, story } from './gameMode.js'
 import { bedside } from './flatSeats.js'
@@ -422,6 +425,9 @@ const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -
 const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() ? bag.shoes : undefined },
   get hasToken() { return bag.hasToken },
   get neural() { return bag.neural },
+  get worksOpen() { return modal.open && modal.classList.contains('quarryWorks') },
+  get weighbill() { return bag.weighbill },
+  get stampCount() { return bag.stampCount },
   get sighted() { return bag.fitted('lens') },
   get padded() { return bag.fitted('felt') && bag.shoes === 'felt' },
   get canvas() { return story() && bag.layer('coat') },
@@ -935,11 +941,11 @@ function pins() {
     }
     if (onMap) {
       // Only the places somebody has come to are on the map of the story.
-      const there = p => !onFoot() || !!p.summit || bag.visited.has(p.id) || mapper.known(...p.pose)
+      const there = p => !onFoot() || !!p.summit || !!p.bench || bag.visited.has(p.id) || mapper.known(...p.pose)
       const equipped = mapEquipped(bag)
       for (const p of all) {
         if (!there(p)) p.node.hidden = true
-        p.node.toggleAttribute('data-teleport', equipped && (!!p.summit || bag.visited.has(p.id)))
+        p.node.toggleAttribute('data-teleport', equipped && (!!p.summit || !!p.bench || bag.visited.has(p.id)))
       }
       return { ...guide.layout(s, all.filter(there), walkSpot(), friends.shown, views.spot, views.selected, views.marked, bag.signed), ...(onFoot() && { fog: mapper.fog() }) }
     }
@@ -1470,6 +1476,7 @@ const inBed = () => !!s.seat?.lying && !s.seat.woken && !s.seat.fallen && !s.sea
 let turningDay = false
 function nightPasses(turn, automatic, resumedDay) {
   turningDay = true
+  const beforeDay = s.watch?.day, beforeShift = s.discoveries
   const nextDay = resumedDay ?? (s.watch && Math.min(999999, s.watch.day + 1))
   lids.night(() => {
     turningDay = false
@@ -1495,7 +1502,11 @@ function nightPasses(turn, automatic, resumedDay) {
       s.worn.length = 0
       remedy.clear()
       if (s.flashlight) toggleFlashlight()
-      if (lead) s.watch.dawn(!friends.visiting)
+      if (lead) {
+        s.watch.dawn(!friends.visiting)
+        const result = advanceSample(beforeShift, beforeDay, s.watch.day)
+        if (result) friends.discover(result)
+      }
       // Travel clears a fall, a climb, swimming, a ride and other motion
       // before putting the walker in bed. The eyelids already have a timer.
       wakeAtHome()
@@ -1960,6 +1971,8 @@ const providers = [
     return what && { kind: 'strip', what, at: what, off: Math.max(0, Math.min(offBy(what), offBy({ ...what, y: what.y - sheetHalf[1] })) - .12) }
   },
   () => tokenTarget(s, walkEye, offBy),
+  () => printerTarget(s, walkEye, offBy),
+  () => worksTarget(s, walkEye, offBy),
   () => sketchTarget(s, walkEye, offBy),
   () => grandma?.target(),
   () => shoeOffer(s, walkEye, offBy),
@@ -2126,7 +2139,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['token', 'sketch', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip'])
+const handled = new Set(['token', 'sketch', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight()
@@ -2207,6 +2220,87 @@ function openCollection(bin, paid) {
       : id ? tr('Квитанция выдана. После полуночи — в любой другой бак.', 'Receipt issued. Try any other bin after midnight.')
       : !parcel.ready ? tr('Отправка отменена. Вчерашний день уведомят.', 'Dispatch cancelled. Yesterday will be notified.')
       : tr('Выдано. Во всех остальных баках одновременно закончилось.', 'Collected. Every other bin just ran out.'))
+  }
+}
+
+function useFeeder(what) {
+  if (what === 'connect') {
+    s.feederOn = true
+    friends.moved(true)
+    dirty = true
+  } else {
+    ambience.forage('clunk', feederAt, .4)
+    tell(feederReading(s, bag), 5400)
+  }
+}
+
+function openWorks(kind, at) {
+  let step = 3, bits = s.discoveries
+  function discover(bit) {
+    friends.discover(bit)
+    bits |= bit
+    dirty = true
+  }
+  if (kind === 'dispatch' && quarryStage(bits, bag) === 'rim') discover(clues.dispatch)
+  ambience.forage(kind === 'scale' ? 'clunk' : 'rustle', at, .7)
+  dialog('<div class="worksPage"></div>', 'quarryWorks')
+  const page = modal.querySelector('.worksPage')
+  const spare = () => kind === 'scale' && crew && spareJaw(bits, friends.others)
+  function render() {
+    page.innerHTML = worksSheet(kind, bits, bag, step, spare())
+    modal.setAttribute('aria-label', page.querySelector('h2').textContent)
+    const feeder = kind === 'meter' && feederTarget(s, walkEye())
+    if (feeder && bag.weighbill === 1)
+      page.querySelector('[data-leave]').insertAdjacentHTML('beforebegin', '<button data-operate>' + feederLabel(feeder.what) + '</button>')
+  }
+  function failed() {
+    const note = page.querySelector('[role=status]')
+    note.hidden = false
+    note.textContent = tr('Не удалось записать. Попробуй ещё раз.', 'Couldn’t save. Please try again.')
+  }
+  if (kind === 'printer' && bag.weighbill === 2 && !bag.fileWeighing(3)) {
+    render()
+    failed()
+    page.querySelector('[data-leave]').onclick = () => modal.close()
+    return
+  }
+  render()
+  page.onclick = e => {
+    const button = e.target.closest('button')
+    if (!button || !modal.open || !modal.contains(button) || turningDay || friends.waiting) return
+    const cmd = button.dataset
+    if ('leave' in cmd) return modal.close()
+    bits |= s.discoveries
+    const stage = quarryStage(bits, bag)
+    if (kind === 'meter' && stage === 'meter') {
+      if ('operate' in cmd) {
+        const meter = feederTarget(s, walkEye())
+        modal.close()
+        if (meter) useFeeder(meter.what)
+        return
+      }
+      if (!cmd.shift) return
+      step = Math.max(0, Math.min(6, step + Number(cmd.shift)))
+      if (step === matchStep(bits)) {
+        if (!bag.fileWeighing(2)) return failed()
+        ambience.forage('clunk', at)
+      } else ambience.forage('clink', at, .45)
+      render()
+      const next = page.querySelector('[data-shift="' + cmd.shift + '"]:enabled') || page.querySelector('[data-shift]:enabled')
+      if (next) next.focus({ preventScroll: true })
+    } else if (kind === 'scale') {
+      if (cmd.chip && (stage === 'down' || stage === 'wait' && cmd.chip === spare())) {
+        discover(cmd.chip === 'left' ? clues.left : clues.right)
+        ambience.forage('clunk', at)
+      } else if ('rubbing' in cmd && stage === 'collect') {
+        if (!bag.fileWeighing()) return failed()
+        discover(clues.weighed)
+        drawPins = pins()
+        ambience.forage('rustle', at)
+      }
+      render()
+    }
+    dirty = true
   }
 }
 
@@ -2351,17 +2445,13 @@ function interact(expected) {
     if (turningDay) return
     friends.discover(clues[what.id])
     tell(sign([NotebookPen], tr(...what.words)), 5400)
+  } else if (kind === 'quarry') {
+    if (!turningDay && !friends.waiting) openWorks(what, at)
   } else if (kind === 'feeder') {
     if (turningDay || feederTarget(s, walkEye())?.what !== what) return
     friends.discover(clues.meter)
-    if (what === 'connect') {
-      s.feederOn = true
-      friends.moved(true)
-      dirty = true
-    } else {
-      ambience.forage('clunk', at, .4)
-      tell(feederReading(s, bag), 5400)
-    }
+    if (quarryStage(s.discoveries, bag) === 'meter') openWorks('meter', at)
+    else useFeeder(what)
   } else if (kind === 'shift') {
     if (shiftTarget(s, world.H, offBy) && bag.registerKit()) {
       ambience.forage('clunk', at)
@@ -2519,7 +2609,7 @@ function syncDoor() {
   if (key.textContent !== press) key.textContent = press
   button.classList.toggle('pad', press === 'X')
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || tape?.act === 'wait' || strip === 'busy' || !!world?.cats.petting)
-  button.classList.toggle('inspect', !!is('sketch') || action === 'diagram' || action === 'tv' || action === 'computer')
+  button.classList.toggle('inspect', !!is('sketch') || !!is('quarry') || action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
   button.classList.toggle('gather', !!(strip || bin || is('feeder') || is('shift') || is('parcel') || plant || burs || dish || cuppa || tape || build || lump || light || wet || duty || hearth || pal || help || find || tin || load || slippery || soothing || feeding))
   button.classList.toggle('buy', !!ware)
@@ -2615,8 +2705,11 @@ function syncDoor() {
   } else if (is('sketch')) {
     const name = tr('Прочитать записку', 'Read note')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
+  } else if (is('quarry')) {
+    const name = worksLabel(is('quarry'), s.discoveries, bag)
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
   } else if (is('feeder')) {
-    const name = feederLabel(is('feeder'))
+    const name = quarryStage(s.discoveries, bag) === 'meter' ? worksLabel('meter') : feederLabel(is('feeder'))
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Zap, 17) + name
   } else if (is('shift') || is('parcel')) {
     const shift = is('shift')
@@ -2920,10 +3013,12 @@ function detail(p) {
   const revisit = views.overWalk && returnStop(p.id, bag)
   const nearby = p.nearby && places.find((place) => place.id === p.nearby)
   bar.className = 'detail glass'
-  const picture = p.summit ? `<div class="summitStamp">${icon(Mountain, 33)}7–20</div>`
+  const transfer = p.summit || p.bench
+  const picture = transfer ? `<div class="summitStamp">${icon(p.icon, 33)}7–20</div>`
     : `<button id="photo" aria-label="${tr('Увеличить картинку', 'Enlarge picture')} · ${nameOf(p)}">
     <img src="${photoURL(p.photos[0])}" alt="${nameOf(p)}">${icon(Scan, 17)}</button>`
-  const description = !p.summit ? tr(p.aboutRu, p.about) : revisit
+  const description = !transfer ? tr(p.aboutRu, p.about) : p.bench && revisit
+    ? tr('Спуск по наряду. Проезд бесплатный.', 'Shift transfer. No fare due.') : revisit
     ? tr('Проезд оплачен. Действителен каждый вторник.', 'Fare paid. Valid every Tuesday.')
     : tr('Проезд оплачен. Надень карту для поездки.', 'Fare paid. Equip your map to travel.')
   bar.innerHTML = `${picture}
@@ -2937,7 +3032,7 @@ function detail(p) {
       (p.stop ? '<button class="pill" id="join">' + icon(Route, 15) + tr('Маршрут', 'Route') + '</button>' : '') +
       (nearby ? '<button id="nearby" class="pill">' + icon(nearby.icon, 16) + labelOf(nearby) + '</button>' : '')}
     </div></section>${btn('close', X, 'Close place', 'round')}`
-  if (!p.summit) el('photo').onclick = () => gallery(p)
+  if (!transfer) el('photo').onclick = () => gallery(p)
   if (el('walkHere')) el('walkHere').onclick = () => walkFrom(p)
   if (revisit) el('returnHere').onclick = () => {
     if (s.mode !== 'map' || !views.overWalk || views.selected !== p || friends.waiting || turningDay) return
@@ -4358,6 +4453,9 @@ async function start() {
     s.workshopKnown = knowsWorkshop(bits)
     s.overnight = overnight(bits)
     if (!before) return
+    const openSheet = s.worksOpen && modal.querySelector('[data-works="scale"]')
+    if (openSheet && Number(openSheet.dataset.cuts) !== (bits & (clues.left | clues.right | clues.developed)))
+      openWorks('scale', scalePoint)
     if (!routeKnown && knowsRoute(bits) && modal.open && modal.querySelector('.collectionPanel [data-failure]')) {
       const bin = tosses.opening()
       if (bin && collectionAvailable()) openCollection(bin)

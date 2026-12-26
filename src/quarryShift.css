@@ -1,0 +1,128 @@
+dialog.glass.quarryWorks {
+  width: min(94vw, 446px);
+  padding: 0;
+  border: 1px solid #b1d3be75;
+  border-radius: 16px;
+  background: linear-gradient(154deg, #385d55, #254d46 45%, #203f3d);
+  box-shadow: 0 18px 48px #07111d61, inset 0 2px #f6e8c921, inset 0 -2px #061b1863;
+  color: #fff6da;
+}
+.worksPage { padding: 22px clamp(16px, 5vw, 30px) 16px }
+.worksPage section { text-align: left; font-size: 15px; line-height: 1.45 }
+.worksPage .pitPlate {
+  display: inline-block;
+  border-block: 1px solid #efd69c8c;
+  letter-spacing: .11em;
+  font: bold 12px/1.75 monospace;
+  color: #ffdf98;
+}
+.worksPage h2 { font-size: clamp(21px, 5vw, 26px); margin: 12px 0; line-height: 1.2; color: inherit }
+.worksPage p { font-size: inherit; margin: 12px 0; line-height: inherit; color: #f4f4e8 }
+.worksPage small { display: block; margin-top: 12px; color: #cbe0cf }
+.worksPage em, .worksPage blockquote {
+  display: block;
+  border-left: 2px solid #e9bb78;
+  margin: 13px 0;
+  padding-left: 14px;
+  color: #ffe4ad;
+  font: italic 17px/1.35 Georgia, serif;
+}
+.worksPage svg { display: block; width: 100% }
+.worksPage .pitSketch, .worksPage .scaleLog {
+  box-sizing: border-box;
+  padding: 13px 14px;
+  color: #293e3d;
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(#64513515 0 1px, transparent 1px 12px),
+    repeating-linear-gradient(90deg, #64513515 0 1px, transparent 1px 12px),
+    linear-gradient(113deg, #f7edcf, #ebdcac);
+  box-shadow: 0 2px 6px #091f2244;
+}
+.worksPage .controlRock {
+  height: clamp(74px, 15vh, 126px);
+  background: radial-gradient(ellipse, #769387, #4a695f);
+  border-radius: 8px;
+  box-shadow: inset 0 3px 10px #09171461;
+}
+.worksPage output {
+  display: block;
+  background: #132d28;
+  color: #fff3c9;
+  border: 1px solid #768373;
+  font: bold 21px/1.5 monospace;
+  text-align: center;
+  padding: 3px 9px;
+  width: fit-content;
+  margin: -6px auto 10px;
+  border-radius: 4px;
+  position: relative;
+}
+.worksPage .scaleLog { font: bold clamp(13px, 3.4vw, 15px)/1.4 monospace }
+.scaleLog > div { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap }
+.scaleLog > div + div { border-top: 1px dashed #7054396e; margin-top: 5px; padding-top: 5px }
+.scaleLog b { color: #943d26 }
+.worksPage .endRoll {
+  color: #234a4a;
+  background: radial-gradient(circle at 5px, #2c514a 0 1.8px, transparent 2px) 0 0/100% 12px, #d7eadc;
+  padding-left: 21px;
+}
+.worksPage .endRoll b { color: #215577 }
+.worksPage button {
+  min-height: 43px;
+  border-radius: 9px;
+  background: #f6d48f;
+  color: #173533;
+  box-shadow: inset 0 -2px #10262130;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  padding: 9px 12px;
+  width: 100%;
+}
+.worksPage .stripDrive, .worksPage .jaws {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.stripDrive b { flex: none; font: bold 13px monospace }
+.worksPage .jaws button { color: #fff6da; background: #32587b; border: 1px solid #fff5 }
+.worksPage .jaws button + button { background: #a4402e }
+.worksPage [data-leave], .worksPage [data-operate] {
+  color: #e0f3e9;
+  background: #203c3870;
+  box-shadow: none;
+  margin-top: 12px;
+}
+.worksPage button:enabled:hover { filter: brightness(1.12) }
+.worksPage button:disabled { opacity: .42 }
+.worksPage p[role=status] { color: #ffcdaf }
+.worksPage [data-works=meter] [data-operate] { border: 1px solid #b6d2bd70 }
+.stampDesk .transferNote { color: #ffdf9c }
+.shiftStub {
+  margin: -7px 0 13px;
+  border-top: 1px dashed #a66742;
+  background: #ede1bc;
+  color: #29484a;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  padding: 12px 16px;
+  line-height: 1.4;
+  border-radius: 3px;
+}
+.shiftStub strong { color: #943f2d; font: bold 14px monospace }
+@media (max-width: 380px) {
+  .worksPage .stripDrive { gap: 6px }
+  .worksPage button { padding-inline: 7px; font-size: 14px }
+}
+@media (max-height: 550px) {
+  .worksPage { padding-block: 12px }
+  .worksPage h2, .worksPage p { margin-block: 6px }
+  .worksPage section { font-size: 14px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .worksPage .endRoll, .worksPage [data-aligned] { animation: feedStrip .44s ease-out }
+  @keyframes feedStrip { from { clip-path: inset(0 0 96% 0); transform: translateY(-8px) } }
+}

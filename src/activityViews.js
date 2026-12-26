@@ -4,6 +4,7 @@ import { strandShots } from './strandPlay.js'
 import { strandKind } from './strandTools.js'
 import { strandView, strandMuzzle } from './strandModel.js'
 import { sightMarks } from './sightMarks.js'
+import { quarryWorks } from './quarryWorks.js'
 import { surveyBoxView } from './surveyBox.js'
 import { shiftReaderView } from './shiftReaderModel.js'
 import { tokenView } from './mineToken.js'
@@ -23,6 +24,7 @@ import { washView } from './washHands.js'
 // meshes out of other visits.
 function storyViews(scene, camera, reduced, prepare, floor, picker) {
   const showSight = sightMarks(floor)
+  const showWorks = quarryWorks(scene, floor, reduced, prepare)
   const showSurvey = surveyBoxView(scene, floor, prepare, reduced)
   const showShift = shiftReaderView(scene, floor, prepare, reduced)
   const showToken = tokenView(scene, reduced)
@@ -38,6 +40,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker) {
     showPicker(state, picker.pose)
     showRoom(state, time)
     showSurvey(state, time)
+    showWorks(state, time)
     showShift(state, time)
     showToken(state, time)
     showArrival(state, time)

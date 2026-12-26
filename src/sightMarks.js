@@ -1,9 +1,10 @@
 import { Vector3 } from 'three'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
-import { knowsRecorder, knowsRoute } from './questTracker.js'
+import { clues, knowsRecorder, knowsRoute } from './questTracker.js'
 import { practiceRings, rescueRings, strandSites } from './strandSites.js'
 import { tops } from './summitPlan.js'
+import { dispatchPoint, scalePoint } from './quarryPath.js'
 import { surveyPoint } from './surveyPlan.js'
 import { bridgeEnds, bridgeFloor, crossing } from './wireCrossing.js'
 
@@ -38,6 +39,8 @@ export function sightReadings(s, camera, others, width, height, floor) {
   mark(surveyPoint, 'dial')
   if (s.neural && floor) {
     const route = knowsRoute(s.discoveries)
+    if (route && (s.stampCount || s.discoveries & clues.dispatch)) mark(dispatchPoint, 'order')
+    if (route && s.discoveries & clues.dispatch) mark(scalePoint, 'scale')
     for (const { id, x, z } of tops) {
       if (!route && !(id === 'cliff' && knowsRecorder(s.discoveries))) continue
       if ((x - camera.position.x) ** 2 + (z - camera.position.z) ** 2 <= 320 ** 2)
@@ -96,6 +99,8 @@ const symbols = {
   post: 'M0 -8V7M-5 -4H5M-5 0H5M-5 4H5',
   bridge: 'M-7 0H7M-5 -5V6M5 -5V6M-5 -5Q0 -2 5 -5',
   dial: 'M0 -6A6 6 0 1 0 .1 -6M0 -3V0L3 2',
+  scale: 'M-7 -4H7L0 4ZM0 4V7M-4 7H4M0 -4V0',
+  order: 'M-6 -7H6V7H-6ZM-3 -3H3M-3 0H3M-3 3H0',
   cairn: 'M-7 6L-6 2H5L7 5L5 6ZM-5 2L-4 -2L3 -3L5 2M-2 -2L-2 -6L1 -7L3 -3M-1 2L0 6',
   friend: 'M0 -7A2.7 2.7 0 1 0 .1 -7M-5 6Q-5 1 0 1T5 6',
   help: 'M-2 -6H2V-2H6V2H2V6H-2V2H-6V-2H-2Z',

@@ -1,10 +1,11 @@
-import { Mountain } from 'lucide'
+import { Mountain, Scale } from 'lucide'
 import { indoors } from './ambience.js'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
 import { mapperId } from './mapperPlan.js'
 import { places } from './places.js'
 import { heldItem } from './pocket.js'
+import { scalePoint } from './quarryPath.js'
 import { stairBay, stairEntry, stairPoint } from './stairPlan.js'
 import { cairnRadius, tops } from './summitPlan.js'
 import { facing } from './walkView.js'
@@ -12,6 +13,10 @@ import { facing } from './walkView.js'
 // These are outdoor approaches. The map pin itself may be on a building,
 // across a ravine or hundreds of metres from the footpath.
 const stops = new Map(places.map(p => [p.id, p]))
+const bench = {
+  id: 'bench', bench: true, shortRu: 'Весовая', ru: 'Весовая', name: 'Quarry scales', label: 'Quarry scales',
+  icon: Scale, walk: [scalePoint.x, scalePoint.z + 1.2], pose: [scalePoint.x, scalePoint.z], tilt: .36,
+}
 const summits = new Map(tops.map(({ id: summit, x, z, name: [shortRu, name] }) => {
   const id = 'top-' + summit
   return [id, { id, summit, shortRu, ru: shortRu, name, label: name, icon: Mountain, walk: [x, z], pose: [x, z], tilt: .72 }]
@@ -21,6 +26,7 @@ export const mapEquipped = bag => story() && bag.neural && bag.portions(mapperId
 
 function learned(id, bag) {
   if (id === home.id) return bag.kerchief?.inside ? home : undefined
+  if (id === bench.id) return bag.weighbill && bag.stampCount ? bench : undefined
   const top = summits.get(id)
   if (top) return bag.stamped?.includes(top.summit) ? top : undefined
   // A friend's map can reveal a pin. Only this walker's own visits count.
@@ -32,7 +38,10 @@ export function returnStop(id, bag) {
 }
 
 export function summitStops(bag) {
-  return story() && bag.neural ? (bag.stamped ?? []).map(id => summits.get('top-' + id)).filter(Boolean) : []
+  if (!story() || !bag.neural) return []
+  const list = (bag.stamped ?? []).map(id => summits.get('top-' + id)).filter(Boolean)
+  if (learned(bench.id, bag)) list.push(bench)
+  return list
 }
 
 export function returnStops(bag) {
@@ -64,6 +73,7 @@ export function returnLanding(id, bag, player, others) {
   const [cx, cz] = place.walk
   const open = (x, z) => (!place.summit || Math.hypot(x - cx, z - cz) > cairnRadius &&
     Math.abs(player.surface(x, z) - player.surface(cx, cz)) < .4) &&
+    (!place.bench || z > scalePoint.z + .5 && Math.hypot(x - scalePoint.x, z - scalePoint.z) < 2.15) &&
     !indoors(x, z) && others.every(p => Math.hypot(p.x - x, p.z - z) >= 1)
   const at = player.start(cx, cz, place.summit ? 1 : 2, false, false, 0, open)
   if (!at.error) return { x: at.x, z: at.z, yaw: facing(place, at), pitch: place.tilt ?? .018, stairStep: 0 }

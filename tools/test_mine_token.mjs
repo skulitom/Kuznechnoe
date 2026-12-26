@@ -5,7 +5,7 @@ import { apartment } from '../src/apartment.js'
 import { nearComputer } from '../src/computer.js'
 import { beds, flatBlocked, flatDepth, flatStep, monitor } from '../src/flatPlan.js'
 import { play } from '../src/gameMode.js'
-import { mineToken, printerTray, tokenTarget, tokenView } from '../src/mineToken.js'
+import { mineToken, printerTarget, printerTray, tokenTarget, tokenView } from '../src/mineToken.js'
 import { halfWidth, rise, stairBay, stairPoint } from '../src/stairPlan.js'
 
 const base = stairBay.sill + flatStep * rise, eye = () => base + 1.62
@@ -17,7 +17,7 @@ function study(u, d, aim = mineToken) {
 }
 const ray = s => new T.Raycaster(new T.Vector3(s.x, eye(), s.z),
   new T.Vector3(0, 0, -1).applyEuler(new T.Euler(-s.pitch, s.yaw, 0, 'YXZ')))
-const target = s => tokenTarget(s, eye, p => {
+const target = (s, provider = tokenTarget) => provider(s, eye, p => {
   const { origin, direction } = ray(s).ray
   return direction.angleTo(new T.Vector3().copy(p).sub(origin))
 })
@@ -133,4 +133,82 @@ test('the cue respects reduced motion and skips resumed walks, later days and Ex
   play('explore')
   show(s, 3)
   assert.ok(!paper.visible)
+})
+
+test('a second sheet feeds on a walk home and stays available after reading it', () => {
+  const scene = new T.Scene(), show = tokenView(scene)
+  const start = { ...study(...beds[0].exits[0], printerTray), watch: { day: 1 } }
+  show({ ...start, seat: { woken: true } }, 0)
+  show(start, 1)
+  show(start, 3)
+  const [token, slip] = scene.children
+  const s = { ...study(5.25, -2.8, printerTray), watch: { day: 4 }, neural: true, hasToken: true, weighbill: 2 }
+  assert.ok(!flatBlocked(5.25, -2.8))
+  show({ ...s, stairStep: 0 }, 10)
+  show({ ...s, yaw: s.yaw + Math.PI }, 14)
+  assert.ok(!token.visible && !slip.visible)
+  assert.equal(scene.children.length, 2)
+  show(s, 15)
+  const copy = scene.children[2]
+  const feed = () => copy.position.distanceTo(printerTray)
+  assert.ok(copy.visible)
+  assert.equal(feed(), 0)
+  show(s, 15.45)
+  assert.ok(Math.abs(feed() - .06) < .001)
+  show(s, 16.5)
+  assert.ok(Math.abs(feed() - .18) < .001)
+  assert.equal(nearComputer(s), false)
+  const offered = target(s, printerTarget)
+  assert.equal(offered.kind, 'quarry')
+  assert.equal(offered.what, 'printer')
+  assert.equal(offered.at, printerTray)
+  assert.ok(offered.off < .001)
+  assert.equal(target(s), undefined)
+  scene.updateMatrixWorld()
+  const printed = copy.localToWorld(new T.Vector3(0, 0, .07))
+  const view = { ...s, ...study(5.25, -2.8, printed) }
+  assert.equal(target(view, printerTarget).what, 'printer')
+  const flat = new T.Group(), [x, z] = stairPoint(halfWidth, -flatDepth)
+  apartment(flat, () => new T.Texture())
+  flat.position.set(x, base, z)
+  flat.rotation.y = -stairBay.angle
+  flat.updateMatrixWorld()
+  assert.ok(ray(view).intersectObject(copy)[0].distance < ray(view).intersectObject(flat)[0].distance)
+  s.weighbill = 3
+  show({ ...s, mode: 'map' }, 17)
+  assert.equal(copy.visible, false)
+  show(s, 20)
+  assert.equal(scene.children.length, 3)
+  assert.ok(copy.visible && Math.abs(feed() - .18) < .001)
+  assert.equal(target(s, printerTarget).what, 'printer')
+})
+
+test('the tray stays quiet before comparison, out of reach and in Explore', () => {
+  const s = { ...study(...beds[0].exits[0], printerTray), neural: true, hasToken: true, weighbill: 2 }
+  assert.ok(target(s, printerTarget))
+  const scene = new T.Scene(), show = tokenView(scene)
+  for (const change of [{ weighbill: 0 }, { weighbill: 1 }, { weighbill: 4 }, { weighbill: '2' },
+    { neural: false }, { mode: 'map' }, { stairStep: 0 }]) {
+    show({ ...s, ...change }, 1)
+    assert.equal(target({ ...s, ...change }, printerTarget), undefined)
+  }
+  assert.equal(scene.children.length, 0)
+  for (const change of [{ seat: {} }, { jump: .1 }, { binoculars: true }, { yaw: s.yaw - .5 },
+    study(4.5, -1.8, printerTray), study(4.5, -2.7)])
+    assert.equal(target({ ...s, ...change }, printerTarget), undefined)
+  play('explore')
+  show(s, 2)
+  assert.equal(scene.children.length, 0)
+  assert.equal(target(s, printerTarget), undefined)
+})
+
+test('reduced motion and a previously read sheet both show the full printout immediately', () => {
+  for (const weighbill of [2, 3]) {
+    const scene = new T.Scene(), show = tokenView(scene, weighbill === 2)
+    const s = { ...study(5.3, -2.5, printerTray), neural: true, hasToken: true, weighbill }
+    show(s, 1)
+    assert.equal(scene.children.length, 1)
+    assert.ok(Math.abs(scene.children[0].position.distanceTo(printerTray) - .18) < .001)
+    assert.equal(target(s, printerTarget).what, 'printer')
+  }
 })

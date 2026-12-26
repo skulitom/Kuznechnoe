@@ -362,6 +362,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     morning = { lost: data.morning.lost, kept: [...known(data.morning.kept, supplies)].slice(0, 4) }
   let parcels = readParcels(data), delivered = story() && data.delivered === true
   let receipt = neural && data.receipt === true
+  let weighbill = neural && [1, 2, 3].includes(data.weighbill) ? data.weighbill : 0
   let expressUsed = story() && data.expressUsed === true
   let roubles = story() && Number.isSafeInteger(data.roubles) && data.roubles > 0 ? data.roubles : 0
   const active = gear => story() && neural && (issued || gear === true)
@@ -474,6 +475,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     roubles += stampPrice
     return false
   }
+  function fileWeighing(next = 1) {
+    if (!story() || !neural || ![1, 2, 3].includes(next) || next > weighbill + 1) return false
+    if (weighbill >= next) return true
+    const before = weighbill
+    weighbill = next
+    if (save(true)) return true
+    weighbill = before
+    return false
+  }
   function recycleEmpties(gear) {
     if (!active(gear)) return 0
     const before = [...meals]
@@ -573,6 +583,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(expressUsed && { expressUsed }),
       ...(delivered && { delivered }),
       ...(receipt && { receipt }),
+      ...(weighbill && { weighbill }),
       ...(stamped.size && { stamped: [...stamped] }),
       ...(received.size && { received: [...received] }),
       ...(received.size && { provisions: Object.fromEntries(findOrder.filter(savedFind).map(id => [id, savedFind(id)])) }),
@@ -816,6 +827,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get morning() { return morning },
     get delivered() { return delivered },
     get receipt() { return receipt },
+    get weighbill() { return weighbill },
+    fileWeighing,
     get parcel() { return parcels.length ? parcelCopy(parcels[0]) : null },
     get parcels() { return parcels.map(parcelCopy) },
     get roubles() { return roubles },

@@ -106,6 +106,9 @@ export function stampDesk(s, bag, paid) {
     <h3>${tr('Горный маршрут', 'Summit line')}<span>${bag.roubles} ₽</span></h3>
     ${punches(bag)}
     <p>${message}</p>
+    ${stamped.length && !(s.discoveries & clues.dispatch) ? '<p class="transferNote">' +
+      tr('Пересадка · Край карьера «Ровное». Наряды у каменной пирамидки.',
+        'Transfer · Rim of Rovnoye quarry. Shift orders beside the cairn.') + '</p>' : ''}
     ${available.map(id => id === paid
       ? `<div class="routePaid" role="status"><span>${tr(...topOf(id).name)} · −${stampPrice} ₽</span><strong>${tr('Пробито', 'Punched')}</strong></div>`
       : `<button type="button" data-stamp="${id}" ${bag.roubles < stampPrice ? 'disabled' : ''}>

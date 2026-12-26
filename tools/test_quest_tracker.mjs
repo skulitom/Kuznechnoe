@@ -276,7 +276,9 @@ test('a companion’s discovery cannot claim another player’s personal shortcu
   const nearby = () => questRows(questMask, { x: 1190, z: 115 }, bag)
   assert.match(nearby().find(row => !row.done).text, /recorder/)
   assert.ok(bag.retrofit('lens'))
-  assert.deepEqual(nearby(), [])
+  assert.deepEqual(nearby().filter(row => !row.done).map(row => row.text), ['Check the weight'])
+  assert.equal(bag.weighbill, 0)
+  assert.deepEqual(questRows(questMask & (clues.dispatch - 1), { x: 1190, z: 115 }, bag), [])
 })
 
 test('the morning table follows shared milestones and fits a full group', t => {
@@ -376,7 +378,7 @@ test('the cost and first ticket are grounded in this walker’s own signatures a
   assert.ok(bag.recycle(2, true))
   assert.deepEqual(leads(), ['Punch a ticket at a bin'])
   assert.ok(bag.stampTop('school', true, true))
-  assert.deepEqual(leads(), [])
+  assert.deepEqual(leads(), ['Check the transfer'])
 })
 
 test('an earlier group fitting neither spends someone else’s refit nor hides their other bench', t => {

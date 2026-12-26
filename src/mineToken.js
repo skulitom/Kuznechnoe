@@ -11,24 +11,37 @@ const across = 4.08, depth = -3.635
 const [x, z] = stairPoint(halfWidth + across, -flatDepth - depth)
 const floor = stairBay.sill + flatStep * rise
 export const mineToken = { x, y: floor + .79, z }
-const [trayX, trayZ] = stairPoint(halfWidth + studyPrinter.x, -flatDepth - studyPrinter.d - .14)
+const trayDepth = studyPrinter.d + .14
+const [trayX, trayZ] = stairPoint(halfWidth + studyPrinter.x, -flatDepth - trayDepth)
 export const printerTray = { x: trayX, y: floor + .82, z: trayZ }
-const waiting = s => story() && !s.hasToken && inStudy(s)
+const hasCopy = s => !!s.neural && (s.weighbill === 2 || s.weighbill === 3)
+const printed = s => hasCopy(s) && story() && inStudy(s)
+const waiting = s => story() && !s.hasToken && !hasCopy(s) && inStudy(s)
 
 export function tokenTarget(s, eye, offBy) {
-  if (!waiting(s) || s.target || s.seat || s.ride || s.jump || s.wave || s.swimming ||
+  if (waiting(s)) return deskTarget(s, eye, offBy, mineToken, across, depth)
+}
+
+export function printerTarget(s, eye, offBy) {
+  if (printed(s)) return deskTarget(s, eye, offBy, printerTray, studyPrinter.x, trayDepth)
+}
+
+function deskTarget(s, eye, offBy, at, along, from) {
+  if (s.target || s.seat || s.ride || s.jump || s.wave || s.swimming ||
     s.onShoulders || s.hold || s.cast || s.binoculars || s.climb) return
   const [u, w] = stairLocal(s.x, s.z), d = -w - flatDepth
   if (d <= furniture.desk[3]) return
-  const y = eye(), distance = Math.hypot(s.x - x, y - mineToken.y, s.z - z)
-  if (distance > 1.9 || y <= mineToken.y) return
-  // From the printer side the chair back can hide the token.
+  const y = eye(), distance = Math.hypot(s.x - at.x, y - at.y, s.z - at.z)
+  if (distance > 1.9 || y <= at.y) return
+  // From the far side the chair back can hide either end of the desk.
   const [left, back, right, front] = furniture.chair
-  const t = ((front + back) / 2 + .225 - depth) / (d - depth)
-  const atChair = across + t * (u - halfWidth - across)
-  if (t < 1 && Math.abs(atChair - (left + right) / 2) < .235 && mineToken.y + t * (y - mineToken.y) < floor + 1.12) return
-  const off = offBy(mineToken)
-  if (off < .05 + Math.atan2(.115, distance)) return { kind: 'token', what: mineToken, at: mineToken, off }
+  const t = ((front + back) / 2 + .225 - from) / (d - from)
+  const atChair = along + t * (u - halfWidth - along)
+  if (t < 1 && Math.abs(atChair - (left + right) / 2) < .235 && at.y + t * (y - at.y) < floor + 1.12) return
+  const off = offBy(at)
+  if (at === printerTray) {
+    if (off < .05 + Math.atan2(.18, distance)) return { kind: 'quarry', what: 'printer', at, off }
+  } else if (off < .05 + Math.atan2(.115, distance)) return { kind: 'token', what: mineToken, at, off }
 }
 
 // Millimetres, face up. The hole goes right through the brass check.
@@ -74,12 +87,13 @@ function tokenModel() {
 
 // The leading edge is at the origin. The rest stays inside the printer
 // until it passes through the slot, a few lines at a time.
-function paperModel() {
-  const sheet = [part(new T.BoxGeometry(.168, .001, .188), 0xf3dda9).translate(0, 0, .094)]
+function paperModel(copy) {
+  const sheet = [part(new T.BoxGeometry(.168, .001, .188), copy ? 0xc8e4df : 0xf3dda9).translate(0, 0, .094)]
   function ink(x, z, w, h, color = 0x53423b) {
     sheet.push(part(new T.BoxGeometry(w, .0006, h), color).translate(x, .001, z))
   }
-  ink(0, .165, .14, .012, 0x9f3925)
+  ink(0, .165, .14, .012, copy ? 0x165977 : 0x9f3925)
+  if (copy) ink(.045, .026, .04, .022, 0x9f3925)
   for (let i = 0; i < 7; i++) {
     const w = .13 - .014 * (i % 3)
     ink(.069 - w / 2, .143 - i * .013, w, .003)
@@ -91,28 +105,33 @@ function paperModel() {
 }
 
 export function tokenView(scene, reduced = false) {
-  let model, waking, paper, start
+  let model, waking, slip, copy, start
   return (s, time = 0) => {
     const visible = waiting(s)
     if (visible && !model) scene.add(model = tokenModel())
     if (model) model.visible = visible
     // The bed faces away from the desk. Wait for the first glance back.
-    const opening = visible && s.watch?.day === 1 && !s.neural
-    if (paper) paper.visible = opening
-    if (!opening) {
-      waking = false
-      return
-    }
-    if (s.seat?.woken) waking = true
-    if (!paper && waking && !s.seat && !s.seatMotion && s.pitch > -.14) {
-      const heading = Math.atan2(s.x - trayX, s.z - trayZ)
-      if (Math.cos(s.yaw - heading) > .76) {
-        scene.add(paper = paperModel())
-        start = time
+    const opening = visible && s.watch?.day === 1 && !s.neural, second = printed(s)
+    if (slip) slip.visible = opening
+    if (copy) copy.visible = second
+    if (!opening) waking = false
+    if (!opening && !second) return
+    if (opening && s.seat?.woken) waking = true
+    let paper = second ? copy : slip
+    const read = second && s.weighbill === 3
+    if (!paper) {
+      if (!read) {
+        if (!waking && !second || s.seat || s.seatMotion || s.pitch <= -.14) return
+        const heading = Math.atan2(s.x - trayX, s.z - trayZ)
+        if (Math.cos(s.yaw - heading) <= .76) return
       }
+      scene.add(paper = paperModel(second))
+      if (second) copy = paper
+      else slip = paper
+      start = time
     }
-    if (!paper || start === undefined) return
-    const t = reduced ? 3 : Math.min(3, Math.max(0, (time - start) * 2.2))
+    if (start === undefined) return
+    const t = reduced || read ? 3 : Math.min(3, Math.max(0, (time - start) * 2.2))
     const step = Math.floor(t)
     const feed = .06 * (step + T.MathUtils.smoothstep(t - step, 0, .78))
     paper.position.copy(printerTray)

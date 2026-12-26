@@ -7,6 +7,7 @@ import { dialId } from './dialPlan.js'
 import { mapEquipped, returnStops } from './returnVisit.js'
 import { titleOf } from './items.js'
 import { mapperId } from './mapperPlan.js'
+import { shiftRecord } from './quarryShift.js'
 import { routeRecord } from './routeSlip.js'
 import { periodName } from './storyClock.js'
 
@@ -78,6 +79,7 @@ export function daySheet(s, bag, icon, bearingTo, bins) {
       ${unclaimed.map(({ id, at }) => `<small><b>${titleOf(id)}</b> · ${at}</small>`).join('')}
     </section>` : ''}
     ${routeRecord(s, bag, bearingTo)}
+    ${shiftRecord(s, bag, bearingTo)}
     ${collectionNote(s, bag, icon, bearingTo, bins)}
     ${tickets(s, bag, icon, bearingTo)}
     <section class="daySaves">
