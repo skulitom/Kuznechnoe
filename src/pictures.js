@@ -1,5 +1,30 @@
 import * as T from 'three'
 import { download } from './assets.js'
+import { cutouts, photographs, sizes, townTextures } from './sceneAssets.js'
+
+// A software renderer can spend most of a first turn decoding and uploading
+// a few large walls. On a desktop with room for them, start those alongside
+// the terrain. At most 17 MP await upload and 54 MP of walls stay resident.
+// Phones and machines with unknown memory keep the on-demand path.
+export function picturePlan(software, coarse, memory) {
+  if (software) {
+    const early = new Set()
+    if (!coarse && memory >= 8) {
+      let left = 54e6
+      for (const name of photographs) {
+        const [w, h] = sizes[name], pixels = w * h
+        if (pixels < 8e6 || pixels > 17e6 || pixels > left) continue
+        early.add(name)
+        left -= pixels
+      }
+    }
+    return { limit: early.size ? 17 : 0, decoded: name => early.has(name) }
+  }
+  return {
+    limit: coarse ? 17 : 72,
+    decoded: name => !cutouts.includes(name) && !(coarse && (townTextures.includes(name) || photographs.includes(name))),
+  }
+}
 
 // Ignored options would leave a picture upside down. Try them on two pixels.
 async function flips() {

@@ -26,30 +26,6 @@ export const paints = ['concrete_wall_004', 'concrete_moss', 'town']
 // Photographs of houses and trains, laid over the walls as they are.
 export const photographs = Object.keys(sizes)
 
-// A software renderer can spend most of a first turn decoding and uploading
-// a few large walls. On a desktop with room for them, start those alongside
-// the terrain. At most 17 MP await upload and 54 MP of walls stay resident.
-// Phones and machines with unknown memory keep the on-demand path.
-export function picturePlan(software, coarse, memory) {
-  if (software) {
-    const early = new Set()
-    if (!coarse && memory >= 8) {
-      let left = 54e6
-      for (const name of photographs) {
-        const [w, h] = sizes[name], pixels = w * h
-        if (pixels < 8e6 || pixels > 17e6 || pixels > left) continue
-        early.add(name)
-        left -= pixels
-      }
-    }
-    return { limit: early.size ? 17 : 0, decoded: name => early.has(name) }
-  }
-  return {
-    limit: coarse ? 17 : 72,
-    decoded: name => !cutouts.includes(name) && !(coarse && (townTextures.includes(name) || photographs.includes(name))),
-  }
-}
-
 // These have an AVIF that is smaller and still closer to the original than the
 // WebP is (tools/pack_pictures.mjs). The build lists those that are up to date.
 const avif = import.meta.env?.AVIF ?? []

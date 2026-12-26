@@ -10,9 +10,9 @@ import { painters, picture } from '../src/paintWorker.js'
 import { granite, leafMat, numbers, planterPaint } from '../src/fountainPaint.js'
 import { pendingPaint } from '../src/latePaint.js'
 import { boardNumbers, frontNumbers, houseFronts, iceNumbers, iceTexture, rinkBoards, sandNumbers, vergeSand } from '../src/streetPaint.js'
-import { pictures } from '../src/pictures.js'
+import { picturePlan, pictures } from '../src/pictures.js'
 import { surface } from '../src/model.js'
-import { paints, photographs, picturePlan, sizes, texturePath, townTextures } from '../src/sceneAssets.js'
+import { paints, photographs, sizes, texturePath, townTextures } from '../src/sceneAssets.js'
 import { trails, yard } from '../src/milkaPlan.js'
 
 // A canvas that accepts everything.
