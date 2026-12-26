@@ -675,6 +675,7 @@ export function residences({
       for (let i = 6; i < L - 4; i += 10) {
         box(i, eaves + roofRise * 0.97, -width * 0.39, 1.08, railHip ? 2.64 : 1.55, 0.69, 0xaba494)
         box(i, eaves + roofRise * 0.97 + (railHip ? 1.356 : 0.81), -width * 0.39, 1.28, 0.117, 0.88, 0x42484b)
+        tops.roof?.vents?.push(local(i, eaves + roofRise * .97 + (railHip ? 1.42 : .88), -width * .39))
       }
     } else {
       tops.face(

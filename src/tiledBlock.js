@@ -198,6 +198,9 @@ export function tiledBlock({ scene, surface, Batch }) {
       for (const u of [...columns.map(c => c.u), ...stair === undefined ? [] : [stair]]) {
         box(u, parapet + 0.42, 0.004, 0.25, 0.25, 0.03, 0xc4c5c0)
         box(u, parapet + 0.42, 0.012, 0.19, 0.19, 0.03, 0x33383a)
+        if (u === stair) data.tops?.roof?.vents?.push({
+          ...local(u, parapet + .42, .08), dx: -sin(angle), dz: Math.cos(angle),
+        })
       }
     }
 

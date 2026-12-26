@@ -6,6 +6,24 @@ import { chimneySmoke, stoveWeather } from '../src/chimneySmoke.js'
 const winter = { season: 3, weather: 'clear', timeOfDay: 'evening' }
 const summer = { ...winter, season: 1, timeOfDay: 'daytime' }
 
+test('on cold mornings warm air leaves an apartment vent and fades above it', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(75, 1, .1, 500)
+  const draw = chimneySmoke(scene, [], false, [{ x: 0, y: 15, z: -32, dx: -1, dz: 0 }])
+  const { geometry } = scene.children[0], { spot, tint } = geometry.attributes
+  const morning = { ...winter, timeOfDay: 'morning' }
+  assert.ok(draw(camera, morning, 0))
+  const cloud = geometry.instanceCount
+  assert.ok(cloud > 10)
+  for (let i = 0; i < cloud; i++) {
+    assert.ok(spot.getX(i) < 0 && spot.getY(i) > 15 && spot.getY(i) < 18)
+    assert.ok(tint.getW(i) <= .3)
+  }
+  for (const state of [winter, { ...morning, season: 1 }, { ...morning, weather: 'rain' }]) {
+    assert.ok(!draw(camera, state, 1))
+    assert.equal(geometry.instanceCount, 0)
+  }
+})
+
 test('more fires burn in the cold and a storm blows the smoke downwind', () => {
   const sky = (weather, time = 0) => stoveWeather({ ...summer, weather }, time)
   assert.ok(stoveWeather(winter, 0).burning > sky('clear').burning + .5)

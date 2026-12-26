@@ -20,9 +20,11 @@ export function stoveWeather({ season, weather, timeOfDay }, time) {
 
 // All the stoves share one batch. The model supplies the mouth of each
 // chimney after fitting the house to its slope.
-export function chimneySmoke(scene, flues, still) {
+export function chimneySmoke(scene, flues, still, vents = []) {
   const stacks = flues.map(({ x, y, z }) => ({ x, y, z, seed: hash(x, z, 51), fire: hash(x, z, 37) }))
-  const smoke = discs(scene, stacks.length * puffs, false)
+  const outlets = vents.map(({ x, y, z, dx = 0, dz = 0 }) => ({ x, y, z, dx, dz, seed: hash(x, z, 15) }))
+  const steamPuffs = 15
+  const smoke = discs(scene, stacks.length * puffs + outlets.length * steamPuffs, false)
   const view = new T.Frustum(), matrix = new T.Matrix4(), plume = new T.Sphere(new T.Vector3(), 18)
   return (camera, state, time) => {
     if (still) time = 0
@@ -52,7 +54,27 @@ export function chimneySmoke(scene, flues, still) {
           size, cold > .7 ? steam : ash, alpha, (seed + .618 * i) % 1)
       }
     }
+    // Moist air from the flats condenses in short, pale clouds at the
+    // vents. It leaves the wall first, then curls and vanishes in the wind.
+    if (state.timeOfDay === 'morning' && cold > .55 && !raining(state.weather)) {
+      for (const { x, y, z, dx, dz, seed } of outlets) {
+        plume.center.set(x, y + 1, z)
+        const d = plume.center.distanceTo(camera.position)
+        if (d > 130 || !view.intersectsSphere(plume)) continue
+        moving ||= d < 90
+        const span = 1.3 + 1.4 * cold, clock = time / span + seed
+        const volume = (.18 + .11 * sin(.65 * time + 94 * seed)) * cold * min(1, (130 - d) / 50)
+        for (let i = 0; i < steamPuffs; i++) {
+          const f = (clock + i / steamPuffs) % 1, age = f * span, curl = 4 * f + 1.7 * time + 11 * seed
+          const out = .83 * age / (1 + .39 * age), drift = wind * age * f * .57
+          smoke.disc(x + dx * out + drift + .24 * f * sin(curl), y + age * (.63 + .45 * f),
+            z + dz * out + .42 * drift + .2 * f * cos(curl), .1 + .21 * age,
+            vapour, volume * min(1, 9 * f) * (1 - f) ** 1.3, (seed + .45 * i) % 1)
+        }
+      }
+    }
     smoke.finish()
     return moving && !still
   }
 }
+const vapour = [.78, .83, .87]

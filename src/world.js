@@ -674,7 +674,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   campLogs(scene, floor, season)
   cairns(scene, floor, season, assets)
   const showHearths = hearthView(scene, climate, floor, season, { reduced, small, software })
-  const showSmoke = chimneySmoke(scene, flues, reduced || calm)
+  const showSmoke = chimneySmoke(scene, flues, reduced || calm, roof.vents)
   const neighbours = neighbourhood(scene, H, reduced || calm)
   const nextDoor = yardNeighbours(scene, H, reduced || calm)
   materials.finish(scene, dome, lamps, cats.materials)
