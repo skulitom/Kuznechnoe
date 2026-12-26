@@ -15,13 +15,14 @@ export function paintShop(hire = newWorker, hands = 2) {
     // Somebody could not wait for this one.
     if (!order) return void bitmap?.close?.()
     const { texture, paint, photos, worker, settle } = order
-    if (!bitmap && photos) {
-      // The page cannot paint from a photograph that is still on its way either.
-      order.photos = null
-      return void photos.then(() => finish(id))
+    if (photos) {
+      // Timeouts and worker failures can overlap. Only the photograph's
+      // arrival can release this order to the page.
+      order.byHand = true
+      return
     }
     asked.delete(id)
-    load.set(worker, load.get(worker) - 1)
+    if (worker) load.set(worker, load.get(worker) - 1)
     if (bitmap) {
       texture.image = bitmap
       // Its rows are already in the order the graphics card wants.
@@ -29,7 +30,7 @@ export function paintShop(hire = newWorker, hands = 2) {
       texture.needsUpdate = true
       texture.onUpdate = () => letGo(texture, paint)
       finished.push(texture)
-    } else paint()
+    } else if (!order.missing) paint()
     settle()
   }
   // Whatever the workers have not delivered gets painted on the page.
@@ -74,11 +75,14 @@ export function paintShop(hire = newWorker, hands = 2) {
     },
     // False means that the page has to paint this one itself.
     order(texture, [name, ...args], paint) {
-      if (!open) return false
+      // A painter may have failed while the town was taking shape. Keep
+      // tracking new orders that cannot be drawn synchronously yet.
+      if (!open && !args[0]?.pendingPhotos) return false
       // Some sheets take ten times as long as others, so go by what is left to do.
-      const id = ++count, worker = workers.reduce((a, b) => load.get(b) < load.get(a) ? b : a), names = Object.keys(args[0]?.files ?? {})
+      const id = ++count, names = Object.keys(args[0]?.files ?? {})
+      const worker = open && workers.reduce((a, b) => load.get(b) < load.get(a) ? b : a)
       const photos = names.length ? Promise.all(Object.values(args[0].files)) : null
-      load.set(worker, load.get(worker) + 1)
+      if (worker) load.set(worker, load.get(worker) + 1)
       const order = { texture, paint, photos, worker }
       order.settled = new Promise(resolve => { order.settle = resolve })
       asked.set(id, order)
@@ -87,7 +91,14 @@ export function paintShop(hire = newWorker, hands = 2) {
         paintOnDemand(texture, () => finish(id))
         texture.needsUpdate = true
       }
-      if (photos) photos.then(files => worker.postMessage([id, name, [{ files: Object.fromEntries(names.map((n, i) => [n, files[i]])) }, ...args.slice(1)]]))
+      if (photos) photos.then(files => {
+        order.photos = null
+        // The batch reports a missing source by URL. Drawing it here
+        // would instead throw from the canvas with a null image.
+        order.missing = files.includes(undefined)
+        if (order.missing || order.byHand || !open) return finish(id)
+        worker.postMessage([id, name, [{ files: Object.fromEntries(names.map((n, i) => [n, files[i]])) }, ...args.slice(1)]])
+      })
       else worker.postMessage([id, name, args])
       return true
     },

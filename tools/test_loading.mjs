@@ -5,6 +5,7 @@ import { inspect } from 'node:util'
 import * as T from 'three'
 import sharp from 'sharp'
 import { barkTexture, branchAtlas } from '../src/branchAtlas.js'
+import { awayWith } from '../src/sheet.js'
 import { paintShop, stagePaint } from '../src/paintShop.js'
 import { painters, picture } from '../src/paintWorker.js'
 import { granite, leafMat, numbers, planterPaint } from '../src/fountainPaint.js'
@@ -272,6 +273,42 @@ test('a painter waits for its photographs, in a worker and on the page', async (
   broken.arrive('wall file')
   await done
   assert.equal(broken.painted.length, 1)
+})
+
+test('a failed worker leaves both pending and new wall paintings waiting for their photo', async () => {
+  const { work, workers: [worker] } = shop({ hands: 1 })
+  const wall = new T.Texture(), file = Promise.withResolvers(), painted = []
+  wall.userData.file = file.promise
+  function picture(name) {
+    const page = (w, h, paint, { away }) => {
+      if (!work.order(new T.Texture(), away, paint)) paint()
+    }
+    awayWith(page, name, { wall }, ['wall'])(2, 2, () => painted.push([name, wall.image]))
+  }
+  picture('first')
+  worker.onerror()
+  picture('second')
+  work.close()
+  let dry = false
+  const done = work.dry().then(() => { dry = true })
+  await turn()
+  assert.deepEqual(painted, [])
+  assert.ok(!dry)
+  wall.image = 'wall'
+  file.resolve('bytes')
+  await done
+  assert.deepEqual(worker.sent, [])
+  assert.deepEqual(painted, [['first', 'wall'], ['second', 'wall']])
+  picture('later')
+  assert.deepEqual(painted.at(-1), ['later', 'wall'], 'a loaded photo can be used synchronously')
+})
+
+test('an unavailable photo leaves its error to the loading stage', async () => {
+  const { work, workers: [worker] } = shop({ hands: 1 })
+  const source = Promise.resolve(undefined)
+  work.order(new T.Texture(), ['glass', { files: { wall: source } }], () => assert.fail('painted a missing photo'))
+  await work.dry()
+  assert.deepEqual(worker.sent, [])
 })
 
 test('the walls know the size of every photograph before it arrives', async () => {

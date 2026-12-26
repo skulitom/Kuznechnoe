@@ -15,7 +15,9 @@ export const away = (surface, ...tag) => (width, height, draw, options) => surfa
 // them itself.
 export function awayWith(surface, tag, assets, names, ...rest) {
   // In the worker itself the photographs are open already.
-  return away(surface, tag, { files: Object.fromEntries(names.map(name => [name, assets[name].userData?.file])) }, ...rest)
+  const photos = { files: Object.fromEntries(names.map(name => [name, assets[name].userData?.file])) }
+  if (names.some(name => !assets[name].image)) photos.pendingPhotos = true
+  return away(surface, tag, photos, ...rest)
 }
 
 // A painter with the town's own random numbers can work away from the page as well. Let
