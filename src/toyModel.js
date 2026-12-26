@@ -268,4 +268,48 @@ function pistolet() {
   }
   return { group, hold: ['grip'], lips: new T.Vector3(...muzzle), animate, show(left = 1) { tank.set(Math.min(1, left)) } }
 }
-export const toyModels = { samolyotik, tarelka, nevalyashka, yula, puzyri, pistolet }
+// A playground ball moulded in two halves. The cream stripe and its
+// fine lips follow the rubber instead of sitting on a separate cylinder.
+function ball() {
+  const group = new T.Group(), radius = .079
+  const rubber = once('rubber', () => {
+    const width = 512, height = 256, data = new Uint8Array(width * height * 4).fill(255)
+    let seed = 721
+    const random = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296
+    for (let i = 0; i < data.length; i += 4) {
+      const x = i / 4 % width, y = Math.floor(i / (4 * width))
+      const grain = 6 * cos(PI * x / 2) * cos(PI * y / 2)
+      data.fill(228 + 20 * random() + grain, i, i + 3)
+    }
+    for (let k = 0; k < 140; k++) {
+      const x = random() * width, y = random() * height, a = random() * 6.28
+      for (let j = 0; j < 11; j++) {
+        const ix = (x + j * cos(a)) & 511, iy = (y + j * sin(a)) & 255
+        const i = (iy * width + ix) * 4
+        if (random() > j / 11) data.fill(132 + 98 * random(), i, i + 3)
+      }
+    }
+    const map = new T.DataTexture(data, width, height)
+    map.generateMipmaps = true
+    map.magFilter = T.LinearFilter
+    map.minFilter = T.LinearMipmapLinearFilter
+    map.needsUpdate = true
+    return new T.MeshPhongMaterial({ vertexColors: true, map, userData: late, specular: 0x282123, shininess: 21 })
+  })
+  mesh(group, 'ball', () => {
+    const rows = round(16, t => -1.57 + 1.40 * t)
+    const red = 0xc73932, stripe = 0xf3dea0
+    const ends = rows.map(a => [radius * sin(a), radius * cos(a)])
+    const half = [[-.012, .0781], [-.0113, .0786], [-.0106, .0782], [-.0103, .0784], [-.0095, .0786]]
+    const lower = [...ends, ...half]
+    const profile = [...lower, [0, .079], ...lower.toReversed().map(([y, r]) => [-y, r])]
+    const shell = solid(profile, (x, y) => Math.abs(y) < .0105 ? stripe : Math.abs(y) < .011 ? 0x93231b : red, 52)
+    const valve = solid([[.0784, .006], [.0794, .0054], [.0797, .0046], [.0794, .0039],
+      [.0792, .0022], [.0793, .0014], [.079, .0009], [.079, 0]],
+    (x, y, z) => Math.hypot(x, z) < .0015 ? 0x342021 : y > .0794 ? 0x782423 : 0xa32d27, 22)
+    return merge([shell.rotateZ(.35), valve.rotateX(.96).rotateY(.66)])
+  }, rubber)
+  return { group, hold: ['ball', radius], lips: new T.Vector3(0, radius, 0), show() {} }
+}
+
+export const toyModels = { myach: ball, samolyotik, tarelka, nevalyashka, yula, puzyri, pistolet }

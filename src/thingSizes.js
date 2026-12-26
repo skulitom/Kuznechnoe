@@ -92,7 +92,7 @@ export default `
 60 201 133 gerkules manka muka
 42 123 209 russkie
 85 229 167 sibirskie vareniki
-158 159 158 myach
+158 158 158 myach
 116 76 105 home-tea
 56 155 155 home-noodles home-pelmeni home-vareniki
 34 199 199 home-oats home-buckwheat home-rice home-semolina home-pancakes home-borsch home-shchi uha home-olivier
@@ -129,14 +129,15 @@ export default `
 108 98 98 dip-salsa dip-ranch rest-dip-salsa rest-dip-ranch
 66 92 25 pepper
 52 199 199 home-peppers
-41 55 60 rest-alenka rest-babaev rest-vdohnov rest-halva rest-gematogen rest-tvorog rest-massa rest-syrok rest-aleksandrov rest-druzhba rest-volna rest-rossiysky rest-gollandsky rest-lasunka rest-vafli rest-sovcup rest-leningrad rest-lakomka rest-kopeek rest-fruktovoe rest-kisel rest-kozinaki rest-shcherbet rest-tort
+51 54 66 rest-alenka rest-babaev rest-vdohnov rest-halva rest-gematogen rest-tvorog rest-massa rest-syrok rest-aleksandrov rest-druzhba rest-volna rest-rossiysky rest-gollandsky rest-lasunka rest-vafli rest-sovcup rest-leningrad rest-lakomka rest-kopeek rest-fruktovoe rest-kisel rest-kozinaki rest-shcherbet rest-tort
 73 297 73 rest-buratino rest-kremsoda rest-sayany rest-pepsi rest-borjomi rest-ess4 rest-ess17 rest-narzan
 121 108 142 rest-treugolnik
 85 226 102 rest-prosto rest-domik rest-petmol rest-piskar
 87 203 138 rest-finkefir rest-ryazhenka rest-snezhok
 78 96 96 rest-smetana rest-chudo rest-rastishka rest-yantar rest-viola rest-ikorka
-42 54 72 rest-semerenko rest-aport
-25 62 69 rest-mandarin rest-lemon
+43 56 70 rest-semerenko rest-aport
+30 63 63 rest-mandarin
+30 62 62 rest-lemon
 101 311 101 rest-dushes rest-baikal rest-tarhun rest-chernoburatino
 89 267 92 rest-juice-mix rest-juice-apple rest-juice-cherry rest-juice-pear rest-juice-orange rest-juice-passion rest-juice-tomato rest-juice-redApple rest-juice-multi rest-juice-good rest-juice-mango rest-juice-garden rest-juice-tropic rest-juice-berry rest-juice-kuban rest-juice-kubanRed rest-juice-mors rest-juice-village rest-juice-favorite
 40 72 115 rest-doshirak rest-kurochka rest-artek

@@ -183,7 +183,10 @@ test('the front of a toy follows the eyes', () => {
 test('every toy has a model, a grip and a size that fits the hand', () => {
   for (const [id, make] of Object.entries(toyModels)) {
     const { group, hold, lips, show } = make(), size = new T.Box3().setFromObject(group).getSize(new T.Vector3())
-    assert.ok(['grip', 'pinch', 'plate', 'wrap'].includes(hold[0]), id)
+    if (id === 'myach') {
+      assert.deepEqual(hold, ['ball', .079])
+      assert.ok(size.toArray().every(d => Math.abs(d - 2 * hold[1]) < .001), id)
+    } else assert.ok(['grip', 'pinch', 'plate', 'wrap'].includes(hold[0]), id)
     assert.ok(Math.max(...size) > .09 && Math.max(...size) < .32, `${id}: ${size.toArray()}`)
     assert.ok(lips.isVector3)
     show(1, true)

@@ -15,6 +15,7 @@ import { food, glasses, plated } from './foodPlan.js'
 import { foil, gloss, merge, milky, oval, paperBack, part, plain, smeared, solid, swatch } from './foodParts.js'
 import { cap, seal, spout, spread, tinLining, tinTop, tubPrint } from './packageDetails.js'
 import { arrange, deliRoll, foldedPack, milkCarton, outside, sweetTin } from './packetModel.js'
+import { scraps } from './foodRemains.js'
 import { glassware } from './glassware.js'
 import { drinkIn, late } from './liquid.js'
 import { isSkewer } from './firePlan.js'
@@ -184,7 +185,6 @@ function cut(geo, { axis, way, share, arcs = 0, smooth = .0008, flesh = 0xffffff
 // The food itself, by id. `size` is taken from the pack when there is one.
 const bare = {
   ...sweets, ...produce,
-  myach: () => ({ skin: merge([oval(0, 0, 0, .079, .079, .079, 0xc8403a, undefined, 1.2), part(new T.CylinderGeometry(.0797, .0797, .02, 48, 1, true).rotateZ(.35), 0xf4e3a2)]), size: [.158, .158, .158] }),
 }
 const crumb = {}
 
@@ -503,28 +503,8 @@ function emptied(id, kind) {
     spent.show(0)
     return { ...spent, show }
   }
-  if (kind === 'core') {
-    const apple = id === 'aport' ? 0xb3352c : 0x86a83c, flesh = 0xeadfae
-    group.add(new T.Mesh(merge([
-      solid([[-.03, 0], [-.029, .011], [-.022, .021], [-.018, .019]], apple, 14), solid([[-.018, .019], [-.008, .0105], [.007, .0095], [.016, .018]], flesh, 14),
-      solid([[.016, .018], [.022, .021], [.028, .012], [.025, 0]], apple, 14), solid([[.024, .0012], [.043, .0018], [.044, 0]], 0x5a3d26, 6),
-      ...[0, 2.2, 4.1].map(a => oval(.0095 * sin(a), -.002, .0095 * cos(a), .0022, .0046, .0014, 0x4a2a17, [0, a, 0], .5)),
-    ]).rotateZ(1.2).translate(-.006, -.031, .002), plain()))
-    return { group, hold, lips, show }
-  }
-  if (kind === 'wrapper' || kind === 'peel') {
-    const geo = new T.IcosahedronGeometry(kind === 'peel' ? .031 : .028, 3), { position: p } = geo.attributes
-    for (let i = 0; i < p.count; i++) {
-      const [x, y, z] = [p.getX(i) * 62, p.getY(i) * 62, p.getZ(i) * 62]
-      const fold = .74 + .26 * abs(sin(1.9 * x + 2.3 * z) * cos(2.6 * y - 1.4 * x)) + .1 * sin(4.1 * y + 3.3 * z)
-      p.setXYZ(i, p.getX(i) * fold * 1.12, p.getY(i) * fold * (kind === 'peel' ? .45 : .8), p.getZ(i) * fold)
-    }
-    // It lies in the hollow of the hand.
-    geo.translate(0, kind === 'peel' ? -.039 : -.031, 0)
-    geo.deleteAttribute('normal')
-    geo.computeVertexNormals()
-    const paint = packFor(id)?.skin
-    group.add(new T.Mesh(paint ? geo : part(geo, (x, y) => id === 'lemon' ? y > 0 ? 0xe9c93a : 0xf4ecc0 : y > 0 ? 0xe8862c : 0xf6dcb0), paint ?? plain()))
+  if (kind === 'core' || kind === 'wrapper' || kind === 'peel') {
+    group.add(scraps(id, kind, kind === 'wrapper' ? packFor(id).skin : null))
     return { group, hold, lips, show }
   }
   const model = foodModel(id)
@@ -536,7 +516,7 @@ function takenHome(id, pack, content) {
   const group = new T.Group(), [w, h, d] = content?.size ?? pack.size, whole = new T.Group()
   group.add(whole)
   if (content) {
-    whole.add(new T.Mesh(content.skin, content.material ?? (id === 'myach' ? gloss() : plain())))
+    whole.add(new T.Mesh(content.skin, content.material ?? plain()))
     if (w > .12) return { group, hold: ['ball', min(w, h, d) / 2], lips: new T.Vector3(0, h / 2, 0), show() {} }
     return { group, hold: ['wrap'], lips: new T.Vector3(0, h / 2, 0), show() {} }
   }
