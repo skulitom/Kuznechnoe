@@ -533,18 +533,11 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // Read from memory. A canvas on the GPU would wait for every queued upload.
   const ctx = surface.getContext('2d', { willReadFrequently: true })
   ctx.drawImage(assets.geology.image, 0, 0)
-  const mask = ctx.getImageData(0, 0, 1401, 1401).data
+  const knolls = knollField(ctx.getImageData(0, 0, 1401, 1401).data, H)
+  surface.width = 0
   const wetland = railReeds(data)
-  // What only the page knows of: the rock on the map, the bog and the reeds. The map's rock is only bare where it says
-  // so with full strength. Plants that know their way about the knolls ask without it.
-  function stony(x, z, rock = true) {
-    const i = 4 * (Math.round((x + 2800) / 4) + 1401 * Math.round((z + 2800) / 4))
-    return (
-      mask[i + 1] > 58 ||
-      (rock && mask[i] > 166 && mask[i] > 166 + (Math.sin(x * 43 + z * 18) * 0.5 + 0.5) * 118) ||
-      bog.opening(x, z) || wetland?.bare(x, z)
-    )
-  }
+  // What only the page knows of, after the terrain work in the worker.
+  const stony = (x, z, rock) => knolls.stony(x, z, rock) || bog.opening(x, z) || wetland?.bare(x, z)
   const open = openGround(data, easternTracks, crags, lakeRock.clearing, streams), exposed = (x, z, rock) => stony(x, z, rock) || open(x, z)
   // The ground itself, and the ground with the trunks and boulders that lie on it.
   let lying
@@ -686,7 +679,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   forestPlants = woodPlants(patches, everyTree, soil, (x, z, r) => openWood(x, z, r, false) && !lying.covers(x, z, .15), (x, z) => {
     const brook = streams.nearest(x, z, 3)
     return !!brook && brook.dist < 11 + 3 * Math.sin(.31 * x + .17 * z)
-  }, knollField(mask, H), (i, j) => [...onStones(i, j), ...lovers.grown(i, j), ...shoreGreen.grown(i, j)])
+  }, knolls, (i, j) => [...onStones(i, j), ...lovers.grown(i, j), ...shoreGreen.grown(i, j)])
   await rest()
   lying = woodFloor(everyTree, soil, openWood, streams.lines, p => {
     for (let s = -p.reach; s <= p.reach; s += .8) if (p.kind === 'log' || !s) {

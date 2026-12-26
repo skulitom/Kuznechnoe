@@ -38,6 +38,23 @@ const around = (plants, x, z, r) => {
   return rows
 }
 
+test('quarries override natural granite without changing adjacent planting or interpolation', () => {
+  const pixels = new Uint8ClampedArray(1401 * 2 * 4)
+  pixels.set([255, 59, 0, 255], 0)
+  pixels.set([255, 58, 0, 255, 255, 59, 0, 255, 168, 0, 0, 255], 7 * 4)
+  const rock = knollField(pixels, H)
+  pixels.fill(0)
+  assert.equal(rock.stony(-2772, -2800), true)
+  assert.equal(rock.stony(-2772, -2800, false), false)
+  assert.equal(rock.stony(-2768, -2800, false), true)
+  assert.equal(rock.stony(-2764, -2800), false)
+  assert.equal(rock.open(-2770, -2800), .5)
+  assert.equal(rock.near(-2768, -2800, 0), false)
+  assert.equal(rock.near(-2772, -2800, 0), true)
+  assert.equal(rock.stony(NaN, -2800), false)
+  assert.equal(rock.stony(-2800, -2804), false)
+})
+
 test('each cover takes up the share of the rock that it should', () => {
   const depths = []
   for (let i = 0; i < 40000; i++) depths.push(soilDepth(1700 * Math.sin(i * 1.7), 1700 * Math.cos(i * 2.3)))

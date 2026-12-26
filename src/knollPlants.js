@@ -12,8 +12,23 @@ const across = 1401, cell = 4
 // The bare rock of the map as the ground's shader reads it. `mask` has red for natural granite
 // and green for the quarries at every 4 m, `H` is the height of the ground.
 export function knollField(mask, H) {
-  const at = (i, j) => { const k = 4 * (i + across * j); return mask[k + 1] > 58 ? 0 : mask[k] / 255 }
+  // Keep one byte of granite and one quarry bit per sample. Quarries
+  // take precedence wherever the colours overlap.
+  const granite = new Uint8Array(mask.length / 4), quarries = new Uint8Array(Math.ceil(granite.length / 8))
+  for (let k = 0; k < granite.length; k++) {
+    if (mask[4 * k + 1] > 58) quarries[k >> 3] |= 1 << (k & 7)
+    else granite[k] = mask[4 * k]
+  }
+  const at = (i, j) => granite[i + across * j] / 255
   return {
+    // Use the nearest sample for planting. Plants adapted to knolls
+    // can ignore natural granite but must still avoid the quarries.
+    stony(x, z, rock = true) {
+      const k = Math.round((x + 2800) / cell) + across * Math.round((z + 2800) / cell)
+      const red = granite[k]
+      if (red === 0) return !!(quarries[k >> 3] & (1 << (k & 7)))
+      return rock && red > 166 && red > 166 + (sin(x * 43 + z * 18) * .5 + .5) * 118
+    },
     // From 0 to 1.
     open(x, z) {
       const u = (x + 2800) / cell, v = (z + 2800) / cell, i = floor(u), j = floor(v), a = u - i, b = v - j
