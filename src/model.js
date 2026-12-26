@@ -35,7 +35,7 @@ import { churchFloor } from './churchPlan.js'
 import { footRoad, underHill } from './foothillRoad.js'
 import { pineTracks } from './ridgeClearings.js'
 import * as T from 'three'
-import { groundNormals, indexedNormals } from './meshNormals.js'
+import { batchesFor } from './townBatch.js'
 import { Numbers } from './numbers.js'
 import { edgeRuns } from './streetLine.js'
 import { propCells, propMesh } from './spatialBatches.js'
@@ -148,7 +148,7 @@ import { hangLamp, roadsidePosts } from './lampPosts.js'
 import { stairwell } from './stairwell.js'
 import { residences } from './residences.js'
 import { rand } from './landscape.js'
-import { letGo, paintLater } from './latePaint.js'
+import { surface, hasPainters } from './townSurface.js'
 import { frontNumbers, houseFronts, sandNumbers, vergeSand } from './streetPaint.js'
 import { roofSnow } from './roofSnow.js'
 import { dist, mix } from './lineGeometry.js'
@@ -157,111 +157,11 @@ const { sin, cos, PI, hypot, atan2 } = Math
 const V = (x, y, z) => new T.Vector3(x, y, z)
 const pick = (a) => a[Math.floor(rand() * a.length)]
 export { dist, mix }
-let shop
-// Lend the workers of a paint shop to the town. Without them, or once the shop
-// is closed, the page paints everything itself.
-export const paintWith = help => { shop = help }
-export function surface(width, height, draw, { away, ...options } = {}) {
-  const map = new T.Texture()
-  function paint() {
-    const cv = document.createElement('canvas')
-    cv.width = width
-    cv.height = height
-    // Paint in memory. A canvas on the GPU puts the painting off until the
-    // texture is needed, and then the page waits for all of it.
-    const strokes = draw(cv.getContext('2d', { willReadFrequently: true, ...options }), width, height)
-    map.image = cv
-    map.needsUpdate = true
-    if (strokes?.next) paintLater(map, strokes)
-    // The graphics card has it from then on, and the page can paint it again. On a phone the
-    // sheets of all the rooms would take 350 MB.
-    if (away) map.onUpdate = () => letGo(map, paint)
-  }
-  if (!away || !shop?.order(map, away, paint)) paint()
-  map.anisotropy = 8
-  map.wrapS = map.wrapT = T.RepeatWrapping
-  map.colorSpace = T.SRGBColorSpace
-  return map
-}
-
-// Thousands of faces share a few colours, and reading one takes three powers.
-const tones = new Map()
-function tone(colour) {
-  if (typeof colour === 'object') return colour
-  let found = tones.get(colour)
-  if (!found) tones.set(colour, found = new T.Color(colour))
-  return found
-}
-const square = [0, 1, 2, 0, 2, 3]
-
-class Batch {
-  static ground
-  constructor(Kind) {
-    this.Kind = Kind
-    this.clear()
-  }
-  clear() {
-    this.draped = [] // the runs of vertices that follow the ground
-    this.vertices = new Numbers(this.Kind)
-    this.uv = new Numbers(this.Kind)
-    this.colours = new Numbers(this.Kind)
-    this.index = new Numbers(Uint32Array)
-  }
-  face(pts, colour, uv, indices = square) {
-    this.roof?.face(pts, indices)
-    const { vertices, colours, index } = this, start = vertices.length / 3
-    const { r, g, b } = tone(colour)
-    let k = vertices.room(3 * pts.length), c = colours.room(3 * pts.length)
-    const places = vertices.array, tints = colours.array
-    for (const p of pts) {
-      if (p.isVector3) {
-        places[k++] = p.x
-        places[k++] = p.y
-        places[k++] = p.z
-      } else {
-        places[k++] = p[0]
-        places[k++] = p[1]
-        places[k++] = p[2]
-      }
-      tints[c++] = r
-      tints[c++] = g
-      tints[c++] = b
-    }
-    if (uv) {
-      k = this.uv.room(uv.length)
-      const { array } = this.uv
-      for (let i = 0; i < uv.length; i++) array[k++] = uv[i]
-    }
-    k = index.room(indices.length)
-    const { array } = index
-    for (let i = 0; i < indices.length; i++) array[k++] = start + indices[i]
-  }
-  finish(scene, map = null, options = {}, cast = false, sharedMaterial = null) {
-    const geo = new T.BufferGeometry()
-    for (const [k, v, s] of [
-      ['position', this.vertices, 3],
-      ['color', this.colours, 3],
-      ['uv', this.uv, 2],
-    ]) {
-      if (v.length) geo.setAttribute(k, new (this.Kind ? T.Float32BufferAttribute : T.BufferAttribute)(v.used, s))
-    }
-    const Index = this.vertices.length > 3 * 65535 ? T.Uint32BufferAttribute : T.Uint16BufferAttribute
-    geo.setIndex(new Index(this.index.used, 1))
-    indexedNormals(geo)
-    for (const part of this.draped) groundNormals(geo, part)
-    this.clear()
-    const material = sharedMaterial ?? new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, ...options })
-    const mesh = new T.Mesh(geo, material)
-    mesh.castShadow = cast
-    mesh.receiveShadow = true
-    scene.add(mesh)
-    return mesh
-  }
-}
+export { paintWith, surface } from './townSurface.js'
 
 // `breathe` gives the page a turn between two parts of the town.
 export async function town(scene, data, H, season, assets, roadLookup, works, plants, overcast, shoreHeight = H, breathe = () => {}, groves = () => oldGroves(H)) {
-  Batch.ground = H
+  const Batch = batchesFor(H)
   const boxes = [],
     lamps = [],
     rods = [],
@@ -2071,7 +1971,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   await breathe()
   finishBrickwork(redWalls, scene, surface, assets)
   const concrete = assets.concrete_wall_004
-  const updateStairs = stairwell(scene, surface, !!shop)
+  const updateStairs = stairwell(scene, surface, hasPainters())
   const updateOffice = stationBuilding({ roof, frame, scene, H, assets, rod, cable, apron: new Batch(), season, plants, petals, surface })
   await breathe()
   const plaza = apron.finish(scene, concrete, flat)

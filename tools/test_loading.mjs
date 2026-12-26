@@ -13,7 +13,7 @@ import { pendingPaint } from '../src/latePaint.js'
 import { newYear } from '../src/newYear.js'
 import { boardNumbers, frontNumbers, houseFronts, iceNumbers, iceTexture, rinkBoards, sandNumbers, vergeSand } from '../src/streetPaint.js'
 import { picturePlan, pictures } from '../src/pictures.js'
-import { surface } from '../src/model.js'
+import { surface } from '../src/townSurface.js'
 import { paints, photographs, sizes, texturePath, townTextures } from '../src/sceneAssets.js'
 import { trails, yard } from '../src/milkaPlan.js'
 
