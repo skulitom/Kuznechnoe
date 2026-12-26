@@ -21,7 +21,9 @@ import { dollAt, topAt } from './toyPlan.js'
 const berry = { berries: [berryGeometry, berrySize], blueberries: [blueberryGeometry, blueSize], raspberries: [raspberryGeometry, raspSize], lingonberries: [lingonberryGeometry, lingonSize] }
 export function model({ k, n = 1, r, t, dial }, cold) {
   if (isFood(k)) {
-    const { group, show, rod } = foodModel(k)
+    const { group, show, rod, cord } = foodModel(k)
+    // A sled, for instance, is drawn whole here but held by a separate cord.
+    group.userData.sameGrip = !cord
     rod?.winter(cold)
     group.userData.setSlots?.(dial)
     // A bottle has its cap put back on before it is thrown.
@@ -90,7 +92,8 @@ export function thingModel(item, cold = false) {
   box.getCenter(lying.position).negate()
   const whole = new T.Group()
   whole.add(lying)
-  whole.userData = { loose: true, half: size.y / 2, long: size.z / 2, aside: size.x / 2, cold, burn: item.k === 'sparklers' ? body.userData.burn : null }
+  const sameGrip = body.userData.sameGrip || ['lens', 'snowball', 'clocks', 'rockets', 'sparklers'].includes(item.k)
+  whole.userData = { loose: true, sameGrip, half: size.y / 2, long: size.z / 2, aside: size.x / 2, cold, burn: item.k === 'sparklers' ? body.userData.burn : null }
   return whole
 }
 
@@ -109,7 +112,19 @@ export function thingView(scene, reduced) {
     scene.add(ring)
     return ring
   }
-  return (items, eye, time, cold = false) => {
+  // Snapshot the last visible pose before the mesh goes back on the pile.
+  // The inner group puts the held model on its side and centres it. A loose
+  // handful or a separate handle only has the centre of the drop to aim for.
+  function pickupOrigin(item) {
+    const mesh = objects.get(item)
+    if (!mesh?.visible) return
+    const grip = item.k && mesh.userData.sameGrip ? mesh.children[0] : mesh
+    const { x, y, z } = grip.getWorldPosition(new T.Vector3())
+    if (item.k && !mesh.userData.sameGrip) return { x, y, z }
+    const q = grip.getWorldQuaternion(new T.Quaternion())
+    return { x, y, z, rotation: { x: q.x, y: q.y, z: q.z, w: q.w } }
+  }
+  function draw(items, eye, time, cold = false) {
     for (const mark of marks) mark.visible = false
     let used = 0
     const here = new Set(items?.values())
@@ -215,4 +230,5 @@ export function thingView(scene, reduced) {
       burn?.(Math.max(0, item.r - age), reduced)
     }
   }
+  return Object.assign(draw, { pickupOrigin })
 }

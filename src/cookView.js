@@ -1,17 +1,16 @@
 import * as T from 'three'
 import { cookTime, recipes } from './cookPlan.js'
-import { feast, jug, stove } from './cooking.js'
+import { feast, hob, jug, serving, stove } from './cooking.js'
 import { cooking, saladBowl } from './dishModel.js'
 import { food } from './foodPlan.js'
 import { foodModel } from './foodModel.js'
 import { gloss, merge, part, plain, solid } from './foodParts.js'
 import { kitchenSpace, steamer } from './kitchenSpace.js'
-import { tableTop } from './teaPlan.js'
+import { tableTop, worktop as top } from './teaPlan.js'
 
 const [x, d] = stove, [kettleX, kettleD] = jug
 // The front right ring for your own pot, and the back ones for friends.
-const rings = [[x + .13, d - .115], [x + .13, d + .105], [x - .13, d + .115]], worktop = [[.6, -3.93], [.6, -4.05], [.52, -4.13]]
-const hob = .932, top = .91, frying = [x - .13, d - .1]
+const rings = [serving.pot, [x + .13, d + .105], [x - .13, d + .115]], worktop = [serving.kettle, [.6, -4.05], [.52, -4.13]]
 
 const enamel = () => {
   const ear = side => part(new T.TorusGeometry(.017, .0042, 8, 16, Math.PI).rotateZ(-Math.PI / 2 * side).rotateX(Math.PI / 2).translate(side * .0755, .069, 0), 0x2b3f6e)
@@ -43,7 +42,7 @@ export function cookView(scene, reduced) {
       fill = done => show(way === 'drink' ? portions * T.MathUtils.smoothstep(done, .7, 1) : portions)
       mouth = [0, .09, 0]
     } else {
-      const mine = on === 'pan' && !slot, [u, v] = mine ? frying : rings[slot]
+      const mine = on === 'pan' && !slot, [u, v] = mine ? serving.pan : rings[slot]
       group.position.set(u, hob, -v)
       const { food, height } = cooking(dish)
       inside.add(new T.Mesh(food, plain()))

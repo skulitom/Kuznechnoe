@@ -118,12 +118,12 @@ test('the first turn finds a target immediately, a long sweep bounds searches an
 })
 
 test('a shelf correction between full searches follows the exact pack, and pressing never buys its neighbour', () => {
-  const s = walker(), shop = stall(new T.Group()), taken = []
+  const s = walker(), shop = stall(new T.Group()), taken = [], held = []
   for (const x of [-.045, .045]) shop.offer('alenka', x, 1.67, 1.5, [.08, .2, .1], { take: () => taken.push(x) })
   const [left, right] = shop.goods
   let searches = 0, rays = 0
   const meals = foodPlay({
-    s, player: { surface: () => 0 }, inside: () => true, bag: { foods: () => [], buyFood() {} }, hold() {},
+    s, player: { surface: () => 0 }, inside: () => true, bag: { foods: () => [], buyFood() {} }, hold: (...args) => held.push(args),
     aim(...args) { rays++; return aimedWare(...args) },
   })
   function shelf() {
@@ -147,9 +147,13 @@ test('a shelf correction between full searches follows the exact pack, and press
   assert.equal(prompt.action(), undefined, 'the finger is faster than the next frame')
   assert.equal(prompt.update(25).what, left)
   const before = rays
-  assert.equal(meals.buy(prompt.action().stock), 'alenka')
+  const { stock, at } = prompt.action()
+  assert.equal(meals.buy(stock, at), 'alenka')
   assert.equal(rays - before, 1, 'one fresh ray on the press')
   assert.deepEqual(taken, [left.x])
+  assert.deepEqual(held[0], ['alenka', 'reach', warePosition({ ware: left, shop })])
+  meals.next('mishka')
+  assert.deepEqual(held[1], ['mishka'], 'nothing from the bag inherits the shelf position')
   assert.ok(!right.gone)
   assert.equal(prompt.update(26), undefined)
 })

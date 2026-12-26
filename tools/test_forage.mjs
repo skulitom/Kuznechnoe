@@ -7,7 +7,7 @@ import { blueberryPatches, burdockStands, clearPatches, crops, cropAt, dandelion
 import { blowTime, breathAt, breathFor, dandelionPlay, fluffLeft, inPuff, maxSeeds, puffs, readBlow } from '../src/dandelion.js'
 import { clockModel, forageShapes, part } from '../src/forageModel.js'
 import { findsHand } from '../src/carryHand.js'
-import { bodyParts, eatTime, foragePlay, looseLife, maxWorn, readBur, readStick, readWorn, throwTime, wornLife, writeStick, writeWorn } from '../src/forage.js'
+import { bodyParts, eatTime, foragePlay, foragePosition, looseLife, maxWorn, readBur, readStick, readWorn, throwTime, wornLife, writeStick, writeWorn } from '../src/forage.js'
 import { forageView } from '../src/forageView.js'
 import { forageLevel, forageSound, forageSounds, glassSounds } from '../src/forageSound.js'
 import { readTown } from './townData.mjs'
@@ -28,6 +28,15 @@ const bush = { kind: 'burdock', x: 0, z: -1.6, y: 7, size: 1, seed: .4, yaw: 0, 
 const clock = { kind: 'dandelion', x: 0, z: -1.2, y: 7, size: 1, seed: .4, yaw: 0, crop: 0b111 }
 const low = { kind: 'blueberry', x: 0, z: -1.2, y: 7, size: 1, seed: .4, yaw: 0, crop: 0b111111 }
 const cane = { kind: 'raspberry', x: 0, z: -1.4, y: 7, size: 1, seed: .4, yaw: 0, crop: 0b1111 }
+
+test('the hand reaches the height of the fruit and follows the size of the plant', () => {
+  for (const [plant, above] of [[berry, .11], [cane, .91], [{ ...cane, size: 1.5 }, 1.365], [{ ...berry, kind: 'apple' }, 0]]) {
+    const at = foragePosition(plant)
+    assert.deepEqual([at.x, at.z], [plant.x, plant.z])
+    assert.ok(Math.abs(at.y - plant.y - above) < 1e-6)
+  }
+})
+
 function gatherer({ season = 1, plants = [berry, bush], wall = () => false, lake = none, chance = .9, ...more } = {}) {
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: .9, crouch: 0, jump: 0, bob: 0, season }
   const player = { surface: () => 7, snowBlocked: wall, waterAt: lake, velocity: () => ({ x: 0, z: 0 }), climbing: false }

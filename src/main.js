@@ -9,7 +9,7 @@ import { fits, lostPlay } from './lostPlan.js'
 import { palPlay } from './pals.js'
 import { helpUp } from './helpUp.js'
 import { belayPlay } from './belay.js'
-import { movables } from './solid.js'
+import { movables, sizeOf } from './solid.js'
 import { heavyPlay } from './heavy.js'
 import { angelPlay } from './angels.js'
 import { grandmaPlay } from './grandmaPlay.js'
@@ -188,9 +188,9 @@ import { tapeSpots } from './tapeSpots.js'
 import { sprayPaint } from './spray.js'
 import { sketchMap } from './sketch.js'
 import { pointPlay } from './pointing.js'
-import { canRest, cans, isCan, nozzles } from './sprayPlan.js'
-import { fireworks, nearbyThing } from './fireworks.js'
-import { tossPlay } from './toss.js'
+import { canRest, cans, canTall, isCan, nozzles } from './sprayPlan.js'
+import { fireworks, grip as rocketGrip, nearbyThing } from './fireworks.js'
+import { thick, tossPlay } from './toss.js'
 import { openings } from './bins.js'
 import { withstands } from './glassPlan.js'
 import { newOpenings } from './litterPlan.js'
@@ -199,7 +199,7 @@ import { along, askFor } from './tossPlan.js'
 import { drawnGround } from './surfaces.js'
 import { drawnRooms } from './rooms.js'
 import { crackerPlay } from './crackers.js'
-import { foragePlay } from './forage.js'
+import { foragePlay, foragePosition } from './forage.js'
 import { creatures, likesOf } from './animalPlan.js'
 import { foodPlay } from './foodPlay.js'
 import { toyPlay } from './toyPlay.js'
@@ -248,7 +248,8 @@ import { shopAt, shopDoors, standingOpen } from './openShops.js'
 import { helmets, houseAction, phoneAt, powerHouse, useHouse } from './powerHousePlan.js'
 import { inGrocer, grocerDoor, openAllDay } from './grocerPlan.js'
 import { inTicketOffice, ticketAction, useTicketDoor } from './ticketPlan.js'
-import { inSunShop, sunAction, useSunDoor, sunStatus, sunPacks, rocketStand } from './sunPlan.js'
+import { inSunShop, sunAction, useSunDoor, sunStatus, sunPacks, sunFloor, crackerStand, popperStand, rocketStand } from './sunPlan.js'
+import { shopPoint } from './shopPlan.js'
 import { createWorld } from './world.js'
 import { journey } from './journey.js'
 import { routePlayer } from './routePlayer.js'
@@ -1447,11 +1448,11 @@ const walkEye = () => player.surface(s.x, s.z) + eyeHeight(s)
 function pickupTarget() {
   return friends && (tosses?.aimed() ?? nearbyThing(friends.drops, s, player) ?? tosses?.top())
 }
-function putInHand(item, pickup) {
+function putInHand(item, pickup, origin) {
   if (s.binoculars) lowerLens()
   friends.stopWave()
   campfire?.release()
-  snow.takeInHand(item, pickup)
+  snow.takeInHand(item, pickup, origin)
   meals?.held()
   tosses?.changed()
   nibbling = false
@@ -1459,9 +1460,9 @@ function putInHand(item, pickup) {
   dirty = true
 }
 // Take something out, or put it away, and show what else there is.
-function take(item, gained) {
+function take(item, gained, origin) {
   const before = s.food ?? heldItem(s)
-  putInHand(item, gained ? 'reach' : 'pocket')
+  putInHand(item, gained ? 'reach' : 'pocket', origin)
   const after = s.food ?? heldItem(s)
   if (!gained && before !== after) ambience.forage(after ? 'drawItem' : 'stowItem', s)
   belt.show(item ? 2400 : 1500, gained)
@@ -1500,8 +1501,8 @@ function toggleItem(id) {
   if (id === 'snowball' ? !s.hasSnowball : isCracker(id) ? !bag.crackers(id) : !bag[id === 'lens' ? 'lenses' : id]) return belt.show()
   take(id === 'rockets' ? 'rocket' : id === 'sparklers' ? 'sparkler' : id)
 }
-function holdCan(id, pickup) {
-  putInHand(id, pickup)
+function holdCan(id, pickup, origin) {
+  putInHand(id, pickup, origin)
   belt.show(2400)
   // Not for one that only goes by under the wheel.
   setTimeout(() => s.can === id && ambience.rattle(), 1000 * canRest)
@@ -1542,8 +1543,8 @@ function consume(id) {
   primaryAction()
   letGo()
 }
-function shop(stock) {
-  const result = meals.buy(stock)
+function shop(stock, origin) {
+  const result = meals.buy(stock, origin)
   if (!result) return
   dirty = true
   if (result === 'full') return refuse()
@@ -1569,13 +1570,13 @@ function tend() {
   if (result.no) return refuse()
   belt.show(result.gained ? 2400 : 1500, result.gained && { [result.gained]: 1 })
 }
-function gather() {
-  const plant = wild.target(), result = wild.pick(plant)
+function gather(plant, origin) {
+  const result = wild.pick(plant)
   if (!result) return
   dirty = true
   if (result === 'full') return refuse()
-  if ((s.finds ?? s.food) !== result) putInHand(result, 'reach')
-  else snow.gatherMore()
+  if ((s.finds ?? s.food) !== result) putInHand(result, 'reach', origin)
+  else snow.gatherMore(origin)
   belt.show()
 }
 function useWater(what) {
@@ -1601,36 +1602,49 @@ function takeOffBurs() {
   take('burs', { burs: count })
 }
 function takePack(kind) {
+  // Centres of the five trays on the upstairs counter, as in sunStock.
+  const stand = kind === 'poppers' ? popperStand : isCracker(kind) ? crackerStand : rocketStand
+  const side = kind === 'poppers' ? 0 : kind === 'petards' || kind === 'rockets' ? -.224 : .224
+  const [x, z] = shopPoint(stand.x + side, -stand.d)
+  const origin = { x, y: sunFloor(x, z, true) + (stand === rocketStand ? 1.26 : 1.32), z }
   if (kind === 'poppers') {
     let got = 0
     while (got < popperPack && meals.stow(popperId)) got++
-    return got ? take(popperId, { [popperId]: got }) : refuse()
+    return got ? take(popperId, { [popperId]: got }, origin) : refuse()
   }
   if (!fits(s, bag, ...(isCracker(kind) ? [kind] : ['rockets', 'sparklers']))) return refuse()
   if (isCracker(kind)) {
     const { pack } = crackerKinds[kind]
     bag.takeCrackers(kind, pack)
-    return take(kind, { [kind]: pack })
+    return take(kind, { [kind]: pack }, origin)
   }
   const { pack } = rocketStand
   bag.takeRockets(pack)
   bag.takeSparklers(pack)
-  take(kind === 'rockets' ? 'rocket' : 'sparkler', { rockets: pack, sparklers: pack })
+  take(kind === 'rockets' ? 'rocket' : 'sparkler', { rockets: pack, sparklers: pack }, origin)
 }
 // Takes back one that stands ready to be lit.
-function pickUpRocket({ rare }) {
-  const id = rareIds[rare - 1]
+function pickUpRocket(planted) {
+  const id = rareIds[planted.rare - 1]
   if (id) bag.buyFood(id)
   else bag.takeRockets(1)
-  take(id ?? 'rocket', { [id ?? 'rockets']: 1 })
+  take(id ?? 'rocket', { [id ?? 'rockets']: 1 }, ground(planted, rocketGrip))
+}
+// The host can confirm a catch after the object has already flown on. A rejected
+// placement has no physical pickup, and may not even have a position.
+function dropOrigin(thing) {
+  if (thing.asked != null && thing.asked < thing.time) return ground(along(thing, thing.asked, {}), thick)
+  const half = thing.k ? sizeOf(thing.k).high / 2 : rocketGrip
+  return ground(thing, thing.w ? .65 * half : half + (thing.lift ?? 0))
 }
 // Something thrown or put down is in the bag now, whoever it came from.
 function pickedUp(thing, returned = false) {
   const { item, gained, burning } = tosses.collect(thing, returned)
   // Handed over or caught while there is something else in the hand.
   if (heldItem(s) && !burning && (thing.to !== undefined || thing.asked !== undefined)) return belt.show(2400, gained)
-  if (isCan(item)) holdCan(item, 'reach')
-  else take(item, gained)
+  const origin = returned || !item || thing.x == null ? undefined : world?.pickupOrigin?.(thing) ?? dropOrigin(thing)
+  if (isCan(item)) holdCan(item, 'reach', origin)
+  else take(item, gained, origin)
   if (burning) s.sparkTime = burning
 }
 function pickUp(id) {
@@ -1893,7 +1907,7 @@ const providers = [
   },
   () => {
     const what = !s.seat && wild?.target()
-    return what && located('plant', what, ground(what, what.kind === 'apple' ? 0 : what.kind === 'part' ? .04 : .2))
+    return what && located('plant', what, foragePosition(what))
   },
   () => {
     const what = campfire?.target()
@@ -1999,7 +2013,7 @@ function reachOut(left = useTime, door) {
 }
 function interact(expected) {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
-  const { kind, what, id, stock } = prompt.action(expected) ?? {}
+  const { kind, what, id, stock, at } = prompt.action(expected) ?? {}
   dirty = true
   if (!kind) return
   if (what === 'busy') return
@@ -2034,9 +2048,10 @@ function interact(expected) {
     if (what === 'pickup') return pickUp(id)
     if (what === 'can') {
       if (!fits(s, bag, id)) return refuse()
+      const origin = ground(world.spray.place(id), canTall / 2)
       spray.take(id)
       bag.cans.add(id)
-      return holdCan(id, 'reach')
+      return holdCan(id, 'reach', origin)
     }
     if (sunPacks.includes(what)) return takePack(what)
     if (what === 'tv') {
@@ -2078,7 +2093,7 @@ function interact(expected) {
     if (!world.ship.activate(s, walkEye)) return
     ambience.rockSignal()
     bag.discover('granite')
-  } else if (kind === 'find') takeFind(what)
+  } else if (kind === 'find') takeFind(what, at)
   else if (kind === 'tin') showNotebook(what)
   else if (kind === 'strip') paperwork.pull(what)
   else if (kind === 'pal' && what.act === 'give' && what.k === deckId) tapes(music.give(what.friend.slot))
@@ -2101,10 +2116,10 @@ function interact(expected) {
   else if (kind === 'rope') useRope(what)
   else if (kind === 'heavy') heavy.use(what)
   else if (kind === 'bin') tosses.tidy()
-  else if (kind === 'plant') gather()
+  else if (kind === 'plant') gather(what, at)
   else if (kind === 'leaf') layLeaf()
   else if (kind === 'hearth') tend()
-  else if (kind === 'ware') shop(stock)
+  else if (kind === 'ware') shop(stock, at)
   else if (kind === 'dish') cook()
   else if (kind === 'tea') serveTea()
   else if (kind === 'tape') tapes(music.use(what))
@@ -2191,7 +2206,7 @@ function writeNotebook(by) {
   }
   ;(reading ? lines : sign ?? shut).focus({ preventScroll: true })
 }
-function takeFind({ id, day }) {
+function takeFind({ id, day }, origin) {
   if (id !== 'backpack' && !fits(s, bag, id)) return refuse()
   ambience.forage('toss', s)
   if (id === 'backpack') {
@@ -2212,7 +2227,7 @@ function takeFind({ id, day }) {
     mapper.found()
     ambience.forage('clunk', s, .5)
   }
-  take(id, { [id]: 1 })
+  take(id, { [id]: 1 }, origin)
 }
 function syncDoor() {
   const quick = el('bagButton')
@@ -3808,8 +3823,8 @@ async function start() {
     guest, send: news => friends?.tellFire(news), ask: deed => friends.askFire(deed) })
   kitchen = cookPlay({ s, bag, fits: room, offBy, hold: putInHand, sound: ambience.forage })
   tea = teaPlay({ s, bag, fits: room, offBy, sound: ambience.forage,
-    hold(id) {
-      putInHand(id, 'reach')
+    hold(id, pickup, origin) {
+      putInHand(id, pickup, origin)
       belt.show(2400, { [id]: 1 })
     },
     friends: company, slot: mySlot, guest,

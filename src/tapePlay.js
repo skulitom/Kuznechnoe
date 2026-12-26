@@ -95,14 +95,16 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     const ran = playing(deck), old = deck.fit
     if (!apply(deck, act, by, what)) return false
     if (ran && !playing(deck) && act !== 'stop') heard('stop')
+    // Follow moves the deck to its carrier. Keep the handle's last position on the table.
+    const origin = act === 'take' ? part(0, .26) : undefined
     follow()
     send(writeDeck(deck, act))
-    if (by === slot()) done(act, what, old)
+    if (by === slot()) done(act, what, old, origin)
     heard(act)
     return true
   }
   // What a deed of mine changes in the hand and in the bag, once it has happened.
-  function done(act, what, old) {
+  function done(act, what, old, origin) {
     if (act === 'swap' || act === 'quick') {
       const id = tapeIds[what], old = tapeIds[deck.old]
       if (bag?.portions(id)) bag.eatFood(id)
@@ -112,7 +114,7 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
       changed('swap')
     } else if (act === 'take') {
       lend()
-      hold(deckId)
+      hold(deckId, 'reach', origin)
       changed('take')
       const { then } = next ?? {}
       if (then === 'choose') open()
@@ -169,7 +171,8 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     if (found.act === 'tape') {
       if (taken(found.tape)) return
       bag.buyFood(tapeIds[found.tape])
-      hold(tapeIds[found.tape])
+      const { x, y, z } = caseSpots[found.tape]
+      hold(tapeIds[found.tape], 'reach', { x, y, z })
       sound('shuffle', caseSpots[found.tape], 1)
       return 'tape'
     }
@@ -334,13 +337,14 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     const news = readDeck(text)
     if (!news) return false
     const was = deck.by, before = deck.tape, old = deck.fit, ran = playing(deck), had = was !== null && was === slot(), { act } = news
+    const origin = act === 'take' && was === null ? part(0, .26) : undefined
     Object.assign(deck, news.deck, { old: news.deck.swap > 0 ? act ? before : deck.old : null })
     waiting = 0
     follow()
     if (ran && !playing(deck) && act && act !== 'stop') heard('stop')
     const [wish, more] = asked ?? []
     asked = undefined
-    if (act && act === wish && (act === 'give' || act === 'put' || act === 'left' || mine() || act === 'play' || act === 'stop')) done(act, more, old)
+    if (act && act === wish && (act === 'give' || act === 'put' || act === 'left' || mine() || act === 'play' || act === 'stop')) done(act, more, old, origin)
     else {
       if (act === 'give' && mine()) {
         lend()

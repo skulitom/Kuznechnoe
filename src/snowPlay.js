@@ -99,15 +99,21 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     return true
   }
   let time = 0, picked = -1, thrown = -1, refused = -1, revision = 0
-  let pickup = 'pocket'
-  function liftFrom(source) {
+  let pickup = 'pocket', pickupOrigin
+  function liftFrom(source, at) {
     picked = time
     pickup = source
+    // The world model can be recycled immediately after a successful pickup.
+    pickupOrigin = undefined
+    if (!reduced && at && source !== 'pocket' && [at.x, at.y, at.z].every(Number.isFinite)) {
+      pickupOrigin = { x: at.x, y: at.y, z: at.z }
+      if (at.rotation) pickupOrigin.rotation = { ...at.rotation }
+    }
   }
   // Pickups always replace the current grip, even when picking up a second
   // item of the same kind. Only the explicit use actions consume stock.
-  function takeInHand(item, source = 'pocket') {
-    const emptied = isRest(item) && food(item).of === s.food && staysInHand(s.food)
+  function takeInHand(item, source = 'pocket', at) {
+    const emptied = source !== 'reach' && isRest(item) && food(item).of === s.food && staysInHand(s.food)
     if (item !== 'sparkler') stowSparkler()
     s.lens = item === 'lens'
     s.rocket = item === 'rocket'
@@ -119,7 +125,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     s.food = isFood(item) ? item : null
     thrown = -1
     // An empty bottle is already in the hand.
-    if (!emptied) liftFrom(source)
+    if (!emptied) liftFrom(source, item && at)
   }
   function press(x, z, yaw, side) {
     x += Math.cos(yaw) * side * 0.112
@@ -139,17 +145,32 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     struck = null
     markRevision++
     if (s.snowball) picked = -1
+    pickupOrigin = undefined
     thrown = -1
     s.hasSnowball = s.snowball = false
     localTrail(null)
     for (const track of trails) track(null)
   }
-  function action() {
+  function action(at) {
     if (s.mode !== 'walk' || s.season !== 3 || s.wave || s.binoculars || s.lens || s.rocket || s.sparkler || s.can || s.cracker || s.finds || s.food ||
         s.swimming || player.climbing) return
     if (s.snowball) return 'throw'
-    // Roofs are white too.
-    if (player.onRoof ? s.pitch > .5 : !s.jump && !indoors(s.x, s.z) && snowTarget(s)) return 'scoop'
+    // Only a successful scoop needs a grip position. Reuse the hit from
+    // the availability check, including its interpolated ground height.
+    if (player.onRoof) {
+      if (s.pitch <= .5) return
+      if (at) {
+        const d = (eyeHeight(s) - radius) / Math.tan(s.pitch)
+        at.x = s.x - d * Math.sin(s.yaw)
+        at.z = s.z - d * Math.cos(s.yaw)
+        at.y = player.surface(s.x, s.z) + radius
+      }
+      return 'scoop'
+    }
+    const spot = !s.jump && !indoors(s.x, s.z) && snowTarget(s)
+    if (!spot) return
+    if (at) Object.assign(at, spot, { y: player.snowGround(spot.x, spot.z) + radius })
+    return 'scoop'
   }
   // Intersect the same sightline for snowballs and drawing. Interpolate the
   // final step so shallow curves don't snap between 10 cm sample rings.
@@ -216,10 +237,10 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
   }
   // `fast` is for a throw with the arm drawn back.
   function use(fast) {
-    const choice = action()
+    const at = {}, choice = action(at)
     if (choice === 'scoop') {
       s.hasSnowball = true
-      takeInHand('snowball', 'scoop')
+      takeInHand('snowball', 'scoop', at)
       sound('scoop')
     } else if (choice === 'throw') {
       aimed = aim(fast)
@@ -352,7 +373,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
   const play = {
     // Snowmen, which get in the way of a snowball.
     men: null,
-    prints, paws, balls, bursts, puff, step, action, use, clear, ground: player.snowGround, kick,
+    prints, paws, balls, bursts, puff, step, action: () => action(), use, clear, ground: player.snowGround, kick,
     replacePrints(rows) {
       prints.splice(0, prints.length, ...rows)
       localTrail(null)
@@ -369,8 +390,9 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     get lift() { return time - picked },
     get stride() { return player.stride },
     get pickup() { return pickup },
+    get pickupOrigin() { return time - picked < pickupTime ? pickupOrigin : undefined },
     // Picking into an occupied palm leaves its contents and any ongoing action alone.
-    gatherMore() { if (time - picked >= pickupTime) liftFrom('more') },
+    gatherMore(at) { if (time - picked >= pickupTime) liftFrom('more', at) },
     get release() { return time - thrown },
     // The hand shakes when something cannot be done here.
     refuse() { refused = time },

@@ -34,7 +34,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     return true
   }
   // A press has already resolved the shelf and all competing actions.
-  function buy(found = target()) {
+  function buy(found = target(), origin) {
     if (!found || found.ware.gone) return
     const { id, price } = found.ware
     if (!stow(id)) return 'full'
@@ -42,7 +42,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     bought++
     spent += price
     sound('coins', s)
-    hold(id, 'reach')
+    hold(id, 'reach', origin)
     return id
   }
   // Call after something else has been taken in hand.

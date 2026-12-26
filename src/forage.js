@@ -64,6 +64,12 @@ const heart = p => p.kind === 'apple' ? { low: p.y, high: p.y, wide: .1 } : p.ki
       : p.kind === 'lingonberry' ? { low: p.y + .04, high: p.y + .17 * p.size, wide: .25 } : p.kind === 'blueberry' ? { low: p.y + .1, high: p.y + .27 * p.size, wide: .27 }
         : { low: p.y + .06, high: p.y + .16 * p.size, wide: .3 }
 
+// Put the focus ring and the reaching fingers at the same height as the crop.
+export function foragePosition(plant) {
+  const { low, high } = heart(plant)
+  return { x: plant.x, y: (low + high) / 2, z: plant.z }
+}
+
 // `more` finds what lies about in the forest near a place, and `basket` puts
 // a mushroom or a part in with the food if there is room. What is `behind` a trunk is out of reach.
 export function foragePlay({ s, player, rooms, plants, fits = () => true, more = () => [], basket = () => false, behind = () => false, clothes = [], friends = () => [], touch = () => {}, drawn,

@@ -1140,6 +1140,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     whole() { queue.whole = true },
     point,
     project,
+    pickupOrigin: showThings.pickupOrigin,
     groundAt,
     sight,
     renderer,

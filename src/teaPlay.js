@@ -82,7 +82,7 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
       waiting = 0
       if (act === 'take') {
         bag.buyFood(glass)
-        hold(glass)
+        hold(glass, 'reach', cups[place])
       }
     } else if (act === 'pour' && guests()[place]?.me) treated(by)
   }

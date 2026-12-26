@@ -1,18 +1,22 @@
 import { cookTime, dishOf, recipes, takes } from './cookPlan.js'
 import { food, foodCount, left, roomFor } from './foodPlan.js'
-import { flatDepth, flatStep, furniture } from './flatPlan.js'
-import { flatRoom, halfWidth, rise, stairBay, stairPoint } from './stairPlan.js'
-import { tableTop } from './teaPlan.js'
+import { flatStep, furniture } from './flatPlan.js'
+import { flatRoom } from './stairPlan.js'
+import { spot, tableTop, worktop } from './teaPlan.js'
 
 // The cooker and the electric kettle in the kitchen of the flat, by its own
 // measurements and on the ground plan of the town.
 const [l, front, r, back] = furniture.oven
 export const stove = [(l + r) / 2, (front + back) / 2 - .003], jug = [.4, -3.95]
-const place = ([x, d]) => { const [a, b] = stairPoint(halfWidth + x, -flatDepth - d); return { x: a, z: b } }
+// The player's two front rings and the place beside the kettle, shared with cookView.
+export const hob = .932, serving = {
+  pot: [stove[0] + .13, stove[1] - .115], pan: [stove[0] - .13, stove[1] - .1], kettle: [.6, -3.93],
+}
+const portions = { pot: spot(serving.pot, hob + .074), pan: spot(serving.pan, hob + .02), kettle: spot(serving.kettle, worktop + .06) }
 // All winter a big bowl of Olivier salad stands at the near end of the table, as for the New Year.
 export const feast = { dish: 'home-olivier', season: 3, at: [2.52, -4.262] }
-const bowl = { ...place(feast.at), y: stairBay.sill + flatStep * rise + tableTop + .06 }
-const spots = { pot: place(stove), pan: place(stove), kettle: place(jug) }
+const bowl = spot(feast.at, tableTop + .06)
+const spots = { pot: spot(stove, hob), pan: spot(stove, hob), kettle: spot(jug, worktop) }
 // The cooker and the shared kettle use overlapping two-second recordings.
 // Don't start a fresh one in the last fraction of a beat, or on catching up.
 export function heatingBeat(before, age, end) {
@@ -65,7 +69,7 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
         sound('dish', spots[recipes.get(dish).on])
         s.pot = null
       }
-      hold(dish, 'reach')
+      hold(dish, 'reach', shared ? bowl : portions[recipes.get(dish).on])
       return { taken: dish }
     }
     bag.eatFood(from, takes(from, left(from, bag.portions(from))))
