@@ -178,8 +178,7 @@ import { barred } from './barred.js'
 import { drawnTops } from './drawnTops.js'
 import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
-import { asset, binary } from './assets.js'
-import { picturePlan, pictures } from './pictures.js'
+import { landFiles, worldPictures } from './worldAssets.js'
 import { roomLamps } from './roomLamps.js'
 import { changePrograms, drawLater, drawn, largeFacades, lightsOf, nearestFirst, prepareFacades, roomAtStart, roomsAhead, sized, surfacesOf } from './warmUp.js'
 import { firstView, programQueue, visiblePrograms } from './programQueue.js'
@@ -187,7 +186,6 @@ import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
 import { pointView } from './pointView.js'
 import { splashView } from './splashView.js'
-import { maskPath, paints, photographs, sizes, landscapeTextures, townTextures, texturePath } from './sceneAssets.js'
 import * as T from 'three'
 import { waveView } from './wave.js'
 import { climbView } from './climbView.js'
@@ -249,18 +247,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   scene.matrixAutoUpdate = false
   const drawNear = skipStill(scene)
   skipHidden(camera)
-  const geography = Promise.all([townData, binary('height'), binary('far')].map(progress.fetching))
-  // The land can take shape before these three are here.
-  // Without the greenness of July every meadow has the same closed turf, and nobody has to wait for that.
-  const [statue, woodland, july] = [binary('stonemason'), binary('trees'), binary('greens').catch(() => null)].map(progress.fetching)
-  for (const file of [statue, woodland, july]) file.catch(() => {})
-  // Start downloads in dependency order. The page's painters need the pixels
-  // of three pictures. Everything else only needs handles until the first
-  // frame, so keep loading it while the town is being built.
-  // A phone has memory for one large picture at a time.
-  const { limit, decoded } = picturePlan(software, coarse, navigator.deviceMemory)
-  const images = pictures(limit, progress.fetching)
-  const sources = images.batch(), townImages = images.batch(), landscape = images.batch()
+  const { geography, statue, woodland, july } = landFiles(townData, progress.fetching)
+  const images = worldPictures({ software, coarse, memory: navigator.deviceMemory, fetching: progress.fetching })
+  const { assets, grass, coast, cover } = images
+  foodPhotos(assets)
   // The offline editions are a single file, without a second one for the workers.
   // On a desktop drawing in software, keep one painter alongside the
   // terrain work. It finishes before the walk needs those cores.
@@ -271,44 +261,6 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const nextSheet = paintAhead && painting.open ? stagePaint(renderer, painting) : null
   const digger = alone ? null : groundWorker()
   paintWith(painting)
-  const assets = {}
-  // The ground is in every view, but a phone only takes those photographs of
-  // houses that it comes across.
-  function texture(name, { load }) {
-    const tex = load(asset(texturePath(name)), decoded(name))
-    tex.wrapS = tex.wrapT = T.RepeatWrapping
-    tex.anisotropy = 4
-    assets[name] = tex
-  }
-  for (const name of townTextures) if (paints.includes(name)) texture(name, sources)
-  // The planting works with the pixels of this one, so it comes before the rest.
-  assets.geology = landscape.load(asset(maskPath('geology')))
-  for (const name of ['town', 'station', 'school', 'train'])
-    assets[name] = (paints.includes(name) ? sources : townImages).load(asset(texturePath(name)), decoded(name))
-  for (const name of townTextures) if (!assets[name]) texture(name, townImages)
-  for (const name of landscapeTextures) if (!assets[name]) texture(name, landscape)
-  // Known from the start, so that they can be sent before the walls are built.
-  for (const name of photographs) {
-    assets[name].colorSpace = T.SRGBColorSpace
-    assets[name].anisotropy = 8
-    assets[name].userData.size = sizes[name]
-  }
-  const grass = landscape.load(asset(texturePath('ground')))
-  const coast = landscape.load(asset(maskPath('shore')))
-  const cover = landscape.load(asset(maskPath('cover')))
-  assets.haul = landscape.load(asset(maskPath('haul')))
-  // These maps are grey. One number for each point takes a quarter of the room on the graphics card.
-  for (const map of [coast, cover, assets.haul]) map.format = T.RedFormat
-  // Photographs for the shelves of the market. Only a visit that begins there waits for them, so
-  // they come after all other pictures.
-  const goods = images.batch(Promise.allSettled([sources, townImages, landscape].map(group => group.ready())))
-  for (const name of ['lemonade', 'korochki']) {
-    const photo = assets[name] = goods.load(asset('textures/' + name + '.jpg'), !small)
-    // They may be sent before the market is furnished, so this cannot wait for it.
-    photo.colorSpace = T.SRGBColorSpace
-    photo.anisotropy = 8
-  }
-  foodPhotos(assets)
   const [data, elevation, beyond] = await geography
   await progress.stage('terrain')
   const raw = new Int16Array(elevation)
@@ -393,7 +345,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     if (!small) for (const sheet of painting?.collect() ?? []) renderer.initTexture(sheet)
     nextSheet?.()
     if (walls?.next().done) walls = null
-    images.uploadSome(renderer, [], 1)
+    images.uploadOne(renderer)
     return breathe()
   }
   await rest()
@@ -425,9 +377,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     gl.flush()
     queue = programQueue(renderer, camera, lightsOf(scene))
   }
-  // Without the workers the page paints from all of these photographs itself.
-  await sources.ready()
-  if (alone) await townImages.ready()
+  await images.forTown(alone || !painting?.open)
   assets.stonemason = statue
   await progress.stage('town')
   await painting?.ready()
@@ -527,9 +477,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     return (x, z) => list.some(p => covers(p, x, z))
   }
   const trackBerries = plantQuarryWood({ H, plants, marsh: ofKind(3), scrub: ofKind(2), blocked: (x, z, gap) => roads.blocked(x, z, null, gap) })
-  // Others may still be on their way.
-  if (alone) await landscape.ready()
-  else await assets.geology.userData.file
+  await images.forForest(alone)
   await progress.stage('forest')
   settle(await ground.late(() => lateShapes(H, streams.shoreHeight)))
   lay(await ground.now())
@@ -1357,10 +1305,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   }
   shelter(await ground.groves(), ...stand, landKind.cover, fromAbove)
   await progress.stage('lights')
-  await townImages.ready()
-  await landscape.ready()
   await images.upload(renderer)
-  const stocked = goods.ready().then(() => images.upload(renderer))
+  const stocked = images.stock(renderer)
   stocked.catch(() => {})
   // The page has things of its own to do while the last programs compile and the last sheets
   // dry. It waits for them right before the first picture. `s` is where the visit begins.

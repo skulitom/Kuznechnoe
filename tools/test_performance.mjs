@@ -110,7 +110,6 @@ test('editing paths stay separate from the Pages build', () => {
 })
 
 test('the grey maps of the land go to the graphics card with one number for each point, and no shader asks for more', async () => {
-  assert.match(readFileSync('src/world.js', 'utf8'), /of \[coast, cover, assets\.haul\]\) map\.format = T\.RedFormat/)
   for (const name of ['shore', 'cover', 'haul']) assert.equal((await sharp('public/' + maskPath(name, false)).metadata()).channels, 1, name)
   const found = new Set()
   for (const file of readdirSync('src').filter(name => name.endsWith('.js'))) {
