@@ -22,12 +22,13 @@ const questions = 300, interiorQuestions = 72
 
 // Six numbers for each stretch, and at the end the room of all of them.
 export function roomsAlong(list, { array, itemSize }, step = groundStep) {
-  const whole = 6 * Math.ceil(list.length / step), boxes = new Float32Array(whole + 6)
+  const length = list ? list.length : array.length / itemSize
+  const whole = 6 * Math.ceil(length / step), boxes = new Float32Array(whole + 6)
   boxes.set([Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], whole)
   for (let at = 0, i = 0; at < whole; at += 6) {
     let west = Infinity, low = Infinity, north = Infinity, east = -Infinity, high = -Infinity, south = -Infinity
-    for (const end = Math.min(list.length, i + step); i < end; i++) {
-      const k = list[i] * itemSize, x = array[k], y = array[k + 1], z = array[k + 2]
+    for (const end = Math.min(length, i + step); i < end; i++) {
+      const k = (list ? list[i] : i) * itemSize, x = array[k], y = array[k + 1], z = array[k + 2]
       if (x < west) west = x
       if (x > east) east = x
       if (y < low) low = y
@@ -55,6 +56,14 @@ export function measure(geometry, step = ordinary) {
   const boxes = roomsAlong(geometry.index.array, geometry.attributes.position, step), whole = boxes.length - 6
   remember(geometry, boxes, step)
   return new T.Box3(new T.Vector3().fromArray(boxes, whole), new T.Vector3().fromArray(boxes, whole + 3))
+}
+
+// Street cables are transparent. Keep the line pairs in their original
+// order, sharing one vertex buffer and the same place in the draw order.
+// Measure these before a phone can release the positions after upload.
+export function measureCables(geometry) {
+  const step = 2 * 512, { position } = geometry.attributes
+  if (position.count >= 2 * step) remember(geometry, roomsAlong(null, position, step), step)
 }
 
 function fits({ isMesh, isInstancedMesh, isSkinnedMesh, geometry, material }) {
@@ -161,7 +170,7 @@ export function drawStretches(renderer, scene, land) {
   function seen(room, i, mesh, inside = false) {
     const { boxes } = room, margin = cuts && moves(boxes, 6 * i)
     for (let k = 0; k < cuts; k++) if (inmost(boxes, 6 * i, cutting[k]) + margin < 0) return false
-    return !revision || !covered(room, i, mesh, inside)
+    return !revision || mesh.isLineSegments || !covered(room, i, mesh, inside)
   }
   // One new shape for each picture, because it takes a while.
   function roomOf(geometry, ground) {
@@ -176,14 +185,20 @@ export function drawStretches(renderer, scene, land) {
     }
   }
 
-  function follow(mesh) {
+  function follow(mesh, cables) {
     const { geometry, onBeforeRender: before, onAfterRender: after } = mesh, { drawRange, attributes: { position } } = geometry
     const ground = mesh.material.userData.terrain
     // What was chosen, from which list of faces, and in which round.
-    let list, room, chosen = 0, start = 0, count = Infinity, resume = 0, rest = 0, original
+    let list, room, chosen = 0, start = 0, count = Infinity, original
+    const extra = cables ? new Int32Array(4) : ground ? new Int32Array(2) : null
+    let used = 0
+    function resume(from, to, step) {
+      extra[used++] = from * step
+      extra[used++] = (to - from) * step
+    }
     function choose() {
       open = false
-      if (list !== geometry.index || !room) room = roomOf(geometry, ground)
+      if (list !== geometry.index || !room) room = cables || roomOf(geometry, ground)
       list = geometry.index
       const all = room ? room.behind.length : 0, step = room?.step ?? ordinary
       let first = 0, last = all
@@ -196,21 +211,35 @@ export function drawStretches(renderer, scene, land) {
       // Beyond the end there is nothing to draw.
       start = first < last || !room ? first * step : Infinity
       count = last - first < all ? (last - first) * step : Infinity
-      // A tile can cross the view several times, particularly where it also
-      // holds the banks of a stream. Skip the largest hidden stretch inside
-      // the two ends, at the cost of at most one more draw with the same setup.
-      // On the coarse list too few triangles would be saved to pay for that draw.
-      rest = 0
-      if (ground && list.count >= least && renderer.renderBufferDirect && (cuts || revision) && last - first >= least / step + 2) {
-        let gap = 0, longest = least / step - 1
-        for (let i = first + 1; i < last - 1; i++) {
-          if (seen(room, i, mesh, true)) gap = 0
-          else if (++gap > longest) {
-            longest = gap
-            count = (i + 1 - first - gap) * step
-            resume = (i + 1) * step
-            rest = last * step - resume
+      // A tile can cross the view several times. Skip the longest hidden
+      // gap of at least 2,048 triangles. Cables cross the whole town, so
+      // allow two gaps of at least 2,048 segments, still drawn in order.
+      used = 0
+      const minimum = cables ? 4 : least / step
+      if (extra && renderer.renderBufferDirect && (cuts || revision) && last - first >= minimum + 2 &&
+          (cables || list.count >= least)) {
+        let longest = minimum - 1, second = longest, end = 0, other = 0
+        for (let i = first + 1; i < last - 1;) {
+          const from = i
+          while (i < last - 1 && !seen(room, i, mesh, true)) i++
+          const gap = i - from
+          if (gap > longest) {
+            second = longest; other = end
+            longest = gap; end = i
+          } else if (gap > second) {
+            second = gap; other = i
           }
+          i++
+        }
+        if (cables && other) {
+          // Draw up to the earlier gap, between the gaps and after both.
+          const earlier = Math.min(end, other), later = Math.max(end, other)
+          count = (earlier - first - (earlier === end ? longest : second)) * step
+          resume(earlier, later - (later === end ? longest : second), step)
+          resume(later, last, step)
+        } else if (end) {
+          count = (end - longest - first) * step
+          resume(end, last, step)
         }
       }
       // What was not found out is asked about again for the next picture.
@@ -220,8 +249,8 @@ export function drawStretches(renderer, scene, land) {
       before.call(this, its, scene, eye, shape, material, group)
       if (camera !== eye || frame !== renderer.info.render.frame) begin(eye)
       original = null
-      if (apart || position.version || geometry.index.version || !unmoved(this)) return
-      if (drawRange.start || (drawRange.count !== Infinity && drawRange.count !== geometry.index.count)) return
+      if (apart || position.version || (cables ? geometry.index : geometry.index.version) || !unmoved(this)) return
+      if (drawRange.start || (drawRange.count !== Infinity && drawRange.count !== (geometry.index ?? position).count)) return
       if (chosen !== round || list !== geometry.index) choose()
       original = drawRange.count
       drawRange.start = start
@@ -231,9 +260,9 @@ export function drawStretches(renderer, scene, land) {
     mesh.onAfterRender = function (its, scene, eye, shape, material, group) {
       if (original !== null) {
         try {
-          if (rest) {
-            drawRange.start = resume
-            drawRange.count = rest
+          for (let i = 0; i < used; i += 2) {
+            drawRange.start = extra[i]
+            drawRange.count = extra[i + 1]
             its.renderBufferDirect(eye, scene, shape, material, this, group)
           }
         } finally {
@@ -244,5 +273,10 @@ export function drawStretches(renderer, scene, land) {
       after.call(this, its, scene, eye, shape, material, group)
     }
   }
-  scene.traverse(mesh => { if (mesh.geometry && fits(mesh)) follow(mesh) })
+  scene.traverse(mesh => {
+    if (mesh.isLineSegments && !mesh.geometry.index) {
+      const cables = rooms.get(mesh.geometry)?.get(null)
+      if (cables) follow(mesh, cables)
+    } else if (mesh.geometry && fits(mesh)) follow(mesh)
+  })
 }

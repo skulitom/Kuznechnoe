@@ -2,6 +2,7 @@ import * as T from 'three'
 import { Numbers } from './numbers.js'
 import { propCells, propMesh } from './spatialBatches.js'
 import { hangLamp } from './lampPosts.js'
+import { measureCables } from './stretches.js'
 
 const { sin, cos } = Math
 const V = (x, y, z) => new T.Vector3(x, y, z)
@@ -106,6 +107,7 @@ export function streetProps(scene, H, posts) {
     const geometry = new T.BufferGeometry()
     geometry.setAttribute('position', new T.BufferAttribute(cables.used, 3))
     geometry.setAttribute('color', new T.BufferAttribute(cableColors.used, 3))
+    measureCables(geometry)
     scene.add(new T.LineSegments(geometry, new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.58 })))
   }
 

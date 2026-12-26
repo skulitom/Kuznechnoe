@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { streetProps } from '../src/streetProps.js'
+import { drawStretches } from '../src/stretches.js'
 
 test('a pole built in sections has a single obstacle all the way up to its tip', () => {
   const posts = []
@@ -50,4 +51,51 @@ test('separate fittings stay out of the permanent batches while cables span the 
   assert.ok(street.material.userData.streetObjects && street.castShadow && street.receiveShadow)
   assert.deepEqual([...wires.geometry.attributes.position.array], [2, 3, 1, 7, 3, 1])
   assert.deepEqual([...wires.geometry.attributes.color.array], [1, 0, 0, 1, 0, 0])
+})
+
+for (const n of [5, 6]) test(`turns keep cable pairs in order across gaps of 4, ${n} and ${11 - n} blocks`, () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .1, 100)
+  const { cable, finish } = streetProps(scene, () => 0, [])
+  // At the end a long cable crosses the view with both ends outside it.
+  const step = 512
+  for (const [runs, z] of [[1, 20], [1, -20], [4, 20], [1, -20], [n, 20], [1, -20], [11 - n, 20]])
+    for (let i = 0; i < step * runs; i++) cable([0, 0, z], [1, 0, z])
+  cable([-60, 0, -20], [60, 0, -20])
+  finish()
+  const wires = scene.children.at(-1), { geometry, material } = wires
+  const { position, color } = geometry.attributes, ranges = []
+  let mirror = false
+  const renderer = {
+    info: { render: { frame: 0 } }, getRenderTarget: () => mirror,
+    renderBufferDirect() {
+      const { start, count } = geometry.drawRange
+      assert.equal(start % 2, 0)
+      ranges.push([start / 2, Math.min(count, position.count - start) / 2])
+    },
+  }
+  drawStretches(renderer, scene, { revision: 1, hidden: () => assert.fail('no hill queries for wires') })
+  function draw(yaw) {
+    camera.rotation.y = yaw
+    camera.updateMatrixWorld()
+    renderer.info.render.frame++
+    const args = [renderer, scene, camera, geometry, material, null]
+    wires.onBeforeRender(...args)
+    renderer.renderBufferDirect()
+    wires.onAfterRender(...args)
+    assert.deepEqual(geometry.drawRange, { start: 0, count: Infinity })
+    return ranges.splice(0)
+  }
+  const front = [[step, 6 * step], [(7 + n) * step, step], [19 * step, 1]]
+  assert.deepEqual(draw(0), front)
+  assert.deepEqual(draw(.01), front)
+  assert.deepEqual(draw(Math.PI), [[0, 19 * step]])
+  assert.deepEqual(draw(0), front)
+  mirror = true
+  const all = [[0, position.count / 2]]
+  assert.deepEqual(draw(0), all)
+  assert.equal(geometry.index, null)
+  assert.equal(position.version + color.version, 0)
+  mirror = false
+  position.needsUpdate = true
+  assert.deepEqual(draw(0), all)
 })
