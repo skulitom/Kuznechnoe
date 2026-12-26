@@ -1,3 +1,4 @@
+import { windowAspect } from './windowShadows.js'
 import * as T from 'three'
 import { eaves, endPlan, joint, levels, openings, paintStrips, plinthTop, reveal, scale, stairWidth, storeys, wallPlan } from './tiledPlan.js'
 import {
@@ -7,7 +8,7 @@ import {
 
 // 4 Novostroyek, the white tiled block with a brown band up every staircase.
 // The openings are real holes in one surface. Behind each is either a painted
-// window, set back in the wall, or a room that can be walked into. The ends of
+// window, set back in the wall, or a room that can be walked into. The walls of
 // 7 and 8 Gagarina are tiled the same way and use the same artwork.
 const { abs, min, max, floor, sin } = Math
 const half = joint / 2
@@ -15,7 +16,7 @@ const steel = 0x575a59, metal = 0xd9dad5, pale = 0xe9e8e1
 
 export function tiledBlock({ scene, surface, Batch }) {
   const mosaic = new Batch(), brown = new Batch(), plinth = new Batch(), panes = new Batch(), marks = new Batch()
-  const rooms = []
+  const rooms = [], aspects = []
 
   // Cut the holes out of a panel, whatever their order from top to bottom.
   function around(l, r, lo, hi, holes, put) {
@@ -58,6 +59,8 @@ export function tiledBlock({ scene, surface, Batch }) {
     function glass(cells, i, l, r, lo, hi, d, stairs = false) {
       panes.face(quad(l, r, lo, hi, d), 0xffffff, crop(cells[i], [paneSheet, paneSheet]))
       const p = local((l + r) / 2, (lo + hi) / 2, d), noise = sin(p.x * 12.89 + p.y * 3.3 + p.z * 7.41) * 44752
+      const aspect = stairs || cells === paneCells.loggia ? 0 : windowAspect(r - l, hi - lo)
+      aspects.push(aspect, aspect, aspect, aspect)
       const light = stairs ? 0.999 : noise - floor(noise)
       for (const [s, t] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) rooms.push(s * 0.42, t * 0.42, light)
     }
@@ -67,6 +70,28 @@ export function tiledBlock({ scene, surface, Batch }) {
       mark(stains[pick(u, n, stains.length)], left - 0.09, right + 0.09, sill - 0.75, sill - 0.03, 0.005)
     }
     return { quad, lay, pick, mark, upright, cheeks, glass, drips }
+  }
+
+  // Long walls of 7 and 8 Gagarina use the same small tiles, reveals and
+  // windows as the ends.
+  function panels(data) {
+    const { lay, pick, cheeks, glass, drips, mark, upright } = tools(data)
+    const tile = (l, r, lo, hi, colour) => lay(mosaic, [mosaicSize, mosaicSize], colour, l, r, lo, hi)
+    function window(hole) {
+      const { left, right, sill, head, u, n } = hole
+      cheeks(hole, reveal, pale)
+      const cells = right - left > 1.8 ? paneCells.triple : paneCells.sash
+      glass(cells, pick(u, n + .94, cells.length), left, right, sill, head, -reveal)
+      data.box(u, sill - .021, .005, right - left + .13, .042, .26, metal)
+      drips(hole)
+    }
+    function seal(l, r, y) {
+      mark(sealantCells[pick(l, y, 2)], l, r, y - .14, y + .14, .005)
+    }
+    function seam(u, lo, hi) {
+      upright(sealantCells[pick(u, lo, 2)], u - .12, u + .12, lo, hi, .006)
+    }
+    return { tile, window, seal, seam }
   }
 
   // One end of 7 or 8 Gagarina, up to the roof. The joints have been smeared
@@ -294,7 +319,8 @@ export function tiledBlock({ scene, surface, Batch }) {
     const windows = panes.finish(scene, sheet, { emissive: 0xffffff, emissiveMap: sheet, emissiveIntensity: 0.2 })
     windows.name = 'Novostroyek windows'
     windows.geometry.setAttribute('room', new T.Float32BufferAttribute(rooms, 3))
-    windows.material.userData.homeWindows = 'photo'
+    windows.geometry.setAttribute('roomAspect', new T.Float32BufferAttribute(aspects, 1))
+    windows.material.userData.homeWindows = 'house'
     windows.material.onBeforeCompile = shader => {
       // More sky in the glass at a shallow angle, none on the frames.
       shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
@@ -314,5 +340,5 @@ export function tiledBlock({ scene, surface, Batch }) {
     paint.renderOrder = 1
     fill(paint.material)
   }
-  return { wall, end, finish }
+  return { wall, end, panels, finish }
 }

@@ -2,7 +2,7 @@ import { pioneerHomes, pionerEaves } from './pioneerHomes.js'
 import { house23, house23Front } from './house23.js'
 import { bathhouse } from './bathhouse.js'
 import { wingId, upperOutline } from './novostroyekPlan.js'
-import { tiledEnd } from './tiledPlan.js'
+import { gagarinaPanel } from './tiledPlan.js'
 import { brickWing } from './novostroyekWing.js'
 import { schoolRow, schoolRoof } from './schoolHomes.js'
 import { schoolVents, schoolWing } from './stadium.js'
@@ -22,6 +22,8 @@ import { shopFronts } from './shopFronts.js'
 import { pierced } from './shopKit.js'
 import { localFrontages } from './shops.js'
 import { doorParts } from './doorParts.js'
+import { windowAspect } from './windowShadows.js'
+import { balconyDetails } from './balconyDetails.js'
 import { railHip as stationHips } from './eastLayout.js'
 import { eastHomes, easternHeights } from './eastHomes.js'
 import { courts } from './courts.js'
@@ -81,7 +83,7 @@ export function residences({
   const materials = masonry(surface, assets)
   const atlas = fittings(surface, assets, data.buildings, data.architecture)
   const steps = landings()
-  const enclosedBalconies = []
+  const enclosedBalconies = [], apartments = []
   const pioneer = pioneerHomes({ scene, assets, rod, solid, steps, Batch })
   const east = eastHomes(scene, assets, rod, steps, surface, Batch)
   const court = courts(scene, assets, rod, steps)
@@ -276,7 +278,7 @@ export function residences({
         schoolWall(side, { bottom, ground: at, box, rod, local, face, image, bricks, solid, shadow, steps, angle, base, porchLight })
         continue
       }
-      // Number 4 on Novostroyek brings its own walls, and so do the ends of
+      // Number 4 on Novostroyek brings its own walls, and so do both blocks at
       // 7 and 8 Gagarina. See tiledBlock.js.
       if (id !== wingId) {
         const plinth = id === house23 ? 0x894733 : 0x85817a, foot = floor + 0.025
@@ -288,7 +290,7 @@ export function residences({
             finish.face(face(left, right, lo, hi), tint, [s, y, t, y, t, top, s, top])
           })
         } else if (oldFinish.has(id)) oldPlaster(oldFinish.get(id), { L, low: foot, high: eaves, local, concrete, solid })
-        else if (!tiledEnd(id, L)) finish.face(face(0, L, foot, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
+        else if (!gagarinaPanel(id)) finish.face(face(0, L, foot, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
       }
       const over = pitched ? 0.48 : 0.14
       box(L / 2, eaves - 0.035, over * 0.38, L + over * 2, 0.19, over * 1.32, roof)
@@ -446,7 +448,8 @@ export function residences({
           let sill = y + (stair ? -0.28 : 0.84)
           let width = stair ? 1.19 : wide ? 2.13 : 1.58
           let height = stair ? 1.25 : 1.59
-          if (!i && shops.some(([l, r]) => u >= l - 0.4 && u <= r + 0.4)) {
+          const shopWindow = !i && shops.some(([l, r]) => u >= l - 0.4 && u <= r + 0.4)
+          if (shopWindow) {
             width = 2.18
             sill = 0.88
             height = 1.93
@@ -470,6 +473,8 @@ export function residences({
           const pane = stair ? 3 : (wide || onBalcony ? 8 : 0) + variant
           const trim =
             historical && pane % 3 === 0 ? 0x779d97 : historical && pane % 3 === 1 ? 0x957d69 : 0xfffdf5
+          if (!stair && !vent && !shopWindow)
+            apartments.push([glazing.vertices.length / 3, windowAspect(width, height)])
           image(pane, u, sill, width, height, 0.065, stair ? 0xbdb6ac : trim)
           if (!vent) windowFrame(u, sill, width, height, historical ? oldFinish.get(id)?.frames ?? 0xc0af99 : 0xaaa89e)
           if (onBalcony) {
@@ -542,6 +547,7 @@ export function residences({
               for (let j = 0; j <= 17; j++)
                 box(u + span * (j / 17 - 0.5), slab + 0.5, depth, 0.029, 0.92, 0.038, 0x3d4444)
               box(u, slab + 0.19, depth, span, 0.046, 0.045, 0x333b3c)
+              balconyDetails({ solid, local, box, u, slab, depth, span })
             }
           }
         }
@@ -775,6 +781,11 @@ export function residences({
   // Front and side panes of an enclosure belong to the same room.
   for (const [first, end] of enclosedBalconies) room.fill(room[first], first, end)
   windows.geometry.setAttribute('room', new T.BufferAttribute(room, 1))
+  // Ordinary windows only. The outer glass of an enclosed balcony
+  // borrows the window light, but never a second copy of its occupant.
+  const aspects = new Float32Array(panes.count)
+  for (const [first, aspect] of apartments) aspects.fill(aspect, first, first + 4)
+  windows.geometry.setAttribute('roomAspect', new T.BufferAttribute(aspects, 1))
   windows.material.userData.homeWindows = 'atlas'
   // Only the upper atlas cells are glazing. A grazing view catches more
   // skylight, fading towards the ground and leaving opaque signs unchanged.

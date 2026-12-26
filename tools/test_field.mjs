@@ -25,13 +25,24 @@ test('the map says what grows where, and the higher kind wins', () => {
   const real = landCover(town.areas), met = new Set()
   for (let x = -2500; x < 2500; x += 40) for (let z = -2500; z < 2500; z += 40) met.add(real(x, z))
   assert.ok(met.has(8) && met.has(1) && met.size > 6)
-  // The same as asking every area about one square after another.
+  // Test each square against the original polygons. Only walk the edges
+  // of a ring if the square's centre lies within its bounds.
+  const areas = town.areas.map(([kind, ring]) => {
+    const xs = ring.map(p => p[0]), zs = ring.map(p => p[1])
+    return { kind, ring, west: Math.min(...xs), east: Math.max(...xs), north: Math.min(...zs), south: Math.max(...zs) }
+  })
   const inside = (ring, x, z) => ring.reduce((within, [a, b], i) => {
     const [c, d] = ring[(i || ring.length) - 1]
     return b > z !== d > z && x < a + (z - b) * (c - a) / (d - b) ? !within : within
   }, false)
-  for (let x = -2798; x < 2800; x += 52) for (let z = -2798; z < 2800; z += 52)
-    assert.equal(real(x, z), town.areas.reduce((most, [kind, ring]) => kind > most && inside(ring, x, z) ? kind : most, 0), x + ' ' + z)
+  for (let x = -2798; x < 2800; x += 52) for (let z = -2798; z < 2800; z += 52) {
+    let most = 0
+    for (const { kind, ring, west, east, north, south } of areas) {
+      if (kind <= most || x < west || x > east || z < north || z > south) continue
+      if (inside(ring, x, z)) most = kind
+    }
+    assert.equal(real(x, z), most, x + ' ' + z)
+  }
 })
 
 test('it knows how far the next house is', () => {
@@ -151,6 +162,17 @@ test('the grass near the walker is drawn, and gives way round a mushroom', () =>
   for (let i = 0; i < 80; i++) field.draw(camera, [])
   const [i, j] = plotOf(40, 40), plot = field.plots.get(plotKey(i, j))
   assert.ok(plot && plotGap(i, j, 40, 40) === 0)
+  // Grass and flowers stop looking for walkers at the first empty place.
+  const { walkers } = plot.near.material.uniforms
+  assert.equal(scene.children.find(o => o.name === 'dandelion').material.uniforms.walkers, walkers)
+  const people = walkers.value.map((_, i) => ({ x: 40 + i, z: 42 - i }))
+  field.draw(camera, people)
+  assert.deepEqual(walkers.value.map(v => v.toArray()), people.map(p => [p.x, p.z, 1]))
+  field.draw(camera, [people[0], null, people[2]])
+  assert.deepEqual(walkers.value[1].toArray(), [42, 40, 1])
+  assert.equal(walkers.value[2].z, 0)
+  field.draw(camera, [])
+  assert.equal(walkers.value[0].z, 0)
   const near = () => rows(plan.plot(i, j).tufts).filter(([x, , z]) => hypot(x - 40, z - 40) < .5).map(r => r[3])
   const before = Math.max(...near())
   field.part(40, 40, .5)

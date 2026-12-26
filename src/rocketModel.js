@@ -1,60 +1,101 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { rocketPrint } from './rocketPrint.js'
 
-// Origin at the grip. Share the striped paper, brass collars and pointed
-// red cap across first-person hands, other walkers and dropped items.
-const papers = [
-  { end: 0x232572, stripes: [0xff3036, 0xffeec3], cap: 0xff3036, under: 0xb41425 },
-  // The rare ones, by number.
-  { end: 0x1f4a37, stripes: [0x2c6a4c, 0xf0c257], cap: 0xe2ab33, under: 0x9c7018 },
-  { end: 0x22301f, stripes: [0x35502c, 0xc3ea6b], cap: 0x9fd13f, under: 0x5c7f22 },
-  { end: 0x7a1c4d, stripes: [0xd23b78, 0xffd6e3], cap: 0xffc45c, under: 0xb4822c },
-  { end: 0x4b4096, stripes: [0xff7fae, 0xfff1d2, 0x9a92ff, 0xffce5a], cap: 0x7f74e6, under: 0x4b4096 },
-  { end: 0x5b8fc4, stripes: [0xf6fbff, 0xa9d4f4], cap: 0xf6fbff, under: 0x8fb4d2 },
-]
-const shapes = []
-let material
-export function rocketModel(rare = 0) {
-  if (!shapes[rare]) {
-    const { end, stripes, cap, under } = papers[rare]
-    const positions = [], colours = [], faces = []
-    const colour = new T.Color()
-    function band(bottom, top, r, wide, paint) {
-      const first = positions.length / 3
-      colour.set(paint)
-      for (let j = 0; j <= 20; j++) {
-        for (let i = 0; i < 2; i++) {
-          const a = j * Math.PI / 10
-          const radius = i ? wide : r
-          const y = i ? top : bottom
-          const slant = y > .174 && y < .325 ? .014 * Math.cos(a) : 0
-          positions.push(Math.cos(a) * radius, y + slant, Math.sin(a) * radius)
-          colours.push(colour.r, colour.g, colour.b)
-        }
-        const k = first + 2 * j
-        if (j) faces.push(k - 2, k - 1, k, k, k - 1, k + 1)
-      }
-    }
-    const gold = 0xffbc38
-    band(-.21, .116, .009, .009, 0xe6ac67)
-    band(.116, .117, .01, .047, 0x361734)
-    band(.117, .134, .047, .047, gold)
-    band(.134, .173, .046, .046, end)
-    // Slanting strips around the barrel, red and ivory on an ordinary one.
-    for (let i = 0; i < 9; i++) {
-      const y = .173 + .017 * i
-      band(y, y + .017, .046, .046, stripes[i % stripes.length])
-    }
-    band(.326, .362, .046, .046, end)
-    band(.362, .375, .048, .048, gold)
-    band(.375, .376, .047, .066, under)
-    band(.376, .387, .066, .066, gold)
-    band(.387, .517, .066, .001, cap)
-    const geometry = shapes[rare] = new T.BufferGeometry()
-    geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-    geometry.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
-    geometry.setIndex(faces)
-    geometry.computeVertexNormals()
-    material ??= new T.MeshLambertMaterial({ userData: { late: true }, vertexColors: true })
+// Reserve a strip beside the wrapper for materials on the unprinted parts.
+const wood = [392, 0, 40, 512], card = [440, 0, 72, 256], tape = [440, 264, 72, 56]
+const end = [440, 328, 72, 48], hole = [440, 384, 72, 48], cord = [440, 440, 72, 72]
+function paper(rare) {
+  const material = new T.MeshLambertMaterial({ userData: { late: true, unpainted: true } })
+  if (typeof document === 'undefined') return material
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 512
+  const g = canvas.getContext('2d')
+  rocketPrint(g, rare)
+  for (const [area, colour] of [[wood, '#cfa572'], [card, '#ad794d'], [tape, '#413630'],
+    [end, '#805b42'], [hole, '#201d1b'], [cord, '#286148']]) {
+    g.fillStyle = colour
+    g.fillRect(...area)
   }
-  return new T.Mesh(shapes[rare], material)
+  // Along the grain on the pine stick, across the overlap on the brown paper.
+  for (let i = 0; i < 72; i++) {
+    g.fillStyle = i % 3 ? '#5c372430' : '#f4d59a55'
+    g.fillRect(392 + i * 17 % 40, i * 79 % 512, 1 + i % 2, 58 + i * 13 % 123)
+    g.fillRect(440 + i * 19 % 72, i * 11 % 256, 12 + i % 19, 1)
+    g.fillRect(440 + i, 440 + i % 4 * 18, 1, 9)
+  }
+  for (const y of [264, 291, 315]) {
+    g.fillStyle = '#b9a57a66'
+    g.fillRect(440, y, 72, 3)
+  }
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 4
+  material.map = map
+  return material
+}
+
+function wrap(shape, [x, y, w, h]) {
+  const uv = shape.attributes.uv
+  for (let i = 0; i < uv.count; i++)
+    uv.setXY(i, (x + 2 + (w - 4) * uv.getX(i)) / 512, 1 - (y + 2 + (h - 4) * (1 - uv.getY(i))) / 512)
+  return shape
+}
+
+// The wick is first in the index buffer, free end first. A planted rocket
+// can burn it away a ring at a time without touching the next one's fuse.
+const wick = new T.CubicBezierCurve3(
+  new T.Vector3(54, 74, 17), new T.Vector3(56, 107, 12),
+  new T.Vector3(18, 91, 3), new T.Vector3(20, 134, 0))
+const rings = 24, sides = 6
+// Millimetres, with the origin on the stick where the glove closes around it.
+function shape() {
+  const parts = [
+    wrap(new T.TubeGeometry(wick, rings, 2.1, sides), cord),
+    wrap(new T.BoxGeometry(12, 444, 12).translate(0, 12, 0), wood),
+  ]
+  const tube = (lo, hi, r, top, print) => {
+    const g = new T.CylinderGeometry(top, r, hi - lo, 24, 1, true, -Math.PI - .36)
+    parts.push(wrap(g.translate(20, (hi + lo) / 2, 0), print))
+  }
+  // Recessed plug, exposed kraft and the two turns of binding tape.
+  tube(130, 234, 14, 14, card)
+  parts.push(wrap(new T.RingGeometry(9, 14, 24).rotateX(Math.PI / 2).translate(20, 130, 0), end))
+  parts.push(wrap(new T.CircleGeometry(10, 24).rotateX(Math.PI / 2).translate(20, 131, 0), hole))
+  for (const y of [150, 207]) {
+    const band = new T.CylinderGeometry(14.7, 14.7, 13, 20).translate(20, y, 0)
+    const p = band.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i)
+      if (x < 20) p.setX(i, Math.max(-7, 20 + 2.12 * (x - 20)))
+    }
+    band.computeVertexNormals()
+    parts.push(wrap(band, tape))
+  }
+  // Folded bottom, printed wrapper, then a much shallower rolled paper hood.
+  tube(231, 232, 14, 31, end)
+  tube(232, 235, 31, 32, card)
+  tube(235, 453, 32, 32, [0, 0, 384, 416])
+  tube(450, 451, 32, 37, end)
+  tube(451, 517, 37, 0, [0, 424, 384, 80])
+  return mergeGeometries(parts).scale(.001, .001, .001)
+}
+
+let shared
+const materials = []
+export function rocketModel(rare = 0) {
+  return new T.Mesh(shared ??= shape(), materials[rare] ??= paper(rare))
+}
+
+export function plantedModel(rare) {
+  const model = rocketModel(rare)
+  const geometry = new T.BufferGeometry().setIndex(shared.index)
+  for (const key in shared.attributes) geometry.setAttribute(key, shared.attributes[key])
+  model.geometry = geometry
+  function burn(progress, spot) {
+    const first = Math.floor(progress * rings) * sides * 6
+    geometry.setDrawRange(first, geometry.index.count - first)
+    if (spot) wick.getPointAt(progress, spot).multiplyScalar(.001)
+  }
+  return { model, burn }
 }

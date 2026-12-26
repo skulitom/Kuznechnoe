@@ -1,0 +1,43 @@
+// Both ends of a quick tap can arrive between two frames. Keep the tap until
+// the next step. A held key has its usual full weight until it comes up.
+export class WalkKeys extends Set {
+  fresh = new Map()
+
+  press(key, time) {
+    if (!this.has(key)) this.fresh.set(key, { time })
+    this.add(key)
+  }
+
+  release(key, time) {
+    if (!super.delete(key)) return false
+    const tap = this.fresh.get(key)
+    // Two events can even have the same timestamp. Allow one 60 Hz step for
+    // such a tap, without stretching it over a whole slow frame.
+    if (tap) tap.duration = Math.max(1 / 60, (time - tap.time) / 1000)
+    return true
+  }
+
+  // Sitting down cancels a step. Leaving the walk or losing focus cancels all of them.
+  delete(key) {
+    this.fresh.delete(key)
+    return super.delete(key)
+  }
+  clear() {
+    this.fresh.clear()
+    super.clear()
+  }
+
+  sample(dt) {
+    const amount = key => {
+      if (this.has(key)) return 1
+      if (!this.fresh.size || !dt) return 0
+      const tap = this.fresh.get(key)
+      return tap ? Math.min(1, tap.duration / dt) : 0
+    }
+    const x = amount('d') - amount('a') + amount('arrowright') - amount('arrowleft')
+    const z = amount('s') - amount('w') + amount('arrowdown') - amount('arrowup')
+    const turn = amount('j') - amount('l')
+    if (dt && this.fresh.size) this.fresh.clear()
+    return { x, z, turn }
+  }
+}

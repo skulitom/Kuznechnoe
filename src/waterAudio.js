@@ -1,6 +1,7 @@
 import { dice, draw, finish, puff } from './synth.js'
 import { bubbles } from './stepAudio.js'
 import { under } from './dive.js'
+import { inWater } from './splash.js'
 
 const rate = 32000
 export const waterTakes = 4
@@ -15,7 +16,10 @@ export function waterWatch() {
     const wet = swimming || wading, before = last
     const down = wet && under({ crouch: state.crouch, depth: state.immersion }) > 0.5
     last = { x, z, swimming, wading, wet, down, jump, frozen: state.season === 3 }
-    if (!before || last.frozen || before.frozen) return []
+    if (!before || last.frozen || before.frozen) {
+      travelled = 0
+      return []
+    }
     const moved = Math.hypot(x - before.x, z - before.z)
     if (moved > 3) {
       travelled = 0
@@ -28,19 +32,49 @@ export function waterWatch() {
       events.push({ kind: 'splash', level: swimming ? 1 : 0.62 })
       travelled = 0
     } else if (down !== before.down && wet && before.wet) events.push({ kind: down ? 'dip' : 'drain', level: 0.8 })
-    else if (swimming && before.wading) events.push({ kind: 'stroke', level: 0.8 })
-    else if (before.wet && !wet) {
+    else if (swimming && before.wading && moved > 0) {
+      events.push({ kind: 'stroke', level: 0.8 })
+      travelled = 0
+      return events
+    } else if (before.wet && !wet) {
       events.push({ kind: 'drain', level: 0.7 })
       travelled = 0
     }
-    if (!wet || jump > 0.02) return events
+    if (!wet || jump > 0.02 || !moved || events.length) return events
     travelled += moved
     const stride = swimming ? 1.35 : 0.72
     if (travelled >= stride) {
-      travelled -= stride
+      travelled %= stride
       events.push({ kind: swimming || down ? 'stroke' : 'wade', level: down ? 0.45 : swimming ? 0.8 : 0.5 + 0.5 * depth })
     }
     return events
+  }
+}
+
+export const waterReach = { wade: 14, stroke: 24, bubble: 12 }
+
+// Friends send poses, not a packet per stroke. Follow each swimmer's own
+// distance and leave dives, bubbles and landings to splashWatch.
+export function nearbySwimmers() {
+  const watches = new Map()
+  return (state, friends, play) => {
+    if (state.season === 3 || !friends?.length) {
+      watches.clear()
+      return
+    }
+    for (const slot of watches.keys()) if (!friends.some(p => p.slot === slot)) watches.delete(slot)
+    for (const p of friends) {
+      if (!inWater(p) || Math.hypot(p.x - state.x, p.z - state.z) >= waterReach.stroke) {
+        watches.delete(p.slot)
+        continue
+      }
+      if (!watches.has(p.slot)) watches.set(p.slot, waterWatch())
+      const events = watches.get(p.slot)({ x: p.x, z: p.z, swimming: p.swimming, wading: !p.swimming,
+        crouch: p.crouch, immersion: p.depth })
+      for (const { kind, level } of events) {
+        if (kind === 'stroke' || kind === 'wade') play(kind, p, level)
+      }
+    }
   }
 }
 

@@ -2,6 +2,7 @@
 // go, and whoever stands still sees them come back. With something they like in the hand, the
 // squirrel, the hedgehog and the cows come by themselves.
 import { animals, coatOf, eats, elkOut, hiding, homeIn, homes, isAbout } from './animalPlan.js'
+import { homeSquares } from './birdPlan.js'
 import { roundLength, stillness, strides } from './animalPose.js'
 import { herdMiddle, herdSize, herdSpot } from './herdPlan.js'
 import { dayOf } from './snakePlan.js'
@@ -56,8 +57,8 @@ export function wildlife({ ground, where = () => true, trees, edges = () => [], 
   function gather(s, fresh) {
     for (const kind in homes) {
       if (!isAbout(kind, s)) continue
-      const { cell } = homes[kind], { sight, shy } = animals[kind], reach = floor(sight / cell) + 1, i = floor(s.x / cell), j = floor(s.z / cell)
-      for (let a = i - reach; a <= i + reach; a++) for (let b = j - reach; b <= j + reach; b++) {
+      const { cell } = homes[kind], { sight, shy } = animals[kind]
+      for (const [a, b] of homeSquares(s, cell, sight)) {
         const id = `${kind} ${a} ${b}`
         if (live.has(id) || time < (gone.get(id) ?? 0)) continue
         const p = homeIn(kind, a, b, s, free)

@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { downloads } from '../src/downloads.js'
 import { holdScripts } from '../src/pageVersion.js'
-import { firstFiles, markFiles, markOf } from './pagesAssets.mjs'
+import { firstFiles, imageCache, markFiles, markOf } from './pagesAssets.mjs'
+import { cachedWalls } from './wallCache.mjs'
 import { parts } from '../vite.config.js'
 
 const soon = () => new Promise(resolve => setTimeout(resolve))
@@ -36,6 +37,71 @@ function browser(files) {
 }
 const marksOf = files => Object.fromEntries(Object.entries(files).map(([path, text]) => [path, markOf(Buffer.from(text))]))
 const text = async file => (await file).text()
+
+test('builds reuse only intact images made from the same input with the same recipe', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'kuznechnoe-'))
+  t.after(() => rmSync(root, { recursive: true }))
+  const cache = join(root, 'cache'), source = join(root, 'terraces.jpg')
+  const texture = join(root, 'textures/terraces.webp'), preview = join(root, 'previews/terraces.webp')
+  for (const dir of ['textures', 'previews']) mkdirSync(join(root, dir))
+  let calls = 0
+  async function build(recipe = 'first') {
+    const image = await imageCache(cache, recipe)
+    for (const output of [texture, preview]) {
+      await image(source, output, input => {
+        calls++
+        return Buffer.from([recipe, output, input].join(' '))
+      })
+      assert.equal(readFileSync(output, 'utf8'), [recipe, output, readFileSync(source)].join(' '))
+    }
+  }
+  writeFileSync(source, 'one')
+  await build()
+  rmSync(texture)
+  await build()
+  assert.equal(calls, 2)
+  writeFileSync(join(cache, readdirSync(cache)[0]), 'truncated')
+  await build()
+  assert.equal(calls, 3)
+  writeFileSync(source, 'two')
+  await build()
+  assert.equal(calls, 5)
+  await build('second')
+  assert.equal(calls, 7)
+  assert.equal(readdirSync(cache).length, 2)
+})
+
+test('the wall scan survives only while the town, terrain and scanner stay the same', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'walls-'))
+  t.after(() => rmSync(root, { recursive: true }))
+  for (const dir of ['src', 'public/geo', 'tools']) mkdirSync(join(root, dir), { recursive: true })
+  const files = ['src/houses.js', 'public/geo/height.bin', 'tools/usedPhotos.mjs', 'tools/wallCache.mjs', 'package-lock.json']
+  for (const file of files) writeFileSync(join(root, file), 'a')
+  let scans = 0
+  const scan = margin => ({ wall: { cells: Uint8Array.of(++scans, margin) } })
+  const walls = (margin = 16) => cachedWalls(margin, root, scan)
+  const first = await walls()
+  assert.deepEqual(await walls(), first)
+  for (const file of files) {
+    const before = scans
+    writeFileSync(join(root, file), 'b')
+    const next = await walls()
+    assert.equal(scans, before + 1, file)
+    assert.deepEqual(await walls(), next)
+  }
+  assert.equal(scans, 1 + files.length)
+  const changed = await walls(48)
+  assert.equal(changed.wall.cells[1], 48)
+  writeFileSync(join(root, '.cache/walls.bin'), 'partial')
+  assert.notDeepEqual(await walls(48), changed)
+  await assert.rejects(cachedWalls(16, root, () => { throw Error('unfinished') }), /unfinished/)
+  const editing = await cachedWalls(16, root, margin => {
+    writeFileSync(join(root, 'src/houses.js'), 'c')
+    return scan(margin)
+  })
+  writeFileSync(join(root, 'src/houses.js'), 'b')
+  assert.notDeepEqual(await walls(), editing)
+})
 
 test('a later visit fetches only the files that have changed', async () => {
   const web = browser({ 'geo/town.json': 'streets', 'textures/wall.avif': 'bricks', 'textures/spare.webp': 'unused' })

@@ -24,7 +24,7 @@ const walls = (() => {
 const { floor, step, parapet } = levels(base)
 
 // Draw one wall flat: a point is [along, up, out] and nothing is rendered.
-function draw(sides, end = false) {
+function draw(sides, kind = 'wall') {
   const batches = []
   class Batch {
     faces = []
@@ -37,16 +37,21 @@ function draw(sides, end = false) {
     }
   }
   const block = tiledBlock({ scene: {}, surface: () => ({}), Batch })
-  const boxes = [], solid = new Batch(), concrete = new Batch(), skip = () => {}
-  for (const side of sides)
-    block[end ? 'end' : 'wall']({
-      ...side, L: side.length, base, bottom: -1.5, eaves: end ? 15.97 : eaves, solid, concrete,
+  const boxes = [], photos = [], solid = new Batch(), concrete = new Batch(), skip = () => {}
+  for (const side of sides) {
+    const data = {
+      ...side, L: side.length, base, bottom: -1.5, eaves: kind === 'wall' ? eaves : 15.97, solid, concrete,
       local: (u, y, w) => Object.assign([u, y, w], { x: u, y, z: w }),
       box: (...b) => boxes.push(b), tube: skip, shadow: skip, terrace: skip, at: () => 0, entry: () => 2.62,
-    })
+      forward: Math.cos(side.angle) > 0, surface: skip,
+      wall: (k, corners, u, w, lo, hi, off, n, m, glass) => photos.push({ k, corners, u, w, lo, hi, glass }),
+    }
+    if (kind === 'panels') panelBlocks(data, block.panels(data))
+    else block[kind](data)
+  }
   const [mosaic, brown, plinth, panes, marks] = batches
   block.finish()
-  return { mosaic, brown, plinth, panes, marks, solid, concrete, boxes, room: panes.mesh.room }
+  return { mosaic, brown, plinth, panes, marks, solid, concrete, boxes, photos, room: panes.mesh.room }
 }
 const extent = points => {
   const [us, ys, ws] = [0, 1, 2].map(k => points.map(p => p[k]))
@@ -223,25 +228,22 @@ test('the ends of Gagarina 7 and 8 follow the measured photograph, level and upr
   }
 })
 
+const longWalls = gagarina.filter(({ id, length }) => !tiledEnd(id, length))
 test('the joints of Gagarina 7 and 8 run on round the corner', () => {
-  const joints = new Set()
-  for (const side of gagarina.filter(({ id, length }) => length > 1.24 && !tiledEnd(id, length))) {
-    const skip = () => {}
-    panelBlocks({
-      ...side, L: side.length, eaves: 15.97, forward: Math.cos(side.angle) > 0, solid: { face: skip },
-      shadow: skip, tube: skip, surface: skip, entry: () => 2.6, local: () => [0, 0, 0], box: skip,
-      // Panels are one storey high. The glass of the loggias is lower.
-      wall: (k, corners, u, w, lo, hi) => Math.abs(hi - lo - endPitch) < 0.01 && joints.add(lo.toFixed(3)),
-    })
-  }
   const { floor } = endPlan(ends[0])
-  for (let n = 0; n < storeys; n++) assert.ok(joints.has(floor(n).toFixed(3)), `no joint beside storey ${n}`)
+  for (const side of longWalls) {
+    const { marks } = draw([side], 'panels')
+    const joints = marks.faces.map(f => extent(f.points)).filter(m => m.right - m.left > .75)
+    for (let n = 1; n <= storeys; n++) {
+      assert.ok(joints.some(j => Math.abs((j.low + j.high) / 2 - floor(n)) < 1e-6), `no joint at floor ${n}`)
+    }
+  }
   near(floor(0), endFoot)
 })
 
 test('tiles fill the ends of Gagarina 7 and 8 once, with light only inside the windows', () => {
   for (const side of ends) {
-    const { mosaic, panes, marks, room } = draw([side], true), { holes } = endPlan(side), { length: L } = side
+    const { mosaic, panes, marks, room } = draw([side], 'end'), { holes } = endPlan(side), { length: L } = side
     const flat = mosaic.faces.map(f => extent(f.points)), low = endFoot + 0.025, top = 15.97
     const area = list => list.reduce((sum, f) => sum + (f.right - f.left) * (f.high - f.low), 0)
     near(area(flat) + area(holes.map(h => ({ ...h, low: h.sill, high: h.head }))), L * (top - low), 1e-6)
@@ -274,32 +276,31 @@ test('the pictures on the paint sheet of the tiled walls keep apart', () => {
   })
 })
 
-test('night light at Gagarina 7 and 8 stays above the sills in the photographed panes', () => {
-  // Measured in the 1500 by 1000 originals: left, right, top and bottom of
-  // the glass and its frame as fractions of each printed panel.
-  const measured = [[0.19, 0.8, 0.08, 0.565], [0.206, 0.731, 0.106, 0.575], [0.231, 0.825, 0.3, 0.7375], [0.275, 0.85, 0.2875, 0.7125]]
-  const seen = new Set()
-  for (const id of [175525466, 69713250]) {
-    const building = town.buildings.find(b => b[0] === id), skip = () => {}
-    for (const side of elevations(building[1], town.architecture[id].entrances)) {
-      const sills = [], lights = []
-      panelBlocks({
-        ...side, id, L: side.length, eaves: 15.97, forward: Math.cos(side.angle) > 0, solid: { face: skip },
-        shadow: skip, tube: skip, surface: skip, entry: () => 2.6, local: () => [0, 0, 0],
-        box: (u, y, d, w, h) => sills.push({ u, w, top: y + h / 2, h }),
-        wall: (k, corners, u, w, lo, hi, off, n, m, glass) => glass && glass.length === 4 && lights.push({ u, w, lo, hi, glass }),
-      })
-      for (const { u, w, lo, hi, glass: [cx, cy, a, b] } of lights) {
-        const shown = [cx - a / 2, cx + a / 2, cy - b / 2, cy + b / 2]
-        const i = measured.findIndex(m => m.every((v, k) => Math.abs(v - shown[k]) < 0.002))
-        assert.notEqual(i, -1, 'light does not match the panes in the picture')
-        seen.add(i)
-        const bottom = hi - (hi - lo) * shown[3], sill = sills.find(s => Math.abs(s.u - u - w / 2) < 0.01 && s.top > lo && s.top < lo + 1 && Math.abs(s.h - 0.071) < 1e-6)
-        assert.ok(sill && bottom > sill.top, 'light spills below the sill')
+test('Gagarina 7 and 8 have continuous tiles up to the reveals and sills directly against the glass', () => {
+  const area = e => (e.right - e.left) * (e.high - e.low)
+  const { floor } = endPlan(ends[0])
+  for (const side of longWalls) {
+    const { mosaic, panes, boxes, room } = draw([side], 'panels')
+    const glass = panes.faces.map(f => extent(f.points)), tiles = mosaic.faces.map(f => extent(f.points))
+    const columns = side.length < 1.24 ? 0 : side.length > 43 ? 6 : side.length > 4 ? 2 : 1
+    assert.equal(glass.length, columns * storeys, 'one column on each side of the staircase, none in a return')
+    near([...glass, ...tiles].reduce((sum, e) => sum + area(e), 0), side.length * (15.97 - endFoot - .025))
+    for (const [i, e] of glass.entries()) {
+      near(e.low, floor(i % storeys) + .94)
+      near(e.high, floor(i % storeys) + 2.45)
+      assert.ok(e.out < -.1, 'glass is recessed')
+      const centre = (e.left + e.right) / 2
+      const sill = boxes.find(([u, y, d, w, h]) => Math.abs(u - centre) < .001 && Math.abs(y + h / 2 - e.low) < .001)
+      assert.ok(sill && sill[3] > e.right - e.left && sill[2] - sill[5] / 2 <= e.out, 'sill runs the full width and depth')
+      for (const t of tiles) assert.ok(t.right <= e.left || t.left >= e.right || t.high <= e.low || t.low >= e.high, 'tiles overlap a pane')
+      for (let k = 0; k < 4; k++) {
+        const j = i * 12 + k * 3
+        near(Math.abs(room[j]), .42)
+        near(Math.abs(room[j + 1]), .42)
+        near(room[j + 2], room[i * 12 + 2])
       }
     }
   }
-  assert.deepEqual([...seen].sort(), [0, 1, 2, 3])
 })
 
 test('every stair window at Gagarina 7 and 8 is lit, and only its glass', () => {
@@ -311,13 +312,9 @@ test('every stair window at Gagarina 7 and 8 is lit, and only its glass', () => 
     const building = town.buildings.find(b => b[0] === id), skip = () => {}
     let stairs = 0
     for (const side of elevations(building[1], town.architecture[id].entrances)) {
-      const parts = []
-      let door = null
-      panelBlocks({
-        ...side, id, L: side.length, eaves: 15.97, forward: Math.cos(side.angle) > 0, solid: { face: skip },
-        shadow: skip, tube: skip, surface: skip, entry: (u) => { door = u; return 2.6 }, local: () => [0, 0, 0], box: skip,
-        wall: (k, corners, u, w, lo, hi, off, n, m, glass) => glass?.length === 5 && parts.push({ k, corners, u, w, lo, hi, glass }),
-      })
+      if (!side.doors.length) continue
+      const door = side.doors[0].u
+      const parts = draw([{ ...side, id }], 'panels').photos.filter(p => p.glass?.length === 5)
       if (!parts.length) continue
       stairs++
       parts.sort((a, b) => b.hi - a.hi)
@@ -378,4 +375,35 @@ test('the unused photograph of 4 Novostroyek stays off the eastern sheet', async
     if (name === 'null') assert.equal(painted, 0, 'something is painted in the empty place')
     else assert.ok(painted > 50000, `place ${i} on the sheet has lost its photograph`)
   }
+})
+
+test('people appear in the windows of flats, clear of the landings and the outer glass of the loggias', () => {
+  let windows = 0, stairs = 0
+  for (const side of walls) {
+    const { panes } = draw([side]), { roomAspect } = panes.mesh
+    assert.equal(roomAspect.length, 4 * panes.faces.length)
+    for (const [i, { points }] of panes.faces.entries()) {
+      const e = extent(points)
+      const hole = openings(side, base).find(h => Math.abs(e.left - h.left) + Math.abs(e.low - h.sill) < .001)
+      const aspect = roomAspect[i * 4]
+      for (let j = 1; j < 4; j++) assert.equal(roomAspect[i * 4 + j], aspect)
+      if (hole?.style === 'stair') stairs++
+      if (e.out > 1 || hole?.style === 'stair') assert.equal(aspect, 0)
+      else if (aspect) {
+        near(aspect, (e.right - e.left) / (e.high - e.low))
+        assert.ok(!hole?.own)
+        windows++
+      }
+    }
+  }
+  assert.ok(windows > 100 && stairs > 0)
+})
+
+test('the size of a window in a photograph comes from the part that is glass', () => {
+  const skin = panels({ add() {} }, { image: { width: 4, height: 4 } })
+  for (const glass of [[.5, .5, .55, .5], [.5, .5, .55, .5, .999], [.5, .5, .55, .2], null])
+    skin.add((s, t) => [1.8 * s, 3 - 3 * t, 2.4 * s], (s, t) => [s, t], 2, 2, glass)
+  const aspect = skin.finish().geometry.getAttribute('roomAspect')
+  assert.equal(aspect.count, 36)
+  for (let i = 0; i < aspect.count; i++) near(aspect.getX(i), i < 9 ? 1.1 : 0)
 })

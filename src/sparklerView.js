@@ -59,29 +59,82 @@ export function embers() {
   return { group, update }
 }
 
-export function sparklerModel() {
-  const stick = new T.Group()
-  function band(lo, hi, r, color) {
-    const mesh = new T.Mesh(new T.CylinderGeometry(r, r, hi - lo, 10), new T.MeshLambertMaterial({ color }))
-    mesh.position.y = (lo + hi) / 2
-    stick.add(mesh)
-    return mesh
+// Turn a profile in millimetres, in order up the wire. The coating goes
+// last so its grains stay put as the fire eats through them, row by row.
+const sides = 10, rows = 72
+function turned(...profiles) {
+  const positions = [], colours = [], faces = [], tint = new T.Color()
+  for (const profile of profiles) profile.forEach(([y, radius, paint, grit = 0], row) => {
+    const base = positions.length / 3
+    for (let i = 0; i < sides; i++) {
+      const a = i * 2 * Math.PI / sides, seed = (base + i) * 137.23
+      const grain = Math.sin(seed) * Math.cos(seed * .38)
+      const r = radius + grit * grain
+      positions.push(.001 * r * Math.sin(a), .001 * y, .001 * r * Math.cos(a))
+      tint.set(paint).multiplyScalar(1 + grit * grain + .09 * Math.sin(3 * a))
+      colours.push(tint.r, tint.g, tint.b)
+      if (!row) continue
+      const p = base + i, q = base + (i + 1) % sides
+      faces.push(p - sides, q - sides, p, p, q - sides, q)
+    }
+  })
+  const shape = new T.BufferGeometry()
+  shape.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  shape.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
+  shape.setIndex(faces)
+  shape.computeVertexNormals()
+  return shape
+}
+
+let shared
+function sparklerParts() {
+  // A folded paper grip with cut edges, then bare steel. Small beads of
+  // grey ash cling to the blackened wire under the unburnt coating.
+  const wire = [
+    [-105, 0, 0x545453], [-105, 1.7, 0x97918a], [-91, 1.7, 0x77746b],
+    [-90, 7.6, 0x836044], [-89, 8, 0xcaad7e], [-87, 8, 0x82382c],
+    [62, 8, 0x963529], [63, 8, 0xe7d1a1], [65, 8, 0xe7d1a1], [66, 8, 0x813026],
+    [73, 8, 0xaa4430], [74, 9, 0xc69f6a], [77, 9, 0xe1cc9f], [79, 7.4, 0x937255],
+    [80, 1.6, 0x565452], [83, 1.6, 0xb4b3ab], [120, 1.6, 0x888681],
+  ]
+  for (let i = 0; i < 32; i++) {
+    const bead = i % 5 === 2 || i % 7 === 1
+    wire.push([121 + i * 7, bead ? 2.7 : 1.6, bead ? 0x716961 : 0x373433, .62])
   }
-  band(-.105, .34, .003, 0xa7a7ac)
-  band(-.09, .068, .008, 0x992d3c)
-  band(.064, .08, .009, 0xffc653)
-  const coating = band(.12, .34, .006, 0x746358)
-  const sparks = embers()
-  stick.add(sparks.group)
+  wire.push([340, 0, 0x39342f])
+  const crust = Array.from({ length: rows + 1 }, (_, i) =>
+    [120 + 220 * i / rows, i === rows ? 0 : i ? 4.8 + .25 * Math.sin(i) : 1.6, 0x80776b, i === rows ? 0 : .85])
+  const shape = turned(wire, crust)
+  // White at the burning edge, cooling through orange to charcoal above it.
+  const coal = new T.Mesh(turned([
+    [-4, 0, 0x822514], [-2, 5.8, 0xff851f, .35], [1, 6.1, 0xfff5b2, .5],
+    [5, 4.5, 0xfe6515, .65], [9, 3.3, 0xb63210, .5], [15, 1.6, 0x43312b],
+  ]), new T.MeshBasicMaterial({ vertexColors: true }))
+  return { shape, coal, material: new T.MeshLambertMaterial({ vertexColors: true }) }
+}
+
+export function sparklerModel() {
+  const { shape, coal, material } = shared ??= sparklerParts()
+  // Share the buffers but let every walker burn down at their own pace.
+  const body = new T.BufferGeometry().setIndex(shape.index)
+  for (const key in shape.attributes) body.setAttribute(key, shape.attributes[key])
+  const stick = new T.Group(), sparks = embers(), ember = coal.clone()
+  sparks.group.add(ember)
+  stick.add(new T.Mesh(body, material), sparks.group)
   function update(time, reduced) {
     sparks.group.visible = time > 0
-    const fraction = time > 0 ? time / sparkLife : 1
-    coating.scale.y = fraction
-    coating.position.y = .12 + .11 * fraction
+    const fraction = time > 0 ? Math.min(1, time / sparkLife) : 1
+    body.setDrawRange(0, shape.index.count - Math.round((1 - fraction) * rows) * sides * 6)
     sparks.group.position.y = .12 + .22 * fraction
-    if (time) sparks.update(sparkLife - time, reduced)
+    if (time > 0) {
+      const age = sparkLife * (1 - fraction)
+      sparks.update(age, reduced)
+      sparks.group.scale.setScalar(.42 + .58 * T.MathUtils.smoothstep(Math.min(age, time), 0, .45))
+      ember.scale.y = reduced ? 1 : 1 + .12 * Math.sin(age * 19)
+    }
     return sparks.group.position.y
   }
+  update(0)
   return { stick, update }
 }
 

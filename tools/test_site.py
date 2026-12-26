@@ -1,16 +1,20 @@
 """Playwright smoke and interaction tests. Pass a local URL or run against dist/ under a Pages subpath."""
+import argparse
 import json
 import math
 import os
 import re
-import sys
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
 from playwright.sync_api import sync_playwright
 from pointer import ignore_real_mouse
 
 base = "https://example.test/Kuznechnoe/"
-url = sys.argv[1] if len(sys.argv) > 1 else base
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("url", nargs="?", default=base)
+parser.add_argument("--smoke", action="store_true", help="Check startup, menus, language and entering a walk without taking screenshots.")
+args = parser.parse_args()
+url = args.url
 out = Path(".cache/qa")
 out.mkdir(parents=True, exist_ok=True)
 errors = []
@@ -50,7 +54,8 @@ def open_view(mobile=False, fallback=False):
     if url == base:
         page.route("**/*", static)
     ignore_real_mouse(page)
-    page.add_init_script("window.checkShaders = true")
+    # The dev server delivers hundreds of modules before the two textures checked below.
+    page.add_init_script("window.checkShaders = true; performance.setResourceTimingBufferSize(4096)")
     if fallback:
         page.add_init_script(
             """const ctx=HTMLCanvasElement.prototype.getContext
@@ -67,6 +72,8 @@ def open_view(mobile=False, fallback=False):
 
 
 def shot(name):
+    if args.smoke:
+        return
     p.wait_for_timeout(180)
     p.screenshot(path=out / (name + ".jpg"), quality=90)
 
@@ -1220,7 +1227,9 @@ def crouch_while_running():
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel="chrome", args=["--mute-audio"])
-    try:
+
+    def check():
+        global p
         p = open_view()
         assert state()["mode"] == "aerial"
         assert p.locator("[data-mode=photo]").count() == 0
@@ -1232,20 +1241,23 @@ with sync_playwright() as pw:
         click('#settings')
         assert p.locator('#language').inner_text() == 'English'
         shot('menu')
-        key('Escape')
-        assert not p.locator('#settingsMenu').is_visible() and state()['mode'] == 'aerial'
         setting('help')
         assert p.locator('#dialog h2').inner_text() == 'Управление'
+        assert p.locator('#dialog details[open] summary').inner_text() == 'Вид сверху'
         assert not p.locator('#settingsMenu').is_visible()
         shot('controls')
         click('#dismiss')
-        key('F1')
-        assert p.locator('#dialog h2').inner_text() == 'Управление'
-        key('Escape')
-        assert not p.locator('#dialog').is_visible()
-        setting('credits')
-        assert 'Географические данные' in p.locator('#dialog').inner_text()
-        click('#dismiss')
+        if not args.smoke:
+            click('#settings')
+            key('Escape')
+            assert not p.locator('#settingsMenu').is_visible() and state()['mode'] == 'aerial'
+            key('F1')
+            assert p.locator('#dialog h2').inner_text() == 'Управление'
+            key('Escape')
+            assert not p.locator('#dialog').is_visible()
+            setting('credits')
+            assert 'Географические данные' in p.locator('#dialog').inner_text()
+            click('#dismiss')
         setting('language')
         assert p.locator('html').get_attribute('lang') == 'en'
         assert p.locator(place('sunshop')).inner_text() == 'Solnishko'
@@ -1261,6 +1273,8 @@ with sync_playwright() as pw:
         start = state()
         shot("walk")
         assert not start["crouching"] and start["eyeHeight"] == 1.77
+        if args.smoke:
+            return
         # Holding the interaction key away from a target must never steer the camera.
         p.keyboard.down("KeyE")
         step(300)
@@ -1477,7 +1491,13 @@ with sync_playwright() as pw:
         p.wait_for_function("!!document.fullscreenElement")
         key("g")
         p.wait_for_function("!document.fullscreenElement")
-        click("[data-mode=map]")
+        click('#season')
+        key('m')
+        assert p.locator('#season').get_attribute('aria-expanded') == 'false'
+        click('#settings')
+        p.mouse.click(20, 220)
+        assert not p.locator('#settingsMenu').is_visible() and p.locator('#pick').is_visible()
+        assert not p.locator('#cancelPick').count()
         click("#pick")
         p.mouse.click(20, 220)
         assert state()["start"] is None
@@ -1696,8 +1716,11 @@ with sync_playwright() as pw:
         click("#collapse")
         click(place('lake'))
         assert p.locator("#dialog").is_visible()
+
+    try:
+        check()
     finally:
         print("errors", errors[:10], flush=True)
         browser.close()
     assert not errors
-    print("Checks passed")
+    print("Smoke checks passed" if args.smoke else "Checks passed")

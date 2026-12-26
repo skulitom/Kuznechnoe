@@ -2,10 +2,13 @@
 // begins a new morning: whole pages of src/together.js with the real doors, fires, ropes and rooms.
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
-import test, { after, afterEach } from 'node:test'
+import { after, afterEach } from 'node:test'
+import { ownTime } from './ownTime.mjs'
 import { isDeepStrictEqual } from 'node:util'
 import { internet, until, wait } from './coopNetwork.mjs'
 import { element, found } from './pageParts.mjs'
+
+const { test } = ownTime()
 
 registerHooks({ resolve: (name, from, next) => name.endsWith('.css') ? { url: 'data:text/javascript,', shortCircuit: true }
   : name === 'peerjs' ? { url: 'data:text/javascript,export const Peer = globalThis.TestPeer', shortCircuit: true } : next(name, from) })
@@ -123,6 +126,8 @@ function page(x, heard, window) {
     plays.heavy.match('640 -130 0.5 0 2')
     plays.tea.match('- 4 00000')
     plays.home.water.match('- 0 - -')
+    // Record opening the door here before a visit can begin on the same tick.
+    step()
   }
   pages.push(me)
   return me

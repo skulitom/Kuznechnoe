@@ -1,5 +1,11 @@
 # Rules for agents working on this project
 
+## Work in small increments
+
+- On a shared `main`, pull with `git pull --ff-only origin main` before starting and check for incoming commits between changes. When authorized to push, publish small verified commits regularly. If the remote advances, integrate its changes and recheck affected areas. Never force-push `main`.
+- Keep `npm run dev` running for local edits. Run `npm test -- <suite>` for the affected feature or `npm run test:watch -- <suite>` while iterating. Use `npm test -- --list` for names.
+- Use `npm test` for quick checks before a code push. Reserve `npm run test:all` for broad changes, releases and full verification. Build when checking production behavior or packaging. For browser changes, start with `python tools/test_site.py --smoke http://127.0.0.1:5177/` on the dev server, following the safeguards below.
+
 ## Browser tests must leave the user's mouse and keyboard alone
 
 Clicking the walk view asks for pointer lock. On Windows even headless Chrome then traps the real cursor, so a test can take the mouse away from the person using the computer.

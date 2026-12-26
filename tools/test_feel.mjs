@@ -4,6 +4,7 @@ import { gamepad, stick } from '../src/gamepad.js'
 import { mouseLook, walkLens } from '../src/mouseLook.js'
 import { firm } from '../src/tread.js'
 import { eyeHeight, walker } from '../src/walk.js'
+import { WalkKeys } from '../src/walkKeys.js'
 
 const empty = { buildings: [], areas: [], roads: [], rails: [], lakes: [], lines: [], streams: [], waterways: [], route: [], outcrops: [] }
 function on(ground) {
@@ -48,6 +49,56 @@ test('a steep hillside takes breath, a road does not', () => {
     assert.ok(pace(-20, run) >= flat - .01, 'downhill')
   }
   assert.ok(pace(20, true) < .9 * 8 && pace(30, true) < .6 * 8 && pace(30, true) > 3.8, 'a run gets slower first')
+})
+
+test('a tap between frames walks and turns once, even after a long frame', () => {
+  for (const dt of [1 / 60, 1 / 30, .1]) {
+    const keys = new WalkKeys(), { s, p } = on(() => 0)
+    for (const key of ['w', 'l']) {
+      keys.press(key, 200)
+      keys.release(key, 200)
+    }
+    assert.deepEqual(keys.sample(0), { x: 0, z: 0, turn: 0 })
+    const { x, z, turn } = keys.sample(dt)
+    assert.ok(Math.abs(turn * dt + 1 / 60) < 1e-9)
+    p.step(dt, x, z, false)
+    assert.ok(s.z < 0)
+    assert.deepEqual(keys.sample(dt), { x: 0, z: 0, turn: 0 })
+    for (let i = 0; i < 45; i++) p.step(1 / 60, 0, 0, false)
+    assert.ok(Math.abs(s.z + 3.8 / 60) < .001, String(s.z))
+  }
+})
+
+test('held keys stop on release and shorter taps take their share of the frame', () => {
+  const keys = new WalkKeys()
+  keys.press('arrowright', 10)
+  keys.press('j', 20)
+  keys.release('j', 45)
+  assert.deepEqual(keys.sample(.05), { x: 1, z: 0, turn: .5 })
+  assert.deepEqual(keys.sample(.05), { x: 1, z: 0, turn: 0 })
+  keys.add('arrowright') // Auto-repeat.
+  keys.release('arrowright', 120)
+  assert.deepEqual(keys.sample(.05), { x: 0, z: 0, turn: 0 })
+})
+
+test('stopping cancels a pending step and losing focus cancels all input', () => {
+  const keys = new WalkKeys()
+  keys.press('a', 1)
+  keys.release('a', 30)
+  keys.press('l', 20)
+  keys.delete('a')
+  assert.deepEqual(keys.sample(.05), { x: 0, z: 0, turn: -1 })
+  keys.press('arrowup', 60)
+  keys.release('arrowup', 80)
+  keys.add('shift')
+  keys.clear()
+  assert.equal(keys.release('l', 90), false)
+  assert.equal(keys.has('shift'), false)
+  assert.deepEqual(keys.sample(.05), { x: 0, z: 0, turn: 0 })
+  // Outside a walk only the currently held keys count.
+  keys.add('s')
+  keys.release('s', 170)
+  assert.deepEqual(keys.sample(.05), { x: 0, z: 0, turn: 0 })
 })
 
 const pad = more => ({ index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), ...more })

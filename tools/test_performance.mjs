@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import * as T from 'three'
@@ -162,7 +164,7 @@ test('painters cut the same parts out of a whole picture and out of a strip', as
 
 test('the build only uses packed pictures of the originals as they are now', async t => {
   const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs')
-  const root = mkdtempSync('.cache/packed-')
+  const root = mkdtempSync(join(tmpdir(), 'packed-'))
   t.after(() => rmSync(root, { recursive: true }))
   assert.deepEqual(packedPictures({}, root), [])
   for (const dir of ['packed', 'public/textures']) mkdirSync(root + '/' + dir, { recursive: true })
@@ -186,16 +188,18 @@ test('the build only uses packed pictures of the originals as they are now', asy
   assert.equal(said.length, 2)
 })
 
-// The whole town, built once for three tests.
-let leaks, posts, planted
-const photographed = usedParts(16, built => {
-  leaks = gaps(built, solidHouses(built.data.buildings, built.H), 250);
-  ({ posts, trees: planted } = built.plants)
-})
-photographed.catch(() => {})
+// Build the town once, and only if a selected test needs it.
+let photographed, leaks, posts, planted
+function photograph() {
+  return photographed ??= usedParts(16, built => {
+    leaks = gaps(built, solidHouses(built.data.buildings, built.H), 250)
+    posts = built.plants.posts
+    planted = built.plants.trees
+  })
+}
 
 test('lamps, poles and the legs of pylons stop a person like trunks', async () => {
-  await photographed
+  await photograph()
   const found = (x, z) => { for (let i = 0; i < posts.length; i += 4) if (Math.hypot(posts[i] - x, posts[i + 2] - z) < posts[i + 3] + .1) return true }
   // Two street lamps, two poles by the road and two legs of a pylon.
   for (const [x, z] of [[250.86, 534.87], [710.98, 769.37], [285.7, 562.6], [-21.3, -446.9], [-37.47, -535.36], [-39.96, -539.93]]) assert.ok(found(x, z), `${x} ${z}`)
@@ -248,7 +252,7 @@ test('lamps, poles and the legs of pylons stop a person like trunks', async () =
 // A trunk that is modelled by itself would stick out of the one that comes with the tree. `rootedApart` leaves
 // out a tree that chance puts there, but a plan that gives both would lose its tree.
 test('no whole tree is planted on a trunk that the town models itself', async () => {
-  await photographed
+  await photograph()
   const cells = new Map(), key = (x, z) => Math.floor(x) * 8192 + Math.floor(z)
   for (let i = 0; i < posts.length; i += 4) cells.set(key(posts[i], posts[i + 2]), [...cells.get(key(posts[i], posts[i + 2])) ?? [], [posts[i], posts[i + 2]]])
   const whole = planted.filter(([, , h, k, lift, crowns]) => h > 3 && k < 4 && !crowns)
@@ -258,7 +262,7 @@ test('no whole tree is planted on a trunk that the town models itself', async ()
 })
 
 test('nothing can be seen through a house that hides what is behind it', async () => {
-  await photographed
+  await photograph()
   const listed = JSON.parse(readFileSync('src/solidHouses.json', 'utf8')), known = new Set(JSON.parse(readFileSync('public/geo/town.json', 'utf8')).buildings.map(([id]) => String(id)))
   assert.ok(Object.values(listed).filter(Boolean).length > 250)
   for (const id in listed) assert.ok(known.has(id) && (listed[id] === 0 || listed[id] > 2), `house ${id}`)
@@ -266,7 +270,7 @@ test('nothing can be seen through a house that hides what is behind it', async (
 })
 
 test('the walls only show parts that the packed photographs keep', async () => {
-  const used = await photographed, list = JSON.parse(readFileSync('packed/index.json', 'utf8'))
+  const used = await photograph(), list = JSON.parse(readFileSync('packed/index.json', 'utf8'))
   for (const name of ['eastwork', 'courtwork', 'brickwork', 'schoolwork', 'terraces', 'endwall', 'pioner12']) {
     const { cells } = used[name], shown = cells.filter(Boolean).length / cells.length
     assert.ok(shown > 0.05 && shown < 0.7, name + ' shows ' + shown)
@@ -1090,6 +1094,40 @@ test('a hidden part of a group in view waits, and is in place as soon as it is s
   assert.equal(ware.matrixWorld.elements[12], 9, 'whoever asks where it is gets an answer that is half a second old at most')
 })
 
+test('houses settling together do not scan the whole town in one frame', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera()
+  const renderer = { shadowMap: { enabled: false }, renderLists: {} }
+  scene.matrixAutoUpdate = false
+  const houses = new T.Group()
+  houses.position.z = -5
+  scene.add(houses)
+  const blocks = Array.from({ length: 48 }, (_, i) => {
+    const geometry = new T.BufferGeometry(), count = i === 3 ? 50000 : 10000
+    geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(3 * count), 3))
+    geometry.boundingSphere = new T.Sphere(new T.Vector3(), 1)
+    const mesh = new T.Mesh(geometry)
+    if (i < 16) houses.add(mesh)
+    else {
+      mesh.position.z = -5
+      scene.add(mesh)
+    }
+    return geometry
+  })
+  skipStill(scene)(renderer)
+  let measured = 0, busiest = 0
+  for (let i = 0; i < 160; i++) {
+    scene.updateMatrixWorld()
+    scene.onBeforeRender(renderer, scene, camera)
+    assert.equal(scene.children.length, 33, 'the larger bounds keep the houses in view while waiting')
+    scene.onAfterRender(renderer)
+    const total = blocks.filter(g => g.boundingBox).length
+    busiest = Math.max(busiest, total - measured)
+    measured = total
+  }
+  assert.equal(measured, blocks.length, 'even a shape larger than the allowance gets a turn')
+  assert.ok(busiest <= 3, String(busiest))
+})
+
 test('a mesh at rest is asked in turns, and in every frame once it has moved', () => {
   const scene = new T.Scene(), gate = new T.Mesh(), lamp = new T.PointLight(), sky = new T.Mesh(), hidden = new T.Mesh()
   scene.matrixAutoUpdate = false
@@ -1721,6 +1759,49 @@ test('each tree sheet is photographed once, and the leafless one waits until it 
   assert.deepEqual([target, renderer.autoClear, renderer.background[1]], ['the screen', true, .5])
   // The solid trees keep their own shapes.
   for (const { type } of forms) assert.ok(shapes[type].attributes.position.count && shapes[type].index)
+})
+
+test('leafless trees take one shape per frame until the weather needs them', () => {
+  const shapes = Array.from({ length: 15 }, (_, type) => treeShape(type))
+  const views = treeViews({ vertexShader: '', fragmentShader: '', uniforms: {}, shapes, small: false })
+  const frames = [], schedule = fn => frames.push(fn)
+  let target = null, drawn = 0, finished = 0
+  const renderer = {
+    autoClear: true, getRenderTarget: () => target, getClearColor: colour => colour.set(0x123456), getClearAlpha: () => .5,
+    setRenderTarget: next => { target = next }, setClearColor: (_, alpha) => { renderer.alpha = alpha }, clear() {},
+    render() { drawn++; if (target.texture.generateMipmaps) finished++ },
+  }
+  const expected = forms.flatMap((form, i) => form.sheds ? form.kinds.map(() => 2 * viewsOf(i)) : [])
+  const warm = () => views.prepare(renderer, schedule)
+  warm()
+  warm()
+  assert.equal(drawn, 0)
+  for (const count of expected) {
+    const before = drawn
+    assert.equal(frames.length, 1)
+    frames.shift()()
+    assert.equal(drawn - before, count)
+    assert.deepEqual([target, renderer.autoClear, renderer.alpha], [null, true, .5])
+  }
+  assert.equal(finished, 1)
+  assert.equal(views.take(renderer, true), false)
+  assert.equal(frames.length, 0)
+  const total = drawn
+  views.forget()
+  warm()
+  frames.shift()()
+  assert.equal(views.take(renderer, true), true, 'finish the rest immediately on a season change')
+  frames.shift()()
+  assert.equal(drawn, total * 2)
+  assert.equal(finished, 2)
+  views.forget()
+  warm()
+  frames.shift()()
+  views.forget()
+  frames.shift()()
+  assert.equal(drawn, total * 2 + expected[0], 'old work stops after context loss')
+  assert.equal(views.take(renderer, true), true)
+  assert.equal(drawn, total * 3 + expected[0])
 })
 
 test('the pictures of distant trees fill separate cells and hold the whole tree from every side', () => {
@@ -2634,6 +2715,49 @@ test('resolution falls only for a slow graphics chip and recovers with room to s
   assert.equal(still.fit(2), 2)
 })
 
+test('recurring missed refreshes lower the resolution, isolated stalls do not', () => {
+  for (const every of [1, 4, 12]) {
+    const budget = frameBudget(1.5)
+    let now = 0, changes = 0, misses = 0
+    for (let i = 0; i < 240; i++) {
+      const late = budget.ratio > 1.4 && i % every === 0
+      if (late) misses++
+      now += late ? 33.33 : 16.67
+      if (budget.frame(true, now)) changes++
+    }
+    if (every === 12) assert.equal(changes, 0)
+    else {
+      assert.equal(changes, 1, 'keep the setting that brought smooth motion back')
+      assert.ok(misses <= 32 / every, 'react within the first second')
+    }
+  }
+})
+
+test('failed increases return to the smooth setting and become less frequent', () => {
+  const budget = frameBudget(1.5), changes = []
+  let now = 0
+  for (let i = 0; i < 1500; i++) {
+    now += budget.ratio > 1.4 ? 33.33 : 16.67
+    if (budget.frame(true, now)) changes.push({ i, ratio: budget.ratio })
+  }
+  const [first, up, back, later, again] = changes
+  assert.ok(up.ratio > 1.4 && first.ratio < 1.4)
+  assert.equal(back.ratio, first.ratio)
+  assert.equal(again.ratio, first.ratio)
+  assert.ok(later.i - back.i > up.i - first.i)
+})
+
+test('a fixed refresh rate restores sharpness and a new screen gets a fresh trial', () => {
+  const budget = frameBudget(1.5)
+  let now = 0, changes = 0
+  for (let i = 0; i < 400; i++) if (budget.frame(true, now += 33.33)) changes++
+  assert.equal(changes, 2)
+  assert.equal(budget.ratio, 1.5)
+  budget.fit(1.75)
+  for (let i = 0; i < 100; i++) budget.frame(true, now += 8 + 20 * budget.ratio ** 2)
+  assert.ok(budget.ratio < 1.1)
+})
+
 test('the town behind you and its rooms are sent in small portions after the first view, without showing any of it', async () => {
   const mesh = (name, points = 30, x = 0) => {
     const geometry = new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(3 * points), 3))
@@ -2916,6 +3040,38 @@ test('long work rests while nobody has a use for it', async () => {
   goOn()
   assert.equal(await work, 'done')
   assert.equal(steps, 3)
+})
+
+test('background jobs take turns even when the browser has no spare time', async t => {
+  const turns = [], log = []
+  const original = globalThis.requestIdleCallback
+  t.after(() => {
+    if (original) globalThis.requestIdleCallback = original
+    else delete globalThis.requestIdleCallback
+  })
+  globalThis.requestIdleCallback = callback => turns.push(callback)
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  function* work(name) {
+    for (let i = 0; i < 2; i++) {
+      log.push(name)
+      now++
+      yield
+    }
+    return name
+  }
+  const names = ['room', 'rain', 'map']
+  const results = Promise.all(names.map(name => inSlices(work(name))))
+  const settle = () => new Promise(setImmediate)
+  await settle()
+  for (let i = 0; i < 9; i++) {
+    assert.equal(turns.length, 1)
+    turns.shift()({ didTimeout: true, timeRemaining: () => 0 })
+    await settle()
+  }
+  assert.deepEqual(log, [...names, ...names])
+  assert.deepEqual(await results, names)
+  assert.equal(turns.length, 0)
 })
 
 test('a room is furnished in the pauses of the walk before its turn, or at once for whoever comes earlier', async () => {

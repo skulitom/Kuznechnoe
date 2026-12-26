@@ -5,9 +5,12 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --configLoader native",
+    "test": "node tools/tests.mjs",
+    "test:watch": "node tools/tests.mjs --watch",
+    "test:all": "node tools/tests.mjs --all",
     "build": "vite build --base=./",
-    "preview": "vite preview",
+    "preview": "vite preview --configLoader native",
     "friends": "npm run build -- --mode friends && node tools/friends.mjs"
   },
   "dependencies": {
