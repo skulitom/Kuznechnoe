@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments, Vector4 } from 'three'
+import { Box3, BufferGeometry, Float32BufferAttribute, Frustum, LineBasicMaterial, LineSegments, Matrix4, Vector4 } from 'three'
 import { addCrown } from './treePlacement.js'
 import { squareTrees, clubPoint } from './plazas.js'
 import { noise } from './stoneSurface.js'
@@ -158,6 +158,46 @@ export function fineTwigs(scene, shoots, color, reach, strength = 0.63, width = 
       )
   }
   const lines = new LineSegments(twigs, wood)
+  trimTwigs(lines, fading.value)
   scene.add(lines)
   return lines
+}
+
+// The shoots of a tree follow each other. Keep one transparent drawing in
+// its original order, skipping only whole runs at either end. Measure while
+// the positions are still at hand, before a phone gives them to the GPU.
+function trimTwigs(lines, fading) {
+  const { geometry, material } = lines, { position } = geometry.attributes
+  const step = 2 * 1024, boxes = [], whole = new Box3()
+  for (let i = 0; i < position.count; i += step) {
+    const box = new Box3().setFromArray(position.array.subarray(3 * i, 3 * (i + step))).expandByScalar(.1)
+    boxes.push(box)
+    whole.union(box)
+  }
+  const view = new Matrix4(), clip = new Matrix4(), frustum = new Frustum()
+  let trimmed = false
+  lines.onBeforeRender = (_, scene, camera, shape, paint) => {
+    if (paint !== material || shape !== geometry || shape.attributes.position !== position || position.version || shape.index) return
+    if (shape.drawRange.start !== 0 || shape.drawRange.count !== Infinity) return
+    const m = view.multiplyMatrices(camera.matrixWorldInverse, lines.matrixWorld).elements
+    clip.multiplyMatrices(camera.projectionMatrix, view)
+    frustum.setFromProjectionMatrix(clip, camera.coordinateSystem, camera.reversedDepth)
+    // Beyond this depth every endpoint has zero alpha and writes no depth.
+    // Use the shader's view-space z, even at the sides of a wide lens.
+    if (material.transparent && !material.depthWrite && camera.far > fading.w) {
+      frustum.planes[4].setComponents(m[2], m[6], m[10], m[14] + fading.w + .1)
+    }
+    let first = 0, end = boxes.length
+    if (!frustum.intersectsBox(whole)) end = 0
+    while (first < end && !frustum.intersectsBox(boxes[first])) first++
+    while (first < end && !frustum.intersectsBox(boxes[end - 1])) end--
+    const start = first * step
+    if (first === end) geometry.setDrawRange(Infinity, 0)
+    else geometry.setDrawRange(start, Math.min(position.count, end * step) - start)
+    trimmed = true
+  }
+  lines.onAfterRender = () => {
+    if (trimmed) geometry.setDrawRange(0, Infinity)
+    trimmed = false
+  }
 }
