@@ -3,15 +3,32 @@ import { frameBudget } from './frameBudget.js'
 import { quickSheets } from './sheetUpload.js'
 import { skipHidden, skipStill } from './stillScene.js'
 
+function onCPU(gl) {
+  const debug = gl?.getExtension('WEBGL_debug_renderer_info')
+  return !!debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
+}
+
+// WebGL fixes multisampling when the context is created. Identify the
+// renderer on a single pixel before allocating the full drawing buffer.
+export function worldContext(canvas) {
+  const options = { powerPreference: 'high-performance' }
+  const probe = canvas.ownerDocument.createElement('canvas')
+  probe.width = probe.height = 1
+  const gl = probe.getContext('webgl2', options)
+  const antialias = !onCPU(gl)
+  gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  return canvas.getContext('webgl2', { ...options, antialias })
+}
+
 export function worldRenderer(canvas) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  const renderer = new T.WebGLRenderer({ canvas, context: canvas.getContext('webgl2') })
   // Reading the error logs of two hundred programs back from the graphics card holds up the
   // first frame. The site test asks for them, so a broken shader still fails before release.
   renderer.debug.checkShaderErrors = !import.meta.env?.PROD || !!window.checkShaders
-  const gl = renderer.getContext(),
-    debug = gl.getExtension('WEBGL_debug_renderer_info')
+  const gl = renderer.getContext(), software = onCPU(gl)
   quickSheets(gl)
-  const software = debug && /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
+  // Keep mipmaps, but avoid repeated texture samples on software drivers.
+  if (software) renderer.capabilities.getMaxAnisotropy = () => 1
   const coarse = matchMedia('(pointer:coarse)').matches, small = software || coarse
   const sharpest = () => Math.min(devicePixelRatio, small ? 1.6 : 1.75)
   // Give the canvas its size while the graphics card has nothing else to do. Later on

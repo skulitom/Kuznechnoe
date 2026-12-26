@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { frameBudget } from '../src/frameBudget.js'
-import { frameSizing } from '../src/worldRenderer.js'
+import { frameSizing, worldContext } from '../src/worldRenderer.js'
 
 function replay(fast, count, cost) {
   const budget = frameBudget(1.5), changes = []
@@ -187,4 +187,31 @@ test('small touch screens continue to save memory by shrinking the drawing buffe
   for (let i = 0; i <= 16; i++) view.draw({ mode: 'walk', x: i / 4, z: 0, yaw: 0, pitch: 0 })
   assert.deepEqual(view.buffers, [1.35])
   assert.deepEqual(view.pixels, { width: 1080, height: 810 })
+})
+
+test('only known software renderers drop multisampling and the probe is released first', () => {
+  for (const [name, antialias] of [['ANGLE (Mesa, llvmpipe)', false], ['SwiftShader', false], ['NVIDIA', true], ['', true], [null, true]]) {
+    let released = false
+    const probe = { getContext(type, options) {
+      assert.deepEqual([this.width, this.height, type, options.powerPreference], [1, 1, 'webgl2', 'high-performance'])
+      return name === null ? null : {
+        getExtension(key) {
+          if (key === 'WEBGL_lose_context') return { loseContext() { released = true } }
+          return name && { UNMASKED_RENDERER_WEBGL: 1 }
+        },
+        getParameter: () => name,
+      }
+    } }
+    const context = {}
+    const canvas = {
+      ownerDocument: { createElement: () => probe },
+      getContext(type, options) {
+        assert.equal(released, name !== null)
+        assert.equal(type, 'webgl2')
+        assert.deepEqual(options, { powerPreference: 'high-performance', antialias })
+        return context
+      },
+    }
+    assert.equal(worldContext(canvas), context)
+  }
 })

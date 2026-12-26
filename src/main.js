@@ -260,6 +260,7 @@ import { inTicketOffice, ticketAction, useTicketDoor } from './ticketPlan.js'
 import { inSunShop, sunAction, useSunDoor, sunStatus, sunPacks, sunFloor, crackerStand, popperStand, rocketStand } from './sunPlan.js'
 import { shopPoint } from './shopPlan.js'
 import { createWorld } from './world.js'
+import { worldContext } from './worldRenderer.js'
 import { journey } from './journey.js'
 import { routePlayer } from './routePlayer.js'
 import { sampler } from './paving.js'
@@ -3764,7 +3765,7 @@ async function start() {
     return town
   })
   if (location.hash.startsWith('#together=') || hadGroup()) networking().catch(() => {})
-  if (canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })) {
+  if (worldContext(canvas)) {
     world = await createWorld(canvas, townData, loadingBar(el('loading')), mistiness(s) > 0, beginning(), reduced)
     // A lost graphics card comes back with an empty picture, even when nobody moves.
     canvas.addEventListener('webglcontextlost', picture.clear)
