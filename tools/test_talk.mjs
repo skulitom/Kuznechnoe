@@ -9,6 +9,9 @@ const { talking } = await import('../src/talk.js')
 const field = () => page.activeElement
 // A walk along z with friends in front, `up` metres higher than this player.
 function walk(...friends) {
+  return walkWithSight(() => ({ distance: Infinity }), ...friends)
+}
+function walkWithSight(sight, ...friends) {
   const others = friends.map(([slot, z = -9, up = 0]) => ({ slot, x: 0, y: up, z })), all = [...others]
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, fov: 73, bob: 0, crouch: 0, weather: 'clear' }, tags = new Map(), sent = [], count = { let: 0, lock: 0, drawn: 0 }
   newPage()
@@ -23,7 +26,7 @@ function walk(...friends) {
     }, raise(pixels) { this.raised = pixels } })
     return Object.assign(tags.get(slot), { at: { x: p.x, y: p.y + 2.2, z: p.z }, face: { x: p.x, y: p.y + 1.7, z: p.z } })
   }
-  const talk = talking({ s, modal: { open: false }, hud, icon: () => '', sight: () => ({ distance: Infinity }), others, nameOf: slot => 'Friend' + slot, number: slot => `<i>${slot + 1}</i>`, tagOf,
+  const talk = talking({ s, modal: { open: false }, hud, icon: () => '', sight, others, nameOf: slot => 'Friend' + slot, number: slot => `<i>${slot + 1}</i>`, tagOf,
     me: () => 0, send: text => sent.push(text), sound() {}, letGo: () => count.let++, lockMouse: () => count.lock++, invalidate: () => count.drawn++, connected: () => !s.cut })
   talk.mount()
   const heard = app.querySelector('#heard')
@@ -131,6 +134,69 @@ test('words over a head take no line away from somebody out of sight', () => {
   for (const words of ['раз', 'два', 'три']) say(3, words)
   go(.1)
   assert.deepEqual(lines(), ['раз', 'два', 'три'], 'three lines at the most')
+})
+
+test('a slow sightline is shared between frames and new words from the same friend', async () => {
+  const reads = []
+  const { say, go, lines, tagOf } = walkWithSight(() => ({ distance: new Promise(resolve => reads.push(resolve)) }), [1])
+  say(1, 'Сюда!')
+  go(.4)
+  say(1, 'Смотри!')
+  go(.4)
+  assert.deepEqual(lines(), ['Сюда!', 'Смотри!'])
+  assert.equal(reads.length, 1)
+  reads[0](Infinity)
+  await Promise.resolve()
+  go(.2)
+  assert.deepEqual(tagOf(1).said, ['Сюда!', 'Смотри!'])
+  assert.equal(reads.length, 1, 'measuring the words does not draw another picture')
+  go(.6)
+  assert.equal(reads.length, 2)
+  assert.deepEqual(lines(), [], 'keep the last answer while checking again')
+  reads[1](2)
+  await Promise.resolve()
+  go(.4)
+  assert.deepEqual(lines(), ['Сюда!', 'Смотри!'])
+})
+
+test('a late answer cannot put words over a new friend with the same number', async () => {
+  const reads = []
+  const { say, go, others, tagOf } = walkWithSight(() => ({ distance: new Promise((resolve, reject) => reads.push({ resolve, reject })) }), [1])
+  say(1, 'Пока!')
+  go(.1)
+  const left = others.pop()
+  go(.1)
+  others.push({ ...left })
+  say(1, 'Привет!')
+  go(.1)
+  reads[0].resolve(Infinity)
+  await Promise.resolve()
+  go(.4)
+  assert.deepEqual(tagOf(1).said, [])
+  reads[1].reject(new Error('lost context'))
+  await Promise.resolve()
+  go(.7)
+  assert.equal(reads.length, 3)
+  reads[2].resolve(Infinity)
+  await Promise.resolve()
+  go(.2)
+  assert.deepEqual(tagOf(1).said, ['Привет!'])
+})
+
+test('words left at the top stop asking for depth', async () => {
+  let reads = 0
+  function sight() {
+    reads++
+    return { distance: Promise.resolve(Infinity) }
+  }
+  const { say, go, lines, hud } = walkWithSight(sight, [1, -9, 3.6])
+  hud.box = [500, 20, 780, 75]
+  say(1, 'Высоко!')
+  go(.1)
+  await Promise.resolve()
+  go(1.2)
+  assert.deepEqual(lines(), ['Высоко!'])
+  assert.equal(reads, 1)
 })
 
 test('words that would hang behind the interface are at the top', () => {

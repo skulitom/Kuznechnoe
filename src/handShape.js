@@ -28,7 +28,7 @@ export const palmBones = [-.028, 0, .028].map(x => ({ a: [x, .027, 0], d: [0, .0
 export function toBone({ a, d, r }, x, y, z) {
   const dx = x - a[0], dy = y - a[1], dz = z - a[2], l = d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
   const t = l ? min(1, max(0, (dx * d[0] + dy * d[1] + dz * d[2]) / l)) : 0
-  return hypot(dx - t * d[0], dy - t * d[1], dz - t * d[2]) - r
+  return Math.sqrt((dx - t * d[0]) ** 2 + (dy - t * d[1]) ** 2 + (dz - t * d[2]) ** 2) - r
 }
 
 // Turn a point about a line through `o` by an angle.

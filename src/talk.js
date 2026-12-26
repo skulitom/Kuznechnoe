@@ -205,24 +205,39 @@ export function talking({ s, modal, hud, icon, sight, others, nameOf, number, ta
     }
     return [...app.querySelectorAll(panes)].some(hits) || lines.some(line => line.slot !== slot && !line.over) && hits(heard)
   }
+  // A depth check can take several frames. Keep the last answer while it
+  // travels, and discard it if the friend has left or the words expired.
+  function check(slot, friend, look, far) {
+    const { distance } = sight(look)
+    function finish(depth) {
+      if (said.get(slot) !== friend) return
+      friend.pending = false
+      friend.asked = .6
+      friend.clear = depth != null && depth > far - max(.6, .05 * far)
+    }
+    if (!distance?.then) return finish(distance)
+    friend.pending = true
+    distance.then(finish, () => finish(null))
+  }
   // Whether the words can be read over the friend's own head.
   function overhead(p, friend, dt, feet) {
-    if (!feet || p.hid || s.hid || dark()) return false
+    if (!feet || p.hid || s.hid || friend.aside || dark()) return false
     const { at, face, size } = tagOf(p.slot), eye = { ...feet, y: feet.y + eyeHeight(s) }
     const far = hypot(face.x - eye.x, face.y - eye.y, face.z - eye.z), top = onScreen(eye, s, innerWidth, innerHeight, at), look = onScreen(eye, s, innerWidth, innerHeight, face)
     Object.assign(friend, { top, far })
     if (!top || !look || far > (s.weather === 'mist' ? 70 : 150)) return false
     if (top.x < size.width / 2 + 4 || top.x > innerWidth - size.width / 2 - 4 || top.y < size.height + 4) return false
-    // Asking what stands in between draws a small picture, so not every time.
-    if ((friend.asked -= dt) < 0) {
+    // The two layout checks for a new line share a single depth check.
+    const due = !friend.pending && (friend.asked -= dt) < 0
+    if (due) check(p.slot, friend, look, far)
+    if (!friend.clear) return false
+    if (friend.fresh || due) {
       if (friend.fresh) friend.fresh--
-      friend.asked = friend.fresh ? 0 : .6
-      friend.clear = sight(look).distance > far - max(.6, .05 * far)
       // Once there was no room for them, words stay at the top, or one would have to look for them again.
       const y = top.y - friend.lift
       if (!friend.fresh) friend.aside ||= y < size.height + 4 || covered(p.slot, top.x, y, size)
     }
-    return friend.clear && !friend.aside
+    return !friend.aside
   }
 
   // When friends stand together, the words of the nearest hang lowest and the others above them.

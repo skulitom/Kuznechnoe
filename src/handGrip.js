@@ -129,7 +129,7 @@ function lay({ spot = hollow, at, faces, fingers: way }) {
   const n = unit(faces), z = n.map(v => -v), k = dot(way, z), y = unit(way.map((v, i) => v - k * z[i])), x = cross(y, z)
   const turn = p => [0, 1, 2].map(i => x[i] * p[0] + y[i] * p[1] + z[i] * p[2]), move = turn(spot).map((v, i) => at[i] - v)
   const turnInto = q => [dot(q, x), dot(q, y), dot(q, z)]
-  return { x, y, z, move, turnInto, out: p => turn(p).map((v, i) => v + move[i]), into: p => turnInto(p.map((v, i) => v - move[i])) }
+  return { x, y, z, move, turnInto, into: p => turnInto(p.map((v, i) => v - move[i])) }
 }
 
 // How close a finger bone comes to touching.
@@ -208,7 +208,14 @@ const lying = ([x, y, z]) => [x, -z, y]
 // Solve a whole grip. `wrap` names the fingers that close on their own, `to`
 // gives the others a spot in the frame of the thing.
 function grip({ solid, hand, wrap = [0, 1, 2, 3], to = {}, thumb, sides = beside, closing = {}, set = {}, arm = elbow }) {
-  const place = lay(hand), local = (x, y, z) => solid(...place.out([x, y, z]))
+  // A grip tests thousands of points against the item. Change coordinates
+  // directly so each sample needs no intermediate vectors.
+  const place = lay(hand), { x, y, z, move } = place
+  const local = (a, b, c) => solid(
+    x[0] * a + y[0] * b + z[0] * c + move[0],
+    x[1] * a + y[1] * b + z[1] * c + move[1],
+    x[2] * a + y[2] * b + z[2] * c + move[2],
+  )
   const pose = { fingers: fingers.map((_, i) => [.3, .4, .25, sides[i]]), thumb: [0, .4, .7, .2, .2] }
   for (const i in set) pose.fingers[i] = [...set[i], sides[i]]
   for (const i of wrap) pose.fingers[i] = close(i, sides[i], local, closing)

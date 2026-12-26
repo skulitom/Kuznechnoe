@@ -180,8 +180,13 @@ export function findsHand(kind) {
     const bundle = bundleModel(), hand = carryHand('wrap', bundle, 'sticks'), [mitten] = hand.children
     hand.userData.show = count => {
       const size = count < 2 ? 1 : count < 6 ? 5 : 9, key = size + ' sticks'
-      mitten.geometry = gloveFor(key, 'wrap', bundle.userData.bare(size))
-      joinArm(hand, mitten)
+      // Making bare sticks builds up to nine branch meshes. They are only
+      // needed the first time a grip of this size is fitted.
+      const grip = gloves[key] ?? gloveFor(key, 'wrap', bundle.userData.bare(size))
+      if (mitten.geometry !== grip) {
+        mitten.geometry = grip
+        joinArm(hand, mitten)
+      }
       bundle.userData.show(count)
     }
     return hand
@@ -230,10 +235,11 @@ function squeezed({ fingers: [[a, b, c, side], ...rest], thumb }) {
 // mouth, and `userData.show` opens the pack and takes the bites.
 let ready
 export function foodHand(id) {
-  const { group: model, hold: [kind, ...sizes], lips, show, piece, crumb, rod, cord, animate } = foodModel(id), { way, portions } = food(id)
+  const { group: model, hold: [kind, ...sizes], rim, lips, show, piece, crumb, rod, cord, animate } = foodModel(id), { way, portions } = food(id)
   const plate = kind === 'plate', about = { id, kind: kind === 'pinch' ? 'grip' : kind, lips, way, piece, crumb, portions, rod, show, animate }
-  // The fingers close on the full pack.
-  show(portions, false)
+  // Fit a full pack, but only the rim of a dish. All recipes on the same
+  // crockery share a glove, whatever is served on it.
+  if (!rim) show(portions, false)
   let hand
   // The end of a rope, with whatever it pulls left behind, a handle, or a whole rope coiled up.
   if (['cord', 'handle', 'coil', 'bar'].includes(kind)) hand = carryHand('fist', cord(), id)
@@ -261,7 +267,8 @@ export function foodHand(id) {
   }
   else {
     const under = kind === 'under'
-    hand = carryHand(under ? kind : plate ? ['edge', true] : 'edge', model, id, (plate || under) && [-Math.PI / 2, 0, 0])
+    hand = carryHand(under ? kind : plate ? ['edge', true] : 'edge', model, rim ?? id, (plate || under) && [-Math.PI / 2, 0, 0])
+    if (rim) show(portions, false)
     about.level = plate && plated(id)
   }
   if (!['skewer', 'grip', 'pinch', 'rod', 'fish', 'cord', 'handle', 'coil', 'bar'].includes(kind)) about.show = (left = portions, eating = false) => {

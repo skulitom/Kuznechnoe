@@ -177,6 +177,25 @@ function overFingers(held) {
   return Math.min(...lines.slice(0, -1).map(({ radius, curve }) => Math.min(...curve.getPoints(12).map(p => p.distanceTo(tip))) - radius - thumb.radius))
 }
 
+test('a glove fits the rim of a plate or bowl while the portions stay independent', t => {
+  canvas(t)
+  const pancakes = foodHand('home-pancakes'), pasta = foodHand('home-pasta')
+  const pelmeni = foodHand('home-pelmeni'), vareniki = foodHand('home-vareniki')
+  const glove = hand => hand.children[0].geometry
+  assert.equal(glove(pancakes), glove(pasta))
+  assert.equal(glove(pelmeni), glove(vareniki))
+  assert.notEqual(glove(pancakes), glove(pelmeni))
+  const visible = hand => {
+    let meshes = 0
+    hand.userData.item.traverseVisible(node => { if (node.isMesh) meshes++ })
+    return meshes
+  }
+  assert.equal(visible(pancakes), 2)
+  pancakes.userData.show(0)
+  assert.equal(visible(pancakes), 1)
+  assert.equal(visible(pasta), 2)
+})
+
 test('the fingers close on whatever is held', t => {
   canvas(t)
   const loose = []
@@ -207,6 +226,12 @@ test('a fist opens as the armful of sticks grows, and closes on the big cracker'
   }
   assert.ok(wide(1) < wide(5) - .008, `${wide(1)} ${wide(5)}`)
   assert.ok(wide(9) > wide(5) + .004, `${wide(5)} ${wide(9)}`)
+  const sticks = bundle.userData.item
+  sticks.userData.bare = () => assert.fail('a known grip should not rebuild branches')
+  for (const count of [9, 8, 5, 4, 1]) {
+    bundle.userData.show(count)
+    assert.equal(sticks.children.filter(stick => stick.visible).length, count)
+  }
   const [index, middle] = spaces(crackerHand('owls'))
   assert.ok(Math.abs(index) < .006 && Math.abs(middle) < .006, `${index} ${middle}`)
 })

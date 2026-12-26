@@ -379,7 +379,7 @@ export function dishModel(id, portions) {
   inner.add(crockery(!!bowl))
   const material = id === 'home-pancakes' ? once('griddle', griddle) : plain()
   const show = levels(inner, id, left => fill(left / portions, level(left / portions), reach(inside, level(left / portions))), material)
-  return { group, hold: ['plate'], lips: new T.Vector3((bowl ? .028 : .03) - r - .012, bowl ? .055 : .062, 0), piece: () => cutlery(id + ' fork', piece), show }
+  return { group, hold: ['plate'], rim: bowl ? 'bowl' : 'plate', lips: new T.Vector3((bowl ? .028 : .03) - r - .012, bowl ? .055 : .062, 0), piece: () => cutlery(id + ' fork', piece), show }
 }
 
 // Contents of tins and jars: the colour of the surface and what lies in it.
