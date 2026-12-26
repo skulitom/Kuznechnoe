@@ -4,7 +4,7 @@ import { kerbLayer } from './kerbstones.js'
 import { roadFurniture, spread } from './roadFurniture.js'
 import { rowan } from './rowan.js'
 import {
-  pionerskaya, roadWidth, half, streetLength, spot, beside, kerbs, mouthSides, corners, fence, footpath, gravelPath, wornPath, lawnPath, onShortcut,
+  pionerskaya, roadWidth, half, streetLength, spot, beside, kerbs, mouthSides, corners, fence, footpath, schoolApproach, wornPath, lawnPath, onShortcut,
   bump, lamps, lotLamp, trodden, poplars, trees, thicket, maple, rowans, boulders, sheets, waste, slabs,
 } from './pionerskayaPlan.js'
 
@@ -14,17 +14,13 @@ const line = (points) => points.map(([s, off]) => spot(s, off).slice(0, 2))
 // Returns true when it has laid this line of the map.
 export function pionerskayaRoad(points, name, w, { strip, asphalt, roads, footway, H }) {
   // The footpath to the school lies between the fence and the poplars.
-  if (w === 1.55 && points[0][0] === 1175.1 && points[0][1] === -341.2) {
+  const approach = schoolApproach(points, w)
+  if (approach) {
     const { from, to, off, wide } = footpath
     strip(roads, beside(from, to + .4, off), wide + .5, .029, 0xaea48e)
     strip(asphalt, beside(from, to, off), wide, .068, 0x8d8a85)
-    const gravel = line(gravelPath)
-    strip(footway, gravel, 1.9, .058, 0xb9ae9d, 2.6)
-    // The mapped path reaches the drive at 138.6 m. The gravel runs out
-    // early, with a single tread round the tip of the kerb before the drive.
-    const [s, tip] = kerbs[5][0]
-    const turn = line([[s - .8, tip - .47], [s + .42, tip - .47]])
-    strip(footway, [gravel.at(-1), points[1], ...turn, points[0]], .72, .046, 0xaf9f83, 2.3)
+    strip(footway, approach.gravel, 1.9, .058, 0xb9ae9d, 2.6)
+    strip(footway, approach.turn, .72, .046, 0xaf9f83, 2.3)
     return true
   }
   if (name !== pionerskaya) return false

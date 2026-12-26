@@ -66,6 +66,17 @@ export const fence = { from: 8, to: 110, off: 3.86, panel: 2, high: 1.02 }
 export const footpath = { from: 3.4, to: 111, off: 5.25, wide: 3.3 }
 // From the end of the asphalt it goes on as gravel and runs out into the shoulder.
 export const gravelPath = [[110.6, 5.3], [114.6, 5.2], [119, 4.9], [123.6, 4.6], [128, 4.7]]
+// The mapped walk reaches the drive at 138.6 m. The gravel runs out
+// early, with a single tread round the tip of the kerb before the drive.
+// Keep the change underfoot at the same point as the change of surface.
+export function schoolApproach(points, width) {
+  if (width !== 1.55 || points[0][0] !== 1175.1 || points[0][1] !== -341.2) return
+  const gravel = gravelPath.map(p => spot(...p).slice(0, 2))
+  const [s, tip] = kerbs[5][0]
+  const turn = [gravel.at(-1), points[1], spot(s - .8, tip - .47).slice(0, 2),
+    spot(s + .42, tip - .47).slice(0, 2), points[0]]
+  return { gravel, turn }
+}
 // Feet have worn another line through the grass on the way to the bend. It passes the lamps
 // on the side of the road.
 export const wornPath = [along(1175.1, -341.2), [142, 5.2], [152, 4.9], [163, 4.7], [170, 4.1], [177, 4.6], [189, 5.1], [199, 4.7], [205, 4.2], [214, 4.8], [226, 4.5], [236, 4.1]]

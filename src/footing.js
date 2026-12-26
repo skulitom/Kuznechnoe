@@ -1,4 +1,7 @@
 import { roadIndex } from './roads.js'
+import { toLine } from './highway.js'
+import { molodyozhnaya, asphaltFrom, along, gapPath, wicketPath, trails, pavements } from './molodyozhnayaPlan.js'
+import { along as pioneerAlong, footpath, onShortcut, schoolApproach } from './pionerskayaPlan.js'
 import { hillPaths } from './lookout.js'
 import { yardTracks } from './novYards.js'
 import { shopWalks } from './shopApproaches.js'
@@ -89,8 +92,34 @@ export function flooring(s) {
 const softly = new Set(['grass', 'leaves', 'litter', 'earth', 'sand', 'bog'])
 export const softGround = (kind, season) => softly.has(kind) || season === 3 && kind === 'stone'
 
+// The map has one continuous surface for each of these streets. The
+// actual asphalt ends short of the junction, and the shortcuts across
+// the lawns are absent altogether. A crossing drive still takes precedence.
+function schoolGround(x, z, road, approach) {
+  if (road?.name === molodyozhnaya && along(x, z)[0] < asphaltFrom) return 'gravel'
+  if (road && road.width >= 2) return
+  if (x > 932 && x < 1056 && z > -396 && z < -216) {
+    const [s, off] = along(x, z)
+    if (pavements.some(p => s >= p.from && s <= p.to && Math.abs(off - p.off) <= p.wide / 2)) return 'asphalt'
+    if (toLine(gapPath, x, z) < .55 || toLine(wicketPath, x, z) < .47 ||
+      trails.some((path, i) => toLine(path, x, z) < (i ? .35 : .45))) return 'earth'
+  }
+  if (onShortcut(x, z)) return 'earth'
+  if (approach && x > 1047 && x < 1177 && z > -396 && z < -338) {
+    const [s, off] = pioneerAlong(x, z)
+    if (s >= footpath.from && s <= footpath.to && Math.abs(off - footpath.off) <= footpath.wide / 2) return 'asphalt'
+    if (toLine(approach.gravel, x, z) < .95) return 'gravel'
+    if (toLine(approach.turn, x, z) < .36) return 'earth'
+  }
+}
+
 // What the soles meet, from the same plans that draw the ground.
 export function footing(data) {
+  let approach
+  for (const [points, width] of data.roads) {
+    approach = schoolApproach(points, width)
+    if (approach) break
+  }
   const roads = roadIndex([...data.roads, ...hillPaths, ...yardTracks, ...shopWalks, ...pavedYards(data)])
   const rails = roadIndex(data.rails.filter(([, platform]) => !platform).map(([line]) => [line, 2 * ballast, true, '']))
   // Each step only needs polygons crossing its 32 m strip. Keep the exact
@@ -134,6 +163,8 @@ export function footing(data) {
       return Math.hypot(u, w) < 12 && road && !road.dirt || Math.hypot(x - crossing.x, z - crossing.z) < 4 ? 'concrete' : 'ballast'
     }
     if (block || road?.stairs) return rock(x, z) ? 'stone' : 'concrete'
+    const school = schoolGround(x, z, road, approach)
+    if (school) return school
     if (road && !road.dirt) return 'asphalt'
     if (road) return road.width < 2 ? 'earth' : 'gravel'
     if (onYardDrive(x, z) || onPowerDrive(x, z)) return 'gravel'
