@@ -36,19 +36,20 @@ export default `
 50 64 83 lakomka
 93 96 96 fruktovoe
 83 191 134 kirieshki semechki fistashki rest-kirieshki rest-semechki rest-fistashki
-125 132 66 borodinsky darnitsky kirpich
-90 94 89 nareznoy
+125 133 65 borodinsky
+125 132 66 darnitsky kirpich
+90 94 88 nareznoy
 39 111 51 bublik
 27 74 75 semerenko aport
 24 65 66 mandarin
 39 57 57 lemon
 27 70 70 tomato
 36 36 64 cucumber
-41 141 46 vatrushka
-100 55 46 bulochka
-49 70 55 pirozhok
-44 98 43 sloyka
-28 114 55 cheburek
+44 126 43 vatrushka
+100 60 42 bulochka
+51 66 54 pirozhok
+45 98 44 sloyka
+35 106 54 cheburek
 125 82 82 kruzhka
 115 68 68 soktomat sokyabloko sokbereza gazirovka home-coffee home-barley home-cocoa home-kisel mors travyanoy
 101 326 101 dushes baikal tarhun chernoburatino
@@ -100,9 +101,9 @@ export default `
 47 163 47 puzyri
 31 203 144 pistolet
 4 71 6 ledenets
-23 89 46 kalitka
-33 76 34 chernichnik
-84 62 38 slivochnaya
+25 87 45 kalitka
+33 79 34 chernichnik
+87 62 37 slivochnaya
 67 89 67 gorchitsa hren rest-gorchitsa rest-hren
 108 98 98 dip-salsa dip-ranch rest-dip-salsa rest-dip-ranch
 66 92 25 pepper

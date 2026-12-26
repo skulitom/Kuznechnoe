@@ -156,7 +156,184 @@ function ring(share) {
   return merge(pieces)
 }
 
+// Profiles run from the centre of the tray to the top of the filling.
+// Radius is a fraction of the footprint, height is in millimetres.
+function pastry(rx, rz, profile, shape, sides = 72) {
+  return sweep(profile.length - 1, sides, (t, a, i) => {
+    const [r, h, tint] = profile[i], u = sin(a), v = cos(a)
+    const grain = bake(rx * u * r / 1000, h / 1000, rz * v * r / 1000)
+    const [radius, y, color = tint] = shape(r, h, a, grain, tint)
+    const wobble = 1 + r * (.009 * sin(3 * a + 1) + .012 * cos(5 * a) + .021 * (grain - .5))
+    const scale = max(.0001, radius) * wobble / 1000
+    const toast = ink.setHex(color).multiplyScalar(.8 + .4 * grain).getHex()
+    return [rx * u * scale, (y + r * (grain - .5)) / 1000, rz * v * scale, toast]
+  })
+}
+
+// The high, pleated rye edge folds over the potato. The tip of each
+// pinch catches more heat than the crease underneath.
+function kalitka() {
+  const skin = pastry(70, 47, [
+    [0, -12, 0x965c31], [.86, -12, 0x975933], [.96, -10, 0x844421], [.99, -6, 0xb27b42],
+    [1, 1, 0x9e5728], [.98, 7, 0xad6d35], [.94, 10, 0x81411d], [.89, 10, 0xa36431],
+    [.84, 6, 0x61371d], [.81, 6, 0xc9822a], [.75, 8, 0xefa947], [.64, 9, 0xfbd778],
+    [.51, 10, 0xffe396], [.38, 10, 0xffda80], [.26, 10, 0xffe097], [.14, 10, 0xffe193], [0, 10, 0xffda82],
+  ], (r, h, a, g, c) => {
+    const fold = cos(22 * a + 1.9 * sin(2 * a) + .11 * h)
+    const pinch = ease(h, -8, 9) * fold
+    if (r > .81) return [r + .052 * pinch, h - 2.5 * pinch, shade(c, 0x6e3315, .38 * pinch)]
+    const ripple = sin(31 * r + sin(4 * a)) * r * .95
+    return [r + .025 * r * pinch, h + ripple + r * 3 * (g - .5), h > 0 ? shade(c, 0xb46113, ease(g, .59, .9)) : c]
+  }, 132)
+  return { size: [.142, .026, .096], skin, flesh: (y, z) => y > -.006 && abs(z) < .034 ? 0xfaebbd : 0x9a6a3c }
+}
+
+function blueberry(i) {
+  const r = 5.1 + scatter(i) * 1.9, tint = shade(0x261934, 0x53487a, scatter(i + 30))
+  // Bloom on the shoulder and a dark, sunken five-point calyx.
+  const berry = pastry(r, r, [
+    [0, -4, 0x41142f], [.82, -2.5, 0x311222], [1, .4, tint], [.87, 3, tint],
+    [.55, 4.3, shade(tint, 0x909ace, .25)], [.29, 4.4, 0x21162e], [.17, 3.6, 0x170e29], [0, 3.8, 0x3a2645],
+  ], (r, h, a) => [r + (r === .29 ? .09 * cos(5 * a) : 0), h], 10)
+  const angle = i * 2.4, distance = .028 * sqrt(i / 21)
+  return berry.rotateX(sin(i) * .74).rotateZ(cos(i * 5) * .75)
+    .translate(distance * sin(angle), .014 - distance * .13 + .002 * scatter(i + 70), distance * cos(angle))
+}
+
+function chernichnik() {
+  const shell = pastry(40, 40, [
+    [0, -13, 0xd7903e], [.73, -13, 0xb35c24], [.83, -11, 0xd78027], [.95, 3, 0xe99943],
+    [1, 9, 0xc9762b], [.99, 12, 0xe29643], [.94, 13, 0xffc568], [.86, 12, 0xbd5d1e],
+    [.83, 9, 0x6b1834], [.75, 10, 0x52132f], [.63, 11, 0x771e44], [.39, 12, 0x441430], [0, 13, 0x481034],
+  ], (r, h, a) => [r + (r >= .81 ? .029 * cos(20 * a) : 0), h], 100)
+  return { size: [.082, .036, .082], skin: merge([shell, ...Array.from({ length: 21 }, (_, i) => blueberry(i))]).translate(0, 0, -.006),
+    flesh: (y, z) => y > -.006 && abs(z + .006) < .031 ? 0x551933 : 0xecc684 }
+}
+
+function creamBun() {
+  // A piping nozzle leaves curling ridges below the powdered lid.
+  const skin = pastry(44, 44, [
+    [0, -27, 0xbc6828], [.63, -27, 0x9e4a20], [.8, -24, 0xc2712e], [.96, -15, 0xe89d44],
+    [1, -6, 0xc76f22], [.98, 1, 0xd68126], [.95, 3, 0x9c4718], [.83, 3, 0xf7cf82],
+    [.8, 4, 0xd6a769], [.88, 5, 0xf5e2bd], [.96, 9, 0xfff7db], [.96, 12, 0xfffbeb],
+    [.92, 15, 0xfff6d7], [.79, 18, 0xebcf9f], [.72, 18, 0xad5c26], [.85, 18, 0xcd762a],
+    [.88, 21, 0xe2a34b], [.83, 25, 0xc56919], [.74, 29, 0xa94814], [.63, 32, 0xbf5620],
+    [.5, 34, 0xd07a32], [.34, 35, 0xd88439], [.18, 36, 0xe69945], [0, 36, 0xdf8a41],
+  ], (r, h, a, g, c) => {
+    if (h > 3 && h < 18) {
+      const swirl = 10 * a + .16 * h, ridge = cos(3 * swirl)
+      return [r + .056 * sin(swirl) + .029 * ridge, h + .95 * cos(swirl)]
+    }
+    const flour = ease(h, 25, 38) * ease(g, .23, .68)
+    return [r, h, shade(c, 0xfff8ed, .92 * flour)]
+  }, 120)
+  return { size: [.092, .064, .092], skin, flesh: y => y > .003 && y < .018 ? 0xfffdf5 : 0xf3dcab }
+}
+
+function vatrushka() {
+  const profile = [
+    [0, -21, 0xa85520], [.58, -21, 0xb2591c], [.84, -17, 0xe69740], [.96, -9, 0xf7bc6b],
+    [1, 0, 0xe89b42], [.98, 10, 0xce6418], [.93, 17, 0xb34910], [.84, 21, 0xa33a0c],
+    [.77, 21, 0xc5530d], [.71, 18, 0xd46c1b], [.68, 14, 0x983811],
+  ]
+  for (let i = 11; i >= 0; i--) profile.push([i * .06, 19 - i * .37, 0xffe8a1])
+  const skin = pastry(70, 70, profile, (r, h, a, g, c) => {
+    if (r > .66 || h < 0) return [r, h + r * sin(3 * a + .7), shade(c, 0x94320b, g * ease(h, 4, 25))]
+    const curd = 1.8 * (scatter(47 * a + r) - .5) * r + 2.7 * (g - .5)
+    const spot = ease(.54 * g + .12 * curd + .17 * r + .61 * scatter(17 * a - r) * ease(r, 0, .1), .78, 1.31)
+    return [r, h + curd, shade(c, 0xbf5a17, spot)]
+  }, 96)
+  return { size: [.142, .046, .142], skin, flesh: (y, z) => y > -.003 && abs(z) < .04 ? 0xfbedbd : 0xf0d295 }
+}
+
+// Three rolls proofed side by side have pale seams between their dark tops.
+function sweetBun() {
+  const pieces = []
+  for (const side of [-1, 0, 1]) {
+    const roll = pastry(31, 50, [
+      [0, -29, 0xb05e20], [.7, -29, 0xb26824], [.88, -25, 0xd48232], [.95, -17, 0xeaa951],
+      [1, -6, 0xf7bf71], [1, 4, 0xe49642], [.96, 12, 0xc66d20], [.88, 18, 0xb35214],
+      [.75, 24, 0xb24a11], [.56, 28, 0xa6380c], [.32, 31, 0x9a340a], [0, 32, 0xb14511],
+    ], (r, h, a, g, c) => {
+      const seam = side ? -side * sin(a) : abs(sin(a))
+      return [r, h - (side ? 3.2 * ease(h, -23, 24) : 0), shade(c, 0xffdd99, ease(seam * r, .43, .8))]
+    }, 48)
+    pieces.push(roll.translate(side * .036, 0, 0))
+    for (let i = 0; i < 7; i++) {
+      const a = (i + .9 * side) * 2.4, r = .48 * sqrt(scatter(i + 7 * side))
+      pieces.push(oval(side * .036 + .03 * sin(a) * r, .032 - .014 * r * r - .0032 * abs(side),
+        .049 * cos(a) * r, .0026, .0016, .0035, i % 3 ? 0x482017 : 0x71381b, [.2, i, .15], .25))
+    }
+  }
+  return { size: [.134, .062, .1], skin: merge(pieces).translate(0, 0, .004), flesh: 0xf6e4b8 }
+}
+
+
+// A folded seam is pinched alternately from either side of the pie.
+function pirozhok() {
+  const skin = sweep(72, 40, (t, a) => {
+    const x = .066 * (2 * t - 1), ring = max(.0001, 4 * t * (1 - t)) ** .63
+    const z = .035 * sin(a) * ring, h = .025 * cos(a) * ring
+    const g = bake(x, h, z), fold = cos(x * 513 + z * 380)
+    const seam = z - .0026 * sin(x * 513)
+    const ridge = ease(h, 0, .014) * max(0, 1 - (seam / .01) ** 2)
+    const y = max(-.022, h) + (.004 + .0023 * fold) * ridge + .0015 * (g - .5)
+    const gold = shade(0xffbd65, 0x98390c, .25 * g + .72 * ease(y, -.01, .025))
+    return [x, y, z, shade(gold, 0xffde89, (.55 + .39 * fold) * ridge)]
+  })
+  return { size: [.132, .052, .07], skin, flesh: (y, z) => Math.hypot(z * .8, y) < .015 ? 0x7f8f42 : 0xf1dcae }
+}
+
+// A rectangular sheet puffs up in thin laminated layers. The four
+// folded corners frame the jam, which stays low in the middle.
+function sloyka() {
+  const profile = [[0, -20, 0xb26121], [.86, -20, 0xba6427]]
+  for (let i = 0; i < 7; i++) {
+    const r = .99 - .011 * i, h = i * 4 - 18
+    profile.push([r, h, 0xf7b554], [r + .008, h + 1, 0xffd792], [r - .048, h + 2, 0xa14513])
+  }
+  profile.push([.92, 9, 0xe4811e], [.92, 14, 0xc96217], [.88, 18, 0xe17b1c],
+    [.8, 20, 0xc85b0f], [.73, 18, 0xee9530], [.69, 14, 0xffc66b], [.65, 11, 0xa84710],
+    [.62, 12, 0x87112a], [.56, 13, 0xc52936], [.47, 13, 0x7c0a18], [.38, 14, 0xb8182b],
+    [.28, 13, 0x921125], [.18, 14, 0xb91930], [0, 14, 0x8c0b1f])
+  const skin = sweep(profile.length - 1, 80, (t, a, i) => {
+    const [r, h, base] = profile[i], u = sin(a), v = cos(a)
+    const corner = (2 * u * v) ** 4, puff = ease(h, 5, 18)
+    const g = bake(u * .063 * r, h / 1000, v * .048 * r)
+    const square = (u ** 8 + v ** 8) ** (-1 / 8)
+    const edge = mix(square, 1 - .29 * corner, ease(.87 - r, 0, .22) * ease(h, 7, 11))
+    const jam = h >= 11 && r <= .62
+    const fold = .4 * sin(8 * a - i * .45) + .27 * cos(12 * a + i * .28) + (scatter(i + a) - .5) * .65
+    const radius = r * edge * (.986 + g * .03 + fold * .028)
+    const y = h + r * (sin(5 * a) * 1.6 + g * 2.8 + 2.3 * fold) + puff * r * (corner * 4 - 2) + sin(12 * a) * r * puff
+    const stain = jam ? shade(0x7e081e, 0xd72b40, .36 * g + .48 * scatter(a - i) * ease(r, 0, .18)) : base
+    const color = ink.setHex(stain).multiplyScalar(.39 + g + .22 * r * fold).getHex()
+    return [.063 * u * radius, y / 1000, .048 * v * radius, color]
+  })
+  return { size: [.128, .045, .098], skin, flesh: (y, z) => y > .007 && abs(z) < .026 ? 0x94132a : sin(y * 1830) > 0 ? 0xffebbf : 0xe9ac57 }
+}
+
+// A cheburek is folded along one side. Prongs crimp the curved edge
+// shut, and pockets of air blister and darken in the hot oil.
+function cheburek() {
+  const profile = [[0, -15], [.47, -14], [.69, -11], [.85, -6], [.96, -4], [1, -2], [1, 1], [.98, 3], [.94, 4], [.89, 4], [.85, 5]]
+  for (let j = 13; j >= 0; j--) profile.push([j * .062, 19 - 17 * (j * .062) ** 3])
+  const skin = sweep(profile.length - 1, 144, (t, a, i) => {
+    const [r, h] = profile[i], u = sin(a) * r, v = cos(a) * r
+    const x = .082 * u, z = .056 * v - .038 * u * u
+    const g = bake(x, h / 1000, z), crisp = ease(v, -.32, 0) * ease(r, .83, .9)
+    const crimp = crisp * (.5 + .5 * cos(36 * a + r * 4)) * ease(h, 0, 3)
+    const bubble = h > 6 ? ease(r, 0, .28) * ease(.33 * g + .67 * scatter(a + i), .63, .93) : 0
+    const y = h + r * (2 * g - 1 + sin(5 * a)) + 3.1 * bubble - crimp * 2.2
+    const toast = .24 + .5 * g + .46 * bubble + .22 * crimp - .17 * crisp
+    return [x, y / 1000, z, shade(0xffcc66, 0x933706, toast)]
+  })
+  return { size: [.164, .04, .116], skin, flesh: (y, z) => abs(y) < .007 && abs(z) < .038 ? 0x7b4a33 : 0xf0d6a0 }
+}
+
 const recipes = {
+  pirozhok, sloyka, cheburek,
+  kalitka, chernichnik, slivochnaya: creamBun, vatrushka, bulochka: sweetBun,
   borodinsky: () => tinLoaf(0x884421, 0x481e10, 0x81593e, true),
   darnitsky: () => tinLoaf(0xb06530, 0x6e2f11, 0xb08e63, false),
   kirpich: () => tinLoaf(0xeaa254, 0xaf5319, 0xf4dda2, false),

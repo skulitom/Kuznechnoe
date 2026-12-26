@@ -194,20 +194,6 @@ const bare = {
   tort: ([w, h, d]) => ({ skin: block(w * .95, h * .93, d * .84, (x, y, z) => abs(z) > d * .36 ? 0x5a2f1b : floor((z / d + .5) * 9) % 2 ? 0x6b3a20 : 0xe2b673, { relief: grooves(w, h, 10, 6, .0014) }), flesh: (y, z) => floor((z / d + .5) * 9) % 2 ? 0x6b3a20 : 0xe2b673 }),
   petushok: () => rooster(),
   ledenets: () => ({ skin: merge([oval(0, .03, 0, .0165, .0165, .0165, (x, y, z) => sin(5 * Math.atan2(x, z) + y * 260) > .2 ? 0xf7f1ea : 0xe0457f), part(new T.CylinderGeometry(.0021, .0021, .074, 9).translate(0, -.022, 0), 0xf6f2e6)]), flesh: 0xf28ab0, size: [.018, .108, .018] }),
-  // Rye dough pinched up round mashed potato, browned in the oven.
-  kalitka: () => ({ skin: merge([
-    oval(0, -.003, 0, .07, .0095, .047, speckle(0x8f5a2c, 0x6d4020, .35)), oval(0, .0025, 0, .054, .0098, .034, speckle(0xf4dc9a, 0xc98a36, .3)),
-    ...round(33, t => { const a = 2 * PI * t, k = 1 + .035 * sin(16.5 * a); return oval(.0615 * k * cos(a), .0045, .0405 * k * sin(a), .0085, .0072, .0062, t * 33 % 2 < 1 ? 0xa56c36 : 0x87532a, [0, -a, 0], .35) }),
-  ]), flesh: (z, y) => y > -.002 && abs(z) < .034 ? 0xfaebbd : 0x9a6a3c, size: [.142, .026, .096] }),
-  chernichnik: () => ({ skin: merge([
-    solid([[-.013, 0], [-.013, .03], [.011, .0405], [.0125, .038], [.007, .0345], [.007, 0]], speckle(0xd9984a, 0xb8742c, .3)), solid([[.0075, .0345], [.0095, .02], [.01, 0]], 0x3a2458),
-    ...round(27, t => { const i = t * 27, a = i * 2.39996, r = .0315 * sqrt((i + .5) / 28); return oval(r * cos(a), .0125 + .0045 * (1 - r / .032), r * sin(a), .0052, .0049, .0052, i % 4 < 1 ? 0x5a63a8 : 0x343a78, undefined, .3) }),
-  ]), flesh: (z, y) => y > .004 ? 0x4a2a6e : 0xecc684, size: [.082, .036, .082] }),
-  slivochnaya: () => ({ skin: merge([
-    oval(0, -.006, 0, .045, .021, .045, speckle(0xc8823a, 0xa9652a, .2)), oval(0, .012, 0, .04, .0115, .04, 0xfdf8ec),
-    ...round(9, t => oval(.0335 * cos(2 * PI * t), .012, .0335 * sin(2 * PI * t), .0105, .0095, .0105, 0xfffdf5, undefined, .5)), oval(0, .024, 0, .035, .0125, .035, speckle(0xd6924a, 0xb8742e, .2)),
-    ...round(20, t => oval(.027 * cos(20 * t * 2.4) * sqrt(t), .0365 - .009 * t, .027 * sin(20 * t * 2.4) * sqrt(t), .003, .001, .003, 0xffffff, undefined, .2)),
-  ]), flesh: (z, y) => y > .005 && y < .018 ? 0xfffdf5 : 0xf3dcab, size: [.092, .064, .092] }),
   tvorog: s => brick(s, curd), massa: s => ({ ...brick(s, speckle(0xf3e6c2, 0x7a4a2a, .06)), flesh: (y, z) => sin(y * 480) * cos(z * 610) > .82 ? 0x5e3520 : 0xf6ebcd }),
   syrok: s => glazed(s, dark), aleksandrov: s => glazed(s, 0x2b130c), druzhba: s => brick(s, 0xf3d57c), volna: s => brick(s, 0xf4dc92),
   rossiysky: s => cheese(s, 0xf0c552), gollandsky: s => cheese(s, 0xf3cd62),
@@ -222,11 +208,6 @@ const bare = {
   cabbage: () => ({ skin: merge([oval(0, 0, 0, .077, .072, .077, (x, y, z) => abs(sin(5 * Math.atan2(x, z) + 9 * y)) < .07 ? 0xe9efcf : 0xb4cb84),
     ...[0, 1, 2].map(i => part(new T.SphereGeometry(.0805, 64, 40, 0, 2.1, .35, 1.75).scale(1, .94, 1).rotateX(.16 * (i - 1)).rotateY(i * 2.1), (x, y, z) => leaf(((Math.atan2(x, z) - 1.05 - i * 2.1 + 15.7) % (2 * PI)) - PI, y, i ? 0x9fbd6a : 0x8fb05c)))]), size: [.158, .148, .158] }),
   myach: () => ({ skin: merge([oval(0, 0, 0, .079, .079, .079, 0xc8403a, undefined, 1.2), part(new T.CylinderGeometry(.0797, .0797, .02, 48, 1, true).rotateZ(.35), 0xf4e3a2)]), size: [.158, .158, .158] }),
-  vatrushka: () => ({ skin: merge([oval(0, 0, 0, .071, .021, .071, 0xcf8a3a), oval(0, .012, 0, .05, .013, .05, speckle(0xf8e7b0, 0xe6b45a, .2))]), flesh: (z, y) => y > .006 ? 0xfdf3cf : 0xf0d295, size: [.142, .046, .142] }),
-  bulochka: () => ({ skin: merge([...[-1, 0, 1].map(i => oval(i * .034, .002 - abs(i) * .003, 0, .033, .031 - abs(i) * .004, .05, i ? 0xd18c35 : 0xdc9c42)), ...[-2, -1, 0, 1, 2].map(i => oval((i % 2) * .012, .031, i * .013, .003, .0018, .003, 0x33231c))]), flesh: 0xf6e4b8, size: [.134, .062, .1] }),
-  pirozhok: () => ({ skin: merge([oval(0, 0, 0, .066, .026, .035, 0xc77c33), ...[-1, 0, 1].map(i => oval(i * .026, .0235 - .003 * abs(i), 0, .0035, .003, .013, 0xe6b877))]), flesh: (z, y) => hypot(z * .8, y) < .015 ? 0x7f8f42 : 0xf1dcae, size: [.132, .052, .07] }),
-  sloyka: () => ({ skin: merge([0, 1, 2, 3].map(i => part(block(.128 - i * .008, .009, .098 - i * .007, i % 2 ? 0xc27a35 : 0xe3a550, { soft: .003 }).translate(0, -.015 + i * .0095, 0), i % 2 ? 0xb87030 : 0xe0a04c)).concat(oval(0, .0195, 0, .044, .005, .032, 0x8f2430))), flesh: (z, y) => floor(abs(y * 420)) % 2 ? 0xf5dfaa : 0xd6a058, size: [.128, .045, .098] }),
-  cheburek: () => ({ skin: merge([oval(0, 0, 0, .082, .0145, .058, speckle(0xd49a3d, 0xa9651c, .3)), oval(-.005, .004, .004, .056, .0165, .036, 0xdca648)]), flesh: (z, y) => abs(y) < .007 && abs(z) < .038 ? 0x7b4a33 : 0xf0d6a0, size: [.164, .04, .116] }),
   fruktovoe: ([w, h]) => ({ skin: solid([[h * .42, w * .4], [h * .86, w * .445], [h * .95, w * .4], [h * 1.03, w * .3], [h * 1.07, w * .14], [h * 1.08, 0]].flatMap(([y, r], i, all) => i ? round(4, t => [all[i - 1][0] + (y - all[i - 1][0]) * t, all[i - 1][1] + (r - all[i - 1][1]) * t]).slice(1) : [[y, r]]), speckle(0xe4637a, 0xf08c9a)), flesh: 0xee8092 }),
 }
 // Burnt sugar poured into a flat mould, on a stick.

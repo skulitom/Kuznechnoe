@@ -397,7 +397,7 @@ test('copies of a baked item share each cut but take bites independently', () =>
     model.group.traverseVisible(o => { if (o.isMesh) shapes.push(o.geometry) })
     return shapes
   }
-  for (const id of ['borodinsky', 'nareznoy', 'bublik']) {
+  for (const id of ['borodinsky', 'nareznoy', 'bublik', 'chernichnik', 'sloyka']) {
     const a = foodModel(id), b = foodModel(id), { portions } = food(id)
     a.show(portions, false)
     b.show(portions, false)
