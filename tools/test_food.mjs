@@ -562,6 +562,31 @@ test('steam leaves with the tea cup and respects reduced motion', () => {
   assert.ok(!steaming(Infinity, true))
 })
 
+test('the juice spout stays on the carton and the condensed milk tin empties', () => {
+  const carton = foodModel('juice-apple'), tin = foodModel('sgush')
+  function contents(model, left, open) {
+    const visible = []
+    model.show(left, open)
+    model.group.traverseVisible(o => {
+      if (!o.isMesh) return
+      o.geometry.computeBoundingBox()
+      visible.push(o)
+    })
+    return visible
+  }
+  const top = meshes => Math.max(...meshes.map(o => o.geometry.boundingBox.max.y))
+  const capped = contents(carton, 5, false), opened = contents(carton, 4, true)
+  assert.ok(top(capped) > top(opened))
+  assert.ok(top(opened) > .26)
+  assert.equal(top(contents(carton, 0, true)), top(opened))
+  const empty = contents(tin, 0, true), full = contents(tin, 4, true)
+  const layer = full.find(mesh => !empty.includes(mesh))
+  const filledTo = layer.position.y
+  assert.ok(contents(tin, 1, true).includes(layer))
+  assert.ok(layer.position.y < filledTo)
+  assert.ok(!contents(tin, 4, false).includes(layer))
+})
+
 test('bubbles rise in carbonated drinks and stay still with reduced motion', t => {
   const saved = { ...flow }
   t.after(() => Object.assign(flow, saved))

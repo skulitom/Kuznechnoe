@@ -13,6 +13,7 @@ import { bakedGood } from './bakeryModel.js'
 import { dishModel, inTins, openTin } from './dishModel.js'
 import { food, glasses, plated } from './foodPlan.js'
 import { foil, gloss, merge, milky, oval, paperBack, part, plain, round, smeared, solid, spare, speckle, swatch } from './foodParts.js'
+import { cap, seal, spout, spread, tinLining, tinTop, tubPrint } from './packageDetails.js'
 import { glassware } from './glassware.js'
 import { drinkIn, late } from './liquid.js'
 import { isSkewer } from './firePlan.js'
@@ -205,7 +206,7 @@ function homeJar(id) {
     c.font = `bold ${Math.round(tall * .4)}px Georgia`
     for (const x of [.25, .75]) c.fillText(title, wide * x, tall * .52, wide * .42)
   })
-  const lid = part(fit(form.cap, [w * .9, h * .13, d * .9], h * .885), cover)
+  const lid = cap('jar', w * .9, h * .13, h * .885, cover)
   return { size, skin, label: readable(part(fit(form.sleeve, [w * 1.012, .046, d * 1.012], h * .22))), solid: part(fit(form.jar, size), inside), lid, shape: 'jar' }
 }
 // Printed packs: everything on the shelves with a label, whole or opened.
@@ -219,13 +220,12 @@ function classicPack(id) {
     add(label, 'sleeve', [w * wide, tall, d * wide], foot * h)
     add(solidParts, body[shape], [w, h, d], 0, shape === 'tin' ? 0xc9cbc8 : tint)
   }
-  const top = (y, wide, color, list = lid) => add(list, 'top', [wide, .001, wide], y, color), cap = (y, wide, tall, color) => add(lid, 'cap', [wide, tall, wide], y - tall, color)
-  if (shape === 'tin') top(h - .003, w * .94, 0xc3c5c1, solidParts)
-  else if (shape === 'tub') top(h, w * .985, tint)
-  else if (shape === 'milk') cap(h * 1.008, w * .6, h * .045, cover)
-  else if (shape === 'pet') cap(h * .996, w * .36, h * .055, cover)
-  else if (shape === 'jar') cap(h * 1.005, w * .9, h * .1, cover)
-  else if (shape === 'glass') cap(h + .001, w * .43, .01, cover)
+  if (shape === 'tin') lid.push(tinTop(w, h))
+  else if (shape === 'tub') lid.push(seal(w, h))
+  else if (shape === 'milk') lid.push(cap(shape, w * .6, h * .045, h * .963, cover))
+  else if (shape === 'pet') lid.push(cap(shape, w * .36, h * .055, h * .941, cover))
+  else if (shape === 'jar') lid.push(cap(shape, w * .9, h * .1, h * .905, cover))
+  else if (shape === 'glass') lid.push(cap(shape, w * .43, .01, h - .009, cover))
   return { size: [w, h, d], skin, label: readable(merge(label)), solid: solidParts.length && merge(solidParts), lid: lid.length && merge(lid), shape }
 }
 // A jar of dip: its label goes round twice, as wide as the picture on the shelf.
@@ -246,7 +246,7 @@ function dipJar(id) {
   })
   return {
     size, skin, shape: 'jar', label: readable(part(fit(form.sleeve, [w * 1.012, h * .62, d * 1.012], h * .13))), solid: part(fit(form.jar, size), key === 'salsa' ? 0xb8301a : 0xf0c25a),
-    lid: part(fit(form.cap, [w * .9, h * .13, d * .9], h * .885), key === 'salsa' ? 0xc3131e : 0x22449b),
+    lid: cap('jar', w * .9, h * .13, h * .885, key === 'salsa' ? 0xc3131e : 0x22449b),
   }
 }
 function marketPack(id) {
@@ -259,7 +259,8 @@ function marketPack(id) {
   const boxed = shape === 'carton' || shape === 'box'
   return {
     size, skin, shape: boxed ? 'block' : 'pillow', label: readable(part(fit(shapes()[boxed ? 'block' : 'pillow'], [w, h, d]))),
-    lid: shape === 'carton' && part(new T.CylinderGeometry(.0144, .0144, .019, 20).translate(0, h + .008, .008), ['pear', 'village'].includes(key) ? 0x136f34 : 0xf4f0e6),
+    solid: shape === 'carton' && spout(h),
+    lid: shape === 'carton' && cap('juice', .0288, .014, h + .0035, ['pear', 'village'].includes(key) ? 0x136f34 : 0xf4f0e6).clone().translate(0, 0, .008),
   }
 }
 function photoPack(id) {
@@ -397,13 +398,15 @@ export function foodModel(id) {
     const paper = glued ? paperLabel(shape) : pack.label, whole = mesh(packed, paper, skin)
     if (seen && shape !== 'soda') mesh(packed, paper, paperBack()).scale.set(.994, 1, .994)
     else if (pack.solid) mesh(packed, pack.solid, shape === 'tin' ? gloss() : plain())
-    const lid = pack.lid && mesh(packed, pack.lid, plain()), cream = { smetana: 0xfaf6ea, chudo: 0xf2a9b8, rastishka: 0xf3ecc8, yantar: 0xf3dc98, viola: 0xf6e4ac, ikorka: 0xf0b48c }[id]
+    const lid = pack.lid && mesh(packed, pack.lid, gloss()), cream = { sgush: 0xf9e2ac, varenka: 0xbd6627, kakao: 0x763718, smetana: 0xfaf6ea, chudo: 0xf2a9b8, rastishka: 0xf3ecc8, yantar: 0xf3dc98, viola: 0xf6e4ac, ikorka: 0xf0b48c }[id]
+    if (shape === 'tub') mesh(lid, tubPrint(w, h), pack.skin)
     let opened, inside
     if (cream) {
       // A spoonful lower each time, with some of it left on the wall.
       inside = new T.Group()
-      inside.add(new T.Mesh(part(fit(shapes().top, [1, .001, 1]), cream), milky()))
-      mesh(inside, part(pack.label.clone(), cream), smeared()).scale.set(.985, 1, .985)
+      inside.add(new T.Mesh(spread(cream), milky()))
+      if (shape === 'tin') mesh(inside, tinLining(w, h), gloss())
+      else mesh(inside, part(pack.label.clone(), cream), smeared()).scale.set(.985, 1, .985)
       packed.add(inside)
     }
     if (shape === 'soda' || shape === 'pillow') {
@@ -420,7 +423,8 @@ export function foodModel(id) {
           const [layer] = inside.children, up = .08 + .84 * left / portions
           inside.visible = open
           layer.position.y = h * up
-          layer.scale.x = layer.scale.z = w * (.82 + .13 * up) * .985
+          layer.scale.x = layer.scale.z = w * (shape === 'tin' ? .92 : (.82 + .13 * up) * .985)
+          layer.visible = left > 0
         }
         if (opened) {
           opened.visible = open
@@ -457,7 +461,7 @@ export function foodModel(id) {
   const sleeve = pack && !['lakomka', 'lasunka', 'sovcup', 'stakan', 'pryanik', 'rossiysky', 'gollandsky'].includes(id) && id !== 'fruktovoe' && !familyMeat.has(id)
   const { skin: core, flesh, material } = content ?? { skin: part(pack.label.clone().translate(0, -h / 2, 0)), flesh: speckle2(id) }
   const axis = across ? 'x' : 'y', direction = across ? -1 : 1, stages = new Map(), length = across ? w : h
-  const whole = pack && mesh(packed, pack.label, pack.skin), lid = pack?.lid && mesh(packed, pack.lid, plain()), bites = new T.Group()
+  const whole = pack && mesh(packed, pack.label, pack.skin), lid = pack?.lid && mesh(packed, pack.lid, gloss()), bites = new T.Group()
   if (id === 'fruktovoe') whole.visible = true
   inner.add(bites)
   function stage(eaten) {
@@ -545,7 +549,7 @@ function takenHome(id, pack, content) {
   whole.position.y = -h * (holds[pack.shape] ?? .42)
   whole.add(new T.Mesh(pack.label, pack.skin))
   if (pack.solid) whole.add(new T.Mesh(pack.solid, pack.shape === 'tin' ? gloss() : plain()))
-  if (pack.lid) whole.add(new T.Mesh(pack.lid, plain()))
+  if (pack.lid) whole.add(new T.Mesh(pack.lid, gloss()))
   return { group, hold: ['wrap'], lips: new T.Vector3(0, h * .55, 0), show() {} }
 }
 // A tin or a jar with its lid on, and then open. Flat tins lie on the hand.
@@ -567,7 +571,7 @@ function tinned(id, pack, portions) {
     inner.position.y = -h * holds.tin
     inner.add(label)
     if (pack.solid) closed.add(new T.Mesh(pack.solid, gloss()))
-    if (pack.lid) closed.add(new T.Mesh(pack.lid, plain()))
+    if (pack.lid) closed.add(new T.Mesh(pack.lid, gloss()))
   }
   const [x, y] = [inner.position.x, inner.position.y + tall]
   return {

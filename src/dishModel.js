@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { can, glass, preserve } from './preserves.js'
+export { inTins } from './preserves.js'
 import { crockery, fork, insideBowl, insidePlate, spoon } from './dishWare.js'
 import { block, gloss, merge, oval, part, plain, round, solid, speckle } from './foodParts.js'
 
@@ -382,48 +384,24 @@ export function dishModel(id, portions) {
   return { group, hold: ['plate'], rim: bowl ? 'bowl' : 'plate', lips: new T.Vector3((bowl ? .028 : .03) - r - .012, bowl ? .055 : .062, 0), piece: () => cutlery(id + ' fork', piece), show }
 }
 
-// Contents of tins and jars: the colour of the surface and what lies in it.
-const fish = (x, y, z, long, color, turn) => merge([
-  oval(x, y, z, long, .0042, .0068, speckle(color, 0xe9d9b0, .3), [0, turn, 0], .4),
-  part(new T.ConeGeometry(.0052, .009, 5).scale(1, 1, .4).rotateZ(PI / 2).translate(long + .001, 0, 0).rotateY(turn).translate(x, y, z), color),
-])
-const rows = (n, R, make) => Array.from({ length: n }, (_, i) => make((i - (n - 1) / 2) * 2 * R / n, i))
-const contents = {
-  goroshek: { color: 0xa3a558, bits: (y, r) => strewn(62, r * .92, (x, z, i) => ball(x, y + .001 * (i % 3), z, .0046, i % 4 ? 0x86a23a : 0x9bb34c, .22)), bite: onSpoon(0x86a23a, [ball(.003, -.067, .009, .0044, 0x9bb34c), ball(-.004, -.069, .004, .0044, 0x86a23a)]) },
-  kukuruza: { color: 0xe9cf73, bits: (y, r) => strewn(58, r * .92, (x, z, i) => oval(x, y + .001 * (i % 3), z, .0044, .0036, .0054, i % 4 ? 0xf2c22e : 0xf7d450, [0, i, 0], .22)), bite: onSpoon(0xf2c22e, [ball(.003, -.067, .009, .0044, 0xf7d450)]) },
-  tushonka: { color: 0xc99a66, bits: (y, r) => strewn(15, r * .8, (x, z, i) => block(.017, .01, .013, speckle(i % 4 ? 0x8b5a3c : 0xf0e4cc, i % 4 ? 0x6a4029 : 0xe0cfae, .4), { soft: .004, fine: .006 }).rotateY(i * 1.3).translate(x, y - .001, z)), bite: onFork((x, y, z) => block(.018, .014, .012, speckle(0x8b5a3c, 0x6a4029, .4), { soft: .004, fine: .006 }).translate(x, y, z)) },
-  turist: { color: 0xcf8a56, bits: (y, r) => strewn(60, r * .9, (x, z, i) => i % 6 ? oval(x, y, z, .0016, .0014, .0036, 0xf1dcb4, [0, i, 0], .16) : oval(x, y, z, .008, .004, .0055, 0xb98a68, [0, i, 0], .3)), bite: onSpoon(speckle(0xe0b27c, 0xf4e4c4, .4)) },
-  shproty: { color: 0xb9832a, bits: (y, r) => rows(8, r * .92, (z, i) => fish(.002 * sin(i * 4), y, z, sqrt(max(0, (r * .9) ** 2 - z * z)) * .86, i % 2 ? 0xa06a22 : 0xb98234, i % 2 ? PI : 0)), bite: onFork((x, y, z) => fish(x, y, z, .022, 0xa9752a, .2)) },
-  kilka: { color: 0xb9431d, bits: (y, r) => rows(7, r * .9, (z, i) => fish(.003 * sin(i * 4), y - .0008, z, sqrt(max(0, (r * .88) ** 2 - z * z)) * .84, i % 2 ? 0xc25a34 : 0xa8482a, i % 2 ? PI : 0)), bite: onFork((x, y, z) => fish(x, y, z, .02, 0xb8502c, .2)) },
-  saira: { color: 0xd2bd8c, bits: (y, r) => strewn(5, r * .66, (x, z, i) => oval(x, y, z, .017, .008, .015, (a, b, c) => abs(sin(a * 260 + i)) > .93 ? 0x8d7f6a : 0xb7a488, [0, i, 0], .5)), bite: onFork((x, y, z) => oval(x, y, z, .013, .01, .008, 0xb7a488, undefined, .5)) },
-  tresk: { color: 0xe3b64a, bits: (y, r) => strewn(6, r * .66, (x, z, i) => oval(x, y, z, .017, .0075, .014, speckle(0xe2cfa6, 0xcbb07c, .4), [0, i, 0], .5)), bite: onSpoon(speckle(0xe2cfa6, 0xcbb07c, .4)) },
-  kapusta: { color: 0x4d5a2c, bits: (y, r) => strewn(40, r * .82, (x, z, i) => i % 9 ? part(new T.TorusGeometry(.009 + .003 * sin(i), .0013, 4, 10, 3.4).rotateX(PI / 2).rotateY(i * 1.3).translate(x, y + .0014 * (i % 3), z), i % 2 ? 0x3c5226 : 0x55703a) : stick(x, y + .003, z, .014, .0018, .0024, 0xdf7a2e, i)), bite: onFork((x, y, z) => merge([0, 1, 2].map(i => part(new T.TorusGeometry(.0085, .0016, 4, 10, 4).rotateX(1.2 + i * .5).rotateY(i).translate(x, y + .003 * i, z), 0x455e2c)))) },
-  kabachok: { color: speckle(0xc9721d, 0xe39a3c, .35), bits: () => [], bite: onSpoon(0xc9721d) },
-  lecho: { color: 0xb5300f, bits: (y, r) => strewn(16, r * .8, (x, z, i) => stick(x, y + .001, z, .021, .0045, .0075, [0xc8321a, 0xd8542a, 0xe39a34][i % 3], i * 1.4, .12 * sin(i))), bite: onFork((x, y, z) => stick(x, y, z, .009, .024, .005, 0xc8321a, .3)) },
-  ogurtsy: { color: 0x7d8440, bits: (y, r) => [...strewn(7, r * .7, (x, z, i) => part(new T.CapsuleGeometry(.0105, .03, 4, 12).translate(x, y - .011 + .003 * sin(i * 3), z), speckle(i % 2 ? 0x66762b : 0x748336, 0x9aa352, .3))), ...sprig(9, r * .7, y + .003)], bite: onFork((x, y, z) => part(new T.CylinderGeometry(.0115, .0115, .011, 14).rotateX(PI / 2).translate(x, y, z), (a, b) => hypot(a - x, b - y) > .0095 ? 0x66762b : 0xb7bc78)) },
-  vetchina: { color: 0xe7a79a, bits: (y, r) => [smooth(y, r * .9, speckle(0xdf8f88, 0xf3cfc2, .35), .003)], bite: onFork((x, y, z) => block(.02, .016, .007, speckle(0xdf8f88, 0xf3cfc2, .35), { soft: .002, fine: .005 }).translate(x, y, z)) },
-  ikra: { color: 0xd23a12, bits: (y, r) => strewn(130, r * .93, (x, z, i) => ball(x, y + .0009 * (i % 3), z, .0031, i % 3 ? 0xe4471a : 0xf0662c, .16)), bite: onSpoon(0xd8401a, strewn(9, .011, (x, z, i) => ball(x, -.0675 - z * .4, .006 + z, .003, i % 2 ? 0xe4471a : 0xf0662c, .16))), shiny: true },
-  gorchitsa: { color: 0xc99a1c, bits: () => [], bite: onSpoon(0xd0a01f) },
-  hren: { color: speckle(0xefe8d2, 0xd8cda8, .35), bits: () => [], bite: onSpoon(0xf1ead6) },
-  'dip-salsa': { color: 0xb8301a, bits: (y, r) => strewn(26, r * .88, (x, z, i) => block(.006, .003, .005, [0xd8452a, 0x5f9a3a, 0xe9b23c, 0xc23222][i % 4], { soft: .001, fine: .005 }).rotateY(i).translate(x, y + .0006, z)), bite: onSpoon(0xc23a20, [ball(.003, -.067, .009, .003, 0x5f9a3a)]) },
-  'dip-ranch': { color: 0xf0c25a, bits: (y, r) => strewn(18, r * .85, (x, z, i) => oval(x, y + .0004, z, .0014, .0006, .0014, i % 2 ? 0x6b8f3a : 0xb8442a, undefined, .3)), bite: onSpoon(0xf2c866) },
-  honey: { color: 0xe39a26, bits: () => [], bite: onSpoon(0xe8a32e), shiny: true },
-  jam: { color: 0x7e1a26, bits: (y, r) => strewn(34, r * .9, (x, z, i) => ball(x, y + .001 * (i % 2), z, .0044, i % 3 ? 0x9c2230 : 0xb52e3a, .22)), bite: onSpoon(0x8e1f2b, [ball(.003, -.067, .009, .004, 0xb52e3a), ball(-.004, -.069, .004, .004, 0x9c2230)]), shiny: true },
-}
-export const inTins = id => id in contents
-
-// Without its lid: the wall can be seen from both sides, and the contents
-// stand a little lower each time.
+// Only the glass changes colour with the level. The same surface lowers
+// in the container and disappears after the last spoonful.
 export function openTin(id, { r, h, jar, metal = 0xc4c7c6 }, portions) {
-  const { color, bits, bite, shiny } = contents[id], group = new T.Group(), side = jar ? [[0, .43 / .496], [.05, 1], [.85, .99], [.9, .83], [1, .8]] : [[0, 1], [1, 1]]
-  const wide = y => r * reach(side, y / h), top = r * side.at(-1)[1], skin = shiny ? gloss() : plain(), glass = 0xbccac0
-  const wall = level => solid([[0, 0], ...side.filter(([y]) => y * h < level).map(([y, k]) => [y * h, r * k]), [level, wide(level)], [level + .0004, wide(level)], ...side.filter(([y]) => y * h > level + .0004).map(([y, k]) => [y * h, r * k])],
-    jar ? (x, y) => y <= level + 1e-5 ? typeof color === 'function' ? 0xc9721d : color : glass : metal, 40)
-  const rim = () => solid(jar ? [[h - .001, top - .003], [h + .0006, top - .0015], [h - .001, top + .0004], [h - .012, top + .0002]] : [[h - .003, r * .95], [h + .0006, r * .955], [h + .0008, r * .99], [h - .003, r * 1.012]], jar ? 0xc6d0c8 : 0xdadcdb, 40)
-  const height = left => jar ? h * (.12 + .7 * left / portions) : h * (.24 + .6 * left / portions)
-  const show = levels(group, id + ' in', left => { const y = height(left); return [smooth(y, wide(y) - .0012, color, .0008), ...bits(y + .001, wide(y) - .002)] }, skin)
-  const around = levels(group, id + ' tin', left => [wall(left > .5 ? height(left) : h * .02), rim()], gloss())
-  return { group, piece: () => cutlery(id + ' fork', bite), show(left) { show(left); around(left || .4) } }
+  const group = new T.Group(), filling = preserve(id, r - (jar ? .00165 : .00065))
+  const sample = filling.fork ? onFork(filling.fork) : () => onSpoon(filling.spoon, filling.bite?.())()
+  let body, top
+  return { group, piece: () => cutlery(id + ' fork', sample), show(left) {
+    const y = left ? h * (jar ? .12 + .7 * left / portions : .24 + .6 * left / portions) : 0
+    const shape = jar ? once(id + ' glass' + left, () => glass(r, h, y, filling.color))
+      : once('tin ' + [r, h, metal], () => can(r, h, metal))
+    if (!body) group.add(body = new T.Mesh(shape, gloss()))
+    else body.geometry = shape
+    if (left && !top) group.add(top = new T.Mesh(once(id + ' in', filling.make), filling.shiny ? gloss() : plain()))
+    if (top) {
+      top.visible = left > 0
+      top.position.y = y
+    }
+  } }
 }
 
 // The big glass bowl of salad that stands on the table all winter.

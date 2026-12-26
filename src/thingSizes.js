@@ -25,15 +25,14 @@ export default `
 75 208 74 steklo kefirchik
 85 226 92 prosto domik petmol piskar rest-prosto rest-domik rest-petmol rest-piskar
 83 211 136 finkefir ryazhenka snezhok grechka ris makfa perya shebek
-79 96 96 smetana chudo rastishka yantar viola ikorka
+80 104 98 smetana chudo rastishka yantar viola ikorka
 30 61 36 druzhba volna kisel
 30 101 49 rossiysky gollandsky
 39 115 166 kosichka krab rollton bigbon sosiski salo seld skumbria kalmar arahis rest-kosichka rest-krab rest-rollton rest-bigbon rest-sosiski rest-kalmar rest-arahis
 73 73 67 doktor lyubit molochnaya servelat
 82 75 75 sgush varenka kakao indian pele rest-sgush rest-varenka rest-kakao
-59 55 56 lasunka
-43 63 65 sovcup
-44 64 65 stakan
+59 56 56 lasunka
+43 63 65 sovcup stakan
 50 59 50 lakomka
 93 96 96 fruktovoe
 83 191 134 kirieshki semechki fistashki rest-kirieshki rest-semechki rest-fistashki
@@ -65,8 +64,7 @@ export default `
 74 84 74 goroshek kukuruza vetchina rest-goroshek rest-kukuruza rest-vetchina
 59 98 98 tushonka turist rest-tushonka rest-turist
 33 103 103 shproty kilka saira tresk kapusta ikra rest-shproty rest-kilka rest-saira rest-tresk rest-kapusta rest-ikra
-82 139 82 kabachok lecho nescafe rest-kabachok rest-ogurtsy rest-lecho
-82 140 82 ogurtsy
+82 139 82 kabachok ogurtsy lecho nescafe rest-kabachok rest-ogurtsy rest-lecho
 40 72 114 doshirak kurochka artek rest-doshirak rest-kurochka rest-artek
 93 135 93 honey jam rest-honey rest-jam
 58 62 74 potato
@@ -116,7 +114,7 @@ export default `
 42 54 72 rest-semerenko rest-aport
 25 62 69 rest-mandarin rest-lemon
 101 311 101 rest-dushes rest-baikal rest-tarhun rest-chernoburatino
-89 254 91 rest-juice-mix rest-juice-apple rest-juice-cherry rest-juice-pear rest-juice-orange rest-juice-passion rest-juice-tomato rest-juice-redApple rest-juice-multi rest-juice-good rest-juice-mango rest-juice-garden rest-juice-tropic rest-juice-berry rest-juice-kuban rest-juice-kubanRed rest-juice-mors rest-juice-village rest-juice-favorite
+89 267 91 rest-juice-mix rest-juice-apple rest-juice-cherry rest-juice-pear rest-juice-orange rest-juice-passion rest-juice-tomato rest-juice-redApple rest-juice-multi rest-juice-good rest-juice-mango rest-juice-garden rest-juice-tropic rest-juice-berry rest-juice-kuban rest-juice-kubanRed rest-juice-mors rest-juice-village rest-juice-favorite
 81 252 81 thermos
 48 68 68 flask-tea
 19 96 75 whistle
