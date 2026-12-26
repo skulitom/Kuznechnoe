@@ -4,7 +4,7 @@ import { kerbLayer } from './kerbstones.js'
 import { roadFurniture, spread } from './roadFurniture.js'
 import { rowan } from './rowan.js'
 import {
-  pionerskaya, roadWidth, half, streetLength, spot, beside, kerbs, mouthSides, corners, fence, footpath, gravelPath, wornPath, lawnPath,
+  pionerskaya, roadWidth, half, streetLength, spot, beside, kerbs, mouthSides, corners, fence, footpath, gravelPath, wornPath, lawnPath, onShortcut,
   bump, lamps, lotLamp, trodden, poplars, trees, thicket, maple, rowans, boulders, sheets, waste, slabs,
 } from './pionerskayaPlan.js'
 
@@ -16,19 +16,27 @@ export function pionerskayaRoad(points, name, w, { strip, asphalt, roads, footwa
   // The footpath to the school lies between the fence and the poplars.
   if (w === 1.55 && points[0][0] === 1175.1 && points[0][1] === -341.2) {
     const { from, to, off, wide } = footpath
-    strip(roads, beside(from, to + .4, off), wide + .5, .046, 0xaea48e)
+    strip(roads, beside(from, to + .4, off), wide + .5, .029, 0xaea48e)
     strip(asphalt, beside(from, to, off), wide, .068, 0x8d8a85)
-    strip(footway, line(gravelPath), 1.9, .058, 0xb9ae9d, 2.6)
+    const gravel = line(gravelPath)
+    strip(footway, gravel, 1.9, .058, 0xb9ae9d, 2.6)
+    // The mapped path reaches the drive at 138.6 m. The gravel runs out
+    // early, with a single tread round the tip of the kerb before the drive.
+    const [s, tip] = kerbs[5][0]
+    const turn = line([[s - .8, tip - .47], [s + .42, tip - .47]])
+    strip(footway, [gravel.at(-1), points[1], ...turn, points[0]], .72, .046, 0xaf9f83, 2.3)
     return true
   }
   if (name !== pionerskaya) return false
   // Bare earth shows only where there is no kerb to hold the lawn back.
+  // Narrow footways share a ground layer 32.5 mm up. Leave the earth
+  // underneath it where a shortcut crosses a shoulder or runs along it.
   const bare = 0xb3a48a
-  strip(roads, beside(0, streetLength, 0), roadWidth + .5, .05, 0xaaa08c)
+  strip(roads, beside(0, streetLength, 0), roadWidth + .5, .023, 0xaaa08c)
   for (const [from, to, off, wide, tone] of [
     [110, 137, 4.1, 2.6, bare], [139, 162, 3.7, 1.9, bare], [160, 206, 3.5, 1.4, 0xada084], [204, 250, 3.7, 1.9, bare],
     [1, 14, -4.9, 4.2, bare], [108.4, 116.4, -3.6, 1.6, bare], [236, 250, -4, 2.4, bare], [248, 262, -3.7, 1.8, 0xada084],
-  ]) strip(roads, beside(from, to, off), wide, .054, tone)
+  ]) strip(roads, beside(from, to, off), wide, off > 0 || from >= 236 ? .027 : .054, tone)
   // Cars turn on the bare lot in front of the poplars.
   strip(roads, beside(-4, 13, -7.2), 7.6, .05, 0x9c9182)
   strip(roads, beside(-3, 9.6, -10.4), 2.6, .048, 0xa2977f)
@@ -133,7 +141,7 @@ export function pionerskayaStreet({ H, V, frame, rod, cable, solid, apron, bould
     for (let k = 0; k < n; k++) {
       const r = spread * Math.sqrt(rand()), t = 2.4 * k + rand(), a = x + r * Math.cos(t), b = z + r * Math.sin(t)
       const height = h * (1.05 - .5 * (r / spread) + .34 * (rand() - .5))
-      if (roadLookup.blocked(a, b, null, .34 + .5 * height)) continue
+      if (roadLookup.blocked(a, b, null, .34 + .5 * height) || onShortcut(a, b, .5 * height)) continue
       plants.shrubs.push(a, H(a, b) - .12, b, height, kinds[k % kinds.length], .1 + .62 * rand(), .3 + .68 * rand(), rand())
     }
   }

@@ -2,6 +2,7 @@
 // 29 August 2019. Positions are [s, off]: metres along the mapped centre line from the school,
 // and metres to its right (south) when walking away from the school. They come from bearings
 // in one to three of eight views and are good to about a metre. Tree heights are estimates.
+import { toLine } from './highway.js'
 import { run, streetLine, turnIn, turnOut } from './streetLine.js'
 
 export const pionerskaya = 'Пионерская улица'
@@ -31,8 +32,12 @@ export const mouthSides = [
   [...turnOut(kerbs[1], 4), [133.2, -11.6], [134.8, -14]],
   [...turnIn(kerbs[2].slice(0, 5), 4), [142, -12], [141.4, -14]],
 ]
-// Asphalt also fills the corners between the other kerbs and the lanes they turn into.
+// In front of No. 1 the four-metre drive runs straight to the street, but
+// the eastern kerb sweeps another nine metres round the bank. Fill the gap
+// from just inside the drive to the stones, in the same order as both turns.
+const bank = turnIn(kerbs[0].slice(0, 5), 4)
 export const corners = [
+  [bank.map(([, off]) => [34.5, off]), bank],
   [turnOut(kerbs[2], 5), turnIn(kerbs[3], 5)],
   [[[138.5, 3], ...kerbs[5].map(([, off]) => [138.5, off])], [[134.8, 3], ...kerbs[5]]],
 ]
@@ -45,8 +50,9 @@ export const mouth = (off) => [
 ]
 // The bare lot in front of the school, where cars turn below the poplars.
 export const lot = { from: -4, to: 13, far: -11.1 }
-// Nothing grows on the lot or on the mouth of the side street.
+// Leave the two shortcuts, the lot and the mouth of the side street open.
 export function trodden(x, z) {
+  if (onShortcut(x, z, .09)) return true
   if (x < 1036 || x > 1200 || z < -412 || z > -340) return false
   const [s, off] = along(x, z)
   if (off > -3.2 || off < -12) return false
@@ -62,9 +68,17 @@ export const footpath = { from: 3.4, to: 111, off: 5.25, wide: 3.3 }
 export const gravelPath = [[110.6, 5.3], [114.6, 5.2], [119, 4.9], [123.6, 4.6], [128, 4.7]]
 // Feet have worn another line through the grass on the way to the bend. It passes the lamps
 // on the side of the road.
-export const wornPath = [[142, 5.2], [152, 4.9], [163, 4.7], [170, 4.1], [177, 4.6], [189, 5.1], [199, 4.7], [205, 4.2], [214, 4.8], [226, 4.5], [236, 4.1]]
+export const wornPath = [along(1175.1, -341.2), [142, 5.2], [152, 4.9], [163, 4.7], [170, 4.1], [177, 4.6], [189, 5.1], [199, 4.7], [205, 4.2], [214, 4.8], [226, 4.5], [236, 4.1]]
 // And one that leaves the road past No. 3 for the houses behind it.
 export const lawnPath = [[250, -4.4], [245, -6.1], [240, -8.4], [235, -11.6], [232, -14.4]]
+
+// Neither of these shortcuts is in the map's road index. Check the lines
+// in town coordinates, especially where the street bends beside No. 3.
+const grassPaths = [wornPath, lawnPath].map(path => path.map(p => spot(...p)))
+export function onShortcut(x, z, margin = 0) {
+  return x > 1170 && x < 1287 && z > -346 && z < -304 &&
+    grassPaths.some((path, i) => toLine(path, x, z) < (i ? .36 : .33) + margin)
+}
 
 export const bump = { s: 64, wide: 5.4, deep: 0.9, high: 0.058 }
 
