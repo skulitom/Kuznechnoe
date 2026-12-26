@@ -320,6 +320,13 @@ export function streetDetails(context) {
       b = a + 0.122
     for (const side of [-1, 1]) {
       const point = (v, t) => humpPoint(side * t * 0.216, v, 0.052 * (1 - t * t))
+      const toe = v => humpPoint(side * .216, v, -.063)
+      solid.face([toe(a), toe(b), point(b, 1), point(a, 1)], 0x383632)
+      if (!j || j === 41) {
+        const v = j ? b : a
+        solid.face([humpPoint(0, v, -.063), point(v, 0), point(v, 1 / 3), point(v, 2 / 3),
+          point(v, 1), toe(v)], 0x413f3a, null, [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5])
+      }
       for (let k = 0; k < 3; k++)
         solid.face(
           [point(a, k / 3), point(b, k / 3), point(b, (k + 1) / 3), point(a, (k + 1) / 3)],

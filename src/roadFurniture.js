@@ -39,8 +39,17 @@ export function roadFurniture({ H, V, frame, rod, cable, solid, plants }, spot) 
     const hump = (u, v, h) => { const p = across.local(u, 0, v); p.y = H(p.x, p.z) + .088 + h; return p }
     for (let i = 0; i < 11; i++) {
       const l = -wide / 2 + wide * i / 11, r = l + wide / 11 - .012, tone = i % 2 ? 0x2d2d2c : 0x333332
+      // Close the rubber blocks down to the asphalt, including the
+      // narrow joints where one can see through from the pavement.
+      for (const v of [l, r]) {
+        const end = [[-deep / 2, -.045], [-deep / 2, 0], [-.14, high],
+          [.14, high], [deep / 2, 0], [deep / 2, -.045]].map(([u, y]) => hump(u, v, y))
+        solid.face(v === l ? end : end.reverse(), 0x282724, null, [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5])
+      }
       for (const side of [-1, 1]) {
-        const slope = [[side * deep / 2, 0], [side * .14, high]]
+        const toe = side * deep / 2
+        solid.face([hump(toe, l, -.045), hump(toe, r, -.045), hump(toe, r, 0), hump(toe, l, 0)], tone)
+        const slope = [[toe, 0], [side * .14, high]]
         const at = (v, t) => hump(slope[0][0] + (slope[1][0] - slope[0][0]) * t, v, slope[1][1] * t)
         const face = (a, b, from, to, colour, lift = 0) => {
           const points = [at(a, from), at(b, from), at(b, to), at(a, to)]
@@ -52,6 +61,10 @@ export function roadFurniture({ H, V, frame, rod, cable, solid, plants }, spot) 
         else for (const v of [l + .05, l + .29]) face(v, v + .15, .3, .62, 0x5b594f, .005)
       }
       solid.face([hump(-.14, l, high), hump(-.14, r, high), hump(.14, r, high), hump(.14, l, high)], tone)
+      for (const v of [l + .07, r - .07]) {
+        const head = (u, d) => hump(u, v + d, high + .003)
+        solid.face([head(-.022, -.022), head(-.022, .022), head(.022, .022), head(.022, -.022)], 0x67645c)
+      }
     }
   }
 

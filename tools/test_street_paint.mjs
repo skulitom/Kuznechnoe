@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { along, dashes, half, spot } from '../src/yubileynayaPlan.js'
+import { roadFurniture } from '../src/roadFurniture.js'
+import { along, bumps, dashes, half, spot } from '../src/yubileynayaPlan.js'
 import { zebras } from '../src/roadSigns.js'
 import { streetStripes } from '../src/streets.js'
 
@@ -36,5 +37,23 @@ test('the three Yubileynaya zebras and their signs follow the local centreline a
   for (let i = 0; i < batch.vertices.length; i += 3) {
     const [x, y, z] = batch.vertices.slice(i, i + 3)
     assert.ok(Math.abs(y - H(x, z) - .112) < .00001)
+  }
+})
+
+test('the rubber crossing ramps close the ends of all eleven modules and embed both toes', () => {
+  const ends = [], toes = []
+  const solid = {
+    face(points, tone, uv, indices) {
+      if (indices) ends.push(points)
+      else if (points.some(p => p.y - H(p.x, p.z) < .06)) toes.push(points)
+    },
+  }
+  const { speedBump } = roadFurniture({ H, frame, solid }, spot)
+  speedBump(bumps[0])
+  assert.equal(ends.length, 22)
+  assert.equal(toes.length, 22)
+  for (const face of [...ends, ...toes]) {
+    const above = face.map(p => p.y - H(p.x, p.z))
+    assert.ok(Math.min(...above) < .05 && Math.max(...above) > .08)
   }
 })
