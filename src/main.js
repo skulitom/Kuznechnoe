@@ -48,7 +48,7 @@ import { wristGlance } from './wristGlance.js'
 import './wristGlance.css'
 import { canInspect, itemInspector } from './inspectHeld.js'
 import './inspectHeld.css'
-import { shown, tune, tuning, tuningSheet } from './tuning.js'
+import { shown, tune, tuning, tuningSheet, tuningTabs } from './tuning.js'
 import { fishPlay } from './fishing.js'
 import { cyclePlay } from './cycling.js'
 import { sledPlay } from './sledding.js'
@@ -96,6 +96,7 @@ import {
   PersonStanding,
   Camera,
   Keyboard,
+  Monitor,
   Languages,
   Menu as MenuIcon,
   Copyright,
@@ -547,24 +548,66 @@ modal.onclick = (e) => {
     if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) modal.close()
   }
 }
-// Look speed, field of view and volume change at once, behind the page.
+async function fullscreen(e) {
+  const button = e.currentTarget
+  closeMenus()
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  } catch {
+    nudge(button)
+  }
+}
+document.addEventListener('fullscreenchange', () => {
+  const full = !!document.fullscreenElement
+  modal.querySelector('[data-tune=fullscreen]')?.setAttribute('aria-checked', String(full))
+  if (el('fullscreen')) el('fullscreen').querySelector('svg').outerHTML = icon(full ? Minimize : Maximize)
+  keyboard.sync()
+})
+
+// The title and the in-game menu share the same preferences. Neither
+// audio nor the landscape needs to load just to change a setting.
 function settingsPage() {
-  dialog(tuningSheet({ touch: !finePointer(), sound: ambience?.supported ?? true }), 'controls')
+  dialog(tuningSheet({
+    touch: !finePointer(), sound: ambience?.supported ?? !!(window.AudioContext || window.webkitAudioContext),
+    enabled: ambience?.enabled ?? (readPreference('nature') !== 'off'), labels: s.labels, playing: !!ambience,
+    fullscreen: document.fullscreenEnabled ? !!document.fullscreenElement : undefined,
+    icons: { controls: icon(SlidersHorizontal, 17), display: icon(Monitor, 17), audio: icon(Volume2, 17) },
+  }), 'controls preferences')
+  modal.setAttribute('aria-label', tr('Настройки', 'Settings'))
+  tuningTabs(modal)
   for (const n of modal.querySelectorAll('[data-tune]')) {
     const key = n.dataset.tune
-    if (n.type === 'range') n.oninput = () => {
-      tune(key, +n.value)
-      n.nextElementSibling.textContent = shown(key)
-      if (key === 'lens') s.autoLens = true
-      retune()
-    }
-    else if (n.type === 'text') n.onchange = () => {
+    if (n.type === 'range') {
+      n.oninput = () => {
+        tune(key, +n.value)
+        n.nextElementSibling.textContent = shown(key)
+        if (key === 'lens') s.autoLens = true
+        retune()
+      }
+      // Reallocate the drawing buffer only on release.
+      if (key === 'resolution') n.onchange = () => {
+        world?.resize(tuning.resolution)
+        dirty = true
+      }
+    } else if (n.type === 'text') n.onchange = () => {
       tune(key, n.value)
       n.value = tuning[key]
     }
+    else if (key === 'fullscreen') n.onclick = fullscreen
     else n.onclick = () => {
-      tune(key, !tuning[key])
-      n.setAttribute('aria-checked', String(tuning[key]))
+      const value = n.getAttribute('aria-checked') !== 'true'
+      if (key === 'enabled') {
+        if (ambience) ambience.setEnabled(value)
+        else savePreference('nature', value ? 'on' : 'off')
+      } else if (key === 'labels') {
+        setLabels(value)
+        savePreference('labels', value)
+      } else {
+        tune(key, value)
+        if (key === 'compass') showCompass()
+      }
+      n.setAttribute('aria-checked', String(value))
     }
   }
 }
@@ -805,20 +848,8 @@ function header(keepSearch = false) {
         icon(Mountain, 14) +
         '<span></span></span>',
     )
-  el('fullscreen').onclick = async () => {
-    closeMenus()
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen()
-      else await document.documentElement.requestFullscreen()
-    } catch {
-      nudge(el('fullscreen'))
-    }
-  }
+  el('fullscreen').onclick = fullscreen
   if (!document.fullscreenEnabled) el('fullscreen').hidden = true
-  document.onfullscreenchange = () => {
-    el('fullscreen').querySelector('svg').outerHTML = icon(document.fullscreenElement ? Minimize : Maximize)
-    keyboard.sync()
-  }
   el('help').onclick = help
   el('tuning').onclick = settingsPage
   for (const b of el('settingsMenu').querySelectorAll('[data-game]')) {
@@ -905,8 +936,12 @@ function header(keepSearch = false) {
   }
   showConditions()
 }
+function showCompass() {
+  el('compass').hidden = !tuning.compass || s.mode !== 'walk' || story() && !s.neural
+}
 function setLabels(show) {
   s.labels = show
+  if (!el('labels')) return
   el('labels').setAttribute('aria-checked', String(show))
   el('labels').querySelector('svg').outerHTML = icon(show ? MapPin : MapPinOff)
   dirty = true
@@ -1060,7 +1095,7 @@ function sync() {
   el('labels').hidden = !!s.picking || s.mode === 'photo' || s.mode === 'walk'
   // On a walk there is a compass at the top instead.
   el('north').hidden = s.mode === 'photo' || s.mode === 'walk'
-  el('compass').hidden = s.mode !== 'walk' || story() && !s.neural
+  showCompass()
   el('elevation').hidden = s.mode === 'photo' || s.picking
   syncReset()
   el('pins').hidden = !!s.picking || s.mode === 'photo' || s.mode === 'walk' || !!route
@@ -3360,7 +3395,7 @@ function navigate(groundStep) {
       dirty = true
     },
     installed() {
-      el('compass').hidden = s.mode !== 'walk'
+      showCompass()
       needle.turn(s.yaw)
       ambience.forage('clunk', s)
       dirty = true
@@ -4122,6 +4157,7 @@ async function start() {
   if (location.hash.startsWith('#together=') || hadGroup()) networking().catch(() => {})
   if (worldContext(canvas)) {
     world = await createWorld(canvas, townData, loadingBar(el('loading')), mistiness(s) > 0, beginning(), reduced)
+    if (tuning.resolution !== 1) world.resize(tuning.resolution)
     if (world.software) el('app').classList.add('software')
     // A lost graphics card comes back with an empty picture, even when nobody moves.
     canvas.addEventListener('webglcontextlost', picture.clear)
@@ -4162,7 +4198,7 @@ async function start() {
     movable: movables({ s, lying: () => tosses?.solid, heavy: () => heavy, fort: () => fort, snowmen: () => snowmen }) })
   ambience = walkAmbience(data, s, (muted) => {
     soundButton()
-    if (muted !== undefined && !menuOpen())
+    if (muted !== undefined && !menuOpen() && !modal.open && !pauseMenu)
       tell(sign([muted ? VolumeX : Volume2], muted ? tr('Звуки игры выключены', 'Game sounds off') : tr('Звуки игры включены', 'Game sounds on')), 1400)
   }, () => walkEye() + s.jump, underfoot, world?.puddles, onFoot() && {
     pickerPose: world.picker?.pose, reduced,

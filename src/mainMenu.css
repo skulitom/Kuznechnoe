@@ -40,7 +40,6 @@
   padding: 0 15px;
   font-size: 13px;
 }
-#menuSettings { width: 40px; padding: 0 }
 #mainMenu .frontPage { width: 100%; min-width: 0 }
 #mainMenu .menuRegion {
   font-size: clamp(11px, 1vw, 15px);
@@ -128,10 +127,21 @@
   #mainMenu .menuTools { right: var(--margin) }
 }
 @media (max-height: 585px) and (orientation: landscape) {
-  #mainMenu .menuBody { padding-block: 24px }
-  #frontTitle { font-size: 8vw; margin-bottom: 20px }
+  #mainMenu .menuBody { padding-block: 14px }
+  #frontTitle { font-size: min(8vw, 13vh); margin-block: 6px 14px }
+  #mainMenu h2 { margin-bottom: 9px }
   #mainMenu .menuActions button { min-height: 39px; padding-block: 6px }
+  #mainMenu .menuActions button.primary { min-height: 50px; margin-bottom: 0 }
   #mainMenu .freeWalk { margin-top: 10px; padding-top: 10px }
+  #mainMenu .resumeWalk { margin-bottom: 12px }
+}
+@media (max-height: 425px) and (orientation: landscape) {
+  #mainMenu .menuRegion { display: none }
+  #mainMenu .menuTools { top: 12px; right: 16px }
+  #mainMenu .menuTools button { padding-inline: 10px }
+  #frontTitle { margin-block: 0 10px }
+  #mainMenu .freeWalk small { display: none }
+  #mainMenu .menuBody { align-items: center }
 }
 @media (max-aspect-ratio: 5/3) {
   #mainMenu .lakeScene { width: 166.667dvh; left: 69%; transform: translateX(-69%) }

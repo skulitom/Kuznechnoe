@@ -142,6 +142,17 @@ for (const [motion, move] of [
   assert.deepEqual(view.sizes, [1.35, 1.5], 'the resting view returns to full detail')
 })
 
+test('resolution scales the landscape and survives a resize on each kind of display', t => {
+  for (const options of [{}, { small: true }, { software: true }]) {
+    const view = display(t, options)
+    view.resize(.8)
+    view.resize()
+    view.resize(1)
+    const full = options.software ? .55 : 1.5
+    assert.deepEqual(view.buffers, [full * .8, full * .8, full])
+  }
+})
+
 test('software rendering keeps its fixed pixel ratio without a frame counter', t => {
   const view = display(t, { software: true })
   view.resize()

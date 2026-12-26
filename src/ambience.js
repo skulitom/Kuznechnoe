@@ -1,7 +1,7 @@
 import { asset } from './assets.js'
 import { dialogue } from './dialogue.js'
 import { inSlices, inTurns } from './frameBudget.js'
-import { raining, roofRunoff } from './conditions.js'
+import { raining, readPreference, roofRunoff, savePreference } from './conditions.js'
 import { groundRoll, quarryReport } from './quarryAudio.js'
 import { aboard } from './stationPlan.js'
 import { inShop } from './marketPlan.js'
@@ -216,7 +216,6 @@ export function natureMap(data) {
   }
 }
 
-const preference = 'kuznechnoe.nature'
 export const layers = ['wind', 'birds', 'shore', 'brook', 'reeds', 'rain', 'crickets', 'frogs', 'leaves', 'frost', 'owl']
 const ambient = [...layers, ...hums, 'store', 'downpour']
 const sounds = [...ambient, 'snow']
@@ -452,16 +451,11 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   const tracks = new Map()
   const clearEars = 20000
   let context, master, depths, submerged = false, breeze, stage, mix, pauseTimer, last
-  let muted = false,
+  let muted = readPreference('nature') === 'off',
     active = false,
     away = false,
     paused = false,
     interacted = false
-  try {
-    muted = localStorage.getItem(preference) === 'off'
-  } catch {
-    // Storage can be disabled for a local file.
-  }
 
   async function decode(name) {
     const response = await fetch(asset('audio/' + name + '.mp3'))
@@ -1556,13 +1550,12 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     if (active) master.gain.setTargetAtTime(volume, context.currentTime, 0.05)
   }
   function toggle() {
-    muted = interacted && !muted
+    setEnabled(!interacted || muted)
+  }
+  function setEnabled(enabled) {
+    muted = !enabled
     interacted = true
-    try {
-      localStorage.setItem(preference, muted ? 'off' : 'on')
-    } catch {
-      // Retain the preference in memory for the current visit.
-    }
+    savePreference('nature', enabled ? 'on' : 'off')
     sync()
     notify(muted)
   }
@@ -1659,6 +1652,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     },
     sync,
     toggle,
+    setEnabled,
     supported: !!Context,
     get enabled() {
       return !muted

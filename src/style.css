@@ -2459,20 +2459,57 @@ dialog.gallery {
     grid-row: 1 / 3;
   }
 }
-/* The settings page: a name on the left, a slider or a switch on the right. */
+dialog.preferences {
+  width: min(94vw, 555px);
+  background: #112c33fa;
+  box-shadow: inset 0 0 0 1px #dcffff26, 0 24px 60px #061b226b;
+}
+.preferences h2 {
+  color: #fff6df;
+  padding: 22px 58px 18px 24px;
+  font-size: 25px;
+}
+.tuningTabs {
+  flex: none;
+  display: flex;
+  margin: 0 20px 8px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #06182191;
+}
+.tuningTabs button {
+  flex: 1;
+  min-height: 40px;
+  border-radius: 10px;
+  color: #dbe6e6;
+  transition: none;
+}
+.tuningTabs button[aria-selected=true] {
+  color: var(--ink);
+  background: #ffcf78;
+  font-weight: 700;
+}
+.tuningTabs button:not([aria-selected=true]):hover,
+.tuning button:hover { background: #ffffff0a }
+.controls .tuning {
+  min-height: 0;
+  height: 325px;
+  padding: 0 24px 14px;
+}
+.tuning button { cursor: pointer }
 .tuning > * {
   display: flex;
   align-items: center;
   gap: 14px;
   width: 100%;
-  min-height: 48px;
-  padding: 5px 0;
+  min-height: 60px;
+  padding: 9px 0;
   font-size: 14px;
   font-weight: 560;
   text-align: left;
 }
 .tuning > * + * {
-  border-top: 1px solid var(--edge);
+  border-top: 1px solid #daffff20;
 }
 .tuning span {
   flex: 1;
@@ -2518,9 +2555,32 @@ dialog.gallery {
   }
 }
 .tuning output {
+  color: #ffda94;
   min-width: 44px;
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+  .preferences h2 { padding-left: 18px }
+  .tuningTabs { margin-inline: 12px }
+  .tuningTabs button { font-size: 13px }
+  .tuningTabs svg { display: none }
+  .controls .tuning { padding-inline: 16px; height: 356px }
+  .tuning > * { gap: 8px }
+  .tuning small { line-height: 1.3 }
+}
+@media (max-width: 360px) {
+  .tuning label:has(input[type=range]) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 8px;
+  }
+  .tuning input[type=range] { width: 100%; grid-row: 2; grid-column: span 2 }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  dialog.preferences { max-height: 94dvh }
+  .preferences h2 { padding-block: 12px; font-size: 20px }
+  .tuning > * { min-height: 47px; padding-block: 6px }
 }
 
 .dialPanel {

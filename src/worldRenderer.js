@@ -90,7 +90,7 @@ export function worldLights({ scene, renderer, small, software }) {
 // Start measuring only once the world is built. A gap between frames may
 // just mean that the camera stopped moving, so count browser frames too.
 export function frameSizing({ renderer, camera, software, small, sharpest }, lake) {
-  let full = sharpest()
+  let full = sharpest(), resolution = 1
   const budget = frameBudget(full)
   const pixels = { width: 0, height: 0 }
   let tick = 0, drawnTick = 0, frameTime
@@ -144,10 +144,11 @@ export function frameSizing({ renderer, camera, software, small, sharpest }, lak
       `scale(${width / pixels.width}, ${height / pixels.height})`
   }
 
-  function resize() {
+  function resize(scale = resolution) {
     // setPixelRatio resizes the canvas too. Change both at once.
-    full = sharpest()
-    const ratio = software ? 0.55 : budget.fit(full)
+    resolution = scale
+    full = sharpest() * resolution
+    const ratio = software ? 0.55 * resolution : budget.fit(full)
     renderer.setDrawingBufferSize(innerWidth, innerHeight, small || software ? ratio : full)
     if (small || software) {
       pixels.width = renderer.domElement.width

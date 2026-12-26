@@ -49,7 +49,7 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
     })
     body.innerHTML = `<div class="menuTools">
       <button id="menuLanguage">${icon(Globe, 17)}${tr('English', 'Русский')}</button>
-      <button id="menuSettings" aria-label="${tr('Настройки', 'Settings')}" aria-haspopup="dialog">${icon(Settings, 19)}</button>
+      <button id="menuSettings" aria-haspopup="dialog">${icon(Settings, 17)}${tr('Настройки', 'Settings')}</button>
     </div>
     <section class="frontPage" aria-labelledby="frontTitle">
       <div class="menuRegion">${tr('Ленинградская область', 'Leningrad Oblast')}</div>
