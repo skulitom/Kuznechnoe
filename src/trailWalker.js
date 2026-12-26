@@ -784,6 +784,23 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   // From one way of standing, sitting or lying to another the body moves over.
   const moved = [hips, chest, ...limbs.flatMap(l => [l.leg, l.shin, l.foot, l.arm, l.fore])], before = moved.map(() => new T.Quaternion()), wasAt = new T.Vector3()
   let stance = '', origin = '', shift = 0, taking = 0
+  // Snow follows the animated ankle up to just below the knee, including
+  // the swing of a raised boot. Its lateral axis keeps the heading as it
+  // rolls onto the toe. The scene may not have drawn this pose yet.
+  root.userData.snowBoots = visit => {
+    if (!previous || stance !== 'standing') return
+    for (let node = root; node; node = node.parent) if (!node.visible) return
+    hips.updateWorldMatrix(true, false)
+    for (const { leg, shin, foot, side } of limbs) {
+      leg.updateWorldMatrix(false, true, true)
+      const boot = foot.matrixWorld.elements, calf = shin.matrixWorld.elements
+      visit(boot[12], boot[13], boot[14],
+        calf[12] - .04 * calf[4], calf[13] - .04 * calf[5], calf[14] - .04 * calf[6],
+        Math.atan2(-boot[2], boot[0]), side)
+    }
+    // Leave the coat and the other joints due for their normal update.
+    root.matrixWorldNeedsUpdate = true
+  }
   const quickly = new Set(['standing', 'jumping', 'flipping'])
   // Called before the next pose is made, while the body is still as it was drawn last.
   function recall(now, p, still) {
