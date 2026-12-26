@@ -210,7 +210,8 @@ import { lineText, lineWords, putLine, sign } from './lineSign.js'
 import { nudge } from './nudge.js'
 import { staffClothes } from './staffPlan.js'
 import { crackerKinds, isCracker } from './crackerPlan.js'
-import { seasons, skies, periods, events, raining, loadPreferences, readPreference, savePreference, shareConditions } from './conditions.js'
+import { seasons, skies, periods, events, raining, loadPreferences, readPreference, savePreference } from './conditions.js'
+import { readWalkLink, shareWalk, walkCoordinates } from './walkLink.js'
 import { eastMap, eastGrade } from './eastRidge.js'
 import { gradeSquare, treeVisit } from './plazas.js'
 import { gradeStadium, onStadium } from './stadiumPlan.js'
@@ -223,7 +224,7 @@ import { friendScreen } from './friendScreen.js'
 import { atComputer } from './screenPlan.js'
 import { powerAction, usePowerDoor, advancePowerDoor } from './substationPlan.js'
 import { inShop, doorAction, slideDoor, useDoor } from './marketPlan.js'
-import { inStairs, stairDoor, apartmentDoor, flatRoom, stairStep, stairFromHeight, lastStep } from './stairPlan.js'
+import { inStairs, stairDoor, apartmentDoor, flatRoom, stairStep, stairFromHeight } from './stairPlan.js'
 import { advanceWindows, windowAction } from './casements.js'
 import { lampInView, settleLamps, toggleLamp } from './flatLamps.js'
 import { flatStep } from './flatPlan.js'
@@ -1227,31 +1228,12 @@ function openLocation() {
     else if (place) visit(place, { showCard: true })
     return
   }
-  if (!world || !location.hash.startsWith('#walk=')) return
-  const values = location.hash.slice(6).split(',').map(Number)
-  // The optional sixth field selects Solnishko upstairs or a tread in the stairwell.
-  if (values.length < 3 || values.length > 6 || !values.every(Number.isFinite)) return
-  const [lat, lon, bearing, tilt, angle, floor] = values
-  const x = (lon - 29.86) * 53890, z = (61.123 - lat) * 111430
-  const upper = floor === 2 && inSunShop(x, z)
-  const stairs = inStairs(x, z)
-  if (floor != null && floor !== 2 && !(stairs && Number.isInteger(floor) && floor >= 1 && floor <= lastStep + 1)) return
-  const step = stairs ? (floor ?? 1) - 1 : 0
-  const position = player.start(x, z, 25, upper, true, step)
-  if (position.error) {
-    tell(position.error)
-    return
-  }
-  leave()
-  s.x = position.x
-  s.z = position.z
-  s.yaw = (-bearing * Math.PI) / 180
-  startWalk(null, false, upper, false, step)
-  if (angle != null) {
-    s.fov = clamp(angle, 12, 73)
-    s.autoLens = false
-  }
-  if (tilt != null) s.pitch = clamp((tilt * Math.PI) / 180, -1.5, 1.5)
+  if (!world) return
+  const view = readWalkLink(location.hash)
+  if (!view) return
+  const position = player.start(view.x, view.z, 25, view.upper, true, view.stairStep)
+  if (position.error) return tell(position.error)
+  travel({ ...view, x: position.x, z: position.z })
 }
 function travel({ x, z, yaw, pitch, upper, roof, stairStep: step, y, fov, autoLens, flashlight }, capture = false) {
   leave()
@@ -2423,8 +2405,7 @@ function syncDoor() {
   return cat
 }
 function updateWalkInfo() {
-  const lat = (61.123 - s.z / 111430).toFixed(6),
-    lon = (29.86 + s.x / 53890).toFixed(6)
+  const [lat, lon] = walkCoordinates(s)
   const copy = el('copySpot')
   const title = t(location.protocol === 'file:' ? 'Copy coordinates' : 'Copy walk link') + ' · ' + lat + tr('° С, ', '° N, ') + lon + tr('° В', '° E')
   if (copy.title !== title) copy.title = title
@@ -2470,24 +2451,10 @@ function dock() {
     if (!finePointer()) el('where').onclick = () =>
       el('where').setAttribute('aria-expanded', String(bar.classList.toggle('open')))
     el('copySpot').onclick = async () => {
-      const precision = inStairs(s.x, s.z) ? 8 : 6
-      const values = [
-        (61.123 - s.z / 111430).toFixed(precision),
-        (29.86 + s.x / 53890).toFixed(precision),
-        round(((((-s.yaw * 180) / Math.PI) % 360) + 360) % 360),
-      ]
+      const { coordinates, text } = shareWalk(location.href, s)
       const offline = location.protocol === 'file:'
-      const here = new URL(location.href)
-      shareConditions(here.searchParams, s)
-      // A place is there to be looked at, also for whoever does not play the story.
-      here.searchParams.delete('game')
-      const link = offline
-        ? values.slice(0, 2).join(', ')
-        : here.href.split('#')[0] +
-          '#walk=' +
-          [...values, ((s.pitch * 180) / Math.PI).toFixed(2), s.fov.toFixed(2), ...(s.stairStep ? [s.stairStep + 1] : s.sunUpper ? [2] : [])].join(',')
       try {
-        await navigator.clipboard.writeText(link)
+        await navigator.clipboard.writeText(text)
         // The button ticks it off. Its name says so to those who have the page read out.
         const button = el('copySpot')
         button.innerHTML = icon(Check)
@@ -2498,7 +2465,7 @@ function dock() {
           button.ariaLabel = button.title
         }, 1800)
       } catch {
-        el('geo').textContent = values.slice(0, 2).join(', ')
+        el('geo').textContent = coordinates
         el('geo').className = 'spot'
         // They stand there picked out, ready for a copy by hand.
         getSelection().selectAllChildren(el('geo'))
@@ -3759,8 +3726,8 @@ function beginning() {
   if (place) return [{ ...place, mode: 'walk' }]
   if (story() && !location.hash) return [{ ...bedside, mode: 'walk' }]
   if (!location.hash || location.hash.startsWith('#together=')) return [s, { ...firstStep, mode: 'walk' }]
-  const [lat, lon, bearing] = /^#walk=(.+)$/.exec(location.hash)?.[1].split(',').map(Number) ?? []
-  return Number.isFinite(bearing) ? [{ mode: 'walk', x: (lon - 29.86) * 53890, z: (61.123 - lat) * 111430, yaw: -bearing * Math.PI / 180 }] : []
+  const view = readWalkLink(location.hash)
+  return view ? [{ mode: 'walk', x: view.x, z: view.z, yaw: view.yaw }] : []
 }
 async function start() {
   const townData = download(asset('geo/town.json')).then(r => r.json()).then(eastMap)

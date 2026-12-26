@@ -3,6 +3,7 @@ import { tr } from './language.js'
 import { enterGame, game, gameOfCode } from './gameMode.js'
 import { invitation, inviteText, poseActions, position, walkParty } from './walkParty.js'
 import { eyeHeight } from './walk.js'
+import { friendsWalk } from './walkLink.js'
 import { maxEarshot } from './nearbySound.js'
 import { trailWalker } from './trailWalker.js'
 import { heldItem } from './pocket.js'
@@ -816,14 +817,7 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       : action('leaveWalk', LogOut, host ? tr('Завершить', 'End walk') : tr('Выйти', 'Leave'), 'quiet')
     if (privateCopy) {
       const url = new URL('Kuznechnoe-Friends.html', location.href)
-      if (s.mode === 'walk')
-        url.hash =
-          'walk=' +
-          [
-            (61.123 - s.z / 111430).toFixed(6),
-            (29.86 + s.x / 53890).toFixed(6),
-            (-s.yaw * 180) / Math.PI,
-          ].join(',')
+      if (s.mode === 'walk') url.hash = friendsWalk(s)
       dialog(
         title +
           '<p>' +
