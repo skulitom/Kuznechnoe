@@ -15,7 +15,8 @@ function hit(wave, at, long, level, paint) {
 function* bed(wave, random, { level, hertz, q, long = 0.5, shape = () => 1 }) {
   const count = round(wave.length / rate / long * 2), size = round(long * rate)
   for (let k = 0; k < count; k++) {
-    if (k % 3 === 0) yield
+    // The purr shapes every sample. Give the page a turn between grains.
+    yield
     const first = round(k * wave.length / count), tone = bandpass(hertz, q, rate)
     for (let i = -600; i < size; i++) {
       const v = tone(random() * 2 - 1)

@@ -178,9 +178,12 @@ export const recordings = {
 // Two pieces, three times through on one side. Count on the
 // shared tape clock so a decoder's extra samples never shift a friend's next song.
 export const pairDuration = side / 3
-export function tapePosition(at, first, second) {
-  const place = at % (second ? pairDuration : first.duration)
-  if (place >= first.duration) return { buffer: second, offset: place - first.duration }
+export function tapePosition(at, first, second, recording) {
+  if (!second) return first ? { buffer: first, offset: at % first.duration } : {}
+  // Friends may be listening to the recording before the opening piece
+  // has been made locally. Its cut is known to the nearest sample.
+  const place = at % pairDuration, cut = first?.duration ?? pairDuration - recording.seconds
+  if (place >= cut) return { buffer: second, offset: place - cut }
   return { buffer: first, offset: place }
 }
 

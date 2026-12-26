@@ -539,6 +539,8 @@ test('both pieces keep their place on the shared tape, even on a late arrival', 
       }
     }
     assert.deepEqual(tapePosition(72, first), { buffer: first, offset: 72 - cut })
+    assert.deepEqual(tapePosition(172, undefined, second, { seconds }), { buffer: second, offset: 72 - cut })
+    assert.ok(!tapePosition(5, undefined, second, { seconds }).buffer)
   }
 })
 
@@ -561,6 +563,30 @@ test('only the chosen recordings load, and a short one can be retried independen
   await Promise.resolve()
   assert.equal(sounds.music(waltz).file, 'tape-waltz')
   assert.deepEqual(requests, ['tape-waltz', 'tape-dance', 'tape-waltz'])
+})
+
+test('only the two most recent recordings stay decoded, including when requests finish out of order', async () => {
+  const { waltz, dance, cat, moon } = recordings
+  let finish
+  const sounds = walkFoley(file => file === waltz.file ? new Promise(resolve => { finish = resolve })
+    : Promise.resolve({ file, duration: 55 }))
+  sounds.prepareMusic(waltz)
+  sounds.prepareMusic(dance)
+  sounds.prepareMusic(cat)
+  finish({ file: waltz.file, duration: 44 })
+  await Promise.resolve()
+  assert.ok(!sounds.music(waltz))
+  const playing = sounds.music(dance)
+  assert.equal(playing.file, dance.file)
+  sounds.prepareMusic(dance)
+  sounds.prepareMusic(moon)
+  await Promise.resolve()
+  assert.ok(!sounds.music(cat))
+  assert.equal(sounds.music(dance), playing)
+  assert.equal(sounds.music(moon).file, moon.file)
+  sounds.prepareMusic(cat)
+  await Promise.resolve()
+  assert.equal(sounds.music(cat).file, cat.file)
 })
 
 test('the music is quiet, clean, in time and goes round without a click', () => {

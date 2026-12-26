@@ -488,7 +488,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       else chain.connect(master)
       // Start making the first tune without waiting for the second to download.
       it.recording = recordings[tunes[it.tape]]
-      if (it.recording) foley.prepareMusic(it.recording)
+      foley.prepareMusic(it.recording)
       // Played note by note the first time that somebody listens to it.
       // The hidden tunes are fetched only then.
       Promise.resolve(stage.sound('tape' + deck.tape, async () => {
@@ -500,13 +500,13 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         }())
       })).then(buffer => { if (tune === it) it.buffer = buffer }).catch(() => {})
     }
-    if (tune.buffer) {
+    const second = foley.music(tune.recording)
+    const { buffer, offset } = tapePosition(deck.at, tune.buffer, second, tune.recording)
+    if (buffer) {
       // Start it where it has got to, and again if it has fallen out of step with the friends.
-      const second = tune.recording && foley.music(tune.recording)
-      const { buffer, offset } = tapePosition(deck.at, tune.buffer, second)
       const long = buffer.duration
-      const drift = time - tune.from - offset
-      const off = second ? drift : ((drift % long + long * 1.5) % long - long / 2)
+      const drift = tune.src ? time - tune.from - offset : Infinity
+      const off = second ? drift : (drift % long + long * 1.5) % long - long / 2
       if (tune.src?.buffer !== buffer || Math.abs(off) > .6) {
         // A listener can join halfway through a note, or the recording may arrive
         // while the first piece is repeating. Ease between the two playheads.

@@ -61,10 +61,17 @@ export const stormRain = { rain: .62, downpour: .8 }
 export function walkFoley(read, random = Math.random) {
   // An entry is pending (undefined), failed (null) or a decoded buffer.
   const previous = new Map(), buffers = new Map()
-  function ask(name, minimum = 0) {
+  const recentMusic = new Set()
+  function ask(name, recording) {
     if (buffers.has(name)) return
     buffers.set(name, undefined)
     read(name).then(buffer => {
+      // A slow download can finish after its cassette has been put away.
+      if (recording && !recentMusic.has(name)) {
+        buffers.delete(name)
+        return
+      }
+      let minimum = recording ? recording.seconds - .01 : 0
       if (slots[name]) {
         const [count, spacing, length] = slots[name]
         minimum = (count - 1) * spacing + length
@@ -104,7 +111,19 @@ export function walkFoley(read, random = Math.random) {
     },
     prepareFloors() { ask('floors') },
     prepareDeck() { ask('deck') },
-    prepareMusic({ file, seconds }) { ask(file, seconds - .01) },
+    prepareMusic(recording) {
+      // Each decoded mono recording costs about 9 MiB. Keep the current
+      // cassette and the last one, so a swap back is still immediate.
+      const { file } = recording
+      recentMusic.delete(file)
+      recentMusic.add(file)
+      if (recentMusic.size > 2) {
+        const oldest = recentMusic.values().next().value
+        recentMusic.delete(oldest)
+        if (buffers.get(oldest)) buffers.delete(oldest)
+      }
+      ask(file, recording)
+    },
     music({ file }) { return buffers.get(file) },
     deck(kind) {
       if (!Object.hasOwn(deckRows, kind)) return
