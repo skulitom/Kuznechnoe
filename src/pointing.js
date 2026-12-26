@@ -3,6 +3,7 @@ import { heldItem } from './pocket.js'
 export const pointLife = 3, armTime = 2.2
 const closing = .5 // seconds for the circle to close on the spot
 const skyward = 400 // metres to a circle in the open sky
+const raiseTime = .2
 const ready = .12 // seconds from one point to the next
 
 function smoothstep(v, a, b) {
@@ -13,7 +14,7 @@ function smoothstep(v, a, b) {
 // The arm goes up quickly, stays while others look round, and comes down.
 export function pointPose(age, reduced) {
   if (!(age >= 0 && age < armTime)) return 0
-  return reduced ? 1 : smoothstep(age, 0, .2) * (1 - smoothstep(age, armTime - .4, armTime))
+  return reduced ? 1 : smoothstep(age, 0, raiseTime) * (1 - smoothstep(age, armTime - .4, armTime))
 }
 // The circle in units of its final radius, and how clearly it shows.
 export function circlePose(age, reduced) {
@@ -41,13 +42,16 @@ export function pointPlay({ s, player, sight, busy = () => false, send = () => {
   function point(aim) {
     if (s.mode !== 'walk' || !sight || elapsed < ready || pending >= 2) return false
     const ray = sight(aim)
-    latest = ray
+    latest = null
     elapsed = 0
     if (!ray.distance?.then) return place(ray, ray.distance)
+    latest = ray
     pending++
     function finish(distance) {
       pending--
-      if (latest === ray && s.mode === 'walk' && elapsed < pointLife) place(ray, distance)
+      if (latest !== ray) return
+      latest = null
+      if (s.mode === 'walk' && elapsed < pointLife) place(ray, distance)
     }
     ray.distance.then(finish, () => finish(null))
     return true
@@ -63,13 +67,14 @@ export function pointPlay({ s, player, sight, busy = () => false, send = () => {
     if (!spot) return false
     // The sightline already established visibility from this position.
     mark(me, spot, from)
+    marks.get(me).raised = Math.min(elapsed, raiseTime)
     send(spot)
     return true
   }
   function step(dt) {
     elapsed += dt
-    if (s.mode !== 'walk') latest = null
-    if (!marks.size) return false
+    if (s.mode !== 'walk' || elapsed >= pointLife) latest = null
+    if (!marks.size) return !!latest
     for (const [who, m] of marks) if ((m.age += dt) >= pointLife) marks.delete(who)
     return true
   }
@@ -86,7 +91,14 @@ export function pointPlay({ s, player, sight, busy = () => false, send = () => {
     get marks() { return [...marks.values()] },
     // Where an arm points and how far it is raised.
     arm(who = me) {
-      const m = marks.get(who), lift = m ? pointPose(m.age, reduced) : 0
+      // Raise the arm along the click ray immediately. Only the precise
+      // hit on the surface gets a circle or is sent to friends.
+      if (who === me && latest) {
+        const { from, way } = latest
+        return { x: from.x + way.x * skyward, y: from.y + way.y * skyward, z: from.z + way.z * skyward,
+          lift: pointPose(Math.min(elapsed, raiseTime), reduced) }
+      }
+      const m = marks.get(who), lift = m ? pointPose(m.age + (m.raised ?? 0), reduced) : 0
       return lift ? { x: m.x, y: m.y, z: m.z, lift } : null
     },
     // Your own arm, unless the hand has found something else to do.

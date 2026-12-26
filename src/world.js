@@ -981,6 +981,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showMushrooms.stamp(press)
   }
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
+  let streetView
   // What is seen at a spot on the screen, or in the middle of the view.
   function sight(at) {
     const from = camera.position.clone()
@@ -1130,9 +1131,9 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       const by = swayed(hugged.tree, y, time), to = closer(hugged.tree, x, y, z)
       return { x: by.x + to.x, z: by.z + to.z }
     } : null, guard)
-    const marks = points?.marks ?? []
-    if (marks.length) showPoints ??= pointView(scene, camera, distance, reduced)
-    showPoints?.draw(marks, slot, innerHeight, mode === 'walk' ? points?.hand : null, time)
+    const marks = points?.marks ?? [], pointing = mode === 'walk' ? points?.hand : null
+    if (marks.length || pointing) showPoints ??= pointView(scene, camera, distance, reduced)
+    showPoints?.draw(marks, slot, innerHeight, pointing, time)
     // Use physical pixels and the final lens, including binoculars and seated views.
     climate.flashlight.value.set(
       canvas.width / 2, canvas.height / 2, 2 / (canvas.height * camera.projectionMatrix.elements[5]),
@@ -1347,6 +1348,11 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const first = s.mode === 'aerial' && places.at(-1)?.mode === 'walk' ? places.at(-1) : s
     if (first.mode === 'walk') showCooking.prepare(s.season, first)
     const start = small ? s : first
+    if (start !== s && parallel) {
+      streetView = new T.PerspectiveCamera(74, camera.aspect, .12, camera.far)
+      streetView.position.set(start.x, floor(start.x, start.z) + 1.77, start.z)
+      streetView.rotation.y = start.yaw
+    }
     const inSight = ({ make }) => make === showNewYear.furnish ? s.event === 'new-year' :
       roomAtStart(make, make === updateStairs.furnish ? start : s)
     const indoors = small ? nearby.filter(inSight) : later.map(madeLater)
@@ -1485,6 +1491,13 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     render,
     // What the first picture had to do without is there now. Returns true if there was anything, so it has to be drawn again.
     async complete() {
+      // The aerial picture misses large street-level buffers. Submit the
+      // first walking view while its missing programs can still join the
+      // loading queue. Use just one pixel and leave the aerial view intact.
+      if (streetView) {
+        distance.prepare(streetView)
+        streetView = null
+      }
       if (!await meanwhile(queue.complete())) return false
       lake.refresh()
       return true

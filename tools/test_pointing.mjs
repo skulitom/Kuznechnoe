@@ -80,6 +80,10 @@ test('depth reads return the renderer to the walk immediately and keep independe
     },
   }
   const read = sightline(renderer, scene, camera, { hidden: [mirror] })
+  read.prepare(new T.PerspectiveCamera())
+  assert.equal(pending.length, 0, 'preparing a view never asks for its depth')
+  assert.equal(target, original)
+  assert.ok(camera.visible && mirror.visible && renderer.shadowMap.needsUpdate)
   const first = read(camera.position, new T.Vector3(0, 1, 0))
   assert.equal(target, original)
   assert.ok(camera.visible && mirror.visible && renderer.shadowMap.needsUpdate)
@@ -94,7 +98,9 @@ test('a click is accepted while depth is pending and shared once the spot is kno
   const depth = Promise.withResolvers()
   const { play, sent } = world({ distance: depth.promise, way: { x: 0, y: -.6, z: -.8 }, water: 17 })
   assert.equal(play.point(), true)
-  play.step(.1)
+  assert.ok(play.step(.1))
+  const { lift } = play.hand
+  assert.ok(lift > 0 && lift < 1, 'start the gesture without waiting for the marker')
   assert.equal(play.point(), false)
   assert.deepEqual(play.marks, [])
   assert.deepEqual(sent, [])
@@ -103,6 +109,7 @@ test('a click is accepted while depth is pending and shared once the spot is kno
   assert.deepEqual(sent, [{ x: 5, y: 17, z: 3 }])
   assert.equal(play.marks.length, 1)
   assert.deepEqual(play.marks[0].seen, { x: 5, y: 20, z: 7 })
+  assert.deepEqual(play.hand, { x: 5, y: 17, z: 3, lift }, 'continue the gesture without a second lift')
 })
 
 test('a newer click wins even if its depth arrives first and outstanding reads stay bounded', async () => {

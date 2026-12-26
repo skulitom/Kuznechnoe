@@ -38,6 +38,11 @@ export function sightline(renderer, scene, camera, { hidden = [] } = {}) {
   function distance(from, to) {
     eye.position.copy(from)
     eye.lookAt(to)
+    return draw(eye, true)
+  }
+  // The one-pixel target can also prepare a wider view without asking
+  // the card for its depth. Leave both hands and mirrors out of that too.
+  function draw(lens, read) {
     const { shadowMap } = renderer, target = renderer.getRenderTarget(), stale = shadowMap.needsUpdate
     // Your own hands and the mirrors in the water stay out of it.
     const away = [camera, ...hidden].filter(object => object.visible)
@@ -45,7 +50,8 @@ export function sightline(renderer, scene, camera, { hidden = [] } = {}) {
     shadowMap.needsUpdate = false
     try {
       renderer.setRenderTarget(seen)
-      renderer.render(scene, eye)
+      renderer.render(scene, lens)
+      if (!read) return
       renderer.setRenderTarget(packed)
       renderer.render(page, flat)
       // Each request owns its four bytes. Let the GPU finish the queued
@@ -63,5 +69,5 @@ export function sightline(renderer, scene, camera, { hidden = [] } = {}) {
     const { near, far } = eye, metres = near * far / (far - depth * (far - near))
     return metres < horizon ? metres : Infinity
   }
-  return distance
+  return Object.assign(distance, { prepare: lens => draw(lens, false) })
 }
