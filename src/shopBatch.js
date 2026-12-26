@@ -164,5 +164,8 @@ export function batch(group, { sides = 10, ball = [9, 7] } = {}) {
       group.add(new T.Mesh(g, mat))
     }
   }
-  return { box, cylinder, produce, panel, floorPanel, sheet, label, steps, finish: () => atOnce(steps()), mark, since, hide: putAway(meshes) }
+  return {
+    box, cylinder, produce, panel, floorPanel, sheet, label, steps, finish: () => atOnce(steps()), mark, since, hide: putAway(meshes),
+    get boxMesh() { return meshes.get(lists.indexOf(cubes)) },
+  }
 }

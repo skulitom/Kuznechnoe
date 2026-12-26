@@ -21,6 +21,7 @@ import { printStock } from './marketStock.js'
 import { checkoutStaff } from './marketStaff.js'
 import { entranceGate, tillFurniture } from './marketCheckout.js'
 import { brandedStock } from './marketProducts.js'
+import { marketSight } from './marketSight.js'
 import { groceryShelves } from './marketShelves.js'
 import { prepareClassics } from './classicPrint.js'
 import { loaf, loafSize } from './loaves.js'
@@ -403,13 +404,16 @@ function* salesFloor(parent, surface, assets) {
       if (!end) yield
     }
   }
+  const backs = []
   function* display({ kind, x, d, width: w, depth: l, stock }) {
     const cooler = kind === 'cooler',
       long = kind === 'shelf' || kind === 'case'
     const height = cooler ? 2.22 : 1.97
     box(x, 0.293, d, w, 0.236, l, 0x353437)
     box(x, 0.418, d, w + 0.014, 0.089, l + 0.012, cooler ? 0xd3dad8 : 0xeae3ce)
-    box(x, 1.302, d, long ? 0.073 : w, height - 0.252, long ? l : 0.071, 0x48443d)
+    const back = height - 0.252
+    box(x, 1.302, d, long ? 0.073 : w, back, long ? l : 0.071, 0x48443d)
+    if (long) backs.push({ x, bottom: 1.302 - back / 2 + .02, top: 1.302 + back / 2 - .02, low: -d - l / 2 + .02, high: -d + l / 2 - .02 })
     for (const s of [-1, 1]) {
       if (long) box(x, 1.26, d + s * (l / 2 - 0.014), w + 0.008, height - 0.13, 0.034, 0xeadcb7)
       else box(x + s * (w / 2 - 0.014), 1.32, d, 0.034, height, l + 0.008, 0xcbc6b9)
@@ -604,9 +608,11 @@ function* salesFloor(parent, surface, assets) {
   }
   yield
   const staff = checkoutStaff(parent, surface, parts)
+  const first = parent.children.length
   yield* products.steps()
   yield* shelves.steps()
   yield* parts.steps()
+  yield* marketSight(parent.children.slice(first), parts.boxMesh, backs)
   return (eye, time) => {
     staff(eye, time)
     scan(time)

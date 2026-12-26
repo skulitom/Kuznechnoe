@@ -7,6 +7,7 @@ import { classicPrint, prepareClassics } from '../src/classicPrint.js'
 import { classicStock } from '../src/classicShelves.js'
 import { groceryShelves } from '../src/marketShelves.js'
 import { installMarket } from '../src/marketInterior.js'
+import { drawAgain } from '../src/sameAgain.js'
 import { shopPosition } from '../src/marketPlan.js'
 import { installSunShop } from '../src/sunInterior.js'
 import { roomAtStart, roomsAhead } from '../src/warmUp.js'
@@ -37,7 +38,7 @@ function openShop(install, ...args) {
     const uv = geometry.getAttribute('printRect')
     for (let i = 0; i < uv.count; i++) printed.add(uv.getX(i) + ',' + uv.getY(i))
   }
-  return { meshes, triangles, printed }
+  return { scene, meshes, triangles, printed }
 }
 const photos = { lemonade: new THREE.Texture(), korochki: new THREE.Texture() }
 const market = openShop(installMarket, surface, new THREE.Texture(), photos)
@@ -267,4 +268,73 @@ test('the full shops stay light enough for a phone', () => {
   assert.ok(market.meshes.length < 100, market.meshes.length)
   assert.ok(sun.triangles < 3e5, sun.triangles)
   assert.ok(sun.meshes.length < 50, sun.meshes.length)
+})
+
+test('turns in the supermarket skip only stock outside the view or behind solid shelf backs', () => {
+  const { scene, meshes } = market
+  scene.updateMatrixWorld()
+  const stock = meshes.filter(m => m.isInstancedMesh && Object.hasOwn(m, 'onBeforeRender'))
+  const frame = stock.find(m => !m.name && m.geometry.type === 'BoxGeometry')
+  const matrix = new THREE.Matrix4(), box = new THREE.Box3(), walls = []
+  // Find the opaque boards in the actual rendered fixtures, independently
+  // of the shelf visibility calculation.
+  for (let i = 0; i < frame.count; i++) {
+    frame.getMatrixAt(i, matrix)
+    if (Math.abs(matrix.elements[0] - .073) < 1e-5 && matrix.elements[10] > 6)
+      walls.push(frame.geometry.boundingBox.clone().applyMatrix4(matrix))
+  }
+  assert.ok(walls.length >= 7)
+  const camera = new THREE.PerspectiveCamera(74, 16 / 9, .12, 1200)
+  const eye = new THREE.Vector3(), ray = new THREE.Ray(eye), hit = new THREE.Vector3()
+  function covers(wall) {
+    for (const { x } of [box.min, box.max]) for (const { y } of [box.min, box.max]) for (const { z } of [box.min, box.max]) {
+      const length = ray.direction.set(x, y, z).sub(eye).length()
+      ray.direction.normalize()
+      if (!ray.intersectBox(wall, hit) || hit.distanceTo(eye) >= length || hit.distanceTo(eye) <= camera.near) return false
+    }
+    return true
+  }
+  let target = null
+  const renderer = {
+    getRenderTarget: () => target, renderBufferDirect() {}, getContext: () => ({ getParameter: () => ({}) }),
+    properties: { get: () => ({ currentProgram: { getUniforms: () => ({ map: {} }) } }) },
+    domElement: { addEventListener() {} },
+  }
+  drawAgain(renderer)
+  const frustum = new THREE.Frustum()
+  function check(x, y, d, yaw, pitch = 0, zoom = 1, occlusion = true) {
+    camera.position.copy(eye.set(x, y, -d))
+    camera.rotation.set(pitch, yaw, 0, 'YXZ')
+    camera.zoom = zoom
+    camera.updateProjectionMatrix()
+    camera.updateMatrix()
+    camera.matrixWorld.multiplyMatrices(frame.matrixWorld, camera.matrix)
+    camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(frame.matrixWorld))
+    let skipped = 0
+    for (const mesh of stock) {
+      const { count, geometry } = mesh, version = mesh.instanceMatrix.version
+      mesh.onBeforeRender(renderer, scene, camera)
+      skipped += (count - mesh.count) * (geometry.index ?? geometry.attributes.position).count / 3
+      for (let i = mesh.count; i < count; i++) {
+        mesh.getMatrixAt(i, matrix)
+        box.copy(geometry.boundingBox).applyMatrix4(matrix)
+        if (!frustum.intersectsBox(box)) continue
+        assert.ok(occlusion && walls.some(covers), 'visible ' + mesh.name + ' ' + i)
+      }
+      mesh.onAfterRender()
+      assert.equal(mesh.count, count)
+      assert.equal(mesh.instanceMatrix.version, version)
+    }
+    return skipped
+  }
+  const cold = check(1.7, 1.77, .3, 0, 0, 1, false)
+  renderer.renderBufferDirect(camera, scene, frame.geometry, frame.material, frame, null)
+  const ready = check(1.7, 1.77, .3, 0)
+  assert.ok(ready > cold && ready > 900000)
+  assert.ok(check(12.9, 1.77, 10, -Math.PI / 2) > 900000)
+  check(12.9, 1.12, 10, Math.PI / 2, -.32, 3)
+  check(8, 2.55, 10, -.7, -.22, 1, false)
+  target = {}
+  assert.equal(check(1.7, 1.77, .3, 0), 0, 'warm-up and reflected views keep every instance')
 })
