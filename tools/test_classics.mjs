@@ -164,6 +164,21 @@ test('copies of a tin keep their own lighting, pose and removable parts in each 
   assert.deepEqual(parent.children.map(part => part.instanceMatrix.array), original)
 })
 
+test('a tin keeps all its pieces when packed in order from the shop entrance', () => {
+  const parent = new THREE.Group(), stock = classicStock(parent, surface, {}, 'Sorted')
+  for (const x of [13, 3, 8]) stock.place('sgush', x, 1, 2, 0)
+  for (const _ of stock.steps({ fromLeft: true }));
+  const { goods } = allStalls().find(shop => shop.parent === parent)
+  const positions = () => parent.children.map(m => Array.from({ length: m.count }, (_, i) => m.instanceMatrix.getComponent(i, 12)))
+  const before = positions()
+  assert.ok(before.length > 1)
+  for (const xs of before) assert.deepEqual(xs, [3, 8, 13])
+  goods[0].take(true)
+  for (const xs of positions()) assert.deepEqual(xs, [3, 8, 0])
+  goods[0].take(false)
+  assert.deepEqual(positions(), before)
+})
+
 test('every classic has its own packet and price card on one sheet', () => {
   assert.equal(new Set(products.map(([key]) => key)).size, products.length)
   assert.ok(products.length >= 150)
@@ -271,9 +286,12 @@ test('the full shops stay light enough for a phone', () => {
 })
 
 test('turns in the supermarket skip only stock outside the view or behind solid shelf backs', () => {
-  const { scene, meshes } = market
+  // Inspect every piece at its real position, before the checkout animation
+  // collapses the unlit scanner indicators to zero size at the origin.
+  const scene = new THREE.Scene()
+  const inside = installMarket(scene, surface, surface(), photos).furnish()
   scene.updateMatrixWorld()
-  const stock = meshes.filter(m => m.isInstancedMesh && Object.hasOwn(m, 'onBeforeRender'))
+  const stock = inside.children.filter(m => m.isInstancedMesh && Object.hasOwn(m, 'onBeforeRender'))
   const frame = stock.find(m => !m.name && m.geometry.type === 'BoxGeometry')
   const matrix = new THREE.Matrix4(), box = new THREE.Box3(), walls = [], lining = []
   // Find the opaque boards in the actual rendered fixtures, independently
@@ -350,7 +368,7 @@ test('turns in the supermarket skip only stock outside the view or behind solid 
   assert.ok(check(19, 1.77, -5, 0) > 1.4e6)
   // Look through the actual doorway, then move so close that the near
   // plane can cut the wall. No corner of a visible pack may disappear.
-  check(1.7, 1.77, -5, 0)
+  assert.ok(check(1.7, 1.77, -5, 0) > 1.3e6)
   check(1.7, 1.12, -3.2, -.36, .13, 2)
   check(1.7, 1.77, -.16, -.45)
   scene.matrixWorldAutoUpdate = false

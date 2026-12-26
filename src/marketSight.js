@@ -94,15 +94,18 @@ export function* marketSight(stock, fixtures, backs) {
       // Elsewhere a wall may still be waiting for its shader.
       const solid = mesh !== fixtures && fixtures.visible && fixtures.material.visible &&
         fixtures.layers.test(camera.layers) && (renderer.software || alreadyDrawn(renderer, fixtures))
-      const street = solid && enclosed && outside(eye, clearance)
-      if (street && (eye.z <= -.126 || !frustum.intersectsBox(entrance) || missesEntrance(whole, eye))) {
+      const street = solid && outside(eye, clearance)
+      const closed = street && (eye.z <= -.126 || !frustum.intersectsBox(entrance))
+      if (street && enclosed && (closed || missesEntrance(whole, eye))) {
         mesh.count = 0
         return
       }
       for (let i = sections.length - 1; i >= 0; i--) {
         const box = sections[i]
         if (box.start >= full) continue
-        if (frustum.intersectsBox(box) && !(street && missesEntrance(box, eye)) && !(solid && behind(box, eye, clearance, backs))) break
+        // A batch may straddle a wall even when its last runs are indoors.
+        const blocked = street && (enclosed || room.containsBox(box)) && (closed || missesEntrance(box, eye))
+        if (!blocked && frustum.intersectsBox(box) && !(solid && behind(box, eye, clearance, backs))) break
         mesh.count = box.start
       }
     }

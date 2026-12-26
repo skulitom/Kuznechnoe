@@ -110,18 +110,21 @@ export function packages(parent, name, map, side = new T.Vector4()) {
   // A multi-part package shares one position between its parts, and the
   // parts themselves between copies. Simple packages supply both at once.
   function add(shape, item, part = item) {
-    if (!batches.has(shape)) batches.set(shape, { items: [], parts: [] })
-    const { items, parts } = batches.get(shape)
-    parts.push(part)
-    return [shape, items.push(item) - 1]
+    if (!batches.has(shape)) batches.set(shape, [])
+    const list = batches.get(shape), slot = [shape, list.length]
+    list.push({ item, part, slot })
+    return slot
   }
   // Several thousand packs can share a shape. Write the attributes with
   // the matrices, and only attach the mesh once all its packs are ready.
-  function* steps(shapes, bare) {
+  function* steps(shapes, bare, fromLeft = false) {
     const material = finishMaterial(map, side), full = [0, 1]
     const obj = new T.Object3D(), tint = new T.Color()
     obj.rotation.order = 'YXZ'
-    for (const [shape, { items: list, parts }] of batches) {
+    for (const [shape, list] of batches) {
+      // A view from the left entrance usually needs just the first aisles.
+      // Keep shelf neighbours together within each metre of frontage.
+      if (fromLeft) list.sort((a, b) => Math.floor(a.item.x) - Math.floor(b.item.x))
       const geo = shapes[shape]
       if (!geo.hasAttribute('normal')) geo.computeVertexNormals()
       const printed = !bare?.has(shape)
@@ -133,7 +136,9 @@ export function packages(parent, name, map, side = new T.Vector4()) {
       mesh.name = name + ' · ' + shape
       for (let i = 0; i < list.length; i++) {
         if (i && i % 256 === 0) yield
-        const v = list[i], part = parts[i]
+        const { item: v, part, slot } = list[i]
+        // The hand keeps this same slot for picking up and returning the item.
+        slot[1] = i
         gloss[i] = part.gloss * v.gain
         if (printed) rect.set(part.uv, i * 4)
         span.set(part.span ?? full, i * 2)
