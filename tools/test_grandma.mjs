@@ -4,6 +4,7 @@ import * as T from 'three'
 import { firstAid } from '../src/firstAid.js'
 import { flatStep } from '../src/flatPlan.js'
 import { play } from '../src/gameMode.js'
+import { grandmaFarm } from '../src/grandmaFarm.js'
 import { grandmaPlay } from '../src/grandmaPlay.js'
 import { grandmaView } from '../src/grandmaView.js'
 import { grandmaStops, isGrandmaPosition } from '../src/grandmaPaths.js'
@@ -15,7 +16,7 @@ import { boilTime, glass, spot } from '../src/teaPlan.js'
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
 
-function visit(data = {}) {
+function visit(data = {}, gardening = false) {
   const records = new Map([['kuznechnoe.tuesday.pocket.v1', JSON.stringify(data)]])
   const storage = { getItem: k => records.get(k), setItem: (k, v) => records.set(k, v) }
   const load = () => pocket(() => {}, () => storage, null)
@@ -23,7 +24,10 @@ function visit(data = {}) {
     pitch: .28, tea: { boil: null }, jump: 0 }
   const effects = [], sound = id => effects.push(id), bag = load(), aid = firstAid({ s, bag, sound })
   const actions = []
-  const grandma = grandmaPlay({ s, bag, aid, sound, eye: () => s.y + (s.seat ? 1.31 : 1.66), friends: () => [], slot: () => 0,
+  let active = false
+  const screen = { open() { active = true }, active: () => active, close() { active = false } }
+  const farm = gardening ? grandmaFarm({ s }) : null
+  const grandma = grandmaPlay({ s, bag, aid, sound, farm, screen, eye: () => s.y + (s.seat ? 1.31 : 1.66), friends: () => [], slot: () => 0,
     changed: (act, pocket) => actions.push([act, !!pocket]), read: () => actions.push(['read']) })
   const g = s.grandma
   s.yaw = Math.atan2(s.x - g.x, s.z - g.z)
@@ -35,7 +39,7 @@ function visit(data = {}) {
     assert.ok(grandma.use(act))
     advance(.8)
   }
-  return { actions, advance, aid, bag, doIt, effects, g, grandma, load, s }
+  return { actions, advance, aid, bag, doIt, effects, farm, g, grandma, load, s, screen }
 }
 
 test('wake, wave, treat a new wound and read, without taking away an exit or using the walker’s dressing', () => {
@@ -197,4 +201,62 @@ test('a walker drinking tea at the bench can invite Grandma, then stand up witho
   s.yaw = Math.atan2(s.x - g.x, s.z - g.z)
   doIt('tea')
   assert.ok(!grandma.target())
+})
+
+test('Grandma keeps looking at the beds between chores and puts her phone down to listen or help', () => {
+  const { advance, aid, doIt, effects, farm, g, s } = visit({}, true)
+  doIt('greet')
+  advance(5)
+  assert.equal(g.act, 'farm')
+  assert.ok(effects.includes('buzz'))
+  advance(6)
+  assert.deepEqual(farm.state(), { day: 1, plots: [2, 2, 0], harvest: 1 })
+  aid.impact(12, 'stone')
+  doIt('help')
+  assert.equal(g.act, 'offer')
+  assert.ok(aid.status().bandaged)
+  s.quarryPulse = true
+  advance(2.1)
+  assert.equal(g.act, 'listen')
+  s.quarryPulse = false
+  advance(4.5)
+  assert.notEqual(g.act, 'listen')
+  s.stairStep = 0
+  advance(31)
+  assert.deepEqual(farm.state().plots, [2, 2, 1])
+  assert.ok(!g.visible)
+})
+
+test('Grandma peeks even with nothing to do, and still goes to the kettle', () => {
+  const { advance, farm, g, s } = visit({}, true)
+  while (farm.ready()) farm.tend()
+  advance(6)
+  assert.equal(g.act, 'farm')
+  s.tea.boil = boilTime
+  advance(.3)
+  assert.notEqual(g.act, 'farm')
+  for (let i = 0; i < 600 && g.act !== 'listen'; i++) advance(.05)
+  assert.equal(g.stop, 'kettle')
+  assert.equal(g.act, 'listen')
+})
+
+test('aim at the apron to borrow the phone, with no race to pick or change to supplies', () => {
+  const { advance, bag, doIt, farm, g, grandma, s, screen } = visit({}, true)
+  assert.ok(!grandma.use('farm'))
+  doIt('greet')
+  const before = bag.kerchief
+  assert.equal(grandma.target().what, 'read')
+  s.pitch = .57
+  doIt('farm')
+  assert.ok(screen.active())
+  advance(23)
+  assert.equal(g.act, 'farm')
+  assert.equal(farm.state().harvest, 0)
+  assert.ok(farm.use(2))
+  assert.equal(farm.state().harvest, 1)
+  assert.deepEqual(bag.kerchief, before)
+  s.stairStep--
+  advance(.1)
+  assert.ok(!screen.active())
+  assert.ok(!farm.use(2))
 })

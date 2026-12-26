@@ -28,17 +28,23 @@ const tasks = {
   lounge: 'knit', desk: 'mend', sofa: 'knit', hall: 'idle',
   cupboard: 'listen', kettle: 'listen', kitchen: 'stir', table: 'offer',
 }
-const responses = { greet: 'wave', show: 'point', tea: 'offer', help: 'offer', sew: 'mend' }
+const responses = { greet: 'wave', show: 'point', tea: 'offer', help: 'offer', sew: 'mend', farm: 'farm' }
 
 // The walker in the bed still has to be able to get up with a single press.
-export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, friends = () => [], guest = () => false, slot = () => 0, reduced, send, ask }) {
+export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, farm, screen, friends = () => [], guest = () => false, slot = () => 0, reduced, send, ask }) {
   const pose = s.grandma = {}
   let route, previous, dwell, next, interruption, attention, greeting, nearby, resting, listening
+  const helpers = new Map()
+  let nextCheck, tapping, tap, away, needed
   let hour, rain, power, boiling, cooking, pulse, waiting, watched, clock, lastAct
   const inFlat = () => s.mode === 'walk' && s.stairStep === flatStep && flatRoom(s.x, s.z)
   const here = p => p ? !p.hid && !p.lying && p.busy !== 'away' && floor(p) : inFlat() && !s.hid && !s.seat?.lying
   const atHome = () => inFlat() || friends().some(p => p.busy !== 'away' && floor(p))
   function resume() {
+    helpers.clear()
+    tapping = tap = away = 0
+    nextCheck = 5.5
+    needed = false
     route = []
     previous = grandmaPrevious(pose)
     dwell = 8
@@ -78,12 +84,23 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, friends = 
     const p = visitor || s
     if (act === 'tea' && !tea(p) || act === 'show' && !device(p) ||
         act === 'sew' && !s.foldOn && !s.surveyOn) return false
-    if (attention?.who != null && attention.duration - attention.remaining < .65) return false
+    if (act === 'farm') {
+      if (!farm || visitor?.seatYaw != null) return false
+      // Allow time for the visitor's open screen to appear in their next pose.
+      helpers.set(by, 3)
+      tapping = 0
+      return true
+    }
+    if (act !== 'help' && attention?.who != null && attention.duration - attention.remaining < .65) return false
     respond(act === 'greet' && s.timeOfDay === 'night' ? 'shush' : responses[act], by,
       act === 'sew' ? 3.7 : act === 'greet' ? 2 : 2.8, p, act !== 'help')
     return true
   }
   function acknowledge(act) {
+    if (act === 'farm') {
+      if (near(null)) screen.open()
+      return
+    }
     if (act === 'help' && !aid.receive()) return
     const before = bag.kerchief
     const cloth = bag.stitch(act)
@@ -99,16 +116,19 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, friends = 
     if (d <= .3) return
     const across = abs(arc(bearing(pose, s) - s.yaw))
     const up = eye() - level
-    const pitch = max(0, atan2(up - 1.54, d) - s.pitch, s.pitch - atan2(up - .83, d))
+    const cloth = bag.kerchief
+    const pocket = farm && cloth && !s.seat
+    const height = up - d * Math.tan(s.pitch)
+    const phone = pocket && height < (pose.act === 'farm' ? 1.41 : .88)
+    const pitch = max(0, atan2(up - 1.54, d) - s.pitch, s.pitch - atan2(up - (pocket ? .62 : .83), d))
     const off = hypot(max(0, across - atan2(.21, d)), pitch)
     if (off > .16 || across > 1) return
-    const cloth = bag.kerchief
     const act = aid.status().bleeding ? 'help'
       : tea(s) && !cloth?.tea ? 'tea'
       : device(s) && !cloth?.mark ? 'show'
       : (s.foldOn || s.surveyOn) && !cloth?.inside ? 'sew'
-      : tea(s) ? 'tea' : !cloth ? 'greet' : 'read'
-    return { kind: 'grandma', what: act, off, at: { x: pose.x, y: level + 1.22, z: pose.z } }
+      : tea(s) ? 'tea' : !cloth ? 'greet' : phone ? 'farm' : 'read'
+    return { kind: 'grandma', what: act, off, at: { x: pose.x, y: level + (act === 'farm' && pose.act !== 'farm' ? .78 : 1.22), z: pose.z } }
   }
   // Leave the aisle to someone carrying a hot pot. Always reach the next
   // corner before changing rooms, even if the destination changes on the way.
@@ -184,8 +204,54 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, friends = 
     return by
   }
 
+  // Check between jobs, sometimes even before anything has grown. A visitor
+  // holding the phone gets first pick, including in another player's flat.
+  function checking(dt, visitors) {
+    if (!farm) return false
+    for (const [by, remaining] of helpers) {
+      const me = by === slot(), visitor = me ? null : visitors.find(p => p.slot === by)
+      if ((!me && !visitor) || !near(visitor)) helpers.delete(by)
+      else if (me ? screen.active() : visitor.busy === 'phone') helpers.set(by, .6)
+      else if (remaining > dt) helpers.set(by, remaining - dt)
+      else helpers.delete(by)
+    }
+    if (helpers.size) {
+      nextCheck = 14
+      return true
+    }
+    const ready = farm.ready()
+    if (ready && !needed) nextCheck = min(nextCheck, 5.5)
+    needed = ready
+    nextCheck -= dt
+    if (attention || interruption || listening) {
+      if (tapping) nextCheck = 6
+      tapping = 0
+      return false
+    }
+    if (nextCheck <= 0 && !route.length && dwell > 0 && distance(pose, stops[pose.stop]) < .01) {
+      tapping = ready ? 8 : 3.6
+      tap = 2.6
+      nextCheck = tapping + (hour === 'night' ? 12 : ready ? 16 : 24)
+    }
+    if (tapping <= 0) return false
+    tapping -= dt
+    if ((tap -= dt) <= 0) {
+      farm.tend()
+      tap = 3.2
+    }
+    return true
+  }
+
   function simulate(dt) {
-    if (!story() || !atHome()) return false
+    if (!story()) return false
+    if (!atHome()) {
+      if (farm && s.mode === 'walk' && (away += dt) >= 30) {
+        away = 0
+        farm.tend()
+      }
+      return false
+    }
+    away = 0
     const visitors = friends().filter(here)
     if (here(null)) visitors.unshift(s)
     observe(dt, visitors)
@@ -218,22 +284,23 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, friends = 
     const focus = who == null ? watched : who === slot() ? s : visitors.find(p => p.slot === who)
     const engaged = watched && !(atTable(watched) && route.length) && distance(pose, watched) < 2.45 && nearby < (tea(watched) || device(watched) ? 10 : 4)
     const stop = stops[pose.stop]
-    const by = !attention && !engaged && !listening ? move(dt, visitors) : undefined
+    const gaming = checking(dt, visitors)
+    const by = !gaming && !attention && !engaged && !listening ? move(dt, visitors) : undefined
     const walking = by !== undefined
     const still = !walking && distance(pose, stop) < .02
     const at = who != null ? focus : attention?.station ?? focus
-    let yaw = by ?? stop.yaw
+    let yaw = gaming ? pose.yaw : by ?? stop.yaw
     if (at && (attention || engaged)) yaw = bearing(pose, at)
     const speed = 3.2 * dt
     pose.yaw = arc(pose.yaw + max(-speed, min(speed, arc(yaw - pose.yaw))))
-    const look = focus && !listening && (attention || nearby < 6)
+    const look = !gaming && focus && !listening && (attention || nearby < 6)
     const turn = look ? arc(bearing(pose, focus) - pose.yaw) : 0
     const tilt = look ? atan2(1.38 - (seated(focus) ? 1.08 : 1.65 - (focus.crouch || 0)), max(.4, distance(pose, focus))) : 0
     const ease = reduced ? 1 : min(1, 7 * dt)
     pose.walk += (Number(walking) - pose.walk) * ease
     pose.turn += (max(-.88, min(.88, turn)) - pose.turn) * ease
     pose.tilt += (max(-.35, min(.45, tilt)) - pose.tilt) * ease
-    const act = attention?.act || (listening ? 'listen' : walking ? 'idle' : engaged ? 'watch' :
+    const act = attention?.act || (listening ? 'listen' : gaming ? 'farm' : walking ? 'idle' : engaged ? 'watch' :
       still && !route.length && abs(arc(stop.yaw - pose.yaw)) < .08 ? tasks[pose.stop] ?? 'idle' : 'idle')
     if (resting !== act) {
       resting = act
@@ -255,11 +322,14 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, friends = 
       return shared.use(act)
     },
     step(dt) {
+      farm?.step(dt)
       const active = shared.step(dt)
+      if (screen?.active() && !near(null)) screen.close()
       const visible = !!inFlat()
       const update = visible !== pose.visible
       pose.visible = visible
       if (visible && pose.act !== lastAct) {
+        if (pose.act === 'farm' && !screen?.active()) sound('buzz', pose, .45)
         if (pose.act === 'offer') sound(pose.cup ? 'clink' : 'rip', pose, .36)
         if (pose.act === 'mend') sound('rip', pose, .22)
         if (pose.act === 'point') sound('pickup', pose, .32)

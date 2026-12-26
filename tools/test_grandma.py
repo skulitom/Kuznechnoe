@@ -5,12 +5,12 @@ from playwright.sync_api import sync_playwright
 from test_strand import browser, errors, go, state, until, visit
 
 
-def face(p):
+def face(p, pitch=16, action='greet'):
     x, z = 1211.041, 94.120
     g = state(p)['grandma']
     yaw = math.degrees(math.atan2(g['x'] - x, z - g['z'])) % 360
-    p.evaluate("h => {location.hash=h}", f'walk={61.123-z/111430:.8f},{29.86+x/53890:.8f},{yaw:.2f},16,65,25')
-    until(p, "s.grandma.visible && s.grandma.offer==='greet'")
+    p.evaluate("h => {location.hash=h}", f'walk={61.123-z/111430:.8f},{29.86+x/53890:.8f},{yaw:.2f},{pitch},65,25')
+    until(p, f"s.grandma.visible && s.grandma.offer==='{action}'")
 
 
 def carry(p, item):
@@ -45,6 +45,23 @@ def exercise(p, host=None):
     assert card.locator('.linen:visible').text_content() != before
     p.keyboard.press('Escape')
     print('Both sides visible', flush=True)
+    face(p, 32, 'farm')
+    p.keyboard.press('e')
+    until(p, 's.grandma.farm.open')
+    game = p.locator('.farmGame')
+    game.wait_for()
+    farm = state(p)['grandma']['farm']
+    assert farm['day'] == 1
+    stage = farm['plots'][2]
+    for expected in {3: [0, 1, 2], 0: [1, 2], 1: [2]}[stage]:
+        game.locator('[data-plot="2"]').click()
+        for who in [p, host] if host else [p]:
+            until(who, f's.grandma.farm.plots[2]==={expected}')
+    assert game.locator('[data-plot="2"]').is_disabled()
+    assert state(p)['grandma']['farm']['harvest'] == farm['harvest'] + int(stage == 3)
+    game.locator('[data-farm-close]').click()
+    until(p, '!s.grandma.farm.open')
+    print('Farm replanted and watered', flush=True)
     for item, act, flag in [('home-tea', 'tea', 'tea'), ('kryuk', 'show', 'pocket')]:
         carry(p, item)
         until(p, f"s.grandma.offer==='{act}'")

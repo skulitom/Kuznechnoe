@@ -3,8 +3,8 @@ import { story } from './gameMode.js'
 import { grandmaStops, isGrandmaPosition } from './grandmaPaths.js'
 import { partySize } from './partyPlayers.js'
 
-const gestures = ['idle', 'wave', 'knit', 'stir', 'watch', 'listen', 'offer', 'point', 'mend', 'shush']
-const requests = ['greet', 'show', 'tea', 'help', 'sew']
+const gestures = ['idle', 'wave', 'knit', 'stir', 'watch', 'listen', 'offer', 'point', 'mend', 'shush', 'farm']
+const requests = ['greet', 'show', 'tea', 'help', 'sew', 'farm']
 const beat = .2
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a))
 const round = n => Math.round(n * 1000) / 1000

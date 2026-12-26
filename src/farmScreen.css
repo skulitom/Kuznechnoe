@@ -1,0 +1,243 @@
+dialog.glass.farmPanel {
+  --case: #295c5d;
+  width: min(394px, 94vw, 58dvh);
+  max-height: 96dvh;
+  padding: 0 12px;
+  border-radius: 32px;
+  border: 2px solid #14282c;
+  color: #382529;
+  background: var(--case);
+  box-shadow: inset 0 3px 0 #76a198, inset 0 -5px 0 #0d3638, 0 14px 40px #00171a8c;
+  user-select: none;
+  container-type: inline-size;
+}
+.farmPanel #dismiss {
+  display: none;
+}
+.farmPanel::before,
+.farmPanel::after {
+  content: '';
+  display: block;
+  margin: 3cqw auto;
+  width: 18%;
+  height: 1.6cqw;
+  background: #153135;
+  border-radius: 10px;
+  box-shadow: 0 1px #78a499;
+}
+.farmPanel::after {
+  width: 13%;
+  height: 4cqw;
+  margin: 2cqw auto 3cqw;
+  border: 2px solid #b3c6bc;
+  background: var(--case);
+  box-shadow: inset 0 2px #183a39, 0 2px #153135;
+}
+.farmGame {
+  border: 4px solid #231e27;
+  border-radius: 15px;
+  box-shadow: 0 0 0 2px #ffe8b9;
+  background: #7eb841;
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+}
+.farmSky {
+  position: relative;
+}
+.farmSky > svg,
+.farmBed svg {
+  display: block;
+  width: 100%;
+}
+.farmSky h2 {
+  position: absolute;
+  inset: 2cqw 0 auto;
+  text-align: center;
+  font-size: 8.5cqw;
+  line-height: 1.1;
+  font-weight: 900;
+  letter-spacing: -.035em;
+  color: #fff7c7;
+  paint-order: stroke fill;
+  -webkit-text-stroke: .95cqw #673621;
+  filter: drop-shadow(0 .75cqw #673621);
+}
+.farmPanel [data-farm-close] {
+  position: absolute;
+  top: 1.5cqw;
+  right: 1.5cqw;
+  width: max(22px, 10cqw);
+  aspect-ratio: 1;
+  border-radius: 24%;
+  color: #fff9de;
+  background: #e25039;
+  box-shadow: inset 0 2px 0 #ff9b6a, inset 0 -3px 0 #a22d2b;
+  border: 2px solid #593227;
+}
+.farmPanel [data-farm-close]::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+.farmPanel [data-farm-close] svg {
+  width: 75%;
+}
+.farmBeds {
+  padding: 0 3cqw 3.5cqw;
+  background:
+    linear-gradient(#7eb841, transparent 10%),
+    radial-gradient(ellipse at 50% 80%, #6da83c 1.1%, transparent 1.5%) 0 0 / 11cqw 9cqw,
+    repeating-linear-gradient(155deg, #0000 0 16cqw, #93c64266 16cqw 31cqw);
+}
+.farmBeds button {
+  width: 100%;
+  min-height: 24cqw;
+  gap: 2.5cqw;
+  border-radius: 7px;
+  justify-content: space-between;
+  font-size: clamp(10px, 4cqw, 16px);
+  font-weight: 820;
+}
+.farmBed {
+  display: grid;
+  place-items: center;
+  width: 66%;
+  min-width: 0;
+  position: relative;
+}
+.farmBed b {
+  position: absolute;
+  bottom: -1%;
+  line-height: 1.2;
+  padding: 0 2cqw;
+  background: #ffdf91;
+  color: #472c20;
+  border: 2px solid #69372a;
+  box-shadow: inset 0 2px #fff4b4, 0 2px #87482e;
+  font-size: .91em;
+}
+.farmKey {
+  background: #ffcf43;
+  width: 32%;
+  min-width: max-content;
+  min-height: max(32px, 17cqw);
+  border: 2px solid #4c3129;
+  border-radius: 2.5cqw;
+  box-shadow: inset 0 3px #ffffff6e, inset 0 -3px #723e1f40, 0 3px #603919;
+  display: grid;
+  place-items: center;
+  padding: 1cqw;
+}
+.farmKey svg,
+.farmTotal svg {
+  width: 7cqw;
+}
+.farmBeds [data-stage='0'] .farmKey {
+  background: #cafa82;
+}
+.farmBeds [data-stage='1'] .farmKey {
+  background: #80e2ff;
+}
+.farmBeds button:disabled {
+  cursor: default;
+}
+.farmBeds button:disabled .farmKey {
+  color: #354632;
+  background: #c2d798;
+  border-color: #577037;
+  box-shadow: inset 0 3px #77915261;
+}
+.farmBeds button:enabled:active .farmKey {
+  transform: translateY(2px);
+  box-shadow: inset 0 3px #67421850;
+}
+.farmPanel button:enabled:hover {
+  filter: brightness(1.09);
+}
+.farmPanel button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 1px;
+}
+.farmTotal {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 2cqw;
+  height: max(20px, 12cqw);
+  padding-inline: 5cqw;
+  color: #fff4c0;
+  background: #2d5940;
+  border-top: 3px solid #224633;
+  font-size: max(10px, 4.5cqw);
+  font-weight: 670;
+}
+.farmTotal span {
+  margin-right: auto;
+}
+.farmTotal b {
+  color: #ffda56;
+  font-size: 1.12em;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .farmHen {
+    animation: farmPeck 3.5s steps(1) infinite;
+    transform-origin: 50px 89px;
+  }
+  .farmStars {
+    animation: farmTwinkle 1.3s steps(2) infinite alternate;
+  }
+  @keyframes farmPeck {
+    55%, 67% { transform: rotate(17deg); }
+    60%, 72% { transform: none; }
+  }
+  @keyframes farmTwinkle {
+    to { transform: translateY(-3px); }
+  }
+}
+/* Turn the handset sideways when the short edge would shrink the keys. */
+@media (max-height: 520px) and (orientation: landscape) {
+  dialog.glass.farmPanel {
+    width: min(96vw, 216dvh, 790px);
+    padding: 9px 24px;
+  }
+  .farmPanel::before,
+  .farmPanel::after {
+    position: absolute;
+    top: 50%;
+    margin: 0;
+    transform: translateY(-50%);
+  }
+  .farmPanel::before {
+    left: 9px;
+    width: 5px;
+    height: 18%;
+  }
+  .farmPanel::after {
+    right: 5px;
+    width: 10px;
+    height: 16%;
+  }
+  .farmGame {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .farmSky,
+  .farmBeds,
+  .farmTotal {
+    container-type: inline-size;
+  }
+  .farmBeds {
+    grid-area: 1 / 2 / 3;
+    display: grid;
+    padding: .7cqw 1.2cqw;
+  }
+  .farmTotal {
+    font-size: max(11px, 2.2cqw);
+    padding-inline: 2cqw;
+    gap: 1cqw;
+    height: 6.5cqw;
+    align-self: end;
+  }
+}

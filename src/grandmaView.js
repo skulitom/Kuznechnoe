@@ -30,6 +30,6 @@ export function grandmaView(scene, reduced, prepare) {
     if (!visible) return
     model.root.position.set(p.x, p.y, p.z)
     model.root.rotation.y = p.yaw
-    model.pose({ ...p, reduced })
+    model.pose({ ...p, reduced, plots: s.farmPlots })
   }
 }

@@ -3,6 +3,7 @@ import test from 'node:test'
 import { play } from '../src/gameMode.js'
 import { flatStep } from '../src/flatPlan.js'
 import { grandmaStops as stops, isGrandmaPosition } from '../src/grandmaPaths.js'
+import { grandmaFarm } from '../src/grandmaFarm.js'
 import { grandmaPlay } from '../src/grandmaPlay.js'
 import { grandmaSync } from '../src/grandmaSync.js'
 import { foodIds } from '../src/foodPlan.js'
@@ -217,4 +218,34 @@ test('a guest can visit while the host is outside and watch the whole round of t
   assert.ok(messages > 600 && messages <= 901)
   assert.ok(rooms.size >= 3)
   assert.deepEqual(gained, [[1, 'show']])
+})
+
+test('two visitors can borrow the phone and Grandma waits until the last one is finished', () => {
+  const s = { mode: 'walk', x: 5, z: 3, timeOfDay: 'morning' }
+  const visitors = [1, 2].map(slot => ({ ...stops.study, slot }))
+  const friends = () => visitors
+  const farm = grandmaFarm({ s, friends })
+  const messages = []
+  const host = grandmaPlay({ s, friends, farm, sound() {}, send: text => messages.push(text) })
+  const advance = seconds => {
+    for (let i = 0; i < 20 * seconds; i++) host.step(.05)
+  }
+  for (const p of visitors) {
+    const guest = actor(p.slot)
+    assert.ok(guest.sync.use('farm'))
+    assert.ok(host.requested(guest.group.asked.pop(), p, p.slot))
+    assert.ok(guest.sync.match(messages.pop()))
+    assert.deepEqual(guest.group.accepted, ['farm'])
+    p.busy = 'phone'
+  }
+  advance(14)
+  assert.equal(s.grandma.act, 'farm')
+  assert.equal(farm.state().harvest, 0)
+  visitors.shift()
+  advance(18)
+  assert.equal(s.grandma.act, 'farm')
+  assert.equal(farm.state().harvest, 0)
+  visitors[0].busy = null
+  advance(1)
+  assert.notEqual(s.grandma.act, 'farm')
 })

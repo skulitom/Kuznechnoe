@@ -13,6 +13,9 @@ import { movables, sizeOf } from './solid.js'
 import { heavyPlay } from './heavy.js'
 import { angelPlay } from './angels.js'
 import { grandmaPlay } from './grandmaPlay.js'
+import { grandmaFarm } from './grandmaFarm.js'
+import { farmScreen } from './farmScreen.js'
+import './farmScreen.css'
 import { summitPlay } from './summits.js'
 import { mapperPlay } from './mapperPlay.js'
 import { canSet, dialId, sockets } from './dialPlan.js'
@@ -359,11 +362,12 @@ const calledIt = (kind, id) => kind === 'places' ? labelOf(places.find(p => p.id
   : kind === 'poster' ? tr(...posterOf(id).title) + ' ' + tr(album[id][0], id)
   : kind === 'hills' ? tr('Холм выше 60 м', 'A hill above 60 m') : kind === 'rings' ? tr('Старое кострище', 'An old campfire')
   : kind === 'paint' ? tr(...cans.find(c => c.id === id).name) : titleOf(id)
-let phone, showRailMap, chooseTape, pc, showComputer, showNotebook
+let phone, showRailMap, chooseTape, pc, showComputer, showNotebook, showFarm
 // Which of the two sets answers, 'study' or 'lounge'.
 const nearSet = () => !player.onRoof && nearTV(s)
 const canUseComputer = () => nearComputer(s) && !player.onRoof
 const readingRailMap = () => modal.open && modal.classList.contains('railMap')
+const usingFarm = () => modal.open && modal.classList.contains('farmPanel')
 const readingNotebook = () => modal.open && modal.classList.contains('notebook')
 const usingComputer = () => modal.open && modal.classList.contains('computer')
 // What a friend at the computer plays can be watched over their shoulder.
@@ -429,7 +433,7 @@ let player,
   heavy,
   angels,
   summits,
-  mapper, strands, grandma, aid, care,
+  mapper, strands, grandma, garden, aid, care,
   climbs,
   climbing,
   teacher,
@@ -1034,7 +1038,7 @@ function fly(to) {
 // walker's own seat, footing and camera while dismissing the old controls.
 function leave({ keepWalk = false } = {}) {
   views.remember(player)
-  if (phone?.isOpen() || readingRailMap() || readingNotebook() || usingComputer()) modal.close()
+  if (phone?.isOpen() || readingRailMap() || readingNotebook() || usingComputer() || usingFarm()) modal.close()
   world?.tv.unload()
   points?.cancel()
   views.clear(keepWalk)
@@ -2012,6 +2016,17 @@ function reachOut(left = useTime, door) {
     if (s.use === hand && far != null && far < 1.4) reach(far)
   })
 }
+function drawFarm() {
+  if (!usingFarm()) return
+  const holder = modal.querySelector('.farmHolder')
+  const plot = document.activeElement?.dataset.plot
+  const closing = document.activeElement?.hasAttribute('data-farm-close')
+  holder.innerHTML = farmScreen(garden.state())
+  const close = holder.querySelector('[data-farm-close]')
+  const current = holder.querySelector(`[data-plot="${plot}"]:enabled`)
+  const button = closing ? close : current || holder.querySelector('[data-plot]:enabled') || close
+  button?.focus({ preventScroll: true })
+}
 function interact(expected) {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
   const { kind, what, id, stock, at } = prompt.action(expected) ?? {}
@@ -2020,7 +2035,7 @@ function interact(expected) {
   if (what === 'busy') return
   if (kind === 'strand') return strands.fire(what)
   if (kind === 'grandma') {
-    if (grandma.use(what) && what !== 'read') reachOut()
+    if (grandma.use(what) && what !== 'read' && what !== 'farm') reachOut()
     return
   }
   if (kind === 'aidFriend') {
@@ -2268,9 +2283,10 @@ function syncDoor() {
       : act === 'show' ? tr('Показать бабушке', 'Show Grandma')
       : act === 'help' ? tr('Попросить бабушку перевязать', 'Ask Grandma for a bandage')
       : act === 'sew' ? tr('Спросить бабушку про 7–20', 'Ask Grandma about 7–20')
+      : act === 'farm' ? tr('Бабушкина ферма', 'Grandma’s farm')
       : act === 'read' ? tr('Бабушкин платок', 'Grandma’s handkerchief')
       : tr('Поздороваться с бабушкой', 'Greet Grandma')
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(act === 'tea' ? CupSoda : act === 'help' ? Bandage : HandHelping, 17) + name
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(act === 'farm' ? Sprout : act === 'tea' ? CupSoda : act === 'help' ? Bandage : HandHelping, 17) + name
   } else if (is('aidFriend')) {
     const name = is('aidFriend').act === 'ask' ? tr('Попросить о перевязке', 'Ask for a dressing') : tr('Перевязать друга', 'Bandage friend')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Bandage, 17) + name
@@ -2968,6 +2984,23 @@ function navigate(groundStep) {
     }
     size(false)
     paper.focus({ preventScroll: true })
+  }
+  showFarm = () => {
+    if (modal.open) return
+    freeCursor()
+    showPanel('<div class="farmHolder"></div>', 'farmPanel')
+    modal.setAttribute('aria-label', tr('Бабушкина ферма', 'Grandma’s farm'))
+    const holder = modal.querySelector('.farmHolder')
+    holder.onclick = e => {
+      const b = e.target.closest('button')
+      if (!b) return
+      if (b.hasAttribute('data-farm-close')) return modal.close()
+      if (b.hasAttribute('data-plot')) {
+        const i = Number(b.dataset.plot), stage = garden.state().plots[i]
+        if (garden.use(i)) ambience.forage(stage === 1 ? 'pour' : stage === 3 ? 'pluck' : 'pickup', s, .5)
+      }
+    }
+    drawFarm()
   }
   // The notebook from a cairn. The page is written anew when somebody signs it, here or on a friend's screen.
   showNotebook = top => {
@@ -3912,7 +3945,9 @@ async function start() {
   snow.men = snowmen
   s.pack = bag.pack
   strands = onFoot() ? strandPlay({ s, player, eye: () => walkEye() + s.jump, friends: () => friends, sound: ambience.forage, reduced }) : null
-  grandma = onFoot() ? grandmaPlay({ s, bag, aid, eye: walkEye, sound: ambience.forage, friends: company,
+  garden = onFoot() ? grandmaFarm({ s, friends: company, guest, slot: mySlot, ...homeMessages('garden'), changed: drawFarm }) : null
+  grandma = onFoot() ? grandmaPlay({ s, bag, aid, farm: garden,
+    screen: { active: usingFarm, open: () => showFarm(), close: () => modal.close() }, eye: walkEye, sound: ambience.forage, friends: company,
     guest, slot: mySlot, reduced, ...homeMessages('grandma'),
     read() {
       phone.open('inventory')
@@ -4024,7 +4059,7 @@ async function start() {
     summits: () => summits,
     walked: () => mapper,
     tea: () => tea,
-    home: () => ({ tape: music, sofa: fort, water: plumbing, snow: snowmen, ...(grandma && { grandma }) }),
+    home: () => ({ tape: music, sofa: fort, water: plumbing, snow: snowmen, ...(grandma && { grandma, garden }) }),
     onThing(thing) {
       if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)
       if (thing.legs && thing.by !== friends.slot && !document.hidden) ambience.forage('toss', along(thing, 0, {}))
@@ -4309,7 +4344,7 @@ async function start() {
         rockShip: world?.ship.status(),
         season: seasons[s.season],
         labels: s.labels,
-        ...(grandma && { grandma: { ...s.grandma, offer: prompt.shown?.kind === 'grandma' ? prompt.shown.what : null, cloth: bag.kerchief || null } }),
+        ...(grandma && { grandma: { ...s.grandma, offer: prompt.shown?.kind === 'grandma' ? prompt.shown.what : null, cloth: bag.kerchief || null, farm: { ...garden.state(), open: usingFarm() } } }),
         ...(world?.picker?.pose.visible && { picker: { item: world.picker.pose.item, pointing: world.picker.pose.point > .95 } }),
         ...(strands && { strand: { power: !!s.strandPower, bridge: !!s.strandSpan, survey: !!s.surveyOn, pulse: !!s.quarryPulse, latch: !!s.strandLatch, opened: !!s.foldOpen, on: !!s.foldOn, reeling: player.reeling, target: prompt.shown?.kind === 'strand' ? prompt.shown.what.act : null } }),
         ...(mapper && { dial: { mine: s.dial ?? -1, shared: dial.level() }, mapper: { mine: !!s.mapper, opens: canMap(), squares: mapper.squares } }),
