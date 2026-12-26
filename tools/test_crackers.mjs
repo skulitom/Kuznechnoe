@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { crackerIds, crackerKinds, isCracker, strikeTime, throwTime } from '../src/crackerPlan.js'
+import { crackerModel, prop } from '../src/crackerModel.js'
 import { bangKick, crackerPlay, maxLive, readCracker, smokeLife } from '../src/crackers.js'
 import { crackerView } from '../src/crackerView.js'
 import { crackerLevel, crackerNoise, crackerSounds } from '../src/crackerSound.js'
@@ -45,6 +46,37 @@ test('the till offers party poppers and both firecrackers beside the rockets and
     offers.add(offer)
   }
   assert.deepEqual(order, sunPacks)
+})
+
+test('held and thrown firecrackers share buffers but burn down independently and reset', () => {
+  for (const kind of crackerIds) {
+    const held = crackerModel(kind), thrown = crackerModel(kind)
+    const owl = kind === 'owls', moving = m => (owl ? m.children[0] : m).geometry
+    const a = moving(held), b = moving(thrown)
+    assert.equal(a.index, b.index)
+    assert.equal(a.attributes.position, b.attributes.position)
+    const initial = held.userData.burn().clone()
+    thrown.userData.burn()
+    const full = { ...b.drawRange }
+    let y = initial.y
+    for (const fraction of [.25, .5, .75, 1]) {
+      const point = held.userData.burn(fraction)
+      assert.ok(point.y < y && point.toArray().every(Number.isFinite))
+      y = point.y
+      assert.ok(a.drawRange.count > 0 && a.drawRange.count < full.count)
+      assert.deepEqual(b.drawRange, full)
+      if (owl) {
+        const p = a.attributes.position
+        const tip = new T.Vector3()
+        const last = Math.max(...a.index.array.subarray(0, a.drawRange.count))
+        tip.fromBufferAttribute(p, last).add(held.children[0].position)
+        assert.ok(Math.abs(point.distanceTo(tip) - .0021) < .0002)
+      }
+    }
+    assert.deepEqual(held.userData.burn(), initial)
+    assert.deepEqual(a.drawRange, full)
+  }
+  for (const id of ['box', 'lighter']) assert.equal(prop(id).geometry, prop(id).geometry)
 })
 
 test('packs keep their count between visits', () => {

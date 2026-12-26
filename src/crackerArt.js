@@ -183,3 +183,99 @@ export function owlTube(g, x, y, w, h) {
     g.fillRect(0, 240, 256, 5)
   })
 }
+
+// The small printed faces of the props share the same sheet as their packs.
+// Keep the nicks and scuffs in the same places when a model is rebuilt.
+export function crackerFinishes(g, areas) {
+  let seed = 629
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const grain = (w, h, count, highlights = '#fff6de30', shadows = '#32180930') => {
+    for (let i = 0; i < count; i++) {
+      g.fillStyle = random() > .5 ? highlights : shadows
+      g.fillRect(random() * w, random() * h, .5 + random() * 2, .5 + random() * 2)
+    }
+  }
+  const shade = (w, h, colors) => {
+    const line = g.createLinearGradient(0, 0, w, 0)
+    colors.forEach((c, i) => line.addColorStop(i / (colors.length - 1), c))
+    g.fillStyle = line
+    g.fillRect(0, 0, w, h)
+  }
+  // Fold marks round the varnished sleeve and the overlap on the owl.
+  for (const area of [areas.front, areas.tube]) {
+    const [, , w, h] = area
+    frame(g, ...area, w, h, () => {
+      grain(w, h, 1600, '#ffefcf21', '#16090116')
+      g.fillStyle = '#ffefd26b'
+      g.fillRect(2, 0, 1.7, h)
+      g.fillStyle = '#220e074b'
+      g.fillRect(w - 4, 0, 2, h)
+    })
+  }
+  frame(g, ...areas.wrap, 200, 280, () => {
+    shade(200, 280, ['#7f3227', '#b84638', '#ad4031', '#b44236', '#9c3429'])
+    for (const y of [15, 244]) {
+      g.fillStyle = '#772d25'
+      g.fillRect(0, y, 200, 12)
+      g.fillStyle = '#f2d39c'
+      g.fillRect(0, y + 3, 200, 4)
+    }
+    g.fillStyle = '#ecaf7877'
+    g.fillRect(4, 0, 2, 280)
+    g.fillStyle = '#712c22'
+    g.fillRect(194, 0, 5, 280)
+    word(g, 'ДЯТЕЛ', 100, 142, 35, '#f8e5bd', null, { turn: -PI / 2 })
+    star(g, '#f2b639', 100, 54, 17, 10)
+    grain(200, 280, 2600)
+  })
+  frame(g, ...areas.tip, 106, 54, () => {
+    g.fillStyle = '#dca935'
+    g.fillRect(0, 0, 106, 54)
+    grain(106, 54, 1600, '#ffe5a186', '#8a461774')
+  })
+  frame(g, ...areas.cord, 48, 72, () => {
+    g.fillStyle = '#266342'
+    g.fillRect(0, 0, 48, 72)
+    for (let i = -1; i < 13; i++) for (let j = 0; j < 6; j++) {
+      const odd = (i + j) & 1
+      oval(g, odd ? '#5c9e52' : '#85b660', i * 4, j * 12 + odd * 6, 2.5, 6, odd ? -.45 : .45)
+    }
+  })
+  frame(g, ...areas.fold, 152, 90, () => {
+    g.fillStyle = '#c91d5d'
+    g.fillRect(0, 0, 152, 90)
+    for (let i = 0; i < 90; i++) {
+      g.fillStyle = i % 2 ? '#6d173242' : '#ff9ba537'
+      g.fillRect(random() * 152, random() * 32, random() * 2, 90)
+    }
+    grain(152, 90, 540)
+  })
+  frame(g, ...areas.flap, 160, 100, () => {
+    g.fillStyle = '#d8b47c'
+    g.fillRect(0, 0, 160, 100)
+    shape(g, '#927454', 'M0 0 L35 51 L0 100 Z M160 0 L125 51 L160 100 Z')
+    shape(g, '#e4c891', 'M0 100 L36 47 L124 47 L160 100 Z')
+    g.fillStyle = '#8f6643'
+    g.fillRect(34, 46, 92, 2)
+    oval(g, '#705236', 80, 0, 19, 14)
+    grain(160, 100, 740)
+  })
+  frame(g, ...areas.tank, 120, 128, () => {
+    shade(120, 128, ['#1d5278', '#236b9d', '#378fc0', '#257eb3', '#246b99', '#19466c'])
+    for (const x of [8, 109]) {
+      g.fillStyle = '#b4f4ff48'
+      g.fillRect(x, 2, 2, 124)
+    }
+    word(g, 'ИСКРА', 60, 22, 15, '#e2f0ef', null, { limit: 63 })
+    grain(120, 128, 490, '#ffffff12', '#000a1011')
+  })
+  frame(g, ...areas.shield, 106, 128, () => {
+    shade(106, 128, ['#747477', '#d0d1ce', '#a3a6a6', '#ebece9', '#989da0'])
+    for (const x of [26, 53, 80]) {
+      oval(g, '#ebece9', x, 41, 8, 17)
+      oval(g, '#2e3030', x, 39, 8, 16)
+      oval(g, '#161a1c', x, 34, 7, 11)
+    }
+    grain(106, 128, 710, '#ffffff2b', '#1f34451c')
+  })
+}
