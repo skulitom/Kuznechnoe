@@ -55,6 +55,10 @@ const panes = [
 ]
 const iron = 0x423b38
 const concrete = 0xa19783
+// Stay inside the reveals of the eight photographic samples. Each pair
+// shares one room, even where a balcony door replaces the lower half.
+const glass = [.5, .5, .78, .84]
+
 export function yubileynaya(side, art, steps) {
   const { L, forward, doors, box, local, image, tube, shadow, eaves, rect, terrace } = side
   const end = L < 15
@@ -137,15 +141,24 @@ export function yubileynaya(side, art, steps) {
                 : f % 2
                   ? j % 5 === 0
                   : [2, 4].includes(j % 5)))
-      if (balcony) {
-        box(u + 0.344, y + 0.388, 0.051, 0.792, 0.8, 0.079, 0xa29989)
-        box(u + 0.344, y + 0.388, 0.096, 0.652, 0.67, 0.04, 0x514d46)
-      }
+      const sill = pick === 0 ? iron : 0xbab9b4
       box(u, low + height / 2, 0.039, width + 0.083, height + 0.073, 0.038, 0x68625b)
-      coat(panes[pick], u - width / 2, width, low, low + height, 0.077)
-      box(u, low - 0.012, 0.124, width + 0.116, 0.052, 0.226, pick === 0 ? iron : 0xbab9b4)
+      wall(0, panes[pick], u - width / 2, width, low, low + height, .077, 2, 2, glass)
       box(u, low + height + 0.038, 0.085, width + 0.104, 0.05, 0.098, 0xb7b3a9)
-      if (!balcony) continue
+      if (!balcony) {
+        box(u, low - .012, .124, width + .116, .052, .226, sill)
+        continue
+      }
+      // The door is on the left at the photographed end. Run the sill
+      // only under the fixed sash and bring the other leaf down to the slab.
+      const half = width / 2, sign = end && forward ? -1 : 1
+      const door = u + sign * half / 2
+      box(u - sign * (half + .06) / 2, low - .012, .124, half + .06, .052, .226, sill)
+      box(door, y + .37, .054, half, .64, .084, sill)
+      box(door, y + .37, .101, half - .142, .471, .023, 0x918f85)
+      box(door, y + .077, .127, half, .05, .216, 0x716b60)
+      box(u, y + 1.227, .092, .056, 2.316, .067, sill)
+      box(u + sign * .063, y + 1.09, .105, .025, .143, .072, iron)
       ledge(u, y, end ? 3.43 : 2.88, j, f)
     }
   }
@@ -274,6 +287,27 @@ export function yubileynaya(side, art, steps) {
         box(d.u + 1.105 + (span * i) / 6, landing, 1.014, 0.028, 0.013, 1.99, 0x676058)
     }
   }
+  // One continuous cloth over the support, with a shorter return on
+  // the inside. The creases deepen and twist towards the bottom hem.
+  function cloth(left, right, top, depth, drop, tint, pieces, skew) {
+    const edge = i => {
+      const t = i / pieces, x = left + t * (right - left)
+      const fold = Math.sin(2.24 * i) + .35 * Math.sin(1.36 * i)
+      return [
+        local(x, top - .22, depth - .074 - .015 * fold),
+        local(x, top, depth - .042),
+        local(x, top, depth + .044),
+        local(x + skew * .26, top - drop * .42, depth + .068 + .014 * fold),
+        local(x + skew, top - drop + .047 * t + .019 * fold, depth + .105 + .042 * fold),
+      ]
+    }
+    let a = edge(0)
+    for (let i = 1; i <= pieces; i++) {
+      const b = edge(i)
+      for (let j = 1; j < b.length; j++) side.solid.face([a[j], b[j], b[j - 1], a[j - 1]], tint)
+      a = b
+    }
+  }
   function ledge(u, y, w, j, f) {
     const east = end && forward
     const style = (j * 7 + f * 3) % 11
@@ -286,6 +320,7 @@ export function yubileynaya(side, art, steps) {
     const colour = east ? iron : [0x777c77, 0x677e79, 0xa39587, 0x3e6e7a, 0x8b7f68, 0x61767c][(style + f) % 6]
     const d = 1.068
     const rail = glazed ? 0.96 : 1.024
+    const bars = east ? 19 : 13
     box(u, y - 0.024, d / 2, w, 0.153, d, concrete)
     box(u, y - 0.061, d - 0.014, w + 0.022, 0.077, 0.066, 0x605c50)
     shadow(u, y - 0.085, w + 0.32, 1.39)
@@ -297,7 +332,10 @@ export function yubileynaya(side, art, steps) {
     } else {
       box(u, y + rail, d, w + 0.03, 0.038, 0.039, iron)
       box(u, y + 0.123, d, w, 0.031, 0.033, iron)
-      for (let i = 0; i <= 13; i++) box(u + w * (i / 13 - 0.5), y + 0.567, d, 0.024, 0.923, 0.026, iron)
+      for (let i = 0; i <= bars; i++) {
+        const foot = i === 0 || i === bars ? .043 : .123
+        box(u + w * (i / bars - .5), y + (rail + foot) / 2, d, .024, rail - foot, .026, iron)
+      }
       if (!east && style % 3 === 0) box(u, y + 0.538, d + 0.018, w - 0.069, 0.818, 0.032, colour)
     }
     for (const sign of [-1, 1]) {
@@ -307,30 +345,49 @@ export function yubileynaya(side, art, steps) {
         box(x + sign * 0.038, y + 1.87, d / 2, 0.024, 1.545, d - 0.105, 0x53676a)
         box(x + sign * 0.064, y + 1.87, d / 2, 0.027, 1.545, 0.05, 0xc0b9ad)
       } else {
-        tube([x, y + rail, 0.06], [x, y + rail, d], 0.023, iron)
-        for (let i = 1; i < 5; i++) box(x, y + 0.55, (i * d) / 5, 0.023, 0.985, 0.023, iron)
+        tube([x, y + rail, 0.02], [x, y + rail, d], 0.023, iron)
+        for (let i = 1; i < 5; i++) box(x, y + .535, (i * d) / 5, .023, .977, .023, iron)
+        if (east) tube([x, y + rail, d], [x, y + .046, d * .58], .014, iron)
       }
     }
     if (!end && !doors.length && j === 2 && f === 2) {
-      // A blue sheet over the low rail, hanging outside the slab.
-      for (let i = 0; i < 17; i++) {
-        const x = u - 0.83 + 0.119 * i
-        box(
-          x,
-          y + 0.175 + Math.cos(0.7 * i) * 0.029,
-          1.147 + 0.023 * Math.sin(1.54 * i),
-          0.128,
-          1.81,
-          0.046,
-          i % 4 === 2 ? 0x346475 : 0x3d7585,
-        )
-      }
+      // The blue sheet seen from the granite hill hangs below the slab.
+      cloth(u - .89, u + 1.14, y + rail + .021, d, 1.81, 0x3d7585, 17, -.041)
     } else if (east && f === 2) {
-      tube([u - w / 2, y + 1.77, d], [u + w / 2, y + 1.77, d], 0.012, iron)
-      box(u - 0.421, y + 1.263, d + 0.018, 0.593, 0.942, 0.049, 0xbc989f)
+      // In 186263 the pink washing hangs from two projecting arms,
+      // above the pale metal trough hooked to the lower part of the rail.
+      const out = d + .34, line = y + 1.716, left = u - .615, right = u - .022
+      for (const sign of [-1, 1]) {
+        const x = u + sign * (w / 2 - .028), end = [x, y + 1.81, out]
+        tube([x, end[1], .02], end, .018, iron)
+        tube([x, y + rail, d], end, .013, iron)
+        const peg = sign < 0 ? left : right
+        tube(end, [peg, line, out], .007, iron)
+        box(peg, line + .013, out, .033, .102, .108, 0xd1ad73)
+      }
+      tube([left, line, out], [right, line, out], .007, iron)
+      cloth(left, right, line + .007, out, 1.057, 0xc79caa, 7, .115)
+      box(u - .5, y + .31, d + .148, 1.29, .229, .264, 0xb2b5b1)
+      box(u - .5, y + .43, d + .148, 1.335, .035, .283, 0xd0d0c8)
+      box(u - .5, y + .449, d + .148, 1.231, .012, .208, 0x56504a)
+      for (const i of [4, 9]) {
+        const x = u + w * (i / bars - .5)
+        box(x, y + .185, d + .131, .043, .033, .299, iron)
+        box(x, y + .32, d + .012, .043, .302, .038, iron)
+      }
+    } else if (east && f === 3) {
+      // Tall brown cupboard tucked against the left return on the floor above.
+      const x = u - 1.234
+      box(x, y + .585, .469, .586, 1.067, .655, 0x573c34)
+      box(x, y + 1.142, .469, .647, .055, .706, 0x966b51)
+      for (const sign of [-1, 1]) {
+        box(x + sign * .143, y + .602, .805, .271, .963, .029, 0x674238)
+        box(x + sign * .053, y + .782, .834, .028, .116, .037, 0xc2b599)
+      }
     } else if (!glazed && style % 3 === 1) {
-      box(u - 0.72, y + 0.457, 0.63, 0.72, 0.83, 0.543, 0x685444)
-      box(u - 0.72, y + 0.893, 0.63, 0.78, 0.044, 0.57, 0x927965)
+      const x = u + (east ? 1.12 : -.72)
+      box(x, y + 0.457, 0.63, 0.72, 0.83, 0.543, 0x685444)
+      box(x, y + 0.893, 0.63, 0.78, 0.044, 0.57, 0x927965)
     }
   }
 }
