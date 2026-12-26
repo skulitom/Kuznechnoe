@@ -9,6 +9,7 @@ import { paintShop, stagePaint } from '../src/paintShop.js'
 import { painters, picture } from '../src/paintWorker.js'
 import { granite, leafMat, numbers, planterPaint } from '../src/fountainPaint.js'
 import { pendingPaint } from '../src/latePaint.js'
+import { newYear } from '../src/newYear.js'
 import { boardNumbers, frontNumbers, houseFronts, iceNumbers, iceTexture, rinkBoards, sandNumbers, vergeSand } from '../src/streetPaint.js'
 import { picturePlan, pictures } from '../src/pictures.js'
 import { surface } from '../src/model.js'
@@ -360,6 +361,32 @@ test('the bark and the twigs are made once, by the paint shop if there is one', 
   bark.flipY = true
   paint()
   assert.deepEqual([bark.image.width, bark.image.height, bark.image.data.length, bark.flipY, bark.version], [512, 1024, 4 * 512 * 1024, false, 1])
+})
+
+test('New Year decorations are built in small steps and reuse the prepared winter branches', t => {
+  globalThis.document = { createElement: () => ({ getContext: () => canvas }) }
+  t.after(() => { delete globalThis.document })
+  const scene = new T.Scene(), show = newYear(scene, () => 20, false)
+  show({ season: 3, event: 'none' }, 0)
+  const steps = show.furnish.ahead()
+  // There is a pause for each of the 22 tiers and nine rows of ornaments.
+  for (let i = 0; i < 31; i++) assert.equal(steps.next().done, false)
+  assert.equal(scene.children.length, 0, 'no partial tree')
+  const display = show.furnish()
+  assert.ok(steps.next().done && scene.children.length === 1 && !display.visible)
+  const branches = []
+  display.traverse(({ material }) => { if (material?.alphaTest) branches.push(material) })
+  assert.equal(branches.length, 4, 'the square, both station fronts and the shop')
+  const [leaves] = branches, winter = leaves.map
+  assert.ok(pendingPaint(winter))
+  assert.equal(winter.image.height, 512)
+  show({ season: 3, event: 'new-year' }, 1)
+  assert.ok(display.visible && branches.every(m => m.map === winter) && !pendingPaint(winter))
+  show({ season: 1, event: 'new-year' }, 2)
+  assert.notEqual(leaves.map, winter)
+  assert.equal(leaves.map.image.height, winter.image.height)
+  show({ season: 3, event: 'new-year' }, 3)
+  assert.equal(leaves.map, winter)
 })
 
 test('building waits for warm workers, though never for long', async () => {

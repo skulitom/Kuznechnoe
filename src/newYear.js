@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { stepwise } from './frameBudget.js'
 import { paintLater } from './latePaint.js'
+import { indexedNormals } from './meshNormals.js'
 import { mains, unlit } from './powerCut.js'
 import { club, depot, firSite, terraceLevel } from './plazas.js'
 import { shopAngle, shopPoint } from './shopPlan.js'
@@ -57,7 +58,7 @@ function spray(snow) {
   canvas.height = 512
   const texture = new T.CanvasTexture(canvas)
   texture.colorSpace = T.SRGBColorSpace
-  paintLater(texture, needles(canvas.getContext('2d'), snow))
+  paintLater(texture, needles(canvas.getContext('2d', { willReadFrequently: true }), snow))
   return texture
 }
 
@@ -65,14 +66,15 @@ function spray(snow) {
 // ways so branches have depth from the square, stairs and aerial view.
 function boughs(group, leaves) {
   const positions = [], uv = [], colors = [], indices = []
+  const p = new T.Vector3()
   function branch(start, end, across, sag, tint) {
     const first = positions.length / 3
     for (let i = 0; i <= 3; i++) {
       const f = i / 3
-      const p = start.clone().lerp(end, f)
+      p.lerpVectors(start, end, f)
       p.y -= sag * 4 * f * (1 - f)
       for (const side of [-1, 1]) {
-        positions.push(...p.clone().addScaledVector(across, side))
+        positions.push(p.x + across.x * side, p.y + across.y * side, p.z + across.z * side)
         uv.push(side < 0 ? 0 : 1, f)
         const m = (.52 + .48 * f) * tint
         colors.push(m, m, m)
@@ -81,13 +83,14 @@ function boughs(group, leaves) {
       if (i) indices.push(k - 2, k, k - 1, k, k + 1, k - 1)
     }
   }
-  function finish() {
+  function* finish() {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
     geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     geo.setIndex(indices)
-    geo.computeVertexNormals()
+    yield
+    indexedNormals(geo)
     const mesh = new T.Mesh(geo, leaves)
     mesh.castShadow = true
     group.add(mesh)
@@ -289,7 +292,7 @@ function dressing(site, height, leaves, clock, dusk) {
       prev = p
     }
   }
-  function swag(x, y, z, length, loops, drop, flakes = false) {
+  function* swag(x, y, z, length, loops, drop, flakes = false) {
     const width = length / loops
     for (let i = 0; i <= loops; i++) {
       const left = x + width * i
@@ -301,6 +304,7 @@ function dressing(site, height, leaves, clock, dusk) {
         rod(centre, centre.clone().add(v(0, -.37, 0)), .012, gold)
         flake(centre.add(v(0, -.82, 0)), .47)
       }
+      yield
     }
   }
   function gift(p, size, angle, paper, ribbon) {
@@ -331,6 +335,7 @@ function dressing(site, height, leaves, clock, dusk) {
         [0xb02437, 0x057474, 0x184679, 0xf1a33f][i % 4], i % 2 ? gold : 0xfff2ce)
     }
     yield
+    // Let the walk resume between tiers, even on the lower, widest rows.
     for (let i = 0; i < 22; i++) {
       const h = 1.16 + .389 * i, r = radius(h)
       const count = Math.ceil(12 + 7 * r)
@@ -348,8 +353,8 @@ function dressing(site, height, leaves, clock, dusk) {
             at(a + side * .18, end + .17, length * .98), v(cos(a) * span * .41, .32, -sin(a) * span * .41), .18, 1.05)
         }
       }
+      yield
     }
-    yield
     for (let i = 0; i < 9; i++) {
       const h = 1.53 + i * .895
       const count = Math.round(radius(h) * 5.6)
@@ -368,12 +373,13 @@ function dressing(site, height, leaves, clock, dusk) {
         const y = h + .42 - .39 * sin(f * Math.PI * loops) ** 2
         return at(tau * f + i * .57, y, radius(y) + .065)
       }, loops * 13, false)
+      yield
     }
     const top = at(0, 10.44, 0)
     star(group, top, .95)
     for (const side of [-1, 1]) glow.light(top.clone().add(v(0, 0, side * .33)), warm, 3.6)
   }
-  function finish() {
+  function* finish() {
     const pole = new T.CylinderGeometry(1, 1, 1, 6)
     const geo = {
       box: new T.BoxGeometry(), pole, lit: pole, base: new T.CylinderGeometry(1, 1, 1, 64),
@@ -391,7 +397,8 @@ function dressing(site, height, leaves, clock, dusk) {
       mesh.castShadow = type === 'base' || type === 'box'
       group.add(mesh)
     }
-    foliage.finish()
+    yield
+    yield* foliage.finish()
     glow.finish()
     return group
   }
@@ -405,7 +412,7 @@ export function newYear(scene, H, reduced) {
   display.name = 'New Year'
   // The star, the snowflakes and the banner, which shine as long as there is power.
   const shining = []
-  let leaves, pool
+  let leaves, pool, winter = false
   const furnish = stepwise(function* () {
     leaves = new T.MeshLambertMaterial({ vertexColors: true, alphaTest: .31, side: T.DoubleSide })
     const dress = (site, y) => dressing(site, y, leaves, clock, dusk)
@@ -413,33 +420,36 @@ export function newYear(scene, H, reduced) {
     yield* square.tree()
     yield
     pool = treeLight(square.group)
-    square.swag(1.15, 9.03, .48, 16.86, 4, .64, true)
-    square.swag(6.52, 2.97, 2.12, 6.2, 3, .23)
+    yield* square.swag(1.15, 9.03, .48, 16.86, 4, .64, true)
+    yield* square.swag(6.52, 2.97, 2.12, 6.2, 3, .23)
     banner(square.group)
+    yield
     for (const angle of [depot.angle, depot.angle + Math.PI]) {
       const station = dress({ ...depot, angle }, H(depot.x, depot.z))
-      station.swag(-5.35, 3.5, 6.04, 5.12, 3, .23)
-      display.add(station.finish())
+      yield* station.swag(-5.35, 3.5, 6.04, 5.12, 3, .23)
+      display.add(yield* station.finish())
+      yield
     }
     const [x, z] = shopPoint(0, 0)
     const shop = dress({ x, z, angle: shopAngle }, 28.01)
-    shop.swag(8.04, 2.45, 1.94, 3.76, 2, .16)
-    shop.swag(.12, 5.63, .29, 11.7, 4, .32, true)
+    yield* shop.swag(8.04, 2.45, 1.94, 3.76, 2, .16)
+    yield* shop.swag(.12, 5.63, .29, 11.7, 4, .32, true)
     yield
-    display.add(square.finish())
+    display.add(yield* square.finish())
     yield
-    display.add(shop.finish())
+    display.add(yield* shop.finish())
     yield
     display.traverse(({ material }) => { if (material?.isMeshBasicMaterial && material !== pool) shining.push(material) })
-    leaves.map = textures[0] = spray(false)
+    leaves.map = textures[+winter] = spray(winter)
     scene.add(display)
     return display
   })
   function update(state, time) {
+    // Prepare the right needles even when the tree is still out of sight.
+    winter = state.season === 3
     display.visible = state.event === 'new-year'
     if (!display.visible) return
     furnish()
-    const winter = state.season === 3
     leaves.map = textures[+winter] ??= spray(winter)
     clock.value = reduced ? 0 : time
     dusk.value = state.timeOfDay === 'night' ? 1 : state.timeOfDay === 'evening' ? .65 : 0
