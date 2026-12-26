@@ -9,9 +9,11 @@ import { foodItem } from '../src/items.js'
 import { junkBox, litterObstacles, oldSet } from '../src/litterPlan.js'
 import { fits, kinds } from '../src/lostPlan.js'
 import { partField, partSpots } from '../src/partField.js'
-import { junkBoxParts, oldSetParts, partGeometry } from '../src/partModel.js'
+import { junkBoxParts, oldSetParts, partGeometry, partShape } from '../src/partModel.js'
 import { isPart, partIds } from '../src/partPlan.js'
 import { pocket } from '../src/pocket.js'
+import sizes from '../src/thingSizes.js'
+import { thingModel } from '../src/thingView.js'
 import { isThing, readThing, writeThing } from '../src/tossPlan.js'
 
 const { hypot } = Math, town = JSON.parse(readFileSync(new URL('../public/geo/town.json', import.meta.url)))
@@ -89,7 +91,19 @@ test('the shapes lie flat, fit the hand and stay cheap', () => {
     const g = partGeometry(id), { min, max } = g.boundingBox
     assert.ok(Math.abs(min.y) < 1e-6 && max.y < .08 && Math.max(max.x - min.x, max.z - min.z) < .2, id)
     assert.ok(g.attributes.position.count < 7000, id)
-    assert.ok(foodModel(id).group.children.length, id)
+    const held = foodModel(id).group.children
+    assert.equal(held.length, 1, id)
+    assert.equal(held[0].geometry, partShape(id), id)
+    for (const attr of Object.values(g.attributes)) assert.ok(attr.array.every(Number.isFinite), id)
   }
   assert.ok(oldSetParts().attributes.position.count + junkBoxParts().attributes.position.count < 36000)
+})
+
+test('discarded radio parts still match their solid dimensions to the millimetre', () => {
+  for (const k of partIds) {
+    const { half, long, aside } = thingModel({ k, r: 1 }).userData
+    const measured = [half, long, aside].map(v => Math.round(2000 * v))
+    const row = sizes.trim().split('\n').find(line => line.split(' ').includes(k))
+    assert.deepEqual(measured, row.split(' ').slice(0, 3).map(Number), k)
+  }
 })
