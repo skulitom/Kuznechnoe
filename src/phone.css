@@ -1534,8 +1534,8 @@ div.slot {
     display: block;
     position: absolute;
     height: var(--figure);
-    width: 66%;
-    left: 17%;
+    width: calc(100% - 2 * (var(--tile) + var(--space)));
+    left: calc(var(--tile) + var(--space));
     top: 0;
     background: radial-gradient(ellipse, #90e0b321, transparent 72%);
     pointer-events: none;

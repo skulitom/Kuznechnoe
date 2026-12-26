@@ -705,6 +705,11 @@
   pointer-events: auto;
   touch-action: none;
 }
+.inventoryMirror canvas.equipmentPortrait:focus-visible {
+  outline: 2px solid #76e3d5;
+  outline-offset: -2px;
+  border-radius: 12px;
+}
 @media (height < 560px) and (orientation: landscape) {
   .inventoryMirror .wearInfo {
     inset: 52px 10px auto 44%;

@@ -33,6 +33,20 @@ def grid(p, touch=False):
         session = p.context.new_cdp_session(p)
         p.set_viewport_size({'width': 390, 'height': 730})
     p.wait_for_selector('.slots')
+    portrait = p.locator('canvas.equipmentPortrait')
+    if not touch and portrait.count():
+        portrait.focus()
+        p.keyboard.press('Home')
+        p.keyboard.press('ArrowRight')
+        assert portrait.get_attribute('aria-valuenow') == '30'
+        assert portrait.evaluate("""canvas => {
+          const box = canvas.getBoundingClientRect()
+          return [...document.querySelectorAll('.mirrorWear summary')].every(item => {
+            const slot = item.getBoundingClientRect()
+            return slot.right <= box.left || slot.left >= box.right
+          })
+        }""")
+        p.keyboard.press('Tab')
     assert p.locator('.slots > .slot').count() == 20
     assert p.locator('.slots > .slot[data-key]').count() <= 10
     for name in ['rockets', 'alenka', 'sparklers']:

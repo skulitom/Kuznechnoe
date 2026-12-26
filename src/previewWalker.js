@@ -55,7 +55,8 @@ export function previewWalker({ s, bag, slot = () => 0, reduced = false }) {
     if (!canvas?.isConnected || calm()) return
     // Limit the secondary view to 24 frames per second.
     if (last === undefined || time - last >= 40) {
-      if (!drag && time >= pause) {
+      // Leave a keyboard user's chosen angle alone until they leave the slider.
+      if (!drag && time >= pause && !canvas.matches(':focus-visible')) {
         angle = wrap(angle + Math.min(100, time - (last ?? time)) * turn / 18000)
         paint()
       }
