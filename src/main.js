@@ -208,6 +208,7 @@ import { Mushroom } from './mushroomIcon.js'
 import { dandelionPlay } from './dandelion.js'
 import { remedyPlay } from './remedy.js'
 import { wildlife } from './wildlife.js'
+import { itemReactions } from './disturbance.js'
 import { seedPlay } from './seedPlay.js'
 import { Plantain } from './plantainIcon.js'
 import { Snowballs } from './snowmanIcon.js'
@@ -3601,7 +3602,8 @@ async function start() {
   })
   outage = powerCut({ state: s, reduced, send: (left, age) => friends.dark(left, age) })
   const rooms = world && drawnRooms(world.surfaces)
-  snow = snowPlay(s, player, ambience.snowEffect, reduced, rooms)
+  const reactions = itemReactions(world)
+  snow = snowPlay(s, player, ambience.snowEffect, reduced, rooms, reactions.snow)
   if (world) spray = sprayPaint({
     s, player, view: world.spray, surfaces: world.surfaces, found: new Set(),
     blocked: () => modal.open || !!world.cats.petting,
@@ -3610,7 +3612,10 @@ async function start() {
       s.finds === 'burs' || (s.snowball && indoors(s.x, s.z)),
   })
   fireworkShow = fireworks({ s, player, bag, inside: indoors,
-    sound: ambience.firework, send: shot => friends.launchRocket(shot) })
+    sound(kind, at, rare, seed) {
+      reactions.firework(kind, at)
+      ambience.firework(kind, at, rare, seed)
+    }, send: shot => friends.launchRocket(shot) })
   const groundSeen = (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? drawnGround(world.surfaces, x, y, z) : undefined
   const underPaws = (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? world.sheets(x, y, z, s) : undefined
   const iced = (x, z) => s.season === 3 && byHoles(x, z)
@@ -3618,7 +3623,10 @@ async function start() {
   world?.birds.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: underPaws })
   world?.animals.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: underPaws })
   petards = crackerPlay({ s, player, bag, rooms, reduced, spent: () => take(null), force: () => tosses?.force ?? 0,
-    sound: ambience.cracker, send: shot => friends.throwCracker(shot), bangs: at => friends?.startle(at, at.kind === 'owls' ? 13 : 5),
+    sound: ambience.cracker, send: shot => friends.throwCracker(shot), bangs(at) {
+      reactions.cracker(at)
+      friends?.startle(at, at.kind === 'owls' ? 13 : 5)
+    },
     drawn: groundSeen })
   fluff = dandelionPlay({ s, player, inside: indoors,
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point), cling: (slot, hit) => friends.fluff(slot, hit),
@@ -3673,9 +3681,12 @@ async function start() {
     open: (x, z) => !player.start(x, z, 0).error })
   // They would all wait for the first picture that somebody sees.
   const splash = event => { if (!document.hidden) world?.splash(event) }
-  toys = toyPlay({ s, player, friends: company, sound: ambience.forage, splash })
+  toys = toyPlay({ s, player, friends: company, sound: ambience.forage, splash, impact: reactions.squirt })
   poppers = popperPlay({ s, player, rooms, friends: company, sound: ambience.cracker,
-    cling: (slot, color, from) => friends.dust(slot, color, from), heard: (at, who) => friends?.startle(at, 4, who) })
+    cling: (slot, color, from) => friends.dust(slot, color, from), heard(at, who) {
+      reactions.popper(at)
+      friends?.startle(at, 4, who)
+    } })
   fishing = fishPlay({ s, player, bag, friends: company, hold: putInHand, stow: id => meals.stow(id), sound: ambience.forage, splash, turned: rodTip })
   campfire = campfirePlay({ s, player, bag, fits: room, clear: world?.hearthSpot, drawn: groundSeen, hold: putInHand, sound: ambience.forage,
     guest, send: news => friends?.tellFire(news), ask: deed => friends.askFire(deed) })
@@ -3769,7 +3780,7 @@ async function start() {
   tosses = tossPlay({ s, player, bag, rooms, fits: room, self: () => friends.slot, take: id => friends.pickUp(id), hold: putInHand, stop: () => meals.release(),
     drops: () => friends.drops, send: thing => friends.toss(thing), remove: id => friends.clear(id), hosting: () => friends.schedulesBlasts,
     bases: () => [...heavy?.boxes() ?? [], ...fort?.boxes() ?? [], ...music ? [['deck', music.box()]] : []],
-    crack: petards.hurl, prick: wild.toss,
+    crack: petards.hurl, prick: wild.toss, impact: reactions.landing,
     lob(speed) {
       if (snow.use(speed) !== 'throw') return false
       friends.throwSnowball(snow.aimed)

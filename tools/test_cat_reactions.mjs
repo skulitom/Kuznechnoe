@@ -1,0 +1,130 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Scene, Vector3 } from 'three'
+import { albumCats, cats, neighbourhoodCats } from '../src/cats.js'
+import { itemReactions } from '../src/disturbance.js'
+import { readCats } from '../src/sharedCats.js'
+import { dice } from '../src/synth.js'
+import { flatStep } from '../src/flatPlan.js'
+
+const home = cats[0], dt = 1 / 60, floor = () => 0
+const by = (c, dx = 0, dz = 1.3) => ({ mode: 'walk', x: c.x + dx, z: c.z + dz,
+  yaw: Math.atan2(dx, dz), pitch: .6, jump: 0, season: 1, timeOfDay: 'daytime' })
+function street() {
+  const scene = new Scene(), pets = neighbourhoodCats(scene, floor, undefined, dice(5), dice(7))
+  const quiet = { disturb() {} }
+  const actions = itemReactions({ cats: pets, birds: quiet, animals: quiet })
+  const s = by(home), at = () => pets.status(s, floor)
+  function run(seconds, lead = true) {
+    const calls = []
+    for (let i = 0; i < Math.round(seconds / dt); i++) {
+      const last = pets.at(0)
+      pets.step(s, dt, [], lead)
+      const p = pets.at(0)
+      assert.ok(Math.hypot(p.x - last.x, p.z - last.z) < 3.5 * dt)
+      calls.push(...pets.words.map(w => w.kind))
+    }
+    return calls
+  }
+  return { scene, pets, s, actions, at, run }
+}
+
+test('paper nearby interrupts petting with one hiss, flattened ears and a short refusal', () => {
+  const { scene, pets, actions, s, at, run } = street()
+  const paper = { k: 'samolyotik' }
+  assert.ok(pets.pet(s, floor))
+  run(.5)
+  assert.ok(pets.purring)
+  actions.landing(paper, { ...home, y: 4 }, .6)
+  actions.landing(paper, { ...home, z: home.z + 4, y: 0 }, .6)
+  assert.deepEqual(run(.1), [])
+  assert.ok(pets.purring)
+  actions.landing(paper, at(), .6)
+  assert.deepEqual(run(.2), ['hiss'])
+  assert.equal(at().doing, 'irritated')
+  assert.ok(!pets.purring && !pets.petting && !pets.pet(s, floor))
+  pets.draw(s, 1, new Vector3(s.x, 1.7, s.z), new Vector3(), 60, false, 1)
+  assert.ok(scene.getObjectByName('left ear').rotation.x < -.5)
+  assert.ok(scene.getObjectByName('jaw').visible)
+  actions.squirt(at())
+  assert.deepEqual(run(2.4), [])
+  assert.ok(at().canPet && at().doing === 'sit')
+})
+
+test('the loudest impact wins, and a street cat bolts and eventually resumes its walk', () => {
+  const { actions, at, run } = street()
+  const bang = { ...at(), kind: 'owls', x: home.x + 3 }
+  actions.cracker({ ...bang, x: home.x + 40 })
+  actions.cracker({ ...bang, wet: true, x: home.x + 20 })
+  run(.2)
+  assert.equal(at().doing, 'sit')
+  actions.snow(at())
+  actions.cracker(bang)
+  actions.squirt(at())
+  assert.deepEqual(run(.1), [])
+  assert.equal(at().doing, 'dash')
+  assert.ok(!at().canPet)
+  run(2)
+  assert.ok(Math.hypot(at().x - home.x, at().z - home.z) > 2)
+  assert.ok(Math.hypot(at().x - bang.x, at().z - bang.z) > 4)
+  run(18)
+  assert.notEqual(at().doing, 'dash')
+})
+
+test('a blast during a visit sends the cat away over clear ground, then back to its route', () => {
+  const { pets, actions, at, s, run } = street()
+  Object.assign(s, by(home, .9, .9))
+  pets.explore({ open: () => true, level: floor })
+  run(7)
+  assert.ok(at().visiting)
+  const bang = { ...at(), x: at().x - .4 }
+  actions.popper(bang)
+  run(1)
+  assert.equal(at().doing, 'dash')
+  run(3)
+  assert.ok(at().x > bang.x + 5)
+  run(15)
+  assert.ok(!at().visiting && at().doing !== 'dash')
+})
+
+test('friends hear one hiss and see one fright, without replaying either on join', () => {
+  const host = street(), guest = street(), late = street()
+  const tell = (other, joining = false) => {
+    for (const text of host.pets.news()) other.pets.hear(readCats(text), other.s, joining)
+  }
+  host.run(.2)
+  tell(guest, true)
+  assert.ok(guest.pets.pet(guest.s, floor))
+  for (const view of [host, guest]) view.actions.landing({ k: 'rest-alenka' }, view.at(), .4)
+  assert.deepEqual(guest.run(.1, false), [])
+  assert.ok(guest.pets.petting)
+  assert.deepEqual(host.run(dt), ['hiss'])
+  tell(guest)
+  assert.deepEqual(guest.run(dt, false), ['hiss'])
+  assert.ok(!guest.pets.petting && guest.at().doing === 'irritated')
+  tell(guest)
+  tell(late, true)
+  assert.deepEqual(guest.run(.2, false), [])
+  assert.deepEqual(late.run(.2, false), [])
+  host.actions.cracker(host.at())
+  host.run(dt)
+  tell(guest)
+  guest.run(dt, false)
+  assert.equal(guest.at().doing, 'dash')
+})
+
+test('the cat upstairs wakes and hisses without leaving the bed', () => {
+  const { pets, s, run, actions } = street(), bed = albumCats.find(c => c.name === 'Nyusha')
+  Object.assign(s, by(bed, .5, .4), { stairStep: flatStep })
+  const at = () => pets.status(s)
+  run(.1)
+  actions.landing({ k: 'tetrad' }, bed, .5)
+  assert.deepEqual(run(.3), ['hiss'])
+  assert.equal(at().doing, 'irritated')
+  actions.popper(bed)
+  run(1)
+  assert.equal(at().doing, 'startled')
+  run(2)
+  assert.notEqual(at().doing, 'startled')
+  assert.deepEqual([at().x, at().y, at().z], [bed.x, bed.y, bed.z])
+})

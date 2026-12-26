@@ -9,7 +9,7 @@ const { hypot, max, min, sin, cos, sqrt } = Math
 const mostBubbles = 220, mostDrops = 560
 const everyBubble = .062, everyJet = .034, jetSpeed = 9.5
 
-export function toyPlay({ s, player, friends = () => [], sound = () => {}, splash = () => {}, random = Math.random }) {
+export function toyPlay({ s, player, friends = () => [], sound = () => {}, splash = () => {}, impact = () => {}, random = Math.random }) {
   const bubbles = [], drops = [], hits = [], users = new Map(), fresh = { bubbles: [], drops: [] }, at = {}
   let now = 0, blown = 0, squirted = 0, soaked = 0
   const wide = n => (random() * 2 - 1) * n
@@ -104,6 +104,7 @@ export function toyPlay({ s, player, friends = () => [], sound = () => {}, splas
       const [hit] = hits.splice(i, 1)
       if (hit.on === 'water') splash({ kind: 'bubble', size: .12, x: hit.x, y: hit.y, z: hit.z })
       if (hit.on === 'me') soaked++
+      impact(hit)
       sound('spatter', hit, hit.on === 'me' ? 1 : .6)
     }
     const alive = one => now < one.born + one.life

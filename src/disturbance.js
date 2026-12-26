@@ -1,3 +1,33 @@
+import { food } from './foodPlan.js'
+
 // Check height too, so something landing upstairs leaves the street below quiet.
 export const inRange = (animal, event) =>
   Math.hypot(animal.x - event.x, animal.y - event.y, animal.z - event.z) <= event.radius
+
+// Local and shared throws use the same impact points. Copy the coordinates
+// now: the flight sampler reuses its scratch point at the next bounce.
+export function itemReactions(world) {
+  function alert(kind, { x, y, z }, radius) {
+    if (!world) return
+    const event = { kind, x, y, z, radius }
+    world.cats.disturb(event)
+    world.birds.disturb(event)
+    world.animals.disturb(event)
+  }
+  return {
+    cracker: at => alert('blast', at, (at.kind === 'owls' ? 32 : 14) * (at.wet ? .45 : 1)),
+    popper: at => alert('blast', at, 6),
+    firework(kind, at) {
+      // The shell bursts some 67 metres overhead. The fuse is quiet.
+      if (kind === 'launch') alert('blast', at, 12)
+      if (kind === 'burst') alert('blast', at, 80)
+    },
+    snow: at => alert('impact', at, 2),
+    squirt: at => alert('impact', at, 1.2),
+    landing({ k, g }, at, hard) {
+      if (g) alert('blast', at, 9)
+      else if (k === 'samolyotik' || k === 'tetrad' || food(k)?.kind === 'wrapper') alert('paper', at, 1.8)
+      else if (hard > .35) alert('impact', at, 1 + 1.5 * hard)
+    },
+  }
+}

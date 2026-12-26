@@ -295,7 +295,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
 // hand. It then belongs to whoever picks it up.
 // `hold` takes something else in hand, `stop` ends a meal after this mouthful,
 // and `drops` is everything lying about.
-export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, send, crack = () => {}, prick = () => {}, lob = () => {}, sound = () => {}, friends = () => [], drawn, hosting = () => true, remove = () => {}, bases = () => [], bins = [], fits = () => true, self = () => 0, take = () => {}, strength = () => 7.3, random = Math.random }) {
+export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, send, crack = () => {}, prick = () => {}, lob = () => {}, impact = () => {}, sound = () => {}, friends = () => [], drawn, hosting = () => true, remove = () => {}, bases = () => [], bins = [], fits = () => true, self = () => 0, take = () => {}, strength = () => 7.3, random = Math.random }) {
   s.pull = s.flung = 0
   s.fling = Infinity
   let held, pressed = false, late = false, after, thrown = 0, waiting = false, swept = 0, trod
@@ -657,6 +657,9 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
         item.knocks ??= knocks(item)
         for (const { at, hard, last } of item.knocks) if (before < at && item.age >= at) {
           along(item, at, spot)
+          // One startle per throw, even if it bounces many times. Glass
+          // has its own instant of breaking, and a handoff is quiet.
+          if (!item.g && item.to === undefined && !item.asked && at === item.knocks[0].at) impact(item, spot, hard)
           if (story()) {
             const { x, y, z } = spot, from = along(item, max(0, at - .03), {})
             const dx = x - from.x, dz = z - from.z, d = hypot(dx, dz)
@@ -671,8 +674,12 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
       if (item.ripple && before < item.ripple.at + rippleTime) moving = true
       if (item.g && before < item.crash + 1.6) {
         moving = true
-        if (before < item.crash && item.age >= item.crash && item.by === self()) bag.unlock('glass')
-        if (before < item.crash && item.age >= item.crash) sound(item.b === undefined ? 'shatter' : 'crash', along(item, item.crash, spot))
+        if (before < item.crash && item.age >= item.crash) {
+          if (item.by === self()) bag.unlock('glass')
+          along(item, item.crash, spot)
+          impact(item, spot, 1)
+          sound(item.b === undefined ? 'shatter' : 'crash', spot)
+        }
       }
       if (!item.w && item.seen === undefined && hypot(item.x - s.x, item.z - s.z) < 38) {
         if (rooms && !rooms.ready) waiting = true

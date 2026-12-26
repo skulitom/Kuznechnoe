@@ -66,7 +66,7 @@ export const stance = (s, player) => ({
 
 const refusal = .42
 
-export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
+export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, impact = () => {}) {
   const prints = [], balls = [], bursts = [], marks = []
   const tips = new Map()
   const previous = new Map()
@@ -267,6 +267,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms) {
         }
         if (bursts.length >= 10) bursts.shift()
         bursts.push(burst)
+        impact(burst)
         if (s.mode === 'walk') {
           // Snowmen crumble like the ground. Walls and indoor surfaces give a sharper slap.
           const hard = blocked && (blocked.ny <= .5 || player.room?.(x, y, z))
