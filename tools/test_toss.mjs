@@ -213,6 +213,30 @@ test('Z lays anything down where you look, without a throw, and it can be picked
   }
 })
 
+test('intact containers keep their material when emptied and only a real pickup sounds', () => {
+  for (const [cue, ids] of [
+    ['glassTap', ['pepsi', 'rest-pepsi', 'jam', 'rest-jam', 'gazirovka']],
+    ['plasticTap', ['baikal', 'rest-baikal', 'pistolet']],
+    ['tinTap', ['goroshek', 'rest-goroshek']],
+    ['patter', ['rest-alenka']], ['bounce', ['myach']],
+  ]) for (const id of ids) {
+    const t = thrower({ pitch: .62 }, { ...open, ...feet({ yaw: 0 }) })
+    t.bag.buyFood(id)
+    assert.equal(t.toss.put(id), id)
+    const thing = t.lying.get(1)
+    assert.deepEqual(t.heard, [cue], id)
+    t.toss.collect(thing)
+    assert.deepEqual(t.heard, [cue, 'grasp'], id)
+  }
+  const { toss, heard } = thrower()
+  toss.collect({})
+  toss.collect({ k: 'pepsi' }, true)
+  toss.collect({ k: 'pepsi', asked: .2 })
+  toss.collect({ k: 'pepsi', to: 0 })
+  toss.collect({ k: 'snowball' })
+  assert.deepEqual(heard, [])
+})
+
 test('over the back of a table, on a slope and in the open there is still a place for it', () => {
   const put = (state, list) => {
     const t = thrower(state, { ...open, ...feet({ yaw: 0 }) }, undefined, [], tops(list))

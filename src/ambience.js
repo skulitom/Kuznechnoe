@@ -736,6 +736,8 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     const dx = x - state.x, dz = z - state.z, distance = nearby?.distance ?? Math.hypot(dx, dz)
     const level = (.4 + .6 * loud) * forageLevel(kind, distance) * (nearby?.gain ?? 1)
     if (level < .002) return
+    // A throw gives the recording time to arrive before the first bounce.
+    if (kind === 'toss' || kind === 'drawItem') foley.prepareObjects()
     // The hand animation sets the instant of the bite. An animal being
     // fed nearby still has its own quieter, positional sound.
     if ((at === state || nearby) && (kind === 'crunch' || kind === 'munch' || kind === 'sip')) {

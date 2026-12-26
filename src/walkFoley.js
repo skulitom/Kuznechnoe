@@ -41,6 +41,10 @@ export const actions = {
     reel: [440, 5], cast: [880, 3], run: [960, 3], plip: [440, 4],
     bite: [520, 3], strike: [520, 3], slip: [880, 3],
   },
+  objects: {
+    grasp: [440, 5], glassTap: [480, 4], tinTap: [480, 4], plasticTap: [360, 4],
+    bounce: [360, 5], shatter: [1040, 3],
+  },
 }
 const byAction = new Map()
 export function actionTake(kind, take) {
@@ -205,6 +209,7 @@ export function walkFoley(read, random = Math.random) {
     },
     prepareMeal() { ask('meal') },
     prepareAngling() { ask('angling') },
+    prepareObjects() { ask('objects') },
     action(kind) {
       const row = byAction.get(kind)
       if (!row) return

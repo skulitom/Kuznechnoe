@@ -1623,8 +1623,8 @@ function pickUpRocket({ rare }) {
   take(id ?? 'rocket', { [id ?? 'rockets']: 1 })
 }
 // Something thrown or put down is in the bag now, whoever it came from.
-function pickedUp(thing) {
-  const { item, gained, burning } = tosses.collect(thing)
+function pickedUp(thing, returned = false) {
+  const { item, gained, burning } = tosses.collect(thing, returned)
   // Handed over or caught while there is something else in the hand.
   if (heldItem(s) && !burning && (thing.to !== undefined || thing.asked !== undefined)) return belt.show(2400, gained)
   if (isCan(item)) holdCan(item, 'reach')
@@ -3964,7 +3964,7 @@ async function start() {
     },
     onPickup: pickedUp,
     // There was no room for it there.
-    onReturn: pickedUp,
+    onReturn: thing => pickedUp(thing, true),
     onFire(text, pose) {
       if (pose) return campfire.requested(text, pose)
       const { gained } = campfire.receive(text) ?? {}

@@ -576,6 +576,10 @@ recipes.bite = { ...recipes.plip, level: .105, seconds: .46, paint(w, r) {
   strike(w, rate, r, { at: .07, level: .68, soft: .009, modes: [[285, 1, 23], [590, .4, 37]] })
   puff(w, rate, r, { at: .07, attack: .018, decay: 15, length: .35, hertz: 980, level: .45, rough: .5 })
 } }
+recipes.grasp = { ...recipes.drawItem, level: .05 }
+recipes.glassTap = { ...recipes.clink, level: .083, reach: 16 }
+recipes.tinTap = { ...recipes.bin, level: .078, reach: 16, seconds: .4 }
+recipes.plasticTap = { ...recipes.clunk, level: .072 }
 export const forageSounds = Object.keys(recipes)
 
 export function forageSound(context, kind) {

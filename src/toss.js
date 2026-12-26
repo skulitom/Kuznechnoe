@@ -2,7 +2,7 @@ import { eyeHeight, inBody } from './walk.js'
 import { binAhead, holds, restIn, roomy } from './bins.js'
 import { blow, isGlass } from './glassPlan.js'
 import { isPart } from './partPlan.js'
-import { food, foodCount, isDevice, isFood, isRest, left, roomFor, single } from './foodPlan.js'
+import { food, foodCount, isDevice, isFood, isRest, left, remainder, roomFor, single } from './foodPlan.js'
 import { dialId } from './dialPlan.js'
 import { deckId } from './tapeList.js'
 import { handful, isFind, mouthful } from './foragePlan.js'
@@ -668,7 +668,10 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
               if (normal) item.ripple = { x, y: y + thick, z, at, ...normal }
             }
           }
-          if (!(at > item.crash - .01)) sound(last && item.w ? 'splash' : last && item.b !== undefined ? landing(item.k) === 'clunk' ? 'bin' : 'rustle' : landing(item.k), spot, hard)
+          if (at > item.crash - .01) continue
+          const hit = landing(item.k)
+          const intoBin = last && item.b !== undefined
+          sound(last && item.w ? 'splash' : intoBin ? (hardItems.has(hit) ? 'bin' : 'rustle') : hit, spot, hard)
         }
       }
       if (item.ripple && before < item.ripple.at + rippleTime) moving = true
@@ -730,7 +733,8 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
     if (k === 'snowball') return s.hasSnowball && 'snowball'
   }
   // Into the bag. Says what to hold, and what to show in the bar.
-  function collect({ k = 'rockets', n = 1, r, dial, t = 0, age = 0 }) {
+  function collect(thing, returned = false) {
+    const { k = 'rockets', n = 1, r, dial, t = 0, age = 0 } = thing
     if (k === 'lens') bag.takeLens()
     else if (k === 'rockets') bag.takeRockets(1)
     else if (k === 'sparklers') {
@@ -755,6 +759,8 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
       if (s.season !== 3) return { item: null, gained: {} }
       s.hasSnowball = true
     }
+    // A catch already sounded at contact. Returning an unsent item is silent.
+    if (thing.k && !returned && thing.asked === undefined && thing.to === undefined && !isCan(k)) sound('grasp', s)
     return { item: k === 'rockets' ? 'rocket' : k === 'sparklers' ? 'sparkler' : k, gained: { [k]: n } }
   }
   return {
@@ -771,4 +777,19 @@ export function tossPlay({ s, player, bag, rooms, hold, stop = () => {}, drops, 
   }
 }
 const metal = new Set(['lens', 'sparklers'])
-const landing = k => k === 'myach' ? 'bounce' : isRare(k) ? 'stick' : isPart(k) ? 'clunk' : ['samolyotik', 'tetrad', 'leaves', popperId].includes(k) ? 'patter' : food(k)?.way === 'play' || k === 'pistolet' ? 'clunk' : isRest(k) ? ['bottle', 'tin', 'jar'].includes(food(k).kind) ? 'clunk' : 'patter' : isFood(k) ? food(k).way === 'drink' ? 'clunk' : 'plop' : isCan(k) || metal.has(k) ? 'clunk' : k === 'sticks' ? 'stick' : isFind(k) ? 'patter' : 'plop'
+const hardItems = new Set(['clunk', 'glassTap', 'plasticTap', 'tinTap'])
+function landing(k) {
+  if (k === 'myach') return 'bounce'
+  if (isRare(k) || k === 'sticks') return 'stick'
+  if (isPart(k) || metal.has(k)) return 'clunk'
+  if (isCan(k)) return 'tinTap'
+  if (['samolyotik', 'tetrad', 'leaves', popperId].includes(k)) return 'patter'
+  if (isGlass(k)) return 'glassTap'
+  // A full container has the same shell as its empty counterpart.
+  const kind = food(isRest(k) ? k : remainder(k))?.kind
+  if (kind === 'tin') return 'tinTap'
+  if (kind === 'bottle' || k === 'pistolet' || k === 'puzyri') return 'plasticTap'
+  if (isRest(k) || isFind(k)) return 'patter'
+  const way = food(k)?.way
+  return way === 'play' || way === 'drink' ? 'clunk' : 'plop'
+}
