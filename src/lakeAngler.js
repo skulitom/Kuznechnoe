@@ -98,7 +98,7 @@ export function lakeAngler(scene, floor, reduced, prepare) {
     root.visible = false
     return true
   }
-  return (s, dt, { day, surface = floor, others, outside = true, notice } = {}) => {
+  return (s, dt, { day, surface = floor, others, outside = true, elapsed = 0, notice } = {}) => {
     if (!outside || s.mode !== 'walk' || !fishingDay(s, day)) {
       clock = undefined
       last = undefined
@@ -121,7 +121,9 @@ export function lakeAngler(scene, floor, reduced, prepare) {
     const reply = last?.reply
     if (reply) reply.age += dt
     const hesitate = reply?.shock ? reply.shock * (ease(reply.age, 0, .18) - ease(reply.age, .38, 1.08)) : 0
-    clock = (clock ?? -approach) + dt * pace * (1 - .82 * hesitate)
+    // Join an outing in progress. After that his own clock accounts for
+    // time spent yielding to walkers and pausing at the bank.
+    clock = (clock ?? elapsed - approach) + dt * pace * (1 - .82 * hesitate)
     if (clock >= home) {
       last = undefined
       return hide()

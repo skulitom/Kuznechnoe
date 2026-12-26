@@ -154,6 +154,20 @@ test('a single outing ends at the far bend and resumes only with another outdoor
   assert.equal(prepared.length, 1)
 })
 
+test('late arrivals see the current cast or an empty bank without restarting the trip', () => {
+  const { scene, prepared, tick } = watch()
+  assert.equal(tick(0, {}, [], { elapsed: 90 }), false)
+  assert.equal(prepared.length, 0)
+  tick(0, {}, [], { outside: false })
+  assert.equal(tick(1, { x: 0 }, [], { elapsed: 3 }), false)
+  assert.ok(tick(0, {}, [], { elapsed: 35 }))
+  const float = scene.getObjectByName('Float')
+  assert.equal(scene.getObjectByName('Kolya').position.z, bank.z)
+  assert.ok(float.visible && abs(float.position.y - bank.level) < .02)
+  tick(.1)
+  assert.ok(float.visible && abs(float.position.y - bank.level) < .02)
+})
+
 function signal(tick, kind, side = 1) {
   let where
   tick(0, {}, [], { notice({ x, y, z }) {
