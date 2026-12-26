@@ -1306,9 +1306,10 @@ with sync_playwright() as pw:
         assert state()["start"] is None
         p.mouse.click(619, 400)
         assert state()["start"]
-        before = state()
+        # The line is cleared with the language, and what was found on the way may still have been on it.
+        before = {**state(), 'line': None, 'sign': None}
         setting('language')
-        after = state()
+        after = {**state(), 'line': None, 'sign': None}
         assert after == before, {key: (before.get(key), after.get(key)) for key in {*before, *after} if before.get(key) != after.get(key)}
         assert p.locator('#confirmWalk').inner_text() == 'Идти отсюда'
         setting('language')
