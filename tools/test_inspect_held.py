@@ -32,6 +32,8 @@ def right_click(p, target):
 def chocolate(p):
     p.keyboard.press('7')
     until(p, "s.phone.held==='alenka'")
+    assert p.locator('#belt [data-item=alenka][aria-pressed=true]').count() == 1
+    assert not p.locator('#belt .uses').count()
     before = state(p)
     panel = inspect(p, 'alenka')
     canvas = panel.locator('canvas')

@@ -508,7 +508,7 @@ const keyboard = walkKeyboard({ s, modal, canvas, keys, tuning, hint })
 const { standStill } = keyboard
 const wrist = wristGlance(el('app'), s, bag)
 
-const belt = makeBelt({ root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, uses: handUses, openBag: () => phone.open('inventory') })
+const belt = makeBelt({ root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, uses: deckUses, openBag: () => phone.open('inventory') })
 // Words are for keys, and for what somebody would be stuck without. The rest is a sign.
 function tell(text, ms = 3300) {
   clearTimeout(toastTimer)
@@ -1809,19 +1809,12 @@ function putDeck() {
 }
 // Play or stop it, wherever it is within reach: in the hand, in the bag or beside you.
 const playMusic = () => tapes(music?.toggle())
-// Its keys, for the bar with the things you carry. On a computer they are only named there, so in
-// the bag there is nothing but the one that works from there.
 function examine() {
   if (!canThrow() || route || turningDay || underMe() || menuOpen()) return
   if (canInspect(s)) inspector.open()
   else if (!heldItem(s)) belt.show()
 }
-function handUses() {
-  const uses = deckUses()
-  if (canInspect(s) && finePointer() && !padded)
-    uses.unshift({ key: 'R', shape: Scan, name: tr('Осмотреть', 'Inspect'), run: examine })
-  return uses
-}
+// Cassette player controls for the quick selection bar.
 function deckUses() {
   if (!music?.mine()) return []
   const held = s.food === deckId, touch = !finePointer(), pad = lastHand() === 'pad', { on } = s.deck
