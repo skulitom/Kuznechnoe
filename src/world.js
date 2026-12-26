@@ -1386,7 +1386,9 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       }
     }
     if (start.mode === 'walk') await inTurns(arrival.grow(start), rest)
-    const streets = surfacesOf([scene], known)
+    // Software never submits the offscreen street or room draws. On a
+    // phone the shared set still keeps street geometry out of later rooms.
+    const streets = software ? null : surfacesOf([scene], known)
     await meanwhile(Promise.all([queue.begin(), painting?.dry()]))
     await inTurns(sized(scene))
     queue.finish()
