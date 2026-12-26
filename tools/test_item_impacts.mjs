@@ -21,7 +21,7 @@ const player = {
 // Every group hears the same event, at the place and time of contact.
 function listeners() {
   const hear = () => ({ events: [], disturb(event) { this.events.push(event) } })
-  const world = { cats: hear(), birds: hear(), animals: hear(), crickets: hear(), glowworms: hear(),
+  const world = { residents: hear(), cats: hear(), birds: hear(), animals: hear(), crickets: hear(), glowworms: hear(),
     snakes: hear(), insects: hear(), dragonflies: hear(), groundLife: hear() }
   function check(...expected) {
     for (const group of Object.values(world)) {

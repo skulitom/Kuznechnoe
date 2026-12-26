@@ -21,6 +21,7 @@ export function itemReactions(world, self = () => 0, splashInPool) {
     if (!world) return
     const event = { kind, x, y, z, radius }
     if (by != null) event.by = by === self() ? 'me' : by
+    world.residents?.disturb(event)
     world.cats.disturb(event)
     world.birds.disturb(event)
     world.animals.disturb(event)

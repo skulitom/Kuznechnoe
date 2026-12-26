@@ -639,6 +639,7 @@ export function together({ journal, bagSaved, keepSky, world, s, player, ground,
       if (entry.incoming) return
       entry.incoming = waveDuration
       home().grandma?.wave(p)
+      world.residents?.wave(p)
       if (!waving) reply = 5
       mark(slot, 'wave', 2.3)
       invalidate()

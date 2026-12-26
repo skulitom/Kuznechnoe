@@ -3,6 +3,7 @@ import { shopErrands } from './shopErrands.js'
 import { shopperView } from './shopperView.js'
 import { courtyardGame } from './courtyardGame.js'
 import { lakeAngler } from './lakeAngler.js'
+import { residentSignals } from './residentSignals.js'
 
 // From the palm to the gravel in a short arc. The cat only gets to
 // investigate once it lands. It never enters anybody's inventory.
@@ -88,17 +89,21 @@ export function residents(scene, floor, reduced, prepare, clear, drawn, cats) {
   const shop = neighboursByShop(scene, reduced, prepare)
   const school = courtyardGame(scene, floor, reduced, prepare)
   const ponds = lakeAngler(scene, floor, reduced, prepare)
-  const context = { day: new Date().getDay(), clear, drawn, cats }
-  return (s, dt, player, friends, bag, ambience) => {
+  const signals = residentSignals(clear, floor)
+  const context = { day: new Date().getDay(), clear, drawn, cats, notice: signals.notice }
+  function step(s, dt, player, friends, bag, ambience) {
     context.surface = player.surface
     context.roof = player.onRoof
     context.others = friends.others
     context.led = friends.led
     context.bag = bag
     context.ambience = ambience
+    signals.begin(s, player.onRoof)
     const atShop = shop(s, dt, context)
     const atSchool = school(s, dt, context)
     const fishing = ponds(s, dt, context)
+    signals.end()
     return atShop || atSchool || fishing
   }
+  return Object.assign(step, { disturb: signals.disturb, wave: signals.wave, whistle: signals.whistle })
 }
