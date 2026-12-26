@@ -306,6 +306,13 @@ test('the walls of Solnyshko go on above its open door, and its eaves carry feet
   assert.ok(steps > 5 && !s.sunUpper, `${steps} steps on the sheet`)
   go(2, 0, 0)
   assert.ok(!inSunShop(s.x, s.z) && feet() < sunSill + 1)
+  // Under the roof the upper floor stays under the feet, also after a jump.
+  const [a, b] = shopPoint(4, -4)
+  p.reset()
+  Object.assign(s, { x: a, z: b, jump: 0, sunUpper: true })
+  const level = feet()
+  for (let i = 0; i < 4; i++) { p.jump(); go(1, 0, -1) }
+  assert.ok(s.sunUpper && !p.onRoof && abs(feet() - level) < .1 && level > sunSill + 2.5, `${level} ${feet()}`)
   assert.ok(sunLid < 5.6 && marketLid > 20)
 })
 

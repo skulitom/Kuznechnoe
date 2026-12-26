@@ -2116,9 +2116,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const u = slipAge / recovery
     return u < 0 || u >= 1 ? 0 : u < 0.18 ? Math.sin(Math.PI / 2 * u / 0.18) : 0.5 + 0.5 * Math.cos(Math.PI * (u - 0.18) / 0.82)
   }
-  // Step out of the way of a door that a friend swings into you, or of a wall you fell against.
   // Whether the way to a free place nearby leads through no wall of a room.
   const roomAt = (x, z) => room(x, surface(x, z) + .1, z)?.name, sameRoom = (x, z) => roomAt(x, z) === roomAt(s.x, s.z)
+  // Step out of the way of a door that a friend swings into you, or of a wall you fell against.
   function giveWay(clearance) {
     if (s.seat || s.hang || !obstacle(s.x, s.z, true, clearance)) return false
     const base = surface(s.x, s.z)
