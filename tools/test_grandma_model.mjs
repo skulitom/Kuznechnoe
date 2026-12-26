@@ -160,6 +160,37 @@ test('the joint meshes share shapes but keep independent poses and room light', 
   assert.deepEqual(snapshot(two), before)
 })
 
+test('speech opens the smile and lowers the chin without moving the upper face', () => {
+  const face = speaking => meshes(grandmaModel(), { act: 'wave', speaking }).find(m => m.morphTargetInfluences)
+  const silent = face(0), quiet = face(.5), head = face(1)
+  const rest = new Vector3(), half = new Vector3(), open = new Vector3()
+  let lift = 0, drop = 0, chin = 0
+  for (let i = 0; i < head.geometry.attributes.position.count; i++) {
+    silent.getVertexPosition(i, rest)
+    head.getVertexPosition(i, open)
+    if (rest.y > -.065) assert.ok(rest.equals(open))
+    if (rest.y < -.155) chin = Math.max(chin, rest.y - open.y)
+    if (Math.abs(rest.x) > .001 || rest.z < .149 || Math.abs(rest.y + .086) > .01) continue
+    lift = Math.max(lift, open.y - rest.y)
+    drop = Math.max(drop, rest.y - open.y)
+    quiet.getVertexPosition(i, half)
+    assert.ok(half.distanceTo(rest.lerp(open, .5)) < 1e-6)
+  }
+  assert.ok(lift > .001 && lift < .005)
+  assert.ok(drop > .01 && drop < .02)
+  assert.ok(chin > .005 && chin < drop)
+})
+
+test('speech is bounded and the smile resets during silence, sleep and reduced motion', () => {
+  const model = grandmaModel(), head = meshes(model).find(m => m.morphTargetInfluences)
+  for (const pose of [{}, { speaking: -1 }, { speaking: 1, reduced: true }, { act: 'sleep', progress: 1, speaking: 1 }]) {
+    model.pose({ speaking: 1.2 })
+    assert.equal(head.morphTargetInfluences[0], 1)
+    model.pose(pose)
+    assert.equal(head.morphTargetInfluences[0], 0)
+  }
+})
+
 test('reduced motion keeps the gestures readable without idle or repetitive movement', () => {
   const model = grandmaModel(), gestures = new Set()
   for (const act of [...acts, 'gather']) {

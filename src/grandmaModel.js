@@ -91,12 +91,38 @@ function spectacles({ rod, ring, oval, tube }) {
   tube(ink, .004, [-.016, -.003, .17], [0, .006, .177], [.016, -.003, .17])
 }
 
+// A smile folded over the curve of her chin. Leave a fine dark line between
+// the lips at rest. As it opens the corners draw in and the lower lip drops.
+function smile(head) {
+  const columns = 14, red = 0x9f4035
+  // Height at rest and speaking, relief, tint.
+  const rows = [
+    [.004, .007, 0, red], [.002, .005, .002, red],
+    [.001, .003, .001, wine], [.0007, .002, 0, ink],
+    [-.0007, -.013, 0, ink], [-.001, -.014, .001, wine],
+    [-.004, -.017, .002, shade], [-.006, -.019, 0, red],
+  ]
+  const lips = head.paint(new T.PlaneGeometry(2, 1, columns, rows.length - 1), red)
+  const { position, color } = lips.attributes, open = position.clone()
+  const tint = new T.Color()
+  for (let i = 0; i < position.count; i++) {
+    const [rest, wide, relief, dye] = rows[Math.floor(i / (columns + 1))]
+    const u = position.getX(i), edge = u * u, taper = 1 - .86 * edge
+    const z = .15 - .004 * edge + relief * taper
+    position.setXYZ(i, .038 * u, -.086 + .011 * edge + rest * taper, z + .25 * rest * taper)
+    open.setXYZ(i, .032 * u, -.086 + .007 * edge + wide * taper, z + .27 * wide * taper)
+    tint.setHex(dye).toArray(color.array, 3 * i)
+  }
+  lips.computeVertexNormals()
+  return open
+}
+
 function features() {
   const head = piece(), shut = piece(), pair = piece()
   const { oval, tube, finish } = head
+  const jaw = oval(skin, 0, -.065, .045, .128, .092, .105, 0, 20)
   shortHair(head)
   oval(skin, 0, 0, .021, .15, .157, .142, 0, 24)
-  oval(skin, 0, -.065, .045, .128, .092, .105, 0, 20)
   for (const s of sides) {
     oval(skin, .151 * s, -.02, .024, .026, .039, .028)
     oval(honey, .16 * s, -.045, .043, .009)
@@ -107,11 +133,19 @@ function features() {
     tube(shade, .0018, [.055 * s, -.071, .141], [.066 * s, -.081, .134], [.071 * s, -.092, .123])
   }
   oval(0xed9976, 0, -.035, .171, .028, .024, .029, 0, 14)
-  tube(0x9f4035, .0045, [-.038, -.075, .145], [0, -.086, .149], [.038, -.075, .145])
-  oval(shade, 0, -.091, .145, .017, .005, .003)
+  const lips = smile(head)
   spectacles(pair)
   const base = finish(), glasses = pair.finish()
-  return { face: mergeGeometries([base, glasses]), asleep: mergeGeometries([base, shut.finish()]), glasses }
+  const face = mergeGeometries([base, glasses]), open = face.attributes.position.clone()
+  // The jaw is first in the batch and the smile is last before the glasses.
+  for (let i = 0; i < jaw.attributes.position.count; i++) {
+    const drop = T.MathUtils.smoothstep(-open.getY(i), .065, .145)
+    open.setY(i, open.getY(i) - .009 * drop)
+    open.setZ(i, open.getZ(i) - .003 * drop)
+  }
+  open.array.set(lips.array, base.attributes.position.array.length - lips.array.length)
+  face.morphAttributes.position = [open]
+  return { face, asleep: mergeGeometries([base, shut.finish()]), glasses }
 }
 
 function gaze() {
@@ -443,7 +477,7 @@ export function grandmaModel() {
     left(.114 - .03 * lap, .94 + .18 * lap - .135 * back, .213 + .098 * lap - .132 * back,
       relax, 1.81 - .183 * lap, hands)
   }
-  function pose({ time = 0, reduced = false, stride = 0, walk = 0, turn = 0, tilt = 0, act = 'idle', progress = .5, cup = true, basket = false, picked = false } = {}) {
+  function pose({ time = 0, reduced = false, stride = 0, walk = 0, turn = 0, tilt = 0, act = 'idle', progress = .5, cup = true, basket = false, picked = false, speaking = 0 } = {}) {
     const t = reduced ? 0 : time, pace = reduced ? 0 : walk, a = reduced ? 1 : sin(PI * progress)
     const sway = .012 * sin(stride) * pace, breath = .004 * sin(2.19 * t), work = sin(6 * t)
     for (const step of feet) step(stride, pace, act === 'sleep')
@@ -468,6 +502,7 @@ export function grandmaModel() {
     head.rotation.set(.74 * reach + 1.36 * bend + .49 * pass + (1 - reach - bend - pass) * tilt + (busy ? .264 : act === 'offer' ? -.07 * a : 0),
       turn, act === 'listen' ? .18 : .021 * sin(t * 1.36), 'YXZ')
     eyes.scale.y = sin(t * 1.59 + .34 * sin(t * 2.17)) > .996 ? .1 : 1
+    head.morphTargetInfluences[0] = reduced || act === 'sleep' ? 0 : max(0, min(1, speaking))
     tea.visible = act === 'offer' && cup
     roll.visible = act === 'offer' && !cup
     spoon.visible = act === 'stir'
