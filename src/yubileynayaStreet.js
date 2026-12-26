@@ -1,11 +1,9 @@
-import { Color } from 'three'
 import { addCrown } from './treePlacement.js'
 import { kerbLayer } from './kerbstones.js'
-import { paving } from './paving.js'
-import { blot, roadFurniture } from './roadFurniture.js'
+import { blot, roadFurniture, spread } from './roadFurniture.js'
 import { rowan } from './rowan.js'
 import {
-  yubileynaya, half, spot, beside, dashes, bumps, kerbs, opening, islandDeep, gutter, puddles, apron, fence, gate, fenceHigh, hatch,
+  yubileynaya, half, spot, beside, dashes, bumps, kerbs, crossing, islandDeep, gutter, puddles, apron, fence, gate, fenceHigh, hatch,
   larches, limes, rowans, trees, triple, roses, rounds, fir, hedges, trodden,
 } from './yubileynayaPlan.js'
 
@@ -13,20 +11,46 @@ import {
 // itself is laid with the others.
 export function yubileynayaRoad(name, { strip, asphalt, roads, H }) {
   if (name !== yubileynaya) return
-  // A patch between two distances with uneven edges.
+  // No. 7 has a long scalloped apron. Lay one short strip per pair of
+  // samples so the triangle fan cannot bridge a scallop or turn inside out
+  // where the packed sand tapers down to the verge.
   const ragged = (batch, [from, to, near, far], lift, tone, taper = 0) => {
-    const rim = [], n = Math.max(5, Math.round((to - from) / 1.3)), loose = Math.min(.3, (far - near) / 4), at = (k) => from + (to - from) * k / n
-    for (let k = 0; k <= n; k++) rim.push([at(k), near + loose * (.6 * Math.sin(2.3 * k + from) + (k % n ? 0 : 1))])
-    for (let k = n; k >= 0; k--) rim.push([at(k), near + (far - near) * (taper ? Math.min(1, .06 + Math.min(at(k) - from, to - at(k)) / taper) : 1) + .2 * loose * Math.sin(1.7 * k + 1)])
-    paving(batch, rim.map(([s, off]) => { const [x, z] = spot(s, off); return [x, z, x / 5.3, z / 5.3] }), lift, new Color(tone), H)
+    const edge = [], outer = [], n = Math.max(5, Math.round((to - from) / 1.3))
+    const loose = Math.min(.3, (far - near) / 4)
+    for (let k = 0; k <= n; k++) {
+      const s = from + (to - from) * k / n
+      const scale = taper ? Math.min(1, .06 + Math.min(s - from, to - s) / taper) : 1
+      const a = near + loose * (.6 * Math.sin(2.3 * k + from) + (k % n ? 0 : 1))
+      const b = far + .2 * loose * Math.sin(1.7 * k + 1)
+      edge.push([s, a])
+      outer.push([s, a + (b - a) * scale])
+    }
+    spread(batch, [edge, outer], lift, tone, { spot, H })
   }
   for (const [from, to] of dashes) strip(roads, beside(from, to, .02), .12, .118, 0xcfcbc0)
 
   // The island is narrow, so the yard drive starts close behind it.
   strip(asphalt, beside(79, 148.6, islandDeep + .95), 1.9, .083, 0x95908a)
   strip(asphalt, beside(82, 134, 12.6), 1.3, .083, 0x95908a)
-  for (const [s, wide] of [[81.6, 9], [(opening[0] + opening[1]) / 2, opening[1] - opening[0]]])
-    strip(asphalt, [2.5, 5, 7.6].map((off) => spot(s, off).slice(0, 2)), wide, .085, 0x95908a)
+  // Follow the curved noses of both islands to close the wedges
+  // of grass between the rectangular yard drive and its stone returns.
+  const [west, east] = kerbs
+  const fill = (a, b) => spread(asphalt, [a, b], .085, 0x95908a, { spot, H })
+  const turn = end => [[end[0][0], half - .2], ...end, [end.at(-1)[0], islandDeep + .4]]
+  const first = turn(west.slice(0, 3))
+  fill(first, first.map(([, off]) => [77.1, off]))
+  const last = turn(east.slice(-3).reverse())
+  fill(last.map(([, off]) => [149.2, off]), last)
+  const left = west.slice(-4).reverse()
+  const right = [east[0], east[1], [123.74, 6.4], east[2]]
+  fill(...[right, left].map(row => [[row[0][0], half - .2], ...row]))
+
+  // The opposite end of the zebra is wider than the angled passage to
+  // the kindergarten. The mapped 1.55 m walk continues between the posts.
+  const landing = [[crossing, -2.73, 1.74], [120.43, -3.7, 1.37],
+    [120, -5.65, .98], [(gate[0] + gate[1]) / 2, -8.1, .92]]
+  spread(asphalt, [-1, 1].map(side => landing.map(([s, off, r]) => [s + side * r, off])),
+    .053, 0xada89f, { spot, H })
   // Dark repairs broken up along the kerb.
   for (const [from, to, wide] of [[85, 91.6, .9], [92.8, 97.4, .7], [99, 102.6, .55], [107, 112.4, .6]])
     ragged(asphalt, [from, to, half - wide, half - .03], .098, 0x5f5c59)
@@ -45,8 +69,21 @@ export function yubileynayaRoad(name, { strip, asphalt, roads, H }) {
   ragged(roads, [apron.from, apron.to, apron.near, apron.far], .042, 0x968d80, 5)
 
   // No kerb by the market: gravel up to a worn gutter that holds water.
-  strip(roads, beside(gutter.from, gutter.to, gutter.off + .5, 3), 1.7, .094, 0x9b8f7e)
-  strip(roads, beside(gutter.from + .4, gutter.to - .4, gutter.off, 2).map(([x, z], i) => [x + .05 * Math.sin(2.1 * i), z + .07 * Math.sin(1.3 * i)]), .46, .1, 0x5c554c)
+  ragged(roads, [gutter.from, gutter.to, half - .06, gutter.off + 1.4], .094, 0x9b8f7e, 2.4)
+  // Let the channel widen at each low spot. A dark wet rim separates
+  // standing water from the drier gravel of the market forecourt.
+  const banks = [[], []]
+  for (let s = gutter.from + .45; s < gutter.to; s += .68) {
+    let centre = gutter.off + .05 * Math.sin(s * .74), radius = .2 + .036 * Math.cos(2.3 * s)
+    for (const [at, off, length, wide] of puddles) {
+      const weight = Math.max(0, 1 - ((s - at) / (length + .85)) ** 2)
+      centre += (off - centre) * weight
+      radius += (wide + .14 - radius) * weight
+    }
+    banks[0].push([s, centre - radius])
+    banks[1].push([s, centre + radius])
+  }
+  spread(roads, banks, .1, 0x5c554c, { spot, H })
   for (const puddle of puddles) blot(roads, puddle, .106, 0x565a5b, { spot, H })
   // Soil worn dark under the poplars.
   for (const [s, off, , kind, white] of trees) if (white && kind === 3 && s > 200) blot(roads, [s, off, 2.6, 1.5], .03, 0x71654f, { spot, H })
