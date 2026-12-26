@@ -54,7 +54,7 @@ import { stepAhead, walkGround } from './stepAhead.js'
 import { snowmanView } from './snowmanView.js'
 import { treeShade } from './treeShade.js'
 import { yardTracks, yardGrade } from './novYards.js'
-import { fitPonds, lifeAt, pondBlocks } from './pondPlan.js'
+import { fitPonds, pondBlocks } from './pondPlan.js'
 import { lilyShare } from './lakeBed.js'
 import { pondSedge } from './pondSedge.js'
 import { shopWalks } from './shopApproaches.js'
@@ -131,7 +131,7 @@ import { bottleSpots, partField, partSpots } from './partField.js'
 import { woodPlants } from './woodPlants.js'
 import { boulderPlants, knollField } from './knollPlants.js'
 import { birdCherries } from './birdCherry.js'
-import { fieldPlan, houseDistance, landCover, openFlowers, planted } from './fieldPlan.js'
+import { fieldPlan, houseDistance, landCover, planted } from './fieldPlan.js'
 import { greenness } from './greenness.js'
 import { edgePlants } from './edgePlants.js'
 import { nettleBeds, plantainSpots } from './weedPlan.js'
@@ -143,26 +143,11 @@ import { campLogs, hearthView } from './hearthView.js'
 import { cairns } from './cairns.js'
 import { cairnRadius, tops } from './summitPlan.js'
 import { thickets } from './thickets.js'
-import { grassSnakes } from './snakes.js'
-import { livestock } from './backyardLife.js'
-import { elkPlaces } from './animalPlan.js'
-import { animalView } from './animalView.js'
-import { betweenHouses, flowerHeads } from './flowerHeads.js'
-import { insects as smallWings } from './insects.js'
-import { dragonflyLife } from './dragonflies.js'
-import { besideBrook, perches } from './dragonflyPlan.js'
-import { glowworms as shiningWorms } from './glowworms.js'
-import { glowwormView } from './glowwormView.js'
-import { crickets as chirpers } from './crickets.js'
-import { cricketView } from './cricketView.js'
-import { besideWays, cranePair, gulls, swifts, underRoof, waterFlocks } from './birdPlan.js'
-import { flocks } from './birds.js'
-import { birdView } from './birdView.js'
+import { wildlifeScene } from './wildlifeScene.js'
+import { betweenHouses } from './flowerHeads.js'
+import { underRoof } from './birdPlan.js'
 import { onBackyard } from './backyardPlan.js'
-import { insectView } from './insectView.js'
-import { dragonflyView } from './dragonflyView.js'
 import { plantAtlas } from './plantAtlas.js'
-import { snakeView } from './snakeView.js'
 import { stationFloor } from './stationPlan.js'
 import { crossingFloor } from './levelCrossing.js'
 import { hillPaths, hillRock } from './lookout.js'
@@ -196,8 +181,7 @@ import { graspView, gripView } from './gripView.js'
 import { washView } from './washHands.js'
 import { gritTexture } from './grit.js'
 import { barkTexture, branchAtlas } from './branchAtlas.js'
-import { cats as catHomes, neighbourhoodCats } from './cats.js'
-import { catPaths } from './catPaths.js'
+import { neighbourhoodCats } from './cats.js'
 import { solidHouses } from './solidHouses.js'
 import { skipEmpty, skipHidden, skipStill } from './stillScene.js'
 import { orderDrawing } from './drawOrder.js'
@@ -741,123 +725,14 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const parts = partField(H, (x, y, z) => paving && drawnGround(paving, x, y, z), [...partSpots(), ...bottleSpots(data)])
   const showParts = mushroomView(scene, camera, shade.centre, parts, season, small, { geometry: id => isPart(id) ? partGeometry(id) : lyingBottle(id), first: partIds[0], name: 'parts ', most: 12, lean: .05 })
   const orchard = appleView(scene, camera, apples, season, small)
-  const snakes = grassSnakes({
-    ground: floor,
-    open: (x, z) => !lakeAt(x, z) && !streams.inside(x, z, .1),
-    // Tufts, ferns and bushes a snake could reach.
-    covers(x, z) {
-      const near = []
-      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-        const rows = lowPlants.get((Math.floor(x / 16) + i) * 1000 + Math.floor(z / 16) + j) ?? []
-        for (let k = 0; k < rows.length; k += 5)
-          if (Math.hypot(rows[k] - x, rows[k + 2] - z) < 5) near.push([rows[k], rows[k + 2]])
-      }
-      return near
+  const { wildlife, showWildlife } = await wildlifeScene({
+    scene, camera, renderer, prepare: materials.prepare, reduced, rest, breeze,
+    data, houses, rafts, brush, lowPlants, patches, atlas, plants, forage,
+    land: {
+      floor, lakeAt, streams, roofed, exposed, trodden, railLines,
+      landKind, nearHouse, fieldGround, everyTree, woods, stems,
     },
   })
-  await rest()
-  const showSnakes = snakeView(scene)
-  await rest()
-  const insects = smallWings({
-    // After a jump the insects look round before any plant is drawn, so what grows in the woods there is set out for them.
-    heads: flowerHeads({ patches: { get: key => (lowPlants.get(key), patches.get(key)) }, painted: atlas.userData.heads, cards: plants.flowers, drawn: plants.flowerHeads, wild: forage, ground: floor,
-      field: (i, j, season) => openFlowers(fieldGround.plot(i, j).blooms, season),
-      open: (x, z) => !lakeAt(x, z) && !streams.inside(x, z, .1) }),
-    ground: floor, clear: betweenHouses(data.buildings), breeze, reduced,
-  })
-  const showInsects = insectView(scene)
-  await rest()
-  const dragonflies = dragonflyLife({
-    places: perches({
-      water: lakeAt, ground: floor, lilies: (x, z) => Math.max(lifeAt(x, z, 0), rafts(x, z)),
-      brook: (x, z) => besideBrook(x, z) ? streams.nearest(x, z, 1)?.dist ?? Infinity : Infinity,
-      free: (x, z) => !brush(x, z) && !roofed(x, z) && !exposed(x, z) && !trodden.blocked(x, z, null, .3),
-      bare: (x, z) => !roofed(x, z) && (exposed(x, z) || trodden.blocked(x, z, null, -.2)),
-    }),
-    water: lakeAt, ground: floor, clear: houses, reduced,
-  })
-  const showDragonflies = dragonflyView(scene)
-  await rest()
-  // Birds keep to the lakes, the paths and the yards. In tall grass nobody would see them.
-  const busy = houseDistance(data.buildings.filter(b => ['apartments', 'retail', 'commercial', 'train_station', 'kiosk', 'supermarket'].includes(b[2])))
-  const ringOf = [[9, 0], [-9, 0], [0, 9], [0, -9]]
-  function birdGround(x, z, bird) {
-    if (roofed(x, z) || lakeAt(x, z) || streams.inside(x, z, .2) || railLines.blocked(x, z, null, .6)) return
-    const kind = landKind(x, z), path = trodden.blocked(x, z, null, .1)
-    if (kind === 5 || !path && bird !== 'crane' && fieldGround.lush(x, z) > .3) return
-    if (ringOf.some(([a, b]) => lakeAt(x + a, z + b))) return 'shore'
-    if (kind === 1 || kind === 9) return woods.trunk(x, z, 9) > .8 ? 'wood' : undefined
-    return kind !== 6 && busy(x, z) < 30 ? 'square' : nearHouse(x, z) < 30 ? 'yard' : 'meadow'
-  }
-  const middle = ring => [0, 1].map(k => ring.reduce((sum, p) => sum + p[k], 0) / ring.length)
-  const birds = flocks({
-    ponds: waterFlocks(data.lakes, lakeAt), soaring: gulls(data.lakes), roofs: swifts(data.buildings.filter(b => b[2] === 'apartments').map(b => middle(b[1]))),
-    beside: besideWays(new Set([...catPaths(catHomes).values()].flat())),
-    cranes: cranePair((x, z) => landKind(x, z) === 8 && nearHouse(x, z) > 45 && !lakeAt(x, z) ? fieldGround.lush(x, z) : 0),
-    where: birdGround, water: lakeAt, ground: floor, clear: betweenHouses(data.buildings), reduced,
-    crown(x, z, r) {
-      let best = null, least = r
-      everyTree.each(x, z, r, (a, b, tall) => {
-        const d = Math.hypot(a - x, b - z)
-        if (d < 6 || d > least || tall < 6) return
-        least = d
-        best = { x: a, z: b, y: floor(a, b) + .66 * tall }
-      })
-      return best
-    },
-  })
-  const showBirds = birdView(scene)
-  // Squirrels keep to the woods, hedgehogs to the yards and the hares to open ground.
-  function animalGround(x, z, kind) {
-    if (roofed(x, z) || lakeAt(x, z) || streams.inside(x, z, .2) || railLines.blocked(x, z, null, 1)) return false
-    const land = landKind(x, z), wooded = land === 1 || land === 9
-    const trunks = () => {
-      let count = 0
-      everyTree.each(x, z, 13, (a, b, tall) => { count += tall >= 8 && Math.hypot(a - x, b - z) < 13 })
-      return count
-    }
-    if (kind === 'squirrel') return trackMargin(x, z) > 1 && trunks() > 2
-    if (kind === 'hedgehog') return nearHouse(x, z) < 32 && land !== 6 && trackMargin(x, z) > .6 && fieldGround.lush(x, z) < .4
-    if (kind === 'hare') return (land === 8 || land === 4) && nearHouse(x, z) > 44 && trackMargin(x, z) > 2 && trunks() < 3
-    return land === 8 || wooded
-  }
-  // Where a wide meadow meets the forest, well away from the houses.
-  function elkEdge(x, z) {
-    if (landKind(x, z) !== 8 || nearHouse(x, z) < 47 || lakeAt(x, z) || nearHouse(x + 70, z) < 47 || nearHouse(x - 70, z) < 47 || nearHouse(x, z + 70) < 47 || nearHouse(x, z - 70) < 47) return
-    for (let i = 0; i < 12; i++) {
-      const a = i * Math.PI / 6, wood = r => { const land = landKind(x + r * Math.sin(a), z + r * Math.cos(a)); return land === 1 || land === 9 }
-      if (wood(16) && wood(32) && wood(55) && landKind(x - 22 * Math.sin(a), z - 22 * Math.cos(a)) === 8) return a
-    }
-  }
-  // The trunk as it is drawn at that place, or nothing.
-  function stemAt(x, z) {
-    let found, least = .4
-    woods.each(x, z, 1, (a, b, tall, y, i) => {
-      const d = Math.hypot(a - x, b - z)
-      if (d < least) [least, found] = [d, i]
-    })
-    return found === undefined ? undefined : stems(found)
-  }
-  const animals = livestock({ ground: floor, where: animalGround, trees: everyTree, stem: stemAt, edges: () => elkPlaces(elkEdge), clear: betweenHouses(data.buildings) })
-  const showAnimals = animalView(scene, material => materials.prepare(material), reduced)
-  // Glow-worms like long grass with a few trees close by.
-  const glowworms = shiningWorms({ ground: floor, place(x, z) {
-    const land = landKind(x, z)
-    if (land > 3 && land < 8 || land > 9 || roofed(x, z) || lakeAt(x, z) || streams.inside(x, z, .3) || trackMargin(x, z) < .5 || trodden.blocked(x, z, null, .4) || railLines.blocked(x, z, null, 2)) return false
-    let trunks = 0
-    everyTree.each(x, z, 15, (a, b) => { trunks += Math.hypot(a - x, b - z) < 15 })
-    return trunks > 1 && trunks < 9 && fieldGround.lush(x, z) > .28
-  } })
-  const showGlowworms = glowwormView(scene, material => materials.prepare(material))
-  // Crickets like open grass, on lawns as well as in the meadows.
-  const crickets = chirpers({ ground: floor, place(x, z) {
-    const land = landKind(x, z)
-    if (land > 3 && land < 7 || land > 9 || roofed(x, z) || lakeAt(x, z) || streams.inside(x, z, .3) || trodden.blocked(x, z, null, .5) || railLines.blocked(x, z, null, 1.5) || exposed(x, z)) return false
-    let trunks = 0
-    everyTree.each(x, z, 7, (a, b) => { trunks += Math.hypot(a - x, b - z) < 7 })
-    return trunks < 3
-  } })
-  const showCrickets = cricketView(scene, material => materials.prepare(material))
   let rippled = 0
   const cats = neighbourhoodCats(scene, H, trodden)
   const spray = sprayView(scene, camera, H, partySize - 1)
@@ -1175,13 +1050,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     shade.update(camera.position, anew && stampStill, (anew || found) && stampFinds)
     if (mode === 'walk') showSticks(gathered)
     if (mode === 'walk') showWoodFloor.draw(reduced ? 0 : time)
-    showSnakes(mode === 'walk' && !at ? snakes : null, camera.position)
-    showInsects(mode === 'walk' && !at ? insects.list : [], camera)
-    showDragonflies(mode === 'walk' && !at ? dragonflies : null, state.season, camera)
-    showCrickets(mode === 'walk' && !at ? crickets.list : [], camera, reduced ? 0 : time)
-    showBirds(mode === 'walk' && !at ? birds.list : [], animals.scraps.length ? [...birds.scraps, ...animals.scraps] : birds.scraps, camera, mode === 'walk' && !at ? birds.grain : undefined)
-    showAnimals(mode === 'walk' && !at ? animals : null, camera, time)
-    showGlowworms(mode === 'walk' && !at ? glowworms.list : [], camera, renderer)
+    showWildlife(mode === 'walk' && !at, state.season, time)
     grassVisibility(camera)
     field.draw(camera, mode === 'walk' ? [state, ...others] : [])
     sedge(camera)
@@ -1386,13 +1255,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   return {
     cats,
     picker,
-    snakes,
-    insects,
-    dragonflies,
-    glowworms,
-    crickets,
-    birds,
-    animals,
+    ...wildlife,
     tv,
     monitor,
     ship,
