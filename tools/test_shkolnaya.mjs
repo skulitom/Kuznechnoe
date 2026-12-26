@@ -164,6 +164,62 @@ test('the woods by the road are the same every time and keep off roads and yards
   assert.equal(standAt(1200, 2400), -1)
 })
 
+// Measure the actual street batches in each building's own frame, on the surveyed slope.
+function checkOutbuildings({ rods, boxes, boards, metal }) {
+  const building = id => {
+    const h = houses.find(h => h.id === id), heights = h.ring.map(p => H(...p))
+    const base = Math.max(Math.max(...heights) + .1, (Math.min(...heights) + Math.max(...heights)) / 2 + h.foot)
+    const inverse = new T.Matrix4().makeRotationY(-h.a).setPosition(h.x, base, h.z).invert()
+    return { h, local: p => p.clone().applyMatrix4(inverse) }
+  }
+  const { h, local } = building(1)
+  const posts = rods.filter(([a, b]) => local(a).z > h.d / 2 && local(a).z < h.d / 2 + h.over &&
+    Math.abs(local(a).x) < h.w / 2 && b.y > a.y + 1)
+  assert.equal(posts.length, 2)
+  const beam = boxes.find(([p, w]) => local(p).z > h.d / 2 && local(p).z < h.d / 2 + h.over && w > h.w)
+  const [centre, , height, depth] = beam
+  for (const [foot, top] of posts) {
+    assert.ok(foot.y <= H(foot.x, foot.z))
+    assert.ok(Math.abs(top.y - (centre.y - height / 2)) < .001)
+    const slope = h.eave - h.rise * (local(top).z + depth / 2 - h.d / 2) / (h.d / 2)
+    assert.ok(local(centre).y + height / 2 <= slope - .069)
+  }
+  const logs = rods.filter(([a, b]) => {
+    const p = local(a), q = local(b)
+    return Math.abs(p.x) < h.w / 2 && Math.abs(p.x - q.x) < .001 && q.z > h.d / 2 && p.z - q.z > .2
+  })
+  assert.equal(logs.length, 45)
+  const [u, width] = h.front[0], player = walker(town, {}, true, H)
+  assert.ok(!player.start(...h.point(u, h.d / 2 + .45), 0).error)
+  for (const [a, b, r] of logs) for (const { x, z } of [local(a), local(b)]) {
+    assert.ok(x > -h.w / 2 + r && x < u - width / 2 - r)
+    assert.ok(z > h.d / 2 && z < h.d / 2 + h.over)
+  }
+
+  // The two green doors on the steep gable need different sill heights. The dark
+  // doors keep their unequal widths. Both pairs retain the planned opening height.
+  for (const [id, side] of [[4, 'left'], [7, 'front']]) {
+    const { h, local } = building(id)
+    const face = boards.filter(panel => panel.every(p => Math.abs((side === 'left' ? -local(p).x - h.w / 2 : local(p).z - h.d / 2) - .09) < .001))
+    assert.equal(face.length, h[side].length)
+    for (const [i, [a, b, c]] of face.entries()) {
+      const [u, width, sill, head] = h[side][i]
+      const approach = side === 'left' ? h.point(-h.w / 2 - .45, u) : h.point(u, h.d / 2 + .45)
+      assert.ok(!player.start(...approach, 0).error)
+      assert.ok(Math.abs(a.distanceTo(b) - width) < .001 && Math.abs(c.y - a.y - head + sill) < .001)
+      const step = a.y - Math.max(H(a.x, a.z), H(b.x, b.z))
+      assert.ok(step > .06 && step < .2, [id, step])
+    }
+  }
+  const shed = building(7), patches = metal.map(panel => panel.map(shed.local)).filter(panel => panel.every(p => Math.abs(p.x) < 3 && Math.abs(p.z) < 2.1))
+  assert.equal(patches.length, 3)
+  for (const panel of patches) for (const p of panel) {
+    const rise = shed.h.rise, pitch = rise / (shed.h.d / 2)
+    const lift = (p.y - shed.h.eave - rise + Math.abs(p.z) * pitch) / Math.hypot(1, pitch)
+    assert.ok(lift > .042 && lift < .06)
+  }
+}
+
 test('the streets are laid once and draw only finite points', () => {
   const strips = [], kit = { gravel: 'gravel', asphalt: 'asphalt', roads: 'roads', strip: (...a) => strips.push(a) }
   assert.ok(!shkolnayaRoad([[0, 0], [10, 0]], 5.8, kit))
@@ -184,10 +240,12 @@ test('the streets are laid once and draw only finite points', () => {
   }
   const batch = () => ({ face: (points) => put(points), roof: { awning() {} }, vertices: [], uv: [], colours: [], index: [] })
   const [solid, asphalt, gravel, roads] = [batch(), batch(), batch(), batch()], lamps = []
+  const rods = [], boxes = [], boards = [], metal = []
+  const record = list => ({ face: points => { list.push(points); put(points) } })
   const frame = (x, y, z, a) => {
     const m = new T.Matrix4().makeRotationY(-a).setPosition(x, y, z), local = (...p) => V(...p).applyMatrix4(m)
     const on = (u, h, v) => { const p = local(u, 0, v); return p.setY(H(p.x, p.z) + h) }
-    const box = (u, h, v, w, t, d) => { assert.ok([w, t, d].every((n) => n > 0), [w, t, d]); put(local(u, h, v)) }
+    const box = (u, h, v, w, t, d) => { assert.ok([w, t, d].every((n) => n > 0), [w, t, d]); boxes.push([local(u, h, v), w, t, d]); put(local(u, h, v)) }
     return { local, on, flood: { value: 0 }, box, laid: box, lamp: (a, b) => { lamps.push(local(...b)); put(local(...a), local(...b)) } }
   }
   let plants
@@ -195,14 +253,15 @@ test('the streets are laid once and draw only finite points', () => {
     plants = { trees: [], shrubs: [], meadow: [], grass: [], flowers: [] }
     const pools = []
     shkolnayaStreet({
-      pools, H, V, frame, rod: put, cable: put, solid, tops: batch(), strip: (...a) => strips.push(a), gravel, asphalt, roads, plants, scene: new T.Scene(), Batch, boulder: () => {},
+      pools, H, V, frame, rod: (a, b, r) => { rods.push([a, b, r]); put(a, b) }, cable: put, solid, tops: batch(), strip: (...a) => strips.push(a), gravel, asphalt, roads, plants, scene: new T.Scene(), Batch, boulder: () => {},
       petals: { face: (points) => put(points.map((p) => V(...(p.isVector3 ? [p.x, p.y, p.z] : p)))) }, surface: () => null,
-      garageBatches: { boards: batch(), metal: batch(), stone: batch(), cover: (...points) => put(points.slice(0, 3)) }, roadLookup: { blocked: () => false },
+      garageBatches: { boards: record(boards), metal: record(metal), stone: batch(), cover: (...points) => put(points.slice(0, 3)) }, roadLookup: { blocked: () => false },
     })
     assert.equal(pools.length, 4)
     assert.ok(pools.every(p => p.lift > .096 && p.lift < .102))
   }
   run()
+  checkOutbuildings({ rods, boxes, boards, metal })
   // The bare opening in the end of the block house must have actual depth.
   const main = shell.parts[0], top = Math.min(...main.ring.map(p => H(...p))) + shell.high
   const [x, z] = main.point(main.w / 2, 0), end = new T.Matrix4().makeRotationY(Math.PI / 2 - main.a).setPosition(x, 0, z).invert()

@@ -63,13 +63,91 @@ export function shkolnayaStreet(kit) {
   const { stone, at, quad, house, fence, bed, finish } = village(kit, rand), { metal } = garageBatches
   const { wire } = roadFurniture({ H, V, frame, rod, cable, solid, plants }, east.spot)
 
-  for (const h of houses) house(h)
-  porchOfHut(houses.find(({ id }) => id === 1))
-  function porchOfHut({ x, z, a, w, d, eave, over }) {
-    // Split logs are stacked under the eave of the hut.
-    const { local, on } = at(x, z, a)
-    for (let row = 0; row < 5; row++) for (let i = 0; i < 9; i++) rod(on(-w / 2 - 1.9 + i * .2 + .1 * (row % 2), .1 + .18 * row, d / 2), on(-w / 2 - 1.9 + i * .2 + .1 * (row % 2), .1 + .18 * row, d / 2 - .5), .1, [0xb89c70, 0x8f7450, 0xa88b60][floor(3 * rand())])
-    for (const u of [-w / 2, w / 2]) rod(on(u, -.1, d / 2 + over - .1), local(u, eave, d / 2 + over - .1), .06, 0x7d6549)
+  let hut
+  for (const h of houses) {
+    // The two sheds below the western gardens stand across a slope. Their doors start
+    // at the ground on that side, well below the floor level at the uphill corner.
+    if (h.id === 4 || h.id === 7) {
+      const side = h.id === 4 ? 'left' : 'front'
+      const built = house({ ...h, [side]: [] })
+      shedDoors(h, side, built.sides[side][0])
+      if (h.id === 7) roofPatches(h, frame(h.x, built.base, h.z, h.a))
+    } else {
+      const built = house(h)
+      if (h.id === 1) hut = [h, built.sides.front[0]]
+    }
+  }
+  porchOfHut(...hut)
+
+  // The open porch of the low log hut, seen from the bus stop. Keep the hewn beam
+  // under the falling roof, and the feet of the two posts on the sloping ground.
+  function porchOfHut({ w, d, eave, rise, trim, front }, { local, on, box }) {
+    const out = .32, beam = eave - rise * (out + .065) / (d / 2) - .07
+    box(0, beam - .055, out, w + .14, .11, .13, trim)
+    for (const k of [-1, 1]) {
+      const u = k * (w / 2 - .08), y = beam - .11
+      rod(on(u, -.08, out), local(u, y, out), .065, 0x7d6549)
+      rod(local(u, y - .39, out), local(u - k * .38, y, out), .045, trim)
+      box(u, y - .035, out, .21, .07, .155, 0x826e55)
+    }
+    // A single worn tread under the low door.
+    const [[door, width, sill]] = front, tread = sill - .18
+    box(door, tread - .22, .21, width + .22, .39, .37, 0x706251)
+    box(door, tread, .21, width + .26, .055, .39, 0x96846a)
+
+    // Stack the split logs on two bearers inside the porch, clear of the opening.
+    const wood = [0xb89c70, 0x8f7450, 0xa88b60], left = -w / 2 + .44
+    for (const v of [.17, .33]) rod(on(left - .08, .045, v), on(left + 1.66, .045, v), .057, trim)
+    for (let row = 0; row < 5; row++) for (let i = 0; i < 9; i++) {
+      const u = left + i * .187 + .0935 * (row % 2), y = .193 + .162 * row
+      rod(on(u, y, .365 + .03 * sin(4 * i + row)), on(u, y, .10), .094, wood[floor(3 * rand())])
+    }
+  }
+
+  // The grey-green pair under the brown gable and the two dark plank openings in
+  // the black shed. Sill levels, timber frames and ironwork are estimates.
+  function shedDoors(h, side, f) {
+    for (const [u, width, bottom, top, kind] of h[side]) {
+      const green = kind === 'green', paired = !green && width > 1.2
+      const l = u - width / 2, r = u + width / 2, height = top - bottom
+      const ground = [l, r].map(x => f.on(x, 0, .18).y - f.local(x, 0, 0).y)
+      const sill = max(...ground) + .13, head = sill + height, foot = min(...ground) - .16
+      f.box(u, (sill + foot) / 2 - .025, .15, width + .22, sill - foot - .05, .32, 0x716758)
+      f.box(u, sill - .036, .16, width + .24, .072, .35, 0x93806b)
+      for (const x of [l - .05, r + .05]) f.box(x, (sill + head) / 2, .075, .10, height, .16, h.trim)
+      f.box(u, head + .06, .08, width + .25, .12, .17, h.trim)
+      f.box(u, head + .13, .12, width + .34, .025, .245, green ? 0x666963 : 0x78533d)
+      const paint = new T.Color(green ? 0x8a9a8e : 0x493c31).multiplyScalar(1.6)
+      garageBatches.boards.face(quad(f, l, r, sill, head, .09), paint, [0, 0, width / 2.35, 0, width / 2.35, height / 3, 0, height / 3])
+      const iron = green ? 0x494d48 : 0x352f29
+      if (paired) f.box(u, (sill + head) / 2, .112, .064, height, .05, 0x655342)
+      for (const k of paired ? [-1, 1] : [green && u > 0 ? 1 : -1]) {
+        const hinge = u + k * width / 2, reach = paired ? .28 : width * .38
+        for (const y of [sill + .29, head - .29]) {
+          f.box(hinge - k * reach / 2, y, .108, reach, .054, .04, iron)
+          rod(f.local(hinge, y - .071, .151), f.local(hinge, y + .071, .151), .025, iron)
+        }
+      }
+      const catchX = paired ? u : u + (green && u > 0 ? -.4 : .4) * width
+      f.box(catchX, sill + .89, .119, .26, .053, .062, iron)
+      f.box(catchX + .05, sill + .86, .168, .055, .13, .04, 0x837465)
+    }
+  }
+
+  // Short replacement sheets on the rusty roof below the garden. Fold the edges
+  // down over the crests of the old corrugations, following the original pitch.
+  function roofPatches({ eave, rise, d }, f) {
+    const pitch = rise / (d / 2), scale = hypot(1, pitch)
+    for (const [side, l, r, low, high, tint] of [[1, -2.55, -1.52, 2.04, .71, 0x89614b], [1, .38, 1.52, 1.85, .16, 0x9b8875], [-1, 1.41, 2.35, 2, .54, 0x804d35]]) {
+      const sheet = lift => [[l, low], [r, low], [r, high], [l, high]].map(([u, v]) =>
+        f.local(u, eave + rise - pitch * v + lift / scale, side * (v + lift * pitch / scale)))
+      const lip = sheet(.055), hem = sheet(.006)
+      metal.face(side > 0 ? lip : [lip[1], lip[0], lip[3], lip[2]], tint, [0, 0, 1, 0, 1, 1, 0, 1])
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4
+        solid.face([lip[i], lip[j], hem[j], hem[i]], 0x62483b)
+      }
+    }
   }
 
   // ----- The unfinished house of pale blocks -----
