@@ -125,6 +125,10 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
   const times = []
   let last = null, streak = 0, trial = null, calm = 0, pause = 0, retry = rest
   let recovery = 12, moving = 0, lastDraw = 0, early = false
+  function backOff() {
+    pause = retry
+    retry = Math.min(rest * 4, retry * 2)
+  }
   // Returns true when the canvas has to change size.
   function frame(consecutive, now, fast = false) {
     const gap = last == null ? 0 : now - last
@@ -136,7 +140,7 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
       if ((trial || ratio < top) && now - lastDraw >= 350) {
         const changed = ratio !== top
         // A burst too short to judge should not resize twice every time.
-        if (trial?.motion) pause = 1
+        if (trial && ratio < trial.from) backOff()
         early = false
         trial = null
         ratio = top
@@ -176,8 +180,7 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
       else if (typical > cost * 0.93) {
         ratio = from
         if (ratio === top) early = false
-        pause = retry
-        retry = Math.min(rest * 4, retry * 2)
+        backOff()
         return true
       } else retry = rest
     }

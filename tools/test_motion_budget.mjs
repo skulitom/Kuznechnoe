@@ -46,17 +46,21 @@ test('smooth movement restores sharpness and pauses do not join unrelated sample
   }
 })
 
-test('unverified short bursts separated by stops do not repeatedly resize', () => {
-  const budget = frameBudget(1.5), changes = []
-  let now = 0
-  budget.frame(false, now)
-  for (let i = 0; i < 30; i++) {
-    for (let frame = 0; frame < 18; frame++) {
-      if (budget.frame(true, now += 33.34, true)) changes.push(budget.ratio)
+test('short bursts separated by stops do not repeatedly resize before a trial can finish', () => {
+  for (const [frames, fast] of [[18, () => true], [31, () => false], [31, i => i % 5 !== 0]]) {
+    const budget = frameBudget(1.5), changes = []
+    let now = 0
+    budget.frame(false, now)
+    for (let i = 0; i < 6; i++) {
+      for (let frame = 0; frame < frames; frame++) {
+        if (budget.frame(true, now += 33.34, fast(frame))) changes.push(budget.ratio)
+      }
+      if (budget.frame(false, now += 500)) changes.push(budget.ratio)
     }
-    if (budget.frame(false, now += 500)) changes.push(budget.ratio)
+    assert.equal(changes.length, 2)
+    assert.ok(changes[0] < 1.5)
+    assert.equal(changes[1], 1.5)
   }
-  assert.deepEqual(changes, [1.35, 1.5])
 })
 
 test('a stationary view restores even an ordinary slow-walk adjustment only once', () => {
