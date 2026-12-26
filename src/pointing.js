@@ -45,8 +45,8 @@ export function pointPlay({ s, player, sight, busy = () => false, send = () => {
     // Redirect a raised arm without dropping it for a frame. The lowering
     // motion is twice as long as the lift, with the same easing in reverse.
     const old = marks.get(me)
-    const age = old ? old.age + old.raised : 0
-    raised = latest ? Math.min(raiseTime, raised + elapsed) :
+    const age = old?.raised != null ? old.age + old.raised : 0
+    raised = latest && raised !== null ? Math.min(raiseTime, raised + elapsed) :
       Math.max(0, Math.min(raiseTime, age, (armTime - age) / 2))
     latest = null
     elapsed = 0
@@ -73,13 +73,20 @@ export function pointPlay({ s, player, sight, busy = () => false, send = () => {
     if (!spot) return false
     // The sightline already established visibility from this position.
     mark(me, spot, from)
-    marks.get(me).raised = Math.min(raised + elapsed, raiseTime)
+    marks.get(me).raised = raised === null ? null : Math.min(raised + elapsed, raiseTime)
     send(spot)
     return true
   }
   function step(dt) {
     elapsed += dt
     if (s.mode !== 'walk' || elapsed >= pointLife) latest = null
+    // A pickup ends the gesture, even if the hit is still on its way.
+    // Keep the circle and the pending read. Only a new click raises the arm.
+    const mine = marks.get(me)
+    if ((latest || mine) && heldItem(s)) {
+      raised = null
+      if (mine) mine.raised = null
+    }
     if (!marks.size) return !!latest
     for (const [who, m] of marks) if ((m.age += dt) >= pointLife) marks.delete(who)
     return true
@@ -100,11 +107,12 @@ export function pointPlay({ s, player, sight, busy = () => false, send = () => {
       // Raise the arm along the click ray immediately. Only the precise
       // hit on the surface gets a circle or is sent to friends.
       if (who === me && latest) {
+        if (raised === null) return null
         const { from, way } = latest
         return { x: from.x + way.x * skyward, y: from.y + way.y * skyward, z: from.z + way.z * skyward,
           lift: pointPose(Math.min(raised + elapsed, raiseTime), reduced) }
       }
-      const m = marks.get(who), lift = m ? pointPose(m.age + (m.raised ?? 0), reduced) : 0
+      const m = marks.get(who), lift = m && m.raised !== null ? pointPose(m.age + (m.raised ?? 0), reduced) : 0
       return lift ? { x: m.x, y: m.y, z: m.z, lift } : null
     },
     // Your own arm, unless the hand has found something else to do.

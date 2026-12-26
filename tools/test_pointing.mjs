@@ -333,6 +333,59 @@ test('your own arm gives way to whatever else the hands are doing', () => {
   assert.ok(play.hand)
 })
 
+test('a pickup ends the pointing gesture but keeps both circles and the other arm', () => {
+  const { s, play } = world()
+  play.point()
+  play.receive({ x: 7, y: 8, z: 9 }, 1)
+  play.step(.3)
+  assert.equal(play.hand.lift, 1)
+  s.snowball = true
+  play.step(.1)
+  s.snowball = false
+  assert.equal(play.hand, null, 'throwing does not bring back the old point')
+  assert.equal(play.arm(), null)
+  assert.equal(play.arm(1).lift, 1)
+  assert.deepEqual(play.marks.map(m => [m.who, m.age]), [['me', .4], [1, .4]])
+  assert.ok(play.point())
+  play.step(.05)
+  close(play.hand.lift, pointPose(.05))
+})
+
+test('a delayed hit still marks and shares the spot after the hand has picked something up', async () => {
+  const depth = Promise.withResolvers()
+  const { s, play, sent } = world({ distance: depth.promise })
+  assert.ok(play.point())
+  play.step(.1)
+  s.food = 'apple'
+  assert.ok(play.step(.1))
+  s.food = null
+  assert.equal(play.hand, null)
+  depth.resolve(4)
+  await depth.promise
+  assert.deepEqual(sent, [{ x: 5, y: 20, z: 3 }])
+  assert.equal(play.marks[0].z, 3)
+  assert.equal(play.hand, null)
+  play.step(pointLife)
+  assert.equal(play.marks.length, 0)
+})
+
+test('a fresh click after a pickup starts from rest even with a depth read in flight', async () => {
+  const depth = Promise.withResolvers()
+  const { s, play, seen, sent } = world({ distance: depth.promise })
+  play.point()
+  s.rocket = true
+  play.step(.25)
+  s.rocket = false
+  seen.distance = 5
+  assert.ok(play.point())
+  play.step(.05)
+  close(play.hand.lift, pointPose(.05))
+  depth.resolve(10)
+  await depth.promise
+  assert.deepEqual(sent, [{ x: 5, y: 20, z: 2 }])
+  assert.equal(play.hand.z, 2)
+})
+
 const paint = new Proxy({}, { get: (_, k) => k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}, set: () => true })
 test('a friend’s arm and finger run towards the spot, but not behind their back', t => {
   const before = globalThis.document
