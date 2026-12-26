@@ -82,6 +82,18 @@ for (const build of [installSunShop, installMarket]) test(`${build.name} waits f
   assert.equal(early.furnish().visible, true)
 })
 
+test('a jump to the closed supermarket door does not build the whole shop on arrival', () => {
+  const update = installMarket(new THREE.Scene(), surface, new THREE.Texture(), photos)
+  const [x, z] = shopPosition(1.7, -5)
+  const eye = new THREE.Vector3(x, update.furnish.at.position.y + 1.77, z)
+  const state = { mode: 'walk', doorOpen: false, doorSlide: 0 }
+  update(eye, state, 0)
+  const rest = update.furnish.ahead()
+  assert.equal(rest.next().done, false)
+  update(eye, { ...state, doorOpen: true }, 1)
+  assert.ok(rest.next().done && update.furnish().visible)
+})
+
 test('a map pick prepares only the closest doorway and walking takes up the same queue', async () => {
   const asked = [], rooms = [60, 18, 36].map(x => {
     const at = new THREE.Group()

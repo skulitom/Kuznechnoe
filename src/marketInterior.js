@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { inTurns } from './frameBudget.js'
 import { shopRoom } from './shopKit.js'
 import { batch } from './shopBatch.js'
 import { market, lobby, shopFloor } from './novostroyekPlan.js'
@@ -96,7 +97,7 @@ export function installMarket(scene, surface, signs, assets) {
   root.rotation.y = -market.a
   scene.add(root)
   const slide = vestibule(root, signs)
-  let gate, staff, expected
+  let gate, staff, expected, approaching
   const { furnish, show } = shopRoom(root, function* (inside) {
     gate = entranceGate(inside, batch, surface)
     yield
@@ -111,11 +112,18 @@ export function installMarket(scene, surface, signs, assets) {
       expected = true
       prepareClassics(surface)
     }
-    // The root stands beside the lobby. A map pick can also land directly
-    // in a far aisle, thirty metres from that corner.
-    if (show(distance, distance < 10 ** 2 || Math.abs(eye.y - root.position.y) < 5 && inShop(eye.x, eye.z, true))) {
+    // A map pick can put us outside the closed doors with the idle queue
+    // still busy on another street. Fit the shelves in short turns while
+    // the walker approaches. The lobby and even the far aisles still open
+    // immediately for somebody who lands inside.
+    const near = distance < 10 ** 2
+    const inside = Math.abs(eye.y - root.position.y) < 5 && inShop(eye.x, eye.z, true)
+    if (show(distance, inside || distance < 3 ** 2 || near && (state.doorOpen || state.doorSlide))) {
       gate(eye)
       staff(eye, time)
+    } else if (near && !approaching) {
+      approaching = true
+      inTurns(furnish.ahead(), () => new Promise(resolve => setTimeout(resolve, 0)), 4)
     }
   }
   return Object.assign(update, { furnish })
