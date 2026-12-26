@@ -231,7 +231,7 @@ const visitClues = {
 }
 
 export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap }) {
-  let page, first, resumeLook, timer, catTab, chosen, chosenAt = 0
+  let page, basePage, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
   const text = (pair) => tr(pair[0], pair[1])
@@ -504,6 +504,8 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
     const root = modal.querySelector('.screen')
     root.dataset.page = view
     const home = view === 'home'
+    // After visiting Home, even an app first opened by a shortcut goes back here.
+    if (home) basePage = view
     const cheatTitle = tr('Читы', 'Cheats')
     const title = home ? tr('Кузнечное', 'Kuznechnoe') : view === 'cheats' ? cheatTitle : view === 'wallpaper' ? tr('Обои', 'Wallpaper') : apps[view][0]
     const steps = amount(bag.steps)
@@ -554,7 +556,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
   function open(view = 'home') {
     if (isOpen()) return render(view, view === 'inventory' ? '.slot[aria-pressed=true]' : undefined)
     if (modal.open) return
-    first = view
+    basePage = view
     // Start from what is in your hand.
     chosen = undefined
     chosenAt = 0
@@ -743,8 +745,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
     timer = null
     return resumeLook
   }
-  // An app opened from the home screen goes back to it.
-  const deep = () => isOpen() && page !== 'home' && page !== first
+  const deep = () => isOpen() && page !== basePage
   function back() {
     if (!deep()) return false
     render('home', `[data-app="${page}"]`)
