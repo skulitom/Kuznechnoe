@@ -8892,6 +8892,26 @@ test('scooping requires accessible snow and clicking again throws a gravity-driv
   assert.ok(!s.snowball && !snow.use())
 })
 
+test('snowball sounds follow the throwing hand and distinguish powder, walls and coats', () => {
+  for (const target of ['powder', 'wall', 'coat', 'snowman']) {
+    const { s, player } = winterWalk()
+    const events = [], snow = snowPlay(s, player, (kind, p) => events.push({ kind, p }))
+    s.pitch = .94
+    snow.use()
+    s.pitch = 0
+    snow.use()
+    if (target === 'wall') player.snowBlocked = (x, y, z) => z <= -2
+    if (target === 'snowman') snow.men = { struck: ball => ball.z < -2, hit() {} }
+    const friends = target === 'coat' ? [{ slot: 2, x: 0, y: 10, z: -3, crouch: 0 }] : []
+    snow.step(.7, friends)
+    assert.deepEqual(events.map(e => e.kind), ['scoop', 'throw', target === 'snowman' ? 'powder' : target])
+    assert.ok(events[2].p.z < -1.5)
+    assert.equal(events[2].p.z, snow.bursts[0].z)
+    snow.step(.1, friends)
+    assert.equal(events.length, 3)
+  }
+})
+
 test('only the struck walker gets a brief camera kick, leaving aim and movement untouched', () => {
   for (const reduced of [false, true]) {
     const { s, player } = winterWalk()
@@ -8917,7 +8937,7 @@ test('only the struck walker gets a brief camera kick, leaving aim and movement 
     assert.equal(snow.kick(), null)
     snow.step(.12)
     assert.equal(snow.status().hitYou, false)
-    assert.deepEqual(sounds, ['hit'])
+    assert.deepEqual(sounds, ['throw', 'coat'])
     assert.deepEqual(s, before)
   }
 })
