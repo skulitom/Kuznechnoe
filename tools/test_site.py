@@ -1028,11 +1028,29 @@ def back_and_refresh(mobile=False):
     assert state()['mode'] == 'walk'
     finger('#settings', '#season', '#together', '#phoneButton', '#bagButton', '#flashlight', '#jump', '#duck')
     if mobile:
+        # Back from a shortcut goes to the walk, unless we went Home and opened the app from there.
+        press('#bagButton')
+        press('#belt [data-bag]')
+        back("!document.querySelector('#dialog').open")
+        assert state()['mode'] == 'walk'
+        press('#bagButton')
+        press('#belt [data-bag]')
+        press('.phoneTitle [data-app=home]')
+        press('[data-app=inventory]')
+        back("!!document.querySelector('dialog[open] .screen[data-page=home]')")
+        assert p.locator('[data-app=inventory]').evaluate('b => b === document.activeElement')
+        back("!document.querySelector('#dialog').open")
         press('#phoneButton')
     else:
         key('KeyQ')
     finger('#dismiss')
     if mobile:
+        # The last two apps should fit even on a phone held sideways.
+        portrait = p.viewport_size
+        p.set_viewport_size({'width': 568, 'height': 320})
+        finger('[data-app=summits]', '[data-app=cheats]')
+        assert p.locator('.screen[data-page=home]').evaluate('s => s.scrollHeight <= s.clientHeight + 1')
+        p.set_viewport_size(portrait)
         press('[data-app=cats]')
     else:
         # On the walk the space bar jumps, but in a panel it presses what has the focus.

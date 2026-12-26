@@ -14,7 +14,7 @@ import { splashes, stepLevel, stepSound, surfaces, takes, wetStep } from '../src
 import { doorGain, doorKinds, doorSound } from '../src/doorAudio.js'
 import { callKinds, callSound, callWatch } from '../src/farCalls.js'
 import { contacts, contactLength, stepRows, stride, stormRain, mouthfuls, mealLength, mealRows, mealStride,
-  doorRows, doorTakes, doorStride, doorLength, waterRows, waterTake } from '../src/walkFoley.js'
+  doorRows, doorTakes, doorStride, doorLength, waterRows, waterTake, winterRows, winterTake } from '../src/walkFoley.js'
 import { footing } from '../src/footing.js'
 import { gust } from '../src/soundStage.js'
 import { catRows, catTake } from '../src/catVoice.js'
@@ -156,19 +156,21 @@ const doors = clips('doors', doorRows, doorTakes, doorStride, doorLength, .095, 
 console.log(doorRows.length * doorTakes, 'door and handling clips checked')
 // These files have unequal rows. Check the actual playback windows, including
 // both edges of each loop, against the decoded assets that ship.
-for (const [file, rows, select] of [['cats', catRows, catTake], ['fireworks', fireworkRows, fireworkTake], ['water', waterRows, waterTake]]) {
+for (const [file, rows, select] of [['cats', catRows, catTake], ['fireworks', fireworkRows, fireworkTake], ['water', waterRows, waterTake],
+  ['winter', winterRows, winterTake]]) {
   const samples = decode(file, 1)
   let end = 0, checked = 0
   for (const [kind, [first, spacing, count]] of Object.entries(rows)) {
     assert.equal(Math.round(first * rate), end, kind)
     for (let i = 0; i < count; i++) {
-      const { offset, duration } = select(kind, i)
+      const { offset, duration, loop } = select(kind, i)
       const start = Math.round(rate * offset), stop = Math.round(rate * (offset + duration))
       end = Math.round((first + (i + 1) * spacing) * rate)
       const clip = samples.subarray(start, stop)
       assert.ok(start >= end - Math.round(spacing * rate) && stop < end, kind)
       assert.ok(clip.some(v => Math.abs(v) > .05) && clip.every(v => Math.abs(v) < .98), kind)
-      if (kind === 'spark' || kind === 'fuse') {
+      if (kind === 'boot') assert.ok(clip.every(v => Math.abs(v) <= snowPeak), 'ice exceeds snow allowance')
+      if (loop || kind === 'spark' || kind === 'fuse') {
         assert.ok(Math.abs(clip[0] - clip.at(-1)) < .08, kind + ' loop seam')
       } else {
         assert.ok(Math.abs(clip[0]) < .012 && Math.abs(clip.at(-1)) < .004, kind + ' cut')

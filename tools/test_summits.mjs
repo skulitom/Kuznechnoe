@@ -14,10 +14,9 @@ import { cairnRadius, makeEntry, mostPerTop, notebooks, oldEntries, readEntry, r
 import { skipEmpty, skipStill } from '../src/stillScene.js'
 import { summitPlay } from '../src/summits.js'
 import { climbRope, crags, floor, house, roads, ropeOver, terrain, trees, visitor, wallNear, water } from './land.mjs'
+import { installCanvas } from './pageParts.mjs'
 
-const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
-globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
-globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
+installCanvas()
 const { position, walkParty } = await import('../src/walkParty.js')
 
 const { hypot, sin, cos, atan2, max, min, abs, PI } = Math

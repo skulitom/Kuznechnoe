@@ -363,7 +363,10 @@ const s = { ...pose(home()), ...loadPreferences(), mode: 'aerial', flashlight: f
 const savedStrip = readPreference('folded')
 s.folded = savedStrip == null ? compact() || matchMedia('(pointer: coarse) and (max-height: 600px)').matches : savedStrip === 'true'
 const look = mouseLook(s, tuning)
-const finePointer = () => matchMedia('(pointer:fine)').matches
+// The walk checks this several times per frame. The same query stays live
+// when a different pointing device takes over.
+const pointerQuery = matchMedia('(pointer:fine)')
+const finePointer = () => pointerQuery.matches
 // What they play with: whatever was used last. The first prompt is drawn while the page still loads.
 let padded = false
 const lastHand = () => padded ? 'pad' : finePointer() ? 'keys' : 'touch'
@@ -4283,9 +4286,9 @@ async function start() {
     for (const word of world?.cats.words ?? []) ambience.meow(word)
     s.petting = world?.cats.stroked
     if (catsMoved) {
-      // Resolve individual footfalls up close. Keep distant cats and
-      // software rendering on the lower refresh budget.
-      if (petting || (world.cats.closeMotion && !world.software) || time - lastFrame > (world.software ? 85 : 28))
+      // Resolve nearby footfalls even on software WebGL. Save the slower
+      // refresh budget for distant cats and small changes of pose.
+      if (petting || world.cats.closeMotion || time - lastFrame > (world.software ? 85 : 28))
         dirty = true
     }
     if (world?.cats.purring !== purring) {

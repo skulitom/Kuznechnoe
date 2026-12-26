@@ -1,6 +1,7 @@
 // All overlapping ground batches use a single field of compacted snow.
 // Project from town metres so a rut crosses the join between road and lawn.
-export function courtWinter(shader, season, assets, before = '#include <alphamap_fragment>') {
+// `within` limits the court once more, for the ground: see groundPlaces.js.
+export function courtWinter(shader, season, assets, before = '#include <alphamap_fragment>', within = '') {
   shader.uniforms.courtWeather = season
   shader.uniforms.courtGrit = { value: assets.rocky_gravel }
   const common = 'varying vec2 courtXY;\n'
@@ -106,7 +107,7 @@ export function courtWinter(shader, season, assets, before = '#include <alphamap
     shader.fragmentShader.replace(
       before,
       `
-      if(courtWeather.z>.01 && abs(courtXY.x-7.)<32. && abs(courtXY.y-21.)<30.){
+      if(courtWeather.z>.01 && ${within}abs(courtXY.x-7.)<32. && abs(courtXY.y-21.)<30.){
         diffuseColor.rgb=mix(diffuseColor.rgb,thaw(courtXY,diffuseColor.rgb),courtWeather.z);
       }
       ${before}`,

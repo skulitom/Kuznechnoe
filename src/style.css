@@ -2163,7 +2163,21 @@ dialog.gallery {
     top: calc(max(9px, var(--safe)) + 102px);
   }
 }
+/* Copies with local panoramas have a fourth view in the same row. */
+@media (max-width: 530px) {
+  #app:is([data-mode='walk'], [data-mode='map']) nav:has([data-mode='photo']) :is([aria-pressed='true'], [data-mode='aerial'], [data-mode='photo']) span {
+    display: none;
+  }
+}
+@media (max-width: 395px) {
+  #app:is([data-mode='walk'], [data-mode='map']) nav:has([data-mode='photo']) span {
+    display: none;
+  }
+}
 @media (max-width: 349px) {
+  #app[data-mode='walk'] nav:has([data-mode='photo']) [data-mode='walk'] {
+    display: none;
+  }
   #app[data-mode='walk'] nav [data-mode='map'] span {
     display: none;
   }

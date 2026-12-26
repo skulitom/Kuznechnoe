@@ -12,10 +12,9 @@ import { pocket } from '../src/pocket.js'
 import { flight, tossPlay } from '../src/toss.js'
 import { along, readThing, writeThing } from '../src/tossPlan.js'
 import { deckId } from '../src/tapeList.js'
+import { installCanvas } from './pageParts.mjs'
 
-const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
-globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
-globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
+installCanvas()
 const { glassView, lyingBottle } = await import('../src/glassView.js')
 const { thingView } = await import('../src/thingView.js')
 

@@ -109,7 +109,7 @@ import { bankPath, climb, gablePath, bankTrees, gradeBank, forkGarden, forkBalco
 import { hill, hillPaths, hillPoint, hillRock, shelf, bankRock } from '../src/lookout.js'
 import { outcropSurface } from '../src/outcrop.js'
 import { jointed, rockBack } from '../src/outcropPlan.js'
-import { findPlaces, sharePlaces, withPlaces } from '../src/groundPlaces.js'
+import { findPlaces, placeWork, sharePlaces, withPlaces } from '../src/groundPlaces.js'
 import { depot, mail, planCoordinates } from '../src/plazas.js'
 import { finlandLine, ladogaLine, carPoster, hallPoster, nearDiagram } from '../src/railDiagram.js'
 import {
@@ -169,7 +169,8 @@ import {
   bendRoad,
 } from '../src/eastRidge.js'
 import { outlineDistance, pathDistance, pinePaths, sedgeDistance, stripDistance } from '../src/ridgeClearings.js'
-import { eastSurface } from '../src/stoneSurface.js'
+import { courtWinter } from '../src/courtWinter.js'
+import { eastSurface, groundNoise, noise } from '../src/stoneSurface.js'
 import { onKnoll, plantThicket, thicketDistance } from '../src/churchThicket.js'
 import { footRoad, paces, plantFoothill, roadWidth, underHill } from '../src/foothillRoad.js'
 
@@ -4603,6 +4604,48 @@ test('every tile of ground keeps the shader details of the places on it', () => 
   }
 })
 
+test('a place counts the functions it calls, and the longest program of the ground stays short', () => {
+  const glsl = `
+    float twice(float a){ return a+a; } // twice(twice(
+    vec3 deep(vec2 p){ return vec3(twice(p.x),twice(p.y),0.); }
+    void main(){ float d=0.;
+      if(rockP.x>0. && rockP.x<9.){ d=1.; }
+      if(rockP.x>20. && rockP.x<29.){ d=twice(1.); }
+      if(rockP.x>40. && rockP.x<49.){ d=deep(rockP.xz).x; }
+      if(rockP.x>60. && rockP.x<69.){ d=2.; /* the same */ } }`
+  const places = findPlaces(glsl), [plain, once, deep] = placeWork(glsl, places), body = '{returna+a;}'.length
+  assert.equal(once - plain, 'if(rockP.x>20.&&rockP.x<29.){d=twice(1.);}'.length - 'if(rockP.x>0.&&rockP.x<9.){d=1.;}'.length + body)
+  assert.ok(deep > once + body, 'and those that are called by them')
+  // One long place and three short ones: the long one gets a program for itself.
+  const tiles = [0, 20, 40, 60].map(x => [x, x + 9, 0, 9]), { programs, uses } = sharePlaces(places, tiles, 2, [1, 2, 9, 1])
+  assert.deepEqual([...programs[uses[2]]], [2])
+  assert.deepEqual([...programs[uses[0]]].sort(), [0, 1, 3])
+})
+
+test('the ground has a noise of its own and shares the rest with everything else', () => {
+  const own = /float noise[^]*?\n  }/, [there, here] = [noise, groundNoise].map(text => text.match(own)[0])
+  assert.notEqual(there, here)
+  assert.equal(groundNoise.replace(own, ''), noise.replace(own, ''))
+  assert.equal((groundNoise.match(/float noise\(/g) ?? []).length, 1)
+})
+
+test('the thaw in the court lies within the limits the ground knows it by', () => {
+  const limits = ground => ground.match(/courtWinter\(s, season, assets, undefined, '([^']*)'\)/)[1]
+  const within = limits(readFileSync(new URL('../src/landscape.js', import.meta.url), 'utf8'))
+  const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>\n#include <project_vertex>', fragmentShader: '#include <common>\n#include <alphamap_fragment>' }
+  courtWinter(shader, {}, {}, undefined, within)
+  const [{ box }] = findPlaces(shader.fragmentShader)
+  // The same turn as in the vertex shader.
+  const [x0, z0, ...turn] = shader.vertexShader.match(/vec2 rel=[^]*?courtXY=[^;]*;/)[0].match(/-?\d*\.\d+/g).map(Number)
+  assert.equal(turn.length, 4, 'the court is still turned in town metres')
+  let inside = 0
+  for (let x = 1100; x < 1270; x++) for (let z = 0; z < 170; z++) {
+    const [a, b] = [0, 2].map(i => (x - x0) * turn[i] + (z - z0) * turn[i + 1])
+    if (Math.abs(a - 7) < 32 && Math.abs(b - 21) < 30 && ++inside) assert.ok(x > box[0] && x < box[1] && z > box[2] && z < box[3], `${x}, ${z}`)
+  }
+  assert.ok(inside > 3500, `${inside}`)
+})
+
 test('the shader looks for the filled pond, the pine basin and the thicket wherever they are', () => {
   const [sand, green] = findPlaces(eastSurface).map((p) => p.box)
   // The masks sit on the corners of the ground, four metres apart, and fade out before the next corner.
@@ -8892,6 +8935,26 @@ test('scooping requires accessible snow and clicking again throws a gravity-driv
   assert.ok(!s.snowball && !snow.use())
 })
 
+test('snowball sounds follow the throwing hand and distinguish powder, walls and coats', () => {
+  for (const target of ['powder', 'wall', 'coat', 'snowman']) {
+    const { s, player } = winterWalk()
+    const events = [], snow = snowPlay(s, player, (kind, p) => events.push({ kind, p }))
+    s.pitch = .94
+    snow.use()
+    s.pitch = 0
+    snow.use()
+    if (target === 'wall') player.snowBlocked = (x, y, z) => z <= -2
+    if (target === 'snowman') snow.men = { struck: ball => ball.z < -2, hit() {} }
+    const friends = target === 'coat' ? [{ slot: 2, x: 0, y: 10, z: -3, crouch: 0 }] : []
+    snow.step(.7, friends)
+    assert.deepEqual(events.map(e => e.kind), ['scoop', 'throw', target === 'snowman' ? 'powder' : target])
+    assert.ok(events[2].p.z < -1.5)
+    assert.equal(events[2].p.z, snow.bursts[0].z)
+    snow.step(.1, friends)
+    assert.equal(events.length, 3)
+  }
+})
+
 test('only the struck walker gets a brief camera kick, leaving aim and movement untouched', () => {
   for (const reduced of [false, true]) {
     const { s, player } = winterWalk()
@@ -8917,7 +8980,7 @@ test('only the struck walker gets a brief camera kick, leaving aim and movement 
     assert.equal(snow.kick(), null)
     snow.step(.12)
     assert.equal(snow.status().hitYou, false)
-    assert.deepEqual(sounds, ['hit'])
+    assert.deepEqual(sounds, ['throw', 'coat'])
     assert.deepEqual(s, before)
   }
 })

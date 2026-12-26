@@ -8,10 +8,9 @@ import { tossPlay } from '../src/toss.js'
 import { along, readThing, standing, writeThing } from '../src/tossPlan.js'
 import { toyPlay } from '../src/toyPlay.js'
 import { before, bubbleAt, dollAt, topAt, topFalls, topLean } from '../src/toyPlan.js'
+import { installCanvas } from './pageParts.mjs'
 
-const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
-globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
-globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
+installCanvas()
 const { thingModel } = await import('../src/thingView.js')
 const { toyModels } = await import('../src/toyModel.js')
 const { toyView } = await import('../src/toyView.js')
