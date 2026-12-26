@@ -234,7 +234,7 @@ export function schoolLane({
       )
   }
   const { box, local } = site(shed)
-  const { stone, cover } = garageBatches
+  const { stone, metal, cover } = garageBatches
   const ground = H(shed[0], shed[1])
   const top = (v) => 2.54 + 0.028 * v
   for (const [u, v, U, V] of [
@@ -255,9 +255,17 @@ export function schoolLane({
       (top(v) + 0.84) / 3.35,
     ])
   }
-  const edge = (u, v) => local(u, top(v) + 0.07, v)
+  // Close the space beneath the corrugations. The two end flashings
+  // slope with the roof and return underneath the overhang to the brick.
+  const edge = (u, v, h = .07) => local(u, top(v) + h, v)
   cover(edge(-7.92, 3.34), edge(7.92, 3.34), edge(-7.92, -3.34), 0x767775)
-  for (const v of [-3.15, 3.15]) box(0, top(v) - 0.027, v, 15.79, 0.176, 0.25, 0x584f43)
+  for (const v of [-3.15, 3.15]) box(0, top(v) - .025, v, 15.79, .18, .25, 0x584f43)
+  for (const s of [-1, 1]) {
+    const side = (d, h) => edge(s * 7.901, d * 3.275, h)
+    const back = side(-1, -.115), front = side(1, -.115)
+    metal.face([back, front, side(1, .07), side(-1, .07)], 0x645b50, [0, 0, 1, 0, 1, .09, 0, .09])
+    metal.face([edge(s * 7.7, -3.035, 0), back, front, edge(s * 7.7, 3.035, 0)], 0x473f38, [0, 0, .1, 0, .1, 1, 0, 1])
+  }
   const point = (u, v) => {
     const p = local(u, 0, v)
     return [p.x, p.z]
@@ -266,11 +274,19 @@ export function schoolLane({
   const paints = [0x914a3b, 0x64686a, 0x72827a, 0x855e4e, 0x437571, 0x5c6262, 0x844136]
   for (const [i, { u, y }] of serviceSills(H).entries()) {
     const t = local(u, y - ground, 3.035)
-    shedDoor(frame(t.x, t.y, t.z, shed[2]), garageBatches, 1.884, 2.19, paints[i], i)
+    const door = frame(t.x, t.y, t.z, shed[2])
+    shedDoor(door, garageBatches, 1.884, 2.19, paints[i], i)
+    // Two separate steel kick plates, and a welded pull on the opening
+    // leaf. These follow the sill of their own bay, not the roof line.
+    for (const s of [-1, 1]) door.box(s * .47, .096, .087, .886, .097, .022, paints[i] - 0x191817)
+    for (const h of [1.046, 1.202]) door.box(.126, h, .113, .033, .034, .075, 0x493f36)
+    door.box(.126, 1.124, .151, .029, .19, .028, 0x786e5e)
     box(u, y - ground - 0.094, 3.147, 2.03, 0.188, 0.262, 0x82776c)
     if (i % 2 === 1) {
-      box(u + 0.59, 2.368, 3.05, 0.284, 0.121, 0.043, 0x423e36)
-      for (const h of [2.339, 2.38, 2.415]) box(u + 0.59, h, 3.075, 0.29, 0.012, 0.026, 0x998f80)
+      // Keep a single course below the fascia, clear of the high door.
+      const vent = top(3.15) - .203
+      box(u + .59, vent, 3.05, .284, .121, .043, 0x423e36)
+      for (const h of [-.039, 0, .039]) box(u + .59, vent + h, 3.081, .29, .015, .038, 0x998f80)
     }
   }
   shade(shed[0], shed[1], 8, 0.72, 3.86, shed[2])
