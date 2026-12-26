@@ -25,18 +25,37 @@ test('visitor locations and pet prompts follow all season, weather and time comb
     const s = { mode: 'walk', x: 0, z: 0, season, weather, timeOfDay }
     const expected = [...regulars]
     if (timeOfDay === 'night') expected.push('Luna', 'Iskra', 'Nochka')
+    if (timeOfDay === 'evening') expected.push('Iskra')
     if (season === 3) expected.push('Snezhok', 'Plyushka')
     if (weather === 'rain' || weather === 'thunderstorm') expected.push('Kaplya')
     if (weather === 'mist') expected.push('Tuman')
-    if (timeOfDay === 'morning') expected.push('Luchik')
+    if (timeOfDay === 'morning' || timeOfDay === 'evening') expected.push('Luchik')
     if (timeOfDay === 'night' && weather === 'snow') expected.push('Metel')
     pets.step(s, 0)
     assert.deepEqual(pets.locations().map(c => c.name), expected)
     for (const c of visitors) {
-      const here = { ...s, x: c.x, z: c.z + 1, yaw: 0, pitch: .45 }
+      const place = pets.locations().find(cat => cat.name === c.name) ?? c
+      const here = { ...s, x: place.x, z: place.z + 1, yaw: 0, pitch: .45 }
       assert.equal(pets.action(here, H)?.name === c.name, expected.includes(c.name))
     }
   }
+})
+
+test('the same two visitors take a second walk by the wire at dusk and keep their original haunts', () => {
+  const pets = neighbourhoodCats(new THREE.Scene(), H)
+  const s = { mode: 'walk', season: 1, timeOfDay: 'evening', weather: 'clear', x: 1251.4, z: 202.8, yaw: 0, pitch: .5 }
+  const places = () => Object.fromEntries(pets.locations().map(c => [c.name, c]))
+  pets.step(s, .01)
+  assert.equal(places().Iskra.x, 1251.4)
+  assert.equal(places().Luchik.x, 1246.3)
+  assert.ok(pets.pet(s, H))
+  s.timeOfDay = 'night'
+  pets.step(s, .01)
+  assert.ok(!pets.petting && !places().Luchik)
+  assert.equal(places().Iskra.x, visitors.find(c => c.name === 'Iskra').x)
+  s.timeOfDay = 'morning'
+  pets.step(s, .01)
+  assert.equal(places().Luchik.x, visitors.find(c => c.name === 'Luchik').x)
 })
 
 test('a visiting cat leaves cleanly mid-stroke and can roam and be petted on its next visit', () => {

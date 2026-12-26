@@ -48,8 +48,15 @@ export const visitors = [
   return { name, ru, coat, site, lift, yaw, surface, when, x, z }
 })
 
-export function outNow({ when }, s) {
+// Two familiar faces take a second walk on the church lane at dusk.
+// Keep their original numbers in the phone and on a shared walk.
+const dusk = {
+  Iskra: { site: 'kennelLane', surface: 'gravel', lift: .067, yaw: .2 },
+  Luchik: { site: 'kennelVerge', surface: 'grass', lift: 0, yaw: 1.6 },
+}
+export function outNow({ when, name }, s) {
   if (!when) return true
+  if (s.timeOfDay === 'evening' && dusk[name]) return true
   if (when === 'rain') return raining(s.weather)
   if (when === 'snowNight') return s.timeOfDay === 'night' && s.weather === 'snow'
   if (when === 'winter') return s.season === 3
@@ -184,11 +191,11 @@ function onlookers() {
   }
 }
 
-function roamingCat(home, index, exits, roads, given, links, terrain, land) {
+function roamingCat(original, index, exits, roads, given, links, terrain, land) {
   const offset = new T.Vector3()
   const pace = 0.76 + (index * 0.07) % 0.18
   const phase = index * 2.4
-  const start = home.site || home.name
+  let home = original, start = home.site || home.name
   // What only the host decides needs no dice that everybody shares.
   const roll = given ?? Math.random
   const c = living({ ...home, lighting: catLighting(), move, leave, told, follow: hear, petted, standing }, roll)
@@ -201,6 +208,22 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
   let shy = 0, scared = 0, met = 0, sated = 0, regard = null, chaser = null, sky = {}
   let listening, nextWhistle
   reset()
+  const walk = dusk[c.name]
+  if (walk) {
+    const [x, z] = junctions[walk.site], evening = { ...walk, x, z }
+    c.schedule = s => {
+      const place = s.timeOfDay === 'evening' ? evening : original
+      if (home === place) return
+      if (link) link.users--
+      link = null
+      home = place
+      start = home.site
+      reset()
+      standing()
+      c.news = true
+      return true
+    }
+  }
 
   function reset() {
     Object.assign(c, { x: home.x, z: home.z, surface: home.surface, lift: home.lift,
@@ -1272,7 +1295,10 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     // can make a neighbour turn back, even at a shared starting point.
     roaming.length = 0
     for (const c of spots) {
-      if (outNow(c, s)) roaming.push(c)
+      if (outNow(c, s)) {
+        if (c.schedule?.(s) && stroke?.cat === c) stroke = null
+        roaming.push(c)
+      }
       else if (c.leave()) c.standing()
     }
     const here = s.mode === 'walk' && !s.target, people = watched(here ? [s, ...friends] : friends, s, dt)
@@ -1363,6 +1389,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
         c.follow(cat, first)
         continue
       }
+      c.schedule?.(s)
       const unseen = s.mode !== 'walk' || distance(s, c) > sight || (s.x - c.x) * Math.sin(s.yaw) + (s.z - c.z) * Math.cos(s.yaw) < -1
       if ((stroke?.cat !== c || upset(cat[7])) && c.follow(cat, first || unseen, first)) c.standing()
     }

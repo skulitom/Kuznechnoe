@@ -57,13 +57,13 @@ export const album = {
 export const rumours = {
   Nyusha: ['На улицу только смотрит', 'Only ever looks out at the street'],
   Luna: ['Встречает ночную смену там, где спят машинисты', 'Meets the night shift where the train drivers sleep'],
-  Iskra: ['Ужинает за магазином, когда стемнеет', 'Has her supper behind a shop after dark'],
+  Iskra: ['Вечером у вольера, ночью за магазином', 'By the dog run at dusk, behind the shop at night'],
   Nochka: ['Чёрная, как верхний двор, когда все спят', 'As dark as the upper courtyard when everybody is asleep'],
   Snezhok: ['Приходит, когда на коробке встаёт лёд', 'Comes when there is ice on the hockey rink'],
   Plyushka: ['Когда всё заметёт, сидит у больницы', 'Sits by the hospital when everything is under snow'],
   Kaplya: ['Все бегут под крышу, а она выходит на ступеньки', 'While all run for shelter, she comes out onto the steps'],
   Tuman: ['Пруда не видно, а он где-то там ходит', 'The pond is out of sight, and he is walking there somewhere'],
-  Luchik: ['Первым на площади встречает солнце', 'First on the square to greet the sun'],
+  Luchik: ['На рассвете на площади, вечером у вольера', 'On the square at dawn, by the dog run at dusk'],
   Metel: ['Ночью в снегопад кто-то обходит Камнетёса', 'On a night of falling snow, somebody walks round the Stonemason'],
 }
 
