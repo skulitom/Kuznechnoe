@@ -148,7 +148,34 @@ export function postersView(scene, still) {
       return mesh
     })
   }
-  return function update({ x, z, mode, petted, heard, taken }) {
+  function paintOne(i, { petted, heard, taken }) {
+    const { name } = posters[i], found = !!petted?.has(name), gone = tornOff(posters[i], !!heard?.has(name), taken?.get(name)), look = `${english} ${found} ${gone.length}`
+    if (drawn[i] === look) return false
+    drawn[i] = look
+    paint(g, posters[i], i, portraits[i], found, gone)
+    if (map) map.needsUpdate = true
+    return true
+  }
+  // Start the portraits while the flat is furnished. If they are late,
+  // leave the sheet to the usual walk without delaying the first picture.
+  function prepare({ mode, x, z }, state) {
+    if (mode !== 'walk' || !posters.some(p => p.indoors && nearby(p, x, z))) return
+    if (!g) open()
+    return finish(x, z, state)
+  }
+  function* finish(x, z, state) {
+    if (!portraits.every(image => image.complete)) return []
+    if (!map) {
+      for (let i = 0; i < posters.length; i++) {
+        paintOne(i, state)
+        yield
+      }
+      show(x, z)
+    }
+    return meshes.filter((mesh, i) => posters[i].indoors && mesh.visible)
+  }
+  function update(state) {
+    const { x, z, mode } = state
     let near = false
     posters.forEach((poster, i) => {
       const seen = nearby(poster, x, z)
@@ -158,14 +185,8 @@ export function postersView(scene, still) {
     if (mode !== 'walk' || !near) return
     if (!g) open()
     if (!portraits.every(image => image.complete)) return
-    for (let i = 0; i < posters.length; i++) {
-      const { name } = posters[i], found = !!petted?.has(name), gone = tornOff(posters[i], !!heard?.has(name), taken?.get(name)), look = `${english} ${found} ${gone.length}`
-      if (drawn[i] === look) continue
-      drawn[i] = look
-      paint(g, posters[i], i, portraits[i], found, gone)
-      if (map) map.needsUpdate = true
-      if (!still) break
-    }
+    for (let i = 0; i < posters.length; i++) if (paintOne(i, state) && !still) break
     if (!map && drawn.every(Boolean)) show(x, z)
   }
+  return Object.assign(update, { prepare })
 }

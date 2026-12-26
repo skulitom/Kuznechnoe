@@ -51,6 +51,40 @@ test('only the nearby landing poster appears on the first frame after painting',
   }
 })
 
+test('the flat prepares only its landing poster and never waits for a late portrait', t => {
+  installCanvas()
+  const images = []
+  globalThis.Image = class { constructor() { images.push(this) } }
+  t.after(() => { delete globalThis.Image; delete globalThis.document; delete globalThis.Path2D })
+  const door = { mode: 'walk', x: 1203.2, z: 88.2 }
+  const state = { ...door, heard: new Set(['Ugolyok']), petted: new Set(['Volt']) }
+  const scene = new Scene(), update = postersView(scene, false)
+  assert.equal(update.prepare({ ...door, mode: 'map' }, state), undefined)
+  assert.equal(update.prepare({ mode: 'walk', x: 0, z: 0 }, state), undefined)
+  assert.equal(images.length, 0)
+  const steps = update.prepare(door, state)
+  assert.equal(images.length, posters.length)
+  assert.equal(scene.children.length, 0)
+  for (const image of images) image.complete = true
+  for (const _ of posters) assert.ok(!steps.next().done)
+  assert.equal(scene.children.length, 0)
+  const { value: prepared, done } = steps.next()
+  assert.ok(done)
+  assert.deepEqual(prepared, [scene.children[posters.indexOf(posterOf('Ugolyok'))]])
+  const { map } = prepared[0].material, version = map.version
+  update(state)
+  assert.equal(prepared[0].material.map, map)
+  assert.equal(map.version, version, 'the first view reuses the sheet including missing strips')
+
+  const later = new Scene(), visit = postersView(later, false)
+  assert.deepEqual(visit.prepare(door, state).next(), { done: true, value: [] })
+  assert.equal(later.children.length, 0)
+  for (const image of images) image.complete = true
+  for (const _ of posters) visit(state)
+  assert.equal(images.length, 2 * posters.length)
+  assert.equal(later.children.filter(mesh => mesh.visible).length, 1)
+})
+
 test('every missing cat has one poster in two languages, a long way from where it sits', () => {
   assert.deepEqual(posters.map(p => p.name).sort(), hiders.map(c => c.name).sort())
   const measure = (text, size) => text.length * size * .56

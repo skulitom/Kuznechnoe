@@ -1012,6 +1012,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const inSight = ({ make }) => make === showNewYear.furnish ? s.event === 'new-year' :
       roomAtStart(make, make === updateStairs.furnish ? flatStart : s)
     const indoors = small ? nearby.filter(inSight) : later.map(madeLater)
+    const home = warmFlat && indoors.find(room => room.make === updateStairs.furnish)
+    const landing = home && showActivities.preparePosters(flatStart, s)
     if (roomAtStart(updateMarket.furnish, s)) await stocked
     for (const room of indoors) {
       const near = inSight(room)
@@ -1021,9 +1023,9 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       queueRoomAtStart(room, queue, { near, mode: s.mode, small, flat: updateStairs.furnish })
     }
     if (start.mode === 'walk') await inTurns(arrival.grow(start), rest)
-    const home = warmFlat && indoors.find(room => room.make === updateStairs.furnish)
-    const pet = home && surfacesOf([cats.prepareHome()])
-    if (pet) for (const mesh of pet) queue.add(mesh, () => 0)
+    const details = home && surfacesOf([cats.prepareHome()])
+    if (landing) details.push(...await inTurns(landing, rest, 8))
+    if (details) for (const mesh of details) queue.add(mesh, () => 0)
     // Software skips the offscreen street draws. On a phone the shared
     // set still keeps street geometry out of later rooms.
     const streets = software ? null : surfacesOf([scene], known)
@@ -1035,7 +1037,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     await meanwhile(Promise.all([queue.begin(), painting?.dry()]))
     await inTurns(sized(scene))
     if (home) {
-      await inTurns(drawFirstRoom(renderer, scene, camera, home.surfaces.concat(pet)), rest, 8)
+      await inTurns(drawFirstRoom(renderer, scene, camera, home.surfaces.concat(details)), rest, 8)
       await drawn(gl, 20000)
     }
     queue.finish()
