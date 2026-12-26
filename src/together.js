@@ -381,7 +381,7 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
         return invalidate()
       }
       if (what === 'whistle') entry.calling = 2.4
-      else if (what !== 'hand' && what !== 'held') for (const each of [slot, to]) if (each !== party.slot && visitors.has(each)) visitors.get(each).strike = strikeTime
+      else if (what !== 'hand' && what !== 'held' && what !== 'tear') for (const each of [slot, to]) if (each !== party.slot && visitors.has(each)) visitors.get(each).strike = strikeTime
       if (what === 'bur' && to === party.slot && s.worn?.length) {
         // The one that is hardest to reach yourself.
         const i = Math.max(0, s.worn.findIndex(b => !b.part && b.z > 0))

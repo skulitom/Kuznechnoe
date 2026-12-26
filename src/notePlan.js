@@ -29,7 +29,7 @@ rucksack | plain | Ушёл за грибами. Рюкзак оставил у 
 whistle | lined | Забыл свисток на скамейке у стадиона. Нашли — свистите, приду./— Физрук | Left my whistle on a bench by the stadium. Blow it and I’ll come./— PE teacher | centre .06 21.34
 five-minutes | plain | Ушла на_5_минут. Вернулась 3_минуты назад. | Gone for 5 minutes. Got back 3 minutes ago. | grocery -1.35 12.55
 shed-found | squared | Найден сарай. Заперт. Ключей при нём не было. | Found: one shed. Locked. No keys on it. | grocery -.72 12.48
-trolley | card | Тележка №_7 едет налево. Мы её любим и такой. | Trolley No. 7 pulls to the left. We love her anyway. | market -.42 21.62
+trolley | card | Тележка №_7 едет налево. Мы её любим и такой. | Trolley No. 7 pulls to the left. We love her anyway. | market -1.0 21.62
 kitten | lined | Взяли у вас рыжего котёнка. Диван теперь тоже его. | We took your ginger kitten. The sofa is his now, too. | market .3 21.58
 rockets | card | Ракеты бесплатно. Тишина — по договорённости. | Rockets free. Silence by arrangement. | counter .16 31.76
 pie | card | Вчерашний пирожок 15_₽./Сегодняшний — завтра. | Yesterday’s pie: 15_₽./Today’s pie: tomorrow. | counter .16 28.9

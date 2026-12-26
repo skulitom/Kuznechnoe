@@ -38,7 +38,8 @@ import { bareIce, byHoles } from './icePlan.js'
 import { outings } from './outings.js'
 import { feats } from './feats.js'
 import { sitting } from './hiders.js'
-import { posterOf } from './posterPlan.js'
+import { posterOf, sheetHalf } from './posterPlan.js'
+import { posterPlay } from './posterPlay.js'
 import { makePhone } from './phone.js'
 import { networking, together } from './together.js'
 import { holdScripts } from './pageVersion.js'
@@ -345,6 +346,7 @@ let player,
   nibbling = false,
   wild,
   remedy,
+  paperwork,
   seeds,
   meals, toys, poppers, fishing, sledding, ropes, loose,
   kitchen,
@@ -1801,6 +1803,12 @@ const providers = [
     const what = s.stairStep === flatStep && lampInView(s, walkEye())
     return what && { kind: 'lamp', what, off: what.off }
   },
+  // A strip off a poster. It goes before a door beside it only while the poster is looked at.
+  () => {
+    if (paperwork?.busy) return { kind: 'strip', what: 'busy', off: 0 }
+    const what = paperwork?.target()
+    return what && { kind: 'strip', what, off: Math.max(0, Math.min(offBy(what), offBy({ ...what, y: what.y - sheetHalf[1] })) - .12) }
+  },
   // The telephone and the helmets in the control house of the substation.
   () => {
     const what = powerHouse.inside(s.x, s.z) && houseAction(s, walkEye(), friends?.others.map(p => p.helmet))
@@ -1952,7 +1960,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump'])
+const handled = new Set(['rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight(), far = Math.min(distance, 1.4)
@@ -1966,6 +1974,7 @@ function interact() {
   offeredAt = -Infinity
   if (!kind) return
   dirty = true
+  if (what === 'busy') return
   if (handled.has(kind) || kind === 'action' && what !== 'computer' && what !== 'diagram') reachOut(kind === 'animal' ? 1.6 : useTime, kind === 'action')
   if (kind === 'action') {
     if (what === 'pickup') return pickUp(id)
@@ -2018,6 +2027,7 @@ function interact() {
     bag.discover('granite')
   } else if (kind === 'find') takeFind(what)
   else if (kind === 'tin') showNotebook(what)
+  else if (kind === 'strip') paperwork.pull(what)
   else if (kind === 'pal' && what.act === 'give' && what.k === deckId) tapes(music.give(what.friend.slot))
   else if (kind === 'pal') {
     // A raised hand is met with an empty one.
@@ -2170,17 +2180,17 @@ function syncDoor() {
   const button = el('shopDoor')
   const here = recentOffer(), is = kind => here?.kind === kind && here.what
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
-    dish = is('dish'), cuppa = is('tea'), tape = is('tape'), build = is('fort'), lump = is('lump'), light = is('lamp'), wet = is('water'), duty = is('duty'), seat = is('seat'), bed = is('bed'), bar = is('bar'), edge = is('edge'), rope = is('rope'), belay = is('belay'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), help = is('help'), find = is('find'), tin = is('tin'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf'), feeding = is('seeds')
+    dish = is('dish'), cuppa = is('tea'), tape = is('tape'), build = is('fort'), lump = is('lump'), light = is('lamp'), wet = is('water'), duty = is('duty'), seat = is('seat'), bed = is('bed'), bar = is('bar'), edge = is('edge'), rope = is('rope'), belay = is('belay'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), help = is('help'), find = is('find'), tin = is('tin'), strip = is('strip'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf'), feeding = is('seeds')
   // During a ride nothing covers the view. E still gets up, and on a phone
   // there has to be something to press.
   const gliding = s.ride?.speed > 1.2 && finePointer()
   const press = lastHand() === 'pad' ? 'X' : 'E', key = button.querySelector('kbd')
   if (key.textContent !== press) key.textContent = press
   button.classList.toggle('pad', press === 'X')
-  button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || tape?.act === 'wait' || !!world?.cats.petting)
+  button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || tape?.act === 'wait' || strip === 'busy' || !!world?.cats.petting)
   button.classList.toggle('inspect', action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!(bin || plant || burs || dish || cuppa || tape || build || lump || light || wet || duty || hearth || pal || help || find || tin || load || slippery || soothing || feeding))
+  button.classList.toggle('gather', !!(strip || bin || plant || burs || dish || cuppa || tape || build || lump || light || wet || duty || hearth || pal || help || find || tin || load || slippery || soothing || feeding))
   button.classList.toggle('buy', !!ware)
   const tv = action === 'tv' && world.tv[nearSet()]
   button.classList.toggle('watching', !!tv.on)
@@ -2197,6 +2207,9 @@ function syncDoor() {
   } else if (soothing) {
     const name = tr('Приложить подорожник', 'Lay the plantain leaf on')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Plantain, 17) + name
+  } else if (strip) {
+    const name = tr('Оторвать листочек', 'Tear off a strip')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
   } else if (tin) {
     const name = tr('Открыть коробку', 'Open the tin')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
@@ -3747,6 +3760,7 @@ async function start() {
       bag.unlock('plantain')
       if (!tended) hint('eased', tr('До свадьбы заживёт!', 'Good as new!'), 2400, 5)
     } })
+  paperwork = posterPlay({ s, player, bag, sound: ambience.forage, sign: what => friends.sign(what) })
   meals = foodPlay({ s, player, bag, fits: room,
     blow() {
       ambience.forage('whistle', s)
@@ -3878,6 +3892,10 @@ async function start() {
     nextPaint: (link, own) => spray?.next(link, own),
     onSign(what, friend, mine) {
       if (what === 'whistle') return ambience.forage('whistle', friend)
+      if (what === 'tear') {
+        paperwork.theirs(friend)
+        return ambience.forage('tear', friend)
+      }
       if (what === 'leaf') {
         if (!mine) return ambience.forage('soothe', friend)
         if (remedy.tend()) tell(tr('Вам приложили подорожник · ', 'A plantain leaf for you from ') + friends.nameOf(friend.slot), 2600)
@@ -4083,6 +4101,7 @@ async function start() {
     if (world?.sloshing && s.mode === 'walk') dirty = true
     if (world?.news && (s.mode === 'walk' || s.mode === 'aerial' || s.mode === 'photo' && compareModel)) dirty = true
     if (remedy.step(dt) && s.mode === 'walk') dirty = true
+    if (paperwork.step(dt)) dirty = true
     if (wild.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     if (campfire.step(dt) && (s.mode === 'walk' || s.mode === 'aerial')) dirty = true
     ambience.hearth(campfire.nearest())
@@ -4237,6 +4256,7 @@ async function start() {
         spray: spray?.status(),
         forage: { ...wild.status(), ...fluff.status() },
         remedy: remedy.status(),
+        posters: paperwork.status(),
         seeds: seeds.status(),
         food: meals.status(),
         toys: toys.status(),

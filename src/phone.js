@@ -336,7 +336,7 @@ export function makePhone({ modal, dialog, icon, bag, s, useLens, toggleItem, pu
     ${hidden ? '' : group.some(c => !bag.seen.has(c.name)) ? `<div class="visitCount">${tr('Погладьте кошку, чтобы добавить её в альбом', 'Pet a cat to add it to your album')}</div>` : ''}
     ${guests ? `<div class="visitCount" data-out hidden><b>${tr('Сейчас на улице кто-то незнакомый', 'Somebody you have not met is out now')}</b></div>` : ''}
     <div class="album${guests ? ' visitors' : hidden ? ' hiders' : ''}">${cards.join('')}</div>
-    <div class="tip">${icon(hidden && more ? Search : Heart, 15)}${hidden && more ? tr('Кто-то ещё не вернулся домой. Читайте объявления и слушайте, кто мяукает', 'Somebody else has not come home. Read the posters and listen for a meow')
+    <div class="tip">${icon(hidden && more ? Search : Heart, 15)}${hidden && more ? tr('Кто-то ещё не вернулся домой. Отрывайте листочки с объявлений и слушайте, кто мяукает', 'Somebody else has not come home. Tear a strip off the posters and listen for a meow')
       : `${tr('Поглажено', 'Petted')} · ${bag.petted.size} / ${all.length}`}</div>`
   }
   function secretList() {

@@ -181,6 +181,7 @@ import * as T from 'three'
 import { waveView } from './wave.js'
 import { climbView } from './climbView.js'
 import { soreView } from './soreView.js'
+import { stripHand } from './stripHand.js'
 import { soreness } from './remedy.js'
 import { graspView, gripView } from './gripView.js'
 import { washView } from './washHands.js'
@@ -981,7 +982,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   }
   const tv = televisions(scene, camera), monitor = monitorGlass(scene), visitors = []
   const figure = slot => visitors.find(({ userData }) => userData.slot === slot && userData.fists)
-  let showWave, showSore, showPoints, showSplash, showToys, showLines, showSled, showGrip, showWash, showClimb, showRopes, showTaut, unrolling, hugged = {}, stampWild, burned, drawnAt = 0, rush = 0
+  let showWave, showSore, showStrip, showPoints, showSplash, showToys, showLines, showSled, showGrip, showWash, showClimb, showRopes, showTaut, unrolling, hugged = {}, stampWild, burned, drawnAt = 0, rush = 0
   // Shade that stays while the walker is in one square, and that of berries and mushrooms, which come and go.
   function stampStill(press) {
     stampWild?.(press)
@@ -1123,6 +1124,9 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const nursed = mode === 'walk' && !at && !cats.petting && !state.binoculars && soreness(state) > 1 && state
     if (nursed) showSore ??= soreView(camera)
     showSore?.(nursed || null, slot, reduced)
+    const paper = mode === 'walk' && !at && !cats.petting && !state.binoculars && !state.wave ? state.tear : null
+    if (paper) showStrip ??= stripHand(camera)
+    showStrip?.(paper, slot, reduced)
     const hang = mode === 'walk' && !at ? state.hang : null
     if (hang) showGrip ??= gripView(scene, camera)
     showGrip?.(hang, slot)
@@ -1257,6 +1261,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showWave ??= waveView(camera)
     yield
     showSore ??= soreView(camera)
+    yield
+    showStrip ??= stripHand(camera)
     yield
     showPoints ??= pointView(scene, camera, distance, reduced)
     yield

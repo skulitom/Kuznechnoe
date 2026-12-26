@@ -4,16 +4,30 @@ import { english, tr } from './language.js'
 import { layOut } from './notePlan.js'
 import { hand } from './notes.js'
 import { catPortrait } from './phoneArt.js'
-import { posters } from './posterPlan.js'
+import { chance, paper, posters, spotOn, strips, tear, tornOff } from './posterPlan.js'
 
 const { ceil, cos, floor, hypot, sin } = Math
-const wide = 340, high = 480, across = 5, down = ceil(posters.length / across), strips = 7, tear = 76
-// The same crooked hand every time.
-const chance = n => { const v = sin(n * 91.7 + 5.1) * 43758.5453; return v - floor(v) }
+const [wide, high] = paper, across = 5, down = ceil(posters.length / across)
 const inks = ['#27356f', '#3a2b2b', '#7a2320', '#24503f']
 
-// A coloured drawing of the cat, the name, what the owner knows, and strips to tear off.
-function paint(g, poster, i, portrait, found) {
+// A strip with the name on it, written from the bottom up.
+export function paintStrip(g, poster, end = 0) {
+  const i = posters.indexOf(poster)
+  g.fillStyle = ['#efede2', '#f1ebd6', '#f7efbf'][i % 3]
+  g.fillRect(1, -1, wide / strips - 2, tear - end)
+  g.save()
+  g.translate(wide / strips / 2, tear / 2)
+  g.rotate(-Math.PI / 2)
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.font = hand(15)
+  g.fillStyle = inks[i % inks.length]
+  g.fillText(tr(...poster.called), 0, 1)
+  g.restore()
+}
+// A coloured drawing of the cat, the name, what the owner knows, and strips to tear off. `gone` lists
+// those that somebody here has torn off.
+function paint(g, poster, i, portrait, found, gone) {
   const ink = inks[i % inks.length], middle = wide / 2
   g.save()
   g.beginPath()
@@ -62,18 +76,19 @@ function paint(g, poster, i, portrait, found) {
   const measure = (text, size) => { g.font = hand(size); return g.measureText(text).width }
   const { size, lines } = layOut(poster.words[Number(english)], wide - 44, 136, measure), step = Math.min(size * 1.3, 142 / lines.length)
   lines.forEach((line, n) => write(line, Math.min(size, 27), 324 + (n - (lines.length - 1) / 2) * step, ink))
-  // Some strips are gone already. Where they were, the wall shows.
-  for (let k = 0; k < strips; k++) {
-    if (chance(i * 11 + k) < .3) continue
+  // Where a strip is gone, the wall shows. One torn off just now leaves a ragged end.
+  for (const k of poster.left) {
     g.save()
     g.translate(k * wide / strips, high - tear)
-    g.fillStyle = ['#efede2', '#f1ebd6', '#f7efbf'][i % 3]
-    g.fillRect(1, -1, wide / strips - 2, tear - 3 * chance(i + k))
-    g.translate(wide / strips / 2, tear / 2)
-    g.rotate(-Math.PI / 2)
-    g.font = hand(15)
-    g.fillStyle = ink
-    g.fillText(tr(...poster.called), 0, 1)
+    if (!gone.includes(k)) paintStrip(g, poster, 3 * chance(i + k))
+    else {
+      g.fillStyle = ['#fbfaf4', '#fbf8ec', '#fdf9dc'][i % 3]
+      g.beginPath()
+      g.moveTo(1, -1)
+      for (let n = 0; n <= 6; n++) g.lineTo(1 + n * (wide / strips - 2) / 6, 3 + 6 * chance(i * 7 + k * 3 + n))
+      g.lineTo(wide / strips - 1, -1)
+      g.fill()
+    }
     g.restore()
   }
   g.fillStyle = '#d9cf9ab0'
@@ -93,10 +108,9 @@ function paint(g, poster, i, portrait, found) {
 
 // Taped at the top, so the strips lift from the wall.
 function sheet(poster, i) {
-  const position = [], normal = [], uv = [], index = [], w = .15, h = w * high / wide, tilt = (chance(i + 40) - .5) * .09, [c, s] = [cos(poster.face), sin(poster.face)]
+  const position = [], normal = [], uv = [], index = [], [c, s] = [cos(poster.face), sin(poster.face)]
   for (const [k, v, out] of [[0, 1, 0], [1, -.6, .002], [2, -1, .012]]) for (const u of [-1, 1]) {
-    const a = u * w * cos(tilt) - v * h * sin(tilt), b = u * w * sin(tilt) + v * h * cos(tilt)
-    position.push(poster.x + a * c + out * s, poster.y + b, poster.z - a * s + out * c)
+    position.push(...spotOn(poster, u, v, out))
     normal.push(s, 0, c)
     uv.push((i % across + (u + 1) / 2) / across, 1 - (floor(i / across) + (1 - v) / 2) / down)
     if (k && u > 0) { const n = position.length / 3 - 1; index.push(n - 3, n - 1, n - 2, n - 2, n - 1, n) }
@@ -106,7 +120,8 @@ function sheet(poster, i) {
   return geo.setIndex(index)
 }
 
-// Drawn the first time somebody comes near one, a poster at a time, and again when a cat is found.
+// Drawn the first time somebody comes near one, a poster at a time, and again when a cat is found or
+// a strip torn off.
 export function postersView(scene, still) {
   const cats = posters.map(p => hiders.find(c => c.name === p.name)), drawn = posters.map(() => null)
   let portraits, g, map, meshes
@@ -130,7 +145,7 @@ export function postersView(scene, still) {
       return mesh
     })
   }
-  return function update({ x, z, mode, petted }) {
+  return function update({ x, z, mode, petted, heard, taken }) {
     let near = false
     posters.forEach((poster, i) => {
       const seen = hypot(poster.x - x, poster.z - z) < (poster.indoors ? 26 : 55)
@@ -141,10 +156,10 @@ export function postersView(scene, still) {
     if (!g) open()
     if (!portraits.every(image => image.complete)) return
     for (let i = 0; i < posters.length; i++) {
-      const found = !!petted?.has(posters[i].name), look = `${english} ${found}`
+      const { name } = posters[i], found = !!petted?.has(name), gone = tornOff(posters[i], !!heard?.has(name), taken?.get(name)), look = `${english} ${found} ${gone.length}`
       if (drawn[i] === look) continue
       drawn[i] = look
-      paint(g, posters[i], i, portraits[i], found)
+      paint(g, posters[i], i, portraits[i], found, gone)
       if (map) map.needsUpdate = true
       if (!still) break
     }

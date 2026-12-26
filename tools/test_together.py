@@ -1,4 +1,4 @@
-"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, --ice to do so through holes in the ice, --leaf to lay a plantain leaf on a friend's nettle sting, --snowman to build a big snowman that takes two, --pigeons to feed one flock on the square together, --fireworks to find the rare rockets of the day and light them together, or --music to take the cassette player to the beach and hear it together. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
+"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, --ice to do so through holes in the ice, --leaf to tear a strip off a poster beside a friend and to lay a plantain leaf on their nettle sting, --snowman to build a big snowman that takes two, --pigeons to feed one flock on the square together, --fireworks to find the rare rockets of the day and light them together, or --music to take the cassette player to the beach and hear it together. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
 from pathlib import Path
 from urllib.parse import urlsplit
 import json
@@ -350,6 +350,17 @@ def leaf_walk():
         guest.locator('#joinWalk').tap()
         for p in pages:
             until(p, "t.players?.length===1")
+        # The strip that is gone from the notice board is gone for the friend too, whose phone learns nothing.
+        go(host, -142.523, -251.022, .796, 33)
+        until(guest, "Math.hypot(t.players[0].x+142.5,t.players[0].z+251)<.6")
+        door(host, 'Оторвать листочек')
+        host.keyboard.press('e')
+        until(guest, "s.posters.taken.Vintik===1")
+        until(host, "!s.posters.tearing")
+        assert not state(host)['posters']['taken']
+        assert guest.evaluate("!Object.values(localStorage).some(v => v.includes('Vintik'))")
+        assert host.evaluate("Object.values(localStorage).some(v => v.includes('Vintik'))")
+        print('A strip off a poster passed', flush=True)
         go(host, *plantain)
         door(host, 'Сорвать подорожник')
         host.keyboard.press('e')

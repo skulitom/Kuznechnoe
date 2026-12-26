@@ -1,18 +1,20 @@
-// What the phone keeps to itself: missing cats until somebody reads a poster or finds them, and
+// What the phone keeps to itself: missing cats until somebody tears a strip off a poster or finds them, and
 // secret achievements until they happen.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { badges, chapters, collected, goals, riddles, sealed } from '../src/badges.js'
 import { albumCats, cats, visitors } from '../src/cats.js'
-import { feats } from '../src/feats.js'
 import { hiders } from '../src/hiders.js'
 import { layOut, notes } from '../src/notePlan.js'
-import { posterOf, posters, reading } from '../src/posterPlan.js'
+import { hangsBy, nextStrip, posterOf, posters, sheetHalf, spotOn, stripAt, tornOff, within } from '../src/posterPlan.js'
+import { posterPlay, tearing } from '../src/posterPlay.js'
+import { signs } from '../src/pals.js'
 import { album, pocket, rumours } from '../src/pocket.js'
 import { rareIds } from '../src/rarePlan.js'
 import { secretTapes } from '../src/tapeList.js'
-import { eyeHeight } from '../src/walk.js'
+import { eyeHeight, walker } from '../src/walk.js'
+import { sampler } from '../src/paving.js'
 import { camps } from '../src/firePlan.js'
 
 const { atan2, cos, hypot, sin } = Math
@@ -48,38 +50,106 @@ test('every missing cat has one poster in two languages, a long way from where i
   }
 })
 
-test('a poster is read from in front, close by and looked at', () => {
+test('a strip is within reach from in front, close by and looked at', () => {
   for (const p of posters) {
     const { s, feet } = reader(p)
-    assert.equal(reading(s, feet), p, p.name)
-    assert.ok(!reading({ ...s, yaw: s.yaw + 1 }, feet), 'looking past it')
-    assert.ok(!reading(s, feet + 3), 'from another floor')
+    assert.equal(within(s, feet), p, p.name)
+    assert.ok(!within({ ...s, yaw: s.yaw + 1 }, feet), 'looking past it')
+    assert.ok(!within(s, feet + 3), 'from another floor')
+    // Right at the wall the strips are far below the picture.
+    const close = reader(p, .45), low = { ...close.s, pitch: atan2(feet + eyeHeight(close.s) - p.y + sheetHalf[1], .45) }
+    assert.equal(within(close.s, feet), p)
+    assert.equal(within(low, feet), p)
     const back = reader(p, -1.2)
-    assert.ok(!reading({ ...back.s, yaw: p.face + Math.PI }, feet), 'from behind the wall')
-    const far = reader(p, 4)
-    assert.ok(!reading(far.s, far.feet), 'too far for the small words')
+    assert.ok(!within({ ...back.s, yaw: p.face + Math.PI }, feet), 'from behind the wall')
+    const far = reader(p, 2)
+    assert.ok(!within(far.s, far.feet), 'too far for an arm')
   }
 })
 
-test('reading takes more than a glance and is told once, and never about a cat that is home', () => {
-  const box = drawer(), bag = box.open(), volt = posterOf('Volt'), { s, feet } = reader(volt)
-  bag.walk = { from: [0, 0], at: [0, 0], via: [] }
-  const friends = { others: [] }, player = { onRoof: false, surface: () => feet }
-  const look = feats({ s, player, bag, friends, cats: () => null, animals: () => null })
-  look.step(0, 0)
-  assert.deepEqual(box.told, [])
-  look.step(0, .25)
-  look.step(0, .5)
-  assert.deepEqual(box.told, [['poster', 'Volt']])
+test('there is a strip left for everybody, and it hangs on its poster', () => {
+  for (const p of posters) {
+    // Three friends and you.
+    assert.ok(p.left.length >= 4 && new Set(p.left).size === p.left.length, `${p.name}: ${p.left}`)
+    for (let friends = 0; friends < 12; friends++) {
+      const mine = nextStrip(p, friends)
+      assert.ok(p.left.includes(mine) && !tornOff(p, false, friends).includes(mine), 'it still hangs there')
+      assert.deepEqual(tornOff(p, true, friends), [...tornOff(p, false, friends), mine], 'and is the one that goes')
+    }
+    const [x, y, z] = spotOn(p, stripAt(p.left[0]), -1)
+    assert.ok(hypot(x - p.x, z - p.z) < sheetHalf[0] && y < p.y - .9 * sheetHalf[1])
+  }
+})
+
+test('no bench, trolley or fence keeps anybody from a poster outside', () => {
+  const read = name => readFileSync(new URL(`../public/geo/${name}`, import.meta.url)), raw = read('height.bin')
+  const town = JSON.parse(read('town.json')), H = sampler(new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)))
+  for (const p of posters.filter(p => !p.indoors)) {
+    const { s } = reader(p, 2.6), player = walker(town, s, true, H, H)
+    for (let t = 0; t < 2; t += .05) player.step(.05, 0, -1, false)
+    const dx = s.x - p.x, dz = s.z - p.z, far = hypot(dx, dz), feet = player.surface(s.x, s.z)
+    const looks = { ...s, yaw: atan2(dx, dz), pitch: atan2(feet + eyeHeight(s) - p.y, far) }
+    assert.equal(within(looks, feet), p, `${p.name}: ${far.toFixed(2)} m away`)
+  }
+})
+
+// Somebody in front of a poster, with time to spend.
+function at(name, more) {
+  const box = drawer(), bag = box.open(), heard = [], sent = [], { s, feet } = reader(posterOf(name)), player = { climbing: false, surface: () => feet, ...more }
+  const play = posterPlay({ s, player, bag, sound: kind => heard.push(kind), sign: what => sent.push(what) })
+  return { box, bag, s, feet, player, play, heard, sent, wait(seconds) { for (let t = 0; t < seconds; t += 1 / 60) play.step(1 / 60) } }
+}
+
+test('the phone learns of a missing cat when a strip comes off, and not from looking', () => {
+  const { box, bag, s, play, heard, sent, wait } = at('Volt')
+  wait(5)
+  assert.deepEqual([box.told, heard, play.target()?.name], [[], [], 'Volt'])
+  assert.ok(play.pull())
+  assert.ok(!play.target() && !play.pull() && play.busy, 'one at a time')
+  wait(tearing.off - .1)
+  assert.ok(s.tear && !bag.heard.size && !heard.length, 'it holds for a moment')
+  wait(.2)
+  assert.deepEqual([box.told, heard, sent], [[['poster', 'Volt']], ['tear'], ['tear']])
+  assert.ok(signs.includes(sent[0]) && s.heard.has('Volt'))
+  wait(tearing.gone)
+  assert.ok(!s.tear && !play.busy && !play.target() && !play.pull(), 'one is enough')
   assert.deepEqual(box.saved.heard, ['Volt'])
   assert.deepEqual([...box.open().heard], ['Volt'], 'still known on the next visit')
+})
+
+test('nobody tears a strip about a cat that is home, or with both hands busy', () => {
+  const { box, bag, s, player, play, heard, wait } = at('Tishka')
+  s.binoculars = true
+  assert.ok(!play.target())
+  s.binoculars = false
+  // Let go before it gave.
+  play.pull()
+  wait(.2)
+  player.climbing = true
+  wait(1)
+  assert.ok(!s.tear && !bag.heard.size && !heard.length)
+  player.climbing = false
+  assert.ok(play.target())
   bag.petCat('Tishka')
+  assert.ok(!play.target())
+  assert.ok(bag.knownCats().some(c => c.name === 'Tishka'), 'found without a poster, and in the phone')
   box.told.length = 0
   bag.hear('Tishka')
   bag.hear('Ryzhik')
   bag.hear('nobody')
   assert.deepEqual(box.told, [])
   assert.deepEqual([...drawer(JSON.stringify({ heard: ['Ryzhik', 'Volt', 7] })).open().heard], ['Volt'])
+})
+
+test('a strip that a friend tears off is gone here too, and tells this phone nothing', () => {
+  const { bag, s, feet, play } = at('Ryska'), p = posterOf('Ryska'), friend = { ...reader(p, 1).s, y: feet }
+  assert.equal(hangsBy(friend), p)
+  assert.ok(play.theirs(friend))
+  assert.deepEqual(play.status().taken, { Ryska: 1 })
+  assert.ok(!bag.heard.size && play.target() === p)
+  play.pull()
+  assert.equal(s.tear.strip, p.left[1])
+  assert.ok(!play.theirs({ ...friend, x: friend.x + 9 }) && !play.theirs({ ...friend, y: feet + 4 }), 'nowhere near one')
 })
 
 test('the phone knows of a missing cat only from its poster or from finding it', () => {

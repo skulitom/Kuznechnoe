@@ -187,7 +187,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   // Old saves also recorded cats when the prompt appeared. Only hearts count now.
   const petted = known(data.petted, catIds)
-  // The missing cats whose posters have been read.
+  // The missing cats from whose posters a strip has been torn off.
   const heard = known(data.heard, hidingIds)
   const complete = group => group.every(c => petted.has(c.name))
   const found = known(data.found, secretIds)
@@ -300,7 +300,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (complete(hiders)) unlock('hiders')
     if (complete(albumCats)) unlock('allCats')
   }
-  // Somebody has read the poster about a missing cat.
+  // Somebody has torn a strip off the poster about a missing cat.
   function hear(name) {
     if (!hidingIds.includes(name) || heard.has(name) || petted.has(name)) return
     heard.add(name)

@@ -9,8 +9,8 @@ export const offerTime = 7, strikeTime = .42, palReach = 3, foundReach = 5
 // it hurts.
 // Whoever has been found while hiding is no longer hidden. A hand down from the top of a rock is
 // taken by the friend below, which is in helpUp.js. `held` is the jerk when a fall ends on the rope
-// that a friend holds, see belay.js.
-export const signs = ['whistle', 'five', 'clink', 'bur', 'found', 'leaf', 'hand', 'held']
+// that a friend holds, see belay.js. `tear` is a strip off the poster in front of them.
+export const signs = ['whistle', 'five', 'clink', 'bur', 'found', 'leaf', 'hand', 'held', 'tear']
 const asks = ['five', 'clink']
 
 const drinks = id => !!id && !isRest(id) && food(id).way === 'drink'

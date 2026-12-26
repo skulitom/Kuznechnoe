@@ -1114,10 +1114,39 @@ def pet_cat(mobile=False):
     guests = album()
     assert len(guests) == 9 and not set(guests) & set(locals), guests
     assert p.locator('[data-out]').is_hidden()  # a clear summer day
-    # A rumour about each, and no way to it. Nobody has read a poster, so there is no word of the missing ones.
+    # A rumour about each, and no way to it. Nobody has torn a strip off a poster, so there is no word of the missing ones.
     assert all(p.locator('[data-cat]').evaluate_all('lines => lines.map(l => !l.hidden && l.textContent.length > 15)'))
     assert not p.locator('[data-find]:visible').count()
     assert not p.locator('[data-cats=hiders]').count()
+    key('q')
+    tear_strip(mobile)
+
+
+def tear_strip(mobile=False):
+    """A strip off the poster on the notice board puts the missing cat into the phone. Looking at it does not."""
+    p.evaluate("location.hash='walk=61.12525274,29.85735544,.796,33,55'")
+    prompt = p.locator('#shopDoor', has_text='Оторвать листочек' if mobile else 'Tear off a strip')
+    prompt.wait_for(timeout=10000 * busy)
+    step(3000)
+    assert state()['posters']['tearing'] is None and prompt.is_visible()
+    if mobile:
+        prompt.tap()
+    else:
+        key('KeyE')
+    step(900)
+    assert state()['posters']['tearing'] == 'Vintik' and not prompt.is_visible()
+    shot('mobile-strip' if mobile else 'strip')
+    step(1600)
+    assert state()['posters']['tearing'] is None and not prompt.is_visible()
+    if mobile:
+        p.locator('#phoneButton').tap()
+        p.locator('[data-app=cats]').tap()
+        p.locator('[data-cats=hiders]').tap()
+    else:
+        key('q')
+        click('[data-app=cats]')
+        click('[data-cats=hiders]')
+    assert p.locator('[data-cat]').evaluate_all('cards => cards.map(c => c.dataset.cat)') == ['Vintik']
     key('q')
 
 

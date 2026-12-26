@@ -1,9 +1,14 @@
 // Handwritten posters about the cats that hide. The phone says nothing about such a cat until
-// somebody has read its poster or found it, and the poster only says what the owner knows.
+// somebody has torn a strip off its poster or found it, and the poster only says what the owner knows.
 import { onWall } from './notePlan.js'
 import { eyeHeight } from './walk.js'
 
-const { abs, cos, hypot, sin } = Math
+const { abs, cos, floor, hypot, min, sin } = Math
+// A sheet and one of its strips on paper of 340 by 480, and half the sheet in metres.
+export const paper = [340, 480], strips = 7, tear = 76
+export const sheetHalf = [.15, .15 * paper[1] / paper[0]], stripSize = [1 / strips, tear / paper[1]]
+// The same crooked hand every time.
+export const chance = n => { const v = sin(n * 91.7 + 5.1) * 43758.5453; return v - floor(v) }
 
 // The cat, its name in Russian, whether it is a she, the wall, how far to the right along it, the height of the middle,
 // and what the owner has written. Every one hangs far from where that cat sits.
@@ -15,22 +20,43 @@ Volt | Вольт | he | forest -1.12 20.98 | Чёрный, как сажа. С�
 Vintik | Винтик | he | board .3 30.42 | Пятнистый. Не отходит от телевизора. Включать не обязательно. | Patchy. Never leaves the television. You need not switch it on.
 Kirpich | Кирпич | he | centre -1.1 21.3 | Рыжий, как кирпич. Высоты не боится, а воды не любит. Там, где он сидит, её давно нет. | Red as a brick. Not afraid of heights, but hates water. There has been none for years where he sits.
 Ozornik | Озорник | he | grocery .02 12.5 | Шоколадный. Дразнит собак. Всегда сверху. | Chocolate brown. Teases dogs. Always from above.
-Ryska | Рыська | she | market -1.02 21.62 | С кисточками на ушах. Ушла в горы. Обещала расписаться в тетради. | Tufted ears. Has gone up into the hills. Promised to sign the notebook.
+Ryska | Рыська | she | market -.36 21.62 | С кисточками на ушах. Ушла в горы. Обещала расписаться в тетради. | Tufted ears. Has gone up into the hills. Promised to sign the notebook.
 Ugolyok | Уголёк | he | landing .42 28.5 | Чёрный с рыжим. Ушёл на запах колбасок. Ждёт у костра, который давно погас. | Black and ginger. Followed the smell of sausages. Waits by a campfire that went out long ago.`
 
-export const posters = list.trim().split('\n').map(line => {
+export const posters = list.trim().split('\n').map((line, i) => {
   const [name, called, sex, place, ru, en] = line.split(' | '), [wall, along, y] = place.split(' '), she = sex === 'she'
   return { name, called: [called, name], words: [ru, en], title: she ? ['Пропала кошка', 'Missing cat'] : ['Пропал кот', 'Missing cat'],
-    found: she ? ['Нашлась!', 'Found!'] : ['Нашёлся!', 'Found!'], y: Number(y), ...onWall(wall, Number(along)) }
+    found: she ? ['Нашлась!', 'Found!'] : ['Нашёлся!', 'Found!'], y: Number(y), tilt: (chance(i + 40) - .5) * .09,
+    // Some strips are gone already. These still hang there, in the order in which they go.
+    left: [3, 2, 4, 1, 5, 0, 6].filter(k => chance(i * 11 + k) >= .3), ...onWall(wall, Number(along)) }
 })
 export const posterOf = name => posters.find(p => p.name === name)
 
-// The one somebody stands in front of and reads. `feet` is how high they stand above the sea.
-export function reading(s, feet) {
+// A point on a sheet: -1 to 1 from left to right and from the bottom up, and how far off the wall.
+export function spotOn({ x, y, z, face, tilt }, u, v, out = 0) {
+  const [w, h] = sheetHalf, a = u * w * cos(tilt) - v * h * sin(tilt), b = u * w * sin(tilt) + v * h * cos(tilt)
+  return [x + a * cos(face) + out * sin(face), y + b, z - a * sin(face) + out * cos(face)]
+}
+// The middle of a strip, across the sheet.
+export const stripAt = k => (2 * k + 1) / strips - 1
+
+// Friends always leave one for you, and yours is the next.
+const theirs = (p, taken) => min(taken, p.left.length - 1)
+export const nextStrip = (p, taken = 0) => p.left[theirs(p, taken)]
+export const tornOff = (p, mine, taken = 0) => p.left.slice(0, theirs(p, taken) + Number(mine))
+
+// The one somebody stands in front of and looks at, near enough to reach the strips. `feet` is how
+// high they stand above the sea.
+const reach = 1.6
+export function within(s, feet) {
+  const eye = feet + eyeHeight(s)
   return posters.find(p => {
-    const dx = p.x - s.x, dz = p.z - s.z, dy = p.y - feet - eyeHeight(s), far = hypot(dx, dz)
-    if (far > 2.6 || abs(dy) > 1.3 || dx * sin(p.face) + dz * cos(p.face) > -.4 * far) return false
+    const dx = p.x - s.x, dz = p.z - s.z, far = hypot(dx, dz)
+    if (far > reach || abs(p.y - eye) > 1.3 || dx * sin(p.face) + dz * cos(p.face) > -.4 * far) return false
     const level = -dx * sin(s.yaw) - dz * cos(s.yaw)
-    return level * cos(s.pitch) - dy * sin(s.pitch) > .93 * hypot(far, dy)
+    // The picture or the strips below it.
+    return [p.y, p.y - sheetHalf[1]].some(y => level * cos(s.pitch) - (y - eye) * sin(s.pitch) > .93 * hypot(far, y - eye))
   })
 }
+// The one that a friend has their hand on.
+export const hangsBy = ({ x, y, z }) => posters.find(p => hypot(p.x - x, p.z - z) < reach + .6 && abs(p.y - y - 1.5) < 1.4)
