@@ -6,6 +6,7 @@ import {
   annexRing, bankBlocks, cobbles, creeper, flagpole, flowerBeds, footing, hillTrees, isRoadHouse, lampRow, lampRowNorth, layby, longHouses, onRoadPlots, onSouthRoad, plainPoles, porchRing,
   roadFences, roadHouses, roadPoles, roadSheds, roadUnmapped, sheetFences, southGrowth, southObstacles, southRoad, stoneView, townStone, vegetableBeds, yardBushes, yardTrees,
 } from '../src/southRoadPlan.js'
+import { mappedRoads } from '../src/mappedRoads.js'
 import { southRoadside } from '../src/southRoad.js'
 import { growth } from '../src/pineRoadPlan.js'
 import { roadPlan } from '../src/upperPlots.js'
@@ -93,8 +94,11 @@ test('trees leave the road, the walls and the poles free', () => {
 test('the road is unpainted and lit by lamps on timber poles', () => {
   const near = [...roadLampSites(town.roads)].filter(([x, z]) => x > 20 && x < 400 && z > -34 && z < 676 && distance(x, z, road.line) < 6.5)
   assert.deepEqual(near, [])
-  const model = readFileSync(new URL('../src/model.js', import.meta.url), 'utf8')
-  assert.ok(!/strip\(paint, south/.test(model))
+  const highway = town.roads.find(([line]) => line[0][0] === 577 && line[0][1] === 832.4)
+  const paint = {}, northRoad = {}, strips = []
+  mappedRoads([highway], { paint, northRoad, strip: (batch, line) => strips.push({ batch, line }) }, { data: town, H })
+  assert.ok(strips.some(({ batch, line }) => batch === northRoad && line.some(([x, z]) => x === 184.7 && z === 146.8)))
+  assert.ok(!strips.some(({ batch }) => batch === paint))
 })
 
 test('boulders sit in the bank, not on top of it', () => {
