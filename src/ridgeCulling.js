@@ -56,8 +56,7 @@ export function ridgeHorizon(heights, houses = []) {
     return { ring, top, x, z, radius: Math.max(...ring.map(p => Math.hypot(p[0] - x, p[1] - z))) }
   })
   // Notes which houses stand in each sector.
-  function gather({ x, z, standing }) {
-    for (const list of standing) list.length = 0
+  function gather({ x, z, rays }) {
     for (const house of around) {
       const { ring, radius } = house, d = Math.hypot(house.x - x, house.z - z)
       // The walker may be inside, or go in at the door before the next answer.
@@ -71,32 +70,40 @@ export function ridgeHorizon(heights, houses = []) {
         if (a < low) low = a
         if (a > high) high = a
       }
-      for (let i = Math.floor((middle + low) * turn), last = Math.floor((middle + high) * turn); i <= last; i++) standing[i & sectors - 1].push(house)
+      for (let i = Math.floor((middle + low) * turn), last = Math.floor((middle + high) * turn); i <= last; i++) rays[i & sectors - 1].houses.push(house)
     }
   }
   // For each sector and ring the steepest ground or wall up to there. Nobody looks in all directions
   // at a time, so a sector is worked out when something in it is asked about. While the walker moves
   // on, a few of the next table are done in each frame, for the directions of the present one.
-  const missing = 0, ready = 1, wanted = 2
-  const table = () => ({ x: Infinity, y: 0, z: 0, buried: false, steep: new Float32Array(sectors * rings.length), state: new Uint8Array(sectors), standing: Array.from({ length: sectors }, () => []) })
+  // A quick turn may reveal many sectors but only a nearby street in each.
+  // Keep how many rings were asked for and how far we have looked so far.
+  const table = () => ({
+    x: Infinity, y: 0, z: 0, buried: false, steep: new Float32Array(sectors * rings.length),
+    rays: Array.from({ length: sectors }, () => ({ houses: [], walls: [], best: -Infinity, steepestWall: -Infinity, made: 0, wanted: 0 })),
+  })
   let now = table(), next = table(), done = Infinity
-  // From how far on the houses in a sector hide things, and how steeply up. Two numbers each.
-  const walls = []
 
   function begin({ x, y, z }) {
     const { low, n } = grids[0], i = Math.floor((x + edge) / 4), j = Math.floor((z + edge) / 4)
     // From below, as in a cellar, the ground hides nothing.
     Object.assign(next, { x, y: y + lift, z, buried: i >= 0 && j >= 0 && i < n && j < n && low[j * n + i] > -32768 && y < low[j * n + i] * .01 })
-    next.state.fill(missing)
+    for (const ray of next.rays) {
+      ray.houses.length = ray.walls.length = 0
+      ray.made = ray.wanted = 0
+      ray.best = ray.steepestWall = -Infinity
+    }
     if (houses.length) gather(next)
     done = 0
   }
-  function work({ x, y, z, steep, state, standing }, sector) {
+  function work({ x, y, z, steep, rays }, sector, count) {
     const west = x + edge, north = z + edge, wide = slack + .1
     const c0 = cos[sector], s0 = sin[sector], c1 = cos[sector + 1], s1 = sin[sector + 1]
-    let best = -Infinity, steepestWall = -Infinity
-    walls.length = 0
-    for (const { ring, top } of standing[sector]) {
+    // Keep the full precision slope and the walls beyond the last ring so
+    // looking farther later gives the same result as looking there first.
+    const ray = rays[sector], { walls } = ray
+    let { best, steepestWall } = ray
+    if (!ray.made) for (const { ring, top } of ray.houses) {
       const wall = wallAcross(ring, x, z, c0, s0, c1, s1, wide), rise = top - y
       if (wall?.near > clear) {
         const slope = rise / (rise > 0 ? wall.far + slack : wall.near - slack)
@@ -104,13 +111,14 @@ export function ridgeHorizon(heights, houses = []) {
         if (slope > steepestWall) steepestWall = slope
       }
     }
-    for (let k = 0, at = sector * rings.length; k < rings.length; k++, at++) {
+    for (let k = ray.made, at = sector * rings.length + k; k < count; k++, at++) {
       const d = rings[k], { low, n, size } = grids[d < 150 ? 0 : d < 400 ? 1 : 2]
       // Once this rising line clears the highest ground, no later ring can
       // raise it. A taller wall further along must still get its turn.
       if (best >= 0 && best >= steepestWall && best * (d + slack) > peak - y) {
         steep.fill(best, at, (sector + 1) * rings.length)
-        break
+        ray.made = rings.length
+        return
       }
       const xa = west + d * c0, xb = west + d * c1, za = north + d * s0, zb = north + d * s1
       const i0 = Math.floor((Math.min(xa, xb) - wide) / size), i1 = Math.floor((Math.max(xa, xb) + wide) / size)
@@ -124,7 +132,9 @@ export function ridgeHorizon(heights, houses = []) {
       for (let i = 0; i < walls.length; i += 2) if (walls[i] <= d && walls[i + 1] > best) best = walls[i + 1]
       steep[at] = best
     }
-    state[sector] = ready
+    ray.made = count
+    ray.best = best
+    ray.steepestWall = steepestWall
   }
   // What is hidden from one height is hidden from anywhere below it too.
   const holds = (table, eye) => eye.y <= table.y && Math.hypot(eye.x - table.x, eye.z - table.z) <= slack
@@ -135,8 +145,8 @@ export function ridgeHorizon(heights, houses = []) {
       if (done > sectors || !holds(next, eye)) begin(eye)
       // The rest is worked out when it is asked for.
       done = sectors
-    } else for (let left = 24; done < sectors && left; done++) if (now.state[done] === wanted) {
-      work(next, done)
+    } else for (let left = 24; done < sectors && left; done++) if (now.rays[done].wanted) {
+      work(next, done, now.rays[done].wanted)
       left--
     }
     if (done < sectors) return false
@@ -152,7 +162,7 @@ export function ridgeHorizon(heights, houses = []) {
 
   function hidden({ min, max }) {
     if (now.buried) return false
-    const { x, y, z, steep, state } = now
+    const { x, y, z, steep, rays } = now
     const west = min.x - x, east = max.x - x, north = min.z - z, south = max.z - z
     const near = Math.hypot(Math.max(west, 0, -east), Math.max(north, 0, -south)) - slack
     const ring = ringAt[Math.min(ringAt.length - 1, near / 4 | 0)]
@@ -170,9 +180,9 @@ export function ridgeHorizon(heights, houses = []) {
       if (a > right) right = a
     }
     for (let i = Math.floor((middle + left) * turn), last = Math.floor((middle + right) * turn); i <= last; i++) {
-      const sector = i & sectors - 1
-      if (state[sector] === missing) work(now, sector)
-      state[sector] = wanted
+      const sector = i & sectors - 1, ray = rays[sector]
+      if (ray.made <= ring) work(now, sector, ring + 1)
+      if (ray.wanted <= ring) ray.wanted = ring + 1
       if (steep[sector * rings.length + ring] <= slope) return false
     }
     return true

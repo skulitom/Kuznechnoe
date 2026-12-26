@@ -2384,6 +2384,33 @@ test('a low wall can hide all the ground beyond it without hiding a taller wall'
   assert.ok(!behind([high, low], -70, 24), 'nothing in front of that wall is screened by it')
 })
 
+test('extending a sightline remembers the near roof and still checks the distant tower', () => {
+  let reads = 0
+  const wall = (z, top) => ({
+    top, ring: new Proxy([[-16, z], [16, z], [16, z - 8], [-16, z - 8]], {
+      get(ring, key) { reads++; return ring[key] },
+    }),
+  })
+  const horizon = ridgeHorizon(new Int16Array(201 ** 2), [wall(-20, 6), wall(-90, 60)])
+  const eye = new T.Vector3(0, 2, 0)
+  // Stay within one narrow sector, asking for successively more distant rings.
+  const hidden = (d, top) => horizon.hidden(new T.Box3(
+    new T.Vector3(eye.x + .05, 0, -d - 1), new T.Vector3(eye.x + .1, top, -d)))
+  assert.ok(horizon.update(eye))
+  assert.ok(!hidden(17, 3))
+  reads = 0
+  assert.ok(hidden(48, 5))
+  assert.ok(!hidden(70, 24))
+  assert.ok(hidden(240, 60))
+  assert.ok(!hidden(70, 24), 'extending the view cannot hide what was in front of the tower')
+  assert.equal(reads, 0, 'the walls of this sector were only measured once')
+  for (const x of [60, 120]) {
+    eye.x = x
+    assert.ok(horizon.update(eye))
+    assert.ok(!hidden(240, 60), 'reusing a table at another place clears its old walls')
+  }
+})
+
 test('the horizon is worked out only in the directions that are asked about', () => {
   const read = new Set(), houses = [[0, -60], [60, 0], [0, 60], [-60, 0]].map(([x, z], i) => ({
     ring: new Proxy([[x - 9, z - 9], [x + 9, z - 9], [x + 9, z + 9], [x - 9, z + 9]], { get(ring, key) { read.add(i); return ring[key] } }), top: 9,
