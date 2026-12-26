@@ -38,7 +38,7 @@ const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) ===
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ world, s, player, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onTown = () => {}, onRocket, onCracker, onSound, onSign, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, tea, home = () => ({}), doing = () => null, onWords, onNear = () => {}, letGo, lockMouse }) {
+export function together({ world, s, player, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, tea, home = () => ({}), doing = () => null, onWords, onNear = () => {}, letGo, lockMouse }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
@@ -413,6 +413,10 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       if (s.mode !== 'walk' || document.hidden) return
       const p = others.find(o => o.slot === slot)
       if (p && p.busy !== 'away' && Math.hypot(p.x - s.x, p.z - s.z) < maxEarshot) onSound?.(cue, p)
+    },
+    onAid(what, slot, token) {
+      const friend = !away && others.find(p => p.slot === slot)
+      if (friend && onAid?.(what, friend, token)) invalidate()
     },
     onSign(what, to, slot) {
       const p = others.find(o => o.slot === slot)
@@ -1109,6 +1113,7 @@ export function together({ world, s, player, sketch, sledding = () => {}, ropes,
       s.wave = null
     },
     point: party.point,
+    aid: party.aid,
     // Don't occupy the link when everybody is across town. Allow a
     // little travel since the last pose, even for a running friend.
     get sound() {

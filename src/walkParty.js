@@ -13,6 +13,7 @@ import { partySize } from './partyPlayers.js'
 import { blastCooldown } from './quarry.js'
 import { passes, readThing, writeThing } from './tossPlan.js'
 import { signs } from './pals.js'
+import { readAid } from './aidTogether.js'
 import { holds, readHeavy } from './heavyPlan.js'
 import { readPoint, writePoint } from './pointing.js'
 import { readRocket, readDrop, readPlanted, writePlanted, withinReach } from './fireworks.js'
@@ -344,7 +345,7 @@ const channels = { tv: 'study', lounge: 'lounge' }
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSound, onSign, onPoint, onThrow, onPaint, nextPaint, onSketch, nextSketch, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onWalked, walkedNews, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, onDawn, clock,
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSound, onSign, onAid, onPoint, onThrow, onPaint, nextPaint, onSketch, nextSketch, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onWalked, walkedNews, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, onDawn, clock,
   // Most people just close the tab. After so long without the host, the friend with the lowest
   // number leads on, and after a quarter as long again the next one.
   calm = 25000 }) {
@@ -511,6 +512,15 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       if (link.ready && (!source || link.id !== source) && (reliable ? link.conn.open : canSend(link.conn)))
         link.conn.send(source ? 'from ' + source + ' ' + message : message)
     }
+  }
+  // Only the two walkers concerned need the exchange. A guest goes via
+  // the host, who supplies the actual source just as for ordinary steps.
+  function sendAid(text, to, source = 0) {
+    if (!room || to === number(room.slot)) return false
+    const link = room.links.get(room.host ? room.faces.indexOf(to) : 0)
+    if (!link?.ready || !link.conn.open) return false
+    link.conn.send(source ? 'from ' + source + ' ' + text : text)
+    return true
   }
   // Pass the session a refresh interrupted to carry on with it.
   async function start(code, before) {
@@ -1018,6 +1028,20 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           link.cues.set(key, now + (cue.surface ? 140 : 80))
           if (host) broadcast(data, source)
           onSound?.(cue, number(source))
+          return
+        }
+        if (data.startsWith('aid ')) {
+          const note = link.ready && story() && readAid(data)
+          if (!note || note.to === number(source)) return
+          if (host) {
+            const now = Date.now()
+            link.aidLeft = Math.min(6, (link.aidLeft ?? 6) + (now - (link.aidAt ?? now)) / 500)
+            link.aidAt = now
+            if (link.aidLeft < 1) return
+            link.aidLeft--
+            if (note.to !== number(0)) return sendAid(data, note.to, source)
+          }
+          if (note.to === number(r.slot)) onAid?.(note.what, number(source), note.token)
           return
         }
         // Only the host sees to it that nobody does these too often. What it let
@@ -1662,6 +1686,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       if (!room?.links.size) return
       room.nextBlast = Date.now() + blastCooldown * 1000
       broadcast('blast')
+    },
+    aid(what, to, token) {
+      const text = 'aid ' + what + ' ' + to + ' ' + token
+      return !!(story() && Number.isInteger(to) && readAid(text) && sendAid(text, to))
     },
     wave: () => broadcast('wave'),
     sound: cue => broadcast('cue ' + cue),
