@@ -36,5 +36,6 @@ export function restingPlaces(s) {
   const room = s.stairStep === flatStep && flatRoom(s.x, s.z)
   if (!room) return
   const here = p => p.room === room
-  return { couches: couches.filter(here).flatMap(c => left(c, s.fort?.list)), beds: beds.filter(here) }
+  const taken = room === 'cactus' && s.grandma?.act === 'sleep'
+  return { couches: couches.filter(here).flatMap(c => left(c, s.fort?.list)), beds: taken ? [] : beds.filter(here) }
 }

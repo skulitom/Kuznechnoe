@@ -3,7 +3,7 @@ import { story } from './gameMode.js'
 import { grandmaStops, isGrandmaPosition } from './grandmaPaths.js'
 import { partySize } from './partyPlayers.js'
 
-const gestures = ['idle', 'wave', 'knit', 'stir', 'watch', 'listen', 'offer', 'point', 'mend', 'shush', 'stroke']
+const gestures = ['idle', 'wave', 'knit', 'stir', 'watch', 'listen', 'offer', 'point', 'mend', 'shush', 'stroke', 'sleep']
 const requests = ['greet', 'show', 'tea', 'help', 'sew']
 const beat = .2
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a))
@@ -30,6 +30,8 @@ function readFrame(text, outing) {
   if (!Array.isArray(list) || list.length !== 12 && list.length !== 15) return
   const [stop, x, z, yaw, turn, tilt, walk, stride, act, progress, cup, time, reply, key, by] = list
   if (act === 'stroke' && (stop !== 'cat' || distance({ x, z }, grandmaStops.cat) > .005)) return
+  if (act === 'sleep' && (stop !== 'quilt' || distance({ x, z }, grandmaStops.quilt) > .005 ||
+      Math.abs(angle(yaw - grandmaStops.quilt.yaw)) > .005 || walk || cup)) return
   const leg = outing?.way(stop), y = level({ x, z, stop }, outing)
   const validAct = leg ? act === (leg.gathering ? 'gather' : 'idle') : gestures.includes(act)
   if (!Number.isFinite(y) || !validAct || typeof cup !== 'boolean' ||
@@ -46,7 +48,7 @@ function glide(pose, next, outing) {
   const bend = from.stop !== next.stop && !Number.isFinite(level({ ...from, stop: next.stop }, outing))
   const first = bend ? distance(from, via) : 0
   const length = first + distance(bend ? via : from, next)
-  if (length > .7 || bend && !Number.isFinite(level({ ...via, stop: next.stop }, outing))) {
+  if (next.act === 'sleep' && from.act !== 'sleep' || length > .7 || bend && !Number.isFinite(level({ ...via, stop: next.stop }, outing))) {
     Object.assign(pose, next)
     return
   }
@@ -68,7 +70,8 @@ function glide(pose, next, outing) {
     pose.yaw = from.yaw + angle(next.yaw - from.yaw) * t
     pose.stride = from.stride + angle(next.stride - from.stride) * t
     for (const k of ['turn', 'tilt', 'walk', 'time']) pose[k] = from[k] + (next[k] - from[k]) * t
-    pose.progress = from.act === next.act ? (from.progress + (progress < -.5 ? progress + 1 : progress) * t) % 1 : next.progress
+    if (next.act === 'sleep') pose.progress = from.progress + progress * t
+    else pose.progress = from.act === next.act ? (from.progress + (progress < -.5 ? progress + 1 : progress) * t) % 1 : next.progress
   }
 }
 
@@ -94,11 +97,13 @@ export function grandmaSync({ guest = () => false, friends = () => [], send = ()
   }
   function match(text) {
     if (!story() || typeof text !== 'string') return false
+    const asleep = text === 'asleep'
+    if (asleep) text = 'quilt'
     const leg = outing?.way(text)
     if (leg || Object.hasOwn(grandmaStops, text)) {
       // Rejoining the same walk can repeat the destination half way down
       // an aisle. Wait for the next live frame before taking a step.
-      if (guest() && pose.stop === text && Number.isFinite(level(pose, outing))) {
+      if (guest() && pose.stop === text && asleep === (pose.act === 'sleep') && Number.isFinite(level(pose, outing))) {
         clear()
         return true
       }
@@ -106,6 +111,7 @@ export function grandmaSync({ guest = () => false, friends = () => [], send = ()
       const { x, z, yaw } = leg ?? grandmaStops[text]
       Object.assign(pose, { x, z, yaw, stop: text })
       pose.y = level(pose, outing)
+      if (asleep) Object.assign(pose, { act: 'sleep', progress: 1, cup: false })
       if (leg) Object.assign(pose, { cup: false, act: leg.gathering ? 'gather' : 'idle', progress: text === 'lift' ? .5 : 0 })
       resume()
       return true
@@ -159,7 +165,7 @@ export function grandmaSync({ guest = () => false, friends = () => [], send = ()
       if (interpolation(dt)) interpolation = null
       return true
     }
-    const was = pose.stop
+    const was = pose.stop, asleep = pose.act === 'sleep', tucked = pose.progress === 1
     const active = simulate(dt)
     let near = 0
     if (active) for (const p of friends()) {
@@ -170,7 +176,8 @@ export function grandmaSync({ guest = () => false, friends = () => [], send = ()
     // can become host while Grandma is on the other side of the yard.
     const leg = outing?.way(pose.stop)
     const changed = was !== pose.stop && (leg || outing?.way(was))
-    const landmark = changed && (!near || !leg || leg.gathering)
+    const bedtime = asleep !== (pose.act === 'sleep') || asleep && !tucked && pose.progress === 1
+    const landmark = bedtime || changed && (!near || !leg || leg.gathering)
     if (near && (near !== listeners || wait <= 0) || landmark && friends().length) {
       send(frame(pose))
       wait = beat
@@ -178,5 +185,5 @@ export function grandmaSync({ guest = () => false, friends = () => [], send = ()
     listeners = near
     return active
   }
-  return { row: () => pose.stop, fresh, match, requested, adopt, step, use }
+  return { row: () => pose.act === 'sleep' ? 'asleep' : pose.stop, fresh, match, requested, adopt, step, use }
 }

@@ -81,9 +81,19 @@ function shortHair({ oval, paint }) {
   lock(ginger, .025, .017, [-.044, .145, .09], [-.026, .113, .139], [.029, .071, .153])
 }
 
-function face() {
-  const head = piece()
-  const { oval, tube, rod, ring, finish } = head
+function spectacles({ rod, ring, oval, tube }) {
+  for (const s of sides) {
+    rod(ink, [.109 * s, .008, .168], [.163 * s, .014, .021], .004)
+    ring(ink, .061 * s, -.009, .169, .048, .005, false)
+    oval(honey, .113 * s, .007, .169, .006)
+    tube(white, .0018, [.078 * s, .026, .171], [.088 * s, .019, .172], [.095 * s, .009, .173])
+  }
+  tube(ink, .004, [-.016, -.003, .17], [0, .006, .177], [.016, -.003, .17])
+}
+
+function features() {
+  const head = piece(), shut = piece(), pair = piece()
+  const { oval, tube, finish } = head
   shortHair(head)
   oval(skin, 0, 0, .021, .15, .157, .142, 0, 24)
   oval(skin, 0, -.065, .045, .128, .092, .105, 0, 20)
@@ -93,17 +103,15 @@ function face() {
     oval(pine, .16 * s, -.061, .044, .011, .014, .011)
     oval(shade, .093 * s, -.055, .125, .031, .014, .011, .18 * s)
     tube(0x88584a, .006, [.025 * s, .048, .156], [.057 * s, .061, .14], [.092 * s, .044, .128])
-    rod(ink, [.109 * s, .008, .168], [.163 * s, .014, .021], .004)
-    ring(ink, .061 * s, -.009, .169, .048, .005, false)
-    oval(honey, .113 * s, .007, .169, .006)
-    tube(white, .0018, [.078 * s, .026, .171], [.088 * s, .019, .172], [.095 * s, .009, .173])
+    shut.tube(ink, .004, [.025 * s, -.009, .163], [.058 * s, -.022, .153], [.09 * s, -.01, .137])
     tube(shade, .0018, [.055 * s, -.071, .141], [.066 * s, -.081, .134], [.071 * s, -.092, .123])
   }
-  tube(ink, .004, [-.016, -.003, .17], [0, .006, .177], [.016, -.003, .17])
   oval(0xed9976, 0, -.035, .171, .028, .024, .029, 0, 14)
   tube(0x9f4035, .0045, [-.038, -.075, .145], [0, -.086, .149], [.038, -.075, .145])
   oval(shade, 0, -.091, .145, .017, .005, .003)
-  return finish()
+  spectacles(pair)
+  const base = finish(), glasses = pair.finish()
+  return { face: mergeGeometries([base, glasses]), asleep: mergeGeometries([base, shut.finish()]), glasses }
 }
 
 function gaze() {
@@ -173,8 +181,42 @@ function slipper() {
   return finish()
 }
 
-function stocking() {
-  const { turn, finish } = piece()
+// The open side hangs over the mattress. The far side tucks in, clear
+// of the two animal cushions. Vary the folds all the way down to the feet.
+function quilt() {
+  const { paint, tube, finish } = piece()
+  const length = 32, width = 16
+  const cloth = paint(new T.PlaneGeometry(1, 1, length + 1, width), pine)
+  const { position, color } = cloth.attributes
+  const point = (u, v) => {
+    const arch = sqrt(max(0, 1 - v ** 4))
+    const puff = .008 * cos(8 * PI * v) * cos(16 * PI * u)
+    const hem = max(0, u - .85) / .15
+    const top = (.46 - .129 * u + puff - .23 * hem ** 2) * arch
+    return [1.43 * (u - 1), .485 + top - .093 * max(0, v) ** 12, .34 * v + .009 * sin(u * 35 + v)]
+  }
+  const tint = new T.Color()
+  for (let j = 0; j <= width; j++) {
+    for (let i = -1; i <= length; i++) {
+      const index = j * (length + 2) + i + 1
+      const [x, y, z] = point(max(0, i) / length, 2 * j / width - 1)
+      // The folded edge closes against the shoulders and the mattress.
+      if (i < 0) position.setXYZ(index, x + .028, min(.505, y), z)
+      else position.setXYZ(index, x, y, z)
+      const diamond = Math.abs(i % 8 - 4) + Math.abs(j % 8 - 4)
+      const dye = i < 2 || i === 5 || i === 26 ? linen : i === 3 || i === 28 ? honey :
+        diamond === 2 ? leaf : diamond === 0 ? 0x89a489 : pine
+      tint.setHex(dye).toArray(color.array, index * 3)
+    }
+  }
+  cloth.computeVertexNormals()
+  tube(milk, .013, ...Array.from({ length: width + 1 }, (_, i) => point(0, 2 * i / width - 1)))
+  return finish()
+}
+
+function stocking(socked) {
+  const { turn, oval, finish } = piece()
+  if (socked) oval(0xe7be87, 0, -.038, .037, .054, .047, .111)
   turn(0xe7be87, [[-.033, .044], [.065, .048], [.208, .066], [.395, .053]], 1, PI, 12)
   for (const y of [.17, .194]) turn(rose, [[y, .067], [y + .011, .067]], 1, PI, 12)
   return finish()
@@ -292,9 +334,10 @@ function arm(s, joint, parts, body) {
   }
 }
 
-function leg(s, joint, parts) {
-  const calf = joint(parts.calf), foot = joint(parts.foot)
-  return (phase, walk) => {
+function leg(s, joint, parts, shins, floor) {
+  const calf = joint(parts.calf, shins), foot = joint(parts.foot, floor)
+  return (phase, walk, socked) => {
+    calf.geometry = socked ? parts.socked : parts.calf
     const step = walk * s * sin(phase), lift = .048 * walk * max(0, s * cos(phase))
     foot.position.set(s * .092, lift, step * .161)
     foot.rotation.y = .09 * s
@@ -307,20 +350,25 @@ function leg(s, joint, parts) {
 let parts
 export function grandmaModel() {
   parts ??= {
-    ...dress(), face: face(), eyes: gaze(), upper: sleeve(false), fore: sleeve(true),
-    calf: stocking(), foot: slipper(), open: hand(true), closed: hand(false), index: hand(false, true), flat: hand(true, false, true), ...tools(),
+    ...dress(), ...features(), eyes: gaze(), upper: sleeve(false), fore: sleeve(true), quilt: quilt(),
+    calf: stocking(false), socked: stocking(true), foot: slipper(), open: hand(true), closed: hand(false), index: hand(false, true), flat: hand(true, false, true), ...tools(),
   }
-  const root = new T.Group()
+  const root = new T.Group(), torso = new T.Group(), shins = new T.Group()
+  root.add(torso, shins)
   const paint = new T.MeshLambertMaterial({ vertexColors: true, userData: { late: true } })
-  function joint(geometry, parent = root) {
+  function joint(geometry, parent = torso) {
     const mesh = new T.Mesh(geometry, paint)
     mesh.castShadow = mesh.receiveShadow = true
     parent.add(mesh)
     return mesh
   }
-  const body = joint(parts.bodice), skirt = joint(parts.skirt), head = joint(parts.face), eyes = joint(parts.eyes, head)
+  const body = joint(parts.bodice), skirt = joint(parts.skirt, root), head = joint(parts.face), eyes = joint(parts.eyes, head)
   const right = arm(-1, joint, parts, body), left = arm(1, joint, parts, body)
-  const feet = sides.map(s => leg(s, joint, parts))
+  const feet = sides.map(s => leg(s, joint, parts, shins, root))
+  const cover = joint(parts.quilt, root), glasses = joint(parts.glasses, root)
+  cover.position.set(1.13, 0, -.701)
+  glasses.position.set(-1.233, .906, -1.003)
+  glasses.rotation.x = PI
   const tea = joint(parts.glass), roll = joint(parts.roll), spoon = joint(parts.spoon), sock = joint(parts.sock)
   const knit = joint(parts.knitting), needle = joint(parts.pin), second = joint(parts.pin)
   const willow = joint(parts.basket), cap = joint(parts.cap)
@@ -362,28 +410,58 @@ export function grandmaModel() {
     }
     cap.rotation.set(willow.rotation.x, 0, -.17)
   }
+  // Sit at the edge, leave the slippers on the floor, swing both legs
+  // onto the bed and recline. Reverse the same motion to get up.
+  const smooth = T.MathUtils.smoothstep
+  const hip = new T.Vector3()
+  function lieDown(t, fraction) {
+    const sit = smooth(fraction, 0, .37), turn = smooth(fraction, .28, .68)
+    const back = smooth(fraction, .43, .85), tucked = smooth(fraction, .65, 1)
+    const breathe = .006 * sin(t * 1.39) * tucked
+    hip.set(.05 * turn, .84 - .144 * sit ** 2 + breathe, -.58 * sit - .121 * turn)
+    torso.rotation.set(.16 * (sit - back) - back * PI / 2, turn * PI / 2, 0, 'YXZ')
+    torso.position.set(0, -.84, 0).applyQuaternion(torso.quaternion).add(hip)
+    skirt.position.copy(hip)
+    skirt.rotation.set(-1.17 * sit - (PI / 2 - 1.17) * turn, turn * PI / 2, 0, 'YXZ')
+    skirt.visible = shins.visible = tucked < 1
+    shins.rotation.set(-PI / 2 * smooth(fraction, .3, .575), turn * PI / 2, 0, 'YXZ')
+    shins.position.set(0, -.39, 0).applyQuaternion(skirt.quaternion).add(hip)
+      .sub(wrist.set(0, .45, 0).applyQuaternion(shins.quaternion))
+    const asleep = fraction >= .78
+    eyes.visible = !asleep
+    head.geometry = asleep ? parts.asleep : parts.face
+    head.position.set(0, 1.368, .084 - .035 * back)
+    head.rotation.set(.19 * back, -.58 * back, -.064 * back, 'YXZ')
+    glasses.visible = asleep
+    cover.visible = tucked > 0
+    cover.scale.set(tucked, 1 + breathe, 1)
+    const lap = smooth(fraction, 0, .27), hands = lap > .5 ? parts.flat : parts.closed
+    const relax = .54 - .51 * lap
+    right(-.114 + .035 * lap, .94 + .224 * lap - .112 * back, .213 + .108 * lap - .144 * back,
+      relax, -1.81 + .34 * lap, hands)
+    left(.114 - .03 * lap, .94 + .18 * lap - .135 * back, .213 + .098 * lap - .132 * back,
+      relax, 1.81 - .183 * lap, hands)
+  }
   function pose({ time = 0, reduced = false, stride = 0, walk = 0, turn = 0, tilt = 0, act = 'idle', progress = .5, cup = true, basket = false, picked = false } = {}) {
     const t = reduced ? 0 : time, pace = reduced ? 0 : walk, a = reduced ? 1 : sin(PI * progress)
     const sway = .012 * sin(stride) * pace, breath = .004 * sin(2.19 * t), work = sin(6 * t)
-    for (const step of feet) step(stride, pace)
+    for (const step of feet) step(stride, pace, act === 'sleep')
     body.position.set(0, .84 + breath + .008 * pace * sin(stride) ** 2, 0)
     const reach = act === 'stroke' ? reduced ? 1 : T.MathUtils.smoothstep(min(progress, 1 - progress), 0, .16) : 0
     const picking = act === 'gather'
     // The two sides of the handoff share a still pose in reduced motion.
     const pick = !picking ? 0 : !reduced ? progress : picked ? .5 : .49
-    const smooth = T.MathUtils.smoothstep
     const bend = smooth(pick, 0, .44) * (1 - smooth(pick, .5, .76))
     const pass = smooth(pick, .5, .76) * (1 - smooth(pick, .84, 1))
     // Keep the dress in one draw until she leans forward.
-    skirt.visible = !!(reach || bend)
+    skirt.visible = !!(reach || bend || act === 'sleep')
     body.geometry = skirt.visible ? parts.bodice : parts.dress
     body.position.y -= .423 * bend
     body.rotation.set(.61 * reach + 1.284 * bend, -.07 * pace * sin(stride), 0)
     skirt.position.copy(body.position)
     body.position.z = .042 * reach + .058 * bend
     skirt.scale.y = 1 - .395 * bend
-    skirt.rotation.x = -.198 * bend
-    skirt.rotation.y = body.rotation.y
+    skirt.rotation.set(-.198 * bend, body.rotation.y, 0)
     const busy = act === 'knit' || act === 'mend' || act === 'stir'
     head.position.set(sway, .528, .084).applyQuaternion(body.quaternion).add(body.position)
     head.rotation.set(.74 * reach + 1.36 * bend + .49 * pass + (1 - reach - bend - pass) * tilt + (busy ? .264 : act === 'offer' ? -.07 * a : 0),
@@ -397,6 +475,14 @@ export function grandmaModel() {
     needle.visible = knit.visible || sock.visible
     willow.visible = (basket || picking) && !needle.visible && act !== 'stroke'
     cap.visible = false
+    if (act === 'sleep') return lieDown(t, reduced ? 1 : progress)
+    torso.position.set(0, 0, 0)
+    torso.rotation.set(0, 0, 0)
+    shins.position.set(0, 0, 0)
+    shins.rotation.set(0, 0, 0)
+    shins.visible = eyes.visible = true
+    head.geometry = parts.face
+    cover.visible = glasses.visible = false
     if (willow.visible) forage(bend, pass, pick, pace, stride, breath, !picking && picked)
     else if (!needle.visible && act !== 'stroke') rest(1, left, walk, breath, sway)
     switch (act) {

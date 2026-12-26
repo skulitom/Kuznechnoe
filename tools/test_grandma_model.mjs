@@ -170,3 +170,25 @@ test('reduced motion keeps the gestures readable without idle or repetitive move
   }
   assert.equal(gestures.size, acts.length + 1)
 })
+
+test('sit, turn and lie down, then stand up with the glasses and slippers back on', () => {
+  const model = grandmaModel(), rest = snapshot(meshes(model))
+  for (let i = 0; i <= 40; i++) {
+    const list = meshes(model, { act: 'sleep', progress: i / 40 })
+    const box = bounds(list)
+    assert.ok(Math.abs(box.min.y) < .001 && box.max.y < 1.65)
+    assert.ok(list.length <= 16)
+    assert.ok(list.reduce((count, m) => count + m.geometry.index.count / 3, 0) < 20000)
+    // The quilt reaches the foot of the bed and stays inside its frame.
+    if (i === 40) {
+      assert.ok(box.max.y < 1 && box.max.x > 1 && box.max.x < 1.18)
+      const head = list.find(m => m.children.length)
+      const p = head.getWorldPosition(new Vector3())
+      assert.ok(p.x < -.4 && p.x > -.68 && p.y > .67 && p.y < .8 && p.z < -.6)
+    }
+  }
+  const nap = time => snapshot(meshes(model, { act: 'sleep', progress: 1, time }))
+  assert.notDeepEqual(nap(1), nap(4))
+  assert.deepEqual(nap(0), snapshot(meshes(model, { act: 'sleep', progress: .4, reduced: true, time: 5 })))
+  assert.deepEqual(snapshot(meshes(model)), rest)
+})

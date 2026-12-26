@@ -1,5 +1,5 @@
 import { isDevice } from './foodPlan.js'
-import { flatStep } from './flatPlan.js'
+import { beds, flatStep } from './flatPlan.js'
 import { story } from './gameMode.js'
 import { grandmaForage } from './grandmaForage.js'
 import { grandmaPick } from './grandmaOutdoors.js'
@@ -7,7 +7,7 @@ import { grandmaBlocked, grandmaPath, grandmaPrevious, grandmaSees, grandmaStops
 import { grandmaSync } from './grandmaSync.js'
 import { powered } from './powerCut.js'
 import { flatRoom } from './stairPlan.js'
-import { glass, hot } from './teaPlan.js'
+import { glass, hot, spot } from './teaPlan.js'
 
 const { abs, atan2, cos, hypot, min, max, sin, PI } = Math
 const arc = a => atan2(sin(a), cos(a))
@@ -23,7 +23,7 @@ const routines = {
   morning: ['kitchen', 'table', 'cat', 'window', 'bedroom', 'lounge'],
   daytime: ['window', 'desk', 'cat', 'kitchen', 'cactus', 'lounge'],
   evening: ['table', 'lounge', 'sofa', 'cat', 'window', 'bedroom'],
-  night: ['bedroom', 'window', 'sofa', 'lounge', 'cat'],
+  night: ['quilt'],
 }
 const tasks = {
   bedroom: 'watch', cactus: 'watch', window: 'watch', cat: 'watch',
@@ -31,6 +31,8 @@ const tasks = {
   cupboard: 'listen', kettle: 'listen', kitchen: 'stir', table: 'offer',
 }
 const strokeSeconds = 6, catVisit = 24
+const pillow = spot(beds.find(b => b.room === 'cactus').head)
+const byPillow = p => distance(p, pillow) < .45
 const responses = { greet: 'wave', show: 'point', tea: 'offer', help: 'offer', sew: 'mend' }
 
 // The walker in the bed still has to be able to get up with a single press.
@@ -44,10 +46,14 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
   const inFlat = () => s.mode === 'walk' && s.stairStep === flatStep && flatRoom(s.x, s.z)
   const here = p => p ? !p.hid && !p.lying && p.busy !== 'away' && floor(p) : inFlat() && !s.hid && !s.seat?.lying
   const atHome = () => inFlat() || friends().some(p => p.busy !== 'away' && floor(p))
+  // The sofa bed belongs to the player and the other bedroom to Nyusha.
+  // A walker who got to the spare bed first can keep it all night.
+  const taken = () => s.seat?.lying && s.stairStep === flatStep && byPillow(s) ||
+    friends().some(p => p.lying && floor(p) && byPillow(p))
   function resume() {
     route = []
     previous = grandmaPrevious(pose)
-    dwell = pose.stop === 'cat' ? catVisit : 8
+    dwell = s.timeOfDay === 'night' ? 0 : pose.stop === 'cat' ? catVisit : 8
     visiting = bedside = 0
     stroking = pose.act === 'stroke' ? pose.progress * strokeSeconds : 0
     next = greeting = nearby = 0
@@ -68,9 +74,32 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
     resume()
   }
   reset()
+  function tuckIn(progress) {
+    const { x, y, z, yaw } = stops.quilt
+    Object.assign(pose, { x, y, z, yaw, stop: 'quilt', act: 'sleep', progress, turn: 0, tilt: 0, walk: 0, cup: false })
+  }
+  if (story() && hour === 'night' && !taken()) tuckIn(1)
+
+  function sleep(dt, home) {
+    const night = s.timeOfDay === 'night', occupied = taken()
+    const before = pose.progress
+    // A friend may already have been getting into bed when the host sent
+    // the first frame. Yield immediately, even if that frame arrived late.
+    if (occupied) pose.progress = 0
+    else if (night) pose.progress = reduced ? 1 : min(1, before + dt / 4.5)
+    else pose.progress = reduced ? 0 : max(0, before - dt / 4.5)
+    if (!pose.progress && (occupied || !night)) {
+      pose.act = 'idle'
+      resume()
+      dwell = 0
+      return true
+    }
+    if (home) pose.time += dt
+    return before !== pose.progress || home && !reduced
+  }
 
   function near(p) {
-    return !outing?.way(pose.stop) && here(p) && distance(pose, p || s) < 2.4 && grandmaSees(pose, p || s)
+    return pose.act !== 'sleep' && !outing?.way(pose.stop) && here(p) && distance(pose, p || s) < 2.4 && grandmaSees(pose, p || s)
   }
   function respond(act, who, duration, station, cup = true) {
     Object.assign(pose, { act, cup, progress: 0 })
@@ -79,7 +108,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
   const greetingAct = () => hour === 'night' || pose.stop === 'cat' && nyusha() === 'asleep' ? 'shush' : 'wave'
   function wave(visitor) {
     const p = visitor ?? s
-    if (!story() || guest() || outing?.way(pose.stop) || !here(visitor) || distance(pose, p) >= 3.8 || !grandmaSees(pose, p) || attention || listening) return
+    if (!story() || guest() || pose.act === 'sleep' || outing?.way(pose.stop) || !here(visitor) || distance(pose, p) >= 3.8 || !grandmaSees(pose, p) || attention || listening) return
     respond(greetingAct(), null, 1.9, p)
     greeting = 22
   }
@@ -123,7 +152,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
   // Leave the aisle to someone carrying a hot pot. Always reach the next
   // corner before changing rooms, even if the destination changes on the way.
   function choose(visitors) {
-    const list = routines[hour] ?? routines.daytime
+    const list = hour === 'night' && taken() ? ['bedroom'] : routines[hour] ?? routines.daytime
     const busy = visitors.some(p => !seated(p) && flatRoom(p.x, p.z) === 'kitchen')
     if (busy && stops[interruption]?.room === 'kitchen') interruption = 'cupboard'
     for (let i = 0; i <= list.length; i++) {
@@ -139,6 +168,16 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
     dwell = 4
   }
   function observe(dt, visitors) {
+    if (s.timeOfDay === 'night') {
+      if (hour !== 'night') {
+        // Look in on the sleeper in the study before going to bed.
+        hour = 'night'
+        route = []
+        greeting = nearby = next = listening = dwell = 0
+        interruption = 'bedroom'
+      }
+      return
+    }
     const ready = !!s.tea && hot(s.tea)
     // Join a visitor who lingers in Nyusha's room. Give them time to walk
     // through the doorway, and leave the bedside free if they are using it.
@@ -223,8 +262,10 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
       if (outing.step(dt)) resume()
       return true
     }
-    const home = atHome(), leaving = outing?.due(dt, home, bag?.kerchief)
-    if (!home && !leaving) {
+    const home = atHome()
+    if (pose.act === 'sleep') return sleep(dt, home)
+    const leaving = outing?.due(dt, home, bag?.kerchief)
+    if (!home && !leaving && !(s.timeOfDay === 'night' && s.mode === 'walk')) {
       visiting = 0
       return false
     }
@@ -281,6 +322,10 @@ export function grandmaPlay({ s, bag, aid, eye, sound, read, changed, nyusha = (
     const speed = 3.2 * dt
     pose.yaw = arc(pose.yaw + max(-speed, min(speed, arc(yaw - pose.yaw))))
     const settled = still && !route.length && abs(arc(stop.yaw - pose.yaw)) < .08
+    if (settled && hour === 'night' && pose.stop === 'quilt' && !attention && !engaged && !taken()) {
+      tuckIn(reduced ? 1 : 0)
+      return true
+    }
     const withCat = settled && pose.stop === 'cat' && !attention && !engaged && !listening
     const look = focus && !withCat && !listening && (attention || nearby < 6)
     const turn = look ? arc(bearing(pose, focus) - pose.yaw) : 0

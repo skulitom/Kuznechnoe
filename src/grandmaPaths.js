@@ -12,6 +12,7 @@ const plan = {
   study: [4.6, -1.17],
   landing: [4.55, .22],
   cactus: [4.36, 2.51, 6.35, 2.4],
+  quilt: [5.05, 2.64, 5.05, 1.64],
   passage: [2.62, .22],
   hall: [1.61, .4, 1.47, -.4],
 
@@ -47,7 +48,7 @@ function aisle(first, ...next) {
   }
 }
 aisle('bedroom', 'study', 'landing', 'passage', 'hall', 'rug', 'lounge', 'desk', 'sofa', 'window')
-aisle('landing', 'cactus')
+aisle('landing', 'cactus', 'quilt')
 aisle('passage', 'cupboard', 'threshold', 'corner', 'bend', 'kitchen', 'kettle')
 aisle('kitchen', 'table')
 aisle('lounge', 'shelves', 'sofa')
