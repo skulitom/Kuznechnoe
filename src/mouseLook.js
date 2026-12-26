@@ -5,6 +5,19 @@ export function walkLens(width, height, across = 96) {
   return Math.min(across > 96 ? 90 : 73, Math.max(44, vertical))
 }
 
+// A link can open on a lens of its own. The first steps widen it to the usual one, because only
+// binoculars bring things closer after that. Two fingers on a touchscreen do too, and what they
+// have chosen stays.
+export function widen(view, dt, steps, still = false) {
+  if (view.autoLens || view.binoculars || view.pinched) return view.widens = false
+  if (steps) view.widens = true
+  if (!view.widens) return false
+  const rest = view.walkLens - view.fov
+  view.autoLens = still || Math.abs(rest) < .05
+  view.fov = view.autoLens ? view.walkLens : view.fov + rest * Math.min(1, 4 * dt)
+  return true
+}
+
 // Prefer relative device motion, so desktop acceleration and cursor
 // recentering don't affect the view. Some browsers only offer normal lock.
 export async function captureMouse(canvas) {

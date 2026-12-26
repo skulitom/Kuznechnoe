@@ -30,7 +30,7 @@ export function controlSheet({ icon, touch, mode, pad = false }) {
         [keys(click), tr('действие предмета, пустой рукой — показать', 'use the item, or point with an empty hand')],
         [keys(tr('ПКМ', 'Right-click')), tr('бросить предмет, держите — дальше', 'throw the item, hold for more power')],
         [keys('1') + '–' + keys('0'), tr('достать или убрать предмет', 'take out or put away an item')],
-        [keys(wheel), tr('приблизить', 'zoom')],
+        [keys(wheel), tr('следующий предмет, в бинокле — ближе и дальше', 'next item, or zoom through the binoculars')],
         [keys('I'), tr('инвентарь', 'inventory')],
         [keys('Q'), tr('телефон', 'phone')],
         [keys('M'), tr('карта и обратно', 'map and back')],

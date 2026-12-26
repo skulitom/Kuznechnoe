@@ -45,6 +45,8 @@ export const canTall = .205
 
 // Seconds from one end of the tin to the other while it is shaken.
 export const rattleBeat = .086
+// For so long it is in the hand before that.
+export const canRest = .15
 
 // The can has to be close and near the centre of view. The caller still
 // checks that nothing stands in between.
