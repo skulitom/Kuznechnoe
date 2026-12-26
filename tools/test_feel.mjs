@@ -142,6 +142,29 @@ test('an unknown layout is left alone, and the pad in use counts', () => {
   assert.equal(poll().move[1], 1)
 })
 
+test('a fast swipe still turns the view when only one mouse delta arrives per slow frame', () => {
+  for (const delay of [16, 50, 80]) {
+    const view = { yaw: 0, pitch: 0 }, look = mouseLook(view)
+    for (let i = 0; i < 5; i++) {
+      const point = { movementX: 70, movementY: -5, timeStamp: i * delay }
+      if (delay === 80) point.getCoalescedEvents = () => [point]
+      look.move(point)
+    }
+    assert.ok(Math.abs(view.yaw + 350 * .0023) < 1e-9, `${delay} ms frames, yaw ${view.yaw}`)
+    assert.ok(Math.abs(view.pitch + 25 * .0023) < 1e-9)
+  }
+})
+
+test('a stray mouse delta is not confirmed by a change of direction, a small correction or a long pause', () => {
+  const view = { yaw: 0, pitch: 0 }, look = mouseLook(view)
+  const move = (movementX, timeStamp) => look.move({ movementX, movementY: 0, timeStamp })
+  assert.equal(move(70, 0), false)
+  assert.equal(move(-70, 50), false)
+  assert.equal(move(-70, 150), false)
+  assert.equal(move(-30, 200), true)
+  assert.ok(Math.abs(view.yaw - 30 * .0023) < 1e-9)
+})
+
 test('look speed, inverted look and field of view follow the settings', () => {
   const turned = taste => {
     const view = { yaw: 0, pitch: 0, fov: 70, walkLens: 70 }, look = mouseLook(view, taste)
