@@ -95,3 +95,20 @@ test('the two colours of cladding meet on the continuous balcony at No. 14', () 
   assert.equal(outer.length, 5)
   assert.ok(outer.flat().every(p => p.y > .22 && p.z < 1.45))
 })
+
+test('No. 3 has five three-light frames on the grey end only, clear of the feeder and cabinet', () => {
+  const walls = house(170846912).filter(wall => wall.handled)
+  assert.equal(walls.length, 1)
+  const [{ boxes, rods, length }] = walls
+  const frames = boxes.filter(([, , , w, h]) => w < .07 && h > 1.4)
+  assert.equal(frames.length, 5 * 4)
+  const levels = new Set(frames.map(([, y]) => y))
+  assert.equal(levels.size, 5)
+  for (const y of levels) {
+    const row = frames.filter(([, v]) => v === y)
+    assert.equal(row.length, 4)
+    assert.ok(row.every(([x]) => x > length / 2 && x < length - 2))
+  }
+  assert.ok(rods.some(([a, b]) => a.x > length - 1 && b.y > 16))
+  assert.ok(boxes.every(([x, , , w]) => x - w / 2 >= 0 && x + w / 2 <= length))
+})

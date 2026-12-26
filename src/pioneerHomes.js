@@ -46,6 +46,7 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface 
   }
   function draw({ id, sides, side, box, local, image, base, at, terrace, shadow, eaves, numberTile }) {
     const { length: L, angle, doors } = side
+    const bar = (a, b, r = 0.019, tint = iron) => rod(local(...a), local(...b), r, tint)
     const end = angle > 1.9 && angle < 1.99
     if (id === 170846912 && end && L > 10) {
       project(
@@ -62,7 +63,52 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface 
         0.04,
         eaves - 0.09,
       )
-      box(L - 0.86, 1.78, 0.13, 0.64, 0.81, 0.27, 0x827f76)
+      // The tall grey end has one off-centre three-light per storey.
+      // Use all five sashes so the different curtains and open vents stay put.
+      const u = 7.45
+      const lights = [
+        [1.78, 3.32, 278, 275, 302, 304],
+        [4.56, 6.09, 227, 222, 249, 252],
+        [7.44, 8.95, 176, 169, 194, 200],
+        [10.25, 11.81, 125, 116, 142, 150],
+        [13.1, 14.63, 76, 65, 90, 100],
+      ]
+      for (const [low, high, tl, tr, br, bl] of lights) {
+        const pane = [[132, tl], [156, tr], [156, br], [132, bl]]
+        project(3, local, pane, u - 1.023, 2.046, low, high, .067, [.5, .5, .96, .94])
+        for (const offset of [-1.035, -.345, .345, 1.035])
+          box(u + offset, (low + high) / 2, .083, .058, high - low, .065, 0xc1beb4)
+        box(u, high, .064, 2.185, .076, .095, 0x928f86)
+        box(u, low, .122, 2.223, .064, .219, 0xc1c2bd)
+        box(u, low - .039, .221, 2.223, .041, .029, 0x858588)
+        shadow(u, low - .04, 2.24, .193)
+      }
+      // Relief blocks along the footing, interrupted by three round vents.
+      for (const [x, y] of [[.59, .22], [6.37, .29], [11.24, .34]]) {
+        bar([x, y, .026], [x, y, .139], .141, 0x817d77)
+        bar([x, y, .139], [x, y, .151], .111, 0x202025)
+      }
+      box(L / 2, .94, .069, L, .062, .15, 0x71737a)
+      // The conduit loops under the box before climbing to the roof.
+      const x = L - .737
+      box(x, 1.307, .153, .854, .59, .296, 0x554f42)
+      box(x, 1.317, .308, .806, .544, .045, 0xada894)
+      project(3, local, [[198, 305], [207, 305], [207, 315], [198, 315]], x - .381, .604, 1.07, 1.56, .342)
+      box(x + .32, 1.31, .343, .032, .142, .04, iron)
+      box(x, 1.619, .185, .925, .057, .383, 0x6e695e)
+      const cable = [[.05, 1.043], [.066, .846], [.252, .728], [.461, .774], [.523, .975], [.523, 1.88]]
+      for (let i = 1; i < cable.length; i++) {
+        const pin = ([dx, y]) => [x + dx, y, .176]
+        bar(pin(cable[i - 1]), pin(cable[i]), .018, 0x282729)
+      }
+      for (const [a, b] of [[[-.24, 1.61], [-.41, 2.18]], [[-.41, 2.18], [-.187, 6.41]], [[-.187, 6.41], [.21, eaves + .116]]])
+        bar([x + a[0], a[1], .074], [x + b[0], b[1], .074], .016, 0x302e2b)
+      for (const p of [2.2, 6.18, 8.53, 11.29]) {
+        const tip = [p, eaves + .376, .016]
+        bar([p, eaves, .016], tip, .018, 0x403e3e)
+        bar(tip, [p, eaves, -.294], .014, 0x403e3e)
+      }
+      bar([0, eaves + .324, .016], [L, eaves + .324, .016], .011, iron)
       return true
     }
     if (!pionerEaves.has(id)) return false
@@ -72,7 +118,6 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface 
     const short = L < 15,
       front = doors.length > 0,
       upper = ten ? 7.89 : eaves
-    const bar = (a, b, r = 0.019, tint = iron) => rod(local(...a), local(...b), r, tint)
     const skin = (points, u, w, h0 = 0.67, h1 = upper - 0.12, z = 0.022) =>
       project(ten ? 10 : twelve ? 12 : 14, local, points, u, w, h0, h1, z)
     // Lift just the sash off the old photograph. A separate panel per opening
