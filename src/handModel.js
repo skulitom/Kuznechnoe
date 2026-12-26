@@ -35,7 +35,7 @@ function shape({ pose, place, arm }) {
   })
   const whole = mergeGeometries(parts).applyMatrix4(hand)
   // The last one is the thumb. `test_hold.mjs` checks that they touch what they hold.
-  Object.assign(whole.userData, { fingers, pose, place, arm, wrist, elbow: new T.Vector3(...arm).normalize() })
+  Object.assign(whole.userData, { fingers, pose, place, arm, wrist, frame: new T.Quaternion().setFromRotationMatrix(hand), elbow: new T.Vector3(...arm).normalize() })
   return whole
 }
 

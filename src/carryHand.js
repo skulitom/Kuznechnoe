@@ -46,7 +46,8 @@ const gloveFor = (key, way, item, frame, sizes = []) => gloves[key] ??= glove(wa
 // Where the forearm joins the hand that wears a glove, and the way it goes on.
 function joinArm({ userData }, mitten) {
   mitten.updateMatrix()
-  const { wrist, elbow } = mitten.geometry.userData
+  const { wrist, elbow, frame } = mitten.geometry.userData
+  userData.frame = mitten.quaternion.clone().multiply(frame)
   userData.wrist = wrist.clone().applyMatrix4(mitten.matrix)
   userData.elbow = elbow.clone().applyQuaternion(mitten.quaternion)
 }
@@ -739,7 +740,8 @@ export function carryView(camera, ball) {
       yield
     }
   }
-  function draw(s, play, visible, slot, reduced) {
+  let pointing
+  function draw(s, play, visible, slot, reduced, sleeveFromPoint) {
     const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can, cracker = s.cracker, finds = s.finds, meal = s.food
     pickup.reset()
     camera.userData.nozzle = null
@@ -755,6 +757,7 @@ export function carryView(camera, ball) {
       pole.cast = pole.reach = 0
     }
     if (!group.visible) {
+      pointing = null
       sway(s, play, false)
       return
     }
@@ -1227,14 +1230,27 @@ export function carryView(camera, ball) {
       free = 1 - smooth(s.blowing, 0, .14) + smooth(s.blowing, blowTime - .16, blowTime)
     } else if (s.strewing < strewTime || s.laying < layTime ||
       s.tapesUp || s.cast || s.binoculars || s.raised || s.spraying || s.reaching) free = 0
-    if (thrown >= 0 || reduced) free = 0
-    free *= (1 - smooth(pull, 0, .27)) * (1 - Math.max(s.canReach || 0, s.sparkReach || 0, s.roastReach || 0))
+    // A quick throw can begin mid-reach. Keep the last wind-up at the
+    // handoff, then match the flight's release pose exactly, even on a tap.
+    if (reduced) free = 0
+    else if (thrown >= 0) {
+      const release = leavesAt(way, s.flung)
+      free *= release ? 1 - smooth(thrown, 0, release) : 0
+    }
+    free *= (1 - smooth(back, 0, .27)) * (1 - Math.max(s.canReach || 0, s.sparkReach || 0, s.roastReach || 0))
     const entry = free && age < pickupTime && pickupPose(age, play.pickup, steady)
     const origin = entry && play.pickupOrigin
-    const opening = origin && play.pickup !== 'more' ? free * .72 * (1 - smooth(age, .072, contactTime + .025)) : entry ? free * entry.open : 0
+    if (!entry || age >= contactTime + .025 || !data.frame || play.pickup === 'more') pointing = null
+    else if (sleeveFromPoint?.visible) pointing = sleeveFromPoint
+    const opening = (pointing || origin) && play.pickup !== 'more' ?
+      free * (pointing ? 1 : .72) * (1 - smooth(age, .068, contactTime + .025)) : entry ? free * entry.open : 0
     const swayWeight = drift && free * (play.pickup === 'more' ? 1 : smooth(age, .12, pickupTime))
     // The spray valve and water pump already pose the fingers while held.
-    if (!s.lens && way !== 'flick' && (arms.open || !can && shown.userData.way !== 'squirt')) letOpen(shown, Math.max(arms.open, opening, loosen))
+    if (!s.lens && way !== 'flick' && (arms.open || !can && shown.userData.way !== 'squirt')) {
+      // Uncurl the pointing hand into the same open pose used by a normal reach.
+      if (pointing && age < .068) flex(shown.children[0], 'unpoint', () => [loose, pointing.children[0].geometry.userData.pose], 2 - smooth(age, 0, .068))
+      else letOpen(shown, Math.max(arms.open, opening, loosen))
+    }
     if (gone && reduced && way !== 'flick') lift = 0
     const shake = pull > .97 ? .004 * Math.sin(47 * performance.now() / 1000) : 0
     if (shown === palm) snowArm(group, arm, camera, back, thrown, leavesAt('arm', s.flung))
@@ -1263,7 +1279,7 @@ export function carryView(camera, ball) {
     }
     if (entry) {
       offset(entry, free, h, camera.aspect)
-      if (origin) pickup.reach(group, shown, origin, age, play.pickup, free)
+      if (origin || pointing) pickup.reach(group, shown, origin, age, play.pickup, free, pointing)
     }
     if (swayWeight) offset(drift, swayWeight, h, Math.min(1, camera.aspect))
     if (together) {
@@ -1277,6 +1293,7 @@ export function carryView(camera, ball) {
     arm.position.copy(shown.userData.wrist).applyQuaternion(shown.quaternion)
     // The wrist whips over as the arm swings through.
     if (shown !== palm) bendArm(arm, shown, meals[meal]?.userData.kind === 'bar' ? 'side' : 'right', wristBend + .55 * smooth(thrown, 0, .08))
+    if (pointing) pickup.sleeve(group, arm, pointing, age, free)
     if (other.visible) {
       leftArm.position.copy(inLeft.userData.wrist)
       bendArm(leftArm, inLeft, leftWay)
@@ -1289,5 +1306,5 @@ export function carryView(camera, ball) {
   }
   // Sample the exact instant of release, even between two rendered frames.
   const releasePose = (grip, at) => snowArm(grip, null, camera, back, at, at)
-  return Object.assign(draw, { furnish, tackle, prepareBall: make.palm, releasePose })
+  return Object.assign(draw, { furnish, occupied: () => group.visible, tackle, prepareBall: make.palm, releasePose })
 }

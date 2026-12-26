@@ -749,7 +749,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     lens.place(state, time, features)
     // On the sled the rope is in both hands, and those belong to the body.
     const wall = mode === 'walk' && !at ? state.climb : null, edge = mode === 'walk' && !at ? state.press : null
-    showSnow(state, snow, !state.wave && !state.binoculars && !wall && !edge && !cats.petting && !(state.ride && isSled(state.food)), slot)
+    showSnow(state, snow, !state.wave && !state.binoculars && !wall && !edge && !cats.petting && !(state.ride && isSled(state.food)), slot, showPoints?.sleeve)
     if (sledding?.sleds.length || sledding?.tracks.pieces.length || showSled?.lively || state.ride) showSled ??= sledView(scene, roads, { reduced, ready: addVisitor })
     showSled?.(state, sledding, slot, figure, walkSurface, time)
     if (treads?.prints.length || treads?.paws.prints.length) showTreads ??= sandPrintView(scene, trodden)
@@ -785,7 +785,9 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       const by = swayed(lens.tree, y, time), to = closer(lens.tree, x, y, z)
       return { x: by.x + to.x, z: by.z + to.z }
     } : null, guard)
-    const marks = points?.marks ?? [], pointing = mode === 'walk' ? points?.hand : null
+    const marks = points?.marks ?? []
+    const pointing = mode === 'walk' && !showSnow.occupied() && !wall && !edge && !hang && !helping && !guard &&
+      !cats.petting && !paper && !nursed ? points?.hand : null
     if (marks.length || pointing) showPoints ??= pointView(scene, camera, distance, reduced)
     showPoints?.draw(marks, slot, innerHeight, pointing, time)
     // Use physical pixels and the final lens, including binoculars and seated views.

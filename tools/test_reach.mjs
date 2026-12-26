@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
+import { pointView } from '../src/pointView.js'
+import { leavesAt, swingTime } from '../src/throwPose.js'
 import { pickupTime } from '../src/carryMotion.js'
 import { contactTime } from '../src/pickupView.js'
 import { snowPlay, radius } from '../src/snowPlay.js'
@@ -16,16 +18,16 @@ function rig(aspect) {
   camera.rotation.set(-.45, 1.07, 0, 'YXZ')
   camera.updateMatrixWorld()
   const [group] = camera.children, [arm] = group.children
-  const draw = (age, at, item = { food: 'dushes', foodLeft: 4 }, reduced = false, pickup = 'reach') => {
+  const draw = (age, at, item = { food: 'dushes', foodLeft: 4 }, reduced = false, pickup = 'reach', pointing) => {
     view({ mode: 'walk', season: 3, fling: Infinity, mealAge: Infinity, ...item },
-      { lift: age, release: 9, pickup, pickupOrigin: at }, true, 0, reduced)
+      { lift: age, release: 9, pickup, pickupOrigin: at }, true, 0, reduced, pointing)
     camera.updateMatrixWorld(true)
     const hand = group.children.find(child => child.visible && child.userData.wrist)
     const thing = hand.userData.item, wrist = arm.getWorldPosition(new T.Vector3())
     close(hand.localToWorld(hand.userData.wrist.clone()).distanceTo(wrist), 0)
     return { glove: hand.children[0].geometry, item: thing.getWorldPosition(new T.Vector3()), wrist, turn: thing.getWorldQuaternion(new T.Quaternion()), scale: thing.getWorldScale(new T.Vector3()) }
   }
-  return { camera, draw }
+  return { camera, view, group, arm, draw }
 }
 
 test('a dropped bottle stays in its world pose as the hand approaches and is gripped on its sightline', () => {
@@ -88,4 +90,53 @@ test('origins are a snapshot of one successful pickup, including the surface und
   assert.equal(play.pickupOrigin, undefined)
   play.takeInHand('berries', 'reach', { x: NaN, y: 2, z: 1 })
   assert.equal(play.pickupOrigin, undefined)
+})
+
+test('the whole pointing glove and cuff meet the first reach frame, with the bottle still at the mark', () => {
+  for (const aspect of [16 / 9, 390 / 844]) {
+    const { camera, view, arm, draw, group } = rig(aspect)
+    const points = pointView(new T.Scene(), camera), at = camera.localToWorld(new T.Vector3(-.33 * aspect, .15, -1.5))
+    const mark = { ...at, who: 'me', age: .4 }
+    points.draw([mark], 0, 844, { ...at, lift: 1 }, .4)
+    const { sleeve } = points
+    const wrist = sleeve.getWorldPosition(new T.Vector3()), turn = sleeve.getWorldQuaternion(new T.Quaternion())
+    const start = draw(0, at, undefined, false, 'reach', sleeve)
+    close(start.wrist.distanceTo(wrist), 0)
+    close(start.item.distanceTo(at), 0)
+    close(arm.getWorldQuaternion(new T.Quaternion()).angleTo(turn), 0)
+    const hand = group.children.find(child => child.visible && child.userData.item)
+    const vertex = (mesh, i) => mesh.localToWorld(new T.Vector3().fromBufferAttribute(mesh.geometry.attributes.position, i))
+    for (let i = 0; i < start.glove.attributes.position.count; i += 43) {
+      close(vertex(sleeve.children[0], i).distanceTo(vertex(hand.children[0], i)), 0)
+    }
+    assert.equal(view.occupied(), true)
+    points.draw([mark], 0, 844, null, .42)
+    assert.equal(sleeve.visible, false)
+    assert.equal(points.group.children[0].visible, true)
+    const next = draw(.01, at)
+    assert.ok(next.wrist.distanceTo(wrist) < .02)
+    close(next.item.distanceTo(at), 0)
+  }
+})
+
+test('throwing during a scoop starts at the current wrist and meets the actual flight at release', () => {
+  for (const age of [.05, .14, .22]) {
+    const { camera, group, arm, view } = rig(.46)
+    const at = camera.localToWorld(new T.Vector3(-.23, -.25, -1.7))
+    const sample = release => {
+      view({ snowball: release < 0, flung: 1, fling: Infinity },
+        { lift: age + Math.max(0, release), pickup: 'scoop', pickupOrigin: at, release: release < 0 ? 9 : release }, true, 0, false)
+      camera.updateMatrixWorld(true)
+      return arm.getWorldPosition(new T.Vector3())
+    }
+    close(sample(-1).distanceTo(sample(0)), 0)
+    const t = leavesAt('arm', 1), exact = new T.Group()
+    view.releasePose(exact, t)
+    sample(t)
+    close(group.position.distanceTo(exact.position), 0)
+    close(group.quaternion.angleTo(exact.quaternion), 0)
+    assert.equal(view.occupied(), true)
+    sample(swingTime)
+    assert.equal(view.occupied(), false)
+  }
 })

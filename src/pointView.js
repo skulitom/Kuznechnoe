@@ -49,7 +49,7 @@ export function pointView(scene, camera, distance, reduced) {
     return circles.get(who)
   }
   make('me')
-  const showHand = handView(camera), spot = new T.Vector3()
+  const { showHand, sleeve } = handView(camera), spot = new T.Vector3()
   let last = 0
   function draw(marks, slot, height, mine, time) {
     const dt = Math.max(0, Math.min(.1, time - last))
@@ -70,8 +70,8 @@ export function pointView(scene, camera, distance, reduced) {
       mesh.position.copy(at)
       mesh.quaternion.copy(camera.quaternion)
       mesh.scale.setScalar(size * reach)
-      // Through a wall it is only a hint.
-      const clear = m.behind ? .38 : 1
+      // Keep a hint through a wall or under the glove that took over.
+      const clear = m.behind || m.who === 'me' && m.raised === null ? .38 : 1
       view.clear = m.age < .05 || reduced ? clear : view.clear + (clear - view.clear) * (1 - Math.exp(-dt * 9))
       uniforms.radius.value = pose.radius
       uniforms.opacity.value = pose.opacity * view.clear
@@ -110,7 +110,7 @@ export function pointView(scene, camera, distance, reduced) {
     pending = true
     distance(from, at).then(finish, () => finish(null))
   }
-  return { draw, look, group }
+  return { draw, look, group, sleeve }
 }
 
 // Pose the wrist in the view, then aim along the index finger rather than
@@ -121,7 +121,7 @@ function handView(camera) {
   const up = new T.Vector3(0, 1, 0), fore = new T.Vector3(), turn = new T.Matrix4()
   const roll = new T.Quaternion(), pose = new T.Quaternion()
   sleeve.visible = false
-  return (aim, colour) => {
+  function showHand(aim, colour) {
     sleeve.visible = false
     if (!aim) return
     to.set(aim.x, aim.y, aim.z).applyMatrix4(camera.matrixWorldInverse)
@@ -153,4 +153,5 @@ function handView(camera) {
     sleeve.quaternion.setFromUnitVectors(up, fore)
     hand.quaternion.copy(sleeve.quaternion).invert().multiply(pose)
   }
+  return { showHand, sleeve }
 }

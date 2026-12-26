@@ -237,10 +237,10 @@ export function snowView(scene, camera, roads, reduced) {
     writing ??= snowWriting(group, roads)
     return group
   }
-  function draw(s, play, visible, slot) {
+  function draw(s, play, visible, slot, pointing) {
     group.visible = !!play && s.mode === 'walk' && s.season === 3
     hold(s, play, visible && !!play && s.mode === 'walk' && !s.swimming && !play.climbing &&
-      (s.season === 3 || !!s.rocket || !!s.sparkler || !!s.lens || !!s.can || !!s.cracker || !!s.finds || !!s.food), slot, reduced)
+      (s.season === 3 || !!s.rocket || !!s.sparkler || !!s.lens || !!s.can || !!s.cracker || !!s.finds || !!s.food), slot, reduced, pointing)
     if (!group.visible) return
     trail(play)
     pawTrail(play.paws)
@@ -275,5 +275,5 @@ export function snowView(scene, camera, roads, reduced) {
     if (balls.count) balls.instanceMatrix.needsUpdate = true
     if (powder.count) powder.instanceMatrix.needsUpdate = true
   }
-  return Object.assign(draw, { furnish, tackle: hold.tackle, prepareBall: hold.prepareBall })
+  return Object.assign(draw, { furnish, occupied: hold.occupied, tackle: hold.tackle, prepareBall: hold.prepareBall })
 }
