@@ -95,16 +95,19 @@ export function touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpO
   }
   duck.oncontextmenu = jump.oncontextmenu = e => e.preventDefault()
 
-  function release() {
+  function release(keepWalk = false) {
     if (stickId != null) {
       if (stick.hasPointerCapture(stickId)) stick.releasePointerCapture(stickId)
       centre()
     }
     if (duckId != null && duck.hasPointerCapture(duckId)) duck.releasePointerCapture(duckId)
     if (swimId != null && jump.hasPointerCapture(swimId)) jump.releasePointerCapture(swimId)
+    // Keep only a tapped crouch through a map visit. Never latch a held thumb.
+    if (!keepWalk || !stay || duckId != null) {
+      stay = swam = false
+      keys.delete('touchCrouch')
+    }
     duckId = swimId = undefined
-    stay = swam = false
-    keys.delete('touchCrouch')
     keys.delete('swimFast')
   }
   return { move, release, stepped }

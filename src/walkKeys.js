@@ -22,6 +22,14 @@ export class WalkKeys extends Set {
     this.fresh.delete(key)
     return super.delete(key)
   }
+  // A held crouch still ends on keyup over the map. A tapped crouch
+  // stays down until the next tap. Neither should carry a step with it.
+  stopMoving() {
+    this.fresh.clear()
+    for (const key of this) {
+      if (!['c', 'ctrlLeft', 'ctrlRight', 'touchCrouch', 'padDuck', 'stride'].includes(key)) super.delete(key)
+    }
+  }
   clear() {
     this.fresh.clear()
     super.clear()

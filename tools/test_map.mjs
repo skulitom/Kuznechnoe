@@ -41,6 +41,15 @@ test('only the same walk can show its previous picture for one frame on return',
   }
   picture.drawn(walk)
   picture.drawn(map, true)
+  for (const pose of [{ seat: { yaw: 1 } }, { crouch: .67 }]) {
+    picture.drawn({ ...walk, ...pose })
+    picture.drawn(map, true)
+    assert.ok(picture.uncover({ ...walk, ...pose }))
+    picture.drawn(map, true)
+    assert.ok(!picture.uncover(walk))
+  }
+  picture.drawn(walk)
+  picture.drawn(map, true)
   picture.clear() // Resize or lost WebGL context.
   assert.ok(!picture.uncover(walk))
   picture.drawn(walk)

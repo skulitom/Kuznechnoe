@@ -635,6 +635,14 @@ def sit_down(mobile=False):
     assert abs(seated['elevation'] + seated['eyeHeight'] - 17.263) < 0.002
     assert ('Встать' if mobile else 'Stand up') in prompt.inner_text()
     shot('mobile-seated' if mobile else 'seated')
+    p.keyboard.press('m')
+    expect(False)
+    assert state()['mode'] == 'map'
+    p.keyboard.press('m')
+    expect(not mobile)
+    step(100)
+    back = state()
+    assert back['seated'] and all(back[k] == seated[k] for k in ('x', 'z', 'heading', 'pitchDown', 'eyeHeight'))
     if mobile:
         prompt.tap()
     else:

@@ -472,7 +472,7 @@ function dialog(html, kind = '') {
   }
   el('dismiss').onclick = () => modal.close()
   // Help and settings can also open during a drag or a held touch.
-  releaseControls?.()
+  releaseControls?.(overWalk)
   if (!modal.open) modal.showModal()
   keyboard.sync()
   modal.scrollTop = 0
@@ -984,14 +984,19 @@ function fly(to) {
   flight = { from, end, d, start: null, duration: reduced ? 0 : Math.min(2200, 840 + d * 0.63) }
   dirty = true
 }
-function leave() {
+// A map can cover the current walk without starting a new one. Keep the
+// walker's own seat, footing and camera while dismissing the old controls.
+function leave({ keepWalk = false } = {}) {
   if (s.mode === 'walk') stood = standing(s, player)
   if (phone?.isOpen() || readingRailMap() || readingNotebook() || usingComputer()) modal.close()
   world?.tv.unload()
-  s.flashlight = false
-  s.binoculars = null
+  if (!keepWalk) {
+    overWalk = false
+    s.flashlight = false
+    s.binoculars = null
+  }
   el('app').classList.remove('binoculars')
-  releaseControls()
+  releaseControls(keepWalk)
   friends?.remember()
   sketch?.close()
   route = null
@@ -1001,7 +1006,7 @@ function leave() {
   flight = null
   s.picking = false
   spot = null
-  player.reset()
+  if (!keepWalk) player.reset()
   el('status').hidden = true
 }
 function reset() {
@@ -1038,7 +1043,7 @@ function visit(p, { showCard = false } = {}) {
     return
   }
   if (el('strip')) stripScroll = el('strip').scrollLeft
-  leave()
+  leave({ keepWalk: overWalk && !showCard })
   selected = p
   if (s.mode === 'walk' && !showCard) {
     startWalk({ place: p })
@@ -1117,7 +1122,7 @@ function startBar() {
     ${btn('cancelPick', X, 'Cancel selection', 'round')}`
   if (spot) el('confirmWalk').onclick = () => switchMode('walk')
   el('cancelPick').onclick = () => {
-    leave()
+    leave({ keepWalk: overWalk })
     sync()
     dock()
   }
@@ -1329,7 +1334,18 @@ function switchMode(mode, capture = true) {
     return
   }
   if (mode === 'walk' && !chosen && !s.picking && walkSpot()) {
-    travel(walkSpot(), capture)
+    if (!overWalk || !stood) return travel(walkSpot(), capture)
+    leave({ keepWalk: true })
+    s.mode = 'walk'
+    stood = null
+    offeredAt = -Infinity
+    // The phone may have turned or the lens setting changed over the map.
+    s.walkLens = walkLens(innerWidth, innerHeight, tuning.lens)
+    if (s.autoLens) s.fov = s.walkLens
+    el('app').classList.toggle('binoculars', !!s.binoculars)
+    sync()
+    dock()
+    if (capture) lockMouse()
     return
   }
   if (mode === 'walk' && prev === 'map' && !chosen && !p) {
@@ -1340,7 +1356,7 @@ function switchMode(mode, capture = true) {
     visit(p, { showCard: true })
     return
   }
-  leave()
+  leave({ keepWalk: mode === 'map' && prev === 'walk' })
   if (mode === 'map') {
     teacher?.did('map')
     overWalk = prev === 'walk'
@@ -2778,14 +2794,15 @@ function navigate() {
   const touch = touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpOrStand })
   let pan = false, sparkPointer
   // A held thumb or drag belongs to the view where it started.
-  releaseControls = () => {
+  releaseControls = (keepWalk = false) => {
     sparkPointer = undefined
     lobbing = false
     letGo()
     tosses?.cancel()
     look.reset()
-    keys.clear()
-    touch.release()
+    if (keepWalk) keys.stopMoving()
+    else keys.clear()
+    touch.release(keepWalk)
     player.stop()
     for (const f of fingers.values()) clearTimeout(f.chews)
     fingers.clear()
@@ -2908,7 +2925,7 @@ function navigate() {
       lockWorks = dirty = true
       if (s.mode !== 'walk' || modal.open) document.exitPointerLock()
     } else {
-      releaseControls()
+      releaseControls(overWalk)
       lockAsked = 0
       if (s.mode === 'walk' && !modal.open) document.body.classList.remove('clean')
     }
@@ -3433,7 +3450,7 @@ function navigate() {
     else return
     dirty = true
   }
-  window.onblur = releaseControls
+  window.onblur = () => releaseControls()
   for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => playWith(false), true)
   // A knock at the table moves the mouse as well. Whoever really takes it finds the buttons again.
   let nudged = 0
@@ -3449,7 +3466,7 @@ function navigate() {
     let x = across + touch.move[0] + pad.move[0]
     let z = along + touch.move[1] + pad.move[1]
     const speed = dt * (keys.has('shift') ? 3 : 1) * (s.mode === 'map' ? 405 : s.r * 0.56)
-    if (turn) {
+    if (turn && s.mode !== 'map') {
       s.yaw += turn * dt
       dirty = true
     }

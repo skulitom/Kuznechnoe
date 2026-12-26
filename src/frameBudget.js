@@ -90,11 +90,11 @@ export function stepwise(make, at, reach = 60) {
 // While the map covers a walk, the browser still has its last picture.
 // Give that picture one paint on return, without copying the WebGL buffer.
 export function walkPicture() {
-  const fields = ['x', 'z', 'yaw', 'pitch', 'fov', 'sunUpper', 'stairStep', 'flashlight', 'season', 'weather', 'timeOfDay']
+  const fields = ['x', 'z', 'yaw', 'pitch', 'fov', 'sunUpper', 'stairStep', 'seat', 'crouch', 'flashlight', 'season', 'weather', 'timeOfDay']
   const last = {}
   let ready = false, covered = false
-  const standing = s => s.mode === 'walk' && !s.target && !s.binoculars && !s.seat &&
-    !s.jump && !s.hang && !s.climb && !s.crouch && !s.immersion
+  const settled = s => s.mode === 'walk' && !s.target && !s.binoculars && !s.seatMotion &&
+    !s.ride && !s.jump && !s.hang && !s.climb && !s.immersion
   function clear() {
     ready = covered = false
   }
@@ -104,14 +104,14 @@ export function walkPicture() {
       return
     }
     clear()
-    if (!standing(s)) return
+    if (!settled(s)) return
     for (const key of fields) last[key] = s[key]
     ready = true
   }
   function uncover(s) {
     if (!covered || s.mode === 'map') return false
     covered = false
-    return standing(s) && fields.every(key => last[key] === s[key])
+    return settled(s) && fields.every(key => last[key] === s[key])
   }
   return { drawn, uncover, clear }
 }

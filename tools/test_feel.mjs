@@ -203,3 +203,20 @@ test('settings are kept, and a name is cleaned before it is shown', async () => 
     assert.equal(html.includes('data-tune="stride"'), !touch)
   }
 })
+
+test('checking the map releases movement and keeps crouch until the matching release', () => {
+  for (const key of ['c', 'ctrlLeft', 'ctrlRight', 'touchCrouch', 'padDuck']) {
+    const keys = new WalkKeys()
+    keys.add(key)
+    keys.press('w', 20)
+    keys.press('j', 25)
+    keys.release('j', 36)
+    keys.add('stickRun')
+    keys.stopMoving()
+    assert.deepEqual([...keys], [key])
+    assert.deepEqual(keys.sample(.05), { x: 0, z: 0, turn: 0 })
+    assert.ok(keys.release(key, 61))
+    keys.stopMoving()
+    assert.equal(keys.size, 0)
+  }
+})
