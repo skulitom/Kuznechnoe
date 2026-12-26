@@ -324,6 +324,9 @@ test('held too long it is burnt, and a cold fire toasts nothing', () => {
   c.wait(40)
   assert.equal(c.s.toasts['fire-sausage'], 1)
   assert.ok(c.heard.includes('sizzle'))
+  c.heard.length = 0
+  c.wait(6)
+  assert.ok(!c.heard.includes('sizzle'), 'charcoal is quiet')
   c.fire.release()
   Object.assign(f, { lit: false, wood: 0, coal: 0, heat: 0 })
   assert.ok(!c.fire.press())
@@ -346,6 +349,7 @@ test('potatoes bake in the coals', () => {
   c.act()
   c.act()
   assert.equal(f.potatoes.length, 0)
+  assert.equal(c.heard.filter(name => name === 'rake').length, 4)
   assert.equal(c.bag.portions('fire-potato'), 6)
   assert.equal(c.s.food, 'fire-potato')
 })
@@ -387,6 +391,20 @@ function pair() {
   }
   return { host, guest, post, link, deliver }
 }
+
+test('a stick on glowing coals catches without striking a match on either side', () => {
+  const { host, guest, deliver } = pair()
+  const fire = host.fire.fires.get(1)
+  fire.coal = .7
+  host.face(fire)
+  host.sticks(1)
+  host.act()
+  deliver()
+  for (const { heard } of [host, guest]) {
+    assert.ok(heard.includes('catch'))
+    assert.ok(!heard.includes('light'))
+  }
+})
 
 test('friends lay, feed and share the same fire', () => {
   const { host, guest, deliver, link, post } = pair()

@@ -48,6 +48,7 @@ export const actions = {
   },
   toys: { soapPop: [200, 4], squirt: [300, 3], spatter: [180, 5] },
   woodland: { hoof: [280, 7], bound: [720, 3], grazing: [620, 3], pluck: [420, 4], stick: [400, 5] },
+  roast: { light: [1980, 3], catch: [1320, 3], sizzle: [1790, 4], toast: [1610, 4], rake: [780, 4] },
 }
 const byAction = new Map()
 export function actionTake(kind, take) {
@@ -220,6 +221,7 @@ export function walkFoley(read, random = Math.random) {
     prepareObjects() { ask('objects') },
     prepareToys() { ask('toys') },
     prepareWoodland() { ask('woodland') },
+    prepareRoast() { ask('roast') },
     action(kind) {
       const row = byAction.get(kind)
       if (!row) return

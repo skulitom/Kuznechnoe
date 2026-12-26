@@ -1,7 +1,7 @@
 import { eyeHeight } from './walk.js'
 import { handful } from './foragePlan.js'
 import {
-  addStick, aimedGround, aimsAt, around, baked, bakeTime, burn, campFires, canAdd, coldLife, glow, hot, isSkewer, light, logWood, makeFire,
+  addStick, aimedGround, aimsAt, around, baked, bakeTime, burn, campFires, canAdd, coldLife, glow, golden, hot, isSkewer, light, logWood, makeFire,
   most, mostFires, mostPotatoes, need, onStick, readDeed, readFire, ready, ring, skewers, sticksIn, toasted, toastPower, wetness, writeDeed, writeFire,
 } from './firePlan.js'
 
@@ -133,9 +133,10 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     return true
   }
   function noise(fire, before, act) {
-    if (fire.lit && !before.lit) sound(act === 'light' ? 'light' : 'catch', fire)
-    if (fire.wood > before.wood + .5) sound('stick', fire)
-    if (act === 'bury' || act === 'dig') sound('ash', fire)
+    const added = fire.wood > before.wood + .5
+    if (fire.lit && !before.lit) sound(added ? 'catch' : 'light', fire)
+    if (added) sound('stick', fire)
+    if (act === 'bury' || act === 'dig') sound('rake', fire)
   }
   function remove(fire) {
     own.delete(fire.id)
@@ -309,11 +310,14 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     if (s.roasting && !isSkewer(s.food)) s.roasting = false
     if (fire) {
       const id = s.food
-      s.toasts[id] = toasted(id, s.toasts[id], dt, fire)
+      const brown = s.toasts[id] = toasted(id, s.toasts[id], dt, fire)
       sizzle -= dt
-      if (sizzle <= 0 && s.toasts[id] > .06) {
-        sizzle = 1.9
-        sound(id === 'fire-sausage' ? 'sizzle' : 'toast', fire)
+      // Space out the crackles as the food dries. Leave the final tenth
+      // for the last sound to die away before the food turns to charcoal.
+      if (sizzle <= 0 && brown > .06 && brown < .9) {
+        const dry = max(0, (brown - golden[1]) / (.9 - golden[1]))
+        sizzle = 1.9 + dry
+        sound(id === 'fire-sausage' ? 'sizzle' : 'toast', fire, 1 - dry)
       }
     } else sizzle = 0
     const reach = fire ? 1 : 0

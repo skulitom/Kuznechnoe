@@ -602,6 +602,7 @@ recipes.soapPop = { level: .035, reach: 5, seconds: .14, paint(w, r) {
 // A walking visitor usually startles a hare at 15 m and an elk at 36 m.
 recipes.bound = { ...recipes.rustle, level: .088, reach: 40 }
 recipes.hoof = { ...recipes.plop, level: .135, reach: 92 }
+recipes.rake = recipes.ash
 export const forageSounds = Object.keys(recipes)
 
 function* forageSamples(context, kind) {

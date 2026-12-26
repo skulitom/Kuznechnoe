@@ -1329,6 +1329,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     if (iceSpeed || glide) syncGlide(iceSpeed)
     if (state.food === rodId) foley.prepareAngling()
     if (state.food === 'puzyri' || state.food === 'pistolet') foley.prepareToys()
+    if (state.stoking < Infinity || burning?.distance < 6) foley.prepareRoast()
     // There may only be a fraction of a second between seeing a friend
     // pick up an apple and hearing the first bite. Warm it on approach.
     if (state.food || mouthful[state.finds] || friends?.some(p =>
