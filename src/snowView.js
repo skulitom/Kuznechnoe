@@ -105,20 +105,47 @@ export function footsteps(scene, roads, { material, life = printLife, turned = f
 
 let packed
 export function snowballModel() {
-  packed ??= { geometry: packedSnow(), material: new T.MeshLambertMaterial({ vertexColors: true }) }
+  packed ??= { geometry: packedSnow(), material: snowPaint() }
   return new T.Mesh(packed.geometry, packed.material)
 }
+
+// Powder clinging to a compressed surface. Work in the ball's own space
+// so the little pits and crystals stay put when the hand turns.
+function snowPaint() {
+  const paint = new T.MeshLambertMaterial({ vertexColors: true })
+  paint.customProgramCacheKey = () => 'packed-snow'
+  paint.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec3 vPowder;\n' + shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPowder = position * 1000.;')
+    shader.fragmentShader = 'varying vec3 vPowder;\n' + shader.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      vec3 p = vPowder;
+      float close = 1. - smoothstep(.65, 3., length(fwidth(p)));
+      vec3 ice = fract(floor(p * .96) * vec3(.1031, .103, .0973));
+      ice += dot(ice, ice.yzx + 33.33);
+      float speck = fract((ice.x + ice.y) * ice.z);
+      float pit = sin(dot(p, vec3(.62, .97, .31))) * cos(dot(p, vec3(.91, -.39, .67)));
+      float powder = .16 * (speck - .5) - .15 * smoothstep(.55, .93, pit) + .27 * smoothstep(.94, 1., speck);
+      diffuseColor.rgb *= 1. + close * powder;`)
+  }
+  return paint
+}
+
 function packedSnow() {
   const geometry = new T.IcosahedronGeometry(radius, 10)
-  const p = geometry.attributes.position
+  const { position: p, normal } = geometry.attributes
+  const n = new T.Vector3()
   const colors = []
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
     const grain = Math.sin(215 * x + 327 * y) * Math.cos(237 * z - 61 * y)
     const r = 1 + 0.026 * grain + 0.037 * Math.sin(59 * y + 23 * x) * Math.cos(66 * z)
     p.setXYZ(i, x * r, y * r * 0.97, z * r)
-    const shade = 0.92 + 0.08 * grain
-    colors.push(shade * 0.9, shade * 0.96, shade)
+    const press = Math.sin(138 * y - 79 * x + 50 * z) * Math.cos(181 * z + 112 * x)
+    n.set(x + .005 * press, y - .004 * grain, z + .004 * grain).normalize()
+    normal.setXYZ(i, n.x, n.y, n.z)
+    const shade = 0.9 + 0.07 * grain + 0.064 * press
+    colors.push(shade * .89, shade * .95, shade)
   }
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   return geometry

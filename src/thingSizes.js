@@ -7,10 +7,13 @@ export default `
 14 71 14 petards
 43 154 43 owls
 68 199 68 sprayRed sprayBlue sprayGreen
-0 0 0 berries blueberries raspberries lingonberries
+51 46 31 berries
 57 59 59 burs
 17 245 16 clocks
+34 35 26 blueberries
+49 47 33 raspberries
 79 222 786 sticks
+31 31 23 lingonberries
 13 155 86 leaves
 13 77 52 alenka babaev vdohnov
 80 207 162 mishka shapochka belochka karakum korovka klyuchik barbaris sushki kartofel palochki rest-mishka rest-shapochka rest-belochka rest-karakum rest-korovka rest-klyuchik rest-barbaris rest-sushki rest-kartofel rest-palochki

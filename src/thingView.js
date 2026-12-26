@@ -19,7 +19,7 @@ import { dollRound } from './toyModel.js'
 import { dollAt, topAt } from './toyPlan.js'
 
 const berry = { berries: [berryGeometry, berrySize], blueberries: [blueberryGeometry, blueSize], raspberries: [raspberryGeometry, raspSize], lingonberries: [lingonberryGeometry, lingonSize] }
-export function model({ k, n, r, t, dial }, cold) {
+export function model({ k, n = 1, r, t, dial }, cold) {
   if (isFood(k)) {
     const { group, show, rod } = foodModel(k)
     rod?.winter(cold)
@@ -53,8 +53,9 @@ export function model({ k, n, r, t, dial }, cold) {
   for (let i = 0; i < n; i++) {
     const one = new T.Mesh(shape(), looseMaterial())
     one.scale.setScalar(size)
-    one.position.set(.7 * size * Math.cos(i * 2.1) * (n > 1), 0, .7 * size * Math.sin(i * 2.1) * (n > 1))
-    one.rotation.set(1.1 + i, i * 2.4, .7 * i)
+    const angle = 2 * Math.PI * i / n, reach = n > 1 ? .7 * size : 0
+    one.position.set(reach * Math.cos(angle), 0, reach * Math.sin(angle))
+    one.rotation.set((1.1 + i) * (i % 2 ? -1 : 1), i * 2.4, .7 * i)
     bunch.add(one)
   }
   return bunch

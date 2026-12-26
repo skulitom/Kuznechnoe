@@ -14,7 +14,7 @@ const swatch = new T.Color(), other = new T.Color()
 // A crooked limb through some points, with a pale break at either end. The
 // second attribute runs along it, for the bark and the char.
 export function limb(points, thick, thin, { sides = 7, bark = 0x8f775e, moss = 0x969c80, wood = 0xc9a673, seed = 1 } = {}) {
-  const at = points.map(p => new T.Vector3(...p)), n = at.length, place = [], colour = [], index = []
+  const at = points.map(p => new T.Vector3(...p)), n = at.length, place = [], colour = [], grain = [], index = []
   const along = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(), ref = new T.Vector3()
   const put = (x, y, z, c) => {
     place.push(x, y, z)
@@ -22,7 +22,9 @@ export function limb(points, thick, thin, { sides = 7, bark = 0x8f775e, moss = 0
     return place.length / 3 - 1
   }
   const rims = []
+  let length = 0
   at.forEach((p, i) => {
+    if (i) length += p.distanceTo(at[i - 1])
     along.subVectors(at[min(n - 1, i + 1)], at[max(0, i - 1)]).normalize()
     ref.set(0, 0, 1)
     if (Math.abs(along.z) > .8) ref.set(0, 1, 0)
@@ -35,6 +37,7 @@ export function limb(points, thick, thin, { sides = 7, bark = 0x8f775e, moss = 0
       if (dice(seed * 3 + i * 1.9 + k * .37) > .8) swatch.lerp(other.set(moss), .55)
       rim.push([p.x + a.x * u + b.x * v, p.y + a.y * u + b.y * v, p.z + a.z * u + b.z * v])
       put(...rim[k], swatch)
+      grain.push(u * 1000, v * 1000, length * 1000)
     }
     rims.push(rim)
   })
@@ -45,7 +48,13 @@ export function limb(points, thick, thin, { sides = 7, bark = 0x8f775e, moss = 0
   for (const [i, way] of [[0, 1], [n - 1, 0]]) {
     swatch.set(wood)
     const middle = put(at[i].x, at[i].y, at[i].z, swatch), first = place.length / 3
-    for (const point of rims[i]) put(...point, swatch)
+    // A negative length marks the exposed end grain.
+    grain.push(0, 0, -1)
+    for (let k = 0; k < sides; k++) {
+      const j = (i * sides + k) * 3
+      put(...rims[i][k], swatch)
+      grain.push(grain[j], grain[j + 1], -1)
+    }
     for (let k = 0; k < sides; k++) {
       const q = first + k, r = first + (k + 1) % sides
       index.push(...(way ? [middle, r, q] : [middle, q, r]))
@@ -54,6 +63,7 @@ export function limb(points, thick, thin, { sides = 7, bark = 0x8f775e, moss = 0
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(place, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(colour, 3))
+  g.setAttribute('wood', new T.Float32BufferAttribute(grain, 3))
   g.setIndex(index)
   g.computeVertexNormals()
   return g
@@ -74,8 +84,37 @@ export function branchGeometry(seed = 1, { twigs = 3, thick = .025, thin = .011,
   return mergeGeometries(parts)
 }
 
+// Grain follows the crooked limb in the hand. Distant twigs and the pile
+// in the fire use their own materials, without this close-up detail.
 let paint
-export const barkPaint = () => (paint ??= new T.MeshLambertMaterial({ userData: late, vertexColors: true }))
+export function barkPaint() {
+  if (paint) return paint
+  paint = new T.MeshLambertMaterial({ userData: late, vertexColors: true })
+  paint.customProgramCacheKey = () => 'bark'
+  paint.onBeforeCompile = shader => {
+    shader.vertexShader = 'attribute vec3 wood; varying vec3 vWood;\n' + shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWood = wood;')
+    shader.fragmentShader = 'varying vec3 vWood;\n' + shader.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      vec3 p = vWood;
+      float footprint = length(fwidth(p));
+      float detail = 1. - smoothstep(1., 4., footprint);
+      float fibre = sin(p.x * 1.7 + p.y * 2.2 + .04 * p.z) * cos(p.y * 1.2 - p.x * 1.7 + .05 * p.z);
+      if (p.z < 0.) {
+        float ring = sin(3.7 * length(p.xy + vec2(1., .3)) + .45 * fibre);
+        diffuseColor.rgb *= 1. - detail * (.22 * smoothstep(.53, .94, ring) + .09 * fibre);
+      } else {
+        float coarse = 1. - smoothstep(5., 12., footprint);
+        float warp = sin(.13 * p.z + .25 * p.y) + .45 * sin(.7 * p.x - .14 * p.z);
+        float bark = sin(.49 * p.x + .35 * p.y + .04 * p.z + warp) * sin(.41 * p.y - .36 * p.x + .015 * p.z);
+        float crack = smoothstep(.45, .89, bark + detail * .28 * fibre);
+        float lichen = smoothstep(.58, .91, -bark + .25 * warp);
+        diffuseColor.rgb *= 1. + detail * .22 * fibre + coarse * (.23 * bark - .78 * crack);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.31, .34, .2), .62 * lichen * coarse);
+      }`)
+  }
+  return paint
+}
 
 let single
 export const stickModel = () => new T.Mesh(single ??= branchGeometry(2, { length: .78 }), barkPaint())

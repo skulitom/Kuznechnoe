@@ -234,27 +234,76 @@ const painted = (g, paint) => {
 }
 const blend = (a, b, f) => new T.Color(a).lerp(new T.Color(b), max(0, min(1, f)))
 
+// Keep the picked fruit indexed. A whole palmful shares one mesh per kind.
+function pickedPart(g, id = part.fruit) {
+  g.deleteAttribute('uv')
+  return g.setAttribute('part', new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(id), 1))
+}
+
+// A surface of revolution with a continuous seam. The radius and height
+// can vary with angle, as at the lobed blossom end of the berries.
+function fruitSkin(profile, sides, sample) {
+  const position = [], color = [], index = [], tint = new T.Color()
+  profile.forEach(([r, h], row) => {
+    for (let i = 0; i < sides; i++) {
+      const a = 2 * PI * i / sides
+      const [radius, y, hue, shade = 1] = sample(r, h, a, row, i)
+      position.push(sin(a) * radius, y, cos(a) * radius)
+      tint.set(hue).multiplyScalar(shade)
+      color.push(tint.r, tint.g, tint.b)
+      if (!row) continue
+      const p = row * sides + i, q = row * sides + (i + 1) % sides
+      index.push(p - sides, q - sides, p, p, q - sides, q)
+    }
+  })
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(position, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(color, 3))
+  g.setIndex(index)
+  g.computeVertexNormals()
+  return pickedPart(g)
+}
+
+function wildStrawberry(outline) {
+  const parts = [], profile = new T.SplineCurve(outline.map(p => new T.Vector2(...p))).getPoints(21).map(p => p.toArray())
+  const seed = new T.SphereGeometry(.019, 5, 3).scale(1, 1.6, .67)
+  parts.push(fruitSkin(profile, 32, (r, h, a, row, i) => {
+    const y = h + .021 * sin(3 * a + 3 * h) * r
+    const radius = r * (1 + .029 * sin(3 * a + h) + .012 * cos(7 * a - 2 * h))
+    const tone = blend(blend(0xbe0e1c, 0xe32027, y + .7), 0xff805c, 2.2 * (y - .18))
+    // Each seed rests lengthwise in its own small depression.
+    if (row > 2 && row < 19 && !(row % 3) && !((i + 2 * row) % (row === 3 ? 8 : 4))) {
+      const slope = Math.atan2(profile[row + 1][0] - profile[row - 1][0], profile[row + 1][1] - profile[row - 1][1])
+      const bit = seed.clone().rotateX(slope).rotateY(a).translate(sin(a) * (radius - .009), y, cos(a) * (radius - .009))
+      parts.push(pickedPart(painted(bit, (x, h) => blend(0xb96827, 0xf5d47c, .61 + 17 * (h - y)))))
+      return [radius - .025, y, tone, .52]
+    }
+    return [radius, y, row > 19 ? 0x557239 : tone, 1 + .075 * sin(11 * a + 33 * y)]
+  }))
+  // Six folded, tapering sepals, each curled a little differently.
+  for (let i = 0; i < 6; i++) {
+    const leaf = new T.PlaneGeometry(1, 1, 2, 4), p = leaf.attributes.position
+    for (let k = 0; k < p.count; k++) {
+      const t = floor(k / 3) / 4, s = k % 3 - 1, w = [.05, .122, .106, .067, .002][floor(k / 3)]
+      p.setXYZ(k, s * w + .04 * t * t, .46 + .026 * (s ? 1 : 0) * w / .12 + .095 * sin(t * 3.4) + .11 * cos(i * 7) * t * t,
+        .03 + t * (.46 + .05 * sin(i * 4)))
+    }
+    leaf.computeVertexNormals()
+    parts.push(pickedPart(painted(leaf, (x, y, z, j) => blend(0x3c7425, 0xa2c954, z + (j % 3 === 1 ? .35 : 0)))
+      .rotateY(i * PI / 3 + .2), part.cup))
+  }
+  return mergeGeometries(parts)
+}
+
 // About one unit across and a little longer than wide, hanging from its cup.
 // +Y is the end with the cup.
 const berries = {}
 export function berryGeometry(fine = true) {
   if (berries[fine]) return berries[fine]
   const outline = [[0, -.72], [.17, -.68], [.33, -.5], [.46, -.2], [.5, .06], [.44, .3], [.27, .45], [0, .47]]
-  const body = painted(new T.LatheGeometry(outline.map(p => new T.Vector2(...p)), fine ? 18 : 8), (x, y, z) =>
+  if (fine) return berries[fine] = wildStrawberry(outline)
+  const body = painted(new T.LatheGeometry(outline.map(p => new T.Vector2(...p)), 8), (x, y, z) =>
     blend(blend(0xc40d18, 0xec2028, (y + .7) * 1.1), 0xff7a5a, (y - .16) * 2.1))
-  const parts = [body]
-  if (fine) {
-    // Seeds sit on the skin in a spiral.
-    for (let i = 0; i < 54; i++) {
-      const y = -.6 + .95 * (i + .5) / 54, a = i * 2.39996
-      let r = 0
-      for (let j = 1; j < outline.length; j++) {
-        const [r0, y0] = outline[j - 1], [r1, y1] = outline[j]
-        if (y >= y0 && y <= y1) r = r0 + (r1 - r0) * (y - y0) / (y1 - y0)
-      }
-      parts.push(painted(new T.IcosahedronGeometry(.026, 0).scale(1, 1.6, 1).translate(cos(a) * r, y, sin(a) * r), () => 0xf3c45c))
-    }
-  }
   const cup = []
   for (let i = 0; i < 6; i++) {
     const a = i * PI / 3 + .2, c = cos(a), s = sin(a)
@@ -266,17 +315,11 @@ export function berryGeometry(fine = true) {
     leaf.setAttribute('normal', new T.Float32BufferAttribute([c * .3, 1, s * .3, c * .3, 1, s * .3, c * .3, 1, s * .3], 3))
     cup.push(painted(leaf, (x, y, z) => blend(0x4f8a35, 0x8cbc55, sqrt(x * x + z * z) * 1.6)))
   }
-  const tag = (list, id) => list.map(g => {
-    const flat = g.index ? g.toNonIndexed() : g
-    return flat.setAttribute('part', new T.Float32BufferAttribute(new Float32Array(flat.attributes.position.count).fill(id), 1))
-  })
-  return berries[fine] = mergeGeometries([...tag(parts, part.fruit), ...tag(cup, part.cup)])
+  return berries[fine] = mergeGeometries([tagged(body, part.fruit), ...cup.map(g => tagged(g, part.cup))])
 }
 
 const tagged = (g, id) => {
-  const flat = g.index ? g.toNonIndexed() : g
-  flat.deleteAttribute('uv')
-  return flat.setAttribute('part', new T.Float32BufferAttribute(new Float32Array(flat.attributes.position.count).fill(id), 1))
+  return pickedPart(g.index ? g.toNonIndexed() : g, id)
 }
 // Flat pointed leaves around a middle, as [distance, height] from base to tip.
 function star(count, wide, from, to, hue, id, turn = 0) {
@@ -289,28 +332,48 @@ function star(count, wide, from, to, hue, id, turn = 0) {
   })
 }
 
+// Both have an indented stem scar and the remains of the flower opposite.
+// Blueberries carry a powdery bloom which rubs off in dark patches.
+function pickedRoundBerry(blue) {
+  const points = blue ? 5 : 4, size = blue ? 1 : .8
+  const profile = [[0, -.337], [.084 * size, -.36], [.127 * size, -.428], [.158 * size, -.465], [.204 * size, -.425],
+    [.282, -.38], [.39, -.297], [.46, -.19], [.495, -.08], [.5, .04], [.47, .174], [.405, .288],
+    [.287, .389], [.184, .44], [.102, .453], [.056, .431], [.035, .409], [.011, .417], [0, .411]]
+  return fruitSkin(profile, 30, (r, h, a, row) => {
+    const lobes = cos(a * points), rim = row === 3 ? max(0, lobes) : 0
+    const radius = r * (1 + .018 * sin(3 * a + h) + .024 * lobes * h - .25 * rim)
+    const y = h * (blue ? 1 : 1.044) - .048 * rim + .022 * r * cos(3 * a)
+    const bloom = sin(9 * r * sin(a) + 7 * h) * cos(11 * r * cos(a) - 6 * h)
+    const skin = blue ? blend(0x283671, 0x94a9e3, .51 + .23 * h + .29 * bloom)
+      : blend(0xb40a1a, 0xff7053, .12 + .21 * bloom + .67 * y * y)
+    const color = row < 2 || row === 16 ? blue ? 0x171932 : 0x4e1812 :
+      row < 4 ? blue ? 0x39447a : 0x811e20 : row > 16 ? blue ? 0x55413b : 0x86503e : skin
+    return [radius, y, color, 1 + .104 * sin(17 * a + 46 * h) * r + (row === 3 ? .19 * lobes : 0)]
+  })
+}
+
 // A blueberry is one unit across, dusted with bloom, with a small crown at -Y.
 const blues = {}
 export function blueberryGeometry(fine = true) {
   if (blues[fine]) return blues[fine]
-  const skin = painted(new T.IcosahedronGeometry(.5, fine ? 4 : 1).scale(1, .92, 1), (x, y, z) => {
+  if (fine) return blues[fine] = pickedRoundBerry(true)
+  const skin = painted(new T.IcosahedronGeometry(.5, 1).scale(1, .92, 1), (x, y, z) => {
     if (y < -.4) return y < -.44 ? 0x161b38 : 0x28325f
     return blend(0x2b3a82, 0x93a7e8, .4 + .75 * y + .26 * sin(x * 7 + z * 4) * cos(z * 6 - y * 5))
   })
-  const crown = fine ? star(5, .07, [.16, -.445], [.25, -.5], 0x4a578c, part.fruit) : []
-  return blues[fine] = mergeGeometries([tagged(skin, part.fruit), ...crown])
+  return blues[fine] = tagged(skin, part.fruit)
 }
 
 // A lingonberry, one unit across: round and shiny, paler on the shaded side.
 const lingons = {}
 export function lingonberryGeometry(fine = true) {
   if (lingons[fine]) return lingons[fine]
-  const skin = painted(new T.IcosahedronGeometry(.5, fine ? 4 : 1).scale(1, .95, 1), (x, y, z) => {
+  if (fine) return lingons[fine] = pickedRoundBerry(false)
+  const skin = painted(new T.IcosahedronGeometry(.5, 1).scale(1, .95, 1), (x, y, z) => {
     if (y < -.43) return 0x5a1418
     return blend(blend(0xe86a55, 0xbd1420, (y + .42) * 3.4), 0xff6a58, (y + .3 * x - .26) * 2.6 + .1 * sin(z * 9))
   })
-  const crown = fine ? star(4, .07, [.13, -.455], [.24, -.5], 0x7d1d1f, part.fruit) : []
-  return lingons[fine] = mergeGeometries([tagged(skin, part.fruit), ...crown])
+  return lingons[fine] = tagged(skin, part.fruit)
 }
 
 // Raspberries are built from their drupelets. On the cane one hangs from its
@@ -320,7 +383,8 @@ export function raspberryGeometry(fine = true, ripe = true) {
   const key = `${fine}${ripe}`
   if (rasps[key]) return rasps[key]
   const parts = [], rows = fine ? 7 : 4, id = ripe ? part.fruit : part.tuft
-  const bead = new T.IcosahedronGeometry(1, fine ? 2 : 0), [dark, light] = ripe ? [0xb01235, 0xf0506e] : [0x9fae5c, 0xe3c9a0]
+  const bead = fine ? new T.SphereGeometry(1, 7, 5) : new T.IcosahedronGeometry(1, 0)
+  const [dark, light] = ripe ? [0xb01235, 0xf0506e] : [0x9fae5c, 0xe3c9a0]
   let n = 0
   for (let i = 0; i < rows; i++) {
     const t = i / (rows - 1), y = .36 - .84 * t, r = .4 * sqrt(max(.02, 1 - (.12 + .84 * t) ** 2.4)), size = fine ? .105 : .19
@@ -328,13 +392,26 @@ export function raspberryGeometry(fine = true, ripe = true) {
     for (let j = 0; j < count; j++) {
       const a = 2 * PI * (j + .5 * (i % 2)) / count, g = bead.clone().scale(size, size, size)
       const tone = .5 + .5 * sin(++n * 12.9)
+      if (fine) {
+        const turn = a + .067 * sin(n * 9), height = y + .014 * cos(n * 8)
+        const radius = r + .009 * sin(n * 11)
+        g.scale(1, 1.07 + .14 * tone, .91 + .13 * tone).rotateY(turn)
+        g.translate(cos(turn) * radius, height, sin(turn) * radius)
+        parts.push(pickedPart(painted(g, (x, h, z) => {
+          const outside = Math.hypot(x, z) - radius
+          return blend(dark, light, .21 * tone + .28 + 2.2 * (h - height) + 3.5 * outside)
+            .multiplyScalar(.77 + 2.4 * outside)
+        }), id))
+        continue
+      }
       g.translate(cos(a) * r, y, sin(a) * r)
       parts.push(tagged(painted(g, (x, h) => blend(dark, light, .26 * tone + .34 + 1.9 * (h - y))), id))
     }
   }
   if (fine) {
     // Looking into the hollow.
-    parts.push(tagged(painted(new T.LatheGeometry([[.32, .37], [.24, .2], [.1, -.08], [0, -.14]].map(p => new T.Vector2(...p)), 14), (x, y) => blend(0x4e0618, 0xb01c3c, (y + .1) * 1.7)), id))
+    parts.push(pickedPart(painted(new T.LatheGeometry([[.32, .37], [.24, .2], [.1, -.08], [0, -.14]].map(p => new T.Vector2(...p)), 14), (x, y) => blend(0x4e0618, 0xb01c3c, (y + .1) * 1.7)), id))
+    parts.push(pickedPart(painted(bead.clone().scale(.093, .086, .092).translate(0, -.487, 0), () => dark), id))
   } else if (ripe) {
     parts.push(tagged(painted(new T.ConeGeometry(.17, .5, 5).rotateX(PI).translate(0, .16, 0), () => 0xefe6bd), part.cup))
     parts.push(...star(5, .11, [.06, .44], [.52, .52], 0x9dbb74, part.cup, .3))
@@ -345,8 +422,8 @@ export function raspberryGeometry(fine = true, ripe = true) {
 // The round head of burdock: overlapping hooked scales, and in summer a tuft
 // of purple flowers with pale tips on top. About one unit across.
 const burs = new Map()
-export function burGeometry(dry = false, fine = true) {
-  const key = `${dry}${fine}`
+export function burGeometry(dry = false, fine = true, loose = fine) {
+  const key = `${dry}${fine}${loose}`
   if (burs.has(key)) return burs.get(key)
   const position = [], normal = [], color = [], parts = [], c = new T.Color()
   const face = (a, b, d, n, hues, id = part.fruit) => [a, b, d].forEach((p, i) => {
@@ -369,16 +446,31 @@ export function burGeometry(dry = false, fine = true) {
     const d = new T.Vector3(cos(a) * r, y, sin(a) * r)
     const side = d.clone().cross(up).normalize(), rise = side.clone().cross(d).normalize()
     // Each scale leans towards the flower and ends in a hook.
-    const base = d.clone().multiplyScalar(.31), wide = fine ? .036 : .055
+    const base = d.clone().multiplyScalar(.31), wide = loose ? .064 + .008 * cos(i * 13) : fine ? .036 : .055
     const mid = d.clone().multiplyScalar(.43).addScaledVector(rise, .03), end = d.clone().multiplyScalar(.52).addScaledVector(rise, .015)
     const n = d.clone().addScaledVector(up, .25).normalize()
     const l = base.clone().addScaledVector(side, wide), m = base.clone().addScaledVector(side, -wide)
     if (fine) {
-      const thin = .012
+      const thin = loose ? .009 + .003 * sin(i * 7) : .012
       const u = mid.clone().addScaledVector(side, thin), w = mid.clone().addScaledVector(side, -thin)
       const hook = end.clone().addScaledVector(rise, -.05).addScaledVector(d, .012)
-      face(l, m, u, n, [scale, scale, tip])
-      face(m, w, u, n, [scale, tip, tip])
+      if (loose) {
+        // A folded bract overlaps its neighbours and curls over at the tip.
+        const ridge = d.clone().multiplyScalar(.38).addScaledVector(rise, .06 + .022 * sin(i * 19))
+        const shade = blend(scale, tip, .37 + .24 * sin(7 * i))
+        const left = n.clone().addScaledVector(side, .7).normalize(), right = n.clone().addScaledVector(side, -.7).normalize()
+        face(l, m, ridge, n, [heart, heart, shade])
+        face(l, ridge, u, left, [scale, shade, tip])
+        face(ridge, m, w, right, [shade, scale, tip])
+        face(ridge, w, u, n, [shade, shade, tip])
+        const elbow = end.clone().lerp(hook, .37)
+        face(w, end, elbow, right, [scale, tip, tip])
+        // The barb folds back towards the scale.
+        face(elbow, hook, hook.clone().addScaledVector(d, -.033).addScaledVector(rise, -.018), left, [tip, tip, shade])
+      } else {
+        face(l, m, u, n, [scale, scale, tip])
+        face(m, w, u, n, [scale, tip, tip])
+      }
       face(u, w, end, n, [tip, tip, tip])
       face(end, end.clone().addScaledVector(side, .014), hook, n, [tip, tip, tip])
     } else face(l, m, end, n, [scale, scale, tip])
@@ -702,9 +794,15 @@ export function clockModel(count = 118) {
   head.position.y = hold
   head.scale.setScalar(clockSize)
   const seats = seedSeats(count).map((d, i) => ({ d, order: .8 * d.y - .6 * d.x - .35 * d.z + .6 * sin(i * 12.9) })).sort((a, b) => a.order - b.order)
-  const seeds = new T.InstancedMesh(seedGeometry(11, .013), looseMaterial(), seats.length)
+  const seeds = new T.InstancedMesh(seedGeometry(15, .017), looseMaterial(), seats.length)
   const matrix = new T.Matrix4(), turn = new T.Quaternion(), one = new T.Vector3(1, 1, 1)
-  seats.forEach(({ d }, i) => seeds.setMatrixAt(i, matrix.compose(d.clone().multiplyScalar(seat), turn.setFromUnitVectors(up, d), one)))
+  const roll = new T.Quaternion()
+  seats.forEach(({ d }, i) => {
+    // A little variation in the silk, still leaving from the same seats.
+    turn.setFromUnitVectors(up, d).multiply(roll.setFromAxisAngle(up, i * 2.4))
+    one.y = .966 + .034 * sin(i * 7.13)
+    seeds.setMatrixAt(i, matrix.compose(d.clone().multiplyScalar(seat), turn, one))
+  })
   seeds.frustumCulled = false
   head.add(knob, seeds)
   model.add(stem(0, 0, hold), head)
@@ -771,7 +869,7 @@ export function burdockGeometry(fine = true) {
       const t = a + (i - 1) * 1.5, out = i ? .062 : .026
       const head = fork.clone().add(v(out, .052 - .03 * (i % 2) + .012 * j, t)), lean = v(.55, 1, t)
       b.tube([fork, head], [.0042, .0032], 0x8f8b5a, part.stem, 0, 4)
-      b.add(burGeometry(false, fine), head.addScaledVector(lean.clone().normalize(), .35 * burSize), lean, burSize * (1.02 - .07 * i), part.fruit, 3 * j + i)
+      b.add(burGeometry(false, fine, false), head.addScaledVector(lean.clone().normalize(), .35 * burSize), lean, burSize * (1.02 - .07 * i), part.fruit, 3 * j + i)
     }
   }
   return b.geometry()
@@ -861,14 +959,22 @@ export const leafLong = .155
 let picked
 export function plantainLeaf() {
   if (picked) return picked
-  const position = [], color = [], index = [], c = new T.Color(), across = 36, along = 18, half = .043
+  const position = [], color = [], index = [], c = new T.Color(), across = 36, along = 28, half = .0425
+  const sunlight = new T.Color(0x93b757), vein = new T.Color(0xb4c481)
   for (let i = 0; i <= along; i++) {
     const t = i / along, [wide] = plantainEdge(min(.99, t))
     for (let j = 0; j <= across; j++) {
       const s = 2 * j / across - 1, rib = j % 6 === 0 && j && j < across, middle = j === across / 2
       const reach = max(wide, .07) * half * (i === along ? .06 : 1)
-      position.push(s * reach, t * leafLong, .006 * s * s * wide - (rib || middle ? .0011 : 0) * wide + .012 * t * t)
-      c.set(middle || t < .16 ? 0xa9bd6c : rib ? 0x86a953 : 0x64963f).lerp(new T.Color(0x8fb457), .25 * t + .06 * sin(j * 5.1 + i * 2.3))
+      const edge = s ** 4, tissue = sin(PI * t) * wide
+      const wave = sin(t * 38 + 3 * s) * edge * tissue, side = Math.abs(s)
+      const thread = max(0, cos(54 * t - side * 13 + sin(6 * s))) ** 5
+      const x = s * reach + .0013 * wave + .0016 * tissue * sin(7 * t)
+      const z = .0055 * s * s * wide + .0113 * t * t - (middle ? .0016 : rib ? .0011 : .00025 * thread) * wide
+      position.push(x, t * leafLong, z + .0025 * wave + .0018 * s * tissue * cos(8 * t))
+      c.set(middle || t < .16 ? 0xa9bd6c : rib ? 0x86a953 : 0x588a37)
+        .lerp(sunlight, .25 * t + .18 * sin(j * .7 + i * .8) * cos(j + i * .47) + .3 * edge)
+        .lerp(vein, .22 * thread * tissue)
       color.push(c.r, c.g, c.b)
       if (i && j) {
         const q = position.length / 3 - 1, d = across + 1
