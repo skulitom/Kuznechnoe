@@ -263,6 +263,24 @@ test('the string and the frill change with the bang', () => {
   assert.ok(rest.reach === 0 && rest.raise === 0)
 })
 
+test('the tab follows the string and each torn rim settles independently', () => {
+  const one = foodModel(popperId), other = foodModel(popperId)
+  const cord = one.group.getObjectByName('string'), rim = one.group.getObjectByName('torn')
+  const rest = one.lips.clone(), tab = new T.Vector3(0, rest.y - cord.position.y, 0)
+  one.animate(swallow.pop - .01)
+  assert.ok(one.lips.x < -.03)
+  assert.ok(cord.localToWorld(tab).distanceTo(one.lips) < 1e-6)
+  assert.deepEqual(other.lips, rest)
+  one.animate(swallow.pop + .01)
+  one.show(0, true)
+  assert.ok(rim.visible && rim.scale.y > 1 && !cord.visible)
+  assert.equal(other.group.getObjectByName('torn').scale.y, 1)
+  one.animate(Infinity)
+  one.show(1)
+  assert.equal(rim.scale.y, 1)
+  assert.ok(one.lips.distanceTo(rest) < 1e-6 && cord.visible)
+})
+
 test('confetti is drawn in one piece and the oldest makes room', () => {
   const scene = new T.Scene(), draw = popperView(scene, false), c = party()
   for (let i = 0; i < 40; i++) {

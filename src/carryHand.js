@@ -22,7 +22,7 @@ import { blowTime, breathAt, breathFor, fluffLeft } from './dandelion.js'
 import { steamer } from './kitchenSpace.js'
 import { flow } from './liquid.js'
 import { foodModel } from './foodModel.js'
-import { food, mealPose, mealTime, plated, remainder, remains } from './foodPlan.js'
+import { food, mealPose, mealTime, plated, remainder, remains, swallow } from './foodPlan.js'
 import { lasts, lineOut, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
 import { deckId } from './tapeList.js'
@@ -748,8 +748,8 @@ export function carryView(camera, ball) {
       } else if (way === 'pop') {
         // Its mouth goes up ahead, away from the face. The other hand takes the
         // string from below, pulls it out and keeps it.
-        group.quaternion.slerp(mealTurn.setFromEuler(euler.set(-.82 - .1 * tug, -.1, .16)), raise)
-        group.position.lerp(mouth.set(h * .24 * wide, -h * .4, -.5), raise)
+        group.quaternion.slerp(mealTurn.setFromEuler(euler.set(-.69 - .1 * tug, .52, .36)), raise)
+        group.position.lerp(mouth.set(h * .31 * wide, -h * .36, -.5), raise)
         group.position.y += h * .05 * tug
         group.position.z += .035 * tug
         if (reach > 0) {
@@ -757,10 +757,12 @@ export function carryView(camera, ball) {
           other.visible = true
           other.scale.setScalar(size)
           spot.copy(lips).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
-          spot.add(mouth.set(-h * .07 * twist, -h * .26 * twist, .02 * twist))
+          // Until it tears free the tab itself leads the fingertips.
+          const released = smooth(age, swallow.pop, swallow.pop + .14)
+          spot.add(mouth.set(-h * .08 * released, -h * .2 * released, .02 * released))
           other.position.set(-h * .75 * wide, -h * 1.7, -.4).lerp(spot, reach)
           other.rotation.set(-.3, .25, -.85 + .25 * twist)
-          }
+        }
       } else if (reach > 0) {
         // Bring the pack over to the other hand, which turns the cap or tears
         // the paper.

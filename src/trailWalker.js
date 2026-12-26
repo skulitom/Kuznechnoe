@@ -516,7 +516,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     const between = snack.lerp(lips, carry)
     between.z -= .05 * Math.sin(Math.PI * carry)
     // The string of a party popper is pulled down, a wrapper aside.
-    if (hand.userData.way === 'pop') between.y -= .13 * twist * reach
+    if (hand.userData.way === 'pop') between.y -= .1 * T.MathUtils.smoothstep(clock, swallow.pop, swallow.pop + .14) * reach
     else between.x -= .05 * twist * reach
     if (morsel) {
       // A fork is level at the mouth, with the food towards it.
