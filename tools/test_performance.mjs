@@ -1914,6 +1914,43 @@ test('frozen lakes skip the reflected scene and the first thawed frame draws it 
   assert.equal(draw(0), 2)
 })
 
+test('a cached courtyard mirror cannot lend its water pixels to the next visit upstairs', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(73, 16 / 9)
+  const streams = { lines: [], nearest() {} }
+  const lake = water(scene, [], null, { value: new T.Vector3() }, false, streams, {}, null,
+    { value: new T.Vector4() }, camera, { value: new T.Matrix4() }, { value: new T.Vector3() })
+  const [mirror] = lake.mirrors
+  scene.updateMatrixWorld()
+  let draws = 0, time = 0, seen
+  const gl = {
+    QUERY_RESULT_AVAILABLE: 1, QUERY_RESULT: 2,
+    createQuery: () => ({}), beginQuery(_, q) { q.seen = seen }, endQuery() {},
+    getQueryParameter: (q, kind) => kind === 1 || q.seen,
+  }
+  const renderer = {
+    getContext: () => gl, getRenderTarget() {}, setRenderTarget() {},
+    xr: {}, shadowMap: {}, state: { buffers: { depth: { setMask() {} } } },
+    render() { draws++ },
+  }
+  const draw = (inside, visible) => {
+    seen = visible
+    if (inside) camera.position.set(1218, 24, 97.175)
+    else camera.position.set(1203.2, 20, 88.2)
+    camera.updateMatrixWorld()
+    lake.tick(++time, { mode: 'walk', ...camera.position })
+    mirror.onBeforeRender(renderer, scene, camera)
+    mirror.onAfterRender(renderer)
+    return draws
+  }
+  assert.equal(draw(false, true), 1)
+  for (let i = 0; i < 3; i++) {
+    assert.equal(draw(true, false), 1, 'no mirror visible from the flat')
+    assert.equal(draw(false, true), 1, 'same cached outdoor view')
+  }
+  assert.equal(draw(true, true), 1)
+  assert.equal(draw(true, true), 2, 'a view of water through an opening still gets a mirror')
+})
+
 test('short trips upstairs and repeated turns inland wait for visible water', () => {
   const camera = new T.PerspectiveCamera(73, 16 / 9)
   const visibility = waterVisibility()

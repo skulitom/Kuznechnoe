@@ -118,6 +118,10 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
         this.matrixWorld.elements[13] = baseY
       }
       if (dy) u.textureMatrix.value.multiply(offset.makeTranslation(0, 0, -dy))
+    } else {
+      // The cached mirror still gets a visibility query. Track its eye
+      // too, or the next jump indoors can inherit the street's answer.
+      visibility.needsMirror(gl, camera, false)
     }
     visibility.begin(gl)
   }
