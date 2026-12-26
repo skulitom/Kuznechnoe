@@ -147,6 +147,8 @@ def friends(pw):
     for p in (host, guest):
         until(p, "t.status==='connected'&&!!t.friend")
     assert 'game=tuesday' in guest.url and state(guest)['food']['bag'] == {}
+    # That was for this walk. It does not change what they play by themselves.
+    assert guest.evaluate("localStorage['kuznechnoe.game']??null") is None
     # Nobody changes the game on the way.
     game(guest)
     assert guest.locator('[data-game=explore]').is_disabled()

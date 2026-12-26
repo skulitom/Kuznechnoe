@@ -39,9 +39,10 @@ function lastGame() {
     return document.wasDiscarded || type === 'reload' || type === 'back_forward' ? undefined : localStorage.getItem(chosen)
   } catch { /* Storage may be blocked. */ }
 }
+// Into the other game, by one's own choice or after a friend's `hash`, which is only for this visit.
 export function enterGame(next, hash) {
   try {
-    localStorage.setItem(chosen, next)
+    if (!hash) localStorage.setItem(chosen, next)
   } catch { /* The address says it as well. */ }
   location.assign(gameLink(next, hash))
 }
