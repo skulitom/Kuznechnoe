@@ -75,7 +75,17 @@ export function ridgeHorizon(heights, houses = []) {
         if (a < low) low = a
         if (a > high) high = a
       }
-      for (let i = Math.floor((middle + low) * turn), last = Math.floor((middle + high) * turn); i <= last; i++) rays[i & sectors - 1].houses.push(house)
+      let first = Math.floor((middle + low) * turn), last = Math.floor((middle + high) * turn)
+      // A wall must span the whole sector with room for the walker's
+      // movement on both sides. Even the farthest corner needs at least
+      // slack / distance radians to do so. Leave wraparound houses to
+      // the exact wall test.
+      if (high - low < Math.PI / 2) {
+        const rim = slack / (d + radius)
+        first = Math.ceil((middle + low + rim) * turn)
+        last = Math.floor((middle + high - rim) * turn) - 1
+      }
+      for (let i = first; i <= last; i++) rays[i & sectors - 1].houses.push(house)
     }
   }
   // For each sector and ring the steepest ground or wall up to there. Nobody looks in all directions
@@ -192,16 +202,18 @@ export function ridgeHorizon(heights, houses = []) {
     if (near < rings[0] || ring < 0) return false
     const rise = max.y - y
     const slope = rise / (rise > 0 ? near : Math.hypot(Math.max(-west, east), Math.max(-north, south)) + slack)
-    // The box is clear of the walker, so it takes up less than half a turn.
+    // Only the two outer corners set the angular span. To the east or
+    // west they are on opposite edges in z. Across the north-south axis
+    // they both lie on the nearer edge.
+    const closer = north > 0 ? north : south
+    const low = west >= 0 ? north : east <= 0 ? south : closer
+    const high = west >= 0 ? south : east <= 0 ? north : closer
     const middle = Math.atan2(north + south, west + east)
-    let left = 0, right = 0
-    for (let i = 0; i < 4; i++) {
-      let a = Math.atan2(i & 1 ? south : north, i & 2 ? east : west) - middle
-      if (a > Math.PI) a -= 2 * Math.PI
-      else if (a < -Math.PI) a += 2 * Math.PI
-      if (a < left) left = a
-      if (a > right) right = a
-    }
+    let left = Math.atan2(low, low > 0 ? east : west) - middle
+    let right = Math.atan2(high, high > 0 ? west : east) - middle
+    // A westward box may straddle the jump from pi to minus pi.
+    if (left > Math.PI) left -= 2 * Math.PI
+    if (right < -Math.PI) right += 2 * Math.PI
     for (let i = Math.floor((middle + left) * turn), last = Math.floor((middle + right) * turn); i <= last; i++) {
       const sector = i & sectors - 1, ray = rays[sector]
       if (ray.made <= ring) work(now, sector, ring + 1)
