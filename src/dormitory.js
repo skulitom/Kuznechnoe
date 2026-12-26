@@ -214,8 +214,8 @@ export function dormitory({ data, H, frame, rod, solid, tops, apron, plants, sur
   }
 
   // A strip of wall with holes, and the brick reveals of every hole.
-  function wall(side, l, r, lo, hi, holes = []) {
-    const face = (a, b, c, d) => b - a > 1e-3 && d - c > 1e-3 && masonry(side, a, b, c, d)
+  function wall(side, l, r, lo, hi, holes = [], tint) {
+    const face = (a, b, c, d) => b - a > 1e-3 && d - c > 1e-3 && masonry(side, a, b, c, d, 0, tint)
     let from = l
     for (const [left, right, bottom, top] of [...holes].sort((a, b) => a[0] - b[0])) {
       face(from, left, lo, hi)
@@ -271,8 +271,41 @@ export function dormitory({ data, H, frame, rod, solid, tops, apron, plants, sur
   storeys(main, bays[1][1], L, range(16, 19).map(columnAt))
   vents(main, columnAt)
   const linen = [0xe6e4dc, 0x8fa3b8, 0xc78f86, 0xd9cfa8, 0x6f7f9a, 0xe9e6e0, 0xa9b49a]
+  // Keep the positions and colours of the washing. Peg the cloth to the same
+  // short straight segments that carry the weight of each line between hooks.
+  function washing(l, r, y) {
+    const { local, box } = main
+    const height = t => y + 2.02 - .34 * t * (1 - t)
+    const line = (u, w) => {
+      const t = (u - l) / (r - l), start = Math.floor(8 * t) / 8
+      return local(u, height(start) + 8 * (t - start) * (height(start + .125) - height(start)), w)
+    }
+    for (const w of [-.38, -.72]) {
+      for (const x of [l, r]) box(x, y + 2.02, w, .056, .085, .064, 0x544f49)
+      for (let i = 0; i < 8; i++) rod(line(l + (r - l) * i / 8, w), line(l + (r - l) * (i + 1) / 8, w), .006, 0x9b9a92)
+    }
+    for (let u = l + .3 + random(); u < r - .8;) {
+      const span = min(r - .075 - u, .35 + .75 * random()), drop = .4 + .7 * random(), w = random() < .5 ? -.38 : -.72
+      const skew = .2 * random() - .1, colour = new T.Color(linen[random() * 7 | 0])
+      const edge = i => {
+        const t = i / 6, x = u + span * t, top = line(x, w)
+        const fold = i % 2 ? .038 : -.029
+        return [local(x, y + 2.02 - drop * (1 + skew * t), w + fold), top]
+      }
+      let [a, b] = edge(0)
+      for (let i = 1; i <= 6; i++) {
+        const [c, d] = edge(i)
+        solid.face([a, c, d, b], colour.clone().multiplyScalar(i % 2 ? .89 : 1))
+        a = c
+        b = d
+      }
+      for (const x of [u + .04, u + span - .04]) box(x, line(x, w).y - base, w, .026, .087, .04, 0xa98561)
+      u += span + .1 + .9 * random()
+    }
+  }
+  const deep = 1.3, inner = frame(...at(0, -deep), turnOfFront)
   for (const [n, [l, r]] of bays.entries()) {
-    const deep = 1.3, low = floorAt(1), high = floorAt(5) - .3, lights = balconies[n].map(i => small(columnAt(i)))
+    const low = floorAt(1), high = floorAt(5) - .3, lights = balconies[n].map(i => small(columnAt(i)))
     for (const [hole, tile] of lights) glass(main, hole, tile)
     wall(main, l, r, plinth, low, lights.map(([hole]) => hole))
     masonry(main, l, r, high, eaves)
@@ -280,7 +313,14 @@ export function dormitory({ data, H, frame, rod, solid, tops, apron, plants, sur
     for (const u of [l, r]) brick.face([local(u, low, 0), local(u, low, -deep), local(u, high, -deep), local(u, high, 0)], 0xd9d4c8, corners([0, deep, low, high].map(v => v / brickTile)))
     for (let k = 1; k < 5; k++) {
       const y = floorAt(k), top = y + storey - .2
-      masonry(main, l, r, y, k === 4 ? high : top, -deep, 0xcfc9bc)
+      // The inner brickwork returns to the glass behind each opening.
+      const window = [l + .75, l + 2.35, y + .9, y + 2.35], door = [r - 1.75, r - .95, y + .04, y + 2.2]
+      wall(inner, l, r, y, k === 4 ? high : top, [window, door], 0xcfc9bc)
+      glass(inner, window, pick(), false)
+      glass(inner, door, tiles.balcony, false)
+      inner.box(l + 1.55, y + .87, -.02, 1.71, .06, .23, pale)
+      inner.box(r - 1.35, y + .02, -.02, .84, .04, .23, 0x8e877d)
+      inner.box(r - 1.68, y + .97, -.092, .027, .16, .08, 0x615c51)
       // The slab, then a low wall of brick with a rail on top.
       solid.face(quad(main, l, r, y - .2, y, .04), 0xa8a397)
       solid.face([local(l, y - .2, -deep), local(r, y - .2, -deep), local(r, y - .2, .04), local(l, y - .2, .04)], 0x8c877b)
@@ -291,25 +331,17 @@ export function dormitory({ data, H, frame, rod, solid, tops, apron, plants, sur
       const iron = [0x59615c, 0x4e6a78, 0x6b6257, 0x5a5f61][(k + n) % 4]
       for (const h of [.86, 1.1]) rod(local(l, y + h, -.06), local(r, y + h, -.06), .017, iron)
       for (let u = l + .5; u < r; u += 1.02) rod(local(u, y + .58, -.06), local(u, y + 1.1, -.06), .014, iron)
-      // A window on the left and a door on the right.
-      const pane = (a, b, lo, hi, tile) => {
-        panes.face(quad(main, a, b, lo, hi, -deep + .02), 0xffffff, part(tile))
-        light(tile, b - a, hi - lo)
-      }
-      pane(l + .75, l + 2.35, y + .9, y + 2.35, pick())
-      pane(r - 1.75, r - .95, y + .04, y + 2.2, tiles.balcony)
       // Washing on two lines in most of them, or a cupboard and a ladder.
-      if ((k * 3 + n * 2) % 4) {
-        for (const w of [-.38, -.72]) rod(local(l, y + 2.02, w), local(r, y + 2.02, w), .006, 0x9b9a92)
-        for (let u = l + .3 + random(); u < r - .8;) {
-          const span = .35 + .75 * random(), drop = .4 + .7 * random(), w = random() < .5 ? -.38 : -.72
-          solid.face([local(u, y + 2.02 - drop, w + .03), local(u + span, y + 2.02 - drop * (.9 + .2 * random()), w - .02), local(u + span, y + 2.02, w), local(u, y + 2.02, w)], linen[random() * 7 | 0])
-          u += span + .1 + .9 * random()
-        }
-      } else {
+      if ((k * 3 + n * 2) % 4) washing(l, r, y)
+      else {
         box(r - .45, y + .85, -deep + .3, .8, 1.7, .5, 0x8a7a63)
-        rod(local(l + .3, y + .02, -.3), local(l + .42, y + 2.1, -.95), .02, 0xa08c68)
-        rod(local(l + .65, y + .02, -.3), local(l + .77, y + 2.1, -.95), .02, 0xa08c68)
+        for (const sign of [-1, 1]) {
+          box(r - .45 + sign * .193, y + .86, -deep + .56, .374, 1.62, .026, 0x948069)
+          box(r - .45 + sign * .05, y + .93, -deep + .59, .025, .12, .04, dark)
+        }
+        const stile = (x, t) => local(l + x + .08 * t, y + 2.1 * t, -.3 - (deep - .32) * t)
+        for (const x of [.25, .6]) rod(stile(x, 0), stile(x, 1), .023, 0xa08c68)
+        for (let i = 1; i <= 7; i++) rod(stile(.25, i / 8), stile(.6, i / 8), .018, 0xb09974)
       }
       // Boxes of flowers on the rail of the lower flats.
       if (k < 4 && (k + n) % 2) for (let i = 0; i < 3; i++) {
@@ -329,11 +361,17 @@ export function dormitory({ data, H, frame, rod, solid, tops, apron, plants, sur
     solid.face([local(from, low, deep), local(to, low, deep), local(to, low, 0), local(from, low, 0)], 0x8f8a7d)
     const slant = (a, b, c, d, n) => { for (let i = 0; i < n; i++) { const m = (p, q, t) => p.clone().lerp(q, t); art.face([m(a, b, i / n), m(a, b, (i + 1) / n), m(d, c, (i + 1) / n), m(d, c, i / n)], 0xffffff, part(tiles.fascia)) } }
     slant(local(from, low, deep), local(to, low, deep), local(to + .32, top, eave), local(from - .32, top, eave), 4)
-    slant(local(from, low, 0), local(from, low, deep), local(from - .32, top, eave), local(from - .32, top, 0), 2)
-    slant(local(to, low, deep), local(to, low, 0), local(to + .32, top, 0), local(to + .32, top, eave), 2)
+    slant(local(from, low, 0), local(from, low, deep), local(from - .32, top, eave), local(from - .32, top + .16, 0), 2)
+    slant(local(to, low, deep), local(to, low, 0), local(to + .32, top + .16, 0), local(to + .32, top, eave), 2)
+    // The folded edge returns up both sloping ends to the brick. The
+    // thickness of the flashing and post caps is estimated.
+    box(mid, top, eave, to - from + .68, .071, .044, 0x686960)
+    for (const x of [from - .32, to + .32]) rod(local(x, top, eave), local(x, top + .16, 0), .033, 0x686960)
     for (const [i, u] of posts.entries()) {
       const p = local(u, 0, deep - .1), foot = H(p.x, p.z) - base
       box(u, (foot + low) / 2 - .1, deep - .1, .13, low - foot + .2, .13, 0x7ba786)
+      box(u, low - .047, deep - .1, .29, .094, .27, 0x61826c)
+      box(u, foot + (i ? .135 : .464), deep - .1, .263, .058, .263, 0x586a5e)
       if (!i) box(u, foot + .16, deep - .1, .46, .56, .46, 0xa39f93)
     }
     // The green porch with its brown door standing open.
@@ -345,9 +383,20 @@ export function dormitory({ data, H, frame, rod, solid, tops, apron, plants, sur
     board([local(l, -.3, 0), local(l, -.3, w), local(l, high, w), local(l, high, 0)], w, 1)
     board([local(r, -.3, w), local(r, -.3, 0), local(r, high, 0), local(r, high, w)], w, 1)
     solid.face(quad(main, a, b, -.1, 2.06, w - .16), 0x171513)
+    for (const x of [a, b]) box(x, 1.096, w - .058, .049, 1.93, .224, 0x57463a)
+    box((a + b) / 2, 2.093, w - .058, b - a + .05, .07, .224, 0x6b5443)
     solid.face([local(l, high, 0), local(l, high, w), local(r, high, w), local(r, high, 0)], 0x5c7a66)
-    art.face([local(b, .06, w), local(b + .3, .06, w + .88), local(b + .3, 2.04, w + .88), local(b, 2.04, w)], 0xffffff, part(tiles.door))
-    box((a + b) / 2, .0, w + .3, 1.3, .16, .62, 0x9c978b)
+    // Keep the open door against the green siding, inside the footprint
+    // of the old tread and clear of the walk from the yard.
+    const leaf = frame(...at(b - .034, w + .054), turnOfFront + .31)
+    leaf.box(.46, 1.105, 0, .92, 1.86, .046, 0x4b3329)
+    const uv = part(tiles.door)
+    art.face(quad(leaf, 0, .92, .175, 2.035, .025), 0xffffff, [...uv.slice(2, 4), ...uv.slice(0, 2), ...uv.slice(6), ...uv.slice(4, 6)])
+    for (const y of [.37, 1.84]) rod(leaf.local(0, y, 0), leaf.local(0, y + .14, 0), .024, dark)
+    for (const y of [1, 1.14]) leaf.box(.804, y, .052, .026, .026, .062, pale)
+    leaf.box(.804, 1.07, .083, .025, .17, .025, pale)
+    box((a + b) / 2, .026, w + .21, 1.3, .208, .82, 0x9c978b)
+    box((a + b) / 2, .146, w - .042, b - a, .032, .245, 0x715945)
     art.face(quad(main, l - 1.6, l - .72, 1.15, 1.72, .02), 0xffffff, part(tiles.notices))
     lamp([l - .5, 2.72, .05], [l - .5, 2.86, .5], .7)
     lamp([mid + 1.2, 4.6, .04], [mid + 1.2, 4.95, .9], .8)
