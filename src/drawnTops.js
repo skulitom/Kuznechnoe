@@ -39,11 +39,11 @@ export function drawnTops({ collect, measured }, ground, closed = () => false, n
     if (!measured(x + wide / 2, z + wide / 2)) return kept
     const made = { time, tops: [], walls: [], others: [] }
     const { data: d, count } = collect(x, flat ? y - 1 : y, z, x + wide, flat ? y + 1.8 : 1e4, z + wide, false, false,
-      flat ? undefined : mesh => made.others.push({ mesh, seen: mesh.visible, at: mesh.matrixWorld.elements.slice() }))
+      flat ? undefined : mesh => made.others.push({ mesh, seen: mesh.visible, at: mesh.matrixWorld.elements.slice() }), flat)
     for (let k = 0, o = 0; k < count; k++, o += faceFields) {
       const ny = d[o + 19], high = max(d[o + 1], d[o + 4], d[o + 7]), lies = abs(ny) >= level
-      // Doors and the insides of rooms have rules of their own, and wires and twigs give way.
-      if (flat ? d[o + 21] & 2 || !lies && (high < y || narrow(d, o)) : !lies && abs(ny) >= upright) continue
+      // Wires and twigs give way.
+      if (!lies && (flat ? high < y || narrow(d, o) : abs(ny) >= upright)) continue
       if (!(flat && lies) && high < ground((d[o] + d[o + 3] + d[o + 6]) / 3, (d[o + 2] + d[o + 5] + d[o + 8]) / 3) + kerb) continue
       if (!lies) made.walls.push({ c: d.slice(o, o + 9), nx: d[o + 18], nz: d[o + 20], kind: d[o + 21], high, low: min(d[o + 1], d[o + 4], d[o + 7]),
         west: min(d[o], d[o + 3], d[o + 6]), east: max(d[o], d[o + 3], d[o + 6]), north: min(d[o + 2], d[o + 5], d[o + 8]), south: max(d[o + 2], d[o + 5], d[o + 8]) })

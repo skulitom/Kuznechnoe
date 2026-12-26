@@ -298,3 +298,22 @@ test('a top goes where its thing goes, and nobody stands on what lives or is clo
   wait(5000)
   near(tops.height(4, 0), ground + 1, 1e-4, 'it is here now')
 })
+
+test('a step on the pavement skips the faces of furniture and moving things, a climb still finds them', () => {
+  const shelf = new T.Mesh(new T.BoxGeometry(1, 1.5, 1), new T.MeshBasicMaterial())
+  const cart = new T.Mesh(new T.BoxGeometry(1, 1, 1), material)
+  shelf.position.set(.8, ground + .75, 1)
+  cart.position.set(2.2, ground + .5, 1)
+  const { tops } = yard([box(1.5, 0, 1.5, 3, .03, 3)], [], { more: [shelf, cart] })
+  const reads = new Set()
+  for (const mesh of [shelf, cart]) {
+    const { position } = mesh.geometry.attributes, { array } = position
+    Object.defineProperty(position, 'array', { get() { reads.add(mesh); return array } })
+  }
+  near(tops.under(.8, 1, ground, .2), ground + .03, 1e-5)
+  assert.equal(tops.stop(2.2, .45, 2.2, .25, ground + .5, ground + 1.8), null)
+  assert.equal(reads.size, 0)
+  near(tops.height(.8, 1), ground + 1.5, 1e-5)
+  near(tops.height(2.2, 1), ground + 1, 1e-5)
+  assert.equal(reads.size, 2)
+})

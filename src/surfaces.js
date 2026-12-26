@@ -227,8 +227,9 @@ export function surfaces(scene) {
   // Wire fences and goal nets only count for `nets`: a ball does not get through, and paint does.
   // `rocky` is false for hands and boots. They have the rock from elsewhere, see climbable.js, and
   // never use a cat, a friend or an apple on a market stall as a step. `moved` hears of every thing
-  // with a transform of its own.
-  function collect(x0, y0, z0, x1, y1, z1, nets, rocky = true, moved) {
+  // with a transform of its own. At street level doors and room interiors already
+  // have their own rules. Skip their faces before transforming and copying them.
+  function collect(x0, y0, z0, x1, y1, z1, nets, rocky = true, moved, street = false) {
     let n = 0
     const c = new Float32Array(9), v = [0, 0, 0]
     const apart = (a, i) => a[i] > x1 || a[i + 3] < x0 || a[i + 2] > z1 || a[i + 5] < z0 || a[i + 1] > y1 || a[i + 4] < y0
@@ -295,6 +296,7 @@ export function surfaces(scene) {
           local = []
           break
         }
+        if (street && place) break
         if (mesh.isInstancedMesh) {
           if (!rocky && Math.max(box[b + 3] - box[b], box[b + 4] - box[b + 1], box[b + 5] - box[b + 2]) < .2) continue
           // Batches pick the list for the current distance, and this is close.
@@ -316,7 +318,7 @@ export function surfaces(scene) {
         }
       }
     }
-    for (const [mesh, living] of moving) {
+    if (!street) for (const [mesh, living] of moving) {
       if (!mesh.parent) {
         moving.delete(mesh)
         continue
