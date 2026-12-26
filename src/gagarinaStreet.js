@@ -2,7 +2,10 @@ import { openBin } from './openBin.js'
 import { avenueTree } from './avenue.js'
 import { dandelion } from './treePlacement.js'
 import { kerbLayer } from './kerbstones.js'
+import { blot } from './roadFurniture.js'
 import { gagarina, lowerWidth, half, forkIndex, streetLine, streetPoint, maples, flowerBed, bracedPole, farPole, oldSlab, turnTrees } from './gagarinaPlan.js'
+
+const driveEdge = -5.62
 
 // The road itself. Beside No. 7 a kerb holds back the lawn. Across from it the maples in front
 // of the hall stand in bare earth. Above the fork there are no kerbs, only worn dirt shoulders.
@@ -16,11 +19,18 @@ export function gagarinaRoad(line, name, w, { strip, asphalt, roads }) {
     for (let z = from; z < to; z += step) points.push(streetPoint(line, z, off).slice(0, 2))
     return [...points, streetPoint(line, to, off).slice(0, 2)]
   }
-  strip(roads, beside(-147.4, -111.5, -half - .55), 2.6, .052, 0xaea48e)
+  // Carry the earth under both the hall kerb and the asphalt. The loose
+  // outer few centimetres of this strip are lost to the ragged edge.
+  strip(roads, beside(-147.4, -111.5, driveEdge + 1.08), 2.6, .052, 0xaea48e)
   strip(asphalt, lower, lowerWidth, .087, 0x808080)
   strip(roads, upper, w + .85, .052, 0xc6bba3)
   // Traffic has widened the climb towards the hospital into the east bank.
-  strip(roads, beside(-24, 28.4, -1.05), 9.1, .057, 0xaea48e)
+  // Only that shoulder spreads. Let grass come in around the stones
+  // and the turnout, keeping the opposite verge at its normal width.
+  const bank = [[-24, 4.25], [-19, 5.25], [-15, 5.48], [-10, 5.02], [-7, 5.38],
+    [-2.4, 4.9], [1, 5.48], [4.9, 5.05], [8, 5.45], [12.6, 4.99],
+    [16, 5.35], [19.5, 5.55], [23, 5.16], [28.4, 4.1]]
+  strip(roads, bank.map(([z, reach]) => streetPoint(line, z, 1.3 - reach).slice(0, 2)), 2.6, .057, 0xaea48e)
   strip(asphalt, upper, w, .087, 0x808080)
   // The centre line runs unbroken past the hall, then in long dashes to Yubileynaya.
   for (const [from, to] of [[-131, -110.2], [-139.6, -133.2], [-147.9, -141.7], [-156.1, -150.1], [-164.4, -158.5], [-172, -166.7]])
@@ -51,7 +61,7 @@ export function lawnKerb(line) {
 // Between the maples and the drive in front of the hall.
 export function driveKerb(line) {
   const points = []
-  for (let z = -147.6; z < -113; z += 3.4) points.push(streetPoint(line, z, -5.62).slice(0, 2))
+  for (let z = -147.6; z < -113; z += 3.4) points.push(streetPoint(line, z, driveEdge).slice(0, 2))
   return points
 }
 
@@ -67,7 +77,10 @@ export function gagarinaStreet({ lines, H, V, frame, rod, cable, solid, apron, b
   const lay = kerbLayer({ H, V, solid, cover, rand })
   for (const kerb of [lawnKerb(line), streetKerb(line), driveKerb(line)]) lay(kerb)
 
+  const ground = { spot: (z, off) => streetPoint(line, z, off), H }
   for (const [z, off] of maples) {
+    // Dark, undisturbed soil at the trunks on the otherwise trodden strip.
+    if (z < -110) blot(roads, [z, off, .81, .59], .063, 0x8e7961, ground)
     const [x, v, angle] = streetPoint(line, z, off)
     avenueTree(frame(x, H(x, v), v, angle).local, rand, rod, plants)
   }

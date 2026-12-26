@@ -1,5 +1,7 @@
 import { roadFurniture } from './roadFurniture.js'
 import { joined } from './streetLine.js'
+import { crossSection, roadSections } from './paving.js'
+import { dist, mix } from './lineGeometry.js'
 import { driveStart, onRailApron } from './zelyonaya.js'
 import {
   zelyonayaName, laneWidth, laneLength, spot, backLane, plotDrive, sideTracks, plotTrees, woodTrees, polePlaces, bracedPole, lampPoles, cellar, slab, beds,
@@ -18,7 +20,17 @@ export function zelyonayaRoad(line, name, w, { strip, gravel, footway, boulder }
   }
   if (same(line, backLane)) {
     strip(gravel, line.slice(0, 7), 4, .078, 0xb5aba0)
-    strip(footway, line.slice(6, 16), 2.3, .044, 0xb0a48a, 2.9)
+    // At either end of the grass track the wheels still share a bed
+    // of loose gravel. Leave those nodes intact for the junctions.
+    const start = mix(line[6], line[7], 5 / dist(line[6], line[7]))
+    const end = mix(line[15], line[14], 6 / dist(line[15], line[14]))
+    for (const pair of [[line[6], start], [end, line[15]]])
+      strip(footway, pair, 2.3, .044, 0xb0a48a, 2.9)
+    // Match the spacing of the gravel ruts around each bend. Both
+    // treads use the shared path tiles, leaving the grass between them.
+    const bends = roadSections([start, ...line.slice(7, 15), end], 1.15)
+    for (const side of [-.79, .79])
+      strip(footway, bends.map(p => crossSection(p, side)), .72, .044, 0xb0a48a, 2.9)
     strip(gravel, line.slice(15), 5.2, .078, 0xbfb1a4)
     return true
   }
@@ -34,6 +46,17 @@ export function zelyonayaRoad(line, name, w, { strip, gravel, footway, boulder }
     return true
   }
   return false
+}
+
+export function plotAccess({ strip, apron, gravel }) {
+  // The pale drive turns between the shed and the small tree, then
+  // passes through the fence opening to the middle of the back lane.
+  const drive = [[596.6, 491.4], [596.2, 494.4], [596.05, 497.9], [597.7, 500.7],
+    [600.4, 503.7], [602.8, 507.6], mix(backLane[15], backLane[14], .14)]
+  strip(apron, drive, 3.3, .05, 0xc6c0b2, 3.6)
+  // Keep the rear edge under the timber and old concrete. The near
+  // edge of the turning place meets the narrower drive along its length.
+  strip(gravel, [[497.8, 315.1], [512.6, 312.7]], 11.2, .033, 0xb8ac9f, 4.6)
 }
 
 export function zelyonayaStreet({ H, V, frame, rod, cable, solid, tops, apron, strip, gravel, plants, garageBatches, roadLookup }) {
@@ -115,9 +138,7 @@ export function zelyonayaStreet({ H, V, frame, rod, cable, solid, tops, apron, s
     box(0, .55, 0, .07, 1.3, .07, 0xd9b52c)
     box(0, 1.12, .045, .2, .27, .02, 0xe8c63a)
   }
-  // The pale drive by the house at the bend, and the turning place with timber and old concrete.
-  strip(apron, [[596.6, 491.4], [599.2, 499], [602.8, 507.6]], 3.3, .05, 0xc6c0b2, 3.6)
-  strip(gravel, [[497.6, 313.8], [512.4, 311.4]], 8.6, .033, 0xb8ac9f, 4.6)
+  plotAccess({ strip, apron, gravel })
   for (const [x, z, a, w, h, d, tone] of [[509.4, 309.6, .2, 3.2, .42, .5, 0x9f9a8e], [508.8, 310.4, .34, 2.6, .36, .46, 0x8e897d], [511.2, 313.4, 1.1, 2.1, .5, .9, 0x7b6a54], [506.4, 308.8, .1, 1.1, .62, .8, 0xa39d90]])
     frame(x, H(x, z), z, a).box(0, h / 2 - .06, 0, w, h, d, tone)
 
