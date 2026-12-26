@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { periods, skies } from '../src/conditions.js'
-import { birdIds, birds, crew, crumbIds, crumbs, cranePair, groundFlock, gulls, inWedge, isAbout, swifts, underRoof, waterFlocks, wedge } from '../src/birdPlan.js'
+import { birdIds, birds, crew, crumbIds, crumbs, cranePair, groundFlock, gulls, inWedge, isAbout, roofPigeons, swifts, underRoof, waterFlocks, wedge } from '../src/birdPlan.js'
+import { roofField } from '../src/roofWalk.js'
 import { flocks, sight } from '../src/birds.js'
 import { birdGeometry, birdShapes, birdView } from '../src/birdView.js'
 import { calls } from '../src/farCalls.js'
@@ -53,6 +54,39 @@ test('flocks lie on open water of every larger lake, and there is one pair of sw
   assert.ok(gulls(town.lakes).length > 10)
   const roofs = swifts([[0, 0], [50, 0], [400, 0]])
   assert.equal(roofs.length, 2)
+})
+
+test('pigeons rise in a staggered group from a real roof, out of reach of cats and crumbs below', () => {
+  const roof = roofField(), ring = [[50, 0], [70, 0], [70, 10], [50, 10]]
+  const blocks = [['home', ring, 'apartments']]
+  assert.deepEqual(roofPigeons(blocks, roof), [])
+  roof.face(ring.map(([x, z]) => [x, 13, z]))
+  const ledges = roofPigeons(blocks, roof), count = ledges[0].ledge.length
+  const townLedges = roofPigeons(town.buildings, { height: () => 10 })
+  assert.ok(townLedges.length > 5)
+  for (const p of townLedges) assert.ok(townLedges.every(q => p === q || hypot(p.x - q.x, p.z - q.z) >= 90))
+  const options = { ledges, spots: [], where: () => undefined, flock: null }
+  const { life, s, run } = scene(options)
+  s.food = 'borodinsky'
+  run(2)
+  assert.equal(life.prey(60, 0, 5), null)
+  assert.equal(life.company, 0)
+  assert.equal(life.list.length, count)
+  assert.ok(life.list.every(b => b.mode === 'perch' && b.y === 13 && roof.height(b.x, b.z) === 13))
+  let stagger = false, high = false, calls = 0
+  run(17, [], list => {
+    const flying = list.filter(b => b.mode === 'fly')
+    stagger ||= flying.length > 0 && flying.length < count && flying.length < list.length
+    high ||= flying.length === count && flying.every(b => b.y > 16 && b.z < 0)
+    calls += life.calls.filter(c => c.wings && c.count === count).length
+  })
+  assert.ok(stagger && high && calls === 1)
+  const quiet = scene({ ...options, reduced: true })
+  quiet.run(20)
+  assert.ok(quiet.life.list.every(b => b.mode === 'perch'))
+  quiet.life.disturb({ kind: 'paper', x: 60, y: 13, z: 0, radius: 2 })
+  quiet.run(1)
+  assert.ok(quiet.life.list.every(b => b.mode === 'fly'))
 })
 
 test('ducklings only in summer, behind their mother', () => {

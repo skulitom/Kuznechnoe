@@ -676,7 +676,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const puddles = standingPools(season)
   const { wildlife, showWildlife } = await wildlifeScene({
     scene, camera, renderer, prepare: materials.prepare, reduced, rest, breeze,
-    data, houses, rafts, brush, lowPlants, patches, atlas, plants, forage,
+    data, houses, roof, rafts, brush, lowPlants, patches, atlas, plants, forage,
     land: {
       floor, lakeAt, streams, roofed, exposed, trodden, railLines,
       landKind, nearHouse, fieldGround, everyTree, woods, stems,

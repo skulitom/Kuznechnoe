@@ -131,6 +131,37 @@ export function swifts(roofs) {
   return out
 }
 
+// A row just inside the eaves, using the same roof faces that hold a walker.
+// Skip short edges, missing roofs and places where a gable splits the row.
+export function roofPigeons(buildings, roof) {
+  const out = []
+  for (const [id, ring, kind] of buildings) {
+    if (kind !== 'apartments') continue
+    let edge, longest = 6, area = 0
+    ring.forEach(([x, z], i) => {
+      const [u, v] = ring[(i + 1) % ring.length], d = hypot(u - x, v - z)
+      area += x * v - z * u
+      if (d > longest) {
+        longest = d
+        edge = [(x + u) / 2, (z + v) / 2, (u - x) / d, (v - z) / d]
+      }
+    })
+    if (!edge) continue
+    const [x, z, dx, dz] = edge, sign = area > 0 ? 1 : -1
+    if (out.some(p => hypot(p.x - x, p.z - z) < 90)) continue
+    const seed = hash(x, z, 216), count = 4 + floor(3 * seed)
+    const ledge = Array.from({ length: count }, (_, i) => {
+      const along = .68 * (i - (count - 1) / 2), inset = sign * (.18 + .2 * hash(x, i, 217))
+      const a = x + along * dx - inset * dz, b = z + along * dz + inset * dx
+      return { x: a, y: roof.height(a, b, true), z: b }
+    })
+    if (sign > 0) ledge.reverse() // left to right as they face out
+    if (ledge.every(q => Number.isFinite(q.y) && abs(q.y - ledge[0].y) < .45))
+      out.push({ x, z, id: 'roof' + id, kind: 'pigeon', seed, ledge, out: Math.atan2(sign * dz, -sign * dx) })
+  }
+  return out
+}
+
 // Where pigeons can always be found by day: open places by the shops, the bus stops, the
 // station and the blocks of flats.
 export const pigeonSpots = [

@@ -9,7 +9,7 @@ import { insectView } from './insectView.js'
 import { dragonflyLife } from './dragonflies.js'
 import { besideBrook, perches } from './dragonflyPlan.js'
 import { dragonflyView } from './dragonflyView.js'
-import { besideWays, cranePair, gulls, swifts, waterFlocks } from './birdPlan.js'
+import { besideWays, cranePair, gulls, roofPigeons, swifts, waterFlocks } from './birdPlan.js'
 import { catPaths } from './catPaths.js'
 import { cats as catHomes } from './cats.js'
 import { flocks } from './birds.js'
@@ -26,7 +26,7 @@ import { cricketView } from './cricketView.js'
 // All four groups that avoid walls share the village's house index.
 export async function wildlifeScene({
   scene, camera, renderer, prepare, reduced, rest, breeze,
-  data: { buildings, lakes }, houses, land, rafts, brush,
+  data: { buildings, lakes }, houses, roof, land, rafts, brush,
   lowPlants, patches, atlas, plants, forage,
 }) {
   const { floor, lakeAt, streams, roofed, exposed, trodden, fieldGround, everyTree } = land
@@ -75,6 +75,7 @@ export async function wildlifeScene({
   const birds = flocks({
     ponds: waterFlocks(lakes, lakeAt), soaring: gulls(lakes),
     roofs: swifts(buildings.filter(b => b[2] === 'apartments').map(b => middle(b[1]))),
+    ledges: roof && roofPigeons(buildings, roof),
     beside: besideWays(new Set([...catPaths(catHomes).values()].flat())),
     cranes: cranePair(sites.craneGrass), crown: sites.crown,
     where: sites.birdGround, water: lakeAt, ground: floor, clear: houses, reduced,

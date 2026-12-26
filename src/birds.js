@@ -16,7 +16,7 @@ const rest = 75
 
 // `where` names the ground, `water` the level of open water, `crown` finds a tree to
 // hide in and `clear` whether the way there is free of houses.
-export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spots = pigeonSpots, cranes, where, water, ground, crown = () => null, clear = () => true, reduced = false, random = Math.random }) {
+export function flocks({ ponds = [], soaring = [], roofs = [], ledges = [], beside = [], spots = pigeonSpots, cranes, where, water, ground, crown = () => null, clear = () => true, reduced = false, random = Math.random }) {
   const live = new Map(), gone = new Map(), last = new Map(), place = (x, z, kind) => open(x, z) && where(x, z, kind)
   // Seeds on the ground, and the meals they belong to.
   let grain = [], meals = [], served = 0
@@ -48,7 +48,11 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
   }
   function settle(plan, s) {
     const flock = { ...plan, members: [], alarm: 0 }
-    if (plan.level !== undefined && !plan.air) {
+    if (plan.ledge) {
+      for (const { x, y, z } of plan.ledge) Object.assign(bird(plan.kind, flock, x, z, y), {
+        mode: 'perch', yaw: plan.out + between(-1.1, 1.1), peck: -1, look: between(-.8, .8),
+      })
+    } else if (plan.level !== undefined && !plan.air) {
       crew(plan, s.season).forEach((kind, i) => {
         const [x, z] = i ? from(flock, kind === 'duckling' ? 1.2 : 3) : [flock.x, flock.z], spot = water(x, z) ? [x, z] : [flock.x, flock.z]
         bird(kind, flock, ...spot, plan.level).order = i
@@ -87,6 +91,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
     if (isAbout('pigeon', s)) for (const p of spots) {
       if (!live.has(p.id) && near(p, s, sight.ground) && place(p.x, p.z, 'pigeon')) plans.push([p, sight.ground, 42])
     }
+    if (isAbout('pigeon', s)) for (const p of ledges) plans.push([p, sight.ground, 42])
     for (const p of ponds) if (isAbout(p.swans ? 'swan' : 'duck', s)) plans.push([p, sight.water, 60])
     for (const p of soaring) if (isAbout('gull', s)) plans.push([{ ...p, kind: 'gull', air: true }, sight.air, 0])
     for (const p of roofs) if (isAbout('swift', s)) plans.push([{ ...p, kind: 'swift', air: true }, sight.air, 0])
@@ -94,7 +99,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
     for (const [plan, far, least] of plans) {
       if (live.has(plan.id) || time < (gone.get(plan.id) ?? 0)) continue
       const d = hypot(plan.x - s.x, plan.z - s.z)
-      if (d < far && (fresh ? d > (plan.air || plan.kind === 'pigeon' ? 0 : birds[plan.kind ?? 'duck'].shy + 3) : hidden(plan, s, least))) settle(plan, s)
+      if (d < far && (fresh ? plan.ledge || d > (plan.air || plan.kind === 'pigeon' ? 0 : birds[plan.kind ?? 'duck'].shy + 3) : hidden(plan, s, least))) settle(plan, s)
     }
   }
 
@@ -122,6 +127,17 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
   function flee(f, p) {
     if (f.fled) return
     f.fled = true
+    // One launches from the eaves and the others peel off after it, taking
+    // the same heading out over the street with a little room between wings.
+    if (f.ledge) {
+      f.members.forEach((b, i) => {
+        const a = f.out + .42 * (f.seed - .5) + .055 * (i - 2), far = between(116, 126)
+        b.alarm = i * .11 + between(0, .08)
+        b.escape = { x: b.x + far * sin(a), y: b.y + between(21, 28), z: b.z + far * cos(a), hide: true }
+      })
+      calls.push({ kind: f.kind, x: f.x, z: f.z, wings: true, count: f.members.length })
+      return
+    }
     f.scares = (f.scares ?? 0) + 1
     // Friends see them come down in the same place.
     const same = dice(floor(1e6 * f.seed) + 7919 * f.scares), chance = (a, b) => a + (b - a) * same(), { meal } = f
@@ -487,7 +503,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
     m.call = false
     if (!isAbout('pigeon', s) || !inTown(m)) return
     let here = 0
-    for (const f of live.values()) if (f.kind === 'pigeon' && (f.meal === m || f.called === m || near(f, m, notices.pigeon) && !f.called)) here += f.members.length + (f.due?.length ?? 0)
+    for (const f of live.values()) if (f.kind === 'pigeon' && !f.ledge && (f.meal === m || f.called === m || near(f, m, notices.pigeon) && !f.called)) here += f.members.length + (f.due?.length ?? 0)
     const roll = dice(m.seed ^ 0x2c1b3c6d), count = min(mostGuests - here, newcomers(m.handfuls, m.seed)), way = count > 0 && skyway([m.x, m.z], clear, roll)
     if (!way) return
     const id = `${m.id}.${m.handfuls}`, wait = 1.5 + 2.5 * roll()
@@ -542,7 +558,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
   }
   function dine(f, people, dt) {
     const reach = notices[f.kind], done = m => !m.left && time > m.last + lingers
-    if (!reach || f.air || f.level !== undefined || f.fled) return
+    if (!reach || f.air || f.ledge || f.level !== undefined || f.fled) return
     if (f.called && done(f.called) || f.meal && done(f.meal)) return leave(f)
     if (f.meal) {
       f.x = f.meal.x
@@ -630,7 +646,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
     const host = people.find(p => p.offer && p.still > 1.5)
     company = 0
     if (!host) return
-    const guests = list.filter(b => beggars.has(b.kind) && b.mode !== 'fly' && hypot(b.x - host.x, b.z - host.z) < 6.5)
+    const guests = list.filter(b => beggars.has(b.kind) && b.mode !== 'fly' && b.mode !== 'perch' && hypot(b.x - host.x, b.z - host.z) < 6.5)
     company = guests.length
     // Seeds are thrown on purpose.
     if (!company || shed > 0 || scraps.length > 14 || host.food === seedId) return
@@ -692,8 +708,11 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
       if (f.alarm && flies) flee(f, f.alarm)
       if (f.alarm && (flies || time >= f.quiet)) f.alarm = null
       dine(f, people, dt)
-      const prowling = f.air || f.level !== undefined ? [] : cats.filter(c => hypot(c.x - f.x, c.z - f.z) < 20)
-      if (flies && !f.fled) for (const b of f.members) {
+      const prowling = f.air || f.ledge || f.level !== undefined ? [] : cats.filter(c => hypot(c.x - f.x, c.z - f.z) < 20)
+      if (f.ledge && !f.fled) {
+        if (!reduced && far < 50) f.launch ??= time + 4 + 12 * f.seed
+        if (time >= f.launch || people.some(p => near(p, f, 5) && Math.abs(p.y - f.ledge[0].y) < 2.5)) flee(f)
+      } else if (flies && !f.fled) for (const b of f.members) {
         if (b.mode === 'fly') continue
         const { shy } = birds[b.kind]
         const scare = people.find(p => {
@@ -714,6 +733,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
           b.alarm = undefined
         }
         if (b.mode === 'fly') flying(b, dt)
+        else if (b.mode === 'perch') b.bow = damp(b.bow ?? 0, preen(b, f, people, dt, true), 16, dt)
         else if (b.mode === 'circle') circling(b, f, dt)
         else if (b.mode === 'swim') swimming(b, f, s, people, dt)
         else standing(b, f, people, dt)
@@ -773,7 +793,7 @@ export function flocks({ ponds = [], soaring = [], roofs = [], beside = [], spot
     // Whether anybody would come for what was thrown there.
     visited(shot) {
       const [x, z] = middle(shot), m = meals.find(m => near(m, { x, z }, oneMeal))
-      return !!m && (inTown(m) || [...live.values()].some(f => f.kind === 'pigeon' && near(f, m, notices.pigeon)))
+      return !!m && (inTown(m) || [...live.values()].some(f => f.kind === 'pigeon' && !f.ledge && near(f, m, notices.pigeon)))
     },
     // The nearest one on the ground that a cat might creep up on.
     prey(x, z, reach) {
