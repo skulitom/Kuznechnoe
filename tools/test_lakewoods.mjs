@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { Vector3 } from 'three'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { footing } from '../src/footing.js'
 import {
   alongWood, birchLog, lakeHeath, lakeRoad, lakeView, lakeWood, lakeWoods, laneHalf, surfaceAt, woodBox, woodClearing,
@@ -15,7 +15,7 @@ import { roadIndex } from '../src/roads.js'
 import { beachClearing } from '../src/shoreAccess.js'
 import { walker } from '../src/walk.js'
 
-const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
+const town = readTown()
 const file = readFileSync('public/geo/height.bin')
 const H = sampler(new Int16Array(file.buffer, file.byteOffset, file.length / 2))
 const lanes = roadIndex(town.roads)

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { sampler } from '../src/landscape.js'
 import { walker } from '../src/walk.js'
 import { roofField } from '../src/roofWalk.js'
@@ -27,7 +27,7 @@ import { fireworks } from '../src/fireworks.js'
 import { pocket } from '../src/pocket.js'
 import { snowPlay } from '../src/snowPlay.js'
 
-const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
+const town = readTown()
 const raw = readFileSync('public/geo/height.bin')
 const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
 const roof = roofField(H)

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { bankRise, bed, bowls, canopy, door, duty, dutyTrees, flight, flightEnd, flightLine, flightTop, handrail, treads, windows } from '../src/dutyPlan.js'
 import { dutyPost } from '../src/dutyPost.js'
-import { eastGrade, eastMap } from '../src/eastRidge.js'
+import { eastGrade } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { sampler } from '../src/paving.js'
 import { roadIndex } from '../src/roads.js'
 import { byTracks, formerToilets, railOffice, stationSteps } from '../src/railPlots.js'
@@ -12,7 +13,7 @@ import { walker } from '../src/walk.js'
 
 const raw = readFileSync(new URL('../public/geo/height.bin', import.meta.url))
 const heights = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
-const town = eastMap(JSON.parse(readFileSync(new URL('../public/geo/town.json', import.meta.url))))
+const town = readTown()
 eastGrade(heights, town)
 const H = sampler(heights)
 const rise = (u, w) => H(...railPoint(u, w)) - datum

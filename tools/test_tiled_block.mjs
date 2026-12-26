@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import sharp from 'sharp'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { eastObstacles } from '../src/eastLayout.js'
 import { elevations } from '../src/frontage.js'
 import { wingId, upperOutline } from '../src/novostroyekPlan.js'
@@ -14,7 +14,7 @@ import { tiledBlock } from '../src/tiledBlock.js'
 import { panelBlocks } from '../src/panelBlocks.js'
 import { panels, photoPlane } from '../src/projection.js'
 
-const town = eastMap(JSON.parse(readFileSync(new URL('../public/geo/town.json', import.meta.url))))
+const town = readTown()
 const base = stairBay.sill - 0.232
 const near = (a, b, t = 1e-6) => assert.ok(Math.abs(a - b) <= t, `${a} is not ${b}`)
 const walls = (() => {

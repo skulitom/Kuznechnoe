@@ -1,7 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { readFileSync } from 'node:fs'
 import { invitation, inviteText, poseActions, position, readPosition, walkParty } from '../src/walkParty.js'
 import { longestCut } from '../src/powerCut.js'
 import { wavePose, waveDuration } from '../src/wave.js'
@@ -10,7 +9,7 @@ import { eyeHeight, walker } from '../src/walk.js'
 import { roofField } from '../src/roofWalk.js'
 import { shopPoint } from '../src/shopPlan.js'
 import { inSunShop, sunUpper } from '../src/sunPlan.js'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { snowPlay, sparkLife } from '../src/snowPlay.js'
 import { heldItem, pocket } from '../src/pocket.js'
 import { canShare, catchTime, sparkCatcher } from '../src/sparkShare.js'
@@ -1468,7 +1467,7 @@ test('meet points avoid walls, follow the inviting player and preserve the roof'
   assert.ok(w.onRoof)
 })
 test('meet on the same shop floor or in the water', () => {
-  const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
+  const town = readTown()
   const w = walker(town, {}, true, () => 0)
   const [x, z] = shopPoint(5, -2.5)
   const at = w.beside({ x, z, yaw: 0, upper: true })

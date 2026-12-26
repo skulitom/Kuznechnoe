@@ -4,7 +4,8 @@ import { test } from 'node:test'
 import { climbBlocks, climbDistance, climbFaces, climbLines, climbWood } from '../src/climbPlan.js'
 import { cragField } from '../src/cragField.js'
 import { cragPlan } from '../src/cragPlan.js'
-import { eastGrade, eastMap } from '../src/eastRidge.js'
+import { eastGrade } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { sampler } from '../src/landscape.js'
 import { openGround } from '../src/outskirts.js'
 import { outskirtWoods } from '../src/outskirtWoods.js'
@@ -13,7 +14,7 @@ import { cragFaces } from '../src/rockWork.js'
 import { roadIndex } from '../src/roads.js'
 import { walker } from '../src/walk.js'
 
-const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
+const town = readTown()
 const file = readFileSync('public/geo/height.bin')
 const raw = new Int16Array(file.buffer.slice(file.byteOffset, file.byteOffset + file.length))
 eastGrade(raw, town)

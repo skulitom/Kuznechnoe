@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { PlaneGeometry, Vector3 } from 'three'
-import { eastMap, eastGrade } from '../src/eastRidge.js'
+import { eastGrade } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { sampler } from '../src/landscape.js'
 import { northStand } from '../src/northRoad.js'
 import { vergeCoord, vergePoint } from '../src/okunovkaVerge.js'
@@ -10,7 +11,7 @@ import { roadIndex } from '../src/roads.js'
 import { channels } from '../src/streams.js'
 
 test('the Okunovka road overlooks the ice through high pines above the drainage hollow', () => {
-  const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
+  const town = readTown()
   const data = readFileSync('public/geo/height.bin')
   const grid = new Int16Array(data.buffer, data.byteOffset, data.length / 2)
   eastGrade(grid, town)
@@ -55,7 +56,7 @@ test('the Okunovka road overlooks the ice through high pines above the drainage 
 })
 
 test('the separately culled Okunovka banks keep every triangle and fit their bounds', () => {
-  const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
+  const town = readTown()
   const data = readFileSync('public/geo/height.bin')
   const grid = new Int16Array(data.buffer, data.byteOffset, data.length / 2)
   eastGrade(grid, town)

@@ -3,7 +3,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { eastGrade, eastMap } from '../src/eastRidge.js'
+import { eastGrade } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { treeIndex } from '../src/fallenSticks.js'
 import { groveGround } from '../src/groveGround.js'
 import { drawnKinds } from '../src/treeKinds.js'
@@ -22,7 +23,7 @@ const bytes = path => {
 }
 const { hypot, sin, cos, max, abs, PI } = Math
 const woods = surveyWoods(new Uint16Array(bytes('public/geo/trees.bin')))
-const town = eastMap(JSON.parse(readFileSync('public/geo/town.json')))
+const town = readTown()
 const grid = new Int16Array(bytes('public/geo/height.bin'))
 eastGrade(grid, town)
 const H = sampler(grid), roads = roadIndex(town.roads), streams = channels(town, H, roads)

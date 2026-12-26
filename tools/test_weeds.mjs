@@ -2,10 +2,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { carryView } from '../src/carryHand.js'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { footing } from '../src/footing.js'
 import { foragePlay } from '../src/forage.js'
 import { crops, cropAt, findIds, finds, handful, ripe } from '../src/foragePlan.js'
@@ -24,7 +23,7 @@ import { nettleBed, nettleBeds, nettleStands, plantainSpots, verge } from '../sr
 const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
 globalThis.Path2D ??= class { moveTo() {} lineTo() {} quadraticCurveTo() {} bezierCurveTo() {} closePath() {} arc() {} ellipse() {} rect() {} addPath() {} }
-const town = eastMap(JSON.parse(readFileSync('public/geo/town.json'))), roads = roadIndex(town.roads)
+const town = readTown(), roads = roadIndex(town.roads)
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 
 test('nettles stand on rich ground beside the paths, never on them', () => {

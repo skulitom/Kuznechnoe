@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
 import { sampler } from '../src/paving.js'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { roadIndex } from '../src/roads.js'
 import { roadLampSites } from '../src/lampPosts.js'
 import { localFloor } from '../src/novostroyekPlan.js'
@@ -13,7 +13,7 @@ import { bendCourse, bendLength, bendPosition, bendSpot, cracks, crazed, edgeLin
 import { bendClearing, bendLamp, bendLift, bendPriority, bendTrees, onBendPaving, platformHeight, railStop, returnSign, sidewalks, stopSign } from '../src/railBendPlan.js'
 
 const raw = readFileSync('public/geo/height.bin'), H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
-const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
+const town = readTown()
 const near = (a, b, by, note) => assert.ok(Math.abs(a - b) < by, `${note}: ${a} instead of ${b}`)
 
 test('the bend follows the middle line, the edge line and the kerbs measured in the street views', () => {

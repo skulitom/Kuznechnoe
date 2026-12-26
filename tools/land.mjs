@@ -5,7 +5,8 @@ import { climbable } from '../src/climbable.js'
 import { cragBlocks } from '../src/cragBlocks.js'
 import { cragField } from '../src/cragField.js'
 import { cragPlan } from '../src/cragPlan.js'
-import { eastGrade, eastMap } from '../src/eastRidge.js'
+import { eastGrade } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { houseDistance, landCover } from '../src/fieldPlan.js'
 import { gradeFireStation } from '../src/fireStationPlan.js'
 import { cutExcavation } from '../src/forestPlan.js'
@@ -43,7 +44,7 @@ const bytes = name => {
   const file = readFileSync(new URL('../public/geo/' + name, import.meta.url))
   return file.buffer.slice(file.byteOffset, file.byteOffset + file.length)
 }
-export const town = eastMap(JSON.parse(readFileSync(new URL('../public/geo/town.json', import.meta.url), 'utf8')))
+export const town = readTown()
 const raw = new Int16Array(bytes('height.bin'))
 cutExcavation(raw)
 fitRailLake(raw, town.lakes)

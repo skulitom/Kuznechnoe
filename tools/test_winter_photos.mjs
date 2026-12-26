@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { sampler } from '../src/landscape.js'
 import { roadIndex } from '../src/roads.js'
 import { walker } from '../src/walk.js'
@@ -19,7 +19,7 @@ import { footpaths } from '../src/footpaths.js'
 import { yardStraw } from '../src/oldTrees.js'
 import { heldAt, leavesAt, leavesOnly, variationGLSL } from '../src/treePlacement.js'
 
-const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
+const town = readTown()
 const raw = readFileSync('public/geo/height.bin')
 const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
 const roads = roadIndex(town.roads)

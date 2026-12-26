@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { sampler } from '../src/landscape.js'
 import { walker } from '../src/walk.js'
 import { roadIndex } from '../src/roads.js'
@@ -20,7 +20,7 @@ import { catCall, catRows, catTake, cries, cryHeard, cryKinds, cryRange, crySoun
 import { readCats } from '../src/sharedCats.js'
 import { bandpass, dice } from '../src/synth.js'
 
-const town = eastMap(JSON.parse(readFileSync('public/geo/town.json')))
+const town = readTown()
 const raw = readFileSync('public/geo/height.bin')
 const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
 const roads = roadIndex(town.roads), tick = 1 / 30

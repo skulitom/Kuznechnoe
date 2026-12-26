@@ -3,7 +3,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import sharp from 'sharp'
-import { eastGrade, eastMap } from '../src/eastRidge.js'
+import { eastGrade } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { depthOf, jointAt, knollGround, knollShares, rockCrusts, soilDepth } from '../src/knollGround.js'
 import { boulderPlants, coverAt, knollField, knollPlant, seamPlants } from '../src/knollPlants.js'
 import { sampler } from '../src/landscape.js'
@@ -22,7 +23,7 @@ const bytes = path => {
   return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)
 }
 const { abs, floor, hypot } = Math
-const woods = surveyWoods(new Uint16Array(bytes('public/geo/trees.bin'))), town = eastMap(JSON.parse(readFileSync('public/geo/town.json')))
+const woods = surveyWoods(new Uint16Array(bytes('public/geo/trees.bin'))), town = readTown()
 const grid = new Int16Array(bytes('public/geo/height.bin'))
 eastGrade(grid, town)
 const H = sampler(grid), mask = await sharp('public/geo/geology.png').ensureAlpha().raw().toBuffer(), field = knollField(mask, H)

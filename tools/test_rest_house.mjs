@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { parked } from '../src/eastLayout.js'
 import { outside } from '../src/hospitalPlan.js'
 import { sampler } from '../src/landscape.js'
@@ -14,7 +14,7 @@ import {
   stairWindows, storey, tower, towerRoof, turning, visitorCar,
 } from '../src/restHousePlan.js'
 
-const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
+const town = readTown()
 const file = readFileSync('public/geo/height.bin')
 const H = sampler(new Int16Array(file.buffer, file.byteOffset, file.length / 2))
 const floor = (x, z) => restHouseFloor(x, z, H(x, z))

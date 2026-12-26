@@ -1,7 +1,6 @@
 // Wild berries, burdock and dandelions: picking, eating, throwing, blowing.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { EventEmitter } from 'node:events'
 import * as T from 'three'
 import { blueberryPatches, burdockStands, clearPatches, crops, cropAt, dandelionPatches, dryBurs, findIds, findOrder, finds, handful, isFind, mouthful, raspberryPatches, ripe, strawberryPatches, wildSpots } from '../src/foragePlan.js'
@@ -11,7 +10,7 @@ import { findsHand } from '../src/carryHand.js'
 import { bodyParts, eatTime, foragePlay, looseLife, maxWorn, readBur, readStick, readWorn, throwTime, wornLife, writeStick, writeWorn } from '../src/forage.js'
 import { forageView } from '../src/forageView.js'
 import { forageLevel, forageSound, forageSounds } from '../src/forageSound.js'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { footing } from '../src/footing.js'
 import { heldItem, pocket } from '../src/pocket.js'
 import { carried } from '../src/items.js'
@@ -51,7 +50,7 @@ const lookAt = (s, p, y) => {
 }
 
 test('every patch grows on open ground that can be reached', () => {
-  const under = footing(eastMap(JSON.parse(readFileSync('public/geo/town.json'))))
+  const under = footing(readTown())
   const plants = wildSpots()
   assert.ok(strawberryPatches.length > 60 && burdockStands.length > 50 && dandelionPatches.length > 100 && blueberryPatches.length > 90 && raspberryPatches.length > 80)
   assert.deepEqual(plants, wildSpots(), 'the same for everyone')

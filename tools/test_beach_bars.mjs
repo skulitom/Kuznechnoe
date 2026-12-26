@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dice } from '../src/synth.js'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { handWatch } from '../src/handAudio.js'
 import { nearSlab, slabs, slabSeats } from '../src/beachStone.js'
 import { sampler } from '../src/landscape.js'
@@ -17,7 +17,7 @@ import { eyeHeight, walker } from '../src/walk.js'
 import { position, readPosition } from '../src/walkParty.js'
 import { advancePull, barPoint, barPost, barRows, beachBar, hangDrop, handsOnBar, pullHeight, pullTime, startPull } from '../src/pullUpBar.js'
 
-const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
+const town = readTown()
 const raw = readFileSync('public/geo/height.bin')
 const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
 const wet = waterField(town.lakes)

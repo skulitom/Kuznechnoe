@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { belts, edgePlants } from '../src/edgePlants.js'
 import { fieldPlan, flowers, houseDistance, landCover, side } from '../src/fieldPlan.js'
 import { mownLawn } from '../src/gagarinaPlan.js'
@@ -213,7 +213,7 @@ test('the ballast is bare, with a green strip at its foot and dry grass on the b
 })
 
 const raw = readFileSync('public/geo/trees.bin'), woods = surveyWoods(new Uint16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)))
-const town = eastMap(JSON.parse(readFileSync('public/geo/town.json'))), roads = roadIndex(town.roads), kind = landCover(town.areas)
+const town = readTown(), roads = roadIndex(town.roads), kind = landCover(town.areas)
 const rails = town.rails.filter(([, platform]) => !platform), tracks = roadIndex(rails.map(([line]) => [line, 3, 1, '']))
 const real = edgePlants({
   roads: town.roads, rails: town.rails, soil: (x, z) => .02 * x, woods, kind, house: houseDistance(town.buildings),

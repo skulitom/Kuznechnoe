@@ -7,13 +7,13 @@ import { outings, hikes, summit, highGround, apart } from '../src/outings.js'
 import { places } from '../src/places.js'
 import { firX, firZ } from '../src/plazas.js'
 import { foodIds } from '../src/foodPlan.js'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { cutExcavation, ruinsFloor } from '../src/forestPlan.js'
 import { sampler } from '../src/landscape.js'
 import { bounds, walker } from '../src/walk.js'
 import { openGround } from '../src/outskirts.js'
 
-const town = eastMap(JSON.parse(readFileSync('public/geo/town.json', 'utf8')))
+const town = readTown()
 const raw = readFileSync('public/geo/height.bin')
 const H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
 const spot = id => hikes(town).find(h => h.id === id)

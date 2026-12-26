@@ -14,7 +14,7 @@ import { chainLine } from '../src/chains.js'
 import { likesOf } from '../src/animalPlan.js'
 import { yardHeard, yardTakes, yardVoices, yardWave } from '../src/yardVoice.js'
 import { dice } from '../src/synth.js'
-import { eastMap } from '../src/eastRidge.js'
+import { readTown } from './townData.mjs'
 import { sampler } from '../src/landscape.js'
 import { roadIndex } from '../src/roads.js'
 import { yardTracks } from '../src/novYards.js'
@@ -22,7 +22,7 @@ import { walker } from '../src/walk.js'
 
 const { PI, cos, hypot, sin } = Math
 const raw = readFileSync(new URL('../public/geo/height.bin', import.meta.url)), H = sampler(new Int16Array(raw.buffer, raw.byteOffset, raw.length / 2))
-const town = eastMap(JSON.parse(readFileSync(new URL('../public/geo/town.json', import.meta.url), 'utf8')))
+const town = readTown()
 const day = { mode: 'walk', season: 1, weather: 'clear', timeOfDay: 'daytime', yaw: 0 }
 const flat = () => 0, step = 1 / 30
 const person = (id, x, z, more) => ({ id, x, y: 0, z, yaw: 0, crouch: 0, pace: 0, still: 0, ...more })

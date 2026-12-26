@@ -11,8 +11,10 @@ on:
       - 'tools/tests.mjs'
       - 'tools/audioTiming.mjs'
       - 'tools/coopNetwork.mjs'
+      - 'tools/land.mjs'
       - 'tools/ownTime.mjs'
       - 'tools/pageParts.mjs'
+      - 'tools/townData.mjs'
       - 'tools/*.py'
       - 'tools/requirements*.txt'
   workflow_dispatch:
