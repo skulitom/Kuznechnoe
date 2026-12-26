@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { throughRoute } from './railRoute.js'
 import { cellKey, cullByBox, outsideView, viewSlope } from './spatialBatches.js'
 import { platformWays, railLocal } from './stationPlan.js'
 import { trackPosition, spur } from './levelCrossing.js'
@@ -319,7 +320,8 @@ export function bedSection(points, i, H) {
 
 export function trackNetwork({ scene, Batch, assets, rails, beds, H, stone }) {
   const cells = new Map(), ground = new Map()
-  for (const { points, concrete } of trackRuns(rails, beds, H)) {
+  const runs = trackRuns(rails, beds, H)
+  for (const { points, concrete } of runs) {
     let prev
     for (const [i, p] of points.entries()) {
       const section = bedSection(points, i, H)
@@ -379,5 +381,5 @@ export function trackNetwork({ scene, Batch, assets, rails, beds, H, stone }) {
     }
     return level
   }
-  return { floor, update: detailCells(scene, Batch, assets, cells) }
+  return { floor, route: throughRoute(runs, beds), update: detailCells(scene, Batch, assets, cells) }
 }
