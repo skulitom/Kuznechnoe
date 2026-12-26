@@ -169,6 +169,7 @@ import { gripView } from './gripView.js'
 import { gritTexture } from './grit.js'
 import { barkTexture, branchAtlas } from './branchAtlas.js'
 import { neighbourhoodCats } from './cats.js'
+import { catPlaces } from './catPlaces.js'
 import { solidHouses } from './solidHouses.js'
 import { skipEmpty } from './stillScene.js'
 import { orderDrawing } from './drawOrder.js'
@@ -686,6 +687,11 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   })
   let rippled = 0
   const cats = neighbourhoodCats(scene, H, trodden)
+  cats.explore({ places: catPlaces({ ground: H, roof, sunny(x, z) {
+    const ray = climate.sunRay.value
+    return ray.y > 0 && !roofed(x, z) && !trodden.blocked(x, z, null, .4) &&
+      woods.trunk(x, z, 3) > 2.4 && houses(x, z, x + ray.x * 10 / ray.y, z + ray.z * 10 / ray.y)
+  } }) })
   const spray = sprayView(scene, camera, H, partySize - 1)
   drawUrns(scene, H)
   const showActivities = activityViews({ scene, camera, reduced, prepare: materials.prepare, floor, picker, stuckCar, climate })

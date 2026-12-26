@@ -456,7 +456,7 @@ export function catModel(root, coat, material, name) {
     for (let i = 0; i < 2; i++) {
       const side = i ? 1 : -1, t = (time + delay + i * 3.73) % 8.14
       const twitch = smoothstep(t, 0, .09) * (1 - smoothstep(t, .09, .32)) * (1 - sleep)
-      const flat = Math.max(.7 * bristle, .33 * rub + .35 * sleep + .47 * run * stride)
+      const flat = Math.max(.75 * (mood.duck || 0), .7 * bristle, .33 * rub + .35 * sleep + .47 * run * stride)
       ears[i].rotation.set(-flat - .23 * twitch, side * (.18 + .39 * twitch) + .54 * look, -side * (.07 + flat + .24 * twitch))
     }
     const wink = (time + delay) % 4.7
@@ -481,7 +481,7 @@ export function catModel(root, coat, material, name) {
       0.371 - 0.047 * rise + bob * 0.46 + 0.004 * breath + rub * 0.017 - (0.125 + 0.05 * sleep) * lie - 0.075 * stretch - 0.018 * wash - 0.118 * crouch,
       0.064 + rise * 0.141 + stride * 0.008 + (0.096 + 0.02 * sleep) * lie + 0.045 * stretch + 0.012 * wash + 0.036 * crouch)
     neck.position.z += .044 * groom + .014 * nuzzle
-    neck.position.y += .031 * groom - .078 * nuzzle - .012 * lap
+    neck.position.y += .031 * groom - .078 * nuzzle - .012 * lap - .055 * (mood.duck || 0)
     look *= 1 - together
     tilt *= 1 - together
     // Washing, the head bends to the paw, and leans into it past the ear.
