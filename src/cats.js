@@ -163,7 +163,7 @@ function onlookers() {
     return people.map(p => {
       const key = name(p)
       let k = known.get(key)
-      if (!k) known.set(key, k = { x: p.x, z: p.z, vx: 0, vz: 0, still: 0 })
+      if (!k) known.set(key, k = { id: key, x: p.x, z: p.z, vx: 0, vz: 0, still: 0 })
       const dx = p.x - k.x, dz = p.z - k.z
       // Nobody covers so much ground on foot.
       k.gone = Math.hypot(dx, dz) > 3 + 12 * dt
@@ -199,6 +199,7 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
   // Off the path: a visit to somebody, or the place that the host has told.
   let visit = null, led = null, over = 0, level = 0, sampled = null, spy = roll()
   let shy = 0, scared = 0, met = 0, sated = 0, regard = null, chaser = null, sky = {}
+  let listening, nextWhistle
   reset()
 
   function reset() {
@@ -212,6 +213,8 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
     visit = led = sampled = regard = null
     shy = 1 + 3 * roll()
     scared = met = 0
+    listening = null
+    nextWhistle = 0
     sated = 12 + 40 * roll()
   }
 
@@ -555,13 +558,24 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
     c.startle(irritated)
   }
 
+  // First turn to the whistle, then answer in the pause after it.
+  // Remember the walker, not just a point they may have left by then.
+  c.listen = k => {
+    if (nextWhistle || scared || upset(c.act) || visit && !c.visits(k) || !reachable(k)) return
+    nextWhistle = 12
+    listening = { k, wait: .85 + .5 * roll() }
+    if (!visit) c.greet(k, 2.5)
+  }
+
   // What the cat makes of the people and the other cats around it.
   function think(people, others, petting, dt, hushed) {
     shy = Math.max(0, shy - dt)
     scared = Math.max(0, scared - dt)
     met = Math.max(0, met - dt)
     sated = Math.max(0, sated - dt)
+    nextWhistle = Math.max(0, nextWhistle - dt)
     const say = (kind, hush) => { if (!hushed()) c.say(kind, hush) }
+    if (petting || scared || upset(c.act)) listening = null
     if (petting) return
     for (const k of people) {
       const d = distance(k, c), reach = fright(c.nature)
@@ -573,6 +587,24 @@ function roamingCat(home, index, exits, roads, given, links, terrain, land) {
     const near = people.reduce((a, b) => distance(b, c) < distance(a, c) ? b : a), d = distance(near, c)
     // Steps beside a sleeper wake it, but it need not get up.
     if (c.act === doze && c.lie > .5 && (d < 1.9 || (d < 4.2 && near.speed > 1.5))) c.become(lie)
+    if (listening) {
+      const { k } = listening
+      if (!people.includes(k) || scared || !reachable(k) || distance(k, c) > 16) listening = null
+      else {
+        if ((listening.wait -= dt) > 0) return
+        listening = null
+        const friendly = c.nature.bold >= .5 || k.p.crouch > .5 || offered(k.p)
+        if (friendly && !visit && land.open && shy < 5 && k.still > .6 && distance(k, c) < 13 &&
+            !others.some(o => o !== c && o.visits(k)) && clear([c.x, c.z], within(k))) {
+          call(k, interest(c.nature, roll))
+        }
+        if (friendly && !hushed() && !c.cry) {
+          c.hush = 0
+          c.say(c.nature.chatty > .6 ? 'trill' : 'mew', 12)
+        }
+        return
+      }
+    }
     if (visit) return
     if (scared || !land.open || c.act === dash) return
 
@@ -1151,7 +1183,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
   const point = new T.Vector3()
   const watched = onlookers()
   // What the cats have just said, for whoever is there to hear it.
-  const words = []
+  const words = [], whistles = new Set()
   let stroke, closeMotion = false, about = false, silence = 0
   const hushed = () => silence > 0
   const roaming = spots.slice(0, cats.length)
@@ -1233,6 +1265,19 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
       const fond = c.fond ?? 0
       c.fond = Math.max(0, Math.min(1, fond + (c.friend ? 1.7 : -2.4) * dt))
       if (c.fond !== fond || c.friend) redraw ||= distance(s, c) <= sight
+    }
+    // The host picks just the closest street cat. The usual pose and
+    // voice updates carry its answer, even to friends who heard the whistle.
+    if (whistles.size) {
+      if (lead) for (const k of people) if (whistles.has(k.id)) {
+        let nearest, reach = 16
+        for (const c of roaming) {
+          const d = distance(k, c)
+          if (d < reach) [nearest, reach] = [c, d]
+        }
+        if (nearest && !nearest.alarm && !nearest.friend && stroke?.cat !== nearest) nearest.listen(k)
+      }
+      whistles.clear()
     }
     // While friends are about, their cats walk on whatever this player does.
     if (!people.length) return active
@@ -1390,6 +1435,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     materials: all.flatMap(({ lighting }) => [lighting.material, lighting.heart]),
     locations: s => (s ? spots.filter(c => outNow(c, s)) : roaming).map(({ name, x, z }) => ({ name, x, z })),
     action, step, pet, disturb, status, draw, models, furnish, news, hear, words,
+    whistle(slot = 'me') { whistles.add(slot) },
     // Where the ground is open and how high it is, once the walker knows, and where the birds are.
     explore: more => Object.assign(land, more),
     // Whether friends should hear at once what a cat is up to.

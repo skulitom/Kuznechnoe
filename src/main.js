@@ -3690,6 +3690,7 @@ async function start() {
     ambience.forage('whistle', who)
     if (!world || indoors(who.x, who.z) || (who === s ? player.onRoof : who.upper || who.roof)) return
     world.animals.whistle(who)
+    world.cats.whistle(who === s ? undefined : who.slot)
   }
   meals = foodPlay({ s, player, bag, fits: room,
     blow() {

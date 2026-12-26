@@ -129,3 +129,76 @@ test('the cat upstairs wakes and hisses without leaving the bed', () => {
   assert.notEqual(at().doing, 'startled')
   assert.deepEqual([at().x, at().y, at().z], [bed.x, bed.y, bed.z])
 })
+
+test('a whistle gets a delayed answer and calls a friendly cat across open ground', () => {
+  const { pets, s, run, at } = street()
+  Object.assign(s, by(home, 0, 11))
+  pets.explore({ open: () => true, level: floor })
+  pets.whistle()
+  assert.deepEqual(run(.65), [])
+  assert.equal(at().visiting, false)
+  assert.deepEqual(run(1), ['trill'])
+  assert.ok(at().visiting)
+  for (let i = 0; i < 8; i++) {
+    pets.whistle()
+    assert.deepEqual(run(.8), [])
+  }
+  assert.ok(at().distance < 2)
+})
+
+test('a shy cat watches a caller from the street and comes for a crouching caller', () => {
+  const shy = cats.find(c => c.name === 'Sima')
+  for (const crouch of [0, 1]) {
+    const { pets, s, run, at } = street()
+    Object.assign(s, by(shy, 0, 10), { crouch })
+    pets.explore({ open: () => true, level: floor })
+    pets.whistle()
+    assert.deepEqual(run(1.6), crouch ? ['mew'] : [])
+    assert.equal(at().name, shy.name)
+    assert.equal(at().visiting, !!crouch)
+    assert.ok(Math.cos(at().heading) > .65)
+  }
+})
+
+test('a cat answers from behind a wall, and a fright takes priority over an invitation', () => {
+  const { pets, s, run, at } = street()
+  Object.assign(s, by(home, 0, 11))
+  pets.explore({ open: (x, z) => z < home.z + 5, level: floor })
+  pets.whistle()
+  assert.deepEqual(run(1.6), ['trill'])
+  assert.equal(at().visiting, false)
+  const other = street()
+  other.pets.explore({ open: () => true, level: floor })
+  other.pets.whistle()
+  other.run(.5)
+  other.actions.cracker(other.at())
+  assert.deepEqual(other.run(1.2), [])
+  assert.equal(other.at().doing, 'dash')
+})
+
+test('the host follows a friend’s whistle, the friend hears one reply, and departed callers are forgotten', () => {
+  const host = street(), guest = street()
+  Object.assign(host.s, by(home, 0, 19))
+  Object.assign(guest.s, by(home, 11, 0))
+  const caller = { ...guest.s, slot: 3, y: 0 }
+  host.pets.explore({ open: () => true, level: floor })
+  host.pets.step(host.s, dt, [caller])
+  for (const text of host.pets.news()) guest.pets.hear(readCats(text), guest.s, true)
+  host.pets.whistle(caller.slot)
+  guest.pets.whistle()
+  const heard = []
+  for (let i = 0; i < 240; i++) {
+    host.pets.step(host.s, dt, [caller])
+    if (i % 12 === 0) for (const text of host.pets.news()) guest.pets.hear(readCats(text), guest.s, false)
+    heard.push(...guest.run(dt, false))
+  }
+  assert.deepEqual(heard, ['trill'])
+  assert.ok(host.pets.at(0).x > home.x + 2)
+  const alone = street()
+  Object.assign(alone.s, host.s)
+  alone.pets.explore({ open: () => true, level: floor })
+  alone.pets.whistle(caller.slot)
+  alone.pets.step(alone.s, dt, [caller])
+  assert.deepEqual(alone.run(2), [])
+  assert.ok(!alone.at().visiting)
+})
