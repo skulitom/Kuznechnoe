@@ -1033,6 +1033,12 @@ def back_and_refresh(mobile=False):
         key('KeyQ')
     finger('#dismiss')
     if mobile:
+        # The last two apps should fit even on a phone held sideways.
+        portrait = p.viewport_size
+        p.set_viewport_size({'width': 568, 'height': 320})
+        finger('[data-app=summits]', '[data-app=cheats]')
+        assert p.locator('.screen[data-page=home]').evaluate('s => s.scrollHeight <= s.clientHeight + 1')
+        p.set_viewport_size(portrait)
         press('[data-app=cats]')
     else:
         # On the walk the space bar jumps, but in a panel it presses what has the focus.
