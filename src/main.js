@@ -4137,7 +4137,7 @@ async function start() {
     el('strip')?.onscroll()
   }
   const stirWater = lakeActivity({ s, world, friends, player, ambience, splash })
-  const stepWildlife = wildlife({ s, world, friends, ambience, bag, seeds, wild })
+  const stepWildlife = wildlife({ s, world, friends, ambience, bag, seeds, wild, player })
   let deckKeys = ''
   const simulate = simulation({
     s, world, friends, player, ambience, reduced, stirWater, stepWildlife,

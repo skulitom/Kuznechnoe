@@ -123,7 +123,7 @@ function recognise(p, s, dt, ctx, waved) {
   return p.reply > 0
 }
 
-export function shopErrands() {
+export function shopErrands(reduced = false) {
   const people = []
   let period, waving = false, conversation, dish, gone = 0
   function clear(s) {
@@ -136,15 +136,21 @@ export function shopErrands() {
   }
   function step(s, dt, ctx) {
     const near = s.mode === 'walk' && distance(s, entrance) < 82
-    if (!near) {
+    if (!near || reduced && (s.timeOfDay !== period || s.weather === 'thunderstorm')) {
       if (period) clear(s)
-      return
+      if (!near) return
     }
     if (!period) {
       if (s.weather === 'thunderstorm' || s.timeOfDay === 'night') return
       period = s.timeOfDay
       if (period === 'morning') people.push(shopper('vera'))
       else people.push(shopper('tamara'), shopper('pavel'))
+      if (reduced) for (const p of people) {
+        Object.assign(p, point(...(p.id === 'vera' ? birch : p.id === 'tamara' ? talk : wait)))
+        p.yaw = aim(p, p.id === 'vera' ? food : point(...(p.id === 'tamara' ? wait : talk)))
+        p.action = 'stand'
+        p.loaded = p.id === 'tamara'
+      }
     }
     const wet = raining(s.weather), late = period !== s.timeOfDay || s.weather === 'thunderstorm'
     const waved = !!s.wave && !waving
@@ -200,7 +206,7 @@ export function shopErrands() {
           const speaking = (conversation.age + (p.id === 'tamara' ? 1.6 : 0)) % 3.2
           p.talk = envelope(speaking, 1.52, .35)
         }
-      } else if (action !== 'home') {
+      } else if (!action) {
         if (p.route[p.path].stop === 'cross') s.sunPassing = true
         walking(p, s, dt, ctx)
       }

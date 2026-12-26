@@ -2,7 +2,7 @@ import { flockful } from './feedPlan.js'
 
 // Every group advances even when a redraw has already been requested. The
 // clock on the wall keeps calls and movements in time for people walking together.
-export function wildlife({ s, world, friends, ambience, bag, seeds, wild }) {
+export function wildlife({ s, world, friends, ambience, bag, seeds, wild, player }) {
   if (!world) return () => {
     s.petting = undefined
     return false
@@ -19,6 +19,7 @@ export function wildlife({ s, world, friends, ambience, bag, seeds, wild }) {
     // Resolve nearby footfalls even on software WebGL. Save the slower
     // refresh budget for distant cats and small changes of pose.
     let dirty = !!world.nextDoor?.(s, dt, ambience, birds) && elapsed > (software ? 85 : 28)
+    if (world.residents?.(s, dt, player, friends, bag, ambience) && elapsed > (software ? 85 : 16)) dirty = true
     if (catsMoved && (petting || cats.closeMotion || elapsed > (software ? 85 : 28))) dirty = true
     if (cats.purring !== purring) {
       if (cats.purring) ambience.purr(cats.purring.nature)

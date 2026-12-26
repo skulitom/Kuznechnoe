@@ -30,6 +30,8 @@ import { compileShadows } from './shadowPrograms.js'
 import { shadowSheet } from './windowShadows.js'
 import { chimneySmoke } from './chimneySmoke.js'
 import { neighbourhood } from './neighbourhood.js'
+import { residents } from './residents.js'
+import { shopperViews } from './shopperView.js'
 import { yardNeighbours } from './yardNeighbours.js'
 import { eaves } from './eaves.js'
 import { layMist } from './groundMist.js'
@@ -672,6 +674,9 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const showSmoke = chimneySmoke(scene, flues, reduced || calm, roof.vents)
   const neighbours = neighbourhood(scene, H, reduced || calm)
   const nextDoor = yardNeighbours(scene, H, reduced || calm)
+  const locals = residents(scene, floor, reduced || calm, root => {
+    root.traverse(o => { if (o.material) materials.prepare(o.material) })
+  }, houses, (x, y, z) => paving && drawnGround(paving, x, y, z), cats)
   materials.finish(scene, dome, lamps, cats.materials)
   const weatherFX = precipitation(scene, camera, H, small, inRoom)
   const drips = eaves(scene, floor, roof, reduced || calm)
@@ -920,7 +925,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // has nothing else to do. Whoever comes near earlier gets the rest at once. A phone has
   // less memory, so there each thing waits until it is needed, and a room until somebody is on
   // the way to it.
-  const later = small ? [] : [...rooms, ...cats.models, lovers.furnish, showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, showHearths.furnish, hands]
+  const later = small ? [] : [...rooms, ...cats.models, ...shopperViews, lovers.furnish, showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, showHearths.furnish, hands]
   // A mirror would draw the lake shore once more.
   const known = new Set(lake.mirrors)
   function madeLater(make) {
@@ -928,7 +933,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     return { make, at: make.at, ahead: make.ahead, sent: make.sent, dry: () => Promise.all([painting?.dry(60000), make === updateMarket.furnish && stocked.catch(() => {})]), get surfaces() { return surfaces ??= surfacesOf([make()].flat(), known) } }
   }
   // Keep the same surface list if a room at the start is drawn again on approach.
-  const nearby = small ? rooms.map(madeLater) : []
+  const nearby = small ? [...rooms, ...shopperViews].map(madeLater) : []
   const furnishAhead = small ? roomsAhead(nearby, async room => {
     // A software renderer can still fit shelves in idle time. Leave the
     // extra offscreen draws to devices with a graphics card.
@@ -1042,6 +1047,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     picker,
     ...wildlife,
     nextDoor,
+    residents: locals,
     tv,
     monitor,
     ship,
