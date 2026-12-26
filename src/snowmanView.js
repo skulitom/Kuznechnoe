@@ -76,7 +76,7 @@ const trackMaterial = light => new T.ShaderMaterial({
       // The sun across the track.
       lit = vec2(kind.x * light.x + kind.y * light.z, kind.y * light.x - kind.x * light.z);
       vec4 seen = modelViewMatrix * vec4(position, 1.);
-      vKind.x = 1. - smoothstep(30., 60., length(seen.xyz));
+      vKind.x = 1. - smoothstep(21., 28., length(seen.xyz));
       gl_Position = projectionMatrix * seen;
     }`,
   fragmentShader: `
@@ -170,14 +170,18 @@ export function snowmanView(scene, { reduced = false } = {}) {
   }
 
   // ---- The way they came ----
-  let base = 0, drawn = 0, seen = -1
+  let base = 0, drawn = 0, seen = -1, cover
   const side = (a, b) => {
     const dx = b.x - a.x, dz = b.z - a.z, d = hypot(dx, dz) || 1
     return [-dz / d, dx / d]
   }
-  function lay(men, ground) {
+  function lay(men, ground, fresh) {
     track.visible = men.marks.length > 1
-    if (seen === men.revision) return
+    if (seen === men.revision && cover === fresh) return
+    // During a thaw the old track would hang in the air. Refit it only
+    // when the loose layer has changed by about half a centimetre.
+    if (cover !== fresh) drawn = 0
+    cover = fresh
     seen = men.revision
     if (!men.marks.length) {
       drawn = 0
@@ -292,7 +296,7 @@ export function snowmanView(scene, { reduced = false } = {}) {
     }
     furnish()
     light.value.copy(sun).multiplyScalar(power / max(.35, sun.y))
-    lay(men, ground)
+    lay(men, ground, eye ? Math.round((s.freshSnow || 0) * 24) : -1)
     settle(list)
     const away = Math.atan2(-sun.x, -sun.z), slant = min(1.5, .35 + .55 * power * hypot(sun.x, sun.z) / max(.25, sun.y))
     let n = 0
@@ -324,7 +328,7 @@ export function snowmanView(scene, { reduced = false } = {}) {
         turn.copy(ball.q)
         if (i === top && i) turn.premultiply(tilt)
         // From this far it is smaller than a dot.
-        if (hypot(x - eye.x, z - eye.z) < 220) balls.setMatrixAt(n++, matrix.compose(at, turn, size.setScalar(r)))
+        if (!eye || hypot(x - eye.x, z - eye.z) < 220) balls.setMatrixAt(n++, matrix.compose(at, turn, size.setScalar(r)))
       })
       // Under the lowest one, along the slope.
       const wide = 1.75 * is.balls[0].r, long = wide * (1 + .5 * slant), low = is.balls[0].p, sx = low.x + sin(away) * .38 * long, sz = low.z + cos(away) * .38 * long

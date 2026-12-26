@@ -71,6 +71,14 @@ const refusal = .42
 export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, impact = () => {}) {
   const prints = [], balls = [], bursts = [], marks = []
   const paws = pawPrints(s, player, printLife)
+  const snowTop = player.snowTop ?? player.snowGround
+  // A falling ball meets the loose snow first. Keep the normal support
+  // surface for bridges and the narrower soil test for measured objects.
+  const landing = Object.create(player)
+  if (player.snowTop) {
+    landing.surface = (x, z) => Math.max(player.surface(x, z), snowTop(x, z))
+    if (player.soil) landing.soil = (x, z) => Math.max(player.soil(x, z), snowTop(x, z))
+  }
   const tips = new Map()
   const previous = new Map()
   let struck, aimed
@@ -169,7 +177,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     }
     const spot = !s.jump && !indoors(s.x, s.z) && snowTarget(s)
     if (!spot) return
-    if (at) Object.assign(at, spot, { y: player.snowGround(spot.x, spot.z) + radius })
+    if (at) Object.assign(at, spot, { y: snowTop(spot.x, spot.z) + radius })
     return 'scoop'
   }
   // Intersect the same sightline for snowballs and drawing. Interpolate the
@@ -179,11 +187,11 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     const y = p === s ? player.surface(p.x, p.z) + eyeHeight(p) : p.y + 1.77 - p.crouch
     const dx = -Math.sin(p.yaw), dz = -Math.cos(p.yaw)
     const slope = Math.tan(p.pitch)
-    let previous = y - player.snowGround(p.x, p.z)
+    let previous = y - snowTop(p.x, p.z)
     for (let d = .1; d <= 2.61; d += .1) {
       const a = p.x + dx * d, b = p.z + dz * d, h = y - slope * d
       if (player.snowBlocked(a, h, b) || indoors(a, b)) return
-      const ground = player.snowGround(a, b)
+      const ground = snowTop(a, b)
       if (player.surface(a, b) > Math.max(ground + .18, h)) return
       const gap = h - ground
       if (gap <= .04) {
@@ -209,13 +217,15 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     for (let i = steps - 1; i >= 0; i--) {
       const x = i ? tip.x + (prev.x - tip.x) * i / steps : tip.x
       const z = i ? tip.z + (prev.z - tip.z) * i / steps : tip.z
-      const y = player.snowGround(x, z)
+      const y = snowTop(x, z)
       if (indoors(x, z) || player.surface(x, z) > y + .18 || player.snowBlocked(x, y + .08, z)) continue
       marks.push({ x, y, z, born: time })
       markRevision++
     }
     tips.set(id, { ...tip, stroke: p.stroke })
   }
+  // The soles can be supported above the winter ground even at rest.
+  const feet = () => player.surface(s.x, s.z) + s.jump + (s.snowLift || 0)
   function launch(p, remote, source) {
     if (s.season !== 3 || balls.length >= 10 || p.swimming || p.climbing) return
     const fast = p.speed ?? speed, horizontal = fast * Math.cos(p.pitch)
@@ -245,7 +255,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     } else if (choice === 'throw') {
       aimed = aim(fast)
       if (!fast) s.flung = 1
-      if (!launch({ ...s, y: player.surface(s.x, s.z) + s.jump, ...aimed }, false)) return
+      if (!launch({ ...s, y: feet(), ...aimed }, false)) return
       s.hasSnowball = s.snowball = false
       thrown = time
     }
@@ -256,7 +266,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
   function body(p, local = false) {
     const slot = local ? 'local' : (p.slot ?? 0)
     const { x, z } = p
-    const y = local ? player.surface(x, z) + s.jump : p.y
+    const y = local ? feet() : p.y
     const [low, high] = bodySpan(local ? { crouch: s.crouch, seatYaw: s.seat?.yaw, lying: s.seat?.lying } : p), top = y + high, bottom = y + low
     const now = { slot, x, z, top, bottom }
     const last = previous.get(slot)
@@ -273,7 +283,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
       ball.age += h
       ball.vy -= gravity * h / 2
       // It bursts on whatever it meets, indoors on the shelf or the counter you see.
-      const blocked = fall(ball, h, radius, player, rooms?.touch), { x, y, z } = ball
+      const blocked = fall(ball, h, radius, landing, rooms?.touch), { x, y, z } = ball
       ball.vy -= gravity * h / 2
       const remaining = dt / duration
       const hit = !blocked && targets.find(p => {

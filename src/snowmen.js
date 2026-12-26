@@ -19,6 +19,7 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
   const list = () => guest() ? shared : own
   const mine = () => s.season === 3 ? heldBy(list(), slot()) : undefined
   const place = h => h.at ?? h
+  const snowTop = player.snowTop ?? player.snowGround
   const ahead = (yaw, far, from = s) => ({ x: from.x - far * sin(yaw), z: from.z - far * cos(yaw) })
   const handy = () => s.finds ?? s.food
   const busy = () => s.mode !== 'walk' || s.season !== 3 || !!s.seat || !!s.seatMotion || !!s.jump || s.swimming || !!s.hang || !!s.hold || s.onShoulders || s.binoculars || !!s.wave || !!s.ride || !!s.tied || s.offer === 'belay' || s.offer === 'hand' || player.climbing || player.onRoof
@@ -59,15 +60,16 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
   // ---- Where a ball can be ----
   let asking = false
   function room(x, z, r, but, from) {
-    const y = player.snowGround(x, z)
-    if (!open(x, z) || !(abs(player.surface(x, z) - y) < .2)) return false
+    // The support check excludes steps and furniture, even in a deep drift.
+    if (!open(x, z) || !(abs(player.surface(x, z) - player.snowGround(x, z)) < .2)) return false
+    const y = snowTop(x, z)
     asking = true
     const wall = player.blockedAt(x, z, y + min(.5, r + .1))
     asking = false
     if (wall) return false
     if (from) {
       const far = hypot(x - from.x, z - from.z)
-      if (far > .001 && abs(y - player.snowGround(from.x, from.z)) > .8 * far + .03) return false
+      if (far > .001 && abs(y - snowTop(from.x, from.z)) > .8 * far + .03) return false
     }
     if (list().some(h => h !== but && hypot(place(h).x - x, place(h).z - z) < .94 * (h.balls[0] + r))) return false
     return !friends().some(p => !but?.by.includes(p.slot) && hypot(p.x - x, p.z - z) < r + .3 && abs(p.y - y) < 1.5)
@@ -78,7 +80,7 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
     const held = mine()
     return list().some(h => {
       const at = place(h), need = h === held ? h.balls[0] + .14 : .85 * h.balls[0] + .2, d = hypot(at.x - x, at.z - z)
-      return d < need && d < hypot(at.x - s.x, at.z - s.z) && !(h !== held && high > player.snowGround(at.x, at.z) + height(h.balls) - .15 * h.balls.at(-1))
+      return d < need && d < hypot(at.x - s.x, at.z - s.z) && !(h !== held && high > snowTop(at.x, at.z) + height(h.balls) - .15 * h.balls.at(-1))
     })
   }
   // How high a foot stands there on a ball that nobody is rolling, not counting what is above `below`.
@@ -89,7 +91,7 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
     for (const h of list()) {
       const at = place(h), d = hypot(at.x - x, at.z - z)
       if (h === held || d > .8 * h.balls[0]) continue
-      const ground = player.snowGround(at.x, at.z)
+      const ground = snowTop(at.x, at.z)
       centres(h.balls).forEach((up, i) => {
         const r = h.balls[i], top = ground + up + (d < .8 * r ? sqrt(r * r - d * d) : -Infinity)
         if (top <= below && top > y) y = top
@@ -145,7 +147,7 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
       if (off < min(.2 + easy, least)) [best, least] = [{ ...choice, off: max(0, off - easy) }, off]
     }
     for (const h of list()) {
-      const at = place(h), far = hypot(at.x - s.x, at.z - s.z), y = player.snowGround(at.x, at.z)
+      const at = place(h), far = hypot(at.x - s.x, at.z - s.z), y = snowTop(at.x, at.z)
       if (far > h.balls[0] + 1.25 || abs(player.surface(s.x, s.z) - y) > 1.2) continue
       const up = centres(h.balls), head = up.length - 1, top = { x: at.x, y: y + up[head], z: at.z }, angle = r => atan2(r, max(.4, far))
       if (loose(h)) {
@@ -347,7 +349,7 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
   function notice() {
     const now = new Map(list().map(h => [h.id, { n: h.balls.length, held: crewOf(h), tip: h.tip, look: worn.map(part => h[part]).join(''), whole: finished(h) }]))
     if (known) for (const h of list()) {
-      const was = known.get(h.id), is = now.get(h.id), at = place(h), top = () => ({ x: at.x, y: player.snowGround(at.x, at.z) + centres(h.balls).at(-1), z: at.z })
+      const was = known.get(h.id), is = now.get(h.id), at = place(h), top = () => ({ x: at.x, y: snowTop(at.x, at.z) + centres(h.balls).at(-1), z: at.z })
       if (hypot(at.x - s.x, at.z - s.z) > 40) continue
       if (!was) {
         if (is.held) sound('pat', at)
@@ -453,7 +455,7 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
     for (const h of list()) {
       const at = place(h)
       if (hypot(at.x - x, at.z - z) > h.balls[0] + r) continue
-      const ground = player.snowGround(at.x, at.z), i = centres(h.balls).findIndex((up, i) => hypot(at.x - x, ground + up - y, at.z - z) < .95 * h.balls[i] + r)
+      const ground = snowTop(at.x, at.z), i = centres(h.balls).findIndex((up, i) => hypot(at.x - x, ground + up - y, at.z - z) < .95 * h.balls[i] + r)
       if (i >= 0) return { id: h.id, head: i > 0 && i === h.balls.length - 1 }
     }
   }
@@ -471,7 +473,7 @@ export function snowmanPlay({ s, player, offBy, soft = () => true, open = () => 
     const h = heldBy(list(), p === s ? slot() : p.slot)
     if (!h) return null
     const at = place(h), [r] = h.balls, dx = p.x - at.x, dz = p.z - at.z, d = hypot(dx, dz) || 1, high = .42 * r, across = min(.15, .7 * r), out = .98 * Math.sqrt(max(0, r * r - high * high - across * across))
-    const y = player.snowGround(at.x, at.z) + .9 * r + high
+    const y = snowTop(at.x, at.z) + .9 * r + high
     return [-1, 1].map(side => ({ x: at.x + dx / d * out + side * across * dz / d, y, z: at.z + dz / d * out - side * across * dx / d }))
   }
   return {
