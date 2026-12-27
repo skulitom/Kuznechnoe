@@ -1,0 +1,21 @@
+.portrait .catTrack:not([hidden]) {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 5px;
+  color: #8ce7d6;
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.album:is(.visitors, .hiders) .catTrack {
+  justify-content: flex-start;
+}
+.catTrack svg {
+  flex: none;
+}
+.catTrack em {
+  font-style: normal;
+}

@@ -1,7 +1,8 @@
 import { food, isRest } from './foodPlan.js'
+import { story } from './gameMode.js'
 
 // The second operation keeps everything made in the first. Only loose
-// materials are spent. Never open a full package or consume existing gear.
+// materials and individual sheets of paper are spent.
 export const projects = {
   light: [
     { base: 'light', material: 'wrapper',
@@ -22,10 +23,34 @@ export const projects = {
   pole: [
     { base: 'sticks', material: 'tin',
       name: ['Посох с наконечником', 'Walking pole'],
-      effect: ['На скользкой тропе нога больше не срывается при ходьбе и беге.', 'Catch your footing on slick paths while walking or running.'] },
+      effect: ['+1 м/с к скорости ходьбы. На скользкой тропе нога больше не срывается.', '+1 m/s walking speed. Catch your footing on slick paths when walking or running.'] },
     { base: 'pole', material: 'cup',
       name: ['Посох с опорным кольцом', 'Pole with snow basket'],
       effect: ['Не скатывайтесь при подъёме по снегу и песку. Увязли в трясине или снегу? Нажмите прыжок.', 'Stop sliding back uphill on sand and snow. Press Jump to push free of mud or snow.'] },
+  ],
+  tracker: [
+    { base: 'carton', material: 'cup',
+      name: ['Слуховая трубка', 'Listening horn'],
+      effect: ['В альбоме кошек видны ориентир и примерное расстояние до незнакомых уличных кошек.', 'Check Cats for a landmark and rough distance to roaming cats you haven’t met.'] },
+    { base: 'tracker', material: 'bottle',
+      name: ['Трубка с раструбом', 'Long listening horn'],
+      effect: ['Оторвите номер с объявления о пропаже. Альбом подскажет, теплее или холоднее.', 'Take a strip from a missing cat poster. Check Cats for warmer or colder clues as you search.'] },
+  ],
+  guide: [
+    { base: 'tetrad', material: 'pack',
+      name: ['Полевые заметки', 'Field notes'],
+      effect: ['Узнайте о трёх ближайших местах и найдите дорогу к ним.', 'Read about the three nearest landmarks and see how far away they are.'] },
+    { base: 'guide', material: 'bottle',
+      name: ['Путеводитель с лупой', 'Guide with magnifier'],
+      effect: ['Откройте указатель мест и подсказки, где искать снаряжение.', 'Browse the town index and find outdoor gear you’re missing.'] },
+  ],
+  ledger: [
+    { base: 'tetrad', material: 'wrapper',
+      name: ['Книга учёта', 'Pocket ledger'],
+      effect: ['Учитывает доходы и расходы в рублях с момента сборки.', 'Track roubles earned and spent from now on, by source.'] },
+    { base: 'ledger', material: 'tin',
+      name: ['Книга с квитанциями', 'Return slips'],
+      effect: ['Сдавайте бутылки, банки и жестянки в «Продуктах» у станции по 20 ₽ за штуку.', 'Return empty bottles, jars and tins at the station grocery for 20 ₽ each.'] },
   ],
 }
 
@@ -42,7 +67,9 @@ export function canCraft(bag, id, grade, part, base) {
   const step = craftStep(id, grade)
   const available = item => bag.portions(item) > 0 && !bag.lent.has(item)
   if (!step || grade !== bag.craftGrade(id) + 1 || !matchesPart(part, step.material) || !available(part)) return false
+  if (id === 'ledger' && !story()) return false
   if (step.base === 'carton') return matchesPart(base, 'carton') && available(base)
+  if (step.base === 'tetrad') return base === 'tetrad' && available(base)
   if (base !== undefined && base !== step.base) return false
   return step.base !== 'sticks' || bag.stackSize('sticks') > 0
 }

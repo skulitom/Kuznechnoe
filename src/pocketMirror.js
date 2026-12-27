@@ -2,7 +2,7 @@ import { tokenArt } from './collection.js'
 import { craftArt } from './craftArt.js'
 import { craftStep, projectIds } from './craftPlan.js'
 import {
-  Backpack, Bandage, BicepsFlexed, Binoculars, Check, ChevronDown, CircleCheck, Coffee, Droplet, Ear, Flame, Flower2,
+  Backpack, Bandage, BicepsFlexed, Binoculars, BookOpen, Check, PawPrint, ChevronDown, CircleCheck, Coffee, Droplet, Ear, Flame, Flower2,
   Flashlight, Footprints, Hand, HardHat, Heart, HeartCrack, Hourglass, IceCreamCone, Leaf, Link, MapPinned, Sun, Thermometer, ThermometerSnowflake, Wallet, Watch, ShieldCheck, Shirt, Snowflake, Waves,
 } from 'lucide'
 import { lookOf } from './bodyShape.js'
@@ -116,11 +116,12 @@ function ailments(s, h) {
 }
 
 const rangefinder = s => s.sighted && s.binoculars && s.mode === 'walk' && !s.target && story()
+const craftIcon = { light: Flashlight, pouch: Backpack, pole: Footprints, tracker: PawPrint, ledger: Wallet, guide: BookOpen }
 function effects(s, bag, helmet) {
   const list = []
   for (const id of projectIds) {
     const step = craftStep(id, bag.craftGrade?.(id))
-    if (step && (id !== 'light' || s.flashlight)) list.push([id === 'light' ? Flashlight : id === 'pouch' ? Backpack : Footprints,
+    if (step && (id !== 'light' || s.flashlight)) list.push([craftIcon[id],
       tr(...step.name), tr(...step.effect)])
   }
   if (helmet) list.push([HardHat, tr('Защита головы', 'Head protection'), tr('Каска смягчает удары камней.', 'Your helmet cushions falling rocks.')])

@@ -134,9 +134,10 @@ import {
   Plug,
 } from 'lucide'
 import { albumCats as cats, visitors, outNow } from './cats.js'
+import { catLandmark, catTrack } from './catTrack.js'
+import './catTrack.css'
 import { badges, chapters, riddles, sealed } from './badges.js'
 import { posterOf } from './posterPlan.js'
-import { places } from './places.js'
 import { album, rumours, slotKey, slotKeys, themes } from './pocket.js'
 import { kindName, pockets, verbOf } from './items.js'
 import { fitIds } from './fitPlan.js'
@@ -148,7 +149,7 @@ import { isPart } from './partPlan.js'
 import { cassettes, deckId, isTape, tapeNumber } from './tapeList.js'
 import { changeWear, kinds as inPockets, space } from './lostPlan.js'
 import { secrets } from './secrets.js'
-import { tr, english, labelOf } from './language.js'
+import { tr, english } from './language.js'
 import { money } from './money.js'
 import { lakeWallpaper, catPortrait, graniteScene, quarryScene } from './phoneArt.js'
 import { quarryDistance } from './quarry.js'
@@ -259,8 +260,8 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, craft, reduced, aid, returnTo, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
-  let page, basePage, resumeLook, timer, catTab, chosen, chosenAt = 0
+export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, craft, atGrocer, returnContainers, reduced, aid, returnTo, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
+  let page, basePage, reading, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
   const text = (pair) => tr(pair[0], pair[1])
@@ -276,11 +277,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, craf
   const haunt = (name, out = []) => {
     if (bag.seen.has(name)) return tr(...album[name].slice(1))
     const words = posterOf(name)?.words ?? rumours[name], at = !words && out.find(c => c.name === name)
-    return words ? text(words) : at ? tr('Видели рядом: ', 'Last seen near: ') + labelOf(nearest(at)) : tr('Бродит где-то по посёлку', 'Somewhere about the town')
-  }
-  const nearest = ({ x, z }) => {
-    const far = ({ walk }) => Math.hypot(walk[0] - x, walk[1] - z)
-    return places.reduce((best, place) => far(place) < far(best) ? place : best)
+    return words ? text(words) : at ? tr('Видели рядом: ', 'Last seen near: ') + catLandmark(at) : tr('Бродит где-то по посёлку', 'Somewhere about the town')
   }
   // How far it is and in which direction, for somebody on foot.
   function bearingTo({ x, z }) {
@@ -369,6 +366,12 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, craf
       if (spot) label = bearingTo(spot)
       const line = spot ? way.lastElementChild : hint
       if (line.textContent !== label) line.textContent = label
+      const tracker = way.nextElementSibling
+      if (tracker) {
+        const clue = walking ? catTrack(s, bag, cat, positions, level) : ''
+        tracker.hidden = !clue
+        if (tracker.lastElementChild.textContent !== clue) tracker.lastElementChild.textContent = clue
+      }
     }
     const out = modal.querySelector('[data-out]')
     if (out) out.hidden = !stranger
@@ -406,7 +409,8 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, craf
         ${catPortrait(seen || hidden ? coat : 'unknown')}
         <div>${seen || hidden ? `<b>${tr(ru, name)}${heart}</b>` : ''}
         <small data-cat="${name}">${haunt(name)}</small>
-        <button class="catWay" data-find="${name}" title="${tr('Показать на карте', 'Show on the map')}" hidden>${icon(MapPinned, 13)}<em></em></button></div>
+        <button class="catWay" data-find="${name}" title="${tr('Показать на карте', 'Show on the map')}" hidden>${icon(MapPinned, 13)}<em></em></button>
+        ${!seen && bag.craftGrade('tracker') ? `<div class="catTrack" hidden>${icon(PawPrint, 13)}<em></em></div>` : ''}</div>
         ${clue && seen ? `<div class="visitWhen">${icon(clue[2], 16)}${text(clue)}</div>` : ''}
       </div>`
     })
@@ -666,6 +670,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, craf
     const panelTop = previous && previous.scrollTop
     if (!previous) lastMirror = undefined
     page = view
+    if (view !== 'craft') reading = undefined
 
     const kinds = inPockets(s, bag).length
     const apps = {
@@ -681,8 +686,8 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, craf
     if (home && s.watch && root.dataset.page !== 'home') bag.observeDate?.(s.watch.day)
     root.dataset.page = view
     if (view === 'craft') {
-      root.innerHTML = craftBook(s, bag, icon)
-      root.querySelector('[data-craft-back]').focus({ preventScroll: true })
+      root.innerHTML = craftBook(s, bag, icon, reading, bearingTo, atGrocer?.())
+      root.querySelector(focus || '[data-craft-back]').focus({ preventScroll: true })
       return
     }
     if (view === 'wardrobe') {
@@ -908,6 +913,19 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, craf
       if (b.hasAttribute('data-wardrobe')) return render('wardrobe')
       if (b.hasAttribute('data-craft')) return render('craft')
       if (b.hasAttribute('data-craft-back')) return back()
+      if (b.dataset.read) {
+        reading = b.dataset.read
+        return render('craft')
+      }
+      if (b.hasAttribute('data-cash-in')) {
+        // Another player can hand you a container while the book is open.
+        const paid = bag.returnValue === Number(b.dataset.cashIn) && returnContainers()
+        refresh()
+        const status = root.querySelector('.returnSlip [role=status]')
+        if (status) status.textContent = paid ? tr('Получено ', 'Received ') + money(paid)
+          : tr('Проверьте тару и место сдачи.', 'Check the containers and your location.')
+        return
+      }
       if (b.dataset.make) {
         const { make, grade, part, base } = b.dataset
         const made = craft(make, Number(grade), part, base)
@@ -1174,7 +1192,11 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, craf
   function back() {
     if (!deep()) return false
     if (page === 'craft') {
-      render('inventory', '[data-craft]')
+      if (reading) {
+        const book = reading
+        reading = undefined
+        render('craft', `[data-read="${book}"]`)
+      } else render('inventory', '[data-craft]')
       return true
     }
     if (fitting) {

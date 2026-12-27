@@ -99,7 +99,8 @@ function pairing(s, bag, a, b, combine) {
 export function combineChoices(s, bag, id, combine) {
   const items = carried(s, bag, false).filter(item => item.count !== 0 && !isRest(item.id))
   for (const key of bag.rests()) items.push({ id: key, name: inspectionName(key), count: bag.amount(key) })
-  if (combine.craft && isRest(id)) for (const key of ['pouch', 'pole']) {
+  if (combine.craft && isRest(id)) for (const key of projectIds) {
+    if (key === 'light') continue // already in gear
     const grade = bag.craftGrade(key)
     if (grade && canCraft(bag, key, grade + 1, id))
       items.push({ id: key, name: receiverName(s, key, bag), art: craftArt(key, grade) })

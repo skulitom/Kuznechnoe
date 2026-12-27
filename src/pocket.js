@@ -107,6 +107,21 @@ export const recyclingRate = 5
 export const stampPrice = 2500
 export const cleanupGoal = 5
 export const cleanupBonus = 2500
+export const containerRate = 20
+const returnKinds = new Set(['bottle', 'jar', 'tin'])
+const columns = { banknotes: 'earned', shopping: 'spent', recycling: 'earned', returns: 'earned', refunds: 'earned', garments: 'spent', fees: 'spent' }
+
+// Rebuild both totals from the categories. The opening balance is never
+// counted as income, even when the notebook is made several days in.
+function readLedger(saved) {
+  const book = { earned: 0, spent: 0 }
+  for (const [category, column] of Object.entries(columns)) {
+    const n = saved?.[category]
+    book[category] = Number.isSafeInteger(n) && n > 0 && Number.isSafeInteger(book[column] + n) ? n : 0
+    book[column] += book[category]
+  }
+  return book
+}
 
 // Only stacks completely described by their id and quantity can travel.
 // Skewers have a cooking state, and burs can be fresh or dry.
@@ -464,6 +479,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     }
     return seed
   }
+  const tracking = () => story() && crafts.has('ledger')
+  const ledger = readLedger(tracking() && data.ledger)
   const validDay = day => Number.isInteger(day) && day > 0 && day <= 999999
   const pickups = data.banknotes ?? data.coins
   let banknotes = story() && validDay(pickups?.day) && Number.isInteger(pickups.mask) &&
@@ -585,6 +602,31 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     bay = false
     return false
   }
+  // The caller stages the receipt (banknote, garment, stamp or returned goods).
+  // Commit that, the balance and both notebook columns in one write.
+  function canPay(category, amount) {
+    const column = columns[category]
+    const balance = column === 'earned' ? roubles + amount : roubles - amount
+    return Number.isSafeInteger(amount) && amount >= 0 && Number.isSafeInteger(balance) && balance >= 0 &&
+      (!tracking() || Number.isSafeInteger(ledger[column] + amount))
+  }
+  function pay(category, amount, required = true) {
+    if (!canPay(category, amount)) return false
+    const column = columns[category], change = column === 'earned' ? amount : -amount
+    const log = tracking()
+    roubles += change
+    if (log) {
+      ledger[category] += amount
+      ledger[column] += amount
+    }
+    if (save(required)) return true
+    roubles -= change
+    if (log) {
+      ledger[category] -= amount
+      ledger[column] -= amount
+    }
+    return false
+  }
   // Paper money is available before bin registration. Store the day's
   // pickups with the credit so a failed save leaves the note on the ground.
   const noteTaken = (day, slot) => banknotes !== null && banknotes.day === day && !!(banknotes.mask & (1 << slot))
@@ -592,12 +634,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (!story() || !validDay(day) || day < (banknotes?.day ?? 0) || !Number.isInteger(slot) ||
         slot < 0 || slot >= noteValues.length || noteTaken(day, slot)) return 0
     const value = noteValues[slot], before = banknotes
-    if (!Number.isSafeInteger(roubles + value)) return 0
     banknotes = { day, mask: (banknotes?.day === day ? banknotes.mask : 0) | (1 << slot) }
-    roubles += value
-    if (save(true)) return value
+    if (pay('banknotes', value)) return value
     banknotes = before
-    roubles -= value
     return 0
   }
   // Keep normal refunds below the cost of a new pack. The neighbourhood
@@ -608,21 +647,16 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function recycle(n = 1, gear) {
     if (!active(gear) || !Number.isSafeInteger(n) || n < 1) return 0
     const earned = recyclingPay(n), before = recycled
-    if (!Number.isSafeInteger(roubles + earned)) return 0
     recycled = Math.min(cleanupGoal, recycled + n)
-    roubles += earned
-    if (save(true)) return earned
+    if (pay('recycling', earned)) return earned
     recycled = before
-    roubles -= earned
     return 0
   }
   function stampTop(id, unlocked, gear) {
     if (!active(gear) || unlocked !== true || !signed.has(id) || stamped.has(id) || roubles < stampPrice) return false
-    roubles -= stampPrice
     stamped.add(id)
-    if (save(true)) return true
+    if (pay('fees', stampPrice)) return true
     stamped.delete(id)
-    roubles += stampPrice
     return false
   }
   function buyGarment(id) {
@@ -631,14 +665,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (roubles < cost) return false
     // The receipt, balance and first wear must reach storage together.
     const before = outfit[slot]
-    roubles -= cost
     wardrobe.add(id)
     outfit[slot] = id
-    if (save(cost > 0)) return true
+    if (pay('garments', cost, cost > 0)) return true
     if (before) outfit[slot] = before
     else delete outfit[slot]
     wardrobe.delete(id)
-    roubles += cost
     return false
   }
   function wearGarment(part, id) {
@@ -668,31 +700,39 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   function punchRoll(digits) {
     if (!story() || !neural || weighbill !== 3 || counterfoil || !completeSet([...tracings]) ||
-      !matchingPunch(digits) || !Number.isSafeInteger(roubles + stampPrice)) return false
+      !matchingPunch(digits)) return false
     counterfoil = true
-    roubles += stampPrice
-    if (save(true)) return true
-    roubles -= stampPrice
+    if (pay('refunds', stampPrice)) return true
     counterfoil = false
     return false
   }
-  function recycleEmpties(gear) {
-    if (!active(gear)) return 0
-    const before = [...meals]
-    let n = 0
-    for (const [id, quantity] of before) {
+  // The station grocer takes just three kinds of container. Registered
+  // bins still take all empties at their own rate.
+  function emptyOffer(category) {
+    const shop = category === 'returns'
+    if (shop && (!story() || crafts.get('ledger') !== 2)) return { amount: 0 }
+    const ids = []
+    let count = 0
+    for (const [id, quantity] of meals) {
       if (!isRest(id) || lent.has(id)) continue
-      n += quantity
-      meals.delete(id)
+      if (shop && !returnKinds.has(food(id).kind)) continue
+      count += quantity
+      ids.push(id)
     }
-    if (!n) return 0
-    const paid = recycle(n, gear)
-    if (!paid) {
-      meals.clear()
-      for (const [id, quantity] of before) meals.set(id, quantity)
-    }
-    return paid
+    const amount = shop ? count * containerRate : recyclingPay(count)
+    return { ids, count, amount: canPay(category, amount) ? amount : 0 }
   }
+  function cashIn(category) {
+    const { ids, count, amount } = emptyOffer(category)
+    if (!amount) return 0
+    const before = [...meals]
+    for (const id of ids) meals.delete(id)
+    if (category === 'recycling' ? recycle(count, true) : pay(category, amount)) return amount
+    meals.clear()
+    for (const [id, quantity] of before) meals.set(id, quantity)
+    return 0
+  }
+  const recycleEmpties = gear => active(gear) ? cashIn('recycling') : 0
   function nextDay() {
     if (!story()) return
     breakfast = 0
@@ -783,6 +823,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(recycled && { recycled }),
       ...(seed !== undefined && { noteSeed: seed }),
       ...(banknotes && { banknotes: { ...banknotes } }),
+      ...(tracking() && { ledger: { ...ledger } }),
       ...(expressUsed && { expressUsed }),
       ...(delivered && { delivered }),
       ...(receipt && { receipt }),
@@ -1178,7 +1219,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       if (stick && !forage) return false
       const before = [...meals]
       if (stick) forage.sticks--
-      for (const key of [part, base]) if (isRest(key)) {
+      for (const key of [part, base]) if (isRest(key) || key === 'tetrad') {
         if (portions(key) === 1) meals.delete(key)
         else meals.set(key, portions(key) - 1)
       }
@@ -1227,15 +1268,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get roubles() { return roubles },
     noteSeed, noteTaken, takeNote, recyclingPay,
     get recycled() { return recycled },
+    get ledger() { return tracking() ? { ...ledger } : null },
+    get returnValue() { return emptyOffer('returns').amount },
+    returnContainers: () => cashIn('returns'),
     get hatchMask() { return hatchMask },
     redeemHatch(side) {
       const bit = side === 'cold' ? 1 : side === 'heat' ? 2 : 0
-      if (!story() || !bit || hatchMask & bit || !wearing.has('coat') || !fitted.has('coat') ||
-          !Number.isSafeInteger(roubles + stampPrice)) return 0
+      if (!story() || !bit || hatchMask & bit || !wearing.has('coat') || !fitted.has('coat')) return 0
       hatchMask |= bit
-      roubles += stampPrice
-      if (save(true)) return stampPrice
-      roubles -= stampPrice
+      if (pay('refunds', stampPrice)) return stampPrice
       hatchMask &= ~bit
       return 0
     },
@@ -1410,9 +1451,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
           !Number.isSafeInteger(price) || price < 0 || price > roubles) return false
       const undo = clips.beforePickup(id)
       meals.set(id, before + item.portions)
-      roubles -= price
-      if (save(true)) return true
-      roubles += price
+      if (pay('shopping', price)) return true
       if (before) meals.set(id, before)
       else meals.delete(id)
       undo?.()

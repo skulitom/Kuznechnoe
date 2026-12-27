@@ -181,3 +181,88 @@ dialog.glass.phone:has([data-page=craft]) {
   .packMeter:has([data-craft]) > svg, .packMeter:has([data-craft]) progress { display: none }
   .packMeter [data-craft] { margin-left: auto }
 }
+.craftCards [data-project=tracker] .craftTitle {
+  background: radial-gradient(circle at 81% 62%, #ff989832, transparent 45%), #e07c8f12;
+}
+.craftCards [data-project=ledger] .craftTitle {
+  background: radial-gradient(circle at 81% 62%, #9796ed35, transparent 45%), #9496e712;
+}
+.craftCards [data-project=guide] .craftTitle {
+  background: radial-gradient(circle at 81% 62%, #47b69744, transparent 45%), #92f3c710;
+}
+.craftLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+.phone .craftLinks button, .phone .returnSlip button {
+  min-height: 38px;
+  padding: 0 14px;
+  gap: 7px;
+  border-radius: 12px;
+  background: #78dec91c;
+  color: var(--highlight);
+  font-size: 14px;
+  font-weight: 600;
+}
+.phone .craftLinks button:hover, .phone .returnSlip button:enabled:hover { background: #78dec934 }
+.craftJournal { font-variant-numeric: tabular-nums; padding-block: 20px 24px }
+.craftJournal h3, .craftJournal summary {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 650;
+  text-align: left;
+}
+.craftJournal summary { cursor: pointer; color: var(--highlight) }
+.guideSection + .guideSection { margin-top: 20px }
+.guideEntries, .ledgerTotals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 12px;
+}
+.guideEntries article, .ledgerBook dl, .returnSlip {
+  padding: 15px;
+  border: 1px solid #c1fff41f;
+  border-radius: 16px;
+  background: #071b2594;
+  margin: 0;
+}
+.craftJournal h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.guideEntries h3 { font-size: 15px; margin-bottom: 8px }
+.craftJournal h3 svg { color: var(--highlight) }
+.craftJournal small { margin-left: auto; font-size: 13px; font-weight: 500; color: #ffda98 }
+.ledgerBook { max-width: 730px; margin: auto }
+.ledgerBook > h3 { margin-bottom: 5px; font-size: 19px }
+.ledgerBook strong { color: #ffda98; margin-left: auto; font-size: 21px }
+.ledgerTotals { margin: 18px 0 }
+.ledgerBook dl div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 14px;
+  padding: 5px 0;
+}
+.ledgerBook dl div:first-child {
+  color: var(--highlight);
+  font-size: 16px;
+  font-weight: 650;
+  padding: 0 0 11px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid #bdd9da30;
+}
+.ledgerBook dl + dl div:first-child { color: #ffc9a4 }
+.ledgerBook dd { margin: 0 }
+.phone .returnSlip button { margin-top: 12px; background: var(--highlight); color: #102e32 }
+.phone .returnSlip button:enabled:hover { background: #b4f6e7 }
+.phone .returnSlip button:disabled { color: #bccfd0; background: #bdd9da18; opacity: 1 }
+.returnSlip p[role=status] { font-size: 13px; color: #ffda98; margin: 8px 0 0 }
+@media (max-width: 420px) {
+  .phone .craftLinks button { padding-inline: 8px; gap: 4px; font-size: 12px }
+  .craftHead h2 { overflow-wrap: anywhere }
+}

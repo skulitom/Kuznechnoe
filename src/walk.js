@@ -1683,6 +1683,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const laden = friends.some(p => p.onMe)
     const sprint = run ? sprintSpeed(s) : 8
     const pole = s.poleGrade
+    const walkSpeed = 3.8 + (pole ? 1 : 0)
     const duck = crouch || plunge > 0 || buckled > 0
     // Whoever has just been put down here has yet to stand on what is drawn here.
     const changes = movable?.changes, put = (tops || movable) && (laid.x !== s.x || laid.z !== s.z) || shifted !== changes
@@ -1722,7 +1723,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       }
       const inside = stairs ? flatInterior(s) : 0
       const landSpeed = low || s.onShoulders || laden ? 1.85 - 0.65 * inside :
-        (stairs ? (run ? 3.8 : 2.35 - 0.75 * inside) : run ? sprint : 3.8) * (1 - (run ? .4 : .22) * sore(s.limp))
+        (stairs ? (run ? 3.8 : 2.35 - 0.75 * inside) : run ? sprint : walkSpeed) * (1 - (run ? .4 : .22) * sore(s.limp))
       const thick = Number.isFinite(roofY) || s.onShoulders ? 0 : brush(s.x, s.z, s.jump)
       // Uphill in sand or snow every step slides back a little, and on wet moss a lot.
       const slipBack = give.snowDepth ? .9 * Math.min(1, give.sink / .11) : give.sink < .05 ? 0 : .9

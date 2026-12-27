@@ -3589,9 +3589,23 @@ function navigate(groundStep) {
   }
   const canLine = () => !turningDay && !friends.waiting && s.mode === 'walk' && canSet(dial?.level(), 'season')
   function craft(id, grade, part, base) {
+    if (base === 'tetrad' && s.food === base && Number.isFinite(s.mealAge)) return false
     if (turningDay || friends.waiting || s.mode !== 'walk' || !bag.craft(id, grade, part, base)) return false
     if (s.finds === 'sticks' && !s.sticks || s.food === base && !bag.portions(base)) putInHand(null)
+    else if (base === 'tetrad' && s.food === base) meals.held()
     return finishFitting(part, true)
+  }
+  const atGrocer = () => s.mode === 'walk' && !player.onRoof && inGrocer(s.x, s.z)
+  function returnContainers() {
+    if (turningDay || friends.waiting || !atGrocer()) return 0
+    const paid = bag.returnContainers()
+    if (paid) {
+      if (isRest(s.food) && !bag.portions(s.food)) putInHand(null)
+      ambience.forage('coins', s)
+      friends.moved(true)
+      dirty = true
+    }
+    return paid
   }
   inspector = itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced, mapPicture: () => mapper?.picture(),
     equip() {
@@ -3628,7 +3642,7 @@ function navigate(groundStep) {
   inspectButton.innerHTML = icon(Scan, 23)
   inspectButton.setAttribute('aria-label', tr('Осмотреть', 'Inspect'))
   inspectButton.onclick = examine
-  phone = makePhone({ modal, bag, s, icon, releaseMouse: cursor.release, inspectItem: inspector.open, craft, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
+  phone = makePhone({ modal, bag, s, icon, releaseMouse: cursor.release, inspectItem: inspector.open, craft, atGrocer, returnContainers, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
     gearChanged(sound) {
       if (sound) ambience.forage(sound, s, sound === 'rip' ? .32 : 1)
       s.pack = bag.pack

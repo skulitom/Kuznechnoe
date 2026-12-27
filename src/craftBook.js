@@ -1,9 +1,12 @@
-import { ArrowLeft, Check, Hammer, LockKeyhole } from 'lucide'
+import { ArrowLeft, BookOpen, Check, Hammer, LockKeyhole, PawPrint, Wallet } from 'lucide'
 import { craftArt } from './craftArt.js'
 import { canCraft, craftStep, matchesPart, projectIds, projects } from './craftPlan.js'
+import { moneyBook, townGuide } from './craftJournal.js'
+import { story } from './gameMode.js'
 import { tr } from './language.js'
 
 const materials = {
+  tetrad: [['Лист тетради', 'Notebook page'], ['Тетради есть на стеллаже в «Продуктах» у станции.', 'Find school notebooks on the rack at the station grocery.']],
   sticks: [['Палка', 'Stick'], ['Ищите под деревьями в лесу.', 'Look under trees in the woods.']],
   wrapper: [['Обёртка', 'Wrapper'], ['Доешьте шоколадку «Алёнка».', 'Finish an Alyonka chocolate bar.']],
   carton: [['Пакет от молока', 'Empty carton'], ['Допейте молоко из пакета.', 'Finish a carton of milk.']],
@@ -16,11 +19,27 @@ const tools = {
   light: ['Фонарик', 'Flashlight'],
   pouch: ['Подсумок', 'Belt pouch'],
   pole: ['Посох', 'Walking pole'],
+  tracker: ['Поиск кошек', 'Cat tracker'],
+  guide: ['Путеводитель', 'Town guide'],
+  ledger: ['Книга учёта', 'Ledger'],
 }
 
 // One card per tool. The material is an exact inventory id by the time the
 // button is drawn, so clicking it can never spend a replacement after a trade.
-export function craftBook(s, bag, icon) {
+export function craftBook(s, bag, icon, reading, bearing, inside) {
+  const available = projectIds.filter(id => id !== 'ledger' || story())
+  const head = title => `<div class="craftHead">
+    <button data-craft-back aria-label="${reading ? tr('К сборке', 'Back to crafting') : tr('К инвентарю', 'Back to inventory')}">${icon(ArrowLeft, 19)}</button>
+    <h2>${title}</h2>
+  </div>`
+  const way = spot => s.mode === 'walk' ? bearing(spot) : ''
+  if (reading && bag.craftGrade(reading)) {
+    const body = reading === 'guide' ? townGuide(s, bag, icon, way) : moneyBook(bag, icon, way, inside)
+    return `${head(tr(...tools[reading]))}<section class="craftBody craftJournal">${body}</section>`
+  }
+  const shortcuts = [['tracker', PawPrint], ['guide', BookOpen], ['ledger', Wallet]]
+    .filter(([id]) => available.includes(id) && bag.craftGrade(id))
+    .map(([id, shape]) => `<button ${id === 'tracker' ? 'data-app="cats"' : `data-read="${id}"`}>${icon(shape, 16)}${id === 'tracker' ? tr('Кошки', 'Cats') : tr(...tools[id])}</button>`).join('')
   const empties = bag.rests().filter(id => !bag.lent.has(id))
   const walking = s.mode === 'walk'
   const card = id => {
@@ -35,7 +54,7 @@ export function craftBook(s, bag, icon) {
     function row(step, index) {
       const made = index < grade, locked = index > grade
       const cost = kind => {
-        const have = kind === 'sticks' ? bag.stackSize(kind) > 0 : !!find(kind)
+        const have = (kind === 'sticks' || kind === 'tetrad') ? bag.stackSize(kind) > 0 && !bag.lent.has(kind) : !!find(kind)
         if (!have && !locked) missing.push(tr(...materials[kind][1]))
         return `<span class="${!locked && have ? 'supplied' : ''}">${!locked && have ? icon(Check, 13) : ''}1 × ${tr(...materials[kind][0])}</span>`
       }
@@ -60,12 +79,10 @@ export function craftBook(s, bag, icon) {
       </div>
     </article>`
   }
-  return `<div class="craftHead">
-    <button data-craft-back aria-label="${tr('К инвентарю', 'Back to inventory')}">${icon(ArrowLeft, 19)}</button>
-    <h2>${tr('Мастерская', 'Crafting')}</h2>
-  </div><section class="craftBody">
-    <p role="status">${tr('Инструменты всегда с собой и не занимают ячеек. Фонарик включается клавишей F.',
-      'Your tools work automatically and take no bag space. Press F to use the flashlight.')}</p>
-    <div class="craftCards">${projectIds.map(card).join('')}</div>
+  return `${head(tr('Мастерская', 'Crafting'))}<section class="craftBody">
+    ${shortcuts ? `<div class="craftLinks">${shortcuts}</div>` : ''}
+    <p role="status">${tr('Инструменты не занимают ячеек. Откройте записи здесь, а для фонарика нажмите F.',
+      'Tools take no bag space. Read your notes here and press F to use the flashlight.')}</p>
+    <div class="craftCards">${available.map(card).join('')}</div>
   </section>`
 }
