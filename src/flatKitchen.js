@@ -7,7 +7,7 @@ const half = Math.PI / 2
 const magnets = [0x813131, 0x52796d, 0xecc281, 0x395272, 0xc9743a, 0xe6ddc2, 0xac6c39, 0xd64c3f, 0x4f9ac2]
 
 // Cherry fronts face across the room. Doors are arched, drawers are plain.
-function fronts({ box, face, rod }) {
+export function fronts({ box, face, rod }) {
   const bow = (x, y, d, tall, length) => {
     const [dy, dd] = tall ? [length / 2, 0] : [0, length / 2]
     for (const s of [-1, 1]) {
@@ -140,18 +140,23 @@ function laundry(kit) {
 
 function counter(kit) {
   const { box, face, cylinder, oval, lathe, rod, label, glass, cushion } = kit
-  const { door, drawer } = fronts(kit)
+  const { door } = fronts(kit)
   const b = furniture.kitchen[3], from = -4.08, mid = (from + b) / 2
   // The worktop and the carcass stop short of the sink bowl.
   const sink = -3.54
-  box(0.37, 0.47, (from + sink) / 2, 0.535, 0.8, sink - from, dark)
+  // Leave the two drawer bays and the cupboard towards the washer hollow.
+  // The moving fronts, trays and contents are fitted in kitchenStoreModel.
+  const centre = (from + sink) / 2
+  box(0.117, 0.47, centre, 0.029, 0.8, sink - from, 0x956444)
+  for (const d of [from + 0.006, -3.803, sink - 0.006])
+    box(0.383, 0.487, d, 0.503, 0.754, 0.012, 0xad7644)
+  for (const y of [0.119, 0.688, 0.858])
+    box(0.383, y, centre, 0.504, 0.018, sink - from - 0.024, 0x9b6237)
+  box(0.383, 0.403, -3.675, 0.504, 0.551, 0.246, dark)
   box(0.37, 0.42, (sink + b) / 2, 0.535, 0.7, b - sink, dark)
   box(0.64, 0.82, (sink + b) / 2, 0.01, 0.12, b - sink, dark)
   box(0.36, 0.06, mid, 0.5, 0.1, b - from, 0x2f1a12)
-  for (const [d, w, grip] of [[-3.94, 0.274, 1], [-3.666, 0.274, -1]]) {
-    drawer(0.648, 0.775, d, 0.165, w)
-    door(0.648, 0.4, d, 0.57, w, grip, true)
-  }
+  door(0.648, 0.4, -3.666, 0.57, 0.274, -1, true)
   door(0.648, 0.485, -3.38, 0.745, 0.295, -1, true)
   box(0.392, 0.888, (from + sink) / 2, 0.594, 0.042, sink - from, 0xd8c7a2)
   box(0.69, 0.888, (from + sink) / 2, 0.006, 0.036, sink - from, 0xb29b74)

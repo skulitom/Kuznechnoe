@@ -7,7 +7,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@v6
         with:
@@ -19,3 +19,10 @@ jobs:
       - run: npm test
       - run: npm test -- field ground_memory spray walk_frame shared_programs
       - run: npm test -- performance
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install -r tools/requirements-browser.txt
+      - run: python3 tools/check_winter_frames.py instrument
+      - run: npm run build
+      - run: python3 -u tools/check_winter_frames.py profile

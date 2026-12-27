@@ -150,11 +150,18 @@ function saucer(lathe, [x, d], r) {
 function breakfastModel(id, light) {
   const { portions } = food(id), { group, show } = dishModel(id, portions)
   show(portions)
-  const bounds = new T.Box3().setFromObject(group), pieces = []
+  const bounds = new T.Box3().setFromObject(group)
   bounds.getCenter(group.position).negate()
   group.position.y = -bounds.min.y
+  return flatPieces(group, light)
+}
+
+// Bake the pose and shading of a held object into the flat's coordinates.
+// Only the visible stage belongs on the table or inside a drawer.
+export function flatPieces(group, light) {
+  const pieces = []
   group.updateMatrixWorld(true)
-  group.traverse(mesh => {
+  group.traverseVisible(mesh => {
     if (!mesh.isMesh) return
     // The flat lights its own surfaces. Give the dish the same shaded relief
     // as the tableware without changing the model or materials in the hand.
@@ -166,7 +173,7 @@ function breakfastModel(id, light) {
       tint.setXYZ(i, v * tint.getX(i), v * tint.getY(i), v * tint.getZ(i))
     }
     geometry.setAttribute('color', tint)
-    const material = new T.MeshBasicMaterial({ map: mesh.material.map, side: mesh.material.side, vertexColors: true })
+    const material = new T.MeshBasicMaterial({ color: mesh.material.color, map: mesh.material.map, side: mesh.material.side, vertexColors: true })
     light(material)
     pieces.push({ geometry, material })
   })

@@ -155,3 +155,49 @@ test('a torn sheet carries the knock, pivoting on its pins without lifting earli
   assert.ok(Math.abs(first.rotation.y) < 1e-8 && Math.abs(second.rotation.y) < 1e-8)
   assert.ok(start.distanceTo(pin()) < 1e-6)
 })
+
+test('the joined fax leaves chalk on the answering leaf only, even beside a granite tracing', () => {
+  const s = room(), scene = new T.Scene(), show = calendarView(scene, true)
+  const line = [0, 258, -1, 16383]
+  s.watch.day = 3
+  s.wallChalk = { day: 2, line, strip: 'pair' }
+  s.routine = { knocked: true, paper: 1 }
+  show(s)
+  const [book, first, second] = scene.children[0].children
+  const stock = book.material
+  s.wallChalk = { ...s.wallChalk, strip: 'joined', wiped: 3 }
+  s.routine.knocked = false
+  show(s)
+  assert.equal(book.material, stock)
+  s.routine.knocked = true
+  show(s)
+  const copy = book.material
+  assert.notEqual(copy, stock)
+  assert.equal(book.userData.chalk, line)
+  show(s)
+  assert.equal(book.material, copy)
+
+  s.loadInk = [51, 752]
+  show(s)
+  assert.notEqual(book.material, copy)
+  assert.equal(book.userData.line, s.loadInk)
+  assert.equal(book.userData.chalk, line)
+  s.calendar = { day: 3, count: 2, etchings: [null, s.loadInk] }
+  show(s)
+  assert.ok(!book.visible && second.visible)
+  assert.equal(first.material, stock)
+  assert.equal(second.userData.chalk, line)
+  assert.equal(second.userData.line, s.loadInk)
+
+  s.watch.day++
+  s.routine.knocked = false
+  s.loadInk = undefined
+  show(s)
+  assert.equal(book.material, stock)
+  assert.equal(second.userData.chalk, undefined)
+  assert.equal(second.userData.line, s.calendar.etchings[1])
+  s.routine.knocked = true
+  show(s)
+  assert.equal(book.userData.chalk, line)
+  assert.equal(second.userData.chalk, undefined)
+})

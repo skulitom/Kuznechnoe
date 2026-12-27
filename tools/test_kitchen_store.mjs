@@ -4,6 +4,7 @@ import { flatDepth, flatStep } from '../src/flatPlan.js'
 import { halfWidth, rise, stairBay, stairBlocked, stairPoint } from '../src/stairPlan.js'
 import { advanceKitchen, kitchenAccessible, kitchenClear, kitchenPoint, kitchenReach, kitchenStores, kitchenTarget } from '../src/kitchenStore.js'
 import { food } from '../src/foodPlan.js'
+import { actionPrompt, tappedOffer } from '../src/offers.js'
 
 const base = stairBay.sill + flatStep * rise
 function stand(u, d) {
@@ -52,11 +53,32 @@ test('a drawer stops at knees, cannot open through a friend and clears the aisle
   assert.ok(kitchenClear(s, 0, [{ ...friend, stairStep: flatStep - 16 }]))
   const drawer = kitchenStores[0]
   s[drawer.open] = true
+  advanceKitchen(s, .04)
+  const partway = s[drawer.at]
+  assert.ok(partway > 0 && partway < 1 && !blocked())
+  assert.equal(advanceKitchen(s, .3, false, [friend]), false)
+  assert.equal(s[drawer.at], partway)
   advanceKitchen(s, .3)
   assert.ok(blocked())
   s[drawer.open] = false
   advanceKitchen(s, .3)
   assert.ok(!blocked())
+})
+
+test('a second keypress or delayed tap on a handle never takes newly exposed contents', () => {
+  const s = stand(1.53, -4.15)
+  const mark = { getBoundingClientRect: () => ({ left: 20, top: 30, width: 16, height: 16 }) }
+  let act = 'open'
+  const prompt = actionPrompt(s, () => ({ kind: 'fixture', at: kitchenPoint(0, act), what: aim(s, 0, act) }))
+  const tapped = tappedOffer(prompt.update(0), mark, { clientX: 28, clientY: 38 })
+  assert.equal(prompt.action(tapped).what.act, 'open')
+  s.foilDrawerOpen = true
+  advanceKitchen(s, 1)
+  act = 'take'
+  assert.equal(prompt.action(), undefined)
+  prompt.update(150)
+  assert.equal(prompt.action(tapped), undefined)
+  assert.equal(prompt.action().what.act, 'take')
 })
 
 test('no taking through a wall, floor, closed door or the open drawer above the carton', () => {

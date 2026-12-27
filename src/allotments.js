@@ -8,6 +8,7 @@ import { hut, pondGardens } from './pondGardens.js'
 import { centreGardens } from './centreGardens.js'
 import { cornerHuts } from './crossroads.js'
 import { shedDoor } from './yardDoors.js'
+import { drawYardGate } from './yardGateView.js'
 
 const { cos, sin, PI, ceil, max, min } = Math
 const paints = [0x967963, 0x83504a, 0x709182, 0x8f8c7e, 0x68605a, 0x436561, 0x786556, 0x735645]
@@ -370,7 +371,8 @@ export function allotments({
     }
   }
 
-  for (const { x, z, w, a, i, point } of withPond([...gardenEdges, ...fences], pondFences)) {
+  const runs = new Set(fences.map(f => f.gateFence ?? f))
+  for (const { x, z, w, a, i, point, gatePanel } of withPond([...gardenEdges, ...runs], pondFences)) {
     const { local: p, box } = frame(x, 0, z, a),
       n = ceil(w / 2.327),
       h = panelHeight(i)
@@ -386,7 +388,12 @@ export function allotments({
       if (j === n) continue
       const gate = n > 3 && j === 1 && i < 11
       const pts = [q(u, 0.042), q(u, h), q(v, h), q(v, 0.042)]
-      if (timber || gate) {
+      if (j === gatePanel) {
+        // Welded hinge plates and the stationary catch on the other post.
+        const base = height((u + v) / 2)
+        for (const y of [.39, h - .17]) box(u + .05, base + y, 0, .1, .072, .068, 0x614c40)
+        box(v - .05, base + .88, 0, .08, .1, .078, 0x463f34)
+      } else if (timber || gate) {
         wood.face(pts, gate ? paints[(i + 7) % 8] : col, [
           0,
           0,
@@ -406,6 +413,7 @@ export function allotments({
         mesh.face(pts, 0x514d42, [0, 0, 0, h / 0.924, (v - u) / 1.03, h / 0.924, (v - u) / 1.03, 0])
         rod(q(u, h), q(v, h), 0.016, 0x585146)
       }
+      const count = plants.shrubs.length
       for (let k = 0; k < 15; k++) {
         const [X, Z] = point(u + (v - u) * random(), (random() - 0.5) * 1.66)
         if (!roadLookup.blocked(X, Z, null, 0.35)) {
@@ -423,9 +431,11 @@ export function allotments({
             )
         }
       }
+      // Keep the passage clear without changing the planting seed farther down the lane.
+      if (j === gatePanel) plants.shrubs.length = count
     }
   }
-  const occupied = [...gardens, ...gardenEdges, ...pathBounds, ...novBuildings, ...fences, ...pondHuts, ...pondFences]
+  const occupied = [...gardens, ...gardenEdges, ...pathBounds, ...novBuildings, ...runs, ...pondHuts, ...pondFences]
   // Short timber-edged rows. Omit any bed close to a roof or fence.
   for (const [x, z, a, count] of withPond([
     [803.2, -15.8, 0.342, 4],
@@ -674,6 +684,7 @@ export function allotments({
     }
   })
   mesh.finish(scene, chain, { alphaTest: 0.24, userData: { net: true } })
+  if (fences.some(f => f.gateFence)) drawYardGate(scene, H, chain)
 
   const film = glass.finish(scene, null, { transparent: true, opacity: 0.69, depthWrite: false })
   film.material.onBeforeCompile = (s) => {

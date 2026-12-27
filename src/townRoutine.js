@@ -48,7 +48,7 @@ export function townRoutine(s, bins, sound, quarry, reduced) {
       if (hits(1.12) || hits(1.45)) sound('glassTap', kitchen, .72)
       if (day > 1 && hits(replyAt())) sound('knock', calendarSound(s, this.paper), .42)
     }
-    const before = this.jolt, lift = this.lift
+    const before = this.jolt, lift = this.lift, knocked = this.knocked
     clink += dt
     paper += dt
     train += dt
@@ -57,8 +57,8 @@ export function townRoutine(s, bins, sound, quarry, reduced) {
     slide += dt
     if (shake < 1.9 && home() && ((shake >= .47 && shake - dt < .47) || (shake >= .75 && shake - dt < .75)))
       sound('clink', kitchen)
-    return dawn || depart || collect || crossedShot || before !== this.jolt || lift !== this.lift || slide < .8 + dt ||
-      paper < .65 + dt || (train < 3.45 + dt && home())
+    return dawn || depart || collect || crossedShot || knocked !== this.knocked || before !== this.jolt ||
+      lift !== this.lift || slide < .8 + dt || paper < .65 + dt || (train < 3.45 + dt && home())
   }
   return {
     step,
@@ -66,6 +66,8 @@ export function townRoutine(s, bins, sound, quarry, reduced) {
     shudder() { shake = 0 },
     turnPage() { paper = 0 },
     get paper() { return reduced ? 1 : Math.min(1, paper / .65) },
+    // The paper remembers the reply even when nobody was there to hear it.
+    get knocked() { return day > 1 && high >= breakfast && clink > replyAt() },
     get departed() { return high >= gravelDeparture },
     get collection() { return high >= morningCollection },
     get slide() { return high >= shot ? Math.min(1, slide / .8) : 0 },
