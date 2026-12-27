@@ -137,6 +137,54 @@ function guide(photo) {
       paint('#f4c058', 'M58 47L79 45 80 53 60 55Z') + '</g>' : '')
 }
 
+function organizer(extra) {
+  // Ten keys on a concertina of paper. The second tray hinges out below it.
+  const slots = extra && Array.from({ length: 10 }, (_, i) =>
+    paint(i % 2 ? '#9ce6cb' : '#61bcac', `M${15 + 7 * i} 79v-9l3-2 3 2v9Z`)).join('')
+  return paint('#536a80', 'M8 20Q8 10 17 10H82Q92 10 92 20V58Q92 67 84 67H16Q8 67 8 58Z', ink) +
+    paint(steel, 'M8 18Q8 10 17 10H83Q92 10 92 18V52Q92 61 84 61H16Q8 61 8 52Z', ink) +
+    paint('#ed7445', 'M62 17V7Q62 4 66 4H80V17Z', ink) +
+    paint('#ffedc3', 'M14 17L28 14 43 17 57 14 72 17 86 14V53L72 56 57 53 43 56 28 53 14 56Z', ink) +
+    paint('#f2c483', 'M29 16L42 18V54L29 52ZM58 16L71 18V54L58 52Z') +
+    line('#c9895a', 'M15 36L28 34 43 36 57 34 72 36 85 34') +
+    line('#793e35', 'M18 24L22 21V30M19 30H25M32 23C32 19 41 20 39 24L32 30H39M47 21H54L49 25Q59 29 47 30M66 21L62 27H70M68 24V30M82 21H76V25Q86 24 81 30H76', 2.6) +
+    line('#365367', 'M24 40Q17 41 18 47C18 52 27 50 24 45Q23 43 18 45M32 40H39L34 49M50 45C40 41 57 37 53 43L47 46C43 52 61 50 50 45M62 49Q69 49 68 42C67 38 60 40 62 44Q65 47 68 44M79 40C74 40 74 49 79 49S84 40 79 40Z', 2.6) +
+    paint(gold, 'M39 57H61V65H39Z', ink) + line(white, 'M43 60H49') +
+    (extra ? paint('#267a7c', 'M11 64H89L91 84Q91 88 86 88H14Q9 88 9 84Z', ink) +
+      slots + paint('#509ab1', 'M10 78H90V85H10Z', ink) +
+      paint('#84e1ce', 'M65 82H82V92H65Z', ink) + line('#216477', 'M70 87H77') +
+      line(steel, 'M17 62H30M70 62H83', 5) : '')
+}
+
+function finder(antenna) {
+  const cord = 'M29 34C3 16 1 56 15 62'
+  return line(ink, cord, 8) + line('#ef9052', cord, 4) +
+    paint(steel, 'M16 38L31 23H67L84 37V85L75 91H16Z', ink) +
+    paint('#ffe6ad', 'M32 24L38 37H72L63 24Z') +
+    paint('#70ada7', 'M16 38H75V91H16Z', ink) +
+    paint('#e97443', 'M18 57L73 72V90H18Z') +
+    paint('#377277', 'M76 40L82 37V84L76 88Z') +
+    paint('#f9e3ab', 'M30 25V19H67V26Z', ink) +
+    line('#e3f4e2', 'M20 50V42H30M80 46V64', 3) +
+    paint(steel, 'M13 72L25 74 21 83 14 82ZM65 47L80 42V51L70 55Z', ink) +
+    line(white, 'M16 76L20 78M72 49L77 46') +
+    oval(46, 62, 25, 25, gold, ink) + oval(46, 62, 21, 21, '#204557', ink) +
+    line('#91d3cd', 'M46 43V47M46 77V81M27 62H31M61 62H65') +
+    paint('#76ffc7', 'M59 49L50 76 44 65 32 61Z', ink) +
+    paint(white, 'M58 50L44 65 34 61Z') +
+    line('#ffedb2', 'M25 53Q28 44 37 42', 2.5) +
+    (antenna ? line(ink, 'M58 32L67 19', 10) + line(gold, 'M58 32L67 19', 5) +
+      '<g transform="translate(-1 6) rotate(54 69 19)">' +
+      paint(steel, 'M53 10H85V29Q69 38 53 29Z', ink) +
+      paint('#628092', 'M73 17L83 13V28L73 31Z') +
+      line('#426074', 'M54 21Q69 29 84 21M54 26Q69 34 84 26') +
+      line(white, 'M58 17V28', 3) +
+      oval(69, 10, 17, 7, '#506c7b', ink) + oval(69, 10, 13, 4, ink, steel) +
+      line(gold, 'M69 12V5', 3) + oval(69, 4, 4, 4, '#ff7057', ink) + '</g>' +
+      line('#84f6cd', 'M86 12Q92 16 91 23', 3)
+      : line(white, 'M37 22H48') + line('#457580', 'M59 31L65 35M30 30L25 35'))
+}
+
 function laser(focus) {
   const ray = focus ? 'M50 19V0' : 'M50 34V0'
   return paint('#df3941', 'M37 40H63V94Q63 100 50 100T37 94Z', ink) +
@@ -191,9 +239,11 @@ function tracker(bottle) {
 }
 
 export function craftArt(id, grade) {
-  const draw = { light: torch, pouch, pole, ledger, guide, tracker, laser }
+  const draw = { light: torch, pouch, pole, ledger, guide, tracker, laser, organizer, finder }
   if (!Object.hasOwn(draw, id) || ![1, 2].includes(grade)) return ''
   const pose = id === 'pouch' ? `translate(${grade === 1 ? 4 : 0} 4) rotate(-11 50 50)` :
+    id === 'organizer' ? `translate(0 ${grade === 1 ? 13 : 2}) rotate(-7 50 50)` :
+    id === 'finder' ? `translate(0 ${grade === 1 ? -5 : 0}) rotate(-8 50 50)` :
     id === 'ledger' || id === 'guide' ? `translate(${grade === 1 ? 4 : 0} 0) rotate(-10 50 50)` : 'rotate(42 50 50)'
   return `<svg xmlns="http://www.w3.org/2000/svg" class="craftArt" width="48" height="48" viewBox="0 0 100 100" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
     <g transform="${pose}">${draw[id](grade === 2)}</g>

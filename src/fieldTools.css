@@ -1,0 +1,142 @@
+.craftCards [data-project=organizer] .craftTitle {
+  background: radial-gradient(circle at 80% 58%, #f3ab5466, transparent 47%), #f3ab5414;
+}
+.craftCards [data-project=finder] .craftTitle {
+  background: radial-gradient(circle at 80% 58%, #44e8d448, transparent 47%), #37bfcb19;
+}
+.fieldTool { max-width: 710px; margin: auto }
+.fieldTool .toolIntro {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+.toolIntro > svg { flex: 0 0 70px; width: 70px; height: 70px }
+.fieldTool kbd { font: 650 14px/1 monospace; color: var(--highlight) }
+.fieldTool h3 kbd {
+  padding: 0 5px;
+  border: 1px solid #d9ffff66;
+  border-radius: 4px;
+}
+.fieldTool .keySet {
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid #9bddcd38;
+  border-radius: 16px;
+  background: #071b2594;
+}
+.fieldTool h3 small { display: flex; align-items: center; gap: 6px }
+.fieldTool h3 small svg { color: currentColor }
+.keyStrip {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+}
+.keyStrip > div {
+  display: grid;
+  justify-items: center;
+  grid-template-rows: 16px 29px;
+  padding: 4px;
+  border-radius: 8px;
+  background: #bdd9da14;
+}
+.fieldTool .keyStrip kbd {
+  justify-self: start;
+  height: 15px;
+  min-width: 10px;
+  padding: 0;
+  font-size: 12px;
+  border: none;
+  color: #a1e1d6;
+}
+.keyStrip > div:has(> kbd:only-child) { background: #bdd9da08; border: 1px dashed #bdd9da26 }
+.keyStrip > div:has(> kbd:only-child) kbd { color: #96aeaf }
+.keyStrip svg { width: 100%; height: 100%; max-width: 30px; color: #fafbf8 }
+.keyStrip .keyMissing { background: #efb87612; color: #f3c790 }
+.keyStrip .keyMissing svg { color: inherit; opacity: .7 }
+.fieldTool .keyStrip + p { margin-top: 10px; color: #ffd395 }
+.keyActions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px }
+.phone .fieldTool button {
+  padding: 8px 14px;
+  min-height: 38px;
+  font-size: 14px;
+  border-radius: 11px;
+  background: #78dec91c;
+  color: var(--highlight);
+  gap: 7px;
+}
+.phone .fieldTool [data-recall-keys] { color: #102e32; background: var(--highlight) }
+.phone .fieldTool button:is([data-replace], [data-stop-track]) { color: #ffce93; background: #efb8761f }
+.phone .fieldTool button[data-stop-track] { margin-bottom: 18px; max-width: 100%; overflow-wrap: anywhere }
+.finderRows { display: grid; gap: 6px; margin-bottom: 18px }
+.phone .finderRows button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 11px 14px;
+  background: #081c268c;
+  border: 1px solid #c1fff41f;
+  color: white;
+  text-align: left;
+}
+.finderRows i, .finderRows u {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--highlight);
+}
+.finderRows i { width: 38px; height: 38px; flex: none; background: #78dec91c }
+.finderRows span { display: grid; gap: 3px; overflow-wrap: anywhere }
+.finderRows em { font-style: normal; font-size: 13px; color: #c5d7db }
+.finderRows strong { white-space: nowrap; margin-left: auto; font-weight: 600; color: #ffda98 }
+.phone .fieldTool button[aria-pressed=true] { border-color: var(--highlight) }
+.phone .fieldTool button:enabled:hover { box-shadow: inset 0 0 0 1px #b4f6e7 }
+.phone .fieldTool button:disabled { opacity: .55 }
+@media (max-width: 575px) {
+  .keyStrip { grid-template-columns: repeat(5, minmax(0, 1fr)) }
+  .keyStrip > div { grid-template-rows: 14px 25px; padding: 2px 4px }
+  .keyStrip svg { min-width: 0 }
+  .phone .finderRows button { padding: 9px; gap: 7px }
+  .finderRows i { display: none }
+  .fieldTool .keySet { padding: 10px }
+  .fieldTool .toolIntro { gap: 10px }
+  .toolIntro > svg { flex-basis: 56px; width: 56px; height: 56px }
+}
+#app[data-mode=walk]:not(:has(dialog[open])) #pocketSignal:not([hidden]) {
+  display: flex;
+  pointer-events: none;
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  top: 41%;
+  z-index: 3;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 13px 7px 7px;
+  background: #0d2328dc;
+  border: 1px solid #c1fff440;
+  border-radius: 26px 13px 13px 26px;
+  box-shadow: 0 3px 12px #08141733;
+}
+#pocketSignal { display: none }
+#pocketSignal i {
+  display: grid;
+  place-items: center;
+  border: 1px solid #94ffe180;
+  border-radius: 50%;
+  background: #26645d;
+  color: #befff1;
+  width: 36px;
+  height: 36px;
+}
+#pocketSignal .arrived svg { display: none }
+#pocketSignal .arrived::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: #befff1 }
+#pocketSignal b {
+  display: block;
+  max-width: min(180px, 20vw);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 12px;
+}
+#pocketSignal span { font-size: 13px; font-variant-numeric: tabular-nums; color: #ffda98 }

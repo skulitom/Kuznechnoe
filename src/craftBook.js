@@ -1,7 +1,8 @@
-import { ArrowLeft, BookOpen, Check, Crosshair, Hammer, LockKeyhole, PawPrint, Wallet } from 'lucide'
+import { ArrowLeft, BookOpen, Check, Crosshair, Hammer, LockKeyhole, Navigation, PanelsTopLeft, PawPrint, Wallet } from 'lucide'
 import { craftArt } from './craftArt.js'
 import { canCraft, craftStep, matchesPart, projectIds, projects } from './craftPlan.js'
 import { moneyBook, townGuide } from './craftJournal.js'
+import { finderView, organizerView } from './fieldTools.js'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
 
@@ -24,11 +25,13 @@ const tools = {
   laser: ['Указка', 'Laser pointer'],
   guide: ['Путеводитель', 'Town guide'],
   ledger: ['Книга учёта', 'Ledger'],
+  organizer: ['Органайзер', 'Organizer'],
+  finder: ['Искатель', 'Finder'],
 }
 
 // One card per tool. The material is an exact inventory id by the time the
 // button is drawn, so clicking it can never spend a replacement after a trade.
-export function craftBook(s, bag, icon, reading, bearing, inside) {
+export function craftBook(s, bag, icon, reading, bearing, inside, finder) {
   const available = projectIds.filter(id => id !== 'ledger' || story())
   const head = title => `<div class="craftHead">
     <button data-craft-back aria-label="${reading ? tr('К сборке', 'Back to crafting') : tr('К инвентарю', 'Back to inventory')}">${icon(ArrowLeft, 19)}</button>
@@ -36,10 +39,12 @@ export function craftBook(s, bag, icon, reading, bearing, inside) {
   </div>`
   const way = spot => s.mode === 'walk' ? bearing(spot) : ''
   if (reading && bag.craftGrade(reading)) {
-    const body = reading === 'guide' ? townGuide(s, bag, icon, way) : moneyBook(bag, icon, way, inside)
+    const body = reading === 'finder' ? finderView(s, bag, icon, finder) :
+      reading === 'organizer' ? organizerView(s, bag, icon) :
+      reading === 'guide' ? townGuide(s, bag, icon, way) : moneyBook(bag, icon, way, inside)
     return `${head(tr(...tools[reading]))}<section class="craftBody craftJournal">${body}</section>`
   }
-  const readers = { tracker: PawPrint, guide: BookOpen, ledger: Wallet }
+  const readers = { tracker: PawPrint, guide: BookOpen, ledger: Wallet, organizer: PanelsTopLeft, finder: Navigation }
   const shortcut = (id, small = false) => {
     if (!bag.craftGrade(id)) return ''
     if (id === 'laser') {

@@ -1,5 +1,6 @@
 import { previewWalker } from './previewWalker.js'
 import { fittingRoom } from './fittingRoom.js'
+import { finderView, organizerView } from './fieldTools.js'
 import { craftBook } from './craftBook.js'
 import { craftStep } from './craftPlan.js'
 import { notebook } from './notebook.js'
@@ -9,6 +10,7 @@ import './inventory.css'
 import './daySheet.css'
 import './fittingRoom.css'
 import './craftBook.css'
+import './fieldTools.css'
 import { inventoryGrid, inventoryDrag, sizeCards, placeMenu, inspectionTarget } from './inventoryGrid.js'
 import { daySheet } from './daySheet.js'
 import './collection.css'
@@ -260,7 +262,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, craft, toggleLaser, atGrocer, returnContainers, reduced, aid, returnTo, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
+export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, craft, toggleLaser, finder, atGrocer, returnContainers, reduced, aid, returnTo, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
   let page, basePage, reading, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
   // The same Lucide shapes recur in slots, actions and the live mirror.
@@ -334,9 +336,22 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     if (focus) (panel.querySelector(focus + ':not(:disabled)') ?? panel.querySelector('.mirrorStatus summary'))?.focus({ preventScroll: true })
   }
   const context = () => [dayContext(s, bag), s.tea?.cups.some(Boolean), s.tea?.breakfast].join()
+  let lastFinder
+  function updateFinder() {
+    const body = modal.querySelector('.craftJournal')
+    if (!body) return
+    const html = finderView(s, bag, icon, finder)
+    if (lastFinder === html) return
+    const top = body.scrollTop, focused = document.activeElement?.dataset.track
+    const stop = document.activeElement?.hasAttribute('data-stop-track')
+    body.innerHTML = lastFinder = html
+    body.scrollTop = top
+    if (focused || stop) body.querySelector(stop ? '[data-stop-track]' : `[data-track="${focused}"]`)?.focus({ preventScroll: true })
+  }
   let shownContext
   const tick = (items, used) => {
     if (modal.querySelector('[data-inspection][data-item=token]')) return
+    if (page === 'craft' && reading === 'finder') return updateFinder()
     showWatch(modal, s, bag)
     if (page === 'inventory') {
       const slip = modal.querySelector('.daySlip')
@@ -733,7 +748,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     if (home && s.watch && root.dataset.page !== 'home') bag.observeDate?.(s.watch.day)
     root.dataset.page = view
     if (view === 'craft') {
-      root.innerHTML = craftBook(s, bag, icon, reading, bearingTo, atGrocer?.())
+      lastFinder = null
+      root.innerHTML = craftBook(s, bag, icon, reading, bearingTo, atGrocer?.(), finder)
       root.querySelector(focus || '[data-craft-back]').focus({ preventScroll: true })
       return
     }
@@ -973,6 +989,30 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         reading = b.dataset.read
         return render('craft')
       }
+      if (reading === 'finder' && (b.dataset.track || b.hasAttribute('data-stop-track'))) {
+        if (b.dataset.track) {
+          if (finder.follow(b.dataset.track)) return modal.close()
+        } else finder.stop()
+        return updateFinder()
+      }
+      if (reading === 'organizer' && (b.dataset.saveKeys || b.dataset.recallKeys || b.hasAttribute('data-keep-keys'))) {
+        const save = !!b.dataset.saveKeys, n = Number(b.dataset.saveKeys || b.dataset.recallKeys || b.dataset.keepKeys)
+        const body = root.querySelector('.craftJournal'), top = body.scrollTop
+        const confirm = save && bag.keySet(n) && !b.hasAttribute('data-replace')
+        let message = ''
+        if (!b.dataset.keepKeys && !confirm) {
+          carried(s, bag)
+          const ok = save ? bag.saveKeySet(n) : bag.recallKeySet(n)
+          message = !ok ? tr('Не удалось сохранить изменения.', 'Couldn’t save changes.') :
+            save ? tr('Набор сохранён.', 'Set saved.') : tr('Клавиши назначены.', 'Shortcuts applied.')
+        }
+        body.innerHTML = organizerView(s, bag, icon, confirm ? n : 0)
+        body.querySelector('[role=status]').textContent = message
+        body.scrollTop = top
+        const key = save || b.dataset.keepKeys ? 'save' : 'recall'
+        body.querySelector(`[data-${key}-keys="${n}"]`)?.focus({ preventScroll: true })
+        return
+      }
       if (b.hasAttribute('data-cash-in')) {
         // Another player can hand you a container while the book is open.
         const paid = bag.returnValue === Number(b.dataset.cashIn) && returnContainers()
@@ -986,9 +1026,9 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         const { make, grade, part, base } = b.dataset
         const made = craft(make, Number(grade), part, base)
         if (!made) refresh()
-        else if (make === 'laser') {
+        else if (['laser', 'organizer', 'finder'].includes(make)) {
           // The action appears in the card heading, above the old Craft button.
-          const use = root.querySelector('[data-project=laser] [data-laser]')
+          const use = root.querySelector(`[data-project=${make}] :is([data-laser], [data-read])`)
           use?.focus({ preventScroll: true })
           use?.scrollIntoView({ block: 'center', inline: 'nearest' })
         }
@@ -1200,6 +1240,18 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     if (e.isComposing || e.target?.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName)) return
     if (e.key === 'Escape' && closeActions()) {
       e.preventDefault()
+      return
+    }
+    if (!planning && !e.ctrlKey && !e.metaKey && !e.altKey && ['BracketLeft', 'BracketRight'].includes(e.code)) {
+      const n = e.code === 'BracketLeft' ? 1 : 2
+      if (!bag.keySet(n)) return
+      e.preventDefault()
+      if (!e.repeat) {
+        closeActions(false)
+        carried(s, bag)
+        bag.recallKeySet(n)
+        render('inventory')
+      }
       return
     }
     if (e.code === 'KeyV' && !e.ctrlKey && !e.metaKey && !e.altKey) {

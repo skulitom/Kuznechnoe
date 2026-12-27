@@ -113,30 +113,24 @@ export function makeFinder({ s, bag, friends }) {
     if (selected && next.get(selected.item ?? selected.visit) !== selected) stop()
     return entries.sort((a, b) => (b.kind === 'friend') - (a.kind === 'friend') || a.distance - b.distance)
   }
-  function follow(id) {
+  function resolve(row) {
+    if (!row) return null
     const group = walk()
-    if (group) for (const row of issued.values()) {
-      if (row.id !== id) continue
-      if (!read(group, row)) {
-        issued.delete(row.item ?? row.visit)
-        if (selected === row) stop()
-        return false
-      }
+    const target = row.item ?? row.visit
+    if (issued.get(target) !== row) return null
+    const entry = read(group, row)
+    if (!entry) {
+      issued.delete(target)
+      if (selected === row) stop()
+    }
+    return entry
+  }
+  function follow(id) {
+    for (const row of issued.values()) if (row.id === id && resolve(row)) {
       selected = row
       return true
     }
     return false
   }
-  function current() {
-    if (!selected) return null
-    const group = walk()
-    if (!selected) return null
-    const entry = read(group, selected)
-    if (!entry) {
-      issued.delete(selected.item ?? selected.visit)
-      stop()
-    }
-    return entry
-  }
-  return { list, follow, stop, current, slot: () => friends()?.slot ?? 0 }
+  return { list, follow, stop, current: () => resolve(selected), slot: () => friends()?.slot ?? 0 }
 }

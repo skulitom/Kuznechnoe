@@ -62,6 +62,26 @@ export const projects = {
       name: ['Книга с квитанциями', 'Return slips'],
       effect: ['Сдавайте бутылки, банки и жестянки в «Продуктах» у станции по 20 ₽ за штуку.', 'Return empty bottles, jars and tins at the station grocery for 20 ₽ each.'] },
   ],
+  organizer: [
+    { base: 'tetrad', material: 'tin',
+      name: ['Органайзер', 'Folding organizer'],
+      effect: ['Сохраните раскладку десяти клавиш. Восстановите её после перестановок в рюкзаке.',
+        'Save a layout for all 10 number keys. Restore it after rearranging your bag.'] },
+    { base: 'organizer', material: 'cup',
+      name: ['Органайзер с клапаном', 'Double organizer'],
+      effect: ['Сохраните второй набор. Если вещь из выбранного набора вернётся, она снова займёт свою клавишу.',
+        'Save a second layout. When a missing item in the selected set returns, it gets its key back.'] },
+  ],
+  finder: [
+    { base: 'carton', material: 'wrapper',
+      name: ['Карманный искатель', 'Pocket finder'],
+      effect: ['Выберите оброненную вещь. Стрелка покажет направление и расстояние до неё в метрах.',
+        'Pick an item you dropped. Follow the arrow and the distance in metres to find it again.'] },
+    { base: 'finder', material: 'tin',
+      name: ['Искатель с антенной', 'Finder with antenna'],
+      effect: ['Узнайте, выше или ниже лежит вещь. В совместной игре ищите друзей и вещи, которые они обронили.',
+        'See how far above or below you the item is. In co-op, find friends and their dropped items too.'] },
+  ],
 }
 
 export const projectIds = Object.keys(projects)

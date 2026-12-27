@@ -225,6 +225,8 @@ import { markAt } from './rockShip.js'
 import { tapeSpots } from './tapeSpots.js'
 import { sprayPaint } from './spray.js'
 import { sketchMap } from './sketch.js'
+import { finderDial } from './fieldTools.js'
+import { makeFinder } from './pocketFinder.js'
 import { laserRange } from './catLaser.js'
 import { pointPlay } from './pointing.js'
 import { canRest, cans, canTall, isCan, nozzles } from './sprayPlan.js'
@@ -488,6 +490,8 @@ const finePointer = () => pointerQuery.matches
 // What they play with: whatever was used last. The first prompt is drawn while the page still loads.
 let padded = false
 const lastHand = () => padded ? 'pad' : finePointer() ? 'keys' : 'touch'
+const finder = makeFinder({ s, bag, friends: () => friends })
+const showFinder = finderDial(el('pocketSignal'), icon)
 const prompt = actionPrompt(s, offer, shelfOffer, id => !friends.drops.has(id))
 let player,
   releaseControls,
@@ -1206,6 +1210,7 @@ function leave({ keepWalk = false } = {}) {
   if (phone?.isOpen() || readingRailMap() || readingNotebook() || usingComputer()) modal.close()
   world?.tv.unload()
   s.laserOn = false
+  finder.stop()
   points?.cancel()
   views.clear(keepWalk)
   el('app').classList.remove('binoculars')
@@ -3690,7 +3695,7 @@ function navigate(groundStep, preview) {
   inspectButton.innerHTML = icon(Scan, 23)
   inspectButton.setAttribute('aria-label', tr('Осмотреть', 'Inspect'))
   inspectButton.onclick = examine
-  phone = makePhone({ modal, bag, s, icon, preview, releaseMouse: cursor.release, inspectItem: inspector.open, craft, toggleLaser, atGrocer, returnContainers, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
+  phone = makePhone({ modal, bag, s, icon, preview, releaseMouse: cursor.release, inspectItem: inspector.open, craft, toggleLaser, finder, atGrocer, returnContainers, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
     gearChanged(sound) {
       if (sound) ambience.forage(sound, s, sound === 'rip' ? .32 : 1)
       s.pack = bag.pack
@@ -5259,6 +5264,9 @@ async function start() {
         const altitude = s.mode === 'walk' ? player.surface(s.x, s.z) + s.jump : H(at.x, at.z)
         const elevation = $('#elevation span'), metres = round(altitude) + tr(' м', ' m')
         if (elevation.textContent !== metres) elevation.textContent = metres
+        const target = finder.current()
+        showFinder(s, target, target && bag.craftGrade('finder') === 2 ?
+          s.seat?.y ?? s.climb?.y ?? (altitude + (s.snowLift || 0)) : undefined)
         if (s.mode === 'walk' && (!story() || s.neural)) needle.turn(s.yaw)
         else $('#north svg').style.transform = 'rotate(' + (s.mode === 'map' ? 0 : s.yaw) + 'rad)'
       }
