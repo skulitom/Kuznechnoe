@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { play } from '../src/gameMode.js'
 import { roomLight } from '../src/atmosphere.js'
-import { feederAction, feederState, feederSupply, expressAvailable } from '../src/feeder.js'
+import { feederAction, feederReading, feederState, feederSupply, expressAvailable, lightReserve } from '../src/feeder.js'
+import { openRelay } from '../src/relay.js'
+import { english, toggleLanguage } from '../src/language.js'
 import { feederAt, feederTarget, advanceHouse, phoneAt, powerHouse, level } from '../src/powerHousePlan.js'
 import { driveOpen } from '../src/substationPlan.js'
 import { powered } from '../src/powerCut.js'
@@ -14,7 +16,10 @@ import { pocket } from '../src/pocket.js'
 import { collectionPanel, binKey } from '../src/collection.js'
 
 test.beforeEach(() => play('tuesday'))
-test.afterEach(() => play('explore'))
+test.afterEach(() => {
+  play('explore')
+  if (english) toggleLanguage()
+})
 
 test('the meter gives the receiver and blast a kick but only a closed yard or recorder releases the handle', () => {
   for (const s of [{}, { strandA: true }, { strandB: true }, { dutyRoomsOpen: true, dutyCorridorOpen: true }])
@@ -53,6 +58,62 @@ test('the meter needs a walker on the duty side of the wall and a fresh aim', ()
     assert.equal(aim({ ...front, ...other }), undefined)
   play('explore')
   assert.equal(aim(front), undefined)
+})
+
+test('a live quarry line and a stored flash have separate readings during a town outage and at dawn', () => {
+  const s = { feederOn: true, mains: 0, neural: true, overnight: { gear: true } }
+  const bag = pocket(undefined, () => ({ getItem: () => JSON.stringify({ neural: true, issued: true }), setItem() {} }), null)
+  assert.ok(bag.chargeLight(true))
+  assert.match(feederReading(s, bag), /темно.*один срочный рейс/)
+  assert.match(lightReserve(s, bag), /на утро/)
+  toggleLanguage()
+  assert.match(feederReading(s, bag), /Town dark.*One express run/)
+  assert.match(lightReserve(s, bag), /Morning reserve.*line is off/)
+  bag.buyFood('alenka')
+  assert.ok(bag.deposit('alenka', 'a') && bag.expedite())
+  assert.match(feederReading(s, bag), /Town dark.*express run is complete/)
+  const guest = { ...s, neural: false }
+  assert.doesNotMatch(feederReading(guest, bag), /express/)
+  assert.equal(lightReserve(guest, bag), '')
+  bag.nextDay()
+  s.feederOn = false
+  assert.match(lightReserve(s, bag), /One flash at a bin/)
+  assert.ok(bag.clip('light', null))
+  assert.match(lightReserve(s, bag), /unclipped/)
+  play('explore')
+  assert.equal(lightReserve(s, bag), '')
+})
+
+test('the same open meter follows a local or remote connection and rechecks stale clicks before charging', () => {
+  for (const remote of [false, true]) {
+    const s = { surveyOn: true, neural: true, overnight: { gear: true } }
+    const bag = pocket(undefined, () => ({ getItem: () => JSON.stringify({ neural: true, issued: true }), setItem() {} }), null)
+    const lever = {}, socket = { querySelector: () => ({}) }, reserve = {}
+    const nodes = { h2: {}, '.relayHandle': {}, '[data-reading]': {}, '[data-reserve]': reserve,
+      '[data-close-line]': lever, '[data-charge-light]': socket }
+    const page = { isConnected: true, style: { setProperty() {} }, toggleAttribute() {},
+      querySelector: key => nodes[key], querySelectorAll: () => [] }
+    const modal = { open: true, querySelector: () => page, setAttribute() {}, close() { this.open = false } }
+    let opened = 0, connections = 0, valid = true
+    const sync = openRelay({ s, bag, modal, dialog: () => ++opened, sound() {}, valid: () => valid,
+      connect() { ++connections; s.feederOn = true } })
+    const click = button => page.onclick({ target: { closest: () => button } })
+    assert.ok(!lever.hidden && socket.hidden)
+    if (remote) s.feederOn = true
+    click(lever)
+    assert.equal(connections, remote ? 0 : 1)
+    assert.ok(lever.hidden && !socket.hidden && !socket.disabled)
+    s.overnight.gear = false
+    click(socket)
+    assert.ok(socket.hidden && !bag.flashCell)
+    s.overnight.gear = true
+    sync()
+    click(socket)
+    assert.ok(bag.flashCell && socket.disabled && !reserve.hidden)
+    assert.equal(opened, 1)
+    valid = false
+    assert.ok(!sync() && !modal.open)
+  }
 })
 
 test('the station borrows current without restoring the town, locking the gate or needing an aerial to run the lights', () => {

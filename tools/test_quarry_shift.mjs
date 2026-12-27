@@ -5,6 +5,7 @@ import { play } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { pocket } from '../src/pocket.js'
 import { feederAt } from '../src/powerHousePlan.js'
+import { buzzerGate } from '../src/dutyRoute.js'
 import { clues, dayPlan, quarryStage } from '../src/questTracker.js'
 import { dispatchPoint, scalePoint, trail } from '../src/quarryPath.js'
 import { matchStep, nextPost, shiftRecord, spareJaw, syncSpareJaw, worksLabel, worksSheet, worksTarget } from '../src/quarryShift.js'
@@ -163,7 +164,8 @@ test('the next bearing advances around the lip without pointing back midway betw
   assert.match(expect(morning, { x: 1200, z: 100 }, dispatchPoint), /waypoint/)
   assert.match(expect(morning, scalePoint, scalePoint), /waypoint/)
   bag.fileWeighing()
-  assert.match(expect(read, scalePoint, feederAt), /waypoint/)
+  assert.match(expect(read, scalePoint, buzzerGate), /waypoint/)
+  assert.match(expect(read, { x: 458, z: -104.4 }, feederAt), /waypoint/)
 })
 
 test('the prompts require a clear approach to the front and the rangefinder follows actual discoveries', () => {

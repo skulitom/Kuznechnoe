@@ -31,16 +31,25 @@ export function feederLabel(act) {
 }
 
 export function feederReading(s, bag) {
-  const { engaged, town, mine } = feederState(s)
+  const { engaged, town, mine, ready } = feederState(s)
+  if (ready) return tr('Стрелка за нулём. Защёлка отошла.', 'Below zero. The catch is open.')
   if (!engaged) return mine
     ? tr('Стрелка ушла за ноль и дрогнула. Защёлка не поддалась.', 'A flicker below zero. The catch is still locked.')
     : tr('Линия карьера молчит. Обе метки в жёлтой краске.', 'Quarry line quiet. Yellow paint on both contacts.')
-  if (town <= .5) return tr('В посёлке темно. Дежурка питается от карьера. Телефон работает.',
-    'Town supply offline. The quarry is feeding the duty room. The phone works.')
-  if (bag.expressUsed) return tr('Срочная доставка выполнена. Расход электричества отнесён на завтра.',
-    'Priority delivery complete. Electricity billed to tomorrow.')
-  if (expressAvailable(s, bag)) return tr('Ток идёт от карьера. В баке работает срочная почта.',
-    'Power from the quarry. Express delivery available at any bin.')
-  return tr('Карьер отдаёт ток. Счёт выставлен на завтра.',
-    'The quarry is supplying power. Tomorrow is picking up the bill.')
+  const power = town <= .5
+    ? tr('В посёлке темно. Дежурка питается от карьера.', 'Town dark. The quarry powers the duty room.')
+    : tr('Ток идёт от карьера.', 'Power from the quarry.')
+  if (!s.neural || !s.overnight?.gear) return power + tr(' Телефон работает.', ' The phone works.')
+  return power + (bag.expressUsed
+    ? tr(' Твой срочный рейс выполнен. Счёт выставлен на завтра.', ' Your express run is complete. Tomorrow gets the bill.')
+    : tr(' Тебе положен один срочный рейс из любого бака.', ' One express run available at any bin.'))
+}
+
+export function lightReserve(s, bag) {
+  if (!bag.flashCell || !s.neural || !s.overnight?.gear || !story()) return ''
+  if (!hasLight(bag)) return tr('Фонарь снят. К утру заряд пропадёт.', 'Light unclipped. The charge will be gone by morning.')
+  if (flashAvailable(s, bag)) return tr('Фонарь заряжен. Одна вспышка у бака отправит посылку без тока от карьера.',
+    'Light charged. One flash at a bin can send a parcel without quarry power.')
+  return tr('Резерв на утро. Пока линия карьера отключена, вспышка заменит ток. Не снимай фонарь на ночь.',
+    'Morning reserve. One flash can power a bin while the quarry line is off. Keep the light clipped on overnight.')
 }

@@ -1,5 +1,6 @@
-"""Compare two dispatches, or use --night to inspect a first overnight delivery."""
+"""Compare two dispatches, or turn a night stamp at the bin (--night) or on the phone (--copy)."""
 import sys
+from game_start import loaded
 from test_bin_route import browser, collect_stack, errors, get_up, go, open_bin, state, sync_playwright, take, until, visit
 from test_feeder import meter
 
@@ -20,6 +21,8 @@ def night_first(p):
     corner.wait_for()
     assert not p.locator('[data-post-line]').count()
     assert 'post-line' not in state(p)['phone'].get('learned', [])
+    if '--copy' in sys.argv:
+        return phone_copy(p)
     corner.press('Enter')
     assert 'Old substation' in p.inner_text('[data-post-line] [role=status]')
     assert 'post-line' in state(p)['phone']['learned']
@@ -56,6 +59,37 @@ def night_first(p):
     p.locator('#questList li').filter(has_text='Power the yard').wait_for()
     assert not errors, errors
     print('Turned a night postmark over, reopened it and visited the meter.')
+
+
+def phone_copy(p):
+    mark = state(p)['phone']['postmarks']
+    assert list(mark) == ['night']
+    p.click('[data-fold]')
+    p.keyboard.press('i')
+    p.click('[data-today]')
+    copy = p.locator('[data-turn-stamp]')
+    copy.locator('.bluePlate').wait_for()
+    assert 'Alyonka chocolate' in copy.inner_text()
+    assert not p.locator('.meterSketch, [data-stamp-back]').count()
+    assert 'post-line' not in state(p)['phone'].get('learned', [])
+    copy.press('Enter')
+    sketch = p.locator('.dayLeads li').filter(has=p.locator('.meterSketch'))
+    sketch.locator('.meterSketch:focus').wait_for()
+    assert 'Find the meter in the sketch' in sketch.inner_text()
+    assert 'Buzzer gate' in sketch.inner_text() and '°' in sketch.inner_text()
+    assert not copy.count()
+    assert not state(p)['feeder']['engaged']
+    assert state(p)['phone']['postmarks'] == mark
+    p.click('#dismiss')
+    p.reload(timeout=120000)
+    loaded(p)
+    until(p, "s.phone.learned?.includes('post-line')")
+    assert state(p)['phone']['postmarks'] == mark
+    open_bin(p)
+    p.click('[data-check-post]')
+    p.wait_for_selector('[data-post-line] .postPencil')
+    assert not errors, errors
+    print('Closed the original stamp, turned the copy on the phone and reopened the sketch after a reload.')
 
 
 def exercise(p):
@@ -140,7 +174,7 @@ if __name__ == '__main__':
               neural:true, issued:true, claim:{stage:'sent',mark:'fish'}, railway:3,
               food:{alenka:2,buratino:3,pogoda:1}, notes:{devices:['pogoda']},
               dialParts:['kondensator']})""")
-            run = night_first if '--night' in sys.argv else exercise
+            run = night_first if '--night' in sys.argv or '--copy' in sys.argv else exercise
             run(visit(c, '?game=tuesday&lang=en'))
         finally:
             b.close()

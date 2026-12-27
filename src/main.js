@@ -2562,19 +2562,20 @@ function openCollection(bin, paid, reserved) {
 }
 
 let syncRelay
+function connectFeeder() {
+  if (turningDay || friends.waiting || !feederState(s).ready) return
+  s.feederOn = true
+  friends.moved(true)
+  dirty = true
+}
 function useFeeder(what) {
-  if (what === 'connect') {
-    s.feederOn = true
-    friends.moved(true)
-    dirty = true
-  } else {
-    const sound = id => ambience.forage(id, feederAt, .55)
-    sound('clink')
-    syncRelay = openRelay({ s, bag, modal, dialog, sound,
-      valid: () => !turningDay && !friends.waiting && !!feederTarget(s, walkEye()),
-      connect: () => { if (feederState(s).ready) useFeeder('connect') },
-    })
-  }
+  const sound = id => ambience.forage(id, feederAt, .55)
+  if (what === 'connect') connectFeeder()
+  else sound('clink')
+  syncRelay = openRelay({ s, bag, modal, dialog, sound,
+    valid: () => !turningDay && !friends.waiting && !!feederTarget(s, walkEye()),
+    connect: connectFeeder,
+  })
 }
 
 function openWorks(kind, at) {
@@ -3905,6 +3906,14 @@ function navigate(groundStep, preview) {
         ambience.forage('upend', s)
         dirty = true
       }
+    },
+    turnStamp() {
+      if (turningDay || friends.waiting || !story() || !bag.neural || !bag.postmarks.night || bag.postmarks.express) return false
+      if (!bag.learn('post-line')) return false
+      ambience.forage('rustle', s)
+      syncNotebook()
+      dirty = true
+      return true
     },
     fitDial, openDial, useLens, toggleItem, putDown, consume, music: () => music, playMusic, changeTape: (by, tape) => tapes(music.change(by, tape)), fitPart: part => tapes(music.refit(part)), rocketAction, showOnMap, aimedRocket: () => fireworkShow.target(), quarry, mapped: canMap, openMap: () => switchMode('map', false), dialog: showPanel, catLocations: world?.cats.locations, level: player.surface })
   let resumeLook = false

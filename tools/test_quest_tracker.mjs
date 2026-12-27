@@ -2,7 +2,8 @@ import { collectToken, deliver } from './tokenFixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { app, newPage } from './smallPage.mjs'
-import { chipCard } from '../src/collection.js'
+import { chipCard, collectionNote } from '../src/collection.js'
+import { daySheet } from '../src/daySheet.js'
 import { sockets } from '../src/dialPlan.js'
 import { play } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
@@ -501,6 +502,7 @@ test('the folded print gives a personal lead that hands off to the yard, meter a
   let bits = questBits(s, bag)
   const plan = () => dayPlan(bits, s, bag, Infinity).map(row => row.text[1])
   panel(bits)
+  assert.match(hud(), /Examine the night postmark/)
   assert.doesNotMatch(hud(), /meter in the sketch/)
   bag.learn('post-line')
   panel(bits)
@@ -515,6 +517,7 @@ test('the folded print gives a personal lead that hands off to the yard, meter a
   bits |= questBits(s, bag)
   assert.equal(plan()[0], 'Check the return line')
   s.feederOn = true
+  assert.equal(plan()[0], 'Try express delivery')
   Object.assign(s, { x: 1188, z: 115 })
   assert.equal(plan()[0], 'Try express delivery')
   assert.ok(bag.deposit('alenka', '118541,11423') && bag.expedite())
@@ -629,8 +632,76 @@ test('a crew receipt opens the quarry without skipping my first lid, parcel or p
   bag.nextDay()
   mail('Collect your parcel', both)
   assert.ok(bag.collect('b', 'alenka', true))
-  assert.equal(mail(null, both)[0].text[1], 'Sign the notebook')
+  assert.deepEqual(dayPlan(both, s, bag).map(row => row.text[1]), ['Sign the notebook', 'Examine the night postmark'])
   assert.ok(bag.receipt && bag.postmarks.night && !bag.postmarks.express)
+})
+
+test('a new crew member at home gets a personal lid lead but no borrowed postmark or sketch', t => {
+  const bag = walk(t, { neural: true })
+  const s = { x: 1211, z: 94, sharedJournal: true, neural: true, overnight: { gear: true },
+    discoveries: 1 | 4 | 32 | clues.meter | clues.receipt }
+  const tasks = () => dayPlan(s.discoveries, s, bag).map(row => row.text[1])
+  assert.equal(tasks()[0], 'Check the bins by the TV')
+  assert.ok(bag.focusOn('4'))
+  assert.match(tasks()[0], /own map/)
+  assert.equal(tasks()[1], 'Check the bins by the TV')
+  assert.doesNotMatch(collectionNote(s, bag, () => ''), /data-turn-stamp|meterSketch|Old parcel stub/)
+})
+
+test('a real night print can be revisited after leaving the bin and through the next morning', t => {
+  let bag = walk(t, { neural: true, issued: true, food: { alenka: 2 } })
+  const s = { x: 1211, z: 94, neural: true, overnight: { gear: true }, discoveries: 1, timeOfDay: 'morning' }
+  const sheet = () => daySheet(s, bag, () => '', () => '100 m', [])
+  assert.ok(bag.deposit('alenka', 'a'))
+  bag.nextDay()
+  assert.doesNotMatch(sheet(), /data-turn-stamp|meterSketch|night postmark/)
+  assert.ok(bag.collect('b'))
+  s.discoveries = questBits(s, bag)
+  bag.nextDay()
+  bag = pocket(undefined, () => window.localStorage, null)
+  const folded = sheet()
+  assert.match(folded, /data-turn-stamp[^>]+Lift the corner of the night postmark/)
+  assert.match(folded, /class="bluePlate"/)
+  assert.doesNotMatch(folded, /meterSketch|postPencil|rotary phone|Old substation|Express mail/)
+  assert.ok(!bag.knows('post-line') && bag.focusOn('post'))
+  assert.equal(dayPlan(s.discoveries, s, bag)[0].text[1], 'Examine the night postmark')
+  assert.ok(bag.learn('post-line'))
+  const opened = sheet()
+  assert.doesNotMatch(opened, /data-turn-stamp|data-stamp-back|Examine the night postmark/)
+  assert.equal(opened.match(/class="meterSketch"/g)?.length, 1)
+  assert.match(opened, /rotary phone/)
+  s.discoveries |= clues.meter
+  assert.match(sheet(), /data-stamp-back/)
+  assert.equal(sheet().match(/class="meterSketch"/g)?.length, 1)
+  bag.buyFood('alenka')
+  assert.ok(bag.deposit('alenka', 'a') && bag.expedite() && bag.collect('b'))
+  assert.doesNotMatch(sheet(), /data-turn-stamp|data-stamp-back|meterSketch/)
+  assert.match(sheet(), /Compare postmarks at a bin/)
+})
+
+test('an old receipt keeps its route and earns a real print only after a fresh pickup', t => {
+  const bag = walk(t, { neural: true, issued: true, delivered: true, receipt: true })
+  const s = { x: 1188, z: 115, neural: true, overnight: { gear: true } }
+  const bits = questBits(s, bag), panel = mountQuest({ app, s, bag, icon: () => '' })
+  const hud = () => { panel(bits); return app.querySelector('#questList').textContent }
+  const note = () => collectionNote(s, bag, () => '', () => '', [])
+  assert.match(hud(), /Check the departure point/)
+  assert.match(note(), /Old parcel stub/)
+  assert.doesNotMatch(note(), /data-turn-stamp|meterSketch/)
+  assert.ok(bag.learn('bin'))
+  assert.match(hud(), /Find something to post/)
+  bag.buyFood('alenka')
+  assert.match(hud(), /Check the stamp on a new parcel/)
+  assert.ok(bag.deposit('alenka', 'a'))
+  assert.match(hud(), /Check the morning post/)
+  bag.nextDay()
+  assert.match(hud(), /Collect your parcel/)
+  assert.deepEqual(bag.postmarks, {})
+  assert.ok(bag.collect('b'))
+  assert.match(hud(), /Check the departure point/)
+  assert.match(note(), /data-turn-stamp/)
+  assert.doesNotMatch(note(), /Old parcel stub/)
+  assert.deepEqual(bag.postmarks.night, { id: 'alenka', source: 'a', dest: 'b' })
 })
 
 test('a personal express pickup leaves only the night postmark to try, even with a shared route', t => {

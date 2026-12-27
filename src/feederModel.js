@@ -4,6 +4,7 @@ import { story } from './gameMode.js'
 import { brass, copper, enamel, iron, steel } from './strandFinish.js'
 import { surveyPlate } from './surveyBox.js'
 import { yardTag } from './yardTag.js'
+import { dutyHandsets } from './dutyCable.js'
 
 const { PI } = Math
 const ink = 0x252725, paper = 0xf7eed3, red = 0xb53325, green = 0x3f5c51
@@ -92,6 +93,10 @@ export function feederModel(group, reduced = globalThis.matchMedia?.('(prefers-r
   root.position.set(2.75, 1.84, -3.366)
   group.add(root)
   const paint = new T.MeshBasicMaterial({ vertexColors: true })
+  const signs = new T.Mesh(dutyHandsets(), paint)
+  signs.name = 'duty room handsets'
+  signs.raycast = () => {}
+  group.add(signs)
   function mount(name, geometry, material = paint) {
     const mesh = new T.Mesh(geometry, material)
     mesh.name = name

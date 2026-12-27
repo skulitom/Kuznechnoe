@@ -6,7 +6,7 @@ import { dispatchPoint, scalePoint, trail } from './quarryPath.js'
 import { ticketFax, ticketLabel } from './benchTicket.js'
 import { benchFare, clues, quarryStage } from './questTracker.js'
 import { reverseTab } from './shiftCarbon.js'
-import { feederAt } from './powerHousePlan.js'
+import { dutyApproach } from './dutyRoute.js'
 import { storyDate } from './storyClock.js'
 
 const notches = clues.left | clues.right
@@ -82,8 +82,9 @@ export function shiftRecord(s, bag, bearingTo) {
     text = mass(0) + ' → ' + mass(bits) + tr(' · Повторное взвешивание в 06:00.', ' · Reweigh at 06:00.') +
       tr(' На квитанции номер домашнего факса.', ' My home fax number is on the docket.')
   } else if (stage === 'meter') {
-    at = feederAt
-    title = substation()
+    const way = dutyApproach(s)
+    at = way.at
+    title = way.title
     text = mark(bits) + ' · ' + mass(bits) + ' → ' + mass(0) + tr(' · Скол исчез. Лента цела.', ' · The cut is gone. The paper remembers.')
   } else if (stage === 'printer') {
     title = tr('Вывод на печать', 'Print job sent')

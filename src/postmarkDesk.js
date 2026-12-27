@@ -67,8 +67,17 @@ const pencilLabel = () => tr('Счётчик с двумя лампочками 
   'A meter with two lamps opposite a rotary phone. Stamped 7–20.')
 
 export function meterSketch() {
-  return `<svg class="meterSketch" viewBox="-2 -2 370 229" fill="none" stroke="currentColor" stroke-width="2"
+  return `<svg class="meterSketch" tabindex="-1" viewBox="-2 -2 370 229" fill="none" stroke="currentColor" stroke-width="2"
     stroke-linejoin="round" stroke-linecap="round" role="img" aria-label="${pencilLabel()}">${pencil}</svg>`
+}
+
+export function foldedPostmark(night) {
+  const label = tr('Приподнять уголок ночного штампа', 'Lift the corner of the night postmark')
+  return `<button type="button" data-turn-stamp aria-label="${label} · ${titleOf(night.id)}">
+    <span class="postTurn"><svg viewBox="-2 -2 370 229" fill="none" stroke="currentColor" stroke-width="2"
+      stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${nightPlate}</svg></span>
+    <span><b>${tr('Ночной штамп', 'Night postmark')}</b><small>${titleOf(night.id)}</small></span>
+  </button>`
 }
 
 function turnPostmark(root, bag, modal, valid, sound) {

@@ -86,7 +86,7 @@ export function firstLead(bag, day) {
     return: [['Проверить принтер с экрана', 'Check the printer shown on TV'], ['Дата та же. На экране был мой принтер.', 'Same date. That was my printer on the screen.']],
     sent: bag.knows?.('fold') && !bag.linked
       ? [['Осмотреть стол у принтера', 'Look beside the printer'], ['Что-то звякнуло под вторым листом.', 'Something clinked under the second sheet.']]
-      : [['Проверить принтер с экрана', 'Check the printer shown on TV'], ['В углу кадра виден мой принтер.', 'My printer was in the corner of the picture.']],
+      : [['Осмотреть стол у принтера', 'Look beside the printer'], ['В углу кадра виден мой стол.', 'My desk was in the corner of the picture.']],
   }[stage]
   return lead && { text: lead[0], detail: lead[1] }
 }

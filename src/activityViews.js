@@ -13,6 +13,7 @@ import { surveyBoxView } from './surveyBox.js'
 import { shiftReaderView } from './shiftReaderModel.js'
 import { threadLineView } from './threadLine.js'
 import { tokenView } from './mineToken.js'
+import { dutyCableView } from './dutyCable.js'
 import { railwayClues } from './railwayClues.js'
 import { luggageTagView } from './luggageTag.js'
 import { strandMarkers } from './strandMarkers.js'
@@ -39,6 +40,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker) {
   const showCarbon = carbonArrivalView(scene, camera, reduced)
   const showReply = binReplyView(scene, reduced)
   const showToken = tokenView(scene, reduced)
+  const showDutyCable = dutyCableView(scene, floor)
   const showRailway = railwayClues(scene)
   const showLuggage = luggageTagView(scene)
   const showThread = threadLineView(scene, reduced)
@@ -62,6 +64,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker) {
     showBox(state, time)
     showCarbon(state, time)
     showToken(state, time)
+    showDutyCable(state)
     showRailway(state, camera.position.y)
     showLuggage(state, camera.position.y)
     showThread(state, time)

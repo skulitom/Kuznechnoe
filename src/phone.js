@@ -265,7 +265,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, handleCopy, rideInParcel, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
+export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, turnStamp, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, handleCopy, rideInParcel, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
   let page, basePage, reading, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
   // The same Lucide shapes recur in slots, actions and the live mirror.
@@ -1169,6 +1169,18 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         if (planning && s.watch) bag.observeDate?.(s.watch.day)
         render('inventory', '[data-today]')
         root.querySelector('.phoneList').scrollTop = root.querySelector('.inventoryBag').scrollTop = 0
+        return
+      }
+      if (b.hasAttribute('data-turn-stamp')) {
+        if (!isOpen() || !planning || !root.contains(b) || !turnStamp?.()) return
+        refresh()
+        const back = root.querySelector('[data-stamp-back], .meterSketch')
+        if (back) {
+          const more = back.closest('details')
+          if (more) more.open = true
+          back.focus({ preventScroll: true })
+          back.scrollIntoView({ block: 'nearest' })
+        }
         return
       }
       if (b.hasAttribute('data-focus-lead')) {

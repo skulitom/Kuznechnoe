@@ -9,6 +9,8 @@ import { money } from './money.js'
 import { recyclingRate, cleanupBonus, cleanupGoal } from './pocket.js'
 import { expressAvailable, flashAvailable } from './feeder.js'
 import { food } from './foodPlan.js'
+import { foldedPostmark, meterSketch } from './postmarkDesk.js'
+import { clues, followPostmark, unmarkedMail } from './questTracker.js'
 import { stampDesk } from './routeSlip.js'
 import { tr } from './language.js'
 
@@ -81,6 +83,18 @@ export function collectionNote(s, bag, icon, bearingTo, bins = []) {
       : s.feederOn ? tr('Линия под током. Заряд про запас.', 'Line live. Charge held in reserve.')
         : flashAvailable(s, bag) ? tr('Срочная почта без тока.', 'Express post without mains power.')
           : tr('Закрепи фонарь на одежде.', 'Clip on the flashlight.')))
+  const marks = bag.postmarks
+  if (marks.night && !marks.express) {
+    if (!bag.knows('post-line')) sent.unshift(foldedPostmark(marks.night))
+    // When the lead is active the same sketch sits beside its bearing.
+    else if (s.discoveries & clues.meter || !followPostmark(s, bag, marks))
+      sent.unshift(`<div class="collectionNote" data-stamp-back tabindex="-1">
+        <div><b>${tr('Старая подстанция · Срочная почта', 'Old substation · Express mail')}</b>${meterSketch()}</div></div>`)
+  } else if (unmarkedMail(bag, marks) && !parcels.length) {
+    sent.unshift(`<div class="collectionNote">${icon(Stamp, 19)}<div><b>${tr('Старый корешок', 'Old parcel stub')}</b>
+      <small>${tr('Посылка получена. На месте штампа — обрывок бумаги.',
+        'Collected. A torn scrap of paper where the postmark should be.')}</small></div></div>`)
+  }
   return freightPaper(s, bag, bins, bearingTo) + sent.join('')
 }
 

@@ -21,6 +21,7 @@ const dial = 32, hour = 64, weather = 128, season = 256
 const wire = 512, power = 1024, latch = 2048, room = 4096
 const span = 8192, survey = 16384, inside = 32768, fitted = 65536
 const met = 131072, feeder = 262144
+export { feeder }
 // Reading a paper is a discovery. Walking past its wall is not.
 export const clues = Object.freeze({ air: 1 << 19, call: 1 << 20, shift: 1 << 21, ice: 1 << 22, meter: 1 << 23,
   receipt: 1 << 24, copy: 1 << 25, dispatch: 1 << 26, left: 1 << 27, right: 1 << 28,
@@ -191,6 +192,14 @@ function canPost(s, bag) {
 
 const canStore = (s, bag) => !!(s?.watch?.late && s.overnight?.gear && bag?.neural && canPost(s, bag))
 
+// Some older deliveries carry no record of the service used. Keep the
+// receipt and route intact. A fresh pickup can supply a missing print.
+export const unmarkedMail = (bag, proofs = bag.postmarks) =>
+  (bag.delivered || bag.receipt) && !proofs.night && !proofs.express
+
+export const followPostmark = (s, bag, proofs = bag?.postmarks, flash = flashAvailable(s, bag)) =>
+  !flash && proofs?.night && !proofs.express && bag.knows('post-line') && !bag.expressUsed && !s?.feederOn
+
 // The short line is for the walker. The second, in Inventory, can say
 // how a lead connects to an earlier find.
 export function dayPlan(bits, s, bag, limit = 2) {
@@ -291,8 +300,7 @@ export function dayPlan(bits, s, bag, limit = 2) {
   }
   const proofs = bag?.postmarks
   const flash = flashAvailable(s, bag)
-  const traceLine = !flash && current(issued) && proofs?.night && !proofs.express && bag.knows('post-line') &&
-    !bag.expressUsed && !s?.feederOn
+  const traceLine = current(issued) && followPostmark(s, bag, proofs, flash)
   if (traceLine && !current(clues.meter)) {
     order.unshift('post-line')
     add('post-line', 0, ['Под уголком ночного штампа — телефон и счётчик. Красным карандашом подписано «Старая подстанция».',
@@ -409,14 +417,20 @@ export function dayPlan(bits, s, bag, limit = 2) {
   // still needs its own lid, dispatch and collection.
   const firstPost = !bag?.delivered && !bag?.receipt && (s?.sharedJournal || !current(clues.receipt))
   const needReceipt = current(clues.copy) && !current(clues.receipt)
+  const unmarked = proofs && unmarkedMail(bag, proofs)
   const store = canStore(s, bag) && !(s?.sharedJournal && firstPost && bag.parcel)
-  if (current(issued) && bag?.neural && (firstPost || needReceipt) && !bag.parcel && !store) {
-    if (area === 'bins') order.unshift('dispatch')
+  if (current(issued) && bag?.neural && (firstPost || needReceipt || unmarked && bag.knows('bin')) && !bag.parcel && !store) {
+    if (area === 'bins' || area === 'flat' && s?.sharedJournal && firstPost) order.unshift('dispatch')
     else order.push('dispatch')
     if (needReceipt) add('dispatch', clues.copy,
       ['Для билета нужна квитанция. Оставь посылку в баке на ночь и утром забери из другого. Срочные не считаются.',
         'The copy calls for a receipt. Send a parcel overnight and collect it at another bin. Express skips the night shift.'],
       ['Дождаться ночной почты', 'Try the overnight post'])
+    else if (unmarked) add('dispatch', 0,
+      ['На старом корешке нет оттиска. Какой штамп поставят на следующую посылку?',
+        'The old stub is blank. What will they stamp on the next parcel?'],
+      canPost(s, bag) ? ['Проверить штамп новой посылки', 'Check the stamp on a new parcel'] :
+        ['Найти что-нибудь для отправки', 'Find something to post'])
     else if (bag.knows('bin')) {
       const ready = canPost(s, bag)
       add('dispatch', 0, ready
@@ -468,7 +482,7 @@ export function dayPlan(bits, s, bag, limit = 2) {
     add('parcel', 0, ['Получатель, отправитель и дата совпадают. Не совпадает только бак.',
       'Same sender, same recipient, same date. Different bin.'],
       ['Забрать отправление', 'Collect your parcel'])
-  } else if (bag?.parcel && !bag.receipt) {
+  } else if (bag?.parcel && (!bag.receipt || unmarked)) {
     if (s?.sharedJournal && firstPost && area === 'bins') order.unshift('parcel')
     else order.push('parcel')
     add('parcel', 0, ['На крышке стоит 06:00. Ночная почта приходит в другой бак. Можно поспать дома или погулять до полуночи.',
@@ -490,7 +504,10 @@ export function dayPlan(bits, s, bag, limit = 2) {
         'The two postmarks under the lid have holes the same distance apart.'],
         ['Сравнить штампы в баке', 'Compare postmarks at a bin'])
     } else if (!bag.parcel && !store && !leads.has('dispatch')) {
-      if (area === 'bins') order.unshift('post')
+      const live = flash || s?.feederOn && !bag.expressUsed
+      const folded = proofs.night && !live && !current(clues.meter) && !bag.knows('post-line')
+      if (folded && (area === 'bins' || area === 'flat')) order.splice(order.findIndex(id => leads.has(id)) + 1, 0, 'post')
+      else if (area === 'bins' || station && proofs.night && live) order.unshift('post')
       else order.push('post')
       if (proofs.express) add('post', 0, ['Возле срочного штампа пустое место для ночного.',
         'There’s a space for the night stamp beside the express one.'],
@@ -503,6 +520,10 @@ export function dayPlan(bits, s, bag, limit = 2) {
         ['Пошёл ток с карьера. Под крышкой есть место для срочного штампа.',
           'The quarry line is live. There’s a space for an express postmark under the lid.'],
         ['Опробовать срочную почту', 'Try express delivery'])
+      else if (folded) add('post', 0,
+        ['На сгибе синего штампа красная пыль. На копии в телефоне уголок тоже загнулся.',
+          'Red dust in the crease of the blue postmark. Even the copy on my phone has a folded corner.'],
+        ['Рассмотреть ночной штамп', 'Examine the night postmark'])
     }
   }
   const train = bag && railwayTask(bag, s)
@@ -532,7 +553,7 @@ export function questRows(bits, s, bag) {
 }
 
 export function dayContext(s, bag) {
-  return [neighbourhood(s), s.sharedJournal, bag.flashCell, bag.flashCell && flashAvailable(s, bag), bag.knows('bin'), !bag.delivered && bag.knows('bin') && !bag.parcel && bag.revision, bag.focusLead, canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
+  return [neighbourhood(s), s.sharedJournal, bag.flashCell, bag.flashCell && flashAvailable(s, bag), bag.knows('bin'), bag.knows('bin') && !bag.parcel && bag.revision, bag.focusLead, canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
     bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.benchTicket, bag.knows('roll-back'), bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
     bag.claimStage, s.watch?.day > bag.checkedDate, bag.knows('post-line'), bag.tokenOpen, bag.railway, bag.matched, bag.bay, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.receipt, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),

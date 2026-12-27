@@ -1,4 +1,4 @@
-import { feederState, feederReading } from './feeder.js'
+import { feederState, feederReading, lightReserve } from './feeder.js'
 import { hasLight } from './wornTools.js'
 import { tr } from './language.js'
 
@@ -55,7 +55,7 @@ export function relayPanel() {
     <div class="relayCard">
       ${testButton('a', 'I')}${testButton('b', 'II')}${plate()}
     </div>
-    <div role="status" aria-live="polite"></div>
+    <div role="status" aria-live="polite"><span data-reading></span><small data-reserve hidden></small></div>
   </section>`
 }
 
@@ -64,8 +64,7 @@ export function openRelay({ s, bag, modal, dialog, valid, sound, connect }) {
   const page = modal.querySelector('.relayPanel')
   modal.setAttribute('aria-label', page.querySelector('h2').textContent)
   const socket = page.querySelector('[data-charge-light]'), lever = page.querySelector('[data-close-line]')
-  const status = page.querySelector('[role=status]')
-  const usable = () => modal.open && page.isConnected && valid()
+  const status = page.querySelector('[data-reading]'), reserve = page.querySelector('[data-reserve]')
   let last
   function sync() {
     if (!modal.open || !page.isConnected) return false
@@ -75,14 +74,16 @@ export function openRelay({ s, bag, modal, dialog, valid, sound, connect }) {
     }
     const { mine, ready, town, engaged } = feederState(s)
     const key = [mine, ready, town > .5, engaged, !!s.strandA, !!s.strandB, !!s.strandWire, !!s.strandPower,
-      s.neural, s.overnight?.gear, bag.flashCell, bag.expressUsed].join()
+      s.neural, s.overnight?.gear, bag.flashCell, bag.expressUsed, bag.revision].join()
     if (last === key) return true
     last = key
     page.style.setProperty('--amps', (mine ? -55 : town > .5 ? 50 : 0) + 'deg')
     page.toggleAttribute('data-live', engaged)
     page.toggleAttribute('data-grid', town > .5)
     page.toggleAttribute('data-mine', mine)
-    page.toggleAttribute('data-charged', bag.flashCell)
+    reserve.textContent = lightReserve(s, bag)
+    reserve.hidden = !reserve.textContent
+    page.toggleAttribute('data-charged', !reserve.hidden)
     for (const probe of page.querySelectorAll('[data-probe]'))
       probe.toggleAttribute('data-on', !!(s.strandWire || s.strandPower || (probe.dataset.probe === 'a' ? s.strandA : s.strandB)))
     lever.hidden = !ready
@@ -90,17 +91,12 @@ export function openRelay({ s, bag, modal, dialog, valid, sound, connect }) {
     page.querySelector('.relayHandle').hidden = !lever.hidden || !socket.hidden
     socket.disabled = !!bag.flashCell
     socket.querySelector('span').textContent = bag.flashCell ? tr('Заряд · 1', 'Charge · 1') : tr('Поднести фонарь', 'Hold up light')
-    status.textContent = ready ? tr('Стрелка за нулём. Защёлка отошла.', 'Below zero. The catch is open.') :
-      bag.flashCell && !socket.hidden ? tr('В фонаре один рейс срочной почты. Батарейки ни при чём.',
-        'One express delivery in the flashlight. The batteries deny all involvement.') : feederReading(s, bag)
+    status.textContent = feederReading(s, bag)
     return true
   }
   page.onclick = e => {
     const button = e.target.closest('button')
-    if (!button || button.hidden || button.disabled) return
-    if (!usable()) return modal.close()
-    sync()
-    if (button.hidden || button.disabled) return
+    if (!button || !sync() || button.hidden || button.disabled) return
     if (button === lever) {
       connect()
       sync()

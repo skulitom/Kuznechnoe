@@ -216,5 +216,6 @@ test('a player who checked two dates before tuning still has to open the marked 
   assert.ok(!back.takeToken() && back.liftSlip(2) && back.takeToken())
   assert.ok(!load().liftSlip(3))
   const old = file({ noticedRepeat: true, claim: { stage: 'sent', mark: 'moon' } })()
+  assert.equal(dayPlan(0, {}, old)[0].text[1], 'Look beside the printer')
   assert.ok(old.takeToken())
 })

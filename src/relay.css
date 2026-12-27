@@ -120,6 +120,14 @@ dialog.glass.relay { width: min(94vw, 434px); padding: clamp(15px, 4vw, 26px) }
   color: #ffdb9b;
   background: #0a2023;
 }
+.relayPanel [data-reserve]:not([hidden]) {
+  display: block;
+  border-top: 1px solid #83dbb45e;
+  margin-top: 6px;
+  padding-top: 6px;
+  color: #b3f5d8;
+  font-size: 13px;
+}
 @media (prefers-reduced-motion: no-preference) {
   .relayNeedle { transition: transform .4s cubic-bezier(.2,1.36,.38,1) }
   .relayPanel[data-live]:not([data-charged]) .relayRay { animation: meterBeam 2.5s infinite alternate }
