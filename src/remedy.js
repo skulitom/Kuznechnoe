@@ -12,6 +12,12 @@ export function gripFactor(s) {
   return s.sore === 'sting' && s.smart > 0 ? .75 : 1
 }
 
+// Thirst slows recovery without loosening a hold. Only the strongest
+// slowdown counts, even when a thirsty climber has stung hands.
+export function armRecovery(s) {
+  return story() && s.dehydrated > 0 ? .5 : gripFactor(s)
+}
+
 // Seconds until it has passed by itself.
 export const smartTime = 75
 // The hand comes up to be looked at for this long.

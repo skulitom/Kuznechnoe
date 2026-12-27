@@ -120,7 +120,7 @@ export function quarryEvents({ state, buildings, inside, feel, hear, send, rando
           const { rattle, pan, bearing, ahead, distance, inside: sheltered } = blastAt(buildings, state, inside())
           Object.assign(event, { rattle, pan, bearing, ahead, inside: sheltered })
           hear(event)
-          if (!sheltered && distance < 300) ringEars?.()
+          if (!sheltered && distance < 300) ringEars?.(distance < 100)
         }
         // Only draw extra frames while something moves.
         const moving = !!(trembled || tremor(event))

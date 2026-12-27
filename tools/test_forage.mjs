@@ -21,6 +21,7 @@ import { atShop } from '../src/shopPlan.js'
 import { trailWalker } from '../src/trailWalker.js'
 import { invitation, position, readPosition, walkParty } from '../src/walkParty.js'
 import { bounds } from '../src/walk.js'
+import { play as gameMode } from '../src/gameMode.js'
 
 const none = () => null
 const berry = { kind: 'strawberry', x: 0, z: -1.2, y: 7, size: 1, seed: .4, yaw: 0, crop: 0b111 }
@@ -386,6 +387,62 @@ test('walking through burdock catches a bur once per visit', () => {
   spring.s.z = -1.5
   spring.run(1)
   assert.equal(spring.s.worn.length, 0)
+})
+
+test('crossing the centre of burdock snags once, whether or not the edge caught a bur', t => {
+  gameMode('tuesday')
+  t.after(() => gameMode('explore'))
+  for (const chance of [.3, .9]) {
+    let snarls = 0, freed = 0
+    const { s, play, run } = gatherer({ plants: [bush], chance,
+      onSnag() { s.entangled = 10; snarls++ },
+      onFreed() { s.entangled = 0; freed++ },
+    })
+    s.z = bush.z + .4
+    run(.1)
+    assert.equal(s.worn.length, chance < .6 ? 1 : 0)
+    assert.equal(snarls, 0)
+    s.z = bush.z + .2
+    run(.1)
+    assert.equal(snarls, 1)
+    assert.equal(play.taken(bush), 1)
+    assert.equal(play.pullOff(), 1)
+    assert.equal(freed, 1)
+    s.z = bush.z - .1
+    run(.1)
+    assert.equal(snarls, 1)
+    s.z = 0
+    run(.1)
+    s.z = bush.z
+    run(.1)
+    assert.equal(snarls, 2)
+    s.swimming = true
+    run(.1)
+    assert.equal(s.worn.length, 0)
+    assert.equal(freed, 2)
+    s.entangled = 5
+    run(.1)
+    assert.equal(freed, 3, 'a swim also clears a restored tangle')
+  }
+})
+
+test('burdock cannot snare explorers, airborne walkers, map arrivals or friends hit by thrown burs', t => {
+  const explore = gatherer({ plants: [bush], onSnag: assert.fail })
+  explore.s.z = bush.z
+  explore.run(.1)
+  gameMode('tuesday')
+  t.after(() => gameMode('explore'))
+  for (const extra of [{ jump: 1 }, { season: 0 }, { onShoulders: true }, { ride: {} }]) {
+    const { s, run } = gatherer({ plants: [bush], onSnag: assert.fail })
+    Object.assign(s, { z: bush.z }, extra)
+    run(.1)
+  }
+  const { s, play, run } = gatherer({ plants: [bush], onSnag: assert.fail })
+  play.wear({ part: 0, x: .1, y: .3, z: -.15, dry: true }, 1)
+  s.z = 20
+  run(.1)
+  s.z = bush.z
+  run(.1)
 })
 
 test('a handful goes in the hand like any other item', () => {

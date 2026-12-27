@@ -137,7 +137,8 @@ export function fireworks({ s, player, bag, inside, sound, send, ringEars }) {
     // A launch at your feet is safe. Only the point of detonation counts,
     // including shells that burst early at the edge of the walkable map.
     const up = peak.y - player.surface(s.x, s.z) - s.jump
-    if (Math.hypot(peak.x - s.x, up, peak.z - s.z) < 12) ringEars()
+    const distance = Math.hypot(peak.x - s.x, up, peak.z - s.z)
+    if (distance < 12) ringEars(distance < 5)
   }
   function receive(shot) {
     // A small allowance for transit on synchronised clocks. If the clocks

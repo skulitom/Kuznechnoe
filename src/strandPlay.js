@@ -34,7 +34,7 @@ export function traceStrand(from, to, blocked, arc = false) {
   return { to }
 }
 
-export function strandPlay({ s, player, learned, eye, friends, sound, reduced }) {
+export function strandPlay({ s, player, learned, eye, friends, sound, reduced, folded }) {
   let shot
   const feet = () => player.surface(s.x, s.z) + s.jump
   const start = () => ({ x: s.x, y: eye(), z: s.z })
@@ -96,7 +96,10 @@ export function strandPlay({ s, player, learned, eye, friends, sound, reduced })
     if (site.act === 'span') s.strandSpan = true
     if (site.act === 'wire') s.strandWire = true
     if (site.act === 'latch') s.strandLatch = true
-    if (site === button && s.foldOpen) s.foldOn = !s.foldOn
+    if (site === button && s.foldOpen) {
+      s.foldOn = !s.foldOn
+      if (s.foldOn) folded?.()
+    }
     if (site.act === 'anchor' && (!site.powered || s.strandPower))
       player.reelTo(site.land, landing(site))
     sync()

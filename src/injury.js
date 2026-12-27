@@ -32,9 +32,15 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
     s.splintered = effects.remaining('splintered')
     s.ringingEars = effects.remaining('ringingEars')
     s.soaked = effects.remaining('soaked')
+    s.dehydrated = effects.remaining('dehydrated')
+    s.dazed = effects.remaining('dazed')
+    s.disoriented = effects.remaining('disoriented')
+    s.entangled = effects.remaining('entangled')
+    s.feverish = effects.remaining('feverish')
+    s.maxHealth = effects.maxHealth
     s.hurtRest = wait > 0 || s.shocked > durations.shocked - .7
     s.effectPace = effects.pace
-    s.hurtPace = max(.45, .45 + .55 * hp / 100 - (bleed ? .08 : 0))
+    s.hurtPace = max(.45, .45 + .55 * hp / s.maxHealth - (bleed ? .08 : 0))
   }
 
   if (story() && Number.isFinite(saved?.health) && saved.health >= 0 && saved.health < 100) {
@@ -46,6 +52,7 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
     if (hp === 0) wait = valid(saved.wait, pause) ? saved.wait : pause
     else if (cut && !bandaged && valid(saved.bleed, longestBleed)) bleed = saved.bleed
   }
+  hp = min(hp, effects.maxHealth)
   pace()
 
   function reset() {
@@ -55,8 +62,8 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
   }
 
   function heal() {
-    changed ||= hp !== 100
-    hp = 100
+    changed ||= hp !== effects.maxHealth
+    hp = effects.maxHealth
     wait = bleed = 0
     cut = bruised = bandaged = false
     exposure = undefined
@@ -79,11 +86,15 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
     if (!hit.bleed && !hit.bruise) return false
     const damage = effects.absorb(hit.bruise + (hit.bleed ? 4 : 0))
     if (!damage) return true
-    if (hit.broken) effects.apply('brokenBone')
+    if (hit.broken) {
+      effects.apply('brokenBone')
+      if (!s.helmet) effects.apply('dazed')
+    }
     if (hit.bleed) {
       cut = true
       bandaged = false
       bleed = max(bleed, hit.bleed)
+      if (effects.remaining('contaminated')) infectCut()
     }
     if (hit.bruise) bruised = true
     hp -= damage
@@ -106,9 +117,21 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
   const rest = () => !!seated() && treat(false)
   const bandage = () => treat(true)
 
+  function infectCut() {
+    if (bleed && !effects.remaining('infected')) effects.apply('infected')
+  }
+
+  function clearEffect(id) {
+    if (!walking() || !effects.clear(id)) return false
+    pace()
+    return true
+  }
+
   function applyEffect(id) {
     if (!walking() || id === 'shocked' && (s.gloves || s.shocked || wait)) return false
+    if (id === 'dazed' && s.helmet) return false
     if (!effects.apply(id, !s.helmet && s.hat === 'ushanka')) return false
+    if (id === 'contaminated') infectCut()
     if (id === 'shocked' && s.soaked) hp = max(1, hp - effects.absorb(8))
     pace()
     return true
@@ -121,9 +144,9 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
       bleed /= 2
       helped = true
     } else if (remedy) helped = effects.remedy(remedy)
-    if (!bleed && !wait && hp < 100) {
+    if (!bleed && !wait && hp < effects.maxHealth) {
       hp += points * effects.recovery
-      if (hp >= 100) heal()
+      if (hp >= effects.maxHealth) heal()
       helped = true
     }
     if (helped) pace()
@@ -172,12 +195,12 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
       }
       return
     }
-    if (hp === 100) return
+    if (hp >= effects.maxHealth) return
     const recovery = dt * effects.recovery
     if (!moving) hp += recovery * (seated() ? 4 : .8)
     else if (!s.jump && !s.climb && !s.swimming && !s.seat && !s.seatMotion && !s.onShoulders && !s.ride)
-      hp += useFood(min(recovery, 100 - hp))
-    if (hp >= 100 - 1e-9) heal()
+      hp += useFood(min(recovery, effects.maxHealth - hp))
+    if (hp >= effects.maxHealth - 1e-9) heal()
   }
 
   function step(dt) {
@@ -200,7 +223,13 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
       dt -= span
       const danger = expose(s, span, effects.remaining('soaked'))
       progress(span, danger, moving, speed)
-      if (effects.step(span)) changed = true
+      const clean = !effects.remaining('contaminated')
+      if (effects.step(span)) {
+        if (clean && effects.remaining('contaminated')) infectCut()
+        hp = min(hp, effects.maxHealth)
+        changed = true
+        if (dt > 0) pace()
+      }
       if (bog) {
         bogTime += span
         if (bogTime >= 3 - 1e-9) {
@@ -219,7 +248,7 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
   }
 
   return {
-    impact, step, reset, bandage, rest, applyEffect, nourish,
+    impact, step, reset, bandage, rest, applyEffect, clearEffect, nourish,
     status: () => ({ health: health(), ...effects.snapshot(true), ...(exposure && { exposure }), cut, bruised, bleeding: bleed > 0, bandaged, recovering: wait > 0, restSeconds: seconds() }),
     record: () => hp === 100 && !effects.active ? null : { health: hp, ...effects.snapshot(false), ...(exposure && { exposure }), cut, bruised, bleed, bandaged, wait },
   }

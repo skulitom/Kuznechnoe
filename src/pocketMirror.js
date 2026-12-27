@@ -89,8 +89,8 @@ function reflection(slot, hat, helmet, hurt, resting) {
 
 const effectAdvice = {
   infected: [
-    `Вирус с ферритовой антенны вдвое замедляет лечение. Телепортация раздвоит вас. Брусника или морс сократят заражение на ${reliefSeconds} с.`,
-    `A mysterious virus from the ferrite aerial halves healing. Lingonberries or berry mors cut ${reliefSeconds}s off the timer. Teleporting will split you in two.`,
+    `Вирус с ферритовой антенны вдвое замедляет заживление. Без лечения через минуту начнётся лихорадка. Брусника или морс сократят заражение на ${reliefSeconds} с. Телепортация раздвоит вас.`,
+    `The ferrite aerial’s virus halves healing. Untreated, it causes fever after a minute. Lingonberries or berry mors cut ${reliefSeconds}s off the timer. Teleporting splits you in two.`,
   ],
   poisoned: ['Трясина отнимает 1 ед. здоровья в секунду до 35. Минеральная вода снимает отравление.',
     'Bog poisoning drains 1 HP per second down to 35 HP. Mineral water clears it.'],
@@ -106,6 +106,18 @@ const effectAdvice = {
     'A nearby blast muffled your hearing. It will clear on its own. An ushanka halves recovery time.'],
   soaked: ['Быстрее мёрзнете и остываете. Удар током отнимет 8 ед. здоровья. Обсохните в помещении или у костра.',
     'You get cold faster but also shed excess heat faster. A shock costs 8 HP. Dry off indoors or by a campfire.'],
+  dehydrated: ['После долгого бега в жару силы рук возвращаются вдвое медленнее. Выпейте воды, сока или чаю.',
+    'Sprinting in the sun has halved arm recovery. Drink water, juice or tea.'],
+  dazed: ['После падения или близкого взрыва нельзя бежать и быстро карабкаться. Каска защищает от ошеломления.',
+    'A hard fall or close blast knocked you off balance. You can still walk and climb slowly. A helmet prevents this.'],
+  entangled: ['Репьи замедляют вас на 40%. Снимите их с одежды или искупайтесь.',
+    'Burdock slows you by 40%. Pull off the burs or go for a swim.'],
+  contaminated: ['В проходах за станком максимум здоровья снижается до 80. Выйдите и подождите или примите душ дома. Защитит куртка с медной подкладкой.',
+    'The workshop aisles can lower your maximum HP to 80. Step out and wait or shower at home. A copper-lined jacket protects you.'],
+  disoriented: ['После поворота ручки станка компас сбился. Сверяйтесь с картой, пока стрелка не придёт в норму.',
+    'Turning the workshop dial threw off your compass. You can still trust the map.'],
+  feverish: ['Из-за лихорадки вы острее чувствуете жару и холод. На подъём уходит на 25% больше сил. Помогут брусника или морс.',
+    'Fever makes you more sensitive to heat and cold. Climbing takes 25% more effort. Try lingonberries or berry mors.'],
   haste: [`Шоколад или кофе ускоряют ходьбу и бег на ${hastePercent}%.`, `Chocolate or coffee boosts walking and running speed by ${hastePercent}%.`],
   tank: [`Пельмени или рыба с костра дают ${tankHP} временных ед. здоровья. Они расходуются первыми.`,
     `Pelmeni or campfire fish give ${tankHP} temporary HP. These absorb damage first.`],
@@ -141,7 +153,7 @@ function ailments(s, h) {
         'Grip and arm recovery are down 25%. Apply a plantain leaf. Gaiters prevent stings.') :
       tr('Приложите лист подорожника.', 'Try a plantain leaf.')])
   }
-  if (s.worn?.length) list.push([Flower2, tr('Репьи на одежде', 'Burs on clothes') + ' × ' + s.worn.length,
+  if (s.worn?.length && !h?.effects?.entangled) list.push([Flower2, tr('Репьи на одежде', 'Burs on clothes') + ' × ' + s.worn.length,
     tr('Стряхните их на прогулке.', 'Brush them off on your walk.')])
   return list
 }
@@ -159,7 +171,7 @@ function characterBenefits(s, bag, helmet) {
     if (step && (id !== 'light' || s.flashlight) && (id !== 'laser' || s.laserOn) && (id !== 'viewer' || s.viewerGrade)) list.push([craftIcon[id],
       tr(...step.name), tr(...step.effect)])
   }
-  if (helmet) list.push([HardHat, tr('Защита головы', 'Head protection'), tr('Каска смягчает удары камней.', 'Your helmet cushions falling rocks.')])
+  if (helmet) list.push([HardHat, tr('Защита головы', 'Head protection'), gearNote('helmet')])
   if (s.shoes === 'rubber') list.push([Waves, tr('Проходимость', 'Sure footing'), tr('Легче идти вброд. В болоте ноги не вязнут.', 'Wade more easily and avoid getting stuck in bogs.')])
   if (s.shoes === 'felt') list.push([Snowflake, tr('Лёгкий шаг', 'Light step'), gearNote('felt')])
   if (s.shoes === 'studs') list.push([Footprints, tr('Сцепление', 'Extra grip'), tr('Подошвы держат на льду и мокром камне.', 'Grip on ice and wet rock.')])
@@ -219,9 +231,12 @@ const basic = {
 const lined = (id, bag) => id === 'coat' && bag?.fitted('coat')
 const gearName = (id, bag) => lined(id, bag) ? tr(...linedName) : tr(...(craftStep(id, bag?.craftGrade?.(id))?.name ?? basic[id]?.[0] ?? layerNames[id] ?? shoeNames[id] ?? hatNames[id]))
 export const inspectionName = id => basic[id] || layerNames[id] || shoeNames[id] ? gearName(id) : titleOf(id)
-const gearNote = (id, bag) => lined(id, bag)
-  ? tr(...resistanceNote(bag.hatchMask === 3 ? 'balanced' : 'lined')) + ' · ' + tr('Защита от ушибов сохранена.', 'Still cushions falls.')
-  : tr(...(craftStep(id, bag?.craftGrade?.(id))?.effect ?? basic[id]?.[1] ?? layerNotes[id] ?? shoeNotes[id] ?? hatNotes[id]))
+function gearNote(id, bag) {
+  if (id === 'helmet' && story()) return tr('Смягчает удары камней и защищает от ошеломления.', 'Cushions falling rocks and keeps you from getting dazed.')
+  if (lined(id, bag)) return tr(...resistanceNote(bag.hatchMask === 3 ? 'balanced' : 'lined')) + ' · ' +
+    tr('Смягчает падения и защищает от загрязнения.', 'Cushions falls and prevents contamination.')
+  return tr(...(craftStep(id, bag?.craftGrade?.(id))?.effect ?? basic[id]?.[1] ?? layerNotes[id] ?? shoeNotes[id] ?? hatNotes[id]))
+}
 
 const lightArt = (id, bag) => id === 'light' && bag.craftGrade?.(id) && craftArt(id, bag.craftGrade(id))
 
@@ -405,12 +420,13 @@ export function pocketMirror({ s, bag, aid, icon, slot, used, items = carried(s,
     if (garments[id]) benefits.push([Thermometer, tr(...garments[id].name), tr(...resistanceNote(id))])
   }
   if (hat) benefits.push([Thermometer, gearName(hat), gearNote(hat)])
-  const hurt = h?.health < 100 || s.smart, resting = h?.recovering
+  const maxHealth = h?.maxHealth ?? 100
+  const hurt = h?.health < maxHealth || s.smart, resting = h?.recovering
   const spare = []
   if (s.sighted && !rangefinder(s)) spare.push([Binoculars, tr('Дальномер', 'Rangefinder'), tr('Поднимите бинокль на прогулке.', 'Raise the binoculars on a walk.')])
   if (bag.fitted('felt') && !s.padded) spare.push([ShieldCheck, tr('Мягкая посадка', 'Soft landing'), tr('Наденьте войлочные тапочки.', 'Put on your felt slippers.')])
-  const stat = (shape, label, value, points) => `<span class="mirrorStat" title="${label}">${icon(shape, 15)}<span>${label}</span><b>${value}</b>
-    ${points == null ? '' : `<progress max="100" value="${points}" aria-label="${label}"></progress>`}</span>`
+  const stat = (shape, label, value, points, max = 100) => `<span class="mirrorStat" title="${label}">${icon(shape, 15)}<span>${label}</span><b>${value}</b>
+    ${points == null ? '' : `<progress max="${max}" value="${points}" aria-label="${label}"></progress>`}</span>`
   const rows = list => list.map(([shape, label, note]) =>
     `<div>${icon(shape, 17)}<div><b>${label}</b>${note ? `<small>${note}</small>` : ''}</div></div>`).join('')
   const arms = Math.round((s.arms ?? 1) * 100), gear = equipment(s, bag, used, slot, items)
@@ -424,7 +440,7 @@ export function pocketMirror({ s, bag, aid, icon, slot, used, items = carried(s,
         </span>
         ${effectStrip(icon, harm, temporary)}
         <span class="mirrorStats">
-          ${h ? stat(Heart, tr('Здоровье', 'Health'), h.health + ' / 100' + (h.bonusHealth ? ' +' + h.bonusHealth : ''), h.health) : ''}
+          ${h ? stat(Heart, tr('Здоровье', 'Health'), h.health + ' / ' + maxHealth + (h.bonusHealth ? ' +' + h.bonusHealth : ''), h.health, maxHealth) : ''}
           ${stat(BicepsFlexed, tr('Сила рук', 'Arm strength'), arms + ' / 100', arms)}
           ${h ? stat(Bandage, tr('Бинты', 'Dressings'), h.dressings + ' / ' + aid.capacity) : ''}
         </span>
@@ -433,7 +449,7 @@ export function pocketMirror({ s, bag, aid, icon, slot, used, items = carried(s,
       <h3>${tr('Самочувствие', 'Condition')}</h3>
       <section class="mirrorNotes ${harm.length ? 'ailments' : ''}">
         ${harm.length ? rows(harm) : rows([[CircleCheck, tr('Всё в порядке', 'No ailments')]])}
-        ${h?.health < 100 && !h.foodRecovery ? `<small>${tr('Чтобы восстановить силы на ходу, перекусите или выпейте чаю.', 'A snack or a cup of tea helps you recover as you walk.')}</small>` : ''}
+        ${h?.health < maxHealth && !h.foodRecovery ? `<small>${tr('Чтобы восстановить силы на ходу, перекусите или выпейте чаю.', 'A snack or a cup of tea helps you recover as you walk.')}</small>` : ''}
         ${h && h.dressings < aid.capacity ? `<small>${tr('Пополнить бинты можно у кассы в аптеке на Юбилейной, 3.', 'Refill at the pharmacy counter, 3 Yubileynaya.')}</small>` : ''}
       </section>
       <h3>${tr('Устойчивость', 'Resistance')}</h3>

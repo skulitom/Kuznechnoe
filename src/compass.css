@@ -59,6 +59,19 @@
   background: var(--sun);
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
+/* Replace the centre pointer while the Fold is pulling north off course. */
+#compass.uncertain { background: #673220b3 }
+#compass.uncertain div { opacity: .6 }
+#compass.uncertain i {
+  clip-path: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  text-align: center;
+  font: 800 14px/18px sans-serif;
+  color: #341c10;
+}
+#compass.uncertain i::before { content: '?' }
 /* Alone at the top during mouse look, it can be read from further away. */
 .locked #compass {
   top: max(9px, env(safe-area-inset-top));

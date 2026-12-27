@@ -3,7 +3,7 @@ import { mast, galleryRails } from './mastPlan.js'
 import { schoolFrontObstacles } from './schoolFrontPlan.js'
 import { seatTaken, walkers } from './partyPlayers.js'
 import { sprintSpeed } from './resistance.js'
-import { gripFactor } from './remedy.js'
+import { armRecovery, gripFactor } from './remedy.js'
 import { shopId as marketId, lid as marketLid, shopBlocked, shopCoords, doorPlanes, inShop } from './marketPlan.js'
 import { hatch } from './pioneerGreen.js'
 import { pionerskaya, streetObstacles } from './pionerskayaPlan.js'
@@ -801,6 +801,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
 
   let reel, supported = false, crossingUp = false
   function stop() {
+    if (story()) s.sprinting = false
     reel = null
     pulling = sliding = false
     vx = vz = stepOffset = snowOffset = s.swimPace = s.bob = 0
@@ -1348,7 +1349,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (firm > .7 && (against || c.lift > 0)) tell('tight')
     }
     const going = !c.rest && Math.hypot(right, back) > .1
-    const strength = gripFactor(s)
+    const strength = gripFactor(s), recovery = armRecovery(s)
+    const effort = story() && s.feverish > 0 ? 1.25 : 1
     while (dt > 1e-9) {
       const t = Math.min(1 / 60, dt)
       dt -= t
@@ -1377,7 +1379,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (s.crouch < .01) s.crouch = 0
       s.jump = lifted(c.x, c.y, c.z)
       const strain = hands.strain(c, going, run)
-      s.arms = clamp(s.arms - (strain < 0 ? strain * strength : strain) * t, 0, 1)
+      s.arms = clamp(s.arms - strain * (strain < 0 ? recovery : effort) * t, 0, 1)
       if (c.caught) tell(c.caught.hand ? 'hold' : 'foot', c.caught)
       if (c.kick) tell('kick')
       if (event?.over && mount(c.x, c.z, c.y, event.over)) break
@@ -1638,6 +1640,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
   }
   function step(dt, right, back, run, onFootfall, crouch = false, others) {
+    if (story()) {
+      s.sprinting = false
+      if (s.dazed > 0 && !s.swimming) run = false
+    }
     const seasonChanged = sampledSeason !== s.season
     let changed = refreshWater()
     const lostDeck = supported && !s.strandPower
@@ -1703,7 +1709,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     if (s.arms < 1) {
       // The arms recover quickly on firm ground.
-      if (!s.jump) s.arms = Math.min(1, s.arms + .3 * gripFactor(s) * dt)
+      if (!s.jump) s.arms = Math.min(1, s.arms + .3 * armRecovery(s) * dt)
       if (s.arms > .5) spent = 0
       changed = true
     }
@@ -1729,6 +1735,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         (reduced || (!s.immersion && !s.swimming && !s.wading)) &&
         (s.crouch === (duck ? crouchDrop : 0) || (!duck && !canStand(surface(s.x, s.z))))) return changed
     let ground = surface(s.x, s.z)
+    const startX = s.x, startZ = s.z
     const shoes = s.shoes, cleats = s.cleatsGrade
     const norm = Math.max(1, Math.hypot(right, back))
     const cx = Math.cos(s.yaw),
@@ -2280,6 +2287,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       soft?.step(t, right || back, run, crouch)
       if (tread) press(t, right || back)
     }
+    // Count actual running, never a held key against a wall, a ride or a jump.
+    if (story() && run && (right || back) && !duck && !s.jump && !s.swimming && !s.ride && !s.seat)
+      s.sprinting = Math.hypot(s.x - startX, s.z - startZ) > 4.25 * dt
     return true
   }
   // The way down from a place in the middle of a steep face. An edge or a ledge has level rock on

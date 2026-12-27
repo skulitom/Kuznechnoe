@@ -1,4 +1,8 @@
-import { Armchair, Bandage, Bone, Droplet, Droplets, EarOff, FastForward, Flame, Footprints, Heart, Hourglass, Leaf, ShieldPlus, Skull, Snowflake, Split, ThermometerSnowflake, Virus, Waves, Zap } from 'lucide'
+import {
+  Armchair, Bandage, Bone, Compass, Droplet, DropletOff, Droplets, EarOff, FastForward, Flame,
+  Footprints, Heart, Hourglass, Lasso, Leaf, Orbit, Radiation, ShieldPlus, Skull, Snowflake,
+  Split, ThermometerSnowflake, ThermometerSun, Virus, Waves, Zap,
+} from 'lucide'
 import { english, tr } from './language.js'
 
 const effectNames = {
@@ -13,6 +17,12 @@ const effectNames = {
   ringingEars: ['Звон в ушах', 'Ringing ears'],
   soaked: ['Промокли', 'Soaked'],
   stung: ['Ожог крапивой', 'Nettle sting'],
+  dehydrated: ['Обезвоживание', 'Dehydrated'],
+  dazed: ['Ошеломление', 'Dazed'],
+  entangled: ['Запутались', 'Entangled'],
+  contaminated: ['Загрязнение', 'Contaminated'],
+  disoriented: ['Потеря ориентации', 'Disoriented'],
+  feverish: ['Лихорадка', 'Feverish'],
   haste: ['Ускорение', 'Haste'],
   tank: ['Танк', 'Tank'],
 }
@@ -27,6 +37,12 @@ export const timedSigns = [
   { id: 'splintered', shape: Split },
   { id: 'ringingEars', shape: EarOff },
   { id: 'soaked', shape: Droplets },
+  { id: 'dehydrated', shape: DropletOff },
+  { id: 'dazed', shape: Orbit },
+  { id: 'entangled', shape: Lasso },
+  { id: 'contaminated', shape: Radiation },
+  { id: 'disoriented', shape: Compass },
+  { id: 'feverish', shape: ThermometerSun },
   { id: 'haste', shape: FastForward, benefit: true },
   { id: 'tank', shape: ShieldPlus, benefit: true },
 ]
@@ -69,7 +85,8 @@ export function aidSign(app, s, aid, icon, open) {
   return () => {
     const h = aid.status()
     const strain = s.thermal?.strain ?? 0, load = Math.abs(strain)
-    const showHealth = h.health < 100 || h.bleeding
+    const maxHealth = h.maxHealth ?? 100
+    const showHealth = h.health < maxHealth || maxHealth < 100 || h.bleeding
     const stung = s.sore === 'sting' && s.smart > 0
     const show = s.mode === 'walk' && (load >= 10 || s.stuck || showHealth || stung || h.effects)
     veil.hidden = !show || load <= 20
@@ -79,7 +96,7 @@ export function aidSign(app, s, aid, icon, open) {
     }
     button.hidden = false
     const depth = Math.round(100 * (s.struggle || 0))
-    const next = [english, h.health, h.bleeding, h.bandaged, h.cut, h.restSeconds, h.exposure, h.bruised, s.stuck, depth, stung,
+    const next = [english, h.health, maxHealth, h.bleeding, h.bandaged, h.cut, h.restSeconds, h.exposure, h.bruised, s.stuck, depth, stung,
       Math.trunc(strain), h.bonusHealth, h.effects && Object.keys(h.effects)].join()
     if (next === last) return
     last = next
@@ -98,9 +115,9 @@ export function aidSign(app, s, aid, icon, open) {
     }
     button.title = [feel, s.stuck && ground, showHealth && label, ...active.map(sign => effectName(sign.id)),
       tr('Инвентарь', 'Inventory')].filter(Boolean).join(' · ')
-    button.setAttribute('aria-label', button.title + ' · ' + h.health + '/100' + extra)
+    button.setAttribute('aria-label', button.title + ' · ' + h.health + '/' + maxHealth + extra)
     button.innerHTML = `${s.stuck ? `<span>${icon(surface, 19)}${icon(Footprints, 17)}<i style="--level:${depth}%"></i></span>` : ''}
-      ${showHealth ? `<span class="${h.bleeding ? 'bleed' : ''}">${icon(symbol, 18)}${h.recovering ? h.restSeconds : h.health}<i style="--level:${h.health}%"></i></span>` : ''}
+      ${showHealth ? `<span class="${h.bleeding ? 'bleed' : ''}">${icon(symbol, 18)}${h.recovering ? h.restSeconds : h.health}<i style="--level:${100 * h.health / maxHealth}%"></i></span>` : ''}
       ${warning ? `<span class="${warning}">${icon(shape, 18)}<i style="--level:${load}%"></i></span>` : ''}
       ${active.length ? `<span>${icons}${extra}</span>` : ''}
       <kbd>I</kbd>`

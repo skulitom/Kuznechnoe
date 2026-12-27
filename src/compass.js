@@ -1,5 +1,6 @@
 import './compass.css'
 import { tr } from './language.js'
+import { story } from './gameMode.js'
 
 const { PI, round } = Math
 const wide = 2 // pixels for a degree
@@ -14,14 +15,23 @@ export const bearing = yaw => ((-yaw * 180 / PI) % 360 + 360) % 360
 export function compass(root) {
   root.innerHTML = '<div></div><i></i>'
   const [strip] = root.children
-  let place
+  let place, uncertain = false
   return {
     // Once round and a quarter more at either end, which is further than one sees at a time.
     print() {
       const names = winds()
       strip.innerHTML = Array.from({ length: 13 }, (_, i) => `<b style="left:${90 * (i - 2)}px">${names[(i + 6) % 8]}</b>`).join('')
     },
-    turn(yaw) {
+    turn(yaw, disoriented = 0, reduced = false) {
+      const drifting = disoriented > 0 && story()
+      if (drifting !== uncertain) {
+        uncertain = drifting
+        root.classList.toggle('uncertain', uncertain)
+      }
+      // Only the strip loses north. A fixed half-wind replaces the slow
+      // swing with reduced motion. The map and the walker keep true yaw.
+      if (uncertain) yaw += reduced ? PI / 8 :
+        PI / 6 * Math.cos(disoriented * PI / 5) * Math.min(1, disoriented / 4)
       const next = round(4 * wide * bearing(yaw)) / 4
       if (next === place) return
       place = next

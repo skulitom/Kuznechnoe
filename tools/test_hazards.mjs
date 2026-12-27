@@ -160,3 +160,173 @@ test('Explore ignores hazards and incompatible timers are discarded on load', ()
   assert.equal(aid.mapArrival(), false)
   assert.equal(aid.status().effects, undefined)
 })
+
+test('dehydration needs a sustained sunny summer sprint and accepts drinks even at full HP', () => {
+  const { s, aid, reload } = visit()
+  const sunny = { season: 1, weather: 'clear', timeOfDay: 'daytime', sprinting: true }
+  for (const safe of [{ season: 0 }, { weather: 'rain' }, { sheltered: true }, { sprinting: false }, { timeOfDay: 'night' }]) {
+    Object.assign(s, sunny, { sheltered: false }, safe)
+    aid.step(21)
+    assert.equal(s.dehydrated, 0)
+  }
+  Object.assign(s, sunny)
+  aid.step(19)
+  s.sprinting = false
+  aid.step(.1)
+  s.sprinting = true
+  aid.step(19)
+  assert.equal(s.dehydrated, 0)
+  aid.step(1)
+  assert.equal(s.dehydrated, 45)
+  aid.taste('home-noodles')
+  aid.taste('ikorka') // uses a drinking animation
+  assert.equal(s.dehydrated, 45)
+  for (const drink of ['borjomi', 'juice-apple', 'home-tea', 'thermos', 'kefirchik']) {
+    const thirsty = reload()
+    thirsty.aid.taste(drink)
+    assert.equal(thirsty.reload().s.dehydrated, 0, drink)
+  }
+  s.sprinting = false
+  aid.step(45)
+  assert.equal(s.dehydrated, 0)
+})
+
+test('only a close blast or an unprotected heavy landing dazes the walker', () => {
+  const { s, aid } = visit()
+  aid.blast(false)
+  assert.equal(s.dazed, 0)
+  assert.equal(s.ringingEars, 12)
+  aid.blast(true)
+  assert.equal(s.dazed, 5)
+  aid.step(5)
+  assert.equal(s.dazed, 0)
+  s.helmet = 1
+  aid.blast(true)
+  assert.equal(s.dazed, 0)
+  aid.impact(17, 'stone')
+  assert.equal(s.dazed, 0)
+  assert.equal(aid.status().effects.brokenBone, 60)
+  const bare = visit()
+  bare.aid.impact(17, 'stone')
+  assert.equal(bare.s.dazed, 5)
+  assert.equal(bare.reload().s.dazed, 5)
+  assert.ok(!bare.s.hurtRest)
+})
+
+test('a snag lasts at most ten seconds and freeing it preserves other movement effects', () => {
+  const { s, aid, reload } = visit()
+  aid.applyEffect('brokenBone')
+  aid.applyEffect('entangled')
+  assert.equal(s.effectPace, .6)
+  aid.step(3)
+  const copy = reload()
+  assert.equal(copy.s.entangled, 7)
+  assert.ok(aid.clearEffect('entangled'))
+  assert.equal(s.effectPace, .7)
+  assert.equal(reload().s.entangled, 0)
+  copy.aid.step(7)
+  assert.equal(copy.s.entangled, 0)
+  assert.equal(copy.s.effectPace, .7)
+})
+
+test('infection progresses after a minute of untreated walking, including across a long step', () => {
+  const { s, aid, reload } = visit()
+  Object.assign(s, { season: 1, timeOfDay: 'daytime', weather: 'clear' })
+  aid.salvage('ferrit')
+  aid.step(59)
+  assert.equal(s.feverish, 0)
+  assert.equal(s.thermal.strain, 0)
+  aid.step(2)
+  assert.equal(s.feverish, 29)
+  assert.equal(s.thermal.strain, .8)
+  const copy = reload()
+  assert.equal(copy.s.feverish, 29)
+  copy.aid.step(29)
+  assert.equal(copy.aid.status().effects, undefined)
+  aid.taste('mors')
+  assert.equal(s.feverish, 0)
+  assert.equal(aid.status().effects?.infected, undefined)
+  const treated = visit()
+  treated.aid.salvage('ferrit')
+  treated.aid.taste('lingonberries')
+  const next = treated.reload()
+  next.aid.step(35)
+  assert.equal(next.aid.status().effects.infected, 25)
+  assert.equal(next.s.feverish, 0)
+})
+
+test('contamination builds only in an unshielded aisle, persists after leaving and clears on washing or expiry', () => {
+  const { s, aid, reload } = visit()
+  Object.assign(s, { canvas: true, lined: true })
+  s.thermal.zone = 'cold'
+  aid.step(40)
+  assert.equal(aid.status().effects, undefined)
+  s.canvas = false
+  aid.step(7)
+  s.thermal.zone = null
+  aid.step(10)
+  s.thermal.zone = 'heat'
+  aid.step(7)
+  assert.equal(aid.status().effects, undefined)
+  aid.step(1)
+  assert.equal(aid.status().effects.contaminated, 60)
+  aid.step(6)
+  assert.equal(aid.status().maxHealth, 94)
+  const loaded = reload()
+  assert.equal(loaded.aid.status().maxHealth, 94)
+  loaded.aid.step(15)
+  assert.equal(loaded.aid.status().maxHealth, 94)
+  assert.equal(loaded.aid.status().effects.contaminated, 45)
+  assert.ok(loaded.aid.clearEffect('contaminated'))
+  assert.equal(loaded.s.maxHealth, 100)
+  assert.equal(loaded.reload().aid.status().maxHealth, undefined)
+  aid.step(40)
+  assert.equal(s.maxHealth, 80)
+  assert.equal(aid.status().health, 35)
+  s.thermal.zone = null
+  s.seat = {}
+  aid.step(20)
+  assert.equal(aid.status().health, 80)
+  aid.taste('home-noodles')
+  assert.equal(aid.status().health, 80)
+  assert.equal(aid.status().foodRecovery, 60)
+  aid.step(40)
+  assert.equal(aid.status().maxHealth, undefined)
+  assert.equal(s.maxHealth, 100)
+  aid.step(5)
+  assert.equal(aid.status().health, 100)
+})
+
+test('a bleeding cut can carry contamination into an infection, a dressed cut cannot', () => {
+  for (const treated of [true, false]) {
+    const { s, aid } = visit()
+    aid.impact(14, 'stone')
+    if (treated) assert.ok(aid.bandage())
+    s.thermal.zone = 'heat'
+    aid.step(8)
+    assert.equal(aid.status().effects.infected, treated ? undefined : 90)
+  }
+  const { aid } = visit()
+  aid.applyEffect('contaminated')
+  aid.impact(11, 'stone')
+  assert.equal(aid.status().effects.infected, 90)
+})
+
+test('the new effects pause away from the walk, clear at dawn and stay out of Explore', () => {
+  const ids = ['dehydrated', 'dazed', 'entangled', 'contaminated', 'disoriented', 'feverish']
+  const { s, aid, reload } = visit()
+  for (const id of ids) assert.ok(aid.applyEffect(id))
+  const before = aid.status()
+  s.mode = 'map'
+  aid.step(90)
+  assert.deepEqual(reload().aid.status(), before)
+  s.mode = 'walk'
+  aid.dawn()
+  assert.equal(reload().aid.status().effects, undefined)
+  for (const id of ids) if (id !== 'contaminated') assert.equal(s[id], 0)
+  play('explore')
+  const other = visit()
+  other.aid.blast(true)
+  for (const id of ids) assert.equal(other.aid.applyEffect(id), false)
+  assert.equal(other.aid.status().effects, undefined)
+})

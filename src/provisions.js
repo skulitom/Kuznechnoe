@@ -19,6 +19,16 @@ for (const [effect, foods] of Object.entries({
 }
 export const foodBonus = id => bonuses.get(id)
 
+// Some jars of spread use the drinking animation too. Only beverages
+// quench thirst, including drinks with another benefit such as kefir.
+const drinks = new Set([
+  'thermos', 'flask-tea', 'travyanoy', 'mors', 'kruzhka', 'nikola', 'ochakovo', 'gazirovka',
+  'buratino', 'kremsoda', 'sayany', 'pepsi', 'dushes', 'baikal', 'tarhun', 'chernoburatino',
+  'soktomat', 'sokyabloko', 'sokbereza', 'ryazhenka', 'snezhok',
+])
+export const hydrates = id => food(id)?.way === 'drink' && (drinks.has(id) || id.startsWith('juice-') ||
+  isDish(id) || foodBonus(id) === 'poisoned' || foodBonus(id) === 'brokenBone')
+
 // A mouthful tops up a single reserve. The same tea can be drunk from
 // the flask, shared with another walker or served at the kitchen table.
 export function foodRecovery(id) {
@@ -37,10 +47,11 @@ export function instantRecovery(id) {
 const notes = {
   haste: [`Ускорение · +${hastePercent}% к скорости на ${durations.haste} с.`, `Haste · +${hastePercent}% speed for ${durations.haste}s.`],
   tank: [`Танк · +${tankHP} ед. здоровья на ${durations.tank} с.`, `Tank · +${tankHP} HP for ${durations.tank}s.`],
-  infected: [`Инфекция проходит на ${reliefSeconds} с быстрее.`, `Shortens infection by ${reliefSeconds}s.`],
+  infected: [`Снимает жар и сокращает заражение на ${reliefSeconds} с.`, `Shortens infection by ${reliefSeconds}s and stops fever.`],
   poisoned: ['Снимает отравление.', 'Clears poisoning.'],
   brokenBone: [`Перелом заживает на ${reliefSeconds} с быстрее.`, `Shortens broken bone recovery by ${reliefSeconds}s.`],
   bleeding: ['Вдвое сокращает оставшееся время кровотечения.', 'Halves remaining bleeding time.'],
+  thirst: ['Утоляет жажду.', 'Clears dehydration.'],
   cold: ['Помогает отогреться.', 'Warms you when frozen.'],
   heat: ['Облегчает ожоги.', 'Soothes burns.'],
 }
@@ -54,5 +65,6 @@ export function recoveryNote(id) {
     `Up to ${reserve} HP while walking. +${now} HP now unless bleeding or catching your breath.`,
   ]
   const bonus = notes[foodBonus(id)], drink = notes[drinkProtection(id)]
-  return base.map((line, i) => [line, bonus?.[i], drink?.[i]].filter(Boolean).join(' '))
+  const thirst = hydrates(id) && notes.thirst
+  return base.map((line, i) => [line, bonus?.[i], drink?.[i], thirst?.[i]].filter(Boolean).join(' '))
 }

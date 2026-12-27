@@ -1,6 +1,7 @@
 import { registerHooks } from 'node:module'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { play } from '../src/gameMode.js'
 
 registerHooks({ load: (url, from, next) => url.endsWith('.css') ? { format: 'module', shortCircuit: true, source: '' } : next(url, from) })
 globalThis.document = { documentElement: {} }
@@ -10,9 +11,11 @@ const { toggleLanguage } = await import('../src/language.js')
 // The strip as it stands on the page: letters at their places, moved as a whole.
 function page() {
   const strip = { style: {}, set innerHTML(text) { strip.letters = [...text.matchAll(/left:(-?\d+)px">([^<]+)</g)].map(([, at, name]) => ({ at: +at, name })) } }
-  const root = { set innerHTML(_) {}, children: [strip, {}] }, dial = compass(root), moved = () => +/translateX\((-?[\d.]+)px\)/.exec(strip.style.transform)[1]
+  const classes = new Set()
+  const classList = { toggle: (key, active) => active ? classes.add(key) : classes.delete(key) }
+  const root = { set innerHTML(_) {}, children: [strip, {}], classList }, dial = compass(root), moved = () => +/translateX\((-?[\d.]+)px\)/.exec(strip.style.transform)[1]
   // What stands within `reach` pixels of the mark in the middle.
-  return { dial, strip, moved, seen: reach => strip.letters.map(({ at, name }) => ({ off: at + moved(), name })).filter(({ off }) => Math.abs(off) <= reach) }
+  return { dial, strip, moved, classes, seen: reach => strip.letters.map(({ at, name }) => ({ off: at + moved(), name })).filter(({ off }) => Math.abs(off) <= reach) }
 }
 const facing = degrees => -degrees * Math.PI / 180
 
@@ -70,4 +73,47 @@ test('both languages have eight directions of their own', () => {
   assert.equal(new Set(first).size, 8)
   assert.equal(new Set(second).size, 8)
   assert.ok(first.every((name, i) => name !== second[i]))
+})
+
+test('only the Story compass drifts, marks its uncertainty and settles on the true heading again', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const { dial, moved, classes, seen } = page(), yaw = facing(180)
+  dial.print()
+  dial.turn(yaw, 20)
+  assert.ok(classes.has('uncertain'))
+  const first = moved()
+  dial.turn(yaw, 15)
+  assert.notEqual(moved(), first)
+  for (let left = 20; left > 0; left -= .25) {
+    dial.turn(yaw, left)
+    assert.ok(Math.abs(moved() + 360) <= 60)
+    assert.equal(bearing(yaw), 180)
+  }
+  dial.turn(yaw, 0)
+  assert.equal(moved(), -360)
+  assert.ok(!classes.has('uncertain'))
+  dial.turn(0, 20)
+  assert.ok(seen(125).length >= 2)
+  play('explore')
+  dial.turn(0, 20)
+  assert.equal(moved(), 0)
+  assert.ok(!classes.has('uncertain'))
+})
+
+test('reduced motion keeps a fixed offset until recovery and turning still moves the strip', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const { dial, moved, classes } = page()
+  dial.turn(facing(90), 20, true)
+  const first = moved()
+  assert.notEqual(first, -180)
+  assert.ok(classes.has('uncertain'))
+  dial.turn(facing(90), 1, true)
+  assert.equal(moved(), first)
+  dial.turn(facing(135), 1, true)
+  assert.equal(moved(), first - 90)
+  dial.turn(facing(135), 0, true)
+  assert.equal(moved(), -270)
+  assert.ok(!classes.has('uncertain'))
 })

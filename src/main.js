@@ -3906,7 +3906,7 @@ function navigate(groundStep, preview) {
       if (turningDay || friends.waiting || s.mode !== 'walk' || !bag.installChip()) return false
       showCompass()
       syncNotebook()
-      needle.turn(s.yaw)
+      needle.turn(s.yaw, s.disoriented, reduced)
       ambience.forage('clunk', s)
       friends.moved(true)
       dirty = true
@@ -4797,7 +4797,7 @@ async function start() {
   // Anything that is pressed wakes whoever is falling asleep.
   window.addEventListener('keydown', e => !e.repeat && lids.wake(), true)
   window.addEventListener('pointerdown', () => lids.wake(), true)
-  const ringEars = () => aid?.applyEffect('ringingEars')
+  const ringEars = close => aid?.blast(close)
   quarry = quarryEvents({
     ringEars,
     state: s,
@@ -4873,6 +4873,8 @@ async function start() {
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point),
     sound: handSound, send: shot => friends.throwBur(shot), stick: (slot, bur, seed) => friends.stickBur(slot, bur, seed),
     leave: thing => friends.toss({ ...thing, legs: null }), tasted,
+    onSnag: () => aid?.applyEffect('entangled'),
+    onFreed: () => aid?.clearEffect('entangled'),
     drawn: groundSeen })
   // These features start before Together connects. Read the current group
   // on each use, including after a visitor becomes the host.
@@ -4960,6 +4962,8 @@ async function start() {
     },
     clean(what) {
       bag.note('clean', what)
+      if (what === 'shower' && aid?.clearEffect('contaminated'))
+        tell(tr('Пыль смыта. Максимум здоровья восстановлен.', 'Dust rinsed away. Maximum health restored.'))
       if (what === 'flush') tip('hands', [Hand, Droplets], tr('А руки помыть?', 'Now wash your hands'))
     } })
   heavy = heavyPlay({ s, player, reduced, friends: company, guest,
@@ -5021,7 +5025,8 @@ async function start() {
     done: () => bag.unlock('snowman') })
   snow.men = snowmen
   s.pack = bag.pack
-  strands = onFoot() ? strandPlay({ s, player, learned: id => bag.learn(id), eye: () => walkEye() + s.jump, friends: () => friends, sound: ambience.forage, reduced }) : null
+  strands = onFoot() ? strandPlay({ s, player, learned: id => bag.learn(id),
+    folded: () => aid?.applyEffect('disoriented'), eye: () => walkEye() + s.jump, friends: () => friends, sound: ambience.forage, reduced }) : null
   grandma = onFoot() ? grandmaPlay({ s, bag, aid, nyusha: () => world.cats.nyusha, eye: walkEye, sound: ambience.forage, friends: company,
     speak: ambience.speak,
     guest, slot: mySlot, reduced, ...homeMessages('grandma'),
@@ -5543,7 +5548,7 @@ async function start() {
         const target = finder.current()
         showFinder(s, target, Number.isFinite(target?.y) && (target.kind === 'beacon' || bag.craftGrade('finder') === 2) ?
           s.seat?.y ?? s.climb?.y ?? (altitude + (s.snowLift || 0)) : undefined)
-        if (s.mode === 'walk' && (!story() || s.neural)) needle.turn(s.yaw)
+        if (s.mode === 'walk' && (!story() || s.neural)) needle.turn(s.yaw, s.disoriented, reduced)
         else $('#north svg').style.transform = 'rotate(' + (s.mode === 'map' ? 0 : s.yaw) + 'rad)'
       }
       picture.drawn(s, views.overWalk)

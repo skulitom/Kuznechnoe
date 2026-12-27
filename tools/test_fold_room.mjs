@@ -191,7 +191,8 @@ test('the control is visible to the action ray from a standing walker on either 
     const { s, p, feet } = visit(x + .5 * side, z - 1)
     s.strandWire = s.strandLatch = true
     const eye = () => feet() + 1.77
-    const play = strandPlay({ s, player: p, eye, friends: () => ({ others: [], moved() {} }), sound() {}, reduced: true })
+    let folds = 0
+    const play = strandPlay({ s, player: p, eye, friends: () => ({ others: [], moved() {} }), sound() {}, reduced: true, folded: () => folds++ })
     play.step(.05)
     const dx = s.x - foldButton.x, dz = s.z - foldButton.z
     s.yaw = Math.atan2(dx, dz)
@@ -199,8 +200,14 @@ test('the control is visible to the action ray from a standing walker on either 
     assert.equal(play.target()?.act, 'fold')
     assert.ok(play.fire())
     assert.ok(s.foldOn)
+    assert.equal(folds, 1)
     assert.ok(play.fire())
     assert.ok(!s.foldOn)
+    assert.equal(folds, 1)
+    // Joining a friend in an already active room leaves our bearings intact.
+    s.foldOn = true
+    play.step(.05)
+    assert.equal(folds, 1)
   }
 })
 

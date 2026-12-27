@@ -75,8 +75,10 @@ export function foragePosition(plant) {
 // `more` finds what lies about in the forest near a place, and `basket` puts
 // a mushroom or a part in with the food if there is room. What is `behind` a trunk is out of reach.
 export function foragePlay({ s, player, rooms, plants, fits = () => true, more = () => [], basket = () => false, behind = () => false, clothes = [], friends = () => [], touch = () => {}, drawn,
-  sound = () => {}, send = () => {}, stick = () => {}, leave, blow = () => {}, onStuck = () => {}, onCaught = () => {}, tasted = () => {}, random = Math.random }) {
-  const picked = new Map(), loose = [], brushed = new Set()
+  sound = () => {}, send = () => {}, stick = () => {}, leave, blow = () => {}, onStuck = () => {}, onCaught = () => {},
+  onSnag = () => {}, onFreed = () => {}, tasted = () => {}, random = Math.random }) {
+  const picked = new Map(), loose = [], brushed = new Map()
+  let lastX = s.x, lastZ = s.z
   let time = 0, revision = 0, near = [], from = { x: Infinity, z: 0 }, season = s.season, stuck = 0, eaten = 0
   s.worn ??= []
   for (const id of findIds) s[id] ??= 0
@@ -305,19 +307,36 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
     s.burDry = s.worn.at(-1).dry
     s.burs = min(handful.burs, s.burs + count)
     s.worn = []
+    if (story() && s.entangled) onFreed()
     sound('rip', s)
     return count
   }
   // Wading through the stalks leaves a bur or two on your trousers.
   function brush() {
+    const stride = hypot(s.x - lastX, s.z - lastZ)
+    lastX = s.x
+    lastZ = s.z
     if (s.mode !== 'walk' || s.seat || s.jump || s.onShoulders || player.climbing) return
+    if (story() && (s.swimming || s.ride || player.onRoof)) return
     for (const p of around()) {
       if (p.kind !== 'burdock') continue
       const d = hypot(p.x - s.x, p.z - s.z)
       if (d > 1.3) brushed.delete(p)
-      if (d > .5 * p.size || brushed.has(p) || !left(p)) continue
-      brushed.add(p)
-      if (s.worn.length >= maxWorn || random() > .6) continue
+      if (d > .5 * p.size) continue
+      const edge = brushed.get(p)
+      if (edge === 'snagged' || !left(p)) continue
+      // A glancing brush may miss. Crossing the middle catches reliably,
+      // without taking a second bur or snaring someone arriving by map.
+      if (story() && stride > 0 && stride <= 2 && d <= .3 * p.size) {
+        brushed.set(p, 'snagged')
+        if (!s.entangled && (edge !== 'caught' || s.worn.length)) onSnag()
+        if (edge === 'caught' || s.worn.length >= maxWorn) continue
+      } else {
+        if (edge) continue
+        brushed.set(p, 'missed')
+        if (s.worn.length >= maxWorn || random() > .6) continue
+        brushed.set(p, 'caught')
+      }
       const crop = left(p), bit = crop & -crop
       picked.set(p, { mask: taken(p) | bit, time })
       revision++
@@ -375,6 +394,8 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
         picked.delete(p)
         revision++
       }
+    // A reload can restore the tangle without restoring loose burs.
+    if (s.swimming && s.mode === 'walk' && story() && s.entangled) onFreed()
     if (s.worn.length) {
       const kept = s.swimming ? [] : s.worn.filter(b => time - b.time < wornLife)
       if (kept.length !== s.worn.length) {

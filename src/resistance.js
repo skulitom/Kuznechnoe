@@ -60,6 +60,7 @@ export function resistance(s, hat = s.hat) {
   } else if (exposure === 'heat' && !s.swimming) {
     minimum = s.timeOfDay === 'daytime' && s.weather === 'clear' ? 3 : 2
   }
+  if (minimum && s.feverish > 0) minimum++
   const affected = exposure === 'cold' ? cold < minimum : exposure === 'heat' && heat < minimum
   return { cold, heat, exposure, affected, minimum }
 }

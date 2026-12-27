@@ -61,7 +61,7 @@ export function returnStops(bag) {
 export function returnObstacle(s, player, health, carrying, ticket = false) {
   if (s.splintered) return tr('Вы раздвоились. Присядьте на скамейку или подождите.',
     'Splintered. Sit on a bench or wait before travelling again.')
-  if (health !== 100 || s.hurtRest || s.arms < 1 || s.limp > 0 || s.smart > 0)
+  if (health !== (s.maxHealth ?? 100) || s.hurtRest || s.arms < 1 || s.limp > 0 || s.smart > 0)
     return ticket === 'freight' ? tr('Тара хрупкая. Сначала поправься.', 'Fragile cargo. Recover before boarding.')
       : ticket ? tr('Бак принимает только целых свидетелей. Сначала поправься.',
       'The bin only accepts witnesses in one piece. Recover first.') : tr('Карта перевозит только целых пассажиров. Сначала отдохните и поправьтесь.', 'The map requires intact passengers. Rest and recover first.')

@@ -179,7 +179,7 @@ export function crackerPlay({ s, player, bag, rooms, sound = () => {}, send = ()
     if (s.mode !== 'walk') return
     const far = hypot(x - s.x, up, z - s.z)
     const power = kind === 'owls' ? 1 - far / 13 : .3 * (1 - far / 2.6)
-    if (ringEars && power > 0 && !p.wet && room(s.x, feet + eyeHeight(s), s.z)?.name === b.room) ringEars()
+    if (ringEars && power > 0 && !p.wet && room(s.x, feet + eyeHeight(s), s.z)?.name === b.room) ringEars(kind === 'owls' && far < 5)
     if (power > 0 && power >= (jolt ? jolt.power * (1 - (time - jolt.time) / .42) : 0)) jolt = { time, power }
   }
 

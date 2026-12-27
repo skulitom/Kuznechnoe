@@ -23,8 +23,8 @@ test('the walk muffles briefly after a blast and still follows a dive and return
 test('a shared firecracker counts once at detonation even without sound or camera shake', () => {
   const s = { mode: 'walk', x: 0, z: 0, bob: 0, jump: 0, season: 1 }
   const player = { surface: () => 7, waterAt: () => null, snowBlocked: () => false }
-  let rings = 0
-  const game = crackerPlay({ s, player, reduced: true, ringEars: () => rings++ })
+  const blasts = []
+  const game = crackerPlay({ s, player, reduced: true, ringEars: close => blasts.push(close) })
   const shot = { x: 1, y: 7.04, z: 0, vx: 0, vy: 0, vz: 0, kind: 0, left: .1, seed: 1, at: 0 }
   const bang = changes => {
     game.receive({ ...shot, ...changes })
@@ -32,19 +32,21 @@ test('a shared firecracker counts once at detonation even without sound or camer
     game.step(.2)
   }
   bang({})
-  assert.equal(rings, 1)
+  assert.deepEqual(blasts, [false])
   bang({ x: 6 })
   bang({ y: 14 })
-  assert.equal(rings, 1)
+  assert.deepEqual(blasts, [false])
   bang({ x: 6, kind: 1 })
-  assert.equal(rings, 2)
+  assert.deepEqual(blasts, [false, false])
+  bang({ kind: 1 })
+  assert.deepEqual(blasts, [false, false, true])
   player.room = x => x > .5 ? { name: 'shop', floor: 7, ceiling: 10 } : undefined
   bang({})
   player.room = () => undefined
   player.waterAt = () => ({ level: 7.1, depth: 2 })
   bang({})
   assert.ok(game.blasts.at(-1).wet)
-  assert.equal(rings, 2)
+  assert.deepEqual(blasts, [false, false, true])
 })
 
 test('rockets affect hearing only near a burst, including a shell that bursts on receipt', t => {
@@ -67,17 +69,18 @@ test('rockets affect hearing only near a burst, including a shell that bursts on
 
 test('a quarry shot reaches the walker once on the air wave, accounting for shelter and distance', () => {
   const state = { mode: 'walk', x: 555, z: -1745 }
-  let rings = 0
-  const pit = quarryEvents({ state, buildings: [], inside: () => state.inside, feel() {}, hear() {}, send() {}, ringEars: () => rings++ })
+  const blasts = []
+  const pit = quarryEvents({ state, buildings: [], inside: () => state.inside, feel() {}, hear() {}, send() {}, ringEars: close => blasts.push(close) })
   for (const [distance, sheltered, expected] of [[0, false, 1], [250, false, 1], [350, false, 0], [150, true, 0]]) {
-    const before = rings
+    const before = blasts.length
     state.x = 555 + distance
     assert.ok(pit.trigger(true))
     if (distance) pit.step(pit.event.ground)
-    assert.equal(rings, before)
+    assert.equal(blasts.length, before)
     state.inside = sheltered
     pit.step(1)
     pit.step(10)
-    assert.equal(rings - before, expected)
+    assert.equal(blasts.length - before, expected)
+    if (expected) assert.equal(blasts.at(-1), distance < 100)
   }
 })

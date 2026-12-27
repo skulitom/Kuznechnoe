@@ -231,6 +231,66 @@ test('stings and shocks weaken handholds and slow recovery only in the story', t
   assert.deepEqual(climb(sting), healthy)
 })
 
+test('only ground sprints count towards thirst, and a dazed walker can still steer and jump', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const { s, p, go } = visitor(8, {}, { walker: { rock: null } })
+  const run = { run: true }
+  go(1, 0, -1, run)
+  assert.equal(s.sprinting, false, 'pushing against a wall')
+  go(.5, 1, 0, run)
+  assert.equal(s.sprinting, true)
+  go(.5, 1, 0, { ...run, crouch: true })
+  assert.equal(s.sprinting, false)
+  go(.5, 1, 0, run)
+  assert.equal(s.sprinting, true)
+  go(.1, 0, 0, run)
+  assert.equal(s.sprinting, false)
+  s.dazed = 5
+  go(.5, 0, 1, run)
+  assert.equal(s.sprinting, false)
+  assert.ok(Math.abs(p.velocity().z - 3.8) < .01)
+  p.jump()
+  go(.2, 0, 1, run)
+  assert.ok(s.jump > 0)
+  s.dazed = 0
+  go(.1, 0, 1, run)
+  assert.equal(s.sprinting, false, 'in midair')
+  go(1, 0, 1, run)
+  assert.equal(s.sprinting, true)
+  play('explore')
+  const free = visitor(8, { dazed: 5 })
+  free.go(.5, 0, 1, run)
+  assert.ok(free.p.velocity().z > 7.9)
+})
+
+test('thirst slows arm recovery, fever increases effort, and dazed climbers take their time', t => {
+  t.after(() => play('explore'))
+  function climb(condition, run = false) {
+    const { s, p, go } = visitor(8, condition)
+    s.arms = .4
+    go(1, 0, 0)
+    const recovery = s.arms - .4
+    s.arms = 1
+    p.jump()
+    assert.ok(go(6, 0, -1, { until: () => s.climb && s.jump > 1.5 }))
+    const from = s.arms
+    go(.6, 0, -1, { run })
+    return { recovery, effort: from - s.arms, grip: s.climb.hold, height: s.jump }
+  }
+  play('tuesday')
+  const healthy = climb({}), thirsty = climb({ dehydrated: 45 })
+  assert.ok(Math.abs(thirsty.recovery - healthy.recovery * .5) < 1e-9)
+  assert.equal(thirsty.grip, healthy.grip)
+  assert.equal(climb({ shocked: 4, dehydrated: 45 }).recovery, thirsty.recovery)
+  assert.ok(healthy.effort > 0)
+  assert.ok(Math.abs(climb({ feverish: 30 }).effort - healthy.effort * 1.25) < 1e-9)
+  assert.deepEqual(climb({ dazed: 5 }, true), healthy)
+  assert.ok(climb({}, true).height > healthy.height)
+  play('explore')
+  assert.deepEqual(climb({ dehydrated: 45, feverish: 30, dazed: 5 }, true), climb({}, true))
+})
+
 test('own hands and boots are drawn on the holds and hidden everywhere else', () => {
   const scene = new T.Scene(), draw = climbView(scene), camera = new T.PerspectiveCamera(), group = scene.getObjectByName('climbing')
   const { s, p, go } = visitor(6)

@@ -67,6 +67,14 @@ test('the walk indicator handles temporary effects at full health and keeps the 
   assert.match(button.innerHTML, /--level:82%/)
   assert.doesNotMatch(button.innerHTML, /\+25/)
   assert.doesNotMatch(button.title, /Tank/)
+  Object.assign(h, { bleeding: false, health: 72, maxHealth: 90, effects: { contaminated: 56 } })
+  refresh()
+  assert.match(button['aria-label'], /Contaminated.*72\/90/)
+  assert.match(button.innerHTML, /--level:80%/)
+  h.maxHealth = 80
+  refresh()
+  assert.match(button['aria-label'], /72\/80/)
+  assert.match(button.innerHTML, /--level:90%/)
 })
 
 test('each new hazard has its own icon, localized hover advice and no visible caption', () => {
@@ -87,4 +95,50 @@ test('each new hazard has its own icon, localized hover advice and no visible ca
   for (const [i, help] of [/plantain/, /flashlight/, /bench/, /ushanka/, /campfire/].entries()) assert.match(rows[i][2], help)
   toggleLanguage()
   assert.deepEqual(view().map(([, label]) => label), ['Ожог крапивой · 38 с', 'Удар током · 7 с', 'Раздвоение · 28 с', 'Звон в ушах · 4 с', 'Промокли · 44 с'])
+})
+
+test('new ailments have distinct icons and translated hover advice, with a single warning for burs', () => {
+  const bag = pocket(() => {}, () => ({ getItem: () => null, setItem() {} }), null)
+  const s = { mode: 'walk', arms: 1, worn: [{}, {}] }
+  const effects = { dehydrated: 44, dazed: 5, entangled: 10, contaminated: 58, disoriented: 20, feverish: 26 }
+  const h = { health: 80, maxHealth: 80, dressings: 2, effects }
+  const icons = new Set()
+  const icon = (shape, size) => {
+    if (size === 23) icons.add(shape)
+    return '<svg/>'
+  }
+  const view = () => pocketMirror({ s, bag, aid: { status: () => h, capacity: 2 }, icon, slot: 0, used: 0 })
+  const rows = () => {
+    const strip = view().split('class="effectStrip">')[1].split('<span class="mirrorStats">')[0]
+    assert.equal(strip.replace(/<[^>]+>/g, '').trim(), '')
+    return Array.from(strip.matchAll(/role="img" aria-label="([^"]+)" aria-description="([^"]+)"/g))
+  }
+  const en = rows()
+  assert.equal(icons.size, 6)
+  assert.deepEqual(en.map(([, label]) => label), ['Dehydrated · 44s', 'Dazed · 5s', 'Entangled · 10s',
+    'Contaminated · 58s', 'Disoriented · 20s', 'Feverish · 26s'])
+  for (const [i, advice] of [/water/, /helmet/, /swim/, /shower/, /map/, /lingonberries/].entries())
+    assert.match(en[i][2], advice)
+  toggleLanguage()
+  const ru = rows()
+  assert.deepEqual(ru.map(([, label]) => label), ['Обезвоживание · 44 с', 'Ошеломление · 5 с', 'Запутались · 10 с',
+    'Загрязнение · 58 с', 'Потеря ориентации · 20 с', 'Лихорадка · 26 с'])
+  for (const [i, advice] of [/воды/, /Каска/, /искупайтесь/, /душ/, /картой/, /брусника/].entries())
+    assert.match(ru[i][2], advice)
+  delete effects.entangled
+  assert.match(view(), /Репьи на одежде × 2/)
+})
+
+test('health uses the current maximum while arm strength and temporary HP stay independent', () => {
+  const bag = pocket(() => {}, () => ({ getItem: () => null, setItem() {} }), null)
+  const s = { mode: 'walk', arms: .42 }
+  const h = { health: 80, maxHealth: 80, dressings: 2, effects: { contaminated: 40, tank: 28 }, bonusHealth: 15 }
+  const view = () => pocketMirror({ s, bag, aid: { status: () => h, capacity: 2 }, icon: () => '', slot: 0, used: 0 })
+  const html = view()
+  assert.match(html, /80 \/ 80 \+15/)
+  assert.match(html, /<progress max="80" value="80" aria-label="Health"/)
+  assert.match(html, /<progress max="100" value="42" aria-label="Arm strength"/)
+  assert.doesNotMatch(html, /A snack or a cup of tea/)
+  h.health = 72
+  assert.match(view(), /A snack or a cup of tea/)
 })
