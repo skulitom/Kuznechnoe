@@ -3950,12 +3950,14 @@ function navigate(groundStep) {
       if (!e.ctrlKey) inspector.key(e, k)
       return
     }
-    // Q is the phone. I goes straight to the inventory on it.
-    if ((k === 'q' || k === 'i') && !e.ctrlKey && (!modal.open || phone.isOpen()) && e.target.tagName !== 'INPUT') {
+    // Plain Tab opens the bag on a walk. In dialogs and menus it moves focus.
+    const bagTab = k === 'tab' && s.mode === 'walk' && !modal.open && !menuOpen() && !e.shiftKey && !e.defaultPrevented
+    if ((k === 'q' || k === 'i' || bagTab) && !e.ctrlKey && (!modal.open || phone.isOpen()) &&
+        !e.target.isContentEditable && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
       e.preventDefault()
       if (!e.repeat) {
         if (phone.isOpen() && (k === 'q' || phone.page === 'inventory')) modal.close()
-        else phone.open(k === 'i' ? 'inventory' : 'home')
+        else phone.open(k === 'q' ? 'home' : 'inventory')
       }
       return
     }
