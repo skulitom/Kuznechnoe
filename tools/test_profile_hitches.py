@@ -118,6 +118,45 @@ class TestHitches(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'closed door'):
             profile.validate('market', data)
 
+    def test_station_requires_both_walks_and_all_three_completed_switches(self):
+        start = dict(walk(profile.starts['station']), elevation=11.55, weather='clear')
+        turn = dict(start, x=797.392, z=1094.862)
+        storm = dict(start, weather='thunderstorm')
+        rows = {
+            'outbound': dict(sample(turn), start=start),
+            'return': dict(sample(start), start=turn),
+            'storm': dict(sample(storm), start=start, submitMs=53, redrawMs=108),
+            'clear': dict(sample(start), start=storm, submitMs=28, redrawMs=40),
+            'storm-repeat': dict(sample(storm), start=start, submitMs=29, redrawMs=77),
+        }
+        data = {'start': start, 'results': rows}
+        profile.validate('station', data)
+        for name, changes in [
+                ('outbound', dict(end=start)), ('return', dict(end=turn)),
+                ('return', dict(start=dict(turn, elevation=10.64))),
+                ('storm', dict(end=start)), ('clear', dict(start=start)),
+                ('storm-repeat', dict(end=dict(storm, x=start['x'] + .5))),
+                ('storm', dict(gaps=[16] * 11)), ('clear', dict(submitMs=52)),
+                ('storm-repeat', dict(redrawMs=1000)), ('clear', dict(redrawMs=float('nan')))]:
+            with patch.dict(rows[name], changes), self.assertRaises(ValueError):
+                profile.validate('station', data)
+        rows.pop('storm-repeat')
+        with self.assertRaisesRegex(ValueError, 'Incomplete station'):
+            profile.validate('station', data)
+
+    def test_weather_redraw_can_fail_even_with_steady_frame_intervals(self):
+        def report(delay):
+            metrics = dict(profile.metrics([16] * 90), redrawMs=delay)
+            return {'schema': 1, 'samples': {'desktop/station/storm': {
+                'settings': {}, 'median': metrics, 'runs': [{'metrics': metrics}]}}}
+
+        candidate = report(1000)
+        self.assertEqual(profile.gap_failures(candidate, 1000), [
+            {'sample': 'desktop/station/storm', 'run': 1, 'redrawMs': 1000}])
+        checks = profile.compare(candidate, report(100), None, 20)
+        self.assertTrue(checks['desktop/station/storm/redrawMs']['regression'])
+        self.assertFalse(checks['desktop/station/storm/max']['regression'])
+
     def test_storefront_requires_both_round_trips_along_the_closed_shop(self):
         start = dict(walk(profile.starts['storefront']), shop={'inside': False, 'door': 0})
         turn = dict(start, x=1334.14, z=10.005)

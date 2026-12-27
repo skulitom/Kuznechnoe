@@ -15,11 +15,11 @@ For a focused local check, run `python tools/profile_hitches.py http://127.0.0.1
 
 To catch any pause of a second or longer on the flat route, run
 `python tools/profile_hitches.py dist --case flat --device desktop --runs 3 --gap-limit-ms 1000`.
-This optional limit checks every run, including outliers that disappear from the median. You can combine it with a baseline or use it alone. The report lists each failing sample, run number and maximum interval under `gapLimit.failures`.
+This optional limit checks every run, including outliers that disappear from the median. You can combine it with a baseline or use it alone. The report lists each failing sample, run number and measured interval or station redraw time under `gapLimit.failures`.
 
 ## What runs
 
-Each case starts in a fresh browser context on a clear summer day. Desktop uses 1280 × 720. Mobile uses a 390 × 844 touch viewport and a fourfold CPU slowdown. Set `--mobile-cpu 1` for normal speed. By default both devices run the original four cases once. For sustained reversals, moving turns, the supermarket frontage and busy interiors, add `--case spins --case weave --case storefront --case market --case flat` on both builds. These cases are opt-in so existing baseline files still work.
+Each case starts in a fresh browser context on a clear summer day. Desktop uses 1280 × 720. Mobile uses a 390 × 844 touch viewport and a fourfold CPU slowdown. Set `--mobile-cpu 1` for normal speed. By default both devices run the original four cases once. For sustained reversals, moving turns, the supermarket frontage, station weather changes and busy interiors, add `--case spins --case weave --case storefront --case station --case market --case flat` on both builds. These cases are opt-in so existing baseline files still work.
 
 | Case | Input and validation |
 | --- | --- |
@@ -27,6 +27,7 @@ Each case starts in a fresh browser context on a clear summer day. Desktop uses 
 | `spins` | Warm up with a complete turn. Measure four consecutive 360° turns, reversing direction at each lap, followed by 24 settling frames. Check the compass strip at every quarter turn, including warm-up, and confirm the final heading from game state. All 120 measured intervals count toward the reported percentiles. |
 | `weave` | Sprint along the pine route for 4.5 seconds of movement. Swing 30° right, back, 30° left and back four times. Require over 18 metres of displacement. |
 | `storefront` | Start 8.6 metres in front of Pyaterochka, facing the closed entrance. Hold D for four seconds along the clear lane past the parked cars, then A for four seconds back. Allow 400 ms to stop and repeat. Report `first` and `repeat` separately. Check each turnaround is 14–16 metres to the right and each return is within a metre of the start. At all checkpoints the walker must face the shop and stay outside with the door closed. |
+| `station` | Walk about 15 metres along the upper platform with W and back with S. Check position, heading and deck height after each leg. Open the weather menu and choose Storm, Clear and Storm again, checking the weather changed in place. Report `outbound`, `return`, `storm`, `clear` and `storm-repeat` separately. |
 | `market` | Start at the closed supermarket door, open it and walk in. Immediately look 90° right, back, 90° left and back. Require over five metres of movement and a finish inside. |
 | `sprint` | Hold Shift and W for 4.5 seconds of movement along the pine route. Require over 25 metres of displacement. |
 | `shop` | Jump from town to Pyaterochka via a walk link. Check the door is closed and offers Open. Press E, wait for the sliding doors and hold W to enter. Verify the doors opened, the walker moved over five metres and the shop reports the walker inside. Compare `arrival` and `entry` separately. |
@@ -36,6 +37,10 @@ Each case starts in a fresh browser context on a clear summer day. Desktop uses 
 To check for pauses while walking past the shop, run
 `python tools/profile_hitches.py dist --case storefront --device desktop --diagnostics --gap-limit-ms 1000`.
 Each pass records the turnaround position in addition to the start and finish. Allow a longer `--timeout` on a software renderer.
+
+To check station movement and the first and repeat Storm redraws in one visit, run
+`python tools/profile_hitches.py dist --case station --device desktop --diagnostics --gap-limit-ms 1000 --timeout 600`.
+Each weather sample starts at the menu click and covers at least 12 animation frames. A game update can skip rendering while an earlier draw is pending. The probe uses the renderer hook to time the first actual scene submission after the click (`submitMs`). It inserts a WebGL fence there and checks it without blocking every four milliseconds until the GPU has finished (`redrawMs`). This gives an upper bound that includes queued work and browser scheduling. It cannot confirm physical display time. The station case needs the renderer hook even without `--diagnostics`. The gap limit checks both individual frame gaps and each click-to-redraw interval.
 
 Both `weave` and `market` check each change in heading, include 12 frames after movement stops and verify the final heading.
 
@@ -47,12 +52,12 @@ Each sample records the WebGL renderer when exposed by the browser. The runner r
 
 Each entry in `samples` contains all runs, including individual frame gaps in milliseconds and the checked game states. Each run stores `inputAfterReadyMs`, the actual delay from walk readiness to the first measured input. Check this value for `night` when a busy frame delays the switch beyond 3000 ms. Its `median` object summarizes each metric across runs. `p95` and `p99` use nearest ranks. For samples shorter than 100 frames, p99 equals the longest interval. `over33` and `over50` count intervals strictly above 33.34 ms and 50 ms respectively.
 
-With `--baseline`, the `comparison` entries give the previous value, measured value, allowed limit and regression flag. The default compares p95, p99 and max with a 20% tolerance. A single large stall in a long run can raise the maximum while leaving p99 unchanged. To change the metrics, repeat `--metric` for each of `median`, `p95`, `p99`, `max`, `over33` and `over50` of interest. A baseline count of zero allows no increases when comparing that count.
+With `--baseline`, the `comparison` entries give the previous value, measured value, allowed limit and regression flag. The default compares p95, p99, max and, for station weather changes, `redrawMs` with a 20% tolerance. A single large stall in a long run can raise the maximum while leaving p99 unchanged. To compare only selected frame gap metrics, repeat `--metric` for each of `median`, `p95`, `p99`, `max`, `over33` and `over50` of interest. A baseline count of zero allows no increases when comparing that count.
 
 | Exit | Meaning |
 | --- | --- |
 | 0 | Valid run within tolerance, or a new reference run |
-| 1 | A comparison failed or an interval reached the specified gap limit. The report includes the failures. |
+| 1 | A comparison failed or a frame interval or station weather redraw reached the specified gap limit. The report includes the failures. |
 | 2 | Invalid scenario, browser failure, incompatible baseline or input error. No new timing report is produced. |
 
 The probe measures elapsed time between successive `requestAnimationFrame` callbacks, starting immediately before input. The game clock, loading queues and WebGL draws run normally. The intervals include main-thread work and browser scheduling. They cannot isolate GPU time, prove presentation on a physical display or predict a particular phone's performance. Use hardware acceleration for useful comparisons. A diagnostic run with WebGL draws disabled can verify the route and input checks, but its timings cannot serve as a baseline. This runner always leaves rendering enabled. Software WebGL can be very slow, and `--timeout` controls the waiting limit in seconds. For page loading and network measurements use [profile_walk.py](../tools/profile_walk.py).

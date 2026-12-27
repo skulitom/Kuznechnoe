@@ -67,3 +67,61 @@ test('GPU probes read only available times after sampling and release pending or
     assert.deepEqual(gl.calls.at(-1), ['drop', gl.calls[0][1]])
   }
 })
+
+test('station weather timings follow the first submitted draw through skipped frames and a pending fence', async () => {
+  const run = Function('window', 'document', 'performance', 'requestAnimationFrame', 'setTimeout', 'KeyboardEvent',
+    'render_game_to_text', 'return (' + readFileSync(new URL('hitchProbe.js', import.meta.url), 'utf8') + ')')
+  for (const diagnostics of [false, true]) {
+    let clock = 0, weather = 'clear', menu = false, pending, sinceClick = 0, fences = 0, released = 0
+    const gl = {
+      TIMEOUT_EXPIRED: 1, CONDITION_SATISFIED: 2, WAIT_FAILED: 3,
+      getExtension: () => null, isContextLost: () => false, flush() {},
+      fenceSync() { fences++; return {polls: 0} },
+      clientWaitSync(mark, flags, timeout) {
+        assert.equal(timeout, 0)
+        return ++mark.polls === 1 ? this.TIMEOUT_EXPIRED : this.CONDITION_SATISFIED
+      },
+      deleteSync() { released++ },
+    }
+    const now = () => clock
+    const browser = {dispatchEvent() {}, walkReady: 0}
+    if (diagnostics) browser.walkProfiler = probe(gl, now)
+    const document = { querySelector(selector) {
+      if (selector === '#world') return { getContext: () => gl }
+      if (selector === '#season') return { click() { menu = true } }
+      return { closest: () => !menu, click() {
+        weather = selector.match(/data-weather="(\w+)"/)[1]
+        sinceClick = 0
+      } }
+    } }
+    function frame(done) {
+      clock += 100
+      const poll = pending
+      pending = null
+      poll?.()
+      const profile = browser.walkProfiler
+      profile?.begin(clock)
+      profile?.updated()
+      if (++sinceClick >= 3) {
+        profile?.submit()
+        profile?.submitted({calls: 1, triangles: 4}, {width: 100, height: 100})
+      }
+      profile?.end()
+      done(clock)
+    }
+    const play = run(browser, document, {now}, frame, callback => { pending = callback }, class {}, () => JSON.stringify({weather}))
+    const { results } = await play({ scenario: 'station' })
+    assert.deepEqual(Object.keys(results), ['outbound', 'return', 'storm', 'clear', 'storm-repeat'])
+    for (const name of ['storm', 'clear', 'storm-repeat']) {
+      const row = results[name]
+      assert.equal(row.submitMs, 300)
+      assert.equal(row.redrawMs, 500)
+      assert.equal(row.end.weather, name === 'clear' ? 'clear' : 'thunderstorm')
+      assert.equal(row.gaps.length, 12)
+      if (diagnostics) assert.deepEqual(row.frames.slice(0, 3).map(f => f.calls), [0, 0, 1])
+    }
+    assert.equal(fences, 3)
+    assert.equal(released, 3)
+    assert.equal(browser.walkProfiler, undefined)
+  }
+})
