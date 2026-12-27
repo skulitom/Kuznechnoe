@@ -414,6 +414,34 @@ test('a surface drawn for the first time during a change to night still has a re
   assert.equal(materials.mistPrograms(), undefined)
 })
 
+test('night programs wait for queued draws and leave concurrent room programs alone', async t => {
+  // Only the fake driver advances the fence, even on a busy test runner.
+  t.mock.method(performance, 'now', () => 0)
+  const card = pretendCard(), street = new T.Scene(), camera = new T.PerspectiveCamera()
+  street.add(thing('brick'), thing('glass'), thing('sign'))
+  const night = [], gl = card.getContext(), { fenceSync } = gl
+  card.properties = new WeakMap()
+  let room, fences = 0
+  card.getContext = () => gl
+  gl.fenceSync = () => { fences++; return fenceSync() }
+  card.compile = root => root.traverse(({ material }) => {
+    // Force a frame between batches, as the first one is still linking.
+    const program = card.make(material.name, night.length ? 0 : 1)
+    card.properties.set(material, { programs: new Map([[material.name, program]]) })
+    night.push(program)
+  })
+  card.behind = 3
+  await changePrograms(card, street, camera, () => true, async () => {
+    assert.ok(!room, 'only the first program needs another frame')
+    night[0].work = 0
+    room = card.make('door', 0)
+    card.behind = 2
+  }, () => 0, 2)
+  assert.equal(fences, 3, 'one fence for both ready results, another after a frame or more submissions')
+  assert.equal(room.looked, 0)
+  assert.deepEqual(night.map(program => program.looked), [1, 1, 1])
+})
+
 test('a material arriving while the new programs are in flight keeps its first key', () => {
   const street = new T.Scene(), materials = outdoorMaterials(atmosphere(), false)
   sceneOutput({}, materials.prepare, materials.variant).attach(street)

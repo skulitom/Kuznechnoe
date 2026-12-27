@@ -385,30 +385,46 @@ export async function changePrograms(renderer, scene, camera, change, frame = ()
       models.push(Object.create(object, { material: { value: Object.create(material) } }))
     }
   })
-  const asked = []
+  const asked = [], gl = renderer.getContext?.()
   let began = now()
   async function rest() {
     if (now() - began < 2) return
     await frame()
     began = now()
   }
+  // A frame can leave the whole street ahead of the question about a
+  // program. Wait for its fence as in programQueue, then check all
+  // available answers in one slice before submitting another batch.
   async function finish(count) {
     while (asked.length > count) {
-      if (!asked[0].isReady()) {
+      if (gl) {
+        await calm(gl, pause, now, 100)
+        began = now()
+      }
+      do {
+        const program = asked[0]
+        if (program.usedTimes !== 0) {
+          if (!program.isReady()) break
+          look(program)
+        }
+        asked.shift()
+      } while (asked.length && now() - began < 2)
+      if (asked.length > count || now() - began >= 2) {
         await frame()
         began = now()
-        continue
       }
-      look(asked.shift())
-      await rest()
     }
   }
   for (const model of models) {
     await finish(most - 1)
+    const start = programs.length
     const compile = () => renderer.compile(alone(model), camera, lit)
     if (submit) submit(compile)
     else compile()
-    for (const program of programs) if (!known.has(program)) {
+    // Rooms may also have submitted programs during a pause. Include
+    // both sides of the stand-in, without polling unrelated programs.
+    const linked = renderer.properties?.get(model.material)?.programs
+    for (const program of linked?.values() ?? programs.slice(start)) if (!known.has(program)) {
       known.add(program)
       asked.push(program)
     }
