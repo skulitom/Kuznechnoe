@@ -297,6 +297,35 @@ invoice somebody for it. Keep the ledger precise enough to support both readings
 [Inspection marks](../src/imprintPlan.js) · [Cage](../src/shiftCarbon.js) ·
 [Carbon stop](../src/carbonStop.js) · [Playtest](../tools/test_quarry_shift.py)
 
+### The sugar lift
+
+**Playable, optional.** Left of the green work-order box stands a blue and white teacup.
+Next to the cup is a model pit cage with one passenger, a lump of sugar. The same pair
+waits below, beside the scales. Follow the yellow posts down as usual.
+
+1. Tap the spoon at either end. A friend beside the other cup hears two clinks and sees
+   their spoon answer. The cold enamel plate reads **05:59**.
+2. Try the flashlight trick from the [station](#tea-on-schedule). The cage climbs halfway
+   and sticks at **06:00**. A steaming cup shows through the enamel. A friend's beam works too.
+3. Stand by either cup with a hot drink in hand, or still warm from a sip. The clock changes
+   to **06:01**, the tea steams and the sugar rises clear of the cage floor. Anyone down below
+   can see this happen. Even a helper without an insert can call the lift from the rim.
+4. With the insert worn, choose the upward ride at the scales. The sugar gets there first.
+   Another rider can follow while the cup stays warm. Without the insert, tap the spoon while
+   the sugar floats and look just behind it for the mine stamp.
+
+For the long walk, fill a flask at home or at the station. Take a sip at the scales.
+A thermos with tea left, a serving poured by a friend, Grandma's tea and even hot soup
+also work. The glasses stay warm for six seconds after the last source of heat goes away.
+Shining a light is optional. Each passenger chooses to travel and keeps their injuries,
+supplies and work order. The lift has no down button.
+
+The first ride adds a personal observation to the token. Dawn keeps that note and leaves
+both spoons quiet. No new objective, date evidence, summit stamp or ticket.
+
+[Placement](../src/teaLiftPlan.js) · [Model](../src/teaLiftView.js) · [Ride](../src/teaLift.js) ·
+[Route and supplies](../tools/test_tea_lift.mjs) · [Two mornings](../tools/test_crew_tea_lift.py)
+
 ## Power
 
 **Playable. Which end of the line is supplying the other?** The substation can be reached alone

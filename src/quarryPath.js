@@ -1,4 +1,5 @@
 import { story } from './gameMode.js'
+import { teaLower, teaUpper } from './teaLiftPlan.js'
 
 // Panel centres, 1.2 m above the feet. Both cases face south.
 export const dispatchPoint = { x: 583, y: 46.06, z: -1326, yaw: 0 }
@@ -25,7 +26,13 @@ function atCase(x, z, point, halfWidth, depth) {
   return side < .38 && Math.hypot(Math.max(0, side), Math.max(0, along - .06, -along - depth)) < .38
 }
 
+function atPost(x, z, p) {
+  return Math.abs(z - p.z) < .52 &&
+    Math.hypot(Math.max(0, Math.abs(x - p.x) - .2), Math.max(0, Math.abs(z - p.z) - .14)) < .38
+}
+
 export function quarryBlocks(x, z) {
-  if (Math.abs(x - dispatchPoint.x) > 12 || !story()) return false
-  return atCase(x, z, dispatchPoint, .4, .24) || atCase(x, z, scalePoint, .54, .52)
+  if (Math.abs(x - dispatchPoint.x) > 13 || !story()) return false
+  return atCase(x, z, dispatchPoint, .4, .24) || atCase(x, z, scalePoint, .54, .52) ||
+    atPost(x, z, teaLower) || atPost(x, z, teaUpper)
 }

@@ -71,12 +71,15 @@ function breakfastMark(s) {
     return day * 4 + left
 }
 const radioMark = s => story() && s.pack && s.receiver ? s.neural ? 'linked' : 'day' : undefined
+// A hot drink protects against cold. Only the warmth travels, never the
+// drink, its remaining duration or the rest of the player's condition.
+const warmMark = s => story() && s.thermal?.drink === 'cold' && s.thermal.left > 0 ? 1 : undefined
 // Discrete changes can be sent before rendering, even during a run.
 // Continuous motion, fuse timers and spray distance keep to the usual pace of
 // the steps. Compare crouching at the same threshold a partner sees on receipt.
 export function poseActions() {
   let hand, stance, seat, using, pet, hurts, hat, helmet, packedHelmet, top, bottom, breakfast
-  let gear, pack, receiver, torch, portions
+  let gear, pack, receiver, torch, portions, warm
   return (s, player, item) => {
     const next = s.onShoulders ? 'shoulders' : s.swimming ? round(s.crouch) >= .55 ? 'dipped' : 'swimming' : player.climbing ? 'climbing' :
       s.jump > .03 ? 'jumping' : round(s.crouch) >= .55 ? 'crouched' : 'standing'
@@ -85,13 +88,14 @@ export function poseActions() {
       s.cast ? 'cast' : s.food === rodId ? s.line?.stage + s.line?.out : s.tapes ? 'tapes' : s.food ? s.roasting ? 'roasting' : s.mealAge < mealTime[food(s.food).way] :
       s.finds ? s.eating < eatTime || s.blowing < blowTime : false, sore = soreness(s)
     const visible = s.canvas ? 'coat' : s.top, mat = breakfastMark(s)
-    const worn = gearMark(s), radio = radioMark(s)
-    const changed = gear !== worn || pack !== s.pack || receiver !== radio || torch !== s.flashlight || portions !== s.foodLeft ||
+    const worn = gearMark(s), radio = radioMark(s), heat = warmMark(s)
+    const changed = gear !== worn || pack !== s.pack || receiver !== radio || torch !== s.flashlight || portions !== s.foodLeft || warm !== heat ||
       item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting || sore !== hurts ||
       hat !== s.hat || helmet !== s.helmet || packedHelmet !== s.packedHelmet || top !== visible || bottom !== s.bottom || mat !== breakfast
     gear = worn
     pack = s.pack
     receiver = radio
+    warm = heat
     torch = s.flashlight
     portions = s.foodLeft
     breakfast = mat
@@ -137,6 +141,7 @@ export function dressPosition(step, s) {
   set('g', gearMark(s) || undefined)
   set('watchTier', story() && (s.watchTier === 1 || s.watchTier === 2) ? s.watchTier : undefined)
   set('receiver', radioMark(s))
+  set('w', warmMark(s))
   set('mapper', s.mapper ? true : undefined)
   set('dial', validDial(s.dial) ? s.dial : undefined)
   set('torch', s.flashlight ? true : undefined)
@@ -319,6 +324,7 @@ export function readPosition(raw, short, relayed = false) {
   readGear(pose, p.g)
   if (story() && (p.watchTier === 1 || p.watchTier === 2)) pose.watchTier = p.watchTier
   if (story() && pose.pack && (p.receiver === 'day' || p.receiver === 'linked')) pose.receiver = p.receiver
+  if (story() && p.w === 1) pose.warm = true
   if (p.mapper === true) pose.mapper = true
   if (validDial(p.dial)) pose.dial = p.dial
   if (ups.includes(p.up)) pose.up = p.up
@@ -367,11 +373,12 @@ const overtaken = (t, order, last, now) => !!last && now - last.at < 20000 &&
 export function passOn(raw, pose = readPosition(raw)) {
   if (!pose) return
   const sent = JSON.parse(raw), { fish, bend, floatX, floatZ, sparkler, reaching, t, o, breakfast, breakfastDay,
-    tapes, gear, shoes, gloves, gaiters, padded, ...out } = pose
+    tapes, gear, shoes, gloves, gaiters, padded, warm, ...out } = pose
   const g = gearMark(pose)
   if (g) out.g = g
   if (tapes) out.eating = true
   if (breakfastDay) out.b = breakfastDay * 4 + breakfast
+  if (warm) out.w = 1
   for (const key of ['can', 'cracker', 'finds', 'food', 'line', 'use', 'cycle', 'top', 'bottom']) if (key in out) out[key] = sent[key]
   if (pose.pot) {
     out.pot = sent.pot
@@ -385,7 +392,7 @@ export function passOn(raw, pose = readPosition(raw)) {
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'woken', 'ride', 'heels', 'disc', 'lean',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'line', 'fish',
   'eating', 'left', 'tapes', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'receiver', 'watchTier', 'dial', 'up', 'hold', 'torch',
-  'canvas', 'top', 'bottom', 'hat', 'helmet', 'packedHelmet', 'pc', 'hid', 'sore', 'busy', 'breakfast', 'breakfastDay']
+  'canvas', 'top', 'bottom', 'hat', 'helmet', 'packedHelmet', 'pc', 'hid', 'sore', 'busy', 'breakfast', 'breakfastDay', 'warm']
 function changedAction(a, b) {
   if (gearMark(a) !== gearMark(b)) return true
   // A sled turns under whoever sits on it, so only sitting down and getting up count.

@@ -38,6 +38,9 @@ function observed(s, bag, keep) {
   note(knows('carry'), 'token', 'carry', ['Что вернулось', 'What came back'],
     ['Утром со мной вернулось надетое снаряжение. Поле заканчивается на подкладке карманов.',
       'I woke up wearing the gear I had on. The field stops at the pocket lining.'])
+  note(knows('tea-lift'), 'token', 'tea-lift', ['Сахарный подъёмник', 'The sugar lift'],
+    ['На весовой от тепла поднялась клеть с кусочком сахара. На краю карьера я опять увидел ту же клеть. Сахар приехал первым.',
+      'At the scales, a little heat sent a sugar cube up the shaft. I saw the same cage at the rim. The sugar got there first.'])
 
   const visits = bag.visits
   note(visits?.met, 'grandma', 'window', ['Дома', 'At home'],

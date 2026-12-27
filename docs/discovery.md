@@ -46,3 +46,14 @@ up? Do they recognise that the glass is for drinking here and the tap is for tak
 Try the same walk alone. The few seconds of residual heat should let someone aim at the
 glass without having to rush. The useful measure is whether they stop for tea of their own
 accord before setting out again.
+
+### What if the idea only works halfway?
+
+**Playable.** At [the sugar lift](story.md#the-sugar-lift), take a player who saw the sugar
+hover at the station and give them a familiar dial. A flashlight starts the cage. It stalls at
+six, with one new detail on the enamel. The trick still works even if they find this end first.
+
+On a first visit, watch where players look when the spoon answers. Can two people on opposite
+sides of the quarry tell they are touching the same thing? On a second visit, watch what they
+pack. Someone who remembers to bring tea down the yellow trail has learned something useful
+about how this town works. So has the friend who stays up top with the thermos.

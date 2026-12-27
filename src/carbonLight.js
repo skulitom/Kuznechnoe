@@ -62,9 +62,9 @@ export function carbonLabel({ act, what }) {
     : tr('Войти в прихожую', 'Step through to the hall')
 }
 
-export function carbonObstacle(s, player) {
+export function carbonObstacle(s, player, allowHeld = false) {
   if (s.splintered) return tr('Вы раздвоились. В проём проходит только один.', 'Splintered. Only one of you fits.')
-  if (s.tied || s.offer || s.fling < Infinity || heldItem(s))
+  if (s.tied || s.offer || s.fling < Infinity || heldItem(s) && !allowHeld)
     return tr('Сначала освободи руки.', 'Free your hands first.')
   if (s.stuck || s.struggle || s.wading || s.onIce || s.press || player.reeling || player.climbing ||
       player.sliding || player.velocity().up)

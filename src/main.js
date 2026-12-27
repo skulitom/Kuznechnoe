@@ -241,6 +241,7 @@ import { sketchMap } from './sketch.js'
 import { finderDial } from './fieldTools.js'
 import { useFlask } from './flask.js'
 import { samovarLabel, samovarPlay } from './samovar.js'
+import { teaLiftLabel, teaLiftPlay } from './teaLift.js'
 import { makeFinder } from './pocketFinder.js'
 import { biteDisplay } from './biteDisplay.js'
 import './bite.css'
@@ -1912,6 +1913,7 @@ function tapeFailed(at) {
 }
 const walkEye = () => player.surface(s.x, s.z) + eyeHeight(s)
 const samovar = samovarPlay({ s, bag, eye: walkEye, offBy, sound: (...args) => ambience.forage(...args) })
+const teaLift = teaLiftPlay({ s, bag, eye: walkEye, offBy, travel, sound: (...args) => ambience.forage(...args) })
 function trailTarget() {
   if (bag.tishkaTrail === wholeTrail || s.mode !== 'walk' || s.tear || s.wave || s.binoculars || s.swimming || player.climbing) return
   const mark = tishkaTarget(s, player.surface)
@@ -2384,6 +2386,7 @@ const providers = [
   () => tokenTarget(s, walkEye, offBy),
   () => printerTarget(s, walkEye, offBy),
   () => worksTarget(s, walkEye, offBy),
+  teaLift.target,
   samovar.target,
   () => railwayTarget(s, bag, walkEye, offBy),
   () => sketchTarget(s, walkEye, offBy),
@@ -3121,6 +3124,13 @@ function interact(expected) {
         syncNotebook()
       },
     })
+  } else if (kind === 'teaLift') {
+    if (turningDay || friends.waiting) return
+    const action = teaLift.use(prompt.shown, player, friends.others, friends.slot)
+    if (typeof action === 'string') return tell(action)
+    if (!action) return
+    prompt.clear()
+    friends.moved(true)
   } else if (kind === 'samovar') {
     if (turningDay || friends.waiting || !samovar.use(prompt.shown)) return
     reachOut()
@@ -3445,8 +3455,8 @@ function syncDoor() {
   } else if (is('anomaly')) {
     const name = traceLabel(here.what, s.loopMask)
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
-  } else if (is('samovar')) {
-    const name = samovarLabel(here.act)
+  } else if (is('samovar') || is('teaLift')) {
+    const name = is('teaLift') ? teaLiftLabel(here.act) : samovarLabel(here.act)
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Coffee, 17) + name
   } else if (is('carbonDoor')) {
     const name = carbonLabel(here)
@@ -5791,6 +5801,9 @@ async function start(resumeView) {
     const hot = s.samovarHot
     if (samovar.step(dt, friends.awake, reduced, turningDay)) dirty = true
     if (hot !== s.samovarHot) prompt.clear()
+    const warm = s.teaLiftWarm
+    if (teaLift.step(dt, friends.awake, turningDay, reduced)) dirty = true
+    if (warm !== s.teaLiftWarm) prompt.clear()
     const beam = !!s.watch && !turningDay && deskBeam(s, walkEye, friends.awake, reduced, syncTube)
     if (beam !== s.deskBeam) {
       s.deskBeam = beam
@@ -5965,6 +5978,8 @@ async function start(resumeView) {
         ...(s.viewerGrade && { viewerGrade: s.viewerGrade }),
         ...(bag.craftGrade('flask') && { flask: bag.flask }),
         ...(s.watch && { samovar: { hot: !!s.samovarHot, pouring: !!s.samovarPour, rattling: !!s.samovarRattle } }),
+        ...(s.watch && { teaLift: { site: s.teaLiftSite ?? null, warm: !!s.teaLiftWarm, lit: !!s.teaLiftLit,
+          knocking: !!s.teaLiftKnock, arrived: !!s.teaLiftArrival } }),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,
         ...((s.mode === 'walk' || s.mode === 'aerial') && { freight: world?.freight?.status() ?? null }),
         tv: world?.tv.on ? ['study', 'lounge'].filter(set => world.tv[set].on).join(' ') + ' on' : nearSet() ? 'nearby' : null,
