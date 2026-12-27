@@ -50,8 +50,9 @@ function draw(sides, kind = 'wall') {
     }
     if (kind === 'panels') panelBlocks(data, block.panels(data))
     else if (kind === 'brick') {
-      const window = block.brickWindows(data)
-      for (const opening of side.openings) window(...opening)
+      const { brickWindow, loggiaWindow } = block.brickWindows(data)
+      for (const opening of side.openings ?? []) brickWindow(...opening)
+      for (const glazing of side.loggias ?? []) loggiaWindow(...glazing)
     } else block[kind](data)
   }
   const [mosaic, brown, plinth, panes, marks] = batches
@@ -83,6 +84,23 @@ test('brick balcony glazing turns the narrow sash towards the door and lights ea
     for (let j = 0; j < 4; j++) {
       const v = 4 * i + j
       near(panes.mesh.roomAspect[v], w / (high - low))
+      near(room[3 * v + 2], room[12 * i + 2])
+    }
+  }
+})
+
+test('adjoining loggias use separate room lights with no silhouettes on the outer glass', () => {
+  const loggias = [12.315, 15.225].map((u, i) => [u, 0, 2.84, 1.699, 3.396, .305, i])
+  const { panes, room } = draw([{ x: 1020.4, z: -27.7, length: 33.36, loggias }], 'brick')
+  assert.equal(panes.faces.length, 2)
+  assert.notEqual(room[2], room[14])
+  for (const [i, { uv }] of panes.faces.entries()) {
+    const [x, y] = paneCells.loggia[i]
+    near(Math.min(uv[0], uv[2]) * paneSheet, x)
+    near((1 - uv[5]) * paneSheet, y)
+    for (let j = 0; j < 4; j++) {
+      const v = 4 * i + j
+      assert.equal(panes.mesh.roomAspect[v], 0)
       near(room[3 * v + 2], room[12 * i + 2])
     }
   }

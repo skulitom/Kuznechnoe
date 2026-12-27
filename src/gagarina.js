@@ -1,116 +1,34 @@
 import { brickBlocks, gagarinaEntries, streetBrick, plinth, timberBalcony } from './gagarinaOne.js'
-import { forkBalconies } from './gagarinaFork.js'
+import { series85, glazedBay } from './gagarinaSeries.js'
 
 // Gagarina. House numbers and staircase spacing follow the map. Visible
 // balcony finishes are taken from the July 2020 photographs. The reverse
 // elevation of each building is inferred where the photographer could not see it.
-export function gagarina(
-  {
-    id,
-    L,
-    angle,
-    doors,
-    local,
-    wall,
-    surface,
-    rect,
-    box,
-    tube,
-    tile,
-    entry,
-    pipe,
-    shadow,
-    forward,
-    eaves,
-    at,
-    image,
-    solid,
-    bricks,
-    numberTile,
-    brickWindow,
-  },
-) {
+export function gagarina(data) {
+  const {
+    id, L, angle, doors, local, wall, surface, rect, box, tube, entry, shadow,
+    forward, eaves, at, image, solid, numberTile, brickWindow,
+  } = data
   const number = brickBlocks.get(id)
   const one = number === 1, two = number === 2, three = number === 3, four = number === 4
-  const five = id === 77045657,
-    six = id === 40810480
   const end = L < 14
   const shopEnd = one && end && Math.sin(angle) < 0
-  const top = eaves - 0.119
   const coal = 0x473f39
   const paint = [0x4f483e, 0x72685c, 0x51756d, 0x8d7a59, 0xb6b5af, 0x566377]
-  if (L < 1.1) return
-  const shell = number && streetBrick({ local, solid, bricks, L, eaves })
-  if (shell) {
-    // No. 4 has short kitchen windows over the entrance bays.
-    if (!four) gagarinaEntries({ L, angle, doors, box, image, shadow, numberTile: one ? numberTile : null })
-    plinth({ L, doors, box, at })
-  }
-  const windows = [
-    [
-      319,
-      [
-        [344, 226],
-        [403, 211],
-        [403, 287],
-        [344, 304],
-      ],
-    ],
-    [
-      319,
-      [
-        [345, 374],
-        [404, 369],
-        [404, 444],
-        [345, 452],
-      ],
-    ],
-    [
-      318,
-      [
-        [936, 162],
-        [997, 172],
-        [997, 250],
-        [936, 241],
-      ],
-    ],
-    [
-      303,
-      [
-        [989, 311],
-        [1073, 295],
-        [1073, 367],
-        [989, 377],
-      ],
-    ],
-    [
-      303,
-      [
-        [989, 429],
-        [1072, 421],
-        [1072, 494],
-        [989, 499],
-      ],
-    ],
-  ]
-  function pane(u, n, j, tiny = false, door = 0) {
-    const low = 1.271 + n * 2.945 + (tiny ? 0.418 : 0),
-      w = tiny ? 0.994 : j > 2 ? 1.917 : 1.346,
-      h = tiny ? 0.877 : 1.49
+  const shell = streetBrick(data)
+  if (L < 1.1) return shell.finish()
+  function pane(u, n, w = 1.346, door = 0) {
+    const tiny = w < 1
+    const low = 1.271 + n * 2.945 + (tiny ? .418 : 0)
+    const h = tiny ? .877 : 1.49
     // Match the post in the glazing to the door leaf, including the
     // narrower opening on the long walls.
     const leaf = door ? w * (end ? .5 : .35) : 0
     const floor = balconyLevel(n) + .0845
-    const depth = shell ? shell.open(n, u, w, low, low + h, door, leaf, floor) : .044
-    if (shell) brickWindow(u, n, w, low, low + h, depth, door)
-    else {
-      const [k, sample] = tiny
-        ? [303, [[898, 274], [939, 263], [939, 293], [898, 305]]]
-        : windows[j]
-      wall(k, sample, u - w / 2, w, low, low + h, depth, 4, 3, [.5, .5, .99, .96])
-    }
+    const depth = shell.open(n, u, w, low, low + h, door, leaf, floor)
+    brickWindow(u, n, w, low, low + h, depth, door)
     const sill = u - door * (leaf + .08) / 2
-    const inset = shell ? -depth : 0
+    const inset = -depth
     box(sill, low - .039, .093 - inset / 2, w - leaf + (door ? .043 : .123), .069, .186 + inset, 0xb4b2ab)
     box(u, low + h + 0.057, 0.049, w + 0.362, 0.096, 0.105, 0x969391)
     shadow(sill, low - 0.05, w - leaf + 0.34, 0.305)
@@ -157,7 +75,12 @@ export function gagarina(
       for (const h of [0.133, 1.221, 2.824]) box(u, y + h, d + 0.043, w + 0.096, 0.071, 0.071, trim)
       return
     }
-    const closed = shell && j >= 4
+    const closed = j >= 4
+    if (closed && number === 5) {
+      glazedBay(data, u, w, n, y, d, 0x8292a1)
+      box(u, y + 2.86, d / 2, w + .07, .117, d + .13, coal)
+      return
+    }
     if (!closed) {
       for (const a of [u - w / 2, u + w / 2]) {
         box(a, y + 1.136, d * 0.5, 0.045, 0.052, d, pale)
@@ -197,12 +120,8 @@ export function gagarina(
     if (j) {
       // The steel pickets stand outside the apron. Avoid doubling
       // them with a second set of ribs on the same plane.
-      if (!shell) {
-        box(u, y + 0.537, d, w - 0.045, 0.876, 0.047, c)
-        for (let i = 0; i < 15; i++)
-          box(u - w * 0.47 + i * w * 0.067, y + 0.535, d + 0.026, 0.025, 0.87, 0.022, c)
-      } else if (!closed) box(u, y + .556, d - .026, w - .045, .875, .031, c)
-      if (j === 4 || j === 5) {
+      if (!closed) box(u, y + .556, d - .026, w - .045, .875, .031, c)
+      if (closed) {
         box(u, y + 2.851, d / 2, w + 0.07, 0.117, d + 0.13, coal)
         wall(
           303,
@@ -235,13 +154,10 @@ export function gagarina(
         }
         for (const sign of [-1, 1])
           box(u + sign * w * 0.173, y + 1.84, d + 0.091, 0.043, 1.62, 0.034, 0xd0d2cb)
-        if (shell) {
-          // Fold the front round to meet both sides instead of leaving
-          // a strip of daylight between the glazing and the cladding.
-          for (const x of [u - w / 2, u + w / 2]) box(x, y + 1.44, d + .032, .071, 2.748, .119, c)
-          for (const h of [.109, 2.774]) box(u, y + h, d + .039, w, .094, .087, c)
-        }
-      } else if (shell) {
+        // Fold the front round to meet the cladding on both sides.
+        for (const x of [u - w / 2, u + w / 2]) box(x, y + 1.44, d + .032, .071, 2.748, .119, c)
+        for (const h of [.109, 2.774]) box(u, y + h, d + .039, w, .094, .087, c)
+      } else {
         for (const k of [-1, 1]) box(u + (k * w) / 2, y + 0.59, 0.5, 0.012, 0.952, 0.961, c)
         if (one && j === 2) {
           box(u - 0.647, y + 1.307, 0.821, 0.564, 0.341, 0.219, 0x78604d)
@@ -249,167 +165,21 @@ export function gagarina(
         }
       }
     }
-    if (j < 4) {
-      const front = d + (shell ? 0 : .041)
-      if (shell) {
-        box(u, y + .124, front, w + .034, .042, .038, pale)
-        for (const x of [u - w / 2, u + w / 2]) box(x, y + .124, d / 2, .037, .042, d, pale)
-      }
+    if (!closed) {
+      box(u, y + .124, d, w + .034, .042, .038, pale)
+      for (const x of [u - w / 2, u + w / 2]) box(x, y + .124, d / 2, .037, .042, d, pale)
       for (let i = 0; i < 18; i++)
-        box(u - w * 0.465 + w * 0.055 * i, y + 0.61, front, 0.021, 1.048, 0.021, pale)
-    }
-  }
-  function loggia(u, w, j) {
-    for (let n = 0; n < 5; n++) {
-      const y = 0.586 + n * 2.945
-      const c = paint[((j + n) % 3) + 3]
-      box(u, y + 1.456, 0.161, w, 2.935, 0.324, c)
-      box(u, y + 1.891, 0.325, w - 0.151, 1.65, 0.047, 0x635e59)
-      wall(
-        303,
-        [
-          [1120, 264],
-          [1240, 238],
-          [1240, 349],
-          [1120, 383],
-        ],
-        u - w * 0.483,
-        w * 0.966,
-        y + 0.067,
-        y + 2.81,
-        0.362,
-        5,
-        3,
-      )
-      box(u, y + 0.01, 0.226, w + 0.093, 0.133, 0.415, 0x787673)
-      for (let i = 0; i < 6; i++) box(u, y + 0.188 + i * 0.138, 0.362, w, 0.039, 0.014, c)
-      shadow(u, y - 0.027, w + 0.397, 0.36)
+        box(u - w * 0.465 + w * 0.055 * i, y + 0.61, d, 0.021, 1.048, 0.021, pale)
     }
   }
 
-  const brick = [
-    [1273, 192],
-    [1333, 222],
-    [1333, 399],
-    [1273, 386],
-  ]
-  if (six && end && forward) {
-    wall(
-      305,
-      [
-        [118, 199],
-        [566, 37],
-        [579, 868],
-        [118, 875],
-      ],
-      0.016,
-      L - 0.032,
-      0.57,
-      top,
-      0.025,
-      17,
-      15,
-    )
-    tube([L * 0.81, top, 0.183], [L * 0.806, 1.62, 0.183], 0.019)
-    const mid = L * 0.814
-    box(mid, 0.824, 0.645, 2.041, 1.464, 1.291, 0x837e72)
-    box(mid, 1.583, 0.685, 2.17, 0.079, 1.37, 0xbbb5a9)
-    box(mid + 0.25, 1.13, 1.29, 1.05, 0.618, 0.066, 0x242524)
-    for (let j = 0; j < 7; j++) box(mid - 0.23 + j * 0.157, 1.126, 1.34, 0.032, 0.66, 0.03, 0x8c8780)
-    tube([L * 0.533, 1.66, 0.11], [mid, 1.66, 0.11], 0.04, 0x4d4743)
-    tube([L * 0.533, 1.66, 0.11], [L * 0.533, 0.28, 0.11], 0.039, 0x4d4743)
-    return
+  if (number === 5 || number === 6) {
+    series85(data, number, pane, balcony)
+    return shell.finish()
   }
-  // Gagarina 6 in 186305. The enclosed loggia is against the
-  // corner, followed by the living room and the small service lights.
-  // Split at the change of plane just before the paired entrances.
-  if (six && !forward && L > 9 && L < 11 && local(0, 0, 0).x > 1010) {
-    wall(
-      305,
-      [
-        [574, 34],
-        [838, 227],
-        [841, 904],
-        [596, 877],
-      ],
-      0,
-      L,
-      0.54,
-      top,
-      0.024,
-      12,
-      17,
-    )
-    const mid = 1.956
-    box(mid, 7.637, 0.135, 3.17, 14.18, 0.26, 0x88837a)
-    wall(
-      305,
-      [
-        [588, 111],
-        [666, 162],
-        [677, 875],
-        [598, 870],
-      ],
-      0.403,
-      3.11,
-      0.59,
-      14.65,
-      0.277,
-      6,
-      18,
-    )
-    for (let n = 0; n < 5; n++) {
-      // The photograph was oblique enough that evenly spaced sills
-      // miss their openings. Use the plane coordinates of the reveals.
-      const y = [0.49, 3.245, 6.164, 9.124, 12.181][n]
-      const sill = [1.543, 4.538, 7.369, 10.182, 12.906][n]
-      box(mid, y, 0.236, 3.39, 0.123, 0.353, n === 2 ? 0x6e7371 : 0x97948e)
-      box(mid, [1.26, 4.271, 7.115, 10.08, 12.818][n], 0.288, 3.19, 0.059, 0.118, 0xb6b2ab)
-      box(5.2 + n * 0.027, sill, 0.102, 2.178, 0.079, 0.209, 0xbebfb9)
-      box(5.2 + n * 0.027, sill + 1.849, 0.073, 2.39, 0.098, 0.141, 0xa3a29d)
-      if (n > 0) box(8.482, [0, 3.475, 6.26, 9.13, 11.854][n], 0.101, 1.424, 0.073, 0.193, 0x6b635c)
-      if (n === 2)
-        for (let i = 0; i < 4; i++) {
-          const l = 0.453 + i * 0.758
-          for (const s of [-1, 1])
-            tube([l, y + 1.865 - 0.728 * s, 0.317], [l + 0.732, y + 1.865 + 0.728 * s, 0.317], 0.014)
-        }
-    }
-    box(8.61, 1.14, 0.074, 1.176, 2.235, 0.122, 0x483430)
-    box(8.61, 1.11, 0.14, 1.034, 2.155, 0.035, 0x604549)
-    box(8.253, 1.049, 0.181, 0.047, 0.238, 0.088, 0x9a998d)
-    box(8.61, 2.326, 0.092, 1.6, 0.134, 0.171, 0x93918d)
-    return
-  }
-  if (six && !forward && doors.length === 2 && L > 12 && L < 13) {
-    // Repeated stair core, with canopies and a single light on the return.
-    wall(
-      305,
-      [
-        [844, 251],
-        [1006, 368],
-        [1015, 862],
-        [846, 866],
-      ],
-      0,
-      L,
-      0.57,
-      top,
-      0.025,
-      11,
-      14,
-    )
-    for (const { u } of doors) entry(u, 20, { w: 1.13, d: 1.449, canopy: 0x554e47 })
-    for (let j = 0; j < 4; j++)
-      for (let n = 1; n < 5; n++) {
-        const u = [0.45, 3.584, 7.79, 11.41][j]
-        box(u, [0, 3.528, 6.458, 9.437, 12.333][n], 0.087, j === 0 ? 0.978 : 1.424, 0.069, 0.144, 0xb7b6ae)
-      }
-    tube([0, 2.811, 0.184], [L, 2.811, 0.184], 0.028, 0x4c493f)
-    tube([0.24, 4.246, 0.083], [0.24, 4.728, 0.733], 0.043)
-    box(0.24, 4.687, 0.788, 0.239, 0.142, 0.406, 0x413e39)
-    return
-  }
+  // No. 4 has short kitchen windows over the entrance bays.
+  if (!four) gagarinaEntries({ L, angle, doors, box, image, shadow, numberTile: one ? numberTile : null })
+  plinth({ L, doors, box, at })
   // Photo 186318 shows a standing-seam cap on the east parapet and
   // a projecting soffit along the two long elevations.
   if (shopEnd) {
@@ -422,7 +192,6 @@ export function gagarina(
     for (let u = 1.1; u < L; u += 2.1)
       box(u, eaves - 0.283, 0.263, 0.053, 0.096, 0.47, 0x534f47)
   }
-  if (!shell) tile(303, brick, 0, L, 0.56, top, 1.278, 3.38)
   if (one && !end && !doors.length) {
     // Low service pipe visible from the wooded lane.
     let last
@@ -474,156 +243,59 @@ export function gagarina(
     aerial(8.03, 7.926, -0.56)
   }
   if (one && !end && !doors.length) aerial(L - 3.1, 2.135, 0.93)
-  if (shell) {
-    if (end) {
-      const u = L / 2
-      const finishes = shopEnd ? [0, 0, 0, 4, 1]
-        : one ? [0, 0, 0, 2, 1]
-        : three ? [0, 0, 1, 0, 0]
-        : [0, 1, 3, 2, 3]
-      for (let n = 0; n < 5; n++) {
-        for (const a of [u - 3.44, u + 3.37]) pane(a, n, 0)
-        pane(u, n, 0, false, n && finishes[n] < 4 ? 1 : 0)
-        if (n) balcony(u, n, finishes[n], 3.436)
-      }
-      shell.finish()
-      if (three && !forward) {
-        // Clip the service pipe to the brick between the lintels and the slab.
-        tube([.03, 3.12, .114], [L - .02, 3.12, .114])
-        for (let i = 0; i <= 6; i++) box(.32 + (L - .64) * i / 6, 3.12, .073, .046, .08, .146, coal)
-      }
-      return
-    }
-    const count = four || two ? 2 : 6
-    const span = L / count
-    for (let j = 0; j < count; j++) {
-      const center = (j + 0.5) * span
-      if (doors.length && !four) {
-        const u = doors[j].u
-        entry(u, 20 + (j % 4))
-        for (let n = 1; n < 5; n++) image(5, u, -0.11 + n * 2.945, 1.04, 1.826)
-        for (let n = 0; n < 5; n++)
-          for (const d of [-5.53, -2.624, 2.61, 5.51]) {
-            pane(center + d, n, 0)
-          }
-      } else {
-        for (let k = 0; k < 5; k++) {
-          const u = center + ((k - 2) * span) / 5
-          const stack = k === 1 || k === 3
-          for (let n = 0; n < 5; n++) {
-            if (!n && doors.some(({ u: a }) => Math.abs(u - a) < 1.36)) continue
-            const finish = one && j === 5
-              ? (k === 3 ? [0, 4, 0, 4, 0] : [0, 0, 2, 0, 0])[n]
-              : [0, 1, 2, 0, 4, 3, 0, 5, 1, 2][(n + 4 * k + 3 * j + (one ? 2 : 0)) % 10]
-            const door = n && stack && finish < 4 ? k - 2 : 0
-            pane(u, n, k === 2 ? 0 : 3, k === 2 && four, door)
-            if (n && stack) balcony(u, n, finish)
-          }
-        }
-        if (doors[j]) entry(doors[j].u, 21 + j)
-      }
-      if (two && doors.length) {
-        box(center, eaves + 0.698, -3.35, 3.26, 1.396, 2.28, 0xa19c90)
-        box(center, eaves + 1.46, -3.35, 3.52, 0.141, 2.54, 0x535253)
-        for (const h of [0.33, 0.57, 0.81, 1.05]) box(center, eaves + h, -2.18, 2.97, 0.154, 0.078, 0x514f4a)
-      }
-      box(center, eaves + 0.277, -4.43, 1.127, 0.601, 0.652, 0x9f968c)
+  if (end) {
+    const u = L / 2
+    const finishes = shopEnd ? [0, 0, 0, 4, 1]
+      : one ? [0, 0, 0, 2, 1]
+      : three ? [0, 0, 1, 0, 0]
+      : [0, 1, 3, 2, 3]
+    for (let n = 0; n < 5; n++) {
+      for (const a of [u - 3.44, u + 3.37]) pane(a, n)
+      pane(u, n, 1.346, n && finishes[n] < 4 ? 1 : 0)
+      if (n) balcony(u, n, finishes[n], 3.436)
     }
     shell.finish()
+    if (three && !forward) {
+      // Clip the service pipe to the brick between the lintels and the slab.
+      tube([.03, 3.12, .114], [L - .02, 3.12, .114])
+      for (let i = 0; i <= 6; i++) box(.32 + (L - .64) * i / 6, 3.12, .073, .046, .08, .146, coal)
+    }
     return
   }
-  // Series 85. The two doorways of a staircase bay are very near its
-  // returns. The shorter kitchen windows alternate with broad living rooms.
-  if (five) {
-    const start = local(0, 0, 0)
-    const stacks = forkBalconies(id, start.x, start.z)
-    if (stacks) {
-      if (!stacks.length) return
-      for (let n = 0; n < 5; n++) {
-        for (const u of [1.45, 7.51, 9.72, 23.72, 25.88, 31.9]) pane(u, n, (n + Math.floor(u)) % 3)
-        if (!n) for (const u of [4.68, 28.65]) pane(u, 0, 3)
-      }
-      // Wide pairs of enclosed loggias, flanked by narrower balconies
-      // with a mix of solid skirts, railings and enclosed upper floors.
-      const finishes = [
-        [0xb1afa4, 0x795448, 0xaca79f, 0x99bca7, 0xd1d2cb],
-        [0x8c7561, 0x694a39, 0xb87643, 0xe1ded5, 0x9b4b32],
-      ]
-      for (const [j, { u, width, first }] of stacks.entries()) {
-        if (first) {
-          for (let n = first; n < 5; n++) {
-            pane(u, n, 3)
-            balcony(u, n, (j ? [0, 1, 0, 1, 4] : [0, 1, 4, 0, 4])[n], width)
-          }
-          continue
+  const count = four || two ? 2 : 6
+  const span = L / count
+  for (let j = 0; j < count; j++) {
+    const center = (j + 0.5) * span
+    if (doors.length && !four) {
+      const u = doors[j].u
+      entry(u, 20 + (j % 4))
+      for (let n = 1; n < 5; n++) image(5, u, -0.11 + n * 2.945, 1.04, 1.826)
+      for (let n = 0; n < 5; n++)
+        for (const d of [-5.53, -2.624, 2.61, 5.51]) {
+          pane(center + d, n)
         }
-        loggia(u, width, j)
+    } else {
+      for (let k = 0; k < 5; k++) {
+        const u = center + ((k - 2) * span) / 5
+        const stack = k === 1 || k === 3
         for (let n = 0; n < 5; n++) {
-          const y = .586 + n * 2.945
-          const paint = finishes[j - 1][n]
-          box(u, y + .598, .383, width - .09, 1.038, .034, paint)
-          for (let k = 1; k < 6; k++) {
-            box(u, y + .08 + .17 * k, .404, width - .11, .021, .015, paint)
-            box(u + (k / 6 - .5) * width, y + 1.965, .39, .051, 1.68, .047, 0xcccac1)
-          }
+          if (!n && doors.some(({ u: a }) => Math.abs(u - a) < 1.36)) continue
+          const finish = one && j === 5
+            ? (k === 3 ? [0, 4, 0, 4, 0] : [0, 0, 2, 0, 0])[n]
+            : [0, 1, 2, 0, 4, 3, 0, 5, 1, 2][(n + 4 * k + 3 * j + (one ? 2 : 0)) % 10]
+          const door = n && stack && finish < 4 ? k - 2 : 0
+          pane(u, n, k === 2 ? (four ? .994 : 1.346) : 1.917, door)
+          if (n && stack) balcony(u, n, finish)
         }
       }
-      return
+      if (doors[j]) entry(doors[j].u, 21 + j)
     }
-  }
-  if (five && end && forward && L > 10) {
-    pipe(L - 0.305)
-    return
-  }
-  if (L < 14 && doors.length) {
-    for (const { u } of doors) entry(u, 20, { w: 1.22, d: 1.37 })
-    for (let n = 0; n < 5; n++) {
-      for (let j = 0; j < 4; j++) {
-        const u = ((j + 0.5) * L) / 4
-        if (!n && (j === 0 || j === 3)) continue
-        pane(u, n, (n + j) % 3, j === 0 || j === 3)
-      }
+    if (two && doors.length) {
+      box(center, eaves + 0.698, -3.35, 3.26, 1.396, 2.28, 0xa19c90)
+      box(center, eaves + 1.46, -3.35, 3.52, 0.141, 2.54, 0x535253)
+      for (const h of [0.33, 0.57, 0.81, 1.05]) box(center, eaves + h, -2.18, 2.97, 0.154, 0.078, 0x514f4a)
     }
-    return
+    box(center, eaves + 0.277, -4.43, 1.127, 0.601, 0.652, 0x9f968c)
   }
-  if (L < 14) {
-    if (five && !forward && L > 11.9) {
-      // Recessed anchors, surface pipe and house number on the
-      // exposed north gable above the diagonal footpath.
-      for (const u of [2.391, 6.172, 10.02])
-        for (let k = 1; k <= 5; k++) {
-          box(u, k * 2.94 - 0.216, 0.042, 0.103, 0.117, 0.069, 0x4c4339)
-          shadow(u, k * 2.94 - 0.206, 0.19, 0.19)
-        }
-      for (const u of [1.19, 10.76]) {
-        tube([u, 0.34, 0.232], [u, 3.26, 0.232], 0.058, 0x807666)
-        for (let i = 0; i < 3; i++) box(u, 0.83 + i, 0.149, 0.161, 0.056, 0.189, 0x575449)
-      }
-      tube([0.05, 3.26, 0.232], [L - 0.08, 3.26, 0.232], 0.056, 0x7e7059)
-      tube([1.21, 3.83, 0.021], [1.21, 4.26, 0.872], 0.036)
-      box(1.21, 4.22, 0.89, 0.268, 0.124, 0.451, 0x555751)
-      box(1.21, 4.144, 0.89, 0.222, 0.057, 0.361, 0xddd7be)
-      box(1.26, 2.582, 0.079, 0.427, 0.401, 0.08, 0x244269)
-      for (let i = -1; i <= 1; i++) box(1.26, 2.582 + i * 0.124, 0.129, 0.177, 0.03, 0.02, 0xe3e8e1)
-      for (let s of [-1, 1]) box(1.26 + 0.075 * s, 2.582 - s * 0.064, 0.129, 0.03, 0.124, 0.02, 0xe3e8e1)
-      for (const u of [3.29, 8.93]) {
-        box(u, 0.351, 0.074, 0.687, 0.253, 0.147, 0x373533)
-        for (let i = 0; i < 6; i++) box(u - 0.259 + i * 0.105, 0.35, 0.178, 0.024, 0.258, 0.03, 0x686861)
-      }
-      return
-    }
-    const pos = L * 0.782
-    for (const n of [0, 1, 2, 3, 4]) {
-      pane(L * 0.173, n, n % 2, true)
-      pane(L * 0.449, n, 3 + (n % 2))
-    }
-    loggia(pos, 3.13, six ? 1 : 0)
-    return
-  }
-  const modules = Math.round(L / 3.16)
-  for (let j = 0; j < modules; j++) {
-    const u = (L * (j + 0.5)) / modules
-    if (j % 6 === 3) loggia(u, 2.938, j)
-    else for (let n = 0; n < 5; n++) pane(u, n, 3 + ((n + j) % 2))
-  }
+  shell.finish()
 }

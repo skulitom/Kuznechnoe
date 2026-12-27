@@ -152,7 +152,7 @@ export function eastHomes(scene, assets, rod, steps, canvas, Batch) {
     else if (id === 138475045 || id === 138475048 || id === 138475042 || id === 138475038 || id === 223392936)
       railHomes(data)
     else if (id === 60382270) gagarinaOffice(data, steps)
-    else gagarina({ ...data, brickWindow: tiled.brickWindows(data) })
+    else gagarina({ ...data, ...tiled.brickWindows(data) })
     return true
   }
   return {

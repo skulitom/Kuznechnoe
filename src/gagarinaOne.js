@@ -1,7 +1,9 @@
 import { pierced } from './shopKit.js'
 
-// Four five-storey brick houses share the same window and balcony grid.
-export const brickBlocks = new Map([[166152622, 1], [132125886, 2], [166152623, 3], [40810477, 4]])
+// The six brick blocks use the same floor heights and recessed windows.
+export const brickBlocks = new Map([
+  [166152622, 1], [132125886, 2], [166152623, 3], [40810477, 4], [77045657, 5], [40810480, 6],
+])
 
 // Stair windows sit over the mapped entrances, which can be offset
 // from the equally spaced centres of the flats alongside them.

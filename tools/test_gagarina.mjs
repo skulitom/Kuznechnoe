@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
 import { elevations } from '../src/frontage.js'
+import { eastObstacles } from '../src/eastLayout.js'
 import { easternHeights } from '../src/eastHomes.js'
 import { gagarina as houses } from '../src/gagarina.js'
 import { courtTrail } from '../src/gagarinaCourt.js'
@@ -23,20 +24,25 @@ function gagarinaWalls(id) {
   const skip = () => {}
   return elevations(ring, town.architecture[id].entrances).map(side => {
     const forward = Math.cos(side.angle) > 0
-    const boxes = [], photos = [], rods = [], brick = [], panes = []
+    const boxes = [], photos = [], rods = [], brick = [], panes = [], glass = [], entries = []
     houses({
       ...side, id, L: side.length, eaves, forward, local: (...p) => p, at: () => 0,
       box: (x, y, z, w, h, d) => boxes.push({ x, y, z, w, h, d }),
       brickWindow: (u, n, w, low, high, d) => panes.push({ x: u - w / 2, w, low, high, d }),
+      loggiaWindow: (u, n, w, low, high, d, style) => glass.push({ u, n, w, low, high, d, style }),
+      entry: (u, style, options) => {
+        entries.push({ u, ...options })
+        return 2.56
+      },
       wall: (...p) => photos.push(p), tube: (...p) => rods.push(p),
-      rect: skip, surface: skip, tile: skip, image: skip, shadow: skip, entry: skip,
+      rect: skip, surface: skip, tile: skip, image: skip, shadow: skip, pipe: skip,
       bricks: { face: (points, tint, uv) => brick.push({ points, uv }) }, solid: { face: skip },
     })
-    return { boxes, photos, rods, brick, panes, length: side.length, eaves, forward }
+    return { ...side, boxes, photos, rods, brick, panes, glass, entries, eaves, forward }
   })
 }
-const fronts = [166152622, 132125886, 166152623, 40810477].map(gagarinaWalls)
-const [walls, , three] = fronts
+const fronts = [166152622, 132125886, 166152623, 40810477, 77045657, 40810480].map(gagarinaWalls)
+const [walls, , three, , five, six] = fronts
 const slab = b => b.w > 2 && b.d > 1 && b.h === .169
 const isPeg = b => b.z === .38 && b.h === .094
 
@@ -71,13 +77,14 @@ function checkWindows(front, expected) {
 
 function checkBalconies(front, expected) {
   let count = 0
-  for (const { boxes, photos } of front) {
+  for (const { boxes, photos, glass } of front) {
     const thresholds = boxes.filter(b => b.h === .052 && b.d === .18)
     const rails = boxes.filter(b => b.w > 2 && b.h === .05 && b.z > 1)
     assert.equal(rails.length, thresholds.length)
     for (const floor of boxes.filter(slab)) {
       const enclosed = photos.some(([, , l, w, lo, hi, d]) =>
-        d > 1 && Math.abs(l + w / 2 - floor.x) < .01 && lo < floor.y + 1 && hi > floor.y + 1)
+        d > 1 && Math.abs(l + w / 2 - floor.x) < .01 && lo < floor.y + 1 && hi > floor.y + 1) ||
+        glass.some(g => g.u === floor.x && g.low < floor.y + 2 && g.high > floor.y + 2)
       assert.equal(rails.some(r => r.x === floor.x && Math.abs(r.y - floor.y - 1.134) < .001), !enclosed)
     }
     for (const rail of rails) {
@@ -101,10 +108,62 @@ function checkBalconies(front, expected) {
 }
 
 for (const [i, front] of fronts.entries()) {
-  const panes = [300, 120, 300, 128][i], open = [45, 21, 47, 34][i]
+  const panes = [300, 120, 300, 128, 156, 263][i], open = [45, 21, 47, 34, 5, 0][i]
   test(`Gagarina ${i + 1} has continuous brick courses around all ${panes} recessed windows`, () => checkWindows(front, panes))
   test(`each open balcony of Gagarina ${i + 1} has a doorway clear of the sill and a continuous rail`, () => checkBalconies(front, open))
 }
+
+test('Gagarina 5 and 6 keep the paired doors clear and glaze the two ground-floor bays between them', () => {
+  const walls = [...five, ...six].filter(side => side.doors.length)
+  assert.equal(walls.length, 5)
+  for (const { doors, entries, panes, photos } of walls) {
+    assert.equal(photos.length, 0)
+    assert.equal(entries.length, 2)
+    assert.deepEqual(entries.map(e => e.u), doors.map(d => d.u))
+    const lower = panes.filter(p => p.low < 3)
+    assert.equal(lower.length, 2)
+    for (const { x, w } of lower) {
+      assert.ok(x > entries[0].u + entries[0].w / 2 + .445)
+      assert.ok(x + w < entries[1].u - entries[1].w / 2 - .445)
+    }
+    assert.equal(panes.length, 18)
+  }
+})
+
+test('the enclosed balconies at the fork have separate glass above each coloured skirt', () => {
+  const { glass } = five.find(w => w.length > 33)
+  for (const u of [13.77, 19.76]) {
+    for (let n = 0; n < 5; n++) {
+      const pair = glass.filter(g => g.n === n && Math.abs(g.u - u) < 2.91)
+      assert.equal(pair.length, 2)
+      assert.notEqual(pair[0].style, pair[1].style)
+      assert.ok(pair[0].u + pair[0].w / 2 < u && pair[1].u - pair[1].w / 2 > u)
+      for (const g of pair) {
+        const floor = .585 + n * 2.945
+        assert.ok(g.low > floor + 1.09 && g.high < floor + 2.945)
+      }
+    }
+  }
+})
+
+test('the ground floor loggias meet the walking boundary, including the shallow grille at No. 6', () => {
+  for (const [id, walls, expected] of [[77045657, five, 8], [40810480, six, 10]]) {
+    const shapes = eastObstacles({ buildings: town.buildings.filter(b => b[0] === id), architecture: town.architecture })
+    const fronts = shapes.map(({ ring }) => ring.slice(1, 3)).filter(([a, b]) => Math.hypot(a[0] - b[0], a[1] - b[1]) > 2.9)
+    assert.equal(fronts.length, expected)
+    let count = 0
+    for (const { boxes, angle, x, z } of walls) {
+      const c = Math.cos(angle), s = Math.sin(angle)
+      for (const b of boxes.filter(b => b.h === 1.015 && b.y < 2)) {
+        const left = b.x - b.w / 2 - .076, right = b.x + b.w / 2 + .076
+        const meets = ([a, d], u) => Math.hypot(a - x - u * c + b.d * s, d - z - u * s - b.d * c) < .002
+        assert.ok(fronts.some(([a, b]) => meets(a, left) && meets(b, right)))
+        count++
+      }
+    }
+    assert.equal(count, expected)
+  }
+})
 
 test('the conduit at the west end of Gagarina 3 clears the lintels and the first balcony', () => {
   const { boxes, rods, length } = three.find(wall => wall.length < 14 && !wall.forward)

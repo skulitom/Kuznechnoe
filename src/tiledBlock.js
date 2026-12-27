@@ -78,7 +78,7 @@ export function tiledBlock({ scene, surface, Batch }) {
   // The narrower sash on the long balconies is the top of the door.
   function brickWindows(data) {
     const { glass, pick, mark } = tools(data)
-    return (u, n, w, sill, head, d, door) => {
+    function brickWindow(u, n, w, sill, head, d, door) {
       const wide = w > 1.8
       let cells = paneCells.sash
       if (wide && !door) cells = paneCells.triple
@@ -90,6 +90,12 @@ export function tiledBlock({ scene, surface, Batch }) {
       if (!door && (n < 2 || data.L < 14))
         mark(stains[pick(u, n, stains.length)], left - .07, right + .07, max(.61, sill - .72), sill - .06, .005)
     }
+    // Each apartment gets its own glass and night lighting, even where
+    // adjacent loggias share a slab. Keep light off the cladding below.
+    function loggiaWindow(u, n, w, sill, head, d, i = pick(u, n, paneCells.loggia.length)) {
+      glass(paneCells.loggia, i, u - w / 2, u + w / 2, sill, head, d, false, !!pick(u, n + 1, 2))
+    }
+    return { brickWindow, loggiaWindow }
   }
 
   // Long walls of 7 and 8 Gagarina use the same small tiles, reveals and
