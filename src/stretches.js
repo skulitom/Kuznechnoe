@@ -197,11 +197,23 @@ export function drawStretches(renderer, scene, land, software = false, lake = nu
     // What was chosen, from which list of faces, and in which round.
     let list, room, chosen = 0, start = 0, count = Infinity, original
     const split = ground || (software && !mesh.material.transparent && !geometry.groups.length)
-    const extra = cables || (software && split) ? new Int32Array(4) : split ? new Int32Array(2) : null
+    // Long street batches can cross the view many times. On software
+    // a few more draws cost less than transforming the hidden blocks.
+    const gaps = cables ? 2 : !split ? 0 : software ? 8 : 1
+    const extra = gaps ? new Int32Array(2 * gaps) : null
     let used = 0
-    function resume(from, to, step) {
-      extra[used++] = from * step
-      extra[used++] = (to - from) * step
+    // Keep the longest gaps in street order without allocating per view.
+    function skip(from, to) {
+      if (used === extra.length) {
+        let shortest = 0
+        for (let k = 2; k < used; k += 2)
+          if (extra[k + 1] - extra[k] <= extra[shortest + 1] - extra[shortest]) shortest = k
+        if (to - from <= extra[shortest + 1] - extra[shortest]) return
+        extra.copyWithin(shortest, shortest + 2)
+        used -= 2
+      }
+      extra[used++] = from
+      extra[used++] = to
     }
     function choose() {
       open = false
@@ -218,35 +230,22 @@ export function drawStretches(renderer, scene, land, software = false, lake = nu
       // Beyond the end there is nothing to draw.
       start = first < last || !room ? first * step : Infinity
       count = last - first < all ? (last - first) * step : Infinity
-      // A street can cross the view several times. Software can save a
-      // draw's worth of work with a shorter gap in a row of buildings.
-      // Keep at most two gaps and preserve the order of the pieces.
       used = 0
       const minimum = cables ? 4 : Math.ceil((software && !ground ? least / 4 : least) / step)
       if (extra && renderer.renderBufferDirect && (cuts || revision) && last - first >= minimum + 2 &&
           (cables || list.count >= least)) {
-        let longest = minimum - 1, second = longest, end = 0, other = 0
         for (let i = first + 1; i < last - 1;) {
           const from = i
           while (i < last - 1 && !seen(room, i, mesh, true)) i++
-          const gap = i - from
-          if (gap > longest) {
-            second = longest; other = end
-            longest = gap; end = i
-          } else if (gap > second) {
-            second = gap; other = i
-          }
+          if (i - from >= minimum) skip(from, i)
           i++
         }
-        if (extra.length === 4 && other) {
-          // Draw up to the earlier gap, between the gaps and after both.
-          const earlier = Math.min(end, other), later = Math.max(end, other)
-          count = (earlier - first - (earlier === end ? longest : second)) * step
-          resume(earlier, later - (later === end ? longest : second), step)
-          resume(later, last, step)
-        } else if (end) {
-          count = (end - longest - first) * step
-          resume(end, last, step)
+        // Reuse the gap storage for the visible ranges after the first.
+        if (used) count = (extra[0] - first) * step
+        for (let i = 0; i < used; i += 2) {
+          const from = extra[i + 1], to = i + 2 < used ? extra[i + 2] : last
+          extra[i] = from * step
+          extra[i + 1] = (to - from) * step
         }
       }
       // What was not found out is asked about again for the next picture.

@@ -374,3 +374,34 @@ test('software skips two short hidden streets while leaving the junctions in vie
   assert.equal(draw(camera, {}).get(mesh).share, 1)
   assert.equal(resumes.length, 2)
 })
+
+test('a winding street keeps every visible crossing and skips the eight longest hidden blocks on software', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .1, 400)
+  const { renderer, draw } = painter(scene), step = 3 * 256, ranges = []
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute([
+    -1, 0, -40, 1, 0, -40, 1, 1, -40, -1, 0, 40, 1, 0, 40, 1, 1, 40,
+  ], 3))
+  const blocks = [3, 2, 5, 3, 3, 2, 3, 3, 6, 5]
+  const patches = [true]
+  for (const size of blocks) patches.push(...Array(size).fill(false), true)
+  geo.setIndex(Array.from({ length: patches.length * step }, (_, i) => i % 3 + (patches[Math.floor(i / step)] ? 0 : 3)))
+  const mesh = new T.Mesh(geo, new T.MeshLambertMaterial())
+  scene.add(mesh)
+  renderer.renderBufferDirect = () => ranges.push([geo.drawRange.start / step, geo.drawRange.count / step])
+  drawStretches(renderer, scene, flat, true)
+  for (const yaw of [0, .01, Math.PI, 0]) {
+    camera.rotation.y = yaw
+    camera.updateMatrixWorld()
+    const { start, end } = draw(camera).get(mesh)
+    ranges.unshift([start / step, (end - start) / step])
+    assert.equal(ranges.length, yaw === Math.PI ? 1 : 9)
+    const sent = ranges.flatMap(([first, n]) => Array.from({ length: n }, (_, k) => first + k))
+    assert.ok(sent.every((i, k) => !k || sent[k - 1] < i))
+    const facingFront = yaw !== Math.PI
+    for (const [i, front] of patches.entries()) if (front === facingFront) assert.ok(sent.includes(i))
+    if (yaw !== Math.PI) assert.equal(sent.length, blocks.length + 1 + 4)
+    assert.deepEqual(geo.drawRange, { start: 0, count: Infinity })
+    ranges.length = 0
+  }
+})
