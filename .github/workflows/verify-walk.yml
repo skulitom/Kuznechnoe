@@ -1,0 +1,41 @@
+name: Verify walk performance
+on:
+  push:
+    branches: [perf-verify-77e0a543]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm test
+      - run: npm test -- game_loop draw_timing gesture_view
+      - run: pip install -r tools/requirements-browser.txt
+      - run: python -m playwright install chromium
+      - run: python tools/test_profile_hitches.py
+      - run: npm run build
+      - name: Check startup
+        run: BUSY=6 python tools/test_site.py --smoke
+      - name: Measure church ridge
+        run: python tools/profile_hitches.py dist --device desktop --case church --diagnostics --timeout 650 --output church.json
+      - name: Measure rapid turns
+        run: python tools/profile_hitches.py dist --device desktop --case spins --diagnostics --timeout 650 --output turns.json
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: frame-samples
+          path: |
+            church.json
+            turns.json
