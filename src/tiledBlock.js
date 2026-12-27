@@ -78,12 +78,18 @@ export function tiledBlock({ scene, surface, Batch }) {
   // The narrower sash on the long balconies is the top of the door.
   function brickWindows(data) {
     const { glass, pick, mark } = tools(data)
+    const previous = []
     function brickWindow(u, n, w, sill, head, d, door) {
       const wide = w > 1.8
       let cells = paneCells.sash
       if (wide && !door) cells = paneCells.triple
       if (!wide && (door || pick(u, n, 2))) cells = paneCells.pair
-      const i = pick(u, n + .94, cells.length)
+      // Avoid repeating the same plants or curtains in neighbouring flats.
+      const candidate = pick(u, n + .94, cells.length)
+      const last = previous[n]
+      const i = last?.cells === cells && last.i === candidate
+        ? (candidate + 1 + pick(u, n, cells.length - 1)) % cells.length : candidate
+      previous[n] = { cells, i }
       const mirror = door ? door > 0 : pick(u + 5, n, 2) === 1
       const left = u - w / 2, right = u + w / 2
       glass(cells, i, left, right, sill, head, d, false, mirror)

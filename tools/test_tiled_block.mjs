@@ -89,6 +89,14 @@ test('brick balcony glazing turns the narrow sash towards the door and lights ea
   }
 })
 
+test('adjacent flats on each floor have different curtains or plants even when drawn column by column', () => {
+  const openings = Array.from({ length: 12 }, (_, j) => [0, 1].map(n =>
+    [(j + .5) * 3.2, n, 1.969, 1.483 + n * 2.84, 3.197 + n * 2.84, -.12, 0])).flat()
+  const { panes } = draw([{ x: 1216.6, z: -20.62, length: 38.4, openings }], 'brick')
+  const pictures = panes.faces.map(({ uv }) => Math.min(uv[0], uv[2]))
+  for (let i = 2; i < pictures.length; i++) assert.notEqual(pictures[i], pictures[i - 2])
+})
+
 test('adjoining loggias use separate room lights with no silhouettes on the outer glass', () => {
   const loggias = [12.315, 15.225].map((u, i) => [u, 0, 2.84, 1.699, 3.396, .305, i])
   const { panes, room } = draw([{ x: 1020.4, z: -27.7, length: 33.36, loggias }], 'brick')

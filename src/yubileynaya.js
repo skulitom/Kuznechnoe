@@ -1,4 +1,4 @@
-// 1ЛГ-502В, six entrance bays. End panels and fenestration sampled
+// 1ЛГ-502В, six entrance bays. Outer windows on the gables sampled
 // from 3dfxVoodoo3, DomoPhoto 186263 (CC BY-SA 4.0, see licenses.txt).
 // Railings, balcony slabs and the alternating offsets are modelled separately.
 import { photoWall } from './projection.js'
@@ -55,18 +55,56 @@ const panes = [
 ]
 const iron = 0x423b38
 const concrete = 0xa19783
-// Stay inside the reveals of the eight photographic samples. Each pair
-// shares one room, even where a balcony door replaces the lower half.
+// The two sashes share one room light. Keep it off the jambs and sills.
 const glass = [.5, .5, .78, .84]
 
 export function yubileynaya(side, art, steps) {
-  const { L, forward, doors, box, local, image, tube, shadow, eaves, rect, terrace } = side
+  const {
+    L, forward, doors, box, local, tube, shadow, eaves, rect, terrace,
+    tilePanel, brickWindow, loggiaWindow, stairWindow, solid,
+  } = side
   const end = L < 15
   const wall = photoWall(art, local)
   const pitch = 2.84
   const base = 0.81
-  const coat = (coords, left, w, y, top, off = 0.018) => wall(0, coords, left, w, y, top, off, 2, 2)
-  const tile = rect(804, 319, 841, 447)
+  const depth = -.12
+  // Keep the courses aligned around each opening. On balconies the
+  // glazed door continues down to the slab beside the shorter sill.
+  function panel(l, r, bottom, top, u, width, low, high, tint, sign = 0) {
+    const left = u - width / 2, right = u + width / 2
+    const leaf = sign ? width * (width > 1.8 ? .35 : .5) : 0
+    const a = sign < 0 ? left + leaf : left, b = sign > 0 ? right - leaf : right
+    tilePanel(l, left, bottom, top, tint)
+    tilePanel(right, r, bottom, top, tint)
+    tilePanel(left, right, high, top, tint)
+    tilePanel(a, b, bottom, low, tint)
+    function reveal(x, y, ex, ey, colour) {
+      solid.face([local(x, y, 0), local(ex, ey, 0), local(ex, ey, depth), local(x, y, depth)], colour)
+    }
+    reveal(left, sign < 0 ? bottom : low, left, high, 0xb6afa0)
+    reveal(right, high, right, sign > 0 ? bottom : low, 0xb6afa0)
+    reveal(left, high, right, high, 0x847e73)
+    reveal(b, low, a, low, 0xd0cac0)
+    if (sign) {
+      const post = sign > 0 ? b : a
+      reveal(post, bottom, post, low, 0xb6afa0)
+      tilePanel(sign > 0 ? b : left, sign > 0 ? right : a, bottom, bottom + .0525, tint)
+    }
+    return leaf
+  }
+  // Preserve the gable curtains and the dark divided frame in the top
+  // left corner of 186263. Model their trim in front of the glass.
+  function gableWindow(u, f, j, width, low, high) {
+    const pick = j === 0 ? 4 - f : 5 + (4 - f) % 3
+    const frame = pick === 0 ? iron : 0xdad9d1
+    const post = u + width * ([.25, .47, .45, .48, .45, .31, .44, .26][pick] - .5)
+    wall(0, panes[pick], u - width / 2, width, low, high, depth, 2, 2, glass)
+    for (const x of [u - width / 2 + .045, post, u + width / 2 - .045])
+      box(x, (low + high) / 2, depth + .027, .09, high - low, .06, frame)
+    for (const y of [low + .049, high - .049])
+      box(u, y, depth + .025, width, .098, .059, frame)
+    if (!pick) box(u + width * .125, low + .87, depth + .028, width * .75, .063, .06, frame)
+  }
   const h = eaves - 0.034
   box(L / 2, h, 0.32, L + 1.45, 0.175, 0.88, 0x494849)
   box(L / 2, h - 0.101, 0.31, L + 1.3, 0.072, 0.766, 0x736b60)
@@ -88,77 +126,72 @@ export function yubileynaya(side, art, steps) {
       w = r - l
     const u = (l + r) / 2
     const stair = doors.find((d) => Math.abs(d.u - u) < 0.3)
-    box(l + 0.024, (h + base) / 2, 0.027, 0.064, h - base, 0.036, 0x85817e)
-    if (j === bounds.length - 2) box(r - 0.039, (h + base) / 2, 0.027, 0.082, h - base, 0.036, 0x888583)
-    coat(tile, l, w, base + 5 * pitch, h - 0.11)
-    if (stair) porch(stair.u, doors.indexOf(stair))
+    box(l + 0.024, (h + base) / 2, 0.021, 0.064, h - base, 0.048, 0x85817e)
+    if (j === bounds.length - 2) box(r - 0.039, (h + base) / 2, 0.021, 0.082, h - base, 0.048, 0x888583)
+    tilePanel(l, r, base + 5 * pitch, eaves, 0xcac5c0)
+    if (stair) {
+      porch(stair.u, doors.indexOf(stair))
+      // Two half-landings per storey. A panel seam at apartment
+      // floor level would cut straight through the lower light.
+      let bottom = .585
+      for (let f = 1; f < 5; f++)
+        for (const offset of [-.51, .86]) {
+          const low = base + f * pitch + offset
+          const top = low + 1.01
+          panel(l, r, bottom, top, u, 2.672, low, low + .675, 0xd9d3cc)
+          stairWindow(u, f, 2.672, low, low + .675, depth)
+          box(u, low - .022, .008, 2.772, .044, .28, concrete)
+          for (const sign of [-1, 1]) box(u + sign * .481, low + .34, depth + .024, .047, .68, .053, 0xcccfc7)
+          box(u, top, .016, w, .052, .04, 0x858182)
+          bottom = top
+        }
+      tilePanel(l, r, bottom, base + 5 * pitch, 0xd9d3cc)
+      continue
+    }
     if (end || j % 3 === 2) {
       box(u, 0.437, 0.031, 0.78, 0.43, 0.07, 0x585457)
-      coat(rect(763, 940, 803, 963), u - 0.34, 0.68, 0.243, 0.604, 0.071)
+      wall(0, rect(763, 940, 803, 963), u - .34, .68, .243, .604, .071, 1, 1)
     }
+    tilePanel(l, r, .585, base, 0xa69d90)
     for (let f = 0; f < 5; f++) {
       const y = base + f * pitch
-      // A single small patch contains enough tiles to give the separate
-      // precast panels their own relief at window height.
-      for (let k = 0; k < 4; k++) coat(tile, l + 0.02 + (k * (w - 0.04)) / 4, (w - 0.04) / 4, y, y + pitch)
-      if (!stair || f) box(u, y + 0.013, 0.034, w, 0.062, 0.037, 0x858182)
-      if (!doors.length && !end && (j === 0 || j === 31)) continue
-      if (stair) {
-        if (f)
-          for (const offset of [-0.51, 0.86]) {
-            const low = y + offset
-            box(u, low + 0.358, 0.061, 2.75, 0.736, 0.075, 0x474342)
-            image(10 + ((f + j) % 5), u, low, 2.672, 0.675, 0.112, 0x9c978d)
-            box(u, low, 0.121, 2.772, 0.044, 0.21, concrete)
-            for (const side of [-1, 1]) box(u + side * 0.479, low + 0.34, 0.119, 0.047, 0.68, 0.037, 0x666359)
-          }
+      const tint = 0xe5e0d9 - ((j * 3 + f * 5) % 9) * 0x010101
+      box(u, y + 0.013, 0.018, w, 0.062, 0.042, 0x858182)
+      if (!doors.length && !end && (j === 0 || j === 31)) {
+        tilePanel(l, r, y, y + pitch, tint)
         continue
       }
       const low = y + 0.673
       const width = doors.length ? 1.969 : 1.635
-      const height = 1.714
-      const pick =
-        end && forward
-          ? j === 0
-            ? 4 - f
-            : j === 2 && f > 1
-              ? 9 - f
-              : f === 4
-                ? 5
-                : (j + f + 1) % 7
-          : (3 * j + 7 * f + (forward ? 1 : 2)) % 8
+      const high = low + 1.714
       const balcony =
         f > 0 &&
         (end
           ? j === 1
-          : !stair &&
-            (doors.length
-              ? f % 2
-                ? j % 10 === 6
-                : j % 10 === 0
-              : j === 2
-                ? f !== 4
-                : f % 2
-                  ? j % 5 === 0
-                  : [2, 4].includes(j % 5)))
-      const sill = pick === 0 ? iron : 0xbab9b4
-      box(u, low + height / 2, 0.039, width + 0.083, height + 0.073, 0.038, 0x68625b)
-      wall(0, panes[pick], u - width / 2, width, low, low + height, .077, 2, 2, glass)
-      box(u, low + height + 0.038, 0.085, width + 0.104, 0.05, 0.098, 0xb7b3a9)
-      if (!balcony) {
-        box(u, low - .012, .124, width + .116, .052, .226, sill)
-        continue
-      }
-      // The door is on the left at the photographed end. Run the sill
-      // only under the fixed sash and bring the other leaf down to the slab.
-      const half = width / 2, sign = end && forward ? -1 : 1
-      const door = u + sign * half / 2
-      box(u - sign * (half + .06) / 2, low - .012, .124, half + .06, .052, .226, sill)
-      box(door, y + .37, .054, half, .64, .084, sill)
-      box(door, y + .37, .101, half - .142, .471, .023, 0x918f85)
-      box(door, y + .077, .127, half, .05, .216, 0x716b60)
-      box(u, y + 1.227, .092, .056, 2.316, .067, sill)
-      box(u + sign * .063, y + 1.09, .105, .025, .143, .072, iron)
+          : doors.length
+            ? f % 2
+              ? j % 10 === 6
+              : j % 10 === 0
+            : j === 2
+              ? f !== 4
+              : f % 2
+                ? j % 5 === 0
+                : [2, 4].includes(j % 5))
+      const sign = !balcony ? 0 : end && forward ? -1 : 1
+      const leaf = panel(l, r, y, y + pitch, u, width, low, high, tint, sign)
+      if (end && j !== 1) gableWindow(u, f, j, width, low, high)
+      else brickWindow(u, f, width, low, high, depth, sign)
+      box(u, high + .033, .039, width + .17, .066, .084, 0xb7b3a9)
+      const fixed = width - leaf
+      box(u - sign * (leaf + .06) / 2, low - .026, depth + .113,
+        fixed + (sign ? .06 : .116), .052, .226, 0xbab9b4)
+      if (!balcony) continue
+      const door = u + sign * fixed / 2, post = door - sign * leaf / 2
+      box(door, y + .37, depth + .03, leaf, .64, .06, 0xdad9d1)
+      box(door, y + .37, depth + .066, leaf - .142, .471, .023, 0xa8a598)
+      box(door, y + .0775, depth + .115, leaf, .05, .23, 0x716b60)
+      box(post, y + 1.227, depth + .036, .056, 2.316, .072, 0xdad9d1)
+      box(post + sign * .063, y + 1.09, depth + .083, .025, .143, .072, iron)
       ledge(u, y, end ? 3.43 : 2.88, j, f)
     }
   }
@@ -267,7 +300,20 @@ export function yubileynaya(side, art, steps) {
   }
   if (doors.length) {
     const landing = 0.239
-    tube([0, 2.988, 0.135], [L, 2.988, 0.135], 0.039, 0x58534c)
+    // The service main clears the apartment heads and turns down
+    // between the canopy and the lower stair window at every door.
+    let start = 0
+    for (const { u } of doors) {
+      const l = u - 1.48, r = u + 1.48
+      tube([start, 3.42, .135], [l, 3.42, .135], .039, 0x58534c)
+      for (const x of [l, r]) {
+        tube([x, 3.457, .135], [x, 2.933, .135], .039, 0x58534c)
+        box(x, 3.19, .076, .093, .061, .156, iron)
+      }
+      tube([l, 2.97, .135], [r, 2.97, .135], .039, 0x58534c)
+      start = r
+    }
+    tube([start, 3.42, .135], [L, 3.42, .135], .039, 0x58534c)
     for (let i = 0; i < doors.length - 1; i++) {
       tube([doors[i].u + 1.56, 0.89, 0.131], [doors[i + 1].u - 1.56, 0.89, 0.131], 0.037, 0x58534c)
     }
@@ -326,8 +372,8 @@ export function yubileynaya(side, art, steps) {
     shadow(u, y - 0.085, w + 0.32, 1.39)
     if (glazed) {
       box(u, y + 0.51, d - 0.05, w, 0.94, 0.085, colour)
-      box(u, y + 1.856, d - 0.07, w, 1.798, 0.096, iron)
-      image(16 + (style % 4), u, y + 0.962, w, 1.75, d + 0.009)
+      loggiaWindow(u, f, w - .07, y + .962, y + 2.712, d - .059)
+      box(u, y + .986, d - .023, w, .062, .157, 0xbdb8ab)
       box(u, y + 2.774, d / 2, w + 0.133, 0.135, d + 0.136, 0x65615b)
     } else {
       box(u, y + rail, d, w + 0.03, 0.038, 0.039, iron)

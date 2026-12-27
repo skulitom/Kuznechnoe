@@ -145,7 +145,7 @@ export function eastHomes(scene, assets, rod, steps, canvas, Batch) {
     if (schoolRow.has(id)) schoolHomes(data, schoolSkin)
     else if (id === 23984016) tradingBlock(data, terraceSkin)
     else if (terraces.has(id)) terraceHomes(data, terraceSkin)
-    else if (id === 75039773) yubileynaya(data, four, steps)
+    else if (id === 75039773) yubileynaya({ ...data, ...tiled.brickWindows(data), tilePanel: tiled.panels(data).tile }, four, steps)
     else if (id === wingId) tiled.wall(data)
     else if (tiledEnd(id, L)) tiled.end(data)
     else if (gagarinaPanel(id)) panelBlocks(data, tiled.panels(data))

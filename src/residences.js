@@ -204,6 +204,7 @@ export function residences({
       ? sides.find((side) => side.doors.length)
       : sides.reduce((p, q) => (p.length > q.length ? p : q))
     const end9 = id === 23155801
+    const recessed = gagarinaPanel(id) || brickBlocks.has(id) || id === 60382270 || end9 || id === 75039773
 
     for (const side of sides) {
       const { x, z, length: L, angle, doors } = side
@@ -285,7 +286,7 @@ export function residences({
         schoolWall(side, { bottom, ground: at, box, rod, local, face, image, bricks, solid, shadow, steps, angle, base, porchLight })
         continue
       }
-      // Novostroyek 4 supplies the entire wall. The Gagarina blocks with
+      // Novostroyek 4 supplies the entire wall. Blocks with
       // recessed windows use this plinth and build the masonry above it.
       if (id !== wingId) {
         const plinth = id === house23 ? 0x894733 : 0x85817a, foot = floor + 0.025
@@ -297,7 +298,7 @@ export function residences({
             finish.face(face(left, right, lo, hi), tint, [s, y, t, y, t, top, s, top])
           })
         } else if (oldFinish.has(id)) oldPlaster(oldFinish.get(id), { L, low: foot, high: eaves, local, concrete, solid })
-        else if (!gagarinaPanel(id) && !brickBlocks.has(id) && id !== 60382270 && !end9) finish.face(face(0, L, foot, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
+        else if (!recessed) finish.face(face(0, L, foot, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
       }
       const over = pitched ? 0.48 : 0.14
       box(L / 2, eaves - 0.035, over * 0.38, L + over * 2, 0.19, over * 1.32, roof)
