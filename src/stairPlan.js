@@ -1,6 +1,6 @@
 import { swingDoor } from './swingDoor.js'
 import { sashBlocked } from './windowSash.js'
-import { flatStep, flatDepth, flatEntry, flatHeight, yardWindows, cactusWindow, flatBlocked, roomAt, underLintel, pullout } from './flatPlan.js'
+import { flatStep, flatDepth, flatEntry, flatHeight, yardWindows, cactusWindow, flatBlocked, roomAt, underLintel, pullout, nearBox } from './flatPlan.js'
 
 // Last projecting bay at 4 Novostroyek, centred on outline vertex 34.
 // u runs right, w out into the yard. The first flight is on the right.
@@ -16,6 +16,16 @@ export const pitch = 2.895,
 export const flights = 9,
   lastStep = flights * 8
 export const ceiling = 15.7
+// Stair fittings use depth into the building (d = -w), as in stairwell.js.
+export const gap = 0.105
+export const rail = { edge: gap + 0.026, turn: 0.128, radius: 0.036 }
+export const mailboxes = { d: 1.1, width: 0.95, lock: -1.327 }
+export const heating = {
+  first: 0.445, spacing: 0.069, count: 11, face: 0.253,
+  pipeX: 1.04, pipeD: 0.25, x: 1.278, d: 0.36, radius: 0.024,
+}
+export const cupboardHandle = { x: -0.526, d: front - 0.136, width: 0.186, depth: 0.042 }
+export const landingHandle = { offset: 0.299, out: 0.183, width: 0.14, depth: 0.031 }
 // Two small windows light each storey, one low over the half landing and one
 // high, at even heights up the brown panel. A last one lights the top floor.
 export const stairLights = Array.from({ length: 9 }, (_, i) => {
@@ -137,6 +147,40 @@ export function stairCeiling(x, z, step) {
   }
   return stairBay.sill + Math.min(ceiling - 0.006, stairStep(x, z, step) * rise + pitch - 0.37)
 }
+function landingBlocked(u, d, step) {
+  if (d < front && !step) {
+    const { d: mid, width, lock } = mailboxes
+    if (nearBox(u, d, -halfWidth, mid - width / 2, lock, mid + width / 2)) return true
+    const handle = cupboardHandle
+    if (nearBox(u, d, handle.x - handle.width / 2, handle.d - handle.depth / 2,
+      handle.x + handle.width / 2, front)) return true
+  } else if (d < front) {
+    const { first, spacing, count, face, pipeX, pipeD, x, d: pipe, radius } = heating
+    if (nearBox(u, d, first - 0.0375, 0, first + (count - 1) * spacing + 0.0375, face + 0.031)) return true
+    // Two short diagonal pipes join the radiator to the vertical riser.
+    const dx = x - pipeX, dd = pipe - pipeD
+    const t = Math.max(0, Math.min(1, ((u - pipeX) * dx + (d - pipeD) * dd) / (dx * dx + dd * dd)))
+    if ((u - pipeX - dx * t) ** 2 + (d - pipeD - dd * t) ** 2 < (radius + 0.21) ** 2) return true
+  } else if (d > rear && (step !== flatStep || u < 0)) {
+    // Only the player's own flat has a moving door, handled separately.
+    const { offset, width, out, depth } = landingHandle
+    const mid = flatDepth - offset
+    if (nearBox(Math.abs(u), d, halfWidth - out - depth / 2, mid - width / 2, halfWidth, mid + width / 2)) return true
+  }
+  // The first and last rails end against the cupboard and the top guard.
+  if (step < 4 && nearBox(u, d, -halfWidth, front - 0.068, -gap, rear)) return true
+  if (step > lastStep - 4) {
+    if (u < 0 && d <= rear) return true
+    if (nearBox(u, d, -halfWidth, rear, rail.edge, rear, 0.245)) return true
+  }
+  // Elsewhere the grip curves across the well and out over each landing.
+  // Preserve the clearance down each straight flight as the walker turns.
+  const reach = Math.max(front - d, d - rear, 0)
+  const radius = rail.radius + 0.183
+  if (!reach) return Math.abs(u) < rail.edge + radius
+  if (step < 4 || step > lastStep - 4) return (u - rail.edge) ** 2 + reach ** 2 < radius ** 2
+  return (u / (rail.edge + radius)) ** 2 + (reach / (rail.turn + radius)) ** 2 < 1
+}
 export function stairBlocked(x, z, s, step = s.stairStep || 0) {
   const p = stairLocal(x, z)
   if (!p) return false
@@ -155,7 +199,5 @@ export function stairBlocked(x, z, s, step = s.stairStep || 0) {
   if (w > -0.45 && (step || Math.abs(u - stairEntry.x) > stairEntry.width / 2 - 0.26)) return true
   if (w >= 0) return false
   if (Math.abs(u) > halfWidth - 0.32 || w < -back + 0.42) return true
-  if (w > -front + 0.25 || w < -rear - 0.25) return false
-  // Guard the well, the ground-floor cupboard and the last landing.
-  return Math.abs(u) < 0.35 || (u < 0 && (step < 4 || step > lastStep - 4))
+  return landingBlocked(u, -w, step)
 }

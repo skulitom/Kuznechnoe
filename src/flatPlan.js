@@ -108,6 +108,7 @@ partition(false, -3.16, 0, 3.245, [2.64, 1.04, 1, true])
 partition(false, -5.37, 0, 3.245)
 partition(false, -4.38, 3.245, 6.37)
 
+export const teaTable = { x: 0.864, d: 6.155, rx: 0.274, rd: 0.365 }
 export const furniture = {
   coatRack: [1.08, -0.56, 2.028, -0.268],
   stool: [0.22, 0.925, 0.65, 1.296],
@@ -118,7 +119,7 @@ export const furniture = {
   wallUnit: [-0.59, 3.42, -0.18, 5.14],
   sofa: [-0.575, 5.17, 0.22, 7.65],
   returnSeat: [0.22, 6.78, 1.108, 7.65],
-  coffee: [0.59, 5.79, 1.138, 6.52],
+  coffee: [teaTable.x - teaTable.rx, teaTable.d - teaTable.rd, teaTable.x + teaTable.rx, teaTable.d + teaTable.rd],
   writing: [2.477, 3.25, 3.136, 4.486],
   spindle: [2.166, 3.618, 2.61, 4.046],
   sideChair: [2.58, 4.345, 3.02, 4.785],
@@ -212,9 +213,14 @@ export const wallScreen = { room: 'living', x: 3.106, y: 1.48, d: 6.572, width: 
 // The glass of the monitor on the desk, tipped a little towards the chair.
 export const monitor = { x: 4.66, y: 1.1, d: -3.944, width: 0.37, height: 0.295, lean: 0.06 }
 
+// Keep the walker's clearance normal to the surface, including around corners.
+export function nearBox(x, d, left, front, right, back, room = 0.21) {
+  const u = Math.max(left - x, x - right, 0), v = Math.max(front - d, d - back, 0)
+  return u * u + v * v < room * room
+}
 function near({ vertical, at, a, b }, x, d) {
-  const u = vertical ? d : x
-  return Math.abs(at - (vertical ? x : d)) < 0.31 && u > a - 0.28 && u < b + 0.28
+  // Include the casing on either side of the jamb.
+  return nearBox(vertical ? d : x, vertical ? x : d, a - 0.05, at - 0.08, b + 0.05, at + 0.08, 0.23)
 }
 export function underLintel(x, d) {
   return openings.some(o => near(o, x, d)) || (x > loft[0] && x < loft[2] && d > loft[1] - 0.3 && d < loft[3] + 0.3)
@@ -228,14 +234,17 @@ export function flatBlocked(x, d, unfolded = false) {
     if (!o.leaf) continue
     const { vertical, at, swing, hinge } = o.leaf
     const along = ((vertical ? x : d) - at) * swing
-    if (Math.abs((vertical ? d : x) - hinge) < 0.255 && along > 0 && along < o.b - o.a + 0.21) return true
+    if (along > 0 && nearBox(along, vertical ? d : x, 0, hinge - 0.045, o.b - o.a, hinge + 0.045)) return true
   }
   for (const name in furniture) {
-    // The same distance all the way round, also at the corners.
+    if (name === 'coffee') {
+      const { x: tx, d: td, rx, rd } = teaTable
+      if (((x - tx) / (rx + 0.21)) ** 2 + ((d - td) / (rd + 0.21)) ** 2 < 1) return true
+      continue
+    }
     const [a, b, end, e] = furniture[name], room = slim.has(name) ? 0.16 : 0.21
     const c = unfolded && name === 'sofaBed' ? pullout.edge : end
-    const u = Math.max(a - x, x - c, 0), v = Math.max(b - d, d - e, 0)
-    if (u * u + v * v < room * room) return true
+    if (nearBox(x, d, a, b, c, e, room)) return true
   }
   return false
 }

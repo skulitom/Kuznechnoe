@@ -20,6 +20,12 @@ import {
   back,
   flights,
   halfWidth,
+  gap,
+  rail,
+  heating,
+  mailboxes,
+  cupboardHandle,
+  landingHandle,
   ceiling,
   stairLights,
 } from './stairPlan.js'
@@ -32,7 +38,6 @@ const cream = [1300, 1034, 728, 128]
 const concrete = [768, 1024, 512, 512],
   paving = [0, 1024, 768, 512],
   plaster = [1280, 1024, 768, 512]
-const gap = 0.105
 // Floors and side walls stop short of the tiled front, which ends at d = 0.
 const skin = 0.03
 // The walls go on past the top landing to the last panel joint.
@@ -320,7 +325,7 @@ function flatDoor({ box, rod, face }, x, floor, d, nx, finish) {
   rod(at(0, 1.513, 0.124), at(0, 1.513, 0.13), 0.012, iron)
   block(hand * 0.36, 0.929, 0.123, 0.047, 0.204, 0.019, 0xa38b55)
   block(hand * 0.36, 0.97, 0.152, 0.026, 0.026, 0.064, iron)
-  block(hand * 0.299, 0.97, 0.183, 0.14, 0.023, 0.031, 0xd9b179)
+  block(hand * landingHandle.offset, 0.97, landingHandle.out, landingHandle.width, 0.023, landingHandle.depth, 0xd9b179)
   block(hand * 0.36, 0.88, 0.136, 0.012, 0.025, 0.01, iron)
   block(hand * 0.62, 1.34, 0.023, 0.064, 0.11, 0.036, 0xe0ccaa)
   block(hand * 0.62, 1.34, 0.046, 0.027, 0.035, 0.016, iron)
@@ -507,7 +512,7 @@ function landing(parts, n) {
   }
   face(plaster, 0, h + pitch / 2, back, width, pitch)
   // Looking in from the stairs, one flat on each side and one straight ahead.
-  const sideDoor = rear + 0.895
+  const sideDoor = flatDepth
   flatDoor(parts, -halfWidth, h, sideDoor, 1, (n + 2) % 3)
   flatDoor(parts, -0.704, h, back, 0, n % 3)
   if (n !== 1) flatDoor(parts, halfWidth, h, sideDoor, -1, (n + 1) % 3)
@@ -521,13 +526,14 @@ function landing(parts, n) {
   for (const i of [-1, 1]) box(0.054 + i * 0.126, h + lamp, back - 0.163, 0.014, 0.172, 0.031, iron)
   box(0.054, h + (lamp + headroom) / 2, back - 0.029, 0.028, headroom - lamp, 0.041, 0xc3b9a9)
   if (n) {
-    for (let j = 0; j < 11; j++) {
-      const x = 0.445 + 0.069 * j
+    const { first, spacing, count, face, pipeX, pipeD, x: pipe, d, radius } = heating
+    for (let j = 0; j < count; j++) {
+      const x = first + spacing * j
       box(x, y + 0.383, 0.202, 0.06, 0.469, 0.105, 0xcfc6ad)
-      for (const dy of [0.228, 0.55]) box(x, y + dy, 0.253, 0.075, 0.068, 0.062, 0xafa799)
+      for (const dy of [0.228, 0.55]) box(x, y + dy, face, 0.075, 0.068, 0.062, 0xafa799)
     }
-    cylinder(1.278, y + 1.45, 0.36, 0.024, pitch, 0xc1bba7)
-    for (const dy of [0.228, 0.55]) rod([1.04, y + dy, 0.25], [1.28, y + dy, 0.36], 0.02, 0xc6beac)
+    cylinder(pipe, y + 1.45, d, radius, pitch, 0xc1bba7)
+    for (const dy of [0.228, 0.55]) rod([pipeX, y + dy, pipeD], [pipe, y + dy, d], 0.02, 0xc6beac)
   }
 }
 
@@ -570,12 +576,12 @@ function flight(parts, n) {
   rod([sign * gap, y - 0.268, start], [sign * gap, y + 8 * rise - 0.268, start + sign * 8 * run], 0.009, 0xada293)
   // Welded balusters set into the treads, with a rail just above the nosings.
   // Cream replacement grips follow the black rails continuously around each turn.
-  const edge = sign * (gap + 0.026)
+  const edge = sign * rail.edge
   const point = (t, lift = 0) => [edge, y + t * 8 * rise + lift, start + sign * t * 8 * run]
   rod(point(0, rise + 0.045), point(1, rise + 0.045), 0.017, iron)
   for (let i = 0; i <= 16; i++) rod(point(i / 16), point(i / 16, 1.02), i % 8 === 0 ? 0.021 : 0.013, iron)
   const grip = n % 3 === 1 ? 0x322c2b : enamel
-  rod(point(0, 1.02), point(1, 1.02), 0.036, grip)
+  rod(point(0, 1.02), point(1, 1.02), rail.radius, grip)
   for (const [t, end] of [
     [0, -1],
     [1, 1],
@@ -588,7 +594,7 @@ function flight(parts, n) {
     let p = [u, a, d]
     for (let j = 1; j <= 6; j++) {
       const theta = (Math.PI * j) / 12
-      const q = [u * Math.cos(theta), a, d + sign * end * 0.128 * Math.sin(theta)]
+      const q = [u * Math.cos(theta), a, d + sign * end * rail.turn * Math.sin(theta)]
       rod(p, q, 0.033, grip)
       p = q
     }
@@ -618,7 +624,7 @@ function vestibule(parts) {
   box(-0.806, 1.036, front - 0.036, 1.04, 2.072, 0.049, 0x4b322c)
   face([512, 0, 448, 1024], -0.806, 1.012, front - 0.068, 0.94, 2.018)
   box(-0.453, 0.981, front - 0.096, 0.071, 0.161, 0.051, iron)
-  box(-0.526, 1.014, front - 0.136, 0.186, 0.027, 0.042, 0xc7af8a)
+  box(cupboardHandle.x, 1.014, cupboardHandle.d, cupboardHandle.width, 0.027, cupboardHandle.depth, 0xc7af8a)
   // Infill follows the underside of the first returning flight.
   const under = -gap - 0.004
   parts.paintSlope([
@@ -629,15 +635,15 @@ function vestibule(parts) {
   ])
   box(-0.8, 0.05, front - 0.031, 1.41, 0.106, 0.077, 0x504a43)
   // One row of three mailboxes for each residential landing.
-  box(-1.48, 1.39, 1.1, 0.12, 0.951, 0.95, 0x4f5556)
+  box(-1.48, 1.39, mailboxes.d, 0.12, 0.951, mailboxes.width, 0x4f5556)
   for (let j = 0; j < 5; j++)
     for (let i = 0; i < 3; i++) {
-      const d = 1.1 + 0.301 * (i - 1),
+      const d = mailboxes.d + 0.301 * (i - 1),
         h = 1.032 + j * 0.18
       box(-1.393, h, d, 0.075, 0.171, 0.292, j % 2 ? 0x999f9d : 0xa7aca9)
       box(-1.35, h + 0.044, d, 0.013, 0.018, 0.226, 0x3c3d39)
       box(-1.35, h - 0.032, d - 0.057, 0.015, 0.04, 0.094, enamel)
-      rod([-1.35, h - 0.039, d + 0.094], [-1.327, h - 0.039, d + 0.094], 0.014, iron)
+      rod([-1.35, h - 0.039, d + 0.094], [mailboxes.lock, h - 0.039, d + 0.094], 0.014, iron)
     }
   box(0, ceiling + 0.088, (skin + back) / 2, 3.045, 0.176, back - skin, 0xe6ddc7)
   // Guard the space over the last return flight at the fifth floor.

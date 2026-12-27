@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { cells } from './flatFabrics.js'
-import { furniture } from './flatPlan.js'
+import { furniture, teaTable } from './flatPlan.js'
 import { bear, cabinetTop, camera, catToys, coral, disc, doll, feltMouse, flowerVase, iron, keepsakes, lamb, nutcracker, porcelain, princess, remote, ringLamp, rucksack, tableThings } from './flatToys.js'
 
 const walnut = 0x4c2f22,
@@ -547,8 +547,8 @@ function* sittingArea(kit, plant) {
   cornerSofa(kit)
   yield
   // Oval tea table on two uprights, with magazines on the lower deck.
-  const tx = 0.864, td = 6.155
-  for (const [y, rx, rd] of [[0.05, 0.25, 0.34], [0.33, 0.2, 0.28], [0.6, 0.274, 0.365]]) {
+  const { x: tx, d: td } = teaTable
+  for (const [y, rx, rd] of [[0.05, 0.25, 0.34], [0.33, 0.2, 0.28], [0.6, teaTable.rx, teaTable.rd]]) {
     board(tx, y, td, rx, rd, 0.03, 0x55321f)
     box(tx, y + 0.002, td, 0.3, 0.031, 0.3, 0x55321f)
   }

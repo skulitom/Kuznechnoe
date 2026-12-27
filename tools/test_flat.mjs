@@ -337,6 +337,22 @@ function flatVisit() {
   return { s, p, stand, at, floor }
 }
 
+test('the bedroom jamb, open door and oval table leave room around their corners', () => {
+  const { p, stand, at } = flatVisit()
+  stand(3.48, 5.66)
+  assert.ok(flatBlocked(3.44, 5.67), 'bedroom jamb')
+  stand(4.48, 5.02)
+  assert.ok(flatBlocked(4.39, 4.96), 'tip of the leaf')
+  stand(1.24, 5.68)
+  for (let i = 0; i < 60; i++) {
+    p.step(.01, -1, 0, false)
+    assert.ok(!flatBlocked(...at()), 'clear of the tabletop')
+  }
+  const [x, d] = at()
+  assert.ok(x < .59 && d < 5.58, 'slid around the curved edge towards the sofa at ' + [x, d])
+  assert.ok(flatBlocked(1.33, 6.155), 'widest point of the oval')
+})
+
 test('the couches seat a walker and all three beds let one lie down, within the room only', () => {
   const { s, p, stand, at, floor } = flatVisit()
   for (const [name, u, d, heading, lying] of [

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { overlaps } from './overlaps.mjs'
 import { batch } from '../src/shopBatch.js'
-import { back, ceiling, front, halfWidth, pitch, rear, rise, run, stairEntry } from '../src/stairPlan.js'
+import { back, ceiling, front, halfWidth, pitch, rear, rise, run, stairBlocked, stairEntry, stairPoint } from '../src/stairPlan.js'
 import { stairwell } from '../src/stairwell.js'
 
 const scene = new T.Group()
@@ -44,6 +44,44 @@ test('the check notices two boxes that end in one plane, and leaves out what is 
   assert.equal(pair([0, 0, -.25, .4, .4, .5, 0xff0000]).length, 0, 'the same paint')
   assert.equal(pair([0, 0, -.26, .4, .4, .5, 0x00ff00]).length, 0, 'a centimetre in front')
   assert.equal(pair([0, 0, -.25, .4, .4, .5, 0x00ff00], true).length, 0, 'behind a lid')
+})
+
+const blocked = (u, d, step) => stairBlocked(...stairPoint(u, -d), {}, step)
+
+test('the walker clears the actual stair fittings on the floors where they project', () => {
+  const root = scene.children[0], ray = new T.Raycaster()
+  for (const [what, step, u, d, height, dx, dd] of [
+    ['mailbox lock', 0, -1.18, 1.194, 1.173, -1, 0],
+    ['cupboard grip', 0, -.526, 1.73, 1.014, 0, 1],
+    ['radiator', 16, .721, .46, .55, 0, -1],
+    ['riser', 32, 1.19, .47, 1.2, .088, -.11],
+    ['right handle', 8, 1.17, 5.176, .97, 1, 0],
+    ['left handle', 24, -1.17, 5.176, .97, -1, 0],
+    ['first post', 0, .131, front - .16, .9, 0, 1],
+    ['last guard', 72, -.73, rear + .19, 1, 0, -1],
+    ['lower turn', 8, 0, rear + .28, 1.02, 0, -1],
+    ['upper turn', 16, 0, front - .28, 1.02, 0, 1],
+  ]) {
+    const start = new T.Vector3(u, step * rise + height, -d).applyMatrix4(root.matrixWorld)
+    ray.set(start, new T.Vector3(dx, 0, -dd).transformDirection(root.matrixWorld))
+    ray.far = .21
+    assert.ok(ray.intersectObject(root).length, 'visible ' + what)
+    assert.ok(blocked(u, d, step), what)
+    const away = .12 / Math.hypot(dx, dd)
+    assert.ok(!blocked(u - dx * away, d - dd * away, step), 'clear of ' + what)
+  }
+  assert.ok(!blocked(-1.18, 1.194, 16), 'no post boxes upstairs')
+  assert.ok(!blocked(.721, .46, 0), 'no radiator at the entrance')
+})
+
+test('the walker can cut across the old square corners at each curved turn', () => {
+  for (let step = 8; step < 72; step += 8) {
+    const d = step % 16 ? rear + .23 : front - .23
+    for (const side of [-1, 1]) {
+      assert.ok(!blocked(side * .32, d, step))
+      assert.ok(blocked(side * .18, d, step))
+    }
+  }
 })
 
 test('the open side of every flight is one face from the soffit to the treads', () => {
