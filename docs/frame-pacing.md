@@ -15,7 +15,7 @@ For a focused local check, run `python tools/profile_hitches.py http://127.0.0.1
 
 To catch any pause of a second or longer on the flat route, run
 `python tools/profile_hitches.py dist --case flat --device desktop --runs 3 --gap-limit-ms 1000`.
-This optional limit checks every run, including outliers that disappear from the median. You can combine it with a baseline or use it alone. The report lists each failing sample, run number and measured interval or station redraw time under `gapLimit.failures`.
+This optional limit checks every run, including outliers that disappear from the median. You can combine it with a baseline or use it alone. The report lists each failing sample, run number and measured interval or redraw time under `gapLimit.failures`.
 
 ## Check a fresh Tuesday Again game
 
@@ -55,6 +55,8 @@ Run the optional shore, quarry, map and gesture checks together with
 `python tools/profile_hitches.py dist --case swim --case quarry --case bridge --case stadium --device desktop --diagnostics --gap-limit-ms 1000 --timeout 600`.
 These cases use keyboard input, including on a touch viewport. The map case includes both opening and closing in each sample.
 
+With `--diagnostics`, every `swim`, `quarry` and `stadium` phase also measures from the first key event to the first 3D scene submission (`submitMs`) and observed GPU completion (`redrawMs`). The WebGL fence includes queued work and polling delay. A skipped draw does not count. A submission must occur within its phase, but completion may follow the next input. The runner checks outstanding fences after all phases, leaving input durations and frame intervals unchanged. This measures the first new frame, which may precede the full gesture or dive. The map uses a 2D canvas, so `bridge` only checks frame intervals and game state.
+
 To check for pauses while walking past the shop, run
 `python tools/profile_hitches.py dist --case storefront --device desktop --diagnostics --gap-limit-ms 1000`.
 Each pass records the turnaround position in addition to the start and finish. Allow a longer `--timeout` on a software renderer.
@@ -73,12 +75,12 @@ Each sample records the WebGL renderer when exposed by the browser. The runner r
 
 Each entry in `samples` contains all runs, including individual frame gaps in milliseconds and the checked game states. Each run stores `inputAfterReadyMs`, the actual delay from walk readiness to the first measured input. Check this value for `night` when a busy frame delays the switch beyond 3000 ms. Its `median` object summarizes each metric across runs. `p95` and `p99` use nearest ranks. For samples shorter than 100 frames, p99 equals the longest interval. `over33` and `over50` count intervals strictly above 33.34 ms and 50 ms respectively.
 
-With `--baseline`, the `comparison` entries give the previous value, measured value, allowed limit and regression flag. The default compares p95, p99, max and, for station weather changes, `redrawMs` with a 20% tolerance. A single large stall in a long run can raise the maximum while leaving p99 unchanged. To compare only selected frame gap metrics, repeat `--metric` for each of `median`, `p95`, `p99`, `max`, `over33` and `over50` of interest. A baseline count of zero allows no increases when comparing that count.
+With `--baseline`, the `comparison` entries give the previous value, measured value, allowed limit and regression flag. The default compares p95, p99, max and `redrawMs` when measured, with a 20% tolerance. Regenerate older diagnostic baselines that lack these redraw times. A single large stall in a long run can raise the maximum while leaving p99 unchanged. To compare only selected frame gap metrics, repeat `--metric` for each of `median`, `p95`, `p99`, `max`, `over33` and `over50` of interest. A baseline count of zero allows no increases when comparing that count.
 
 | Exit | Meaning |
 | --- | --- |
 | 0 | Valid run within tolerance, or a new reference run |
-| 1 | A comparison failed or a frame interval or station weather redraw reached the specified gap limit. The report includes the failures. |
+| 1 | A comparison failed or a frame interval or measured redraw reached the specified gap limit. The report includes the failures. |
 | 2 | Invalid scenario, browser failure, incompatible baseline or input error. No new timing report is produced. |
 
 The probe measures elapsed time between successive `requestAnimationFrame` callbacks, starting immediately before input. The game clock, loading queues and WebGL draws run normally. The intervals include main-thread work and browser scheduling. They cannot isolate GPU time, prove presentation on a physical display or predict a particular phone's performance. Use hardware acceleration for useful comparisons. A diagnostic run with WebGL draws disabled can verify the route and input checks, but its timings cannot serve as a baseline. This runner always leaves rendering enabled. Software WebGL can be very slow, and `--timeout` controls the waiting limit in seconds. For page loading and network measurements use [profile_walk.py](../tools/profile_walk.py).

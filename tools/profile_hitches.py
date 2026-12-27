@@ -156,6 +156,14 @@ def validate(scenario, data):
     check_view(start, starts[scenario])
     for name, row in rows.items():
         require(row['end']['mode'] == 'walk' and len(row['gaps']) >= 10, f'Incomplete {name} sample')
+        if scenario in ('swim', 'quarry', 'stadium') and 'frames' in row:
+            # A slow first draw may finish after the next input.
+            # Only submission must be inside the first interval with a draw.
+            first = next((i for i, frame in enumerate(row['frames']) if frame['calls']), None)
+            submit, redraw = row.get('submitMs', -1), row.get('redrawMs', -1)
+            require(first is not None and sum(row['gaps'][:first]) - 1 <= submit <= sum(row['gaps'][:first + 1]) + 1
+                    and 0 <= submit <= redraw and math.isfinite(redraw) and redraw > 0,
+                    f'Invalid {name} redraw timing')
     if scenario == 'turn':
         for name in ('first', 'repeat'):
             row = rows[name]
@@ -319,6 +327,7 @@ def compare(report, baseline, fields, tolerance):
         if 'redrawMs' in sample['median']:
             defaults.append('redrawMs')
         for field in fields or defaults:
+            require(field in previous['median'], f'Baseline missing {name}/{field}')
             value, before = sample['median'][field], previous['median'][field]
             require(math.isfinite(before) and before >= 0, f'Invalid baseline for {name}/{field}')
             limit = before * (1 + tolerance / 100)
@@ -356,7 +365,7 @@ def measure(browser, base, args):
                     timings = metrics(row['gaps'])
                     if 'redrawMs' in row:
                         timings['redrawMs'] = row['redrawMs']
-                        print(f"  First weather frame submitted at {row['submitMs']:.1f} ms, "
+                        print(f"  First 3D frame submitted at {row['submitMs']:.1f} ms, "
                               f"completed by {row['redrawMs']:.1f} ms", file=sys.stderr)
                     if args.diagnostics:
                         worst = row['slowest'] = breakdown(row)
@@ -382,16 +391,16 @@ def main():
     launch.add_argument('--channel', help='Use chrome for the installed browser')
     launch.add_argument('--executable-path', help='Path to an installed Chromium executable')
     parser.add_argument('--mobile-cpu', type=float, default=4, help='Mobile CPU slowdown factor')
-    parser.add_argument('--diagnostics', action='store_true', help='Record update, scene, render and optional GPU times')
+    parser.add_argument('--diagnostics', action='store_true', help='Record frame details and swim, quarry and stadium redraw times')
     parser.add_argument('--require-gpu', action='store_true', help='Reject known software or undisclosed renderers')
     parser.add_argument('--runs', type=int, default=1)
     parser.add_argument('--timeout', type=int, default=180, help='Seconds per load or scenario')
     parser.add_argument('--output', type=Path, help='JSON report file, otherwise stdout')
     parser.add_argument('--baseline', type=Path, help='A previous JSON report')
     parser.add_argument('--tolerance', type=float, default=20, help='Allowed increase in percent')
-    parser.add_argument('--gap-limit-ms', type=float, help='Require every frame interval and station weather redraw to be below this limit')
+    parser.add_argument('--gap-limit-ms', type=float, help='Require every frame interval and measured redraw to be below this limit')
     parser.add_argument('--metric', action='append', choices=('median', 'p95', 'p99', 'max', 'over33', 'over50'),
-                        help='Compare these fields, default p95, p99, max and station weather redraws')
+                        help='Compare these fields, default p95, p99, max and measured redraws')
     args = parser.parse_args()
     if args.runs < 1 or args.timeout < 1 or not 1 <= args.mobile_cpu < math.inf or not 0 <= args.tolerance < math.inf:
         parser.error('Runs, timeout and CPU slowdown must be at least one. Tolerance must be non-negative.')

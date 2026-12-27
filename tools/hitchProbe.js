@@ -21,8 +21,11 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     key(name, false)
   }
   const start = state(), results = {}, profile = window.walkProfiler
+  const action = profile && ['swim', 'quarry', 'stadium'].includes(scenario)
+  const completions = []
   async function measure(name, play, delay = 0) {
     const gaps = [], origin = state(), frames = profile && []
+    const response = action && firstDraw(name)
     let stamp = await frame()
     while (performance.now() - window.walkReady < delay) stamp = await frame()
     // Start immediately before the input, then sample after each game frame.
@@ -42,7 +45,12 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     async function hold(ms) {
       while (ms > 0) ms -= await step()
     }
-    await play(step, hold)
+    if (response) response.start(last)
+    try {
+      await play(step, hold)
+    } finally {
+      if (response) response.stop()
+    }
     results[name] = {start: origin, inputAfterReadyMs, gaps, end: state()}
     if (profile) results[name].frames = frames
   }
@@ -56,49 +64,74 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     key('w', false)
   }
 
-  // A game-loop tick can skip the scene while the previous frame is still
-  // on the GPU. Fence the first real draw after the click, without waiting
-  // on the graphics driver or interrupting the rAF measurements.
-  async function switchWeather(name, weather) {
+  // A game-loop tick can skip the scene while the previous draw is still
+  // on the GPU. Fence just the first real scene submission after input.
+  function firstDraw(name) {
     const gl = document.querySelector('#world').getContext('webgl2')
-    const button = document.querySelector('#menu [data-weather="' + weather + '"]')
-    if (!button || button.closest('[hidden]') || button.disabled) throw Error('Unavailable weather: ' + weather)
-    let mark, submitMs, redrawMs, started
-    function poll() {
+    let started, submitMs, redrawMs, pending
+    function submitted(info, canvas) {
+      profile?.submitted(info, canvas)
+      if (!info.calls || submitMs != null) return
+      submitMs = performance.now() - started
+      const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
       if (!mark) return
-      const status = gl.clientWaitSync(mark, 0, 0)
-      if (status === gl.TIMEOUT_EXPIRED) setTimeout(poll, 4)
-      else redrawMs = status === gl.WAIT_FAILED ? NaN : performance.now() - started
-    }
-    await measure(name, async step => {
-      window.walkProfiler = {
-        begin() {}, updated() {}, submit() {}, end() {}, ...profile,
-        submitted(info, canvas) {
-          profile?.submitted(info, canvas)
-          if (!info.calls || submitMs != null) return
-          submitMs = performance.now() - started
-          mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
-          gl.flush()
-          setTimeout(poll, 4)
-        },
-      }
-      try {
-        started = performance.now()
-        button.click()
-        for (let i = 0; i < 12 || redrawMs == null; i++) {
-          await step()
-          if (submitMs != null && !mark || Number.isNaN(redrawMs) || gl.isContextLost())
-            throw Error('Failed to measure ' + name + ' redraw')
-          if (redrawMs == null && performance.now() - started > 60000) throw Error('Missing ' + name + ' redraw')
+      gl.flush()
+      pending = new Promise(done => {
+        function poll() {
+          const status = gl.clientWaitSync(mark, 0, 0)
+          const elapsed = performance.now() - started
+          if (status === gl.TIMEOUT_EXPIRED && elapsed < 60000) return setTimeout(poll, 4)
+          redrawMs = status === gl.CONDITION_SATISFIED || status === gl.ALREADY_SIGNALED ? elapsed : NaN
+          gl.deleteSync(mark)
+          done()
         }
-      } finally {
+        setTimeout(poll, 4)
+      })
+    }
+    function complete() {
+      if (gl.isContextLost() || Number.isNaN(redrawMs) || submitMs != null && !pending)
+        throw Error('Failed to measure ' + name + ' redraw')
+      if (redrawMs == null && performance.now() - started > 60000)
+        throw Error('Missing ' + name + ' redraw')
+      return redrawMs != null
+    }
+    return {
+      start(time) {
+        window.walkProfiler = { begin() {}, updated() {}, submit() {}, end() {}, ...profile, submitted }
+        started = time ?? performance.now()
+      },
+      complete,
+      stop() {
         if (profile) window.walkProfiler = profile
         else delete window.walkProfiler
-        if (mark) gl.deleteSync(mark)
-        mark = null
+        // Stop accepting submissions at the phase boundary. An existing
+        // fence may finish later, without stretching this or the next input.
+        completions.push(async () => {
+          await pending
+          if (!complete()) throw Error('Missing ' + name + ' redraw')
+          Object.assign(results[name], {submitMs, redrawMs})
+        })
+      },
+    }
+  }
+
+  async function switchWeather(name, weather) {
+    const button = document.querySelector('#menu [data-weather="' + weather + '"]')
+    if (!button || button.closest('[hidden]') || button.disabled) throw Error('Unavailable weather: ' + weather)
+    const response = firstDraw(name)
+    await measure(name, async step => {
+      response.start()
+      try {
+        button.click()
+        let complete = false
+        for (let i = 0; i < 12 || !complete; i++) {
+          await step()
+          complete = response.complete()
+        }
+      } finally {
+        response.stop()
       }
     })
-    Object.assign(results[name], {submitMs, redrawMs})
   }
 
   if (['turn', 'spins', 'power', 'weave', 'market'].includes(scenario)) {
@@ -319,5 +352,6 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     delete window.walkProfiler
     profile.close()
   }
+  for (const finish of completions) await finish()
   return {start, results}
 }

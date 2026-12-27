@@ -68,9 +68,10 @@ test('GPU probes read only available times after sampling and release pending or
   }
 })
 
+const run = Function('window', 'document', 'performance', 'requestAnimationFrame', 'setTimeout', 'KeyboardEvent',
+  'render_game_to_text', 'return (' + readFileSync(new URL('hitchProbe.js', import.meta.url), 'utf8') + ')')
+
 test('station weather timings follow the first submitted draw through skipped frames and a pending fence', async () => {
-  const run = Function('window', 'document', 'performance', 'requestAnimationFrame', 'setTimeout', 'KeyboardEvent',
-    'render_game_to_text', 'return (' + readFileSync(new URL('hitchProbe.js', import.meta.url), 'utf8') + ')')
   for (const diagnostics of [false, true]) {
     let clock = 0, weather = 'clear', menu = false, pending, sinceClick = 0, fences = 0, released = 0
     const gl = {
@@ -124,4 +125,68 @@ test('station weather timings follow the first submitted draw through skipped fr
     assert.equal(released, 3)
     assert.equal(browser.walkProfiler, undefined)
   }
+})
+
+test('action diagnostics observe late fences without moving the next input or counting the 2D map', async () => {
+  async function visit(scenario, diagnostics, failure) {
+    const inputs = [], polls = []
+    let clock = 0, sinceInput = 0, fences = 0, released = 0
+    const now = () => clock
+    const gl = {
+      TIMEOUT_EXPIRED: 1, CONDITION_SATISFIED: 2, WAIT_FAILED: 3,
+      getExtension: () => null, isContextLost: () => false, flush() {},
+      fenceSync() {
+        if (failure === 'fence') return null
+        return { ready: clock + (++fences === 1 ? 1600 : 200) }
+      },
+      clientWaitSync(mark, flags, timeout) {
+        assert.equal(timeout, 0)
+        if (failure === 'wait') return this.WAIT_FAILED
+        return clock < mark.ready ? this.TIMEOUT_EXPIRED : this.CONDITION_SATISFIED
+      },
+      deleteSync() { released++ },
+    }
+    const browser = {
+      walkReady: 0,
+      dispatchEvent() { inputs.push(clock); sinceInput = 0 },
+    }
+    if (diagnostics) browser.walkProfiler = probe(gl, now)
+    function frame(done) {
+      clock += 100
+      for (const poll of polls.splice(0)) poll()
+      const profile = browser.walkProfiler
+      profile?.begin(clock)
+      profile?.updated()
+      if (++sinceInput > 1) {
+        profile?.submit()
+        const calls = failure === 'empty' || sinceInput === 2 ? 0 : 1
+        profile?.submitted({ calls, triangles: 4 }, { width: 100, height: 100 })
+      }
+      profile?.end()
+      done(clock)
+    }
+    const document = { querySelector: () => ({ getContext: () => gl }) }
+    const play = run(browser, document, {now}, frame, callback => polls.push(callback), class {},
+      () => JSON.stringify({phone: {}, together: {}}))
+    const { results } = await play({scenario})
+    assert.equal(released, fences)
+    assert.equal(browser.walkProfiler, undefined)
+    const timed = diagnostics && scenario !== 'bridge'
+    assert.equal(fences, timed ? 4 : 0)
+    for (const [i, row] of Object.values(results).entries()) {
+      if (timed) {
+        assert.deepEqual(row.frames.slice(0, 3).map(f => f.calls), [0, 0, 1])
+        assert.equal(row.submitMs, 300)
+        assert.equal(row.redrawMs, i === 0 ? 1900 : 500)
+      } else assert.ok(!('redrawMs' in row) && !('submitMs' in row))
+    }
+    return { inputs, intervals: Object.values(results).map(row => row.gaps.length) }
+  }
+  for (const scenario of ['swim', 'quarry', 'stadium', 'bridge']) {
+    const plain = await visit(scenario, false)
+    assert.deepEqual(await visit(scenario, true), plain)
+    if (scenario === 'quarry') assert.deepEqual(plain.intervals, [13, 13, 13, 13])
+  }
+  for (const failure of ['fence', 'wait', 'empty'])
+    await assert.rejects(visit('quarry', true, failure), /zoom redraw/)
 })

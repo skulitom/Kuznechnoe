@@ -5,6 +5,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import profile_hitches as profile
@@ -60,6 +61,30 @@ class TestHitches(unittest.TestCase):
             rows.popitem()
             with self.assertRaises(ValueError):
                 profile.validate(case, data)
+
+    def test_diagnostic_limit_includes_the_first_completed_action_frame(self):
+        start = dict(walk(profile.starts['quarry']), lens=False, fov=72)
+        zoom = dict(start, lens=True, fov=24)
+        frames = [dict(update=1, prepare=0, render=0, finish=0, gpu=None, calls=int(i >= 2)) for i in range(60)]
+        rows = {name: dict(sample(zoom if 'zoom' in name else start), frames=frames, submitMs=42, redrawMs=60)
+                for name in ('zoom', 'wide', 'zoom-again', 'wide-again')}
+        data = dict(start=start, results=rows, renderer='test')
+        # The first input has 960 ms of recorded intervals. Its drawing finishes later.
+        rows['zoom']['redrawMs'] = 1000
+        args = SimpleNamespace(runs=1, case=['quarry'], device=['desktop'], timeout=60,
+                               require_gpu=False, diagnostics=True, build='test')
+        with patch.object(profile, 'visit', return_value=data), contextlib.redirect_stderr(io.StringIO()):
+            report = profile.measure(SimpleNamespace(version='test'), '', args)
+        self.assertEqual(profile.gap_failures(report, 1000), [
+            dict(sample='desktop/quarry/zoom', run=1, redrawMs=1000)])
+        self.assertEqual(report['samples']['desktop/quarry/zoom']['median']['redrawMs'], 1000)
+        for changed in [dict(submitMs=20), dict(submitMs=54), dict(redrawMs=40),
+                        dict(redrawMs=float('inf')), dict(frames=[dict(calls=0)] * 60)]:
+            with patch.dict(rows['zoom'], changed), self.assertRaisesRegex(ValueError, 'zoom redraw'):
+                profile.validate('quarry', data)
+        del rows['zoom']['redrawMs']
+        with self.assertRaisesRegex(ValueError, 'zoom redraw'):
+            profile.validate('quarry', data)
 
     def test_diagnostics_follow_the_longest_interval(self):
         frame = dict(update=1, prepare=2, render=4, finish=3, gpu=None)
