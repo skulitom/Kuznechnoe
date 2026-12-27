@@ -15,6 +15,7 @@ import { carbonNote } from './shiftCarbon.js'
 import { shiftRecord } from './quarryShift.js'
 import { routeRecord } from './routeSlip.js'
 import { meterSketch } from './postmarkDesk.js'
+import { leadSheet, paperLink } from './paperLinks.js'
 
 export function tickets(s, bag, icon, bearingTo) {
   if (!s.watch || !bag.neural || !bag.portions(mapperId)) return ''
@@ -65,7 +66,7 @@ function leads(s, bag, icon, bearingTo) {
       ? `<button type="button" data-focus-lead="${task}" aria-pressed="${pinned}" title="${pinned ? tr('Открепить цель', 'Unpin objective') : label}"
           aria-label="${label} · ${title}">${icon(Pin, 17)}</button>` : ''
     const inspectLink = inspect ? `<button type="button" class="leadInspect" data-examine="${inspect}">
-      ${icon(Scan, 17)}${tr('Осмотреть прибор', 'Inspect the device')}</button>` : ''
+      ${icon(Scan, 17)}${tr('Осмотреть прибор', 'Inspect the device')}</button>` : paperLink(leadSheet(task, bag), bag, icon(Scan, 17))
     const art = task === 'post-line' ? meterSketch() : ''
     const way = task === 'post-line' || task === feeder ? `<small>${dutyBearing(s, bearingTo)}</small>` : ''
     return `<li${pin ? ' class="pinnable"' : ''}><b>${title}</b><small>${tr(...detail)}</small>${art}${way}${inspectLink}${pin}</li>`

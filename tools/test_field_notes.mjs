@@ -15,6 +15,17 @@ const keys = rows => rows.map(row => row.id)
 const ids = pages => pages.flatMap(page => keys(page.notes))
 const bagFrom = data => pocket(() => {}, () => ({ getItem: () => JSON.stringify(data), setItem() {} }), null)
 
+test('a saved observation can open a personal sheet offline and reverts to its text when the sheet expires', () => {
+  play('tuesday')
+  const bag = { linked: true, neural: false, archive: ['slip', 'rock'], hasPaper: id => id === 'fax' }
+  const offline = notebook({}, bag, art)
+  assert.match(offline, /data-observation="slip"[^]*data-examine="fax"/)
+  assert.doesNotMatch(offline, /data-examine="rubbing"/)
+  const expired = notebook({}, { ...bag, hasPaper: () => false }, art)
+  assert.match(expired, /data-observation="slip"/)
+  assert.doesNotMatch(expired, /data-examine/)
+})
+
 test('the phone first syncs on wear, while the inspector keeps only what the walker has seen', () => {
   play('tuesday')
   const bag = bagFrom({ hasToken: true })

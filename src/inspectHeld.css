@@ -2,11 +2,14 @@
 @import './packTag.css';
 @import './inspectCombine.css';
 
-dialog.wallReading { width: min(94vw, 650px); padding: 36px 22px 22px }
+dialog.glass.wallReading { width: min(94vw, 650px); padding: 26px 22px 18px; max-height: 96dvh }
 [data-wall-writing] { margin: 0; text-align: center }
 [data-wall-writing] canvas {
+  position: static;
+  cursor: default;
+  touch-action: pan-y;
   display: block;
-  width: min(100%, 82dvh);
+  width: min(100%, max(180px, calc((96dvh - 144px) * 4 / 3)));
   height: auto;
   margin: 12px auto;
   background: #293e43;
@@ -15,7 +18,7 @@ dialog.wallReading { width: min(94vw, 650px); padding: 36px 22px 22px }
 [data-wall-writing=knock] canvas { background: #c6b99f }
 [data-wall-writing=line] canvas { background: #274337 }
 [data-wall-writing] figcaption { font-size: 16px; color: #e7f3ed; text-wrap: balance }
-[data-wall-writing] button { margin-top: 12px; padding: 10px 22px; border-radius: 28px; background: var(--mint); color: #112e34 }
+[data-wall-writing] button { margin-top: 12px; padding: 10px 22px; border-radius: 28px; background: #87e4d5; color: #112e34 }
 
 #inspectHeld {
   position: absolute;

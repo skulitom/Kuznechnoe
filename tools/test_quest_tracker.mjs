@@ -692,6 +692,19 @@ test('a new crew member at home gets a personal lid lead but no borrowed postmar
   assert.doesNotMatch(collectionNote(s, bag, () => ''), /data-turn-stamp|meterSketch|Old parcel stub/)
 })
 
+test('the objective links only to a sheet I still own and never reads it on render', t => {
+  const bag = walk(t)
+  const s = { x: 1211, z: 94, timeOfDay: 'morning' }
+  const sheet = () => daySheet(s, bag, () => '', () => '100 m', [])
+  assert.ok(bag.takePaper('fax'))
+  assert.doesNotMatch(sheet(), /data-examine="fax"/)
+  assert.ok(bag.readFax(1))
+  assert.match(sheet(), /data-examine="fax"/)
+  bag.nextDay()
+  assert.doesNotMatch(sheet(), /data-examine="fax"/)
+  assert.equal(bag.claimStage, 'slip')
+})
+
 test('a real night print can be revisited after leaving the bin and through the next morning', t => {
   let bag = walk(t, { neural: true, issued: true, food: { alenka: 2 } })
   const s = { x: 1211, z: 94, neural: true, overnight: { gear: true }, discoveries: 1, timeOfDay: 'morning' }

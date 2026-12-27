@@ -1,0 +1,36 @@
+import { tr } from './language.js'
+import { paperNames } from './paperPlan.js'
+
+const observations = {
+  slip: 'fax', duplicate: 'duplicate', fold: 'reply',
+  'post-night': 'postmarks', 'post-line': 'postmarks', 'post-express': 'postmarks', 'post-match': 'postmarks',
+  luggage: 'luggageTag', freight: 'freight', summit: 'summitPass', 'carbon-copy': 'carbonCopy',
+  dispatch: 'workOrder', rock: 'rubbing', pulse: 'meterStrip', print: 'waybill', 'roll-back': 'waybill',
+  counterfoil: 'counterfoil', outbound: 'railTicket', return: 'railTicket', rail: 'railTicket',
+  'carbon-echo': 'impressions', 'carbon-station': 'impressions', 'carbon-scales': 'impressions',
+  'carbon-fold': 'impressions', 'carbon-complete': 'impressions',
+}
+
+export function observationSheet(id) {
+  return id.startsWith('compare-') ? 'impressions' : observations[id]
+}
+
+export function leadSheet(task, bag) {
+  if (task === 'token' && !bag.hasToken && !bag.linked) {
+    const stage = bag.claimStage
+    if (stage === 'slip') return 'fax'
+    if (stage === 'posted' || stage === 'copy') return 'duplicate'
+    if (stage === 'pending' || stage === 'return') return bag.hasPaper?.('reply') ? 'reply' : 'duplicate'
+  }
+  if (task === 'quarry') return ['waybill', 'meterStrip', 'rubbing', 'workOrder', 'benchTicket'].find(id => bag.hasPaper?.(id))
+  if (task === 'imprint') return 'waybill'
+  if (task === 'railway') return 'railTicket'
+  if (task === 'post-line' || task === 'post') return 'postmarks'
+}
+
+// An archived observation can outlive the sheet. Never make a new copy
+// from an entry in the notebook or a lead supplied by a crewmate.
+export function paperLink(id, bag, icon) {
+  if (!id || !bag.hasPaper?.(id)) return ''
+  return `<button type="button" class="leadInspect" data-examine="${id}">${icon}${tr('Осмотреть', 'Inspect')} · ${tr(...paperNames[id])}</button>`
+}

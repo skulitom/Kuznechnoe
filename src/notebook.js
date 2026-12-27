@@ -5,6 +5,7 @@ import { garmentArt } from './equipmentPortrait.js'
 import { discoveryList, savedDiscoveries } from './fieldNotes.js'
 import { tr } from './language.js'
 import { inspectionName } from './pocketMirror.js'
+import { observationSheet, paperLink } from './paperLinks.js'
 
 const shapes = {
   backpack: Backpack, 'home-tea': Coffee, vatrushka: Cookie, felt: Footprints,
@@ -33,7 +34,7 @@ export function notebook(s, bag, icon) {
     return `<details data-note-item="${id}" ${index === 0 ? 'open' : ''}>
       <summary><i>${art}</i><b>${title}</b><span>${notes.length}</span>${icon(ChevronDown, 15)}</summary>
       <dl>${notes.map(note => `<div data-observation="${note.id}">
-        <dt>${note.name}</dt><dd>${note.detail}</dd>
+        <dt>${note.name}</dt><dd>${paperLink(observationSheet(note.id), bag, icon(FileText, 16)) || note.detail}</dd>
       </div>`).join('')}</dl>
     </details>`
   })

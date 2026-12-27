@@ -69,7 +69,7 @@ must still make sense if they have never seen the fax. Taking the sheet alone re
 nor an objective. Put it away with Z or its quick key and inspect it again from inventory. Each player
 has their own copy, even with full pockets. At dawn the sheet resets with the printer and the discovery
 stays. The fax keeps its own key. Other sheets share the **Papers** slot. Choose a sheet in the inventory
-or use **[** and **]** in Inspect. Turn a double-sided paper over with **F** or by dragging. Actions at
+or use `[` and `]` in Inspect. Turn a double-sided paper over with **F** or by dragging. Actions at
 a lid or machine appear when inspecting the held paper within reach. The [paper interaction map](paper-interactions.md)
 tracks the individual sources, records and controls.
 
@@ -234,7 +234,8 @@ to one another. Seen from the side, they never touch. Let the player draw the co
 along the edge suggest where to look next. The first successful alignment leaves enough ink on
 the player's fingers to spot the other traces at close range, even after Attuned fades. A player
 who misses the first loop can try again after another split or begin at any of the three sites
-while Attuned. Keep the clues on the paper and in the field notes. No extra objective or map pins.
+while Attuned. Choose **Take slip** to hold the print. Each new punch updates the same sheet.
+Turn it over to see comparisons made at the traces. No extra objective or map pins.
 
 Each site punches the slip once, in any order. The station ticket has two punches. The scales
 print hours in the space for weight. The workshop stitches the two sheets together. The three
@@ -270,20 +271,20 @@ themselves. Give them time to notice what the morning repaired.
    cliff summit notebook. The two clues work in either order. The recorder can supply bearings.
    It is possible to find the cairn without it.
 2. Sign a summit notebook. A ₽2,500 stamp bought at a working bin makes that summit a permanent
-   return stop. The person who opens the green work-order box at Rovnoye needs a stamp. The rest of
-   the crew can follow the same order. Follow the yellow posts west to Bench 7.
+   return stop. The person who opens the green work-order box at Rovnoye needs a stamp. Take the
+   order and inspect it to share the route with the crew. Follow the yellow posts west to Bench 7.
 3. The control block reads 20 kg. Chip an edge. One cut takes 20 g, the other 40 g. A nearby partner
    makes it possible to leave both cuts. Take a last look at the number before sleep.
-4. Go back on foot or take the single-use 7–20 ticket from the fax to a lid for the ride back to
+4. Go back on foot or inspect the return fax, tear off the 7–20 ticket and board at a lid to return to
    the scales. The granite is whole. The strip of paper still has yesterday's lower reading.
    Everyone can take a rubbing. A personal stamp and a rubbing put the scales on the map.
 5. Align the strips at the duty meter in the old substation. The same pulse leaves the quarry at
    **23:59:59** and arrives in town at **06:00**. Its addressee is the printer beside the bed.
-   Go home to see what the quarry dispatched. The quantity shipped is **−18 hours**. The quantity
+   At home take the waybill and inspect it. The quantity shipped is **−18 hours**. The quantity
    received is **+1 Tuesday**.
-6. Turn back the blue corner. Inspect the physical markings on the map, Forecast and watch.
+6. Turn the waybill over. Inspect the physical markings on the map, Forecast and watch.
    Rotate each item, zoom to at least 1.5× and take a rubbing. Fit the three tracings to the pins
-   on the reverse of the waybill. In that order they read **2, 8, 6**. Print the counterfoil.
+   at the printer. In that order they read **2, 8, 6**. Print the counterfoil.
    The cage travelled zero metres. The surface rose 40.05 m.
    The accounts office refunds ₽2,500. With the map worn, a carbon stop can now bring the player back once
    to a place of their own choosing.

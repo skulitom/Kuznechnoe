@@ -145,6 +145,18 @@ def exercise(p):
     p.wait_for_selector('[data-notebook-offline]')
     assert p.locator('[data-observation=duplicate]').count() == 1
     assert p.locator('[data-observation=fold]').count() == 1
+    bin_notes = p.locator('[data-note-item=bin]')
+    if bin_notes.get_attribute('open') is None:
+        bin_notes.locator('summary').click()
+    before = state(p)['phone'].get('held')
+    bin_notes.locator('[data-observation=duplicate] [data-examine=duplicate]').click()
+    p.wait_for_selector('.looseSheet > svg')
+    assert p.locator('[data-paper-action]').is_hidden()
+    p.keyboard.press('f')
+    p.wait_for_selector('[data-paper-side=back]')
+    p.keyboard.press('Escape')
+    p.wait_for_selector('[data-inspection]', state='detached')
+    assert state(p)['phone'].get('held') == before
     p.click('#dismiss')
     viewport = p.viewport_size
     p.set_viewport_size({'width': 800, 'height': 540})
@@ -164,7 +176,17 @@ def exercise(p):
     p.locator('#shopDoor').filter(has_text='Read note').wait_for()
     assert p.locator('#questList li:not(.done)').all_inner_texts() == [clock_in]
     p.keyboard.press('e')
-    p.locator('#status').filter(has_text='00481').wait_for()
+    reading = p.locator('[data-wall-writing=air]').filter(has_text='00481')
+    reading.wait_for()
+    assert reading.evaluate('el => el.querySelector("canvas").getBoundingClientRect().bottom <= el.querySelector("figcaption").getBoundingClientRect().top')
+    reading.get_by_role('button', name='Take tracing').click()
+    until(p, "s.phone.held==='tracing-air'")
+    p.keyboard.press('r')
+    p.wait_for_selector('.looseSheet image')
+    p.keyboard.press('r')
+    p.wait_for_selector('[data-inspection]', state='detached')
+    p.keyboard.press('z')
+    until(p, '!s.phone.held')
     objectives(p, [clock_in])
     go(p, *tv)
     p.locator('#shopDoor').filter(has_text='device').wait_for()
@@ -180,7 +202,8 @@ def exercise(p):
     p.locator('#shopDoor').filter(has_text='Read note').wait_for()
     assert p.locator('#questList li:not(.done)').all_inner_texts() == [clock_in]
     p.keyboard.press('e')
-    p.locator('#status').filter(has_text='Lights flickered').wait_for()
+    p.locator('[data-wall-writing=call]').filter(has_text='Lights flickered').wait_for()
+    p.click('#dismiss')
     objectives(p, [clock_in])
     assert not errors, errors
     print('Both lists followed the envelope, tuning, repeated date and token. Neither note added an objective.')

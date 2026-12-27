@@ -997,13 +997,14 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     duplicate: () => claim.mark && papers.has('duplicate') &&
       (claim.stage !== 'posted' || nextClaim(claim, 'copy', duplicateSource)),
   }
-  const hasPaper = id => story() && isPaper(id) && !!(evidence[id] ? evidence[id]() : papers.has(id))
+  const inFolder = id => isPaper(id) && !!(evidence[id] ? evidence[id]() : papers.has(id))
+  const hasPaper = id => story() && inFolder(id)
   // The lid and the player can be separated by a reload before the
   // duplicate is read. Keep only a different, well-formed source.
   for (const id of papers) {
-    if (!hasPaper(id) || id.startsWith('strip') && !heard.has(id.slice(5))) papers.delete(id)
+    if (!inFolder(id) || id.startsWith('strip') && !heard.has(id.slice(5))) papers.delete(id)
   }
-  const loosePapers = () => [...papers].filter(hasPaper)
+  const loosePapers = () => [...papers].filter(inFolder)
   function nextDay() {
     if (!story()) return
     for (const id of dailyPapers) papers.delete(id)

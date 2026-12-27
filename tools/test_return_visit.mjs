@@ -166,6 +166,9 @@ test('opening the map does not turn indoor, injured, busy or airborne walkers in
   const { s, player } = visit()
   assert.equal(returnObstacle(s, player, 100), undefined)
   assert.equal(returnObstacle({ ...s, food: mapperId }, player, 100), undefined)
+  assert.equal(returnObstacle({ ...s, paper: 'railTicket' }, player, 100), undefined)
+  assert.ok(returnObstacle({ ...s, paper: 'railTicket', hold: 'log' }, player, 100))
+  assert.ok(returnObstacle({ ...s, paper: 'benchTicket' }, player, 100, true))
   assert.ok(returnObstacle(s, player, 99))
   // A walker at the temporary health limit can still get home to the shower.
   assert.equal(returnObstacle({ ...s, maxHealth: 85 }, player, 85), undefined)
