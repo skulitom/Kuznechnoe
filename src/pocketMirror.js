@@ -140,8 +140,8 @@ function characterBenefits(s, bag, helmet) {
   return list
 }
 
-function equipment(s, bag, used, slot) {
-  const hand = carried(s, bag).find(item => item.held)
+function equipment(s, bag, used, slot, items) {
+  const hand = items.find(item => item.held)
   const carrying = { log: tr('Бревно', 'Log'), stone: tr('Камень', 'Boulder'), car: tr('Машина', 'Car') }[s.hold]
   const cushion = s.fort?.list && heldBy(s.fort.list, slot) >= 0 && tr('Подушка', 'Cushion')
   const item = carrying || cushion || (s.offer === 'belay' && tr('Страховочная верёвка', 'Belay rope')) || hand?.name || tr('Ничего', 'Empty')
@@ -312,7 +312,7 @@ function effectStrip(icon, harm, temporary) {
   return `<span class="effectStrip">${tiles(harm, 'harm')}${tiles(temporary, 'benefit')}</span>`
 }
 
-export function pocketMirror({ s, bag, aid, icon, slot, used }) {
+export function pocketMirror({ s, bag, aid, icon, slot, used, items = carried(s, bag) }) {
   const h = aid?.status(), helmet = helmets[s.helmet - 1], hat = wornHat(s, slot)
   const harm = ailments(s, h), temporary = []
   const { cold, heat, exposure, affected, minimum } = resistance(s, hat)
@@ -355,7 +355,7 @@ export function pocketMirror({ s, bag, aid, icon, slot, used }) {
     ${points == null ? '' : `<progress max="100" value="${points}" aria-label="${label}"></progress>`}</span>`
   const rows = list => list.map(([shape, label, note]) =>
     `<div>${icon(shape, 17)}<div><b>${label}</b>${note ? `<small>${note}</small>` : ''}</div></div>`).join('')
-  const arms = Math.round((s.arms ?? 1) * 100), gear = equipment(s, bag, used, slot)
+  const arms = Math.round((s.arms ?? 1) * 100), gear = equipment(s, bag, used, slot, items)
   const treat = h?.bleeding && h.dressings && s.mode === 'walk' && !s.swimming && !s.climb
   return `${wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting })}
     <details class="mirrorStatus" name="mirror">

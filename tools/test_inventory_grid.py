@@ -62,11 +62,19 @@ def grid(p, touch=False):
           const e = document.querySelector(k)
           return e.scrollTop === 0 && e.scrollLeft === 0 && e.scrollHeight <= e.clientHeight + 1
         })"""), name
+    # Moving a stack must not tear down the other controls or the preview.
+    untouched = p.query_selector(item('sparklers'))
+    preview = p.query_selector('canvas.equipmentPortrait')
     move(item('alenka'), slot(20))
     assert p.get_attribute(slot(20), 'data-item') == 'alenka'
     assert not p.get_attribute(slot(20), 'data-key')
     move(item('rockets'), slot(20))
     assert p.get_attribute(slot(20), 'data-item') == 'rockets'
+    assert untouched.evaluate('node => node.isConnected')
+    if preview:
+        assert preview.evaluate('node => node.isConnected')
+    assert p.locator('.slot[aria-pressed=true]').count() == 1
+    assert p.get_attribute(slot(20), 'aria-pressed') == 'true'
     move(worn('light'), slot(18))
     assert p.get_attribute(slot(18), 'data-item') == 'light'
     assert not p.get_attribute(worn('light'), 'data-equipped')

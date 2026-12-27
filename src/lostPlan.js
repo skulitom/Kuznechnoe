@@ -82,7 +82,7 @@ function stored(items, gear) {
     return true
   })
 }
-export const kinds = (s, bag) => stored(carried(s, bag), bag.wornTools()).concat(packedGear(s, bag))
+export const kinds = (s, bag, items = carried(s, bag)) => stored(items, bag.wornTools()).concat(packedGear(s, bag))
 
 export function changeClip(s, bag, place, id) {
   const items = carried(s, bag)

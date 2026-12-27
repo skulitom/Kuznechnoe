@@ -56,8 +56,11 @@ export function inventoryDrag(root, drop) {
   root.onpointermove = e => {
     if (e.pointerId !== drag?.pointer) return
     if (!drag.tile.isConnected) return clear()
+    if (!drag.ghost && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return
+    // Hit-test before moving the ghost or changing highlights. A write
+    // between geometry reads can force another layout on every pointer move.
+    const box = root.getBoundingClientRect(), over = destination(e)
     if (!drag.ghost) {
-      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return
       const ghost = drag.ghost = document.createElement('div')
       ghost.className = 'movingItem'
       ghost.setAttribute('aria-hidden', 'true')
@@ -66,17 +69,17 @@ export function inventoryDrag(root, drop) {
       root.append(ghost)
       drag.tile.classList.add('lifting')
     }
-    const box = root.getBoundingClientRect()
     drag.ghost.style.translate = (e.clientX - box.left) + 'px ' + (e.clientY - box.top) + 'px'
+    if (over === drag.over) return
     drag.over?.classList.remove('over')
-    drag.over = destination(e)
-    if (drag.over !== drag.tile) drag.over?.classList.add('over')
+    drag.over = over
+    if (over !== drag.tile) over?.classList.add('over')
   }
   root.onpointerup = e => {
     if (e.pointerId !== drag?.pointer) return
-    const { tile, ghost } = drag, to = destination(e)
+    if (!drag.ghost) return clear()
+    const { tile } = drag, to = destination(e)
     clear()
-    if (!ghost) return
     suppress = e.pointerId
     if (to && tile.isConnected && root.contains(to) && tile !== to) drop(tile, to)
   }
@@ -88,15 +91,17 @@ export function inventoryDrag(root, drop) {
 // Notes and stacked items can be longer than a phone screen. Page whole
 // controls across columns, without moving the slots or scrolling the dialog.
 export function sizeCards(root) {
-  for (const view of root.querySelectorAll('.cardWindow')) {
+  for (const view of root.querySelectorAll('.mirrorStatus[open] .cardWindow, .itemMenu.paged .cardWindow')) {
     const flow = view.firstElementChild
-    if (!flow.offsetWidth) continue
     const pane = view.parentNode
     let nav = pane.querySelector('.cardNav')
     if (nav) nav.hidden = true
-    const width = flow.offsetWidth + 16
-    if (flow.scrollWidth <= flow.offsetWidth + 2) {
+    const column = flow.offsetWidth
+    if (!column) continue
+    const width = column + 16
+    if (flow.scrollWidth <= column + 2) {
       flow.style.translate = ''
+      flow.onfocusin = null
       continue
     }
     if (!nav) {
@@ -134,6 +139,9 @@ export function menuPosition(width, height, size, cell, margin = 8) {
 }
 
 export function placeMenu(menu, anchor) {
+  const nav = menu.querySelector('.cardNav')
+  if (nav) nav.hidden = true
+  menu.classList.remove('paged')
   const container = menu.offsetParent
   if (!container) return
   const area = container.getBoundingClientRect(), rect = anchor?.getBoundingClientRect()
@@ -141,11 +149,12 @@ export function placeMenu(menu, anchor) {
     left: rect.left - area.left, right: rect.right - area.left,
     top: rect.top - area.top, bottom: rect.bottom - area.top,
   }
-  const nav = menu.querySelector('.cardNav')
-  if (nav) nav.hidden = true
-  menu.classList.remove('paged')
   const flow = menu.querySelector('.cardFlow')
   if (flow.offsetHeight > flow.parentNode.clientHeight) menu.classList.add('paged')
+  else if (nav) {
+    flow.style.translate = ''
+    flow.onfocusin = null
+  }
   const { left, top } = menuPosition(area.width, area.height, menu.getBoundingClientRect(), cell)
   menu.style.left = left + 'px'
   menu.style.top = top + 'px'

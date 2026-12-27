@@ -139,7 +139,7 @@ import './catTrack.css'
 import { badges, chapters, riddles, sealed } from './badges.js'
 import { posterOf } from './posterPlan.js'
 import { album, rumours, slotKey, slotKeys, themes } from './pocket.js'
-import { kindName, pockets, verbOf } from './items.js'
+import { carried, kindName, pockets, verbOf } from './items.js'
 import { fitIds } from './fitPlan.js'
 import { food } from './foodPlan.js'
 import { dialId } from './dialPlan.js'
@@ -298,10 +298,10 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   let lastMirror, cardSize, fitting
   const preview = previewWalker({ s, bag, slot, reduced })
   const detail = node => node?.dataset.wear ? '[data-wear="' + node.dataset.wear + '"]' : '.mirrorStatus'
-  function reflect() {
+  function reflect(items = carried(s, bag), used = inPockets(s, bag, items).length) {
     const panel = modal.querySelector('.inventoryMirror')
     if (!panel) return
-    const html = pocketMirror({ s, aid, bag, icon, slot: slot(), used: inPockets(s, bag).length })
+    const html = pocketMirror({ s, aid, bag, icon, slot: slot(), used, items })
     if (lastMirror === html) return
     lastMirror = html
     const opened = panel.querySelector('details[open]'), active = document.activeElement
@@ -334,7 +334,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   }
   const context = () => [dayContext(s, bag), s.tea?.cups.some(Boolean), s.tea?.breakfast].join()
   let shownContext
-  const tick = () => {
+  const tick = (items, used) => {
     if (modal.querySelector('[data-inspection][data-item=token]')) return
     showWatch(modal, s, bag)
     if (page === 'inventory') {
@@ -342,7 +342,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       if (slip) {
         if (shownContext !== context()) return refresh()
       }
-      return reflect()
+      return reflect(items, used)
     }
     const fire = modal.querySelector('[data-blast]')
     if (fire) {
@@ -522,16 +522,17 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   function syncDeck() {
     if (page === 'inventory' && isOpen() && shownDeck !== deckState()) refresh()
   }
-  function inventory(used) {
+  let lastBag
+  function inventory(used, items) {
     shownDeck = deckState()
     if (planning) {
       shownContext = context()
-      return `<div class="inventoryMirror"></div>
+      return { html: `<div class="inventoryMirror"></div>
         <section class="inventoryBag daySheet" aria-label="${objectivesTitle()}">
           ${daySheet(s, bag, icon, bearingTo, bins?.())}
-        </section>`
+        </section>` }
     }
-    entries = pockets(s, bag).concat(gearCells(s, bag, slot()))
+    entries = pockets(s, bag, items).concat(gearCells(s, bag, slot()))
     const keyed = matchMedia('(pointer: fine)').matches, walking = s.mode === 'walk'
     // Number keys follow the tool even while it is clipped to the walker.
     // Spare binoculars still share a single cell in the bag.
@@ -548,7 +549,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       if (!item) return key ? `<div class="slot" data-key="${key}"><kbd>${key}</kbd></div>` : '<div class="slot"></div>'
       const { slot, shape, count, held } = item, name = item.name + (count === null ? '' : ', ' + count)
       return `<button class="slot ${held ? 'held' : ''}" ${key ? `data-key="${key}"` : ''} data-item="${slot}" aria-haspopup="dialog" aria-keyshortcuts="R Shift+F10" ${item.wear ? 'data-wear-only' : ''}
-        aria-pressed="${slot === chosen}" title="${name}" aria-label="${name}">${key ? `<kbd>${key}</kbd>` : ''}
+        aria-pressed="false" title="${name}" aria-label="${name}">${key ? `<kbd>${key}</kbd>` : ''}
         <u ${paint(item)}>${item.art || bagArt(item) || icon(shape, 25)}</u>${count === null ? '' : `<span>${count}</span>`}</button>`
     }
     const title = bag.pack ? tr('Рюкзак', 'Backpack') : tr('Карманы', 'Pockets')
@@ -562,16 +563,35 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       : keyed ? tr('ПКМ — действия · R — осмотреть · Двойной щелчок — взять', 'Right-click for actions · R to inspect · Double-click to take')
       : tr('Перетаскивай вещи между сумкой и снаряжением.', 'Drag items between your bag and equipment.')
     const bench = workshop()
-    return `<div class="inventoryMirror"></div>
-      <section class="inventoryBag" aria-label="${title}">
-        <div class="packMeter">${icon(Backpack, 20)}<b>${title}</b>
+    const meter = `<div class="packMeter">${icon(Backpack, 20)}<b>${title}</b>
           <progress value="${used}" max="${capacity}" aria-label="${title}"></progress><span>${used} / ${capacity}</span>
           ${s.watch ? `<span class="roubles">${money(bag.roubles ?? 0)}</span>` : ''}
           ${craft ? `<button data-craft>${icon(Hammer, 15)}${tr('Сборка', 'Craft')}</button>` : ''}
-        </div>
-        <div class="slots">${cells.join('')}</div>
-        ${bench ? `<div class="fieldNotes">${bench}</div>` : `<small class="slotHint">${note}</small>`}
-      </section>`
+        </div>`
+    const footer = bench ? `<div class="fieldNotes">${bench}</div>` : `<small class="slotHint">${note}</small>`
+    return { title, cells, meter, footer, saved: bag.saved, get html() {
+      return `<div class="inventoryMirror"></div>
+        <section class="inventoryBag" aria-label="${title}">
+          ${meter}<div class="slots">${cells.join('')}</div>${footer}
+        </section>`
+    } }
+  }
+  // Keep the live grid and portrait in place on moves, key assignments and
+  // incoming items. A different bag or a page change needs a fresh layout.
+  function updateGrid(root, before, after) {
+    if (!before?.cells || !after?.cells || before.title !== after.title || before.saved !== after.saved) return false
+    const grid = root.querySelector('.slots')
+    if (!grid) return false
+    closeActions(false)
+    if (before.meter !== after.meter) grid.previousElementSibling.outerHTML = after.meter
+    if (before.footer !== after.footer) grid.nextElementSibling.outerHTML = after.footer
+    const cells = grid.children
+    if (before.cells.length !== after.cells.length) grid.innerHTML = after.cells.join('')
+    else after.cells.forEach((html, i) => {
+      if (html !== before.cells[i]) cells[i].outerHTML = html
+    })
+    select(chosen)
+    return true
   }
   // Generate only the actions for the requested cell, on demand.
   function itemActions(place) {
@@ -683,13 +703,22 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       planning = false
     }
     const previous = view === 'inventory' && page === view && modal.querySelector('.inventoryMirror')
-    const bagTop = previous && modal.querySelector('.inventoryBag').scrollTop
-    const panelTop = previous && previous.scrollTop
     if (!previous) lastMirror = undefined
     page = view
     if (view !== 'craft') reading = undefined
 
-    const kinds = inPockets(s, bag).length
+    const root = modal.querySelector('.screen')
+    const items = view === 'inventory' || view === 'home' ? carried(s, bag) : null
+    const kinds = items ? inPockets(s, bag, items).length : 0
+    const before = lastBag
+    lastBag = view === 'inventory' ? inventory(kinds, items) : undefined
+    if (previous && updateGrid(root, before, lastBag)) {
+      tick(items, kinds)
+      if (focus) root.querySelector(focus)?.focus({ preventScroll: true })
+      return
+    }
+    const bagTop = previous && modal.querySelector('.inventoryBag').scrollTop
+    const panelTop = previous && previous.scrollTop
     const apps = {
       achievements: [tr('Достижения', 'Achievements'), Trophy, bag.earned.size, Object.keys(badges).length],
       cats: [tr('Кошки', 'Cats'), Cat, bag.seen.size, bag.knownCats().length],
@@ -698,7 +727,6 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       ...(s.watch && bag.linked && { notebook: [tr('Открытия', 'Discoveries'), NotebookPen, ''] }),
       summits: [tr('Вершины', 'Summits'), FlagTriangleRight, bag.signed.size, tops.length],
     }
-    const root = modal.querySelector('.screen')
     const home = view === 'home'
     if (home && s.watch && root.dataset.page !== 'home') bag.observeDate?.(s.watch.day)
     root.dataset.page = view
@@ -750,7 +778,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
        <div class="phoneList" tabindex="0" aria-label="${title}">
          ${
            view === 'notebook' ? notebook(s, bag, icon) : view === 'cheats' ? cheats() : view === 'wallpaper' ? wallpapers() : view === 'inventory'
-             ? inventory(kinds)
+             ? lastBag.html
              : `
            <div class="meter"><progress value="${apps[view][2]}" max="${apps[view][3]}"></progress>
            ${apps[view][2]} / ${apps[view][3]}</div>
@@ -767,7 +795,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       previous.scrollTop = panelTop
       root.querySelector('.inventoryBag').scrollTop = bagTop
     }
-    tick()
+    if (lastBag?.cells) select(chosen)
+    tick(items, kinds)
     if (view === 'inventory') sizeInventory(root)
     if (focus) root.querySelector(focus)?.focus({ preventScroll: true })
     if (view === 'achievements') root.querySelector('.entry.fresh')?.scrollIntoView({ block: 'center' })
@@ -789,7 +818,10 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   }
   function select(id) {
     chosen = id
-    for (const b of modal.querySelectorAll('.slot[data-item]')) b.setAttribute('aria-pressed', b.dataset.item === id)
+    const previous = modal.querySelector('.slot[aria-pressed=true]')
+    if (previous && previous.dataset.item === id) return
+    previous?.setAttribute('aria-pressed', 'false')
+    if (id) modal.querySelector(`.slot[data-item="${id}"]`)?.setAttribute('aria-pressed', 'true')
   }
   function closeActions(focus = true) {
     const menu = modal.querySelector('.itemMenu')
@@ -1198,6 +1230,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     if (!timer || isOpen()) return false
     read()
     clearInterval(timer)
+    lastBag = lastMirror = undefined
     cardSize?.disconnect()
     preview.dispose()
     fitting?.dispose()

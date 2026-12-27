@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { play } from '../src/gameMode.js'
 import { pockets } from '../src/items.js'
 import { pocket } from '../src/pocket.js'
-import { inventoryGrid, menuPosition, inspectionTarget } from '../src/inventoryGrid.js'
+import { inventoryDrag, inventoryGrid, menuPosition, inspectionTarget } from '../src/inventoryGrid.js'
 import { gearCells } from '../src/pocketMirror.js'
 import { changeWear, space } from '../src/lostPlan.js'
 
@@ -105,4 +105,34 @@ test('actions open on the roomier side of the cell and fit against the screen ed
   assert.deepEqual(menuPosition(800, 500, card, right), { left: 371, top: 232 })
   assert.deepEqual(menuPosition(336, 276, card, left), { left: 8, top: 8 })
   assert.deepEqual(menuPosition(800, 500, card, null), { left: 240, top: 120 })
+})
+
+test('plain clicks skip drag hit testing and an unchanged target stays highlighted', t => {
+  const highlights = [], drops = []
+  let hits = 0
+  const target = { classList: { add: tag => highlights.push(tag), remove: tag => highlights.push('-' + tag) } }
+  const tile = {
+    isConnected: true, closest: () => tile, setPointerCapture() {}, querySelector() {},
+    classList: { add() {}, remove() {} },
+  }
+  const root = {
+    addEventListener() {}, append() {}, contains: () => true, querySelector: () => tile,
+    getBoundingClientRect: () => ({ left: 0, top: 0 }),
+  }
+  globalThis.document = {
+    elementFromPoint() { hits++; return { closest: () => target } },
+    createElement: () => ({ style: {}, setAttribute() {}, remove() {} }),
+  }
+  t.after(() => { delete globalThis.document })
+  inventoryDrag(root, (from, to) => drops.push([from, to]))
+  const press = { pointerId: 1, isPrimary: true, target: tile, clientX: 1, clientY: 1 }
+  root.onpointerdown(press)
+  root.onpointermove({ ...press, clientX: 4 })
+  root.onpointerup(press)
+  assert.equal(hits, 0)
+  root.onpointerdown(press)
+  for (let x = 10; x < 20; x++) root.onpointermove({ ...press, clientX: x })
+  root.onpointerup({ ...press, clientX: 20 })
+  assert.deepEqual(highlights, ['over', '-over'])
+  assert.deepEqual(drops, [[tile, target]])
 })

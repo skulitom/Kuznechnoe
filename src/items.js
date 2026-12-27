@@ -251,10 +251,14 @@ export function carried(s, bag, settle = true) {
 }
 
 // The same by number: one place for each, with what is in the hand on top, or else the whole kind.
-export function pockets(s, bag) {
-  const all = carried(s, bag)
-  return [...new Set(all.map(i => i.slot))].map(slot => {
-    const items = all.filter(i => i.slot === slot), top = items.find(i => i.held) ?? items[0]
+export function pockets(s, bag, all = carried(s, bag)) {
+  const stacks = new Map()
+  for (const item of all) {
+    if (!stacks.has(item.slot)) stacks.set(item.slot, [])
+    stacks.get(item.slot).push(item)
+  }
+  return Array.from(stacks, ([slot, items]) => {
+    const top = items.find(i => i.held) ?? items[0]
     if (items.length === 1) return { ...top, items }
     const count = items.reduce((n, i) => n + (i.count ?? 1), 0)
     return { ...top, items, count, ...(!top.held && { name: kindName(slot) }) }
