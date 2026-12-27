@@ -199,7 +199,7 @@ A snack restores 4 HP immediately and supplies up to 12 HP as you walk. A cooked
 
 | Effect | What happens | What helps |
 | --- | --- | --- |
-| Infected | A discarded ferrite aerial carries a mysterious signal. Picking it up barehanded halves healing for 90 seconds. | Wear work gloves. Each portion of lingonberries or berry mors takes 30 seconds off the timer. |
+| Infected | Picking up a ferrite aerial barehanded or exposing a bleeding cut to contamination halves healing for 90 seconds. | Wear work gloves when scavenging and bandage cuts before entering the workshop. Each portion of lingonberries or berry mors takes 30 seconds off the timer. |
 | Bleeding | A cut on sharp rock or ballast drains HP faster when you run. | Sit down, use a dressing or ask a friend. A hematogen bar halves the remaining bleeding time. |
 | Poisoned | Three seconds stuck in a bog costs 1 HP per second for 15 seconds, down to 35 HP. | Mineral water clears the effect. Rubber boots keep you from getting stuck. |
 | Frozen | Severe cold prevents sprinting and can drain HP. | Get to shelter or a campfire and have hot tea or fish soup. |
@@ -210,6 +210,12 @@ A snack restores 4 HP immediately and supplies up to 12 HP as you walk. A cooked
 | Ringing ears | Close firecrackers, rocket bursts and quarry blasts muffle nearby sounds for 12 seconds. | Keep your distance. An ushanka cuts the duration in half. |
 | Nettle sting | Brushing nettles weakens grip and arm recovery by 25% for 75 seconds. If you’re also Shocked, only the stronger penalty applies. | Wear gaiters or apply a plantain leaf. A friend can help. |
 | Soaked | Swimming, 8 seconds in rain or 4 in a thunderstorm leave you wet. You get cold 50% faster and cool down from heat twice as fast. | Dry off in 45 seconds out of the rain. Drying is four times faster indoors and eight times faster by a campfire. |
+| Dehydrated | Sprinting for 20 seconds in clear summer daytime sun halves arm recovery. The strongest of thirst, shock and nettle sting sets the recovery penalty. | Drink water, juice or tea, or stop sprinting in the sun for 45 seconds. |
+| Dazed | A heavy fall or a close blast from a large firecracker, rocket or quarry charge prevents sprinting and fast climbing for 5 seconds. | Wear a helmet. You can still walk, swim and climb at a normal pace. |
+| Entangled | Crossing the middle of ripe burdock slows you by 40% for 10 seconds. | Pull off the burs or go for a swim. |
+| Contaminated | Spend 8 seconds in an active hot or cold aisle in the Fold workshop and your maximum HP starts dropping by 1 per second, down to 80. | Wear the copper-lined coat. Leave the aisle to stop the loss. Your limit returns to 100 after 60 seconds away or a shower at home. You can travel by map at the reduced limit. |
+| Disoriented | Turning on the Fold dial makes the compass drift for 20 seconds. Look for the question mark on the pointer. | Check the map for your true heading. With reduced motion the compass holds a fixed offset. |
+| Feverish | After a minute of untreated infection, climbing costs 25% more effort and you become more sensitive to heat and cold for the last 30 seconds. | Lingonberries or berry mors prevent the fever or end it early. |
 | Haste | Walk and run 20% faster for 20 seconds. | Eat a bar of chocolate or drink home-brewed coffee. |
 | Tank | Gain 25 temporary HP that absorb damage first and expire after 45 seconds. | Eat pelmeni, borscht, shchi or fish cooked over a campfire. |
 
