@@ -17,6 +17,7 @@ import { finderWalk } from './pocketFinder.js'
 import { markerColor, partySize } from './partyPlayers.js'
 import { waveDuration, wavePose } from './wave.js'
 import { strikeTime } from './pals.js'
+import { signalGrade } from './catSignal.js'
 import { canShare, sparkCatcher } from './sparkShare.js'
 import { readPlanted, writePlanted } from './fireworks.js'
 import { readDoors, sharedDoors } from './sharedDoors.js'
@@ -45,7 +46,7 @@ const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) ===
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ journal, bagSaved, keepSky, watch, world, s, player, ground, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onWake, onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, tea, home = () => ({}), doing = () => null, onWords, onNear = () => {}, letGo, lockMouse }) {
+export function together({ journal, bagSaved, keepSky, watch, world, s, player, ground, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onWake, onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, onTrail, trailNow, tea, home = () => ({}), doing = () => null, onWords, onNear = () => {}, letGo, lockMouse }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
@@ -488,14 +489,15 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
         }
         return invalidate()
       }
-      if (what === 'whistle') entry.calling = 2.4
+      if (what === 'whistle' || signalGrade(what)) entry.calling = 2.4
       else if (what !== 'hand' && what !== 'held' && what !== 'tear') for (const each of [slot, to]) if (each !== party.slot && visitors.has(each)) visitors.get(each).strike = strikeTime
       if (what === 'bur' && to === party.slot && s.worn?.length) {
         // The one that is hardest to reach yourself.
         const i = Math.max(0, s.worn.findIndex(b => !b.part && b.z > 0))
         s.worn = s.worn.filter((_, j) => j !== i)
       }
-      onSign(what, p, to === party.slot && what !== 'bur')
+      if (signalGrade(what)) onSign(what, p, false, to)
+      else onSign(what, p, to === party.slot && what !== 'bur')
       invalidate()
     },
     onBur(shot, slot) {
@@ -538,6 +540,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       return grown
     },
     walkedNews: () => walked()?.news() ?? [],
+    onTrail, trailNow,
     onTea(text, pose, slot) {
       invalidate()
       if (!pose) visiting()
@@ -1300,6 +1303,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     },
     point: party.point,
     beacon: party.beacon,
+    trail: party.trail,
     aid: party.aid,
     // Don't occupy the link when everybody is across town. Allow a
     // little travel since the last pose, even for a running friend.
@@ -1308,7 +1312,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     },
     sign(what, to) {
       const entry = visitors.get(to)
-      if (entry && what !== 'bur' && what !== 'found') entry.strike = strikeTime
+      if (entry && what !== 'bur' && what !== 'found' && !signalGrade(what)) entry.strike = strikeTime
       party.sign(what, to)
     },
     throwSnowball: party.throwSnowball,

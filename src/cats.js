@@ -6,6 +6,7 @@ import { birchSprig, catLighting, catModel, petModel, strideLength, trotLength, 
 import { acts, angling, carry, recognition, regularMeals, sprigTrust, comfort, companions, dash, doze, fright, give, groom, interest, irritated, keen, lie, napSites, natures, nuzzle, offered, pastime, sees, sit, solitude, springs, stalk, startled, stretch, stretching, wash, welcome } from './catNature.js'
 import { boxTime } from './catCarton.js'
 import { offerLasers } from './catLaser.js'
+import { signalRange, signalTime } from './catSignal.js'
 import { catCall, cries, cryKinds, mouthAt } from './catVoice.js'
 import { catPaths, distancesFrom, junctions } from './catPaths.js'
 import { animalFloor, driftFar } from './snowDepth.js'
@@ -17,6 +18,7 @@ import { flatStep, flatDepth } from './flatPlan.js'
 import { story } from './gameMode.js'
 import { inTicketOffice } from './ticketPlan.js'
 import { shopAt } from './openShops.js'
+import { foldInside } from './foldRoomPlan.js'
 import { inGrocer } from './grocerPlan.js'
 import { aboard } from './stationPlan.js'
 import { chance, offPath, writeCats } from './sharedCats.js'
@@ -514,7 +516,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     let before = land.level(x, z)
     for (let i = playing ? 0 : 1; i <= parts; i++) {
       const a = x + (u - x) * i / parts, b = z + (v - z) * i / parts, y = land.level(a, b)
-      if (playing && (!Number.isFinite(y) || indoors(a, b) || aboard(a, b) || land.iced?.(a, b) ||
+      if (playing && (!Number.isFinite(y) || indoors(a, b) || foldInside(a, b) || aboard(a, b) || land.iced?.(a, b) ||
           land.thawed?.(a, b) || land.places?.low?.(a, b))) return false
       // The edge of the ice is a small hop.
       if (Math.abs(y - before) > (land.iced?.(a, b) ? .3 : .2) || !land.open(a, b)) return false
@@ -534,14 +536,16 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     return mine ? p.mode === 'walk' && !p.wading && (!p.onIce || angling(p) || !!offered(p)) && !land.aloft?.() : !p.roof && !p.upper && !(p.depth > .03)
   }
 
+  function willing(k) {
+    return !!land.open && reachable(k) && !k.p.hid && k.p.busy !== 'away' &&
+      !c.alarm && !c.pending && !c.stroked && !c.friend && !scared && !listening &&
+      !led && !regard && !c.low && !c.sleep && !c.lie && !c.wash && !c.groom && !c.nuzzle && !c.stretch
+  }
   // Only the host offers a spot, to a free street cat on the same stretch
   // of open ground. Remember each turn so it can retrace the whole game.
   c.playing = k => visit?.phase === 'laser' && visit.player === k
   c.chase = k => {
-    if (!land.open || !reachable(k) || k.p.hid || k.p.busy === 'away' ||
-        c.alarm || c.stroked || c.friend || scared || listening ||
-        led || regard || c.low || c.sleep || c.lie || c.wash || c.groom || c.nuzzle || c.stretch ||
-        (!c.playing(k) && (visit || c.act !== sit))) return false
+    if (!willing(k) || (!c.playing(k) && (visit || c.act !== sit))) return false
     const mark = k.dot, here = [c.x, c.z]
     if (!clear(here, [mark.x, mark.z], true)) return false
     const track = visit?.track ?? []
@@ -567,6 +571,19 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     sampled = null
     c.become(sit)
     c.news = true
+  }
+  // A familiar signal is a definite invitation, unlike the ordinary whistle.
+  // Check the whole line, even the last metre where a wall might divide them.
+  c.canSignal = (k, grade) => {
+    const range = signalRange(grade)
+    return !visit && c.act === sit && range > 0 && distance(k, c) <= range &&
+      !k.p.onIce && !k.p.jump && !k.p.jumping && willing(k) && clear([c.x, c.z], [k.x, k.z], true)
+  }
+  c.answerSignal = (k, grade) => {
+    call(k, signalTime(grade))
+    visit.signal = grade
+    c.hush = 0
+    c.say('trill', 12)
   }
   // Had enough. It sits and looks after them for a moment before it goes home.
   function part(pause = 2.4 + 3.4 * roll(), hurry = false) {
@@ -901,7 +918,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
       return true
     }
   }
-  c.visits = k => visit?.k === k && visit.phase === 'with'
+  c.visits = k => visit?.phase === 'with' && (k ? visit.k === k : visit.k.mine)
   c.watching = other => regard?.cat === other && !visit && !c.friend && !c.stroked && !upset(c.act)
   c.greet = (other, seconds) => {
     met = 80
@@ -916,7 +933,8 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     const v = visit, { k } = v, d = distance(k, c), say = (kind, hush) => { if (!hushed()) c.say(kind, hush) }
     // Nobody walks away from a piece of sausage in a hurry.
     v.left -= petting ? 0 : offered(k.p) || angling(k.p) ? .4 * dt : dt
-    if (!petting && (v.left <= 0 || d > (v.recognised ? 22 : 14) || v.track.length > 170 || !reachable(k))) {
+    const reach = v.signal ? signalRange(v.signal) : v.recognised ? 22 : 14
+    if (!petting && (v.left <= 0 || d > reach || v.track.length > 170 || !reachable(k))) {
       const lost = v.left > 0 || d > behind
       part()
       if (lost && roll() < .5 * c.nature.chatty) say('meow')
@@ -925,7 +943,8 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     // Where they have walked, a cat can walk too. A jump over a fence is another matter.
     const last = v.way.at(-1) ?? [c.x, c.z], gone = Math.hypot(k.x - last[0], k.z - last[1])
     if (!v.near && gone > crumb && !(k.p.jump > .05) && !k.p.jumping) {
-      if (Math.abs(land.level(k.x, k.z) - land.level(...last)) > .5 || (gone > 3 * crumb && !clear(last, [k.x, k.z]))) return part()
+      if (Math.abs(land.level(k.x, k.z) - land.level(...last)) > .5 ||
+          (v.signal || gone > 3 * crumb) && !clear(last, [k.x, k.z], !!v.signal)) return part()
       v.way.push([k.x, k.z])
     }
     // Two cats at the same feet leave room for each other.
@@ -1092,7 +1111,11 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
   // Over open ground, from point to point. The caller says how fast at most.
   function roam(s, people, dt, petting, others, lead, hushed) {
     let to = null, want = 0, stop = Infinity
-    if (visit?.phase === 'with' && lead) keepCompany(others, dt, petting, hushed)
+    if (visit?.phase === 'with' && lead) {
+      const { k } = visit
+      if (visit.signal && (!people.includes(k) || k.p.hid || k.p.busy === 'away' || sky.weather === 'thunderstorm')) part(0)
+      else keepCompany(others, dt, petting, hushed)
+    }
     let pose
     if (visit?.phase === 'laser') {
       const v = visit, { mark, player, track } = v
@@ -1235,7 +1258,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
           visit.look = 1.6
           for (const i of [visit.way.length - 1, visit.way.length >> 1, visit.way.length >> 2]) {
             const p = visit.way[i]
-            if (i > 1 && Math.hypot(p[0] - c.x, p[1] - c.z) < 12 && clear([c.x, c.z], p, !!visit.mark)) {
+            if (i > 1 && Math.hypot(p[0] - c.x, p[1] - c.z) < 12 && clear([c.x, c.z], p, !!(visit.mark || visit.signal))) {
               visit.way.splice(0, i)
               break
             }
@@ -1345,9 +1368,9 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
       step = Math.hypot(mx, mz)
       // A turn can bow out of the checked line, and a new obstacle can
       // appear mid-chase. Also check the actual stride on the way home.
-      if (step > 0 && visit?.mark && !clear([c.x, c.z], [c.x + mx, c.z + mz], true)) {
+      if (step > 0 && (visit?.mark || visit?.signal) && !clear([c.x, c.z], [c.x + mx, c.z + mz], true)) {
         speed = step = 0
-        if (visit.phase === 'laser') part(0)
+        if (visit.phase !== 'home') part(0)
       }
       if (step > 0) {
         c.x += mx
@@ -1625,11 +1648,14 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
   const point = new T.Vector3()
   const watched = onlookers()
   // What the cats have just said, for whoever is there to hear it.
-  const words = [], whistles = new Set()
+  const words = [], whistles = new Set(), signals = new Map()
   let stroke, closeMotion = false, about = false, silence = 0
   let bedside, bedsidePurr = false
   const hushed = () => silence > 0
   const roaming = spots.slice(0, cats.length)
+  // Only the permanent street cats have a signal. Never look up a hidden
+  // cat by name, even on a signal received from another walker.
+  const streetCat = name => spots[cats.findIndex(c => c.name === name)]
   function nyushaState() {
     if (nyusha.pending || nyusha.alarm || upset(nyusha.act)) return 'upset'
     if (stroke?.cat === nyusha || nyusha.friend || nyusha.fond) return 'busy'
@@ -1750,6 +1776,16 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
       const fond = c.fond ?? 0
       c.fond = Math.max(0, Math.min(1, fond + (c.friend ? 1.7 : -2.4) * dt))
       if (c.fond !== fond || c.friend) redraw ||= distance(s, c) <= sight
+    }
+    // Recheck the caller, the named cat and the route on the host's walk.
+    if (signals.size) {
+      if (lead && s.weather !== 'thunderstorm') for (const k of people) {
+        const request = signals.get(k.id)
+        if (!request || roaming.some(c => c.visits(k))) continue
+        const { cat, grade } = request
+        if (cat.canSignal(k, grade)) cat.answerSignal(k, grade)
+      }
+      signals.clear()
     }
     // The host picks just the closest street cat. The usual pose and
     // voice updates carry its answer, even to friends who heard the whistle.
@@ -1975,6 +2011,15 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
       return nyusha.root
     },
     whistle(slot = 'me') { whistles.add(slot) },
+    canSignal(name, grade, s) {
+      const cat = streetCat(name)
+      return !!cat && stroke?.cat !== cat && s.weather !== 'thunderstorm' && !roaming.some(c => c.visits()) &&
+        cat.canSignal({ p: s, mine: true, x: s.x, z: s.z }, grade)
+    },
+    signal(name, grade, slot = 'me') {
+      const cat = streetCat(name)
+      if (cat && signalRange(grade)) signals.set(slot, { cat, grade })
+    },
     // Where the ground is open and how high it is, once the walker knows, and where the birds are.
     explore: more => Object.assign(land, more),
     // Whether friends should hear at once what a cat is up to.

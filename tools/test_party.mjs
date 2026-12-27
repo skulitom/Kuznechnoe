@@ -81,6 +81,33 @@ after(() => {
   for (const party of walks) party.leave()
 })
 
+test('a shared walk pools Tishka clues on joining, after a find and for late arrivals', async () => {
+  const bags = [1, 2, 0].map(tishkaTrail => pocket(undefined, () => ({
+    getItem: () => JSON.stringify({ tishkaTrail }), setItem() {},
+  }), null))
+  const people = bags.map(bag => person({}, {
+    trailNow: () => bag.tishkaTrail, onTrail: bits => bag.followTishka(bits),
+  }))
+  const [host, guest, late] = people
+  try {
+    await group(host, guest)
+    await until(() => bags[0].tishkaTrail === 3 && bags[1].tishkaTrail === 3)
+    bags[1].followTishka(4)
+    guest.party.trail(bags[1].tishkaTrail)
+    await until(() => bags[0].tishkaTrail === 7)
+    bags[0].petCat('Tishka')
+    assert.ok(bags[0].answerTishka('wool'))
+    late.party.start(host.code)
+    await until(() => bags[2].tishkaTrail === 7)
+    for (const bag of bags.slice(1)) {
+      assert.equal(bag.petted.has('Tishka'), false)
+      assert.equal(bag.knowsRecipe('signal'), false)
+    }
+  } finally {
+    for (const p of people.reverse()) p.party.leave()
+  }
+})
+
 test('only the host can announce the time or start an automatic morning', async () => {
   const news = [[], [], []]
   const groupPages = await group(...news.map((list, i) => person({ x: base.x + i }, {

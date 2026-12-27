@@ -1946,6 +1946,41 @@ test('a pending hat never hides the last confirmed drop and comes back just once
   assert.deepEqual(returned, ['cap'])
 })
 
+test('signal whistles address street cats while ordinary signs still only address player slots', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
+  const peer = new EventEmitter(), heard = []
+  peer.open = true
+  peer.destroy = () => peer.emit('close')
+  let ticket
+  const host = walkParty({
+    makePeer: () => peer, changed: (_, key) => { ticket = key }, sample: () => base, receive() {},
+    onSign: (...args) => heard.push(args),
+  })
+  t.after(() => host.leave())
+  host.start()
+  peer.emit('open')
+  const join = () => {
+    const c = connection()
+    peer.emit('connection', c)
+    c.emit('data', 'join ' + invitation(ticket).key)
+    c.emit('data', 'sign callone 1')
+    c.emit('data', JSON.stringify(base))
+    return c
+  }
+  const a = join(), b = join()
+  for (const what of ['callone', 'calltwo 8', 'calltwo -1', 'callone 01', 'calltwo 0 1', 'five 4', 'found 7'])
+    a.emit('data', 'sign ' + what)
+  assert.deepEqual(heard, [])
+  a.emit('data', 'sign callone 0')
+  a.emit('data', 'sign calltwo 1')
+  t.mock.timers.tick(150)
+  a.emit('data', 'sign calltwo 7')
+  assert.deepEqual(heard, [['callone', 0, 1], ['calltwo', 7, 1]])
+  assert.deepEqual(b.out.filter(m => m.startsWith('from 1 sign ')), ['from 1 sign callone 0', 'from 1 sign calltwo 7'])
+  host.sign('calltwo', 0)
+  assert.ok(a.out.includes('sign calltwo 0'))
+})
+
 test('what the host let through reaches a guest in full, even if a stall brings it all at once', t => {
   const peer = new EventEmitter(), c = connection(), seen = {}
   const count = what => () => { seen[what] = (seen[what] ?? 0) + 1 }

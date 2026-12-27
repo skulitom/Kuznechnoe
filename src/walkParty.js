@@ -16,6 +16,8 @@ import { partySize } from './partyPlayers.js'
 import { blastCooldown } from './quarry.js'
 import { canPickUp, passes, readThing, writeThing } from './tossPlan.js'
 import { signs } from './pals.js'
+import { signalGrade } from './catSignal.js'
+import { validTrail } from './tishkaCase.js'
 import { readAid } from './aidTogether.js'
 import { holds, readHeavy } from './heavyPlan.js'
 import { readPoint, writePoint } from './pointing.js'
@@ -399,7 +401,7 @@ const channels = { tv: 'study', lounge: 'lounge' }
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSound, onSign, onAid, onPoint, onBeacon, onThrow, onPaint, nextPaint, onSketch, nextSketch, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onWalked, walkedNews, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, onDawn, watchNow, onWatch, clock,
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSound, onSign, onAid, onPoint, onBeacon, onThrow, onPaint, nextPaint, onSketch, nextSketch, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onWalked, walkedNews, onTrail, trailNow, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, onDawn, watchNow, onWatch, clock,
   // Most people just close the tab. After so long without the host, the friend with the lowest
   // number leads on, and after a quarter as long again the next one.
   calm = 25000 }) {
@@ -1005,6 +1007,13 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           broadcast(data, 0, true)
           return
         }
+        // Only the three physical clues travel. A host rebroadcasts a union
+        // only when it grew, so two walkers cannot echo a find indefinitely.
+        if (data.startsWith('trail ')) {
+          const bits = data.length === 7 && Number(data[6])
+          if (link.ready && validTrail(bits) && onTrail?.(bits) && host) broadcast('trail ' + trailNow(), 0, true)
+          return
+        }
         // Where somebody has been, for the map of the story. Friends who meet put theirs together.
         if (data.startsWith('walked ')) {
           if (!link.ready) return
@@ -1124,8 +1133,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         // through may reach the others all at once, after a stall.
         // A whistle, a high five, a clink or a bur picked off a friend's coat.
         if (data.startsWith('sign ')) {
-          const [, what, to] = link.ready && /^sign ([a-z]{3,7})(?: ([0-3]))?$/.exec(data) || [], now = Date.now()
-          if (!signs.includes(what)) return
+          const [, what, to] = link.ready && /^sign ([a-z]{3,7})(?: ([0-7]))?$/.exec(data) || [], now = Date.now()
+          // Only a signal whistle addresses one of the eight street cats.
+          if (signalGrade(what) ? to === undefined : !signs.includes(what) || +to >= partySize) return
           link.signs ??= new Map()
           if (host && now < (link.signs.get(source) ?? 0)) return
           link.signs.set(source, now + 120)
@@ -1386,6 +1396,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           for (const text of summitNews?.() ?? []) conn.send('summit ' + text)
           for (const text of ropeNews?.() ?? []) conn.send('rope ' + text)
           for (const text of walkedNews?.() ?? []) conn.send('walked ' + text)
+          if (trailNow?.()) conn.send('trail ' + trailNow())
           if (doorsNow) conn.send('doors ' + doorsNow())
           if (teaNow) conn.send('tea ' + teaNow())
           sendWatch(link, Date.now())
@@ -1527,6 +1538,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           } else if (!link.toldWalked && link.lastPose) {
             link.toldWalked = true
             for (const text of walkedNews?.() ?? []) conn.send('walked ' + text)
+            if (trailNow?.()) conn.send('trail ' + trailNow())
           }
         }
         // Late joiners get the older strokes first, a few packets at a time.
@@ -1688,6 +1700,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     },
     point(at) {
       if (room?.links.size) broadcast('point ' + writePoint(at), 0, true)
+    },
+    trail(bits) {
+      if (validTrail(bits)) broadcast('trail ' + bits, 0, true)
     },
     beacon(mark) {
       if (!room) return false
