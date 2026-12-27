@@ -4743,8 +4743,9 @@ function navigate(groundStep, preview) {
       if (!e.ctrlKey) inspector.key(e, k)
       return
     }
-    // Plain Tab opens the bag on a walk. In dialogs and menus it moves focus.
-    const bagTab = k === 'tab' && s.mode === 'walk' && !modal.open && !menuOpen() && !e.shiftKey && !e.defaultPrevented
+    // Plain Tab toggles the bag. Other pages and Shift+Tab keep focus navigation.
+    const bagTab = k === 'tab' && s.mode === 'walk' && !e.shiftKey && !e.defaultPrevented &&
+      !e.isComposing && (modal.open ? phone.page === 'inventory' : !menuOpen())
     if ((k === 'q' || k === 'i' || bagTab) && !e.ctrlKey && (!modal.open || phone.isOpen()) &&
         !e.target.isContentEditable && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
       e.preventDefault()
@@ -4803,7 +4804,7 @@ function navigate(groundStep, preview) {
       e.preventDefault()
       if (e.repeat) return
       const id = pockets(s, bag).find(i => i.key === digit)?.slot
-      if (!id) return belt.show()
+      if (!id) return heldItem(s) && !world.cats.petting ? take(null) : belt.show()
       toggleItem(id)
       return
     }

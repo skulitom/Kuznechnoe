@@ -51,7 +51,7 @@ def grid(p, touch=False):
             return slot.right <= box.left || slot.left >= box.right
           })
         }""")
-        p.keyboard.press('Tab')
+        p.keyboard.press('Shift+Tab')
     assert p.locator('.slots > .slot').count() == 20
     assert p.locator('.slots > .slot[data-key]').count() <= 10
     for name in ['rockets', 'alenka', 'sparklers']:

@@ -1431,7 +1431,13 @@ with sync_playwright() as pw:
         key('Tab')
         expect(False)
         assert p.locator('[data-page=inventory] .slots').is_visible()
+        key('Shift+Tab')
+        assert p.locator('[data-page=inventory] .slots').is_visible()
         key('Tab')
+        expect(True)
+        assert not p.locator('[data-page=inventory] .slots').is_visible()
+        key('Tab')
+        expect(False)
         assert p.locator('[data-page=inventory] .slots').is_visible()
         click('[data-craft]')
         assert p.locator('.craftEmpty').is_visible()
@@ -1440,6 +1446,11 @@ with sync_playwright() as pw:
         assert p.locator('[data-page=inventory] .slots').is_visible()
         key('i')
         expect(True)
+        key('1')
+        assert state()['phone']['held'] == 'lens'
+        key('0')
+        assert state()['phone']['held'] is None
+        assert state()['phone']['shortcuts'][0] == 'lens'
         if args.smoke:
             # First free the mouse and reveal the view switcher, then open the main menu.
             key('Escape')
