@@ -61,3 +61,39 @@ test('a single set of marks lasts through a walk, with two fresh cuts at dawn', 
   show(s)
   assert.ok(cuts < 500, 'an old save takes bounded work')
 })
+
+test('the wrapped spoon appears on the empty corner of the carton after the radio reply', t => {
+  const { document } = globalThis
+  t.after(() => { globalThis.document = document; play('explore') })
+  const pen = { clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {} }
+  globalThis.document = { createElement: () => ({ getContext: () => pen }) }
+  const scene = new Scene(), show = observerView(scene)
+  const wallChalk = { day: 2, line: [12], strip: 'joined', signal: { day: 3, keys: 13, time: '14:17' } }
+  const s = { ...bed, mode: 'walk', watch: { day: 3 }, wallChalk }
+  play('tuesday')
+  show(s)
+  const [camp] = scene.children
+  camp.updateMatrixWorld()
+  const eye = camp.localToWorld(new Vector3(.12, 1.77, 1.86))
+  function surface(x, z) {
+    const above = camp.localToWorld(new Vector3(x, 1, z))
+    const [hit] = new Raycaster(above, new Vector3(0, -1, 0)).intersectObject(camp)
+    const [seen] = new Raycaster(eye, hit.point.clone().sub(eye).normalize()).intersectObject(camp)
+    assert.ok(seen.point.distanceTo(hit.point) < .002, 'clear view from the foot of the bed')
+    return camp.worldToLocal(hit.point).y
+  }
+  const bowl = () => surface(.56, .803)
+  const box = bowl()
+  assert.ok(box > .034 && box < .036)
+  s.watch.day++
+  show(s)
+  const cloth = surface(.56, .833), handle = surface(.69, .788)
+  assert.ok(bowl() > cloth && handle > cloth && cloth > box)
+  assert.ok(surface(.548, .805) > bowl(), 'raised bowl rim')
+  assert.ok(surface(.632, .795) > handle, 'fold over the shank')
+  show({ ...s, wallChalk: undefined })
+  assert.equal(bowl(), box)
+  play('explore')
+  show(s)
+  assert.ok(!camp.visible)
+})

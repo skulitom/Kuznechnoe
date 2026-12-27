@@ -21,9 +21,19 @@ export function calendarTarget(s, eye, offBy) {
   if (off < .025 + Math.atan2(.125, distance)) return { kind: 'calendar', what: torn ? 'train' : 'leaf', at, off }
 }
 
+export function calendarChalk(s) {
+  const mark = s.wallChalk
+  if (mark?.strip === 'joined' && s.watch?.day > mark.day && s.routine?.knocked) return mark.line
+}
+
+// Keep the same slightly uneven row of pencil rings on the wall and in Inspect.
+export function signalMarks(keys) {
+  return [0, -1, 1, 0, -1, 1].map((y, i) => ({ x: i * 32 - 80, y, hit: !!(keys & (1 << i)) }))
+}
+
 // Small two-colour print with the same misprint on every leaf.
 const red = '#b63526', blue = '#1c5262', cream = '#f8e7bf'
-function print(line, chalk) {
+function print(line, chalk, keys) {
   const paper = document.createElement('canvas')
   paper.width = 384
   paper.height = 480
@@ -72,7 +82,18 @@ function print(line, chalk) {
     stroke(line, '#154b74')
     c.restore()
   }
-  block(30, 329, 324, 4, red)
+  if (keys) {
+    block(30, 329, 56, 4, red)
+    block(298, 329, 56, 4, red)
+    c.fillStyle = c.strokeStyle = '#156963'
+    c.lineWidth = 3.5
+    for (const { x, y, hit } of signalMarks(keys)) {
+      c.beginPath()
+      c.arc(192 + x, 332 + y, 7.5, 0, Math.PI * 2)
+      if (hit) c.fill()
+      c.stroke()
+    }
+  } else block(30, 329, 324, 4, red)
   text('ВТОРНИК', 382, 47, blue, 'sans-serif')
   // The little station board is printed underneath the rolling stock.
   c.fillStyle = red
@@ -191,16 +212,18 @@ function make() {
     stand.add(page)
     return page
   })
-  function imprint(page, line, chalk) {
-    if (page.userData.line === line && page.userData.chalk === chalk) return
+  function imprint(page, line, chalk, keys = 0) {
+    const data = page.userData
+    if (data.line === line && data.chalk === chalk && (data.signalKeys ?? 0) === keys) return
     if (page.material !== stock) {
       page.material.map.dispose()
       page.material.dispose()
     }
-    page.userData.line = line
-    page.userData.chalk = chalk
+    data.line = line
+    data.chalk = chalk
+    data.signalKeys = keys
     page.material = line || chalk
-      ? new T.MeshLambertMaterial({ map: print(line, chalk), side: T.DoubleSide, emissive: 0x2e2519 })
+      ? new T.MeshLambertMaterial({ map: print(line, chalk, keys), side: T.DoubleSide, emissive: 0x2e2519 })
       : stock
   }
   return { stand, leaves, imprint }
@@ -223,9 +246,8 @@ export function calendarView(scene, reduced = false) {
     leaves[0].visible = !torn
     // The writer answers through today's leaf, wherever it is. Yesterday's
     // pinned train and the granite tracing under the date keep their own ink.
-    const mark = s.wallChalk
-    const chalk = mark?.strip === 'joined' && s.watch.day > mark.day && s.routine?.knocked ? mark.line : undefined
-    if (!torn) book.imprint(leaves[0], s.loadInk, chalk)
+    const chalk = calendarChalk(s), keys = chalk ? s.routine.signalKeys : 0
+    if (!torn) book.imprint(leaves[0], s.loadInk, chalk, keys)
     // Keep the upper edge under the binding as the loose sheet lifts.
     const lift = reduced ? 0 : s.routine?.lift ?? 0
     const travel = s.routine?.inkTravel ?? 0
@@ -240,7 +262,7 @@ export function calendarView(scene, reduced = false) {
       leaf.visible = i < count
       if (!leaf.visible) continue
       const current = torn && i === count - 1
-      book.imprint(leaf, s.calendar.etchings?.[i] ?? undefined, current ? chalk : undefined)
+      book.imprint(leaf, s.calendar.etchings?.[i] ?? undefined, current ? chalk : undefined, current ? keys : 0)
       const [x, y, a] = pins[i]
       const progress = !reduced && current ? s.routine?.paper ?? 1 : 1
       const t = T.MathUtils.smoothstep(progress, 0, 1), curl = Math.sin(t * Math.PI)

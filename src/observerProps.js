@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { merge, part, solid } from './foodParts.js'
+import { spoon } from './dishWare.js'
 import { radioPosition } from './observerPlan.js'
 
 // Millimetres, with the back of the bed against the wall at z = 0.
@@ -109,6 +110,25 @@ function chalk() {
   return merge(bits).rotateZ(.045).translate(1130, 5.5, 860)
 }
 
+// The same pressed steel as the kitchen cutlery. A corner of the rag
+// folds back over the shank, leaving both ends of the spoon in sight.
+function wrappedSpoon() {
+  const fold = new T.BoxGeometry(44, 4, 88, 2, 1, 12), p = fold.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i)
+    const over = 8 * Math.exp(-((z / 13) ** 2))
+    p.setXYZ(i, x + 13 + z * .28, p.getY(i) + 10.8 + over, z + 1.5 * sin(x / 10))
+  }
+  fold.computeVertexNormals()
+  return merge([
+    part(new RoundedBoxGeometry(204, 6, 95, 1, 3), 0x275153).rotateY(.045).translate(0, 3, 0),
+    part(new RoundedBoxGeometry(199, 5, 90, 1, 2), 0x397673).translate(0, 6.5, 0),
+    box(-90, 9, 0, 5, 1, 87, cream), box(-83, 9, 0, 2, 1, 87, cream),
+    spoon([]).scale(1000, 1000, 1000).rotateX(-PI / 2).rotateY(-PI / 2).rotateZ(-.052).translate(12, 14.3, 0),
+    part(fold, (x, y, z) => z < -34 ? cream : 0x518682),
+  ]).rotateY(.12).translate(620, 34.5, 796)
+}
+
 // A leatherette case, raised band keys, two silver-rimmed dials and a telescoping aerial.
 function radio() {
   const body = [
@@ -166,8 +186,13 @@ export function observerProps() {
     shade(982, 537, 158, 158), shade(1140, 493, 161, 161), shade(1075, 688, 174, 169),
     shade(0, 0, 260, 193).rotateZ(.045).translate(1130, 5.5, 860),
   ]
-  const model = new T.Mesh(merge([merge(stuff).scale(.001, .001, .001), set.body]),
+  // Keep the reveal at the end of the common buffer so it costs no extra draw.
+  const rag = wrappedSpoon().scale(.001, .001, .001)
+  const model = new T.Mesh(merge([merge(stuff).scale(.001, .001, .001), set.body, rag]),
     new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, userData: { late: true, streetObjects: true } }))
+  const full = model.geometry.attributes.position.count, bare = full - rag.attributes.position.count
+  root.userData.showSpoon = show => model.geometry.setDrawRange(0, show ? full : bare)
+  root.userData.showSpoon(false)
   const light = new T.Mesh(set.light, new T.MeshBasicMaterial({ vertexColors: true }))
   const contacts = new T.Mesh(merge(shadows).scale(.001, .001, .001),
     new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }))
