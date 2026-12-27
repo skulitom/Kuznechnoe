@@ -99,21 +99,29 @@ export function homeHeard({ kind, site: [x, z], rate, floor, yard }, s, outside 
   }
 }
 
-// Overlapping vowel sounds. There are no words. Each voice has a different
-// register and cadence, and trails off towards the end of its breath.
 const rate = 16000
-function* murmur(wave, random, start, span, hertz, pace) {
-  for (let at = start; at < start + span - .08;) {
-    const length = Math.min(start + span - at, pace * (.66 + .8 * random()))
-    const f = hertz * (1.1 - .2 * (at - start) / span + .21 * (random() - .5))
-    const stress = .38 + .62 * random(), envelope = swell(.24, .43)
+// A few rounded, wordless syllables. Leave room for the other voice
+// to answer, with a small lift to the question and a softer last syllable.
+const vowels = [[460, 850], [310, 720], [640, 1160]]
+function* murmur(wave, random, start, span, hertz, count, asking = false) {
+  const pace = span / count
+  let vowel = Math.floor(random() * vowels.length), at = start
+  for (let i = 0; i < count; i++) {
+    const last = i === count - 1
+    const next = start + (i + 1 + (last ? 0 : .44 * (random() - .5))) * pace
+    const length = next - at - (last ? 0 : .004 + .025 * random())
+    const [low, high] = vowels[vowel], f = hertz * (.955 + .09 * random())
+    const stress = (last ? .68 : .76) + .24 * random()
+    const end = last ? (asking ? 1.1 : .91) : .98
     yield* voice(wave, rate, random, {
-      at, length, count: 8, breath: .085, rough: .13, level: p => stress * envelope(p),
-      pitch: path([0, f * .94], [.34, f * (1 + random() * .13)], [1, f * .9]),
-      formants: [[320 + 330 * random(), 170, 1], [980 + 680 * random(), 315, .48]],
-      mouth: path([0, .73], [.36, 1], [1, .84]),
+      at, length, count: 7, breath: .055, rough: .055,
+      level: path([0, 0], [.27, stress], [.57, .9 * stress], [1, 0]),
+      pitch: path([0, .94 * f], [.32 + .33 * random(), f * (1.01 + .06 * random())], [1, f * end]),
+      formants: [[low, 180, 1], [high, 240, .34]],
+      mouth: path([0, .62], [.47, 1], [1, .73]),
     })
-    at += length * (.83 + .46 * random())
+    vowel = (vowel + (random() < .5 ? 1 : 2)) % vowels.length
+    at = next
   }
 }
 
@@ -134,7 +142,9 @@ export function homeSound(context, kind, take) {
     } else if (kind === 'tv') {
       // A fast commentator on a small, tinny speaker. The crowd swells
       // behind the voice and the set hums at twice the mains frequency.
-      yield* murmur(wave, random, .12, 2.64, 147 + 38 * random(), .155)
+      const pitch = 208 + 27 * random()
+      yield* murmur(wave, random, .12, 1.14, pitch, 7, true)
+      yield* murmur(wave, random, 1.4, 1.36, pitch, 8)
       const speaker = bandpass(890, 1.3, rate), crowd = bandpass(650, 1.1, rate)
       const envelope = swell(.11, .24)
       for (let i = 0; i < wave.length; i++) {
@@ -144,10 +154,10 @@ export function homeSound(context, kind, take) {
           (.13 + .32 * p) * crowd(2 * random() - 1))
       }
     } else {
-      const low = 102 + 26 * random()
-      yield* murmur(wave, random, .04, 1.48, low, .23)
-      yield* murmur(wave, random, 1.06, 1.45, 176 + 42 * random(), .185)
-      yield* murmur(wave, random, 2.31, .61, low, .24)
+      const low = 182 + 14 * random(), high = 264 + 22 * random()
+      yield* murmur(wave, random, .04, .96, low, take === 1 ? 5 : 4, true)
+      yield* murmur(wave, random, 1.16, 1.04, high, take === 2 ? 4 : 5)
+      yield* murmur(wave, random, 2.36, .56, low, take === 0 ? 3 : 2)
     }
     yield
     even(wave, rate, .17, .83)

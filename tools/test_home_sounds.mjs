@@ -83,13 +83,36 @@ test('footsteps and conversations behind closed doors stay on their own landing'
   }
 })
 
-test('voices, footsteps, the television and doors have distinct finite, quiet-ended takes', async () => {
-  const context = {
-    createBuffer(channels, length, rate) {
-      const wave = new Float32Array(length)
-      return { duration: length / rate, getChannelData: () => wave }
-    },
+const context = {
+  createBuffer(channels, length, rate) {
+    const wave = new Float32Array(length)
+    return { duration: length / rate, sampleRate: rate, getChannelData: () => wave }
+  },
+}
+
+test('the neighbours take turns, leaving a breath before the higher answer and the last low reply', async () => {
+  for (let take = 0; take < 3; take++) {
+    const buffer = await homeSound(context, 'murmur', take)
+    const rate = buffer.sampleRate, wave = buffer.getChannelData(0)
+    const part = (a, b) => wave.subarray(rate * a, rate * b)
+    // Estimate the speaker's register by the strongest recurring period.
+    function pitch(samples) {
+      let period = 0, best = 0
+      for (let lag = Math.floor(rate / 400); lag < rate / 120; lag++) {
+        let score = 0
+        for (let i = lag; i < samples.length; i++) score += samples[i] * samples[i - lag]
+        if (score > best) { best = score; period = lag }
+      }
+      return rate / period
+    }
+    for (const low of [pitch(part(0, 1)), pitch(part(2.36, 3))]) assert.ok(low > 165 && low < 220)
+    const high = pitch(part(1.16, 2.2))
+    assert.ok(high > 245 && high < 320)
+    for (const pause of [part(1.02, 1.14), part(2.22, 2.34)]) assert.ok(pause.every(x => Math.abs(x) < .001))
   }
+})
+
+test('voices, footsteps, the television and doors have distinct finite, quiet-ended takes', async () => {
   const signatures = new Set()
   for (const kind of ['murmur', 'tv', 'door', 'steps']) for (let take = 0; take < (kind === 'door' ? 2 : 3); take++) {
     const buffer = await homeSound(context, kind, take)
