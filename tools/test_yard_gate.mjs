@@ -6,6 +6,8 @@ import { walker } from '../src/walk.js'
 import { yardFences } from '../src/novYards.js'
 import { yardGate as gate } from '../src/yardGate.js'
 import { drawYardGate, updateYardGate } from '../src/yardGateView.js'
+import { atOnce } from '../src/frameBudget.js'
+import { placeForest } from '../src/forestPlacement.js'
 import { readHeights, readTown } from './townData.mjs'
 
 const town = readTown(), H = sampler(readHeights()), a = gate.rotation({})
@@ -19,6 +21,37 @@ function aim(s) {
   s.pitch = Math.atan2(eye - target.y, Math.hypot(s.x - target.x, s.z - target.z))
   return eye
 }
+
+test('the wicket leaves a strip for feet on both sides without clearing the rest of the fence', () => {
+  for (const side of [-1, 1]) {
+    assert.ok(gate.passage(...gate.point(0, side * (gate.width + .3)), 0))
+    assert.ok(!gate.passage(...gate.point(0, side * (gate.width + 1)), .2))
+  }
+  // The tall shrub beside the latch can lean over it. Low growth here is fine.
+  assert.ok(gate.passage(1255.18, 211.62, 1.35 * .9))
+  assert.ok(!gate.passage(1255.18, 211.62, .3))
+  assert.ok(!gate.passage(1254.25, 207.28, .78 * .9))
+})
+
+test('the forest leaves the actual yard approaches free of trunks and thickets', () => {
+  const plants = {
+    trees: [[1253.686, 209.822, 7.12, 0], [1256.951, 209.918, 7.76, -1]],
+    shrubs: [
+      1253.686, 19, 209.822, 2.42, 4, .56, .1, .77,
+      1253.941, 19, 211.852, 2.37, 6, .56, .1, .97,
+      1255.276, 19, 212.831, .57, 5, .56, .1, .69,
+    ],
+    posts: [], meadow: [],
+  }
+  const clear = () => false
+  const { bushes, base } = atOnce(placeForest({
+    plants, trees: [], roads: { blocked: clear }, H, treeGround: H, foothold: (x, z) => [x, z],
+    drowned: clear, crowded: clear, exposed: clear, inChannel: clear, rand: () => .5,
+  }))
+  assert.deepEqual(plants.posts, [])
+  assert.deepEqual(bushes, [1255.276, 212.831, .57])
+  assert.equal(base.length, 4)
+})
 
 test('the Novostroyek wicket opens away from either approach and the handle follows the leaf', () => {
   const scene = new T.Scene(), leaf = drawYardGate(scene, H, new T.Texture())

@@ -231,6 +231,15 @@ from the white hall cupboard. Another is tied to the padlock on the maroon door 
 entrance. Both carry the player's mark, right down to a stray pencil stroke. Knock once.
 Something inside knocks back.
 
+**Two tags.** After tuning the set, try the bulb in Inspect on the duplicate. The paper
+shows two rings, a light bulb and **06:00**. Downstairs by the letterboxes, take a tracing of
+the drawing about the lights flickering. Under light, its two crosses sit beside **№ 7–20**.
+Either find can come first. Once both fronts have been inspected, overlay the sheets on either
+one. Slide the crosses into the rings. Two tags catch a single beam. Both bear your stamp.
+This adds a [flashlight observation](../src/fieldNotes.js). The passage still works for anyone
+who finds it independently. [Alignment](../src/paperOverlay.js) · [Drawing](../src/doorOverlay.js) ·
+[Gesture tests](../tools/test_paper_overlay.mjs) · [Save tests](../tools/test_lamp_note.mjs)
+
 1. Try a flashlight on the desk copy with the lamp off. The paper changes from blue **05:59**
    to red **06:01**. Someone at the unplugged TV can see it change with the switch still off.
    The broadcast clock stays put.

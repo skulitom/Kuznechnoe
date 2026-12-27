@@ -30,25 +30,10 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           file = Path('src/worldRenderer.js')
-          file.write_text(file.read_text().replace('  renderer.software = software','  renderer.software = software\n' + r'''  const baseRender = renderer.renderBufferDirect
-            let key
-            renderer.renderBufferDirect = function(camera,scene,geo,material,object,group) {
-              const info = this.info.render
-              const before = info.triangles
-              baseRender.apply(this,arguments)
-              if (camera.fov < 50 || info.triangles === before) return
-              if (key !== info.frame) {
-                key = info.frame
-                window.faces = {}
-              }
-              const kind = [object.name || object.parent?.name || '',object.type,geo.type,material.type,material.name,Object.keys(geo.attributes).join(),object.onBeforeRender.toString().slice(0,70).replace(/\s+/g,' ')].join('/')
-              const stat = window.faces[kind] ??= [0,0,0]
-              stat[0] += info.triangles-before
-              stat[1]++
-              stat[2] = Math.max(stat[2],info.triangles-before)
-            }'''))
+          file.write_text(file.read_text().replace('  renderer.software = software','  renderer.software = software\n' + '  window.sampleView = renderer'))
           PY
-          npm run dev -- --host 127.0.0.1 --port 5177 --strictPort &
+          npm run build
+          npm run preview -- --host 127.0.0.1 --port 5177 --strictPort &
           sleep 4
           PYTHONPATH=tools python -u - <<'PY'
           from profile_hitches import starts,ignore_real_mouse,sync_playwright
@@ -57,10 +42,33 @@ jobs:
                   for case in ['church','spins','storm-shop']:
                       page=browser.new_page(viewport={'width':1280,'height':720})
                       ignore_real_mouse(page)
+                      page.on('console', lambda msg:print('App error',msg.text[:300]) if msg.type=='error' else None)
                       page.on("pageerror",lambda e:print('Page error',str(e)))
                       page.goto('http://127.0.0.1:5177/?season=summer&sky=clear&time=daytime&lang=en#walk='+starts[case])
-                      page.wait_for_function("window.render_game_to_text && !document.getElementById('loading')",timeout=240000)
-                      groups=page.evaluate('window.faces')
+                      page.wait_for_function("window.render_game_to_text && !document.getElementById('loading')",timeout=155000)
+                      groups=page.evaluate(r'''() => {
+            const renderer = window.sampleView
+            const baseRender = renderer.renderBufferDirect
+            let key = -1
+            renderer.renderBufferDirect = function(camera,scene,geo,material,object,group) {
+              const info = renderer.info.render
+              const before = info.triangles
+              baseRender.apply(this,arguments)
+              if (camera.fov < 50 || info.triangles === before) return
+              if (key !== info.frame) {
+                key = info.frame
+                window.frameCounts = {}
+              }
+              const kind = [object.name || object.parent?.name || '',object.type,geo.type,material.type,material.name,Object.keys(geo.attributes).join(),String(object.onBeforeRender).slice(0,70).replace(/\s+/g,' ')].join('/')
+              const stat = window.frameCounts[kind] ??= [0,0,0]
+              stat[0] += info.triangles-before
+              stat[1]++
+              stat[2] = Math.max(stat[2],info.triangles-before)
+            }
+            window.advanceTime(16)
+            renderer.renderBufferDirect = baseRender
+            return window.frameCounts
+          }''')
                       print("Geometry",case,sum(row[0] for row in groups.values()))
                       for name,row in sorted(groups.items(), key=lambda x:-x[1][0])[:16]:
                           print('Faces',*row,name[:175])

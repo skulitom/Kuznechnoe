@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { walkerAttention } from './attention.js'
+import { restingGrip } from './restingGrip.js'
+import { winterIdle } from './winterIdle.js'
 import { helmetGeometry } from './helmet.js'
 import { helmets } from './powerHousePlan.js'
 import { openHand } from './wave.js'
@@ -184,6 +187,9 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   // Clothes that burs cling to, in the order they are named to friends. Each
   // is an upright rounded post in the frame of the joint that moves it.
   const [left, right] = limbs
+  const attention = walkerAttention(), adjust = restingGrip()
+  const winter = winterIdle({ limbs, hips, chest, reachFor, attach, shadowed })
+  let reaction, restGrip, neck = 0
   // Where a rope ends.
   root.userData.fists = [left.fist, right.fist]
   const cloth = [
@@ -1221,6 +1227,11 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     else if (stoop > .3) watch = look(pet)
     else if (stretch > .2) watch = look(useAt)
     else if (aim) watch = look(aim)
+    else if (reaction) {
+      watch = look(reaction.target)
+      watch.x *= reaction.look
+      watch.y *= reaction.look
+    } else if (restGrip?.look) watch = { x: -.18 * restGrip.look, y: -.48 * restGrip.look }
     else if (angling && (p.line === 'lifting' || p.line === 'caught')) watch = { x: .2, y: -.35 }
     else if (angling && lineOut(p.line)) watch = look(tip.set(p.floatX, p.y - .4, p.floatZ))
     else if (raised && !drinks && way !== 'pop') watch = low3
@@ -1228,9 +1239,10 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     else if (sorely > .3) watch = { x: .06, y: -.7 }
     // Holding a rope for somebody, or hanging on one, is serious work.
     const five = wave || strike > .05 || (p.up && p.up !== 'belay' && p.up !== 'tied'), hurrah = eats && way === 'pop' && clock > swallow.pop
+    const smile = reaction?.kind === 'wave' ? .67 : reaction?.kind === 'firework' ? .48 : reaction?.kind === 'glance' ? .36 : 0
     moods.feel(view.face, dt, {
       eyes: eye && !prone ? look(eye) : null, watch, reading: reading * share,
-      joy: Math.max(five || hurrah ? 1 : 0, p.handoff ? (p.handoff.giving ? .54 : .73) : 0, .85 * stoop, p.line === 'caught' ? .95 : 0, p.jumping && flip > .02 ? .8 : 0, p.sliding ? .6 : 0, p.hold === 'sled' ? .5 : 0),
+      joy: Math.max(smile * (reaction?.look ?? 0), five || hurrah ? 1 : 0, p.handoff ? (p.handoff.giving ? .54 : .73) : 0, .85 * stoop, p.line === 'caught' ? .95 : 0, p.jumping && flip > .02 ? .8 : 0, p.sliding ? .6 : 0, p.hold === 'sled' ? .5 : 0),
       glad: p.sparkler || p.finds || p.snowball || p.food ? 1 : 0,
       chew: eats && !drinks ? meal.chew : 0, bite: raised * (drinks || way === 'soap' || way === 'pop' || p.blowing ? 0 : p.finds ? .6 : 1 - Math.min(1, 4 * meal.chew)),
       sip: drinks ? raised : 0, blow: p.blowing ? smooth(raise, .5, 1) : way === 'soap' ? raised : 0,
@@ -1238,12 +1250,17 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       thrill: Math.max(p.jumping ? Math.max(0, falling) : 0, flip > .02 && flip < .98 ? .6 : 0), under: sunk > .4 ? 1 : 0,
       asleep: doing === 'away' ? share : p.drowsy ? 1 : p.lying && p.sweep == null ? smooth(idle, 14, 17) : 0,
     }, still)
+    if (reaction?.flinch) view.face.closed = Math.max(view.face.closed, reaction.flinch)
   }
   function update(p, dt, slot = 0, camera, instant, wave, pickup = 0, aim = null, age = Infinity, cat = null, strike = 0, grasp = null, every = 40, around = {}) {
     if (bicycle) bicycle.visible = false
     if (!p) {
       root.visible = false
-      previous = null
+      previous = reaction = null
+      neck = 0
+      restGrip = adjust(0, null)
+      attention.reset()
+      winter.reset()
       return
     }
     // One place that is no number would stay in every joint that moves smoothly.
@@ -1379,7 +1396,6 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     const tilt = (way === 'drink' ? (.2 + .16 * (1 - p.left / portions)) * meal.raise : 0) + (way ? .035 * meal.chew * Math.sin(15 * clock) : 0)
     // Eyes on the page, or the chin on the chest.
     const nod = T.MathUtils.lerp(p.pitch, Math.max(p.pitch, .5), sorely), bows = smooth(engaged, 0, 1), down = lowered[doing] ?? nod, room = p.low ? .4 : 1
-    head.rotation.x += (tilt + (p.low ? .56 : 0) - T.MathUtils.lerp(nod, down, bows) * .63 * room - duck * (kneels || stretch || bows ? .3 : -.3) + .8 * (.05 * pace + .15 * rush) - head.rotation.x) * blend
     // Rotate about the hips in the walker's local frame. Positive X
     // takes the head towards +Z (backwards). Ease through the last packet.
     if (!p.jumping) flip = 0
@@ -1405,6 +1421,22 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     drawn += ((carrying && p.pull || 0) - drawn) * ease(12)
     // The hands need the chest to face ahead. Else the turn goes through the whole back.
     const busy = !!(exchange || grasp || aim || wave || stoop || cast || p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food || engaged || stretch)
+    // Look with the eyes first, then the neck and shoulders. Active
+    // gestures, aiming and exchanges keep full control of the pose.
+    const attentive = !own && !still && (onFeet || now === 'seated') && immersion < .05 &&
+      !p.hid && !p.busy && !p.woken && !p.up && !p.use && !p.drowsy && !p.hold && !p.sliding && !p.sore && !p.carries &&
+      !p.lens && !p.lit && !p.palAim && !p.eating && !p.blowing && !p.roasting && !p.pull && !p.looking &&
+      !grasp && !heave && !exchange && !stoop && !kneels && !aim && !wave && !cast && !stretch && !engaged &&
+      sorely < .01 && !pickup && !knees && flung >= swingTime && !p.grip && p.food !== rodId
+    restGrip = adjust(dt, p, slot, attentive && !!around.people && carrying && !gait.going)
+    reaction = attention.step(dt, p, around, attentive && !!around.people, !restGrip)
+    const inspect = reaction ? 0 : restGrip?.look ?? 0
+    // Ease across an interruption, such as a whistle mid-glance.
+    const turnTo = .82 * (reaction?.yaw ?? 0) - .26 * inspect
+    neck = attentive ? T.MathUtils.lerp(neck, turnTo, ease(19)) : 0
+    if (Math.abs(neck) < .001) neck = 0
+    const glance = (reaction?.pitch ?? 0) - .35 * (reaction?.flinch ?? 0) - .48 * inspect
+    head.rotation.x += (glance + tilt + (p.low ? .56 : 0) - T.MathUtils.lerp(nod, down, bows) * .63 * room - duck * (kneels || stretch || bows ? .3 : -.3) + .8 * (.05 * pace + .15 * rush) - head.rotation.x) * blend
     squared += ((busy ? 1 : .55) - squared) * ease(9)
     const { turn: aside_, twist, roll } = onFeet ? gait.hips : { turn: 0, twist: 0, roll: 0 }
     const calmly = onFeet && !gait.going ? 1 : 0
@@ -1423,6 +1455,12 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       // Under a low roof the back is bent, with the chin up and the legs out of the door.
       hips.position.y = 0.1
       chest.rotation.x = (p.low ? -.86 : -.14) + (reduced ? 0 : .009 * Math.sin(1.75 * breath))
+    }
+    if (reaction) {
+      chest.rotation.y += .18 * reaction.yaw
+      chest.rotation.x += .08 * reaction.flinch
+      chest.rotation.z += (slot % 2 ? .08 : -.08) * reaction.flinch
+      head.rotation.z = -.07 * reaction.flinch
     }
     if (exchange && !reduced) {
       // A small answering nod just after taking the gift.
@@ -1488,6 +1526,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     flicked += dt
     if (pinch) pinch.visible = false
     if (second) second.visible = false
+    winter.step(dt, slot, attentive && around.cold && onFeet && !busy && !p.torch && !lowering &&
+      duck < .05 && !p.warm && reaction?.kind !== 'hit', snow, gait.going)
     // The floor below a seat. From a high edge the legs dangle.
     let below = -.45
     if (seated && !rides && !cycling && !p.lying && around.ground) {
@@ -1505,7 +1545,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       }
       if (onFeet) {
         const { x, y, z, yaw, tip } = gait.feet[i]
-        ankle.set(x, y - .945 * immersion, z)
+        ankle.set(x, y - .945 * immersion + winter.lift(i), z)
         ankle.z -= over
         stand(limbs[i], { x: ankle.x, y: ankle.y, z: ankle.z, yaw, tip })
       } else if (!rides) {
@@ -1592,7 +1632,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       fore.rotation.set(rest.bend, 0, 0)
       arm.position.x = side * (p.woken ? .165 : shoulderX)
       arm.position.z = p.woken ? -.064 : 0
-      arm.position.y = shoulderY + (reduced ? 0 : .003 * Math.sin(1.75 * breath))
+      arm.position.y = shoulderY + .048 * (reaction?.flinch ?? 0) + (reduced ? 0 : .003 * Math.sin(1.75 * breath))
     }
     moveOver(dt)
     if (!exchange) pass()
@@ -1693,6 +1733,11 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
             held += ((p.roasting ? 1 : 0) - held) * ease(7)
             if (hand.userData.kind === 'rod') holdRod(hand, p, facing, dt, snap || instant || reduced)
             else holdFood(hand, p)
+            if (restGrip) {
+              const { x, y, z, pitch, yaw, roll } = restGrip
+              carried.place.add(tip.set(x, y, z))
+              carried.turn.multiply(turn.setFromEuler(euler.set(pitch, yaw, roll)))
+            }
             const toast = invite && p.up === 'clink' && way === 'drink' ? { aim: p.palAim, height: handHeight(p), push } : null
             bring(limbs[1], hand, mealPoses, reachDown, p.lying, hand.userData.kind === 'rod' ? 0 : stride, toast)
             if (p.eating && (way === 'bag' || meal.reach)) nibble(hand, meal)
@@ -1784,6 +1829,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       if (lending && !occupied && !torchArm) prop(limbs[0])
     }
     occupy(p, occupied, reduced)
+    winter.arms()
     if (gear) {
       const next = p.gloves ? material(workGloves) : wool
       if (next !== mittens) {
@@ -1797,8 +1843,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     }
     if (cycling) pedal(p)
     previous = p
-    head.rotation.y = looked + headTurn
-    if (!own) feel(p, dt, { slot, wave, aim: pointing && aim, carrying, now, grasp, strike, still, eye: around.eye })
+    head.rotation.y = T.MathUtils.clamp(looked + neck, -1.24, 1.24) + headTurn
+    if (!own) feel(p, dt, { slot, wave, aim: pointing && aim, carrying, now, grasp, strike, still, eye: around.people ? null : around.eye })
     if (measured) root.matrixWorldNeedsUpdate = true
     measured = false
     // Don't draw the rider's boots through the supporting player's eyes. On a
@@ -1808,6 +1854,9 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       : camera.riding || Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > (rides ? .2 : seated ? .45 : .55))
   }
   return { root, chest, head, limbs, face: view.face, view, update, touch, wear, fluff, dust, reachFor,
+    notice: attention.notice,
+    get warming() { return winter.moving },
+    get reacting() { return !!(reaction || neck || restGrip || winter.moving) },
     // Where the light in their hand comes out.
     lamp: () => shining && root.visible ? shining.children[0].userData.lens.localToWorld(lens.set(0, .0905, 0)) : null,
     // `force` is 0 for a gentle toss and 1 for all their strength.

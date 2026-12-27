@@ -201,7 +201,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       Object.assign(panel.dataset, { zoom, yaw, pitch })
       counter.textContent = Math.round(zoom * 100) + '%'
       if (sheet) {
-        const text = zoom > 1 ? tr('Перетащите лист, чтобы прочитать края', 'Drag to move the sheet') : hint
+        const text = pages.hint || (zoom > 1 ? tr('Перетащите лист, чтобы прочитать края', 'Drag to move the sheet') : hint)
         if (guidance.textContent !== text) {
           guidance.textContent = text
           surface.setAttribute('aria-label', text)
@@ -281,7 +281,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       worn = bag.neural
       updateFacts()
     }
-    active = { panel, key, box, nested, end, syncToken, id: original }
+    active = { panel, key, box, nested, end, syncToken, pages, id: original }
     box.addEventListener('close', closed)
     if (nested) {
       modal.addEventListener('close', closeChild, { once: true })
@@ -295,7 +295,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
     }
     minus.onclick = () => key('-')
     plus.onclick = () => key('+')
-    inspectGestures(surface, view, redraw, sheet)
+    inspectGestures(surface, view, redraw, sheet, pages?.slide)
     if (!sheet && original !== 'token') frames = previewFrames(surface, (visible, frame, tag) => {
       paper.hidden = true
       // A worker may still be drawing the last angle when the next drag starts.
@@ -313,6 +313,9 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
     open,
     get active() { return !!active },
     close() { active?.box.close() },
+    steer(direction) {
+      if (active?.pages?.aligning && !active.pages.browsing) return active.key('arrow' + direction)
+    },
     sync() {
       if (!active) return
       if (!active.box.open || !active.panel.isConnected) active.end()
