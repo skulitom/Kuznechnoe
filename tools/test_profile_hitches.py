@@ -202,6 +202,21 @@ class TestHitches(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'closed door'):
             profile.validate('market', data)
 
+    def test_storm_shop_requires_entry_light_and_clear_weather_inside(self):
+        start = dict(walk(profile.entrance), weather='clear', flashlight=False,
+                     shop={'action': 'open', 'inside': False, 'door': 0})
+        rain = dict(start, weather='thunderstorm')
+        inside = dict(rain, x=rain['x'] - 6, shop={'inside': True, 'door': 1})
+        rows = {'storm': dict(sample(rain), submitMs=30, redrawMs=90),
+                'entry': sample(inside), 'light-on': sample(dict(inside, flashlight=True)),
+                'light-off': sample(inside.copy()), 'clear': dict(sample(dict(inside, weather='clear')), submitMs=25, redrawMs=60)}
+        case = {'start': start, 'results': rows}
+        profile.validate('storm-shop', case)
+        for key, change in [('entry', dict(shop=start['shop'])), ('light-on', dict(flashlight=False)),
+                            ('light-off', dict(flashlight=True)), ('clear', dict(weather='thunderstorm'))]:
+            with patch.dict(rows[key]['end'], change), self.assertRaises(ValueError):
+                profile.validate('storm-shop', case)
+
     def test_station_requires_both_walks_and_all_three_completed_switches(self):
         start = dict(walk(profile.starts['station']), elevation=11.55, weather='clear')
         turn = dict(start, x=797.392, z=1094.862)

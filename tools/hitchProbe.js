@@ -8,6 +8,7 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight, weather, elevation} = game
     const view = {mode, heading, x, z, timeOfDay, shop}
     if (scenario === 'flat') Object.assign(view, {room: apartment.room, flashlight})
+    if (scenario === 'storm-shop') Object.assign(view, {weather, flashlight})
     if (scenario === 'station') Object.assign(view, {weather, elevation})
     if (scenario === 'swim') Object.assign(view, {wading: game.wading, swimming: game.swimming, diving: game.crouching, eye: game.eyeHeight})
     if (scenario === 'quarry') Object.assign(view, {lens: game.phone.binoculars, fov: game.verticalFov})
@@ -22,11 +23,10 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     key(name, false)
   }
   const start = state(), results = {}, profile = window.walkProfiler
-  const action = profile && (gestures || scenario === 'swim' || scenario === 'quarry')
+  const action = profile && (gestures || scenario === 'storm-shop' || scenario === 'swim' || scenario === 'quarry')
   const completions = []
-  async function measure(name, play, delay = 0) {
+  async function measure(name, play, delay = 0, response = action && firstDraw(name)) {
     const gaps = [], origin = state(), frames = profile && []
-    const response = action && firstDraw(name)
     let stamp = await frame()
     while (performance.now() - window.walkReady < delay) stamp = await frame()
     // Start immediately before the input, then sample after each game frame.
@@ -121,18 +121,13 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     if (!button || button.closest('[hidden]') || button.disabled) throw Error('Unavailable weather: ' + weather)
     const response = firstDraw(name)
     await measure(name, async step => {
-      response.start()
-      try {
-        button.click()
-        let complete = false
-        for (let i = 0; i < 12 || !complete; i++) {
-          await step()
-          complete = response.complete()
-        }
-      } finally {
-        response.stop()
+      button.click()
+      let complete = false
+      for (let i = 0; i < 12 || !complete; i++) {
+        await step()
+        complete = response.complete()
       }
-    })
+    }, 0, response)
   }
 
   if (['turn', 'spins', 'power', 'weave', 'market'].includes(scenario)) {
@@ -237,6 +232,19 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
       await hold(1200)
     })
     await measure('entry', (_, hold) => enterShop(hold))
+  } else if (scenario === 'storm-shop') {
+    document.querySelector('#season').click()
+    await switchWeather('storm', 'thunderstorm')
+    if (!document.querySelector('#menu').hidden) document.querySelector('#season').click()
+    await measure('entry', (_, hold) => enterShop(hold))
+    for (const name of ['light-on', 'light-off']) {
+      await measure(name, async step => {
+        document.querySelector('#flashlight').click()
+        for (let i = 0; i < 16; i++) await step()
+      })
+    }
+    if (document.querySelector('#menu').hidden) document.querySelector('#season').click()
+    await switchWeather('clear', 'clear')
   } else if (scenario === 'swim') {
     let shallows
     await measure('enter', async (_, hold) => {

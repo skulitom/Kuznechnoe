@@ -72,6 +72,7 @@ Jump to [home and the first delivery](#home-and-the-first-delivery), [post and t
 | --- | --- | --- |
 | [Four pinned sketches](../src/notePlan.js) | Inspect the landing, mailboxes, duty room or yard sketch. Choose **Take tracing**. | A copy goes into the folder. The pinned page stays available to others. |
 | [Eight wall inscriptions](../src/wallScribble.js) | Read the writing on the stairs, by the ticket windows, in the hall, at the shed or in the ruins. | The first [reading](../src/readSketch.js) changes the writing in the ruins the next morning. [Draw a reply](../src/chalkReply.js) there. Rub it out before dawn to start again. After dawn the copy survives on the stairs. |
+| [Two torn fax strips](../src/writerFax.js) | Unfold one by the tally marks and one opposite the spoon. Slide the two edges into register. | After the first chalk copy, either wall can come first. The joined print stays with the reader, separate from the opening fax. |
 | [Missing-cat posters](../src/posterPlan.js) | [Tear](../src/posterPlay.js) a [strip](../src/stripHand.js). The cat's portrait is on the front and the description is on the back. | Nine designs cover ten placements. The two Tishka posters refer to one cat. |
 | [Tishka's owner](../src/tishkaNotes.js) | Open the owner's note from the phone or folder after the correct answer. | The trail, reply options and whistle recipe remain available. |
 | [Train route diagram](../src/railDiagram.js) | Zoom and pan the map in the carriage. | The diagram remains mounted. |
