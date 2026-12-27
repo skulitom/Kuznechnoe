@@ -6,7 +6,7 @@ import { alreadyDrawn, drawAgain } from '../src/sameAgain.js'
 import { neighbourhoodCats } from '../src/cats.js'
 import { stairwell } from '../src/stairwell.js'
 import { firstStep } from '../src/viewModes.js'
-import { drawFirstRoom, drawLater, firstDraws, largeFacades, portions, roomAtStart, surfacesOf } from '../src/warmUp.js'
+import { drawBehind, drawFirstRoom, drawLater, firstDraws, largeFacades, portions, roomAtStart, surfacesOf } from '../src/warmUp.js'
 
 test('large painted walls get separate loading pauses within the pixel limit', () => {
   const scene = new T.Scene(), sent = []
@@ -174,4 +174,32 @@ test('a first view and a quick turn free their upload slots for the unseen stree
   renderer.domElement.dispatchEvent(new Event('webglcontextrestored'))
   delete front.onBeforeShadow
   assert.ok(!alreadyDrawn(renderer, front))
+})
+
+test('the first turn samples behind the eye and restores the viewport, hands and water', () => {
+  const scene = new T.Scene(), eye = new T.PerspectiveCamera(60, 1, .1, 90)
+  const mirror = new T.Object3D(), hidden = new T.Object3D()
+  hidden.visible = false
+  scene.add(eye, mirror, hidden)
+  eye.layers.enable(1)
+  eye.position.set(6, 3, 11)
+  eye.rotation.set(.4, 2, 0, 'YXZ')
+  const ahead = eye.getWorldDirection(new T.Vector3()).setY(0).normalize()
+  const original = new T.Vector4(1, 2, 900, 500), viewport = original.clone()
+  const renderer = {
+    getViewport: target => target.copy(viewport),
+    setViewport(a, ...args) { if (a.isVector4) viewport.copy(a); else viewport.set(a, ...args) },
+    render(town, lens) {
+      assert.equal(town, scene)
+      assert.ok(lens.layers.isEnabled(1))
+      assert.deepEqual(lens.position, eye.position)
+      assert.ok(lens.getWorldDirection(new T.Vector3()).dot(ahead) < -.999)
+      assert.ok(viewport.z < original.z && viewport.w < original.w)
+      assert.ok(!eye.visible && !mirror.visible && !hidden.visible)
+      throw Error('lost context')
+    },
+  }
+  assert.throws(() => drawBehind(renderer, scene, eye, [mirror, hidden]), /lost context/)
+  assert.deepEqual(viewport, original)
+  assert.ok(eye.visible && mirror.visible && !hidden.visible)
 })

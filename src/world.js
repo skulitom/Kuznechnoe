@@ -153,7 +153,7 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { landFiles, worldPictures } from './worldAssets.js'
 import { roomLamps } from './roomLamps.js'
-import { changePrograms, drawFirstRoom, drawLater, drawn, firstDraws, largeFacades, lightsOf, nearestFirst, paintRoom, prepareFacades, queueRoomAtStart, roomAtStart, roomsAhead, sized, surfacesOf } from './warmUp.js'
+import { changePrograms, drawBehind, drawFirstRoom, drawLater, drawn, firstDraws, largeFacades, lightsOf, nearestFirst, paintRoom, prepareFacades, queueRoomAtStart, roomAtStart, roomsAhead, sized, surfacesOf } from './warmUp.js'
 import { firstView, programQueue, visiblePrograms } from './programQueue.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
@@ -750,7 +750,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showMushrooms.stamp(press)
   }
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
-  let streetView
+  let streetView, firstTurn = false
   const { point, project, groundAt, sight } = screenQueries(camera, H, distance)
   const { beginFrame, resize, pixels } = frameSizing(display, lake)
   const frames = software ? softwareFrames() : null
@@ -913,6 +913,19 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       queue.news = false
       lake.refresh()
     }
+    if (firstTurn) {
+      firstTurn = false
+      if (mode === 'walk' && !indoors && !at) {
+        // Use the same small picture for rain. Without a walk position
+        // this leaves the shelter map alone until the first real shower.
+        weatherFX({ weather: 'thunderstorm' }, time, false)
+        try {
+          drawBehind(renderer, scene, camera, lake.mirrors)
+        } finally {
+          weatherFX(state, time, indoors)
+        }
+      }
+    }
     const profile = window.walkProfiler
     profile?.submit()
     renderer.render(scene, camera)
@@ -1061,6 +1074,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // Canvas paint runs on the same device as software WebGL. Finish
     // queued sheets while loading instead of competing with a walk.
     if (software) for (const strokes of unpainted()) await inTurns(strokes, rest, 8)
+    firstTurn = warmDesktop && s.mode === 'walk' && !s.target
     if (warmDesktop) {
       const samples = firstDraws(renderer, scene, known)
       if (home) samples.push(...home.surfaces, ...details)
@@ -1187,6 +1201,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     render,
     // What the first picture had to do without is there now. Returns true if there was anything, so it has to be drawn again.
     async complete() {
+      // A move to the map during loading may have skipped the opening draw.
+      firstTurn = false
       // The aerial picture misses large street-level buffers. Submit the
       // first walking view while its missing programs can still join the
       // loading queue. Use just one pixel and leave the aerial view intact.
