@@ -3,7 +3,7 @@ import { craftArt } from './craftArt.js'
 import { craftStep, projectIds } from './craftPlan.js'
 import {
   Backpack, Bandage, BicepsFlexed, Binoculars, BookOpen, Check, PawPrint, ChevronDown, CircleCheck, Coffee, Droplet, Ear, Flame, Flower2,
-  Flashlight, Footprints, Hand, HardHat, Heart, HeartCrack, Hourglass, IceCreamCone, Leaf, Link, MapPinned, Sun, Thermometer, ThermometerSnowflake, Wallet, Watch, ShieldCheck, Shirt, Snowflake, Waves,
+  Flashlight, Footprints, Hand, HardHat, Heart, HeartCrack, Hourglass, IceCreamCone, Leaf, Link, MapPinned, Thermometer, ThermometerSnowflake, Wallet, Watch, ShieldCheck, Shirt, Snowflake, Waves,
 } from 'lucide'
 import { lookOf } from './bodyShape.js'
 import { tired } from './climbPlay.js'
@@ -117,7 +117,7 @@ function ailments(s, h) {
 
 const rangefinder = s => s.sighted && s.binoculars && s.mode === 'walk' && !s.target && story()
 const craftIcon = { light: Flashlight, pouch: Backpack, pole: Footprints, tracker: PawPrint, ledger: Wallet, guide: BookOpen }
-function effects(s, bag, helmet) {
+function characterBenefits(s, bag, helmet) {
   const list = []
   for (const id of projectIds) {
     const step = craftStep(id, bag.craftGrade?.(id))
@@ -305,43 +305,16 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting }) {
     </section>`
 }
 
-function effectStrip(icon, harm, buffs, cold, heat) {
-  const active = [
-    ...harm.map(([shape, label, note]) => ({ shape, label, note, tone: 'harm' })),
-    ...buffs.map(([shape, label, note]) => ({ shape, label, note, tone: 'benefit' })),
-  ]
-  for (const [tone, shape, label, total] of [
-    ['cold', Snowflake, tr('От мороза', 'Cold resistance'), cold],
-    ['heat', Sun, tr('От жары', 'Heat resistance'), heat],
-  ]) {
-    const delta = total - baseResistance
-    if (!delta) continue
-    const amount = delta > 0 ? '+' + delta : '−' + -delta
-    active.push({ shape, label, tone, amount, note: tr('Всего', 'Total') + ' ' + total })
-  }
-  if (!active.length) return `<span class="noEffects">${icon(CircleCheck, 19)}${tr('Нет активных эффектов', 'No active effects')}</span>`
-
-  // Keep a single row. Reserve the last space for a count only if necessary.
-  const hidden = active.length > 6 ? active.splice(5) : []
-  const nameOf = ({ label, amount }) => amount ? label + ' ' + amount : label
-  const tiles = active.map(effect => {
-    const { shape, label, note, tone, amount } = effect
-    const name = nameOf(effect)
-    const title = note ? name + ' · ' + note : name
-    return `<span class="effect ${tone}" role="img" aria-label="${name}" title="${title.replaceAll('"', '&quot;')}">
-      <span>${icon(shape, 23)}${amount ? `<b>${amount}</b>` : ''}</span><small>${label}</small>
-    </span>`
-  })
-  if (hidden.length) {
-    const title = hidden.map(nameOf).join(', ')
-    tiles.push(`<span class="moreEffects" role="img" aria-label="${tr('Ещё', 'More')} ${hidden.length}" title="${title}">+${hidden.length}</span>`)
-  }
-  return `<span class="effectStrip">${tiles.join('')}</span>`
+function effectStrip(icon, harm, temporary) {
+  if (!harm.length && !temporary.length) return `<span class="noEffects">${icon(CircleCheck, 19)}${tr('Нет активных эффектов', 'No active effects')}</span>`
+  const tiles = (list, tone) => list.map(([shape, label, note]) =>
+    `<span class="effect ${tone}" role="img" aria-label="${label}"${note ? ` aria-description="${note.replaceAll('"', '&quot;')}"` : ''}>${icon(shape, 23)}</span>`).join('')
+  return `<span class="effectStrip">${tiles(harm, 'harm')}${tiles(temporary, 'benefit')}</span>`
 }
 
 export function pocketMirror({ s, bag, aid, icon, slot, used }) {
   const h = aid?.status(), helmet = helmets[s.helmet - 1], hat = wornHat(s, slot)
-  const harm = ailments(s, h), buffs = effects(s, bag, helmet)
+  const harm = ailments(s, h), temporary = []
   const { cold, heat, exposure, affected, minimum } = resistance(s, hat)
   const coldLabel = tr('Мороз', 'Cold'), heatLabel = tr('Жара', 'Heat')
   const t = s.thermal, load = Math.abs(t?.strain ?? 0)
@@ -357,7 +330,7 @@ export function pocketMirror({ s, bag, aid, icon, slot, used }) {
       : tr('Самочувствие улучшается.', 'Recovering.')
     harm.unshift([cause === 'cold' ? ThermometerSnowflake : Flame, title, [effect, advice].filter(Boolean).join(' ')])
   }
-  if (t?.drink) buffs.unshift([t.drink === 'cold' ? Coffee : IceCreamCone, t.drink === 'cold' ? tr('Согревает', 'Warmed up') : tr('Освежает', 'Cooled down'),
+  if (t?.drink) temporary.push([t.drink === 'cold' ? Coffee : IceCreamCone, t.drink === 'cold' ? tr('Согревает', 'Warmed up') : tr('Освежает', 'Cooled down'),
     t.drink === 'cold' ? tr('Мороз +1 после горячего.', 'Cold +1 from a hot meal or drink.') : tr('Жара +1 после холодного.', 'Heat +1 from a cold treat or drink.')])
   const conditions = t?.zone ? (t.zone === 'cold' ? tr('Промышленный холод', 'Extreme cold') : tr('Промышленный жар', 'Extreme heat')) +
       ' · ' + (affected ? tr('Нет изоляции', 'Unshielded') : tr('Изоляция исправна', 'Insulated'))
@@ -366,11 +339,10 @@ export function pocketMirror({ s, bag, aid, icon, slot, used }) {
     : t.fire && exposure === 'cold' ? tr('У костра тепло.', 'Warm by the fire.')
     : minimum ? tr('Сейчас нужно', 'Needed here') + ' · ' + (exposure === 'cold' ? coldLabel : heatLabel) + ' ' + minimum
     : tr('Комфортная температура.', 'Comfortable temperature.')
-  if (h?.foodRecovery) buffs.unshift([Heart, tr('Восстановление на ходу', 'Walking recovery') + ' · ' + h.foodRecovery + tr(' ед. здоровья', ' HP'),
+  if (h?.foodRecovery) temporary.unshift([Heart, tr('Восстановление на ходу', 'Walking recovery') + ' · ' + h.foodRecovery + tr(' ед. здоровья', ' HP'),
     tr('Еда пополняет запас. При кровотечении расход приостановлен. Остаток списывается утром.',
       'Food tops up the reserve. Bleeding pauses recovery. Unused credit expires at dawn.')])
-  // The summary combines resistance modifiers. Keep individual garments in the breakdown.
-  const benefits = [...buffs]
+  const benefits = [...temporary, ...characterBenefits(s, bag, helmet)]
   if (t) for (const id of [s.top, s.bottom]) {
     if (garments[id]) benefits.push([Thermometer, tr(...garments[id].name), tr(...resistanceNote(id))])
   }
@@ -392,7 +364,7 @@ export function pocketMirror({ s, bag, aid, icon, slot, used }) {
         <span class="mirrorHeadline"><b class="effectsTitle">${tr('Эффекты', 'Status effects')}</b><b class="mirrorTitle">${mirrorTitle()}</b>
           <kbd class="hotkey">V</kbd>${icon(ChevronDown, 16)}
         </span>
-        ${effectStrip(icon, harm, buffs, cold, heat)}
+        ${effectStrip(icon, harm, temporary)}
         <span class="mirrorStats">
           ${h ? stat(Heart, tr('Здоровье', 'Health'), h.health + ' / 100', h.health) : ''}
           ${stat(BicepsFlexed, tr('Сила рук', 'Arm strength'), arms + ' / 100', arms)}
