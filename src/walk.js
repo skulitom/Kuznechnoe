@@ -1,4 +1,5 @@
 import { schoolId, stadiumLid, stadiumObstacles } from './stadiumPlan.js'
+import { yardGate } from './yardGate.js'
 import { mast, galleryRails } from './mastPlan.js'
 import { schoolFrontObstacles } from './schoolFrontPlan.js'
 import { seatTaken, walkers } from './partyPlayers.js'
@@ -554,6 +555,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (powerFence && powerDoorBlocked(x, z, s) && under(baseSurface(x, z) + 3, baseSurface(x, z) + 3)) return 'wall'
     if (!size.faces && marshCrossing(x, z) === 'rail') return 'wall'
     if (!openGround(x, z)) return 'edge'
+    if (hasStation && yardGate.blocked(x, z, s, moving ? clearance : -Infinity, terrain, size.wall)) return 'wall'
     if (against(x, z, moving, clearance, size)) return 'tree'
     if (hikeBlocked(x, z) || loversBlocked(x, z)) return 'tree'
     if (!moving) {

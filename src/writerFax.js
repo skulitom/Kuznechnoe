@@ -36,6 +36,16 @@ export function stripFace(mark) {
         ? tr('Вторая половина в руинах. Над моим одеялом.', 'The other half is in the ruins. Above my blanket.')
         : tr('Вторая половина на лестнице. Напротив ложки.', 'The other half is on the stairs. Opposite the spoon.')
     action = `<p>${line}</p>`
+    if (joined) action += `<div class="faxCalendar">
+      <svg viewBox="0 0 64 78" role="img" aria-label="${tr('Листок календаря за 14 июня', 'A calendar leaf for June 14')}">
+        <path fill="#f8e7bf" d="M0 0h64v78H0z"/>
+        <path fill="#1c5262" d="M0 0h64v13H0zM5 64h54v3H5zM9 70h46v4H9z"/>
+        <path stroke="#f8e7bf" stroke-width="3" stroke-dasharray="3 3" d="M4 6h56"/>
+        <path stroke="#b63526" stroke-width="7" fill="none" d="M8 27l10-5v37m-9-2h18m22 3V22h-3L32 46h26"/>
+        <path fill="#f8e7bf" d="M39 42l6 3-5 2z"/>
+      </svg>
+      <span>${tr('У моей четвёрки скол в том же месте.', 'My four is chipped in the same place.')}</span>
+    </div>`
   }
   return `<div class="faxTear" data-strip="${part}">${left}${right}${stamp}</div>${action}`
 }
@@ -49,6 +59,7 @@ export function writerFax({ frame, note, s, bag, valid, sound }) {
   flap.type = 'button'
   flap.dataset.writerFax = stairs ? 'received' : 'posted'
   paper.className = 'writerFax'
+  paper.setAttribute('aria-live', 'polite')
   paper.hidden = true
   frame.append(flap, paper)
 

@@ -11,10 +11,11 @@ export function gestureView(renderer, scene, camera, ambient, sun) {
   front.matrixWorldAutoUpdate = false
   front.children.push(ambient, sun, camera)
   let picture, taken = -Infinity, weather, season, hour, flash, heavy = false
+  let raised = false
   const dense = () => renderer.info.render.triangles > 1_400_000
   function reset() {
     taken = -Infinity
-    heavy = false
+    heavy = raised = false
   }
   renderer.domElement.addEventListener?.('webglcontextrestored', reset)
 
@@ -49,14 +50,19 @@ export function gestureView(renderer, scene, camera, ambient, sun) {
     taken = time
   }
 
-  function draw(state, time, active, allowed) {
+  function draw(state, time, active, allowed, overloaded = false) {
     const { width, height } = renderer.domElement
     if (!allowed || !width || !height || state.nightVision || state.shocked || state.handoff ||
         active && camera.children.filter(o => o.visible).length !== 1) {
       reset()
       return renderer.render(scene, camera)
     }
-    if (!active || !heavy) {
+    // With multi-second draws, lowering a hand can be as costly as
+    // raising it. Restore the clean picture once, then let subsequent
+    // scene updates draw normally. Never cover a newly equipped prop.
+    const lowering = overloaded && raised && !active && !camera.children.some(o => o.visible)
+    raised = active
+    if ((!active && !lowering) || !heavy) {
       renderer.render(scene, camera)
       heavy = dense()
       taken = -Infinity
@@ -71,7 +77,14 @@ export function gestureView(renderer, scene, camera, ambient, sun) {
       flash === state.flashlight && picture?.image.width === width && picture.image.height === height
     // A step or a turn always gets a new full picture. Even while
     // standing still, refresh the distant landscape during a long wave.
-    const refresh = !same || time < taken || time - taken > .55
+    const refresh = !same || time < taken || time - taken > (overloaded ? 1.5 : .55)
+    if (refresh && lowering) {
+      renderer.render(scene, camera)
+      heavy = dense()
+      taken = -Infinity
+      if (heavy) save(state, time, width, height)
+      return
+    }
     const { autoReset } = renderer.info
     if (refresh) {
       const visible = camera.visible

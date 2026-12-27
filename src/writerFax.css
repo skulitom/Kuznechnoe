@@ -30,6 +30,16 @@
   font: italic 1.14em/1.35 Georgia, serif;
   text-wrap: balance;
 }
+.faxCalendar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin: 12px auto 0;
+  color: #bfe8e2;
+  font: italic 1em/1.2 Georgia, serif;
+}
+.faxCalendar svg { flex: 0 0 39px; width: 39px; transform: rotate(-6deg) }
 .writerFax label { display: block; color: #bfe8e2 }
 .writerFax input {
   display: block;

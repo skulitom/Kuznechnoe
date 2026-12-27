@@ -101,7 +101,18 @@ export function frameSizing({ renderer, camera, software, small, sharpest }, lak
   })
 
   let walking = false, lastX, lastZ, lastYaw, lastPitch, lastTime
-  function beginFrame({ mode, target, x, z, yaw, pitch } = {}) {
+  let limited = false
+  function beginFrame({ mode, target, x, z, yaw, pitch } = {}, overloaded = false) {
+    if (software) {
+      // The previous frame has finished by this point in the walk.
+      // Resize only at a change of load, never for each camera turn.
+      const next = overloaded && mode === 'walk' && !target
+      if (next !== limited) {
+        limited = next
+        if (resolution * .55 > .42) resize()
+      }
+      return
+    }
     if (tick !== drawnTick) {
       const walk = mode === 'walk' && !target
       let consecutive = tick === drawnTick + 1 && walk === walking, fast = false
@@ -148,7 +159,7 @@ export function frameSizing({ renderer, camera, software, small, sharpest }, lak
     // setPixelRatio resizes the canvas too. Change both at once.
     resolution = scale
     full = sharpest() * resolution
-    const ratio = software ? 0.55 * resolution : budget.fit(full)
+    const ratio = software ? Math.min(limited ? .42 : .55, .55 * resolution) : budget.fit(full)
     renderer.setDrawingBufferSize(innerWidth, innerHeight, small || software ? ratio : full)
     if (small || software) {
       pixels.width = renderer.domElement.width

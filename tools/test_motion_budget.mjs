@@ -105,9 +105,9 @@ function display(t, { software = false, small = false, ratio = 1.5 } = {}) {
   const sizing = frameSizing({ renderer, camera, software, small, sharpest: () => ratio }, { refresh() {} })
   return {
     sizes, buffers, canvas, pixels: sizing.pixels,
-    draw(state, ms = 33.34) {
+    draw(state, ms = 33.34, overloaded = false) {
       callback?.(now += ms)
-      sizing.beginFrame(state)
+      sizing.beginFrame(state, overloaded)
     },
     resize: sizing.resize,
     get counting() { return !!callback },
@@ -241,4 +241,21 @@ test('a brief slowdown when reversing still counts as one fast turn', t => {
     }
     if (trial) assert.deepEqual(view.sizes, [1.35, 1.5], 'a fixed frame cap still restores sharpness')
   }
+})
+
+test('only an overloaded software walk caps the drawing buffer and respects a lower user setting', t => {
+  const view = display(t, { software: true, small: true })
+  view.resize()
+  const walk = { mode: 'walk' }
+  for (let i = 0; i < 20; i++) view.draw({ ...walk, yaw: i }, 70, true)
+  assert.deepEqual(view.buffers, [.55, .42])
+  assert.deepEqual(view.pixels, { width: 336, height: 252 })
+  view.draw({ mode: 'aerial' }, 70, true)
+  view.draw(walk, 70, true)
+  view.draw(walk)
+  assert.deepEqual(view.buffers, [.55, .42, .55, .42, .55])
+  view.resize(.6)
+  view.draw(walk, 70, true)
+  view.draw(walk)
+  assert.deepEqual(view.buffers.slice(5), [.55 * .6])
 })

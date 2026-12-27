@@ -70,8 +70,11 @@ test('the sheet lifts on the knock, with a still version for reduced motion', ()
       if (day > 1) { watch.dawn(false); step(0) }
       to(6, 14)
       let moved = false
+      const start = heard.length
+      assert.equal(routine.knocked, false)
       for (let frame = 0; frame < 180; frame++) {
         step(1 / 60)
+        assert.equal(routine.knocked, heard.slice(start).some(hit => hit.name === 'knock'))
         if (routine.lift > 0 && !moved) {
           assert.equal(heard.at(-1).name, 'knock')
           moved = true
@@ -81,6 +84,24 @@ test('the sheet lifts on the knock, with a still version for reduced motion', ()
       assert.equal(routine.lift, 0)
     }
   }
+})
+
+test('the writer’s mark waits on the leaf for late arrivals, including after a reload', () => {
+  const outside = town()
+  outside.watch.dawn(false)
+  outside.step(0)
+  Object.assign(outside.s, yard)
+  outside.to(6, 14)
+  assert.equal(outside.routine.knocked, false)
+  outside.step(2.2)
+  assert.ok(outside.routine.knocked)
+  assert.deepEqual(outside.heard, [])
+  const resumed = town({ row: outside.watch.row() })
+  assert.ok(resumed.routine.knocked)
+  assert.deepEqual(resumed.heard, [])
+  resumed.watch.dawn(false)
+  resumed.step(0)
+  assert.equal(resumed.routine.knocked, false)
 })
 
 test('skipping past events or resuming on their minute plays no backlog', () => {

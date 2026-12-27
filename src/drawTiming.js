@@ -62,12 +62,16 @@ export function drawTiming(s, world, reduced) {
 // can overtake it, so only the newest completion can open the gate.
 export function softwareFrames(now = () => performance.now()) {
   let pending, previous, sky, slow = 0
+  let heavy = 0, recovered = 0
   let finished = -Infinity, background = Infinity
   return {
     // Two consecutive software draws below eight frames a second leave
     // little room to render the whole town again in a reflection. Keep
     // the lighter water for this visit so it never flickers in and out.
     get slow() { return slow >= 2 },
+    // A full view may take seconds even with the simpler water. Wait
+    // for two such draws, then require sustained headroom to go back.
+    get overloaded() { return heavy >= 2 },
     // A train or a distant animal can otherwise claim the very first tick
     // after every slow draw. Count its usual gap from completion, remembering
     // even a final movement until the next picture. Input never waits here.
@@ -79,7 +83,7 @@ export function softwareFrames(now = () => performance.now()) {
     get backgroundDue() {
       return background !== Infinity && !pending && now() - finished >= background
     },
-    sent(done, weather) {
+    sent(done, weather, triangles = Infinity) {
       background = Infinity
       const start = now()
       previous = pending
@@ -93,6 +97,15 @@ export function softwareFrames(now = () => performance.now()) {
         if (pending === done) {
           const end = now(), costly = end - start >= 125
           if (slow < 2) slow = costly ? slow + 1 : 0
+          // The foreground pass for a watch says little about the cost
+          // of the world behind it. Ignore it in both directions.
+          if (triangles >= 20000) {
+            if (heavy < 2) heavy = end - start >= 500 ? heavy + 1 : 0
+            else {
+              recovered = end - start < 175 ? recovered + 1 : 0
+              if (recovered >= 8) heavy = recovered = 0
+            }
+          }
           finished = costly ? end : -Infinity
         }
         clear()

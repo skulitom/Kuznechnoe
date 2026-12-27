@@ -1,5 +1,6 @@
 import { site } from './allotmentPlan.js'
 import { roadIndex } from './roads.js'
+import { gateRun, splitGate } from './yardGate.js'
 import detected from './novRoofs.json' with { type: 'json' }
 
 // Three separate turnings off Novostroyek. Keep the mapped roads in
@@ -246,7 +247,7 @@ export function yardFences(data) {
   }
   for (const line of [
     [1249, 181, 1251, 191],
-    [1252, 195, 1256, 215],
+    gateRun,
     [1244, 207, 1246, 217],
     [1256, 224, 1260, 237],
     [1249, 228, 1252, 238],
@@ -283,6 +284,7 @@ export function yardFences(data) {
     [1363, 47, 1341, 52],
   ])
     run(...line)
-  layout.set(data, fences)
-  return fences
+  const fixed = fences.flatMap(splitGate)
+  layout.set(data, fixed)
+  return fixed
 }

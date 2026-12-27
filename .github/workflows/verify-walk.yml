@@ -8,6 +8,10 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [smoke, church, spins, storm-shop]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -21,7 +25,7 @@ jobs:
           python-version: '3.12'
       - run: npm ci
       - run: npm test
-      - run: npm test -- draw_timing game_loop freeze_log
+      - run: npm test -- freeze_log game_loop draw_timing resting_grip stretches motion_budget background turn_uploads gesture_view
       - run: pip install -r tools/requirements-browser.txt
       - run: python tools/test_profile_hitches.py
       - run: python -m playwright install chromium
@@ -30,18 +34,18 @@ jobs:
         run: |
           if test -d /dev/dri; then ls -l /dev/dri; else echo "No DRI devices"; fi
           if command -v nvidia-smi; then nvidia-smi -L; fi
-      - name: Measure storm-shop
+      - name: Check the release build
+        env:
+          ROUTE: ${{ matrix.route }}
         run: |
-          python tools/profile_hitches.py dist --device desktop --case storm-shop --diagnostics --timeout 650 --output storm-shop.json 
-          python -c "import json; r=json.load(open('storm-shop.json')); print('Graphics',next(iter(r['samples'].values()))['settings']['renderer'])"
+          if [ "$ROUTE" = smoke ]; then
+            BUSY=6 python tools/test_site.py --smoke
+          else
+            python tools/profile_hitches.py dist --device desktop --case "$ROUTE" --diagnostics --timeout 650 --output frames.json
+            python -c "import json; r=json.load(open('frames.json')); print('Graphics',next(iter(r['samples'].values()))['settings']['renderer']); print('Largest scene',max(f.get('triangles',0) for s in r['samples'].values() for run in s['runs'] for f in run['frames']));print('Pixel counts',sorted({f.get('pixels',0) for s in r['samples'].values() for run in s['runs'] for f in run['frames']}))"
+          fi
       - uses: actions/upload-artifact@v5
-        if: always()
+        if: always() && matrix.route != 'smoke'
         with:
-          name: frame-samples
-          path: |
-            storm-shop.json
-            spins.json
-            church.json
-            station.json
-            swim.json
-            market.json
+          name: samples-${{ matrix.route }}
+          path: frames.json

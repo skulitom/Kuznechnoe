@@ -18,6 +18,7 @@ import { tvCabinet } from './tvCabinet.js'
 import { flatWindows, pane, rearWindow } from './flatWindows.js'
 import { sofaCushions } from './fortView.js'
 import { teaThings } from './teaView.js'
+import { kitchenStoreModel } from './kitchenStoreModel.js'
 import { waterThings } from './waterView.js'
 import { flatLight, flatLightGLSL, survey } from './flatLight.js'
 import { lamps } from './flatLamps.js'
@@ -743,6 +744,8 @@ export function* furnishFlat(root, surface, patterns = flatPatterns(surface)) {
   yield
   const showTea = teaThings(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }), material => lighting(material, lights))
   yield
+  const showStores = kitchenStoreModel(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }), material => lighting(material, lights))
+  yield
   const showBeds = studyBedding(root, group => fittings(group, maps, lights))
   const showSofa = sofaCushions(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }))
   yield
@@ -763,6 +766,7 @@ export function* furnishFlat(root, surface, patterns = flatPatterns(surface)) {
       plants.finish()
     }
     showWindows(state)
+    showStores(state)
     if (state.tea) showTea(state.tea, time)
     showSofa(state.fort, time)
     showBeds(state.sleepers)

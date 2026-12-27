@@ -23,6 +23,7 @@ import { drawUrns } from './binModel.js'
 import { story } from './gameMode.js'
 import { pickerGlade, pickerGladeAt, pickerPlay } from './pickerPlan.js'
 import { drawnGround, groundSheets, impactGround, surfaces } from './surfaces.js'
+import { updateYardGate } from './yardGateView.js'
 import { partySize } from './partyPlayers.js'
 import { televisions } from './television.js'
 import { monitorGlass } from './computer.js'
@@ -770,7 +771,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       gathered, drifting, hearth, snow, snowmen, angels, sledding, treads,
       points, toys, ropes, belaying, loose,
     } = features
-    beginFrame(state)
+    beginFrame(state, frames?.overloaded)
     output.updateSight(state)
     const { x, z, mode } = state
     wind(time)
@@ -869,6 +870,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     cliffs.focus(camera.position)
     showHike.update(camera.position)
     lovers.update(camera.position)
+    updateYardGate(scene, state)
     updateTrain(camera.position, state, camera.projectionMatrix.elements[5] * Math.max(1, pixels.height / 1080))
     const salesFloor = updateMarket(camera.position, state, reduced ? null : time)
     updateSunShop(camera.position, state)
@@ -948,12 +950,12 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       const quiet = frames.slow && mode === 'walk' && !at && !indoors && !others.length &&
         !state.ride && !state.swimming && !state.binoculars && !state.wave?.five && !cats.petting &&
         (state.weather === 'clear' || state.weather === 'overcast')
-      gesture.draw(state, time, !!(wave || wrist || state.restGrip), quiet)
+      gesture.draw(state, time, !!(wave || wrist || state.restGrip), quiet, frames.overloaded && !cats.closeMotion)
     } else renderer.render(scene, camera)
     profile?.submitted(renderer.info.render, pixels)
     if (frames) {
       const done = drawn(gl, 60000)
-      frames.sent(done, state.weather)
+      frames.sent(done, state.weather, renderer.info.render.triangles)
       profile?.pending?.(done)
     }
     if (mode === 'walk') furnishAhead?.(camera.position)
