@@ -179,15 +179,21 @@ As the double image closes, look for a strip of punched blue carbon folded into 
 The same form turns up at the station, the scales and the chamber. Its two strands pass very close
 to one another. Seen from the side, they never touch. Let the player draw the connection.
 
-Slide the two prints into register. Once the player has felt the ink on their fingers, they can
-pick out the three fixed impressions up close even after the effect fades. The station ticket
-has two punches. The scales print hours in the space for weight. The workshop stitches the two
-sheets together. The three records line up into a single fingerprint, **One passenger**. Future
-splits clear in ten seconds. Each player keeps their own impressions across mornings.
+**The carbon slip.** Unfold the loop and slide the two impressions together. Three small drawings
+along the edge suggest where to look next. The first successful alignment leaves enough ink on
+the player's fingers to spot the other traces at close range, even after Attuned fades. A player
+who misses the first loop can try again after another split or begin at any of the three sites
+while Attuned. Keep the clues on the paper and in the field notes. No extra objective or map pins.
+
+Each site punches the slip once, in any order. The station ticket has two punches. The scales
+print hours in the space for weight. The workshop stitches the two sheets together. The three
+records line up into a single fingerprint, **One passenger**. Future splits clear in ten seconds.
+Each player keeps their own impressions across mornings. Companions can point out the places.
+Ordinary journeys and the three routes work without the slip.
 
 [Arrival](../src/firstAid.js) · [Recovery](../src/ailments.js) · [Locations](../src/anomalyPlan.js) ·
-[Paper model](../src/anomalyView.js) · [Field notes](../src/loopNotes.js) ·
-[Alignment](../src/loopDesk.js) · [Personal impressions](../tools/test_loop_save.mjs)
+[Paper model](../src/anomalyView.js) · [Slip](../src/loopDesk.js) · [Notes](../src/loopNotes.js) ·
+[Personal impressions](../tools/test_loop_save.mjs) · [Alignment and recovery](../tools/test_loop_desk.mjs)
 
 ## Mining
 

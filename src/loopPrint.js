@@ -29,13 +29,18 @@ const prints = {
     <path transform="translate(0 -4)" d="M98 78L102 70L114 65L133 68L136 75L125 81H108ZM102 70L119 73L133 68M119 73L125 81"/>
     <path d="M104 69L102 73M109 70L106 75M113 71L111 76M117 72L115 76M81 76H94M86 71H96M136 60H146M141 55H151" stroke-width="1.3"/>`,
   fold: `
-    <path d="M15 34L48 18L79 34L110 18V41M110 59V76L79 92L48 76L15 92V34M48 18V76M79 34V92"/>
-    <path d="M21 38L41 28M21 44L41 34M21 50L35 43M87 39L104 30M87 45L104 36M87 51L98 45M55 68L72 77M55 62L72 71M55 56L65 61" stroke-width="1.5"/>
-    <path d="M16 73C40 73 40 47 57 47S74 75 94 70M93 78L104 72" stroke-dasharray="3 5"/>
-    <circle cx="93" cy="69" r="3" fill="currentColor"/>
-    <path d="M93 69L132 14Q137 7 142 12Q146 16 140 22ZM130 25L138 15"/>
-    <path d="M133 21C111 1 100 12 121 19S152 40 144 50C134 63 129 41 118 56S154 70 141 87Q132 98 118 90"/>
-    <path d="M55 27L73 36V46L55 37ZM22 84L41 74V65M38 69L38 75M34 72V77M30 76V79" stroke-width="1.3"/>`,
+    <path d="M57 25C95 8 144 12 149 37C154 64 99 95 47 91C17 89 3 76 14 56" stroke-width="2.5"/>
+    <path d="M76 25Q111 15 132 26M137 67Q106 94 61 98M35 85Q18 82 17 73" stroke-dasharray="3 6"/>
+    <g transform="rotate(-17 43 47)" stroke-width="3">
+      <path d="M24 13L56 18V34L24 29ZM27 30V47M53 34V43"/>
+      <path d="M24 47L50 42L72 50V56L47 62L24 54ZM31 47.5L50 44.5L65 50L47 53Z" fill="currentColor" stroke-width="2" fill-rule="evenodd"/>
+      <path d="M27 55L25 76M47 61V85M69 56L71 78M54 61V71M26 65L47 73L70 67" stroke-width="4"/>
+      <path d="M30 26L36 19M37 27L43 20M44 28L50 21" stroke-width="2"/>
+    </g>
+    <circle cx="106" cy="51" r="21" stroke-width="3"/>
+    <path d="M93 59A16 16 0 0 0 122 50Q117 65 93 59Z" fill="currentColor"/>
+    <path d="M92 47Q94 40 101 38" stroke-width="4"/>
+    <path d="M133 42L140 39M134 51H140M128 62L132 64M81 31L86 35M92 75L88 81"/>`,
 }
 
 export function loopPrint(id) {

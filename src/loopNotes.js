@@ -8,23 +8,23 @@ export const impressions = {
   },
   station: {
     name: ['Перрон', 'Platform'],
-    detail: ['В 23:59 пробили один билет. На обороте два следа от компостера. На втором уже шесть утра.',
-      'One ticket punched at 23:59. On the back there are two holes. The second one says 06:00.'],
+    detail: ['В каждом окне по проколу. Интересно, совпадут ли они с дырочками на билете из кассы?',
+      'A pinhole in each window. I wonder if they line up with the punches on a ticket from the station.'],
   },
   scales: {
     name: ['Весовая', 'Quarry scales'],
-    detail: ['Весы на нуле. Из щели ползёт лента. Вместо килограммов на ней отпечаталось восемнадцать часов.',
-      'The needle is at zero. A strip feeds out of the scales. Where the weight should be, it reads eighteen hours.'],
+    detail: ['На ленте весов вместо «кг» напечатано «часов». Сгиб как раз по ширине бумаги в моём принтере.',
+      'The scale roll says “hours” where the kilos should be. The fold is exactly the width of the paper in my printer.'],
   },
   fold: {
     name: ['Мастерская', 'Fold workshop'],
-    detail: ['Медная нить прошила оба слоя копирки. Потянул за кончик, и две строчки легли одна на другую.',
-      'A copper thread runs through both sheets. I pulled the loose end and the two lines of stitching became one.'],
+    detail: ['Под пустым стулом медная нить сшила оба листка. На одном конце иней, другой обжигает пальцы.',
+      'Below the empty chair, a copper thread stitches both sheets together. One end is frosty. The other stings my fingers.'],
   },
   complete: {
     name: ['Один пассажир', 'One passenger'],
-    detail: [`Сложил по проколам. Вместо двух отпечатков пальца остался один. Теперь после сбоя копия догонит меня за ${registeredSplit} с.`,
-      `I folded the slip along the holes. Two thumbprints became one. After a bad jump my other self now catches up in ${registeredSplit} seconds.`],
+    detail: [`Сложил по проколам. Два отпечатка пальца стали одним. Теперь после сбоя копия догоняет меня за ${registeredSplit} с.`,
+      `I folded the slip along the holes. Two thumbprints became one. After a bad jump my double catches up in ${registeredSplit} seconds.`],
   },
 }
 

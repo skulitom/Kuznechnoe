@@ -4,7 +4,7 @@ import { discoveryList, fieldNotes, savedDiscoveries } from '../src/fieldNotes.j
 import { firstAid } from '../src/firstAid.js'
 import { play } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
-import { openLoop, traceLabel } from '../src/loopDesk.js'
+import { loopPage, openLoop, traceLabel } from '../src/loopDesk.js'
 import { fullLoop, loopBits, loopNoteIds } from '../src/loopIds.js'
 import { mapperId } from '../src/mapperPlan.js'
 import { sameOffer, tappedOffer } from '../src/offers.js'
@@ -103,6 +103,22 @@ test('the map and offline notebook retain only discovered evidence and translate
   assert.match(page.notes.at(-1).detail, /10 seconds/)
   play('explore')
   assert.deepEqual(notes(), [])
+})
+
+test('the slip and notebook let a player find all three sites before tackling any route', () => {
+  const { bag } = fixture()
+  for (const id of ['station', 'scales', 'fold']) bag.traceLoop(id)
+  for (const language of ['ru', 'en']) {
+    if (language === 'en') toggleLanguage()
+    const notes = fieldNotes({}, bag, mapperId)
+    for (const id of ['station', 'scales', 'fold']) {
+      const note = notes.find(n => n.id === 'carbon-' + id)
+      const slip = loopPage(id, bag.loopMask)
+      assert.ok(slip.includes(note.detail))
+      assert.ok(notes[0].detail.toLowerCase().includes(note.name.toLowerCase()))
+      assert.doesNotMatch(slip, /23:59|06:00|18 (?:ч|h)|восемнадцать|eighteen|ЧЕК/i)
+    }
+  }
 })
 
 test('only the completed slip shortens a later split and normal map journeys stay safe', () => {
