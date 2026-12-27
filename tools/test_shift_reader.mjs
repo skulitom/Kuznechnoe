@@ -5,6 +5,7 @@ import * as T from 'three'
 import { openings } from '../src/bins.js'
 import { binKey, collectionStop } from '../src/collection.js'
 import { neighbourhoodCats } from '../src/cats.js'
+import { toggleLamp } from '../src/flatLamps.js'
 import { foragePlay, foragePosition } from '../src/forage.js'
 import { play } from '../src/gameMode.js'
 import { newOpenings, oldSet } from '../src/litterPlan.js'
@@ -14,6 +15,7 @@ import { choose, sameOffer, tappedOffer } from '../src/offers.js'
 import { partField, partSpots } from '../src/partField.js'
 import { oldSetParts, partGeometry } from '../src/partModel.js'
 import { pocket } from '../src/pocket.js'
+import { sharedDoors } from '../src/sharedDoors.js'
 import { shiftAt, shiftTarget } from '../src/shiftReader.js'
 import { shiftReaderView } from '../src/shiftReaderModel.js'
 import { walkingTerrain } from '../src/terrainPlan.js'
@@ -255,4 +257,45 @@ test('only a personal locked signal leaves the same frozen frame on the glass th
   play('explore')
   show({ ...s, claimStage: 'pending' }, 802)
   assert.ok(!tube.parent.visible)
+})
+
+test('the desk light follows the switch across the walk while the picture stays at 05:59', () => {
+  play('tuesday')
+  const scene = new T.Scene(), show = shiftReaderView(scene, H, () => {}, false)
+  const host = {}, s = { ...position, neural: false, claimStage: 'pending' }
+  const from = sharedDoors(host), to = sharedDoors(s)
+  const press = name => {
+    toggleLamp(host, name)
+    const [[i, way]] = from.changes()
+    to.turn(i, way, { x: 1200, z: 80 })
+  }
+  show(s, 0)
+  const tube = scene.getObjectByName('frozen broadcast')
+  const { map } = tube.material, { width, height, data: dark } = map.image
+  const version = map.version
+  const light = (data, x, y) => data[4 * ((height - 1 - y) * width + x) + 1]
+  // The white elbow and shade remain visible even with the bulb out.
+  assert.ok(light(dark, 60, 38) > 180 && light(dark, 71, 22) > 180)
+  press('computer')
+  show(s, 1)
+  assert.equal(map.version, version)
+  press('desk')
+  show(s, 2)
+  const lit = map.image.data
+  assert.equal(map.version, version + 1)
+  assert.ok(light(lit, 70, 36) > light(dark, 70, 36) + 100)
+  const clock = data => data.subarray(0, (height - 68) * width * 4)
+  assert.deepEqual(clock(lit), clock(dark))
+  show({ ...s, mains: .59 }, 3)
+  assert.equal(map.version, version + 1)
+  show({ ...s, mains: 0 }, 4)
+  assert.equal(map.image.data, dark)
+  show({ ...s, claimStage: 'sent' }, 5)
+  assert.equal(map.version, version + 2)
+  show({ ...s, claimStage: 'return' }, 6)
+  assert.equal(map.image.data, lit)
+  assert.equal(tube.material.map, map)
+  press('desk')
+  show(s, 7)
+  assert.equal(map.image.data, dark)
 })

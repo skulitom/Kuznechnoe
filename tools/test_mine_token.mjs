@@ -3,6 +3,7 @@ import test from 'node:test'
 import * as T from 'three'
 import { apartment } from '../src/apartment.js'
 import { nearComputer } from '../src/computer.js'
+import { toggleLamp } from '../src/flatLamps.js'
 import { beds, flatBlocked, flatDepth, flatStep, monitor } from '../src/flatPlan.js'
 import { play } from '../src/gameMode.js'
 import { mineToken, printerTarget, printerTray, tokenTarget, tokenView } from '../src/mineToken.js'
@@ -125,6 +126,90 @@ test('pickup requires a deliberate look from beside the desk', () => {
     assert.equal(target({ ...s, ...change }), undefined)
   assert.equal(target(study(4.5, -1.5)), undefined)
   assert.equal(target(study(3.1, -3.3)), undefined)
+})
+
+test('the lamp changes the carbon time only after tuning, without posting or collecting a thing', () => {
+  const scene = new T.Scene(), show = tokenView(scene)
+  let copies = 0
+  const s = { ...study(4.32, -2.91), routine: { slide: 0, mains: 1 }, claimMark: 'moon',
+    get pencil() { copies++; return [0, 127, -1, 16383] } }
+  const carbon = () => scene.getObjectByName('desk carbon')
+  for (const stage of ['', 'slip', 'posted', 'copy']) {
+    s.claimStage = stage
+    show(s)
+    assert.equal(carbon(), undefined)
+  }
+  assert.equal(copies, 0)
+  s.claimStage = 'pending'
+  show(s)
+  const [sheet] = carbon().children, [ink, stamp] = sheet.children
+  const first = sheet.position.clone(), blue = stamp.material.color.clone()
+  const received = stamp.geometry, signature = ink.geometry
+  assert.ok(blue.b > blue.r && ink.material === stamp.material)
+  assert.ok(toggleLamp(s, 'desk'))
+  show(s)
+  const red = stamp.material.color.clone(), posted = stamp.geometry
+  assert.ok(red.r > red.b && posted !== received)
+  assert.equal(ink.geometry, signature)
+  assert.equal(s.claimStage, 'pending')
+  s.routine.slide = 1
+  s.routine.mains = s.mains = .59
+  show(s)
+  assert.ok(sheet.position.distanceTo(first) > 10)
+  assert.equal(stamp.geometry, posted)
+  assert.ok(stamp.material.color.r < red.r)
+  s.mains = 0
+  show(s)
+  assert.equal(stamp.geometry, received)
+  assert.equal(copies, 1)
+  for (const claimStage of ['return', 'sent']) {
+    show({ ...s, claimStage, hasToken: claimStage === 'sent' })
+    assert.ok(carbon().visible)
+  }
+  for (const patch of [{ mode: 'map' }, { stairStep: 0 }, { claimMark: 'constructor' }, { claimStage: 'copy' }]) {
+    show({ ...s, ...patch })
+    assert.ok(!carbon().visible)
+  }
+  play('explore')
+  show(s)
+  assert.ok(!carbon().visible)
+})
+
+test('the lamp foot leaves the transfer, pencil lifts and both timestamps legible from the real desk', () => {
+  const flat = new T.Group(), scene = new T.Scene(), show = tokenView(scene, true)
+  apartment(flat, () => new T.Texture())
+  const [x, z] = stairPoint(halfWidth, -flatDepth)
+  flat.position.set(x, base, z)
+  flat.rotation.y = -stairBay.angle
+  flat.updateMatrixWorld()
+  assert.ok(!flatBlocked(4.32, -2.91))
+  const s = { ...study(4.32, -2.91), claimMark: 'pine', routine: { slide: 0 },
+    pencil: [0, 63, -1, 191, 255, -1, 16383] }
+  for (const slide of [0, 1]) for (const desk of [false, true]) {
+    show({ ...s, lamps: { desk }, routine: { slide } })
+    scene.updateMatrixWorld()
+    const [sheet] = scene.getObjectByName('desk carbon').children, [ink, stamp] = sheet.children
+    function visible(x, y) {
+      const at = sheet.localToWorld(new T.Vector3(x, y, 1.2))
+      const [hit] = ray(study(4.32, -2.91, at)).intersectObjects([scene, flat])
+      return hit.object.id
+    }
+    assert.equal(visible(-51, 22), ink.id)
+    assert.equal(visible(-47, -18), ink.id)
+    assert.equal(visible(0, -18), sheet.id)
+    assert.equal(visible(47, -18), ink.id)
+    assert.equal(visible(56.1, -45.7), ink.id)
+    assert.equal(visible(-20, 21), stamp.id)
+    assert.equal(visible(65, 13), stamp.id)
+    // The lower-left bar is inked on the 6 and the 0, absent on both 5s.
+    for (const x of [-4, 28]) assert.equal(visible(x, -1.5), desk ? stamp.id : sheet.id)
+    assert.equal(visible(58, 6), desk ? sheet.id : stamp.id)
+    assert.equal(target(s).kind, 'token')
+  }
+  show({ ...s, claimMark: 'fish', pencil: undefined })
+  const [sheet] = scene.getObjectByName('desk carbon').children
+  const impression = new T.Box3().setFromBufferAttribute(sheet.children[0].geometry.attributes.position)
+  assert.ok(impression.min.y > -15, 'the signature line stays blank without a drawing')
 })
 
 test('the printer feeds a single slip when the player turns from bed to desk', () => {

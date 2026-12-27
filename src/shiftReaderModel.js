@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { carbonInk } from './carbonInk.js'
 import { marks } from './claimPlan.js'
+import { lampOn } from './flatLamps.js'
 import { merge, part } from './foodParts.js'
 import { story } from './gameMode.js'
 import { oldSet } from './litterPlan.js'
@@ -90,13 +91,15 @@ function reader(scene, ground, prepare) {
     for (const [key, paper] of scraps) paper.visible = key === mark
   }
   let tube
-  function broadcast(on) {
-    if (on && !tube) {
-      tube = shiftTube()
+  function broadcast(on, s) {
+    if (tube) tube.visible = on
+    if (!on) return
+    const lit = lampOn(s, 'desk')
+    if (!tube) {
+      tube = shiftTube(lit)
       tube.position.sub(readerMount)
       root.add(tube)
-    }
-    if (tube) tube.visible = on
+    } else tube.userData.setLamp(lit)
   }
   return { root, tag, light: lamp.material.color, impression, broadcast }
 }
@@ -110,7 +113,7 @@ export function shiftReaderView(scene, ground, prepare, reduced) {
     model ??= reader(scene, ground, prepare)
     const { tag, light } = model, on = !!s.overnight?.gear
     const tuned = replayTV(s)
-    model.broadcast(tuned)
+    model.broadcast(tuned, s)
     const mark = s.claimStage === 'copy' && !s.neural ? s.claimMark : undefined
     if (mark !== lastMark) {
       model.impression(mark)

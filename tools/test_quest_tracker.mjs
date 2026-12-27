@@ -74,12 +74,24 @@ test('both lists turn personal observations into objectives, even with the whole
   check('Find the TV in the sketch', 'Найти телевизор с рисунка')
   bag.observeDate(1)
   assert.ok(bag.fileClaim('tune', 5))
-  check('Verify the date on the broadcast', 'Проверить дату в кадре')
+  check('Check the date tomorrow', 'Завтра проверить дату')
   bag.nextDay()
   s.watch.day++
-  check('Verify the date on the broadcast', 'Проверить дату в кадре')
+  check('Compare the date with the broadcast', 'Сверить дату с кадром на экране')
   assert.ok(bag.observeDate(s.watch.day))
   check('Check the printer shown on TV', 'Проверить принтер с экрана')
+})
+
+test('starting at the lids never invents an earlier fax reading', t => {
+  const bag = walk(t), s = { watch: { day: 1 } }
+  bag.observeDate(1)
+  assert.ok(bag.fileClaim('moon', '118541,11423'))
+  assert.ok(bag.fileClaim('copy', '118830,11534'))
+  assert.ok(bag.fileClaim('tune', 2))
+  const [row] = dayPlan(0, s, bag)
+  assert.doesNotMatch(row.detail.join(' '), /fax|факс|repeat|повтор/i)
+  assert.ok(row.detail.every(line => line.includes('05:59')))
+  assert.equal(bag.noticedRepeat, false)
 })
 
 test('shared clues do not expose the token, or reveal what is inside before the player investigates', t => {

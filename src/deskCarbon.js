@@ -1,0 +1,108 @@
+import * as T from 'three'
+import { carbonInk } from './carbonInk.js'
+import { marks, readPencil } from './claimPlan.js'
+import { lampOn } from './flatLamps.js'
+import { merge, part, plain } from './foodParts.js'
+import { story } from './gameMode.js'
+import { late } from './liquid.js'
+import { stairBay } from './stairPlan.js'
+import { spot } from './teaPlan.js'
+import { inStudy } from './television.js'
+
+// Millimetres, face up, tucked just under the foot of the anglepoise.
+const corner = spot([3.86, -3.619], .7806)
+function stock() {
+  const face = new T.Shape().moveTo(-88, -54).lineTo(88, -54).lineTo(88, 42)
+    .lineTo(76, 54).lineTo(-88, 54).closePath()
+  for (const x of [-80, 80]) for (let y = -40; y <= 40; y += 16)
+    face.holes.push(new T.Path().absarc(x, y, 3, 0, Math.PI * 2))
+  const pieces = [part(new T.ExtrudeGeometry(face, { depth: .55, bevelEnabled: false, curveSegments: 3 }), 0xffedc2)]
+  const line = (x, y, w, h, color) =>
+    pieces.push(part(new T.PlaneGeometry(w, h), color).translate(x, y, .7))
+  line(0, 32, 140, 4, 0xab3c29)
+  line(0, -49, 140, 1.6, 0x304775)
+  line(0, -15, 140, 1, 0xbda887)
+  for (const x of [-71, 71]) line(x, 0, 1, 94, 0xbda887)
+  return merge(pieces)
+}
+
+// The two settings of the time stamp share the same personal impression.
+const digits = {
+  0: 'abcdef', 1: 'bc', 5: 'afgcd', 6: 'afgecd', 9: 'abfgcd',
+}
+function timeStamp(time) {
+  const lines = []
+  const line = (x, y, w, h) => lines.push(part(new T.PlaneGeometry(w, h)).translate(x, y, 0))
+  for (const [i, char] of [...time].entries()) {
+    const x = [-20, 3, 19, 35, 58][i]
+    if (char === ':') {
+      line(x, 10, 4, 4)
+      line(x, 24, 4, 4)
+      continue
+    }
+    const strokes = digits[char]
+    for (const [key, y] of [['a', 32], ['g', 17], ['d', 2]])
+      if (strokes.includes(key)) line(x, y, 17, 4)
+    for (const [key, side, y] of [['b', 1, 24.5], ['c', 1, 9.5], ['e', -1, 9.5], ['f', -1, 24.5]])
+      if (strokes.includes(key)) line(x + 7 * side, y, 4, 14)
+  }
+  return merge(lines).translate(0, -11, 0)
+}
+
+function impression(mark, drawing) {
+  const strokes = [carbonInk(mark).scale(.62, .62, 1).translate(-51, 6, 0)]
+  let previous
+  for (const point of readPencil(drawing) ?? []) {
+    if (point === -1) {
+      previous = undefined
+      continue
+    }
+    const x = (point % 256 - 127.5) * .44, y = -18 - (point >> 8) * .44
+    const dx = previous ? x - previous.x : 0, dy = previous ? y - previous.y : 0
+    strokes.push(part(new T.PlaneGeometry(Math.hypot(dx, dy) + 1.7, 1.7))
+      .rotateZ(Math.atan2(dy, dx)).translate(x - dx / 2, y - dy / 2, 0))
+    previous = { x, y }
+  }
+  return merge(strokes)
+}
+
+function make(scene, mark, drawing) {
+  const back = new T.Mesh(part(new T.BoxGeometry(182, 113, .6), 0x396575), plain())
+  back.name = 'desk carbon'
+  back.position.copy(corner)
+  back.scale.setScalar(.001)
+  back.rotation.set(-Math.PI / 2, Math.PI - stairBay.angle, -.046, 'YXZ')
+  const sheet = new T.Mesh(stock(), plain())
+  const paint = new T.MeshLambertMaterial({ userData: late })
+  const signature = new T.Mesh(impression(mark, drawing), paint)
+  const received = timeStamp('05:59'), posted = timeStamp('06:01')
+  const stamp = new T.Mesh(received, paint)
+  signature.position.z = stamp.position.z = 1.2
+  sheet.add(signature, stamp)
+  back.add(sheet)
+  scene.add(back)
+  return { back, sheet, signature, stamp, paint, received, posted }
+}
+
+export function deskCarbonView(scene) {
+  let paper, lastMark
+  return s => {
+    const mark = story() && s.routine && inStudy(s) && s.claimMark
+    const show = marks.includes(mark) && (s.claimStage === 'pending' || s.claimStage === 'return' || s.claimStage === 'sent')
+    if (paper) paper.back.visible = !!show
+    if (!show) return
+    // The drawing is fixed when posted. Read the defensive copy only once.
+    if (!paper) paper = make(scene, mark, s.pencil)
+    else if (lastMark !== mark) {
+      paper.signature.geometry.dispose()
+      paper.signature.geometry = impression(mark, s.pencil)
+    }
+    lastMark = mark
+    const { sheet, stamp, paint, received, posted } = paper
+    const slide = T.MathUtils.smoothstep(s.routine.slide ?? 0, 0, 1), lit = lampOn(s, 'desk')
+    sheet.position.set(3 + slide * 7, -6 - slide * 11, .55)
+    sheet.rotation.z = .108 - slide * .045
+    stamp.geometry = lit ? posted : received
+    paint.color.setHex(lit ? 0xaf3024 : 0x294a81).multiplyScalar(s.routine.mains ?? 1)
+  }
+}

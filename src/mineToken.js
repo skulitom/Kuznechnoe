@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { carbonInk } from './carbonInk.js'
 import { marks } from './claimPlan.js'
+import { deskCarbonView } from './deskCarbon.js'
 import { flatDepth, flatStep, furniture } from './flatPlan.js'
 import { printerButton, studyPrinter } from './flatStudy.js'
 import { gloss, merge, part, plain } from './foodParts.js'
@@ -181,6 +182,7 @@ function buttonLight() {
 
 export function tokenView(scene, reduced = false) {
   let model, slip, copy, lamp, start, fedDay, fedPage, stamp
+  const showCarbon = deskCarbonView(scene)
   const stock = {}
   // The two surfaces have different local units and face opposite directions.
   function impress(mark, surface) {
@@ -204,6 +206,7 @@ export function tokenView(scene, reduced = false) {
     }
   }
   return (s, time = 0) => {
+    showCarbon(s)
     if (lamp) lamp.visible = false
     if (stamp) stamp.visible = false
     const visible = waiting(s)

@@ -319,7 +319,7 @@ import { powerAction, usePowerDoor } from './substationPlan.js'
 import { inShop, doorAction, useDoor } from './marketPlan.js'
 import { inStairs, stairDoor, apartmentDoor, flatRoom } from './stairPlan.js'
 import { windowAction } from './casements.js'
-import { lampInView, toggleLamp } from './flatLamps.js'
+import { lampInView, lampOn, toggleLamp } from './flatLamps.js'
 import { flatStep } from './flatPlan.js'
 import { shopAt, shopDoors, standingOpen } from './openShops.js'
 import { openRelay } from './relay.js'
@@ -477,7 +477,7 @@ const calledIt = (kind, id) => kind === 'places' ? labelOf(places.find(p => p.id
   : kind === 'poster' ? tr(...posterOf(id).title) + ' ' + tr(album[id][0], id)
   : kind === 'hills' ? tr('Холм выше 60 м', 'A hill above 60 m') : kind === 'rings' ? tr('Старое кострище', 'An old campfire')
   : kind === 'paint' ? tr(...cans.find(c => c.id === id).name) : titleOf(id)
-let inspector, forecast, phone, showRailMap, chooseTape, pc, showComputer, showNotebook
+let inspector, forecast, phone, showRailMap, chooseTape, pc, showComputer, showNotebook, syncTube
 // Which of the two sets answers, 'study' or 'lounge'.
 const nearSet = () => !player.onRoof && nearTV(s)
 const canUseComputer = () => nearComputer(s) && !player.onRoof
@@ -541,6 +541,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get replyFrom() { return this.claimStage === 'posted' || this.overnight?.gear ? bag.replyFrom : undefined },
   get checkedDate() { return bag.checkedDate },
   get claimMark() { return bag.claim.mark },
+  get pencil() { return bag.pencil },
   get calendar() { return bag.calendar },
   get freightFriends() { return friends?.others ?? [] },
   get sleepers() { return this.watch && friends ? occupiedBedding(this.seat, friends.others) : 0 },
@@ -2939,7 +2940,9 @@ function interact(expected) {
   else if (kind === 'railway') {
     openRailway({ s, bag, what, modal, dialog, icon, sound: id => ambience.forage(id, at), blocked: () => turningDay || friends.waiting })
   } else if (kind === 'slip' || kind === 'claim' || kind === 'tune') {
-    openClaim({ kind, what, bag, day: s.watch.day, icon, modal, dialog, empties: tosses.empties(), tidy: () => tosses.tidy(),
+    syncTube = openClaim({ kind, what, bag, day: s.watch.day, icon, modal, dialog, empties: tosses.empties(), tidy: () => tosses.tidy(),
+      deskLight: () => powered(s) ? lampOn(s, 'desk') : null,
+      switchDesk() { toggleLamp(s, 'desk'); dirty = true },
       sound: id => ambience.forage(id, at),
       knock() {
         const next = collectionStop(collectionBins, what, { ready: true, source: binKey(what) })
@@ -5544,6 +5547,7 @@ async function start(resumeView) {
       dirty = true
     }
     if (inspector?.active) inspector.sync()
+    if (syncTube && !syncTube()) syncTube = undefined
     if (friends.waiting) {
       if (wrist.active) dirty = wrist.clear()
       friends.update(dt, now)
@@ -5774,7 +5778,7 @@ async function start(resumeView) {
               crouching: s.crouch > 0,
               trainCar: aboard(x, z)?.number ?? null,
               apartment: { room: !player.onRoof && flatRoom(x, z) || null, door: s.apartmentSwing || 0, action: apartmentDoor.action(s) || null,
-                window: windowAction(s) || null, windowsOpen: Object.keys(s.windows ?? {}).filter(name => s.windows[name].open) },
+                deskLamp: lampOn(s, 'desk'), window: windowAction(s) || null, windowsOpen: Object.keys(s.windows ?? {}).filter(name => s.windows[name].open) },
               stairwell: { inside: inStairs(x, z) && !player.onRoof, step: s.stairStep, door: s.stairSwing || 0, action: stairDoor.action(s) || null },
               powerGate: { door: s.powerSwing || 0, action: powerAction(s) || null },
               ticketOffice: { inside: inTicketOffice(x, z), door: s.ticketSwing || 0, action: ticketAction(s) || null },

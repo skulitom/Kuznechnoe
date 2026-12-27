@@ -14,7 +14,7 @@ const breakfast = 6 * 60 + 14, shot = 10 * 60, low = 12 * 60 + 20
 export function townRoutine(s, bins, sound, quarry, reduced) {
   const watch = s.watch
   let day = watch.day, high = watch.minutes
-  let clink = Infinity, shake = Infinity, voltage = Infinity, paper = Infinity, train = Infinity
+  let clink = Infinity, shake = Infinity, voltage = Infinity, paper = Infinity, train = Infinity, slide = Infinity
   const home = () => s.mode === 'walk' && s.stairStep === flatStep
   const replyAt = () => day === 2 ? 2.12 : .45
   function step(dt, host) {
@@ -23,7 +23,7 @@ export function townRoutine(s, bins, sound, quarry, reduced) {
     if (dawn) {
       day = watch.day
       high = now
-      clink = shake = voltage = paper = train = Infinity
+      clink = shake = voltage = paper = train = slide = Infinity
     }
     const crossed = minute => high < minute && minute <= now && now - minute < 3
     if (crossed(breakfast)) clink = 0
@@ -35,7 +35,11 @@ export function townRoutine(s, bins, sound, quarry, reduced) {
       s.lidResponse = clockInLids(bins, oldSet)
       if (s.lidResponse) s.lidResponse.scheduled = true
     }
-    if (crossed(shot) && host) quarry.scheduled()
+    const crossedShot = high < shot && now >= shot
+    if (crossed(shot)) {
+      if (host) quarry.scheduled()
+      if (!reduced) slide = 0
+    }
     if (crossed(low)) voltage = 0
     high = Math.max(high, now)
     // Two taps of the glass. The answering knock gradually gets ahead of them.
@@ -50,9 +54,10 @@ export function townRoutine(s, bins, sound, quarry, reduced) {
     train += dt
     voltage += dt
     shake += dt
+    slide += dt
     if (shake < 1.9 && home() && ((shake >= .47 && shake - dt < .47) || (shake >= .75 && shake - dt < .75)))
       sound('clink', kitchen)
-    return dawn || depart || collect || before !== this.jolt || lift !== this.lift ||
+    return dawn || depart || collect || crossedShot || before !== this.jolt || lift !== this.lift || slide < .8 + dt ||
       paper < .65 + dt || (train < 3.45 + dt && home())
   }
   return {
@@ -63,6 +68,7 @@ export function townRoutine(s, bins, sound, quarry, reduced) {
     get paper() { return reduced ? 1 : Math.min(1, paper / .65) },
     get departed() { return high >= gravelDeparture },
     get collection() { return high >= morningCollection },
+    get slide() { return high >= shot ? Math.min(1, slide / .8) : 0 },
     get inkTravel() { return this.departed ? Math.min(1, train / 3.45) : 0 },
     get lift() {
       const t = clink - replyAt()

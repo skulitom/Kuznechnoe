@@ -63,13 +63,27 @@ const bin = () => `<svg width="105" height="82" viewBox="0 0 118 91" stroke="cur
   <path d="M59 28C78 7 95 25 91 34S99 49 106 42"/>
   <g transform="translate(105 36) rotate(13)" stroke="#304967"><path fill="#e6a642" d="M0 0h6v31H0z"/><path fill="#b84031" d="M0 0h6v6H0z"/><path fill="#ffdfa4" d="M0 31l3 8 3-8"/></g>
 </svg>`
-const room = `<svg viewBox="0 0 214 124" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
-  <path d="M0 94H214M12 14h66v56H12zM45 14v56M12 32h66M7 71h76M16 57h58m-43 0a12 12 0 0 1 24 0"/>
-  <path d="M0 85h64l20 28H0M14 90h29l8 13H22zM94 86h120m-111 0v37m96-37v37"/>
-  <path d="M137 55V34h43v21m-57 10 5-10h60l5 10v16h-70zM123 65h70m-59 8h44m-33-32h23m-23 6h13M184 74h3"/>
-  <path d="M136 73h38l5 17h-48z" fill="#153e39"/>
-  <circle cx="188" cy="16" r="12"/><path d="M187 6l1 10v7"/>
-  <path class="claimFlash" d="M110 58v22m-11-11h22m-19-8 16 16m0-16-16 16" stroke="#fcffd0"/>
+const room = `<svg viewBox="0 0 214 124" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+  <path d="M0 94H214M13 15h60v55H13zM43 15v55M13 32h60M8 71h70M16 57h54m-40 0a12 12 0 0 1 24 0"/>
+  <path d="M0 85h52l20 28H0M10 90h29l8 13H18zM74 86h140m-131 0v37m116-37v37"/>
+  <g class="deskBeam" fill="#fffbb5" stroke="none">
+    <path opacity=".33" d="M103 34l18-9 58 59h-77z"/>
+    <ellipse cx="139" cy="84" rx="39" ry="4" opacity=".6"/>
+  </g>
+  <path fill="#153e39" d="M143 55V35h39v20m-52 10 5-10h56l5 10v16h-66z"/>
+  <path d="M130 65h66m-56 8h43m-33-31h22m-22 6h13M186 74h4"/>
+  <path d="M141 73h37l5 17h-47z" fill="#153e39"/>
+  <circle cx="185" cy="16" r="11"/><path d="M184 7l1 9v7"/>
+  <g class="deskArm" stroke-width="2.6">
+    <path d="M98 81 86 49l20-30M103 81 91 49l18-28M84 85l4-5h23l5 5"/>
+    <circle cx="88" cy="49" r="4" fill="#153e39"/>
+    <path fill="currentColor" d="M102 33q-3-11 5-14t15 4l3 1-24 13z"/>
+    <path class="claimFlash" stroke="#fcffd0" stroke-width="4" d="M108 37l16-9"/>
+  </g>
+  <g class="deskStamp" transform="translate(125 102) rotate(-4)" stroke="none">
+    <rect x="-30" y="-12" width="60" height="23" rx="1" fill="#e9edd4"/>
+    <text y="5" fill="currentColor" text-anchor="middle" font-family="monospace" font-weight="bold" font-size="16">05:59</text>
+  </g>
 </svg>`
 
 export function claimLabel(kind, stage) {
@@ -79,15 +93,16 @@ export function claimLabel(kind, stage) {
   return tr('Настроить телевизор', 'Tune the TV')
 }
 
-export function firstLead(bag) {
+export function firstLead(bag, day) {
   const { stage } = bag.claim
   const lead = {
     slip: [['Выяснить смысл загадочного факса', 'Investigate the meaning of the mysterious fax'], ['Принято на две минуты раньше отправки.', 'Received two minutes before it was posted.']],
     posted: [['Выяснить, откуда стучали', 'Find the source of the knock'], ['Постучали под другой крышкой.', 'It came from under another lid.']],
     copy: [['Найти телевизор с рисунка', 'Find the TV in the sketch'], bag.pencil ? ['На другом конце мой рисунок. Даже кривые линии совпали.', 'My drawing came through. Even the wobbles match.'] :
       ['Под другой крышкой тот же знак. А на обороте — рисунок.', 'The same symbol, under a different lid. A sketch on the reverse.']],
-    pending: [['Проверить дату в кадре', 'Verify the date on the broadcast'],
-      ['В углу кадра — вторник, 14 июня, 05:59. На факсе то же время.', 'The corner of the picture reads Tue, 14 Jun, 05:59. The fax arrived at that exact minute.']],
+    pending: [day > bag.checkedDate ? ['Сверить дату с кадром на экране', 'Compare the date with the broadcast']
+      : ['Завтра проверить дату', 'Check the date tomorrow'],
+      ['Это же моя настольная лампа. А в углу кадра всё ещё вторник, 14 июня, 05:59.', 'That’s my desk lamp. The picture is stuck at Tue, 14 Jun, 05:59.']],
     return: [['Проверить принтер с экрана', 'Check the printer shown on TV'], ['Дата та же. На экране был мой принтер.', 'Same date. That was my printer on the screen.']],
     sent: bag.knows?.('fold') && bag.tokenOpen
       ? [['Забрать жетон со стола', 'Recover the token from the desk'], ['К вечеру он был у меня. Утром снова звякнуло у принтера.', 'I had it before bed. This morning something clinked by the printer again.']]
@@ -107,7 +122,7 @@ export function claimNote(bag, icon) {
   return art ? `<section class="daySaves"><div class="claimKey">${art}${carbonLabel(bag.pencil)}</div></section>` : ''
 }
 
-export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, valid, empties, tidy, knock }) {
+export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, valid, empties, tidy, knock, deskLight, switchDesk }) {
   if (!valid()) return
   const source = kind === 'claim' && binKey(what)
   const unread = kind === 'slip' && !bag.claimStage && !bag.fileClaim('read')
@@ -130,7 +145,20 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
       <div class="claimActions">${file()}</div>${trash}`
     root.querySelector('button').focus({ preventScroll: true })
   }
-  let position = -1
+  let position = -1, lamp, stamp, lastLight
+  function syncTube() {
+    if (!modal.open || !root.isConnected) return false
+    if (lamp) {
+      const light = deskLight()
+      if (light !== lastLight) {
+        lastLight = light
+        lamp.disabled = light === null
+        lamp.setAttribute('aria-pressed', String(!!light))
+        stamp.textContent = light ? '06:01' : '05:59'
+      }
+    }
+    return true
+  }
   function tune(mark) {
     root.innerHTML = `<h2>${tr('Телевизор без шнура', 'Unplugged TV')}</h2>
       <div class="claimSet">
@@ -151,7 +179,11 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
       root.querySelector('[role=status]')?.remove()
       knob.disabled = true
       screen.classList.add('lockedOn')
-      screen.insertAdjacentHTML('afterbegin', room)
+      screen.insertAdjacentHTML('afterbegin', `<div class="claimPicture">
+        <button type="button" data-desk-lamp aria-label="${tr('Настольная лампа', 'Desk lamp')}"></button>${room}</div>`)
+      lamp = screen.querySelector('[data-desk-lamp]')
+      stamp = screen.querySelector('.deskStamp text')
+      syncTube()
       screen.querySelector('small').textContent = date + '  05:59'
       root.querySelector('[data-fold]').focus({ preventScroll: true })
     }
@@ -223,6 +255,11 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
     const b = event.target.closest('button')
     if (!b || !root.contains(b) || b.hasAttribute('data-tune')) return
     if (b.hasAttribute('data-fold') || !valid()) return modal.close()
+    if (b === lamp && deskLight() !== null) {
+      switchDesk()
+      sound('clink')
+      return syncTube()
+    }
     if (b.hasAttribute('data-lift-slip')) {
       if (!returned || b.disabled) return
       if (!bag.liftSlip(day)) {
@@ -249,4 +286,5 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
       display()
     }
   }
+  if (kind === 'tune') return syncTube
 }

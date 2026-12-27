@@ -64,13 +64,22 @@ def tune_tv(p, after_fax=None, draw=False):
     take(p, 'tune the tv')
     assert p.locator('.claimCarbon').get_attribute('aria-label') == 'Pine'
     knob = p.locator('[data-tune]')
+    lamp = p.locator('.claimTube [data-desk-lamp]')
+    stamp = p.locator('.claimTube .deskStamp text')
     knob.click()
     assert knob.is_enabled() and 'Moon' in knob.get_attribute('aria-label')
+    assert not lamp.count()
     assert state(p)['phone']['claim']['stage'] == 'copy'
     knob.press('ArrowRight')
     p.wait_for_selector('.claimTube.lockedOn .claimFlash', state='attached')
     assert knob.is_disabled() and 'Pine' in knob.get_attribute('aria-label')
-    assert '05:59' in p.inner_text('.claimTube')
+    broadcast = p.inner_text('.claimTube > small')
+    assert '05:59' in broadcast
+    assert stamp.text_content() == '05:59' and lamp.get_attribute('aria-pressed') == 'false'
+    lamp.click()
+    until(p, "s.apartment.deskLamp")
+    assert stamp.text_content() == '06:01' and p.inner_text('.claimTube > small') == broadcast
+    assert lamp.get_attribute('aria-pressed') == 'true'
     p.click('[data-fold]')
     until(p, "s.phone.claim?.stage===(s.watch.noticed?'return':'pending')")
     if draw:
@@ -78,6 +87,10 @@ def tune_tv(p, after_fax=None, draw=False):
         assert p.locator('.claimTube.lockedOn').is_visible()
         assert p.locator('[data-tune]').is_disabled()
         assert p.get_attribute('.claimCarbon .carbonLabel path', 'd') == line
+        assert stamp.text_content() == '06:01'
+        lamp.press('Enter')
+        until(p, "!s.apartment.deskLamp")
+        assert stamp.text_content() == '05:59' and p.inner_text('.claimTube > small') == broadcast
         p.click('[data-fold]')
     return line
 

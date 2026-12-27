@@ -115,6 +115,7 @@
 }
 .claimTube::after {
   content: '';
+  pointer-events: none;
   position: absolute;
   inset: 0;
   background: repeating-linear-gradient(#0c201e25 0 1px, transparent 1px 3px), linear-gradient(150deg, #fff3, transparent 33%);
@@ -123,8 +124,30 @@
 .claimTube span svg { display: block; width: 54px; height: 54px }
 .claimTube small { bottom: 6%; font: bold clamp(9px, 2.45vw, 12px) monospace; white-space: pre }
 .claimTube.lockedOn { background: radial-gradient(#286050,#102823) }
-.claimTube.lockedOn > svg { position: absolute; top: 6%; width: 93%; height: 75% }
-.claimTube.lockedOn span { opacity: 0; transition: opacity .4s }
+.claimTube.lockedOn span { opacity: 0; transition: opacity .4s; pointer-events: none }
+.claimPicture { position: absolute; top: 6%; width: 93%; height: 75% }
+.claimPicture > svg { display: block; width: 100%; height: 100% }
+.claimPicture [data-desk-lamp] {
+  position: absolute;
+  left: 36%;
+  top: 8%;
+  width: 25%;
+  height: 64%;
+  border: 0;
+  padding: 0;
+  background: none;
+  border-radius: 38%;
+}
+.claimPicture [data-desk-lamp]:enabled:is(:hover, :focus-visible) + svg .deskArm {
+  color: #fffbdc;
+  filter: drop-shadow(0 0 3px #fff8ad);
+}
+.claimPicture .deskArm { color: #edfaff }
+.deskBeam, .deskStamp { display: none }
+.claimPicture .deskStamp { display: inline; color: #234b80 }
+.claimPicture [aria-pressed=true] + svg .deskStamp { color: #9c3c29 }
+.claimPicture [aria-pressed=true] + svg .deskBeam { display: inline }
+.claimPicture [aria-pressed=true] + svg .claimFlash { animation: none; filter: drop-shadow(0 0 4px #fffdd0) }
 .claimFront {
   grid-area: 1 / 1;
   border: 2px solid #362c24;

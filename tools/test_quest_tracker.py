@@ -49,12 +49,12 @@ def exercise(p):
 
     line = tune_tv(p, read_fax, draw=True)
     assert not state(p)['watch']['noticed']
-    objectives(p, ['Verify the date on the broadcast'])
+    objectives(p, ['Check the date tomorrow'])
     p.click('#settings')
     p.click('#putBack')
     until(p, 's.watch.day===2 && s.seated')
     get_up(p)
-    p.locator('#questList li').filter(has_text='Verify the date on the broadcast').wait_for()
+    p.locator('#questList li').filter(has_text='Compare the date with the broadcast').wait_for()
     at_desk(p)
     assert not state(p)['watch']['noticed']
     assert p.locator('#shopDoor').filter(has_text='mine token').is_hidden()

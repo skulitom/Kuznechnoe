@@ -124,6 +124,7 @@ test('only the host schedules the 10:00 shot, and rewinding does not schedule it
   const host = town(), guest = town({ host: false })
   for (const local of [host, guest]) {
     local.to(9, 59)
+    assert.equal(local.routine.slide, 0)
     assert.deepEqual(local.shots, [])
     local.to(10)
   }
@@ -133,8 +134,10 @@ test('only the host schedules the 10:00 shot, and rewinding does not schedule it
   guest.routine.shudder()
   for (const local of [host, guest]) {
     local.step(.5)
+    assert.ok(local.routine.slide > 0 && local.routine.slide < 1)
     assert.notEqual(local.routine.jolt, 0)
     local.step(.3)
+    assert.equal(local.routine.slide, 1)
     assert.deepEqual(local.heard.map(e => e.name), ['clink', 'clink'])
     local.step(1.3)
     assert.equal(local.routine.jolt, 0)
@@ -143,12 +146,22 @@ test('only the host schedules the 10:00 shot, and rewinding does not schedule it
   host.step(0)
   host.watch.set('morning')
   host.step(0)
+  assert.equal(host.routine.slide, 1)
   host.to(10)
   assert.deepEqual(host.shots, ['10:00'])
   host.watch.dawn(false)
   host.step(0)
+  assert.equal(host.routine.slide, 0)
   host.to(10)
   assert.deepEqual(host.shots, ['10:00', '10:00'])
+})
+
+test('the paper is already in place on a late visit or with reduced motion', () => {
+  const late = town(), still = town({ reduced: true })
+  late.to(11)
+  still.to(10)
+  const resumed = town({ row: still.watch.row() })
+  for (const local of [late, still, resumed]) assert.equal(local.routine.slide, 1)
 })
 
 test('reduced motion keeps the sounds and softens the 12:20 dip, which never cuts power', () => {
