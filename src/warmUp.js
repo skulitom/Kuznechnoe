@@ -420,6 +420,24 @@ function within(scene, object) {
   return !!object
 }
 
+// Linking does not make a software driver execute the shader. Pick one
+// small example per linked program while the opening picture is hidden.
+// This includes weather effects that will be hidden on a clear day.
+export function firstDraws(renderer, scene, skip) {
+  const chosen = new Map()
+  scene.traverseVisible(object => {
+    const { geometry, material } = object
+    if (!geometry?.attributes.position?.count || !material?.visible || skip.has(object) ||
+        object.count === 0 || geometry.instanceCount === 0 || !geometry.drawRange.count) return
+    const program = renderer.properties.get(material).currentProgram
+    if (!program) return
+    const size = geometry.attributes.position.count + (object.count ?? 0)
+    const known = chosen.get(program)
+    if (!known || known.size > size) chosen.set(program, { size, object })
+  })
+  return Array.from(chosen.values(), entry => entry.object)
+}
+
 // A software driver can defer most of its work until the first real
 // draw. Use one pixel of the canvas behind the loading screen so even
 // the colour format and multisampling match the walk. Restore the view

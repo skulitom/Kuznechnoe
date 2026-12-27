@@ -20,19 +20,12 @@
   background: linear-gradient(90deg, #061e27ef, #102c35ba 27%, #102c3517 60%, transparent 80%);
 }
 #mainMenu .menuBody {
-  padding: max(54px, 8vh) var(--margin);
+  padding: max(20px, 4vh) var(--margin);
   min-height: 100%;
   display: flex;
   align-items: center;
 }
-#mainMenu .menuTools {
-  display: flex;
-  gap: 8px;
-  position: absolute;
-  right: max(22px, 4vw);
-  top: max(20px, env(safe-area-inset-top));
-}
-.menuTools button, #menuBack {
+#menuBack {
   background: #102c35cc;
   box-shadow: inset 0 0 0 1px #fff4d43d;
   height: 40px;
@@ -41,29 +34,12 @@
   font-size: 13px;
 }
 #mainMenu .frontPage { width: 100%; min-width: 0 }
-#mainMenu .menuRegion {
-  font-size: clamp(11px, 1vw, 15px);
-  font-weight: 675;
-  text-transform: uppercase;
-  line-height: 1.4;
-  letter-spacing: .23em;
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  color: #ffcf84;
-}
-.menuRegion::before {
-  content: "";
-  width: 38px;
-  height: 2px;
-  background: currentColor;
-}
 #frontTitle {
   font-size: clamp(52px, min(7.6vw, 12vh), 135px);
   font-weight: 810;
   line-height: 1.08;
   letter-spacing: -.065em;
-  margin: 9px 0 clamp(28px, 6vh, 68px) -0.05em;
+  margin: 0 0 clamp(28px, 6vh, 68px) -0.05em;
   text-shadow: 0 3px 25px #09262e42;
 }
 #mainMenu h2 {
@@ -73,10 +49,24 @@
   text-transform: uppercase;
   margin: 0 0 14px;
 }
-#mainMenu .menuActions {
+#mainMenu .menuActions, #mainMenu .menuTools {
   display: grid;
   gap: 5px;
   width: min(100%, clamp(335px, 29vw, 455px));
+}
+#mainMenu .menuTools {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+#mainMenu .menuTools button {
+  background: #102c35b3;
+  box-shadow: inset 0 0 0 1px #fff4d43d;
+  border-radius: 12px;
+  min-height: 44px;
+  color: inherit;
+  font-size: clamp(14px, 1.1vw, 17px);
+  gap: 10px;
 }
 #mainMenu .menuActions button {
   color: inherit;
@@ -120,11 +110,10 @@
 #mainMenu .savedGames button { background: #102c35de; min-height: 70px; font-size: 16px }
 @media (max-width: 680px) {
   #mainMenu { --margin: 6.5vw }
-  #mainMenu .menuBody { padding-top: max(90px, 15vh); padding-bottom: 38px; align-items: end }
+  #mainMenu .menuBody { padding-block: max(16px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-bottom)); align-items: end }
   #mainMenu .menuSky { background: linear-gradient(0deg, #071f29f5, #0c2833ae 56%, #142e381a 92%) }
   #frontTitle { font-size: 13.2vw }
-  #mainMenu .menuActions { width: 100% }
-  #mainMenu .menuTools { right: var(--margin) }
+  #mainMenu .menuActions, #mainMenu .menuTools { width: 100% }
 }
 @media (max-height: 585px) and (orientation: landscape) {
   #mainMenu .menuBody { padding-block: 14px }
@@ -135,15 +124,18 @@
   #mainMenu .freeWalk { margin-top: 10px; padding-top: 10px }
   #mainMenu .resumeWalk { margin-bottom: 12px }
 }
-@media (max-height: 425px) and (orientation: landscape) {
-  #mainMenu .menuRegion { display: none }
-  #mainMenu .menuTools { top: 12px; right: 16px }
-  #mainMenu .menuTools button { padding-inline: 10px }
+@media (max-height: 460px) and (orientation: landscape) {
+  /* Pair Load and Start together so the bottom row stays on screen with a save. */
+  #mainMenu .menuActions, #mainMenu .menuTools { width: min(100%, 420px) }
+  #mainMenu .menuActions:has(#menuTogether) { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #menuContinue, #menuNewGame { grid-column: 1 / -1 }
+  #mainMenu .menuActions :is(#menuLoad, #menuTogether) { padding-inline: 11px; font-size: 15px; gap: 8px }
+  #mainMenu .menuTools { margin-top: 5px }
+  #mainMenu .menuTools button { min-height: 38px }
   #frontTitle { margin-block: 0 10px }
   #mainMenu .freeWalk small { display: none }
   #mainMenu .menuBody { align-items: center }
 }
-/* Keep Explore within reach even with a saved story on a small phone. */
 @media (max-height: 350px) and (orientation: landscape) {
   #mainMenu .menuBody { padding-block: 9px }
   #frontTitle { margin-bottom: 6px }

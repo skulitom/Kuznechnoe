@@ -6,6 +6,11 @@ import { drawnKind, drawnKinds, grownAmongOthers, isLeafy, shapeOf, standAt, tre
 import { treeShape } from '../src/treeDetail.js'
 import { surveyWoods } from '../src/mushroomPlan.js'
 
+import * as T from 'three'
+import { timber, timberMesh } from '../src/undergrowth.js'
+import { batchBox, batchReach } from '../src/spatialBatches.js'
+import { forestRuins } from '../src/forestRuins.js'
+
 const raw = readFileSync(new URL('../public/geo/trees.bin', import.meta.url))
 const rows = new Uint16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
 const known = new Set(Object.values(treeKinds)), woods = surveyWoods(rows)
@@ -124,4 +129,46 @@ test('the corners of a spray hold every twig, needle and leaf of its picture', (
         }
     }
   }
+})
+
+test('a distant grove keeps complete limbs and restores all bark for zoom and shadows', () => {
+  const trees = timber()
+  // Interleave thin and thick branches. Alternate which end is wider.
+  for (let i = 0; i < 120; i++) {
+    const r = [.024, .13, .065][i % 3]
+    trees.wood(new T.Vector3(i / 10, 0, 0), new T.Vector3(i / 10, 2, 0), i % 2 ? r : .01, i % 2 ? .01 : r, 0x554433)
+  }
+  const data = trees.buffers(), mesh = timberMesh(data, { rocky_gravel: new T.Texture() })
+  const camera = new T.PerspectiveCamera(90, 1), full = mesh.geometry.index
+  const at = (z, zoom = 1) => {
+    camera.position.z = z
+    camera.zoom = zoom
+    camera.updateProjectionMatrix()
+    mesh.onBeforeRender({ domElement: { height: 1080 } }, null, camera)
+    return mesh.geometry.index
+  }
+  const limbs = at(220), trunks = at(450)
+  assert.equal(batchBox(mesh), mesh.geometry.boundingBox)
+  assert.equal(new Set(full.array).size, data.positions.length / 3)
+  assert.equal(trunks.count, 20 * (12 + 6) * 6)
+  assert.equal(limbs.count, trunks.count + 40 * 6 * 6)
+  assert.deepEqual(limbs.array, full.array.slice(0, limbs.count))
+  assert.deepEqual(trunks.array, full.array.slice(0, trunks.count))
+  assert.equal(at(450, 4), full)
+  at(600)
+  mesh.onBeforeShadow()
+  assert.equal(mesh.geometry.index, full)
+  assert.equal(at(10), full)
+})
+
+test('the clearing keeps every stone up close but skips the grit from Novostroyek crossing', () => {
+  const scene = new T.Scene()
+  let seed = 37
+  forestRuins(scene, () => 20, { value: new T.Vector3() }, { rocky_gravel: new T.Texture() }, { meadow: [] },
+    () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296)
+  const chips = scene.children.find(mesh => mesh.count === 3150)
+  const reach = batchReach(chips), distance = batchBox(chips).distanceToPoint(new T.Vector3(571.4, 20, 835.6))
+  assert.ok(reach(1080, 1.4) > 200 && reach(1080, 1.4) < distance)
+  assert.ok(reach(1080, 8) > distance)
+  assert.equal(chips.count, 3150)
 })

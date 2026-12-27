@@ -153,7 +153,7 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { landFiles, worldPictures } from './worldAssets.js'
 import { roomLamps } from './roomLamps.js'
-import { changePrograms, drawFirstRoom, drawLater, drawn, largeFacades, lightsOf, nearestFirst, paintRoom, prepareFacades, queueRoomAtStart, roomAtStart, roomsAhead, sized, surfacesOf } from './warmUp.js'
+import { changePrograms, drawFirstRoom, drawLater, drawn, firstDraws, largeFacades, lightsOf, nearestFirst, paintRoom, prepareFacades, queueRoomAtStart, roomAtStart, roomsAhead, sized, surfacesOf } from './warmUp.js'
 import { firstView, programQueue, visiblePrograms } from './programQueue.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
@@ -1027,11 +1027,11 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     }
     // A software desktop can prepare the flat at the first step too,
     // without drawing the whole street behind the aerial picture.
-    const warmFlat = software && !coarse, flatStart = warmFlat ? first : start
+    const warmDesktop = software && !coarse, flatStart = warmDesktop ? first : start
     const inSight = ({ make }) => make === showNewYear.furnish ? s.event === 'new-year' :
       roomAtStart(make, make === updateStairs.furnish ? flatStart : s)
     const indoors = small ? nearby.filter(inSight) : later.map(madeLater)
-    const home = warmFlat && indoors.find(room => room.make === updateStairs.furnish)
+    const home = warmDesktop && indoors.find(room => room.make === updateStairs.furnish)
     if (roomAtStart(updateMarket.furnish, s)) await stocked
     for (const room of indoors) {
       const near = inSight(room)
@@ -1061,8 +1061,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // Canvas paint runs on the same device as software WebGL. Finish
     // queued sheets while loading instead of competing with a walk.
     if (software) for (const strokes of unpainted()) await inTurns(strokes, rest, 8)
-    if (home) {
-      await inTurns(drawFirstRoom(renderer, scene, camera, home.surfaces.concat(details)), rest, 8)
+    if (warmDesktop) {
+      const samples = firstDraws(renderer, scene, known)
+      if (home) samples.push(...home.surfaces, ...details)
+      await inTurns(drawFirstRoom(renderer, scene, camera, samples), rest, 8)
       await drawn(gl, 20000)
     }
     queue.finish()

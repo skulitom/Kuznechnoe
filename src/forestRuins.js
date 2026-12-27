@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { boundFurniture } from './spatialBatches.js'
 import { distantDetail, preparedDetail } from './cellMeshes.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { pit, ruinsPoint, wallDistance, wallTop } from './forestPlan.js'
@@ -186,6 +187,9 @@ function debris(scene, season, rand, floor) {
     rock.setMatrixAt(i, stones[i][0])
     rock.setColorAt(i, new T.Color(stones[i][1]))
   }
+  // Even the widest chip is under 13 cm across. From the road
+  // crossing the entire clearing used to send 3,150 stones.
+  boundFurniture(rock, .16)
   rock.receiveShadow = true
   rock.onBeforeRender = () => {
     material.color.setScalar(1 - season.value.z * 0.2)
