@@ -143,6 +143,25 @@ def title(pw):
         paused = state(p)
         p.evaluate('advanceTime(2000)')
         assert state(p)['watch'] == paused['watch']
+        p.click('#menuSave')
+        p.click('#saveStory')
+        assert p.inner_text('#saveStory') == 'Saved here'
+        p.click('#copyStory')
+        assert 'Copy saved' in p.inner_text('#dialog')
+        copied = p.locator('.saveRow').first.get_attribute('data-resume')
+        assert copied and copied not in p.url
+        p.click('#dismiss')
+        p.click('#menuLoad')
+        erase = p.locator(f'[data-erase="{copied}"]')
+        erase.click()
+        assert p.locator('.keepSave:focus').count()
+        p.keyboard.press('Escape')
+        assert erase.is_visible()
+        erase.click()
+        p.click('.confirmErase')
+        assert not erase.count() and p.locator('[data-slot]').count() == 2
+        assert state(p)['watch'] == paused['watch']
+        p.click('#menuBack')
         p.keyboard.press('Escape')
         assert not p.locator('#mainMenu').count()
         p.wait_for_function('!!document.pointerLockElement')

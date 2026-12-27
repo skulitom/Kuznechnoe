@@ -1,6 +1,6 @@
 import { Check, Eraser, PencilLine, Undo2 } from 'lucide'
 import { tr, english } from './language.js'
-import { ownKey, story } from './gameMode.js'
+import { discarded, ownKey, story } from './gameMode.js'
 import { markerColor } from './partyPlayers.js'
 import { bends, grain, long, sketchBook, tracer } from './sketchPlan.js'
 import { nudge } from './nudge.js'
@@ -32,7 +32,7 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     } catch { /* Nothing has been drawn yet, or the browser keeps nothing. */ }
   }
   function save() {
-    if (!unsaved) return true
+    if (!unsaved || discarded) return true
     try {
       const mine = book.mineToKeep
       if (mine) browser.localStorage[file] = JSON.stringify(mine)

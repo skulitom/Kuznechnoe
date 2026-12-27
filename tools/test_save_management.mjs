@@ -157,7 +157,7 @@ test('blocked storage reports unavailable instead of claiming success', () => {
 
 test('a quota error during a copy leaves no new row and no orphaned progress', () => {
   play('tuesday', solo)
-  for (const fail of [key => key.endsWith('pocket.v1'), key => key === index]) {
+  for (const fail of [key => key.endsWith('town.v1'), key => key === index]) {
     const b = browser(), local = new Map(b.localStorage.rows), tab = new Map(b.sessionStorage.rows)
     const write = b.localStorage.setItem
     b.localStorage.setItem = (k, v) => {
@@ -168,4 +168,18 @@ test('a quota error during a copy leaves no new row and no orphaned progress', (
     assert.deepEqual(b.localStorage.rows, local)
     assert.deepEqual(b.sessionStorage.rows, tab)
   }
+})
+
+test('a failed index update restores the selected story and its tab data', () => {
+  const b = browser()
+  b.sessionStorage.setItem(start, 'host.' + host)
+  const local = new Map(b.localStorage.rows), tab = new Map(b.sessionStorage.rows)
+  const write = b.localStorage.setItem
+  b.localStorage.setItem = (key, value) => {
+    if (key === index) throw new Error('unavailable')
+    write(key, value)
+  }
+  assert.equal(deleteStory(host, b), false)
+  assert.deepEqual(b.localStorage.rows, local)
+  assert.deepEqual(b.sessionStorage.rows, tab)
 })

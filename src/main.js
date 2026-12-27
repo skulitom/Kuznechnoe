@@ -217,7 +217,7 @@ import './shiftCarbon.css'
 import { sketchTarget } from './readSketch.js'
 import { clues, knowsRoute, knowsWorkshop, mountQuest, overnight, quarryStage, questBits, questMask } from './questTracker.js'
 import './questTracker.css'
-import { crew, enterGame, game, games, story } from './gameMode.js'
+import { crew, discarded, discardStory, enterGame, game, games, ownKey, story } from './gameMode.js'
 import { bedside } from './flatSeats.js'
 import { markAt } from './rockShip.js'
 import { tapeSpots } from './tapeSpots.js'
@@ -1433,6 +1433,11 @@ function openMainMenu() {
   ambience.pause(true)
   pauseMenu = mainMenu({
     app: el('app'), icon, language: translateGame, settings: settingsPage, multiplayer: !local.length, paused: true,
+    save(refresh) {
+      friends.saves()
+      modal.addEventListener('close', refresh, { once: true })
+    },
+    discard: discardStory,
     begin() {
       pauseMenu = null
       ambience.pause(false)
@@ -4946,6 +4951,7 @@ async function start() {
   back ??= pageHistory()
   back.sync()
   remember = () => {
+    if (discarded) return
     if (s.watch && friends.schedulesBlasts && !friends.visiting) {
       s.watch.save()
       if (s.watch.saved) rememberPlayed()
@@ -4956,6 +4962,19 @@ async function start() {
   }
   window.addEventListener('pagehide', remember)
   document.addEventListener('visibilitychange', () => document.hidden && remember())
+  if (story()) {
+    // The same story can also be open in a second tab or the back cache.
+    const key = ownKey('watch.v1')
+    const missing = () => {
+      try { return localStorage.getItem(key) === null } catch { return false }
+    }
+    window.addEventListener('storage', e => {
+      if (e.key === key && e.newValue === null && missing()) discardStory()
+    })
+    window.addEventListener('pageshow', e => {
+      if (e.persisted && s.watch?.saved && missing()) discardStory()
+    })
+  }
   window.onresize = () => {
     picture.clear()
     world?.resize()
@@ -5164,7 +5183,7 @@ async function start() {
   }
   const restScene = behindDialog()
   const loop = gameLoop({
-    s, friends, update, draw, paused: () => !!pauseMenu,
+    s, friends, update, draw, paused: () => !!pauseMenu || discarded,
     skipDraw: stamp => restScene(stamp, s.mode, modal.open && (!finePointer() || inspector?.active || phone?.page === 'inventory')) || world?.frames?.busy(s.mode, s.weather) || picture.uncover(s),
   })
   window.advanceTime = ms => {

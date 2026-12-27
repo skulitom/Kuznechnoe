@@ -4,6 +4,7 @@ import { newPage, Tag } from './smallPage.mjs'
 import { play } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { storySaves } from '../src/storySaves.js'
+import { menuSaves } from '../src/menuSaves.js'
 
 const now = '12345678abce', other = 'abcd1234defa'
 function panel(t, options = {}) {
@@ -14,7 +15,7 @@ function panel(t, options = {}) {
     if (english) toggleLanguage()
   })
   const store = new Map()
-  window.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }
+  window.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) }
   window.location = new URL('https://example.test/?game=tuesday&crew=' + now)
   window.location.assign = url => { window.location.href = url }
   const prefix = 'kuznechnoe.tuesday.v2.'
@@ -51,8 +52,49 @@ test('a guest sees the current time and can save privately without switching sto
   const modal = panel(t, { active: true, guest: true })
   assert.match(modal.querySelector('.storyCard').textContent, /Вт, 14 июня · 15:45\s+Вместе/)
   assert.doesNotMatch(modal.textContent, /2022/)
-  for (const button of ['.saveRow', '#newCrew', '#newSolo']) assert.equal(modal.querySelector(button), null)
+  for (const button of ['.saveRow', '#newCrew', '#newSolo', '#copyStory', '.eraseSave']) assert.equal(modal.querySelector(button), null)
   const save = modal.querySelector('#saveStory')
   save.fire('click')
   assert.equal(save.textContent, 'Сохранено')
+})
+
+test('a manual copy saves first, shows the new slot and leaves the current story open', t => {
+  if (!english) toggleLanguage()
+  let saves = 0
+  const modal = panel(t, { save() {
+    saves++
+    window.localStorage.setItem('kuznechnoe.tuesday.v2.crew.' + now + '.watch.v1', '2 750')
+    return true
+  } })
+  modal.querySelector('#copyStory').fire('click')
+  assert.equal(saves, 1)
+  const copy = modal.querySelector('.saveRow')
+  assert.match(copy.textContent, /11:00/)
+  assert.match(modal.textContent, /Copy saved/)
+  assert.equal(menuSaves().length, 4)
+  assert.equal(window.location.searchParams.get('crew'), now)
+  assert.notEqual(copy.dataset.resume, now)
+  assert.ok(!modal.querySelectorAll('.eraseSave').some(b => b.dataset.erase === now))
+})
+
+test('a failed manual save does not create a misleading copy', t => {
+  if (!english) toggleLanguage()
+  const modal = panel(t, { save: () => false })
+  modal.querySelector('#copyStory').fire('click')
+  assert.match(modal.querySelector('#copyStory').textContent, /Couldn’t/)
+  assert.equal(menuSaves().length, 3)
+})
+
+test('cancelling a deletion keeps the save and confirming removes only the chosen entry', t => {
+  const modal = panel(t)
+  const original = modal.querySelectorAll('.eraseSave').find(b => b.dataset.erase === '')
+  original.fire('click')
+  assert.equal(document.activeElement, modal.querySelector('.keepSave'))
+  modal.querySelector('.erasePrompt').fire('keydown', { key: 'Escape' })
+  assert.equal(document.activeElement, original)
+  assert.equal(menuSaves().length, 3)
+  original.fire('click')
+  modal.querySelector('.confirmErase').fire('click')
+  assert.deepEqual(menuSaves().map(row => row.id), [other, now])
+  assert.deepEqual(modal.querySelectorAll('.saveRow').map(row => row.dataset.resume), [other])
 })

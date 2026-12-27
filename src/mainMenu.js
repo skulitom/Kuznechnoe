@@ -1,8 +1,9 @@
-import { ArrowLeft, ChevronRight, FolderOpen, Globe, Play, Plus, Settings, Trees, UserRound, UsersRound } from 'lucide'
+import { ArrowLeft, ChevronRight, FolderOpen, Globe, Play, Plus, Save, Settings, Trees, UserRound, UsersRound } from 'lucide'
 import { openCrew } from './crewSave.js'
 import { crew, enterGame, game } from './gameMode.js'
 import { toggleLanguage, tr } from './language.js'
 import { menuSaves, saveClock } from './menuSaves.js'
+import { saveEntry, slotName, wireRemoval } from './saveList.js'
 import { lakeside } from './menuLandscape.js'
 import { hadGroup } from './resume.js'
 
@@ -24,27 +25,28 @@ export function showTitle(browser) {
   return game === 'tuesday' || !['season', 'sky', 'weather', 'time', 'event'].some(k => url.searchParams.has(k))
 }
 
-const slotName = row => row.id ? '№ ' + row.id.slice(-4).toUpperCase() : tr('Первая история', 'Original story')
-
-export function mainMenu({ app, icon, begin, language, settings, multiplayer, paused = false }) {
+export function mainMenu({ app, icon, begin, language, settings, multiplayer, paused = false, save, discard }) {
   const menu = document.createElement('main')
   menu.id = 'mainMenu'
   app.inert = true
   document.body.append(menu)
   menu.innerHTML = lakeside() + '<div class="menuSky"></div><div class="menuBody"></div>'
   const body = menu.querySelector('.menuBody')
-  const saves = menuSaves()
   const walking = paused && game === 'explore', inStory = paused && game === 'tuesday'
-  const current = inStory ? saves.find(row => row.id === crew) : saves[0]
-  let listing = false
+  let saves, current, listing = false, deletedOriginal = false
   const button = (id, shape, label, note, attrs = '') =>
     `<button id="${id}" ${attrs}>${icon(shape, 22)}<span>${label}${note ? '<small>' + note + '</small>' : ''}</span>${icon(ChevronRight, 17)}</button>`
   function draw() {
+    saves = menuSaves()
+    current = inStory ? saves.find(row => row.id === crew) : saves[0]
+    if (!saves.length) listing = false
     const title = tr('Снова вторник', 'Tuesday Again')
-    const rows = saves.map((row, i) => {
+    const rows = listing && saves.map((row, i) => {
       const saved = row.at && new Date(row.at).toLocaleString(tr('ru', 'en'), { dateStyle: 'medium', timeStyle: 'short' })
-      return button('saved' + i, row.together ? UsersRound : UserRound, slotName(row) + ' · ' + saveClock(row),
-        (row.together ? tr('Вместе', 'Together') : tr('В одиночку', 'Solo')) + (saved ? ' · ' + saved : ''), 'data-slot="' + i + '"')
+      const kind = inStory && row.id === crew ? tr('Сейчас', 'Playing') :
+        row.together ? tr('Вместе', 'Together') : tr('В одиночку', 'Solo')
+      return saveEntry(row, button('saved' + i, row.together ? UsersRound : UserRound, slotName(row) + ' · ' + saveClock(row),
+        kind + (saved ? ' · ' + saved : ''), 'data-slot="' + i + '"'), icon)
     })
     body.innerHTML = `<section class="frontPage" aria-labelledby="frontTitle">
       <h1 id="frontTitle">${tr('Кузнечное', 'Kuznechnoe')}</h1>
@@ -55,6 +57,7 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
         <h2>${title}</h2>
         <div class="menuActions">
           ${current || inStory ? button('menuContinue', Play, tr('Продолжить', 'Continue'), current ? slotName(current) + ' · ' + saveClock(current) : title) : ''}
+          ${inStory ? button('menuSave', Save, tr('Сохранить игру', 'Save game'), '', 'aria-haspopup="dialog"') : ''}
           ${button('menuNewGame', current || inStory ? Plus : Play, tr('Новая игра', 'New game'), current || inStory ? '' : tr('В одиночку', 'Solo story'))}
           ${button('menuLoad', FolderOpen, tr('Загрузить игру', 'Load game'), '', saves.length ? '' : 'disabled')}
           ${multiplayer ? button('menuTogether', UsersRound, tr('Начать вместе', 'Start together')) : ''}
@@ -66,6 +69,14 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
       </div>
     </section>`
     if (!listing) menu.querySelector('.menuActions button').classList.add('primary')
+    else wireRemoval(body, saves, id => {
+      if (inStory && id === crew) return discard()
+      // The title may already have read the original bag before deletion.
+      if (!id) deletedOriginal = true
+      const index = saves.findIndex(row => row.id === id)
+      draw()
+      menu.querySelector(listing ? '#saved' + Math.min(index, saves.length - 1) : '#menuNewGame').focus()
+    }, inStory ? crew : undefined)
     menu.scrollTop = 0
   }
   function launch(mode) {
@@ -91,7 +102,11 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
     if (b.dataset.slot != null) return resume(saves[+b.dataset.slot])
     switch (b.id) {
       case 'menuContinue': return inStory ? launch(game) : resume(current)
-      case 'menuNewGame': return saves.length || inStory ? openCrew() : launch('tuesday')
+      case 'menuSave': return save(() => {
+        draw()
+        menu.querySelector('#menuSave').focus()
+      })
+      case 'menuNewGame': return saves.length || inStory || deletedOriginal || crew ? openCrew() : launch('tuesday')
       case 'menuTogether': return openCrew(null, true)
       case 'menuExplore': return launch('explore')
       case 'menuLoad': return list(true)

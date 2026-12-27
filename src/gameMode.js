@@ -67,6 +67,17 @@ export function retireStorySaves(browser) {
 }
 export const ownKey = name => 'kuznechnoe.' + ownName(name)
 
+// Deleting the open world ends this visit. Its visibility and unload
+// handlers must not recreate the town, bag or map on the way out.
+export let discarded = false
+export function discardStory(browser = window) {
+  if (discarded || !story()) return
+  discarded = true
+  const url = new URL(gameLink('tuesday', '', browser.location.href))
+  url.searchParams.set('menu', '1')
+  browser.location.replace(url.href)
+}
+
 function lastGame() {
   try {
     const { type } = performance.getEntriesByType('navigation')[0] ?? {}

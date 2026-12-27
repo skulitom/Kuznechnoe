@@ -1,6 +1,6 @@
 import { UsersRound, Check, CircleX, Copy, Crown, Footprints, UserRoundPlus, LogOut, Hand, EyeOff } from 'lucide'
 import { tr } from './language.js'
-import { crew, enterGame, game, gameOfCode, story } from './gameMode.js'
+import { crew, discarded, enterGame, game, gameOfCode, story } from './gameMode.js'
 import { crewCalendar, hosted, openCrew, readInvite, recordCrew, takeStart } from './crewSave.js'
 import { crewStart } from './crewStart.js'
 import { storySaves } from './storySaves.js'
@@ -1202,7 +1202,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
   // in my hand there.
   function keepWorld(force = false) {
     keeping = often
-    if (!world || !settled || closed) return
+    if (!world || !settled || closed || discarded) return
     const own = ownTown(), drawn = { sketch: sketch?.keep() }
     const kept = book.keep(party.active && mine ? { ...town(), ...drawn, own: mine, watch: clock?.row() } : { ...own, ...drawn }, own, force)
     if (keepsSave && !mine) return recordCrew(journal.bits, sharedSave) && kept
@@ -1218,6 +1218,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     settled = true
   }
   function keepSession() {
+    if (discarded) return
     keepWorld()
     if (!party.active) return
     const { season, weather, timeOfDay, event } = s

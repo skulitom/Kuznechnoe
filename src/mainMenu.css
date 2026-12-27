@@ -108,6 +108,36 @@
 #menuBack + h2 { line-height: 40px }
 #mainMenu .savedGames { clear: left; gap: 9px; width: min(100%, 460px); max-height: 48vh; overflow: auto; padding: 4px }
 #mainMenu .savedGames button { background: #102c35de; min-height: 70px; font-size: 16px }
+.saveEntry { display: grid; grid-template-columns: minmax(0, 1fr) 46px; gap: 5px }
+.saveEntry > button { min-width: 0 }
+.saveActions, .erasePrompt > div { display: flex; flex-wrap: wrap; gap: 8px }
+.saveEntry .eraseSave, #mainMenu .saveEntry .eraseSave {
+  padding: 0;
+  border-radius: 12px;
+  justify-content: center;
+  background: #602e2eba;
+  color: #ffd6c6;
+}
+#mainMenu .eraseSave svg:last-child { margin: 0; opacity: 1 }
+.erasePrompt {
+  grid-column: 1 / -1;
+  background: #122d35f5;
+  border: 1px solid #ffb8a555;
+  border-radius: 14px;
+  padding: 14px;
+  font-size: 15px;
+}
+.erasePrompt small, .saves .erasePrompt small { display: block; margin: 5px 0 12px; font-size: 14px }
+.erasePrompt button, #mainMenu .erasePrompt button {
+  background: #ffffff1c;
+  border-radius: 10px;
+  padding: 8px 16px;
+  min-height: 44px;
+  font-size: 15px;
+}
+.erasePrompt .confirmErase, #mainMenu .erasePrompt .confirmErase { color: white; background: #9c4133 }
+.erasePrompt .keepSave:hover { background: #ffffff33 }
+.saveEntry :is(.eraseSave, .confirmErase):hover, #mainMenu .saveEntry :is(.eraseSave, .confirmErase):hover { background: #b34937 }
 @media (max-width: 680px) {
   #mainMenu { --margin: 6.5vw }
   #mainMenu .menuBody { padding-block: max(16px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-bottom)); align-items: end }
@@ -129,6 +159,9 @@
   #mainMenu .menuActions, #mainMenu .menuTools { width: min(100%, 420px) }
   #mainMenu .menuActions:has(#menuTogether) { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   #menuContinue, #menuNewGame { grid-column: 1 / -1 }
+  #mainMenu .menuActions:has(#menuSave) { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #mainMenu .menuActions:has(#menuSave) #menuNewGame { grid-column: auto }
+  #mainMenu .menuActions:has(#menuSave) button:not(#menuContinue) { padding-inline: 10px; gap: 7px; font-size: 15px }
   #mainMenu .menuActions :is(#menuLoad, #menuTogether) { padding-inline: 11px; font-size: 15px; gap: 8px }
   #mainMenu .menuTools { margin-top: 5px }
   #mainMenu .menuTools button { min-height: 38px }
