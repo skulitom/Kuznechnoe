@@ -12,7 +12,8 @@ function keep(name, value, browser) {
   try {
     if (value) browser.sessionStorage.setItem(key, JSON.stringify(value))
     else browser.sessionStorage.removeItem(key)
-  } catch { /* Storage may be blocked. */ }
+    return true
+  } catch { return false }
 }
 function read(name, browser, store = 'sessionStorage') {
   try {
@@ -53,6 +54,7 @@ export function keepForLater(s, browser = window) {
     // A large shared map can exceed the remaining quota. The group can
     // send the world again on reconnect.
     delete save.town
+    if (save.group) delete save.group.things
     try { browser.localStorage.setItem(resumeKey, JSON.stringify(save)) } catch { /* Tab reload still works. */ }
   }
 }
@@ -144,7 +146,12 @@ export function townBook(browser = window) {
 export function keepGroup(group, browser = window) {
   // The saved step must fit the same limits as an arriving one.
   if (group?.at) group = { ...group, at: JSON.parse(fitPose(JSON.stringify(group.at))) }
-  keep(groupKey, group, browser)
+  // Never lose the invitation and identity just because the shared
+  // ground snapshot exceeds the remaining session storage.
+  if (!keep(groupKey, group, browser) && group?.things) {
+    const { things, ...small } = group
+    keep(groupKey, small, browser)
+  }
 }
 // The title can be redrawn or translated before the player presses Resume.
 // Only the live game can consume the invitation and the walker's identity.
@@ -160,9 +167,10 @@ export function lastGroup(browser = window, back = returned(browser)) {
   const group = savedGroup(browser)
   keepGroup(null, browser)
   if (!back || !group) return null
-  const { code, host, slot, me, faces, term, at, sky, waiting } = group
+  const { code, host, slot, me, faces, term, at, sky, waiting, things } = group
   // The map can retransmit this step before the player walks again.
   // Keep the validated wire IDs for clothing, tools and held items.
   const step = passOn(JSON.stringify(at))
-  return { code, host, slot, me, ...([2, 3, 4].includes(waiting) && { waiting }), ...(readFaces(faces) && { faces }), ...(readTerm(term) && { term }), at: step && JSON.parse(step), sky: readConditionsMessage(JSON.stringify(sky) ?? '', true) }
+  return { code, host, slot, me, ...(!host && Array.isArray(things) && { things }),
+    ...([2, 3, 4].includes(waiting) && { waiting }), ...(readFaces(faces) && { faces }), ...(readTerm(term) && { term }), at: step && JSON.parse(step), sky: readConditionsMessage(JSON.stringify(sky) ?? '', true) }
 }

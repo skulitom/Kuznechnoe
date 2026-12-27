@@ -464,7 +464,35 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
   }
   // Everything on the ground of this player's own world, lying still, with a
   // sparkler partly burnt.
-  const lying = () => Array.from(local, ([id, item]) => [id, writeItem(item.k ? { ...item, legs: null, to: canPickUp(item, nobody) ? undefined : item.to, ...(item.k === 'sparklers' && { r: Math.max(0, item.r - (item.age ?? 0)) }) } : item)])
+  function lying(items = local) {
+    const list = []
+    for (const [id, item] of items) {
+      // A guest's negative IDs are throws the host has yet to confirm.
+      if (id <= 0) continue
+      const still = item.k ? { ...item, legs: null, to: canPickUp(item, nobody) ? undefined : item.to } : item
+      if (item.k === 'sparklers') still.r = Math.max(0, item.r - (item.age ?? 0))
+      list.push([id, writeItem(still)])
+    }
+    return list
+  }
+  function savedItem(text) {
+    const item = typeof text === 'string' && text.length < 440 && readItem(text)
+    if (item) delete item.to
+    return item
+  }
+  // A refreshed guest may have to lead before the host comes back. Keep
+  // this copy separate from both the private town and a new host's live list.
+  function sharedGround(rows) {
+    const items = new Map()
+    for (const row of rows.slice(0, capacity)) {
+      if (!Array.isArray(row) || row.length !== 2) continue
+      const [id, text] = row
+      if (!Number.isInteger(id) || id <= 0 || id >= 1e10 || items.has(id)) continue
+      const item = savedItem(text)
+      if (item) items.set(id, item)
+    }
+    return items
+  }
   const nobody = 9
   function take(id, slot) {
     const item = local.get(id)
@@ -519,6 +547,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (link.ready && link.lastPose && canSend(link.conn)) sendSky(r, link)
       }
     })
+  }
+  function confirmThrow(item) {
+    const done = item.confirmed
+    delete item.confirmed
+    done?.()
   }
   // Nobody answered for what had just left the hand.
   function giveBack({ flying, placing }) {
@@ -628,6 +661,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       // Somebody who had not joined yet still needs a place beside the host.
       back: !!before && (host || before.slot > 0), until: before ? Date.now() + patience : 0, ...before?.along })
     r.items = host ? local : new Map()
+    if (!host && Array.isArray(before?.things)) r.things = sharedGround(before.things)
     r.flying = []
     const active = () => room === r
     function status(kind) {
@@ -698,7 +732,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         Object.assign(r, { gone: reason, missing: new Set(r.seen), due: Infinity, back: true, until: Date.now() + patience, tries: 0, why: reason === 'lost' ? 'lost' : 'ended', items: new Map(), flying: [], placing: false,
           // What I would look after if nobody comes back, without what is in the hand again, and
           // how long nobody has been heard by now.
-          things: new Map([...r.items].filter(([id]) => id > 0)), waited: link.quiet ?? 0, asked: 0 })
+          things: link.ready ? new Map([...r.items].filter(([id]) => id > 0)) : r.things, waited: link.quiet ?? 0, asked: 0 })
         return fail(reason)
       }
       for (const { conn, sent, standing } of r.links.values()) {
@@ -733,7 +767,16 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       const before = r.shared || crew ? [] : [...local.values()]
       local.clear()
       nextItem = Math.max(nextItem, ...Array.from(items.keys(), id => id + 1))
-      for (const [id, item] of items) local.set(id > 0 ? id : nextItem++, item)
+      for (const [id, item] of items) if (id > 0) local.set(id, item)
+      // The outgoing host may already have stopped answering. Only
+      // confirm a pending throw once it has a place in the shared town.
+      for (const [id, item] of items) if (id < 0) {
+        if (local.size >= capacity) onReturn?.(item)
+        else {
+          local.set(nextItem++, item)
+          confirmThrow(item)
+        }
+      }
       const { peer } = quit()
       setTimeout(() => peer?.destroy(), 300)
       // Those who are about to come back find their places free.
@@ -943,8 +986,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
             const mine = thing.k && thing.by === number(r.slot) && r.flying[0]?.s === thing.s && r.flying.shift()
             if (mine) {
               r.items.delete(-mine.s - 1)
-              mine.confirmed?.()
-              delete mine.confirmed
+              confirmThrow(mine)
             }
             // A pending throw has only a temporary ID. At the limit the host can
             // fill the last place first and send our throw back straight after.
@@ -1403,6 +1445,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         link.lastSeen = Date.now()
         const first = !link.ready
         link.ready = true
+        if (!host && first) r.things = null
         if (host) {
           Object.assign(link, { step, t: pose.t, hasty, dial: pose.dial })
           // A guest has already waited for its own movement tick. Forward
@@ -1689,7 +1732,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     get session() {
       if (!room) return room
       const faces = room.faces.join('')
-      return { code: room.code, host: room.host, slot: room.slot, me: room.me, ...(faces !== plain && { faces }), ...(room.term && { term: room.term }) }
+      const shared = !room.host && (room.links.get(0)?.ready ? room.items : room.things)
+      const things = shared?.size && lying(shared)
+      return { code: room.code, ...(things?.length && { things }), host: room.host, slot: room.slot, me: room.me, ...(faces !== plain && { faces }), ...(room.term && { term: room.term }) }
     },
     // Called in every frame of a walk. Every second one goes out at 60 Hz, and one
     // discrete action in between. A step must not use up the action slot.
@@ -1802,10 +1847,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     layOut(texts) {
       if (!Array.isArray(texts)) return
       for (const text of texts.slice(0, capacity)) {
-        const item = typeof text === 'string' && text.length < 440 && readItem(text)
-        if (!item) continue
-        delete item.to
-        local.set(nextItem++, item)
+        const item = savedItem(text)
+        if (item) local.set(nextItem++, item)
       }
       if (local.size) onItems?.()
     },
