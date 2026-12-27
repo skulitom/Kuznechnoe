@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import { Reflector } from 'three/addons/objects/Reflector.js'
 import { drawStretches, inStrips, measure } from '../src/stretches.js'
 
 // A path that winds through the town, and jumps to another part of it now and then.
@@ -177,6 +178,47 @@ test('software lake draws trim to the reflected lens without using the walker’
     assert.equal(draw(walker).get(mesh).share, 0)
   }
   assert.equal(draw(walker, {}).get(mesh).share, 1, 'unrelated render targets are untouched')
+})
+
+test('a fresh lake reflection trims submerged stretches but leaves room for snow along the waterline', () => {
+  for (const software of [false, true]) {
+    const scene = new T.Scene(), lake = new Reflector(new T.PlaneGeometry(1, 1))
+    lake.rotation.x = -Math.PI / 2
+    lake.updateMatrixWorld()
+    const camera = new T.PerspectiveCamera(70, 16 / 9, .12, 6300)
+    camera.position.y = 1.7
+    camera.updateMatrixWorld()
+    // At this distance even a small turn allowance would keep both submerged stretches.
+    const shape = new T.BufferGeometry(), step = 3 * 1024
+    shape.setAttribute('position', new T.Float32BufferAttribute([
+      -1, -2, -220, 1, -2, -220, 0, -1, -220,
+      -1, 2, -220, 1, 2, -220, 0, 3, -220,
+      -1, -.4, -220, 1, -.4, -220, 0, -.2, -220,
+    ], 3))
+    const runs = [0, 3, 6, 0]
+    shape.setIndex(Array.from({ length: runs.length * step }, (_, i) => i % 3 + runs[Math.floor(i / step)]))
+    const mesh = new T.Mesh(shape, new T.MeshLambertMaterial())
+    scene.add(mesh)
+    const { renderer, draw } = painter(scene)
+    drawStretches(renderer, scene, flat, software, lake.getRenderTarget())
+    let reflected
+    Object.assign(renderer, {
+      xr: {}, shadowMap: {}, state: { buffers: { depth: { setMask() {} } } },
+      setRenderTarget(target) { this.target = target },
+      render(scene, mirror) {
+        reflected = draw(mirror, this.target).get(mesh)
+        complete(mirror, mesh, reflected)
+      },
+    })
+    if (!software) {
+      lake.onBeforeRender(renderer, scene, camera)
+      assert.equal(reflected.share, 1, 'hardware defers measuring new shapes until a direct draw')
+    }
+    assert.equal(draw(camera).get(mesh).share, 1)
+    lake.onBeforeRender(renderer, scene, camera)
+    assert.deepEqual([reflected.start, reflected.end], [step, 3 * step])
+    assert.equal(draw(camera).get(mesh).share, 1)
+  }
 })
 
 test('terrain skips a hidden strip between visible banks, retaining the whole list for other passes', () => {

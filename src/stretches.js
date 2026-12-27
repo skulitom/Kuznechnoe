@@ -106,7 +106,7 @@ export function drawStretches(renderer, scene, land, software = false, lake = nu
   const sides = new Float64Array(28), cutting = new Int32Array(7)
   // How the walker stood and looked when the present round of choices began, and the number of the round.
   const place = new T.Matrix4(), lens = new T.Matrix4()
-  let round = 0, revision = 0, cuts = 0, haze = 0
+  let round = 0, revision = 0, cuts = 0, haze = 0, reflected = false
   // The picture that is being drawn, and what has been done for it.
   let camera = null, frame = -1, apart = false, asked = 0, interior = 0, measured = 0, open = false
 
@@ -119,16 +119,18 @@ export function drawStretches(renderer, scene, land, software = false, lake = nu
   function begin(next) {
     camera = next
     frame = renderer.info.render.frame
-    // A storm relights the whole lake. On software, trim the second
-    // landscape against the reflected lens and its oblique clip plane.
+    // Trim the second landscape against the reflected lens and its oblique clip plane.
     // Only the direct view can reuse the walker's hill and house tests.
     const target = renderer.getRenderTarget()
-    apart = !!target && (!software || target !== lake)
+    apart = !!target && target !== lake
     if (apart) return
     asked = interior = 0
-    measured = 0
+    // On hardware reuse measurements from the worker and direct draws.
+    // Never start scanning a new shape just to reflect it.
+    measured = target && !software ? measurements : 0
     const density = !target && land.revision && weather ? weather.haze(camera) : 0
-    if (!target && round && density === haze && holds(camera)) return
+    if (!target && !reflected && round && density === haze && holds(camera)) return
+    reflected = !!target
     haze = density
     round++
     revision = target ? 0 : land.revision
@@ -144,8 +146,11 @@ export function drawStretches(renderer, scene, land, software = false, lake = nu
       const distance = 2.6 / haze - (eye.x * x + eye.y * y + eye.z * z)
       sides.set([x, y, z, distance + stride + slack * (Math.abs(x) + Math.abs(y) + Math.abs(z))], 24)
     }
+    // A new reflection always gets a fresh choice. Leave room for sway
+    // and snow, but no extra metre or turn below the waterline.
+    const advance = reflected ? 0 : stride
     frustum.planes.forEach(({ normal: { x, y, z }, constant }, i) => {
-      sides.set([x, y, z, constant + stride + slack * (Math.abs(x) + Math.abs(y) + Math.abs(z))], 4 * i)
+      sides.set([x, y, z, constant + advance + slack * (Math.abs(x) + Math.abs(y) + Math.abs(z))], 4 * i)
     })
   }
 
@@ -185,7 +190,7 @@ export function drawStretches(renderer, scene, land, software = false, lake = nu
     return behind[i] < 0
   }
   function seen(room, i, mesh, inside = false) {
-    const { boxes } = room, margin = cuts && moves(boxes, 6 * i)
+    const { boxes } = room, margin = cuts && !reflected ? moves(boxes, 6 * i) : 0
     for (let k = 0; k < cuts; k++) if (inmost(boxes, 6 * i, cutting[k]) + margin < 0) return false
     // Keep the hardware hill-query budget for the solid surfaces.
     return !revision || mesh.isLineSegments || (inside && !software && mesh.material.transparent) || !covered(room, i, mesh, inside)
