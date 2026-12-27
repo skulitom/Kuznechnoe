@@ -236,6 +236,7 @@ export const yardPanels = [
 export const yardCars = [
   [-52.47, -45.25, bearing - 1.86, 0xe1e1d9, 'car', 0.106],
 ]
+export const shelterPosts = { along: [29.84, 31.45, 33.06], front: -1.072, rear: -2.35, width: .05, height: 2.36 }
 export function depotObstacles() {
   const shapes = []
   function rect(u, w, width, depth, a = 0, surface) {
@@ -268,9 +269,15 @@ export function depotObstacles() {
   for (const [u, w, angle] of serviceWagons) rect(u, w, 13.46, 3.14, angle)
   rect(...shunter.slice(0, 2), 16.05, 3.14, shunter[2])
   for (const [u, w] of yardTowers) rect(u, w, 1.25, 1.25)
-  rect(31.45, -2.37, 3.36, 0.09, 0, { top: () => datum + deck + 2.375 })
-  rect(31.45, -2.02, 2.87, 0.52, 0, { top: () => datum + deck + 0.481 })
-  for (const u of [29.84, 33.06]) rect(u, -1.99, 0.05, 0.78, 0, { top: () => datum + deck + 2.375 })
+  // The canopy has open bays facing the track. Only the sides and back
+  // have sheet walls. The bench inside shares the other platform seats.
+  const { along, front, rear, width, height } = shelterPosts
+  for (const u of along) for (const w of [front, rear])
+    rect(u, w, width, width, 0, { top: () => datum + deck + height })
+  const sheet = { top: () => datum + deck + 2.13 }
+  for (const u of [30.65, 32.26]) rect(u, -2.37, 1.56, .03, 0, sheet)
+  for (const u of [29.84, 33.06]) rect(u, -1.99, .03, .74, 0, sheet)
+  for (const [u, w, h] of stationBins) rect(u, w, .434, .441, 0, { top: () => datum + h + .699 })
   rect(-21.27, -55.24, 6.32, 4.75)
   rect(-35, -50.81, 2.2, 3.08, -0.032, { height: 2.18 }) // lock-up beside the grocery
   for (const [u, w, v, z] of yardPanels) {
@@ -302,6 +309,7 @@ export const seats = [
   [43.22, -6.1],
   [39.3, -5.93],
   [35.7, -6.02],
+  [31.45, -2.019],
 ]
 
 export function onYardDrive(x, z) {

@@ -1,6 +1,7 @@
 import { elevations } from './frontage.js'
 
 export const stripedHouse = 58881418
+export const cornerCanopy = { id: 24877938, posts: [-.49, 1.47, 3.56], depth: 2.43, radius: .052 }
 export const vulkan = 38615526
 export const fourteen = 60770957,
   sixteen = 34071611,
@@ -29,7 +30,7 @@ export function cabinetRow(id, L) {
 export function westObstacles(data) {
   const result = []
   for (const [id, ring] of data.buildings) {
-    if (id !== vulkan && id !== stripedHouse && !twins.has(id) && ![58881420, 171779352].includes(id))
+    if (id !== vulkan && id !== stripedHouse && !twins.has(id) && ![58881420, 171779352, cornerCanopy.id].includes(id))
       continue
     for (const { x, z, length, angle, doors } of elevations(ring, data.architecture?.[id]?.entrances ?? [])) {
       const c = Math.cos(angle),
@@ -37,6 +38,10 @@ export function westObstacles(data) {
       const point = (u, w) => [x + c * u - s * w, z + s * u + c * w]
       function rect(a, b, l, r) {
         result.push([point(a, l), point(a, r), point(b, r), point(b, l)])
+      }
+      if (id === cornerCanopy.id && length < 16 && c > 0) {
+        const { posts, depth, radius } = cornerCanopy
+        for (const u of posts) rect(u - radius, u + radius, depth - radius, depth + radius)
       }
       if (id === stripedHouse && doors.length) {
         for (const u of [11.15, 14.33, 34.61, 37.62]) rect(u - 0.84, u + 0.84, 0, 1.23)

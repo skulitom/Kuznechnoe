@@ -2373,7 +2373,9 @@ test('the island, boarding shelter and platform approaches are open and the othe
     [9.66, -13.5],
     [16.7, -10.3],
     [16.7, -2.51],
-    [31.4, -1.05],
+    // Both bays are open either side of the shelter's middle post.
+    [30.65, -1.05],
+    [32.26, -1.05],
     [-1.81, 3.76],
     [-1.81, 6.57],
     [0.3, 0.04],
@@ -2389,6 +2391,7 @@ test('the island, boarding shelter and platform approaches are open and the othe
     [-25.8, -9.65],
     [29.5, 10],
     [-3.8, -3.29],
+    [31.4, -1.05],
     [36.32, -2.04],
     [12.2, -76],
   ]) {

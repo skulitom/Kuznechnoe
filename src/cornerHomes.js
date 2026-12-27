@@ -1,4 +1,5 @@
 import { dormId, dormPorch } from './crossroads.js'
+import { cornerCanopy } from './westLayout.js'
 
 // The steps at the south end of No. 11 are a cut into the lawn, separate
 // from the three stairwell entrances on the long side of the building.
@@ -62,9 +63,9 @@ function southEnd({ box, local, at, terrace, image, shadow, base, side, rod, ste
   box(1.515, 2.5, outer, 4.48, 0.16, 0.078, 0x783e30)
   for (let x = -0.68; x < 3.76; x += 0.44) rod(p(x, 0), p(x, outer), 0.023, 0x82847f)
   shadow(1.74, 2.93, 4.1, 2.65)
-  for (const x of [-0.49, 1.47, 3.56]) {
-    const w = 2.43
-    rod(local(x, at(x, w) - 0.09, w), p(x, w), 0.052, iron)
+  for (const x of cornerCanopy.posts) {
+    const w = cornerCanopy.depth
+    rod(local(x, at(x, w) - 0.09, w), p(x, w), cornerCanopy.radius, iron)
     rod(local(x, 2.03, w), p(x, w - 0.74), 0.031, iron)
     rod(p(x, 0), p(x, outer), 0.052, iron)
   }
@@ -143,7 +144,7 @@ function roadside({ side, image, box, terrace }) {
 
 export function cornerHome(ctx) {
   const { id, side } = ctx
-  if (id === 24877938 && side.length < 16 && Math.cos(side.angle) > 0) southEnd(ctx)
+  if (id === cornerCanopy.id && side.length < 16 && Math.cos(side.angle) > 0) southEnd(ctx)
   else if (id === dormId && side.doors.length && side.length < 16) vestibule(ctx)
   else if (id === dormId && side.doors.length && Math.cos(side.angle) < 0) roadside(ctx)
   else return false

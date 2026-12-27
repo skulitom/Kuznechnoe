@@ -25,6 +25,7 @@ import {
   lower,
   railPoint,
   seats,
+  shelterPosts,
   stationBins,
 } from './stationPlan.js'
 import { snowBanks } from './snowBanks.js'
@@ -213,9 +214,10 @@ export function platform(ctx) {
   {
     const sheet = 0xfdfcf7, post = 0xf1efe7, ribs = 10
     const arch = (k, lift = 0) => [deck + 2.24 + 0.4 * Math.sin(Math.PI * k) + lift, -2.74 + 2.1 * k]
-    for (const u of [29.84, 31.45, 33.06]) {
-      for (const w of [-2.35, -1.072]) box(u, deck + 1.18, w, 0.05, 2.36, 0.05, post)
-      for (const y of [0.32, 2.2]) line([u, deck + y, -2.35], [u, deck + y, -1.072], 0.018, post)
+    const { along, front, rear, width, height } = shelterPosts
+    for (const u of along) {
+      for (const w of [rear, front]) box(u, deck + height / 2, w, width, height, width, post)
+      for (const y of [0.32, 2.2]) line([u, deck + y, rear], [u, deck + y, front], 0.018, post)
     }
     for (let i = 0; i < ribs; i++) {
       const [y, w] = arch(i / ribs), [Y, W] = arch((i + 1) / ribs)
@@ -226,11 +228,11 @@ export function platform(ctx) {
       }
     }
     ctx.roof.awning(local, 31.45, deck + 2.6, -1.69, 3.78, 2.1)
-    for (const w of [-2.35, -1.072]) line([29.84, deck + 2.24, w], [33.06, deck + 2.24, w], 0.024, post)
+    for (const w of [rear, front]) line([along[0], deck + 2.24, w], [along.at(-1), deck + 2.24, w], 0.024, post)
     for (const u of [30.65, 32.26]) box(u, deck + 1.24, -2.37, 1.56, 1.78, 0.03, sheet)
     for (const u of [29.84, 33.06]) box(u, deck + 1.24, -1.99, 0.03, 1.78, 0.74, sheet)
   }
-  for (const [u, w] of [...seats, [31.45, -2.019]]) {
+  for (const [u, w] of seats) {
     const y = w > -3 ? deck : 0.105
     for (const d of [-0.69, 0.69]) box(u + d, y + 0.184, w, 0.139, 0.456, 0.43, iron)
     for (let j = 0; j < 4; j++) box(u, y + 0.443, w - 0.178 + j * 0.119, 1.92, 0.075, 0.107, 0x724734)

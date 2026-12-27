@@ -7,6 +7,7 @@ import { yieldPost } from './eastStores.js'
 import { kniCars, kniObstacles } from './kniPlan.js'
 import {
   shopPad,
+  shopPorch,
   terraceCars,
   terraceTrees,
   yardSeats,
@@ -208,9 +209,8 @@ export function eastObstacles(data) {
   // Cars and seats are indexed with their landing heights in landings.js.
   if (ids.has(1302596858)) {
     const kiosk = at(shopPad)
-    kiosk(16.103, -4.954, 0.49, 11.43)
-    for (const u of [-1.07, 1.474, 4.018]) kiosk(u, 4.362, 2.4, 0.821)
-    kiosk(9.522, 1, 0.537, 0.538)
+    const { door, offset, depth, width, thickness } = shopPorch
+    for (const side of [-1, 1]) kiosk(door + side * offset, depth, width, thickness)
   }
   if (ids.has(39472082)) {
     for (const seat of yardSeats) at(seat)(0, 0, 2.18, 0.65, 0.568)

@@ -66,6 +66,9 @@ export const terraceTrees = [
 ]
 export const smallBooth = [press.x, press.z, press.a]
 export const shopPad = [1241.4, -136.3, Math.atan2(3.2, 8.6)]
+export const shopPorch = { door: 7.673, offset: .896, depth: 1.26, width: .07, thickness: .074 }
+export const shopPlanters = [-1.07, 1.474, 4.018]
+export const shopWallCaps = Array.from({ length: 10 }, (_, i) => -11.24 + (i + 1) * 1.143)
 export const yardSeats = [
   [1325, -176, 2.02, 0x71442e],
   [1321.48, -154.43, 0.36, 0x774734],

@@ -19,7 +19,7 @@ import { camps, log, logsAt } from './firePlan.js'
 import { iceSeats } from './icePlan.js'
 import { field, seats as fieldSeats, schoolId } from './stadiumPlan.js'
 import { cornerId, lot } from './stationYard.js'
-import { yardSeats } from './terracePlan.js'
+import { shopPad, shopPlanters, shopWallCaps, yardSeats } from './terracePlan.js'
 import { benches, level, market, marketLift, palletStacks, yardBins } from './novostroyekPlan.js'
 import { channelTop, ledgeRuns, shopId, shopLocal, shopPoint } from './shopPlan.js'
 import { bearing, datum, deck, railPoint, seats } from './stationPlan.js'
@@ -51,6 +51,17 @@ export function addLandings(data, terrain, add) {
       const plan = carPlan(x, z, angle, type, terrain, lift)
       add(plan.body.outline.map(([u, v]) => plan.point(u, v)), plan.top)
     }
+  }
+  if (ids.has(1302596858)) {
+    const [x, z, a] = shopPad, { point } = site(x, z, 0, 0, a)
+    // Each coping stone sits level over its own section of the bank.
+    const block = (u, w, width, depth, height) => {
+      const p = point(u, w), top = terrain(...p) + height
+      add(site(...p, width, depth, a).ring, () => top)
+    }
+    for (const w of shopWallCaps) block(16.103, w, .494, 1.144, .6025)
+    for (const u of shopPlanters) block(u, 4.362, 2.409, .821, .4085)
+    block(9.522, 1, .535, .54, .871)
   }
   if (ids.has(197684472)) {
     for (const [u, v, pallets] of [...yardBins, ...palletStacks]) {
@@ -89,7 +100,6 @@ export function addLandings(data, terrain, add) {
     add(ring, () => top)
   }
   if (ids.has(138473108)) {
-    row([...railPoint(31.45, -2.019), bearing], 1.92, datum + deck + 0.481, -1)
     for (const [b, lift] of [
       [stopShelter, .173], [railStop, railStopHeight], ...centrePlatforms.map(({ stop }) => [stop, centreLift]),
     ]) seat([...b.point(0, -.323), b.a], 3.27, .488, .496, -1.0435, terrain(b.x, b.z) + lift)

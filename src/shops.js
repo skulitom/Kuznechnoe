@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { paving } from './paving.js'
+import { shopPorch, shopPlanters, shopWallCaps } from './terracePlan.js'
 
 // Measured footprints with inferred details based on the street-facing sides.
 export function localFrontages({ data, H, frame, rod, tops, solid, apron, glazing, atlas, steps }) {
@@ -98,7 +99,7 @@ export function localFrontages({ data, H, frame, rod, tops, solid, apron, glazin
     for (let j = 0; j < 19; j++) box(shutter, 0.933 + j * 0.073, 0.16, 1.44, 0.065, 0.022, 0xdbd8cd)
     box(shutter, 2.39, 0.115, 1.72, 0.142, 0.28, red)
     box(shutter, 0.794, 0.127, 1.719, 0.071, 0.278, 0x824238)
-    const door = 7.673
+    const { door, offset, depth: postDepth, width: postWidth, thickness } = shopPorch
     box(door, 1.186, 0.075, 1.265, 2.339, 0.17, 0x62372c)
     box(door, 1.137, 0.161, 1.139, 2.228, 0.076, red)
     for (let j = 0; j < 2; j++) box(door, 0.636 + j * 1.069, 0.198, 0.974, 0.971, 0.023, 0x753127)
@@ -110,7 +111,7 @@ export function localFrontages({ data, H, frame, rod, tops, solid, apron, glazin
         red,
       )
       rod(local(u, 2.43, 1.49), local(door, 3.096, 1.49), 0.061, eave)
-      box(door + s * 0.896, 1.201, 1.26, 0.07, 2.463, 0.074, 0xb57739)
+      box(door + s * offset, 1.201, postDepth, postWidth, 2.463, thickness, 0xb57739)
     }
     solid.face(
       [local(door - 1.08, 2.431, 1.46), local(door + 1.08, 2.431, 1.46), local(door, 3.074, 1.46)],
@@ -124,9 +125,8 @@ export function localFrontages({ data, H, frame, rod, tops, solid, apron, glazin
     box(9.522, low + 0.436, 1, 0.497, 0.76, 0.498, 0x2b594c)
     box(9.522, low + 0.824, 1, 0.535, 0.049, 0.54, 0x1e3833)
     box(9.522, low + 0.855, 1, 0.413, 0.032, 0.423, 0x242624)
-    for (let i = 0; i < 3; i++) {
-      const u = -1.07 + 2.544 * i,
-        w = 4.362,
+    for (const u of shopPlanters) {
+      const w = 4.362,
         v = ground(u, w)
       box(u, v + 0.16, w, 2.34, 0.34, 0.76, 0x548d85)
       box(u, v + 0.35, w, 2.409, 0.072, 0.821, 0x72a799)
@@ -140,9 +140,8 @@ export function localFrontages({ data, H, frame, rod, tops, solid, apron, glazin
       }
     }
     // The retaining wall stops on either side of the mapped staircase.
-    for (let i = 1; i < 11; i++) {
-      const w = -11.24 + i * 1.143,
-        u = 16.103
+    for (const w of shopWallCaps) {
+      const u = 16.103
       const bottom = ground(u, w)
       box(u, bottom + 0.139, w, 0.413, 0.785, 1.133, 0x898072)
       box(u, bottom + 0.553, w, 0.494, 0.099, 1.144, 0xb4ab9b)
