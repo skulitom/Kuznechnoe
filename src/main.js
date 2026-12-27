@@ -8,7 +8,7 @@ import './quickShapes.js'
 import { badges, sealed } from './badges.js'
 import { album, heldItem, pocket, slotKey, slotKeys } from './pocket.js'
 import { carried, pockets, shared, titleOf } from './items.js'
-import { fits, lostPlay } from './lostPlan.js'
+import { changeWear, fits, lostPlay } from './lostPlan.js'
 import { palPlay } from './pals.js'
 import { helpUp } from './helpUp.js'
 import { belayPlay } from './belay.js'
@@ -24,9 +24,11 @@ import { aidTogether } from './aidTogether.js'
 import { fitAt, workbench } from './retrofit.js'
 import { firstAid } from './firstAid.js'
 import { aidSign } from './aidView.js'
-import { layerNames, layerNotes, shoeOffer, shoeNames, shoeNotes, shoeRack } from './shoes.js'
-import { isHat, wornHat } from './hats.js'
+import { layerNames, layerNotes, linedName, shoeOffer, shoeNames, shoeNotes, shoeRack } from './shoes.js'
+import { hatNames, hatNotes, isHat, wornHat } from './hats.js'
+import { receiverMeter } from './receiverSignal.js'
 import { resistance } from './resistance.js'
+import { hatchClimate, hatchTarget } from './thermalHatches.js'
 import { strandKind } from './strandTools.js'
 import { strandPlay } from './strandPlay.js'
 import { dialMenu } from './dialMenu.js'
@@ -199,7 +201,7 @@ import { deckId, isTape, tapeNumber } from './tapeList.js'
 import { toolOf } from './fitPlan.js'
 import { advanceSample, discoveryLog } from './crewSave.js'
 import { storyClock } from './storyClock.js'
-import { printerTarget, printerTray, tokenTarget } from './mineToken.js'
+import { printerApproach, printerTarget, printerTray, tokenTarget } from './mineToken.js'
 import { hasLight } from './wornTools.js'
 import { scalePoint } from './quarryPath.js'
 import { matchStep, spareJaw, syncSpareJaw, worksLabel, worksSheet, worksTarget } from './quarryShift.js'
@@ -355,16 +357,7 @@ let reduced = tuning.calm || matchMedia('(prefers-reduced-motion: reduce)').matc
 const compact = () => innerWidth < 760
 const local = window.localViews || []
 const needle = compass(el('compass'))
-const meter = el('receiverMeter')
-let lastBars = -1
-function signalBars() {
-  const air = s.mode === 'walk' && s.deck?.receiver && s.deck.air
-  const bars = air ? Math.ceil(4 * Math.sqrt(Math.max(air.line || 0, air.call || 0, air.stone || 0, air.bin || 0))) : -1
-  if (bars === lastBars) return
-  lastBars = bars
-  meter.hidden = bars < 0
-  for (let n = 0; n < meter.children.length; n++) meter.children[n].classList.toggle('lit', n < bars)
-}
+const updateMeter = receiverMeter(el('receiverMeter'))
 const canvas = el('world'),
   map = el('map'),
   bar = el('bottom'),
@@ -460,6 +453,8 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get stampCount() { return bag.stampCount },
   get sighted() { return bag.fitted('lens') },
   get padded() { return bag.fitted('felt') && bag.shoes === 'felt' },
+  get hatchMask() { return bag.hatchMask },
+  get lined() { return bag.fitted('coat') },
   get canvas() { return story() && bag.layer('coat') },
   get gloves() { return story() && bag.layer('hands') },
   get gaiters() { return story() && bag.layer('legs') },
@@ -2071,7 +2066,11 @@ const providers = [
   () => railwayTarget(s, bag, walkEye, offBy),
   () => sketchTarget(s, walkEye, offBy),
   () => grandma?.target(),
-  () => shoeOffer(s, walkEye, offBy),
+  () => {
+    const offer = shoeOffer(s, walkEye, offBy)
+    return offer?.what.hat && !bag.hatAvailable(offer.what.id) ? undefined : offer
+  },
+  () => hatchTarget(s, walkEye, offBy),
   () => !care?.pending && aid?.target(offBy),
   () => feederTarget(s, walkEye()),
   // The telephone and the helmets in the control house of the substation.
@@ -2237,7 +2236,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['thread', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip'])
+const handled = new Set(['hatch', 'thread', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight()
@@ -2472,13 +2471,25 @@ function interact(expected) {
     return
   }
   if (kind === 'shoes') {
+    if (turningDay || friends.waiting) return
+    if (what.hat) {
+      const { id } = what
+      if (s.helmet || shoeOffer(s, walkEye, offBy)?.what.id !== id) return
+      const ok = bag.hat === id || bag.hats(id) ? changeWear(s, bag, 'head', bag.hat === id ? null : id)
+        : (!bag.hat || fits(s, bag, bag.hat)) && bag.tryHat(id)
+      if (!ok) return refuse()
+      friends.moved(true)
+      ambience.forage('rip', s, .32)
+      tell(tr(...hatNames[id]) + ' · ' + (bag.hat === id ? tr(...hatNotes[id]) : tr('В сумке', 'Stowed')))
+      return
+    }
     if (what.layer) {
       const id = what.id
       if (bag.layer(id) && !fits(s, bag, id)) return refuse()
       if (bag.hasLayer(id)) bag.toggleLayer(id)
       else bag.tryLayer(id)
       ambience.forage('rip', s, .32)
-      tell(sign([id === 'hands' ? Hand : PersonStanding], bag.layer(id) ? tr(...layerNotes[id])
+      tell(sign([id === 'hands' ? Hand : PersonStanding], bag.layer(id) ? id === 'coat' && s.lined ? tr(...linedName) : tr(...layerNotes[id])
         : tr('В рюкзаке', 'In your pack') + ' · ' + tr(...layerNames[id])))
       return
     }
@@ -2578,6 +2589,23 @@ function interact(expected) {
       valid: () => !turningDay && !friends.waiting && !s.hasToken && s.mode === 'walk' && !s.seat &&
         (kind === 'claim' ? tosses.opening() === what : kind === 'tune' ? shiftTarget(s, world.H, offBy)?.kind === kind :
           printerTarget(s, walkEye, offBy)?.kind === kind) })
+  } else if (kind === 'hatch') {
+    if (turningDay || friends.waiting || hatchTarget(s, walkEye, offBy)?.what !== what) return
+    reachOut()
+    if (!s.canvas || !s.lined) {
+      bag.learn('cuff')
+      ambience.forage('clunk', at, .4)
+      return tell(what === 'cold'
+        ? tr('Иней по рукаву до плеча. Автомат оставил у себя и сдачу, и тепло.', 'Frost all the way up my sleeve. The machine kept the change and the heat.')
+        : tr('На манжете остался горячий медный завиток. Второй рукав отказался от испытаний.', 'A hot copper curl on my cuff. The other sleeve declined to volunteer.'))
+    }
+    const paid = bag.redeemHatch(what)
+    if (!paid) return refuse()
+    ambience.forage('clink', at)
+    syncNotebook()
+    tell('+' + paid + ' ₽ · ' + (s.hatchMask === 3
+      ? tr('Оба рукава сошлись на комнатной температуре.', 'Both sleeves have agreed on room temperature.')
+      : tr('Латунный талон втянулся в шов.', 'The seam swallowed the brass ticket.')))
   } else if (kind === 'thread') {
     if (turningDay || friends.waiting || threadTarget(s, walkEye, offBy)?.what !== what) return
     if (!fits(s, bag, what) || !bag.takeThread(what, s.watch.day)) return refuse()
@@ -2644,9 +2672,7 @@ function interact(expected) {
   else if (kind === 'bed') fallAsleep()
   else if (kind === 'seat') {
     const rising = !!s.seat
-    const firstRise = s.seat?.woken && s.watch?.day === 1 && !s.hasToken && inStudy(s)
     if (!player.toggleSeat(friends.others)) return
-    if (firstRise) ambience.forage('rustle', printerTray, .8)
     if (rising) return
     el('status').hidden = true
     if (!aboard(s.x, s.z) && !inTicketOffice(s.x, s.z) && !inStairs(s.x, s.z)) bag.unlock('bench')
@@ -2793,11 +2819,15 @@ function syncDoor() {
   } else if (is('dressings')) {
     const name = tr('Взять бинты', 'Refill dressings')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Bandage, 17) + name
+  } else if (is('hatch')) {
+    const name = tr('Вытянуть талон', 'Pull brass ticket')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
   } else if (pair) {
-    const wearing = pair.layer ? bag.layer(pair.id) : s.shoes === pair.id
-    const item = pair.layer ? layerNames[pair.id] : shoeNames[pair.id]
+    const wearing = pair.hat ? s.hat === pair.id : pair.layer ? bag.layer(pair.id) : s.shoes === pair.id
+    const item = pair.hat ? hatNames[pair.id] : pair.id === 'coat' && s.lined ? linedName :
+      pair.layer ? layerNames[pair.id] : shoeNames[pair.id]
     const name = (wearing ? tr('Снять', 'Take off') : tr('Примерить', 'Try on')) + ' · ' + tr(...item)
-    const symbol = !pair.layer ? Footprints : pair.id === 'hands' ? Hand : PersonStanding
+    const symbol = pair.hat ? PersonStanding : !pair.layer ? Footprints : pair.id === 'hands' ? Hand : PersonStanding
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(symbol, 17) + name
   } else if (site) {
     const bench = (site.act === 'survey' || site.act === 'fold') && workbench(s, walkEye)
@@ -3492,6 +3522,7 @@ function navigate(groundStep) {
     dirty = true
     return true
   }
+  const canLine = () => !turningDay && !friends.waiting && s.mode === 'walk' && canSet(dial?.level(), 'season')
   inspector = itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced, mapPicture: () => mapper?.picture(),
     equip() {
       if (turningDay || friends.waiting || s.mode !== 'walk' || !bag.installChip()) return false
@@ -3504,17 +3535,20 @@ function navigate(groundStep) {
       return true
     },
     combine: { attachReceiver: () => strapReceiver(true), detachReceiver: () => strapReceiver(false),
-      fitWatch(part) {
-        if (turningDay || friends.waiting || s.mode !== 'walk' || !bag.fitWatch(part)) return false
-        if (s.food === part && !bag.portions(part)) putInHand(null)
-        ambience.forage('clink', s, .45)
-        friends.moved(true)
-        phone?.refresh()
-        dirty = true
-        return true
-      },
+      canLine,
+      fitCoat: part => finishFitting(part, bag.fitCoat(part, canLine())),
+      fitWatch: part => finishFitting(part, !turningDay && !friends.waiting && s.mode === 'walk' && bag.fitWatch(part)),
       music: () => music, fitDial, hold: putInHand, refresh: () => phone?.refresh(),
       changeTape: tape => tapes(music.change(1, tape)), fitPart: part => tapes(music.refit(part)) } })
+  function finishFitting(part, fitted) {
+    if (!fitted) return false
+    if (s.food === part && !bag.portions(part)) putInHand(null)
+    ambience.forage('clink', s, .45)
+    friends.moved(true)
+    phone?.refresh()
+    dirty = true
+    return true
+  }
   // Right-click belongs to the inventory even over an empty cell, the
   // portrait or a popup. Leave ordinary browser actions alone elsewhere.
   modal.addEventListener('contextmenu', e => {
@@ -4964,11 +4998,18 @@ async function start() {
     if (simulate(dt, time, now, redraw.lastFrame)) dirty = true
     if (ambience.stepDialogue?.()) dirty = true
     if (s.watch) syncNotebook()
-    signalBars()
+    updateMeter(s)
     if (wrist.active && wrist.step(dt, keys.has('t'), reduced, modal.open || menuOpen() || turningDay || route || world?.cats.petting || document.hidden)) dirty = true
     syncFeeder()
     if (care?.step(dt)) dirty = true
-    if (!modal.open && aid?.step(dt)) dirty = true
+    if (aid && !turningDay && !modal.open && !menuOpen() && !pauseMenu && !document.hidden) {
+      if (printerApproach(s, time)) {
+        ambience.forage('printer', printerTray)
+        dirty = true
+      }
+      s.thermal.zone = s.foldOn ? hatchClimate(s, player.surface(s.x, s.z) + s.jump) : null
+      if (aid.step(dt)) dirty = true
+    }
     showAid?.()
     if (track) {
       const found = questBits(s, bag)
@@ -5154,7 +5195,7 @@ async function start() {
               swimming: s.swimming,
               wading: s.wading,
               onIce: s.onIce,
-              ...(aid && { condition: aid.status(), sighted: s.sighted, padded: s.padded,
+              ...(aid && { condition: aid.status(), thermal: { ...s.thermal, lined: s.lined, hatchMask: s.hatchMask }, sighted: s.sighted, padded: s.padded,
                 canvas: s.canvas, gloves: s.gloves, gaiters: s.gaiters, stuck: s.stuck, struggle: s.struggle, shoes: s.shoes, pairs: shoeRack.filter(pair => bag.hasPair(pair.id)).map(pair => pair.id) }),
               waterLevel: s.waterLevel,
               eyeHeight: eyeHeight(s),

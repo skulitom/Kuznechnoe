@@ -46,6 +46,7 @@
   align-items: baseline;
   gap: 8px;
   text-wrap: pretty;
+  overflow-wrap: anywhere;
 }
 #questList i {
   flex: none;
@@ -142,6 +143,9 @@
   #app:has(#waitingNote:not([hidden]), #dawnNote:not([hidden]), #heard p:not(.over)) #questTracker {
     display: none;
   }
+}
+@media (max-width: 360px) {
+  #questTracker button { padding-inline: 8px; gap: 4px }
 }
 @media (max-height: 520px), (max-width: 380px) {
   #questList .done {

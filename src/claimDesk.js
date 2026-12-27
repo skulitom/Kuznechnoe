@@ -39,11 +39,11 @@ export function claimLabel(kind) {
 export function firstLead(bag) {
   const { stage } = bag.claim
   const lead = {
-    slip: [['Карандаш на полях', 'A pencil in the margin'], ['Принято на две минуты раньше отправки.', 'Received two minutes before it was posted.']],
-    posted: [['Ответный стук', 'A knock back'], ['Постучали под другой крышкой.', 'It came from under another lid.']],
-    copy: [['След на конверте', 'An imprint on the envelope'], ['На копии даже грифель сломался в том же месте.', 'Even the broken pencil stroke came through.']],
-    pending: [['В кадре рассвет', 'Sunrise on the screen'], ['На экране восходит солнце. Часы стоят на 05:59.', 'Sunrise in the window. The clock is stuck at 05:59.']],
-    sent: [['Знакомое окно', 'A familiar window'], ['В углу кадра виден мой принтер.', 'My printer was in the corner of the picture.']],
+    slip: [['Выяснить смысл загадочного факса', 'Investigate the meaning of the mysterious fax'], ['Принято на две минуты раньше отправки.', 'Received two minutes before it was posted.']],
+    posted: [['Выяснить, откуда стучали', 'Find the source of the knock'], ['Постучали под другой крышкой.', 'It came from under another lid.']],
+    copy: [['Найти телевизор с рисунка', 'Find the TV in the sketch'], ['На копии даже грифель сломался в том же месте.', 'Even the broken pencil stroke came through.']],
+    pending: [['Сверить дату после сна', 'Compare the date after waking'], ['На экране восходит солнце. Часы стоят на 05:59.', 'Sunrise in the window. The clock is stuck at 05:59.']],
+    sent: [['Проверить принтер с экрана', 'Check the printer shown on TV'], ['В углу кадра виден мой принтер.', 'My printer was in the corner of the picture.']],
   }[stage]
   return lead && { text: lead[0], detail: lead[1] }
 }
@@ -112,7 +112,7 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
   }
   function display() {
     const { stage, mark } = bag.claim
-    if (kind === 'slip') return sheet(tr('Без подписи', 'Unsigned'),
+    if (kind === 'slip') return sheet(tr('Факс без подписи', 'Unsigned fax'),
       `<div class="claimKey"><span><b>${tr('ВЫВОЗ', 'COLLECTION')}</b>
        <span>05:59 &nbsp; ${tr('Принято', 'Received')}</span><span>06:01 &nbsp; ${tr('Отправлено', 'Posted')}</span></span>${bin}</div>`,
       recognised && stage === 'sent' ? tr('Под бумагой звякнул металл.', 'Something metal clinks under the paper.') : '')

@@ -3,6 +3,7 @@ import { furniture, monitor } from './flatPlan.js'
 const cherry = 0x583728, dark = 0x3b2119, black = 0x1f1d20, iron = 0x2c2a2c, white = 0xf6f3ea, printer = 0xe5ddca, steel = 0xa9afaf
 const half = Math.PI / 2
 export const studyPrinter = { x: 5.23, d: -3.88 }
+export const printerButton = { x: studyPrinter.x + .13, y: .943, d: studyPrinter.d + .123 }
 
 // One wide bay of books behind sliding glass, on a deeper two-door base.
 function bookcase(kit, books) {
@@ -109,7 +110,7 @@ function desk({ box, block, cylinder, rod, oval, lathe, sheet, glaze, cushion })
   box(px, top + 0.03, pd + 0.18, 0.21, 0.003, 0.14, 0xffffff)
   box(px, top + 0.26, pd - 0.125, 0.26, 0.2, 0.012, printer, 0, 0.3)
   box(px, top + 0.29, pd - 0.115, 0.21, 0.24, 0.003, 0xffffff, 0, 0.3)
-  for (const s of [0, 1, 2]) box(px + 0.13 + s * 0.022, top + 0.163, pd + 0.123, 0.012, 0.008, 0.012, [0x5da86a, 0x555555, 0xd8a53a][s])
+  for (const s of [0, 1, 2]) box(printerButton.x + s * .022, printerButton.y, printerButton.d, .012, .008, .012, [0x5da86a, 0x555555, 0xd8a53a][s])
   // Keyboard, mouse, plate and scattered pens.
   box(mx + 0.02, top + 0.012, -3.68, 0.44, 0.02, 0.15, 0x2b2b2e)
   for (let j = 0; j < 4; j++) for (let i = 0; i < 14; i++) box(mx - 0.17 + i * 0.029, top + 0.025, -3.725 + 0.029 * j, 0.024, 0.007, 0.023, 0x4b4b50)

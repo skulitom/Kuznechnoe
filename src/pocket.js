@@ -25,7 +25,7 @@ import { places } from './places.js'
 import { toolClips } from './wornTools.js'
 import { ropeId } from './ropePlan.js'
 import { discId, sledId } from './sledPlan.js'
-import { shoeRack, layerRack } from './shoes.js'
+import { hatRack, shoeRack, layerRack, liningWire } from './shoes.js'
 import { hatForSlot, hatIds, isHat } from './hats.js'
 import { story, ownKey } from './gameMode.js'
 import { badges, collected, goals, sealed } from './badges.js'
@@ -212,6 +212,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // until the first change, then keep the actual item even on a different walk.
   let hat = isHat(data.hat) || data.hat === null ? data.hat : undefined
   const onHead = () => hat === undefined ? hatForSlot(slot()) : hat
+  const issuedHats = known(story() && data.issuedHats, hatRack.map(h => h.id))
   const hats = new Map()
   for (const id of hatIds) {
     const n = data.hats?.[id]
@@ -343,9 +344,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   if (linked) archive.add('install')
   let revision = 0
   const pairs = known(story() && data.pairs, shoeRack.map(pair => pair.id))
-  const fitted = known(story() && data.fitted, ['lens', 'felt'])
+  const fitted = known(story() && data.fitted, ['lens', 'felt', 'coat'])
   if (!neural && !pairs.has('felt')) fitted.delete('felt')
   const layers = known(story() && data.layers, ['coat', 'hands', 'legs'])
+  if (!linked || !neural && !layers.has('coat')) fitted.delete('coat')
   const wearing = known(data.wearing, [...layers])
   const clips = toolClips(data.clips, id => id === 'lens' ? lenses > 0 : id === 'watch' || id === 'light' || meals.has(id), save)
   let shoes = pairs.has(data.shoes) ? data.shoes : 'street'
@@ -408,6 +410,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const tracings = known(story() && data.tracings, [...imprintDigits.keys()])
   let counterfoil = weighbill === 3 && completeSet([...tracings]) && data.counterfoil === true
   let expressUsed = story() && data.expressUsed === true
+  let hatchMask = story() && linked && Number.isInteger(data.hatchMask) &&
+    data.hatchMask > 0 && data.hatchMask <= 3 ? data.hatchMask : 0
   let roubles = story() && Number.isSafeInteger(data.roubles) && data.roubles > 0 ? data.roubles : 0
   const active = gear => story() && neural && (issued || gear === true)
   const binCapacity = (limit, gear) => active(gear) ? 1 + ([1, 2, 3].includes(limit) ? limit : 0) : 0
@@ -566,6 +570,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function nextDay() {
     if (!story()) return
     breakfast = 0
+    issuedHats.clear()
     const worn = inField()
     if (!neural) hasToken = false
     else learned.add('carry')
@@ -643,6 +648,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(fitted.size && { fitted: [...fitted] }),
       ...clips.saved(),
       ...(parcels.length && { parcels: parcels.map(p => ({ ...p })) }),
+      ...(hatchMask && { hatchMask }),
+      ...(issuedHats.size && { issuedHats: [...issuedHats] }),
       ...(roubles && { roubles }),
       ...(expressUsed && { expressUsed }),
       ...(delivered && { delivered }),
@@ -847,6 +854,19 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get lenses() { return lenses },
     get hat() { return onHead() },
     hats: id => hats.get(id) ?? 0,
+    hatAvailable: id => !issuedHats.has(id) || onHead() === id || hats.has(id),
+    tryHat(id) {
+      if (!story() || !hatRack.some(h => h.id === id) || issuedHats.has(id) || onHead() === id || hats.has(id)) return false
+      const previous = onHead(), old = hat
+      issuedHats.add(id)
+      if (previous) packHat(previous)
+      hat = id
+      if (save(true)) return true
+      hat = old
+      if (previous) hats.get(previous) > 1 ? hats.set(previous, hats.get(previous) - 1) : hats.delete(previous)
+      issuedHats.delete(id)
+      return false
+    },
     wearHat(id) {
       const previous = onHead()
       if (previous === id || id !== null && !hats.has(id)) return false
@@ -1011,7 +1031,19 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       care = record
       save()
     },
-    fitted: id => fitted.has(id) && (id !== 'felt' || pairs.has(id)),
+    fitted: id => fitted.has(id) && (id !== 'felt' || pairs.has(id)) && (id !== 'coat' || layers.has(id)),
+    fitCoat(part, canLine) {
+      if (!story() || !neural || canLine !== true || !layers.has('coat') || fitted.has('coat') ||
+          part !== liningWire || !meals.has(part) || lent.has(part)) return false
+      const before = portions(part)
+      if (before === 1) meals.delete(part)
+      else meals.set(part, before - 1)
+      fitted.add('coat')
+      if (save(true)) return true
+      fitted.delete('coat')
+      meals.set(part, before)
+      return false
+    },
     retrofit(id) {
       if (!story() || fitted.has(id)) return false
       if (id === 'lens' ? !lenses : id !== 'felt' || !pairs.has(id)) return false
@@ -1030,6 +1062,18 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get parcel() { return parcels.length ? parcelCopy(parcels[0]) : null },
     get parcels() { return parcels.map(parcelCopy) },
     get roubles() { return roubles },
+    get hatchMask() { return hatchMask },
+    redeemHatch(side) {
+      const bit = side === 'cold' ? 1 : side === 'heat' ? 2 : 0
+      if (!story() || !bit || hatchMask & bit || !wearing.has('coat') || !fitted.has('coat') ||
+          !Number.isSafeInteger(roubles + stampPrice)) return 0
+      hatchMask |= bit
+      roubles += stampPrice
+      if (save(true)) return stampPrice
+      roubles -= stampPrice
+      hatchMask &= ~bit
+      return 0
+    },
     get expressUsed() { return expressUsed },
     get signedTops() { return [...signed] },
     get stamped() { return [...stamped] },

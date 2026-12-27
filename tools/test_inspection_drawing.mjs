@@ -15,3 +15,16 @@ test('the three backup pictures draw the matching plates without a browser or ex
   }
   for (const id of ['__proto__', 'light', 'rocket', null]) assert.equal(inspectionDrawing(id), '')
 })
+
+test('the back of the canvas jacket keeps its copper patch and both enamel stitches in the paper view', async () => {
+  const plain = inspectionDrawing('coat')
+  const wired = inspectionDrawing('coat', { lined: true, hatchMask: 1 })
+  const finished = inspectionDrawing('coat', { lined: true, hatchMask: 3 })
+  assert.doesNotMatch(plain, /#8ccbdd|#e8652d|7–20/)
+  assert.match(wired, /#8ccbdd/)
+  assert.doesNotMatch(wired, /#e8652d/)
+  assert.match(finished, /#e8652d/)
+  assert.ok(wired.length > plain.length)
+  const { info } = await sharp(Buffer.from(finished)).png().toBuffer({ resolveWithObject: true })
+  assert.deepEqual([info.width, info.height], [360, 360])
+})

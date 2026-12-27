@@ -1,3 +1,4 @@
+import { expose, freshExposure, sip } from './exposure.js'
 import { injuries } from './injury.js'
 import { pharmacy, counter } from './pharmacyPlan.js'
 import { story } from './gameMode.js'
@@ -9,6 +10,7 @@ const windowAt = { x, z, y: pharmacy.level + 1.1 }
 // Part of the walker's own bag. A visitor in somebody else's town still
 // has the same dressings and the same sore knee.
 export function firstAid({ s, bag, sound }) {
+  if (story()) s.thermal = freshExposure()
   let supply = bag.visits?.pocket ? 3 : 2
   const stored = bag.care?.foodRecovery
   let energy = story() && Number.isFinite(stored) && stored > 0 && stored <= mealRecovery ? stored : 0
@@ -48,6 +50,7 @@ export function firstAid({ s, bag, sound }) {
     },
     taste(id) {
       if (!story() || s.mode !== 'walk') return
+      sip(s.thermal, id)
       const points = foodRecovery(id)
       if (points <= energy) return
       energy = points
@@ -55,9 +58,10 @@ export function firstAid({ s, bag, sound }) {
     },
     step(dt) {
       const before = energy
+      const danger = story() ? expose(s, dt) : 0
       // Save along with the health bar and once more if the very last
       // fraction ran out between two whole points of health.
-      if (!patient.step(dt) && !(before && !energy)) return false
+      if (!patient.step(dt, danger) && !(before && !energy)) return false
       save()
       return true
     },
@@ -97,6 +101,7 @@ export function firstAid({ s, bag, sound }) {
     dawn() {
       reserved = null
       energy = 0
+      if (s.thermal) Object.assign(s.thermal, freshExposure())
       patient.reset()
       dressings = supply
       save()

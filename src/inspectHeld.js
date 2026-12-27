@@ -102,7 +102,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       const copied = bag.tracings.includes(id)
       trace.hidden = copied || view.state.zoom < 1.5
       status.toggleAttribute('data-traced', copied)
-      status.textContent = copied ? tr('Оттиск в «На сегодня»', 'Filed in Today') + ' · ' + imprintDigits.get(id)
+      status.textContent = copied ? tr('Оттиск в разделе «Цели»', 'Filed under Objectives') + ' · ' + imprintDigits.get(id)
         : trace.hidden ? tr('Мелкое клеймо · Приблизить', 'Tiny stamp · Zoom in') : ''
     }
     trace.onclick = () => {
@@ -115,8 +115,8 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       frames = null
       paper.hidden = false
       panel.classList.add('paperOnly')
-      if (marked) {
-        paper.insertAdjacentHTML('beforeend', inspectionDrawing(id))
+      if (marked || story() && id === 'coat') {
+        paper.insertAdjacentHTML('beforeend', inspectionDrawing(id, subject))
         back = paper.lastElementChild
         back.classList.add('inspectBack')
       }
@@ -128,7 +128,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       frames?.stop()
       menu?.dispose()
       id = panel.dataset.item = choice.id
-      const title = heading.textContent = receiverName(s, id)
+      const title = heading.textContent = receiverName(s, id, bag)
       box.setAttribute('aria-label', label + ' · ' + title)
       if (cycle) {
         cycle.hidden = choice.total === 1

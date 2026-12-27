@@ -8,7 +8,7 @@ import { inventoryGrid, inventoryDrag, sizeCards, placeMenu, inspectionTarget } 
 import { daySheet } from './daySheet.js'
 import './collection.css'
 import { improvements } from './retrofit.js'
-import { dayContext } from './questTracker.js'
+import { dayContext, objectivesTitle } from './questTracker.js'
 import { showWatch, storyDate } from './storyClock.js'
 import { gearCells, pocketMirror } from './pocketMirror.js'
 import { isHat, wornHat } from './hats.js'
@@ -110,6 +110,7 @@ import {
   Dog,
   ZapOff,
   CalendarDays,
+  ListChecks,
   Gem,
   CupSoda,
   HandGrab,
@@ -497,7 +498,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
     if (planning) {
       shownContext = context()
       return `<div class="inventoryMirror"></div>
-        <section class="inventoryBag daySheet" aria-label="${tr('На сегодня', 'Today')}">
+        <section class="inventoryBag daySheet" aria-label="${objectivesTitle()}">
           ${daySheet(s, bag, icon, bearingTo, bins?.())}
         </section>`
     }
@@ -697,9 +698,9 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
       </button>`
       : `${view === 'wallpaper' ? lakeWallpaper(bag.wallpaper) : ''}<div class="phoneTitle">
          <button data-app="home" aria-label="${tr('Назад', 'Back')}">${icon(ChevronLeft, 22)}</button>
-         <h2>${planning ? tr('На сегодня', 'Today') : title}</h2>
+         <h2>${planning ? objectivesTitle() : title}</h2>
          ${view === 'inventory' && s.watch && s.overnight ? `<button data-today aria-pressed="${planning}">
-           ${planning ? icon(Backpack, 16) + title : icon(CalendarDays, 16) + tr('На сегодня', 'Today')}</button>` : ''}
+           ${planning ? icon(Backpack, 16) + title : icon(ListChecks, 16) + objectivesTitle()}</button>` : ''}
        </div>
        <div class="phoneList" tabindex="0" aria-label="${title}">
          ${

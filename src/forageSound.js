@@ -1,5 +1,6 @@
 import { bubbles } from './stepAudio.js'
 import { atOnce, stepwise } from './frameBudget.js'
+import { printerRate } from './printerSignal.js'
 import { creak, dice, finish, grains, puff, strike, tau } from './synth.js'
 
 const rate = 32000
@@ -606,6 +607,21 @@ recipes.stoneSlide = { ...recipes.ash, level: .1, reach: 18 }
 recipes.stoneDrop = { ...recipes.clunk, level: .13, reach: 20 }
 recipes.logDrop = { ...recipes.clunk, level: .115, reach: 18 }
 recipes.squelch = recipes.plop
+// The pinch rollers take three short bites. The ratchet slows as each
+// stroke ends and the paper brushes the lip of the tray.
+recipes.printer = { level: .093, reach: 6, seconds: 3 / printerRate, paint(w, r) {
+  for (let i = 0; i < 3; i++) {
+    const at = i / printerRate, load = 1 - i * .08
+    puff(w, rate, r, { at, attack: .006, length: .09, decay: 57, hertz: 510, level: .8 * load })
+    puff(w, rate, r, { at, attack: .057, length: .334, decay: 4, hertz: 920, q: 1.6, rough: .41, level: .34 * load })
+    for (let j = 0; j < 14; j++) {
+      const tooth = at + .032 + .016 * j + .0005 * j ** 2
+      puff(w, rate, r, { at: tooth, attack: .001, length: .016, decay: 260, hertz: 2020, level: .32 * load })
+    }
+    grains(w, rate, r, { at: at + .17, length: .16, count: 65, low: 1600, high: 4600, level: .085, decay: 530 })
+    puff(w, rate, r, { at: at + .311, attack: .002, length: .08, decay: 78, hertz: 770, level: i === 2 ? .79 : .4 })
+  }
+} }
 export const forageSounds = Object.keys(recipes)
 
 function* forageSamples(context, kind) {

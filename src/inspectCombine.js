@@ -10,11 +10,12 @@ import { carried } from './items.js'
 import { tr } from './language.js'
 import { inspectionName } from './pocketMirror.js'
 import { heldHelmet } from './powerHousePlan.js'
-import { layerRack, shoeRack } from './shoes.js'
+import { layerRack, linedName, liningWire, shoeRack } from './shoes.js'
 import { deckId, isTape, tapeIds, tapeNumber } from './tapeList.js'
 import { watchParts } from './watchPlan.js'
 
-export function receiverName(s, id) {
+export function receiverName(s, id, bag) {
+  if (id === 'coat' && bag?.fitted('coat')) return tr(...linedName)
   const fitted = id === deckId && toolOf(id, s.deck?.fit)
   return fitted ? tr(...fitted.name) : inspectionName(id)
 }
@@ -24,6 +25,14 @@ export function receiverName(s, id) {
 function pairing(s, bag, a, b, combine) {
   const mismatch = tr('Не подходит', 'Doesn’t fit')
   const walk = tr('Только на прогулке', 'Only while walking')
+  if (a === 'coat' || b === 'coat') {
+    const part = a === 'coat' ? b : a
+    if (part !== liningWire || !story() || !bag.neural || !bag.hasLayer('coat') || !bag.portions(part) ||
+        bag.lent.has(part) || !combine.fitCoat || !combine.canLine?.()) return { reason: mismatch }
+    if (bag.fitted('coat')) return { reason: tr('Уже установлено', 'Already fitted') }
+    if (s.mode !== 'walk') return { reason: walk }
+    return { action: 'fitCoat', part, result: tr(...linedName) }
+  }
   if (a === 'watch' || b === 'watch') {
     const part = a === 'watch' ? b : a, pos = watchParts.indexOf(part)
     if (!story() || !bag.noticedRepeat || !combine.fitWatch || pos < 0 || !bag.portions(part)) return { reason: mismatch }
@@ -83,7 +92,7 @@ export function combineChoices(s, bag, id, combine) {
   for (const key of gear) {
     const shape = key === 'helmet' ? HardHat : key === 'backpack' ? Backpack : Footprints
     const art = key === 'token' ? tokenArt : garmentArt(key, 0, bag.hasLayer(key))
-    items.push({ id: key, name: inspectionName(key), art, shape })
+    items.push({ id: key, name: receiverName(s, key, bag), art, shape })
   }
   return items.filter(item => item.id !== id)
     .map(item => ({ ...item, ...pairing(s, bag, id, item.id, combine) }))
@@ -96,7 +105,7 @@ export function joinPair(s, bag, id, selected, combine) {
   const plan = pairing(s, bag, id, selected.id, combine)
   if (!plan.action || plan.action !== selected.action || plan.part !== selected.part ||
       plan.back !== selected.back || plan.fit !== selected.fit) return false
-  if (plan.action === 'fitWatch') return combine.fitWatch(plan.part)
+  if (plan.action === 'fitWatch' || plan.action === 'fitCoat') return combine[plan.action](plan.part)
   if (plan.action === 'attachReceiver' || plan.action === 'detachReceiver') return combine[plan.action]()
   if (plan.action === 'socket') {
     const before = bag.dial
@@ -181,7 +190,7 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
     menu.setAttribute('aria-label', title)
     const button = (key, shape, name) => `<button data-pair-${key} aria-label="${name}">${icon(shape, 19)}</button>`
     menu.innerHTML = `<section class="combineBox">
-      <div class="combineHeading">${icon(Combine, 22)}<h3>${receiverName(s, id)}</h3>
+      <div class="combineHeading">${icon(Combine, 22)}<h3>${receiverName(s, id, bag)}</h3>
         ${button('close', X, tr('Назад', 'Back'))}</div>
       <div class="combineList"></div>
       <div class="combinePages">

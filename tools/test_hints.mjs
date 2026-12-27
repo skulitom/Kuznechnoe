@@ -69,7 +69,7 @@ test('story controls cover pausing the clock and leave later discoveries to the 
   const sheet = (tale, mapped, touch = false) => controlSheet({ icon: () => '', touch, mode: 'walk', tale, mapped })
   for (const touch of [true, false]) {
     const first = sheet(true, false, touch)
-    assert.match(first, /На сегодня/)
+    assert.match(first, /Цели/)
     assert.match(first, /на паузу/)
     assert.doesNotMatch(first, /полноч|новым утром|минут игры|мусорных баков|чип/)
     assert.doesNotMatch(first, /карт[аеуы]|Вернуть всё на места|Новый год/i)
@@ -79,7 +79,7 @@ test('story controls cover pausing the clock and leave later discoveries to the 
   toggleLanguage()
   t.after(toggleLanguage)
   const tale = sheet(true, true)
-  assert.match(tale, /Today in Inventory/)
+  assert.match(tale, /Objectives in Inventory/)
   assert.match(tale, /Inventory pauses the clock/)
   assert.doesNotMatch(tale, /midnight|new morning|min(utes)? of play/)
   assert.match(tale, /pocket mirror/)
@@ -92,7 +92,7 @@ test('story controls cover pausing the clock and leave later discoveries to the 
   assert.match(explore, /Radio parts lie about by the bins/)
   assert.match(explore, /Put everything back/)
   assert.match(explore, /New Year event/)
-  assert.doesNotMatch(explore, /midnight|Today in Inventory/)
+  assert.doesNotMatch(explore, /midnight|Objectives in Inventory/)
 })
 
 test('a gamepad is explained to whoever has one plugged in', () => {

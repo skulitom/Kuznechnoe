@@ -407,13 +407,22 @@ export function clothesPrint(surface, parts) {
   return print
 }
 
+function snowflake(line, x, y, r, color) {
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3, u = Math.sin(a) * r, v = Math.cos(a) * r
+    line(color, r * .18, [x, y], [x + u, y + v])
+    line(color, r * .15, [x + .48 * u + .24 * v, y + .48 * v - .24 * u],
+      [x + .7 * u, y + .7 * v], [x + .48 * u - .24 * v, y + .48 * v + .24 * u])
+  }
+}
+
 // Small fitting cards on cream stock. Both lines are printed on the same
 // ticket, so the writing stays in place when the language changes.
 export function shoeTickets(surface, rack, names) {
   const width = 288, height = 128, ink = '#283740', paper = '#fff2c9', red = '#a33928'
   const map = surface(width, height * rack.length, g => {
     const { rect, line, shape, text, disc } = tools(g)
-    for (const { id } of rack) {
+    for (const { id, layer } of rack) {
       const [ru, en] = names[id]
       rect(0, 0, width, height, paper)
       rect(0, 7, width, 6, red)
@@ -421,7 +430,27 @@ export function shoeTickets(surface, rack, names) {
       rect(88, 22, 2, 85, red)
       text(ru, 186, 45, 'bold 25px Georgia', ink, 177)
       text(en, 186, 84, 'italic bold 22px Georgia', red, 174)
-      if (id === 'coat') {
+      if (layer || id === 'felt' || id === 'pompom') {
+        disc(267, 17, 16, '#236383')
+        snowflake(line, 267, 17, 12.5, paper)
+      } else if (id === 'brim') {
+        disc(267, 17, 16, red)
+        disc(267, 17, 6, paper)
+        for (let i = 0; i < 8; i++) {
+          const u = Math.cos(i * Math.PI / 4), v = Math.sin(i * Math.PI / 4)
+          line(paper, 2, [267 + u * 9, 17 + v * 9], [267 + u * 12, 17 + v * 12])
+        }
+      }
+      if (id === 'brim') {
+        disc(44, 73, 34, ink, 10)
+        shape(ink, [24, 68], [30, 41], [58, 41], [64, 68])
+        rect(24, 58, 40, 7, red)
+      } else if (id === 'pompom') {
+        disc(44, 32, 10, red)
+        disc(44, 63, 26, ink, 24)
+        rect(15, 71, 58, 18, red)
+        for (let x = 20; x < 73; x += 8) line(paper, 2, [x, 75], [x, 85])
+      } else if (id === 'coat') {
         shape(ink, [12, 74], [18, 37], [36, 28], [44, 35], [52, 28], [70, 37], [76, 74], [65, 78],
           [60, 56], [62, 93], [26, 93], [28, 56], [23, 78])
         line(paper, 3, [44, 38], [44, 93])
@@ -486,12 +515,49 @@ export function clothesFloorPrint(surface, room) {
   })
 }
 
+// The fox in the passage wears the same striped scarf.
+function winterPrint({ disc, line, rect, shape }) {
+  const snow = '#fff2c9', sky = '#236383', fur = '#f59536', wool = '#be322e', nose = '#33252a'
+  rect(0, 0, 320, 256, snow)
+  rect(6, 6, 308, 244, sky)
+  for (const [x, y, r] of [[53, 64, 33], [264, 96, 29], [44, 167, 18], [286, 31, 12]])
+    snowflake(line, x, y, r, snow)
+  for (const [x, y] of [[19, 122], [242, 44], [68, 25], [299, 163], [263, 196], [62, 132], [118, 26]])
+    disc(x, y, 3, snow)
+  shape(snow, [6, 220], [60, 209], [206, 224], [314, 194], [314, 250], [6, 250])
+  // Mittens, blue pinafore and red scarf.
+  shape('#3c8ebd', [84, 238], [114, 166], [204, 166], [237, 238])
+  for (const x of [94, 226]) {
+    disc(x, 197, 20, '#a65226', 25)
+    disc(x + (x < 160 ? 17 : -17), 200, 9, '#a65226', 14)
+    rect(x - 19, 214, 38, 13, '#f1b441')
+  }
+  rect(182, 164, 27, 74, wool)
+  for (const y of [215, 226]) rect(182, y, 27, 5, snow)
+  line(wool, 28, [111, 155], [160, 169], [209, 155])
+  for (const s of [-1, 1]) {
+    const ear = 160 + s * 65
+    shape(fur, [ear, 42], [ear - s * 47, 86], [ear, 106])
+    shape('#a65226', [ear - s * 8, 65], [ear - s * 28, 86], [ear - s * 6, 89])
+  }
+  shape(fur, [94, 84], [226, 84], [239, 132], [160, 165], [81, 132])
+  for (const s of [-1, 1]) {
+    disc(160 + s * 46, 135, 39, snow, 17, -s * .42)
+    disc(160 + s * 29, 114, 5, nose, 7)
+  }
+  disc(160, 149, 12, nose, 8)
+  disc(160, 62, 54, '#428ab8', 26)
+  line(snow, 15, [105, 80], [161, 86], [215, 80])
+  disc(160, 31, 17, snow)
+}
+
 // Outside: tiled treads, rock-faced blocks, paving, rubber mats and the hours.
 const porchSize = 1024
 const porch = {
   tile: { box: [0, 0, 512, 256], size: [1.2, 0.6] }, kerb: { box: [0, 256, 512, 128], size: [1.2, 0.36] },
   stone: { box: [0, 384, 512, 400], size: [1.28, 1] }, paving: { box: [512, 0, 512, 512], size: [1.2, 1.2] },
   mat: { box: [512, 512, 512, 220], size: [1.2, 0.52] }, hours: { box: [512, 740, 172, 277], size: [0.36, 0.58] },
+  fox: { box: [696, 748, 320, 256], size: [.6, .48] },
 }
 export const porchPaint = surface => away(surface, 'porchPaint')(porchSize, porchSize, g => {
   const t = tools(g)
@@ -558,6 +624,7 @@ export const porchPaint = surface => away(surface, 'porchPaint')(porchSize, porc
     g.strokeStyle = '#3f79ad'
     g.strokeRect(0, 0, w, h)
   })
+  at('fox', () => winterPrint(t))
 })
 let porchMap
 export function porchPrint(surface) {

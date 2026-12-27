@@ -2,7 +2,7 @@ import { schoolId, stadiumObstacles } from './stadiumPlan.js'
 import { mast, galleryRails } from './mastPlan.js'
 import { schoolFrontObstacles } from './schoolFrontPlan.js'
 import { seatTaken, walkers } from './partyPlayers.js'
-import { resistance, sprintPenalty } from './resistance.js'
+import { sprintSpeed } from './resistance.js'
 import { shopId as marketId, lid as marketLid, shopBlocked, shopCoords, doorPlanes, inShop } from './marketPlan.js'
 import { hatch } from './pioneerGreen.js'
 import { pionerskaya, streetObstacles } from './pionerskayaPlan.js'
@@ -1677,7 +1677,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const friends = mates = walkers(others)
     // Nobody runs or climbs with a friend on their shoulders.
     const laden = friends.some(p => p.onMe)
-    const sprint = run && resistance(s).affected ? 8 - sprintPenalty : 8
+    const sprint = run ? sprintSpeed(s) : 8
     const duck = crouch || plunge > 0 || buckled > 0
     // Whoever has just been put down here has yet to stand on what is drawn here.
     const changes = movable?.changes, put = (tops || movable) && (laid.x !== s.x || laid.z !== s.z) || shifted !== changes

@@ -3,6 +3,7 @@ import { flatRoom } from './stairPlan.js'
 import { fitIds, fitting, handling, reception, toolOf } from './fitPlan.js'
 import { isPart } from './partPlan.js'
 import { stepTones } from './powerHousePlan.js'
+import { receiverSignal } from './receiverSignal.js'
 import { apply, beats, caseSpots, deckId, fresh, home, listening, playing, reach, reaches, readDeck, readDeed, swapping, tapeIds, wind, within, writeDeck, writeDeed } from './tapePlan.js'
 import { isTape, tapeNumber } from './tapeList.js'
 
@@ -19,6 +20,7 @@ const carriedAt = 0.62
 export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops = () => [], hold = () => {}, slot = () => 0, friends = () => [], guest = () => false, send = () => {}, ask = () => false,
   eye = () => 1.6, sound = () => {}, places = () => ({}), changed = () => {}, clock = () => performance.now(), reduced = false }) {
   const deck = s.deck = fresh()
+  const signal = receiverSignal(reduced)
   let replay
   function dawn() {
     const tones = s.lastCall
@@ -462,7 +464,8 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
         else if (replay.lit > 0) deck.air.line = 1
       } else if (replay.started) replay = undefined
     }
-    const eyed = deck.air ? max(...Object.values(deck.air)) : 0, blinks = abs(eyed - shown) > 0.015 && far(deck) < 12
+    const sweep = signal(deck, replay?.started ? replay : s.dutyLine, dt)
+    const eyed = deck.air ? max(...Object.values(deck.air)) : 0, blinks = (sweep || abs(eyed - shown) > 0.015) && far(deck) < 12
     if (blinks || !eyed) shown = eyed
     if (s.tapes) browse(dt)
     const up = s.tapesUp

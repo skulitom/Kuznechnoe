@@ -21,8 +21,8 @@ export const loadingTips = [
 const tuesdayTips = [
   ['Телефон показывает время. Часы тоже, если надеть их на руку.',
     'Your phone tells the time. So does your watch, provided it’s on your wrist.'],
-  ['Находки меняют список «На сегодня» в инвентаре. Редкий случай, когда бумаги заполняются сами.',
-    'New finds update Today in Inventory. A rare case of paperwork doing itself.'],
+  ['Находки меняют раздел «Цели» в инвентаре. Редкий случай, когда бумаги заполняются сами.',
+    'New finds update Objectives in Inventory. A rare case of paperwork doing itself.'],
   ['Порез? В зеркальце в инвентаре можно наложить повязку. Зеркальце хранит врачебную тайну.',
     'Cut yourself? Apply a dressing in the pocket mirror in Inventory. The mirror is sworn to secrecy.'],
   ['От ушибов помогает отдых на скамейке. Для тех, кто спешит, медицина изобрела пирожок.',

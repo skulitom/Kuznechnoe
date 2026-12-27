@@ -109,9 +109,32 @@ function dialBase(digit) {
   `
 }
 
-export function inspectionDrawing(id) {
+function coatBack({ lined, hatchMask }) {
+  const copper = '#db7837'
+  return `<g stroke="#503b27" stroke-width="4">
+    <path fill="#b5975a" d="M133 43L80 66Q61 76 54 116L24 284L78 297L100 181L89 322Q180 334 271 322L260 181L282 297L336 284L306 116Q299 76 280 66L227 43Z"/>
+    <path fill="#876536" d="M133 33Q180 39 227 33L230 59Q180 70 130 59ZM89 308Q180 319 271 308V322Q180 334 89 322Z"/>
+    <path fill="#924e30" d="M42 172L83 182L73 222L34 211ZM318 172L277 182L287 222L326 211Z"/>
+    ${line('M74 81Q101 88 100 181M286 81Q259 88 260 181M101 120Q180 131 259 120', '#775736', 3)}
+  </g>
+  <g transform="translate(180 229) scale(.52)">
+    ${rect(-73,-61,146,122,6,'#665637')}
+    <path d="M-61 -54H61M-61 54H61" stroke="#f2d096" stroke-dasharray="8 6" stroke-width="2"/>
+    <circle r="39" fill="none" stroke="#423620" stroke-width="12"/>
+    ${repeat([-1,1], sign => `<g transform="scale(${sign} ${-sign})">
+      <circle cx="57" cy="18" r="6" fill="none" stroke="#c59f54" stroke-width="4"/>
+      ${line('M57 18Q52 14 47 16L37 12',copper,5)}
+    </g>`)}
+    ${lined ? repeat([33,39,45], r => `<circle r="${r}" fill="none" stroke="${copper}" stroke-width="5"/>`) : ''}
+    ${rect(-4,28,8,21,2,hatchMask & 1 ? '#8ccbdd' : '#f2d096')}
+    ${rect(-4,-49,8,21,2,hatchMask & 2 ? '#e8652d' : '#f2d096')}
+  </g>`
+}
+
+export function inspectionDrawing(id, subject = {}) {
   const draw = id === 'watch' ? watch : id === 'karta' ? mapBack : id === 'pogoda' ? dialBase : null
-  if (!draw) return ''
+  const image = id === 'coat' ? coatBack(subject) : draw?.(imprintDigits.get(id))
+  if (!image) return ''
   return `<svg viewBox="0 0 360 360" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" text-anchor="middle"
-    font-size="12" font-family="monospace" font-weight="700" stroke-linejoin="round" stroke-linecap="round">${draw(imprintDigits.get(id))}</svg>`
+    font-size="12" font-family="monospace" font-weight="700" stroke-linejoin="round" stroke-linecap="round">${image}</svg>`
 }

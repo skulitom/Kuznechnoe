@@ -1633,3 +1633,15 @@ div.slot {
 @media (height < 590px) {
   .phoneIntro .phoneClock { display: none }
 }
+
+#firstAid .cold { color: #98e1ff }
+#firstAid .heat { color: #ffac69 }
+#firstAid :is(.cold, .heat) { min-width: 32px; justify-content: center }
+#exposureEdge {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 70% 74% at center, transparent 65%, var(--edge) 110%);
+}
+#exposureEdge.cold { --edge: #b6efff }
+#exposureEdge.heat { --edge: #ed692c }

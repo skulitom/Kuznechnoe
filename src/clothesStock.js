@@ -7,6 +7,7 @@ import { shopkeeper } from './sunStock.js'
 import { bright, cycle, side, spread } from './shopKit.js'
 import { shoeTickets } from './clothesPrint.js'
 import { fittingRack, layerNames, shoeNames } from './shoes.js'
+import { hatColor, hatNames } from './hats.js'
 import { story } from './gameMode.js'
 
 const chrome = 0xb9bdbf, wire = 0xe9eae8, black = 0x23242a, white = 0xf6f5f0, wood = 0xe0bd88, wine = 0x5e2a25
@@ -184,6 +185,14 @@ export function* frontRoom(kit) {
   }
   produce(x, y - 0.045, d, 0.092, 0.052, 0.092, 0x3b6ea5)
   box(x, y + 0.235, d, 0.006, 0.1, 0.006, black)
+  if (story()) {
+    // The striped scarf on the fox in the door print.
+    const wool = 0xbe322e
+    produce(x, y + .061, d, .077, .021, .067, wool)
+    box(x + .035, y + .006, d - .078, .036, .126, .017, wool)
+    for (const h of [-.043, -.026]) box(x + .035, y + h, d - .087, .036, .008, .002, white)
+    for (const u of [.023, .035, .047]) cylinder(x + u, y - .063, d - .078, .004, .015, wool)
+  }
 }
 
 // Rucksacks, purses, belts and scarves on hoops.
@@ -417,10 +426,10 @@ function* shoeWall(w, long, rack, ...cards) {
 
 export function* backRoom(kit, surface) {
   const { box, cylinder, produce, print } = kit
-  headwear(kit)
+  const cards = story() ? shoeTickets(surface, fittingRack, { ...shoeNames, ...layerNames, ...hatNames }) : {}
+  headwear(kit, cards)
   yield
   handbags(kit)
-  const cards = story() ? shoeTickets(surface, fittingRack, { ...shoeNames, ...layerNames }) : {}
   {
     const w = side(kit, room.left, trainers.front, 1, 0), long = trainers.back - trainers.front
     yield* shoeWall(w, long, [[0.34, 'garden'], [0.68, 'sport'], [0.98, 'sport'], [1.27, 'office'], [1.55, 'summer'], [1.86, 'boots']], cards.studs)
@@ -497,7 +506,7 @@ export function* backRoom(kit, surface) {
   box(2.86, 0.98, partition.back + 0.012, 0.09, 0.09, 0.024, white)
 }
 
-function headwear(kit) {
+function headwear(kit, cards) {
   const { print } = kit, w = side(kit, caps.right, partition.back, 0, 1), long = caps.right - caps.left
   w.slats(0, long, 0.1, 2.42)
   const tones = [0x212a45, 0x3b3f47, 0x22252b, 0x3f5575, 0x77797c, 0x5e6a4d, 0xefe9da, 0xc9a45c, 0xa8323a, 0x2f5f8f, 0xd6cdb9, 0x40352d]
@@ -512,19 +521,27 @@ function headwear(kit) {
     if ((i + j) % 2) w.box(t, y + 0.012, 0.193, 0.045, 0.03, 0.012, cycle([0xe6e2d5, 0xc23a34, 0xd4a83f], i), -0.25)
   })
   // Sun hats above, knitted hats below.
+  const labelled = (card, t) => card && Math.abs(caps.right - t - card.x) < .01
   spread(0.04, long - 0.04, 5, (t, i) => {
-    const color = [0xf0ece0, 0xe5ddc7, 0xf4f1e8, 0x2a2d35, 0x55614a][i]
+    const brim = labelled(cards.brim, t)
+    const color = brim ? hatColor('brim') : [0xf0ece0, 0xe5ddc7, 0xf4f1e8, 0x2a2d35, 0x55614a][i]
     w.ball(t, 2.29, 0.12, 0.13, 0.017, 0.115, color, -0.35)
     w.ball(t, 2.32, 0.105, 0.08, 0.065, 0.08, color)
-    w.box(t, 2.302, 0.165, 0.12, 0.018, 0.05, [0x7b8596, 0xb4544a, 0x3a5a8a, 0x8f9298, 0x2c3325][i], -0.35)
+    w.box(t, 2.302, 0.165, 0.12, 0.018, 0.05, brim ? white : [0x7b8596, 0xb4544a, 0x3a5a8a, 0x8f9298, 0x2c3325][i], -0.35)
   })
   spread(0.04, long - 0.04, 6, (t, i) => {
-    const color = [0x4d5a40, 0x2288c8, 0xf0dd63, 0xf4f3ee, 0x26282e, 0x8a2f49][i]
+    const knit = labelled(cards.pompom, t)
+    const color = knit ? hatColor('pompom') : [0x4d5a40, 0x2288c8, 0xf0dd63, 0xf4f3ee, 0x26282e, 0x8a2f49][i]
     hook(t, 1.3)
     w.ball(t, 1.22, 0.1, 0.078, 0.1, 0.075, color)
-    w.ball(t, 1.155, 0.1, 0.084, 0.032, 0.08, color)
+    w.ball(t, 1.155, 0.1, 0.084, 0.032, 0.08, knit ? white : color)
     if (i % 2) w.ball(t, 1.325, 0.1, 0.028, 0.028, 0.028, 0xf7f3ea)
   })
+  for (const card of [cards.brim, cards.pompom]) if (card) {
+    const t = caps.right - card.x, edge = card.d - partition.back - .009
+    w.box(t, card.y - .008, edge / 2, .012, .009, edge, chrome)
+    ticket(w, t, card, edge)
+  }
   spread(0.02, long - 0.02, 4, (t, i) => {
     for (let k = 3; k >= 0; k--) w.art('shawl' + (i + k) % 4, t + 0.012 * k, 0.86 - 0.01 * k, 0.2 - k * 0.028, 0.32, 0.32, k ? bright(0.75) : light)
     w.box(t, 1.03, 0.1, 0.01, 0.01, 0.2, chrome)

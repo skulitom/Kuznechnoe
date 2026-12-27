@@ -1,5 +1,6 @@
 import { heldItem } from './pocket.js'
 import { foldRoomView, chairView, arrivalView } from './foldRoom.js'
+import { hatchView } from './thermalHatches.js'
 import { strandShots } from './strandPlay.js'
 import { strandKind } from './strandTools.js'
 import { strandView, strandMuzzle } from './strandModel.js'
@@ -31,6 +32,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker) {
   const showToken = tokenView(scene, reduced)
   const showThread = threadLineView(scene, reduced)
   const showRoom = foldRoomView(scene, reduced, prepare)
+  const showHatches = hatchView(scene, reduced)
   const showChairs = chairView(scene, reduced)
   const showArrival = arrivalView(scene, floor, reduced, prepare)
   const showSites = strandMarkers(scene, floor, prepare, reduced)
@@ -41,6 +43,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker) {
     showGrandma(state, camera)
     showPicker(state, picker.pose)
     showRoom(state, time)
+    showHatches(state, time)
     showSurvey(state, time)
     showWorks(state, time)
     showShift(state, time)

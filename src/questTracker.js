@@ -67,16 +67,16 @@ export function questBits(s, bag) {
 }
 
 const notes = {
-  [issued]: ['Клеймо на телевизоре', 'Stamp on the old TV'],
+  [issued]: ['Сверить клеймо на телевизоре', 'Check the stamp on the old TV'],
   [met]: ['Заглянуть к бабушке', 'Check on Grandma'],
-  [tea]: ['Чай на двоих', 'Tea for two'],
+  [tea]: ['Попить чаю с бабушкой', 'Share tea with Grandma'],
   [map]: ['Найти карту', 'Find the map'],
   [hook]: ['Поискать у синего кольца', 'Search by the blue ring'],
-  [mark]: ['Показать находку бабушке', 'Show Grandma a find'],
+  [mark]: ['Показать бабушке крюк', 'Show Grandma the hook'],
   [dial]: ['Найти прибор', 'Find the device'],
-  [hour]: ['Вернуть ход часам', 'Get the clock ticking'],
-  [weather]: ['Взяться за погоду', 'Get the weather working'],
-  [season]: ['Вернуть времена года', 'Bring back the seasons'],
+  [hour]: ['Починить часы', 'Repair the clock'],
+  [weather]: ['Починить регулятор погоды', 'Repair the weather control'],
+  [season]: ['Починить переключатель сезонов', 'Repair the season control'],
   [wire]: ['Заглянуть за гаражи', 'Look behind the garages'],
   [power]: ['Подать ток во двор', 'Power the yard'],
   [latch]: ['Дотянуться до защёлки', 'Reach the latch'],
@@ -85,11 +85,11 @@ const notes = {
   [feeder]: ['Проверить обратную линию', 'Check the return line'],
   [survey]: ['Найти метку у карьера', 'Follow the quarry mark'],
   [inside]: ['Спросить про 7–20', 'Ask about 7–20'],
-  [fitted]: ['Улучшить одну вещь', 'Refit an old favourite'],
-  [clues.air]: ['Записка на лестнице', 'Note on the landing'],
-  [clues.call]: ['Записка у почтовых ящиков', 'Note by the mailboxes'],
-  [clues.shift]: ['Рисунок в дежурке', 'Duty room sketch'],
-  [clues.ice]: ['Рисунок у ворот', 'Gate sketch'],
+  [fitted]: ['Улучшить снаряжение', 'Refit a piece of gear'],
+  [clues.air]: ['Прочитать записку на лестнице', 'Read the note on the landing'],
+  [clues.call]: ['Прочитать записку у ящиков', 'Read the note by the mailboxes'],
+  [clues.shift]: ['Изучить рисунок в дежурке', 'Study the duty room sketch'],
+  [clues.ice]: ['Изучить рисунок у ворот', 'Study the gate sketch'],
   [clues.receipt]: ['Получить ночную квитанцию', 'Collect the night receipt'],
   [clues.copy]: ['Прочитать второй экземпляр', 'Read the carbon copy'],
   [clues.dispatch]: ['Прочитать наряд', 'Read the shift order'],
@@ -178,14 +178,14 @@ function canStore(s, bag) {
 }
 
 // The short line is for the walker. The second, in Inventory, can say
-// how today's lead connects to an earlier find.
+// how a lead connects to an earlier find.
 export function dayPlan(bits, s, bag) {
   if (bag && !bag.neural) {
     const lead = bag.hasToken ? bag.tokenOpen ? {
-      text: ['Ухо под крышкой', 'An ear under the lid'],
+      text: ['Примерить пластинку', 'Try on the insert'],
       detail: ['На гравировке под крышкой видна тонкая пластинка за ухом.', 'The engraving shows a thin sliver just behind the ear.'],
     } : {
-      text: ['Тёплый шов на жетоне', 'A warm seam on the token'],
+      text: ['Осмотреть тёплый шов жетона', 'Inspect the warm seam on the token'],
       detail: ['На жетоне выбито 7–20. На ощупь одна сторона теплее.',
         'The token is stamped 7–20. Only one side feels warm.'],
     } : firstLead(bag)
@@ -216,8 +216,8 @@ export function dayPlan(bits, s, bag) {
     if (ask) add(inside, bench,
       ['На приборе метка 7–20. Бабушка уже видела такую у карьера.',
         'The machine is stamped 7–20. Grandma recognised that mark from the quarry.'])
-    if (show) add(mark, hook, ['Бабушка узнала свой узелок. Покажи ей крюк.',
-      'Grandma asked to see her knot. Hold up the hook for her.'])
+    if (show) add(mark, hook, ['На крюке узелок, о котором говорила бабушка.',
+      'The hook has the knot Grandma described.'])
     if (brew) add(tea, met, bag?.portions('home-tea') ?
       ['Чай уже у меня. Бабушка ждёт.', 'I have the tea. Grandma is waiting.'] : s?.tea?.breakfast & 1 ?
       ['Бабушка уже налила чай. Возьми стакан со стола и посиди с ней.',
@@ -377,7 +377,7 @@ export function dayPlan(bits, s, bag) {
       ['Сравнить почтовые штампы', 'Compare the postmarks'])
     else add('dispatch', bag.issued ? issued : 0, ['Щёлкнула пластинка. У баков разом отозвались крышки.',
       'One click at the plate. Both lids answered at once.'],
-      ['Ночной сбор', 'The night collection'])
+      ['Проверить, где щёлкнули крышки', 'Check the lids that answered'])
   }
   const stage = quarryStage(bits, bag)
   if (stage && workOrders[stage]) {
@@ -438,6 +438,8 @@ export function dayContext(s, bag) {
     bag.noted.devices.has(dialId), !!bag.portions(wireId), !!(bag.portions(mapperId) || bag.portions(hookId) || bag.portions(wireId) || bag.portions(dialId))].join()
 }
 
+export const objectivesTitle = () => tr('Цели', 'Objectives')
+
 export function mountQuest({ app, icon, s, bag }) {
   if (!story()) return () => {}
   const panel = document.createElement('aside')
@@ -453,7 +455,7 @@ export function mountQuest({ app, icon, s, bag }) {
   function fold() {
     list.hidden = folded
     button.setAttribute('aria-pressed', String(!folded))
-    button.title = folded ? tr('Показать дела', 'Show objectives') : tr('Свернуть дела', 'Fold objectives')
+    button.title = folded ? tr('Показать цели', 'Show objectives') : tr('Свернуть цели', 'Collapse objectives')
   }
   button.onclick = () => {
     folded = !folded
@@ -466,8 +468,8 @@ export function mountQuest({ app, icon, s, bag }) {
       context = key
       previous = bits
       language = english
-      button.setAttribute('aria-label', tr('Дела на сегодня', 'Today’s objectives'))
-      button.querySelector('span').textContent = tr('На сегодня', 'Today')
+      button.setAttribute('aria-label', objectivesTitle())
+      button.querySelector('span').textContent = objectivesTitle()
       fold()
       list.innerHTML = questRows(bits, s, bag).map(({ text, done }) =>
         `<li${done ? ' class="done"' : ''}><i aria-hidden="true">${done ? icon(Check, 12) : ''}</i>${

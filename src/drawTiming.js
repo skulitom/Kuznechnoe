@@ -11,6 +11,8 @@ export function drawTiming(s, world, reduced) {
     animationDue(time) {
       const gap = time - lastFrame
       if (world?.tv.needsFrame && gap > (world.software ? 80 : 20)) return true
+      if (s.mode === 'walk' && s.printerUntil > lastFrame &&
+          (time >= s.printerUntil || !reduced && gap > (world?.software ? 85 : 32))) return true
       if (reduced || (s.mode !== 'aerial' && s.mode !== 'walk')) return false
       if (raining(s.weather) || s.weather === 'snow') return gap > (world?.software ? 85 : 28)
       if (!world?.software) return gap > 65

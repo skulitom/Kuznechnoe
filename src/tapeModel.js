@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { merge, part } from './foodParts.js'
 import { late } from './liquid.js'
 import { fitIds } from './fitPlan.js'
+import { signalAngle, signalColor } from './receiverSignal.js'
 import { plain } from './foodParts.js'
 import { partShape } from './partModel.js'
 import { cassettes, playing, side, swapping } from './tapePlan.js'
@@ -192,13 +193,26 @@ function hub() {
 export function innards(deck) {
   const t = deck.swap > 0 ? swapping - deck.swap : Infinity
   return { open: t === Infinity ? 0 : smooth(t, 0.38, 0.62) * (1 - smooth(t, 1.9, 2.1)), inside: t < 0.8 ? deck.old ?? deck.tape : t < 1.6 ? null : deck.tape, down: deck.on && t > 2.58, travel: deck.on ? smooth(t, 2.5, 2.58) : 0, runs: playing(deck),
-    fit: deck.fit ?? null, eye: deck.air ? 0.12 + 0.88 * Math.sqrt(max(...Object.values(deck.air))) : 0 }
+    fit: deck.fit ?? null, ...(deck.air?.line && deck.shimmer != null && { shimmer: deck.shimmer }),
+    eye: deck.air ? 0.12 + 0.88 * Math.sqrt(max(...Object.values(deck.air))) : 0 }
+}
+
+// Both faces use the same material. During reception only the rim picks up
+// the changing colours, leaving the centre green and the pulse legible.
+function lens(film) {
+  const shape = new T.CircleGeometry(.0068, 24)
+  const colors = new Float32Array(shape.attributes.position.count * 3).fill(1)
+  if (film) {
+    signalColor(0).toArray(colors)
+    for (let i = 0; i <= 24; i++) signalColor(i / 24).toArray(colors, 3 * (i + 1))
+  }
+  return shape.setAttribute('color', new T.BufferAttribute(colors, 3))
 }
 
 let shapes
 const built = new Set()
 export function deckModel(shadows = false) {
-  shapes ??= { body: body(), key: key(1), door: frame(), hub: hub(), pane: new T.PlaneGeometry(slot.w + 0.004, slot.h + 0.004).translate(0, slot.h / 2 + 0.004, 0.0082), lamp: new T.SphereGeometry(0.0026, 8, 6), eye: new T.CircleGeometry(0.0068, 20) }
+  shapes ??= { body: body(), key: key(1), door: frame(), hub: hub(), pane: new T.PlaneGeometry(slot.w + 0.004, slot.h + 0.004).translate(0, slot.h / 2 + 0.004, 0.0082), lamp: new T.SphereGeometry(0.0026, 8, 6), eye: lens(false), film: lens(true) }
   const group = new T.Group(), mesh = (geo, material = printed()) => new T.Mesh(geo, material)
   const door = new T.Group(), press = mesh(shapes.key), lamp = mesh(shapes.lamp, new T.MeshBasicMaterial({ userData: late, color: 0x5a1712 }))
   const reels = [-1, 1].map(s => {
@@ -209,11 +223,11 @@ export function deckModel(shadows = false) {
   door.position.set(...hinge)
   door.add(mesh(shapes.door), mesh(shapes.pane, glass()), ...reels)
   lamp.position.set(0.082, 0.018, front + 0.002)
-  const eye = mesh(shapes.eye, new T.MeshBasicMaterial({ userData: late, color: 0 }))
+  const eye = mesh(shapes.eye, new T.MeshBasicMaterial({ userData: late, vertexColors: true }))
   eye.position.set(...eyeAt, front + 0.0049)
   group.add(mesh(shapes.body), press, door, lamp, eye)
   const inside = [], fitted = {}
-  function show({ open, inside: tape, down, travel = down ? 1 : 0, fit, eye: glow }) {
+  function show({ open, inside: tape, down, travel = down ? 1 : 0, fit, eye: glow, shimmer }) {
     // In the hands a part may still be on its way.
     const part = fitIds[deck.waits ? null : fit]
     if (part && !fitted[part]) {
@@ -224,7 +238,15 @@ export function deckModel(shadows = false) {
     // The more there is in the air, the wider it opens.
     eye.visible = glow > 0
     eye.scale.setScalar(0.45 + 0.55 * glow)
-    eye.material.color.setRGB(0.08 + 0.25 * glow, 0.3 + 0.7 * glow, 0.16 + 0.34 * glow)
+    if (shimmer !== undefined) {
+      eye.geometry = shapes.film
+      eye.rotation.z = signalAngle(shimmer)
+      eye.material.color.setRGB(1, 1, 1)
+    } else {
+      eye.geometry = shapes.eye
+      eye.rotation.z = 0
+      eye.material.color.setRGB(0.08 + 0.25 * glow, 0.3 + 0.7 * glow, 0.16 + 0.34 * glow)
+    }
     door.rotation.x = wide * open
     press.position.y = -0.0042 * travel
     lamp.material.color.setHex(down ? 0xff4a2c : 0x5a1712)

@@ -22,6 +22,7 @@ import { deckCopy, packModel, receiverSnapshot, strappedReceiver } from './packM
 import { partShape } from './partModel.js'
 import { heldItem } from './pocket.js'
 import { helmets, heldHelmet } from './powerHousePlan.js'
+import { liningWire } from './shoes.js'
 import { isCan } from './sprayPlan.js'
 import { strandKind } from './strandTools.js'
 import { deckId } from './tapeList.js'
@@ -59,7 +60,10 @@ export function inspectSnapshot(s, bag, id = inspectedId(s)) {
   } else if (id === 'backpack') snap.receiver = receiverSnapshot(s, bag)
   else if (id === 'helmet') snap.helmet = heldHelmet(s) ?? 1
   else if (id === 'felt') snap.padded = !!(s.padded || bag?.fitted?.('felt'))
-  else if (id === 'watch') {
+  else if (id === 'coat') {
+    snap.lined = !!(s.lined || bag?.fitted?.('coat'))
+    if (snap.lined) snap.hatchMask = s.hatchMask ?? bag?.hatchMask ?? 0
+  } else if (id === 'watch') {
     snap.watch = { time: s.watch?.time ?? new Date().toTimeString().slice(0, 5), day: s.watch?.day ?? 0 }
     if (story() && bag?.noticedRepeat && bag.watchGrade) snap.watch.grade = bag.watchGrade
   }
@@ -138,7 +142,38 @@ function garment(id) {
   return new T.Mesh(cloth, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
 }
 
-function clothes(id, padded) {
+// A frayed copper thread at either end of a curved wear mark in the canvas.
+// The new winding sits between them, under the same two retaining stitches.
+function liningPatch({ lined, hatchMask }) {
+  const copper = 0xc06a35, stitch = 0xf2d096
+  const pieces = [
+    part(new RoundedBoxGeometry(146, 122, 13, 1, 6), 0x665637),
+    part(new T.RingGeometry(33, 44, 32).translate(0, 0, 7), 0x423620),
+  ]
+  for (const sign of [-1, 1]) {
+    const x = sign * 57, y = sign * 18
+    pieces.push(part(new T.TorusGeometry(6, 2, 6, 12).translate(x, y, 7), 0xc59f54))
+    const end = [[57, 18, 6], [54, 16, 14], [46, 16, 13], [37, 12, 11]]
+      .map(([a, b, z]) => new T.Vector3(sign * a, sign * b, z))
+    pieces.push(part(new T.TubeGeometry(new T.CatmullRomCurve3(end), 10, 2.8, 6), copper))
+    for (let i = -4; i <= 4; i++) {
+      pieces.push(part(new T.BoxGeometry(9, 2, 2).translate(i * 14, sign * 54, 7), stitch))
+    }
+    const pin = sign < 0 ? (hatchMask & 1) && 0x8ccbdd : (hatchMask & 2) && 0xe8652d
+    pieces.push(part(new T.BoxGeometry(7, 21, 4).translate(0, sign * 38, lined ? 15 : 9), pin || stitch))
+  }
+  if (lined) {
+    for (const r of [33, 39, 45]) pieces.push(part(new T.TorusGeometry(r, 3, 7, 32).translate(0, 0, 10),
+      (x, y) => Math.sin(5 * Math.atan2(y, x)) > .67 ? 0xf5b16b : copper))
+  }
+  const patch = new T.Mesh(merge(pieces).scale(.001, .001, .001), plain())
+  patch.name = lined ? liningWire : 'stitches'
+  patch.position.set(0, 1.09, .1435)
+  patch.rotation.x = -.03
+  return patch
+}
+
+function clothes(id, s) {
   const group = new T.Group()
   function piece(geometry, x, y, z, color) {
     const part = new T.Mesh(geometry, new T.MeshLambertMaterial({ color, side: T.DoubleSide }))
@@ -174,6 +209,7 @@ function clothes(id, padded) {
   }
   group.add(garment(id))
   if (id === 'coat') {
+    if (story()) group.add(liningPatch(s))
     for (const side of [-1, 1]) {
       block(.09 * side, 1.225, -.128, .104, .095, .022, 0xa98649).rotation.y = -.35 * side
       block(.09 * side, 1.265, -.136, .112, .035, .02, 0xc5a971).rotation.y = -.35 * side
@@ -186,7 +222,7 @@ function clothes(id, padded) {
       band(x, .286, .091, .025, 0xffca64)
     } else if (id === 'felt') {
       band(x, .202, .085, .054, 0xffedcd)
-      if (padded) block(x, .005, -.048, .14, .018, .254, 0xa4e9de)
+      if (s.padded) block(x, .005, -.048, .14, .018, .254, 0xa4e9de)
     } else {
       for (const z of [-.12, .02]) {
         block(x, .012, z, .15, .025, .046, 0xde7339)
@@ -264,7 +300,7 @@ function inHand(s, id) {
     if (s.receiver) pack.add(strappedReceiver(s.receiver))
     return pack
   }
-  if (['coat', 'legs', 'hands', 'felt', 'rubber', 'studs'].includes(id)) return clothes(id, s.padded)
+  if (['coat', 'legs', 'hands', 'felt', 'rubber', 'studs'].includes(id)) return clothes(id, s)
   if (id === 'light') return torchHand().userData.item.rotateX(.55)
   if (id === deckId) return deckCopy(s.player ?? innards({ tape: 0, on: false, ...s.deck }))
   if (isFood(id)) {

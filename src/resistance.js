@@ -1,7 +1,7 @@
 // Equipment changes the score. Only the total is checked against the area.
 export const baseResistance = 3
 export const outdoorMinimum = 3
-export const sprintPenalty = 1 // m/s, once, however far below the minimum
+export const sprintPenalty = 1 // m/s before fatigue sets in
 export const bruiseProtection = 3 // HP absorbed by a canvas jacket per fall
 
 const warm = { cold: 1, heat: -1 }, shade = { cold: -1, heat: 1 }
@@ -9,6 +9,7 @@ const insulating = { cold: 1, heat: 0 }
 const gear = {
   pompom: warm, ushanka: warm, cap: shade, brim: shade,
   coat: warm, hands: insulating, legs: insulating, felt: insulating,
+  lined: { cold: 3, heat: 2 }, balanced: { cold: 4, heat: 3 },
 }
 
 const signed = n => n > 0 ? '+' + n : '−' + -n
@@ -20,6 +21,8 @@ export function resistanceNote(id) {
   ]
 }
 
+export const jacket = s => s.lined ? s.hatchMask === 3 ? 'balanced' : 'lined' : 'coat'
+
 export function resistance(s, hat = s.hat) {
   let cold = baseResistance, heat = baseResistance
   function add(item) {
@@ -28,12 +31,36 @@ export function resistance(s, hat = s.hat) {
     heat += item.heat
   }
   if (!s.helmet && hat) add(gear[hat])
-  if (s.canvas) add(gear.coat)
+  if (s.canvas) add(gear[jacket(s)])
   if (s.gloves) add(gear.hands)
   if (s.gaiters) add(gear.legs)
   if (s.shoes === 'felt') add(gear.felt)
   const season = s.season === 3 ? 'cold' : s.season === 1 ? 'heat' : null
-  const exposure = season && !s.sheltered ? season : null
-  const affected = exposure === 'cold' ? cold < outdoorMinimum : exposure === 'heat' && heat < outdoorMinimum
-  return { cold, heat, exposure, affected }
+  const t = s.thermal
+  const exposure = t?.zone || (season && !s.sheltered ? season : null)
+  if (!t) {
+    const affected = exposure === 'cold' ? cold < outdoorMinimum : exposure === 'heat' && heat < outdoorMinimum
+    return { cold, heat, exposure, affected }
+  }
+  // The cabinet conducts straight through ordinary fabric. The actual
+  // temperature of the street outside has no effect behind the sill.
+  if (t.zone) return { cold, heat, exposure, affected: !(s.canvas && s.lined), minimum: null }
+
+  if (t.drink === 'cold') cold++
+  if (t.drink === 'heat') heat++
+  let minimum = 0
+  if (exposure === 'cold' && !t.fire) {
+    minimum = s.swimming ? 8 : s.weather === 'snow' || s.timeOfDay === 'night' || s.stuck === 'snow' ? 7 : 6
+  } else if (exposure === 'heat' && !s.swimming) {
+    minimum = s.timeOfDay === 'daytime' && s.weather === 'clear' ? 3 : 2
+  }
+  const affected = exposure === 'cold' ? cold < minimum : exposure === 'heat' && heat < minimum
+  return { cold, heat, exposure, affected, minimum }
+}
+
+export function sprintSpeed(s) {
+  const load = Math.abs(s.thermal?.strain ?? 0)
+  if (load >= 80) return 3.8
+  if (load >= 50) return 5.5
+  return resistance(s).affected ? 8 - sprintPenalty : 8
 }

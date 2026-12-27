@@ -72,7 +72,7 @@ const overlay = () => `<div class="railOverlay" role="img" aria-label="${tr('В 
   holes.includes(i) ? `<b>${letter}</b>` : `<span aria-hidden="true">${letter}</span>`).join('')}</div>`
 const direction = () => `<span class="railReturn" role="img" aria-label="${tr('Обратно. Стрелка влево.', 'Return. Arrow pointing left.')}">← ${tr('Обратно', 'Return')}</span>`
 const passName = () => tr('Бессрочный проездной', 'Lifetime rail pass')
-const file = () => tr('Убрать в «На сегодня»', 'File under Today')
+const file = () => tr('В раздел «Цели»', 'File under Objectives')
 const sketch = ['Кто-то нарисовал вывеску на платформе у красной электрички. Три дырки прямо на месте букв.',
   'Someone sketched the platform sign beside the red train. Three holes where the letters should be.']
 const imprint = ['На обороте проступил штамп той же кассы. Стрелка указывает влево.',
@@ -114,8 +114,8 @@ function ticket(stage, puzzle) {
     : stage === 3 ? tr('Кузнечное ⇄ Ваш подъезд', 'Kuznechnoe ⇄ Your doorstep')
     : direction()
   const detail = stage === 1 ? tr(...sketch) : stage === 3
-    ? tr('Багаж опознал вас. Проездной в «На сегодня». Карта не нужна.',
-      'Your luggage has identified you. Use your pass in Today. No map required.')
+    ? tr('Багаж опознал вас. Проездной в разделе «Цели». Карта не нужна.',
+      'Your luggage has identified you. Find your pass under Objectives. No map required.')
     : puzzle ? tr('Три окошка компостера. На клавишах те же буквы, что на вывеске.',
       'Three windows on the punch. Its keys match the letters on the sign.')
     : tr(...imprint)

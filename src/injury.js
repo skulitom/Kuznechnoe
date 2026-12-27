@@ -18,7 +18,7 @@ function landing(speed, kind, sink) {
 
 export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
   let hp = 100, bleed = 0, wait = 0, cut = false, bruised = false, bandaged = false
-  let x = s.x, z = s.z, changed = false
+  let x = s.x, z = s.z, changed = false, exposure
   const walking = () => story() && s.mode === 'walk'
   const seated = () => s.seat && !s.seat.woken && !s.seat.fallen && !s.seat.snow && !s.seatMotion
   const health = () => hp === 0 || hp === 100 ? hp : max(1, min(99, round(hp)))
@@ -31,7 +31,8 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
   if (story() && Number.isFinite(saved?.health) && saved.health >= 0 && saved.health < 100) {
     hp = saved.health
     cut = saved.cut === true
-    bruised = !cut || saved.bruised === true
+    if (saved.exposure === 'cold' || saved.exposure === 'heat') exposure = saved.exposure
+    bruised = (!cut && !exposure) || saved.bruised === true
     bandaged = cut && saved.bandaged === true
     if (hp === 0) wait = valid(saved.wait, pause) ? saved.wait : pause
     else if (cut && !bandaged && valid(saved.bleed, longestBleed)) bleed = saved.bleed
@@ -43,6 +44,7 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
     hp = 100
     wait = bleed = 0
     cut = bruised = bandaged = false
+    exposure = undefined
     x = s.x
     z = s.z
     pace()
@@ -89,12 +91,12 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
   const rest = () => !!seated() && treat(false)
   const bandage = () => treat(true)
 
-  function step(dt) {
+  function step(dt, danger = 0) {
     const distance = hp < 100 ? hypot(s.x - x, s.z - z) : 0
     x = s.x
     z = s.z
     if (!walking() || !Number.isFinite(dt) || dt <= 0) return false
-    if (hp === 100 && !changed) return false
+    if (hp === 100 && !changed && !danger) return false
     // Reopening a saved walk starts in bed. Keep the wound until the
     // walker can move, but let a forced rest finish even while waking.
     if (s.seat?.woken) dt = min(dt, wait)
@@ -123,6 +125,15 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
         hp = 35
       }
     }
+    if (danger > 0 && dt > 0 && !wait && !bleed) {
+      // No chain of forced rests when someone is already hurt. In a
+      // dangerous place, sitting still no longer heals the same damage.
+      if (hp > 35) {
+        exposure = s.thermal.strain < 0 ? 'cold' : 'heat'
+        hp = max(35, hp - min(dt, danger) * (s.thermal.zone ? 3 : 1))
+      }
+      dt = 0
+    }
     if (dt > 0 && !wait && !bleed) {
       if (!moving) hp += dt * (seated() ? 4 : .8)
       else if (hp < 100 && !s.jump && !s.climb && !s.swimming && !s.seat && !s.seatMotion && !s.onShoulders && !s.ride)
@@ -137,7 +148,7 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
 
   return {
     impact, step, reset, bandage, rest,
-    status: () => ({ health: health(), cut, bruised, bleeding: bleed > 0, bandaged, recovering: wait > 0, restSeconds: seconds() }),
-    record: () => hp === 100 ? null : { health: hp, cut, bruised, bleed, bandaged, wait },
+    status: () => ({ health: health(), ...(exposure && { exposure }), cut, bruised, bleeding: bleed > 0, bandaged, recovering: wait > 0, restSeconds: seconds() }),
+    record: () => hp === 100 ? null : { health: hp, ...(exposure && { exposure }), cut, bruised, bleed, bandaged, wait },
   }
 }

@@ -89,7 +89,7 @@ export function receiptPanel(bits) {
   return `<div class="collectionPanel slipPrinter"><h2>${tr('На дне посылки', 'Under the parcel')}</h2>
     ${receipt(null, bits)}
     <p>${knowsRoute(bits) ? tr('Номер совпал. Открыт горный маршрут.', 'Matching numbers. Summit line open.')
-      : tr('Квитанция подшита в «На сегодня».', 'Receipt filed under Today.')}</p>
+      : tr('Квитанция в разделе «Цели».', 'Receipt filed under Objectives.')}</p>
     <button class="pill accent" data-file-slip>${tr('Убрать квитанцию', 'Put receipt away')}</button></div>`
 }
 
@@ -100,8 +100,8 @@ export function stampDesk(s, bag, paid) {
     ? tr('Распишись в тетради на любой вершине. Здесь пробьют билет до твоей подписи.',
       'Sign any summit notebook to add your stop here.')
     : bag.signed.size === stamped.length ? tr('Все твои остановки на карте.', 'All your signed stops are on the map.')
-    : tr('Один штамп на все вторники. Для поездки надень карту и открой «На сегодня».',
-      'One stamp covers every Tuesday. Equip your map and open Today to travel.')
+    : tr('Один штамп на все вторники. Для поездки надень карту и открой раздел «Цели».',
+      'One stamp covers every Tuesday. Equip your map and open Objectives to travel.')
   return `<section class="stampDesk">
     <h3>${tr('Горный маршрут', 'Summit line')}<span>${bag.roubles} ₽</span></h3>
     ${punches(bag)}

@@ -782,7 +782,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       })
     }
     // Keep the timing of the spout and the stove even during a slow download.
-    const fixed = kind === 'pip' || Object.hasOwn(kitchenRows, kind)
+    const fixed = kind === 'pip' || kind === 'printer' || Object.hasOwn(kitchenRows, kind)
     const clip = foley.action(kind) ?? foley.kitchen(kind) ?? foley.handling(kind) ?? foley.deck(kind)
     playEffect(clip, 'forage' + kind, glass[kind] ?? (() => forageSound(context, kind)), {
       level, rate: fixed ? 1 : .92 + .16 * Math.random(),

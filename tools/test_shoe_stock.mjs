@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import { clothesBlocked, clothesCoords, clothesLevel, clothesPoint } from '../src/clothesPlan.js'
-import { clothesPrint } from '../src/clothesPrint.js'
+import { clothesShop } from '../src/clothes.js'
+import { along, clothesBlocked, clothesCoords, clothesLevel, clothesPoint, entry, sill } from '../src/clothesPlan.js'
+import { clothesPrint, porchPrint } from '../src/clothesPrint.js'
 import { backRoom } from '../src/clothesStock.js'
 import { play } from '../src/gameMode.js'
-import { fittingRack, layerNames, shoeNames, shoeOffer } from '../src/shoes.js'
+import { hatNames } from '../src/hats.js'
+import { fittingRack, hatRack, layerNames, shoeNames, shoeOffer } from '../src/shoes.js'
 import { batch } from '../src/shopBatch.js'
+import { batchesFor } from '../src/townBatch.js'
 
 function stock(game) {
   play(game)
@@ -35,17 +38,40 @@ test('Explore keeps its usual stock with no fitting cards', () => {
   assert.deepEqual(text, [])
 })
 
-test('the bilingual tickets for shoes, work gloves, gaiters and a jacket face the aisle', () => {
+test('the winter print faces an arriving customer below the door glass in Story', () => {
+  const local = (u, y, w) => new T.Vector3(u - along, y - sill, w)
+  const surface = () => new T.Texture(), noop = () => {}
+  const { map, uv } = porchPrint(surface), { box: [u, v, w, h] } = uv('fox')
+  for (const game of ['tuesday', 'explore']) {
+    play(game)
+    const scene = new T.Scene()
+    clothesShop({
+      scene, local, surface, Batch: batchesFor(), angle: 0, base: -sill,
+      box: noop, rod: noop, roof: { awning: noop }, steps: { add: noop }, porchLight: noop,
+    })
+    scene.updateMatrixWorld(true)
+    const from = new T.Vector3(entry.x, 1.77 - sill, 4), centre = new T.Vector3(entry.x, .47, entry.w)
+    const [hit] = new T.Raycaster(from, centre.sub(from).normalize()).intersectObjects(scene.children)
+    if (game === 'explore') assert.equal(hit.object.material.map, null)
+    else {
+      assert.equal(hit.object.material.map, map)
+      assert.ok(Math.abs(hit.uv.x - u - w / 2) < .01 && Math.abs(hit.uv.y - v - h / 2) < .01)
+    }
+  }
+})
+
+test('the bilingual tickets for shoes, layers and hats face the aisle', () => {
   const { shop, maps, text } = stock('tuesday')
   assert.equal(maps.length, 1)
-  assert.deepEqual(text, fittingRack.flatMap(({ id }) => shoeNames[id] ?? layerNames[id]))
+  assert.deepEqual(text, fittingRack.flatMap(({ id }) => shoeNames[id] ?? layerNames[id] ?? hatNames[id]))
   const cards = shop.children.filter(m => m.material.map === maps[0])
   assert.equal(cards.length, 1)
   const { position } = cards[0].geometry.attributes
   assert.equal(position.count, fittingRack.length * 4)
   for (const [i, pair] of fittingRack.entries()) {
     const { id, x, d, y } = pair
-    const origin = id === 'studs' ? new T.Vector3(1.2, 1.77, 7.36)
+    const origin = pair.hat ? new T.Vector3(x, 1.77, 5.93)
+      : id === 'studs' ? new T.Vector3(1.2, 1.77, 7.36)
       : id === 'coat' ? new T.Vector3(5, 1.77, d) : new T.Vector3(x, 1.77, 7.39)
     const [wx, wz] = clothesPoint(origin.x, origin.z)
     const s = { x: wx, z: wz, mode: 'walk' }
@@ -61,11 +87,29 @@ test('the bilingual tickets for shoes, work gloves, gaiters and a jacket face th
     }
     const offer = () => shoeOffer(s, () => clothesLevel + origin.y, off)
     assert.equal(offer()?.what, pair, id)
+    if (pair.hat) {
+      s.helmet = 1
+      assert.equal(offer(), undefined)
+      s.helmet = 0
+    }
     s.jump = .1
     assert.equal(offer(), undefined)
     s.jump = 0
     play('explore')
     assert.equal(offer(), undefined)
     play('tuesday')
+  }
+})
+
+test('the shop offers both climates from the hat aisle, never through the partition', () => {
+  play('tuesday')
+  assert.deepEqual(hatRack.map(item => item.id), ['brim', 'pompom'])
+  for (const hat of hatRack) {
+    const offer = d => {
+      const [x, z] = clothesPoint(hat.x, d)
+      return shoeOffer({ x, z, mode: 'walk' }, () => clothesLevel + 1.77, at => at === hat.at ? 0 : Math.PI)
+    }
+    assert.equal(offer(3.15), undefined)
+    assert.equal(offer(5.5).what, hat)
   }
 })

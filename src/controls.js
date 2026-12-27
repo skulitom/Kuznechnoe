@@ -51,7 +51,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
       ]
   if (tale) {
     walk.push(
-      [tr('На сегодня', 'Today'), tr('откройте инвентарь, чтобы выбрать, куда пойти', 'open Inventory to plan your next trip')],
+      [tr('Цели', 'Objectives'), tr('откройте инвентарь, чтобы выбрать, куда пойти', 'open Inventory to plan your next trip')],
     )
   }
   const view = touch
@@ -68,8 +68,8 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
       ]
   const chart = [
     ...tale
-      ? [[tr('Телепортация', 'Teleport'), tr('со своей картой в снаряжении выберите место, где уже были, на карте или в разделе «На сегодня» в инвентаре.',
-        'Equip your own map. Choose a place you’ve visited on the map or under Today in Inventory.')]]
+      ? [[tr('Телепортация', 'Teleport'), tr('со своей картой в снаряжении выберите место, где уже были, на карте или в разделе «Цели» в инвентаре.',
+        'Equip your own map. Choose a place you’ve visited on the map or under Objectives in Inventory.')]]
       : [[touch ? tr('Коснуться', 'Tap') : tr('Щёлкнуть', 'Click'), tr('выбрать точку старта', 'pick a starting point')]],
     ...(touch
       ? [

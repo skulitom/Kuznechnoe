@@ -278,11 +278,14 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     clock += dt
     const remind = clock > reminder, wet = wetness(s.weather), hosting = !guest()
     if (remind) clock = 0
+    if (s.thermal) s.thermal.fire = false
     for (const f of [...fires().values()]) {
       const alight = f.heat || f.coal
       burn(f, dt, wet)
       const far = hypot(f.x - s.x, f.z - s.z)
       if (alight && far < 160) moving = true
+      if (s.thermal && far < 3 && glow(f) > .12 && Math.abs(f.y - player.surface(s.x, s.z)) < 1.5)
+        s.thermal.fire = true
       if (hosting && !f.old && f.cold > coldLife && far > 5) remove(f)
       else if (hosting && remind && hot(f)) send(writeFire(f))
       if (drawn && f.seen === undefined && far < 36) {

@@ -6,6 +6,7 @@ import { batch } from './shopBatch.js'
 import { doorBlocks, leafGroup, scrollRail, shopGlass, shopInside, tiled } from './shopKit.js'
 import { clothesFloorPrint, clothesPrint, porchPrint } from './clothesPrint.js'
 import { backRoom, frontRoom, walls } from './clothesStock.js'
+import { story } from './gameMode.js'
 
 const steel = 0x3a2722, white = 0xf4f4f0
 
@@ -65,6 +66,11 @@ function leaves(root, Batch, surface, glass) {
   slab(-outer.width + 0.05, 1.3, -0.036, 0.11, 0.05, 0.02, 0xc7b98f)
   plate.finish(heavy, null, {}, true).material.userData.streetObjects = true
   const { map, uv } = porchPrint(surface), notice = new Batch()
+  if (story()) {
+    const paper = new Batch(), { size: [w, h] } = uv('fox')
+    tiled(paper, uv)('fox', (u, v) => [u - (wide + w) / 2, .47 + v - h / 2, .018], w, h)
+    paper.finish(door, map).material.userData.streetObjects = true
+  }
   const { box: [u, v, w, h] } = uv('hours')
   const x = -outer.width * 0.48, y = 1.52
   // The inner side shows while the door is folded back.

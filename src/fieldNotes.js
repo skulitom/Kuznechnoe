@@ -43,7 +43,7 @@ function observed(s, bag, keep) {
   note(visits?.inside, 'grandma', 'reverse', ['Домой', 'Home'],
     ['Бабушка помнит, как на 7–20 отмечали обратный путь. На карте появился наш подъезд.', 'Grandma remembers how they marked the return trip at 7–20. Our front steps have a mark of their own.'])
 
-  note(knows('slip') || bag.claimStage === 'slip', 'bin', 'slip', ['Без подписи', 'Unsigned slip'],
+  note(knows('slip') || bag.claimStage === 'slip', 'bin', 'slip', ['Факс без подписи', 'Unsigned fax'],
     ['Принято в 05:59. Отправлено в 06:01. Очень быстрая почта.', 'Received at 05:59. Posted at 06:01. Impressive service.'])
   note(knows('posted') || ['posted', 'copy'].includes(bag.claimStage), 'bin', 'posted', ['Ответный стук', 'A knock back'],
     ['Конверт упал на дно. Отозвался другой бак.', 'The envelope hit the bottom. A different bin answered.'])
@@ -111,10 +111,21 @@ function observed(s, bag, keep) {
   note(bag.railway >= 2, 'rail', 'return', ['Обратно', 'Return'],
     ['На просвет проступило обратное время. Вторник, 06:00. Стрелка указывает влево.', 'Held to the light, the ticket shows a return time. Tuesday, 06:00. The arrow points left.'])
   note(bag.railway === 3 || knows('rail'), 'rail', 'rail', ['Бессрочно', 'Lifetime pass'],
-    ['Багаж меня опознал. Проездной в «На сегодня» возит от станции к подъезду и обратно.', 'My luggage identified me. My pass in Today runs between the station and our front steps.'])
+    ['Багаж меня опознал. Проездной в разделе «Цели» возит от станции к подъезду и обратно.', 'My luggage identified me. My pass under Objectives runs between the station and our front steps.'])
 
   note(bag.fitted?.('lens'), 'lens', 'range', ['Дальномер', 'Rangefinder'],
     ['В окуляре видно расстояние до колец и друзей. Даже сквозь туман.', 'The eyepiece measures the distance to rings and friends. Even in fog.'])
+  note(knows('cuff'), 'coat', 'cuff', ['След на рукаве', 'On my sleeve'],
+    ['На талоне и на спине куртки одинаковый завиток. На талоне он из меди.', 'The same curl on the ticket and on the back of the jacket. The one on the ticket is copper.'])
+  note(bag.fitted?.('coat'), 'coat', 'lining', ['Медный шов', 'Copper seam'],
+    ['Снаружи паяльник, внутри прохладно. И наоборот. Проволока ни к чему не подключена.',
+      'Hot as a soldering iron outside, cool inside. It works both ways. Neither end of the wire is connected.'])
+  note(bag.hatchMask & 1, 'coat', 'cold-ticket', ['Синий стежок', 'Blue stitch'],
+    ['Талон примерзает к металлу, а к подкладке пришился сам.', 'The ticket froze to the metal but sewed itself into the lining.'])
+  note(bag.hatchMask & 2, 'coat', 'heat-ticket', ['Красный стежок', 'Red stitch'],
+    ['От талона шёл пар. Нитка осталась холодной.', 'The ticket was steaming. The thread stayed cool.'])
+  note(bag.hatchMask === 3, 'coat', 'balance', ['Взаимозачёт', 'Even exchange'],
+    ['Рукава меняются теплом. На улице стало легче и в жару, и в мороз.', 'The sleeves trade heat. Both hot and cold weather feel milder now.'])
   note(bag.fitted?.('felt'), 'felt', 'cushion', ['Мягкая посадка', 'Soft landing'],
     ['В каждой пятке будто спрятан сугроб. Даже камни стали мягче.', 'A snowdrift in each heel. Even the rocks feel softer.'])
   for (const item of ['home-tea', 'vatrushka']) {

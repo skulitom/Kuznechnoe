@@ -2,15 +2,17 @@
 from test_bin_route import at_desk, browser, errors, get_up, go, install_chip, state, sync_playwright, take_token, tune_tv, turn_token, until, visit
 
 
-def today(p, expected):
+def objectives(p, expected):
     if expected:
         p.locator('#questList li').filter(has_text=expected[0]).wait_for()
     assert p.locator('#questTracker').is_visible() == bool(expected)
     assert p.locator('#questList li:not(.done)').all_inner_texts() == expected
     p.keyboard.press('i')
     inventory = p.inner_text('.inventoryBag')
+    assert p.locator('[data-today]').inner_text().strip() == 'Objectives'
     p.click('[data-today]')
     p.wait_for_selector('.daySheet')
+    assert p.locator('.phoneTitle h2').inner_text() == 'Objectives'
     assert p.locator('.dayLeads li b').all_inner_texts() == expected
     if not expected:
         text = (inventory + p.inner_text('.daySheet')).lower()
@@ -26,7 +28,7 @@ def exercise(p):
     assert start['seated'] and start['watch']['day'] == 1 and start['watch']['time'].startswith('06:')
     assert [start[key] for key in ('season', 'weather', 'timeOfDay', 'event')] == ['Summer', 'clear', 'morning', 'none']
     get_up(p)
-    today(p, [])
+    objectives(p, [])
     p.keyboard.press('q')
     date = p.inner_text('.phoneClock b')
     assert date == 'Tue, 14 Jun'
@@ -39,9 +41,14 @@ def exercise(p):
     # Walking into the neighbourhood alone shouldn't reveal the lead.
     assert p.locator('#questTracker').is_hidden()
     assert not p.locator('#questList li').count()
-    tune_tv(p)
+    def read_fax(page):
+        page.locator('#questTracker').wait_for()
+        assert page.locator('#questTracker button span').inner_text() == 'Objectives'
+        objectives(page, ['Investigate the meaning of the mysterious fax'])
+
+    tune_tv(p, read_fax)
     assert not state(p)['watch']['noticed']
-    today(p, ['Sunrise on the screen'])
+    objectives(p, ['Compare the date after waking'])
     p.click('#settings')
     p.click('#putBack')
     until(p, 's.watch.day===2 && s.seated')
@@ -53,10 +60,10 @@ def exercise(p):
     assert p.inner_text('.phoneClock b') == date
     until(p, 's.watch.noticed')
     p.click('#dismiss')
-    today(p, ['A familiar window'])
+    objectives(p, ['Check the printer shown on TV'])
     take_token(p)
-    p.locator('#questList li').filter(has_text='A warm seam on the token').wait_for()
-    today(p, ['A warm seam on the token'])
+    p.locator('#questList li').filter(has_text='Inspect the warm seam on the token').wait_for()
+    objectives(p, ['Inspect the warm seam on the token'])
     p.keyboard.press('i')
     turn_token(p)
     assert 'midnight' not in p.inner_text('[data-inspection]').lower()
@@ -64,7 +71,7 @@ def exercise(p):
     p.wait_for_selector('[data-inspection]', state='detached')
     assert not state(p)['phone']['neural']
     p.click('#dismiss')
-    today(p, ['An ear under the lid'])
+    objectives(p, ['Try on the insert'])
     install_chip(p)
     p.keyboard.press('q')
     p.click('[data-app=notebook]')
@@ -89,21 +96,21 @@ def exercise(p):
     p.click('.itemMenu [data-clip=token]')
     until(p, 's.phone.neural')
     p.click('#dismiss')
-    clock_in = 'Stamp on the old TV'
+    clock_in = 'Check the stamp on the old TV'
     p.locator('#questList li').filter(has_text=clock_in).wait_for()
-    today(p, [clock_in])
+    objectives(p, [clock_in])
     # A meter reading and a repair slip don't set new objectives.
     p.evaluate("location.hash='walk=61.12220753,29.88247808,201.80,2.63,65,17'")
     p.locator('#shopDoor').filter(has_text='Read note').wait_for()
     assert p.locator('#questList li:not(.done)').all_inner_texts() == [clock_in]
     p.keyboard.press('e')
     p.locator('#status').filter(has_text='00481').wait_for()
-    today(p, [clock_in])
+    objectives(p, [clock_in])
     go(p, *tv)
     p.locator('#shopDoor').filter(has_text='device').wait_for()
     p.keyboard.press('e')
     until(p, 's.mapper.mine')
-    today(p, [clock_in])
+    objectives(p, [clock_in])
     p.keyboard.press('i')
     p.wait_for_selector('[data-wear=map] [data-equipped=karta]')
     assert not p.locator('.slot[data-item=karta]').count()
@@ -114,7 +121,7 @@ def exercise(p):
     assert p.locator('#questList li:not(.done)').all_inner_texts() == [clock_in]
     p.keyboard.press('e')
     p.locator('#status').filter(has_text='Lights flickered').wait_for()
-    today(p, [clock_in])
+    objectives(p, [clock_in])
     assert not errors, errors
     print('Both lists followed the envelope, tuning, repeated date and token. Neither note added an objective.')
 

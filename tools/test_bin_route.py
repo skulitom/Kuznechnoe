@@ -14,7 +14,7 @@ def at_desk(p):
     until(p, "s.stairStep===24 || Math.hypot(s.x-1211.4, s.z-94.27)<2")
 
 
-def tune_tv(p):
+def tune_tv(p, after_fax=None):
     at_desk(p)
     assert p.locator('#shopDoor').filter(has_text='mine token').is_hidden()
     p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
@@ -22,6 +22,8 @@ def tune_tv(p):
     slip = p.inner_text('.claimPaper')
     assert '05:59' in slip and '06:01' in slip
     p.click('[data-fold]')
+    if after_fax:
+        after_fax(p)
     go(p, 1185.890, 112.987, 1185.412, 114.232, 17.55)
     take(p, 'under the lid')
     p.click('.claimEnvelope [data-mark=pine]')
@@ -85,6 +87,8 @@ def install_chip(p):
 
 
 def open_bin(p):
+    if after_fax:
+        after_fax(p)
     go(p, 1185.890, 112.987, 1185.412, 114.232, 17.55)
     take(p, 'collection')
     p.wait_for_selector('.collectionPanel')

@@ -1,8 +1,10 @@
 import * as T from 'three'
 import { flatDepth, flatStep, furniture } from './flatPlan.js'
-import { studyPrinter } from './flatStudy.js'
+import { printerButton, studyPrinter } from './flatStudy.js'
 import { gloss, merge, part, plain } from './foodParts.js'
 import { story } from './gameMode.js'
+import { powered } from './powerCut.js'
+import { printerRate, printerSpectrum } from './printerSignal.js'
 import { halfWidth, rise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
 import { inStudy } from './television.js'
 
@@ -19,6 +21,22 @@ const printed = s => hasCopy(s) && story() && inStudy(s)
 const atDesk = s => story() && !s.hasToken && !s.neural && inStudy(s)
 const waiting = s => s.claimStage === 'sent' && atDesk(s)
 const original = s => s.claimStage !== 'sent' && atDesk(s)
+
+// First approach in this walk. Getting up from the sofa leaves the walker
+// facing away. Turning towards the desk or walking right beside it is enough.
+export function printerApproach(s, time = 0) {
+  if (!story() || s.stairStep !== flatStep || s.seat || s.seatMotion || s.target || s.jump ||
+      s.ride || s.onShoulders || s.binoculars || s.pc || !powered(s)) return false
+  const second = s.weighbill === 2 && s.neural
+  if (second ? s.printerCopy : s.printerDay || s.claimStage || s.neural || s.hasToken) return false
+  const dx = s.x - trayX, dz = s.z - trayZ, d = Math.hypot(dx, dz)
+  if (d > 2.15 || !inStudy(s)) return false
+  if (d > 1.15 && dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw) < d * .5) return false
+  if (second) s.printerCopy = true
+  else s.printerDay = s.watch?.day ?? 1
+  s.printerUntil = time + 3000 / printerRate
+  return true
+}
 
 export function tokenTarget(s, eye, offBy) {
   if (waiting(s)) return deskTarget(s, eye, offBy, mineToken, across, depth)
@@ -110,9 +128,25 @@ function paperModel(copy) {
   return paper
 }
 
+// A thin film on the green key. The pinhead of light is visible from
+// either side of the tray and adds no light to the surrounding room.
+const [lampX, lampZ] = stairPoint(halfWidth + printerButton.x, -flatDepth - printerButton.d)
+function buttonLight() {
+  const stops = printerSpectrum.map(rgb => new T.Color(rgb)), paint = new T.Color()
+  const lens = part(new T.SphereGeometry(1, 24, 10), (x, y, z) => {
+    const phase = (Math.atan2(z, x) / (2 * Math.PI) + .5) * (stops.length - 1)
+    const i = Math.min(stops.length - 2, Math.floor(phase))
+    return paint.lerpColors(stops[i], stops[i + 1], phase - i).lerp(stops[0], y * y)
+  })
+  const lamp = new T.Mesh(lens, new T.MeshBasicMaterial({ vertexColors: true }))
+  lamp.scale.set(.008, .0045, .008)
+  return lamp
+}
+
 export function tokenView(scene, reduced = false) {
-  let model, slip, copy, start, fedDay
+  let model, slip, copy, lamp, start, fedDay
   return (s, time = 0) => {
+    if (lamp) lamp.visible = false
     const visible = waiting(s)
     if (visible && !model) scene.add(model = tokenModel())
     if (model) model.visible = visible
@@ -124,9 +158,10 @@ export function tokenView(scene, reduced = false) {
     if (!opening && !second) return
     let paper = second ? copy : slip
     const read = second && s.weighbill === 3
+    const received = second ? s.printerCopy : s.printerDay === morning
     if (!paper || opening && fedDay !== morning) {
-      if (!read) {
-        if (s.seat || s.seatMotion || s.pitch <= -.14) return
+      if (!read && !received) {
+        if (s.seat || s.seatMotion || s.pitch <= -.14 || Math.hypot(s.x - trayX, s.z - trayZ) > 2.15) return
         const heading = Math.atan2(s.x - trayX, s.z - trayZ)
         if (Math.cos(s.yaw - heading) <= .76) return
       }
@@ -137,14 +172,23 @@ export function tokenView(scene, reduced = false) {
         slip = paper
         slip.visible = true
       }
-      start = time
+      start = received ? s.printerUntil / 1000 - 3 / printerRate : time
     }
-    if (start === undefined) return
-    const t = reduced || read ? 3 : Math.min(3, Math.max(0, (time - start) * 2.2))
-    const step = Math.floor(t)
-    const feed = .06 * (step + T.MathUtils.smoothstep(t - step, 0, .78))
-    paper.position.copy(printerTray)
-    paper.translateZ(-feed)
-    if (t === 3) start = undefined
+    if (start !== undefined) {
+      const t = reduced || read ? 3 : Math.min(3, Math.max(0, (time - start) * printerRate))
+      const step = Math.floor(t)
+      const feed = .06 * (step + T.MathUtils.smoothstep(t - step, 0, .78))
+      paper.position.copy(printerTray)
+      paper.translateZ(-feed)
+      if (t === 3) start = undefined
+    }
+    if (received && !read && s.printerUntil > time * 1000 && powered(s)) {
+      lamp ??= buttonLight()
+      if (lamp.parent !== paper) paper.add(lamp)
+      // The sheet moves under the fixed button as it leaves the printer.
+      paper.worldToLocal(lamp.position.set(lampX, floor + printerButton.y + .003, lampZ))
+      lamp.rotation.y = reduced ? 0 : (s.printerUntil / 1000 - time) * printerRate * 2 * Math.PI / 3
+      lamp.visible = true
+    }
   }
 }

@@ -11,7 +11,7 @@ import { equipmentPortrait, garmentArt } from './equipmentPortrait.js'
 import { heldBy } from './fortPlan.js'
 import { story } from './gameMode.js'
 import { hatColor, hatIds, hatNames, hatNotes, wornHat } from './hats.js'
-import { baseResistance, outdoorMinimum, resistance, sprintPenalty } from './resistance.js'
+import { baseResistance, outdoorMinimum, resistance, resistanceNote, sprintPenalty } from './resistance.js'
 import { carried, titleOf } from './items.js'
 import { deckId } from './tapeList.js'
 import { tr } from './language.js'
@@ -19,7 +19,7 @@ import { packedGear, space } from './lostPlan.js'
 import { jacketColor } from './partyPlayers.js'
 import { heldHelmet, helmets } from './powerHousePlan.js'
 import { layTime, smartTime } from './remedy.js'
-import { canChangeShoes, layerNames, layerNotes, shoeNames, shoeNotes, shoeRack } from './shoes.js'
+import { canChangeShoes, layerNames, layerNotes, linedName, shoeNames, shoeNotes, shoeRack } from './shoes.js'
 
 export const mirrorTitle = () => tr('Зеркальце', 'Pocket mirror')
 
@@ -120,7 +120,7 @@ function effects(s, bag, helmet, hat) {
   if (s.shoes === 'felt') list.push([Snowflake, tr('Лёгкий шаг', 'Light step'), gearNote('felt')])
   if (s.shoes === 'studs') list.push([Footprints, tr('Сцепление', 'Extra grip'), tr('Подошвы держат на льду и мокром камне.', 'Grip on ice and wet rock.')])
   if (s.padded) list.push([ShieldCheck, tr('Мягкая посадка', 'Soft landing'), tr('Подошвы смягчают падение.', 'Padded soles soften falls.')])
-  for (const id of Object.keys(layerNames)) if (bag.layer(id)) list.push([ShieldCheck, tr(...layerNames[id]), tr(...layerNotes[id])])
+  for (const id of Object.keys(layerNames)) if (bag.layer(id)) list.push([ShieldCheck, gearName(id, bag), gearNote(id, bag)])
   if (rangefinder(s)) list.push([Binoculars, tr('Дальномер', 'Rangefinder'), tr('Видны расстояния до опор, колец и друзей.', 'See distances to anchors, rings and friends.')])
   if (bag.visits?.pocket) list.push([Bandage, tr('Бинты · +1', 'Dressings · +1'),
     tr('Бабушка показала, как сложить бинты, чтобы влез ещё один.', 'Grandma showed me how to fold the dressings to fit a spare.')])
@@ -170,9 +170,12 @@ const basic = {
   helmet: [['Каска', 'Helmet'], ['Смягчает удары камней.', 'Cushions falling rocks.']],
   backpack: [['Рюкзак', 'Backpack'], ['В рюкзаке ещё десять мест для вещей.', 'Your backpack adds ten spaces for items.']],
 }
-const gearName = id => tr(...(basic[id]?.[0] ?? layerNames[id] ?? shoeNames[id] ?? hatNames[id]))
+const lined = (id, bag) => id === 'coat' && bag?.fitted('coat')
+const gearName = (id, bag) => lined(id, bag) ? tr(...linedName) : tr(...(basic[id]?.[0] ?? layerNames[id] ?? shoeNames[id] ?? hatNames[id]))
 export const inspectionName = id => basic[id] || layerNames[id] || shoeNames[id] ? gearName(id) : titleOf(id)
-const gearNote = id => tr(...(basic[id]?.[1] ?? layerNotes[id] ?? shoeNotes[id] ?? hatNotes[id]))
+const gearNote = (id, bag) => lined(id, bag)
+  ? tr(...resistanceNote(bag.hatchMask === 3 ? 'balanced' : 'lined')) + ' · ' + tr('Защита от ушибов сохранена.', 'Still cushions falls.')
+  : tr(...(basic[id]?.[1] ?? layerNotes[id] ?? shoeNotes[id] ?? hatNotes[id]))
 
 // Use the same art on either side of the inventory. The helmet keeps the
 // colour of the particular one the player borrowed.
@@ -180,7 +183,7 @@ export function gearCells(s, bag, slot) {
   return packedGear(s, bag).map(entry => {
     const { id, wear } = entry
     const art = id === 'token' ? tokenArt : garmentArt(id, slot, bag.hasLayer(id)) || gearArt(helmets[s.packedHelmet - 1], id)(wear)
-    const item = { ...entry, name: gearName(id), use: gearNote(id), art }
+    const item = { ...entry, name: gearName(id, bag), use: gearNote(id, bag), art }
     return { ...item, items: [item] }
   })
 }
@@ -227,8 +230,8 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting }) {
   }
   function clothing(id, label, shape) {
     const on = bag.layer(id), found = bag.hasLayer(id)
-    const action = found ? `<button data-layer="${id}" ${canChangeShoes(s) ? '' : 'disabled'}>${on ? tr('Снять', 'Take off') : tr('Надеть · ', 'Put on · ') + gearName(id)}</button>` : ''
-    return [id, shape, label, on && gearName(id), on && gearNote(id), action, on && garmentArt(id, slot, true), on && id]
+    const action = found ? `<button data-layer="${id}" ${canChangeShoes(s) ? '' : 'disabled'}>${on ? tr('Снять', 'Take off') : tr('Надеть · ', 'Put on · ') + gearName(id, bag)}</button>` : ''
+    return [id, shape, label, on && gearName(id, bag), on && gearNote(id, bag), action, on && garmentArt(id, slot, true), on && id]
   }
   function equipment(place, shape, label, id, owned, worn, tip) {
     const action = owned ? `<button data-clip="${worn ? '' : id}">${worn ? tr('Снять', 'Take off') : tr('Надеть · ', 'Put on · ') + gearName(id)}</button>` : ''
@@ -292,11 +295,30 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting }) {
 export function pocketMirror({ s, bag, aid, icon, slot, used }) {
   const h = aid?.status(), helmet = helmets[s.helmet - 1], hat = wornHat(s, slot)
   const harm = ailments(s, h), buffs = effects(s, bag, helmet, hat)
-  const { cold, heat, exposure, affected } = resistance(s, hat)
+  const { cold, heat, exposure, affected, minimum } = resistance(s, hat)
   const coldLabel = tr('Мороз', 'Cold'), heatLabel = tr('Жара', 'Heat')
-  if (affected) harm.unshift([Thermometer, exposure === 'cold' ? tr('Замерзаете', 'Freezing') : tr('Перегрев', 'Overheating'),
-    tr(`Скорость бега −${sprintPenalty} м/с. Зайдите в помещение или смените одежду.`,
-      `Sprint speed −${sprintPenalty} m/s. Go indoors or change gear.`)])
+  const t = s.thermal, load = Math.abs(t?.strain ?? 0)
+  if (affected || load >= 10 || h?.exposure) {
+    const cause = affected ? exposure : load >= 10 ? t.strain < 0 ? 'cold' : 'heat' : h.exposure
+    const title = cause === 'cold' ? tr('Замерзаете', 'Freezing') : tr('Перегрев', 'Overheating')
+    const relief = cause === 'cold' ? tr('Чай или костёр помогут отогреться.', 'Tea or a campfire will warm you up.')
+      : tr('Прохладный напиток поможет остыть.', 'A cold drink will help you cool down.')
+    const effect = load >= 80 ? tr('Бег недоступен.', 'Too exhausted to sprint.')
+      : load >= 50 ? tr('Тяжело бежать.', 'Running is a struggle.')
+      : affected ? tr(`Скорость бега −${sprintPenalty} м/с.`, `Sprint speed −${sprintPenalty} m/s.`) : ''
+    const advice = affected ? t?.zone ? tr('Воздух обжигает сквозь ткань.', 'The air burns right through the fabric.') : relief
+      : tr('Самочувствие улучшается.', 'Recovering.')
+    harm.unshift([Thermometer, title, [effect, advice].filter(Boolean).join(' ')])
+  }
+  if (t?.drink) buffs.push([Thermometer, t.drink === 'cold' ? tr('Согревает', 'Warmed up') : tr('Освежает', 'Cooled down'),
+    t.drink === 'cold' ? tr('Мороз +1 после горячего.', 'Cold +1 from a hot meal or drink.') : tr('Жара +1 после холодного.', 'Heat +1 from a cold treat or drink.')])
+  const conditions = t?.zone ? (t.zone === 'cold' ? tr('Промышленный холод', 'Extreme cold') : tr('Промышленный жар', 'Extreme heat')) +
+      ' · ' + (affected ? tr('Нет изоляции', 'Unshielded') : tr('Изоляция исправна', 'Insulated'))
+    : !t ? tr(`База ${baseResistance} + одежда. На улице нужно ${outdoorMinimum} от мороза зимой или от жары летом.`,
+      `Base ${baseResistance} + worn gear. Outdoors you need ${outdoorMinimum} cold in winter or ${outdoorMinimum} heat in summer.`)
+    : t.fire && exposure === 'cold' ? tr('У костра тепло.', 'Warm by the fire.')
+    : minimum ? tr('Сейчас нужно', 'Needed here') + ' · ' + (exposure === 'cold' ? coldLabel : heatLabel) + ' ' + minimum
+    : tr('Комфортная температура.', 'Comfortable temperature.')
   if (h?.foodRecovery) buffs.unshift([Heart, tr('Восстановление на ходу', 'Walking recovery') + ' · ' + h.foodRecovery + tr(' ед. здоровья', ' HP'),
     tr('Еда пополняет запас. При кровотечении расход приостановлен. Остаток списывается утром.',
       'Food tops up the reserve. Bleeding pauses recovery. Unused credit expires at dawn.')])
@@ -333,9 +355,7 @@ export function pocketMirror({ s, bag, aid, icon, slot, used }) {
         ${h && h.dressings < aid.capacity ? `<small>${tr('Пополнить бинты можно у кассы в аптеке на Юбилейной, 3.', 'Refill at the pharmacy counter, 3 Yubileynaya.')}</small>` : ''}
       </section>
       <h3>${tr('Устойчивость', 'Resistance')}</h3>
-      <section class="mirrorNotes">${rows([[Thermometer, `${coldLabel} ${cold} · ${heatLabel} ${heat}`,
-        tr(`База ${baseResistance} + одежда. На улице нужно ${outdoorMinimum} от мороза зимой или от жары летом.`,
-          `Base ${baseResistance} + worn gear. Outdoors you need ${outdoorMinimum} cold in winter or ${outdoorMinimum} heat in summer.`)]])}</section>
+      <section class="mirrorNotes">${rows([[Thermometer, `${coldLabel} ${cold} · ${heatLabel} ${heat}`, conditions]])}</section>
       <h3>${tr('Снаряжение', 'Equipped')}</h3>
       <section class="mirrorGear">${gear.map(([shape, label, value]) =>
         `<div>${icon(shape, 17)}<span>${label}</span><b>${value}</b></div>`).join('')}

@@ -159,17 +159,18 @@ test('the mirror checks the sum of worn gear and updates when an item is stowed'
   assert.match(view(), /Freezing[\s\S]*Sprint speed −1 m\/s[\s\S]*Cold 2 · Heat 4/)
   assert.ok(changeWear(s, bag, 'head', null))
   assert.match(view(), /Cold 3 · Heat 3/)
-  assert.doesNotMatch(view(), /Freezing|Overheating/)
+  assert.match(view(), /Freezing[\s\S]*Needed here · Cold 6/)
   assert.ok(changeWear(s, bag, 'head', 'cap'))
   assert.ok(changeWear(s, bag, 'coat', 'coat'))
   assert.match(view(), /Cold 3 · Heat 3/)
-  assert.doesNotMatch(view(), /Freezing/)
+  assert.match(view(), /Freezing/)
   for (const [slot, id] of [['feet', 'felt'], ['hands', 'hands'], ['legs', 'legs']]) assert.ok(changeWear(s, bag, slot, id))
   assert.match(view(), /Cold 6 · Heat 3/)
+  assert.doesNotMatch(view(), /Freezing|Overheating/)
   const benefits = view().split('Active benefits')[1]
   assert.match(benefits, /Light step[\s\S]*Cold \+1[\s\S]*Reduces bruising from falls by 3 HP\. Cold \+1 · Heat −1/)
   assert.doesNotMatch(benefits, /%/)
-  s.season = 1
+  Object.assign(s, { season: 1, weather: 'clear', timeOfDay: 'daytime' })
   assert.doesNotMatch(view(), /Overheating/)
   s.helmet = 2
   assert.match(view(), /Overheating[\s\S]*Cold 7 · Heat 2/)

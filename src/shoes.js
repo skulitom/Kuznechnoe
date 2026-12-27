@@ -1,4 +1,4 @@
-import { clothesCoords, clothesLevel, clothesPoint, inClothes } from './clothesPlan.js'
+import { caps, clothesCoords, clothesLevel, clothesPoint, inClothes } from './clothesPlan.js'
 import { story } from './gameMode.js'
 import { bruiseProtection, resistanceNote } from './resistance.js'
 
@@ -19,6 +19,14 @@ export const layerRack = [
   { id: 'legs', x: 2.3, d: 7.8, y: .96 },
 ].map(item => place({ ...item, layer: true }))
 
+// The middle sun hat and the blue knit on the hooks facing the shoe bench.
+export const hatRack = [
+  { id: 'brim', x: 3.9, y: 2.225 },
+  { id: 'pompom', x: 4.23, y: 1.135 },
+].map(item => place({ ...item, d: caps.back, hat: true }))
+
+export const liningWire = 'katushka'
+export const linedName = ['Куртка с медной подкладкой', 'Copper-lined jacket']
 export const layerNames = {
   coat: ['Брезентовая куртка', 'Canvas jacket'],
   hands: ['Рабочие перчатки', 'Work gloves'],
@@ -30,7 +38,7 @@ export const layerNotes = {
   hands: withPoints('hands', 'При падении на скользкой тропе ладони останутся целы.', 'Keep your palms from getting scraped when you slip.'),
   legs: withPoints('legs', 'Крапива больше не жалит. От крапивы поступила жалоба.', 'Nettle stings blocked. The nettles have appealed.'),
 }
-export const fittingRack = [...shoeRack, ...layerRack]
+export const fittingRack = [...shoeRack, ...layerRack, ...hatRack]
 
 export const shoeNames = {
   street: ['Своя обувь', 'Street shoes'],
@@ -53,9 +61,10 @@ export function canChangeShoes(s) {
 export function shoeOffer(s, eye, offBy) {
   if (!story() || !canChangeShoes(s) || !inClothes(s.x, s.z)) return
   const [x, d] = clothesCoords(s.x, s.z)
-  if (d < 5.9 || x < .4 || d > 7.8) return
+  if (d < caps.back || x < .4 || d > 7.8) return
   let best
   for (const item of fittingRack) {
+    if (item.hat ? s.helmet || x < caps.left - .25 || x > caps.right + .25 : d < 5.9) continue
     const at = item.at, distance = Math.hypot(x - item.x, d - item.d, eye() - at.y)
     if (distance > 1.95) continue
     const off = offBy(at)
