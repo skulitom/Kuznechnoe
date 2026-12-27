@@ -9,7 +9,7 @@ import { toolOf } from './fitPlan.js'
 import { breakfastDishes, glass } from './teaPlan.js'
 import { archiveIds, knownActions } from './noteIds.js'
 import { comparisonId, fullLoop, loopBits, loopSites } from './loopIds.js'
-import { readChalk, readSighting } from './observerPlan.js'
+import { readChalk, readSighting, traceStrip } from './observerPlan.js'
 import { readClaim, nextClaim, readPencil } from './claimPlan.js'
 import { dailyPapers, isPaper, looseIds, paperIds, paperSlot, stripId } from './paperPlan.js'
 import { cats, albumCats, visitors } from './cats.js'
@@ -1630,6 +1630,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       if (!wallChalk) return false
       if (save(true)) return true
       wallChalk = undefined
+      return false
+    },
+    traceStrip(day, action) {
+      const next = story() && traceStrip(wallChalk, day, action)
+      if (!next) return false
+      const before = wallChalk
+      wallChalk = next
+      if (save(true)) return true
+      wallChalk = before
       return false
     },
     wipeChalk(day) {
