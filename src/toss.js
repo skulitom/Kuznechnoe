@@ -304,6 +304,7 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
   s.fling = Infinity
   let held, pressed = false, late = false, after, thrown = 0, waiting = false, swept = 0, trod
   const solid = solidThings()
+  const throwSurface = player.throwSurface ?? player.surface
   const time = () => held ?? 0
   const quiet = () => s.mode === 'walk' && !s.swimming && !player.climbing && !s.wave && !s.binoculars
   const eating = () => s.eating < eatTime || s.blowing < blowTime || s.burThrow < burTime || s.strewing < strewTime || (s.food && s.mealAge < Infinity)
@@ -421,7 +422,7 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
   }
   const course = (shot, k, list, air, a) => flight(shot, {
     air, solids: solid, settle: (at, level) => solid.rest(k, { ...at, a }, level, 1),
-    surface: player.surface, soil: player.soil, wallAt: player.wallAt, roofTop: player.roofTop, waterAt: player.waterAt, ice: player.sled?.ice, room: player.room, touch: rooms?.touch, snow: s.season === 3, bodies: friends(), lively: k === 'myach', bins: list,
+    surface: throwSurface, soil: player.soil, wallAt: player.wallAt, roofTop: player.roofTop, waterAt: player.waterAt, ice: player.sled?.ice, room: player.room, touch: rooms?.touch, snow: s.season === 3, bodies: friends(), lively: k === 'myach', bins: list,
     brittle: isGlass(k) && { wall: 7.3, floor: strength },
   })
   // In a bin a thing leans along the wall, not into it.
@@ -477,7 +478,7 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
   }
   // Next to what lies there already, on the same floor and not in a wall.
   const beside = (k, at) => ({ ...at, ...solid.rest(k, at, (x, z) => player.wallAt?.(x, at.y + .1, z) ? Infinity :
-    max(rooms?.touch?.(feeler, x, at.y + .1, z, 0, -1, 0, .3)?.y ?? -Infinity, player.room?.(x, at.y + .1, z)?.floor ?? player.surface(x, z), solid.top(x, z, at.y + .1))) })
+    max(rooms?.touch?.(feeler, x, at.y + .1, z, 0, -1, 0, .3)?.y ?? -Infinity, player.room?.(x, at.y + .1, z)?.floor ?? throwSurface(x, z), solid.top(x, z, at.y + .1))) })
   // Straight on to the thing that is looked at, with its sides along the sides of that one. On
   // something long it goes where one looks. `most` is as high as the hands reach.
   function onTop({ box, distance }, k, most) {

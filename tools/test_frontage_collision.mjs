@@ -3,8 +3,9 @@ import test from 'node:test'
 import { site } from '../src/allotmentPlan.js'
 import { elevations } from '../src/frontage.js'
 import { sampler } from '../src/paving.js'
-import { datum, deck, railPoint, stationBins, stationFloor } from '../src/stationPlan.js'
+import { bearing, datum, deck, railPoint, stationBins, stationFloor } from '../src/stationPlan.js'
 import { shopPad } from '../src/terracePlan.js'
+import { flight } from '../src/toss.js'
 import { walker } from '../src/walk.js'
 import { readHeights, readTown } from './townData.mjs'
 
@@ -56,4 +57,29 @@ test('the station shelter has gaps between its front posts and room beside the b
   near(level(31.91, -2.206), .954)
   for (const u of [30.18, 32.72]) near(level(u, -2.019), 0)
   for (const [u, w, h] of stationBins) near(player.surface(...railPoint(u, w)), datum + h + .699)
+})
+
+test('a throw clears the edge of a bin where a foot still has support', () => {
+  const [u, w, h] = stationBins[0], top = datum + h + .699
+  const [x, z] = railPoint(u, w), [a, b] = railPoint(u + .29, w)
+  near(player.surface(a, b), top)
+  for (const blocked of [player.wallAt, player.snowBlocked]) {
+    assert.ok(blocked(x, top - .04, z), 'just below the lip')
+    assert.ok(!blocked(x, top + .04, z), 'over the lip')
+    assert.ok(!blocked(a, top - .3, b), 'beside the bin')
+    assert.ok(!blocked(x, top - .04, z, true), 'the drawn faces take over once measured')
+  }
+  assert.ok(player.blockedAt(x, z, top - .2), 'no stacking objects inside the bin')
+  assert.ok(!player.blockedAt(x, z, top + .1))
+  const drop = (x, z) => flight({ x, z, y: top + .4, vx: 0, vy: -1, vz: 0 },
+    { surface: player.throwSurface, wallAt: player.wallAt, roofTop: player.roofTop }).y
+  near(drop(x, z), top)
+  near(drop(a, b), datum + deck)
+  const [sx, sz] = railPoint(u + .29, w + 1.2)
+  Object.assign(state, { x: sx, z: sz, yaw: -bearing })
+  player.reset()
+  const at = player.dropPoint()
+  near(at.x, a)
+  near(at.z, b)
+  near(at.y, datum + deck)
 })

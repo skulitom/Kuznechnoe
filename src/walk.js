@@ -352,9 +352,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (s.season !== 3) return -Infinity
     return waterAt(x, z)?.level ?? (hasStation && onRink(x, z) ? iceLevel : frozen(x, z))
   }
-  function supportSurface(x, z, bare) {
-    return Math.max(baseSurface(x, z, bare), waterAt(x, z)?.level ?? iceAt(x, z))
+  function supportSurface(x, z, bare, margin) {
+    return Math.max(baseSurface(x, z, bare, margin), waterAt(x, z)?.level ?? iceAt(x, z))
   }
+  // Before the drawn faces are available a throw still has a narrower
+  // contact patch than a boot. It can fall just beside a bin or a rail.
+  const throwSurface = (x, z) => supportSurface(x, z, false, small.wall)
   // Snow follows the terrain and frozen water, excluding raised furniture and roofs.
   const snowGround = (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? iceAt(x, z))
   function snowTop(x, z) {
@@ -367,7 +370,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     return x === s.x && z === s.z ? Math.max(base, roofY, x === laid.x && z === laid.z ? laid.y : -Infinity) : base
   }
   // `bare` leaves out the logs, stones and slabs that lie on the ground.
-  function baseSurface(x, z, bare) {
+  function baseSurface(x, z, bare, margin) {
     if (hasStairs) {
       const h = stairFloor(x, z, s.stairStep)
       if (h != null) return h
@@ -386,7 +389,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (level != null) return level
     }
     const ground = floor ? (bare ? soil : floor)(x, z) : hasStation ? stationFloor(x, z, datum) : 0
-    return bare ? ground : Math.max(ground, landingHeight(x, z))
+    return bare ? ground : Math.max(ground, landingHeight(x, z, margin))
   }
   // Somebody in the air, on a wall or on top of something also meets what is only drawn there, see
   // drawnTops.js.
@@ -449,14 +452,14 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       return at('train', floor, floor + 2.25)
     }
   }
-  function landingHeight(x, z) {
+  function landingHeight(x, z, margin = .13) {
     let height = -Infinity
     const shapes = grid.get(cell(x) * 256 + cell(z))
     if (shapes) for (const b of shapes) {
       if (!b.top || x < b.west || x > b.east || z < b.north || z > b.south) continue
       if (b.winter != null && b.winter !== (s.season === 3)) continue
       // A foot can still catch an edge just past the player's centre.
-      if (inside(b.p, x, z) || nearWall(b.p, x, z, 0.13)) height = Math.max(height, b.top(x, z))
+      if (inside(b.p, x, z) || nearWall(b.p, x, z, margin)) height = Math.max(height, b.top(x, z))
     }
     return height
   }
@@ -546,7 +549,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (!test && !car) return
     for (const b of car ? [car, ...test ?? []] : test) {
       if (x < b.west || x > b.east || z < b.north || z > b.south) continue
-      if (moving && b.top) continue
+      // Feet use the rise to the top, and measured throws use the mesh.
+      // Other projectiles still need the sides up to the actual rim.
+      if (moving && b.top && size !== small) continue
       // Rails of a landing high up, with free ground below.
       if (b.from != null && !(clearance >= b.from && clearance <= (b.to ?? Infinity))) continue
       if (b.stairWall && !aboveBay) {
@@ -562,6 +567,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const within = inside(b.p, x, z)
       const edge = within ? null : wallPoint(b.p, x, z, size.wall)
       if (!within && !edge) continue
+      if (moving && b.top) {
+        if (clearance < b.top(x, z)) return 'wall'
+        continue
+      }
       // After a fall or a ride the player's centre can be inside the margin.
       // Let them get away from there without catching on the wall.
       if (own && edge && !inside(b.p, s.x, s.z) && nearWall(b.p, s.x, s.z) &&
@@ -2411,6 +2420,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       ice(x, z) { const ice = iceAt(x, z); return Number.isFinite(ice) && baseSurface(x, z) <= ice + .01 } },
     // People stand a little beside a stone, too. A thing falls past it.
     soil: (x, z) => supportSurface(x, z, true),
+    throwSurface,
     snowGround, snowTop, snowDepth,
     room,
     // Turned a little to one side, it finds a free spot next to another one. `far` is how far ahead.
@@ -2423,7 +2433,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const steps = Math.max(1, Math.round(far / .2))
       for (let i = 1; i <= steps; i++) {
         const x = s.x - Math.sin(s.yaw + turn) * i * far / steps, z = s.z - Math.cos(s.yaw + turn) * i * far / steps
-        const y = Number.isFinite(roofY) ? roofs(x, z, roofY + .5, undefined, true) : surface(x, z)
+        const y = Number.isFinite(roofY) ? roofs(x, z, roofY + .5, undefined, true) : throwSurface(x, z)
         if (!Number.isFinite(y) || Math.abs(y - base) > .45 ||
             obstacle(x, z, true, y + .1) || (waterAt(x, z) && !s.onIce)) {
           // From a bench, reach past its own edge first.
@@ -2445,7 +2455,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       // Only the roof itself is solid. Below eaves and porches there is air. Once the
       // faces are known, they tell about roofs and about the tops of fences.
       const top = roof?.height(x, z, true, y + .25) ?? -Infinity
-      return !!obstacle(x, z, true, y, undefined, undefined, faces ? seen : small) || !faces && (y <= top && y > top - 0.25 || surface(x, z) > y + 0.16)
+      return !!obstacle(x, z, true, y, undefined, undefined, faces ? seen : small) || !faces && (y <= top && y > top - 0.25 || throwSurface(x, z) > y + 0.16)
     },
     // The same walls for things that can also land on a roof.
     wallAt(x, y, z, faces) {
@@ -2468,7 +2478,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     waterAt,
     get gripsLeft() { return gripsLeft() },
     get climbing() { return !!grip || pulling || !!s.hang || !!s.climb },
-    blockedAt: (x, z, y) => obstacle(x, z, true, y),
+    blockedAt: (x, z, y) => y < landingHeight(x, z) ? 'wall' : obstacle(x, z, true, y),
     // Carried along by the ice, or down a wet stone, with both feet still.
     get sliding() { return sliding },
     get iceSpeed() {
