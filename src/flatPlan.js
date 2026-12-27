@@ -109,6 +109,14 @@ partition(false, -5.37, 0, 3.245)
 partition(false, -4.38, 3.245, 6.37)
 
 export const teaTable = { x: 0.864, d: 6.155, rx: 0.274, rd: 0.365 }
+export const consoleBoard = { x: 2.965, d: 6.51, rx: 0.232, rd: 0.53, top: 1.04 }
+export const balconyPlant = { x: 5.75, d: 7.58, size: 1.15 }
+export const climberLimits = [[2.78, 3.182], [-4.1, -3.225]]
+export const radiatorFin = { spacing: 0.084, width: 0.067, depth: 0.108, offset: 0.112, count: 13 }
+export const hallSwitch = { x: 0.201, d: 0.675, width: 0.015, depth: 0.068 }
+export const cupboardPull = { x: 5.912, d: -0.057, width: 0.042, depth: 0.158 }
+export const basinRim = { x: 0.387, d: -2.72, rx: 0.234, rd: 0.293, dip: 0.024 }
+export const toiletSeat = { x: 0.7, d: -1.11, rx: 0.222, rd: 0.188 }
 export const furniture = {
   coatRack: [1.08, -0.56, 2.028, -0.268],
   stool: [0.22, 0.925, 0.65, 1.296],
@@ -165,6 +173,15 @@ export const furniture = {
   trestle: [2.19, -4.84, 2.49, -4.26],
   climber: [2.9, -3.77, 3.18, -3.47],
 }
+const [left, front, right, back] = furniture.corner
+export const ficus = { x: (left + right) / 2, d: (front + back) / 2, spread: 0.5 }
+export const winterTree = { x: ficus.x + 0.05, d: ficus.d + 0.03, spread: 0.53 }
+const [ovenLeft, ovenFront, ovenRight, ovenBack] = furniture.oven
+export const panHandle = {
+  x: (ovenLeft + ovenRight) / 2 - 0.21, d: (ovenFront + ovenBack) / 2 - 0.193,
+  dx: -0.12, dd: -0.07, radius: 0.013,
+}
+export const ovenPull = { left: ovenLeft + 0.047, right: ovenRight - 0.047, d: ovenFront - 0.002, bow: 0.034, radius: 0.014 }
 // Upholstered seats run along x or d and face away from their backrests.
 // The centre line sits just in front of the back, clear of arms and cushions.
 export const couches = [
@@ -228,7 +245,27 @@ export function underLintel(x, d) {
 // Hips and shoulders pass over the edges of the cooker, the table and its low
 // seats, so one can squeeze between them.
 const slim = new Set(['table', 'kitchenStool', 'trestle', 'oven'])
-export function flatBlocked(x, d, unfolded = false) {
+const shaped = new Set(['coffee', 'corner', 'console', 'balconyPlant', 'basin', 'wc'])
+const boxes = Object.entries(furniture).filter(([name]) => !shaped.has(name))
+  .map(([name, [l, a, r, b]]) => ({ l, a, r, b, room: slim.has(name) ? 0.16 : 0.21, sofa: name === 'sofaBed' }))
+// Keep the back of the bowed console, the panel behind the toilet and the
+// projecting hardware separate from the larger pieces they belong to.
+boxes.push({ l: 2.855, a: 6.009, r: 3.14, b: 7.011 },
+  { l: 0, a: rooms.toilet[1], r: 0.47, b: rooms.toilet[3] })
+for (const { x, d, width, depth } of [hallSwitch, cupboardPull])
+  boxes.push({ l: x - width / 2, a: d - depth / 2, r: x + width / 2, b: d + depth / 2, room: 0.18 })
+for (const name of ['kitchen', 'computer']) {
+  const { x } = yardWindows[name], a = rooms[name][1]
+  const half = ((radiatorFin.count - 1) * radiatorFin.spacing + radiatorFin.width) / 2
+  boxes.push({ l: x - half, a, r: x + half, b: a + radiatorFin.offset + radiatorFin.depth / 2 })
+}
+const [[climberLeft, climberRight], [climberFront, climberBack]] = climberLimits
+boxes.push({ l: climberLeft, a: climberFront, r: climberRight, b: climberBack, room: 0.1 })
+boxes.push({ l: ovenPull.left, a: ovenPull.d - ovenPull.bow, r: ovenPull.right, b: ovenFront, room: 0.16 + ovenPull.radius })
+function nearOval(x, d, oval, scale = 1) {
+  return ((x - oval.x) / (scale * oval.rx + 0.21)) ** 2 + ((d - oval.d) / (scale * oval.rd + 0.21)) ** 2 < 1
+}
+export function flatBlocked(x, d, unfolded = false, season) {
   if (walls.some(w => near(w, x, d))) return true
   for (const o of openings) {
     if (!o.leaf) continue
@@ -236,15 +273,19 @@ export function flatBlocked(x, d, unfolded = false) {
     const along = ((vertical ? x : d) - at) * swing
     if (along > 0 && nearBox(along, vertical ? d : x, 0, hinge - 0.045, o.b - o.a, hinge + 0.045)) return true
   }
-  for (const name in furniture) {
-    if (name === 'coffee') {
-      const { x: tx, d: td, rx, rd } = teaTable
-      if (((x - tx) / (rx + 0.21)) ** 2 + ((d - td) / (rd + 0.21)) ** 2 < 1) return true
-      continue
-    }
-    const [a, b, end, e] = furniture[name], room = slim.has(name) ? 0.16 : 0.21
-    const c = unfolded && name === 'sofaBed' ? pullout.edge : end
-    if (nearBox(x, d, a, b, c, e, room)) return true
+  for (const f of boxes)
+    if (nearBox(x, d, f.l, f.a, unfolded && f.sofa ? pullout.edge : f.r, f.b, f.room)) return true
+  if (nearOval(x, d, teaTable) || nearOval(x, d, consoleBoard, consoleBoard.top) || nearOval(x, d, toiletSeat)) return true
+  // A shallow dip in the middle of the basin rim, rounder towards the ends.
+  const side = Math.abs(d - basinRim.d) / (basinRim.rd + 0.21)
+  if (side < 1) {
+    const reach = (basinRim.rx + 0.21) * Math.cbrt(1 - side ** 3) - basinRim.dip * (1 - side ** 2)
+    if (Math.abs(x - basinRim.x) < reach) return true
   }
-  return false
+  const pan = panHandle
+  if ((x - pan.x - pan.dx) ** 2 + (d - pan.d - pan.dd) ** 2 < (pan.radius + 0.16) ** 2) return true
+  // Give the player room to brush past the leaves without walking through a plant.
+  const plant = season === 3 ? winterTree : ficus
+  if ((x - plant.x) ** 2 + (d - plant.d) ** 2 < (plant.spread + 0.17) ** 2) return true
+  return (x - balconyPlant.x) ** 2 + (d - balconyPlant.d) ** 2 < (balconyPlant.size * 0.5 + 0.15) ** 2
 }

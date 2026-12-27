@@ -4,7 +4,7 @@ import { atOnce, stepwise } from './frameBudget.js'
 import { batch } from './shopBatch.js'
 import { cullByBox } from './spatialBatches.js'
 import { bathroom, curtain, toilet } from './flatBath.js'
-import { flatHeight as H, flatEntry, furniture, walls, openings, rooms, roomAt, yardWindows, cactusWindow } from './flatPlan.js'
+import { flatHeight as H, flatEntry, balconyPlant, ficus as loungePlant, radiatorFin, winterTree, walls, openings, rooms, roomAt, yardWindows, cactusWindow } from './flatPlan.js'
 import { fabrics, weaves } from './flatFabrics.js'
 import { kitchen, passage } from './flatKitchen.js'
 import { cloth, flatPaint } from './flatPaint.js'
@@ -370,7 +370,8 @@ function* shell(kit) {
         // Paint the soffit lighter than its angle would, like the frame below.
         box(x, head - 0.006, at, r - l, 0.012, 0.112, new T.Color(0xf4efe4).multiplyScalar(1.6))
         // Low cast-iron radiator under the sill.
-        for (let i = -6; i <= 6; i++) box(x + i * 0.084, 0.443, at + 0.112, 0.067, 0.549, 0.108, 0xede6d6)
+        const { count, spacing, offset, width, depth } = radiatorFin
+        for (let i = 0; i < count; i++) box(x + (i - (count - 1) / 2) * spacing, 0.443, at + offset, width, 0.549, depth, 0xede6d6)
         for (const h of [0.201, 0.671]) cylinder(x, h, at + 0.115, 0.026, 1.24, steel, 0, half)
       }
     } else wall(a, b, H / 2, H, 0.1)
@@ -519,7 +520,7 @@ function* lounge(kit) {
   yield
   yield* bedrooms(kit, plant)
   yield
-  plant(kit, 5.75, 0, 7.58, 1.15)
+  plant(kit, balconyPlant.x, 0, balconyPlant.d, balconyPlant.size)
   // Leave the middle of the balcony sill clear for the window that opens.
   for (let i = 0; i < 3; i++) plant(kit, 3.66 + i * 0.22, 0.95, 8.02, 0.43, true)
 }
@@ -528,7 +529,7 @@ function* lounge(kit) {
 // star under silver rain. Ded Moroz stands before it, looking into the room.
 function winter(kit) {
   const { cylinder, rod, oval, lathe, sheet, print, face } = kit
-  const [l, a, r, b] = furniture.corner, x = (l + r) / 2 + 0.05, d = (a + b) / 2 + 0.03
+  const { x, d, spread } = winterTree
   const { sin, cos, abs, PI, hypot } = Math
   const [needles, uv] = print('bough')
   const glow = (c, k = 2.4) => new T.Color(c).multiplyScalar(k)
@@ -540,7 +541,7 @@ function winter(kit) {
   lathe(x, 0, d, [[0.05, 0.1], [0.2, 0.07], [0.22, 0]], 0x2c3a30)
   lathe(x, 0.3, d, [[0.006, 1.3], [0.05, 0.98], [0.17, 0.24], [0.12, 0.02], [0, 0]], 0x0a1a10, { segments: 12 })
   // Height and spread from the lowest tier to the tip.
-  const tier = t => [0.34 + 1.25 * t, 0.43 * (1 - t) ** 0.8 + 0.1]
+  const tier = t => [0.34 + 1.25 * t, (spread - 0.1) * (1 - t) ** 0.8 + 0.1]
   const tiers = 14
   for (let i = 0; i < tiers; i++) {
     const [y, size] = tier(i / (tiers - 1)), n = Math.round(13 - 0.5 * i)
@@ -682,10 +683,10 @@ function dedMoroz(kit, u, z, way, side) {
 }
 
 function cornerFicus(kit) {
-  const [l, a, r, b] = furniture.corner, x = (l + r) / 2, d = (a + b) / 2
+  const { x, d, spread } = loungePlant
   kit.lathe(x, 0, d, [[0.18, 0.33], [0.195, 0.32], [0.195, 0.28], [0.13, 0]], 0xa4603c)
   kit.board(x, 0.3, d, 0.176, 0.176, 0.01, dark)
-  kit.ficus(x, 0.3, d, 1.85, 0.5, { count: 104, from: 0.16, limits: [[2.12, 3.15], [2.05, 3.16]] })
+  kit.ficus(x, 0.3, d, 1.85, spread, { count: 104, from: 0.16, limits: [[2.12, 3.15], [2.05, 3.16]] })
 }
 
 // Let the desktop workers start the slow patterns while the streets

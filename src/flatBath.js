@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { flatHeight as H, furniture, rooms } from './flatPlan.js'
+import { basinRim, flatHeight as H, furniture, rooms, toiletSeat } from './flatPlan.js'
 import { tile, tiles } from './flatTiles.js'
 
 const chrome = 0xc3c9ca, steel = 0xa5adae, iron = 0x2e2b2c, white = 0xfbfaf5, plastic = 0xf0f1ee, wood = 0xb9803f
@@ -128,13 +128,13 @@ export function curtainRings({ tube }) {
 
 function basin(kit) {
   const { sheet, glaze, cylinder, tube, lathe, box, oval } = kit
-  const [, a, , b] = furniture.basin, d = (a + b) / 2 - 0.02, x = wet.end + 0.232, sky = 0x8fc0d8
+  const { x, d, rx, rd, dip } = basinRim, sky = 0x8fc0d8
   // Drawn from the drain out over the rim and down underneath.
   const rows = [
     outline(x + 0.03, d, 0.001, 0.001, 0.716), outline(x + 0.03, d, 0.05, 0.06, 0.717), outline(x + 0.034, d, 0.105, 0.155, 0.733, 2.2),
     outline(x + 0.037, d, 0.14, 0.205, 0.772, 2.5), outline(x + 0.037, d, 0.158, 0.232, 0.822, 2.7, 0.008), outline(x + 0.034, d, 0.17, 0.245, 0.845, 2.8, 0.014),
     outline(x + 0.016, d, 0.202, 0.268, 0.852, 3, 0.022), outline(x, d, 0.226, 0.284, 0.853, 3.2, 0.026), outline(x, d, 0.234, 0.292, 0.842, 3.2, 0.026),
-    outline(x, d, 0.234, 0.293, 0.8, 3.2, 0.024), outline(x, d, 0.222, 0.277, 0.772, 3, 0.02), outline(x - 0.01, d, 0.165, 0.2, 0.722, 2.6),
+    outline(x, d, rx, rd, 0.8, 3.2, dip), outline(x, d, 0.222, 0.277, 0.772, 3, 0.02), outline(x - 0.01, d, 0.165, 0.2, 0.722, 2.6),
     outline(x - 0.02, d, 0.1, 0.12, 0.682), outline(x - 0.02, d, 0.05, 0.05, 0.665),
   ]
   sheet(glaze, rows, { color: sky, closed: true, shade: i => [0.78, 0.8, 0.84, 0.88, 0.96, 1.04, 1.06, 1.07, 1.05, 1.03, 0.95, 0.8, 0.7, 0.6][i] })
@@ -425,11 +425,11 @@ export function bathroom(kit, root, glass) {
 }
 
 // The lid is up while somebody sits there, and until the water has gone down.
-const seat = 0.7
+const seat = toiletSeat.x
 export function toiletLid({ sheet, glaze }) {
-  const [, d] = centre(furniture.wc)
-  sheet(glaze, [outline(seat, d, 0.001, 0.001, 0.443), outline(seat, d, 0.15, 0.12, 0.44, 2.3), outline(seat, d, 0.212, 0.18, 0.434, 2.4), outline(seat, d, 0.222, 0.188, 0.426, 2.4),
-    outline(seat, d, 0.222, 0.188, 0.418, 2.4), outline(seat, d, 0.2, 0.165, 0.416, 2.4), outline(seat, d, 0.001, 0.001, 0.418)], { color: 0xfdfdfb, closed: true, shade: i => i < 5 ? 1 : 1.42 })
+  const { d, rx, rd } = toiletSeat
+  sheet(glaze, [outline(seat, d, 0.001, 0.001, 0.443), outline(seat, d, 0.15, 0.12, 0.44, 2.3), outline(seat, d, 0.212, 0.18, 0.434, 2.4), outline(seat, d, rx, rd, 0.426, 2.4),
+    outline(seat, d, rx, rd, 0.418, 2.4), outline(seat, d, 0.2, 0.165, 0.416, 2.4), outline(seat, d, 0.001, 0.001, 0.418)], { color: 0xfdfdfb, closed: true, shade: i => i < 5 ? 1 : 1.42 })
 }
 
 // Honey-coloured panels hide the pipes behind the toilet. The water heater
@@ -437,7 +437,7 @@ export function toiletLid({ sheet, glaze }) {
 export function toilet(kit) {
   const { box, cylinder, lathe, oval, rod, tube, face, print, sheet, glaze } = kit
   const [, a, , b] = rooms.toilet, l = a + 0.05, r = b - 0.05, X = 0.47, honey = 0xe2c698, trim = 0xf6f3ea
-  const [, d] = centre(furniture.wc)
+  const d = toiletSeat.d
   const slab = (y0, y1, d0, d1) => box(X - 0.012, (y0 + y1) / 2, (d0 + d1) / 2, 0.024, y1 - y0, d1 - d0, honey)
   // Panel with a stepped opening around the cistern.
   slab(0, 0.945, l, d - 0.205)

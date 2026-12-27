@@ -1,5 +1,5 @@
 import { dining } from './flatDining.js'
-import { flatHeight as H, furniture, loft, openings, rooms } from './flatPlan.js'
+import { flatHeight as H, furniture, loft, openings, ovenPull, panHandle, rooms } from './flatPlan.js'
 
 const enamel = 0xfff7df, cream = 0xf1e9d2, brass = 0xcf9a52, iron = 0x2c2829, cherry = 0x8d4220, dark = 0x542411,
   steel = 0xa9afaf, white = 0xfffcf4
@@ -295,15 +295,16 @@ function cooker(kit) {
   box(x, 0.41, front, w, 0.57, 0.022, 0xfffbed)
   box(x, 0.385, front - 0.013, w - 0.09, 0.34, 0.006, iron)
   for (let i = 0; i < 13; i++) box(x, 0.24 + i * 0.024, front - 0.0175, w - 0.13, 0.009, 0.005, 0x4c4643)
+  const grip = ovenPull.right - ovenPull.left
   for (let i = 0; i < 8; i++) {
-    const p = i / 8, q = (i + 1) / 8, y = t => 0.652 - 0.05 * Math.sin(t * Math.PI), z = t => front - 0.02 - 0.034 * Math.sin(t * Math.PI)
-    rod(x - w / 2 + 0.04 + (w - 0.08) * p, y(p), z(p), (w - 0.08) / 8, y(q) - y(p), z(q) - z(p), 0.014, 0xfffbed)
+    const p = i / 8, q = (i + 1) / 8, y = t => 0.652 - 0.05 * Math.sin(t * Math.PI), z = t => ovenPull.d - ovenPull.bow * Math.sin(t * Math.PI)
+    rod(ovenPull.left + grip * p, y(p), z(p), grip / 8, y(q) - y(p), z(q) - z(p), ovenPull.radius, 0xfffbed)
   }
   box(x, 0.09, front, w, 0.05, 0.02, 0xefe8d2)
   // Frying pan, with its handle over the edge.
   lathe(x - 0.13, 0.932, d - 0.1, [[0.125, 0.05], [0.119, 0.05], [0.1, 0.006], [0, 0.004]], 0x201d1e)
   lathe(x - 0.13, 0.932, d - 0.1, [[0.127, 0.05], [0.104, 0], [0, 0]], 0x37302e)
-  rod(x - 0.21, 0.975, d - 0.19, -0.12, 0.014, -0.07, 0.013, 0x1c1a1b)
+  rod(panHandle.x, 0.975, panHandle.d, panHandle.dx, 0.014, panHandle.dd, panHandle.radius, 0x1c1a1b)
 
   // Towels and a quilted mitt hang from a rail of hooks beside the cooker.
   const hang = block - 0.23

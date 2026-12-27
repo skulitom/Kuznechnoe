@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { cells } from './flatFabrics.js'
-import { furniture, teaTable } from './flatPlan.js'
+import { consoleBoard, cupboardPull, furniture, hallSwitch, teaTable } from './flatPlan.js'
 import { bear, cabinetTop, camera, catToys, coral, disc, doll, feltMouse, flowerVase, iron, keepsakes, lamb, nutcracker, porcelain, princess, remote, ringLamp, rucksack, tableThings } from './flatToys.js'
 
 const walnut = 0x4c2f22,
@@ -125,7 +125,7 @@ export function entrance(kit) {
   // Surface cable, switch, chime, key clock and pegs.
   box(0.166, 1.306, 0.83, 0.026, 2.58, 0.032, pearl)
   box(0.181, 1.44, 0.675, 0.037, 0.092, 0.092, pearl)
-  box(0.201, 1.44, 0.675, 0.015, 0.073, 0.068, milk)
+  box(hallSwitch.x, 1.44, hallSwitch.d, hallSwitch.width, 0.073, hallSwitch.depth, milk)
   box(0.179, 2.283, 0.657, 0.048, 0.184, 0.102, 0xcf8d55)
   for (let i = 0; i < 8; i++) box(0.2035, 2.302 + i * 0.0095, 0.657, 0.002, 0.004, 0.086, 0x7a4424)
   cylinder(0.213, 2.242, 0.657, 0.046, 0.035, 0x6d9c72, 0, half)
@@ -192,7 +192,7 @@ export function entrance(kit) {
   for (const d of [-0.209, 0.569]) box(5.978, 1.069, d, 0.068, 2.125, 0.05, milk)
   box(5.979, 2.116, 0.18, 0.067, 0.069, 0.829, milk)
   box(5.95, 1.016, -0.113, 0.023, 0.118, 0.04, nickel)
-  box(5.912, 1.017, -0.057, 0.042, 0.022, 0.158, 0x615749)
+  box(cupboardPull.x, 1.017, cupboardPull.d, cupboardPull.width, 0.022, cupboardPull.depth, 0x615749)
   for (const [y, h] of [
     [1.053, 2.045],
     [2.337, 0.473],
@@ -577,10 +577,10 @@ function* sittingArea(kit, plant) {
   box(3.114, 1.48, 6.572, 0.012, 0.7, 1.262, 0x17191f)
   box(3.106, 1.131, 6.071, 0.005, 0.006, 0.012, 0xec5142)
   rod(3.14, 1.123, 6.467, 0, -0.4, 0.094, 0.006, ink)
-  const cx = 2.965, cd = 6.51
-  for (const [y, k] of [[0.06, 1], [0.7, 1.04]]) {
+  const { x: cx, d: cd } = consoleBoard
+  for (const [y, k] of [[0.06, 1], [0.7, consoleBoard.top]]) {
     box(3.05, y, cd, 0.18, 0.03, 1.09, walnut)
-    board(cx, y, cd, 0.232 * k, 0.53 * k, 0.03, walnut)
+    board(cx, y, cd, consoleBoard.rx * k, consoleBoard.rd * k, 0.03, walnut)
   }
   box(3.128, 0.38, cd, 0.02, 0.62, 1.05, dark)
   for (const z of [6.02, 6.3, 6.73, 7.0]) box(2.99, 0.38, z, z > 6.1 && z < 6.9 ? 0.34 : 0.27, 0.61, 0.022, walnut)

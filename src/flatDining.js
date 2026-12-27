@@ -1,4 +1,4 @@
-import { furniture } from './flatPlan.js'
+import { climberLimits, furniture } from './flatPlan.js'
 
 // The table end of the kitchen, after photographs and a plan by its owner: a
 // long table with a corner couch around it, stools, plants and small pictures.
@@ -178,7 +178,7 @@ function greenery(kit) {
   lathe(px, 0, pd, [[0.128, 0.235], [0.14, 0.23], [0.142, 0.2], [0.13, 0.19], [0.1, 0]], 0x7a4a2e)
   for (const y of [0.05, 0.1, 0.15]) lathe(px, y, pd, [[0.1105 + y * 0.158, 0.008], [0.1085 + y * 0.158, 0]], 0x5a331f)
   board(px, 0.212, pd, 0.127, 0.127, 0.01, 0x35261c)
-  kit.ficus(px, 0.21, pd, 2.3, 0.36, { limits: [[2.78, 3.182], [-4.1, -3.225]] })
+  kit.ficus(px, 0.21, pd, 2.3, 0.36, { limits: climberLimits })
   box(3.176, 0.3, pd - 0.15, 0.012, 0.6, 0.26, 0xf4f1e8, 0, 0, 0.035)
   box(3.17, 0.24, pd + 0.1, 0.012, 0.48, 0.24, 0xe9e6dc, 0, 0, 0.04)
   for (const [x, d, h] of [[3.11, -3.9, 0.2], [3.05, -3.98, 0.15]]) {
