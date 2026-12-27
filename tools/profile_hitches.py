@@ -17,6 +17,10 @@ looking = ('turn', 'spins', 'power', 'weave', 'market')
 entrance = '61.12283027,29.88452301,311.6177,1.2,68'  # Pyaterochka
 upstairs = '61.12212793,29.88260168,211.8,12,73,25'  # Nyusha’s room
 starts = {
+    'swim': '61.13662290,29.84476526,180,9,67',  # Okunovka Beach
+    'quarry': '61.12962299,29.83262015,295,8,72',  # upper rim
+    'bridge': '61.12395962,29.86519540,239.7,4,72',  # marsh footbridge
+    'stadium': '61.12681693,29.87570087,41,4,72',  # school stadium
     'power': '61.12407869,29.86998330,270.3903,4,72',  # west along the garage road
     'station': '61.11328590,29.87463406,144.7967,4,72',  # railPoint(20, 0)
     'storefront': '61.12280941,29.88457157,311.6177,4,72',
@@ -212,6 +216,38 @@ def validate(scenario, data):
                 and outside['shop']['door'] == 0, f'Expected closed shop door: {outside}')
         require(inside['shop']['door'] == 1 and inside['shop']['inside'] and distance(outside, inside) > 5,
                 f'Did not walk through the shop door: {inside}')
+    elif scenario == 'swim':
+        require(list(rows) == ['enter', 'dive', 'surface', 'ashore'], 'Incomplete swim route')
+        enter, dive, surface, ashore = rows.values()
+        shallows, deep = enter['shallows'], enter['end']
+        require(not start['wading'] and not start['swimming'] and shallows['wading']
+                and deep['swimming'] and distance(start, deep) > 9, 'Missed the beach or shallows')
+        require(dive['end']['swimming'] and dive['end']['diving'] and dive['end']['eye'] < .2,
+                'Did not dive below the surface')
+        require(surface['end']['swimming'] and not surface['end']['diving'] and surface['end']['eye'] > .25,
+                'Did not resurface')
+        beach = ashore['end']
+        require(not beach['wading'] and not beach['swimming'] and beach['eye'] > 1.5
+                and beach['z'] < shallows['z'], 'Did not return to dry land')
+    elif scenario in ('quarry', 'bridge', 'stadium'):
+        phases = {'quarry': ['zoom', 'wide', 'zoom-again', 'wide-again'],
+                  'bridge': ['first', 'repeat'], 'stadium': ['watch', 'wave', 'watch-again', 'wave-again']}
+        require(list(rows) == phases[scenario], f'Incomplete {scenario} actions')
+        for name, row in rows.items():
+            end = row['end']
+            require(distance(start, end) < .5 and abs(end['heading'] - start['heading']) < 1,
+                    f'{name} did not return to the same view')
+            if scenario == 'quarry':
+                zoom = name.startswith('zoom')
+                require(not start['lens'] and end['lens'] == zoom and
+                        (end['fov'] < start['fov'] / 2 if zoom else abs(end['fov'] - start['fov']) < .01),
+                        f'{name} missed the binocular view change')
+            elif scenario == 'bridge':
+                require(row['opened']['mode'] == 'map', f'{name} did not open the map')
+            else:
+                pose = 'wrist' if name.startswith('watch') else 'waving'
+                require(row['pose'][pose] and not end['wrist'] and not end['waving'],
+                        f'{name} did not complete the gesture')
     elif scenario == 'station':
         switches = [('storm', 'thunderstorm'), ('clear', 'clear'), ('storm-repeat', 'thunderstorm')]
         require(list(rows) == ['outbound', 'return', 'storm', 'clear', 'storm-repeat'], 'Incomplete station route')
@@ -340,7 +376,7 @@ def measure(browser, base, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', nargs='?', default='http://127.0.0.1:5177/', help='Build folder or URL')
-    parser.add_argument('--case', choices=starts, action='append', help='Repeat to select cases. Spins, power, weave, market, storefront, station and flat are opt-in.')
+    parser.add_argument('--case', choices=starts, action='append', help='Repeat to select cases. Defaults to turn, sprint, shop and night.')
     parser.add_argument('--device', choices=screens, action='append', help='By default both')
     launch = parser.add_mutually_exclusive_group()
     launch.add_argument('--channel', help='Use chrome for the installed browser')

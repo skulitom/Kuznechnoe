@@ -21,6 +21,46 @@ def sample(end, gap=16):
 
 
 class TestHitches(unittest.TestCase):
+    def test_swim_needs_shallows_dive_and_dry_land(self):
+        start = dict(walk(profile.starts['swim']), wading=False, swimming=False, diving=False, eye=1.77)
+        deep = dict(start, swimming=True, z=start['z'] + 12, eye=.34)
+        shallows = dict(start, z=start['z'] + 6, wading=True)
+        dive = dict(deep, diving=True, eye=.10)
+        rows = dict(enter=dict(sample(deep), shallows=shallows), dive=sample(dive),
+                    surface=sample(deep), ashore=sample(start.copy()))
+        data = {'start': start, 'results': rows}
+        profile.validate('swim', data)
+        for point, invalid in [(shallows, {'wading': False}), (dive, {'eye': .34}),
+                               (deep, {'diving': True}), (rows['ashore']['end'], {'wading': True})]:
+            with patch.dict(point, invalid), self.assertRaises(ValueError):
+                profile.validate('swim', data)
+
+    def test_new_actions_must_repeat_and_restore_the_walk(self):
+        for case in ('quarry', 'bridge', 'stadium'):
+            start = walk(profile.starts[case])
+            if case == 'quarry':
+                start.update(lens=False, fov=72)
+                rows = {name: sample(dict(start, lens=True, fov=24) if 'zoom' in name else start.copy())
+                        for name in ('zoom', 'wide', 'zoom-again', 'wide-again')}
+                missed = rows['zoom-again']['end'], {'fov': 72}
+            elif case == 'bridge':
+                rows = {name: dict(sample(start.copy()), opened={'mode': 'map'}) for name in ('first', 'repeat')}
+                missed = rows['repeat']['opened'], {'mode': 'walk'}
+            else:
+                start.update(waving=False, wrist=False)
+                rows = {name: dict(sample(start.copy()), pose={'wrist': 'watch' in name, 'waving': 'wave' in name})
+                        for name in ('watch', 'wave', 'watch-again', 'wave-again')}
+                missed = rows['wave-again']['pose'], {'waving': False}
+            data = {'start': start, 'results': rows}
+            profile.validate(case, data)
+            with patch.dict(*missed), self.assertRaises(ValueError):
+                profile.validate(case, data)
+            with patch.dict(next(iter(rows.values()))['end'], x=0), self.assertRaises(ValueError):
+                profile.validate(case, data)
+            rows.popitem()
+            with self.assertRaises(ValueError):
+                profile.validate(case, data)
+
     def test_diagnostics_follow_the_longest_interval(self):
         frame = dict(update=1, prepare=2, render=4, finish=3, gpu=None)
         row = dict(gaps=[15, 44, 19], frames=[frame, dict(frame, render=33, gpu=24), frame])

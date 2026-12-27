@@ -45,7 +45,15 @@ Each case starts in a fresh browser context on a clear summer day. Desktop uses 
 | `sprint` | Hold Shift and W for 4.5 seconds of movement along the pine route. Require over 25 metres of displacement. |
 | `shop` | Jump from town to Pyaterochka via a walk link. Check the door is closed and offers Open. Press E, wait for the sliding doors and hold W to enter. Verify the doors opened, the walker moved over five metres and the shop reports the walker inside. Compare `arrival` and `entry` separately. |
 | `flat` | Use walk links to visit Nyusha’s room from the courtyard twice. Switch the flashlight on upstairs and off before each return. Check both locations and the light on every leg. Compare the 12-frame samples for `first`, `first-return`, `repeat` and `repeat-return` separately. |
+| `swim` | Walk into the shallows at Okunovka Beach. Swim into deep water, hold C to dive, surface and swim backwards onto dry land. Check immersion, eye height and movement. |
+| `quarry` | Raise and lower binoculars twice on the upper rim of the Western quarry. Verify each change in field of view and the original position and heading. |
+| `bridge` | Open the map with M at the marsh footbridge and return to walking. Repeat and check that both visits restore the view. |
+| `stadium` | At the school stadium, check the wristwatch and wave, then repeat. Verify the active pose and the return to rest each time. |
 | `night` | Start at [the courtyard](http://127.0.0.1:5177/#walk=61.12220847,29.88232697,206.7,4,72). After three seconds in the daytime walk, select Night and record the next three seconds. Verify the time changed in place. |
+
+Run the optional shore, quarry, map and gesture checks together with
+`python tools/profile_hitches.py dist --case swim --case quarry --case bridge --case stadium --device desktop --diagnostics --gap-limit-ms 1000 --timeout 600`.
+These cases use keyboard input, including on a touch viewport. The map case includes both opening and closing in each sample.
 
 To check for pauses while walking past the shop, run
 `python tools/profile_hitches.py dist --case storefront --device desktop --diagnostics --gap-limit-ms 1000`.

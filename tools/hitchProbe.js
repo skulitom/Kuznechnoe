@@ -3,15 +3,23 @@
 async ({scenario, entrance, finger, courtyard, upstairs}) => {
   const frame = () => new Promise(requestAnimationFrame)
   const state = () => {
-    const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight, weather, elevation} = JSON.parse(render_game_to_text())
+    const game = JSON.parse(render_game_to_text())
+    const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight, weather, elevation} = game
     const view = {mode, heading, x, z, timeOfDay, shop}
     if (scenario === 'flat') Object.assign(view, {room: apartment.room, flashlight})
     if (scenario === 'station') Object.assign(view, {weather, elevation})
+    if (scenario === 'swim') Object.assign(view, {wading: game.wading, swimming: game.swimming, diving: game.crouching, eye: game.eyeHeight})
+    if (scenario === 'quarry') Object.assign(view, {lens: game.phone.binoculars, fov: game.verticalFov})
+    if (scenario === 'stadium') Object.assign(view, {wrist: !document.querySelector('#wristGlance').hidden, waving: !!game.together.waving})
     return view
   }
   const key = (key, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {
     key, code: key === 'Shift' ? 'ShiftLeft' : 'Key' + key.toUpperCase(), bubbles: true, cancelable: true
   }))
+  function tap(name) {
+    key(name, true)
+    key(name, false)
+  }
   const start = state(), results = {}, profile = window.walkProfiler
   async function measure(name, play, delay = 0) {
     const gaps = [], origin = state(), frames = profile && []
@@ -194,6 +202,67 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
       await hold(1200)
     })
     await measure('entry', (_, hold) => enterShop(hold))
+  } else if (scenario === 'swim') {
+    let shallows
+    await measure('enter', async (_, hold) => {
+      key('w', true)
+      await hold(1600)
+      shallows = state()
+      await hold(3500)
+      key('w', false)
+    })
+    results.enter.shallows = shallows
+    await measure('dive', async (_, hold) => {
+      key('c', true)
+      await hold(1200)
+    })
+    await measure('surface', async (_, hold) => {
+      key('c', false)
+      await hold(1200)
+    })
+    await measure('ashore', async (_, hold) => {
+      key('Shift', true)
+      key('s', true)
+      await hold(5700)
+      key('s', false)
+      key('Shift', false)
+      await hold(600)
+    })
+  } else if (scenario === 'quarry') {
+    // Repeatedly change the level of detail without rotating the camera.
+    for (const name of ['zoom', 'wide', 'zoom-again', 'wide-again']) {
+      await measure(name, async (_, hold) => {
+        tap('b')
+        await hold(1300)
+      })
+    }
+  } else if (scenario === 'bridge') {
+    // Keep both ends of the transition in the sample, including the
+    // return to the 3D view after the first map has been painted.
+    for (const visit of ['first', 'repeat']) {
+      let opened
+      await measure(visit, async (_, hold) => {
+        tap('m')
+        await hold(2900)
+        opened = state()
+        tap('m')
+        await hold(1300)
+      })
+      results[visit].opened = opened
+    }
+  } else if (scenario === 'stadium') {
+    for (const name of ['watch', 'wave', 'watch-again', 'wave-again']) {
+      const watch = name.startsWith('watch')
+      let pose
+      await measure(name, async (_, hold) => {
+        tap(watch ? 't' : 'v')
+        await hold(700)
+        pose = state()
+        if (watch) tap('t')
+        await hold(watch ? 700 : 1500)
+      })
+      results[name].pose = pose
+    }
   } else if (scenario === 'station') {
     for (const [name, control] of [['outbound', 'w'], ['return', 's']]) {
       await measure(name, async (_, hold) => {
