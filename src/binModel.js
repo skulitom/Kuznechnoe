@@ -28,11 +28,14 @@ export function drawUrns(scene, ground) {
   barrel(parts.turn)
   for (const side of [-1, 1]) {
     const x = .225 * side
-    slab(steel, x, .265, 0, .028, .51, .045)
+    slab(steel, x, .305, 0, .028, .43, .045)
     slab(0x68726b, x, .52, 0, .033, .01, .05)
-    slab(iron, x, .012, 0, .05, .024, .34)
+    // The shop aprons rise 73–76 mm above the terrain. Bed the runners
+    // below the sand at the beach and keep the steel clear of both aprons.
+    slab(0x867e6e, x, .022, 0, .073, .124, .366)
+    slab(iron, x, .093, 0, .05, .02, .34)
     for (const s of [-1, 1]) {
-      slab(steel, 0, 0, 0, .02, .183, .015).rotateX(-s * .76).translate(x, .083, s * .076)
+      slab(steel, 0, 0, 0, .02, .183, .015).rotateX(-s * .76).translate(x, .163, s * .076)
     }
     // The spindle ends at the wall of the drum. A collar, washer and
     // hex nut retain it without a bar crossing the opening.

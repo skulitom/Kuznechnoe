@@ -21,6 +21,10 @@ test('the shared steel urn seats its cover and leaves the drop to the first laye
       return ray.intersectObject(mesh)[0].point.y
     }
     assert.ok(Math.abs(surface(0, .19) - bin.y) < 1e-5)
+    for (const side of [-1, 1]) {
+      const foot = surface(.225 * side, .16) - ground(x, z)
+      assert.ok(foot > .076 && foot < .115)
+    }
     // Even the widest throwables sit within 15.5 cm of the centre.
     for (const [u, v] of [[0, 0], [.155, 0], [-.155, 0], [0, .155], [0, -.155]]) {
       const gap = bin.y - bin.deep - surface(u, v)
