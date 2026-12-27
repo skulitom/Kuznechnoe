@@ -28,8 +28,10 @@ dialog.computer::backdrop {
   background: none;
   backdrop-filter: none;
 }
-/* The room stays in sight behind the monitor, without the walking buttons. */
-#app:has(dialog.computer[open]) > :not(canvas, dialog) {
+/* Keep the room visible, hiding controls on either side of the dialog.
+   A wildcard under #app:has(...) also restyles the whole inventory on item clicks. */
+#app > :not(canvas, dialog):has(~ dialog.computer[open]),
+#app > dialog.computer[open] ~ :not(canvas, dialog) {
   display: none !important;
 }
 #app:has(dialog.computer[open])::after {

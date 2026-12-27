@@ -45,19 +45,19 @@ dialog.glass.collection:has([data-postmarks]) {
   font-weight: 700;
   text-anchor: middle;
 }
-.postLight:has(input:not([hidden])) > svg { touch-action: none; cursor: grab }
-.postLight:has(input:not([hidden])) > svg:active { cursor: grabbing }
+.postLight > svg:has(+ input:not([hidden])) { touch-action: none; cursor: grab }
+.postLight > svg:has(+ input:not([hidden])):active { cursor: grabbing }
 .postLight text { stroke: none; fill: currentColor }
 .bluePlate > path:first-child { fill: #c7e7f7 }
 .redPlate { color: #a53025; transform: translateX(var(--post-slide, 0)); stroke-width: 2.2 }
 .redPlate > path:first-child { fill: #ffd9ba }
-.postLight:has(.bluePlate) .redPlate > path:first-child { fill-opacity: .48 }
+.postLight .bluePlate + .redPlate > path:first-child { fill-opacity: .48 }
 .postLight .postInk { opacity: 0 }
 .postInk text { fill: #fff3db }
 [data-aligned] .redPlate { transform: translateX(0) }
 [data-aligned] .postLight .redPlate > path:first-child { fill-opacity: .19 }
 @media (min-height: 510px) {
-  .postLight:not(:has(input:not([hidden]))) > svg { width: 121%; margin-left: -10.5% }
+  .postLight > svg:not(:has(+ input:not([hidden]))) { width: 121%; margin-left: -10.5% }
 }
 [data-aligned] .postInk { opacity: 1 }
 @media (prefers-reduced-motion: no-preference) {
