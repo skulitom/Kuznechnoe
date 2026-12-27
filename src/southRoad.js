@@ -174,7 +174,7 @@ export function southRoadside({ data, frame, H, V, scene, rod, cable, solid, top
     rod(on(0, l - .2), on(0, r + .2), .045, 0x7d7a72)
   }
   // Dark planks, a sheet door and a little gabled hood.
-  function porch(f, { l, r, deep, high, rise, door, open, entry, floor, posts, postWidth, rail, treads, stake }) {
+  function porch(f, { l, r, deep, high, roof, door, open, entry, floor, posts, postWidth, rail, treads, stake }) {
     const p = f.local, m = (l + r) / 2, wood = tone(0xa89a86, 1.9), low = -1.08
     // The boards already show on both sides. A second copy in the same
     // plane used to make the grain flicker when looking into the porch.
@@ -200,13 +200,12 @@ export function southRoadside({ data, frame, H, V, scene, rod, cable, solid, top
     f.box(l + .61, .025, .083, .93, .044, .13, 0x62544a)
     for (const y of [.89, 1.01]) f.box(l + .895, y, .082, .028, .025, .06, 0x847d72)
     f.box(l + .895, .95, .114, .03, .15, .03, 0xb1aa9e)
-    const run = (r - l) / 2 + .22, peak = high + rise + .06, fall = rise + .12
+    const { run, peak, fall, lip } = roof
     const shoulder = peak - fall * (r - l) / 2 / run - .04
     boards.face([p(l, high, deep), p(r, high, deep), p(r, shoulder, deep), p(m, peak - .04, deep), p(l, shoulder, deep)], wood,
       [0, .2, (r - l) / 2.35, .2, (r - l) / 2.35, .22, (r - l) / 4.7, .6, 0, .22], [0, 1, 2, 0, 2, 3, 0, 3, 4])
     for (const k of [-1, 1]) {
       const edge = (w, drop = 0) => p(m + k * run, peak - fall - drop, w), ridge = (w, drop = 0) => p(m, peak - drop, w)
-      const lip = deep + .3
       garageBatches.cover(edge(-.1), edge(lip), ridge(-.1), 0x9b9a92)
       solid.face([edge(0, .045), edge(lip, .045), ridge(lip, .045), ridge(0, .045)], 0x62574b)
       solid.face([edge(lip, .12), edge(lip), ridge(lip), ridge(lip, .12)], 0x8f8372)

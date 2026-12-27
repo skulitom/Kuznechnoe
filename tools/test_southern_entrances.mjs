@@ -70,3 +70,39 @@ test('the parking sign beside the gym leaves space to walk past on the lane', ()
     else assert.ok(state.z > z + 1)
   }
 })
+
+test('jumping meets the lintel at No. 6А and the sloping roof above each entry', () => {
+  for (const [place, u, w, low, high] of [
+    [house, 16.2, 2.3, 1.98, 2.05],
+    [house, 16.2, 1.4, 2.39, 2.56],
+    [hall, 6.5, 1.48, 2.48, 2.56],
+    [hall, 6.5, .56, 2.84, 3.02],
+  ]) {
+    const [x, z] = place.at(u, w)
+    Object.assign(state, { x, z, yaw: -place.a })
+    player.reset()
+    player.jump()
+    let peak = -Infinity
+    for (let i = 0; i < 75; i++) {
+      player.step(1 / 60, 0, 0, false)
+      peak = Math.max(peak, player.surface(x, z) + state.jump + 1.87 - state.crouch - place.base)
+    }
+    assert.ok(peak > low && peak < high, [u, w, peak])
+    assert.equal(state.jump, 0)
+  }
+})
+
+test('throws pass above the line stake and signpost, below the sign and around the gym downpipes', () => {
+  const [x, z] = house.at(23.8, 1.5)
+  assert.ok(player.wallAt(x, house.base + 1.86, z) && !player.wallAt(x, house.base + 2, z))
+  const angle = hall.a + Math.PI / 2 + .2, base = H(...parking)
+  const [a, b] = parking, c = Math.cos(angle), s = Math.sin(angle)
+  const X = a + .26 * c - .045 * s, Z = b + .26 * s + .045 * c
+  assert.ok(!player.wallAt(a, base + 2.9, b))
+  assert.ok(!player.wallAt(X, base + 1.9, Z) && player.wallAt(X, base + 2.4, Z))
+  assert.ok(!player.wallAt(X - .08 * s, base + 2.4, Z + .08 * c))
+  for (const u of [.22, 13.9, hall.length - .22]) {
+    const [x, z] = hall.at(u, .12), [a, b] = hall.at(u, .32)
+    assert.ok(player.wallAt(x, hall.base + 1.5, z) && !player.wallAt(a, hall.base + 1.5, b))
+  }
+})

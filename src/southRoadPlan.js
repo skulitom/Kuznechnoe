@@ -49,9 +49,10 @@ function entrance(u, finish, before, after) {
 // No. 6А has an open entry on the left and an enclosed bay on the right.
 // Heights are relative to the house, including over the sloping bank.
 function boardPorch(l, r, deep) {
-  const open = l + 1.2
+  const open = l + 1.2, high = 2.15, rise = .95
   return {
-    l, r, deep, high: 2.15, rise: .95, door: 'steel',
+    l, r, deep, high, door: 'steel',
+    roof: { run: (r - l) / 2 + .22, peak: high + rise + .06, fall: rise + .12, lip: deep + .3 },
     open, entry: (l + open) / 2, floor: .008,
     posts: [[l, deep], [open, deep], [r, deep], [l, .05]], postWidth: .1,
     rail: { width: .14, depth: deep + .13, top: .96 },
@@ -119,18 +120,39 @@ const annexRing = h => {
   return [[u, w], [U, w], [U, W], [u, W]].map(p => h.at(...p))
 }
 const porchRing = ({ at, porch: { l, r, deep } }) => [[l, 0], [r, 0], [r, deep], [l, deep]].map(p => at(...p))
+
+// The first two corners are at the eave, the last two at the ridge.
+// Project the width of the head (or ball) onto the rise of the sheet.
+export function canopySheet(ring, ridge, fall, thickness) {
+  const [[a, b], , , [x, z]] = ring, dx = x - a, dz = z - b, run = hypot(dx, dz)
+  return {
+    ring, to: ridge,
+    underside(X, Z, feet, radius) {
+      const d = ((X - a) * dx + (Z - b) * dz) / run
+      const height = t => ridge - fall + fall * min(run, max(0, t)) / run
+      return feet > height(d + radius) ? Infinity : height(d - radius) - thickness
+    },
+  }
+}
+
 function porchObstacles({ at, base, a, porch }) {
-  const { l, r, deep, open, entry, floor, posts, postWidth, rail, treads, stake } = porch
+  const { l, r, deep, open, entry, floor, posts, postWidth, rail, treads, stake, high, roof } = porch
+  const middle = (l + r) / 2, { run, peak, fall, lip } = roof
   const footprint = (u, w, width, depth) => site(...at(u, w), width, depth, a).ring
+  const beam = ring => ({ ring, underside: base + high - .11, to: base + high + .01 })
   return [
-    { ring: footprint((open + r) / 2, deep / 2, r - open, deep) },
-    ...posts.map(([u, w]) => ({ ring: footprint(u, w, postWidth, postWidth) })),
+    { ring: footprint((open + r) / 2, deep / 2, r - open, deep), from: -Infinity, to: base + high },
+    ...posts.map(([u, w]) => ({ ring: footprint(u, w, postWidth, postWidth), from: -Infinity, to: base + high })),
+    ...[l, r].map(u => beam(footprint(u, deep / 2, .1, deep))),
+    beam(footprint(middle, deep, r - l + .1, .1)),
+    ...[middle - run, middle + run].map(u => canopySheet(
+      [at(u, 0), at(u, lip), at(middle, lip), at(middle, 0)], base + peak, fall, .045)),
     { ring: footprint(l, deep / 2, rail.width, rail.depth), top: () => base + rail.top },
     { ring: footprint(entry, deep / 2, open - l, deep), top: () => base + floor },
     ...treads.map(({ mid, y, width, depth, thickness, lip }) => ({
       ring: footprint(entry, mid + lip, width, depth), top: () => base + y + thickness / 2,
     })),
-    { ring: footprint(stake.u, stake.w, 2 * stake.radius, 2 * stake.radius) },
+    { ring: footprint(stake.u, stake.w, 2 * stake.radius, 2 * stake.radius), from: -Infinity, to: base + 1.9 },
   ]
 }
 

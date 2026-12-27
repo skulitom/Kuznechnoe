@@ -326,7 +326,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   for (const site of [hotel, serviceHouse])
     if (data.buildings.some(([id]) => id === site.id)) for (const ring of vergeObstacles(site.id)) index(ring)
   if (data.buildings.some(([id]) => cornerShops.has(id))) for (const item of cornerObstacles()) index(item)
-  if (data.buildings.some(([id]) => id === hallId)) for (const item of pineRoadObstacles(data)) index(item)
+  if (data.buildings.some(([id]) => id === hallId)) for (const item of pineRoadObstacles(data, terrain)) index(item)
   if (data.buildings.some(([id]) => id === longHouses[0].id)) for (const item of southObstacles(data)) index(item)
   for (const item of stationRoadsObstacles(data)) index(item)
   if (data.buildings.some(([id]) => id === 223392936)) {
