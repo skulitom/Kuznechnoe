@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { doorOverlay, doorSheet, matchDoors } from '../src/doorOverlay.js'
-import { inspectGestures, inspectionView } from '../src/inspectView.js'
+import { inspectGestures, inspectionView, inspectPad } from '../src/inspectView.js'
 
 function papers() {
   let saved = false
@@ -83,8 +83,38 @@ test('a finger slides the loose sheet, a pinch zooms the pair and cancellation r
   surface.onpointerdown(touch(2, 186))
   surface.onpointermove(touch(2, 286))
   assert.equal(view.state.zoom, 2)
-  surface.onpointercancel(touch(1, 86))
+  surface.onpointerup(touch(1, 86))
+  // This residual movement alone would put the two marks exactly together.
+  surface.onpointermove({ ...touch(2, 286), clientY: 182 })
+  assert.equal(pair.state.y, -36)
+  assert.ok(!pair.state.matched)
   surface.onlostpointercapture(touch(2, 286))
   surface.onpointermove(touch(2, 320))
   assert.equal(pair.state.x, 0)
+  surface.onpointerdown(touch(3, 286))
+  surface.onpointermove({ ...touch(3, 286), clientY: 182 })
+  assert.ok(pair.state.matched)
+})
+
+test('the pad shares the keyboard back stack and leaves folder navigation free', () => {
+  const keys = []
+  const active = {
+    key(k) { keys.push(k); return true },
+    pages: { aligning: false, browsing: false },
+    panel: { querySelector: () => ({ focus() { keys.push('focus') } }) },
+    box: { close() { keys.push('close') } },
+  }
+  assert.equal(inspectPad(undefined, 'b'), false)
+  assert.equal(inspectPad(active, 'left', [-1, 0]), false)
+  assert.ok(inspectPad(active, 'x'))
+  active.pages.aligning = true
+  assert.ok(inspectPad(active, 'left', [-1, 0]))
+  active.pages.browsing = true
+  assert.equal(inspectPad(active, 'down', [0, 1]), false)
+  assert.equal(inspectPad(active, 'x'), false)
+  assert.ok(inspectPad(active, 'b'))
+  active.pages.browsing = false
+  assert.ok(inspectPad(active, 'b'))
+  assert.ok(inspectPad(active, 'menu'))
+  assert.deepEqual(keys, ['l', 'focus', 'arrowleft', 'escape', 'escape', 'close'])
 })

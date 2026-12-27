@@ -4942,7 +4942,8 @@ function navigate(groundStep, preview) {
   }
   function leaf(by) {
     if (!by) return
-    const page = [modal, ...modal.querySelectorAll('*')].find(n => n.scrollHeight > n.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(n).overflowY))
+    const box = inspector.focusScope ?? modal
+    const page = [box, ...box.querySelectorAll('*')].find(n => n.scrollHeight > n.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(n).overflowY))
     page?.scrollBy(0, by * 1100)
   }
   function nextItem(by, things) {
@@ -4954,8 +4955,9 @@ function navigate(groundStep, preview) {
   }
   function press(b) {
     if (lids.dozing) return lids.wake()
-    if (inspector.active && ['menu', 'b', 'y'].includes(b)) return inspector.close()
-    const box = modal.open ? modal : menuOpen() && el(menus[menuOpen()])
+    const way = directions[b]
+    if (inspector.press(b, way)) return
+    const box = inspector.focusScope ?? (modal.open ? modal : menuOpen() && el(menus[menuOpen()]))
     if (b === 'menu') {
       if (modal.open) return modal.close()
       openMenu(menuOpen() ? null : 'settings')
@@ -4968,8 +4970,6 @@ function navigate(groundStep, preview) {
       return focusOn(modal)
     }
     if (box) {
-      const way = directions[b]
-      if (way && inspector.steer(b)) return
       const at = document.activeElement
       if (way?.[0] && at?.type === 'range' && box.contains(at)) {
         way[0] < 0 ? at.stepDown() : at.stepUp()

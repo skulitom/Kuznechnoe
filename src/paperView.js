@@ -172,8 +172,11 @@ export function paperView({ panel, box, paper, view, redraw, s, bag, bins, readO
     get browsing() { return !!index },
     get hint() {
       if (pair && !pair.state.matched) return tr('Совместите крестики с кольцами', 'Slide the crosses into the rings')
-      if (!view.state.lit && panel.hasAttribute('data-watermark')) return matchMedia('(pointer: coarse)').matches
-        ? tr('Нажмите на лампочку', 'Tap the bulb to see through the paper') : tr('На просвет · L', 'Hold to light · L')
+      if (!view.state.lit && panel.hasAttribute('data-watermark')) {
+        if (panel.closest('.padded')) return tr('На просвет · X', 'Hold to light · X')
+        if (matchMedia('(pointer: coarse)').matches) return tr('Нажмите на лампочку', 'Tap the bulb to see through the paper')
+        return tr('На просвет · L', 'Hold to light · L')
+      }
     },
     get aligning() { return !!pair && !pair.state.matched },
     slide(dx, dy) {
