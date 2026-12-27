@@ -1,4 +1,5 @@
 import { casements, flatDepth, flatStep, windowSpans } from './flatPlan.js'
+import { drapeCovers } from './drapes.js'
 import { flatRoom, halfWidth, rise as stairRise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
 import { clearance, progress, sashAngle, walkerRadius } from './windowSash.js'
 export { handleTurn, sashAngle, sashBlocked, veilDrawn } from './windowSash.js'
@@ -31,7 +32,7 @@ export function windowInView(s) {
   const at = flatPosition(s)
   const name = at && flatRoom(s.x, s.z)
   const casement = casements[name]
-  if (!casement) return
+  if (!casement || drapeCovers(s, name)) return
   const { from, to, sill, head } = windowSpans[name], { into, reach } = casement
   const away = (at[0] - from[0]) * into[0] + (at[1] - from[1]) * into[1]
   const heading = -s.yaw - stairBay.angle

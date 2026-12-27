@@ -120,7 +120,7 @@ export function studyBedding(root, make) {
 
 // The desk runs under the window. From left to right it carries the printer,
 // two wooden speakers with the monitor between them, and a tall white lamp.
-function desk({ box, block, cylinder, rod, oval, lathe, sheet, glaze, cushion }) {
+function desk({ box, block, cylinder, rod, oval, lathe, sheet, glaze }) {
   const [l, a, r, b] = furniture.desk, x = (l + r) / 2, d = (a + b) / 2, top = 0.78
   block('walnut', x, top - 0.02, d, r - l, 0.038, b - a, { tint: 0xc9a08c, size: 1.8 })
   for (const u of [l + 0.03, r - 0.03]) block('walnut', u, 0.37, d, 0.026, 0.74, b - a - 0.04, { tint: 0xb58d7a })
@@ -180,7 +180,10 @@ function desk({ box, block, cylinder, rod, oval, lathe, sheet, glaze, cushion })
       return [lx + q[0] + 0.02 * Math.cos(c) * 0.8, top + q[1] + 0.016 * Math.cos(c), ld + q[2] + w * Math.sin(c)]
     })
   }), { color: white, closed: true })
-  // Swivel chair on five castors.
+}
+
+// Swivel chair on five castors.
+export function swivelChair({ cylinder, rod, oval, cushion }) {
   const [s, t, e, f] = furniture.chair, cx = (s + e) / 2, cd = (t + f) / 2
   cylinder(cx, 0.27, cd, 0.028, 0.34, iron)
   for (let i = 0; i < 5; i++) {

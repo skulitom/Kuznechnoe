@@ -297,8 +297,6 @@ function homework(kit) {
   block('teak', x, 0.725, d, 0.652, 0.023, 1.228, { size: 1.3, tint: 0xd8c3b2, shift: 1 })
   block('teak', x, 0.665, d, 0.56, 0.095, 1.146, { tint: 0xc9ab95, shift: 2 })
   for (const u of [2.536, 3.076]) for (const z of [3.31, 4.426]) kit.sheet(...legs(kit, u, z, 0.71, x, d))
-  chair(kit, 'spindle', 'x', { seat: 'patches', loose: 'quilting' })
-  chair(kit, 'sideChair', '-d', { seat: 'patches', loose: 'gingham' })
   pictureLamp(kit, 3.02, 0.767, 4.33, 0x2fa9c4, 1)
   // Loose sheets slide out of the pile. A picture booklet lies beside it.
   for (let i = 0; i < 16; i++) box(2.735 + 0.05 * Math.sin(i * 2.4), 0.768 + i * 0.0006, 4.0 + 0.05 * Math.cos(i * 1.7), 0.297, 0.0012, 0.21, i % 5 === 2 ? 0xe9eef2 : milk, 0.42 * Math.sin(i * 1.3))
@@ -757,8 +755,6 @@ function* cactusRoom(kit, plant) {
   block('walnut', tx, 0.742, td, tr - tl, 0.034, tb - ta, { tint: 0xb79a8a })
   for (const u of [tl + 0.02, tr - 0.02]) block('walnut', u, 0.363, td, 0.026, 0.724, tb - ta - 0.05, { tint: 0xb79a8a })
   block('walnut', tx, 0.6, ta + 0.05, tr - tl - 0.06, 0.24, 0.02, { tint: 0xa58878 })
-  chair(kit, 'deskChair', '-d', { seat: 'patches', loose: 'gingham' })
-  chair(kit, 'spareChair', '-d', { seat: 'patches' })
   // Its near end is where the cassette player belongs, which is drawn by tapeView.js.
   books(kit, 5.42, 0.76, 1.33, 0.3, 0.24, 0, 1, 260)
   lathe(5.88, 0.76, 1.3, [[0.036, 0.09], [0.033, 0]], 0x4f7f97, { segments: 14 })
