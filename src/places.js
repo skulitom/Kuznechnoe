@@ -245,7 +245,7 @@ export const places = [
     id: 'crossing',
     shortRu: 'Переезд',
     aboutRu:
-      'За шлагбаумом поверните направо к станции. Охристый дом на Привокзальной, 51/1 ещё цел, как в 2010-х годах.',
+      'На юг тепловоз везёт щебень, обратно идут порожние полувагоны. За шлагбаумом поверните направо к станции. Охристый дом на Привокзальной, 51/1 ещё цел, как в 2010-х годах.',
     name: 'Novostroyek crossing',
     ru: 'Переезд на улице Новостроек',
     label: 'Level crossing',
@@ -255,10 +255,18 @@ export const places = [
     heading: 63,
     tilt: 0.041,
     high: 6,
+    otherWalk: {
+      ru: 'Со стороны посёлка',
+      en: 'Village side',
+      walk: [621.55, 806.44],
+      heading: 208,
+      tilt: 0,
+      walkFov: 57,
+    },
     photos: ['crossing'],
     render: true,
     about:
-      'Beyond the barriers, turn right for the station. The ochre house at 51/1 Privokzalnaya still stands, as it did in the 2010s.',
+      'Watch for stone wagons heading south and empties coming back. Beyond the barriers, turn right for the station. The ochre house at 51/1 Privokzalnaya still stands, as it did in the 2010s.',
   },
   {
     id: 'quarry',

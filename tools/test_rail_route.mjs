@@ -4,8 +4,9 @@ import { PerspectiveCamera, Scene, Vector3 } from 'three'
 import { freightTraffic, placeTrain } from '../src/freight.js'
 import { atmosphere } from '../src/atmosphere.js'
 import { throughTrainModel, freightLength } from '../src/throughTrainModel.js'
-import { terrain as H, town } from './land.mjs'
-import { levelCrossing } from '../src/levelCrossing.js'
+import { terrain as H, town, visitor } from './land.mjs'
+import { gate, levelCrossing, trackPosition } from '../src/levelCrossing.js'
+import { places } from '../src/places.js'
 import { streetProps } from '../src/streetProps.js'
 import { footRails } from '../src/railFootpath.js'
 import { trackRuns } from '../src/railTrack.js'
@@ -54,6 +55,20 @@ function fixture() {
   }
   return { scene, train, run }
 }
+
+test('the two crossing walks start behind opposite gates and see different first trains', () => {
+  const crossing = places.find(p => p.id === 'crossing')
+  for (const [spot, side] of [[crossing, -1], [crossing.otherWalk, 1]]) {
+    const { walk: [x, z], heading } = spot
+    const { s, player } = visitor(x, z, -heading * Math.PI / 180)
+    assert.deepEqual(player.start(x, z, 0), { x, z })
+    assert.ok(trackPosition(x, z)[0] * side > gate.u + gate.spindle + .4)
+    const { run } = fixture()
+    const train = run(s, 1)
+    assert.equal(train.direction, -side)
+    assert.ok(train.untilFront > 19 && train.untilFront < 21)
+  }
+})
 
 test('both bogies stay on the rail and each pair of couplers meets on bends and grades', () => {
   const cars = throughTrainModel(), tip = mesh => mesh.localToWorld(new Vector3(.54, 0, 0))
