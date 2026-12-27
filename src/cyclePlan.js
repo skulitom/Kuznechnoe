@@ -44,7 +44,7 @@ export function pedal(p, dt, right, back, fast, ground) {
   const push = clamp(-back, 0, 1), brake = back > .15 ? min(1, back) : 0
   const bars = -clamp(right, -1, 1)
   if (!brake) p.backing = false
-  else if (!p.braking) p.backing = p.speed <= .05
+  else if (!p.braking) p.backing = p.speed <= 0
   p.braking = brake > 0
   // A part-way stick can hold a slow pace. Easing off never brakes
   // the wheel when it is already outrunning the pedals.
@@ -52,9 +52,9 @@ export function pedal(p, dt, right, back, fast, ground) {
   const effort = push * (fast ? 5.6 : 4.32)
   const initial = p.yaw
   let distance = 0, driven = 0
-  // Cap travel at 11 cm a step, including on a slow frame.
+  // The front wheel travels farther on a bend. Keep its probes within 11 cm.
   while (dt > 1e-6) {
-    const speed = p.speed, t = min(dt, .11 / max(4, abs(speed) + .25))
+    const speed = p.speed, t = min(dt, .11 / max(4, (abs(speed) + .25) / cos(p.steer)))
     dt -= t
 
     // The rear wheel drives. Both tyres resist rolling and the front
@@ -77,13 +77,15 @@ export function pedal(p, dt, right, back, fast, ground) {
     const rolling = .5 * (front.roll + rear.roll + (front.loss + rear.loss) * abs(speed))
     const drag = rolling + .012 * v2 + scrub
     const hill = 8.5 * sin(p.pitch)
-    if (brake) {
-      // A held brake stays locked at rest even downhill. Walking the
-      // bicycle back is a separate, slow action on a fresh press.
+    if (p.backing || speed < 0) {
+      // Walk the bike back at the requested pace. Plant both feet on
+      // release so it cannot freewheel backwards into a wall.
+      const walk = p.backing ? -1.45 * brake : 0
+      p.speed = clamp(walk, speed - 2.3 * t, speed + 6 * t)
+    } else if (brake) {
+      // A held brake stays locked at rest even downhill.
       const stop = drag + (4.8 * front.grip + 2.8 * rear.grip) * brake
-      p.speed = p.backing ? max(-1.45, speed - 2.3 * t) : max(0, speed - max(1.5, stop + hill) * t)
-    } else if (speed < 0) {
-      p.speed = min(0, speed + (drag + pull) * t)
+      p.speed = max(0, speed - max(1.5, stop + hill) * t)
     } else if (speed || push) {
       p.speed = clamp(speed + (pull - drag - hill) * t, 0, cycleLimit)
     }
@@ -91,7 +93,13 @@ export function pedal(p, dt, right, back, fast, ground) {
     if (!d) continue
     const turn = d * curvature
     const yaw = p.yaw + turn, to = p.yaw + turn / 2
-    const x = p.x - d * sin(to), z = p.z - d * cos(to)
+    // Roll the rear axle along its arc, then locate the frame midpoint
+    // half a wheelbase ahead. Pivoting around the middle kicks the rear
+    // tyre sideways into a kerb even when steering away from it.
+    const half = sin(turn / 2), travel = turn ? 2 * half / curvature : d
+    const shift = wheelbase * half
+    const x = p.x - travel * sin(to) - shift * cos(to)
+    const z = p.z - travel * cos(to) + shift * sin(to)
     const at = footingAt(ground, x, z, yaw, p.level)
     if (!at) {
       p.speed = 0

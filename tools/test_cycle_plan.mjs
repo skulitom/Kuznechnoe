@@ -105,3 +105,34 @@ test('a long frame cannot carry the front wheel through a rail or over a drop', 
     assert.equal(p.speed, 0)
   }
 })
+
+test('the rear tyre follows the frame when steering away from a close wall', () => {
+  for (const side of [-1, 1]) {
+    const p = bicycle()
+    const wall = { ...street, stops: x => side * x < -.05 }
+    p.speed = 2
+    p.steer = -side * .62 / (1 + .045 * p.speed ** 2)
+    for (let i = 0; i < 30; i++) {
+      pedal(p, 1 / 60, side, -1, false, wall)
+      assert.ok(side * (p.x + .52 * Math.sin(p.yaw)) >= 0)
+    }
+    assert.ok(p.speed > 3 && side * p.x > .3)
+  }
+})
+
+test('walking back follows stick pressure and stops promptly when released', () => {
+  const p = bicycle()
+  pedal(p, 1, 0, 1, false, street)
+  assert.equal(p.speed, -1.45)
+  const end = p.z
+  pedal(p, .3, 0, 0, false, street)
+  assert.equal(p.speed, 0)
+  assert.ok(p.z > end && p.z - end < .2)
+  pedal(p, 1, 0, .3, false, street)
+  assert.ok(p.speed < -.3 && p.speed > -.5)
+  pedal(p, .5, 0, -1, false, street)
+  assert.ok(p.speed > 1 && p.pedalling)
+  p.speed = .03
+  pedal(p, .5, 0, 1, false, street)
+  assert.equal(p.speed, 0, 'even a very slow forward roll must brake before backing up')
+})
