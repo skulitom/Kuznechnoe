@@ -23,6 +23,7 @@ import { isRare, rareIds } from './rarePlan.js'
 import { dialId, readSockets, sockets, validDial } from './dialPlan.js'
 import { hookId, strandKind, wireId } from './strandTools.js'
 import { mapperId } from './mapperPlan.js'
+import { openGround } from './outskirts.js'
 import { completeSet, imprintDigits, matchingPunch } from './imprintPlan.js'
 import { deckId, isTape, secretTapes } from './tapeList.js'
 import { places } from './places.js'
@@ -236,6 +237,12 @@ function readVisits(v) {
   if (v?.met !== true) return null
   const tea = v.tea === true, mark = v.mark === true, inside = v.inside === true
   return { met: true, tea, mark, inside, pocket: tea && (mark || inside) }
+}
+
+function readCarbonStop(site) {
+  if (!site || ![site.x, site.z, site.yaw].every(Number.isFinite) || !openGround(site.x, site.z)) return
+  const { x, z, yaw } = site
+  return Object.freeze({ x, z, yaw })
 }
 
 // `counted` hears about each new thing of a kind that is counted: which one, how many there are
@@ -565,6 +572,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let benchTicket = linked && !weighbill && ['held', 'used'].includes(data.benchTicket) ? data.benchTicket : ''
   const tracings = new Set(story() && Array.isArray(data.tracings) ? data.tracings.filter(id => imprintDigits.has(id)) : [])
   let counterfoil = weighbill === 3 && completeSet([...tracings]) && data.counterfoil === true
+  let carbonStop = counterfoil ? readCarbonStop(data.carbonStop) : undefined
   let flashCell = linked && learned.has('flash-cell') && data.flashCell === true
   let expressUsed = story() && data.expressUsed === true
   let hatchMask = story() && linked && Number.isInteger(data.hatchMask) &&
@@ -838,6 +846,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     tracings.delete(id)
     return false
   }
+  function canCopy() {
+    return story() && counterfoil && neural && portions(mapperId) > 0 && clips.worn().map === mapperId
+  }
   function punchRoll(digits) {
     if (!story() || !neural || weighbill !== 3 || counterfoil || !completeSet([...tracings]) ||
       !matchingPunch(digits)) return false
@@ -1015,6 +1026,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(claim.stage && (!neural || claim.mark) && { claim: { ...claim } }),
       ...(tracings.size && { tracings: [...tracings] }),
       ...(counterfoil && { counterfoil }),
+      ...(carbonStop && { carbonStop }),
       ...(stamped.size && { stamped: [...stamped] }),
       ...(received.size && { received: [...received] }),
       ...(received.size && { provisions: Object.fromEntries(findOrder.filter(savedFind).map(id => [id, savedFind(id)])) }),
@@ -1544,6 +1556,25 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get tracings() { return [...tracings] },
     get tracingCount() { return tracings.size },
     get counterfoil() { return counterfoil },
+    get carbonStop() { return carbonStop },
+    copyStop(site) {
+      if (!canCopy() || carbonStop) return false
+      carbonStop = readCarbonStop(site)
+      if (!carbonStop) return false
+      if (save(true)) return true
+      carbonStop = undefined
+      return false
+    },
+    clearStop(expected, travelled = false) {
+      if (!canCopy() || !carbonStop || expected !== carbonStop) return false
+      const known = learned.has('carbon-ride')
+      carbonStop = undefined
+      if (travelled) learned.add('carbon-ride')
+      if (save(true)) return true
+      carbonStop = expected
+      if (!known) learned.delete('carbon-ride')
+      return false
+    },
     get parcel() { return parcels.length ? parcelCopy(parcels[0]) : null },
     get parcels() { return parcels.map(parcelCopy) },
     get roubles() { return roubles },

@@ -126,6 +126,12 @@ function observed(s, bag, keep) {
     ['Карта в своём гнезде переносит меня к знакомым меткам.', 'With the map equipped, I can jump to pins for places I’ve visited.'])
   note(bag.stampCount, mapperId, 'summit', ['Горный маршрут', 'Summit line'],
     ['Подпись в тетради и оплаченный штамп дают постоянную остановку на карте.', 'My signature in a summit book and a paid stamp make a permanent stop on the map.'])
+  note(bag.counterfoil, mapperId, 'carbon-copy', ['Копирка', 'Carbon paper'],
+    ['В сгибе карты синяя копирка с весовой. Осталось место ровно для одной остановки. Даже если до неё ещё целая ночь.',
+      'There’s blue carbon paper from the scales in the fold of my map. Room for one stop, even overnight.'])
+  note(knows('carbon-ride'), mapperId, 'carbon-ride', ['Чистый лист', 'Blank again'],
+    ['Я снова на месте, а копия исчезла. Бумага чистая, можно снять ещё один оттиск.',
+      'Back where I stood. The copy is gone. The paper is ready for another impression.'])
   for (const [item, digit] of imprintDigits) {
     note(bag.tracings?.includes(item), item, 'stamp-' + item, ['Оттиск', 'Rubbing'],
       ['Под молотками видна цифра ' + digit + '.', 'Under the crossed hammers I can make out a ' + digit + '.'])

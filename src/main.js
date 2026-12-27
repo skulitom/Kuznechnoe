@@ -215,6 +215,8 @@ import { matchStep, nextSheet, scaleMarks, spareJaw, syncSpareJaw, worksLabel, w
 import './quarryShift.css'
 import { openCarbon } from './shiftCarbon.js'
 import './shiftCarbon.css'
+import { copyPaper, copyTitle, useCopy } from './carbonStop.js'
+import './carbonStop.css'
 import { sketchTarget } from './readSketch.js'
 import { boardBench } from './benchTicket.js'
 import { benchFare, clues, knowsRoute, knowsWorkshop, mountQuest, overnight, quarryStage, questBits, questMask } from './questTracker.js'
@@ -1078,7 +1080,9 @@ function pinButtons(all, choose) {
   }
 }
 function pins() {
+  const stop = onFoot() && bag.carbonStop
   const all = places.concat(
+    stop ? [{ id: 'carbon', icon: MapPin, label: copyTitle(), pose: [stop.x, stop.z] }] : [],
     onFoot() ? summitStops(bag) : [],
     local.map((p, i) => ({
       ...p,
@@ -1089,7 +1093,7 @@ function pins() {
       number: i,
     })),
   )
-  pinButtons(all, p => p.number == null ? visit(p) : openPhoto(p.number))
+  pinButtons(all, p => p.id === 'carbon' ? openCopy() : p.number == null ? visit(p) : openPhoto(p.number))
   return () => {
     const onMap = s.mode === 'map'
     if (views.spot) {
@@ -1098,11 +1102,12 @@ function pins() {
     }
     if (onMap) {
       // Only the places somebody has come to are on the map of the story.
-      const there = p => !onFoot() || !!p.summit || !!p.bench || bag.visited.has(p.id) || mapper.known(...p.pose)
       const equipped = mapEquipped(bag)
+      const there = p => p.id === 'carbon' ? equipped && views.overWalk
+        : !onFoot() || !!p.summit || !!p.bench || bag.visited.has(p.id) || mapper.known(...p.pose)
       for (const p of all) {
         if (!there(p)) p.node.hidden = true
-        p.node.toggleAttribute('data-teleport', equipped && (!!p.summit || !!p.bench || bag.visited.has(p.id)))
+        p.node.toggleAttribute('data-teleport', equipped && (p.id === 'carbon' || !!p.summit || !!p.bench || bag.visited.has(p.id)))
       }
       return { ...guide.layout(s, all.filter(there), walkSpot(), friends.shown, views.spot, views.selected, views.marked, bag.signed), ...(onFoot() && { fog: mapper.fog() }) }
     }
@@ -1583,6 +1588,48 @@ function rideInParcel(blocked = freightBlocked) {
   friends.moved(true)
   ambience.forage('clunk', s)
   tell(tr('Тара возвращена. Содержимое может выйти.', 'Packaging returned. Contents may disembark.'), 3800)
+}
+
+function openCopy() {
+  if (!views.overWalk || s.mode !== 'map' || !bag.counterfoil || !mapEquipped(bag) || friends.waiting || turningDay) return
+  dialog(`<h2>${icon(MapPin, 17)}${titleOf(mapperId)}</h2><div class="copyPage">${copyPaper(s, bag)}</div>`, 'copyDesk')
+  modal.setAttribute('aria-label', copyTitle())
+  modal.querySelector('.copyPage').onclick = e => {
+    const button = e.target.closest('[data-copy-stop]')
+    if (button) handleCopy(button, true)
+  }
+}
+
+function handleCopy(button, map = false) {
+  if (friends.waiting || turningDay || !modal.open || !modal.contains(button) ||
+    (map ? !views.overWalk || s.mode !== 'map' : s.mode !== 'walk')) return
+  const sheet = button.closest('.copyPaper'), action = button.dataset.copyStop
+  const refresh = () => {
+    const parent = sheet.parentElement
+    sheet.outerHTML = copyPaper(s, bag, action === 'ask')
+    parent.querySelector('[data-copy-stop]')?.focus({ preventScroll: true })
+  }
+  if (action === 'ask' || action === 'cancel') return refresh()
+  const blocked = (map ? blockedOnEntry : blockedInBag) || returnBlocked()
+  const walker = map ? { ...s, ...walkSpot(), mode: 'walk' } : s
+  const result = useCopy(action, sheet.dataset.copyKey, walker, bag, player, friends.others, blocked)
+  if (result.error) {
+    sheet.querySelector('[role=status]').textContent = result.error
+    return
+  }
+  drawPins = pins()
+  dirty = true
+  if (result.at) {
+    modal.close()
+    travel({ ...result.at, flashlight: s.flashlight }, map)
+    s.passenger = { id: 'carbon', x: s.x, z: s.z, yaw: s.yaw, left: 4 }
+    friends.moved(true)
+    ambience.forage('clunk', s)
+    tell(tr('Копия погашена. Оригинал на месте.', 'Original delivered. Duplicate destroyed for your safety.'), 3300)
+  } else {
+    ambience.forage('rustle', s)
+    refresh()
+  }
 }
 
 function returnTo(id, map = false) {
@@ -3326,7 +3373,10 @@ function dock() {
   const drawing = `<button id="draw" class="pill glass" aria-keyshortcuts="P" aria-label="${draw}" title="${draw} · P">${icon(PencilLine, 17)}<span>${tr('Рисовать', 'Draw')}</span></button>`
   if (onFoot()) {
     bar.className = 'places folded'
-    bar.innerHTML = `<div class="dockHead">${onMap && sketch ? drawing : ''}</div>`
+    const copy = onMap && views.overWalk && bag.counterfoil && mapEquipped(bag)
+      ? `<button id="copyMenu" class="pill glass">${icon(MapPin, 17)}${copyTitle()}</button>` : ''
+    bar.innerHTML = `<div class="dockHead">${copy}${onMap && sketch ? drawing : ''}</div>`
+    if (copy) el('copyMenu').onclick = openCopy
     if (el('draw')) el('draw').onclick = () => sketch.take('pen')
     return
   }
@@ -3828,7 +3878,7 @@ function navigate(groundStep, preview) {
   inspectButton.innerHTML = icon(Scan, 23)
   inspectButton.setAttribute('aria-label', tr('Осмотреть', 'Inspect'))
   inspectButton.onclick = examine
-  phone = makePhone({ modal, bag, s, icon, preview, releaseMouse: cursor.release, inspectItem: inspector.open, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, rideInParcel, toggleFlashlight, flashlightButton, bins: () => collectionBins,
+  phone = makePhone({ modal, bag, s, icon, preview, releaseMouse: cursor.release, inspectItem: inspector.open, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, handleCopy, rideInParcel, toggleFlashlight, flashlightButton, bins: () => collectionBins,
     gearChanged(sound) {
       if (sound) ambience.forage(sound, s, sound === 'rip' ? .32 : 1)
       s.pack = bag.pack
@@ -4844,7 +4894,8 @@ async function start() {
     } })
   heavy = heavyPlay({ s, player, reduced, friends: company, guest,
     empty: () => putInHand(null), sound: ambience.forage, fires: campfire.around, feed: campfire.feed })
-  const groundAt = (x, z) => underfoot({ x, z, season: s.season }, false, player.stand(x, z))
+  const groundAt = (x, z, stand = player.stand(x, z)) => underfoot({ x, z, season: s.season }, false, stand)
+  player.groundAt = groundAt
   const paths = world?.grass.paths, branches = world?.groundLife.branches
   branches?.bind(stick => !player.waterAt(stick.x, stick.z) && friends?.windfall(stick))
   paths?.bind(H, (x, z) => groundAt(x, z) === 'grass' && !player.waterAt(x, z))

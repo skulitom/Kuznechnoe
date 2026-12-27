@@ -1,0 +1,88 @@
+dialog.copyDesk {
+  width: min(440px, calc(100vw - 22px));
+  padding: 14px;
+}
+dialog.copyDesk h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  margin: 0 38px 12px 3px;
+  font-size: 16px;
+  color: #d0e5fb;
+}
+.copyPaper {
+  background: repeating-linear-gradient(0deg, #264f910b 0 1px, transparent 1px 19px),
+    linear-gradient(115deg, #ecf1e9, #cbdde2 68%, #d9e6e4);
+  color: #1d426e;
+  padding: 12px 16px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 20px #75969333, 1px 3px 0 #557397;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.daySheet .copyPaper { margin: 14px 0 18px }
+.copyPaper .copyHeading,
+.copyPaper .copyActions,
+.copyPaper .copyDrawing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.copyPaper .copyHeading {
+  border-bottom: 1px solid #25457188;
+  padding-bottom: 6px;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  font: bold 14px/1.3 ui-monospace, monospace;
+}
+.copyHeading span { white-space: nowrap }
+.copyDrawing { padding: 12px 0 }
+.copyDrawing > div { flex: 1 }
+.copyDrawing strong { font-size: 17px }
+.copyDrawing svg { flex: none; width: 33%; max-width: 145px }
+.copyDrawing p[role=status] { color: inherit; margin: 3px 0 0; font: inherit }
+.copyPaper .copyActions {
+  border-top: 2px dashed #42689870;
+  position: relative;
+  padding-top: 10px;
+  flex-wrap: wrap;
+}
+.copyActions::before, .copyActions::after {
+  content: '';
+  position: absolute;
+  top: -6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #182f3e;
+}
+.copyActions::before { left: -21px }
+.copyActions::after { right: -21px }
+.copyPaper .copyActions button {
+  flex: 1 0 auto;
+  min-height: 41px;
+  justify-content: center;
+  border: 1px solid #2d5380;
+  padding: 7px 10px;
+  background: #204e80;
+  color: #f5faff;
+  border-radius: 5px;
+  font: inherit;
+  font-weight: 650;
+}
+.copyPaper .copyActions button + button {
+  flex-grow: 0;
+  color: inherit;
+  background: transparent;
+}
+.copyPaper .copyActions button:hover { background: #143962; color: #fff }
+.copyPaper .copyActions button:focus-visible { outline: 3px solid #b75617; outline-offset: 2px }
+#pin-carbon[data-teleport] span, #copyMenu { color: #c5e0ff }
+@media (max-width: 405px) {
+  .copyPaper { padding-block: 9px }
+  .copyPaper .copyHeading { font-size: 12px }
+  .copyDrawing svg { width: 26% }
+  .copyPaper .copyActions { gap: 6px }
+}
