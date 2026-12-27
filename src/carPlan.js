@@ -81,6 +81,8 @@ for (const body of Object.values(bodies)) {
   if (body.tall) body.insets = body.insets.map(([a, b, c], i) => [a, b, i < 4 ? c : [0.035, 0.04, 0.055, 0.09][i - 4]])
   body.rims = body.rows.map(([a, b, c, d], i) => [[nose - body.insets[i][0], a], [wheel, b], [-wheel, c], [body.insets[i][2] - nose, d]])
   body.edge = body.rims.at(-1)
+  body.cap = Math.min(.42, nose - wheel - body.r - .07)
+  body.mirror = cowl[0] - .24
 }
 
 // Height at u on a line of points that runs from the nose to the tail.
@@ -99,6 +101,52 @@ export function lid({ line, edge, wide, cowl, deck }, u, w) {
   return low + (middle - low) * (1 - arc(w / (wide - 0.1)))
 }
 
+// The same stations round the bumper, for the coachwork and the walker's feet.
+export const endStations = [0, .3, .6, .8, .92, .985]
+export const bend = u => 1 - .034 * (Math.max(0, Math.abs(u) - .5) / 1.4) ** 2
+export const curve = (f, n) => 1 - (1 - f ** n) ** (1 / n)
+export function endPoint(body, e, i, f) {
+  const { nose, wide, cap, insets, square, rims } = body
+  const from = nose - cap
+  const x = e * (from + (cap - insets[i][e > 0 ? 0 : 2]) * (1 - curve(f, square ?? 3.2)))
+  const w = f * (wide - insets[i][1]) * bend(from), h = along(rims[i], x)
+  return [x, h + (i > 5 ? (i - 5) / 2 * (lid(body, x, w) - along(body.edge, x)) : 0), w]
+}
+
+// Project the bumper and lamp rows once per body. At the edge a boot rests
+// on the bumper, not the full height of the bonnet or tailgate.
+function endRows(body, e) {
+  return [2, 3, 4, 5, 6, 7].map(i => [...endStations, 1].map(f => endPoint(body, e, i, f)))
+}
+function endHeight(rows, distance, w, lid) {
+  let last, height
+  for (const row of rows) {
+    let i = 1
+    while (i < row.length - 1 && row[i][2] < w) i++
+    const a = row[i - 1], b = row[i], t = Math.min(1, (w - a[2]) / (b[2] - a[2]))
+    const edge = Math.abs(a[0] + (b[0] - a[0]) * t), h = a[1] + (b[1] - a[1]) * t
+    if (distance >= edge) return last === undefined ? h : h + (height - h) * (distance - edge) / (last - edge)
+    last = edge
+    height = h
+  }
+  return lid
+}
+for (const body of Object.values(bodies)) {
+  const { nose, wide, r, mirror, spare } = body
+  body.front = endRows(body, 1)
+  body.back = endRows(body, -1)
+  // Keep the mirrors local to their short stems. A full-width rectangle
+  // would block the whole passage alongside two cars parked side by side.
+  const quarter = rows => rows[0].slice(1).map(([x, , w]) => [x, w])
+  const side = [
+    ...quarter(body.front),
+    [mirror + .06, wide], [mirror + .06, wide + .155], [mirror - .05, wide + .155], [mirror - .05, wide],
+    [-.5, wide], ...quarter(body.back).reverse(),
+  ]
+  if (spare) side.push([-nose, r], [-nose - .14, r])
+  body.outline = [...side, ...side.map(([u, w]) => [u, -w]).reverse()]
+}
+
 export function carPlan(x, z, angle, type, H, lift = 0.066) {
   // About every third saloon is an old Zhiguli.
   const body = bodies[type === 'car' && Math.abs(Math.round(x * 7 + z * 13)) % 3 === 1 ? 'classic' : type]
@@ -111,6 +159,12 @@ export function carPlan(x, z, angle, type, H, lift = 0.066) {
   const plane = (u, v) => base + grade * u + cross * v
   function top(X, Z) {
     const u = (X - x) * cosine + (Z - z) * sine, v = (Z - z) * cosine - (X - x) * sine, w = Math.abs(v), low = lid(body, u, w)
+    if (body.spare && u < .06 - nose && w < body.r)
+      return plane(u, v) + 1.02 + Math.sqrt(body.r ** 2 - w ** 2)
+    if ((u < deck[0] || u > cowl[0]) && Math.abs(u) > nose - body.cap)
+      return plane(u, v) + endHeight(u > 0 ? body.front : body.back, Math.abs(u), w, low)
+    if (u >= body.mirror - .05 && u <= body.mirror + .06 && w > wide - .03)
+      return plane(u, v) + along(body.edge, body.mirror) + .165
     // Between the screens the sides lean in from the ledge to the roof.
     const side = u > cowl[0] || u < deck[0] ? 0 : Math.max(0, Math.min(1, (wide - belt - w) / (wide - belt - roof)))
     return plane(u, v) + low + side * (along(line, u) - camber * arc(w / roof) - low)

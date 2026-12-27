@@ -1,5 +1,5 @@
 import { Color } from 'three'
-import { along, lid, roofAt } from './carPlan.js'
+import { along, bend, curve, endPoint, endStations, lid, roofAt } from './carPlan.js'
 
 // Three kinds of wheels, lamps and grilles on one sheet, in cells of 128 pixels.
 export const cell = 128
@@ -162,13 +162,11 @@ class Part {
 // Everything but the wheels. `far` leaves out what is narrower than a pixel from 100 m.
 export function shell(body, far) {
   const part = new Part(), { nose, wide, wheel, r, roof, rows, rims, insets, cowl, brow, crown, deck, panes, square, strip, clad, tall, belt } = body
-  const arch = r + .05, cap = min(.42, nose - wheel - arch - .02), low = rows[0][1]
-  const levels = far ? [0, 2, 4, 5, 7] : [...rows.keys()], fronts = far ? [0, .6, .985] : [0, .3, .6, .8, .92, .985]
+  const arch = r + .05, cap = body.cap, low = rows[0][1]
+  const levels = far ? [0, 2, 4, 5, 7] : [...rows.keys()], fronts = far ? [0, .6, .985] : endStations
   // The lid of the boot ends beside the lamps.
   const backs = far ? fronts : [0, .3, .588, .6, .8, .92, .985], sill = levels.indexOf(4)
   // Narrower towards both ends in plan, and round at the corners.
-  const bend = u => 1 - .034 * (max(0, abs(u) - .5) / 1.4) ** 2
-  const curve = (f, n) => 1 - (1 - f ** n) ** (1 / n)
   const flank = (u, h) => {
     let i = 1
     while (i < 7 && along(rims[i], u) < h) i++
@@ -197,11 +195,7 @@ export function shell(body, far) {
       rib[sill] = rib[sill - 1].map((x, i) => mix(x, rib[sill + 1][i], .3))
       return rib
     }
-    const from = nose - cap
-    return levels.map(i => {
-      const x = e * (from + (cap - insets[i][e > 0 ? 0 : 2]) * (1 - curve(f, square ?? 3.2))), w = f * (wide - insets[i][1]) * bend(from), h = along(rims[i], x)
-      return [x, h + (i > 5 ? (i - 5) / 2 * (lid(body, x, w) - along(body.edge, x)) : 0), w]
-    })
+    return levels.map(i => endPoint(body, e, i, f))
   })
   const way = [0]
   for (let j = 1; j < ribs.length; j++) way.push(way[j - 1] + hypot(...ribs[j][sill].map((x, i) => x - ribs[j - 1][sill][i])))
@@ -282,7 +276,7 @@ export function shell(body, far) {
   if (far) return part.finish()
 
   // Mirrors, handles and plates.
-  const root = cowl[0] - .24, ledge = along(body.edge, root), casing = square ? trim : paint
+  const root = body.mirror, ledge = along(body.edge, root), casing = square ? trim : paint
   const [stern, bow] = [[-.05, 0], [.06, .024]].map(([d, t]) => [[wide - .03, .04 + t], [wide + .155 - t, .04 + t], [wide + .15 - 2 * t, .165 - t], [wide - .03, .165 - 2 * t]].map(([w, h]) => [root + d, ledge + h, w]))
   for (let i = 0; i < 4; i++) part.add([stern[i], stern[(i + 1) % 4], bow[(i + 1) % 4], bow[i]].reverse(), casing)
   part.add([...bow].reverse(), casing)

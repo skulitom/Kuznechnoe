@@ -49,7 +49,7 @@ export function addLandings(data, terrain, add) {
   if (ids.has(166152622)) {
     for (const [x, z, angle, , type, lift] of parked) {
       const plan = carPlan(x, z, angle, type, terrain, lift)
-      add(site(x, z, plan.length, plan.width, angle).ring, plan.top)
+      add(plan.body.outline.map(([u, v]) => plan.point(u, v)), plan.top)
     }
   }
   if (ids.has(197684472)) {
