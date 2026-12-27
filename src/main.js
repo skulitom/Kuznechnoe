@@ -273,6 +273,7 @@ import { popperId, popperPack } from './popperPlan.js'
 import { tuesday } from './partField.js'
 import { isRare, rareIds, rareSpots } from './rarePlan.js'
 import { cookPlay } from './cooking.js'
+import { breakfastDishes, mealPrompt } from './teaPlan.js'
 import { teaPlay } from './teaPlay.js'
 import { recipes } from './cookPlan.js'
 import { food, foodCount, fromFire, isFood, isRest, roomFor, single } from './foodPlan.js'
@@ -292,7 +293,7 @@ import { lineText, lineWords, putLine, sign } from './lineSign.js'
 import { nudge } from './nudge.js'
 import { staffClothes } from './staffPlan.js'
 import { crackerKinds, isCracker } from './crackerPlan.js'
-import { seasons, skies, periods, events, loadPreferences, readPreference, savePreference } from './conditions.js'
+import { seasons, skies, periods, events, dawnConditions, loadPreferences, readPreference, savePreference } from './conditions.js'
 import { readWalkLink, shareWalk, walkCoordinates } from './walkLink.js'
 import { eastMap, eastGrade } from './eastRidge.js'
 import { gradeSquare, treeVisit } from './plazas.js'
@@ -1751,6 +1752,7 @@ let turningDay = false
 function nightPasses(turn, automatic, resumedDay) {
   turningDay = true
   const beforeDay = s.watch?.day, beforeShift = s.discoveries
+  const next = dawnConditions(s, friends.others)
   lids.night(() => {
     turningDay = false
     if (turn() === false) return
@@ -1786,7 +1788,6 @@ function nightPasses(turn, automatic, resumedDay) {
     }
     if (lead) {
       for (const set of ['study', 'lounge']) if (world.tv[set].on) switchTV(false, set)
-      const next = s.watch ? { season: 1, weather: 'clear', event: 'none', timeOfDay: 'morning' } : { timeOfDay: 'morning' }
       for (const [key, value] of Object.entries(next)) {
         if (s[key] === value) continue
         s[key] = value
@@ -3246,7 +3247,7 @@ function syncDoor() {
     const own = cuppa.breakfast && s.tea.settings
     const name = act === 'boil' ? tr('Поставить чайник', 'Put the kettle on')
       : act === 'brew' ? tr('Заварить чай', 'Brew the tea')
-        : act === 'bun' ? own ? tr('Взять свою ватрушку', 'Take your curd bun') : tr('Взять ватрушку', 'Take the curd bun')
+        : act === 'meal' ? tr(...mealPrompt(cuppa.breakfast.id, own))
         : act === 'take' ? own ? tr('Взять свой чай', 'Take your tea') : tr('Взять чай', 'Take the tea')
           : act === 'wait' ? ''
             : who?.me ? tr('Налить себе чаю', 'Pour yourself some tea')
@@ -4861,7 +4862,7 @@ async function start() {
   }
   function tasted(id) {
     grandma?.tasted(id)
-    if (id === 'home-tea' || id === 'vatrushka') bag.learn(id)
+    if (id === 'home-tea' || id === 'vatrushka' || breakfastDishes.includes(id)) bag.learn(id)
     bag.taste(id)
     if (isPart(id)) {
       if (aid?.salvage(id)) tell(tr('Антенна шепчет. Кто-то называет завтрашнюю дату.', 'The aerial whispers tomorrow’s date.'), 4200)

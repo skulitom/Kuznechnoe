@@ -5,7 +5,7 @@ import { pickerLines } from './pickerLines.js'
 import { watchPost } from './pickerPlan.js'
 
 // At breakfast Grandma uses the same wordless invitations and toast.
-const mealSounds = { forEveryone: 'greet', byNapkin: 'askKettle', breakfast: 'greet', poured: 'askKettle', bun: 'hello', together: 'toast', bite: 'stroke' }
+const mealSounds = { forEveryone: 'greet', byNapkin: 'askKettle', breakfast: 'greet', poured: 'askKettle', plate: 'hello', together: 'toast' }
 const aside = new Set(['wave', 'shush', 'stroke', 'gather', 'pulse'])
 const greetings = ['wave', 'hello', 'back'], dressings = ['help', 'bandage']
 
@@ -100,7 +100,7 @@ export function dialogue(s, decode, output, { covered, caption, pickerPose, redu
     if (!present(line)) return
     if (key === 'wave') key = greetings[waves++ % greetings.length]
     if (key === 'help') key = dressings[help++ % dressings.length]
-    const words = tr(...(picker ? pickerLines[key] : grandmaLines[key] ?? breakfastLines[key]))
+    const words = tr(...(picker ? pickerLines[key] : grandmaLines[key] ?? breakfastLines(s.tea)[key]))
     const take = dialogueTakes[mealSounds[key] ?? key]
     if (button && (!take || !output())) return
     stop()

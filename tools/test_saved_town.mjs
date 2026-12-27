@@ -504,7 +504,7 @@ test('a returning walker catches up once without clearing the current shared tow
   host.bag.rememberGrandma('sew')
   host.friends.discover(questBits(host.s, host.bag))
   assert.ok(host.bag.takeBreakfast('home-tea'))
-  assert.ok(guest.bag.takeBreakfast('vatrushka'))
+  assert.ok(guest.bag.takeBreakfast(guest.s.tea.dish))
   assert.equal(host.s.tea.breakfast, 2)
   assert.equal(guest.s.tea.breakfast, 1)
   await until(() => host.s.tea.settings?.[1] === 1 && guest.s.tea.settings?.[0] === 2)

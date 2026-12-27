@@ -6,7 +6,7 @@ import { play } from '../src/gameMode.js'
 import { grandmaTrail } from '../src/grandmaOutdoors.js'
 import { grandmaPlay } from '../src/grandmaPlay.js'
 import { pocket } from '../src/pocket.js'
-import { bun, glass, spot } from '../src/teaPlan.js'
+import { breakfastDishes, glass, spot } from '../src/teaPlan.js'
 
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
@@ -43,7 +43,7 @@ test('a first morning greeting gets one invitation, and a sip in company counts 
 })
 
 test('Grandma points out the folded napkin only when greeted over a shared breakfast', () => {
-  for (const [breakfast, cue] of [[3, 'forEveryone'], [1, 'byNapkin'], [2, 'bun']]) {
+  for (const [breakfast, cue] of [[3, 'forEveryone'], [1, 'byNapkin'], [2, 'plate']]) {
     const { grandma, s, lines, run } = visit()
     s.watch = { day: 1 }
     s.tea = { breakfast, settings: [breakfast, 3, null, null], boil: null }
@@ -74,9 +74,9 @@ test('later breakfasts get no announcement but a missed first toast is still pos
 test('the breakfast reply follows the plate and does not toast a walker in another room', () => {
   const { grandma, s, bag, lines } = visit()
   s.watch = { day: 1 }
-  s.tea = { breakfast: 1, boil: null }
-  assert.ok(bag.takeBreakfast(bun))
-  s.food = bun
+  s.tea = { breakfast: 1, boil: null, dish: breakfastDishes[s.season] }
+  assert.ok(bag.takeBreakfast(s.tea.dish))
+  s.food = s.tea.dish
   assert.ok(grandma.use('greet'))
   assert.deepEqual(lines, ['poured'])
   s.food = glass

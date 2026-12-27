@@ -1,18 +1,31 @@
-import { glass } from './teaPlan.js'
+import { breakfastDishes, glass, plateNames } from './teaPlan.js'
 
-// These short replies are captioned in both languages.
-export const breakfastLines = {
-  forEveryone: ['Я всем чаю налила, ватрушки ещё тёплые. Тебе салфетку веером сложила.',
-    'Tea for everyone, and the buns are still warm. I folded your napkin into a fan.'],
-  breakfast: ['На кухне чай и тёплая ватрушка.',
-    'Tea and a warm bun in the kitchen.'],
-  byNapkin: ['Твой чай у салфетки, я её веером сложила.', 'Yours is the tea by the folded napkin.'],
-  poured: ['Твой чай на синем блюдце.',
-    'Your tea’s on the blue saucer.'],
-  bun: ['Ватрушка на кухне твоя. Нюша уже завтракала, что бы она ни говорила.',
-    'That curd bun in the kitchen is yours. Nyusha’s had her breakfast, whatever she tells you.'],
-  together: ['Ну, давай чайку со мной. У меня свой стакан.', 'Come have a sip with me. I’ve got my own glass.'],
-  bite: ['С изюмом, как ты любишь.', 'Extra raisins, just how you like it.'],
+const dishes = {
+  'home-borsch': ['Чай на кухне. В борщ я тебе сметанки положила.',
+    'Tea’s in the kitchen. I put a little sour cream in your borscht.'],
+  'home-pancakes': ['На кухне чай и блины. Верхний с хрустящим краешком, как ты любишь.',
+    'Tea and pancakes in the kitchen. The top one’s got that crispy edge you like.'],
+  'home-peppers': ['Чай налила. На кухне фаршированные перцы, с рисом.',
+    'I’ve poured the tea. There are stuffed peppers in the kitchen, the ones with rice.'],
+  'home-olivier': ['На кухне чай и оливье. Что ж теперь, до Нового года ждать?',
+    'Tea and Olivier salad in the kitchen. Who says we have to wait for New Year?'],
+}
+
+export function breakfastLines(tea) {
+  const dish = tea?.dish ?? breakfastDishes[1]
+  const [ru, , en] = plateNames[dish]
+  return {
+    breakfast: dishes[dish],
+    forEveryone: [`Всем налила чаю, на столе ${ru}. Тебе салфетку веером сложила.`,
+      `Tea and ${en} for everyone. I folded your napkin into a fan.`],
+    byNapkin: ['Твой чай у салфетки, я её веером сложила.', 'Your tea’s by the folded napkin.'],
+    poured: ['Твой чай на синем блюдце.', 'Your tea’s on the blue saucer.'],
+    plate: tea?.settings
+      ? [`Тебе оставила ${ru} у салфетки. Видишь веер?`, `I left you ${en} by the napkin. See the little fan?`]
+      : [`На кухне тебе ${ru}. Нюша уже завтракала, что бы она ни говорила.`,
+        `I left you ${en} in the kitchen. Nyusha’s had her breakfast, whatever she tells you.`],
+    together: ['Ну, давай чайку со мной. У меня свой стакан.', 'Come have a sip with me. I’ve got my own glass.'],
+  }
 }
 
 export function breakfastCue(s, bag) {
@@ -20,7 +33,7 @@ export function breakfastCue(s, bag) {
   const left = s.tea?.breakfast
   if (left === 3) return s.tea.settings ? 'forEveryone' : 'breakfast'
   if (left & 1) return s.tea.settings ? 'byNapkin' : 'poured'
-  if (left & 2) return 'bun'
+  if (left & 2) return 'plate'
   if (bag.portions(glass)) return 'together'
 }
 

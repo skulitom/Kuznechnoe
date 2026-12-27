@@ -1,4 +1,4 @@
-import { Backpack, ChevronDown, Coffee, Cookie, FileText, Footprints, NotebookPen, Package, House, Ticket, Trash2, WifiOff } from 'lucide'
+import { Backpack, ChevronDown, Coffee, Cookie, CookingPot, EggFried, FileText, Footprints, NotebookPen, Package, House, Salad, Soup, Ticket, Trash2, WifiOff } from 'lucide'
 import { bagArt } from './bagArt.js'
 import { tokenArt } from './collection.js'
 import { garmentArt } from './equipmentPortrait.js'
@@ -6,7 +6,10 @@ import { discoveryList, savedDiscoveries } from './fieldNotes.js'
 import { tr } from './language.js'
 import { inspectionName } from './pocketMirror.js'
 
-const shapes = { backpack: Backpack, 'home-tea': Coffee, vatrushka: Cookie, felt: Footprints }
+const shapes = {
+  backpack: Backpack, 'home-tea': Coffee, vatrushka: Cookie, felt: Footprints,
+  'home-borsch': Soup, 'home-pancakes': EggFried, 'home-peppers': CookingPot, 'home-olivier': Salad,
+}
 const papers = {
   grandma: [House, 'Бабушка', 'Grandma'],
   bin: [Trash2, 'Мусорный бак', 'Rubbish bin'],

@@ -4,17 +4,17 @@ import { food, foodCount, roomFor } from './foodPlan.js'
 import { flatStep } from './flatPlan.js'
 import { flatRoom } from './stairPlan.js'
 import { story } from './gameMode.js'
-import { apply, boilTime, breakfastAt, breakfastPlaces, bun, bunAt, chairs, fresh, full, glass, hot, kettleAt, places, readDeed, readTea, spans, spot, steaming, tableTop, teapotAt, worktop, writeDeed, writeTea } from './teaPlan.js'
+import { apply, boilTime, breakfastAt, breakfastDishes, breakfastPlaces, mealAt, chairs, fresh, full, glass, hot, kettleAt, places, readDeed, readTea, spans, spot, steaming, tableTop, teapotAt, worktop, writeDeed, writeTea } from './teaPlan.js'
 
 const { hypot, min, sin, cos } = Math
 const kettle = spot(kettleAt, worktop + .12), teapot = spot(teapotAt, tableTop + .07), hob = spot(stove)
 const cups = places.map(at => spot(at, tableTop + .06))
 const servings = (cup, plate) => [
   { bit: 1, act: 'take', id: glass, at: spot(cup, tableTop + .06) },
-  { bit: 2, act: 'bun', id: bun, at: spot(plate, tableTop + .035) },
+  { bit: 2, act: 'meal', at: spot(plate, tableTop + .035) },
 ]
-const breakfast = servings(breakfastAt, bunAt)
-const laid = breakfastPlaces.map(p => servings(p.cup, p.bun))
+const breakfast = servings(breakfastAt, mealAt)
+const laid = breakfastPlaces.map(p => servings(p.cup, p.meal))
 const flat = (a, b) => hypot(a.x - b.x, a.z - b.z)
 
 // Making tea in the kitchen of the flat, and pouring it for whoever sits at
@@ -27,6 +27,7 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     // Each walker has a place of their own. A host's kettle updates and
     // changes of seat cannot refill anyone's plate.
     get placemat() { return story() && s.watch?.day > 0 },
+    get dish() { return this.placemat ? breakfastDishes[s.season] ?? breakfastDishes[1] : undefined },
     get breakfast() { return this.placemat ? 3 & ~bag.breakfast : 0 },
     get mySlot() { return slot() },
     // Keep the shared teapot independent of the servings saved with each bag.
@@ -43,7 +44,7 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
       return table
     },
   }
-  let previous, waiting = 0, last = clock(), day = s.watch?.day
+  let previous, previousDish, waiting = 0, last = clock(), day = s.watch?.day
 
   const here = () => s.mode === 'walk' && !s.wave && !s.binoculars && s.stairStep === flatStep && flatRoom(s.x, s.z) === 'kitchen'
   // Everybody at the table, by the place of their seat.
@@ -75,9 +76,9 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     const settings = tea.settings
     const own = settings ? laid[tea.mySlot] : breakfast
     for (const item of own) {
-      if (tea.breakfast & item.bit) offers.push({ act: item.act, breakfast: item, off: offBy(item.at) })
+      if (tea.breakfast & item.bit) offers.push({ act: item.act, breakfast: { ...item, id: item.id ?? tea.dish }, off: offBy(item.at) })
     }
-    // In a crowded place setting a friend's bun may be only a few degrees
+    // In a crowded place setting a friend's plate may be only a few degrees
     // from our glass. Don't reach past their saucer or pour through it.
     settings?.forEach((left, i) => {
       if (!left || i === tea.mySlot) return
@@ -209,7 +210,8 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     // A friend can clear a cold plate while we stand still by the table.
     if (s.stairStep !== flatStep || flat(teapot, s) >= 7) return false
     const settings = tea.settings
-    const changed = settings ? settings.some((left, i) => left !== previous?.[i]) : !!previous
+    const changed = previousDish !== tea.dish || (settings ? settings.some((left, i) => left !== previous?.[i]) : !!previous)
+    previousDish = tea.dish
     previous = settings
     const lively = tea.boil !== null || tea.act || tea.pot && tea.brewed < steaming || tea.cups.some((n, i) => n && tea.since[i] < steaming) ||
       tea.poured < steaming && (settings ? settings.some(left => left & 1) : tea.breakfast & 1)
@@ -224,7 +226,7 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     target, use, requested, match, step, row: () => writeTea(tea), fresh: reset,
     status: () => {
       const found = target(), settings = tea.settings
-      return { boil: tea.boil, hot: hot(tea), pot: tea.pot, cups: [...tea.cups], ...(tea.breakfast && { breakfast: tea.breakfast }), ...(settings && { settings }), busy: tea.act?.act ?? null, offer: found ? { act: found.act, ...(found.place !== undefined && { place: found.place }), ...(found.who && { who: found.who.me ? 'me' : found.who.slot }) } : null }
+      return { boil: tea.boil, hot: hot(tea), pot: tea.pot, cups: [...tea.cups], ...(tea.dish && { dish: tea.dish }), ...(tea.breakfast && { breakfast: tea.breakfast }), ...(settings && { settings }), busy: tea.act?.act ?? null, offer: found ? { act: found.act, ...(found.place !== undefined && { place: found.place }), ...(found.who && { who: found.who.me ? 'me' : found.who.slot }) } : null }
     },
   }
 }

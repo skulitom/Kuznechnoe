@@ -740,7 +740,7 @@ export function* furnishFlat(root, surface, patterns = flatPatterns(surface)) {
   yield
   const showWindows = flatWindows(root, group => fittings(group, maps, lights), kit.veils)
   yield
-  const showTea = teaThings(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }))
+  const showTea = teaThings(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }), material => lighting(material, lights))
   yield
   const showBeds = studyBedding(root, group => fittings(group, maps, lights))
   const showSofa = sofaCushions(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }))

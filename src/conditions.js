@@ -1,3 +1,4 @@
+import { canSet, sharedDial } from './dialPlan.js'
 import { ownKey, ownName, story } from './gameMode.js'
 import { periods, savedStoryWatch } from './storyClock.js'
 
@@ -27,6 +28,14 @@ export const events = ['none', 'new-year']
 const seasonIds = seasons.map(name => name.toLowerCase())
 
 export const storyStart = Object.freeze({ season: 'summer', weather: 'clear', timeOfDay: 'morning', event: 'none' })
+
+// The town follows a fully repaired dial, even when a guest carries it.
+// Everyone wakes to the usual clear sky and hour.
+export function dawnConditions(s, others) {
+  if (!s.watch) return { timeOfDay: 'morning' }
+  const level = sharedDial(s.dial, others)
+  return { ...storyStart, season: canSet(level, 'season') ? s.season : seasonIds.indexOf(storyStart.season) }
+}
 
 // A link overrides only the choices it specifies. Saved values and URL
 // parameters are both untrusted, including on older standalone builds.

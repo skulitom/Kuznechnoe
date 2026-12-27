@@ -8,6 +8,7 @@ import { notebook } from '../src/notebook.js'
 import { pocket } from '../src/pocket.js'
 import { clues } from '../src/questTracker.js'
 import { deckId } from '../src/tapeList.js'
+import { breakfastDishes, glass } from '../src/teaPlan.js'
 
 const art = () => ''
 const keys = rows => rows.map(row => row.id)
@@ -60,16 +61,24 @@ test('a stamp reveals its own digit only, and a reading never explains the next 
   assert.deepEqual(keys(fieldNotes({}, bag, 'watch')), ['stamp-watch'])
 })
 
-test('only a first taste records recovery, and Explore never gains story notes', () => {
+test('each seasonal dish and the tea earn separate recovery notes on first taste', () => {
   play('tuesday')
-  const bag = bagFrom({ neural: true, food: { 'home-tea': 1, vatrushka: 1 } })
-  for (const [item, effect] of [['home-tea', '60 ед. здоровья'], ['vatrushka', '12 ед. здоровья']]) {
+  const menu = [glass, ...breakfastDishes]
+  const bag = bagFrom({ neural: true, food: Object.fromEntries(menu.map(id => [id, 1])) })
+  for (const item of menu) {
     assert.deepEqual(fieldNotes({}, bag, item), [])
-    bag.learn(item)
-    assert.ok(fieldNotes({}, bag, item)[0].detail.includes(effect))
+    assert.ok(!notebook({}, bag, art).includes(`data-note-item="${item}"`))
+    assert.ok(bag.learn(item))
+    const [entry] = fieldNotes({}, bag, item)
+    assert.match(entry.detail, /60 ед. здоровья/)
+    assert.equal(entry.detail.includes('Танк'), item === 'home-borsch')
+    assert.ok(notebook({}, bag, art).includes(`data-note-item="${item}"`))
   }
+  assert.ok(bag.syncNotes(ids(discoveryList({}, bag))))
+  assert.deepEqual(keys(savedDiscoveries(bag.archive)).filter(item => menu.includes(item)), menu)
+  assert.match(savedDiscoveries(['vatrushka'])[0].notes[0].detail, /12 ед. здоровья/)
   play('explore')
-  assert.deepEqual(fieldNotes({}, bag, 'home-tea'), [])
+  for (const item of menu) assert.deepEqual(fieldNotes({}, bag, item), [])
   assert.deepEqual(discoveryList({}, bag), [])
 })
 

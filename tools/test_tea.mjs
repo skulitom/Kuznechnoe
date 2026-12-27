@@ -11,13 +11,14 @@ import { forageSounds } from '../src/forageSound.js'
 import { play } from '../src/gameMode.js'
 import { pocket } from '../src/pocket.js'
 import { flatRoom } from '../src/stairPlan.js'
-import { apply, boilTime, breakfastAt, breakfastPlaces, bun, bunAt, chairs, fresh, full, glass, hot, kettleAt, matAt, places, potful, readDeed, readTea, spans, spot, tableTop, teapotAt, writeDeed, writeTea } from '../src/teaPlan.js'
+import { apply, boilTime, breakfastAt, breakfastDishes, breakfastPlaces, mealAt, mealPrompt, chairs, fresh, full, glass, hot, kettleAt, matAt, places, potful, readDeed, readTea, spans, spot, tableTop, teapotAt, writeDeed, writeTea } from '../src/teaPlan.js'
 import { teaPlay } from '../src/teaPlay.js'
 
 const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : /ImageData$/.test(k) ? (w, h) => ({ data: new Uint8ClampedArray(4 * w * h || 4) }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) }
 globalThis.Path2D ??= class { rect() {} ellipse() {} moveTo() {} }
 
+const pancakes = 'home-pancakes'
 const memory = (value = null) => ({ getItem: () => value, setItem: (_, v) => { value = v } })
 const floor = spot([0, 0]).y, away = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
@@ -153,7 +154,7 @@ test('a fresh story starts with breakfast on the table, and each serving survive
   }
   let me = open()
   assert.equal(me.s.tea.breakfast, 3)
-  for (const [at, action, id, left] of [[bunAt, 'bun', bun, 1], [breakfastAt, 'take', glass, 0]]) {
+  for (const [at, action, id, left] of [[mealAt, 'meal', pancakes, 1], [breakfastAt, 'take', glass, 0]]) {
     me.table(at)
     assert.equal(me.tea.use(), action)
     assert.equal(me.s.food, id)
@@ -170,13 +171,46 @@ test('a fresh story starts with breakfast on the table, and each serving survive
   brewed(me)
 })
 
+test('the seasonal plate changes with the dial until taken, with tea in every season', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const names = ['borscht', 'pancakes', 'stuffed peppers', 'Olivier salad']
+  assert.deepEqual(breakfastDishes, ['home-borsch', pancakes, 'home-peppers', 'home-olivier'])
+  for (const [season, id] of breakfastDishes.entries()) {
+    const store = memory()
+    const me = maker({ store, fits: item => item === id || item === glass })
+    me.s.watch = { day: 1 }
+    me.table(mealAt)
+    me.s.season = (season + 1) % 4
+    assert.equal(me.tea.use(), 'full')
+    me.s.season = season
+    assert.equal(me.tea.target().breakfast.id, id)
+    assert.equal(mealPrompt(id, false)[1], 'Take the ' + names[season])
+    assert.equal(mealPrompt(id, true)[1], 'Take your ' + names[season])
+    assert.equal(me.tea.use(), 'meal')
+    assert.equal(me.s.food, id)
+    me.s.season = (season + 1) % 4
+    assert.equal(me.bag.portions(id), food(id).portions)
+    assert.notEqual(me.tea.target()?.act, 'meal')
+    const back = maker({ store })
+    back.s.watch = me.s.watch
+    back.s.season = me.s.season
+    assert.equal(back.s.tea.breakfast, 1)
+    assert.ok(!back.bag.takeBreakfast(back.s.tea.dish))
+    back.table(breakfastAt)
+    assert.equal(back.tea.use(), 'take')
+    assert.equal(back.s.food, glass)
+    assert.equal(back.s.tea.breakfast, 0)
+  }
+})
+
 test('a new morning sets out both dishes again, even if only one was taken', t => {
   play('tuesday')
   t.after(() => play('explore'))
   const store = memory()
   let me = maker({ store })
   me.s.watch = { day: 4 }
-  for (const [at, action, left] of [[breakfastAt, 'take', 2], [bunAt, 'bun', 1]]) {
+  for (const [at, action, left] of [[breakfastAt, 'take', 2], [mealAt, 'meal', 1]]) {
     me.table(at)
     assert.equal(me.tea.use(), action)
     const day = me.s.watch.day
@@ -199,10 +233,10 @@ test('only story mornings set out breakfast, and full pockets leave both serving
   const me = maker({ fits: () => false })
   me.s.watch = { day: 1 }
   assert.equal(me.s.tea.breakfast, 0)
-  assert.ok(!me.bag.takeBreakfast(bun))
+  assert.ok(!me.bag.takeBreakfast(pancakes))
   play('tuesday')
   t.after(() => play('explore'))
-  for (const at of [breakfastAt, bunAt]) {
+  for (const at of [breakfastAt, mealAt]) {
     me.table(at)
     assert.equal(me.tea.use(), 'full')
     assert.equal(me.s.tea.breakfast, 3)
@@ -322,18 +356,18 @@ test('host, guest and late arrival can each have breakfast without taking a shar
   for (const me of [host, guest]) {
     me.table(breakfastAt)
     assert.equal(me.tea.use(), 'take')
-    me.table(bunAt)
-    assert.equal(me.tea.use(), 'bun')
+    me.table(mealAt)
+    assert.equal(me.tea.use(), 'meal')
   }
   deliver()
   assert.ok(late.tea.match(host.tea.row()))
   assert.equal(late.s.tea.breakfast, 3)
-  late.table(bunAt)
-  assert.equal(late.tea.use(), 'bun')
+  late.table(mealAt)
+  assert.equal(late.tea.use(), 'meal')
   late.table(breakfastAt)
   assert.equal(late.tea.use(), 'take')
   for (const me of people) {
-    assert.equal(me.bag.amount(bun), 1)
+    assert.equal(me.bag.amount(pancakes), 1)
     assert.equal(me.bag.amount(glass), 1)
     assert.deepEqual(me.s.tea.cups, [0, 0, 0, 0, full])
     assert.equal(me.tea.row(), host.tea.row())
@@ -437,7 +471,7 @@ test('the kettle, the pot and the glasses move and fill, clear of everything on 
   })
   assert.ok(still.some(p => away(p, teapotAt) < .09), 'the teapot stands there')
   for (const p of places) assert.ok(still.every(q => away(p, q) > .034), `nothing stands at ${p}`)
-  for (const [p, radius] of [[breakfastAt, .062], [bunAt, .089]]) {
+  for (const [p, radius] of [[breakfastAt, .062], [mealAt, .089]]) {
     assert.ok(still.every(q => away(p, q) > radius), `the saucer fits at ${p}`)
     assert.ok(places.every(q => away(p, q) > radius + .04))
   }
@@ -471,14 +505,14 @@ test('both dishes clear independently, leaving the same mat in place', t => {
   me.s.watch = { day: 1 }
   function plates() {
     update({ season: 1, tea: me.s.tea }, 3)
-    return [bunAt, breakfastAt, matAt].map(at => root.children.some(o => o.isGroup && o.visible && away([o.position.x, -o.position.z], at) < .001))
+    return [mealAt, breakfastAt, matAt].map(at => root.children.some(o => o.isGroup && o.visible && away([o.position.x, -o.position.z], at) < .001))
   }
   assert.deepEqual(plates(), [true, true, true])
   const count = root.children.length
   me.table(breakfastAt)
   me.tea.use()
   assert.deepEqual(plates(), [true, false, true])
-  me.table(bunAt)
+  me.table(mealAt)
   me.tea.use()
   assert.deepEqual(plates(), [false, false, true])
   me.bag.nextDay()
@@ -507,15 +541,15 @@ test('four personal settings stay separate as guests come and go', t => {
   }
   agree()
   for (const slot of [3, 0, 2, 1]) {
-    const me = group[slot], { cup, bun: plate } = breakfastPlaces[slot]
-    for (const [point, bit, id] of [[cup, 1, glass], [plate, 2, bun]]) {
+    const me = group[slot], { cup, meal: plate } = breakfastPlaces[slot]
+    for (const [point, bit, id] of [[cup, 1, glass], [plate, 2, pancakes]]) {
       for (const other of group) {
         if (me === other) continue
         other.stand([1.95, -4.4], point, tableTop + (bit === 1 ? .06 : .035))
         assert.ok(!other.tea.use(), 'never reach past another person’s serving')
       }
       me.stand([1.95, -4.4], point, tableTop + (bit === 1 ? .06 : .035))
-      assert.equal(me.tea.use(), bit === 1 ? 'take' : 'bun')
+      assert.equal(me.tea.use(), bit === 1 ? 'take' : 'meal')
       assert.equal(me.bag.amount(id), 1)
       left[slot] ^= bit
       agree()
@@ -543,22 +577,33 @@ test('the right dishes appear as the group changes, and the last hot glass still
   const root = new T.Group(), draw = apartment(root, () => new T.Texture())
   const visible = pos => root.children.some(c => c.isGroup && c.visible && away([c.position.x, -c.position.z], pos) < .001)
   const table = () => {
-    draw({ season: 1, tea: me.s.tea }, 3)
-    return breakfastPlaces.map(({ cup, bun }) => Number(visible(cup)) + 2 * Number(visible(bun)))
+    draw({ season: me.s.season, tea: me.s.tea }, 3)
+    return breakfastPlaces.map(({ cup, meal }) => Number(visible(cup)) + 2 * Number(visible(meal)))
   }
   me.s.watch = { day: 2 }
+  me.s.season = 1
   me.table(breakfastAt)
   table()
-  assert.ok(visible(breakfastAt) && visible(bunAt))
+  assert.ok(visible(breakfastAt) && visible(mealAt))
   for (const slot of [1, 2, 3]) party.push({ slot, breakfastDay: 2, breakfast: 3 })
   assert.deepEqual(table(), [3, 3, 3, 3])
-  assert.ok(!visible(breakfastAt) && !visible(bunAt))
+  assert.ok(!visible(breakfastAt) && !visible(mealAt))
+  const plates = () => root.children.filter(c => c.visible && c.userData.dish)
+  const summer = plates()
+  for (const season of [0, 2, 3, 1]) {
+    me.s.season = season
+    assert.deepEqual(table(), [3, 3, 3, 3])
+    assert.deepEqual(plates().map(c => c.userData.dish), Array(4).fill(breakfastDishes[season]))
+    assert.equal(new Set(plates().map(c => c.children[0].geometry)).size, 1)
+  }
+  assert.ok(plates().every((plate, i) => plate === summer[i]))
   const made = root.children.length
   me.bag.takeBreakfast(glass)
   party[0].breakfast = 1
   party[1].breakfast = 0
   party.pop()
   assert.deepEqual(table(), [2, 1, 0, 0])
+  assert.equal(plates().length, 1)
   me.tea.step(.1)
   assert.ok(me.tea.step(.1))
   me.tea.step(200)
@@ -568,6 +613,6 @@ test('the right dishes appear as the group changes, and the last hot glass still
   assert.deepEqual(table(), [2, 0, 0, 0])
   party.length = 0
   assert.deepEqual(table(), [0, 0, 0, 0])
-  assert.ok(!visible(breakfastAt) && visible(bunAt))
+  assert.ok(!visible(breakfastAt) && visible(mealAt))
   assert.equal(root.children.length, made)
 })

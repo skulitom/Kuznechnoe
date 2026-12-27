@@ -13,15 +13,27 @@ export const places = [[2.475, -4.56], [2.82, -4.9], [2.46, -4.9], [2.577, -4.53
 export const glass = 'home-tea', full = food(glass).portions
 // Room on the near side for a personal place setting. Leave the shared
 // glasses, including the spare on the corner, available for pouring.
-export const breakfastAt = [2.55, -4.25], bunAt = [2.63, -4.4], bun = 'vatrushka'
+export const breakfastAt = [2.55, -4.25], mealAt = [2.63, -4.4]
+// Same order as the seasons on the dial. A new story starts in summer.
+export const plateNames = {
+  'home-borsch': ['борщ', 'свой', 'borscht'],
+  'home-pancakes': ['блины', 'свои', 'pancakes'],
+  'home-peppers': ['фаршированные перцы', 'свои', 'stuffed peppers'],
+  'home-olivier': ['оливье', 'своё', 'Olivier salad'],
+}
+export const breakfastDishes = Object.keys(plateNames)
+export function mealPrompt(id, own) {
+  const [name, pronoun, dish] = plateNames[id]
+  return own ? [`Взять ${pronoun} ${name}`, `Take your ${dish}`] : [`Взять ${name}`, `Take the ${dish}`]
+}
 export const matAt = [2.584, -4.325]
 // The small linen runners fit between the candle, biscuits and spare glass.
 // Each colour keeps its own place, even when somebody leaves the walk.
 export const breakfastPlaces = [
-  { cup: [2.533, -4.28], bun: [2.619, -4.195] },
-  { cup: [2.351, -4.515], bun: [2.504, -4.455] },
-  { cup: [2.323, -4.29], bun: [2.434, -4.235] },
-  { cup: [2.716, -4.39], bun: [2.601, -4.365] },
+  { cup: [2.533, -4.28], meal: [2.619, -4.195] },
+  { cup: [2.351, -4.515], meal: [2.504, -4.455] },
+  { cup: [2.323, -4.29], meal: [2.434, -4.235] },
+  { cup: [2.716, -4.39], meal: [2.601, -4.365] },
 ]
 // How many glasses one pot makes.
 export const potful = 6

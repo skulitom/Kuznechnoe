@@ -7,6 +7,10 @@ import { recoveryNote } from './provisions.js'
 import { clues } from './questTracker.js'
 import { hookId, wireId } from './strandTools.js'
 import { deckId } from './tapeList.js'
+import { breakfastDishes, glass } from './teaPlan.js'
+
+// Earlier notebooks may still have a tasting note for the bakery bun.
+const meals = [glass, ...breakfastDishes, 'vatrushka'].map(item => [item, recoveryNote(item)])
 
 // A page is created by its first observation. Keep the evidence in the save,
 // so an item can leave the bag and its notes can still change language.
@@ -180,8 +184,8 @@ function observed(s, bag, keep) {
     ['Рукава меняются теплом. На улице стало легче и в жару, и в мороз.', 'The sleeves trade heat. Both hot and cold weather feel milder now.'])
   note(bag.fitted?.('felt'), 'felt', 'cushion', ['Мягкая посадка', 'Soft landing'],
     ['В каждой пятке будто спрятан сугроб. Даже камни стали мягче.', 'A snowdrift in each heel. Even the rocks feel softer.'])
-  for (const item of ['home-tea', 'vatrushka']) {
-    note(knows(item), item, item, ['Восстановление', 'Recovery'], recoveryNote(item))
+  for (const [item, detail] of meals) {
+    note(knows(item), item, item, ['Восстановление', 'Recovery'], detail)
   }
   return Array.from(pages, ([id, notes]) => ({ id, notes }))
 }

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { canSet, dialId, readSockets, sharedDial, sockets } from '../src/dialPlan.js'
 import { dialMenu } from '../src/dialMenu.js'
-import { loadPreferences, savePreference } from '../src/conditions.js'
+import { dawnConditions, loadPreferences, savePreference } from '../src/conditions.js'
 import { storyClock } from '../src/storyClock.js'
 import { play } from '../src/gameMode.js'
 import { pocket } from '../src/pocket.js'
@@ -26,6 +26,18 @@ const stand = { mode: 'walk', season: 1, x: 0, z: 0, yaw: 0, pitch: 0, jump: 0, 
 const player = { surface: () => level, climbing: false, onRoof: false }
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
+
+test('only the finished season control carries the chosen season into a clear morning', () => {
+  const s = { season: 3, timeOfDay: 'night', weather: 'mist', event: 'new-year' }
+  assert.deepEqual(dawnConditions(s, []), { timeOfDay: 'morning' })
+  s.watch = { day: 2 }
+  const usual = { season: 1, timeOfDay: 'morning', weather: 'clear', event: 'none' }
+  for (const dial of [undefined, 0, 1, 2]) assert.deepEqual(dawnConditions({ ...s, dial }, [{ dial: 2 }]), usual)
+  for (const season of [0, 1, 2, 3]) {
+    assert.deepEqual(dawnConditions({ ...s, season, dial: 3 }, []), { ...usual, season })
+    assert.deepEqual(dawnConditions({ ...s, season }, [{ dial: 3 }]), { ...usual, season })
+  }
+})
 
 test('story links cannot turn the controls, including on a returning walk', () => {
   const browser = { localStorage: memory(), sessionStorage: memory(), location: new URL('https://example.test/?game=tuesday&time=night&weather=rain&season=winter&event=new-year') }

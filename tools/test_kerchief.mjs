@@ -8,7 +8,7 @@ import { element, installPageImports } from './pageParts.mjs'
 test('breakfast conversation follows what remains on the kitchen table', () => {
   const s = { watch: { day: 1 }, tea: { breakfast: 3 } }
   const bag = { portions: () => 4 }
-  for (const [left, key] of [[3, 'breakfast'], [2, 'bun'], [1, 'poured'], [0, 'together']]) {
+  for (const [left, key] of [[3, 'breakfast'], [2, 'plate'], [1, 'poured'], [0, 'together']]) {
     s.tea.breakfast = left
     assert.equal(breakfastCue(s, bag), key)
   }

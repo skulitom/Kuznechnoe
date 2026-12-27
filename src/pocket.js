@@ -6,6 +6,7 @@ import { canAnswerTishka, validTrail } from './tishkaCase.js'
 import { beaconAt } from './beacon.js'
 import { watchParts } from './watchPlan.js'
 import { toolOf } from './fitPlan.js'
+import { breakfastDishes, glass } from './teaPlan.js'
 import { archiveIds, knownActions } from './noteIds.js'
 import { readClaim, nextClaim, readPencil } from './claimPlan.js'
 import { cats, albumCats, visitors } from './cats.js'
@@ -1339,7 +1340,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     get breakfast() { return breakfast },
     takeBreakfast(id) {
-      const bit = id === 'home-tea' ? 1 : id === 'vatrushka' ? 2 : 0
+      const bit = id === glass ? 1 : breakfastDishes.includes(id) ? 2 : 0
       if (!story() || !bit || breakfast & bit) return false
       breakfast |= bit
       this.buyFood(id)

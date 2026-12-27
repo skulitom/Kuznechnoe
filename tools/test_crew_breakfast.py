@@ -1,20 +1,24 @@
-"""Take turns at Grandma's shared table, then wake to a fresh breakfast. Pass --four for a full crew."""
+"""Take turns at Grandma's table, then wake to a fresh breakfast. Use --four for a full crew,
+--seasons to have the host switch to winter before anyone eats."""
 import json
 import math
 import subprocess
 import sys
 
+from test_breakfast import fit_dial, turn_dial
 from test_crew_wake import morning
 from test_strand import browser, errors, state, sync_playwright, take, until, visit
+
+meals = {'Summer': ('home-pancakes', 'take your pancakes', 5), 'Winter': ('home-olivier', 'take your olivier salad', 6)}
 
 
 def table_plan():
     # Approach the table between the counter and the bench. Aim at the actual model positions.
     return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', """
         import { breakfastPlaces, spot, tableTop } from './src/teaPlan.js'
-        console.log(JSON.stringify(breakfastPlaces.map(({cup, bun}, i) => ({
+        console.log(JSON.stringify(breakfastPlaces.map(({cup, meal}, i) => ({
             approach: spot([1.95, -4.4 - .08 * i]),
-            cup: spot(cup, tableTop + .06), bun: spot(bun, tableTop + .035),
+            cup: spot(cup, tableTop + .06), meal: spot(meal, tableTop + .035),
         }))))
     """], text=True))
 
@@ -30,46 +34,58 @@ def at(p, place, target=None):
     until(p, f'Math.hypot(s.x-{x},s.z-{z})<.03 && !s.seated && Math.abs(s.pitchDown-{pitch})<.1')
 
 
-def check_table(pages, expected):
+def check_table(pages, expected, season):
+    dish, _, portions = meals[season]
     settings = json.dumps(expected, separators=(',', ':'))
     for p in pages:
-        until(p, f"t.status==='connected' && JSON.stringify(s.tea.settings)==='{settings}'")
+        until(p, f"t.status==='connected' && s.season==='{season}' && JSON.stringify(s.tea.settings)==='{settings}'")
         s = state(p)
         mine = expected[s['together']['slot']]
         assert s['tea'].get('breakfast', 0) == mine, s['tea']
-        for item, bit in [('home-tea', 1), ('vatrushka', 2)]:
-            assert s['food']['bag'].get(item, 0) == (0 if mine & bit else 4), s['food']['bag']
+        if mine & 2:
+            assert s['tea']['dish'] == dish, s['tea']
+        for item, bit, count in [('home-tea', 1, 4), (dish, 2, portions)]:
+            assert s['food']['bag'].get(item, 0) == (0 if mine & bit else count), s['food']['bag']
 
 
-def breakfast(pages, plan):
+def breakfast(pages, plan, season):
     fresh = [None] * 4
     for p in pages:
         fresh[state(p)['together']['slot']] = 3
     assert fresh.count(3) == len(pages)
     remaining = fresh.copy()
-    check_table(pages, remaining)
+    check_table(pages, remaining, 'Summer')
+    if season == 'Winter':
+        until(pages[0], 's.dial.mine===3')
+        for guest in pages[1:]:
+            until(guest, 's.dial.mine===-1')
+        turn_dial(pages[0], 3)
+        check_table(pages, remaining, season)
+    _, meal_prompt, _ = meals[season]
     # A guest goes first so the host must see a remote change before taking anything.
     for p in reversed(pages):
         start = state(p)
         slot = start['together']['slot']
         place = plan[slot]
-        for target, action, prompt, bit in [('cup', 'take', 'take your tea', 1), ('bun', 'bun', 'curd bun', 2)]:
+        for target, action, prompt, bit in [('cup', 'take', 'take your tea', 1), ('meal', 'meal', meal_prompt, 2)]:
             at(p, place['approach'], place[target])
             until(p, f"s.apartment?.room==='kitchen' && s.tea.offer?.act==='{action}'")
             take(p, prompt)
             remaining[slot] &= ~bit
-            check_table(pages, remaining)
+            check_table(pages, remaining, season)
         print(f'Walker {slot + 1} collected both servings. All tables agree.', flush=True)
         at(p, start)
     return fresh
 
 
-def exercise(pw, count):
+def exercise(pw, count, season):
     plan = table_plan()
     b, town = browser(pw)
     pages = []
     try:
         host = visit(town, menu=True)
+        if season == 'Winter':
+            fit_dial(town)
         with host.expect_navigation(timeout=120000):
             host.click('#menuTogether')
         host.wait_for_selector('#loading', state='detached', timeout=120000)
@@ -86,16 +102,16 @@ def exercise(pw, count):
             guest.click('#readyWalk')
             pages.append(guest)
         morning(pages, 1)
-        fresh = breakfast(pages, plan)
+        fresh = breakfast(pages, plan, season)
         host.click('#settings')
         host.click('#putBack')
         for guest in pages[1:]:
             guest.wait_for_selector('#dawnNote[data-state=open]:not([hidden])')
             guest.keyboard.press('y')
         morning(pages, 2)
-        check_table(pages, fresh)
+        check_table(pages, fresh, season)
         assert not errors, errors
-        print('Fresh servings for each walker on the second morning.', flush=True)
+        print(f'{season} · Fresh servings for each walker on the second morning.', flush=True)
     except Exception:
         for p in pages:
             s = state(p)
@@ -108,4 +124,4 @@ def exercise(pw, count):
 
 if __name__ == '__main__':
     with sync_playwright() as pw:
-        exercise(pw, 4 if '--four' in sys.argv else 2)
+        exercise(pw, 4 if '--four' in sys.argv else 2, 'Winter' if '--seasons' in sys.argv else 'Summer')

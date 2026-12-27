@@ -7,6 +7,7 @@ import { breakfastLines, grandmaLines } from '../src/grandmaLines.js'
 import { english, toggleLanguage, tr } from '../src/language.js'
 import { pickerLines } from '../src/pickerLines.js'
 import { watchPost } from '../src/pickerPlan.js'
+import { breakfastDishes } from '../src/teaPlan.js'
 
 test.afterEach(() => { if (english) toggleLanguage() })
 const ready = () => new Promise(resolve => setImmediate(resolve))
@@ -52,17 +53,30 @@ test('one shared sound bank has a distinct wordless take for every caption', () 
   }
 })
 
-test('Grandma uses her familiar wordless gestures with the breakfast captions in both languages', async () => {
+test('Grandma names the dish on the table in both languages and points out the folded napkin in company', async () => {
+  const names = [
+    ['борщ', 'borscht'], ['блины', 'pancakes'], ['фаршированные перцы', 'stuffed peppers'], ['оливье', 'Olivier salad'],
+  ]
   for (let i = 0; i < 2; i++) {
-    const { room, files, starts, speak } = visit()
-    for (const [key, words] of Object.entries(breakfastLines)) {
-      speak(key)
-      await ready()
-      assert.ok(room.text)
-      assert.equal(room.text, tr(...words))
+    const { s, room, files, starts, speak } = visit()
+    for (const [season, dish] of breakfastDishes.entries()) {
+      s.tea = { dish }
+      for (const [key, words] of Object.entries(breakfastLines(s.tea))) {
+        speak(key)
+        await ready()
+        assert.equal(room.text, tr(...words))
+        assert.equal(room.text.includes(names[season][i]), ['forEveryone', 'breakfast', 'plate'].includes(key))
+      }
+      s.tea.settings = [2, 3, null, null]
+      for (const key of ['forEveryone', 'byNapkin', 'plate']) {
+        speak(key)
+        await ready()
+        assert.match(room.text, /салфетк|napkin/)
+        assert.equal(room.text.includes(names[season][i]), key !== 'byNapkin')
+      }
     }
     assert.deepEqual(files, ['chatter'])
-    assert.equal(starts.length, Object.keys(breakfastLines).length)
+    assert.equal(starts.length, (Object.keys(breakfastLines()).length + 3) * breakfastDishes.length)
     toggleLanguage()
   }
 })
