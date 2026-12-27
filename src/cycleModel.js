@@ -148,43 +148,99 @@ function frame(tint) {
   rod(tint, [0, .399, .11], [0, .436, .157], .009)
   bands(parts, head, post, .019)
   bands(parts, post, hub, .022)
+  wire(tyre, .0035, [0, .81, -.377], [-.017, .825, -.327], [-.014, .811, -.183],
+    [-.014, .787, .097], [-.022, .779, .195], [-.065, .741, .285], [-.048, .579, .34])
+  for (const [y, z] of [[.811, -.183], [.787, .097]]) {
+    rod(steel, [-.014, y, z], [-.014, y, z + .014], .006, .006, 6)
+  }
+  for (const side of sides) {
+    rod(steel, [.022 * side, .579, .34], [.058 * side, .579, .34], .011)
+  }
   carrier(parts)
   saddle(parts)
   return parts.finish()
 }
 
+function lamp({ rod, turn, oval }) {
+  rod(steel, [0, .823, -.374], [0, .826, -.49], .009)
+  // Pressed shell, rolled chrome bezel and domed glass.
+  turn(steel, 0, 0, 0, [[0, 0], [.026, .009], [.047, .034], [.054, .068], [.054, .083]])
+    .rotateX(-PI / 2).translate(0, .858, -.428)
+  turn(silver, 0, 0, 0, [[.053, 0], [.057, .003], [.057, .014], [.05, .019], [.046, .017]])
+    .rotateX(-PI / 2).translate(0, .858, -.504)
+  oval(0xf3dcaa, 0, .858, -.519, .048, .048, .013, 0, 14)
+  oval(0xfff5dc, -.014, .875, -.531, .012, .005, .002, .55, 7)
+  for (const s of sides) rod(silver, [.032 * s, .842, -.462], [.047 * s, .842, -.462], .007, .007, 6)
+}
+
+function bell({ rod, turn, slab }) {
+  const x = -.126, z = -.368
+  rod(steel, [x, 1.016, z], [x, 1.053, z], .015)
+  rod(tyre, [x, 1.049, z], [x, 1.055, z], .033, .033, 16)
+  const dome = turn(brass, x, 1.054, z, [[.037, 0], [.038, .004], [.036, .006],
+    [.035, .013], [.029, .024], [.018, .031], [.007, .033]], 1, 20)
+  // The brass catches a narrow highlight at the turned lip.
+  const shades = [0x815021, 0xffdf8c, 0xae702e, 0xc4893b, 0xe6b95e, 0xffe59b, 0xd19a4b].map(c => new T.Color(c))
+  const { color } = dome.attributes
+  for (let i = 0; i < color.count; i++) shades[i % shades.length].toArray(color.array, i * 3)
+  rod(steel, [x, 1.084, z], [x, 1.09, z], .008, .007, 8)
+  slab(tyre, x, 1.09, z, .01, .001, .002)
+  rod(silver, [x, 1.046, z], [-.158, 1.058, -.317], .005)
+  slab(tyre, -.158, 1.058, -.317, .025, .012, .02, -.2)
+}
+
+function grips({ rod, wire, turn, oval }, side) {
+  const at = t => [side * (.246 + .054 * t), 1.04, -.314 + .027 * t]
+  const rubber = [[.021, -.054], [.022, -.05], [.019, -.046]]
+  for (let i = -4; i <= 4; i++) rubber.push([.02, .01 * i], [.019, .01 * i + .004])
+  rubber.push([.021, .049], [.021, .056])
+  const grip = turn(tyre, 0, 0, 0, rubber, 1, 10)
+  grip.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0),
+    new T.Vector3(side, 0, .5).normalize())).translate(...at(0))
+  rod(steel, at(-1.23), at(-.98), .021, .021, 10)
+  rod(silver, at(-1.04), at(-.87), .024, .024, 12)
+  rod(silver, at(.89), at(.99), .022, .022, 12)
+  rod(tyre, at(.99), at(1.07), .021, .017, 12)
+  rod(steel, at(1.05), at(1.09), .011, .011, 8)
+  // Each lever starts at a pinned perch and ends in a rounded tip.
+  const pivot = [.191 * side, 1.025, -.395]
+  rod(steel, at(-1.14), pivot, .014, .012)
+  rod(silver, [.191 * side, 1.012, -.395], [.191 * side, 1.04, -.395], .008, .008, 6)
+  wire(silver, .0065, pivot, [.214 * side, 1.02, -.396], [.26 * side, 1.014, -.373], [.295 * side, 1.01, -.364])
+  oval(silver, .295 * side, 1.01, -.364, .01, .009, .009, 0, 7)
+  rod(silver, pivot, [.162 * side, 1.019, -.43], .006)
+}
+
 function fork(tint) {
-  const parts = pieces(), { rod, oval, wire, turn } = parts
+  const parts = pieces(), { rod, wire } = parts
   mudguard(parts, tint, -.52)
   rod(steel, [0, .736, -.399], [0, .775, -.388], .025)
   rod(tint, [-.04, .739, -.399], [.04, .739, -.399], .016)
   rod(silver, [0, .775, -.388], [0, 1, -.319], .015)
-  rod(silver, [0, .81, -.377], [0, .82, -.46], .01)
-  rod(steel, [0, .835, -.43], [0, .835, -.5], .022, .052, 16)
-  oval(0xffecbf, 0, .835, -.502, .048, .048, .018)
+  rod(steel, [0, .812, -.374], [0, .844, -.366], .024)
+  rod(silver, [0, .838, -.368], [0, .85, -.365], .026)
+  lamp(parts)
   wire(silver, .014, [-.2, 1.04, -.337], [-.136, 1.024, -.37], [0, 1, -.319],
     [.136, 1.024, -.37], [.2, 1.04, -.337])
-  rod(steel, [0, .997, -.319], [0, 1.02, -.319], .026)
-  rod(silver, [0, 1.02, -.319], [0, 1.028, -.319], .012, .012, 6)
+  // Clamp and recessed hex bolt on the stem.
+  rod(steel, [0, .97, -.328], [0, 1, -.319], .018, .024)
+  rod(steel, [-.024, 1, -.319], [.024, 1, -.319], .022, .022, 12)
+  rod(silver, [0, 1.015, -.319], [0, 1.024, -.319], .016, .014, 12)
+  rod(steel, [0, 1.024, -.319], [0, 1.028, -.319], .009, .009, 6)
+  rod(tyre, [0, 1.028, -.319], [0, 1.029, -.319], .005, .005, 6)
   for (const s of sides) {
+    rod(silver, [.022 * s, 1, -.319], [.032 * s, 1, -.319], .024, .022, 12)
     wire(tint, .013, [.05 * s, .345, -.52], [.046 * s, .48, -.48], [.042 * s, .739, -.399])
-    rod(steel, [.03 * s, .639, -.452], [.054 * s, .639, -.452], .014)
-    // Swept grips, lock rings and the short brake lever just ahead of each hand.
-    const at = t => [s * (.246 + .054 * t), 1.04, -.314 + .027 * t]
-    rod(tyre, at(-1), at(1), .021, .021, 12)
-    rod(silver, at(-1.18), at(-1), .022)
-    rod(steel, at(.94), at(1.06), .022)
-    for (const t of [-.87, .78]) rod(0x454340, at(t), at(t + .08), .022)
-    rod(steel, at(-1.1), [.194 * s, 1.018, -.396], .012)
-    wire(silver, .007, [.19 * s, 1.018, -.389], [.231 * s, 1.013, -.383], [.285 * s, 1.007, -.354])
-    wire(tyre, .004, [.194 * s, 1.018, -.396], [.095 * s, .992, -.513],
-      [-.074 * s, .865, -.526], [-.046 * s, .746, -.44], [-.042 * s, .639, -.452])
+    rod(steel, [.036 * s, .639, -.5], [.046 * s, .639, -.43], .008)
+    rod(tyre, [.021 * s, .641, -.498], [.04 * s, .641, -.498], .008)
+    grips(parts, s)
   }
-  // Thumb bell on the left, with its steel clapper and a brass dome.
-  rod(steel, [-.131, 1.02, -.37], [-.131, 1.058, -.37], .018)
-  turn(brass, -.131, 1.054, -.37, [[.037, 0], [.036, .009], [.031, .023], [.018, .032], [0, .034]])
-  rod(silver, [-.131, 1.046, -.37], [-.16, 1.063, -.327], .005)
-  oval(tyre, -.16, 1.063, -.327, .012, .008, .014)
+  wire(tyre, .0035, [-.162, 1.019, -.43], [-.103, .984, -.5],
+    [-.081, .912, -.524], [-.067, .796, -.504], [-.043, .639, -.46])
+  // The rear brake housing returns to the steering axis at the headset.
+  wire(tyre, .0035, [.162, 1.019, -.43], [.108, .999, -.472],
+    [.03, .969, -.471], [-.064, .917, -.441], [-.061, .846, -.395], [0, .81, -.377])
+  bell(parts)
   return parts.finish().translate(0, -axle.y, -axle.z)
 }
 
