@@ -27,6 +27,7 @@ import { ropeId } from './ropePlan.js'
 import { discId, sledId } from './sledPlan.js'
 import { hatRack, shoeRack, layerRack, liningWire } from './shoes.js'
 import { garments } from './garments.js'
+import { coinValues } from './roublePlan.js'
 import { hatForSlot, hatIds, isHat } from './hats.js'
 import { story, ownKey } from './gameMode.js'
 import { badges, collected, goals, sealed } from './badges.js'
@@ -422,6 +423,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let hatchMask = story() && linked && Number.isInteger(data.hatchMask) &&
     data.hatchMask > 0 && data.hatchMask <= 3 ? data.hatchMask : 0
   let roubles = story() && Number.isSafeInteger(data.roubles) && data.roubles > 0 ? data.roubles : 0
+  const validDay = day => Number.isInteger(day) && day > 0 && day <= 999999
+  let coins = story() && validDay(data.coins?.day) && Number.isInteger(data.coins.mask) &&
+    data.coins.mask > 0 && data.coins.mask < (1 << coinValues.length)
+    ? { day: data.coins.day, mask: data.coins.mask } : null
   const active = gear => story() && neural && (issued || gear === true)
   const binCapacity = (limit, gear) => active(gear) ? 1 + ([1, 2, 3].includes(limit) ? limit : 0) : 0
   // Older marks referred to stacks still in the bag. Keep their quantities,
@@ -513,6 +518,21 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (!validStack(id, n) || looseFinds.includes(id) && !forage) return false
     if (packable.has(id) && foodCount({ foods, portions }) - count(id, here) + count(id, n) > roomFor) return false
     return transfer(parcel, n)
+  }
+  // Loose change is available before bin registration. Store the day's
+  // pickups with the credit so a failed save leaves the coin on the ground.
+  const coinTaken = (day, slot) => coins !== null && coins.day === day && !!(coins.mask & (1 << slot))
+  function takeCoin(day, slot) {
+    if (!story() || !validDay(day) || day < (coins?.day ?? 0) || !Number.isInteger(slot) ||
+        slot < 0 || slot >= coinValues.length || coinTaken(day, slot)) return 0
+    const value = coinValues[slot], before = coins
+    if (!Number.isSafeInteger(roubles + value)) return 0
+    coins = { day, mask: (coins?.day === day ? coins.mask : 0) | (1 << slot) }
+    roubles += value
+    if (save(true)) return value
+    coins = before
+    roubles -= value
+    return 0
   }
   function recycle(n = 1, gear) {
     if (!active(gear) || !Number.isSafeInteger(n) || n < 1) return 0
@@ -684,6 +704,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(hatchMask && { hatchMask }),
       ...(issuedHats.size && { issuedHats: [...issuedHats] }),
       ...(roubles && { roubles }),
+      ...(coins && { coins: { ...coins } }),
       ...(expressUsed && { expressUsed }),
       ...(delivered && { delivered }),
       ...(receipt && { receipt }),
@@ -1096,6 +1117,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get parcel() { return parcels.length ? parcelCopy(parcels[0]) : null },
     get parcels() { return parcels.map(parcelCopy) },
     get roubles() { return roubles },
+    coinTaken, takeCoin,
     get hatchMask() { return hatchMask },
     redeemHatch(side) {
       const bit = side === 'cold' ? 1 : side === 'heat' ? 2 : 0

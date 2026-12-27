@@ -343,9 +343,9 @@ export function dayPlan(bits, s, bag) {
       add('stamp', clues.copy, enough
         ? ['В баке можно оплатить постоянную остановку в месте, где ты расписался. Понадобится карта.',
           'At a bin, pay for a permanent stop where you signed. Travel with your map.']
-        : ['В баке платят за пустую упаковку. На штамп для первой остановки нужно ' + stampPrice + ' ₽.',
-          'Bins pay for empties. A stamp for your first stop costs ₽' + stampPrice + '.'],
-        enough ? ['Пробить билет в баке', 'Punch a ticket at a bin'] : ['Сдать пустую упаковку', 'Recycle some empties'])
+        : ['Ищи монеты на улице или сдавай пустую упаковку в бак. На первый штамп нужно ' + stampPrice + ' ₽.',
+          'Look for coins on the street or recycle empties at a bin. Your first stamp costs ₽' + stampPrice + '.'],
+        enough ? ['Пробить билет в баке', 'Punch a ticket at a bin'] : ['Найти монеты или сдать тару', 'Find coins or recycle empties'])
     } else if (area === 'cliff') add('stamp', clues.copy,
       ['Второй экземпляр требует подпись пассажира в тетради. Подойдёт любая вершина.',
         'The carbon copy calls for the passenger’s signature in a summit notebook. Any summit will do.'],

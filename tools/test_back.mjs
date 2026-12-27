@@ -295,7 +295,7 @@ test('the first story visit introduces the clock without losing the next Explore
     assert.doesNotMatch(place.textContent, spoilers)
     const close = tipReader(place, browser)
     assert.match(place.textContent, /Цели|Objectives/)
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       assert.ok(place.textContent.length < 125)
       assert.doesNotMatch(place.textContent, spoilers)
       t.mock.timers.tick(6000)

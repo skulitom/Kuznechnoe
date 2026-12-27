@@ -31,6 +31,8 @@ const tuesdayTips = [
     'Turn an item over in Inspect. The back deserves a say, too.'],
   ['У друзей общие часы и открытия. Пирожки по-прежнему в частной собственности.',
     'Friends share a clock and discoveries. Pies remain private property.'],
+  ['Что-то блеснуло под ногами? Монеты можно подбирать прямо с дороги. Карман для мелочи безразмерный.',
+    'Something glinting underfoot? Pick up loose change on the street. Your coin pocket has no bottom.'],
   ...loadingTips,
 ]
 
