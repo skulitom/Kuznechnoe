@@ -4,15 +4,16 @@ import { english, tr } from './language.js'
 import { layOut } from './notePlan.js'
 import { hand } from './notes.js'
 import { catPortrait } from './phoneArt.js'
-import { chance, paper, posters, spotOn, strips, tear, tornOff } from './posterPlan.js'
+import { chance, paper, posters, sheets, spotOn, strips, tear, tornOff } from './posterPlan.js'
 
 const { ceil, cos, floor, hypot, sin } = Math
 const [wide, high] = paper, across = 5, down = ceil(posters.length / across)
 const inks = ['#27356f', '#3a2b2b', '#7a2320', '#24503f']
+const artwork = poster => posters.findIndex(p => p.name === poster.name)
 
 // A strip with the name on it, written from the bottom up.
 export function paintStrip(g, poster, end = 0) {
-  const i = posters.indexOf(poster)
+  const i = artwork(poster)
   g.fillStyle = ['#efede2', '#f1ebd6', '#f7efbf'][i % 3]
   g.fillRect(1, -1, wide / strips - 2, tear - end)
   g.save()
@@ -140,8 +141,8 @@ export function postersView(scene, still) {
     const outside = new MeshLambertMaterial({ map, alphaTest: .5 }), inside = new MeshBasicMaterial({ map, alphaTest: .5, color: 0xe8e6e0 })
     // Put up after the town is finished, they still need the light of the hour and the torch.
     outside.userData.streetObjects = outside.userData.late = true
-    meshes = posters.map((poster, i) => {
-      const mesh = new Mesh(sheet(poster, i), poster.indoors ? inside : outside)
+    meshes = sheets.map(poster => {
+      const mesh = new Mesh(sheet(poster, artwork(poster)), poster.indoors ? inside : outside)
       // The visibility pass ran before these meshes existed.
       mesh.visible = nearby(poster, x, z)
       scene.add(mesh)
@@ -159,7 +160,7 @@ export function postersView(scene, still) {
   // Start the portraits while the flat is furnished. If they are late,
   // leave the sheet to the usual walk without delaying the first picture.
   function prepare({ mode, x, z }, state) {
-    if (mode !== 'walk' || !posters.some(p => p.indoors && nearby(p, x, z))) return
+    if (mode !== 'walk' || !sheets.some(p => p.indoors && nearby(p, x, z))) return
     if (!g) open()
     return finish(x, z, state)
   }
@@ -172,12 +173,12 @@ export function postersView(scene, still) {
       }
       show(x, z)
     }
-    return meshes.filter((mesh, i) => posters[i].indoors && mesh.visible)
+    return meshes.filter((mesh, i) => sheets[i].indoors && mesh.visible)
   }
   function update(state) {
     const { x, z, mode } = state
     let near = false
-    posters.forEach((poster, i) => {
+    sheets.forEach((poster, i) => {
       const seen = nearby(poster, x, z)
       near ||= seen
       if (meshes) meshes[i].visible = seen

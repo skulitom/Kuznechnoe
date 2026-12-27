@@ -23,6 +23,7 @@ import { grandmaView } from './grandmaView.js'
 import { pickerView } from './pickerView.js'
 import { notesView } from './notes.js'
 import { postersView } from './posterView.js'
+import { tishkaTrail } from './tishkaTrail.js'
 import { lostView } from './lostModel.js'
 import { roubleView } from './roubleView.js'
 import { tapeView } from './tapeView.js'
@@ -88,6 +89,7 @@ export function activityViews({ scene, camera, reduced, calm, prepare, floor, pi
   const showStory = picker && storyViews(scene, camera, reduced, prepare, floor, picker, calm)
   const showNotes = notesView(scene, reduced)
   const showPosters = postersView(scene, reduced)
+  const showTrail = tishkaTrail(scene)
   const showLost = lostView(scene, reduced)
   const showBanknotes = roubleView(scene, reduced, camera)
   const showTapes = tapeView(scene)
@@ -101,6 +103,7 @@ export function activityViews({ scene, camera, reduced, calm, prepare, floor, pi
     showNotes(state)
     showStory?.(state, time, others, slot, player)
     showPosters(state)
+    showTrail(state, walking)
     if (state.heavy) showHeavy(state.heavy, time, eye, state.ladder)
     if (state.rub) showWash ??= washView(scene)
     showWash?.(walking && !state.target ? state.rub : null, camera, slot, state)

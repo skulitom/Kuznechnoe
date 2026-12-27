@@ -3,13 +3,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Scene } from 'three'
+import { Raycaster, Scene, Texture, Vector3 } from 'three'
 import { installCanvas } from './pageParts.mjs'
 import { badges, chapters, collected, goals, riddles, sealed } from '../src/badges.js'
 import { albumCats, cats, visitors } from '../src/cats.js'
 import { hiders } from '../src/hiders.js'
 import { layOut, notes } from '../src/notePlan.js'
-import { hangsBy, nextStrip, posterOf, posters, sheetHalf, spotOn, stripAt, tornOff, within } from '../src/posterPlan.js'
+import { hangsBy, nextStrip, posterOf, posters, sheetHalf, sheets, spotOn, stripAt, tornOff, within } from '../src/posterPlan.js'
 import { postersView } from '../src/posterView.js'
 import { posterPlay, tearing } from '../src/posterPlay.js'
 import { signs } from '../src/pals.js'
@@ -19,6 +19,8 @@ import { secretTapes } from '../src/tapeList.js'
 import { eyeHeight, walker } from '../src/walk.js'
 import { sampler } from '../src/paving.js'
 import { camps } from '../src/firePlan.js'
+import { stairBay, stairPoint } from '../src/stairPlan.js'
+import { stairwell } from '../src/stairwell.js'
 
 const { atan2, cos, hypot, sin } = Math
 function drawer(data = null) {
@@ -35,19 +37,24 @@ function reader(p, far = 1.2, more = {}) {
   return { s, feet }
 }
 
-test('only the nearby landing poster appears on the first frame after painting', t => {
+const porch = sheets.find(p => p.wall === 'porch')
+test('the nearby landing and porch sheets appear on the first frame, sharing art with distant copies', t => {
   installCanvas()
   globalThis.Image = class { complete = true }
   t.after(() => { delete globalThis.Image; delete globalThis.document; delete globalThis.Path2D })
   const landing = posterOf('Ugolyok'), { s } = reader(landing)
   for (const still of [false, true]) {
     const scene = new Scene(), update = postersView(scene, still)
-    const visible = () => posters.filter((_, i) => scene.children[i]?.visible)
+    const visible = () => sheets.filter((_, i) => scene.children[i]?.visible)
     for (let i = 0; !scene.children.length && i < posters.length; i++) update(s)
-    assert.deepEqual(visible().map(p => p.name), [landing.name])
+    assert.deepEqual(visible(), [landing, porch])
+    const original = posterOf('Tishka'), mesh = p => scene.children[sheets.indexOf(p)]
+    assert.equal(original.wall, 'everest')
+    assert.equal(mesh(porch).material.map, mesh(original).material.map)
+    assert.deepEqual(mesh(porch).geometry.attributes.uv.array, mesh(original).geometry.attributes.uv.array)
     const street = posterOf('Volt')
     update(reader(street).s)
-    assert.ok(visible().includes(street) && !visible().includes(landing))
+    assert.ok(visible().includes(street) && !visible().includes(landing) && !visible().includes(porch))
   }
 })
 
@@ -82,10 +89,10 @@ test('the flat prepares only its landing poster and never waits for a late portr
   for (const image of images) image.complete = true
   for (const _ of posters) visit(state)
   assert.equal(images.length, 2 * posters.length)
-  assert.equal(later.children.filter(mesh => mesh.visible).length, 1)
+  assert.equal(later.children.filter(mesh => mesh.visible).length, 2)
 })
 
-test('every missing cat has one poster in two languages, a long way from where it sits', () => {
+test('every missing cat has an original poster in two languages, a long way from where it sits', () => {
   assert.deepEqual(posters.map(p => p.name).sort(), hiders.map(c => c.name).sort())
   const measure = (text, size) => text.length * size * .56
   for (const p of posters) {
@@ -104,7 +111,7 @@ test('every missing cat has one poster in two languages, a long way from where i
 })
 
 test('a strip is within reach from in front, close by and looked at', () => {
-  for (const p of posters) {
+  for (const p of sheets) {
     const { s, feet } = reader(p)
     assert.equal(within(s, feet), p, p.name)
     assert.ok(!within({ ...s, yaw: s.yaw + 1 }, feet), 'looking past it')
@@ -137,12 +144,25 @@ test('there is a strip left for everybody, and it hangs on its poster', () => {
 test('no bench, trolley or fence keeps anybody from a poster outside', () => {
   const read = name => readFileSync(new URL(`../public/geo/${name}`, import.meta.url)), raw = read('height.bin')
   const town = JSON.parse(read('town.json')), H = sampler(new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)))
-  for (const p of posters.filter(p => !p.indoors)) {
+  for (const p of sheets.filter(p => !p.indoors)) {
     const { s } = reader(p, 2.6), player = walker(town, s, true, H, H)
     for (let t = 0; t < 2; t += .05) player.step(.05, 0, -1, false)
     const dx = s.x - p.x, dz = s.z - p.z, far = hypot(dx, dz), feet = player.surface(s.x, s.z)
     const looks = { ...s, yaw: atan2(dx, dz), pitch: atan2(feet + eyeHeight(s) - p.y, far) }
     assert.equal(within(looks, feet), p, `${p.name}: ${far.toFixed(2)} m away`)
+  }
+})
+
+test('the whole porch sheet clears the lock and hangs just off the utility door', () => {
+  const scene = new Scene()
+  stairwell(scene, () => new Texture())
+  scene.updateMatrixWorld(true)
+  const normal = new Vector3(sin(porch.face), 0, cos(porch.face))
+  for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) {
+    const origin = new Vector3(...spotOn(porch, u, v, 1))
+    const ray = new Raycaster(origin, normal.clone().negate(), 0, 1.02)
+    const [hit] = ray.intersectObject(scene)
+    assert.ok(hit && Math.abs(hit.distance - 1.012) < .001, `door at ${u},${v}`)
   }
 })
 
@@ -168,6 +188,30 @@ test('the phone learns of a missing cat when a strip comes off, and not from loo
   assert.ok(!s.tear && !play.busy && !play.target() && !play.pull(), 'one is enough')
   assert.deepEqual(box.saved.heard, ['Volt'])
   assert.deepEqual([...box.open().heard], ['Volt'], 'still known on the next visit')
+})
+
+test('either Tishka sheet gives one lead, with the hand reaching the right door', () => {
+  for (const first of [porch, posterOf('Tishka')]) {
+    const { box, s, player, play, wait } = at('Tishka')
+    const approach = p => {
+      const { s: pose, feet } = reader(p)
+      Object.assign(s, pose)
+      player.surface = () => feet
+    }
+    approach(first)
+    assert.equal(play.target(), first)
+    assert.ok(play.pull())
+    assert.equal(s.tear.poster, first)
+    wait(tearing.gone)
+    approach(first === porch ? posterOf('Tishka') : porch)
+    assert.ok(!play.target() && !play.pull())
+    assert.deepEqual(box.told, [['poster', 'Tishka']])
+  }
+  // A friend on the doorstep can be within range of the two different cats' posters.
+  for (const [w, sheet] of [[.6, porch], [-.6, posterOf('Ugolyok')]]) {
+    const [x, z] = stairPoint(-.1, w)
+    assert.equal(hangsBy({ x, z, y: stairBay.sill }), sheet)
+  }
 })
 
 test('nobody tears a strip about a cat that is home, or with both hands busy', () => {

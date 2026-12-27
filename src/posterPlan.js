@@ -1,6 +1,7 @@
 // Handwritten posters about the cats that hide. The phone says nothing about such a cat until
 // somebody has torn a strip off its poster or found it, and the poster only says what the owner knows.
 import { onWall } from './notePlan.js'
+import { inStairs, stairBay, stairPoint } from './stairPlan.js'
 import { eyeHeight } from './walk.js'
 
 const { abs, cos, floor, hypot, min, sin } = Math
@@ -32,6 +33,12 @@ export const posters = list.trim().split('\n').map((line, i) => {
 })
 export const posterOf = name => posters.find(p => p.name === name)
 
+// A second copy on the locked utility door left of the entrance to 4 Novostroyek.
+// The face of the door is .157 m out from the wall. Both copies use the same art and strips.
+const [x, z] = stairPoint(-.91, .169)
+export const sheets = [...posters, { ...posterOf('Tishka'), wall: 'porch', indoors: false,
+  x, z, y: stairBay.sill + 1.47, face: -stairBay.angle }]
+
 // A point on a sheet: -1 to 1 from left to right and from the bottom up, and how far off the wall.
 export function spotOn({ x, y, z, face, tilt }, u, v, out = 0) {
   const [w, h] = sheetHalf, a = u * w * cos(tilt) - v * h * sin(tilt), b = u * w * sin(tilt) + v * h * cos(tilt)
@@ -48,15 +55,18 @@ export const tornOff = (p, mine, taken = 0) => p.left.slice(0, theirs(p, taken) 
 // The one somebody stands in front of and looks at, near enough to reach the strips. `feet` is how
 // high they stand above the sea.
 const reach = 1.6
+// The landing and porch posters are within a friend's reach of the same doorstep.
+const sameSide = (p, x, z) => p.wall === 'landing' ? inStairs(x, z) : p.wall !== 'porch' || !inStairs(x, z)
 export function within(s, feet) {
   const eye = feet + eyeHeight(s)
-  return posters.find(p => {
+  return sheets.find(p => {
     const dx = p.x - s.x, dz = p.z - s.z, far = hypot(dx, dz)
     if (far > reach || abs(p.y - eye) > 1.3 || dx * sin(p.face) + dz * cos(p.face) > -.4 * far) return false
+    if (!sameSide(p, s.x, s.z)) return false
     const level = -dx * sin(s.yaw) - dz * cos(s.yaw)
     // The picture or the strips below it.
     return [p.y, p.y - sheetHalf[1]].some(y => level * cos(s.pitch) - (y - eye) * sin(s.pitch) > .93 * hypot(far, y - eye))
   })
 }
 // The one that a friend has their hand on.
-export const hangsBy = ({ x, y, z }) => posters.find(p => hypot(p.x - x, p.z - z) < reach + .6 && abs(p.y - y - 1.5) < 1.4)
+export const hangsBy = ({ x, y, z }) => sheets.find(p => hypot(p.x - x, p.z - z) < reach + .6 && abs(p.y - y - 1.5) < 1.4 && sameSide(p, x, z))

@@ -2,7 +2,7 @@ import * as T from 'three'
 import { dressSleeve } from './handWool.js'
 import { leftPinch } from './carryHand.js'
 import { english } from './language.js'
-import { posterOf, sheetHalf, spotOn, stripAt, stripSize } from './posterPlan.js'
+import { sheetHalf, spotOn, stripAt, stripSize } from './posterPlan.js'
 import { tearing } from './posterPlay.js'
 import { paintStrip } from './posterView.js'
 import { sleeveView } from './wave.js'
@@ -40,7 +40,7 @@ export function stripHand(camera) {
   return (tear, slot, reduced, state) => {
     arm.visible = !!tear
     if (!tear) return
-    const { name, strip, age } = tear, poster = posterOf(name), look = `${english} ${name}`
+    const { name, poster, strip, age } = tear, look = `${english} ${name}`
     if (look !== shown) {
       shown = look
       g.setTransform(sharp, 0, 0, sharp, 0, 0)

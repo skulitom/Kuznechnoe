@@ -1,6 +1,6 @@
 // A strip torn off the poster about a missing cat goes into the pocket, and what the owner knows
 // goes into the phone. The strip that is gone and the sound of it are there for friends too.
-import { hangsBy, nextStrip, posters, within } from './posterPlan.js'
+import { hangsBy, nextStrip, within } from './posterPlan.js'
 
 // The hand is at the paper, the strip gives, it has been looked at, and it is in the pocket.
 export const tearing = { there: .32, off: .46, up: .95, read: 1.75, gone: 2.15 }
@@ -19,7 +19,7 @@ export function posterPlay({ s, player, bag, sound = () => {}, sign = () => {} }
   }
   function pull(p = target()) {
     if (!p) return
-    s.tear = { name: p.name, strip: nextStrip(p, taken.get(p.name)), age: 0 }
+    s.tear = { name: p.name, poster: p, strip: nextStrip(p, taken.get(p.name)), age: 0 }
     return true
   }
   // A friend has torn one off the poster in front of them.
