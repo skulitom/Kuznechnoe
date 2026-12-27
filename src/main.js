@@ -327,7 +327,7 @@ import { badgeLine, foundLine, lessons, lineUp } from './lessons.js'
 import { mistiness } from './groundMist.js'
 import { loadingBar } from './loadingBar.js'
 import { tipReader } from './loadingTips.js'
-import { hadGroup, keepPlace, lastPlace } from './resume.js'
+import { hadGroup, keepCheckpoint, keepPlace, lastPlace } from './resume.js'
 import { walkView } from './walkView.js'
 import { aerialFrame, firstStep, mapFrame, photoPosition, startsAtDoor, viewMode, windowView } from './viewModes.js'
 import { aerialFlight, pose, stepRoute } from './cameraMotion.js'
@@ -4729,10 +4729,9 @@ async function start() {
     journal, watch: s.watch,
     bagSaved() {
       if (friends.schedulesBlasts && !friends.visiting) s.watch?.save()
-      bag.keepForage()
-      const saved = bag.saved && (s.watch?.saved ?? true)
-      if (saved && s.watch && !friends.visiting) rememberPlayed()
-      return saved
+      if (!bag.save() || !s.watch?.saved) return false
+      if (friends.visiting || friends.active && !friends.schedulesBlasts) return true
+      return rememberPlayed() && (friends.active || keepCheckpoint(views.checkpoint(player)))
     },
     keepSky() {
       if (!friends.visiting) s.watch?.save()

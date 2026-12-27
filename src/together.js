@@ -777,8 +777,8 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     storySaves({ dialog, modal, icon, watch, active: party.active, multiplayer: !privateCopy,
       guest: party.active && !host,
       save() {
-        walked()?.save()
-        return keepWorld(true) && journal.save() && bagSaved()
+        return walked()?.save() !== false && sketch?.save?.() !== false &&
+          keepWorld(true) && journal.save() && bagSaved()
       } })
   }
   // Who leaves and who leads from now on. If that is me, no number of mine could show it.

@@ -1,4 +1,4 @@
-import { ownKey } from './gameMode.js'
+import { ownKey, story } from './gameMode.js'
 import { invitation, readConditionsMessage, readFaces, readPosition, readTerm } from './walkParty.js'
 
 // A refresh, or a phone that dropped the tab to save memory, puts you back
@@ -24,8 +24,27 @@ function returned(browser) {
 }
 
 export const keepPlace = (place, browser = window) => keep(placeKey, place, browser)
+// Only a manual solo save opts into resuming away from home on a fresh
+// visit. Match the watch so a newer autosave never opens at an old spot.
+export function keepCheckpoint(place, browser = window) {
+  if (!story() || !place) return false
+  try {
+    const watch = browser.localStorage.getItem(ownKey('watch.v1'))
+    if (!watch) return false
+    browser.localStorage.setItem(ownKey('checkpoint.v1'), JSON.stringify({ watch, place }))
+    return true
+  } catch { return false }
+}
 export function lastPlace(browser = window) {
-  const place = returned(browser) && read(placeKey, browser)
+  let place = returned(browser) && read(placeKey, browser)
+  if (!place && story() && !browser.location.hash) {
+    const check = read('checkpoint.v1', browser, 'localStorage')
+    if (check?.watch) {
+      try {
+        if (check.watch === browser.localStorage.getItem(ownKey('watch.v1'))) place = check.place
+      } catch { /* Start at home. */ }
+    }
+  }
   return place && ['x', 'z', 'yaw', 'pitch', 'fov'].every(k => Number.isFinite(place[k])) ? place : null
 }
 

@@ -32,11 +32,13 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     } catch { /* Nothing has been drawn yet, or the browser keeps nothing. */ }
   }
   function save() {
-    const mine = unsaved && book.mineToKeep
-    unsaved = false
+    if (!unsaved) return true
     try {
+      const mine = book.mineToKeep
       if (mine) browser.localStorage[file] = JSON.stringify(mine)
-    } catch { /* Then it is there until the page is closed. */ }
+      unsaved = false
+      return true
+    } catch { return false }
   }
   browser.addEventListener('pagehide', save)
   document.addEventListener('visibilitychange', () => document.hidden && save())
@@ -379,7 +381,7 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     left: who => book.left(who),
     // Nobody else is here any more, or they all say anew who they are.
     alone: () => book.alone(),
-    keep: () => book.othersToKeep,
+    save, keep: () => book.othersToKeep,
     bringBack: kept => book.bringBack(kept),
     status() {
       const by = [0, 0, 0, 0]

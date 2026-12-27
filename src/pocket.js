@@ -748,6 +748,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     const record = JSON.stringify(state())
     try {
       storage().setItem(key, record)
+      saved = true
     } catch {
       saved = false
       if (required) return false
@@ -1142,6 +1143,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     stackSize, binCapacity, canDeposit, deposit, expedite, collect, recycle, recycleEmpties,
     bindForage, atRisk, nextDay,
     equipment: id => equipment.has(id),
+    save: () => save(true),
     keepForage() {
       if (received.size) save()
     },
