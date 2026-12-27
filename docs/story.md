@@ -160,6 +160,30 @@ and leaves objectives and evidence of the date alone. Leave the writer unnamed.
 [Printer](../src/mineToken.js) · [Service](../src/shiftReader.js) · [Phone](../src/fieldNotes.js) ·
 [Objectives](../src/questTracker.js) · [Solo test](../tools/test_bin_route.py) · [Co-op test](../tools/test_crew_paper.py)
 
+### The short way
+
+**Playable. Optional, after tuning the set.** A piece of the same perforated stationery hangs
+from the white hall cupboard. Another is tied to the padlock on the maroon door beside the
+entrance. Both carry the player's mark, right down to a stray pencil stroke. Knock once.
+Something inside knocks back.
+
+1. Try a flashlight on the desk copy with the lamp off. The paper changes from blue **05:59**
+   to red **06:01**. Someone at the unplugged TV can see it change with the switch still off.
+   The broadcast clock stays put.
+2. Try the same light on either door. A little picture of the other handle appears below the
+   stamp. Before the insert is worn, pulling the paper exposes the crossed picks and **7–20**
+   for a moment. Try again after visiting the printer.
+3. With the insert behind an ear, take one step through the cupboard and arrive on the porch.
+   The padlock is still locked. It works on the way home too. A friend can supply the beam,
+   even before finding their own insert. Only the person who chooses to step through travels.
+
+The flashlight earns one field note on the first crossing. Dawn keeps the drawing and the note.
+The beam has to find the paper again. No fare, destination pin or new objective. The stairs
+always work. A missed experiment can wait for any later Tuesday.
+
+[Placement](../src/carbonDoor.js) · [Light](../src/carbonLight.js) · [Props](../src/carbonDoorView.js) ·
+[Solo and co-op](../tools/test_crew_carbon_door.py) · [Design and playtest notes](discovery.md)
+
 ### What crosses a morning
 
 - **On the body.** The insert's transfer layer follows worn gear. A worn backpack comes through.

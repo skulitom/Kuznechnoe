@@ -145,7 +145,7 @@
 .claimPicture .deskArm { color: #edfaff }
 .deskBeam, .deskStamp { display: none }
 .claimPicture .deskStamp { display: inline; color: #234b80 }
-.claimPicture [aria-pressed=true] + svg .deskStamp { color: #9c3c29 }
+.claimPicture .deskStamp.posted { color: #9c3c29 }
 .claimPicture [aria-pressed=true] + svg .deskBeam { display: inline }
 .claimPicture [aria-pressed=true] + svg .claimFlash { animation: none; filter: drop-shadow(0 0 4px #fffdd0) }
 .claimFront {

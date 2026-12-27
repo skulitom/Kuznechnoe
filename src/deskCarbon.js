@@ -10,8 +10,8 @@ import { spot } from './teaPlan.js'
 import { inStudy } from './television.js'
 
 // Millimetres, face up, tucked just under the foot of the anglepoise.
-const corner = spot([3.86, -3.619], .7806)
-function stock() {
+export const deskPaper = spot([3.86, -3.619], .7806)
+export function carbonStock() {
   const face = new T.Shape().moveTo(-88, -54).lineTo(88, -54).lineTo(88, 42)
     .lineTo(76, 54).lineTo(-88, 54).closePath()
   for (const x of [-80, 80]) for (let y = -40; y <= 40; y += 16)
@@ -30,7 +30,7 @@ function stock() {
 const digits = {
   0: 'abcdef', 1: 'bc', 5: 'afgcd', 6: 'afgecd', 9: 'abfgcd',
 }
-function timeStamp(time) {
+export function timeStamp(time) {
   const lines = []
   const line = (x, y, w, h) => lines.push(part(new T.PlaneGeometry(w, h)).translate(x, y, 0))
   for (const [i, char] of [...time].entries()) {
@@ -49,7 +49,7 @@ function timeStamp(time) {
   return merge(lines).translate(0, -11, 0)
 }
 
-function impression(mark, drawing) {
+export function impression(mark, drawing) {
   const strokes = [carbonInk(mark).scale(.62, .62, 1).translate(-51, 6, 0)]
   let previous
   for (const point of readPencil(drawing) ?? []) {
@@ -66,13 +66,33 @@ function impression(mark, drawing) {
   return merge(strokes)
 }
 
+// The same two punches stamp the brass check and its paper impression.
+export function tokenPrint() {
+  const bar = (w, h) => part(new T.BoxGeometry(w, h, 1), 0x553018)
+  const picks = [], number = []
+  for (const side of [-1, 1]) {
+    picks.push(bar(6, 54).rotateZ(.89 * side).translate(0, 1, 0),
+      bar(26, 10).rotateZ(.89 * side).translate(-21 * side, 18, .1))
+  }
+  for (const line of [
+    [[-24, 7], [-16, 7], [-21, -7]], [[-12, 0], [-5, 0]],
+    [[0, 7], [8, 7], [8, 0], [0, 0], [0, -7], [8, -7]],
+    [[14, 7], [22, 7], [22, -7], [14, -7], [14, 7]],
+  ]) for (let i = 1; i < line.length; i++) {
+    const [a, b] = line[i - 1], [u, v] = line[i]
+    number.push(bar(Math.hypot(u - a, v - b) + 2, 2.5)
+      .rotateZ(Math.atan2(v - b, u - a)).translate((a + u) / 2, (b + v) / 2, 0))
+  }
+  return { picks: merge(picks), number: merge(number) }
+}
+
 function make(scene, mark, drawing) {
   const back = new T.Mesh(part(new T.BoxGeometry(182, 113, .6), 0x396575), plain())
   back.name = 'desk carbon'
-  back.position.copy(corner)
+  back.position.copy(deskPaper)
   back.scale.setScalar(.001)
   back.rotation.set(-Math.PI / 2, Math.PI - stairBay.angle, -.046, 'YXZ')
-  const sheet = new T.Mesh(stock(), plain())
+  const sheet = new T.Mesh(carbonStock(), plain())
   const paint = new T.MeshLambertMaterial({ userData: late })
   const signature = new T.Mesh(impression(mark, drawing), paint)
   const received = timeStamp('05:59'), posted = timeStamp('06:01')
@@ -99,7 +119,7 @@ export function deskCarbonView(scene) {
     }
     lastMark = mark
     const { sheet, stamp, paint, received, posted } = paper
-    const slide = T.MathUtils.smoothstep(s.routine.slide ?? 0, 0, 1), lit = lampOn(s, 'desk')
+    const slide = T.MathUtils.smoothstep(s.routine.slide ?? 0, 0, 1), lit = lampOn(s, 'desk') || s.deskBeam
     sheet.position.set(3 + slide * 7, -6 - slide * 11, .55)
     sheet.rotation.z = .108 - slide * .045
     stamp.geometry = lit ? posted : received

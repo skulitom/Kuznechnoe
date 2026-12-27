@@ -109,6 +109,9 @@ function observed(s, bag, keep) {
     ['На руке часы видно по клавише T. Телефон показывает то же время.', 'With the watch on, T brings it into view. The phone keeps the same time.'])
   note(knows('light'), 'light', 'light', ['Прищепка', 'The clip'],
     ['На куртке фонарик оставляет руки свободными. Выключатель — F.', 'Clipped to my jacket, the light leaves both hands free. F works the switch.'])
+  note(knows('carbon-door'), 'light', 'carbon-door', ['Короткий путь', 'The short way'],
+    ['В луче фонарика 05:59 сменилось на 06:01. От шкафа в прихожей до крыльца ровно один шаг. Замок снаружи по-прежнему заперт.',
+      'In the flashlight beam, 05:59 became 06:01. One step between the hall cupboard and the porch. The padlock outside is still locked.'])
   note(knows('flash-cell'), 'light', 'flash-cell', ['Минус один', 'Minus one'],
     ['У счётчика луч ушёл обратно в фонарь. На стекле проступил штамп срочной почты. Под прищепкой заряд доживает до утра.',
       'The meter sent the beam back into the flashlight. An express stamp appeared on the glass. Clipped on, it holds the charge overnight.'])

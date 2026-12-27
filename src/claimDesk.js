@@ -123,7 +123,7 @@ export function claimNote(bag, icon) {
   return art ? `<section class="daySaves"><div class="claimKey">${art}${carbonLabel(bag.pencil)}</div></section>` : ''
 }
 
-export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, valid, empties, tidy, knock, deskLight, switchDesk }) {
+export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, valid, empties, tidy, knock, deskLight, switchDesk, torch }) {
   if (!valid()) return
   const source = kind === 'claim' && binKey(what)
   const returned = kind === 'slip' && (bag.claimStage === 'return' ||
@@ -146,7 +146,7 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
       <div class="claimActions">${file()}</div>${trash}`
     root.querySelector('button').focus({ preventScroll: true })
   }
-  let position = -1, lamp, stamp, lastLight
+  let position = -1, lamp, stamp, lastLight, lastStamp
   function syncTube() {
     if (!modal.open || !root.isConnected) return false
     if (lamp) {
@@ -155,7 +155,12 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
         lastLight = light
         lamp.disabled = light === null
         lamp.setAttribute('aria-pressed', String(!!light))
-        stamp.textContent = light ? '06:01' : '05:59'
+      }
+      const lit = !!(light || torch?.())
+      if (lit !== lastStamp) {
+        lastStamp = lit
+        stamp.parentNode.classList.toggle('posted', lit)
+        stamp.textContent = lit ? '06:01' : '05:59'
       }
     }
     return true
@@ -184,6 +189,7 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
         <button type="button" data-desk-lamp aria-label="${tr('Настольная лампа', 'Desk lamp')}"></button>${room}</div>`)
       lamp = screen.querySelector('[data-desk-lamp]')
       stamp = screen.querySelector('.deskStamp text')
+      lastStamp = undefined
       syncTube()
       screen.querySelector('small').textContent = date + '  05:59'
       root.querySelector('[data-fold]').focus({ preventScroll: true })

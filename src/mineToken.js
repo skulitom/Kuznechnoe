@@ -1,7 +1,8 @@
 import * as T from 'three'
+import { carbonDoorView } from './carbonDoorView.js'
 import { carbonInk } from './carbonInk.js'
 import { marks } from './claimPlan.js'
-import { deskCarbonView } from './deskCarbon.js'
+import { deskCarbonView, tokenPrint } from './deskCarbon.js'
 import { flatDepth, flatStep, furniture } from './flatPlan.js'
 import { printerButton, studyPrinter } from './flatStudy.js'
 import { gloss, merge, part, plain } from './foodParts.js'
@@ -109,22 +110,9 @@ function tokenModel() {
   blank.holes.push(hole)
   const brass = new T.ExtrudeGeometry(blank, { depth: 6, bevelThickness: 1.5, bevelSize: 2, bevelSegments: 1, curveSegments: 8 })
   const bar = (w, h, d, color) => part(new T.BoxGeometry(w, h, d), color)
-  const ink = 0x553018
-  const tag = [part(brass, (x, y, z) => z < 6 ? 0x935126 : z === 6 ? 0xffe5a5 : 0xe9ae53)]
-  for (const side of [-1, 1]) {
-    tag.push(bar(6, 54, 1, ink).rotateZ(.89 * side).translate(0, 1, 8),
-      bar(26, 10, 1, ink).rotateZ(.89 * side).translate(-21 * side, 18, 8.1))
-  }
-  // The same shift number as on the punched tag in the inventory.
-  for (const line of [
-    [[-24, 7], [-16, 7], [-21, -7]], [[-12, 0], [-5, 0]],
-    [[0, 7], [8, 7], [8, 0], [0, 0], [0, -7], [8, -7]],
-    [[14, 7], [22, 7], [22, -7], [14, -7], [14, 7]],
-  ]) for (let i = 1; i < line.length; i++) {
-    const [a, b] = line[i - 1], [u, v] = line[i]
-    tag.push(bar(Math.hypot(u - a, v - b) + 2, 2.5, 1, ink)
-      .rotateZ(Math.atan2(v - b, u - a)).translate((a + u) / 2, (b + v) / 2 - 32, 8))
-  }
+  const { picks, number } = tokenPrint()
+  const tag = [part(brass, (x, y, z) => z < 6 ? 0x935126 : z === 6 ? 0xffe5a5 : 0xe9ae53),
+    picks.translate(0, 0, 8), number.translate(0, -32, 8)]
   // The stamped face is all that shows above the folded time slip.
   const slip = [bar(169, 125, 1, 0xe9dfc6)]
   for (let row = 0; row < 7; row++) {
@@ -158,6 +146,7 @@ function buttonLight() {
 export function tokenView(scene, reduced = false) {
   let model, slip, copy, lamp, start, fedDay, fedPage, stamp
   const showCarbon = deskCarbonView(scene)
+  const showHandles = carbonDoorView(scene, reduced)
   const stock = {}
   // The two surfaces have different local units and face opposite directions.
   function impress(mark, surface) {
@@ -182,6 +171,7 @@ export function tokenView(scene, reduced = false) {
   }
   return (s, time = 0) => {
     showCarbon(s)
+    showHandles(s)
     if (lamp) lamp.visible = false
     if (stamp) stamp.visible = false
     const visible = waiting(s)

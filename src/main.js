@@ -261,6 +261,8 @@ import './claimDesk.css'
 import { railwayTarget, railwayLabel, openRailway } from './railwayLead.js'
 import './railwayLead.css'
 import { calendarTarget } from './wallCalendar.js'
+import { carbonTarget, carbonLanding } from './carbonDoor.js'
+import { carbonAction, carbonLabel, carbonObstacle, deskBeam, litCarbon } from './carbonLight.js'
 import { townRoutine } from './townRoutine.js'
 import { anomalyTarget } from './anomalyPlan.js'
 import { openLoop, traceLabel } from './loopDesk.js'
@@ -2333,6 +2335,10 @@ const providers = [
   },
   () => (s.attuned || s.loopMask) && anomalyTarget(s, player, walkEye(), reduced),
   () => calendarTarget(s, walkEye, offBy),
+  () => {
+    const tab = carbonTarget(s, walkEye, offBy)
+    if (tab) return { ...tab, act: carbonAction(s, tab.what) }
+  },
   () => threadTarget(s, walkEye, offBy),
   () => tokenTarget(s, walkEye, offBy),
   () => printerTarget(s, walkEye, offBy),
@@ -2792,6 +2798,36 @@ function openWorks(kind, at) {
   }
 }
 
+function useCarbonDoor(door) {
+  if (turningDay || friends.waiting) return
+  const lit = litCarbon(s, walkEye, friends.awake, reduced)
+  const show = prompt.shown
+  // Don't turn a knock into a journey if a friend's beam just swept past.
+  if (show?.what !== door || show.act !== carbonAction(s, door) || s.carbonDoor !== lit) return
+  if (show.act !== 'cross') {
+    if (s.carbonTap?.age < .45) return
+    reachOut()
+    s.carbonTap = { id: door.id, at: door.at, age: 0, pull: show.act === 'pull' }
+    ambience.forage(s.carbonTap.pull ? 'rustle' : 'knock', door.at)
+    return
+  }
+  const blocked = carbonObstacle(s, player)
+  if (blocked) return tell(blocked)
+  const at = carbonLanding(door, s, player, friends.others, friends.slot)
+  if (!at) return tell(tr('С другой стороны занято.', 'Someone is blocking the other side.'))
+  s.carbonTap = null
+  s.carbonDoor = undefined
+  ambience.forage('rustle', door.at)
+  // The normal walk reset restores grip and stride. These few steps
+  // through the cupboard are no substitute for a rest or a dressing.
+  const { arms, limp } = s
+  travel({ ...at, flashlight: s.flashlight, fov: s.fov, autoLens: s.autoLens })
+  Object.assign(s, { arms, limp })
+  bag.learn('carbon-door')
+  friends.moved(true)
+  ambience.forage('clink', s, .65)
+}
+
 function interact(expected) {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
   const { kind, what, id, stock, at } = prompt.action(expected) ?? {}
@@ -2957,6 +2993,7 @@ function interact(expected) {
     syncTube = openClaim({ kind, what, bag, day: s.watch.day, icon, modal, dialog: walkDialog,
       empties: tosses.empties(), tidy: () => tosses.tidy(),
       deskLight: () => powered(s) ? lampOn(s, 'desk') : null,
+      torch: () => s.deskBeam,
       switchDesk() { toggleLamp(s, 'desk'); dirty = true },
       sound: id => ambience.forage(id, at),
       knock() {
@@ -2998,6 +3035,8 @@ function interact(expected) {
         syncNotebook()
       },
     })
+  } else if (kind === 'carbonDoor') {
+    useCarbonDoor(what)
   } else if (kind === 'calendar') {
     if (turningDay || friends.waiting || !calendarTarget(s, walkEye, offBy) ||
         !bag.tearPage(s.watch.day, s.routine.departed)) return
@@ -3300,6 +3339,9 @@ function syncDoor() {
   } else if (is('anomaly')) {
     const name = traceLabel(here.what, s.loopMask)
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
+  } else if (is('carbonDoor')) {
+    const name = carbonLabel(here)
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Hand, 17) + name
   } else if (is('calendar')) {
     const name = tr('Оторвать листок календаря', 'Tear off the page')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
@@ -5597,6 +5639,23 @@ async function start(resumeView) {
     back.sync()
     watchComputer()
     if (simulate(dt, time, now, redraw.lastFrame)) dirty = true
+    const beam = !!s.watch && !turningDay && deskBeam(s, walkEye, friends.awake, reduced, syncTube)
+    if (beam !== s.deskBeam) {
+      s.deskBeam = beam
+      dirty = true
+    }
+    const lit = !turningDay && s.watch ? litCarbon(s, walkEye, friends.awake, reduced) : undefined
+    if (s.carbonDoor !== lit) {
+      s.carbonDoor = lit
+      prompt.clear()
+      dirty = true
+    }
+    if (s.carbonTap) {
+      const tap = s.carbonTap
+      if (turningDay || s.mode !== 'walk' || (tap.age += dt) >= 1) s.carbonTap = null
+      else if (tap.age >= .36 && tap.age - dt < .36) ambience.forage(tap.pull ? 'clink' : 'knock', tap.at, .55)
+      dirty = true
+    }
     if (ambience.stepDialogue?.()) dirty = true
     forecast?.step()
     if (s.watch) syncNotebook()
@@ -5794,7 +5853,8 @@ async function start(resumeView) {
               crouching: s.crouch > 0,
               trainCar: aboard(x, z)?.number ?? null,
               apartment: { room: !player.onRoof && flatRoom(x, z) || null, door: s.apartmentSwing || 0, action: apartmentDoor.action(s) || null,
-                deskLamp: lampOn(s, 'desk'), window: windowAction(s) || null, windowsOpen: Object.keys(s.windows ?? {}).filter(name => s.windows[name].open) },
+                deskLamp: lampOn(s, 'desk'), deskBeam: !!s.deskBeam, carbonDoor: s.carbonDoor ?? null, carbonTap: s.carbonTap?.id ?? null,
+                window: windowAction(s) || null, windowsOpen: Object.keys(s.windows ?? {}).filter(name => s.windows[name].open) },
               stairwell: { inside: inStairs(x, z) && !player.onRoof, step: s.stairStep, door: s.stairSwing || 0, action: stairDoor.action(s) || null },
               powerGate: { door: s.powerSwing || 0, action: powerAction(s) || null },
               ticketOffice: { inside: inTicketOffice(x, z), door: s.ticketSwing || 0, action: ticketAction(s) || null },

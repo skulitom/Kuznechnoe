@@ -53,14 +53,16 @@ def desk_plan():
     # Aim at the foot of the lamp from the space between the bed and the desk chair.
     return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', """
         import { lamps } from './src/flatLamps.js'
+        import { deskPaper } from './src/deskCarbon.js'
         import { spot } from './src/teaPlan.js'
         const [x, y, d] = lamps.desk.key
-        console.log(JSON.stringify([spot([4.52, -2.78]), spot([x, d], y)]))
+        console.log(JSON.stringify([spot([4.52, -2.78]), spot([x, d], y), deskPaper]))
     """], text=True))
 
 
 def desk_lamp(tv, study):
-    at(study, *desk_plan())
+    place, switch, paper = desk_plan()
+    at(study, place, switch)
     until(study, "s.apartment.room==='computer' && s.apartment.deskLamp===false")
     go(tv, 1190.0, 113.816, 1189.498, 114.930, 40)
     take(tv, 'tune the tv')
@@ -90,6 +92,18 @@ def desk_lamp(tv, study):
     tv.click(lamp)
     check('true')
     take(study, 'turn off the light')
+    check('false')
+    # The guest has no paper of their own yet. Their beam can still
+    # reach the host's copy without operating the switch in the picture.
+    at(study, place, paper)
+    study.keyboard.press('f')
+    until(study, 's.flashlight && !s.apartment.deskLamp')
+    tv.wait_for_selector('.claimTube .deskStamp.posted')
+    assert tv.text_content('.claimTube .deskStamp text') == '06:01'
+    assert tv.get_attribute(lamp, 'aria-pressed') == 'false'
+    assert tv.inner_text('.claimTube > small') == stamp
+    study.keyboard.press('f')
+    tv.wait_for_selector('.claimTube .deskStamp.posted', state='detached')
     check('false')
     until(tv, f"s.watch.time!=='{start}'")
     assert tv.inner_text('.claimTube > small') == stamp
