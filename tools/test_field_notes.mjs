@@ -63,7 +63,7 @@ test('a stamp reveals its own digit only, and a reading never explains the next 
 test('only a first taste records recovery, and Explore never gains story notes', () => {
   play('tuesday')
   const bag = bagFrom({ neural: true, food: { 'home-tea': 1, vatrushka: 1 } })
-  for (const [item, effect] of [['home-tea', '60%'], ['vatrushka', '12%']]) {
+  for (const [item, effect] of [['home-tea', '60 ед. здоровья'], ['vatrushka', '12 ед. здоровья']]) {
     assert.deepEqual(fieldNotes({}, bag, item), [])
     bag.learn(item)
     assert.ok(fieldNotes({}, bag, item)[0].detail.includes(effect))

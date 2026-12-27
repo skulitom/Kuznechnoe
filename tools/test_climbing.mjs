@@ -165,7 +165,7 @@ test('the hands stay where the top begins while the body goes over it', () => {
   assert.equal(s.crouch, 0)
 })
 
-test('warm hats save a little strength in winter and light hats in the summer sun', () => {
+test('a hat never multiplies climbing effort, even in cold or heat', () => {
   function effort(season, hat, more) {
     const { s, p, go } = visitor(6, { season, hat, timeOfDay: 'daytime', ...more })
     p.jump()
@@ -177,10 +177,7 @@ test('warm hats save a little strength in winter and light hats in the summer su
   }
   for (const season of [1, 3]) {
     const bare = effort(season, null)
-    for (const [hat, cold] of Object.entries({ pompom: 4, ushanka: 5, cap: -3, brim: -4 })) {
-      const ratio = effort(season, hat) / bare
-      assert.ok(Math.abs(ratio - (1 + (season === 3 ? -cold : cold) / 100)) < 1e-6, [hat, season, ratio])
-    }
+    for (const hat of ['pompom', 'ushanka', 'cap', 'brim']) assert.equal(effort(season, hat), bare)
     assert.equal(effort(season, 'ushanka', { helmet: 1 }), bare)
   }
   for (const more of [{ timeOfDay: 'night' }, { weather: 'rain' }])

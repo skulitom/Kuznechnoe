@@ -1,5 +1,6 @@
 import { clothesCoords, clothesLevel, clothesPoint, inClothes } from './clothesPlan.js'
 import { story } from './gameMode.js'
+import { bruiseProtection, resistanceNote } from './resistance.js'
 
 function place(item) {
   const [x, z] = clothesPoint(item.x, item.d)
@@ -23,10 +24,11 @@ export const layerNames = {
   hands: ['Рабочие перчатки', 'Work gloves'],
   legs: ['Гетры', 'Gaiters'],
 }
+const withPoints = (id, ru, en) => resistanceNote(id).map((note, i) => (i ? en : ru) + ' ' + note)
 export const layerNotes = {
-  coat: ['При падении ушибы на 25% слабее. Порезы в страховку не входят.', 'Falls cause 25% less bruising. Coverage excludes cuts.'],
-  hands: ['При падении на скользкой тропе ладони останутся целы.', 'Keep your palms from getting scraped when you slip.'],
-  legs: ['Крапива больше не жалит. От крапивы поступила жалоба.', 'Nettle stings blocked. The nettles have appealed.'],
+  coat: withPoints('coat', `Урон от ушибов при падении −${bruiseProtection}.`, `Reduces bruising from falls by ${bruiseProtection} HP.`),
+  hands: withPoints('hands', 'При падении на скользкой тропе ладони останутся целы.', 'Keep your palms from getting scraped when you slip.'),
+  legs: withPoints('legs', 'Крапива больше не жалит. От крапивы поступила жалоба.', 'Nettle stings blocked. The nettles have appealed.'),
 }
 export const fittingRack = [...shoeRack, ...layerRack]
 
@@ -40,7 +42,7 @@ export const shoeNotes = {
   street: ['Обычная подошва. На льду скользит.', 'Plain soles. Slippery on ice.'],
   studs: ['На льду и мокрых камнях останавливаются сразу. Пассажира просьба держаться.', 'Stop short on ice and wet rock. Passenger, please hold on.'],
   rubber: ['Болота и мелководье приравнены к тротуарам. На глубине придётся плыть.', 'Bogs and shallows now count as pavement. Deep water still requires swimming.'],
-  felt: ['Идут поверх снега и песка. Вытирать ноги перед выходом.', 'Stay on top of snow and sand. Please wipe your feet on the way out.'],
+  felt: withPoints('felt', 'Идут поверх снега и песка. Вытирать ноги перед выходом.', 'Stay on top of snow and sand. Please wipe your feet on the way out.'),
 }
 
 export function canChangeShoes(s) {

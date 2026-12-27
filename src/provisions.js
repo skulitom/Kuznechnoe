@@ -13,3 +13,8 @@ export function foodRecovery(id) {
   if (isDish(id) || fromFire(id) || id === 'thermos' || id === 'flask-tea' || id === 'uha' || id === 'travyanoy') return mealRecovery
   return snackRecovery
 }
+
+export function recoveryNote(id) {
+  const n = foodRecovery(id)
+  if (n) return [`На ходу восстанавливает до ${n} ед. здоровья.`, `Restores up to ${n} HP while walking.`]
+}

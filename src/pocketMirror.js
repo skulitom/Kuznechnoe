@@ -11,6 +11,7 @@ import { equipmentPortrait, garmentArt } from './equipmentPortrait.js'
 import { heldBy } from './fortPlan.js'
 import { story } from './gameMode.js'
 import { hatColor, hatIds, hatNames, hatNotes, wornHat } from './hats.js'
+import { baseResistance, outdoorMinimum, resistance, sprintPenalty } from './resistance.js'
 import { carried, titleOf } from './items.js'
 import { deckId } from './tapeList.js'
 import { tr } from './language.js'
@@ -80,12 +81,11 @@ function reflection(slot, hat, helmet, hurt, resting) {
   </svg>`
 }
 
-const percent = n => Math.round(n * 100)
 const remaining = seconds => ' · ' + Math.ceil(seconds) + tr(' с', 's')
 function ailments(s, h) {
   const list = []
   if (h?.recovering) list.push([Hourglass, tr('Перевести дух', 'Catching your breath') + remaining(h.restSeconds),
-    tr('Перерыв оформлен. По окончании — 35% здоровья.', 'Emergency break approved. Return at 35% health.')])
+    tr('Перерыв оформлен. По окончании — 35 ед. здоровья.', 'Emergency break approved. Return with 35 HP.')])
   if (h?.bleeding) list.push([Droplet, tr('Порез с кровотечением', 'Bleeding cut'), tr('Присядьте или попросите друга перевязать порез. На бегу кровь идёт сильнее.', 'Sit down or ask a friend to bandage the cut. Running makes it bleed faster.')])
   else if (h?.bandaged) list.push([Bandage, tr('Порез перевязан', 'Bandaged cut'),
     tr('Кровотечение остановлено. Бинт выполнил план.', 'Bleeding stopped. The dressing met its quota.')])
@@ -117,7 +117,7 @@ function effects(s, bag, helmet, hat) {
   if (helmet) list.push([HardHat, tr('Защита головы', 'Head protection'), tr('Каска смягчает удары камней.', 'Your helmet cushions falling rocks.')])
   if (hat) list.push([Thermometer, gearName(hat), gearNote(hat)])
   if (s.shoes === 'rubber') list.push([Waves, tr('Проходимость', 'Sure footing'), tr('Легче идти вброд. В болоте ноги не вязнут.', 'Wade more easily and avoid getting stuck in bogs.')])
-  if (s.shoes === 'felt') list.push([Snowflake, tr('Лёгкий шаг', 'Light step'), tr('Легче идти по снегу и песку.', 'Less drag in snow and sand.')])
+  if (s.shoes === 'felt') list.push([Snowflake, tr('Лёгкий шаг', 'Light step'), gearNote('felt')])
   if (s.shoes === 'studs') list.push([Footprints, tr('Сцепление', 'Extra grip'), tr('Подошвы держат на льду и мокром камне.', 'Grip on ice and wet rock.')])
   if (s.padded) list.push([ShieldCheck, tr('Мягкая посадка', 'Soft landing'), tr('Подошвы смягчают падение.', 'Padded soles soften falls.')])
   for (const id of Object.keys(layerNames)) if (bag.layer(id)) list.push([ShieldCheck, tr(...layerNames[id]), tr(...layerNotes[id])])
@@ -292,18 +292,23 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting }) {
 export function pocketMirror({ s, bag, aid, icon, slot, used }) {
   const h = aid?.status(), helmet = helmets[s.helmet - 1], hat = wornHat(s, slot)
   const harm = ailments(s, h), buffs = effects(s, bag, helmet, hat)
-  if (h?.foodRecovery) buffs.unshift([Heart, tr('Восстановление на ходу', 'Walking recovery') + ' · ' + h.foodRecovery + '%',
+  const { cold, heat, exposure, affected } = resistance(s, hat)
+  const coldLabel = tr('Мороз', 'Cold'), heatLabel = tr('Жара', 'Heat')
+  if (affected) harm.unshift([Thermometer, exposure === 'cold' ? tr('Замерзаете', 'Freezing') : tr('Перегрев', 'Overheating'),
+    tr(`Скорость бега −${sprintPenalty} м/с. Зайдите в помещение или смените одежду.`,
+      `Sprint speed −${sprintPenalty} m/s. Go indoors or change gear.`)])
+  if (h?.foodRecovery) buffs.unshift([Heart, tr('Восстановление на ходу', 'Walking recovery') + ' · ' + h.foodRecovery + tr(' ед. здоровья', ' HP'),
     tr('Еда пополняет запас. При кровотечении расход приостановлен. Остаток списывается утром.',
       'Food tops up the reserve. Bleeding pauses recovery. Unused credit expires at dawn.')])
   const hurt = h?.health < 100 || s.smart, resting = h?.recovering
   const spare = []
   if (s.sighted && !rangefinder(s)) spare.push([Binoculars, tr('Дальномер', 'Rangefinder'), tr('Поднимите бинокль на прогулке.', 'Raise the binoculars on a walk.')])
   if (bag.fitted('felt') && !s.padded) spare.push([ShieldCheck, tr('Мягкая посадка', 'Soft landing'), tr('Наденьте войлочные тапочки.', 'Put on your felt slippers.')])
-  const stat = (shape, label, value, percent) => `<span class="mirrorStat" title="${label}">${icon(shape, 15)}<span>${label}</span><b>${value}</b>
-    ${percent == null ? '' : `<progress max="100" value="${percent}" aria-label="${label}"></progress>`}</span>`
+  const stat = (shape, label, value, points) => `<span class="mirrorStat" title="${label}">${icon(shape, 15)}<span>${label}</span><b>${value}</b>
+    ${points == null ? '' : `<progress max="100" value="${points}" aria-label="${label}"></progress>`}</span>`
   const rows = list => list.map(([shape, label, note]) =>
     `<div>${icon(shape, 17)}<div><b>${label}</b>${note ? `<small>${note}</small>` : ''}</div></div>`).join('')
-  const arms = percent(s.arms ?? 1), gear = equipment(s, bag, used, slot)
+  const arms = Math.round((s.arms ?? 1) * 100), gear = equipment(s, bag, used, slot)
   const treat = h?.bleeding && h.dressings && s.mode === 'walk' && !s.swimming && !s.climb
   return `${wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting })}
     <details class="mirrorStatus" name="mirror">
@@ -314,8 +319,8 @@ export function pocketMirror({ s, bag, aid, icon, slot, used }) {
           <kbd class="hotkey">V</kbd>${icon(ChevronDown, 16)}
         </span>
         <span class="mirrorStats">
-          ${h ? stat(Heart, tr('Здоровье', 'Health'), h.health + '%', h.health) : ''}
-          ${stat(BicepsFlexed, tr('Сила рук', 'Arm strength'), arms + '%', arms)}
+          ${h ? stat(Heart, tr('Здоровье', 'Health'), h.health + ' / 100', h.health) : ''}
+          ${stat(BicepsFlexed, tr('Сила рук', 'Arm strength'), arms + ' / 100', arms)}
           ${h ? stat(Bandage, tr('Бинты', 'Dressings'), h.dressings + ' / ' + aid.capacity) : ''}
         </span>
         <span class="mirrorHand">${icon(Hand, 16)}${gear[0][1]}<b>${gear[0][2]}</b></span>
@@ -327,6 +332,10 @@ export function pocketMirror({ s, bag, aid, icon, slot, used }) {
         ${h?.health < 100 && !h.foodRecovery ? `<small>${tr('Чтобы восстановить силы на ходу, перекусите или выпейте чаю.', 'A snack or a cup of tea helps you recover as you walk.')}</small>` : ''}
         ${h && h.dressings < aid.capacity ? `<small>${tr('Пополнить бинты можно у кассы в аптеке на Юбилейной, 3.', 'Refill at the pharmacy counter, 3 Yubileynaya.')}</small>` : ''}
       </section>
+      <h3>${tr('Устойчивость', 'Resistance')}</h3>
+      <section class="mirrorNotes">${rows([[Thermometer, `${coldLabel} ${cold} · ${heatLabel} ${heat}`,
+        tr(`База ${baseResistance} + одежда. На улице нужно ${outdoorMinimum} от мороза зимой или от жары летом.`,
+          `Base ${baseResistance} + worn gear. Outdoors you need ${outdoorMinimum} cold in winter or ${outdoorMinimum} heat in summer.`)]])}</section>
       <h3>${tr('Снаряжение', 'Equipped')}</h3>
       <section class="mirrorGear">${gear.map(([shape, label, value]) =>
         `<div>${icon(shape, 17)}<span>${label}</span><b>${value}</b></div>`).join('')}

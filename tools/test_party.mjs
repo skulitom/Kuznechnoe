@@ -7,6 +7,7 @@ import { installCanvas } from './pageParts.mjs'
 installCanvas()
 const { passOn, poseActions, position, readPosition, shorten, walkParty } = await import('../src/walkParty.js')
 const { pocket } = await import('../src/pocket.js')
+const { resistance } = await import('../src/resistance.js')
 const { tossPlay } = await import('../src/toss.js')
 const { heldHelmet, toggleHelmet, useHouse } = await import('../src/powerHousePlan.js')
 const { readGrip, writeGrip } = await import('../src/gripPlan.js')
@@ -141,7 +142,7 @@ test('hat changes travel with ordinary and short steps, including an explicitly 
 
 test('two guests trade their actual starter hats across dawn and the host sees both changes', async () => {
   function guest() {
-    const p = person({ mode: 'walk' }, { onPickup(item) {
+    const p = person({ mode: 'walk', season: 3 }, { onPickup(item) {
       p.toss.collect(item)
       p.party.moved(true)
     } })
@@ -160,8 +161,10 @@ test('two guests trade their actual starter hats across dawn and the host sees b
     assert.ok(host.party.toss({ ...at, k: 'sticks', s: 0 }))
     for (const [p, k] of [[one, 'ushanka'], [two, 'cap']]) {
       assert.equal(p.s.hat, k)
+      assert.equal(resistance(p.s).affected, k === 'cap')
       assert.equal(p.toss.put(k), k)
       assert.equal(p.load().hat, null)
+      assert.equal(resistance(p.s).cold, 3)
       p.party.moved(true)
     }
     await until(() => agree() && pages.every(p => p.party.drops.size === 3))
@@ -173,6 +176,8 @@ test('two guests trade their actual starter hats across dawn and the host sees b
     await until(() => agree() && pages.every(p => !p.party.drops.size))
     assert.equal(one.load().hat, 'cap')
     assert.equal(two.load().hat, 'ushanka')
+    assert.equal(resistance(one.s).affected, true)
+    assert.equal(resistance(two.s).affected, false)
     assert.equal(one.toss.put('cap'), 'cap')
     await until(() => host.party.drops.size === 1)
     const [last] = host.party.drops.keys()

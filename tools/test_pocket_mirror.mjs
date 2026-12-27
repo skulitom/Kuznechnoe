@@ -24,6 +24,9 @@ function visit(settings = {}) {
   const s = {
     mode: 'walk', x: 0, z: 0, arms: 1,
     get hat() { return bag.hat },
+    get canvas() { return bag.layer('coat') },
+    get gloves() { return bag.layer('hands') },
+    get gaiters() { return bag.layer('legs') },
     get shoes() { return story() ? bag.shoes : undefined },
     get padded() { return bag.fitted('felt') && bag.shoes === 'felt' },
     get sighted() { return bag.fitted('lens') },
@@ -56,7 +59,7 @@ test('show concurrent injuries, treatment and recovery even when one condition t
   aid.impact(12, 'stone')
   Object.assign(s, { limp: 2.1, arms: .24, smart: .5, sore: 'sting', worn: [{}, {}], stuck: 'bog' })
   const html = view()
-  for (const label of ['Bleeding cut', 'Bruised', 'data-bandage', 'Tired arms', '24%', 'Limping · 3s',
+  for (const label of ['Bleeding cut', 'Bruised', 'data-bandage', 'Tired arms', '24 / 100', 'Limping · 3s',
     'Stuck in mud', 'rubber boots', 'Nettle sting · 38s', 'plantain leaf', 'Burs on clothes × 2']) assert.ok(html.includes(label), label)
   s.climb = true
   assert.doesNotMatch(view(), /data-bandage/)
@@ -69,7 +72,7 @@ test('show concurrent injuries, treatment and recovery even when one condition t
   assert.match(view(), /Catching your breath · 6s/)
   aid.step(6)
   assert.doesNotMatch(view(), /Catching your breath/)
-  assert.match(view(), /Health.*35%/)
+  assert.match(view(), /Health.*35 \/ 100/)
 })
 
 test('the reflection matches the player and distinguishes upgrades on hand from active benefits', () => {
@@ -145,8 +148,35 @@ test('the four starter hats have names, effects and a drop action in either lang
       assert.ok(html.includes(`data-equipped="${id}"`))
       assert.ok(html.includes(`data-put="${id}" aria-keyshortcuts="Z"`))
       assert.ok(html.includes(hatNotes[id][language]))
+      assert.doesNotMatch(html, /%/)
     }
   }
+})
+
+test('the mirror checks the sum of worn gear and updates when an item is stowed', () => {
+  const { s, bag, view } = visit({ hat: 'cap', hats: { ushanka: 1 }, layers: ['coat', 'hands', 'legs'], pairs: ['felt'] })
+  s.season = 3
+  assert.match(view(), /Freezing[\s\S]*Sprint speed −1 m\/s[\s\S]*Cold 2 · Heat 4/)
+  assert.ok(changeWear(s, bag, 'head', null))
+  assert.match(view(), /Cold 3 · Heat 3/)
+  assert.doesNotMatch(view(), /Freezing|Overheating/)
+  assert.ok(changeWear(s, bag, 'head', 'cap'))
+  assert.ok(changeWear(s, bag, 'coat', 'coat'))
+  assert.match(view(), /Cold 3 · Heat 3/)
+  assert.doesNotMatch(view(), /Freezing/)
+  for (const [slot, id] of [['feet', 'felt'], ['hands', 'hands'], ['legs', 'legs']]) assert.ok(changeWear(s, bag, slot, id))
+  assert.match(view(), /Cold 6 · Heat 3/)
+  const benefits = view().split('Active benefits')[1]
+  assert.match(benefits, /Light step[\s\S]*Cold \+1[\s\S]*Reduces bruising from falls by 3 HP\. Cold \+1 · Heat −1/)
+  assert.doesNotMatch(benefits, /%/)
+  s.season = 1
+  assert.doesNotMatch(view(), /Overheating/)
+  s.helmet = 2
+  assert.match(view(), /Overheating[\s\S]*Cold 7 · Heat 2/)
+  s.sheltered = true
+  assert.doesNotMatch(view(), /Overheating|Sprint speed/)
+  toggleLanguage()
+  assert.match(view(), /Мороз 7 · Жара 2/)
 })
 
 test('a hat keeps its dye on another coat and only counts while visible on the head', () => {
@@ -161,8 +191,9 @@ test('a hat keeps its dye on another coat and only counts while visible on the h
   assert.match(worn, /Head · Ushanka/)
   assert.match(worn, /equipmentPortrait.*#278db0.*#eba331.*reflection.*#278db0.*#eba331/s)
   const active = worn.split('Active benefits')[1]
+  assert.ok(active.includes(hatNames.ushanka[1]))
   assert.ok(active.includes(hatNotes.ushanka[1]))
-  assert.ok(!active.includes(hatNotes.pompom[1]))
+  assert.ok(!active.includes(hatNames.pompom[1]))
   s.helmet = 1
   assert.doesNotMatch(view(), /data-put="ushanka"|#eba331/)
   assert.ok(!view().includes(hatNotes.ushanka[1]))

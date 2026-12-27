@@ -287,16 +287,21 @@ test('the walker passes through the real landing, pace limit and return to movem
   assert.ok(high.s.z < start - .5 && high.s.z > start - 3)
 })
 
-test('a canvas jacket takes a quarter off a bruise, leaving cuts and existing injuries alone', () => {
+test('a canvas jacket absorbs three points of bruising, leaving cuts and existing injuries alone', () => {
   const jacket = visit(), bare = visit()
   jacket.s.canvas = true
   for (const g of [jacket, bare]) assert.ok(g.impact(15, 'stone'))
   const before = jacket.record()
   assert.equal(before.cut, true)
   assert.equal(before.bleed, bare.record().bleed)
-  assert.equal(96 - before.health, (96 - bare.record().health) * .75)
+  assert.equal(before.health, bare.record().health + 3)
   jacket.s.canvas = false
   assert.deepEqual(jacket.record(), before)
+  const small = visit()
+  small.s.canvas = true
+  assert.equal(small.impact(11.2, 'wood'), false)
+  assert.equal(small.status().health, 100)
+  assert.equal(small.status().bruised, false)
   const big = visit()
   big.s.canvas = true
   assert.ok(big.impact(30, 'wood'))
