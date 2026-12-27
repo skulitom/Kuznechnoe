@@ -1657,6 +1657,19 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     heatFlask() {
       return story() && flask?.kind === 'cool' && storeWater({ kind: 'hot', left: flask.left })
     },
+    topUpHotWater() {
+      const left = crafts.get('flask')
+      if (!story() || !left || flask?.kind === 'cool' || flask?.left === left) return false
+      return storeWater({ kind: 'hot', left })
+    },
+    refillThermos() {
+      const before = portions('thermos'), full = food('thermos').portions
+      if (!story() || before < 1 || before >= full || lent.has('thermos')) return false
+      meals.set('thermos', full)
+      if (save(true)) return true
+      meals.set('thermos', before)
+      return false
+    },
     drinkFlask() {
       return story() && !!flask && storeWater(flask.left === 1 ? null : { kind: flask.kind, left: flask.left - 1 })
     },

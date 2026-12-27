@@ -19,6 +19,7 @@ import { tokenView } from './mineToken.js'
 import { dutyCableView } from './dutyCable.js'
 import { localCloud } from './localCloud.js'
 import { railwayClues } from './railwayClues.js'
+import { samovarView } from './samovarView.js'
 import { luggageTagView } from './luggageTag.js'
 import { strandMarkers } from './strandMarkers.js'
 import { grandmaView } from './grandmaView.js'
@@ -50,6 +51,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker, calm) {
   const showDutyCable = dutyCableView(scene, floor)
   const showCloud = localCloud(scene, reduced)
   const showRailway = railwayClues(scene)
+  const showSamovar = samovarView(scene, reduced)
   const showLuggage = luggageTagView(scene)
   const showCalendar = calendarView(scene, reduced)
   const showThread = threadLineView(scene, reduced)
@@ -78,6 +80,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker, calm) {
     showDutyCable(state)
     showCloud(state, time)
     showRailway(state, camera.position.y)
+    showSamovar(state, time)
     showLuggage(state, camera.position.y)
     showCalendar(state)
     showThread(state, time)

@@ -112,6 +112,9 @@ function observed(s, bag, keep) {
   note(knows('carbon-door'), 'light', 'carbon-door', ['Короткий путь', 'The short way'],
     ['В луче фонарика 05:59 сменилось на 06:01. От шкафа в прихожей до крыльца ровно один шаг. Замок снаружи по-прежнему заперт.',
       'In the flashlight beam, 05:59 became 06:01. One step between the hall cupboard and the porch. The padlock outside is still locked.'])
+  note(knows('samovar'), 'light', 'samovar', ['Чай по расписанию', 'Tea on schedule'],
+    ['В кассе на самоваре проступило 06:01. От света фонарика вскипела вода. Сахар поднялся над блюдцем. Кажется, ему тоже пора в дорогу.',
+      'At the ticket window the stamp changed to 06:01. A flashlight boiled the water. The sugar cube lifted off its saucer. It must have a train to catch.'])
   note(knows('flash-cell'), 'light', 'flash-cell', ['Минус один', 'Minus one'],
     ['У счётчика луч ушёл обратно в фонарь. На стекле проступил штамп срочной почты. Под прищепкой заряд доживает до утра.',
       'The meter sent the beam back into the flashlight. An express stamp appeared on the glass. Clipped on, it holds the charge overnight.'])

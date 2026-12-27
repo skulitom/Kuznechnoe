@@ -239,6 +239,7 @@ import { sprayPaint } from './spray.js'
 import { sketchMap } from './sketch.js'
 import { finderDial } from './fieldTools.js'
 import { useFlask } from './flask.js'
+import { samovarLabel, samovarPlay } from './samovar.js'
 import { makeFinder } from './pocketFinder.js'
 import { biteDisplay } from './biteDisplay.js'
 import './bite.css'
@@ -1908,6 +1909,7 @@ function tapeFailed(at) {
   dirty = true
 }
 const walkEye = () => player.surface(s.x, s.z) + eyeHeight(s)
+const samovar = samovarPlay({ s, bag, eye: walkEye, offBy, sound: (...args) => ambience.forage(...args) })
 function trailTarget() {
   if (bag.tishkaTrail === wholeTrail || s.mode !== 'walk' || s.tear || s.wave || s.binoculars || s.swimming || player.climbing) return
   const mark = tishkaTarget(s, player.surface)
@@ -2380,6 +2382,7 @@ const providers = [
   () => tokenTarget(s, walkEye, offBy),
   () => printerTarget(s, walkEye, offBy),
   () => worksTarget(s, walkEye, offBy),
+  samovar.target,
   () => railwayTarget(s, bag, walkEye, offBy),
   () => sketchTarget(s, walkEye, offBy),
   () => grandma?.target(),
@@ -3114,6 +3117,11 @@ function interact(expected) {
         syncNotebook()
       },
     })
+  } else if (kind === 'samovar') {
+    if (turningDay || friends.waiting || !samovar.use(prompt.shown)) return
+    reachOut()
+    prompt.clear()
+    friends.moved(true)
   } else if (kind === 'carbonDoor') {
     useCarbonDoor(what)
   } else if (kind === 'calendar') {
@@ -3433,6 +3441,9 @@ function syncDoor() {
   } else if (is('anomaly')) {
     const name = traceLabel(here.what, s.loopMask)
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
+  } else if (is('samovar')) {
+    const name = samovarLabel(here.act)
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Coffee, 17) + name
   } else if (is('carbonDoor')) {
     const name = carbonLabel(here)
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Hand, 17) + name
@@ -5744,6 +5755,9 @@ async function start(resumeView) {
     back.sync()
     watchComputer()
     if (simulate(dt, time, now, redraw.lastFrame)) dirty = true
+    const hot = s.samovarHot
+    if (samovar.step(dt, friends.awake, reduced, turningDay)) dirty = true
+    if (hot !== s.samovarHot) prompt.clear()
     const beam = !!s.watch && !turningDay && deskBeam(s, walkEye, friends.awake, reduced, syncTube)
     if (beam !== s.deskBeam) {
       s.deskBeam = beam
@@ -5917,6 +5931,7 @@ async function start(resumeView) {
         ...(s.laserOn && { laser: bag.craftGrade('laser') }),
         ...(s.viewerGrade && { viewerGrade: s.viewerGrade }),
         ...(bag.craftGrade('flask') && { flask: bag.flask }),
+        ...(s.watch && { samovar: { hot: !!s.samovarHot, pouring: !!s.samovarPour, rattling: !!s.samovarRattle } }),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,
         ...((s.mode === 'walk' || s.mode === 'aerial') && { freight: world?.freight?.status() ?? null }),
         tv: world?.tv.on ? ['study', 'lounge'].filter(set => world.tv[set].on).join(' ') + ' on' : nearSet() ? 'nearby' : null,

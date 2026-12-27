@@ -35,11 +35,14 @@ who is early recognise a missing piece later. Both players can try their own cop
 - The following morning, which exit do they choose without prompting? Ask what they think
   happened to the stairs only after they have made the trip.
 
-### Another experiment to try later
+### The next experiment at the station
 
-**Draft.** In winter the station attendant's tea glass sits in a ring of melted frost. The
-samovar beside it has a familiar blue stamp. What if one traveller could heat it for the
-whole party with a flashlight? Anyone could fill their own flask. A solo traveller could
-clip the light on and fill up with both hands. Try the existing cold resistance on the
-walk to the quarry before adding a new buff. Watch whether friends start asking each other
-who brought a flask.
+**Playable.** [Tea on schedule](story.md#tea-on-schedule) puts the stamp on a brass samovar.
+Someone who tried the cupboard can predict what a flashlight will do. Someone who came
+straight to the station might make the connection later, back home.
+
+Watch a pair prepare for a winter walk. Does one hold the beam steady while the other fills
+up? Do they recognise that the glass is for drinking here and the tap is for taking some along?
+Try the same walk alone. The few seconds of residual heat should let someone aim at the
+glass without having to rush. The useful measure is whether they stop for tea of their own
+accord before setting out again.

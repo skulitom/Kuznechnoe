@@ -379,6 +379,29 @@ ride back to the sending bin after collecting an overnight parcel in person.
 [Postmarks](../src/postmarkDesk.js) · [Freight](../src/freightRide.js) ·
 [Station test](../tools/test_railway_lead.py) · [Delivery test](../tools/test_postmarks.py)
 
+### Tea on schedule
+
+**Playable from the first visit.** At the left ticket window, beside the tray, an ordinary brass
+samovar bears the blue **05:59** stamp. In winter, frost rims its base. Try the tap. Two dry
+clicks. No ticket, insert or piece of paperwork is needed here.
+
+1. Shine a flashlight on the stamp or tap. The time jumps to **06:01**. The glass steams, the
+   frost thaws and one lump of sugar hangs above the saucer. Move the beam away. The water stays
+   hot just long enough to turn to the glass. Anyone on the passenger side can supply the light.
+2. Aim at the glass for a drink. It takes the edge off a chill and gives the usual temporary
+   cold resistance. Everyone gets a turn. The sugar is still waiting for its train.
+3. Aim at the tap to fill a crafted trail flask or heat the cold water already in it. Hold the
+   beach thermos there to refill it with tea for friends on the road. Neither action empties
+   anyone else's container. The glass remains available even with cold water worth saving.
+
+The first successful drink or fill earns a personal observation for the flashlight. Seeing steam
+alone earns nothing. Dawn clears the warmth and the water in the crafted flask. The flask, the
+observation and the trick still work tomorrow. Leave objectives, the date and ticket punches alone.
+Someone who skips the flat experiment can recognise the stamp here first.
+
+[Counter](../src/samovarPlan.js) · [Samovar](../src/samovarView.js) · [Interaction](../src/samovar.js) ·
+[Cold and refills](../tools/test_samovar.mjs) · [Solo and co-op](../tools/test_crew_samovar.py)
+
 ## The return call
 
 **Playable, optional.** Fit a ferrite rod or copper coil to the cassette player. In Inspect the receiver

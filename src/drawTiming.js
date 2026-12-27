@@ -24,7 +24,7 @@ export function drawTiming(s, world, reduced) {
       if (reduced || (s.mode !== 'aerial' && s.mode !== 'walk')) return false
       if (raining(s.weather) || s.weather === 'snow' || splinterAge(s) != null) return gap > (world?.software ? 85 : 28)
       if (!world?.software) return gap > 65
-      return s.mode === 'walk' && gap > 100 && (inShop(s.x, s.z) || world.movingWindows)
+      return s.mode === 'walk' && gap > 100 && (s.samovarHot || inShop(s.x, s.z) || world.movingWindows)
     },
     drawn(time, dirty) {
       lastFrame = time

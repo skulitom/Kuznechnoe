@@ -20,7 +20,8 @@ function strikes(at, p, eye) {
 
 // Friends already send a switch, a gaze and the height of their soles.
 // Use the last actual pose, never an interpolated step between floors.
-function friendBeam(others, at, step, onSide) {
+export function beamHitsStamp(s, eye, others, reduced, at, step, onSide, local = true) {
+  if (local && beamMode(s, reduced) && strikes(at, s, eye())) return true
   for (const friend of others) {
     const p = friend.told ?? friend
     if (!p.torch || p.busy || p.hid || p.seatYaw != null || p.climbing || p.swimming || !onSide(p)) continue
@@ -38,8 +39,7 @@ export function deskBeam(s, eye, others, reduced, watching) {
   if (s.mode !== 'walk' || !s.flashlight && !others.length) return false
   const home = inStudy(s)
   if (!(home || watching) || !carbonReady(s)) return false
-  if (home && beamMode(s, reduced) && strikes(deskPaper, s, eye())) return true
-  return friendBeam(others, deskPaper, flatStep, besideDesk)
+  return beamHitsStamp(s, eye, others, reduced, deskPaper, flatStep, besideDesk, home)
 }
 
 export function litCarbon(s, eye, others, reduced) {
@@ -48,8 +48,7 @@ export function litCarbon(s, eye, others, reduced) {
   const { at } = door
   if (Math.abs(at.x - s.x) > 6 || Math.abs(at.z - s.z) > 6 ||
       !carbonReady(s) || !onCarbonSide(door, s)) return
-  if (beamMode(s, reduced) && strikes(at, s, eye())) return door.id
-  if (friendBeam(others, at, s.stairStep, p => onCarbonSide(door, p))) return door.id
+  if (beamHitsStamp(s, eye, others, reduced, at, s.stairStep, p => onCarbonSide(door, p))) return door.id
 }
 
 export function carbonAction(s, door) {

@@ -79,7 +79,7 @@ const objects = new Set(['anomaly', 'cat', 'animal', 'banknote', 'token', 'slip'
 function tappable(offer) {
   if (!offer?.at || !offer.what) return false
   const { kind, what, id } = offer
-  return objects.has(kind) || kind === 'cycle' || kind === 'seat' || kind === 'lamp' || kind === 'carbonDoor' ||
+  return objects.has(kind) || kind === 'cycle' || kind === 'seat' || kind === 'lamp' || kind === 'carbonDoor' || kind === 'samovar' ||
     kind === 'action' && what === 'pickup' && id != null
 }
 
@@ -94,7 +94,7 @@ export function tappedOffer(offer, mark, { clientX, clientY }) {
 export function sameOffer(first, next) {
   if (!tappable(first) || !tappable(next) || first.kind !== next.kind) return false
   if (first.kind === 'cycle') return first.what.id === next.what.id
-  if (first.kind === 'carbonDoor') return first.what === next.what && first.act === next.act
+  if (first.kind === 'carbonDoor' || first.kind === 'samovar') return first.what === next.what && first.act === next.act
   if (first.kind === 'action') return first.id === next.id
   if (first.kind === 'strand' && first.what.act === 'rescue') return next.what.act === 'rescue' && first.what.slot === next.what.slot
   if (objects.has(first.kind)) return first.what === next.what
