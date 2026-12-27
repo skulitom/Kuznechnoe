@@ -17,14 +17,109 @@ function town(t, data = {}) {
   const store = new Map([[ownKey('pocket.v1'), JSON.stringify(data)]])
   const localStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) }
   const load = () => pocket(undefined, () => localStorage, null)
-  const clock = () => storyClock({ localStorage })
+  const clock = (equipped, others) => storyClock({ localStorage }, equipped, others)
   return { load, clock, store }
 }
 
-test('forty-five minutes of play make a day with four sky transitions and no offline time', t => {
+test('a fresh morning lasts fifteen, thirty or forty-five minutes according to the equipped watch', t => {
+  assert.equal(dayLength, 900)
+  for (const [tier, seconds] of [[0, 900], [1, 1800], [2, 2700]]) {
+    const { clock } = town(t)
+    const watch = tier ? clock(() => tier) : clock()
+    assert.equal(watch.tier, tier)
+    assert.equal(watch.duration, seconds)
+    assert.equal(watch.left, seconds)
+    assert.equal(watch.step(seconds / 2), false)
+    assert.equal(watch.time, '15:00')
+    assert.equal(watch.left, seconds / 2)
+    assert.equal(watch.step(seconds / 2 - .5), false)
+    assert.equal(watch.time, '23:59')
+    assert.equal(watch.step(.5), true)
+    assert.equal(watch.left, 0)
+    watch.dawn()
+    assert.equal(watch.time, '06:00')
+    assert.equal(watch.left, seconds)
+  }
+})
+
+test('upgrades and stowing the watch only change the rate of time still to come', t => {
   const { clock } = town(t)
-  const watch = clock()
-  assert.equal(dayLength, 2700)
+  let worn = 0
+  const watch = clock(() => worn)
+  watch.step(250)
+  assert.equal(watch.time, '11:00')
+  const before = watch.row()
+  worn = 1
+  assert.equal(watch.row(), before)
+  assert.equal(watch.left, 1300)
+  watch.step(600)
+  assert.equal(watch.time, '17:00')
+  worn = 2
+  assert.equal(watch.left, 1050)
+  watch.step(600)
+  assert.equal(watch.time, '21:00')
+  worn = 0
+  assert.equal(watch.time, '21:00')
+  assert.equal(watch.left, 150)
+  assert.ok(watch.step(150))
+})
+
+test('frame stepping crosses midnight at the same instant as a single advance', t => {
+  const { clock } = town(t)
+  for (const [tier, hz] of [[0, 30], [1, 120], [2, 144]]) {
+    const watch = clock(() => tier)
+    const frames = watch.duration * hz
+    for (let n = 1; n < frames; n++) watch.step(1 / hz, false)
+    assert.equal(watch.left, 1)
+    assert.ok(watch.step(1 / hz, false))
+    assert.equal(watch.left, 0)
+  }
+})
+
+test('the strongest present watch sets one crew rate, including after a host change', t => {
+  const { clock } = town(t)
+  const peer = { watchTier: 2 }, host = { watchTier: 1 }
+  const others = [peer, { watchTier: 1 }, { watchTier: 42 }, { watchTier: '2' }, {}]
+  const watch = clock(() => host.watchTier, () => others)
+  watch.step(150)
+  assert.equal(watch.time, '07:00')
+  peer.busy = 'away'
+  assert.equal(watch.tier, 1)
+  watch.step(100)
+  assert.equal(watch.time, '08:00')
+  peer.busy = null
+  const guest = clock(() => peer.watchTier, () => [host])
+  assert.ok(guest.receive(watch.row()))
+  assert.equal(guest.left, watch.left)
+  guest.step(150, false)
+  assert.equal(guest.time, '09:00')
+  peer.watchTier = 0
+  assert.equal(guest.tier, 1)
+  host.watchTier = 0
+  assert.equal(guest.tier, 0)
+  assert.equal(guest.left, 750)
+  guest.restore()
+  assert.equal(guest.time, '08:00')
+})
+
+test('old rows keep the same day and face on reload, including a half-tick minute boundary', t => {
+  const { clock, store } = town(t)
+  store.set(ownKey('watch.v1'), '4 1650')
+  const watch = clock(() => 1)
+  assert.equal(watch.period, 'evening')
+  assert.equal(watch.left, 700)
+  watch.step(5 / 3)
+  assert.equal(watch.time, '17:01')
+  watch.save()
+  const restored = clock()
+  assert.equal(restored.time, watch.time)
+  assert.equal(restored.day, 4)
+  assert.equal(restored.left, 349)
+})
+
+test('a fully upgraded watch follows the same sky transitions with no offline time', t => {
+  const { clock } = town(t)
+  const watch = clock(() => 2)
   assert.equal(watch.time, '06:00')
   assert.equal(watch.step(749), false)
   assert.equal(watch.time, '10:59')
@@ -217,13 +312,15 @@ test('the two clock faces use town time even on the last tick of the day', t => 
   const { load, clock } = town(t)
   const bag = load(), watch = clock()
   watch.set('night')
-  watch.step(449)
+  watch.step(149.5)
   const s = { watch, timeOfDay: 'night', overnight: overnight(0) }
   const face = { dataset: {} }, root = { querySelector: () => face, querySelectorAll: () => [] }
   for (const period of ['Ночь', 'Night']) {
     showWatch(root, s, bag)
     const slip = daySheet(s, bag, () => '')
     assert.ok(face.innerHTML.includes('23:59'))
+    assert.ok(face.innerHTML.includes(period === 'Ночь' ? 'ВТ 14' : 'Tue 14'))
+    assert.doesNotMatch(face.innerHTML, /Day \d|День \d/)
     assert.ok(!slip.includes('23:59'))
     for (const text of [slip, face.innerHTML]) {
       assert.ok(text.includes(period))
@@ -246,7 +343,7 @@ test('the phone tells town time even without a working wristwatch', t => {
   }
   check('06:00')
   assert.ok(bag.clip('watch', null))
-  s.watch.step(150)
+  s.watch.step(50)
   assert.equal(s.watch.time, '07:00')
   check('--:--')
   assert.ok(bag.clip('watch', 'watch'))
@@ -312,6 +409,14 @@ test('overnight advice names bins only after activation and never offers remote 
   s.neural = bag.neural
   bag.buyFood(mapperId)
   both(() => {
+    const first = daySheet(s, bag, () => '')
+    assert.match(first, tv)
+    assert.doesNotMatch(first, /class="daySaves"|полночь|midnight/i)
+  })
+  bag.nextDay()
+  s.watch.dawn()
+  both(() => {
+    assert.match(advice(), /полночь|midnight/i)
     assert.doesNotMatch(advice(), /поле|поля|field/i)
     assert.doesNotMatch(advice(), tv)
     assert.doesNotMatch(advice(), repair)

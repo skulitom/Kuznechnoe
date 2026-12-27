@@ -21,46 +21,41 @@ export function sketch(g, id, caption) {
   }
   const line = (d, color, width) => stroke(d, null, color, width)
   const circle = (x, y, r, fill, width) => stroke(`M${x - r} ${y}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0`, fill, ink, width)
-  const rays = (x, y) => line(`M${x} ${y}l6 -14m6 21l16 -12m-11 23l14 -3`, red, 4)
   if (id === 'air') {
-    line('M34 161l124 1m-73 6l174 -5', shade, 2)
-    line('M133 76V52Q134 44 141 44L224 43Q231 43 231 49L232 73', ink, 7)
-    stroke('M81 69L254 66L263 75L265 150L255 157L84 156Z', shade)
-    stroke('M78 70L254 68L255 157L80 159Z', cream)
-    circle(126, 114, 35, mint)
-    circle(126, 114, 27)
-    for (let k = -4; k <= 4; k++) {
-      const x = Math.sqrt(625 - (k * 5.5) ** 2)
-      line(`M${126 - x} ${114 + k * 5.5}l${x * 2} -1`, ink, 2)
+    // A Bakelite meter with a spinning disc and five little number wheels.
+    line('M47 171l225 -1', shade, 1.5)
+    stroke('M48 100Q39 23 106 21Q174 18 169 101L162 140L57 141Z', ink)
+    circle(107, 82, 55, shade, 2)
+    circle(107, 82, 48, cream)
+    line('M66 79Q72 43 108 41', '#fffdf4', 4)
+    stroke('M69 61L145 59L145 82L69 83Z', ink)
+    for (const x of [77, 92]) line(`M${x} 66q-5 0 -4 7q1 7 5 5q4 -1 3 -8q0 -5 -4 -4`, cream, 2)
+    line('M108 66l-6 8h9m-3 -5v9M122 71c-7 -7 6 -9 3 -2c-2 4 -9 5 -5 9c4 3 10 -3 2 -7M134 68l4 -3v12', cream, 2.2)
+    line('M77 93q22 3 60 -1', shade, 5)
+    line('M88 94h8', red, 5)
+    line('M111 102l-8 9h8l-8 11', red, 3.5)
+    stroke('M52 133L164 132L166 158L53 159Z', shade)
+    for (const x of [68, 93, 121, 149]) {
+      circle(x, 145, 6, cream, 2)
+      line(`M${x - 3} 148l6 -6`, ink, 1.5)
     }
-    stroke('M171 83L239 82L240 132L172 133Z', shade)
-    stroke('M178 94L232 93V117L179 118Z', cream)
-    for (const x of [190, 220]) circle(x, 106, 6.5)
-    for (let x = 174; x <= 235; x += 12) line(`M${x} 141v6`, x === 174 ? red : ink, 6)
-    stroke('M21 35L119 27L119 35L22 44Z', ink)
-    for (const [x, y, n] of [[34, 30, 8], [87, 26, 5]]) {
-      for (let k = 0; k < n; k++) line(`M${x + k * 4} ${y}l3 18`, red, 3)
-    }
-    line('M72 51Q79 62 99 64L89 55M99 64L86 66', red, 3)
-    rays(259, 64)
+    circle(217, 83, 2.4, ink)
+    for (const r of [7, 14, 21]) line(`M${217 + r * .7} ${83 - r}q${r} ${r} 0 ${r * 2}`, ink, 2.4)
+    line('M188 132l10 -1 3 -5 4 9 5 -6 5 2 3 -16 4 32 5 -24 5 11 4 -6 6 3 6 -6 5 12 5 -9 4 3h22', shade, 2.3)
   } else if (id === 'call') {
-    line('M36 158L65 34L77 35L101 159M52 69L92 96L44 124L101 158M89 70L48 96L96 124L36 158')
-    line('M38 68L102 68M24 94L115 93M23 159L113 158', ink, 5)
-    line('M102 69Q134 84 165 61M114 93Q147 106 184 70', shade, 2)
-    stroke('M181 66L249 64L280 138L279 151L147 154L147 140Z', shade)
-    stroke('M184 67L246 66L273 140L150 141Z', mint)
-    circle(212, 108, 29, cream)
-    circle(212, 108, 12, mint)
-    for (let k = 0; k < 10; k++) {
-      const a = k * .53 + 1.15
-      circle(212 + 21 * Math.cos(a), 108 + 21 * Math.sin(a), 3, ink, 1.5)
-    }
-    line('M224 118l10 6M159 73C111 85 129 157 145 158Q163 162 168 152')
-    for (let k = 0; k < 7; k++) circle(132 + (k - 3) ** 2 * .5, 97 + k * 7, 5, null, 1.6)
-    stroke('M149 72C146 26 273 30 275 68L273 79L244 78L240 61Q210 53 182 64L179 80L151 82Z', ink)
-    line('M165 57Q181 45 209 46M154 72l18 -1M251 70l17 -1', cream, 2)
-    rays(272, 48)
-    line('M168 22l7 10M151 28l11 10M138 41l14 6', red, 4)
+    // Carbon copy of a job slip. A light bulb, a voltage dip and a signature.
+    stroke('M34 38L285 34L289 166L36 171Z', mint, shade, 2)
+    stroke('M28 32L279 27L283 160L30 165Z', cream)
+    line('M120 31l3 131M121 76l159 -3M122 119l160 -3', shade, 1.7)
+    stroke('M65 110C63 94 45 93 46 72C47 37 101 35 103 71C105 91 85 96 86 110Z', '#f8d88c')
+    line('M70 109L64 77L71 84L77 77L83 84L89 76L80 109', shade, 2.5)
+    stroke('M65 110L86 109L85 129L78 134L72 134L66 128Z', shade)
+    line('M65 116l21 -2m-20 9l19 -2', cream, 2)
+    line('M135 52l44 -1 7 14 21 -1 6 -14 52 -1', red, 3)
+    for (const x of [136, 182, 228]) line(`M${x} 88l18 -1v18h-18Z`, shade, 2)
+    line('M231 95l6 6 19 -22', ink, 4)
+    line('M140 146l120 -3', shade, 1.5)
+    line('M162 145q28 -38 18 -10t14 -4q-5 34 16 1q-9 17 23 2l-37 18', ink, 2.4)
   } else if (id === 'shift') {
     stroke('M27 144L26 91Q26 51 64 51L138 56Q149 56 149 69L151 145Z', mint)
     circle(66, 90, 31, cream)

@@ -1141,7 +1141,9 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       if (name === 'tape') thing.fresh(walkers > 0)
       else thing.fresh()
     }
-    tea().fresh(walkers && journal ? morningCups(journal.bits, walkers) : 0, walkers)
+    // Each plate already has a glass. Only the spare belongs to the shared pot.
+    const spare = walkers && journal && morningCups(journal.bits, walkers) > Math.min(walkers, 4)
+    tea().fresh(spare ? 1 : 0, 0)
   }
   // Lays out a whole town, or only what there is one of.
   function putBack({ ground: tracks, items, doors: row, fires: lit, heavy: moved, angels: made, ropes: hung, summits: written, tea: poured, home: played, planted }) {

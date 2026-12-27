@@ -59,8 +59,8 @@ export const notes = list.trim().split('\n').map(line => {
 })
 
 export const sketches = [
-  { id: 'air', words: ['Антенна у баков.', 'Aerial by the bins.'], ...onWall('landing', .1), y: 31.6 },
-  { id: 'call', words: ['Звонили с подстанции.', 'The substation called.'], ...onWall('boxes', -.1, .04), y: 28.5 },
+  { id: 'air', words: ['ВТ 14 ИЮН · 00481', 'TU 14 JUN · 00481'], ...onWall('landing', .1), y: 31.6 },
+  { id: 'call', words: ['06:00 · Свет мигнул', '06:00 · Lights flickered'], ...onWall('boxes', -.1, .04), y: 28.5 },
   { id: 'shift', words: ['Ночью путь короче.', 'Shorter by night.'], ...onWall('duty', 0), y: level + 1.52 },
   { id: 'ice', words: ['Пруд на Зелёной.', 'Zelyonaya pond.'], ...onWall('yard', 0), y: 19.385 },
 ].map(note => ({ ...note, sketch: true, paper: 'squared' }))

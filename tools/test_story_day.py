@@ -20,12 +20,13 @@ def exercise(p):
     p.wait_for_selector('.watchFace strong')
     before = state(p)['watch']
     assert before['day'] == 3 and before['gear'] and before['limit'] == 1, before
-    assert 'Day 3' in p.inner_text('.watchFace')
+    assert 'Tue 14' in p.inner_text('.watchFace')
     assert 'min' not in p.inner_text('.watchFace')
     p.click('[data-wear=watch] [data-clip=""]')
     assert not p.locator('[data-wear=watch] [data-watch]').count()
     p.click('[data-app=home]')
     assert p.inner_text('.phoneClock time') == before['time']
+    assert p.inner_text('.phoneClock b') == 'Tue, 14 Jun'
     assert p.inner_text('.phoneStatus time') == before['time']
     p.click('[data-app=inventory]')
     p.click('[data-today]')
@@ -87,7 +88,7 @@ def exercise(p):
     if state(p)['seated']:
         p.keyboard.press('e')
         until(p, '!s.seated')
-    assert after['tea']['cups'] == [4, 0, 0, 0, 0], after['tea']
+    assert after['tea']['breakfast'] == 3 and after['tea']['cups'] == [0, 0, 0, 0, 0], after['tea']
     assert after['phone']['morning']['kept'] == ['alenka']
     assert after['phone']['morning']['lost'] == 4
     x, z = 1211.041, 94.120
@@ -101,7 +102,7 @@ def exercise(p):
     p.keyboard.press('i')
     p.click('[data-today]')
     assert 'Alyonka' in p.locator('.collectionNote').first.inner_text()
-    assert 'Tea on the kitchen table' in p.inner_text('.daySheet')
+    assert p.inner_text('.daySlip b') == 'Tue, 14 Jun'
     p.click('[data-return=home]')
     assert 'outside' in p.inner_text('.dayRides [role=status]')
     p.click('#dismiss')
@@ -134,11 +135,11 @@ if __name__ == '__main__':
         b, c = browser(pw)
         try:
             c.add_init_script("""const key = 'kuznechnoe.tuesday.v2.'
-                localStorage[key+'watch.v1'] ??= '3 2678'
+                localStorage[key+'watch.v1'] ??= '3 2634'
                 localStorage[key+'discoveries.v1'] ??= '16384'
                 localStorage[key+'season'] ??= 'winter'
                 localStorage[key+'pocket.v1'] ??= JSON.stringify({
-                    neural:true, issued:true, care:{injury:{health:72,cut:true},dressings:1}, pack:true, visits:{met:true,tea:true},
+                    neural:true, issued:true, care:{injury:{health:72,cut:true},dressings:1}, pack:true, visits:{met:true,tea:true}, breakfast:3,
                     food:{alenka:2, buratino:3, karta:1, pogoda:1, kryuk:1, nitka:1}, dialParts:['kondensator'],
                     pairs:['rubber','felt'], shoes:'rubber', rockets:2, sparklers:3})""")
             exercise(visit(c, '?game=tuesday&lang=en'))

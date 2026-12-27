@@ -9,7 +9,7 @@ import { daySheet } from './daySheet.js'
 import './collection.css'
 import { improvements } from './retrofit.js'
 import { dayContext } from './questTracker.js'
-import { showWatch } from './storyClock.js'
+import { showWatch, storyDate } from './storyClock.js'
 import { gearCells, pocketMirror } from './pocketMirror.js'
 import { clips } from './wornTools.js'
 import { bagArt } from './bagArt.js'
@@ -661,8 +661,9 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
       summits: [tr('Вершины', 'Summits'), FlagTriangleRight, bag.signed.size, tops.length],
     }
     const root = modal.querySelector('.screen')
-    root.dataset.page = view
     const home = view === 'home'
+    if (home && s.watch && root.dataset.page !== 'home') bag.observeDate?.(s.watch.day)
+    root.dataset.page = view
     // After visiting Home, even an app first opened by a shortcut goes back here.
     if (home) basePage = view
     const cheatTitle = tr('Читы', 'Cheats')
@@ -672,7 +673,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
       ? `
       ${lakeWallpaper(bag.wallpaper)}
       <div class="phoneIntro"><h2>${title}</h2>
-        <div class="phoneClock"><time></time>${s.watch ? '<b>' + tr('Вторник · День ', 'Tuesday · Day ') + s.watch.day + '</b>' : ''}</div>
+        <div class="phoneClock"><time></time>${s.watch ? '<b>' + storyDate() + '</b>' : ''}</div>
         <span>${icon(Footprints, 16)} ${tr('Шаги', 'Steps')} · ${steps}
           <button data-app="wallpaper" title="${tr('Обои', 'Wallpaper')}" aria-label="${tr('Обои', 'Wallpaper')}">${icon(Wallpaper, 16)}</button></span>
       </div>

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { Scene, Vector3 } from 'three'
 import { floor, roads, terrain, town, visitor } from './land.mjs'
 import { residents } from '../src/residents.js'
+import { play } from '../src/gameMode.js'
 import { betweenHouses } from '../src/flowerHeads.js'
 import { neighbourhoodCats } from '../src/cats.js'
 import { shopPoint } from '../src/shopPlan.js'
@@ -11,6 +12,21 @@ import { catPlaces } from '../src/catPlaces.js'
 import { roofField } from '../src/roofWalk.js'
 
 const dt = 1 / 24
+
+test('story residents follow Tuesday even when the player starts on a weekend', t => {
+  t.mock.method(Date.prototype, 'getDay', () => 6)
+  t.after(() => play('explore'))
+  for (const [mode, expected] of [['tuesday', 2], ['explore', 6]]) {
+    play(mode)
+    let weekday
+    const yard = (s, dt, context) => { weekday = context.day }
+    const step = residents(new Scene(), floor, false, () => {}, () => true, () => {}, null, yard)
+    const s = { mode: 'walk', timeOfDay: 'night', x: 1192, z: 74, season: 1, weather: 'clear' }
+    step(s, dt, { surface: floor }, { others: [] }, {}, {})
+    assert.equal(weekday, expected)
+  }
+})
+
 function walk(reduced = false) {
   const { s, player } = visitor(...shopPoint(29, 10.81), 1.42, { timeOfDay: 'morning' })
   const scene = new Scene(), added = [], cats = neighbourhoodCats(scene, terrain, roads, () => .5)

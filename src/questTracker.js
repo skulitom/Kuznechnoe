@@ -182,12 +182,12 @@ function canStore(s, bag) {
 export function dayPlan(bits, s, bag) {
   if (bag && !bag.neural) {
     const lead = bag.hasToken ? bag.tokenOpen ? {
-      text: ['Примерить вкладыш', 'Try the insert'],
-      detail: ['Под крышкой — гравировка уха. Открыть жетон в осмотре.', 'An ear is etched beneath the cover. Inspect the token again.'],
+      text: ['Ухо под крышкой', 'An ear under the lid'],
+      detail: ['На гравировке под крышкой видна тонкая пластинка за ухом.', 'The engraving shows a thin sliver just behind the ear.'],
     } : {
       text: ['Тёплый шов на жетоне', 'A warm seam on the token'],
-      detail: ['На жетоне выбито 7–20. На ощупь одна сторона теплее. Осмотреть в сумке · R',
-        'The token is stamped 7–20. Only one side feels warm. Inspect in your bag · R'],
+      detail: ['На жетоне выбито 7–20. На ощупь одна сторона теплее.',
+        'The token is stamped 7–20. Only one side feels warm.'],
     } : firstLead(bag)
     return lead ? [{ task: 'token', after: 0, ...lead }] : []
   }
@@ -225,11 +225,7 @@ export function dayPlan(bits, s, bag) {
       ['За чаем можно посидеть с бабушкой. Чайник на кухне.',
         'We could share some tea. The kettle is in the kitchen.'])
   }
-  if (current(clues.air) && !current(map)) add(map, clues.air,
-    ['На лестнице нарисовали приёмник. Под ним написано «Антенна у баков».',
-      'The sketch on the landing shows a radio. Underneath it someone wrote “Aerial by the bins.”'],
-    ['Осмотреться у баков', 'Look by the bins'])
-  else if (current(map) && bag && !bag.noted.devices.has(mapperId))
+  if (current(map) && bag && !bag.noted.devices.has(mapperId))
     add(map, 0, ['У старого телевизора напротив дома уже нашли карту. Там может оказаться ещё одна.',
       'Someone in your group found a map by the old TV across from home. Check there for your own.'],
       ['Найти свою карту', 'Find your own map'])
@@ -245,10 +241,6 @@ export function dayPlan(bits, s, bag) {
     if (current(clues.shift)) add(dial, clues.shift,
       ['На рисунке в дежурке прибор со стрелкой. Осмотри стол.', 'The sketch shows a device with a dial. Check the duty room desk.'],
       ['Осмотреть стол дежурного', 'Check the duty desk'])
-    else if (current(clues.call)) add(dial, clues.call,
-      ['«Звонили с подстанции». На записке у почтовых ящиков нарисован телефон. Подстанция к западу от дома.',
-        '“The substation called.” The note by the mailboxes shows a telephone. The station is west of home.'],
-      station ? ['Осмотреться у телефона', 'Look by the telephone'] : ['К старой подстанции', 'Find the old substation'])
   }
   const n = bag ? bag.dial : [hour, weather, season].findIndex(bit => !current(bit))
   if (current(dial) && validDial(n) && n < sockets.length) {
@@ -368,8 +360,8 @@ export function dayPlan(bits, s, bag) {
     if (area === 'flat' || area === 'bins') order.unshift(issued)
     else order.push(issued)
     add(issued, 0,
-      ['На старом телевизоре у баков было написано «Следующий сеанс — с жетоном».',
-        'The old TV by the bins said “Next transmission requires a token.”'])
+      ['Под ручкой телевизора выбито 7–20. Такой же след на латуни.',
+        '7–20 under the dial of the old TV. The same stamp on the brass.'])
   }
   const store = canStore(s, bag)
   if (current(issued) && bag?.neural && !current(clues.receipt) && (!bag.delivered || current(clues.copy) || bag.expressUsed) && !bag.parcel && !store) {

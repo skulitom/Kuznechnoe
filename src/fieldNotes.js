@@ -54,6 +54,13 @@ function observed(s, bag, keep) {
   note(bag.receipt, 'bin', 'receipt', ['Ночная квитанция', 'Night receipt'],
     ['Посылка одна. Пассажир один. Подпись продавлена в четырёх местах.', 'One parcel. One passenger. Four dents where the signature should be.'])
 
+  note(bag.noticedRepeat && bag.checkedDate, 'watch', 'same-date', ['Две отметки', 'Two readings'],
+    ['Вчера — вторник, 14 июня. Сегодня — вторник, 14 июня. Календарь доволен своей работой.',
+      'Yesterday, Tuesday 14 June. Today, Tuesday 14 June. The calendar is pleased with itself.'])
+  note(bag.watchGrade >= 1, 'watch', 'slow-hand', ['Двойной ход', 'Double tick'],
+    ['Два щелчка на одно деление. На кухне часы тоже замедлились.', 'Two ticks to a mark. The kitchen clock slowed down too.'])
+  note(bag.watchGrade === 2, 'watch', 'slow-hand-2', ['Третий щелчок', 'Third tick'],
+    ['Теперь три щелчка на деление. Снимаю часы — и всё снова спешит.', 'Three ticks to a mark. Take it off and everything is in a hurry again.'])
   note(knows('watch'), 'watch', 'watch', ['На запястье', 'At a glance'],
     ['На руке часы видно по клавише T. Телефон показывает то же время.', 'With the watch on, T brings it into view. The phone keeps the same time.'])
   note(knows('light'), 'light', 'light', ['Прищепка', 'The clip'],

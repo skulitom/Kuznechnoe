@@ -56,7 +56,7 @@ function browser(x) {
 }
 function page(x, heard, window) {
   const s = { mode: 'walk', x, z: 0, yaw: 0, pitch: 0, crouch: 0, immersion: 0, jump: 0, season: 3, weather: 'clear', timeOfDay: 'daytime', event: 'none', planted: [], worn: [], fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity }
-  const modal = element(), said = [], bag = pocket(nothing, null, null), towns = [], mornings = []
+  const modal = element(), said = [], bag = pocket(nothing, () => window.localStorage, null), towns = [], mornings = []
   const automatic = [], resumed = []
   const watch = {
     value: '1 0', home: '1 0', heard: [],
@@ -70,6 +70,7 @@ function page(x, heard, window) {
     restore() { this.value = this.home },
   }
   const journal = gameMode.story() ? discoveryLog(questMask, window) : null
+  if (journal) s.watch = watch
   modal.querySelectorAll = () => []
   const player = quiet({
     surface: () => 10, snowGround: () => 10, snowTop: () => 10, climbing: false, onRoof: false, reeling: false,
@@ -394,17 +395,23 @@ test('a guest can engage the feeder while the host powers the yard, until dawn f
   assert.equal(one.open().s.feederOn, false, 'the new day stays clear on disk')
 })
 
-test('a morning drink appears only after sleeping, including on a solo save', async () => {
+test('sleep restores the personal breakfast without adding a shared drink, even on a solo save', async () => {
   gameMode.play('tuesday')
   const home = browser(0), first = home.open()
   first.bag.rememberGrandma('tea')
   first.friends.discover(questBits(first.s, first.bag))
+  assert.equal(first.s.tea.breakfast, 3)
+  assert.ok(first.bag.takeBreakfast('home-tea'))
   const next = home.open()
+  assert.equal(next.s.tea.breakfast, 2)
   assert.deepEqual(next.s.tea.cups, [0, 0, 0, 0, 0])
   assert.ok(next.friends.propose())
   assert.ok(await next.sleep())
-  assert.deepEqual(next.s.tea.cups, [full, 0, 0, 0, 0])
-  assert.deepEqual(home.refresh().s.tea.cups, [full, 0, 0, 0, 0])
+  assert.equal(next.s.tea.breakfast, 3)
+  assert.deepEqual(next.s.tea.cups, [0, 0, 0, 0, 0])
+  const back = home.refresh()
+  assert.equal(back.s.tea.breakfast, 3)
+  assert.deepEqual(back.s.tea.cups, [0, 0, 0, 0, 0])
 })
 
 test('a returning walker catches up once without clearing the current shared town', async () => {
@@ -470,6 +477,10 @@ test('a returning walker catches up once without clearing the current shared tow
   assert.deepEqual(guest.automatic, [], 'refreshing on the same day is safe')
   host.bag.rememberGrandma('sew')
   host.friends.discover(questBits(host.s, host.bag))
+  assert.ok(host.bag.takeBreakfast('home-tea'))
+  assert.ok(guest.bag.takeBreakfast('vatrushka'))
+  assert.equal(host.s.tea.breakfast, 2)
+  assert.equal(guest.s.tea.breakfast, 1)
   assert.ok(host.friends.rollover())
   assert.ok(await host.sleep())
   host.watch.value = '10 0'
@@ -478,7 +489,9 @@ test('a returning walker catches up once without clearing the current shared tow
   await wait(100)
   assert.deepEqual(guest.automatic, [true], 'the watch cannot double a live dawn')
   assert.deepEqual(guest.resumed, [])
-  assert.deepEqual(host.s.tea.cups, [full, full, 0, 0, full])
+  assert.equal(host.s.tea.breakfast, 3)
+  assert.equal(guest.s.tea.breakfast, 3)
+  assert.deepEqual(host.s.tea.cups, [0, 0, 0, 0, full])
   assert.deepEqual(guest.s.tea.cups, host.s.tea.cups)
 })
 

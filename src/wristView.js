@@ -3,8 +3,9 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { dialId } from './dialPlan.js'
 import { gestureGlove } from './handModel.js'
 import { woolColor } from './handWool.js'
-import { tr } from './language.js'
+import { english, tr } from './language.js'
 import { jacketColor } from './partyPlayers.js'
+import { storyDate } from './storyClock.js'
 import { sleeveView } from './wave.js'
 
 // Seven-segment glass with the unlit bars just visible. The minute hand of
@@ -26,7 +27,7 @@ function paint(ctx, { wrist, time, day }) {
   ctx.font = 'bold 33px sans-serif'
   ctx.fillText(forecast ? tr('ПРОГНОЗ', 'FORECAST') : tr('КВАРЦ', 'QUARTZ'), 30, 47)
   ctx.textAlign = 'right'
-  ctx.fillText(day ? tr('ДЕНЬ ', 'DAY ') + day : tr('МЕСТН.', 'LOCAL'), 480, 47)
+  if (time !== '--:--') ctx.fillText(day ? storyDate(true) : tr('МЕСТН.', 'LOCAL'), 480, 47)
   ctx.textAlign = 'left'
   for (const y of [115, 176]) ctx.fillRect(247, y, 18, 18)
   for (let i = 0; i <= 30; i++) ctx.fillRect(29 + i * 15, 256, 5, i % 5 ? 10 : 20)
@@ -71,14 +72,15 @@ export function watchCase(sleeve, canvas) {
     new T.MeshBasicMaterial({ map, toneMapped: false, userData: { held: true } }))
   glass.position.z = .0145
   body.add(glass)
-  let last
+  let last, lastEnglish
   return pose => {
     band.visible = pose.wrist !== 'empty'
-    if (!band.visible || (last?.wrist === pose.wrist && last.time === pose.time && last.day === pose.day)) return
+    if (!band.visible || (last?.wrist === pose.wrist && last.time === pose.time && last.day === pose.day && lastEnglish === english)) return
     paint(ctx, pose)
     map.needsUpdate = true
     crown.color.setHex(pose.wrist === dialId ? 0x8ed8bd : 0xeea44e)
     last = pose
+    lastEnglish = english
   }
 }
 

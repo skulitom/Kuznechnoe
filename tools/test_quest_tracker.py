@@ -1,5 +1,5 @@
-"""Start a fresh Tuesday. Check the HUD and Inventory before and after a first find."""
-from test_bin_route import browser, errors, get_up, go, install_chip, state, sync_playwright, take_token, turn_token, until, visit
+"""Follow a fresh Tuesday through the first new morning. Check both lists along the way."""
+from test_bin_route import at_desk, browser, errors, get_up, go, install_chip, state, sync_playwright, take_token, tune_tv, turn_token, until, visit
 
 
 def today(p, expected):
@@ -28,6 +28,8 @@ def exercise(p):
     get_up(p)
     today(p, [])
     p.keyboard.press('q')
+    date = p.inner_text('.phoneClock b')
+    assert date == 'Tue, 14 Jun'
     assert not p.locator('[data-app=notebook]').count()
     p.click('#dismiss')
     tv = (1190.3, 113.4, 1189.944, 114.790, 46)
@@ -37,6 +39,21 @@ def exercise(p):
     # Walking into the neighbourhood alone shouldn't reveal the lead.
     assert p.locator('#questTracker').is_hidden()
     assert not p.locator('#questList li').count()
+    tune_tv(p)
+    assert not state(p)['watch']['noticed']
+    today(p, ['Sunrise on the screen'])
+    p.click('#settings')
+    p.click('#putBack')
+    until(p, 's.watch.day===2 && s.seated')
+    get_up(p)
+    at_desk(p)
+    assert not state(p)['watch']['noticed']
+    assert p.locator('#shopDoor').filter(has_text='mine token').is_hidden()
+    p.keyboard.press('q')
+    assert p.inner_text('.phoneClock b') == date
+    until(p, 's.watch.noticed')
+    p.click('#dismiss')
+    today(p, ['A familiar window'])
     take_token(p)
     p.locator('#questList li').filter(has_text='A warm seam on the token').wait_for()
     today(p, ['A warm seam on the token'])
@@ -47,7 +64,7 @@ def exercise(p):
     p.wait_for_selector('[data-inspection]', state='detached')
     assert not state(p)['phone']['neural']
     p.click('#dismiss')
-    today(p, ['Try the insert'])
+    today(p, ['An ear under the lid'])
     install_chip(p)
     p.keyboard.press('q')
     p.click('[data-app=notebook]')
@@ -75,13 +92,13 @@ def exercise(p):
     clock_in = 'Clock in at the TV'
     p.locator('#questList li').filter(has_text=clock_in).wait_for()
     today(p, [clock_in])
-    # Read the sketch on the second-floor landing, then follow it back to the TV.
+    # A meter reading and a repair slip don't set new objectives.
     p.evaluate("location.hash='walk=61.12220753,29.88247808,201.80,2.63,65,17'")
     p.locator('#shopDoor').filter(has_text='Read note').wait_for()
     assert p.locator('#questList li:not(.done)').all_inner_texts() == [clock_in]
     p.keyboard.press('e')
-    p.locator('#questList li').filter(has_text='Look by the bins').wait_for()
-    today(p, [clock_in, 'Look by the bins'])
+    p.locator('#status').filter(has_text='00481').wait_for()
+    today(p, [clock_in])
     go(p, *tv)
     p.locator('#shopDoor').filter(has_text='device').wait_for()
     p.keyboard.press('e')
@@ -96,10 +113,10 @@ def exercise(p):
     p.locator('#shopDoor').filter(has_text='Read note').wait_for()
     assert p.locator('#questList li:not(.done)').all_inner_texts() == [clock_in]
     p.keyboard.press('e')
-    p.locator('#questList li').filter(has_text='Find the old substation').wait_for()
-    today(p, [clock_in, 'Find the old substation'])
+    p.locator('#status').filter(has_text='Lights flickered').wait_for()
+    today(p, [clock_in])
     assert not errors, errors
-    print('Both lists followed the desk token, installation, landing note, map and mailbox note.')
+    print('Both lists followed the envelope, tuning, repeated date and token. Neither note added an objective.')
 
 
 if __name__ == '__main__':

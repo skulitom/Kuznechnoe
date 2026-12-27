@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { Raycaster, Vector3 } from 'three'
+import { installCanvas } from './pageParts.mjs'
 import { dialId, sockets } from '../src/dialPlan.js'
 import { fitIds } from '../src/fitPlan.js'
 import { play } from '../src/gameMode.js'
 import { combineChoices, joinPair, receiverName } from '../src/inspectCombine.js'
+import { inspectModel, inspectSnapshot } from '../src/inspectModel.js'
 import { pocket } from '../src/pocket.js'
 import { deckId, tapeIds } from '../src/tapeList.js'
 import { writeDeck } from '../src/tapePlan.js'
 import { tapePlay } from '../src/tapePlay.js'
+import { watchParts } from '../src/watchPlan.js'
 
 function walk(game = 'tuesday', links = {}) {
   play(game)
@@ -16,7 +20,7 @@ function walk(game = 'tuesday', links = {}) {
   const hold = id => { s.food = id }
   const music = tapePlay({ s, bag, hold, ...links })
   const combine = {
-    music: () => music, hold, fitDial: part => bag.fitDial(part),
+    music: () => music, hold, fitDial: part => bag.fitDial(part), fitWatch: part => bag.fitWatch(part),
     changeTape: tape => music.change(1, tape), fitPart: part => music.refit(part),
     attachReceiver: () => bag.attachReceiver(s.deck.fit), detachReceiver: () => bag.detachReceiver(),
   }
@@ -111,6 +115,106 @@ test('only the next socket fits, and a moved part never spends a different one i
   assert.equal(bag.dial, 3)
 })
 
+test('the watch gives no hints in Explore or before noticing a repeated date', () => {
+  for (const game of ['explore', 'tuesday']) {
+    const { bag, pair, join } = walk(game)
+    if (game === 'tuesday') bag.observeDate(1)
+    const other = sockets[0]
+    bag.buyFood(other)
+    for (const id of watchParts) {
+      bag.buyFood(id)
+      const row = pair('watch', id)
+      assert.equal(row.reason, pair('watch', other).reason)
+      assert.equal(row.result, undefined)
+      assert.equal(pair(id, 'watch').action, undefined)
+      assert.equal(join('watch', row), false)
+      assert.equal(bag.portions(id), 1)
+    }
+  }
+})
+
+test('watch fittings require the worn watch, in order, and recheck the exact part on confirmation', () => {
+  const { bag, pair, join, s } = walk()
+  const [first, second] = watchParts
+  bag.observeDate(1)
+  bag.observeDate(2)
+  for (const id of watchParts) bag.buyFood(id)
+  assert.ok(pair('watch', second).reason)
+  const preview = pair(first, 'watch')
+  assert.equal(preview.action, 'fitWatch')
+  bag.clip('watch', null)
+  assert.ok(pair('watch', first).reason)
+  assert.equal(join(first, preview), false)
+  bag.clip('watch', 'watch')
+  s.mode = 'map'
+  assert.equal(join(first, preview), false)
+  s.mode = 'walk'
+  bag.eatFood(first)
+  assert.equal(join(first, preview), false)
+  assert.equal(bag.portions(second), 1)
+  assert.equal(bag.watchGrade, 0)
+  bag.buyFood(first)
+  bag.buyFood(first)
+  assert.equal(join(first, pair(first, 'watch')), true)
+  assert.equal(join(first, preview), false)
+  assert.equal(bag.watchGrade, 1)
+  assert.equal(bag.portions(first), 1)
+  assert.ok(pair('watch', first).reason)
+  const last = pair('watch', second)
+  assert.notEqual(last.result, preview.result)
+  assert.equal(join('watch', last), true)
+  assert.equal(bag.portions(second), 0)
+  assert.equal(bag.watchTier, 2)
+  bag.clip('watch', null)
+  assert.equal(bag.watchGrade, 2)
+  assert.equal(bag.watchTier, 0)
+})
+
+test('the inspection copy carries the fitted components and keeps the original clock face and stamp', () => {
+  installCanvas()
+  play('tuesday')
+  const s = { watch: { time: '07:42', day: 2 } }
+  for (const grade of [0, 1, 2]) {
+    const snap = inspectSnapshot(s, { noticedRepeat: true, watchGrade: grade }, 'watch')
+    const { root, dispose } = inspectModel(structuredClone(snap))
+    assert.equal(snap.watch.time, s.watch.time)
+    assert.equal(snap.watch.day, s.watch.day)
+    let stamped = false
+    root.traverse(node => { if (node.userData.imprint) stamped = true })
+    assert.ok(stamped)
+    assert.deepEqual(watchParts.filter(id => root.getObjectByName(id)), watchParts.slice(0, grade))
+    dispose()
+  }
+})
+
+test('the maker’s mark only comes into view on the reverse of the matching pair in story', () => {
+  installCanvas()
+  for (const game of ['explore', 'tuesday', 'explore']) {
+    play(game)
+    for (const id of [deckId, 'ferrit', 'katushka', 'dinamik']) {
+      const { root, dispose } = inspectModel({ inspectId: id })
+      const stamp = root.getObjectByName('maker')
+      assert.equal(!!stamp, game === 'tuesday' && [deckId, 'ferrit'].includes(id))
+      if (stamp) {
+        const ray = new Raycaster()
+        for (const angle of [0, Math.PI]) {
+          root.rotation.y = angle
+          root.updateMatrixWorld(true)
+          // The dot and all three arcs are behind the case until turned.
+          for (const x of [-3, -.6, 1.5, 3.6]) {
+            const p = stamp.localToWorld(new Vector3(x, 0, .06))
+            ray.set(new Vector3(p.x, p.y, 1), new Vector3(0, 0, -1))
+            const hit = ray.intersectObject(root)[0]
+            assert.ok(hit)
+            assert.equal(hit.object === stamp && hit.point.distanceTo(p) < .00001, angle !== 0, id)
+          }
+        }
+      }
+      dispose()
+    }
+  }
+})
+
 test('a guest waits for the host before paying, and a failed request leaves everything untouched', () => {
   let guest = false, sent = false
   const { s, bag, music, pair, join } = walk('tuesday', { guest: () => guest, ask: () => sent })
@@ -140,6 +244,9 @@ test('opening the list never assigns a quick key, and a token only appears after
   for (const [act, value] of [['read'], ['moon', '12,3'], ['copy', '14,4'], ['tune', 2]]) {
     assert.equal(bag.fileClaim(act, value), true)
   }
+  assert.equal(bag.takeToken(), false)
+  bag.observeDate(1)
+  bag.observeDate(2)
   assert.equal(bag.takeToken(), true)
   assert.ok(pair(tapeIds[1], 'token').reason)
   bag.studyToken()

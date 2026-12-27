@@ -3,9 +3,10 @@ import { readDrop } from './fireworks.js'
 import { foodIds, isDevice } from './foodPlan.js'
 import { crew, ownKey, story, storyKey } from './gameMode.js'
 import { previousDiscoveries, questMask } from './questTracker.js'
-import { savedStoryWatch } from './storyClock.js'
+import { savedStoryWatch, storyDate } from './storyClock.js'
 
 const original = storyKey, stamp = 'played.v1'
+export const saveClock = row => storyDate() + ' · ' + row.time
 const positive = n => Number.isSafeInteger(n) && n > 0
 const validBits = n => Number.isInteger(n) && n >= 0 && ((n & questMask) >>> 0) === n
 const owned = row => !row.guest && validBits(row.bits) && (row.together === undefined || typeof row.together === 'boolean')

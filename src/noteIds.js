@@ -6,6 +6,6 @@ export const knownActions = [
 // The phone stores keys, never translated strings.
 export const archiveIds = [
   ...knownActions, 'window', 'cups', 'thread', 'reverse',
-  'receipt', 'brass', 'paths', 'summit', 'stamp-watch', 'stamp-karta', 'stamp-pogoda',
+  'same-date', 'slow-hand', 'slow-hand-2', 'receipt', 'brass', 'paths', 'summit', 'stamp-watch', 'stamp-karta', 'stamp-pogoda',
   'dispatch', 'rock', 'pulse', 'print', 'counterfoil', 'outbound', 'return', 'range', 'cushion',
 ]

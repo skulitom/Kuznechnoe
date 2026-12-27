@@ -1,5 +1,5 @@
 import { tr } from './language.js'
-import { displayTime } from './storyClock.js'
+import { displayTime, storyDate } from './storyClock.js'
 
 function busy(s) {
   return s.mode !== 'walk' || s.target || s.binoculars || s.wave || s.tear ||
@@ -37,9 +37,14 @@ export function wristGlance(root, s, bag) {
     const wrist = bag.wornTools().watch || 'empty', reading = displayTime(s, bag)
     const day = s.watch?.day
     if (pose?.lift === lift && pose.wrist === wrist && pose.time === reading && pose.day === day) return false
+    if (raised && lift === 1 && pose?.lift !== 1 && day && reading !== '--:--') {
+      bag.learn?.('watch')
+      bag.observeDate?.(day)
+    }
     if (!pose || pose.wrist !== wrist || pose.time !== reading || pose.day !== day) {
       label.dataset.wrist = wrist
       time.textContent = wrist === 'empty' ? '' : reading
+      time.ariaLabel = day && reading !== '--:--' ? storyDate() + ' · ' + reading : null
       note.textContent = wrist === 'empty' ? tr('Часы в сумке.', 'Watch in your bag.')
         : reading === '--:--' ? tr('Гнездо часов пусто.', 'The hour socket is empty.') : ''
       label.hidden = false

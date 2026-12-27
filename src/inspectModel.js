@@ -8,6 +8,7 @@ import { fluffLeft, puffs } from './dandelion.js'
 import { dialId } from './dialPlan.js'
 import { rodId } from './fishPlan.js'
 import { foodModel, foodPhoto, foodPhotos } from './foodModel.js'
+import { merge, part, plain } from './foodParts.js'
 import { food, fromFire, isFood, left } from './foodPlan.js'
 import { isFind } from './foragePlan.js'
 import { gestureGlove } from './handModel.js'
@@ -18,6 +19,7 @@ import { mapperModel, mapperPicture, syncMappers } from './mapperModel.js'
 import { mapperId } from './mapperPlan.js'
 import { sodaIds } from './marketProducts.js'
 import { deckCopy, packModel, receiverSnapshot, strappedReceiver } from './packModel.js'
+import { partShape } from './partModel.js'
 import { heldItem } from './pocket.js'
 import { helmets, heldHelmet } from './powerHousePlan.js'
 import { isCan } from './sprayPlan.js'
@@ -25,6 +27,7 @@ import { strandKind } from './strandTools.js'
 import { deckId } from './tapeList.js'
 import { innards } from './tapeModel.js'
 import { model } from './thingView.js'
+import { watchParts } from './watchPlan.js'
 import { watchCase } from './wristView.js'
 import { story } from './gameMode.js'
 import { attachInspectionMark } from './inspectionMarks.js'
@@ -56,7 +59,10 @@ export function inspectSnapshot(s, bag, id = inspectedId(s)) {
   } else if (id === 'backpack') snap.receiver = receiverSnapshot(s, bag)
   else if (id === 'helmet') snap.helmet = heldHelmet(s) ?? 1
   else if (id === 'felt') snap.padded = !!(s.padded || bag?.fitted?.('felt'))
-  else if (id === 'watch') snap.watch = { time: s.watch?.time ?? new Date().toTimeString().slice(0, 5), day: s.watch?.day ?? 0 }
+  else if (id === 'watch') {
+    snap.watch = { time: s.watch?.time ?? new Date().toTimeString().slice(0, 5), day: s.watch?.day ?? 0 }
+    if (story() && bag?.noticedRepeat && bag.watchGrade) snap.watch.grade = bag.watchGrade
+  }
   return snap
 }
 
@@ -191,11 +197,61 @@ function clothes(id, padded) {
   return group.rotateX(.28).rotateY(Math.PI - .64)
 }
 
+// Two resistors cut from the bundle, soldered across the lower bezel.
+// Leave the glass and the engraving on the underside clear.
+function watchFittings(group, grade) {
+  const solder = 0xbfc3bc
+  const rod = (x, r, w, color) => part(new T.CylinderGeometry(r, r, w, 12).rotateZ(Math.PI / 2).translate(x, 0, 0), color)
+  const pair = [-15, 15].map(x => merge([
+    rod(0, .55, 26, solder), rod(0, 2.6, 16, 0xe9bb77),
+    rod(-5, 2.7, 1.25, 0x714435), rod(-2, 2.7, 1.25, 0x202326), rod(1, 2.7, 1.25, 0xaf3428), rod(5, 2.7, 1, 0xd9a12b),
+    ...[-13, 13].map(end => part(new T.SphereGeometry(1.65, 8, 6).scale(1, 1, 1.5).translate(end, 0, -1), solder)),
+  ]).translate(x, -25, 79))
+  const resistors = new T.Mesh(merge(pair).scale(.001, .001, .001), plain())
+  resistors.name = watchParts[0]
+  resistors.position.copy(group.children[0].position)
+  group.add(resistors)
+  if (grade < 2) return
+  const transistor = new T.Mesh(partShape(watchParts[1]), plain())
+  transistor.name = watchParts[1]
+  transistor.scale.setScalar(.25)
+  transistor.rotation.z = Math.PI / 2
+  transistor.position.set(0, .025, .0772).add(resistors.position)
+  group.add(transistor)
+}
+
+// A shallow die mark. One edge of the cut still catches the light.
+function makerStamp(body, id) {
+  const aerial = id === 'ferrit'
+  if (!aerial && id !== deckId) return
+  const cut = (y, z, ink) => [
+    part(new T.CircleGeometry(.85, 14).translate(-3, y, z), ink),
+    ...[2.4, 4.5, 6.6].map(r => part(new T.RingGeometry(r - .34, r + .34, 18, 1, -.8, 1.6).translate(-3, y, z), ink)),
+  ]
+  const pieces = [
+    ...cut(-.24, 0, aerial ? 0xbea674 : 0x817c70),
+    ...cut(0, .06, aerial ? 0x493b2a : 0x16171a),
+  ]
+  if (aerial) {
+    // A flattened brass crimp on the bare section between the two coils.
+    pieces.push(part(new RoundedBoxGeometry(11, 14, 2, 2, .7).translate(0, 0, -1.08), 0x95794e),
+      part(new T.CylinderGeometry(6.7, 6.7, 10, 20).translate(0, 0, -7.55), 0x927549))
+  }
+  const mark = new T.Mesh(merge(pieces), plain())
+  mark.name = 'maker'
+  mark.scale.setScalar(aerial ? .0007 : .002)
+  mark.rotation.y = Math.PI
+  if (aerial) mark.position.set(0, -.006, -.0053)
+  else mark.position.set(.065, .048, -.0345)
+  body.children[0].add(mark)
+}
+
 function inHand(s, id) {
   if (id === 'watch') {
     const group = new T.Group()
     watchCase(group, document.createElement('canvas'))({ wrist: id, time: s.watch?.time ?? '--:--', day: s.watch?.day })
     group.children[0].rotation.z = -1.39
+    if (s.watch?.grade) watchFittings(group, s.watch.grade)
     return group
   }
   if (isHat(id)) return hatModel(id).rotateX(.24).rotateY(Math.PI - .45)
@@ -281,7 +337,10 @@ function isolate(body) {
 export function inspectModel(s) {
   const id = inspectedId(s), body = id && inHand(s, id)
   if (!body) return null
-  if (story()) attachInspectionMark(body, id)
+  if (story()) {
+    attachInspectionMark(body, id)
+    makerStamp(body, id)
+  }
   const root = new T.Group(), release = isolate(body)
   root.name = id
   root.add(body)

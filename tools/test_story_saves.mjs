@@ -33,12 +33,12 @@ function panel(t, options = {}) {
 test('save rows show the local watch and the saved clocks, with no inferred quests', t => {
   if (!english) toggleLanguage()
   const modal = panel(t), current = modal.querySelector('.storyCard')
-  assert.match(current.textContent, /№ ABCE\s+Day 3 · 15:45\s+Solo · Saved .*2022/)
-  assert.doesNotMatch(modal.textContent, /bin[s]?\b|clock|token|repair|grandma/i)
+  assert.match(current.textContent, /№ ABCE\s+Tue, 14 Jun · 15:45\s+Solo · Saved .*2022/)
+  assert.doesNotMatch(modal.textContent, /day \d|bin[s]?\b|clock|token|repair|grandma/i)
   const rows = modal.querySelectorAll('.saveRow')
   assert.deepEqual(rows.map(r => r.dataset.resume), [other, ''])
-  assert.match(rows[0].textContent, /№ DEFA\s+Day 7 · 17:02\s+Together · Saved .*2022/)
-  assert.match(rows[1].textContent, /Original story\s+Day 2 · 11:00\s+Solo/)
+  assert.match(rows[0].textContent, /№ DEFA\s+Tue, 14 Jun · 17:02\s+Together · Saved .*2022/)
+  assert.match(rows[1].textContent, /Original story\s+Tue, 14 Jun · 11:00\s+Solo/)
   assert.doesNotMatch(rows[1].textContent, /1970|Saved/)
   current.querySelector('#saveStory').fire('click')
   assert.match(current.textContent, /Saved here/)
@@ -49,7 +49,7 @@ test('save rows show the local watch and the saved clocks, with no inferred ques
 
 test('a guest sees the current time and can save privately without switching stories', t => {
   const modal = panel(t, { active: true, guest: true })
-  assert.match(modal.querySelector('.storyCard').textContent, /День 3 · 15:45\s+Вместе/)
+  assert.match(modal.querySelector('.storyCard').textContent, /Вт, 14 июня · 15:45\s+Вместе/)
   assert.doesNotMatch(modal.textContent, /2022/)
   for (const button of ['.saveRow', '#newCrew', '#newSolo']) assert.equal(modal.querySelector(button), null)
   const save = modal.querySelector('#saveStory')

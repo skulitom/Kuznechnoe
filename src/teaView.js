@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { steamer } from './kitchenSpace.js'
-import { boilTime, breakfastAt, bunAt, full, hot, kettleAt, places, spans, steaming, tableTop, teapotAt, worktop } from './teaPlan.js'
+import { boilTime, breakfastAt, bunAt, full, hot, kettleAt, matAt, places, spans, steaming, tableTop, teapotAt, worktop } from './teaPlan.js'
 
 const { sin, cos, min, max, atan2, PI } = Math
 const china = 0xf5f1e6, enamel = 0xf6efd9, black = 0x3b3c40, silver = 0xb9bdc0, half = PI / 2
@@ -50,6 +50,29 @@ const drawGlass = i => ({ lathe, tube, rod }) => {
   tube([[0.056, 0.036], [0.064, 0.05], [0.058, 0.063], [0.042, 0.066], [0.022, 0.056], [0.011, 0.036]].map(([y, out]) => on(3.7 + handles[i], y, out)), 0.0027, silver, { segments: 7, metal: true })
 }
 const drawTea = i => ({ lathe }) => lathe(settings[i][0], table, settings[i][1], [[0, 0.1], [0.0325, 0.1], [0.0318, 0.06], [0.0282, 0.0085], [0, 0.0085]], 0x782a08, { segments: 28 })
+
+// The little linen mat stays put. One of its flowers was darned in blue.
+function drawMat({ box, lathe }) {
+  const [x, d] = matAt, red = 0xae423c
+  box(x, table, d, .28, .0008, .34, 0xf5dba9)
+  const stitch = (u, v, w, h, color = red) => box(x + u, table + .0006, d + v, w, .0004, h, color)
+  for (const s of [-1, 1]) {
+    stitch(.131 * s, 0, .007, .34)
+    stitch(.122 * s, 0, .003, .34)
+    stitch(0, .16 * s, .255, .005)
+  }
+  for (let i = -3; i <= 3; i++) {
+    const v = i * .045, color = i === -1 ? 0x344e8a : red
+    for (const s of [-1, 1]) {
+      stitch(-.103, v + s * .009, .008, .009, color)
+      stitch(-.103 + s * .009, v, .009, .008, color)
+    }
+  }
+  // The saucers cover an old tea ring and three crumbs.
+  lathe(breakfastAt[0], table, breakfastAt[1], [[.034, .0009], [.037, .0009]], 0xc08555, { segments: 24 })
+  for (const [u, v] of [[.009, -.013], [.016, -.018], [-.022, .006]])
+    stitch(bunAt[0] - x + u, bunAt[1] - d + v, .005, .004, 0xb9692b)
+}
 
 function saucer(lathe, [x, d], r) {
   lathe(x, table, d, [[0, .003], [r * .68, .003], [r - .003, .013], [r, .012], [r * .7, .001], [0, .001]], china, { segments: 28 })
@@ -109,7 +132,7 @@ export function teaThings(root, draw) {
   lamp.visible = false
   root.add(teapot, jug, stand, lamp)
   const puffs = steamer(root, false, settings.length + 2), glasses = settings.map(() => null)
-  let plate, jets, look = 0, steamed = false
+  let mat, plate, jets, look = 0, steamed = false
   function pour() {
     const jet = (color, opacity) => {
       const mesh = new T.Mesh(new T.CylinderGeometry(0.0026, 0.0034, 1, 8).translate(0, -0.5, 0), new T.MeshBasicMaterial({ color, opacity, transparent: true }))
@@ -148,6 +171,11 @@ export function teaThings(root, draw) {
       stream(jets.brew, pouring && flowing, rim, tableTop + 0.012 + 0.08 * run)
     }
 
+    if (tea.placemat && !mat) {
+      mat = piece(drawMat, at(matAt, tableTop))
+      root.add(mat)
+    }
+    if (mat) mat.visible = !!tea.placemat
     if (tea.breakfast & 2 && !plate) {
       plate = piece(drawBun, at(bunAt, tableTop))
       root.add(plate)

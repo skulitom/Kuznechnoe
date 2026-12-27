@@ -1,4 +1,5 @@
 import { Check, Sunrise, X } from 'lucide'
+import { story } from './gameMode.js'
 import { tr } from './language.js'
 import './waitingNote.css'
 import './dawnNote.css'
@@ -40,7 +41,9 @@ export function dawnNote(parent, icon, answer) {
       if (!question) return void (note.hidden = true)
       const { badge, name, mine, answered } = question
       show(answered ? mine ? 'mine' : 'answered' : 'open', mine ? '' : badge,
-        answered ? tr('Ждём, что скажут друзья', 'Waiting for your friends to answer') : name + tr(' предлагает новое утро: всё вернётся на свои места', ' would like a new morning: everything goes back to its place'))
+        answered ? tr('Ждём, что скажут друзья', 'Waiting for your friends to answer')
+          : name + (story() ? tr(' предлагает поспать до утра', ' would like to sleep until morning')
+            : tr(' предлагает новое утро: всё вернётся на свои места', ' would like a new morning: everything goes back to its place')))
       no.title = no.ariaLabel = mine ? tr('Отменить', 'Cancel') : tr('Оставить всё как есть', 'Leave everything as it is')
     },
     // It stays as it is, because of this friend.

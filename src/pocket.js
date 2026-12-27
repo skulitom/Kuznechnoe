@@ -1,3 +1,4 @@
+import { watchParts } from './watchPlan.js'
 import { toolOf } from './fitPlan.js'
 import { archiveIds, knownActions } from './noteIds.js'
 import { readClaim, nextClaim } from './claimPlan.js'
@@ -348,6 +349,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   if (story()) for (const id of noted.devices) if (meals.has(id)) notes.devices.add(id)
   let hasToken = neural || story() && data.hasToken === true
   let claim = readClaim(story() && data.claim, hasToken || linked)
+  let noticedRepeat = story() && (linked || hasToken || data.noticedRepeat === true)
+  let checkedDate = story() && Number.isInteger(data.checkedDate) && data.checkedDate > 0 && data.checkedDate <= 999999 ? data.checkedDate : 0
+  let watchGrade = noticedRepeat && [1, 2].includes(data.watchGrade) ? data.watchGrade : 0
+  const claimStage = () => claim.stage === 'sent' && !noticedRepeat ? 'pending' : claim.stage
   let railway = linked && [1, 2, 3].includes(data.railway) ? data.railway : 0
   // How many things have gone into bins, up to what the achievement takes.
   let binned = Number.isSafeInteger(data.binned) && data.binned > 0 ? Math.min(goals.tidy, data.binned) : 0
@@ -537,6 +542,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   function nextDay() {
     if (!story()) return
+    breakfast = 0
     const worn = inField()
     if (!neural) hasToken = false
     else learned.add('carry')
@@ -624,6 +630,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(linked && { linked }),
       ...(tokenOpen && { tokenOpen }),
       ...(breakfast && { breakfast }),
+      ...(noticedRepeat && { noticedRepeat }),
+      ...(checkedDate && { checkedDate }),
+      ...(watchGrade && { watchGrade }),
       ...(learned.size && { learned: [...learned] }),
       ...(linked && { archive: [...archive] }),
       ...(claim.stage && !neural && { claim }),
@@ -854,8 +863,28 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       railway--
       return false
     },
-    get claim() { return { ...claim } },
-    get claimStage() { return claim.stage },
+    get noticedRepeat() { return noticedRepeat },
+    get checkedDate() { return checkedDate },
+    observeDate(day) {
+      if (!story() || noticedRepeat || !Number.isInteger(day) || day <= checkedDate || day > 999999) return false
+      if (checkedDate) noticedRepeat = true
+      else checkedDate = day
+      save()
+      return noticedRepeat
+    },
+    get watchGrade() { return watchGrade },
+    get watchTier() { return watchGrade && clips.worn().watch === 'watch' ? watchGrade : 0 },
+    fitWatch(part) {
+      if (!story() || !noticedRepeat || !part || watchParts[watchGrade] !== part ||
+        clips.worn().watch !== 'watch' || !meals.has(part)) return false
+      if (meals.get(part) === 1) meals.delete(part)
+      else meals.set(part, meals.get(part) - 1)
+      watchGrade++
+      save()
+      return true
+    },
+    get claim() { return { ...claim, stage: claimStage() } },
+    get claimStage() { return claimStage() },
     fileClaim(action, value) {
       if (!story() || hasToken) return false
       const next = nextClaim(claim, action, value)
@@ -867,7 +896,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     get hasToken() { return hasToken },
     takeToken() {
-      if (!story() || hasToken || claim.stage !== 'sent') return false
+      if (!story() || hasToken || claimStage() !== 'sent') return false
       hasToken = true
       save()
       return true

@@ -56,15 +56,15 @@ test('shared clues do not expose the token, or reveal what is inside before the 
   assert.deepEqual(leads(questMask), leads(0))
   assert.doesNotMatch(JSON.stringify(dayPlan(questMask, s, bag)), /chip|install|TV|contacts|compass|чип|контакт|телевизор/i)
   assert.ok(!bag.installChip() && bag.studyToken())
-  assert.deepEqual(leads(0), ['Try the insert'])
+  assert.deepEqual(leads(0), ['An ear under the lid'])
   assert.ok(bag.installChip())
   assert.deepEqual(leads(0), ['Clock in at the TV'])
-  assert.deepEqual(leads(clues.air), ['Clock in at the TV', 'Look by the bins'])
+  assert.deepEqual(leads(clues.air), leads(0))
   bag.buyFood(mapperId)
   assert.deepEqual(leads(clues.air), leads(0))
   assert.ok(bag.registerKit())
   assert.deepEqual(leads(0), ['Try the night collection'])
-  assert.deepEqual(leads(clues.call), ['Find the old substation', 'Try the night collection'])
+  assert.deepEqual(leads(clues.call), leads(0))
   assert.deepEqual(open(questBits(s, bag)), [])
 })
 
@@ -82,11 +82,11 @@ test('a token can be inspected again in either language without installing or id
   assert.match(card(), /Compass/)
 })
 
-test('each paper gives a lead about its own drawing, and a chance find can skip a paper', t => {
+test('ordinary repairs stay off the tracker and only concrete observations supply leads', t => {
   const bag = registered(t), s = { x: 1211, z: 94 }
   const leads = bits => questRows(bits | questBits(s, bag), s, bag).filter(row => !row.done).map(row => row.text)
-  assert.deepEqual(leads(clues.air), ['Look by the bins'])
-  assert.deepEqual(leads(clues.call), ['Find the old substation'])
+  assert.deepEqual(leads(clues.air), [])
+  assert.deepEqual(leads(clues.call), [])
   assert.deepEqual(leads(clues.shift), ['Check the duty desk'])
   assert.deepEqual(leads(clues.ice), [])
   assert.deepEqual(leads(clues.meter).sort(), ['Look behind the garages', 'Power the yard'])
@@ -174,9 +174,11 @@ test('the panel folds, responds to the language and rests between discoveries', 
   update(0)
   assert.ok(panel.hidden)
   update(clues.air)
+  assert.ok(panel.hidden)
+  update(clues.shift)
   assert.ok(!panel.hidden)
   const first = list.firstChild
-  update(clues.air)
+  update(clues.shift)
   assert.equal(list.firstChild, first)
   button.fire('click')
   assert.ok(list.hidden)

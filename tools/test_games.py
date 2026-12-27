@@ -118,7 +118,7 @@ def title(pw):
             localStorage[key+'pocket.v1'] = '{"food":{"buratino":3}}'
         }""")
         p.reload(timeout=120000)
-        assert 'Day 4 · 18:00' in p.inner_text('#menuContinue')
+        assert 'Tue, 14 Jun · 18:00' in p.inner_text('#menuContinue')
         # The language and settings row still fits below Explore on a short phone.
         p.set_viewport_size({'width': 568, 'height': 320})
         assert p.evaluate("""() => {
@@ -164,9 +164,9 @@ def title(pw):
         p.wait_for_selector('#menuContinue')
         p.click('#menuLoad')
         rows = p.locator('.savedGames [data-slot]').all_inner_texts()
-        assert len(rows) == 2 and 'Day 1 · 06:' in rows[0] and 'Day 4 · 18:00' in rows[1], rows
+        assert len(rows) == 2 and 'Tue, 14 Jun · 06:' in rows[0] and 'Tue, 14 Jun · 18:00' in rows[1], rows
         p.keyboard.press('Escape')
-        assert 'Day 1 · 06:' in p.inner_text('#menuContinue')
+        assert 'Tue, 14 Jun · 06:' in p.inner_text('#menuContinue')
         p.click('#menuLoad')
         p.locator('.savedGames [data-slot]').filter(has_text='Original story').click()
         p.wait_for_selector('#loading', state='detached', timeout=120000)

@@ -9,17 +9,23 @@ def get_up(p):
     until(p, '!s.seated')
 
 
-def take_token(p):
-    desk = "location.hash='walk=61.12215401,29.88247935,309.27,30.67,65,25'"
-    p.evaluate(desk)
+def at_desk(p):
+    p.evaluate("location.hash='walk=61.12215401,29.88247935,309.27,30.67,65,25'")
     until(p, "s.stairStep===24 || Math.hypot(s.x-1211.4, s.z-94.27)<2")
+
+
+def tune_tv(p):
+    at_desk(p)
     assert p.locator('#shopDoor').filter(has_text='mine token').is_hidden()
     p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
     take(p, 'read the slip')
+    slip = p.inner_text('.claimPaper')
+    assert '05:59' in slip and '06:01' in slip
     p.click('[data-fold]')
     go(p, 1185.890, 112.987, 1185.412, 114.232, 17.55)
     take(p, 'under the lid')
-    p.click('[data-mark=pine]')
+    p.click('.claimEnvelope [data-mark=pine]')
+    p.locator('.claimDesk [role=status]').filter(has_text='another lid').wait_for()
     p.click('[data-fold]')
     go(p, 1188.055, 113.765, 1188.306, 115.343, 15.38)
     take(p, 'under the lid')
@@ -27,11 +33,21 @@ def take_token(p):
     p.click('[data-fold]')
     go(p, 1190.0, 113.816, 1189.498, 114.930, 40)
     take(p, 'tune the tv')
-    p.click('[data-channel="2"]')
-    assert 'Static' in p.inner_text('.claimDesk')
-    p.click('[data-channel="5"]')
+    assert p.locator('.claimCarbon').get_attribute('aria-label') == 'Pine'
+    knob = p.locator('[data-tune]')
+    knob.click()
+    assert knob.is_enabled() and 'Moon' in knob.get_attribute('aria-label')
+    assert state(p)['phone']['claim']['stage'] == 'copy'
+    knob.press('ArrowRight')
+    p.wait_for_selector('.claimTube.lockedOn .claimFlash', state='attached')
+    assert knob.is_disabled() and 'Pine' in knob.get_attribute('aria-label')
+    assert '05:59' in p.inner_text('.claimTube')
     p.click('[data-fold]')
-    p.evaluate(desk)
+    until(p, "s.phone.claim?.stage==='sent'")
+
+
+def take_token(p):
+    at_desk(p)
     take(p, 'take the mine token')
     until(p, 's.phone.hasToken')
     assert not p.locator('dialog[open]').count()
@@ -114,6 +130,8 @@ def collect_stack(p):
 def exercise(p):
     get_up(p)
     assert state(p)['timeOfDay'] == 'morning'
+    assert state(p)['watch']['noticed']
+    tune_tv(p)
     take_token(p)
     install_chip(p)
     go(p, 1190.3, 113.4, 1189.944, 114.790, 46)
@@ -147,7 +165,7 @@ if __name__ == '__main__':
         b, c = browser(pw)
         try:
             c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= JSON.stringify({
-                food:{alenka:2, buratino:3, 'rest-alenka':1, 'rest-buratino':2}, pack:true})""")
+                food:{alenka:2, buratino:3, 'rest-alenka':1, 'rest-buratino':2}, pack:true, noticedRepeat:true})""")
             exercise(visit(c, '?game=tuesday&lang=en'))
         finally:
             b.close()

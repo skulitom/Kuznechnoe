@@ -107,12 +107,16 @@ test('an actual bag syncs newly learned facts only while the token is worn, even
   for (const [act, value] of [['read'], ['moon', '12,3'], ['copy', '14,4'], ['tune', 2]]) {
     assert.equal(bag.fileClaim(act, value), true)
   }
-  bag.takeToken()
+  assert.ok(!bag.takeToken())
+  bag.observeDate(1)
+  bag.nextDay()
+  bag.observeDate(2)
+  assert.ok(bag.takeToken())
   bag.studyToken()
   assert.equal(bag.syncNotes(['slip']), false)
   assert.equal(bag.installChip(), true)
   assert.equal(bag.syncNotes(ids(discoveryList({}, bag))), true)
-  assert.ok(['slip', 'posted', 'duplicate', 'install'].every(id => bag.archive.includes(id)))
+  assert.ok(['slip', 'posted', 'duplicate', 'install', 'same-date'].every(id => bag.archive.includes(id)))
   assert.equal(bag.clip('ear', null), true)
   bag.learn('light')
   assert.equal(bag.syncNotes(ids(discoveryList({}, bag))), false)

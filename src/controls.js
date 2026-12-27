@@ -121,10 +121,10 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
     : []
   const ideas = [
     ...tale ? [
-      tr('День начинается в 06:00 и заканчивается в полночь. В одиночку можно остановить время, открыв инвентарь. В компании часы у всех общие.',
-        'Each day runs from 06:00 to midnight. Inventory pauses the clock when you’re alone. Friends share one clock.'),
-      tr('В полночь вы проснётесь дома. Чтобы начать утро раньше, выберите «Уснуть» в меню. Открытия останутся с вами. Перед сном проверьте в инвентаре, какие припасы сохранятся.',
-        'At midnight you wake up at home. Choose Sleep in the menu to start the next morning early. Discoveries stay with you. Check Inventory before bed to see which supplies will last.'),
+      tr('В одиночку инвентарь ставит время на паузу. С друзьями часы общие и продолжают идти.',
+        'Inventory pauses the clock when you’re alone. With friends the clock keeps running for everyone.'),
+      tr('Чтобы поспать, лягте на кровать или выберите «Уснуть» в меню. Если вы вместе, друзья должны согласиться.',
+        'Lie down on a bed or choose Sleep in the menu. When playing together, everyone must agree.'),
       tr('Заметили что-то интересное? Освободите руку и укажите друзьям на находку.',
         'Spotted something? Free up a hand to point it out to friends.'),
       tr('Надетые вещи освобождают место в рюкзаке. В зеркальце видны травмы и действие снаряжения.',
@@ -139,7 +139,8 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         'Press E by a bicycle outside Solnishko to ride or park. W pedals, Shift goes faster, A/D steer and S brakes. Press S again to reverse. Click to ring the bell.'),
     tr('Зайдите в озеро, чтобы поплыть. Зимой по льду можно ходить, но он скользкий.', 'Walk into a lake to swim. In winter you can cross the ice, but it is slippery.'),
     tr('Ракеты, огни, петарды и хлопушки бесплатно лежат на втором этаже «Солнышка».', 'Rockets, sparklers, firecrackers and party poppers are free upstairs at Solnishko.'),
-    tr('В лесу, у скал и на окраинах спрятаны редкие ракеты: пять видов. Найденная появится снова с новым утром. Нашли — дождитесь темноты и позовите друзей.', 'Rare rockets are hidden in the woods, by the rocks and on the edge of town: five kinds. One you have found is back with a new morning. When you find one, wait for dark and call your friends.'),
+    tr('В лесу, у скал и на окраинах спрятаны пять видов редких ракет. Нашли одну? Дождитесь темноты и позовите друзей.', 'Five kinds of rare rockets are hidden in the woods, by the rocks and on the edge of town. When you find one, wait for dark and call your friends.') +
+      (tale ? '' : tr(' Утром она снова будет на месте.', ' It returns the next morning.')),
     tr('В магазинах можно купить еду и напитки: посмотрите на полку, потом съешьте или выпейте покупку где угодно.', 'You can buy food and drinks in the shops: look at a shelf, then eat or drink wherever you like.'),
     tr('Крупу, пельмени, чай и овощи приготовьте на плите в квартире: дом Новостроек, 4. Колбасой и рыбой угостите кошку.', 'Cook grains, pelmeni, tea and vegetables on the stove in the flat at 4 Novostroyek. Share sausage and fish with a cat.'),
     tr('Купите пакет семечек и насыпьте горсть у магазина или во дворе: слетятся голуби. Стойте спокойно, и их станет больше. Семечки можно и погрызть самому.', 'Buy a packet of sunflower seeds and scatter a handful by a shop or in a courtyard, and the pigeons will come. Stand still and more of them join in. You can eat the seeds yourself, too.'),

@@ -59,7 +59,7 @@ test('sky settings without a valid watch cannot change a fresh morning or the fi
     assert.equal(watch.row(), '1 0')
     assert.equal(watch.time, '06:00')
     watch.step(10)
-    assert.equal(storyClock(b).row(), '1 10')
+    assert.equal(storyClock(b).row(), '1 30')
     assert.deepEqual(loadPreferences(b), fresh)
     assert.equal(b.localStorage.getItem('kuznechnoe.weather'), 'rain')
   }

@@ -2,21 +2,24 @@ import { canSet, dialId } from './dialPlan.js'
 import { ownKey, storyKey } from './gameMode.js'
 import { tr } from './language.js'
 
-// The watch covers 06:00 to midnight. A minute on its face takes 2.5 seconds.
+// A save and a peer both describe the hands' position on the same 2700-tick
+// dial. A different watch changes the rate from now on, never the position.
 export const periods = ['morning', 'daytime', 'evening', 'night']
-export const dayLength = 45 * 60
+export const dayLength = 15 * 60
+const ticks = 2700
 const start = 6 * 60, span = 24 * 60 - start
-const begins = [6, 11, 17, 21].map(hour => (hour * 60 - start) * dayLength / span)
+const begins = [6, 11, 17, 21].map(hour => (hour * 60 - start) * ticks / span)
 const phase = elapsed => periods[begins.findLastIndex(value => value <= elapsed)]
 const pad = n => String(n).padStart(2, '0')
+const minute = elapsed => Math.min(span - 1, Math.floor(elapsed * span / ticks))
 function timeOf(elapsed) {
-  const minutes = start + Math.min(span - 1, Math.floor(elapsed * span / dayLength))
+  const minutes = start + minute(elapsed)
   return pad(Math.floor(minutes / 60)) + ':' + pad(minutes % 60)
 }
 function read(row) {
   if (typeof row !== 'string' || !/^[1-9]\d{0,5} (0|[1-9]\d{0,3})$/.test(row)) return
   const [day, elapsed] = row.split(' ').map(Number)
-  if (elapsed < dayLength) return { day, elapsed }
+  if (elapsed < ticks) return { day, elapsed }
 }
 
 // Explore can show the main story's watch without switching saves.
@@ -27,14 +30,31 @@ export function savedStoryWatch(browser = window, key = storyKey + 'watch.v1') {
   if (watch) return { day: watch.day, time: timeOf(watch.elapsed), period: phase(watch.elapsed) }
 }
 
-export function storyClock(browser = window) {
+const validTier = value => value === 1 || value === 2 ? value : 0
+
+export function storyClock(browser = window, equipped = () => 0, others = () => []) {
   const key = ownKey('watch.v1')
-  let day, elapsed, last, saved = true
-  const row = () => day + ' ' + Math.min(dayLength - 1, Math.floor(elapsed))
+  let day, elapsed, last, saved = true, carry = 0
+  function tier() {
+    let best = validTier(equipped())
+    for (const p of others()) {
+      if (p.busy !== 'away') best = Math.max(best, validTier(p.watchTier))
+    }
+    return best
+  }
+  const duration = () => dayLength * (tier() + 1)
+  const rate = () => ticks / duration()
+  function row() {
+    // An odd minute begins halfway through a tick. Keep that minute on
+    // the receiver's face while still sending a whole number.
+    const whole = Math.min(ticks - 1, Math.floor(elapsed))
+    return day + ' ' + (minute(whole) === minute(elapsed) ? whole : whole + 1)
+  }
   function receive(text) {
     const value = read(text)
     if (!value) return false
     ;({ day, elapsed } = value)
+    carry = 0
     return true
   }
   function restore() {
@@ -42,7 +62,7 @@ export function storyClock(browser = window) {
     try { text = browser.localStorage.getItem(key) } catch { /* Keep time in this tab. */ }
     if (!receive(text)) {
       day = 1
-      elapsed = 0
+      elapsed = carry = 0
     }
     last = text
   }
@@ -61,25 +81,34 @@ export function storyClock(browser = window) {
     get day() { return day },
     get saved() { return saved },
     get period() { return phase(elapsed) },
-    get left() { return Math.ceil(dayLength - elapsed) },
-    get late() { return elapsed >= dayLength * (span - 30) / span },
+    get tier() { return tier() },
+    get duration() { return duration() },
+    get left() { return Math.ceil((ticks - elapsed) / rate()) },
+    get late() { return elapsed >= ticks * (span - 30) / span },
     get time() { return timeOf(elapsed) },
     // A manual edit moves the hands and the sky together. Moving them
     // backwards buys more time without starting another day.
     set(next) {
       if (!periods.includes(next) || phase(elapsed) === next) return
       elapsed = begins[periods.indexOf(next)]
+      carry = 0
       save()
     },
     step(dt, persist = true) {
+      if (!Number.isFinite(dt) || dt <= 0) return elapsed >= ticks
       const before = Math.floor(elapsed / 10)
-      elapsed = Math.min(dayLength, elapsed + dt)
-      if (persist && Math.floor(elapsed / 10) !== before && elapsed < dayLength) save()
-      return elapsed >= dayLength
+      // Carry the rounding error so small frame steps reach midnight on
+      // the same frame as the equivalent single advance.
+      const advance = dt * rate() + carry
+      const next = elapsed + advance
+      carry = advance - (next - elapsed)
+      elapsed = Math.min(ticks, next)
+      if (persist && Math.floor(elapsed / 10) !== before && elapsed < ticks) save()
+      return elapsed >= ticks
     },
     dawn(persist = true) {
       day = Math.min(999999, day + 1)
-      elapsed = 0
+      elapsed = carry = 0
       if (persist) save()
     },
   }
@@ -89,6 +118,8 @@ export function periodName(period) {
   const names = [tr('Утро', 'Morning'), tr('День', 'Daytime'), tr('Вечер', 'Evening'), tr('Ночь', 'Night')]
   return names[periods.indexOf(period)] ?? names[0]
 }
+
+export const storyDate = (short = false) => short ? tr('ВТ 14', 'Tue 14') : tr('Вт, 14 июня', 'Tue, 14 Jun')
 
 // The shared day advances even when neither clock is on the wrist.
 export function displayTime(s, bag) {
@@ -107,7 +138,7 @@ export function showWatch(root, s, bag) {
   if (!face) return
   const time = displayTime(s, bag)
   const name = periodName(s.timeOfDay)
-  const label = watch ? tr('День ', 'Day ') + watch.day + ' · ' + name : name
+  const label = watch && time !== '--:--' ? storyDate(true) + ' · ' + name : name
   const key = label + time
   if (face.dataset.watch === key) return
   face.dataset.watch = key

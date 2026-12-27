@@ -28,6 +28,15 @@ test('answers hang well away from what they answer', () => {
   assert.ok(at('singer-back').y - at('singer').y > 2.5, 'one floor up')
 })
 
+test('the landing records a meter reading and the job slip records the time the lights flickered', () => {
+  const [meter, slip] = ['landing', 'boxes'].map(wall => sketches.find(n => n.wall === wall))
+  assert.equal(meter.id, 'air')
+  assert.equal(slip.id, 'call')
+  assert.deepEqual(meter.words, ['ВТ 14 ИЮН · 00481', 'TU 14 JUN · 00481'])
+  assert.deepEqual(slip.words, ['06:00 · Свет мигнул', '06:00 · Lights flickered'])
+  for (const page of [meter, slip]) assert.ok(page.indoors && page.sketch && page.paper === 'squared')
+})
+
 test('the words fit on their paper and stay readable', () => {
   const measure = (text, size) => text.length * size * .56
   for (const { id, words } of notes) for (const text of words) {

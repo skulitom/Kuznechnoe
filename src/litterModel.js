@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { drawBinLids } from './binLids.js'
 import { doorYards } from './doorYards.js'
 import { merge, part, solid } from './foodParts.js'
 import { collection, collectionWalks, containers, junkBox, litter, newBins, oldSet } from './litterPlan.js'
@@ -160,6 +161,7 @@ export function weathered(season, buried = false) {
 export function drawLitter({ scene, data, H, material, season, lay }) {
   const bins = newBins(data)
   if (!bins.length) return
+  drawBinLids(scene, data, H, bins, material)
   for (const { ring } of collection) lay(ring, 0xa7a196)
   // One mesh for each kind of bin in a block of the town.
   const cells = new Map(), up = new T.Vector3(0, 1, 0), turn = new T.Quaternion(), one = new T.Vector3(1, 1, 1), tone = new T.Color()

@@ -1,6 +1,7 @@
+import { storyDate } from './storyClock.js'
 import { claimNote } from './claimDesk.js'
 import { railwayNote } from './railwayLead.js'
-import { ArrowUpRight, Check, CupSoda, House, UsersRound, Map as MapFold, MapPin, Mountain, MoonStar, Sunrise } from 'lucide'
+import { ArrowUpRight, Check, House, UsersRound, Map as MapFold, MapPin, Mountain, MoonStar, Sunrise } from 'lucide'
 import { tr } from './language.js'
 import { crew } from './gameMode.js'
 import { dayPlan, personalFinds } from './questTracker.js'
@@ -55,10 +56,9 @@ function skyline(night) {
 }
 
 export function daySheet(s, bag, icon, bearingTo, bins) {
-  const { day } = s.watch
   const plan = dayPlan(s.discoveries ?? 0, s, bag)
   const unclaimed = crew ? personalFinds(s.discoveries, bag) : []
-  const dawn = bag.morning
+  const dawn = bag.noticedRepeat && bag.morning
   const note = dawn && (dawn.lost || dawn.kept.length)
     ? `<div class="lastDawn">${icon(Sunrise, 19)}<span><b>${tr('С утра', 'This morning')}</b>${[
         dawn.kept.length && tr('Сохранено — ', 'Kept ') + dawn.kept.map(titleOf).join(', '),
@@ -66,19 +66,13 @@ export function daySheet(s, bag, icon, bearingTo, bins) {
           dawn.lost === 1 ? 'Midnight claimed one stack' : `Midnight claimed ${dawn.lost} stacks`),
       ].filter(Boolean).join(' · ')}</span></div>` : ''
   return `<section class="daySlip">
-      <div><b>${tr('Вторник', 'Tuesday')} · ${tr('День', 'Day')} ${day}</b>
+      <div><b>${storyDate()}</b>
         <strong>${periodName(s.timeOfDay)}</strong></div>
       ${skyline(s.timeOfDay === 'night')}
     </section>
     ${chipCard(s, bag, icon)}
     ${claimNote(bag, icon)}
     ${note}
-    ${s.tea?.breakfast ? `<div class="lastDawn">${icon(CupSoda, 19)}<span>${s.tea.breakfast === 3
-      ? tr('Бабушка накрыла на стол. Чай и ватрушка на кухне.', 'Grandma set the kitchen table. Tea and a curd bun.')
-      : s.tea.breakfast & 1 ? tr('На столе твой чай.', 'Your tea is on the table.') : tr('На столе твоя ватрушка.', 'Your curd bun is on the table.')}</span></div>`
-      : s.timeOfDay === 'morning' && s.tea?.cups.some(Boolean) ? `<div class="lastDawn">${icon(CupSoda, 19)}<span>${tr(
-      'На кухне чай. Восстанавливает здоровье на ходу. Рецепт засекречен бабушкой.',
-      'Tea on the kitchen table restores health on the move. Grandma has classified the recipe.')}</span></div>` : ''}
     <ol class="dayLeads">${plan.map(row => `<li><b>${tr(...row.text)}</b><small>${tr(...row.detail)}</small></li>`).join('')}</ol>
     ${unclaimed.length ? `<section class="daySaves crewFinds">
       <h3>${icon(UsersRound, 17)}${tr('Находки бригады', 'Crew finds')}</h3>
@@ -91,12 +85,7 @@ export function daySheet(s, bag, icon, bearingTo, bins) {
     ${collectionNote(s, bag, icon, bearingTo, bins)}
     ${railwayNote(s, bag, bearingTo)}
     ${tickets(s, bag, icon, bearingTo)}
-    ${s.neural && s.overnight.gear ? `<section class="daySaves">
-      <h3>${tr('Ночная ведомость · 7–20', 'Night manifest · 7–20')}</h3>
-      <small>${tr('Весовая — копия в другом баке. Старая подстанция — звонок дежурному. Невостребованные билеты — в кассе на станции.',
-        'Scales — duplicate in another bin. Old substation — call the duty desk. Unclaimed tickets — station ticket office.')}</small>
-    </section>` : ''}
-    ${s.neural || day > 1 ? `<section class="daySaves">
+    ${bag.noticedRepeat && (bag.knows('carry') || bag.delivered) ? `<section class="daySaves">
       <h3>${icon(MoonStar, 16)}${tr('До утра', 'Overnight')}</h3>
       <small>${storageNote(s, bag)}</small>
       ${bag.knows('carry') ? `<small class="dayGear">${s.neural ? icon(Check, 16) : ''}${gearNote(s)}</small>` : ''}

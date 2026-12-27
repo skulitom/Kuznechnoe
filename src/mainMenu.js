@@ -2,7 +2,7 @@ import { ArrowLeft, ChevronRight, FolderOpen, Globe, Play, Plus, Settings, Trees
 import { openCrew } from './crewSave.js'
 import { crew, enterGame, game } from './gameMode.js'
 import { toggleLanguage, tr } from './language.js'
-import { menuSaves } from './menuSaves.js'
+import { menuSaves, saveClock } from './menuSaves.js'
 import { lakeside } from './menuLandscape.js'
 import { hadGroup } from './resume.js'
 
@@ -25,7 +25,6 @@ export function showTitle(browser) {
 }
 
 const slotName = row => row.id ? '№ ' + row.id.slice(-4).toUpperCase() : tr('Первая история', 'Original story')
-const clock = row => tr('День ', 'Day ') + row.day + ' · ' + row.time
 
 export function mainMenu({ app, icon, begin, language, settings, multiplayer, paused = false }) {
   const menu = document.createElement('main')
@@ -44,7 +43,7 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
     const title = tr('Снова вторник', 'Tuesday Again')
     const rows = saves.map((row, i) => {
       const saved = row.at && new Date(row.at).toLocaleString(tr('ru', 'en'), { dateStyle: 'medium', timeStyle: 'short' })
-      return button('saved' + i, row.together ? UsersRound : UserRound, slotName(row) + ' · ' + clock(row),
+      return button('saved' + i, row.together ? UsersRound : UserRound, slotName(row) + ' · ' + saveClock(row),
         (row.together ? tr('Вместе', 'Together') : tr('В одиночку', 'Solo')) + (saved ? ' · ' + saved : ''), 'data-slot="' + i + '"')
     })
     body.innerHTML = `<section class="frontPage" aria-labelledby="frontTitle">
@@ -55,7 +54,7 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
         : `${walking ? '<div class="menuActions resumeWalk">' + button('menuExplore', Play, tr('Продолжить прогулку', 'Resume exploring'), 'Esc') + '</div>' : ''}
         <h2>${title}</h2>
         <div class="menuActions">
-          ${current || inStory ? button('menuContinue', Play, tr('Продолжить', 'Continue'), current ? slotName(current) + ' · ' + clock(current) : title) : ''}
+          ${current || inStory ? button('menuContinue', Play, tr('Продолжить', 'Continue'), current ? slotName(current) + ' · ' + saveClock(current) : title) : ''}
           ${button('menuNewGame', current || inStory ? Plus : Play, tr('Новая игра', 'New game'), current || inStory ? '' : tr('В одиночку', 'Solo story'))}
           ${button('menuLoad', FolderOpen, tr('Загрузить игру', 'Load game'), '', saves.length ? '' : 'disabled')}
           ${multiplayer ? button('menuTogether', UsersRound, tr('Начать вместе', 'Start together')) : ''}

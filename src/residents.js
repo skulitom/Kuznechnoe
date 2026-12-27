@@ -5,6 +5,7 @@ import { courtyardGame } from './courtyardGame.js'
 import { lakeAngler } from './lakeAngler.js'
 import { residentSignals } from './residentSignals.js'
 import { residentDay } from './residentDay.js'
+import { story } from './gameMode.js'
 import { animalFloor } from './snowDepth.js'
 
 // From the palm to the gravel in a short arc. The cat only gets to
@@ -99,7 +100,7 @@ export function residents(scene, floor, reduced, prepare, clear, drawn, cats, ya
   const school = courtyardGame(scene, floor, reduced, prepare)
   const ponds = lakeAngler(scene, floor, reduced, prepare)
   const signals = residentSignals(clear, floor)
-  const day = new Date().getDay(), schedule = residentDay(day)
+  const day = story() ? 2 : new Date().getDay(), schedule = residentDay(day)
   const context = { day, clear, drawn, cats, notice: signals.notice, arrive: schedule.arrive }
   const outings = { shop, school, fishing: ponds }
   let previous, paused = false

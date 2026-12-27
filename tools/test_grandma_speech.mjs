@@ -42,6 +42,22 @@ test('a first morning greeting gets one invitation, and a sip in company counts 
   assert.deepEqual(lines, ['breakfast', 'askHook'])
 })
 
+test('later breakfasts get no announcement but a missed first toast is still possible', () => {
+  const { grandma, s, bag, lines, run } = visit()
+  s.watch = { day: 4 }
+  s.tea = { breakfast: 3, boil: null }
+  assert.ok(grandma.use('greet'))
+  run(1)
+  assert.deepEqual(lines, [])
+  assert.ok(bag.takeBreakfast(glass))
+  s.food = glass
+  grandma.tasted(glass)
+  assert.ok(bag.visits.tea)
+  run(1)
+  grandma.tasted(glass)
+  assert.deepEqual(lines, ['askHook'])
+})
+
 test('the breakfast reply follows the plate and does not toast a walker in another room', () => {
   const { grandma, s, bag, lines } = visit()
   s.watch = { day: 1 }

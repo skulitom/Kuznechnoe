@@ -22,11 +22,12 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
   send = () => {}, ask = () => false, treated = () => {}, clock = () => performance.now() }) {
   const tea = s.tea = {
     ...fresh(), act: null, since: places.map(() => Infinity), brewed: Infinity, poured: 0,
-    // The invitation belongs to each walker, including late arrivals. A
-    // host's kettle updates and changes of seat cannot refill anyone's plate.
-    get breakfast() { return story() && s.watch?.day === 1 ? 3 & ~bag.breakfast : 0 },
+    // Each walker has a place of their own. A host's kettle updates and
+    // changes of seat cannot refill anyone's plate.
+    get placemat() { return story() && s.watch?.day > 0 },
+    get breakfast() { return this.placemat ? 3 & ~bag.breakfast : 0 },
   }
-  let waiting = 0, last = clock()
+  let waiting = 0, last = clock(), day = s.watch?.day
 
   const here = () => s.mode === 'walk' && !s.wave && !s.binoculars && s.stairStep === flatStep && flatRoom(s.x, s.z) === 'kitchen'
   // Everybody at the table, by the place of their seat.
@@ -170,6 +171,11 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
       if (tea.act.age >= time) tea.act = null
     }
     tea.brewed += dt
+    // Guests see the new day on their watch without setting the shared table.
+    if (day !== s.watch?.day) {
+      day = s.watch?.day
+      tea.poured = 0
+    }
     tea.poured += dt
     tea.since = tea.since.map(age => age + dt)
     // Steam only has to move for somebody who is there to see it.

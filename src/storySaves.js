@@ -2,7 +2,7 @@ import { Check, NotebookTabs, Plus, UserRound, UsersRound } from 'lucide'
 import { tr } from './language.js'
 import { crew } from './gameMode.js'
 import { openCrew } from './crewSave.js'
-import { menuSaves } from './menuSaves.js'
+import { menuSaves, saveClock } from './menuSaves.js'
 
 function details(slot, watch = slot) {
   const { id, at, together } = slot
@@ -10,7 +10,7 @@ function details(slot, watch = slot) {
   const mode = together ? tr('Вместе', 'Together') : tr('В одиночку', 'Solo')
   const stamp = at && new Date(at).toLocaleString(tr('ru', 'en'), { dateStyle: 'medium', timeStyle: 'short' })
   return `<b>${name}</b>
-    ${watch?.day ? `<strong>${tr('День ', 'Day ')}${watch.day} · ${watch.time}</strong>` : ''}
+    ${watch?.day ? `<strong>${saveClock(watch)}</strong>` : ''}
     <small>${mode}${stamp ? ' · ' + tr('Сохранено ', 'Saved ') + stamp : ''}</small>`
 }
 

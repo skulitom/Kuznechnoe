@@ -1,16 +1,33 @@
 import { Fish, Moon, TreePine } from 'lucide'
 import { binKey, channels, marks } from './claimPlan.js'
 import { tr } from './language.js'
+import { storyDate } from './storyClock.js'
 
 const icons = [Moon, TreePine, Fish]
 const names = [['Месяц', 'Moon'], ['Ёлка', 'Pine'], ['Рыба', 'Fish']]
 const symbol = (icon, mark) => icon(icons[marks.indexOf(mark)], 25)
 const label = mark => tr(...names[marks.indexOf(mark)])
-const file = () => `<button data-fold>${tr('Сложить', 'Fold away')}</button>`
-const set = `<svg width="54" height="51" viewBox="0 0 54 51" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+const file = () => `<button data-fold>${tr('Убрать', 'Put away')}</button>`
+
+// A carbon impression on the underside of the envelope.
+const set = `<svg width="76" height="65" viewBox="0 0 66 54" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true">
   <path d="M12 45v4m30-4v4M9 1l16 13L39 4M3 14h48v30H3z"/>
   <rect x="7" y="18" width="32" height="21" rx="5"/>
-  <path d="M43 32h5m-5 3h5m-5 3h5M12 25l4-3"/><circle cx="45" cy="22" r="3"/>
+  <path d="M43 32h5m-5 3h5m-5 3h5M12 25l4-3M51 38q12 0 11 9t-5 0v-7m-2-6v-4m4 4v-4m-5 4h6v6h-6z"/><circle cx="45" cy="22" r="3"/>
+</svg>`
+const bin = `<svg width="105" height="82" viewBox="0 0 118 91" stroke="#304967" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true">
+  <path d="M12 23l14 54 47 3 19-14 3-44-69-4zM12 23l58 5 25-6M70 28l3 52M13 22l12-8 70 8M23 34l8 35m3-34 7 35m5-34 5 34m8-33 2 32"/>
+  <path d="M17 22L11 7l63 1 18 13M16 9l6 12m-1-12 6 11m-1-11 6 11M30 77a5 5 0 1 0 6 1m26 1a5 5 0 1 0 6 1"/>
+  <path d="M47 22C52-6 96 7 84 33S108 68 106 42"/>
+  <g transform="translate(103 40) rotate(13)"><path fill="#e6a642" d="M0 0h6v31H0z"/><path fill="#b84031" d="M0 0h6v6H0z"/><path d="M0 31l3 8 3-8"/></g>
+</svg>`
+const room = `<svg viewBox="0 0 214 124" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+  <path d="M0 95H214M12 13h60v60H12zM42 13v60M12 39h60M0 76h67l19 26H0M16 80h28l7 10H20zM96 86h118m-110 0v37m99-37v37"/>
+  <path d="M148 17v21h-15V25h-13v13h-14V20H91v42H14M16 53a15 15 0 0 1 29 0"/>
+  <path fill="#153e39" d="M136 41h44v31h-44zM122 58h68l6 10v14h-75z"/>
+  <path d="M135 72h47m-38-23h26m-26 4h12M186 64h4"/>
+  <circle cx="201" cy="21" r="10"/><path d="M201 12v15"/>
+  <path class="claimFlash" d="M107 64v18m-9-9h18m-15-6 12 12m0-12-12 12" stroke="#fcffd0"/>
 </svg>`
 
 export function claimLabel(kind) {
@@ -19,89 +36,102 @@ export function claimLabel(kind) {
   return tr('Настроить телевизор', 'Tune the TV')
 }
 
-function copy(icon) {
-  return `<div class="claimKey">${set}${marks.map((mark, i) =>
-    `<span aria-label="${label(mark)}">${symbol(icon, mark)}<b>${channels[i]}</b></span>`).join('')}</div>`
-}
-
 export function firstLead(bag) {
-  const { stage, mark } = bag.claim
-  if (stage === 'slip') return {
-    text: ['Карандаш под крышкой?', 'A pencil under the lid?'],
-    detail: ['Квитанция за вывоз мусора. Кто-то приписал про карандаш под крышкой бака во дворе.',
-      'Someone scribbled on the rubbish collection slip about a pencil under a bin lid in the yard.'],
-  }
-  if (stage === 'posted') return {
-    text: ['Проверить другой бак', 'Try another lid'],
-    detail: ['На конверте мой рисунок. На клапане написано «Второй экземпляр в любом другом баке».',
-      'I drew on the envelope. The flap said “Duplicate at any other bin.”'],
-  }
-  if (stage === 'copy') return {
-    text: ['Поймать сигнал', 'Find the signal'],
-    detail: [`На копии — телевизор у баков напротив дома. Мой рисунок — ${names[marks.indexOf(mark)][0].toLowerCase()}.`,
-      `The copy shows the TV by the bins across from home. I drew a ${names[marks.indexOf(mark)][1].toLowerCase()}.`],
-  }
-  if (stage === 'sent') return {
-    text: ['Проверить стол дома', 'Check the desk at home'],
-    detail: ['На экране был мой стол у дивана. Рядом с принтером что-то блеснуло.',
-      'The screen showed my desk by the sofa bed. Something glinted beside the printer.'],
-  }
+  const { stage } = bag.claim
+  const lead = {
+    slip: [['Карандаш на полях', 'A pencil in the margin'], ['Принято на две минуты раньше отправки.', 'Received two minutes before it was posted.']],
+    posted: [['Ответный стук', 'A knock back'], ['Постучали под другой крышкой.', 'It came from under another lid.']],
+    copy: [['След на конверте', 'An imprint on the envelope'], ['На копии даже грифель сломался в том же месте.', 'Even the broken pencil stroke came through.']],
+    pending: [['В кадре рассвет', 'Sunrise on the screen'], ['На экране восходит солнце. Часы стоят на 05:59.', 'Sunrise in the window. The clock is stuck at 05:59.']],
+    sent: [['Знакомое окно', 'A familiar window'], ['В углу кадра виден мой принтер.', 'My printer was in the corner of the picture.']],
+  }[stage]
+  return lead && { text: lead[0], detail: lead[1] }
 }
 
 export function claimNote(bag, icon) {
-  if (bag.hasToken || bag.claimStage !== 'copy') return ''
-  return `<section class="daySaves"><h3>${tr('Копирка', 'Carbon copy')} · ${label(bag.claim.mark)}</h3>${copy(icon)}</section>`
+  if (bag.hasToken) return ''
+  const { stage, mark } = bag.claim
+  const art = stage === 'slip' ? bin : stage === 'copy' ? symbol(icon, mark) + set
+    : ['pending', 'sent'].includes(stage) ? `<div class="claimPrint">${room}<small>05:59</small></div>` : ''
+  return art ? `<section class="daySaves"><div class="claimKey">${art}</div></section>` : ''
 }
 
-export function openClaim({ kind, what, bag, icon, modal, dialog, sound, valid, empties, tidy }) {
+export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, valid, empties, tidy }) {
   if (!valid()) return
   const source = kind === 'claim' && binKey(what)
   if (kind === 'slip' && !bag.claimStage) bag.fileClaim('read')
+  const recognised = bag.observeDate(day)
   sound('rustle')
   dialog('<section class="claimDesk"></section>', 'collection')
   const root = modal.querySelector('.claimDesk')
   modal.setAttribute('aria-label', claimLabel(kind))
-  function sheet(title, paper, note, actions = file()) {
+  const date = storyDate().toUpperCase()
+  const trash = source && empties ? `<button data-empty>${tr('Выбросить пустое', 'Bin the empties')} ×${empties}</button>` : ''
+  function sheet(title, paper, note = '', actions = file()) {
     root.innerHTML = `<h2>${title}</h2>
-      <div class="claimPaper"><small>КУЗНЕЧНОЕ &nbsp; · &nbsp; № 7–20</small>${paper}</div>
+      <div class="claimPaper"><small>${date} &nbsp; · &nbsp; № 7–20</small>${paper}</div>
       <p role="status">${note}</p>
-      <div class="claimActions">${actions}</div>
-      ${source && empties ? `<button data-empty>${tr('Выбросить пустое', 'Bin the empties')} ×${empties}</button>` : ''}`
+      <div class="claimActions">${actions}</div>${trash}`
     root.querySelector('button').focus({ preventScroll: true })
+  }
+  let position = -1
+  function tune(mark) {
+    root.innerHTML = `<h2>${tr('Телевизор без шнура', 'Unplugged TV')}</h2>
+      <div class="claimSet">
+        <div class="claimTube"><span aria-hidden="true"></span><small>${date}</small></div>
+        <div class="claimFront">
+          <button data-tune aria-label="${tr('Повернуть ручку настройки', 'Turn the tuning knob')}"><i></i></button>
+          <div class="claimVents"></div><small>7–20</small>
+        </div>
+      </div><div class="claimCarbon" aria-label="${label(mark)}">${symbol(icon, mark)}</div>
+      <div class="claimActions">${file()}</div>`
+    const knob = root.querySelector('[data-tune]')
+    knob.focus({ preventScroll: true })
+    const turn = dir => {
+      if (!valid() || knob.disabled) return
+      position = (position < 0 ? dir === 1 ? 0 : marks.length - 1 : position + dir + marks.length) % marks.length
+      knob.style.setProperty('--turn', (-44 + 44 * position) + 'deg')
+      const screen = root.querySelector('.claimTube')
+      screen.firstChild.innerHTML = symbol(icon, marks[position])
+      knob.setAttribute('aria-label', tr('Настройка', 'Tune') + ' · ' + label(marks[position]))
+      const locked = bag.fileClaim('tune', channels[position])
+      sound(locked ? 'clunk' : 'clink')
+      if (!locked) return
+      knob.disabled = true
+      screen.classList.add('lockedOn')
+      screen.insertAdjacentHTML('afterbegin', room)
+      screen.querySelector('small').textContent = date + '  05:59'
+      root.querySelector('[data-fold]').focus({ preventScroll: true })
+    }
+    knob.onclick = () => turn(1)
+    knob.onkeydown = e => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return
+      e.preventDefault()
+      turn(e.key === 'ArrowRight' ? 1 : -1)
+    }
   }
   function display() {
     const { stage, mark } = bag.claim
     if (kind === 'slip') return sheet(tr('Без подписи', 'Unsigned'),
-      `<b>${tr('ВЫВОЗ МУСОРА', 'RUBBISH COLLECTION')}</b>
-      <span>05:59 &nbsp; ${tr('Принято', 'Received')}</span><span>06:01 &nbsp; ${tr('Отправлено', 'Posted')}</span>`,
-      tr('На полях моим почерком «Карандаш оставил под крышкой бака. Во дворе».',
-        'A note in my handwriting. “Left the pencil under the bin lid. In the yard.”'))
-    if (kind === 'tune') {
-      const choices = channels.map(n => `<button data-channel="${n}">${n}</button>`).join('')
-      return sheet(tr('Телевизор без шнура', 'A TV with no cord'), copy(icon),
-        tr('Карандаш застрял в ручке настройки. На экране контур моего рисунка.',
-          'A pencil is stuck in the tuning knob. The outline of my drawing is on the screen.') +
-          ' · ' + label(mark), choices)
-    }
+      `<div class="claimKey"><span><b>${tr('ВЫВОЗ', 'COLLECTION')}</b>
+       <span>05:59 &nbsp; ${tr('Принято', 'Received')}</span><span>06:01 &nbsp; ${tr('Отправлено', 'Posted')}</span></span>${bin}</div>`,
+      recognised && stage === 'sent' ? tr('Под бумагой звякнул металл.', 'Something metal clinks under the paper.') : '')
+    if (kind === 'tune') return tune(mark)
+    if (stage === 'pending' || stage === 'sent') return sheet(tr('Отпечаток на бумаге', 'Carbon impression'),
+      `<div class="claimPrint">${room}<small>05:59</small></div>`)
     if (!mark) return sheet(tr('Карандаш на бечёвке', 'A pencil on a string'),
-      `<b>${tr('НАРИСУЙТЕ ЗНАК', 'MAKE YOUR MARK')}</b><span>${tr('Второй экземпляр в любом другом баке', 'Duplicate at any other bin')}</span>`,
-      tr('Под крышкой чистый конверт. Чем его пометить, прежде чем бросить внутрь?',
-        'A blank envelope under the lid. What shall I draw before I drop it in?'),
-      marks.map(m => `<button data-mark="${m}">${symbol(icon, m)}${label(m)}</button>`).join(''))
+      `<div class="claimEnvelope">${marks.map(m => `<button data-mark="${m}" title="${label(m)}" aria-label="${label(m)}">${symbol(icon, m)}</button>`).join('')}</div>`, '', '')
     const stamp = `<b>${symbol(icon, mark)}${label(mark)}</b>`
     if (stage === 'posted' && source === bag.claim.source)
       return sheet(tr('Глухой стук', 'A hollow knock'), stamp,
-        tr('Конверт упал. Из-под другой крышки кто-то постучал в ответ.',
-          'The envelope lands. Something knocks back from under another lid.'))
+        tr('Из-под другой крышки постучали в ответ.', 'A knock answers from under another lid.'))
     if (stage === 'posted') bag.fileClaim('copy', source)
-    sheet(tr('Второй экземпляр', 'Duplicate'), stamp + copy(icon),
-      tr('Даже след от сломанного грифеля на месте. На обороте нарисован старый телевизор у баков напротив дома.',
-        'Even the smudge where the pencil snapped. On the back, the old TV by the bins across from home.'))
+    sheet(tr('Второй экземпляр', 'Duplicate'), `<div class="claimKey">${stamp}${set}</div>`)
   }
   display()
   root.onclick = event => {
     const b = event.target.closest('button')
-    if (!b || !root.contains(b)) return
+    if (!b || !root.contains(b) || b.hasAttribute('data-tune')) return
     if (b.hasAttribute('data-fold') || !valid()) return modal.close()
     if (b.hasAttribute('data-empty')) {
       modal.close()
@@ -110,17 +140,6 @@ export function openClaim({ kind, what, bag, icon, modal, dialog, sound, valid, 
     if (b.dataset.mark && bag.fileClaim(b.dataset.mark, source)) {
       sound('clunk')
       display()
-    } else if (b.dataset.channel) {
-      if (!bag.fileClaim('tune', Number(b.dataset.channel))) {
-        sound('clink')
-        root.querySelector('[role=status]').textContent = tr('Помехи. Мой рисунок', 'Static. My drawing') + ' · ' + label(bag.claim.mark)
-        return
-      }
-      sound('clunk')
-      sheet(tr('В прямом эфире', 'Live broadcast'),
-        `<b>${set} ${tr('ДОСТАВЛЕНО', 'DELIVERED')}</b><span>${tr('Следующий сеанс — с жетоном', 'Next transmission requires a token')}</span>`,
-        tr('На экране мой стол у дивана. Рядом с принтером что-то блеснуло. В отражении я всё ещё сплю.',
-          'My desk by the sofa bed. Something glints beside the printer. In the reflection I’m still asleep.'))
     }
   }
 }

@@ -65,13 +65,13 @@ test('Controls opens with just the current view expanded, other topics within re
   }
 })
 
-test('story controls cover the clock and supplies and wait for an actual map before suggesting return trips', t => {
+test('story controls cover pausing the clock and leave later discoveries to the player', t => {
   const sheet = (tale, mapped, touch = false) => controlSheet({ icon: () => '', touch, mode: 'walk', tale, mapped })
   for (const touch of [true, false]) {
     const first = sheet(true, false, touch)
     assert.match(first, /На сегодня/)
-    assert.match(first, /06:00/)
-    assert.doesNotMatch(first, /минут игры|мусорных баков|чип/)
+    assert.match(first, /на паузу/)
+    assert.doesNotMatch(first, /полноч|новым утром|минут игры|мусорных баков|чип/)
     assert.doesNotMatch(first, /карт[аеуы]|Вернуть всё на места|Новый год/i)
     if (touch) assert.doesNotMatch(first, /<kbd>/)
     assert.match(sheet(true, true, touch), /со своей картой/)
@@ -80,8 +80,8 @@ test('story controls cover the clock and supplies and wait for an actual map bef
   t.after(toggleLanguage)
   const tale = sheet(true, true)
   assert.match(tale, /Today in Inventory/)
-  assert.match(tale, /06:00 to midnight/)
-  assert.doesNotMatch(tale, /min(utes)? of play/)
+  assert.match(tale, /Inventory pauses the clock/)
+  assert.doesNotMatch(tale, /midnight|new morning|min(utes)? of play/)
   assert.match(tale, /pocket mirror/)
   assert.doesNotMatch(tale, /the chip|by the bins/)
   assert.match(tale, /<kbd>T<\/kbd><\/dt><dd>check your wristwatch/)

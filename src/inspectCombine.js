@@ -12,6 +12,7 @@ import { inspectionName } from './pocketMirror.js'
 import { heldHelmet } from './powerHousePlan.js'
 import { layerRack, shoeRack } from './shoes.js'
 import { deckId, isTape, tapeIds, tapeNumber } from './tapeList.js'
+import { watchParts } from './watchPlan.js'
 
 export function receiverName(s, id) {
   const fitted = id === deckId && toolOf(id, s.deck?.fit)
@@ -21,11 +22,21 @@ export function receiverName(s, id) {
 // The same pair works from either end. Only show a result once both pieces
 // belong to this walker, even if another player's equipment is within reach.
 function pairing(s, bag, a, b, combine) {
-  const [host, part] = a === deckId || a === dialId ? [a, b] : [b, a]
   const mismatch = tr('Не подходит', 'Doesn’t fit')
+  const walk = tr('Только на прогулке', 'Only while walking')
+  if (a === 'watch' || b === 'watch') {
+    const part = a === 'watch' ? b : a, pos = watchParts.indexOf(part)
+    if (!story() || !bag.noticedRepeat || !combine.fitWatch || pos < 0 || !bag.portions(part)) return { reason: mismatch }
+    if (pos < bag.watchGrade) return { reason: tr('Уже установлено', 'Already fitted') }
+    if (pos !== bag.watchGrade) return { reason: tr('Нужна первая доработка', 'Needs the first upgrade') }
+    if (s.mode !== 'walk') return { reason: walk }
+    if (bag.wornTools().watch !== 'watch') return { reason: tr('Сначала наденьте часы', 'Wear the watch first') }
+    const result = tr('Часовой механизм', 'Watch movement') + (pos ? ' · II' : ' · I')
+    return { action: 'fitWatch', part, result }
+  }
+  const [host, part] = a === deckId || a === dialId ? [a, b] : [b, a]
   const strap = host === deckId && part === 'backpack'
   if (host === part || !bag.portions(host) || !(strap ? bag.hasPack : bag.portions(part))) return { reason: mismatch }
-  const walk = tr('Только на прогулке', 'Only while walking')
   if (host === dialId && sockets.includes(part) && story() && combine.fitDial) {
     const pos = sockets.indexOf(part)
     if (pos < bag.dial) return { reason: tr('Уже установлено', 'Already fitted') }
@@ -85,6 +96,7 @@ export function joinPair(s, bag, id, selected, combine) {
   const plan = pairing(s, bag, id, selected.id, combine)
   if (!plan.action || plan.action !== selected.action || plan.part !== selected.part ||
       plan.back !== selected.back || plan.fit !== selected.fit) return false
+  if (plan.action === 'fitWatch') return combine.fitWatch(plan.part)
   if (plan.action === 'attachReceiver' || plan.action === 'detachReceiver') return combine[plan.action]()
   if (plan.action === 'socket') {
     const before = bag.dial

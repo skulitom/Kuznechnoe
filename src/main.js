@@ -445,6 +445,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get hasToken() { return bag.hasToken },
   get receiver() { return bag.receiver },
   get claimStage() { return bag.claimStage },
+  get watchTier() { return bag.watchTier },
   get neural() { return bag.neural },
   get worksOpen() { return modal.open && modal.classList.contains('quarryWorks') },
   get weighbill() { return bag.weighbill },
@@ -832,7 +833,7 @@ function header(keepSearch = false) {
         ${row('fullscreen', document.fullscreenElement ? Minimize : Maximize, t('Fullscreen'), key('G'), 'aria-keyshortcuts="G"')}
         ${row('credits', Copyright, tr('Источники', 'Credits'), '', 'aria-haspopup="dialog"')}
       </div>
-      ${row('putBack', Sunrise, story() ? tr('Уснуть · Припасы исчезнут', 'Sleep · Lose loose supplies') : tr('Вернуть всё на места', 'Put everything back'))}
+      ${row('putBack', Sunrise, story() ? tr('Уснуть', 'Sleep') : tr('Вернуть всё на места', 'Put everything back'))}
     </div></div>`
   el('controls').innerHTML = `
     <button class="glass" id="north" aria-label="${t('Face north')}" title="${t('Face north')}">
@@ -1568,7 +1569,6 @@ let turningDay = false
 function nightPasses(turn, automatic, resumedDay) {
   turningDay = true
   const beforeDay = s.watch?.day, beforeShift = s.discoveries
-  const nextDay = resumedDay ?? (s.watch && Math.min(999999, s.watch.day + 1))
   lids.night(() => {
     turningDay = false
     if (turn() === false) return
@@ -1612,14 +1612,6 @@ function nightPasses(turn, automatic, resumedDay) {
         friends.changeCondition(key, value)
       }
       showConditions()
-    }
-    if (s.watch) {
-      const label = resumedDay ? tr('У друзей уже новый день. Вторник тот же.', 'Your friends started a new day. Same Tuesday.')
-        : !automatic ? tr('Сон засчитан. Среда по-прежнему недоступна.', 'Sleep credited. Wednesday still unavailable.')
-        : nextDay % 3 === 0 ? tr('Календарь починили. Теперь на нём семь вторников.', 'Calendar repaired. All seven days now read Tuesday.')
-        : nextDay % 3 === 1 ? tr('Утро восстановлено из резервной копии.', 'Morning restored from backup.')
-        : tr('Среда на смену не вышла. Вторник остался за неё.', 'Wednesday declined. Tuesday will cover the shift.')
-      tell(tr('День ', 'Day ') + nextDay + ' · ' + label, 5500)
     }
     if (!resumedDay) ambience.yard({ kind: 'cock', x: s.x + 70, z: s.z - 40, take: 0 })
     dirty = true
@@ -2555,7 +2547,7 @@ function interact(expected) {
   else if (kind === 'railway') {
     openRailway({ s, bag, what, modal, dialog, sound: id => ambience.forage(id, at), blocked: () => turningDay || friends.waiting })
   } else if (kind === 'slip' || kind === 'claim' || kind === 'tune') {
-    openClaim({ kind, what, bag, icon, modal, dialog, empties: tosses.empties(), tidy: () => tosses.tidy(),
+    openClaim({ kind, what, bag, day: s.watch.day, icon, modal, dialog, empties: tosses.empties(), tidy: () => tosses.tidy(),
       sound: id => ambience.forage(id, at),
       valid: () => !turningDay && !friends.waiting && !s.hasToken && s.mode === 'walk' && !s.seat &&
         (kind === 'claim' ? tosses.opening() === what : kind === 'tune' ? shiftTarget(s, world.H, offBy)?.kind === kind :
@@ -2570,6 +2562,7 @@ function interact(expected) {
     }
   } else if (kind === 'sketch') {
     if (turningDay) return
+    if (what.id === 'air') bag.observeDate(s.watch.day)
     friends.discover(clues[what.id])
     tell(sign([NotebookPen], tr(...what.words)), 5400)
   } else if (kind === 'quarry') {
@@ -2945,7 +2938,7 @@ function syncDoor() {
     const name = tr('Упасть в снег', 'Fall back in the snow')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Snowflake, 17) + name
   } else if (bed) {
-    const name = story() ? tr('Спать до утра · Припасы исчезнут', 'Sleep until morning · Lose loose supplies') : tr('Спать до утра', 'Sleep until morning')
+    const name = story() ? tr('Спать до утра', 'Sleep until morning') : tr('Спать до утра', 'Sleep until morning')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(MoonStar, 17) + name
   } else if (cat || beast || seat || secret) {
     const name = secret ? tr('Нажать на знак', 'Press the mark') : beast ? world.animals.friendly(beast) && !meals?.treat(likesOf(beast.kind)) ? tr('Погладить ' + creatures[beast.kind].ru, 'Pet ' + creatures[beast.kind].en) : tr('Угостить ' + creatures[beast.kind].ru, 'Feed ' + creatures[beast.kind].en) : cat ? meals?.treat() ? tr('Угостить ' + cat.ru, 'Give ' + cat.name + ' some') : tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
@@ -3476,6 +3469,15 @@ function navigate(groundStep) {
       return true
     },
     combine: { attachReceiver: () => strapReceiver(true), detachReceiver: () => strapReceiver(false),
+      fitWatch(part) {
+        if (turningDay || friends.waiting || s.mode !== 'walk' || !bag.fitWatch(part)) return false
+        if (s.food === part && !bag.portions(part)) putInHand(null)
+        ambience.forage('clink', s, .45)
+        friends.moved(true)
+        phone?.refresh()
+        dirty = true
+        return true
+      },
       music: () => music, fitDial, hold: putInHand, refresh: () => phone?.refresh(),
       changeTape: tape => tapes(music.change(1, tape)), fitPart: part => tapes(music.refit(part)) } })
   // Right-click belongs to the inventory even over an empty cell, the
@@ -3893,7 +3895,6 @@ function navigate(groundStep) {
       if (!e.repeat) {
         keys.add('t')
         wrist.toggle()
-        if (wrist.active) bag.learn('watch')
       }
       return
     }
@@ -4279,7 +4280,7 @@ async function start() {
   trip = journey(data.route)
   const underfoot = footing(data, world?.pathSurface)
   if (onFoot()) {
-    s.watch = storyClock()
+    s.watch = storyClock(window, () => bag.watchTier, () => friends?.others ?? [])
     s.timeOfDay = s.watch.period
     bag.bindForage(s)
   }
@@ -4913,7 +4914,7 @@ async function start() {
       }
     }
     if (s.watch && !turningDay) {
-      if (!warnedTonight && s.watch.late) {
+      if (bag.knows('carry') && !warnedTonight && s.watch.late) {
         const { limit, gear } = s.overnight
         const loose = bag.atRisk()
         if (loose.length) tell(loose.some(id => bag.canDeposit(id, limit, gear))
@@ -5086,7 +5087,7 @@ async function start() {
         ...(!powered(s) && { power: 'out' }),
         ...(s.watch && { feeder: { ...feederState(s), expressUsed: bag.expressUsed } }),
         timeOfDay: s.timeOfDay,
-        ...(s.watch && { watch: { day: s.watch.day, time: s.watch.time, left: s.watch.left, ...s.overnight, kept: bag.parcels.map(p => p.id) } }),
+        ...(s.watch && { watch: { day: s.watch.day, time: s.watch.time, left: s.watch.left, tier: s.watch.tier, duration: s.watch.duration, grade: bag.watchGrade, noticed: bag.noticedRepeat, ...s.overnight, kept: bag.parcels.map(p => p.id) } }),
         event: s.event,
         place: views.selected?.name,
         axes: 'Metres from 61.123 N, 29.86 E. +x east, +z south. Heading clockwise from north.',

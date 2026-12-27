@@ -153,6 +153,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = 
       else if (elapsed >= quietUntil) say('toast', true)
       return
     }
+    if (act === 'greet' && s.watch?.day > 1) return
     const cue = act === 'show' ? 'askQuarry' : act === 'greet' ? breakfastCue(s, bag) ?? 'askKettle' : act
     say(cue, true)
   }
@@ -414,7 +415,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = 
   return {
     ...shared, target, wave,
     tasted(id) {
-      if (!story() || s.watch?.day !== 1 || !near(null)) return
+      if (!story() || !(s.watch?.day > 0) || !near(null)) return
       // A first sip together is the same toast as raising the glass by hand.
       if (id === glass && (bag.breakfast & 1) && !bag.visits?.tea && tea(s)) shared.use('tea')
     },

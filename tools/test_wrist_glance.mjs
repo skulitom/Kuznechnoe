@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PerspectiveCamera, Vector3 } from 'three'
+import { Group, PerspectiveCamera, Vector3 } from 'three'
 import { app, newPage } from './smallPage.mjs'
 import { dialId } from '../src/dialPlan.js'
+import { toggleLanguage } from '../src/language.js'
 import { wristGlance } from '../src/wristGlance.js'
-import { wristView } from '../src/wristView.js'
+import { watchCase, wristView } from '../src/wristView.js'
 
 function walk() {
   newPage()
@@ -13,6 +14,21 @@ function walk() {
   const wrist = wristGlance(app, s, bag)
   return { s, worn, bag, wrist, label: app.querySelector('#wristGlance') }
 }
+
+test('the wrist shows a calendar date without numbering the mornings', t => {
+  const text = [], ink = { fillRect() {}, fillText: word => text.push(word) }
+  const draw = watchCase(new Group(), { getContext: () => ink })
+  draw({ wrist: 'watch', time: '12:01', day: 1 })
+  assert.equal(text.at(-1), 'ВТ 14')
+  toggleLanguage()
+  t.after(toggleLanguage)
+  for (const day of [1, 2, 18]) {
+    draw({ wrist: 'watch', time: '12:01', day })
+    assert.equal(text.at(-1), 'Tue 14')
+  }
+  draw({ wrist: 'watch', time: '12:01' })
+  assert.equal(text.at(-1), 'LOCAL')
+})
 
 test('a tap raises a live watch, a second tap lowers it, a hold keeps it up', () => {
   const { s, wrist, label } = walk()
@@ -23,6 +39,7 @@ test('a tap raises a live watch, a second tap lowers it, a hold keeps it up', ()
   wrist.step(.3, false)
   assert.deepEqual(wrist.pose, { wrist: 'watch', lift: 1, time: '12:34', day: 3 })
   assert.equal(label.querySelector('time').textContent, '12:34')
+  assert.equal(label.querySelector('time').ariaLabel, 'Вт, 14 июня · 12:34')
   assert.equal(wrist.step(.1, false), false, 'the watch need not redraw until a tick')
   s.watch.time = '12:35'
   assert.ok(wrist.step(4, true))
@@ -53,6 +70,44 @@ test('reduced motion skips the lift, a modal or another gesture cancels the glan
     assert.ok(!wrist.active && label.hidden, conflict)
     delete s[conflict]
   }
+})
+
+test('only a complete glance at a working story watch records the date', () => {
+  const { s, wrist, bag, worn } = walk()
+  const seen = [], learned = []
+  bag.observeDate = day => seen.push(day)
+  bag.learn = entry => learned.push(entry)
+  wrist.toggle()
+  wrist.step(.1, false)
+  wrist.step(.3, false, false, true)
+  wrist.toggle()
+  s.climb = {}
+  wrist.step(.4, false)
+  delete s.climb
+  for (const watch of [null, dialId]) {
+    worn.watch = watch
+    wrist.toggle()
+    wrist.step(.4, false)
+    wrist.clear()
+  }
+  assert.deepEqual(seen, [])
+  assert.deepEqual(learned, [])
+  worn.watch = 'watch'
+  wrist.toggle()
+  wrist.step(.1, true)
+  assert.deepEqual(seen, [])
+  wrist.step(.3, true)
+  s.watch.time = '12:35'
+  wrist.step(.2, true)
+  assert.deepEqual(seen, [3])
+  wrist.clear()
+  s.watch.day++
+  worn.watch = dialId
+  bag.dial = 1
+  wrist.toggle()
+  wrist.step(.01, false, true)
+  assert.deepEqual(seen, [3, 4])
+  assert.deepEqual(learned, ['watch', 'watch'])
 })
 
 test('the wrist reads only equipped gear, and Explore uses the local clock', () => {
