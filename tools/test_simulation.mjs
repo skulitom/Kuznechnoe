@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { simulation } from '../src/simulation.js'
+import { softwareFrames } from '../src/drawTiming.js'
 import { eatTime } from '../src/forage.js'
 
 function setup(mode = 'walk') {
@@ -112,4 +113,42 @@ test('the page only loses or regains power on crossing the threshold', () => {
   const step = simulation(game, page)
   for (let t = 10; t <= 40; t += 10) assert.equal(step(.01, t), true)
   assert.deepEqual(changes, ['off', 'on'])
+})
+
+test('a slow software picture leaves the next frame for input without losing the last train update', async () => {
+  const { game, page } = setup()
+  let time = 0, moving = true, ticks = 0
+  const frames = softwareFrames(() => time)
+  game.world = {
+    software: true, frames, ship: { step() {} }, tv: {},
+    freight: { step() { ticks++; return moving }, nearby: () => false },
+  }
+  const step = simulation(game, page)
+  const slow = Promise.resolve()
+  frames.sent(slow)
+  assert.equal(step(.1, 100, null, 0), false)
+  time = 650
+  await slow
+  assert.equal(step(.1, 200, null, 0), false)
+  assert.equal(frames.busy('walk'), false)
+  game.world.freight.nearby = () => true
+  assert.equal(step(.001, 201, null, 0), true, 'a close train or crossing draws immediately')
+  moving = false
+  time += 79
+  assert.equal(step(.079, 279, null, 0), false)
+  game.tosses.step = () => true
+  assert.equal(step(.001, 280, null, 0), true, 'foreground changes still draw immediately')
+  game.tosses.step = () => false
+  time++
+  assert.equal(step(.001, 281, null, 0), true, 'paint once even when movement has stopped')
+  const quick = Promise.resolve()
+  frames.sent(quick)
+  time += 20
+  await quick
+  assert.equal(step(.02, 301, null, 281), false)
+  moving = true
+  game.world.freight.nearby = () => false
+  time += 60
+  assert.equal(step(.06, 361, null, 281), true, 'ordinary submission gap resumes after a quick frame')
+  assert.equal(ticks, 8)
 })

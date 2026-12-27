@@ -22,7 +22,7 @@ export function simulation(game, page) {
   const speak = key => ambience.speak?.(key)
 
   return function step(dt, time, now, lastFrame) {
-    let dirty = false
+    let dirty = scene() && !!world?.frames?.backgroundDue
     // Friends sit where their sleds are now. Read their positions and the
     // current host's scheduling authority only after the network update.
     if ((sledding.step(dt) || world?.powdery) && scene()) dirty = true
@@ -101,7 +101,9 @@ export function simulation(game, page) {
     if (game.treads.step(dt, friends.others, cats) && s.mode === 'walk') dirty = true
     if (game.spray?.step(dt)) dirty = true
     if (world?.ship.step(s, dt)) dirty = true
-    if (world?.freight?.step(s, dt, ambience, page.flying) && scene() && time - lastFrame >= (world.software ? 80 : 15)) dirty = true
+    if (world?.freight?.step(s, dt, ambience, page.flying) && scene() && time - lastFrame >= (world.software ? 80 : 15)) {
+      if (!world.frames || world.freight.nearby() || !world.frames.deferBackground(80)) dirty = true
+    }
     if (game.grandma?.step(dt)) dirty = true
     if (world?.picker && world.picker.step(s, dt, friends.slot, friends.others, ambience.forage, speak)) dirty = true
     if (game.stepWildlife(dt, time, lastFrame)) dirty = true

@@ -301,5 +301,11 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
       signals: entrances?.signals.map(p => ({ x: p.x, z: p.z, clear: p.clear, upper: p.upper })),
     }
   }
-  return { step, draw, blocked, status }
+  // Preserve the full cadence near the diesel, the gates and the signals.
+  function nearby() {
+    if (!camera || nose.distanceToSquared(camera.position) < 240 ** 2 ||
+        roadBounds.center.distanceToSquared(camera.position) < 240 ** 2) return true
+    return entrances?.signals.some(p => p.bounds.center.distanceToSquared(camera.position) < 240 ** 2) ?? false
+  }
+  return { step, draw, blocked, status, nearby }
 }

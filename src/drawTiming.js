@@ -56,12 +56,25 @@ export function drawTiming(s, world, reduced) {
 // can overtake it, so only the newest completion can open the gate.
 export function softwareFrames(now = () => performance.now()) {
   let pending, previous, sky, slow = 0
+  let finished = -Infinity, background = Infinity
   return {
     // Two consecutive software draws below eight frames a second leave
     // little room to render the whole town again in a reflection. Keep
     // the lighter water for this visit so it never flickers in and out.
     get slow() { return slow >= 2 },
+    // A train or a distant animal can otherwise claim the very first tick
+    // after every slow draw. Count its usual gap from completion, remembering
+    // even a final movement until the next picture. Input never waits here.
+    deferBackground(gap) {
+      if (!pending && now() - finished >= gap) return false
+      background = Math.min(background, gap)
+      return true
+    },
+    get backgroundDue() {
+      return background !== Infinity && !pending && now() - finished >= background
+    },
     sent(done, weather) {
+      background = Infinity
       const start = now()
       previous = pending
       pending = done
@@ -71,7 +84,11 @@ export function softwareFrames(now = () => performance.now()) {
         if (previous === done) previous = undefined
       }
       done.then(() => {
-        if (slow < 2 && pending === done) slow = now() - start >= 125 ? slow + 1 : 0
+        if (pending === done) {
+          const end = now(), costly = end - start >= 125
+          if (slow < 2) slow = costly ? slow + 1 : 0
+          finished = costly ? end : -Infinity
+        }
         clear()
       }, clear)
     },

@@ -24,12 +24,14 @@ export function wildlife({ s, world, friends, ambience, bag, seeds, wild, player
     if (world.residents?.(s, dt, player, friends, bag, ambience)) residentsChanged = true
     let dirty = residentsChanged && elapsed > (software ? 85 : 16)
     if (dirty) residentsChanged = false
-    if (catsMoved && (petting || cats.closeMotion || elapsed > (software ? 85 : 28))) dirty = true
+    if (catsMoved && elapsed > (software ? 85 : 28)) dirty = true
+    if (dirty && world.frames?.deferBackground(85)) dirty = false
+    if (catsMoved && (petting || cats.closeMotion)) dirty = true
     if (cats.purring !== purring) {
       if (cats.purring) ambience.purr(cats.purring.nature)
       else ambience.stopPurr()
     }
-    if (world.fox?.step(s, dt, others) && elapsed > (software ? 62 : 16)) dirty = true
+    if (world.fox?.step(s, dt, others) && elapsed > (software ? 62 : 16) && !world.frames?.deferBackground(62)) dirty = true
     if (snakes.step(s, dt, others)) dirty = true
     if (snakes.noticed) bag.unlock('snake')
     if (glowworms.step(s, dt, others) && !software && elapsed > 28) dirty = true

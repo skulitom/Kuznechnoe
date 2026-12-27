@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { wildlife } from '../src/wildlife.js'
+import { softwareFrames } from '../src/drawTiming.js'
 import { flockful } from '../src/feedPlan.js'
 
 const groups = ['cats', 'snakes', 'glowworms', 'crickets', 'insects', 'dragonflies', 'birds', 'animals']
@@ -85,4 +86,30 @@ test('only barks disturb the birds and crickets, and less so through a garage do
   assert.ok(events[0].radius > events[2].radius)
   assert.deepEqual([events[0].x, events[0].y, events[0].z], [9, 2, 3])
   assert.equal(dog.kind, 'dog')
+})
+
+test('slow software draws coalesce distant movement, never close animals or petting', async () => {
+  const { world, step } = walk(true)
+  let time = 0
+  const frames = world.frames = softwareFrames(() => time)
+  const done = Promise.resolve()
+  frames.sent(done)
+  time = 650
+  await done
+  world.cats.moved = true
+  assert.equal(step(.1, 100, 0), false)
+  world.cats.closeMotion = true
+  assert.equal(step(.01, 110, 0), true)
+  world.cats.closeMotion = false
+  world.cats.petting = true
+  assert.equal(step(.01, 120, 0), true)
+  world.cats.petting = world.cats.moved = false
+  world.snakes.moved = true
+  assert.equal(step(.01, 130, 0), true)
+  time += 84
+  assert.equal(frames.backgroundDue, false)
+  time++
+  assert.equal(frames.backgroundDue, true)
+  frames.sent(Promise.resolve())
+  assert.equal(frames.backgroundDue, false)
 })

@@ -148,6 +148,9 @@ test('the train keeps running behind the observer without forcing a repaint', ()
   eye.lookAt(p.x, 12, p.z)
   train.draw(eye)
   assert.equal(train.step(walk, .05), true)
+  assert.equal(train.nearby(), true)
+  train.draw(observer(1584, 460))
+  assert.equal(train.nearby(), false)
 })
 
 test('standing on the track stops the diesel, and stepping clear lets it pull away', () => {
