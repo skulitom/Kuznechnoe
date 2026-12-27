@@ -184,7 +184,7 @@ test('the camera hand follows the other palm, within the portrait view', () => {
   const camera = new T.PerspectiveCamera(60, .45, .02, 50), view = snowView(new T.Scene(), camera, {})
   const aim = (yaw, dy) => {
     const handoff = { ...notes, giving: true, age: .54, distance: 1.3, yaw, dy }
-    view({ ...still, pitch: -.51, handoff }, { lift: 1, release: 9 }, true, 0)
+    view({ ...still, pitch: .51, handoff }, { lift: 1, release: 9 }, true, 0)
     camera.updateMatrixWorld(true)
     const paper = grip(camera.children[0]).userData.item
     return paper.children[0].getWorldPosition(new T.Vector3()).project(camera)
@@ -192,4 +192,18 @@ test('the camera hand follows the other palm, within the portrait view', () => {
   const left = aim(.24, .33), right = aim(-.24, -.29)
   assert.ok(left.x < -.2 && right.x > .2 && left.y > right.y + .35)
   for (const v of [left, right, aim(1.3, -.75)]) assert.ok(Math.abs(v.x) < .45 && Math.abs(v.y) < .6)
+})
+
+test('looking down at a handoff brings the gift up to the world midpoint in the camera', () => {
+  const camera = new T.PerspectiveCamera(73, 16 / 9, .12, 50), view = snowView(new T.Scene(), camera, {})
+  const handoff = { k: bottle.food, r: 3, giving: true, age: handoffAt - .00001, distance: 1.35, yaw: 0, dy: 0 }
+  for (const pitch of [.28, Math.atan2(.46, .675), .72]) {
+    camera.position.set(0, 1.77, 0)
+    camera.lookAt(0, 1.77 - Math.sin(pitch), -Math.cos(pitch))
+    view({ ...still, pitch, handoff }, { lift: 1, release: 9 }, true, 0)
+    camera.updateMatrixWorld(true)
+    const at = grip(camera.children[0]).userData.item.getWorldPosition(new T.Vector3()).project(camera)
+    const target = new T.Vector3(0, 1.31, -.675).project(camera)
+    assert.ok(Math.abs(at.y - target.y) < .00001)
+  }
 })
