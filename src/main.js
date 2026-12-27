@@ -294,7 +294,7 @@ import { under } from './dive.js'
 import { lakeActivity } from './splash.js'
 import { oldWest } from './hikePlan.js'
 import { oldEast, oldNorth, oldSouth } from './outskirts.js'
-import { captureMouse, mouseLook, walkLens } from './mouseLook.js'
+import { captureMouse, mouseLook, walkCursor, walkLens } from './mouseLook.js'
 import { touchWalk } from './touchWalk.js'
 import { viewGestures } from './viewGestures.js'
 import { touchLook } from './touch.js'
@@ -441,7 +441,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
 // Keep a new phone's view clear until Places is opened. Honour either saved choice.
 const savedStrip = readPreference('folded')
 s.folded = savedStrip == null ? compact() || matchMedia('(pointer: coarse) and (max-height: 600px)').matches : savedStrip === 'true'
-const look = mouseLook(s, tuning)
+const look = mouseLook(s, tuning), cursor = walkCursor(canvas)
 // The walk checks this several times per frame. The same query stays live
 // when a different pointing device takes over.
 const pointerQuery = matchMedia('(pointer:fine)')
@@ -712,7 +712,7 @@ let mapFolded = true
 const menus = { season: 'menu', settings: 'settingsMenu' }
 function openDial() {
   if (!dial || s.dial === undefined) return
-  if (document.pointerLockElement === canvas) document.exitPointerLock()
+  cursor.release()
   dial.sync()
   openMenu('season')
 }
@@ -1058,7 +1058,7 @@ function syncJump() {
 }
 function sync() {
   keyboard.sync()
-  if (s.mode !== 'walk' && document.pointerLockElement === canvas) document.exitPointerLock()
+  if (s.mode !== 'walk') cursor.release()
   // Pointer lock can outlast the switch by a frame. Show the map controls now.
   syncBare()
   el('app').dataset.mode = s.mode
@@ -3416,7 +3416,7 @@ function navigate(groundStep) {
   inspectButton.innerHTML = icon(Scan, 23)
   inspectButton.setAttribute('aria-label', tr('Осмотреть', 'Inspect'))
   inspectButton.onclick = examine
-  phone = makePhone({ modal, bag, s, icon, inspectItem: inspector.open, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
+  phone = makePhone({ modal, bag, s, icon, releaseMouse: cursor.release, inspectItem: inspector.open, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
     listen: ambience.speak, hearing: () => ambience.supported && ambience.enabled && tuning.volume > 0,
     gearChanged() {
       s.pack = bag.pack
@@ -3440,8 +3440,7 @@ function navigate(groundStep) {
     fitDial, openDial, useLens, toggleItem, putDown, consume, music: () => music, playMusic, changeTape: (by, tape) => tapes(music.change(by, tape)), fitPart: part => tapes(music.refit(part)), rocketAction, showOnMap, aimedRocket: () => fireworkShow.target(), quarry, mapped: canMap, openMap: () => switchMode('map', false), dialog: showPanel, catLocations: world?.cats.locations, level: player.surface })
   let resumeLook = false
   function freeCursor() {
-    resumeLook = document.pointerLockElement === canvas
-    if (resumeLook) document.exitPointerLock()
+    resumeLook = cursor.release()
   }
   // A local tape replaces the channel on this device for this session only.
   chooseTape = () => {
@@ -3542,18 +3541,22 @@ function navigate(groundStep) {
   })
   document.addEventListener('pointerlockchange', () => {
     keyboard.sync()
-    const locked = document.pointerLockElement === canvas
+    const escaped = cursor.changed(), locked = document.pointerLockElement === canvas
     strolled = 0
     syncBare()
     if (locked) {
       gestures.reset()
       document.activeElement?.blur()
       lockWorks = dirty = true
-      if (s.mode !== 'walk' || modal.open || pauseMenu) document.exitPointerLock()
+      if (s.mode !== 'walk' || modal.open || pauseMenu) cursor.release()
     } else {
       releaseControls(views.overWalk)
       lockAsked = 0
-      if (s.mode === 'walk' && !modal.open) document.body.classList.remove('clean')
+      if (s.mode === 'walk' && !modal.open) {
+        document.body.classList.remove('clean')
+        if (escaped && onFoot() && !pauseMenu && !menuOpen() && !belt.opened && !s.tapes &&
+          !(friends.active && friends.talk.state().open)) openMainMenu()
+      }
     }
     syncGoOn()
   })
@@ -3888,12 +3891,13 @@ function navigate(groundStep) {
         stepBack()
         return
       }
-      if (document.pointerLockElement === canvas) {
-        document.exitPointerLock()
-        return
+      // Explore first reveals the view switcher. Tuesday stays on foot.
+      const released = cursor.release()
+      if (onFoot() && s.mode === 'walk') {
+        document.body.classList.remove('clean')
+        return openMainMenu()
       }
-      // Browsers may consume the first Esc themselves and release pointer
-      // lock. Once the view buttons are visible, Esc reaches the title.
+      if (released) return
       if (document.body.classList.contains('clean')) document.body.classList.remove('clean')
       else if (s.mode !== 'walk' && stepsIn() && (world || views.selected || guide.searching)) stepBack()
       else openMainMenu()
@@ -4156,6 +4160,7 @@ function pageHistory() {
   // Right after the tap or key that opened something. On a slow phone, Back
   // can come before the next frame.
   for (const type of ['click', 'keydown']) window.addEventListener(type, back.sync)
+  document.addEventListener('pointerlockchange', back.sync)
   return back
 }
 function makeMap(town, sample) {
@@ -5080,7 +5085,7 @@ async function start() {
               velocity: player.velocity(),
               mouseLocked: document.pointerLockElement === canvas,
               wasdLocked: keyboard.wasdLocked,
-              controls: 'WASD or arrows, swim automatically in lakes, Shift run or swim faster, hold C to crouch with WASD or Ctrl with arrows, Space jump, jump facing a nearby roof to pull up, jump and keep moving toward a fence or ledge to climb, E sit down, lie on a bed in the flat or get up, hang from the pull-up bars at the lake beach and press again for each pull-up, any step lets go, use a door or window or pet a nearby cat, in winter left-click or tap loose snow in a nearby drift to scoop and again to throw, F flashlight, G fullscreen, N game sounds, Esc release, M map',
+              controls: 'WASD or arrows, swim automatically in lakes, Shift run or swim faster, hold C to crouch with WASD or Ctrl with arrows, Space jump, jump facing a nearby roof to pull up, jump and keep moving toward a fence or ledge to climb, E sit down, lie on a bed in the flat or get up, hang from the pull-up bars at the lake beach and press again for each pull-up, any step lets go, use a door or window or pet a nearby cat, in winter left-click or tap loose snow in a nearby drift to scoop and again to throw, F flashlight, G fullscreen, N game sounds, ' + (onFoot() ? 'Esc menu' : 'Esc release, Esc again for menu') + ', M map',
             }
           : {}),
         ...(route ? { routeMetres: route.d, playing: route.playing, onFoot: route.foot } : {}),

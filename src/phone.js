@@ -250,7 +250,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, inspectItem, reduced, aid, returnTo, installed, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, listen, hearing = () => true }) {
+export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, reduced, aid, returnTo, installed, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, listen, hearing = () => true }) {
   let page, basePage, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
@@ -830,8 +830,7 @@ export function makePhone({ modal, dialog, icon, inspectItem, reduced, aid, retu
     // Start from what is in your hand.
     chosen = undefined
     chosenAt = 0
-    resumeLook = !!document.pointerLockElement
-    if (resumeLook) document.exitPointerLock()
+    resumeLook = releaseMouse?.()
     dialog(`<div class="screen"></div>`, 'phone')
     const root = modal.querySelector('.screen')
     cardSize?.disconnect()
