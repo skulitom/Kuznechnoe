@@ -7,6 +7,8 @@ import { blowTime } from './dandelion.js'
 import { stokeTime } from './campfire.js'
 import { layTime } from './remedy.js'
 import { advanceKitchen } from './kitchenStore.js'
+import { advanceChairs } from './chairPlan.js'
+import { advanceDrapes } from './drapes.js'
 import { yardGate } from './yardGate.js'
 
 // Keep the last find in hand until its animation finishes.
@@ -67,6 +69,8 @@ export function simulation(game, page) {
     if (game.fort.step(dt)) dirty = true
     game.fixtures?.step(dt)
     if (advanceKitchen(s, dt, game.reduced, friends.others)) dirty = true
+    if (advanceChairs(s, dt, game.reduced, friends.others)) dirty = true
+    if (advanceDrapes(s, dt, game.reduced)) dirty = true
     if (yardGate.advance(s, dt, game.reduced, friends.others)) dirty = true
     if (game.plumbing.step(dt) && s.mode === 'walk') dirty = true
     if (game.meals.step(dt) && scene()) dirty = true

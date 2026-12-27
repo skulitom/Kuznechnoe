@@ -213,6 +213,9 @@ import { tapePlay } from './tapePlay.js'
 import { waterPlay } from './waterPlay.js'
 import { household } from './household.js'
 import { kitchenStores, kitchenTarget } from './kitchenStore.js'
+import { chairTarget } from './chairPlan.js'
+import { drapeTarget } from './drapes.js'
+import { furnishings } from './furnishings.js'
 import { yardGate } from './yardGate.js'
 import { fortPlay } from './fortPlay.js'
 import { eyelids } from './eyelids.js'
@@ -653,7 +656,7 @@ let player,
   kitchen,
   tea,
   music,
-  plumbing, fixtures,
+  plumbing, fixtures, furniture,
   fort,
   campfire,
   fluff,
@@ -2404,6 +2407,8 @@ const providers = [
   },
   // Look at a handle to move the front, or at the contents to take them.
   () => s.stairStep === flatStep && kitchenTarget(s, walkEye(), offBy),
+  () => s.stairStep === flatStep && chairTarget(s, offBy),
+  () => s.stairStep === flatStep && drapeTarget(s, walkEye(), offBy),
   () => {
     if (Math.abs(s.x - yardGate.x) > 5 || Math.abs(s.z - yardGate.z) > 5) return
     const what = yardGate.action(s, walkEye(), world?.terrain ?? H)
@@ -3317,7 +3322,8 @@ function interact(expected) {
   else if (kind === 'tape') tapes(music.use(what))
   else if (kind === 'fort') dirty = !!fort.use(what) || dirty
   else if (kind === 'fixture') {
-    if (!fixtures.use(what)) refuse()
+    const piece = ['pull', 'tuck', 'draw', 'part'].includes(what.act) ? furniture : fixtures
+    if (!piece.use(what)) refuse()
     dirty = true
   }
   else if (kind === 'water') useWater(what)
@@ -3677,6 +3683,10 @@ function syncDoor() {
   } else if (fixture) {
     const { act, index, open } = fixture, store = kitchenStores[index]
     const name = act === 'gate' ? open ? tr('Закрыть калитку', 'Close gate') : tr('Открыть калитку', 'Open gate')
+      : act === 'pull' ? tr('Отодвинуть стул', 'Pull out chair')
+      : act === 'tuck' ? tr('Задвинуть стул', 'Tuck chair in')
+      : act === 'draw' ? tr('Задёрнуть шторы', 'Close curtains')
+      : act === 'part' ? tr('Раздвинуть шторы', 'Open curtains')
       : act === 'take' ? tr('Взять ', 'Take the ') + tr(...food(store.item).ask)
       : store.hinge ? act === 'open' ? tr('Открыть шкафчик', 'Open cupboard') : tr('Закрыть шкафчик', 'Close cupboard')
       : act === 'open' ? tr('Выдвинуть ящик', 'Open drawer') : tr('Задвинуть ящик', 'Close drawer')
@@ -5360,6 +5370,7 @@ async function start(resumeView) {
     ...homeMessages('tape') })
   fort = fortPlay({ s, player, offBy, friends: company, slot: mySlot, guest,
     ...homeMessages('sofa'), empty: () => putInHand(null), sound: ambience.forage })
+  furniture = furnishings({ s, guest, slot: mySlot, others: company, reduced, sound: ambience.forage, ...homeMessages('furniture') })
   fixtures = household({ s, guest, slot: mySlot, others: company, terrain: world?.terrain ?? H, reduced,
     ...homeMessages('household'), sound: ambience.forage, fits: room,
     // Foil, cups and cartons go into the same bundle as the packaging left after a meal.
@@ -5631,7 +5642,7 @@ async function start(resumeView) {
     summits: () => summits,
     walked: () => mapper,
     tea: () => tea,
-    home: () => ({ tape: music, sofa: fort, water: plumbing, household: fixtures, snow: snowmen, bikes: cycling, ...(grandma && { grandma }) }),
+    home: () => ({ tape: music, sofa: fort, water: plumbing, household: fixtures, furniture, snow: snowmen, bikes: cycling, ...(grandma && { grandma }) }),
     onThing(thing) {
       if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)
       if (thing.legs && thing.by !== friends.slot && !document.hidden) ambience.forage('toss', along(thing, 0, {}))
@@ -6110,6 +6121,7 @@ async function start(resumeView) {
         fort: fort.status(),
         water: plumbing.status(),
         household: fixtures.row(),
+        furniture: furniture.row(),
         snowmen: snowmen.status(),
         campfire: campfire.status(),
         toss: tosses.status(),
