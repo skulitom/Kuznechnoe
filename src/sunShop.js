@@ -84,9 +84,67 @@ function serviceDoor(box, tube, base, roof, local) {
   }
 }
 
+// A pair of pipes tied into brick piers on either side of the shop entrance.
+function forecourt({ box, local, tube, brick, solid, ground }) {
+  const iron = 0x333537, strap = 0x53504a, edge = 0x736357
+  for (const [i, u] of posts.entries()) {
+    const y = ground(u, curb)
+    box(u, y + .041, curb, .538, .194, .538, 0x65534a)
+    box(u, y + .143, curb, .544, .028, .544, 0x89796b)
+    // Two bricks around each face. Turn the bond at the corners and
+    // start on a different part of the same brickwork at each pier.
+    const corners = [[-1, 1], [1, 1], [1, -1], [-1, -1]]
+    const corner = (j, h, r) => {
+      const [x, z] = corners[j % 4]
+      return [u + x * r, y + h, curb + z * r]
+    }
+    const at = (j, h, r) => local(...corner(j, h, r))
+    const x = (i % 4) / 4, low = (i % 3) * .3
+    for (let j = 0; j < 4; j++) {
+      const l = x + j / 8, r = l + .125
+      brick.face([at(j, .15, .254), at(j + 1, .15, .254), at(j + 1, .99, .254), at(j, .99, .254)],
+        0xffffff, [l, low, r, low, r, low + .275, l, low + .275])
+      solid.face([at(j, 1.04, .308), at(j + 1, 1.04, .308), local(u, y + 1.144, curb)], 0x615044, null, [0, 1, 2])
+      // Raised folded seams along the hips of the sheet metal cap.
+      tube(corner(j, 1.04, .308), [u, y + 1.144, curb], .007, 0x85715b)
+    }
+    box(u, y + .952, curb, .532, .077, .532, 0x704430)
+    box(u, y + .996, curb, .581, .032, .581, 0x392f2a)
+    box(u, y + 1.024, curb, .614, .039, .614, 0x503e31)
+    box(u, y + 1.008, curb, .629, .013, .629, edge)
+  }
+
+  // Both sections meeting at a bend use the same upright. At a pier
+  // the pipes instead terminate in sockets fixed to the brick faces.
+  let last
+  for (const [from, to, inside = []] of shopRails) {
+    let previous
+    for (const [u, w] of [from, ...inside.map(x => [x, curb]), to]) {
+      const y = ground(u, w), pier = w === curb && posts.includes(u)
+      if (!pier && (last?.u !== u || last.w !== w)) {
+        const pole = (a, b, r, tint) => tube([u, y + a, w], [u, y + b, w], r, tint)
+        pole(-.12, .831, .031, iron)
+        pole(-.04, .113, .061, 0x665b52)
+        pole(.109, .139, .044, strap)
+        pole(.823, .847, .039, edge)
+      }
+      function socket(side, h) {
+        if (!pier) return [u, y + h, w]
+        box(u + side * .26, y + h, w, .024, .118, .096, iron)
+        const at = (d, offset = 0) => [u + side * d, y + h + offset, w]
+        tube(at(.27), at(.321), .034, strap)
+        for (const dy of [-.046, .046]) tube(at(.271, dy), at(.279, dy), .007, edge)
+        return at(.297)
+      }
+      if (previous) for (const h of [.23, .802]) tube(previous(1, h), socket(-1, h), .023, iron)
+      last = { u, w }
+      previous = socket
+    }
+  }
+}
+
 export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surface, assets, Batch, season, apron }) {
   const [x, z] = shopPoint(0, 0)
-  const ground = (u, w) => H(...shopPoint(u, w))
   const base = 28.01
   const { local, box } = frame(x, base, z, shopAngle)
   const sign = new Batch(),
@@ -397,46 +455,7 @@ export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surfa
     for (let j = 0; j < bend; j += 1.44) box(a, j, 0.106, 0.148, 0.053, 0.246, 0x59352a)
     tube([a, -0.454, 0.148], [a, -0.544, 0.343], 0.061, 0x4a3931)
   }
-  for (const u of posts) {
-    const w = curb,
-      y = ground(u, w) - base
-    const top = y + 1.033
-    box(u, y + 0.469, w, 0.44, 1.085, 0.44, 0x844330)
-    for (let i = 0; i < 4; i++) {
-      const { local: pt } = frame(...local(u, y, w), shopAngle + (i * Math.PI) / 2)
-      brick.face(
-        [
-          pt(-0.254, -0.09, 0.254),
-          pt(0.254, -0.09, 0.254),
-          pt(0.254, 1.011, 0.254),
-          pt(-0.254, 1.011, 0.254),
-        ],
-        0xffffff,
-        [0.1, 0, 0.223, 0, 0.223, 0.357, 0.1, 0.357],
-      )
-      solid.face(
-        [pt(-0.307, 1.04, 0.308), pt(0.307, 1.04, 0.308), pt(0, 1.144, 0)],
-        0x584b3f,
-        null,
-        [0, 1, 2],
-      )
-    }
-    // Thin metal drip lip beneath the caps.
-    box(u, top - 0.047, w, 0.64, 0.019, 0.635, 0x322e29)
-    box(u, top - 0.006, w, 0.61, 0.059, 0.612, 0x503e31)
-  }
-  const rail = (a, b, n) => {
-    const pt = (t, h) => {
-      const u = a[0] + (b[0] - a[0]) * t,
-        w = a[1] + (b[1] - a[1]) * t
-      return [u, ground(u, w) + h - base, w]
-    }
-    for (let i = 0; i <= n; i++) {
-      tube(pt(i / n, -0.16), pt(i / n, 0.837), 0.031, dark)
-      if (i) for (const h of [0.194, 0.802]) tube(pt((i - 1) / n, h), pt(i / n, h), 0.023, dark)
-    }
-  }
-  for (const section of shopRails) rail(...section)
+  forecourt({ box, local, tube, brick, solid, ground: (u, w) => H(...shopPoint(u, w)) - base })
   glass.finish(scene, shopGlass(surface, assets))
   const logo = sign.finish(scene, signArt(surface), onTrim)
   logo.material.emissiveMap = logo.material.map

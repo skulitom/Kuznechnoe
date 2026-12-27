@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { sunShop } from '../src/sunShop.js'
-import { courtFloor, rearStoop, shopPoint } from '../src/shopPlan.js'
+import { courtFloor, curb, posts, rearStoop, shopPoint, shopRails } from '../src/shopPlan.js'
 import { roofField } from '../src/roofWalk.js'
 import { footing } from '../src/footing.js'
 import { readTown } from './townData.mjs'
 
-const boxes = []
+const boxes = [], rods = []
 class Batch {
   face() {}
   finish() { return { material: new T.MeshLambertMaterial() } }
@@ -15,7 +15,7 @@ class Batch {
 const local = (x, y, z) => new T.Vector3(x, y, z)
 const wall = new Batch(), roof = roofField(), panes = [], glazing = []
 sunShop({
-  frame: () => ({ local, box: (...args) => boxes.push(args) }), rod() {}, H: () => 27.5,
+  frame: () => ({ local, box: (...args) => boxes.push(args) }), rod: (a, b) => rods.push([a, b]), H: () => 27.5,
   brick: wall, solid: wall, apron: wall,
   glass: {
     face(points, colour, uv) {
@@ -77,4 +77,16 @@ test('the sun board clears the roller housings and the upstairs drip edges', () 
   assert.equal(sills.length, 4)
   assert.ok(tops.every(([, y, , , h]) => y + h / 2 < l[1] - l[4] / 2))
   assert.ok(sills.every(([, y, , , h]) => y - h / 2 > r[1] + r[4] / 2))
+})
+
+test('a single upright carries both rails at each bend, with clear gaps at the shop entrance', () => {
+  const uprights = rods.filter(([a, b]) => a.z > 1.6 && b.y - a.y > .8 && a.x === b.x && a.z === b.z)
+  for (const [[x, z]] of shopRails.slice(2)) {
+    assert.equal(uprights.filter(([p]) => p.x === x && p.z === z).length, 1)
+  }
+  for (const x of posts) assert.ok(!uprights.some(([p]) => p.z === curb && Math.abs(p.x - x) < .254))
+  for (const [a, b] of rods) {
+    if (a.z !== curb || b.z !== curb) continue
+    assert.ok(Math.max(a.x, b.x) <= posts[2] || Math.min(a.x, b.x) >= posts[4])
+  }
 })

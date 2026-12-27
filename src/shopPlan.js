@@ -15,12 +15,13 @@ export const atShop = (x, z) => {
 export const posts = [2.26, 5.02, 7.78, 10.54, 13.3]
 export const curb = 4.375
 // The lawn ends before the Novostroyek 4 drive (u ≈ 23.7 m).
-// Share the bends and lengths between the tubes and the walking boundary.
+// The two ends define the walking boundary. The optional third entry
+// lists intermediate supports along the straight runs, including the piers.
 export const shopRails = [
-  [[-1.36, curb], [7.78, curb], 5],
-  [[13.3, curb], [18.52, curb], 3],
-  [[18.52, curb], [19.85, 3.36], 1],
-  [[19.85, 3.36], [20.24, 1.7], 1],
+  [[-1.36, curb], [posts[2], curb], [.45, posts[0], posts[1]]],
+  [[posts[4], curb], [18.52, curb], [15.04, 16.78]],
+  [[18.52, curb], [19.85, 3.36]],
+  [[19.85, 3.36], [20.24, 1.7]],
 ]
 export const yardTree = [
   [26.19, 13.414, 6.27],
