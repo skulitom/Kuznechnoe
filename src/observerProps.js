@@ -82,6 +82,33 @@ function emptyTin(label, open) {
   return merge(bits)
 }
 
+// A worn end of blue chalk and the piece snapped off it. Two fingers have
+// been wiped on the rag, which follows the slight slope of the gravel.
+function chalk() {
+  const rag = new T.BoxGeometry(218, 9, 142, 12, 1, 8), p = rag.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    const hem = max(abs(x) / 109, abs(z) / 71) ** 10
+    p.setXYZ(i, x + hem * 7 * sin(z / 16), y + 4.5 + hem * (4 + 4 * sin(x / 8 + z / 17)), z + hem * 6 * cos(x / 18))
+  }
+  rag.computeVertexNormals()
+  const blue = 0x79c9ca, dust = 0xc4ece0
+  const bits = [
+    part(rag, (x, y, z) => y < 7 ? 0x39302b : x < -87 ? 0x958670 : sin(x + z) > .45 ? 0x584840 : 0x725d50),
+    solid([[-36, 0], [-36, 11], [-32, 12], [21, 12], [34, 7], [34, 0]], (x, y) => y > 20 ? dust : blue, 12)
+      .rotateZ(-PI / 2).rotateY(.38).translate(-27, 21, -4),
+    cylinder(11, 21, blue).rotateZ(PI / 2).rotateY(-.49).translate(36, 20, -27),
+  ]
+  for (const x of [27, 48]) {
+    bits.push(part(new T.CircleGeometry(1, 10), (u, v) => v < -.2 ? 0x6e7870 : 0x83aca6)
+      .scale(7, 18, 1).rotateX(-PI / 2).rotateY(.36).translate(x, 10, x - 12))
+  }
+  for (const [x, z, r] of [[10, -31, 4], [16, -26, 3], [4, -40, 2], [23, -13, 2], [-59, 20, 3]]) {
+    bits.push(part(new T.OctahedronGeometry(r), dust).scale(1.2, .65, 1).translate(x, 9 + .65 * r, z))
+  }
+  return merge(bits).rotateZ(.045).translate(1130, 5.5, 860)
+}
+
 // A leatherette case, raised band keys, two silver-rimmed dials and a telescoping aerial.
 function radio() {
   const body = [
@@ -132,10 +159,12 @@ export function observerProps() {
     emptyTin(0x9f3b25, true).rotateY(.65).translate(982, 0, 537),
     emptyTin(0x3e645a, false).translate(1140, 0, 493),
     emptyTin(0x9f3b25, false).rotateX(PI / 2).rotateY(-.38).translate(1087, 43, 652),
+    chalk(),
   ]
   const shadows = [
     shade(-211, 510, 2170, 975), shade(1000 * radioPosition[0], 1000 * radioPosition[2], 470, 260),
     shade(982, 537, 158, 158), shade(1140, 493, 161, 161), shade(1075, 688, 174, 169),
+    shade(0, 0, 260, 193).rotateZ(.045).translate(1130, 5.5, 860),
   ]
   const model = new T.Mesh(merge([merge(stuff).scale(.001, .001, .001), set.body]),
     new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, userData: { late: true, streetObjects: true } }))

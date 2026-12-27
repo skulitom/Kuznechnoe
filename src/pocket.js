@@ -9,7 +9,7 @@ import { toolOf } from './fitPlan.js'
 import { breakfastDishes, glass } from './teaPlan.js'
 import { archiveIds, knownActions } from './noteIds.js'
 import { comparisonId, fullLoop, loopBits, loopSites } from './loopIds.js'
-import { readSighting } from './observerPlan.js'
+import { readChalk, readSighting } from './observerPlan.js'
 import { readClaim, nextClaim, readPencil } from './claimPlan.js'
 import { dailyPapers, isPaper, looseIds, paperIds, paperSlot, stripId } from './paperPlan.js'
 import { cats, albumCats, visitors } from './cats.js'
@@ -558,6 +558,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let pencil = story() && claim.mark ? readPencil(data.pencil) : undefined
   let noticedRepeat = story() && (linked || hasToken || data.noticedRepeat === true)
   let firstReading = story() ? readSighting(data.firstReading) : undefined
+  let wallChalk = readChalk(data.wallChalk, firstReading)
   let checkedDate = story() && Number.isInteger(data.checkedDate) && data.checkedDate > 0 && data.checkedDate <= 999999 ? data.checkedDate : 0
   let threadMask = story() && Number.isInteger(data.threadMask) && data.threadMask > 0 &&
     data.threadMask < 1 << threadParts.length ? data.threadMask : 0
@@ -1225,6 +1226,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(breakfast && { breakfast }),
       ...(noticedRepeat && { noticedRepeat }),
       ...(firstReading && { firstReading }),
+      ...(wallChalk && { wallChalk }),
       ...(checkedDate && { checkedDate }),
       ...(calendar && { calendar }),
       ...(watchGrade && { watchGrade }),
@@ -1595,6 +1597,23 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       if (!story() || firstReading) return
       firstReading = readSighting({ id, day: watch.day, time: watch.time })
       if (firstReading) save()
+    },
+    get wallChalk() { return wallChalk },
+    leaveChalk(day, line) {
+      if (!story() || wallChalk) return false
+      wallChalk = readChalk({ day, line }, firstReading)
+      if (!wallChalk) return false
+      if (save(true)) return true
+      wallChalk = undefined
+      return false
+    },
+    wipeChalk(day) {
+      if (!story() || !validDay(day) || !wallChalk || wallChalk.wiped || day < wallChalk.day) return false
+      const before = wallChalk
+      wallChalk = day === before.day ? undefined : Object.freeze({ ...before, wiped: day })
+      if (save(true)) return true
+      wallChalk = before
+      return false
     },
     get checkedDate() { return checkedDate },
     get calendar() { return calendar },

@@ -90,3 +90,67 @@ test('invalid remembered times, days and sites never reach the wall or block the
     assert.deepEqual(file.open().firstReading, row)
   }
 })
+
+test('a chalk sketch can be changed until dawn, then the copy survives wiping the original', () => {
+  const file = computer(), watch = file.clock(), bag = file.open()
+  const drawing = [1, 18, 122, -1, 255, 16383]
+  assert.ok(!bag.leaveChalk(1, drawing))
+  bag.readInscription('seat', watch)
+  assert.ok(!bag.leaveChalk(1, drawing))
+  watch.dawn()
+  assert.ok(bag.leaveChalk(2, drawing))
+  assert.ok(!bag.leaveChalk(2, [77]))
+  assert.deepEqual(file.open().wallChalk.line, drawing)
+  assert.ok(bag.wipeChalk(2))
+  assert.equal(file.open().wallChalk, undefined)
+  assert.ok(bag.leaveChalk(2, drawing))
+  drawing[0] = 23
+  assert.equal(bag.wallChalk.line[0], 1)
+  assert.ok(Object.isFrozen(bag.wallChalk.line))
+  bag.nextDay()
+  watch.dawn()
+  const restored = file.open()
+  assert.ok(restored.wipeChalk(3))
+  assert.ok(!restored.wipeChalk(3) && !restored.leaveChalk(3, drawing))
+  restored.nextDay()
+  const after = file.open()
+  assert.deepEqual(after.wallChalk, { day: 2, wiped: 3, line: bag.wallChalk.line })
+  assert.ok(!after.noticedRepeat && !after.checkedDate && !after.pencil)
+})
+
+test('the original and its copy stay personal to one reader and one save', () => {
+  const host = computer(), guest = computer()
+  play('tuesday', '123456abcdef')
+  for (const [file, line] of [[host, [11]], [guest, [22, 33]]]) {
+    const bag = file.open()
+    bag.readInscription('count', file.clock())
+    assert.ok(bag.leaveChalk(2, line))
+  }
+  assert.deepEqual(guest.open().wallChalk.line, [22, 33])
+  assert.deepEqual(host.open().wallChalk.line, [11])
+  play('tuesday')
+  assert.equal(host.open().wallChalk, undefined)
+  play('explore')
+  const explorer = host.open()
+  assert.ok(!explorer.wallChalk && !explorer.leaveChalk(2, [7]) && !explorer.wipeChalk(3))
+})
+
+test('bad chalk data and failed writes cannot leave a phantom reply or erase a good one', () => {
+  const file = computer()
+  const firstReading = { id: 'knock', day: 1, time: '06:01' }
+  for (const row of [{ day: 1 }, { day: 2.1 }, { day: 1000000 }, { line: [] }, { line: 'M0 0' },
+    { line: [0, -1] }, { line: [16384] }, { line: new Array(257).fill(1) }]) {
+    file.rows.set(ownKey('pocket.v1'), JSON.stringify({ firstReading, wallChalk: { day: 2, line: [7], ...row } }))
+    assert.equal(file.open().wallChalk, undefined)
+  }
+  const bag = file.open(), set = file.rows.set.bind(file.rows)
+  file.rows.set = () => { throw Error('Full') }
+  assert.ok(!bag.leaveChalk(2, [8]) && !bag.wallChalk)
+  file.rows.set = set
+  assert.ok(bag.leaveChalk(2, [8]))
+  file.rows.set = () => { throw Error('Full') }
+  for (const day of [1, 2, 3, 1000000]) {
+    assert.ok(!bag.wipeChalk(day))
+    assert.deepEqual(bag.wallChalk, file.open().wallChalk)
+  }
+})

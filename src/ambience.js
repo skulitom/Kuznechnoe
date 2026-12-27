@@ -52,6 +52,7 @@ import { crossingBells } from './crossingSound.js'
 import { homeWatch, homeHeard, homeSound } from './homeSounds.js'
 import { radioAt } from './observerPlan.js'
 import { observerRadio } from './observerRadio.js'
+import { chalkLevel, chalkSound } from './chalkSound.js'
 import { birds } from './birdPlan.js'
 import { hourOf } from './summerNight.js'
 import { gust, limiter, soundStage } from './soundStage.js'
@@ -791,7 +792,8 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       nextPocket = context.currentTime + .18
     }
     const dx = x - state.x, dz = z - state.z, distance = nearby?.distance ?? Math.hypot(dx, dz)
-    const level = (.4 + .6 * loud) * forageLevel(kind, distance) * (nearby?.gain ?? 1)
+    const chalkGain = chalkLevel(kind, distance)
+    const level = (.4 + .6 * loud) * (chalkGain ?? forageLevel(kind, distance)) * (nearby?.gain ?? 1)
     if (level < .002) return
     // A throw gives the recording time to arrive before the first bounce.
     if (kind === 'toss' || kind === 'drawItem') foley.prepareObjects()
@@ -804,10 +806,11 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         pan: nearby?.pan, dull: nearby?.dull,
       })
     }
-    // Keep the timing of the spout and the stove even during a slow download.
-    const fixed = kind === 'pip' || kind === 'printer' || Object.hasOwn(kitchenRows, kind)
+    // Preserve the timing of repeated taps and mechanical sounds.
+    const fixed = kind === 'pip' || kind === 'printer' || kind === 'chalkKnock' || Object.hasOwn(kitchenRows, kind)
     const clip = foley.action(kind) ?? foley.kitchen(kind) ?? foley.handling(kind) ?? foley.deck(kind)
-    playEffect(clip, 'forage' + kind, glass[kind] ?? (() => forageSound(context, kind)), {
+    const make = chalkGain == null ? forageSound : chalkSound
+    playEffect(clip, 'forage' + kind, glass[kind] ?? (() => make(context, kind)), {
       level, rate: fixed ? 1 : .92 + .16 * Math.random(),
       ...(kind === 'hoof' && { dull: 1200 + 8700 * Math.exp(-distance / 26) }),
       ...(kind === 'whistle' && { rate: .99 + .02 * Math.random(), dull: 1700 + 14000 * Math.exp(-distance / 130), room: 'open', echo: .08 + .4 * Math.min(1, distance / 260) }),

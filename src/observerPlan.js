@@ -1,4 +1,5 @@
 import { ruinsPoint } from './forestPlan.js'
+import { readPencil } from './claimPlan.js'
 
 // The two courses of concrete in the blind bay stand just behind v = -10.18.
 // Keep the radio on the same local coordinates as its sound source.
@@ -20,11 +21,33 @@ const places = {
   june: ['Сарай', 'Shed'], count: ruins, witness: ruins,
 }
 
+const validDay = day => Number.isInteger(day) && day >= 1 && day <= 999999
+
 export function readSighting(row) {
   if (!row || typeof row.id !== 'string' || !Object.hasOwn(places, row.id) ||
-      !Number.isInteger(row.day) || row.day < 1 || row.day > 999999 ||
+      !validDay(row.day) ||
       typeof row.time !== 'string' || !/^(0[6-9]|1\d|2[0-3]):[0-5]\d$/.test(row.time)) return
   return Object.freeze({ id: row.id, day: row.day, time: row.time })
+}
+
+// A mark goes under the personal reply. Only one bounded strip of strokes
+// is saved. The other wall uses the same points, even after the original goes.
+export function readChalk(row, first) {
+  if (!first || !validDay(row?.day) || row.day <= first.day) return
+  const line = readPencil(row.line)
+  if (!line) return
+  const wiped = validDay(row.wiped) && row.wiped > row.day ? row.wiped : 0
+  return Object.freeze({ day: row.day, line: Object.freeze(line), wiped })
+}
+
+export function copiedChalk(s) {
+  const mark = s?.wallChalk
+  return mark && s.watch?.day > mark.day ? mark : undefined
+}
+
+export function chalkSnow(s) {
+  const wiped = copiedChalk(s)?.wiped
+  return !!wiped && s.watch.day > wiped
 }
 
 export function earlierReading(s) {

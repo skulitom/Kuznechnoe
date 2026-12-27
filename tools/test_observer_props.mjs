@@ -22,6 +22,12 @@ test('the bed and radio fit the bay and the lit scale faces someone following th
   const eye = root.localToWorld(new Vector3(.12, 1.77, 1.86))
   const [hit] = new Raycaster(eye, edge.sub(eye).normalize()).intersectObject(root)
   assert.ok(hit?.object === dial)
+  // From the same spot, neither the blanket nor the fallen tin hides the chalk.
+  for (const [x, z] of [[1.103, .856], [1.166, .833]]) {
+    const centre = root.localToWorld(new Vector3(x, .026, z))
+    const [piece] = new Raycaster(eye, centre.clone().sub(eye).normalize()).intersectObject(root)
+    assert.ok(piece && piece.point.y > bed.y + .03 && piece.point.distanceTo(centre) < .016)
+  }
 })
 
 test('a single set of marks lasts through a walk, with two fresh cuts at dawn', t => {
