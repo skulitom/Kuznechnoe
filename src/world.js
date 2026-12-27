@@ -162,6 +162,7 @@ import { splashView } from './splashView.js'
 import * as T from 'three'
 import { cameraWave, waveView } from './wave.js'
 import { wristView } from './wristView.js'
+import { gestureView } from './gestureView.js'
 import { climbView } from './climbView.js'
 import { soreView } from './soreView.js'
 import { stripHand } from './stripHand.js'
@@ -760,6 +761,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const { point, project, groundAt, sight } = screenQueries(camera, H, distance)
   const { beginFrame, resize, pixels } = frameSizing(display, lake)
   const frames = software ? softwareFrames() : null
+  const gesture = software && gestureView(renderer, scene, camera, ambient, sun)
   let movingWindows = false
   // The panorama comparison supplies only the camera state and time.
   function render(state, time, features = {}) {
@@ -942,7 +944,12 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     }
     const profile = window.walkProfiler
     profile?.submit()
-    renderer.render(scene, camera)
+    if (gesture) {
+      const quiet = frames.slow && mode === 'walk' && !at && !indoors && !others.length &&
+        !state.ride && !state.swimming && !state.binoculars && !state.wave?.five && !cats.petting &&
+        (state.weather === 'clear' || state.weather === 'overcast')
+      gesture.draw(state, time, !!(wave || wrist), quiet)
+    } else renderer.render(scene, camera)
     profile?.submitted(renderer.info.render, pixels)
     if (frames) frames.sent(drawn(gl, 60000), state.weather)
     if (mode === 'walk') furnishAhead?.(camera.position)
@@ -1041,7 +1048,15 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // that already drew the reflected town. A software driver can wait
     // for all of it when asked for their uniforms. Larger devices already
     // prepare these alongside the hands.
-    const shore = []
+    const shore = [], gestures = []
+    if (warmDesktop) {
+      showWrist ??= wristView(camera)
+      showWave ??= waveView(camera, reduced)
+      showWrist()
+      showWave()
+      gestures.push(...surfacesOf([camera]).filter(o => o.material.userData?.held))
+      for (const object of gestures) queue.add(object, () => 0)
+    }
     if (software) {
       showTreads ??= sandPrintView(scene, trodden)
       showSplash ??= splashView(scene, reduced)
@@ -1134,6 +1149,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
           room.warmed = true
         }
         samples.push(...finds, ...shore)
+        await inTurns(gesture.warm(gestures), rest, 8)
       } else if (home) samples.push(...home.surfaces)
       if (home) samples.push(...details)
       await inTurns(drawFirstRoom(renderer, scene, camera, samples), rest, 8)
