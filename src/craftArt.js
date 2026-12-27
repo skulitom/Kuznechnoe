@@ -137,6 +137,33 @@ function guide(photo) {
       paint('#f4c058', 'M58 47L79 45 80 53 60 55Z') + '</g>' : '')
 }
 
+function laser(focus) {
+  const ray = focus ? 'M50 19V0' : 'M50 34V0'
+  return paint('#df3941', 'M37 40H63V94Q63 100 50 100T37 94Z', ink) +
+    paint('#98263c', 'M55 42H61V94L55 96Z') +
+    line('#ff9b79', 'M41 48V82', 3) +
+    paint(steel, 'M36 88Q50 94 64 88V97Q50 105 36 97Z', ink) +
+    line('#607586', 'M54 95L60 94') + line(white, 'M40 93L46 95') +
+    oval(50, 60, 6, 8, '#842a36', ink) + oval(49, 58, 5, 6, gold) +
+    line(white, 'M47 57L49 55') +
+    line('#80213b', 'M46 75L55 76M46 80L55 81') +
+    paint('#546379', 'M36 34H64V44Q50 51 36 44Z', ink) +
+    line(steel, 'M40 41L46 43') +
+    (focus ?
+      paint(steel, 'M38 53Q26 51 26 60V80L30 85 33 82V63Q33 60 38 60Z', ink) +
+      line(white, 'M29 65V74') +
+      paint('#388e92', 'M33 19H67V29L63 40Q50 47 37 40L33 29Z', ink) +
+      paint('#86d7c5', 'M36 25L46 27 47 41 39 39Z') +
+      paint(gold, 'M32 25Q50 34 68 25V32Q50 40 32 32Z', ink) +
+      line(white, 'M36 29L43 31') + line('#955436', 'M55 32V35M61 31V34') +
+      oval(50, 19, 17, 8, steel, ink) + oval(50, 19, 12, 6, '#235266', ink) +
+      line('#9bfff0', 'M42 18L46 16M56 22L59 20')
+      : oval(50, 34, 14, 6, steel, ink) + oval(50, 34, 8, 4, ink)) +
+    oval(50, focus ? 19 : 34, 4.5, 3, '#ff4051') +
+    `<g opacity=".25">${line('#ff3658', ray, 7)}${oval(50, 0, 12, 12, '#ff3050')}</g>` +
+    line('#ff3444', ray, 3) + oval(50, 0, 7, 7, '#ff243f') + oval(50, 0, 3.5, 3.5, white)
+}
+
 function tracker(bottle) {
   const pink = '#ffa2ad'
   return line(gold, 'M39 8Q50 2 61 8M45 11Q50 8 55 11', 3) +
@@ -164,7 +191,7 @@ function tracker(bottle) {
 }
 
 export function craftArt(id, grade) {
-  const draw = { light: torch, pouch, pole, ledger, guide, tracker }
+  const draw = { light: torch, pouch, pole, ledger, guide, tracker, laser }
   if (!Object.hasOwn(draw, id) || ![1, 2].includes(grade)) return ''
   const pose = id === 'pouch' ? `translate(${grade === 1 ? 4 : 0} 4) rotate(-11 50 50)` :
     id === 'ledger' || id === 'guide' ? `translate(${grade === 1 ? 4 : 0} 0) rotate(-10 50 50)` : 'rotate(42 50 50)'

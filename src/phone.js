@@ -260,7 +260,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, craft, atGrocer, returnContainers, reduced, aid, returnTo, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
+export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, craft, toggleLaser, atGrocer, returnContainers, reduced, aid, returnTo, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
   let page, basePage, reading, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
   // The same Lucide shapes recur in slots, actions and the live mirror.
@@ -963,6 +963,10 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       if (b.hasAttribute('data-wardrobe')) return render('wardrobe')
       if (b.hasAttribute('data-craft')) return render('craft')
       if (b.hasAttribute('data-craft-back')) return back()
+      if (b.hasAttribute('data-laser')) {
+        if (toggleLaser()) modal.close()
+        return
+      }
       if (b.dataset.read) {
         reading = b.dataset.read
         return render('craft')
@@ -980,6 +984,12 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         const { make, grade, part, base } = b.dataset
         const made = craft(make, Number(grade), part, base)
         if (!made) refresh()
+        else if (make === 'laser') {
+          // The action appears in the card heading, above the old Craft button.
+          const use = root.querySelector('[data-project=laser] [data-laser]')
+          use?.focus({ preventScroll: true })
+          use?.scrollIntoView({ block: 'center', inline: 'nearest' })
+        }
         const status = root.querySelector('.craftBody [role=status]')
         if (status) status.textContent = made ? tr('Готово · ', 'Made · ') + tr(...craftStep(make, grade).name)
           : tr('Не удалось собрать. Проверьте материалы и сохранение.', 'Couldn’t craft that. Check your materials and save.')

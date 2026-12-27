@@ -586,9 +586,9 @@ test('a friend’s arm and finger run towards the spot, but not behind their bac
   t.after(() => { globalThis.document = before })
   const still = { x: 30, y: 4, z: -12, yaw: .7, pitch: 0, crouch: 0, depth: 0 }
   const forward = new T.Vector3(-Math.sin(still.yaw), 0, -Math.cos(still.yaw)), right = new T.Vector3(-forward.z, 0, forward.x)
-  function pose(target, change = {}, lift = 1) {
+  function pose(target, change = {}, lift = 1, grade) {
     const avatar = trailWalker(true)
-    for (let i = 0; i < 3; i++) avatar.update({ ...still, ...change }, .1, 1, null, true, null, 0, target && { x: target.x, y: target.y, z: target.z, lift })
+    for (let i = 0; i < 3; i++) avatar.update({ ...still, ...change }, .1, 1, null, true, null, 0, target && { x: target.x, y: target.y, z: target.z, lift, grade })
     avatar.root.updateWorldMatrix(true, true)
     const fores = [], hands = []
     avatar.root.traverse(o => {
@@ -597,6 +597,7 @@ test('a friend’s arm and finger run towards the spot, but not behind their bac
     })
     const fore = fores.find(f => f.parent.position.x > 0)
     return { fore, shoulder: fore.parent.getWorldPosition(new T.Vector3()), wrist: fore.localToWorld(new T.Vector3(0, -.3, 0)),
+      laser: !!(hands[0]?.visible && hands[0].userData.laser?.visible),
       finger: hands[0]?.visible ? new T.Vector3(0, 1, 0).transformDirection(hands[0].matrixWorld) : null }
   }
   const from = new T.Vector3(still.x, still.y + 1.4, still.z)
@@ -614,6 +615,8 @@ test('a friend’s arm and finger run towards the spot, but not behind their bac
   assert.equal(pose(behind).finger, null)
   assert.equal(pose(null).finger, null)
   const ahead = from.clone().addScaledVector(forward, 9)
+  assert.equal(pose(ahead).laser, false)
+  for (const grade of [1, 2]) assert.equal(pose(ahead, {}, 1, grade).laser, true)
   for (const change of [{ snowball: true }, { rocket: true }, { climbing: true }]) assert.equal(pose(ahead, change).finger, null, JSON.stringify(change))
   // Half way up, the wrist is between hanging and pointing.
   const heights = [0, .5, 1].map(lift => pose(ahead, {}, lift).wrist.y)

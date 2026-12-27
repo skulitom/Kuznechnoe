@@ -2,6 +2,7 @@ import * as T from 'three'
 import { helmetGeometry } from './helmet.js'
 import { helmets } from './powerHousePlan.js'
 import { openHand } from './wave.js'
+import { laserMount } from './laserMount.js'
 import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, leftPinch, letOpen, rocketHand, sprayHand, tears } from './carryHand.js'
 import { wool } from './handWool.js'
 import { lineOut, rodId, rodPose } from './fishPlan.js'
@@ -763,7 +764,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   const spot = new T.Vector3(), above = new T.Vector3(), across2 = new T.Vector3(), wristJoin = new T.Vector3()
   const atRest = [new T.Quaternion(), new T.Quaternion()], stretched = [new T.Quaternion(), new T.Quaternion()]
   const thumbUp = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), .62)
-  function pointAt(limb, { x, y, z, lift }) {
+  function pointAt(limb, { x, y, z, lift, grade }) {
     const { arm, fore } = limb
     freshen(chest)
     // Swimmers lean over, so judge what is behind by the way they face.
@@ -775,6 +776,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       fore.add(finger = shadowed(openHand(true)))
       finger.name = 'pointing hand'
     }
+    laserMount(finger, grade)
     atRest[0].copy(arm.quaternion)
     atRest[1].copy(fore.quaternion)
     reachFor(limb, target.copy(spot).multiplyScalar(.575).add(arm.position), aside.set(.35, -1, .25))

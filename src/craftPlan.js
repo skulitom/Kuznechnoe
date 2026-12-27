@@ -36,6 +36,16 @@ export const projects = {
       name: ['Трубка с раструбом', 'Long listening horn'],
       effect: ['Оторвите номер с объявления о пропаже. Альбом подскажет, теплее или холоднее.', 'Take a strip from a missing cat poster. Check Cats for warmer or colder clues as you search.'] },
   ],
+  laser: [
+    { base: 'light', material: 'jar',
+      name: ['Лазерная указка', 'Laser pointer'],
+      effect: ['Shift+F или кнопка «Взять». Укажите на землю в пределах 12 м. Кошка в радиусе 6 м может погнаться за точкой.',
+        'Press Shift+F or choose Use. Point at the ground up to 12 m away. A cat within 6 m of the dot can chase it.'] },
+    { base: 'laser', material: 'tin',
+      name: ['Указка с насадкой', 'Focused pointer'],
+      effect: ['Дальность 24 м. Кошка видит точку с 10 м и задерживается у неё на 8 секунд вместо 3.',
+        'Reach 24 m. A cat can spot the dot from 10 m and linger for 8 seconds instead of 3.'] },
+  ],
   guide: [
     { base: 'tetrad', material: 'pack',
       name: ['Полевые заметки', 'Field notes'],

@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, Check, Hammer, LockKeyhole, PawPrint, Wallet } from 'lucide'
+import { ArrowLeft, BookOpen, Check, Crosshair, Hammer, LockKeyhole, PawPrint, Wallet } from 'lucide'
 import { craftArt } from './craftArt.js'
 import { canCraft, craftStep, matchesPart, projectIds, projects } from './craftPlan.js'
 import { moneyBook, townGuide } from './craftJournal.js'
@@ -12,6 +12,7 @@ const materials = {
   carton: [['Пакет от молока', 'Empty carton'], ['Допейте молоко из пакета.', 'Finish a carton of milk.']],
   pack: [['Пустая пачка', 'Empty packet'], ['Доешьте пачку сухариков.', 'Finish a packet of croutons.']],
   bottle: [['Пустая бутылка', 'Empty bottle'], ['Допейте лимонад или воду.', 'Finish a bottle of water or soda.']],
+  jar: [['Стеклянная банка', 'Empty jar'], ['Доешьте мёд, варенье или огурцы из банки.', 'Finish a jar of honey, jam or pickles.']],
   tin: [['Жестянка', 'Empty tin'], ['Доешьте горошек или сгущёнку.', 'Finish a tin of peas or condensed milk.']],
   cup: [['Пустой стаканчик', 'Empty cup'], ['Доешьте йогурт «Чудо» или сметану.', 'Finish a Chudo yogurt or sour cream.']],
 }
@@ -20,6 +21,7 @@ const tools = {
   pouch: ['Подсумок', 'Belt pouch'],
   pole: ['Посох', 'Walking pole'],
   tracker: ['Поиск кошек', 'Cat tracker'],
+  laser: ['Указка', 'Laser pointer'],
   guide: ['Путеводитель', 'Town guide'],
   ledger: ['Книга учёта', 'Ledger'],
 }
@@ -39,7 +41,12 @@ export function craftBook(s, bag, icon, reading, bearing, inside) {
   }
   const readers = { tracker: PawPrint, guide: BookOpen, ledger: Wallet }
   const shortcut = (id, small = false) => {
-    if (!readers[id] || !bag.craftGrade(id)) return ''
+    if (!bag.craftGrade(id)) return ''
+    if (id === 'laser') {
+      const label = s.laserOn ? tr('Убрать', 'Stow') : tr('Взять', 'Use')
+      return `<button data-laser aria-pressed="${!!s.laserOn}" ${s.mode === 'walk' ? '' : 'disabled'}>${icon(Crosshair, 16)}${small ? label : tr('Указка', 'Laser') + ' · ' + label}</button>`
+    }
+    if (!readers[id]) return ''
     const label = id === 'tracker' ? tr('Кошки', 'Cats') : tr(...tools[id])
     const link = id === 'tracker' ? 'data-app="cats"' : `data-read="${id}"`
     return `<button ${link}>${icon(readers[id], 16)}${small ? tr('Открыть', 'Open') : label}</button>`

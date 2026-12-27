@@ -289,3 +289,10 @@ dialog.glass.phone:has([data-page=craft]) {
   background: #78dec91c;
 }
 .phone .craftTitle button:hover { background: #78dec934 }
+.craftCards [data-project=laser] .craftTitle {
+  background: radial-gradient(circle at 81% 62%, #ff706040, transparent 45%), #cb56451c;
+}
+.phone .screen button[data-laser][aria-pressed=true] {
+  background: #ff998929;
+  color: #ffbda7;
+}

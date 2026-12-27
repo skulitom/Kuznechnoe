@@ -225,6 +225,7 @@ import { markAt } from './rockShip.js'
 import { tapeSpots } from './tapeSpots.js'
 import { sprayPaint } from './spray.js'
 import { sketchMap } from './sketch.js'
+import { laserRange } from './catLaser.js'
 import { pointPlay } from './pointing.js'
 import { canRest, cans, canTall, isCan, nozzles } from './sprayPlan.js'
 import { fireworks, grip as rocketGrip, nearbyThing } from './fireworks.js'
@@ -727,6 +728,32 @@ function flashlightButton() {
   el('menuFlashlight').setAttribute('aria-checked', String(s.flashlight))
 }
 
+// The laser changes the empty-hand point only. A new item or a change of
+// view puts the pointer away, and a late depth read cannot put it back.
+function stowLaser() {
+  if (!s.laserOn) return
+  s.laserOn = false
+  points?.cancel()
+  dirty = true
+}
+function toggleLaser() {
+  if (s.mode !== 'walk' || !bag.craftGrade('laser') || turningDay || friends.waiting) return false
+  if (s.laserOn) stowLaser()
+  else {
+    if (world.cats.petting || s.tapes || s.seat?.cycle || s.seat?.snow || player.climbing || s.hold || tosses.charging) {
+      tell(tr('Сначала освободите руки.', 'Free your hands first.'))
+      return false
+    }
+    if (heldItem(s)) putInHand(null)
+    s.laserOn = true
+    friends.stopWave()
+    tell(tr('Укажите на землю рядом с кошкой. Shift+F — убрать.', 'Point at the ground near a cat. Shift+F to stow.'))
+    dirty = true
+  }
+  ambience.forage('clink', s, .35)
+  return true
+}
+
 function toggleFlashlight() {
   if (!s.flashlight && !hasLight(bag)) return tell(tr('Фонарь в сумке. Закрепи его в ячейке фонаря.', 'Flashlight stowed. Equip it in the light slot.'))
   s.flashlight = !s.flashlight
@@ -1177,6 +1204,7 @@ function leave({ keepWalk = false } = {}) {
   views.remember(player)
   if (phone?.isOpen() || readingRailMap() || readingNotebook() || usingComputer()) modal.close()
   world?.tv.unload()
+  s.laserOn = false
   points?.cancel()
   views.clear(keepWalk)
   el('app').classList.remove('binoculars')
@@ -1671,6 +1699,7 @@ function pickupTarget() {
   return friends && (tosses?.aimed() ?? nearbyThing(friends.drops, s, player, friends.slot) ?? tosses?.top())
 }
 function putInHand(item, pickup, origin) {
+  if (item) stowLaser()
   if (item && s.seat?.cycle) cycling.park()
   if (s.binoculars) lowerLens()
   friends.stopWave()
@@ -3435,8 +3464,10 @@ function useLens(keepHeld = false) {
 
 // With nothing in hand, a click points at what you see for everyone on the walk.
 function point(aim) {
-  if (!points.point(aim)) return
-  if (s.neural) bag.learn('marker')
+  const grade = s.laserOn ? bag.craftGrade('laser') : 0
+  if (grade && (s.hold || player.climbing || s.seat?.cycle || s.seat?.snow)) return
+  if (!points.point(aim, grade)) return
+  if (!grade && s.neural) bag.learn('marker')
   friends.stopWave()
   dirty = true
 }
@@ -3516,6 +3547,10 @@ function primaryAction(aim) {
     if (angels.press()) dirty = true
     return
   }
+  if (s.laserOn && !heldItem(s)) {
+    if (aim !== null) point(aim)
+    return
+  }
   if (s.rocket || (!s.snowball && fireworkShow.target())) return rocketAction('launch')
   const action = s.season === 3 && snow.use()
   if (!action) {
@@ -3542,7 +3577,9 @@ function syncAim(cat) {
   const free = looking && !cat
   const hit = free && s.can && spray.aim()
   const ring = hit?.holds || (free && s.can && performance.now() < capShown)
-  aim.toggleAttribute('data-ready', !!(free && (heldItem(s) || snow.action() || fireworkShow.target())))
+  const laser = !!(free && s.laserOn && !heldItem(s) && !player.climbing)
+  aim.classList.toggle('laser', laser)
+  aim.toggleAttribute('data-ready', !!(laser || free && (heldItem(s) || snow.action() || fireworkShow.target())))
   aim.classList.toggle('ring', !!ring)
   // What the arms have left on a wall.
   const arms = s.mode === 'walk' && !modal.open ? climbing?.arms ?? null : null
@@ -3652,7 +3689,7 @@ function navigate(groundStep, preview) {
   inspectButton.innerHTML = icon(Scan, 23)
   inspectButton.setAttribute('aria-label', tr('Осмотреть', 'Inspect'))
   inspectButton.onclick = examine
-  phone = makePhone({ modal, bag, s, icon, preview, releaseMouse: cursor.release, inspectItem: inspector.open, craft, atGrocer, returnContainers, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
+  phone = makePhone({ modal, bag, s, icon, preview, releaseMouse: cursor.release, inspectItem: inspector.open, craft, toggleLaser, atGrocer, returnContainers, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
     gearChanged(sound) {
       if (sound) ambience.forage(sound, s, sound === 'rip' ? .32 : 1)
       s.pack = bag.pack
@@ -4142,7 +4179,8 @@ function navigate(groundStep, preview) {
     }
     if (k === 'f' || k === 'g') {
       if (e.repeat || e.target.tagName === 'INPUT') return
-      if (k === 'f' && s.mode === 'walk') toggleFlashlight()
+      if (k === 'f' && s.mode === 'walk' && e.shiftKey && bag.craftGrade('laser')) toggleLaser()
+      else if (k === 'f' && s.mode === 'walk') toggleFlashlight()
       else el('fullscreen').click()
       return
     }
@@ -4540,7 +4578,7 @@ async function start() {
   const groundSeen = (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? drawnGround(world.surfaces, x, y, z) : undefined
   const underPaws = (x, y, z) => world && Math.hypot(x - s.x, z - s.z) < 40 ? world.sheets(x, y, z, s) : undefined
   const iced = (x, z) => s.season === 3 && byHoles(x, z)
-  world?.cats.explore({ iced, open: (x, z) => !player.start(x, z, 0, false, iced(x, z)).error, thawed: (x, z) => s.season !== 3 && !!player.waterAt(x, z), level: player.surface, drawn: (x, y, z) => groundSeen(x, y, z) ?? underPaws(x, y, z), aloft: () => player.onRoof || player.climbing, prey: world.birds.prey, trust: bag.catTrust })
+  world?.cats.explore({ iced, lasers: () => points?.lasers ?? [], open: (x, z) => !player.start(x, z, 0, false, iced(x, z)).error, thawed: (x, z) => s.season !== 3 && !!player.waterAt(x, z), level: player.surface, drawn: (x, y, z) => groundSeen(x, y, z) ?? underPaws(x, y, z), aloft: () => player.onRoof || player.climbing, prey: world.birds.prey, trust: bag.catTrust })
   world?.birds.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: underPaws })
   world?.animals.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: underPaws })
   petards = crackerPlay({ s, player, bag, rooms, reduced, force: () => tosses?.force ?? 0,
@@ -4761,6 +4799,11 @@ async function start() {
   if (opening) chart.heights(H)
   else makeMap(data, H)
   points = pointPlay({ s, player, reduced, sight: world?.sight,
+    miss(reason) {
+      const metres = laserRange(bag.craftGrade('laser'))
+      tell(reason === 'range' ? tr('Дальность указки ', 'Laser range ') + metres + tr(' м', ' m')
+        : tr('Направьте указку на сухую землю.', 'Aim at dry ground.'), 1600)
+    },
     busy: () => player.climbing || !!world.cats.petting, send: at => friends.point(at) })
   sketch = sketchMap({ s, chart, icon, bar, reduced, mouse: finePointer, padded: () => padded, friends: () => friends, walker: walkSpot, drew: () => teacher?.did('draw'),
     refresh() {
@@ -5261,6 +5304,7 @@ async function start() {
         campfire: campfire.status(),
         toss: tosses.status(),
         pointing: points.status(),
+        ...(s.laserOn && { laser: bag.craftGrade('laser') }),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,
         ...((s.mode === 'walk' || s.mode === 'aerial') && { freight: world?.freight?.status() ?? null }),
         tv: world?.tv.on ? ['study', 'lounge'].filter(set => world.tv[set].on).join(' ') + ' on' : nearSet() ? 'nearby' : null,

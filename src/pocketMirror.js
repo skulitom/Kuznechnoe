@@ -2,7 +2,7 @@ import { tokenArt } from './collection.js'
 import { craftArt } from './craftArt.js'
 import { craftStep, projectIds } from './craftPlan.js'
 import {
-  Backpack, Bandage, BicepsFlexed, Binoculars, BookOpen, Check, PawPrint, ChevronDown, CircleCheck, Coffee, Droplet, Ear, Flower2,
+  Backpack, Bandage, BicepsFlexed, Binoculars, BookOpen, Check, Crosshair, PawPrint, ChevronDown, CircleCheck, Coffee, Droplet, Ear, Flower2,
   Flashlight, Footprints, Hand, HardHat, Heart, HeartCrack, Hourglass, IceCreamCone, Leaf, Link, MapPinned, Thermometer, Wallet, Watch, ShieldCheck, Shirt, Snowflake, Waves,
 } from 'lucide'
 import { effectName, temperatureSign, timedSigns } from './aidView.js'
@@ -135,12 +135,12 @@ function ailments(s, h) {
 }
 
 const rangefinder = s => s.sighted && s.binoculars && s.mode === 'walk' && !s.target && story()
-const craftIcon = { light: Flashlight, pouch: Backpack, pole: Footprints, tracker: PawPrint, ledger: Wallet, guide: BookOpen }
+const craftIcon = { light: Flashlight, pouch: Backpack, pole: Footprints, tracker: PawPrint, laser: Crosshair, ledger: Wallet, guide: BookOpen }
 function characterBenefits(s, bag, helmet) {
   const list = []
   for (const id of projectIds) {
     const step = craftStep(id, bag.craftGrade?.(id))
-    if (step && (id !== 'light' || s.flashlight)) list.push([craftIcon[id],
+    if (step && (id !== 'light' || s.flashlight) && (id !== 'laser' || s.laserOn)) list.push([craftIcon[id],
       tr(...step.name), tr(...step.effect)])
   }
   if (helmet) list.push([HardHat, tr('Защита головы', 'Head protection'), tr('Каска смягчает удары камней.', 'Your helmet cushions falling rocks.')])
@@ -248,6 +248,7 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
     let use = ''
     if (id === 'light') {
       use = `<button data-light aria-pressed="${!!s.flashlight}">${s.flashlight ? tr('Выключить', 'Switch off') : tr('Включить', 'Switch on')}</button>`
+      if (bag.craftGrade?.('laser')) use += `<button data-laser aria-pressed="${!!s.laserOn}" ${walking}>${s.laserOn ? tr('Убрать указку', 'Stow laser') : tr('Взять указку', 'Use laser')}</button>`
       hint = gearNote(id, bag)
     } else if (id === 'lens') use = `<button data-use="lens" ${walking}>${s.binoculars ? tr('Опустить', 'Lower') : tr('Посмотреть', 'Look through')}</button>`
     else if (id && !basic[id]) {
