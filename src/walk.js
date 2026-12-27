@@ -208,11 +208,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
   }
   const cell = (v) => Math.floor(v / 64)
-  const grid = new Map()
+  const grid = new Map(), hanging = new Map()
   // Plans can supply a bare wall footprint, a height above the local
   // terrain (e.g. a fence on a hill), or an absolute top on a raised deck.
   function index(entry) {
-    const { ring: p = entry, winter, stairWall, shopWall, above, house = stairWall || shopWall || above != null, height, from, to } = entry
+    const { ring: p = entry, winter, stairWall, shopWall, above, house = stairWall || shopWall || above != null, height, from, to, underside } = entry
     const top = height == null ? entry.top : (x, z) => (terrain?.(x, z) ?? 0) + height
     const xs = p.map((v) => v[0]),
       zs = p.map((v) => v[1])
@@ -220,12 +220,15 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       east = Math.max(...xs) + 0.5
     const north = Math.min(...zs) - 0.5,
       south = Math.max(...zs) + 0.5
-    const shape = { west, east, north, south, p, winter, top, stairWall, shopWall, above, house, from, to }
+    // An overhead fitting has air underneath. Keep it out of the floors
+    // and solid walls, checking headroom and projectiles at their own heights.
+    const cells = underside == null ? grid : hanging
+    const shape = { west, east, north, south, p, winter, top, stairWall, shopWall, above, house, from, to, underside }
     for (let x = cell(west); x <= cell(east); x++)
       for (let z = cell(north); z <= cell(south); z++) {
         const key = x * 256 + z
-        if (!grid.has(key)) grid.set(key, [])
-        grid.get(key).push(shape)
+        if (!cells.has(key)) cells.set(key, [])
+        cells.get(key).push(shape)
       }
   }
   const hasStairs = data.buildings.some(([id]) => id === wingId)
@@ -245,7 +248,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const end = elevations(p, data.architecture?.[id]?.entrances ?? []).find(s => s.length < 16 && s.doors.length)
       if (end) index(dormPorch(end).ring)
     }
-    if (id === parishId) for (const polygon of churchBarriers()) index(polygon)
+    if (id === parishId) for (const part of churchBarriers(terrain)) index(part)
     else if (id === wingId) index({ ring: p, stairWall: true })
     // The rooms of these answer for the walls up to their ceiling. Above it they are houses like any other.
     else if (id === shopId) index({ ring: p, above: sunSill + sunLid })
@@ -334,7 +337,15 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     index(tipper.ring)
   }
   const beach = beachPlan(data.beach, culvertInlet(data), terrain ?? (() => hasStation ? datum : 0))
-  const beachLid = (x, z, feet, radius = body.wall) => beach.lid?.(x, z, feet, s.season === 3, radius) ?? Infinity
+  function overhead(x, z, feet, radius = body.wall) {
+    let low = beach.lid?.(x, z, feet, s.season === 3, radius) ?? Infinity
+    const parts = hanging.get(cell(x) * 256 + cell(z))
+    if (parts) for (const b of parts) {
+      if (feet > b.to || low <= b.underside || x < b.west || x > b.east || z < b.north || z > b.south) continue
+      if (inside(b.p, x, z) || nearWall(b.p, x, z, Math.min(.15, radius))) low = b.underside
+    }
+    return low
+  }
   const bars = data.beach ? barRows(terrain ?? (() => 0)) : []
   for (const p of beach.obstacles) index(p)
   if (terrain) for (const rail of galleryRails(terrain(mast.x, mast.z))) index(rail)
@@ -543,9 +554,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (against(x, z, moving, clearance, size)) return 'tree'
     if (hikeBlocked(x, z) || loversBlocked(x, z)) return 'tree'
     if (!moving) {
-      const lid = beachLid(x, z, -Infinity)
+      const lid = overhead(x, z, -Infinity)
       if (Number.isFinite(lid) && baseSurface(x, z) + standingHeight > lid) return 'wall'
-    } else if (size !== body && clearance >= beachLid(x, z, clearance, size.wall)) return 'wall'
+    } else if (size !== body && clearance >= overhead(x, z, clearance, size.wall)) return 'wall'
     const test = grid.get(cell(x) * 256 + cell(z))
     // The stuck car is like any other, only that it moves.
     const car = own && movable?.car(x, z)
@@ -1572,7 +1583,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // What stops a sled whose runners are at the height `y`, with somebody on it.
   function stopsSled(x, z, y) {
     const head = y + 1.35
-    if (head > beachLid(x, z, y)) return true
+    if (head > overhead(x, z, y)) return true
     if (obstacle(x, z, true, y + sledStep)) return true
     if (hasStation && (aboard(x, z) || head > ticketCeiling(x, z))) return true
     if (hasSun && head > sunCeiling(x, z, s.sunUpper, y)) return true
@@ -1593,7 +1604,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   function canStand(ground) {
     const feet = ground + s.jump
-    if (feet + standingHeight > beachLid(s.x, s.z, feet)) return false
+    if (feet + standingHeight > overhead(s.x, s.z, feet)) return false
     if ((Number.isFinite(roofY) || s.climb ? covers : roof)?.lid(s.x, s.z, feet + .05) < feet + standingHeight) return false
     if (hasStairs && !Number.isFinite(roofY) && stairCeiling(s.x, s.z, s.stairStep) < feet + standingHeight) return false
     if (hasStation && ticketCeiling(s.x, s.z, feet) < feet + standingHeight) return false
@@ -1979,7 +1990,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         if (lid < level + height) return false
         // A change of season may put the net right through a walker.
         // Let them leave it, then require enough headroom to cross back.
-        if (level + height > beachLid(x, z, level) && feet + height <= beachLid(s.x, s.z, feet)) return false
+        if (level + height > overhead(x, z, level) && feet + height <= overhead(s.x, s.z, feet)) return false
         // Whoever holds a friend's rope is tied to the tree as well, and takes no step over the edge
         // or on to rock that nobody can stand on.
         if (s.offer === 'belay' && (top < feet - .55 || hands && fallLine(x, z))) return false
@@ -2152,9 +2163,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         s.jump = 0.2 + s.crouch
         vy = Math.min(vy, 0)
       }
-      if (s.jump && (hasSun || hasStation || hasStairs || hasGrocer || shops.length || beach.lid)) {
+      if (s.jump && (hasSun || hasStation || hasStairs || hasGrocer || shops.length || beach.lid || hanging.size)) {
         const cap = Math.min(
-          beachLid(s.x, s.z, feet),
+          overhead(s.x, s.z, feet),
           hasSun ? sunCeiling(s.x, s.z, s.sunUpper, feet) : Infinity,
           hasStation ? ticketCeiling(s.x, s.z, Math.max(ground, roofY) + s.jump) : Infinity,
           hasGrocer ? grocerCeiling(s.x, s.z, feet) : Infinity,

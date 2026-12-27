@@ -2,6 +2,10 @@ import * as T from 'three'
 import {
   churchPoint,
   churchAxis,
+  churchBase,
+  drainLine, drainRadius, pier,
+  crossPost, crossArms, plaque,
+  stepRun, stepHalf,
   naveCentre as centre,
   naveRadius,
   altar,
@@ -39,7 +43,7 @@ export function parish({
   plants,
   roadLookup,
 }) {
-  const { local } = frame(1204.8, 26.25, 425.6, churchAxis)
+  const { local } = frame(1204.8, churchBase, 425.6, churchAxis)
   const surfaces = new Batch(),
     masonry = new Batch()
   let seed = 23983780
@@ -133,14 +137,8 @@ export function parish({
     return { P, sheet, trim, arch, recess, opening }
   }
   function pipe(P, x, y) {
-    const line = [
-      P(x + 0.24, 0.24, 0.49),
-      P(x, 0.57, 0.23),
-      P(x, y - 0.6, 0.23),
-      P(x, y - 0.19, 0.46),
-      P(x, y, 0.46),
-    ]
-    for (let i = 1; i < line.length; i++) rod(line[i - 1], line[i], 0.083, copper)
+    const line = drainLine(P, x, y)
+    for (let i = 1; i < line.length; i++) rod(line[i - 1], line[i], drainRadius, copper)
     for (let k = 1; k < y - 0.3; k += 1.66) rod(P(x, k, 0.06), P(x, k, 0.33), 0.039, iron)
   }
   function plinth(f, half) {
@@ -256,12 +254,12 @@ export function parish({
   west.opening(0, porchLevel, 3.65, 1.79, 0.139, 'door')
   for (const x of [-0.682, 0, 0.682]) west.opening(x, 5.67, x === 0 ? 1.34 : 0.8, 0.29, 0.068)
   const porch = panel(-11.538, 0, PI)
-  const { box } = frame(1204.8, 26.25, 425.6, churchAxis)
+  const { box } = frame(1204.8, churchBase, 425.6, churchAxis)
   // Side reveals and the semicircular soffit between the columns.
   for (const sign of [-1, 1]) {
-    box(-11.05, 0.82, sign * 1.56, 0.976, 1.68, 0.952, 0xd7d4cd)
-    rod(local(-11.05, 1.637, sign * 1.56), local(-11.05, 2.88, sign * 1.56), 0.406, chalk)
-    box(-11.05, 3.142, sign * 1.56, 0.976, 0.64, 0.952, chalk)
+    box(pier.u, 0.82, sign * pier.w, pier.width, 1.68, pier.depth, 0xd7d4cd)
+    rod(local(pier.u, 1.637, sign * pier.w), local(pier.u, 2.88, sign * pier.w), pier.radius, chalk)
+    box(pier.u, 3.142, sign * pier.w, pier.width, 0.64, pier.depth, chalk)
   }
   function vault(f, r, half, base, peak) {
     const { P } = f
@@ -313,14 +311,14 @@ export function parish({
     rod(local(-10.13, y, 0), local(-10.13, y + (y < 5.8 ? 0.22 : 0.124), 0), r, 0x624e32)
   }
   for (let i = 0; i < treads; i++) {
-    const x = porchStart + i * 0.314,
+    const x = porchStart + i * stepRun,
       h = (i + 1) * stepRise
-    const end = i === treads - 1 ? -8.566 : x + 0.314
+    const end = i === treads - 1 ? -8.566 : x + stepRun
     const centre = (x + end) / 2
     for (const sign of [-1, 1]) {
-      const mid = sign * 1.01
-      box(centre, h / 2 - 0.121, mid, end - x, h + 0.103, 2.02, 0x766d62)
-      box(centre - 0.006, h - 0.035, mid, end - x + 0.016, 0.07, 2.02, i % 2 ? 0x9e988f : 0xa49b8c)
+      const mid = sign * stepHalf / 2
+      box(centre, h / 2 - 0.121, mid, end - x, h + 0.103, stepHalf, 0x766d62)
+      box(centre - 0.006, h - 0.035, mid, end - x + 0.016, 0.07, stepHalf, i % 2 ? 0x9e988f : 0xa49b8c)
     }
   }
 
@@ -503,7 +501,7 @@ export function parish({
 
   const [mu, mw] = memorial
   const [wx, wz] = churchPoint(mu, mw),
-    b = H(wx, wz) - 26.25
+    b = H(wx, wz) - churchBase
   const stick = (x, y, X, Y, r, c = 0x774422) => rod(local(mu, b + y, mw + x), local(mu, b + Y, mw + X), r, c)
   box(mu, b - 0.024, mw, 1.173, 0.361, 1.404, 0x766860)
   box(mu, b + 0.152, mw, 1.18, 0.067, 1.41, 0x918d84)
@@ -522,13 +520,14 @@ export function parish({
     }
     rod(local(x, h, z), local(x, h + 0.057, z), 0.04, [0xf0dfac, 0xdf762d, 0xb64037][j % 3])
   }
-  box(mu, b + 1.287, mw, 0.129, 2.48, 0.143, 0x885431)
-  box(mu, b + 1.944, mw, 0.133, 0.144, 2.029, 0x86512d)
-  box(mu, b + 2.282, mw, 0.129, 0.137, 0.731, 0x805031)
+  const fitting = ([u, y, w, width, height, depth], color) => box(mu + u, b + y, mw + w, width, height, depth, color)
+  fitting(crossPost, 0x885431)
+  fitting(crossArms[0], 0x86512d)
+  fitting(crossArms[1], 0x805031)
   stick(-1.126, 1.78, 0, 2.62, 0.042, iron)
   stick(1.126, 1.78, 0, 2.62, 0.042, iron)
   stick(-0.306, 0.754, 0.298, 1.005, 0.069)
-  box(mu + 0.097, b + 1.502, mw + 0.513, 0.057, 0.489, 0.714, 0x383331)
+  fitting(plaque, 0x383331)
   for (let j = 0; j < 4; j++)
     box(mu + 0.132, b + 1.63 - j * 0.081, mw + 0.513, 0.011, 0.012, 0.46 - rand() * 0.18, 0xb49e79)
 
