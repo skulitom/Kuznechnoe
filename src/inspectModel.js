@@ -16,13 +16,13 @@ import { helmetGeometry } from './helmet.js'
 import { mapperModel, mapperPicture, syncMappers } from './mapperModel.js'
 import { mapperId } from './mapperPlan.js'
 import { sodaIds } from './marketProducts.js'
-import { packModel } from './packModel.js'
+import { deckCopy, packModel, receiverSnapshot, strappedReceiver } from './packModel.js'
 import { heldItem } from './pocket.js'
 import { helmets, heldHelmet } from './powerHousePlan.js'
 import { isCan } from './sprayPlan.js'
 import { strandKind } from './strandTools.js'
 import { deckId } from './tapeList.js'
-import { deckModel, innards } from './tapeModel.js'
+import { innards } from './tapeModel.js'
 import { model } from './thingView.js'
 import { watchCase } from './wristView.js'
 import { story } from './gameMode.js'
@@ -52,7 +52,8 @@ export function inspectSnapshot(s, bag, id = inspectedId(s)) {
     snap[id] = s[id] ?? 1
     if (id === 'clocks') snap.fluff = s.fluff ?? puffs
     if (id === 'burs') snap.burDry = !!s.burDry
-  } else if (id === 'helmet') snap.helmet = heldHelmet(s) ?? 1
+  } else if (id === 'backpack') snap.receiver = receiverSnapshot(s, bag)
+  else if (id === 'helmet') snap.helmet = heldHelmet(s) ?? 1
   else if (id === 'felt') snap.padded = !!(s.padded || bag?.fitted?.('felt'))
   else if (id === 'watch') snap.watch = { time: s.watch?.time ?? new Date().toTimeString().slice(0, 5), day: s.watch?.day ?? 0 }
   return snap
@@ -189,9 +190,6 @@ function clothes(id, padded) {
   return group.rotateX(.28).rotateY(Math.PI - .64)
 }
 
-// The tape deck registers itself for updates. Keep one listener and take
-// a fresh snapshot of its switches and reels on each look.
-let deck
 function inHand(s, id) {
   if (id === 'watch') {
     const group = new T.Group()
@@ -203,14 +201,14 @@ function inHand(s, id) {
     const { color } = helmets[(heldHelmet(s) ?? 1) - 1]
     return new T.Mesh(helmetGeometry(), new T.MeshPhongMaterial({ color, side: T.DoubleSide })).rotateX(.24).rotateY(Math.PI - .45)
   }
-  if (id === 'backpack') return packModel(false)
+  if (id === 'backpack') {
+    const pack = packModel(false)
+    if (s.receiver) pack.add(strappedReceiver(s.receiver))
+    return pack
+  }
   if (['coat', 'legs', 'hands', 'felt', 'rubber', 'studs'].includes(id)) return clothes(id, s.padded)
   if (id === 'light') return torchHand().userData.item.rotateX(.55)
-  if (id === deckId) {
-    deck ??= deckModel()
-    deck.show(s.player ?? innards({ tape: 0, on: false, ...s.deck }))
-    return deck.group.clone()
-  }
+  if (id === deckId) return deckCopy(s.player ?? innards({ tape: 0, on: false, ...s.deck }))
   if (isFood(id)) {
     const { group, show, rod, hold: [grip] } = foodModel(id)
     const { portions, way } = food(id), remaining = s.foodLeft ?? portions

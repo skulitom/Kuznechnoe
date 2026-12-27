@@ -132,6 +132,11 @@ export function previewWalker({ s, bag, slot = () => 0, reduced = false }) {
         stop()
         frames.stop()
         width = height = undefined
+        // Show the new attachment before continuing the usual rotation.
+        if (kit.receiver && !subject?.receiver && !drag) {
+          angle = Math.PI - .35
+          pause = performance.now() + 1600
+        }
         subject = kit
         signature = next
       }

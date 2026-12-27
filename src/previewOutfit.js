@@ -3,6 +3,7 @@ import { boneNames } from './bodyShape.js'
 import { torchHand } from './busyModel.js'
 import { dialId } from './dialPlan.js'
 import { wool } from './handWool.js'
+import { receiverSnapshot, strappedReceiver } from './packModel.js'
 import { heldItem } from './pocket.js'
 import { ropeId } from './ropePlan.js'
 import { model } from './thingView.js'
@@ -20,7 +21,7 @@ export function outfit(s, bag, slot) {
     food: s.food, left: s.foodLeft, toast: Math.round((s.toasts?.[s.food] ?? 0) * 20),
   }
   return { pose, gear, held, slot, coat: bag.layer('coat'), gloves: bag.layer('hands'), gaiters: bag.layer('legs'),
-    pair: bag.shoes, padded: s.padded, kerchief: !!bag.kerchief, burs: s.worn }
+    pair: bag.shoes, padded: s.padded, kerchief: !!bag.kerchief, burs: s.worn, receiver: receiverSnapshot(s, bag) }
 }
 
 const brass = 0xe3b269, leather = 0x874a2c
@@ -69,7 +70,7 @@ function clothes(walker, { pair, padded, gaiters, gloves, kerchief }) {
 
 // Use the real item geometry. Centre on its extents, since the origin of a
 // handheld object is often the knuckle rather than the middle of its case.
-function accessories(walker, { pose, held, gear }) {
+function accessories(walker, { pose, held, gear, receiver }) {
   const clip = (id, parent, at, size, angle = [0, 0, 0]) => {
     if (!id || id === held) return
     const body = id === 'light' ? torchHand().userData.item : model({ k: id, r: 1, dial: pose.dial })
@@ -83,6 +84,7 @@ function accessories(walker, { pose, held, gear }) {
     parent.add(node)
   }
   const { chest, limbs: [{ fore }] } = walker
+  if (pose.pack && receiver) chest.add(strappedReceiver(receiver))
   if (gear.neck && gear.neck !== held) {
     for (const side of [-1, 1]) piece(chest, new T.BoxGeometry(.013, .193, .015), 0x463832, .076 * side, .451, -.143).rotation.z = -.37 * side
     const lens = gear.neck === 'lens'

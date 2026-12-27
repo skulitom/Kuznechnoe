@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import { merge, part } from './foodParts.js'
+import { merge, part, plain } from './foodParts.js'
+import { deckModel } from './tapeModel.js'
 
 // The flap and front pocket share one piece of canvas. Its left 368 mm
 // face outwards. The plain strip on the right dresses the sides and straps.
@@ -138,4 +139,67 @@ export function packModel(worn) {
   const mesh = new T.Mesh(worn ? wornShape ??= shape(true) : looseShape ??= shape(false), material)
   mesh.castShadow = mesh.receiveShadow = true
   return mesh
+}
+
+// A look at the pack must not start the player or follow every change in
+// signal strength. Only the hardware, cassette and switch affect this pose.
+export function receiverSnapshot(s, bag) {
+  if (!(s.pack ?? bag?.pack) || !bag?.receiver) return
+  return { fit: s.deck?.fit, inside: s.deck?.tape ?? null, down: !!s.deck?.on }
+}
+
+// The deck registers itself for updates. Both previews can share the same
+// source, then isolate their own copy of its fitted part, keys and reels.
+let source
+export function deckCopy(state) {
+  source ??= deckModel()
+  source.show(state)
+  return source.group.clone()
+}
+
+// Measured in millimetres from the base of the tape deck. Two leather
+// loops follow the ends of the case, clear of the cassette door and keys.
+function harness() {
+  const parts = []
+  const block = (x, y, z, w, h, d, color) => parts.push(part(new T.BoxGeometry(w, h, d).translate(x, y, z), color))
+  const path = new T.CatmullRomCurve3([
+    [179, -103], [170, -61], [168, -15], [168, 28], [162, 43], [148, 48],
+    [44, 48], [18, 48], [2, 44], [-3, 30], [-3, -34], [-6, -99],
+  ].map(([y, z]) => new T.Vector3(0, y, z)))
+  const band = new T.TubeGeometry(path, 40, 3.1, 8).scale(3, 1, 1)
+  for (const x of [-136, 136]) {
+    parts.push(part(band.clone().translate(x, 0, 0), leather))
+    for (const side of [-1, 1]) {
+      block(x + side * 10, 105, 52, 3, 26, 4, brass)
+      block(x, 105 + side * 13, 52, 23, 3, 4, brass)
+      block(x + side * 6, 55, 50.5, 1, 55, 1, web)
+    }
+    block(x, 110, 54, 3, 18, 3, brass)
+    block(x, 80, 52, 20, 7, 5, dark)
+    block(x, 36, 52, 4, 4, 2, brass)
+  }
+  // A bracket on the right pivot keeps the telescopic aerial outside the
+  // shoulder. Each section seats in the collar of the one below it.
+  block(158, 131, -4, 19, 33, 24, dark)
+  const mast = (y, h, r, color) => parts.push(part(new T.CylinderGeometry(r, r, h, 12)
+    .translate(0, y + h / 2, 0).rotateZ(-.19).translate(159, 139, -4), color))
+  mast(0, 29, 9, brass)
+  mast(29, 126, 5.2, 0x969da1)
+  mast(155, 6, 6.5, dark)
+  mast(161, 130, 4.1, 0xbbc6cb)
+  mast(291, 5, 5, brass)
+  mast(296, 135, 3, 0xd1dade)
+  mast(431, 12, 6, 0x9a3e24)
+  return mergeVertices(merge(parts).scale(.001, .001, .001))
+}
+
+let straps
+export function strappedReceiver(receiver) {
+  const radio = deckCopy({ ...receiver, open: 0, eye: .18 })
+  radio.name = 'receiver'
+  radio.position.set(0, .16, .38)
+  const mount = new T.Mesh(straps ??= harness(), plain())
+  mount.name = 'harness'
+  radio.add(mount)
+  return radio
 }

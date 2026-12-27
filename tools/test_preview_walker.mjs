@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Color, Scene } from 'three'
+import { Box3, Color, Scene, Vector3 } from 'three'
 import { installCanvas } from './pageParts.mjs'
 
 installCanvas()
@@ -10,6 +10,11 @@ const { bodyShape, lookOf } = await import('../src/bodyShape.js')
 const { pocket } = await import('../src/pocket.js')
 const { dressedWalker, outfit } = await import('../src/previewOutfit.js')
 const { previewWalker } = await import('../src/previewWalker.js')
+const { inspectModel, inspectSnapshot } = await import('../src/inspectModel.js')
+const { equipmentPortrait } = await import('../src/equipmentPortrait.js')
+const { deckId } = await import('../src/tapeList.js')
+const { fitIds } = await import('../src/fitPlan.js')
+const { partShape } = await import('../src/partModel.js')
 
 function colours(geometry) {
   const { color } = geometry.attributes, paint = new Color(), set = new Set()
@@ -68,6 +73,53 @@ test('the model wears the equipped layers and clips, and never duplicates an ite
   const stowed = outfit({ flashlight: true }, bag, 1)
   assert.ok(!stowed.pose.torch)
   assert.ok(!stowed.gear.map)
+})
+
+test('the worn and inspected packs share the fitted receiver, without moving the player or borrowing a second deck', t => {
+  const bag = loaded(t)
+  bag.borrow(deckId)
+  const s = { pack: true, deck: { mine: true, tape: 2, on: false, air: { call: .2 } } }
+  const inspect = () => inspectSnapshot(s, bag, 'backpack')
+  assert.equal(inspect().receiver, undefined)
+  for (const part of ['ferrit', 'katushka']) {
+    s.deck.fit = fitIds.indexOf(part)
+    assert.ok(bag.attachReceiver(s.deck.fit))
+    const before = structuredClone(s)
+    const kit = outfit(s, bag, 0), snap = inspect()
+    assert.deepEqual(snap.receiver, { fit: s.deck.fit, inside: 2, down: false })
+    assert.deepEqual(kit.receiver, snap.receiver)
+    assert.match(equipmentPortrait({ s, bag }), /data-receiver/)
+    const worn = dressedWalker(kit), loose = inspectModel(snap)
+    const frames = [worn, loose].map(({ root }) => {
+      const radio = root.getObjectByName('receiver')
+      assert.ok(radio?.getObjectByName('harness')?.isMesh)
+      assert.ok(radio.children.some(child => child.visible &&
+        child.geometry?.attributes.position.count === partShape(part).attributes.position.count))
+      const size = new Box3().setFromObject(radio, true).getSize(new Vector3())
+      assert.ok(size.y > .55 && size.y < .65 && size.x < .42, 'aerial clears the flap and stays in frame')
+      return radio.getObjectByName('harness').geometry
+    })
+    assert.notEqual(frames[0], frames[1])
+    const freed = []
+    frames.forEach((frame, i) => frame.addEventListener('dispose', () => freed.push(i)))
+    worn.dispose()
+    assert.deepEqual(freed, [0])
+    loose.dispose()
+    assert.deepEqual(freed, [0, 1])
+    assert.deepEqual(s, before)
+    assert.equal(bag.amount(deckId), 1)
+    s.deck.air.call = .8
+    assert.deepEqual(inspect(), snap, 'reception does not rebuild the preview')
+    s.pack = false
+    assert.equal(inspect().receiver, undefined)
+    s.pack = true
+    assert.ok(bag.detachReceiver())
+    assert.equal(outfit(s, bag, 0).receiver, undefined)
+    assert.doesNotMatch(equipmentPortrait({ s, bag }), /data-receiver/)
+    const bare = inspectModel(inspect())
+    assert.ok(!bare.root.getObjectByName('receiver'))
+    bare.dispose()
+  }
 })
 
 test('closing the preview releases the miniature without recolouring or disposing a world mesh', t => {

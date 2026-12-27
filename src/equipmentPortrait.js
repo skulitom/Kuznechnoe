@@ -119,6 +119,18 @@ const pack = `
   <path fill="none" stroke="#e8c292" stroke-dasharray="2 4" stroke-width="1.6" d="M48 145L48 118Q48 103 68 105"/>
   <path fill="#874a2c" d="M42 121L65 123L64 132L42 130Z"/>
   <path fill="#d4aa66" d="M46 120L54 121V132H46Z"/>`
+const receiver = `
+  <g data-receiver="" stroke-width="2">
+    <path d="M31 148L17 66" stroke-width="5"/>
+    <path d="M31 148L17 66" stroke-width="2" stroke="#c3cfd2"/>
+    <circle cx="17" cy="65" r="3.2" fill="#c25639"/>
+    <path fill="#33343d" d="M25 151L26 139Q26 134 30 134L51 133L51 139L32 139V151Z"/>
+    <rect x="18" y="145" width="45" height="36" rx="4" fill="#b7b8b0"/>
+    <circle cx="32" cy="162" r="10" fill="#303840"/>
+    <path d="M28 157h8M26 162h12M28 167h8" fill="none" stroke="#93999a"/>
+    <path fill="#874a2c" d="M41 142H47V185H41Z"/>
+    <path fill="#d4aa66" d="M39 151H49V158H39Z"/>
+  </g>`
 const straps = `
   <path fill="#304949" d="M73 109L83 104Q78 122 92 155L80 162Q63 125 73 109ZM134 101L145 105Q151 120 147 145L137 146Q139 119 134 101Z"/>
   <path fill="none" stroke="#ceaf7e" stroke-width="2" d="M77 113Q75 126 82 141M141 110Q144 119 143 136"/>
@@ -190,6 +202,7 @@ export function equipmentPortrait({ s, bag, slot = 0, helmet, hurt, resting, gea
     <ellipse cx="109" cy="316" rx="78" ry="12" fill="#06131e" opacity=".38"/>
     <g stroke="#142535" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" color="${paint(jacketColor(slot))}">
       ${bag.pack ? pack : ''}
+      ${bag.pack && s.pack && bag.receiver ? receiver : ''}
       ${legs(s, bag.layer?.('legs'))}
       <g color="${coat ? canvas : 'inherit'}">
         ${arm(s.flashlight, gloves)}
