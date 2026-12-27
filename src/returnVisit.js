@@ -34,6 +34,10 @@ function learned(id, bag) {
 }
 
 export function returnStop(id, bag) {
+  if (story() && bag.neural && bag.railway === 3) {
+    if (id === 'station') return stops.get(id)
+    if (id === home.id) return home
+  }
   if (mapEquipped(bag)) return learned(id, bag)
 }
 

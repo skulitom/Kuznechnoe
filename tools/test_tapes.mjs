@@ -13,7 +13,7 @@ import { coaches, datum, deck, express, railPoint, trainBlocked } from '../src/s
 import { deckId, isTape, secretTapes, tapeIds, tapeNumber } from '../src/tapeList.js'
 import { deckHeard, musicRate, musicWave, outOfHearing, pairDuration, recordings, tapePosition, tunes } from '../src/tapeMusic.js'
 import { walkFoley } from '../src/walkFoley.js'
-import { play as playGame } from '../src/gameMode.js'
+import { ownKey, play as playGame } from '../src/gameMode.js'
 import { apply, beats, caseSpots, cassettes, fresh, home, playing, readDeck, readDeed, side, swapping, wind, writeDeck, writeDeed } from '../src/tapePlan.js'
 import { tapePlay } from '../src/tapePlay.js'
 import { sizeOf, solidThings } from '../src/solid.js'
@@ -225,12 +225,13 @@ test('the bag keeps the cassettes and lends the player, and neither fills it up'
 // ----- Together -----
 // A walk with a host and guests. Everything the host says reaches every guest.
 function walk(count, more = {}) {
-  const people = [], poses = () => people.map((p, i) => ({ slot: i, x: p.s.x, y: floor, z: p.s.z, yaw: p.s.yaw, food: p.s.food, tapes: !!p.s.tapes }))
+  const people = [], poses = () => people.map((p, i) => ({ slot: i, x: p.s.x, y: floor, z: p.s.z, yaw: p.s.yaw, food: p.s.food, tapes: !!p.s.tapes,
+    pack: p.bag.pack, receiver: p.bag.neural && p.bag.receiver }))
   const lost = new Set(), others = i => () => people.length ? poses().filter(p => p.slot !== i && !lost.has(p.slot)) : []
   // Questions are on their way for a moment.
   const wire = [], deliver = () => { for (const [text, i] of wire.splice(0)) if (!lost.has(i)) people[0].play.requested(text, poses()[i], i) }
-  const join = i => people[i] = person({
-    ...more, slot: () => i, friends: others(i), guest: () => i > 0,
+  const join = (i, store) => people[i] = person({
+    store, ...more, slot: () => i, friends: others(i), guest: () => i > 0,
     send: text => { for (const [k, p] of people.entries()) if (k && !lost.has(k)) p.play.match(text) },
     ask: text => wire.push([text, i]),
   })
@@ -797,4 +798,132 @@ test('a click puts a part into the player in the bag, the inventory does it with
   play.refit('ferrit')
   play.fresh()
   assert.ok(s.deck.home && s.deck.fit === 0 && !bag.portions(deckId), 'the player is on its desk again, and still a receiver')
+})
+
+function strappedSave(neural = true) {
+  const store = memory()
+  store.setItem(ownKey('pocket.v1'), JSON.stringify({ neural, pack: true }))
+  return store
+}
+const distant = () => ({ call: [{ x: 40, z: -800 }] })
+
+function equipAerial(me, run = me.run) {
+  me.look(handle(home))
+  me.play.use()
+  run(.1)
+  me.bag.buyFood('ferrit')
+  assert.equal(me.play.refit('ferrit'), 'fit')
+  run(.1)
+}
+
+test('on a strap the receiver has handheld range and volume with free hands, even after a tape change', () => {
+  const me = person({ places: distant, store: strappedSave() }), { s, bag, play, hold, run } = me
+  equipAerial(me)
+  me.stand(40, 60, { x: 40, y: floor, z: 0 })
+  run(.1)
+  const fromHand = s.deck.air.call, volume = deckHeard(s, s.deck)
+  assert.ok(fromHand > 0 && fromHand < .5)
+  hold(null)
+  run(.1)
+  assert.equal(s.deck.air.call, 0)
+  assert.ok(deckHeard(s, s.deck).level < volume.level)
+  assert.ok(bag.attachReceiver(s.deck.fit))
+  run(.1)
+  assert.equal(s.deck.air.call, fromHand)
+  assert.ok(play.receiver() && s.deck.receiver && play.status().receiver)
+  assert.equal(s.food, null)
+  bag.buyFood('alenka')
+  hold('alenka')
+  assert.equal(play.toggle(), 'play')
+  run(.1)
+  assert.deepEqual(deckHeard(s, s.deck), volume)
+  assert.equal(s.deck.air, null)
+  bag.buyFood('tape-cat')
+  assert.equal(play.change(1, tapeNumber('tape-cat')), 'quick')
+  run(1)
+  assert.equal(tapeIds[s.deck.tape], 'tape-cat')
+  assert.ok(play.receiver() && playing(s.deck) && !s.tapes)
+  assert.deepEqual(deckHeard(s, s.deck), volume)
+  assert.equal(play.toggle(), 'stop')
+  run(.1)
+  assert.equal(s.food, 'alenka')
+  assert.equal(s.deck.air.call, fromHand)
+  hold(deckId)
+  assert.equal(play.press(), 'play')
+  assert.ok(play.receiver())
+  hold(null)
+  assert.ok(bag.detachReceiver())
+  run(.1)
+  assert.ok(!play.receiver() && s.deck.bagged && deckHeard(s, s.deck).level < volume.level)
+})
+
+test('only a carried aerial remains attached after a refit, drop, save restoration or new morning', () => {
+  const me = person({ store: strappedSave() }), { s, bag, play } = me
+  equipAerial(me)
+  assert.ok(bag.attachReceiver(s.deck.fit))
+  for (const part of ['katushka', 'dinamik']) bag.buyFood(part)
+  assert.equal(play.refit('katushka'), 'fit')
+  assert.ok(play.receiver())
+  assert.equal(play.refit('dinamik'), 'fit')
+  assert.ok(!bag.receiver)
+  assert.equal(play.refit('ferrit'), 'fit')
+  assert.ok(!bag.receiver && bag.attachReceiver(s.deck.fit))
+  assert.equal(play.refit(), 'unfit')
+  assert.ok(!bag.receiver)
+  play.refit('ferrit')
+  assert.ok(bag.attachReceiver(s.deck.fit))
+  me.stand(40, 60, { x: 40, y: floor, z: 0 })
+  assert.equal(play.put(), 'put')
+  assert.ok(!bag.receiver && !bag.lent.has(deckId))
+  assert.equal(play.use({ act: 'take' }), 'take')
+  assert.ok(!bag.receiver && bag.attachReceiver(s.deck.fit))
+  me.hold(null)
+  play.toggle()
+  const loaded = person({ store: me.store })
+  loaded.play.fresh()
+  loaded.play.match(play.row())
+  loaded.run(.1)
+  assert.ok(loaded.play.receiver() && loaded.s.food === null)
+  loaded.play.fresh(true)
+  loaded.bag.nextDay()
+  loaded.run(.1)
+  assert.ok(loaded.play.receiver() && loaded.s.deck.by === 0 && !loaded.s.deck.home && !loaded.s.deck.on)
+  assert.equal(loaded.bag.portions(deckId), 1)
+  loaded.play.fresh()
+  assert.ok(!loaded.bag.receiver && loaded.s.deck.home && !loaded.bag.portions(deckId))
+  const unlinked = person({ store: strappedSave(false) })
+  equipAerial(unlinked)
+  unlinked.bag.attachReceiver(unlinked.s.deck.fit)
+  unlinked.play.fresh(true)
+  assert.ok(unlinked.s.deck.home && !unlinked.bag.receiver)
+})
+
+test('the host keeps one receiver for a guest at dawn, and a confirmed handoff clears the strap', () => {
+  const { people: [host], join, run } = walk(2, { places: distant })
+  const guest = join(1, strappedSave())
+  equipAerial(guest, run)
+  assert.ok(guest.bag.attachReceiver(guest.s.deck.fit))
+  guest.hold(null)
+  for (const person of [host, guest]) person.stand(40, 60, { x: 40, y: floor, z: 0 })
+  run(.1)
+  assert.ok(host.s.deck.air.call > 0 && !host.s.deck.bagged)
+  assert.equal(host.s.deck.air.call, guest.s.deck.air.call)
+  host.play.fresh(true)
+  guest.play.match(host.play.row())
+  guest.bag.nextDay()
+  run(.1)
+  same(host, guest)
+  assert.equal(host.s.deck.by, 1)
+  assert.ok(guest.play.receiver() && !host.bag.portions(deckId) && !host.play.receiver())
+  assert.equal(guest.play.give(0), 'give')
+  assert.ok(guest.bag.receiver, 'a request is not a handoff')
+  run(.1)
+  assert.ok(!guest.bag.receiver && !guest.bag.portions(deckId) && host.play.mine())
+  assert.equal(host.play.give(1), 'give')
+  assert.ok(!guest.bag.receiver && guest.bag.portions(deckId))
+  assert.ok(guest.bag.attachReceiver(guest.s.deck.fit))
+  guest.play.adopt(0)
+  assert.ok(guest.play.receiver())
+  guest.play.match(writeDeck({ ...fresh(), by: 0, fit: 0 }))
+  assert.ok(!guest.bag.receiver && !guest.bag.portions(deckId))
 })

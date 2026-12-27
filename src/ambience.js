@@ -41,8 +41,6 @@ import { nearbySwimmers, waterWatch, waterSound, waterGain, waterTakes, waterRea
 import { under } from './dive.js'
 import { hums, humMap, humLoop } from './townHums.js'
 import { own as ownTapes, playing as tapeRuns } from './tapePlan.js'
-import { airRate, airWave } from './airSound.js'
-import { senders } from './fitPlan.js'
 import { deckHeard, musicRate, musicWave, recordings, tapePosition, tunes } from './tapeMusic.js'
 import { runRate, waterVoices } from './tapSound.js'
 import { foldInside } from './foldRoomPlan.js'
@@ -607,49 +605,6 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     tune.gain.gain.setTargetAtTime(voices?.playing ? level * .78 : level, time, .12)
     tune.filter.frequency.setTargetAtTime(tone, time, .15)
     tune.pan?.pan.setTargetAtTime(deck.mine ? .12 : .5 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.4, Math.hypot(dx, dz)), time, .12)
-  }
-  // What its aerial hears, from the same loudspeaker.
-  const aerial = {}
-  function syncAir() {
-    const deck = state.deck, air = active && state.mode === 'walk' ? deck?.air : null
-    if (!air && !Object.keys(aerial).length) return
-    const { level, tone } = air ? deckHeard(state, deck, roomAround) : { level: 0 }, time = context.currentTime
-    for (const kind of senders) {
-      const loud = air ? level * air[kind] : 0
-      let voice = aerial[kind]
-      if (loud < .0004) {
-        if (!voice) continue
-        voice.gain.gain.setTargetAtTime(0, time, .08)
-        voice.src?.stop(time + .5)
-        delete aerial[kind]
-        continue
-      }
-      if (!voice) {
-        const gain = context.createGain(), filter = context.createBiquadFilter(), pan = context.createStereoPanner?.(), it = voice = aerial[kind] = { gain, filter, pan }
-        gain.gain.value = 0
-        filter.type = 'lowpass'
-        filter.Q.value = -3
-        const chain = filter.connect(gain)
-        if (pan) chain.connect(pan).connect(master)
-        else chain.connect(master)
-        Promise.resolve(stage.sound('air' + kind, () => inSlices(function* () {
-          const wave = yield* airWave(kind), buffer = context.createBuffer(1, wave.length, airRate)
-          buffer.getChannelData(0).set(wave)
-          return buffer
-        }()))).then(buffer => {
-          if (aerial[kind] !== it) return
-          const src = it.src = context.createBufferSource()
-          src.buffer = buffer
-          src.loop = true
-          src.connect(filter)
-          src.start(0, Math.random() * buffer.duration)
-        }).catch(() => {})
-      }
-      const dx = deck.x - state.x, dz = deck.z - state.z
-      voice.gain.gain.setTargetAtTime(voices?.playing ? loud * .78 : loud, time, .1)
-      voice.filter.frequency.setTargetAtTime(Math.min(tone, 3400), time, .15)
-      voice.pan?.pan.setTargetAtTime(deck.mine ? .12 : .5 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.4, Math.hypot(dx, dz)), time, .12)
-    }
   }
   // Taps, the shower and the cistern of the flat.
   let plumbing
@@ -1430,7 +1385,6 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     }
     syncHearth()
     syncDeck()
-    syncAir()
     syncWater(active && state.mode === 'walk' && !last?.onRoof)
     syncSleds()
     liven(time, onRoof)

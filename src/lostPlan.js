@@ -57,6 +57,7 @@ export function packedGear(s, bag, worn = bag.wornTools()) {
   const add = (id, wear = id) => items.push({ id, slot: id, wear, count: null })
   if (heldHelmet(s) && !s.helmet) add('helmet', 'head')
   if (bag.hasPack && !bag.pack) add('backpack', 'back')
+  if (bag.hasToken && !worn.ear) add('token', 'ear')
   if (worn.watch !== 'watch') add('watch')
   if (!worn.light) add('light')
   for (const { id } of layerRack) if (bag.hasLayer(id) && !bag.layer(id)) add(id)

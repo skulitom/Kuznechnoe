@@ -1,3 +1,4 @@
+import { deliver } from './tokenFixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Scene } from 'three'
@@ -49,7 +50,7 @@ function crew() {
     }
     const s = {
       mode: 'walk', season: 1, jump: 0,
-      get neural() { return bag.neural }, get hasToken() { return bag.hasToken },
+      get neural() { return bag.neural }, get claimStage() { return bag.claimStage }, get hasToken() { return bag.hasToken },
       get overnight() { return overnight(log.bits) },
     }
     const ground = () => level, scene = new Scene(), draw = lostView(scene, true)
@@ -59,10 +60,12 @@ function crew() {
       const [x, z] = stairPoint(halfWidth + 4.5, -flatDepth + 2.7)
       Object.assign(s, { x, z, stairStep: flatStep })
       const token = () => tokenTarget(s, () => mineToken.y + .83, () => 0)
+      assert.equal(token(), undefined)
+      assert.ok(deliver(bag))
       assert.equal(token()?.what, mineToken)
       assert.ok(bag.takeToken())
       assert.equal(token(), undefined)
-      assert.ok(bag.installChip())
+      assert.ok(bag.studyToken() && bag.installChip())
       delete s.stairStep
     }
     function check(id, expected) {

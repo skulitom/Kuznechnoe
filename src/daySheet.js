@@ -1,3 +1,5 @@
+import { claimNote } from './claimDesk.js'
+import { railwayNote } from './railwayLead.js'
 import { ArrowUpRight, Check, CupSoda, House, UsersRound, Map as MapFold, MapPin, Mountain, MoonStar, Sunrise } from 'lucide'
 import { tr } from './language.js'
 import { crew } from './gameMode.js'
@@ -69,8 +71,12 @@ export function daySheet(s, bag, icon, bearingTo, bins) {
       ${skyline(s.timeOfDay === 'night')}
     </section>
     ${chipCard(s, bag, icon)}
+    ${claimNote(bag, icon)}
     ${note}
-    ${s.timeOfDay === 'morning' && s.tea?.cups.some(Boolean) ? `<div class="lastDawn">${icon(CupSoda, 19)}<span>${tr(
+    ${s.tea?.breakfast ? `<div class="lastDawn">${icon(CupSoda, 19)}<span>${s.tea.breakfast === 3
+      ? tr('Бабушка накрыла на стол. Чай и ватрушка на кухне.', 'Grandma set the kitchen table. Tea and a curd bun.')
+      : s.tea.breakfast & 1 ? tr('На столе твой чай.', 'Your tea is on the table.') : tr('На столе твоя ватрушка.', 'Your curd bun is on the table.')}</span></div>`
+      : s.timeOfDay === 'morning' && s.tea?.cups.some(Boolean) ? `<div class="lastDawn">${icon(CupSoda, 19)}<span>${tr(
       'На кухне чай. Восстанавливает здоровье на ходу. Рецепт засекречен бабушкой.',
       'Tea on the kitchen table restores health on the move. Grandma has classified the recipe.')}</span></div>` : ''}
     <ol class="dayLeads">${plan.map(row => `<li><b>${tr(...row.text)}</b><small>${tr(...row.detail)}</small></li>`).join('')}</ol>
@@ -83,10 +89,16 @@ export function daySheet(s, bag, icon, bearingTo, bins) {
     ${shiftRecord(s, bag, bearingTo)}
     ${carbonNote(bag)}
     ${collectionNote(s, bag, icon, bearingTo, bins)}
+    ${railwayNote(s, bag, bearingTo)}
     ${tickets(s, bag, icon, bearingTo)}
-    <section class="daySaves">
+    ${s.neural && s.overnight.gear ? `<section class="daySaves">
+      <h3>${tr('Ночная ведомость · 7–20', 'Night manifest · 7–20')}</h3>
+      <small>${tr('Весовая — копия в другом баке. Старая подстанция — звонок дежурному. Невостребованные билеты — в кассе на станции.',
+        'Scales — duplicate in another bin. Old substation — call the duty desk. Unclaimed tickets — station ticket office.')}</small>
+    </section>` : ''}
+    ${s.neural || day > 1 ? `<section class="daySaves">
       <h3>${icon(MoonStar, 16)}${tr('До утра', 'Overnight')}</h3>
       <small>${storageNote(s, bag)}</small>
-      <small class="dayGear">${s.neural ? icon(Check, 16) : ''}${gearNote(s)}</small>
-    </section>`
+      ${bag.knows('carry') ? `<small class="dayGear">${s.neural ? icon(Check, 16) : ''}${gearNote(s)}</small>` : ''}
+    </section>` : ''}`
 }

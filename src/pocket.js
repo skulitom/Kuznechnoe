@@ -1,3 +1,6 @@
+import { toolOf } from './fitPlan.js'
+import { archiveIds, knownActions } from './noteIds.js'
+import { readClaim, nextClaim } from './claimPlan.js'
 import { cats, albumCats, visitors } from './cats.js'
 import { periods } from './conditions.js'
 import { hiders } from './hiders.js'
@@ -89,7 +92,7 @@ export const themes = {
 export const slotKeys = '1234567890'
 export const slotOf = id => isRest(id) ? 'rests' : isTape(id) ? 'tapes' : isMushroom(id) ? 'mushrooms' : isFish(id) ? 'fish' : isPart(id) ? 'parts' : isRare(id) ? 'rares' : id
 const kept = new Set(['lens', 'rockets', 'sparklers', 'snowball', ...canIds, ...crackerIds, ...findOrder, ...foodIds.map(slotOf)])
-const gearSlots = new Set(['helmet', 'watch', 'light', 'backpack', ...shoeRack.map(p => p.id), ...layerRack.map(p => p.id)])
+const gearSlots = new Set(['helmet', 'watch', 'light', 'backpack', 'token', ...shoeRack.map(p => p.id), ...layerRack.map(p => p.id)])
 const validPlace = (id, pos) => (kept.has(id) || gearSlots.has(id)) && Number.isInteger(pos) && pos >= 0 && pos < 100
 const equipment = new Set(['whistle', 'thermos', rodId, ropeId, sledId, discId])
 const isDigit = digit => typeof digit === 'string' && /^[0-9]$/.test(digit)
@@ -231,7 +234,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       const worn = clips.worn()
       for (const id of layout.keys()) {
         if (!gearSlots.has(id)) continue
-        const packed = id === 'helmet' ? state?.packedHelmet : id === 'backpack' ? packedBag :
+        const packed = id === 'token' ? hasToken && !neural : id === 'helmet' ? state?.packedHelmet : id === 'backpack' ? packedBag :
           id === 'watch' || id === 'light' ? worn[id] !== id :
           layers.has(id) && !wearing.has(id) || pairs.has(id) && shoes !== id
         if (!packed) moved = layout.delete(id)
@@ -305,10 +308,19 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const lent = new Set(), keepable = () => Object.fromEntries([...meals].filter(([id]) => !lent.has(id)))
   let pack = data.pack === true
   let packedBag = pack && data.packedBag === true
+  let mounted = story() && pack && !packedBag && data.receiver === true
+  const attached = () => mounted && pack && !packedBag && lent.has(deckId)
   let care = story() && data.care
   let kerchief = story() && readKerchief(data.kerchief)
   let neural = story() && data.neural === true
-  let issued = neural && data.issued === true
+  let linked = neural || story() && data.linked === true
+  let tokenOpen = linked || story() && data.tokenOpen === true
+  let issued = linked && data.issued === true
+  let breakfast = story() && [1, 2, 3].includes(data.breakfast) ? data.breakfast : 0
+  const learned = known(story() && data.learned, knownActions)
+  const archive = known(linked && data.archive, archiveIds)
+  if (linked) archive.add('install')
+  let revision = 0
   const pairs = known(story() && data.pairs, shoeRack.map(pair => pair.id))
   const fitted = known(story() && data.fitted, ['lens', 'felt'])
   if (!neural && !pairs.has('felt')) fitted.delete('felt')
@@ -326,7 +338,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     ? { from: data.walk.from, at: data.walk.at, via: ['centre', 'shore'].filter(id => Array.isArray(data.walk.via) && data.walk.via.includes(id)) } : null
   // Your own lines in the notebooks on the tops, and which tops have one.
   const signed = known(data.signed, topIds)
-  const stamped = known(neural && data.stamped, [...signed])
+  const stamped = known(linked && data.stamped, [...signed])
   let signatures = Array.isArray(data.signatures) ? data.signatures.filter(text => readEntry(text)).slice(-mostSignatures) : []
   const climbs = Object.fromEntries(Object.entries(metres).map(([id, most]) => [id, data.climbs?.[id] > 0 && data.climbs[id] <= most ? data.climbs[id] : 0]))
   const notes = Object.fromEntries(Object.entries(noted).map(([kind, ids]) => [kind, known(data.notes?.[kind], ids)]))
@@ -336,6 +348,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // Older saves may hold an item passed by a friend without its discovery.
   if (story()) for (const id of noted.devices) if (meals.has(id)) notes.devices.add(id)
   let hasToken = neural || story() && data.hasToken === true
+  let claim = readClaim(story() && data.claim, hasToken || linked)
+  let railway = linked && [1, 2, 3].includes(data.railway) ? data.railway : 0
   // How many things have gone into bins, up to what the achievement takes.
   let binned = Number.isSafeInteger(data.binned) && data.binned > 0 ? Math.min(goals.tidy, data.binned) : 0
   const berries = () => berryIds.filter(id => tasted.has(id)).length
@@ -362,8 +376,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   if (story() && Number.isSafeInteger(data.morning?.lost) && data.morning.lost >= 0 && data.morning.lost <= supplies.length)
     morning = { lost: data.morning.lost, kept: [...known(data.morning.kept, supplies)].slice(0, 4) }
   let parcels = readParcels(data), delivered = story() && data.delivered === true
-  let receipt = neural && data.receipt === true
-  let weighbill = neural && [1, 2, 3].includes(data.weighbill) ? data.weighbill : 0
+  let receipt = linked && data.receipt === true
+  let weighbill = linked && [1, 2, 3].includes(data.weighbill) ? data.weighbill : 0
   const tracings = known(story() && data.tracings, [...imprintDigits.keys()])
   let counterfoil = weighbill === 3 && completeSet([...tracings]) && data.counterfoil === true
   let expressUsed = story() && data.expressUsed === true
@@ -526,6 +540,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (!story()) return
     const worn = inField()
     if (!neural) hasToken = false
+    else learned.add('carry')
     layout.delete('helmet')
     expressUsed = false
     // A parcel that arrived early stays an express delivery even if left until morning.
@@ -540,7 +555,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     // The watch, torch and one pair of binoculars belong to the starter kit.
     lenses = Math.min(lenses, 1)
     cans.clear()
-    if (!neural || packedBag) pack = false
+    if (!neural || packedBag) pack = mounted = false
     packedBag = false
     if (!neural) wearing.clear()
     for (const id of layers) if (!wearing.has(id)) layers.delete(id)
@@ -605,6 +620,14 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(delivered && { delivered }),
       ...(receipt && { receipt }),
       ...(weighbill && { weighbill }),
+      ...(railway && { railway }),
+      ...(mounted && { receiver: true }),
+      ...(linked && { linked }),
+      ...(tokenOpen && { tokenOpen }),
+      ...(breakfast && { breakfast }),
+      ...(learned.size && { learned: [...learned] }),
+      ...(linked && { archive: [...archive] }),
+      ...(claim.stage && !neural && { claim }),
       ...(tracings.size && { tracings: [...tracings] }),
       ...(counterfoil && { counterfoil }),
       ...(stamped.size && { stamped: [...stamped] }),
@@ -625,6 +648,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     }
   }
   function save(required = false) {
+    revision++
     const record = JSON.stringify(state())
     try {
       storage().setItem(key, record)
@@ -798,18 +822,72 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       save()
       return true
     },
+    get breakfast() { return breakfast },
+    takeBreakfast(id) {
+      const bit = id === 'home-tea' ? 1 : id === 'vatrushka' ? 2 : 0
+      if (!story() || !bit || breakfast & bit) return false
+      breakfast |= bit
+      this.buyFood(id)
+      return true
+    },
+    get revision() { return revision },
+    get archive() { return [...archive] },
+    syncNotes(ids) {
+      if (!story() || !neural) return false
+      const count = archive.size
+      for (const id of ids) if (archiveIds.includes(id)) archive.add(id)
+      if (count === archive.size) return false
+      save()
+      return true
+    },
+    knows: id => learned.has(id),
+    learn(id) {
+      if (!story() || !knownActions.includes(id) || learned.has(id)) return false
+      learned.add(id)
+      save()
+      return true
+    },
+    get railway() { return railway },
+    railwayStep(next, gear) {
+      if (!active(gear) || railway === 3 || next !== railway + 1) return false
+      railway = next
+      if (save(true)) return true
+      railway--
+      return false
+    },
+    get claim() { return { ...claim } },
+    get claimStage() { return claim.stage },
+    fileClaim(action, value) {
+      if (!story() || hasToken) return false
+      const next = nextClaim(claim, action, value)
+      if (!next) return false
+      claim = next
+      if (claim.stage !== 'sent') learned.add(claim.stage === 'copy' ? 'duplicate' : claim.stage)
+      save()
+      return true
+    },
     get hasToken() { return hasToken },
     takeToken() {
-      if (!story() || hasToken) return false
+      if (!story() || hasToken || claim.stage !== 'sent') return false
       hasToken = true
       save()
       return true
     },
     get neural() { return neural },
+    get linked() { return linked },
+    get tokenOpen() { return tokenOpen },
+    studyToken() {
+      if (!story() || !hasToken || tokenOpen) return false
+      tokenOpen = true
+      save()
+      return true
+    },
     get issued() { return issued },
     installChip() {
-      if (!story() || neural || !hasToken) return false
-      neural = true
+      if (!story() || neural || !hasToken || !tokenOpen) return false
+      linked = neural = true
+      archive.add('install')
+      layout.delete('token')
       save()
       return true
     },
@@ -869,8 +947,23 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     keepForage() {
       if (received.size) save()
     },
-    wornTools: clips.worn,
-    clip: clips.clip,
+    wornTools(incoming) {
+      const worn = clips.worn(incoming)
+      if (neural) worn.ear = 'token'
+      if (attached()) worn.strap = deckId
+      return worn
+    },
+    clip(place, id, accept) {
+      if (place !== 'ear') return clips.clip(place, id, neural && accept
+        ? (a, b) => accept({ ...a, ear: 'token' }, { ...b, ear: 'token' }) : accept)
+      if (!story() || !hasToken || !linked || (neural ? id !== null : id !== 'token')) return false
+      const bare = clips.worn(), on = { ...bare, ear: 'token' }
+      if (accept && !accept(neural ? on : bare, neural ? bare : on)) return false
+      neural = !neural
+      if (neural) layout.delete('token')
+      save()
+      return true
+    },
     hasLayer: id => layers.has(id),
     layer: id => wearing.has(id),
     tryLayer(id) {
@@ -901,6 +994,20 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       save()
       return true
     },
+    get receiver() { return attached() },
+    attachReceiver(fit) {
+      if (!story() || mounted || !pack || packedBag || !lent.has(deckId) || !toolOf(deckId, fit)?.far) return false
+      mounted = true
+      learned.add('receiver')
+      save()
+      return true
+    },
+    detachReceiver() {
+      if (!mounted) return false
+      mounted = false
+      save()
+      return true
+    },
     get hasPack() { return pack },
     get pack() { return pack && !packedBag },
     takePack() {
@@ -912,6 +1019,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     togglePack() {
       if (!pack) return false
       packedBag = !packedBag
+      if (packedBag) mounted = false
       save()
       return true
     },
@@ -1009,7 +1117,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       meals.set(id, food(id).portions)
     },
     giveBack(id) {
-      if (lent.delete(id)) meals.delete(id)
+      if (!lent.delete(id)) return
+      meals.delete(id)
+      if (id === deckId && mounted) {
+        mounted = false
+        save()
+      }
     },
     toast: id => toasts[id] ?? 0,
     keepToast(id, value) {

@@ -1,3 +1,4 @@
+import { collectToken } from './tokenFixture.mjs'
 // The town stays as it was left, on every visit and through every walk with friends, until somebody
 // begins a new morning: whole pages of src/together.js with the real doors, fires, ropes and rooms.
 import assert from 'node:assert/strict'
@@ -342,7 +343,7 @@ test('a shared story waits through a refresh, shares finds both ways and stays w
   const greeting = questBits(host.s, host.bag)
   host.friends.discover(greeting)
   await until(() => guest.friends.state().progress === greeting)
-  assert.ok(guest.bag.takeToken() && guest.bag.installChip())
+  assert.ok(collectToken(guest.bag) && guest.bag.installChip())
   guest.bag.takeDial()
   const find = questBits(guest.s, guest.bag), both = greeting | find
   guest.friends.discover(find)
@@ -430,7 +431,7 @@ test('a returning walker catches up once without clearing the current shared tow
   host.use('baikal', 105)
   host.bag.stitch('greet')
   assert.equal(host.bag.installChip(), false)
-  assert.ok(host.bag.takeToken())
+  assert.ok(collectToken(host.bag))
   assert.ok(host.bag.installChip())
   host.bag.buyFood('karta')
   assert.ok(host.bag.registerKit())

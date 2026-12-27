@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { discoveryList, fieldNotes, savedDiscoveries } from '../src/fieldNotes.js'
+import { play } from '../src/gameMode.js'
+import { toggleLanguage } from '../src/language.js'
+import { archiveIds, knownActions } from '../src/noteIds.js'
+import { notebook } from '../src/notebook.js'
+import { pocket } from '../src/pocket.js'
+import { clues } from '../src/questTracker.js'
+import { deckId } from '../src/tapeList.js'
+
+const art = () => ''
+const keys = rows => rows.map(row => row.id)
+const ids = pages => pages.flatMap(page => keys(page.notes))
+const bagFrom = data => pocket(() => {}, () => ({ getItem: () => JSON.stringify(data), setItem() {} }), null)
+
+test('the phone first syncs on wear, while the inspector keeps only what the walker has seen', () => {
+  play('tuesday')
+  const bag = bagFrom({ hasToken: true })
+  bag.learn('watch')
+  assert.deepEqual(keys(fieldNotes({}, bag, 'token')), ['brass'])
+  assert.equal(bag.studyToken(), true)
+  assert.deepEqual(keys(fieldNotes({}, bag, 'token')), ['brass', 'seal'])
+  assert.deepEqual(discoveryList({}, bag), [])
+  assert.equal(notebook({}, bag, art), '')
+  assert.equal(bag.installChip(), true)
+  const rows = ids(discoveryList({}, bag))
+  assert.equal(rows[0], 'install')
+  assert.ok(rows.includes('watch'))
+  assert.ok(!rows.includes('carry'))
+  assert.doesNotMatch(notebook({}, bag, art), /data-observation="(carry|compass|marker|bin)"/)
+  bag.learn('carry')
+  assert.ok(keys(fieldNotes({}, bag, 'token')).includes('carry'))
+})
+
+test('an offline phone shows exactly the last copy even when more personal evidence is available', () => {
+  play('tuesday')
+  const bag = { linked: true, neural: false, archive: ['install', 'window'], knows: id => id === 'wire' }
+  assert.deepEqual(keys(fieldNotes({}, bag, 'nitka')), ['wire'])
+  const offline = notebook({}, bag, art)
+  assert.match(offline, /data-notebook-offline/)
+  assert.match(offline, /data-observation="window"/)
+  assert.doesNotMatch(offline, /data-observation="wire"/)
+  const online = notebook({}, { ...bag, neural: true }, art)
+  assert.doesNotMatch(online, /data-notebook-offline/)
+  assert.match(online, /data-observation="window"/)
+  assert.match(online, /data-observation="wire"/)
+  assert.deepEqual(bag.archive, ['install', 'window'])
+})
+
+test('a stamp reveals its own digit only, and a reading never explains the next test', () => {
+  play('tuesday')
+  const bag = bagFrom({ neural: true, tracings: ['watch'], weighbill: 1, railway: 1, fitted: ['lens'],
+    kerchief: { met: true, tea: true }, notes: { devices: ['karta'] }, learned: ['posted', 'duplicate', 'slip'] })
+  const rows = ids(discoveryList({ discoveries: clues.dispatch }, bag))
+  for (const id of ['stamp-watch', 'rock', 'dispatch', 'outbound', 'range', 'cups', 'paths', 'slip', 'posted', 'duplicate'])
+    assert.ok(rows.includes(id), id)
+  for (const id of ['stamp-karta', 'stamp-pogoda', 'pulse', 'print', 'counterfoil', 'return', 'rail', 'reverse', 'cushion', 'map', 'bin', 'carry'])
+    assert.ok(!rows.includes(id), id)
+  assert.deepEqual(keys(fieldNotes({}, bag, 'watch')), ['stamp-watch'])
+})
+
+test('only a first taste records recovery, and Explore never gains story notes', () => {
+  play('tuesday')
+  const bag = bagFrom({ neural: true, food: { 'home-tea': 1, vatrushka: 1 } })
+  for (const [item, effect] of [['home-tea', '60%'], ['vatrushka', '12%']]) {
+    assert.deepEqual(fieldNotes({}, bag, item), [])
+    bag.learn(item)
+    assert.ok(fieldNotes({}, bag, item)[0].detail.includes(effect))
+  }
+  play('explore')
+  assert.deepEqual(fieldNotes({}, bag, 'home-tea'), [])
+  assert.deepEqual(discoveryList({}, bag), [])
+})
+
+test('the saved keys are unique, translatable, grouped by item and safe to display after an update', () => {
+  play('tuesday')
+  const all = savedDiscoveries([...archiveIds, 'install', 'unknown'])
+  assert.deepEqual(ids(all).sort(), [...archiveIds].sort())
+  assert.equal(keys(all).length, new Set(keys(all)).size)
+  assert.equal(archiveIds.length, new Set(archiveIds).size)
+  assert.ok(knownActions.every(key => archiveIds.includes(key)))
+  const bag = { linked: true, neural: false, archive: new Set(archiveIds) }
+  assert.equal(notebook({}, bag, art).match(/data-observation=/g).length, archiveIds.length)
+  toggleLanguage()
+  try {
+    const translated = savedDiscoveries(bag.archive)
+    assert.deepEqual(ids(translated), ids(all))
+    for (const [i, page] of translated.entries()) {
+      for (const [j, note] of page.notes.entries()) {
+        assert.ok(note.name && note.detail)
+        assert.notEqual(note.detail, all[i].notes[j].detail)
+      }
+    }
+    assert.match(notebook({}, bag, art), /The token synced my notes to the phone/)
+  } finally {
+    toggleLanguage()
+  }
+})
+
+test('an actual bag syncs newly learned facts only while the token is worn, even across reloads', () => {
+  play('tuesday')
+  let saved = null
+  const storage = { getItem: () => saved, setItem(key, value) { saved = value } }
+  const load = () => pocket(() => {}, () => storage, null)
+  const bag = load()
+  for (const [act, value] of [['read'], ['moon', '12,3'], ['copy', '14,4'], ['tune', 2]]) {
+    assert.equal(bag.fileClaim(act, value), true)
+  }
+  bag.takeToken()
+  bag.studyToken()
+  assert.equal(bag.syncNotes(['slip']), false)
+  assert.equal(bag.installChip(), true)
+  assert.equal(bag.syncNotes(ids(discoveryList({}, bag))), true)
+  assert.ok(['slip', 'posted', 'duplicate', 'install'].every(id => bag.archive.includes(id)))
+  assert.equal(bag.clip('ear', null), true)
+  bag.learn('light')
+  assert.equal(bag.syncNotes(ids(discoveryList({}, bag))), false)
+  const old = load()
+  assert.equal(old.linked, true)
+  assert.equal(old.neural, false)
+  assert.equal(old.knows('light'), true)
+  assert.ok(!old.archive.includes('light'))
+  assert.equal(old.clip('ear', 'token'), true)
+  assert.equal(old.syncNotes(ids(discoveryList({}, old))), true)
+  assert.ok(load().archive.includes('light'))
+  assert.equal(old.syncNotes(ids(discoveryList({}, old))), false)
+})
+
+test('the strap observation appears only after mounting and outlasts the borrowed receiver', () => {
+  play('tuesday')
+  const bag = bagFrom({ neural: true })
+  bag.takePack()
+  bag.borrow(deckId)
+  assert.deepEqual(fieldNotes({}, bag, 'backpack'), [])
+  assert.equal(bag.attachReceiver(0), true)
+  assert.equal(bag.knows('receiver'), true)
+  bag.detachReceiver()
+  bag.giveBack(deckId)
+  assert.deepEqual(keys(fieldNotes({}, bag, 'backpack')), ['receiver'])
+  assert.match(notebook({}, bag, art), /data-note-item="backpack"/)
+  assert.deepEqual(ids(savedDiscoveries(['receiver'])), ['receiver'])
+})

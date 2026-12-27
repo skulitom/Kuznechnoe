@@ -9,9 +9,7 @@ const ear = 'M-14 18C-34-2-17-32 6-27C27-23 31 1 13 12C2 19 10 28-6 27C-12 26-14
 // Two sides of one solid tag. The cover slides up to the brass stop.
 function brass(reverse) {
   const name = reverse ? 'inside' : 'outside'
-  const sides = `<path fill="#4f2514" fill-rule="evenodd" d="${tag}" transform="translate(0 6)"/>
-    <path fill="#975525" fill-rule="evenodd" d="${tag}" transform="translate(0 3)"/>
-    <path fill="url(#brass-${name})" fill-rule="evenodd" stroke="#ffefb7" stroke-width="1.7" d="${tag}"/>
+  const sides = `<path fill="url(#brass-${name})" fill-rule="evenodd" stroke="#ffefb7" stroke-width="1.7" d="${tag}"/>
     <path d="M21 65L65 17H157L202 65V184L162 225H59L21 184Z" stroke="#6c3a1b" stroke-width="2.1" fill="none"/>
     <path d="M23 68L67 20H155L200 67V182L160 222H61L23 182Z" stroke="#ffe5ac" stroke-width="1.2" fill="none"/>
     <circle cx="111" cy="43" r="14" stroke="#764524" stroke-width="4" fill="none"/>
@@ -27,8 +25,16 @@ function brass(reverse) {
       <rect x="-38" y="-12" width="10" height="26" rx="5" fill="#7b4321"/>
       <path d="M-52 0h12m-5-5 5 5-5 5" stroke="#7b4321" stroke-width="2" fill="none"/>
     </g>
-    <path d="M84 184H138" stroke="#552617" stroke-width="12" stroke-linecap="round"/>
-    <path class="tagCatch" d="M84 184H104" stroke="#c14e37" stroke-width="9" stroke-linecap="round"/>`
+    <rect x="76" y="177" width="70" height="16" rx="8" fill="#ffe8a3"/>
+    <rect class="tagTrack" x="76" y="174.5" width="70" height="16" rx="8" fill="#4a2113"/>
+    <rect x="78" y="180" width="66" height="11" rx="5.5" fill="#703c22"/>
+    <g class="tagCatch">
+      <rect x="78" y="176" width="32" height="15" rx="7" fill="#6c2415"/>
+      <rect x="78" y="174" width="32" height="14" rx="7" fill="#ce4932" stroke="#802815"/>
+      <path d="M81 179Q82 176 86 176H102Q106 176 107 179" fill="none" stroke="#ffac7d" stroke-linecap="round"/>
+      <path d="M90 178v6m4-6v6m4-6v6" stroke="#8c2c1d" stroke-linecap="round" stroke-width="2"/>
+      <path d="M91 179v5m4-5v5m4-5v5" stroke="#ff8e5f" stroke-linecap="round"/>
+    </g>`
   const face = reverse ? `<path d="${slot}" fill="#352f27" stroke="#fff2ae" stroke-width="2"/>
     <rect x="58" y="97" width="105" height="80" rx="10" fill="#151f20"/>
     ${pins}
@@ -36,8 +42,11 @@ function brass(reverse) {
       <rect x="71" y="100" width="82" height="74" rx="9" fill="#355b51" stroke="#b4bc76" stroke-width="1.4"/>
       <path d="M72 110H85L96 120M72 153H86L97 142M152 111H135L126 120M152 164H141L125 148M72 130H95M152 130H119" fill="none" stroke="#abbb74" stroke-width="1.3"/>
       <rect x="93" y="113" width="36" height="47" rx="12" fill="#112829" stroke="#d6bf71" stroke-width="1.7"/>
-      <path d="M109 144c0-6 6-8 6-14" stroke-width="2" stroke="#e8edb9" fill="none"/>
-      <circle class="tagIndicator" cx="111" cy="137" r="4" fill="#b4ffe8"/>
+      <g transform="translate(112 136) scale(.45)" fill="none" stroke="#e8edb9" stroke-width="3.4" stroke-linecap="round">
+        <path d="${ear}"/>
+        <path d="M-31 -8v16" stroke-width="7"/>
+      </g>
+      <circle class="tagIndicator" cx="111" cy="154" r="3" fill="#b4ffe8"/>
     </g>
     <g class="tagLid">${lid}</g>` :
     `<g transform="translate(111 114)" fill="#734021" stroke="#ffdfa1" stroke-width="1.1">
@@ -53,18 +62,6 @@ function brass(reverse) {
     ${sides}${rivets}${face}
     <path d="M39 54l36-30M47 50l8-6M21 101l29-30M39 133l-6 6M196 146l-8 8M98 224l21-14M145 219l25-22" stroke="#ffedc8" stroke-opacity=".5" fill="none"/>
   </svg>`
-}
-
-function receipt() {
-  return `<div class="tokenSlip" aria-hidden="true">
-    <strong>${tr('РОВНОЕ', 'ROVNOYE')}</strong>
-    <small>${tr('ГОРНОЕ УПРАВЛЕНИЕ', 'MINE OFFICE')}</small>
-    <hr><span>${tr('НАРЯД НА СМЕНУ', 'SHIFT SLIP')}</span>
-    <b>№ 7–20</b>
-    <span>${tr('ДЕНЬ ВЫДАЧИ', 'DATE OF ISSUE')}</span>
-    <em>${tr('ЗАВТРА', 'TOMORROW')}</em>
-    <hr><i></i>
-  </div>`
 }
 
 const profile = `<svg class="tagProfile" viewBox="0 0 380 320" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -83,120 +80,176 @@ const profile = `<svg class="tagProfile" viewBox="0 0 380 320" fill="none" strok
   <path class="tagCircuit" d="M151 163L131 130V106L159 78H190L206 62H238L260 84V104L282 126" stroke="#85f4dc" stroke-width="3"/>
 </svg>`
 
-const pages = {
-  front: {
-    title: ['Чужая смена', 'Somebody’s shift'],
-    note: ['Принтер на столе выплюнул наряд на смену. Номер совпадает с жетоном. Дата выдачи — завтра.',
-      'A shift slip just came out of the printer. Same number as the token. It’s dated tomorrow.'],
-    action: ['Перевернуть жетон', 'Turn the token over'],
-    button: 'turn-token',
-  },
-  reverse: {
-    title: ['Тонкий шов', 'A hairline seam'],
-    note: ['Вместо фамилии выгравировано ухо. Под ним крошечная красная защёлка. Латунь вокруг неё тёплая.',
-      'Where a name should be, someone engraved an ear. The brass feels warm around a tiny red catch.'],
-    action: ['Сдвинуть защёлку', 'Slide the catch'],
-    button: 'open-seal',
-  },
-  open: {
-    title: ['Вкладыш', 'The insert'],
-    note: ['Внутри пластинка тоньше бумаги. При повороте головы она тихо щёлкает. На гравировке такая же пластинка за ухом.',
-      'A wafer thinner than paper clicks softly when you turn your head. The engraving shows it tucked behind an ear.'],
-    action: ['Закрепить за ухом', 'Attach behind ear'],
-    button: 'install-chip',
-  },
-  fitting: {
-    title: ['Приём сигнала', 'Acquiring signal'],
-    note: ['Проверка слуха. Слышите этот текст?', 'Hearing test. Can you hear this sentence?'],
-  },
-  linked: {
-    title: ['С возвращением', 'Welcome back'],
-    note: ['Нейросвязь установлена. В полночь поле телепортации вернёт домой вас и всё, что на вас надето. Содержимое сумки едет за свой счёт.\n\nБлижайший считыватель смены подаёт сигнал из старого телевизора напротив дома.',
-      'Neural link established. At midnight the teleport field takes you and your worn gear home. Your bag’s contents must arrange their own transport.\n\nA shift reader is transmitting from the old TV across from home.'],
-    action: ['Принято', 'Acknowledge'],
-    button: 'token-finish',
-  },
+// Join the two plates. A rim remains visible when the tag is edge-on.
+function rim() {
+  const corners = [[14, 61], [62, 10], [160, 10], [209, 61], [209, 187], [165, 232], [56, 232], [14, 187]]
+  return corners.map(([x, y], i) => {
+    const [u, v] = corners[(i + 1) % corners.length]
+    return `<i style="left:${x / 222 * 100}%;top:${y / 244 * 100}%;width:${Math.hypot(u - x, v - y) / 222 * 100}%;
+      transform:translateY(-50%) rotateZ(${Math.atan2(v - y, u - x)}rad) rotateX(90deg)"></i>`
+  }).join('')
 }
 
-export function inspectToken(root, installed, reduced = false) {
-  if (root.querySelector('[data-token-scene]')) return
+export function inspectToken({ panel, bag, equip, reduced }) {
   const calm = reduced || matchMedia('(prefers-reduced-motion: reduce)').matches
-  const scene = document.createElement('dialog')
-  scene.setAttribute('aria-labelledby', 'tokenTitle')
-  scene.setAttribute('aria-describedby', 'tokenNote')
-  scene.classList.toggle('still', calm)
-  scene.innerHTML = `<div class="tokenDesk" aria-hidden="true">
-      ${receipt()}
-      <div class="tokenDisc">${brass(false)}${brass(true)}</div>
-      ${profile}
-    </div>
-    <section class="tokenReading">
-      <header>${tr('РОВНОЕ', 'ROVNOYE')} <span>7–20</span></header>
-      <div aria-live="polite" aria-atomic="true"><h2 id="tokenTitle"></h2><p id="tokenNote"></p></div>
-      <div class="tokenActions"><button class="tokenNext"></button>
-        <button data-stow-token>${tr('Убрать', 'Put away')}</button></div>
-    </section>`
-  const next = scene.querySelector('.tokenNext')
-  const stow = scene.querySelector('[data-stow-token]')
-  let timer, ready
-  function show(state) {
-    const page = pages[state]
-    scene.dataset.tokenScene = state
-    scene.querySelector('h2').textContent = tr(...page.title)
-    scene.querySelector('p').textContent = tr(...page.note)
-    stow.hidden = state === 'fitting' || state === 'linked'
-    next.hidden = !page.action
-    if (ready) next.removeAttribute('data-' + ready)
-    ready = page.button
-    if (ready) {
-      next.setAttribute('data-' + ready, '')
-      next.textContent = tr(...page.action)
-      next.disabled = state === 'reverse' || state === 'open'
-      if (next.disabled) {
-        scene.focus({ preventScroll: true })
-        timer = setTimeout(() => {
-          next.disabled = false
-          if (document.activeElement === scene) next.focus({ preventScroll: true })
-        }, calm ? 260 : 560)
-      }
+  const paper = panel.querySelector('.inspectPaper'), stage = panel.querySelector('.inspectStage')
+  const surface = stage.querySelector('canvas'), dock = panel.querySelector('.inspectDock')
+  paper.hidden = false
+  paper.setAttribute('aria-hidden', 'false')
+  paper.classList.add('tokenPaper')
+  paper.innerHTML = `<div class="tokenDisc">${brass(false)}${rim()}${brass(true)}</div>`
+  const disc = paper.firstElementChild, latch = disc.querySelector('.tagCatch')
+  const track = disc.querySelector('.tagTrack')
+  disc.classList.toggle('still', calm)
+  disc.classList.toggle('unsealed', !!bag.tokenOpen)
+  const strip = document.createElement('aside')
+  strip.className = 'tokenAction'
+  strip.setAttribute('role', 'status')
+  strip.hidden = true
+  dock.prepend(strip)
+  let clear = false, switched = false, sliding, animation, timer, current, lastView, disposed = false
+
+  function controls(next) {
+    if (disposed || next === current) return
+    current = next
+    const active = next === 'latch'
+    latch.setAttribute('tabindex', active ? '0' : '-1')
+    latch.setAttribute('aria-disabled', String(!active))
+    if (surface.style) surface.style.cursor = ''
+    strip.hidden = !next || active
+    strip.replaceChildren()
+    if (!next || active) return
+    if (next === 'worn') strip.textContent = tr('На связи · 7–20', 'Connected · 7–20')
+    else if (next === 'fitting') strip.textContent = tr('Проверка слуха. Слышите этот текст?', 'Hearing test. Can you hear this sentence?')
+    else if (next === 'failed') strip.textContent = tr('Не удалось сохранить. Попробуй ещё раз.', 'Couldn’t save. Please try again.')
+    else if (next === 'opening') strip.textContent = tr('Щёлк.', 'Click.')
+    else {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.setAttribute('aria-keyshortcuts', 'E')
+      button.setAttribute('data-install-chip', '')
+      button.textContent = tr('Закрепить за ухом', 'Attach behind ear') + ' · E'
+      button.onclick = () => { if (button.parentNode === strip) act() }
+      strip.append(button)
     }
-    if (state === 'fitting') timer = setTimeout(() => {
-      if (!scene.open) return
-      show('linked')
-      next.focus()
-    }, calm ? 0 : 2550)
   }
-  function leave(commit) {
-    clearTimeout(timer)
-    scene.close()
-    scene.remove()
-    if (commit) installed()
-    else root.querySelector('[data-inspect-token]')?.focus({ preventScroll: true })
+
+  function refresh() {
+    if (animation || switched || disposed) return
+    controls(!bag.hasToken ? '' : bag.neural ? 'worn' : !clear ? '' : bag.tokenOpen ? 'attach' : 'latch')
   }
-  scene.onclick = event => {
-    event.stopPropagation()
-    if (event.target === stow) return leave(false)
-    if (next.hidden || next.disabled) return
-    // Examining the object directly is safe. Attaching it always takes
-    // the explicit choice below the description.
-    const handling = ready === 'turn-token' || ready === 'open-seal'
-    if (event.target !== next && !(handling && event.target.closest('.tokenDisc'))) return
-    if (ready === 'turn-token') show('reverse')
-    else if (ready === 'open-seal') show('open')
-    else if (ready === 'install-chip') show('fitting')
-    else if (ready === 'token-finish') leave(true)
+
+  function wait(ms) {
+    switched = true
+    timer = setTimeout(() => {
+      animation?.remove()
+      animation = null
+      switched = false
+      if (lastView) draw(lastView)
+    }, ms)
   }
-  scene.oncancel = e => {
-    e.preventDefault()
-    if (!stow.hidden) leave(false)
-    else if (ready === 'token-finish') leave(true)
+
+  function act() {
+    if (!clear || disposed || switched || !bag.hasToken || bag.neural || !panel.closest('dialog')?.open) return
+    if (current === 'latch' && !bag.tokenOpen) {
+      if (!bag.studyToken()) {
+        controls('failed')
+        return wait(1300)
+      }
+      disc.classList.add('unsealed')
+      controls('opening')
+      wait(calm ? 450 : 560)
+    } else if (current === 'attach' && bag.tokenOpen) {
+      if (!equip()) {
+        controls('failed')
+        return wait(1300)
+      }
+      if (disposed) return
+      stage.insertAdjacentHTML('beforeend', profile)
+      animation = stage.lastElementChild
+      animation.classList.toggle('still', calm)
+      controls('fitting')
+      wait(calm ? 1350 : 2450)
+    }
   }
-  scene.onkeydown = e => {
-    e.stopPropagation()
-    if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
+
+  function draw(view) {
+    if (disposed) return
+    lastView = view
+    const { yaw, pitch, zoom, panX, panY } = view
+    paper.style.transform = `translate(${panX * 100}%, ${panY * 100}%) scale(${zoom})`
+    disc.style.transform = `rotateX(${-pitch}rad) rotateY(${yaw}rad)`
+    clear = -Math.cos(yaw) * Math.cos(pitch) >= .7
+    if (clear && zoom > 1.25) {
+      const part = (bag.tokenOpen ? disc.querySelector('.tagIndicator') : latch).getBoundingClientRect()
+      const rect = stage.getBoundingClientRect()
+      clear = part.right > rect.left && part.left < rect.right && part.bottom > rect.top && part.top < rect.bottom
+    }
+    refresh()
   }
-  scene.onpointerdown = scene.onpointerup = e => e.stopPropagation()
-  show('front')
-  root.append(scene)
-  scene.showModal()
+
+  latch.setAttribute('role', 'button')
+  latch.setAttribute('aria-label', tr('Красная защёлка', 'Red catch'))
+  latch.closest?.('svg')?.removeAttribute('aria-hidden')
+
+  // Keep the hit area attached to the projected brass face through pan and zoom.
+  function underPointer(e, box) {
+    const pad = e.pointerType === 'touch' ? 19 : 10
+    return Math.abs(e.clientX - (box.left + box.right) / 2) <= box.width / 2 + pad &&
+      Math.abs(e.clientY - (box.top + box.bottom) / 2) <= box.height / 2 + pad
+  }
+  function drag(e) {
+    if (e.type === 'pointermove' && !sliding && !e.buttons && current === 'latch' && surface.style)
+      surface.style.cursor = underPointer(e, latch.getBoundingClientRect()) ? 'pointer' : ''
+    if (e.type === 'pointerdown') {
+      if (sliding || e.button || current !== 'latch' || !e.isPrimary || e.shiftKey) return
+      const box = latch.getBoundingClientRect(), rail = track.getBoundingClientRect()
+      const x = box.left + box.width / 2, y = box.top + box.height / 2
+      if (!underPointer(e, box)) return
+      const dx = rail.left + rail.right - 2 * x, dy = rail.top + rail.bottom - 2 * y
+      sliding = { id: e.pointerId, x: e.clientX, y: e.clientY, dx, dy, t: 0, tap: true }
+      surface.setPointerCapture(e.pointerId)
+      latch.style.transition = 'none'
+    }
+    if (sliding?.id !== e.pointerId) return
+    e.stopImmediatePropagation()
+    if (e.type === 'pointermove') {
+      const { x, y, dx, dy } = sliding
+      const t = ((e.clientX - x) * dx + (e.clientY - y) * dy) / Math.max(1, dx * dx + dy * dy)
+      if (Math.hypot(e.clientX - x, e.clientY - y) > (e.pointerType === 'touch' ? 10 : 5)) sliding.tap = false
+      sliding.t = Math.max(0, Math.min(1, t))
+      latch.style.transform = `translateX(${sliding.t * 34}px)`
+    } else if (e.type !== 'pointerdown') {
+      const done = e.type === 'pointerup' && (sliding.t >= .65 ||
+        sliding.tap && underPointer(e, latch.getBoundingClientRect()))
+      sliding = null
+      latch.style.removeProperty('transition')
+      latch.style.removeProperty('transform')
+      if (done && current === 'latch') act()
+    }
+  }
+  const events = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture']
+  for (const name of events) surface.addEventListener(name, drag, true)
+  return {
+    draw,
+    key(k) {
+      if (current === 'latch') {
+        if (document.activeElement !== latch || (k !== 'enter' && k !== ' ')) return false
+        surface.focus?.({ preventScroll: true })
+      } else if (k !== 'e' && k !== 'KeyE') return false
+      act()
+      return true
+    },
+    dispose() {
+      disposed = true
+      clearTimeout(timer)
+      for (const name of events) surface.removeEventListener(name, drag, true)
+      strip.remove()
+      animation?.remove()
+      disc.remove()
+      paper.setAttribute('aria-hidden', 'true')
+      paper.classList.remove('tokenPaper')
+      paper.style.removeProperty('transform')
+    },
+  }
 }

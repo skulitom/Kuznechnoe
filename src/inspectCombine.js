@@ -1,0 +1,232 @@
+import { Backpack, ChevronLeft, ChevronRight, Combine, Footprints, HardHat, Package, X } from 'lucide'
+import { bagArt } from './bagArt.js'
+import { tokenArt } from './collection.js'
+import { dialId, sockets } from './dialPlan.js'
+import { garmentArt } from './equipmentPortrait.js'
+import { fitting, fitIds, toolOf } from './fitPlan.js'
+import { isRest } from './foodPlan.js'
+import { story } from './gameMode.js'
+import { carried } from './items.js'
+import { tr } from './language.js'
+import { inspectionName } from './pocketMirror.js'
+import { heldHelmet } from './powerHousePlan.js'
+import { layerRack, shoeRack } from './shoes.js'
+import { deckId, isTape, tapeIds, tapeNumber } from './tapeList.js'
+
+export function receiverName(s, id) {
+  const fitted = id === deckId && toolOf(id, s.deck?.fit)
+  return fitted ? tr(...fitted.name) : inspectionName(id)
+}
+
+// The same pair works from either end. Only show a result once both pieces
+// belong to this walker, even if another player's equipment is within reach.
+function pairing(s, bag, a, b, combine) {
+  const [host, part] = a === deckId || a === dialId ? [a, b] : [b, a]
+  const mismatch = tr('Не подходит', 'Doesn’t fit')
+  const strap = host === deckId && part === 'backpack'
+  if (host === part || !bag.portions(host) || !(strap ? bag.hasPack : bag.portions(part))) return { reason: mismatch }
+  const walk = tr('Только на прогулке', 'Only while walking')
+  if (host === dialId && sockets.includes(part) && story() && combine.fitDial) {
+    const pos = sockets.indexOf(part)
+    if (pos < bag.dial) return { reason: tr('Уже установлено', 'Already fitted') }
+    if (pos !== bag.dial || s.dial !== bag.dial) return { reason: tr('Не тот разъём', 'Wrong socket') }
+    if (s.mode !== 'walk') return { reason: walk }
+    const result = [tr('Часы', 'Time'), tr('Погода', 'Weather'), tr('Время года', 'Season')][pos]
+    return { action: 'socket', part, result }
+  }
+  if (host !== deckId) return { reason: mismatch }
+  if (strap) {
+    const fit = s.deck?.fit
+    const action = bag.receiver ? 'detachReceiver' : 'attachReceiver'
+    if (!story() || !combine[action] || !toolOf(host, fit)?.far) return { reason: mismatch }
+    if (s.mode !== 'walk') return { reason: walk }
+    if (!bag.pack) return { reason: tr('Сначала наденьте рюкзак', 'Equip backpack first') }
+    const player = combine.music?.()
+    if (!s.deck.mine || s.tapes || s.deck.swap > 0 || player && (!player.mine() || !player.handy()))
+      return { reason: tr('Приёмник занят', 'Receiver busy') }
+    const result = bag.receiver ? tr('Снять с лямки', 'Detach from strap') : tr('Закрепить на лямке', 'Attach to strap')
+    return { action, part, fit, result }
+  }
+  const tape = isTape(part), index = fitting(host, part)
+  if (tape ? !combine.changeTape : !combine.fitPart || index === undefined) return { reason: mismatch }
+  if (s.mode !== 'walk') return { reason: walk }
+  const player = combine.music?.()
+  if (!player?.mine() || !player.handy()) return { reason: tr('Магнитофон занят', 'Player busy') }
+  const back = tape ? tapeIds[s.deck.tape] : fitIds[s.deck.fit]
+  if (back === part) return { reason: tr('Уже внутри', 'Already inside') }
+  if (tape) return { action: 'insert', part, back, result: tr('Вставить и играть', 'Insert and play') }
+  return { action: 'refit', part, back, result: tr(...toolOf(host, index).name) }
+}
+
+// carried() keeps individual tapes and parts distinct and includes clipped
+// tools. The rest of the clothing can be worn or stowed, never both.
+export function combineChoices(s, bag, id, combine) {
+  const items = carried(s, bag, false).filter(item => item.count !== 0 && !isRest(item.id))
+  for (const key of bag.rests()) items.push({ id: key, name: inspectionName(key), count: bag.amount(key) })
+  const gear = ['watch', 'light']
+  if (bag.hasToken) gear.push('token')
+  if (heldHelmet(s)) gear.push('helmet')
+  if (bag.hasPack) gear.push('backpack')
+  for (const pair of shoeRack) if (bag.hasPair(pair.id)) gear.push(pair.id)
+  for (const layer of layerRack) if (bag.hasLayer(layer.id)) gear.push(layer.id)
+  for (const key of gear) {
+    const shape = key === 'helmet' ? HardHat : key === 'backpack' ? Backpack : Footprints
+    const art = key === 'token' ? tokenArt : garmentArt(key, 0, bag.hasLayer(key))
+    items.push({ id: key, name: inspectionName(key), art, shape })
+  }
+  return items.filter(item => item.id !== id)
+    .map(item => ({ ...item, ...pairing(s, bag, id, item.id, combine) }))
+    .sort((a, b) => Number(!!a.reason) - Number(!!b.reason))
+}
+
+// A handover, day change or a late reply from the host can invalidate the
+// preview. Don't substitute another part or displace a different cassette.
+export function joinPair(s, bag, id, selected, combine) {
+  const plan = pairing(s, bag, id, selected.id, combine)
+  if (!plan.action || plan.action !== selected.action || plan.part !== selected.part ||
+      plan.back !== selected.back || plan.fit !== selected.fit) return false
+  if (plan.action === 'attachReceiver' || plan.action === 'detachReceiver') return combine[plan.action]()
+  if (plan.action === 'socket') {
+    const before = bag.dial
+    combine.fitDial(plan.part)
+    if (bag.dial !== before + 1) return false
+    combine.refresh?.()
+    return true
+  }
+  const done = plan.action === 'insert' ? combine.changeTape(tapeNumber(plan.part)) : combine.fitPart(plan.part)
+  if (!done || done === 'refused') return false
+  if (s.food === plan.part) combine.hold?.(bag.receiver ? null : deckId)
+  return true
+}
+
+export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
+  if (!combine) return
+  const host = panel.querySelector('[data-combine-host]')
+  const title = tr('Соединить', 'Combine')
+  host.innerHTML = `<button data-combine aria-label="${title}" aria-keyshortcuts="C" title="${title} · C"
+    aria-expanded="false">${icon(Combine, 19)}<span>${title} · C</span></button>`
+  const toggle = host.firstElementChild
+  let menu, observer, page, pages, selected, choices, covered
+  const active = () => panel.isConnected && panel.closest('dialog')?.open && panel.dataset.item === id
+  const turn = by => {
+    if (page + by < 0 || page + by >= pages) return
+    page += by
+    selected = null
+    draw()
+  }
+  function dismiss() {
+    if (!menu) return
+    observer.disconnect()
+    menu.remove()
+    menu = null
+    for (const sibling of covered) sibling.inert = false
+    toggle.setAttribute('aria-expanded', 'false')
+    if (active()) toggle.focus({ preventScroll: true })
+  }
+  function draw() {
+    if (!menu) return
+    const list = menu.querySelector('.combineList')
+    const cols = list.clientWidth >= 460 ? 2 : 1
+    const size = cols * Math.max(1, Math.floor((list.clientHeight + 8) / 74))
+    pages = Math.max(1, Math.ceil(choices.length / size))
+    page = selected ? Math.floor(choices.indexOf(selected) / size) : Math.min(page, pages - 1)
+    menu.querySelector('[data-pair-prev]').disabled = page === 0
+    menu.querySelector('[data-pair-next]').disabled = page + 1 === pages
+    menu.querySelector('.combinePage').textContent = (page + 1) + ' / ' + pages
+    menu.querySelector('.combinePages').hidden = pages <= 1
+    list.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`
+    list.innerHTML = choices.slice(page * size, (page + 1) * size).map(item => {
+      const count = item.count > 1 ? ' × ' + item.count : ''
+      return `<button data-pair="${item.id}" aria-pressed="${selected === item}" ${item.reason ? 'disabled' : ''}>
+        ${item.art || bagArt(item) || icon(item.shape || Package, 28)}
+        <span>${item.name}${count}<small>${item.reason || item.result}</small></span></button>`
+    }).join('')
+    describe()
+  }
+  function describe() {
+    const action = menu.querySelector('[data-join]')
+    action.disabled = !selected
+    action.textContent = selected?.action === 'insert' ? tr('Играть', 'Play')
+      : selected?.action === 'attachReceiver' ? tr('Закрепить', 'Attach')
+      : selected?.action === 'detachReceiver' ? tr('Снять', 'Detach') : tr('Установить', 'Fit')
+    const status = menu.querySelector('[role=status]')
+    if (selected) {
+      status.textContent = selected.name + (selected.back ?
+        tr(' · В карманы — ', ' · To pockets — ') + inspectionName(selected.back) : ' → ' + selected.result)
+    } else status.textContent = choices.some(item => item.action)
+      ? tr('С чем соединить?', 'Choose an item to combine.')
+      : tr('Подходящих вещей при себе нет.', 'Nothing you have fits.')
+  }
+  function open() {
+    if (menu || !active()) return
+    page = 0
+    selected = null
+    choices = combineChoices(s, bag, id, combine)
+    menu = document.createElement('div')
+    menu.className = 'combineShade'
+    menu.setAttribute('role', 'dialog')
+    menu.setAttribute('aria-modal', 'true')
+    menu.setAttribute('aria-label', title)
+    const button = (key, shape, name) => `<button data-pair-${key} aria-label="${name}">${icon(shape, 19)}</button>`
+    menu.innerHTML = `<section class="combineBox">
+      <div class="combineHeading">${icon(Combine, 22)}<h3>${receiverName(s, id)}</h3>
+        ${button('close', X, tr('Назад', 'Back'))}</div>
+      <div class="combineList"></div>
+      <div class="combinePages">
+        ${button('prev', ChevronLeft, tr('Назад', 'Previous page'))}
+        <span class="combinePage"></span>
+        ${button('next', ChevronRight, tr('Далее', 'Next page'))}
+      </div>
+      <div class="combineConfirm"><span role="status"></span><button data-join disabled></button></div>
+    </section>`
+    covered = [...panel.children].filter(sibling => !sibling.inert)
+    for (const sibling of covered) sibling.inert = true
+    panel.append(menu)
+    toggle.setAttribute('aria-expanded', 'true')
+    menu.onclick = e => {
+      e.stopPropagation()
+      if (e.target === menu) return dismiss()
+      const button = e.target.closest('button')
+      if (!menu || !active() || !button || button.disabled) return
+      const data = button.dataset
+      if ('pairClose' in data) return dismiss()
+      if ('pairPrev' in data) return turn(-1)
+      if ('pairNext' in data) return turn(1)
+      if (data.pair) {
+        selected = choices.find(item => item.id === data.pair && item.action)
+        for (const row of menu.querySelectorAll('[data-pair]')) row.setAttribute('aria-pressed', String(row === button))
+        describe()
+      } else if ('join' in data && selected) {
+        button.disabled = true
+        if (joinPair(s, bag, id, selected, combine)) {
+          dismiss()
+          close()
+          return
+        }
+        selected = null
+        choices = combineChoices(s, bag, id, combine)
+        draw()
+        menu.querySelector('[role=status]').textContent = tr('Не получилось. Проверьте вещи.', 'Couldn’t fit that. Check your items.')
+      }
+    }
+    observer = new ResizeObserver(draw)
+    observer.observe(menu.querySelector('.combineList'))
+    menu.querySelector('[data-pair-close]').focus({ preventScroll: true })
+  }
+  toggle.onclick = open
+  return {
+    key(k) {
+      if (!menu && k !== 'c') return false
+      if (!menu) open()
+      else if (['c', 'escape', 'r'].includes(k)) dismiss()
+      else if (['pageup', 'arrowleft'].includes(k)) turn(-1)
+      else if (['pagedown', 'arrowright'].includes(k)) turn(1)
+      else return !['tab', 'enter', ' '].includes(k)
+      return true
+    },
+    dispose() {
+      dismiss()
+      toggle.remove()
+    },
+  }
+}

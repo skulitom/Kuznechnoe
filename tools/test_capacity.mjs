@@ -1,3 +1,4 @@
+import { collectToken } from './tokenFixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { play } from '../src/gameMode.js'
@@ -167,7 +168,7 @@ test('clothing must be found before wearing, stays put while climbing and resets
   assert.deepEqual(kinds(s, now).map(i => i.id), ['backpack', 'coat', 'studs'])
   for (const [place, id] of [['coat', 'coat'], ['feet', 'studs'], ['back', 'backpack']]) assert.ok(changeWear(s, now, place, id))
   assert.deepEqual(kinds(s, now), [])
-  assert.ok(now.takeToken() && now.installChip() && now.registerKit())
+  assert.ok(collectToken(now) && now.installChip() && now.registerKit())
   for (const place of ['feet', 'coat', 'back']) assert.ok(changeWear(s, now, place, null))
   now.nextDay({ gear: true, limit: 0 })
   assert.deepEqual(kinds(s, load()), [])

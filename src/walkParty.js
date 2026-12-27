@@ -120,6 +120,7 @@ export function position(s, player) {
     ...(s.use && { use: writeUse(s.use) }),
     ...(s.cast && { cast: s.cast.map(round) }),
     ...(s.pack && { pack: true }),
+    ...(story() && s.pack && s.neural && s.receiver && { receiver: true }),
     ...(s.mapper && { mapper: true }),
     ...(validDial(s.dial) && { dial: s.dial }),
     ...((s.offer || s.tied) && { up: s.offer ?? 'tied' }),
@@ -256,6 +257,7 @@ export function readPosition(raw, short) {
         Math.hypot(x - p.x, y - p.y, z - p.z) <= reach[kind] + 6) pose.cast = p.cast
   }
   if (p.pack === true) pose.pack = true
+  if (story() && pose.pack && p.receiver === true) pose.receiver = true
   if (p.mapper === true) pose.mapper = true
   if (validDial(p.dial)) pose.dial = p.dial
   if (ups.includes(p.up)) pose.up = p.up
@@ -299,7 +301,7 @@ export function passOn(raw, pose = readPosition(raw)) {
 // crouch depth or a burning fuse must not consume the extra action packet.
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'ride', 'heels', 'disc', 'lean',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'line', 'fish',
-  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'dial', 'up', 'hold', 'torch', 'helmet', 'packedHelmet', 'pc', 'hid', 'sore', 'busy']
+  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'receiver', 'dial', 'up', 'hold', 'torch', 'helmet', 'packedHelmet', 'pc', 'hid', 'sore', 'busy']
 function changedAction(a, b) {
   // A sled turns under whoever sits on it, so only sitting down and getting up count.
   if (!!a.cast !== !!b.cast || a.cycle?.id !== b.cycle?.id) return true

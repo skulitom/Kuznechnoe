@@ -1,3 +1,4 @@
+import { collectToken } from './tokenFixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { play } from '../src/gameMode.js'
@@ -76,7 +77,7 @@ test('fitted parts stay in their sockets, loose parts leave individually despite
   const { load } = visit({ neural: false, issued: false })
   const bag = load()
   assert.equal(bag.installChip(), false)
-  assert.ok(bag.takeToken() && bag.installChip() && bag.registerKit())
+  assert.ok(collectToken(bag) && bag.installChip() && bag.registerKit())
   bag.takeDial(1)
   assert.ok(bag.clip('watch', 'pogoda'))
   assert.equal(bag.deposit('kondensator', a), false)
@@ -280,7 +281,7 @@ test('early dispatch stays in the personal crew bag and is disabled in Explore',
     return pocket(undefined, () => store, null)
   }
   const id = 'abcd1234abcd', bag = open(id)
-  assert.ok(bag.takeToken() && bag.installChip() && bag.registerKit())
+  assert.ok(collectToken(bag) && bag.installChip() && bag.registerKit())
   bag.buyFood('alenka', 3)
   assert.ok(bag.deposit('alenka', a) && bag.expedite())
   for (const other of [open(), open('abcd1234abce')]) {
@@ -304,7 +305,7 @@ test('bin access needs a personal chip and a shift, which the crew may share', (
   assert.equal(bag.binCapacity(3, true), 0)
   assert.equal(bag.deposit('alenka', a, 3, true), false)
   assert.equal(bag.recycleEmpties(true), 0)
-  assert.ok(bag.takeToken() && bag.installChip())
+  assert.ok(collectToken(bag) && bag.installChip())
   assert.equal(bag.binCapacity(3), 0)
   assert.equal(bag.deposit('alenka', a, 3), false)
   assert.equal(bag.recycleEmpties(), 0)

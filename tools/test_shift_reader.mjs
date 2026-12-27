@@ -1,3 +1,4 @@
+import { collectToken } from './tokenFixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
@@ -32,7 +33,7 @@ test('either approach to the TV leaves the plate, the board and the map separate
   const bag = pocket(undefined, null, null)
   const finds = lostPlay({ s, player, bag, ground: H })
   assert.ok(finds.gone(mapperId, mapperSpot))
-  assert.ok(bag.takeToken() && bag.installChip())
+  assert.ok(collectToken(bag) && bag.installChip())
   assert.ok(!finds.gone(mapperId, mapperSpot))
   const pets = neighbourhoodCats(new T.Scene(), H, undefined, dice(3), dice(12))
   const parts = foragePlay({ s, player, plants: [], more: partField(H) })

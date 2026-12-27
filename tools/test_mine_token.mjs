@@ -13,7 +13,7 @@ function study(u, d, aim = mineToken) {
   const [x, z] = stairPoint(halfWidth + u, -flatDepth - d)
   const yaw = Math.atan2(x - aim.x, z - aim.z)
   const pitch = Math.atan2(eye() - aim.y, Math.hypot(x - aim.x, z - aim.z))
-  return { x, z, mode: 'walk', stairStep: flatStep, yaw, pitch }
+  return { x, z, claimStage: 'sent', mode: 'walk', stairStep: flatStep, yaw, pitch }
 }
 const ray = s => new T.Raycaster(new T.Vector3(s.x, eye(), s.z),
   new T.Vector3(0, 0, -1).applyEuler(new T.Euler(-s.pitch, s.yaw, 0, 'YXZ')))
@@ -25,7 +25,7 @@ const target = (s, provider = tokenTarget) => provider(s, eye, p => {
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
 
-test('standing up from bed gives a clear sightline to the token without turning on the computer', () => {
+test('a delivered token is visible from beside the bed without turning on the computer', () => {
   const flat = new T.Group(), scene = new T.Scene(), show = tokenView(scene)
   apartment(flat, () => new T.Texture())
   const [x, z] = stairPoint(halfWidth, -flatDepth)
@@ -54,7 +54,7 @@ test('standing up from bed gives a clear sightline to the token without turning 
   assert.equal(target(blocked), undefined)
 })
 
-test('the token waits on old and fresh Story desks only until collected', () => {
+test('the delivered token waits only until collected', () => {
   const scene = new T.Scene(), show = tokenView(scene), s = study(4.5, -2.7)
   for (const change of [{ mode: 'map' }, { stairStep: 0 }, { hasToken: true }]) {
     show({ ...s, ...change })
@@ -84,13 +84,15 @@ test('pickup requires a deliberate look from beside the desk', () => {
 
 test('the printer feeds a single slip when the player turns from bed to desk', () => {
   const scene = new T.Scene(), show = tokenView(scene)
-  const s = { ...study(...beds[0].exits[0], printerTray), watch: { day: 1 } }
+  const s = { ...study(...beds[0].exits[0], printerTray), claimStage: '', watch: { day: 1 } }
   show({ ...s, seat: { woken: true, lying: true } }, 1)
   show({ ...s, seatMotion: {} }, 2)
   show({ ...s, yaw: s.yaw + Math.PI }, 10)
-  assert.equal(scene.children.length, 1)
+  assert.equal(scene.children.length, 0)
+  assert.equal(target(s, printerTarget).kind, 'slip')
+  assert.equal(target(s), undefined)
   show(s, 11)
-  const paper = scene.children[1]
+  const paper = scene.children[0]
   assert.ok(paper.visible)
   const distance = () => paper.position.distanceTo(printerTray)
   assert.equal(distance(), 0)
@@ -117,18 +119,18 @@ test('the printer feeds a single slip when the player turns from bed to desk', (
   assert.ok(!paper.visible)
 })
 
-test('the cue respects reduced motion and skips resumed walks, later days and Explore', () => {
-  const s = { ...study(...beds[0].exits[0], printerTray), watch: { day: 1 } }
+test('the cue works on resumed and later days, respects reduced motion and skips Explore', () => {
+  const s = { ...study(...beds[0].exits[0], printerTray), claimStage: '', watch: { day: 1 } }
   for (const change of [{ watch: { day: 2 } }, { neural: true }, { hasToken: true }, null]) {
     const scene = new T.Scene(), show = tokenView(scene)
     if (change) show({ ...s, ...change, seat: { woken: true } }, 1)
     show({ ...s, ...change }, 2)
-    assert.equal(scene.children.length, change?.hasToken ? 0 : 1)
+    assert.equal(scene.children.length, change?.hasToken || change?.neural ? 0 : 1)
   }
   const scene = new T.Scene(), show = tokenView(scene, true)
   show({ ...s, seat: { woken: true } }, 1)
   show(s, 2)
-  const paper = scene.children[1]
+  const paper = scene.children[0]
   assert.ok(Math.abs(paper.position.distanceTo(printerTray) - .18) < .001)
   play('explore')
   show(s, 3)
@@ -137,11 +139,12 @@ test('the cue respects reduced motion and skips resumed walks, later days and Ex
 
 test('a second sheet feeds on a walk home and stays available after reading it', () => {
   const scene = new T.Scene(), show = tokenView(scene)
-  const start = { ...study(...beds[0].exits[0], printerTray), watch: { day: 1 } }
+  const start = { ...study(...beds[0].exits[0], printerTray), claimStage: '', watch: { day: 1 } }
   show({ ...start, seat: { woken: true } }, 0)
   show(start, 1)
   show(start, 3)
-  const [token, slip] = scene.children
+  show({ ...start, claimStage: 'sent' }, 4)
+  const [slip, token] = scene.children
   const s = { ...study(5.25, -2.8, printerTray), watch: { day: 4 }, neural: true, hasToken: true, weighbill: 2 }
   assert.ok(!flatBlocked(5.25, -2.8))
   show({ ...s, stairStep: 0 }, 10)

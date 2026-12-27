@@ -1,0 +1,32 @@
+.claimDesk h2 { font-size: 21px; margin: 0 30px 18px 0 }
+.claimPaper {
+  background: repeating-linear-gradient(0deg, #965b3110 0 1px, transparent 1px 4px), #f6eacc;
+  color: #313e41;
+  font: 600 15px/1.45 ui-monospace, monospace;
+  display: grid;
+  gap: 5px;
+  padding: 17px;
+  border-radius: 3px;
+  box-shadow: 0 4px 8px #0003;
+  transform: rotate(-1deg);
+}
+.claimPaper > small { color: #923e2c; letter-spacing: .08em; border-bottom: 1px dashed; padding-bottom: 7px }
+.claimPaper > b, .claimActions, .claimKey { display: flex; align-items: center; gap: 8px }
+.claimPaper > b { font-size: 18px }
+.claimKey { justify-content: space-evenly; color: #305080; margin: 6px 0 }
+.claimKey span { display: grid; justify-items: center; gap: 4px }
+.inventoryBag .claimKey { color: var(--highlight) }
+.claimDesk p { margin: 20px 0; font-size: 15px; line-height: 1.5 }
+.claimActions button {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 12px 6px;
+  color: #102c31;
+  font-weight: 660;
+  background: #9ce7d9;
+  border-radius: 10px;
+  flex: 1;
+}
+.claimActions button:hover { background: #c6fff2 }
+.claimDesk [data-empty] { color: var(--faint); padding: 10px 6px; margin-top: 8px; font-size: 13px }

@@ -84,7 +84,7 @@ export function shiftReaderView(scene, ground, prepare, reduced) {
     const u = on ? Math.min(1, (time - since) / .36) : 0
     tag.position.x = -.053 + .106 * u * u * (3 - 2 * u)
     if (on) light.setHex(0x89e7a3)
-    else if (!s.neural) light.setHex(0x433629)
+    else if (!s.neural && s.claimStage !== 'copy') light.setHex(0x433629)
     else light.setHex(0xffb336).multiplyScalar(reduced ? 1 : .57 + .43 * lampAt(time))
   }
 }

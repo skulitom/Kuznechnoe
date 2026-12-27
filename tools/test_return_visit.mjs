@@ -1,3 +1,4 @@
+import { collectToken } from './tokenFixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { indoors } from '../src/ambience.js'
@@ -32,7 +33,7 @@ test('each named place unlocks only with a personal visit and an equipped map', 
   const { bag } = visit()
   bag.visit('power')
   assert.equal(returnStop('power', bag), undefined)
-  assert.ok(bag.takeToken() && bag.installChip())
+  assert.ok(collectToken(bag) && bag.installChip())
   bag.buyFood(mapperId)
   assert.equal(returnStop('power', bag)?.id, 'power')
   assert.equal(returnStop('quarry', bag), undefined)
@@ -77,7 +78,7 @@ test('neither a carried map nor a token enables travel before installation', () 
   assert.equal(bag.wornTools().map, mapperId)
   assert.equal(returnLanding('station', bag, player, []), undefined)
   assert.equal(tickets(s, bag), '')
-  assert.ok(bag.takeToken())
+  assert.ok(collectToken(bag))
   assert.deepEqual(returnStops(bag), [])
   assert.equal(returnStop('home', bag), undefined)
   assert.ok(bag.installChip())

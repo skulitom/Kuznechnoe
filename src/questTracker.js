@@ -1,3 +1,5 @@
+import { railwayTask } from './railwayLead.js'
+import { firstLead } from './claimDesk.js'
 import { Check, ChevronUp, ListChecks } from 'lucide'
 import { readPreference, savePreference } from './conditions.js'
 import { dialId, sockets, validDial } from './dialPlan.js'
@@ -178,11 +180,17 @@ function canStore(s, bag) {
 // The short line is for the walker. The second, in Inventory, can say
 // how today's lead connects to an earlier find.
 export function dayPlan(bits, s, bag) {
-  if (bag && !bag.neural) return bag.hasToken ? [{
-    task: 'token', after: 0,
-    text: ['Перевернуть жетон', 'Turn the token over'],
-    detail: ['На жетоне выбито 7–20. Почему он тёплый только с одной стороны?', 'The token is stamped 7–20. Why is only one side warm?'],
-  }] : []
+  if (bag && !bag.neural) {
+    const lead = bag.hasToken ? bag.tokenOpen ? {
+      text: ['Примерить вкладыш', 'Try the insert'],
+      detail: ['Под крышкой — гравировка уха. Открыть жетон в осмотре.', 'An ear is etched beneath the cover. Inspect the token again.'],
+    } : {
+      text: ['Тёплый шов на жетоне', 'A warm seam on the token'],
+      detail: ['На жетоне выбито 7–20. На ощупь одна сторона теплее. Осмотреть в сумке · R',
+        'The token is stamped 7–20. Only one side feels warm. Inspect in your bag · R'],
+    } : firstLead(bag)
+    return lead ? [{ task: 'token', after: 0, ...lead }] : []
+  }
   const area = neighbourhood(s), dark = s?.timeOfDay === 'night'
   const leads = new Map()
   const order = s ? [...(nearby[area] ?? []), ...roadOrder] : sharedOrder.slice()
@@ -211,7 +219,10 @@ export function dayPlan(bits, s, bag) {
         'The machine bears the same 7–20 mark as the handkerchief. Ask Grandma about the other side.'])
     if (show) add(mark, hook, ['Бабушка узнала свой узелок. Покажи ей крюк.',
       'Grandma asked to see her knot. Hold up the hook for her.'])
-    if (brew) add(tea, met,
+    if (brew) add(tea, met, bag?.portions('home-tea') ?
+      ['Чай уже у меня. Бабушка ждёт.', 'I have the tea. Grandma is waiting.'] : s?.tea?.breakfast & 1 ?
+      ['Бабушка уже налила чай. Возьми стакан со стола и посиди с ней.',
+        'Grandma poured the tea. Take your glass from the table and join her.'] :
       ['Бабушка попросила чаю. Вскипяти чайник, завари чай и подойди к ней со стаканом.',
         'Grandma asked for tea. Boil the kettle, brew a pot and take a glass to her.'])
   }
@@ -358,8 +369,8 @@ export function dayPlan(bits, s, bag) {
     if (area === 'flat' || area === 'bins') order.unshift(issued)
     else order.push(issued)
     add(issued, 0,
-      ['Чип нашёл считыватель на старом телевизоре напротив дома. Отметься, чтобы узнать, что он включает.',
-        'The chip detected a reader on the old TV across from home. Clock in to see what it switches on.'])
+      ['На старом телевизоре у баков было написано «Следующий сеанс — с жетоном».',
+        'The old TV by the bins said “Next transmission requires a token.”'])
   }
   const store = canStore(s, bag)
   if (current(issued) && bag?.neural && !current(clues.receipt) && (!bag.delivered || current(clues.copy) || bag.expressUsed) && !bag.parcel && !store) {
@@ -412,6 +423,11 @@ export function dayPlan(bits, s, bag) {
       'Midnight inspects bags. Deposit supplies in a bin and collect them from a different one tomorrow.'],
       ['Сдать припасы в бак', 'Leave supplies in a bin'])
   }
+  const train = bag && railwayTask(bag, s)
+  if (train) {
+    add('railway', 0, train.detail, train.text)
+    order.unshift('railway')
+  }
   return [...new Set(order)].filter(id => leads.has(id)).slice(0, 2).map(id => leads.get(id))
 }
 
@@ -426,7 +442,7 @@ export function questRows(bits, s, bag) {
 export function dayContext(s, bag) {
   return [neighbourhood(s), canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
     bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
-    bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.kerchief?.met, bag.kerchief?.tea, bag.kerchief?.mark, bag.kerchief?.inside, !!bag.portions(hookId), bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
+    bag.claimStage, bag.tokenOpen, bag.railway, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.kerchief?.met, bag.kerchief?.tea, bag.kerchief?.mark, bag.kerchief?.inside, !!bag.portions(hookId), bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),
     bag.noted.devices.has(dialId), !!bag.portions(wireId), !!(bag.portions(mapperId) || bag.portions(hookId) || bag.portions(wireId) || bag.portions(dialId))].join()
 }

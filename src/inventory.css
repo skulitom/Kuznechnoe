@@ -790,3 +790,22 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
     padding-block: 4px;
   }
 }
+
+/* One extra fitting under the portrait, once identified. */
+@media (width >= 840px) and (height >= 560px) {
+  .inventoryMirror .mirrorWardrobe:has([data-wear=ear]) .equipmentPortrait {
+    height: calc(var(--figure) - var(--high) - var(--space));
+  }
+  .inventoryMirror .mirrorWardrobe [data-wear=ear] summary {
+    inset: calc(5 * (var(--high) + var(--space))) auto auto 50%;
+    transform: translateX(-50%);
+  }
+}
+@media (width < 840px), (height < 560px) {
+  .inventoryMirror .mirrorWardrobe:has([data-wear=ear]) .equipmentPortrait { grid-row: 1 / 3 }
+  .inventoryMirror .mirrorWardrobe [data-wear=ear] { grid-area: 3 / 3; width: 60%; justify-self: center }
+}
+.inventoryMirror [data-wear=ear] .mineToken, .slot .mineToken { width: 36px; height: 36px }
+.phone .apps:has([data-app=notebook]) { height: 49%; gap: clamp(4px, 1dvh, 9px) }
+.phone .apps [data-app=notebook] i { background: linear-gradient(140deg, #50b094, #196065) }
+.phone .apps [data-app=summits] i { background: linear-gradient(140deg, #88b8e1, #395f81) }

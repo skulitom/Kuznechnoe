@@ -1,3 +1,5 @@
+@import './inspectCombine.css';
+
 #inspectHeld {
   position: absolute;
   right: calc(var(--gutter) + 79px);
@@ -64,6 +66,28 @@ dialog.inspection::backdrop {
 .inspectTop > div > svg {
   color: var(--mint);
   flex-shrink: 0;
+}
+.inspectTitle {
+  min-width: 0;
+  flex: 1;
+}
+.inspectTop [data-combine-host]:empty, .inspectTop .inspectCycle[hidden] { display: none }
+.inspectTop .inspectCycle {
+  gap: 4px;
+  padding: 3px;
+  flex-shrink: 0;
+  border-radius: 26px;
+  background: #05171c80;
+  border: 1px solid #d0fff226;
+  color: var(--mint);
+}
+[data-inspect-position] {
+  min-width: 50px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 640;
+  font-variant-numeric: tabular-nums;
+  color: #effcfa;
 }
 .inspectTop h2 {
   font-size: clamp(17px, 2.8vw, 23px);
@@ -145,6 +169,9 @@ dialog.inspection::backdrop {
 }
 @media (width < 625px) {
   .inspectTop, .inspectDock { padding: 10px 14px }
+  .inspectTop { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px }
+  .inspectTop .inspectCycle { grid-row: 2; grid-column: 1 / -1; justify-self: center }
+  .inspectTop .inspectTitle > svg { display: none }
   .inspectDock { flex-direction: column; gap: 10px }
   .inspectDock > span { font-size: 12px; text-align: center }
 }
@@ -155,7 +182,7 @@ dialog.inspection::backdrop {
   .inspectDock > span { display: none }
 }
 
-.paperOnly .inspectStage canvas { opacity: 0 }
+.inspectPaper:not([hidden]) + canvas { opacity: 0 }
 .inspectPaper:not(.reversed) .inspectBack, .inspectPaper.reversed > svg:not(.inspectBack) { display: none }
 .inspectPaper > svg.inspectBack { width: 76%; height: 76% }
 .inspectDock:has(.traceDock:not([hidden])) > span, .traceDock[hidden],
@@ -181,4 +208,23 @@ dialog.inspection::backdrop {
 @media (height < 475px) {
   .traceDock { font-size: 12px }
   .inspection [data-inspection] [data-trace] { padding-inline: 6px; font-size: 12px }
+}
+
+.inspectFacts:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  align-self: center;
+  width: min(640px, 95%);
+  padding: 10px;
+  background: #071c2390;
+  border-radius: 18px;
+  font-size: clamp(13px, 1.9vh, 15px);
+  line-height: 1.4;
+}
+.inspectFacts div { flex: 1; padding: 0 6px }
+.inspectFacts b { display: block; color: var(--mint); margin-bottom: 3px }
+@media (height <= 520px) {
+  .inspectFacts:not([hidden]) { padding: 4px; line-height: 1.24; gap: 4px }
+  .inspectFacts b { display: inline; padding-right: 8px }
 }

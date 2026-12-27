@@ -1,3 +1,4 @@
+import { collectToken } from './tokenFixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Raycaster, Scene, Vector3 } from 'three'
@@ -38,7 +39,7 @@ test('a first hook can be tried on the spot and the pull ends on dry land', () =
     const { x, z, up, tall } = hookSpots[i]
     aim({ x, y: ground(x, z) + up + tall, z })
     assert.equal(lost.target(), undefined)
-    assert.ok(bag.takeToken() && bag.installChip())
+    assert.ok(collectToken(bag) && bag.installChip())
     const found = lost.target()
     assert.equal(found?.id, hookId)
     bag.buyFood(found.id)

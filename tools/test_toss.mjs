@@ -1,3 +1,4 @@
+import { collectToken } from './tokenFixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
@@ -735,7 +736,7 @@ test('an active bin removes empties and only the person depositing them gets a r
   const payments = []
   const { bag, s, toss, run, lying, hold } = thrower({ pitch: .6, overnight: { gear: true } },
     open, () => .37, bins, { recycled: amount => payments.push(amount) })
-  assert.ok(bag.takeToken() && bag.installChip())
+  assert.ok(collectToken(bag) && bag.installChip())
   bag.buyFood('rest-alenka', 3)
   bag.buyFood('alenka', 1)
   hold('rest-alenka')

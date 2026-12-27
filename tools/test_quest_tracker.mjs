@@ -1,3 +1,4 @@
+import { collectToken, deliver } from './tokenFixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { app, newPage } from './smallPage.mjs'
@@ -50,10 +51,12 @@ test('shared clues do not expose the token, or reveal what is inside before the 
   const leads = bits => questRows(bits | questBits(s, bag), s, bag).filter(row => !row.done).map(row => row.text)
   assert.deepEqual(leads(questMask), [])
   assert.equal(bag.installChip(), false)
-  assert.ok(bag.takeToken())
-  assert.deepEqual(leads(0), ['Turn the token over'])
+  assert.ok(deliver(bag) && bag.takeToken())
+  assert.deepEqual(leads(0), ['A warm seam on the token'])
   assert.deepEqual(leads(questMask), leads(0))
   assert.doesNotMatch(JSON.stringify(dayPlan(questMask, s, bag)), /chip|install|TV|contacts|compass|чип|контакт|телевизор/i)
+  assert.ok(!bag.installChip() && bag.studyToken())
+  assert.deepEqual(leads(0), ['Try the insert'])
   assert.ok(bag.installChip())
   assert.deepEqual(leads(0), ['Clock in at the TV'])
   assert.deepEqual(leads(clues.air), ['Clock in at the TV', 'Look by the bins'])
@@ -68,7 +71,7 @@ test('shared clues do not expose the token, or reveal what is inside before the 
 test('a token can be inspected again in either language without installing or identifying the insert', t => {
   const bag = walk(t), card = () => chipCard({ mode: 'walk', watch: {} }, bag, () => '')
   assert.equal(card(), '')
-  assert.ok(bag.takeToken())
+  assert.ok(collectToken(bag))
   for (let i = 0; i < 2; i++) {
     assert.match(card(), /data-inspect-token/)
     assert.doesNotMatch(card(), /data-install-chip|neural|behind your ear|compass|old TV|нейро|за ухом|компас|телевизор/i)
@@ -194,7 +197,7 @@ test('the panel folds, responds to the language and rests between discoveries', 
 test('home, roadside and yard give local leads from the same discoveries', t => {
   const bag = walk(t)
   bag.stitch('greet')
-  assert.ok(bag.takeToken() && bag.installChip())
+  assert.ok(collectToken(bag) && bag.installChip())
   bag.buyFood(mapperId)
   bag.registerKit()
   const bits = questBits({}, bag)
@@ -251,7 +254,7 @@ test('a companion’s discovery cannot claim another player’s personal shortcu
   const bag = walk(t)
   const home = { x: 1211, z: 94 }
   assert.deepEqual(questRows(questMask, home, bag), [])
-  assert.ok(bag.takeToken() && bag.installChip())
+  assert.ok(collectToken(bag) && bag.installChip())
   const personal = () => questRows(questMask, home, bag).map(row => row.text).join(' ')
   assert.doesNotMatch(personal(), /other side|Tea for two|Clock in/)
   assert.match(personal(), /own map/)

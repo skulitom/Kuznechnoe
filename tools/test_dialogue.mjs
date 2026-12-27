@@ -3,7 +3,7 @@ import { readdirSync, statSync } from 'node:fs'
 import test from 'node:test'
 import { dialogue } from '../src/dialogue.js'
 import { dialogueTakes } from '../src/dialogueTakes.js'
-import { grandmaLines } from '../src/grandmaLines.js'
+import { breakfastLines, grandmaLines } from '../src/grandmaLines.js'
 import { english, toggleLanguage, tr } from '../src/language.js'
 import { pickerLines } from '../src/pickerLines.js'
 import { watchPost } from '../src/pickerPlan.js'
@@ -49,6 +49,21 @@ test('one shared sound bank has a distinct wordless take for every caption', () 
     assert.ok(lines[key][0] && lines[key][1], key)
     assert.ok(offset > end && duration > .25 && duration < 3, key)
     end = offset + duration
+  }
+})
+
+test('Grandma uses her familiar wordless gestures with the breakfast captions in both languages', async () => {
+  for (let i = 0; i < 2; i++) {
+    const { room, files, starts, speak } = visit()
+    for (const [key, words] of Object.entries(breakfastLines)) {
+      speak(key)
+      await ready()
+      assert.ok(room.text)
+      assert.equal(room.text, tr(...words))
+    }
+    assert.deepEqual(files, ['chatter'])
+    assert.equal(starts.length, Object.keys(breakfastLines).length)
+    toggleLanguage()
   }
 })
 

@@ -11,6 +11,9 @@ export const kettleAt = [.4, -3.95], teapotAt = [2.56, -4.725]
 export const worktop = .91, tableTop = .758
 export const places = [[2.475, -4.56], [2.82, -4.9], [2.46, -4.9], [2.577, -4.535], [2.34, -4.18]]
 export const glass = 'home-tea', full = food(glass).portions
+// Room on the near side for a personal place setting. Leave the shared
+// glasses, including the spare on the corner, available for pouring.
+export const breakfastAt = [2.55, -4.25], bunAt = [2.63, -4.4], bun = 'vatrushka'
 // How many glasses one pot makes.
 export const potful = 6
 

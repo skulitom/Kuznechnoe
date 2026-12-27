@@ -1,0 +1,10 @@
+// Exercise the same transitions as the walk before testing downstream tools.
+export function deliver(bag) {
+  if (bag.claimStage === 'sent') return true
+  return bag.fileClaim('pine', '118541,11423') && bag.fileClaim('copy', '118830,11534') &&
+    bag.fileClaim('tune', 5)
+}
+
+export function collectToken(bag) {
+  return deliver(bag) && bag.takeToken() && (bag.tokenOpen || bag.studyToken())
+}

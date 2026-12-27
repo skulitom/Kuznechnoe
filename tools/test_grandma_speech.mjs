@@ -6,7 +6,7 @@ import { play } from '../src/gameMode.js'
 import { grandmaTrail } from '../src/grandmaOutdoors.js'
 import { grandmaPlay } from '../src/grandmaPlay.js'
 import { pocket } from '../src/pocket.js'
-import { glass, spot } from '../src/teaPlan.js'
+import { bun, glass, spot } from '../src/teaPlan.js'
 
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
@@ -22,8 +22,40 @@ function visit(options = {}) {
   function run(seconds) {
     for (let n = 0; n < seconds * 20; n++) grandma.step(.05)
   }
-  return { grandma, s, lines, run }
+  return { grandma, s, lines, run, bag }
 }
+
+test('the first morning starts with an invitation, and a sip in company counts as one toast', () => {
+  const { grandma, s, bag, lines, run } = visit()
+  s.watch = { day: 1 }
+  s.tea = { breakfast: 3, boil: null }
+  assert.ok(grandma.use('greet'))
+  run(1)
+  assert.deepEqual(lines, ['breakfast'])
+  assert.ok(bag.kerchief.met && !bag.kerchief.tea)
+  assert.ok(bag.takeBreakfast(glass))
+  s.tea.breakfast = 2
+  s.food = glass
+  grandma.tasted(glass)
+  grandma.tasted(glass)
+  assert.ok(bag.kerchief.tea)
+  assert.deepEqual(lines, ['breakfast', 'askHook'])
+})
+
+test('the breakfast reply follows the plate and does not toast a walker in another room', () => {
+  const { grandma, s, bag, lines } = visit()
+  s.watch = { day: 1 }
+  s.tea = { breakfast: 1, boil: null }
+  assert.ok(bag.takeBreakfast(bun))
+  s.food = bun
+  assert.ok(grandma.use('greet'))
+  assert.deepEqual(lines, ['poured'])
+  s.food = glass
+  assert.ok(bag.takeBreakfast(glass))
+  Object.assign(s, spot([2.1, -4.2]))
+  grandma.tasted(glass)
+  assert.ok(!bag.kerchief.tea)
+})
 
 test('personal answers take precedence over the gesture and repeated toasts stay quiet', () => {
   const { grandma, s, lines, run } = visit()

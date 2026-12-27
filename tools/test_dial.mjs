@@ -1,3 +1,4 @@
+import { collectToken } from './tokenFixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { canSet, dialId, readSockets, sharedDial, sockets } from '../src/dialPlan.js'
@@ -44,7 +45,7 @@ test('an instrument is in reach from the room, never through the wall, and a ful
   const s = { ...stand, x, z, yaw: 3.103, pitch: .584 }
   const finds = lostPlay({ s, player, bag, ground })
   assert.equal(finds.target(), undefined)
-  assert.ok(bag.takeToken())
+  assert.ok(collectToken(bag))
   assert.equal(finds.target(), undefined)
   assert.ok(bag.installChip())
   assert.equal(finds.target()?.id, dialId)
@@ -135,7 +136,7 @@ test('shared forecast controls require the local chip, even with a fully repaire
   const dial = dialMenu({ s: stand, bag, menu, company: () => [friend], icon: () => '' })
   dial.sync()
   assert.equal(dial.level(), -1)
-  assert.ok(menu.parentElement.hidden && bag.takeToken())
+  assert.ok(menu.parentElement.hidden && collectToken(bag))
   assert.equal(dial.level(), -1)
   assert.ok(bag.installChip())
   dial.sync()
@@ -160,7 +161,7 @@ test('a laid-down or handed-on device keeps the parts fitted to it', () => {
   const other = pocket()
   const receiving = tossPlay({ ...options, bag: other })
   assert.equal(receiving.refuses(gift), 'unlinked')
-  assert.ok(other.takeToken() && other.installChip())
+  assert.ok(collectToken(other) && other.installChip())
   assert.ok(!receiving.refuses(gift))
   receiving.collect(gift)
   assert.equal(other.dial, 2)
@@ -191,7 +192,7 @@ test('a full food bag can recover a device but cannot take a second one', () => 
   bag.buyFood('plata', roomFor)
   assert.equal(toss.refuses({ k: 'plata' }), 'bag')
   assert.equal(toss.refuses(item), 'unlinked')
-  assert.ok(bag.takeToken() && bag.installChip())
+  assert.ok(collectToken(bag) && bag.installChip())
   assert.ok(!toss.refuses(item))
   toss.collect(item)
   assert.equal(toss.refuses(item), 'hand')

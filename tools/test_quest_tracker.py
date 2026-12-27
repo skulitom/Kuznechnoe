@@ -1,8 +1,10 @@
 """Start a fresh Tuesday. Check the HUD and Inventory before and after a first find."""
-from test_bin_route import browser, errors, get_up, go, install_chip, state, sync_playwright, take_token, until, visit
+from test_bin_route import browser, errors, get_up, go, install_chip, state, sync_playwright, take_token, turn_token, until, visit
 
 
 def today(p, expected):
+    if expected:
+        p.locator('#questList li').filter(has_text=expected[0]).wait_for()
     assert p.locator('#questTracker').is_visible() == bool(expected)
     assert p.locator('#questList li:not(.done)').all_inner_texts() == expected
     p.keyboard.press('i')
@@ -25,6 +27,9 @@ def exercise(p):
     assert [start[key] for key in ('season', 'weather', 'timeOfDay', 'event')] == ['Summer', 'clear', 'morning', 'none']
     get_up(p)
     today(p, [])
+    p.keyboard.press('q')
+    assert not p.locator('[data-app=notebook]').count()
+    p.click('#dismiss')
     tv = (1190.3, 113.4, 1189.944, 114.790, 46)
     go(p, *tv)
     p.evaluate('async () => {for (let n = 0; n < 4; n++) await new Promise(requestAnimationFrame)}')
@@ -33,20 +38,40 @@ def exercise(p):
     assert p.locator('#questTracker').is_hidden()
     assert not p.locator('#questList li').count()
     take_token(p)
-    p.locator('#questList li').filter(has_text='Turn the token over').wait_for()
-    today(p, ['Turn the token over'])
+    p.locator('#questList li').filter(has_text='A warm seam on the token').wait_for()
+    today(p, ['A warm seam on the token'])
     p.keyboard.press('i')
-    p.click('[data-inspect-token]')
-    assert not p.locator('[data-install-chip]').count()
-    assert 'tomorrow' in p.inner_text('#tokenNote').lower()
-    p.click('[data-turn-token]')
-    p.click('[data-open-seal]')
-    p.wait_for_selector('[data-install-chip]')
+    turn_token(p)
+    assert 'midnight' not in p.inner_text('[data-inspection]').lower()
     p.keyboard.press('Escape')
-    p.wait_for_selector('[data-token-scene]', state='detached')
+    p.wait_for_selector('[data-inspection]', state='detached')
     assert not state(p)['phone']['neural']
     p.click('#dismiss')
+    today(p, ['Try the insert'])
     install_chip(p)
+    p.keyboard.press('q')
+    p.click('[data-app=notebook]')
+    assert p.locator('[data-observation]').first.get_attribute('data-observation') == 'install'
+    assert p.locator('[data-observation=duplicate]').count() == 1
+    assert not p.locator('[data-observation=carry]').count()
+    p.click('#dismiss')
+    p.keyboard.press('i')
+    p.click('[data-wear=ear] summary')
+    p.click('[data-wear=ear] [data-clip=""]')
+    until(p, '!s.phone.neural && s.phone.linked')
+    p.wait_for_selector('.slot[data-item=token]')
+    assert p.locator('#compass[hidden]').count()
+    p.click('#dismiss')
+    p.keyboard.press('q')
+    p.click('[data-app=notebook]')
+    p.wait_for_selector('[data-notebook-offline]')
+    assert p.locator('[data-observation=duplicate]').count() == 1
+    p.click('#dismiss')
+    p.keyboard.press('i')
+    p.locator('.slot[data-item=token]').click(button='right')
+    p.click('.itemMenu [data-clip=token]')
+    until(p, 's.phone.neural')
+    p.click('#dismiss')
     clock_in = 'Clock in at the TV'
     p.locator('#questList li').filter(has_text=clock_in).wait_for()
     today(p, [clock_in])

@@ -1136,7 +1136,11 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     ground?.fresh?.()
     party.sweep()
     doors.match(untouched, true)
-    for (const thing of [fires(), ropes(), angels(), heavy(), ...Object.values(home())]) thing.fresh()
+    for (const thing of [fires(), ropes(), angels(), heavy()]) thing.fresh()
+    for (const [name, thing] of Object.entries(home())) {
+      if (name === 'tape') thing.fresh(walkers > 0)
+      else thing.fresh()
+    }
     tea().fresh(walkers && journal ? morningCups(journal.bits, walkers) : 0, walkers)
   }
   // Lays out a whole town, or only what there is one of.

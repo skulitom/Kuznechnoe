@@ -1,4 +1,4 @@
-import { grandmaLines } from './grandmaLines.js'
+import { breakfastLines, grandmaLines } from './grandmaLines.js'
 import { tr } from './language.js'
 
 const wine = '#9e3029', blue = '#294e61', gold = '#b87c28'
@@ -35,7 +35,7 @@ function embroidery({ tea, mark, inside }, reverse) {
   </svg>`
 }
 
-export function kerchiefLine(c, reverse, spare) {
+export function kerchiefLine(c, reverse, spare, breakfast) {
   if (reverse) {
     if (c.inside) return 'sew'
     if (c.days && !c.mark) return 'days'
@@ -45,15 +45,16 @@ export function kerchiefLine(c, reverse, spare) {
   if (c.inside && c.tea && spare) return 'spare'
   if (c.pocket) return 'pocket'
   if (c.tea) return 'tea'
+  if (breakfast) return breakfast
   if (c.mark || c.inside) return 'show'
   return 'greet'
 }
 
-export function kerchiefCard(c, spare = false, listen = false) {
+export function kerchiefCard(c, spare = false, listen = false, breakfast) {
   if (!c) return ''
   function side(back) {
-    const key = kerchiefLine(c, back, spare)
-    const words = key ? tr(...grandmaLines[key]) : tr('Бабушка завязывает узелок на память. На изнанке уже два.',
+    const key = kerchiefLine(c, back, spare, breakfast)
+    const words = key ? tr(...(grandmaLines[key] ?? breakfastLines[key])) : tr('Бабушка завязывает узелок на память. На изнанке уже два.',
       'Grandma ties a knot to remember. There are already two on the back.')
     const replay = listen && key ? `<button type="button" data-listen="${key}" aria-pressed="false">
       <span>${tr('Слушать', 'Listen')}</span><span>${tr('Стоп', 'Stop')}</span><span>${tr('Звук выключен', 'Sound off')}</span>

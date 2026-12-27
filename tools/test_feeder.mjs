@@ -1,3 +1,4 @@
+import { collectToken } from './tokenFixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { play } from '../src/gameMode.js'
@@ -91,7 +92,7 @@ test('a connected station advances one stack per registered walker, leaving an u
   const panel = () => collectionPanel(b, bag, () => '', 0, s)
   bag.buyFood('alenka')
   assert.ok(!expressAvailable(s, bag))
-  assert.ok(bag.takeToken() && bag.installChip())
+  assert.ok(collectToken(bag) && bag.installChip())
   s.neural = true
   assert.ok(!expressAvailable(s, bag))
   assert.ok(bag.registerKit())

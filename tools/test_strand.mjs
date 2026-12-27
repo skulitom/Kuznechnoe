@@ -1,3 +1,4 @@
+import { collectToken } from './tokenFixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { play } from '../src/gameMode.js'
@@ -213,7 +214,7 @@ test('a device taken from a friend is remembered and takes no grocery space', ()
   const open = () => pocket(() => {}, () => store)
   const first = open(), toss = tossPlay({ s: {}, bag: first })
   for (const id of [wireId, hookId]) assert.equal(toss.refuses({ k: id }), 'unlinked')
-  assert.ok(first.takeToken() && first.installChip())
+  assert.ok(collectToken(first) && first.installChip())
   for (const id of [wireId, hookId]) {
     const bag = open()
     const receiving = tossPlay({ s: {}, bag }), gift = { k: id, r: 1, to: 1 }

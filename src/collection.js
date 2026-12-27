@@ -1,5 +1,6 @@
 import { ArrowRight, Check, Compass, Package, Stamp, Trash2 } from 'lucide'
 import { bagArt } from './bagArt.js'
+import { binKey } from './claimPlan.js'
 import { titleOf } from './items.js'
 import { recyclingRate } from './pocket.js'
 import { expressAvailable } from './feeder.js'
@@ -7,8 +8,7 @@ import { food } from './foodPlan.js'
 import { stampDesk } from './routeSlip.js'
 import { tr } from './language.js'
 
-// Coordinates survive reordering the list of openings.
-export const binKey = ({ x, z }) => Math.round(x * 100) + ',' + Math.round(z * 100)
+export { binKey }
 
 const canRetrieve = (parcel, key) => parcel.ready ? key !== parcel.source : key === parcel.source
 
@@ -32,7 +32,7 @@ export function collectionStop(bins, s, parcel) {
 }
 
 // A perforated brass check, stamped on the face with the crossed hammers.
-const token = `<svg viewBox="0 0 96 90" aria-hidden="true" class="mineToken">
+export const tokenArt = `<svg viewBox="0 0 96 90" aria-hidden="true" class="mineToken">
   <g transform="rotate(-12 46 45)" stroke-linejoin="round">
     <path fill="#744726" stroke="#251e18" stroke-width="3" d="M14 26 34 8h30l19 19v45L67 84H26L12 68Z"/>
     <path fill="#daa352" stroke="#f5d493" stroke-width="2" d="M14 23 33 6h28l19 18v44L65 80H27L12 64Z"/>
@@ -50,18 +50,17 @@ const token = `<svg viewBox="0 0 96 90" aria-hidden="true" class="mineToken">
 export function chipCard(s, bag, icon) {
   if (!s.watch || !bag.hasToken) return ''
   if (bag.neural) return `<div class="chipActive">${icon(Compass, 17)}
-    <span>${tr('Нейросвязь · Компас и метки включены', 'Neural AI · Compass and pointing online.')}</span>${icon(Check, 16)}</div>`
-  return `<section class="chipCard">${token}<div>
+    <span>${tr('7–20 · Компас', '7–20 · Compass')}</span>${icon(Check, 16)}</div>`
+  return `<section class="chipCard">${tokenArt}<div>
     <small>${tr('РОВНОЕ · 7–20', 'ROVNOYE · 7–20')}</small>
     <b>${tr('Шахтёрский жетон', 'Miner’s token')}</b>
-    <p>${tr('Принтер выдал талон на завтра. На нём тот же номер.', 'The printer issued a slip for tomorrow. Same number.')}</p>
+    <p>${tr('Латунь. На ребре тонкая щель.', 'Brass. A thin seam runs around the edge.')}</p>
     <button data-inspect-token ${s.mode === 'walk' ? '' : 'disabled'}>${tr('Осмотреть жетон', 'Examine token')}${icon(ArrowRight, 16)}</button>
     </div></section>`
 }
 
 export function gearNote(s) {
-  return s.neural ? tr('Поле телепортации чипа охватывает надетые вещи. Содержимое сумки остаётся за пределами поля.',
-    'The chip’s teleport field covers worn gear. Your bag’s contents are outside it.')
+  return s.neural ? tr('Жетон надет. Снаряжение в описи.', 'Token worn. Equipment on the manifest.')
     : tr('В полночь снаряжение исчезнет.', 'Gear resets at midnight.')
 }
 

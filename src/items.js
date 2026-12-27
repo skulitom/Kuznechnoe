@@ -213,7 +213,7 @@ export function verbOf(id, bag) {
 
 // Everything on the player, in the order of the number keys. This also gives new
 // things their numbers. Whatever has none, because all ten are taken, comes last.
-export function carried(s, bag) {
+export function carried(s, bag, settle = true) {
   const held = heldItem(s)
   const count = {
     lens: bag.lenses,
@@ -244,7 +244,7 @@ export function carried(s, bag) {
     all.push({ id, held: inHand, food: true, rest: 1, portions: 1, count: empties > 1 ? empties : null, shape: Trash2, colour: '#b9c2bd',
       name: empties > 1 && !inHand ? tr('Пустые упаковки', 'Empties') : tr(...food(id).name), use: tr('Бросьте в урну или другу.', 'Throw it in a bin, or to a friend.') })
   }
-  bag.settle([...new Set(all.map(i => slotOf(i.id)))], s)
+  if (settle) bag.settle([...new Set(all.map(i => slotOf(i.id)))], s)
   const place = i => i.key ? slotKeys.indexOf(i.key) : slotKeys.length
   return all.map(i => ({ ...i, slot: slotOf(i.id), key: bag.slotFor(slotOf(i.id)) })).sort((a, b) => place(a) - place(b))
 }

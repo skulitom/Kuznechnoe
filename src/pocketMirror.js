@@ -1,5 +1,6 @@
+import { tokenArt } from './collection.js'
 import {
-  Armchair, Backpack, Bandage, BicepsFlexed, Binoculars, Check, ChevronDown, CircleCheck, Droplet,
+  Armchair, Backpack, Bandage, BicepsFlexed, Binoculars, Check, ChevronDown, CircleCheck, Droplet, Ear,
   Flashlight, Footprints, Hand, HardHat, Heart, Hourglass, Leaf, Link, MapPinned, Wallet, Watch, ShieldCheck, Shirt, Snowflake, Waves,
 } from 'lucide'
 import { lookOf } from './bodyShape.js'
@@ -10,6 +11,7 @@ import { equipmentPortrait, garmentArt } from './equipmentPortrait.js'
 import { heldBy } from './fortPlan.js'
 import { story } from './gameMode.js'
 import { carried, titleOf } from './items.js'
+import { deckId } from './tapeList.js'
 import { tr } from './language.js'
 import { packedGear, space } from './lostPlan.js'
 import { jacketColor } from './partyPlayers.js'
@@ -158,6 +160,7 @@ function gearArt(helmet, shoes) {
 }
 
 const basic = {
+  token: [['Шахтёрский жетон', 'Miner’s token'], ['Латунь · 7–20', 'Brass · 7–20']],
   watch: [['Наручные часы', 'Wristwatch'], ['Показывают время.', 'Shows the current time.']],
   light: [['Фонарик', 'Flashlight'], ['Светит, пока закреплён на куртке. Нажмите F.', 'Clip to your jacket and press F to use.']],
   helmet: [['Каска', 'Helmet'], ['Смягчает удары камней.', 'Cushions falling rocks.']],
@@ -172,7 +175,7 @@ const gearNote = id => tr(...(basic[id]?.[1] ?? layerNotes[id] ?? shoeNotes[id])
 export function gearCells(s, bag, slot) {
   return packedGear(s, bag).map(entry => {
     const { id, wear } = entry
-    const art = garmentArt(id, slot, bag.hasLayer(id)) || gearArt(helmets[s.packedHelmet - 1], id)(wear)
+    const art = id === 'token' ? tokenArt : garmentArt(id, slot, bag.hasLayer(id)) || gearArt(helmets[s.packedHelmet - 1], id)(wear)
     const item = { ...entry, name: gearName(id), use: gearNote(id), art }
     return { ...item, items: [item] }
   })
@@ -225,7 +228,9 @@ function wardrobe({ s, bag, slot, icon, helmet, hurt, resting }) {
   }
   function equipment(place, shape, label, id, owned, worn, tip) {
     const action = owned ? `<button data-clip="${worn ? '' : id}">${worn ? tr('Снять', 'Take off') : tr('Надеть · ', 'Put on · ') + gearName(id)}</button>` : ''
-    return [place, shape, label, worn && gearName(id), owned ? gearNote(id) : story() ? '' : tip, action, null, worn && id]
+    const mounted = place === 'back' && worn && bag.receiver
+    const controls = mounted ? `<button data-inspect="${deckId}">♫ · ${tr('Приёмник', 'Receiver')}</button>` + action : action
+    return [place, shape, label, worn && (gearName(id) + (mounted ? ' ♫' : '')), owned ? gearNote(id) : story() ? '' : tip, controls, null, worn && id]
   }
   const loop = story() ? tr('Крепление для инструмента или термоса.', 'Holds a tool or a thermos flask.') : tr('Место для верёвки.', 'Clip a rope here.')
   const pair = bag.shoes !== 'street' && bag.shoes
@@ -243,6 +248,11 @@ function wardrobe({ s, bag, slot, icon, helmet, hurt, resting }) {
       ['pocket', Wallet, tr('Карман', 'Pocket'), null, tr('Сюда поместится сложенный платок.', 'A folded handkerchief would fit here.')],
     accessory('belt', tr('Пояс', 'Belt'), Link, loop),
     accessory('hip', tr('Бедро', 'Hip'), Link, loop),
+    ...(bag.tokenOpen ? [['ear', Ear, tr('Ухо', 'Ear'), gear.ear && gearName('token'), '',
+      bag.hasToken ? `<div class="mirrorPairs">${gear.ear ? `<button data-clip="">${tr('Снять', 'Unclip')}</button>` :
+        bag.linked ? `<button data-clip="token">${tr('Закрепить', 'Equip')}</button>` :
+          `<button data-examine="token">${tr('Осмотреть', 'Inspect')} · R</button>`}</div>` : '',
+      tokenArt, gear.ear]] : []),
   ]
   const label = tr('Экипировка', 'Wearables')
   return `<div class="mirrorHeading"><b>${label}</b><span>${rows.filter(row => row[3]).length} / ${rows.length}</span></div>

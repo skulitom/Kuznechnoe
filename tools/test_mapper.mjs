@@ -1,3 +1,4 @@
+import { collectToken } from './tokenFixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -83,7 +84,7 @@ test('the device lies by the old television, clear of everything else, and only 
   const player = { surface: () => 20, climbing: false }, bag = pocket()
   const find = () => lostPlay({ s, player, bag, ground: () => 20 }).target()?.id
   assert.equal(find(), undefined)
-  assert.ok(bag.takeToken())
+  assert.ok(collectToken(bag))
   assert.equal(find(), undefined, 'the token must be installed')
   assert.ok(bag.installChip())
   assert.equal(find(), mapperId)
@@ -124,7 +125,7 @@ test('a friend can share the map screen only after this walker links up', t => {
   const bag = pocket(), friend = { mapper: true }
   const map = mapperPlay({ s, data, bag, company: () => [friend] })
   assert.equal(map.at, false)
-  assert.ok(bag.takeToken())
+  assert.ok(collectToken(bag))
   assert.equal(map.at, false)
   assert.ok(bag.installChip())
   assert.equal(map.at, true)
@@ -141,7 +142,7 @@ test('a map passed by a friend is a personal discovery, even after leaving it on
   const toss = tossPlay({ s: {}, bag })
   const gift = { k: mapperId, r: 1, to: 1 }
   assert.equal(toss.refuses(gift), 'unlinked')
-  assert.ok(bag.takeToken())
+  assert.ok(collectToken(bag))
   assert.equal(toss.refuses({ k: mapperId }), 'unlinked')
   assert.ok(bag.installChip())
   assert.ok(!toss.refuses(gift))

@@ -36,6 +36,15 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
   s.tapesUp = 0
   const far = p => hypot(p.x - s.x, p.z - s.z)
   const mine = () => deck.by !== null && deck.by === slot()
+  const aerial = () => !!toolOf(deckId, deck.fit)?.far
+  const receiver = () => mine() && !!bag?.receiver && aerial()
+  const mounted = friend => friend?.pack && friend.receiver && aerial()
+  // A strap belongs to its wearer. Only a confirmed transfer releases
+  // it, and an incoming deck never clips itself to the next backpack.
+  function checkStrap(act) {
+    if (act === 'take' || act === 'give' || !mine() || !aerial()) bag?.detachReceiver?.()
+    deck.receiver = receiver()
+  }
   const free = () => s.mode === 'walk' && !s.wave && !s.binoculars && !s.swimming && !player?.climbing && !s.onShoulders && !(s.fling < Infinity)
   const feet = () => player?.surface(s.x, s.z) ?? 0
   // Whether a cassette is somewhere else than at its place: with me, in the player or lying about.
@@ -94,6 +103,7 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
   function perform(act, by, what) {
     const ran = playing(deck), old = deck.fit
     if (!apply(deck, act, by, what)) return false
+    checkStrap(act)
     if (ran && !playing(deck) && act !== 'stop') heard('stop')
     // Follow moves the deck to its carrier. Keep the handle's last position on the table.
     const origin = act === 'take' ? part(0, .26) : undefined
@@ -333,12 +343,13 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
   }
   const positionOf = by => by === slot() ? { x: s.x, y: feet(), z: s.z } : friends().find(p => p.slot === by)
   // What the host says.
-  function match(text) {
+  function match(text, clearing = false) {
     const news = readDeck(text)
     if (!news) return false
     const was = deck.by, before = deck.tape, old = deck.fit, ran = playing(deck), had = was !== null && was === slot(), { act } = news
     const origin = act === 'take' && was === null ? part(0, .26) : undefined
     Object.assign(deck, news.deck, { old: news.deck.swap > 0 ? act ? before : deck.old : null })
+    if (!clearing) checkStrap(act)
     waiting = 0
     follow()
     if (ran && !playing(deck) && act && act !== 'stop') heard('stop')
@@ -358,6 +369,7 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
       if (!act) patience = 20
     }
     lend()
+    deck.receiver = receiver()
     if (act) heard(act)
     return true
   }
@@ -372,6 +384,7 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
   function lend() {
     if (mine() === bag?.lent?.has(deckId)) return
     if (mine()) return void bag?.borrow(deckId)
+    if (bag?.receiver) bag.detachReceiver?.()
     bag?.giveBack(deckId)
     s.tapes = null
     if (s.food === deckId) hold(null)
@@ -424,16 +437,19 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     lend()
     if (again && free()) {
       again = false
-      mine() ? hold(deckId) : act('take')
+      if (!mine()) act('take')
+      else if (!receiver()) hold(deckId)
     }
     // What there is to see: the player held up by a friend, and the cassettes still on the desk.
     deck.mine = mine()
+    deck.receiver = receiver()
     const holder = deck.by === null || deck.mine ? null : friends().find(p => p.slot === deck.by)
-    // Put away, it goes on playing in the bag.
-    deck.bagged = deck.mine ? s.food !== deckId || !!s.swimming : !!holder && holder.food !== deckId
+    // A deck on the strap has its speaker and aerial outside the lining.
+    deck.bagged = deck.mine ? !deck.receiver && (s.food !== deckId || !!s.swimming)
+      : !!holder && holder.food !== deckId && !mounted(holder)
     deck.raised = holder ? held(holder) : null
     if (hypot(home.x - s.x, home.z - s.z) < 40) deck.beside = caseSpots.map(at => !taken(at.tape))
-    // What there is in the air, for whoever has an aerial. In the bag only what is close gets through.
+    // In a closed bag only nearby transmissions get through.
     const tool = listening(deck) && s.mode === 'walk' ? toolOf(deckId, deck.fit) : undefined
     deck.air = tool ? reception(deck, deck.by === null ? deck.a : deck.mine ? s.yaw : holder?.yaw ?? 0, tool, places()) : null
     if (deck.air && deck.bagged) for (const kind in deck.air) if (deck.air[kind] < 0.5) deck.air[kind] = 0
@@ -486,18 +502,28 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     const gap = (clock() - last) / 1000
     if (gap > 0.5) step(gap)
   }
+  function reset(morning = false) {
+    const next = { ...fresh(), fit: deck.fit }
+    if (morning && deck.by !== null && (mine() ? receiver() && bag.neural : mounted(positionOf(deck.by)))) {
+      next.by = deck.by
+      next.home = false
+    }
+    // A saved town first clears the scene and only then applies the
+    // authoritative tape row. Keep that player's preference until then.
+    return match(writeDeck(next), !morning && !bag?.lent?.has(deckId))
+  }
   return {
-    target, use, press, flip, more, cancel, put, give, place, requested, match, step, mine, chosen, taken, handy, toggle, change, choices, refit: piece => handy() ? refit(piece, false) : undefined,
+    target, use, press, flip, more, cancel, put, give, place, requested, match, step, mine, receiver, chosen, taken, handy, toggle, change, choices, refit: piece => handy() ? refit(piece, false) : undefined,
     row: () => writeDeck(deck),
     // As solid as anything else that stands about. Nothing stays on its handle.
     box: () => deck.by === null && { x: deck.x, y: deck.y, z: deck.z, a: deck.a + Math.PI / 2, top: deck.y + 0.2, u: 0.155, v: 0.045, round: true, solid: true },
-    // A new morning brings it back to its desk. What it has become stays, like all tools.
-    fresh: () => match(writeDeck({ ...fresh(), fit: deck.fit })), dawn,
+    fresh: reset, dawn,
     // The host has left and I lead on. What nobody has answered did not happen.
     adopt(left) {
       waiting = 0
       patience = deck.by === left ? 0 : 20
       asked = next = undefined
+      checkStrap()
     },
     held,
     // Both hands on it: one under its side, and the other at the little door and the keys.
@@ -507,6 +533,6 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
       const n = sin(p.yaw), c = cos(p.yaw), t = deck.swap > 0 ? swapping - deck.swap : 0, busy = deck.swap > 0
       return [[-0.15, 0.05, 0.01], busy ? [0.08, 0.1 + 0.05 * sin(3 * t), -0.06 - 0.05 * sin(5 * t)] : [0.15, 0.05, 0.01]].map(([u, up, on]) => ({ x: at.x + u * c - on * n, y: at.y + up, z: at.z - u * n - on * c }))
     },
-    status: () => ({ tape: deck.tape, playing: playing(deck), at: floor(deck.at), offer: target()?.act ?? null, fit: deck.fit === null ? null : fitIds[deck.fit], air: deck.air && Object.fromEntries(Object.entries(deck.air).map(([kind, v]) => [kind, Math.round(v * 1000) / 1000])), by: deck.by, home: deck.home, place: [deck.x, deck.y, deck.z].map(v => Math.round(v * 100) / 100), ...(s.tapes && { choosing: chosen(), stage: s.tapes.stage }), ...(deck.swap > 0 && { swap: Math.round(deck.swap * 10) / 10 }) }),
+    status: () => ({ tape: deck.tape, playing: playing(deck), at: floor(deck.at), offer: target()?.act ?? null, fit: deck.fit === null ? null : fitIds[deck.fit], receiver: receiver(), air: deck.air && Object.fromEntries(Object.entries(deck.air).map(([kind, v]) => [kind, Math.round(v * 1000) / 1000])), by: deck.by, home: deck.home, place: [deck.x, deck.y, deck.z].map(v => Math.round(v * 100) / 100), ...(s.tapes && { choosing: chosen(), stage: s.tapes.stage }), ...(deck.swap > 0 && { swap: Math.round(deck.swap * 10) / 10 }) }),
   }
 }

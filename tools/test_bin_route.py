@@ -10,28 +10,62 @@ def get_up(p):
 
 
 def take_token(p):
-    # The desk beside the sofa bed, upstairs in the flat.
-    p.evaluate("location.hash='walk=61.12215401,29.88247935,309.27,30.67,65,25'")
+    desk = "location.hash='walk=61.12215401,29.88247935,309.27,30.67,65,25'"
+    p.evaluate(desk)
+    until(p, "s.stairStep===24 || Math.hypot(s.x-1211.4, s.z-94.27)<2")
+    assert p.locator('#shopDoor').filter(has_text='mine token').is_hidden()
+    p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
+    take(p, 'read the slip')
+    p.click('[data-fold]')
+    go(p, 1185.890, 112.987, 1185.412, 114.232, 17.55)
+    take(p, 'under the lid')
+    p.click('[data-mark=pine]')
+    p.click('[data-fold]')
+    go(p, 1188.055, 113.765, 1188.306, 115.343, 15.38)
+    take(p, 'under the lid')
+    assert 'Pine' in p.inner_text('.claimPaper')
+    p.click('[data-fold]')
+    go(p, 1190.0, 113.816, 1189.498, 114.930, 40)
+    take(p, 'tune the tv')
+    p.click('[data-channel="2"]')
+    assert 'Static' in p.inner_text('.claimDesk')
+    p.click('[data-channel="5"]')
+    p.click('[data-fold]')
+    p.evaluate(desk)
     take(p, 'take the mine token')
-    p.wait_for_selector('[data-token-scene=front]')
+    until(p, 's.phone.hasToken')
+    assert not p.locator('dialog[open]').count()
+
+
+def turn_token(p):
+    p.locator('.slot[data-item=token]').hover()
+    p.keyboard.press('r')
+    p.wait_for_selector('[data-inspection][data-item=token]')
     assert not p.locator('[data-install-chip]').count()
-    p.click('[data-stow-token]')
-    p.click('#dismiss')
+    for _ in range(12):
+        p.keyboard.press('ArrowRight')
+    assert not p.locator('[data-open-seal]').count()
+    if not state(p)['phone'].get('tokenOpen'):
+        p.keyboard.press('e')
+        assert not state(p)['phone'].get('tokenOpen')
+        catch = p.locator('.tagCatch').bounding_box()
+        assert catch and catch['width'] > 8
+        p.mouse.click(catch['x'] + catch['width'] / 2, catch['y'] + catch['height'] / 2)
+    p.wait_for_selector('[data-install-chip]')
 
 
 def install_chip(p):
-    # A free mouse also hides the compass in CSS. Check the device's own switch.
     assert p.locator('#compass[hidden]').count() == 1
     p.keyboard.press('i')
-    p.click('[data-inspect-token]')
-    p.click('[data-turn-token]')
-    assert not p.locator('[data-install-chip]').count()
-    p.click('[data-open-seal]')
+    turn_token(p)
     p.click('[data-install-chip]')
-    p.click('[data-token-finish]')
+    until(p, 's.phone.neural')
+    p.wait_for_selector('.tagProfile', state='detached')
+    p.click('[data-close-inspection]')
+    p.wait_for_selector('[data-wear=ear] [data-equipped=token]')
+    assert not p.locator('.slot[data-item=token]').count()
     p.click('#dismiss')
     p.wait_for_selector('#compass:not([hidden])', state='attached')
-    until(p, 's.phone.neural')
 
 
 def open_bin(p):

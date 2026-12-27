@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { steamer } from './kitchenSpace.js'
-import { boilTime, full, hot, kettleAt, places, spans, steaming, tableTop, teapotAt, worktop } from './teaPlan.js'
+import { boilTime, breakfastAt, bunAt, full, hot, kettleAt, places, spans, steaming, tableTop, teapotAt, worktop } from './teaPlan.js'
 
 const { sin, cos, min, max, atan2, PI } = Math
 const china = 0xf5f1e6, enamel = 0xf6efd9, black = 0x3b3c40, silver = 0xb9bdc0, half = PI / 2
@@ -35,9 +35,10 @@ const lip = new T.Vector3(0, 0.206, 0.087)
 // A glass in its holder, the same as in the hand. The one there is lit by the
 // sky, and would be black on a table under the lamp. Its handle is to the
 // right of whoever sits at that place.
-const handles = [2.6, -0.6, -2, 1.1, 2.9]
+const settings = [...places, breakfastAt], handles = [2.6, -0.6, -2, 1.1, 2.9, -1.1]
 const drawGlass = i => ({ lathe, tube, rod }) => {
-  const [x, d] = places[i], on = (a, y, out) => [x + out * sin(a), table + y, d - out * cos(a)]
+  const [x, d] = settings[i], on = (a, y, out) => [x + out * sin(a), table + y, d - out * cos(a)]
+  if (settings[i] === breakfastAt) saucer(lathe, breakfastAt, .062)
   lathe(x, table, d, [[0.0345, 0.115], [0.0338, 0.06], [0.03, 0.008], [0, 0.007]], 0xdcebe9, { glass: true, segments: 28 })
   lathe(x, table, d, [[0.0348, 0.1155], [0.0348, 0.1135]], 0xeef4f2, { glass: true, segments: 28 })
   lathe(x, table, d, [[0.0355, 0.014], [0.0365, 0.006], [0.0385, 0.004], [0.036, 0]], silver, { segments: 28 })
@@ -48,7 +49,23 @@ const drawGlass = i => ({ lathe, tube, rod }) => {
   }
   tube([[0.056, 0.036], [0.064, 0.05], [0.058, 0.063], [0.042, 0.066], [0.022, 0.056], [0.011, 0.036]].map(([y, out]) => on(3.7 + handles[i], y, out)), 0.0027, silver, { segments: 7, metal: true })
 }
-const drawTea = i => ({ lathe }) => lathe(places[i][0], table, places[i][1], [[0, 0.1], [0.0325, 0.1], [0.0318, 0.06], [0.0282, 0.0085], [0, 0.0085]], 0x782a08, { segments: 28 })
+const drawTea = i => ({ lathe }) => lathe(settings[i][0], table, settings[i][1], [[0, 0.1], [0.0325, 0.1], [0.0318, 0.06], [0.0282, 0.0085], [0, 0.0085]], 0x782a08, { segments: 28 })
+
+function saucer(lathe, [x, d], r) {
+  lathe(x, table, d, [[0, .003], [r * .68, .003], [r - .003, .013], [r, .012], [r * .7, .001], [0, .001]], china, { segments: 28 })
+  lathe(x, table, d, [[r - .003, .0135], [r, .0125], [r, .01]], 0x344e8a, { segments: 28 })
+}
+function drawBun({ lathe, oval }) {
+  const [x, d] = bunAt
+  saucer(lathe, bunAt, .089)
+  // The rolled edge browns before the curd in the middle.
+  lathe(x, table, d, [[.032, .032], [.041, .045], [.049, .047], [.056, .043], [.063, .03], [.062, .018], [.053, .005], [0, .005]], 0xe8a04e, { segments: 28 })
+  lathe(x, table, d, [[.038, .042], [.042, .046], [.049, .048], [.055, .045]], 0xc46b2c, { segments: 28 })
+  oval(x, table + .032, d, .037, .009, .037, 0xffe5ac)
+  for (const [dx, dd] of [[-.021, .009], [.013, -.011], [.008, .023], [-.008, -.02]]) {
+    oval(x + dx, table + .039, d + dd, .004, .003, .005, 0x784526)
+  }
+}
 
 const ease = (v, a, b) => T.MathUtils.smoothstep(v, a, b)
 const at = ([x, d], y) => new T.Vector3(x, y, -d)
@@ -91,8 +108,8 @@ export function teaThings(root, draw) {
   const lamp = piece(({ oval }) => oval(kx + 0.086, bench + 0.008, kd, 0.006, 0.006, 0.006, 0xff7a2a), home.kettle)
   lamp.visible = false
   root.add(teapot, jug, stand, lamp)
-  const puffs = steamer(root, false, places.length + 2), glasses = places.map(() => null)
-  let jets, look = 0, steamed = false
+  const puffs = steamer(root, false, settings.length + 2), glasses = settings.map(() => null)
+  let plate, jets, look = 0, steamed = false
   function pour() {
     const jet = (color, opacity) => {
       const mesh = new T.Mesh(new T.CylinderGeometry(0.0026, 0.0034, 1, 8).translate(0, -0.5, 0), new T.MeshBasicMaterial({ color, opacity, transparent: true }))
@@ -102,7 +119,7 @@ export function teaThings(root, draw) {
     return { water: jet(0xe6f1f4, 0.6), brew: jet(0x9c3d0a, 0.88) }
   }
   function glassAt(i) {
-    const foot = at(places[i], tableTop + 0.001), stood = piece(drawGlass(i), foot), drink = piece(drawTea(i), foot)
+    const foot = at(settings[i], tableTop + 0.001), stood = piece(drawGlass(i), foot), drink = piece(drawTea(i), foot)
     drink.position.set(0, 0, 0)
     stood.add(drink)
     root.add(stood)
@@ -131,6 +148,17 @@ export function teaThings(root, draw) {
       stream(jets.brew, pouring && flowing, rim, tableTop + 0.012 + 0.08 * run)
     }
 
+    if (tea.breakfast & 2 && !plate) {
+      plate = piece(drawBun, at(bunAt, tableTop))
+      root.add(plate)
+    }
+    if (plate) plate.visible = !!(tea.breakfast & 2)
+    const first = places.length
+    if (tea.breakfast & 1) {
+      const { stood } = glasses[first] ??= glassAt(first)
+      stood.visible = true
+      if (tea.poured < steaming) steam.push({ from: [breakfastAt[0], tableTop + .11, -breakfastAt[1]], strong: .85 * min(1, (steaming - tea.poured) / 40), wide: .6 })
+    } else if (glasses[first]) glasses[first].stood.visible = false
     tea.cups.forEach((some, i) => {
       if (!some) {
         if (glasses[i]) glasses[i].stood.visible = false

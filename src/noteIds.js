@@ -1,0 +1,11 @@
+export const knownActions = [
+  'seal', 'install', 'carry', 'marker', 'compass', 'hook', 'wire', 'dial', 'map', 'receiver',
+  'rail', 'slip', 'posted', 'duplicate', 'bin', 'tape', 'watch', 'light', 'home-tea', 'vatrushka',
+]
+
+// The phone stores keys, never translated strings.
+export const archiveIds = [
+  ...knownActions, 'window', 'cups', 'thread', 'reverse',
+  'receipt', 'brass', 'paths', 'summit', 'stamp-watch', 'stamp-karta', 'stamp-pogoda',
+  'dispatch', 'rock', 'pulse', 'print', 'counterfoil', 'outbound', 'return', 'range', 'cushion',
+]

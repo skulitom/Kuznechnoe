@@ -1,0 +1,125 @@
+import { dialId } from './dialPlan.js'
+import { story } from './gameMode.js'
+import { imprintDigits } from './imprintPlan.js'
+import { tr } from './language.js'
+import { mapperId } from './mapperPlan.js'
+import { foodRecovery } from './provisions.js'
+import { clues } from './questTracker.js'
+import { hookId, wireId } from './strandTools.js'
+import { deckId } from './tapeList.js'
+
+// A page is created by its first observation. Keep the evidence in the save,
+// so an item can leave the bag and its notes can still change language.
+function observed(s, bag, keep) {
+  const pages = new Map()
+  function note(known, item, id, name, detail) {
+    if (!keep(known, id)) return
+    if (!pages.has(item)) pages.set(item, [])
+    pages.get(item).push({ id, name: tr(...name), detail: tr(...detail) })
+  }
+  const knows = id => bag.knows?.(id)
+  note(bag.linked || knows('install'), 'token', 'install', ['Первая синхронизация', 'First sync'],
+    ['Щелчок за ухом. Жетон связался с телефоном. На экране появились мои наблюдения. Пароль никто не спросил.',
+      'A click behind my ear. The token synced my notes to the phone. Nobody asked for a password.'])
+  note(bag.hasToken, 'token', 'brass', ['Латунь', 'Brass'],
+    ['Скрещённые молотки и номер 7–20. Одна сторона теплее другой.', 'Crossed hammers and the number 7–20. One side is warmer than the other.'])
+  note(bag.tokenOpen || knows('seal'), 'token', 'seal', ['Под защёлкой', 'Under the catch'],
+    ['Тонкая пластинка. На гравировке она за ухом.', 'A thin wafer. The engraving shows it tucked behind an ear.'])
+  note(knows('compass'), 'token', 'compass', ['Север', 'North'],
+    ['Шкала поворачивается вместе со мной. Север остаётся на месте.', 'The scale turns when I do. North stays put.'])
+  note(knows('marker'), 'token', 'marker', ['Метки', 'Pointing'],
+    ['Мы с друзьями видим, куда показываем. Можно договориться без слов.', 'We can see where each other is pointing. No shouting required.'])
+  note(knows('carry'), 'token', 'carry', ['Что вернулось', 'What came back'],
+    ['Утром со мной вернулось надетое снаряжение. Поле заканчивается на подкладке карманов.',
+      'I woke up wearing the gear I had on. The field stops at the pocket lining.'])
+
+  const cloth = bag.kerchief
+  note(cloth?.met, 'kerchief', 'window', ['Первый узелок', 'First knot'],
+    ['На платке вышито наше окно. С изнанки видны узелки.', 'Our window is stitched into the cloth. Little knots on the back.'])
+  note(cloth?.tea, 'kerchief', 'cups', ['Чай на двоих', 'Tea for two'],
+    ['У окна теперь два стакана. У бабушкиного вышит даже подстаканник.', 'Two glasses by the window now. Even the holder on Grandma’s is stitched in.'])
+  note(cloth?.mark, 'kerchief', 'thread', ['Знакомый шов', 'Familiar stitch'],
+    ['Бабушка узнала шов на крюке. На платке появилась метка 7–20.', 'Grandma knew the stitching on the hook. The cloth now bears a 7–20 mark.'])
+  note(cloth?.inside, 'kerchief', 'reverse', ['Изнанка', 'The other side'],
+    ['На изнанке ещё одна кухня. Бабушка говорит, что подшила дорогу к подъезду прямо в карту.', 'A second kitchen on the back. Grandma says she stitched the way to our front steps into the map.'])
+
+  note(knows('slip') || bag.claimStage === 'slip', 'bin', 'slip', ['Без подписи', 'Unsigned slip'],
+    ['Принято в 05:59. Отправлено в 06:01. Очень быстрая почта.', 'Received at 05:59. Posted at 06:01. Impressive service.'])
+  note(knows('posted') || ['posted', 'copy'].includes(bag.claimStage), 'bin', 'posted', ['Ответный стук', 'A knock back'],
+    ['Конверт упал на дно. Отозвался другой бак.', 'The envelope hit the bottom. A different bin answered.'])
+  note(knows('duplicate') || bag.claimStage === 'copy', 'bin', 'duplicate', ['Второй экземпляр', 'Duplicate'],
+    ['На копии мой рисунок. Даже карандаш нажимали в тех же местах.', 'My drawing on the copy, down to where the pencil dug in.'])
+  note(bag.issued || knows('bin'), 'bin', 'bin', ['Смена открыта', 'Clocked in'],
+    ['Баки платят за пустую тару и принимают посылки. Получать у другой крышки.', 'Bins pay for empties and accept parcels. Collection is at a different lid.'])
+  note(bag.receipt, 'bin', 'receipt', ['Ночная квитанция', 'Night receipt'],
+    ['Посылка одна. Пассажир один. Подпись продавлена в четырёх местах.', 'One parcel. One passenger. Four dents where the signature should be.'])
+
+  note(knows('watch'), 'watch', 'watch', ['На запястье', 'At a glance'],
+    ['На руке часы видно по клавише T. Телефон показывает то же время.', 'With the watch on, T brings it into view. The phone keeps the same time.'])
+  note(knows('light'), 'light', 'light', ['Прищепка', 'The clip'],
+    ['На куртке фонарик оставляет руки свободными. Выключатель — F.', 'Clipped to my jacket, the light leaves both hands free. F works the switch.'])
+  note(knows('hook'), hookId, 'hook', ['Синее кольцо', 'Blue ring'],
+    ['Крюк зацепился, а подтянуло меня. Кольцо держится крепче, чем кажется.', 'The hook caught and I was the one reeled in. The ring is sturdier than it looks.'])
+  note(knows('wire'), wireId, 'wire', ['Красные клеммы', 'Red terminals'],
+    ['Целюсь в одну клемму. Свободный конец провода сам находит вторую.', 'I aim at one terminal. The loose end of the wire finds the other.'])
+  note(knows('tape'), deckId, 'tape', ['Смена кассеты', 'Tape swap'],
+    ['При замене старая кассета возвращается в карман. Музыку слышат все рядом.', 'The old cassette comes back to my pocket. Everyone nearby hears the new one.'])
+  note(knows('receiver'), 'backpack', 'receiver', ['На лямке', 'On the strap'],
+    ['Стоит остановить кассету, и приёмник на лямке ловит сигнал. Руки свободны. У рюкзака появился слух.',
+      'Stop the tape and the receiver on the strap picks up signals. Hands free. My backpack can hear now.'])
+  note(knows('dial'), dialId, 'dial', ['Первый контакт', 'First contact'],
+    ['Радиодеталь встала в гнездо. На приборе ожил переключатель.', 'A radio part clicked into the socket. A switch on the instrument came to life.'])
+  note(bag.noted?.devices?.has(mapperId), mapperId, 'paths', ['Мои шаги', 'Footsteps'],
+    ['На карте уже нарисована дорога, по которой я сюда пришёл.', 'The map already shows the route I took to get here.'])
+  note(knows('map'), mapperId, 'map', ['Знакомые места', 'Familiar places'],
+    ['Карта в своём гнезде переносит меня к знакомым меткам.', 'With the map equipped, I can jump to pins for places I’ve visited.'])
+  note(bag.stampCount, mapperId, 'summit', ['Горный маршрут', 'Summit line'],
+    ['Подпись в тетради и оплаченный штамп дают постоянную остановку на карте.', 'My signature in a summit book and a paid stamp make a permanent stop on the map.'])
+  for (const [item, digit] of imprintDigits) {
+    note(bag.tracings?.includes(item), item, 'stamp-' + item, ['Оттиск', 'Rubbing'],
+      ['Под молотками видна цифра ' + digit + '.', 'Under the crossed hammers I can make out a ' + digit + '.'])
+  }
+
+  note(s.discoveries & clues.dispatch, 'shift', 'dispatch', ['Наряд', 'Shift order'],
+    ['На контрольном блоке в карьере велено сделать скол. Весы опечатывают камень до утра.', 'The order calls for a chip off the quarry’s test block. The scales seal it in until morning.'])
+  note(bag.weighbill >= 1, 'shift', 'rock', ['Лента весов', 'Scale roll'],
+    ['Скол исчез, зажим не открывался. На бумаге скол остался.', 'The cut vanished. The clamp never opened. The paper still remembers the cut.'])
+  note(bag.weighbill >= 2, 'shift', 'pulse', ['Обратная линия', 'Return line'],
+    ['Один импульс. В карьере 23:59:59, на подстанции уже 06:00.', 'The same pulse reads 23:59:59 at the quarry and 06:00 at the substation.'])
+  note(bag.weighbill >= 3, 'shift', 'print', ['Накладная', 'Waybill'],
+    ['С карьера списали 18 часов. Кузнечному выдали один вторник. Подпись моя.', 'The quarry was debited 18 hours. Kuznechnoe was issued one Tuesday. My handwriting.'])
+  note(bag.counterfoil, 'shift', 'counterfoil', ['Подъём № 7', 'Lift 7'],
+    ['Ход клети — ноль. Ход поверхности — 40,05 м вверх. Что тогда стоит на месте?', 'Cage travel zero. Surface travel 40.05 m upwards. Which one is standing still?'])
+  note(bag.railway >= 1, 'rail', 'outbound', ['Туда', 'Outbound'],
+    ['Вторник, 23:59. Багаж на месте. Пассажира потеряли.', 'Tuesday, 23:59. The bag is accounted for. The passenger is missing.'])
+  note(bag.railway >= 2, 'rail', 'return', ['Обратно', 'Return'],
+    ['На просвет проступило обратное время. Вторник, 06:00. Стрелка указывает влево.', 'Held to the light, the ticket shows a return time. Tuesday, 06:00. The arrow points left.'])
+  note(bag.railway === 3 || knows('rail'), 'rail', 'rail', ['Бессрочно', 'Lifetime pass'],
+    ['Багаж меня опознал. Проездной в «На сегодня» возит от станции к подъезду и обратно.', 'My luggage identified me. My pass in Today runs between the station and our front steps.'])
+
+  note(bag.fitted?.('lens'), 'lens', 'range', ['Дальномер', 'Rangefinder'],
+    ['В окуляре видно расстояние до колец и друзей. Даже сквозь туман.', 'The eyepiece measures the distance to rings and friends. Even in fog.'])
+  note(bag.fitted?.('felt'), 'felt', 'cushion', ['Мягкая посадка', 'Soft landing'],
+    ['В каждой пятке будто спрятан сугроб. Даже камни стали мягче.', 'A snowdrift in each heel. Even the rocks feel softer.'])
+  for (const item of ['home-tea', 'vatrushka']) {
+    const health = foodRecovery(item) + '%'
+    note(knows(item), item, item, ['Восстановление', 'Recovery'],
+      ['На ходу восстанавливает до ' + health + ' здоровья.', 'Restores up to ' + health + ' health while walking.'])
+  }
+  return Array.from(pages, ([id, notes]) => ({ id, notes }))
+}
+
+// The inspector can show an observation before the phone has received it.
+export function fieldNotes(s, bag, item) {
+  if (!story()) return []
+  return observed(s, bag, known => known).find(page => page.id === item)?.notes ?? []
+}
+
+export function discoveryList(s, bag) {
+  return story() && bag.linked ? observed(s, bag, known => known) : []
+}
+
+export function savedDiscoveries(ids) {
+  const archived = new Set(ids)
+  return observed({}, {}, (_, id) => archived.has(id))
+}

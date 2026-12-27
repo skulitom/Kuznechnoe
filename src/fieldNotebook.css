@@ -1,0 +1,90 @@
+.phone .screen[data-page="notebook"] {
+  --highlight: #8fe2cf;
+  background: linear-gradient(160deg, #264950, #122735 60%);
+}
+.fieldNotebook [data-notebook-offline] {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  color: #ffdb91;
+  background: #e88a241a;
+  font-size: 13px;
+  font-weight: 600;
+}
+.fieldNotebook > div, .fieldNotebook summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.fieldNotebook > div {
+  color: var(--highlight);
+  margin: 3px 4px 15px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.fieldNotebook details {
+  border: 1px solid #cde9df27;
+  background: #071d2966;
+  margin-bottom: 8px;
+  border-radius: 14px;
+}
+.fieldNotebook details[open] { border-color: #8fe2cf68; background: #113137 }
+.fieldNotebook summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 8px 10px;
+  border-radius: inherit;
+}
+.fieldNotebook summary::-webkit-details-marker { display: none }
+.fieldNotebook summary:focus-visible { outline: 2px solid var(--highlight) }
+.fieldNotebook summary:hover { background: #f1fffc0d }
+.fieldNotebook summary i {
+  width: 35px;
+  height: 35px;
+  flex: none;
+  background: #b8e5d813;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: #e6c593;
+}
+.fieldNotebook summary i > svg { width: 26px; height: 26px }
+.fieldNotebook summary span {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.fieldNotebook summary > svg { flex: none; color: var(--highlight) }
+.fieldNotebook [open] summary > svg { transform: rotate(180deg) }
+.fieldNotebook dl {
+  margin: 2px 15px 14px 27px;
+  padding-left: 14px;
+  border-left: 1px solid #8fe2cf58;
+}
+.fieldNotebook dl > div + div { margin-top: 13px }
+.fieldNotebook dt {
+  position: relative;
+  font-size: 13px;
+  font-weight: 660;
+  color: var(--highlight);
+}
+.fieldNotebook dt::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--highlight);
+  position: absolute;
+  left: -18px;
+  top: .37em;
+}
+.fieldNotebook dd {
+  margin: 3px 0 0;
+  color: #e4eeed;
+  font-size: 13px;
+  line-height: 1.45;
+}

@@ -2,12 +2,13 @@ import { isDevice } from './foodPlan.js'
 import { beds, flatStep } from './flatPlan.js'
 import { story } from './gameMode.js'
 import { grandmaForage } from './grandmaForage.js'
+import { breakfastCue } from './grandmaLines.js'
 import { grandmaPick } from './grandmaOutdoors.js'
 import { grandmaBlocked, grandmaPath, grandmaPrevious, grandmaSees, grandmaStops as stops } from './grandmaPaths.js'
 import { grandmaSync } from './grandmaSync.js'
 import { powered } from './powerCut.js'
 import { flatRoom } from './stairPlan.js'
-import { glass, hot, spot } from './teaPlan.js'
+import { bun, glass, hot, spot } from './teaPlan.js'
 
 const { abs, atan2, cos, hypot, min, max, sin, PI } = Math
 const arc = a => atan2(sin(a), cos(a))
@@ -152,9 +153,10 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
       if (!toast || !speaking) say(toast ? 'toast' : 'askHook', true)
       return
     }
-    const cue = act === 'show' ? 'askQuarry' : act === 'greet' ? 'askKettle' : act
+    const offer = breakfastCue(s, bag) ?? 'askKettle'
+    const cue = act === 'show' ? 'askQuarry' : act === 'greet' ? offer : act
     say(cue, true)
-    if (speak && !cloth?.tea && !repeat.has('askKettle')) invitation = elapsed + (act === 'sew' ? 8 : 5.5)
+    if (speak && !cloth?.tea && !repeat.has(offer)) invitation = elapsed + (act === 'sew' ? 8 : 5.5)
   }
   function target() {
     if (!story() || s.binoculars || s.jump || s.wave || !near(null)) return
@@ -379,6 +381,12 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
   const shared = grandmaSync({ pose, outing, guest, slot, simulate, perform, acknowledge, resume, reset, send, ask, friends, reduced })
   return {
     ...shared, target, wave,
+    tasted(id) {
+      if (!story() || s.watch?.day !== 1 || !near(null)) return
+      if (id === bun && (bag.breakfast & 2)) say('bite')
+      // A first sip together is the same toast as raising the glass by hand.
+      if (id === glass && (bag.breakfast & 1) && !bag.kerchief?.tea && tea(s)) shared.use('tea')
+    },
     use(act) {
       if (act !== target()?.what) return false
       if (act === 'read') return read()
@@ -405,7 +413,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
         if (!near(null)) invitation = undefined
         else if (elapsed >= invitation) {
           invitation = undefined
-          if (!tea(s)) say('askKettle', true)
+          if (!tea(s)) say(breakfastCue(s, bag) ?? 'askKettle', true)
         }
       }
       if (visible && s.quarryPulse && pose.act === 'listen' && !repeat.has('pulse')) say('pulse')

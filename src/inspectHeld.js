@@ -1,6 +1,7 @@
-import { Minus, Plus, RotateCcw, X, Scan, Move3d } from 'lucide'
+import { inspectToken } from './inspectToken.js'
+import { fieldNotes } from './fieldNotes.js'
+import { ChevronLeft, ChevronRight, Minus, Plus, RotateCcw, X, Scan, Move3d } from 'lucide'
 import { tr } from './language.js'
-import { inspectionName } from './pocketMirror.js'
 import { inspectSnapshot, inspectedId } from './inspectModel.js'
 import { previewFrames } from './previewFrames.js'
 import { inspectionView, inspectGestures } from './inspectView.js'
@@ -10,33 +11,42 @@ import { story } from './gameMode.js'
 import { imprintDigits } from './imprintPlan.js'
 import { paperPlate } from './inspectFace.js'
 import { inspectionDrawing } from './inspectionDrawing.js'
+import { inspectChoice } from './inspectCycle.js'
+import { inspectCombine, receiverName } from './inspectCombine.js'
 
 export const canInspect = s => s.mode === 'walk' && inspectedId(s) && !s.crackerLit && !s.sparkTime &&
   !s.tapes && !s.ride && !s.climb && !s.hang && !s.wave && !s.binoculars && !(s.fling < Infinity)
 
-export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, mapPicture }) {
+export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced, equip, mapPicture, combine }) {
   let active
-  function open(id = inspectedId(s)) {
-    if (active || !id) return
+  function open(original = inspectedId(s)) {
+    if (active || !original) return
     const nested = modal.open
-    const title = inspectionName(id), view = inspectionView()
-    const marked = story() && imprintDigits.has(id)
+    const first = inspectChoice(bag, original), view = inspectionView()
     const label = tr('Осмотреть', 'Inspect')
     const hint = tr('Тяните, чтобы повернуть. Колесо или два пальца меняют масштаб.',
       'Drag to rotate. Scroll or pinch to zoom.')
-    const button = (attr, shape, text) => `<button data-${attr} title="${text}" aria-label="${text}">${icon(shape, 20)}</button>`
-    const html = `<section data-inspection data-item="${id}">
-      <div class="inspectTop"><div>${icon(Scan, 21)}<h2></h2></div>
+    const button = (attr, shape, text, keys = '') => `<button data-${attr} title="${text}${keys && ' · ' + keys.split(' ')[0]}"
+      aria-label="${text}"${keys && ` aria-keyshortcuts="${keys}"`}>${icon(shape, 20)}</button>`
+    const html = `<section data-inspection>
+      <div class="inspectTop"><div class="inspectTitle">${icon(Scan, 21)}<h2 aria-live="polite" aria-atomic="true"></h2></div>
+        ${first.total > 1 ? `<div class="inspectCycle" role="group" aria-label="${tr('В этой ячейке', 'In this slot')}">
+          ${button('inspect-prev', ChevronLeft, tr('Предыдущий предмет', 'Previous item'), 'PageUp [')}
+          <span data-inspect-position></span>
+          ${button('inspect-next', ChevronRight, tr('Следующий предмет', 'Next item'), 'PageDown ]')}
+        </div>` : ''}
+        <div data-combine-host></div>
         ${button('close-inspection', X, tr('Закрыть', 'Close'))}</div>
       <div class="inspectStage">
-        <div class="inspectPaper" aria-hidden="true">${bagArt({ id }) || icon(Move3d, 60)}</div>
+        <div class="inspectPaper" aria-hidden="true"></div>
         <canvas aria-label="${hint}" tabindex="0"></canvas>
       </div>
+      <aside class="inspectFacts" hidden></aside>
       <div class="inspectDock"><span>${hint}</span>
-        ${marked ? `<aside class="traceDock" hidden>
+        <aside class="traceDock" hidden>
           <span role="status"></span>
           <button data-trace aria-keyshortcuts="E" hidden>${tr('Снять оттиск', 'Trace stamp')} · E</button>
-        </aside>` : ''}<div>
+        </aside><div>
         ${button('zoom-out', Minus, tr('Отдалить', 'Zoom out'))}
         <output>100%</output>
         ${button('zoom-in', Plus, tr('Приблизить', 'Zoom in'))}
@@ -52,20 +62,38 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, mapPict
       freeCursor()
       dialog(html, 'inspection')
     }
-    box.setAttribute('aria-label', label + ' · ' + title)
     const panel = box.querySelector('[data-inspection]'), surface = panel.querySelector('canvas')
     const counter = panel.querySelector('output'), paper = panel.querySelector('.inspectPaper')
     const minus = panel.querySelector('[data-zoom-out]'), plus = panel.querySelector('[data-zoom-in]')
-    panel.querySelector('h2').textContent = title
-    const picture = modal.querySelector(`[data-equipped="${id}"] svg, .slot[data-item="${id}"] svg`)
-    if (nested && picture) paper.replaceChildren(picture.cloneNode(true))
-    const subject = inspectSnapshot(s, bag, id)
-    const image = id === mapperId && mapPicture?.()
-    const dock = panel.querySelector('.traceDock'), trace = dock?.querySelector('[data-trace]')
-    const status = dock?.querySelector('[role=status]')
-    let width, height, frames, back
+    const cycle = panel.querySelector('.inspectCycle'), heading = panel.querySelector('h2')
+    const dock = panel.querySelector('.traceDock'), trace = dock.querySelector('[data-trace]')
+    const status = dock.querySelector('[role=status]')
+    let width, height, frames, back, id, subject, image, marked, menu, token
+    const facts = panel.querySelector('.inspectFacts')
+    function updateFacts() {
+      const notes = fieldNotes(s, bag, id)
+      facts.hidden = !notes.length
+      if (!notes.length) return
+      let index = notes.length - 1
+      const arrows = notes.length > 1
+      facts.innerHTML = (arrows ? button('fact-prev', ChevronLeft, tr('Предыдущая заметка', 'Previous note')) : '') +
+        '<div aria-live="polite"><b></b><span></span></div>' +
+        (arrows ? button('fact-next', ChevronRight, tr('Следующая заметка', 'Next note')) : '')
+      function read(step) {
+        index = (index + step + notes.length) % notes.length
+        const note = notes[index]
+        facts.dataset.fact = note.id
+        facts.querySelector('b').textContent = (arrows ? (index + 1) + '/' + notes.length + ' · ' : '') + note.name
+        facts.querySelector('span').textContent = note.detail
+      }
+      if (arrows) {
+        facts.firstElementChild.onclick = () => read(-1)
+        facts.lastElementChild.onclick = () => read(1)
+      }
+      read(0)
+    }
     function reveal(clear) {
-      if (!dock) return
+      if (!marked) return
       dock.hidden = !clear
       if (!clear) {
         trace.hidden = true
@@ -77,9 +105,9 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, mapPict
       status.textContent = copied ? tr('Оттиск в «На сегодня»', 'Filed in Today') + ' · ' + imprintDigits.get(id)
         : trace.hidden ? tr('Мелкое клеймо · Приблизить', 'Tiny stamp · Zoom in') : ''
     }
-    if (trace) trace.onclick = () => {
+    trace.onclick = () => {
       if (active?.panel !== panel || !box.open || trace.hidden || dock.hidden) return
-      if (bag.traceImprint(id)) reveal(true)
+      if (bag.traceImprint(id)) { reveal(true); updateFacts() }
       else status.textContent = tr('Не удалось сохранить', 'Couldn’t save')
     }
     const failed = () => {
@@ -94,6 +122,43 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, mapPict
       }
       redraw()
     }
+    const closeChild = () => box.close()
+    function show(choice) {
+      // The previous frame can still be in flight, even at the same angle.
+      frames?.stop()
+      menu?.dispose()
+      id = panel.dataset.item = choice.id
+      const title = heading.textContent = receiverName(s, id)
+      box.setAttribute('aria-label', label + ' · ' + title)
+      if (cycle) {
+        cycle.hidden = choice.total === 1
+        cycle.querySelector('[data-inspect-position]').textContent = choice.position + ' / ' + choice.total
+        heading.setAttribute('aria-label', title + ', ' + choice.position + tr(' из ', ' of ') + choice.total)
+      }
+      view.key('home')
+      dock.hidden = trace.hidden = true
+      marked = story() && imprintDigits.has(id)
+      back = null
+      paper.hidden = false
+      paper.classList.remove('reversed')
+      const picture = nested && modal.querySelector(`[data-equipped="${id}"] svg, .slot[data-item="${id}"] svg`)
+      if (picture) paper.replaceChildren(picture.cloneNode(true))
+      else paper.innerHTML = bagArt({ id }) || icon(Move3d, 60)
+      updateFacts()
+      if (id === 'token') {
+        token = inspectToken({ panel, bag, equip, reduced })
+        return
+      }
+      subject = inspectSnapshot(s, bag, id)
+      image = id === mapperId && mapPicture?.()
+      menu = inspectCombine({ panel, s, bag, icon, combine, id, redraw, close: closeChild })
+      if (frames) redraw()
+      else failed()
+    }
+    function step(direction) {
+      show(inspectChoice(bag, id, direction))
+      return true
+    }
     function redraw() {
       const { yaw, pitch, zoom, panX, panY } = view.state
       Object.assign(panel.dataset, { zoom, yaw, pitch })
@@ -101,6 +166,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, mapPict
       minus.disabled = zoom <= 1
       plus.disabled = zoom >= 6
       if (!width || !height) return
+      if (token) return token.draw(view.state)
       if (frames) {
         reveal(false)
         frames.draw({ kind: 'item', subject, width, height, ...view.state }, image)
@@ -112,11 +178,16 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, mapPict
       if (!paper.hidden) paper.style.transform = `translate(${panX * 100}%, ${panY * 100}%) scale(${zoom})`
     }
     function key(k) {
+      if (token?.key(k) || menu?.key(k)) return true
       if (k === 'escape' || k === 'r') {
         box.close()
         return true
       }
-      if (k === 'e' && trace && !trace.hidden) {
+      if (cycle && !cycle.hidden) {
+        if (k === '[' || k === 'pageup') return step(-1)
+        if (k === ']' || k === 'pagedown') return step(1)
+      }
+      if (k === 'e' && !trace.hidden) {
         trace.click()
         return true
       }
@@ -138,13 +209,22 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, mapPict
       active = null
       observer.disconnect()
       frames?.stop()
+      menu?.dispose()
+      token?.dispose()
       if (nested) {
         modal.removeEventListener('close', closeChild)
         box.remove()
+        if (token && modal.open) combine?.refresh?.()
       } else panel.remove()
     }
-    const closeChild = () => box.close()
-    active = { panel, key, box, nested, end, id }
+    let sealed = bag.tokenOpen, worn = bag.neural
+    function syncToken() {
+      if (!token || sealed === bag.tokenOpen && worn === bag.neural) return
+      sealed = bag.tokenOpen
+      worn = bag.neural
+      updateFacts()
+    }
+    active = { panel, key, box, nested, end, syncToken, id: original }
     box.addEventListener('close', end, { once: true })
     if (nested) {
       modal.addEventListener('close', closeChild, { once: true })
@@ -152,18 +232,21 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, mapPict
     }
     panel.querySelector('[data-close-inspection]').onclick = () => box.close()
     panel.querySelector('[data-reset-view]').onclick = () => key('home')
+    if (cycle) {
+      cycle.querySelector('[data-inspect-prev]').onclick = () => step(-1)
+      cycle.querySelector('[data-inspect-next]').onclick = () => step(1)
+    }
     minus.onclick = () => key('-')
     plus.onclick = () => key('+')
     inspectGestures(surface, view, redraw)
-    frames = previewFrames(surface, (visible, frame) => {
+    if (original !== 'token') frames = previewFrames(surface, (visible, frame) => {
       paper.hidden = true
       // A worker may still be drawing the last angle when the next drag starts.
       if (visible && frame.width === width && frame.height === height &&
         Object.keys(view.state).every(key => frame[key] === view.state[key])) reveal(true)
     }, failed)
-    if (!frames) failed()
+    show(first)
     observer.observe(surface)
-    redraw()
     surface.focus({ preventScroll: true })
   }
   return {
@@ -173,11 +256,15 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, mapPict
     sync() {
       if (!active) return
       if (!active.box.open || !active.panel.isConnected) active.end()
+      else if (active.id === 'token' && !bag.hasToken) active.box.close()
       else if (!active.nested && (s.mode !== 'walk' || inspectedId(s) !== active.id)) active.box.close()
+      else active.syncToken()
     },
     key(e, k) {
       if (!active) return false
-      if (e.repeat && (k === 'r' || k === 'escape') || active.key(k)) e.preventDefault()
+      if (e.code === 'BracketLeft') k = '['
+      if (e.code === 'BracketRight') k = ']'
+      if (e.repeat && (k === 'r' || k === 'escape' || k === 'c' || k === 'e') || active.key(k)) e.preventDefault()
       return true
     },
   }

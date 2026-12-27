@@ -1,13 +1,29 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { play } from '../src/gameMode.js'
-import { grandmaLines } from '../src/grandmaLines.js'
+import { breakfastCue, breakfastLines, grandmaLines } from '../src/grandmaLines.js'
 import { kerchiefCard, kerchiefLine } from '../src/kerchief.js'
 import { toggleLanguage, tr } from '../src/language.js'
 import { pocket } from '../src/pocket.js'
 import { element, installPageImports } from './pageParts.mjs'
 
 const newCloth = { met: true, days: 0 }
+test('the cloth remembers what Grandma has actually laid out before the first toast', () => {
+  const s = { watch: { day: 1 }, tea: { breakfast: 3 } }
+  const bag = { portions: () => 4 }
+  for (const [left, key] of [[3, 'breakfast'], [2, 'bun'], [1, 'poured'], [0, 'together']]) {
+    s.tea.breakfast = left
+    const cue = breakfastCue(s, bag)
+    assert.equal(cue, key)
+    const html = kerchiefCard(newCloth, false, true, cue)
+    assert.ok(html.includes(tr(...breakfastLines[key])))
+    assert.ok(html.includes(`data-listen="${key}"`))
+    assert.equal(kerchiefLine({ ...newCloth, tea: true }, false, false, cue), 'tea')
+  }
+  s.watch.day++
+  assert.equal(breakfastCue(s, bag), undefined)
+})
+
 test('both sides offer wordless replay for every quote, leaving the narrator silent', () => {
   assert.equal(kerchiefCard(null, false, true), '')
   assert.doesNotMatch(kerchiefCard(newCloth), /data-listen/)

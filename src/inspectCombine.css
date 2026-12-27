@@ -1,0 +1,138 @@
+.inspection [data-inspection] button[data-combine] {
+  display: flex;
+  border-radius: 22px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 650;
+  background: #89e6d41c;
+  color: var(--mint);
+  white-space: nowrap;
+}
+@media (width >= 700px) {
+  .inspection [data-inspection] button[data-combine] { width: auto; padding: 0 16px }
+}
+@media (width < 700px) {
+  [data-combine] span { display: none }
+}
+
+.combineShade {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  background: #001014ab;
+}
+.combineBox {
+  width: min(680px, 96%);
+  height: min(622px, 96%);
+  min-height: 0;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid #d0fff239;
+  background: linear-gradient(155deg, #21454a, #10282e 84%);
+  border-radius: 21px;
+  box-shadow: 0 12px 52px #001319aa;
+}
+.combineHeading, .combineConfirm, .combinePages:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+.combineHeading > svg { flex-shrink: 0; color: var(--mint) }
+.combineHeading h3 {
+  flex: 1;
+  text-align: left;
+  margin: 0;
+  font-size: clamp(15px, 2vw, 20px);
+}
+.combinePages {
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.combineList {
+  display: grid;
+  grid-auto-rows: minmax(66px, 78px);
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+  align-content: start;
+}
+.inspection [data-inspection] .combineList [data-pair] {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px;
+  text-align: left;
+  background: #48766f55;
+  border: 1px solid #92dacc66;
+  border-radius: 13px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.inspection [data-inspection] .combineList [data-pair]:disabled {
+  background: #05182170;
+  border-color: #aebabe22;
+  color: #c1ced2;
+  opacity: .76;
+  cursor: default;
+}
+.combineList [data-pair] > svg {
+  flex: none;
+  width: 39px;
+  height: 39px;
+}
+.combineList [data-pair]:disabled svg { filter: grayscale(1); opacity: .7 }
+.combineList [data-pair] small {
+  display: block;
+  margin-top: 3px;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--mint);
+}
+.combineList [data-pair]:disabled small { color: #a2b3ba }
+.inspection [data-inspection] .combineList [data-pair][aria-pressed=true] {
+  background: #28615f;
+  border-color: var(--mint);
+  box-shadow: inset 0 0 0 1px var(--mint);
+}
+.combineConfirm {
+  padding-top: 9px;
+  border-top: 1px solid #bee6e32b;
+  min-height: 56px;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.24;
+}
+.combineConfirm span { flex: 1; text-align: left; text-wrap: pretty }
+.inspection [data-inspection] .combineBox button[data-join] {
+  width: auto;
+  padding: 0 18px;
+  border-radius: 14px;
+  background: var(--mint);
+  color: #0a292c;
+  font-weight: 700;
+}
+.inspection [data-inspection] .combineBox button[data-join]:enabled:hover { background: #b5fff1 }
+.inspection [data-inspection] .combineBox button:focus-visible { outline: 2px solid #ffe5a7; outline-offset: 2px }
+@media (height < 520px), (width < 480px) {
+  .combineBox { width: 100%; height: 100%; padding: 7px 10px; gap: 5px }
+  .combineConfirm { font-size: 12px; min-height: 45px; padding-top: 5px }
+  .combineList [data-pair] > svg { width: 32px; height: 32px }
+  .inspection [data-inspection] .combineList [data-pair] { font-size: 13px }
+  .inspection [data-inspection] .combineBox button[data-join] { font-size: 13px; padding: 0 10px }
+}

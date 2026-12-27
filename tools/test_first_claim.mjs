@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { play } from '../src/gameMode.js'
+import { pocket } from '../src/pocket.js'
+import { marks, channels } from '../src/claimPlan.js'
+import { dayPlan, questMask } from '../src/questTracker.js'
+import { changeWear, kinds, space } from '../src/lostPlan.js'
+import { foodIds } from '../src/foodPlan.js'
+import { shiftAt, shiftTarget } from '../src/shiftReader.js'
+import { collectToken } from './tokenFixture.mjs'
+
+function file(initial = {}) {
+  let text = JSON.stringify(initial)
+  return () => pocket(undefined, () => ({ getItem: () => text, setItem: (_, next) => { text = next } }), null)
+}
+test.beforeEach(() => play('tuesday'))
+test.afterEach(() => play('explore'))
+
+test('the slip is optional and there is no early pickup, even with a full crew journal', () => {
+  for (const [i, mark] of marks.entries()) {
+    const load = file(), bag = load()
+    assert.deepEqual(dayPlan(questMask, {}, bag), [])
+    assert.ok(!bag.takeToken() && !bag.studyToken() && !bag.installChip())
+    if (i) {
+      assert.ok(bag.fileClaim('read'))
+      assert.equal(dayPlan(0, {}, bag)[0].task, 'token')
+    }
+    assert.ok(!bag.fileClaim('tune', channels[i]))
+    assert.ok(!bag.fileClaim(mark, ''))
+    assert.ok(bag.fileClaim(mark, '22,-18'))
+    const second = load()
+    assert.ok(!second.fileClaim(mark, '31,21'))
+    assert.ok(!second.fileClaim('copy', '22,-18'))
+    assert.ok(!second.takeToken())
+    assert.ok(second.fileClaim('copy', '31,21'))
+    assert.ok(!second.fileClaim('tune', channels[(i + 1) % 3]))
+    assert.ok(!second.takeToken())
+    second.nextDay()
+    const back = load()
+    assert.deepEqual(back.claim, { stage: 'copy', source: '22,-18', mark })
+    assert.ok(back.fileClaim('tune', channels[i]))
+    assert.ok(!back.fileClaim('tune', channels[i]))
+    assert.ok(back.takeToken() && !back.takeToken() && !back.installChip())
+    assert.equal(kinds({}, back).filter(k => k.wear === 'ear').length, 1)
+    assert.ok(!changeWear({}, back, 'ear', 'token'))
+    assert.ok(back.studyToken() && !back.neural)
+    assert.ok(load().installChip())
+    assert.equal(load().wornTools().ear, 'token')
+    assert.deepEqual(kinds({}, load()), [])
+  }
+})
+
+test('a teammate clocking in never hides a personal clue or equips a second player', () => {
+  const ground = () => 0, at = shiftAt(ground)
+  const pose = { ...at, mode: 'walk', overnight: { gear: true } }
+  const a = file()(), b = file()()
+  assert.ok(collectToken(a) && a.installChip() && a.registerKit())
+  assert.ok(!b.hasToken && !b.neural && !b.takeToken())
+  assert.equal(shiftTarget(pose, ground, () => 0), undefined)
+  assert.ok(b.fileClaim('fish', '11,12') && b.fileClaim('copy', '13,14'))
+  const target = () => shiftTarget({ ...pose, claimStage: b.claimStage }, ground, () => 0)
+  assert.equal(target().kind, 'tune')
+  assert.ok(b.fileClaim('tune', 8))
+  assert.equal(target(), undefined)
+  assert.ok(b.takeToken() && b.studyToken() && b.installChip())
+  assert.ok(b.railwayStep(1, true))
+  assert.equal(a.railway, 0)
+})
+
+test('removal needs real space and never costs an extra space while worn', () => {
+  const bag = file({ neural: true })(), s = {}
+  for (const id of foodIds.slice(0, space(bag) - 1)) bag.buyFood(id)
+  assert.equal(kinds(s, bag).length, space(bag) - 1)
+  assert.ok(changeWear(s, bag, 'light', null))
+  assert.equal(kinds(s, bag).length, space(bag))
+  assert.ok(!changeWear(s, bag, 'ear', null))
+  assert.ok(bag.neural)
+  assert.ok(changeWear(s, bag, 'light', 'light'))
+  assert.ok(changeWear(s, bag, 'ear', null))
+  assert.equal(kinds(s, bag).length, space(bag))
+  assert.ok(!bag.neural && bag.hasToken && bag.linked)
+  assert.ok(changeWear(s, bag, 'ear', 'token'))
+  assert.equal(kinds(s, bag).length, space(bag) - 1)
+})
+
+test('previously installed saves keep their archive, registration and tools while stowed until the actual reset', () => {
+  const load = file({ neural: true, issued: true, railway: 3, weighbill: 2, food: { kryuk: 1 }, receipt: true })
+  const bag = load()
+  assert.equal(bag.wornTools().ear, 'token')
+  assert.ok(bag.syncNotes(['return', 'pulse']))
+  assert.ok(bag.clip('ear', null))
+  bag.moveCells(['token', 12])
+  const old = load()
+  assert.ok(old.linked && old.tokenOpen && !old.neural && old.issued && old.receipt)
+  assert.ok(old.railway === 3 && old.weighbill === 2 && old.portions('kryuk'))
+  old.nextDay()
+  const next = load()
+  assert.ok(!next.hasToken && !next.neural && next.linked)
+  assert.ok(!next.portions('kryuk') && next.archive.includes('pulse') && next.issued)
+  assert.ok(next.takeToken() && next.clip('ear', 'token'))
+  assert.ok(!next.knows('carry'))
+  next.nextDay()
+  assert.ok(load().knows('carry') && load().neural)
+})
+
+test('Explore ignores all claim, record, breakfast and pairing state', () => {
+  play('explore')
+  const bag = file({ neural: true, linked: true, tokenOpen: true, hasToken: true, claim: { stage: 'sent' },
+    breakfast: 3, learned: ['light'], archive: ['install'], railway: 3 })()
+  assert.ok(!bag.neural && !bag.tokenOpen && !bag.linked && !bag.hasToken && !bag.breakfast && !bag.railway)
+  assert.ok(!bag.fileClaim('read') && !bag.takeToken() && !bag.takeBreakfast('home-tea') && !bag.knows('light'))
+  assert.deepEqual(bag.archive, [])
+})

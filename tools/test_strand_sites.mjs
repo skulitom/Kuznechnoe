@@ -1,3 +1,4 @@
+import { collectToken } from './tokenFixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Scene } from 'three'
@@ -36,7 +37,7 @@ function visit() {
 test('both sets of bins and the garage have dry approaches within pickup range', () => {
   const { s, player, walk } = visit()
   const bag = pocket(), finds = lostPlay({ player, s, ground, bag })
-  assert.ok(bag.takeToken())
+  assert.ok(collectToken(bag))
   for (const id of [hookId, wireId]) assert.ok(finds.gone(id))
   assert.ok(bag.installChip())
   function aim({ x, z, up, tall }, id) {

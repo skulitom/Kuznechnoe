@@ -1,3 +1,26 @@
+import { glass } from './teaPlan.js'
+
+// These short replies are captioned in both languages.
+export const breakfastLines = {
+  breakfast: ['Чай уже на кухне, рядом с ватрушкой. Садись, выпьем по стаканчику.',
+    'Your tea’s in the kitchen, beside the curd bun. Come sit down and have a sip with me.'],
+  poured: ['Твой чай на столе, на блюдце с синей каёмкой. Давай со мной.',
+    'Your tea’s on the table, on the blue-rimmed saucer. Come have a sip with me.'],
+  bun: ['Ватрушка на кухне твоя. Нюша уже завтракала, что бы она ни говорила.',
+    'That curd bun in the kitchen is yours. Nyusha’s had her breakfast, whatever she tells you.'],
+  together: ['Ну, давай чайку со мной. У меня свой стакан.', 'Come have a sip with me. I’ve got my own glass.'],
+  bite: ['С изюмом, как ты любишь.', 'Extra raisins, just how you like it.'],
+}
+
+export function breakfastCue(s, bag) {
+  if (s.watch?.day !== 1) return
+  const left = s.tea?.breakfast
+  if (left === 3) return 'breakfast'
+  if (left & 1) return 'poured'
+  if (left & 2) return 'bun'
+  if (bag.portions(glass)) return 'together'
+}
+
 export const grandmaLines = {
   askKettle: ['Поставь чайник, а? И свой стакан принеси.', 'Put the kettle on, would you? Bring your glass.'],
   askHook: ['У синего кольца во дворе крюк с моим узелком. Покажешь?', 'There’s a hook by the blue ring in the yard. My knot’s on it. Show me?'],

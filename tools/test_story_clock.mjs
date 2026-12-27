@@ -1,3 +1,4 @@
+import { collectToken } from './tokenFixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { play, ownKey } from '../src/gameMode.js'
@@ -121,7 +122,7 @@ test('spare clothes reset despite registration and each repair expands bin stora
   bag.stitch('greet')
   assert.equal(overnight(questBits(s, load())).gear, false)
   assert.equal(bag.installChip(), false)
-  assert.ok(bag.takeToken())
+  assert.ok(collectToken(bag))
   assert.ok(load().hasToken)
   assert.equal(bag.registerKit(), false)
   assert.ok(bag.installChip())
@@ -182,7 +183,7 @@ test('unclipping a tool puts it outside the field even with a registered kit', t
   const bag = load()
   assert.equal(bag.wornTools().belt, 'verevka')
   bag.clip('belt', null)
-  assert.deepEqual(load().wornTools(), { ...starter, neck: 'lens' })
+  assert.deepEqual(load().wornTools(), { ...starter, neck: 'lens', ear: 'token' })
   assert.equal(bag.deposit('verevka', 'a'), false)
   assert.ok(bag.deposit('alenka', 'a'))
   bag.nextDay({ gear: true, limit: 1 })
@@ -298,11 +299,11 @@ test('overnight advice names bins only after activation and never offers remote 
     try { check() } finally { toggleLanguage() }
   }
   both(() => {
-    assert.match(advice(), /полночь|midnight/i)
+    assert.doesNotMatch(advice(), /полночь|midnight/i)
     assert.doesNotMatch(advice(), tv)
     assert.doesNotMatch(advice(), repair)
   })
-  assert.ok(bag.takeToken())
+  assert.ok(collectToken(bag))
   both(() => {
     assert.doesNotMatch(advice(), tv)
     assert.doesNotMatch(advice(), repair)
@@ -311,7 +312,7 @@ test('overnight advice names bins only after activation and never offers remote 
   s.neural = bag.neural
   bag.buyFood(mapperId)
   both(() => {
-    assert.match(advice(), /поле|поля|field/i)
+    assert.doesNotMatch(advice(), /поле|поля|field/i)
     assert.doesNotMatch(advice(), tv)
     assert.doesNotMatch(advice(), repair)
     assert.doesNotMatch(tickets(s, bag, () => ''), /подстанц|substation|карьер|quarry/i)
@@ -347,13 +348,13 @@ test('only a shift reader can activate the bins after a reload', t => {
 test('putting the token away leaves the player unlinked until deliberately installed', t => {
   const { load } = town(t, {})
   const bag = load()
-  assert.ok(bag.takeToken())
+  assert.ok(collectToken(bag))
   assert.ok(load().hasToken)
   assert.ok(!load().neural)
   load().nextDay(overnight(0))
   const next = load()
   assert.ok(!next.hasToken && !next.installChip())
-  assert.ok(next.takeToken() && next.installChip())
+  assert.ok(collectToken(next) && next.installChip())
   next.nextDay(overnight(0))
   assert.ok(load().neural && load().hasToken)
 })

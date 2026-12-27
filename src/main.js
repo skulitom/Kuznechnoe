@@ -31,6 +31,7 @@ import { dialMenu } from './dialMenu.js'
 import { mapperId } from './mapperPlan.js'
 import { mapEquipped, returnLanding, returnObstacle, returnStop, summitStops } from './returnVisit.js'
 import { notebookPage } from './notebookPage.js'
+import { discoveryList } from './fieldNotes.js'
 import { topOf } from './summitPlan.js'
 import { looseRock } from './looseRock.js'
 import { climbPlay, tired } from './climbPlay.js'
@@ -222,6 +223,10 @@ import { binKey, collectionPanel } from './collection.js'
 import { notebookInsert, receiptPanel } from './routeSlip.js'
 import './routeSlip.css'
 import './collection.css'
+import { openClaim, claimLabel } from './claimDesk.js'
+import './claimDesk.css'
+import { railwayTarget, railwayLabel, openRailway } from './railwayLead.js'
+import './railwayLead.css'
 import { shiftTarget } from './shiftReader.js'
 import { withstands } from './glassPlan.js'
 import { newOpenings } from './litterPlan.js'
@@ -347,6 +352,16 @@ let reduced = tuning.calm || matchMedia('(prefers-reduced-motion: reduce)').matc
 const compact = () => innerWidth < 760
 const local = window.localViews || []
 const needle = compass(el('compass'))
+const meter = el('receiverMeter')
+let lastBars = -1
+function signalBars() {
+  const air = s.mode === 'walk' && s.deck?.receiver && s.deck.air
+  const bars = air ? Math.ceil(4 * Math.sqrt(Math.max(air.line || 0, air.call || 0, air.stone || 0, air.bin || 0))) : -1
+  if (bars === lastBars) return
+  lastBars = bars
+  meter.hidden = bars < 0
+  for (let n = 0; n < meter.children.length; n++) meter.children[n].classList.toggle('lit', n < bars)
+}
 const canvas = el('world'),
   map = el('map'),
   bar = el('bottom'),
@@ -428,6 +443,8 @@ const seasonIcons = [Sprout, Sun, Leaf, Snowflake]
 const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -2.85, 0.43, 715, 4])
 const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() ? bag.shoes : undefined },
   get hasToken() { return bag.hasToken },
+  get receiver() { return bag.receiver },
+  get claimStage() { return bag.claimStage },
   get neural() { return bag.neural },
   get worksOpen() { return modal.open && modal.classList.contains('quarryWorks') },
   get weighbill() { return bag.weighbill },
@@ -693,6 +710,7 @@ function flashlightButton() {
 function toggleFlashlight() {
   if (!s.flashlight && !hasLight(bag)) return tell(tr('Фонарь в сумке. Закрепи его в ячейке фонаря.', 'Flashlight stowed. Equip it in the light slot.'))
   s.flashlight = !s.flashlight
+  if (s.flashlight) bag.learn('light')
   flashlightButton()
   dirty = true
 }
@@ -720,6 +738,7 @@ function fitDial(part) {
   if (!dial || s.mode !== 'walk' || s.dial === undefined) return
   if (!part && (foodCount(bag) >= roomFor || !fits(s, bag, sockets[s.dial - 1]))) return refuse()
   if (!bag.fitDial(part)) return refuse()
+  if (part) bag.learn('dial')
   if (part && s.food === part) putInHand(dialId)
   ambience.forage(part ? 'clunk' : 'clink', s, .6)
   dial.sync()
@@ -939,8 +958,16 @@ function header(keepSearch = false) {
   }
   showConditions()
 }
+let lastSync, syncedBits
+function syncNotebook() {
+  if (!bag.neural || (lastSync === bag.revision && syncedBits === s.discoveries)) return
+  bag.syncNotes(discoveryList(s, bag).flatMap(page => page.notes.map(note => note.id)))
+  lastSync = bag.revision
+  syncedBits = s.discoveries
+}
 function showCompass() {
   el('compass').hidden = !tuning.compass || s.mode !== 'walk' || story() && !s.neural
+  if (s.neural && !el('compass').hidden) bag.learn('compass')
 }
 function setLabels(show) {
   s.labels = show
@@ -1456,6 +1483,7 @@ function returnTo(id, map = false) {
   const at = returnLanding(id, bag, player, friends.others)
   if (!at) return tr('Здесь пока нельзя встать.', 'No safe place to stand here right now.')
   travel({ ...at, flashlight: s.flashlight }, map)
+  bag.learn(bag.railway === 3 && (id === 'home' || id === 'station') ? 'rail' : 'map')
   const summit = returnStop(id, bag)?.summit
   if (summit && s.mode === 'walk') {
     s.passenger = { id: summit, yaw: at.yaw, left: 4 }
@@ -1838,6 +1866,7 @@ const underMe = () => !!s.ride && food(s.food)?.way === 'sled'
 function tapes(done) {
   if (done === 'refused') return refuse()
   if (done) dirty = true
+  return done
 }
 // Look for another cassette, or go on to the next one.
 const leafTapes = by => tapes(music.flip(by))
@@ -1863,6 +1892,7 @@ function deckUses() {
   ].filter(Boolean)
 }
 function deckTip(done, back) {
+  if (done === 'swap') bag.learn('tape')
   dirty = true
   belt.sync()
   phone?.refresh()
@@ -2029,6 +2059,7 @@ const providers = [
   () => tokenTarget(s, walkEye, offBy),
   () => printerTarget(s, walkEye, offBy),
   () => worksTarget(s, walkEye, offBy),
+  () => railwayTarget(s, bag, walkEye, offBy),
   () => sketchTarget(s, walkEye, offBy),
   () => grandma?.target(),
   () => shoeOffer(s, walkEye, offBy),
@@ -2049,8 +2080,10 @@ const providers = [
   // A cat on the set can be very close to the same sightline.
   () => world && shiftTarget(s, world.H, offBy),
   () => {
-    const b = !s.seat && collectionAvailable() && tosses?.opening()
-    return b && located('parcel', b, b, .1)
+    const looking = story() && !s.hasToken && s.claimStage !== 'sent' && !s.ride && !s.jump && !s.hold &&
+      !s.onShoulders && !s.cast && s.fling === Infinity
+    const b = !s.seat && (looking || collectionAvailable()) && tosses?.opening()
+    return b && located(looking ? 'claim' : 'parcel', b, b, .1)
   },
   () => {
     const what = world?.cats.action(s, player.surface)
@@ -2195,7 +2228,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['token', 'sketch', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip'])
+const handled = new Set(['token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight()
@@ -2520,10 +2553,21 @@ function interact(expected) {
   }
   else if (kind === 'rope') useRope(what)
   else if (kind === 'heavy') heavy.use(what)
-  else if (kind === 'token') {
-    if (!turningDay && bag.takeToken()) {
+  else if (kind === 'railway') {
+    openRailway({ s, bag, what, modal, dialog, sound: id => ambience.forage(id, at), blocked: () => turningDay || friends.waiting })
+  } else if (kind === 'slip' || kind === 'claim' || kind === 'tune') {
+    openClaim({ kind, what, bag, icon, modal, dialog, empties: tosses.empties(), tidy: () => tosses.tidy(),
+      sound: id => ambience.forage(id, at),
+      valid: () => !turningDay && !friends.waiting && !s.hasToken && s.mode === 'walk' && !s.seat &&
+        (kind === 'claim' ? tosses.opening() === what : kind === 'tune' ? shiftTarget(s, world.H, offBy)?.kind === kind :
+          printerTarget(s, walkEye, offBy)?.kind === kind) })
+  } else if (kind === 'token') {
+    if (turningDay || friends.waiting) return
+    if (!fits(s, bag, 'token')) return tell(tr('Нужно место в сумке.', 'Make room in your bag.'))
+    if (bag.takeToken()) {
       ambience.forage('clink', at)
-      phone.inspect()
+      belt.show(1800)
+      tell(tr('Латунный жетон · В сумке', 'Brass token · In your bag'))
     }
   } else if (kind === 'sketch') {
     if (turningDay) return
@@ -2782,6 +2826,9 @@ function syncDoor() {
     const name = find && story() && friends.others.length ? verb + tr(' · каждому', ' · one each') : verb
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId || find?.id === dialId || strandKind(find?.id) ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
+  } else if (is('slip') || is('claim') || is('tune') || is('railway')) {
+    const name = is('railway') ? railwayLabel(here.what, bag) : claimLabel(here.kind)
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
   } else if (is('token')) {
     const name = friends.others.length ? tr('Взять свой жетон', 'Take your token · one each')
       : tr('Взять шахтёрский жетон', 'Take the mine token')
@@ -2838,6 +2885,7 @@ function syncDoor() {
     const { act, who } = cuppa
     const name = act === 'boil' ? tr('Поставить чайник', 'Put the kettle on')
       : act === 'brew' ? tr('Заварить чай', 'Brew the tea')
+        : act === 'bun' ? tr('Взять ватрушку', 'Take the curd bun')
         : act === 'take' ? tr('Взять чай', 'Take the tea')
           : act === 'wait' ? ''
             : who?.me ? tr('Налить себе чаю', 'Pour yourself some tea')
@@ -3257,6 +3305,7 @@ function useLens(keepHeld = false) {
 // With nothing in hand, a click points at what you see for everyone on the walk.
 function point(aim) {
   if (!points.point(aim)) return
+  if (s.neural) bag.learn('marker')
   friends.stopWave()
   dirty = true
 }
@@ -3406,7 +3455,31 @@ function navigate(groundStep) {
     dialog(html, kind)
     if (kind === 'phone') teacher.did('phone')
   }
-  inspector = itemInspector({ s, bag, modal, icon, dialog, freeCursor, mapPicture: () => mapper?.picture() })
+  function strapReceiver(attach) {
+    if (!story() || turningDay || friends.waiting || !music.mine() || !music.handy() || !bag.pack ||
+      !toolOf(deckId, s.deck.fit)?.far || s.mode !== 'walk') return false
+    if (!(attach ? bag.attachReceiver(s.deck.fit) : bag.detachReceiver())) return false
+    if (attach && s.food === deckId) putInHand(null)
+    ambience.forage('clink', s, .45)
+    friends.moved(true)
+    phone?.refresh()
+    dirty = true
+    return true
+  }
+  inspector = itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced, mapPicture: () => mapper?.picture(),
+    equip() {
+      if (turningDay || friends.waiting || s.mode !== 'walk' || !bag.installChip()) return false
+      showCompass()
+      syncNotebook()
+      needle.turn(s.yaw)
+      ambience.forage('clunk', s)
+      friends.moved(true)
+      dirty = true
+      return true
+    },
+    combine: { attachReceiver: () => strapReceiver(true), detachReceiver: () => strapReceiver(false),
+      music: () => music, fitDial, hold: putInHand, refresh: () => phone?.refresh(),
+      changeTape: tape => tapes(music.change(1, tape)), fitPart: part => tapes(music.refit(part)) } })
   // Right-click belongs to the inventory even over an empty cell, the
   // portrait or a popup. Leave ordinary browser actions alone elsewhere.
   modal.addEventListener('contextmenu', e => {
@@ -3420,13 +3493,8 @@ function navigate(groundStep) {
     listen: ambience.speak, hearing: () => ambience.supported && ambience.enabled && tuning.volume > 0,
     gearChanged() {
       s.pack = bag.pack
-      friends.moved(true)
-      dirty = true
-    },
-    installed() {
       showCompass()
-      needle.turn(s.yaw)
-      ambience.forage('clunk', s)
+      friends.moved(true)
       dirty = true
     },
     slot: () => friends?.slot ?? 0,
@@ -3825,6 +3893,7 @@ function navigate(groundStep) {
       if (!e.repeat) {
         keys.add('t')
         wrist.toggle()
+        if (wrist.active) bag.learn('watch')
       }
       return
     }
@@ -4320,6 +4389,8 @@ async function start() {
     if (at === s && handCue(kind)) friends?.sound?.(kind)
   }
   function tasted(id) {
+    grandma?.tasted(id)
+    if (id === 'home-tea' || id === 'vatrushka') bag.learn(id)
     bag.taste(id)
     aid?.taste(id)
     if (fromFire(id)) bag.unlock('campfire')
@@ -4475,7 +4546,7 @@ async function start() {
     done: () => bag.unlock('snowman') })
   snow.men = snowmen
   s.pack = bag.pack
-  strands = onFoot() ? strandPlay({ s, player, eye: () => walkEye() + s.jump, friends: () => friends, sound: ambience.forage, reduced }) : null
+  strands = onFoot() ? strandPlay({ s, player, learned: id => bag.learn(id), eye: () => walkEye() + s.jump, friends: () => friends, sound: ambience.forage, reduced }) : null
   grandma = onFoot() ? grandmaPlay({ s, bag, aid, nyusha: () => world.cats.nyusha, eye: walkEye, sound: ambience.forage, friends: company,
     speak: ambience.speak,
     guest, slot: mySlot, reduced, ...homeMessages('grandma'),
@@ -4859,6 +4930,8 @@ async function start() {
     watchComputer()
     if (simulate(dt, time, now, redraw.lastFrame)) dirty = true
     if (ambience.stepDialogue?.()) dirty = true
+    if (s.watch) syncNotebook()
+    signalBars()
     if (wrist.active && wrist.step(dt, keys.has('t'), reduced, modal.open || menuOpen() || turningDay || route || world?.cats.petting || document.hidden)) dirty = true
     syncFeeder()
     if (care?.step(dt)) dirty = true

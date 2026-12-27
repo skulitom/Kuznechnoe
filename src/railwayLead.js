@@ -1,0 +1,157 @@
+import { story } from './gameMode.js'
+import { tr } from './language.js'
+import { depot, planCoordinates } from './plazas.js'
+import { datum, deck, nameBoards, railLocal, railPoint } from './stationPlan.js'
+import { booths, hallLevel, inTicketOffice } from './ticketPlan.js'
+
+const trays = [0, 1].map(i => {
+  const u = booths.left + (i + .5) * booths.width, w = booths.front + .13
+  const c = Math.cos(depot.angle), s = Math.sin(depot.angle)
+  return { tray: true, x: depot.x + c * u - s * w, z: depot.z + s * u + c * w, y: hallLevel + 1.06 }
+})
+const boards = nameBoards.map(u => {
+  const [x, z] = railPoint(u, -2.45)
+  return { x, z, y: datum + deck + 2.6 }
+})
+const distance = (s, p) => Math.hypot(s.x - p.x, s.z - p.z)
+const active = (bag, s) => story() && bag?.neural && (bag.issued || s?.overnight?.gear)
+const points = [...trays, ...boards]
+
+function near(s, bag, at) {
+  if (!at || !active(bag, s) || s.mode !== 'walk' || s.ride || s.jump || s.seat || s.target || bag.railway === 3) return false
+  if (at.tray) return trays.includes(at) && distance(s, at) < 2.65 && inTicketOffice(s.x, s.z) &&
+    planCoordinates(depot, s.x, s.z)[1] > booths.front
+  if (bag.railway !== 1 || !boards.includes(at) || distance(s, at) > 3.65) return false
+  const [, w] = railLocal(s.x, s.z)
+  return w >= -2.52 && w < 1.9
+}
+
+export function railwayTarget(s, bag, walkEye, offBy) {
+  if (!active(bag, s) || Math.abs(s.x - depot.x) > 39 || Math.abs(s.z - depot.z) > 55) return
+  let best
+  for (const at of points) {
+    if (!near(s, bag, at) || Math.abs(walkEye() - at.y) > 1.88) continue
+    const off = offBy(at)
+    if (off < .72 && (!best || off < best.off)) best = { kind: 'railway', what: at, at, off }
+  }
+  if (best) {
+    best.off = Math.max(0, best.off - .34)
+    return best
+  }
+}
+
+export function railwayLabel(what, bag) {
+  if (!what.tray) return tr('Поднять билет к вывеске', 'Hold ticket up to sign')
+  if (bag.railway === 2) return tr('Пробить обратный билет', 'Punch the return ticket')
+  return tr('Билет в лотке', 'Ticket in the tray')
+}
+
+const sign = 'КУЗНЕЧНОЕ'
+const holes = [0, 4, 5]
+const answer = holes.map(i => sign[i]).reverse().join('')
+const overlay = () => `<div class="railOverlay">${[...sign].map((letter, i) =>
+  holes.includes(i) ? `<b>${letter}</b>` : `<span aria-hidden="true">${letter}</span>`).join('')}</div>`
+const direction = () => tr('← Обратно · справа налево', '← Return · right to left')
+const passName = () => tr('Бессрочный проездной', 'Lifetime rail pass')
+const file = () => tr('Убрать в «На сегодня»', 'File under Today')
+const directions = () => tr('На платформе у красной электрички подними билет к вывеске «КУЗНЕЧНОЕ».',
+  'On the platform by the red train, hold the ticket up to a КУЗНЕЧНОЕ sign.')
+
+export function railwayTask(bag, s) {
+  if (!active(bag, s)) return null
+  if (bag.railway === 1) return {
+    text: ['Взглянуть сквозь билет', 'Look through the ticket'],
+    detail: ['Сверить с вывеской «КУЗНЕЧНОЕ» на платформе.', 'Match it to a КУЗНЕЧНОЕ sign on the platform.'],
+  }
+  if (bag.railway === 2) return {
+    text: ['Вернуться в кассу', 'Return to the ticket window'],
+    detail: ['В кассе на станции пробить буквы в обратном порядке.', 'Punch the letters in reverse at the station ticket window.'],
+  }
+  return null
+}
+
+export function railwayNote(s, bag, bearingTo) {
+  if (!s.watch || !active(bag, s) || !bag.railway) return ''
+  if (bag.railway === 3) {
+    const ride = (id, name) => `<button type="button" data-return="${id}" ${s.mode === 'walk' ? '' : 'disabled'}>${name}</button>`
+    return `<section class="dayRides"><h3>${passName()}</h3>
+      <div>${ride('station', tr('На станцию', 'To the station'))}${ride('home', tr('К подъезду', 'To your doorstep'))}</div>
+      <small role="status">${tr('Мгновенный проезд без карты. Выйди на улицу, отдохни и освободи руки.',
+        'Instant travel without a map. Stand outside, rested and empty-handed.')}</small></section>`
+  }
+  const heading = bag.railway === 1 ? tr('Вывеска', 'Station sign') : tr('Касса', 'Ticket window')
+  const closest = (bag.railway === 1 ? boards : trays).reduce((a, b) => distance(s, a) < distance(s, b) ? a : b)
+  return `<section class="daySaves"><h3>${heading} · ${bearingTo(closest)}</h3>
+    <small>${bag.railway === 1 ? directions() : direction()}</small>${bag.railway === 2 ? overlay() : ''}</section>`
+}
+
+function ticket(stage, puzzle) {
+  const title = stage === 3 ? passName() : stage === 1 ? tr('Билет в лотке', 'Ticket in the tray') :
+    puzzle ? tr('Кассовый компостер', 'Ticket punch') : tr('На просвет', 'Against the light')
+  const caption = stage === 1 ? tr('Туда · Вт 23:59', 'Outbound · Tue 23:59') : tr('Обратно · Вт 06:00', 'Return · Tue 06:00')
+  const line = stage === 1 ? tr('Багаж — 1. Пассажир утерян.', 'Bags 1 · Passenger missing.')
+    : stage === 3 ? tr('Кузнечное ⇄ Ваш подъезд', 'Kuznechnoe ⇄ Your doorstep')
+    : direction()
+  const detail = stage === 1 ? directions() : stage === 3
+    ? tr('Багаж опознал вас. Проездной в «На сегодня». Карта не нужна.',
+      'Your luggage has identified you. Use your pass in Today. No map required.')
+    : puzzle ? tr('Пробей три буквы, видимые сквозь отверстия.', 'Punch the three letters showing through the holes.')
+    : tr('Билет проступил с другой стороны. Внизу мелко напечатано «Пробить в кассе».',
+      'Ink seeps through the back of the ticket. Fine print reads “Punch at the ticket window.”')
+  return `<h2>${title}</h2>
+    <div class="railTicket"><div class="railDate">${tr('Кузнечное', 'Kuznechnoe')} · ${caption}</div>
+      ${stage === 2 ? overlay() : ''}
+      <strong>${line}</strong>
+    </div>
+    <p>${detail}</p>` + (puzzle ? `<div class="railKeys">${[...new Set(sign)].map(letter =>
+      `<button type="button" data-punch="${letter}">${letter}</button>`).join('')}</div>
+      <p role="status">_ _ _</p>
+      <button type="button" class="pill" data-clear>${tr('Сбросить', 'Clear')}</button>`
+      : `<button type="button" class="pill accent" data-file>${file()}</button>`)
+}
+
+export function openRailway({ s, bag, what, modal, dialog, blocked, sound }) {
+  if (blocked?.() || !near(s, bag, what)) return
+  const failed = () => tr('Не удалось записать. Попробуй ещё раз.', 'Couldn’t save. Please try again.')
+  const next = !bag.railway ? 1 : !what.tray ? 2 : 0
+  if (next && !bag.railwayStep(next, s.overnight?.gear)) {
+    dialog(`<p role="status">${failed()}</p>`, 'railwayLead')
+    return
+  }
+  sound?.('rustle')
+  const puzzle = what.tray && bag.railway === 2
+  function show() {
+    dialog(`<section class="railPage">${ticket(bag.railway, puzzle && bag.railway === 2)}</section>`, 'railwayLead')
+    const page = modal.querySelector('.railPage')
+    modal.setAttribute('aria-label', page.querySelector('h2').textContent)
+    return page
+  }
+  const page = show()
+  const fileAway = node => { node.querySelector('[data-file]').onclick = () => modal.close() }
+  if (!puzzle) return fileAway(page)
+  let stamps = ''
+  const status = page.querySelector('[role=status]')
+  page.onclick = e => {
+    const button = e.target.closest('button')
+    if (!button || !modal.open || blocked?.() || !modal.contains(button) || !page.contains(button)) return
+    if (bag.railway !== 2 || !near(s, bag, what)) return modal.close()
+    if ('clear' in button.dataset) stamps = ''
+    else if (button.dataset.punch) {
+      sound?.('clink')
+      stamps += button.dataset.punch
+    }
+    if (stamps === answer) {
+      if (!bag.railwayStep(3, s.overnight?.gear)) {
+        status.textContent = failed()
+        stamps = ''
+        return
+      }
+      return fileAway(show())
+    }
+    if (stamps.length < 3) status.textContent = stamps.padEnd(3, '_').split('').join(' ')
+    else {
+      status.textContent = stamps + ' · ' + tr('Чужой багаж. Начни с правого отверстия.', 'Wrong luggage. Start at the rightmost hole.')
+      stamps = ''
+    }
+  }
+}

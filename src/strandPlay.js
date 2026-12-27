@@ -34,7 +34,7 @@ export function traceStrand(from, to, blocked, arc = false) {
   return { to }
 }
 
-export function strandPlay({ s, player, eye, friends, sound, reduced }) {
+export function strandPlay({ s, player, learned, eye, friends, sound, reduced }) {
   let shot
   const feet = () => player.surface(s.x, s.z) + s.jump
   const start = () => ({ x: s.x, y: eye(), z: s.z })
@@ -145,7 +145,10 @@ export function strandPlay({ s, player, eye, friends, sound, reduced }) {
     shot.age += dt
     const elapsed = shot.age - duration, hold = edge ? 1.2 : .24
     if (before < duration && elapsed >= 0) {
-      if (site) hit(site)
+      if (site) {
+        hit(site)
+        learned?.(kind)
+      }
       else if (edge) sound('membrane', shot.to)
       else sound('clunk', shot.to, .24)
     }

@@ -16,14 +16,20 @@ const [trayX, trayZ] = stairPoint(halfWidth + studyPrinter.x, -flatDepth - trayD
 export const printerTray = { x: trayX, y: floor + .82, z: trayZ }
 const hasCopy = s => !!s.neural && (s.weighbill === 2 || s.weighbill === 3)
 const printed = s => hasCopy(s) && story() && inStudy(s)
-const waiting = s => story() && !s.hasToken && !hasCopy(s) && inStudy(s)
+const atDesk = s => story() && !s.hasToken && !s.neural && inStudy(s)
+const waiting = s => s.claimStage === 'sent' && atDesk(s)
+const original = s => s.claimStage !== 'sent' && atDesk(s)
 
 export function tokenTarget(s, eye, offBy) {
   if (waiting(s)) return deskTarget(s, eye, offBy, mineToken, across, depth)
 }
 
 export function printerTarget(s, eye, offBy) {
-  if (printed(s)) return deskTarget(s, eye, offBy, printerTray, studyPrinter.x, trayDepth)
+  const first = original(s)
+  if (!first && !printed(s)) return
+  const hit = deskTarget(s, eye, offBy, printerTray, studyPrinter.x, trayDepth)
+  if (hit && first) return { kind: 'slip', what: printerTray, at: printerTray, off: hit.off }
+  return hit
 }
 
 function deskTarget(s, eye, offBy, at, along, from) {
@@ -105,23 +111,21 @@ function paperModel(copy) {
 }
 
 export function tokenView(scene, reduced = false) {
-  let model, waking, slip, copy, start
+  let model, slip, copy, start
   return (s, time = 0) => {
     const visible = waiting(s)
     if (visible && !model) scene.add(model = tokenModel())
     if (model) model.visible = visible
     // The bed faces away from the desk. Wait for the first glance back.
-    const opening = visible && s.watch?.day === 1 && !s.neural, second = printed(s)
+    const opening = original(s), second = printed(s)
     if (slip) slip.visible = opening
     if (copy) copy.visible = second
-    if (!opening) waking = false
     if (!opening && !second) return
-    if (opening && s.seat?.woken) waking = true
     let paper = second ? copy : slip
     const read = second && s.weighbill === 3
     if (!paper) {
       if (!read) {
-        if (!waking && !second || s.seat || s.seatMotion || s.pitch <= -.14) return
+        if (s.seat || s.seatMotion || s.pitch <= -.14) return
         const heading = Math.atan2(s.x - trayX, s.z - trayZ)
         if (Math.cos(s.yaw - heading) <= .76) return
       }
