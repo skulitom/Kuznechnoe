@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cycleAt } from '../src/cyclePlan.js'
+import { cycleAt, cycleLimit } from '../src/cyclePlan.js'
 import { cyclePlay } from '../src/cycling.js'
 
 // Constant level and no obstacles, so the only difference is tyre contact.
-function ride(kind, { weather = 'clear', season = 1, ice = false, depth = 0, brush = 0, speed = 0 } = {}) {
+function ride(kind, { weather = 'clear', season = 1, ice = false, depth = 0, brush = 0, speed = 0, waterAt = () => null } = {}) {
   const p = cycleAt(0, { x: 0, z: 0, yaw: 0 }, 0)
   p.speed = speed
   const s = { season, weather, yaw: 0, seat: { cycle: p, exit: {} } }
   const player = {
-    stand: () => ({ ice }), waterAt: () => null, snowTop: () => depth, snowDepth: () => depth,
+    stand: () => ({ ice }), waterAt, snowTop: () => depth, snowDepth: () => depth,
     sled: { level: () => 0, stops: () => false, thick: () => brush },
   }
   const underfoot = typeof kind === 'function' ? kind : () => kind
@@ -36,6 +36,17 @@ test('loose ground costs both acceleration and momentum, with extra drag in brus
   assert.ok(launch('grass', { season: 3, depth: .35 }) < launch('grass', { season: 3, depth: .05 }))
   assert.ok(launch('sand', { weather: 'rain' }) > launch('sand'))
   assert.ok(launch('earth', { weather: 'rain' }) < launch('earth'))
+})
+
+test('shallow streams slow the bike and the front wheel still stops short of open water', () => {
+  const stream = ride('brook', { speed: 6 }), road = ride('asphalt', { speed: 6 })
+  stream.drive(.5, 1, 0, false)
+  road.drive(.5, 1, 0, false)
+  assert.ok(stream.p.speed < road.p.speed && stream.p.yaw > road.p.yaw)
+  const { p, drive } = ride('brook', { speed: cycleLimit, waterAt: (x, z) => z < -4 && { level: 0 } })
+  drive(.8, 0, -1, true)
+  assert.ok(p.z < -3 && p.z > -3.5)
+  assert.equal(p.speed, 0)
 })
 
 test('the brake can be feathered and needs more room in rain and on ice', () => {
@@ -70,4 +81,38 @@ test('the rear drives, the front does more braking and weather refreshes both co
   s.weather = 'rain'
   drive(.01, 0, -1, false)
   assert.equal(samples, 4)
+})
+
+test('a tight bend scrubs speed, widens on slick ground and comes out of lean as the bars centre', () => {
+  function curve(kind, weather, right = 1) {
+    const { p, drive } = ride(kind, { speed: 8, weather })
+    drive(.5, right, 0, false)
+    return p
+  }
+  const dry = curve('asphalt'), gravel = curve('gravel'), wet = curve('wood', 'rain')
+  assert.ok(dry.speed < curve('asphalt', 'clear', 0).speed)
+  assert.ok(dry.yaw < gravel.yaw && gravel.yaw < wet.yaw && wet.yaw < 0)
+  assert.ok(dry.lean < wet.lean && wet.lean < 0)
+  assert.ok(Math.abs(curve('asphalt', 'clear', .5).yaw / dry.yaw - .5) < .03)
+
+  const { p, drive } = ride('asphalt', { speed: 4 })
+  drive(.5, 1, 0, false)
+  assert.ok(p.steer < dry.steer && p.yaw < dry.yaw)
+  drive(.4, 0, 0, false)
+  assert.equal(p.steer, 0)
+  assert.equal(p.lean, 0)
+})
+
+test('a sustained sprint around a bend tracks the same line on slow and fast frames', () => {
+  function turn(fps) {
+    const { p, drive } = ride('asphalt')
+    for (let i = 0; i < 4 * fps; i++) {
+      drive(1 / fps, .7, -1, true)
+      assert.ok(Math.abs(p.lean) <= .24 && Math.abs(p.steer) <= .65)
+    }
+    return p
+  }
+  const slow = turn(20), fast = turn(120)
+  assert.ok(Math.hypot(slow.x - fast.x, slow.z - fast.z) < .1)
+  assert.ok(Math.abs(slow.yaw - fast.yaw) < .01)
 })

@@ -16,6 +16,7 @@ const ground = {
   ballast: { roll: 1.1, loss: .26, grip: .58 },
   sand:    { roll: 1.2, loss: .38, grip: .54 },
   bog:     { roll: 1.4, loss: .48, grip: .46 },
+  brook:   { roll: 1.1, loss: .42, grip: .38 },
   ice:     { roll: .23, loss: .01, grip: .24 },
 }
 
@@ -42,7 +43,7 @@ export function cycleTyre(s, player, underfoot) {
       grip = .46 + .06 * loose
       roll = .77 + .72 * loose
       loss = .12 + .4 * loose
-    } else if (wet && kind !== 'ice') {
+    } else if (wet && kind !== 'ice' && kind !== 'brook') {
       if (kind === 'sand') {
         // Damp sand bears weight better than dry, loose sand.
         grip += .12 * wet

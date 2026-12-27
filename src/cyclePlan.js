@@ -41,10 +41,11 @@ export function footingAt(ground, x, z, yaw, previous) {
 // W pedals, a held S stops, and a new press of S walks the bike back.
 // Steering acts on the fork. The rider's gaze can turn independently.
 export function pedal(p, dt, right, back, fast, ground) {
-  const push = clamp(-back, 0, 1), brake = back > .15
+  const push = clamp(-back, 0, 1), brake = back > .15 ? min(1, back) : 0
+  const bars = -clamp(right, -1, 1)
   if (!brake) p.backing = false
   else if (!p.braking) p.backing = p.speed <= .05
-  p.braking = brake
+  p.braking = brake > 0
   // A part-way stick can hold a slow pace. Easing off never brakes
   // the wheel when it is already outrunning the pedals.
   const throttle = (fast ? 11.8 : 8.35) * (.32 + .68 * push)
@@ -55,22 +56,31 @@ export function pedal(p, dt, right, back, fast, ground) {
   while (dt > 1e-6) {
     const speed = p.speed, t = min(dt, .11 / max(4, abs(speed) + .25))
     dt -= t
-    const steer = -clamp(right, -1, 1) * .62 / (1 + .045 * speed ** 2)
-    p.steer += (steer - p.steer) * (1 - Math.exp(-10 * t))
-    if (abs(p.steer) < .001 && !right) p.steer = 0
 
     // The rear wheel drives. Both tyres resist rolling and the front
     // takes more weight when braking, even across the edge of a road.
     const dx = wheelbase / 2 * sin(p.yaw), dz = wheelbase / 2 * cos(p.yaw)
     const front = ground.front(p.x - dx, p.z - dz), rear = ground.rear(p.x + dx, p.z + dz)
+
+    // Keep full lock for tight manoeuvres. At speed, limit the requested
+    // lateral acceleration (v² / radius) to what the front tyre can hold.
+    // Ease the fork through changes of grip and centre it a little faster.
+    const v2 = speed ** 2
+    const lateral = 7.8 * front.grip * (1 - .25 * brake)
+    const lock = min(.62 / (1 + .045 * v2), atan(wheelbase * lateral / max(.01, v2)))
+    p.steer += (bars * lock - p.steer) * (1 - Math.exp(-(bars ? 12 : 16) * t))
+    if (abs(p.steer) < .001 && !bars) p.steer = 0
+    const curvature = tan(p.steer) / wheelbase
+    const scrub = .02 * (v2 * curvature) ** 2
+
     const pull = effort * (.48 + .52 * rear.grip) * clamp((throttle - speed) / 2.5, 0, 1)
     const rolling = .5 * (front.roll + rear.roll + (front.loss + rear.loss) * abs(speed))
-    const drag = rolling + .012 * speed ** 2
+    const drag = rolling + .012 * v2 + scrub
     const hill = 8.5 * sin(p.pitch)
     if (brake) {
       // A held brake stays locked at rest even downhill. Walking the
       // bicycle back is a separate, slow action on a fresh press.
-      const stop = drag + (4.8 * front.grip + 2.8 * rear.grip) * min(1, back)
+      const stop = drag + (4.8 * front.grip + 2.8 * rear.grip) * brake
       p.speed = p.backing ? max(-1.45, speed - 2.3 * t) : max(0, speed - max(1.5, stop + hill) * t)
     } else if (speed < 0) {
       p.speed = min(0, speed + (drag + pull) * t)
@@ -79,7 +89,7 @@ export function pedal(p, dt, right, back, fast, ground) {
     }
     const d = (speed + p.speed) * .5 * t
     if (!d) continue
-    const turn = d * tan(p.steer) / wheelbase
+    const turn = d * curvature
     const yaw = p.yaw + turn, to = p.yaw + turn / 2
     const x = p.x - d * sin(to), z = p.z - d * cos(to)
     const at = footingAt(ground, x, z, yaw, p.level)
@@ -98,6 +108,7 @@ export function pedal(p, dt, right, back, fast, ground) {
   p.pedalling = push > 0 && p.speed > 0 && p.speed < throttle
   p.wheel += distance / .345
   p.crank += driven / .91
-  p.lean = clamp(atan(p.speed ** 2 * tan(p.steer) / 10.2), -.24, .24)
+  // Scale the equilibrium lean for the rider camera and shared pose.
+  p.lean = clamp(.35 * atan(p.speed ** 2 * tan(p.steer) / (9.81 * wheelbase)), -.24, .24)
   return p.yaw - initial
 }
