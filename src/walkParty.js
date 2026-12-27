@@ -199,7 +199,7 @@ export function position(s, player) {
   }, s)
 }
 // `short` ones leave out what is usual.
-export function readPosition(raw, short) {
+export function readPosition(raw, short, relayed = false) {
   // The mark takes at most 12 bytes. With "from 1 " a relayed step still fits in 440.
   if (typeof raw !== 'string' || raw.length > 432) return
   let p
@@ -335,6 +335,7 @@ export function readPosition(raw, short) {
   if ([1, 2, 3].includes(p.sore)) pose.sore = p.sore
   if (p.onShoulders) pose.onShoulders = true
   if (p.flip) pose.flip = p.flip
+  if (relayed && Number.isSafeInteger(p.v) && p.v > 0) pose.v = p.v
   if (Number.isInteger(p.t) && inside(p.t, 0, 99999)) {
     pose.t = p.t
     if (Number.isInteger(p.o) && inside(p.o, 1, 65535)) pose.o = p.o
@@ -346,8 +347,9 @@ export function readPosition(raw, short) {
 // Two actions in the same animation frame can arrive in either order.
 // Only those extra changes need a tie breaker. Keep the actual frame time
 // for interpolation, including when the page is no longer drawing.
-const stamped = (pose, t, order) => fitPose(t === undefined ? pose :
-  pose.slice(0, -1) + (order ? ',"o":' + order : '') + ',"t":' + t + '}')
+const stamped = (pose, t, order, visit) => fitPose(t === undefined && !visit ? pose :
+  pose.slice(0, -1) + (visit ? ',"v":' + visit : '') + (order ? ',"o":' + order : '') +
+  (t === undefined ? '' : ',"t":' + t) + '}')
 // Most steps are taken upright and on dry ground. Saying so would fill more than half of them.
 const usual = { crouch: 0, depth: 0, upper: false, roof: false, jumping: false, swimming: false, climbing: false }
 const needless = new RegExp(`,"(${Object.keys(usual).join('|')})":(0|false)(?=[,}])`, 'g')
@@ -730,6 +732,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       }
       onWays?.(new Map(Array.from(known, ([id, about]) => [number(id), about])))
     }
+    // A quick step may overtake both a departure and the next arrival.
+    // Only relays of a reused slot need to identify its new occupant.
+    const visits = new Map()
     const heard = link => Math.max(link.lastSeen, link.conn.heard ?? 0)
     function drop(link, reason = 'lost') {
       if (!active() || r.links.get(link.id) !== link) return
@@ -747,6 +752,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           things: link.ready ? new Map([...r.items].filter(([id]) => id > 0)) : r.things, waited: link.quiet ?? 0, asked: 0 })
         return fail(reason)
       }
+      visits.set(link.id, (visits.get(link.id) ?? 0) + 1)
       for (const { conn, sent, standing } of r.links.values()) {
         for (const topic of ['planted', 'worn', 'name']) standing.delete(topic + link.id)
         // A departure must precede any new occupant reusing this slot.
@@ -828,7 +834,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         // Confirm the last hop even if the sender's tab stopped ticking.
         hasty = false
       }
-      const text = 'from ' + id + ' ' + stamped(step, t, order), sure = !hasty || !last || !recipient.conn.hurry?.(shorten(text))
+      const visit = recipient.conn.hurry && visits.get(id)
+      const text = 'from ' + id + ' ' + stamped(step, t, order, visit)
+      const sure = !hasty || !last || !recipient.conn.hurry?.(shorten(text))
       // Without a channel for steps every second one is enough, and pump sends the last.
       if (sure && hasty && last?.sure && now - last.at < 29) return
       if (sure) recipient.conn.send(text)
@@ -1447,18 +1455,21 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           }
           return
         }
-        const pose = readPosition(data, hasty)
-        if (!pose || hasty && !link.times.has(source)) return
+        const pose = readPosition(data, hasty, !host && source !== 0)
+        if (!pose) return
+        const last = link.times.get(source), visit = pose.v ?? 0
+        // Only a reliable first step can introduce a new walker.
+        if (hasty && last?.visit !== visit) return
+        if (visit) delete pose.v
         const step = host && passOn(data, pose)
         // What they do is judged by where they were when they did it, which comes in order.
         if (host && !hasty) link.pose = step
         const now = Date.now(), order = pose.o ?? 0
         if (order) delete pose.o
-        const last = link.times.get(source)
         if (overtaken(pose.t, order, last, now)) return
         // Don't extend the ordering window on a paused frame's heartbeat.
         if (!last || last.t !== pose.t || last.order !== order || now - last.at >= 100000)
-          link.times.set(source, { t: pose.t, order, at: now })
+          link.times.set(source, { t: pose.t, order, visit, at: now })
         if (!host && source) return show(pose, false, source)
         link.lastSeen = Date.now()
         const first = !link.ready

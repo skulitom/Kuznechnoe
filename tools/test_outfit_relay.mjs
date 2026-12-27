@@ -206,3 +206,32 @@ for (const hop of ['guest', 'host']) test(`delayed movement from the ${hop} cann
   await wait(280)
   for (const viewer of [host, friend]) sees(viewer, guest, { x: 1125, hat: null, gear: { neck: 'whistle' } })
 })
+
+test('a delayed step from a departed guest cannot move or dress a new arrival in the same slot', async t => {
+  const { net, host, guest, friend } = await trio(t)
+  const slot = guest.party.slot, delayed = []
+  net.lost = (text, who) => {
+    if (who !== 'host' || !text.startsWith('from ' + slot + ' ') || !text.includes('"x":1180,')) return false
+    delayed.push(text)
+    return true
+  }
+  // The first page has been open longer, so its packet looks newer on the second page's clock.
+  guest.frame = Date.now() + 8000
+  guest.change({ x: 1180, hat: 'cap' })
+  await until(() => delayed.length)
+  guest.party.leave()
+  await until(() => !friend.seen.has(slot))
+  const next = page(net, 'next', { x: 1130, hat: 'brim' })
+  t.after(() => next.party.leave())
+  next.party.start(host.code)
+  await until(() => friend.seen.get(slot)?.x === 1130)
+  assert.equal(next.party.slot, slot)
+  await wait(100)
+  const wire = [...net.wires].find(w => w.open && w.owner === 'friend' && w.other.owner === 'host')
+  wire.steps.onmessage({ data: delayed[0] })
+  await wait(10)
+  sees(friend, next, { x: 1130, hat: 'brim' })
+  next.change({ x: 1131 })
+  await wait(50)
+  sees(friend, next, { x: 1131, hat: 'brim' })
+})
