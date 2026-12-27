@@ -127,10 +127,22 @@ def title(pw):
         assert state(p)['watch'] == paused['watch']
         p.keyboard.press('Escape')
         assert not p.locator('#mainMenu').count()
-        if p.evaluate('!!document.pointerLockElement'):
-            p.keyboard.press('Escape')
-            p.wait_for_function('!document.pointerLockElement')
+        p.wait_for_function('!!document.pointerLockElement')
+        # Opening the phone frees the mouse without pausing the story.
+        p.keyboard.press('q')
+        p.wait_for_selector('#dialog[open]')
+        p.wait_for_function('!document.pointerLockElement')
+        assert not p.locator('#mainMenu').count()
         p.keyboard.press('Escape')
+        p.wait_for_function('!!document.pointerLockElement')
+        # One Esc works whether the game receives the key or the browser
+        # consumes it and only reports a lost pointer lock.
+        p.keyboard.press('Escape')
+        p.wait_for_selector('#menuContinue')
+        p.wait_for_function('!document.pointerLockElement')
+        p.click('#menuContinue')
+        p.wait_for_function('!!document.pointerLockElement')
+        p.evaluate('document.exitPointerLock()')
         p.wait_for_selector('#menuContinue')
         p.click('#menuLoad')
         rows = p.locator('.savedGames [data-slot]').all_inner_texts()

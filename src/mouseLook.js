@@ -29,6 +29,26 @@ export async function captureMouse(canvas) {
   }
 }
 
+// Some browsers take Esc themselves, leaving only a pointerlockchange.
+// Remember which releases came from the game (a map, phone or other panel)
+// even if that panel has already closed by the time the event arrives.
+export function walkCursor(canvas, page = document) {
+  let captured = false
+  return {
+    release() {
+      if (page.pointerLockElement !== canvas) return false
+      captured = false
+      page.exitPointerLock()
+      return true
+    },
+    changed() {
+      const lost = captured && !page.pointerLockElement
+      captured = page.pointerLockElement === canvas
+      return lost && !page.hidden && page.hasFocus()
+    },
+  }
+}
+
 // A single stray pointer-lock delta can turn the view by a quarter turn.
 // Apply ordinary motion immediately. An unusually large sample needs a
 // neighbouring sample of comparable size in roughly the same direction.

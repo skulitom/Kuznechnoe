@@ -1,6 +1,42 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { captureMouse, mouseLook, walkLens } from '../src/mouseLook.js'
+import { captureMouse, mouseLook, walkCursor, walkLens } from '../src/mouseLook.js'
+
+test('only a browser release of the focused walk counts as Escape', () => {
+  const canvas = {}
+  const page = {
+    pointerLockElement: null,
+    hidden: false,
+    hasFocus: () => true,
+    exitPointerLock() { this.pointerLockElement = null },
+  }
+  const cursor = walkCursor(canvas, page)
+  function capture() {
+    page.pointerLockElement = canvas
+    assert.equal(cursor.changed(), false)
+  }
+  assert.equal(cursor.release(), false)
+  capture()
+  assert.equal(cursor.release(), true)
+  assert.equal(cursor.changed(), false)
+  capture()
+  page.exitPointerLock()
+  assert.equal(cursor.changed(), true)
+  assert.equal(cursor.changed(), false)
+  capture()
+  page.pointerLockElement = {}
+  assert.equal(cursor.changed(), false)
+  assert.equal(cursor.release(), false)
+  capture()
+  page.hidden = true
+  page.exitPointerLock()
+  assert.equal(cursor.changed(), false)
+  capture()
+  page.hidden = false
+  page.hasFocus = () => false
+  page.exitPointerLock()
+  assert.equal(cursor.changed(), false)
+})
 
 test('mouse capture retries without raw movement only if unsupported', async () => {
   const calls = []

@@ -1,3 +1,4 @@
+import { story } from './gameMode.js'
 import { learn, learned } from './hints.js'
 import { tr } from './language.js'
 
@@ -71,7 +72,10 @@ export function badgeLine([ru, en], first, hand, secret) {
 // Words for the hand that has played last: keys and mouse, a touchscreen or a gamepad.
 const words = {
   walk: {
-    keys: ['WASD — идти · Shift — бежать · Пробел — прыжок · Esc — курсор', 'WASD walk · Shift run · Space jump · Esc cursor'],
+    get keys() {
+      const [ru, en] = story() ? ['меню', 'menu'] : ['курсор', 'cursor']
+      return ['WASD — идти · Shift — бежать · Пробел — прыжок · Esc — ' + ru, 'WASD walk · Shift run · Space jump · Esc ' + en]
+    },
     touch: ['Джойстик — идти, до упора — бежать', 'Stick to walk, all the way to run'],
     pad: ['Левый стик — идти, нажать на него — бежать · A — прыжок', 'Left stick to walk, press it to run · A to jump'],
   },
