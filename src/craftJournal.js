@@ -67,11 +67,13 @@ export function moneyBook(bag, icon, bearing, inside) {
       ${row(tr('Сдача тары', 'Container returns'), book.returns)}
       ${row(tr('Продажа рыбы', 'Fish sales'), book.fish)}
       ${row(tr('Возвраты', 'Refunds'), book.refunds)}
+      ${book.received ? row(tr('От друзей', 'From friends'), book.received) : ''}
     </dl><dl>
       ${row(tr('Потрачено', 'Spent'), book.spent)}
       ${row(tr('Покупки', 'Shopping'), book.shopping)}
       ${row(tr('Одежда', 'Clothing'), book.garments)}
       ${row(tr('Сборы', 'Fees'), book.fees)}
+      ${book.sent ? row(tr('Друзьям', 'To friends'), book.sent) : ''}
     </dl></div>${slip}
   </div>`
 }

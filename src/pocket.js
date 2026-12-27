@@ -118,7 +118,7 @@ export const cleanupGoal = 5
 export const cleanupBonus = 2500
 export const containerRate = 20
 const returnKinds = new Set(['bottle', 'jar', 'tin'])
-const columns = { banknotes: 'earned', shopping: 'spent', recycling: 'earned', returns: 'earned', fish: 'earned', refunds: 'earned', garments: 'spent', fees: 'spent' }
+const columns = { banknotes: 'earned', shopping: 'spent', recycling: 'earned', returns: 'earned', fish: 'earned', refunds: 'earned', garments: 'spent', fees: 'spent', received: 'earned', sent: 'spent' }
 
 // Rebuild both totals from the categories. The opening balance is never
 // counted as income, even when the notebook is made several days in.
@@ -617,6 +617,13 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   const tracking = () => story() && crafts.has('ledger')
   const ledger = readLedger(tracking() && data.ledger)
+  // Keep the old notebook format until a transfer has actually happened.
+  function ledgerRecord() {
+    const { received, sent, ...book } = ledger
+    if (received) book.received = received
+    if (sent) book.sent = sent
+    return book
+  }
   const validDay = day => Number.isInteger(day) && day > 0 && day <= 999999
   function recordDate(day) {
     if (!story() || noticedRepeat || !validDay(day) || day <= checkedDate) return false
@@ -793,9 +800,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       (!tracking() || Number.isSafeInteger(ledger[column] + amount))
   }
   function pay(category, amount, required = true) {
-    if (!canPay(category, amount)) return false
+    return canPay(category, amount) && commitPayment(category, amount, required, tracking())
+  }
+  function commitPayment(category, amount, required, log) {
     const column = columns[category], change = column === 'earned' ? amount : -amount
-    const log = tracking()
     roubles += change
     if (log) {
       ledger[category] += amount
@@ -808,6 +816,21 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ledger[column] -= amount
     }
     return false
+  }
+  // One outgoing handoff at a time. If the recipient refuses it, undo
+  // the original debit even if the sender has since made a notebook.
+  let outgoing
+  const validTransfer = amount => story() && Number.isSafeInteger(amount) && amount > 0
+  function giveRoubles(amount) {
+    if (!validTransfer(amount) || !pay('sent', amount)) return false
+    outgoing = { amount, logged: tracking() }
+    return true
+  }
+  function refundRoubles(amount) {
+    if (!validTransfer(amount) || amount !== outgoing?.amount || !Number.isSafeInteger(roubles + amount)) return false
+    if (!commitPayment('sent', -amount, true, outgoing.logged)) return false
+    outgoing = undefined
+    return true
   }
   // Paper money is available before bin registration. Store the day's
   // pickups with the credit so a failed save leaves the note on the ground.
@@ -1065,7 +1088,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(recycled && { recycled }),
       ...(seed !== undefined && { noteSeed: seed }),
       ...(banknotes && { banknotes: { ...banknotes } }),
-      ...(tracking() && { ledger: { ...ledger } }),
+      ...(tracking() && { ledger: ledgerRecord() }),
       ...(pendingEarnings.size && { pendingEarnings: earningsCopy(pendingEarnings) }),
       ...(pendingBonus && { pendingBonus }),
       ...(earnings.size && { earnings: earningsCopy(earnings) }),
@@ -1757,9 +1780,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get parcel() { return parcels.length ? parcelCopy(parcels[0]) : null },
     get parcels() { return parcels.map(parcelCopy) },
     get roubles() { return roubles },
+    giveRoubles, refundRoubles,
+    canReceiveRoubles: amount => validTransfer(amount) && canPay('received', amount),
+    receiveRoubles: amount => validTransfer(amount) && pay('received', amount),
     noteSeed, noteTaken, takeNote, recyclingPay,
     get recycled() { return recycled },
-    get ledger() { return tracking() ? { ...ledger } : null },
+    get ledger() { return tracking() ? ledgerRecord() : null },
     get returnValue() { return emptyOffer('returns').amount },
     returnContainers: () => cashIn('returns'),
     fishQuote: ids => fishOffer(ids).amount,
