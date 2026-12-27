@@ -1975,6 +1975,38 @@ test('frozen lakes skip the reflected scene and the first thawed frame draws it 
   assert.equal(draw(0), 2)
 })
 
+test('the lake camera follows walking, binocular and aerial detail through changes of lens at rest', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(48, 1, .5, 6300)
+  camera.position.y = 30
+  camera.updateMatrixWorld()
+  const lake = water(scene, [], null, { value: new T.Vector3() }, true, { lines: [], nearest() {} }, {}, null,
+    { value: new T.Vector4() }, camera, { value: new T.Matrix4() }, { value: new T.Vector3() })
+  const [mirror] = lake.mirrors, initial = mirror.getReflectionCamera(camera)
+  scene.updateMatrixWorld()
+  const gl = { createQuery() {}, getQueryParameter() { return false } }
+  const views = []
+  const renderer = {
+    getContext: () => gl, getRenderTarget() {}, setRenderTarget() {},
+    xr: {}, shadowMap: {}, state: { buffers: { depth: { setMask() {} } } },
+    render(_, lens) {
+      assert.equal(lens, initial, 'continue using the clone without hand props')
+      views.push([lens.fov, lens.near, lens.aspect])
+    },
+  }
+  const changes = [[72, .12, 1.6], [15, .12, 1.6], [72, .12, 1.6], [72, .5, 1.6], [72, .5, 1]]
+  for (const [fov, near, aspect] of changes) {
+    Object.assign(camera, { fov, near, aspect })
+    camera.updateProjectionMatrix()
+    const lens = camera.projectionMatrix.clone()
+    for (let i = 0; i < 2; i++) {
+      mirror.onBeforeRender(renderer, scene, camera)
+      mirror.onAfterRender(renderer)
+    }
+    assert.ok(camera.projectionMatrix.equals(lens))
+  }
+  assert.deepEqual(views, changes)
+})
+
 test('software walking fades to reflected sky inland and draws a fresh shoreline on return', () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(73, 16 / 9)
   let away = 6, overWater = false, stream, draws = 0, time = 0

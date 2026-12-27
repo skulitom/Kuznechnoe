@@ -56,7 +56,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   // Reuse the reflected landscape while only the ripples are animating.
   const before = lake.onBeforeRender
   const last = new T.Matrix4(), offset = new T.Matrix4()
-  let lastFov = 0, playerLevel = null, relight = false
+  let lastFov = 0, lastNear, lastAspect, playerLevel = null, relight = false
   const findMirror = pondFinder(lakes)
   let warmed = false, walking = false, lastPlane, lastTime = -Infinity, now = 0
   lake.onBeforeRender = function (renderer, scene, camera) {
@@ -77,7 +77,8 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       return
     }
     const gl = renderer.getContext()
-    if (relight || !last.equals(camera.matrixWorld) || lastFov !== camera.fov) {
+    const sameLens = lastFov === camera.fov && lastNear === camera.near && lastAspect === camera.aspect
+    if (relight || !sameLens || !last.equals(camera.matrixWorld)) {
       // Only one reflection pass. Use the plane of the pond that fills most of the view.
       const { x, y, z } = camera.position
       const pond = findMirror(x, y, z)
@@ -89,7 +90,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       const inland = walking && level == null && (!pond || pond.distance > 32)
       const visible = visibility.needsMirror(gl, camera, playerLevel != null || river, inland)
       const reuse = walking && playerLevel == null && lastPlane === dy && !relight &&
-        lastFov === camera.fov && reuseReflection(last, camera, now - lastTime)
+        sameLens && reuseReflection(last, camera, now - lastTime)
       if ((lastFov || inland && lastTime !== -Infinity) && (!visible || reuse)) {
         visibility.begin(gl)
         return
@@ -99,7 +100,13 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       lastTime = now
       lastPlane = dy
       u.mirrorLevel.value = mainLevel + dy
-      lastFov = camera.fov
+      // Reflector copies the projection matrix and far plane, but its cached
+      // camera still has the original aerial lens. Terrain and cliffs choose
+      // detail from the camera fields, including when binoculars are raised.
+      const reflected = lake.getReflectionCamera(camera)
+      reflected.fov = lastFov = camera.fov
+      reflected.near = lastNear = camera.near
+      reflected.aspect = lastAspect = camera.aspect
       // Reflector renders this scene again. Three.js can rebuild matrixWorld
       // in that pass, so subtracting dy a second time sinks the lake on
       // every frame with camera motion. Restore the saved height exactly.
