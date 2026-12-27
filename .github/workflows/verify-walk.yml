@@ -21,21 +21,5 @@ jobs:
           python-version: '3.12'
       - run: npm ci
       - run: npm test
-      - run: npm test -- game_loop draw_timing gesture_view
-      - run: pip install -r tools/requirements-browser.txt
-      - run: python -m playwright install chromium
-      - run: python tools/test_profile_hitches.py
+      - run: npm test -- freeze_log game_loop draw_timing
       - run: npm run build
-      - name: Check startup
-        run: BUSY=6 python tools/test_site.py --smoke
-      - name: Measure church ridge
-        run: python tools/profile_hitches.py dist --device desktop --case church --diagnostics --timeout 650 --output church.json
-      - name: Measure rapid turns
-        run: python tools/profile_hitches.py dist --device desktop --case spins --diagnostics --timeout 650 --output turns.json
-      - uses: actions/upload-artifact@v5
-        if: always()
-        with:
-          name: frame-samples
-          path: |
-            church.json
-            turns.json

@@ -34,7 +34,7 @@ export function tuningRange(input, { lens, sound, resize }) {
   if (key === 'resolution') input.onchange = () => resize(tuning.resolution)
 }
 
-export function tuningSheet({ touch, sound, enabled = true, labels = true, fullscreen, playing, icons = {} }) {
+export function tuningSheet({ touch, sound, enabled = true, labels = true, fullscreen, playing, freezes, icons = {} }) {
   const state = { ...tuning, enabled, labels, fullscreen }
   const names = {
     look: [tr('Скорость взгляда', 'Look speed')],
@@ -60,9 +60,17 @@ export function tuningSheet({ touch, sound, enabled = true, labels = true, fulls
     return `<label>${words}<input type="range" min="${low}" max="${high}" step="${step}" value="${tuning[key]}" data-tune="${key}"><output>${shown(key)}</output></label>`
   }
   const called = `<label><span>${tr('Ваше имя', 'Your name')}<small>${tr('Его видят друзья на прогулке', 'Friends on a walk see it')}</small></span><input type="text" maxlength="${longest}" value="${tuning.name}" data-tune="name" autocomplete="nickname" spellcheck="false"></label>`
+  const recording = freezes ? `
+    <button id="recordFreezes" role="switch" aria-checked="${freezes.enabled}">
+      <span>${tr('Запись зависаний', 'Record freezes')}<small>${tr('От 250 мс. До 100 событий за сеанс, только на устройстве.', '250 ms or longer. Up to 100 events, kept on this device for this session.')}</small></span>
+      <i class="switch"></i>
+    </button>
+    <button id="saveFreezes"><span>${tr('Скачать отчёт (JSON)', 'Save freeze report (JSON)')}</span>
+      <output id="freezeCount">${freezes.count}</output>
+    </button>` : ''
   const groups = [
     ['controls', tr('Управление', 'Controls'), called + ['look', 'invert', touch ? 'swipe' : 'stride', 'lens'].map(row).join('')],
-    ['display', tr('Экран', 'Display'), ['resolution', ...(fullscreen == null ? [] : ['fullscreen']), 'labels', 'compass', 'calm'].map(row).join('')],
+    ['display', tr('Экран', 'Display'), ['resolution', ...(fullscreen == null ? [] : ['fullscreen']), 'labels', 'compass', 'calm'].map(row).join('') + recording],
   ]
   if (sound) groups.push(['audio', tr('Звук', 'Sound'), ['enabled', 'volume', 'footsteps'].map(row).join('')])
   const tabs = groups.map(([key, name], i) =>
