@@ -206,15 +206,15 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const { assets, grass, coast, cover } = images
   foodPhotos(assets)
   // The offline editions are a single file, without a second one for the workers.
-  // On a desktop drawing in software, keep one painter alongside the
-  // terrain work. It finishes before the walk needs those cores.
+  // While the page builds the town, a roomy software desktop can spare
+  // a core each for terrain and paint. Terrain work ends before play.
   const alone = software || !!window.bundledAssets
   const warmDesktop = software && !coarse
   const roomy = warmDesktop && navigator.deviceMemory >= 8
-  const paintAhead = roomy && navigator.hardwareConcurrency >= 4 && !window.bundledAssets
-  const painting = paintAhead ? paintShop(undefined, 1) : alone ? null : paintShop()
-  const nextSheet = paintAhead && painting.open ? stagePaint(renderer, painting) : null
-  const digger = alone ? null : groundWorker()
+  const spareCores = roomy && navigator.hardwareConcurrency >= 4 && !window.bundledAssets
+  const painting = spareCores ? paintShop(undefined, 1) : alone ? null : paintShop()
+  const nextSheet = spareCores && painting.open ? stagePaint(renderer, painting) : null
+  const digger = !alone || spareCores ? groundWorker() : null
   paintWith(painting)
   const [data, elevation, beyond] = await geography
   await progress.stage('terrain')
