@@ -119,9 +119,60 @@ test('turning to pass something behind keeps the same direction through a headin
   const friend = trailWalker()
   for (let frame = 0; frame <= 30; frame++) {
     const previous = friend.root.rotation.y
-    const handoff = { k: 'berries', giving: true, age: frame / 60, yaw: Math.PI }
+    const handoff = { k: 'berries', giving: true, age: frame / 60, yaw: Math.PI, distance: 1.5, dy: .15 }
     friend.update({ ...still, yaw: frame < 13 ? .002 : -.002, handoff }, 1 / 60)
     const turned = friend.root.rotation.y - previous
     assert.ok(turned >= 0 && turned < .2, `turned ${turned} at frame ${frame}`)
+    if (frame > 12) {
+      const centre = grip(friend.limbs[1].fore).getWorldPosition(new T.Vector3())
+      assert.ok(friend.chest.worldToLocal(centre).z < -.15, 'the hand stays in front of the coat')
+    }
   }
+})
+
+test('opposite hands reach one shared point on a slope, and only the gift crosses a longer gap', () => {
+  const giver = trailWalker(), receiver = trailWalker(), yaw = .71
+  for (const [distance, dy] of [[.78, .12], [1.15, -.29], [1.53, .24], [2.75, .6]]) {
+    const start = new T.Vector3(10, 4, -5)
+    const end = start.clone().add(new T.Vector3(-Math.sin(yaw) * distance, dy, -Math.cos(yaw) * distance))
+    const centre = start.clone().lerp(end, .5)
+    centre.y += 1.31
+    for (const gift of [notes, { k: bottle.food, r: 3 }]) {
+      for (const giving of [true, false]) {
+        const friend = giving ? giver : receiver, origin = giving ? start : end
+        const handoff = { ...gift, giving, age: handoffAt - (giving ? .00001 : 0), distance, dy: giving ? dy : -dy, yaw: giving ? yaw : yaw + Math.PI }
+        friend.update({ ...still, ...origin, handoff }, 1 / 60, giving ? 0 : 1, null, true)
+        friend.root.updateMatrixWorld(true)
+        const { fore } = friend.limbs[1], hand = grip(fore), item = hand.userData.item
+        assert.ok(item.visible)
+        const at = gift === notes ? item.children[0].getWorldPosition(new T.Vector3()) : item.getWorldPosition(new T.Vector3())
+        if (gift === notes) at.y -= .013
+        const wrist = fore.localToWorld(new T.Vector3(0, -foreArm, 0))
+        assert.ok(wrist.distanceTo(hand.localToWorld(hand.userData.wrist.clone())) < 1e-6)
+        if (distance < 1.6) {
+          assert.ok(at.distanceTo(centre) < .005, `miss by ${at.distanceTo(centre)} m`)
+          assert.ok(item.position.length() < .005, 'item stays in the palm')
+        } else {
+          assert.ok(Math.hypot(at.x - centre.x, at.z - centre.z) < .002)
+          assert.ok(at.y > centre.y + .1 && wrist.distanceTo(at) > .45)
+        }
+      }
+    }
+  }
+  giver.update({ ...still, ...bottle }, 1 / 60)
+  assert.equal(grip(giver.limbs[1].fore).userData.item.position.length(), 0)
+})
+
+test('the camera hand follows the other palm, within the portrait view', () => {
+  const camera = new T.PerspectiveCamera(60, .45, .02, 50), view = snowView(new T.Scene(), camera, {})
+  const aim = (yaw, dy) => {
+    const handoff = { ...notes, giving: true, age: .54, distance: 1.3, yaw, dy }
+    view({ ...still, pitch: -.51, handoff }, { lift: 1, release: 9 }, true, 0)
+    camera.updateMatrixWorld(true)
+    const paper = grip(camera.children[0]).userData.item
+    return paper.children[0].getWorldPosition(new T.Vector3()).project(camera)
+  }
+  const left = aim(.24, .33), right = aim(-.24, -.29)
+  assert.ok(left.x < -.2 && right.x > .2 && left.y > right.y + .35)
+  for (const v of [left, right, aim(1.3, -.75)]) assert.ok(Math.abs(v.x) < .45 && Math.abs(v.y) < .6)
 })

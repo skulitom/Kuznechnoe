@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { carrySway, pickupPose, pickupTime } from './carryMotion.js'
-import { handoffPose, handoffTime } from './handoffMotion.js'
+import { handoffEdge, handoffPose, handoffTime } from './handoffMotion.js'
 import { banknotes } from './roubleNote.js'
 import { isHat } from './hats.js'
 import { hatModel } from './bodyShape.js'
@@ -362,10 +362,13 @@ function giftGrip({ k, amount }) {
 }
 
 export function handoffHands(parent, meals, prepare = hand => hand) {
-  const kept = new Map()
+  const kept = new Map(), inPalm = new T.Vector3()
   let last
   const glove = hand => hand.userData.wrists ? hand.children[1] : hand
   return (gift, pose, reduced) => {
+    // Remove the previous frame's flight before reusing a grip, even when
+    // interrupted by another gesture or an inventory change.
+    if (last) last.userData.item.position.copy(inPalm)
     if (last && (!pose || kept.get(gift.k) !== last)) {
       last.visible = false
       last.userData.item.visible = true
@@ -395,6 +398,7 @@ export function handoffHands(parent, meals, prepare = hand => hand) {
     }
     hand.visible = true
     item.visible = pose.holding
+    inPalm.copy(item.position)
     letOpen(glove(hand), reduced ? Number(!pose.holding) : pose.open)
     return last = hand
   }
@@ -854,6 +858,24 @@ export function carryView(camera, ball) {
         h * (-.52 - 1.4 * (1 - lift) + .28 * reach - .06 * open), -.42 - .18 * reach)
       group.rotation.set((paper ? .29 : -.08) - .19 * reach - .35 * (1 - lift),
         (paper ? -.42 : .24) * (1 - .8 * reach), .13 * open + (paper ? -.16 : .05) * (1 - reach))
+      // Aim towards the other palm. Keep the gesture in view even when
+      // another player starts it from the side or the camera looks away.
+      if (!reduced && gift.distance != null) {
+        const yaw = gift.yaw == null ? 0 : gift.yaw - (s.yaw ?? 0), { depth, rise, arc } = exchange
+        tip.set(-Math.sin(yaw) * depth, rise - .46 + .5 * (s.crouch ?? 0), -Math.cos(yaw) * depth)
+          .applyEuler(euler.set(-(s.pitch ?? 0), 0, 0))
+        const away = Math.max(.25, -tip.z), z = T.MathUtils.clamp(away, .46, .74)
+        const height = z / camera.projectionMatrix.elements[5], width = height * camera.aspect
+        const x = T.MathUtils.clamp(tip.x * z / away, -.38 * width, .38 * width)
+        const y = T.MathUtils.clamp(tip.y * z / away, -.52 * height, .3 * height)
+        group.rotation.y += .32 * reach * Math.sin(yaw)
+        tip.set(handoffEdge(gift, hand) * group.scale.x, 0, 0).applyQuaternion(group.quaternion)
+        group.position.lerp(spot.set(x, y, -z).add(tip), reach)
+        if (exchange.holding && arc) {
+          hand.userData.item.position.add(tip.set(0, arc, -exchange.across * Math.max(0, depth - .74))
+            .applyQuaternion(handTurn.copy(group.quaternion).invert()).divideScalar(group.scale.x))
+        }
+      }
       arm.position.copy(hand.userData.wrist).applyQuaternion(hand.quaternion)
       bendArm(arm, hand, 'right', wristBend + .3 * reach)
       return

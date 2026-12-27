@@ -4,7 +4,8 @@ import { helmets } from './powerHousePlan.js'
 import { openHand } from './wave.js'
 import { laserMount } from './laserMount.js'
 import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, handoffHands, leftPinch, letOpen, rocketHand, sprayHand, tears } from './carryHand.js'
-import { handoffPose } from './handoffMotion.js'
+import { handoffEdge, handoffPose } from './handoffMotion.js'
+import { handHeight } from './handoffAim.js'
 import { wool } from './handWool.js'
 import { lineOut, rodId, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
@@ -522,19 +523,39 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   }
   let pinch, second
   const grown = new T.Quaternion(), straight = new T.Vector3(0, 1, 0)
-  const pass = handoffHands(right.fore, meals, shadowed), passFrom = new T.Vector3()
+  const pass = handoffHands(right.fore, meals, shadowed), passFrom = new T.Vector3(), meeting = new T.Vector3()
   let exchanging = false, resumeGrip = 0, passTurn = 0
-  function passTo(gift, exchange) {
+  function passTo(p, exchange) {
+    const gift = p.handoff
     const grip = pass(gift, exchange, reduced)
     if (!grip) return
     const { reach, lift, open } = exchange, { arm, fore, fist } = right
     const paper = gift.k === 'roubles'
-    // Meet at chest height. The note is held by opposite corners, so its
-    // middle stays between the two hands as it changes sides.
+    // Start by bringing it up in front of the coat.
     target.set(.2 - (paper ? .114 : .175) * reach, .28 + .12 * reach - .02 * open, -.34 - .31 * reach)
     want.setFromEuler(euler.set((paper ? .2 : -.06) * (1 - reach) - chest.rotation.x,
       (paper ? -.4 : .2) * (1 - reach), .12 * open))
     join.copy(grip.userData.wrist)
+    if (!reduced && gift.distance != null) {
+      // Both walkers aim for the same spot between them. Undo the turn of
+      // the hips, the forward lean and the step sway in the chest frame.
+      const { depth, rise } = exchange
+      const height = handHeight(p) + rise
+      // Lead a half-turn with the shoulders. Aiming straight behind while
+      // the arm is coming up would take it through the coat.
+      const ahead = (gift.yaw ?? root.rotation.y) - root.rotation.y
+      const bearing = Math.atan2(Math.sin(ahead), Math.cos(ahead)) *
+        smooth(gift.age, .25, .45) * (1 - smooth(gift.age, .69, .9))
+      level.copy(hips.quaternion).multiply(chest.quaternion).invert()
+      turn.setFromAxisAngle(upward, bearing).premultiply(level)
+      // Grasp opposite ends of flat paper, keeping the centre still.
+      meeting.set(handoffEdge(gift, grip), height, -depth).applyQuaternion(turn)
+        .sub(tip.copy(hips.position).applyQuaternion(level))
+        .sub(tip.copy(chest.position).applyQuaternion(turnBack.copy(chest.quaternion).invert()))
+      want.slerp(turn, reach)
+      target.lerp(tip.set(0, 0, Math.max(0, depth - .82)).applyQuaternion(turn).add(meeting), reach)
+      meeting.add(tip.copy(join).applyQuaternion(turn))
+    }
     target.add(tip.copy(join).applyQuaternion(want))
     wristAt(right, wristNow)
     if (gift.age < .33) wristNow.copy(passFrom)
@@ -544,6 +565,14 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     // Turn the wrist as the elbow comes up, then follow it down again.
     grown.copy(arm.quaternion).multiply(fore.quaternion).multiply(grip.userData.hang ??= new T.Quaternion().setFromUnitVectors(tip.copy(join).normalize(), straight))
     attach(right, grip, grown.slerp(want, lift), join)
+    if (!reduced && gift.distance != null && exchange.across && exchange.holding) {
+      // The elbow solver stops at arm's length. Only the prop covers any
+      // remaining gap. At the midpoint the receiver takes over its path.
+      wristAt(right, wristNow)
+      meeting.sub(wristNow).multiplyScalar(exchange.across)
+        .add(tip.set(0, exchange.arc, 0).applyQuaternion(level))
+      grip.userData.item.position.add(meeting.applyQuaternion(turn.copy(want).invert()))
+    }
     fist.visible = false
   }
 
@@ -1335,7 +1364,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     chest.position.y = -0.06 * duck
     chest.position.z = seated ? -0.024 : 0
     chest.rotation.x = -0.56 * duck - .05 * pace - .15 * rush - 0.49 * tuck - lean * heave - .5 * knees + (reduced ? 0 : .009 * Math.sin(1.75 * breath))
-    if (exchange && !reduced) chest.rotation.x -= .09 * exchange.reach
+    if (exchange && !reduced) chest.rotation.x -= exchange.lean * exchange.reach
     const wrung = !p.lens && !flicking(p) && !wave && !p.climbing && !p.swimming ? wring() : 0
     chest.rotation.y = wrung - squared * aside_ - 1.75 * twist
     chest.rotation.z = -roll
@@ -1642,7 +1671,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
         }
         hand.visible = lift > 0.16
         fist.visible = !hand.visible && !cast && (!carrying || !!closing)
-        if (exchange) passTo(p.handoff, exchange)
+        if (exchange) passTo(p, exchange)
       }
     }
     if (p.hang) {

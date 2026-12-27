@@ -17,7 +17,7 @@ import { finderWalk } from './pocketFinder.js'
 import { markerColor, partySize } from './partyPlayers.js'
 import { waveDuration, wavePose } from './wave.js'
 import { strikeTime } from './pals.js'
-import { handoffTime } from './handoffMotion.js'
+import { handoffPair } from './handoffAim.js'
 import { signalGrade } from './catSignal.js'
 import { canShare, sparkCatcher } from './sparkShare.js'
 import { readPlanted, writePlanted } from './fireworks.js'
@@ -822,25 +822,34 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
           keepWorld(true) && journal.save() && bagSaved()
       } })
   }
-  // Keep this short gesture on the visitor, outside the snapshots that
-  // replace a walker's pose every few frames. Both reach for the same beat.
+  const exchanges = new Set()
+  function participant(slot) {
+    if (slot !== party.slot) return others.find(p => p.slot === slot)
+    const y = s.seat?.snow ? s.seat.y : player.surface(s.x, s.z) + s.jump + (s.snowLift || 0)
+    return { x: s.x, y, z: s.z, yaw: s.yaw, crouch: s.crouch, seatYaw: s.seat?.tub ? undefined : s.seat?.yaw }
+  }
   function playHandoff(from, to, item) {
-    const who = slot => slot === party.slot ? s : others.find(p => p.slot === slot)
-    const a = who(from), b = who(to)
-    if (!a || !b) return
-    const toward = Math.atan2(a.x - b.x, a.z - b.z)
-    for (const slot of [from, to]) {
-      const own = slot === party.slot, person = own ? s : visitors.get(slot)
-      if (!own) person.incoming = person.pickup = 0
-      else s.use = null
-      person.handoff = { ...item, age: 0, giving: slot === from, yaw: slot === from ? toward : toward + Math.PI }
+    const a = participant(from), b = participant(to)
+    if (!a || !b || from === to) return
+    function prepare(slot) {
+      if (slot === party.slot) {
+        s.use = null
+        return s
+      }
+      const entry = visitors.get(slot)
+      entry.incoming = entry.pickup = 0
+      return entry
     }
+    const step = handoffPair(prepare(from), prepare(to), item)
+    step(0, a, b)
+    exchanges.add({ from, to, step })
     invalidate()
   }
-  function animateHandoff(person, dt) {
-    if (!person.handoff) return
-    if ((person.handoff.age += dt) >= handoffTime) person.handoff = null
-    invalidate()
+  function animateHandoffs(dt) {
+    for (const pair of exchanges) {
+      if (!pair.step(dt, participant(pair.from), participant(pair.to))) exchanges.delete(pair)
+      invalidate()
+    }
   }
   // Who leaves and who leads from now on. If that is me, no number of mine could show it.
   function crown() {
@@ -1459,7 +1468,6 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
           joinedDay = undefined
         }
       }
-      animateHandoff(s, dt)
       framed = timeline()
       keeping -= dt
       if (keeping < 0) keepWorld()
@@ -1473,7 +1481,10 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       }
       const turned = doors.changes()
       // The last words of a friend who has gone can still be read.
-      if (!others.length) return talk.step(dt)
+      if (!others.length) {
+        if (exchanges.size) animateHandoffs(dt)
+        return talk.step(dt)
+      }
       for (const [i, way] of turned) party.turnDoor(i, way)
       if (swinging > 0) {
         swinging -= dt
@@ -1518,11 +1529,11 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       // Whoever looks at another tab says the same all the time, even when the shoulders walk off.
       for (const p of others) if (p.busy === 'away' && (p.jumping || ![camera, ...others].some(q => q && q !== p && !q.onShoulders && Math.hypot(q.x - p.x, q.z - p.z) < 1.4))) land(p)
       carry(others, camera && { ...camera, slot: party.slot, crouch: s.crouch, depth: s.immersion, onShoulders: s.onShoulders, jumping: s.jump > .03, climbing: player.climbing, seatYaw: s.seat?.yaw }, dt, p => visitors.get(p.slot).even)
+      if (exchanges.size) animateHandoffs(dt)
       laden = camera && !s.crouch && others.some(p => p.onMe) ? laden + dt : 0
       for (const p of others) {
         const entry = visitors.get(p.slot), { even } = entry
         if (entry.handoff) entry.moving = Math.max(entry.moving, .35)
-        animateHandoff(entry, dt)
         // Nor can they be seen from above.
         if (!camera && p.hid) entry.avatar.root.visible = false
         if (entry.calling > 0) {
