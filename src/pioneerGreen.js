@@ -111,11 +111,67 @@ const cornerLawn = (x, z) =>
 export const hallMeadow = (x, z) =>
   cornerLawn(x, z) || (x > 1286 && x < 1338 && z < -302 && z > -361 && x < 1319 - (z + 320) * 0.43)
 
+// The blue gates in pioner13.jpg have lost their paint unevenly. Fold
+// three sides of each raised rib out of the sheet so it catches the sun
+// from either end of the drive. The flat trough is the fourth face.
+function hallGates({ local, box }, solid, grade) {
+  const pitch = 1.372, start = .48, head = 2.58
+  // The worn ridges stay lighter even in the shade beneath the canopy.
+  const zinc = [
+    [0x899da8, 0xa3b4be, 0x708491], [0x7898ac, 0x93aec1, 0x607d91],
+    [0x9aabb3, 0xb1bfc5, 0x80939b], [0xa6b1b7, 0xc1c8c9, 0x909ba3],
+    [0x809eb0, 0x9fb8c6, 0x678596],
+  ]
+  // One straight track above all ten leaves. The drive climbs over a
+  // metre across the opening, so each pair has its own level threshold.
+  box(7.34, 3.157, .056, 13.78, .49, .151, 0x807d74)
+  box(7.34, head + .017, .135, 13.84, .079, .233, 0x424545)
+  box(7.34, 2.956, .097, 13.82, .078, .195, 0x64655f)
+  for (const k of [-1, 1]) {
+    const x = 7.34 + 5 * pitch * k
+    const jamb = (offset, y, z) => local(x + offset * k, y, z)
+    solid.face([jamb(0, -1, .219), jamb(.387, -1, .042), jamb(.387, 3.4, .042), jamb(0, 3.4, .219)], 0xb6b6aa)
+    solid.face([jamb(0, -1, .219), jamb(0, -1, 0), jamb(0, 3.4, 0), jamb(0, 3.4, .219)], 0x4a5255)
+  }
+  for (let pair = 0; pair < 5; pair++) {
+    const a = start + pair * 2 * pitch, b = a + 2 * pitch
+    const left = grade(local(a, 0, .31)), right = grade(local(b, 0, .31))
+    const low = Math.min(left, right) - .17, top = Math.max(left, right) + .06, sill = top + .052
+    box(a + pitch, (low + top) / 2, .178, 2 * pitch, top - low, .39, 0x817e75)
+    box(a + pitch, sill - .026, .212, 2 * pitch, .052, .367, 0xaca69c)
+    for (let leaf = 0; leaf < 2; leaf++) {
+      const l = a + leaf * pitch, u = l + pitch / 2
+      box(u, 2.763, .068, pitch - .06, .348, .124, 0x30393f)
+      box(u, sill + .044, .128, pitch - .012, .088, .21, 0x59686d)
+      const fold = (x1, d1, x2, d2, tint) => solid.face([
+        local(x1, sill + .06, d1), local(x2, sill + .06, d2),
+        local(x2, head, d2), local(x1, head, d1),
+      ], tint)
+      const rib = (pitch - .046) / 9
+      for (let j = 0; j < 9; j++) {
+        const x = l + .023 + j * rib
+        const [paint, ridge, crease] = zinc[(2 * pair + leaf + (j % 4 === 2 ? 1 : 0)) % zinc.length]
+        fold(x, .141, x + .024, .186, crease)
+        fold(x + .024, .186, x + .069, .186, ridge)
+        fold(x + .069, .186, x + .093, .141, crease)
+        fold(x + .093, .141, x + rib, .141, paint)
+      }
+      // Return the crimped edges into the jambs and the central joint.
+      for (const k of [-1, 1]) {
+        const x = u + k * (pitch / 2 - .023)
+        fold(x, .141, x + k * .019, .024, 0x576b75)
+      }
+    }
+  }
+}
+
 export function pioneerHall({ data, scene, assets, H, frame, solid, tops, rod }) {
   const [, ring] = data.buildings.find(([id]) => id === hallId)
   const art = panels(scene, assets.pioner13)
   const floor = H(1319.5, -357.8)
-  const { local, box } = frame(1312.7, floor, -360.4, 0.363)
+  const entrance = frame(1312.7, floor, -360.4, 0.363)
+  const { local, box } = entrance
+  const grade = p => H(p.x, p.z) - floor
   const steel = 0x737572
   // The flanking walls step back from the doors. Keep the perimeter on
   // the original eight corners even though the fascia leans over it.
@@ -140,31 +196,40 @@ export function pioneerHall({ data, scene, assets, H, frame, solid, tops, rod })
       const a = pitch * j, b = pitch * (j + 1), point = (u, y) => side.local(u, y, .064)
       solid.face([point(a, 7.2), point(b, 7.2), point(b, 8.38), point(a, 8.38)],
         [0x515252, 0x585852, 0x494b49, 0x626461, 0x4c4a46][j % 5])
-      side.box(pitch * j, 7.788, .076, .038, 1.24, .072, 0x8f8b7a)
+      side.box(a, 7.788, .098, .045, 1.24, .128, 0x8f8b7a)
     }
+    side.box(w, 7.788, .098, .045, 1.24, .128, 0x8f8b7a)
+    side.box(w / 2, 7.229, .101, w, .041, .127, 0x65645b)
+    side.box(w / 2, 8.316, .081, w, .089, .123, 0x373937)
     side.box(w / 2, 7.167, .089, w, .092, .19, 0xbebeb6)
     side.box(w / 2, 8.39, .14, w, .076, .294, 0x383937)
     if (x < 1312.7) continue
     // The right-hand low screen stops at the sloping end. Turn the
     // horizontal folds up on the narrow blue leaf in its middle.
-    const l = .92, r = w - 3, leaf = (l + r) / 2, sill = 1.874
+    const l = .92, r = w - 3, leaf = (l + r) / 2
+    // The right wing stands uphill from the gates. Keep the folds and the
+    // jambs together, with the step bedded into the earth at both ends.
+    const base = Math.max(...[-.58, .58].map(dx => grade(side.local(leaf + dx, 0, .58))))
+    const sill = base + 1.874
     for (const [a, b] of [[l, leaf - .51], [leaf + .51, r]]) {
       const u = (a + b) / 2
-      side.box(u, .907, .094, b - a, 1.96, .198, 0xb9b6a8)
-      side.box(u, 2.478, .093, b - a, 1.215, .191, 0x626d72)
+      side.box(u, base + .794, .094, b - a, 2.186, .198, 0xb9b6a8)
+      side.box(u, base + 2.478, .093, b - a, 1.215, .191, 0x626d72)
       for (let k = 0; k < 8; k++) {
         const y = sill + .148 * k, p = (x, h, d) => side.local(x, y + h, d)
         solid.face([p(a, 0, .257), p(b, 0, .257), p(b, .122, .187), p(a, .122, .187)], 0x98a2a2)
       }
-      for (const y of [.893, sill]) side.box(u, y, .19, b - a, .033, .055, 0x878780)
-      side.box(u, .9, .194, .035, 1.82, .038, 0x989588)
+      for (const y of [base + .893, sill]) side.box(u, y, .19, b - a, .033, .055, 0x878780)
+      side.box(u, base + .9, .194, .035, 1.82, .038, 0x989588)
     }
-    side.box(leaf, 1.595, .118, 1, 2.96, .13, 0x9caaaf)
-    for (let i = 0; i < 7; i++) side.box(leaf + (i - 3) * .132, 2.478, .201, .027, 1.14, .065, 0x81898b)
-    side.box(leaf, .088, .297, 1.153, .155, .58, 0x815547)
+    side.box(leaf, base + 1.595, .118, 1, 2.96, .13, 0x9caaaf)
+    for (let i = 0; i < 7; i++) side.box(leaf + (i - 3) * .132, base + 2.478, .201, .027, 1.14, .065, 0x81898b)
+    side.box(leaf, base - .015, .297, 1.153, .36, .58, 0x815547)
+    for (const k of [-1, 1]) side.box(leaf + k * .506, base + 1.609, .197, .044, 2.93, .058, 0x636d71)
     side.box(leaf, sill, .211, 1.04, .067, .107, 0x788087)
-    side.box(leaf, 1.184, .223, .39, .032, .087, steel)
-    side.box(leaf, 3.121, .134, r - l + .18, .091, .363, 0x484d50)
+    side.box(leaf, base + 1.184, .234, .39, .032, .043, steel)
+    for (const k of [-1, 1]) side.box(leaf + k * .17, base + 1.184, .194, .041, .046, .077, steel)
+    side.box(leaf, base + 3.121, .134, r - l + .18, .091, .363, 0x484d50)
   }
   const a = local(-12.99, 8.51, -3.69),
     b = local(28.28, 8.51, -3.69),
@@ -219,18 +284,16 @@ export function pioneerHall({ data, scene, assets, H, frame, solid, tops, rod })
     box(x, 3.301, 1.879, .356, .061, .196, 0xc6bfac)
   }
   for (let i = 0; i < 13; i++) box(0.31 + 1.17 * i, 3.397, 0.939, 0.068, 0.106, 2.11, steel)
-  for (let n = 0; n < 10; n++) {
-    const u = 1.168 + 1.371 * n
-    box(u, 1.391, 0.081, 1.341, 2.239, 0.183, n % 3 === 2 ? 0x626c75 : 0x53626c)
-    for (let j = 0; j < 10; j++) box(u - 0.61 + 0.133 * j, 1.411, 0.183, 0.029, 2.196, 0.032, 0x717b81)
-    box(u, 2.76, 0.089, 1.326, 0.368, 0.153, 0x282f37)
-  }
-  box(7.34, -0.29, 0.395, 14.97, 1.022, 1.29, 0x8c8980)
+  hallGates(entrance, solid, grade)
   // Two paper notices against the blue gates. Their contents are illegible.
-  box(7.34, 2.064, .229, .981, .667, .082, 0x684b37)
+  box(7.34, 2.064, .225, .981, .667, .082, 0x684b37)
   box(7.34, 2.064, .276, .894, .582, .029, 0xb49b6e)
   box(7.133, 1.944, .301, .369, .234, .023, 0xe1dfd1)
   box(7.562, 2.029, .302, .339, .436, .025, 0xd0ab71)
+  for (const k of [-1, 1]) {
+    box(7.133 + k * .148, 2.035, .315, .019, .019, .012, 0x734638)
+    box(7.562 + k * .135, 2.216, .317, .019, .019, .012, 0x52606b)
+  }
   for (let j = 0; j < 3; j++) box(7.12, 1.959 - j * .036, .316, j === 2 ? .181 : .289, .013, .011, 0x817770)
   art.finish()
 }
