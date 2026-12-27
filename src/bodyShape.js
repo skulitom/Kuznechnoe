@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { garments } from './garments.js'
 import { jacketColor } from './partyPlayers.js'
 import { trimColor, woolColor } from './handWool.js'
 import { hatColor, hatForSlot } from './hats.js'
@@ -55,8 +56,10 @@ function pieces() {
     const g = geometry.index ? geometry : mergeVertices(geometry), n = g.attributes.position.count, p = g.attributes.position
     g.deleteAttribute('uv')
     const colours = new Float32Array(3 * n), joints = new Uint16Array(4 * n), shares = new Float32Array(4 * n)
-    paint.set(colour)
+    const bands = typeof colour === 'function'
+    if (!bands) paint.set(colour)
     for (let i = 0; i < n; i++) {
+      if (bands) paint.set(colour(i))
       paint.toArray(colours, 3 * i)
       const held = (typeof to === 'string' ? [[to, 1]] : to(p.getX(i), p.getY(i), p.getZ(i))).filter(([, share]) => share > .001), all = held.reduce((sum, [, share]) => sum + share, 0)
       held.forEach(([name, share], k) => {
@@ -87,9 +90,13 @@ function loft(rings, columns = 14, power = 2.5) {
     const a = 2 * PI * i / columns, c = cos(a), s = sin(a), k = (abs(c) ** power + abs(s) ** power) ** (-1 / power)
     at.push(w * k * s, y, k * c * (c > 0 ? back : front))
   }
-  for (let r = 0; r < n - 1; r++) for (let i = 0; i < columns; i++) {
-    const a = r * columns + i, b = r * columns + (i + 1) % columns
-    index.push(a, b, a + columns, b, b + columns, a + columns)
+  for (let r = 0; r < n - 1; r++) {
+    // Two courses can meet at one height to give a stripe a sharp edge.
+    if (rings[r][0] === rings[r + 1][0] && rings[r][1] === rings[r + 1][1]) continue
+    for (let i = 0; i < columns; i++) {
+      const a = r * columns + i, b = r * columns + (i + 1) % columns
+      index.push(a, b, a + columns, b, b + columns, a + columns)
+    }
   }
   for (const r of [0, n - 1]) {
     const middle = at.length / 3
@@ -139,17 +146,49 @@ function tube(top, bottom, length, columns = 10) {
   return loft(rings.reverse(), columns, 2)
 }
 
+// The courses of a knit and the baffles of the padded jacket continue down
+// the sleeves. Put the colour changes into the skin itself, without a decal
+// or an extra draw call. The last point at either end caps the loft.
+function fabric(add, top, dye, joint, move, profile, length, columns) {
+  const padded = top === 'puffer', rings = [], colours = []
+  function row(y, ink, swell = 0) {
+    const [w, d] = profile(y)
+    rings.push([y, w + swell, d + swell])
+    colours.push(ink)
+  }
+  const count = Math.round(length / .106)
+  for (let i = 0; i < count; i++) {
+    const y = length * i / count, step = length / count
+    if (padded) {
+      row(y, 0x8b1722)
+      row(y + .5 * step, dye, .01)
+    } else {
+      const stripe = i % 2 ? 0x6d7078 : 0x8f949c
+      row(y, dye)
+      row(y + step / 2, dye)
+      row(y + step / 2, stripe)
+      row(length * (i + 1) / count, stripe)
+    }
+  }
+  if (padded) row(length, 0x8b1722)
+  const last = rings.length * columns
+  add(move(loft(rings, columns, columns > 8 ? 2.5 : 2)),
+    i => i < last ? colours[Math.floor(i / columns)] : dye, joint)
+}
+
 const made = new Map()
 // The whole figure as one mesh. Your own body has three sets: the limbs, the coat and the
 // head. Somebody `hatless` wears something else there.
-export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, cycling = false } = {}) {
+export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, cycling = false, top, bottom } = {}) {
+  if (coat != null || garments[top]?.slot !== 'top') top = undefined
+  if (garments[bottom]?.slot !== 'bottom') bottom = undefined
   const worn = hatless ? null : hat === undefined ? hatForSlot(slot) : hat
   // The yard keeper's cap still matches his coat. A traded hat keeps its own colour.
   const dye = hat === undefined ? coat : undefined
-  const key = [slot, own, worn, dye, coat, cycling].join()
+  const key = [slot, own, worn, dye, coat, cycling, top, bottom].join()
   if (made.has(key)) return made.get(key)
   const { add, into, done } = pieces(), { skin, hair } = lookOf(slot)
-  const jacket = new T.Color(coat ?? jacketColor(slot)), shade = jacket.clone().multiplyScalar(.62), navy = 0x2b3947, dark = 0x1b242d, boot = 0x6a4a35, sole = 0x2a2522
+  const jacket = new T.Color(coat ?? jacketColor(slot, { top })), shade = jacket.clone().multiplyScalar(.62), navy = garments[bottom]?.color ?? 0x2b3947, dark = 0x1b242d, boot = 0x6a4a35, sole = 0x2a2522
   // The coat hangs from the shoulders. Its skirt goes with the legs, so that it lies in the
   // lap of somebody who sits.
   const drapes = (x, y, z) => {
@@ -158,16 +197,60 @@ export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, c
   }
   const raise = (g, y = hipHeight, x = 0, z = 0) => g.translate(x, y, z)
   const coatRings = [[-.105, .219, .163], [-.075, .219, .162], [-.045, .218, .16], [-.015, .216, .157], [.015, .213, .154], [.05, .209, .15], [.1, .206, .147], [.2, .2, .144], [.35, .2, .139], [.44, .197, .131], [.5, .18, .117], [.545, .14, .102], [.57, .1, .09]]
+  const striped = top === 'stripeKnit', puff = top === 'puffer', hoodie = top === 'hoodieOrange'
+  const knit = striped || top === 'teal'
+  function section(y) {
+    const i = max(1, coatRings.findIndex(([h]) => h >= y))
+    const [a, w, d] = coatRings[i - 1], [b, width, depth] = coatRings[i]
+    const t = max(0, min(1, (y - a) / (b - a)))
+    return [w + t * (width - w), d + t * (depth - d)]
+  }
   if (own) into(1)
-  add(raise(loft(coatRings, 16)), jacket, drapes)
+  if (striped || puff) {
+    fabric(add, top, jacket, drapes, g => raise(g, hipHeight - .083), y => section(y - .083), .65, 12)
+  } else add(raise(loft(coatRings, 16)), jacket, drapes)
   add(raise(loft([[-.122, .213, .157], [-.115, .228, .172], [-.082, .227, .17], [-.074, .216, .159]], 16)), shade, drapes)
-  // The zip lies on the front of the coat and its hem.
-  add(raise(each(new T.BoxGeometry(.02, .61, .02, 1, 16, 1).translate(0, .182, 0), v => {
-    const i = max(1, coatRings.findIndex(([y]) => y >= v.y)), [low, , a] = coatRings[i - 1], [high, , b] = coatRings[i]
-    v.z -= a + (b - a) * max(0, (v.y - low) / (high - low)) - (v.y < -.07 ? -.004 : .006)
-  })), dark, drapes)
+  // Sew the fasteners and pockets to the curved front. The hem and the
+  // lower end of the zip follow the hip and thigh weights when sitting.
+  function trim(x, y, width, height, colour, angle = 0, lift = .004) {
+    const panel = new T.PlaneGeometry(width, height, 1, Math.ceil(height * 24)).rotateZ(angle).translate(x, y, 0)
+    add(raise(each(panel, v => {
+      const [w, d] = section(v.y)
+      v.z = -(d + (puff ? .01 : v.y < -.075 ? .011 : 0)) * (1 - abs(v.x / w) ** 2.5) ** .4 - lift
+    })), colour, drapes)
+  }
+  if (!knit) {
+    // A narrow placket bridges the stitched channels without floating
+    // clear of them when viewed from the side.
+    const zip = new T.BoxGeometry(.02, .666, .021, 1, 12, 1).translate(0, .212, 0)
+    add(raise(each(zip, v => { v.z -= section(v.y)[1] + (puff || v.y < -.075 ? .006 : 0) })), hoodie ? 0x82878e : dark, drapes)
+  }
+  if (hoodie || puff) {
+    const accent = hoodie ? 0xef7d23 : 0xffdf9e
+    trim(0, .448, .012, .046, accent, 0, .013)
+    for (const side of [-1, 1]) {
+      trim(side * .114, .118, .016, .122, 0x15171d, side * .44)
+      if (hoodie) {
+        trim(side * .055, .44, .007, .173, 0xd3c8ae, side * .09)
+        trim(side * .063, .352, .009, .024, accent, side * .09)
+      }
+    }
+    if (hoodie) trim(.096, .36, .036, .068, accent)
+  } else if (top === 'teal') {
+    // A stylised pair of northern peaks knitted across the chest.
+    for (const side of [-1, 1]) {
+      trim(side * .041, .347, .014, .118, 0xc2d6cf, side * .79)
+      trim(side * .026, .314, .009, .078, 0x254d59, side * .79)
+    }
+  }
   if (own) into(2)
-  add(raise(loft([[.525, .1, .094], [.54, .134, .12], [.575, .142, .127], [.606, .13, .117], [.614, .112, .1], [.59, .08, .08]], 14, 2.2)), shade, 'chest')
+  if (hoodie) {
+    const hood = loft([[.33, .08, .05], [.409, .15, .096], [.53, .18, .115], [.596, .156, .086], [.607, .11, .044]], 12)
+    add(raise(hood.translate(0, 0, .086)), jacket, 'chest')
+  }
+  const collar = knit ? [[.53, .153, .115], [.564, .136, .112], [.585, .115, .101], [.587, .08, .08]] :
+    [[.525, .1, .094], [.54, .134, .12], [.575, .142, .127], [.606, .13, .117], [.614, .112, .1], [.59, .08, .08]]
+  add(raise(loft(collar, 14, 2.2)), shade, 'chest')
   into(0)
   add(raise(loft([[-.11, .1, .07], [-.09, .13, .082], [0, .145, .09], [.06, .13, .085]], 12)), navy, 'hips')
   for (const [s, side] of sides) {
@@ -178,9 +261,22 @@ export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, c
     // Leaning over the bars brings the shoulders inside the lens. Keep
     // their shadow with the coat and show the forearms from the elbows.
     if (own && cycling) into(1)
-    add(from('arm', tube(.079, .069, upperArm)), jacket, 'arm' + s)
+    function sleeve(name, high, low, length) {
+      const at = g => from(name, g)
+      if (!striped && !puff) return add(at(tube(high, low, length)), jacket, name + s)
+      // Round off the top of the shoulder and the elbow. Each sleeve
+      // extends under the other so bending the arm never opens a seam.
+      const h = length + high + low
+      fabric(add, top, jacket, name + s, g => at(g.translate(0, -length - low, 0)), y => {
+        const r = low + (high - low) * y / h
+        const round = Math.min(1, (.012 + min(y, h - y)) / r)
+        const width = r * Math.sqrt(round * (2 - round))
+        return [width, width]
+      }, h, 8)
+    }
+    sleeve('arm', .079, .069, upperArm)
     into(0)
-    add(from('fore', tube(.069, .058, .225)), jacket, 'fore' + s)
+    sleeve('fore', .069, .058, .225)
     // The cuff and wrist stay on the forearm when a gesture replaces the hand.
     add(from('fore', loft([[-.292, .04, .04], [-.286, .055, .055], [-.243, .061, .061], [-.236, .052, .052]], 10, 2)), woolColor, 'fore' + s)
     add(from('fore', new T.CylinderGeometry(.0574, .0565, .006, 10, 1, true).translate(0, -.28, 0)), trimColor, 'fore' + s)
@@ -192,6 +288,24 @@ export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, c
     // Slimmer where the coat covers them.
     add(from('leg', loft([[-thigh - .05, .045, .045], [-thigh - .035, .068, .068], [-thigh, .084, .084], [-.17, .091, .092], [-.1, .083, .078], [-.03, .068, .06], [.04, .05, .045]], 14)), navy, 'leg' + s)
     add(from('shin', tube(.084, .073, .3)), navy, 'shin' + s)
+    if (bottom === 'jeans') {
+      // A double topstitch down the outside seam and a turned-up cuff.
+      for (const [name, y, length, r, tilt] of [['leg', -.259, .258, .09, .027], ['shin', -.159, .257, .08, .037]]) {
+        const line = new T.PlaneGeometry(.008, length).rotateY(side * PI / 2)
+        add(from(name, line.rotateZ(-side * tilt).translate(side * r, y, -.005)), 0xe9bf82, name + s)
+      }
+      add(from('shin', loft([[-.321, .081, .081], [-.281, .082, .082]], 10, 2)), 0x87a1bd, 'shin' + s)
+    } else if (bottom === 'trousers') {
+      // Offset rows of little four-petal flowers around each leg.
+      for (const name of ['leg', 'shin']) for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
+        const angle = side * (i + j * .5) * PI * 2 / 3
+        const y = name === 'leg' ? -.15 - j * .102 : -.045 - j * .095
+        const r = name === 'leg' ? .094 - j * .002 : .085 - j * .003
+        const flower = new T.CircleGeometry(.012, 8)
+        flower.setIndex([0, 1, 2, 0, 3, 4, 0, 5, 6, 0, 7, 8])
+        add(from(name, flower.translate(0, y, r).rotateY(angle)), (i + j) % 2 ? 0xd8d6cf : 0x8f919d, name + s)
+      }
+    }
     // Boots with a round toe that bends when the heel comes up.
     const bends = (x, y, z) => {
       const toe = ramp(-z, .085, .125)

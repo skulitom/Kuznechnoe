@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { Color, MeshLambertMaterial } from 'three'
+import { installCanvas } from './pageParts.mjs'
+import { bodyShape } from '../src/bodyShape.js'
+import { bottomIds, garments, topIds } from '../src/garments.js'
+import { dressSleeve } from '../src/handWool.js'
+import { canvasColor, jacketColor } from '../src/partyPlayers.js'
+import { trailWalker } from '../src/trailWalker.js'
+
+installCanvas()
+
+function palette({ attributes: { color } }) {
+  const paint = new Color(), result = new Set()
+  for (let i = 0; i < color.count; i++) result.add(paint.fromBufferAttribute(color, i).getHex())
+  return result
+}
+
+test('tops and bottoms change independently on one skinned walker, including a borrowed hat', () => {
+  const walker = trailWalker(true), pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, depth: 0, crouch: 0, hat: 'cap' }
+  function wear(top, bottom) {
+    walker.update({ ...pose, top, bottom }, .05, 1, null, true)
+    walker.root.updateMatrixWorld(true)
+    return walker.view.body.geometry
+  }
+  const initial = wear()
+  for (const top of topIds) for (const bottom of bottomIds) {
+    const geometry = wear(top, bottom), colours = palette(geometry)
+    assert.ok(colours.has(garments[top].color) && colours.has(garments[bottom].color))
+    assert.ok(colours.has(jacketColor(2)), 'the hat keeps its owner’s colour')
+    assert.equal(geometry, wear(top, bottom))
+    assert.ok(geometry.attributes.position.array.every(Number.isFinite))
+    assert.ok(geometry.attributes.skinWeight.array.every(Number.isFinite))
+    assert.ok(bodyShape(1, { top, bottom }).geometry.index.count / 3 < 7000)
+  }
+  assert.equal(initial, wear('unknown', 'unknown'))
+  assert.equal(initial, wear())
+})
+
+test('the preview keeps the chosen trousers when a canvas jacket covers the shop top', () => {
+  const coat = { coat: canvasColor, bottom: 'jeans' }
+  const shape = bodyShape(0, { ...coat, top: 'puffer' }).geometry
+  assert.equal(shape, bodyShape(0, coat).geometry)
+  const colours = palette(shape)
+  assert.ok(colours.has(garments.jeans.color) && colours.has(canvasColor))
+  assert.ok(!colours.has(garments.puffer.color))
+})
+
+test('close-up sleeves share knit patterns, with the canvas and original jacket available again', () => {
+  const sleeve = new MeshLambertMaterial(), other = new MeshLambertMaterial()
+  dressSleeve(sleeve, 1, { top: 'stripeKnit' })
+  dressSleeve(other, 2, { top: 'stripeKnit' })
+  assert.equal(sleeve.map, other.map)
+  assert.ok(sleeve.map?.isDataTexture)
+  assert.equal(sleeve.color.getHex(), garments.stripeKnit.color)
+  dressSleeve(sleeve, 1, { top: 'puffer' })
+  assert.notEqual(sleeve.map, other.map)
+  dressSleeve(sleeve, 1, { top: 'teal', canvas: true })
+  assert.equal(sleeve.map, null)
+  assert.equal(sleeve.color.getHex(), canvasColor)
+  dressSleeve(sleeve, 1, {})
+  assert.equal(sleeve.color.getHex(), jacketColor(1))
+})

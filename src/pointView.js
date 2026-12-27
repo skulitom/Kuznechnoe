@@ -1,7 +1,8 @@
 import * as T from 'three'
+import { dressSleeve } from './handWool.js'
 import { fingers } from './handShape.js'
 import { openHand, sleeveView } from './wave.js'
-import { jacketColor, markerColor } from './partyPlayers.js'
+import { markerColor } from './partyPlayers.js'
 import { circlePose, pointLife } from './pointing.js'
 
 // A thin circle in the player's colour, with a soft dark edge to keep it
@@ -51,7 +52,7 @@ export function pointView(scene, camera, distance, reduced) {
   make('me')
   const { showHand, sleeve } = handView(camera), spot = new T.Vector3()
   let last = 0
-  function draw(marks, slot, height, mine, time) {
+  function draw(marks, slot, height, mine, time, state) {
     const dt = Math.max(0, Math.min(.1, time - last))
     last = time
     if (marks.length || mine) camera.updateWorldMatrix(true, false)
@@ -78,7 +79,7 @@ export function pointView(scene, camera, distance, reduced) {
       uniforms.color.value.set(markerColor(m.who === 'me' ? slot : m.who))
       mesh.visible = true
     }
-    showHand(mine, jacketColor(slot))
+    showHand(mine, slot, state)
   }
   // Each depth check draws the town again. Only check visible circles,
   // oldest request first, and let the card finish before asking again.
@@ -121,7 +122,7 @@ function handView(camera) {
   const up = new T.Vector3(0, 1, 0), fore = new T.Vector3(), turn = new T.Matrix4()
   const roll = new T.Quaternion(), pose = new T.Quaternion()
   sleeve.visible = false
-  function showHand(aim, colour) {
+  function showHand(aim, slot, state) {
     sleeve.visible = false
     if (!aim) return
     to.set(aim.x, aim.y, aim.z).applyMatrix4(camera.matrixWorldInverse)
@@ -132,7 +133,7 @@ function handView(camera) {
     const lift = aim.lift * (1 - T.MathUtils.smoothstep(Math.max(Math.abs(u), Math.abs(v)), 1, 1.36))
     if (lift <= 0) return
     sleeve.visible = true
-    jacket.color.setHex(colour)
+    dressSleeve(jacket, slot, state)
     const depth = .36, height = depth / lens[5], width = depth / lens[0]
     const scale = Math.min(2.24 * height, 3.65 * width)
     sleeve.scale.setScalar(scale)

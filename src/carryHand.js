@@ -5,13 +5,12 @@ import { snowArm } from './snowArm.js'
 import { hanging } from './discModel.js'
 import { barrelRadius, betweenBarrels, binocularModel } from './binocularModel.js'
 import { feel } from './gripFit.js'
-import { addCuff, wool } from './handWool.js'
+import { dressSleeve, addCuff, wool } from './handWool.js'
 import { between, flex, glove } from './handModel.js'
 import { rocketModel } from './rocketModel.js'
 import { bundleModel } from './stickModel.js'
 import { embers, sparklerModel } from './sparklerView.js'
 import { canModel, nozzle } from './sprayTin.js'
-import { jacketColor } from './partyPlayers.js'
 import { cans, rattleBeat } from './sprayPlan.js'
 import { crackerIds, crackerKinds, strikeTime, throwTime } from './crackerPlan.js'
 import { findOrder, mouthful } from './foragePlan.js'
@@ -799,7 +798,7 @@ export function carryView(camera, ball) {
     if (binoculars) binoculars.visible = !!s.lens
     for (const [id, tin] of tins) tin.visible = s.can === id
     if (palm) palm.visible = !rocket && !sparkler && !can && !cracker && !finds && !meal && !s.lens
-    sleeve.color.setHex(jacketColor(slot))
+    dressSleeve(sleeve, slot, s)
     // An empty packet, a spent firecracker or a bare stem can still
     // take the hand down independently of the next pickup.
     let lift = 1, loosen = 0

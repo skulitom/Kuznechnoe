@@ -803,27 +803,27 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showConfetti(poppers)
     showStones(loose?.stones)
     if (state.wave) showWave ??= waveView(camera)
-    showWave?.(state.wave)
+    showWave?.(state.wave, state)
     const nursed = mode === 'walk' && !wrist && !at && !cats.petting && !state.binoculars && !state.seat?.cycle && soreness(state) > 1 && state
     if (nursed) showSore ??= soreView(camera)
     showSore?.(nursed || null, slot, reduced)
     const paper = mode === 'walk' && !at && !cats.petting && !state.binoculars && !state.wave ? state.tear : null
     if (paper) showStrip ??= stripHand(camera)
-    showStrip?.(paper, slot, reduced)
+    showStrip?.(paper, slot, reduced, state)
     const hang = mode === 'walk' && !at ? state.hang : null
     if (hang) showGrip ??= gripView(scene, camera)
-    showGrip?.(hang, slot)
+    showGrip?.(hang, slot, state)
     const helping = mode === 'walk' && !at && !cats.petting ? state.help : null, guard = mode === 'walk' && !at && !cats.petting ? state.guard : null
     if (wall || edge || helping || guard) showClimb ??= climbView(scene)
     showClimb?.(wall, edge, camera, slot, helping, wall && lens.tree ? (x, y, z) => {
       const by = swayed(lens.tree, y, time), to = closer(lens.tree, x, y, z)
       return { x: by.x + to.x, z: by.z + to.z }
-    } : null, guard)
+    } : null, guard, state)
     const marks = points?.marks ?? []
     const pointing = mode === 'walk' && !wrist && !showSnow.occupied() && !wall && !edge && !hang && !helping && !guard &&
       !cats.petting && !paper && !nursed && !state.seat?.cycle ? points?.hand : null
     if (marks.length || pointing) showPoints ??= pointView(scene, camera, distance, reduced)
-    showPoints?.draw(marks, slot, innerHeight, pointing, time)
+    showPoints?.draw(marks, slot, innerHeight, pointing, time, state)
     // Use physical pixels and the final lens, including binoculars and seated views.
     climate.flashlight.value.set(
       pixels.width / 2, pixels.height / 2, 2 / (pixels.height * camera.projectionMatrix.elements[5]),

@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { wool } from './handWool.js'
-import { jacketColor } from './partyPlayers.js'
+import { dressSleeve, wool } from './handWool.js'
 import { openHand, sleeveView } from './wave.js'
 
 // The walker's own hands, arms and boots on a wall. They stay on their holds in the world while the
@@ -223,12 +222,12 @@ export function climbView(scene) {
       sleeved(arm, hook.visible ? hook : palm)
     })
   }
-  return (climb, over, camera, slot, helping, sway = null, guard = null) => {
+  return (climb, over, camera, slot, helping, sway = null, guard = null, state) => {
     const wall = climb ?? over
     lean = sway
     group.visible = !!(wall || helping || guard)
     if (!group.visible) return
-    for (const jacket of jackets) jacket.color.setHex(jacketColor(slot))
+    for (const jacket of jackets) dressSleeve(jacket, slot, state)
     if (!wall) {
       for (const node of lower) node.visible = false
       return helping ? help(helping, camera.position, camera) : brace(guard, camera.position, camera)

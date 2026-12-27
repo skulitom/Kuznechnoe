@@ -1893,7 +1893,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     // immediately releases the view without changing position or heading.
     if (!c.hand) reach(c)
     c.hand.visible = true
-    c.hand.animate(rub, phase, late / duration, offer, treat, eaten, slot)
+    c.hand.animate(rub, phase, late / duration, offer, treat, eaten, slot, s)
     point.set(c.x + Math.sin(facing) * 0.8, y + (c.lens ?? 0.695), c.z + Math.cos(facing) * 0.8)
     camera.lerp(point, focus)
     view.lerp(point.set(c.x, y + 0.303, c.z), focus)

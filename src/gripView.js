@@ -1,6 +1,6 @@
 import * as T from 'three'
+import { dressSleeve } from './handWool.js'
 import { carryHand } from './carryHand.js'
-import { jacketColor } from './partyPlayers.js'
 import { barAhead, handsOnBar } from './pullUpBar.js'
 import { sleeveView } from './wave.js'
 
@@ -27,7 +27,7 @@ export function graspView(scene) {
     return { arm, fist, sleeve, jacket, side }
   })
   const back = new T.Vector3(), along = new T.Vector3(), down = new T.Vector3(0, -1, 0), basis = new T.Matrix4(), shoulder = new T.Vector3(), forearm = new T.Vector3(0, -1, 0), near = new T.Vector3(), up = new T.Vector3()
-  return (points, camera, slot) => {
+  return (points, camera, slot, state) => {
     group.visible = !!points
     if (!points) return
     // Level, whichever way the eyes look.
@@ -43,7 +43,7 @@ export function graspView(scene) {
       // As long as it takes to reach out of sight.
       sleeve.scale.y = Math.max(.92, shoulder.length() / .52)
       sleeve.quaternion.setFromUnitVectors(forearm, shoulder.normalize())
-      jacket.color.setHex(jacketColor(slot))
+      dressSleeve(jacket, slot, state)
     }
   }
 }
@@ -69,7 +69,7 @@ export function gripView(scene, camera) {
   })
   const basis = new T.Matrix4(), back = new T.Vector3(), along = new T.Vector3(), down = new T.Vector3(0, -1, 0)
   const reach = new T.Vector3(), out = new T.Vector3(), forearm = new T.Vector3(0, -1, 0)
-  return (hang, slot) => {
+  return (hang, slot, state) => {
     group.visible = !!hang
     if (!hang) return
     const { yaw, lift } = hang
@@ -90,7 +90,7 @@ export function gripView(scene, camera) {
       reach.addScaledVector(out.copy(along).multiplyScalar(-side), .5 * lift).normalize()
       sleeve.quaternion.setFromUnitVectors(forearm, reach)
       upper.scale.y = Math.max(.02, 1 - lift)
-      jacket.color.setHex(jacketColor(slot))
+      dressSleeve(jacket, slot, state)
     }
   }
 }

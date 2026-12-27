@@ -5,6 +5,7 @@ import { dialId } from './dialPlan.js'
 import { wool } from './handWool.js'
 import { receiverSnapshot, strappedReceiver } from './packModel.js'
 import { wornHat } from './hats.js'
+import { canvasColor } from './partyPlayers.js'
 import { heldItem } from './pocket.js'
 import { ropeId } from './ropePlan.js'
 import { model } from './thingView.js'
@@ -16,6 +17,7 @@ export function outfit(s, bag, slot) {
   const gear = bag.wornTools(), held = s.food || heldItem(s)
   const pose = {
     x: 0, y: 0, z: 0, yaw: 0, pitch: -.055, depth: 0, crouch: 0,
+    top: s.top, bottom: s.bottom,
     pack: bag.pack, helmet: s.helmet, hat: wornHat(s, slot), torch: !!(gear.light && s.flashlight), dial: bag.dial,
     lens: s.lens, rocket: s.rocket, sparkler: s.sparkler, sparkTime: s.sparkTime, snowball: s.snowball,
     cracker: s.cracker, can: s.can, finds: s.finds, dry: s.burDry, fluff: s.fluff,
@@ -131,7 +133,7 @@ function isolate(root, gloves) {
 }
 
 export function dressedWalker(kit) {
-  const walker = trailWalker(true, false, kit.coat ? 0xb5975a : undefined)
+  const walker = trailWalker(true, false, kit.coat ? canvasColor : undefined)
   walker.update(kit.pose, .05, kit.slot, null, true)
   if (kit.burs?.length) walker.wear(kit.burs)
   accessories(walker, kit)

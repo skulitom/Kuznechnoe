@@ -2,9 +2,8 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { dialId } from './dialPlan.js'
 import { gestureGlove } from './handModel.js'
-import { woolColor } from './handWool.js'
+import { dressSleeve, woolColor } from './handWool.js'
 import { english, tr } from './language.js'
-import { jacketColor } from './partyPlayers.js'
 import { storyDate } from './storyClock.js'
 import { sleeveView } from './wave.js'
 
@@ -96,7 +95,7 @@ export function wristView(camera) {
   return (pose, slot, state) => {
     sleeve.visible = !!pose
     if (!pose) return
-    jacket.color.setHex(state.canvas ? 0xb5975a : jacketColor(slot))
+    dressSleeve(jacket, slot, state)
     hand.material.color.setHex(state.gloves ? 0xdb8840 : woolColor)
     display(pose)
     // Rotate the forearm about the watch glass, keeping every digit inside

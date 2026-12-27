@@ -22,14 +22,16 @@ export function bodyView(root, { hips, chest, head, limbs }, { own = false, hatl
   // Arms, legs and jumps stay well inside this ball, whatever the pose.
   body.boundingSphere = new T.Sphere(new T.Vector3(0, .6, 0), 2.4)
   root.add(body)
-  let worn, lastSlot, riding, tone
-  function dress(slot, hat, cycling = false) {
+  let worn, lastSlot, riding, tone, lastTop, lastBottom
+  function dress(slot, hat, cycling = false, top, bottom) {
     const now = hatless ? null : hat
-    if (slot === lastSlot && cycling === riding && now === worn) return tone
+    if (slot === lastSlot && cycling === riding && now === worn && top === lastTop && bottom === lastBottom) return tone
+    lastTop = top
+    lastBottom = bottom
     lastSlot = slot
     riding = cycling
     worn = now
-    const made = bodyShape(slot, { own, hat: worn, coat, cycling })
+    const made = bodyShape(slot, { own, hat: worn, coat, cycling, top, bottom })
     body.geometry = made.geometry
     return tone = made.tone
   }

@@ -1,6 +1,6 @@
 import * as T from 'three'
+import { dressSleeve } from './handWool.js'
 import { looseMaterial, plantainLeaf } from './forageModel.js'
-import { jacketColor } from './partyPlayers.js'
 import { layTime, letGo, lookTime, pressAt } from './remedy.js'
 import { bareHand, sleeveView } from './wave.js'
 
@@ -68,7 +68,7 @@ export function soreView(camera) {
     const laying = !!s && s.laying < layTime, age = laying ? s.laying : s?.ache, end = laying ? layTime : lookTime
     sleeve.visible = !!s
     if (!s) return
-    jacket.color.setHex(jacketColor(slot))
+    dressSleeve(jacket, slot, s)
     weals.visible = s.sore !== 'graze'
     scuff.visible = !weals.visible
     pink.opacity = .62 * Math.min(1, 1.2 * s.smart)

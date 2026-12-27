@@ -551,11 +551,11 @@ export function petModel(root, material, heartMaterial) {
   root.add(heart)
   // A piece of something good on the fingertips, by its kind.
   const pieces = {}
-  return (rub, phase, progress, offer = 0, treat, eaten = 0, slot) => {
+  return (rub, phase, progress, offer = 0, treat, eaten = 0, slot, state) => {
     for (const id in pieces) pieces[id].visible = id === treat && offer > 0 && eaten < 1
     glove.visible = offer > 0 || rub > 0
     heart.visible = rub > 0
-    const coat = jacketColor(slot)
+    const coat = jacketColor(slot, state)
     if (jacket !== coat) {
       // The sleeve comes first in the single, vertex-coloured mesh.
       jacket = coat
