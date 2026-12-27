@@ -53,7 +53,7 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
   const pose = { hat: s.hat, helmet: s.helmet, shoes: s.shoes, padded: s.padded, pack: s.pack }
   const kit = Object.create(bag)
   kit.layer = id => id !== 'coat' && bag.layer(id)
-  const mirror = previewWalker({ s: pose, bag: kit, slot, reduced })
+  const mirror = previewWalker({ s: pose, bag: kit, slot, reduced, kind: 'fitting' })
   const figure = root.querySelector('.fittingFigure')
   const action = root.querySelector('[data-dress]')
   const note = root.querySelector('.fittingDetail p')

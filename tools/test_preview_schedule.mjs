@@ -22,7 +22,11 @@ test('a remounted portrait reuses a pending frame and yields the worker during i
     getContext: () => ({ transferFromImageBitmap() { shown++ } }),
     matches: () => false, setAttribute() {}, setPointerCapture() {},
   }
-  const svg = { isConnected: true, clientWidth: 150, clientHeight: 300, replaceWith: node => assert.equal(node, canvas) }
+  const svg = { isConnected: true, clientWidth: 150, clientHeight: 300, replaceWith(node) {
+    assert.equal(node, canvas)
+    canvas.isConnected = true
+    this.isConnected = false
+  } }
   const finish = () => worker.onmessage({ data: { width: 150, height: 300, close() { closed++ } } })
   t.mock.method(document, 'createElement', () => canvas)
   Object.assign(globalThis, {
@@ -54,6 +58,8 @@ test('a remounted portrait reuses a pending frame and yields the worker during i
   const step = spin
   spin = null
   step(100)
+  assert.equal(jobs.length, 1, 'the first animation tick reuses the displayed frame')
+  spin(151)
   assert.equal(jobs.length, 2)
   preview.mount(svg)
   resize()
@@ -80,4 +86,31 @@ test('a remounted portrait reuses a pending frame and yields the worker during i
   assert.equal(typeof spin, 'function')
   preview.dispose()
   assert.equal(spin, null)
+
+  // Game startup can finish the first frame before there's a dialog to size.
+  canvas.isConnected = false
+  const state = {}, warm = previewWalker({ s: state, bag: pocket() })
+  warm.prepare()
+  assert.equal(jobs.length, 5)
+  assert.equal(jobs.at(-1).kind, 'player')
+  finish()
+  assert.equal(shown, 4)
+  assert.equal(spin, null, 'a preloaded portrait stays still until visible')
+  for (let i = 0; i < 3; i++) {
+    warm.mount({ ...svg, isConnected: true })
+    assert.ok(canvas.isConnected, 'the saved canvas is displayed synchronously')
+    resize()
+    assert.equal(typeof spin, 'function')
+    warm.hide()
+    canvas.isConnected = false
+    assert.equal(spin, null)
+    assert.equal(jobs.length, 5, 'opening a bag with unchanged equipment needs no render')
+  }
+  state.flashlight = true
+  warm.mount({ ...svg, isConnected: true })
+  resize()
+  assert.equal(jobs.length, 6)
+  assert.ok(jobs.at(-1).subject.pose.torch)
+  finish()
+  warm.dispose()
 })

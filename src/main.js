@@ -75,6 +75,7 @@ import { sitting } from './hiders.js'
 import { posterOf, sheetHalf } from './posterPlan.js'
 import { posterPlay } from './posterPlay.js'
 import { badgeIcons, makePhone } from './phone.js'
+import { previewWalker } from './previewWalker.js'
 import { networking, together } from './together.js'
 import { holdScripts } from './pageVersion.js'
 import { asset, binary, download, photoURL, previewURL } from './assets.js'
@@ -3559,7 +3560,7 @@ function syncAim(cat) {
   if (ring) aim.style.setProperty('--ring', Math.max(4, spray.spread(hit) * innerHeight / 2 / Math.tan(s.fov * Math.PI / 360)).toFixed(1) + 'px')
 }
 
-function navigate(groundStep) {
+function navigate(groundStep, preview) {
   const gestures = viewGestures((finger, e) => {
     if (touchLook(finger, e, s, tuning, innerWidth, innerHeight)) dirty = true
   })
@@ -3651,7 +3652,7 @@ function navigate(groundStep) {
   inspectButton.innerHTML = icon(Scan, 23)
   inspectButton.setAttribute('aria-label', tr('Осмотреть', 'Inspect'))
   inspectButton.onclick = examine
-  phone = makePhone({ modal, bag, s, icon, releaseMouse: cursor.release, inspectItem: inspector.open, craft, atGrocer, returnContainers, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
+  phone = makePhone({ modal, bag, s, icon, preview, releaseMouse: cursor.release, inspectItem: inspector.open, craft, atGrocer, returnContainers, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
     gearChanged(sound) {
       if (sound) ambience.forage(sound, s, sound === 'rip' ? .32 : 1)
       s.pack = bag.pack
@@ -4409,6 +4410,9 @@ function makeMap(town, sample) {
   })
 }
 async function start() {
+  // Build the miniature while the town loads. This never blocks startup.
+  const preview = previewWalker({ s, bag, slot: mySlot, reduced })
+  preview.prepare()
   const picture = walkPicture()
   let back
   const townData = download(asset('geo/town.json')).then(r => r.json()).then(eastMap).then(town => {
@@ -4962,7 +4966,7 @@ async function start() {
     const v = player.velocity()
     const surface = s.season !== 3 && (landing || pace > 4) && underfoot(s, false, stand)
     groundStep({ x: s.x, y: player.surface(s.x, s.z), z: s.z, yaw: Math.atan2(-v.x, -v.z) }, pace, landing, surface)
-  })
+  }, preview)
   dock()
   sync()
   const place = world && lastPlace()

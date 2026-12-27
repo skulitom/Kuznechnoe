@@ -260,7 +260,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, craft, atGrocer, returnContainers, reduced, aid, returnTo, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
+export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, craft, atGrocer, returnContainers, reduced, aid, returnTo, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
   let page, basePage, reading, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
   // The same Lucide shapes recur in slots, actions and the live mirror.
@@ -296,7 +296,6 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   }
   // Only replace the readout when it changes. Leave numbered pockets and any drag in progress alone.
   let lastMirror, cardSize, fitting
-  const preview = previewWalker({ s, bag, slot, reduced })
   const detail = node => node?.dataset.wear ? '[data-wear="' + node.dataset.wear + '"]' : '.mirrorStatus'
   function reflect(items = carried(s, bag), used = inPockets(s, bag, items).length) {
     const panel = modal.querySelector('.inventoryMirror')
@@ -699,7 +698,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     fitting = undefined
     if (view !== page) read()
     if (view !== 'inventory') {
-      if (page === 'inventory') preview.dispose()
+      if (page === 'inventory') preview.hide()
       planning = false
     }
     const previous = view === 'inventory' && page === view && modal.querySelector('.inventoryMirror')
@@ -1232,7 +1231,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     clearInterval(timer)
     lastBag = lastMirror = undefined
     cardSize?.disconnect()
-    preview.dispose()
+    preview.hide()
     fitting?.dispose()
     fitting = undefined
     timer = null

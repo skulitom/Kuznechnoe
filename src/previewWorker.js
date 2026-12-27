@@ -4,7 +4,7 @@ import * as T from 'three'
 import { play } from './gameMode.js'
 import { english, toggleLanguage } from './language.js'
 import { visiblePlate } from './inspectFace.js'
-import { dressedWalker } from './previewOutfit.js'
+import { dressedWalker } from './previewFigure.js'
 import { inspectModel, applyInspectionBitmap } from './inspectModel.js'
 
 // Some of the original label painters use HTML canvases. Their 2D drawing
@@ -42,9 +42,12 @@ function render({ kind, game, english: en, subject, width, height, yaw, pitch = 
   if (en !== english) toggleLanguage()
   const item = kind === 'item', view = views[kind] ??= makeView(item)
   const { scene, camera } = view
-  const signature = JSON.stringify([subject, game, en])
+  const signature = JSON.stringify(item ? [subject, game, en] : subject)
   let previous
-  if (signature !== view.signature) {
+  if (!item && view.figure && view.signature !== signature) {
+    view.figure.update(subject)
+    view.signature = signature
+  } else if (signature !== view.signature) {
     const figure = item ? inspectModel(subject) : dressedWalker(subject)
     if (!figure) return null
     if (item) {

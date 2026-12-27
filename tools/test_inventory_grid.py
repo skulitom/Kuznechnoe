@@ -116,6 +116,12 @@ if __name__ == '__main__':
             p.wait_for_function("document.querySelector('#eyelids').style.getPropertyValue('--shut')==='0'")
             p.keyboard.press('i')
             grid(p)
+            portrait = p.query_selector('canvas.equipmentPortrait')
+            p.keyboard.press('Escape')
+            p.keyboard.press('i')
+            p.wait_for_selector('.slots')
+            if portrait:
+                assert portrait.evaluate("node => node === document.querySelector('.inventoryMirror canvas.equipmentPortrait')")
             p.keyboard.press('Escape')
             p.reload()
             loaded(p)

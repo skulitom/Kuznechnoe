@@ -8,7 +8,8 @@ const { play } = await import('../src/gameMode.js')
 const { jacketColor, partySize } = await import('../src/partyPlayers.js')
 const { bodyShape, lookOf } = await import('../src/bodyShape.js')
 const { pocket } = await import('../src/pocket.js')
-const { dressedWalker, outfit } = await import('../src/previewOutfit.js')
+const { dressedWalker } = await import('../src/previewFigure.js')
+const { outfit } = await import('../src/previewOutfit.js')
 const { previewWalker } = await import('../src/previewWalker.js')
 const { inspectModel, inspectSnapshot } = await import('../src/inspectModel.js')
 const { equipmentPortrait } = await import('../src/equipmentPortrait.js')
@@ -33,27 +34,48 @@ function loaded(t) {
   return pocket(undefined, () => ({ getItem: () => JSON.stringify(saved), setItem() {} }), null)
 }
 
-test('each player sees their own face, hat and jacket on a posed copy of the same walker', () => {
+const paletteOf = figure => new Set(figure.root.children.flatMap(mesh => [...colours(mesh.geometry)]))
+const clipsOf = figure => figure.root.getObjectByName('gear').geometry.userData.clips
+const triangles = figure => figure.root.children.reduce((n, { geometry }) => n + geometry.attributes.position.count / 3, 0)
+
+test('each player keeps their own colours on a low-poly, untextured inventory figure', () => {
   const bag = pocket()
   for (let slot = 0; slot < partySize; slot++) {
     const figure = dressedWalker(outfit({}, bag, slot))
-    const body = figure.root.getObjectByName('body')
-    assert.ok(body.isSkinnedMesh)
-    body.skeleton.update()
-    assert.ok(body.skeleton.boneMatrices.every(Number.isFinite))
-    const palette = colours(body.geometry)
+    const meshes = figure.root.children, palette = paletteOf(figure)
+    assert.equal(meshes.length, 4)
+    assert.ok(meshes.every(m => m.isMesh && !m.isSkinnedMesh && !m.material.map && m.material === meshes[0].material))
+    assert.ok(triangles(figure) < 1500)
+    const bounds = new Box3().setFromObject(figure.root, true)
+    assert.ok(bounds.min.y >= 0 && bounds.min.y < .01 && bounds.max.y > 1.7 && bounds.max.y < 1.9)
     assert.ok(palette.has(jacketColor(slot)))
     assert.ok(palette.has(lookOf(slot).skin))
-    assert.deepEqual(palette, colours(bodyShape(slot).geometry))
     figure.dispose()
   }
+})
+
+test('an unchanged outfit reuses every mesh and an equipment change only replaces its own geometry', () => {
+  const bag = pocket(), kit = outfit({}, bag, 0), figure = dressedWalker(kit)
+  const meshes = [...figure.root.children], freed = []
+  const original = meshes.map(mesh => mesh.geometry)
+  meshes.forEach(mesh => mesh.geometry.addEventListener('dispose', () => freed.push(mesh.name)))
+  figure.update(structuredClone(kit))
+  assert.ok(meshes.every((mesh, i) => mesh.geometry === original[i]))
+  figure.update(outfit({ flashlight: true }, bag, 0))
+  assert.deepEqual(freed, ['gear'])
+  assert.ok(!clipsOf(figure).includes('light'))
+  figure.update(outfit({ flashlight: true, top: 'puffer' }, bag, 0))
+  assert.deepEqual(freed, ['gear', 'body'])
+  assert.ok(meshes.every((mesh, i) => mesh === figure.root.children[i]))
+  figure.dispose()
+  assert.deepEqual(freed.sort(), ['body', 'gear', 'head', 'legs'])
 })
 
 test('the rotating preview keeps a borrowed hat’s colour over a canvas jacket and shows its removal', t => {
   const bag = loaded(t)
   for (const [state, visible] of [[{ hat: 'cap' }, true], [{ hat: null }, false], [{ hat: 'cap', helmet: 2 }, false]]) {
     const figure = dressedWalker(outfit(state, bag, 1))
-    const palette = colours(figure.root.getObjectByName('body').geometry)
+    const palette = paletteOf(figure)
     assert.equal(palette.has(jacketColor(2)), visible)
     assert.ok(palette.has(0xb5975a) && palette.has(lookOf(1).skin))
     figure.dispose()
@@ -66,8 +88,9 @@ test('the model wears the equipped layers and clips, and never duplicates an ite
   assert.ok(kit.coat && kit.gloves && kit.gaiters && kit.pose.pack)
   assert.equal(kit.pose.helmet, 3)
   const figure = dressedWalker(kit)
-  for (const id of ['lens', 'light', 'karta', 'kryuk', 'nitka', 'pogoda']) assert.ok(figure.root.getObjectByName(id), id)
-  const palette = colours(figure.root.getObjectByName('body').geometry)
+  assert.ok(triangles(figure) < 2000)
+  for (const id of ['lens', 'light', 'karta', 'kryuk', 'nitka', 'pogoda']) assert.ok(clipsOf(figure).includes(id), id)
+  const palette = paletteOf(figure)
   for (const hex of [0xb5975a, 0x51654d, 0xdb8840]) assert.ok(palette.has(hex))
   figure.dispose()
   const drawn = outfit({ flashlight: true, food: 'kryuk', foodLeft: 1, packedHelmet: 3 }, bag, 1)
@@ -75,9 +98,9 @@ test('the model wears the equipped layers and clips, and never duplicates an ite
   assert.ok(!drawn.pose.helmet)
   assert.equal(drawn.held, 'kryuk')
   const now = dressedWalker(drawn)
-  assert.ok(!now.root.getObjectByName('kryuk'))
-  assert.ok(!now.root.getObjectByName('light'))
-  assert.ok(now.root.getObjectByName('karta'))
+  assert.ok(!clipsOf(now).includes('kryuk'))
+  assert.ok(!clipsOf(now).includes('light'))
+  assert.ok(clipsOf(now).includes('karta'))
   now.dispose()
   assert.ok(bag.clip('map', null))
   assert.ok(bag.clip('light', null))
@@ -108,15 +131,14 @@ test('the worn and inspected packs share the fitted receiver, without moving the
     assert.deepEqual(kit.receiver, snap.receiver)
     assert.match(equipmentPortrait({ s, bag }), /data-receiver/)
     const worn = dressedWalker(kit), loose = inspectModel(snap)
-    const frames = [worn, loose].map(({ root }) => {
-      const radio = root.getObjectByName('receiver')
-      assert.ok(radio?.getObjectByName('harness')?.isMesh)
-      assert.ok(radio.children.some(child => child.visible &&
-        child.geometry?.attributes.position.count === partShape(part).attributes.position.count))
-      const size = new Box3().setFromObject(radio, true).getSize(new Vector3())
-      assert.ok(size.y > .55 && size.y < .65 && size.x < .42, 'aerial clears the flap and stays in frame')
-      return radio.getObjectByName('harness').geometry
-    })
+    assert.ok(clipsOf(worn).includes('receiver'))
+    const radio = loose.root.getObjectByName('receiver')
+    assert.ok(radio?.getObjectByName('harness')?.isMesh)
+    assert.ok(radio.children.some(child => child.visible &&
+      child.geometry?.attributes.position.count === partShape(part).attributes.position.count))
+    const size = new Box3().setFromObject(radio, true).getSize(new Vector3())
+    assert.ok(size.y > .55 && size.y < .65 && size.x < .42, 'aerial clears the flap and stays in frame')
+    const frames = [worn.root.getObjectByName('gear').geometry, radio.getObjectByName('harness').geometry]
     assert.notEqual(frames[0], frames[1])
     const freed = []
     frames.forEach((frame, i) => frame.addEventListener('dispose', () => freed.push(i)))
@@ -140,7 +162,7 @@ test('the worn and inspected packs share the fitted receiver, without moving the
   }
 })
 
-test('closing the preview releases the miniature without recolouring or disposing a world mesh', t => {
+test('disposing the preview releases the miniature without recolouring or disposing a world mesh', t => {
   const bag = loaded(t), scene = new Scene()
   const source = bodyShape(0, { coat: 0xb5975a }).geometry
   const original = colours(source)
