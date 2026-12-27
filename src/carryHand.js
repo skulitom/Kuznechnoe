@@ -1,5 +1,9 @@
 import * as T from 'three'
 import { carrySway, pickupPose, pickupTime } from './carryMotion.js'
+import { handoffPose, handoffTime } from './handoffMotion.js'
+import { banknotes } from './roubleNote.js'
+import { isHat } from './hats.js'
+import { hatModel } from './bodyShape.js'
 import { contactTime, pickupView } from './pickupView.js'
 import { snowArm } from './snowArm.js'
 import { hanging } from './discModel.js'
@@ -11,9 +15,9 @@ import { rocketModel } from './rocketModel.js'
 import { bundleModel } from './stickModel.js'
 import { embers, sparklerModel } from './sparklerView.js'
 import { canModel, nozzle } from './sprayTin.js'
-import { cans, rattleBeat } from './sprayPlan.js'
-import { crackerIds, crackerKinds, strikeTime, throwTime } from './crackerPlan.js'
-import { findOrder, mouthful } from './foragePlan.js'
+import { cans, isCan, rattleBeat } from './sprayPlan.js'
+import { crackerIds, crackerKinds, isCracker, strikeTime, throwTime } from './crackerPlan.js'
+import { findOrder, isFind, mouthful } from './foragePlan.js'
 import { crackerModel, prop } from './crackerModel.js'
 import { popperString } from './popperModel.js'
 import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, lingonberryGeometry, lingonSize, looseMaterial, plantainLeaf, raspberryGeometry, raspSize } from './forageModel.js'
@@ -28,7 +32,7 @@ import { steamer } from './kitchenSpace.js'
 import { flow } from './liquid.js'
 import { foodModel } from './foodModel.js'
 import { paperModel } from './paperHand.js'
-import { food, mealPose, mealTime, openTime, plated, remainder, remains, sealed, swallow } from './foodPlan.js'
+import { food, isFood, mealPose, mealTime, openTime, plated, remainder, remains, sealed, swallow } from './foodPlan.js'
 import { lasts, lineOut, rodId, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
 import { deckId } from './tapeList.js'
@@ -329,6 +333,72 @@ export function foodHand(id) {
 
 // The strip that comes off a wrapper or a packet. Tins, bottles and jars have none.
 export const tears = id => ['wrapper', 'pack'].includes(food(remainder(id))?.kind)
+
+// The same fitted glove on either side of the exchange, even for something
+// taken straight out of the bag. Reuse the ordinary food and tool models.
+function giftGrip({ k, amount }) {
+  if (k === 'roubles') {
+    const notes = banknotes()
+    notes.userData.show(amount)
+    return carryHand('edge', notes, k)
+  }
+  if (isHat(k)) {
+    const hat = hatModel(k)
+    hat.position.y = -.035
+    return carryHand('cup', hat)
+  }
+  if (k === 'lens') return binocularHands(false)
+  if (k === 'rockets') return rocketHand()
+  if (k === 'sparklers') {
+    const spark = sparklerModel(), hand = carryHand('fist', spark.stick, 'sparkler')
+    hand.userData.show = spark.update
+    return hand
+  }
+  if (k === 'snowball') return carryHand('ball', new T.Mesh(new T.SphereGeometry(.079, 16, 12), new T.MeshLambertMaterial({ color: 0xeef6ff })))
+  if (isCan(k)) return sprayHand(k)
+  if (isCracker(k)) return crackerHand(k)
+  if (isFind(k)) return findsHand(k)
+  if (isFood(k)) return foodHand(k)
+}
+
+export function handoffHands(parent, meals, prepare = hand => hand) {
+  const kept = new Map()
+  let last
+  const glove = hand => hand.userData.wrists ? hand.children[1] : hand
+  return (gift, pose, reduced) => {
+    if (last && (!pose || kept.get(gift.k) !== last)) {
+      last.visible = false
+      last.userData.item.visible = true
+      letOpen(glove(last), 0)
+      last = null
+    }
+    if (!pose) return
+    const { k, amount, r, n = 1, t, dial } = gift
+    let hand = kept.get(k)
+    if (!hand) {
+      hand = isFood(k) && meals[k] || giftGrip(gift)
+      if (!hand) return
+      if (!hand.parent) parent.add(prepare(hand))
+      if (isFood(k)) meals[k] = hand
+      kept.set(k, hand)
+    }
+    const { item, show } = hand.userData
+    if (k === 'roubles') item.userData.show(amount)
+    else if (k === 'sparklers') show(r ?? 0, reduced)
+    else if (isCracker(k)) show(0, reduced)
+    else if (k === 'clocks') show(fluffLeft(r ?? 2))
+    else if (k === 'burs') show(n, !!r)
+    else if (isFind(k)) show(n)
+    else if (isFood(k)) {
+      item.userData.setSlots?.(dial)
+      show(r ?? food(k).portions, false, t ?? 0)
+    }
+    hand.visible = true
+    item.visible = pose.holding
+    letOpen(glove(hand), reduced ? Number(!pose.holding) : pose.open)
+    return last = hand
+  }
+}
 let strip, foil
 function tornStrip() {
   if (!strip) {
@@ -743,7 +813,8 @@ export function carryView(camera, ball) {
       yield
     }
   }
-  let pointing, lowering
+  const pass = handoffHands(group, meals)
+  let pointing, lowering, tucked
   function draw(s, play, visible, slot, reduced, sleeveFromPoint) {
     const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can, cracker = s.cracker, finds = s.finds, meal = s.food, paper = s.paper
     camera.userData.nozzle = null
@@ -753,6 +824,38 @@ export function carryView(camera, ball) {
     rummage?.hide()
     if (bits) bits.visible = false
     if (dropped) dropped.visible = false
+    const gift = s.handoff, exchange = visible && handoffPose(gift, reduced)
+    const returning = exchange && !reduced && gift.age > handoffTime - .09
+    if (exchange && !returning) {
+      pointing = lowering = null
+      pickup.reset()
+      sway(s, play, false)
+      // Slip whatever was in hand below the frame before lifting a gift.
+      if (!reduced && gift.age < .06) {
+        tucked ??= group.position.y
+        group.position.y = tucked - .65 * smooth(gift.age, 0, .06)
+        return
+      }
+      tucked = undefined
+      for (const child of group.children) child.visible = child === arm
+      const hand = pass(gift, exchange, reduced)
+      group.visible = !!hand
+      if (!hand) return
+      sleeves(s.worn)
+      dressSleeve(sleeve, slot, s)
+      const h = .43 / camera.projectionMatrix.elements[5], { lift, reach, open } = exchange
+      const paper = gift.k === 'roubles', tall = gift.k === 'rockets' || hand.userData.way === 'rocket'
+      group.scale.setScalar(h * Math.min(paper ? 3.2 : tall ? 2.05 : 2.6, camera.aspect * (paper ? 4.1 : 3.2)))
+      group.position.set(h * camera.aspect * (.58 - (paper ? .34 : .46) * reach),
+        h * (-.52 - 1.4 * (1 - lift) + .28 * reach - .06 * open), -.42 - .18 * reach)
+      group.rotation.set((paper ? .29 : -.08) - .19 * reach - .35 * (1 - lift),
+        (paper ? -.42 : .24) * (1 - .8 * reach), .13 * open + (paper ? -.16 : .05) * (1 - reach))
+      arm.position.copy(hand.userData.wrist).applyQuaternion(hand.quaternion)
+      bendArm(arm, hand, 'right', wristBend + .3 * reach)
+      return
+    }
+    tucked = undefined
+    pass()
     // Manual pocket changes share one dip. Take the current grip below
     // the frame before drawing its replacement. A use always takes priority.
     const swap = play?.pickup === 'swap', stow = play?.pickup === 'stow'
@@ -1332,6 +1435,7 @@ export function carryView(camera, ball) {
       bendArm(leftArm, inLeft, leftWay)
     }
     if (meal === deckId && s.tapesUp > 0) choosing(s, h, narrow, h * Math.min(2.45, camera.aspect * 3.1))
+    if (returning) group.position.y -= h * 1.4 * (1 - smooth(gift.age, handoffTime - .09, handoffTime))
     if (can) {
       group.updateMatrix()
       camera.userData.nozzle = tip.set(nozzle[0], shown.userData.nozzleY, nozzle[2]).applyMatrix4(group.matrix)

@@ -3,7 +3,8 @@ import { helmetGeometry } from './helmet.js'
 import { helmets } from './powerHousePlan.js'
 import { openHand } from './wave.js'
 import { laserMount } from './laserMount.js'
-import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, leftPinch, letOpen, rocketHand, sprayHand, tears } from './carryHand.js'
+import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, handoffHands, leftPinch, letOpen, rocketHand, sprayHand, tears } from './carryHand.js'
+import { handoffPose } from './handoffMotion.js'
 import { wool } from './handWool.js'
 import { lineOut, rodId, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
@@ -519,10 +520,35 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     else lifted.place.set(0, .045, -.155).sub(sip.copy(lips).applyQuaternion(lifted.turn))
     if (way === 'bite') lifted.place.z -= .024 * tug
   }
-  // The left hand has a finger and thumb for small things. `busy` goes from 0,
-  // where it hangs beside the body, to 1, where they meet at `place`.
   let pinch, second
   const grown = new T.Quaternion(), straight = new T.Vector3(0, 1, 0)
+  const pass = handoffHands(right.fore, meals, shadowed), passFrom = new T.Vector3()
+  let exchanging = false, resumeGrip = 0, passTurn = 0
+  function passTo(gift, exchange) {
+    const grip = pass(gift, exchange, reduced)
+    if (!grip) return
+    const { reach, lift, open } = exchange, { arm, fore, fist } = right
+    const paper = gift.k === 'roubles'
+    // Meet at chest height. The note is held by opposite corners, so its
+    // middle stays between the two hands as it changes sides.
+    target.set(.2 - (paper ? .114 : .175) * reach, .28 + .12 * reach - .02 * open, -.34 - .31 * reach)
+    want.setFromEuler(euler.set((paper ? .2 : -.06) * (1 - reach) - chest.rotation.x,
+      (paper ? -.4 : .2) * (1 - reach), .12 * open))
+    join.copy(grip.userData.wrist)
+    target.add(tip.copy(join).applyQuaternion(want))
+    wristAt(right, wristNow)
+    if (gift.age < .33) wristNow.copy(passFrom)
+    wristNow.lerp(target, lift)
+    wristNow.z -= .09 * Math.sin(Math.PI * lift)
+    reachFor(right, wristNow, aside.set(.6 * lift, -1, 1.1 - .85 * lift))
+    // Turn the wrist as the elbow comes up, then follow it down again.
+    grown.copy(arm.quaternion).multiply(fore.quaternion).multiply(grip.userData.hang ??= new T.Quaternion().setFromUnitVectors(tip.copy(join).normalize(), straight))
+    attach(right, grip, grown.slerp(want, lift), join)
+    fist.visible = false
+  }
+
+  // The left hand has a finger and thumb for small things. `busy` goes from 0,
+  // where it hangs beside the body, to 1, where they meet at `place`.
   function pinchAt(place, turned, busy, limb = limbs[0]) {
     const { side, arm, fore } = limb
     if (side < 0 && !pinch) fore.add(pinch = shadowed(leftPinch()))
@@ -1203,7 +1229,21 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     heave += ((grasp ? 1 : 0) - heave) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 9))
     if (heave < .002) heave = 0
     strokes = stoop ? strokes + dt : 0
-    const facing = p.seatYaw ?? p.hang?.[1] ?? p.grip?.[0] ?? (kneels ? Math.atan2(pos.x - pet.x, pos.z - pet.z) : p.yaw)
+    const exchange = p.handoff && !own && !cycling && !rides && !p.lying && !p.climbing && !p.swimming && !kneels && !grasp && handoffPose(p.handoff, reduced)
+    if (exchange) {
+      if (!exchanging) wristAt(right, passFrom)
+      wave = aim = cast = null
+      engaged = 0
+    }
+    let facing = p.seatYaw ?? p.hang?.[1] ?? p.grip?.[0] ?? (kneels ? Math.atan2(pos.x - pet.x, pos.z - pet.z) : p.yaw)
+    if (exchange && !seated && !reduced && p.handoff.yaw != null) {
+      // When the other walker is directly behind, a tiny correction to the
+      // heading must not reverse the turn in the middle of the gesture.
+      if (!exchanging) passTurn = 0
+      const turn = p.handoff.yaw - facing - passTurn
+      passTurn += Math.atan2(Math.sin(turn), Math.cos(turn))
+      facing += passTurn * exchange.turn
+    }
     yaw += Math.atan2(Math.sin(facing - yaw), Math.cos(facing - yaw)) * (turned || rides || cycling ? 1 : blend)
     // Look around without rotating legs through the backrest.
     const look = seated || p.hang || p.grip ? Math.atan2(Math.sin(p.yaw - facing), Math.cos(p.yaw - facing)) : 0
@@ -1213,6 +1253,11 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     const distance = snap || turned ? 0 : Math.hypot(dx, dz)
     const speed = distance / Math.max(0.01, dt)
     const still = snap || instant || reduced, ease = rate => still ? 1 : 1 - Math.exp(-rate * dt)
+    // A different item may still be equipped under the temporary grip.
+    // Resume it with the ordinary pickup motion from this last wrist pose.
+    resumeGrip = exchange || still ? 0 : exchanging ? .3 : Math.max(0, resumeGrip - dt)
+    exchanging = !!exchange
+    pickup = exchange ? 0 : Math.max(pickup, resumeGrip)
     // On ice they glide with their feet still.
     pace += ((p.sliding ? 0 : Math.min(1, speed / 3.2)) - pace) * blend
     rush += ((p.sliding ? 0 : T.MathUtils.smoothstep(speed, 2, 7.5)) - rush) * ease(8)
@@ -1221,7 +1266,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     falling += ((p.jumping ? T.MathUtils.clamp((y - pos.y) / Math.max(.01, dt) / 4, -.4, 1) : 0) - falling) * ease(12)
     landed = previous?.jumping && !p.jumping && !p.swimming && !p.onShoulders ? 0 : landed + dt
     breath += reduced ? 0 : dt
-    const able = p.busy && !cycling && !grasp && !kneels && !wave && !p.climbing && !p.swimming && !p.jumping && !p.onShoulders ? p.busy : null
+    const able = p.busy && !exchange && !cycling && !grasp && !kneels && !wave && !p.climbing && !p.swimming && !p.jumping && !p.onShoulders ? p.busy : null
     if (still || engaged <= 0) doing = able
     engaged = still ? able ? 1 : 0 : T.MathUtils.clamp(engaged + (able && able === doing ? dt / .38 : -dt / .26), 0, 1)
     if (p.use) useAt.copy(p.use)
@@ -1277,10 +1322,10 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     // Turn the back and the arm on the same frame. Nothing stays in a hand
     // that has just thrown it, even if word of that comes later.
     const cord = p.food === sledId
-    const carrying = !cycling && !handsFull(doing) && !(flung < swingTime) && !(grasp && p.food === deckId) && !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food && !cord && !(rides && isSled(p.food))) && !wave && !p.climbing && !p.swimming
+    const carrying = !exchange && !cycling && !handsFull(doing) && !(flung < swingTime) && !(grasp && p.food === deckId) && !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food && !cord && !(rides && isSled(p.food))) && !wave && !p.climbing && !p.swimming
     drawn += ((carrying && p.pull || 0) - drawn) * ease(12)
     // The hands need the chest to face ahead. Else the turn goes through the whole back.
-    const busy = !!(grasp || aim || wave || stoop || cast || p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food || engaged || stretch)
+    const busy = !!(exchange || grasp || aim || wave || stoop || cast || p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food || engaged || stretch)
     squared += ((busy ? 1 : .55) - squared) * ease(9)
     const { turn: aside_, twist, roll } = onFeet ? gait.hips : { turn: 0, twist: 0, roll: 0 }
     const calmly = onFeet && !gait.going ? 1 : 0
@@ -1290,6 +1335,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     chest.position.y = -0.06 * duck
     chest.position.z = seated ? -0.024 : 0
     chest.rotation.x = -0.56 * duck - .05 * pace - .15 * rush - 0.49 * tuck - lean * heave - .5 * knees + (reduced ? 0 : .009 * Math.sin(1.75 * breath))
+    if (exchange && !reduced) chest.rotation.x -= .09 * exchange.reach
     const wrung = !p.lens && !flicking(p) && !wave && !p.climbing && !p.swimming ? wring() : 0
     chest.rotation.y = wrung - squared * aside_ - 1.75 * twist
     chest.rotation.z = -roll
@@ -1453,6 +1499,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       arm.position.y = shoulderY + (reduced ? 0 : .003 * Math.sin(1.75 * breath))
     }
     moveOver(dt)
+    if (!exchange) pass()
     for (const limb of limbs) {
       const { side, arm, fore, fist, leg, shin, foot } = limb
       if (lowering) blendGrip(limb, smooth(lowering, 0, .26))
@@ -1595,6 +1642,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
         }
         hand.visible = lift > 0.16
         fist.visible = !hand.visible && !cast && (!carrying || !!closing)
+        if (exchange) passTo(p.handoff, exchange)
       }
     }
     if (p.hang) {
@@ -1608,7 +1656,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     }
     if (p.grip) onHolds(p, dt, snap || instant || reduced)
     else loose = 0
-    const occupied = carrying || !!cast
+    const occupied = !!exchange || carrying || !!cast
     const pointing = !!aim && !wave && !occupied && !p.climbing && pointAt(limbs[1], aim)
     if (p.swimming || p.climbing || rides || cycling || p.lying || p.food === rodId || p.lens || heave || stoop || handsFull(doing)) sorely = 0
     else if (p.sore > 1 || sorely) nurse(limbs[0], p, dt, snap || instant || reduced)
@@ -1637,7 +1685,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
         // waving hand exists even before the first item is picked up.
         if (mittens !== wool) right.fore.add(hand)
       }
-      gear(p, carrying && (p.lens ? 'lens' : p.food), !!shining, !!paper?.visible)
+      gear(p, exchange ? exchange.holding && p.handoff.k : carrying && (p.lens ? 'lens' : p.food), !!shining, !!paper?.visible)
     }
     if (cycling) pedal(p)
     previous = p

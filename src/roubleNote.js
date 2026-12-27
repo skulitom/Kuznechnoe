@@ -4,6 +4,10 @@ import { sceneryRandom } from './scenery.js'
 
 // Local paper money. Each print has a different sky over the lake.
 const inks = {
+  1: ['#ece5ca', '#a9a188', '#484338', 'ОДИН РУБЛЬ'],
+  5: ['#cee4d5', '#8eb9aa', '#234c4a', 'ПЯТЬ РУБЛЕЙ'],
+  10: ['#ffebbe', '#d4a567', '#73402a', 'ДЕСЯТЬ РУБЛЕЙ'],
+  50: ['#d9ecf8', '#7db0dc', '#2c4169', 'ПЯТЬДЕСЯТ РУБЛЕЙ'],
   100: ['#ffe2b8', '#d9975b', '#793332', 'СТО РУБЛЕЙ'],
   200: ['#e5ecc4', '#73aa78', '#17493b', 'ДВЕСТИ РУБЛЕЙ'],
   500: ['#eee0f3', '#a382b7', '#4b2b64', 'ПЯТЬСОТ РУБЛЕЙ'],
@@ -159,4 +163,28 @@ const prints = new Map()
 export function roubleNote(value) {
   if (!prints.has(value)) prints.set(value, print(value))
   return new T.Mesh(paper ??= foldedPaper(), prints.get(value))
+}
+
+// A few of the outermost notes, fanned out from under the thumb.
+// The amount can vary freely without making a new texture for each sum.
+const values = Object.keys(inks).map(Number).reverse()
+export function banknotes() {
+  const notes = new T.Group()
+  let last
+  // Onlookers learn only that cash changed hands.
+  notes.userData.show = (amount = 100) => {
+    if (amount === last) return
+    last = amount
+    let left = amount
+    notes.clear()
+    for (let i = 0; left > 0 && i < 3; i++) {
+      const value = values.find(v => v <= left), note = roubleNote(value)
+      const angle = -.13 * i
+      note.rotation.set(PI / 2, 0, angle, 'ZXY')
+      note.position.set(-.086 * cos(angle), .013 - .086 * sin(angle), -.005 * i)
+      notes.add(note)
+      left -= value
+    }
+  }
+  return notes
 }
