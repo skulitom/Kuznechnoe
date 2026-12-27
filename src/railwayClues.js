@@ -3,9 +3,10 @@ import { merge, part, plain } from './foodParts.js'
 import { story } from './gameMode.js'
 import { depot, planCoordinates } from './plazas.js'
 import { holes, ticketTrays } from './railwayLead.js'
+import { sideSteps, stationPoint } from './railwayPath.js'
 import { lamplit } from './roomLamps.js'
 import { bearing, datum, deck, nameBoards, railPoint } from './stationPlan.js'
-import { booths, hallLevel, inTicketOffice } from './ticketPlan.js'
+import { booths, entry, hallLevel, inTicketOffice } from './ticketPlan.js'
 
 const paper = 0xffe8b9, ink = 0x253e52, red = 0x942e27, enamel = 0x195651, brass = 0xe0ad57
 const box = (x, y, z, w, h, d, color) => part(new T.BoxGeometry(w, h, d), color).translate(x, y, z)
@@ -93,9 +94,40 @@ function cues(scene, stage) {
   return pair
 }
 
+// An enamel ticket on the timber fascia and the rail either side of the
+// stairs. Both faces read left to right, even on the return journey.
+function plates(scene) {
+  const face = [box(0, 0, 11, 704, 136, 4, paper), box(0, -37, 15, 578, 31, 4, red)]
+  for (let i = -4; i <= 4; i++) {
+    face.push(box(i * 73, 53, 15, 56, 10, 4, red), box(i * 61, -33, 19, 34, 13, 4, paper))
+  }
+  for (const i of holes) {
+    const x = (i - 4) * 73
+    face.push(pin(x, 14, 15, 21, ink), rim(x, 14, 18, 28))
+  }
+  for (const side of [-1, 1]) face.push(pin(side * 331, -35, 15, 9, brass))
+  const front = merge(face)
+  const plate = merge([box(0, 0, 0, 724, 156, 18, enamel), front, front.clone().rotateY(Math.PI)])
+  const signs = new T.InstancedMesh(plate.scale(.001, .001, .001), plain(), 3)
+  signs.name = 'station ticket plates'
+  signs.raycast = () => {}
+  // The fascia faces the platform at w=5.99, above the existing office sign.
+  const door = stationPoint(entry.x, 5.999)
+  const pose = new T.Matrix4().makeRotationY(-depot.angle)
+  signs.setMatrixAt(0, pose.setPosition(door.x, datum + 3.45, door.z))
+  pose.makeRotationY(-bearing)
+  for (const side of [-1, 1]) {
+    const [x, z] = railPoint(sideSteps.u + side * (sideSteps.width / 2 + .55), -2.47)
+    signs.setMatrixAt(side < 0 ? 1 : 2, pose.setPosition(x, datum + deck + .907, z))
+  }
+  signs.computeBoundingSphere()
+  scene.add(signs)
+  return signs
+}
+
 export function railwayClues(scene) {
   const stages = []
-  let current
+  let current, signs
   return (s, eye) => {
     const stage = s.railStage
     const walk = s.mode === 'walk' && story() && Math.abs(s.x - depot.x) < 45 && Math.abs(s.z - depot.z) < 60
@@ -104,6 +136,13 @@ export function railwayClues(scene) {
       : (stage === 0 || stage === 2) && Math.abs(eye - ticketTrays[0].y) < 1.88 &&
         inTicketOffice(s.x, s.z) && planCoordinates(depot, s.x, s.z)[1] > booths.front)
     const next = visible ? (stages[stage] ??= cues(scene, stage)) : undefined
+    const stairs = stage === 1 || stage === 2
+    const marked = walk && (stairs || stage === 0 && s.railPrint || stage === 3 && s.luggageTag)
+    if (marked) {
+      signs ??= plates(scene)
+      signs.count = stairs ? 3 : 1
+    }
+    if (signs) signs.visible = !!marked
     if (current === next) return
     if (current) current.visible = false
     if (next) next.visible = true

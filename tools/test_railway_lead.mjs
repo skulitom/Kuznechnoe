@@ -75,6 +75,10 @@ function desk() {
     modal.open = true
     feed = {}
     const nodes = { h2: {}, '[data-feed]': feed, '[role=status]': {}, '[data-file]': { focus() {} }, '[data-tag]': { focus() {} } }
+    nodes['[data-slide]'] = { setAttribute() {}, focus() {} }
+    nodes['[data-stencil]'] = { setAttribute() {} }
+    nodes['[data-left]'] = {}
+    nodes['[data-right]'] = {}
     discs = [...html.matchAll(/<i><\/i>/g)].map(() => ({ textContent: '' }))
     buttons = [...html.matchAll(/data-punch="(.)"/g)].map(([, punch]) => ({
       dataset: { punch }, closest() { return this }, setAttribute(name, value) { this[name] = value },
@@ -83,7 +87,7 @@ function desk() {
     page = {
       querySelector: key => nodes[key],
       querySelectorAll: key => key === '[data-punch]' ? buttons : key === '.railCatch i' ? discs : [],
-      contains: key => buttons.includes(key) || key.page === page || key === nodes['[data-tag]'],
+      contains: key => buttons.includes(key) || key.page === page || key === nodes['[data-tag]'] || key === nodes['[data-slide]'],
     }
   }
   const button = letter => buttons.find(key => key.dataset.punch === letter)
@@ -97,9 +101,46 @@ function desk() {
     page.onkeydown({ target: button(letter), key, preventDefault() {} })
     return focus
   }
-  return { modal, dialog, punch, button, move, get html() { return html }, get status() { return feed.textContent },
+  const slide = () => page.querySelector('[data-right]').onclick()
+  return { modal, dialog, punch, button, move, slide, get html() { return html }, get status() { return feed.textContent },
     get tray() { return discs.map(disc => disc.textContent).join('') } }
 }
+
+test('the stencil needs a live sign, a personal chip and a successful save on release', () => {
+  const s = sign(), view = desk()
+  let attempts = 0, blocked = false
+  const bag = { ...registered, railway: 1, railwayStep(next) {
+    if (!attempts++) return false
+    this.railway = next
+    return true
+  } }
+  const open = () => openRailway({ s, bag, what: find(s, bag).what, modal: view.modal, dialog: view.dialog, blocked: () => blocked })
+  open()
+  view.slide()
+  view.modal.close()
+  view.slide()
+  open()
+  view.slide()
+  bag.neural = false
+  view.slide()
+  bag.neural = true
+  blocked = true
+  view.slide()
+  blocked = false
+  const x = s.x
+  s.x += 50
+  view.slide()
+  s.x = x
+  assert.equal(attempts, 0)
+  view.slide()
+  assert.equal(attempts, 1)
+  assert.equal(bag.railway, 1)
+  assert.doesNotMatch(view.html, /06:00/)
+  view.slide()
+  view.slide()
+  assert.equal(bag.railway, 2)
+  assert.match(view.html, /06:00/)
+})
 
 test('the rubbing survives a detour, the punch allows retries and only the owner gets travel buttons', () => {
   for (let i = 0; i < 2; i++) {
@@ -121,6 +162,12 @@ test('the rubbing survives a detour, the punch allows retries and only the owner
     open(counter(1))
     assert.equal(bag.railway, 1)
     open(sign())
+    assert.equal(bag.railway, 1)
+    assert.match(view.html, /data-stencil/)
+    assert.doesNotMatch(view.html, /06:00|railOverlay/)
+    view.slide()
+    assert.equal(bag.railway, 1)
+    view.slide()
     assert.equal(bag.railway, 2)
     assert.match(view.html, /06:00/)
     const clues = railwayNote(sign(), bag, () => '26 m')
@@ -260,6 +307,8 @@ test('a matched parcel leaves its mark on the pass and a sound in the tray befor
   open(counter())
   assert.match(view.html, /railMark/)
   open(sign())
+  view.slide()
+  view.slide()
   open(counter())
   view.punch('ЧЕК')
   assert.equal(bag.railway, 3)
@@ -281,4 +330,33 @@ test('the return label pairs the same seat with the item, bin, live bearing and 
     assert.match(label, /<small role="status" data-freight-status><\/small>/)
     toggleLanguage()
   }
+})
+
+test('an interrupted drag leaves the outbound ticket intact and a release can align all three rings', () => {
+  const view = desk(), s = sign()
+  const bag = { ...registered, railway: 1, railwayStep(next) { this.railway = next; return true } }
+  openRailway({ modal: view.modal, dialog: view.dialog, s, bag, what: find(s, bag).what })
+  const slider = view.modal.querySelector('.railPage').querySelector('[data-slide]')
+  Object.assign(slider, { clientWidth: 432, setPointerCapture(id) { assert.equal(id, 11) } })
+  const start = { pointerId: 11, button: 0, clientX: 18 }
+  const aligned = { ...start, clientX: 82 }
+  slider.onpointerdown(start)
+  slider.onpointermove(aligned)
+  assert.equal(bag.railway, 1)
+  slider.onpointerup({ ...aligned, pointerId: 12 })
+  slider.onlostpointercapture(start)
+  slider.onpointerup(aligned)
+  assert.equal(bag.railway, 1)
+  slider.onpointerdown(start)
+  slider.onpointerup(aligned)
+  assert.equal(bag.railway, 2)
+})
+
+test('the personal railway pass offers the ringing backpack only while its service is available', () => {
+  const s = counter()
+  const bag = { ...registered, railway: 3, bay: true, pack: true, luggage: [{ id: 'alenka' }] }
+  assert.match(railwayNote(s, bag), /data-examine="backpack"/)
+  for (const change of [{ luggage: [] }, { luggageUsed: true }, { pack: false }, { neural: false }, { bay: false }])
+    assert.doesNotMatch(railwayNote(s, { ...bag, ...change }), /data-examine/)
+  assert.doesNotMatch(railwayNote({ ...s, mode: 'map' }, bag), /data-examine/)
 })

@@ -273,3 +273,39 @@ dialog.glass.railwayLead {
   .railPage:has(.railSlot) .pill { align-self: start }
   .railSlot { height: 131px; margin-top: 10px }
 }
+
+.railSlide {
+  background: linear-gradient(#11333d, #527575 82%, #263c40);
+  border-radius: 9px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.railSlide svg { display: block; width: 100%; pointer-events: none }
+.railSlide:active { cursor: grabbing }
+.railSlide:focus-visible { outline: 2px solid #96e7d3; outline-offset: 2px }
+.railAdjust {
+  display: flex;
+  gap: 8px;
+  margin-block: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.railAdjust button {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: #234c50;
+  border: 1px solid #bce2d85e;
+  color: #ffe0a7;
+  font-size: 30px;
+}
+.railAdjust button:disabled { opacity: .4 }
+.railPage .railAdjust span[role=status] { margin: 0; text-align: center }
+
+@media (height < 420px) {
+  dialog.glass.railwayLead:has(.railSlide) { padding: 12px 16px; max-height: 96dvh; width: min(94vw, 400px) }
+  .railPage:has(.railSlide) h2 { margin-bottom: 9px }
+  .railAdjust { margin-block: 6px }
+}

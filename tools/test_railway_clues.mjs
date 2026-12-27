@@ -4,10 +4,11 @@ import * as T from 'three'
 import { play } from '../src/gameMode.js'
 import { depot, planCoordinates } from '../src/plazas.js'
 import { railwayClues } from '../src/railwayClues.js'
+import { sideSteps, stationPoint } from '../src/railwayPath.js'
 import { holes, railwayTarget, ticketTrays } from '../src/railwayLead.js'
-import { datum, deck, nameBoards, railPoint } from '../src/stationPlan.js'
+import { datum, deck, nameBoards, railLocal, railPoint } from '../src/stationPlan.js'
 import { ticketHall } from '../src/ticketHall.js'
-import { booths, hallLevel } from '../src/ticketPlan.js'
+import { booths, entry, hallLevel } from '../src/ticketPlan.js'
 
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
@@ -31,7 +32,7 @@ function aimed(s, eye, stage, ray) {
 
 test('the ticket, eyelets and punch follow personal progress and leave the luggage trays clear', () => {
   const scene = new T.Scene(), show = railwayClues(scene)
-  const visible = () => scene.children.filter(m => m.visible)
+  const visible = () => scene.children.filter(m => m.visible && m.name !== 'station ticket plates')
   const s = booth(0), rail = platform(nameBoards[0])
   show(s, inside)
   show({ ...s, railStage: 0 }, inside + 4)
@@ -60,7 +61,59 @@ test('the ticket, eyelets and punch follow personal progress and leave the lugga
     show(walk, eye)
     assert.deepEqual(visible(), [pair])
   }
-  assert.equal(scene.children.length, 3)
+  assert.equal(scene.children.length, 4)
+})
+
+test('the hall and stair plates follow only the local postmark, ticket and pending tag', () => {
+  const scene = new T.Scene(), show = railwayClues(scene)
+  const s = platform(sideSteps.u)
+  const count = patch => {
+    show({ ...s, ...patch }, outside)
+    const plates = scene.getObjectByName('station ticket plates')
+    return plates?.visible ? plates.count : 0
+  }
+  assert.equal(count({ railPrint: true }), 0)
+  assert.equal(count({ railStage: 0, sharedJournal: true }), 0)
+  assert.equal(count({ railStage: 0, railPrint: true }), 1)
+  assert.equal(count({ railStage: 1 }), 3)
+  assert.equal(count({ railStage: 2 }), 3)
+  assert.equal(count({ railStage: 3, luggageTag: true }), 1)
+  assert.equal(count({ railStage: 3 }), 0)
+  assert.equal(count({ railStage: 2, mode: 'map' }), 0)
+  assert.equal(count({ railStage: 1, x: 1188 }), 0)
+  play('explore')
+  assert.equal(count({ railStage: 1 }), 0)
+})
+
+test('the plates fit above the doorway and outside the stair opening, with the three punches legible both ways', () => {
+  const scene = new T.Scene(), show = railwayClues(scene)
+  show({ ...platform(sideSteps.u), railStage: 1 }, outside)
+  const plates = scene.getObjectByName('station ticket plates')
+  const proxy = new T.Mesh(plates.geometry, plates.material)
+  for (let i = 0; i < 3; i++) {
+    const pose = new T.Matrix4()
+    plates.getMatrixAt(i, pose)
+    proxy.matrixWorld.copy(pose)
+    const centre = new T.Vector3().setFromMatrixPosition(pose)
+    if (!i) {
+      const door = stationPoint(entry.x, 5.999)
+      assert.ok(centre.distanceTo(point(door, datum + 3.45)) < .0001)
+      assert.ok(centre.y - .078 > hallLevel + entry.height)
+    } else {
+      const [u, w] = railLocal(centre.x, centre.z)
+      assert.ok(Math.abs(w + 2.47) < .0001)
+      assert.ok(Math.abs(u - sideSteps.u) - .362 > sideSteps.width / 2)
+      assert.ok(Math.abs(centre.y + .078 - (datum + deck + 1.009)) < .033)
+    }
+    for (const side of [-1, 1]) for (let j = 0; j < 9; j++) {
+      const at = z => new T.Vector3((j - 4) * .073 * side, .014, side * z).applyMatrix4(pose)
+      const aim = rayTo(at(1), at(0))
+      const [hit] = aim.intersectObject(proxy)
+      const colour = new T.Color().fromBufferAttribute(proxy.geometry.attributes.color, hit.face.a)
+      assert.equal(colour.getHex(), holes.includes(j) ? 0x253e52 : 0xffe8b9)
+      assert.deepEqual(aim.intersectObject(plates), [])
+    }
+  }
 })
 
 test('each folded ticket and punch rests on the blanks, entirely in front of the glass', () => {

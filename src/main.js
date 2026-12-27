@@ -479,6 +479,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get checkedDate() { return bag.checkedDate },
   get claimMark() { return bag.claim.mark },
   get sharedJournal() { return !!friends?.sharedStory },
+  get railPrint() { return bag.matched && !bag.bay },
   get railStage() { return bag.neural && (bag.issued || this.overnight?.gear) ? bag.railway : undefined },
   get luggageTag() { return bag.matched && !bag.bay && bag.railway === 3 && bag.neural && (bag.issued || !!this.overnight?.gear) },
   get threadMask() { return bag.threadMask },

@@ -3,7 +3,9 @@ import { boxStamp } from './freightLabel.js'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
 import { depot, planCoordinates } from './plazas.js'
+import { railApproach } from './railwayPath.js'
 import { datum, deck, nameBoards, railLocal, railPoint } from './stationPlan.js'
+import { slideTicket, ticketSlide } from './ticketSlide.js'
 import { booths, hallLevel, inTicketOffice } from './ticketPlan.js'
 
 export const ticketTrays = [0, 1].map(i => {
@@ -102,17 +104,22 @@ export function railwayTask(bag, s) {
 
 export function railwayNote(s, bag, bearingTo) {
   if (!s.watch || !active(bag, s) || !bag.railway && !bag.matched) return ''
+  const approach = () => {
+    const { title, at } = railApproach(s, bag.railway, ticketTrays, boards)
+    return bearingTo ? title + ' · ' + bearingTo(at, true) : title
+  }
   if (bag.railway === 3) {
     const ride = (id, name) => `<button type="button" data-return="${id}" ${s.mode === 'walk' ? '' : 'disabled'}>${name}</button>`
     return `<section class="dayRides"><h3>${passName()}</h3>
       <div>${ride('station', tr('На станцию', 'To the station'))}${ride('home', tr('К подъезду', 'To your doorstep'))}</div>
+      ${bag.matched && !bag.bay ? `<small>${approach()}</small>` : ''}
       ${bag.bay ? `<small>${tr('Багажная бирка · +1 место в баке', 'Luggage tag · +1 bin slot')}</small>` : ''}
+      ${bag.bay && bag.pack && !bag.luggageUsed && bag.luggage?.length && s.mode === 'walk'
+        ? `<button type="button" data-examine="backpack">${tr('Звенит бирка на рюкзаке', 'The tag on your backpack is ringing')}</button>` : ''}
       <small role="status">${tr('Мгновенный проезд без карты. Выйди на улицу, отдохни и освободи руки.',
         'Instant travel without a map. Stand outside, rested and empty-handed.')}</small></section>`
   }
-  const heading = bag.railway === 1 ? tr('Вывеска', 'Station sign') : tr('Касса', 'Ticket window')
-  const closest = (bag.railway === 1 ? boards : ticketTrays).reduce((a, b) => distance(s, a) < distance(s, b) ? a : b)
-  return `<section class="daySaves"><h3>${heading} · ${bearingTo(closest)}</h3>
+  return `<section class="daySaves"><h3>${approach()}</h3>
     ${bag.railway === 1 ? outline() : bag.railway === 2 ? overlay() + direction() : tr(...railwayTask(bag, s).detail)}</section>`
 }
 
@@ -173,8 +180,8 @@ function baggage(bag, icon) {
     <div class="railSlot" ${bag.bay ? 'data-issued' : ''}>
       ${bag.bay ? tag + boxStamp() : `<button type="button" data-tag aria-label="${tr('Потянуть за бирку', 'Pull the tag')}">${tag}</button>`}
     </div></div>
-    ${bag.bay ? `<p>${tr('В каждом баке ещё одно место. Ночная почта вернёт коробку. Берегите голову.',
-      'You have one more slot at every bin. The night post returns the box. Mind your head.')}</p>
+    ${bag.bay ? `<p>${tr('В каждом баке ещё одно место. Ночная почта возвращает коробку. А на лямке рюкзака появилась эта же бирка.',
+      'You have one more slot at every bin. The night post returns the box. There’s a matching tag on your backpack strap.')}</p>
       <button type="button" class="pill accent" data-file>${file()}</button>`
     : `<p role="status">${tr('Владелец багажа · посылка', 'Owner of luggage · parcel')}</p>`}`
 }
@@ -183,21 +190,37 @@ export function openRailway({ s, bag, what, modal, dialog, blocked, sound, icon 
   if (blocked?.() || !near(s, bag, what)) return
   const failed = () => tr('Не удалось записать. Попробуй ещё раз.', 'Couldn’t save. Please try again.')
   const tag = bag.railway === 3
-  const next = !bag.railway ? 1 : !what.tray ? 2 : 0
-  if (next && !bag.railwayStep(next, s.overnight?.gear)) {
+  if (!bag.railway && !bag.railwayStep(1, s.overnight?.gear)) {
     dialog(`<p role="status">${failed()}</p>`, 'railwayLead')
     return
   }
   sound?.('rustle')
   const puzzle = what.tray && bag.railway === 2
   function show() {
-    dialog(`<section class="railPage">${tag ? baggage(bag, icon) : ticket(bag, icon, puzzle && bag.railway === 2)}</section>`, 'railwayLead')
+    const body = !what.tray && bag.railway === 1 ? ticketSlide(sign, holes)
+      : tag ? baggage(bag, icon) : ticket(bag, icon, puzzle && bag.railway === 2)
+    dialog(`<section class="railPage">${body}</section>`, 'railwayLead')
     const page = modal.querySelector('.railPage')
     modal.setAttribute('aria-label', page.querySelector('h2').textContent)
     return page
   }
   const page = show()
   const fileAway = node => { node.querySelector('[data-file]').onclick = () => modal.close() }
+  if (!what.tray) {
+    fileAway(page)
+    const valid = strip => modal.open && modal.contains(strip) && !blocked?.() && near(s, bag, what)
+    return slideTicket(page, holes, valid, () => {
+      if (!bag.railwayStep(2, s.overnight?.gear)) {
+        page.querySelector('[role=status]').textContent = failed()
+        return false
+      }
+      sound?.('clink')
+      const printed = show()
+      fileAway(printed)
+      printed.querySelector('[data-file]').focus({ preventScroll: true })
+      return true
+    })
+  }
   if (tag) {
     const pull = page.querySelector('[data-tag]')
     pull.focus({ preventScroll: true })

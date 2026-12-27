@@ -32,6 +32,11 @@ def exercise(p):
 
     go(p, 782.519, 1073.781, 784.521, 1072.368, -18.7)
     take(p, 'hold ticket up to sign')
+    p.wait_for_selector('[data-slide]')
+    assert not p.locator('.railOverlay').count()
+    p.click('[data-right]')
+    assert p.get_attribute('[data-slide]', 'aria-valuenow') == '-1'
+    p.locator('[data-slide]').press('ArrowRight')
     assert '06:00' in p.inner_text('.railTicket')
     assert '←' in p.inner_text('.railReturn')
     holes = p.locator('.railOverlay b').all_text_contents()
