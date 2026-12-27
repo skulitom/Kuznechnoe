@@ -153,7 +153,7 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { landFiles, worldPictures } from './worldAssets.js'
 import { roomLamps } from './roomLamps.js'
-import { changePrograms, drawBehind, drawFirstRoom, drawLater, drawn, firstDraws, largeFacades, lightsOf, nearestFirst, paintRoom, prepareFacades, queueRoomAtStart, roomAtStart, roomUploads, roomsAhead, sized, surfacesOf } from './warmUp.js'
+import { changePrograms, drawBehind, drawFirstRoom, drawLater, drawn, firstDraws, flatAtStart, largeFacades, lightsOf, nearestFirst, paintRoom, prepareFacades, queueRoomAtStart, roomAtStart, roomUploads, roomsAhead, sized, surfacesOf } from './warmUp.js'
 import { firstView, programQueue, visiblePrograms } from './programQueue.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
@@ -1084,11 +1084,9 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const indoors = small ? nearby.filter(inSight) : later.map(madeLater)
     // The first turn in Tuesday can reveal the whole study, its windows
     // and the hall before a background upload has even started.
-    const home = warmDesktop || waking ? indoors.find(room => room.make === updateStairs.furnish) : undefined
+    const { home, here } = flatAtStart(indoors, updateStairs.furnish, warmDesktop || waking)
     // Start decoding the portraits while the room builders run. Taking
     // the first generator step immediately would skip still-loading images.
-    const landing = home?.at.getWorldPosition(new T.Vector3())
-    const here = landing && { mode: 'walk', x: landing.x, z: landing.z }
     const posters = here && showActivities.preparePosters(here, s, warmDesktop)
     firstRoom = !!home && waking
     if (roomAtStart(updateMarket.furnish, opening, approach)) await stocked

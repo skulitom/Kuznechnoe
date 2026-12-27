@@ -236,6 +236,16 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
   dot.dispose()
 }
 
+// An ordinary walk may start without furnishing the flat. In that case
+// neither its landing nor the posters and notes there need a lookup.
+export function flatAtStart(rooms, furnish, prepare) {
+  if (!prepare) return {}
+  const home = rooms.find(room => room.make === furnish)
+  if (!home) return {}
+  const { x, z } = home.at.getWorldPosition(new Vector3())
+  return { home, here: { mode: 'walk', x, z } }
+}
+
 // A walk can start at the door, before there has been a frame to look ahead.
 // Use the same horizontal distance for a room above or below street level.
 export function roomAtStart({ at, reach }, { mode, x, z }, extra = 0) {

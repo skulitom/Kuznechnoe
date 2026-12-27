@@ -6,7 +6,7 @@ import { alreadyDrawn, drawAgain } from '../src/sameAgain.js'
 import { neighbourhoodCats } from '../src/cats.js'
 import { stairwell } from '../src/stairwell.js'
 import { firstStep } from '../src/viewModes.js'
-import { drawBehind, drawFirstRoom, drawLater, firstDraws, largeFacades, portions, roomAtStart, roomUploads, surfacesOf } from '../src/warmUp.js'
+import { drawBehind, drawFirstRoom, drawLater, firstDraws, flatAtStart, largeFacades, portions, roomAtStart, roomUploads, surfacesOf } from '../src/warmUp.js'
 
 test('large painted walls get separate loading pauses within the pixel limit', () => {
   const scene = new T.Scene(), sent = []
@@ -54,6 +54,20 @@ test('software gives each linked program one small draw, skipping mirrors and em
   assert.equal(big.count, 14)
   assert.equal(rain.count, 12)
   assert.deepEqual([...skip], [mirror])
+})
+
+test('only a startup that furnishes the flat needs the landing for posters and notes', () => {
+  const stairs = new T.Group(), entrance = new T.Group()
+  const flat = { make() {}, at: stairs }
+  entrance.position.set(1200, 0, 80)
+  entrance.add(stairs)
+  stairs.position.set(3, 5, 8)
+  const away = { make() {}, get at() { throw Error('unexpected room lookup') } }
+  assert.deepEqual(flatAtStart([away], away.make, false), {})
+  assert.deepEqual(flatAtStart([away], flat.make, true), {})
+  const { home, here } = flatAtStart([away, flat], flat.make, true)
+  assert.equal(home, flat)
+  assert.deepEqual(here, { mode: 'walk', x: 1203, z: 88 })
 })
 
 test('the software first draw warms only the hidden flat and restores the canvas between batches', () => {
