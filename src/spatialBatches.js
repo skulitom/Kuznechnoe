@@ -190,19 +190,20 @@ export function* propCells(parts, span = 320, software = false) {
 // Keep the original surfaces and UVs. Tiny cut edges and end caps no
 // longer need triangles in the distance. Use the nearest point of the
 // whole group, including for the reflected camera and binoculars.
-export function edgeDetail(mesh, surface, distance, distant = surface, far = Infinity, stand) {
+export function edgeDetail(mesh, surface, distance, distant = surface, far = Infinity, stand, indexFor) {
   const geo = mesh.geometry, full = geo.index
   mesh.onBeforeRender = (renderer, scene, camera) => {
-    // A single close sapling can otherwise pull an entire stand into
-    // full detail. On a software walk use each planted patch's own sphere.
-    const local = renderer?.software && stand?.isSphere && camera.near < .2 && camera.fov >= 50
+    // Use each patch's nearest edge on a walk. Keep the whole stand
+    // together for binoculars and overhead views.
+    const local = renderer && stand?.isSphere && camera.near < .2 && camera.fov >= 50
     const bounds = local ? mesh.boundingSphere : stand ?? mesh.boundingSphere
     const near = bounds.distanceToPoint(camera.position) / camera.projectionMatrix.elements[5]
     // A smaller software picture needs fewer facets for the same outline.
     const scale = Math.max(renderer?.software ? .3 : 1, (renderer?.domElement.height ?? 0) / 1080)
-    geo.setIndex(near > far * scale ? distant : near > distance * Math.min(1, scale) ? surface : full)
+    const detail = near > far * scale ? distant : near > distance * Math.min(1, scale) ? surface : full
+    geo.setIndex(indexFor ? indexFor(detail) : detail)
   }
-  mesh.onBeforeShadow = () => geo.setIndex(full)
+  mesh.onBeforeShadow = () => geo.setIndex(indexFor ? indexFor(full) : full)
 }
 
 // A thicket can have tens of thousands of short, hairline strokes.
