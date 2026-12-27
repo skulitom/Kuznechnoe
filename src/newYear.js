@@ -1,3 +1,4 @@
+import { lightLevel } from './daylight.js'
 import * as T from 'three'
 import { stepwise } from './frameBudget.js'
 import { paintLater } from './latePaint.js'
@@ -452,7 +453,7 @@ export function newYear(scene, H, reduced) {
     furnish()
     leaves.map = textures[+winter] ??= spray(winter)
     clock.value = reduced ? 0 : time
-    dusk.value = state.timeOfDay === 'night' ? 1 : state.timeOfDay === 'evening' ? .65 : 0
+    dusk.value = lightLevel(state, { morning: 0, daytime: 0, evening: .65, night: 1 })
     pool.opacity = dusk.value * .69 * mains(state)
     // At this value the bulbs are out, see `shine` above.
     dusk.value += (-.64 / .36 - dusk.value) * (1 - mains(state))

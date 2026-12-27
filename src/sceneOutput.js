@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { story } from './gameMode.js'
-import { whiteNight } from './summerNight.js'
+import { lightLevel } from './daylight.js'
 
 // Three normally compiles a second program for each material when rendering
 // the same landscape into the linear lake reflection. Keep both passes linear
@@ -59,8 +59,8 @@ export function sceneOutput(renderer, prepareLate, variant = () => '') {
     prepare,
     // One uniform shared by the initial scene and late arrivals.
     updateSight(state) {
-      sight.value = state.nightVision > 0 && state.mode === 'walk' && !state.target && state.timeOfDay === 'night' && story()
-        ? Math.min(1, state.nightVision / 2) * (whiteNight(state) ? .5 : 1) : 0
+      sight.value = state.nightVision > 0 && state.mode === 'walk' && !state.target && story()
+        ? Math.min(1, state.nightVision / 2) * lightLevel(state, { morning: 0, daytime: 0, evening: 0, night: 1, whiteNight: .5 }) : 0
     },
     // Everything in the scene, and whatever joins it later, is also shown to `each`.
     attach(scene, each) {

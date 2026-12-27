@@ -3,11 +3,12 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { atmosphere, lightScene } from '../src/atmosphere.js'
 import { doorWatch } from '../src/doorAudio.js'
-import { lampInView, lampNames, lampOn, lamps, settleLamps, toggleLamp, usual } from '../src/flatLamps.js'
+import { lampGlow, lampInView, lampNames, lampOn, lamps, settleLamps, toggleLamp, usual } from '../src/flatLamps.js'
 import { flatLight, flatLightGLSL, lights, share, sunInside, tiles } from '../src/flatLight.js'
 import { flatBlocked, flatDepth, flatStep, roomAt, rooms } from '../src/flatPlan.js'
 import { sharedDoors } from '../src/sharedDoors.js'
 import { halfWidth, rise, stairBay, stairPoint } from '../src/stairPlan.js'
+import { stairwell } from '../src/stairwell.js'
 
 const from = T.DataUtils.fromHalfFloat, width = 128
 const all = names => Object.fromEntries(names.map(name => [name, true]))
@@ -120,6 +121,78 @@ test('the map is drawn again only when something changes', () => {
   assert.equal(light.update(s, ray), true)
   assert.equal(light.uniforms.flatPools.value.x, 1)
   assert.equal(light.update(s, { ...ray, x: -0.9 }), true, 'the sun has come round')
+})
+
+test('the story sun moves its patch every frame without repainting the flat every frame', () => {
+  const light = flatLight(), ray = new T.Vector3(.6, .55, -.1)
+  const s = { season: 1, timeOfDay: 'morning', watch: { minutes: 360 } }
+  light.update(s, ray)
+  const dawn = mean(light, 'computer')
+  s.watch.minutes = 510
+  light.update(s, ray)
+  const middle = mean(light, 'computer')
+  const { flatBeam, flatSun } = light.uniforms
+  const beam = flatBeam.value.clone(), sun = flatSun.value.clone(), version = light.map.version
+  assert.ok(Math.abs(beam.x - 1.65) < .001)
+  for (let i = 0; i < 10; i++) {
+    s.watch.minutes += .002
+    ray.x -= .0001
+    light.update(s, ray)
+  }
+  assert.ok(!flatBeam.value.equals(beam) && !flatSun.value.equals(sun))
+  assert.equal(light.map.version, version)
+  s.timeOfDay = 'daytime'
+  s.watch.minutes = 660
+  light.update(s, ray)
+  assert.ok(dawn < middle && middle < mean(light, 'computer'))
+  // The white night has no shaft of moonlight.
+  s.timeOfDay = 'evening'
+  s.watch.minutes = 19 * 60 + 37.5
+  light.update(s, ray)
+  assert.ok(Math.abs(flatBeam.value.x - .71) < .001)
+  s.timeOfDay = 'night'
+  s.watch.minutes = 21 * 60
+  light.update(s, ray)
+  assert.equal(flatSun.value.w, 0)
+  assert.equal(flatBeam.value.length(), 0)
+})
+
+test('automatic lighting fades towards the new hour, but direct switches take effect at once', () => {
+  const light = flatLight(), s = { season: 1, timeOfDay: 'daytime', watch: { minutes: 16 * 60 + 46 } }
+  const stored = () => at(light, 'kitchen', 1.5, -4)[3]
+  light.update(s)
+  assert.ok(stored() > .25 && stored() < .75)
+  assert.equal(lampOn(s, 'kitchen'), false, 'the shared switch still follows the clock')
+  toggleLamp(s, 'kitchen')
+  settleLamps(s)
+  light.update(s)
+  assert.equal(stored(), 1)
+  s.timeOfDay = 'evening'
+  s.watch.minutes = 17 * 60
+  settleLamps(s)
+  toggleLamp(s, 'kitchen')
+  s.watch.minutes = 20 * 60 + 50
+  light.update(s)
+  assert.equal(stored(), 0, 'a manual override stays off')
+  assert.ok(lampGlow(s, 'computer') > 0 && lampGlow(s, 'computer') < 1)
+  assert.equal(lampGlow({ ...s, mains: 0 }, 'computer'), 0)
+  assert.equal(lampGlow({ ...s, watch: null }, 'computer'), 0)
+  assert.equal(lampGlow({ season: 3, timeOfDay: 'daytime', watch: { minutes: 660 }, skyMinutes: 360 }, 'living'), 1)
+})
+
+test('the far windows follow the same fading light when the furniture is hidden', () => {
+  const scene = new T.Group(), show = stairwell(scene, () => new T.Texture())
+  const eye = new T.Vector3(9000, 0, 0)
+  const red = minutes => {
+    show(eye, { watch: { minutes }, season: 1, timeOfDay: minutes >= 1020 ? 'evening' : 'daytime' }, 0)
+    let color
+    scene.traverseVisible(mesh => {
+      if (mesh.material?.userData.cabin && mesh.instanceColor?.version) color = mesh.instanceColor.getX(0)
+    })
+    return color
+  }
+  const unlit = red(960), dim = red(1006), lit = red(1020)
+  assert.ok(unlit < dim && dim < lit)
 })
 
 test('the sun looks in where it stands: the lounge in the morning, the kitchen in the evening', () => {

@@ -224,6 +224,7 @@ import { deckId, isTape, tapeNumber } from './tapeList.js'
 import { toolOf } from './fitPlan.js'
 import { advanceSample, discoveryLog } from './crewSave.js'
 import { storyClock } from './storyClock.js'
+import { skyClock } from './daylight.js'
 import { printerApproach, printerOrigin, printerTarget, printerTray, tokenTarget } from './mineToken.js'
 import { isPaper } from './paperPlan.js'
 import { printerSheet } from './paperStock.js'
@@ -5889,6 +5890,7 @@ async function start(resumeView) {
       tell(feederReading(s, bag), 5200)
   }
   const idleHand = restingGrip()
+  const followLight = skyClock()
   const answerMail = mailCall(() => collectionAvailable() && !menuOpen())
   const update = (dt, time, now) => {
     if (s.paper && !bag.hasPaper(s.paper)) putInHand(null, 'stow')
@@ -5941,6 +5943,7 @@ async function start(resumeView) {
         friends.changeCondition('timeOfDay', s.timeOfDay)
       }
     }
+    if (s.watch) followLight(s, dt, !friends.schedulesBlasts, reduced || turningDay || document.hidden)
     if (s.watch && !turningDay) {
       if (s.routine.step(dt, friends.schedulesBlasts)) dirty = true
       if (bag.knows('carry') && !warnedTonight && s.watch.late) {
@@ -6054,7 +6057,7 @@ async function start(resumeView) {
         const [x, z, heading] = p.match || [p.x, p.z, 270]
         const yaw = s.yaw - (p.yaw || 0) - (heading * Math.PI) / 180
         world.render(
-          { ...s, weather: p.overcast ? 'overcast' : 'clear', overcast: !!p.overcast, timeOfDay: 'daytime',
+          { ...s, watch: null, weather: p.overcast ? 'overcast' : 'clear', overcast: !!p.overcast, timeOfDay: 'daytime',
             mode: 'walk', x, z, yaw, fov, r: 15, jump: 0, bob: 0, crouch: 0 },
           time * 0.001,
         )

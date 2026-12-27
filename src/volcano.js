@@ -5,7 +5,7 @@ import { stockKit } from './stockKit.js'
 import { arch, blocks, counter, entry, opening, outer, pad, room, sill, volcano, wall } from './volcanoPlan.js'
 import { frontPrint, volcanoFloor, volcanoPrint } from './volcanoPrint.js'
 import { fitOut } from './volcanoStock.js'
-import { whiteNight } from './summerNight.js'
+import { lightLevel } from './daylight.js'
 import { vulkanCanopy } from './westLayout.js'
 
 const { PI } = Math
@@ -101,7 +101,7 @@ function innerDoor(root, Batch, glass, print) {
 }
 
 // Daylight in the glass blocks, by the time of day.
-const daylight = { night: 0.13, evening: 0.55, morning: 0.86 }
+const daylight = { daytime: 1.1, whiteNight: .36, night: 0.13, evening: 0.55, morning: 0.86 }
 
 export function volcanoShop(ctx) {
   const { surface, Batch } = ctx, glass = shopGlass(), print = frontPrint(surface), lit = new T.MeshBasicMaterial()
@@ -112,7 +112,7 @@ export function volcanoShop(ctx) {
   let expected
   return Object.assign((eye, state) => {
     door.rotation.y = volcano.door.rotation(state)
-    lit.color.setScalar(whiteNight(state) ? 0.36 : daylight[state.timeOfDay] ?? 1.1)
+    lit.color.setScalar(lightLevel(state, daylight))
     if (!expected && state.mode === 'walk' && eye.distanceToSquared(root.position) < 90 ** 2) {
       expected = true
       prepareClassics(surface)

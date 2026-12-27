@@ -1,6 +1,7 @@
 import { flatDepth, flatStep, roomAt } from './flatPlan.js'
 import { flatRoom, halfWidth, rise, stairBay, stairPoint } from './stairPlan.js'
 import { powered } from './powerCut.js'
+import { daylightAt } from './daylight.js'
 
 // The lamps of the flat, in metres from its entrance like the furniture. `bulbs` are where the
 // light comes from, `over` how high a small lamp hangs. `key` is the switch: across, up, along, and the way it faces. The
@@ -33,11 +34,12 @@ export const lampNames = Object.keys(lamps)
 // Somebody is at home: a light is on wherever the day does not reach. In the evening it is on in
 // the lounge and the kitchen too, and the other rooms lie in the dusk until night. Winter days
 // are short, and dark under cloud.
-export function usual(name, { timeOfDay = 'daytime', season, weather = 'clear' }) {
+export function usual(name, s, timeOfDay = s.timeOfDay ?? 'daytime') {
+  const { season, weather = 'clear' } = s
   const { room, over } = lamps[name]
   if (over) return false
   if (!['living', 'cactus', 'nyusha', 'computer', 'kitchen'].includes(room)) return true
-  if (timeOfDay === 'night' || weather === 'thunderstorm') return true
+  if (timeOfDay === 'night' || timeOfDay === 'whiteNight' || weather === 'thunderstorm') return true
   if (timeOfDay === 'evening') return season === 3 || room === 'living' || room === 'kitchen'
   return season === 3 && (timeOfDay === 'morning' || weather !== 'clear')
 }
@@ -46,6 +48,18 @@ export function usual(name, { timeOfDay = 'daytime', season, weather = 'clear' }
 // forgotten when the hour changes what is usual.
 export const switchedOn = (s, name) => usual(name, s) !== !!s.lamps?.[name]
 export const lampOn = (s, name) => (lamps[name].flame || powered(s)) && switchedOn(s, name)
+// Ease in automatic lighting over the last few minutes before the room
+// changes its usual setting. Switches, candles and power cuts are immediate.
+// Only the glow changes here. Each switch still has one shared on/off state.
+export function lampGlow(s, name, { from, to, blend } = daylightAt(s)) {
+  if (lamps[name].over || s.lamps?.[name] || !powered(s)) return +lampOn(s, name)
+  const a = +usual(name, s, from)
+  if (from === to || blend <= .98) return a
+  const b = +usual(name, s, to)
+  const t = Math.min(1, (blend - .98) / .02)
+  return a + (b - a) * t * t * (3 - 2 * t)
+}
+
 export function settleLamps(s) {
   if (!s.lamps) return false
   let changed = false

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { raining } from './conditions.js'
 import { shelterMap } from './shelter.js'
-import { whiteNight } from './summerNight.js'
+import { lightLevel } from './daylight.js'
 
 // Wrap world-space particles in a volume around the viewer. Fade them at
 // the volume boundary to hide the wrap when walking or turning around.
@@ -76,7 +76,8 @@ export function precipitation(scene, camera, height, small, covered) {
   mesh.renderOrder = 1000
   scene.add(mesh)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  return ({ weather, timeOfDay, season, mode }, time, indoors) => {
+  return (state, time, indoors) => {
+    const { weather, mode } = state
     mesh.visible = raining(weather) || weather === 'snow'
     if (!mesh.visible) return
     const { x, y, z } = camera.position, ready = mode === 'walk' && shelter.update(x, z)
@@ -91,7 +92,7 @@ export function precipitation(scene, camera, height, small, covered) {
     uniforms.extent.value = 1 + Math.max(0, y - height(x, z) - 12) * .035
     uniforms.snowing.value = Number(weather === 'snow')
     uniforms.storm.value = Number(weather === 'thunderstorm')
-    uniforms.brightness.value = whiteNight({ season, timeOfDay }) ? .62 : timeOfDay === 'night' ? .38 : 1
+    uniforms.brightness.value = lightLevel(state, { morning: 1, daytime: 1, evening: 1, night: .38, whiteNight: .62 })
   }
 }
 

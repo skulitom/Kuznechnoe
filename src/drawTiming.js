@@ -1,4 +1,5 @@
 import { raining } from './conditions.js'
+import { daylightAt } from './daylight.js'
 import { inShop } from './marketPlan.js'
 
 // The double only animates during the first three seconds of each ten.
@@ -13,6 +14,7 @@ export function splinterAge(s) {
 export function drawTiming(s, world, reduced) {
   let lastFrame = 0, sketchedAt = 0, gesturing = false
   const gesture = () => s.mode === 'walk' && !!(s.restGrip || s.friendMotion)
+  let light, shifting = false
   let pendingInfo = false, informedAt = -Infinity
   return {
     get lastFrame() { return lastFrame },
@@ -22,6 +24,13 @@ export function drawTiming(s, world, reduced) {
       if (world?.tv.needsFrame && gap > (world.software ? 80 : 20)) return true
       if (s.mode === 'walk' && s.printerUntil > lastFrame &&
           (time >= s.printerUntil || !reduced && gap > (world?.software ? 85 : 32))) return true
+      // Quiet software views can otherwise keep their last sky until the
+      // next input. Only repaint a changing sky and let input go first.
+      if (s.watch && s.mode === 'walk') {
+        const interval = shifting || s.skyShift ? (world?.software ? 100 : 32) : 500
+        if (gap > interval && (shifting || light !== daylightAt(s)) &&
+            !(world?.frames?.overloaded && world.frames.deferBackground(interval))) return true
+      }
       if (reduced || (s.mode !== 'aerial' && s.mode !== 'walk')) return false
       // Only request extra frames during a visible gesture. Paint the
       // return to rest once, including on an otherwise static software view.
@@ -41,6 +50,8 @@ export function drawTiming(s, world, reduced) {
     drawn(time, dirty) {
       lastFrame = time
       gesturing = gesture()
+      light = s.watch && daylightAt(s)
+      shifting = !!s.skyShift
       // Only a change in the view queues a refresh of the street name and links.
       if (dirty) pendingInfo = true
     },

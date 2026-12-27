@@ -1,10 +1,10 @@
 import * as T from 'three'
 import { drapeAmount, drapes } from './drapes.js'
 import { powered } from './powerCut.js'
-import { lampNames, lampOn, lamps } from './flatLamps.js'
+import { lampGlow, lampNames, lamps } from './flatLamps.js'
 import { openings, roomAt, rooms } from './flatPlan.js'
 import { halfWidth, stairPoint } from './stairPlan.js'
-import { whiteNight } from './summerNight.js'
+import { daylightAt } from './daylight.js'
 
 // Light in the flat by lamp, window and hour. How far each of them reaches is worked out once,
 // over the floor plan: straight from the source, off the walls of the room, and on through the
@@ -93,8 +93,8 @@ export const lights = {
 
 const curtains = Object.fromEntries(drapes.map((c, i) => [c.name, i]))
 
-const sky = ({ timeOfDay = 'daytime', weather = 'clear', season }, white) => {
-  if (white) return [0.31, 0.37, 0.5]
+const sky = ({ weather = 'clear', season }, timeOfDay) => {
+  if (timeOfDay === 'whiteNight') return [0.31, 0.37, 0.5]
   if (timeOfDay === 'night') return season === 3 ? [0.075, 0.105, 0.19] : [0.045, 0.068, 0.13]
   const dull = { clear: 1, overcast: 0.8, snow: 0.84, mist: 0.76, rain: 0.66, thunderstorm: 0.42 }[weather] ?? 1
   const tint = weather !== 'clear' ? [0.95, 1, 1.05] : { morning: [1.04, 0.95, 0.89], evening: [1.02, 0.8, 0.74] }[timeOfDay] ?? [0.98, 1.01, 1.06]
@@ -107,7 +107,10 @@ export function sunInside(ray) {
   const on = p => ray.x * (p[0] - origin[0]) + ray.z * (p[1] - origin[1])
   return [on(across), ray.y, on(along)]
 }
-const beams = { morning: [1.75, 1.28, 0.8], daytime: [1.55, 1.42, 1.2], evening: [1.42, 0.78, 0.38], night: [0.17, 0.225, 0.34] }
+const beams = {
+  morning: new T.Vector3(1.75, 1.28, 0.8), daytime: new T.Vector3(1.55, 1.42, 1.2),
+  evening: new T.Vector3(1.42, 0.78, 0.38), night: new T.Vector3(0.17, 0.225, 0.34), whiteNight: new T.Vector3(),
+}
 
 let reaches
 export function* survey() {
@@ -139,39 +142,61 @@ export function flatLight() {
   const uniforms = { flatLight: { value: map }, flatSun: { value: new T.Vector4() }, flatBeam: { value: new T.Vector3() }, flatDrapes: { value: new T.Vector3() }, flatPools: { value: new T.Vector3() }, flatCandles: { value: new T.Vector3() } }
   let before, fir
   function update(state, ray) {
-    const { timeOfDay = 'daytime', weather = 'clear', season } = state, white = whiteNight(state)
-    const on = lampNames.map(name => lampOn(state, name))
-    // Move the direct sun patch with the cloth, and refresh the much
-    // softer reflected light at intervals as the opening narrows.
+    const { weather = 'clear', season } = state
+    const light = daylightAt(state), { from, to, blend, white } = light
+    // The narrow bands on the floor track the moving sun and cloth every
+    // frame, independently of the more costly diffuse light map.
+    const sun = uniforms.flatSun.value, beam = uniforms.flatBeam.value
     const drawn = uniforms.flatDrapes.value
     for (let i = 0; i < drapes.length; i++) drawn.setComponent(i, drapeAmount(state, drapes[i]))
+    const shines = weather === 'clear' && white < 1 && ray
+    let moved = false
+    if (shines) {
+      const [x, y, d] = sunInside(ray)
+      moved = sun.x !== x || sun.y !== y || sun.z !== -d
+      // In leaf, the trees behind the house let through only patches of sun.
+      sun.set(x, y, -d, season === 3 ? 1 : 0.5)
+      beam.lerpVectors(beams[from], beams[to], blend)
+    } else {
+      moved = sun.w !== 0
+      sun.set(0, 1, 0, 0)
+      beam.setScalar(0)
+    }
+    // A small number of texture uploads per game minute, even when
+    // the sun direction changes on every frame.
     const diffuse = i => Math.round(drawn.getComponent(i) * 32) / 32
-    const key = [timeOfDay, weather, season === 3, powered(state), white, ray ? ray.x : 0, ...on,
+    const amount = Math.round(blend * 256) / 256
+    const on = lampNames.map(name => Math.round(lampGlow(state, name, light) * 128) / 128)
+    const key = [from, to, amount, weather, season === 3, powered(state), ...on,
       diffuse(0), diffuse(1), diffuse(2)].join()
-    if (key === before) return false
+    if (key === before) return moved
     before = key
     for (const _ of survey());
     const found = reaches
     sums.fill(0)
-    const add = (field, [r, g, b]) => {
+    const add = (field, [r, g, b], strength = 1) => {
       for (let i = 0; i < field.length; i++) {
-        const v = field[i]
+        const v = field[i] * strength
         if (!v) continue
         sums[3 * i] += r * v
         sums[3 * i + 1] += g * v
         sums[3 * i + 2] += b * v
       }
     }
-    const day = sky(state, white)
+    const day = sky(state, from)
+    if (amount) {
+      const next = sky(state, to)
+      for (let i = 0; i < 3; i++) day[i] += (next[i] - day[i]) * amount
+    }
     for (const name in lights) {
       const i = curtains[name]
       // More light is transmitted by the thin yellow kitchen print.
       const dim = i == null ? 0 : diffuse(i) * (name === 'kitchen' ? .43 : .58)
-      add(found.windows[name], dim ? day.map(v => v * (1 - dim)) : day)
+      add(found.windows[name], day, 1 - dim)
     }
-    lampNames.forEach((name, i) => on[i] && add(found.lamps[name], lamps[name].tint))
+    lampNames.forEach((name, i) => on[i] && add(found.lamps[name], lamps[name].tint, on[i]))
     if (season === 3 && powered(state)) add(fir ??= spread('living', (x, d) => 1 / (1 + ((x - tree[0][0]) ** 2 + (d - tree[0][1]) ** 2) / 1.7), 0.35, 1, tree), garland)
-    const half = T.DataUtils.toHalfFloat, one = half(1), faint = [0.014, 0.017, 0.026]
+    const half = T.DataUtils.toHalfFloat, faint = [0.014, 0.017, 0.026]
     // Eyes and cameras get used to bright light, so a sum of many lamps levels off.
     for (let i = 0; i < sums.length; i += 3) {
       const top = max(sums[i], sums[i + 1], sums[i + 2]), k = top > 0.85 ? (0.85 + 0.5 * (1 - Math.exp((0.85 - top) / 0.5))) / top : 1
@@ -179,19 +204,11 @@ export function flatLight() {
     }
     // The last number of a room tells its bulbs and shades whether they are lit.
     for (const name in tiles) {
-      const lit = on[lampNames.indexOf(name)] ? one : 0
+      const lit = half(on[lampNames.indexOf(name)] ?? 0)
       each(tiles[name], i => { data[4 * i + 3] = lit })
     }
     map.needsUpdate = true
     uniforms.flatPools.value.set(+on[lampNames.indexOf('homework')], +on[lampNames.indexOf('ring')], +on[lampNames.indexOf('desk')])
-    const shines = weather === 'clear' && !white && ray
-    if (shines) {
-      const [x, y, d] = sunInside(ray)
-      // The same way round as the shapes, whose z runs against the plan.
-      // In leaf, the trees behind the house and beside it let only patches of sun through.
-      uniforms.flatSun.value.set(x, y, -d, season === 3 ? 1 : 0.5)
-      uniforms.flatBeam.value.set(...beams[timeOfDay])
-    } else uniforms.flatSun.value.set(0, 1, 0, 0)
     return true
   }
   return { uniforms, update, map }
@@ -249,7 +266,8 @@ export const flatLightGLSL = {
       // Follow the ray back to the glass. Through it, between the bars, the sun reaches this far.
       vec3 ray = vec3(flatSun.xy, -flatSun.z);
       bool end = area.z > 6. && area.w == ${f(rooms.cactus[3])};
-      float t = end ? (bars.w - p.x) / ray.x : (bars.w - p.z) / ray.z;
+      float across = end ? ray.x : ray.z;
+      float t = abs(across) < 1.e-5 ? -1. : (bars.w - (end ? p.x : p.z)) / across;
       if (t > 0.) {
         vec3 q = p + ray * t;
         float u = end ? q.z : q.x, soft = .008 + .011 * t, thin = min(1., .045 / (.045 + soft));

@@ -1,4 +1,4 @@
-import { whiteNight } from './summerNight.js'
+import { lightLevel } from './daylight.js'
 
 // In a thunderstorm the power sometimes fails across the whole town. Street lamps, windows and
 // shops go dark together, and whatever hums falls silent. Remembered: it stayed out for a few hours
@@ -10,8 +10,8 @@ export const mains = s => s.mains ?? 1
 export const powered = s => mains(s) > 0.5
 
 // What comes in through the windows of a shop once its lamps are out.
-const sky = { morning: 0.3, daytime: 0.42, evening: 0.15, night: 0.035 }
-export const unlit = s => whiteNight(s) ? 0.17 : sky[s.timeOfDay] ?? sky.daytime
+const sky = { morning: 0.3, daytime: 0.42, evening: 0.15, night: 0.035, whiteNight: .17 }
+export const unlit = s => lightLevel(s, sky)
 export const roomLevel = s => unlit(s) + (1 - unlit(s)) * mains(s)
 
 const { ceil, floor, max, min } = Math

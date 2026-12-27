@@ -3,7 +3,8 @@ import { stepwise } from './frameBudget.js'
 import { mains, powered, roomLevel } from './powerCut.js'
 import { batch } from './shopBatch.js'
 import { stairPaint } from './stairPaint.js'
-import { lampOn } from './flatLamps.js'
+import { lampGlow, lampOn } from './flatLamps.js'
+import { daylightAt, lightLevel } from './daylight.js'
 import { flatPatterns, furnishFlat } from './apartment.js'
 import { flatStep, flatDepth, flatEntry, yardWindows, cactusWindow } from './flatPlan.js'
 import {
@@ -668,6 +669,7 @@ export function stairwell(scene, surface, preparePatterns = false) {
   outside.finish()
   // A single small pool under the canopy. It reaches the moving leaf
   // in world space without adding another scene-wide point light.
+  const porchGlow = { morning: 0, daytime: 0, evening: .27, night: 1 }
   const lamp = { value: 0 }
   const bulb = new T.Vector3(-0.15, 2.348, 0.45)
     .applyAxisAngle(new T.Vector3(0, 1, 0), root.rotation.y)
@@ -737,14 +739,24 @@ export function stairwell(scene, surface, preparePatterns = false) {
   const glows = [['kitchen', [0, 1]], ['computer', [2, 3]], ['cactus', [4, 5, 6]], ['living', [7]], ['nyusha', [8]]]
   const own = Array.from({ length: panes.count }, (_, i) => panes.getColorAt(i, new T.Color()) ?? new T.Color(0xffffff)), shade = new T.Color()
   const candleOf = { kitchen: 'candleKitchen', living: 'candleLounge', cactus: 'candleCactus' }
+  const tint = new T.Color(), dark = new T.Color()
+  // The distant panes use the same light as the rooms they stand in for.
+  // Blend in linear colour, including the last light of a candle.
+  const duskTint = (out, day, evening, night, light) => {
+    const color = hour => hour === 'evening' ? evening : hour === 'night' || hour === 'whiteNight' ? night : day
+    return out.setHex(color(light.from)).lerp(tint.setHex(color(light.to)), light.blend)
+  }
   let shown
-  function lightPanes(state) {
-    const lit = glows.map(([name]) => lampOn(state, name)), flame = glows.map(([name]) => !!candleOf[name] && lampOn(state, candleOf[name])), key = [state.timeOfDay, ...lit, ...flame].join()
+  function lightPanes(state, light) {
+    const lit = glows.map(([name]) => Math.round(lampGlow(state, name, light) * 128) / 128)
+    const flame = glows.map(([name]) => !!candleOf[name] && lampOn(state, candleOf[name]))
+    const key = [light.from, light.to, Math.round(light.blend * 256), ...lit, ...flame].join()
     if (key === shown) return
     shown = key
-    const dark = { night: 0x222b3a, evening: 0x5d6570 }[state.timeOfDay] ?? 0x809399
     glows.forEach(([name, boxes], i) => {
-      for (const n of boxes) panes.setColorAt(n, shade.setHex(lit[i] ? name === 'nyusha' ? 0xb98f62 : 0xffd09a : flame[i] && state.timeOfDay === 'night' ? 0x7a4a26 : dark).multiply(own[n]))
+      duskTint(dark, 0x809399, 0x5d6570, flame[i] ? 0x7a4a26 : 0x222b3a, light)
+      dark.lerp(tint.setHex(name === 'nyusha' ? 0xb98f62 : 0xffd09a), lit[i])
+      for (const n of boxes) panes.setColorAt(n, shade.copy(dark).multiply(own[n]))
     })
     panes.instanceColor.needsUpdate = true
   }
@@ -761,14 +773,15 @@ export function stairwell(scene, surface, preparePatterns = false) {
   }, flat)
   furnish.sent = () => { ready = true }
   function update(eye, state, time, ray, simple = false) {
-    lamp.value = (state.timeOfDay === 'night' ? 1 : state.timeOfDay === 'evening' ? 0.27 : 0) * mains(state)
+    const light = daylightAt(state)
+    lamp.value = lightLevel(state, porchGlow) * mains(state)
     stairPower.value.set(roomLevel(state), mains(state))
     door.rotation.y = stairDoor.rotation(state)
     const dist = eye.distanceToSquared(root.position)
     hall.visible = dist < 130 ** 2
     far.visible = !hall.visible
     const lit = powered(state)
-    if (far.visible) dusk.color.setHex(state.timeOfDay === 'night' ? lit ? 0xe8c795 : 0x222b3a : state.timeOfDay === 'evening' ? lit ? 0xc9b48f : 0x5d6570 : 0x5f6f68)
+    if (far.visible) duskTint(dusk.color, 0x5f6f68, lit ? 0xc9b48f : 0x5d6570, lit ? 0xe8c795 : 0x222b3a, light)
     leaf.rotation.y = apartmentDoor.rotation(state)
     // From the street keep the lit window panes until the furniture and
     // its textures have arrived. A jump straight to the landing or inside
@@ -780,7 +793,7 @@ export function stairwell(scene, surface, preparePatterns = false) {
       state.pitch >= -.2 && !Object.values(state.windows ?? {}).some(pane => pane?.swing)
     flat.visible = !street && dist < 48 ** 2 && (ready || upstairs)
     distant.visible = !flat.visible
-    if (distant.visible) lightPanes(state)
+    if (distant.visible) lightPanes(state, light)
     if (flat.visible) {
       if (!updateFlat) furnish()
       updateFlat(state, time, ray)

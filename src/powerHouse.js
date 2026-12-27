@@ -1,3 +1,4 @@
+import { lightLevel } from './daylight.js'
 import * as T from 'three'
 import { feederState, feederSupply } from './feeder.js'
 import { feederModel } from './feederModel.js'
@@ -842,7 +843,7 @@ function* furnish(site, surface, lights, signal) {
     call(state); tick(state)
     meter?.(feederState(state))
     const [a, b] = keys.map(key => (state[key.at] || 0) * power), c = 0.22 + 0.78 * power
-    lights.value.set(a, b, daylight[state.timeOfDay] ?? 1, c); shine(a, b, c)
+    lights.value.set(a, b, lightLevel(state, daylight), c); shine(a, b, c)
   }
 }
 const daylight = { morning: 0.75, daytime: 1, evening: 0.35, night: 0.02 }
@@ -868,7 +869,7 @@ export function powerHouseFront({ scene, frame, rod, surface, Batch }, signal) {
     hinge.rotation.y = powerHouse.door.rotation(state)
     const swing = main.rotation(state); pair[0].rotation.y = swing; pair[1].rotation.y = -swing
     const power = feederSupply(state)
-    shade.color.lerpColors(dusk, lamp, lamplight({ timeOfDay: state.timeOfDay, mains: power }))
+    shade.color.lerpColors(dusk, lamp, lamplight(state, power))
     update(eye)
     show?.(state, worn, power)
   }, { furnish: rest })
