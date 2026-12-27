@@ -114,12 +114,19 @@ export function treeShape(type, limbs, whole) {
     right.normalize().applyAxisAngle(axis, angle)
     const n = right.clone().cross(axis)
     const outline = !whole && (type >= 7 && type < 10 ? outlines[2] : outlines[tile])
-    for (const side of [-1, 1]) {
-      const start = pos.length / 3
-      for (const [x, v] of outline ? outline[(side + 1) / 2] : square)
-        vertex(a.clone().lerp(b, v).addScaledVector(right, side * x * w).addScaledVector(n, x * w * 0.33), n, (side * x + 1) * 0.5, v, tile)
-      quad(start, start + 1, start + 2, start + 3)
+    // The two halves share the foot of the fold. Keep separate tips
+    // only where trimming the picture left them at different heights.
+    const left = outline ? outline[0] : square, rightEdge = outline ? outline[1] : square
+    const start = pos.length / 3, joined = left[3][1] === rightEdge[3][1]
+    function corner(side, [x, v]) {
+      vertex(a.clone().lerp(b, v).addScaledVector(right, side * x * w).addScaledVector(n, x * w * 0.33), n, (side * x + 1) * 0.5, v, tile)
     }
+    for (const point of left) corner(-1, point)
+    corner(1, rightEdge[1])
+    corner(1, rightEdge[2])
+    if (!joined) corner(1, rightEdge[3])
+    quad(start, start + 1, start + 2, start + 3)
+    quad(start, start + 4, start + 5, start + (joined ? 3 : 6))
   }
   function finish() {
     const geom = new T.InstancedBufferGeometry()

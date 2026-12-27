@@ -94,6 +94,28 @@ test('old pines carry their needles high, young ones and firs in the open down t
   assert.ok(lowest(11) > .1 && lowest(11) < .3 && lowest(2) < .3, 'spruces and birches')
 })
 
+test('a folded spray shares identical corners and keeps the two heights of a trimmed tip', () => {
+  let shared = 0, split = 0
+  for (const type of [0, 1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14]) {
+    const { index: { array }, attributes: { surface } } = treeShape(type)
+    for (let i = 0; i < array.length;) {
+      if (surface.getZ(array[i]) < 0) { i += 3; continue }
+      // Two triangles on each side, the first touching the foot, the second the tip.
+      assert.equal(array[i], array[i + 6])
+      assert.equal(surface.getX(array[i]), .5)
+      assert.equal(surface.getY(array[i]), 0)
+      const left = array[i + 5], right = array[i + 11]
+      assert.equal(surface.getX(left), .5)
+      assert.equal(surface.getX(right), .5)
+      assert.equal(left === right, surface.getY(left) === surface.getY(right))
+      if (left === right) shared++
+      else split++
+      i += 12
+    }
+  }
+  assert.ok(shared > 0 && split > 0)
+})
+
 test('the corners of a spray hold every twig, needle and leaf of its picture', () => {
   // Watch the painter's hand instead of the paper.
   const painted = [[], [], []], kept = [], page = globalThis.document
