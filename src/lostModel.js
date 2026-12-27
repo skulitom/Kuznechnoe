@@ -82,19 +82,36 @@ export function lostView(scene, reduced = false) {
     }
     return group
   }
-  return (spots, eye, gone, time) => {
+  function place(spot) {
+    if (shown.has(spot)) return shown.get(spot)
+    const { x, y, z, a, tip = 0, bank = 0 } = spot
+    const it = model(spot)
+    it.position.set(x, y, z)
+    it.rotation.set(tip, a, bank, 'YXZ')
+    it.visible = false
+    shown.set(spot, it)
+    scene.add(it)
+    return it
+  }
+  // A small find can bring a whole sheet and a new lighting program
+  // into the first street view, even through the walls of a building.
+  // Prepare the actual models so only visibility changes on approach.
+  function* prepare(spots = []) {
+    const models = []
     for (const spot of spots) {
-      const { id, x, y, z, a, tip = 0, bank = 0 } = spot
+      if (spot.story && !story()) continue
+      models.push(place(spot))
+      yield
+    }
+    return models
+  }
+  function update(spots, eye, gone, time) {
+    for (const spot of spots) {
+      const { id, x, z } = spot
       const nearby = !!eye && Math.hypot(x - eye.x, z - eye.z) < 60
       const available = nearby && !gone(id, spot)
       const near = available || (nearby && story() && !!strandKind(id))
-      let it = shown.get(spot)
-      if (near && !it) {
-        shown.set(spot, it = model(spot))
-        it.position.set(x, y, z)
-        it.rotation.set(tip, a, bank, 'YXZ')
-        scene.add(it)
-      }
+      const it = near ? place(spot) : shown.get(spot)
       if (it) it.visible = near
       if (near && it.userData.tool) {
         it.userData.tool.visible = available
@@ -103,4 +120,5 @@ export function lostView(scene, reduced = false) {
       if (near) it.userData.glow?.userData.shine(time, Math.hypot(x - eye.x, z - eye.z))
     }
   }
+  return Object.assign(update, { prepare })
 }

@@ -89,5 +89,5 @@ export function activityViews({ scene, camera, reduced, prepare, floor, picker, 
     showBanknotes(banknotes, eye, time)
     if (state.deck) showTapes(state, eye, time)
   }
-  return Object.assign(update, { preparePosters: showPosters.prepare, prepareNotes: showNotes.prepare })
+  return Object.assign(update, { preparePosters: showPosters.prepare, prepareNotes: showNotes.prepare, prepareFinds: showLost.prepare })
 }

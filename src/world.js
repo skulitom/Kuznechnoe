@@ -1066,6 +1066,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       queueRoomAtStart(room, queue, { near, mode: s.mode, small, flat: updateStairs.furnish })
     }
     if (start.mode === 'walk') await inTurns(arrival.grow(start), rest)
+    // The pickup radius is larger than many houses. A desktop can warm
+    // the small set of fixed finds for every street while loading.
+    const finds = coarse ? [] : surfacesOf(await inTurns(showActivities.prepareFinds(s.lost), rest, 8))
+    for (const object of finds) queue.add(object, () => 0)
     const details = home && surfacesOf([cats.prepareHome(), nextDoor.prepareWindow()])
     if (home) {
       const posters = showActivities.preparePosters(flatStart, s)
@@ -1091,8 +1095,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       const samples = warmDesktop ? firstDraws(renderer, scene, known) : []
       // The room groups are still hidden. Give their first actual draw
       // the same loading cover as the street, including driver setup.
-      if (warmDesktop) for (const room of indoors) samples.push(...room.surfaces)
-      else if (home) samples.push(...home.surfaces)
+      if (warmDesktop) {
+        for (const room of indoors) samples.push(...room.surfaces)
+        samples.push(...finds)
+      } else if (home) samples.push(...home.surfaces)
       if (home) samples.push(...details)
       await inTurns(drawFirstRoom(renderer, scene, camera, samples), rest, 8)
       await drawn(gl, 20000)
