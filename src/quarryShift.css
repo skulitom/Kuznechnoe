@@ -240,7 +240,9 @@ dialog.glass.quarryWorks {
   .tornFare { animation: feedStrip .28s ease-out }
 }
 @media (max-width: 380px), (max-height: 550px) {
+  dialog.glass.quarryWorks:has([data-works=ticket]) { max-height: min(94dvh, 100dvh - 2 * var(--safe)) }
   .worksPage:has([data-works=ticket]) { padding: 12px }
+  .worksPage [data-works=ticket] .pitPlate { max-width: calc(100% - 32px); letter-spacing: .03em }
   .worksPage [data-works=ticket] h2 { margin-block: 7px }
   .freightFax { padding: 9px 10px; font-size: 13px }
   .freightFax > span { font-size: 15px }
