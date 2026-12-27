@@ -1205,6 +1205,19 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return false
     },
     get claim() { return { ...claim, stage: claimStage() } },
+    // Every lid except the sender's can answer. With two different senders,
+    // even the original lids can each dispense the other parcel.
+    get replyFrom() {
+      if (claim.stage === 'posted') return claim.source
+      if (!neural) return
+      let from
+      for (const parcel of parcels) {
+        if (!parcel.ready) continue
+        if (from && parcel.source !== from) return '*'
+        from = parcel.source
+      }
+      return from
+    },
     get claimStage() { return claimStage() },
     fileClaim(action, value) {
       if (!story() || hasToken) return false

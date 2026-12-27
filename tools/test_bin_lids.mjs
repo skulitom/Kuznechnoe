@@ -2,13 +2,18 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
+import { drawBinLids, lidMounts } from '../src/binLids.js'
+import { binReplyView } from '../src/binReply.js'
 import { openings } from '../src/bins.js'
+import { binKey } from '../src/claimPlan.js'
 import { eastMap } from '../src/eastRidge.js'
 import { play } from '../src/gameMode.js'
 import { drawLitter, weathered } from '../src/litterModel.js'
-import { newOpenings } from '../src/litterPlan.js'
+import { newBins, newOpenings } from '../src/litterPlan.js'
 import { sampler } from '../src/paving.js'
+import { pocket } from '../src/pocket.js'
 import { binSpots, openBins, shopPoint } from '../src/shopPlan.js'
+import { railPoint, stationBins } from '../src/stationPlan.js'
 
 const read = name => readFileSync(new URL(`../public/geo/${name}`, import.meta.url))
 const data = eastMap(JSON.parse(read('town.json'))), raw = read('height.bin')
@@ -26,6 +31,7 @@ test('one small cover per usable bin in story, clear of the opening and facing o
   const holes = () => openings(H, data.roads, newOpenings(data))
   const before = holes(), nearby = new Set()
   const cells = lids('tuesday')
+  const mounts = new Map(lidMounts(cells[0].parent).map(m => [m.key, m.pose]))
   assert.deepEqual(holes(), before)
   const matrix = new T.Matrix4()
   for (const mesh of cells) {
@@ -41,6 +47,7 @@ test('one small cover per usable bin in story, clear of the opening and facing o
       })
       assert.ok(b)
       assert.ok(!nearby.has(b))
+      assert.deepEqual(matrix.elements, mounts.get(binKey(b)).elements.map(Math.fround))
       nearby.add(b)
     }
   }
@@ -67,4 +74,109 @@ test('the folded paper, string and pencil can be seen looking down from a step a
   assert.equal(colour(.112, -.092, .036), 0x9b392b)
   assert.equal(colour(.108, -.158, .036), 0xc28425)
   assert.equal(colour(.1016, -.2452, .036), 0x373432)
+})
+
+function yard(reduced = false) {
+  play('tuesday')
+  const scene = new T.Scene()
+  drawBinLids(scene, data, H, newBins(data), weathered({ value: new T.Vector3() }))
+  const show = binReplyView(scene, reduced)
+  const mount = ([x, z]) => lidMounts(scene).find(m => m.key === binKey({ x, z }))
+  const [a, b] = openBins.map(i => mount(shopPoint(binSpots[i], 49.533)))
+  function update(state) {
+    show({ mode: 'walk', x: a.x, z: a.z, claimStage: 'posted', claimMark: 'pine', replyFrom: a.key, ...state })
+    scene.updateMatrixWorld()
+    return scene.children.filter(m => !m.isInstancedMesh && m.visible)
+  }
+  return { a, b, update, station: mount(railPoint(...stationBins[0])) }
+}
+
+const at = (sheet, mount) => new T.Vector3().setFromMatrixPosition(sheet.matrixWorld)
+  .distanceTo(new T.Vector3().setFromMatrixPosition(mount.pose)) < .001
+
+// Aim from the street (or from behind) at a point on the printed face in mm.
+function print(sheet, mount, side) {
+  const eye = new T.Vector3(0, .62, side * .96).applyMatrix4(mount.pose)
+  return (x, y) => {
+    const aim = new T.Vector3(side * x - 9, y + 14, side > 0 ? -10 : -12.4)
+      .multiplyScalar(.001).applyMatrix4(sheet.matrixWorld)
+    const [hit] = new T.Raycaster(eye, aim.sub(eye).normalize()).intersectObjects(sheet.parent.children)
+    if (!hit) return
+    assert.ok(hit.object === sheet)
+    return new T.Color().fromBufferAttribute(sheet.geometry.attributes.color, hit.face.a).getHex()
+  }
+}
+
+test('a personal copy answers at the other hinge, with punched edges and a legible mark on both faces', () => {
+  const { a, b, update, station } = yard()
+  assert.equal(update({ replyFrom: undefined }).length, 0)
+  const strokes = { pine: [-51, 74], fish: [0, 62], moon: [-52, 83] }
+  for (const claimMark of Object.keys(strokes)) {
+    const sheets = update({ claimMark })
+    assert.equal(sheets.length, 1)
+    assert.ok(at(sheets[0], b))
+    for (const side of [1, -1]) {
+      const ink = print(sheets[0], b, side)
+      for (const [mark, point] of Object.entries(strokes))
+        assert.equal(ink(...point), mark === claimMark ? 0x243763 : 0xffedc2)
+      assert.equal(ink(82, 72), undefined)
+      assert.equal(ink(82, 78), 0xffedc2)
+      assert.equal(ink(0, 108), 0x304775)
+    }
+  }
+  assert.ok(at(update({ replyFrom: b.key })[0], a))
+  const away = update({ x: station.x, z: station.z })
+  assert.ok(away.some(m => at(m, station)))
+  assert.ok(!away.some(m => at(m, b)))
+  assert.equal(update({ mode: 'map' }).length, 0)
+  assert.ok(at(update()[0], b))
+  play('explore')
+  assert.equal(update().length, 0)
+})
+
+test('two knocks lift the paper in stages while reduced motion shows a still, fully raised sheet', () => {
+  function heights(reduced) {
+    const { b, update } = yard(reduced)
+    return [0, .32, .62, null].map(age => {
+      const [sheet] = update({ knock: age === null ? null : { age } })
+      assert.ok(at(sheet, b))
+      return new T.Box3().setFromObject(sheet).max.y - b.pose.elements[13]
+    })
+  }
+  const [flat, first, second, end] = heights(false)
+  assert.ok(flat < .01 && first > .04 && second > first + .04 && end > .11)
+  assert.deepEqual(heights(true), [end, end, end, end])
+})
+
+test('only lids with a ready parcel show the ribbon, including opposite deliveries at two senders', () => {
+  const { a, b, update } = yard()
+  let storage = JSON.stringify({ neural: true, issued: true, food: { alenka: 2, buratino: 3 } })
+  const load = () => pocket(undefined, () => ({ getItem: () => storage, setItem(_, data) { storage = data } }), null)
+  let bag = load()
+  const show = () => update({ replyFrom: bag.replyFrom, claimStage: bag.claimStage, claimMark: bag.claim.mark })
+  assert.ok(bag.deposit('alenka', a.key) && bag.deposit('buratino', b.key, 1))
+  assert.equal(show().length, 0)
+  assert.ok(bag.expedite())
+  const early = show()
+  assert.equal(early.length, 1)
+  assert.ok(at(early[0], b))
+  bag.nextDay()
+  bag = load()
+  const both = show()
+  assert.equal(both.length, 2)
+  for (const mount of [a, b]) {
+    const sheet = both.find(m => at(m, mount))
+    for (const side of [1, -1]) {
+      const ink = print(sheet, mount, side)
+      assert.equal(ink(30, 46), 0xb8733e)
+      assert.equal(ink(30, 79), 0xe2ab62)
+      assert.equal(ink(37, 62), 0xab3c29)
+    }
+  }
+  assert.ok(bag.collect(b.key, 'alenka'))
+  const last = show()
+  assert.equal(last.length, 1)
+  assert.ok(at(last[0], a))
+  assert.ok(bag.collect(a.key, 'buratino'))
+  assert.equal(show().length, 0)
 })

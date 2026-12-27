@@ -458,6 +458,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get hasToken() { return bag.hasToken },
   get receiver() { return bag.receiver },
   get claimStage() { return bag.claimStage },
+  get replyFrom() { return this.claimStage === 'posted' || this.overnight?.gear ? bag.replyFrom : undefined },
   get checkedDate() { return bag.checkedDate },
   get claimMark() { return bag.claim.mark },
   get luggageTag() { return bag.matched && !bag.bay && bag.railway === 3 && bag.neural && (bag.issued || !!this.overnight?.gear) },
@@ -2670,11 +2671,11 @@ function interact(expected) {
       sound: id => ambience.forage(id, at),
       knock() {
         const next = collectionStop(collectionBins, what, { ready: true, source: binKey(what) })
-        const reply = next && Math.hypot(what.x - next.x, what.z - next.z) < 10 ? next : what
-        const day = s.watch.day
-        for (const delay of [410, 590]) setTimeout(() => {
-          if (!turningDay && s.watch?.day === day && bag.claimStage === 'posted') ambience.forage('clunk', reply, .7)
-        }, delay)
+        if (!next) return
+        // Distant knocks travel up the pipe from the direction of the reply.
+        const k = Math.min(1, 6 / Math.hypot(what.x - next.x, what.z - next.z))
+        s.knock = { age: 0, day: s.watch.day, x: what.x + k * (next.x - what.x),
+          z: what.z + k * (next.z - what.z), y: what.y + k * (next.y - what.y) }
       },
       valid: () => !turningDay && !friends.waiting && !s.hasToken && s.mode === 'walk' && !s.seat &&
         (kind === 'claim' ? tosses.opening() === what : kind === 'tune' ? shiftTarget(s, world.H, offBy)?.kind === kind :
@@ -5122,6 +5123,17 @@ async function start() {
       tell(feederReading(s, bag), 5200)
   }
   const update = (dt, time, now) => {
+    if (s.knock) {
+      const knock = s.knock
+      if (turningDay || s.watch?.day !== knock.day || bag.claimStage !== 'posted') s.knock = null
+      else if (!modal.open) {
+        const before = knock.age
+        knock.age += dt
+        for (const beat of [.16, .38]) if (before < beat && knock.age >= beat) ambience.forage('clunk', knock, .7)
+        if (knock.age >= .9) s.knock = null
+        dirty = true
+      }
+    }
     if (s.passenger) {
       if (s.mode !== 'walk' || (s.passenger.left -= dt) <= 0) s.passenger = null
       dirty = true

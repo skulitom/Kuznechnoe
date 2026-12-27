@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { urns } from './bins.js'
+import { binKey } from './claimPlan.js'
 import { centreBin, centreLift, forestBin } from './centrePlan.js'
 import { merge, part } from './foodParts.js'
 import { streetLine, streetPoint } from './gagarinaPlan.js'
@@ -49,16 +50,22 @@ function cover() {
   ]).scale(.001, .001, .001)
 }
 
+const mounts = new WeakMap()
+export const lidMounts = scene => mounts.get(scene)
+
 // Each kind of street furniture has a different rim. Use its actual
 // orientation and height, including the raised platform and the shop yards.
 export function drawBinLids(scene, data, H, bins, material) {
   if (!story()) return
-  const cells = new Map()
+  const cells = new Map(), lips = []
+  mounts.set(scene, lips)
   function lip([x, z], turn, depth, height, level = H(x, z)) {
     const key = cellKey(x, z, 256)
     if (!cells.has(key)) cells.set(key, [])
-    cells.get(key).push(new T.Matrix4().makeRotationY(-turn)
-      .setPosition(x - Math.sin(turn) * depth, level + height, z + Math.cos(turn) * depth))
+    const pose = new T.Matrix4().makeRotationY(-turn)
+      .setPosition(x - Math.sin(turn) * depth, level + height, z + Math.cos(turn) * depth)
+    cells.get(key).push(pose)
+    lips.push({ x, z, key: binKey({ x, z }), pose })
   }
   for (const { x, z, a, height, lift, depth } of bins) lip([x, z], a, depth / 2, height + lift)
   for (const { x, z, a, height, depth } of containers) lip([x, z], a, depth / 2 + .025, height + .067)

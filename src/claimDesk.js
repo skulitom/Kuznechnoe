@@ -8,19 +8,56 @@ const icons = [Moon, TreePine, Fish]
 const names = [['Месяц', 'Moon'], ['Ёлка', 'Pine'], ['Рыба', 'Fish']]
 export const claimSymbol = (icon, mark, size = 25) => icon(icons[marks.indexOf(mark)], size)
 const label = mark => tr(...names[marks.indexOf(mark)])
+const impression = (icon, mark) => `<b>${claimSymbol(icon, mark)}${label(mark)}</b>`
 const file = () => `<button data-fold>${tr('Убрать', 'Put away')}</button>`
 
-// A carbon impression on the underside of the envelope.
-const set = `<svg width="76" height="65" viewBox="0 0 66 54" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true">
-  <path d="M12 45v4m30-4v4M9 1l16 13L39 4M3 14h48v30H3z"/>
-  <rect x="7" y="18" width="32" height="21" rx="5"/>
-  <path d="M43 32h5m-5 3h5m-5 3h5M12 25l4-3M51 38q12 0 11 9t-5 0v-7m-2-6v-4m4 4v-4m-5 4h6v6h-6z"/><circle cx="45" cy="22" r="3"/>
-</svg>`
-const bin = `<svg width="105" height="82" viewBox="0 0 118 91" stroke="#304967" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true">
+// From the lane, the set is on the left. The open bins alternate with closed ones.
+const row = [0, 1, 2, 3].map(i => `<g transform="translate(${112 + 41 * i} ${57 - i}) rotate(${-2 + i})">
+  <path fill="#ccd3bb" d="M0 0l35 1-4 33-26-1z"/>
+  <path d="M5 4l3 26m22-25-3 25M1 9h-3v4h4m32-3h3v4h-3M8 34v4h4v-4m12 0v4h4v-4"/>
+  <path fill="${i % 2 ? '#96a7a1' : '#405568'}" d="M0 0l5-6 26 1 4 6z"/>
+  ${i % 2 ? '<path d="M0 2l35 1"/>' : '<path fill="#f6eacc" d="M10 0h13v8H10zM11 1l6 4 5-4"/><path stroke="#ad5a25" d="M25 4l-1 9"/>'}
+</g>`).join('')
+
+function duplicate(stamp) {
+  const scene = tr('Телевизор и коробка у четырёх баков. Печать «Солнышко».',
+    'TV and box beside four bins. A Solnishko stamp.')
+  return `<div class="claimCopy">${stamp}
+    <svg viewBox="0 0 280 124" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7" role="img" aria-label="${scene}">
+      <g opacity=".6" stroke-width="1.3">
+        <path d="M94 84l2-46 87-3m-87 9 111-4 66 2v38M7 103l115-5m13-2 138-3M19 110l32-2m141-7 39-2"/>
+        <path d="M100 48l166-5" stroke-linecap="butt" stroke-dasharray="1 4" stroke-width="11"/>
+        <path d="M93 40l-8-11 8 2-6-11 7 2-4-15 11 16-6-2 11 11-7-1 7 6m4 0 7-10-5 2 10-15 8 13-5-1 9 10"/>
+      </g>
+      <g transform="translate(225 21) rotate(4) scale(.95)" stroke="#a54f31" stroke-width="1.3">
+        <path stroke-dasharray="2 2" d="M-44-18H44V18H-44Z"/>
+        <circle r="14" fill="#f1c24e"/><circle r="16" stroke-dasharray="1 4" stroke-width="2.6"/>
+        <path fill="#9c402a" d="M-39-6l78-1V7l-78-1z"/>
+        <text y="4" stroke="none" fill="#ffeb94" font-family="sans-serif" font-size="11" font-weight="bold" font-style="italic" text-anchor="middle">СОЛНЫШКО</text>
+      </g>
+      ${row}
+      <path fill="#c5a677" d="M83 86l16-7 20 2 14 14-6 13-35 3z"/>
+      <path fill="#f0d2a1" d="M83 86l21 2 15-7 10-8 9 4-11 8 11 9-24 2-10-8-9 9-22-3z"/>
+      <path d="M104 88l3 20m-11-23q-9-15 1-15t5 10l-1-7 9 3m-4 1 6-11 9 4-6 10"/>
+      <g transform="translate(6 54) rotate(-4)">
+        <path fill="#d4b78b" d="M1 0l58 1 15-5 3 41-14 9L2 45z"/>
+        <path fill="#f7e4bd" d="M1 0l60-1 2 47L2 45z"/>
+        <path fill="#b5c7bd" d="M10 6q14-3 30 0 5 1 3 26-1 7-32 5Q2 37 6 11Z"/>
+        <path d="M11 16l5-5m-5 10 10-10m28 14h8m-8 4h7m-7 4h7m-7 4h8M8 45v5h6v-5m37 1v5h6v-5M66 4l2 32m3-34 1 22"/>
+        <circle cx="53" cy="9" r="3"/><circle cx="53" cy="18" r="3"/>
+        <path fill="#95b4a0" d="M29-1l3-12 21 1 3 12z"/><path d="M35-5h15"/><circle cx="48" cy="-9" r="2" fill="#eeaf39"/>
+        <path stroke="#a4442d" d="M71 25q14 4 1 19t-6 19q13-3 3-7t14 1"/>
+        <path d="M71 29q16-2 11 13t8 14m-1-3-2 6"/>
+      </g>
+    </svg></div>`
+}
+
+const bin = () => `<svg width="105" height="82" viewBox="0 0 118 91" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" role="img" aria-label="${tr('Бак с конвертом и карандашом на бечёвке', 'Bin with an envelope and a pencil on a string')}">
   <path d="M12 23l14 54 47 3 19-14 3-44-69-4zM12 23l58 5 25-6M70 28l3 52M13 22l12-8 70 8M23 34l8 35m3-34 7 35m5-34 5 34m8-33 2 32"/>
   <path d="M17 22L11 7l63 1 18 13M16 9l6 12m-1-12 6 11m-1-11 6 11M30 77a5 5 0 1 0 6 1m26 1a5 5 0 1 0 6 1"/>
-  <path d="M47 22C52-6 96 7 84 33S108 68 106 42"/>
-  <g transform="translate(103 40) rotate(13)"><path fill="#e6a642" d="M0 0h6v31H0z"/><path fill="#b84031" d="M0 0h6v6H0z"/><path d="M0 31l3 8 3-8"/></g>
+  <path fill="#faf0d6" stroke="#304967" d="M30 24l27 3-2 17-27-4zM30 25l11 11 16-9"/>
+  <path d="M59 28C78 7 95 25 91 34S99 49 106 42"/>
+  <g transform="translate(105 36) rotate(13)" stroke="#304967"><path fill="#e6a642" d="M0 0h6v31H0z"/><path fill="#b84031" d="M0 0h6v6H0z"/><path fill="#ffdfa4" d="M0 31l3 8 3-8"/></g>
 </svg>`
 const room = `<svg viewBox="0 0 214 124" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
   <path d="M0 94H214M12 14h66v56H12zM45 14v56M12 32h66M7 71h76M16 57h58m-43 0a12 12 0 0 1 24 0"/>
@@ -37,13 +74,15 @@ export function claimLabel(kind) {
   return tr('Настроить телевизор', 'Tune the TV')
 }
 
-export function firstLead(bag) {
+export function firstLead(bag, day) {
   const { stage } = bag.claim
   const lead = {
     slip: [['Выяснить смысл загадочного факса', 'Investigate the meaning of the mysterious fax'], ['Принято на две минуты раньше отправки.', 'Received two minutes before it was posted.']],
     posted: [['Выяснить, откуда стучали', 'Find the source of the knock'], ['Постучали под другой крышкой.', 'It came from under another lid.']],
     copy: [['Найти телевизор с рисунка', 'Find the TV in the sketch'], ['На копии даже грифель сломался в том же месте.', 'Even the broken pencil stroke came through.']],
-    pending: [['Сверить дату после сна', 'Compare the date after waking'], ['На экране восходит солнце. Часы стоят на 05:59.', 'Sunrise in the window. The clock is stuck at 05:59.']],
+    pending: bag.checkedDate && day > bag.checkedDate
+      ? [['Сверить дату', 'Check the date again'], ['Вчера было 14 июня. А сегодня?', 'Yesterday was 14 June. What about today?']]
+      : [['Сверить дату после сна', 'Compare the date after waking'], ['На экране восходит солнце. Часы стоят на 05:59.', 'Sunrise in the window. The clock is stuck at 05:59.']],
     sent: bag.knows?.('fold') && !bag.linked
       ? [['Осмотреть стол у принтера', 'Look beside the printer'], ['Что-то звякнуло под вторым листом.', 'Something clinked under the second sheet.']]
       : [['Проверить принтер с экрана', 'Check the printer shown on TV'], ['В углу кадра виден мой принтер.', 'My printer was in the corner of the picture.']],
@@ -52,9 +91,9 @@ export function firstLead(bag) {
 }
 
 export function claimNote(bag, icon) {
-  if (bag.hasToken) return ''
+  if (bag.hasToken || bag.linked) return ''
   const { stage, mark } = bag.claim
-  const art = stage === 'slip' ? bin : stage === 'copy' ? claimSymbol(icon, mark) + set
+  const art = stage === 'slip' ? bin() : stage === 'copy' ? duplicate(impression(icon, mark))
     : ['pending', 'sent'].includes(stage) ? `<div class="claimPrint">${room}<small>05:59</small></div>` : ''
   return art ? `<section class="daySaves"><div class="claimKey">${art}</div></section>` : ''
 }
@@ -129,18 +168,18 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
     }
     if (kind === 'slip') return sheet(tr('Факс без подписи', 'Unsigned fax'),
       `<div class="claimKey"><span><b>${tr('ВЫВОЗ', 'COLLECTION')}</b>
-       <span>05:59 &nbsp; ${tr('Принято', 'Received')}</span><span>06:01 &nbsp; ${tr('Отправлено', 'Posted')}</span></span>${bin}</div>`)
+       <span>05:59 &nbsp; ${tr('Принято', 'Received')}</span><span>06:01 &nbsp; ${tr('Отправлено', 'Posted')}</span></span>${bin()}</div>`)
     if (kind === 'tune') return tune(mark)
     if (stage === 'pending' || stage === 'sent') return sheet(tr('Отпечаток на бумаге', 'Carbon impression'),
       `<div class="claimPrint">${room}<small>05:59</small></div>`)
     if (!mark) return sheet(tr('Карандаш на бечёвке', 'A pencil on a string'),
       `<div class="claimEnvelope">${marks.map(m => `<button data-mark="${m}" title="${label(m)}" aria-label="${label(m)}">${claimSymbol(icon, m)}</button>`).join('')}</div>`)
-    const stamp = `<b>${claimSymbol(icon, mark)}${label(mark)}</b>`
+    const stamp = impression(icon, mark)
     if (stage === 'posted' && source === bag.claim.source)
       return sheet(tr('Глухой стук', 'A hollow knock'), stamp,
         tr('Из-под другой крышки постучали в ответ.', 'A knock answers from under another lid.'))
     if (stage === 'posted') bag.fileClaim('copy', source)
-    sheet(tr('Второй экземпляр', 'Duplicate'), `<div class="claimKey">${stamp}${set}</div>`)
+    sheet(tr('Второй экземпляр', 'Duplicate'), `<div class="claimKey">${duplicate(stamp)}</div>`)
   }
   display()
   root.onclick = event => {

@@ -13,9 +13,30 @@
 .claimPaper > small { color: #923e2c; letter-spacing: .08em; border-bottom: 1px dashed; padding-bottom: 7px }
 .claimPaper > b, .claimActions, .claimKey { display: flex; align-items: center; gap: 8px }
 .claimPaper > b { font-size: 18px }
-.claimKey { justify-content: space-evenly; color: #305080; margin: 6px 0 }
+.claimKey { justify-content: space-evenly; color: #305080; min-width: 0; margin: 6px 0 }
 .claimKey span { display: grid; justify-items: center; gap: 4px }
 .inventoryBag .claimKey { color: var(--highlight) }
+.claimCopy {
+  position: relative;
+  width: min(100%, 350px);
+  color: #305080;
+}
+.inventoryBag .claimCopy { background: #f6eacc; border: 5px solid #f6eacc; border-radius: 3px }
+.claimCopy > svg { display: block; width: 100%; height: auto }
+.claimKey .claimCopy b {
+  position: absolute;
+  inset: 2% auto auto 1%;
+  width: 28%;
+  height: 25%;
+  transform: rotate(-5deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px dashed;
+  font: bold clamp(10px, 2.9vw, 14px) monospace;
+}
+.claimCopy b svg { width: 28%; height: 80% }
 .claimDesk p { margin: 20px 0; font-size: 15px; line-height: 1.5 }
 .claimActions button {
   display: grid;
@@ -162,6 +183,8 @@
   .claimDesk .claimActions button { padding-block: 8px }
   .claimPaper { padding: 8px 12px; font-size: 13px }
   .claimKey { margin: 2px 0 }
+  .claimCopy { max-width: 245px }
+  .claimKey .claimCopy b { font-size: 11px }
   .claimSet { max-width: 300px; margin-inline: auto; padding: 9px }
   .claimTube { height: clamp(120px, 39vh, 152px) }
   .claimFront { gap: 5px; padding: 6px 4px }

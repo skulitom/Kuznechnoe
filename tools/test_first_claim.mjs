@@ -3,6 +3,8 @@ import test from 'node:test'
 import { play } from '../src/gameMode.js'
 import { pocket } from '../src/pocket.js'
 import { marks, channels } from '../src/claimPlan.js'
+import { claimNote } from '../src/claimDesk.js'
+import { english, toggleLanguage } from '../src/language.js'
 import { dayPlan, questMask } from '../src/questTracker.js'
 import { changeWear, kinds, space } from '../src/lostPlan.js'
 import { foodIds } from '../src/foodPlan.js'
@@ -15,6 +17,43 @@ function file(initial = {}) {
 }
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
+
+test('the sketch in Objectives keeps the personal mark and only shows the shop after a duplicate', t => {
+  const initial = english, icon = () => ''
+  t.after(() => { if (english !== initial) toggleLanguage() })
+  const load = file(), bag = load()
+  assert.equal(claimNote(bag, icon), '')
+  assert.ok(bag.fileClaim('read'))
+  assert.match(claimNote(bag, icon), /карандашом|pencil/)
+  assert.doesNotMatch(claimNote(bag, icon), /СОЛНЫШКО/)
+  assert.ok(bag.fileClaim('fish', '22,-18'))
+  assert.doesNotMatch(claimNote(bag, icon), /СОЛНЫШКО/)
+  assert.ok(bag.fileClaim('copy', '31,21'))
+  for (const en of [false, true]) {
+    if (english !== en) toggleLanguage()
+    const art = claimNote(load(), icon)
+    assert.match(art, /СОЛНЫШКО/)
+    assert.ok(art.includes(en ? 'Fish' : 'Рыба'))
+    assert.ok(art.includes(en ? 'four bins' : 'четырёх баков'))
+  }
+  assert.ok(bag.fileClaim('tune', 8))
+  assert.doesNotMatch(claimNote(bag, icon), /СОЛНЫШКО/)
+})
+
+test('only an unanswered personal mark excludes the original lid', () => {
+  const load = file(), bag = load()
+  assert.ok(bag.fileClaim('read'))
+  assert.equal(bag.replyFrom, undefined)
+  assert.ok(bag.fileClaim('pine', '22,-18'))
+  const posted = load()
+  assert.equal(posted.claim.source, '22,-18')
+  assert.equal(posted.replyFrom, posted.claim.source)
+  assert.ok(!posted.fileClaim('copy', '22,-18'))
+  assert.equal(posted.replyFrom, '22,-18')
+  assert.ok(posted.fileClaim('copy', '31,21'))
+  assert.equal(load().claim.source, '22,-18')
+  assert.equal(load().replyFrom, undefined)
+})
 
 test('the slip is optional and there is no early pickup, even with a full crew journal', () => {
   for (const [i, mark] of marks.entries()) {

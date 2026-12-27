@@ -51,6 +51,28 @@ test('an open stack moves as a unit and can only be recalled at its starting poi
   assert.equal(load().parcel, null)
 })
 
+test('only ready personal parcels make other lids answer, including after a reload', () => {
+  const { load } = visit({ food: { alenka: 1, buratino: 1, 'home-tea': 1 } })
+  const bag = load()
+  assert.ok(bag.deposit('alenka', a, 2, true, true))
+  assert.ok(bag.deposit('buratino', b, 2))
+  assert.ok(bag.deposit('home-tea', a, 2))
+  assert.equal(load().replyFrom, undefined)
+  assert.ok(bag.expedite())
+  assert.equal(load().replyFrom, b)
+  bag.nextDay()
+  const morning = load()
+  assert.equal(morning.replyFrom, '*')
+  assert.ok(morning.clip('ear', null))
+  assert.equal(load().replyFrom, undefined)
+  assert.ok(morning.clip('ear', 'token'))
+  assert.equal(morning.replyFrom, '*')
+  assert.ok(morning.collect(a, 'buratino'))
+  assert.equal(load().replyFrom, a)
+  assert.ok(morning.collect(b, 'alenka') && morning.collect(b, 'home-tea'))
+  assert.equal(load().replyFrom, undefined)
+})
+
 test('a delivery waits through later mornings and merges once with new supplies', () => {
   const { load } = visit({ food: { alenka: 7, buratino: 1, 'home-tea': 2 } })
   const bag = load()
