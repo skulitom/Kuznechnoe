@@ -1,8 +1,9 @@
 // In a thunderstorm the power fails across the whole town, and comes back.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { DataUtils, MeshBasicMaterial, Group, Mesh, Scene } from 'three'
-import { roomLight } from '../src/atmosphere.js'
+import { DataUtils, MeshBasicMaterial, Group, Mesh, Scene, ShaderLib, ShaderMaterial } from 'three'
+import { atmosphere, outdoorMaterials, roomLight } from '../src/atmosphere.js'
+import { sceneOutput } from '../src/sceneOutput.js'
 import { lampNames, lampOn, switchedOn, toggleLamp } from '../src/flatLamps.js'
 import { flatLight, tiles } from '../src/flatLight.js'
 import { flames } from '../src/candles.js'
@@ -168,30 +169,76 @@ test('shops go dark, and the substation keeps the weak lamp of its batteries', (
   assert.ok(roomLevel(storm({ mains: 0 })) < 0.05 && roomLevel(storm({ mains: 0, timeOfDay: 'daytime' })) > 0.3)
 })
 
-test('the shops only get other programs when the first storm gathers, also those fitted out later', () => {
-  const scene = new Scene(), shop = lamplit(new Group()), house = new Group(), goods = new MeshBasicMaterial(), street = new MeshBasicMaterial(), own = new MeshBasicMaterial()
+test('the hall and shops share one lamp level from their first draw through repeated storms', () => {
+  const scene = new Scene(), climate = atmosphere(), renderer = {}, materials = outdoorMaterials(climate)
+  const output = sceneOutput(renderer, materials.prepare, materials.variant)
+  const lamps = roomLamps(climate.flashlight, output.prepare)
+  function compile(material) {
+    const shader = { ...ShaderLib.basic, uniforms: {} }
+    material.onBeforeCompile(shader, renderer)
+    return shader
+  }
+  const hall = lamplit(new Group()), wall = new MeshBasicMaterial()
+  wall.userData.cabin = true
+  const early = new Mesh(undefined, wall)
+  hall.add(early)
+  scene.add(hall)
+  // The station hall can be compiled while the town is still being built.
+  materials.outside(wall)
+  output.prepare(wall)
+  lamps.added(early)
+  const station = compile(wall)
+  output.attach(scene, lamps.added)
+  const shop = lamplit(new Group()), goods = new MeshBasicMaterial(), detail = new MeshBasicMaterial()
+  detail.onBeforeCompile = shader => { shader.uniforms.price = { value: 12 } }
+  shop.add(new Mesh(undefined, goods), new Mesh(undefined, [goods, detail]))
+  scene.add(shop)
+  const stock = compile(goods)
+  for (const shader of [station, stock, compile(detail)]) {
+    assert.equal(shader.fragmentShader.match(/vec3 bareColor;/g).length, 1)
+    assert.equal(shader.fragmentShader.match(/vec3 beamLight\(/g).length, 1)
+    assert.match(shader.fragmentShader, /beamLight\(bareColor\)/)
+    assert.match(shader.fragmentShader, /if \(toScreen\)/)
+    assert.equal(shader.uniforms.flashlight, climate.flashlight)
+    assert.equal(shader.uniforms.roomLamps, station.uniforms.roomLamps)
+  }
+  assert.notEqual(goods.customProgramCacheKey(), detail.customProgramCacheKey())
+  assert.equal(compile(detail).uniforms.price.value, 12)
+  const keys = () => [wall, goods, detail].map(m => [m.version, m.customProgramCacheKey()])
+  const initial = keys()
+  assert.equal(stock.uniforms.roomLamps.value, 1)
+  for (let i = 0; i < 2; i++) {
+    for (const state of [storm(), storm({ mains: .4 }), storm({ mains: 0 }), storm({ weather: 'clear' })]) {
+      lamps.update(state)
+      assert.equal(stock.uniforms.roomLamps.value, roomLevel(state))
+      assert.deepEqual(keys(), initial)
+    }
+  }
+  lamps.update(storm({ mains: 0 }))
+  const more = new MeshBasicMaterial()
+  shop.add(new Mesh(undefined, more))
+  assert.equal(compile(more).uniforms.roomLamps, stock.uniforms.roomLamps)
+  assert.ok(stock.uniforms.roomLamps.value < .05)
+})
+
+test('the street, substation, handheld things and custom shaders keep their own light', () => {
+  const scene = new Scene(), shop = lamplit(new Group()), house = new Group()
   house.userData.lamplit = false
-  shop.add(new Mesh(undefined, goods), house)
+  const street = new MeshBasicMaterial(), own = new MeshBasicMaterial(), held = new MeshBasicMaterial()
+  const late = new MeshBasicMaterial(), custom = new ShaderMaterial()
+  held.userData.held = late.userData.late = true
+  shop.add(house, new Mesh(undefined, [held, late, custom]))
   house.add(new Mesh(undefined, own))
   scene.add(shop, new Mesh(undefined, street))
-  const torch = { value: 1 }, lamps = roomLamps(torch), key = goods.customProgramCacheKey()
-  assert.equal(lamps.gather(scene, storm({ weather: 'rain' })), false)
-  assert.equal(goods.customProgramCacheKey(), key)
-  assert.equal(lamps.gather(scene, storm()), true)
-  assert.equal(lamps.gather(scene, storm()), false)
-  assert.deepEqual([goods, street, own].map(lamps.wired), [true, false, false])
-  assert.notEqual(goods.customProgramCacheKey(), key)
-  const more = new Mesh(undefined, new MeshBasicMaterial())
-  shop.add(more)
-  lamps.added(more)
-  assert.ok(lamps.wired(more.material))
-  const shader = { uniforms: {}, vertexShader: '', fragmentShader: 'void main(){\n#include <opaque_fragment>\n#include <colorspace_fragment>\n}' }
-  goods.onBeforeCompile(shader)
-  assert.equal(shader.fragmentShader.split('vec3 bareColor;').length, 2)
-  assert.match(shader.fragmentShader, /beamLight\(bareColor\)/, 'a flashlight shines in the dark shop')
-  assert.equal(shader.uniforms.flashlight, torch)
-  lamps.gather(scene, storm({ mains: 0 }))
-  assert.ok(shader.uniforms.roomLamps.value < 0.05)
+  const output = sceneOutput({}), lamps = roomLamps({}, output.prepare)
+  output.attach(scene, lamps.added)
+  lamps.update(storm({ mains: 0 }))
+  for (const material of [street, own, held, late, custom]) {
+    const shader = { ...ShaderLib.basic, uniforms: {} }
+    material.onBeforeCompile(shader)
+    assert.ok(!shader.uniforms.roomLamps)
+    assert.doesNotMatch(material.customProgramCacheKey(), /-lamps/)
+  }
 })
 
 test('whatever hums falls silent, and the clocks tick on', () => {

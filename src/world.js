@@ -228,9 +228,11 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // the walk would stop for each of them.
   const materials = outdoorMaterials(climate, misty || !parallel)
   const output = sceneOutput(renderer, materials.prepare, materials.variant)
+  const shopLamps = roomLamps(climate.flashlight, output.prepare)
   function dress(object) {
     if (object !== dome) materials.outside(object.material)
     for (const material of [object.material].flat()) output.prepare(material)
+    shopLamps.added(object)
   }
 
   // The programs need the texture handles, but no pixels or vertices yet.
@@ -714,7 +716,6 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   await rest()
   cullCells(scene)
   const limitHaze = hazeCells(scene)
-  const shopLamps = roomLamps(climate.flashlight)
   output.attach(scene, object => {
     skipEmpty(object)
     shopLamps.added(object)
@@ -835,7 +836,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // A software renderer usually rests while the walker stands still.
     if (software) movingWindows = !indoors && (driftingSmoke || movingYards || draining || climate.windowTime.value >= 0 && nearHouse(x, z) < 40)
     gatherMist(state, camera, indoors, time, reduced)
-    if (shopLamps.gather(scene, state)) changePrograms(renderer, scene, camera, shopLamps.wired)
+    shopLamps.update(state)
     showHearths(mode === 'walk' || !at ? hearth?.fires : null, camera, time, Math.min(.1, Math.max(0, time - (burned ?? time))), pixels.height, state.weather === 'thunderstorm' ? 1.6 : 1)
     burned = time
     showLightning(state.weather === 'thunderstorm' ? state.lightning : null)
