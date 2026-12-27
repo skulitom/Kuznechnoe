@@ -14,13 +14,27 @@ function shop(data = {}) {
   return { load: () => pocket(undefined, () => store, null), store }
 }
 
+test('the +2 puffer takes four basic purchases worth of savings, with no charge for falling short', () => {
+  const { load } = shop({ neural: true, roubles: 195 })
+  const bag = load()
+  for (const id of ['teal', 'hoodieOrange', 'stripeKnit', 'trousers']) assert.equal(garments[id].price, 50)
+  assert.equal(garments.jeans.price, 75)
+  assert.equal(garments.puffer.price, 200)
+  assert.equal(bag.buyGarment('puffer'), false)
+  assert.equal(bag.roubles, 195)
+  assert.equal(bag.recycle(1, true), 5)
+  assert.ok(bag.buyGarment('puffer'))
+  assert.equal(load().roubles, 0)
+  assert.equal(load().top, 'puffer')
+})
+
 test('one receipt pays for a garment, wears it and leaves the other slot alone', () => {
-  const { load } = shop({ roubles: 30 })
+  const { load } = shop({ roubles: garments.jeans.price + garments.teal.price })
   const bag = load()
   assert.equal(bag.buyGarment('jeans'), true)
   assert.equal(bag.buyGarment('jeans'), false)
   assert.equal(bag.buyGarment('puffer'), false)
-  assert.equal(bag.roubles, 10)
+  assert.equal(bag.roubles, garments.teal.price)
   assert.equal(bag.buyGarment('teal'), true)
   const again = load()
   assert.equal(again.roubles, 0)
@@ -36,9 +50,9 @@ test('one receipt pays for a garment, wears it and leaves the other slot alone',
 })
 
 test('an unwritable receipt undoes both the change of clothes and the charge', () => {
-  const { load, store } = shop({ roubles: 100 })
+  const { load, store } = shop({ roubles: garments.teal.price + garments.puffer.price })
   const bag = load()
-  bag.buyGarment('teal')
+  assert.ok(bag.buyGarment('teal'))
   const before = bag.state()
   store.setItem = () => { throw Error('full') }
   for (const id of ['puffer', 'trousers']) {
@@ -64,7 +78,7 @@ test('only owned garments in the right slots can be restored or worn', () => {
 })
 
 test('Explore has free fittings and a separate wardrobe from each story', () => {
-  const { load } = shop({ roubles: 10 })
+  const { load } = shop({ roubles: garments.teal.price })
   assert.ok(load().buyGarment('teal'))
   play('explore')
   const bag = load()

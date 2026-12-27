@@ -14,31 +14,32 @@ def shop(p):
     before = state(p)['phone']['resistance']
     p.wait_for_function("""() => {
         const b = document.querySelector('#shopDoor')
-        return !b.hidden && b.textContent.includes('Red puffer')
+        return !b.hidden && b.textContent.includes('Red puffer · 200 ₽')
     }""")
     p.keyboard.press('e')
     buy = wardrobe(p)
-    assert '25 ₽' in buy.inner_text()
+    assert '200 ₽' in buy.inner_text()
     assert 'Cold +2 · Heat −2' in p.inner_text('.fittingDetail')
     p.click('[data-garment=teal]')
-    assert '10 ₽' in buy.inner_text()
-    assert state(p)['phone']['roubles'] == 45
+    assert '50 ₽' in buy.inner_text()
+    assert state(p)['phone']['roubles'] == 275
     assert state(p)['phone']['resistance'] == before
     p.keyboard.press('Escape')
     assert 'wardrobe' not in state(p)['phone']
     p.keyboard.press('e')
     buy = wardrobe(p)
     buy.click()
-    until(p, 's.phone.outfit?.top==="puffer" && s.phone.roubles===20')
+    until(p, 's.phone.outfit?.top==="puffer" && s.phone.roubles===75')
     assert buy.is_disabled()
     p.click('[data-garment=jeans]')
+    assert '75 ₽' in buy.inner_text()
     assert p.inner_text('.fittingDetail strong') == 'Cold +1'
     buy.click()
     until(p, 's.phone.outfit.bottom==="jeans" && s.phone.roubles===0')
     after = state(p)['phone']['resistance']
     assert after['cold'] == before['cold'] + 3 and after['heat'] == before['heat'] - 2
     p.click('[data-garment=hoodieOrange]')
-    assert buy.is_disabled() and '15 ₽' in p.inner_text('.fittingDetail')
+    assert buy.is_disabled() and '50 ₽' in p.inner_text('.fittingDetail')
     p.keyboard.press('Escape')
     p.keyboard.press('i')
     p.click('[data-wardrobe]')
@@ -80,7 +81,7 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         b, c = browser(pw)
         try:
-            c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= '{"neural":true,"roubles":45}'""")
+            c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= '{"neural":true,"roubles":275}'""")
             p = visit(c, '?lang=en&game=tuesday' + rail)
             shop(p)
             p.reload(timeout=120000)
