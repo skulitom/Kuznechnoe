@@ -135,12 +135,27 @@ export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surfa
   panel([0, -8.65], [0, 0], eave)
   // The shallow profiled roof runs behind a taller cross gable over the door.
   const ridge = 7.161
-  const plane = (pts, col, slope) => {
-    tops.roof?.face(pts.map((p) => local(...p)), undefined, true, 0, undefined, slope)
-    tin.face(
-      pts.map((p) => local(...p)),
-      col,
-    )
+  function foldedSheet(pts, folds, col, crest, slope) {
+    // The walker still crosses one smooth plane. Fold the visible sheet
+    // into shallow trapezoids without a separate cylinder over each seam.
+    const corners = pts.map(p => local(...p))
+    tops.roof?.face(corners, undefined, true, 0, undefined, slope)
+    const [a, b, c, d] = corners
+    let low = a, high = d
+    function strip(t, lift, tint) {
+      const l = a.clone().lerp(b, t), h = d.clone().lerp(c, t)
+      l.y += lift
+      h.y += lift
+      tin.face([low, l, h, high], tint)
+      low = l
+      high = h
+    }
+    for (let i = 0; i < folds; i++) {
+      strip((i + .16) / folds, .016, col)
+      strip((i + .29) / folds, .016, crest)
+      strip((i + .45) / folds, 0, col)
+      strip((i + 1) / folds, 0, col)
+    }
   }
   for (const [u, w, width, depth] of [[4.065, -4.315, 8.73, 7.186], [10.32, -7.341, 3.96, 1.12]])
     tops.roof?.face([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => local(u + i * width / 2, ridge + .05, w + j * depth / 2)))
@@ -151,21 +166,23 @@ export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surfa
     // The front apron stops at the return of the brick gable.
     const end = back ? 12.29 : 8.36
     const toe = eave - 0.136
-    plane(
+    foldedSheet(
       [
         [-0.31, toe, edge],
         [end, toe, edge],
         [end, ridge, edge + (back ? 1.22 : -1.22)],
         [-0.31, ridge, edge + (back ? 1.22 : -1.22)],
       ],
-      roof,
+      back ? 119 : 82, roof, 0x655d37,
       // Too steep for hands to pull up on, but it carries whoever comes down it from the flat top.
       1.5,
     )
-    for (let a = -0.268; a < end; a += 0.106) {
-      tube([a, toe, edge], [a, ridge, edge + (back ? 1.22 : -1.22)], 0.0126, 0x655d37)
-    }
-    box((end - 0.31) / 2, toe - 0.041, edge, end + 0.31, 0.109, 0.084, 0x35382c)
+    const mid = (end - .31) / 2, out = back ? -1 : 1
+    // Box gutter with a rolled lip and straps back to the wall.
+    box(mid, toe - .049, edge, end + .31, .114, .156, 0x35382c)
+    box(mid, toe, edge + out * .075, end + .33, .031, .032, 0x6a6855)
+    for (let a = .57; a < end; a += 1.46)
+      box(a, toe - .103, edge - out * .18, .048, .046, .524, 0x4b473c)
   }
   for (const u of [-0.015, 12.015])
     tin.face(
@@ -197,25 +214,25 @@ export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surfa
   for (const u of [8.36, 12]) {
     const depth = u > 10 ? -6.807 : -0.842
     brick.face(
-      [local(u, 5.61, 0), local(u, 5.61, depth), local(u, 7.146, depth), local(u, 7.146, 0)],
+      [local(u, 5.61, 0), local(u, 5.61, depth), local(u, 7.114, depth), local(u, 7.114, 0)],
       0xffffff,
       [0, 0, -depth / 4.16, 0, -depth / 4.16, 0.5, 0, 0.5],
     )
     const a = 10.18 + (u - 10.18) * 1.124
-    plane(
+    tin.face([local(u, 6.906, 0), local(a, 6.906, 0), local(a, 6.906, depth), local(u, 6.906, depth)], 0x625e56)
+    foldedSheet(
       [
         [a, 6.906, 0.382],
         [a, 6.906, -6.84],
         [10.18, peak + 0.083, -6.84],
         [10.18, peak + 0.083, 0.382],
       ],
-      0x62605c,
+      66, 0x62605c, 0x82837f,
     )
-    for (let j = 0; j < 66; j++) {
-      const w = 0.38 - j * 0.11
-      tube([a, 6.906, w], [10.18, peak + 0.083, w], 0.0119, j % 5 ? 0x787975 : 0x969896)
-    }
-    tube([a, 6.906, 0.39], [10.18, peak + 0.083, 0.39], 0.05, 0x787976)
+    // Fold down the gable verge and turn the hem back under the sheet.
+    const edge = (w, drop) => [local(a, 6.906 - drop, w), local(10.18, peak + .083 - drop, w)]
+    tin.face([...edge(.382, -.018), ...edge(.382, .119).reverse()], 0x787976)
+    tin.face([...edge(.382, .119), ...edge(.312, .119).reverse()], 0x504f48)
   }
   box(10.18, peak + 0.11, -3.228, 0.135, 0.103, 7.265, 0x908e81)
   // Sashes have depth, metal lintels and a slightly projecting drip edge.
@@ -320,13 +337,9 @@ export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surfa
     [8.025, cy(0), 0], [11.815, cy(0), 0],
     [11.815, cy(1.839), 1.839], [8.025, cy(1.839), 1.839],
   ]
-  plane(canopy, 0x66665d)
+  foldedSheet(canopy, 43, 0x66665d, 0x92928c)
   tops.roof.face(canopy.map(p => local(...p)), undefined, false, 0.016)
   tops.roof.ledges?.push([local(8.025, cy(1.85), 1.85), local(11.815, cy(1.85), 1.85)])
-  for (let j = 0; j < 43; j++) {
-    const a = 8.043 + j * 0.089
-    tube([a, cy(0), 0], [a, cy(1.85), 1.85], 0.016, 0x92928c)
-  }
   box(9.92, cy(1.82) - 0.054, 1.796, 3.796, 0.106, 0.065, 0x4c4b43)
   // Fold the sheet down over both ends. Carry the braces through to
   // the wall plates rather than leaving their lower ends in mid-air.
@@ -351,12 +364,18 @@ export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surfa
   box(0.78, 2.604, 0.174, 0.116, 0.137, 0.289, grey)
   box(0.715, 2.605, 0.341, 0.259, 0.131, 0.161, cream, -0.3)
   box(0.584, 2.606, 0.315, 0.031, 0.093, 0.089, 0x232420)
+  // The higher gutter runs along the side wall into the front downpipe.
   tube([12.232, 6.87, -6.85], [12.232, 6.87, 0.382], 0.077, 0x56534d)
+  box(12.299, 6.891, -3.234, .033, .027, 7.249, 0x88867d)
+  for (let w = -.19; w > -6.85; w -= 1.28)
+    box(12.15, 6.805, w, .331, .051, .064, 0x59554e)
   for (const a of [0.178, 11.818]) {
     const high = a > 10
     const bend = high ? 6.442 : 5.138
+    const [x, y, z] = high ? [12.232, 6.86, .16] : [a, 5.464, .427]
+    tube([x, y, z], [x, y - .134, z], .094, 0x584e43)
     tube([a, -0.464, 0.148], [a, bend, 0.148], 0.059, 0x644336)
-    tube([a, bend, 0.148], high ? [12.232, 6.86, 0.16] : [a, 5.464, 0.427], 0.061, 0x614036)
+    tube([a, bend, 0.148], [x, y - .098, z], 0.061, 0x614036)
     for (let j = 0; j < bend; j += 1.44) box(a, j, 0.106, 0.148, 0.053, 0.246, 0x59352a)
     tube([a, -0.454, 0.148], [a, -0.544, 0.343], 0.061, 0x4a3931)
   }
