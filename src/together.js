@@ -525,7 +525,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       invalidate()
       return pose ? angels().requested(text, pose) : angels().receive(text)
     },
-    angelNews: () => angels().news(),
+    angelNews: () => angels().snapshot(),
     onRope(text, pose) {
       invalidate()
       return pose ? ropes().requested(text, pose) : ropes().receive(text)

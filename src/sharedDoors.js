@@ -83,8 +83,11 @@ export function sharedDoors(s, now = () => performance.now()) {
     match(text, settle) {
       let moved = false
       ;[...text].forEach((digit, i) => {
-        if (+digit > 0 === (settle ? wayOf(i) : last[i]) > 0 || (!settle && now() - (mine.get(i) ?? -Infinity) < 1200)) return
-        set(i, +digit, null, settle)
+        const way = +digit, here = settle ? wayOf(i) : last[i]
+        if (way === here || (!settle && now() - (mine.get(i) ?? -Infinity) < 1200)) return
+        // Both sides can have an open door and disagree on its direction.
+        // Resolve that one silently without swinging it through a walker.
+        set(i, way, null, settle || (here > 0 && way > 0))
         moved = true
       })
       return moved

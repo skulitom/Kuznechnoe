@@ -14,6 +14,7 @@ export function angelPlay({ s, player, soft = () => true, friends = () => [], fi
   // As with things on the ground, visiting a friend's world only swaps it in.
   const own = angelField(), shared = angelField()
   const field = () => guest() ? shared : own
+  const news = () => own.list.map(writeAngel)
   let mine = null, phase = 0, goal = 0, falling = 0, pressed = false, told = 0, swishes = 0
   let known = '', found, settled
   const cover = () => Math.round((s.freshSnow || 0) * 255)
@@ -151,10 +152,15 @@ export function angelPlay({ s, player, soft = () => true, friends = () => [], fi
       return true
     },
     receive(text) {
+      // Replace the previous host's field, even when the new snow is untouched.
+      if (text === 'all') {
+        shared.clear()
+        return true
+      }
       const angel = readAngel(text)
       return !!angel && shared.add(angel)
     },
-    news: () => own.list.map(writeAngel),
+    news, snapshot: () => ['all', ...news()],
     // The host has left, and those of the walk are looked after here from now on.
     adopt() {
       own.clear()
