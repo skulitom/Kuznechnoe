@@ -37,10 +37,11 @@ export function exploreView(view) {
   return null
 }
 
-// Called after Together has stored its final step and before the tab goes
-// away. Never publish a live player's identity merely for switching tabs.
-export function keepForLater(s, browser = window) {
+// Together stores its final step before the tab goes away. Never publish
+// a live player's identity merely for switching tabs.
+export function keepForLater(s, browser = window, closing = true) {
   const place = read(placeKey, browser), group = savedGroup(browser)
+  if (group && !closing) return
   if (!group && !walk(place) && !exploreView(place)) return
   const { season, weather, timeOfDay, event } = s
   const save = { game, crew, at: Date.now(), place, sky: { season, weather, timeOfDay, event } }

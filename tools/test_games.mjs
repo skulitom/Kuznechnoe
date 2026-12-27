@@ -129,6 +129,8 @@ test('a shared visit carries its own world and identity only to the first player
     townBook(original).keep(theirs, mine)
     keepGroup(group, original)
     keepPlace(spot, original)
+    keepForLater(sky, original, false)
+    assert.equal(original.localStorage.getItem(resumeKey), null, 'a live player only changed tabs')
     keepForLater(sky, original)
     const fresh = reopen(original), other = reopen(original)
     assert.ok(showTitle(fresh))

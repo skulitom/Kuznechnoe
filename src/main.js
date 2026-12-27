@@ -5423,9 +5423,14 @@ async function start(resumeView) {
   const track = journal && mountQuest({ app: el('app'), icon, s, bag })
   back ??= pageHistory()
   back.sync()
-  remember = () => {
+  const rememberPlace = (place, closing = false) => {
+    keepPlace(place || exploreView(s.mode === 'map' ? { mode: 'map', ...chart.view } : s))
+    if (closing || !friends.active) keepForLater(s, window, closing)
+  }
+  remember = (closing = false) => {
     if (discarded) return
     const place = views.checkpoint(player)
+    rememberPlace(place, closing)
     if (s.watch && friends.schedulesBlasts && !friends.visiting) {
       s.watch.save()
       if (s.watch.saved) {
@@ -5435,13 +5440,9 @@ async function start(resumeView) {
       }
     }
     bag.keepForage()
-    keepPlace(place || exploreView(s.mode === 'map' ? { mode: 'map', ...chart.view } : s))
     mapper?.save()
   }
-  window.addEventListener('pagehide', e => {
-    remember()
-    if (!discarded && !e.persisted) keepForLater(s)
-  })
+  window.addEventListener('pagehide', e => remember(!e.persisted))
   document.addEventListener('visibilitychange', () => document.hidden && remember())
   if (story()) {
     // The same story can also be open in a second tab or the back cache.
@@ -5843,6 +5844,9 @@ async function start(resumeView) {
     loop.draw()
   }
   await world?.shown()
+  // A browser may close a busy tab before the final pagehide reaches us.
+  // Have a starting point ready even if the player leaves immediately.
+  if (!discarded && !friends.active) rememberPlace(views.checkpoint(player))
   closeTips()
   el('loading').remove()
   if (waking) {
