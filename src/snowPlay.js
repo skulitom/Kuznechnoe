@@ -5,6 +5,8 @@ import { isCan } from './sprayPlan.js'
 import { isCracker } from './crackerPlan.js'
 import { food, isFood, isRest, staysInHand } from './foodPlan.js'
 import { isFind } from './foragePlan.js'
+import { isPaper } from './paperPlan.js'
+import { story } from './gameMode.js'
 import { fall } from './rooms.js'
 import { leavesAt, swingTime } from './throwPose.js'
 import { pickupTime } from './carryMotion.js'
@@ -132,6 +134,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     s.cracker = isCracker(item) ? item : null
     s.finds = isFind(item) ? item : null
     s.food = isFood(item) ? item : null
+    s.paper = isPaper(item) && story() ? item : null
     thrown = -1
     // An empty bottle is already in the hand.
     if (!emptied) liftFrom(source, item && at)
@@ -178,7 +181,7 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
     return player.snowDepth ? player.snowDepth(x, z) > packedDepth : top > base + packedDepth
   }
   function action(at) {
-    if (s.mode !== 'walk' || s.season !== 3 || s.wave || s.binoculars || s.lens || s.rocket || s.sparkler || s.can || s.cracker || s.finds || s.food ||
+    if (s.mode !== 'walk' || s.season !== 3 || s.wave || s.binoculars || s.lens || s.rocket || s.sparkler || s.can || s.cracker || s.finds || s.food || s.paper ||
         s.swimming || player.climbing) return
     if (s.snowball) return 'throw'
     const spot = !player.onRoof && !s.jump && !indoors(s.x, s.z) && snowTarget(s)

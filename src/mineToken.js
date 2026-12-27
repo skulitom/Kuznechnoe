@@ -6,6 +6,7 @@ import { flatDepth, flatStep, furniture } from './flatPlan.js'
 import { printerButton, studyPrinter } from './flatStudy.js'
 import { gloss, merge, part, plain } from './foodParts.js'
 import { story } from './gameMode.js'
+import { paperOrigin, paperShape } from './paperHand.js'
 import { powered } from './powerCut.js'
 import { printerRate, printerSpectrum } from './printerSignal.js'
 import { halfWidth, rise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
@@ -19,6 +20,8 @@ export const mineToken = { x, y: floor + .79, z }
 const trayDepth = studyPrinter.d + .14
 const [trayX, trayZ] = stairPoint(halfWidth + studyPrinter.x, -flatDepth - trayDepth)
 export const printerTray = { x: trayX, y: floor + .82, z: trayZ }
+const tilt = new T.Euler(-.035, -stairBay.angle, 0, 'YXZ'), feedStep = .06
+export const faxOrigin = paperOrigin(printerTray, tilt, 3 * feedStep)
 const atDesk = s => story() && !s.hasToken && !s.neural && inStudy(s)
 const waiting = s => s.claimStage === 'sent' && atDesk(s)
 const returning = s => s.claimStage === 'return' || s.claimStage === 'pending' && s.checkedDate > 0 &&
@@ -26,7 +29,11 @@ const returning = s => s.claimStage === 'return' || s.claimStage === 'pending' &
 
 function printerPage(s) {
   if (!story() || !inStudy(s)) return
-  if (!s.neural && !s.hasToken && s.claimStage !== 'sent') return returning(s) ? 'return' : 'slip'
+  if (!s.neural && !s.hasToken && s.claimStage !== 'sent') {
+    if (returning(s)) return 'return'
+    if (!s.hasFax) return 'slip'
+    return
+  }
   if (s.neural && s.weighbill === 2) return 'printer'
   if (s.neural && s.benchFare === 'tray') return 'ticket'
   if (s.hasEarnings) return 'earnings'
@@ -68,7 +75,7 @@ export function printerTarget(s, eye, offBy) {
   const page = printerPage(s)
   if (!page) return
   if ((page === 'earnings' || page === 'mail' || page === 'ticket' || page === 'return') && !fedToday(s, page) && !powered(s)) return
-  return deskTarget(s, eye, offBy, printerTray, studyPrinter.x, trayDepth, page === 'return' ? 'slip' : page)
+  return deskTarget(s, eye, offBy, printerTray, studyPrinter.x, trayDepth, page)
 }
 
 function deskTarget(s, eye, offBy, at, along, from, page) {
@@ -85,8 +92,10 @@ function deskTarget(s, eye, offBy, at, along, from, page) {
   if (t < 1 && Math.abs(atChair - (left + right) / 2) < .235 && at.y + t * (y - at.y) < floor + 1.12) return
   const off = offBy(at)
   if (page) {
-    if (off < .05 + Math.atan2(.18, distance)) return page === 'slip'
-      ? { kind: 'slip', what: at, at, off } : { kind: 'quarry', what: page, at, off }
+    if (off < .05 + Math.atan2(.18, distance)) {
+      if (page === 'slip' || page === 'return') return { kind: 'slip', what: page === 'slip' ? 'fax' : at, at, off }
+      return { kind: 'quarry', what: page, at, off }
+    }
   } else if (off < .05 + Math.atan2(.115, distance)) return { kind: 'token', what: mineToken, at, off }
 }
 
@@ -129,40 +138,6 @@ function tokenModel() {
   model.position.set(x, floor + .7805, z)
   model.rotation.set(-Math.PI / 2, Math.PI - stairBay.angle, 0, 'YXZ')
   return model
-}
-
-// The leading edge is at the origin. The rest stays inside the printer
-// until it passes through the slot, a few lines at a time.
-function paperShape(copy, folded) {
-  const sheet = []
-  if (folded) {
-    // The carbon copy sits a little out of register. On the walker's
-    // right a turned corner exposes a narrow brass rim between the sheets.
-    const stock = new T.Shape().moveTo(-.024, 0).lineTo(.084, 0).lineTo(.084, .188)
-      .lineTo(-.084, .188).lineTo(-.084, .06).closePath()
-    const flap = new T.BufferGeometry()
-    flap.setAttribute('position', new T.Float32BufferAttribute([
-      -.084, .0005, .06, -.024, .0005, 0, -.037, .035, .047,
-    ], 3))
-    flap.computeVertexNormals()
-    sheet.push(
-      part(new T.BoxGeometry(.168, .001, .188), 0xa0c9cb).translate(-.012, -.0017, .082),
-      part(new T.ShapeGeometry(stock).rotateX(Math.PI / 2), 0xf3dda9).translate(0, .0005, 0),
-      part(new T.BoxGeometry(.046, .001, .009), 0xb87730).rotateY(Math.PI / 4).translate(-.061, -.0005, .022),
-      part(new T.BoxGeometry(.042, .0004, .003), 0xffe29a).rotateY(Math.PI / 4).translate(-.062, .0001, .021),
-      part(flap, (x, y) => y > .01 ? 0xfff8e3 : 0xbf9861))
-  } else sheet.push(part(new T.BoxGeometry(.168, .001, .188), copy ? 0xc8e4df : 0xf3dda9).translate(0, 0, .094))
-  function ink(x, z, w, h, color = 0x53423b) {
-    sheet.push(part(new T.BoxGeometry(w, .0006, h), color).translate(x, .001, z))
-  }
-  ink(0, .165, .14, .012, copy ? 0x165977 : 0x9f3925)
-  if (copy) ink(.045, .026, .04, .022, 0x9f3925)
-  for (let i = 0; i < 7; i++) {
-    const w = .13 - .014 * (i % 3)
-    ink(.069 - w / 2, .143 - i * .013, w, .003)
-  }
-  for (let i = 0; i < (folded ? 10 : 18); i++) ink(.002 - .004 * i, .026, .001 + i % 3 * .0008, .022)
-  return merge(sheet)
 }
 
 // A thin film on the green key. The pinhead of light is visible from
@@ -231,10 +206,11 @@ export function tokenView(scene, reduced = false) {
         const heading = Math.atan2(s.x - trayX, s.z - trayZ)
         if (Math.cos(s.yaw - heading) <= .76) return
       }
-      const shape = stock[second || folded ? page : 'slip'] ??= paperShape(second, folded)
+      const kind = ticket || report ? 'report' : page
+      const shape = stock[kind] ??= paperShape(kind)
       if (!paper) {
         scene.add(paper = new T.Mesh(shape, plain()))
-        paper.rotation.set(-.035, -stairBay.angle, 0, 'YXZ')
+        paper.rotation.copy(tilt)
       } else paper.geometry = shape
       if (second) copy = paper
       else slip = paper
@@ -247,7 +223,7 @@ export function tokenView(scene, reduced = false) {
     if (start !== undefined) {
       const t = reduced || read ? 3 : Math.min(3, Math.max(0, (time - start) * printerRate))
       const step = Math.floor(t)
-      const feed = .06 * (step + T.MathUtils.smoothstep(t - step, 0, .78))
+      const feed = feedStep * (step + T.MathUtils.smoothstep(t - step, 0, .78))
       paper.position.copy(printerTray)
       paper.translateZ(-feed)
       if (t === 3) start = undefined

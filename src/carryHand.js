@@ -27,6 +27,7 @@ import { blowTime, breathAt, breathFor, fluffLeft, puffBelow, puffReach } from '
 import { steamer } from './kitchenSpace.js'
 import { flow } from './liquid.js'
 import { foodModel } from './foodModel.js'
+import { paperModel } from './paperHand.js'
 import { food, mealPose, mealTime, openTime, plated, remainder, remains, sealed, swallow } from './foodPlan.js'
 import { lasts, lineOut, rodId, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
@@ -448,7 +449,7 @@ export function carryView(camera, ball) {
     for (const id in snacks) snacks[id].visible = false
     return inLeft = helpers[kind]
   }
-  let fist, palm, wand, spark, binoculars, steam
+  let fist, palm, wand, spark, binoculars, steam, sheet
   const tins = new Map(), gathered = {}, meals = {}, snacks = {}
   const make = {
     rocket() { if (!fist) group.add(fist = rocketHand()) },
@@ -471,6 +472,7 @@ export function carryView(camera, ball) {
       if (!['clocks', 'leaves', 'sticks', 'burs'].includes(id)) gathered[id].rotation.y = .5
     },
     meal(id) { if (!meals[id]) group.add(meals[id] = foodHand(id)) },
+    paper(id) { if (!sheet) group.add(sheet = carryHand('edge', paperModel(), id)) },
     palm() {
       if (palm) return
       palm = carryHand('ball', ball)
@@ -743,10 +745,10 @@ export function carryView(camera, ball) {
   }
   let pointing, lowering
   function draw(s, play, visible, slot, reduced, sleeveFromPoint) {
-    const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can, cracker = s.cracker, finds = s.finds, meal = s.food
+    const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can, cracker = s.cracker, finds = s.finds, meal = s.food, paper = s.paper
     camera.userData.nozzle = null
     leftWay = 'left'
-    const follow = !reduced && !cracker && !finds && !meal && play?.release < swingTime
+    const follow = !reduced && !cracker && !finds && !meal && !paper && play?.release < swingTime
     other.visible = false
     rummage?.hide()
     if (bits) bits.visible = false
@@ -771,7 +773,8 @@ export function carryView(camera, ball) {
     }
     if (lowering) lowering.age = play.lift
     pickup.reset()
-    group.visible = visible && (rocket || sparkler || can || !!cracker || !!finds || !!meal || !!s.lens || !!s.snowball || follow)
+    const bare = !(rocket || sparkler || can || cracker || finds || meal || paper || s.lens)
+    group.visible = visible && (!bare || !!s.snowball || follow)
     if (pole.at != null && (!group.visible || meal !== rodId)) {
       pole.at = undefined
       pole.cast = pole.reach = 0
@@ -791,13 +794,15 @@ export function carryView(camera, ball) {
     for (const id in gathered) gathered[id].visible = id === finds
     if (meal) make.meal(meal)
     for (const id in meals) meals[id].visible = id === meal
+    if (paper) make.paper(paper)
+    if (sheet) sheet.visible = !!paper
     sleeves(s.worn)
-    if (!rocket && !sparkler && !can && !cracker && !finds && !meal && !s.lens) make.palm()
+    if (bare) make.palm()
     if (fist) fist.visible = rocket
     if (wand) wand.visible = sparkler
     if (binoculars) binoculars.visible = !!s.lens
     for (const [id, tin] of tins) tin.visible = s.can === id
-    if (palm) palm.visible = !rocket && !sparkler && !can && !cracker && !finds && !meal && !s.lens
+    if (palm) palm.visible = bare
     dressSleeve(sleeve, slot, s)
     // An empty packet, a spent firecracker or a bare stem can still
     // take the hand down independently of the next pickup.
@@ -887,6 +892,10 @@ export function carryView(camera, ball) {
       } else mouth.set(.033, .021 + .058 * (swipe - .5), .006)
       spot.sub(mouth.applyQuaternion(other.quaternion).multiplyScalar(size))
       other.position.set(-h * .62 * wide, -h * (wait ? 1.02 + .56 * low : 1.62), -.43).lerp(spot, up)
+    } else if (paper) {
+      group.scale.setScalar(h * Math.min(2.65, camera.aspect * 3.6))
+      group.position.set(h * camera.aspect * (.64 - .04 * narrow), h * (-.57 + .16 * narrow), -.43)
+      group.rotation.set(.24, -.32, -.13)
     } else if (meal) {
       const { kind, way, lips, show, piece, crumb, portions } = meals[meal].userData, age = s.mealAge ?? Infinity
       const eating = age < mealTime[way], now = reduced || !eating ? Infinity : age, jaw = eating ? .008 * Math.sin(15 * age) : 0
@@ -1220,7 +1229,7 @@ export function carryView(camera, ball) {
       group.position.z -= .05 * s.raised + .08 * (s.strike || 0)
     }
     // The item leaves the hand as the arm comes forward, and the fingers open.
-    const shown = s.lens ? binoculars : rocket ? fist : sparkler ? wand : can ? tins.get(s.can) : cracker ? bangers[cracker] : finds ? gathered[finds] : meal ? meals[meal] : palm
+    const shown = s.lens ? binoculars : rocket ? fist : sparkler ? wand : can ? tins.get(s.can) : cracker ? bangers[cracker] : finds ? gathered[finds] : meal ? meals[meal] : paper ? sheet : palm
     if (shown?.userData.item) shown.userData.item.visible = way === 'flick' || !gone && (shown !== palm || !!s.snowball || follow) && !(meal && !s.foodLeft && meals[meal].userData.way === 'bite')
     // At point-blank range the simulated ball can burst before the
     // fingers open. Only show the latest throw while it still exists.

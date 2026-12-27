@@ -10,6 +10,7 @@ import { breakfastDishes, glass } from './teaPlan.js'
 import { archiveIds, knownActions } from './noteIds.js'
 import { fullLoop, loopBits } from './loopIds.js'
 import { readClaim, nextClaim, readPencil } from './claimPlan.js'
+import { isPaper, paperIds } from './paperPlan.js'
 import { cats, albumCats, visitors } from './cats.js'
 import { periods } from './conditions.js'
 import { hiders } from './hiders.js'
@@ -105,7 +106,7 @@ export const themes = {
 // the mushrooms, fish, radio parts, rare rockets and cassettes, and everything empty.
 export const slotKeys = '1234567890'
 export const slotOf = id => isRest(id) ? 'rests' : isTape(id) ? 'tapes' : isMushroom(id) ? 'mushrooms' : isFish(id) ? 'fish' : isPart(id) ? 'parts' : isRare(id) ? 'rares' : id
-const kept = new Set(['lens', 'rockets', 'sparklers', 'snowball', ...canIds, ...crackerIds, ...findOrder, ...foodIds.map(slotOf)])
+const kept = new Set(['lens', 'rockets', 'sparklers', 'snowball', ...canIds, ...crackerIds, ...findOrder, ...foodIds.map(slotOf), ...paperIds])
 const gearSlots = new Set(['helmet', 'watch', 'light', 'backpack', 'token', ...hatIds, ...shoeRack.map(p => p.id), ...layerRack.map(p => p.id)])
 const validPlace = (id, pos) => (kept.has(id) || gearSlots.has(id)) && Number.isInteger(pos) && pos >= 0 && pos < 100
 const equipment = new Set(['whistle', 'thermos', rodId, ropeId, sledId, discId])
@@ -192,6 +193,7 @@ function readPostmarks(data) {
 }
 
 export function heldItem(s) {
+  if (s.paper) return s.paper
   if (s.can) return s.can
   if (s.cracker) return s.cracker
   if (s.finds) return s.finds
@@ -540,6 +542,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   if (story()) for (const id of noted.devices) if (meals.has(id)) notes.devices.add(id)
   let hasToken = neural || story() && data.hasToken === true
   let claim = readClaim(story() && data.claim, hasToken || linked)
+  const papers = known(story() && data.papers, paperIds)
   let pencil = story() && claim.mark ? readPencil(data.pencil) : undefined
   let noticedRepeat = story() && (linked || hasToken || data.noticedRepeat === true)
   let checkedDate = story() && Number.isInteger(data.checkedDate) && data.checkedDate > 0 && data.checkedDate <= 999999 ? data.checkedDate : 0
@@ -615,6 +618,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const tracking = () => story() && crafts.has('ledger')
   const ledger = readLedger(tracking() && data.ledger)
   const validDay = day => Number.isInteger(day) && day > 0 && day <= 999999
+  function recordDate(day) {
+    if (!story() || noticedRepeat || !validDay(day) || day <= checkedDate) return false
+    if (checkedDate) noticedRepeat = true
+    else checkedDate = day
+    return true
+  }
   const pickups = data.banknotes ?? data.coins
   const pinned = data.calendar
   let calendar = story() && validDay(pinned?.day) && [1, 2, 3].includes(pinned.count) && pinned.count <= pinned.day
@@ -949,6 +958,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const recycleEmpties = gear => active(gear) ? cashIn('recycling') : 0
   function nextDay() {
     if (!story()) return
+    for (const id of papers) layout.delete(id)
+    papers.clear()
     flask = null
     earnings = pendingEarnings
     pendingEarnings = new Map()
@@ -1085,6 +1096,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(focusLead && { focusLead }),
       ...(linked && { archive: [...archive] }),
       ...(pencil && { pencil: pencil.slice() }),
+      ...(papers.size && { papers: [...papers] }),
       ...(claim.stage && (!neural || claim.mark) && { claim: { ...claim } }),
       ...(tracings.size && { tracings: [...tracings] }),
       ...(counterfoil && { counterfoil }),
@@ -1413,9 +1425,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return true
     },
     observeDate(day) {
-      if (!story() || noticedRepeat || !validDay(day) || day <= checkedDate) return false
-      if (checkedDate) noticedRepeat = true
-      else checkedDate = day
+      if (!recordDate(day)) return false
       save()
       return noticedRepeat
     },
@@ -1487,6 +1497,30 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return from
     },
     get claimStage() { return claimStage() },
+    hasPaper: id => story() && papers.has(id),
+    takePaper(id) {
+      if (!story() || !isPaper(id) || papers.has(id) || hasToken || claim.stage === 'sent' || claimStage() === 'return') return false
+      papers.add(id)
+      if (save(true)) return true
+      papers.delete(id)
+      return false
+    },
+    // Reading later must not rewind a claim started at a lid. Save the date
+    // and the observation together, even on a second visit to the printer.
+    readFax(day) {
+      if (!this.hasPaper('fax') || !validDay(day)) return false
+      const before = claim, read = learned.has('slip'), date = checkedDate, repeat = noticedRepeat
+      if (!claim.stage) claim = nextClaim(claim, 'read')
+      learned.add('slip')
+      const dated = recordDate(day)
+      if (read && before === claim && !dated) return true
+      if (save(true)) return true
+      if (!read) learned.delete('slip')
+      claim = before
+      checkedDate = date
+      noticedRepeat = repeat
+      return false
+    },
     get pencil() { return pencil?.slice() },
     fileClaim(action, value, drawing) {
       if (!story() || hasToken) return false

@@ -86,7 +86,7 @@ test('the reply can follow the first fax on the same day and only lifting it exp
   const atLamp = () => tokenTarget({ ...s, ...place(4.5, -2.7), claimStage: s.claimStage }, eye, () => 0)
   assert.ok(printerApproach(s, 1000))
   show(s, 3)
-  const [page] = scene.children, plain = page.geometry
+  const [page] = scene.children, fax = page.geometry
   Object.assign(s, { claimStage: 'return', claimMark: 'pine', mains: 0 })
   show(s, 4)
   assert.equal(atTray(), undefined)
@@ -97,7 +97,8 @@ test('the reply can follow the first fax on the same day and only lifting it exp
   show(s, 5)
   assert.equal(page.position.distanceTo(printerTray), 0)
   assert.ok(page.getObjectByName('pine').visible)
-  assert.notEqual(page.geometry, plain)
+  const reply = page.geometry
+  assert.notEqual(reply, fax)
   assert.equal(scene.children.length, 1)
   s.mains = 0
   show(s, 7)
@@ -111,7 +112,12 @@ test('the reply can follow the first fax on the same day and only lifting it exp
   assert.equal(atLamp().what, mineToken)
   Object.assign(s, { neural: true, hasToken: true, hasEarnings: true, mains: 1 })
   show(s, 9)
-  assert.equal(page.geometry, plain)
+  const report = page.geometry
+  assert.notEqual(report, reply)
+  assert.notEqual(report, fax, 'the earnings sheet must not show the bin or the paired stamps')
+  Object.assign(s, { hasEarnings: false, hasMail: true })
+  show(s, 10)
+  assert.equal(page.geometry, report)
 })
 
 test('the turned corner, brass rim and blue copy are visible from the front of the real desk', () => {

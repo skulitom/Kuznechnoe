@@ -216,7 +216,8 @@ import { deckId, isTape, tapeNumber } from './tapeList.js'
 import { toolOf } from './fitPlan.js'
 import { advanceSample, discoveryLog } from './crewSave.js'
 import { storyClock } from './storyClock.js'
-import { printerApproach, printerTarget, printerTray, tokenTarget } from './mineToken.js'
+import { faxOrigin, printerApproach, printerTarget, printerTray, tokenTarget } from './mineToken.js'
+import { isPaper } from './paperPlan.js'
 import { hasLight } from './wornTools.js'
 import { scalePoint } from './quarryPath.js'
 import { matchStep, nextSheet, scaleMarks, spareJaw, syncSpareJaw, worksLabel, worksSheet, worksTarget } from './quarryShift.js'
@@ -538,6 +539,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get hasToken() { return bag.hasToken },
   get receiver() { return bag.receiver },
   get claimStage() { return bag.claimStage },
+  get hasFax() { return bag.hasPaper('fax') },
   get replyFrom() { return this.claimStage === 'posted' || this.overnight?.gear ? bag.replyFrom : undefined },
   get checkedDate() { return bag.checkedDate },
   get claimMark() { return bag.claim.mark },
@@ -644,7 +646,7 @@ const keyboard = walkKeyboard({ s, modal, canvas, keys, tuning, hint })
 const { standStill } = keyboard
 const wrist = wristGlance(el('app'), s, bag)
 
-const belt = makeBelt({ root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, uses: deckUses, openBag: () => phone.open('inventory') })
+const belt = makeBelt({ root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, uses: heldActions, openBag: () => phone.open('inventory') })
 // Words are for keys, and for what somebody would be stuck without. The rest is a sign.
 function tell(text, ms = 3300) {
   clearTimeout(toastTimer)
@@ -1943,6 +1945,7 @@ function endPress() {
 // the next one, and after the last the hand is empty. Cassettes have keys of their own for that.
 function toggleItem(id) {
   if (world.cats.petting) return
+  if (isPaper(id)) return bag.hasPaper(id) && take(s.paper === id ? null : id)
   if (shared(id)) {
     const all = carried(s, bag).filter(i => i.slot === id).map(i => i.id), at = all.indexOf(s.food)
     return all.length ? take(id === 'tapes' && at >= 0 ? null : all[at + 1] ?? null) : belt.show()
@@ -1986,6 +1989,7 @@ function syncNozzle() {
 // Lay down what is in the hand, or something straight from the bag.
 function putDown(id, packed = false) {
   if (s.mode !== 'walk' || world.cats.petting) return
+  if (isPaper(id ?? s.paper)) return s.paper && (!id || id === s.paper) && take(null)
   if (!isHat(id) && (s.tapes || (id ?? s.food) === deckId)) return putDeck()
   if (!id && !heldItem(s)) return belt.show()
   const done = tosses.put(id, packed)
@@ -2146,8 +2150,9 @@ function examine() {
   if (canInspect(s)) inspector.open()
   else if (!heldItem(s)) belt.show()
 }
-// Cassette player controls for the quick selection bar.
-function deckUses() {
+// Context actions for the quick selection bar.
+function heldActions() {
+  if (s.paper) return [{ key: lastHand() === 'pad' ? 'RT' : 'R', shape: Scan, name: tr('Осмотреть', 'Inspect'), run: examine }]
   if (!music?.mine()) return []
   const held = s.food === deckId, touch = !finePointer(), pad = lastHand() === 'pad', { on } = s.deck
   return [
@@ -2943,6 +2948,11 @@ function interact(expected) {
   else if (kind === 'heavy') heavy.use(what)
   else if (kind === 'railway') {
     openRailway({ s, bag, what, modal, dialog, icon, sound: id => ambience.forage(id, at), blocked: () => turningDay || friends.waiting })
+  } else if (kind === 'slip' && what === 'fax') {
+    if (turningDay || friends.waiting || printerTarget(s, walkEye, offBy)?.what !== what) return
+    if (!bag.takePaper(what)) return tell(tr('Не удалось сохранить. Факс остался в лотке.', 'Couldn’t save. The fax is still in the tray.'))
+    ambience.forage('rustle', at)
+    take(what, { [what]: 1 }, faxOrigin)
   } else if (kind === 'slip' || kind === 'claim' || kind === 'tune') {
     syncTube = openClaim({ kind, what, bag, day: s.watch.day, icon, modal, dialog: walkDialog,
       empties: tosses.empties(), tidy: () => tosses.tidy(),
@@ -3285,7 +3295,7 @@ function syncDoor() {
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId || find?.id === dialId || strandKind(find?.id) ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
   } else if (is('slip') || is('claim') || is('tune') || is('railway')) {
-    const name = is('railway') ? railwayLabel(here.what, bag) : claimLabel(here.kind, s.claimStage)
+    const name = is('railway') ? railwayLabel(here.what, bag) : claimLabel(here.kind, s.claimStage, here.what)
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
   } else if (is('anomaly')) {
     const name = traceLabel(here.what, s.loopMask)
@@ -3793,6 +3803,7 @@ function point(aim) {
 // a drag, and nothing at all in the middle of the view.
 function primaryAction(aim) {
   if (!canThrow() || s.fling < Infinity) return
+  if (s.paper) return examine()
   if (s.seat?.cycle) {
     if (cycling.ring()) {
       world.residents.bell(s)

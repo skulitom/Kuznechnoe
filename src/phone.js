@@ -16,6 +16,7 @@ import './fieldTools.css'
 import { inventoryGrid, inventoryDrag, sizeCards, placeMenu, inspectionTarget } from './inventoryGrid.js'
 import { daySheet } from './daySheet.js'
 import { paperBearing } from './routeSlip.js'
+import { isPaper } from './paperPlan.js'
 import './collection.css'
 import { improvements } from './retrofit.js'
 import { dayContext, objectivesTitle } from './questTracker.js'
@@ -701,7 +702,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         ${none ? '' : examineButton(item.id)}
         ${verb ? action(`data-eat="${item.id}"`, verb) : ''}
         ${isPart(item.id) && s.deck?.mine ? action(`data-fit="${item.id}"`, tr('Вставить', 'Put in'), '', disabled || (music()?.handy() ? '' : 'disabled')) : ''}
-        ${none || deck && bag.receiver ? '' : action(`data-put="${item.id}"`, deck ? tr('Поставить', 'Put down') : tr('Положить', 'Put down'), item.held ? 'Z' : '')}
+        ${none || isPaper(item.id) || deck && bag.receiver ? '' : action(`data-put="${item.id}"`, deck ? tr('Поставить', 'Put down') : tr('Положить', 'Put down'), item.held ? 'Z' : '')}
         ${(extras[item.id]?.() ?? []).join('')}
         ${clip ? action(`data-clip="${item.id}" data-equip="${clip}"`, tr('Закрепить', 'Equip'), '', '') : ''}
       </div>

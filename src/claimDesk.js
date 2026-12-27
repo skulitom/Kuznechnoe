@@ -86,7 +86,8 @@ const room = `<svg viewBox="0 0 214 124" preserveAspectRatio="none" fill="none" 
   </g>
 </svg>`
 
-export function claimLabel(kind, stage) {
+export function claimLabel(kind, stage, what) {
+  if (kind === 'slip' && what === 'fax') return tr('Взять факс', 'Take fax')
   if (kind === 'slip') return tr('Прочитать квитанцию', 'Read the slip')
   if (kind === 'claim') return tr('Заглянуть под крышку', 'Look under the lid')
   if (stage === 'pending' || stage === 'return') return tr('Посмотреть на экран', 'Look at the TV screen')
@@ -125,9 +126,9 @@ export function claimNote(bag, icon) {
 export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, valid, empties, tidy, knock, deskLight, switchDesk }) {
   if (!valid()) return
   const source = kind === 'claim' && binKey(what)
-  const unread = kind === 'slip' && !bag.claimStage && !bag.fileClaim('read')
   const returned = kind === 'slip' && (bag.claimStage === 'return' ||
     bag.claimStage === 'pending' && bag.checkedDate > 0 && day > bag.checkedDate && marks.includes(bag.claim.mark))
+  if (kind === 'slip' && !returned) return
   if (!returned) bag.observeDate(day)
   sound('rustle')
   dialog('<section class="claimDesk"></section>', 'collection')
@@ -227,9 +228,6 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
         </button></div>`)
       return
     }
-    if (kind === 'slip') return sheet(tr('Факс без подписи', 'Unsigned fax'),
-      `<div class="claimKey"><span><b>${tr('ВЫВОЗ', 'COLLECTION')}</b>
-       <span>05:59 &nbsp; ${tr('Принято', 'Received')}</span><span>06:01 &nbsp; ${tr('Отправлено', 'Posted')}</span></span>${bin()}</div>`, unread ? failed() : '')
     if (kind === 'tune') return tune(mark)
     if (stage === 'pending' || stage === 'return' || stage === 'sent') return sheet(tr('Отпечаток на бумаге', 'Carbon impression'),
       `<div class="claimPrint">${room}<small>05:59</small></div>${signature}`)

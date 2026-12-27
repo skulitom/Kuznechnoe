@@ -3,6 +3,8 @@ import { forecastButton } from './forecastButton.js'
 import { packTagControl } from './packTag.js'
 import { inspectToken } from './inspectToken.js'
 import { fieldNotes } from './fieldNotes.js'
+import { isPaper } from './paperPlan.js'
+import { faxArt } from './faxArt.js'
 import { ChevronLeft, ChevronRight, Minus, Plus, RotateCcw, X, Scan, Move3d } from 'lucide'
 import { tr } from './language.js'
 import { inspectSnapshot, inspectedId } from './inspectModel.js'
@@ -25,6 +27,8 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
   let active
   function open(original = inspectedId(s)) {
     if (active || !original) return
+    const sheet = isPaper(original)
+    if (sheet && (!story() || !bag.hasPaper(original))) return
     const nested = modal.open
     const first = inspectChoice(bag, original), view = inspectionView()
     const label = tr('Осмотреть', 'Inspect')
@@ -154,6 +158,18 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       back = null
       paper.hidden = false
       paper.classList.remove('reversed')
+      if (sheet) {
+        paper.classList.add('looseSheet')
+        paper.removeAttribute('aria-hidden')
+        paper.innerHTML = faxArt()
+        const face = paper.firstElementChild
+        face.setAttribute('aria-label', [face.getAttribute('aria-label'), ...Array.from(face.querySelectorAll('text'), n => n.textContent)].join(' · '))
+        if (!bag.readFax(s.watch.day)) {
+          dock.hidden = false
+          status.textContent = tr('Не удалось сохранить. Осмотрите ещё раз.', 'Couldn’t save. Inspect again.')
+        }
+        return
+      }
       const picture = nested && modal.querySelector(`[data-equipped="${id}"] svg, .slot[data-item="${id}"] svg`)
       if (picture) paper.replaceChildren(picture.cloneNode(true))
       else paper.innerHTML = bagArt({ id }) || icon(Move3d, 60)
@@ -182,7 +198,11 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       plus.disabled = zoom >= 6
       if (!width || !height) return
       if (token) return token.draw(view.state)
-      if (frames) {
+      if (sheet) {
+        const face = paper.firstElementChild
+        face.style.transform = `perspective(${Math.max(width, height) * 2}px) rotateX(${-pitch}rad) rotateY(${yaw}rad)`
+        face.classList.toggle('verso', Math.cos(pitch) * Math.cos(yaw) < 0)
+      } else if (frames) {
         reveal(false)
         control?.position(null)
         frames.draw({ kind: 'item', subject, width, height, ...view.state }, image)
@@ -257,7 +277,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
     minus.onclick = () => key('-')
     plus.onclick = () => key('+')
     inspectGestures(surface, view, redraw)
-    if (original !== 'token') frames = previewFrames(surface, (visible, frame, tag) => {
+    if (!sheet && original !== 'token') frames = previewFrames(surface, (visible, frame, tag) => {
       paper.hidden = true
       // A worker may still be drawing the last angle when the next drag starts.
       if (frame.width === width && frame.height === height &&

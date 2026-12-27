@@ -1,6 +1,7 @@
 import { camps, logsAt } from './firePlan.js'
 import { isDevice, isRest } from './foodPlan.js'
 import { carried } from './items.js'
+import { isPaper } from './paperPlan.js'
 import { story } from './gameMode.js'
 import { dialId } from './dialPlan.js'
 import { hookId, wireId } from './strandTools.js'
@@ -47,7 +48,7 @@ export const lost = [
 // Everything empty counts as one thing, and so do
 // all the mushrooms, all the fish, all the radio parts and all the rare rockets. The cassette player
 // has a handle, the map a clip, and cassettes hardly take any room, so they always fit. Whoever already carries more keeps it all.
-const light = id => id === 'snowball' || id === deckId || isDevice(id) || isTape(id)
+const light = id => id === 'snowball' || id === deckId || isDevice(id) || isTape(id) || isPaper(id)
 function pocketSpace(bag) {
   const grade = bag.craftGrade?.('pouch')
   return 20 + (grade === 2 ? 5 : grade === 1 ? 2 : 0)

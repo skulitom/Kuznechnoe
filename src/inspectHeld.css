@@ -127,6 +127,14 @@ dialog.inspection::backdrop {
   filter: drop-shadow(0 10px 6px #03191f77);
 }
 .paperOnly .inspectPaper > svg { opacity: 1 }
+.inspectPaper.looseSheet > svg {
+  width: 92%;
+  height: 92%;
+  opacity: 1;
+  filter: drop-shadow(2px 9px 8px #030f1577);
+}
+/* Light through the stock leaves a faint reversed impression. */
+.inspectPaper.looseSheet .verso > :not(:first-child) { opacity: .14 }
 .inspectDock > span {
   font-size: 14px;
   font-weight: 480;

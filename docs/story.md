@@ -57,14 +57,18 @@ room at night. Nobody owes her a conversation. Unclaimed plates follow the curre
 | Borscht | Pancakes | Stuffed peppers | Olivier salad |
 
 **Back at the desk.** As someone gets near the printer it wakes up. Listen for the feed and look at
-the button. On the unsigned collection fax, the two ordinary office stamps are in an impossible order.
+the button. **Take fax** lifts the loose sheet into the right hand. The player can walk away with it.
+**Inspect** (R on the keyboard) brings it close. Two ordinary office stamps are in an impossible order.
 
 > 05:59　Received<br>
 > 06:01　Posted
 
 A pencil hangs by a length of string in the picture. Reading the fax earns **Investigate the meaning
 of the mysterious fax**. Someone who went outside first can start at a lid. Their account of events
-must still make sense if they have never seen the fax.
+must still make sense if they have never seen the fax. Taking the sheet alone records neither the date
+nor an objective. Put it away with Z or its quick key and inspect it again from inventory. Each player
+has their own copy, even with full pockets. At dawn the sheet resets with the printer and the discovery
+stays. The later marked reply still has its own interaction at the tray.
 
 ### Morning two · Leave something behind
 

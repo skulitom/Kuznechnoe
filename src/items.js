@@ -1,5 +1,5 @@
 import { Hook, Spool } from './strandIcons.js'
-import { BoomBox, CloudSun, MapPinned, Radio, CassetteTape, CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
+import { FileText, BoomBox, CloudSun, MapPinned, Radio, CassetteTape, CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
 import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { treats } from './cookPlan.js'
 import { food, isDish, isRest, keeps, left } from './foodPlan.js'
@@ -31,6 +31,7 @@ import { cans } from './sprayPlan.js'
 
 // One line on what each thing does. The words suit a click and a tap alike.
 const kinds = {
+  fax: [FileText, ['Факс без подписи', 'Unsigned fax'], ['Из лотка принтера', 'From the printer tray'], '#f1d398'],
   lens: [Binoculars, ['Бинокль', 'Binoculars'], ['Приближает вид, а колесом или двумя пальцами — ещё ближе. Нажмите ещё раз, чтобы опустить.', 'Brings the view closer, and the wheel or two fingers bring it closer still. Press again to lower them.']],
   rockets: [Rocket, ['Ракеты', 'Rockets'], ['Поставьте на улице и подожгите фитиль.', 'Stand one outside, then light its fuse.']],
   sparklers: [Sparkles, ['Бенгальские огни', 'Sparklers'], ['Зажгите и удерживайте, чтобы рисовать на снегу.', 'Light one, then hold to draw on snow.']],
@@ -217,6 +218,7 @@ export function verbOf(id, bag) {
 export function carried(s, bag, settle = true) {
   const held = heldItem(s)
   const count = {
+    fax: bag.hasPaper?.('fax') ? 1 : 0,
     lens: bag.lenses,
     rockets: bag.rockets,
     sparklers: bag.sparklers,

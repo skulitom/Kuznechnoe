@@ -249,6 +249,27 @@ test('the printer feeds a single slip when the player turns from bed to desk', (
   assert.ok(!paper.visible)
 })
 
+test('taking the fax empties the tray without hiding a reply due that morning', () => {
+  const scene = new T.Scene(), show = tokenView(scene, true)
+  const s = { ...study(...beds[0].exits[0], printerTray), claimStage: '', watch: { day: 2 } }
+  show(s, 1)
+  const paper = scene.children[0]
+  assert.ok(paper.visible)
+  assert.equal(target(s, printerTarget).what, 'fax')
+  s.hasFax = true
+  show(s, 2)
+  assert.ok(!paper.visible)
+  assert.equal(target(s, printerTarget), undefined)
+  s.claimMark = 'pine'
+  s.checkedDate = 1
+  for (const stage of ['pending', 'return']) {
+    s.claimStage = stage
+    show(s, 3)
+    assert.ok(paper.visible)
+    assert.equal(target(s, printerTarget).what, printerTray)
+  }
+})
+
 test('the cue works on resumed and later days, respects reduced motion and skips Explore', () => {
   const s = { ...study(...beds[0].exits[0], printerTray), claimStage: '', watch: { day: 1 } }
   for (const change of [{ watch: { day: 2 } }, { neural: true }, { hasToken: true }, null]) {

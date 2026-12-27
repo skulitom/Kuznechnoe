@@ -50,6 +50,19 @@ def exercise(p):
     def read_fax(page):
         page.locator('#questTracker').wait_for()
         assert page.locator('#questTracker button span').inner_text() == 'Objectives'
+        # Reread a stowed paper directly without swapping out the binoculars.
+        page.keyboard.press('1')
+        until(page, "s.phone.held==='lens'")
+        page.keyboard.press('i')
+        page.locator('.slot[data-item=fax]').hover()
+        page.keyboard.press('r')
+        page.locator('.looseSheet svg').wait_for()
+        page.keyboard.press('Escape')
+        page.wait_for_selector('[data-inspection]', state='detached')
+        assert state(page)['phone']['held'] == 'lens'
+        page.click('#dismiss')
+        page.keyboard.press('1')
+        until(page, "!s.phone.held")
         objectives(page, ['Investigate the meaning of the mysterious fax'])
 
     line = tune_tv(p, read_fax, draw=True)

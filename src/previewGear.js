@@ -40,6 +40,11 @@ export function drawTool(p, id, x, y, z, pose = {}) {
     dial(ivory, .014, .007, .037)
     p.box(ink, x + .008, y + .007, z - .019, .03, .009, .005, .61)
     p.box(red, x - .009, y + .011, z - .019, .011, .035, .005, .65)
+  } else if (id === 'fax') {
+    p.box(ivory, x, y, z, .126, .167, .003)
+    p.box(ink, x, y + .053, z - .002, .074, .012, .001)
+    p.box(steel, x, y + .007, z - .002, .044, .048, .001)
+    for (const side of sides) p.box(side < 0 ? pine : red, x + side * .024, y - .048, z - .002, .039, .018, .001, side * .08)
   } else if (id === 'pogoda' || id === 'karta') {
     const dial = id === 'pogoda'
     p.box(mint, x, y, z, dial ? .117 : .139, dial ? .087 : .108, .043)
