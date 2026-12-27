@@ -114,7 +114,9 @@ export function splashView(scene, reduced) {
     group,
     add: event => waiting.push(event),
     draw(time, light, height) {
-      for (const event of waiting.splice(0)) start(event, time)
+      if (!waiting.length && !group.visible) return
+      for (const event of waiting) start(event, time)
+      waiting.length = 0
       group.visible = time < until
       shared.time.value = time
       shared.light.value.copy(light)

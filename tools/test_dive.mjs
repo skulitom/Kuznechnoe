@@ -1,5 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import * as T from 'three'
+import { sandPrintView } from '../src/sandPrints.js'
+import { splashView } from '../src/splashView.js'
+import { drawFirstRoom } from '../src/warmUp.js'
 import { shoulderHeight, under } from '../src/dive.js'
 import { lakeActivity, splashWatch } from '../src/splash.js'
 import { waterWatch } from '../src/waterAudio.js'
@@ -32,6 +36,50 @@ function watcher() {
     return kinds
   }
 }
+
+test('warming the shoreline leaves prints and splashes hidden until the first steps and dip', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(), light = new T.Color()
+  const treads = sandPrintView(scene, { blocked: () => false })
+  const view = splashView(scene, false), { group } = view
+  const drawn = [], capacity = group.children[0].geometry.instanceCount
+  const renderer = {
+    shadowMap: {}, getRenderTarget() {}, setRenderTarget() {}, getPixelRatio: () => 1,
+    getViewport() {}, setViewport() {}, getScissor() {}, setScissor() {}, getScissorTest() {}, setScissorTest() {},
+    render(scene) { drawn.push(...scene.children) },
+  }
+  Array.from(drawFirstRoom(renderer, scene, camera, [...treads.group.children, ...group.children]))
+  assert.equal(drawn.length, 4)
+  const [shoe, paw, rings, spray] = drawn
+  assert.ok(rings.isMesh && spray.isPoints)
+  assert.equal(rings.geometry.instanceCount, capacity)
+  assert.equal(group.visible, false)
+  assert.ok(!shoe.visible && !paw.visible)
+  const step = { x: 2, z: 1, side: 1, yaw: 0, born: 0 }
+  const play = { prints: [step], ground: () => 5, revision: 1, time: .1 }
+  const sun = new T.Vector3(0, 1, 0)
+  treads({ ...play, paws: { ...play, prints: [] } }, sun, 1)
+  assert.ok(shoe.visible && !paw.visible)
+  assert.equal(shoe.geometry.drawRange.count, 6)
+  assert.equal(shoe.geometry.attributes.position.version, 1)
+  treads({ ...play, prints: [], paws: play }, sun, 1)
+  assert.ok(!shoe.visible && paw.visible)
+  assert.equal(paw.geometry.drawRange.count, 6)
+  const watch = splashWatch()
+  let time = 0
+  function approach(depth, crouch = 0) {
+    time += .1
+    for (const event of watch([{ ...swimmer, depth, swimming: depth >= .9, crouch }], .1)) view.add(event)
+    view.draw(time, light, 300)
+    return group.visible
+  }
+  for (const depth of [0, .2, .5, .95, 1]) assert.equal(approach(depth), false)
+  assert.equal(approach(1, .67), true)
+  assert.deepEqual(group.children, [rings, spray])
+  assert.equal(rings.geometry.attributes.spot.version, 1)
+  assert.equal(spray.geometry.attributes.push.version, 1)
+  view.draw(time + 2, light, 300)
+  assert.equal(group.visible, false)
+})
 
 test('a diver leaves rings and a string of bubbles, and comes up once', () => {
   const see = watcher(), low = { crouch: 0.67 }
