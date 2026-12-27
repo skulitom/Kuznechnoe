@@ -9,7 +9,6 @@ export function gagarina(
     id,
     L,
     angle,
-    base,
     doors,
     local,
     wall,
@@ -30,7 +29,6 @@ export function gagarina(
     numberTile,
     brickWindow,
   },
-  steps,
 ) {
   const number = brickBlocks.get(id)
   const one = number === 1, two = number === 2, three = number === 3, four = number === 4
@@ -289,134 +287,6 @@ export function gagarina(
     }
   }
 
-  if (id === 60382270) {
-    // The red brick administration building. The external stair serves
-    // the second floor. Do not add a third residential staircase here.
-    const brick = [
-      [494, 246],
-      [649, 301],
-      [649, 477],
-      [494, 438],
-    ]
-    tile(304, brick, 0, L, 0.561, top, 2.93, 2.92)
-    if (end && forward) {
-      tile(
-        304,
-        [
-          [338, 224],
-          [475, 174],
-          [475, 354],
-          [338, 397],
-        ],
-        0,
-        L,
-        0.56,
-        top,
-        2.91,
-        3.08,
-        0.022,
-      )
-      for (const u of [1.54, 3.83, 6.14]) {
-        wall(
-          304,
-          [
-            [164, 531],
-            [193, 530],
-            [193, 643],
-            [164, 643],
-          ],
-          u - 0.66,
-          1.32,
-          0.93,
-          3.15,
-          0.044,
-        )
-        box(u, 0.913, 0.133, 1.47, 0.095, 0.255, 0xaaa49f)
-        if (u !== 3.83)
-          wall(
-            304,
-            [
-              [165, 322],
-              [194, 313],
-              [194, 443],
-              [165, 450],
-            ],
-            u - 0.66,
-            1.32,
-            4.154,
-            6.32,
-            0.044,
-          )
-        else
-          wall(
-            304,
-            [
-              [248, 298],
-              [282, 286],
-              [282, 465],
-              [248, 459],
-            ],
-            u - 0.64,
-            1.28,
-            3.912,
-            6.34,
-            0.044,
-          )
-      }
-      for (let i = 0; i < 19; i++) {
-        const a = 8.67 - i * 0.233,
-          y = 0.16 + i * 0.208
-        // The landing takes the place of the top tread.
-        if (i < 18) box(a, y, 0.599, 0.244, 0.063, 1.09, 0x785034)
-        steps.add(local(a, 0, 0.599), angle, 0.234, 1.092, base + y + 0.0315)
-        if (i % 3 === 0) box(a, y + 0.497, 1.126, 0.037, 0.966, 0.039, 0x755838)
-      }
-      for (const z of [0.043, 1.114]) tube([8.78, 0.025, z], [4.51, 3.788, z], 0.067, 0x705034)
-      tube([8.69, 1.132, 1.12], [4.33, 4.945, 1.12], 0.036, 0xc7a439)
-      box(3.87, 3.874, 0.576, 1.47, 0.123, 1.172, 0x746351)
-      steps.add(local(3.87, 0, 0.576), angle, 1.47, 1.172, base + 3.9355)
-      for (let i = 0; i < 5; i++) box(3.23 + i * 0.245, 4.41, 1.114, 0.042, 0.971, 0.037, 0xc7a439)
-      box(3.86, 4.911, 1.114, 1.444, 0.056, 0.044, 0xc7a439)
-      for (const a of [3.21, 4.08]) {
-        tube([a, 4.01, 1.248], [a, 8.347, 1.248], 0.033)
-        tube([a, 8.347, 1.248], [a, 8.664, 0.874], 0.033)
-        tube([a, 8.664, 0.874], [a, 7.34, -0.27], 0.033)
-      }
-      for (let i = 0; i < 13; i++)
-        tube([3.21, 4.134 + i * 0.32, 1.226], [4.08, 4.134 + i * 0.32, 1.226], 0.018)
-    } else if (!end) {
-      const udoor = L * 0.45
-      for (let j = 0; j < 15; j++) {
-        const u = 3.39 + (j * (L - 6.44)) / 14
-        for (let n = 0; n < 2; n++) {
-          if (!n && forward && Math.abs(u - udoor) < 2.14) continue
-          const y = 1.246 + n * 3.17
-          wall(
-            304,
-            [
-              [697, 289],
-              [783, 309],
-              [783, 445],
-              [697, 429],
-            ],
-            u - 1.006,
-            2.012,
-            y,
-            y + 1.917,
-            0.041,
-            3,
-            4,
-          )
-          box(u, y - 0.061, 0.119, 2.14, 0.086, 0.228, 0xbab5a7)
-          box(u, y + 1.967, 0.07, 2.36, 0.11, 0.159, 0xc7c5b7)
-          shadow(u, y - 0.071, 2.53, 0.531)
-        }
-      }
-      if (forward) entry(udoor, 22, { d: 2.082, w: 1.79, threshold: 0.825, canopy: 0x817259 })
-      pipe(0.317)
-    } else for (const u of [2.5, 6, 9.5]) for (const n of [0, 1]) pane(u, n, 3)
-    return
-  }
   const brick = [
     [1273, 192],
     [1333, 222],

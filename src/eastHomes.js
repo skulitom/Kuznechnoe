@@ -10,6 +10,7 @@ import { wingId } from './novostroyekPlan.js'
 import { railHomes } from './railHomes.js'
 import { yubileynaya } from './yubileynaya.js'
 import { gagarina } from './gagarina.js'
+import { gagarinaOffice } from './gagarinaOffice.js'
 
 // Original and adapted imagery by 3dfxVoodoo3, DomoPhoto, 14 July 2020.
 // CC BY-SA 4.0. Source pages in public/licenses.txt. UV coordinates use
@@ -150,7 +151,8 @@ export function eastHomes(scene, assets, rod, steps, canvas, Batch) {
     else if (gagarinaPanel(id)) panelBlocks(data, tiled.panels(data))
     else if (id === 138475045 || id === 138475048 || id === 138475042 || id === 138475038 || id === 223392936)
       railHomes(data)
-    else gagarina({ ...data, brickWindow: tiled.brickWindows(data) }, steps)
+    else if (id === 60382270) gagarinaOffice(data, steps)
+    else gagarina({ ...data, brickWindow: tiled.brickWindows(data) })
     return true
   }
   return {

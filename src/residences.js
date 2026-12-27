@@ -296,7 +296,7 @@ export function residences({
             finish.face(face(left, right, lo, hi), tint, [s, y, t, y, t, top, s, top])
           })
         } else if (oldFinish.has(id)) oldPlaster(oldFinish.get(id), { L, low: foot, high: eaves, local, concrete, solid })
-        else if (!gagarinaPanel(id) && !brickBlocks.has(id)) finish.face(face(0, L, foot, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
+        else if (!gagarinaPanel(id) && !brickBlocks.has(id) && id !== 60382270) finish.face(face(0, L, foot, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
       }
       const over = pitched ? 0.48 : 0.14
       box(L / 2, eaves - 0.035, over * 0.38, L + over * 2, 0.19, over * 1.32, roof)
