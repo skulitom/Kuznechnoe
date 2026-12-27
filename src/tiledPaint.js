@@ -67,6 +67,8 @@ export const paneCells = {
   sash: Array.from({ length: 8 }, (_, i) => [4 + (i % 4) * 511, 4 + floor(i / 4) * 444, 504, 436]),
   triple: Array.from({ length: 4 }, (_, i) => [4 + i * 511, 892, 504, 354]),
   loggia: Array.from({ length: 4 }, (_, i) => [4 + i * 511, 1254, 504, 336]),
+  // Equal lights in the narrow brick bays. The last strip shares a row with the stairs.
+  pair: Array.from({ length: 3 }, (_, i) => [1026 + i * 340, 1598, 332, 436]),
   stair: Array.from({ length: 2 }, (_, i) => [4 + i * 511, 1598, 504, 342]),
 }
 export const panesPaint = surface => away(surface, 'panesPaint')(paneSheet, paneSheet, c => {
@@ -243,6 +245,33 @@ export const panesPaint = surface => away(surface, 'panesPaint')(paneSheet, pane
       rect(x, y, w, h, shade)
       glare(x, y, w, h, 0.8)
       frames(x, y, w, h, [{ a: 0, b: 0.32 }, { a: 0.32, b: 1, fixed: true }], cream, { edge: 18, post: 26, sash: 13 })
+    })
+  })
+  // Gagarina 1–4. These sashes have a central post, including the windows
+  // where one half continues down to the balcony as a door.
+  paneCells.pair.forEach(([x, y, w, h], i) => {
+    clip(x, y, w, h, () => {
+      room(x, y, w, h, '#596e89', '#202c40')
+      if (!i) dress.drapes(x + 12, y + 12, w - 24, h - 24, [78, 96, 129])
+      else if (i === 1) {
+        dress.net(x + 12, y + 12, w - 24, h - 24)
+        pot(x + .74 * w, y + h - 19, 42, 1.75)
+      } else {
+        pleats(x + 12, x + w * .45, y + 12, h - 24, [168, 159, 145], .93)
+        pleats(x + w * .87, x + w - 12, y + 12, h - 24, [168, 159, 145], .93)
+      }
+      const glint = c.createLinearGradient(x, y, x + .2 * w, y + h)
+      glint.addColorStop(0, '#142033b0')
+      glint.addColorStop(.16, '#839ec72e')
+      glint.addColorStop(.6, '#8197b509')
+      glint.addColorStop(1, '#161c2838')
+      rect(x, y, w, h, glint)
+      glare(x, y, w, h, .72, .09)
+      frames(x, y, w, h, [{ a: 0, b: .5, vent: i === 1 ? .28 : 0 }, { a: .5, b: 1 }], i === 1 ? cream : white,
+        { edge: 12, post: 16, sash: 8 })
+      // A short lever on the upright, clear of the central meeting rail.
+      rect(x + w / 2 + 9, y + h * .5, 6, 28, '#4c5254')
+      bar(x + w / 2 + 9, y + h * .5, 5, 26, cream)
     })
   })
 }, { willReadFrequently: true })

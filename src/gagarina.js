@@ -28,6 +28,7 @@ export function gagarina(
     solid,
     bricks,
     numberTile,
+    brickWindow,
   },
   steps,
 ) {
@@ -98,37 +99,33 @@ export function gagarina(
     const low = 1.271 + n * 2.945 + (tiny ? 0.418 : 0),
       w = tiny ? 0.994 : j > 2 ? 1.917 : 1.346,
       h = tiny ? 0.877 : 1.49
-    const [k, sample] = tiny
-      ? [
-          303,
-          [
-            [898, 274],
-            [939, 263],
-            [939, 293],
-            [898, 305],
-          ],
-        ]
-      : windows[j]
-    const depth = shell ? shell.open(n, u, w, low, low + h) : .044
-    wall(k, sample, u - w / 2, w, low, low + h, depth, shell ? 1 : 4, shell ? 1 : 3, [.5, .5, .99, .96])
-    // On open balconies the outer sash belongs to the
-    // balcony door. Keep the lit photograph above its solid kick panel.
-    const leaf = door ? (end ? .68 : .73) : 0
+    // Match the post in the glazing to the door leaf, including the
+    // narrower opening on the long walls.
+    const leaf = door ? w * (end ? .5 : .35) : 0
+    const floor = balconyLevel(n) + .0845
+    const depth = shell ? shell.open(n, u, w, low, low + h, door, leaf, floor) : .044
+    if (shell) brickWindow(u, n, w, low, low + h, depth, door)
+    else {
+      const [k, sample] = tiny
+        ? [303, [[898, 274], [939, 263], [939, 293], [898, 305]]]
+        : windows[j]
+      wall(k, sample, u - w / 2, w, low, low + h, depth, 4, 3, [.5, .5, .99, .96])
+    }
     const sill = u - door * (leaf + .08) / 2
     const inset = shell ? -depth : 0
     box(sill, low - .039, .093 - inset / 2, w - leaf + (door ? .043 : .123), .069, .186 + inset, 0xb4b2ab)
     box(u, low + h + 0.057, 0.049, w + 0.362, 0.096, 0.105, 0x969391)
     shadow(sill, low - 0.05, w - leaf + 0.34, 0.305)
     if (door) {
-      const x = u + door * (w - leaf) / 2, floor = balconyLevel(n) + .0845
-      const frame = j === 4 ? 0xb9b3a3 : 0xe4e3d8
-      box(x, (floor + low) / 2, .061, leaf, low - floor, .084, frame)
-      box(x, (floor + low) / 2, .106, leaf - .14, low - floor - .14, .016, 0xc0bdb1)
-      box(x, floor + .026, .09, leaf + .08, .052, .18, 0x90867b)
-      const mid = (.115 + depth) / 2, jamb = .115 - depth
-      box(x, low + .023, mid, leaf, .046, jamb, frame)
-      for (const side of [-1, 1])
-        box(x + side * leaf / 2, (floor + low + h) / 2, mid, .053, low + h - floor, jamb, frame)
+      const x = u + door * (w - leaf) / 2, frame = 0xe4e3d8
+      const post = x - door * leaf / 2
+      box(x, (floor + low) / 2, depth + .014, leaf, low - floor, .028, frame)
+      box(x, (floor + low) / 2, depth + .033, leaf - .14, low - floor - .14, .016, 0xc0bdb1)
+      box(x, floor + .026, -.045, leaf + .08, .052, .18, 0x90867b)
+      box(x, low + .018, depth + .027, leaf, .046, .054, frame)
+      for (const a of [post, x + door * (leaf / 2 - .028)])
+        box(a, (floor + low + h) / 2, depth + .029, .053, low + h - floor, .058, frame)
+      box(post + door * .033, low + .43, depth + .074, .024, .137, .038, 0x837f76)
     }
   }
   const balconyLevel = n => .627 + n * 2.945
@@ -615,8 +612,8 @@ export function gagarina(
         : three ? [0, 0, 1, 0, 0]
         : [0, 1, 3, 2, 3]
       for (let n = 0; n < 5; n++) {
-        for (const a of [u - 3.44, u + 3.37]) pane(a, n, (n + (a > u ? 0 : 2)) % 3)
-        pane(u, n, n % 2, false, n && finishes[n] < 4 ? 1 : 0)
+        for (const a of [u - 3.44, u + 3.37]) pane(a, n, 0)
+        pane(u, n, 0, false, n && finishes[n] < 4 ? 1 : 0)
         if (n) balcony(u, n, finishes[n], 3.436)
       }
       shell.finish()
@@ -637,8 +634,7 @@ export function gagarina(
         for (let n = 1; n < 5; n++) image(5, u, -0.11 + n * 2.945, 1.04, 1.826)
         for (let n = 0; n < 5; n++)
           for (const d of [-5.53, -2.624, 2.61, 5.51]) {
-            const sash = Math.floor(Math.abs(Math.sin(13 * (center + d) + n * 47)) * 13)
-            pane(center + d, n, (j + n + sash) % 3)
+            pane(center + d, n, 0)
           }
       } else {
         for (let k = 0; k < 5; k++) {
@@ -650,7 +646,7 @@ export function gagarina(
               ? (k === 3 ? [0, 4, 0, 4, 0] : [0, 0, 2, 0, 0])[n]
               : [0, 1, 2, 0, 4, 3, 0, 5, 1, 2][(n + 4 * k + 3 * j + (one ? 2 : 0)) % 10]
             const door = n && stack && finish < 4 ? k - 2 : 0
-            pane(u, n, k === 2 ? (j + n) % 2 : 3 + ((j + n) % 2), k === 2 && four, door)
+            pane(u, n, k === 2 ? 0 : 3, k === 2 && four, door)
             if (n && stack) balcony(u, n, finish)
           }
         }

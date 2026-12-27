@@ -56,8 +56,10 @@ export function tiledBlock({ scene, surface, Batch }) {
     }
     // Room lighting is laid out over the whole opening, so it cannot reach
     // the wall. Frames stay dark because they are painted lighter.
-    function glass(cells, i, l, r, lo, hi, d, stairs = false) {
-      panes.face(quad(l, r, lo, hi, d), 0xffffff, crop(cells[i], [paneSheet, paneSheet]))
+    function glass(cells, i, l, r, lo, hi, d, stairs = false, mirror = false) {
+      const [x, y, w, h] = cells[i]
+      const cell = mirror ? [x + w, y, -w, h] : cells[i]
+      panes.face(quad(l, r, lo, hi, d), 0xffffff, crop(cell, [paneSheet, paneSheet]))
       const p = local((l + r) / 2, (lo + hi) / 2, d), noise = sin(p.x * 12.89 + p.y * 3.3 + p.z * 7.41) * 44752
       const aspect = stairs || cells === paneCells.loggia ? 0 : windowAspect(r - l, hi - lo)
       aspects.push(aspect, aspect, aspect, aspect)
@@ -70,6 +72,24 @@ export function tiledBlock({ scene, surface, Batch }) {
       mark(stains[pick(u, n, stains.length)], left - 0.09, right + 0.09, sill - 0.75, sill - 0.03, 0.005)
     }
     return { quad, lay, pick, mark, upright, cheeks, glass, drips }
+  }
+
+  // Brick houses share the painted glazing, reflections and room lights.
+  // The narrower sash on the long balconies is the top of the door.
+  function brickWindows(data) {
+    const { glass, pick, mark } = tools(data)
+    return (u, n, w, sill, head, d, door) => {
+      const wide = w > 1.8
+      let cells = paneCells.sash
+      if (wide && !door) cells = paneCells.triple
+      if (!wide && (door || pick(u, n, 2))) cells = paneCells.pair
+      const i = pick(u, n + .94, cells.length)
+      const mirror = door ? door > 0 : pick(u + 5, n, 2) === 1
+      const left = u - w / 2, right = u + w / 2
+      glass(cells, i, left, right, sill, head, d, false, mirror)
+      if (!door && (n < 2 || data.L < 14))
+        mark(stains[pick(u, n, stains.length)], left - .07, right + .07, max(.61, sill - .72), sill - .06, .005)
+    }
   }
 
   // Long walls of 7 and 8 Gagarina use the same small tiles, reveals and
@@ -350,5 +370,5 @@ export function tiledBlock({ scene, surface, Batch }) {
     paint.renderOrder = 1
     fill(paint.material)
   }
-  return { wall, end, panels, finish }
+  return { wall, end, panels, brickWindows, finish }
 }

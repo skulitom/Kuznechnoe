@@ -29,16 +29,24 @@ export function gagarinaEntries({ L, angle, doors, box, image, shadow, numberTil
   }
 }
 
-// The window photographs sit inside the same continuous courses on all
+// The windows sit inside the same continuous courses on all
 // four sides. Each wall is split at the floors first so that pierced()
 // only has to deal with one row of openings at a time.
 export function streetBrick({ local, solid, bricks, L, eaves }) {
   const rows = Array.from({ length: 5 }, () => [])
-  function open(n, u, w, sill, head) {
+  function open(n, u, w, sill, head, door, leaf, floor) {
     const left = u - w / 2, right = u + w / 2, depth = -.135
-    rows[n].push({ left, right, sill, top: head })
+    const l = door < 0 ? left + leaf : left, r = door > 0 ? right - leaf : right
+    rows[n].push({ left: l, right: r, sill, top: head })
+    if (door) {
+      // Continue just the door opening down to the top of the slab.
+      const a = door < 0 ? left : r, b = door < 0 ? l : right
+      rows[n].push({ left: a, right: b, sill: floor, top: head })
+      for (const x of [a, b]) solid.face([local(x, floor, 0), local(x, sill, 0),
+        local(x, sill, depth), local(x, floor, depth)], 0xc6bda9)
+    }
     // Model the painted bevel on the gables and at eye level. Higher up
-    // the long walls, the frames in the photograph suffice.
+    // the long walls, the painted frames suffice.
     const bevel = n === 0 || L < 14
     const inset = (x, y) => local(x + (x === left ? .043 : -.043), y + (y === sill ? .043 : -.043), depth)
     function corner(a, b, c, d, tint) {
@@ -50,7 +58,7 @@ export function streetBrick({ local, solid, bricks, L, eaves }) {
     corner(left, sill, left, head, 0xc6bda9)
     corner(right, head, right, sill, 0xc6bda9)
     corner(left, head, right, head, 0x897c6a)
-    corner(right, sill, left, sill, 0xd6d1c8)
+    corner(r, sill, l, sill, 0xd6d1c8)
     return depth
   }
   function finish() {

@@ -49,7 +49,10 @@ function draw(sides, kind = 'wall') {
       wall: (k, corners, u, w, lo, hi, off, n, m, glass) => photos.push({ k, corners, u, w, lo, hi, off, glass }),
     }
     if (kind === 'panels') panelBlocks(data, block.panels(data))
-    else block[kind](data)
+    else if (kind === 'brick') {
+      const window = block.brickWindows(data)
+      for (const opening of side.openings) window(...opening)
+    } else block[kind](data)
   }
   const [mosaic, brown, plinth, panes, marks] = batches
   block.finish()
@@ -59,6 +62,31 @@ const extent = points => {
   const [us, ys, ws] = [0, 1, 2].map(k => points.map(p => p[k]))
   return { left: Math.min(...us), right: Math.max(...us), low: Math.min(...ys), high: Math.max(...ys), out: Math.max(...ws), flat: Math.max(...ws) - Math.min(...ws) < 1e-9 }
 }
+
+test('brick balcony glazing turns the narrow sash towards the door and lights each pair as one room', () => {
+  const openings = [
+    [3, 1, 1.917, 4.216, 5.706, -.135, -1],
+    [8, 1, 1.917, 4.216, 5.706, -.135, 1],
+    [6, 2, 1.346, 7.161, 8.651, -.135, 1],
+  ]
+  const { panes, room } = draw([{ x: 914.3, z: -19.2, length: 12.98, angle: 1.94, openings }], 'brick')
+  assert.equal(panes.faces.length, openings.length)
+  for (const [i, { uv, points }] of panes.faces.entries()) {
+    const [u, , w, low, high, depth, direction] = openings[i]
+    const e = extent(points)
+    near(e.left, u - w / 2)
+    near(e.out, depth)
+    const cells = w > 1.8 ? paneCells.sash : paneCells.pair
+    const left = Math.min(uv[0], uv[2]) * paneSheet, top = (1 - uv[5]) * paneSheet
+    assert.ok(cells.some(([x, y]) => Math.abs(x - left) + Math.abs(y - top) < 1e-6))
+    assert.equal(Math.sign(uv[0] - uv[2]), direction)
+    for (let j = 0; j < 4; j++) {
+      const v = 4 * i + j
+      near(panes.mesh.roomAspect[v], w / (high - low))
+      near(room[3 * v + 2], room[12 * i + 2])
+    }
+  }
+})
 
 test('4 Novostroyek has every window in a level row and an upright column on all sides', () => {
   assert.equal(walls.filter(w => wallPlan(w).role === 'gable').length, 2)

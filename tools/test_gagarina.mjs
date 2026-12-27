@@ -23,15 +23,16 @@ function gagarinaWalls(id) {
   const skip = () => {}
   return elevations(ring, town.architecture[id].entrances).map(side => {
     const forward = Math.cos(side.angle) > 0
-    const boxes = [], photos = [], rods = [], brick = []
+    const boxes = [], photos = [], rods = [], brick = [], panes = []
     houses({
       ...side, id, L: side.length, eaves, forward, local: (...p) => p, at: () => 0,
       box: (x, y, z, w, h, d) => boxes.push({ x, y, z, w, h, d }),
+      brickWindow: (u, n, w, low, high, d) => panes.push({ x: u - w / 2, w, low, high, d }),
       wall: (...p) => photos.push(p), tube: (...p) => rods.push(p),
       rect: skip, surface: skip, tile: skip, image: skip, shadow: skip, entry: skip,
       bricks: { face: (points, tint, uv) => brick.push({ points, uv }) }, solid: { face: skip },
     })
-    return { boxes, photos, rods, brick, length: side.length, eaves, forward }
+    return { boxes, photos, rods, brick, panes, length: side.length, eaves, forward }
   })
 }
 const fronts = [166152622, 132125886, 166152623, 40810477].map(gagarinaWalls)
@@ -42,9 +43,13 @@ const isPeg = b => b.z === .38 && b.h === .094
 function checkWindows(front, expected) {
   let count = 0
   const near = (a, b) => Math.abs(a - b) < .0001
-  for (const { photos, brick, length, eaves } of front) {
-    const panes = photos.filter(p => p[6] < 1)
-    for (const pane of panes) assert.equal(pane[6], -.135)
+  for (const { panes, boxes, brick, length, eaves } of front) {
+    for (const pane of panes) assert.equal(pane.d, -.135)
+    // The solid part of each door continues the cut down to its threshold.
+    const leaves = boxes.filter(b => b.d === .028 && b.z < 0).map(b => ({
+      x: b.x - b.w / 2, w: b.w, low: b.y - b.h / 2, high: b.y + b.h / 2,
+    }))
+    const holes = [...panes, ...leaves]
     count += panes.length
     let area = 0
     for (const { points, uv } of brick) {
@@ -54,11 +59,11 @@ function checkWindows(front, expected) {
         assert.equal(z, 0)
         assert.ok(near(uv[2 * i] * 10.4, x) && near(uv[2 * i + 1] * 2.1, h))
       }
-      assert.ok(!panes.some(([, , x, w, low, high]) =>
-        x + w > l + .0001 && x < r - .0001 && low < top && high > y))
+      assert.ok(!holes.some(({ x, w, low, high }) =>
+        x + w > l + .0001 && x < r - .0001 && low < top - .0001 && high > y + .0001))
       area += (r - l) * (top - y)
     }
-    for (const [, , , w, low, high] of panes) area += w * (high - low)
+    for (const { w, low, high } of holes) area += w * (high - low)
     assert.ok(near(area, length * (eaves - .585)))
   }
   assert.equal(count, expected)
@@ -79,6 +84,8 @@ function checkBalconies(front, expected) {
       const floor = boxes.find(b => slab(b) && b.x === rail.x && Math.abs(rail.y - b.y - 1.134) < .001)
       const step = thresholds.find(b => Math.abs(b.x - rail.x) < 1 && Math.abs(b.y - b.h / 2 - floor.y - floor.h / 2) < .001)
       assert.ok(step)
+      const leaf = boxes.find(b => b.z < 0 && b.d === .028 && b.x === step.x && Math.abs(b.y - b.h / 2 - step.y + step.h / 2) < .001)
+      assert.ok(leaf && Math.abs(leaf.w + .08 - step.w) < .001)
       assert.ok(!boxes.some(b => b.h === .069 && Math.abs(b.y - floor.y - .605) < .001 &&
         Math.abs(b.x - step.x) < (b.w + step.w) / 2 - .03))
       const bars = boxes.filter(b => b.w === .021 && Math.abs(b.x - rail.x) < rail.w / 2 && Math.abs(b.y - rail.y) < 1)
