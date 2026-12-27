@@ -420,8 +420,8 @@ export function routePlants(data, H, roads) {
         const h = 1.9 + random() * 1.48
         // Leave room for the visible foliage, including when the leaf
         // cards rotate toward the camera at the fork.
-        const offset = z + side * Math.max(0, h * 0.69 - 1.38)
-        shrubs.push(x, H(x, z) - 0.42, offset, h, 5, random() * 0.56, random(), random())
+        const bankZ = z + side * Math.max(0, h * 0.69 - 1.38)
+        shrubs.push(x, H(x, bankZ) - 0.42, bankZ, h, 5, random() * 0.56, random(), random())
       }
       if (x > 566 && random() < 0.079) plant(x, z + side * 1.28, 5.7 + random() * 5, 1)
     }
@@ -456,9 +456,9 @@ export function routePlants(data, H, roads) {
       shrubs.push(x, H(x, z) - 0.14, z, 2.15 + random() * 1.46, 5, random() * 0.4, random(), random())
   }
   for (let x = 521; x < 574; x += 0.42) {
-    const z = -124.8 + random() * 0.85
+    const z = -125.9 + random() * 0.85
     const h = 3.76 + random() * 1.44
-    shrubs.push(x, H(x, z) - 0.25, z - 1.1, h, 5, random() * 0.46, random() * 0.49, random())
+    shrubs.push(x, H(x, z) - 0.25, z, h, 5, random() * 0.46, random() * 0.49, random())
   }
   for (let i = 0; i < 205; i++) {
     const x = 539 + random() * 41
@@ -487,7 +487,8 @@ export function routePlants(data, H, roads) {
       const a = x + ((X - x) * d) / length,
         b = z + ((Z - z) * d) / length
       if (j !== 1 || d > 2.3) {
-        grass.push(a + 0.44 * (random() - 0.5), H(a, b) - 0.033, b, 0.12 + random() * 0.27)
+        const u = a + 0.44 * (random() - 0.5)
+        grass.push(u, H(u, b) - 0.033, b, 0.12 + random() * 0.27)
       }
       for (const s of [-1, 1]) {
         const u = a + s * (1.72 + random())
