@@ -390,10 +390,18 @@ export function capSound(context, valve) {
   return buffer
 }
 
+// The short call followed by a long one carries through the closed flat
+// windows. Only the horn travels this far. The wagons are heard up close.
+export function freightHornMix(state, { x, z }, outside = 1) {
+  const { level, pan, dull, echo } = hearing('train', [x, z], state)
+  return { level: level * (.65 + .35 * outside), pan, dull: outsideCutoff(850, dull, outside),
+    room: 'open', echo, offset: .35, duration: 3.45 }
+}
+
 // One continuous pass, including a possible stop on the line. Prepare the
 // same take as the distant train while the engine is still out of earshot.
-export function passingTrain(context, stage, output, state) {
-  const take = Math.floor(2 * Math.random())
+export function passingTrain(context, stage, output, state, morning = false) {
+  const take = morning ? 0 : state.watch ? 1 : Math.floor(2 * Math.random())
   let buffer, source, gain, tone, pan, hornEnd, finished
   Promise.resolve(stage.sound('calltrain' + take, () => callSound(context, 'train', take)))
     .then(clip => { buffer = clip })
@@ -415,7 +423,7 @@ export function passingTrain(context, stage, output, state) {
       // and the clatter peaks 15 s in, midway down the 101 m freight.
       // Join a pass already under way without repeating the horn.
       const offset = (100 - ahead) / 10
-      if (offset < 0 || offset >= buffer.duration) return
+      if (offset < (morning ? 3.8 : 0) || offset >= buffer.duration) return
       source = context.createBufferSource()
       source.buffer = buffer
       tone = context.createBiquadFilter()
@@ -1285,6 +1293,19 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     warning = bells(lit && active && state.mode === 'walk', seconds, mix?.outside)
     if (warning && distantTrain) stopDistantTrain()
   }
+  let morningTake
+  function prepareHorn() {
+    return morningTake ??= Promise.resolve(stage.sound('calltrain0', () => callSound(context, 'train', 0)))
+      .catch(error => console.warn('Could not play the morning freight', error))
+  }
+  async function freightHorn(at) {
+    if (!active || state.mode !== 'walk') return
+    const day = state.watch.day
+    const clip = await prepareHorn()
+    if (!clip || !active || state.mode !== 'walk' || day !== state.watch.day) return
+    stopDistantTrain()
+    stage.play(clip, freightHornMix(state, at, mix?.outside))
+  }
   function train(at) {
     if (!at || !active || state.mode !== 'walk') {
       freight?.(null)
@@ -1293,7 +1314,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     }
     if (!freight) {
       stopDistantTrain()
-      freight = passingTrain(context, stage, master, state)
+      freight = passingTrain(context, stage, master, state, at.morning)
     }
     freight(at, mix?.outside)
   }
@@ -1338,7 +1359,10 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       breathing = now + .5
       breeze.gain.setTargetAtTime(gust(time, state.weather === 'thunderstorm'), now, .8)
     }
-    for (const event of farther(time, state)) if (event.kind !== 'train' || !freight && !warning) call(event)
+    // Leave the morning call recognisable even far from the tracks.
+    const scheduled = state.watch && state.timeOfDay === 'morning'
+    if (scheduled && !morningTake) prepareHorn()
+    for (const event of farther(time, state)) if (event.kind !== 'train' || !scheduled && !freight && !warning) call(event)
     const home = neighbours(time, state, onRoof)
     if (home) household(home)
   }
@@ -1564,6 +1588,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   return {
     update,
     train,
+    freightHorn,
     crossing,
     speak: voices?.speak,
     stepDialogue: voices?.step,

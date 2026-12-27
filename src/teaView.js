@@ -42,11 +42,14 @@ const breakfasts = [{ cup: breakfastAt, meal: mealAt, mat: matAt }, ...breakfast
   cup, meal, slot, thread: jacketColor(slot), mat: [(cup[0] + meal[0]) / 2, (cup[1] + meal[1]) / 2],
 }))]
 const settings = [...places, ...breakfasts.map(p => p.cup)], handles = [2.6, -0.6, -2, 1.1, 2.9, -1.1, -2.16, 1, -.23, -2.05]
-const drawGlass = i => ({ lathe, tube, rod }) => {
-  const [x, d] = settings[i], on = (a, y, out) => [x + out * sin(a), table + y, d - out * cos(a)]
-  if (settings[i] === breakfastAt) saucer(lathe, breakfastAt, .062)
+const drawGlass = i => ({ lathe }) => {
+  const [x, d] = settings[i]
   lathe(x, table, d, [[0.0345, 0.115], [0.0338, 0.06], [0.03, 0.008], [0, 0.007]], 0xdcebe9, { glass: true, segments: 28 })
   lathe(x, table, d, [[0.0348, 0.1155], [0.0348, 0.1135]], 0xeef4f2, { glass: true, segments: 28 })
+}
+const drawHolder = i => ({ lathe, tube, rod }) => {
+  const [x, d] = settings[i], on = (a, y, out) => [x + out * sin(a), table + y, d - out * cos(a)]
+  if (settings[i] === breakfastAt) saucer(lathe, breakfastAt, .062)
   lathe(x, table, d, [[0.0355, 0.014], [0.0365, 0.006], [0.0385, 0.004], [0.036, 0]], silver, { segments: 28 })
   lathe(x, table, d, [[0.0362, 0.061], [0.0368, 0.058], [0.036, 0.052]], silver, { segments: 28 })
   for (let k = 0; k < 16; k++) for (const lean of [-1, 1]) {
@@ -104,13 +107,38 @@ function napkin({ sheet, glaze }, { cup, meal, thread }) {
 }
 
 const linen = place => kit => {
-  const { cup, meal, thread } = place, { lathe, box } = kit
+  const { meal, thread } = place, { box } = kit
   if (thread) runner(kit, place)
   else drawMat(kit)
-  // The dishes cover an old tea ring and three crumbs.
-  lathe(cup[0], table, cup[1], [[.034, .0009], [.037, .0009]], 0xc08555, { segments: 24 })
   for (const [u, v] of [[.009, -.013], [.016, -.018], [-.022, .006]])
     box(meal[0] + u, table + .0006, meal[1] + v, .005, .0004, .004, 0xb9692b)
+}
+
+// One wet rim, down to the same two drops. A thin wash dries darker at
+// the edges and shows through the linen just beyond the saucer.
+function teaRings(light) {
+  const n = 96, pixels = new Uint8ClampedArray(n * n * 4).fill(255)
+  for (let i = 0; i < n * n; i++) {
+    const x = i % n - n / 2, y = Math.floor(i / n) - n / 2, a = atan2(y, x)
+    const r = Math.hypot(x, y) + .45 * sin(5 * a) + .24 * cos(13 * a)
+    const wet = .63 + .22 * sin(2 * a) + .13 * cos(7 * a) + .08 * sin(23 * a)
+    const edge = max(0, 1 - Math.abs(r - 35) / (2 + 2.6 * wet))
+    const drips = max(0, 3.3 - Math.hypot(x - 3, y + 42), 2 - Math.hypot(x - 11, y + 41))
+    pixels[i * 4 + 3] = 255 * max(wet * edge + (r < 35 ? .1 : 0), min(.68, drips))
+  }
+  const map = new T.DataTexture(new Uint8Array(pixels.buffer), n, n)
+  map.generateMipmaps = true
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.magFilter = T.LinearFilter
+  map.needsUpdate = true
+  const stain = new T.MeshBasicMaterial({ map, color: 0x833d16, transparent: true, depthWrite: false })
+  light(stain)
+  const rings = new T.InstancedMesh(new T.PlaneGeometry(.096, .096).rotateX(-half), stain, 3)
+  rings.name = 'tea rings'
+  for (const [i, [x, d]] of [[2.527, -4.308], [2.538, -4.334], [2.529, -4.359]].entries())
+    rings.setMatrixAt(i, new T.Matrix4().makeTranslation(x, table + .0009, -d))
+  rings.computeBoundingSphere()
+  return rings
 }
 
 function saucer(lathe, [x, d], r) {
@@ -188,7 +216,7 @@ export function teaThings(root, draw, light) {
   root.add(teapot, jug, stand, lamp)
   const puffs = steamer(root, false, places.length + breakfastPlaces.length + 2), glasses = settings.map(() => null)
   const laid = breakfasts.map(() => ({ plates: {} })), meals = new Map()
-  let jets, look = 0, steamed = false
+  let jets, rings, look = 0, steamed = false
   function pour() {
     const jet = (color, opacity) => {
       const mesh = new T.Mesh(new T.CylinderGeometry(0.0026, 0.0034, 1, 8).translate(0, -0.5, 0), new T.MeshBasicMaterial({ color, opacity, transparent: true }))
@@ -198,11 +226,14 @@ export function teaThings(root, draw, light) {
     return { water: jet(0xe6f1f4, 0.6), brew: jet(0x9c3d0a, 0.88) }
   }
   function glassAt(i) {
-    const foot = at(settings[i], tableTop + 0.001), stood = piece(drawGlass(i), foot), drink = piece(drawTea(i), foot)
+    const foot = at(settings[i], tableTop + 0.001), stood = piece(drawHolder(i), foot)
+    const glass = piece(drawGlass(i), foot), drink = piece(drawTea(i), foot)
+    glass.position.set(0, 0, 0)
     drink.position.set(0, 0, 0)
-    stood.add(drink)
+    glass.add(drink)
+    stood.add(glass)
     root.add(stood)
-    return { stood, drink }
+    return { stood, glass, drink }
   }
   function plateAt(dish, { meal, slot }) {
     if (!meals.has(dish)) meals.set(dish, breakfastModel(dish, light))
@@ -224,6 +255,12 @@ export function teaThings(root, draw, light) {
   function serve(tea, steam) {
     const dish = breakfastDishes.includes(tea.dish) ? tea.dish : breakfastDishes[1]
     const group = tea.settings, solo = !group && tea.placemat ? tea.breakfast : null
+    const laidOut = group ? group.some(left => left != null) : solo != null
+    if (laidOut && !rings) root.add(rings = teaRings(light))
+    if (rings) {
+      rings.visible = laidOut
+      rings.count = min(3, max(1, tea.day ?? 1))
+    }
     breakfasts.forEach((place, index) => {
       const { slot, cup } = place, dishes = laid[index], i = places.length + index
       const left = slot == null ? solo : group?.[slot]
@@ -286,6 +323,9 @@ export function teaThings(root, draw, light) {
       const warm = now ? run : min(1, (steaming - tea.since[i]) / 40)
       if (warm > 0) steam.push({ from: [places[i][0], tableTop + 0.11, -places[i][1]], strong: 0.85 * warm, wide: 0.6 })
     })
+    // The upper rim moves a few millimetres. The holder stays on its mark.
+    const tiltGlass = tea.jolt ? -tea.jolt / .114 : 0
+    for (const cup of glasses) if (cup && cup.glass.rotation.z !== tiltGlass) cup.glass.rotation.z = tiltGlass
     if (tea.boil !== null) {
       const heat = tea.boil < boilTime ? ease(tea.boil, 1, boilTime) : max(0.35, 1 - (tea.boil - boilTime) / 40)
       steam.push({ from: [home.kettle.x, home.kettle.y + 0.215, home.kettle.z + 0.08], strong: 1.7 * heat, wide: 1.25 })

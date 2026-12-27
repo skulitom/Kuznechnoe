@@ -74,10 +74,10 @@ test('both lists turn personal observations into objectives, even with the whole
   check('Find the TV in the sketch', 'Найти телевизор с рисунка')
   bag.observeDate(1)
   assert.ok(bag.fileClaim('tune', 5))
-  check('Compare the date after waking', 'Сверить дату после сна')
+  check('Verify the date on the broadcast', 'Проверить дату в кадре')
   bag.nextDay()
   s.watch.day++
-  check('Check the date again', 'Сверить дату')
+  check('Verify the date on the broadcast', 'Проверить дату в кадре')
   assert.ok(bag.observeDate(s.watch.day))
   check('Check the printer shown on TV', 'Проверить принтер с экрана')
 })

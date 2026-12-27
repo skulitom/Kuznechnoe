@@ -79,16 +79,15 @@ export function claimLabel(kind, stage) {
   return tr('Настроить телевизор', 'Tune the TV')
 }
 
-export function firstLead(bag, day) {
+export function firstLead(bag) {
   const { stage } = bag.claim
   const lead = {
     slip: [['Выяснить смысл загадочного факса', 'Investigate the meaning of the mysterious fax'], ['Принято на две минуты раньше отправки.', 'Received two minutes before it was posted.']],
     posted: [['Выяснить, откуда стучали', 'Find the source of the knock'], ['Постучали под другой крышкой.', 'It came from under another lid.']],
     copy: [['Найти телевизор с рисунка', 'Find the TV in the sketch'], bag.pencil ? ['На другом конце мой рисунок. Даже кривые линии совпали.', 'My drawing came through. Even the wobbles match.'] :
       ['Под другой крышкой тот же знак. А на обороте — рисунок.', 'The same symbol, under a different lid. A sketch on the reverse.']],
-    pending: bag.checkedDate && day > bag.checkedDate
-      ? [['Сверить дату', 'Check the date again'], ['Вчера было 14 июня. А сегодня?', 'Yesterday was 14 June. What about today?']]
-      : [['Сверить дату после сна', 'Compare the date after waking'], ['На экране восходит солнце. Часы стоят на 05:59.', 'Sunrise in the window. The clock is stuck at 05:59.']],
+    pending: [['Проверить дату в кадре', 'Verify the date on the broadcast'],
+      ['В углу кадра — вторник, 14 июня, 05:59. На факсе то же время.', 'The corner of the picture reads Tue, 14 Jun, 05:59. The fax arrived at that exact minute.']],
     return: [['Проверить принтер с экрана', 'Check the printer shown on TV'], ['Дата та же. На экране был мой принтер.', 'Same date. That was my printer on the screen.']],
     sent: bag.knows?.('fold') && bag.tokenOpen
       ? [['Забрать жетон со стола', 'Recover the token from the desk'], ['К вечеру он был у меня. Утром снова звякнуло у принтера.', 'I had it before bed. This morning something clinked by the printer again.']]

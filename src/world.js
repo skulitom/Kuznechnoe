@@ -1,5 +1,5 @@
 import { walkingTerrain } from './terrainPlan.js'
-import { freightTraffic } from './freight.js'
+import { freightSoundOnly, freightTraffic } from './freight.js'
 import { sceneOutput } from './sceneOutput.js'
 import { slimText } from './shaderText.js'
 import { fireworkView } from './fireworkView.js'
@@ -709,7 +709,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   }, houses, (x, y, z) => paving && drawnGround(paving, x, y, z), cats,
   (s, dt, ctx) => nextDoor(s, dt, ctx.ambience, wildlife.birds, ctx))
   materials.finish(scene, dome, lamps, cats.materials)
-  const freight = reduced || calm ? null : freightTraffic(scene, railway, materials.prepare, climate)
+  const freight = reduced || calm ? freightSoundOnly(railway) : freightTraffic(scene, railway, materials.prepare, climate)
   const weatherFX = precipitation(scene, camera, H, small, inRoom)
   const drips = eaves(scene, floor, roof, reduced || calm)
   const showLightning = lightningView(scene, climate.lightning)

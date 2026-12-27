@@ -13,6 +13,7 @@ import { sightMarks } from './sightMarks.js'
 import { quarryWorks } from './quarryWorks.js'
 import { surveyBoxView } from './surveyBox.js'
 import { shiftReaderView } from './shiftReaderModel.js'
+import { calendarView } from './wallCalendar.js'
 import { threadLineView } from './threadLine.js'
 import { tokenView } from './mineToken.js'
 import { dutyCableView } from './dutyCable.js'
@@ -50,6 +51,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker, calm) {
   const showCloud = localCloud(scene, reduced)
   const showRailway = railwayClues(scene)
   const showLuggage = luggageTagView(scene)
+  const showCalendar = calendarView(scene, reduced)
   const showThread = threadLineView(scene, reduced)
   const showRoom = foldRoomView(scene, reduced, prepare)
   const showHatches = hatchView(scene, reduced)
@@ -77,6 +79,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker, calm) {
     showCloud(state, time)
     showRailway(state, camera.position.y)
     showLuggage(state, camera.position.y)
+    showCalendar(state)
     showThread(state, time)
     showArrival(state, time)
     showSight(state, camera, others)

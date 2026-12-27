@@ -613,6 +613,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const ledger = readLedger(tracking() && data.ledger)
   const validDay = day => Number.isInteger(day) && day > 0 && day <= 999999
   const pickups = data.banknotes ?? data.coins
+  const pinned = data.calendar
+  let calendar = story() && validDay(pinned?.day) && [1, 2, 3].includes(pinned.count) && pinned.count <= pinned.day
+    ? { day: pinned.day, count: pinned.count } : undefined
   let banknotes = story() && validDay(pickups?.day) && Number.isInteger(pickups.mask) &&
     pickups.mask > 0 && pickups.mask < (1 << noteValues.length)
     ? { day: pickups.day, mask: pickups.mask } : null
@@ -1068,6 +1071,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(breakfast && { breakfast }),
       ...(noticedRepeat && { noticedRepeat }),
       ...(checkedDate && { checkedDate }),
+      ...(calendar && { calendar }),
       ...(watchGrade && { watchGrade }),
       ...(threadMask && { threadMask }),
       ...(learned.size && { learned: [...learned] }),
@@ -1381,6 +1385,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     get noticedRepeat() { return noticedRepeat },
     get checkedDate() { return checkedDate },
+    get calendar() { return calendar },
+    tearPage(day) {
+      if (!story() || !validDay(day) || day <= (calendar?.day ?? 0)) return false
+      calendar = { day, count: Math.min(3, (calendar?.count ?? 0) + 1) }
+      // Looking at the wall never records a reading. Taking a leaf does.
+      if (noticedRepeat || day <= checkedDate) save()
+      else this.observeDate(day)
+      return true
+    },
     observeDate(day) {
       if (!story() || noticedRepeat || !validDay(day) || day <= checkedDate) return false
       if (checkedDate) noticedRepeat = true

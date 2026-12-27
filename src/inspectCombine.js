@@ -74,7 +74,7 @@ function pairing(s, bag, a, b, combine, testing = false) {
       if (!(bag.threadMask & (1 << pos))) return { reason: mismatch }
       const today = bag.checkedDate && bag.checkedDate === s.watch?.day
       return {
-        reason: today ? tr('Сверить дату после сна', 'Compare dates after sleep') : tr('Проверить дату на часах', 'Check the watch date'),
+        reason: today ? tr('В окошке даты — 14', '14 in the date window') : tr('У окошка даты две риски', 'Two notches by the date window'),
         trace: tr('Контакты совпали. Медная дорожка ведёт к дате.', 'The contacts line up. A copper trace runs to the date.'),
       }
     }

@@ -259,6 +259,8 @@ import { openClaim, claimLabel } from './claimDesk.js'
 import './claimDesk.css'
 import { railwayTarget, railwayLabel, openRailway } from './railwayLead.js'
 import './railwayLead.css'
+import { calendarTarget } from './wallCalendar.js'
+import { townRoutine } from './townRoutine.js'
 import { threadTarget } from './threadLine.js'
 import { clockInLids, knockBeats, tickLids } from './binReply.js'
 import { shiftAt, shiftTarget } from './shiftReader.js'
@@ -536,6 +538,8 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get replyFrom() { return this.claimStage === 'posted' || this.overnight?.gear ? bag.replyFrom : undefined },
   get checkedDate() { return bag.checkedDate },
   get claimMark() { return bag.claim.mark },
+  get calendar() { return bag.calendar },
+  get freightFriends() { return friends?.others ?? [] },
   get sleepers() { return this.watch && friends ? occupiedBedding(this.seat, friends.others) : 0 },
   get sharedJournal() { return !!friends?.sharedStory },
   get railPrint() { return bag.matched && !bag.bay },
@@ -2309,6 +2313,7 @@ const providers = [
     const what = trailTarget()
     return what && located('paw', what, what, .14)
   },
+  () => calendarTarget(s, walkEye, offBy),
   () => threadTarget(s, walkEye, offBy),
   () => tokenTarget(s, walkEye, offBy),
   () => printerTarget(s, walkEye, offBy),
@@ -2491,7 +2496,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['hatch', 'thread', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip', 'paw'])
+const handled = new Set(['hatch', 'calendar', 'thread', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip', 'paw'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight()
@@ -2955,6 +2960,11 @@ function interact(expected) {
     tell('+' + money(paid) + ' · ' + (s.hatchMask === 3
       ? tr('Оба рукава сошлись на комнатной температуре.', 'Both sleeves have agreed on room temperature.')
       : tr('Латунный талон втянулся в шов.', 'The seam swallowed the brass ticket.')))
+  } else if (kind === 'calendar') {
+    if (turningDay || friends.waiting || !calendarTarget(s, walkEye, offBy) || !bag.tearPage(s.watch.day)) return
+    ambience.forage('rustle', at)
+    s.routine.turnPage()
+    dirty = true
   } else if (kind === 'thread') {
     if (turningDay || friends.waiting || threadTarget(s, walkEye, offBy)?.what !== what) return
     if (!fits(s, bag, what) || !bag.takeThread(what, s.watch.day)) return refuse()
@@ -3245,6 +3255,9 @@ function syncDoor() {
       button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId || find?.id === dialId || strandKind(find?.id) ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
   } else if (is('slip') || is('claim') || is('tune') || is('railway')) {
     const name = is('railway') ? railwayLabel(here.what, bag) : claimLabel(here.kind, s.claimStage)
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
+  } else if (is('calendar')) {
+    const name = tr('Оторвать листок календаря', 'Tear off the page')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
   } else if (is('thread')) {
     const name = tr('Взять ', 'Take ') + tr(...askFor(here.what))
@@ -4868,6 +4881,7 @@ async function start() {
     inside: () => !player.onRoof && indoors(s.x, s.z),
     hear: ambience.blast,
     feel(event) {
+      s.routine?.shudder()
       ambience.groundShake(event)
     },
     send: () => friends.blast(),
@@ -5416,6 +5430,7 @@ async function start() {
     dirty = true
     el('strip')?.onscroll()
   }
+  if (s.watch) s.routine = townRoutine(s, openBins, ambience.forage, quarry, reduced)
   const stirWater = lakeActivity({ s, world, friends, player, ambience, splash })
   const stepWildlife = wildlife({ s, world, friends, ambience, bag, seeds, wild, player })
   const simulate = simulation({
@@ -5515,6 +5530,7 @@ async function start() {
       }
     }
     if (s.watch && !turningDay) {
+      if (s.routine.step(dt, friends.schedulesBlasts)) dirty = true
       if (bag.knows('carry') && !warnedTonight && s.watch.late) {
         const { limit, gear } = s.overnight
         const loose = bag.atRisk()
@@ -5707,7 +5723,7 @@ async function start() {
         ...(s.partForecast && { partForecast: s.partForecast }),
         ...(s.watch && { feeder: { ...feederState(s), expressUsed: bag.expressUsed } }),
         timeOfDay: s.timeOfDay,
-        ...(s.watch && { watch: { day: s.watch.day, time: s.watch.time, left: s.watch.left, tier: s.watch.tier, duration: s.watch.duration, grade: bag.watchGrade, noticed: bag.noticedRepeat, ...s.overnight, kept: bag.parcels.map(p => p.id) } }),
+        ...(s.watch && { routine: s.routine.status(), watch: { day: s.watch.day, time: s.watch.time, left: s.watch.left, tier: s.watch.tier, duration: s.watch.duration, grade: bag.watchGrade, noticed: bag.noticedRepeat, ...s.overnight, kept: bag.parcels.map(p => p.id) } }),
         event: s.event,
         place: views.selected?.name,
         axes: 'Metres from 61.123 N, 29.86 E. +x east, +z south. Heading clockwise from north.',

@@ -103,6 +103,11 @@ export function quarryEvents({ state, buildings, inside, feel, hear, send, rando
   }
   return {
     trigger,
+    // A host looking at a map still passes the shot on to walkers.
+    scheduled() {
+      if (state.mode === 'walk') return trigger()
+      if (!cooldown) send()
+    },
     get cooldown() { return Math.ceil(cooldown) },
     get event() { return event },
     step(dt, automatic) {
@@ -127,7 +132,7 @@ export function quarryEvents({ state, buildings, inside, feel, hear, send, rando
         if (event.elapsed > air + 3) event = null
         return moving
       }
-      if (automatic && (state.timeOfDay === 'morning' || state.timeOfDay === 'daytime')) {
+      if (automatic && !state.watch && (state.timeOfDay === 'morning' || state.timeOfDay === 'daytime')) {
         next -= dt
         if (next <= 0) return trigger()
       }

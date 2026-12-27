@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { flatStep } from '../src/flatPlan.js'
+import { play } from '../src/gameMode.js'
+import { oldSet } from '../src/litterPlan.js'
+import { powerCut, powered } from '../src/powerCut.js'
+import { storyClock } from '../src/storyClock.js'
+import { spot, tableTop, teapotAt } from '../src/teaPlan.js'
+import { townRoutine } from '../src/townRoutine.js'
+import { calendarAt } from '../src/wallCalendar.js'
+
+test.beforeEach(() => play('tuesday'))
+test.afterEach(() => play('explore'))
+
+const table = spot(teapotAt, tableTop)
+const bins = [6, 1, 3, 12].map(dx => ({ x: oldSet.x + dx, z: oldSet.z }))
+const yard = { x: oldSet.x + 10, z: oldSet.z, stairStep: null }
+
+function town({ tier = 0, host = true, reduced = false, row } = {}) {
+  const watch = storyClock({ localStorage: { getItem: () => row, setItem() {} } }, () => tier)
+  const s = { watch, mode: 'walk', stairStep: flatStep, ...table, weather: 'clear', mains: 1 }
+  const heard = [], shots = []
+  let seconds = 0
+  const sound = (name, at) => heard.push({ name, at, seconds })
+  const quarry = { scheduled() { shots.push(watch.time); routine.shudder() } }
+  const routine = s.routine = townRoutine(s, bins, sound, quarry, reduced)
+  const power = powerCut({ state: s, reduced, send() {} })
+  function step(dt) {
+    seconds += dt
+    watch.step(dt, false)
+    routine.step(dt, host)
+    power.step(dt)
+  }
+  // Move only the hands between frames, as when catching up to the host.
+  function to(hour, minute = 0) {
+    watch.step((hour * 60 + minute - watch.minutes) * watch.duration / (18 * 60), false)
+    step(0)
+  }
+  return { watch, s, routine, power, heard, shots, step, to }
+}
+
+test('06:14 follows the watch but the taps and the answering knock keep real time', () => {
+  const taps = [['glassTap', 1.12], ['glassTap', 1.45]]
+  const mornings = [taps, [...taps, ['knock', 2.12]], [['knock', .45], ...taps]]
+  for (const tier of [0, 1, 2]) {
+    const { watch, step, heard, routine } = town({ tier })
+    const frames = 700 * (tier + 1) // 14 town minutes at 60 frames per second
+    for (const [day, expected] of mornings.entries()) {
+      if (day) { watch.dawn(false); step(0) }
+      heard.length = 0
+      for (let i = 0; i < frames; i++) step(1 / 60)
+      assert.equal(watch.time, '06:14')
+      assert.equal(routine.status().rings, day + 1)
+      assert.deepEqual(heard, [])
+      for (let i = 0; i < 180; i++) step(1 / 60)
+      assert.deepEqual(heard.map(e => e.name), expected.map(([name]) => name))
+      const start = (day * (frames + 180) + frames) / 60
+      for (const [i, [name, beat]] of expected.entries()) {
+        assert.ok(Math.abs(heard[i].seconds - start - beat) < .02)
+        assert.deepEqual(heard[i].at, name === 'knock' ? calendarAt : table)
+      }
+    }
+  }
+})
+
+test('the sheet lifts on the knock, with a still version for reduced motion', () => {
+  for (const reduced of [false, true]) {
+    const { watch, step, to, heard, routine } = town({ reduced })
+    for (const day of [1, 2, 3]) {
+      if (day > 1) { watch.dawn(false); step(0) }
+      to(6, 14)
+      let moved = false
+      for (let frame = 0; frame < 180; frame++) {
+        step(1 / 60)
+        if (routine.lift > 0 && !moved) {
+          assert.equal(heard.at(-1).name, 'knock')
+          moved = true
+        }
+      }
+      assert.equal(moved, day > 1 && !reduced)
+      assert.equal(routine.lift, 0)
+    }
+  }
+})
+
+test('skipping past events or resuming on their minute plays no backlog', () => {
+  for (const [hour, minute] of [[6, 14], [8, 30], [10, 0], [12, 20]]) {
+    const jumped = town()
+    if (hour === 8) Object.assign(jumped.s, yard)
+    jumped.to(hour, minute + 5)
+    const saved = town()
+    saved.to(hour, minute)
+    const resumed = town({ row: saved.watch.row() })
+    if (hour === 8) Object.assign(resumed.s, yard)
+    for (const local of [jumped, resumed]) {
+      for (let i = 0; i < 80; i++) {
+        local.step(.05)
+        assert.equal(local.s.mains, 1)
+      }
+      assert.deepEqual(local.heard, [])
+      assert.deepEqual(local.shots, [])
+      assert.ok(!local.s.lidResponse)
+    }
+  }
+})
+
+test('08:30 taps the two lids nearest the old set unless a lid is already needed', () => {
+  const { s, to } = town()
+  Object.assign(s, yard)
+  to(8, 29)
+  assert.ok(!s.lidResponse)
+  to(8, 30)
+  assert.deepEqual(s.lidResponse.taps.map(t => t.bin), [bins[1], bins[2]])
+  for (const busy of [{ lidResponse: { taps: [] } }, { replyFrom: '1,2' }, { knock: {} },
+    { benchFare: 'held' }, { mode: 'map' }, { x: oldSet.x + 30 }]) {
+    const local = town()
+    Object.assign(local.s, yard, busy)
+    local.to(8, 30)
+    assert.equal(local.s.lidResponse, busy.lidResponse)
+  }
+})
+
+test('only the host schedules the 10:00 shot, and rewinding does not schedule it twice', () => {
+  const host = town(), guest = town({ host: false })
+  for (const local of [host, guest]) {
+    local.to(9, 59)
+    assert.deepEqual(local.shots, [])
+    local.to(10)
+  }
+  assert.deepEqual(host.shots, ['10:00'])
+  assert.deepEqual(guest.shots, [])
+  assert.equal(guest.routine.status().shake, 0)
+  guest.routine.shudder()
+  for (const local of [host, guest]) {
+    local.step(.5)
+    assert.notEqual(local.routine.jolt, 0)
+    local.step(.3)
+    assert.deepEqual(local.heard.map(e => e.name), ['clink', 'clink'])
+    local.step(1.3)
+    assert.equal(local.routine.jolt, 0)
+  }
+  host.watch.set('daytime')
+  host.step(0)
+  host.watch.set('morning')
+  host.step(0)
+  host.to(10)
+  assert.deepEqual(host.shots, ['10:00'])
+  host.watch.dawn(false)
+  host.step(0)
+  host.to(10)
+  assert.deepEqual(host.shots, ['10:00', '10:00'])
+})
+
+test('reduced motion keeps the sounds and softens the 12:20 dip, which never cuts power', () => {
+  for (const reduced of [false, true]) {
+    const { s, routine, power, step, to, heard } = town({ reduced })
+    to(6, 14)
+    step(1.2)
+    assert.equal(routine.jolt === 0, reduced)
+    step(.4)
+    to(10)
+    step(.5)
+    assert.equal(routine.jolt === 0, reduced)
+    step(.3)
+    assert.deepEqual(heard.map(e => e.name), ['glassTap', 'glassTap', 'clink', 'clink'])
+    to(12, 19)
+    assert.equal(s.mains, 1)
+    to(12, 20)
+    step(1.6)
+    assert.ok(Math.abs(s.mains - (reduced ? .83 : .59)) < 1e-6)
+    assert.ok(powered(s))
+    s.weather = 'thunderstorm'
+    power.receive(60, 2)
+    step(.1)
+    assert.equal(s.mains, 0, 'a real outage still wins during the dip')
+    s.weather = 'clear'
+    step(1.6)
+    assert.equal(s.mains, 1)
+  }
+})

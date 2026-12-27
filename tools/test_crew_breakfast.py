@@ -31,7 +31,7 @@ def at(p, place, target=None):
         yaw = math.degrees(math.atan2(dx, -dz)) % 360
         pitch = math.degrees(math.atan2(place['y'] + state(p)['eyeHeight'] - target['y'], math.hypot(dx, dz)))
     p.evaluate("h => {location.hash=h}", f'walk={61.123-z/111430:.8f},{29.86+x/53890:.8f},{yaw:.3f},{pitch:.3f},65,25')
-    until(p, f'Math.hypot(s.x-{x},s.z-{z})<.03 && !s.seated && Math.abs(s.pitchDown-{pitch})<.1')
+    until(p, f'Math.hypot(s.x-{x},s.z-{z})<.03 && !s.seated && Math.abs(s.pitchDown-({pitch}))<.1')
 
 
 def check_table(pages, expected, season):

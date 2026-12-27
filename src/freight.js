@@ -1,8 +1,50 @@
 import { Frustum, Group, MathUtils, Matrix4, Quaternion, Sphere, Vector3 } from 'three'
+import { story } from './gameMode.js'
 import { throughTrainModel, freightLength } from './throughTrainModel.js'
 import { locomotiveLight } from './locomotiveLight.js'
 
 const yardSpeed = 10, lineSpeed = 15, traction = .24, brake = .52
+const departure = 7 * 60 + 15, ordinaryFrom = 8 * 60 + 30
+
+// The service leaves the north approach 25 seconds from the crossing.
+// The clock starts it, but a faster watch never speeds up the wheels.
+function timetable(route) {
+  const start = route.crossing - 25 * yardSpeed
+  const horn = route.sample(start, new Vector3())
+  let day, previous, gone
+  return (s, ambience) => {
+    const { day: today, minutes } = s.watch
+    const before = previous
+    previous = minutes
+    // A reload or joining an existing walk sets the clock without replaying a departure.
+    if (today !== day) {
+      day = today
+      gone = minutes >= departure
+      return
+    }
+    if (gone || !(before < departure && minutes >= departure)) return
+    gone = true
+    // Guests hear the host's clock about once a second. Allow for a late
+    // snapshot but never run a morning service on a jump to the afternoon.
+    const secondsPerMinute = s.watch.duration / (18 * 60)
+    if ((minutes - before) * secondsPerMinute > 4) return
+    if (s.mode === 'walk') ambience?.freightHorn?.(horn)
+    return start + (minutes - departure) * secondsPerMinute * yardSpeed
+  }
+}
+
+// Calm and reduced motion keep the distant signal without a moving obstacle.
+export function freightSoundOnly({ route }) {
+  if (!route || !story()) return null
+  const due = timetable(route)
+  return {
+    step(s, dt, ambience) {
+      if (s.watch) due(s, ambience)
+      return false
+    },
+    draw() {}, blocked: () => false, status: () => null,
+  }
+}
 
 // Draw a rigid vehicle on the chord between its pivots. Each bogie in
 // turn steers on the chord between its leading and trailing axles.
@@ -56,6 +98,8 @@ function limit(head, direction) {
 
 export function freightTraffic(scene, { route, crossing, entrances }, prepare, climate) {
   if (!route) return null
+  const due = story() && timetable(route)
+  let day, morning = false
   const nose = new Vector3(), ahead = new Vector3(), services = new Map()
   const clip = new Matrix4(), view = new Frustum(), bounds = new Sphere(new Vector3(), freightLength / 2 + 6)
   const roadBounds = new Sphere(route.sample(route.crossing, new Vector3()), 33)
@@ -63,6 +107,30 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
   let camera
   let active, direction, head, speed, untilFront, sinceRear
   let seconds = 0, layover = 0, audible = false, nextCheck = 0
+
+  function clearStart(s) {
+    // Put the entire consist clear of anyone already on this stretch.
+    // Work backwards so making room for one walker never covers a second.
+    const approach = 5 + speed ** 2 / (2 * brake)
+    const walkers = [...(s.freightFriends ?? [])]
+    if (s.mode === 'walk') walkers.push(s)
+    const onLine = walkers.map(p => route.nearest(p.x, p.z)).filter(p => p.distance < 1.94)
+    for (const p of onLine.sort((a, b) => direction * (b.s - a.s))) {
+      const gap = direction * (p.s - head)
+      if (gap > -freightLength - .35 && gap < approach) head = p.s - direction * approach
+    }
+  }
+
+  function clearLine(ambience) {
+    direction = layover = 0
+    morning = false
+    if (active) active.group.visible = false
+    crossing.update(seconds, Infinity, -Infinity)
+    entrances?.update(0, 0, seconds)
+    ambience?.crossing?.(false, seconds)
+    if (audible) ambience?.train?.(null)
+    audible = false
+  }
 
   function dispatch(s) {
     if (seconds < nextCheck || s.mode !== 'walk' && s.mode !== 'aerial') return false
@@ -85,12 +153,34 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
 
   function step(s, dt, ambience, flying) {
     seconds += dt
-    // A place link flies from the town overview. Start near the destination
-    // once it settles, without pausing a working already on the line.
-    if (!direction && (flying || !dispatch(s))) return false
+    if (due) {
+      if (!s.watch) return false
+      const reset = day !== s.watch.day && !!direction
+      if (reset) clearLine(ambience)
+      day = s.watch.day
+      const at = due(s, ambience)
+      if (at != null) {
+        direction = 1
+        speed = yardSpeed
+        morning = true
+        head = at
+        clearStart(s)
+        dt = 0 // The first step already includes time since 07:15.
+      } else if (!direction) {
+        // A late arrival misses the departure. Once the morning diesel
+        // has had time to reach the station, ordinary traffic can resume.
+        if (s.watch.minutes < ordinaryFrom || flying || !dispatch(s)) return reset
+        clearStart(s)
+      }
+    } else {
+      // A place link flies from the town overview. Start near the destination
+      // once it settles, without pausing a working already on the line.
+      if (!direction && (flying || !dispatch(s))) return false
+    }
     if (layover > 0) {
       layover -= dt
       if (layover > 0) return false
+      morning = false
       direction *= -1
       head = direction > 0 ? 0 : route.length
       speed = lineSpeed
@@ -101,15 +191,19 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
     let target = limit(head, direction), deceleration = brake
     // Leave room for a person on the track to get clear. Use stopping
     // distance, so a walker standing still sees the diesel brake to rest.
-    if (walking && distance < 240) {
-      const person = route.nearest(s.x, s.z, head - 245, head + 245)
+    function brakeFor(x, z) {
+      const person = route.nearest(x, z, head - 245, head + 245)
       const gap = direction * (person.s - head)
       if (person.distance < 1.94 && gap >= 0) {
         const room = Math.max(0, gap - 5)
         target = Math.min(target, Math.sqrt(2 * brake * room))
         // Someone may step on after normal braking should have begun.
-        deceleration = Math.max(brake, speed ** 2 / (2 * Math.max(.01, room)))
+        deceleration = Math.max(deceleration, speed ** 2 / (2 * Math.max(.01, room)))
       }
+    }
+    if (walking && distance < 240) brakeFor(s.x, s.z)
+    if (due && s.freightFriends) for (const p of s.freightFriends) {
+      if (Math.hypot(nose.x - p.x, nose.z - p.z) < 240) brakeFor(p.x, p.z)
     }
     const next = MathUtils.clamp(target, speed - deceleration * dt, speed + traction * dt)
     head += direction * (speed + next) * .5 * dt
@@ -124,7 +218,7 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
     ambience?.crossing?.(walking && crossing.warning, seconds)
     if (walking && distance < 230) {
       route.sample(head + direction, ahead).sub(nose)
-      ambience?.train?.({ x: nose.x, z: nose.z, dx: ahead.x, dz: ahead.z, speed })
+      ambience?.train?.({ x: nose.x, z: nose.z, dx: ahead.x, dz: ahead.z, speed, ...(morning && { morning }) })
       audible = true
     } else if (audible) {
       ambience?.train?.(null)
@@ -203,6 +297,7 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
     return {
       x: nose.x, z: nose.z, head, direction, speed, untilFront, sinceRear,
       cargo: direction > 0 ? 'gravel' : 'empty', crossingWarning: crossing.warning,
+      ...(morning && { morning }),
       signals: entrances?.signals.map(p => ({ x: p.x, z: p.z, clear: p.clear, upper: p.upper })),
     }
   }

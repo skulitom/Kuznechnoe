@@ -85,6 +85,8 @@ export function storyClock(browser = window, equipped = () => 0, others = () => 
     get duration() { return duration() },
     get left() { return Math.ceil((ticks - elapsed) / rate()) },
     get late() { return elapsed >= ticks * (span - 30) / span },
+    // Events follow the hands, including half ticks and shared watch upgrades.
+    get minutes() { return start + elapsed * span / ticks },
     get time() { return timeOf(elapsed) },
     // A manual edit moves the hands and the sky together. Moving them
     // backwards buys more time without starting another day.

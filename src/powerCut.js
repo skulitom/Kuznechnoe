@@ -65,7 +65,7 @@ export function powerCut({ state, reduced, send, random = Math.random }) {
         left -= dt
         if (left <= 0) end()
       }
-      state.mains = left > 0 ? failing(age, reduced) : min(1, before + dt / 0.6)
+      state.mains = left > 0 ? failing(age, reduced) : min(state.routine?.mains ?? 1, before + dt / 0.6)
       state.candles = left > 0 ? floor(40 * slope(18, 170, age)) / 40 : 0
       return state.mains !== before || state.candles !== burning
     },

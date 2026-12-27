@@ -27,6 +27,8 @@ export function teaPlay({ s, bag, hold, offBy, fits = () => true, sound = () => 
     // Each walker has a place of their own. A host's kettle updates and
     // changes of seat cannot refill anyone's plate.
     get placemat() { return story() && s.watch?.day > 0 },
+    get day() { return this.placemat ? s.watch.day : 0 },
+    get jolt() { return s.routine?.jolt ?? 0 },
     get dish() { return this.placemat ? breakfastDishes[s.season] ?? breakfastDishes[1] : undefined },
     get breakfast() { return this.placemat ? 3 & ~bag.breakfast : 0 },
     get mySlot() { return slot() },
