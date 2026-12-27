@@ -3,12 +3,16 @@ import test from 'node:test'
 import { channelFor } from '../src/claimPlan.js'
 import { foodIds } from '../src/foodPlan.js'
 import { ownKey, play } from '../src/gameMode.js'
+import { readGift } from '../src/handoff.js'
+import { english, toggleLanguage } from '../src/language.js'
 import { inspectionTarget, inventoryGrid } from '../src/inventoryGrid.js'
 import { pockets } from '../src/items.js'
 import { fits, kinds, space } from '../src/lostPlan.js'
 import { isPaper, looseIds, paperIds, stripId } from '../src/paperPlan.js'
 import { readPaper } from '../src/paperReading.js'
+import { paperFaces } from '../src/paperView.js'
 import { pocket, slotOf } from '../src/pocket.js'
+import { installCanvas, paint } from './pageParts.mjs'
 
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
@@ -27,6 +31,34 @@ function file(seed = {}) {
 
 const linked = { issued: true, neural: true }
 const folder = (bag, s = {}) => pockets(s, bag).find(item => item.slot === 'papers')
+
+test('each kind has a personal, printable face in both languages', t => {
+  const initial = english
+  t.after(() => { if (english !== initial) toggleLanguage() })
+  installCanvas()
+  t.mock.method(document, 'createElement', () => ({ getContext: () => paint, toDataURL: () => 'data:image/png;base64,AA==' }))
+  const parcel = { id: 'alenka', source: '100,200', dest: '300,400' }
+  const evidence = {
+    claim: { mark: 'pine' }, postmarks: { night: parcel }, freight: parcel,
+    earnings: [{ id: 'rest-alenka', count: 2, amount: 30 }], earningsBonus: 5,
+    railway: 2, hatchMask: 3, calendar: { count: 2, empty: 2 }, loopMask: 15, weighbill: 3,
+    solvedSketch: () => true, knows: () => true, stamped: ['cliff'], carbonStop: { x: 11, z: 55 },
+  }
+  const s = { x: 1, z: 2, discoveries: 0 }
+  for (const id of paperIds) {
+    assert.equal(readGift(JSON.stringify({ k: id })), undefined, id)
+    for (const language of ['ru', 'en']) {
+      if (english !== (language === 'en')) toggleLanguage()
+      const { front, back } = paperFaces(id, s, evidence, [])
+      assert.match(front, /^<svg/, id)
+      assert.doesNotMatch(front + (back ?? ''), /NaN|undefined|\[object Object\]/, id)
+    }
+  }
+  const sheet = () => paperFaces('impressions', s, evidence)
+  assert.match(sheet().back, /23:59/)
+  evidence.knows = () => false
+  assert.equal(sheet().back, undefined)
+})
 
 test('loose papers share one assignable slot and each can be inspected while another is held', () => {
   const { load } = file()
