@@ -122,11 +122,16 @@ def exercise(p):
     assert p.locator('[data-observation=duplicate]').count() == 1
     assert p.locator('[data-observation=fold]').count() == 1
     p.click('#dismiss')
+    viewport = p.viewport_size
+    p.set_viewport_size({'width': 800, 'height': 540})
     p.keyboard.press('i')
     p.locator('.slot[data-item=token]').click(button='right')
+    assert p.locator('.itemMenu .mineToken').bounding_box()['width'] < 60
+    assert not p.locator('.itemMenu .cardNav').is_visible()
     p.click('.itemMenu [data-clip=token]')
     until(p, 's.phone.neural')
     p.click('#dismiss')
+    p.set_viewport_size(viewport)
     clock_in = 'Check the stamp on the old TV'
     p.locator('#questList li').filter(has_text=clock_in).wait_for()
     objectives(p, [clock_in])

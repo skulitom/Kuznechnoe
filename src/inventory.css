@@ -697,6 +697,10 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
   align-items: flex-start;
   padding-bottom: 10px;
 }
+.itemMenu .entry > .mineToken {
+  width: 48px;
+  height: 45px;
+}
 .itemMenu .item .entry b {
   font-size: 15px;
   line-height: 1.25;
