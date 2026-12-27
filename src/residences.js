@@ -30,6 +30,7 @@ import { balconyDetails } from './balconyDetails.js'
 import { railHip as stationHips } from './eastLayout.js'
 import { eastHomes, easternHeights } from './eastHomes.js'
 import { brickBlocks } from './gagarinaOne.js'
+import { lowPair, lowHouse } from './yubileynayaPair.js'
 import { shopRuns, yubileynayaNine } from './yubileynayaNine.js'
 import { courts, sadovayaId } from './courts.js'
 import { westHomes } from './westHomes.js'
@@ -206,7 +207,7 @@ export function residences({
       ? sides.find((side) => side.doors.length)
       : sides.reduce((p, q) => (p.length > q.length ? p : q))
     const end9 = id === 23155801
-    const recessed = historical || id === sadovayaId || id === panelHouse || gagarinaPanel(id)
+    const recessed = historical || lowPair.has(id) || id === sadovayaId || id === panelHouse || gagarinaPanel(id)
       || brickBlocks.has(id) || id === 60382270 || end9 || schoolRow.has(id)
       || id === 75039773 || id === 23984016 || terraces.has(id) || pionerEaves.has(id)
 
@@ -384,6 +385,9 @@ export function residences({
         panelYard(wall, windowBays(side, { panel, id }))
       }
       const bays = historical || id === panelHouse ? [] : windowBays(side, { panel, id })
+      const pair = lowPair.has(id) && lowHouse({
+        id, x, z, L, floor, pitch, eaves, local, solid, bricks, shadow, box, tiled,
+      })
       const nine = end9 && yubileynayaNine({
         L, floor, n, pitch, eaves, local, face, solid, bricks, image, roomImage, shadow, box, numberTile: atlas.ids.get(id),
       })
@@ -463,6 +467,7 @@ export function residences({
           if (!i && (u === pharmacy || open.some(({ plan, glazed }) => glazed?.some(({ left, right }) => abs(plan.along + (left + right) / 2 - u) < .3)))) continue
           const pane = stair ? 3 : (wide || onBalcony ? 8 : 0) + variant
           if (nine) nine.window({ i, u, pane, sill, width, height, stair, onBalcony, shopWindow })
+          else if (pair) pair.window({ i, u, sill, width, height, stair, onBalcony })
           else {
             const paint = stair || shopWindow ? image : roomImage
             paint(pane, u, sill, width, height, 0.065, stair ? 0xbdb6ac : 0xfffdf5)
@@ -525,6 +530,7 @@ export function residences({
                   0xbec9cc, atlas.uv((pane + 3) % 8),
                 )
               }
+              if (pair) pair.enclosure(u, slab, span, depth)
               enclosedBalconies.push([first, glazing.vertices.length / 3])
               box(u, slab + 2.77, depth * 0.48, span + 0.14, 0.117, depth + 0.14, 0xb8b8ad)
             } else {
@@ -545,6 +551,7 @@ export function residences({
       }
 
       if (nine) nine.finish(shops)
+      if (pair) pair.finish()
       openUp()
       for (const entry of entries) {
         if (ownDoor.has(entry)) continue
