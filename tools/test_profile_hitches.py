@@ -70,6 +70,22 @@ class TestHitches(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Spins missed'):
             profile.validate('spins', data)
 
+    def test_power_runs_past_the_gate_and_turns_both_ways_on_the_road(self):
+        start = walk(profile.starts['power'])
+        stop = dict(start, x=480.4, z=-120.59)
+        road = dict(sample(stop), gaps=[100] * 76)
+        spins = dict(sample(stop), start=stop, gaps=[16] * 72, headings=[180, 90, 0, 270, 0, 90, 180, 270])
+        data = {'start': start, 'results': {'road': road, 'spins': spins}}
+        profile.validate('power', data)
+        for missed in [start, dict(stop, z=-115)]:
+            with patch.dict(road, end=missed), self.assertRaisesRegex(ValueError, 'Missed the substation'):
+                profile.validate('power', data)
+        with patch.dict(spins, end=start), self.assertRaisesRegex(ValueError, 'Left the road'):
+            profile.validate('power', data)
+        spins['headings'][4] = 180
+        with self.assertRaisesRegex(ValueError, 'Spins missed'):
+            profile.validate('power', data)
+
     def test_flat_requires_both_visits_light_switches_and_returns(self):
         outside = dict(walk(profile.starts['flat']), room=None, flashlight=False)
         inside = dict(walk(profile.upstairs), room='nyusha', flashlight=True)

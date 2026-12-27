@@ -93,7 +93,7 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     Object.assign(results[name], {submitMs, redrawMs})
   }
 
-  if (['turn', 'spins', 'weave', 'market'].includes(scenario)) {
+  if (['turn', 'spins', 'power', 'weave', 'market'].includes(scenario)) {
     const canvas = document.querySelector('#world')
     // Same town lens on every visit. One continuous horizontal swipe, or
     // short relative mouse samples below the stray-delta filter threshold.
@@ -135,19 +135,32 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
         for (let i = 0; i < 12; i++) await step()
       })
       results[scenario].headings = headings
-    } else if (scenario === 'spins') {
-      // See the whole street once, then reverse at each full revolution.
+    } else if (scenario === 'spins' || scenario === 'power') {
+      const power = scenario === 'power'
+      if (power) {
+        // Run west on the road outside the substation. Stop opposite
+        // the garage, still on the road, before looking back at the gate.
+        await measure('road', async (_, hold) => {
+          key('Shift', true)
+          key('w', true)
+          await hold(7200)
+          key('w', false)
+          key('Shift', false)
+          await hold(400)
+        })
+      }
       // After the warm-up, all four measured turns run back to back.
       const headings = []
       const lap = async (step, direction) => {
         for (let i = 1; i <= 24; i++) {
           await turn(step, direction)
-          if (i % 6 === 0) headings.push(heading())
+          // A software renderer can skip compass updates during a busy draw.
+          if (i % 6 === 0) headings.push(power ? state().heading : heading())
         }
       }
-      await lap(frame, 1)
+      if (!power) await lap(frame, 1)
       await measure('spins', async step => {
-        for (const direction of [-1, 1, -1, 1]) await lap(step, direction)
+        for (const direction of power ? [-1, 1] : [-1, 1, -1, 1]) await lap(step, direction)
         for (let i = 0; i < 24; i++) await step()
       })
       results.spins.headings = headings

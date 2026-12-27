@@ -13,10 +13,11 @@ from profile_walk import serve, views
 
 
 default_cases = ('turn', 'sprint', 'shop', 'night')
-looking = ('turn', 'spins', 'weave', 'market')
+looking = ('turn', 'spins', 'power', 'weave', 'market')
 entrance = '61.12283027,29.88452301,311.6177,1.2,68'  # Pyaterochka
 upstairs = '61.12212793,29.88260168,211.8,12,73,25'  # Nyusha’s room
 starts = {
+    'power': '61.12407869,29.86998330,270.3903,4,72',  # west along the garage road
     'station': '61.11328590,29.87463406,144.7967,4,72',  # railPoint(20, 0)
     'storefront': '61.12280941,29.88457157,311.6177,4,72',
     'flat': '61.12220847,29.88232697,111.8,4,72',
@@ -160,13 +161,23 @@ def validate(scenario, data):
             for angle, heading in zip((180, 360, 540, 540), [*row['headings'], row['end']['heading']]):
                 error = (heading - start['heading'] - angle + 180) % 360 - 180
                 require(abs(error) < 3, f'{name} turn missed {angle} degrees: {heading}')
-    elif scenario == 'spins':
+    elif scenario in ('spins', 'power'):
         row = rows['spins']
-        require(len(row['gaps']) == 120 and len(row['headings']) == 20, 'Incomplete spins')
+        if scenario == 'power':
+            road = rows['road']
+            stop = road['end']
+            require(len(road['gaps']) >= 76 and 478 < stop['x'] < 483 and abs(stop['z'] + 120.59) < .5
+                    and abs(stop['heading'] - start['heading']) < 1, f'Missed the substation road: {stop}')
+            require(distance(row['start'], stop) < .2 and distance(row['end'], stop) < .2,
+                    'Left the road during the turns')
+            require(len(row['gaps']) == 72 and len(row['headings']) == 8, 'Incomplete substation spins')
+            angles = [-90, -180, -270, -360, 90, 180, 270, 360, 0]
+        else:
+            require(len(row['gaps']) == 120 and len(row['headings']) == 20, 'Incomplete spins')
+            angles = [90, 180, 270, 360] + [-90, -180, -270, -360, 90, 180, 270, 360] * 2 + [0]
         # Check every quarter so that a stationary view or a turn in the
         # wrong direction cannot pass by ending on the original heading.
         headings = [*row['headings'], row['end']['heading']]
-        angles = [90, 180, 270, 360] + [-90, -180, -270, -360, 90, 180, 270, 360] * 2 + [0]
         for angle, heading in zip(angles, headings):
             error = (heading - start['heading'] - angle + 180) % 360 - 180
             require(abs(error) < 3, f'Spins missed {angle} degrees: {heading}')
@@ -325,7 +336,7 @@ def measure(browser, base, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', nargs='?', default='http://127.0.0.1:5177/', help='Build folder or URL')
-    parser.add_argument('--case', choices=starts, action='append', help='Repeat to select cases. Spins, weave, market, storefront, station and flat are opt-in.')
+    parser.add_argument('--case', choices=starts, action='append', help='Repeat to select cases. Spins, power, weave, market, storefront, station and flat are opt-in.')
     parser.add_argument('--device', choices=screens, action='append', help='By default both')
     launch = parser.add_mutually_exclusive_group()
     launch.add_argument('--channel', help='Use chrome for the installed browser')
