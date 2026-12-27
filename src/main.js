@@ -9,7 +9,7 @@ import { badges, sealed } from './badges.js'
 import { album, heldItem, pocket, slotKey, slotKeys } from './pocket.js'
 import { craftStep, lensLimit } from './craftPlan.js'
 import { carried, pockets, shared, titleOf } from './items.js'
-import { changeWear, fits, lostPlay } from './lostPlan.js'
+import { changeWear, fits, lostPlay, tryOnPair } from './lostPlan.js'
 import { restingGrip } from './restingGrip.js'
 import { palPlay } from './pals.js'
 import { handoffPlay } from './handoff.js'
@@ -605,6 +605,8 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get lined() { return bag.fitted('coat') },
   get canvas() { return story() && bag.layer('coat') },
   get gloves() { return story() && bag.layer('hands') },
+  get bareHands() { return bag.bareHands },
+  get socks() { return bag.socks },
   get gaiters() { return story() && bag.layer('legs') },
   get dial() { return story() ? bag.dial : undefined }, mode: 'aerial', flashlight: false, petted: bag.petted, ...openAllDay, ...standingOpen }
 // Keep a new phone's view clear until Places is opened. Honour either saved choice.
@@ -3076,22 +3078,25 @@ function interact(expected) {
       tell(tr(...hatNames[id]) + ' · ' + (bag.hat === id ? tr(...hatNotes[id]) : tr('В сумке', 'Stowed')))
       return
     }
-    if (what.layer) {
+    if (what.layer && what.id !== 'hands') {
       const id = what.id
       if (bag.layer(id) && !fits(s, bag, id)) return refuse()
       if (bag.hasLayer(id)) bag.toggleLayer(id)
       else bag.tryLayer(id)
       ambience.forage('rip', s, .32)
-      tell(sign([id === 'hands' ? Hand : PersonStanding], bag.layer(id) ? id === 'coat' && s.lined ? tr(...linedName) : tr(...layerNotes[id])
+      tell(sign([PersonStanding], bag.layer(id) ? id === 'coat' && s.lined ? tr(...linedName) : tr(...layerNotes[id])
         : tr('В рюкзаке', 'In your pack') + ' · ' + tr(...layerNames[id])))
       return
     }
-    if (s.shoes !== 'street' && (s.shoes === what.id || !bag.hasPair(what.id)) && !fits(s, bag, s.shoes)) return refuse()
-    if (s.shoes === what.id) bag.wear('street')
-    else bag.tryPair(what.id)
+    const place = what.layer ? 'hands' : 'feet'
+    if (!tryOnPair(s, bag, place, what.id)) return refuse()
+    friends.moved(true)
     ambience.forage('rip', s, .32)
-    const surface = { studs: Snowflake, rubber: Waves, felt: CloudSnow }[s.shoes]
-    tell(sign(surface ? [Footprints, surface] : [Footprints], tr(...shoeNotes[s.shoes])))
+    const surface = { studs: Snowflake, rubber: Waves, felt: CloudSnow }[what.id]
+    const item = what.layer ? layerNames[what.id] : shoeNames[what.id]
+    const note = what.layer ? layerNotes[what.id] : shoeNotes[what.id]
+    tell(sign(what.layer ? [Hand] : [Footprints, surface], bag.wornPair(place) === what.id
+      ? tr(...note) : tr('В сумке', 'Stowed') + ' · ' + tr(...item)))
     return
   }
   const passing = kind === 'pal' && (['five', 'clink', 'pour'].includes(what.act) || what.act === 'give' && what.k !== deckId)

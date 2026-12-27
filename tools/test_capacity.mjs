@@ -4,7 +4,7 @@ import test from 'node:test'
 import { play } from '../src/gameMode.js'
 import { foodIds } from '../src/foodPlan.js'
 import { pockets } from '../src/items.js'
-import { changeClip, changeWear, fits, kinds, packedGear, roomToDress, space } from '../src/lostPlan.js'
+import { changeClip, changeWear, fits, kinds, packedGear, roomToDress, space, tryOnPair } from '../src/lostPlan.js'
 import { pocket } from '../src/pocket.js'
 
 function visit(t, data = {}, game = 'tuesday') {
@@ -211,7 +211,7 @@ test('gear can change places without taking a second slot, or taking anything aw
   const { bag, load, s, groceries } = visit(t, { pack: true, layers: ['hands'], wearing: ['hands'], pairs: ['rubber', 'felt'], shoes: 'felt' })
   s.mode = 'walk'
   s.helmet = 3
-  groceries(19)
+  groceries(17)
   assert.equal(space(bag), 30)
   assert.equal(changeWear(s, bag, 'back', null), false)
   bag.eatFood('alenka', 99)
@@ -222,7 +222,7 @@ test('gear can change places without taking a second slot, or taking anything aw
   assert.equal(space(bag), 20)
   assert.equal(kinds(s, load()).length, 20)
   assert.ok(changeWear(s, bag, 'feet', 'rubber'))
-  assert.deepEqual(packedGear(s, load()).map(i => i.id), ['backpack', 'felt'])
+  assert.deepEqual(packedGear(s, load()).map(i => i.id), ['backpack', 'starterGloves', 'starterBoots', 'felt'])
   for (const slot of ['watch', 'light', 'head', 'hands', 'feet']) assert.equal(changeWear(s, bag, slot, null), false)
   assert.equal(s.helmet, 3)
   assert.equal(load().shoes, 'rubber')
@@ -237,6 +237,35 @@ test('gear can change places without taking a second slot, or taking anything aw
   assert.equal(s.packedHelmet, undefined)
 })
 
+test('new pairs need space for the originals, owned pairs swap even at capacity', t => {
+  const { bag, load, s, groceries } = visit(t)
+  s.mode = 'walk'
+  groceries(20)
+  for (const [place, pair, starter, food] of [
+    ['hands', 'hands', 'starterGloves', 'alenka'], ['feet', 'rubber', 'starterBoots', 'babaev'],
+  ]) {
+    assert.equal(bag.wornPair(place), starter)
+    assert.equal(changeWear(s, bag, place, null), false)
+    assert.equal(tryOnPair(s, bag, place, pair), false)
+    assert.equal(changeWear(s, bag, place, pair), false)
+    bag.eatFood(food, 99)
+    assert.ok(tryOnPair(s, bag, place, pair))
+    assert.equal(load().wornPair(place), pair)
+    assert.equal(kinds(s, bag).length, space(bag))
+    assert.equal(tryOnPair(s, bag, place, pair), false)
+    assert.ok(changeWear(s, bag, place, starter))
+    assert.equal(load().wornPair(place), starter)
+    assert.ok(tryOnPair(s, bag, place, pair))
+    assert.equal(kinds(s, bag).length, space(bag))
+  }
+  assert.ok(bag.layer('hands'))
+  assert.equal(bag.shoes, 'rubber')
+  assert.ok(changeWear(s, bag, 'hands', 'starterGloves'))
+  assert.ok(changeWear(s, bag, 'feet', 'starterBoots'))
+  assert.equal(bag.layer('hands'), false)
+  assert.equal(bag.shoes, 'street')
+})
+
 test('clothing must be found before wearing, stays put while climbing and resets if stowed', t => {
   const { bag, load, s } = visit(t)
   s.mode = 'walk'
@@ -248,13 +277,14 @@ test('clothing must be found before wearing, stays put while climbing and resets
   s.climb = false
   for (const place of ['feet', 'coat', 'back']) assert.ok(changeWear(s, bag, place, null))
   const now = load()
-  assert.deepEqual(kinds(s, now).map(i => i.id), ['backpack', 'coat', 'studs'])
+  assert.deepEqual(kinds(s, now).map(i => i.id), ['backpack', 'coat', 'starterBoots', 'studs'])
   for (const [place, id] of [['coat', 'coat'], ['feet', 'studs'], ['back', 'backpack']]) assert.ok(changeWear(s, now, place, id))
-  assert.deepEqual(kinds(s, now), [])
+  assert.deepEqual(kinds(s, now).map(i => i.id), ['starterBoots'])
   assert.ok(collectToken(now) && now.installChip() && now.registerKit())
   for (const place of ['feet', 'coat', 'back']) assert.ok(changeWear(s, now, place, null))
   now.nextDay({ gear: true, limit: 0 })
-  assert.deepEqual(kinds(s, load()), [])
+  assert.deepEqual(kinds(s, load()).map(i => i.id), ['starterBoots'])
+  assert.equal(load().socks, true)
   assert.equal(load().hasPack, false)
   assert.equal(load().hasLayer('coat'), false)
   assert.equal(load().hasPair('studs'), false)

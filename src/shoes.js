@@ -40,6 +40,10 @@ export const layerNotes = {
 }
 export const fittingRack = [...shoeRack, ...layerRack, ...hatRack]
 
+// The starter pairs have no price or special protection in either game.
+export const starterPairs = { hands: 'starterGloves', feet: 'starterBoots' }
+export const isStarterPair = id => id === starterPairs.hands || id === starterPairs.feet
+
 export const shoeNames = {
   street: ['Своя обувь', 'Street shoes'],
   studs: ['Ледоступы', 'Ice grips'],

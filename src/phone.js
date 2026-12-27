@@ -27,7 +27,7 @@ import { gearCells, pocketMirror } from './pocketMirror.js'
 import { isHat, wornHat } from './hats.js'
 import { clips } from './wornTools.js'
 import { bagArt } from './bagArt.js'
-import { shoeNames, canChangeShoes } from './shoes.js'
+import { shoeNames, canChangeShoes, isStarterPair } from './shoes.js'
 import { allGarments, wornGarment } from './garments.js'
 import { winds } from './compass.js'
 import {
@@ -551,7 +551,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   }
   let entries = []
   function fieldNote(worn, id) {
-    if (allGarments[id] || !s.neural || !s.watch || !bag.knows('carry')) return ''
+    if (allGarments[id] || isStarterPair(id) || !s.neural || !s.watch || !bag.knows('carry')) return ''
     return `<small class="fieldState">${worn
       ? tr('В поле чипа', 'In the chip field')
       : tr('Надень до полуночи, чтобы сохранить.', 'Equip to carry through midnight.')}</small>`
@@ -978,8 +978,9 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     if (id && !stacked) bag.releaseCell(id)
     if (previous && pos != null && !stacked && id !== 'helmet') bag.moveCells([previous, pos])
     if (place === 'light') flashlightButton?.()
-    if (outfit) row.open = false
-    gearChanged?.(outfit ? 'rip' : undefined)
+    const pair = place === 'hands' || place === 'feet'
+    if (outfit || pair && !id) row.open = false
+    gearChanged?.(outfit || pair ? 'rip' : undefined)
     planning = false
     chosen = id ?? previous
     const top = modal.querySelector('.phoneList').scrollTop
@@ -1384,7 +1385,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         retrofit(b.dataset.retrofit)
         return refresh()
       }
-      if (b.dataset.shoes) return applyWear('feet', b.dataset.shoes === 'street' ? null : b.dataset.shoes)
+      if (b.dataset.shoes) return applyWear('feet', b.dataset.shoes === bag.wornPair('feet') ? null : b.dataset.shoes)
       if (b.dataset.put) {
         putDown(b.dataset.put, !!b.closest('.itemMenu'))
         return refresh()

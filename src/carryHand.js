@@ -11,7 +11,8 @@ import { snowArm } from './snowArm.js'
 import { hanging } from './discModel.js'
 import { barrelRadius, betweenBarrels, binocularModel } from './binocularModel.js'
 import { feel } from './gripFit.js'
-import { dressSleeve, addCuff, wool } from './handWool.js'
+import { dressSleeve, wool } from './handWool.js'
+import { cameraHands } from './wave.js'
 import { between, flex, glove } from './handModel.js'
 import { rocketModel } from './rocketModel.js'
 import { bundleModel } from './stickModel.js'
@@ -474,6 +475,12 @@ export function fishHand(id) {
 // stowed items. These branches are purely visual and always inherit a
 // fresh camera transform on the frame they come back into view.
 class HandGroup extends T.Group {
+  constructor(hands) {
+    super()
+    // A grip is fitted once, when first taken from a pocket. All the
+    // cached poses share this view's hand material from then on.
+    this.addEventListener('childadded', ({ child }) => hands.fit(child))
+  }
   updateMatrixWorld(force) {
     if (this.visible) super.updateMatrixWorld(force)
   }
@@ -482,7 +489,7 @@ class HandGroup extends T.Group {
 export function carryView(camera, ball) {
   const tip = new T.Vector3(), sway = carrySway(), pickup = pickupView(camera)
   const sleeve = new T.MeshLambertMaterial({ userData: { held: true } })
-  const group = new HandGroup()
+  const hands = cameraHands(), group = new HandGroup(hands)
   group.visible = false
   camera.add(group)
   function forearm(parent) {
@@ -495,7 +502,7 @@ export function carryView(camera, ball) {
       mesh.position.y = y
       arm.add(mesh)
     }
-    addCuff(arm)
+    hands.cuff(arm)
     parent.add(arm)
     return arm
   }
@@ -520,7 +527,7 @@ export function carryView(camera, ball) {
   }
 
   // The other hand brings the box to strike on, or a lighter for the fuse.
-  const other = new HandGroup(), helpers = {}, bangers = {}
+  const other = new HandGroup(hands), helpers = {}, bangers = {}
   other.visible = false
   camera.add(other)
   const leftArm = forearm(other)
@@ -665,7 +672,7 @@ export function carryView(camera, ball) {
   let rummage
   const hung = { at: new T.Vector3(), turn: new T.Quaternion() }, sideways = new T.Quaternion().setFromEuler(new T.Euler(0, 0, -Math.PI / 2)), upright = sideways.clone().invert()
   function choosing(s, h, narrow, size) {
-    rummage ??= tapeHands(camera, new HandGroup(), { forearm, pinch: leftPinch,
+    rummage ??= tapeHands(camera, new HandGroup(hands), { forearm, pinch: leftPinch,
       edge(item) {
         const whole = sideGrip(item, .122, .078, 'side of ' + deckId), sleeve = forearm(whole)
         sleeve.position.copy(whole.userData.wrist)
@@ -848,6 +855,7 @@ export function carryView(camera, ball) {
   const pass = handoffHands(group, meals)
   let pointing, lowering, tucked
   function draw(s, play, visible, slot, reduced, sleeveFromPoint) {
+    hands.dress(slot, s)
     const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can, cracker = s.cracker, finds = s.finds, meal = s.food, paper = s.paper
     camera.userData.nozzle = null
     leftWay = 'left'

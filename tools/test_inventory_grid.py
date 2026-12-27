@@ -83,7 +83,8 @@ def grid(p, touch=False):
     move(slot(18), worn('light'))
     assert p.get_attribute(worn('light'), 'data-equipped') == 'light'
     assert p.locator(item('light')).count() == 0
-    for name, garment in [('coat', 'starterJacket'), ('legs', 'starterTrousers')]:
+    for name, garment in [('coat', 'starterJacket'), ('legs', 'starterTrousers'),
+                          ('feet', 'starterBoots'), ('hands', 'starterGloves')]:
         assert p.get_attribute(worn(name), 'data-equipped') == garment
         move(worn(name), slot(18))
         assert p.get_attribute(slot(18), 'data-item') == garment

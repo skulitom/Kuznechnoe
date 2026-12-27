@@ -1,5 +1,4 @@
 import * as T from 'three'
-import { dressSleeve } from './handWool.js'
 import { leftPinch } from './carryHand.js'
 import { english } from './language.js'
 import { sheetHalf, spotOn, stripAt, stripSize } from './posterPlan.js'
@@ -15,7 +14,7 @@ const sharp = 4, held = .1, clear = -.34, spare = .5
 // Your own left hand goes to the poster, tears a strip off, holds it up to be read, with the name
 // level, and puts it away.
 export function stripHand(camera) {
-  const arm = new T.Group(), hand = leftPinch(), { sleeve, jacket } = sleeveView(arm, new T.Group(), 1.5), { joint } = hand.userData
+  const arm = new T.Group(), hand = leftPinch(), { sleeve, dress } = sleeveView(arm, hand, 1.5, false), { joint } = hand.userData
   const [wide, high] = stripSize, long = high * 2 * sheetHalf[1], across = wide * 2 * sheetHalf[0]
   const canvas = Object.assign(document.createElement('canvas'), { width: 49 * sharp, height: 76 * (1 + spare) * sharp }), g = canvas.getContext('2d')
   const map = Object.assign(new T.CanvasTexture(canvas), { colorSpace: T.SRGBColorSpace, anisotropy: 8 })
@@ -75,6 +74,6 @@ export function stripHand(camera) {
     sleeve.position.copy(joint).applyQuaternion(hand.quaternion)
     way.copy(shoulder.set(-half * .5 - .2, -.5, .02)).sub(at).divideScalar(size).sub(sleeve.position).normalize()
     sleeve.quaternion.setFromUnitVectors(down, way)
-    dressSleeve(jacket, slot, state)
+    dress(slot, state)
   }
 }

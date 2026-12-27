@@ -4,7 +4,8 @@ import { raining } from './conditions.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { catFur, cream, linear, mix, pelt } from './catCoat.js'
 import { gestureGlove } from './handModel.js'
-import { cuffBands, woolColor } from './handWool.js'
+import { cuffBands, woolColor, wristShape } from './handWool.js'
+import { lookOf } from './bodyShape.js'
 import { jacketColor } from './partyPlayers.js'
 
 const ink = 0x221b24
@@ -516,31 +517,29 @@ export function catModel(root, coat, material, name) {
 
 // The same gently cupped fingers stroke the forehead and turn palm up for a treat.
 // Share the pose across cats, including those furnished before the first stroke.
-let sleeveCount, fingertips
-function petHand(parent, material) {
-  const shape = sculpt(parent, material, 'glove')
+let sleeveCount, palm
+function petHand(parent, material, skin) {
+  const shape = sculpt(parent, material, skin ? 'bare hand' : 'glove')
   shape.add(() => {
     const sleeve = new T.CylinderGeometry(.057, .083, .69, 24).translate(0, -.39, 0)
     sleeveCount = sleeve.attributes.position.count
     return sleeve
   }, jacketColor(0))
-  shape.add(() => {
-    const glove = gestureGlove({
-      fingers: [[.04, .14, .08, -.045], [.02, .18, .08, 0], [.04, .19, .08, .02], [.08, .2, .1, .075]],
-      thumb: [-.08, .18, .5, .14, .16],
-    })
-    fingertips = glove.userData.fingers
-    return glove
-  }, woolColor)
-  for (const [y, band, paint] of cuffBands()) shape.add(() => band.clone().translate(0, y, 0), paint.color.toArray())
+  palm ??= gestureGlove({
+    fingers: [[.04, .14, .08, -.045], [.02, .18, .08, 0], [.04, .19, .08, .02], [.08, .2, .1, .075]],
+    thumb: [-.08, .18, .5, .14, .16],
+  })
+  shape.add(() => palm, skin ?? woolColor)
+  if (skin) shape.add(() => wristShape().clone().translate(0, cuffBands()[0][0], 0), skin)
+  else for (const [y, band, paint] of cuffBands()) shape.add(() => band.clone().translate(0, y, 0), paint.color.toArray())
   const hand = shape.finish()
-  hand.geometry.userData.fingers = fingertips
+  hand.geometry.userData.fingers = palm.userData.fingers
   return hand
 }
 
 export function petModel(root, material, heartMaterial) {
-  const glove = group(root), hand = petHand(glove, material)
-  let jacket = jacketColor(0)
+  const glove = group(root), mitten = petHand(glove, material)
+  let hand = mitten, bare, skin, jacket = jacketColor(0)
   const outline = new T.Shape()
   outline.moveTo(0, -0.9)
   outline.bezierCurveTo(-0.28, -0.61, -1, -0.11, -1, 0.39)
@@ -555,12 +554,20 @@ export function petModel(root, material, heartMaterial) {
     for (const id in pieces) pieces[id].visible = id === treat && offer > 0 && eaten < 1
     glove.visible = offer > 0 || rub > 0
     heart.visible = rub > 0
-    const coat = jacketColor(slot, state)
-    if (jacket !== coat) {
+    const coat = jacketColor(slot, state), tone = state?.bareHands ? lookOf(slot).skin : undefined
+    if (jacket !== coat || skin !== tone) {
+      hand.visible = false
+      hand = tone ? bare ??= petHand(glove, material, tone) : mitten
+      hand.visible = true
       // The sleeve comes first in the single, vertex-coloured mesh.
       jacket = coat
       const { color } = hand.geometry.attributes, tint = linear(coat)
       for (let i = 0; i < sleeveCount; i++) color.setXYZ(i, ...tint)
+      if (tone && skin !== tone) {
+        const tint = linear(tone)
+        for (let i = sleeveCount; i < color.count; i++) color.setXYZ(i, ...tint)
+      }
+      skin = tone
       color.needsUpdate = true
     }
     if (offer > 0) {

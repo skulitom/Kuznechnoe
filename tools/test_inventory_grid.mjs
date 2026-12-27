@@ -84,6 +84,41 @@ test('both starter pieces stow before a shop visit and survive reload and midnig
   assert.ok(!cells(load()).some(id => id?.startsWith('starter')))
 })
 
+for (const mode of ['tuesday', 'explore']) {
+  test(`starter gloves and boots each occupy one persistent pocket in ${mode}`, t => {
+    const { s, cells, load } = pack(t)
+    play(mode)
+    const bag = load()
+    assert.equal(changeWear(s, bag, 'hands', 'starterBoots'), false)
+    assert.equal(changeWear(s, bag, 'feet', 'starterGloves'), false)
+    for (const [place, id, at] of [['feet', 'starterBoots', 19], ['hands', 'starterGloves', 7]]) {
+      s.swimming = true
+      assert.equal(changeWear(s, bag, place, null), false)
+      s.swimming = false
+      assert.ok(changeWear(s, bag, place, null))
+      assert.equal(changeWear(s, bag, place, null), false)
+      bag.moveCells([id, at])
+      assert.equal(cells(bag).filter(item => item === id).length, 1)
+      assert.equal(bag.slotFor(id), undefined)
+    }
+    const again = load()
+    assert.ok(again.bareHands && again.socks)
+    if (mode === 'tuesday') again.nextDay()
+    const after = load()
+    assert.equal(cells(after)[7], 'starterGloves')
+    assert.equal(cells(after)[19], 'starterBoots')
+    assert.ok(changeWear(s, after, 'hands', 'starterGloves'))
+    assert.ok(changeWear(s, after, 'feet', 'starterBoots'))
+    const dressed = load()
+    assert.ok(!dressed.bareHands && !dressed.socks)
+    assert.equal(dressed.state().bareHands, undefined)
+    assert.equal(dressed.state().shoes, undefined)
+    assert.equal(dressed.position('starterGloves'), undefined)
+    assert.equal(dressed.position('starterBoots'), undefined)
+    assert.ok(!cells(dressed).some(id => id?.startsWith('starter')))
+  })
+}
+
 test('unworn clothes keep their pocket on reload and swap without taking a hotkey', t => {
   const { s, cells, load } = pack(t, { wardrobe: ['puffer', 'teal', 'jeans'], outfit: { top: 'teal', bottom: 'jeans' } })
   const bag = load()

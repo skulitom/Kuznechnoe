@@ -2,7 +2,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { dialId } from './dialPlan.js'
 import { gestureGlove } from './handModel.js'
-import { dressSleeve, woolColor } from './handWool.js'
+import { woolColor } from './handWool.js'
 import { english, tr } from './language.js'
 import { storyDate } from './storyClock.js'
 import { sleeveView } from './wave.js'
@@ -89,14 +89,14 @@ export function wristView(camera) {
     thumb: [.22, .33, .55, .32, .36],
   }), matte(woolColor))
   hand.scale.x = -1
-  const { sleeve, jacket } = sleeveView(camera, hand)
+  const { sleeve, dress } = sleeveView(camera, hand)
   const display = watchCase(sleeve, document.createElement('canvas'))
   const middle = new T.Vector3(0, -.084, .0775), to = new T.Vector3()
   return (pose, slot, state) => {
     sleeve.visible = !!pose
     if (!pose) return
-    dressSleeve(jacket, slot, state)
-    hand.material.color.setHex(state.gloves ? 0xdb8840 : woolColor)
+    const color = dress(slot, state)
+    hand.material.color.setHex(state.gloves ? 0xdb8840 : color)
     display(pose)
     // Rotate the forearm about the watch glass, keeping every digit inside
     // the view as the lens changes. It swings up first, then turns to face us.

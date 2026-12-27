@@ -1,5 +1,4 @@
 import * as T from 'three'
-import { dressSleeve } from './handWool.js'
 import { looseMaterial, plantainLeaf } from './forageModel.js'
 import { layTime, letGo, lookTime, pressAt } from './remedy.js'
 import { bareHand, sleeveView } from './wave.js'
@@ -33,7 +32,7 @@ export function leafContact(camera, age, pos, turn) {
 // Your own left hand comes up, bare: pink from the nettles or scuffed from a
 // stumble, and then with a plantain leaf across it.
 export function soreView(camera) {
-  const hand = bareHand(), { sleeve, jacket } = sleeveView(camera, hand)
+  const hand = bareHand(), { sleeve, dress } = sleeveView(camera, hand)
   hand.scale.x = -1
   const pink = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xdd7461, transparent: true, depthWrite: false })
   const pale = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xe3a58c, transparent: true, depthWrite: false })
@@ -68,7 +67,7 @@ export function soreView(camera) {
     const laying = !!s && s.laying < layTime, age = laying ? s.laying : s?.ache, end = laying ? layTime : lookTime
     sleeve.visible = !!s
     if (!s) return
-    dressSleeve(jacket, slot, s)
+    dress(slot, s)
     weals.visible = s.sore !== 'graze'
     scuff.visible = !weals.visible
     pink.opacity = .62 * Math.min(1, 1.2 * s.smart)

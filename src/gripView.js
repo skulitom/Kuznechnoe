@@ -1,5 +1,4 @@
 import * as T from 'three'
-import { dressSleeve } from './handWool.js'
 import { carryHand } from './carryHand.js'
 import { barAhead, handsOnBar } from './pullUpBar.js'
 import { sleeveView } from './wave.js'
@@ -20,11 +19,11 @@ export function graspView(scene) {
   scene.add(group)
   const arms = [-1, 1].map(side => {
     const arm = new T.Group(), fist = barHand(.016, side)
-    const { sleeve, jacket } = sleeveView(arm, new T.Group())
+    const { sleeve, dress } = sleeveView(arm, fist, .46, false)
     sleeve.scale.setScalar(.92)
     arm.add(fist)
     group.add(arm)
-    return { arm, fist, sleeve, jacket, side }
+    return { arm, fist, sleeve, dress, side }
   })
   const back = new T.Vector3(), along = new T.Vector3(), down = new T.Vector3(0, -1, 0), basis = new T.Matrix4(), shoulder = new T.Vector3(), forearm = new T.Vector3(0, -1, 0), near = new T.Vector3(), up = new T.Vector3()
   return (points, camera, slot, state) => {
@@ -33,7 +32,7 @@ export function graspView(scene) {
     // Level, whichever way the eyes look.
     along.subVectors(points[1], points[0]).setY(0).normalize()
     back.set(-along.z, 0, along.x)
-    for (const { arm, fist, sleeve, jacket, side } of arms) {
+    for (const { arm, fist, sleeve, dress, side } of arms) {
       arm.position.copy(points[side < 0 ? 0 : 1])
       shoulder.copy(camera.position).addScaledVector(along, side * .23).addScaledVector(down, .3).addScaledVector(back, .34).sub(arm.position)
       // The fingers hook under the near edge, in line with the forearm.
@@ -43,7 +42,7 @@ export function graspView(scene) {
       // As long as it takes to reach out of sight.
       sleeve.scale.y = Math.max(.92, shoulder.length() / .52)
       sleeve.quaternion.setFromUnitVectors(forearm, shoulder.normalize())
-      dressSleeve(jacket, slot, state)
+      dress(slot, state)
     }
   }
 }
@@ -57,7 +56,7 @@ export function gripView(scene, camera) {
     const arm = new T.Group()
     // Fingers go over the bar and the thumbs point at each other.
     const fist = barHand(.0175, side)
-    const { sleeve, jacket } = sleeveView(arm, new T.Group())
+    const { sleeve, jacket, dress } = sleeveView(arm, fist, .46, false)
     // The upper arm carries on past the eyes while the elbow is straight.
     const upper = new T.Mesh(new T.CylinderGeometry(.096, .1, .5, 24).translate(0, -.25, 0), jacket)
     upper.position.y = -.522
@@ -65,7 +64,7 @@ export function gripView(scene, camera) {
     sleeve.scale.setScalar(.92)
     arm.add(fist)
     group.add(arm)
-    return { arm, fist, sleeve, upper, jacket }
+    return { arm, fist, sleeve, upper, dress }
   })
   const basis = new T.Matrix4(), back = new T.Vector3(), along = new T.Vector3(), down = new T.Vector3(0, -1, 0)
   const reach = new T.Vector3(), out = new T.Vector3(), forearm = new T.Vector3(0, -1, 0)
@@ -81,7 +80,7 @@ export function gripView(scene, camera) {
     const half = Math.tan(camera.fov * Math.PI / 360) * camera.aspect * barAhead
     const spread = T.MathUtils.lerp(.23, Math.min(.23, Math.max(.1, half)), T.MathUtils.smoothstep(lift, .1, .5))
     for (const { side, x, y, z } of handsOnBar(hang, spread)) {
-      const { arm, fist, sleeve, upper, jacket } = arms[side < 0 ? 0 : 1]
+      const { arm, fist, sleeve, upper, dress } = arms[side < 0 ? 0 : 1]
       arm.position.set(x, y, z)
       fist.quaternion.setFromRotationMatrix(basis.makeBasis(back, along, down))
       wristOf(fist, sleeve.position)
@@ -90,7 +89,7 @@ export function gripView(scene, camera) {
       reach.addScaledVector(out.copy(along).multiplyScalar(-side), .5 * lift).normalize()
       sleeve.quaternion.setFromUnitVectors(forearm, reach)
       upper.scale.y = Math.max(.02, 1 - lift)
-      dressSleeve(jacket, slot, state)
+      dress(slot, state)
     }
   }
 }

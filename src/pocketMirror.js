@@ -25,7 +25,7 @@ import { packedGear, space } from './lostPlan.js'
 import { jacketColor } from './partyPlayers.js'
 import { heldHelmet, helmets } from './powerHousePlan.js'
 import { layTime, smartTime } from './remedy.js'
-import { canChangeShoes, layerNames, layerNotes, linedName, shoeNames, shoeNotes, shoeRack } from './shoes.js'
+import { canChangeShoes, layerNames, layerNotes, linedName, shoeNames, shoeNotes, shoeRack, starterPairs } from './shoes.js'
 
 export const mirrorTitle = () => tr('Зеркальце', 'Pocket mirror')
 
@@ -234,6 +234,8 @@ function gearArt(helmet, shoes) {
 }
 
 const basic = {
+  starterGloves: [['Шерстяные перчатки', 'Wool gloves'], ['Мягкая шерсть, полосатые манжеты.', 'Soft wool with striped cuffs.']],
+  starterBoots: [['Коричневые ботинки', 'Brown boots'], shoeNotes.street],
   token: [['Шахтёрский жетон', 'Miner’s token'], ['Латунь · 7–20', 'Brass · 7–20']],
   watch: [['Наручные часы', 'Wristwatch'], ['Показывают время.', 'Shows the current time.']],
   light: [['Фонарик', 'Flashlight'], ['Светит, пока закреплён на куртке. Нажмите F.', 'Clip to your jacket and press F to use.']],
@@ -264,21 +266,6 @@ export function gearCells(s, bag, slot) {
   })
 }
 
-function footwear(s, bag, icon) {
-  const pairs = shoeRack.map(pair => pair.id).filter(bag.hasPair)
-  if (!pairs.length) return ''
-  const free = canChangeShoes(s)
-  if (bag.shoes !== 'street') pairs.push('street')
-  const choices = pairs.map(id => {
-    const active = bag.shoes === id
-    const label = id === 'street' ? tr('Снять', 'Take off') : gearName(id)
-    return `<button data-shoes="${id}" aria-pressed="${active}" ${free ? '' : 'disabled'}>${active ? icon(Check, 15) : ''}${label}</button>`
-  })
-  const advice = !free ? tr('Сменить обувь можно, когда стоишь на земле.', 'Stand on solid ground to change shoes.') :
-    bag.shoes === 'street' ? '' : gearNote(bag.shoes)
-  return `${advice ? `<small>${advice}</small>` : ''}<div class="mirrorPairs">${choices.join('')}</div>`
-}
-
 function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitReady }) {
   const empty = tr('Пусто', 'Empty'), draw = gearArt(helmet, bag.shoes)
   const gear = bag.wornTools(), available = clips()
@@ -306,23 +293,28 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
     return [place, shape, label, id && name(id), hint, controls, art, id]
   }
   function clothing(id, label, shape, part) {
-    const on = bag.layer(id), found = bag.hasLayer(id), free = canChangeShoes(s)
-    const layer = found ? `<button data-layer="${id}" ${free ? '' : 'disabled'}>${on ? tr('Снять', 'Take off') : tr('Надеть · ', 'Put on · ') + gearName(id, bag)}</button>` : ''
-    const owned = part ? outfitIds[part].filter(piece => bag.ownsGarment(piece)) : []
-    // Drag the outermost removable piece. The menu also reaches underneath.
-    const current = part && wornGarment(bag, part), equipped = on ? id : current
+    const free = canChangeShoes(s), on = part && bag.layer(id)
+    const layer = part && bag.hasLayer(id) ? `<button data-layer="${id}" ${free ? '' : 'disabled'}>${on ? tr('Снять', 'Take off') : tr('Надеть · ', 'Put on · ') + gearName(id, bag)}</button>` : ''
+    // Canvas and gaiters can cover a garment. Boots and gloves swap as pairs.
+    const owned = part ? outfitIds[part].filter(piece => bag.ownsGarment(piece)) : [starterPairs[id]]
+    if (id === 'feet') owned.push(...shoeRack.map(pair => pair.id).filter(bag.hasPair))
+    if (id === 'hands' && bag.hasLayer(id)) owned.push(id)
+    const current = part ? wornGarment(bag, part) : bag.wornPair(id), equipped = on ? id : current
+    const picture = piece => garmentArt(piece, slot, bag.hasLayer(piece)) || gearArt(helmet, piece)(id)
     const pieces = current ? [current, ...owned.filter(piece => piece !== current)] : owned
     const choices = !pieces.length ? '' : `<div class="outfitChoices">${pieces.map(piece => {
       const worn = piece === current
       const bonus = story() && garments[piece] ? `<small>${gearNote(piece, bag)}</small>` : ''
       const action = worn ? tr('Снять · ', 'Take off · ') : ''
-      return `<button data-outfit="${part}" data-piece="${piece}" aria-pressed="${worn}" ${free ? '' : 'disabled'}>
-        ${garmentArt(piece, slot)}<span>${action}${gearName(piece, bag)}${bonus}</span>${worn ? icon(Check, 14) : ''}</button>`
+      const control = part ? `data-outfit="${part}" data-piece="${piece}"` : id === 'feet' ? `data-shoes="${piece}"`
+        : piece === 'hands' ? 'data-layer="hands"' : `data-clip="${worn ? '' : piece}"`
+      return `<button ${control} aria-pressed="${worn}" ${free ? '' : 'disabled'}>
+        ${picture(piece)}<span>${action}${gearName(piece, bag)}${bonus}</span>${worn ? icon(Check, 14) : ''}</button>`
     }).join('')}</div>`
     const item = equipped && gearName(equipped, bag)
-    const art = equipped && garmentArt(equipped, slot, on)
+    const art = equipped && picture(equipped)
     const note = pieces.length && !free ? tr('Переоденься, стоя на земле.', 'Stand on the ground to change clothes.')
-      : on && gearNote(id, bag)
+      : equipped && (on || !part && equipped !== starterPairs[id]) && gearNote(equipped, bag)
     return [id, shape, label, item, note, layer + choices, art, equipped]
   }
   function equipment(place, shape, label, id, owned, worn, tip) {
@@ -346,14 +338,13 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
       hat && garmentArt(hat), hat]
   }
   const loop = story() ? tr('Крепление для инструмента или термоса.', 'Holds a tool or a thermos flask.') : tr('Место для верёвки.', 'Clip a rope here.')
-  const pair = bag.shoes !== 'street' && bag.shoes
   const rows = [
     headwear(),
     accessory('neck', tr('Шея', 'Neck'), Binoculars, tr('Для бинокля или свистка.', 'Hang binoculars or a whistle here.')),
     clothing('coat', tr('Верх', 'Top'), Shirt, 'top'),
     clothing('hands', tr('Руки', 'Hands'), Hand),
     clothing('legs', tr('Ноги', 'Legs'), ShieldCheck, 'bottom'),
-    ['feet', Footprints, tr('Обувь', 'Feet'), pair && gearName(pair), '', footwear(s, bag, icon), null, pair],
+    clothing('feet', tr('Обувь', 'Feet'), Footprints),
     equipment('back', Backpack, tr('Спина', 'Back'), 'backpack', bag.hasPack, bag.pack, tr('Поищите рюкзак у старого костра.', 'Look for a backpack by the old campfire.')),
     accessory('light', tr('Фонарь', 'Light'), Flashlight),
     accessory('watch', tr('Часы', 'Watch'), Watch),

@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { climbGear } from './climbGear.js'
+import { sockShape } from './bodyShape.js'
+import { baseColors } from './garments.js'
 import { dressSleeve, wool } from './handWool.js'
 import { openHand, sleeveView } from './wave.js'
 
@@ -74,22 +76,22 @@ export function climbView(scene) {
   const group = new T.Group(), navy = held(0x233442), leather = held(0x523e32), rubber = held(0x18242e), laces = held(0xb79c79)
   group.name = 'climbing'
   scene.add(group)
-  const jackets = []
   const part = (parent, geometry, material) => {
     const mesh = new T.Mesh(geometry, material)
     parent.add(mesh)
     return mesh
   }
   const arms = [-1, 1].map(side => {
-    const turn = new T.Group(), hook = hookedHand(), flat = flatHand(), fist = ropeHand(), { sleeve, jacket } = sleeveView(group, new T.Group(), .27)
+    const turn = new T.Group(), hook = hookedHand(), flat = flatHand(), fist = ropeHand()
     turn.add(hook, flat, fist)
+    const { sleeve, jacket, dress } = sleeveView(group, turn, .27, false)
     turn.scale.x = side
     group.add(turn)
-    jackets.push(jacket)
     // From the elbow towards the shoulder, along +Y.
     const upper = part(group, new T.CapsuleGeometry(.088, .3, 5, 16).translate(0, .15, 0), jacket)
-    return { side, turn, hook, flat, fist, sleeve, upper }
+    return { side, turn, hook, flat, fist, sleeve, upper, dress }
   })
+  const stocking = sockShape().translate(0, 0, .17), cotton = held(baseColors.socks)
   const legs = [-1, 1].map(side => {
     const thigh = part(group, new T.CapsuleGeometry(.1, .4, 5, 14).translate(0, .2, 0), navy), shin = part(group, new T.CapsuleGeometry(.082, .36, 5, 14).translate(0, .18, 0), navy)
     // The toes are at the origin and point at -Z.
@@ -98,10 +100,11 @@ export function climbView(scene) {
     part(boot, new RoundedBoxGeometry(.158, .15, .27, 2, .046), leather).position.set(0, .085, .115)
     part(boot, new RoundedBoxGeometry(.162, .044, .276, 2, .018), rubber).position.set(0, .022, .115)
     for (let i = 0; i < 3; i++) part(boot, new T.BoxGeometry(.09, .01, .012), laces).position.set(0, .162, .075 + i * .026)
-    return { side, thigh, shin, boot }
+    const sock = part(boot, stocking, cotton)
+    sock.visible = false
+    return { side, thigh, shin, boot, sock }
   })
   const coat = held(0xffffff)
-  jackets.push(coat)
   const body = part(group, new RoundedBoxGeometry(.37, .5, .27, 4, .12), coat)
   const belt = part(group, new T.SphereGeometry(1, 18, 12), navy)
   belt.scale.set(.19, .13, .14)
@@ -223,7 +226,7 @@ export function climbView(scene) {
       sleeved(arm, hook.visible ? hook : palm)
     })
   }
-  let wraps = 0, pads = 0
+  let wraps = 0, pads = 0, socks = false
   return (climb, over, camera, slot, helping, sway = null, guard = null, state) => {
     const wall = climb ?? over
     lean = sway
@@ -232,7 +235,12 @@ export function climbView(scene) {
     const wrists = state?.wrapGrade ?? 0, knees = climb ? state?.padGrade ?? 0 : 0
     if (wrists !== wraps) climbGear(arms, 'wraps', wraps = wrists)
     if (knees !== pads) climbGear(legs, 'pads', pads = knees, group)
-    for (const jacket of jackets) dressSleeve(jacket, slot, state)
+    for (const arm of arms) arm.dress(slot, state)
+    dressSleeve(coat, slot, state)
+    if (socks !== !!state?.socks) {
+      socks = !!state?.socks
+      for (const { boot, sock } of legs) for (const piece of boot.children) piece.visible = piece === sock ? socks : !socks
+    }
     if (!wall) {
       for (const node of lower) node.visible = false
       return helping ? help(helping, camera.position, camera) : brace(guard, camera.position, camera)

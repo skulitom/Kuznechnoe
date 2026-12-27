@@ -1,5 +1,4 @@
 import * as T from 'three'
-import { dressSleeve } from './handWool.js'
 import { bareHand, sleeveView } from './wave.js'
 
 const { sin } = Math
@@ -11,7 +10,7 @@ export function washView(scene) {
   const group = new T.Group()
   scene.add(group)
   const arms = [-1, 1].map(side => {
-    const hand = bareHand(), arm = new T.Group(), { sleeve, jacket } = sleeveView(arm, hand)
+    const hand = bareHand(), arm = new T.Group(), { sleeve, dress } = sleeveView(arm, hand)
     hand.scale.x = side
     for (const part of sleeve.children) if (part !== hand) {
       part.position.y -= bare
@@ -21,7 +20,7 @@ export function washView(scene) {
     wrist.scale.z = 0.86
     sleeve.add(wrist)
     group.add(arm)
-    return { arm, jacket, side }
+    return { arm, dress, side }
   })
   const right = new T.Vector3(), way = new T.Vector3(), inward = new T.Vector3(), over = new T.Vector3(), basis = new T.Matrix4()
   return (rub, camera, slot, state) => {
@@ -29,7 +28,7 @@ export function washView(scene) {
     if (!rub) return
     const { at, age } = rub
     right.set(1, 0, 0).applyQuaternion(camera.quaternion).setY(0).normalize()
-    for (const { arm, jacket, side } of arms) {
+    for (const { arm, dress, side } of arms) {
       // From the shoulder, past the eyes, to the water.
       way.copy(at).sub(camera.position).addScaledVector(right, -side * 0.17)
       way.y += 0.56
@@ -41,7 +40,7 @@ export function washView(scene) {
       arm.quaternion.setFromRotationMatrix(basis.makeBasis(over, way, inward.negate()))
       arm.position.copy(at).addScaledVector(way, -palm + side * 0.017 * sin(7.3 * age)).addScaledVector(inward, 0.026 + 0.003 * sin(5.1 * age))
         .addScaledVector(right, side * 0.006 * sin(3.7 * age))
-      dressSleeve(jacket, slot, state)
+      dress(slot, state)
     }
   }
 }

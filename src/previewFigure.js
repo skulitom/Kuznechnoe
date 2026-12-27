@@ -1,6 +1,7 @@
 import * as T from 'three'
-import { loft, lookOf } from './bodyShape.js'
+import { loft, lookOf, sockShape } from './bodyShape.js'
 import { baseColors, baseLayers, garments } from './garments.js'
+import { woolColor } from './handWool.js'
 import { hatColor } from './hats.js'
 import { canvasColor, jacketColor } from './partyPlayers.js'
 import { helmets } from './powerHousePlan.js'
@@ -172,7 +173,7 @@ function sleeve(add, side, top, dye, trim, accent) {
   add(shape, i => i === p.count - 2 ? trim : colours[Math.floor(i / columns)] ?? dye)
 }
 
-function jacket({ add, ring, box, oval, profile }, { slot, pose, gloves, coat }) {
+function jacket({ add, ring, box, oval, profile }, { slot, pose, gloves, bareHands, coat }) {
   const top = !coat && pose.top, dye = coat ? canvasColor : jacketColor(slot, pose)
   const trim = shade(dye, .56), dark = shade(dye, .27)
   const puff = top === 'puffer', stripe = top === 'stripeKnit', hoodie = top === 'hoodieOrange'
@@ -207,12 +208,26 @@ function jacket({ add, ring, box, oval, profile }, { slot, pose, gloves, coat })
     box(0xf1c06d, 0, 1.344, -.163 - lift, .02, .046, .016, -.08)
   }
   for (const sign of sides) {
-    const x = sign * .304, wool = gloves ? 0xdb8840 : 0x334b64
+    const x = sign * .304
     sleeve(add, sign, top, dye, trim, accent)
-    profile(wool, x, .799, -.082, [
-      [-.068, .023, .039], [-.053, .045, .065], [-.023, .054, .074], [.039, .059, .067], [.073, .05, .054],
-    ], 10, 2.4, 0, .21)
-    oval(wool, sign * .272, .813, -.142, .029, .048, .032, -sign * .2, .45)
+    if (bareHands) {
+      const { skin } = lookOf(slot)
+      profile(skin, x, .799, -.082, [
+        [-.035, .024, .043], [-.009, .036, .054], [.017, .038, .052], [.052, .031, .038], [.076, .034, .04],
+      ], 8, 2.2, 0, .21)
+      // Keep the grip close to the same spot on a held sheet or torch.
+      oval(skin, sign * .275, .812, -.143, .021, .042, .023, -sign * .24, .53)
+      const finger = new T.SphereGeometry(1, 5, 4).scale(.019, .033, .015)
+      for (const [i, y] of [.76, .756, .76, .768].entries()) {
+        add(finger, skin, sign * .294, y, -.127 + i * .024, -sign * .35, .12)
+      }
+    } else {
+      const glove = gloves ? 0xdb8840 : woolColor
+      profile(glove, x, .799, -.082, [
+        [-.068, .023, .039], [-.053, .045, .065], [-.023, .054, .074], [.039, .059, .067], [.073, .05, .054],
+      ], 10, 2.4, 0, .21)
+      oval(glove, sign * .272, .813, -.142, .029, .048, .032, -sign * .2, .45)
+    }
     if (!knit) {
       const z = puff ? -.157 : -.147
       box(dark, sign * .126, .974, z, .024, .135, .017, sign * .438, .06, -sign * .38)
@@ -229,7 +244,7 @@ function jacket({ add, ring, box, oval, profile }, { slot, pose, gloves, coat })
   }
 }
 
-function trousers({ ring, box, profile }, { pose: { bottom }, gaiters, pair, padded }) {
+function trousers({ add, ring, box, profile }, { pose: { bottom }, gaiters, pair, padded }) {
   const fabric = bottom === baseLayers.bottom ? baseColors.bottom : garments[bottom]?.color ?? navy
   const boot = ({ rubber: 0x51654d, felt: 0xc7a078, studs: 0xb6734b })[pair] ?? 0x6a4a35
   const tall = pair === 'rubber', felt = pair === 'felt', cuff = tall ? .306 : felt ? .258 : .219
@@ -257,6 +272,10 @@ function trousers({ ring, box, profile }, { pose: { bottom }, gaiters, pair, pad
       }
     }
 
+    if (pair === 'socks') {
+      add(sockShape(), baseColors.socks, x, .003, 0, 0, 0, turn)
+      continue
+    }
     // A longer front than heel rounds off the toe. Turn the boots slightly
     // outwards, keeping their welts and laces on the same axis.
     profile(sole, x, 0, 0, [
@@ -303,7 +322,7 @@ export function dressedWalker(initial) {
   function update(kit) {
     const { pose, slot } = kit
     face(kit, [slot, pose.helmet, pose.hat])
-    body(kit, [slot, kit.coat, pose.top, kit.gloves])
+    body(kit, [slot, kit.coat, pose.top, kit.gloves, kit.bareHands])
     legs(kit, [pose.bottom, kit.pair, kit.padded, kit.gaiters])
     gear(kit, [kit.gear, pose.pack, pose.torch, kit.receiver, kit.held, pose.way, pose.can, pose.finds])
   }

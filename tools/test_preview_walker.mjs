@@ -7,6 +7,8 @@ installCanvas()
 const { play } = await import('../src/gameMode.js')
 const { jacketColor, partySize } = await import('../src/partyPlayers.js')
 const { bodyShape, lookOf } = await import('../src/bodyShape.js')
+const { baseColors } = await import('../src/garments.js')
+const { woolColor, trimColor } = await import('../src/handWool.js')
 const { pocket } = await import('../src/pocket.js')
 const { dressedWalker } = await import('../src/previewFigure.js')
 const { outfit } = await import('../src/previewOutfit.js')
@@ -90,6 +92,51 @@ test('an unchanged outfit reuses every mesh and an equipment change only replace
   assert.ok(meshes.every((mesh, i) => mesh === figure.root.children[i]))
   figure.dispose()
   assert.deepEqual(freed.sort(), ['body', 'gear', 'head', 'legs'])
+})
+
+test('removing starter pairs reveals matching hands and plain socks in both portraits', t => {
+  const bag = pocket(), figure = dressedWalker(outfit({}, bag, 0))
+  t.after(() => figure.dispose())
+  const body = figure.root.getObjectByName('body'), legs = figure.root.getObjectByName('legs')
+  const floor = () => new Box3().setFromObject(legs, true).min.y
+  const ground = floor(), boots = legs.geometry
+  assert.ok(bag.wearPair('hands', null))
+  figure.update(outfit({}, bag, 0))
+  assert.equal(legs.geometry, boots)
+  assert.ok(triangles(figure) < 4800)
+  const bare = body.geometry
+  assert.ok(bag.wearPair('feet', null))
+  figure.update(outfit({}, bag, 0))
+  assert.equal(body.geometry, bare)
+  assert.equal(floor(), ground)
+  const feet = colours(legs.geometry)
+  assert.ok(feet.has(baseColors.socks))
+  for (const dye of [0x6a4a35, 0x352d31, 0x483022, 0xd4aa78]) assert.ok(!feet.has(dye))
+  for (let slot = 0; slot < partySize; slot++) {
+    figure.update(outfit({}, bag, slot))
+    const skin = lookOf(slot).skin, palette = colours(body.geometry)
+    assert.ok(palette.has(skin) && !palette.has(woolColor))
+    const svg = equipmentPortrait({ s: {}, bag, slot })
+    const count = dye => svg.split('#' + dye.toString(16)).length - 1
+    assert.equal(count(skin), 3, 'face and both hands')
+    assert.equal(count(baseColors.socks), 2)
+    for (const dye of [woolColor, trimColor, 0x865842, 0x262735]) assert.equal(count(dye), 0)
+  }
+  assert.ok(bag.wearPair('hands', 'starterGloves'))
+  assert.ok(bag.wearPair('feet', 'starterBoots'))
+  figure.update(outfit({}, bag, 0))
+  assert.ok(colours(body.geometry).has(woolColor))
+  assert.ok(colours(legs.geometry).has(0x6a4a35))
+  assert.ok(!colours(legs.geometry).has(baseColors.socks))
+})
+
+test('the fitting pose can show bare hands and socks while protective pairs still cover them', t => {
+  const s = { bareHands: true, socks: true }, fresh = pocket(), wearing = loaded(t)
+  const shown = outfit(s, fresh, 1)
+  assert.ok(shown.bareHands)
+  assert.equal(shown.pair, 'socks')
+  assert.deepEqual(outfit(s, wearing, 1), outfit({}, wearing, 1))
+  assert.equal(equipmentPortrait({ s, bag: wearing }), equipmentPortrait({ s: {}, bag: wearing }))
 })
 
 test('each held sheet matches its stock, reaches the thumb and stays in frame throughout a turn', t => {

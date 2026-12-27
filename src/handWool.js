@@ -45,7 +45,10 @@ export const trim = new MeshLambertMaterial({ userData: { held: true }, color: t
 // The same knitted cuff on every sleeve. The wrist is at the origin
 // and the sleeve runs down -Y. All three bands share their geometry
 // across both arms, held items and gestures.
-let bands
+let bands, wrist
+export function wristShape() {
+  return wrist ??= new CylinderGeometry(.034, .039, .067, 24).scale(1, 1, .84)
+}
 export function cuffBands() {
   return bands ??= [
     [-.019, new CylinderGeometry(.044, .057, .067, 24), wool],
@@ -53,10 +56,15 @@ export function cuffBands() {
     [-.028, new CylinderGeometry(.054, .055, .004, 24), trim],
   ]
 }
-export function addCuff(parent) {
-  for (const [y, geometry, material] of cuffBands()) {
-    const mesh = new Mesh(geometry, material)
+export function addCuff(parent, hand = wool) {
+  const [cuff, ...stripes] = cuffBands().map(([y, geometry, material]) => {
+    const mesh = new Mesh(geometry, material === wool ? hand : material)
     mesh.position.y = y
     parent.add(mesh)
+    return mesh
+  })
+  return bare => {
+    cuff.geometry = bare ? wristShape() : cuffBands()[0][1]
+    for (const stripe of stripes) stripe.visible = !bare
   }
 }

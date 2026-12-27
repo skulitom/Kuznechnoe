@@ -42,7 +42,8 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
 
   // Never change the real walker, the wallet or a friend's view while
   // browsing. Show the fabric underneath protective canvas in the mirror.
-  const pose = { hat: s.hat, helmet: s.helmet, shoes: s.shoes, padded: s.padded, pack: s.pack }
+  const pose = { hat: s.hat, helmet: s.helmet, shoes: s.shoes, padded: s.padded, pack: s.pack,
+    bareHands: s.bareHands, socks: s.socks }
   const kit = Object.create(bag)
   kit.layer = id => id !== 'coat' && bag.layer(id)
   const mirror = previewWalker({ s: pose, bag: kit, slot, reduced, kind: 'fitting' })

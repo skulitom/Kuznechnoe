@@ -36,7 +36,7 @@ import { places } from './places.js'
 import { toolClips } from './wornTools.js'
 import { ropeId } from './ropePlan.js'
 import { discId, sledId } from './sledPlan.js'
-import { hatRack, shoeRack, layerRack, liningWire } from './shoes.js'
+import { hatRack, shoeRack, layerRack, liningWire, starterPairs } from './shoes.js'
 import { allGarments, baseLayers, garments, originals, wornGarment } from './garments.js'
 import { noteValues } from './roublePlan.js'
 import { hatForSlot, hatIds, isHat } from './hats.js'
@@ -108,7 +108,8 @@ export const themes = {
 export const slotKeys = '1234567890'
 export const slotOf = id => isPaper(id) ? paperSlot(id) : isRest(id) ? 'rests' : isTape(id) ? 'tapes' : isMushroom(id) ? 'mushrooms' : isFish(id) ? 'fish' : isPart(id) ? 'parts' : isRare(id) ? 'rares' : id
 const kept = new Set(['lens', 'rockets', 'sparklers', 'snowball', ...canIds, ...crackerIds, ...findOrder, ...foodIds.map(slotOf), ...paperIds.map(slotOf)])
-const gearSlots = new Set(['helmet', 'watch', 'light', 'backpack', 'token', ...hatIds, ...Object.keys(allGarments), ...shoeRack.map(p => p.id), ...layerRack.map(p => p.id)])
+const gearSlots = new Set(['helmet', 'watch', 'light', 'backpack', 'token', ...hatIds, ...Object.keys(allGarments),
+  ...Object.values(starterPairs), ...shoeRack.map(p => p.id), ...layerRack.map(p => p.id)])
 const validPlace = (id, pos) => (kept.has(id) || gearSlots.has(id)) && Number.isInteger(pos) && pos >= 0 && pos < 100
 const equipment = new Set(['whistle', 'thermos', rodId, ropeId, sledId, discId])
 const isDigit = digit => typeof digit === 'string' && /^[0-9]$/.test(digit)
@@ -377,6 +378,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
         if (!gearSlots.has(id)) continue
         const packed = isHat(id) ? hats.has(id) : id === 'token' ? hasToken && !neural : id === 'helmet' ? state?.packedHelmet : id === 'backpack' ? packedBag :
           id === 'watch' || id === 'light' ? worn[id] !== id :
+          id === starterPairs.hands ? wornPair('hands') !== id :
+          id === starterPairs.feet ? wornPair('feet') !== id :
           allGarments[id] ? ownsGarment(id) && wornGarment(outfit, allGarments[id].slot) !== id :
           layers.has(id) && !wearing.has(id) || pairs.has(id) && shoes !== id
         if (!packed) moved = layout.delete(id)
@@ -533,7 +536,30 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (id === baseLayers[part] || wardrobe.has(id) && garments[id].slot === part) outfit[part] = id
   }
   const clips = toolClips(data.clips, id => id === 'lens' ? lenses > 0 : id === 'watch' || id === 'light' || meals.has(id), save)
-  let shoes = pairs.has(data.shoes) ? data.shoes : 'street'
+  let shoes = data.shoes === 'socks' || pairs.has(data.shoes) ? data.shoes : 'street'
+  let bareHands = data.bareHands === true && !wearing.has('hands')
+
+  // Keep the existing work-glove and shoe records as the source of protection.
+  // An old save with no selection still starts in wool gloves and street boots.
+  function wornPair(place) {
+    if (place === 'hands') return wearing.has('hands') ? 'hands' : bareHands ? null : starterPairs.hands
+    if (place === 'feet') return shoes === 'street' ? starterPairs.feet : shoes === 'socks' ? null : shoes
+  }
+  function wearPair(place, id) {
+    const before = wornPair(place)
+    if (place === 'hands') {
+      if (id !== null && id !== starterPairs.hands && !(id === 'hands' && layers.has(id))) return false
+      if (id === 'hands') wearing.add(id)
+      else wearing.delete('hands')
+      bareHands = id === null
+    } else if (place === 'feet') {
+      if (id !== null && id !== starterPairs.feet && !pairs.has(id)) return false
+      shoes = id === starterPairs.feet ? 'street' : id ?? 'socks'
+    } else return false
+    swapCell(before, id)
+    save()
+    return true
+  }
   // The day on which each rare rocket was last found, or 0 when it is back in its place.
   const hunted = Object.fromEntries(rareIds.filter(id => Number.isSafeInteger(data.hunted?.[id])).map(id => [id, data.hunted[id]]))
   let steps = Number.isSafeInteger(data.steps) && data.steps > 0 ? data.steps : 0
@@ -932,14 +958,17 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     wardrobe.delete(id)
     return false
   }
+  // A swap from a menu or the shop uses the same pocket as a drag.
+  function swapCell(before, id) {
+    const pos = layout.get(id)
+    if (layout.delete(id) && before) layout.set(before, pos)
+  }
   function wearGarment(part, id) {
     if (part !== 'top' && part !== 'bottom') return false
     // The fitting room used null for "original" before it had a pocket ID.
     if (id === null) id = originals[part].id
     if (id !== baseLayers[part] && (!ownsGarment(id) || allGarments[id].slot !== part)) return false
-    // A swap in the fitting room or wardrobe uses the same square as a drag.
-    const before = wornGarment(outfit, part), pos = layout.get(id)
-    if (layout.delete(id) && before) layout.set(before, pos)
+    swapCell(wornGarment(outfit, part), id)
     if (id !== originals[part].id) outfit[part] = id
     else delete outfit[part]
     save()
@@ -1155,7 +1184,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     packedBag = false
     if (!neural) wearing.clear()
     for (const id of layers) if (!wearing.has(id)) layers.delete(id)
-    if (!neural) shoes = 'street'
+    if (!neural && shoes !== 'socks') shoes = 'street'
     for (const id of pairs) if (shoes !== id) pairs.delete(id)
     if (!neural) fitted.clear()
 
@@ -1282,7 +1311,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...((wardrobe.size || outfit.top || outfit.bottom) && { outfit: { ...outfit } }),
       ...(hat !== undefined && { hat }),
       ...(hats.size && { hats: Object.fromEntries(hats) }),
-      ...(pairs.size && { pairs: [...pairs], shoes }),
+      ...(bareHands && { bareHands }),
+      ...(pairs.size && { pairs: [...pairs] }),
+      ...((pairs.size || shoes === 'socks') && { shoes }),
       ...(Object.keys(hunted).length && { hunted: { ...hunted } }),
       ...(visited.size && { visited: [...visited] }),
       ...(tasted.size && { tasted: [...tasted] }),
@@ -2142,30 +2173,31 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     tryLayer(id) {
       if (!story() || !['coat', 'hands', 'legs'].includes(id)) return false
       layers.add(id)
+      if (id === 'hands') return wearPair('hands', id)
       wearing.add(id)
       save()
       return true
     },
     toggleLayer(id) {
       if (!story() || !layers.has(id)) return false
+      if (id === 'hands') return wearPair('hands', wearing.has(id) ? null : id)
       if (!wearing.delete(id)) wearing.add(id)
       save()
       return true
     },
+    wornPair, wearPair,
+    get bareHands() { return bareHands },
+    get socks() { return shoes === 'socks' },
     get shoes() { return shoes },
     hasPair: id => id === 'street' || pairs.has(id),
     tryPair(id) {
       if (!story() || !shoeRack.some(pair => pair.id === id)) return false
       pairs.add(id)
-      shoes = id
-      save()
-      return true
+      return wearPair('feet', id)
     },
     wear(id) {
       if (!story() || id !== 'street' && !pairs.has(id)) return false
-      shoes = id
-      save()
-      return true
+      return wearPair('feet', id === 'street' ? starterPairs.feet : id)
     },
     get receiver() { return attached() },
     attachReceiver(fit) {

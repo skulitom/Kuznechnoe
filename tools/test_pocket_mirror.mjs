@@ -164,10 +164,13 @@ test('wearable slots leave empty spaces visible and only offer gear the walker o
   assert.match(start, /Legs · Original trousers/)
   assert.match(start, /data-equipped="starterJacket"/)
   assert.match(start, /data-equipped="starterTrousers"/)
-  for (const name of ['Back', 'Map', 'Hands', 'Feet']) assert.ok(start.includes(name + ' · Empty'))
+  assert.match(start, /Hands · Wool gloves/)
+  assert.match(start, /Feet · Brown boots/)
+  for (const name of ['Back', 'Map']) assert.ok(start.includes(name + ' · Empty'))
   assert.doesNotMatch(start, /substation|campfire|Odezhda|Yubileynaya|Map of Tomorrow|Forecast/i)
   assert.doesNotMatch(start, /Windbreaker|Mittens|\bTrousers\b|Street shoes/)
-  assert.doesNotMatch(start, /data-mirror-cloth|data-shoes=|data-item=/)
+  assert.doesNotMatch(start, /data-mirror-cloth|data-shoes="(rubber|felt|studs)"|data-item=/)
+  assert.match(start, /data-shoes="starterBoots" aria-pressed="true"/)
   bag.takePack()
   bag.tryPair('rubber')
   s.helmet = 2
@@ -176,7 +179,7 @@ test('wearable slots leave empty spaces visible and only offer gear the walker o
   assert.match(wearing, /Back · Backpack/)
   assert.match(wearing, /Feet · Rubber boots/)
   assert.match(wearing, /data-shoes="rubber" aria-pressed="true"/)
-  assert.match(wearing, /data-shoes="street" aria-pressed="false"/)
+  assert.match(wearing, /data-shoes="starterBoots" aria-pressed="false"/)
   assert.doesNotMatch(wearing, /data-shoes="felt"|data-shoes="studs"/)
   s.swimming = true
   assert.equal(view().match(/data-shoes="\w+" aria-pressed="\w+" disabled/g).length, 2)
@@ -351,13 +354,14 @@ test('every stowed wearable has a real inventory tile and loses its benefit unti
   const after = view()
   assert.doesNotMatch(after, /Head protection|Light step|data-watch>|data-light |data-equipped="(watch|light|helmet|felt|coat|backpack)"/)
   const packed = gearCells(s, bag, 0)
-  assert.equal(packed.length, Object.keys(gear).length)
+  assert.equal(packed.length, Object.keys(gear).length + 1)
   for (const { id, wear, art, use, name, items } of packed) {
+    if (id === 'starterBoots') continue
     assert.equal(gear[wear], id)
     assert.ok(use && name && art.includes('<svg') && !art.includes('undefined'))
     assert.equal(items[0].id, id)
     assert.ok(changeWear(s, bag, wear, id))
   }
-  assert.deepEqual(gearCells(s, bag, 0), [])
+  assert.deepEqual(gearCells(s, bag, 0).map(i => i.id), ['starterBoots'])
   assert.equal(view(), before)
 })

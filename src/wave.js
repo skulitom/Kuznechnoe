@@ -2,7 +2,8 @@ import * as T from 'three'
 import { meetingPoint } from './palView.js'
 import { palHeight, palPush } from './palMotion.js'
 import { gestureGlove } from './handModel.js'
-import { dressSleeve, addCuff, wool } from './handWool.js'
+import { lookOf } from './bodyShape.js'
+import { dressSleeve, addCuff, wool, woolColor } from './handWool.js'
 import { fingers } from './handShape.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
@@ -42,10 +43,36 @@ export function openHand(pointing = false) {
   return new T.Mesh(pointing ? point : spread, wool)
 }
 
+// Keep the fitted finger shapes for reaching and gripping. Only the local
+// view's material changes, including grips made after the gloves came off.
+export function cameraHands() {
+  const material = new T.MeshLambertMaterial({ userData: { held: true }, color: woolColor }), cuffs = []
+  let color = woolColor
+  function fit(part) {
+    part.traverse(node => { if (node.material === wool) node.material = material })
+  }
+  function cuff(arm) {
+    const change = addCuff(arm, material)
+    cuffs.push(change)
+    if (color !== woolColor) change(true)
+  }
+  function dress(slot, state) {
+    const next = state?.bareHands ? lookOf(slot).skin : woolColor
+    if (color !== next) {
+      material.color.setHex(color = next)
+      for (const change of cuffs) change(!!state?.bareHands)
+    }
+    return color
+  }
+  return { fit, cuff, dress }
+}
+
 // At the tap and when inspecting a scrape the gloves come off.
+const exposed = 0xc88a67
 export function bareHand() {
   const hand = new T.Group()
-  const skin = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xc88a67 })
+  const skin = new T.MeshLambertMaterial({ userData: { held: true }, color: exposed })
+  hand.userData.skin = skin
   const nail = new T.MeshLambertMaterial({ userData: { held: true }, color: 0xe5ab8b })
   function part(geometry, x, y, z, angle = 0) {
     const mesh = new T.Mesh(geometry, skin)
@@ -76,16 +103,24 @@ export function bareHand() {
 
 // A forearm in front of the camera, with the wrist at the origin. It is longer than a real one, so
 // that it ends out of sight, unless an elbow is drawn as well.
-export function sleeveView(camera, hand, long = .46) {
-  const sleeve = new T.Group()
+export function sleeveView(camera, hand, long = .46, attached = true) {
+  const sleeve = new T.Group(), hands = cameraHands()
   const jacket = new T.MeshLambertMaterial({ userData: { held: true } })
-  sleeve.add(hand)
-  camera.add(sleeve)
+  hands.fit(hand)
+  // Hands planted on something in the world orient independently of the sleeve.
+  if (attached) sleeve.add(hand)
   const coat = new T.Mesh(new T.CylinderGeometry(.057, long < .4 ? .084 : .096, long, 24), jacket)
   coat.position.y = -.045 - long / 2
   sleeve.add(coat)
-  addCuff(sleeve)
-  return { sleeve, jacket }
+  hands.cuff(sleeve)
+  camera.add(sleeve)
+  function dress(slot, state) {
+    dressSleeve(jacket, slot, state)
+    const color = hands.dress(slot, state)
+    hand.userData.skin?.color.setHex(state?.bareHands ? color : exposed)
+    return color
+  }
+  return { sleeve, jacket, dress }
 }
 
 // A gift can arrive as a high five is coming down. Let the glove slip
@@ -98,13 +133,13 @@ export function cameraWave({ wave, handoff }, reduced) {
 }
 
 export function waveView(camera, reduced = false) {
-  const hand = openHand(), { sleeve, jacket } = sleeveView(camera, hand, 1.22)
+  const hand = openHand(), { sleeve, dress } = sleeveView(camera, hand, 1.22)
   const meet = new T.Vector3(), palm = new T.Vector3()
   return (pose, state) => {
     sleeve.visible = !!pose
     if (!pose) return
     const { lift, swing, slot, push = 0 } = pose
-    dressSleeve(jacket, slot, state)
+    dress(slot, state)
     // Position in view space so zoom and narrow screens keep the gesture in frame.
     const height = 0.25 / camera.projectionMatrix.elements[5]
     const scale = height * Math.min(2.85, camera.aspect * 3.6)

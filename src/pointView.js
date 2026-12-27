@@ -1,5 +1,4 @@
 import * as T from 'three'
-import { dressSleeve } from './handWool.js'
 import { fingers } from './handShape.js'
 import { openHand, sleeveView } from './wave.js'
 import { markerColor } from './partyPlayers.js'
@@ -160,7 +159,7 @@ export function pointView(scene, camera, distance, reduced) {
 // Pose the wrist in the view, then aim along the index finger rather than
 // through the centre of the palm. The elbow stays low on the right.
 function handView(camera) {
-  const hand = openHand(true), { sleeve, jacket } = sleeveView(camera, hand, 1.1)
+  const hand = openHand(true), { sleeve, dress } = sleeveView(camera, hand, 1.1)
   const to = new T.Vector3(), x = new T.Vector3(), y = new T.Vector3(), z = new T.Vector3()
   const up = new T.Vector3(0, 1, 0), fore = new T.Vector3(), turn = new T.Matrix4()
   const roll = new T.Quaternion(), pose = new T.Quaternion()
@@ -177,7 +176,7 @@ function handView(camera) {
     const lift = aim.lift * (1 - T.MathUtils.smoothstep(Math.max(Math.abs(u), Math.abs(v)), 1, 1.36))
     if (lift <= 0) return
     sleeve.visible = true
-    dressSleeve(jacket, slot, state)
+    dress(slot, state)
     const depth = .36, height = depth / lens[5], width = depth / lens[0]
     const scale = Math.min(2.24 * height, 3.65 * width)
     sleeve.scale.setScalar(scale)

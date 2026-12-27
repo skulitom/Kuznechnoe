@@ -10,7 +10,7 @@ import { hookSpots, wireSpots } from './strandSites.js'
 import { mapperSpot } from './mapperPlan.js'
 import { angle, desk, heldHelmet, inDutyRoom, level, powerHouse, toggleHelmet } from './powerHousePlan.js'
 import { slotOf } from './pocket.js'
-import { canChangeShoes, layerRack, shoeRack } from './shoes.js'
+import { canChangeShoes, layerRack, shoeRack, starterPairs } from './shoes.js'
 import { hatIds, isHat } from './hats.js'
 import { discId, isSled, sledId } from './sledPlan.js'
 import { deckId, isTape } from './tapeList.js'
@@ -71,6 +71,10 @@ export function packedGear(s, bag, worn = bag.wornTools()) {
   if (worn.watch !== 'watch') add('watch')
   if (!worn.light) add('light')
   for (const { id } of layerRack) if (bag.hasLayer(id) && !bag.layer(id)) add(id)
+  for (const place of ['hands', 'feet']) {
+    const id = starterPairs[place]
+    if (bag.wornPair && bag.wornPair(place) !== id) add(id, place)
+  }
   for (const part of ['top', 'bottom']) {
     const wornId = wornGarment(bag, part)
     for (const id of outfitIds[part]) if (bag.ownsGarment?.(id) && wornId !== id) add(id, part === 'top' ? 'coat' : 'legs')
@@ -124,10 +128,11 @@ export function changeWear(s, bag, place, id) {
     if (bag.hat && (stow || bag.hats(id) > 1) && !fits(s, bag, bag.hat)) return false
     return bag.wearHat(id)
   }
-  if (place === 'feet') {
+  if (place === 'feet' || place === 'hands') {
     if (!canChangeShoes(s)) return false
-    if (stow) return bag.shoes !== 'street' && fits(s, bag, bag.shoes) && bag.wear('street')
-    return id !== 'street' && id !== bag.shoes && bag.wear(id)
+    const previous = bag.wornPair(place)
+    if (id === previous || stow && !fits(s, bag, previous)) return false
+    return bag.wearPair(place, id)
   }
   if (layerRack.some(layer => layer.id === place)) {
     const part = place === 'coat' ? 'top' : place === 'legs' ? 'bottom' : null
@@ -137,6 +142,17 @@ export function changeWear(s, bag, place, id) {
     return id === place && !bag.layer(place) && bag.toggleLayer(place)
   }
   return changeClip(s, bag, place, id)
+}
+
+// A new rack item doesn't vacate a pocket for the pair it replaces.
+export function tryOnPair(s, bag, place, id) {
+  if (!canChangeShoes(s)) return false
+  const hands = place === 'hands'
+  if (hands ? id !== 'hands' : place !== 'feet' || !shoeRack.some(pair => pair.id === id)) return false
+  const previous = bag.wornPair(place)
+  if (hands ? bag.hasLayer(id) : bag.hasPair(id)) return changeWear(s, bag, place, previous === id ? null : id)
+  if (previous && !fits(s, bag, previous)) return false
+  return hands ? bag.tryLayer(id) : bag.tryPair(id)
 }
 
 export function fits(s, bag, ...ids) {

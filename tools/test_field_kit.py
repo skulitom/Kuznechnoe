@@ -30,7 +30,8 @@ def workwear(p):
         p.click(f'{summary}[title="{item}"]')
         p.click(button)
         until(p, f'!s.{effect}')
-        p.wait_for_selector(f'{summary}[title="Empty"]')
+        underneath = {'hands': 'Empty', 'legs': 'Original trousers', 'coat': 'Original jacket'}
+        p.wait_for_selector(f'{summary}[title="{underneath[slot]}"]')
         p.click(f'.slot[data-item={slot}]', button='right')
         p.click(f'.itemActions [data-clip={slot}]')
         assert not p.locator(f'.slot[data-item={slot}]').count()

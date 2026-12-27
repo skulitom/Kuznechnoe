@@ -5,6 +5,7 @@ import { walkerAttention } from './attention.js'
 import { restingGrip } from './restingGrip.js'
 import { winterIdle } from './winterIdle.js'
 import { helmetGeometry } from './helmet.js'
+import { wornHat } from './hats.js'
 import { helmets } from './powerHousePlan.js'
 import { openHand } from './wave.js'
 import { laserMount } from './laserMount.js'
@@ -75,6 +76,11 @@ const shoulder = (x, y, z) => new T.Quaternion().setFromEuler(new T.Euler(x, y, 
 const byHip = shoulder(-.59, .25, .4), cocked = shoulder(2.14, .16, 1.54)
 const underhand = shoulder(.88, .33, .16), overhand = shoulder(.65, 1.21, 1.2)
 const acrossChest = shoulder(.8, .69, -.09)
+// The first-person figure comes into view on a bicycle, a sled or in snow.
+export function walkerClothes(s, slot) {
+  return { hat: wornHat(s, slot), top: s.top, bottom: s.bottom, canvas: s.canvas, socks: s.socks, bareHands: s.bareHands }
+}
+
 // `own` is your own body, seen from inside its head. `coat` is for somebody who is no friend,
 // and `hatless` for a head that something else is put on.
 export function trailWalker(reduced = false, own = false, coat, { hatless = false } = {}) {
@@ -1272,7 +1278,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     }
     // One place that is no number would stay in every joint that moves smoothly.
     if (!Number.isFinite(p.x + p.y + p.z)) return
-    view.dress(slot, p.helmet ? null : p.hat, own && !!p.cycle, p)
+    const skin = view.dress(slot, p.helmet ? null : p.hat, own && !!p.cycle, p)
     for (let i = downy.length - 1; i >= 0; i--) {
       if ((downy[i].left -= dt) > 0) continue
       downy[i].model.removeFromParent()
@@ -1855,17 +1861,15 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     }
     occupy(p, occupied, reduced)
     winter.arms()
-    if (gear) {
-      const next = p.gloves ? material(workGloves) : wool
-      if (next !== mittens) {
-        mittens = next
-        for (const grip of grips) grip.material = mittens
-        // The scene picks up a new material when a mesh joins it. The
-        // waving hand exists even before the first item is picked up.
-        if (mittens !== wool) right.fore.add(hand)
-      }
-      gear(p, exchange ? exchange.holding && p.handoff.k : carrying && (p.lens ? 'lens' : p.food), !!shining, !!paper?.visible)
+    const next = gear && p.gloves ? material(workGloves) : p.bareHands ? material(skin) : wool
+    if (next !== mittens) {
+      mittens = next
+      for (const grip of grips) grip.material = mittens
+      // The scene picks up a new material when a mesh joins it. The
+      // waving hand exists even before the first item is picked up.
+      if (mittens !== wool) right.fore.add(hand)
     }
+    if (gear) gear(p, exchange ? exchange.holding && p.handoff.k : carrying && (p.lens ? 'lens' : p.food), !!shining, !!paper?.visible)
     if (cycling) pedal(p)
     previous = p
     head.rotation.y = T.MathUtils.clamp(looked + neck, -1.24, 1.24) + headTurn

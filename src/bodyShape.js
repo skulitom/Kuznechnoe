@@ -176,16 +176,26 @@ function fabric(add, top, dye, joint, move, profile, length, columns) {
     i => i < last ? colours[Math.floor(i / columns)] : dye, joint)
 }
 
+// A sock follows the instep up under the trousers in one piece. The bottom
+// rests at y = 0, just where the boot sole would meet the ground.
+export function sockShape() {
+  return loft([
+    [0, .041, .151, .043], [.008, .052, .17, .053], [.028, .057, .18, .06],
+    [.048, .055, .172, .059], [.062, .051, .137, .056], [.078, .048, .091, .052],
+    [.104, .045, .057, .048], [.142, .046, .046, .047], [.204, .051, .051, .05],
+  ], 16, 2.25)
+}
+
 const made = new Map()
 // The whole figure as one mesh. Your own body has three sets: the limbs, the coat and the
 // head. Somebody `hatless` wears something else there.
-export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, cycling = false, top, bottom } = {}) {
+export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, cycling = false, top, bottom, socks = false, bareHands = false } = {}) {
   if (coat != null || top !== baseLayers.top && garments[top]?.slot !== 'top') top = undefined
   if (bottom !== baseLayers.bottom && garments[bottom]?.slot !== 'bottom') bottom = undefined
   const worn = hatless ? null : hat === undefined ? hatForSlot(slot) : hat
   // The yard keeper's cap still matches his coat. A traded hat keeps its own colour.
   const dye = hat === undefined ? coat : undefined
-  const key = [slot, own, worn, dye, coat, cycling, top, bottom].join()
+  const key = [slot, own, worn, dye, coat, cycling, top, bottom, socks, bareHands].join()
   if (made.has(key)) return made.get(key)
   const { add, into, done } = bodyPieces(), { skin, hair } = lookOf(slot)
   const jacket = new T.Color(coat ?? jacketColor(slot, { top })), shade = jacket.clone().multiplyScalar(.62), navy = bottom === baseLayers.bottom ? baseColors.bottom : garments[bottom]?.color ?? 0x2b3947
@@ -279,13 +289,20 @@ export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, c
     into(0)
     sleeve('fore', .069, .058, .225)
     // The cuff and wrist stay on the forearm when a gesture replaces the hand.
-    add(from('fore', loft([[-.292, .04, .04], [-.286, .055, .055], [-.243, .061, .061], [-.236, .052, .052]], 10, 2)), woolColor, 'fore' + s)
-    add(from('fore', new T.CylinderGeometry(.0574, .0565, .006, 10, 1, true).translate(0, -.28, 0)), trimColor, 'fore' + s)
-    add(from('fore', new T.CylinderGeometry(.059, .0584, .004, 10, 1, true).translate(0, -.266, 0)), trimColor, 'fore' + s)
-    add(from('fore', lump(.031, .045, .034, 2, 8, 6).translate(0, -.297, 0)), woolColor, 'fore' + s)
-    // A mitten of a hand: the palm with its fingers together, and a thumb.
-    add(from('hand', lump(.034, .063, .047, 2.3, 10, 8).translate(0, -.029, -.003)), woolColor, 'hand' + s)
-    add(from('hand', lump(.0165, .036, .0175, 2, 8, 6).rotateX(-.55).translate(-side * .012, -.013, -.047)), woolColor, 'hand' + s)
+    if (!bareHands) {
+      add(from('fore', loft([[-.292, .04, .04], [-.286, .055, .055], [-.243, .061, .061], [-.236, .052, .052]], 10, 2)), woolColor, 'fore' + s)
+      add(from('fore', new T.CylinderGeometry(.0574, .0565, .006, 10, 1, true).translate(0, -.28, 0)), trimColor, 'fore' + s)
+      add(from('fore', new T.CylinderGeometry(.059, .0584, .004, 10, 1, true).translate(0, -.266, 0)), trimColor, 'fore' + s)
+    }
+    const hand = bareHands ? skin : woolColor
+    add(from('fore', lump(.031, .045, .034, 2, 8, 6).translate(0, -.297, 0)), hand, 'fore' + s)
+    if (bareHands) {
+      add(from('hand', lump(.026, .043, .044, 2.4, 10, 8).translate(0, -.014, 0)), hand, 'hand' + s)
+      for (const [z, length] of [[-.03, .03], [-.01, .033], [.01, .031], [.03, .025]]) {
+        add(from('hand', lump(.014, length, .011, 2.3, 6, 6).rotateZ(-side * .19).translate(-side * .006, -.055, z)), hand, 'hand' + s)
+      }
+    } else add(from('hand', lump(.034, .063, .047, 2.3, 10, 8).translate(0, -.029, -.003)), hand, 'hand' + s)
+    add(from('hand', lump(.0165, .036, .0175, 2, 8, 6).rotateX(-.55).translate(-side * .012, -.013, -.047)), hand, 'hand' + s)
     // Slimmer where the coat covers them.
     add(from('leg', loft([[-thigh - .05, .045, .045], [-thigh - .035, .068, .068], [-thigh, .084, .084], [-.17, .091, .092], [-.1, .083, .078], [-.03, .068, .06], [.04, .05, .045]], 14)), navy, 'leg' + s)
     const shin = bottom === baseLayers.bottom ? tube(.08, .06, .3) : tube(.084, .073, .3)
@@ -308,10 +325,18 @@ export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, c
         add(from(name, flower.translate(0, y, r).rotateY(angle)), (i + j) % 2 ? 0xd8d6cf : 0x8f919d, name + s)
       }
     }
-    // Boots with a round toe that bends when the heel comes up.
+    // The toe bends when the heel comes up, even in socks.
     const bends = (x, y, z) => {
       const toe = ramp(-z, .085, .125)
       return [['foot' + s, 1 - toe], ['toe' + s, toe]]
+    }
+    if (socks) {
+      add(sockShape().translate(side * hipX, 0, 0), baseColors.socks, (x, y, z) => {
+        if (y < .078) return bends(x, y, z)
+        const shin = ramp(y, .078, .142)
+        return [['foot' + s, 1 - shin], ['shin' + s, shin]]
+      })
+      continue
     }
     add(from('shin', loft([[-.43, .06, .06], [-.4, .072, .074], [-.3, .078, .08], [-.285, .07, .072]], 10, 2)), boot, 'shin' + s)
     const flat = g => each(g, v => { v.y = max(v.y, -ankleHeight + .02) })

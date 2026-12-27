@@ -1,8 +1,7 @@
 import * as T from 'three'
 import { across, armAngle, legAngle, most, steps } from './angelPlan.js'
 import { printFade, printHeight } from './snowImprint.js'
-import { wornHat } from './hats.js'
-import { trailWalker } from './trailWalker.js'
+import { trailWalker, walkerClothes } from './trailWalker.js'
 
 // A patch of snow around each angel, from above the hands to beyond the heels.
 const wide = 2.3, top = -.66, long = 2.5, cells = 12, side = cells + 1, points = side * side
@@ -146,7 +145,7 @@ export function angelView(scene, { ready = () => {}, reduced, snowDepth }) {
   function body(s, slot, dt) {
     if (!me) return
     if (!s.seat?.snow || s.mode !== 'walk') return me.update(null)
-    me.update({ x: s.x, y: s.seat.y, z: s.z, yaw: s.yaw, pitch: s.pitch, crouch: 0, depth: 0, seatYaw: s.seat.yaw, lying: true, sweep: s.sweep, pack: s.pack, hat: wornHat(s, slot), top: s.top, bottom: s.bottom, canvas: s.canvas }, dt, slot, null)
+    me.update({ x: s.x, y: s.seat.y, z: s.z, yaw: s.yaw, pitch: s.pitch, crouch: 0, depth: 0, seatYaw: s.seat.yaw, lying: true, sweep: s.sweep, pack: s.pack, ...walkerClothes(s, slot) }, dt, slot, null)
   }
   return Object.assign(function draw(s, angels, player, slot, time) {
     const dt = Math.min(.1, Math.max(0, time - drawnAt))
