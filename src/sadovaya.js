@@ -8,7 +8,7 @@ const metal = 0x514d4b, ivory = 0xd9d3c4
 const finish = { tint: 0xe9b978, bare: 0xb7946e }
 
 export function sadovaya(side) {
-  const { L, doors, box, eaves, art, wall, at, terrace, shadow, local, solid, concrete, tiled, tube, pipe, rod } = side
+  const { L, doors, box, eaves, art, wall, at, terrace, shadow, local, solid, lime, tiled, tube, pipe, rod } = side
   const end = L < 16, front = doors.length > 0
   const openings = [], glaze = tiled.plasterWindows(side)
   function sash(u, sill, w, h, kind) {
@@ -48,7 +48,7 @@ export function sadovaya(side) {
     for (let i = 0; i < count; i++)
       for (let n = 0; n < 2; n++) sash((i + .5) * L / count, .84 + n * 3.14, 1.21, 1.67)
   }
-  oldPlaster(finish, { L, low: .585, high: eaves, local, concrete, solid, tiled, openings })
+  oldPlaster(finish, { L, low: .585, high: eaves, local, lime, solid, tiled, openings })
 
   box(L / 2, eaves - 0.232, 0.107, L, 0.118, 0.311, 0xd5b68b)
   // The stone cheeks seen above the cornice in 186259 have sloping

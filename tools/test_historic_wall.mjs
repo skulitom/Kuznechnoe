@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Vector3 } from 'three'
 import { elevations } from '../src/frontage.js'
-import { historicWall, oldHouses, longHouse } from '../src/pionerskaya.js'
+import { historicWall, oldHouses, oldFinish, longHouse } from '../src/pionerskaya.js'
 import { tiledBlock } from '../src/tiledBlock.js'
 import { reveal } from '../src/tiledPlan.js'
 
@@ -24,7 +24,7 @@ function wall(side, id) {
     id, side, x: side.x, z: side.z, tiled, floor: .56, eaves: 6.96, pitch: 2.96,
     local: (u, y, d) => new Vector3(u, y, d), shadow() {}, rod() {},
     box: (...args) => boxes.push(args),
-    concrete: { face(points) { paint.push(points) } },
+    lime: { face(points) { paint.push(points) } },
     solid: { face(points) { if (points.length === 9) patches.push(points) } },
   })
   return { windows, paint, patches, boxes }
@@ -35,6 +35,7 @@ for (const id of oldHouses) test('Pionerskaya ' + town.buildings.find(b => b[0] 
   const [, ring] = town.buildings.find(([key]) => key === id)
   let total = 0, vents = 0, hoods = 0
   for (const side of elevations(ring, town.architecture[id].entrances)) {
+    if (side.doors.length) assert.equal(oldFinish.get(id).doors.length, side.doors.length)
     const { paint, patches, windows, boxes } = wall(side, id)
     let area = 0
     for (const [a, , b] of paint) area += (b.x - a.x) * (b.y - a.y)

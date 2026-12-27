@@ -3,14 +3,16 @@
 export const oldHouses = new Set([183583311, 183583313, 183583307])
 export const longHouse = 183583307
 // Plaster and slate in the views of August 2019: No. 4 is ochre and peeling, No. 6 pale yellow.
+// Fix the existing door colours in entrance order. Changing the number
+// of window lights should not change the paint or hinges of the doors.
 export const oldFinish = new Map([
-  [183583311, { tint: 0xe6bd78, roof: 0x77797a, bare: 0xe2c48e, frames: 0x8d6444, pipe: 0xb9552f }],
-  [longHouse, { tint: 0xf6edd8, roof: 0x874d43, bare: 0xe0d6c6, frames: 0xeee5d8, pipe: 0x564e3d }],
-  [183583313, { tint: 0xf3e4b8, roof: 0x7c7d7c, bare: 0xe6dcc0, frames: 0xc0af99, pipe: 0x8c8268 }],
+  [183583311, { tint: 0xe6bd78, roof: 0x77797a, bare: 0xe2c48e, frames: 0x8d6444, pipe: 0xb9552f, doors: [22] }],
+  [longHouse, { tint: 0xf6edd8, roof: 0x874d43, bare: 0xe0d6c6, frames: 0xeee5d8, pipe: 0x564e3d, doors: [23, 22] }],
+  [183583313, { tint: 0xf3e4b8, roof: 0x7c7d7c, bare: 0xe6dcc0, frames: 0xc0af99, pipe: 0x8c8268, doors: [23] }],
 ])
 // One plaster wall without the joints of a panel: the texture runs back and forth. Where the
 // paint has come off, the paler coat below shows in ragged patches.
-export function oldPlaster({ tint, bare }, { L, low, high, local, concrete, solid, tiled, openings }) {
+export function oldPlaster({ tint, bare }, { L, low, high, local, lime, solid, tiled, openings }) {
   const n = Math.max(1, Math.round(L / 7.4))
   for (let i = 0; i < n; i++) {
     const a = L * i / n, b = L * (i + 1) / n, [s, t] = i % 2 ? [.93, .07] : [.07, .93]
@@ -18,7 +20,7 @@ export function oldPlaster({ tint, bare }, { L, low, high, local, concrete, soli
     const U = x => s + (t - s) * (x - a) / (b - a)
     const V = y => .06 + .86 * (y - low) / (high - low)
     tiled.around(a, b, low, high, openings, (l, r, lo, hi) => {
-      concrete.face([local(l, lo, 0), local(r, lo, 0), local(r, hi, 0), local(l, hi, 0)], tint,
+      lime.face([local(l, lo, 0), local(r, lo, 0), local(r, hi, 0), local(l, hi, 0)], tint,
         [U(l), V(lo), U(r), V(lo), U(r), V(hi), U(l), V(hi)])
     })
   }

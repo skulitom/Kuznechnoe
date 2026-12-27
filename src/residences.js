@@ -355,7 +355,7 @@ export function residences({
       }
       if (cornerHome({ id, side, box, local, at, terrace, image, shadow, base, rod, steps, solid, bricks }))
         continue
-      if (court.decorate({ id, x, z, tiled, concrete, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves, solid }))
+      if (court.decorate({ id, x, z, tiled, lime: pioneer.lime, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves, solid }))
         continue
       if (west.decorate({ id, L, angle, doors, box, local, at, terrace, image, roomImage, shadow, base, eaves, solid, gaps })) {
         openUp()
@@ -375,7 +375,7 @@ export function residences({
         }
       }
       if (historical)
-        historicWall({ id, side, x, z, box, local, concrete, solid, eaves, rod, shadow, tiled, floor, pitch })
+        historicWall({ id, side, x, z, box, local, lime: pioneer.lime, solid, eaves, rod, shadow, tiled, floor, pitch })
       if (id === panelHouse) {
         const wall = { L, x, z, floor, pitch, n, eaves, local, face, concrete, solid, at, box, tiled, shadow }
         if (L > 12 && cos(angle) > .9) {
@@ -562,7 +562,7 @@ export function residences({
         const landing = level + (shop ? 0.45 : 0.245)
         const head = landing + 2.22
         box(u, landing + 1.1, 0.061, width + 0.22, 2.33, 0.22, 0x49433f)
-        const style =
+        const style = historical ? oldFinish.get(id).doors[doors.indexOf(entry)] :
           cornerStore && (id === 23984021 || !shop) ? 21 : shop ? 26 : 20 + Math.floor(random() * 4)
         image(style, u, landing, width, 2.22, 0.197)
         if (cornerStore && shop && style === 21) doorParts(box, u, landing, 0.197, width, 2.22, style)

@@ -25,7 +25,7 @@ function facade(id, choose = wall => wall.doors.length) {
   assert.ok(home.decorate({
     ...wall, id, L: wall.length, base: 0, eaves, local: (...xyz) => new Vector3(...xyz),
     box: (...args) => boxes.push(args), solid: { face: points => faces.push(points) },
-    tiled: tiledBlock({ Batch }), concrete: { face: points => plaster.push(points) },
+    tiled: tiledBlock({ Batch }), lime: { face: points => plaster.push(points) },
     at: () => 0, image() {}, shadow() {}, terrace() {},
   }))
   const { geometry } = home.finish()

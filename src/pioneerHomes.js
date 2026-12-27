@@ -320,6 +320,7 @@ export function pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface,
   }
   return {
     draw,
+    lime,
     finish() {
       // The two red courses enclose a row of alternating headers in pioner10.jpg.
       const bond = surface(256, 168, (g) => {
