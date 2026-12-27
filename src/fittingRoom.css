@@ -16,12 +16,13 @@
   .phoneTitle:has([data-wardrobe]) { padding-inline: 10px; gap: 5px }
   .phoneTitle:has([data-wardrobe]) h2 { font-size: 16px }
 }
-@media (pointer: coarse) and (max-width: 839px) {
+@media (pointer: coarse) {
   .phoneTitle button[data-wardrobe] + [data-today] { margin-right: 49px }
 }
 @media (max-width: 355px) {
+  .screen[data-page=inventory] .phoneTitle:has([data-wardrobe]) { gap: 4px; padding-inline-start: 7px }
   .phoneTitle button[data-wardrobe] + [data-today] { padding-inline: 4px }
-  .phoneTitle:has([data-wardrobe]) h2 { font-size: 14px }
+  .screen[data-page=inventory] .phoneTitle:has([data-wardrobe]) h2 { font-size: 14px }
 }
 
 dialog.glass.phone:has([data-page=wardrobe]) {

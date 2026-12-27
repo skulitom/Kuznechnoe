@@ -37,9 +37,14 @@ export function craftBook(s, bag, icon, reading, bearing, inside) {
     const body = reading === 'guide' ? townGuide(s, bag, icon, way) : moneyBook(bag, icon, way, inside)
     return `${head(tr(...tools[reading]))}<section class="craftBody craftJournal">${body}</section>`
   }
-  const shortcuts = [['tracker', PawPrint], ['guide', BookOpen], ['ledger', Wallet]]
-    .filter(([id]) => available.includes(id) && bag.craftGrade(id))
-    .map(([id, shape]) => `<button ${id === 'tracker' ? 'data-app="cats"' : `data-read="${id}"`}>${icon(shape, 16)}${id === 'tracker' ? tr('Кошки', 'Cats') : tr(...tools[id])}</button>`).join('')
+  const readers = { tracker: PawPrint, guide: BookOpen, ledger: Wallet }
+  const shortcut = (id, small = false) => {
+    if (!readers[id] || !bag.craftGrade(id)) return ''
+    const label = id === 'tracker' ? tr('Кошки', 'Cats') : tr(...tools[id])
+    const link = id === 'tracker' ? 'data-app="cats"' : `data-read="${id}"`
+    return `<button ${link}>${icon(readers[id], 16)}${small ? tr('Открыть', 'Open') : label}</button>`
+  }
+  const shortcuts = available.map(id => shortcut(id)).join('')
   const empties = bag.rests().filter(id => !bag.lent.has(id))
   const walking = s.mode === 'walk'
   const card = id => {
@@ -68,7 +73,7 @@ export function craftBook(s, bag, icon, reading, bearing, inside) {
     const action = grade || id === 'light' ? tr('Улучшить', 'Upgrade') : tr('Собрать', 'Craft')
     const label = next ? tr(...next.name) : tr(...tools[id])
     return `<article data-project="${id}" tabindex="-1">
-      <div class="craftTitle"><div><h3>${tr(...tools[id])}</h3><span>${grade} / ${projects[id].length}</span></div>
+      <div class="craftTitle"><div><h3>${tr(...tools[id])}</h3><span>${grade} / ${projects[id].length}</span>${shortcut(id, true)}</div>
         ${craftArt(id, grade || 1)}</div>
       <ol>${steps}</ol>
       <div class="craftAction">

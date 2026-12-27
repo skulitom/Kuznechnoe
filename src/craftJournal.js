@@ -48,6 +48,26 @@ const landmarks = new Set(['church', 'lake', 'station', 'town', 'rail', 'beach',
   'granite-field', 'fountain', 'marsh-bridge', 'stadium', 'school-rock', 'hospital', 'resthouse',
   'fire-station', 'milka', 'hike', 'lovers-rock', 'town-stone', 'reed-lake', 'almaz'])
 const entries = places.filter(p => landmarks.has(p.id)).map(place => ({ place, x: place.walk[0], z: place.walk[1] }))
+// Details a walker can check against the town itself. Keep the text free
+// of hidden cats, narrative objectives and undiscovered map pins.
+const localNotes = {
+  station: ['Здесь заканчивается электрифицированный участок пути. За северным переездом провода исчезают.',
+    'The electric line ends at Kuznechnoe. Watch the overhead wires disappear beyond the northern crossing.'],
+  quarry: ['В центре посёлка от толчка до грохота взрыва проходит около шести секунд.',
+    'In the centre of town you can count about six seconds between the tremor and the sound of a blast.'],
+  sunshop: ['В сумерках у магазина один рыжий кот любит свернуться клубком в пустой коробке.',
+    'At dusk a ginger cat sometimes curls up in a discarded box outside the shop.'],
+  novostroyek: ['Зимним вечером поглядите на окна четвёртого дома. Иногда за тёплым стеклом мелькает чей-то силуэт.',
+    'On winter evenings, watch the lit windows at No. 4. Sometimes a shadow passes behind the glass.'],
+  beach: ['Когда после утренней грозы над Окунёвкой выходит солнце, повернитесь к нему спиной. Над водой бывает двойная радуга.',
+    'When the sun comes out after a morning storm, turn your back to it. Sometimes two rainbows span Okunovka.'],
+  milka: ['В витрине у окна среди камней на песке стоит жёлтая миска. Рядом два костюма, взрослый и детский.',
+    'Look for a yellow bowl among the stones in the window display. The costumes beside it are sized for a woman and a girl.'],
+  'lovers-rock': ['Вершина всего в 42 метрах над уровнем моря. Попробуйте разглядеть с неё купол церкви.',
+    'The summit is just 42 metres above sea level. See if you can pick out the church dome from here.'],
+  hike: ['За табличкой посмотрите под ноги. Через сырые места поперёк тропы уложены берёзовые жерди.',
+    'Look down after the hanging sign. Birch poles laid across the trail carry walkers over the wet ground.'],
+}
 const gear = {
   backpack: ['Рюкзак', 'Backpack', 'У бревна на старом кострище.', 'Leaning on a log by the old campfire.'],
   whistle: ['Свисток', 'Whistle', 'На скамейке у школьного стадиона.', 'On a bench beside the school stadium.'],
@@ -61,10 +81,10 @@ export function townGuide(s, bag, icon, bearing) {
   const distance = item => Math.hypot(item.x - s.x, item.z - s.z)
   const nearest = (a, b) => distance(a) - distance(b)
   const nearby = [...entries].sort(nearest)
-  const note = (shape, title, spot, text) => `<article><h3>${icon(shape, 17)}${title}<small>${bearing(spot)}</small></h3><p>${text}</p></article>`
+  const note = (shape, title, spot, text, aside) => `<article><h3>${icon(shape, 17)}${title}<small>${bearing(spot)}</small></h3><p>${text}</p>${aside ? `<p class="guideAside">${tr(...aside)}</p>` : ''}</article>`
   const landmark = spot => {
     const { place } = spot
-    return note(place.icon || MapPin, nameOf(place), spot, tr(place.aboutRu, place.about))
+    return note(place.icon || MapPin, nameOf(place), spot, tr(place.aboutRu, place.about), localNotes[place.id])
   }
   const first = nearby.slice(0, 3).map(landmark).join('')
   const title = tr('Рядом с вами', 'Nearby landmarks')

@@ -1,3 +1,6 @@
+.packMeter:has([data-craft]) { flex-wrap: wrap }
+.packMeter:has([data-craft]) progress { flex-basis: 0 }
+.packMeter:has([data-craft]) span { white-space: nowrap }
 .phone .packMeter [data-craft] {
   flex: none;
   padding: 0 10px;
@@ -177,6 +180,9 @@ dialog.glass.phone:has([data-page=craft]) {
   .phone .packMeter [data-craft] { height: 30px; padding-inline: 7px; font-size: 12px; gap: 3px }
   .packMeter:has([data-craft]) { gap: 5px }
 }
+@media (max-width: 355px) {
+  .packMeter:has([data-craft]) b { display: none }
+}
 @media (max-width: 380px), (max-height: 465px) {
   .packMeter:has([data-craft]) > svg, .packMeter:has([data-craft]) progress { display: none }
   .packMeter [data-craft] { margin-left: auto }
@@ -266,3 +272,20 @@ dialog.glass.phone:has([data-page=craft]) {
   .phone .craftLinks button { padding-inline: 8px; gap: 4px; font-size: 12px }
   .craftHead h2 { overflow-wrap: anywhere }
 }
+.guideEntries .guideAside {
+  color: #ffdfac;
+  padding-top: 9px;
+  margin-top: 10px;
+  border-top: 1px solid #bdd9da24;
+}
+.phone .craftTitle button {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--highlight);
+  border-radius: 9px;
+  min-height: 32px;
+  padding: 0 8px;
+  gap: 4px;
+  background: #78dec91c;
+}
+.phone .craftTitle button:hover { background: #78dec934 }
