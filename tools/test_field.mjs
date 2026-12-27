@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { blooming, fieldPlan, flowers, houseDistance, landCover, openFlowers, planted, plotGap, plotKey, plotOf, side, tuftsPerPlot, turnOf } from '../src/fieldPlan.js'
 import { fieldView, flowerShape, mostWalkers } from '../src/fieldView.js'
+import { vergeVisibility } from '../src/verges.js'
 import { grassTrail } from '../src/grassTrail.js'
 import { spareView } from '../src/waterVisibility.js'
 import { flowerHeads } from '../src/flowerHeads.js'
@@ -291,6 +292,32 @@ test('a wider view reveals the new flowers after a season changed out of sight',
   assert.deepEqual(look(-Math.PI / 2), [front[0], spring[0]])
 })
 
+test('roadside grass skips the empty corners of long tiles and keeps two metres for movement', () => {
+  const tiles = [
+    { box: [-80, 0, 150, 80, 1, 151] }, // sphere reaches us but the street is too far
+    { box: [-80, 0, 141.99, 80, 1, 143] },
+    { box: [-160, 0, -160, -101, 1, -101] }, // nearest point is a corner
+  ]
+  const patches = tiles.map(({ box }) => {
+    const bounds = new T.Box3(new T.Vector3().fromArray(box), new T.Vector3().fromArray(box, 3))
+    return { geometry: { boundingSphere: bounds.getBoundingSphere(new T.Sphere()) } }
+  })
+  const season = { value: new T.Vector3() }, camera = { position: new T.Vector3() }
+  const update = vergeVisibility(patches, tiles, season)
+  const visible = z => {
+    camera.position.z = z
+    update(camera)
+    return patches.map(p => p.visible)
+  }
+  assert.deepEqual(visible(0), [false, true, false])
+  assert.deepEqual(visible(1.999), [false, true, false])
+  assert.deepEqual(visible(12), [true, true, false])
+  season.value.z = 1
+  assert.deepEqual(visible(12), [false, false, false])
+  season.value.z = 0
+  assert.deepEqual(visible(-10), [false, false, true])
+})
+
 test('grass switches between the same two meshes through steps and reversals', () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1.5, .1, 100)
   const tufts = [8, 0, 8, 1, .01, 8.5, 0, 8, .5, .5]
@@ -306,6 +333,10 @@ test('grass switches between the same two meshes through steps and reversals', (
   assert.deepEqual(look(22), [2, 0])
   assert.deepEqual(look(32), [0, 1])
   const { near, far } = field.plots.get(plotKey(0, 0))
+  for (const mesh of [near, far]) {
+    assert.deepEqual(mesh.geometry.boundingSphere.center.toArray(), [8, 0, 8])
+    assert.equal(mesh.frustumCulled, false)
+  }
   assert.deepEqual(look(32, Math.PI), [0, 0])
   assert.deepEqual(look(22), [2, 0])
   assert.equal(field.plots.get(plotKey(0, 0)).near, near)
@@ -320,6 +351,7 @@ test('the grass near the walker is drawn, and gives way round a mushroom', () =>
   for (let i = 0; i < 80; i++) field.draw(camera, [])
   const [i, j] = plotOf(40, 40), plot = field.plots.get(plotKey(i, j))
   assert.ok(plot && plotGap(i, j, 40, 40) === 0)
+  assert.deepEqual(plot.near.geometry.boundingSphere.center.toArray(), [40, plot.root.getY(0), 40])
   // Grass and flowers stop looking for walkers at the first empty place.
   const { walkers, pressBounds } = plot.near.material.uniforms
   const bloom = scene.children.find(o => o.name === 'dandelion').material.uniforms
