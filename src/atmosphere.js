@@ -507,6 +507,6 @@ export function outdoorMaterials(uniforms, misty = true) {
       enable: addMist,
     }
   }
-  return { prepare, outside, finish, variant, addMist, mistPrograms }
+  return { prepare, outside, outdoors, finish, variant, addMist, mistPrograms }
 }
 

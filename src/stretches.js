@@ -96,17 +96,17 @@ export function gridFaces(n) {
   return faces
 }
 
-export function drawStretches(renderer, scene, land, software = false, lake = null) {
+export function drawStretches(renderer, scene, land, software = false, lake = null, weather = null) {
   // With software rasterization, checking many more strips on the first
   // frame is cheaper than drawing hidden ones for several frames.
   const questions = software ? 5000 : 300, interiorQuestions = software ? 3000 : 72
   const measurements = software ? 24 : 1
   const frustum = new T.Frustum(), view = new T.Matrix4(), hull = new T.Box3(), eye = new T.Vector3()
   // Four numbers for each side of the view, and which of them cut through the shape in question.
-  const sides = new Float64Array(24), cutting = new Int32Array(6)
+  const sides = new Float64Array(28), cutting = new Int32Array(7)
   // How the walker stood and looked when the present round of choices began, and the number of the round.
   const place = new T.Matrix4(), lens = new T.Matrix4()
-  let round = 0, revision = 0, cuts = 0
+  let round = 0, revision = 0, cuts = 0, haze = 0
   // The picture that is being drawn, and what has been done for it.
   let camera = null, frame = -1, apart = false, asked = 0, interior = 0, measured = 0, open = false
 
@@ -127,12 +127,23 @@ export function drawStretches(renderer, scene, land, software = false, lake = nu
     if (apart) return
     asked = interior = 0
     measured = 0
-    if (!target && round && holds(camera)) return
+    const density = !target && land.revision && weather ? weather.haze(camera) : 0
+    if (!target && round && density === haze && holds(camera)) return
+    haze = density
     round++
     revision = target ? 0 : land.revision
     eye.setFromMatrixPosition(place.copy(camera.matrixWorld))
     view.multiplyMatrices(lens.copy(camera.projectionMatrix), camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(view, camera.coordinateSystem, camera.reversedDepth)
+    // The outdoor shader leaves under 0.05% of the source colour after
+    // 2.6 optical depths. A path may stretch far past that even when its
+    // first corner is underfoot. Measure along the view axis, as the
+    // shader does, so the corners of wide views stay in the picture.
+    if (haze) {
+      const e = place.elements, x = e[8], y = e[9], z = e[10]
+      const distance = 2.6 / haze - (eye.x * x + eye.y * y + eye.z * z)
+      sides.set([x, y, z, distance + stride + slack * (Math.abs(x) + Math.abs(y) + Math.abs(z))], 24)
+    }
     frustum.planes.forEach(({ normal: { x, y, z }, constant }, i) => {
       sides.set([x, y, z, constant + stride + slack * (Math.abs(x) + Math.abs(y) + Math.abs(z))], 4 * i)
     })
@@ -229,6 +240,10 @@ export function drawStretches(renderer, scene, land, software = false, lake = nu
       let first = 0, last = all
       cuts = 0
       if (room) for (let side = 0; side < 24; side += 4) if (outmost(room.boxes, 6 * all, side) < 0) cutting[cuts++] = side
+      // Keep the terrain and horizon as a backdrop. Test only surfaces
+      // that actually receive the outdoor fog, never cabins or shadows.
+      if (room && haze && !ground && mesh.frustumCulled && weather.outdoors(mesh.material) &&
+          outmost(room.boxes, 6 * all, 24) < 0) cutting[cuts++] = 24
       if (cuts || revision) {
         while (first < last && !seen(room, first, mesh)) first++
         while (first < last && !seen(room, last - 1, mesh)) last--

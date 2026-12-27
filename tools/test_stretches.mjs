@@ -452,3 +452,38 @@ test('transparent paths and creeks keep their visible runs in order inside a sin
     assert.deepEqual(draw(0), forward)
   }
 })
+
+test('storm hides only the fogged ends of a street and clear weather restores them at rest', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(90, 2, .1, 6200)
+  camera.position.set(1100, 12, -450)
+  camera.rotation.y = -Math.PI / 2
+  camera.updateMatrixWorld()
+  const xyz = [], faces = []
+  for (const [depth, side] of [[700, 0], [395, 640], [80, 0], [1200, 0]]) {
+    for (let i = 0; i < 1024; i++) {
+      const k = xyz.length / 3, x = camera.position.x + depth, z = camera.position.z + side
+      xyz.push(x, 12, z, x + 1, 12, z, x, 12, z + 1)
+      faces.push(k, k + 1, k + 2)
+    }
+  }
+  const shape = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(xyz, 3)).setIndex(faces)
+  measure(shape)
+  const street = new T.Mesh(shape), cabin = new T.Mesh(shape), ground = new T.Mesh(shape)
+  ground.material.userData.terrain = true
+  scene.add(street, cabin, ground)
+  const { renderer, draw } = painter(scene)
+  let fog = 0
+  drawStretches(renderer, scene, { revision: 1, hidden: () => false }, false, null,
+    { haze: eye => eye === camera ? fog : 0, outdoors: material => material !== cabin.material })
+  assert.equal(draw(camera).get(street).share, 1)
+  fog = .0064
+  const wet = draw(camera)
+  assert.deepEqual(wet.get(street), { start: 3072, end: 9216, share: .5 })
+  assert.equal(wet.get(cabin).share, 1)
+  assert.equal(wet.get(ground).share, 1)
+  assert.equal(draw(camera.clone()).get(street).share, 1)
+  assert.equal(draw(camera, {}).get(street).share, 1)
+  assert.equal(draw(camera).get(street).share, .5)
+  fog = 0
+  assert.equal(draw(camera).get(street).share, 1)
+})

@@ -725,7 +725,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   await rest()
   const limitRidges = ridgeCulling(scene, renderer, sun, streams.ridgeGrid(raw), solidHouses(data.buildings, H), exterior)
   drawNear(renderer, limitRidges.land)
-  drawStretches(renderer, scene, limitRidges.land, software, lake.target)
+  drawStretches(renderer, scene, limitRidges.land, software, lake.target, {
+    haze: eye => eye === camera ? climate.air.value.x : 0,
+    outdoors: materials.outdoors,
+  })
   queue?.guard(scene)
   const updateSky = skyUpdates(lake, renderer.shadowMap)
   const gatherMist = mistOver(climate, async () => {
@@ -918,13 +921,16 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     if (firstTurn) {
       firstTurn = false
       if (mode === 'walk' && !indoors && !at) {
-        // Use the same small picture for rain. Without a walk position
-        // this leaves the shelter map alone until the first real shower.
-        weatherFX({ weather: 'thunderstorm' }, time, false)
+        // Exercise the wet surfaces and storm sky as well as the rain
+        // particles in the two small loading views. Keep the player's
+        // weather, shelter map and simulation untouched.
+        const storm = Object.create(state, { weather: { value: 'thunderstorm' } })
         try {
-          // A single rear view misses both side streets on the first turn.
+          lightScene(climate, scene, sun, ambient, overcast, storm, camera, H, reduced ? 0 : time)
+          weatherFX({ weather: storm.weather }, time, false)
           drawBehind(renderer, scene, camera, lake.mirrors, !firstRoom)
         } finally {
+          lightScene(climate, scene, sun, ambient, overcast, state, camera, H, reduced ? 0 : time)
           weatherFX(state, time, indoors)
         }
       }
