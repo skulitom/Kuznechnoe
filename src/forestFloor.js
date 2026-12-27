@@ -161,8 +161,12 @@ export const fallenLeaves = `
     vec3 low=herbs>.01?mix(mix(vec3(.066,.098,.034),vec3(.118,.165,.058),noise(p*5.3)),vec3(.19,.135,.045),autumn*(.35+.4*noise(p*1.9)))*(.45+1.45*coverGrain):soil;
     soil=mix(soil,low,.5*herbs);
     // Last year's leaves are grey and brown. The fresh ones of autumn lie on top.
-    float fresh=autumn*smoothstep(.1,.5,leafy+.2*noise(p*.23));
-    vec3 ochre=mix(mix(vec3(.2,.137,.1),vec3(.36,.27,.225),noise(p*6.1)),mix(vec3(.50,.25,.045),vec3(.72,.46,.055),noise(p*.9+3.)),fresh);
+    float fresh=0.;
+    vec3 ochre=mix(vec3(.2,.137,.1),vec3(.36,.27,.225),noise(p*6.1));
+    if(autumn>0.){
+      fresh=autumn*smoothstep(.1,.5,leafy+.2*noise(p*.23));
+      ochre=mix(ochre,mix(vec3(.50,.25,.045),vec3(.72,.46,.055),noise(p*.9+3.)),fresh);
+    }
     ochre*=.49+1.38*floorGrain.g;
     vec3 bed=mix(base,mix(soil,ochre,.3*leafy),.62+.18*moss);
     // Litter blurs away sooner than the drifts of moss.
