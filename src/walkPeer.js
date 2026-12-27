@@ -98,7 +98,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
       steps.onmessage = ({ data }) => {
         works = true
         const link = data !== 'here' && links.get(road.link)
-        if (!link) return
+        if (!link || link.road !== road) return
         link.heard = Date.now()
         link.emit('data', data, true)
       }
@@ -106,10 +106,12 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
     const road = {
       kind: 'direct', conn,
       get backlog() { return conn.dataChannel?.bufferedAmount ?? 0 },
-      hurry(text) {
+      hurry(text, stalled) {
         if (!works || steps.readyState !== 'open') return false
+        // The guest chooses the road. If the host's actions stop getting
+        // through, don't let its steps keep that road looking alive forever.
         // While older ones still wait to leave, another would only wait as well.
-        if (steps.bufferedAmount < 500) steps.send(text)
+        if (!stalled && steps.bufferedAmount < 500) steps.send(text)
         return true
       },
       wake(link) {
@@ -187,7 +189,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
   }
   // Not heard for a while, although asked on this road. Whoever answers on
   // another one meanwhile is there, and it is the road that is gone.
-  const quiet = link => link.silent || (Date.now() - link.heard) * speed > 2800
+  const quiet = link => link.silent || link.stalled || (Date.now() - link.heard) * speed > 2800
   // The host goes on where they last heard the guest. A guest whose own words
   // get lost on a new road must not take that for an answer to them.
   const here = (link, road) => host || link.road === road

@@ -29,6 +29,7 @@ export class LastingLink extends Emitter {
   open = false
   closed = false
   road = null
+  stalled = false
   heard = Date.now()
   // How many times the guest has changed roads.
   turn = 0
@@ -79,7 +80,7 @@ export class LastingLink extends Emitter {
   }
   // A step that may get lost, past everything else. Says whether this road can do that.
   hurry(text) {
-    return !this.closed && !!this.road?.hurry?.(text)
+    return !this.closed && !!this.road?.hurry?.(text, this.stalled)
   }
   // What should travel next, or nothing.
   take(limit = 6000) {
@@ -121,6 +122,7 @@ export class LastingLink extends Emitter {
     if (this.closed) return
     if (here) this.heard = Date.now()
     if (whole(a)) while (this.#sent.length && this.#sent[0].s <= a) {
+      this.stalled = false
       this.#sent.shift()
       this.#again = Math.max(0, this.#again - 1)
     }
@@ -153,6 +155,7 @@ export class LastingLink extends Emitter {
     if (this.closed || this.road === road) return
     const old = this.road
     this.road = road
+    this.stalled = false
     this.#rewind()
     old?.left?.(this)
     // Say so even if there is nothing to say.
@@ -181,7 +184,10 @@ export class LastingLink extends Emitter {
     if (road) {
       if (this.#owes && (now - this.#owes) * speed > (road.kind === 'direct' ? 700 : 350)) road.wake(this)
       // A direct link should bring everything, but does not after some cuts.
-      if (!this.silent && this.#again === this.#sent.length && this.#sent.length && (now - this.#sent[0].at) * speed > (road.kind === 'direct' ? 3000 : 1500)) this.resend()
+      if (!this.silent && this.#again === this.#sent.length && this.#sent.length && (now - this.#sent[0].at) * speed > (road.kind === 'direct' ? 3000 : 1500)) {
+        if (road.kind === 'direct') this.stalled = true
+        this.resend()
+      }
       if ((now - Math.max(this.heard, this.asked ?? 0)) * speed > 2300) {
         this.asked = now
         road.ask(this)
