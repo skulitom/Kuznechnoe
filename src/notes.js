@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, CanvasTexture, LinearFilter, LinearMip
 import { english } from './language.js'
 import { story } from './gameMode.js'
 import { wallWriting, wallWords, writtenYet } from './notePlan.js'
-import { earlierReading } from './observerPlan.js'
+import { chalkSnow, copiedChalk, earlierReading } from './observerPlan.js'
 import { sketch } from './noteSketch.js'
 import { scribble } from './wallScribble.js'
 
@@ -34,7 +34,7 @@ function paint(g, note, i, s) {
   const words = wallWords(note, s)[Number(english)]
   if (note.scribble) {
     g.clearRect(0, 0, wide, high)
-    scribble(g, note.id, words)
+    scribble(g, note.id, words, s?.wallChalk, note.id === 'reply' && chalkSnow(s))
   } else paper(g, note.id, words)
   g.restore()
 }
@@ -73,7 +73,8 @@ function sheet(note, i, down) {
 // Written the first time somebody comes near one, a sheet at a time.
 export function notesView(scene, still) {
   const pages = story() ? wallWriting : [], down = ceil(pages.length / across)
-  let canvas, g, map, meshes, written = 0, language, seenReading
+  const count = pages.findIndex(note => note.id === 'count')
+  let canvas, g, map, meshes, written = 0, language, seenReading, seenChalk, seenCopy, snowy
   const inRange = (note, s) => hypot(note.x - s.x, note.z - s.z) < (note.indoors ? 26 : 55) && writtenYet(note, s)
   function write(s) {
     if (!canvas) {
@@ -100,15 +101,23 @@ export function notesView(scene, still) {
     })
   }
   function remaining(s) {
-    // Only the witness inscription changes when yesterday's reading becomes visible.
-    const first = earlierReading(s)
-    if (seenReading !== first) {
-      seenReading = first
-      written = Math.min(written, pages.findIndex(note => note.id === 'witness'))
-    }
     if (language !== english) {
       language = english
       written = 0
+    }
+    // The last row is shared by the two walls. Update it in one upload
+    // when a drawing changes or dawn brings a reply. Keep the opening
+    // preparation and language switches spread over several frames.
+    const first = earlierReading(s), copy = copiedChalk(s), snow = chalkSnow(s)
+    if (seenReading !== first || seenChalk !== s.wallChalk || seenCopy !== copy || snowy !== snow) {
+      seenReading = first
+      seenChalk = s.wallChalk
+      seenCopy = copy
+      snowy = snow
+      if (written === pages.length) {
+        for (let i = count; i < pages.length; i++) if (pages[i].id !== 'hiss') paint(g, pages[i], i, s)
+        map.needsUpdate = true
+      } else written = Math.min(written, count)
     }
     return written < pages.length
   }

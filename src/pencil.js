@@ -22,8 +22,7 @@ export function carbonLabel(line) {
   return digits ? `<svg class="carbonLabel" role="img" aria-label="${title()}" viewBox="-2 -2 260 68">${ink(digits)}</svg>` : ''
 }
 
-export function pencilStrip(icon) {
-  const hint = tr('Пометка на конверте · по желанию', 'Pencil mark · optional')
+export function pencilStrip(icon, hint = tr('Пометка на конверте · по желанию', 'Pencil mark · optional')) {
   const keys = tr('Стрелки — двигать, пробел — опустить или поднять карандаш, Backspace — стереть штрих.',
     'Arrow keys move the pencil. Space lowers or lifts it. Backspace undoes a stroke.')
   return `<div class="pencilStrip">
@@ -34,7 +33,7 @@ export function pencilStrip(icon) {
   </div>`
 }
 
-export function drawPencil(root) {
+export function drawPencil(root, onChange) {
   const paper = root.querySelector('[data-pencil]'), undo = root.querySelector('[data-undo-pencil]')
   const path = paper.querySelector('path'), tip = paper.querySelector('circle')
   const line = []
@@ -43,6 +42,7 @@ export function drawPencil(root) {
     path.setAttribute('d', strokes(line))
     paper.toggleAttribute('data-full', line.length >= pencilLimit - 1)
     undo.disabled = !line.length
+    onChange?.(line)
   }
   function dot() {
     const n = y * 256 + x

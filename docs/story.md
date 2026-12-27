@@ -134,9 +134,25 @@ the place and town time of that first reading. Friends can compare what their wa
 If nobody has caught the reader yet, the third Tuesday brings a line about a light in
 their window instead. It changes the morning after their first reading.
 
+**Answer in chalk.** A broken piece of blue chalk lies on a rag beside the tins. Read
+the message with your time on it and draw beneath it. Undo a stroke, or rub the whole
+thing out and try again. Leaving the close-up without choosing **Leave until morning**
+discards the draft. A drawing wiped before dawn never leaves the ruins.
+
+After a dawn the tally keeper has left directions above the blanket. On the landing
+opposite the spoon, two muffled taps accompany a copy of the drawing, down to the last
+wobble. “Copy destroyed. That’s what they told me.” The System says something similar
+after a carbon return. Either discovery can come first.
+
+Rub the original off the concrete now. The chalk smears, the eye reappears and the
+copy stays put. Sleep again. Chalk dust has settled beneath the drawing on the stairs.
+“You rubbed it out. It snowed in my room.” Each reader gets one exchange per save.
+Missing a sound or a morning costs nothing. The reply stays on the landing.
+
 [Sleeping spot](../src/observerView.js) · [Radio](../src/observerRadio.js) ·
 [Marks and props](../tools/test_observer_props.mjs) · [Hearing test](../tools/test_observer_radio.mjs) ·
-[Reader and reply](../tools/test_observer.mjs) · [Play through three mornings](../tools/test_recurring.py) with `--observer`
+[Reader and reply](../tools/test_observer.mjs) · [Chalk](../src/chalkReply.js) ·
+[Play through the mornings](../tools/test_recurring.py) with `--observer` or `--chalk`
 
 Look for four upright strokes crossed by a long slash. The marks stay through dawn. The writing
 follows the reader’s language. **E** brings the original strokes and a transcription close, with
@@ -520,8 +536,7 @@ ending. They confer no abilities and impose no prerequisites on the playable rou
   end. Walk over to the glass and pluck again. This time a spoon in the player's bag jumps.
 - **Reserved.** An orbiting chair reappears at the kitchen table facing the wall. Set an extra place
   or leave it alone. The phone only rings while somebody is washing the extra plate.
-- **Earlier traces.** A sketch at the sleeping spot could contradict a System message. The recurring initials **IRT** have
-  no agreed expansion. Keep their meaning unresolved.
+- **Earlier traces.** The recurring initials **IRT** have no agreed expansion. Keep their meaning unresolved.
 
 One early reading was that a machine keeps the last quiet day because it cannot bear the next one.
 It can put back a thing but struggles with a person. Keep this as a possible reading. The earlier

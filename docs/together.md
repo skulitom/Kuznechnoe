@@ -29,7 +29,7 @@ Alone, as two friends, as four with one of them on a phone, and with one friend
 | 3 | Things on the ground survive a host refresh | done | Three things, an open door and a burning fire were the same after the host reloaded, for a late joiner too |
 | 4 | Finished food and drink leave what they really would | done | The empty bottle stays in the hand, on friends’ screens too, and is in the bag after a refresh |
 | 5 | The town's bins work, by hand or with a good throw | done | 18 bins, three of them new. A phone and a late joiner put bottles in, and all four saw them go |
-| 6 | Handwriting on walls in Tuesday Again | done | Friends can read the [scribbles](../tools/test_notes.mjs) in Russian or English. The count in the ruins follows the shared day. The [reply](../tools/test_observer.mjs) follows each player's first reading in that save. |
+| 6 | Handwriting on walls in Tuesday Again | done | Friends can read the [scribbles](../tools/test_notes.mjs) in Russian or English. The count in the ruins follows the shared day. Each player's [first reading, chalk drawing and copy](../tools/test_observer.mjs) stay in their own save. |
 | 7 | Three hidden finds: a backpack, a whistle and a thermos | done | All three found, kept after a refresh, and tea poured for a friend on a phone. A late joiner sees the pack |
 | 8 | Hand over what you hold, and catch what a friend throws | done | A phone caught the bottle on the first throw, and three friends handed things over |
 | 9 | Small gestures with E: clink, high five, pick off a bur | done | A computer and a phone clinked and gave a high five on the published page, and a third friend saw it |

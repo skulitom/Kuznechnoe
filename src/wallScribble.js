@@ -60,8 +60,34 @@ const alike = { А: 'A', В: 'B', Е: 'E', К: 'K', Х: 'X', М: 'M', Н: 'H', �
 const widths = { I: 4, ':': 5, Ш: 12, '.': 4, '’': 4, ' ': 8, Ж: 13, Ы: 12, Ю: 13, W: 12, Д: 12 }
 const advance = c => widths[c] ?? 10
 
-export function scribble(g, id, words) {
-  const [ink, accent] = id === 'knock' || id === 'hiss' ? ['#1d2027', '#872b20']
+// A carbon copy preserves every wobble, including single dots and the
+// gaps where the player lifted the chalk. Keep it beside the five cuts.
+function drawing(g, line, copy) {
+  g.save()
+  g.translate(107, 173)
+  g.scale(.68, .68)
+  g.beginPath()
+  let fresh = true
+  for (const n of line) {
+    if (n === -1) { fresh = true; continue }
+    const x = n % 256, y = n >> 8
+    if (fresh) g.moveTo(x - .01, y)
+    g.lineTo(x, y)
+    fresh = false
+  }
+  g.lineWidth = 6
+  g.globalAlpha = .56
+  g.strokeStyle = copy ? '#fff5cf' : '#184c55'
+  g.stroke()
+  g.globalAlpha = .98
+  g.lineWidth = 3.6
+  g.strokeStyle = copy ? '#114551' : '#97eee4'
+  g.stroke()
+  g.restore()
+}
+
+export function scribble(g, id, words, chalk, snow) {
+  const [ink, accent] = id === 'knock' || id === 'hiss' || id === 'reply' ? ['#1d2027', '#872b20']
     : id === 'line' ? ['#c4b99c', '#db9164'] : ['#fff2cf', '#ffbd86']
   g.lineCap = g.lineJoin = 'round'
   function trace(d, colour, width) {
@@ -118,7 +144,25 @@ export function scribble(g, id, words) {
   } else if (id === 'hiss') {
     trace('M155 189l69 -5 2 25 -70 3zM161 192l55 -3M164 198v10m7 -10v9m7 -9v9m7 -10v10M210 196c-9 1 -7 11 0 9c8 -1 6 -11 0 -9M157 189l-24 -16', ink, 2.1)
     trace('M236 188q12 5 2 15m7 -22q19 13 1 28', accent, 2.6)
+  } else if (id === 'reply' || id === 'witness' && chalk && !chalk.wiped) {
+    if (chalk) drawing(g, chalk.line, id === 'reply')
+    if (snow) {
+      for (let i = 0; i < 48; i++) {
+        const x = 111 + i * 3.5, y = 216 + jitter() * 4
+        trace(`M${x} ${y}l1 0`, '#e2fff8', 1.7 + .7 * jitter())
+      }
+    }
   } else if (id === 'witness') {
+    if (chalk?.wiped) {
+      g.save()
+      g.globalAlpha = .23
+      g.strokeStyle = '#9cded3'
+      for (let i = 0; i < 8; i++) {
+        g.lineWidth = 3 + jitter() * 2
+        g.stroke(new Path2D(`M${115 + jitter() * 18} ${181 + i * 5}q86 -14 ${135 + jitter() * 22} -4`))
+      }
+      g.restore()
+    }
     trace('M139 198q41 -39 97 -4q-46 38 -97 4M177 185c-14 34 36 26 20 -3M185 188l1 14m4 -15l-1 15', ink, 2.4)
     trace('M157 181l-6 -8m24 4 -3 -6m23 5 3 -6m16 9 9 -7', accent, 2)
   } else if (id === 'june') {

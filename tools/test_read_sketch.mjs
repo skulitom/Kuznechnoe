@@ -13,6 +13,7 @@ import { readHeights, readTown } from './townData.mjs'
 
 const face = (note, distance = 1) => ({
   mode: 'walk', stairStep: note.step ?? 0, watch: { day: 3 },
+  ...(note.id === 'reply' && { wallChalk: { day: 2, line: [4] } }),
   x: note.x + distance * Math.sin(note.face), z: note.z + distance * Math.cos(note.face),
 })
 const aim = (s, note, off = 0) => sketchTarget(s, () => note.y, p => p === note ? off : Math.PI)
@@ -49,6 +50,15 @@ test('new lines cannot be read early and aiming lower selects the later line', (
   assert.equal(aim(here, witness), undefined)
   here.firstReading = { id: 'knock', day: 1, time: '06:10' }
   assert.equal(aim(here, witness).what, witness)
+})
+
+test('the wall facing the spoon is blank until a drawing has crossed a dawn', () => {
+  const reply = scribbles.find(n => n.id === 'reply')
+  const s = face(reply)
+  assert.equal(aim({ ...s, wallChalk: undefined }, reply), undefined)
+  assert.equal(aim({ ...s, watch: { day: 2 } }, reply), undefined)
+  assert.equal(aim({ ...s, stairStep: 16 }, reply), undefined)
+  assert.equal(aim(s, reply).what, reply)
 })
 
 test('reading requires a close look at the front in Story', () => {

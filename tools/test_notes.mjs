@@ -2,20 +2,20 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { play } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
-import { scribbles, sketches, wallWriting } from '../src/notePlan.js'
+import { scribbles, sketches, wallWords, wallWriting } from '../src/notePlan.js'
 import { notesView, wallDetail } from '../src/notes.js'
 import { bounds } from '../src/walk.js'
 import { installCanvas, paint } from './pageParts.mjs'
 
 const at = id => wallWriting.find(note => note.id === id)
 
-test('seven bilingual scribbles are scattered among the story sketches', () => {
+test('eight bilingual scribbles are scattered among the story sketches', () => {
   assert.deepEqual(wallWriting, [...sketches, ...scribbles])
   assert.deepEqual(scribbles.map(n => [n.id, n.wall]), [
     ['knock', 'landing'], ['seat', 'tickets'], ['line', 'hall'], ['june', 'shed'],
-    ['count', 'ruins'], ['hiss', 'landing'], ['witness', 'ruins'],
+    ['count', 'ruins'], ['hiss', 'landing'], ['witness', 'ruins'], ['reply', 'opposite'],
   ])
-  assert.equal(new Set(wallWriting.map(note => note.id)).size, 11)
+  assert.equal(new Set(wallWriting.map(note => note.id)).size, 12)
   for (const { id, words: [ru, en], x, y, z, face } of wallWriting) {
     assert.ok(/[а-яё]/i.test(ru) && /[a-z]/i.test(en) && !/[а-яё]/i.test(en), id)
     assert.ok(x > bounds.west && x < bounds.east && z > bounds.north && z < bounds.south && y > 5 && y < 60 && Number.isFinite(face), id)
@@ -101,11 +101,49 @@ test('switching languages redraws the sketches and bare wall lettering on one te
     }
     if (i) assert.ok(map.version > version)
     version = map.version
-    for (const { id } of scribbles) for (const time of ['06:17', '23:48', '19:05']) {
+    for (const { id } of scribbles.filter(note => note.id !== 'reply')) for (const time of ['06:17', '23:48', '19:05']) {
       wallDetail(at('witness'), { firstReading: { id, time, day: 1 }, watch: { day: 2 } })
     }
+    const wallChalk = { day: 2, wiped: 3, line: [55, 73, -1, 4160] }
+    for (const id of ['count', 'witness', 'reply']) wallDetail(at(id), { wallChalk, watch: { day: 4 } })
     toggleLanguage()
   }
+})
+
+test('chalk appears at once, crosses the stairs at dawn and outlasts the original on one atlas', t => {
+  const { meshes, show } = view(t, false)
+  const s = { ...at('witness'), mode: 'walk', watch: { day: 2 }, firstReading: { day: 1, id: 'seat', time: '06:55' } }
+  for (const _ of wallWriting) show(s)
+  const reply = at('reply'), count = at('count'), witness = at('witness')
+  const { map } = meshes[wallWriting.indexOf(witness)].material
+  const copy = meshes[wallWriting.indexOf(reply)]
+  const initial = map.version
+  s.wallChalk = { day: 2, line: [1, 256, -1, 3120], wiped: 0 }
+  show(s)
+  assert.equal(map.version, initial + 1)
+  assert.equal(wallWords(count, s), count.words)
+  const landing = { ...s, x: reply.x, z: reply.z }
+  show(landing)
+  assert.ok(!copy.visible)
+  s.watch.day++
+  show(landing)
+  assert.ok(copy.visible)
+  assert.equal(copy.material.map, map)
+  assert.match(wallWords(count, s)[1], /Opposite the spoon/)
+  assert.equal(map.version, initial + 2)
+  landing.wallChalk = s.wallChalk = { ...s.wallChalk, wiped: 3 }
+  show(s)
+  show(landing)
+  assert.ok(copy.visible)
+  assert.equal(wallWords(reply, landing), reply.words)
+  assert.equal(map.version, initial + 3)
+  s.watch.day++
+  show(landing)
+  assert.match(wallWords(reply, landing)[1], /snowed/)
+  assert.equal(map.version, initial + 4)
+  s.watch.day++
+  show(landing)
+  assert.equal(map.version, initial + 4)
 })
 
 test('the ruins gain a reply at dawn on the same texture and retain it on reload', t => {

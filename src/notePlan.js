@@ -1,13 +1,14 @@
 import { angle, level, powerHouse, room } from './powerHousePlan.js'
 import { powerEntry, powerPoint } from './substationPlan.js'
-import { byBed, earlierReading, witnessWords } from './observerPlan.js'
-import { pitch, stairBay } from './stairPlan.js'
+import { byBed, chalkSnow, copiedChalk, earlierReading, witnessWords } from './observerPlan.js'
+import { halfWidth, pitch, stairBay, stairPoint } from './stairPlan.js'
 
 const walls = {
   // A point on the face of the wall and the way it looks.
   board: [-142.8, -252.139, -.0139], bus: [-57.174, -117.326, 2.344], centre: [1043.163, 378.269, -2.1697], forest: [1060.881, 318.234, .9452],
   grocery: [806.228, 1007.452, 2.2175], market: [1320.086, 12.942, .8446], hut: [-805.055, -1537.724, -.2547], shed: [-799.872, -1533.781, -.2553],
   boxes: [1212.316, 86.686, -.3805], landing: [1211.061, 89.282, 2.7611],
+  opposite: [...stairPoint(-halfWidth, -1.05), Math.PI / 2 - stairBay.angle],
   tickets: [798.933, 1071.335, 2.1857],
   // Clear of the battery door at 14.2, on the green paint below the whitewash.
   hall: [...powerHouse.point(12.45, 1.95), Math.PI - angle],
@@ -17,7 +18,7 @@ const walls = {
 }
 // Battens stand out from the huts.
 const proud = new Set(['hut', 'shed', 'forest', 'centre'])
-const indoors = new Set(['boxes', 'landing', 'tickets', 'everest', 'duty', 'hall'])
+const indoors = new Set(['boxes', 'landing', 'opposite', 'tickets', 'everest', 'duty', 'hall'])
 
 // Where a sheet of paper hangs that is so far to the right along a wall.
 export function onWall(wall, along, out = proud.has(wall) ? .036 : .012) {
@@ -48,6 +49,8 @@ export const scribbles = [
     words: ['В руинах/шипит радио./Без батареек.', 'In the ruins/the radio hisses./No batteries.'] },
   { id: 'witness', wall: 'ruins', ...byBed(.72, 27.49), since: 3,
     words: ['В шесть/в твоём окне/снова свет.', 'At six/your window/lights up again.'] },
+  { id: 'reply', ...onWall('opposite', 0), step: 32, y: stairBay.sill + 2 * pitch + 1.56,
+    words: ['Копия уничтожена./Так мне/сказали.', 'Copy destroyed./That’s what/they told me.'] },
 ].map(note => ({ ...note, scribble: true }))
 
 export const wallWriting = [...sketches, ...scribbles]
@@ -55,10 +58,16 @@ export const wallWriting = [...sketches, ...scribbles]
 // The same rule governs the wall, close-up and prompt. A late visitor can
 // find the line about the lit window even before leaving a personal trace.
 export function writtenYet(note, s) {
+  if (note.id === 'reply') return !!copiedChalk(s)
   return !note.since || s.watch?.day >= note.since || (note.id === 'witness' && !!earlierReading(s))
 }
 
+const across = ['Копия на лестнице./Напротив/ложки.', 'Your copy is/on the stairs./Opposite the spoon.']
+const snow = ['Ты стёр рисунок./У меня в комнате/пошёл снег.', 'You rubbed it out./It snowed/in my room.']
+
 export function wallWords(note, s) {
+  if (note.id === 'count' && copiedChalk(s)) return across
+  if (note.id === 'reply' && chalkSnow(s)) return snow
   const first = note.id === 'witness' && earlierReading(s)
   return first ? witnessWords(first) : note.words
 }

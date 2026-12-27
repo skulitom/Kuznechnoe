@@ -231,6 +231,7 @@ import './carbonStop.css'
 import { sketchTarget } from './readSketch.js'
 import { wallWords } from './notePlan.js'
 import { wallDetail } from './notes.js'
+import { chalkReply } from './chalkReply.js'
 import { boardBench } from './benchTicket.js'
 import { benchFare, clues, knowsRoute, knowsWorkshop, mountQuest, overnight, quarryStage, questBits, questMask } from './questTracker.js'
 import './questTracker.css'
@@ -558,6 +559,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
     return this.overnight?.gear ? bag.replyFrom : undefined
   },
   get firstReading() { return bag.firstReading },
+  get wallChalk() { return bag.wallChalk },
   get checkedDate() { return bag.checkedDate },
   get claimMark() { return bag.claim.mark },
   get coachPrint() { return bag.coachPrint },
@@ -3208,7 +3210,12 @@ function interact(expected) {
     modal.setAttribute('aria-label', label)
     page.setAttribute('aria-hidden', 'true')
     frame.prepend(page)
-    if (what.scribble) bag.readInscription(what.id, s.watch)
+    if (what.scribble) {
+      bag.readInscription(what.id, s.watch)
+      if (what.id === 'reply') ambience.forage('chalkKnock', at)
+      chalkReply({ frame, note: what, s, bag, icon, sound: id => ambience.forage(id, at),
+        valid: () => modal.open && !turningDay && !friends.waiting && sketchTarget(s, walkEye, offBy)?.what === what })
+    }
     if (what.sketch) {
       if (what.id === 'air') bag.observeDate(s.watch.day)
       friends.discover(clues[what.id])

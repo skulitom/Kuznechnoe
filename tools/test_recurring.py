@@ -1,4 +1,4 @@
-"""Wake three times. Try --calendar for the pages, --tremor for the quarry or --observer for the handwriting."""
+"""Try --calendar for three pages, --tremor for the quarry, --observer for the handwriting or --chalk for four mornings."""
 import json
 import subprocess
 import sys
@@ -56,19 +56,40 @@ def shudder(p):
     print('The quarry shudder started at 10:00 and subsided.', flush=True)
 
 
-def read_wall(p, link, name, text):
+def read_wall(p, link, name, text, action=None):
     p.evaluate("h => { location.hash = h }", 'walk=' + link)
+    # Consecutive links can have the same prompt on different walls.
+    lat, lon = map(float, link.split(',')[:2])
+    until(p, f'Math.hypot(s.x-{(lon-29.86)*53890},s.z-{(61.123-lat)*111430})<.5')
     take(p, 'read scribble')
     writing = p.locator(f'[data-wall-writing={name}]').filter(has_text=text)
     writing.locator('canvas').wait_for()
+    if action:
+        action(writing)
     p.click('#dismiss')
 
 
-def exercise(p, tremor, calendar=False, observer=False):
+def draw(writing):
+    pen = writing.locator('[data-pencil]')
+    leave = writing.locator('[data-chalk=leave]')
+    assert leave.is_disabled()
+    pen.press('Space')
+    pen.press('Backspace')
+    assert leave.is_disabled()
+    for key in ['Space', 'ArrowRight', 'ArrowUp', 'ArrowUp', 'Space', 'ArrowLeft', 'Space']:
+        pen.press(key)
+    leave.click()
+    writing.locator('[data-chalk=wipe]').wait_for()
+
+
+def exercise(p, tremor, calendar=False, observer=False, chalk=False):
     plan = calendar_plan() if calendar else None
     reading = "JSON.parse(localStorage['kuznechnoe.tuesday.v2.pocket.v1']).firstReading"
-    first = None
-    for day in (1, 2, 3):
+    drawing = "JSON.parse(localStorage['kuznechnoe.tuesday.v2.pocket.v1']).wallChalk"
+    ruins = '61.12113432,29.88017704,299,32.75,51'
+    stairs = '61.12221465,29.88248704,21.801,10.808,51,33'
+    first = mark = None
+    for day in range(1, 5 if chalk else 4):
         if day > 1:
             p.click('#settings')
             p.click('#putBack')
@@ -76,12 +97,12 @@ def exercise(p, tremor, calendar=False, observer=False):
         get_up(p)
         s = state(p)
         routine = s['routine']
-        assert (routine['day'], routine['rings']) == (day, day), routine
+        assert (routine['day'], routine['rings']) == (day, min(day, 3)), routine
         if day == 1 and tremor:
             shudder(p)
         else:
             assert s['watch']['time'].startswith('06:'), s['watch']
-        if observer:
+        if observer or chalk:
             if day == 1:
                 read_wall(p, '61.12220763,29.88248256,201.80,10.81,51,33', 'knock', 'I hid the spoon.')
                 first = p.evaluate(reading)
@@ -89,8 +110,19 @@ def exercise(p, tremor, calendar=False, observer=False):
             elif day == 2:
                 read_wall(p, '61.12220786,29.88248136,201.80,41.406,51,33', 'hiss', 'No batteries.')
                 read_wall(p, '61.12112577,29.88016724,299,31.77,51', 'count', 'I cut one line.')
-                read_wall(p, '61.12113432,29.88017704,299,32.75,51', 'witness',
-                          f"Stairs {first['time']}. You were reading. I was there.")
+                read_wall(p, ruins, 'witness', f"Stairs {first['time']}. You were reading. I was there.",
+                          draw if chalk else None)
+                if chalk:
+                    mark = p.evaluate(drawing)
+                    assert mark['day'] == 2 and -1 in mark['line']
+            elif chalk and day == 3:
+                read_wall(p, stairs, 'reply', 'Copy destroyed.')
+                read_wall(p, '61.12112577,29.88016724,299,31.77,51', 'count', 'Opposite the spoon.')
+                read_wall(p, ruins, 'witness', first['time'], lambda w: w.locator('[data-chalk=wipe]').click())
+                assert p.evaluate(drawing) == {**mark, 'wiped': 3}
+            elif chalk:
+                read_wall(p, stairs, 'reply', 'It snowed in my room.')
+                assert p.evaluate(drawing)['line'] == mark['line']
             assert p.evaluate(reading) == first
         if calendar:
             tear_page(p, plan, day)
@@ -111,6 +143,7 @@ if __name__ == '__main__':
             if tremor:
                 # At 09:46 there is time to get up before advancing to 09:59.
                 c.add_init_script("localStorage['kuznechnoe.tuesday.v2.watch.v1'] ??= '1 565'")
-            exercise(visit(c, '?game=tuesday&lang=en'), tremor, '--calendar' in sys.argv, '--observer' in sys.argv)
+            exercise(visit(c, '?game=tuesday&lang=en'), tremor, '--calendar' in sys.argv,
+                     '--observer' in sys.argv, '--chalk' in sys.argv)
         finally:
             b.close()
