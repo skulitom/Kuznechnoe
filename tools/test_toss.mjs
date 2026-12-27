@@ -788,4 +788,27 @@ test('an active bin removes empties and only the person depositing them gets a r
   assert.equal(bag.roubles, 5 * recyclingRate + cleanupBonus)
   bag.nextDay()
   assert.equal(bag.roubles, 5 * recyclingRate + cleanupBonus)
+  assert.equal(bag.earningsBonus, cleanupBonus)
+  assert.deepEqual(bag.earnings, [
+    { id: 'rest-alenka', count: 4, amount: 20 }, { id: 'rest-baikal', count: 1, amount: 5 },
+  ])
+})
+
+test('only a confirmed guest throw goes on the personal morning slip', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const bins = [{ i: 0, x: 0, y: .6, z: -1.1, r: .34, deep: .25, wide: .1 }]
+  for (const accepted of [false, true]) {
+    let confirm
+    const { bag, toss, hold } = thrower({ pitch: .6, overnight: { gear: true } },
+      open, () => .37, bins, { hosting: () => false, send(item, pay) { confirm = pay; return true } })
+    assert.ok(collectToken(bag) && bag.installChip())
+    bag.buyFood('rest-baikal')
+    hold('rest-baikal')
+    assert.equal(toss.put(), 'rest-baikal')
+    assert.equal(bag.roubles, 0)
+    if (accepted) confirm()
+    bag.nextDay()
+    assert.deepEqual(bag.earnings, accepted ? [{ id: 'rest-baikal', count: 1, amount: 5 }] : [])
+  }
 })

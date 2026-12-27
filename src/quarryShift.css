@@ -68,6 +68,61 @@ dialog.glass.quarryWorks {
   padding-left: 21px;
 }
 .worksPage .endRoll b { color: #215577 }
+.worksPage [data-next-sheet] { margin-top: 12px }
+.returnSlip {
+  color: #273c3b;
+  padding: 16px clamp(14px, 4vw, 21px);
+  border-radius: 2px;
+  background:
+    radial-gradient(circle at 5px, #284c47 0 2px, transparent 2.5px) 0 0/100% 14px,
+    radial-gradient(circle at calc(100% - 5px), #284c47 0 2px, transparent 2.5px) 0 0/100% 14px,
+    repeating-linear-gradient(#70491c08 0 1px, transparent 1px 4px),
+    linear-gradient(120deg, #fff6d9, #ebdfb8);
+  box-shadow: 0 3px 7px #0c242766;
+  font: bold clamp(12px, 3.4vw, 14px)/1.35 monospace;
+}
+.returnSlip strong {
+  display: block;
+  color: #8c3c26;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.returnRows { max-height: 35dvh; overflow: auto; scrollbar-width: thin; scrollbar-color: #73684d66 transparent }
+.returnRows table { border-spacing: 0; width: 100%; text-align: left }
+.returnRows th, .returnRows td { padding-block: 8px; overflow-wrap: anywhere }
+.returnRows thead th {
+  position: sticky;
+  top: 0;
+  background: #f8edcb;
+  font-size: .92em;
+  border-bottom: 1px solid #68543188;
+}
+.returnRows tr + tr > * { border-top: 1px dashed #68543175 }
+.returnRows tr > :nth-child(2) { text-align: center; padding-inline: 5px; width: 30% }
+.returnRows tr > :last-child { text-align: right; width: 19% }
+.returnRows td:last-child { color: #21554b; font-size: 1.1em }
+.returnRows span { display: block; font: 500 12px/1.3 system-ui, sans-serif; margin-top: 2px; color: #565442 }
+.returnTotal, .returnBonus {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  padding-top: 10px;
+  border-top: 3px double #68543199;
+  font-size: 1.1em;
+}
+.returnTotal b { font-size: 1.25em; color: #8c3c26 }
+.returnBonus { border-top: 1px dashed #68543175; padding-block: 8px; font-size: inherit }
+@media (max-height: 680px) {
+  .returnSlip { padding-block: 10px }
+  .returnRows th, .returnRows td, .returnBonus { padding-block: 5px }
+  .returnTotal { padding-top: 5px }
+}
+@media (max-height: 470px) {
+  .returnRows { max-height: none }
+}
 .worksPage button {
   min-height: 43px;
   border-radius: 9px;

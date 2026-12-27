@@ -442,7 +442,7 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     // confirms this particular flight, never from a replay or a saved drop.
     const active = s.overnight?.gear
     const pay = end.bin !== undefined && isRest(k) && bag.binCapacity(0, active)
-      ? () => recycled(bag.recycle(1, active), end) : undefined
+      ? () => recycled(bag.recycle(1, active, k), end) : undefined
     const local = hosting()
     if (!send(landed(thing, end, a), local ? undefined : pay)) return 'full'
     after = part(thing)

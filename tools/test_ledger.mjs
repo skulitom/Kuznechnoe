@@ -106,6 +106,8 @@ test('only registered bins contribute to daily cleanup and the ledger counts the
   bag.nextDay()
   const next = load()
   assert.equal(next.recycled, 0)
+  assert.deepEqual(next.earnings, [{ id: 'rest-mishka', count: 2, amount: 2 * recyclingRate }])
+  assert.equal(next.earningsBonus, cleanupBonus)
   assert.equal(next.recycle(cleanupGoal), cleanupGoal * recyclingRate + cleanupBonus)
   const total = today + cleanupGoal * recyclingRate + cleanupBonus
   assert.equal(load().ledger.recycling, total)

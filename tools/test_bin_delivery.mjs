@@ -5,7 +5,7 @@ import { play } from '../src/gameMode.js'
 import { food, roomFor } from '../src/foodPlan.js'
 import { handful } from '../src/foragePlan.js'
 import { partIds } from '../src/partPlan.js'
-import { pocket, recyclingRate } from '../src/pocket.js'
+import { cleanupBonus, pocket, recyclingRate } from '../src/pocket.js'
 
 const a = '18.50:-55.13', b = '16.30:-55.13', c = '21.12:115.53'
 const dawn = { gear: false, limit: 1 }
@@ -441,6 +441,9 @@ test('bin access needs a personal chip and a shift, which the crew may share', (
   assert.ok(next.collect(b, 'alenka', true))
   assert.equal(next.portions('alenka'), 3)
   assert.equal(next.issued, false)
+  assert.ok(next.clip('ear', null))
+  load().nextDay()
+  assert.deepEqual(load().earnings, [{ id: 'rest-alenka', count: 2, amount: 10 }])
 })
 
 test('repairs add one bin space apiece and only the first pending stack can go early', () => {
@@ -497,6 +500,8 @@ test('recycling removes every personal empty in a single write and keeps the bal
   assert.equal(bag.recycle(2), 10)
   bag.nextDay(dawn)
   assert.equal(load().roubles, 2535)
+  assert.equal(load().earnings.reduce((sum, row) => sum + row.amount, 0), 25)
+  assert.equal(load().earningsBonus, cleanupBonus)
   assert.equal(load().portions('buratino'), 0)
   for (const bad of [-1, 0, 1.5, null, '1', Number.MAX_SAFE_INTEGER]) assert.equal(bag.recycle(bad), 0)
   assert.equal(visit({ roubles: -8 }).load().roubles, 0)
@@ -505,6 +510,76 @@ test('recycling removes every personal empty in a single write and keeps the bal
   assert.equal(other.roubles, 0)
   assert.equal(other.recycleEmpties(true), 0)
   assert.equal(other.portions('rest-alenka'), 1)
+})
+
+test('the morning slip groups paid empties across reloads and lasts exactly one day', () => {
+  const { load, block } = visit({ roubles: 50, food: { alenka: 1, 'rest-pepsi': 2 } })
+  const bag = load()
+  assert.equal(bag.hasEarnings, false)
+  assert.equal(bag.earningsBonus, 0)
+  assert.deepEqual(bag.earnings, [])
+  assert.ok(bag.deposit('alenka', a))
+  assert.ok(bag.takeNote(1, 0))
+  bag.borrow('rest-baikal')
+  assert.equal(bag.recycleEmpties(), 10)
+  assert.equal(bag.portions('rest-baikal'), 1)
+  const again = load()
+  assert.equal(again.recycle(1, true, 'rest-pepsi'), 5)
+  assert.equal(again.recycle(1, true, 'rest-buratino'), 5)
+  block(true)
+  assert.equal(again.recycle(1, true, 'rest-hlopushka'), 0)
+  assert.deepEqual(again.state(), load().state())
+  block(false)
+  assert.equal(again.recycle(1, true, 'rest-hlopushka'), 5 + cleanupBonus)
+  assert.ok(again.buyGarment('teal'))
+  assert.equal(again.hasEarnings, false)
+  assert.equal(again.earningsBonus, 0)
+  again.state().pendingEarnings[0].count = 99
+  again.save()
+  const dawnBag = load()
+  dawnBag.nextDay()
+  const first = [
+    { id: 'rest-pepsi', count: 3, amount: 15 },
+    { id: 'rest-buratino', count: 1, amount: 5 },
+    { id: 'rest-hlopushka', count: 1, amount: 5 },
+  ]
+  assert.deepEqual(dawnBag.earnings, first)
+  assert.equal(dawnBag.earningsBonus, cleanupBonus)
+  const next = load()
+  assert.equal(next.hasEarnings, true)
+  assert.equal(next.earningsBonus, cleanupBonus)
+  next.earnings[0].count = 99
+  next.state().earnings[0].amount = 99
+  assert.equal(next.recycle(1, true, 'rest-pepsi'), 5)
+  assert.deepEqual(load().earnings, first)
+  load().nextDay()
+  assert.deepEqual(load().earnings, [{ id: 'rest-pepsi', count: 1, amount: 5 }])
+  assert.equal(load().earningsBonus, 0)
+  const balance = load().roubles
+  load().nextDay()
+  assert.equal(load().hasEarnings, false)
+  assert.deepEqual(load().earnings, [])
+  assert.equal(load().earningsBonus, 0)
+  assert.equal(load().roubles, balance)
+})
+
+test('damaged slips cannot invent items, pay out again or appear in Explore', () => {
+  const row = { id: 'rest-pepsi', count: 2, amount: 10 }
+  const rows = [null, { ...row, id: 'rest-unknown' }, { ...row, id: 'pepsi' },
+    { ...row, count: 1.5 }, { ...row, amount: -5 }, row, row]
+  const { load } = visit({ earnings: rows, pendingEarnings: rows, earningsBonus: -1, pendingBonus: '5' })
+  const bag = load()
+  assert.deepEqual(bag.earnings, [row])
+  assert.equal(bag.earningsBonus, 0)
+  assert.equal(bag.recycle(1, true, 'rest-unknown'), 0)
+  assert.equal(bag.recycle(1, true, 'pepsi'), 0)
+  bag.nextDay()
+  assert.deepEqual(load().earnings, [row])
+  assert.equal(load().earningsBonus, 0)
+  assert.equal(load().roubles, 0)
+  play('explore')
+  assert.equal(load().hasEarnings, false)
+  assert.deepEqual(load().earnings, [])
 })
 
 test('old marks remain carried until spent or deposited, and a real old parcel survives exactly once', () => {
@@ -573,5 +648,7 @@ test('the daily bonus survives a failed fifth return and pays once, even across 
   assert.equal(again.roubles, 2530)
   again.nextDay(dawn)
   assert.equal(load().recycled, 0)
+  assert.equal(load().hasEarnings, false)
+  assert.equal(load().earningsBonus, 0)
   assert.equal(load().recycle(6, true), 2530)
 })

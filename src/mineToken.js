@@ -18,27 +18,36 @@ export const mineToken = { x, y: floor + .79, z }
 const trayDepth = studyPrinter.d + .14
 const [trayX, trayZ] = stairPoint(halfWidth + studyPrinter.x, -flatDepth - trayDepth)
 export const printerTray = { x: trayX, y: floor + .82, z: trayZ }
-const hasCopy = s => !!s.neural && (s.weighbill === 2 || s.weighbill === 3)
-const printed = s => hasCopy(s) && story() && inStudy(s)
 const atDesk = s => story() && !s.hasToken && !s.neural && inStudy(s)
 const waiting = s => s.claimStage === 'sent' && atDesk(s)
-const original = s => s.claimStage !== 'sent' && atDesk(s)
 const returning = s => s.claimStage === 'pending' && s.checkedDate > 0 &&
   s.watch?.day > s.checkedDate && marks.includes(s.claimMark)
+
+function printerPage(s) {
+  if (!story() || !inStudy(s)) return
+  if (!s.neural && !s.hasToken && s.claimStage !== 'sent') return 'slip'
+  if (s.neural && s.weighbill === 2) return 'printer'
+  if (s.hasEarnings) return 'earnings'
+  if (s.neural && s.weighbill === 3) return 'printer'
+}
 
 // First approach in this walk. Getting up from the sofa leaves the walker
 // facing away. Turning towards the desk or walking right beside it is enough.
 export function printerApproach(s, time = 0) {
   if (!story() || s.stairStep !== flatStep || s.seat || s.seatMotion || s.target || s.jump ||
       s.ride || s.onShoulders || s.binoculars || s.pc || !powered(s)) return false
-  const second = s.weighbill === 2 && s.neural
-  if (second ? s.printerCopy : s.neural || s.hasToken) return false
-  if (!second && (returning(s) ? s.printerDay === s.watch.day : s.printerDay || s.claimStage)) return false
+  const page = printerPage(s), morning = s.watch?.day ?? 1
+  if (!page) return false
+  if (page === 'printer') {
+    if (s.weighbill === 3 || s.printerCopy && (!s.hasEarnings || s.printerDay === morning)) return false
+  } else if (page === 'earnings' || returning(s)) {
+    if (s.printerDay === morning) return false
+  } else if (s.printerDay || s.claimStage) return false
   const dx = s.x - trayX, dz = s.z - trayZ, d = Math.hypot(dx, dz)
-  if (d > 2.15 || !inStudy(s)) return false
+  if (d > 2.15) return false
   if (d > 1.15 && dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw) < d * .5) return false
-  if (second) s.printerCopy = true
-  else s.printerDay = s.watch?.day ?? 1
+  if (page === 'printer') s.printerCopy = true
+  if (page === 'slip' || s.hasEarnings) s.printerDay = morning
   s.printerUntil = time + 3000 / printerRate
   return true
 }
@@ -48,14 +57,13 @@ export function tokenTarget(s, eye, offBy) {
 }
 
 export function printerTarget(s, eye, offBy) {
-  const first = original(s)
-  if (!first && !printed(s)) return
-  const hit = deskTarget(s, eye, offBy, printerTray, studyPrinter.x, trayDepth)
-  if (hit && first) return { kind: 'slip', what: printerTray, at: printerTray, off: hit.off }
-  return hit
+  const page = printerPage(s)
+  if (!page) return
+  if (page === 'earnings' && s.printerDay !== s.watch?.day && !powered(s)) return
+  return deskTarget(s, eye, offBy, printerTray, studyPrinter.x, trayDepth, page)
 }
 
-function deskTarget(s, eye, offBy, at, along, from) {
+function deskTarget(s, eye, offBy, at, along, from, page) {
   if (s.target || s.seat || s.ride || s.jump || s.wave || s.swimming ||
     s.onShoulders || s.hold || s.cast || s.binoculars || s.climb) return
   const [u, w] = stairLocal(s.x, s.z), d = -w - flatDepth
@@ -68,8 +76,9 @@ function deskTarget(s, eye, offBy, at, along, from) {
   const atChair = along + t * (u - halfWidth - along)
   if (t < 1 && Math.abs(atChair - (left + right) / 2) < .235 && at.y + t * (y - at.y) < floor + 1.12) return
   const off = offBy(at)
-  if (at === printerTray) {
-    if (off < .05 + Math.atan2(.18, distance)) return { kind: 'quarry', what: 'printer', at, off }
+  if (page) {
+    if (off < .05 + Math.atan2(.18, distance)) return page === 'slip'
+      ? { kind: 'slip', what: at, at, off } : { kind: 'quarry', what: page, at, off }
   } else if (off < .05 + Math.atan2(.115, distance)) return { kind: 'token', what: mineToken, at, off }
 }
 
@@ -149,7 +158,7 @@ function buttonLight() {
 }
 
 export function tokenView(scene, reduced = false) {
-  let model, slip, copy, lamp, start, fedDay, stamp
+  let model, slip, copy, lamp, start, fedDay, fedPage, stamp
   // The two surfaces have different local units and face opposite directions.
   function impress(mark, surface) {
     if (!stamp || stamp.name !== mark) {
@@ -179,28 +188,29 @@ export function tokenView(scene, reduced = false) {
     if (model) model.visible = visible
     if (visible && marks.includes(s.claimMark)) impress(s.claimMark, model)
     // The bed faces away from the desk. Wait for the first glance back.
-    const opening = original(s), second = printed(s)
+    const page = printerPage(s), opening = page === 'slip'
+    const report = page === 'earnings', second = page === 'printer'
     const morning = s.watch?.day ?? 1
-    if (slip) slip.visible = opening && fedDay === morning
-    if (copy) copy.visible = second
-    if (!opening && !second) return
+    const fed = fedDay === morning && fedPage === page
+    if (slip) slip.visible = (opening || report) && fed
+    if (copy) copy.visible = second && fed
+    if (!page) return
     let paper = second ? copy : slip
     const read = second && s.weighbill === 3
     const received = second ? s.printerCopy : s.printerDay === morning
-    if (!paper || opening && fedDay !== morning) {
+    if (!fed) {
       if (!read && !received) {
-        if (opening && returning(s) && !powered(s)) return
+        if ((report || opening && returning(s)) && !powered(s)) return
         if (s.seat || s.seatMotion || s.pitch <= -.14 || Math.hypot(s.x - trayX, s.z - trayZ) > 2.15) return
         const heading = Math.atan2(s.x - trayX, s.z - trayZ)
         if (Math.cos(s.yaw - heading) <= .76) return
       }
       if (!paper) scene.add(paper = paperModel(second))
       if (second) copy = paper
-      else {
-        fedDay = morning
-        slip = paper
-        slip.visible = true
-      }
+      else slip = paper
+      fedDay = morning
+      fedPage = page
+      paper.visible = true
       start = received ? s.printerUntil / 1000 - 3 / printerRate : time
     }
     if (opening && returning(s)) impress(s.claimMark, paper)
@@ -212,7 +222,7 @@ export function tokenView(scene, reduced = false) {
       paper.translateZ(-feed)
       if (t === 3) start = undefined
     }
-    if (received && !read && s.printerUntil > time * 1000 && powered(s)) {
+    if (received && !read && !report && s.printerUntil > time * 1000 && powered(s)) {
       lamp ??= buttonLight()
       if (lamp.parent !== paper) paper.add(lamp)
       // The sheet moves under the fixed button as it leaves the printer.

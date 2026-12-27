@@ -8,7 +8,7 @@ import { bedside, restingPlaces } from '../src/flatSeats.js'
 import { printerButton } from '../src/flatStudy.js'
 import { forageLevel, forageSound } from '../src/forageSound.js'
 import { play } from '../src/gameMode.js'
-import { printerApproach, printerTray, tokenView } from '../src/mineToken.js'
+import { mineToken, printerApproach, printerTarget, printerTray, tokenTarget, tokenView } from '../src/mineToken.js'
 import { printerRate } from '../src/printerSignal.js'
 import { halfWidth, rise, stairBay, stairPoint } from '../src/stairPlan.js'
 
@@ -75,6 +75,51 @@ test('a marked return gets a fresh paper feed once on approach after waking', ()
   assert.ok(printerApproach(resume, 9000))
   play('explore')
   assert.equal(printerApproach({ ...resume, printerDay: undefined }, 9000), false)
+})
+
+test('a paid shift feeds one ordinary sheet alongside any other desk delivery', () => {
+  const s = { ...place(5.25, -2.8), claimStage: 'sent', hasToken: true, neural: true, printerDay: 1 }
+  const eye = () => floor + 1.62
+  const page = () => printerTarget(s, eye, () => 0)?.what
+  const scene = new T.Scene(), show = tokenView(scene)
+  assert.equal(page(), undefined)
+  s.watch.day++
+  s.hasEarnings = true
+  s.mains = 0
+  assert.equal(page(), undefined)
+  assert.equal(printerApproach(s), false)
+  s.mains = 1
+  assert.equal(page(), 'earnings')
+  assert.ok(printerApproach(s, 1000))
+  assert.equal(printerApproach(s, 1100), false)
+  show(s, 1.45)
+  const [sheet] = scene.children
+  assert.ok(sheet.visible && Math.abs(sheet.position.distanceTo(printerTray) - .06) < .001)
+  assert.equal(sheet.children.length, 0)
+  show(s, 3)
+  assert.ok(sheet.position.distanceTo(printerTray) > .179)
+  s.watch.day++
+  s.weighbill = 2
+  assert.equal(page(), 'printer')
+  assert.ok(printerApproach(s, 4000))
+  s.weighbill = 3
+  assert.equal(page(), 'earnings')
+  assert.equal(printerApproach(s, 4100), false)
+  s.watch.day++
+  assert.ok(printerApproach(s, 6000))
+  s.neural = s.hasToken = false
+  assert.equal(page(), 'earnings')
+  assert.equal(tokenTarget({ ...s, ...place(4.5, -2.7), claimStage: 'sent' }, eye, () => 0).what, mineToken)
+  play('explore')
+  assert.equal(page(), undefined)
+  assert.equal(printerApproach(s, 8000), false)
+  play('tuesday')
+  s.hasEarnings = false
+  show(s, 10)
+  assert.ok(!sheet.visible)
+  assert.equal(page(), undefined)
+  s.neural = true
+  assert.equal(page(), 'printer')
 })
 
 test('the green key stays put relative to the desk and its coloured edge sweeps once during transmission', () => {

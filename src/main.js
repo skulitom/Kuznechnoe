@@ -464,6 +464,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get neural() { return bag.neural },
   get worksOpen() { return modal.open && modal.classList.contains('quarryWorks') },
   get weighbill() { return bag.weighbill },
+  get hasEarnings() { return bag.hasEarnings },
   get stampCount() { return bag.stampCount },
   get sighted() { return bag.fitted('lens') },
   get padded() { return bag.fitted('felt') && bag.shoes === 'felt' },
@@ -2420,6 +2421,14 @@ function openWorks(kind, at) {
     if (!button || !modal.open || !modal.contains(button) || turningDay || friends.waiting) return
     const cmd = button.dataset
     if ('leave' in cmd) return modal.close()
+    if ('nextSheet' in cmd) {
+      kind = kind === 'printer' ? 'earnings' : 'printer'
+      ambience.forage('rustle', at)
+      render()
+      modal.scrollTop = 0
+      page.querySelector('[data-next-sheet]')?.focus({ preventScroll: true })
+      return
+    }
     bits |= s.discoveries
     const stage = quarryStage(bits, bag)
     if (kind === 'printer' && bag.weighbill === 3) {

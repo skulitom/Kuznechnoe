@@ -112,6 +112,30 @@ test('each paper preserves the matching mass and punch, and the two rolls line u
   assert.equal(matches.size, 3)
 })
 
+test('the fax uses the amounts paid for each brand and keeps the other sheet accessible', () => {
+  const bag = disk({ weighbill: 3, earnings: [
+    { id: 'rest-buratino', count: 2, amount: 14 }, { id: 'rest-baikal', count: 1, amount: 5 },
+  ] }).load()
+  const before = bag.state()
+  for (const en of [false, true]) {
+    if (english !== en) toggleLanguage()
+    const report = worksSheet('earnings', read, bag)
+    assert.ok(report.includes(en ? 'Buratino lemonade' : 'Лимонад «Буратино»'))
+    assert.ok(report.includes(en ? 'Baikal herb soda' : 'Напиток «Байкал»'))
+    assert.match(report, /2 × 7 ₽<\/td><td>14 ₽/)
+    assert.match(report, /<b>19 ₽<\/b>/)
+    assert.doesNotMatch(report, /returnBonus|data-carbon-roll/)
+    assert.match(report, /data-next-sheet/)
+    const other = worksSheet('printer', read, bag)
+    assert.match(other, /data-carbon-roll/)
+    assert.ok(other.includes(worksLabel('earnings')))
+    assert.doesNotMatch(worksSheet('scale', read, bag), /data-next-sheet/)
+  }
+  assert.deepEqual(bag.state(), before)
+  assert.ok(bag.clip('ear', null))
+  assert.doesNotMatch(worksSheet('earnings', read, bag), /data-next-sheet/)
+})
+
 test('the next bearing advances around the lip without pointing back midway between posts', () => {
   let last = 0
   for (let i = 1; i < trail.length; i++) {

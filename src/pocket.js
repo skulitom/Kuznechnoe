@@ -123,6 +123,29 @@ function readLedger(saved) {
   return book
 }
 
+// Keep the actual payouts. A price change or spending the money before
+// morning mustn't change what appears on the slip.
+const earningsCopy = rows => Array.from(rows.values(), row => ({ ...row }))
+function readBonus(rows, amount) {
+  if (!rows.size || !Number.isSafeInteger(amount) || amount < 1) return 0
+  let total = amount
+  for (const row of rows.values()) total += row.amount
+  return Number.isSafeInteger(total) ? amount : 0
+}
+function readEarnings(rows) {
+  const items = new Map()
+  if (!story() || !Array.isArray(rows)) return items
+  let total = 0
+  for (const row of rows) {
+    const { id, count, amount } = row ?? {}
+    if (food(id)?.way !== 'rest' || items.has(id) || !Number.isSafeInteger(count) || count < 1 ||
+        !Number.isSafeInteger(amount) || amount < count || !Number.isSafeInteger(total + amount)) continue
+    items.set(id, { id, count, amount })
+    total += amount
+  }
+  return items
+}
+
 // Only stacks completely described by their id and quantity can travel.
 // Skewers have a cooking state, and burs can be fresh or dry.
 const fireworks = new Set(['rockets', 'sparklers', ...crackerIds])
@@ -468,6 +491,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const balance = story() && Number.isSafeInteger(data.roubles) && data.roubles > 0 ? data.roubles : 0
   let roubles = data.currency === 2 ? balance : Math.min(Number.MAX_SAFE_INTEGER, balance * 250)
   let recycled = story() && Number.isInteger(data.recycled) && data.recycled > 0 ? Math.min(cleanupGoal, data.recycled) : 0
+  let pendingEarnings = readEarnings(data.pendingEarnings), earnings = readEarnings(data.earnings)
+  let pendingBonus = readBonus(pendingEarnings, data.pendingBonus), earningsBonus = readBonus(earnings, data.earningsBonus)
   let seed = story() && Number.isInteger(data.noteSeed) && (data.noteSeed >>> 0) === data.noteSeed ? data.noteSeed : undefined
   function noteSeed() {
     if (!story()) return
@@ -644,12 +669,29 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function recyclingPay(n) {
     return n * recyclingRate + (recycled < cleanupGoal && recycled + n >= cleanupGoal ? cleanupBonus : 0)
   }
-  function recycle(n = 1, gear) {
+  function recycle(n = 1, gear, id) {
     if (!active(gear) || !Number.isSafeInteger(n) || n < 1) return 0
-    const earned = recyclingPay(n), before = recycled
-    recycled = Math.min(cleanupGoal, recycled + n)
+    return payEmpties(n, id === undefined ? [] : [[id, n]])
+  }
+  function payEmpties(count, stacks) {
+    const previous = recycled, before = pendingEarnings, previousBonus = pendingBonus
+    const earned = recyclingPay(count), next = new Map(before)
+    for (const [id, n] of stacks) {
+      if (food(id)?.way !== 'rest') return 0
+      const old = next.get(id)
+      next.set(id, { id, count: (old?.count ?? 0) + n, amount: (old?.amount ?? 0) + n * recyclingRate })
+    }
+    const bonus = stacks.length ? earned - count * recyclingRate : 0
+    let total = pendingBonus + bonus
+    for (const row of next.values()) total += row.amount
+    if (!Number.isSafeInteger(total)) return 0
+    recycled = Math.min(cleanupGoal, recycled + count)
+    pendingEarnings = next
+    pendingBonus += bonus
     if (pay('recycling', earned)) return earned
-    recycled = before
+    recycled = previous
+    pendingEarnings = before
+    pendingBonus = previousBonus
     return 0
   }
   function stampTop(id, unlocked, gear) {
@@ -711,23 +753,23 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function emptyOffer(category) {
     const shop = category === 'returns'
     if (shop && (!story() || crafts.get('ledger') !== 2)) return { amount: 0 }
-    const ids = []
+    const stacks = []
     let count = 0
     for (const [id, quantity] of meals) {
       if (!isRest(id) || lent.has(id)) continue
       if (shop && !returnKinds.has(food(id).kind)) continue
       count += quantity
-      ids.push(id)
+      stacks.push([id, quantity])
     }
     const amount = shop ? count * containerRate : recyclingPay(count)
-    return { ids, count, amount: canPay(category, amount) ? amount : 0 }
+    return { stacks, count, amount: canPay(category, amount) ? amount : 0 }
   }
   function cashIn(category) {
-    const { ids, count, amount } = emptyOffer(category)
+    const { stacks, count, amount } = emptyOffer(category)
     if (!amount) return 0
     const before = [...meals]
-    for (const id of ids) meals.delete(id)
-    if (category === 'recycling' ? recycle(count, true) : pay(category, amount)) return amount
+    for (const [id] of stacks) meals.delete(id)
+    if (category === 'recycling' ? payEmpties(count, stacks) : pay(category, amount)) return amount
     meals.clear()
     for (const [id, quantity] of before) meals.set(id, quantity)
     return 0
@@ -735,6 +777,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const recycleEmpties = gear => active(gear) ? cashIn('recycling') : 0
   function nextDay() {
     if (!story()) return
+    earnings = pendingEarnings
+    pendingEarnings = new Map()
+    earningsBonus = pendingBonus
+    pendingBonus = 0
     breakfast = 0
     recycled = 0
     issuedHats.clear()
@@ -824,6 +870,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(seed !== undefined && { noteSeed: seed }),
       ...(banknotes && { banknotes: { ...banknotes } }),
       ...(tracking() && { ledger: { ...ledger } }),
+      ...(pendingEarnings.size && { pendingEarnings: earningsCopy(pendingEarnings) }),
+      ...(pendingBonus && { pendingBonus }),
+      ...(earnings.size && { earnings: earningsCopy(earnings) }),
+      ...(earningsBonus && { earningsBonus }),
       ...(expressUsed && { expressUsed }),
       ...(delivered && { delivered }),
       ...(receipt && { receipt }),
@@ -1271,6 +1321,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get ledger() { return tracking() ? { ...ledger } : null },
     get returnValue() { return emptyOffer('returns').amount },
     returnContainers: () => cashIn('returns'),
+    get hasEarnings() { return earnings.size > 0 },
+    get earnings() { return earningsCopy(earnings) },
+    get earningsBonus() { return earningsBonus },
     get hatchMask() { return hatchMask },
     redeemHatch(side) {
       const bit = side === 'cold' ? 1 : side === 'heat' ? 2 : 0

@@ -134,6 +134,21 @@ def collect_stack(p):
     assert state(p)['phone']['food'][delivery['id']] == delivery['count']
 
 
+def read_earnings(p):
+    p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
+    for _ in range(2):
+        take(p, 'read earnings fax')
+        p.wait_for_selector('[data-works=earnings]')
+        rows = p.locator('.returnRows tbody tr')
+        assert rows.count() == 2
+        for name, count, amount in [('Alyonka chocolate', 3, 15), ('Buratino lemonade', 2, 10)]:
+            assert rows.filter(has_text=name).locator('td').all_inner_texts() == [f'{count} × 5 ₽', f'{amount} ₽']
+        assert p.inner_text('.returnBonus b') == '2,500 ₽'
+        assert p.inner_text('.returnTotal b') == '2,525 ₽'
+        p.click('[data-leave]')
+        assert state(p)['phone']['roubles'] == 2525
+
+
 def exercise(p):
     get_up(p)
     assert state(p)['timeOfDay'] == 'morning'
@@ -158,7 +173,7 @@ def exercise(p):
     assert morning['parcel']['ready'] and not morning.get('food', {}).get('alenka'), morning
     assert morning['roubles'] == 2525
     get_up(p)
-
+    read_earnings(p)
     collect_stack(p)
     after = state(p)['phone']
     assert after['neural'] and after['pack'] and not after['food'].get('buratino'), after
