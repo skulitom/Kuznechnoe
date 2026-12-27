@@ -16,18 +16,19 @@ test.afterEach(() => {
   if (english) toggleLanguage()
 })
 
-function fixture(id) {
-  let saved = JSON.stringify({ neural: true, issued: true }), inReach = true, storage = true, recordings = 0
+function fixture(id, data = {}) {
+  let saved = JSON.stringify({ neural: true, issued: true, ...data }), inReach = true, storage = true, recordings = 0
   const db = { getItem: () => saved, setItem: (_, value) => { if (!storage) throw Error(); saved = value } }
   const reload = () => pocket(undefined, () => db, null)
   const bag = reload(), sounds = []
   const control = { focus() {}, setAttribute() {} }, status = {}
-  const nodes = { input: control, '[role=status]': status, '[data-offset]': { setAttribute() {} } }
+  const light = { focus() {} }
+  const nodes = { input: control, '[role=status]': status, '[data-offset]': { setAttribute() {} }, '[data-light]': light }
   const page = {
     querySelector: key => key === '[data-file]' && page.innerHTML.includes('data-file') ? { focus() {} } : nodes[key],
   }
   const modal = { open: false, setAttribute() {}, querySelector: () => page,
-    contains: elem => elem === control && !page.innerHTML.includes('data-file'), close() { this.open = false } }
+    contains: elem => elem === light || elem === control && !page.innerHTML.includes('data-file'), close() { this.open = false } }
   function open() {
     openLoop({ id, bag, modal, dialog: () => { modal.open = true }, valid: () => inReach,
       sound: key => sounds.push(key), recorded: () => recordings++ })
@@ -36,7 +37,7 @@ function fixture(id) {
     control.value = to
     control.oninput()
   }
-  return { bag, reload, modal, page, status, open, slide, sounds, leave() { inReach = false },
+  return { bag, reload, modal, page, status, open, slide, sounds, flip: () => light.onclick(), leave() { inReach = false },
     store(ok) { storage = ok }, get recordings() { return recordings } }
 }
 
@@ -113,12 +114,88 @@ test('the slip and notebook let a player find all three sites before tackling an
     const notes = fieldNotes({}, bag, mapperId)
     for (const id of ['station', 'scales', 'fold']) {
       const note = notes.find(n => n.id === 'carbon-' + id)
-      const slip = loopPage(id, bag.loopMask)
+      const slip = loopPage(id, bag)
       assert.ok(slip.includes(note.detail))
+      assert.match(slip, /traceThumb/)
       assert.ok(notes[0].detail.toLowerCase().includes(note.name.toLowerCase()))
       assert.doesNotMatch(slip, /23:59|06:00|18 (?:ч|h)|восемнадцать|eighteen|ЧЕК/i)
     }
   }
+})
+
+test('a backlit slip uses only my validated envelope and preserves the breaks in my pencil line', () => {
+  const claim = { stage: 'sent', mark: 'pine' }
+  const read = data => {
+    const { bag } = fixture('echo', { loopMask: 1, ...data })
+    return loopPage('echo', bag, () => '<svg data-personal></svg>', true)
+  }
+  const printed = read({ claim, pencil: [256, 258, -1, 518] })
+  assert.match(printed, /data-personal/)
+  assert.match(printed, /M0 1h\.01L2 1M6 2h\.01/)
+  assert.doesNotMatch(printed, /traceThumb/)
+  assert.doesNotMatch(read({ claim, pencil: ['<script>'] }), /carbonLabel|script/)
+  assert.doesNotMatch(read({ claim: { mark: 'fake' }, pencil: [300] }), /data-personal|carbonLabel/)
+  assert.match(read({}), /7–20/)
+})
+
+test('route evidence becomes a personal observation only after comparing the two papers', () => {
+  for (const [site, target, proof, words] of [
+    ['station', -4, { railway: 2 }, /23:59.*06:00/s],
+    ['scales', 4, { weighbill: 3 }, /−18 ч.*\+1 ВТ/s],
+    ['fold', -2, { hatchMask: 3 }, /ХОЛОД.*ЖАРА/s],
+  ]) {
+    const key = 'compare-' + site
+    const f = fixture(site, proof)
+    assert.equal(loopPage(site, f.bag, null, true).includes('traceLight'), false)
+    f.open()
+    f.slide(target)
+    assert.doesNotMatch(f.page.innerHTML, words)
+    const hasNote = () => fieldNotes({}, f.bag, mapperId).some(note => note.id === key)
+    assert.equal(hasNote(), false)
+    const before = f.bag.archive
+    f.flip()
+    assert.match(f.page.innerHTML, words)
+    assert.equal(hasNote(), true)
+    f.flip()
+    f.flip()
+    assert.equal(f.recordings, 2)
+    assert.equal(f.bag.loopMask, loopBits.echo | loopBits[site])
+    f.bag.syncNotes(discoveryList({}, f.bag).flatMap(page => page.notes.map(n => n.id)))
+    f.bag.nextDay()
+    const later = f.reload()
+    assert.ok(later.knows(key))
+    toggleLanguage()
+    const live = fieldNotes({}, later, mapperId).find(n => n.id === key)
+    const archived = ids => savedDiscoveries(ids).flatMap(p => p.notes).find(n => n.id === key)
+    assert.ok(live)
+    assert.equal(archived(before), undefined)
+    assert.deepEqual(archived(later.archive), live)
+    toggleLanguage()
+  }
+})
+
+test('a first visit can precede the route, and no shared clue, stale dialog or partial evidence can stand in for it', () => {
+  const partial = { railway: 1, weighbill: 2, hatchMask: 1, loopMask: fullLoop }
+  for (const site of ['station', 'scales', 'fold']) {
+    const f = fixture(site, partial)
+    f.open()
+    f.flip()
+    assert.doesNotMatch(f.page.innerHTML, /23:59|06:00|−18|ХОЛОД|ЖАРА/)
+    assert.equal(f.recordings, 0)
+    const shared = { discoveries: -1, foldOn: true, sharedJournal: true }
+    assert.ok(!fieldNotes(shared, f.bag, mapperId).some(n => n.id.startsWith('compare-')))
+  }
+  const f = fixture('station', partial)
+  assert.ok(f.bag.railwayStep(2))
+  f.open()
+  f.flip()
+  assert.match(f.page.innerHTML, /23:59.*06:00/s)
+  const stale = fixture('station', { ...partial, railway: 3 })
+  stale.open()
+  stale.leave()
+  stale.flip()
+  assert.equal(stale.modal.open, false)
+  assert.equal(stale.recordings, 0)
 })
 
 test('only the completed slip shortens a later split and normal map journeys stay safe', () => {

@@ -46,3 +46,11 @@ const prints = {
 export function loopPrint(id) {
   return Object.hasOwn(prints, id) ? prints[id] : ''
 }
+
+export const thumbprint = `<g class="traceThumb" transform="translate(177 99) rotate(21)" stroke="#9f3929" opacity=".86" stroke-width="1.6">
+  <path d="M-20 -6C-20 -34 19 -35 20 -8M-19 11Q-20 6 -20 -1M20 -3Q21 11 16 18"/>
+  <path d="M-15 16Q-17 8 -16 -6C-15 -25 11 -29 16 -9Q20 9 11 22"/>
+  <path d="M-10 21Q-14 7 -12 -7C-10 -21 8 -21 12 -9Q16 8 6 24"/>
+  <path d="M-5 23Q-10 6 -8 -7C-6 -16 6 -16 8 -7Q11 6 5 17M3 21L1 25"/>
+  <path d="M-4 6Q-6 -9 0 -9C6 -9 6 12 0 16Q-3 14 -4 10M0 -4V7M0 20V21"/>
+</g>`

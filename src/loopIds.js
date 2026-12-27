@@ -3,3 +3,4 @@ export const fullLoop = Object.values(loopBits).reduce((mask, bit) => mask | bit
 export const registeredSplit = 10
 export const loopSites = Object.keys(loopBits).filter(id => id !== 'echo')
 export const loopNoteIds = [...Object.keys(loopBits), 'complete'].map(id => 'carbon-' + id)
+export const comparisonId = site => 'compare-' + site

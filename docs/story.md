@@ -191,6 +191,21 @@ records line up into a single fingerprint, **One passenger**. Future splits clea
 Each player keeps their own impressions across mornings. Companions can point out the places.
 Ordinary journeys and the three routes work without the slip.
 
+**Hold to light.** Try it on any aligned print. The number appears on both passes of the loop.
+Below it is the player's own envelope symbol, right down to any wobble of the pencil. An older
+save with no drawing can show just the symbol, or the service number if both are missing.
+
+The player can bring another piece of paper to the same trace. The order of the finds doesn't
+matter. On reopening the impression, the light button offers the comparison when both are ready.
+Only making the comparison adds an observation. The last phone sync keeps it after removal of
+the insert. Leave all three comparisons optional, including for **One passenger**.
+
+| Impression | Personal evidence | What shows through |
+| --- | --- | --- |
+| Platform | Read the return time at the nameboard | The two punches frame **23:59** and **06:00**. The seat number is the same. |
+| Scales | Read the waybill at the printer | **−18 hours**, **+1 Tuesday**. The packaging is due back tomorrow. |
+| Workshop | Take both thermal coupons | A stitch passes from blue to red. Daylight shows between the sheets. |
+
 [Arrival](../src/firstAid.js) · [Recovery](../src/ailments.js) · [Locations](../src/anomalyPlan.js) ·
 [Paper model](../src/anomalyView.js) · [Slip](../src/loopDesk.js) · [Notes](../src/loopNotes.js) ·
 [Personal impressions](../tools/test_loop_save.mjs) · [Alignment and recovery](../tools/test_loop_desk.mjs)

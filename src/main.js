@@ -2979,7 +2979,7 @@ function interact(expected) {
       : tr('Латунный талон втянулся в шов.', 'The seam swallowed the brass ticket.')))
   } else if (kind === 'anomaly') {
     const day = s.watch.day
-    openLoop({ id: what, bag, modal, sound: id => ambience.forage(id, at, .4),
+    openLoop({ id: what, bag, modal, icon, sound: id => ambience.forage(id, at, .4),
       dialog: walkDialog,
       valid: () => !turningDay && !friends.waiting && s.watch.day === day &&
         anomalyTarget(s, player, walkEye(), reduced)?.what === what,
