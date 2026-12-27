@@ -2680,10 +2680,12 @@ dialog.preferences {
 .software #murk {
   background: linear-gradient(#14392e91, #0d2520be 42%, #051412ec);
 }
+/* Keep the standard declaration last. With the prefix last the CSS
+   minifier can leave Chromium with only the unsupported override. */
 .software #murk,
 .software .glass,
 .software #status,
 .software .pin span {
-  backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }

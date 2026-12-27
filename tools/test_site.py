@@ -1351,6 +1351,10 @@ with sync_playwright() as pw:
     def check():
         global p
         p = open_view()
+        # Check the computed style in the shipped CSS too. Minification
+        # once dropped the software override for the full-screen dive blur.
+        if p.locator('#app.software').count():
+            assert p.locator('#murk').evaluate('e => getComputedStyle(e).backdropFilter') == 'none'
         assert state()["mode"] == "aerial"
         assert p.locator("[data-mode=photo]").count() == 0
         assert p.locator('html').get_attribute('lang') == 'ru' and 'lang=' not in p.url
