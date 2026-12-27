@@ -209,3 +209,57 @@ test('gesture frames stop after the last visible movement on a quiet walk', () =
   s.friendMotion = true
   assert.ok(!drawTiming(s, world, true).animationDue(10000))
 })
+
+test('software pressure ignores one stall, foreground passes and brief recoveries', async () => {
+  let now = 0
+  const frames = softwareFrames(() => now)
+  async function submit(ms, triangles) {
+    const done = Promise.resolve()
+    frames.sent(done, 'clear', triangles)
+    now += ms
+    await done
+    return frames.overloaded
+  }
+  assert.equal(await submit(1300), false)
+  assert.equal(await submit(250), false)
+  assert.equal(await submit(500), false)
+  assert.equal(await submit(10, 6000), false)
+  assert.equal(await submit(700), true)
+  for (let i = 0; i < 15; i++) assert.equal(await submit(8, 6000), true)
+  for (let i = 0; i < 7; i++) assert.equal(await submit(100), true)
+  assert.equal(await submit(210), true)
+  for (let i = 0; i < 7; i++) assert.equal(await submit(125), true)
+  assert.equal(await submit(125), false)
+})
+
+test('after an overloaded draw the next tick is free for input before rain or the shop repaints', async () => {
+  let now = 0
+  const frames = softwareFrames(() => now)
+  const [x, z] = shopPosition(5, 8)
+  const state = { mode: 'walk', weather: 'thunderstorm', x, z }
+  const world = { frames, tv: {}, software: true }
+  const timing = drawTiming(state, world, false)
+  async function draw() {
+    timing.drawn(now, true)
+    const done = Promise.resolve()
+    frames.sent(done, state.weather)
+    now += 700
+    await done
+  }
+  await draw()
+  assert.equal(timing.animationDue(now), true)
+  for (const [weather, gap] of [['thunderstorm', 85], ['clear', 100]]) {
+    state.weather = weather
+    await draw()
+    assert.equal(timing.animationDue(now), false)
+    assert.equal(frames.busy('walk', weather), false)
+    world.tv.needsFrame = true
+    assert.equal(timing.animationDue(now), true)
+    world.tv.needsFrame = false
+    now += gap - 1
+    assert.equal(frames.backgroundDue, false)
+    now++
+    assert.equal(frames.backgroundDue, true)
+    assert.equal(timing.animationDue(now), true)
+  }
+})
