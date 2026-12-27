@@ -108,14 +108,19 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
   }
 
   function nourish(points, remedy) {
-    if (!walking()) return
-    if (remedy === 'bleeding') bleed /= 2
-    else if (remedy) effects.remedy(remedy)
+    if (!walking()) return false
+    let helped = false
+    if (remedy === 'bleeding' && bleed) {
+      bleed /= 2
+      helped = true
+    } else if (remedy) helped = effects.remedy(remedy)
     if (!bleed && !wait && hp < 100) {
       hp += points * effects.recovery
       if (hp >= 100) heal()
+      helped = true
     }
-    pace()
+    if (helped) pace()
+    return helped
   }
 
   function progress(dt, danger, moving, speed) {
@@ -123,6 +128,14 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
     // when the last point is lost between two frames.
     if (bleed) {
       const rate = !moving ? .65 : speed > 4.25 ? 1.8 : 1.2
+      // Poison and bleeding overlap until the poison reaches its safety
+      // floor. Only the cut can keep draining health below that point.
+      if (effects.poisoned && hp > 35) {
+        const both = min(dt, bleed, (hp + effects.bonus - 35) / (rate + 1))
+        hp -= effects.absorb((rate + 1) * both)
+        bleed -= both
+        dt -= both
+      }
       const time = min(dt, bleed, (hp + effects.bonus) / rate)
       hp -= effects.absorb(rate * time)
       bleed -= time

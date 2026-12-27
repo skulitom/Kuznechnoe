@@ -62,7 +62,8 @@ export function firstAid({ s, bag, sound }) {
       const points = foodRecovery(id)
       if (!points) return
       sip(s.thermal, id)
-      patient.nourish(instantRecovery(id), foodBonus(id))
+      const helped = patient.nourish(instantRecovery(id), foodBonus(id))
+      if (!helped && points <= energy) return
       energy = Math.max(energy, points)
       save()
     },

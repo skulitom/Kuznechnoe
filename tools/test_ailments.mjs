@@ -70,6 +70,29 @@ test('bog poisoning needs three uninterrupted seconds, ticks once per second and
   assert.equal(weak.status().effects, undefined)
 })
 
+test('poison and blood loss overlap until the safety floor, even at different frame rates', () => {
+  function drain(frames) {
+    const { aid, status } = visit({ health: 38.3, cut: true, bleed: 8 })
+    aid.applyEffect('poisoned')
+    for (let i = 0; i < frames; i++) aid.step(6 / frames)
+    return status()
+  }
+  assert.deepEqual(drain(1), drain(360))
+  assert.equal(drain(1).health, 32)
+})
+
+test('a full walking reserve still allows a useful bite and avoids redundant care saves', () => {
+  const { aid, bag, status } = visit({ health: 78, bruised: true })
+  aid.taste('home-noodles')
+  aid.taste('home-noodles')
+  assert.equal(status().health, 100)
+  const full = bag.care
+  aid.taste('berries')
+  assert.equal(bag.care, full)
+  aid.taste('alenka')
+  assert.equal(status().effects.haste, 20)
+})
+
 test('a hard fall can break a bone and food does not replace a dressing', () => {
   const { aid, s, status } = visit()
   aid.impact(17, 'snow')
