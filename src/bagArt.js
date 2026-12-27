@@ -16,6 +16,34 @@ function add(ids, art) {
   for (const id of ids.split(' ')) pictures.set(id, art)
 }
 
+// Small silhouettes only. A clue should first be legible in Inspect.
+add('papers', turn(-5, shape('#c57a38', 'M4 39V10Q4 7 7 7H19L23 11H41Q44 11 44 14V39Z') +
+  turn(8, box(10, 7, 29, 26, 1, '#abd6cf')) + box(8, 12, 31, 23, 1, ivory) +
+  shape('#efb558', 'M2 18H46L43 40Q43 42 40 42H8Q5 42 5 40Z') + line('#ffdc83', 'M5 20H43', 2) +
+  box(14, 25, 20, 9, 1, ivory) + line('#8d6750', 'M18 29H30')))
+const paperInk = '#3a5c6f', stampInk = '#be523c'
+add('fax earnings mail receipt workOrder waybill counterfoil', turn(6,
+  shape(ivory, 'M10 4H38V44L33 41L28 44L24 41L19 44L14 41L10 44Z') +
+  line(paperInk, 'M15 11H33M15 16H33M15 21H26', 2) + turn(-17, line(stampInk, 'M13 27H31V35H13ZM17 31H27', 2))))
+add('envelope duplicate reply', turn(-7, box(3, 10, 42, 29, 2, '#ffe2a7') +
+  line('#a4754a', 'M4 37L22 21H26L44 37') + shape(light, 'M3 11H45L24 28Z') + dot(24, 26, 4, red, '#8a4237')))
+add('freight railTicket luggageTag benchTicket coupons', turn(-20,
+  shape('#ffbd79', 'M3 11H45V19A5 5 0 0 0 45 29V37H3V29A5 5 0 0 0 3 19Z') +
+  line(stampInk, 'M31 12V15M31 19V22M31 26V29M31 33V36', 2) + line(ink, 'M11 19H25M11 24H22M11 29H18', 2)))
+add('postmarks summitPass impressions carbonCopy', turn(-9,
+  box(7, 6, 34, 36, 2, '#c2e2dd') + dot(24, 23, 12, 'none', paperInk) +
+  line(paperInk, 'M24 15L26 21H33L27 25L29 31L24 27L19 31L21 25L15 21H22Z') + line(stampInk, 'M28 34L43 29M28 38L43 33', 2)))
+add('summitSketch summitCopy tracing-air tracing-call tracing-ice tracing-shift', turn(7,
+  box(4, 9, 40, 30, 1, light) + shape('#91b6c7', 'M7 34L18 19L23 26L28 21L41 34Z', paperInk) +
+  dot(33, 16, 3, brass) + paint('#dfc786', 'M17 6H30V12H17Z')))
+add('rubbing meterStrip', turn(-8, box(3, 10, 42, 28, 2, ivory) +
+  line(paperInk, 'M7 15H19M7 33H41') + line(stampInk, 'M6 25H15L18 20L23 31L27 15L31 25H42', 2)))
+add('calendarLeaf', turn(-4, box(7, 5, 34, 38, 2, light) + paint(red, 'M8 6H40V14H8Z') +
+  line(stampInk, 'M13 23L18 18V36M30 18L24 30H36M32 24V36', 3)))
+add('ownerNote catStrip', turn(8, box(5, 7, 38, 34, 2, '#ffe49f') +
+  shape('#cb8c53', 'M12 14L19 19Q24 17 29 19L36 14V29Q24 41 12 29Z') +
+  line(ink, 'M18 24V26M30 24V26M23 28H25', 2)))
+
 const barrel = shape(iron, 'M5 30 9 16Q10 13 12 13V8Q12 5 20 6L21 15Q24 17 23 23L22 33Z') +
   paint('#72837a', 'M7 27 11 16 15 15 12 26Z') + line(steel, 'M12 11H20M10 16H14') +
   dot(13, 32, 10, iron, ink) + dot(13, 32, 7.2, '#65a7c2', ink) + dot(14, 33, 5.6, '#243e57') +
@@ -215,6 +243,6 @@ for (const [ids, glass, soda] of [['buratino chernoburatino dushes kremsoda', '#
 }
 
 export function bagArt(item) {
-  const art = pictures.get(item?.id)
+  const art = pictures.get(item?.id?.startsWith('strip') ? 'catStrip' : item?.id)
   return art ? `<svg xmlns="http://www.w3.org/2000/svg" class="bagArt" width="48" height="48" viewBox="0 0 48 48" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${art}</svg>` : ''
 }
