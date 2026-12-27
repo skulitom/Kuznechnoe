@@ -1,4 +1,4 @@
-import { garments } from './garments.js'
+import { baseColors, baseLayers, garments } from './garments.js'
 
 // Slots are assigned by the host. They stay stable when a different player leaves.
 const jackets = [0x278db0, 0xeba331, 0xc166ad, 0x459b70]
@@ -6,6 +6,7 @@ export const partySize = jackets.length
 export const canvasColor = 0xb5975a
 export const jacketColor = (slot, state) => {
   if (state?.canvas) return canvasColor
+  if (state?.top === baseLayers.top) return baseColors.top
   const item = garments[state?.top]
   return item?.slot === 'top' ? item.color : jackets[Number(slot)] ?? jackets[0]
 }

@@ -62,7 +62,7 @@ def shop(p):
     p.click('[data-wear=coat] summary')
     assert not p.locator('[data-piece=teal]').count()
     p.click('[data-piece=puffer]')
-    until(p, '!s.phone.outfit.top && s.phone.outfit.bottom==="jeans"')
+    until(p, 's.phone.outfit.top==="baseTop" && s.phone.outfit.bottom==="jeans"')
     puff = p.locator('.slot[data-item=puffer]')
     assert puff.count() == 1 and puff.get_attribute('aria-label') == 'Red puffer'
     assert state(p)['phone']['resistance']['cold'] == before['cold'] + 1
@@ -74,10 +74,12 @@ def shop(p):
     p.click('.itemMenu [data-clip=puffer]')
     until(p, 's.phone.outfit.top==="puffer" && s.phone.roubles===0')
     assert not puff.count()
+    assert p.locator('.slot[data-item=starterJacket]').count() == 1
+    assert p.locator('.slot[data-item=starterTrousers]').count() == 1
     legs = p.locator('[data-wear=legs] summary')
     cell = p.locator('.slots > .slot:nth-child(20)')
     legs.drag_to(cell, steps=8)
-    until(p, 's.phone.outfit.top==="puffer" && !s.phone.outfit.bottom')
+    until(p, 's.phone.outfit.top==="puffer" && s.phone.outfit.bottom==="baseBottom"')
     assert cell.get_attribute('data-item') == 'jeans'
     assert not legs.get_attribute('data-equipped')
     cell.drag_to(legs, steps=8)

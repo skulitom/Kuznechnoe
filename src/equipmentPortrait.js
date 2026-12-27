@@ -1,6 +1,6 @@
 import { lookOf } from './bodyShape.js'
 import { bagArt } from './bagArt.js'
-import { garments } from './garments.js'
+import { allGarments, baseColors, baseLayers, garments } from './garments.js'
 import { trimColor, woolColor } from './handWool.js'
 import { hatColor, isHat, wornHat } from './hats.js'
 import { jacketColor } from './partyPlayers.js'
@@ -112,10 +112,12 @@ function legs(s, covered) {
     <path fill="#87a1bd" d="M66 279L99 277L98 287L66 289ZM115 271L148 270L149 279L116 281Z"/>`
     : s.bottom === 'trousers' ? flowers([[82,216],[97,224],[77,231],[90,238],[79,248],[94,254],[74,263],[88,269],[78,277],
       [119,216],[135,222],[119,233],[136,239],[122,248],[138,254],[125,264],[141,268],[130,275]], 1.12) : ''
-  return `<path fill="${cloth?.slot === 'bottom' ? paint(cloth.color) : '#2b3947'}" d="M73 196H147L145 249L149 263L145 268L147 287L117 289L112 254L107 231L102 266L97 291L67 293L68 266L65 262L69 254Z"/>
+  const pants = s.bottom === baseLayers.bottom ? `<path fill="${paint(baseColors.bottom)}" d="M73 196H147L141 252L144 287L119 289L108 228L94 291L70 293L73 251Z"/>
+    <path fill="none" stroke="#ffffff" opacity=".15" d="M78 224L76 253M137 220L137 249"/>` : `<path fill="${cloth?.slot === 'bottom' ? paint(cloth.color) : '#2b3947'}" d="M73 196H147L145 249L149 263L145 268L147 287L117 289L112 254L107 231L102 266L97 291L67 293L68 266L65 262L69 254Z"/>
     <path stroke="none" fill="#47596a" d="M78 212L91 215L82 244L70 253L77 242ZM73 259L88 255L78 264L76 280L71 281ZM115 219L126 219L124 245L118 248ZM120 254L133 251L125 260L124 278L119 275Z"/>
     <path fill="#172633" stroke="none" d="M74 218L76 208L143 204L143 246L137 226L109 225L100 251L90 259L97 224Z"/>
-    <path stroke="#89a4ac" stroke-width="1.8" opacity=".56" fill="none" d="M75 220L72 251M71 270L70 280M143 251L146 262M143 270L144 281"/>${print}
+    <path stroke="#89a4ac" stroke-width="1.8" opacity=".56" fill="none" d="M75 220L72 251M71 270L70 280M143 251L146 262M143 270L144 281"/>${print}`
+  return `${pants}
     <g transform="translate(133 304)">${shoe}</g>
     <g transform="translate(81 310) scale(-1 1)">${shoe}</g>`
 }
@@ -152,7 +154,7 @@ function bands(top, lines) {
 }
 
 function front(top) {
-  if (top === 'teal' || top === 'stripeKnit') return `
+  if (top === baseLayers.top || top === 'teal' || top === 'stripeKnit') return `
     <path fill="currentColor" d="M85 97Q112 113 136 96L139 104Q114 128 83 105Z"/>
     <path fill="none" stroke="#142535" stroke-width="1.8" stroke-dasharray="2 4" opacity=".5" d="M91 104Q112 119 133 103M71 202Q112 211 148 198"/>
     ${top === 'teal' ? `<path fill="none" stroke="#c2d6cf" stroke-width="5" d="M94 149L112 131L130 149"/>
@@ -225,7 +227,7 @@ function arm(on, layer, top) {
 
 export function equipmentPortrait({ s, bag, slot = 0, helmet, hurt, resting, gear = {} }) {
   const coat = bag.layer?.('coat') || s.canvas, gloves = bag.layer?.('hands')
-  const top = !coat && garments[s.top]?.slot === 'top' ? s.top : undefined
+  const top = !coat && (s.top === baseLayers.top || garments[s.top]?.slot === 'top') ? s.top : undefined
   return `<svg class="equipmentPortrait" viewBox="0 0 220 340" aria-hidden="true">
     <ellipse cx="109" cy="316" rx="78" ry="12" fill="#06131e" opacity=".38"/>
     <g stroke="#142535" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" color="${paint(jacketColor(slot, { top }))}">
@@ -317,6 +319,7 @@ export function garmentArt(id, slot = 0, layer = false) {
   if (isHat(id)) return `<svg class="garmentArt" width="40" height="40" viewBox="49 -26 122 122" aria-hidden="true">
     <g stroke="#142535" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" color="${paint(hatColor(id))}">${hats[id]}</g>
   </svg>`
+  id = allGarments[id]?.art ?? id
   if (!Object.hasOwn(clothes, id)) return ''
   const colour = garments[id] ? paint(garments[id].color) : id === 'hands' ? handColor(layer) : layer ? canvas : paint(jacketColor(slot))
   return `<svg class="garmentArt" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">

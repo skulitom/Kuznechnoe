@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { loft, lookOf } from './bodyShape.js'
-import { garments } from './garments.js'
+import { baseColors, baseLayers, garments } from './garments.js'
 import { hatColor } from './hats.js'
 import { canvasColor, jacketColor } from './partyPlayers.js'
 import { helmets } from './powerHousePlan.js'
@@ -176,7 +176,7 @@ function jacket({ add, ring, box, oval, profile }, { slot, pose, gloves, coat })
   const top = !coat && pose.top, dye = coat ? canvasColor : jacketColor(slot, pose)
   const trim = shade(dye, .56), dark = shade(dye, .27)
   const puff = top === 'puffer', stripe = top === 'stripeKnit', hoodie = top === 'hoodieOrange'
-  const knit = stripe || top === 'teal', original = !top && !coat
+  const knit = top === baseLayers.top || stripe || top === 'teal', original = !top && !coat
   const accent = hoodie ? 0xff8628 : original ? 0xd3e9db : 0xe6bd79
   // Ease the jacket in at the waist and round it over the shoulders.
   if (puff || stripe) {
@@ -194,7 +194,7 @@ function jacket({ add, ring, box, oval, profile }, { slot, pose, gloves, coat })
       [1.331, .226, .15], [1.391, .204, .138], [1.434, .118, .098],
     ], 16)
   }
-  profile(trim, 0, .809, 0, [[0, .212, .15], [.009, .235, .165], [.042, .235, .167], [.051, .224, .16]], 16)
+  if (top !== baseLayers.top) profile(trim, 0, .809, 0, [[0, .212, .15], [.009, .235, .165], [.042, .235, .167], [.051, .224, .16]], 16)
   if (hoodie) oval(dye, 0, 1.353, .107, .19, .129, .116)
   profile(trim, 0, 1.398, 0, [
     [0, .127, .107], [.019, .148, .129], [knit ? .052 : .079, .138, .124], [knit ? .059 : .088, .119, .104],
@@ -230,13 +230,15 @@ function jacket({ add, ring, box, oval, profile }, { slot, pose, gloves, coat })
 }
 
 function trousers({ ring, box, profile }, { pose: { bottom }, gaiters, pair, padded }) {
-  const fabric = garments[bottom]?.color ?? navy
+  const fabric = bottom === baseLayers.bottom ? baseColors.bottom : garments[bottom]?.color ?? navy
   const boot = ({ rubber: 0x51654d, felt: 0xc7a078, studs: 0xb6734b })[pair] ?? 0x6a4a35
   const tall = pair === 'rubber', felt = pair === 'felt', cuff = tall ? .306 : felt ? .258 : .219
   const sole = padded ? 0x99e6d5 : pair === 'studs' ? 0xd87142 : 0x352d31
   for (const sign of sides) {
     const x = sign * .111, turn = -sign * .09
-    profile(fabric, x, 0, 0, [
+    profile(fabric, x, 0, 0, bottom === baseLayers.bottom ? [
+      [.187, .061, .07], [.327, .07, .08], [.49, .082, .093], [.733, .102, .114], [.845, .111, .123],
+    ] : [
       [.187, .072, .08], [.255, .086, .087], [.288, .082, .088], [.387, .092, .091, .104],
       [.471, .09, .105, .089], [.524, .098, .108, .096], [.733, .11, .12], [.845, .111, .123],
     ], 12, 2.3)

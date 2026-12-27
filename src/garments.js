@@ -14,6 +14,19 @@ export const garments = {
 }
 
 export const originals = {
-  top: { slot: 'top', name: ['Своя куртка', 'Original jacket'], art: 'coat' },
-  bottom: { slot: 'bottom', name: ['Свои брюки', 'Original trousers'], art: 'legs' },
+  top: { id: 'starterJacket', slot: 'top', name: ['Своя куртка', 'Original jacket'], art: 'coat' },
+  bottom: { id: 'starterTrousers', slot: 'bottom', name: ['Свои брюки', 'Original trousers'], art: 'legs' },
+}
+
+// Only the shop rail has prices and thermal bonuses. Original clothes
+// belong to every walker, even in a save made before the wardrobe.
+export const allGarments = { ...garments, [originals.top.id]: originals.top, [originals.bottom.id]: originals.bottom }
+export const outfitIds = { top: [originals.top.id, ...topIds], bottom: [originals.bottom.id, ...bottomIds] }
+export const baseLayers = { top: 'baseTop', bottom: 'baseBottom' }
+export const baseColors = { top: 0xeee6d8, bottom: 0x343139 }
+
+// An omitted choice still means the original outfit in old saves and poses.
+// The base layer is part of the body and never receives a pocket or a price.
+export function wornGarment(outfit, part) {
+  if (outfit[part] !== baseLayers[part]) return outfit[part] ?? originals[part].id
 }

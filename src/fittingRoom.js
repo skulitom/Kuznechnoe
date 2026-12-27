@@ -76,7 +76,7 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
     root.querySelector('.fittingDetail h3').textContent = label(selected)
     root.querySelector('.fittingDetail strong').textContent = story() && !item.art ? tr(...resistanceNote(selected)) : ''
     const available = canChangeShoes(s)
-    const room = roomToDress(s, bag, part, selected)
+    const room = roomToDress(s, bag, part, item.id ?? selected)
     note.textContent = !available ? tr('Переоденься, стоя на земле.', 'Stand on the ground to change clothes.')
       : short ? tr(`Не хватает ${short}. Ищи купюры или сдавай пустую тару.`,
         `You need ${short} more. Find banknotes or recycle empties.`)
@@ -101,8 +101,8 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
     const item = garments[selected] ?? originals[selected]
     const purchase = !item.art && !bag.ownsGarment(selected)
     if (!canChangeShoes(s) || purchase && !inClothes(s.x, s.z)) return
-    if (!roomToDress(s, bag, item.slot, selected)) return show()
-    const ok = purchase ? bag.buyGarment(selected) : bag.wearGarment(item.slot, item.art ? null : selected)
+    if (!roomToDress(s, bag, item.slot, item.id ?? selected)) return show()
+    const ok = purchase ? bag.buyGarment(selected) : bag.wearGarment(item.slot, item.id ?? selected)
     show()
     if (!ok) {
       note.textContent = tr('Покупку не удалось сохранить. Деньги остались у тебя.', 'Could not save the purchase. No money was taken.')

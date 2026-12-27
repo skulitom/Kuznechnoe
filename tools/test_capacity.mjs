@@ -66,9 +66,10 @@ test('the pouch enlarges pockets and backpack without losing the slot for a stow
 test('a full bag allows outfit swaps but has no room for an extra garment', t => {
   const { bag, load, s, groceries } = visit(t, { wardrobe: ['teal', 'puffer'], outfit: { top: 'puffer' } })
   s.mode = 'walk'
-  groceries(19)
+  groceries(18)
   assert.equal(kinds(s, bag).length, space(bag))
-  assert.ok(roomToDress(s, bag, 'bottom', 'jeans'))
+  assert.equal(roomToDress(s, bag, 'bottom', 'jeans'), false)
+  assert.ok(roomToDress(s, bag, 'top', 'starterJacket'))
   assert.equal(roomToDress(s, bag, 'top', 'stripeKnit'), false)
   assert.equal(changeWear(s, bag, 'coat', null), false)
   assert.equal(changeWear(s, bag, 'legs', 'teal'), false)
@@ -82,7 +83,7 @@ test('a full bag allows outfit swaps but has no room for an extra garment', t =>
   assert.equal(changeWear(s, bag, 'coat', null), false)
   s.swimming = false
   assert.ok(changeWear(s, bag, 'coat', null))
-  assert.deepEqual(packedGear(s, load()).map(item => item.id), ['teal', 'puffer'])
+  assert.deepEqual(packedGear(s, load()).map(item => item.id), ['starterJacket', 'teal', 'puffer'])
 })
 
 test('hats swap at capacity, keep their counts overnight and never displace a helmet', t => {

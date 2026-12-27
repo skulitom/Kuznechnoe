@@ -238,3 +238,20 @@ test('a browser without a bitmap display keeps its portrait and never starts Web
   assert.deepEqual(contexts, ['bitmaprenderer', '2d', 'bitmaprenderer', '2d'])
   preview.dispose()
 })
+test('base layers appear in the world and both inventory portraits', t => {
+  const top = 'baseTop', bottom = 'baseBottom'
+  const bag = pocket(), figure = dressedWalker(outfit({}, bag, 0))
+  t.after(() => figure.dispose())
+  for (const s of [{ top }, { bottom }, { top, bottom }, { top, bottom, canvas: true }, {}]) {
+    const coat = !!s.canvas
+    figure.update({ ...outfit(s, bag, 0), coat })
+    const world = colours(bodyShape(0, { ...s, coat: coat ? 0xb5975a : undefined }).geometry)
+    const preview = paletteOf(figure)
+    const svg = equipmentPortrait({ s, bag })
+    for (const [dye, visible] of [[0xeee6d8, !!s.top && !coat], [0x343139, !!s.bottom]]) {
+      assert.equal(world.has(dye), visible)
+      assert.equal(preview.has(dye), visible)
+      assert.equal(svg.includes('#' + dye.toString(16)), visible)
+    }
+  }
+})

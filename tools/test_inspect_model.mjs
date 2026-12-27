@@ -11,6 +11,7 @@ import { garments } from '../src/garments.js'
 import { woolColor } from '../src/handWool.js'
 import { hatIds } from '../src/hats.js'
 import { mapperModel, syncMappers } from '../src/mapperModel.js'
+import { jacketColor } from '../src/partyPlayers.js'
 import { helmets } from '../src/powerHousePlan.js'
 import { applyInspectionBitmap, inspectedId, inspectModel, inspectSnapshot, inspectionBitmap } from '../src/inspectModel.js'
 import { rocketModel } from '../src/rocketModel.js'
@@ -133,6 +134,16 @@ test('wearable models match the clock, borrowed helmet and shoe fittings', () =>
   s.padded = true
   item('felt', meshes => assert.equal(meshes.length, plain + 2))
   for (const id of [...hatIds, 'legs', 'backpack', 'light', 'lens', 'whistle', 'karta', 'nitka', 'kryuk', 'thermos']) item(id)
+})
+
+test('the inspected starter outfit keeps the walker’s own jacket colour', () => {
+  const bag = { jacketSlot: 2 }
+  for (const [id, dye] of [['starterJacket', jacketColor(2)], ['starterTrousers', 0x2b3947]]) {
+    view(inspectSnapshot({}, bag, id), id, ([mesh]) => {
+      const { color } = mesh.geometry.attributes, paint = new Color()
+      assert.ok(Array.from({ length: color.count }, (_, i) => paint.fromBufferAttribute(color, i).getHex()).includes(dye))
+    })
+  }
 })
 
 test('inspecting shop clothes isolates the selected fabric and trim from the wearer', () => {

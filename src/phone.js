@@ -28,7 +28,7 @@ import { isHat, wornHat } from './hats.js'
 import { clips } from './wornTools.js'
 import { bagArt } from './bagArt.js'
 import { shoeNames, canChangeShoes } from './shoes.js'
-import { garments } from './garments.js'
+import { allGarments, wornGarment } from './garments.js'
 import { winds } from './compass.js'
 import {
   Signal,
@@ -551,7 +551,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   }
   let entries = []
   function fieldNote(worn, id) {
-    if (garments[id] || !s.neural || !s.watch || !bag.knows('carry')) return ''
+    if (allGarments[id] || !s.neural || !s.watch || !bag.knows('carry')) return ''
     return `<small class="fieldState">${worn
       ? tr('В поле чипа', 'In the chip field')
       : tr('Надень до полуночи, чтобы сохранить.', 'Equip to carry through midnight.')}</small>`
@@ -959,8 +959,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     // The canvas jacket and gaiters share a tile with the outfit underneath.
     // Only the item being replaced should move into the vacated square.
     const visible = row.querySelector('summary').dataset.equipped
-    const outfit = part || garments[id]?.slot || (!id && garments[visible]?.slot)
-    const previous = outfit ? bag[outfit] : garments[visible] ? undefined : visible
+    const outfit = part || allGarments[id]?.slot || (!id && allGarments[visible]?.slot)
+    const previous = outfit ? wornGarment(bag, outfit) : allGarments[visible] ? undefined : visible
     if (id === previous) return true
     const changed = part ? changeGarment(s, bag, part, id) : changeWear(s, bag, place, id)
     if (!changed) {
@@ -1047,7 +1047,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       const id = from.dataset.item || from.dataset.equipped
       if (dest) return applyWear(dest, id, source ? undefined : position(from))
       if (source) {
-        if (to.dataset.item && !!garments[id] !== !!garments[to.dataset.item]) return
+        if (to.dataset.item && !!allGarments[id] !== !!allGarments[to.dataset.item]) return
         return applyWear(source, to.dataset.item ?? null, position(to))
       }
       const moves = [[id, position(to)]]
@@ -1362,7 +1362,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       }
       if (b.dataset.piece) {
         const { outfit, piece } = b.dataset
-        return applyWear(b.closest('.mirrorWear').dataset.wear, bag[outfit] === piece ? null : piece, undefined, outfit)
+        return applyWear(b.closest('.mirrorWear').dataset.wear, wornGarment(bag, outfit) === piece ? null : piece, undefined, outfit)
       }
       if (b.dataset.layer) return applyWear(b.dataset.layer, bag.layer(b.dataset.layer) ? null : b.dataset.layer)
       if (b.hasAttribute('data-bandage')) {

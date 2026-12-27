@@ -37,7 +37,7 @@ import { toolClips } from './wornTools.js'
 import { ropeId } from './ropePlan.js'
 import { discId, sledId } from './sledPlan.js'
 import { hatRack, shoeRack, layerRack, liningWire } from './shoes.js'
-import { garments } from './garments.js'
+import { allGarments, baseLayers, garments, originals, wornGarment } from './garments.js'
 import { noteValues } from './roublePlan.js'
 import { hatForSlot, hatIds, isHat } from './hats.js'
 import { crew, story, ownKey } from './gameMode.js'
@@ -108,7 +108,7 @@ export const themes = {
 export const slotKeys = '1234567890'
 export const slotOf = id => isPaper(id) ? paperSlot(id) : isRest(id) ? 'rests' : isTape(id) ? 'tapes' : isMushroom(id) ? 'mushrooms' : isFish(id) ? 'fish' : isPart(id) ? 'parts' : isRare(id) ? 'rares' : id
 const kept = new Set(['lens', 'rockets', 'sparklers', 'snowball', ...canIds, ...crackerIds, ...findOrder, ...foodIds.map(slotOf), ...paperIds.map(slotOf)])
-const gearSlots = new Set(['helmet', 'watch', 'light', 'backpack', 'token', ...hatIds, ...Object.keys(garments), ...shoeRack.map(p => p.id), ...layerRack.map(p => p.id)])
+const gearSlots = new Set(['helmet', 'watch', 'light', 'backpack', 'token', ...hatIds, ...Object.keys(allGarments), ...shoeRack.map(p => p.id), ...layerRack.map(p => p.id)])
 const validPlace = (id, pos) => (kept.has(id) || gearSlots.has(id)) && Number.isInteger(pos) && pos >= 0 && pos < 100
 const equipment = new Set(['whistle', 'thermos', rodId, ropeId, sledId, discId])
 const isDigit = digit => typeof digit === 'string' && /^[0-9]$/.test(digit)
@@ -377,7 +377,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
         if (!gearSlots.has(id)) continue
         const packed = isHat(id) ? hats.has(id) : id === 'token' ? hasToken && !neural : id === 'helmet' ? state?.packedHelmet : id === 'backpack' ? packedBag :
           id === 'watch' || id === 'light' ? worn[id] !== id :
-          garments[id] ? wardrobe.has(id) && outfit[garments[id].slot] !== id :
+          allGarments[id] ? ownsGarment(id) && wornGarment(outfit, allGarments[id].slot) !== id :
           layers.has(id) && !wearing.has(id) || pairs.has(id) && shoes !== id
         if (!packed) moved = layout.delete(id)
       }
@@ -526,10 +526,11 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // Paid clothes live in this save's wardrobe, apart from the loose gear
   // that can disappear with the town at midnight.
   const wardrobe = known(data.wardrobe, Object.keys(garments))
+  const ownsGarment = id => wardrobe.has(id) || id === originals.top.id || id === originals.bottom.id
   const outfit = {}
   for (const part of ['top', 'bottom']) {
     const id = data.outfit?.[part]
-    if (wardrobe.has(id) && garments[id].slot === part) outfit[part] = id
+    if (id === baseLayers[part] || wardrobe.has(id) && garments[id].slot === part) outfit[part] = id
   }
   const clips = toolClips(data.clips, id => id === 'lens' ? lenses > 0 : id === 'watch' || id === 'light' || meals.has(id), save)
   let shoes = pairs.has(data.shoes) ? data.shoes : 'street'
@@ -933,11 +934,13 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   function wearGarment(part, id) {
     if (part !== 'top' && part !== 'bottom') return false
-    if (id !== null && (!wardrobe.has(id) || garments[id].slot !== part)) return false
+    // The fitting room used null for "original" before it had a pocket ID.
+    if (id === null) id = originals[part].id
+    if (id !== baseLayers[part] && (!ownsGarment(id) || allGarments[id].slot !== part)) return false
     // A swap in the fitting room or wardrobe uses the same square as a drag.
-    const before = outfit[part], pos = layout.get(id)
+    const before = wornGarment(outfit, part), pos = layout.get(id)
     if (layout.delete(id) && before) layout.set(before, pos)
-    if (id) outfit[part] = id
+    if (id !== originals[part].id) outfit[part] = id
     else delete outfit[part]
     save()
     return true
@@ -1275,7 +1278,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(received.size && { received: [...received] }),
       ...(received.size && { provisions: Object.fromEntries(findOrder.filter(savedFind).map(id => [id, savedFind(id)])) }),
       ...(layers.size && { layers: [...layers], wearing: [...wearing] }),
-      ...(wardrobe.size && { wardrobe: [...wardrobe], outfit: { ...outfit } }),
+      ...(wardrobe.size && { wardrobe: [...wardrobe] }),
+      ...((wardrobe.size || outfit.top || outfit.bottom) && { outfit: { ...outfit } }),
       ...(hat !== undefined && { hat }),
       ...(hats.size && { hats: Object.fromEntries(hats) }),
       ...(pairs.size && { pairs: [...pairs], shoes }),
@@ -2071,7 +2075,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     get top() { return outfit.top },
     get bottom() { return outfit.bottom },
-    ownsGarment: id => wardrobe.has(id),
+    ownsGarment,
+    get jacketSlot() { return slot() },
     buyGarment, wearGarment,
     get flashCell() { return flashCell },
     chargeLight(power, gear) {

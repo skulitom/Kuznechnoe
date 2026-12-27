@@ -15,7 +15,7 @@ import { clips } from './wornTools.js'
 import { equipmentPortrait, garmentArt } from './equipmentPortrait.js'
 import { heldBy } from './fortPlan.js'
 import { story } from './gameMode.js'
-import { bottomIds, garments, topIds } from './garments.js'
+import { allGarments, garments, outfitIds, wornGarment } from './garments.js'
 import { hatColor, hatIds, hatNames, hatNotes, wornHat } from './hats.js'
 import { baseResistance, outdoorMinimum, resistance, resistanceNote, sprintPenalty } from './resistance.js'
 import { carried, titleOf } from './items.js'
@@ -241,10 +241,10 @@ const basic = {
   backpack: [['Рюкзак', 'Backpack'], ['В рюкзаке ещё десять мест для вещей.', 'Your backpack adds ten spaces for items.']],
 }
 const lined = (id, bag) => id === 'coat' && bag?.fitted('coat')
-const gearName = (id, bag) => lined(id, bag) ? tr(...linedName) : tr(...(garments[id]?.name ?? craftStep(id, bag?.craftGrade?.(id))?.name ?? basic[id]?.[0] ?? layerNames[id] ?? shoeNames[id] ?? hatNames[id]))
-export const inspectionName = id => garments[id] || basic[id] || layerNames[id] || shoeNames[id] ? gearName(id) : titleOf(id)
+const gearName = (id, bag) => lined(id, bag) ? tr(...linedName) : tr(...(allGarments[id]?.name ?? craftStep(id, bag?.craftGrade?.(id))?.name ?? basic[id]?.[0] ?? layerNames[id] ?? shoeNames[id] ?? hatNames[id]))
+export const inspectionName = id => allGarments[id] || basic[id] || layerNames[id] || shoeNames[id] ? gearName(id) : titleOf(id)
 function gearNote(id, bag) {
-  if (garments[id]) return story() ? tr(...resistanceNote(id)) : ''
+  if (allGarments[id]) return story() && garments[id] ? tr(...resistanceNote(id)) : ''
   if (id === 'helmet' && story()) return tr('Смягчает удары камней и защищает от ошеломления.', 'Cushions falling rocks and keeps you from getting dazed.')
   if (lined(id, bag)) return tr(...resistanceNote(bag.hatchMask === 3 ? 'balanced' : 'lined')) + ' · ' +
     tr('Смягчает падения и защищает от загрязнения.', 'Cushions falls and prevents contamination.')
@@ -308,14 +308,13 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
   function clothing(id, label, shape, part) {
     const on = bag.layer(id), found = bag.hasLayer(id), free = canChangeShoes(s)
     const layer = found ? `<button data-layer="${id}" ${free ? '' : 'disabled'}>${on ? tr('Снять', 'Take off') : tr('Надеть · ', 'Put on · ') + gearName(id, bag)}</button>` : ''
-    const owned = part ? (part === 'top' ? topIds : bottomIds).filter(piece => bag.ownsGarment(piece)) : []
-    // Show the outermost removable piece. The original outfit is the fallback
-    // on the character, with no item in either the slot or the pockets.
-    const current = part && bag[part], equipped = on ? id : current
+    const owned = part ? outfitIds[part].filter(piece => bag.ownsGarment(piece)) : []
+    // Drag the outermost removable piece. The menu also reaches underneath.
+    const current = part && wornGarment(bag, part), equipped = on ? id : current
     const pieces = current ? [current, ...owned.filter(piece => piece !== current)] : owned
     const choices = !pieces.length ? '' : `<div class="outfitChoices">${pieces.map(piece => {
       const worn = piece === current
-      const bonus = story() ? `<small>${gearNote(piece, bag)}</small>` : ''
+      const bonus = story() && garments[piece] ? `<small>${gearNote(piece, bag)}</small>` : ''
       const action = worn ? tr('Снять · ', 'Take off · ') : ''
       return `<button data-outfit="${part}" data-piece="${piece}" aria-pressed="${worn}" ${free ? '' : 'disabled'}>
         ${garmentArt(piece, slot)}<span>${action}${gearName(piece, bag)}${bonus}</span>${worn ? icon(Check, 14) : ''}</button>`

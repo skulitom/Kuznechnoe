@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import { garments } from './garments.js'
+import { baseColors, baseLayers, garments } from './garments.js'
 import { jacketColor } from './partyPlayers.js'
 import { trimColor, woolColor } from './handWool.js'
 import { hatColor, hatForSlot } from './hats.js'
@@ -180,15 +180,16 @@ const made = new Map()
 // The whole figure as one mesh. Your own body has three sets: the limbs, the coat and the
 // head. Somebody `hatless` wears something else there.
 export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, cycling = false, top, bottom } = {}) {
-  if (coat != null || garments[top]?.slot !== 'top') top = undefined
-  if (garments[bottom]?.slot !== 'bottom') bottom = undefined
+  if (coat != null || top !== baseLayers.top && garments[top]?.slot !== 'top') top = undefined
+  if (bottom !== baseLayers.bottom && garments[bottom]?.slot !== 'bottom') bottom = undefined
   const worn = hatless ? null : hat === undefined ? hatForSlot(slot) : hat
   // The yard keeper's cap still matches his coat. A traded hat keeps its own colour.
   const dye = hat === undefined ? coat : undefined
   const key = [slot, own, worn, dye, coat, cycling, top, bottom].join()
   if (made.has(key)) return made.get(key)
   const { add, into, done } = bodyPieces(), { skin, hair } = lookOf(slot)
-  const jacket = new T.Color(coat ?? jacketColor(slot, { top })), shade = jacket.clone().multiplyScalar(.62), navy = garments[bottom]?.color ?? 0x2b3947, dark = 0x1b242d, boot = 0x6a4a35, sole = 0x2a2522
+  const jacket = new T.Color(coat ?? jacketColor(slot, { top })), shade = jacket.clone().multiplyScalar(.62), navy = bottom === baseLayers.bottom ? baseColors.bottom : garments[bottom]?.color ?? 0x2b3947
+  const dark = 0x1b242d, boot = 0x6a4a35, sole = 0x2a2522
   // The coat hangs from the shoulders. Its skirt goes with the legs, so that it lies in the
   // lap of somebody who sits.
   const drapes = (x, y, z) => {
@@ -198,7 +199,7 @@ export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, c
   const raise = (g, y = hipHeight, x = 0, z = 0) => g.translate(x, y, z)
   const coatRings = [[-.105, .219, .163], [-.075, .219, .162], [-.045, .218, .16], [-.015, .216, .157], [.015, .213, .154], [.05, .209, .15], [.1, .206, .147], [.2, .2, .144], [.35, .2, .139], [.44, .197, .131], [.5, .18, .117], [.545, .14, .102], [.57, .1, .09]]
   const striped = top === 'stripeKnit', puff = top === 'puffer', hoodie = top === 'hoodieOrange'
-  const knit = striped || top === 'teal'
+  const knit = top === baseLayers.top || striped || top === 'teal'
   function section(y) {
     const i = max(1, coatRings.findIndex(([h]) => h >= y))
     const [a, w, d] = coatRings[i - 1], [b, width, depth] = coatRings[i]
@@ -209,7 +210,7 @@ export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, c
   if (striped || puff) {
     fabric(add, top, jacket, drapes, g => raise(g, hipHeight - .083), y => section(y - .083), .65, 12)
   } else add(raise(loft(coatRings, 16)), jacket, drapes)
-  add(raise(loft([[-.122, .213, .157], [-.115, .228, .172], [-.082, .227, .17], [-.074, .216, .159]], 16)), shade, drapes)
+  if (top !== baseLayers.top) add(raise(loft([[-.122, .213, .157], [-.115, .228, .172], [-.082, .227, .17], [-.074, .216, .159]], 16)), shade, drapes)
   // Sew the fasteners and pockets to the curved front. The hem and the
   // lower end of the zip follow the hip and thigh weights when sitting.
   function trim(x, y, width, height, colour, angle = 0, lift = .004) {
@@ -287,7 +288,8 @@ export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, c
     add(from('hand', lump(.0165, .036, .0175, 2, 8, 6).rotateX(-.55).translate(-side * .012, -.013, -.047)), woolColor, 'hand' + s)
     // Slimmer where the coat covers them.
     add(from('leg', loft([[-thigh - .05, .045, .045], [-thigh - .035, .068, .068], [-thigh, .084, .084], [-.17, .091, .092], [-.1, .083, .078], [-.03, .068, .06], [.04, .05, .045]], 14)), navy, 'leg' + s)
-    add(from('shin', tube(.084, .073, .3)), navy, 'shin' + s)
+    const shin = bottom === baseLayers.bottom ? tube(.08, .06, .3) : tube(.084, .073, .3)
+    add(from('shin', shin), navy, 'shin' + s)
     if (bottom === 'jeans') {
       // A double topstitch down the outside seam and a turned-up cuff.
       for (const [name, y, length, r, tilt] of [['leg', -.259, .258, .09, .027], ['shin', -.159, .257, .08, .037]]) {

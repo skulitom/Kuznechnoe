@@ -12,7 +12,7 @@ import { foodModel, foodPhoto, foodPhotos } from './foodModel.js'
 import { merge, part, plain } from './foodParts.js'
 import { food, fromFire, isFood, left } from './foodPlan.js'
 import { isFind } from './foragePlan.js'
-import { garments } from './garments.js'
+import { allGarments, originals } from './garments.js'
 import { gestureGlove } from './handModel.js'
 import { addCuff, trimColor, woolColor } from './handWool.js'
 import { isHat } from './hats.js'
@@ -45,6 +45,7 @@ export const inspectedId = s => s.inspectId ?? (s.food || heldItem(s) || (s.flas
 // leaves the actual hands and their active poses untouched.
 export function inspectSnapshot(s, bag, id = inspectedId(s)) {
   const snap = { inspectId: id }
+  if (id === originals.top.id) snap.jacketSlot = bag?.jacketSlot ?? 0
   if (isFood(id)) {
     snap.food = id
     const portions = bag?.portions?.(id)
@@ -128,10 +129,10 @@ export function applyInspectionBitmap(s, bitmap) {
 
 // Cut each garment from the very same rest pose as the player.
 // Keep only those triangles, so there is no invisible head above a shoe.
-function garment(id) {
-  const slot = garments[id]?.slot, top = slot === 'top' || id === 'coat'
-  const outfit = slot ? { [slot]: id } : { coat: canvasColor }
-  const { geometry } = bodyShape(0, { own: true, hatless: true, ...outfit })
+function garment(id, playerSlot = 0) {
+  const slot = allGarments[id]?.slot, top = slot === 'top' || id === 'coat'
+  const outfit = !slot ? { coat: canvasColor } : id === originals[slot].id ? {} : { [slot]: id }
+  const { geometry } = bodyShape(playerSlot, { own: true, hatless: true, ...outfit })
   const { index, attributes: { skinIndex, color } } = geometry
   const cloth = new T.BufferGeometry(), vertices = [], swatch = new T.Color()
   function keep(at, materialIndex) {
@@ -381,7 +382,7 @@ function inHand(s, id) {
     if (story() && s.luggageTag) pack.add(packTag(s.claimMark))
     return pack
   }
-  if (garments[id]?.slot) return garment(id).rotateX(.1).rotateY(Math.PI - .3)
+  if (allGarments[id]?.slot) return garment(id, s.jacketSlot).rotateX(.1).rotateY(Math.PI - .3)
   if (['coat', 'legs', 'hands', 'felt', 'rubber', 'studs'].includes(id)) return clothes(id, s)
   if (id === 'light') {
     const { item, lens } = torchHand(s.lightGrade).userData

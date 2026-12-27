@@ -61,6 +61,29 @@ test('packed equipment occupies the selected cell, can move between rows and lea
   assert.equal(back.position('coat'), undefined)
 })
 
+test('both starter pieces stow before a shop visit and survive reload and midnight', t => {
+  const { s, cells, load } = pack(t)
+  const bag = load()
+  assert.ok(changeWear(s, bag, 'coat', null))
+  assert.ok(changeWear(s, bag, 'legs', null))
+  assert.equal(changeWear(s, bag, 'coat', null), false)
+  assert.equal(changeWear(s, bag, 'legs', 'starterJacket'), false)
+  bag.moveCells(['starterJacket', 6], ['starterTrousers', 19])
+  const saved = load()
+  assert.equal(saved.top, 'baseTop')
+  assert.equal(saved.bottom, 'baseBottom')
+  assert.equal(saved.state().wardrobe, undefined)
+  assert.equal(cells(saved)[6], 'starterJacket')
+  assert.equal(saved.itemAt('7'), undefined)
+  assert.equal(cells(saved)[19], 'starterTrousers')
+  saved.nextDay()
+  const again = load()
+  assert.ok(changeWear(s, again, 'coat', 'starterJacket'))
+  assert.ok(changeWear(s, again, 'legs', 'starterTrousers'))
+  assert.equal(load().state().outfit, undefined)
+  assert.ok(!cells(load()).some(id => id?.startsWith('starter')))
+})
+
 test('unworn clothes keep their pocket on reload and swap without taking a hotkey', t => {
   const { s, cells, load } = pack(t, { wardrobe: ['puffer', 'teal', 'jeans'], outfit: { top: 'teal', bottom: 'jeans' } })
   const bag = load()
@@ -77,6 +100,11 @@ test('unworn clothes keep their pocket on reload and swap without taking a hotke
   assert.equal(cells(load())[5], null)
   assert.equal(load().position('puffer'), undefined)
   assert.equal(load().position('jeans'), undefined)
+  const swap = load()
+  swap.moveCells(['starterJacket', 16])
+  assert.ok(changeWear(s, swap, 'coat', 'starterJacket'))
+  assert.equal(cells(load())[16], 'puffer')
+  assert.ok(!cells(load()).includes('starterJacket'))
 })
 
 test('a helmet returned to its peg frees its square and damaged placements do not hide items', t => {

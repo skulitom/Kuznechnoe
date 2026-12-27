@@ -298,6 +298,10 @@ test('a step shares only the worn garments, and each rail has its own numbers', 
   assert.deepEqual(readPosition(text), expected)
   assert.deepEqual(readPosition(passOn(short, readPosition(short, true))), expected)
   assert.deepEqual(position({ ...s, top: 'jeans', bottom: 'teal' }, player), usual)
+  const plain = position({ ...base, top: 'baseTop', bottom: 'baseBottom' }, player)
+  assert.deepEqual(plain, { ...usual, top: 4, bottom: 2 })
+  const packet = shorten(JSON.stringify(plain))
+  assert.deepEqual(readPosition(passOn(packet, readPosition(packet, true))), { ...usual, top: 'baseTop', bottom: 'baseBottom' })
   const covered = position({ ...s, canvas: true }, player)
   assert.deepEqual(covered, { ...usual, canvas: true, bottom: 0 })
   assert.deepEqual(readPosition(passOn(JSON.stringify({ ...covered, top: 0 }))), { ...usual, canvas: true, bottom: 'jeans' })
@@ -319,7 +323,7 @@ test('a guest changing clothes without walking is seen by the host and the other
     const changed = poseActions()
     changed(guest.s, player)
     assert.ok(seen())
-    for (const change of [{ top: 'hoodieOrange' }, { canvas: true }, { canvas: false }, { bottom: undefined }, { top: undefined }]) {
+    for (const change of [{ top: 'hoodieOrange' }, { canvas: true }, { canvas: false }, { top: 'baseTop', bottom: 'baseBottom' }, { bottom: undefined }, { top: undefined }]) {
       Object.assign(guest.s, change)
       assert.ok(changed(guest.s, player))
       assert.ok(!changed(guest.s, player))
