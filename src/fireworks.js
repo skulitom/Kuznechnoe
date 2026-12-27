@@ -126,11 +126,19 @@ function burstTime(shot) {
   return ascent
 }
 
-export function fireworks({ s, player, bag, inside, sound, send }) {
+export function fireworks({ s, player, bag, inside, sound, send, ringEars }) {
   const shells = [], recent = []
   if (s) s.planted ??= []
   let cooldown = 0
   let countdown = 5, volley = 0
+  function burst({ peak, rare, seed }) {
+    sound('burst', peak, rare, seed)
+    if (!ringEars || s.mode !== 'walk' || (!player.onRoof && inside(s.x, s.z))) return
+    // A launch at your feet is safe. Only the point of detonation counts,
+    // including shells that burst early at the edge of the walkable map.
+    const up = peak.y - player.surface(s.x, s.z) - s.jump
+    if (Math.hypot(peak.x - s.x, up, peak.z - s.z) < 12) ringEars()
+  }
   function receive(shot) {
     // A small allowance for transit on synchronised clocks. If the clocks
     // differ substantially, begin on receipt instead of skipping the show.
@@ -146,7 +154,7 @@ export function fireworks({ s, player, bag, inside, sound, send }) {
     if (peakAt < ascent) shell.edge = edgeNormal(peak.x, peak.z)
     shells.push(shell)
     sound(shot.fuse ? 'fuse' : 'launch', shot)
-    if (shell.age >= peakAt) sound('burst', peak, shot.rare, shot.seed)
+    if (shell.age >= peakAt) burst(shell)
   }
   // The rare one in your hand, by its number.
   const special = () => isRare(s.food) && bag.portions(s.food) > 0 ? rareNumber(s.food) : 0
@@ -242,7 +250,7 @@ export function fireworks({ s, player, bag, inside, sound, send }) {
       }
       shell.age += dt
       if (previous < 0 && shell.age >= 0) sound('launch', shell)
-      if (previous < shell.peakAt && shell.age >= shell.peakAt) sound('burst', shell.peak, shell.rare, shell.seed)
+      if (previous < shell.peakAt && shell.age >= shell.peakAt) burst(shell)
       if (shell.age >= shell.peakAt + styleOf(shell).lasts) shells.splice(i, 1)
     }
     return true

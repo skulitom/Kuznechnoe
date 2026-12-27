@@ -3,6 +3,7 @@ import { mast, galleryRails } from './mastPlan.js'
 import { schoolFrontObstacles } from './schoolFrontPlan.js'
 import { seatTaken, walkers } from './partyPlayers.js'
 import { sprintSpeed } from './resistance.js'
+import { gripFactor } from './remedy.js'
 import { shopId as marketId, lid as marketLid, shopBlocked, shopCoords, doorPlanes, inShop } from './marketPlan.js'
 import { hatch } from './pioneerGreen.js'
 import { pionerskaya, streetObstacles } from './pionerskayaPlan.js'
@@ -1347,11 +1348,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (firm > .7 && (against || c.lift > 0)) tell('tight')
     }
     const going = !c.rest && Math.hypot(right, back) > .1
+    const strength = gripFactor(s)
     while (dt > 1e-9) {
       const t = Math.min(1 / 60, dt)
       dt -= t
       const { x, z } = c
-      const event = hands.advance(c, t, c.side, c.lift, run, s.arms)
+      const event = hands.advance(c, t, c.side, c.lift, run, s.arms, strength)
       // The rocks go on past the edge of the open land, but nobody could walk there. Along it is fine.
       const outside = (x, z) => obstacle(x, z, true, c.y + .1) === 'edge'
       if (outside(c.x, c.z) && !outside(x, z)) {
@@ -1374,7 +1376,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       s.crouch *= Math.exp(-14 * t)
       if (s.crouch < .01) s.crouch = 0
       s.jump = lifted(c.x, c.y, c.z)
-      s.arms = clamp(s.arms - hands.strain(c, going, run) * t, 0, 1)
+      const strain = hands.strain(c, going, run)
+      s.arms = clamp(s.arms - (strain < 0 ? strain * strength : strain) * t, 0, 1)
       if (c.caught) tell(c.caught.hand ? 'hold' : 'foot', c.caught)
       if (c.kick) tell('kick')
       if (event?.over && mount(c.x, c.z, c.y, event.over)) break
@@ -1700,7 +1703,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     if (s.arms < 1) {
       // The arms recover quickly on firm ground.
-      if (!s.jump) s.arms = Math.min(1, s.arms + .3 * dt)
+      if (!s.jump) s.arms = Math.min(1, s.arms + .3 * gripFactor(s) * dt)
       if (s.arms > .5) spent = 0
       changed = true
     }

@@ -87,12 +87,13 @@ export function tremor({ elapsed, ground, air, distance, bearing = 0, ahead = 0,
   }
 }
 
-export function quarryEvents({ state, buildings, inside, feel, hear, send, random = Math.random }) {
+export function quarryEvents({ state, buildings, inside, feel, hear, send, random = Math.random, ringEars }) {
   const interval = () => (7 + 7 * random()) * 60
-  let next = interval(), cooldown = 0, event = null
+  let next = interval(), cooldown = 0, event = null, heard = false
   function trigger(remote = false) {
     if (cooldown > 0 || state.mode !== 'walk') return false
     event = { ...blastAt(buildings, state, inside()), elapsed: 0 }
+    heard = false
     // From the far side of the map, wait for this one to be heard first.
     cooldown = Math.max(blastCooldown, event.air + 1)
     next = interval()
@@ -111,13 +112,15 @@ export function quarryEvents({ state, buildings, inside, feel, hear, send, rando
         return false
       }
       if (event) {
-        const { air } = event, before = event.elapsed, trembled = tremor(event)
+        const { air } = event, trembled = tremor(event)
         event.elapsed += dt
-        if (before < air && event.elapsed >= air) {
+        if (!heard && event.elapsed >= air) {
+          heard = true
           // The walker may have turned, or gone indoors, while it travelled.
-          const { rattle, pan, bearing, ahead, inside: sheltered } = blastAt(buildings, state, inside())
+          const { rattle, pan, bearing, ahead, distance, inside: sheltered } = blastAt(buildings, state, inside())
           Object.assign(event, { rattle, pan, bearing, ahead, inside: sheltered })
           hear(event)
+          if (!sheltered && distance < 300) ringEars?.()
         }
         // Only draw extra frames while something moves.
         const moving = !!(trembled || tremor(event))

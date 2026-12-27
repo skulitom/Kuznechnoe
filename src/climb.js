@@ -609,7 +609,7 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
   //   { across }  the hands are on top of something thin, and there is room behind it, see `thin`
   //   { off }     there is no wall here any more
   //   { slip }    a boot or a hand came off, and the body dropped a little
-  function advance(c, t, side, lift, hurry, arms) {
+  function advance(c, t, side, lift, hurry, arms, gripFactor = 1) {
     if (c.ladder) return steps.advance(c, t, side, lift, hurry, arms, floorAt)
     look(c)
     const slippery = max(wet(c.x, c.y, c.z), 0.7 * cold())
@@ -620,7 +620,8 @@ export function climber({ ladders = [], faces, ropes, floorAt, wet = () => 0, co
     c.turning = 0
     swing(c, t)
     const planted = lh.t === 1 && rh.t === 1
-    c.hold += ((worth(lh.q, slippery) + worth(rh.q, slippery)) / 2 - c.hold) * (1 - exp(-8 * t))
+    const hold = (worth(lh.q, slippery) + worth(rh.q, slippery)) / 2
+    c.hold += (hold * gripFactor - c.hold) * (1 - exp(-8 * t))
     c.lean += (leaning(u, v) - c.lean) * (1 - exp(-6 * t))
     const slab = ease(0.08, 0.55, c.lean), roof = ease(0.03, 0.5, -c.lean)
     // Reach, then pull. A steady glide would feel like a lift.

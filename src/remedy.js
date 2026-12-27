@@ -1,8 +1,16 @@
+import { story } from './gameMode.js'
+
 // Nettles sting, and every child in the yard knew what came next: find a plantain
-// by the path, put a leaf on the place, and it hurts less. It is a custom of
-// childhood and a kind thing to do for a friend. Nothing is counted or lost: the
-// smart passes by itself, and nobody is slowed down by it.
+// by the path, put a leaf on the place, and it hurts less.
 const { hypot, max, min } = Math
+
+// The worse of the two conditions limits grip and recovery. Neither
+// takes strength away instantly or stops someone walking to a plantain.
+export function gripFactor(s) {
+  if (!story()) return 1
+  if (s.shocked > 0) return .5
+  return s.sore === 'sting' && s.smart > 0 ? .75 : 1
+}
 
 // Seconds until it has passed by itself.
 export const smartTime = 75
@@ -10,6 +18,10 @@ export const smartTime = 75
 export const lookTime = 2.6
 // Laying the leaf on: when it touches, when the other hand lets go, and the end.
 export const layTime = 3.8, pressAt = 1, letGo = 2.1
+// Once the leaf touches, the treatment has been paid for. A reload
+// during the rest of the animation must not bring back the sting.
+export const stingSeconds = s => s.sore === 'sting' && !(s.laying >= pressAt && s.laying < layTime)
+  ? Math.ceil(s.smart * smartTime - 1e-9) : 0
 // Whoever wades through a whole bed is stung once, not at every stalk.
 const quiet = 9
 // One slip in three ends with a scraped hand.
@@ -23,17 +35,18 @@ export const soreness = s => s.laying < layTime ? 3 : s.ache < lookTime ? 2 : s.
 
 // `near` lists the plants around the player. `said` hears of each new hurt and
 // `cried` of a friend's close by.
-export function remedyPlay({ s, player, near = () => [], friends = () => [], sound = () => {}, said = () => {}, eased = () => {}, cried = () => {}, random = Math.random }) {
+export function remedyPlay({ s, player, near = () => [], friends = () => [], sound = () => {}, said = () => {}, eased = () => {}, cried = () => {}, random = Math.random, paused = () => false }) {
   let rest = 0, last = { x: s.x, z: s.z }, slips = s.slips ?? 0, stung = 0, healed = 0
   const sorry = new Set()
-  Object.assign(s, { sore: null, smart: 0, ache: lookTime, laying: layTime, tended: false })
+  if (!story() || s.sore !== 'sting') Object.assign(s, { sore: null, smart: 0 })
+  Object.assign(s, { ache: lookTime, laying: layTime, tended: false })
   const free = () => s.mode === 'walk' && !s.swimming && !player.climbing && !s.wave && !s.binoculars
 
   function hurt(kind) {
     if (kind === 'graze' && s.gloves || kind === 'sting' && s.gaiters) return false
     rest = quiet
     // Another stalk while the first still smarts only keeps it going.
-    const fresh = s.smart < .5
+    const fresh = s.smart < .5 || story() && kind === 'sting' && s.sore === 'graze'
     s.smart = 1
     if (!fresh || s.laying < layTime) return
     s.sore = kind
@@ -86,6 +99,7 @@ export function remedyPlay({ s, player, near = () => [], friends = () => [], sou
 
   function step(dt) {
     listen()
+    if (s.sore === 'sting' && story() && (s.mode !== 'walk' || s.seat?.woken || paused())) return false
     rest = max(0, rest - dt)
     let moving = brush()
     if ((s.slips ?? 0) !== slips) {

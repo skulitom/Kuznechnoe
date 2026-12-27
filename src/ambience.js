@@ -443,13 +443,21 @@ export function passingTrain(context, stage, output, state) {
   }
 }
 
+const clearEars = 20000
+
+// A dive muffles more than a close blast. Surfacing restores only the
+// frequencies the walker can hear at that point in the recovery.
+export function hearingCutoff({ crouch, immersion, ringingEars }) {
+  if (under({ crouch, depth: immersion }) > .5) return 520
+  return ringingEars > 0 ? 1050 : clearEars
+}
+
 export function walkAmbience(data, state, notify, earHeight = () => 0, ground = footing(data), pools, subtitles) {
   const Context = window.AudioContext || window.webkitAudioContext
   const mixAt = natureMap(data), humsAt = humMap(data)
   const draining = roofRunoff()
   const tracks = new Map()
-  const clearEars = 20000
-  let context, master, depths, submerged = false, breeze, stage, mix, pauseTimer, last
+  let context, master, earFilter, cutoff = clearEars, breeze, stage, mix, pauseTimer, last
   let muted = readPreference('nature') === 'off',
     active = false,
     away = false,
@@ -1378,10 +1386,10 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     if (state.deck && Math.hypot(state.deck.x - state.x, state.deck.z - state.z) < 8) foley.prepareDeck()
     fireworks.update(friends, crackers, shells)
     syncSpray()
-    const below = under({ crouch: state.crouch, depth: state.immersion }) > .5
-    if (below !== submerged) {
-      submerged = below
-      depths.frequency.setTargetAtTime(below ? 520 : clearEars, context.currentTime, below ? .05 : .09)
+    const hz = hearingCutoff(state)
+    if (hz !== cutoff) {
+      earFilter.frequency.setTargetAtTime(hz, context.currentTime, hz < cutoff ? .05 : .12)
+      cutoff = hz
     }
     syncHearth()
     syncDeck()
@@ -1469,11 +1477,10 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         context = new Context()
         master = context.createGain()
         master.gain.value = 0
-        // Under water everything but the bubbles goes dull.
-        depths = context.createBiquadFilter()
-        depths.type = 'lowpass'
-        depths.frequency.value = clearEars
-        master.connect(depths).connect(limiter(context))
+        earFilter = context.createBiquadFilter()
+        earFilter.type = 'lowpass'
+        earFilter.frequency.value = cutoff = hearingCutoff(state)
+        master.connect(earFilter).connect(limiter(context))
         breeze = context.createGain()
         breeze.connect(master)
         stage = soundStage(context, master)

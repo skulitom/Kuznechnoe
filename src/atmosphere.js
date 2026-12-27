@@ -229,7 +229,12 @@ export function mistOver(uniforms, survey) {
 }
 
 // The fourth component of the existing light uniform doubles as the switch.
-export const beamMode = s => s.mode === 'walk' && s.flashlight ? 1 + (s.lightGrade ?? 0) : 0
+export function beamMode(s, reduced = false) {
+  if (s.mode !== 'walk' || !s.flashlight) return 0
+  // Two slow interruptions, without changing the switch or the lamp upgrade.
+  if (!reduced && (s.shocked > 7 || s.shocked > 3 && s.shocked <= 4)) return 0
+  return 1 + (s.lightGrade ?? 0)
+}
 
 // Reconstruct the point in camera space from perspective depth. This also
 // reaches the custom grass, water and tree shaders without another scene pass.

@@ -36,7 +36,7 @@ export function bangKick(age, power, reduced) {
   return { pitch: .024 * fade * sin(47 * age), roll: .011 * fade * sin(31 * age + .6) }
 }
 
-export function crackerPlay({ s, player, bag, rooms, sound = () => {}, send = () => {}, spent = () => {}, bangs: heard = () => {}, force = () => 0, drawn, reduced }) {
+export function crackerPlay({ s, player, bag, rooms, sound = () => {}, send = () => {}, spent = () => {}, bangs: heard = () => {}, force = () => 0, drawn, reduced, ringEars }) {
   const live = [], blasts = []
   let time = 0, bangs = 0
   let lit = null, queued = false, hand = null, jolt = null
@@ -172,12 +172,14 @@ export function crackerPlay({ s, player, bag, rooms, sound = () => {}, send = ()
     blasts.push(b)
     bangs++
     // How far above or below it is matters on a staircase.
-    const up = y - player.surface(s.x, s.z) - s.jump
+    const feet = player.surface(s.x, s.z) + s.jump
+    const up = y - feet
     noise(p.wet ? kind === 'owls' ? 'depth' : 'plunk' : kind === 'owls' ? 'boom' : 'pop', { ...b, up: at ? up : 0 })
     heard(b)
     if (s.mode !== 'walk') return
     const far = hypot(x - s.x, up, z - s.z)
     const power = kind === 'owls' ? 1 - far / 13 : .3 * (1 - far / 2.6)
+    if (ringEars && power > 0 && !p.wet && room(s.x, feet + eyeHeight(s), s.z)?.name === b.room) ringEars()
     if (power > 0 && power >= (jolt ? jolt.power * (1 - (time - jolt.time) / .42) : 0)) jolt = { time, power }
   }
 

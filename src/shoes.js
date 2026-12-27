@@ -35,7 +35,7 @@ export const layerNames = {
 const withPoints = (id, ru, en) => resistanceNote(id).map((note, i) => (i ? en : ru) + ' ' + note)
 export const layerNotes = {
   coat: withPoints('coat', `Урон от ушибов при падении −${bruiseProtection}.`, `Reduces bruising from falls by ${bruiseProtection} HP.`),
-  hands: withPoints('hands', 'При падении на скользкой тропе ладони останутся целы.', 'Keep your palms from getting scraped when you slip.'),
+  hands: withPoints('hands', 'Защита от ссадин, заражения и эффекта «Удар током».', 'Prevent scraped palms, infection and the Shocked effect.'),
   legs: withPoints('legs', 'Крапива больше не жалит. От крапивы поступила жалоба.', 'Nettle stings blocked. The nettles have appealed.'),
 }
 export const fittingRack = [...shoeRack, ...layerRack, ...hatRack]

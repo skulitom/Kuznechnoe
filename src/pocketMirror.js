@@ -89,8 +89,8 @@ function reflection(slot, hat, helmet, hurt, resting) {
 
 const effectAdvice = {
   infected: [
-    `Загадочный вирус с ферритовой антенны вдвое замедляет восстановление. Брусника или морс сокращают заражение на ${reliefSeconds} с. Надевайте перчатки.`,
-    `A mysterious virus from the ferrite aerial halves healing. Lingonberries or berry mors cut ${reliefSeconds}s off the timer. Wear gloves next time.`,
+    `Вирус с ферритовой антенны вдвое замедляет лечение. Телепортация раздвоит вас. Брусника или морс сократят заражение на ${reliefSeconds} с.`,
+    `A mysterious virus from the ferrite aerial halves healing. Lingonberries or berry mors cut ${reliefSeconds}s off the timer. Teleporting will split you in two.`,
   ],
   poisoned: ['Трясина отнимает 1 ед. здоровья в секунду до 35. Минеральная вода снимает отравление.',
     'Bog poisoning drains 1 HP per second down to 35 HP. Mineral water clears it.'],
@@ -98,6 +98,14 @@ const effectAdvice = {
     `После падения скорость снижена на 30%. Молоко или кефир ускорят заживление на ${reliefSeconds} с.`,
     `The fall slows you by 30%. Milk or kefir shortens recovery by ${reliefSeconds}s.`,
   ],
+  shocked: ['Хватка ослабла вдвое. Фонарик барахлит. Телепортация раздвоит вас.',
+    'Grip and arm recovery are halved. Your flashlight may cut out. Teleporting will split you in two.'],
+  splintered: ['Карта доставила вас дважды. Присядьте на скамейку, чтобы быстрее прийти в себя. До этого телепортация недоступна.',
+    'The map delivered you twice. Sit on a bench to recover faster. You can teleport again when your double fades.'],
+  ringingEars: ['После близкого взрыва звуки приглушены. Слух вернётся сам. Ушанка вдвое сокращает время восстановления.',
+    'A nearby blast muffled your hearing. It will clear on its own. An ushanka halves recovery time.'],
+  soaked: ['Быстрее мёрзнете и остываете. Удар током отнимет 8 ед. здоровья. Обсохните в помещении или у костра.',
+    'You chill faster and cool off faster. A shock costs 8 HP. Dry off indoors or by a campfire.'],
   haste: [`Шоколад или кофе ускоряют ходьбу и бег на ${hastePercent}%.`, `Chocolate or coffee boosts walking and running speed by ${hastePercent}%.`],
   tank: [`Пельмени или рыба с костра дают ${tankHP} временных ед. здоровья. Они расходуются первыми.`,
     `Pelmeni or campfire fish give ${tankHP} temporary HP. These absorb damage first.`],
@@ -125,10 +133,13 @@ function ailments(s, h) {
   if (s.limp > 0) list.push([Footprints, tr('Хромота', 'Limping') + remaining(s.limp)])
   if (s.arms < tired) list.push([BicepsFlexed, tr('Устали руки', 'Tired arms'), tr('Отдохните на уступе.', 'Rest on a ledge.')])
   if (s.smart > 0) {
-    const sore = s.sore === 'graze' ? tr('Ссадина', 'Grazed hand') : tr('Ожог крапивой', 'Nettle sting')
+    const sore = s.sore === 'graze' ? tr('Ссадина', 'Grazed hand') : effectName('stung')
     const tending = s.laying < layTime
     list.push([Leaf, sore + (tending ? '' : remaining(s.smart * smartTime)), tending ?
-      tr('Прикладываем подорожник.', 'Applying plantain.') : tr('Приложите лист подорожника.', 'Try a plantain leaf.')])
+      tr('Прикладываем подорожник.', 'Applying plantain.') : story() && s.sore === 'sting' ?
+      tr('Хватка и восстановление сил рук слабее на 25%. Приложите лист подорожника. Гетры защищают от крапивы.',
+        'Grip and arm recovery are down 25%. Apply a plantain leaf. Gaiters prevent stings.') :
+      tr('Приложите лист подорожника.', 'Try a plantain leaf.')])
   }
   if (s.worn?.length) list.push([Flower2, tr('Репьи на одежде', 'Burs on clothes') + ' × ' + s.worn.length,
     tr('Стряхните их на прогулке.', 'Brush them off on your walk.')])

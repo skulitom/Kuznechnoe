@@ -686,7 +686,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   } }) })
   const spray = sprayView(scene, camera, H, partySize - 1)
   drawUrns(scene, H)
-  const showActivities = activityViews({ scene, camera, reduced, prepare: materials.prepare, floor, picker, stuckCar, climate })
+  const showActivities = activityViews({ scene, camera, reduced, calm, prepare: materials.prepare, floor, picker, stuckCar, climate })
   cats.explore({ snowDepth })
   const showDrifts = snowDrifts(scene, snowDepth, assets.grits, shade)
   const showSnow = snowView(scene, camera, trodden, reduced, snowDepth)
@@ -831,7 +831,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // Use physical pixels and the final lens, including binoculars and seated views.
     climate.flashlight.value.set(
       pixels.width / 2, pixels.height / 2, 2 / (pixels.height * camera.projectionMatrix.elements[5]),
-      beamMode(state),
+      beamMode(state, reduced || calm),
     )
     showThings(things, mode === 'walk' ? camera.position : null, time, state.season === 3)
     showGlass(things, mode === 'walk' ? camera.position : null)

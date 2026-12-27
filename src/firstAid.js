@@ -1,8 +1,9 @@
-import { expose, freshExposure, sip } from './exposure.js'
+import { freshExposure, sip } from './exposure.js'
 import { injuries } from './injury.js'
 import { pharmacy, counter } from './pharmacyPlan.js'
 import { story } from './gameMode.js'
 import { foodBonus, foodRecovery, instantRecovery, mealRecovery } from './provisions.js'
+import { smartTime, stingSeconds } from './remedy.js'
 
 const [x, z] = pharmacy.point(counter.left + .86, counter.front + .06)
 const windowAt = { x, z, y: pharmacy.level + 1.1 }
@@ -13,6 +14,9 @@ export function firstAid({ s, bag, sound }) {
   if (story()) s.thermal = freshExposure()
   let supply = bag.visits?.pocket ? 3 : 2
   const stored = bag.care?.foodRecovery
+  const savedSting = bag.care?.sting
+  let sting = story() && Number.isInteger(savedSting) && savedSting > 0 && savedSting <= smartTime ? savedSting : 0
+  if (sting) Object.assign(s, { sore: 'sting', smart: sting / smartTime })
   let energy = story() && Number.isFinite(stored) && stored > 0 && stored <= mealRecovery ? stored : 0
   function useFood(points) {
     const used = Math.min(energy, points)
@@ -27,7 +31,9 @@ export function firstAid({ s, bag, sound }) {
   const status = () => ({ ...patient.status(), dressings, ...(energy && { foodRecovery: Math.ceil(energy) }) })
   const save = () => {
     const injury = patient.record()
-    bag.saveCare(injury || dressings < supply || energy ? { injury, dressings, ...(energy && { foodRecovery: energy }) } : null)
+    sting = stingSeconds(s)
+    bag.saveCare(injury || dressings < supply || energy || sting
+      ? { injury, dressings, ...(energy && { foodRecovery: energy }), ...(sting && { sting }) } : null)
   }
   function target(offBy) {
     if (reserved || dressings === supply || s.mode !== 'walk' || s.jump || s.seat || !pharmacy.inside(s.x, s.z)) return
@@ -44,6 +50,10 @@ export function firstAid({ s, bag, sound }) {
   }
   return {
     status, target, applyEffect,
+    mapArrival() {
+      const effects = patient.status().effects
+      return !!(effects?.infected || effects?.shocked) && applyEffect('splintered')
+    },
     salvage(id) {
       return id === 'ferrit' && !s.gloves && applyEffect('infected')
     },
@@ -69,10 +79,9 @@ export function firstAid({ s, bag, sound }) {
     },
     step(dt) {
       const before = energy
-      const danger = story() ? expose(s, dt) : 0
       // Save along with the health bar and once more if the very last
       // fraction ran out between two whole points of health.
-      if (!patient.step(dt, danger) && !(before && !energy)) return false
+      if (!patient.step(dt) && !(before && !energy) && (!story() || sting === stingSeconds(s))) return false
       save()
       return true
     },
@@ -112,6 +121,7 @@ export function firstAid({ s, bag, sound }) {
     dawn() {
       reserved = null
       energy = 0
+      if (s.sore === 'sting') Object.assign(s, { sore: null, smart: 0 })
       if (s.thermal) Object.assign(s.thermal, freshExposure())
       patient.reset()
       dressings = supply

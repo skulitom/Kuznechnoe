@@ -1,4 +1,5 @@
-import { ailments } from './ailments.js'
+import { ailments, durations } from './ailments.js'
+import { expose } from './exposure.js'
 import { felt, sprawls } from './falling.js'
 import { story } from './gameMode.js'
 import { bruiseProtection } from './resistance.js'
@@ -27,7 +28,11 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
   const health = () => hp === 0 || hp === 100 ? hp : max(1, min(99, round(hp)))
   const seconds = () => wait ? max(1, ceil(wait - 1e-9)) : 0
   function pace() {
-    s.hurtRest = wait > 0
+    s.shocked = effects.remaining('shocked')
+    s.splintered = effects.remaining('splintered')
+    s.ringingEars = effects.remaining('ringingEars')
+    s.soaked = effects.remaining('soaked')
+    s.hurtRest = wait > 0 || s.shocked > durations.shocked - .7
     s.effectPace = effects.pace
     s.hurtPace = max(.45, .45 + .55 * hp / 100 - (bleed ? .08 : 0))
   }
@@ -102,7 +107,9 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
   const bandage = () => treat(true)
 
   function applyEffect(id) {
-    if (!walking() || !effects.apply(id)) return false
+    if (!walking() || id === 'shocked' && (s.gloves || s.shocked || wait)) return false
+    if (!effects.apply(id, !s.helmet && s.hat === 'ushanka')) return false
+    if (id === 'shocked' && s.soaked) hp = max(1, hp - effects.absorb(8))
     pace()
     return true
   }
@@ -173,15 +180,15 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
     if (hp >= 100 - 1e-9) heal()
   }
 
-  function step(dt, danger = 0) {
+  function step(dt) {
     const distance = hp < 100 ? hypot(s.x - x, s.z - z) : 0
     x = s.x
     z = s.z
     if (!walking() || !Number.isFinite(dt) || dt <= 0) return false
     if (s.stuck !== 'bog') bogTime = 0
-    if (hp === 100 && !changed && !danger && s.stuck !== 'bog' && !effects.active) return false
     // Waking in bed preserves injuries until the walker gets up.
     if (s.seat?.woken) dt = min(dt, wait)
+    if (dt && effects.environment(s, seated())) changed = true
     const before = health(), left = seconds(), bleeding = !!bleed, bonus = ceil(effects.bonus)
     const speed = distance < 14 * dt ? distance / dt : 0
     const moving = !seated() && (s.jump || s.climb || s.swimming || speed > .35)
@@ -190,7 +197,8 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
       const bog = s.stuck === 'bog' && bogTime < 3
       const span = effects.interval(bog ? min(dt, 3 - bogTime) : dt)
       dt -= span
-      progress(span, max(0, danger - dt), moving, speed)
+      const danger = expose(s, span, effects.remaining('soaked'))
+      progress(span, danger, moving, speed)
       if (effects.step(span)) changed = true
       if (bog) {
         bogTime += span

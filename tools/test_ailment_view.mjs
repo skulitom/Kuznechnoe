@@ -68,3 +68,23 @@ test('the walk indicator handles temporary effects at full health and keeps the 
   assert.doesNotMatch(button.innerHTML, /\+25/)
   assert.doesNotMatch(button.title, /Tank/)
 })
+
+test('each new hazard has its own icon, localized hover advice and no visible caption', () => {
+  const bag = pocket(() => {}, () => ({ getItem: () => null, setItem() {} }), null)
+  const s = { mode: 'walk', arms: 1, sore: 'sting', smart: .5 }
+  const h = { health: 100, dressings: 2, effects: { shocked: 7, splintered: 28, ringingEars: 4, soaked: 44 } }
+  const view = () => {
+    const icons = new Set()
+    const html = pocketMirror({ s, bag, aid: { status: () => h, capacity: 2 },
+      icon: (shape, size) => { if (size === 23) icons.add(shape); return '<svg/>' }, slot: 0, used: 0 })
+    const strip = html.split('class="effectStrip">')[1].split('<span class="mirrorStats">')[0]
+    assert.equal(strip.replace(/<[^>]+>/g, '').trim(), '')
+    assert.ok(icons.size >= 5)
+    return Array.from(strip.matchAll(/role="img" aria-label="([^"]+)" aria-description="([^"]+)"/g))
+  }
+  const rows = view()
+  assert.deepEqual(rows.map(([, label]) => label), ['Nettle sting · 38s', 'Shocked · 7s', 'Splintered · 28s', 'Ringing ears · 4s', 'Soaked · 44s'])
+  for (const [i, help] of [/plantain/, /flashlight/, /bench/, /ushanka/, /campfire/].entries()) assert.match(rows[i][2], help)
+  toggleLanguage()
+  assert.deepEqual(view().map(([, label]) => label), ['Ожог крапивой · 38 с', 'Удар током · 7 с', 'Раздвоение · 28 с', 'Звон в ушах · 4 с', 'Промокли · 44 с'])
+})

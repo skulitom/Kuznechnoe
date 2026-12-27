@@ -8,6 +8,7 @@ import { climbPlay, tired } from '../src/climbPlay.js'
 import { climbView } from '../src/climbView.js'
 import { bark } from '../src/cragField.js'
 import { bends, buckles, dipAt, felt, landing, sore, sprawls } from '../src/falling.js'
+import { play } from '../src/gameMode.js'
 import { graniteField } from '../src/granite.js'
 import { surfaces } from '../src/surfaces.js'
 import { keepOnCard } from '../src/onCard.js'
@@ -204,6 +205,30 @@ test('a hat never multiplies climbing effort, even in cold or heat', () => {
   for (const more of [{ timeOfDay: 'night' }, { weather: 'rain' }])
     assert.equal(effort(1, 'pompom', more), effort(1, null, more))
   assert.equal(effort(2, 'cap'), effort(2, null))
+})
+
+test('stings and shocks weaken handholds and slow recovery only in the story', t => {
+  t.after(() => play('explore'))
+  function climb(condition) {
+    const { s, p, go } = visitor(8, condition)
+    s.arms = .4
+    go(1, 0, 0)
+    const recovery = s.arms - .4
+    s.arms = 1
+    p.jump()
+    assert.ok(go(6, 0, -1, { until: () => s.climb && s.jump > 1.5 }))
+    return { recovery, grip: s.climb.hold }
+  }
+  const sting = { sore: 'sting', smart: .6 }
+  play('tuesday')
+  const healthy = climb({}), stung = climb(sting), shocked = climb({ shocked: 3 })
+  assert.ok(Math.abs(stung.recovery - healthy.recovery * .75) < 1e-9)
+  assert.ok(Math.abs(shocked.recovery - healthy.recovery * .5) < 1e-9)
+  assert.ok(shocked.grip < stung.grip && stung.grip < healthy.grip)
+  assert.deepEqual(climb({ ...sting, shocked: 3 }), shocked)
+  assert.deepEqual(climb({ sore: 'graze', smart: 1 }), healthy)
+  play('explore')
+  assert.deepEqual(climb(sting), healthy)
 })
 
 test('own hands and boots are drawn on the holds and hidden everywhere else', () => {

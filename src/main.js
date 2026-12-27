@@ -1618,6 +1618,13 @@ function openCopy() {
   }
 }
 
+function mapArrival() {
+  if (!aid?.mapArrival()) return false
+  tell(tr('Карта доставила вас дважды. Посидите на скамейке, пока не останется один.',
+    'The map delivered you twice. Sit on a bench until there’s only one of you.'), 4200)
+  return true
+}
+
 function handleCopy(button, map = false) {
   if (friends.waiting || turningDay || !modal.open || !modal.contains(button) ||
     (map ? !views.overWalk || s.mode !== 'map' : s.mode !== 'walk')) return
@@ -1643,7 +1650,7 @@ function handleCopy(button, map = false) {
     s.passenger = { id: 'carbon', x: s.x, z: s.z, yaw: s.yaw, left: 4 }
     friends.moved(true)
     ambience.forage('clunk', s)
-    tell(tr('Копия погашена. Оригинал на месте.', 'Original delivered. Duplicate destroyed for your safety.'), 3300)
+    if (!mapArrival()) tell(tr('Копия погашена. Оригинал на месте.', 'Original delivered. Duplicate destroyed for your safety.'), 3300)
   } else {
     ambience.forage('rustle', s)
     refresh()
@@ -1657,6 +1664,7 @@ function returnTo(id, map = false) {
   const at = returnLanding(id, bag, player, friends.others)
   if (!at) return tr('Здесь пока нельзя встать.', 'No safe place to stand here right now.')
   travel({ ...at, flashlight: s.flashlight }, map)
+  mapArrival()
   bag.learn(bag.railway === 3 && (id === 'home' || id === 'station') ? 'rail' : 'map')
   const summit = returnStop(id, bag)?.summit
   if (summit && s.mode === 'walk') {
@@ -4770,6 +4778,7 @@ async function start() {
   climbs = climbLog({ s, player, bag })
   climbing = climbPlay({ s, player, sound: ambience.climb, hint, strain, hand: lastHand,
     live() {
+      aid?.applyEffect('shocked')
       refuse()
       tip('live', [Zap], tr('Высокое напряжение', 'High voltage'), 2400)
     },
@@ -4786,7 +4795,9 @@ async function start() {
   // Anything that is pressed wakes whoever is falling asleep.
   window.addEventListener('keydown', e => !e.repeat && lids.wake(), true)
   window.addEventListener('pointerdown', () => lids.wake(), true)
+  const ringEars = () => aid?.applyEffect('ringingEars')
   quarry = quarryEvents({
+    ringEars,
     state: s,
     buildings: data.buildings,
     inside: () => !player.onRoof && indoors(s.x, s.z),
@@ -4815,7 +4826,7 @@ async function start() {
     needed: () => petards.live.length > 0 || snow.balls.length > 0 || tosses.needed || friends.others.some(p => p.cracker || p.food === popperId) || s.food === popperId || s.food === deckId ||
       s.finds === 'burs' || (s.snowball && indoors(s.x, s.z)),
   })
-  fireworkShow = fireworks({ s, player, bag, inside: indoors,
+  fireworkShow = fireworks({ s, player, bag, ringEars, inside: indoors,
     sound(kind, at, rare, seed) {
       reactions.firework(kind, at)
       ambience.firework(kind, at, rare, seed)
@@ -4826,7 +4837,7 @@ async function start() {
   world?.cats.explore({ iced, lasers: () => points?.lasers ?? [], open: (x, z) => !player.start(x, z, 0, false, iced(x, z)).error, thawed: (x, z) => s.season !== 3 && !!player.waterAt(x, z), level: player.surface, drawn: (x, y, z) => groundSeen(x, y, z) ?? underPaws(x, y, z), aloft: () => player.onRoof || player.climbing, prey: world.birds.prey, trust: bag.catTrust })
   world?.birds.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: underPaws })
   world?.animals.explore({ open: (x, z) => !player.start(x, z, 0).error, level: player.surface, drawn: underPaws })
-  petards = crackerPlay({ s, player, bag, rooms, reduced, force: () => tosses?.force ?? 0,
+  petards = crackerPlay({ s, player, bag, rooms, reduced, ringEars, force: () => tosses?.force ?? 0,
     spent() {
       // Nothing goes back into the bag after throwing the last one.
       putInHand(null, 'pocket')
@@ -4870,6 +4881,7 @@ async function start() {
     ask: text => friends.askHome(kind + ' ' + text),
   })
   remedy = remedyPlay({ s, player, near: wild.around, friends: company, sound: ambience.forage,
+    paused: () => turningDay || modal.open || menuOpen() || pauseMenu || document.hidden,
     cried(friend) {
       ambience.forage('sting', friend)
       // Their number shows what would help.

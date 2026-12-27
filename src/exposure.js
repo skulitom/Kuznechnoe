@@ -25,19 +25,19 @@ export function drinkAgainst(t, drink) {
     t.strain = ease(t.strain, 30)
 }
 
-function advance(s, dt) {
+function advance(s, dt, wet) {
   const t = s.thermal, before = t.strain
   const r = resistance(s)
   if (!r.affected) {
     const recovery = t.fire || s.swimming || !r.exposure ? 8 : 4
-    t.strain = ease(before, dt * recovery)
+    t.strain = ease(before, dt * recovery * (wet && before > 0 ? 2 : 1))
     return 0
   }
   const direction = r.exposure === 'cold' ? -1 : 1
   const deficit = r.minimum - (direction < 0 ? r.cold : r.heat)
   // Mild discomfort affects running only. Deeper exposure takes health,
   // but always leaves the player able to walk back to safety.
-  const rate = t.zone ? 10 : deficit * .8
+  const rate = t.zone ? 10 : deficit * (wet && direction < 0 ? 1.2 : .8)
   const limit = t.zone || deficit >= 2 ? 100 : 65
   let load = before * direction
   if (load > limit) load = max(limit, load - dt * 4)
@@ -48,13 +48,13 @@ function advance(s, dt) {
 
 // Return only the time actually spent in danger, even when a large step
 // straddles a threshold or the last sip wears off.
-export function expose(s, dt) {
+export function expose(s, dt, wet = s.soaked) {
   const t = s.thermal
   if (!t || s.mode !== 'walk' || s.seat?.woken || !Number.isFinite(dt) || dt <= 0) return 0
   let danger = 0
   if (t.left > 0) {
     const spent = min(dt, t.left)
-    danger = advance(s, spent)
+    danger = advance(s, spent, wet)
     dt -= spent
     t.left -= spent
     if (t.left < 1e-8) {
@@ -62,5 +62,5 @@ export function expose(s, dt) {
       t.drink = null
     }
   }
-  return dt > 0 ? danger + advance(s, dt) : danger
+  return dt > 0 ? danger + advance(s, dt, wet) : danger
 }

@@ -5,15 +5,17 @@ import { EventEmitter } from 'node:events'
 import * as T from 'three'
 import { carryView } from '../src/carryHand.js'
 import { readTown } from './townData.mjs'
+import { firstAid } from '../src/firstAid.js'
 import { footing } from '../src/footing.js'
 import { plantainLeaf } from '../src/forageModel.js'
 import { foragePlay } from '../src/forage.js'
 import { crops, cropAt, findIds, finds, handful, ripe } from '../src/foragePlan.js'
 import { ruinsLocal, ruinsZone, wallDistance } from '../src/forestPlan.js'
+import { play } from '../src/gameMode.js'
 import { openGround } from '../src/outskirts.js'
 import { palPlay, signs } from '../src/pals.js'
 import { pocket } from '../src/pocket.js'
-import { brushes, layTime, lookTime, pressAt, remedyPlay, smartTime, soreness } from '../src/remedy.js'
+import { brushes, gripFactor, layTime, lookTime, pressAt, remedyPlay, smartTime, soreness } from '../src/remedy.js'
 import { roadIndex } from '../src/roads.js'
 import { soreView } from '../src/soreView.js'
 import { askFor, isThing, readThing, writeThing } from '../src/tossPlan.js'
@@ -145,6 +147,55 @@ test('wading into nettles stings once, holds nobody up and passes by itself', ()
   assert.deepEqual([s.smart, s.sore, soreness(s)], [0, null, 0])
   assert.equal(remedy.status().healed, 0)
   assert.equal(heard.length, 1)
+})
+
+test('story stings pause, survive waking and stop costing grip after a leaf or a new day', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  let paused = false
+  const bag = { saveCare(record) { this.care = record } }
+  function visit() {
+    const s = { x: 0, z: 0, mode: 'walk', season: 1 }
+    const aid = firstAid({ s, bag })
+    const remedy = remedyPlay({ s, player: {}, paused: () => paused })
+    function step(dt) {
+      remedy.step(dt)
+      aid.step(dt)
+    }
+    return { s, aid, remedy, step }
+  }
+  const a = visit()
+  a.remedy.hurt('graze')
+  a.step(10)
+  assert.equal(gripFactor(a.s), 1)
+  a.remedy.hurt('sting')
+  a.step(5)
+  assert.equal(bag.care.sting, smartTime - 5)
+  const b = visit()
+  assert.equal(gripFactor(b.s), .75)
+  b.s.seat = { woken: true }
+  b.step(20)
+  b.s.seat = null
+  b.s.mode = 'map'
+  b.step(20)
+  b.s.mode = 'walk'
+  paused = true
+  b.step(20)
+  paused = false
+  assert.equal(bag.care.sting, smartTime - 5)
+  Object.assign(b.s, { finds: 'leaves', leaves: 1 })
+  assert.equal(b.remedy.lay(), true)
+  b.step(pressAt)
+  assert.equal(b.s.leaves, 0)
+  assert.equal(gripFactor(visit().s), 1, 'a spent leaf stays effective on reload')
+  b.step(layTime)
+  assert.equal(gripFactor(b.s), 1)
+  b.remedy.hurt('sting')
+  b.step(1)
+  assert.equal(gripFactor(b.s), .75)
+  b.aid.dawn()
+  assert.equal(gripFactor(b.s), 1)
+  assert.equal(bag.care, null)
 })
 
 test('nothing stings in winter, on a roof, on a seat, in the air or while standing still', () => {

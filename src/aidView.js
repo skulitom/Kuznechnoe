@@ -1,4 +1,4 @@
-import { Armchair, Bandage, Bone, Droplet, Flame, Footprints, Heart, Hourglass, ShieldPlus, Skull, Snowflake, ThermometerSnowflake, Virus, Waves, Zap } from 'lucide'
+import { Armchair, Bandage, Bone, Droplet, Droplets, EarOff, FastForward, Flame, Footprints, Heart, Hourglass, Leaf, ShieldPlus, Skull, Snowflake, Split, ThermometerSnowflake, Virus, Waves, Zap } from 'lucide'
 import { english, tr } from './language.js'
 
 const effectNames = {
@@ -8,6 +8,11 @@ const effectNames = {
   bleeding: ['Порез с кровотечением', 'Bleeding cut'],
   frozen: ['Обморожение', 'Frozen'],
   burned: ['Ожог', 'Burned'],
+  shocked: ['Удар током', 'Shocked'],
+  splintered: ['Раздвоение', 'Splintered'],
+  ringingEars: ['Звон в ушах', 'Ringing ears'],
+  soaked: ['Промокли', 'Soaked'],
+  stung: ['Ожог крапивой', 'Nettle sting'],
   haste: ['Ускорение', 'Haste'],
   tank: ['Танк', 'Tank'],
 }
@@ -18,7 +23,11 @@ export const timedSigns = [
   { id: 'poisoned', shape: Skull },
   { id: 'infected', shape: Virus },
   { id: 'brokenBone', shape: Bone },
-  { id: 'haste', shape: Zap, benefit: true },
+  { id: 'shocked', shape: Zap },
+  { id: 'splintered', shape: Split },
+  { id: 'ringingEars', shape: EarOff },
+  { id: 'soaked', shape: Droplets },
+  { id: 'haste', shape: FastForward, benefit: true },
   { id: 'tank', shape: ShieldPlus, benefit: true },
 ]
 
@@ -61,7 +70,8 @@ export function aidSign(app, s, aid, icon, open) {
     const h = aid.status()
     const strain = s.thermal?.strain ?? 0, load = Math.abs(strain)
     const showHealth = h.health < 100 || h.bleeding
-    const show = s.mode === 'walk' && (load >= 10 || s.stuck || showHealth || h.effects)
+    const stung = s.sore === 'sting' && s.smart > 0
+    const show = s.mode === 'walk' && (load >= 10 || s.stuck || showHealth || stung || h.effects)
     veil.hidden = !show || load <= 20
     if (!show) {
       button.hidden = true
@@ -69,13 +79,14 @@ export function aidSign(app, s, aid, icon, open) {
     }
     button.hidden = false
     const depth = Math.round(100 * (s.struggle || 0))
-    const next = [english, h.health, h.bleeding, h.bandaged, h.cut, h.restSeconds, h.exposure, h.bruised, s.stuck, depth,
+    const next = [english, h.health, h.bleeding, h.bandaged, h.cut, h.restSeconds, h.exposure, h.bruised, s.stuck, depth, stung,
       Math.trunc(strain), h.bonusHealth, h.effects && Object.keys(h.effects)].join()
     if (next === last) return
     last = next
     const [symbol, label] = condition(h), [surface, ground] = footing(s)
     const [shape, feel, warning] = temperatureSign(strain, h.exposure) ?? []
     const active = timedSigns.filter(sign => h.effects?.[sign.id])
+    if (stung) active.unshift({ id: 'stung', shape: Leaf })
     const icons = active.map(sign => {
       const mark = icon(sign.shape, active.length > 2 ? 14 : 18)
       return sign.benefit ? mark : `<span class="bleed">${mark}</span>`

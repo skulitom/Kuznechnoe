@@ -1,5 +1,6 @@
 import { heldItem } from './pocket.js'
 import { carbonArrivalView } from './carbonArrival.js'
+import { splinterView } from './splinterView.js'
 import { freightArrivalView } from './freightArrival.js'
 import { binReplyView } from './binReply.js'
 import { foldRoomView, chairView, arrivalView } from './foldRoom.js'
@@ -32,13 +33,14 @@ import { washView } from './washHands.js'
 
 // Only the story has the mushroom picker and the folding room. Leave their
 // meshes out of other visits.
-function storyViews(scene, camera, reduced, prepare, floor, picker) {
+function storyViews(scene, camera, reduced, prepare, floor, picker, calm) {
   const showSight = sightMarks(floor)
   const showWorks = quarryWorks(scene, floor, reduced, prepare)
   const showSurvey = surveyBoxView(scene, floor, prepare, reduced)
   const showShift = shiftReaderView(scene, floor, prepare, reduced)
   const showBox = freightArrivalView(scene, reduced)
   const showCarbon = carbonArrivalView(scene, camera, reduced)
+  const showSplinter = splinterView(scene, reduced || calm)
   const showReply = binReplyView(scene, reduced)
   const showToken = tokenView(scene, reduced)
   const showDutyCable = dutyCableView(scene, floor)
@@ -54,7 +56,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker) {
   const showCasts = strandView(scene, reduced)
   const showGrandma = grandmaView(scene, reduced, prepare)
   const showPicker = pickerView(scene, floor, prepare)
-  return (state, time, others) => {
+  return (state, time, others, slot, player) => {
     showGrandma(state, camera)
     showPicker(state, picker.pose)
     showRoom(state, time)
@@ -65,6 +67,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker) {
     showReply(state)
     showBox(state, time)
     showCarbon(state, time)
+    showSplinter(state, slot, player)
     showToken(state, time)
     showDutyCable(state)
     showCloud(state, time)
@@ -81,8 +84,8 @@ function storyViews(scene, camera, reduced, prepare, floor, picker) {
   }
 }
 
-export function activityViews({ scene, camera, reduced, prepare, floor, picker, stuckCar, climate }) {
-  const showStory = picker && storyViews(scene, camera, reduced, prepare, floor, picker)
+export function activityViews({ scene, camera, reduced, calm, prepare, floor, picker, stuckCar, climate }) {
+  const showStory = picker && storyViews(scene, camera, reduced, prepare, floor, picker, calm)
   const showNotes = notesView(scene, reduced)
   const showPosters = postersView(scene, reduced)
   const showLost = lostView(scene, reduced)
@@ -96,7 +99,7 @@ export function activityViews({ scene, camera, reduced, prepare, floor, picker, 
   function update(state, time, { slot, others = [], heavy, snowmen, sledding, finds, banknotes, hearth, player }) {
     const walking = state.mode === 'walk', eye = walking ? camera.position : null
     showNotes(state)
-    showStory?.(state, time, others)
+    showStory?.(state, time, others, slot, player)
     showPosters(state)
     if (state.heavy) showHeavy(state.heavy, time, eye, state.ladder)
     if (state.rub) showWash ??= washView(scene)
