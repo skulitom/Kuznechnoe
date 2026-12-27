@@ -139,7 +139,7 @@ export function tiledBlock({ scene, surface, Batch }) {
       const { left, right, sill, head, u, n } = hole
       cheeks(hole, reveal, pale)
       if (hole.landing != null) {
-        glass(paneCells.landing, hole.landing, left, right, sill, head, -reveal, true)
+        glass(hole.stair ? paneCells.stair : paneCells.landing, hole.landing, left, right, sill, head, -reveal, true)
       } else {
         const cells = right - left > 1.8 ? paneCells.triple : paneCells.sash
         glass(cells, varied(cells, u, n), left, right, sill, head, -reveal)

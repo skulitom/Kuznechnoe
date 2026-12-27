@@ -16,7 +16,8 @@ import { cornerHome } from './cornerHomes.js'
 import { dormId } from './crossroads.js'
 import { elevations, windowBays, landings } from './frontage.js'
 import { fittings, masonry } from './masonry.js'
-import { oldFinish, oldHouses, historicWall, panelHouse, longHouse, archedBays } from './pionerskaya.js'
+import { oldFinish, oldHouses, historicWall, panelHouse, longHouse } from './pionerskaya.js'
+import { archedBays, panelYard } from './archedBays.js'
 import { cornerHouse } from './cornerHouse.js'
 import { terraces } from './terracePlan.js'
 import { pharmacySteps } from './terraceHomes.js'
@@ -205,7 +206,8 @@ export function residences({
       ? sides.find((side) => side.doors.length)
       : sides.reduce((p, q) => (p.length > q.length ? p : q))
     const end9 = id === 23155801
-    const recessed = historical || id === sadovayaId || gagarinaPanel(id) || brickBlocks.has(id) || id === 60382270 || end9 || schoolRow.has(id)
+    const recessed = historical || id === sadovayaId || id === panelHouse || gagarinaPanel(id)
+      || brickBlocks.has(id) || id === 60382270 || end9 || schoolRow.has(id)
       || id === 75039773 || id === 23984016 || terraces.has(id) || pionerEaves.has(id)
 
     for (const side of sides) {
@@ -371,7 +373,17 @@ export function residences({
           for (let y = low + 0.54; y < eaves; y += 2.85) box(u, y, 0.13, 0.2, 0.055, 0.22, 0x4a5051)
         }
       }
-      const bays = historical ? [] : windowBays(side, { panel, id })
+      if (historical)
+        historicWall({ id, side, x, z, box, local, concrete, solid, eaves, rod, shadow, tiled, floor, pitch })
+      if (id === panelHouse) {
+        const wall = { L, x, z, floor, pitch, n, eaves, local, face, concrete, solid, at, box, tiled, shadow }
+        if (L > 12 && cos(angle) > .9) {
+          archedBays(wall)
+          continue
+        }
+        panelYard(wall, windowBays(side, { panel, id }))
+      }
+      const bays = historical || id === panelHouse ? [] : windowBays(side, { panel, id })
       const nine = end9 && yubileynayaNine({
         L, floor, n, pitch, eaves, local, face, solid, bricks, image, roomImage, shadow, box, numberTile: atlas.ids.get(id),
       })
@@ -415,12 +427,6 @@ export function residences({
       if (tiledShop) east.shop({ id, L, angle, box, local, doors, gaps })
       else for (const [l, r] of shops) canopy(l, r)
       if (shopEnd) nine.shopEnd()
-      if (id === panelHouse && L > 12 && cos(angle) > 0.9) {
-        archedBays({ L, box, face, solid, image, shadow, pitch, n, floor })
-        continue
-      }
-      if (historical)
-        historicWall({ id, side, x, z, box, local, concrete, solid, eaves, rod, shadow, tiled, floor, pitch })
       const pharmacy = bays.find(b => b.pharmacy)?.u
       if (pharmacy) {
         pharmacySteps({ u: pharmacy, at, base, local, angle, box, rod, steps, terrace, porchLight })

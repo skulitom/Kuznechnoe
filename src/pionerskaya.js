@@ -105,57 +105,6 @@ export function historicWall(data) {
   oldPlaster(finish, { ...data, L, low: floor + .025, high: eaves, openings })
 }
 
-// Arched concrete spandrels over the paired recessed balconies. Each wing
-// facing Pionerskaya has two pairs. The center section has one.
-export function archedBays({ L, box, face, solid, image, shadow, pitch, n, floor }) {
-  const light = 0xd0d0cc,
-    grey = 0x82848b
-  const count = L > 20 ? 2 : 1,
-    width = L / count
-  for (let j = 0; j < n; j++) {
-    const level = floor + j * pitch
-    box(L / 2, level + 0.16, 0.054, L, 0.19, 0.101, grey)
-    for (let k = 0; k < count; k++) {
-      const mid = width * (k + 0.5)
-      for (const dir of [-1, 1]) {
-        const center = mid + dir * 1.59
-        const sill = level + 0.86
-        const open = (j * 3 + k * 2 + dir + Math.floor(j / 3) + count) % 5 === 0
-        image(9 + ((j + k) % 6), mid + dir * 4.82, sill, 2.18, 1.56, 0.069)
-        shadow(mid + dir * 4.82, sill, 2.25, 0.32)
-        box(mid + dir * 4.82, sill - 0.055, 0.081, 2.29, 0.082, 0.19, 0xd8d3c6)
-        box(mid + dir * 3.39, level + pitch * 0.5, 0.129, 0.51, pitch, 0.36, grey)
-        box(center, level + 1.34, 0.074, 3.09, 2.63, 0.19, 0x464947)
-        box(center, level - 0.02, 0.59, 3.22, 0.13, 1.25, 0x938e87)
-        const tint = [0xffffff, 0xe7e6e3, 0xc1c0bb, 0xdac9aa, 0xbbc9cb][(j * 2 + k + dir + 1) % 5]
-        image(16 + ((j + k) % 4), center, level + 0.79, 3, 1.98, open ? 0.19 : 1.084, tint)
-        if (open) {
-          box(center, level + 0.94, 1.12, 3.01, 0.195, 0.28, 0x605147)
-          for (let m = -3; m <= 3; m++)
-            box(center + m * 0.34, level + 1.12, 1.145, 0.29, 0.24, 0.27, m % 2 ? 0x4c5a24 : 0x616727)
-        }
-        for (let m = 0; m < 12; m++) {
-          const curve = (t) => 0.61 * (1 - (t / 6 - 1) ** 2)
-          const left = center - 1.59 + m * 0.265,
-            right = left + 0.265
-          const bottom = level - 0.72
-          const arc = face(left, right, bottom, level + 0.85, 1.21)
-          arc[0].y += curve(m)
-          arc[1].y += curve(m + 1)
-          solid.face(arc, light)
-          const inner = face(left, right, bottom, level + 0.85, 1.04)
-          inner[0].y += curve(m)
-          inner[1].y += curve(m + 1)
-          solid.face([arc[0], arc[1], inner[1], inner[0]], 0x777879)
-        }
-        box(center, level + 0.86, 1.19, 3.18, 0.064, 0.18, 0x64615e)
-        if (j === n - 1) box(center, level + 2.79, 0.598, 3.19, 0.179, 1.31, light)
-      }
-      for (const i of [-1, 0, 1]) box(mid + i * 3.138, level + 1.08, 0.598, 0.118, pitch, 1.25, 0xb4b4ac)
-    }
-  }
-}
-
 export function schoolGrounds({ lookup, H, plants, frame }) {
   let seed = 8612
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296

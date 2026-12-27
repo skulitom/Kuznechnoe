@@ -20,7 +20,7 @@ const parapets = [
 
 // The narrow sash on the open loggias is a door. Its lower leaf runs
 // to the slab and only the fixed window has a projecting sill.
-function innerDoor({ brickWindow, local, solid, box }, u, span, y, pitch, n, sign) {
+export function innerDoor({ brickWindow, local, solid, box }, u, span, y, pitch, n, sign) {
   const width = 2.405, leaf = width * .35, fixed = width - leaf
   const floor = y + .159 / 2, sill = y + .718, top = y + 2.464
   const door = u + sign * fixed / 2, post = door - sign * leaf / 2
