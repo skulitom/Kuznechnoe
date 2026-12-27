@@ -96,7 +96,7 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
       player.toggleSeat()
       return true
     }
-    if (!right && !back && !p.speed && !p.steer && !p.braking) return false
+    if (!right && !back && !p.speed && !p.steer && !p.lean && !p.braking) return false
     const turn = pedal(p, dt, right, back, fast, ground)
     s.yaw += turn
     p.yaw = wrap(p.yaw)

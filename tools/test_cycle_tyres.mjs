@@ -4,7 +4,7 @@ import { cycleAt, cycleLimit } from '../src/cyclePlan.js'
 import { cyclePlay } from '../src/cycling.js'
 
 // Constant level and no obstacles, so the only difference is tyre contact.
-function ride(kind, { weather = 'clear', season = 1, ice = false, depth = 0, brush = 0, speed = 0, waterAt = () => null } = {}) {
+function ride(kind, { reduced = false, weather = 'clear', season = 1, ice = false, depth = 0, brush = 0, speed = 0, waterAt = () => null } = {}) {
   const p = cycleAt(0, { x: 0, z: 0, yaw: 0 }, 0)
   p.speed = speed
   const s = { season, weather, yaw: 0, seat: { cycle: p, exit: {} } }
@@ -13,7 +13,7 @@ function ride(kind, { weather = 'clear', season = 1, ice = false, depth = 0, bru
     sled: { level: () => 0, stops: () => false, thick: () => brush },
   }
   const underfoot = typeof kind === 'function' ? kind : () => kind
-  const { drive } = cyclePlay({ s, player, underfoot })
+  const { drive } = cyclePlay({ s, player, underfoot, reduced })
   return { p, s, drive }
 }
 
@@ -125,4 +125,37 @@ test('light stick pressure gets moving on soft ground without cancelling the cos
   }
   const road = nudge('asphalt'), grass = nudge('grass'), sand = nudge('sand')
   assert.ok(road > grass && grass > sand && sand > .4)
+})
+
+test('a quick correction steers straight away without throwing the rider from side to side', () => {
+  const { p, drive } = ride('asphalt', { speed: 10 })
+  const still = ride('asphalt', { speed: 10, reduced: true })
+  for (const direction of [1, -1]) {
+    for (let i = 0; i < 36; i++) {
+      const before = p.lean
+      drive(1 / 60, direction, -1, true)
+      still.drive(1 / 60, direction, -1, true)
+      assert.ok(Math.abs(p.lean - before) < .031)
+      assert.equal(still.p.lean, 0)
+      assert.equal(p.yaw, still.p.yaw)
+      if (direction === 1 && i === 2) assert.ok(p.yaw < -.01 && Math.abs(p.lean) < .06)
+    }
+    assert.ok(p.lean * direction < -.2)
+  }
+})
+
+test('the wheels stop at a barrier while the rider comes upright smoothly and then idles', () => {
+  let blocked = false
+  const { p, drive } = ride('asphalt', { speed: 10, waterAt: () => blocked && { level: 0 } })
+  drive(.6, 1, -1, true)
+  const { x, z, lean } = p
+  blocked = true
+  drive(1 / 60, 0, 0, false)
+  assert.equal(p.speed, 0)
+  assert.ok(p.lean > lean && p.lean - lean < .031)
+  for (let i = 0; i < 35; i++) drive(1 / 60, 0, 0, false)
+  assert.equal(p.lean, 0)
+  assert.equal(p.x, x)
+  assert.equal(p.z, z)
+  assert.equal(drive(1 / 60, 0, 0, false), false)
 })

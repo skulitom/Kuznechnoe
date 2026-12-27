@@ -38,6 +38,15 @@ export function footingAt(ground, x, z, yaw, previous) {
   return { y, pitch: atan((front - back) / wheelbase) }
 }
 
+// The bars steer immediately, but the rider takes time to shift weight.
+// Limit the lateral swing of the seated camera, including at a sudden stop.
+function balance(p, curvature, t) {
+  const target = clamp(.35 * atan(p.speed ** 2 * curvature / 9.81), -.24, .24)
+  const change = (target - p.lean) * (1 - Math.exp(-14 * t))
+  p.lean += clamp(change, -1.8 * t, 1.8 * t)
+  if (!target && abs(p.lean) < .003) p.lean = 0
+}
+
 // W pedals, a held S stops, and a new press of S walks the bike back.
 // Steering acts on the fork. The rider's gaze can turn independently.
 export function pedal(p, dt, right, back, fast, ground) {
@@ -94,7 +103,10 @@ export function pedal(p, dt, right, back, fast, ground) {
       p.speed = clamp(speed + (pull - drag - hill) * t, 0, cycleLimit)
     }
     const d = (speed + p.speed) * .5 * t
-    if (!d) continue
+    if (!d) {
+      balance(p, 0, t)
+      continue
+    }
     const turn = d * curvature
     const yaw = p.yaw + turn, to = p.yaw + turn / 2
     // Roll the rear axle along its arc, then locate the frame midpoint
@@ -107,6 +119,7 @@ export function pedal(p, dt, right, back, fast, ground) {
     const at = footingAt(ground, x, z, yaw, p.level)
     if (!at) {
       p.speed = 0
+      balance(p, 0, t + dt)
       break
     }
     p.x = x
@@ -114,13 +127,12 @@ export function pedal(p, dt, right, back, fast, ground) {
     p.level = at.y
     p.pitch = at.pitch
     p.yaw = yaw
+    balance(p, curvature, t)
     distance += d
     if (pull > 0 || d < 0) driven += d
   }
   p.pedalling = push > 0 && p.speed > 0 && p.speed < throttle
   p.wheel += distance / .345
   p.crank += driven / .91
-  // Scale the equilibrium lean for the rider camera and shared pose.
-  p.lean = clamp(.35 * atan(p.speed ** 2 * tan(p.steer) / (9.81 * wheelbase)), -.24, .24)
   return p.yaw - initial
 }
