@@ -22,6 +22,7 @@ export const trackWidth = 33.5,
 export const goalLine = 44,
   touchLine = 28,
   post = 3.66
+export const goalFrame = { bar: 2.44, roof: .77, depth: 2 }
 export const seats = [-25, -17, -9, 9, 17, 25]
 // Back of the spectator benches. Leave both paths and the middle aisle open.
 export const sideNet = { u: 36, height: 3.65, runs: [[-42, -3], [3, 30]] }
@@ -119,30 +120,91 @@ export function gradeStadium(grid) {
     }
   }
 }
+// Both frames sit a little above the graded terrain. The uprights stand
+// on the ground, but the clearances under the pull-up bars are different.
+export const sportLift = .044
+export const exercisePosts = [], exerciseRails = []
+for (const side of [-1, 1]) {
+  const u = 1.2 + side * 5.2
+  for (let i = 0; i < 4; i++) {
+    const height = 1.4 + i * .35, v = 52.6 + i * 1.65
+    exercisePosts.push([u, v, height + .09, .06])
+    if (i < 3) exerciseRails.push([u, v, v + 1.65, height, .022])
+  }
+  const bar = 1.2 + side * .33
+  for (const v of [53.6, 56.5]) exercisePosts.push([bar, v, 1.19, .045])
+  exerciseRails.push([bar, 53.35, 56.75, 1.19, .035])
+}
+
+// Clearance under the equipment, including the open goal mouths.
+// A thrown ball can pass under a rail or over it.
+export function stadiumLid(x, z, feet, radius = .15) {
+  if (x < 791 || x > 943 || z < -550 || z > -365) return Infinity
+  const r = Math.min(.15, radius)
+  if (Math.abs(x - court.x) < 14 && Math.abs(z - court.z) < 6) {
+    const [a, v] = court.axes(x, z), u = Math.abs(a), y = court.height + sportLift
+    if (Math.abs(Math.hypot(u - 10.46, v) - .23) <= .021 + r && feet <= y + 3.071) return y + 3.029
+    return Infinity
+  }
+  if (Math.abs(x - field.x) > 23 || Math.abs(z - field.z) > 47) return Infinity
+  const [u, v] = field.axes(x, z), y = field.height + sportLift
+  const d = Math.abs(v) - goalLine
+  const { bar, roof, depth } = goalFrame
+  if (Math.abs(u) <= post + r + .034 && d >= -r - .062 && d <= depth + r) {
+    if (Math.abs(d) <= .062 + r && feet <= y + bar + .062) return y + bar - .062
+    // The roof folds down to the grass. Sample the slope at both edges
+    // of a head or ball so the net stops it from either direction.
+    if (d + r > roof) {
+      const slope = bar / (depth - roof)
+      const high = Math.min(bar, (depth - d + r) * slope)
+      if (feet <= y + high + .034) {
+        if (Math.abs(u) >= post - r - .034) return y + .04
+        return y + Math.max(0, depth - d - r) * slope
+      }
+    }
+    if (d > 0 && d <= roof && feet <= y + bar + .021) return y + bar - .021
+  }
+  return Infinity
+}
+
 export function stadiumObstacles() {
   const shapes = []
-  function barrier(site, u, v, w, d, h) {
+  function outline(site, u, v, w, d) {
     const p = site.point
-    shapes.push({
-      ring: [
-        p(u - w / 2, v - d / 2),
-        p(u + w / 2, v - d / 2),
-        p(u + w / 2, v + d / 2),
-        p(u - w / 2, v + d / 2),
-      ],
-      top: h ? () => site.height + h : undefined,
-    })
+    return [
+      p(u - w / 2, v - d / 2), p(u + w / 2, v - d / 2),
+      p(u + w / 2, v + d / 2), p(u - w / 2, v + d / 2),
+    ]
   }
+  function barrier(site, u, v, w, d, height, support = false) {
+    const ring = outline(site, u, v, w, d), y = site.height + sportLift + height
+    shapes.push(support ? { ring, top: () => y } : { ring, from: -Infinity, to: y })
+  }
+  function span(site, u, v, w, d, low, high) {
+    const base = site.height + sportLift
+    shapes.push({ ring: outline(site, u, v, w, d), underside: base + low, to: base + high })
+  }
+  const { bar, roof, depth } = goalFrame
   for (const end of [-1, 1]) {
-    // Leave the goal mouth open. The two side nets and the rear stop a walker.
-    for (const sign of [-1, 1]) barrier(field, sign * post, end * (goalLine + 1), 0.12, 2.1)
-    barrier(field, 0, end * (goalLine + 2), post * 2, 0.1)
-    barrier(field, 0, end * 48.5, 21, 0.11)
-    barrier(court, end * courtPost, 0, 0.18, 0.18)
-    barrier(field, 1.2 + end * 5.2, 55.075, 0.12, 5.07)
+    for (const sign of [-1, 1]) {
+      barrier(field, sign * post, end * (goalLine + roof / 2), .124, roof + .124, bar + .062)
+      barrier(field, sign * post, end * (goalLine + depth / 2), .076, depth, .078)
+      barrier(field, sign * touchLine, end * goalLine, .048, .048, 1.61)
+    }
+    barrier(field, 0, end * (goalLine + depth), post * 2, .076, .078)
+    barrier(field, 0, end * (goalLine + 4.5), 21.126, .126, 5.12)
+    barrier(court, end * courtPost, 0, .16, .16, 3.62)
+    span(court, end * 10.91, 0, .085, 1.81, 2.905, 4.015)
+    span(court, end * 10.77, 0, .2, .12, 3.015, 3.085)
   }
-  barrier(field, 1.2, 55.05, 0.76, 3.4)
-  for (const [a, b] of sideNet.runs) barrier(field, sideNet.u, (a + b) / 2, .1, b - a, sideNet.height)
-  for (const v of seats) barrier(field, 34.55, v, 0.63, 3.8, 0.49)
+  for (const [u, v, height, radius] of exercisePosts)
+    barrier(field, u, v, 2 * radius, 2 * radius, height)
+  for (const [u, start, end, h, r] of exerciseRails)
+    span(field, u, (start + end) / 2, 2 * r, end - start, h - r, h + r)
+  for (const [a, b] of sideNet.runs) barrier(field, sideNet.u, (a + b) / 2, .118, b - a + .118, sideNet.height + .029, true)
+  for (const v of seats) {
+    barrier(field, 34.55, v, .49, 3.8, .461, true)
+    barrier(field, 34.77, v, .075, 3.8, .974, true)
+  }
   return shapes
 }

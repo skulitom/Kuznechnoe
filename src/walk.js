@@ -1,4 +1,4 @@
-import { schoolId, stadiumObstacles } from './stadiumPlan.js'
+import { schoolId, stadiumLid, stadiumObstacles } from './stadiumPlan.js'
 import { mast, galleryRails } from './mastPlan.js'
 import { schoolFrontObstacles } from './schoolFrontPlan.js'
 import { seatTaken, walkers } from './partyPlayers.js'
@@ -304,8 +304,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   if (data.buildings.some(([id]) => id === towerId)) for (const item of towerObstacles()) index(item)
   if (data.roads?.some(([, , , name]) => name === molodyozhnaya)) for (const item of youthObstacles()) index(item)
   if (data.roads?.some(([, , , name]) => name === yubileynaya)) for (const item of yubileynayaObstacles()) index(item)
-  if (data.buildings.some(([id]) => id === schoolId))
-    for (const barrier of [...stadiumObstacles(), ...schoolFrontObstacles()]) index(barrier)
+  const hasStadium = data.buildings.some(([id]) => id === schoolId)
+  if (hasStadium) for (const barrier of [...stadiumObstacles(), ...schoolFrontObstacles(terrain)]) index(barrier)
   const seats = addLandings(data, terrain ?? (() => 0), (ring, top, winter) => index({ ring, top, winter }))
   if (shops.includes(powerHouse)) seats.push(...houseSeats)
   for (const item of litterObstacles(data, terrain)) index(item)
@@ -339,6 +339,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   const beach = beachPlan(data.beach, culvertInlet(data), terrain ?? (() => hasStation ? datum : 0))
   function overhead(x, z, feet, radius = body.wall) {
     let low = beach.lid?.(x, z, feet, s.season === 3, radius) ?? Infinity
+    if (hasStadium) low = Math.min(low, stadiumLid(x, z, feet, radius))
     const parts = hanging.get(cell(x) * 256 + cell(z))
     if (parts) for (const b of parts) {
       if (feet > b.to || low <= b.underside || x < b.west || x > b.east || z < b.north || z > b.south) continue
@@ -2163,7 +2164,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         s.jump = 0.2 + s.crouch
         vy = Math.min(vy, 0)
       }
-      if (s.jump && (hasSun || hasStation || hasStairs || hasGrocer || shops.length || beach.lid || hanging.size)) {
+      if (s.jump && (hasSun || hasStation || hasStairs || hasGrocer || shops.length || beach.lid || hasStadium || hanging.size)) {
         const cap = Math.min(
           overhead(s.x, s.z, feet),
           hasSun ? sunCeiling(s.x, s.z, s.sunUpper, feet) : Infinity,

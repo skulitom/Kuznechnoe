@@ -70,7 +70,7 @@ export const pines = [
 ]
 export const hedge = [[1010.6, -388.1], [989.4, -395.4]]
 
-const posts = [1.91, -1.91], tower = [1016.3, -415.2], turn = Math.atan2(-3.5, 1.3)
+const tower = [1016.3, -415.2], turn = Math.atan2(-3.5, 1.3)
 // Metres along the tower and out from it.
 export function outside(u, w) {
   const c = Math.cos(turn), s = Math.sin(turn)
@@ -79,7 +79,15 @@ export function outside(u, w) {
 export const doorway = 1.865
 export const portico = { half: 2.31, thick: .8, from: 1.95, to: 2.45, beam: [4, 4.68] }
 
-export function schoolFrontObstacles() {
+// The coping over the portal and the lower two slabs above the steps.
+// Each box uses the local coordinates of the wall model.
+export const canopy = [
+  [doorway, portico.beam[1] + .05, portico.to / 2 + .05, 2 * portico.half + .24, .12, portico.to + .2],
+  [doorway, 2.66, 1.32, 2 * (portico.half - portico.thick) + .08, .2, 2.64],
+  [doorway, 2.79, 1.32, 2 * (portico.half - portico.thick) + .16, .06, 2.74],
+]
+
+export function schoolFrontObstacles(terrain) {
   const list = []
   const wall = ([a, b], [c, d], height, r = .05) => {
     const l = Math.hypot(c - a, d - b), x = (d - b) / l * r, z = (a - c) / l * r
@@ -88,9 +96,19 @@ export function schoolFrontObstacles() {
   for (const line of fence) for (let i = 1; i < line.length; i++) wall(line[i - 1], line[i], high)
   wall(...gate, high)
   wall(...wicket, high)
-  for (const side of posts) {
-    const u = doorway + side, r = portico.thick / 2
-    list.push({ ring: [[u - r, portico.from], [u + r, portico.from], [u + r, portico.to], [u - r, portico.to]].map((p) => outside(...p)) })
+  // residences.js sets the base at the one mapped entrance of the school.
+  const base = terrain?.(1016.9, -416.9) ?? 0
+  const { half, thick, from, to, beam: [low, beamTop] } = portico
+  const rect = (u, w, d1, d2) => [
+    outside(u - w / 2, d1), outside(u + w / 2, d1), outside(u + w / 2, d2), outside(u - w / 2, d2),
+  ]
+  for (const side of [-1, 1]) {
+    const u = doorway + side * (half - thick / 2)
+    list.push({ ring: rect(u, thick, from, to), from: -Infinity, to: base + low })
+    list.push({ ring: rect(u + .2 * side, .4, 0, from), underside: base + low, to: base + beamTop })
   }
+  list.push({ ring: rect(doorway, 2 * half, from, to), underside: base + low, to: base + beamTop })
+  for (const [u, y, v, w, h, d] of canopy)
+    list.push({ ring: rect(u, w, v - d / 2, v + d / 2), underside: base + y - h / 2, to: base + y + h / 2 })
   return list
 }

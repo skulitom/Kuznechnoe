@@ -1,6 +1,6 @@
 import {
   storey, parapet, ledge, plinth, sills, windowSize, stairs, windowRow, fence, gate, wicket, high, kerbs, lamps,
-  beds, hedge, paved, yards, standing, pines, doorway, portico,
+  beds, hedge, paved, yards, standing, pines, doorway, portico, canopy,
 } from './schoolFrontPlan.js'
 import { Color } from 'three'
 import { kerbLayer } from './kerbstones.js'
@@ -124,9 +124,9 @@ function door({ box, local, image, pier, solid, steps, angle, base, ground, porc
   }
   pier(u - half, u + half, lo, hi, from, to, ochre, .4)
   solid.face([local(u - half, lo, 0), local(u + half, lo, 0), local(u + half, lo, to), local(u - half, lo, to)], 0x9b9289)
-  box(u, hi + .05, to / 2 + .05, 2 * half + .24, .12, to + .2, coping)
-  box(u, 2.66, 1.32, 2 * (half - thick) + .08, .2, 2.64, 0x5a504a)
-  box(u, 2.79, 1.32, 2 * (half - thick) + .16, .06, 2.74, 0x37302e)
+  box(...canopy[0], coping)
+  box(...canopy[1], 0x5a504a)
+  box(...canopy[2], 0x37302e)
   shadow(u, 2.56, 2.9, .8)
   porchLight(u, 2.53)
   // White glazed doors with a solid panel at the foot of each leaf.

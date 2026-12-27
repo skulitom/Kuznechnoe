@@ -2000,7 +2000,10 @@ test('players can run through the goal mouth but cannot pass through its net or 
     player.reset()
     for (let j = 0; j < 90; j++) player.step(1 / 60, 0, end, true)
     const [u, v] = field.axes(s.x, s.z)
-    assert.ok(Math.abs(u) < 0.1 && v * end > goalLine + 1.3 && v * end < goalLine + 1.7, [u, v].join(','))
+    // The head meets the sloped back net before the feet reach its bottom rail.
+    const depth = v * end - goalLine
+    const net = .044 + 2.44 * (2 - depth - .15) / (2 - .77)
+    assert.ok(Math.abs(u) < .1 && depth > .8 && net >= 1.87 && net < 2.05, [u, v].join(','))
     for (const p of [
       field.point(post, end * goalLine),
       field.point(0, end * 48.5),

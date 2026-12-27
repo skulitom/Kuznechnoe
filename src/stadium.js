@@ -7,9 +7,14 @@ import {
   school,
   post,
   goalLine,
+  goalFrame,
   seats,
   sideNet,
   courtPost,
+  exercisePosts,
+  exerciseRails,
+  sportLift,
+  touchLine,
   yardLinks,
   yardCircle,
 } from './stadiumPlan.js'
@@ -20,27 +25,28 @@ export function stadium(parts) {
   const white = 0xf5f4e6,
     green = 0x29594f,
     iron = 0x405054
-  const { local, box } = frame(field.x, field.height + 0.044, field.z, field.angle)
+  const { local, box } = frame(field.x, field.height + sportLift, field.z, field.angle)
   const nets = new Batch()
   function web(quad, w, h, color = 0xfffcec) {
     nets.face(quad, color, [0, 0, w, 0, w, h, 0, h])
   }
 
+  const { bar, roof, depth } = goalFrame
   for (const end of [-1, 1]) {
     const p = (x, y, d = 0) => local(x, y, end * (goalLine + d))
     // A shallow roof, swept back stays, and an open mouth on the pitch side.
     for (const x of [-post, post]) {
-      rod(p(x, 0), p(x, 2.44), 0.062, white)
-      rod(p(x, 2.44), p(x, 2.44, 0.77), 0.033, white)
-      rod(p(x, 2.44, 0.77), p(x, 0.04, 2), 0.034, white)
-      rod(p(x, 0.04), p(x, 0.04, 2), 0.038, white)
-      nets.face([p(x, 0.04), p(x, 0.04, 2), p(x, 2.44, 0.77), p(x, 2.44)], white, [0, 0, 16, 0, 6, 20, 0, 20])
+      rod(p(x, 0), p(x, bar), 0.062, white)
+      rod(p(x, bar), p(x, bar, roof), 0.033, white)
+      rod(p(x, bar, roof), p(x, 0.04, depth), 0.034, white)
+      rod(p(x, 0.04), p(x, 0.04, depth), 0.038, white)
+      nets.face([p(x, 0.04), p(x, 0.04, depth), p(x, bar, roof), p(x, bar)], white, [0, 0, 16, 0, 6, 20, 0, 20])
     }
-    rod(p(-post, 2.44), p(post, 2.44), 0.062, white)
-    rod(p(-post, 0.04, 2), p(post, 0.04, 2), 0.038, white)
-    rod(p(-post, 2.44, 0.77), p(post, 2.44, 0.77), 0.021, white)
-    web([p(-post, 0, 2), p(post, 0, 2), p(post, 2.44, 0.77), p(-post, 2.44, 0.77)], 60, 22)
-    web([p(-post, 2.44), p(post, 2.44), p(post, 2.44, 0.77), p(-post, 2.44, 0.77)], 60, 6)
+    rod(p(-post, bar), p(post, bar), 0.062, white)
+    rod(p(-post, 0.04, depth), p(post, 0.04, depth), 0.038, white)
+    rod(p(-post, bar, roof), p(post, bar, roof), 0.021, white)
+    web([p(-post, 0, depth), p(post, 0, depth), p(post, bar, roof), p(-post, bar, roof)], 60, 22)
+    web([p(-post, bar), p(post, bar), p(post, bar, roof), p(-post, bar, roof)], 60, 6)
     // Ball stops leave a gap behind the goal and room to run around both sides.
     for (let i = -3; i <= 3; i++) {
       rod(p(i * 3.5, -0.05, 4.5), p(i * 3.5, 5.12, 4.5), 0.063, green)
@@ -51,7 +57,7 @@ export function stadium(parts) {
       web([p(a, 0.12, 4.5), p(b, 0.12, 4.5), p(b, 5.03, 4.5), p(a, 5.03, 4.5)], 23, 33, 0x3e6a63)
     }
     for (const side of [-1, 1]) {
-      const x = 28 * side
+      const x = touchLine * side
       rod(p(x, 0.01), p(x, 1.61), 0.024, white)
       parts.solid.face(
         [p(x, 1.61), p(x + 0.44 * side, 1.48, 0.05), p(x + 0.51 * side, 1.2, 0.09), p(x, 1.25)],
@@ -90,19 +96,10 @@ export function stadium(parts) {
     }
   }
   // Exercise bars on the dark pad behind the southern goal.
-  for (const side of [-1, 1]) {
-    const x = side * 5.2 + 1.2
-    for (let i = 0; i < 4; i++) {
-      const h = 1.4 + i * 0.35
-      rod(local(x, 0, 52.6 + i * 1.65), local(x, h + 0.09, 52.6 + i * 1.65), 0.06, green)
-      if (i < 3) rod(local(x, h, 52.6 + i * 1.65), local(x, h, 52.6 + (i + 1) * 1.65), 0.022, 0xf0a63b)
-    }
-    const bar = 1.2 + side * 0.33
-    for (const z of [53.6, 56.5]) rod(local(bar, 0, z), local(bar, 1.19, z), 0.045, green)
-    rod(local(bar, 1.19, 53.35), local(bar, 1.19, 56.75), 0.035, 0xf0a63b)
-  }
+  for (const [u, v, h, r] of exercisePosts) rod(local(u, 0, v), local(u, h, v), r, green)
+  for (const [u, start, end, h, r] of exerciseRails) rod(local(u, h, start), local(u, h, end), r, 0xf0a63b)
 
-  const hoop = frame(court.x, court.height + 0.044, court.z, court.angle)
+  const hoop = frame(court.x, court.height + sportLift, court.z, court.angle)
   for (const side of [-1, 1]) {
     const q = (x, y, z) => hoop.local(side * x, y, z)
     const t = (x, y, z, w, h, d, color) => hoop.box(side * x, y, z, w, h, d, color)
