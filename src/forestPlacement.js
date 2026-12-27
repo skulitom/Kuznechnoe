@@ -6,6 +6,7 @@ import { onBendPaving } from './railBendPlan.js'
 import { onPioneerPaving, hallMeadow } from './pioneerGreen.js'
 import { inCourt } from './fountainPlan.js'
 import { byYard } from './novYards.js'
+import { yardGate } from './yardGate.js'
 import { shoreOpening, beachClearing, sandTrack } from './shoreAccess.js'
 import { pathDistance } from './ridgeClearings.js'
 import { rootedApart, isRooted, trunkOf } from './elbowRoom.js'
@@ -36,6 +37,7 @@ function blockedShrub(x, z, h, kind, turn, roads, drowned) {
   const rooted = kind < 8 && turn >= 0
   if (onCentreBay(x, z, h * .7) || (turn >= 0 && onBendPaving(x, z, h * .7)) || onRailApron(x, z, h * .4)) return true
   if (rooted) {
+    if (yardGate.passage(x, z, h * .9)) return true
     const margin = h * .25
     if (onPlotFloor(x, z, margin) || onLakeFloor(x, z, margin) || onLadozhskayaFloor(x, z, margin) ||
         onShkolnayaFloor(x, z, margin) || onAlmazFloor(x, z, margin) || onBackyard(x, z, h * .4) ||
@@ -74,7 +76,7 @@ export function* placeForest({
   const { posts } = plants, { spots, room } = yield* rootedApart(plants.trees, posts, {
     foothold,
     refused: (x, z, h, rooted, lift, crowns) =>
-      onCentreBay(x, z, 2) || onBendPaving(x, z, 1) ||
+      yardGate.passage(x, z, .34) || onCentreBay(x, z, 2) || onBendPaving(x, z, 1) ||
       (rooted && pathDistance(x, z) < 1.85 + Math.min(1.7, h * 0.24)) ||
       (rooted && (roads.blocked(x, z, null, 0.14) || inChannel(x, z, 0.05) || drowned(x, z))) ||
       // Low firs and foliage on existing branches fit beneath the lake view.
@@ -92,7 +94,8 @@ export function* placeForest({
     // Whatever becomes of a tree, it uses up its numbers, so that no other plant moves.
     const dice = Math.floor(rand() * 4), hue = rand(), shade = rand(), turn = rand(), kind = kinds[n]
     // Phones leave some of them out, but everybody has to find the same ones to climb.
-    if (!kind || lost(n) || !room.take(rows[4 * n], rows[4 * n + 2], trunkOf(rows[4 * n + 3]))) continue
+    if (!kind || lost(n) || yardGate.passage(rows[4 * n], rows[4 * n + 2], .34) ||
+        !room.take(rows[4 * n], rows[4 * n + 2], trunkOf(rows[4 * n + 3]))) continue
     if (software ? !(kind & chosen) : small && kind & rare) {
       // Its neighbours still grew up beside it.
       spared.push(rows[4 * n], rows[4 * n + 1], rows[4 * n + 2], rows[4 * n + 3])

@@ -23,6 +23,13 @@ export function splitGate(f) {
 
 const point = (u, v) => run.point(left + span / 2 + u, v)
 const near = (X, Z) => Math.hypot(X - x, Z - z)
+// Leave the full swing and a step on either side of the threshold clear.
+function passage(X, Z, spread) {
+  const dx = X - x, dz = Z - z
+  return Math.abs(dx) < 5 && Math.abs(dz) < 5 &&
+    Math.abs(dx * c + dz * n) < width / 2 + spread &&
+    Math.abs(dz * c - dx * n) < width + .45 + spread
+}
 const outward = (X, Z) => (Z - hz) * c - (X - hx) * n < 0
 const level = terrain => terrain?.(x, z) ?? 0
 const smooth = t => t * t * (3 - 2 * t)
@@ -103,5 +110,5 @@ function advance(s, dt, reduced, others = []) {
 
 export const yardGate = {
   x, z, hx, hz, width, bottom, top, latch, grip, point, level, rotation, handle, near, outward,
-  clear, valid, action, use, advance, blocked,
+  clear, valid, action, use, advance, blocked, passage,
 }
