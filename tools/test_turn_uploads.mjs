@@ -6,7 +6,7 @@ import { alreadyDrawn, drawAgain } from '../src/sameAgain.js'
 import { neighbourhoodCats } from '../src/cats.js'
 import { stairwell } from '../src/stairwell.js'
 import { firstStep } from '../src/viewModes.js'
-import { drawBehind, drawFirstRoom, drawLater, firstDraws, largeFacades, portions, roomAtStart, surfacesOf } from '../src/warmUp.js'
+import { drawBehind, drawFirstRoom, drawLater, firstDraws, largeFacades, portions, roomAtStart, roomUploads, surfacesOf } from '../src/warmUp.js'
 
 test('large painted walls get separate loading pauses within the pixel limit', () => {
   const scene = new T.Scene(), sent = []
@@ -108,6 +108,112 @@ test('the software first draw warms only the hidden flat and restores the canvas
   renderer.render = () => { throw Error('interrupted') }
   assert.throws(() => drawFirstRoom(renderer, scene, camera, surfaces).next(), /interrupted/)
   restored()
+})
+
+test('late software rooms share spare time without touching the walk picture or compiling new variants', async () => {
+  const scene = new T.Scene(), camera = new T.Camera(), room = new T.Group()
+  room.visible = false
+  scene.add(room)
+  const children = scene.children, linked = new Map(), previous = {}, draws = []
+  let target = previous, dot, pending, slots = 0, release
+  const gl = { isContextLost: () => false }
+  const renderer = {
+    properties: linked, shadowMap: { needsUpdate: true },
+    getContext: () => gl, getRenderTarget: () => target, setRenderTarget(t) { target = t },
+    render(view) {
+      dot ??= target
+      assert.equal(target, dot)
+      assert.deepEqual([target.width, target.height], [1, 1])
+      assert.ok(!pending && !this.shadowMap.needsUpdate)
+      assert.ok(view.children.every(o => o.visible && o.geometry.drawRange.count === 3))
+      draws.push(view.children.map(o => o.name))
+    },
+  }
+  function mesh(name, properties = {}) {
+    const item = new T.Mesh(new T.PlaneGeometry(), new T.MeshBasicMaterial())
+    item.name = name
+    item.visible = false
+    room.add(item)
+    linked.set(item.material, { currentProgram: {}, outputColorSpace: T.LinearSRGBColorSpace, toneMapping: T.NoToneMapping, ...properties })
+    return item
+  }
+  const items = Array.from({ length: 9 }, (_, i) => mesh(i))
+  const unready = mesh('sheet')
+  const sheet = unready.material.map = new T.Texture()
+  sheet.needsUpdate = true
+  linked.set(sheet, { __version: 0 })
+  Object.defineProperty(sheet.source, 'data', { get() { assert.fail('forced paint') } })
+  const changing = mesh('changed')
+  mesh('tone', { toneMapping: T.ACESFilmicToneMapping })
+  mesh('screen', { outputColorSpace: T.SRGBColorSpace })
+  mesh('unlinked', { currentProgram: null })
+  const idle = async () => {
+    slots++
+    if (slots === 2) {
+      room.remove(items[8])
+      changing.material.needsUpdate = true
+    }
+    return { timeRemaining: () => 8 }
+  }
+  const frames = { shown: () => pending }
+  let finish
+  pending = new Promise(resolve => { release = resolve })
+  const upload = roomUploads(renderer, scene, camera, frames, idle,
+    () => new Promise(resolve => { finish = resolve }))
+  const first = upload(room.children.slice())
+  const second = upload([mesh('next')])
+  await new Promise(setImmediate)
+  assert.equal(slots, 0)
+  release()
+  pending = null
+  await new Promise(setImmediate)
+  assert.deepEqual(draws, [[0, 1, 2, 3, 4, 5, 6, 7]])
+  assert.equal(slots, 1)
+  assert.equal(target, previous)
+  assert.equal(scene.children, children)
+  assert.ok(items.every(o => !o.visible && o.geometry.drawRange.count === Infinity))
+  assert.ok(renderer.shadowMap.needsUpdate)
+  finish()
+  await first
+  await new Promise(setImmediate)
+  assert.deepEqual(draws[1], ['next'])
+  finish()
+  await second
+  dot = undefined
+  let attempts = 0
+  const send = roomUploads(renderer, scene, camera, frames, async () => {
+    if (!attempts++) throw Error('interrupted')
+    return { timeRemaining: () => attempts === 2 ? 1 : 8 }
+  }, async () => {})
+  const interrupted = send([mesh('bad')])
+  const later = send([mesh('retry')])
+  await assert.rejects(interrupted, /interrupted/)
+  await later
+  assert.equal(attempts, 3)
+  assert.deepEqual(draws[2], ['retry'])
+})
+
+test('late room uploads yield to new frames, short idle deadlines and context loss', async () => {
+  const scene = new T.Scene(), mesh = new T.Mesh(new T.PlaneGeometry())
+  scene.add(mesh)
+  const linked = { currentProgram: {}, outputColorSpace: T.LinearSRGBColorSpace, toneMapping: T.NoToneMapping }
+  let busy = false, lost = false, time = 10, attempts = 0
+  const renderer = {
+    properties: { get: () => linked }, getContext: () => ({ isContextLost: () => lost }),
+    render() { assert.fail('no spare GPU or CPU slot') },
+  }
+  const send = roomUploads(renderer, scene, new T.Camera(), { shown: () => busy }, async () => {
+    attempts++
+    busy = time === 10
+    return { timeRemaining: () => time }
+  })
+  await send([mesh])
+  time = 1
+  await send([mesh])
+  time = 9
+  lost = true
+  await send([mesh])
+  assert.equal(attempts, 5)
 })
 
 test('small shapes with large instance or index buffers get their own upload budget', () => {

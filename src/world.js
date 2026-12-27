@@ -153,7 +153,7 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { landFiles, worldPictures } from './worldAssets.js'
 import { roomLamps } from './roomLamps.js'
-import { changePrograms, drawBehind, drawFirstRoom, drawLater, drawn, firstDraws, largeFacades, lightsOf, nearestFirst, paintRoom, prepareFacades, queueRoomAtStart, roomAtStart, roomsAhead, sized, surfacesOf } from './warmUp.js'
+import { changePrograms, drawBehind, drawFirstRoom, drawLater, drawn, firstDraws, largeFacades, lightsOf, nearestFirst, paintRoom, prepareFacades, queueRoomAtStart, roomAtStart, roomUploads, roomsAhead, sized, surfacesOf } from './warmUp.js'
 import { firstView, programQueue, visiblePrograms } from './programQueue.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
@@ -993,9 +993,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   }
   // Keep the same surface list if a room at the start is drawn again on approach.
   const nearby = small ? [...rooms, ...shopperViews].map(madeLater) : []
+  const preview = software && !coarse && globalThis.requestIdleCallback && roomUploads(renderer, scene, camera, frames)
   const furnishAhead = small ? roomsAhead(nearby, async room => {
-    // A software renderer can still fit shelves in idle time. Leave the
-    // extra offscreen draws to devices with a graphics card.
     if (software) {
       await inSlices(room.ahead())
       const { surfaces } = room
@@ -1006,6 +1005,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     } else await drawLater(renderer, scene, camera, queue, () => [], [room])
     // Hands and feet find the furniture from now on too.
     seen.refresh()
+    // Do not delay access or collisions for a speculative upload.
+    if (preview && !room.warmed) preview(room.surfaces)
   }) : null
   async function meanwhile(wait) {
     let waiting = true
@@ -1096,7 +1097,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       // The room groups are still hidden. Give their first actual draw
       // the same loading cover as the street, including driver setup.
       if (warmDesktop) {
-        for (const room of indoors) samples.push(...room.surfaces)
+        for (const room of indoors) {
+          samples.push(...room.surfaces)
+          room.warmed = true
+        }
         samples.push(...finds)
       } else if (home) samples.push(...home.surfaces)
       if (home) samples.push(...details)

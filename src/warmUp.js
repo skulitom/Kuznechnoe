@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Object3D, PerspectiveCamera, Sphere, StaticDrawUsage, Vector3, Vector4, WebGLRenderTarget } from 'three'
+import { BufferAttribute, BufferGeometry, ColorManagement, NoToneMapping, Object3D, PerspectiveCamera, Sphere, StaticDrawUsage, Vector3, Vector4, WebGLRenderTarget } from 'three'
 import { inSlices } from './frameBudget.js'
 import { pendingPaint, strokesFor, strokesOf, unpainted } from './latePaint.js'
 import { alreadyDrawn } from './sameAgain.js'
@@ -255,8 +255,8 @@ export function queueRoomAtStart(room, queue, { near, mode, small, flat }) {
   if (mode === 'walk' && (small || room.make === flat)) room.sent?.()
 }
 
-// The software walk builds rooms without the offscreen upload pass.
 // Finish pending canvas work in idle slices before showing the shelves.
+// The software walk can then sample geometry without triggering paint.
 // Direct entry can still consume the rest of a sheet immediately.
 export function* paintRoom(surfaces, renderer) {
   const sheets = new Set()
@@ -274,6 +274,53 @@ export function* paintRoom(surfaces, renderer) {
         yield
       }
     }
+  }
+}
+
+// Linking alone leaves the first buffer transfers and shader execution to
+// the first view of a room. After a software frame finishes, use only spare
+// time for one small upload. A new game frame always takes priority.
+const spare = () => new Promise(done => requestIdleCallback(done, { timeout: 100 }))
+export function roomUploads(renderer, scene, camera, frames, idle = spare, finish = drawn) {
+  const gl = renderer.getContext(), dot = new WebGLRenderTarget(1, 1)
+  function ready(object) {
+    const { material } = object
+    if (!material?.isMaterial || !within(scene, object) || alreadyDrawn(renderer, object)) return false
+    // Three uses the working colour space and no tone mapping for a plain
+    // target. Never request a different program or force a late sheet here.
+    const linked = renderer.properties.get(material)
+    if (!linked.currentProgram || linked.outputColorSpace !== ColorManagement.workingColorSpace ||
+        linked.toneMapping !== NoToneMapping) return false
+    for (const map of sheetsOf(renderer, material)) {
+      if (map?.version && renderer.properties.get(map).__version !== map.version) return false
+    }
+    return true
+  }
+  // Keep one upload in flight without holding up the next room's builders.
+  let tail = Promise.resolve()
+  async function send(surfaces, versions) {
+    for (const batch of portions(surfaces, 8, 6000, 256 * 1024)) {
+      // A new game frame can start between the fence and the idle
+      // callback. Give this batch one more chance, then move on.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await frames.shown()
+        const deadline = await idle()
+        if (gl.isContextLost()) return
+        if (frames.shown() || deadline.timeRemaining() < 3) continue
+        const part = batch.filter(o => versions.get(o.material) === o.material?.version && ready(o))
+        if (!part.length) break
+        drawPart(renderer, scene, camera, part, dot)
+        await finish(gl)
+        break
+      }
+    }
+  }
+  return surfaces => {
+    const versions = new Map(surfaces.map(({ material }) => [material, material?.version]))
+    const sent = tail.then(() => send(surfaces, versions))
+    // One failed preview should leave the next room and normal entry alone.
+    tail = sent.catch(() => {})
+    return sent
   }
 }
 
