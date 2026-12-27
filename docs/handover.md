@@ -4,9 +4,9 @@ For whoever continues the work on **Tuesday Again** (Снова вторник),
 conversations it came from. It says what exists, where the code is, what is broken, and which pieces can be worked on
 at the same time.
 
-**The plot is not in this repository on purpose.** The repository is public and the people who will play read it. The
-owner has a private handover with the story plan and the next story step. Ask for it before building anything for the
-story, and keep plot, hiding places and secret achievements out of the code comments, commit messages, README and docs.
+**Story work** starts with the [Tuesday Again script](story.md) (spoilers, including solutions).
+It supersedes the original separate story handover. This technical snapshot predates several chapters.
+Use the script and linked tests for the current sequence. Keep spoilers in the script so players can browse the README.
 
 Read [AGENTS.md](../AGENTS.md) first, then [Finding the code for a change](development.md).
 
@@ -102,7 +102,7 @@ Each row is a session of its own, in its own worktree. Below the table is which 
 
 | | Piece | Mostly touches | Done when |
 | --- | --- | --- | --- |
-| A | **The next story step.** In the private handover | `main.js`, `pocket.js`, `together.js`, new files | As written there |
+| A | **Story work.** See the [script and open threads](story.md) | See the sources beside each scene | Check the scene solo, together and across dawn |
 | B | **The stop when the hour changes soon after arriving** | `programQueue.js`, `warmUp.js`, `atmosphere.js`, `roomLamps.js`, `world.js` | In a fresh profile, a change of hour 3 s after arriving stops the picture for no more than about half a second at three places. The town looks the same by day and by night, frames are not slower, and a check would catch it coming back |
 | C | **The end of a walk always reaches friends,** and the two checks that depend on the load | `walkParty.js`, `walkPeer.js`, `tools/test_together.py`, `tools/test_rejoin.mjs` | The cause is shown by a failing Node test first, then fixed. `--refresh` and `--fireworks` pass five times in a row on a busy computer |
 | D | **Things worth piling up:** crates, boards and tyres, and pulling oneself up onto a high pile. The owner has put this off until after A, so ask first | `thingSizes.js`, `lostPlan.js`, `foodModel.js`, `walk.js` | New Node cases, and `test_solid.py` with a friend |

@@ -1,0 +1,359 @@
+# Tuesday Again · Снова вторник
+
+**Story script for writers, level designers and developers. Full spoilers, including puzzle solutions.**
+
+Start with [the first three mornings](#the-first-three-mornings) and [the first delivery](#the-first-delivery).
+After that, follow [mining](#mining), [power](#power) or [railway](#railway) in any order. The
+[return call](#the-return-call) is one possible stopping place. The [draft scenes](#draft-scenes) are unbuilt.
+
+This is a script for things players can do. Scene descriptions are directions for the team. Only words
+that actually appear on a prop, in dialogue or in the interface belong on screen. For the technical
+background see the [handover](handover.md). For current behaviour follow the links beside each scene.
+
+## What stays true
+
+Every morning is **Tuesday, 14 June**, even in winter. The players remember. A few objects behave as if
+they remember too. A quarry dispatch, a municipal collection service and a railway timetable each account
+for the same missing stretch of time in their own units. Leave room for different explanations of who
+runs the place, what they are preserving, and whether anyone is still at the other end.
+
+- Start with ordinary household business. A teaspoon has to sound familiar before it can sound wrong.
+  Keep the technology at home in Kuznechnoe. A hinge, a clip or a piece of carbon paper can do something
+  outrageously futuristic. Let the owner use it to solve an everyday problem.
+- Use the cheerful domestic inventions of the old *House of Tomorrow* cartoons as a guide to timing.
+  Show the inconvenience, demonstrate the ingenious solution, then let the player spot the absurd
+  consequence. Keep the unease in the pauses. The televisions have their own business in town.
+- Give the player a chance to make a prediction, leave the room, and come back to test it. A drawing
+  made by the player is better evidence than a stranger's explanation. Keep a second way in for people
+  who missed a sound or walked out early.
+- Earn each objective through a find, an action or a conversation. Keep it brief. Let the System speak
+  like a tired municipal clerk who has processed this particular impossibility before. Put the joke on
+  the paperwork. Give Grandma and Stepan their own interests.
+- The boundary stays in place, including after any ending and in Explore. It follows the actual
+  [walkable edge](../src/outskirts.js) with its road and path extensions. Every new route opens inside it.
+  Keep the cause, the people responsible and the meaning of the last scene open to interpretation.
+
+The System files this [notice](../src/main.js) after a successful carbon return.
+
+> Original delivered. Duplicate destroyed for your safety.
+
+## The first three mornings
+
+**Playable.** These are opportunities. A player can spend an entire day by the lake. No missed breakfast,
+blast or train should prevent them from picking up the story later.
+
+### Morning one · An ordinary Tuesday
+
+**06:00, computer room, 4 Novostroyek.** Clear summer morning. In co-op everyone wakes together, up to
+two on the bed and two on the floor. There is no objective pointing outside. The calendar has a small
+gap in the red ink of the 4. A little goods train is printed at the foot of the page.
+
+**Kitchen.** Grandma has made enough tea and food for the people here. Let her get on with her day.
+She spends time with the cat, tends a farm on her phone, sometimes goes foraging and sleeps in Nyusha's
+room at night. Nobody owes her a conversation. Unclaimed plates follow the current season, even if someone changes it during breakfast.
+
+| Spring | Summer | Autumn | Winter |
+| --- | --- | --- | --- |
+| Borscht | Pancakes | Stuffed peppers | Olivier salad |
+
+**Back at the desk.** As someone gets near the printer it wakes up. Listen for the feed and look at
+the button. On the unsigned collection fax, the two ordinary office stamps are in an impossible order.
+
+> 05:59　Received<br>
+> 06:01　Posted
+
+A pencil hangs by a length of string in the picture. Reading the fax earns **Investigate the meaning
+of the mysterious fax**. Someone who went outside first can start at a lid. Their account of events
+must still make sense if they have never seen the fax.
+
+### Morning two · Leave something behind
+
+The same gap in the 4. Tear off a page. The page underneath has it too. Compare an early tear with
+a late one. Pinned leaves keep the state of the train at the instant they were torn. A player who
+slept through yesterday's departure can catch it on a later Tuesday.
+
+Check the thread on the shelf beside the printer. The first component, a set of resistors, is now
+available. A tab stays torn once taken. It is possible to recognise the date without having done
+anything at the bins.
+
+### Morning three · The answer comes first
+
+Listen from the study. Now the knock comes before the two taps of the spoon. The answering page
+moves with it. Three torn pages leave a comparison on the wall, even when nobody looked at a clock.
+The next part on the thread is a transistor. Ferrite follows on morning four.
+
+Once the date has been recognised, fit the resistors and then the transistor to a worn watch.
+The unmodified day lasts 15 minutes of play. The two upgrades give 30 and 45 minutes. The best
+worn watch among active companions sets the pace. Walking and NPC motion keep their ordinary speed.
+Show the hour on the phone or let the player raise the watch with **T**.
+
+### Cues for staging and testing
+
+| Town time | What repeats | What can be tested |
+| --- | --- | --- |
+| 06:14 | Two taps at the kitchen table | Offsets in real seconds from the cue are 1.12 and 1.45. No knock on day one. The answer arrives at 2.12 on day two, then at 0.45 from day three. |
+| 07:15 | The printed train departs | Removing the leaf first saves a train. Waiting leaves the little station time exposed. |
+| 08:30 | A series of knocks passes between lids near the old TV | A sample slip ducks under one lid and appears under the next. Late arrivals can see it there until they post a drawing. Mail itself arrives at dawn. |
+| 10:00 | The quarry fires. A glass rattles in the flat. | After tuning, the paper under the desk lamp slips farther out. A late visitor sees it there. |
+| 12:20 | The supply dips | Watch the ink darken as the lights dim. Power never cuts out during this dip. |
+| Midnight or sleep | The crew wakes at home | The hour returns to 06:00 and the weather clears. A complete Forecast lets the crew keep the season. The date still says June. |
+
+Reading a date on two different mornings is personal evidence. A player can tear a page, check the
+phone or read dated paperwork. Walking past the calendar, hearing a knock or seeing a friend's progress
+doesn't count. No countdown or announcement of the loop.
+
+[Clock](../src/storyClock.js) · [Weather at dawn](../src/conditions.js) · [Routine](../src/townRoutine.js) ·
+[Calendar](../src/wallCalendar.js) · [Thread](../src/threadLine.js) · [Breakfast](../src/teaPlan.js) ·
+[Grandma](../src/grandmaPlay.js) · [Three mornings test](../tools/test_recurring.py)
+
+## The first delivery
+
+**Playable. The bin service is the tutorial.** The player supplies the evidence.
+
+1. **Under a lid.** Choose a moon, a pine or a fish. Draw something crooked beside it if you like.
+   The knock comes from somewhere else. Open a different lid. The copy has every wobble. On the
+   reverse is a sketch of a television, the row of bins, and the Solnishko stamp.
+2. **The unplugged set.** Find it opposite the flat. Turn the knob until its symbol matches the paper.
+   The picture resolves into the computer room. The bottom of the picture reads **Tue, 14 Jun 05:59**.
+   Someone who has yet to confirm the date gets a reason to check it tomorrow. Someone who already
+   recognised it can go straight back to the printer.
+3. **An optional experiment.** Press the lamp in the picture. Its light comes on at home. On the
+   desk, a perforated slip carries the player's own symbol and pencil line. In the dark its stamp
+   is blue **05:59**. In the light it is red **06:01**. The broadcast clock never moves. Let a friend
+   at home switch it back while the first player watches the screen. The lamp is shared. Each
+   impression belongs to its maker. Switching it earns no progress by itself.
+4. **Second sheet.** At the printer, lift the folded corner. The second date reading can happen
+   right here. Something metal clinks against the desk. Pick up the mine token, marked **7–20**.
+   Inspect it with **R**. Operate the catch on the model. The engraving inside shows where the insert
+   goes. The player decides when to wear it behind the ear.
+5. **The first sync.** The phone keeps a notebook. Discoveries come from use and evidence. With the
+   insert removed the last sync is still readable. The next morning provides a way to recover a
+   lost token at home. A friend who finished first can demonstrate the route without consuming the
+   other player's copy.
+6. **Back to the set.** Aim at the brass reader on top of the TV to activate the bins. The
+   loose circuit board is a separate part. One player can bring the service online for the crew.
+   Each user needs their own link. The Map of Tomorrow beside the set can be picked up before or
+   after activation once linked. Wear it in the map slot and return to a place you have visited.
+   The map has been recording footsteps since before its owner knew to look for it.
+
+[Claims](../src/claimPlan.js) · [TV and slips](../src/claimDesk.js) · [Desk paper](../src/deskCarbon.js) ·
+[Printer](../src/mineToken.js) · [Service](../src/shiftReader.js) · [Phone](../src/fieldNotes.js) ·
+[Objectives](../src/questTracker.js) · [Solo test](../tools/test_bin_route.py) · [Co-op test](../tools/test_crew_paper.py)
+
+### What crosses a morning
+
+- **On the body.** The insert's transfer layer follows worn gear. A worn backpack comes through.
+  Ordinary contents disappear at dawn. The starter watch, torch and binoculars get their own exceptions. Loose devices can be recovered at their usual sites. The hook
+  and rocket fit the belt or hip. Forecast competes with the watch for the wrist.
+- **In the mail.** Use an activated lid for one eligible stack per slot. Before delivery, recall it
+  at the sending lid. After delivery, try a different lid. Start with one slot, gain one per Forecast
+  stage and one from the station. Money and recorded discoveries survive separately.
+- **For money.** Spare empties earn ₽5 apiece with the service active. The fifth of the day earns
+  a one-time ₽2,500 bonus. The next fax itemises paid disposal. A parcel is a separate transaction.
+- **Express.** A live return line or a prepared flashlight can provide a same-day shipment once
+  per day for eligible cargo. Compare its postmark with an overnight one. The two services are
+  useful for more than storage.
+
+[Morning inventory and receipts](../src/pocket.js) · [Slots](../src/wornTools.js) ·
+[Lids](../src/toss.js) · [Return line](../src/feeder.js) · [Map stops](../src/returnVisit.js)
+
+### What Grandma recognises
+
+**Optional.** Share tea with her. She can recognise her own knot on the hook. Show her a device
+and she recognises the mark on the box by the quarry. Once the player has a lead on the workshop
+or has used the recorder or chamber, ask about 7–20. She shows how the way home was marked.
+The front door becomes a map stop.
+
+> At 7–20 we marked the way back like this. There’s our front door.
+
+Tea and either conversation, in either order, make room for a third dressing. It is the insert
+that carries equipment across dawn. Grandma supplies local knowledge and practical help.
+
+[Dialogue](../src/grandmaLines.js) · [Visit tests](../tools/test_grandma.mjs)
+
+### A detail shared by the three routes
+
+**Playable.** Try travelling by map while infected or in shock. The map can deliver a person twice.
+For a short time the image splits and another transfer is impossible. Sitting down speeds recovery.
+As the double image closes, look for a strip of punched blue carbon folded into a figure of eight.
+The same form turns up at the station, the scales and the chamber. Its two strands pass very close
+to one another. Seen from the side, they never touch. Let the player draw the connection.
+
+[Arrival](../src/firstAid.js) · [Recovery](../src/ailments.js) · [Locations](../src/anomalyPlan.js) ·
+[Paper model](../src/anomalyView.js) · [Personal impressions](../tools/test_loop_save.mjs)
+
+## Mining
+
+**Playable. What did they weigh?** The first proof is a piece of stone the players have damaged
+themselves. Give them time to notice what the morning repaired.
+
+1. Collect an overnight parcel away from its sender. Keep the receipt. Unfold the insert in the
+   cliff summit notebook. The two clues work in either order. The recorder can supply bearings.
+   It is possible to find the cairn without it.
+2. Sign a summit notebook. A ₽2,500 stamp bought at a working bin makes that summit a permanent
+   return stop. The person who opens the green work-order box at Rovnoye needs a stamp. The rest of
+   the crew can follow the same order. Follow the yellow posts west to Bench 7.
+3. The control block reads 20 kg. Chip an edge. One cut takes 20 g, the other 40 g. A nearby partner
+   makes it possible to leave both cuts. Take a last look at the number before sleep.
+4. Go back on foot or take the single-use 7–20 ticket from the fax to a lid for the ride back to
+   the scales. The granite is whole. The strip of paper still has yesterday's lower reading.
+   Everyone can take a rubbing. A personal stamp and a rubbing put the scales on the map.
+5. Align the strips at the duty meter in the old substation. The same pulse leaves the quarry at
+   **23:59:59** and arrives in town at **06:00**. Its addressee is the printer beside the bed.
+   Go home to see what the quarry dispatched. The quantity shipped is **−18 hours**. The quantity
+   received is **+1 Tuesday**.
+6. Turn back the blue corner. Inspect the physical markings on the map, Forecast and watch.
+   Rotate each item, zoom to at least 1.5× and take a rubbing. Fit the three tracings to the pins
+   on the reverse of the waybill. In that order they read **2, 8, 6**. Print the counterfoil.
+   The cage travelled zero metres. The surface rose 40.05 m.
+   The accounts office refunds ₽2,500. With the map worn, a carbon stop can now bring the player back once
+   to a place of their own choosing.
+
+A player can conclude that the quarry is running the day, or that it has simply found a way to
+invoice somebody for it. Keep the ledger precise enough to support both readings.
+
+[Route and gates](../src/questTracker.js) · [Lower bench](../src/quarryPath.js) ·
+[Weighing and printout](../src/quarryShift.js) · [Ticket](../src/benchTicket.js) ·
+[Inspection marks](../src/imprintPlan.js) · [Cage](../src/shiftCarbon.js) ·
+[Carbon stop](../src/carbonStop.js) · [Playtest](../tools/test_quarry_shift.py)
+
+## Power
+
+**Playable. Which end of the line is supplying the other?** The substation can be reached alone
+with no special equipment. The instruments become available to a player wearing the insert.
+
+### The Mushroom Exchange
+
+On the road west between the ponds, Stepan Fomich listens to a mushroom. He is very particular
+about what counts as an individual. If he says there are six chanterelles behind him, there really
+are six in season. Have him listen, pause, then point. Give the second player time to turn round.
+
+Show him an edible mushroom. Check the board and the orange stake in the willows. The transformer is
+there even if nobody meets him. In spring and winter he will also take a look at the map or Forecast.
+In winter find him on the other bank. Follow his finger past the fir branch and the fishing box onto
+the ice. Come back in summer and try standing there.
+
+He classifies a hook as a Backwards Morel. With either yard tool he can point toward the chamber.
+After someone switches on the pearl, show him the same thing again. This time he points at you.
+He may know exactly what is going on. He may have found a new specimen.
+
+### Tomorrow's Forecast
+
+Follow the handset signs from the buzzer gate through the corridor to the old telephone.
+The small yard door gives another way in. The instrument on the desk takes ordinary radio parts,
+one at a time. Anyone who went through the bins first may already have one.
+
+| Socket | First nearby opportunity | What the player can try |
+| --- | --- | --- |
+| Hour | Capacitor by the phone | Set night and try the sliding drive gate. |
+| Weather | Circuit board outside the drive gate | Walk back in a storm. An actual power cut releases the gate. |
+| Season | Transformer by the pond willows | Revisit the water in winter. The last socket also enables New Year. |
+
+In daylight the corridor and room circuits together release the drive gate. The board can be reached
+from the road too. The best available instrument sets the crew's control level. Three people carrying
+one part each still have to fit them to an instrument. Socket order matters.
+
+### The bridge that watches you
+
+A personal hook can be found beyond the old TV or by the bathhouse bins. Its curved head hangs just
+clear of its handle. The ring stays where it is and the player goes to it. Behind the garages, take
+the Wire Rocket. Fire at either pink eye in the yard. The rocket finds the other one. The steps blink
+in sequence as the player climbs.
+
+The shutter needs power and the blue latch, in either order. For power, thread the pink contacts
+or throw both gold hand switches. For the latch, hook the blue eye or reach it from the powered
+balcony. One person can take the long route on foot. Two can divide the work. There is no timer.
+
+**Inside.** Use the round control under the pearl. A chair sits on a man. Use it again and the chair
+goes back into orbit. Leave it on and try the tools at the edge of town. They disagree about which
+side an upside-down chair belongs on. The edge holds.
+
+With the pearl active, upgrade felt slippers in Inventory to cushion a landing. A linked player with full season control can line
+a canvas jacket with a copper coil. Wear it into the hot and cold aisles and try both hatches.
+Each coupon pays ₽2,500. Both together improve thermal protection. The switches and room
+belong to the shared town and reset at dawn.
+
+**Duty meter.** The yard supply or a running quarry recorder makes the return connection available.
+Complete it for local power and express service. The drive gate, shutter and meter are three different
+experiments. A player can make a call on ordinary mains without solving the meter.
+
+[Stepan](../src/pickerPlan.js) · [Sockets](../src/dialPlan.js) · [Finds](../src/partField.js) ·
+[Drive gate](../src/substationPlan.js) · [Yard](../src/strandPlay.js) · [Hatches](../src/thermalHatches.js) ·
+[Forecast test](../tools/test_dial.py) · [Yard test](../tools/test_strand.py)
+
+## Railway
+
+**Playable. When does the return train arrive?** This branch can be followed without a summit stamp,
+a quarry visit or a repaired Forecast.
+
+After the link and service registration, try either ticket tray at the station. Take the perforated
+ticket out to a platform nameboard. Slide it until the holes line up. Departure is Tuesday **23:59**.
+Arrival is Tuesday **06:00**. Read the visible letters in reverse and punch **ЧЕК** back at the tray.
+
+The pass gives permanent travel between home and the station from Objectives, even without the map.
+For the luggage service, collect both kinds of delivery and align the two postmarks at a bin. The
+pass and the matched postmarks together make the tag at the tray worth pulling. The player gains
+another mailing slot, a daily opportunity to retrieve overnight mail from the backpack, and a way to
+ride back to the sending bin after collecting an overnight parcel in person.
+
+[Trays and boards](../src/railwayLead.js) · [Ticket](../src/ticketSlide.js) ·
+[Postmarks](../src/postmarkDesk.js) · [Freight](../src/freightRide.js) ·
+[Station test](../tools/test_railway_lead.py) · [Delivery test](../tools/test_postmarks.py)
+
+## The return call
+
+**Playable, optional.** Fit a ferrite rod or copper coil to the cassette player. In Inspect the receiver
+can be attached to a worn backpack, leaving both hands free. Tapes can still be swapped and played.
+For the experiment, let the receiver listen near the powered telephone with the tape stopped.
+Lift the handset. Three groups of tones describe
+the season, hour and weather. With all three controls available, stay for the second answer.
+
+Watch the wall clock. If the call began in the morning, the answer comes at night. Otherwise it comes
+in the morning. The light outside the window hasn't changed.
+
+Go home and sleep. At dawn listen to the fitted player at the desk. Its lamp and sound give the
+original counts once, even if the sky has since changed. This echo is local to the session. Reloading
+loses it. Moving the player, leaving or starting a tape can cut it short.
+
+Hanging up early is a valid way to leave the scene. Nobody has to agree on what answered. The line goes quiet.
+The boundary stays put and there is still a town to go walking in.
+
+[Handset](../src/powerHousePlan.js) · [Deck](../src/tapePlay.js) · [Fittings test](../tools/test_fitting.mjs) · [Backpack test](../tools/test_mounted_receiver.py)
+
+## Draft scenes
+
+**Proposals only.** These retain the useful possibilities from the early script and its alternate
+ending. They confer no abilities and impose no prerequisites on the playable routes above.
+
+- **A room for two.** Two stools, each outlined in pencil on the floor. One has been pushed back.
+  A phone wire disappears under the door and comes in again over the lintel. Lift the receiver and
+  a pencil rolls on the far seat. A wooden spool can hold the cradle open for a solo walker. Friends
+  can listen at opposite ends. Under the seat somebody has drawn six mushroom caps.
+- **Where you leave it.** Straighten the stool and one foot pinches the wire. The line goes quiet.
+  Sit opposite it. A chair scrapes upstairs. Leave the line open instead and the first sound tomorrow
+  is a receiver being put down. The last action could be a small courtesy to somebody the player
+  suspects may be there. Leaving the furniture alone should work too.
+- **Inspection of the inspector.** Leave a mushroom under the pearl. The Exchange lists it as the
+  examiner. It has assigned Stepan a provisional Latin name. He has corrected the spelling twice.
+- **A wire with two near ends.** Pluck a line between courtyards. A spoon taps a glass at the far
+  end. Walk over to the glass and pluck again. This time a spoon in the player's bag jumps.
+- **Reserved.** An orbiting chair reappears at the kitchen table facing the wall. Set an extra place
+  or leave it alone. The phone only rings while somebody is washing the extra plate.
+- **Earlier traces.** A cardboard bed, pencil tallies, a radio left hissing and a sketch that
+  contradicts a System message could suggest another observer. The recurring initials **IRT** have
+  no agreed expansion. Keep their meaning unresolved.
+
+One early reading was that a machine keeps the last quiet day because it cannot bear the next one.
+It can put back a thing but struggles with a person. Keep this as a possible reading. The earlier
+idea of lifting the boundary to bring people home is retired. So is tying equipment retention to a
+conversation with Grandma.
+
+## Working on a scene
+
+When a scene changes, update its playable paragraph and test together. Record the observation that
+earns a new objective, the alternative for a missed clue, what dawn restores and what another player
+can change. Move a draft into the playable sections only once someone can actually play it. Preserve both languages.
+
+For a quick pass, run `npm test -- first_claim quest_tracker town_routine wall_calendar mine_token shift_reader`.
+Use [the two-player route](../tools/test_crew_paper.py) for independent marks and a shared switch.
+[AGENTS.md](../AGENTS.md) covers safe browser setup and release checks.

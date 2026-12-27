@@ -1,5 +1,7 @@
 # Rules for agents working on this project
 
+For **Tuesday Again** work, read the [story script](docs/story.md) (spoilers) alongside the [technical handover](docs/handover.md). Keep the playable scenes and their tests in sync when a discovery, consequence or route changes. The draft scenes are ideas for discussion.
+
 ## Work in small increments
 
 - On a shared `main`, pull with `git pull --ff-only origin main` before starting and check for incoming commits between changes. When authorized to push, publish small verified commits regularly. If the remote advances, integrate its changes and recheck affected areas. Never force-push `main`.
