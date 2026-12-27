@@ -27,6 +27,7 @@ import { balconyDetails } from './balconyDetails.js'
 import { railHip as stationHips } from './eastLayout.js'
 import { eastHomes, easternHeights } from './eastHomes.js'
 import { brickBlocks } from './gagarinaOne.js'
+import { shopRuns, yubileynayaNine } from './yubileynayaNine.js'
 import { courts } from './courts.js'
 import { westHomes } from './westHomes.js'
 import { paving } from './paving.js'
@@ -296,7 +297,7 @@ export function residences({
             finish.face(face(left, right, lo, hi), tint, [s, y, t, y, t, top, s, top])
           })
         } else if (oldFinish.has(id)) oldPlaster(oldFinish.get(id), { L, low: foot, high: eaves, local, concrete, solid })
-        else if (!gagarinaPanel(id) && !brickBlocks.has(id) && id !== 60382270) finish.face(face(0, L, foot, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
+        else if (!gagarinaPanel(id) && !brickBlocks.has(id) && id !== 60382270 && !end9) finish.face(face(0, L, foot, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
       }
       const over = pitched ? 0.48 : 0.14
       box(L / 2, eaves - 0.035, over * 0.38, L + over * 2, 0.19, over * 1.32, roof)
@@ -368,11 +369,15 @@ export function residences({
           for (let y = low + 0.54; y < eaves; y += 2.85) box(u, y, 0.13, 0.2, 0.055, 0.22, 0x4a5051)
         }
       }
+      const bays = historical ? historicBays(side, id) : windowBays(side, { panel, id })
+      const nine = end9 && yubileynayaNine({
+        L, floor, n, pitch, eaves, local, face, solid, bricks, image, roomImage, shadow, box, numberTile: atlas.ids.get(id),
+      })
       const shopEnd = end9 && L < 14 && x > 1050
       const retail = doors.filter((d) => !ownDoor.has(d) && (d.type === 'shop' || (end9 && d.type === 'yes')))
       // The green corner canopy and trading frontage at 9 wrap onto both
       // long walls. The street-side shop doorway is visible in the panoramas.
-      const shops = retail.map((d) => [max(0, d.u - 2.7), min(L, d.u + 2.7)])
+      let shops = retail.map((d) => [max(0, d.u - 2.7), min(L, d.u + 2.7)])
       const entries = [...doors]
       if (end9) {
         if (shopEnd) shops.push([0, L])
@@ -380,18 +385,13 @@ export function residences({
           shops.push([0, 6.7])
           entries.push({ u: 1.34, type: 'shop' })
         } else if (L > 45) shops.push([L - 7.5, L])
-        // Continuous fascia on the courtyard side, including mapped shops.
-        if (shops.length > 1) {
-          const l = Math.min(...shops.map((s) => s[0]))
-          const r = Math.max(...shops.map((s) => s[1]))
-          if (r - l < 13) shops.splice(0, shops.length, [l, r])
-        }
+        shops = shopRuns(shops, bays, L)
       }
       function canopy(l, r) {
         const span = r - l,
           mid = (l + r) / 2
         if (span <= 0.4) return
-        for (let y = 0.52; y < 3.16; y += 0.271) {
+        if (!nine) for (let y = 0.52; y < 3.16; y += 0.271) {
           bricks.face(face(l, r, y, y + 0.124, 0.026), 0xde9780, [
             0,
             0,
@@ -412,15 +412,7 @@ export function residences({
       const cornerStore = id === 23984021 || id === 23984018, tiledShop = id === 23984021
       if (tiledShop) east.shop({ id, L, angle, box, local, doors, gaps })
       else for (const [l, r] of shops) canopy(l, r)
-      if (shopEnd) {
-        image(25, L * 0.25, 2.39, 2.52, 0.71, 0.157)
-        for (const u of [L * 0.25, L * 0.75]) {
-          box(u, 1.62, 0.085, 2.46, 1.53, 0.158, 0xe8e1d7)
-          image(24, u, 0.98, 2.31, 1.32, 0.182)
-          box(u, 0.92, 0.17, 2.56, 0.12, 0.4, 0x716956)
-        }
-        image(atlas.ids.get(id), L - 0.75, 2.34, 0.73, 0.57, 0.124)
-      }
+      if (shopEnd) nine.shopEnd()
       if (id === panelHouse && L > 12 && cos(angle) > 0.9) {
         archedBays({ L, box, face, solid, image, shadow, pitch, n, floor })
         continue
@@ -430,7 +422,6 @@ export function residences({
         box(L * 0.5, eaves - 0.44, 0.07, L, 0.052, 0.144, 0x8b8474)
         if (L > 10) rod(local(0, 3.45, 0.106), local(L, 3.45, 0.106), 0.022, oldFinish.get(id)?.pipe ?? 0x564e3d)
       }
-      const bays = historical ? historicBays(side, id) : windowBays(side, { panel, id })
       const pharmacy = bays.find(b => b.pharmacy)?.u
       if (pharmacy) {
         pharmacySteps({ u: pharmacy, at, base, local, angle, box, rod, steps, terrace, porchLight })
@@ -478,19 +469,22 @@ export function residences({
           const variant = Math.floor(random() * 8)
           if (!i && (u === pharmacy || open.some(({ plan, glazed }) => glazed?.some(({ left, right }) => abs(plan.along + (left + right) / 2 - u) < .3)))) continue
           const pane = stair ? 3 : (wide || onBalcony ? 8 : 0) + variant
-          const trim =
-            historical && pane % 3 === 0 ? 0x779d97 : historical && pane % 3 === 1 ? 0x957d69 : 0xfffdf5
-          const paint = stair || vent || shopWindow ? image : roomImage
-          paint(pane, u, sill, width, height, 0.065, stair ? 0xbdb6ac : trim)
-          if (!vent) windowFrame(u, sill, width, height, historical ? oldFinish.get(id)?.frames ?? 0xc0af99 : 0xaaa89e)
-          if (onBalcony) {
-            // Extend the left sash down to the balcony threshold as a door.
-            const door = u - width * .312
-            box(door, y + .46, .061, .76, .78, .14, 0xd5d3c8)
-            box(door, y + .47, .137, .6, .53, .033, 0xabaea6)
-            box(u + .37, sill - .028, .104, width - .7, .066, .25, 0xb6b1a8)
-          } else box(u, sill - .034, .104, width + .095, .078, .26, 0xc5bfb2)
-          shadow(u, sill, width + 0.33, 0.33)
+          if (nine) nine.window({ i, u, pane, sill, width, height, stair, onBalcony, shopWindow })
+          else {
+            const trim =
+              historical && pane % 3 === 0 ? 0x779d97 : historical && pane % 3 === 1 ? 0x957d69 : 0xfffdf5
+            const paint = stair || vent || shopWindow ? image : roomImage
+            paint(pane, u, sill, width, height, 0.065, stair ? 0xbdb6ac : trim)
+            if (!vent) windowFrame(u, sill, width, height, historical ? oldFinish.get(id)?.frames ?? 0xc0af99 : 0xaaa89e)
+            if (onBalcony) {
+              // Extend the left sash down to the balcony threshold as a door.
+              const door = u - width * .312
+              box(door, y + .46, .061, .76, .78, .14, 0xd5d3c8)
+              box(door, y + .47, .137, .6, .53, .033, 0xabaea6)
+              box(u + .37, sill - .028, .104, width - .7, .066, .25, 0xb6b1a8)
+            } else box(u, sill - .034, .104, width + .095, .078, .26, 0xc5bfb2)
+            shadow(u, sill, width + 0.33, 0.33)
+          }
           if (onBalcony) {
             let glass =
               end && cornerStore
@@ -559,6 +553,7 @@ export function residences({
         }
       }
 
+      if (nine) nine.finish(shops)
       openUp()
       for (const entry of entries) {
         if (ownDoor.has(entry)) continue
