@@ -249,13 +249,13 @@ export function* plantForest(
 
   // The camera and the directional light see the same seasonal silhouette.
   let previous = 0
-  function refreshTrees(camera, renderer) {
+  function refreshTrees(camera, renderer, firstRoom = false) {
     updateDetail(camera)
     const next = season.value.z > 0.5 ? 2 : season.value.y > 0.5 ? 1 : 0
     const fresh = views.take(renderer)
-    // Software has no spare graphics queue for painting leafless trees
-    // during a walk. Make both sheets with the first picture instead.
-    const bared = (software || next > 0) && views.take(renderer, true)
+    // Keep the leafless tree sheets out of the first walking frames on
+    // software and when handing over control in the study.
+    const bared = (software || firstRoom || next > 0) && views.take(renderer, true)
     if (next === previous) return fresh || bared
     previous = next
     return true

@@ -5243,7 +5243,7 @@ async function start() {
       (_, v) => (typeof v === 'number' ? +v.toFixed(3) : v),
     )
   }
-  if (!early) await world?.ready(s)
+  if (!early) await world?.ready(s, waking)
   if (waking) loop.prime()
   else loop.start()
   if (await world?.complete()) {

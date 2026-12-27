@@ -750,7 +750,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showMushrooms.stamp(press)
   }
   const distance = sightline(renderer, scene, camera, { hidden: lake.mirrors })
-  let streetView, firstTurn = false
+  let streetView, firstTurn = false, firstRoom = false
   const { point, project, groundAt, sight } = screenQueries(camera, H, distance)
   const { beginFrame, resize, pixels } = frameSizing(display, lake)
   const frames = software ? softwareFrames() : null
@@ -893,7 +893,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     for (const show of straw) show(camera)
     youngGrass(camera)
     knollGrass?.(camera)
-    if (refreshTrees(camera, renderer)) renderer.shadowMap.needsUpdate = true
+    if (refreshTrees(camera, renderer, firstRoom)) renderer.shadowMap.needsUpdate = true
     updateShadows(state, sunMoved, climate.sunRay.value)
     trail.visible = !!at && !at.foot
     thread.visible = !!at && at.foot
@@ -1018,7 +1018,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   stocked.catch(() => {})
   // The page has things of its own to do while the last programs compile and the last sheets
   // dry. It waits for them right before the first picture. `s` is where the visit begins.
-  async function ready(s) {
+  async function ready(s, waking = false) {
     // A click can point or scoop as soon as the walk opens. The rest of
     // the pocket can wait behind the rooms, without delaying either hand.
     if (!small || s.season === 3) {
@@ -1044,7 +1044,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const inSight = ({ make }) => make === showNewYear.furnish ? s.event === 'new-year' :
       roomAtStart(make, make === updateStairs.furnish ? flatStart : s)
     const indoors = small ? nearby.filter(inSight) : later.map(madeLater)
-    const home = warmDesktop && indoors.find(room => room.make === updateStairs.furnish)
+    // The first turn in Tuesday can reveal the whole study, its windows
+    // and the hall before a background upload has even started.
+    const home = (warmDesktop || waking) && indoors.find(room => room.make === updateStairs.furnish)
+    firstRoom = !!home && waking
     if (roomAtStart(updateMarket.furnish, s)) await stocked
     for (const room of indoors) {
       const near = inSight(room)
@@ -1069,14 +1072,14 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const glass = glassSamples()
     scene.add(glass)
     for (const mesh of glass.children) queue.add(mesh, () => parallel ? 1 : 0)
-    await meanwhile(Promise.all([queue.begin(software), painting?.dry()]))
+    await meanwhile(Promise.all([queue.begin(software || firstRoom), painting?.dry()]))
     await inTurns(sized(scene))
     // Canvas paint runs on the same device as software WebGL. Finish
     // queued sheets while loading instead of competing with a walk.
     if (software) for (const strokes of unpainted()) await inTurns(strokes, rest, 8)
     firstTurn = warmDesktop && s.mode === 'walk' && !s.target
-    if (warmDesktop) {
-      const samples = firstDraws(renderer, scene, known)
+    if (warmDesktop || firstRoom) {
+      const samples = warmDesktop ? firstDraws(renderer, scene, known) : []
       if (home) samples.push(...home.surfaces, ...details)
       await inTurns(drawFirstRoom(renderer, scene, camera, samples), rest, 8)
       await drawn(gl, 20000)
@@ -1210,16 +1213,24 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
         distance.prepare(streetView)
         streetView = null
       }
+      // The bed faces away from the desk and the street. Sample both
+      // directions before closing the program queue. The caller redraws
+      // the bed at full size before removing the loading screen.
+      if (firstRoom) drawBehind(renderer, scene, camera, lake.mirrors, true)
       const missed = await meanwhile(queue.complete())
       // The first software draw uploads the scene. Finish it before
       // submitting the settled view, with any late textures and poses.
       if (frames) await frames.shown()
-      if (!missed) return !!frames
+      if (!missed) return !!frames || firstRoom
       lake.refresh()
       return true
     },
     // Wait for the opening view too. Keep later automatic paints out of its queue.
-    shown: () => frames ? openingView(frames, renderer.info.memory) : meanwhile(drawn(gl)),
+    async shown() {
+      if (frames) await openingView(frames, renderer.info.memory)
+      else await meanwhile(drawn(gl, firstRoom ? 60000 : 3000))
+      firstRoom = false
+    },
     frames,
     // Whether something has come that the last picture lacked.
     get movingWindows() { return movingWindows },

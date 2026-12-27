@@ -203,3 +203,31 @@ test('the first turn samples behind the eye and restores the viewport, hands and
   assert.deepEqual(viewport, original)
   assert.ok(eye.visible && mirror.visible && !hidden.visible)
 })
+
+test('the two study previews cover the back and both sides without turning the player', () => {
+  const scene = new T.Scene(), eye = new T.PerspectiveCamera(74, 16 / 9, .12, 900)
+  const water = new T.Object3D(), view = new T.Vector4(3, 4, 1280, 720), viewport = view.clone()
+  eye.rotation.set(-.5, 1.9, 0, 'YXZ')
+  eye.position.set(8, 2, 1)
+  scene.add(eye, water)
+  const opening = eye.quaternion.clone()
+  const forward = eye.getWorldDirection(new T.Vector3()).setY(0).normalize()
+  const sides = []
+  drawBehind({
+    getViewport: target => target.copy(viewport),
+    setViewport(v, ...args) { if (v.isVector4) viewport.copy(v); else viewport.set(v, ...args) },
+    render(town, lens) {
+      assert.ok(!water.visible && !eye.visible)
+      assert.deepEqual(lens.position, eye.position)
+      assert.ok(viewport.z < view.z && viewport.w < view.w)
+      const dir = lens.getWorldDirection(new T.Vector3())
+      assert.ok(Math.abs(dir.dot(forward) + .5) < 1e-6)
+      assert.ok(lens.projectionMatrix.elements[0] < 1 / Math.sqrt(3)) // half-width over 60 degrees
+      sides.push(Math.sign(dir.cross(forward).y))
+    },
+  }, scene, eye, [water], true)
+  assert.deepEqual(sides.sort(), [-1, 1])
+  assert.ok(eye.quaternion.equals(opening))
+  assert.deepEqual(viewport, view)
+  assert.ok(water.visible && eye.visible)
+})

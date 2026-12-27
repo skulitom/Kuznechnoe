@@ -513,7 +513,7 @@ export function drawPart(renderer, scene, camera, part, target) {
 // The back of the opening street can have materials whose first real
 // pixels are still expensive after a one-triangle draw. Make one small
 // picture facing the other way while the loading screen is still up.
-export function drawBehind(renderer, scene, camera, mirrors) {
+export function drawBehind(renderer, scene, camera, mirrors, bothSides = false) {
   const behind = new PerspectiveCamera(92, 2.5, camera.near, camera.far)
   behind.layers.mask = camera.layers.mask
   const direction = camera.getWorldDirection(new Vector3())
@@ -524,6 +524,13 @@ export function drawBehind(renderer, scene, camera, mirrors) {
   try {
     for (const object of hide) object.visible = false
     renderer.setViewport(0, 0, 160, 64)
+    // Two wide pictures centred 120 degrees either side of the pillow
+    // cover the door and window, including their real fragment shaders.
+    if (bothSides) {
+      behind.rotation.y -= Math.PI / 3
+      renderer.render(scene, behind)
+      behind.rotation.y += 2 * Math.PI / 3
+    }
     renderer.render(scene, behind)
   } finally {
     renderer.setViewport(viewport)
