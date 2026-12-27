@@ -448,12 +448,13 @@ test('a winding street keeps every visible crossing and skips the eight longest 
   }
 })
 
-test('transparent paths and creeks keep their visible runs in order inside a single pass', () => {
+test('transparent paths, creeks and static contact shading keep their visible runs in order inside a single pass', () => {
   const camera = new T.PerspectiveCamera(60, 1, .1, 400), step = 3 * 256
   const paving = { userData: { pavement: true } }
   const creek = { userData: { still: true }, side: T.DoubleSide, forceSinglePass: true }
+  const contact = new T.ShaderMaterial({ transparent: true, depthWrite: false, ...creek })
   const both = { ...paving, side: T.DoubleSide }
-  for (const software of [false, true]) for (const options of [paving, creek, both]) {
+  for (const software of [false, true]) for (const options of [paving, creek, contact, both]) {
     const scene = new T.Scene(), geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute([
       -1, 0, -40, 1, 0, -40, 1, 1, -40, -1, 0, 40, 1, 0, 40, 1, 1, 40,
@@ -461,7 +462,7 @@ test('transparent paths and creeks keep their visible runs in order inside a sin
     // Three visible runs of one, two and three strips, with two long gaps.
     const front = i => i < 1 || (i >= 11 && i < 13) || i >= 22
     geo.setIndex(Array.from({ length: 25 * step }, (_, i) => i % 3 + (front(Math.floor(i / step)) ? 0 : 3)))
-    const material = new T.MeshLambertMaterial({ transparent: true, ...options })
+    const material = options === contact ? contact : new T.MeshLambertMaterial({ transparent: true, ...options })
     const mesh = new T.Mesh(geo, material), { renderer } = painter(scene), events = []
     scene.add(mesh)
     mesh.onBeforeRender = () => events.push('begin')

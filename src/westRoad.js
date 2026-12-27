@@ -582,6 +582,9 @@ export function westRoad({
   shadeMesh.material.dispose()
   shadeMesh.userData.commutes = true // Overlapping tints of one dark colour.
   shadeMesh.material = new T.ShaderMaterial({
+    // The tint varies, but the contact patches stay on the paving. Their
+    // world-space bounds can use the same visibility checks as the roads.
+    userData: { still: true },
     transparent: true,
     depthWrite: false,
     side: T.DoubleSide,
