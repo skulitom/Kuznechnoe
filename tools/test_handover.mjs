@@ -174,6 +174,8 @@ for (const trouble of ['stuck direct channel', 'silent relay', 'missing shared t
     net.emqx.fail()
   }
   host.party.leave()
+  // The host can close the tab immediately, before any more work finishes.
+  net.offline.add('one')
   await wait(500)
   for (const p of guests) {
     assert.equal(p.states.at(-1), 'ended')

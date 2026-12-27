@@ -25,6 +25,7 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
   const links = new Map(), over = new Set()
   const ready = new Set(), roads = new Map()
   const farewells = new Map()
+  const goodbye = { type: 'PLAY', c: 'word', w: 'bye', visit }
   // Guests who called, and have not been heard on any road yet.
   const expected = new Map()
   let inner = null, mayBeDirect = true, stopHearing
@@ -154,6 +155,10 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
     if (fresh) {
       link = begin(k, meta && typeof meta === 'object' ? { me: meta.me, slot: meta.slot, face: meta.face } : {})
       link.src = src
+      // Like the group announcement, the private backup must be ready
+      // before the last click. A closing tab may run no more async work.
+      link.goodbyes = new Map()
+      for (const server of line.list) server.prepare(src, goodbye).then(send => link.goodbyes.set(server, send))
     }
     link.page = typeof theirs === 'string' ? theirs.slice(0, 40) : ''
     link.hear({ a })
@@ -583,8 +588,12 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
       if (!host || word !== 'bye' || peer.leaving) return
       for (const link of links.values()) {
         if (!link.open || !link.src) continue
-        for (const server of line.list) if (server.open)
-          server.send(link.src, { type: 'PLAY', c: 'word', w: word, visit })
+        for (const server of line.list) {
+          if (!server.open) continue
+          const send = link.goodbyes.get(server)
+          if (send) send()
+          else server.send(link.src, goodbye)
+        }
       }
     },
     destroy() {
