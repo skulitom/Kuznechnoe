@@ -268,7 +268,7 @@ export function ridgeCulling(scene, renderer, sun, heights, houses, exterior) {
     if (exterior?.has(mesh.parent) && mesh.parent.geometry.attributes.position === mesh.geometry.attributes.position) exterior.add(mesh)
     mesh.hillAt = tests.length
     tests.push(mesh.intersectsFrustum)
-    reaches.push(batchReach(mesh))
+    reaches.push(batchReach(mesh) ?? (renderer.software && mesh.material.userData?.softwareReach))
     found.push(0)
     mesh.intersectsFrustum = inSight
   })

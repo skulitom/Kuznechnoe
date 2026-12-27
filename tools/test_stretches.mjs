@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import { contactShade } from '../src/westRoad.js'
+import { cullByBox } from '../src/spatialBatches.js'
+import { ridgeCulling } from '../src/ridgeCulling.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { drawStretches, inStrips, measure } from '../src/stretches.js'
 
@@ -529,4 +532,49 @@ test('storm hides only the fogged ends of a street and clear weather restores th
   assert.equal(draw(camera).get(street).share, .5)
   fog = 0
   assert.equal(draw(camera).get(street).share, 1)
+})
+
+test('only fully faded ground contact patches leave a software walking view', () => {
+  for (const software of [true, false]) {
+    const scene = new T.Scene(), camera = new T.PerspectiveCamera(72, 16 / 9, .12, 4000)
+    const material = contactShade(), sun = new T.DirectionalLight()
+    const renderer = { software, domElement: { height: 396 }, getRenderTarget: () => target }
+    let target = null
+    camera.position.y = 2
+    const patches = [80, 600, 900].map(z => {
+      const mesh = new T.Mesh(new T.BoxGeometry(20, .1, 20).translate(0, 1, -z), material)
+      mesh.geometry.computeBoundingBox()
+      mesh.matrixAutoUpdate = false
+      cullByBox(mesh, mesh.geometry.boundingBox)
+      scene.add(mesh)
+      return mesh
+    })
+    const update = ridgeCulling(scene, renderer, sun, new Int16Array(201 ** 2))
+    const draw = () => {
+      camera.updateProjectionMatrix()
+      update(camera.near < .2 ? camera.position : null, renderer.domElement.height, camera.projectionMatrix.elements[5])
+      material.onBeforeRender(renderer, scene, camera)
+      const frustum = new T.Frustum().setFromProjectionMatrix(camera.projectionMatrix)
+      return patches.map(mesh => mesh.intersectsFrustum(frustum))
+    }
+    const all = [true, true, true], wide = [true, true, !software]
+    assert.deepEqual(draw(), wide)
+    const limit = 1 / material.uniforms.shadeFalloff.value
+    assert.ok(software ? limit > 590 && limit < 610 : limit === Infinity)
+    target = {}
+    assert.deepEqual(draw(), all)
+    assert.equal(material.uniforms.shadeFalloff.value, 0)
+    target = null
+    camera.zoom = 3
+    assert.deepEqual(draw(), all)
+    assert.equal(material.uniforms.shadeFalloff.value, 0)
+    camera.zoom = 1
+    renderer.domElement.height = 1080
+    assert.deepEqual(draw(), all)
+    renderer.domElement.height = 396
+    assert.deepEqual(draw(), wide)
+    camera.near = .5
+    assert.deepEqual(draw(), all)
+    assert.equal(material.uniforms.shadeFalloff.value, 0)
+  }
 })

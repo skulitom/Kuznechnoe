@@ -581,10 +581,22 @@ export function westRoad({
   const shadeMesh = contact.finish(scene)
   shadeMesh.material.dispose()
   shadeMesh.userData.commutes = true // Overlapping tints of one dark colour.
-  shadeMesh.material = new T.ShaderMaterial({
+  shadeMesh.matrixAutoUpdate = false
+  shadeMesh.material = contactShade()
+  shadeMesh.renderOrder = -1
+}
+
+// A four-metre patch covers only a few pixels across a distant street,
+// and far less from front to back. Fade by world position so a patch
+// split between batches still has the same tint on both sides.
+const shadeReach = (height, zoom) => zoom > 2 ? Infinity : Math.max(450, 1.1 * height * zoom)
+export function contactShade() {
+  const falloff = { value: 0 }
+  const material = new T.ShaderMaterial({
     // The tint varies, but the contact patches stay on the paving. Their
     // world-space bounds can use the same visibility checks as the roads.
-    userData: { still: true },
+    userData: { still: true, softwareReach: shadeReach },
+    uniforms: { shadeFalloff: falloff },
     transparent: true,
     depthWrite: false,
     side: T.DoubleSide,
@@ -592,8 +604,10 @@ export function westRoad({
     vertexShader: `
       varying vec3 spot;
       attribute vec3 color;
+      uniform float shadeFalloff;
       void main(){
         spot=vec3(uv*2.-1.,color.r);
+        if (shadeFalloff > 0.) spot.z *= 1. - smoothstep(.7, 1., length(position.xz - cameraPosition.xz) * shadeFalloff);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }
     `,
@@ -605,5 +619,9 @@ export function westRoad({
       }
     `,
   })
-  shadeMesh.renderOrder = -1
+  material.onBeforeRender = (renderer, scene, camera) => {
+    falloff.value = renderer.software && camera.near < .2 && !renderer.getRenderTarget()
+      ? 1 / shadeReach(renderer.domElement.height, camera.projectionMatrix.elements[5]) : 0
+  }
+  return material
 }
