@@ -384,6 +384,7 @@ import { aerialFrame, firstStep, mapFrame, photoPosition, startsAtDoor, viewMode
 import { aerialFlight, pose, stepRoute } from './cameraMotion.js'
 import { viewState } from './viewState.js'
 import { gameLoop } from './gameLoop.js'
+import { freezeLog, saveFreezeLog } from './freezeLog.js'
 import { simulation } from './simulation.js'
 import { behindDialog, walkPicture } from './frameBudget.js'
 import { drawTiming } from './drawTiming.js'
@@ -739,10 +740,17 @@ document.addEventListener('fullscreenchange', () => {
   keyboard.sync()
 })
 
+const freezes = freezeLog(s, undefined, count => {
+  const output = el('freezeCount')
+  if (output) output.textContent = String(count)
+})
+document.addEventListener('visibilitychange', freezes.reset)
+
 // The title and the in-game menu share the same preferences. Neither
 // audio nor the landscape needs to load just to change a setting.
 function settingsPage() {
   dialog(tuningSheet({
+    freezes,
     touch: !finePointer(), sound: ambience?.supported ?? !!(window.AudioContext || window.webkitAudioContext),
     enabled: ambience?.enabled ?? (readPreference('nature') !== 'off'), labels: s.labels, playing: !!ambience,
     fullscreen: document.fullscreenEnabled ? !!document.fullscreenElement : undefined,
@@ -750,6 +758,11 @@ function settingsPage() {
   }), 'controls preferences')
   modal.setAttribute('aria-label', tr('Настройки', 'Settings'))
   tuningTabs(modal)
+  el('recordFreezes').onclick = event => {
+    freezes.set(!freezes.enabled)
+    event.currentTarget.setAttribute('aria-checked', String(freezes.enabled))
+  }
+  el('saveFreezes').onclick = () => saveFreezeLog(freezes)
   const sliders = {
     sound: (volume, steps) => ambience?.loudness(volume, steps),
     lens(across) {
@@ -5993,7 +6006,7 @@ async function start(resumeView) {
         )
       } else if (s.mode === 'photo') viewer.render(s.yaw, s.pitch, fov)
       else world.render(s, time * 0.001, {
-        player, walkSurface: player.surface, wrist: wrist.pose, slot: friends.slot, others: friends.others, things: friends.drops,
+        diagnostics: freezes, player, walkSurface: player.surface, wrist: wrist.pose, slot: friends.slot, others: friends.others, things: friends.drops,
         blast: quarry.event, shells: fireworkShow.shells, crackers: petards, poppers,
         gathered: wild, drifting: fluff.seeds, meals, hearth: campfire, finds, banknotes,
         snow, snowmen, angels, sledding, cycling, treads, points, heavy, toys, ropes, belaying, loose,
@@ -6024,7 +6037,7 @@ async function start(resumeView) {
   }
   const restScene = behindDialog()
   const loop = gameLoop({
-    s, friends, update, draw, paused: () => !!pauseMenu || discarded,
+    s, friends, update, draw, diagnostics: freezes, paused: () => !!pauseMenu || discarded,
     skipDraw: stamp => restScene(stamp, s.mode, modal.open && (!finePointer() || inspector?.active || phone?.isOpen())) || world?.frames?.busy(s.mode, s.weather) || picture.uncover(s),
   })
   window.advanceTime = ms => {
@@ -6193,6 +6206,7 @@ async function start(resumeView) {
   if (!discarded && !friends.active) rememberPlace(views.checkpoint(player))
   closeTips()
   el('loading').remove()
+  freezes.ready(world?.software)
   if (waking) {
     waking = false
     loop.start()

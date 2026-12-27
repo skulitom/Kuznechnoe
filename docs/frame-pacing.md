@@ -103,3 +103,11 @@ For each phase, `frames[i]` accompanies `gaps[i]`. Times are in milliseconds. Th
 - `gpu` is elapsed GPU time for the main render, where the WebGL timer extension is available. It overlaps CPU work. A missing, pending or disjoint measurement is null. Up to 512 queries are issued per visit, including warm-up. The probe reads available results only after the last measured frame.
 
 Use ordinary timing to confirm a change since the diagnostics themselves add some overhead.
+
+## Record a freeze during a walk
+
+Open **Settings → Display** and turn on **Record freezes**. Reproduce the pause, then return to the same tab and choose **Save freeze report (JSON)**. Recording starts after loading. Turning it off stops collection and preserves the report until the page reloads. Nothing is sent automatically.
+
+The report keeps the 100 most recent events of 250 ms or longer. It includes rounded in-game positions and headings, sky and season, selected actions, timing phases, draw counts and pixels. It excludes names, chat, key presses and saved progress. Review the file before sharing.
+
+A `callback` event describes the frame immediately before a long gap between animation callbacks. A `draw completion` event measures elapsed wall time from submission to the existing software renderer fence, including any queue and polling delay. Both can describe the same pause. Match their frame numbers before counting incidents. Hardware rendering adds no extra fences. The command-line benchmark takes priority while active.

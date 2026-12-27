@@ -8,7 +8,7 @@ export function catchUp(previous, now, step) {
 
 // Simulation time is in milliseconds. Only a hidden host supplies an extra
 // wall clock sample to the systems that normally read their own clock.
-export function gameLoop({ s, friends, update, draw, skipDraw, paused = () => false }, browser = window) {
+export function gameLoop({ s, friends, update, draw, skipDraw, diagnostics, paused = () => false }, browser = window) {
   let time = browser.performance.now(), previous = time, primed = false
   function step(dt, now) {
     time += dt * 1000
@@ -18,10 +18,15 @@ export function gameLoop({ s, friends, update, draw, skipDraw, paused = () => fa
     // An error in one frame mustn't stop all the others.
     browser.requestAnimationFrame(frame)
     if (paused()) {
+      diagnostics?.reset()
       previous = stamp
       return
     }
-    const profile = browser.walkProfiler
+    let profile = browser.walkProfiler
+    if (diagnostics?.enabled) {
+      if (profile || browser.document.hidden) diagnostics.reset()
+      else profile = diagnostics.active
+    }
     profile?.begin(stamp)
     step(Math.max(0, Math.min(.1, (stamp - previous) / 1000)))
     profile?.updated()

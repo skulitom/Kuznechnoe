@@ -942,8 +942,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
         }
       }
     }
-    const profile = window.walkProfiler
-    profile?.submit()
+    const profile = window.walkProfiler ?? features.diagnostics?.recording
+    profile?.submit(features)
     if (gesture) {
       const quiet = frames.slow && mode === 'walk' && !at && !indoors && !others.length &&
         !state.ride && !state.swimming && !state.binoculars && !state.wave?.five && !cats.petting &&
@@ -951,7 +951,11 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       gesture.draw(state, time, !!(wave || wrist || state.restGrip), quiet)
     } else renderer.render(scene, camera)
     profile?.submitted(renderer.info.render, pixels)
-    if (frames) frames.sent(drawn(gl, 60000), state.weather)
+    if (frames) {
+      const done = drawn(gl, 60000)
+      frames.sent(done, state.weather)
+      profile?.pending?.(done)
+    }
     if (mode === 'walk') furnishAhead?.(camera.position)
     showPoints?.look(marks)
     tv.project(state, visitors)
