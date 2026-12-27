@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Box3, Scene, Vector3 } from 'three'
+import { Box3, Color, Scene, Vector3 } from 'three'
 import { installCanvas } from './pageParts.mjs'
 import { dialId } from '../src/dialPlan.js'
 import { fishIds, rodId } from '../src/fishPlan.js'
 import { findOrder } from '../src/foragePlan.js'
 import { foodPhotos } from '../src/foodModel.js'
 import { food } from '../src/foodPlan.js'
+import { garments } from '../src/garments.js'
+import { woolColor } from '../src/handWool.js'
 import { hatIds } from '../src/hats.js'
 import { mapperModel, syncMappers } from '../src/mapperModel.js'
 import { helmets } from '../src/powerHousePlan.js'
@@ -131,6 +133,24 @@ test('wearable models match the clock, borrowed helmet and shoe fittings', () =>
   s.padded = true
   item('felt', meshes => assert.equal(meshes.length, plain + 2))
   for (const id of [...hatIds, 'legs', 'backpack', 'light', 'lens', 'whistle', 'karta', 'nitka', 'kryuk', 'thermos']) item(id)
+})
+
+test('inspecting shop clothes isolates the selected fabric and trim from the wearer', () => {
+  const s = { food: 'alenka', top: 'puffer', bottom: 'jeans', canvas: true }
+  const detail = { teal: 0xc2d6cf, hoodieOrange: 0xef7d23, stripeKnit: 0x6d7078, puffer: 0x8b1722, jeans: 0xe9bf82, trousers: 0xd8d6cf }
+  for (const [id, { slot, color }] of Object.entries(garments)) {
+    const palette = new Set(), paint = new Color()
+    const size = view(inspectSnapshot(s, null, id), id, meshes => {
+      for (const mesh of meshes) {
+        const dye = mesh.geometry.attributes.color
+        for (let i = 0; i < dye.count; i++) palette.add(paint.fromBufferAttribute(dye, i).getHex())
+      }
+    })
+    assert.ok(palette.has(color) && palette.has(detail[id]), id)
+    assert.ok(!palette.has(0x6a4a35) && !palette.has(woolColor), 'no boots or mittens')
+    assert.ok(size.y > .65 && size.y < .9, id)
+    assert.equal(size.x > .45, slot === 'top', id)
+  }
 })
 
 test('only the map and photographic labels need a bitmap, and the worker closes its copy', async () => {

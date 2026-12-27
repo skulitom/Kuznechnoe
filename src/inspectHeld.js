@@ -13,6 +13,7 @@ import { previewFrames } from './previewFrames.js'
 import { inspectionView, inspectGestures, inspectPad } from './inspectView.js'
 import { mapperId } from './mapperPlan.js'
 import { bagArt } from './bagArt.js'
+import { garmentArt } from './equipmentPortrait.js'
 import { story } from './gameMode.js'
 import { storyDate } from './storyClock.js'
 import { imprintDigits } from './imprintPlan.js'
@@ -173,7 +174,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       if (sheet) return pages.show(id)
       const picture = nested && modal.querySelector(`[data-equipped="${id}"] svg, .slot[data-item="${id}"] svg`)
       if (picture) paper.replaceChildren(picture.cloneNode(true))
-      else paper.innerHTML = bagArt({ id }) || icon(Move3d, 60)
+      else paper.innerHTML = garmentArt(id) || bagArt({ id }) || icon(Move3d, 60)
       updateFacts()
       if (id === 'token') {
         token = inspectToken({ panel, bag, equip, reduced })

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { firstAid } from '../src/firstAid.js'
 import { play, story } from '../src/gameMode.js'
+import { garments } from '../src/garments.js'
 import { hatIds, hatNames, hatNotes } from '../src/hats.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { changeWear, kinds } from '../src/lostPlan.js'
@@ -175,6 +176,13 @@ test('wearable slots leave empty spaces visible and only offer gear the walker o
   assert.doesNotMatch(wearing, /data-shoes="felt"|data-shoes="studs"/)
   s.swimming = true
   assert.equal(view().match(/data-shoes="\w+" aria-pressed="\w+" disabled/g).length, 2)
+})
+
+test('inspection uses each garment’s name in both languages', () => {
+  for (const language of [1, 0]) {
+    if (!language) toggleLanguage()
+    for (const [id, item] of Object.entries(garments)) assert.equal(inspectionName(id), item.name[language])
+  }
 })
 
 test('owned outfits share the existing top and leg controls without occupying a pocket', () => {

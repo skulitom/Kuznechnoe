@@ -241,9 +241,10 @@ const basic = {
   backpack: [['Рюкзак', 'Backpack'], ['В рюкзаке ещё десять мест для вещей.', 'Your backpack adds ten spaces for items.']],
 }
 const lined = (id, bag) => id === 'coat' && bag?.fitted('coat')
-const gearName = (id, bag) => lined(id, bag) ? tr(...linedName) : tr(...(craftStep(id, bag?.craftGrade?.(id))?.name ?? basic[id]?.[0] ?? layerNames[id] ?? shoeNames[id] ?? hatNames[id]))
-export const inspectionName = id => basic[id] || layerNames[id] || shoeNames[id] ? gearName(id) : titleOf(id)
+const gearName = (id, bag) => lined(id, bag) ? tr(...linedName) : tr(...(garments[id]?.name ?? craftStep(id, bag?.craftGrade?.(id))?.name ?? basic[id]?.[0] ?? layerNames[id] ?? shoeNames[id] ?? hatNames[id]))
+export const inspectionName = id => garments[id] || basic[id] || layerNames[id] || shoeNames[id] ? gearName(id) : titleOf(id)
 function gearNote(id, bag) {
+  if (garments[id]) return story() ? tr(...resistanceNote(id)) : ''
   if (id === 'helmet' && story()) return tr('Смягчает удары камней и защищает от ошеломления.', 'Cushions falling rocks and keeps you from getting dazed.')
   if (lined(id, bag)) return tr(...resistanceNote(bag.hatchMask === 3 ? 'balanced' : 'lined')) + ' · ' +
     tr('Смягчает падения и защищает от загрязнения.', 'Cushions falls and prevents contamination.')

@@ -12,8 +12,9 @@ import { foodModel, foodPhoto, foodPhotos } from './foodModel.js'
 import { merge, part, plain } from './foodParts.js'
 import { food, fromFire, isFood, left } from './foodPlan.js'
 import { isFind } from './foragePlan.js'
+import { garments } from './garments.js'
 import { gestureGlove } from './handModel.js'
-import { addCuff } from './handWool.js'
+import { addCuff, trimColor, woolColor } from './handWool.js'
 import { isHat } from './hats.js'
 import { helmetGeometry } from './helmet.js'
 import { packTag } from './luggageCheck.js'
@@ -22,6 +23,7 @@ import { mapperId } from './mapperPlan.js'
 import { sodaIds } from './marketProducts.js'
 import { deckCopy, packModel, receiverSnapshot, strappedReceiver } from './packModel.js'
 import { partShape } from './partModel.js'
+import { canvasColor } from './partyPlayers.js'
 import { heldItem } from './pocket.js'
 import { helmets, heldHelmet } from './powerHousePlan.js'
 import { liningWire } from './shoes.js'
@@ -124,19 +126,33 @@ export function applyInspectionBitmap(s, bitmap) {
   }
 }
 
-// Cut the coat and shoes from the very same rest pose as the player.
+// Cut each garment from the very same rest pose as the player.
 // Keep only those triangles, so there is no invisible head above a shoe.
 function garment(id) {
-  const { geometry } = bodyShape(0, { own: true, hatless: true, coat: 0xb5975a })
+  const slot = garments[id]?.slot, top = slot === 'top' || id === 'coat'
+  const outfit = slot ? { [slot]: id } : { coat: canvasColor }
+  const { geometry } = bodyShape(0, { own: true, hatless: true, ...outfit })
   const { index, attributes: { skinIndex, color } } = geometry
   const cloth = new T.BufferGeometry(), vertices = [], swatch = new T.Color()
+  function keep(at, materialIndex) {
+    // The jacket hem follows the hips and thighs but belongs to the coat group.
+    if (materialIndex === 1) return top
+    const bone = boneNames[skinIndex.getX(at)]
+    if (top) {
+      if (bone.startsWith('fore')) {
+        const dye = swatch.fromBufferAttribute(color, at).getHex()
+        return dye !== woolColor && dye !== trimColor
+      }
+      return bone === 'chest' || bone.startsWith('arm')
+    }
+    const boot = bone.startsWith('shin') && swatch.fromBufferAttribute(color, at).getHex() === 0x6a4a35
+    if (slot === 'bottom') return !boot && /^(hips|leg|shin)/.test(bone)
+    return boot || /^(toe|foot)/.test(bone)
+  }
   for (const { start, count, materialIndex } of geometry.groups) {
     for (let i = start; i < start + count; i += 3) {
-      const at = index.getX(i), bone = boneNames[skinIndex.getX(at)]
-      const keep = id === 'coat'
-        ? materialIndex === 1 || bone === 'chest' || /^(arm|fore)/.test(bone)
-        : /^(toe|foot)/.test(bone) || (bone.startsWith('shin') && swatch.fromBufferAttribute(color, at).getHex() === 0x6a4a35)
-      if (keep) vertices.push(at, index.getX(i + 1), index.getX(i + 2))
+      const at = index.getX(i)
+      if (keep(at, materialIndex)) vertices.push(at, index.getX(i + 1), index.getX(i + 2))
     }
   }
   for (const name of ['position', 'normal', 'color']) {
@@ -365,6 +381,7 @@ function inHand(s, id) {
     if (story() && s.luggageTag) pack.add(packTag(s.claimMark))
     return pack
   }
+  if (garments[id]?.slot) return garment(id).rotateX(.1).rotateY(Math.PI - .3)
   if (['coat', 'legs', 'hands', 'felt', 'rubber', 'studs'].includes(id)) return clothes(id, s)
   if (id === 'light') {
     const { item, lens } = torchHand(s.lightGrade).userData
