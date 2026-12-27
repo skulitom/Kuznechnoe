@@ -77,7 +77,10 @@ class TestHitches(unittest.TestCase):
         spins = dict(sample(stop), start=stop, gaps=[16] * 72, headings=[180, 90, 0, 270, 0, 90, 180, 270])
         data = {'start': start, 'results': {'road': road, 'spins': spins}}
         profile.validate('power', data)
-        for missed in [start, dict(stop, z=-115)]:
+        warm = dict(stop, x=487.217, z=-120.544)
+        with patch.dict(road, end=warm), patch.dict(spins, start=warm, end=warm):
+            profile.validate('power', data)
+        for missed in [start, dict(stop, x=493), dict(stop, z=-115)]:
             with patch.dict(road, end=missed), self.assertRaisesRegex(ValueError, 'Missed the substation'):
                 profile.validate('power', data)
         with patch.dict(spins, end=start), self.assertRaisesRegex(ValueError, 'Left the road'):

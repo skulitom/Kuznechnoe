@@ -149,7 +149,7 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
           await hold(400)
         })
       }
-      // After the warm-up, all four measured turns run back to back.
+      // The road measures the first reversal cold. The longer case warms up first.
       const headings = []
       const lap = async (step, direction) => {
         for (let i = 1; i <= 24; i++) {

@@ -166,7 +166,11 @@ def validate(scenario, data):
         if scenario == 'power':
             road = rows['road']
             stop = road['end']
-            require(len(road['gaps']) >= 76 and 478 < stop['x'] < 483 and abs(stop['z'] + 120.59) < .5
+            # Heat resistance changes the summer sprint from eight to
+            # seven metres per second. Both routes pass the gate.
+            along = start['x'] - stop['x']
+            reached = any(abs(along - speed * 7.2) < 2 for speed in (7, 8))
+            require(len(road['gaps']) >= 76 and reached and abs(stop['z'] + 120.59) < .5
                     and abs(stop['heading'] - start['heading']) < 1, f'Missed the substation road: {stop}')
             require(distance(row['start'], stop) < .2 and distance(row['end'], stop) < .2,
                     'Left the road during the turns')
