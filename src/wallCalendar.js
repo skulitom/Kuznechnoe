@@ -23,30 +23,20 @@ export function calendarTarget(s, eye, offBy) {
 
 // Small two-colour print with the same misprint on every leaf.
 const red = '#b63526', blue = '#1c5262', cream = '#f8e7bf'
-function print(line) {
+function print(line, chalk) {
   const paper = document.createElement('canvas')
   paper.width = 384
   paper.height = 480
   const c = paper.getContext('2d')
   const block = (x, y, w, h, color) => { c.fillStyle = color; c.fillRect(x, y, w, h) }
-  const text = (word, y, size, color, family = 'serif') => {
+  const text = (word, y, size, color, family = 'serif', x = 192) => {
     c.fillStyle = color
     c.font = 'bold ' + size + 'px ' + family
     c.textAlign = 'center'
-    c.fillText(word, 192, y)
+    c.fillText(word, x, y)
   }
-  block(0, 0, 384, 480, cream)
-  block(0, 0, 384, 73, blue)
-  text('И Ю Н Ь', 56, 49, cream)
-  text('14', 313, 302, red)
-  block(241, 246, 15, 5, cream)
-  block(252, 250, 6, 4, cream)
-  if (line) {
-    c.save()
-    c.translate(64, 255)
-    c.rotate(-.09)
-    block(-5, -4, 267, 72, '#fff1cc')
-    c.strokeStyle = '#154b74'
+  function stroke(line, color) {
+    c.strokeStyle = color
     c.lineWidth = 5
     c.lineCap = c.lineJoin = 'round'
     c.beginPath()
@@ -59,6 +49,27 @@ function print(line) {
       fresh = false
     }
     c.stroke()
+  }
+  block(0, 0, 384, 480, cream)
+  block(0, 0, 384, 73, blue)
+  if (chalk) {
+    text('ИЮНЬ', 53, 34, cream, 'serif', 64)
+    block(123, 14, 2, 48, cream)
+    c.save()
+    c.translate(137, 10)
+    c.scale(.92, .92)
+    stroke(chalk, '#9ffff0')
+    c.restore()
+  } else text('И Ю Н Ь', 56, 49, cream)
+  text('14', 313, 302, red)
+  block(241, 246, 15, 5, cream)
+  block(252, 250, 6, 4, cream)
+  if (line) {
+    c.save()
+    c.translate(64, 255)
+    c.rotate(-.09)
+    block(-5, -4, 267, 72, '#fff1cc')
+    stroke(line, '#154b74')
     c.restore()
   }
   block(30, 329, 324, 4, red)
@@ -180,14 +191,17 @@ function make() {
     stand.add(page)
     return page
   })
-  function imprint(page, line) {
-    if (page.userData.line === line) return
+  function imprint(page, line, chalk) {
+    if (page.userData.line === line && page.userData.chalk === chalk) return
     if (page.material !== stock) {
       page.material.map.dispose()
       page.material.dispose()
     }
     page.userData.line = line
-    page.material = line ? new T.MeshLambertMaterial({ map: print(line), side: T.DoubleSide, emissive: 0x2e2519 }) : stock
+    page.userData.chalk = chalk
+    page.material = line || chalk
+      ? new T.MeshLambertMaterial({ map: print(line, chalk), side: T.DoubleSide, emissive: 0x2e2519 })
+      : stock
   }
   return { stand, leaves, imprint }
 }
@@ -207,7 +221,11 @@ export function calendarView(scene, reduced = false) {
     stand.visible = true
     const torn = s.calendar?.day === s.watch.day
     leaves[0].visible = !torn
-    if (!torn) book.imprint(leaves[0], s.loadInk)
+    // The writer answers through today's leaf, wherever it is. Yesterday's
+    // pinned train and the granite tracing under the date keep their own ink.
+    const mark = s.wallChalk
+    const chalk = mark?.strip === 'joined' && s.watch.day > mark.day && s.routine?.knocked ? mark.line : undefined
+    if (!torn) book.imprint(leaves[0], s.loadInk, chalk)
     // Keep the upper edge under the binding as the loose sheet lifts.
     const lift = reduced ? 0 : s.routine?.lift ?? 0
     const travel = s.routine?.inkTravel ?? 0
@@ -221,9 +239,9 @@ export function calendarView(scene, reduced = false) {
       const leaf = leaves[i + 1]
       leaf.visible = i < count
       if (!leaf.visible) continue
-      book.imprint(leaf, s.calendar.etchings?.[i] ?? undefined)
-      const [x, y, a] = pins[i]
       const current = torn && i === count - 1
+      book.imprint(leaf, s.calendar.etchings?.[i] ?? undefined, current ? chalk : undefined)
+      const [x, y, a] = pins[i]
       const progress = !reduced && current ? s.routine?.paper ?? 1 : 1
       const t = T.MathUtils.smoothstep(progress, 0, 1), curl = Math.sin(t * Math.PI)
       // The free edge pivots around the line of the two tacks.

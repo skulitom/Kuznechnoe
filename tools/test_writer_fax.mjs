@@ -21,11 +21,13 @@ test('a single torn edge points to the other wall and the two impressions carry 
       assert.match(pair, /06:01/)
       assert.match(pair, /data-align-fax/)
       assert.equal(pair.split('M1 0h.01L2 1M255 63h.01').length, 3)
-      assert.doesNotMatch(pair, /06:00|06:14/)
+      assert.doesNotMatch(pair, /06:00|06:14|faxCalendar/)
       const whole = print('joined')
       assert.match(whole, /06:00/)
       assert.match(whole, /06:14/)
       assert.match(whole, en ? /home/ : /дома/)
+      assert.match(whole, en ? /June 14/ : /14 июня/)
+      assert.match(whole, en ? /chipped/ : /скол/)
       assert.doesNotMatch(whole, /data-align-fax/)
     }
   } finally {

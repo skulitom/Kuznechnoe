@@ -162,6 +162,12 @@ at **06:00**. A knock. “At 06:14 I knock first. One tap could be the pipes. Tw
 you’re home.” Listen in the study one morning. The answer has been coming before the
 spoon since the third Tuesday.
 
+A little drawing of a calendar. “My four is chipped in the same place.” With the fax
+joined, the knock leaves your chalk mark beside **June** on the study calendar. It
+follows today's leaf onto its pins. Come home late and it will be waiting. At dawn
+it disappears from the old sheet. The next knock puts it on the new one. The train
+and any tracing under the date stay where you left them.
+
 Each reader keeps their own impressions through sleep, erasure and reloading. Open the
 joined strip at either wall. No paper is taken from the printer or from another reader.
 It supplies neither evidence of the date nor an objective.
