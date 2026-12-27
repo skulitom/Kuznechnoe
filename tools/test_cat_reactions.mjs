@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Scene, Vector3 } from 'three'
 import { albumCats, cats, neighbourhoodCats, visitors } from '../src/cats.js'
-import { doze, lie, sit, wash } from '../src/catNature.js'
+import { acts, doze, lie, sit, wash } from '../src/catNature.js'
 import { play } from '../src/gameMode.js'
 import { grandmaStops } from '../src/grandmaPaths.js'
 import { itemReactions } from '../src/disturbance.js'
@@ -74,6 +74,38 @@ test('the loudest impact wins, and a street cat bolts and eventually resumes its
   assert.ok(Math.hypot(at().x - bang.x, at().z - bang.z) > 4)
   run(18)
   assert.notEqual(at().doing, 'dash')
+})
+
+test('a cat with somebody running rings around it makes off instead of swinging to and fro on the spot', () => {
+  for (const [i, name] of cats.map(c => c.name).entries()) {
+    const pets = neighbourhoodCats(new Scene(), floor, undefined, dice(3), dice(53)), s = by(cats[i], 6, 4)
+    pets.explore({ open: () => true, level: floor })
+    pets.step(s, 0)
+    const c = pets.roaming[i]
+    let dashing = 0, run = 0, side = 0, turned = 0, swings = []
+    for (let t = 0; t < 12; t += dt) {
+      // Runners turn towards the cat a little late, so they overshoot it and come round again.
+      const aim = Math.atan2(s.x - c.x, s.z - c.z) - s.yaw
+      s.yaw += .14 * Math.atan2(Math.sin(aim), Math.cos(aim))
+      s.x -= 6.9 * dt * Math.sin(s.yaw)
+      s.z -= 6.9 * dt * Math.cos(s.yaw)
+      const { x, z, heading } = c
+      pets.step(s, dt)
+      if (acts[c.act] !== 'dash') { side = turned = 0; continue }
+      dashing += dt
+      run += Math.hypot(c.x - x, c.z - z)
+      const turn = c.heading - heading, way = Math.sign(turn)
+      if (way && way !== side) {
+        if (turned > .3) swings.push(t)
+        side = way
+        turned = 0
+      }
+      turned += Math.abs(turn)
+      swings = swings.filter(at => at > t - 2)
+      assert.ok(swings.length < 5, `${name} swung ${swings.length} times in two seconds`)
+    }
+    assert.ok(dashing > 3 && run / dashing > 1, `${name} got ${run.toFixed(1)} m away in ${dashing.toFixed(1)} s`)
+  }
 })
 
 test('a blast during a visit sends the cat away over clear ground, then back to its route', () => {

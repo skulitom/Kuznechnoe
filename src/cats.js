@@ -90,6 +90,8 @@ const { clamp, damp, lerp } = T.MathUtils
 // How near a visiting cat sits down, and when it gets up to come after you.
 const besides = 1.02, behind = 1.95
 const crumb = 0.45, trot = 3
+// Seconds a running cat sticks to a turn, whoever is around it.
+const resolve = 4
 
 // Average speed over this frame when braking at 2 m/s² to stop at the
 // destination. Limit the actual stride as well as the desired speed: damping
@@ -218,6 +220,8 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
   // Off the path: a visit to somebody, or the place that the host has told.
   let visit = null, led = null, over = 0, level = 0, sampled = null, spy = roll()
   let shy = 0, scared = 0, met = 0, sated = 0, regard = null, chaser = null, sky = {}
+  // How long a running cat still keeps to the way it has turned.
+  let firm = 0
   let listening, nextWhistle, lookForRest, storm = false, usedBox = false, giftWait = 0, nextMeal = 1, lastDish
   reset()
   const walk = dusk[c.name]
@@ -631,7 +635,10 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
       c.mood = -1
       if (from.kind !== 'blast') return
     } else {
-      if (reverse) direction *= -1
+      if (reverse && (!firm || from.kind === 'blast')) {
+        direction *= -1
+        firm = resolve
+      }
       rest = 0
       remaining = 7 + 5 * roll()
     }
@@ -1331,6 +1338,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     const d = distance(s, c)
     const facing = d < 0.33 ? s.yaw : Math.atan2(s.x - c.x, s.z - c.z)
     const running = c.act === dash
+    firm = running ? Math.max(0, firm - dt) : 0
     // Give a new visitor time to pet the cat, then carry on even if
     // they stand still watching. Don't walk through their feet.
     if (d < 1.94 && !close && !running) {
@@ -1339,13 +1347,16 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     } else if (d > 2.6) close = false
     link.path.getTangentAt(along / link.length, offset).multiplyScalar(direction)
     const aheadOfCat = o => (o.x - c.x) * offset.x + (o.z - c.z) * offset.z > 0.02
-    const blocked = aheadOfCat(s)
+    // A runner circles a cat faster than it can turn. If it changed its mind each
+    // time, it would only swing to and fro on the spot. It slips past them instead.
+    const blocked = !firm && aheadOfCat(s)
     if ((d < 0.68 && blocked) ||
-        others.some(o => o !== c && o !== regard?.cat && distance(c, o) < 0.75 && aheadOfCat(o))) {
+        !firm && others.some(o => o !== c && o !== regard?.cat && distance(c, o) < 0.75 && aheadOfCat(o))) {
       direction *= -1
       offset.negate()
       speed = 0
-      if (!running) {
+      if (running) firm = resolve
+      else {
         remaining = 10 + random() * 15
         rest = Math.max(rest, 2.4)
       }
