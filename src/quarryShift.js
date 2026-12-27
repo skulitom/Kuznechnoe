@@ -1,5 +1,5 @@
 import { food } from './foodPlan.js'
-import { crew, story } from './gameMode.js'
+import { story } from './gameMode.js'
 import { tr } from './language.js'
 import { money } from './money.js'
 import { dispatchPoint, scalePoint, trail } from './quarryPath.js'
@@ -10,6 +10,7 @@ import { feederAt } from './powerHousePlan.js'
 import { storyDate } from './storyClock.js'
 
 const notches = clues.left | clues.right
+export const scaleMarks = bits => bits & (clues.dispatch | notches | clues.developed)
 const mark = bits => (bits & notches) === notches ? 'I + II' : bits & clues.left ? 'I' : 'II'
 const grams = bits => (bits & clues.left ? 20 : 0) + (bits & clues.right ? 40 : 0)
 const mass = bits => ((20000 - grams(bits)) / 1000).toFixed(3) + tr(' кг', ' kg')
@@ -74,8 +75,8 @@ export function shiftRecord(s, bag, bearingTo) {
     if (stage === 'collect') text += ' · ' + mark(bits) + ' / ' + mass(bits)
     if (benchFare(bits, bag) === 'held') text += tr(' · Талон 7–20. От любого бака до весовой, один рейс.',
       ' · Ticket 7–20. Any bin to the scales, one ride.')
-    if (stage === 'down' && !bag.signed.has('rovnoye')) text += tr(' Рядом с ящиком можно расписаться в тетради для обратного билета.',
-      ' Sign the book beside the box for a return ticket.')
+    if (stage === 'down' && !bag.signed.has('rovnoye')) text += tr(' Подпись в тетради у ящика позволит купить постоянную остановку.',
+      ' Sign the book by the box to buy a permanent stop here.')
   } else if (stage === 'wait') {
     title = scale() + ' · ' + mark(bits)
     text = mass(0) + ' → ' + mass(bits) + tr(' · Повторное взвешивание в 06:00.', ' · Reweigh at 06:00.') +
@@ -94,7 +95,7 @@ export function shiftRecord(s, bag, bearingTo) {
       tr(' · Карьер сдал 18 часов. Дома приняли один вторник.', ' · The quarry shipped 18 hours. Home received one Tuesday.')
   }
   return `<aside class="shiftStub" data-stage="${stage}"><b>${title}</b><span>${text}</span>
-    ${at && bearingTo ? '<strong>' + bearingTo(at) + '</strong>' : ''}</aside>`
+    ${at && bearingTo ? '<strong>' + bearingTo(at, true) + '</strong>' : ''}</aside>`
 }
 
 function sketch() {
@@ -152,7 +153,7 @@ export function syncSpareJaw(button, bits, others) {
     tr('Второй скол · Встаньте у весов вдвоём', 'Second cut · Stand together at the scales')
 }
 
-function weighing(bits, bag) {
+function weighing(bits, bag, shared) {
   if (!(bits & clues.dispatch)) return `<p>${tr('Под стеклом гранит. Обе кнопки заблокированы. Для пуска нужен наряд.', 'Granite under glass. Both jaws locked. Shift order required.')}</p>`
   const ready = !!(bits & clues.developed), chipped = bits & notches
   const live = block(bits, ready) + `<output>${mass(ready ? 0 : bits)}</output>`
@@ -160,7 +161,7 @@ function weighing(bits, bag) {
     <div class="jaws"><button data-chip="left">I · ${tr('Слева', 'Left')}</button><button data-chip="right">II · ${tr('Справа', 'Right')}</button></div>`
   if (!ready) return live + `<p>${tr('Скол', 'Cut')} ${mark(bits)} · −${grams(bits)} ${tr('г', 'g')}</p>
     <em>${tr('Зажим опечатан до 06:00. Копия на домашний факс. Откуда у весов мой номер?', 'Clamp sealed until 06:00. Copy to home fax. How did the scales get my number?')}</em>
-    ${crew && chipped !== notches ? '<button data-second data-chip="' + (chipped === clues.left ? 'right' : 'left') + '" disabled></button>' : ''}`
+    ${shared && chipped !== notches ? '<button data-second data-chip="' + (chipped === clues.left ? 'right' : 'left') + '" disabled></button>' : ''}`
   return live + `<div class="scaleLog">
     <div>23:59 · ${mark(bits)}<b>${mass(bits)}</b></div><div>06:00 · ${tr('Цел', 'Intact')}<b>${mass(0)}</b></div>
     <div>${tr('Зажим открывали', 'Clamp opened')}<b>0 ×</b></div></div>
@@ -234,13 +235,13 @@ function earningsSheet(bag) {
     <small>${tr('Повторное чтение не оплачивается.', 'Reading this twice does not pay twice.')}</small>`
 }
 
-function worksPaper(kind, bits, bag, step) {
+function worksPaper(kind, bits, bag, step, shared) {
   if (kind === 'ticket') return ticketFax(bag, mark(bits), mass(bits), bits & clues.left, bits & clues.right)
   if (kind === 'earnings') return earningsSheet(bag)
   const title = kind === 'printer' ? tr('Накладная', 'Waybill') : kind === 'meter' ? substation()
     : kind === 'dispatch' ? tr('Наряд на смену', 'Shift order') : scale()
   const body = kind === 'printer' ? printout(bits) + reverseTab(bag) : kind === 'meter' ? meter(bits, bag, step)
-    : kind === 'dispatch' ? dispatch(quarryStage(bits, bag)) : weighing(bits, bag)
+    : kind === 'dispatch' ? dispatch(quarryStage(bits, bag)) : weighing(bits, bag, shared)
   return `<div class="pitPlate">${tr('РОВНОЕ','ROVNOYE')} · 7–20</div><h2>${title}</h2>${body}`
 }
 
@@ -252,10 +253,10 @@ export function nextSheet(kind, bits, bag) {
   if (benchFare(bits, bag) === 'tray') return 'ticket'
 }
 
-export function worksSheet(kind, bits, bag, step = 3) {
-  const body = worksPaper(kind, bits, bag, step)
+export function worksSheet(kind, bits, bag, step = 3, shared = false) {
+  const body = worksPaper(kind, bits, bag, step, shared)
   const other = nextSheet(kind, bits, bag)
-  return `<section data-works="${kind}" data-cuts="${bits & (notches | clues.developed)}">${body}<p role="status" hidden></p>
+  return `<section data-works="${kind}" data-cuts="${scaleMarks(bits)}">${body}<p role="status" hidden></p>
     ${other ? `<button data-next-sheet>${other === 'printer' ? tr('Прочитать накладную', 'Read waybill') : worksLabel(other)}</button>` : ''}
     <button data-leave>${tr('Закрыть','Close')}</button></section>`
 }

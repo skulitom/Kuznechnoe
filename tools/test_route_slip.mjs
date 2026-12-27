@@ -5,7 +5,8 @@ import { english, toggleLanguage } from '../src/language.js'
 import { pocket, stampPrice } from '../src/pocket.js'
 import { clues, questBits } from '../src/questTracker.js'
 import { collectionPanel } from '../src/collection.js'
-import { routeRecord, receiptPanel, notebookInsert } from '../src/routeSlip.js'
+import { routeRecord, receiptPanel, notebookInsert, paperBearing } from '../src/routeSlip.js'
+import { dispatchPoint, trail } from '../src/quarryPath.js'
 import { topOf, tops } from '../src/summitPlan.js'
 import { surveyPoint } from '../src/surveyPlan.js'
 
@@ -59,6 +60,44 @@ test('the printed course stays fixed while the personal bearing changes at the r
     assert.match(first, /ridgeBearing.*1600 m · N/)
     assert.match(next, /ridgeBearing.*192 m · SE/)
     for (const bits of [0, clues.copy, all]) assert.doesNotMatch(routeRecord(state(bits), bag, bearing), /ridgeSketch|ridgeBearing/)
+    toggleLanguage()
+  }
+})
+
+test('a live bearing follows either approach without turning a printed course into a waypoint', () => {
+  const bag = load({ neural: true })
+  const cliff = topOf('cliff')
+  const read = (x, z, target, bits = clues.receipt) => {
+    const s = { ...state(bits), x, z }
+    return routeRecord(s, bag, (at, precise) => {
+      assert.equal(at, target)
+      assert.equal(precise, true)
+      return paperBearing(s, at)
+    })
+  }
+  assert.match(read(1211, 94, surveyPoint), /ridgeBearing.*351°/)
+  assert.match(read(947.1, -1424, surveyPoint), /ridgeBearing.*000°/)
+  assert.match(read(cliff.x - 15, cliff.z, cliff), /ridgeBearing.*090°/)
+  assert.match(read(cliff.x + 15, cliff.z, cliff), /ridgeBearing.*270°/)
+  assert.match(read(cliff.x, cliff.z - 15, cliff), /ridgeBearing.*180°/)
+  const used = clues.receipt | questBits({ surveyOn: true }, bag)
+  assert.match(read(surveyPoint.x, surveyPoint.z, cliff, used), /ridgeBearing.*096°/)
+})
+
+test('the first personal punch prints the turn from the dispatch box to post 01', () => {
+  const signed = ['school'], bag = load({ neural: true, signed, stamped: signed })
+  const friend = load({ neural: true, signed })
+  const paper = (who, bits = all) => routeRecord(state(bits), who)
+  assert.doesNotMatch(paper(friend), /transferStub/)
+  assert.doesNotMatch(paper(friend, all | clues.dispatch), /transferStub/)
+  assert.doesNotMatch(paper(bag, clues.receipt), /transferStub/)
+  assert.equal(paperBearing(dispatchPoint, trail[1]), '257°')
+  for (let i = 0; i < 2; i++) {
+    const stub = paper(bag).split('class="transferStub"')[1]
+    assert.ok(stub.includes(topOf('rovnoye').name[Number(english)]))
+    assert.match(stub, english ? /west to yellow post 01/ : /на запад к жёлтому столбику 01/)
+    assert.ok(stub.includes(english ? '13 m · 257°' : '13 м · 257°'))
+    assert.ok(paper(bag, all | clues.dispatch).includes(stub))
     toggleLanguage()
   }
 })

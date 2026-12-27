@@ -119,6 +119,10 @@ function neighbourhood(s) {
   return ''
 }
 
+// The sketch has two ends. Arriving at the tin first changes only this
+// walker's reading, without marking the recorder as used for the crew.
+export const receiptAtCliff = (bits, s) => knowsRecorder(bits) || neighbourhood(s) === 'cliff'
+
 const nearby = {
   flat: [inside, mark, tea, met, map, hook],
   bins: [hook, map, mark],
@@ -357,7 +361,7 @@ export function dayPlan(bits, s, bag, limit = 2) {
       'Grandma saw a box with the same mark by the quarry.']
       : ['На ракете указаны красные клеммы у карьера.', 'The wire rocket lists red terminals at the quarry.'])
   if (s && bag && current(clues.receipt) && !current(clues.copy)) {
-    const close = area === 'cliff' || current(survey)
+    const close = receiptAtCliff(bits, s)
     const task = close ? clues.copy : survey
     if (area === 'bins' || area === 'cliff' || area === 'quarry') order.unshift(task)
     else if (area === 'station' || area === 'yard' || area === 'flat') order.push(task)
@@ -366,9 +370,11 @@ export function dayPlan(bits, s, bag, limit = 2) {
       ['В квитанции указан пассажир. Отправление от самописца у карьера «Ровное». На билете есть азимут.',
         'The receipt lists a passenger. Departure from the recorder at Rovnoye quarry. The ticket gives a bearing.'],
       ['Сверить место отправления', 'Check the departure point'])
-    else add(clues.copy, current(survey) ? survey : clues.receipt,
-      ['На билете нарисована жестянка. От самописца пройди 247 м на восток к каменной пирамидке на обрыве.',
-        'A tin is sketched on the ticket. From the recorder, head 247 m east to the cairn on the cliff.'],
+    else add(clues.copy, current(survey) ? survey : clues.receipt, area === 'cliff'
+      ? ['На рисунке в квитанции между камнями пирамидки зажата зелёная жестянка.',
+        'The sketch on the receipt shows a green tin wedged between the stones of the cairn.']
+      : ['На квитанции от самописца к жестянке на обрыве тянется ряд красных флажков.',
+        'On the receipt a line of red flags runs from the recorder to the tin on the cliff.'],
       ['Проверить жестянку', 'Check the tin'])
   }
   if (bag && knowsRoute(bits) && !bag.stampCount && current(issued)) {
@@ -436,11 +442,15 @@ export function dayPlan(bits, s, bag, limit = 2) {
         ['Вернуться к весам по талону', 'Take the return ticket to a bin'])
     } else add('quarry', after || 0, detail, text)
   }
-  if (stage === 'filed' && bag.knows('roll-back') && !bag.counterfoil) {
+  if (stage === 'filed' && !bag.counterfoil) {
     const ready = bag.tracingCount === 3
     if (area === 'flat' || ready) order.unshift('imprint')
     else order.push('imprint')
-    if (ready) add('imprint', 0,
+    if (!bag.knows('roll-back')) add('imprint', 0,
+      ['Уголок накладной загнулся. Краска синяя, хотя в принтере только чёрная.',
+        'The waybill has a bent corner. Blue ink, in a printer that only takes black.'],
+      ['Рассмотреть синее пятно на накладной', 'Check the blue smudge on the waybill'])
+    else if (ready) add('imprint', 0,
       ['Все три оттиска совпадают с вмятинами на обороте накладной.',
         'All three rubbings match dents on the back of the waybill.'],
       ['Сверить оттиски дома', 'Compare the marks at home'])

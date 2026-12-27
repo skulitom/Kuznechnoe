@@ -54,11 +54,6 @@ def trace(p, item, found):
     assert state(p)['phone']['page'] == 'inventory'
 
 
-def punch(p, digits):
-    for digit in digits:
-        p.click(f'[data-punch="{digit}"]')
-
-
 def exercise(p):
     get_up(p)
     p.keyboard.press('i')
@@ -76,19 +71,31 @@ def exercise(p):
     assert 'roll-back' not in state(p)['phone'].get('learned', [])
     tab.press('Enter')
     until(p, "s.phone.learned?.includes('roll-back')")
-    buttons = p.locator('[data-punch]')
-    assert buttons.evaluate_all('bs=>bs.map(b=>b.dataset.punch)') == list('628')
-    assert not p.locator('[data-punch][aria-current]').count()
-    buttons.first.press('Enter')
-    p.wait_for_selector('.smudged[data-fresh]')
-    punch(p, '28')
+    pieces = p.locator('[data-rubbing]')
+    assert pieces.evaluate_all('bs=>bs.map(b=>b.dataset.rubbing)') == found
+    assert not p.locator('[data-die]:enabled').count()
+    p.click('[data-face]')
+    assert tab.evaluate('el => document.activeElement === el')
+    tab.press('Enter')
+
+    # Mix dragging, a rejected tap and a keyboard retry on the same sheet.
+    pieces.first.drag_to(p.locator('[data-die=watch]'))
+    p.wait_for_selector('[data-die=watch].inked[data-fresh]')
+    p.click('[data-rubbing=pogoda]')
+    p.click('[data-die=karta]')
+    assert 'pins missed' in p.inner_text('#punchFeed')
+    assert p.locator('[data-rubbing=pogoda]').get_attribute('aria-pressed') == 'true'
+    assert p.locator('[data-die=watch].inked').count()
+    p.click('[data-die=pogoda]')
+    assert p.locator('[data-press-carbon]').is_disabled()
+    pieces.first.press('Enter')
+    assert p.locator('[data-die=karta]:focus').count()
+    p.keyboard.press('Enter')
+    p.wait_for_selector('[data-press-carbon]:enabled:focus')
     assert not p.locator('[data-impression]').is_visible()
-    assert 'didn’t line up' in p.inner_text('#punchFeed')
     phone = state(p)['phone']
     assert not phone.get('counterfoil') and phone['roubles'] == 5
-    punch(p, '2')
-    p.wait_for_selector('.inked[data-fresh]')
-    punch(p, '86')
+    p.keyboard.press('Enter')
     p.wait_for_selector('[data-impression]')
     assert '+2,500 ₽' in p.inner_text('[data-impression]')
     until(p, 's.phone.counterfoil===true && s.phone.roubles===2505')
@@ -105,10 +112,10 @@ def exercise(p):
     if p.locator('[data-carbon-roll]').is_visible():
         p.click('[data-carbon-roll]')
     p.wait_for_selector('[data-impression]')
-    assert not p.locator('[data-punch]:enabled').count()
+    assert not p.locator('[data-rubbing], [data-press-carbon]').count()
     assert state(p)['phone']['roubles'] == 2505
     assert not errors, errors
-    print('Inspected three items, rejected a wrong order and reloaded the single payment.')
+    print('Inspected three items, fitted the rubbings and reloaded the single payment.')
 
 
 if __name__ == '__main__':

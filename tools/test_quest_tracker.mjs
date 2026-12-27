@@ -421,6 +421,21 @@ test('receipt first, copy first and express post give different leads with the s
   assert.doesNotMatch(leads(both).join(' '), /dispatch|lids that answered|receipt/)
 })
 
+test('reaching the cairn first uses the sketch without marking the recorder for another walker', t => {
+  const bag = walk(t, { neural: true, issued: true })
+  const cliff = { x: 1205, z: -1498 }, town = { x: 1188, z: 115 }
+  const lead = (s, extra = 0) => dayPlan(1 | clues.receipt | extra, s, bag)[0]
+  const here = lead(cliff)
+  assert.equal(here.task, clues.copy)
+  assert.equal(here.after, clues.receipt)
+  assert.match(here.detail[1], /between the stones/)
+  assert.doesNotMatch(here.detail[1], /recorder|east/)
+  assert.equal(lead(town).text[1], 'Check the departure point')
+  const started = questBits({ surveyOn: true }, bag)
+  assert.match(lead(town, started).detail[1], /red flags/)
+  assert.deepEqual(lead(cliff, started).detail, here.detail)
+})
+
 test('the cost and first ticket are grounded in this walker’s own signatures and wallet', t => {
   const bag = walk(t, { neural: true, signed: ['school'] })
   const s = { x: 1188, z: 115, discoveries: 1 | clues.copy | clues.receipt }

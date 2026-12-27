@@ -6,7 +6,7 @@ import { fieldNotes } from '../src/fieldNotes.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { pocket, stampPrice } from '../src/pocket.js'
 import { clues, dayContext, dayPlan } from '../src/questTracker.js'
-import { carbonNote, reversePage, reverseTab } from '../src/shiftCarbon.js'
+import { carbonNote, carbonPress, reversePage, reverseTab } from '../src/shiftCarbon.js'
 import { completeSet, imprintDigits, matchingPunch } from '../src/imprintPlan.js'
 import { paperPlate, visiblePlate } from '../src/inspectFace.js'
 
@@ -94,7 +94,7 @@ test('the waybill, actual rubbings and a matching order are all needed for one r
   assert.match(reverseTab(bag), /<svg/)
   for (const id of items) {
     assert.equal(bag.punchRoll('286'), false)
-    assert.doesNotMatch(reversePage(bag, '', false), /data-punch/)
+    assert.doesNotMatch(reversePage(bag), /data-press-carbon/)
     const old = dayContext(atHome, bag)
     assert.ok(bag.traceImprint(id))
     assert.notEqual(dayContext(atHome, bag), old)
@@ -102,8 +102,9 @@ test('the waybill, actual rubbings and a matching order are all needed for one r
   assert.match(plan().text[1], /home/)
   for (const en of [false, true]) {
     if (english !== en) toggleLanguage()
-    const page = reversePage(bag, '', false)
-    assert.equal(page.match(/data-punch=/g).length, 3)
+    const page = reversePage(bag)
+    assert.equal(page.match(/data-rubbing=/g).length, 3)
+    assert.match(page, /data-press-carbon disabled/)
     assert.doesNotMatch(page, /data-impression/)
   }
   for (const code of ['28', '628', '2860', '682', 286, null]) {
@@ -122,9 +123,10 @@ test('the waybill, actual rubbings and a matching order are all needed for one r
   assert.ok(after.counterfoil)
   assert.ok(!after.punchRoll('286'))
   assert.equal(after.roubles, 5 + stampPrice)
-  const copy = reversePage(after, '', false)
+  const copy = reversePage(after)
   assert.match(copy, /data-impression/)
-  assert.doesNotMatch(copy, /data-punch/)
+  assert.doesNotMatch(copy, /data-press-carbon|data-rubbing|data-die|data-punch/)
+  assert.match(copy, /Map of Tomorrow|Карта завтрашнего дня/)
 })
 
 test('failed tracing writes are retryable and malformed saved rubbings cannot print', () => {
@@ -156,32 +158,81 @@ test('the hidden impressions belong to the walker who turned the sheet and last 
   assert.equal(observed(load()), false)
 })
 
-test('the active die gives a pattern but the press never highlights the matching rubbing', () => {
+test('a lone tracing fits its own pins without revealing missing digits or requiring the whole set', () => {
   const bag = disk({ ...gear, weighbill: 3, tracings: ['watch'], learned: ['roll-back'] }).load()
-  const pins = html => html.match(/<svg class="pinHoles".*?<\/svg>/g)
-  const partial = reversePage(bag, '', false)
-  assert.equal(pins(partial).length, 4)
-  assert.doesNotMatch(partial, /data-punch|aria-current|<b>[28]<\/b>/)
-  for (const id of ['pogoda', 'karta']) assert.ok(bag.traceImprint(id))
   for (const en of [false, true]) {
     if (english !== en) toggleLanguage()
-    for (const [typed, next] of [['', 'Map needle|Стрелка'], ['2', 'Storm|Гроза'], ['28', 'Clock|Часы']]) {
-      const page = reversePage(bag, typed, false)
-      const holes = pins(page)
-      assert.deepEqual([holes[2], holes[1], holes[0]], holes.slice(3))
-      assert.equal(new Set(holes).size, 3)
-      assert.deepEqual([...page.matchAll(/data-punch="(\d)"/g)].map(m => m[1]), ['6', '8', '2'])
-      assert.doesNotMatch(page, /aria-current|Inventory|инвентар/i)
-      assert.match(page, new RegExp('class="feeding"><svg [^>]*aria-label="(' + next + ')'))
-      assert.equal((page.match(/data-fresh/g) ?? []).length, typed ? 1 : 0)
-      assert.match(page, /aria-describedby="punchFeed"/)
-      assert.doesNotMatch(page, /\/ 3|left to right|слева направо/)
-    }
-    assert.match(reversePage(bag, '6', false), /class="smudged" data-fresh/)
-    assert.match(reversePage(bag, '6', false), en ? /carbon slipped/ : /Копирка съехала/)
-    assert.match(reversePage(bag, '2', false), en ? /clean impression/ : /Чёткий оттиск/)
-    assert.match(reversePage(bag, '', true), en ? /didn’t line up/ : /не совпали/)
+    const press = carbonPress(bag)
+    const page = () => reversePage(bag, press)
+    assert.equal(page().match(/class="pinHoles"/g).length, 4)
+    assert.match(page(), en ? /underside/ : /донышке/)
+    assert.match(carbonNote(bag), en ? /underside/ : /донышке/)
+    assert.doesNotMatch(page(), /data-punch|data-press-carbon|<b>[28]<\/b>/)
+    press.select('karta')
+    assert.equal(press.selected, '')
+    assert.ok(!press.place('karta', 'karta') && !press.place('watch', 'constructor'))
+    press.select('watch')
+    assert.equal(press.selected, 'watch')
+    assert.match(page(), /aria-pressed="true"/)
+    assert.ok(press.place(press.selected, 'watch'))
+    assert.ok(press.fitted('watch') && !press.ready && !press.print())
+    assert.doesNotMatch(page(), /data-rubbing|data-press-carbon|<b>[28]<\/b>/)
+    assert.match(page(), /class="inked" data-fresh/)
+    assert.match(page(), en ? /perfect fit/ : /лёг ровно/)
+    assert.deepEqual(bag.tracings, ['watch'])
   }
+})
+
+test('pin positions match the physical pieces and a rejected placement leaves the others untouched', () => {
+  const bag = disk({ ...gear, weighbill: 3, tracings: ['watch', 'pogoda', 'karta'] }).load()
+  for (const en of [false, true]) {
+    if (english !== en) toggleLanguage()
+    const press = carbonPress(bag)
+    const page = () => reversePage(bag, press)
+    const holes = page().match(/<svg class="pinHoles".*?<\/svg>/g)
+    assert.deepEqual([holes[2], holes[1], holes[0]], holes.slice(3))
+    assert.equal(new Set(holes).size, 3)
+    assert.deepEqual([...page().matchAll(/data-rubbing="(\w+)"/g)].map(m => m[1]), bag.tracings)
+    assert.doesNotMatch(page(), /aria-current|data-punch|Inventory|инвентар|left to right|слева направо/i)
+    assert.ok(press.place('pogoda', 'pogoda'))
+    assert.ok(!press.place('pogoda', 'karta'))
+    assert.ok(!press.place('watch', 'pogoda'))
+    assert.ok(!press.place('watch', 'karta'))
+    assert.equal(press.selected, 'watch')
+    assert.match(page(), /data-miss/)
+    assert.match(page(), en ? /pins missed/ : /Штырьки не попали/)
+    assert.match(page(), /class="inked"/)
+    assert.ok(press.fitted('pogoda') && !press.print())
+    assert.ok(press.place(press.selected, 'watch'))
+    assert.doesNotMatch(page(), /data-miss/)
+    assert.ok(press.place('karta', 'karta'))
+    assert.equal(page().match(/class="inked"/g).length, 3)
+    assert.match(page(), /data-press-carbon/)
+    assert.doesNotMatch(page(), /data-press-carbon disabled/)
+    assert.doesNotMatch(page(), /data-impression|data-rubbing/)
+    assert.ok(press.ready && !bag.counterfoil)
+  }
+})
+
+test('pressing a complete sheet is explicit, retryable and pays once regardless of fitting order', () => {
+  const { load, storage } = disk({ ...gear, currency: 2, roubles: 5, weighbill: 3, tracings: items })
+  const bag = load()
+  const press = carbonPress(bag)
+  for (const id of ['pogoda', 'watch', 'karta']) {
+    assert.ok(!press.print())
+    assert.ok(press.place(id, id))
+  }
+  assert.equal(load().roubles, 5)
+  storage.full = true
+  assert.ok(!press.print() && press.ready)
+  assert.ok(!load().counterfoil && !bag.counterfoil)
+  assert.equal(bag.roubles, 5)
+  storage.full = false
+  assert.ok(press.print())
+  assert.ok(load().counterfoil)
+  assert.ok(!press.print())
+  assert.equal(load().roubles, 5 + stampPrice)
+  assert.match(reversePage(bag, press), /data-impression/)
 })
 
 test('a rotated plate must still face the lens and fit in the zoomed and panned view', () => {

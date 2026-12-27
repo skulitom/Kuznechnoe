@@ -74,6 +74,26 @@
   color: var(--type);
 }
 .routeSlip .ridgeBearing > span:last-child { margin-left: auto }
+.routeSlip .transferStub {
+  width: 100%;
+  margin-top: 6px;
+  border-top: 1px dashed var(--rule);
+  padding-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 10px;
+}
+.routeSlip .transferStub span { flex: 1 1 132px; text-transform: uppercase; letter-spacing: .05em }
+.routeSlip .transferStub b {
+  display: block;
+  text-transform: none;
+  color: var(--type);
+  letter-spacing: 0;
+  font: 650 14px/1.25 'Onest Variable', sans-serif;
+}
+.routeSlip .transferStub svg { width: min(100%, 205px); height: auto; margin-inline: auto }
 .punchRow {
   display: flex;
   align-items: center;

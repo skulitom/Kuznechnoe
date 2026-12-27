@@ -211,10 +211,9 @@ import { storyClock } from './storyClock.js'
 import { printerApproach, printerTarget, printerTray, tokenTarget } from './mineToken.js'
 import { hasLight } from './wornTools.js'
 import { scalePoint } from './quarryPath.js'
-import { matchStep, nextSheet, spareJaw, syncSpareJaw, worksLabel, worksSheet, worksTarget } from './quarryShift.js'
+import { matchStep, nextSheet, scaleMarks, spareJaw, syncSpareJaw, worksLabel, worksSheet, worksTarget } from './quarryShift.js'
 import './quarryShift.css'
-import { reversePage } from './shiftCarbon.js'
-import { completeSet, imprintDigits, matchingPunch } from './imprintPlan.js'
+import { openCarbon } from './shiftCarbon.js'
 import './shiftCarbon.css'
 import { sketchTarget } from './readSketch.js'
 import { boardBench } from './benchTicket.js'
@@ -2532,7 +2531,6 @@ function useFeeder(what) {
 
 function openWorks(kind, at) {
   let step = 3, bits = s.discoveries
-  let reverse = false, digits = '', rejected = false
   function discover(bit) {
     friends.discover(bit)
     bits |= bit
@@ -2542,9 +2540,9 @@ function openWorks(kind, at) {
   ambience.forage(kind === 'scale' ? 'clunk' : 'rustle', at, .7)
   dialog('<div class="worksPage"></div>', 'quarryWorks')
   const page = modal.querySelector('.worksPage')
-  const spare = () => kind === 'scale' && crew && spareJaw(bits, friends.others)
+  const spare = () => kind === 'scale' && s.sharedJournal && spareJaw(bits, friends.others)
   function render() {
-    page.innerHTML = reverse ? reversePage(bag, digits, rejected) : worksSheet(kind, bits, bag, step)
+    page.innerHTML = worksSheet(kind, bits, bag, step, s.sharedJournal)
     const second = page.querySelector('[data-second]')
     if (second) syncSpareJaw(second, bits, friends.others)
     modal.setAttribute('aria-label', page.querySelector('h2').textContent)
@@ -2588,32 +2586,18 @@ function openWorks(kind, at) {
       ambience.forage('rustle', at)
       render()
       page.querySelector('[data-leave]').focus({ preventScroll: true })
-    } else if (kind === 'printer' && bag.weighbill === 3) {
-      if ('carbonRoll' in cmd || 'face' in cmd) {
-        reverse = 'carbonRoll' in cmd
-        if (reverse) bag.learn('roll-back')
-        digits = ''
-        rejected = false
-        ambience.forage('rustle', at)
-      } else if (reverse && !bag.counterfoil && completeSet(bag.tracings) &&
-        [...imprintDigits.values()].includes(cmd.punch)) {
-        ambience.forage('clunk', at)
-        digits += cmd.punch
-        rejected = false
-        if (digits.length === 3) {
-          const punched = digits
-          digits = ''
-          rejected = !matchingPunch(punched)
-          if (!rejected && !bag.punchRoll(punched)) {
-            render()
-            return failed()
-          }
-        }
-      } else return
-      render()
-      const focus = cmd.punch ? page.querySelector('[data-punch="' + cmd.punch + '"]') : null
-      const target = focus || page.querySelector('[data-face], [data-carbon-roll]')
-      target?.focus({ preventScroll: true })
+    } else if (kind === 'printer' && bag.weighbill === 3 && 'carbonRoll' in cmd) {
+      bag.learn('roll-back')
+      ambience.forage('rustle', at)
+      openCarbon({ page, bag, failed,
+        valid: () => modal.open && modal.contains(page) && !turningDay && !friends.waiting && bag.neural,
+        sound: id => ambience.forage(id, at),
+        printed: () => { dirty = true },
+        back: () => {
+          render()
+          page.querySelector('[data-carbon-roll]')?.focus({ preventScroll: true })
+        },
+      })
     } else if (kind === 'meter' && stage === 'meter') {
       if ('operate' in cmd) {
         const meter = feederTarget(s, walkEye())
@@ -4985,7 +4969,7 @@ async function start() {
     s.overnight = overnight(bits)
     if (!before) return
     const openSheet = s.worksOpen && modal.querySelector('[data-works="scale"]')
-    if (openSheet && Number(openSheet.dataset.cuts) !== (bits & (clues.left | clues.right | clues.developed)))
+    if (openSheet && Number(openSheet.dataset.cuts) !== scaleMarks(bits))
       openWorks('scale', scalePoint)
     if (!routeKnown && knowsRoute(bits) && modal.open && modal.querySelector('.collectionPanel [data-failure]')) {
       const bin = tosses.opening()
@@ -5353,7 +5337,7 @@ async function start() {
       const found = questBits(s, bag)
       friends.discover(found)
       progress(found)
-      if (crew && s.worksOpen) {
+      if (s.sharedJournal && s.worksOpen) {
         const second = modal.querySelector('[data-second]')
         if (second) syncSpareJaw(second, s.discoveries, friends.others)
       }

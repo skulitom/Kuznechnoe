@@ -49,6 +49,8 @@ test('a real transfer is the first solo lead, and a crew can share the order wit
   assert.equal(quarryStage(order, friend), 'down')
   assert.equal(plan(order, friend)[0].after, clues.dispatch)
   assert.match(worksSheet('dispatch', route, friend), /заперт|Locked/)
+  const panel = bits => worksSheet('scale', bits, bag).match(/data-cuts="(\d+)"/)[1]
+  assert.notEqual(panel(route), panel(order))
   assert.doesNotMatch(worksSheet('scale', route, bag), /data-chip/)
   assert.doesNotMatch(worksSheet('scale', marked, bag), /data-rubbing|data-chip/)
   assert.equal(quarryStage(marked, bag), 'wait')
@@ -76,6 +78,10 @@ test('each change of hands saves in order and failed writes leave the previous p
   }
   assert.equal(quarryStage(read, bag), 'filed')
   assert.ok(!dayPlan(read, dispatchPoint, bag).some(row => row.task === 'quarry'))
+  const lead = () => dayPlan(read, { x: 0, z: 0 }, bag, 99).find(row => row.task === 'imprint').text[1]
+  assert.match(lead(), /blue smudge/)
+  bag.learn('roll-back')
+  assert.match(lead(), /matching stamps/)
   assert.equal(bag.fileWeighing(4), false)
   for (const invalid of [true, '2', 5, .5, null]) assert.equal(disk({ weighbill: invalid }).load().weighbill, 0)
   play('explore')
@@ -192,9 +198,10 @@ test('a second pair of hands can make a double trace before the clamp is reset',
   assert.equal(spareJaw(marked, paired), 'right')
   assert.equal(spareJaw(order | clues.right, paired), 'left')
   play('tuesday', '123abc123abc')
-  assert.match(worksSheet('scale', marked, {}), /data-second data-chip="right"/)
-  assert.doesNotMatch(worksSheet('scale', marked | clues.right, {}), /data-second/)
-  assert.doesNotMatch(worksSheet('scale', morning, {}), /data-second/)
+  assert.doesNotMatch(worksSheet('scale', marked, {}, 3, false), /data-second/)
+  assert.match(worksSheet('scale', marked, {}, 3, true), /data-second data-chip="right"/)
+  assert.doesNotMatch(worksSheet('scale', marked | clues.right, {}, 3, true), /data-second/)
+  assert.doesNotMatch(worksSheet('scale', morning, {}, 3, true), /data-second/)
   assert.equal(spareJaw(marked | clues.right, paired), undefined)
   assert.equal(spareJaw(morning, paired), undefined)
 })

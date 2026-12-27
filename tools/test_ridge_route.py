@@ -57,7 +57,7 @@ def exercise(p):
     p.click('[data-shut]')
     today(p)
     slip(p, 'Summit pass')
-    assert not p.locator('.daySheet .punched').count()
+    assert not p.locator('.daySheet .punched, .transferStub').count()
     assert not p.locator('[data-return="top-cliff"]').count()
     p.click('#dismiss')
 
@@ -70,6 +70,8 @@ def exercise(p):
     assert not p.locator('[data-stamp="cliff"]').count()
     p.click('#dismiss')
     today(p)
+    slip(p, '257°')
+    assert p.locator('.transferStub svg').evaluate('svg => svg.getBoundingClientRect().width > 100')
     p.click('[data-return="top-cliff"]')
     arrival(p)
 
@@ -79,6 +81,7 @@ def exercise(p):
     today(p)
     p.wait_for_selector('[data-return="top-cliff"]')
     assert p.locator('.daySheet .punched').count() == 1
+    assert p.locator('.transferStub').count() == 1
     p.click('#dismiss')
     # Stand clear so the player's map marker doesn't cover the pin.
     go(p, 1050, -1520, 1193, -1498, 0)

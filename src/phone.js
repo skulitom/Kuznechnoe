@@ -15,6 +15,7 @@ import './craftBook.css'
 import './fieldTools.css'
 import { inventoryGrid, inventoryDrag, sizeCards, placeMenu, inspectionTarget } from './inventoryGrid.js'
 import { daySheet } from './daySheet.js'
+import { paperBearing } from './routeSlip.js'
 import './collection.css'
 import { improvements } from './retrofit.js'
 import { dayContext, objectivesTitle } from './questTracker.js'
@@ -293,10 +294,14 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     return words ? text(words) : at ? tr('Видели рядом: ', 'Last seen near: ') + catLandmark(at) : tr('Бродит где-то по посёлку', 'Somewhere about the town')
   }
   // How far it is and in which direction, for somebody on foot.
-  function bearingTo({ x, z }) {
+  function bearingTo(point, precise = false) {
+    const { x, z } = point
     const dx = x - s.x, dz = z - s.z, metres = Math.hypot(dx, dz)
+    if (metres <= 2) return tr('Рядом', 'Nearby')
+    const distance = amount(Math.round(metres)) + tr(' м', ' m')
+    if (s.watch && !s.neural) return distance
     const heading = (Math.round(Math.atan2(dx, -dz) * 4 / Math.PI) + 8) % 8
-    return metres <= 2 ? tr('Рядом', 'Nearby') : amount(Math.round(metres)) + tr(' м', ' m') + (s.watch && !s.neural ? '' : ' · ' + winds()[heading])
+    return distance + ' · ' + winds()[heading] + (precise ? ' ' + paperBearing(s, point) : '')
   }
   // Only replace the readout when it changes. Leave numbered pockets and any drag in progress alone.
   let lastMirror, cardSize, fitting
