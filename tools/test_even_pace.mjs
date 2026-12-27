@@ -96,6 +96,30 @@ test('whoever has been standing does not creep, and stops where they stop', () =
   assert.equal(shown.x, 1.2)
 })
 
+test('a jump after a rest leaves the ground on time even when the first steps are lost', () => {
+  for (const first of [40, 100]) {
+    const pace = evenPace(), shown = { ...base }
+    let up, down, highest = 0, grounded = 0
+    // They stop walking, stand still for 1.2 s and jump for .8 s.
+    for (let at = 0; at <= 3000; at += 10) {
+      const t = at - 1600, s = t / 1000
+      if (at % 20 === 0 && at <= 400) pace.hear({ ...base, x: (at - 400) / 2000 }, at, at + 30, shown)
+      if (t % 20 === 0 && t >= first && t <= 800) {
+        pace.hear({ ...base, jumping: t < 800, y: base.y + 7.4 * s - 9.25 * s * s }, at, at + 30, shown)
+      }
+      pace.step(.01, at + 30, shown)
+      if (shown.jumping) up ??= t
+      else {
+        grounded = max(grounded, shown.y - base.y)
+        if (up != null) down ??= t
+      }
+      highest = max(highest, shown.y - base.y)
+    }
+    assert.ok(up >= first && up < first + 80 && down >= 800 && down < 940, `jump from ${up} to ${down} ms`)
+    assert.ok(highest > 1.45 && grounded < .01, `${grounded} m off the ground before takeoff`)
+  }
+})
+
 test('a step that is late makes them wait, and then they go on from there', () => {
   const pace = evenPace(), shown = { ...base }, letters = []
   for (let i = 0; i < 100; i++) letters.push([30 + i * 40 + (i >= 50 && i < 58 ? 320 - 40 * (i - 50) : 0), i * 40, { ...base, z: i * .15 }])
@@ -185,6 +209,19 @@ test('whoever goes to another place after standing for long is there at once', (
     places.add(shown.x)
   }
   assert.deepEqual([...places], [0, 60])
+})
+
+test('a change of place after a short rest does not replay the pause as a run', () => {
+  for (const x of [12, 60]) {
+    const pace = evenPace(), shown = { ...base }, places = new Set()
+    pace.hear({ ...base }, 0, 30, shown)
+    for (let at = 0; at <= 1400; at += 10) {
+      if (at === 1200) pace.hear({ ...base, x }, at, at + 30, shown)
+      pace.step(.01, at + 30, shown)
+      places.add(shown.x)
+    }
+    assert.deepEqual([...places], [0, x])
+  }
 })
 
 test('hands stay on the rock and on the bar while the body moves', () => {

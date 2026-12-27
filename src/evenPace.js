@@ -20,7 +20,9 @@ const inPlace = ['yaw', 'pitch', 'crouch', 'depth'], phases = ['flip', 'sweep']
 function continued(before, last, p, gap, way) {
   if (!before) return false
   const pace = far(before.p, last.p) / max(1, last.t - before.t)
-  if (pace > (gap > latest ? .0004 : 0) && way > .5 * pace * gap) return true
+  // The height of a new jump says nothing about how far they walked.
+  const along = p.jumping && !last.p.jumping ? hypot(p.x - last.p.x, p.z - last.p.z) : way
+  if (pace > (gap > latest ? .0004 : 0) && along > .5 * pace * gap) return true
   if (gap > latest) return false
   return inPlace.some(key => before.p[key] !== last.p[key] && last.p[key] !== p[key]) ||
     phases.some(key => last.p[key] != null && p[key] != null && last.p[key] !== p[key])
@@ -61,11 +63,16 @@ export function evenPace() {
       clear()
       steps.push(start = { t: clock = at - gap, p: shown ? { ...shown } : p })
     } else {
-      const way = far(last.p, p), often = gap < 250 ? usual + (gap - usual) * .1 : usual
-      // They stood there until just before this step, unless they have clearly walked on all along.
-      if (gap > 1.7 * usual && way < .012 * usual && !continued(steps.at(-2), last, p, gap, way)) {
-        steps.push(start = { t: last.t + gap - usual, p: last.p })
-        gap = usual
+      const often = gap < 250 ? usual + (gap - usual) * .1 : usual
+      if (gap > 1.7 * usual) {
+        // The first step after a rest may be missing, e.g. the start of a jump.
+        // Allow time for the distance covered, without replaying the rest as motion.
+        const way = far(last.p, p), taken = leaps(last.p, p, gap)
+        const span = taken || way > leap ? usual : max(usual, 100 * way)
+        if (gap > 1.7 * span && (taken || !continued(steps.at(-2), last, p, gap, way))) {
+          steps.push(start = { t: at - span, p: last.p })
+          gap = span
+        }
       }
       usual = often
     }
@@ -97,7 +104,9 @@ export function evenPace() {
     if (clock > end) clock = max(end, min(clock, due))
     while (steps.length > 2 && steps[1].t <= clock) steps.shift()
     const [{ t, p: a }, { t: next, p: b }] = steps, part = min(1, max(0, (clock - t) / (next - t)))
-    const f = part < 1 && leaps(a, b, next - t) ? 0 : part, on = f < 1 ? a : b
+    const f = part < 1 && leaps(a, b, next - t) ? 0 : part
+    // The feet leave the ground as soon as the jump starts, and land at the end.
+    const on = f === 1 || f > 0 && !a.jumping && b.jumping ? b : a
     for (const key of between) p[key] = a[key] + (b[key] - a[key]) * f
     p.yaw = a.yaw + atan2(sin(b.yaw - a.yaw), cos(b.yaw - a.yaw)) * f
     for (const key of bodily) p[key] = on[key]
