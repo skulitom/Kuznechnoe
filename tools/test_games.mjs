@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test, { afterEach } from 'node:test'
-import { codeMark, gameAt, gameLink, gameOfCode, games, ownKey, play } from '../src/gameMode.js'
+import { codeMark, gameAt, gameLink, gameOfCode, games, openingGame, ownKey, play, resumeKey } from '../src/gameMode.js'
 import { showTitle } from '../src/mainMenu.js'
 import { loadPreferences, savePreference } from '../src/conditions.js'
 import { storyClock } from '../src/storyClock.js'
@@ -10,7 +10,7 @@ import { bedside, restingPlaces } from '../src/flatSeats.js'
 import { findBed } from '../src/seating.js'
 import { flatRoom } from '../src/stairPlan.js'
 import { pocket } from '../src/pocket.js'
-import { exploreView, keepGroup, keepPlace, lastGroup, lastPlace, resumeGame, townBook } from '../src/resume.js'
+import { exploreView, hadGroup, keepForLater, keepGroup, keepPlace, lastGroup, lastPlace, resumeGame, takeResume, townBook } from '../src/resume.js'
 import { deckId, fresh, readDeck, writeDeck } from '../src/tapePlan.js'
 import { invitation, inviteText } from '../src/walkParty.js'
 
@@ -91,6 +91,92 @@ test('new invites, saved slots, place links and sky links go directly to play', 
     assert.equal(showTitle(visitor('navigate', site + link)), false, link)
   play('tuesday', '123456abcdef')
   assert.equal(showTitle(visitor('navigate', site + '?game=tuesday&crew=123456abcdef')), false)
+})
+
+const sky = { season: 3, weather: 'snow', timeOfDay: 'evening', event: 'none' }
+const spot = { x: 680, z: 722, yaw: .7, pitch: -.3, fov: 64, flashlight: true }
+function reopen(old, link = '') {
+  const fresh = { ...visitor('navigate', site + link), localStorage: old.localStorage }
+  play(...openingGame(fresh))
+  return fresh
+}
+
+test('a new tab can explicitly resume the last walk or story with its own bag, even from the bare address', () => {
+  const original = visitor()
+  for (const [mode, id] of [['tuesday', 'aabbccddeeff'], ['tuesday', ''], ['explore', '']]) {
+    play(mode, id)
+    const key = ownKey('pocket.v1')
+    original.localStorage.setItem('kuznechnoe.game', mode === 'tuesday' ? 'explore' : 'tuesday')
+    keepPlace(spot, original)
+    keepForLater(sky, original)
+    const fresh = reopen(original, '?lang=en')
+    assert.equal(ownKey('pocket.v1'), key)
+    assert.ok(showTitle(fresh))
+    assert.equal(lastPlace(fresh), null)
+    const choice = resumeGame(fresh)
+    assert.equal(choice.together, false)
+    assert.ok(takeResume(choice, fresh))
+    if (mode === 'explore') assert.deepEqual(choice.sky, sky)
+    assert.deepEqual(lastPlace(fresh), spot)
+  }
+})
+
+test('a shared visit carries its own world and identity only to the first player to choose Resume', () => {
+  for (const mode of games) for (const host of [true, false]) {
+    play(mode, '112233445566')
+    const original = visitor(), mine = { doors: '111' }, theirs = { doors: '021', own: mine, sketch: 'lake' }
+    const group = { code: codeMark() + secret, host, slot: host ? 0 : 2, me: 'd'.repeat(32) }
+    townBook(original).keep(theirs, mine)
+    keepGroup(group, original)
+    keepPlace(spot, original)
+    keepForLater(sky, original)
+    const fresh = reopen(original), other = reopen(original)
+    assert.ok(showTitle(fresh))
+    const choice = resumeGame(fresh), duplicate = resumeGame(other)
+    assert.ok(choice.together)
+    assert.equal(hadGroup(fresh), false)
+    assert.deepEqual(townBook(fresh).last(), mine)
+    assert.ok(takeResume(choice, fresh))
+    assert.ok(hadGroup(fresh))
+    assert.deepEqual(townBook(fresh).last(), theirs)
+    assert.deepEqual(lastPlace(fresh), spot)
+    assert.equal(lastGroup(fresh).me, group.me)
+    assert.equal(lastGroup(fresh), null)
+    assert.equal(takeResume(duplicate, other), false)
+    assert.equal(lastGroup(other), null)
+    assert.deepEqual(townBook(other).last(), mine)
+  }
+})
+
+test('a closed story never redirects a location, invitation, sky or explicit play to its slot', () => {
+  play('tuesday', 'aabbccddeeff')
+  const old = visitor()
+  keepPlace(spot, old)
+  keepForLater(sky, old)
+  for (const link of ['#walk=61.12,29.88,90', '#map', '?season=winter', '#together=K2-' + secret,
+    '?game=tuesday&play=1', '?game=tuesday&crew=112233445566&play=1']) {
+    const fresh = reopen(old, link)
+    assert.ok(!ownKey('place').includes('aabbccddeeff'))
+    assert.equal(showTitle(fresh), false)
+    assert.equal(lastPlace(fresh), null)
+  }
+  const tab = { ...visitor('reload'), localStorage: old.localStorage }
+  keepPlace({ ...spot, x: 813 }, tab)
+  assert.ok(takeResume(resumeGame(tab), tab))
+  assert.equal(lastPlace(tab).x, 813)
+})
+
+test('unavailable storage or damaged saved data cannot start a session', () => {
+  const old = visitor()
+  for (const value of ['{', 'null', '{"game":"tuesday","crew":"../","at":1}', '{"game":"explore","crew":"","at":7,"place":{}}']) {
+    old.localStorage.setItem(resumeKey, value)
+    assert.equal(resumeGame(reopen(old)), null)
+  }
+  const blocked = { ...visitor(), get localStorage() { throw new Error('blocked') } }
+  keepPlace(spot, blocked)
+  keepForLater(sky, blocked)
+  assert.deepEqual(openingGame(blocked), ['explore', ''])
+  assert.equal(resumeGame(blocked), null)
 })
 
 test('a reload offers the interrupted solo story by id, independently of the most recent save', () => {

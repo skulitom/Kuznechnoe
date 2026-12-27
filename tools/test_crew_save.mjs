@@ -113,7 +113,7 @@ test('only a local choice can start hosting, once and for the matching save', ()
   const b = visitor()
   for (const host of [true, false]) {
     openCrew(one, host, b)
-    assert.equal(b.location.search, '?lang=en&game=tuesday&crew=' + one)
+    assert.equal(b.location.search, '?lang=en&game=tuesday&crew=' + one + '&play=1')
     play(gameAt(b.location), crewAt(b.location))
     assert.equal(takeStart(b), host ? 'host' : 'solo')
     assert.equal(takeStart(b), false)

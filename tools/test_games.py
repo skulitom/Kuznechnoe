@@ -61,6 +61,20 @@ def switch(p, to):
     loaded(p)
 
 
+def reopen_walk(p, *labels):
+    """Close the tab, then use the site's plain address in the same browser."""
+    context, before = p.context, state(p)
+    with p.expect_event('close'):
+        p.close(run_before_unload=True)
+    p = visit(context, '', menu=True)
+    loaded(p, resume=('Продолжить игру', 'В одиночку', *labels))
+    after = state(p)
+    assert before['mode'] == after['mode'] == 'walk'
+    for key in ('x', 'z', 'heading', 'verticalFov'):
+        assert abs(before[key] - after[key]) < .02, (key, before[key], after[key])
+    return p
+
+
 def browser(pw):
     b = pw.chromium.launch(channel='chrome', headless=True, args=['--mute-audio', '--disable-background-timer-throttling'])
     c = b.new_context(viewport={'width': 1120, 'height': 695})
@@ -252,14 +266,21 @@ def alone(pw):
     assert now['mode'] == 'aerial' and 'game' not in p.url and now['food']['bag'] == {'alenka': 4}, (p.url, now['food'])
     p.click('#season')
     assert p.locator('#menu [data-season="1"]').get_attribute('aria-pressed') == 'true'
-    switch(p, 'tuesday')
-    p.close()
-    # The bare address offers Continue. Place links still open Explore directly.
-    p = visit(c, menu=True)
-    p.click('#menuContinue')
+    # Start a numbered story alongside the original one. Neither the story
+    # number nor its walk coordinates will be in the address of the new tab.
+    game(p)
+    p.click('#goMainMenu')
+    with p.expect_navigation(timeout=120000):
+        p.click('#menuNewGame')
     p.wait_for_selector('#loading', state='detached', timeout=120000)
-    assert game(p) == 'tuesday' and state(p)['seated']
+    crew = p.evaluate("new URL(location.href).searchParams.get('crew')")
+    assert crew and state(p)['seated']
+    p.evaluate("location.hash='walk=61.124382,29.88147,90,5,58'")
+    until(p, '!s.seated && s.verticalFov===58')
+    p = reopen_walk(p, 'Снова вторник', crew[-4:].upper())
+    assert 'crew=' + crew in p.url and game(p) == 'tuesday'
     p.close()
+    # Place links still open Explore directly.
     p = visit(c, '?lang=en#walk=61.12213793,29.88254999,259.1,40,66,25')
     assert game(p) == 'explore' and state(p)['food']['bag'] == {'alenka': 4}
     # Whoever turns away from the television at once leaves nothing behind.
@@ -268,6 +289,8 @@ def alone(pw):
     p.wait_for_timeout(300)
     p.evaluate("location.hash='walk=61.12213793,29.88254999,259.1,40,66,25'")
     until(p, "s.tv!=='nearby'")
+    p = reopen_walk(p, 'Просто гулять')
+    assert game(p) == 'explore' and state(p)['food']['bag'] == {'alenka': 4}
     b.close()
     print('Alone passed', flush=True)
 

@@ -1,10 +1,11 @@
-import { ownKey, story } from './gameMode.js'
+import { closedGame, crew, game, gameOfCode, ownKey, plainVisit, resumeKey, returningTab, story } from './gameMode.js'
+import { partySize } from './partyPlayers.js'
 import { fitPose, invitation, passOn, readConditionsMessage, readFaces, readTerm } from './walkParty.js'
 
-// A refresh, or a phone that dropped the tab to save memory, puts you back
-// where you were walking, together with whoever you were walking with. A new
-// visit or a link starts afresh, in the town as you left it.
+// A refresh always prefers this tab. A fresh visit only uses the last
+// closed game's position and party once the player chooses Resume.
 const placeKey = 'place', groupKey = 'group', townKey = 'town', homeKey = 'town.v1'
+const resumed = new WeakSet()
 
 function keep(name, value, browser) {
   const key = ownKey(name)
@@ -18,10 +19,7 @@ function read(name, browser, store = 'sessionStorage') {
     return JSON.parse(browser[store].getItem(ownKey(name))) || null
   } catch { return null }
 }
-function returned(browser) {
-  const arrival = browser.performance.getEntriesByType('navigation')[0]?.type
-  return browser.document.wasDiscarded || arrival === 'reload' || arrival === 'back_forward'
-}
+const returned = browser => resumed.has(browser) || returningTab(browser)
 
 export const keepPlace = (place, browser = window) => keep(placeKey, place, browser)
 const walk = place => place && ['x', 'z', 'yaw', 'pitch', 'fov'].every(k => Number.isFinite(place[k]))
@@ -38,15 +36,60 @@ export function exploreView(view) {
   return null
 }
 
-// Peek only at the interrupted session in this tab. A local checkpoint
-// or the newest entry in Load game can belong to a different visit.
-export function resumeGame(browser = window) {
-  if (!returned(browser)) return null
-  const place = read(placeKey, browser)
-  const view = exploreView(place)
-  const together = !!savedGroup(browser)
-  return together || view || walk(place) ? { together, view } : null
+// Called after Together has stored its final step and before the tab goes
+// away. Never publish a live player's identity merely for switching tabs.
+export function keepForLater(s, browser = window) {
+  const place = read(placeKey, browser), group = savedGroup(browser)
+  if (!group && !walk(place) && !exploreView(place)) return
+  const { season, weather, timeOfDay, event } = s
+  const save = { game, crew, at: Date.now(), place, sky: { season, weather, timeOfDay, event } }
+  if (group) {
+    save.group = group
+    save.town = read(townKey, browser)
+  }
+  try {
+    browser.localStorage.setItem(resumeKey, JSON.stringify(save))
+  } catch {
+    // A large shared map can exceed the remaining quota. The group can
+    // send the world again on reconnect.
+    delete save.town
+    try { browser.localStorage.setItem(resumeKey, JSON.stringify(save)) } catch { /* Tab reload still works. */ }
+  }
 }
+
+export function resumeGame(browser = window) {
+  if (returned(browser)) {
+    const place = read(placeKey, browser), view = exploreView(place)
+    const together = !!savedGroup(browser)
+    if (together || view || walk(place)) return { together, view }
+  }
+  if (!plainVisit(new URL(browser.location.href))) return null
+  const saved = closedGame(browser)
+  if (!saved || saved.game !== game || saved.crew !== crew) return null
+  if (saved.group && (!validGroup(saved.group) || gameOfCode(saved.group.code) !== game)) return null
+  const view = exploreView(saved.place)
+  if (!saved.group && !view && !walk(saved.place)) return null
+  const sky = !story() && readConditionsMessage(JSON.stringify(saved.sky), true)
+  return { together: !!saved.group, view, at: saved.at, sky }
+}
+
+// Re-read on click. The story might have been deleted or the same player
+// might have resumed from another menu while this one was open.
+export function takeResume(choice, browser = window) {
+  const saved = closedGame(browser)
+  if (choice.at != null) {
+    if (saved?.at !== choice.at || saved.game !== game || saved.crew !== crew) return false
+    keepPlace(saved.place, browser)
+    keepGroup(saved.group, browser)
+    keep(townKey, saved.group && saved.town, browser)
+    resumed.add(browser)
+  }
+  if (saved?.group && savedGroup(browser)?.me === saved.group.me) {
+    try { browser.localStorage.removeItem(resumeKey) } catch { /* Storage became unavailable. */ }
+  }
+  return true
+}
+
 // Only a manual solo save opts into resuming away from home on a fresh
 // visit. Match the watch so a newer autosave never opens at an old spot.
 export function keepCheckpoint(place, browser = window, { existingOnly = false } = {}) {
@@ -105,12 +148,12 @@ export function keepGroup(group, browser = window) {
 }
 // The title can be redrawn or translated before the player presses Resume.
 // Only the live game can consume the invitation and the walker's identity.
-function savedGroup(browser) {
-  const group = read(groupKey, browser)
+function validGroup(group) {
   if (!group || typeof group.code !== 'string' || !invitation(group.code) || typeof group.host !== 'boolean' ||
-      !Number.isInteger(group.slot) || !/^[a-f0-9]{32}$/.test(group.me)) return null
+      !Number.isInteger(group.slot) || group.slot < 0 || group.slot >= partySize || !/^[a-f0-9]{32}$/.test(group.me)) return null
   return group
 }
+const savedGroup = browser => validGroup(read(groupKey, browser))
 export const hadGroup = (browser = window) => returned(browser) && !!savedGroup(browser)
 // Read it once. A copy of the tab must not turn up as the same walker.
 export function lastGroup(browser = window, back = returned(browser)) {

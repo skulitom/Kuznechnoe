@@ -357,7 +357,7 @@ import { badgeLine, foundLine, lessons, lineUp } from './lessons.js'
 import { mistiness } from './groundMist.js'
 import { loadingBar } from './loadingBar.js'
 import { tipReader } from './loadingTips.js'
-import { exploreView, hadGroup, keepCheckpoint, keepPlace, lastPlace } from './resume.js'
+import { exploreView, hadGroup, keepCheckpoint, keepForLater, keepPlace, lastPlace } from './resume.js'
 import { walkView } from './walkView.js'
 import { aerialFrame, firstStep, mapFrame, photoPosition, startsAtDoor, viewMode, windowView } from './viewModes.js'
 import { aerialFlight, pose, stepRoute } from './cameraMotion.js'
@@ -5411,7 +5411,10 @@ async function start(resumeView) {
     keepPlace(place || exploreView(s.mode === 'map' ? { mode: 'map', ...chart.view } : s))
     mapper?.save()
   }
-  window.addEventListener('pagehide', remember)
+  window.addEventListener('pagehide', e => {
+    remember()
+    if (!discarded && !e.persisted) keepForLater(s)
+  })
   document.addEventListener('visibilitychange', () => document.hidden && remember())
   if (story()) {
     // The same story can also be open in a second tab or the back cache.
@@ -5825,10 +5828,11 @@ async function start(resumeView) {
   setTimeout(holdScripts, 10000)
 }
 let closeTips
-function begin(resumeView) {
+function begin(interrupted) {
+  if (interrupted?.sky) Object.assign(s, interrupted.sky)
   reduced = tuning.calm || matchMedia('(prefers-reduced-motion: reduce)').matches
   closeTips = tipReader(el('tip'))
-  start(resumeView).catch(failed)
+  start(interrupted?.view).catch(failed)
 }
 function failed(e) {
   // The separate town download can still be pending. Leave Retry visible.

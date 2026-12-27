@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { crew, play, storyKey } from '../src/gameMode.js'
+import { closedGame, crew, play, storyKey } from '../src/gameMode.js'
 import { copyStory, deleteStory, menuSaves } from '../src/menuSaves.js'
-import { keepCheckpoint, lastPlace } from '../src/resume.js'
+import { keepCheckpoint, keepForLater, lastPlace } from '../src/resume.js'
 import { pocket } from '../src/pocket.js'
 
 const solo = '001122334455', host = 'abcdef123456', guest = 'ffee11223344'
@@ -110,6 +110,18 @@ test('deleting one story removes its progress and tab copies without touching ot
   }
 })
 
+test('only deleting the story being offered removes its closed-tab resume', () => {
+  for (const id of ['', solo]) {
+    const b = browser()
+    play('tuesday', id)
+    keepForLater({}, b)
+    assert.equal(deleteStory(host, b), true)
+    assert.equal(closedGame(b).crew, id)
+    assert.equal(deleteStory(id, b), true)
+    assert.equal(closedGame(b), null)
+  }
+})
+
 test('a guest, an unlisted watch or malformed id cannot select a save for deletion', () => {
   const b = browser()
   b.localStorage.setItem(prefix('555555555555') + 'watch.v1', '2 420')
@@ -179,6 +191,8 @@ test('a quota error during a copy leaves no new row and no orphaned progress', (
 
 test('a failed index update restores the selected story and its tab data', () => {
   const b = browser()
+  play('tuesday', host)
+  keepForLater({}, b)
   b.sessionStorage.setItem(start, 'host.' + host)
   const local = new Map(b.localStorage.rows), tab = new Map(b.sessionStorage.rows)
   const write = b.localStorage.setItem

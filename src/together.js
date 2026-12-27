@@ -750,6 +750,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       }
       if (gate?.waiting && next === 'waiting' && host) gate.host(gate.waiting)
       if (!party.active) {
+        if (!closed) keepGroup(null)
         gate?.reset()
         joinedDay = undefined
         last = null

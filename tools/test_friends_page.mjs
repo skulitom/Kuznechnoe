@@ -27,7 +27,7 @@ window.document = document
 const net = internet()
 installPageImports(net.on('host'))
 const { together } = await import('../src/together.js')
-const { keepGroup, resumeGame } = await import('../src/resume.js')
+const { keepForLater, keepGroup, resumeGame, takeResume } = await import('../src/resume.js')
 const { position, walkParty } = await import('../src/walkParty.js')
 const { walkPeer } = await import('../src/walkPeer.js')
 const { sketchMap } = await import('../src/sketch.js')
@@ -59,7 +59,7 @@ function open(slot = 0, shelf) {
     world: { addVisitor: root => seen.figures.push(root.userData.slot), cats: { hear: nothing, news: () => [], at: () => null }, tv: { study: { elapsed: null }, lounge: { elapsed: null } } },
     ...Object.fromEntries(['fires', 'heavy', 'angels', 'tea', 'ropes', 'belaying', 'summits'].map(k => [k, quiet({ news: () => [], row: () => '' })])) })
   friends.mount()
-  keepGroup({ code, host: !slot, slot, me: 'c'.repeat(32), at: position(s, player) })
+  if (slot !== null) keepGroup({ code, host: !slot, slot, me: 'c'.repeat(32), at: position(s, player) })
   assert.ok(resumeGame().together)
   friends.resume()
   return Object.assign(seen, { friends })
@@ -254,6 +254,33 @@ test('a page in the background catches up once a second without seeing anybody r
     caught = now
   }
   assert.ok(was > 14 && fastest < 5, `${fastest} m/s instead of 3, up to ${was}`)
+})
+
+test('a guest who closed the tab can resume the same shared walk in a new one', async t => {
+  const previous = window, storage = new Map()
+  globalThis.window = { ...previous, location, localStorage: {
+    getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k),
+  } }
+  const host = await friend('other', {}, true)
+  t.after(() => {
+    host.party.leave()
+    heard.pagehide()
+    globalThis.window = previous
+  })
+  const page = open(1)
+  await until(() => page.friends.others.length === 1, 8000)
+  const slot = page.friends.slot
+  heard.pagehide()
+  keepForLater(page.s)
+  kept.clear()
+  window.performance = { getEntriesByType: () => [{ type: 'navigate' }] }
+  await wait(500)
+  const choice = resumeGame()
+  assert.ok(choice?.together && takeResume(choice))
+  const fresh = open(null)
+  await until(() => fresh.friends.others.length === 1, 12000)
+  assert.equal(fresh.friends.slot, slot)
+  assert.equal(host.party.guests.length, 1)
 })
 
 test('whoever hides stays hidden while the host refreshes the page', async t => {

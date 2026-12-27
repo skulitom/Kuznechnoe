@@ -67,6 +67,36 @@ export function retireStorySaves(browser) {
 }
 export const ownKey = name => 'kuznechnoe.' + ownName(name)
 
+// The bag, watch and town are opened before the title screen. Choose their
+// namespace up front, but only the Resume button can reclaim a player.
+export const resumeKey = 'kuznechnoe.resume.v1'
+export function closedGame(browser) {
+  try {
+    const saved = JSON.parse(browser.localStorage.getItem(resumeKey))
+    if (!games.includes(saved?.game) || !Number.isSafeInteger(saved.at) || saved.at <= 0) return null
+    if (saved.crew !== '' && (saved.game !== 'tuesday' || !validCrew(saved.crew))) return null
+    if (!saved.group && ![saved.place?.x, saved.place?.z].every(Number.isFinite)) return null
+    return saved
+  } catch { return null }
+}
+
+export function returningTab(browser) {
+  const type = browser.performance?.getEntriesByType?.('navigation')?.[0]?.type
+  return browser.document?.wasDiscarded || type === 'reload' || type === 'back_forward'
+}
+
+export const plainVisit = url => !url.hash && !['play', 'menu', ...conditions].some(k => url.searchParams.has(k))
+
+export function openingGame(browser) {
+  const url = new URL(browser.location.href)
+  const fresh = !returningTab(browser)
+  const saved = fresh && plainVisit(url) && !url.searchParams.has('crew') && closedGame(browser)
+  let last = saved?.game
+  try { if (fresh && !last) last = browser.localStorage.getItem(chosen) } catch { /* Storage may be blocked. */ }
+  const mode = gameAt(url, last)
+  return [mode, saved?.game === mode ? saved.crew : crewAt(url)]
+}
+
 // Deleting the open world ends this visit. Its visibility and unload
 // handlers must not recreate the town, bag or map on the way out.
 export let discarded = false
@@ -78,12 +108,6 @@ export function discardStory(browser = window) {
   browser.location.replace(url.href)
 }
 
-function lastGame() {
-  try {
-    const { type } = performance.getEntriesByType('navigation')[0] ?? {}
-    return document.wasDiscarded || type === 'reload' || type === 'back_forward' ? undefined : localStorage.getItem(chosen)
-  } catch { /* Storage may be blocked. */ }
-}
 // Into the other game, by one's own choice or after a friend's `hash`, which is only for this visit.
 export function enterGame(next, hash) {
   try {
@@ -99,7 +123,7 @@ export function enterGame(next, hash) {
 // `location` is missing when this runs outside a browser.
 if (globalThis.location?.href) {
   retireStorySaves(globalThis)
-  play(gameAt(location, lastGame()), crewAt(location))
+  play(...openingGame(globalThis))
   try {
     const url = new URL(location.href), now = url.searchParams.get('game')
     if (now !== (story() ? game : null) || (url.searchParams.get('crew') ?? '') !== crew) {

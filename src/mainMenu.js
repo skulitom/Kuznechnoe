@@ -1,11 +1,11 @@
 import { ArrowLeft, ChevronRight, FolderOpen, Globe, Play, Plus, Save, Settings, Trees, UserRound, UsersRound } from 'lucide'
 import { openCrew } from './crewSave.js'
-import { crew, enterGame, game } from './gameMode.js'
+import { crew, enterGame, game, gameLink } from './gameMode.js'
 import { toggleLanguage, tr } from './language.js'
 import { menuSaves, saveClock } from './menuSaves.js'
 import { saveEntry, slotName, wireRemoval } from './saveList.js'
 import { lakeside } from './menuLandscape.js'
-import { resumeGame } from './resume.js'
+import { resumeGame, takeResume } from './resume.js'
 
 // A mode or slot already chosen by the player can require a navigation.
 // Consume the launch flag once so copied links still open the ordinary menu.
@@ -90,9 +90,16 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
   }
   function launch(mode) {
     if (mode !== game) return enterGame(mode)
+    if (interrupted && !takeResume(interrupted)) {
+      // Another tab took the seat or removed this save. Drop the stale slot
+      // from the address before returning to the title.
+      const url = new URL(gameLink(game))
+      url.searchParams.set('menu', '1')
+      return location.replace(url.href)
+    }
     menu.remove()
     app.inert = false
-    begin(interrupted?.view)
+    begin(interrupted)
   }
   function resume(row) {
     if (inStory && row.id === crew) return launch(game)

@@ -1,7 +1,7 @@
 import { crewIndex, crewStartKey, hosted, newCrewId } from './crewSave.js'
 import { readDrop } from './fireworks.js'
 import { foodIds, isDevice } from './foodPlan.js'
-import { crew, ownKey, story, storyKey } from './gameMode.js'
+import { closedGame, crew, ownKey, resumeKey, story, storyKey } from './gameMode.js'
 import { previousDiscoveries, questMask } from './questTracker.js'
 import { savedStoryWatch, storyDate } from './storyClock.js'
 
@@ -106,6 +106,8 @@ export function deleteStory(id, browser = window) {
       remove(tab, prefix + key)
       remove(store, prefix + key)
     }
+    const saved = closedGame(browser)
+    if (saved?.game === 'tuesday' && saved.crew === id) remove(store, resumeKey)
     if (id) {
       if (['solo.' + id, 'host.' + id].includes(tab?.getItem(crewStartKey))) remove(tab, crewStartKey)
       store.setItem(crewIndex, JSON.stringify(rows.filter(row => row?.id !== id)))

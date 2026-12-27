@@ -40,7 +40,8 @@ export function openCrew(id, together = false, browser = window) {
     if (!valid(id)) return
     url.searchParams.set('crew', id)
     try { browser.sessionStorage.setItem(crewStartKey, (together ? 'host.' : 'solo.') + id) } catch { /* Open Together manually. */ }
-  } else url.searchParams.set('play', '1')
+  }
+  url.searchParams.set('play', '1')
   browser.location.assign(url.href)
 }
 export function takeStart(browser = window) {
