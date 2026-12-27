@@ -1630,9 +1630,12 @@ function wakeAtHome() {
   const bed = player.seatAction([])
   if (bed?.lying) player.toggleSeat(undefined, { ...bed, woken: true })
 }
-function inOwnBed() {
+function inOwnBed(loading = false) {
   wakeAtHome()
-  lids.open()
+  // Nobody walked up to the pillow on a fresh start. Prepare the view
+  // from the bed itself, keeping the ordinary glide for getting up.
+  if (loading) s.seatMotion = null
+  lids.open(loading)
 }
 // From the bed or the menu. With a friend's question open it is a yes.
 function fallAsleep() {
@@ -3870,6 +3873,7 @@ function navigate(groundStep) {
   })
   const directions = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
   keyboard.listen((e, k) => {
+    if (s.seat?.woken && el('loading') && !modal.open) return
     if (k === 'escape' && (e.repeat || e.defaultPrevented)) return
     if (pauseMenu) {
       if (k === 'escape' && !modal.open) pauseMenu.back()
@@ -4835,11 +4839,13 @@ async function start() {
     resumed = finePointer()
   } else {
     // An invitation is answered in bed, too.
-    if (onFoot() && !location.hash.startsWith('#walk=')) inOwnBed()
+    if (onFoot() && !location.hash.startsWith('#walk=')) inOwnBed(!location.hash && !hadGroup())
     openLocation()
     if (keepMap && world && guide.selected && !guide.selected.lines) visit(guide.selected)
   }
   friends.resume()
+  // An invitation or returning group needs the live loop to synchronise.
+  let waking = s.seat?.woken && !location.hash && !friends.active && !friends.waiting && !modal.open
   const track = journal && mountQuest({ app: el('app'), icon, s, bag })
   back ??= pageHistory()
   back.sync()
@@ -4957,7 +4963,7 @@ async function start() {
       }
       warnedTonight = s.watch.late
     }
-    input(dt)
+    if (!waking) input(dt)
     lines.step(dt)
     back.sync()
     watchComputer()
@@ -5195,7 +5201,8 @@ async function start() {
     )
   }
   if (!early) await world?.ready(s)
-  loop.start()
+  if (waking) loop.prime()
+  else loop.start()
   if (await world?.complete()) {
     dirty = true
     loop.draw()
@@ -5203,6 +5210,10 @@ async function start() {
   await world?.shown()
   closeTips()
   el('loading').remove()
+  if (waking) {
+    waking = false
+    loop.start()
+  }
   expectWalk()
   // Prepare bare branches and any remaining pictures after the first playable frame.
   setTimeout(() => world?.prepare())

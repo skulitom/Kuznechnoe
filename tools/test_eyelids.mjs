@@ -62,3 +62,16 @@ test('eyes that are shut already open again if nothing comes of it', () => {
   lids.heavy(0)
   assert.equal(lids.shut, 0)
 })
+
+test('a visit prepared under the loading screen opens directly into the room', () => {
+  const { lids, pass } = eyes()
+  lids.open(true)
+  assert.equal(lids.shut, 0)
+  lids.heavy(.2)
+  pass(2)
+  assert.equal(lids.shut, .2, 'no delayed wake-up can cancel another transition')
+  lids.open()
+  assert.equal(lids.shut, 1)
+  pass(1.1)
+  assert.equal(lids.shut, 0)
+})
