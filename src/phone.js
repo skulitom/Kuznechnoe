@@ -599,7 +599,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     const meter = `<div class="packMeter">${icon(Backpack, 20)}<b>${title}</b>
           <progress value="${used}" max="${capacity}" aria-label="${title}"></progress><span>${used} / ${capacity}</span>
           ${s.watch ? `<span class="roubles">${money(bag.roubles ?? 0)}</span>` : ''}
-          ${craft ? `<button data-craft>${icon(Hammer, 15)}${tr('Сборка', 'Craft')}</button>` : ''}
+          ${craft ? `<button data-craft>${icon(Hammer, 15)}${tr('Сборка', 'Craft')}${freshRecipes.size ?
+            `<small data-new-recipes>${freshRecipes.size}</small>` : ''}</button>` : ''}
         </div>`
     const footer = bench ? `<div class="fieldNotes">${bench}</div>` : `<small class="slotHint">${note}</small>`
     return { title, cells, meter, footer, saved: bag.saved, get html() {
@@ -726,7 +727,11 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
 
   // Achievements that nobody has read about yet. The walk only shows a picture of them.
   const fresh = new Set()
-  const read = () => { if (page === 'achievements') fresh.clear() }
+  const freshRecipes = new Set()
+  function read() {
+    if (page === 'achievements') fresh.clear()
+    if (page === 'craft' && !reading) freshRecipes.clear()
+  }
   function render(view, focus, garment) {
     fitting?.dispose()
     fitting = undefined
@@ -767,7 +772,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     if (view === 'craft') {
       lastFinder = null
       const filtered = root.querySelector('[data-ready-only][aria-pressed=true]')
-      root.innerHTML = craftBook(s, bag, icon, reading, bearingTo, atGrocer?.(), finder)
+      root.innerHTML = craftBook(s, bag, icon, reading, bearingTo, atGrocer?.(), finder, freshRecipes)
       if (filtered) root.querySelector('[data-ready-only]:enabled')?.setAttribute('aria-pressed', 'true')
       const target = (focus && root.querySelector(focus)) || root.querySelector('[data-craft-back]')
       target.focus({ preventScroll: true })
@@ -1497,6 +1502,10 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     close,
     back,
     won: id => fresh.add(id),
+    learnedRecipes(ids) {
+      for (const id of ids) freshRecipes.add(id)
+      if (isOpen() && (page === 'inventory' || page === 'craft')) queueMicrotask(refresh)
+    },
     get deep() {
       return deep()
     },

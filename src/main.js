@@ -94,6 +94,7 @@ import {
   Coffee,
   Banknote,
   CupSoda,
+  Hammer,
   Hand,
   HandHelping,
   Megaphone,
@@ -387,7 +388,7 @@ const canvas = el('world'),
   bar = el('bottom'),
   modal = el('dialog')
 const mySlot = () => friends?.slot ?? 0
-const bag = pocket(award, undefined, undefined, (kind, id, count, goal) => found(kind, id, count, goal), mySlot)
+const bag = pocket(award, undefined, undefined, found, mySlot, recipesFound)
 // One hilltop can earn several things at once. They are told one after another.
 const lines = lineUp({
   read: () => lineText(el('status')),
@@ -398,6 +399,14 @@ const lines = lineUp({
   // Nor does anybody read them in another tab.
   covered: () => document.hidden || modal.open || !!el('loading') || document.body.classList.contains('clean'),
 })
+function recipesFound(ids) {
+  phone?.learnedRecipes(ids)
+  lines.news(() => {
+    const where = lastHand() === 'keys' ? 'Tab' : tr('Инвентарь', 'Inventory')
+    const label = ids.length === 1 ? tr('Новый рецепт', 'New recipe') : tr('Новые рецепты', 'New recipes') + ' · ' + ids.length
+    return sign([Hammer], label + ' · ' + where + tr(' → Сборка', ' → Craft'))
+  })
+}
 function award(id) {
   const first = bag.earned.size === 1
   // The phone buzzes in the pocket. What it was for can be read there.

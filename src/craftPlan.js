@@ -213,6 +213,23 @@ export function matchesPart(part, material) {
   return typeof part === 'string' && isRest(part) && food(part)?.kind === material
 }
 
+// Either loose part of the first step is a clue. Everyone starts with a
+// flashlight, and a full container isn't a crafting part until it's empty.
+export function discoverRecipes(available, known, meals, lent, sticks) {
+  if (known.size === available.length) return []
+  const parts = new Set()
+  if (sticks > 0) parts.add('sticks')
+  for (const [id, count] of meals) {
+    if (!count || lent.has(id)) continue
+    if (id === 'tetrad') parts.add(id)
+    else if (isRest(id)) parts.add(food(id).kind)
+  }
+  return available.filter(id => {
+    const { base, material } = projects[id][0]
+    return !known.has(id) && (parts.has(base) || parts.has(material))
+  })
+}
+
 // Validate both ends again on confirmation. A handover or a new morning
 // can change the contents of the shared empties slot after the preview.
 export function canCraft(bag, id, grade, part, base) {

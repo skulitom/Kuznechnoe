@@ -1,5 +1,5 @@
 import { firstMorning, threadParts } from './partDays.js'
-import { canCraft, craftAvailable, craftStep, projectIds } from './craftPlan.js'
+import { canCraft, craftAvailable, craftStep, discoverRecipes, projectIds } from './craftPlan.js'
 import { sortParts } from './partsRoll.js'
 import { beaconAt } from './beacon.js'
 import { watchParts } from './watchPlan.js'
@@ -247,7 +247,7 @@ function readCarbonStop(site) {
 
 // `counted` hears about each new thing of a kind that is counted: which one, how many there are
 // now and how many it takes.
-export function pocket(notify = () => {}, storage = () => localStorage, tab = offlineTab(), counted = () => {}, slot = () => 0) {
+export function pocket(notify = () => {}, storage = () => localStorage, tab = offlineTab(), counted = () => {}, slot = () => 0, onRecipes = () => {}) {
   const key = ownKey('pocket.v1')
   let data, saved = true
   try {
@@ -377,7 +377,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     carrying = here
     for (const id of Object.keys(slots)) if (!here.includes(id)) moved = delete slots[id]
     if (activeKeySet && crafts.get('organizer') === 2 && restoreKeys(keySets.get(activeKeySet))) moved = true
-    if (fillKeys(here) || moved) save()
+    // Loose finds can arrive even when every number is already assigned.
+    if (fillKeys(here) || moved || foundStick()) save()
   }
   function assignSlot(id, digit) {
     if (!carrying.includes(id) || !isDigit(digit) || digit === slots[id]) return
@@ -458,9 +459,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const pairs = known(story() && data.pairs, shoeRack.map(pair => pair.id))
   const fitted = known(story() && data.fitted, ['lens', 'felt', 'coat'])
   // These personal tools stay with the starter kit across mornings.
+  const available = projectIds.filter(craftAvailable)
   const crafts = new Map()
-  for (const id of projectIds) {
-    if (!craftAvailable(id)) continue
+  for (const id of available) {
     // Credit anyone who already spent materials on the retired fruit picker.
     const grade = data.crafts?.[id] ?? (id === 'pouch' ? data.crafts?.picker : 0)
     if (Number.isInteger(grade) && craftStep(id, grade)) crafts.set(id, grade)
@@ -470,6 +471,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const canPin = id => projectIds.includes(id) && craftAvailable(id) && !!craftStep(id, (crafts.get(id) ?? 0) + 1)
   let partPins = Array.isArray(data.partPins) ?
     [...new Set(data.partPins.filter(canPin))].slice(0, crafts.get('roll') ?? 0) : []
+  const recipes = known(data.recipes, available)
+  for (const id of [...crafts.keys(), ...partPins]) recipes.add(id)
+  const stickRecipes = available.filter(id => craftStep(id, 1).base === 'sticks')
+  const foundStick = () => forage?.sticks > 0 && stickRecipes.some(id => !recipes.has(id))
   const partsRoll = () => sortParts(partPins, crafts.get('roll') ?? 0, crafts, meals, lent)
   const keySets = new Map()
   for (let n = 1; n <= (crafts.get('organizer') ?? 0); n++) {
@@ -622,6 +627,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       if (n) s[id] = n
     }
     forage = s
+    if (foundStick()) learnRecipes()
   }
   const foods = () => [...meals.keys()].filter(id => !isRest(id))
   const portions = id => meals.get(id) ?? 0
@@ -632,6 +638,13 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (findOrder.includes(id)) return forage?.[id] ?? savedFind(id)
     return portions(id)
   }
+  function learnRecipes() {
+    const found = discoverRecipes(available, recipes, meals, lent, stackSize('sticks'))
+    for (const id of found) recipes.add(id)
+    return found
+  }
+  // Seed older bags silently, including their saved provisions.
+  learnRecipes()
   // Capture the clips once, before removing anything can cause another
   // tool to slide automatically into a vacant slot.
   const inField = () => new Set(neural ? Object.values(clips.worn()) : [])
@@ -1010,6 +1023,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(morning && { morning }),
       ...(fitted.size && { fitted: [...fitted] }),
       ...(crafts.size && { crafts: Object.fromEntries(crafts) }),
+      ...(recipes.size && { recipes: available.filter(id => recipes.has(id)) }),
       ...(markedDish && { markedDish }),
       ...(cleatsOff && { cleatsOff }),
       ...(partPins.length && { partPins: [...partPins] }),
@@ -1076,13 +1090,17 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   function save(required = false) {
     revision++
+    const found = learnRecipes()
     const record = JSON.stringify(state())
     try {
       storage().setItem(key, record)
       saved = true
     } catch {
       saved = false
-      if (required) return false
+      if (required) {
+        for (const id of found) recipes.delete(id)
+        return false
+      }
     }
     if (tab) {
       try {
@@ -1091,6 +1109,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
         // The main save is still available if the tab copy cannot be written.
       }
     }
+    if (found.length) onRecipes(found)
     return true
   }
   function unlock(id) {
@@ -1489,6 +1508,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     fitted: id => fitted.has(id) && (id !== 'felt' || pairs.has(id)) && (id !== 'coat' || layers.has(id)),
     craftGrade: id => crafts.get(id) ?? 0,
+    knowsRecipe: id => recipes.has(id),
     get markedDish() { return markedDish },
     markDish(dish) {
       if (crafts.get('cookbook') !== 2 || dish !== null && !dishIds.includes(dish)) return false
@@ -1517,7 +1537,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return total
     },
     pinProject(id, enabled) {
-      if (!canPin(id) || typeof enabled !== 'boolean' || partPins.includes(id) === enabled) return false
+      if (!recipes.has(id) || !canPin(id) || typeof enabled !== 'boolean' || partPins.includes(id) === enabled) return false
       if (enabled && partPins.length >= (crafts.get('roll') ?? 0)) return false
       const previous = partPins
       partPins = enabled ? [...partPins, id] : partPins.filter(key => key !== id)
@@ -1689,7 +1709,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     equipment: id => equipment.has(id),
     save: () => save(true),
     keepForage() {
-      if (received.size) save()
+      if (received.size || foundStick()) save()
     },
     wornTools(incoming) {
       const worn = clips.worn(incoming)

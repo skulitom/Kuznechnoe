@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpen, Check, CookingPot, Crosshair, Droplet, FlagTriangleRight, Flame, Footprints, Hammer, LockKeyhole, Navigation, PackageOpen, PanelsTopLeft, PawPrint, Pin, Search, ShoppingBasket, Wallet } from 'lucide'
+import { ArrowLeft, BookOpen, Check, CookingPot, Crosshair, Droplet, FlagTriangleRight, Flame, Footprints, Hammer, LockKeyhole, Milk, Navigation, NotebookPen, PackageOpen, PanelsTopLeft, PawPrint, Pin, Search, ShoppingBasket, TreePine, Wallet } from 'lucide'
 import { craftArt } from './craftArt.js'
 import { canCraft, craftAvailable, craftStep, matchesPart, projectIds, projects, usedContainer } from './craftPlan.js'
 import { creelView, moneyBook, townGuide } from './craftJournal.js'
@@ -45,7 +45,7 @@ const tools = {
 
 // One card per tool. The material is an exact inventory id by the time the
 // button is drawn, so clicking it can never spend a replacement after a trade.
-export function craftBook(s, bag, icon, reading, bearing, inside, finder) {
+export function craftBook(s, bag, icon, reading, bearing, inside, finder, fresh = new Set()) {
   const available = projectIds.filter(craftAvailable)
   const pins = bag.craftGrade('roll') ? [...bag.partsRoll().reserved.keys()] : []
   const head = (title, filter = '') => `<div class="craftHead">
@@ -119,8 +119,9 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder) {
     const steps = projects[id].map(row).join('')
     const action = grade || id === 'light' ? tr('Улучшить', 'Upgrade') : tr('Собрать', 'Craft')
     const label = next ? tr(...next.name) : tr(...tools[id])
+    const badge = fresh.has(id) && !grade ? `<small data-new-recipe>${tr('Новое', 'New')}</small>` : ''
     return `<article data-project="${id}" tabindex="-1">
-      <div class="craftTitle"><div><h3>${tr(...tools[id])}</h3><span>${grade} / ${projects[id].length}${pins.includes(id) ? icon(Pin, 14) : ''}</span>${shortcut(id, true)}</div>
+      <div class="craftTitle"><div><h3>${tr(...tools[id])}</h3><span>${grade} / ${projects[id].length}${pins.includes(id) ? icon(Pin, 14) : ''}${badge}</span>${shortcut(id, true)}</div>
         ${craftArt(id, grade || 1)}</div>
       <ol>${steps}</ol>
       <div class="craftAction">
@@ -131,16 +132,32 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder) {
       </div>
     </article>`
   }
-  const cards = [...pins, ...available.filter(id => !pins.includes(id))].map(card).join('')
-  const filter = !walking ? '' : `<button data-ready-only aria-pressed="false" ${readyCount ? '' : 'disabled'}
+  const known = available.filter(bag.knowsRecipe)
+  const others = known.filter(id => !pins.includes(id)).sort((a, b) => fresh.has(b) - fresh.has(a))
+  const cards = [...pins, ...others].map(card).join('')
+  const filter = !walking || !cards ? '' : `<button data-ready-only aria-pressed="false" ${readyCount ? '' : 'disabled'}
     title="${tr('Показать только доступные рецепты', 'Show only recipes you can make now')}">
     ${tr('Доступно', 'Ready')}<b>${readyCount}</b></button>`
   return `${head(tr('Мастерская', 'Crafting'), filter)}<section class="craftBody">
     ${shortcuts ? `<div class="craftLinks">${shortcuts}</div>` : ''}
-    <p role="status">${tr('Инструменты не занимают ячеек. Откройте записи здесь, а для фонарика нажмите F.',
-      'Tools take no bag space. Read your notes here and press F to use the flashlight.')}</p>
-    <div class="craftCards">${cards}</div>
+    ${cards ? `<p role="status"><b>${tr('Открыто рецептов', 'Recipes found')} · ${known.length} / ${available.length}</b>
+      ${tr('Инструменты не занимают ячеек.', 'Tools take no bag space.')}</p>
+      <div class="craftCards">${cards}</div>` : firstRecipe(icon)}
   </section>`
+}
+
+function firstRecipe(icon) {
+  const hints = [
+    [TreePine, 'Подберите палку под деревом в лесу.', 'Pick up a fallen stick in the woods.'],
+    [Milk, 'Допейте молоко и оставьте пустой пакет.', 'Finish a carton of milk and keep the empty carton.'],
+    [NotebookPen, 'Купите тетрадь в «Продуктах» у станции.', 'Buy a notebook at the station grocery.'],
+  ]
+  return `<div class="craftEmpty">
+    <h3>${tr('Как открыть первый рецепт', 'Find your first recipe')}</h3>
+    <p role="status">${tr('Достаточно найти один из материалов. Рецепт останется здесь, даже если отдать находку другу.',
+      'Find one ingredient to reveal a recipe. You’ll keep it even if you give the part to a friend.')}</p>
+    <ul>${hints.map(([shape, ru, en]) => `<li>${icon(shape, 28)}${tr(ru, en)}</li>`).join('')}</ul>
+  </div>`
 }
 
 export function rollView(bag, icon) {
@@ -160,14 +177,17 @@ export function rollView(bag, icon) {
       ${craftArt(id, grade + 1)}<span><b>${tr(...tools[id])}</b><small>${detail}</small></span>
       ${icon(Pin, 18)}</button>`
   }
-  const list = [...reserved.keys(), ...projectIds.filter(id => craftAvailable(id) && !reserved.has(id))].map(project).join('')
+  const available = projectIds.filter(craftAvailable)
+  const list = [...reserved.keys(), ...available.filter(id => bag.knowsRecipe(id) && !reserved.has(id))].map(project).join('')
+  const empty = available.every(bag.knowsRecipe) ? tr('Всё собрано.', 'All projects complete.') :
+    tr('Найдите новые материалы, чтобы открыть ещё рецепты.', 'Find new materials to discover more recipes.')
   return `<div class="fieldTool">
     <div class="toolIntro">${craftArt('roll', limit)}
       <p>${tr('Нажмите на проект, чтобы закрепить его или снять отметку. Пенал защищает упаковки при массовой сдаче тары. Их по-прежнему можно использовать и отдавать друзьям.',
         'Select a project to pin or unpin it. Bulk returns skip the empties marked with a check. You can still use them or give them to friends.')}</p>
     </div>
     <h3>${tr('Закреплено', 'Pinned')}<small>${reserved.size} / ${limit}</small></h3>
-    <p role="status">${!list ? tr('Всё собрано.', 'All projects complete.') : limit === 1 ?
+    <p role="status">${!list ? empty : limit === 1 ?
       tr('Сохраняется тара для следующего шага.', 'Keep empties for the next step.') :
       tr('Сначала откладываем на следующий шаг каждого проекта, затем на улучшения.', 'The roll saves parts for each next step before setting any aside for upgrades.')}</p>
     <div class="partChoices">${list}</div></div>`

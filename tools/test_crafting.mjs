@@ -202,6 +202,8 @@ test('one pocket follows the next step and releases the pin when the project is 
   assert.ok(bag.craft('wraps', 2, packet, 'wraps'))
   assert.equal(load().partsRoll().reserved.size, 0)
   assert.equal(bag.pinProject('wraps', true), false)
+  assert.equal(bag.pinProject('pads', true), false)
+  bag.buyFood(cup)
   assert.equal(bag.pinProject('pads', true), true)
 })
 

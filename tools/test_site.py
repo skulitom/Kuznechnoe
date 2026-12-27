@@ -1409,8 +1409,8 @@ with sync_playwright() as pw:
         key('Tab')
         assert p.locator('[data-page=inventory] .slots').is_visible()
         click('[data-craft]')
-        assert p.locator('[data-project=tracker]').count() == 1
-        assert p.locator('[data-project=pouch]').is_visible()
+        assert p.locator('.craftEmpty').is_visible()
+        assert p.locator('[data-project]').count() == 0
         key('Escape')
         assert p.locator('[data-page=inventory] .slots').is_visible()
         key('i')
