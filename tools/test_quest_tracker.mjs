@@ -592,6 +592,59 @@ test('the first lid, supplies, posting, recall and pickup change both lists as t
   expect('Check the departure point')
 })
 
+test('a crew receipt opens the quarry without skipping my first lid, parcel or pickup', t => {
+  const bag = walk(t, { neural: true })
+  const s = { x: 1188, z: 115, sharedJournal: true, overnight: { gear: true, limit: 1 }, watch: { late: false } }
+  const bits = 1 | clues.receipt
+  const track = mountQuest({ app, s, bag, icon: () => '' })
+  const mail = (phrase, shared = bits) => {
+    track(shared)
+    const plan = dayPlan(shared, s, bag, Infinity)
+    const jobs = plan.filter(row => ['dispatch', 'parcel', 'store', 'post'].includes(row.task))
+    assert.deepEqual(jobs.map(row => row.text[1]), phrase ? [phrase] : [])
+    if (phrase) {
+      assert.equal(plan[0].text[1], phrase)
+      assert.ok(app.querySelector('#questList').textContent.includes(phrase))
+    }
+    return plan
+  }
+  const first = mail('Check the bins by the TV')
+  assert.match(first[0].detail[1], /shared manifest/)
+  assert.equal(first[1].text[1], 'Check the departure point')
+  assert.deepEqual(questRows(bits, s, bag)[0], { text: 'Crew received the night receipt', done: true })
+  bag.learn('bin')
+  mail('Find something to post')
+  bag.buyFood('alenka')
+  mail('Send a test parcel')
+  const both = bits | clues.copy
+  assert.equal(mail('Send a test parcel', both)[1].text[1], 'Sign the notebook')
+  assert.ok(bag.deposit('alenka', 'a', 1, true, true))
+  bag.buyFood('buratino')
+  s.watch.late = true
+  mail('Check the morning post', both)
+  s.watch.late = false
+  assert.ok(bag.collect('a', 'alenka', true))
+  mail('Send a test parcel', both)
+  assert.ok(bag.deposit('alenka', 'a', 1, true, true))
+  bag.nextDay()
+  mail('Collect your parcel', both)
+  assert.ok(bag.collect('b', 'alenka', true))
+  assert.equal(mail(null, both)[0].text[1], 'Sign the notebook')
+  assert.ok(bag.receipt && bag.postmarks.night && !bag.postmarks.express)
+})
+
+test('a personal express pickup leaves only the night postmark to try, even with a shared route', t => {
+  const bag = walk(t, { neural: true, food: { alenka: 2 } })
+  const s = { x: 1188, z: 115, sharedJournal: true, overnight: { gear: true } }
+  const bits = 1 | clues.receipt | clues.copy
+  const plan = () => dayPlan(bits, s, bag, Infinity).map(row => row.text[1])
+  assert.ok(bag.deposit('alenka', 'a', 0, true) && bag.expedite(true))
+  assert.deepEqual(plan(), ['Collect your parcel', 'Sign the notebook'])
+  assert.ok(bag.collect('b', 'alenka', true))
+  assert.deepEqual(plan(), ['Collect an overnight parcel', 'Sign the notebook'])
+  assert.ok(!bag.receipt && bag.postmarks.express)
+})
+
 test('a numbered solo save has personal memories, even when the player left a map behind', t => {
   const bag = registered(t)
   play('tuesday', '0123456789ab')

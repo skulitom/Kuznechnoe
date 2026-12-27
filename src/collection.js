@@ -16,7 +16,7 @@ export { binKey, tokenArt }
 
 const canRetrieve = (parcel, key) => parcel.ready ? key !== parcel.source : key === parcel.source
 
-function quantity(id, n) {
+export function quantity(id, n) {
   const size = food(id)?.portions || 1
   const full = Math.floor(n / size), rest = n % size
   return rest ? (full ? full + ' + ' : '') + rest + '/' + size : '×' + full
@@ -120,7 +120,9 @@ export function collectionPanel(b, bag, icon, empties, s, together = false, paid
   const supplies = bag.atRisk().filter(id => bag.canDeposit(id, limit, gear))
   const fast = expressAvailable(s, bag)
   const flash = flashAvailable(s, bag)
-  const hold = reserved ?? (together && !fast)
+  // The crew can power the line before a newcomer sees their first lid.
+  // Keep a night receipt within reach and preserve an explicit pickup choice.
+  const hold = reserved ?? (together && (!fast || !bag.receipt && !parcels.length))
   const choice = !bag.expressUsed && supplies.length > 0
   const item = (id, count) => (bagArt({ id }) || icon(Package, 26)) +
     `<b>${titleOf(id)} <small>${quantity(id, count)}</small></b>`

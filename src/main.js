@@ -478,7 +478,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get replyFrom() { return this.claimStage === 'posted' || this.overnight?.gear ? bag.replyFrom : undefined },
   get checkedDate() { return bag.checkedDate },
   get claimMark() { return bag.claim.mark },
-  get sharedJournal() { return !!crew && !!friends?.sharedStory },
+  get sharedJournal() { return !!friends?.sharedStory },
   get railStage() { return bag.neural && (bag.issued || this.overnight?.gear) ? bag.railway : undefined },
   get luggageTag() { return bag.matched && !bag.bay && bag.railway === 3 && bag.neural && (bag.issued || !!this.overnight?.gear) },
   get threadMask() { return bag.threadMask },

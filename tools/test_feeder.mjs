@@ -123,10 +123,33 @@ test('a crew sorting choice survives the line switching on while the panel is op
   assert.match(panel(true), /value="night" checked/)
   assert.match(panel(false), /value="first" checked/)
   s.feederOn = true
+  assert.match(panel(true), /value="night" checked/)
+  assert.match(panel(false), /value="first" checked/)
   assert.match(panel(true, true), /value="night" checked/)
   assert.match(panel(true, false), /value="first" checked/)
   assert.ok(bag.deposit('alenka', binKey(b), 0, true, true))
   assert.equal(bag.expedite(true), false)
   assert.match(panel(true), /nightHold/)
   assert.ok(expressAvailable(s, bag))
+})
+
+test('a live crew line reserves the first night receipt without forcing it or holding the next stack', () => {
+  const s = { feederOn: true, neural: true, overnight: { gear: true, limit: 1 } }
+  for (const express of [false, true]) {
+    const food = { alenka: 2, buratino: 3 }
+    const bag = pocket(undefined, () => ({ getItem: () => JSON.stringify({ neural: true, food }), setItem() {} }), null)
+    const panel = keep => collectionPanel({ x: 4, z: 2, i: 0 }, bag, () => '', 0, s, true, undefined, keep)
+    const night = panel(express ? false : undefined).includes('value="night" checked')
+    assert.equal(night, !express)
+    assert.ok(bag.deposit('alenka', 'a', 1, true, night))
+    assert.equal(bag.expedite(true), express)
+    if (!express) {
+      assert.match(panel(), /value="first" checked/)
+      bag.nextDay()
+    }
+    assert.ok(bag.collect('b', 'alenka', true))
+    assert.equal(bag.receipt, !express)
+    if (!express) assert.match(panel(), /value="first" checked/)
+    else assert.ok(bag.postmarks.express)
+  }
 })

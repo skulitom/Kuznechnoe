@@ -405,11 +405,15 @@ export function dayPlan(bits, s, bag, limit = 2) {
       ['Под ручкой телевизора выбито 7–20. Такой же след на латуни.',
         '7–20 under the dial. The same stamp on the brass.'])
   }
-  const store = canStore(s, bag)
-  if (current(issued) && bag?.neural && !current(clues.receipt) && (!bag.delivered || current(clues.copy)) && !bag.parcel && !store) {
+  // A friend's receipt opens the route, but this walker's first parcel
+  // still needs its own lid, dispatch and collection.
+  const firstPost = !bag?.delivered && !bag?.receipt && (s?.sharedJournal || !current(clues.receipt))
+  const needReceipt = current(clues.copy) && !current(clues.receipt)
+  const store = canStore(s, bag) && !(s?.sharedJournal && firstPost && bag.parcel)
+  if (current(issued) && bag?.neural && (firstPost || needReceipt) && !bag.parcel && !store) {
     if (area === 'bins') order.unshift('dispatch')
     else order.push('dispatch')
-    if (current(clues.copy)) add('dispatch', clues.copy,
+    if (needReceipt) add('dispatch', clues.copy,
       ['Для билета нужна квитанция. Оставь посылку в баке на ночь и утром забери из другого. Срочные не считаются.',
         'The copy calls for a receipt. Send a parcel overnight and collect it at another bin. Express skips the night shift.'],
       ['Дождаться ночной почты', 'Try the overnight post'])
@@ -465,7 +469,8 @@ export function dayPlan(bits, s, bag, limit = 2) {
       'Same sender, same recipient, same date. Different bin.'],
       ['Забрать отправление', 'Collect your parcel'])
   } else if (bag?.parcel && !bag.receipt) {
-    order.push('parcel')
+    if (s?.sharedJournal && firstPost && area === 'bins') order.unshift('parcel')
+    else order.push('parcel')
     add('parcel', 0, ['На крышке стоит 06:00. Ночная почта приходит в другой бак. Можно поспать дома или погулять до полуночи.',
       'The lid says 06:00. After the night pickup, a different bin gets the parcel. Sleep at home or stay out until midnight.'],
       ['Проверить почту утром', 'Check the morning post'])
@@ -518,14 +523,18 @@ export function questRows(bits, s, bag) {
   const todo = dayPlan(bits, s, bag)
   const tick = todo.find(row => (row.after & bits) && !todo.some(open => open.task === row.after))?.after
   const rows = todo.map(row => ({ text: tr(...row.text), done: false }))
-  if (tick) rows.unshift({ text: tr(...notes[tick]), done: true })
+  if (tick) {
+    const text = tick === clues.receipt && s?.sharedJournal && !bag?.receipt
+      ? tr('Бригада получила ночную квитанцию', 'Crew received the night receipt') : tr(...notes[tick])
+    rows.unshift({ text, done: true })
+  }
   return rows
 }
 
 export function dayContext(s, bag) {
   return [neighbourhood(s), s.sharedJournal, bag.flashCell, bag.flashCell && flashAvailable(s, bag), bag.knows('bin'), !bag.delivered && bag.knows('bin') && !bag.parcel && bag.revision, bag.focusLead, canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
     bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.benchTicket, bag.knows('roll-back'), bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
-    bag.claimStage, s.watch?.day > bag.checkedDate, bag.knows('post-line'), bag.tokenOpen, bag.railway, bag.matched, bag.bay, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
+    bag.claimStage, s.watch?.day > bag.checkedDate, bag.knows('post-line'), bag.tokenOpen, bag.railway, bag.matched, bag.bay, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.receipt, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),
     bag.noted.devices.has(dialId), !!bag.portions(wireId), !!(bag.portions(mapperId) || bag.portions(hookId) || bag.portions(wireId) || bag.portions(dialId))].join()
 }
