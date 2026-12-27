@@ -23,7 +23,7 @@ export const originals = {
 export const allGarments = { ...garments, [originals.top.id]: originals.top, [originals.bottom.id]: originals.bottom }
 export const outfitIds = { top: [originals.top.id, ...topIds], bottom: [originals.bottom.id, ...bottomIds] }
 export const baseLayers = { top: 'baseTop', bottom: 'baseBottom' }
-export const baseColors = { top: 0xeee6d8, bottom: 0x343139 }
+export const baseColors = { top: 0xeee6d8, bottom: 0x343139, socks: 0xd3d6db }
 
 // An omitted choice still means the original outfit in old saves and poses.
 // The base layer is part of the body and never receives a pocket or a price.

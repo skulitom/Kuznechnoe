@@ -212,13 +212,14 @@ function clothes(id, s) {
   }
   const block = (x, y, z, w, h, d, color) => piece(new RoundedBoxGeometry(w, h, d, 2, .006), x, y, z, color)
   const band = (x, y, r, h, color) => piece(new T.CylinderGeometry(r, r, h, 24, 1, true), x, y, 0, color)
-  if (id === 'hands') {
+  if (id === 'hands' || id === 'starterGloves') {
+    const dye = id === 'hands' ? 0xdb8840 : woolColor
     const glove = gestureGlove({
       fingers: [[.12, .18, .07, -.06], [.17, .19, .08, .01], [.20, .21, .07, .02], [.23, .24, .10, .06]],
       thumb: [.15, .15, .3, .16, .14],
     })
     for (const side of [-1, 1]) {
-      const hand = piece(glove, .09 * side, 0, 0, 0xdb8840)
+      const hand = piece(glove, .09 * side, 0, 0, dye)
       hand.scale.x = side
       addCuff(hand)
     }
@@ -252,7 +253,7 @@ function clothes(id, s) {
     } else if (id === 'felt') {
       band(x, .202, .085, .054, 0xffedcd)
       if (s.padded) block(x, .005, -.048, .14, .018, .254, 0xa4e9de)
-    } else {
+    } else if (id === 'studs') {
       for (const z of [-.12, .02]) {
         block(x, .012, z, .15, .025, .046, 0xde7339)
         for (const dx of [-.043, .043]) piece(new T.ConeGeometry(.016, .026, 6), x + dx, -.006, z, 0xb9cccd).rotation.z = Math.PI
@@ -383,7 +384,7 @@ function inHand(s, id) {
     return pack
   }
   if (allGarments[id]?.slot) return garment(id, s.jacketSlot).rotateX(.1).rotateY(Math.PI - .3)
-  if (['coat', 'legs', 'hands', 'felt', 'rubber', 'studs'].includes(id)) return clothes(id, s)
+  if (['coat', 'legs', 'hands', 'starterGloves', 'felt', 'rubber', 'studs', 'starterBoots'].includes(id)) return clothes(id, s)
   if (id === 'light') {
     const { item, lens } = torchHand(s.lightGrade).userData
     if (story() && s.flashCell) expressStamp(lens)

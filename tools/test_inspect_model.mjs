@@ -8,7 +8,7 @@ import { findOrder } from '../src/foragePlan.js'
 import { foodPhotos } from '../src/foodModel.js'
 import { food } from '../src/foodPlan.js'
 import { garments } from '../src/garments.js'
-import { woolColor } from '../src/handWool.js'
+import { trimColor, woolColor } from '../src/handWool.js'
 import { hatIds } from '../src/hats.js'
 import { mapperModel, syncMappers } from '../src/mapperModel.js'
 import { jacketColor } from '../src/partyPlayers.js'
@@ -142,6 +142,23 @@ test('the inspected starter outfit keeps the walker’s own jacket colour', () =
     view(inspectSnapshot({}, bag, id), id, ([mesh]) => {
       const { color } = mesh.geometry.attributes, paint = new Color()
       assert.ok(Array.from({ length: color.count }, (_, i) => paint.fromBufferAttribute(color, i).getHex()).includes(dye))
+    })
+  }
+})
+
+test('packed starter boots and gloves keep their plain soles and blue wool', () => {
+  const s = { shoes: 'felt', padded: true, gloves: true }
+  view(inspectSnapshot(s, null, 'starterBoots'), 'starterBoots', meshes => {
+    assert.equal(meshes.length, 1)
+    const { color } = meshes[0].geometry.attributes, paint = new Color()
+    const palette = new Set(Array.from({ length: color.count }, (_, i) => paint.fromBufferAttribute(color, i).getHex()))
+    assert.deepEqual(palette, new Set([0x6a4a35, 0x2a2522]))
+  })
+  for (const [id, dye] of [['starterGloves', woolColor], ['hands', 0xdb8840]]) {
+    view(inspectSnapshot(s, null, id), id, meshes => {
+      const gloves = meshes.filter(mesh => mesh.geometry.userData.fingers)
+      assert.deepEqual(gloves.map(mesh => mesh.material.color.getHex()), [dye, dye])
+      assert.ok(meshes.some(mesh => mesh.material.color.getHex() === trimColor))
     })
   }
 })

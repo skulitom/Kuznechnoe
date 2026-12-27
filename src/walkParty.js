@@ -386,7 +386,7 @@ const overtaken = (t, order, last, now) => !!last && now - last.at < 20000 &&
 export function passOn(raw, pose = readPosition(raw)) {
   if (!pose) return
   const sent = JSON.parse(raw), { fish, bend, floatX, floatZ, sparkler, reaching, t, o, breakfast, breakfastDay,
-    tapes, gear, shoes, gloves, gaiters, padded, warm, ...out } = pose
+    tapes, gear, shoes, gloves, bareHands, socks, gaiters, padded, warm, ...out } = pose
   const g = gearMark(pose)
   if (g) out.g = g
   if (tapes) out.eating = true

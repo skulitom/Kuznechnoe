@@ -31,8 +31,23 @@ test('only visible equipment survives a step and a second hop', () => {
   assert.deepEqual(readPosition(passOn(raw)), { ...bare, ...worn, pack: true, receiver: 'linked', food: 'magnitofon', left: 1, tapes: true })
 })
 
+test('both games share bare hands and socks without revealing pocket contents', () => {
+  const removed = { bareHands: true, socks: true }
+  assert.deepEqual(readPosition(wire({ ...worn, ...removed })), { ...bare, ...worn })
+  for (const mode of ['explore', 'tuesday']) {
+    play(mode)
+    const changed = poseActions()
+    changed(standing, player)
+    for (const state of [{ bareHands: true }, removed, { socks: true }, {}]) {
+      const packet = shorten(wire(state))
+      assert.deepEqual(readPosition(passOn(packet, readPosition(packet, true))), { ...bare, ...state })
+      assert.ok(changed({ ...standing, ...state }, player))
+    }
+  }
+})
+
 test('gear rejects invalid indices, duplicate clips and story-only slots in exploration', () => {
-  for (const g of ['7', 1.5, -2, 1 << 18, 16, 3 << 8, 3 << 10, 5 << 12, 7 << 15]) {
+  for (const g of ['7', 1.5, -2, 1 << 20, 16, 3 << 8, 3 << 10, 5 << 12, 7 << 15]) {
     const raw = JSON.stringify({ ...bare, g, gloves: true, gear, receiver: 'linked' })
     assert.deepEqual(readPosition(raw), bare)
     assert.deepEqual(JSON.parse(passOn(raw)), bare)
