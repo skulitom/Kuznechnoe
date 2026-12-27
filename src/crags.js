@@ -159,8 +159,9 @@ export function cragShapes(plan) {
   const blocks = cragBlocks(plan), batches = [], one = new T.Box3(), place = new T.Matrix4()
   const cells = new Map(), squares = new Map()
   const cell = (c) => {
-    // A few large batches. These are on show from most of the map, so every one costs a draw call.
-    const k = cellKey(c.x, c.z, 1200)
+    // Keep blocks and brows together, but let the ridge hide distant cliffs
+    // even when a neighbouring outcrop is in view.
+    const k = cellKey(c.x, c.z, 360)
     if (!cells.has(k)) cells.set(k, { blocks: [], vertices: [], shade: [], index: [], sparse: [] })
     return cells.get(k)
   }

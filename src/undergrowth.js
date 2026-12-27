@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { cullByBox, edgeDetail } from './spatialBatches.js'
 import { gridIndex } from './cellMeshes.js'
 import { frond } from './plantAtlas.js'
 import { hillGarden } from './lookout.js'
@@ -40,8 +41,16 @@ function branchBuffers(branches, count) {
   const indices = new Index(3 * (count - 2 * branches.length))
   const up = new T.Vector3(0, 1, 0), axis = new T.Vector3(), radial = new T.Vector3()
   const rotation = new T.Quaternion(), normal = new T.Vector3(), colour = new T.Color()
-  let i = 0, j = 0, last
+  // Put trunk faces first, then limbs, then twigs. Each shorter
+  // index list ends on a whole branch, with both rings and the seam.
+  const tier = (r, t) => Math.max(r, t) >= .11 ? 0 : Math.max(r, t) >= .045 ? 1 : 2
+  const counts = [0, 0, 0]
+  for (const { r, t, sides } of branches) counts[tier(r, t)] += 6 * sides
+  const trunks = counts[0], limbs = trunks + counts[1], next = [0, trunks, limbs]
+  let i = 0, last
   for (const { a, b, r, t, k, sides } of branches) {
+    const group = tier(r, t)
+    let j = next[group]
     axis.subVectors(b, a)
     const length = axis.length()
     rotation.setFromUnitVectors(up, axis.normalize())
@@ -75,8 +84,9 @@ function branchBuffers(branches, count) {
         indices[j++] = i - 2
       }
     }
+    next[group] = j
   }
-  return { positions, normals, colours, uv, indices }
+  return { positions, normals, colours, uv, indices, trunks, limbs }
 }
 
 // Gathers tapered branches. What comes out is nothing but numbers, so a worker can do it too.
@@ -91,7 +101,7 @@ export function timber() {
   }
   return { wood, buffers: () => branchBuffers(bark, count) }
 }
-export function timberMesh({ positions, normals, colours, uv, indices }, assets) {
+export function timberMesh({ positions, normals, colours, uv, indices, trunks, limbs }, assets) {
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.BufferAttribute(positions, 3))
   geo.setAttribute('normal', new T.BufferAttribute(normals, 3))
@@ -99,6 +109,17 @@ export function timberMesh({ positions, normals, colours, uv, indices }, assets)
   geo.setAttribute('uv', new T.BufferAttribute(uv, 2))
   geo.setIndex(new T.BufferAttribute(indices, 1))
   const mesh = new T.Mesh(geo, barkFinish(assets))
+  // Leave town-wide batches to cullCells. For a compact grove use
+  // the nearest edge, including when viewed through binoculars.
+  geo.computeBoundingSphere()
+  if (geo.boundingSphere.radius <= 110 && indices.length > 3000 && limbs < indices.length) {
+    geo.computeBoundingBox()
+    cullByBox(mesh, geo.boundingBox)
+    mesh.matrixAutoUpdate = false
+    geo.userData.full = geo.index
+    const prefix = length => new T.BufferAttribute(indices.subarray(0, length), 1)
+    edgeDetail(mesh, prefix(limbs), 160, prefix(trunks), 380, geo.boundingBox)
+  }
   mesh.receiveShadow = mesh.castShadow = true
   return mesh
 }

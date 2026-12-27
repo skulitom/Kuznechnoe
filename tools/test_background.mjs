@@ -512,6 +512,7 @@ test('open rock and heath are the same from the worker and from the page', async
 })
 
 test('the cliffs are the same from the worker and from the page', async () => {
+  globalThis.Worker ??= class {}
   // The worker's plan has no fallen blocks. They change nothing about the faces.
   const H = sampler(heights), crags = cragPlan(cragFaces(town.crags, H), H, roadIndex(town.roads).blocked), here = cragShapes(crags)
   const there = cragShapes(cragPlan(cragFaces(town.crags, H), H)), { count } = here.blocks
@@ -532,6 +533,7 @@ test('the cliffs are the same from the worker and from the page', async () => {
   const mine = build(), other = build(moved)
   assert.ok(mine.close.count > 100)
   assert.equal(mine.meshes.length, 2 * here.batches.length + 1)
+  assert.ok(here.batches.length < 100, 'limit the number of block and brow draws across the map')
   for (const [i, mesh] of mine.meshes.entries()) {
     const twin = other.meshes[i]
     assert.deepEqual([twin.count, twin.instanceMatrix?.array, twin.instanceColor?.array], [mesh.count, mesh.instanceMatrix?.array, mesh.instanceColor?.array])
@@ -539,6 +541,8 @@ test('the cliffs are the same from the worker and from the page', async () => {
     if (mesh === mine.close) continue
     // Three's own sums for the box and the sphere, from the finished mesh.
     const own = mesh.isInstancedMesh ? mesh : mesh.geometry, box = own.boundingBox.clone(), sphere = own.boundingSphere.clone()
+    const size = box.getSize(new T.Vector3())
+    assert.ok(Math.max(size.x, size.z) < 400, 'cliff bounds stay local for ridge culling')
     own.computeBoundingBox()
     assert.deepEqual([own.boundingBox.min, own.boundingBox.max], [box.min, box.max])
     if (mesh.isInstancedMesh) own.boundingBox.getBoundingSphere(own.boundingSphere)
