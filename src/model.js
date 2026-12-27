@@ -228,7 +228,7 @@ export async function town(scene, data, H, season, assets, roadLookup, works, pl
   const updateBeach = lakeBeach({ scene, data, H: shoreHeight, frame, rod, rocks, solid, tops, assets, Batch, plants, roadLookup, season, fixtureGroup })
   // Cull the fine steelwork as a group when the yard is out of sight.
   const finishYard = props.beginBatch()
-  const { pins: yardPins, updatePower, updatePowerHouse } = substation({ data, scene, H, frame, rod, cable, Batch, assets, season, gravel, surface, plants }) ?? {}
+  const { pins: yardPins, updatePower, updatePowerHouse } = substation({ data, scene, H, shoreHeight, frame, rod, cable, Batch, assets, season, gravel, surface, plants }) ?? {}
   if (yardPins) finishYard()
   await breathe()
   const railway = sidingDetails({

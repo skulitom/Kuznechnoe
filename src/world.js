@@ -299,7 +299,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   await progress.stage('town')
   await painting?.ready()
   const works = approaches(data, H),
-    plants = routePlants(data, H, roads)
+    plants = routePlants(data, streams.pondGround, roads)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   await rest()
   const banked = await ground.banks()

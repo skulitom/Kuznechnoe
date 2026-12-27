@@ -131,6 +131,9 @@ export function fitPonds(raw, lakes, roads) {
   for (let i = 0; i < wet.length; i += 2) raw[wet[i]] = wet[i + 1]
 }
 
+// The narrow gravel causeway past the substation and the fork at its east end.
+export const besideCauseway = (x, z) => x >= 484 && x <= 584 && z >= -132 && z <= -107
+
 // Metre by metre along the ponds that a walk can reach: a low lip of peat and roots, wet at the
 // foot. `register(col, row)` hears of every four-metre cell that the line comes close to.
 const lip = 2, edged = 2
@@ -190,13 +193,20 @@ export function pondEdges(lakes, register, onRoad = () => false) {
     const key = at(x, z)
     if (flood[key] !== edged) return null
     measure(cells.get(key), x, z)
-    // A road along the water keeps its height, down to the edge of the gravel.
-    if (away >= lip || onRoad(x, z, .05)) return null
+    if (away >= lip) return null
+    // The causeway strip is 42 cm wider on each side than the mapped
+    // lane. Keep the next metre of bank vertices too, or a triangle
+    // sloping down to the water can start underneath the gravel.
+    const causeway = besideCauseway(x, z)
+    if (onRoad(x, z, causeway ? .42 + 1 : .05)) return null
     const deep = level - .3
     if (away <= -lip) return h > deep ? { y: deep, wet: -1 } : null
     const d = away + .17 * sin(1.9 * x + 1.1 * z) + .11 * sin(3.1 * z - 2.3 * x)
     const bank = level + (d > 0 ? .11 * ease(d / .55) + .1 * d + .035 * sin(2.7 * x) * sin(2.2 * z) : .24 * d)
-    const y = mix(bank, away < 0 ? min(h, deep) : h, onRoad(x, z, .8) ? .6 : ease((Math.abs(away) - .55) / (lip - .55)))
+    let y = mix(bank, away < 0 ? min(h, deep) : h, onRoad(x, z, .8) ? .6 : ease((Math.abs(away) - .55) / (lip - .55)))
+    // Carry the fill down one more row at the high point of the road.
+    // The next row is already below the surface of the pond.
+    if (causeway && h > y && onRoad(x, z, .42 + 2)) y = mix(y, h, .5)
     return { y, wet: -(1 - ease((away - .25) / 1.35)) }
   }
   function inside(x, z) {

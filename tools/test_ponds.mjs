@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import * as T from 'three'
 import { eastGrade, eastMap } from '../src/eastRidge.js'
 import { sampler } from '../src/paving.js'
 import { roadIndex } from '../src/roads.js'
@@ -69,6 +70,38 @@ test('a road beside a pond keeps its height', () => {
     assert.ok(Math.abs(streams.pondGround(u, v) - H(u, v)) < 1e-9, `${u} ${v}`)
   }
   assert.ok(seen > 5, `${seen}`)
+})
+
+test('both gravel shoulders have continuous support between the substation and the fork', () => {
+  const [line, width] = town.roads.find(([line]) => line.some(([x, z]) => x === 537.7 && z === -120.2))
+  const next = line.findIndex(([x]) => x === 537.7)
+  for (const j of [next, next + 1]) {
+    const [a, b] = line[j - 1], [x, z] = line[j]
+    const length = Math.hypot(x - a, z - b), dx = (x - a) / length, dz = (z - b) / length
+    for (let d = 0; d < length; d += .25) {
+      for (const side of [-1, 1]) {
+        const off = side * (width / 2 + .42)
+        const u = a + dx * d - dz * off, v = b + dz * d + dx * off
+        assert.ok(Math.abs(streams.treeGround(u, v) - H(u, v)) < .001, `unsupported gravel at ${u}, ${v}`)
+      }
+    }
+  }
+})
+
+test('boots and plant roots agree with the rendered triangles on the substation bank', () => {
+  const tile = new T.PlaneGeometry(400, 400, 100, 100).rotateX(-Math.PI / 2).translate(600, 0, -200)
+  const p = tile.attributes.position
+  for (let i = 0; i < p.count; i++) p.setY(i, H(p.getX(i), p.getZ(i)))
+  tile.setIndex(streams.carve(6, 8, tile, tile.index))
+  const mesh = new T.Mesh(tile), ray = new T.Raycaster()
+  ray.ray.direction.set(0, -1, 0)
+  for (const [x, z] of [[508.029, -122.807], [512.517, -122.764], [523.94, -123.93],
+    [525.4, -122.384], [525.8, -122.781], [527.19, -123.226], [539.2, -122.245], [558.3, -116.65]]) {
+    ray.ray.origin.set(x, 100, z)
+    const y = ray.intersectObject(mesh)[0].point.y
+    for (const h of [streams.shoreHeight(x, z), streams.pondGround(x, z), streams.floor(x, z, H(x, z))])
+      assert.ok(Math.abs(y - h) < .001, `${x}, ${z} is at ${y}, sampled ${h}`)
+  }
 })
 
 test('sedge stands at the water, bushes and trees on land, and none on a road', () => {

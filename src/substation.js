@@ -11,7 +11,7 @@ import { castPanel, wallPaint, wallWire } from './substationWall.js'
 // The perimeter, entrance approach, building outline and incoming spans
 // are mapped. The overhead view informs the internal drive and groupings.
 export function substation(ctx) {
-  const { data, H, scene, frame, rod, Batch, assets, season, gravel } = ctx
+  const { data, H, shoreHeight = H, scene, frame, rod, Batch, assets, season, gravel } = ctx
   const boundary = powerBoundary(data)
   if (!boundary) return
   const cement = new Batch()
@@ -310,7 +310,7 @@ export function substation(ctx) {
     for (let i = 0; i < Math.hypot(dx, dz) * 1.45; i++) {
       const t = random(), x = x0 + t * dx + random() - 0.5, z = z0 + t * dz + random() - 0.5
       const h = 0.45 + random() * (dz ? 2.2 : 0.97)
-      ctx.plants.shrubs.push(x, H(x, z) - 0.07, z, h, 4 + (i % 4), random(), random(), random())
+      ctx.plants.shrubs.push(x, shoreHeight(x, z) - 0.07, z, h, 4 + (i % 4), random(), random(), random())
     }
   }
   const pins = switchyard(ctx, boundary), gate = powerGate(ctx), drive = story() && serviceGate(ctx)

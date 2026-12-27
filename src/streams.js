@@ -4,7 +4,7 @@ import { indexedNormals } from './meshNormals.js'
 import { trailHeight } from './trailGround.js'
 import { inStrips } from './stretches.js'
 import { findPond } from './forestPondPlan.js'
-import { pondEdges } from './pondPlan.js'
+import { besideCauseway, pondEdges } from './pondPlan.js'
 import { atSpillway, culvertInlet, lakeEdge, ratnoyeEdge } from './shoreline.js'
 import { vergeCells, vergeRise, vergeSubdivisions } from './okunovkaVerge.js'
 import { matFloor, onMat } from './railMat.js'
@@ -279,7 +279,7 @@ export function channels(data, H, roads, planTrails) {
     const raw = H(x, z)
     // Gravel overlaps the foot of the birch ridge. Follow the higher
     // face all the way to the edge, even below the usual 9 cm cutoff.
-    if (bySpoilBank(x, z)) {
+    if (bySpoilBank(x, z) || besideCauseway(x, z)) {
       const bank = treeGround(x, z)
       return h > raw ? Math.max(bank, h) : bank
     }
@@ -403,7 +403,7 @@ export function channels(data, H, roads, planTrails) {
   // Plant stems at the actual bank surface, including the cut to the
   // culvert. The separate roadside ditch has its own root offsets.
   function shoreHeight(x, z) {
-    if (bySpoilBank(x, z) || pondShore?.contains(x, z)) return treeGround(x, z)
+    if (bySpoilBank(x, z) || besideCauseway(x, z) || pondShore?.contains(x, z)) return treeGround(x, z)
     const y = H(x, z)
     if (!shore?.contains(x, z)) return ponds.sample(x, z, y)?.y ?? y
     if (mouth(x, z)) return floor(x, z, y) - vergeRise(x, z)
@@ -420,7 +420,13 @@ export function channels(data, H, roads, planTrails) {
     return grid
   }
   const inPond = (x, z) => ponds.inside(x, z)
-  const pondGround = (x, z) => ponds.sample(x, z, H(x, z))?.y ?? H(x, z)
+  function pondGround(x, z) {
+    // The metre grid on the causeway cuts through the steep bank.
+    // Interpolate its vertices just as we do for footsteps and trees.
+    if (besideCauseway(x, z)) return treeGround(x, z)
+    const y = H(x, z)
+    return ponds.sample(x, z, y)?.y ?? y
+  }
   return { terrain: H, trails, inPond, pondGround, nearest, lines, floor, carve, inside, frozen, shoreHeight, treeGround, railLake, ridgeGrid }
 }
 
