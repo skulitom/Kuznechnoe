@@ -44,7 +44,7 @@ export function stripFace(mark) {
         <path stroke="#b63526" stroke-width="7" fill="none" d="M8 27l10-5v37m-9-2h18m22 3V22h-3L32 46h26"/>
         <path fill="#f8e7bf" d="M39 42l6 3-5 2z"/>
       </svg>
-      <span>${tr('У моей четвёрки скол в том же месте.', 'My four is chipped in the same place.')}</span>
+      <span>${tr('У моей четвёрки скол в том же месте. Ответь на клавишах приёмника.', 'My four is chipped in the same place. Tap back on the radio keys.')}</span>
     </div>`
   }
   return `<div class="faxTear" data-strip="${part}">${left}${right}${stamp}</div>${action}`

@@ -236,6 +236,8 @@ import './shiftCarbon.css'
 import { copyPaper, copyTitle, useCopy } from './carbonStop.js'
 import './carbonStop.css'
 import { sketchTarget } from './readSketch.js'
+import { openWriterRadio, writerRadioTarget } from './writerRadio.js'
+import './writerRadio.css'
 import { wallWords } from './notePlan.js'
 import { wallDetail } from './notes.js'
 import { chalkReply } from './chalkReply.js'
@@ -2445,6 +2447,7 @@ const providers = [
   loadTray.target,
   samovar.target,
   () => railwayTarget(s, bag, walkEye, offBy),
+  () => writerRadioTarget(s, walkEye, offBy),
   () => sketchTarget(s, walkEye, offBy),
   () => grandma?.target(),
   () => garmentOffer(s, walkEye, offBy),
@@ -2622,7 +2625,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['anomaly', 'hatch', 'calendar', 'thread', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'dish', 'tea', 'tape', 'fort', 'fixture', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip', 'paw'])
+const handled = new Set(['anomaly', 'hatch', 'calendar', 'thread', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'writerRadio', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'dish', 'tea', 'tape', 'fort', 'fixture', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip', 'paw'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight()
@@ -3270,6 +3273,9 @@ function interact(expected) {
       belt.show(1800)
       tell(tr('Латунный жетон · В сумке', 'Brass token · In your bag'))
     }
+  } else if (kind === 'writerRadio') {
+    const valid = () => !turningDay && !friends.waiting && writerRadioTarget(s, walkEye, offBy)
+    if (valid()) openWriterRadio({ s, bag, modal, walkDialog, valid, sound: id => ambience.forage(id, at, .42) })
   } else if (kind === 'sketch') {
     if (turningDay || friends.waiting || sketchTarget(s, walkEye, offBy)?.what !== what) return
     const page = wallDetail(what, s), id = 'tracing-' + what.id
@@ -3466,7 +3472,7 @@ function syncDoor() {
   if (key.textContent !== press) key.textContent = press
   button.classList.toggle('pad', press === 'X')
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || tape?.act === 'wait' || strip === 'busy' || !!world?.cats.petting)
-  button.classList.toggle('inspect', !!is('instrument') || !!is('anomaly') || !!is('sketch') || !!is('quarry') || action === 'diagram' || action === 'tv' || action === 'computer')
+  button.classList.toggle('inspect', !!is('instrument') || !!is('anomaly') || !!is('sketch') || !!is('writerRadio') || !!is('quarry') || action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
   button.classList.toggle('gather', !!(strip || paw || bin || is('feeder') || is('shift') || is('parcel') || plant || burs || dish || cuppa || tape || build || lump || fixture || light || wet || duty || hearth || pal || help || find || is('banknote') || tin || load || slippery || soothing || feeding))
   button.classList.toggle('buy', !!ware)
@@ -3594,6 +3600,9 @@ function syncDoor() {
     const name = friends.others.length ? tr('Взять свой жетон', 'Take your token · one each')
       : tr('Взять шахтёрский жетон', 'Take the mine token')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
+  } else if (is('writerRadio')) {
+    const name = tr('Осмотреть приёмник', 'Inspect the radio')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Hand, 17) + name
   } else if (is('sketch')) {
     const name = here.what.scribble ? tr('Прочитать надпись', 'Read scribble') : tr('Прочитать записку', 'Read note')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name

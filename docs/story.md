@@ -172,6 +172,30 @@ Each reader keeps their own impressions through sleep, erasure and reloading. Op
 joined strip at either wall. No paper is taken from the printer or from another reader.
 It supplies neither evidence of the date nor an objective.
 
+**Six keys.** The last line on the joined fax suggests tapping back on the radio. Aim
+at the little transistor set beside the blanket and press **E**. The scale runs from
+**05:59** to **06:01**. Press down any of the six keys for a knock and leave the
+others up for silence. **Listen** plays the pattern from left to right. **Leave until
+morning** saves it with the time on the town clock. Change it until dawn, or close
+the set to discard the unsaved changes.
+
+The next morning the familiar knock and two taps at **06:14** are followed by the
+player’s rhythm. The first key falls in the space the answer occupied on Tuesday two.
+Watch the calendar leaf lift with each knock. Six circles appear below the date,
+filled where a key went down. A late visitor can still read them on today's leaf
+on the wall or in Inspect. Listening at the radio always works, even after the
+keys have stuck.
+
+Return to the ruins. A teaspoon lies tucked in a folded rag beside the pillow.
+Inspect the set to read the reply. “I heard you at 05:59. The keys went down at
+[the time you left them]. I wrapped the spoon in a rag. The glass still rang twice.”
+Friends can compare the times and the knocks. Each player keeps their own signal
+through later mornings, including after erasing the original drawing. The exchange
+works alone. It grants no date evidence and adds no objective.
+
+[Radio keys](../src/writerRadio.js) · [Timing](../src/townRoutine.js) ·
+[Through dawn](../tools/test_writer_radio.py) · [Saving](../tools/test_observer.mjs)
+
 [Sleeping spot](../src/observerView.js) · [Radio](../src/observerRadio.js) ·
 [Marks and props](../tools/test_observer_props.mjs) · [Hearing test](../tools/test_observer_radio.mjs) ·
 [Reader and reply](../tools/test_observer.mjs) · [Chalk](../src/chalkReply.js) ·
