@@ -13,6 +13,8 @@ export function choose(providers) {
   return best
 }
 
+const passing = offer => offer?.kind === 'pal' && ['give', 'pour'].includes(offer.what.act)
+
 // While walking, an ordinary glance can reuse the last answer for 100 ms.
 // Check a turn immediately, then limit full searches during a continuous pan.
 // At a shelf even a small correction can point at a different pack, so in
@@ -58,6 +60,13 @@ export function actionPrompt(s, find, shelf, missing) {
     checked = -Infinity
     if (expected && !sameOffer(expected, current)) return
     if ((shown?.kind === 'ware' || current?.kind === 'ware') && shown?.what !== current?.what) return
+    // A second friend can cross the reticle between a paint and a tap.
+    // Poses change continuously, but the visit belongs to this player.
+    if (passing(shown) || passing(current)) {
+      if (!passing(shown) || !passing(current) || shown.visit !== current.visit ||
+          shown.what.friend.slot !== current.what.friend.slot || shown.what.act !== current.what.act ||
+          shown.what.k !== current.what.k) return
+    }
     return current
   }
   return { clear, update, action, due: now => now >= next, get shown() { return shown } }

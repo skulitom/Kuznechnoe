@@ -222,3 +222,23 @@ test('a vanished pickup, a stale tap and a map visit cannot carry a target forwa
   s.mode = 'walk'
   assert.equal(prompt.update(3), drop)
 })
+
+test('pressing Give never changes the friend or the item between the prompt and input', () => {
+  const visit = {}, show = (slot, k = 'alenka', act = 'give', who = visit) =>
+    ({ kind: 'pal', visit: who, what: { act, k, friend: { slot } } })
+  let target = show(1)
+  const prompt = actionPrompt(walker(), () => target)
+  assert.equal(prompt.action(), undefined, 'the name must be visible first')
+  for (const next of [show(2), show(1, 'buratino'), show(1, 'thermos', 'pour'),
+    show(1, 'alenka', 'give', {}), { kind: 'seat' }, undefined]) {
+    target = show(1)
+    prompt.update(0)
+    target = next
+    assert.equal(prompt.update(30).what.friend.slot, 1)
+    assert.equal(prompt.action(), undefined)
+  }
+  target = show(2)
+  prompt.update(40)
+  target = show(2)
+  assert.equal(prompt.action(), target, 'a new pose for the same visitor is fine')
+})

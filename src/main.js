@@ -2461,7 +2461,7 @@ const providers = [
   () => care?.target(),
   () => {
     const what = !s.ride && pals?.target()
-    return what && { kind: 'pal', what, off: Math.max(0, offBy(ground(what.friend, 1.1)) - .35) }
+    return what && { kind: 'pal', what, visit: friends.visit(what.friend.slot), off: Math.max(0, offBy(ground(what.friend, 1.1)) - .35) }
   },
   () => remedy?.ready() && { kind: 'leaf', what: true, off: near },
   // Next to a bin a bottle on the ground goes first while you look at the bottle, but no seat does.
