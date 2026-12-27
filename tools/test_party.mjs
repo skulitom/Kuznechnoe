@@ -190,6 +190,45 @@ test('hat changes travel with ordinary and short steps, including an explicitly 
   }
 })
 
+test('a step shares only the worn garments, and each rail has its own numbers', () => {
+  const usual = position(base, player)
+  const s = { ...base, top: 'teal', bottom: 'jeans', roubles: 30, wardrobe: ['puffer'] }
+  const step = position(s, player)
+  assert.deepEqual(step, { ...usual, top: 0, bottom: 0 })
+  const text = JSON.stringify(step), short = shorten(text)
+  const expected = { ...usual, top: 'teal', bottom: 'jeans' }
+  assert.deepEqual(readPosition(text), expected)
+  assert.deepEqual(readPosition(passOn(short, readPosition(short, true))), expected)
+  assert.deepEqual(position({ ...s, top: 'jeans', bottom: 'teal' }, player), usual)
+  for (const id of [-1, 1.2, 99, '0', 'constructor', null, false, [0], {}]) {
+    const raw = JSON.stringify({ ...usual, top: id, bottom: id })
+    assert.deepEqual(readPosition(raw), usual)
+    assert.deepEqual(JSON.parse(passOn(raw)), usual)
+  }
+})
+
+test('a guest changing clothes without walking is seen by the host and the other guest', async () => {
+  const [host, guest, other] = await group(person(), person({ top: 'stripeKnit', bottom: 'trousers' }), person())
+  try {
+    const seen = () => [host, other].every(p => {
+      const pose = p.seen.get(guest.party.slot)
+      return pose && pose.top === guest.s.top && pose.bottom === guest.s.bottom
+    })
+    const changed = poseActions()
+    changed(guest.s, player)
+    assert.ok(seen())
+    for (const change of [{ top: 'hoodieOrange' }, { bottom: undefined }, { top: undefined }]) {
+      Object.assign(guest.s, change)
+      assert.ok(changed(guest.s, player))
+      assert.ok(!changed(guest.s, player))
+      guest.party.moved(true)
+      await until(seen)
+    }
+  } finally {
+    for (const p of [other, guest, host]) p.party.leave()
+  }
+})
+
 test('two guests trade their actual starter hats across dawn and the host sees both changes', async () => {
   function guest() {
     const p = person({ mode: 'walk', season: 3 }, { onPickup(item) {

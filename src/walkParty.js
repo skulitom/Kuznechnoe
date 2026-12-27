@@ -6,6 +6,7 @@ import { codeMark, crew, story } from './gameMode.js'
 import { cleanWords, readName, writeName } from './names.js'
 import { bounds } from './walk.js'
 import { longestCut } from './powerCut.js'
+import { bottomIds, topIds } from './garments.js'
 import { isHat } from './hats.js'
 import { readHelmet } from './powerHousePlan.js'
 import { readScreen } from './screenPlan.js'
@@ -61,7 +62,7 @@ const round = (n) => Math.round(n * 1000) / 1000
 // Continuous motion, fuse timers and spray distance keep to the usual pace of
 // the steps. Compare crouching at the same threshold a partner sees on receipt.
 export function poseActions() {
-  let hand, stance, seat, using, pet, hurts, hat, helmet, packedHelmet
+  let hand, stance, seat, using, pet, hurts, hat, helmet, packedHelmet, top, bottom
   return (s, player, item) => {
     const next = s.onShoulders ? 'shoulders' : s.swimming ? round(s.crouch) >= .55 ? 'dipped' : 'swimming' : player.climbing ? 'climbing' :
       s.jump > .03 ? 'jumping' : round(s.crouch) >= .55 ? 'crouched' : 'standing'
@@ -70,7 +71,9 @@ export function poseActions() {
       s.cast ? 'cast' : s.food === rodId ? s.line?.stage + s.line?.out : s.tapes ? 'tapes' : s.food ? s.roasting ? 'roasting' : s.mealAge < mealTime[food(s.food).way] :
       s.finds ? s.eating < eatTime || s.blowing < blowTime : false, sore = soreness(s)
     const changed = item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting || sore !== hurts ||
-      hat !== s.hat || helmet !== s.helmet || packedHelmet !== s.packedHelmet
+      hat !== s.hat || helmet !== s.helmet || packedHelmet !== s.packedHelmet || top !== s.top || bottom !== s.bottom
+    top = s.top
+    bottom = s.bottom
     hat = s.hat
     helmet = s.helmet
     packedHelmet = s.packedHelmet
@@ -101,6 +104,7 @@ const held = s => ({
 })
 export function position(s, player) {
   const cycle = s.seat?.cycle
+  const top = topIds.indexOf(s.top), bottom = bottomIds.indexOf(s.bottom)
   return {
     x: round(s.x),
     z: round(s.z),
@@ -130,6 +134,9 @@ export function position(s, player) {
     ...((s.offer || s.tied) && { up: s.offer ?? 'tied' }),
     ...(s.hold && { hold: s.hold }),
     ...(s.flashlight && { torch: true }),
+    // Only the garments on the walker travel, by their number on each rail.
+    ...(top >= 0 && { top }),
+    ...(bottom >= 0 && { bottom }),
     // Leaving it out keeps the original hat for this slot. Null means bareheaded.
     ...((s.hat === null || isHat(s.hat)) && { hat: s.hat }),
     ...(s.helmet ? { helmet: s.helmet } : s.packedHelmet && { packedHelmet: s.packedHelmet }),
@@ -270,6 +277,8 @@ export function readPosition(raw, short) {
   if (ups.includes(p.up)) pose.up = p.up
   if (holds.includes(p.hold) && !p.swimming && !p.jumping) pose.hold = p.hold
   if (p.torch === true) pose.torch = true
+  if (Number.isInteger(p.top) && topIds[p.top]) pose.top = topIds[p.top]
+  if (Number.isInteger(p.bottom) && bottomIds[p.bottom]) pose.bottom = bottomIds[p.bottom]
   if (p.hat === null || isHat(p.hat)) pose.hat = p.hat
   if (readHelmet(p.helmet)) pose.helmet = p.helmet
   else if (readHelmet(p.packedHelmet)) pose.packedHelmet = p.packedHelmet
@@ -297,7 +306,7 @@ const overtaken = (t, last, now) => !!last && t !== last.t && now - last.at < 20
 export function passOn(raw, pose = readPosition(raw)) {
   if (!pose) return
   const sent = JSON.parse(raw), { fish, bend, floatX, floatZ, sparkler, reaching, t, ...out } = pose
-  for (const key of ['can', 'cracker', 'finds', 'food', 'line', 'use', 'cycle']) if (key in out) out[key] = sent[key]
+  for (const key of ['can', 'cracker', 'finds', 'food', 'line', 'use', 'cycle', 'top', 'bottom']) if (key in out) out[key] = sent[key]
   if (pose.pot) {
     out.pot = sent.pot
     if (pose.pot.ready) out.ready = true
@@ -309,7 +318,8 @@ export function passOn(raw, pose = readPosition(raw)) {
 // crouch depth or a burning fuse must not consume the extra action packet.
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'ride', 'heels', 'disc', 'lean',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'line', 'fish',
-  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'receiver', 'watchTier', 'dial', 'up', 'hold', 'torch', 'hat', 'helmet', 'packedHelmet', 'pc', 'hid', 'sore', 'busy']
+  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'receiver', 'watchTier', 'dial', 'up', 'hold', 'torch',
+  'top', 'bottom', 'hat', 'helmet', 'packedHelmet', 'pc', 'hid', 'sore', 'busy']
 function changedAction(a, b) {
   // A sled turns under whoever sits on it, so only sitting down and getting up count.
   if (!!a.cast !== !!b.cast || a.cycle?.id !== b.cycle?.id) return true

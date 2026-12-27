@@ -26,6 +26,7 @@ import { toolClips } from './wornTools.js'
 import { ropeId } from './ropePlan.js'
 import { discId, sledId } from './sledPlan.js'
 import { hatRack, shoeRack, layerRack, liningWire } from './shoes.js'
+import { garments } from './garments.js'
 import { hatForSlot, hatIds, isHat } from './hats.js'
 import { story, ownKey } from './gameMode.js'
 import { badges, collected, goals, sealed } from './badges.js'
@@ -349,6 +350,14 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const layers = known(story() && data.layers, ['coat', 'hands', 'legs'])
   if (!linked || !neural && !layers.has('coat')) fitted.delete('coat')
   const wearing = known(data.wearing, [...layers])
+  // Paid clothes live in this save's wardrobe, apart from the loose gear
+  // that can disappear with the town at midnight.
+  const wardrobe = known(data.wardrobe, Object.keys(garments))
+  const outfit = {}
+  for (const part of ['top', 'bottom']) {
+    const id = data.outfit?.[part]
+    if (wardrobe.has(id) && garments[id].slot === part) outfit[part] = id
+  }
   const clips = toolClips(data.clips, id => id === 'lens' ? lenses > 0 : id === 'watch' || id === 'light' || meals.has(id), save)
   let shoes = pairs.has(data.shoes) ? data.shoes : 'street'
   // The day on which each rare rocket was last found, or 0 when it is back in its place.
@@ -523,6 +532,30 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     roubles += stampPrice
     return false
   }
+  function buyGarment(id) {
+    if (typeof id !== 'string' || !Object.hasOwn(garments, id) || wardrobe.has(id)) return false
+    const { slot, price } = garments[id], cost = story() ? price : 0
+    if (roubles < cost) return false
+    // The receipt, balance and first wear must reach storage together.
+    const before = outfit[slot]
+    roubles -= cost
+    wardrobe.add(id)
+    outfit[slot] = id
+    if (save(cost > 0)) return true
+    if (before) outfit[slot] = before
+    else delete outfit[slot]
+    wardrobe.delete(id)
+    roubles += cost
+    return false
+  }
+  function wearGarment(part, id) {
+    if (part !== 'top' && part !== 'bottom') return false
+    if (id !== null && (!wardrobe.has(id) || garments[id].slot !== part)) return false
+    if (id) outfit[part] = id
+    else delete outfit[part]
+    save()
+    return true
+  }
   function fileWeighing(next = 1) {
     if (!story() || !neural || ![1, 2, 3].includes(next) || next > weighbill + 1) return false
     if (weighbill >= next) return true
@@ -673,6 +706,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(received.size && { received: [...received] }),
       ...(received.size && { provisions: Object.fromEntries(findOrder.filter(savedFind).map(id => [id, savedFind(id)])) }),
       ...(layers.size && { layers: [...layers], wearing: [...wearing] }),
+      ...(wardrobe.size && { wardrobe: [...wardrobe], outfit: { ...outfit } }),
       ...(hat !== undefined && { hat }),
       ...(hats.size && { hats: Object.fromEntries(hats) }),
       ...(pairs.size && { pairs: [...pairs], shoes }),
@@ -1074,6 +1108,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       hatchMask &= ~bit
       return 0
     },
+    get top() { return outfit.top },
+    get bottom() { return outfit.bottom },
+    ownsGarment: id => wardrobe.has(id),
+    buyGarment, wearGarment,
     get expressUsed() { return expressUsed },
     get signedTops() { return [...signed] },
     get stamped() { return [...stamped] },
