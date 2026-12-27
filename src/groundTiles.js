@@ -3,7 +3,7 @@ import { terrainHalf, tileGrid, tilesAcross } from './terrainGrid.js'
 import { pathDistance, sandDistance, sedgeDistance, stripDistance } from './ridgeClearings.js'
 import { thicketDistance } from './churchThicket.js'
 import { basinDistance, pineDistance } from './eastRidge.js'
-import { gridFaces, roomsAlong } from './stretches.js'
+import { coarseStep, gridFaces, roomsAlong, terrainLevels } from './stretches.js'
 
 function surveyBuffers(points) {
   return {
@@ -80,6 +80,9 @@ function bounds(array) {
 export function groundTiles(heights, streams, infill, measuring = false) {
   const dim = Math.sqrt(heights.length), grid = tileGrid(dim)
   const whole = measuring && gridFaces(grid.n)
+  // Phones can release positions after upload, before a change of lens
+  // or a walk ever asks for the other levels. Keep their small bounds.
+  const levels = measuring && terrainLevels(grid.n)
   const tiles = []
   let survey
   for (let row = 0; row < tilesAcross; row++)
@@ -102,6 +105,8 @@ export function groundTiles(heights, streams, infill, measuring = false) {
         fill: groundMasks(row, col, position.array, infill),
         index: index && index.array,
         rooms: measuring && roomsAlong(index ? index.array : whole, position),
+        middleRooms: measuring && !index && levels.middle !== levels.coarse && roomsAlong(levels.middle.array, position),
+        coarseRooms: measuring && roomsAlong(levels.coarse.array, position, coarseStep),
         banks: banks.map(({ box, index }) => ({
           box: [...box.min, ...box.max],
           index: index.array,
@@ -117,7 +122,7 @@ export function groundTiles(heights, streams, infill, measuring = false) {
 // The memory behind the tiles, to hand over instead of copying it.
 export function buffersOf(tiles) {
   const found = new Set()
-  for (const { position, normal, uv, wet, fill, index, rooms, banks } of tiles)
-    for (const array of [position, normal, uv, wet, fill, index, rooms, ...banks.flatMap(bank => [bank.index, bank.rooms])]) if (array) found.add(array.buffer)
+  for (const { position, normal, uv, wet, fill, index, rooms, middleRooms, coarseRooms, banks } of tiles)
+    for (const array of [position, normal, uv, wet, fill, index, rooms, middleRooms, coarseRooms, ...banks.flatMap(bank => [bank.index, bank.rooms])]) if (array) found.add(array.buffer)
   return [...found]
 }

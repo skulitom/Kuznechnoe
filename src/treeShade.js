@@ -104,30 +104,20 @@ export const forestFloor = `
   uniform vec2 shadeCentre;
   // Interpolate the materials, never the numeric land-cover classes.
   // Wood, beach, stone or cinders, and what is mown: gardens, parks and pitches.
-  vec4 coverWeights(float id) {
+  vec4 coverWeights(vec2 p) {
+    float id=texture2D(cover,p).r*255.;
     return vec4(float(abs(id-1.)<.46),float(abs(id-11.)<.49),
                 float((id>3.5 && id<6.5) || id>11.5),float(abs(id-7.)<.46 || (id>8.5 && id<10.5)));
   }
-  vec4 coverAt(vec2 p) {
-    // Always sample the original grid, including on the edge of a shortcut.
-    float id=textureLod(cover,p,0.).r*255.;
-    return coverWeights(id>127.5?id-128.:id);
-  }
-  vec4 groundWeights(vec2 uv, vec2 m, vec2 grain) {
-    // markCover in the Pages build reserves the high bit for interiors.
-    // The original PNG has no flags and follows the full path everywhere.
-    float id=texture2D(cover,uv).r*255.;
-    if(id>127.5)return coverWeights(id-128.);
-    vec2 stray=sin(m.yx*.43+2.1*sin(m*.17))+.55*sin(m.yx*1.37+1.7*sin(m*.61));
-    uv+=(clamp(grain-.75,-.6,.6)*.36+stray*.85)/5600.;
+  vec4 groundWeights(vec2 uv) {
     vec2 dim=vec2(textureSize(cover,0));
     vec2 pos=uv*dim-.5;
     vec2 centre=(floor(pos)+.5)/dim;
     vec2 w=fract(pos);
     vec2 d=1./dim;
     return mix(
-      mix(coverAt(centre),coverAt(centre+vec2(d.x,0.)),w.x),
-      mix(coverAt(centre+vec2(0.,d.y)),coverAt(centre+d),w.x),
+      mix(coverWeights(centre),coverWeights(centre+vec2(d.x,0.)),w.x),
+      mix(coverWeights(centre+vec2(0.,d.y)),coverWeights(centre+d),w.x),
       w.y);
   }
 `

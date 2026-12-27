@@ -17,7 +17,7 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm test
-      - run: npm test -- terrain grit field ground_memory tree_kinds wood_plants world_assets shared_programs
+      - run: npm test -- terrain stretches ground_relay grit field ground_memory tree_kinds wood_plants world_assets shared_programs
       - run: npm test -- performance
       - uses: actions/setup-python@v6
         with:
@@ -25,20 +25,4 @@ jobs:
       - run: python3 -m pip install -r tools/requirements-browser.txt
       - run: python3 tools/check_ground_frames.py instrument
       - run: npm run build
-      - name: Check the shipped mask
-        run: |
-          cp public/geo/cover.png dist/plain.png
-          node --input-type=module <<'NODE'
-          import sharp from 'sharp'
-          import {markCover} from './tools/pagesAssets.mjs'
-          const red=src=>sharp(src).extractChannel(0).raw().toBuffer({resolveWithObject:true})
-          const {data,info}=await red('public/geo/cover.png'), {data:out}=await red('dist/geo/cover.webp')
-          const expected=markCover(data,info.width,info.height)
-          let interiors=0
-          for(let i=0;i<data.length;i++){
-            if((out[i]&127)!==data[i] || out[i]!==expected[i])throw Error("cover "+i)
-            if(out[i]>127)interiors++
-          }
-          console.log('Cover interiors',interiors,'of',data.length)
-          NODE
       - run: python3 -u tools/check_ground_frames.py profile

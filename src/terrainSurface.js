@@ -11,7 +11,9 @@ export const terrainSurface = `
       #include <map_fragment>
       vec2 m=vMapUv*5600.;
       vec3 grassGrain=texture2D(grass,m/6.).rgb*vec3(2.12,2.03,2.8);
-      vec4 covered=groundWeights(vMapUv,m,grassGrain.rb);
+      // The map of the ground cover has square cells. Its borders wander a metre or so to either side.
+      vec2 stray=sin(m.yx*.43+2.1*sin(m*.17))+.55*sin(m.yx*1.37+1.7*sin(m*.61));
+      vec4 covered=groundWeights(vMapUv+(clamp(grassGrain.rb-.75,-.6,.6)*.36+stray*.85)/5600.);
       vec3 weights=covered.xyz;
       float mown=covered.w;
       // The aerial view under the trees round the quarry bleeds in from the white stone.
@@ -104,8 +106,7 @@ export const terrainSurface = `
           float cover=mix(mix(.42,.12,1.-stand.w),.6,stand.z)*(.2+2.4*drifts*drifts)*(1.-.35*season.x);
           float hides=1.-exp(-cover*(.6+.22/max(.03,abs(dot(cameraPosition-rockP,rockN))/away)));
           vec3 leaves=mix(mix(vec3(.071,.096,.039),vec3(.085,.11,.045),stand.z),mix(vec3(.088,.08,.034),vec3(.125,.096,.035),stand.z),season.y);
-          float flecks=away<45.?mix(.5,noise(town*1.3),1.-smoothstep(20.,45.,away)):.5;
-          diffuseColor.rgb=mix(diffuseColor.rgb,leaves*(.72+.88*flecks),beyond*hides);
+          diffuseColor.rgb=mix(diffuseColor.rgb,leaves*(.72+.88*mix(.5,noise(town*1.3),1.-smoothstep(20.,45.,away))),beyond*hides);
         }
       }
       diffuseColor.rgb*=1.-.56*shade*(1.-smoothstep(21.,32.,length(vViewPosition)));
