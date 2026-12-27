@@ -219,6 +219,40 @@ test('settings are kept, and a name is cleaned before it is shown', async () => 
   }
 })
 
+test('only field of view previews the scene while dragging a settings slider', async t => {
+  globalThis.window ??= {}
+  const { tuning, tuningRange, tune } = await import('../src/tuning.js')
+  const { look, volume, footsteps, resolution, lens } = tuning
+  t.after(() => {
+    for (const [key, value] of Object.entries({ look, volume, footsteps, resolution, lens })) tune(key, value)
+  })
+  const effects = [], controls = {
+    sound: (volume, steps) => effects.push(['sound', volume, steps]),
+    lens: across => effects.push(['lens', across]),
+    resize: scale => effects.push(['resize', scale]),
+  }
+  function drag(key, ...values) {
+    const input = { dataset: { tune: key }, nextElementSibling: {} }
+    tuningRange(input, controls)
+    for (const value of values) {
+      input.value = String(value)
+      input.oninput()
+      assert.equal(tuning[key], value)
+    }
+    return input
+  }
+  drag('look', .9, 1.2, 1.5)
+  drag('volume', .45, .5)
+  drag('footsteps', .35)
+  assert.deepEqual(effects.splice(0), [['sound', .45, footsteps], ['sound', .5, footsteps], ['sound', .5, .35]])
+  const scale = drag('resolution', .9, .85, .75)
+  assert.equal(scale.nextElementSibling.textContent, '75%')
+  assert.deepEqual(effects, [])
+  scale.onchange()
+  drag('lens', 95, 97)
+  assert.deepEqual(effects, [['resize', .75], ['lens', 95], ['lens', 97]])
+})
+
 test('checking the map releases movement and keeps crouch until the matching release', () => {
   for (const key of ['c', 'ctrlLeft', 'ctrlRight', 'touchCrouch', 'padDuck']) {
     const keys = new WalkKeys()

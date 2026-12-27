@@ -21,6 +21,19 @@ export function tune(key, value) {
 }
 export const shown = key => key === 'look' ? '×' + tuning.look.toFixed(1) : key === 'lens' ? tuning.lens + '°' : Math.round(tuning[key] * 100) + '%'
 
+// Sliders share the readout and persistence. Only a lens change needs
+// a live 3D preview. Resize the drawing buffer once on release.
+export function tuningRange(input, { lens, sound, resize }) {
+  const key = input.dataset.tune
+  input.oninput = () => {
+    tune(key, +input.value)
+    input.nextElementSibling.textContent = shown(key)
+    if (key === 'lens') lens(tuning.lens)
+    if (key === 'volume' || key === 'footsteps') sound(tuning.volume, tuning.footsteps)
+  }
+  if (key === 'resolution') input.onchange = () => resize(tuning.resolution)
+}
+
 export function tuningSheet({ touch, sound, enabled = true, labels = true, fullscreen, playing, icons = {} }) {
   const state = { ...tuning, enabled, labels, fullscreen }
   const names = {

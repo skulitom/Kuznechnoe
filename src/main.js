@@ -60,7 +60,7 @@ import { wristGlance } from './wristGlance.js'
 import './wristGlance.css'
 import { canInspect, itemInspector } from './inspectHeld.js'
 import './inspectHeld.css'
-import { shown, tune, tuning, tuningSheet, tuningTabs } from './tuning.js'
+import { tune, tuning, tuningRange, tuningSheet, tuningTabs } from './tuning.js'
 import { fishPlay } from './fishing.js'
 import { cyclePlay } from './cycling.js'
 import { sledPlay } from './sledding.js'
@@ -738,21 +738,26 @@ function settingsPage() {
   }), 'controls preferences')
   modal.setAttribute('aria-label', tr('Настройки', 'Settings'))
   tuningTabs(modal)
-  for (const n of modal.querySelectorAll('[data-tune]')) {
-    const key = n.dataset.tune
-    if (n.type === 'range') {
-      n.oninput = () => {
-        tune(key, +n.value)
-        n.nextElementSibling.textContent = shown(key)
-        if (key === 'lens') s.autoLens = true
-        retune()
-      }
-      // Reallocate the drawing buffer only on release.
-      if (key === 'resolution') n.onchange = () => {
-        world?.resize(tuning.resolution)
+  const sliders = {
+    sound: (volume, steps) => ambience?.loudness(volume, steps),
+    lens(across) {
+      s.autoLens = true
+      if (s.mode !== 'walk') return
+      s.walkLens = walkLens(innerWidth, innerHeight, across)
+      if (s.fov !== s.walkLens) {
+        s.fov = s.walkLens
         dirty = true
       }
-    } else if (n.type === 'text') n.onchange = () => {
+    },
+    resize(scale) {
+      world?.resize(scale)
+      dirty = true
+    },
+  }
+  for (const n of modal.querySelectorAll('[data-tune]')) {
+    const key = n.dataset.tune
+    if (n.type === 'range') tuningRange(n, sliders)
+    else if (n.type === 'text') n.onchange = () => {
       tune(key, n.value)
       n.value = tuning[key]
     }
@@ -772,13 +777,6 @@ function settingsPage() {
       n.setAttribute('aria-checked', String(value))
     }
   }
-}
-function retune() {
-  ambience?.loudness(tuning.volume, tuning.footsteps)
-  if (s.mode !== 'walk') return
-  s.walkLens = walkLens(innerWidth, innerHeight, tuning.lens)
-  if (s.autoLens) s.fov = s.walkLens
-  dirty = true
 }
 function help() {
   dialog(controlSheet({ icon, touch: !finePointer(), mode: s.mode, pad: plugged(), tale: onFoot(), mapped: canMap() }), 'controls')
