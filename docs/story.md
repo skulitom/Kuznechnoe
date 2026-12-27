@@ -234,8 +234,9 @@ Something inside knocks back.
 **Two tags.** After tuning the set, try the bulb in Inspect on the duplicate. The paper
 shows two rings, a light bulb and **06:00**. Downstairs by the letterboxes, take a tracing of
 the drawing about the lights flickering. Under light, its two crosses sit beside **№ 7–20**.
-Either find can come first. Once both fronts have been inspected, overlay the sheets on either
-one. Slide the crosses into the rings. Two tags catch a single beam. Both bear your stamp.
+Either find can come first. Once the set is tuned and both fronts have been inspected, two
+bulbs appear in the Papers folder. Hold either sheet to the light and overlay the other one.
+Slide the crosses into the rings. Two tags catch a single beam. Both bear your stamp.
 This adds a [flashlight observation](../src/fieldNotes.js). The passage still works for anyone
 who finds it independently. [Alignment](../src/paperOverlay.js) · [Drawing](../src/doorOverlay.js) ·
 [Gesture tests](../tools/test_paper_overlay.mjs) · [Save tests](../tools/test_lamp_note.mjs)

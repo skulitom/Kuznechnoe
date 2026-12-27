@@ -3,6 +3,7 @@ import { posters } from './posterPlan.js'
 // The fax keeps its original shortcut. All other loose sheets share a
 // numbered folder, including the actual strips torn from posters.
 export const stripId = name => 'strip' + name
+export const doorPapers = ['duplicate', 'tracing-call']
 export const folderName = ['Бумаги', 'Papers']
 export const tracingIds = ['air', 'call', 'shift', 'ice'].map(id => 'tracing-' + id)
 
