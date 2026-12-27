@@ -11,7 +11,7 @@ import { cloth, flatPaint } from './flatPaint.js'
 import { armchair, bedrooms, books, chair, entrance, livingRoom } from './flatRooms.js'
 import { softShapes } from './flatSoft.js'
 import { floorShade } from './flatShade.js'
-import { study } from './flatStudy.js'
+import { study, studyBedding } from './flatStudy.js'
 import { prints, textiles } from './flatTextiles.js'
 import { tiles, wetPatterns } from './flatTiles.js'
 import { tvCabinet } from './tvCabinet.js'
@@ -742,6 +742,7 @@ export function* furnishFlat(root, surface, patterns = flatPatterns(surface)) {
   yield
   const showTea = teaThings(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }))
   yield
+  const showBeds = studyBedding(root, group => fittings(group, maps, lights))
   const showSofa = sofaCushions(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }))
   yield
   const showWater = waterThings(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }), material => lighting(material, lights), glass)
@@ -763,6 +764,7 @@ export function* furnishFlat(root, surface, patterns = flatPatterns(surface)) {
     showWindows(state)
     if (state.tea) showTea(state.tea, time)
     showSofa(state.fort, time)
+    showBeds(state.sleepers)
     if (state.water) showWater(state, time)
     light.update(state, ray)
     showCandles(state, time)

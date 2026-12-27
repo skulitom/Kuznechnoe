@@ -2,6 +2,8 @@ import { UsersRound, Check, CircleX, Copy, Crown, Footprints, UserRoundPlus, Log
 import { tr } from './language.js'
 import { crew, discarded, enterGame, game, gameOfCode, story } from './gameMode.js'
 import { crewCalendar, hosted, openCrew, readInvite, recordCrew, takeStart } from './crewSave.js'
+import { pullout } from './flatPlan.js'
+import { studySleeper } from './flatSeats.js'
 import { crewStart } from './crewStart.js'
 import { storySaves } from './storySaves.js'
 import { morningCups, questMask } from './questTracker.js'
@@ -43,7 +45,7 @@ const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) ===
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ journal, bagSaved, keepSky, watch, world, s, player, ground, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, tea, home = () => ({}), doing = () => null, onWords, onNear = () => {}, letGo, lockMouse }) {
+export function together({ journal, bagSaved, keepSky, watch, world, s, player, ground, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onWake, onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, tea, home = () => ({}), doing = () => null, onWords, onNear = () => {}, letGo, lockMouse }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
@@ -327,6 +329,13 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
   // A guest starts out beside the friend who invited them. After that, finding
   // each other again is part of the walk.
   function meet(p) {
+    // The first host pose arrives after slot assignment. A late join out
+    // in town still meets the host there, even on a shared story save.
+    if (clock && studySleeper(p)) {
+      onWake(party.slot, !gate)
+      remember()
+      return true
+    }
     const at = player.beside(p, others, party.slot)
     if (at.error) {
       tell(at.error)
@@ -602,11 +611,18 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
         party.leave()
         return
       }
+      // A returning sleeper can get a different place if their old one was taken.
+      if (!first && slot === party.lead && s.seat?.wakeSlot != null && s.seat.wakeSlot !== party.slot) {
+        onWake(party.slot, false)
+        remember()
+      }
       const entry = visitor(slot)
       if (p.hid) finder.marks.delete(slot)
       const index = others.findIndex(o => o.slot === slot)
       const old = others[index]
       const told = { ...p, slot, planted: standing.get(slot), burs: clothes.get(slot)?.length || 0 }, before = entry.told, now = performance.now(), even = entry.pace.hear(told, t, now, old)
+      // As with a moving door, make room if someone is standing by the sofa.
+      if (slot === pullout.slot && studySleeper(told) && !studySleeper(before)) swinging = 1.4
       // Whoever stands still repeats it now and then. That is nothing new to draw.
       if (!old || !before || Object.keys(told).length !== Object.keys(before).length || Object.keys(told).some(k => !same(told[k], before[k]))) {
         entry.told = told
@@ -781,6 +797,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     tell: text => party.tellHome('group ' + text), changed: () => { if (party.active) redraw() },
     begin() {
       if (inParty()) modal.close()
+      if (s.seat?.woken) onWake(party.slot, true)
       invalidate()
     },
   }) : null
@@ -843,6 +860,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     // A phone can leave the cursor in the field while another button is tapped.
     el('ownName')?.blur()
     party.start(code)
+    if (!code && party.active && clock && s.seat?.woken) onWake(party.slot, false)
     if (gate && party.active) {
       if (code) gate.join()
       else {
@@ -1137,6 +1155,10 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       if (gate.waiting) open()
     }
     last = group.at
+    if (clock && party.active && studySleeper(last)) {
+      onWake(party.slot, false)
+      remember()
+    }
     back = !!last?.hid
   }
   // The town as it is in front of me, and my own, wherever I am.

@@ -223,7 +223,7 @@ import { boardBench } from './benchTicket.js'
 import { benchFare, clues, knowsRoute, knowsWorkshop, mountQuest, overnight, quarryStage, questBits, questMask } from './questTracker.js'
 import './questTracker.css'
 import { crew, discarded, discardStory, enterGame, game, games, ownKey, story } from './gameMode.js'
-import { bedside } from './flatSeats.js'
+import { bedside, occupiedBedding, studyWake } from './flatSeats.js'
 import { markAt } from './rockShip.js'
 import { tapeSpots } from './tapeSpots.js'
 import { sprayPaint } from './spray.js'
@@ -489,6 +489,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get replyFrom() { return this.claimStage === 'posted' || this.overnight?.gear ? bag.replyFrom : undefined },
   get checkedDate() { return bag.checkedDate },
   get claimMark() { return bag.claim.mark },
+  get sleepers() { return this.watch && friends ? occupiedBedding(this.seat, friends.others) : 0 },
   get sharedJournal() { return !!friends?.sharedStory },
   get railPrint() { return bag.matched && !bag.bay },
   get railStage() { return bag.neural && (bag.issued || this.overnight?.gear) ? bag.railway : undefined },
@@ -1767,7 +1768,7 @@ function nightPasses(turn, automatic, resumedDay) {
       }
       // Travel clears a fall, a climb, swimming, a ride and other motion
       // before putting the walker in bed. The eyelids already have a timer.
-      wakeAtHome()
+      wakeAtHome(friends.active ? friends.slot : undefined)
       keepPlace(views.checkpoint(player))
     }
     if (lead) {
@@ -1785,7 +1786,15 @@ function nightPasses(turn, automatic, resumedDay) {
     dirty = true
   })
 }
-function wakeAtHome() {
+function wakeAtHome(slot) {
+  const seat = studyWake(slot)
+  if (seat) {
+    travel({ ...seat.exit, stairStep: flatStep, yaw: seat.lookYaw })
+    player.rest(seat)
+    // The group is already lying down when the room comes into view.
+    s.seatMotion = null
+    return
+  }
   travel(bedside)
   const bed = player.seatAction([])
   if (bed?.lying) player.toggleSeat(undefined, { ...bed, woken: true })
@@ -5129,6 +5138,11 @@ async function start() {
       ambience.forage({ five: 'clap', clink: 'cheers', bur: 'rip' }[what], friend)
     },
     onDawn: nightPasses,
+    onWake(slot, open) {
+      if (s.seat?.wakeSlot !== slot) wakeAtHome(slot)
+      if (open && !turningDay) lids.open()
+      dirty = true
+    },
     onTown: keepsakes,
     onRocket: shot => { if (!document.hidden) fireworkShow.receive(shot) },
     onCracker: shot => { if (!document.hidden) petards.receive(shot) },

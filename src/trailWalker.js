@@ -1403,6 +1403,15 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
         leg.rotation.x = shin.rotation.x = 0
         foot.rotation.x = 0.2
         Object.assign(to, { x: -.02, z: side * .12, bend: .06 })
+        if (p.woken) {
+          // Rest both hands on the stomach. Only the original sofa has a foot bolster.
+          Object.assign(to, { x: .2, y: side * 1.16, z: -side * .03, bend: .34 })
+          if (slot === 0) {
+            leg.rotation.x = .44
+            shin.rotation.x = -.58
+            foot.rotation.x = .34
+          }
+        }
         if (snowy) {
           to.x = to.bend = 0
           to.z = side * (armAngle(swept) + .6 * Math.sin(Math.PI * fallen))
@@ -1429,6 +1438,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       for (const key in to) rest[key] += (to[key] - rest[key]) * quick
       arm.rotation.set(rest.x, rest.y, rest.z)
       fore.rotation.set(rest.bend, 0, 0)
+      arm.position.x = side * (p.woken ? .165 : shoulderX)
+      arm.position.z = p.woken ? -.064 : 0
       arm.position.y = shoulderY + (reduced ? 0 : .003 * Math.sin(1.75 * breath))
     }
     moveOver(dt)

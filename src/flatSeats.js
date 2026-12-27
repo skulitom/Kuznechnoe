@@ -1,4 +1,4 @@
-import { beds as bedPlan, couches as couchPlan, flatDepth, flatStep } from './flatPlan.js'
+import { beds as bedPlan, couches as couchPlan, flatDepth, flatStep, studySleepers } from './flatPlan.js'
 import { homes, seatRows } from './fortPlan.js'
 import { flatRoom, halfWidth, rise, stairBay, stairPoint } from './stairPlan.js'
 
@@ -23,6 +23,33 @@ const beds = bedPlan.map(({ room, sofa, head, feet, eye, look, exits }) => {
 // Beside one's own bed, looking at the pillow. The days of the story begin here.
 const [{ head, exits: [beside] }] = beds
 export const bedside = { ...beside, stairStep: flatStep, yaw: Math.atan2(beside.x - head.x, beside.z - head.z) }
+
+// A shared morning uses the walker's stable colour slot. These are only
+// wake-up poses, so walking up to the floor never offers a spare bed.
+const wakePlaces = studySleepers.map(({ head, exit, floor, reverse, look }, wakeSlot) => {
+  const yaw = beds[0].yaw + (reverse ? Math.PI : 0)
+  return { ...place(...head), y: floor ? y - .5 + .04 : y, yaw, lookYaw: yaw - look,
+    eye: beds[0].eye, pitch: -.1, lying: true, woken: true, wakeSlot, exit: place(...exit) }
+})
+
+export function studyWake(slot) {
+  const seat = wakePlaces[slot]
+  if (seat) return { ...seat, exit: { ...seat.exit } }
+}
+
+export function studySleeper(p) {
+  if (!p?.lying || !p.woken) return false
+  const here = q => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < .01
+  return p.slot == null ? wakePlaces.some(here) : !!wakePlaces[p.slot] && here(wakePlaces[p.slot])
+}
+
+export function occupiedBedding(seat, others) {
+  let mask = seat?.wakeSlot == null ? 0 : 1 << seat.wakeSlot
+  for (const p of others) {
+    if (p.slot != null && studySleeper(p)) mask |= 1 << p.slot
+  }
+  return mask
+}
 
 // There is no sitting where the cushion of the big sofa has been taken away.
 function left(couch, list) {

@@ -1,4 +1,5 @@
-import { furniture, monitor } from './flatPlan.js'
+import { Group } from 'three'
+import { furniture, monitor, pullout, studySleepers } from './flatPlan.js'
 
 const cherry = 0x583728, dark = 0x3b2119, black = 0x1f1d20, iron = 0x2c2a2c, white = 0xf6f3ea, printer = 0xe5ddca, steel = 0xa9afaf
 const half = Math.PI / 2
@@ -69,6 +70,52 @@ function sofaBed(kit) {
   pad('crochet', x + 0.09, 0.482, a + 0.37, 0.44, 0.42, 0.115, { skirt: 0.03, wrinkle: 0.006 })
   pad('swans', x + 0.1, 0.462, d + 0.26, r - l - 0.14, long - 0.8, 0.085, { skirt: 0.17, wrinkle: 0.009, tint: 0xc9d3dc })
   pad('kilim', x + 0.1, 0.49, b - 0.42, r - l - 0.12, 0.44, 0.075, { skirt: 0.19, turn: true, wrinkle: 0.006, tint: 0xe6c98f })
+}
+
+// The pull-out shares the blue quilt and striped foot blanket of the sofa.
+function unfold({ box, pad, block }, x, head) {
+  const [, a, edge, b] = furniture.sofaBed, d = (a + b) / 2
+  const width = pullout.edge - edge, length = b - a
+  for (const foot of [a + .17, b - .17]) {
+    box(pullout.edge - .06, .17, foot, .045, .34, .05, dark)
+    box(x, .32, foot, width, .06, .06, cherry)
+  }
+  block('sprigs', x, .369, d, width, .08, length - .06, { tint: 0xb98f6d })
+  pad('crochet', x, .419, d, width, length - .06, .076, { skirt: .083 })
+  pad('crochet', x, .485, head, .43, .415, .098, { skirt: .022, wrinkle: .006 })
+  pad('swans', x, .465, d + .26, width, length - .8, .08, { skirt: .113, wrinkle: .009, tint: 0xc9d3dc })
+  pad('kilim', x, .493, b - .42, width, .44, .075, { skirt: .14, turn: true, wrinkle: .006, tint: 0xe6c98f })
+}
+
+function floorQuilt({ pad }, x, head, reverse) {
+  const along = n => head + (reverse ? -n : n)
+  pad('quilting', x, .012, along(.71), .467, 1.895, .032, { skirt: .01, tint: reverse ? 0xc8dacf : 0xf0ca99, size: .4 })
+  pad('crochet', x, .04, head, .405, .36, .072, { skirt: .023, wrinkle: .004 })
+  pad(reverse ? 'gingham' : 'sprigs', x, .042, along(1.375), .46, .5, .017, { skirt: .036, wrinkle: .005, size: .32 })
+}
+
+// Each extra place is made up only while occupied. Build it once, on
+// demand, so a solo visit never needs any additional furniture.
+export function studyBedding(root, make) {
+  const places = []
+  let previous = 0
+  return (mask = 0) => {
+    if (previous === mask) return
+    previous = mask
+    for (let i = 1; i < studySleepers.length; ++i) {
+      const occupied = !!(mask & (1 << i))
+      if (occupied && !places[i]) {
+        const group = places[i] = new Group()
+        const { head, floor, reverse } = studySleepers[i]
+        const kit = make(group)
+        if (floor) floorQuilt(kit, ...head, reverse)
+        else unfold(kit, ...head)
+        kit.finish()
+        root.add(group)
+      }
+      if (places[i]) places[i].visible = occupied
+    }
+  }
 }
 
 // The desk runs under the window. From left to right it carries the printer,

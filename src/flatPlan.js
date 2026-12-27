@@ -187,6 +187,16 @@ export const beds = [
   { room: 'nyusha', name: 'catBed', head: [5.85, 6.12], feet: [5.85, 4.43], eye: 0.43, look: 0.32, exits: [[4.83, 5.3], [4.83, 4.7], [4.83, 5.9]] },
   { room: 'cactus', name: 'cactusBed', head: [4.42, 3.29], feet: [6.11, 3.29], eye: 0.26, look: 0.14, exits: [[5.05, 2.7], [4.6, 2.7], [5.5, 2.7]] },
 ]
+// Where heads and feet go when the sofa is pulled out for company.
+// The two quilts in the aisle run head to toe between the chairs.
+export const studySleepers = [
+  { head: beds[0].head, exit: [4.49, -.94], look: .68 },
+  { head: [4.34, -2.72], exit: [4.35, -2.67], look: .46 },
+  { head: [4.85, -1.30], exit: [4.90, -1.68], floor: true, reverse: true, look: .32 },
+  { head: [5.34, -3.26], exit: [5.22, -3.10], floor: true, look: -.48 },
+]
+export const pullout = { slot: 1, edge: 4.59 }
+
 // Both televisions work. The one in the study faces the desk, beside the open
 // door, and the wide one hangs on the wall of the living room, opposite the sofa.
 export const screen = {
@@ -212,7 +222,7 @@ export function underLintel(x, d) {
 // Hips and shoulders pass over the edges of the cooker, the table and its low
 // seats, so one can squeeze between them.
 const slim = new Set(['table', 'kitchenStool', 'trestle', 'oven'])
-export function flatBlocked(x, d) {
+export function flatBlocked(x, d, unfolded = false) {
   if (walls.some(w => near(w, x, d))) return true
   for (const o of openings) {
     if (!o.leaf) continue
@@ -222,7 +232,8 @@ export function flatBlocked(x, d) {
   }
   for (const name in furniture) {
     // The same distance all the way round, also at the corners.
-    const [a, b, c, e] = furniture[name], room = slim.has(name) ? 0.16 : 0.21
+    const [a, b, end, e] = furniture[name], room = slim.has(name) ? 0.16 : 0.21
+    const c = unfolded && name === 'sofaBed' ? pullout.edge : end
     const u = Math.max(a - x, x - c, 0), v = Math.max(b - d, d - e, 0)
     if (u * u + v * v < room * room) return true
   }

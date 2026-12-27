@@ -126,6 +126,7 @@ export function position(s, player) {
     ...(s.fling < Infinity && s.finds !== 'burs' || s.climb || cycle ? {} : held(s)),
     ...(s.busy && { busy: s.busy }),
     ...(s.use && { use: writeUse(s.use) }),
+    ...(story() && s.seat?.woken && s.seat.lying && { woken: true }),
     ...(s.cast && { cast: s.cast.map(round) }),
     ...(s.pack && { pack: true }),
     ...(story() && (s.watchTier === 1 || s.watchTier === 2) && { watchTier: s.watchTier }),
@@ -196,6 +197,7 @@ export function readPosition(raw, short) {
     if (p.low === true) pose.low = true
     if (p.lying === true) {
       pose.lying = true
+      if (story() && p.woken === true && p.sweep == null) pose.woken = true
       // Making a snow angel: how far the arms and legs are out.
       if (inside(p.sweep, 0, 1)) pose.sweep = p.sweep
     } else if (Number.isInteger(p.ride) && inside(p.ride, 0, partySize)) {
@@ -319,7 +321,7 @@ export function passOn(raw, pose = readPosition(raw)) {
 
 // Compare validated poses only. A continuous change in aim, position,
 // crouch depth or a burning fuse must not consume the extra action packet.
-const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'ride', 'heels', 'disc', 'lean',
+const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'woken', 'ride', 'heels', 'disc', 'lean',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'line', 'fish',
   'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'receiver', 'watchTier', 'dial', 'up', 'hold', 'torch',
   'canvas', 'top', 'bottom', 'hat', 'helmet', 'packedHelmet', 'pc', 'hid', 'sore', 'busy']
