@@ -24,6 +24,29 @@ function returned(browser) {
 }
 
 export const keepPlace = (place, browser = window) => keep(placeKey, place, browser)
+const walk = place => place && ['x', 'z', 'yaw', 'pitch', 'fov'].every(k => Number.isFinite(place[k]))
+
+// Explore can be left on the atlas or above town without a walker. Only
+// keep camera coordinates, never the rest of the simulation or an open UI.
+export function exploreView(view) {
+  if (!view || story()) return null
+  const { mode, x, z, scale, yaw, pitch, r, lift } = view
+  if (![x, z].every(Number.isFinite) || Math.abs(x) > 4000 || Math.abs(z) > 4000) return null
+  if (mode === 'map' && Number.isFinite(scale) && scale > 0 && scale <= 6) return { mode, x, z, scale }
+  if (mode === 'aerial' && [yaw, pitch, r, lift].every(Number.isFinite) && r > 0 && r <= 3000)
+    return { mode, x, z, yaw, pitch, r, lift }
+  return null
+}
+
+// Peek only at the interrupted session in this tab. A local checkpoint
+// or the newest entry in Load game can belong to a different visit.
+export function resumeGame(browser = window) {
+  if (!returned(browser)) return null
+  const place = read(placeKey, browser)
+  const view = exploreView(place)
+  const together = !!savedGroup(browser)
+  return together || view || walk(place) ? { together, view } : null
+}
 // Only a manual solo save opts into resuming away from home on a fresh
 // visit. Match the watch so a newer autosave never opens at an old spot.
 export function keepCheckpoint(place, browser = window, { existingOnly = false } = {}) {
@@ -47,7 +70,7 @@ export function lastPlace(browser = window) {
       } catch { /* Start at home. */ }
     }
   }
-  return place && ['x', 'z', 'yaw', 'pitch', 'fov'].every(k => Number.isFinite(place[k])) ? place : null
+  return walk(place) ? place : null
 }
 
 // What lies about, which doors stand open and which fires burn. This tab has a copy of its own for
@@ -80,15 +103,21 @@ export function keepGroup(group, browser = window) {
   if (group?.at) group = { ...group, at: JSON.parse(fitPose(JSON.stringify(group.at))) }
   keep(groupKey, group, browser)
 }
-// Whether there is a walk to go back to, without reading it yet.
-export const hadGroup = (browser = window) => returned(browser) && !!read(groupKey, browser)
+// The title can be redrawn or translated before the player presses Resume.
+// Only the live game can consume the invitation and the walker's identity.
+function savedGroup(browser) {
+  const group = read(groupKey, browser)
+  if (!group || typeof group.code !== 'string' || !invitation(group.code) || typeof group.host !== 'boolean' ||
+      !Number.isInteger(group.slot) || !/^[a-f0-9]{32}$/.test(group.me)) return null
+  return group
+}
+export const hadGroup = (browser = window) => returned(browser) && !!savedGroup(browser)
 // Read it once. A copy of the tab must not turn up as the same walker.
 export function lastGroup(browser = window, back = returned(browser)) {
-  const group = read(groupKey, browser)
+  const group = savedGroup(browser)
   keepGroup(null, browser)
   if (!back || !group) return null
   const { code, host, slot, me, faces, term, at, sky, waiting } = group
-  if (typeof code !== 'string' || !invitation(code) || typeof host !== 'boolean' || !Number.isInteger(slot) || !/^[a-f0-9]{32}$/.test(me)) return null
   // The map can retransmit this step before the player walks again.
   // Keep the validated wire IDs for clothing, tools and held items.
   const step = passOn(JSON.stringify(at))

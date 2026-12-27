@@ -357,7 +357,7 @@ import { badgeLine, foundLine, lessons, lineUp } from './lessons.js'
 import { mistiness } from './groundMist.js'
 import { loadingBar } from './loadingBar.js'
 import { tipReader } from './loadingTips.js'
-import { hadGroup, keepCheckpoint, keepPlace, lastPlace } from './resume.js'
+import { exploreView, hadGroup, keepCheckpoint, keepPlace, lastPlace } from './resume.js'
 import { walkView } from './walkView.js'
 import { aerialFrame, firstStep, mapFrame, photoPosition, startsAtDoor, viewMode, windowView } from './viewModes.js'
 import { aerialFlight, pose, stepRoute } from './cameraMotion.js'
@@ -4778,14 +4778,15 @@ function makeMap(town, sample) {
     dirty = true
   })
 }
-async function start() {
+async function start(resumeView) {
+  if (resumeView?.mode === 'aerial') Object.assign(s, resumeView)
   // Build the miniature while the town loads. This never blocks startup.
   const preview = previewWalker({ s, bag, slot: mySlot, reduced })
   preview.prepare()
   const picture = walkPicture()
   let back
   const townData = download(asset('geo/town.json')).then(r => r.json()).then(eastMap).then(town => {
-    if (!startupFailed && openMapFirst(location.hash, story(), lastPlace(), hadGroup())) {
+    if (!startupFailed && !resumeView && openMapFirst(location.hash, story(), lastPlace(), hadGroup())) {
       makeMap(town)
       pinButtons(places, guide.choose)
       opening = openingMap({
@@ -5363,6 +5364,11 @@ async function start() {
   opening?.stop()
   opening = null
   if (early && !keepMap && world) views.enter('aerial')
+  if (resumeView?.mode === 'map') {
+    const { x, z, scale } = resumeView
+    views.enter('map')
+    Object.assign(chart.view, { x, z, scale })
+  }
   header(keepMap)
   drawPins = pins()
   const input = navigate((pace, landing, stand) => {
@@ -5377,7 +5383,7 @@ async function start() {
   if (place) {
     travel(place)
     resumed = finePointer()
-  } else {
+  } else if (!resumeView) {
     // An invitation is answered in bed, too.
     if (onFoot() && !location.hash.startsWith('#walk=')) inOwnBed(!location.hash && !hadGroup())
     openLocation()
@@ -5401,7 +5407,7 @@ async function start() {
       }
     }
     bag.keepForage()
-    keepPlace(place)
+    keepPlace(place || exploreView(s.mode === 'map' ? { mode: 'map', ...chart.view } : s))
     mapper?.save()
   }
   window.addEventListener('pagehide', remember)
@@ -5818,10 +5824,10 @@ async function start() {
   setTimeout(holdScripts, 10000)
 }
 let closeTips
-function begin() {
+function begin(resumeView) {
   reduced = tuning.calm || matchMedia('(prefers-reduced-motion: reduce)').matches
   closeTips = tipReader(el('tip'))
-  start().catch(failed)
+  start(resumeView).catch(failed)
 }
 function failed(e) {
   // The separate town download can still be pending. Leave Retry visible.
@@ -5837,5 +5843,5 @@ function failed(e) {
   $('#loading button').onclick = () => location.reload()
 }
 if (showTitle(window)) {
-  mainMenu({ app: el('app'), icon, language: pageLanguage, settings: settingsPage, multiplayer: !local.length, begin })
+  mainMenu({ app: el('app'), icon, language: pageLanguage, settings: settingsPage, multiplayer: !local.length, begin, discard: discardStory })
 } else begin()

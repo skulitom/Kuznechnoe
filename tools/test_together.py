@@ -77,7 +77,7 @@ def refresh_walk():
     pages = []
     def reload(page):
         page.reload(timeout=120000)
-        page.wait_for_selector('#loading', state='detached', timeout=120000)
+        loaded(page, resume=('Resume game', 'Explore', 'Together'))
         for p in pages:
             until(p, "t.status==='connected' && t.players?.length===1")
     def unmoved(before):
@@ -792,7 +792,7 @@ def snowman_walk():
         shot(host, 'snowman-finished')
         for page in (guest, host):
             page.reload(timeout=120000)
-            page.wait_for_selector('#loading', state='detached', timeout=120000)
+            loaded(page)
             for p in pages:
                 until(p, "t.status==='connected'&&t.players?.length===1&&s.snowmen.list.length===1")
             assert same() == finished
@@ -845,7 +845,7 @@ def music_walk():
         return heard[0]
     def reload(page):
         page.reload(timeout=120000)
-        page.wait_for_selector('#loading', state='detached', timeout=120000)
+        loaded(page)
         for p in pages:
             until(p, f"t.status==='connected' && t.players?.length==={len(pages) - 1}")
     try:

@@ -95,7 +95,7 @@
 }
 #mainMenu .menuActions button.primary svg:first-child { fill: currentColor }
 #mainMenu .menuActions button.primary:hover { background: #ffe2a6 }
-#mainMenu .resumeWalk { margin-bottom: 20px }
+#mainMenu :is(.resumeWalk, .resumeGame) { margin-bottom: 20px }
 #mainMenu .resumeWalk span { flex: 1; display: flex; align-items: center; justify-content: space-between }
 #mainMenu .resumeWalk small { margin: 0; padding: 3px 7px; border: 1px solid #102c3555; border-radius: 5px }
 @media (pointer: coarse) {
@@ -152,7 +152,7 @@
   #mainMenu .menuActions button { min-height: 39px; padding-block: 6px }
   #mainMenu .menuActions button.primary { min-height: 50px; margin-bottom: 0 }
   #mainMenu .freeWalk { margin-top: 10px; padding-top: 10px }
-  #mainMenu .resumeWalk { margin-bottom: 12px }
+  #mainMenu :is(.resumeWalk, .resumeGame) { margin-bottom: 12px }
 }
 @media (max-height: 460px) and (orientation: landscape) {
   /* Pair Load and Start together so the bottom row stays on screen with a save. */
@@ -176,7 +176,7 @@
   #mainMenu .menuActions { gap: 3px }
   #mainMenu .menuActions button { padding-block: 4px }
   #mainMenu .freeWalk { margin-top: 6px; padding-top: 6px }
-  #mainMenu .resumeWalk { margin-bottom: 6px }
+  #mainMenu :is(.resumeWalk, .resumeGame) { margin-bottom: 6px }
 }
 @media (max-aspect-ratio: 5/3) {
   #mainMenu .lakeScene { width: 166.667dvh; left: 69%; transform: translateX(-69%) }

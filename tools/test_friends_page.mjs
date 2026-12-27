@@ -27,7 +27,7 @@ window.document = document
 const net = internet()
 installPageImports(net.on('host'))
 const { together } = await import('../src/together.js')
-const { keepGroup } = await import('../src/resume.js')
+const { keepGroup, resumeGame } = await import('../src/resume.js')
 const { position, walkParty } = await import('../src/walkParty.js')
 const { walkPeer } = await import('../src/walkPeer.js')
 const { sketchMap } = await import('../src/sketch.js')
@@ -60,6 +60,7 @@ function open(slot = 0, shelf) {
     ...Object.fromEntries(['fires', 'heavy', 'angels', 'tea', 'ropes', 'belaying', 'summits'].map(k => [k, quiet({ news: () => [], row: () => '' })])) })
   friends.mount()
   keepGroup({ code, host: !slot, slot, me: 'c'.repeat(32), at: position(s, player) })
+  assert.ok(resumeGame().together)
   friends.resume()
   return Object.assign(seen, { friends })
 }

@@ -1157,7 +1157,7 @@ def back_and_refresh(mobile=False):
         expect(False)
     before = state()
     p.reload()
-    loaded(p, timeout=load_timeout)
+    loaded(p, timeout=load_timeout, resume=('Продолжить игру',))
     after = state()
     assert after['mode'] == 'walk', after['mode']
     assert all(abs(after[k] - before[k]) < .02 for k in ('x', 'z', 'heading', 'verticalFov')), (before, after)
@@ -1178,7 +1178,7 @@ def pet_cat(mobile=False):
     # A location change won't bring a roaming cat home. Start a fresh walk.
     p.evaluate("location.hash='walk=61.12223066,29.88235983,321.612,43,55'")
     p.reload()
-    p.wait_for_selector("#loading", state="detached", timeout=load_timeout)
+    loaded(p, timeout=load_timeout, resume=('Продолжить игру',) if mobile else ('Resume game', 'Explore'))
     p.wait_for_function("JSON.parse(render_game_to_text()).cat?.canPet")
     start = state()
     assert start['cat']['name'] == 'Ryzhik' and not start['shop']['action']

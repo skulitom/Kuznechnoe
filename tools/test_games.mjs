@@ -10,7 +10,7 @@ import { bedside, restingPlaces } from '../src/flatSeats.js'
 import { findBed } from '../src/seating.js'
 import { flatRoom } from '../src/stairPlan.js'
 import { pocket } from '../src/pocket.js'
-import { keepGroup, keepPlace, lastGroup, lastPlace, townBook } from '../src/resume.js'
+import { exploreView, keepGroup, keepPlace, lastGroup, lastPlace, resumeGame, townBook } from '../src/resume.js'
 import { deckId, fresh, readDeck, writeDeck } from '../src/tapePlan.js'
 import { invitation, inviteText } from '../src/walkParty.js'
 
@@ -80,20 +80,65 @@ test('an ordinary visit opens the menu even with a saved walk in this tab', () =
       const browser = visitor(type, site + (mode === 'tuesday' ? '?game=tuesday&lang=en' : '?lang=en'))
       keepPlace(place, browser)
       assert.ok(showTitle(browser))
+      assert.deepEqual(resumeGame(browser), type === 'navigate' ? null : { together: false, view: null })
       if (type !== 'navigate') assert.deepEqual(lastPlace(browser), place)
     }
   }
 })
 
-test('invites, saved slots, place links, sky links and reconnects go directly to play', () => {
+test('new invites, saved slots, place links and sky links go directly to play', () => {
   for (const link of ['#walk=61.12,29.88,90', '#view=power', '#map', '#route=42', '?season=winter', '?sky=rain', '#together=K1-' + secret])
     assert.equal(showTitle(visitor('navigate', site + link)), false, link)
-  const browser = visitor('reload'), group = { code: 'K1-' + secret, host: true, slot: 0, me: 'c'.repeat(32) }
-  keepGroup(group, browser)
-  assert.equal(showTitle(browser), false)
-  assert.equal(lastGroup(browser).code, group.code)
   play('tuesday', '123456abcdef')
   assert.equal(showTitle(visitor('navigate', site + '?game=tuesday&crew=123456abcdef')), false)
+})
+
+test('a reload offers the interrupted solo story by id, independently of the most recent save', () => {
+  const id = '123456abcdef', other = 'abcdef111111'
+  const browser = visitor('reload', site + '?game=tuesday&crew=' + id)
+  play('tuesday', id)
+  keepPlace({ x: 22, z: 12, yaw: 0, pitch: 0, fov: 60 }, browser)
+  assert.equal(showTitle(browser), true)
+  assert.equal(resumeGame(browser).together, false)
+  play('tuesday', other)
+  assert.equal(resumeGame(browser), null)
+  play('explore')
+  assert.equal(resumeGame(browser), null)
+})
+
+test('Resume keeps both host and guest identities until the live walk takes them, even without a local save', () => {
+  for (const [i, game] of games.entries()) for (const host of [false, true]) {
+    const id = i ? '001122aabbcc' : ''
+    play(game, id)
+    const browser = visitor('reload', site + (i ? '?game=tuesday&crew=' + id : '?season=winter#walk=61.1,29.8,0'))
+    const group = { code: 'K' + (i + 1) + '-' + secret, host, slot: host ? 0 : 1, me: 'c'.repeat(32) }
+    keepGroup(group, browser)
+    assert.ok(showTitle(browser))
+    assert.equal(resumeGame(browser).together, true)
+    assert.equal(resumeGame(browser).together, true)
+    const restored = lastGroup(browser)
+    for (const key of Object.keys(group)) assert.equal(restored[key], group[key])
+    assert.equal(lastGroup(browser), null)
+    assert.equal(resumeGame(browser), null)
+  }
+})
+
+test('Explore remembers a map or aerial camera separately from a walk and rejects broken data', () => {
+  const browser = visitor('reload')
+  for (const view of [{ mode: 'map', x: 1300, z: -220, scale: .4 },
+    { mode: 'aerial', x: 540, z: 0, yaw: -1, pitch: .7, r: 240, lift: 3 }]) {
+    keepPlace(exploreView({ ...view, unrelated: true }), browser)
+    assert.deepEqual(resumeGame(browser).view, view)
+    assert.equal(lastPlace(browser), null)
+  }
+  for (const bad of [null, {}, { mode: 'map', x: 1, z: 2, scale: -1 }, { mode: 'aerial', x: '0' }]) {
+    keepPlace(bad, browser)
+    assert.equal(resumeGame(browser), null)
+  }
+  keepGroup({ code: 'broken' }, browser)
+  assert.equal(resumeGame(browser), null)
+  play('tuesday')
+  assert.equal(exploreView({ mode: 'map', x: 1, z: 1, scale: .4 }), null)
 })
 
 test('explicit play and menu commands last for a single navigation', () => {

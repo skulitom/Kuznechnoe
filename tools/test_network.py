@@ -17,6 +17,7 @@ import math
 import sys
 import time
 from playwright.sync_api import sync_playwright
+from game_start import loaded
 from pointer import ignore_real_mouse
 
 flags = [arg for arg in sys.argv[1:] if arg.startswith('--')]
@@ -556,7 +557,7 @@ def returns():
                 before = [state(p) for p in both()]
                 start = time.time()
                 page.reload(timeout=120000)
-                page.wait_for_selector('#loading', state='detached', timeout=120000)
+                loaded(page)
                 loading = time.time() - start
                 start = time.time()
                 for p in both():

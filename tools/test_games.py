@@ -81,6 +81,7 @@ def title(pw):
         }""")
         p = visit(c, menu=True)
         assert p.is_disabled('#menuLoad') and not p.locator('#menuContinue').count()
+        assert not p.locator('#menuResume').count()
         assert 'Leningrad Oblast' not in p.inner_text('#mainMenu')
         p.focus('#menuExplore')
         p.keyboard.press('ArrowDown')
@@ -119,6 +120,7 @@ def title(pw):
         }""")
         p.reload(timeout=120000)
         assert 'Tue, 14 Jun · 18:00' in p.inner_text('#menuContinue')
+        assert not p.locator('#menuResume').count(), 'Refreshing the title alone must not invent a session'
         # The language and settings row still fits below Explore on a short phone.
         p.set_viewport_size({'width': 568, 'height': 320})
         assert p.evaluate("""() => {
@@ -231,8 +233,7 @@ def alone(pw):
     p.evaluate("localStorage.setItem('kuznechnoe.tuesday.v2.season', 'winter')")
     p.wait_for_timeout(600)
     p.reload(timeout=120000)
-    p.wait_for_selector('#mainMenu', timeout=120000)
-    loaded(p)
+    loaded(p, resume=('Resume game', 'Tuesday Again', 'Solo'))
     now = state(p)
     assert now['mode'] == 'walk' and not now['seated'] and abs(now['x'] - stood['x']) + abs(now['z'] - stood['z']) < .3, (now['x'], now['z'])
     assert 'game=tuesday' in p.url
@@ -291,10 +292,12 @@ def friends(pw):
     game(guest)
     assert guest.locator('[data-game=explore]').is_disabled()
     shot(guest, 'on-a-walk')
+    slot = state(guest)['together']['slot']
     guest.reload(timeout=120000)
-    loaded(guest)
+    loaded(guest, resume=('Resume game', 'Tuesday Again', 'Together'))
     for p in (host, guest):
         until(p, "t.status==='connected'&&!!t.friend")
+    assert state(guest)['together']['slot'] == slot
     b1.close()
     b2.close()
     print('Friends passed', flush=True)

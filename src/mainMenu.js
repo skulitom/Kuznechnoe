@@ -5,7 +5,7 @@ import { toggleLanguage, tr } from './language.js'
 import { menuSaves, saveClock } from './menuSaves.js'
 import { saveEntry, slotName, wireRemoval } from './saveList.js'
 import { lakeside } from './menuLandscape.js'
-import { hadGroup } from './resume.js'
+import { resumeGame } from './resume.js'
 
 // A mode or slot already chosen by the player can require a navigation.
 // Consume the launch flag once so copied links still open the ordinary menu.
@@ -19,9 +19,9 @@ export function showTitle(browser) {
     try { browser.history.replaceState(browser.history.state, '', url) } catch { /* Local file. */ }
   }
   if (menu) return true
-  // A saved position can wait until a game is chosen. A shared session
-  // reconnects straight away so friends needn't wait at the title screen.
-  if (go || url.hash || crew || hadGroup(browser)) return false
+  if (go || url.hash.startsWith('#together=')) return false
+  if (resumeGame(browser)) return true
+  if (url.hash || crew) return false
   return game === 'tuesday' || !['season', 'sky', 'weather', 'time', 'event'].some(k => url.searchParams.has(k))
 }
 
@@ -32,15 +32,23 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
   document.body.append(menu)
   menu.innerHTML = lakeside() + '<div class="menuSky"></div><div class="menuBody"></div>'
   const body = menu.querySelector('.menuBody')
-  const walking = paused && game === 'explore', inStory = paused && game === 'tuesday'
+  const interrupted = paused ? null : resumeGame()
+  const active = paused || interrupted ? game : null
+  const inStory = active === 'tuesday'
   let saves, current, listing = false, deletedOriginal = false
   const button = (id, shape, label, note, attrs = '') =>
     `<button id="${id}" ${attrs}>${icon(shape, 22)}<span>${label}${note ? '<small>' + note + '</small>' : ''}</span>${icon(ChevronRight, 17)}</button>`
   function draw() {
     saves = menuSaves()
     current = inStory ? saves.find(row => row.id === crew) : saves[0]
+    const showContinue = inStory ? paused : !!current
     if (!saves.length) listing = false
     const title = tr('Снова вторник', 'Tuesday Again')
+    const session = interrupted && [
+      inStory ? title : tr('Просто гулять', 'Explore'),
+      interrupted.together ? tr('Вместе', 'Together') : tr('В одиночку', 'Solo'),
+      crew && slotName({ id: crew }),
+    ].filter(Boolean).join(' · ')
     const rows = listing && saves.map((row, i) => {
       const saved = row.at && new Date(row.at).toLocaleString(tr('ru', 'en'), { dateStyle: 'medium', timeStyle: 'short' })
       const kind = inStory && row.id === crew ? tr('Сейчас', 'Playing') :
@@ -53,16 +61,17 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
       ${listing ? `<button id="menuBack">${icon(ArrowLeft)}${tr('Назад', 'Back')}</button>
         <h2>${tr('Загрузить игру', 'Load game')}</h2>
         <div class="menuActions savedGames">${rows.join('')}</div>`
-        : `${walking ? '<div class="menuActions resumeWalk">' + button('menuExplore', Play, tr('Продолжить прогулку', 'Resume exploring'), 'Esc') + '</div>' : ''}
+        : `${interrupted ? '<div class="menuActions resumeGame">' + button('menuResume', Play, tr('Продолжить игру', 'Resume game'), session) + '</div>' : ''}
+        ${paused && active === 'explore' ? '<div class="menuActions resumeWalk">' + button('menuExplore', Play, tr('Продолжить прогулку', 'Resume exploring'), 'Esc') + '</div>' : ''}
         <h2>${title}</h2>
         <div class="menuActions">
-          ${current || inStory ? button('menuContinue', Play, tr('Продолжить', 'Continue'), current ? slotName(current) + ' · ' + saveClock(current) : title) : ''}
-          ${inStory ? button('menuSave', Save, tr('Сохранить игру', 'Save game'), '', 'aria-haspopup="dialog"') : ''}
-          ${button('menuNewGame', current || inStory ? Plus : Play, tr('Новая игра', 'New game'), current || inStory ? '' : tr('В одиночку', 'Solo story'))}
+          ${showContinue ? button('menuContinue', Play, tr('Продолжить', 'Continue'), current ? slotName(current) + ' · ' + saveClock(current) : title) : ''}
+          ${paused && inStory ? button('menuSave', Save, tr('Сохранить игру', 'Save game'), '', 'aria-haspopup="dialog"') : ''}
+          ${button('menuNewGame', current || active ? Plus : Play, tr('Новая игра', 'New game'), current || inStory ? '' : tr('В одиночку', 'Solo story'))}
           ${button('menuLoad', FolderOpen, tr('Загрузить игру', 'Load game'), '', saves.length ? '' : 'disabled')}
           ${multiplayer ? button('menuTogether', UsersRound, tr('Начать вместе', 'Start together')) : ''}
         </div>
-        ${walking ? '' : '<div class="menuActions freeWalk">' + button('menuExplore', Trees, tr('Просто гулять', 'Explore'), tr('Свободная прогулка', 'Free roam')) + '</div>'}`}
+        ${active === 'explore' ? '' : '<div class="menuActions freeWalk">' + button('menuExplore', Trees, tr('Просто гулять', 'Explore'), tr('Свободная прогулка', 'Free roam')) + '</div>'}`}
       <div class="menuTools">
         <button id="menuSettings" aria-haspopup="dialog">${icon(Settings, 18)}${tr('Настройки', 'Settings')}</button>
         <button id="menuLanguage" lang="${tr('en', 'ru')}">${icon(Globe, 18)}${tr('English', 'Русский')}</button>
@@ -75,7 +84,7 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
       if (!id) deletedOriginal = true
       const index = saves.findIndex(row => row.id === id)
       draw()
-      menu.querySelector(listing ? '#saved' + Math.min(index, saves.length - 1) : '#menuNewGame').focus()
+      menu.querySelector(listing ? '#saved' + Math.min(index, saves.length - 1) : '.primary').focus()
     }, inStory ? crew : undefined)
     menu.scrollTop = 0
   }
@@ -83,7 +92,7 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
     if (mode !== game) return enterGame(mode)
     menu.remove()
     app.inert = false
-    begin()
+    begin(interrupted?.view)
   }
   function resume(row) {
     if (inStory && row.id === crew) return launch(game)
@@ -101,6 +110,7 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
     if (!b || b.disabled) return
     if (b.dataset.slot != null) return resume(saves[+b.dataset.slot])
     switch (b.id) {
+      case 'menuResume': return launch(game)
       case 'menuContinue': return inStory ? launch(game) : resume(current)
       case 'menuSave': return save(() => {
         draw()
