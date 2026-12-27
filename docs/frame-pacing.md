@@ -53,13 +53,14 @@ Each case starts in a fresh browser context on a clear summer day. Desktop uses 
 | `quarry` | Raise and lower binoculars twice on the upper rim of the Western quarry. Verify each change in field of view and the original position and heading. |
 | `bridge` | Open the map with M at the marsh footbridge and return to walking. Repeat and check that both visits restore the view. |
 | `stadium` | At the school stadium, check the wristwatch and wave, then repeat. Verify the active pose and the return to rest each time. |
+| `church` | Check the same gestures twice on the church ridge facing across town. This view puts more of the landscape in each frame. |
 | `night` | Start at [the courtyard](http://127.0.0.1:5177/#walk=61.12220847,29.88232697,206.7,4,72). After three seconds in the daytime walk, select Night and record the next three seconds. Verify the time changed in place. |
 
 Run the optional shore, quarry, map and gesture checks together with
-`python tools/profile_hitches.py dist --case swim --case quarry --case bridge --case stadium --device desktop --diagnostics --gap-limit-ms 1000 --timeout 600`.
+`python tools/profile_hitches.py dist --case swim --case quarry --case bridge --case stadium --case church --device desktop --diagnostics --gap-limit-ms 1000 --timeout 600`.
 These cases use keyboard input, including on a touch viewport. The map case includes both opening and closing in each sample.
 
-With `--diagnostics`, every `swim`, `quarry` and `stadium` phase also measures from the first key event to the first 3D scene submission (`submitMs`) and observed GPU completion (`redrawMs`). The WebGL fence includes queued work and polling delay. A skipped draw does not count. A submission must occur within its phase, but completion may follow the next input. The runner checks outstanding fences after all phases, leaving input durations and frame intervals unchanged. This measures the first new frame, which may precede the full gesture or dive. The map uses a 2D canvas, so `bridge` only checks frame intervals and game state.
+With `--diagnostics`, every `swim`, `quarry`, `stadium` and `church` phase also measures from the first key event to the first 3D scene submission (`submitMs`) and observed GPU completion (`redrawMs`). The WebGL fence includes queued work and polling delay. A skipped draw does not count. A submission must occur within its phase, but completion may follow the next input. The runner checks outstanding fences after all phases, leaving input durations and frame intervals unchanged. This measures the first new frame, which may precede the full gesture or dive. The map uses a 2D canvas, so `bridge` only checks frame intervals and game state.
 
 To check for pauses while walking past the shop, run
 `python tools/profile_hitches.py dist --case storefront --device desktop --diagnostics --gap-limit-ms 1000`.

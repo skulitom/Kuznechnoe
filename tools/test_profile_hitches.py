@@ -37,7 +37,7 @@ class TestHitches(unittest.TestCase):
                 profile.validate('swim', data)
 
     def test_new_actions_must_repeat_and_restore_the_walk(self):
-        for case in ('quarry', 'bridge', 'stadium'):
+        for case in ('quarry', 'bridge', 'stadium', 'church'):
             start = walk(profile.starts[case])
             if case == 'quarry':
                 start.update(lens=False, fov=72)

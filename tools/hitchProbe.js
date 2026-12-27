@@ -2,6 +2,7 @@
 // from inside the frame loop so the test runner's IPC never paces the walk.
 async ({scenario, entrance, finger, courtyard, upstairs}) => {
   const frame = () => new Promise(requestAnimationFrame)
+  const gestures = scenario === 'stadium' || scenario === 'church'
   const state = () => {
     const game = JSON.parse(render_game_to_text())
     const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight, weather, elevation} = game
@@ -10,7 +11,7 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     if (scenario === 'station') Object.assign(view, {weather, elevation})
     if (scenario === 'swim') Object.assign(view, {wading: game.wading, swimming: game.swimming, diving: game.crouching, eye: game.eyeHeight})
     if (scenario === 'quarry') Object.assign(view, {lens: game.phone.binoculars, fov: game.verticalFov})
-    if (scenario === 'stadium') Object.assign(view, {wrist: !document.querySelector('#wristGlance').hidden, waving: !!game.together.waving})
+    if (gestures) Object.assign(view, {wrist: !document.querySelector('#wristGlance').hidden, waving: !!game.together.waving})
     return view
   }
   const key = (key, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {
@@ -21,7 +22,7 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     key(name, false)
   }
   const start = state(), results = {}, profile = window.walkProfiler
-  const action = profile && ['swim', 'quarry', 'stadium'].includes(scenario)
+  const action = profile && (gestures || scenario === 'swim' || scenario === 'quarry')
   const completions = []
   async function measure(name, play, delay = 0) {
     const gaps = [], origin = state(), frames = profile && []
@@ -284,7 +285,7 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
       })
       results[visit].opened = opened
     }
-  } else if (scenario === 'stadium') {
+  } else if (gestures) {
     for (const name of ['watch', 'wave', 'watch-again', 'wave-again']) {
       const watch = name.startsWith('watch')
       let pose

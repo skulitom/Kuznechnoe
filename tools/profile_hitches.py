@@ -21,6 +21,7 @@ starts = {
     'quarry': '61.12962299,29.83262015,295,8,72',  # upper rim
     'bridge': '61.12395962,29.86519540,239.7,4,72',  # marsh footbridge
     'stadium': '61.12681693,29.87570087,41,4,72',  # school stadium
+    'church': '61.11887185,29.88939321,272,4,72',  # across town from the church ridge
     'power': '61.12407869,29.86998330,270.3903,4,72',  # west along the garage road
     'station': '61.11328590,29.87463406,144.7967,4,72',  # railPoint(20, 0)
     'storefront': '61.12280941,29.88457157,311.6177,4,72',
@@ -156,7 +157,7 @@ def validate(scenario, data):
     check_view(start, starts[scenario])
     for name, row in rows.items():
         require(row['end']['mode'] == 'walk' and len(row['gaps']) >= 10, f'Incomplete {name} sample')
-        if scenario in ('swim', 'quarry', 'stadium') and 'frames' in row:
+        if scenario in ('swim', 'quarry', 'stadium', 'church') and 'frames' in row:
             # A slow first draw may finish after the next input.
             # Only submission must be inside the first interval with a draw.
             first = next((i for i, frame in enumerate(row['frames']) if frame['calls']), None)
@@ -237,9 +238,10 @@ def validate(scenario, data):
         beach = ashore['end']
         require(not beach['wading'] and not beach['swimming'] and beach['eye'] > 1.5
                 and beach['z'] < shallows['z'], 'Did not return to dry land')
-    elif scenario in ('quarry', 'bridge', 'stadium'):
+    elif scenario in ('quarry', 'bridge', 'stadium', 'church'):
+        gestures = ['watch', 'wave', 'watch-again', 'wave-again']
         phases = {'quarry': ['zoom', 'wide', 'zoom-again', 'wide-again'],
-                  'bridge': ['first', 'repeat'], 'stadium': ['watch', 'wave', 'watch-again', 'wave-again']}
+                  'bridge': ['first', 'repeat'], 'stadium': gestures, 'church': gestures}
         require(list(rows) == phases[scenario], f'Incomplete {scenario} actions')
         for name, row in rows.items():
             end = row['end']
@@ -391,7 +393,7 @@ def main():
     launch.add_argument('--channel', help='Use chrome for the installed browser')
     launch.add_argument('--executable-path', help='Path to an installed Chromium executable')
     parser.add_argument('--mobile-cpu', type=float, default=4, help='Mobile CPU slowdown factor')
-    parser.add_argument('--diagnostics', action='store_true', help='Record frame details and swim, quarry and stadium redraw times')
+    parser.add_argument('--diagnostics', action='store_true', help='Record frame details and swim, quarry, stadium and church redraw times')
     parser.add_argument('--require-gpu', action='store_true', help='Reject known software or undisclosed renderers')
     parser.add_argument('--runs', type=int, default=1)
     parser.add_argument('--timeout', type=int, default=180, help='Seconds per load or scenario')
