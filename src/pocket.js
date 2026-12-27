@@ -291,10 +291,11 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   // The numbers in use, and those the player picked for things by hand. A thing
   // comes back to a picked number if that is still free.
-  const slots = numbers(data.slots), chosen = numbers(data.chosen)
+  const chosen = numbers(data.chosen)
+  let slots = numbers(data.slots)
   // Loose stacks can have a deliberate place beyond the number row.
   // Wearables without an in-hand action can occupy any square.
-  const layout = new Map()
+  let layout = new Map()
   for (const [id, pos] of Object.entries(data.layout ?? {})) {
     if (!validPlace(id, pos) || pos < slotKeys.length && !gearSlots.has(id) ||
         Object.values(slots).includes(slotKeys[pos]) || [...layout.values()].includes(pos)) continue
@@ -303,6 +304,51 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   let carrying = []
   const owner = digit => Object.keys(slots).find(id => slots[id] === digit)
+  function fillKeys(here) {
+    let moved = false
+    for (const id of here) {
+      if (slots[id] || layout.has(id)) continue
+      const digit = [chosen[id], ...slotKeys].find(digit => digit && !owner(digit) && ![...layout.values()].includes(slotKeys.indexOf(digit)))
+      if (digit) moved = !!(slots[id] = digit)
+    }
+    return moved
+  }
+  // Only put carried stacks back. A missing stack leaves its key free for
+  // everyday use. Displaced stacks get first choice of the vacated keys,
+  // then the grid finds them a loose cell. Nothing changes clips or stock.
+  function restoreKeys(set) {
+    const returning = Object.keys(set).filter(id => carrying.includes(id) && slots[id] !== set[id])
+    if (!returning.length) return false
+    const digits = returning.map(id => set[id])
+    const displaced = Object.keys(slots).filter(id => digits.includes(slots[id]) && !returning.includes(id))
+    for (const [id, pos] of layout) if (returning.includes(id) || digits.includes(slotKeys[pos])) layout.delete(id)
+    for (const id of displaced) delete slots[id]
+    for (const id of returning) slots[id] = set[id]
+    fillKeys(displaced)
+    return true
+  }
+  function changeKeySet(n, record) {
+    if (!Number.isInteger(n) || n < 1 || n > (crafts.get('organizer') ?? 0)) return false
+    const previous = keySets.get(n), active = activeKeySet, keys = slots, cells = layout
+    if (record) {
+      const set = numbers(slots)
+      if (!Object.keys(set).length) return false
+      keySets.set(n, set)
+    } else {
+      if (!previous) return false
+      slots = { ...slots }
+      layout = new Map(layout)
+      restoreKeys(previous)
+    }
+    activeKeySet = n
+    if (save(true)) return true
+    if (previous) keySets.set(n, previous)
+    else keySets.delete(n)
+    activeKeySet = active
+    slots = keys
+    layout = cells
+    return false
+  }
   // Called with everything carried now, each time someone looks at the numbers.
   function settle(here, state) {
     let moved = false
@@ -320,15 +366,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     }
     carrying = here
     for (const id of Object.keys(slots)) if (!here.includes(id)) moved = delete slots[id]
-    for (const id of here) {
-      if (slots[id] || layout.has(id)) continue
-      const digit = [chosen[id], ...slotKeys].find(digit => digit && !owner(digit) && ![...layout.values()].includes(slotKeys.indexOf(digit)))
-      if (digit) moved = !!(slots[id] = digit)
-    }
-    if (moved) save()
+    if (activeKeySet && crafts.get('organizer') === 2 && restoreKeys(keySets.get(activeKeySet))) moved = true
+    if (fillKeys(here) || moved) save()
   }
   function assignSlot(id, digit) {
     if (!carrying.includes(id) || !isDigit(digit) || digit === slots[id]) return
+    activeKeySet = 0
     const other = owner(digit)
     const old = layout.get(id)
     layout.delete(id)
@@ -344,6 +387,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     for (const [id, pos] of moves) {
       if (!validPlace(id, pos)) continue
       const digit = slotKeys[pos]
+      if (digit || slots[id] || layout.get(id) < slotKeys.length) activeKeySet = 0
       for (const [item, at] of layout) if (at === pos || item === id) layout.delete(item)
       delete slots[id]
       delete chosen[id]
@@ -410,6 +454,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     const grade = data.crafts?.[id] ?? (id === 'pouch' ? data.crafts?.picker : 0)
     if (Number.isInteger(grade) && craftStep(id, grade)) crafts.set(id, grade)
   }
+  const keySets = new Map()
+  for (let n = 1; n <= (crafts.get('organizer') ?? 0); n++) {
+    const set = numbers(data.keySets?.[n])
+    if (Object.keys(set).length) keySets.set(n, set)
+  }
+  let activeKeySet = keySets.has(data.activeKeySet) ? data.activeKeySet : 0
   if (!neural && !pairs.has('felt')) fitted.delete('felt')
   const layers = known(story() && data.layers, ['coat', 'hands', 'legs'])
   if (!linked || !neural && !layers.has('coat')) fitted.delete('coat')
@@ -846,6 +896,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(layout.size && { layout: Object.fromEntries(layout) }),
       ...(Object.keys(slots).some(id => kept.has(id)) && { slots: numbers(slots) }),
       ...(Object.keys(chosen).some(id => kept.has(id)) && { chosen: numbers(chosen) }),
+      ...(keySets.size && { keySets: Object.fromEntries([...keySets].map(([n, set]) => [n, { ...set }])) }),
+      ...(activeKeySet && { activeKeySet }),
       ...(lenses !== 1 && { lenses }),
       ...(cans.size && { cans: [...cans] }),
       ...(rockets && { rockets }),
@@ -1080,6 +1132,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       if (layout.delete(id)) save()
     },
     itemAt: owner,
+    keySet: n => keySets.has(n) ? { ...keySets.get(n) } : null,
+    get activeKeySet() { return activeKeySet },
+    saveKeySet: n => changeKeySet(n, true),
+    recallKeySet: n => changeKeySet(n, false),
     settle,
     assignSlot,
     get lenses() { return lenses },

@@ -11,6 +11,7 @@ import { friendsWalk } from './walkLink.js'
 import { maxEarshot } from './nearbySound.js'
 import { trailWalker } from './trailWalker.js'
 import { heldItem } from './pocket.js'
+import { finderWalk } from './pocketFinder.js'
 import { markerColor, partySize } from './partyPlayers.js'
 import { waveDuration, wavePose } from './wave.js'
 import { strikeTime } from './pals.js'
@@ -53,6 +54,8 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
   let yaw, pitch, back = false
   const actionChanged = poseActions()
   const visitors = new Map()
+  const finder = finderWalk({ party: () => party, visit: slot => visitors.get(slot)?.visit,
+    online: slot => mode === 'connected' && !away && !waiting() && ways.get(slot)?.way !== 'searching' })
   // A friend's arm swings as something leaves their hand, and their thumb flicks a bur.
   function throws(slot, what, force = 1) {
     const avatar = visitors.get(slot)?.avatar
@@ -569,6 +572,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     },
     onItems(item) {
       keeping = Math.min(keeping, 2)
+      finder.dropped(item)
       if (item?.legs && item.by != null && item.by !== party.slot) {
         const [, , , a, b, c] = item.legs[0]
         throws(item.by, item.k, (Math.hypot(a, b, c) - 3) / 11)
@@ -624,6 +628,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
         }
         if (old) others[index] = current
         else {
+          entry.visit = {}
           welcome(slot)
           others.push(current)
           others.sort((a, b) => a.slot - b.slot)
@@ -683,6 +688,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     changed(next, code, why) {
       const was = mode
       mode = next
+      if (!party.active || next === 'connecting' || next === 'returning') finder.reset()
       pass = code
       // Whoever comes after the last friend has left for good does not know of any hiding.
       clearTimeout(alone)
@@ -1311,6 +1317,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     askHome: party.askHome,
     pickUp: party.pickUp,
     get drops() { return party.drops },
+    get finder() { return finder },
     blast: party.blast,
     lightning: party.lightning,
     dark: party.dark,
