@@ -1084,6 +1084,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function paperSeen(id, back = false) {
     return hasPaper(id) && typeof back === 'boolean' && seen(id, back)
   }
+  // Tuning the set is enough, even while the reply is still shown as pending.
+  const canMatchDoors = () => (claim.stage === 'return' || claim.stage === 'sent') &&
+    paperSeen('duplicate') && paperSeen('tracing-call')
   // When inspection files a discovery, let its own transaction commit both.
   function markPaperSeen(id, back = false, commit) {
     if (!hasPaper(id) || typeof back !== 'boolean') return false
@@ -1568,6 +1571,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     knows: id => learned.has(id),
     learn(id, required = false) {
       if (!story() || !knownActions.includes(id) || learned.has(id)) return false
+      if (id === 'door-sketch' && !canMatchDoors()) return false
       learned.add(id)
       if (save(required)) return true
       learned.delete(id)
@@ -1750,6 +1754,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return from
     },
     get claimStage() { return claimStage() },
+    get canMatchDoors() { return canMatchDoors() },
     hasPaper, paperSeen, markPaperSeen,
     get papers() { return story() ? paperIds.filter(hasPaper) : [] },
     paperData: id => id === 'duplicate' && hasPaper(id) ? duplicateSource : undefined,
