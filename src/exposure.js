@@ -14,8 +14,11 @@ export const drinkProtection = id => hot.has(id) ? 'cold' : cool.has(id) ? 'heat
 // One signed scale, from cold to heat. A drink can ease a chill but never
 // pushes the wearer into the opposite extreme. Refill, don't stack.
 export function sip(t, id) {
-  const drink = drinkProtection(id)
-  if (!drink) return
+  drinkAgainst(t, drinkProtection(id))
+}
+
+export function drinkAgainst(t, drink) {
+  if (drink !== 'cold' && drink !== 'heat') return
   t.drink = drink
   t.left = 60
   if (drink === 'cold' ? t.strain < 0 : t.strain > 0)

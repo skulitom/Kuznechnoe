@@ -2,7 +2,7 @@ import { tokenArt } from './collection.js'
 import { craftArt } from './craftArt.js'
 import { craftStep, projectIds } from './craftPlan.js'
 import {
-  PanelsTopLeft, Navigation,
+  PanelsTopLeft, Navigation, PackageOpen, Search,
   Backpack, Bandage, BicepsFlexed, Binoculars, BookOpen, Check, Crosshair, PawPrint, ChevronDown, CircleCheck, Coffee, Droplet, Ear, Flower2,
   Flashlight, Footprints, Hand, HardHat, Heart, HeartCrack, Hourglass, IceCreamCone, Leaf, Link, MapPinned, Thermometer, Wallet, Watch, ShieldCheck, Shirt, Snowflake, Waves,
 } from 'lucide'
@@ -137,12 +137,13 @@ function ailments(s, h) {
 
 const rangefinder = s => s.sighted && s.binoculars && s.mode === 'walk' && !s.target && story()
 const craftIcon = { light: Flashlight, pouch: Backpack, pole: Footprints, tracker: PawPrint, laser: Crosshair, ledger: Wallet, guide: BookOpen,
-  organizer: PanelsTopLeft, finder: Navigation, wraps: Hand, pads: ShieldCheck, sling: Backpack }
+  organizer: PanelsTopLeft, finder: Navigation, wraps: Hand, pads: ShieldCheck, sling: Backpack,
+  roll: PackageOpen, viewer: Search, flask: Droplet }
 function characterBenefits(s, bag, helmet) {
   const list = []
   for (const id of projectIds) {
     const step = craftStep(id, bag.craftGrade?.(id))
-    if (step && (id !== 'light' || s.flashlight) && (id !== 'laser' || s.laserOn)) list.push([craftIcon[id],
+    if (step && (id !== 'light' || s.flashlight) && (id !== 'laser' || s.laserOn) && (id !== 'viewer' || s.viewerGrade)) list.push([craftIcon[id],
       tr(...step.name), tr(...step.effect)])
   }
   if (helmet) list.push([HardHat, tr('Защита головы', 'Head protection'), tr('Каска смягчает удары камней.', 'Your helmet cushions falling rocks.')])

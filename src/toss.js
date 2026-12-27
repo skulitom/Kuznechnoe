@@ -565,8 +565,12 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     const before = along(item, age - .03, {})
     return item.legs[spot.leg].length !== 5 && hypot(before.x - s.x, before.z - s.z) > far && clearCatch(dx, high, dz, y)
   }
-  // Everything empty goes into the bin in front of you, a few of them in sight.
-  const empties = () => bag.rests().reduce((n, id) => n + bag.portions(id), 0)
+  // A pinned recipe can keep just one bottle from a whole stack.
+  const empties = () => {
+    let count = 0
+    for (const n of bag.partsRoll().spare.values()) count += n
+    return count
+  }
   const bin = () => empties() ? opening() : undefined
   const opening = () => quiet() && held === undefined && !eating() ? binAhead(bins, { x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z }, s.yaw, s.pitch) : undefined
   function tidy() {
@@ -576,12 +580,15 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
       const count = empties(), earned = bag.recycleEmpties(s.overnight?.gear)
       recycled(earned, to)
       if (!earned) return
-      if (isRest(s.food)) hold(null)
+      if (isRest(s.food) && !bag.portions(s.food)) hold(null)
       for (let i = 0; i < count; i++) bag.bin()
       return true
     }
     let n = 0, lies = filled(to.i)
-    for (const k of [...(isRest(s.food) ? [s.food] : []), ...bag.rests()]) while (bag.eatFood(k)) {
+    const { spare } = bag.partsRoll()
+    const keys = [...spare.keys()].reverse()
+    if (spare.has(s.food)) keys.unshift(...keys.splice(keys.indexOf(s.food), 1))
+    for (const k of keys) for (let left = spare.get(k); left && bag.eatFood(k); left--) {
       if (n >= 5) continue
       const from = launch(0), t = .4 + .13 * n++
       if (lies >= holds(to)) {
@@ -595,7 +602,7 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
       send({ k, r: 1, x, y, z, b: to.i, a: leaning(to, { x, z }), s: floor(random() * 1e6),
         legs: [[from.x - x, from.y - y, from.z - z, (x - from.x) / t, (y - from.y) / t + gravity / 2 * t, (z - from.z) / t, t]] })
     }
-    if (isRest(s.food)) {
+    if (isRest(s.food) && !bag.portions(s.food)) {
       s.fling = s.flung = 0
       after = null
     }

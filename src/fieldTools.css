@@ -140,3 +140,54 @@
   font-size: 12px;
 }
 #pocketSignal span { font-size: 13px; font-variant-numeric: tabular-nums; color: #ffda98 }
+
+.craftCards [data-project=roll] .craftTitle {
+  background: radial-gradient(circle at 82% 58%, #f49e514d, transparent 48%), #874d351c;
+}
+.craftCards [data-project=flask] .craftTitle {
+  background: radial-gradient(circle at 82% 55%, #51cfff4d, transparent 46%), #3593a51a;
+}
+.craftCards [data-project=viewer] .craftTitle {
+  background: radial-gradient(circle at 81% 55%, #a4e37647, transparent 46%), #53b27c15;
+}
+.phone .screen button[data-viewer][aria-pressed=true] { background: var(--highlight); color: #102e32 }
+.craftTitle span svg { margin-left: 7px; vertical-align: middle }
+.partChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+  gap: 8px;
+  margin: 15px 0;
+}
+.phone .partChoices button {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 18px;
+  text-align: left;
+  gap: 12px;
+  padding: 10px;
+  background: #091b2480;
+  border: 1px solid #acc8d42e;
+  color: #e2edf4;
+  overflow-wrap: anywhere;
+}
+.phone .partChoices button[aria-pressed=true] { background: #68ddc420 }
+.partChoices .craftArt { width: 44px; height: 44px }
+.partChoices b { font-size: 15px }
+.partChoices button > svg:last-child { opacity: .5 }
+.partChoices [aria-pressed=true] > svg:last-child { opacity: 1; color: var(--highlight); fill: currentColor }
+.partChoices small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 9px;
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 450;
+  color: #bcd3d9;
+}
+.partChoices small span { display: inline-flex; align-items: center; gap: 3px; color: #ffd395 }
+.partChoices small .keptPart { color: var(--highlight) }
+dialog.glass.phone:has(.flaskTool) { width: min(516px, 95vw) }
+.flaskTool { max-width: 440px }
+.flaskTool .toolIntro div { flex: 1 }
+.flaskTool .keyActions { flex-wrap: wrap; gap: 6px }
+.phone .flaskTool button { flex: 1; padding-inline: 9px }
+.phone .flaskTool [data-flask=drink]:enabled { background: var(--highlight); color: #102e32 }

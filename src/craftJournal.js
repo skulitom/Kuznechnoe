@@ -14,10 +14,11 @@ const localShop = () => tr('Продукты у станции', 'Station grocer
 export function moneyBook(bag, icon, bearing, inside) {
   const book = bag.ledger
   const row = (label, value) => `<div><dt>${label}</dt><dd>${money(value)}</dd></div>`
-  const amount = bag.returnValue
+  const amount = bag.returnValue, kept = bag.keptEmpties(true)
   const slip = bag.craftGrade('ledger') === 2 ? `<section class="returnSlip">
     <h3>${icon(Store)}${localShop()}<small>${inside ? tr('Вы здесь', 'You’re here') : bearing(grocery)}</small></h3>
-    <p>${tr('Сдать все пустые бутылки, банки и жестянки по ', 'Return all empty bottles, jars and tins for ')}${containerRate}${tr(' ₽ за штуку.', ' ₽ each.')}</p>
+    <p>${tr('Сдать пустые бутылки, банки и жестянки по ', 'Return empty bottles, jars and tins for ')}${containerRate}${tr(' ₽ за штуку.', ' ₽ each.')}
+      ${kept ? tr('В пенале', 'Kept for crafting') + ' · ' + kept : ''}</p>
     <button data-cash-in="${amount}" ${inside && amount ? '' : 'disabled'}>${tr('Сдать', 'Return')} · ${amount / containerRate} × ${containerRate} ₽ = ${amount} ₽</button>
     <p role="status">${!amount ? tr('Нет подходящей тары.', 'No eligible containers.') :
       inside ? tr('Сдавайте только то, что не понадобится для сборки.', 'Keep any you still need for crafting.') :

@@ -112,9 +112,40 @@ export const projects = {
       effect: ['Теперь можно ловить вещи прямо в сумку, даже если в руке другой предмет. В сумке должно быть место.',
         'Catch supplies into your bag while holding an ordinary item. You still need room in the bag.'] },
   ],
+  roll: [
+    { base: 'tetrad', material: 'carton',
+      name: ['Пенал для деталей', 'Parts roll'],
+      effect: ['Закрепите один проект. При массовой сдаче тары в пенале останется упаковка для следующего шага.',
+        'Pin 1 project. Keep the empties for its next step when you recycle or return containers in bulk.'] },
+    { base: 'roll', material: 'tin',
+      name: ['Двойной пенал', 'Twin parts roll'],
+      effect: ['Закрепите 2 проекта. Пенал сохранит упаковки и для сборки, и для улучшений.',
+        'Pin 2 projects. Set aside empties for both the initial build and the upgrades.'] },
+  ],
+  flask: [
+    { base: 'carton', material: 'jar',
+      name: ['Походная фляга', 'Trail flask'],
+      effect: ['Наберите воду на кухне. Холодная вода даёт +1 к защите от жары на 60 с. Согрейте её у костра для защиты от холода.',
+        'Fill at the kitchen tap. Cool water gives +1 heat resistance for 60 s. Warm it at a campfire for +1 cold resistance instead.'] },
+    { base: 'flask', material: 'cup',
+      name: ['Фляга с кружкой', 'Flask with cup'],
+      effect: ['Запас на 2 глотка. Каждый глоток обновляет время действия, сила эффекта остаётся прежней.',
+        'Carry 2 servings. Each drink refreshes the timer. The bonus stays at +1.'] },
+  ],
+  viewer: [
+    { base: 'tetrad', material: 'bottle',
+      name: ['Лупа для купюр', 'Banknote lens'],
+      effect: ['Днём смотрите вперёд через лупу. На купюрах в пределах 10 м блеснёт защитная полоса.',
+        'Use in daylight to see the security strip glint on banknotes in front of you within 10 m.'] },
+    { base: 'viewer', material: 'wrapper',
+      name: ['Лупа с отражателем', 'Wide-angle lens'],
+      effect: ['Обзор шире, дальность 20 м. Ночью включите фонарик. Поднимайте купюры как обычно.',
+        'Scan a wider area up to 20 m away. Switch on your flashlight at night. Pick notes up as usual.'] },
+  ],
 }
 
 export const projectIds = Object.keys(projects)
+export const craftAvailable = id => story() || !['ledger', 'flask', 'viewer'].includes(id)
 export const craftStep = (id, grade) => Object.hasOwn(projects, id) && projects[id][grade - 1]
 
 export function matchesPart(part, material) {
@@ -127,7 +158,7 @@ export function canCraft(bag, id, grade, part, base) {
   const step = craftStep(id, grade)
   const available = item => bag.portions(item) > 0 && !bag.lent.has(item)
   if (!step || grade !== bag.craftGrade(id) + 1 || !matchesPart(part, step.material) || !available(part)) return false
-  if (id === 'ledger' && !story()) return false
+  if (!craftAvailable(id)) return false
   if (step.base === 'carton') return matchesPart(base, 'carton') && available(base)
   if (step.base === 'tetrad') return base === 'tetrad' && available(base)
   if (base !== undefined && base !== step.base) return false

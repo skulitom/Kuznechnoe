@@ -1,7 +1,8 @@
 import { previewWalker } from './previewWalker.js'
 import { fittingRoom } from './fittingRoom.js'
 import { finderView, organizerView } from './fieldTools.js'
-import { craftBook } from './craftBook.js'
+import { craftBook, flaskView, rollView } from './craftBook.js'
+import { flaskOptions } from './flask.js'
 import { craftStep } from './craftPlan.js'
 import { notebook } from './notebook.js'
 import './fieldNotebook.css'
@@ -262,7 +263,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, craft, toggleLaser, finder, atGrocer, returnContainers, reduced, aid, returnTo, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
+export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, reduced, aid, returnTo, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
   let page, basePage, reading, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
   // The same Lucide shapes recur in slots, actions and the live mirror.
@@ -352,6 +353,12 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   const tick = (items, used) => {
     if (modal.querySelector('[data-inspection][data-item=token]')) return
     if (page === 'craft' && reading === 'finder') return updateFinder()
+    if (page === 'craft' && reading === 'flask') {
+      // The tap or fire can go out while another player is here.
+      const options = flaskOptions(s, bag)
+      for (const b of modal.querySelectorAll('[data-flask]')) b.disabled = !options[b.dataset.flask]
+      return
+    }
     showWatch(modal, s, bag)
     if (page === 'inventory') {
       const slip = modal.querySelector('.daySlip')
@@ -992,6 +999,36 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         if (toggleLaser()) modal.close()
         return
       }
+      if (b.hasAttribute('data-viewer')) {
+        if (toggleViewer()) modal.close()
+        return
+      }
+      if (reading === 'roll' && b.dataset.pinProject) {
+        const body = root.querySelector('.craftJournal'), top = body.scrollTop
+        const id = b.dataset.pinProject
+        const ok = bag.pinProject(id, b.getAttribute('aria-pressed') !== 'true')
+        body.innerHTML = rollView(bag, icon)
+        if (!ok) body.querySelector('[role=status]').textContent = tr('Не удалось сохранить изменения.', 'Couldn’t save changes.')
+        body.scrollTop = top
+        const target = body.querySelector(`[data-pin-project="${id}"]`)
+        target?.focus({ preventScroll: true })
+        target?.scrollIntoView({ block: 'nearest' })
+        return
+      }
+      if (reading === 'flask' && b.dataset.flask) {
+        const action = b.dataset.flask, hot = bag.flask?.kind === 'hot'
+        const ok = flaskAction(action)
+        const body = root.querySelector('.craftJournal')
+        body.innerHTML = flaskView(s, bag, icon)
+        const status = body.querySelector('[role=status]')
+        if (!ok) status.textContent = tr('Проверьте место и сохранение.', 'Check your position and save.')
+        else if (action === 'drink') status.textContent = hot ?
+          tr('Защита от холода +1 · 60 с', 'Cold resistance +1 · 60 s') :
+          tr('Защита от жары +1 · 60 с', 'Heat resistance +1 · 60 s')
+        const next = body.querySelector('[data-flask]:enabled') ?? root.querySelector('[data-craft-back]')
+        next.focus({ preventScroll: true })
+        return
+      }
       if (b.dataset.read) {
         reading = b.dataset.read
         return render('craft')
@@ -1039,9 +1076,9 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
           focus.focus({ preventScroll: true })
           if (more) more.scrollIntoView({ block: 'nearest' })
           else root.querySelector('.craftBody').scrollTop = 0
-        } else if (['laser', 'organizer', 'finder'].includes(make)) {
+        } else if (['laser', 'organizer', 'finder', 'roll', 'flask', 'viewer'].includes(make)) {
           // The action appears in the card heading, above the old Craft button.
-          const use = root.querySelector(`[data-project=${make}] :is([data-laser], [data-read])`)
+          const use = root.querySelector(`[data-project=${make}] :is([data-laser], [data-read], [data-viewer])`)
           use?.focus({ preventScroll: true })
           use?.scrollIntoView({ block: 'center', inline: 'nearest' })
         }

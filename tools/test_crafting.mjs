@@ -156,3 +156,79 @@ test('a clean kit rejects story parts, malformed grades and skipped steps', () =
   assert.equal(bag.craft('constructor', 1, tin), false)
   assert.deepEqual(bag.state(), before)
 })
+
+const jar = remainder('honey')
+const gear = [
+  ['roll', 'tetrad', carton, tin],
+  ['viewer', 'tetrad', bottle, foil],
+  ['flask', carton, jar, cup],
+]
+for (const mode of ['explore', 'tuesday']) {
+  test(mode + ' offers the parts roll in either order and only offers climate and banknote tools in story', () => {
+    const { s, bag, pick, join, load } = kit(mode)
+    for (const part of ['tetrad', carton, carton, tin, bottle, foil, jar, cup]) bag.buyFood(part)
+    const page = craftBook(s, bag, () => '')
+    for (const [id, base, part, extra] of gear) {
+      const available = mode === 'tuesday' || id === 'roll'
+      assert.equal(page.includes('data-project="' + id + '"'), available)
+      if (!available) {
+        assert.equal(pick(base, part)?.action, undefined)
+        assert.equal(bag.craft(id, 1, part, base), false)
+        continue
+      }
+      assert.equal(pick(base, part).project, id)
+      const row = pick(part, base)
+      assert.equal(row.project, id)
+      assert.ok(join(part, row))
+      assert.ok(join(extra, pick(extra, id)))
+      assert.equal(load().craftGrade(id), 2)
+    }
+    assert.equal(bag.neural, false)
+  })
+}
+
+test('one pocket follows the next step and releases the pin when the project is done', () => {
+  const { bag, load } = kit('explore', 1, { crafts: { roll: 1 }, food: { [carton]: 1, [bottle]: 1, [packet]: 1 } })
+  assert.equal(bag.pinProject('flask', true), false)
+  assert.equal(bag.pinProject('wraps', true), true)
+  assert.equal(bag.pinProject('pads', true), false)
+  assert.deepEqual([...load().partsRoll().spare], [[packet, 1]])
+  assert.ok(bag.craft('wraps', 1, bottle, carton))
+  assert.equal(load().partsRoll().spare.size, 0)
+  assert.ok(bag.craft('wraps', 2, packet, 'wraps'))
+  assert.equal(load().partsRoll().reserved.size, 0)
+  assert.equal(bag.pinProject('wraps', true), false)
+  assert.equal(bag.pinProject('pads', true), true)
+})
+
+test('a shared bottle goes to a current build before a future upgrade and stays available to hand over', () => {
+  const { bag } = kit('tuesday', 1, { crafts: { roll: 2 }, food: { [carton]: 2, [bottle]: 1, [cup]: 1 } })
+  assert.ok(bag.pinProject('tracker', true))
+  assert.ok(bag.pinProject('wraps', true))
+  const { reserved, spare } = bag.partsRoll()
+  assert.equal(spare.size, 0)
+  assert.deepEqual(reserved.get('tracker').map(p => p.part), [carton, cup, undefined])
+  assert.deepEqual(reserved.get('wraps').map(p => p.part), [carton, bottle, undefined])
+  assert.ok(bag.eatFood(bottle))
+  assert.equal(bag.partsRoll().reserved.get('wraps')[1].part, undefined)
+  bag.borrow(bottle)
+  assert.equal(bag.partsRoll().reserved.get('wraps')[1].part, undefined)
+  bag.giveBack(bottle)
+  bag.buyFood(bottle, 3)
+  assert.equal(bag.partsRoll().spare.get(bottle), 1)
+  assert.ok(bag.pinProject('tracker', false))
+  assert.equal(bag.partsRoll().spare.get(bottle), 2)
+})
+
+test('damaged saves, duplicate pins and failed writes cannot create or lose protection', () => {
+  const { bag, block, load } = kit('tuesday', 1, { crafts: { roll: 2, guide: 2, wraps: 1 },
+    partPins: ['guide', '__proto__', 'wraps', 'wraps', 'pads', 'flask'], food: { [packet]: 1 } })
+  const pins = () => [...bag.partsRoll().reserved.keys()]
+  assert.deepEqual(pins(), ['wraps', 'pads'])
+  block()
+  assert.equal(bag.pinProject('pads', false), false)
+  assert.equal(bag.craft('wraps', 2, packet, 'wraps'), false)
+  assert.deepEqual(pins(), ['wraps', 'pads'])
+  assert.equal(bag.partsRoll().spare.size, 0)
+  assert.deepEqual(load().state().partPins, pins())
+})

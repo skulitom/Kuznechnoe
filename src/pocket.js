@@ -1,5 +1,6 @@
 import { firstMorning, threadParts } from './partDays.js'
-import { canCraft, craftStep, projectIds } from './craftPlan.js'
+import { canCraft, craftAvailable, craftStep, projectIds } from './craftPlan.js'
+import { sortParts } from './partsRoll.js'
 import { watchParts } from './watchPlan.js'
 import { toolOf } from './fitPlan.js'
 import { archiveIds, knownActions } from './noteIds.js'
@@ -450,16 +451,34 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // These personal tools stay with the starter kit across mornings.
   const crafts = new Map()
   for (const id of projectIds) {
+    if (!craftAvailable(id)) continue
     // Credit anyone who already spent materials on the retired fruit picker.
     const grade = data.crafts?.[id] ?? (id === 'pouch' ? data.crafts?.picker : 0)
     if (Number.isInteger(grade) && craftStep(id, grade)) crafts.set(id, grade)
   }
+  const canPin = id => projectIds.includes(id) && craftAvailable(id) && !!craftStep(id, (crafts.get(id) ?? 0) + 1)
+  let partPins = Array.isArray(data.partPins) ?
+    [...new Set(data.partPins.filter(canPin))].slice(0, crafts.get('roll') ?? 0) : []
+  const partsRoll = () => sortParts(partPins, crafts.get('roll') ?? 0, crafts, meals, lent)
   const keySets = new Map()
   for (let n = 1; n <= (crafts.get('organizer') ?? 0); n++) {
     const set = numbers(data.keySets?.[n])
     if (Object.keys(set).length) keySets.set(n, set)
   }
   let activeKeySet = keySets.has(data.activeKeySet) ? data.activeKeySet : 0
+  // The flask stays in the kit across mornings. Its water belongs to
+  // today's walk, independently of the shared taps, kettle and tea.
+  const water = data.flask
+  let flask = story() && (water?.kind === 'cool' || water?.kind === 'hot') &&
+    Number.isInteger(water.left) && water.left > 0 && water.left <= crafts.get('flask')
+    ? { kind: water.kind, left: water.left } : null
+  function storeWater(next) {
+    const before = flask
+    flask = next
+    if (save(true)) return true
+    flask = before
+    return false
+  }
   if (!neural && !pairs.has('felt')) fitted.delete('felt')
   const layers = known(story() && data.layers, ['coat', 'hands', 'legs'])
   if (!linked || !neural && !layers.has('coat')) fitted.delete('coat')
@@ -820,8 +839,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (shop && (!story() || crafts.get('ledger') !== 2)) return { amount: 0 }
     const stacks = []
     let count = 0
-    for (const [id, quantity] of meals) {
-      if (!isRest(id) || lent.has(id)) continue
+    for (const [id, quantity] of partsRoll().spare) {
       if (shop && !returnKinds.has(food(id).kind)) continue
       count += quantity
       stacks.push([id, quantity])
@@ -833,7 +851,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     const { stacks, count, amount } = emptyOffer(category)
     if (!amount) return 0
     const before = [...meals]
-    for (const [id] of stacks) meals.delete(id)
+    for (const [id, quantity] of stacks) {
+      if (quantity === portions(id)) meals.delete(id)
+      else meals.set(id, portions(id) - quantity)
+    }
     if (category === 'recycling' ? payEmpties(count, stacks) : pay(category, amount)) return amount
     meals.clear()
     for (const [id, quantity] of before) meals.set(id, quantity)
@@ -842,6 +863,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const recycleEmpties = gear => active(gear) ? cashIn('recycling') : 0
   function nextDay() {
     if (!story()) return
+    flask = null
     earnings = pendingEarnings
     pendingEarnings = new Map()
     earningsBonus = pendingBonus
@@ -923,11 +945,13 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(pack && { pack }),
       ...(packedBag && { packedBag }),
       ...(care && { care }),
+      ...(flask && { flask: { ...flask } }),
       ...(visits && { visits }),
       ...(story() && { neural, issued, hasToken }),
       ...(morning && { morning }),
       ...(fitted.size && { fitted: [...fitted] }),
       ...(crafts.size && { crafts: Object.fromEntries(crafts) }),
+      ...(partPins.length && { partPins: [...partPins] }),
       ...clips.saved(),
       ...(parcels.length && { parcels: parcels.map(p => ({ ...p })) }),
       ...(hatchMask && { hatchMask }),
@@ -1350,6 +1374,18 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       save()
       return visits
     },
+    get flask() { return flask && { ...flask } },
+    fillFlask() {
+      const left = crafts.get('flask')
+      if (!story() || !left || flask?.kind === 'hot' || flask?.left === left) return false
+      return storeWater({ kind: 'cool', left })
+    },
+    heatFlask() {
+      return story() && flask?.kind === 'cool' && storeWater({ kind: 'hot', left: flask.left })
+    },
+    drinkFlask() {
+      return story() && !!flask && storeWater(flask.left === 1 ? null : { kind: flask.kind, left: flask.left - 1 })
+    },
     get care() { return care },
     saveCare(record) {
       if (!story()) return
@@ -1358,6 +1394,24 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     fitted: id => fitted.has(id) && (id !== 'felt' || pairs.has(id)) && (id !== 'coat' || layers.has(id)),
     craftGrade: id => crafts.get(id) ?? 0,
+    partsRoll,
+    keptEmpties(atShop = false) {
+      if (!partPins.length) return 0
+      let total = 0
+      for (const parts of partsRoll().reserved.values()) {
+        for (const { kind, part } of parts) if (part && (!atShop || returnKinds.has(kind))) total++
+      }
+      return total
+    },
+    pinProject(id, enabled) {
+      if (!canPin(id) || typeof enabled !== 'boolean' || partPins.includes(id) === enabled) return false
+      if (enabled && partPins.length >= (crafts.get('roll') ?? 0)) return false
+      const previous = partPins
+      partPins = enabled ? [...partPins, id] : partPins.filter(key => key !== id)
+      if (save(true)) return true
+      partPins = previous
+      return false
+    },
     craft(id, grade, part, base) {
       if (!canCraft(this, id, grade, part, base)) return false
       const stick = craftStep(id, grade).base === 'sticks'
@@ -1369,7 +1423,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
         else meals.set(key, portions(key) - 1)
       }
       crafts.set(id, grade)
+      const pins = partPins
+      if (pins.includes(id) && !canPin(id)) partPins = pins.filter(key => key !== id)
       if (save(true)) return true
+      partPins = pins
       if (grade === 1) crafts.delete(id)
       else crafts.set(id, grade - 1)
       if (stick) forage.sticks++

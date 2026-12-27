@@ -1,9 +1,9 @@
-import { ArrowLeft, BookOpen, Check, Crosshair, Hammer, LockKeyhole, Navigation, PanelsTopLeft, PawPrint, Wallet } from 'lucide'
+import { ArrowLeft, BookOpen, Check, Crosshair, Droplet, Flame, Hammer, LockKeyhole, Navigation, PackageOpen, PanelsTopLeft, PawPrint, Pin, Search, Wallet } from 'lucide'
 import { craftArt } from './craftArt.js'
-import { canCraft, craftStep, matchesPart, projectIds, projects } from './craftPlan.js'
+import { canCraft, craftAvailable, craftStep, matchesPart, projectIds, projects } from './craftPlan.js'
 import { moneyBook, townGuide } from './craftJournal.js'
 import { finderView, organizerView } from './fieldTools.js'
-import { story } from './gameMode.js'
+import { flaskOptions } from './flask.js'
 import { tr } from './language.js'
 
 const materials = {
@@ -30,26 +30,36 @@ const tools = {
   wraps: ['Накладки', 'Climbing wraps'],
   pads: ['Наколенники', 'Knee pads'],
   sling: ['Сачок', 'Catching sling'],
+  roll: ['Пенал', 'Parts roll'],
+  flask: ['Фляга', 'Trail flask'],
+  viewer: ['Лупа для купюр', 'Banknote lens'],
 }
 
 // One card per tool. The material is an exact inventory id by the time the
 // button is drawn, so clicking it can never spend a replacement after a trade.
 export function craftBook(s, bag, icon, reading, bearing, inside, finder) {
-  const available = projectIds.filter(id => id !== 'ledger' || story())
+  const available = projectIds.filter(craftAvailable)
+  const pins = bag.craftGrade('roll') ? [...bag.partsRoll().reserved.keys()] : []
   const head = (title, filter = '') => `<div class="craftHead">
     <button data-craft-back aria-label="${reading ? tr('К сборке', 'Back to crafting') : tr('К инвентарю', 'Back to inventory')}">${icon(ArrowLeft, 19)}</button>
     <h2>${title}</h2>${filter}
   </div>`
   const way = spot => s.mode === 'walk' ? bearing(spot) : ''
   if (reading && bag.craftGrade(reading)) {
-    const body = reading === 'finder' ? finderView(s, bag, icon, finder) :
+    const body = reading === 'roll' ? rollView(bag, icon) :
+      reading === 'flask' ? flaskView(s, bag, icon) :
+      reading === 'finder' ? finderView(s, bag, icon, finder) :
       reading === 'organizer' ? organizerView(s, bag, icon) :
       reading === 'guide' ? townGuide(s, bag, icon, way) : moneyBook(bag, icon, way, inside)
     return `${head(tr(...tools[reading]))}<section class="craftBody craftJournal">${body}</section>`
   }
-  const readers = { tracker: PawPrint, guide: BookOpen, ledger: Wallet, organizer: PanelsTopLeft, finder: Navigation }
+  const readers = { tracker: PawPrint, guide: BookOpen, ledger: Wallet, organizer: PanelsTopLeft, finder: Navigation, roll: PackageOpen, flask: Droplet }
   const shortcut = (id, small = false) => {
     if (!bag.craftGrade(id)) return ''
+    if (id === 'viewer') {
+      const label = s.viewerGrade ? tr('Убрать', 'Stow') : tr('Взять', 'Use')
+      return `<button data-viewer aria-pressed="${!!s.viewerGrade}" ${s.mode === 'walk' ? '' : 'disabled'}>${icon(Search, 16)}${small ? label : tr('Лупа', 'Lens') + ' · ' + label}</button>`
+    }
     if (id === 'laser') {
       const label = s.laserOn ? tr('Убрать', 'Stow') : tr('Взять', 'Use')
       return `<button data-laser aria-pressed="${!!s.laserOn}" ${s.mode === 'walk' ? '' : 'disabled'}>${icon(Crosshair, 16)}${small ? label : tr('Указка', 'Laser') + ' · ' + label}</button>`
@@ -90,7 +100,7 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder) {
     const action = grade || id === 'light' ? tr('Улучшить', 'Upgrade') : tr('Собрать', 'Craft')
     const label = next ? tr(...next.name) : tr(...tools[id])
     return `<article data-project="${id}" tabindex="-1">
-      <div class="craftTitle"><div><h3>${tr(...tools[id])}</h3><span>${grade} / ${projects[id].length}</span>${shortcut(id, true)}</div>
+      <div class="craftTitle"><div><h3>${tr(...tools[id])}</h3><span>${grade} / ${projects[id].length}${pins.includes(id) ? icon(Pin, 14) : ''}</span>${shortcut(id, true)}</div>
         ${craftArt(id, grade || 1)}</div>
       <ol>${steps}</ol>
       <div class="craftAction">
@@ -101,7 +111,7 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder) {
       </div>
     </article>`
   }
-  const cards = available.map(card).join('')
+  const cards = [...pins, ...available.filter(id => !pins.includes(id))].map(card).join('')
   const filter = !walking ? '' : `<button data-ready-only aria-pressed="false" ${readyCount ? '' : 'disabled'}
     title="${tr('Показать только доступные рецепты', 'Show only recipes you can make now')}">
     ${tr('Доступно', 'Ready')}<b>${readyCount}</b></button>`
@@ -111,4 +121,58 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder) {
       'Tools take no bag space. Read your notes here and press F to use the flashlight.')}</p>
     <div class="craftCards">${cards}</div>
   </section>`
+}
+
+export function rollView(bag, icon) {
+  const limit = bag.craftGrade('roll')
+  const { reserved } = bag.partsRoll()
+  const project = id => {
+    const grade = bag.craftGrade(id)
+    const next = craftStep(id, grade + 1)
+    if (!next) return ''
+    const parts = reserved.get(id)
+    const locked = !parts && reserved.size >= limit
+    const material = kind => tr(...materials[kind][0])
+    const detail = parts ? parts.map(({ kind, part }) =>
+      `<span class="${part ? 'keptPart' : ''}">${part ? icon(Check, 14) : tr('Нужно · ', 'Need · ')}${material(kind)}</span>`
+    ).join('') : [next.base === 'carton' && material('carton'), material(next.material)].filter(Boolean).join(' + ')
+    return `<button data-pin-project="${id}" aria-pressed="${!!parts}" ${locked ? 'disabled' : ''}>
+      ${craftArt(id, grade + 1)}<span><b>${tr(...tools[id])}</b><small>${detail}</small></span>
+      ${icon(Pin, 18)}</button>`
+  }
+  const list = [...reserved.keys(), ...projectIds.filter(id => craftAvailable(id) && !reserved.has(id))].map(project).join('')
+  return `<div class="fieldTool">
+    <div class="toolIntro">${craftArt('roll', limit)}
+      <p>${tr('Нажмите на проект, чтобы закрепить его или снять отметку. Пенал защищает упаковки при массовой сдаче тары. Их по-прежнему можно использовать и отдавать друзьям.',
+        'Select a project to pin or unpin it. Bulk returns skip the empties marked with a check. You can still use them or give them to friends.')}</p>
+    </div>
+    <h3>${tr('Закреплено', 'Pinned')}<small>${reserved.size} / ${limit}</small></h3>
+    <p role="status">${!list ? tr('Всё собрано.', 'All projects complete.') : limit === 1 ?
+      tr('Сохраняется тара для следующего шага.', 'Keep empties for the next step.') :
+      tr('Сначала откладываем на следующий шаг каждого проекта, затем на улучшения.', 'The roll saves parts for each next step before setting any aside for upgrades.')}</p>
+    <div class="partChoices">${list}</div></div>`
+}
+
+export function flaskView(s, bag, icon) {
+  const grade = bag.craftGrade('flask'), water = bag.flask
+  const hot = water?.kind === 'hot'
+  const enabled = flaskOptions(s, bag)
+  const name = !water ? tr('Пустая фляга', 'Empty flask') : hot ? tr('Горячая вода', 'Hot water') : tr('Холодная вода', 'Cool water')
+  const option = (action, shape, label) => `<button data-flask="${action}" ${enabled[action] ? '' : 'disabled'}>${icon(shape, 17)}${label}</button>`
+  return `<div class="fieldTool flaskTool">
+    <article class="keySet">
+      <div class="toolIntro">${craftArt('flask', grade)}<div>
+        <h3>${name}<small>${water?.left ?? 0} / ${grade}</small></h3>
+        <p>${!water ? tr('Наполните флягу, пока открыт кран.', 'Fill while the tap is running.') : hot ?
+          tr('Защита от холода +1 · 60 с', 'Cold resistance +1 · 60 s') :
+          tr('Защита от жары +1 · 60 с', 'Heat resistance +1 · 60 s')}</p></div></div>
+      <div class="keyActions">
+        ${option('fill', Droplet, water ? tr('Долить', 'Top up') : tr('Наполнить', 'Fill'))}
+        ${option('heat', Flame, tr('Согреть', 'Heat'))}
+        ${option('drink', Droplet, tr('Выпить', 'Drink'))}
+      </div>
+    </article>
+    <p role="status">${tr('Наберите воду у крана на кухне квартиры. Согреть воду можно у вскипевшего чайника или у костра. Утром фляга снова пуста.',
+      'Fill at the running kitchen tap in the flat. Heat the water at a campfire or by the kettle after it boils. The flask starts each morning empty.')}</p>
+  </div>`
 }

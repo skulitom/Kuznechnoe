@@ -162,3 +162,28 @@ test('inactive and damaged records never grant money or consume containers', () 
   assert.equal(other.ledger, null)
   assert.equal(other.roubles, 0)
 })
+
+test('a parts roll keeps the right number from each stack at the grocer and the bin', () => {
+  const bottle = 'rest-buratino', tin = 'rest-sgush', carton = 'rest-prosto'
+  const { load, store } = wallet({ ...equipment, crafts: { roll: 2, ledger: 2 }, partPins: ['wraps', 'tracker'],
+    food: { [bottle]: 5, [tin]: 1, [carton]: 6 } })
+  const bag = load()
+  assert.equal(bag.keptEmpties(), 4)
+  assert.equal(bag.keptEmpties(true), 2)
+  assert.equal(bag.returnValue, 4 * containerRate)
+  assert.equal(bag.returnContainers(), 4 * containerRate)
+  assert.equal(bag.returnValue, 0)
+  assert.deepEqual(load().state().food, { [bottle]: 2, [carton]: 6 })
+  const before = bag.state()
+  store.full = true
+  assert.equal(bag.recycleEmpties(), 0)
+  assert.deepEqual(bag.state(), before)
+  store.full = false
+  assert.equal(bag.recycleEmpties(), 4 * recyclingRate)
+  assert.equal(bag.recycled, 4)
+  assert.equal(bag.recycleEmpties(), 0)
+  assert.deepEqual(load().state().food, { [bottle]: 2, [carton]: 2 })
+  assert.ok(bag.pinProject('wraps', false))
+  assert.equal(bag.recycleEmpties(), 2 * recyclingRate + cleanupBonus)
+  assert.deepEqual(load().state().food, { [bottle]: 1, [carton]: 1 })
+})

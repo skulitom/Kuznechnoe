@@ -812,3 +812,25 @@ test('only a confirmed guest throw goes on the personal morning slip', t => {
     assert.deepEqual(bag.earnings, accepted ? [{ id: 'rest-baikal', count: 1, amount: 5 }] : [])
   }
 })
+
+test('bulk disposal skips pinned empties, including one held bottle from a stack', () => {
+  const bins = [{ i: 2, x: 0, y: .6, z: -1.1, r: .34, deep: .25, wide: .1 }]
+  const { bag, hold, lying, s, toss } = thrower({ pitch: .6 }, open, () => .37, bins)
+  const carton = remainder('prosto'), bottle = remainder('buratino')
+  bag.buyFood('tetrad')
+  bag.buyFood(carton, 2)
+  bag.buyFood(bottle, 3)
+  assert.ok(bag.craft('roll', 1, carton, 'tetrad'))
+  assert.ok(bag.pinProject('wraps', true))
+  hold(bottle)
+  assert.equal(toss.empties(), 2)
+  assert.ok(toss.tidy())
+  assert.deepEqual([...lying.values()].map(item => item.k), [bottle, bottle])
+  assert.equal(bag.portions(bottle), 1)
+  assert.equal(bag.portions(carton), 1)
+  assert.equal(s.food, bottle)
+  assert.equal(toss.empties(), 0)
+  assert.equal(toss.bin(), undefined)
+  assert.ok(bag.pinProject('wraps', false))
+  assert.equal(toss.empties(), 2)
+})

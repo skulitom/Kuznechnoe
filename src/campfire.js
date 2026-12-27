@@ -55,6 +55,7 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     revision++
   }
   const busy = () => s.mode !== 'walk' || s.swimming || player.climbing || s.onShoulders || !!s.wave || !!s.binoculars || s.fling < Infinity
+  const warms = (f, far) => far < 3 && glow(f) > .12 && abs(f.y - player.surface(s.x, s.z)) < 1.5
   const eye = () => ({ x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z })
   function aimed() {
     const e = eye()
@@ -284,8 +285,7 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
       burn(f, dt, wet)
       const far = hypot(f.x - s.x, f.z - s.z)
       if (alight && far < 160) moving = true
-      if (s.thermal && far < 3 && glow(f) > .12 && Math.abs(f.y - player.surface(s.x, s.z)) < 1.5)
-        s.thermal.fire = true
+      if (s.thermal && warms(f, far)) s.thermal.fire = true
       if (hosting && !f.old && f.cold > coldLife && far > 5) remove(f)
       else if (hosting && remind && hot(f)) send(writeFire(f))
       if (drawn && f.seen === undefined && far < 36) {
@@ -335,6 +335,13 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
   return {
     target, use, stoke, press, release, after, step, receive, requested, news, keep, rekindle, adopt, fresh,
     get fires() { return fires() },
+    // Recheck the actual fire at the moment the flask is used. A friend
+    // may have left the walk or the coals may have gone out in the meantime.
+    get canHeatFlask() {
+      if (busy()) return false
+      for (const f of fires().values()) if (hot(f) && warms(f, hypot(f.x - s.x, f.z - s.z))) return true
+      return false
+    },
     around: () => [...fires().values()],
     // A whole log, carried here by two.
     feed({ id }) {

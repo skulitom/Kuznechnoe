@@ -227,6 +227,7 @@ import { tapeSpots } from './tapeSpots.js'
 import { sprayPaint } from './spray.js'
 import { sketchMap } from './sketch.js'
 import { finderDial } from './fieldTools.js'
+import { useFlask } from './flask.js'
 import { makeFinder } from './pocketFinder.js'
 import { laserRange } from './catLaser.js'
 import { pointPlay } from './pointing.js'
@@ -457,6 +458,8 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get poleGrade() { return bag.craftGrade('pole') },
   get wrapGrade() { return bag.craftGrade('wraps') },
   get padGrade() { return bag.craftGrade('pads') },
+  get flaskFire() { return campfire?.canHeatFlask ?? false },
+  get viewerGrade() { return this.viewerOn ? bag.craftGrade('viewer') : 0 },
   get top() { return bag.top },
   get bottom() { return bag.bottom },
   get sheltered() { return !player?.onRoof && indoors(this.x, this.z) },
@@ -760,6 +763,26 @@ function toggleLaser() {
     dirty = true
   }
   ambience.forage('clink', s, .35)
+  return true
+}
+
+function toggleViewer() {
+  const grade = bag.craftGrade('viewer')
+  if (!grade || s.mode !== 'walk' || turningDay || friends.waiting) return false
+  s.viewerOn = !s.viewerOn
+  const night = s.timeOfDay === 'night'
+  tell(!s.viewerOn ? tr('Лупа убрана.', 'Lens stowed.') :
+    night && grade === 1 ? tr('Для этой лупы нужен дневной свет.', 'This lens needs daylight.') :
+      night && !s.flashlight ? tr('Включите фонарик клавишей F.', 'Press F to light the lens.') :
+        tr('Ищите блеск на купюрах · ', 'Look for a glint on banknotes · ') + grade * 10 + tr(' м', ' m'))
+  dirty = true
+  return true
+}
+
+function flaskAction(action) {
+  if (turningDay || friends.waiting || world.cats.petting || !useFlask(s, bag, action)) return false
+  ambience.forage(action === 'drink' ? 'sip' : 'clink', s)
+  dirty = true
   return true
 }
 
@@ -1214,6 +1237,7 @@ function leave({ keepWalk = false } = {}) {
   if (phone?.isOpen() || readingRailMap() || readingNotebook() || usingComputer()) modal.close()
   world?.tv.unload()
   s.laserOn = false
+  s.viewerOn = false
   finder.stop()
   points?.cancel()
   views.clear(keepWalk)
@@ -3737,7 +3761,7 @@ function navigate(groundStep, preview) {
   inspectButton.innerHTML = icon(Scan, 23)
   inspectButton.setAttribute('aria-label', tr('Осмотреть', 'Inspect'))
   inspectButton.onclick = examine
-  phone = makePhone({ modal, bag, s, icon, preview, releaseMouse: cursor.release, inspectItem: inspector.open, craft, toggleLaser, finder, atGrocer, returnContainers, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
+  phone = makePhone({ modal, bag, s, icon, preview, releaseMouse: cursor.release, inspectItem: inspector.open, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
     gearChanged(sound) {
       if (sound) ambience.forage(sound, s, sound === 'rip' ? .32 : 1)
       s.pack = bag.pack
@@ -5368,6 +5392,8 @@ async function start() {
         toss: tosses.status(),
         pointing: points.status(),
         ...(s.laserOn && { laser: bag.craftGrade('laser') }),
+        ...(s.viewerGrade && { viewerGrade: s.viewerGrade }),
+        ...(bag.craftGrade('flask') && { flask: bag.flask }),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,
         ...((s.mode === 'walk' || s.mode === 'aerial') && { freight: world?.freight?.status() ?? null }),
         tv: world?.tv.on ? ['study', 'lounge'].filter(set => world.tv[set].on).join(' ') + ' on' : nearSet() ? 'nearby' : null,

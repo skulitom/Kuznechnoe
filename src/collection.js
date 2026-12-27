@@ -98,6 +98,7 @@ export function collectionPanel(b, bag, icon, empties, s, together = false, paid
   const capacity = bag.binCapacity(limit, gear)
   if (!capacity) return ''
   const source = binKey(b), parcels = bag.parcels
+  const kept = bag.keptEmpties()
   const supplies = bag.atRisk().filter(id => bag.canDeposit(id, limit, gear))
   const fast = expressAvailable(s, bag)
   const hold = reserved ?? (together && !fast)
@@ -121,7 +122,8 @@ export function collectionPanel(b, bag, icon, empties, s, together = false, paid
       'Take it back here before pickup. Collect at any other bin after delivery. One bin. Many openings.')}</p>
     <div class="sendStacks">${stored.join('')}</div>
     <div class="binRefund">${icon(Trash2, 17)} <span>${tr('За пустую упаковку', 'Per empty')} · ${money(recyclingRate)}
-      <small>${tr('Бонус за день', 'Daily bonus')} · ${bag.recycled}/${cleanupGoal} · +${money(cleanupBonus)}${bag.recycled === cleanupGoal ? ' ✓' : ''}</small></span>
+      <small>${tr('Бонус за день', 'Daily bonus')} · ${bag.recycled}/${cleanupGoal} · +${money(cleanupBonus)}${bag.recycled === cleanupGoal ? ' ✓' : ''}</small>
+      ${kept ? `<small>${tr('В пенале', 'Kept for crafting')} · ${kept}</small>` : ''}</span>
       ${empties ? `<button data-tidy>${tr('Сдать', 'Recycle')} ×${empties} · +${money(bag.recyclingPay(empties))}</button>` : ''}</div>
     ${choice ? sorting(fast, hold, icon) + `<small class="binSchedule">
       <span>${fast ? tr('Линия карьера · 7–20. Один груз без очереди.', 'Quarry line · 7–20. One stack skips the queue.') :

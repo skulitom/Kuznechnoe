@@ -137,6 +137,74 @@ function guide(photo) {
       paint('#f4c058', 'M58 47L79 45 80 53 60 55Z') + '</g>' : '')
 }
 
+function flask(cup) {
+  // The old screw lid and glass shoulders still show above the folded carton.
+  return paint('#87c8c2', 'M23 18H65V28Q72 32 72 41V81Q72 92 44 92T16 81V41Q16 32 23 28Z', ink) +
+    paint('#367885', 'M58 24H64V30L70 39V80Q70 87 57 88Z') +
+    line(white, 'M21 39Q21 34 28 31M23 83L32 86', 3) +
+    paint('#c97939', 'M21 13H67V24Q44 31 21 24Z', ink) +
+    line('#ffcd6d', 'M26 18V23M33 20V24M40 21V25M47 21V25M54 20V24M61 19V22', 3) +
+    oval(44, 13, 23, 6, gold, ink) + line(white, 'M28 12Q36 9 47 10') +
+    paint('#ffedc0', 'M14 38Q44 47 74 38V77Q44 87 14 77Z', ink) +
+    paint('#367f9e', 'M16 47L72 60V76Q44 85 16 76Z') +
+    paint('#65c2c3', 'M16 67L34 56 54 73 72 66V76Q45 84 16 76Z') +
+    line('#945c36', 'M64 42L64 76') +
+    oval(40, 59, 15, 17, '#d44e37', white) +
+    paint('#ffe9aa', 'M40 46C38 53 31 56 31 62A9 9 0 0 0 49 62Q49 57 40 46Z') +
+    paint('#36a5c3', 'M33 61Q37 58 41 61T47 61A7 7 0 0 1 33 61Z') +
+    (cup ? line(white, 'M69 55C62 48 76 45 69 38M79 52Q75 48 80 44', 3) +
+      paint('#d64c38', 'M55 63H91L86 87Q72 96 60 87Z', ink) +
+      paint('#fb8b41', 'M58 67L75 70 72 89 62 86Z') +
+      line(white, 'M59 74Q74 80 88 74M61 80Q74 85 87 80', 3) +
+      oval(73, 63, 18, 7, white, ink) + oval(73, 64, 14, 4.5, '#9b4527') +
+      line('#ffc65c', 'M63 63L70 62') : '')
+}
+
+function viewer(foil) {
+  const grip = 'M68 59L84 79Q89 87 81 91Q74 95 70 87L57 67Z'
+  return '<g transform="translate(1 0) rotate(-12 45 47)">' +
+    paint('#54b581', 'M8 24H81L78 67H5Z', ink) +
+    paint('#beefab', 'M13 30H74V61H11Z', '#286556') +
+    oval(36, 45, 13, 16, '#3d9972') +
+    line('#6eb788', 'M27 37L44 55M25 45L37 57M31 34L47 51') +
+    oval(19, 45, 5, 7, '#338864') + line('#237059', 'M16 34H21M15 57H20') + '</g>' +
+    (foil ? paint(steel, 'M23 42L27 21 39 9 59 5 80 12 92 28 91 47 79 61 64 50Z', ink) +
+      paint('#eff8e9', 'M29 22L40 11 48 36ZM60 7L79 13 62 31ZM74 40L90 29 89 46Z') +
+      paint('#6e899b', 'M40 11L59 7 57 29ZM79 13L90 29 66 38ZM89 46L79 59 69 47Z') +
+      line('#fff9ba', 'M20 14H30M25 9V19M85 54H95M90 49V59', 3) : '') +
+    paint('#984436', grip, ink) + line('#ff9a54', 'M68 68L80 84', 5) +
+    oval(56, 46, 25, 25, '#94643e', ink) +
+    oval(56, 42, 25, 25, gold, ink) + oval(56, 42, 20, 20, '#35799e', ink) +
+    paint('#67c4d8', 'M39 42Q39 30 51 25L71 51Q63 63 49 58Z') +
+    line('#133e54', 'M52 53V31H58C70 31 70 44 58 44H48M48 49H62', 4) +
+    line(white, 'M40 38Q41 31 48 28M69 51L71 47', 3) +
+    oval(70, 65, 6, 6, steel, ink) + line('#537080', 'M68 67L72 63')
+}
+
+function roll(twin) {
+  const bundle = (cloth, light, seam) =>
+    paint(cloth, 'M23 46H77Q89 47 89 64T77 82H23Z', ink) +
+    paint(light, 'M25 48H76Q85 48 86 61L35 65Z') +
+    paint(seam, 'M38 74L87 70Q85 80 76 80H28Z') +
+    oval(23, 64, 16, 18, seam, ink) +
+    line(light, 'M34 59C30 46 11 50 12 65S32 81 32 66S16 57 18 66Q19 71 24 68', 4) +
+    paint('#b85736', 'M52 46H65Q73 63 65 82H52Q60 63 52 46Z', ink) +
+    line('#ffbf64', 'M56 50L59 57') +
+    paint('#db8141', 'M55 58H69V68L62 73 55 68Z', ink) +
+    oval(62, 64, 4, 4, gold, ink) + oval(61, 63, 1.6, 1.6, white)
+  return (twin ? '<g transform="translate(6 -29) scale(.87)">' +
+    bundle('#e98439', '#ffda82', '#97402a') + '</g>' : '') +
+    paint('#dd4f48', 'M30 51L34 24 42 14 46 26 42 52Z', ink) +
+    paint('#ffc988', 'M35 26L40 20 43 21 45 28Z') +
+    line(white, 'M35 33L43 35M34 38L43 40') +
+    paint(steel, 'M59 30H83L81 54H61Z', ink) +
+    oval(71, 30, 12, 5, '#4b6975', ink) + line(white, 'M63 29L71 27M64 37V43') +
+    line('#607887', 'M64 39Q72 41 81 38') +
+    paint('#317475', 'M21 36L49 42 86 37 84 58H22Z', ink) +
+    line('#9cdcb9', 'M26 41L45 45M68 44L81 42') +
+    bundle('#348781', '#87d4b6', '#215157')
+}
+
 function wraps(grip) {
   const finger = (x, y) => `<g transform="translate(${x} ${y})">` +
     paint('#5eb4b1', 'M-7 24V0H7V24Z', ink) +
@@ -298,9 +366,12 @@ function tracker(bottle) {
 }
 
 export function craftArt(id, grade) {
-  const draw = { light: torch, pouch, pole, ledger, guide, tracker, laser, organizer, finder, wraps, pads, sling }
+  const draw = { light: torch, pouch, pole, ledger, guide, tracker, laser, organizer, finder, wraps, pads, sling, flask, viewer, roll }
   if (!Object.hasOwn(draw, id) || ![1, 2].includes(grade)) return ''
   const pose = id === 'pouch' ? `translate(${grade === 1 ? 4 : 0} 4) rotate(-11 50 50)` :
+    id === 'flask' ? `translate(${grade === 1 ? 5 : -2} 0) rotate(-8 50 50)` :
+    id === 'viewer' ? 'translate(0 1)' :
+    id === 'roll' ? 'rotate(-12 50 50)' :
     id === 'wraps' ? 'rotate(-11 50 50)' :
     id === 'pads' ? 'translate(0 1)' :
     id === 'sling' ? 'rotate(27 50 50)' :
