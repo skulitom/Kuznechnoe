@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
 import { elevations } from '../src/frontage.js'
+import { easternHeights } from '../src/eastHomes.js'
 import { gagarina as houses } from '../src/gagarina.js'
 import { courtTrail } from '../src/gagarinaCourt.js'
 import { gagarina, half, forkIndex, streetLine, streetPoint, maples, lamps, flowerBed, humpSigns, childrenSign, mownLawn, bracedPole } from '../src/gagarinaPlan.js'
@@ -16,30 +17,34 @@ const town = JSON.parse(readFileSync(new URL('../public/geo/town.json', import.m
 
 // Work in the local metres of each mapped wall, including the end
 // facing Solnishko and both corners of the long balcony side.
-function gagarinaOne() {
-  const [id, ring] = town.buildings.find(([id]) => id === 166152622)
+function gagarinaWalls(id) {
+  const [, ring] = town.buildings.find(([key]) => key === id)
+  const eaves = easternHeights.get(id)
   const skip = () => {}
   return elevations(ring, town.architecture[id].entrances).map(side => {
+    const forward = Math.cos(side.angle) > 0
     const boxes = [], photos = [], rods = [], brick = []
     houses({
-      ...side, id, L: side.length, eaves: 15.96, local: (...p) => p, at: () => 0,
+      ...side, id, L: side.length, eaves, forward, local: (...p) => p, at: () => 0,
       box: (x, y, z, w, h, d) => boxes.push({ x, y, z, w, h, d }),
       wall: (...p) => photos.push(p), tube: (...p) => rods.push(p),
       rect: skip, surface: skip, tile: skip, image: skip, shadow: skip, entry: skip,
       bricks: { face: (points, tint, uv) => brick.push({ points, uv }) }, solid: { face: skip },
     })
-    return { boxes, photos, rods, brick, length: side.length }
+    return { boxes, photos, rods, brick, length: side.length, eaves, forward }
   })
 }
-const walls = gagarinaOne()
+const fronts = [166152622, 132125886, 166152623, 40810477].map(gagarinaWalls)
+const [walls, , three] = fronts
 const slab = b => b.w > 2 && b.d > 1 && b.h === .169
 const isPeg = b => b.z === .38 && b.h === .094
 
-test('Gagarina 1 has continuous brick courses around all 300 recessed windows', () => {
+function checkWindows(front, expected) {
   let count = 0
   const near = (a, b) => Math.abs(a - b) < .0001
-  for (const { photos, brick, length } of walls) {
-    const panes = photos.filter(p => p[6] < 0)
+  for (const { photos, brick, length, eaves } of front) {
+    const panes = photos.filter(p => p[6] < 1)
+    for (const pane of panes) assert.equal(pane[6], -.135)
     count += panes.length
     let area = 0
     for (const { points, uv } of brick) {
@@ -54,17 +59,22 @@ test('Gagarina 1 has continuous brick courses around all 300 recessed windows', 
       area += (r - l) * (top - y)
     }
     for (const [, , , w, low, high] of panes) area += w * (high - low)
-    assert.ok(near(area, length * (15.96 - .585)))
+    assert.ok(near(area, length * (eaves - .585)))
   }
-  assert.equal(count, 300)
-})
+  assert.equal(count, expected)
+}
 
-test('each open balcony of Gagarina 1 has a doorway clear of the sill and a continuous rail', () => {
+function checkBalconies(front, expected) {
   let count = 0
-  for (const { boxes } of walls) {
+  for (const { boxes, photos } of front) {
     const thresholds = boxes.filter(b => b.h === .052 && b.d === .18)
     const rails = boxes.filter(b => b.w > 2 && b.h === .05 && b.z > 1)
     assert.equal(rails.length, thresholds.length)
+    for (const floor of boxes.filter(slab)) {
+      const enclosed = photos.some(([, , l, w, lo, hi, d]) =>
+        d > 1 && Math.abs(l + w / 2 - floor.x) < .01 && lo < floor.y + 1 && hi > floor.y + 1)
+      assert.equal(rails.some(r => r.x === floor.x && Math.abs(r.y - floor.y - 1.134) < .001), !enclosed)
+    }
     for (const rail of rails) {
       const floor = boxes.find(b => slab(b) && b.x === rail.x && Math.abs(rail.y - b.y - 1.134) < .001)
       const step = thresholds.find(b => Math.abs(b.x - rail.x) < 1 && Math.abs(b.y - b.h / 2 - floor.y - floor.h / 2) < .001)
@@ -80,7 +90,23 @@ test('each open balcony of Gagarina 1 has a doorway clear of the sill and a cont
       count++
     }
   }
-  assert.equal(count, 45)
+  assert.equal(count, expected)
+}
+
+for (const [i, front] of fronts.entries()) {
+  const panes = [300, 120, 300, 128][i], open = [45, 21, 47, 34][i]
+  test(`Gagarina ${i + 1} has continuous brick courses around all ${panes} recessed windows`, () => checkWindows(front, panes))
+  test(`each open balcony of Gagarina ${i + 1} has a doorway clear of the sill and a continuous rail`, () => checkBalconies(front, open))
+}
+
+test('the conduit at the west end of Gagarina 3 clears the lintels and the first balcony', () => {
+  const { boxes, rods, length } = three.find(wall => wall.length < 14 && !wall.forward)
+  const [a, b, radius = .026] = rods.find(([l, r]) => r[0] - l[0] > length - .1)
+  const lintels = boxes.filter(b => b.h === .096 && b.y < 3)
+  assert.equal(lintels.length, 3)
+  assert.equal(a[1], b[1])
+  assert.ok(lintels.every(l => a[1] - radius > l.y + l.h / 2))
+  assert.ok(boxes.filter(slab).every(s => a[1] + radius < s.y - s.h / 2))
 })
 
 test('the three white enclosures by the shop keep lamplight above the cladding', () => {

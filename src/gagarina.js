@@ -1,4 +1,4 @@
-import { gagarinaOne, gagarinaEntries, streetBrick, plinth, timberBalcony } from './gagarinaOne.js'
+import { brickBlocks, gagarinaEntries, streetBrick, plinth, timberBalcony } from './gagarinaOne.js'
 import { forkBalconies } from './gagarinaFork.js'
 
 // Gagarina. House numbers and staircase spacing follow the map. Visible
@@ -31,10 +31,8 @@ export function gagarina(
   },
   steps,
 ) {
-  const one = id === gagarinaOne,
-    two = id === 132125886,
-    three = id === 166152623,
-    four = id === 40810477
+  const number = brickBlocks.get(id)
+  const one = number === 1, two = number === 2, three = number === 3, four = number === 4
   const five = id === 77045657,
     six = id === 40810480
   const end = L < 14
@@ -43,9 +41,10 @@ export function gagarina(
   const coal = 0x473f39
   const paint = [0x4f483e, 0x72685c, 0x51756d, 0x8d7a59, 0xb6b5af, 0x566377]
   if (L < 1.1) return
-  const shell = one && streetBrick({ local, solid, bricks, L, eaves })
-  if (one) {
-    gagarinaEntries({ L, angle, doors, box, image, shadow, numberTile })
+  const shell = number && streetBrick({ local, solid, bricks, L, eaves })
+  if (shell) {
+    // No. 4 has short kitchen windows over the entrance bays.
+    if (!four) gagarinaEntries({ L, angle, doors, box, image, shadow, numberTile: one ? numberTile : null })
     plinth({ L, doors, box, at })
   }
   const windows = [
@@ -110,13 +109,13 @@ export function gagarina(
           ],
         ]
       : windows[j]
-    const depth = one ? shell.open(n, u, w, low, low + h) : .044
-    wall(k, sample, u - w / 2, w, low, low + h, depth, one ? 1 : 4, one ? 1 : 3, [.5, .5, .99, .96])
-    // On the open balconies of No. 1 the last sash belongs to the
+    const depth = shell ? shell.open(n, u, w, low, low + h) : .044
+    wall(k, sample, u - w / 2, w, low, low + h, depth, shell ? 1 : 4, shell ? 1 : 3, [.5, .5, .99, .96])
+    // On open balconies the outer sash belongs to the
     // balcony door. Keep the lit photograph above its solid kick panel.
     const leaf = door ? (end ? .68 : .73) : 0
     const sill = u - door * (leaf + .08) / 2
-    const inset = one ? -depth : 0
+    const inset = shell ? -depth : 0
     box(sill, low - .039, .093 - inset / 2, w - leaf + (door ? .043 : .123), .069, .186 + inset, 0xb4b2ab)
     box(u, low + h + 0.057, 0.049, w + 0.362, 0.096, 0.105, 0x969391)
     shadow(sill, low - 0.05, w - leaf + 0.34, 0.305)
@@ -163,7 +162,7 @@ export function gagarina(
       for (const h of [0.133, 1.221, 2.824]) box(u, y + h, d + 0.043, w + 0.096, 0.071, 0.071, trim)
       return
     }
-    const closed = one && j >= 4
+    const closed = shell && j >= 4
     if (!closed) {
       for (const a of [u - w / 2, u + w / 2]) {
         box(a, y + 1.136, d * 0.5, 0.045, 0.052, d, pale)
@@ -203,7 +202,7 @@ export function gagarina(
     if (j) {
       // The steel pickets stand outside the apron. Avoid doubling
       // them with a second set of ribs on the same plane.
-      if (!one) {
+      if (!shell) {
         box(u, y + 0.537, d, w - 0.045, 0.876, 0.047, c)
         for (let i = 0; i < 15; i++)
           box(u - w * 0.47 + i * w * 0.067, y + 0.535, d + 0.026, 0.025, 0.87, 0.022, c)
@@ -241,23 +240,23 @@ export function gagarina(
         }
         for (const sign of [-1, 1])
           box(u + sign * w * 0.173, y + 1.84, d + 0.091, 0.043, 1.62, 0.034, 0xd0d2cb)
-        if (one) {
+        if (shell) {
           // Fold the front round to meet both sides instead of leaving
           // a strip of daylight between the glazing and the cladding.
           for (const x of [u - w / 2, u + w / 2]) box(x, y + 1.44, d + .032, .071, 2.748, .119, c)
           for (const h of [.109, 2.774]) box(u, y + h, d + .039, w, .094, .087, c)
         }
-      } else if (one) {
+      } else if (shell) {
         for (const k of [-1, 1]) box(u + (k * w) / 2, y + 0.59, 0.5, 0.012, 0.952, 0.961, c)
-        if (j === 2) {
+        if (one && j === 2) {
           box(u - 0.647, y + 1.307, 0.821, 0.564, 0.341, 0.219, 0x78604d)
           for (const x of [u - .84, u - .45]) box(x, y + 1.121, .9, .032, .044, .316, pale)
         }
       }
     }
     if (j < 4) {
-      const front = d + (one ? 0 : .041)
-      if (one) {
+      const front = d + (shell ? 0 : .041)
+      if (shell) {
         box(u, y + .124, front, w + .034, .042, .038, pale)
         for (const x of [u - w / 2, u + w / 2]) box(x, y + .124, d / 2, .037, .042, d, pale)
       }
@@ -556,23 +555,7 @@ export function gagarina(
     for (let u = 1.1; u < L; u += 2.1)
       box(u, eaves - 0.283, 0.263, 0.053, 0.096, 0.47, 0x534f47)
   }
-  if (two || three || four)
-    tile(
-      319,
-      [
-        [249, 276],
-        [333, 256],
-        [333, 381],
-        [249, 397],
-      ],
-      0,
-      L,
-      0.56,
-      top,
-      1.96,
-      2.52,
-    )
-  else if (!one) tile(303, brick, 0, L, 0.56, top, 1.278, 3.38)
+  if (!shell) tile(303, brick, 0, L, 0.56, top, 1.278, 3.38)
   if (one && !end && !doors.length) {
     // Low service pipe visible from the wooded lane.
     let last
@@ -624,7 +607,7 @@ export function gagarina(
     aerial(8.03, 7.926, -0.56)
   }
   if (one && !end && !doors.length) aerial(L - 3.1, 2.135, 0.93)
-  if (one || two || three || four) {
+  if (shell) {
     if (end) {
       const u = L / 2
       const finishes = shopEnd ? [0, 0, 0, 4, 1]
@@ -633,11 +616,15 @@ export function gagarina(
         : [0, 1, 3, 2, 3]
       for (let n = 0; n < 5; n++) {
         for (const a of [u - 3.44, u + 3.37]) pane(a, n, (n + (a > u ? 0 : 2)) % 3)
-        pane(u, n, n % 2, false, one && n && finishes[n] < 4 ? 1 : 0)
+        pane(u, n, n % 2, false, n && finishes[n] < 4 ? 1 : 0)
         if (n) balcony(u, n, finishes[n], 3.436)
       }
-      if (one) shell.finish()
-      if (three && !forward) tube([0.03, 2.77, 0.114], [L - 0.02, 2.77, 0.114])
+      shell.finish()
+      if (three && !forward) {
+        // Clip the service pipe to the brick between the lintels and the slab.
+        tube([.03, 3.12, .114], [L - .02, 3.12, .114])
+        for (let i = 0; i <= 6; i++) box(.32 + (L - .64) * i / 6, 3.12, .073, .046, .08, .146, coal)
+      }
       return
     }
     const count = four || two ? 2 : 6
@@ -650,7 +637,7 @@ export function gagarina(
         for (let n = 1; n < 5; n++) image(5, u, -0.11 + n * 2.945, 1.04, 1.826)
         for (let n = 0; n < 5; n++)
           for (const d of [-5.53, -2.624, 2.61, 5.51]) {
-            const sash = one ? Math.floor(Math.abs(Math.sin(13 * (center + d) + n * 47)) * 13) : 0
+            const sash = Math.floor(Math.abs(Math.sin(13 * (center + d) + n * 47)) * 13)
             pane(center + d, n, (j + n + sash) % 3)
           }
       } else {
@@ -662,7 +649,7 @@ export function gagarina(
             const finish = one && j === 5
               ? (k === 3 ? [0, 4, 0, 4, 0] : [0, 0, 2, 0, 0])[n]
               : [0, 1, 2, 0, 4, 3, 0, 5, 1, 2][(n + 4 * k + 3 * j + (one ? 2 : 0)) % 10]
-            const door = one && n && stack && finish < 4 ? k - 2 : 0
+            const door = n && stack && finish < 4 ? k - 2 : 0
             pane(u, n, k === 2 ? (j + n) % 2 : 3 + ((j + n) % 2), k === 2 && four, door)
             if (n && stack) balcony(u, n, finish)
           }
@@ -676,7 +663,7 @@ export function gagarina(
       }
       box(center, eaves + 0.277, -4.43, 1.127, 0.601, 0.652, 0x9f968c)
     }
-    if (one) shell.finish()
+    shell.finish()
     return
   }
   // Series 85. The two doorways of a staircase bay are very near its

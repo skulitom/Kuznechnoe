@@ -1,9 +1,10 @@
 import { pierced } from './shopKit.js'
 
-export const gagarinaOne = 166152622
+// Four five-storey brick houses share the same window and balcony grid.
+export const brickBlocks = new Map([[166152622, 1], [132125886, 2], [166152623, 3], [40810477, 4]])
 
-// Gagarina 1. The stair windows in gagarina.js use the six mapped
-// entrances, not the equally spaced centres of the flats alongside them.
+// Stair windows sit over the mapped entrances, which can be offset
+// from the equally spaced centres of the flats alongside them.
 export function gagarinaEntries({ L, angle, doors, box, image, shadow, numberTile }) {
   if (L < 14 && Math.sin(angle) < 0 && numberTile != null) {
     // Estimated position on the brick pier towards Solnishko. The enamel

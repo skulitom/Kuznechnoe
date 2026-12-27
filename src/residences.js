@@ -26,7 +26,7 @@ import { windowAspect } from './windowShadows.js'
 import { balconyDetails } from './balconyDetails.js'
 import { railHip as stationHips } from './eastLayout.js'
 import { eastHomes, easternHeights } from './eastHomes.js'
-import { gagarinaOne } from './gagarinaOne.js'
+import { brickBlocks } from './gagarinaOne.js'
 import { courts } from './courts.js'
 import { westHomes } from './westHomes.js'
 import { paving } from './paving.js'
@@ -284,8 +284,8 @@ export function residences({
         schoolWall(side, { bottom, ground: at, box, rod, local, face, image, bricks, solid, shadow, steps, angle, base, porchLight })
         continue
       }
-      // Number 4 on Novostroyek brings its own walls, and so do both blocks at
-      // 7 and 8 Gagarina. See tiledBlock.js.
+      // Novostroyek 4 supplies the entire wall. The Gagarina blocks with
+      // recessed windows use this plinth and build the masonry above it.
       if (id !== wingId) {
         const plinth = id === house23 ? 0x894733 : 0x85817a, foot = floor + 0.025
         pierced(0, L, bottom, foot, gaps.filter(g => g.sill < floor).map(g => ({ ...g, top: Infinity })), (...at) => solid.face(face(...at), plinth))
@@ -296,7 +296,7 @@ export function residences({
             finish.face(face(left, right, lo, hi), tint, [s, y, t, y, t, top, s, top])
           })
         } else if (oldFinish.has(id)) oldPlaster(oldFinish.get(id), { L, low: foot, high: eaves, local, concrete, solid })
-        else if (!gagarinaPanel(id) && id !== gagarinaOne) finish.face(face(0, L, foot, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
+        else if (!gagarinaPanel(id) && !brickBlocks.has(id)) finish.face(face(0, L, foot, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
       }
       const over = pitched ? 0.48 : 0.14
       box(L / 2, eaves - 0.035, over * 0.38, L + over * 2, 0.19, over * 1.32, roof)
