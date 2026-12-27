@@ -63,3 +63,32 @@ test('the upgraded ledger shows the refund before arrival and enables it inside 
   assert.match(view('ledger', true), /data-cash-in="20"\s*>/)
   assert.match(kit('tuesday', { ledger: 2 }, {})('ledger', true), /data-cash-in="0" disabled/)
 })
+
+// One discovered tool, both missing ingredients, followed by the actual build.
+test('the illustrated recipe shows the current cost and keeps the longer instructions in Details', () => {
+  play('explore')
+  const bag = pocket(undefined, () => ({ getItem: () => JSON.stringify({ recipes: ['wraps'] }), setItem() {} }), null)
+  const card = () => craftBook(s, bag, icon).match(/<article data-project="wraps"[^]*?<\/article>/)[0]
+  const only = card()
+  const notes = only.match(/<details>[^]*?<\/details>/)[0]
+  assert.equal(only.match(/class="craftPart needed"/g).length, 2)
+  assert.equal(notes.match(/class="craftSource"/g).length, 2)
+  assert.match(notes, /Допейте молоко/)
+  assert.doesNotMatch(only.replace(notes, '').replace(/<[^>]*>/g, ''), /Если руки устанут|Допейте молоко|Накладки с двойной петлёй/)
+  assert.match(only, /1 запасной хват/)
+  assert.match(only, /data-make="wraps"[^>]*disabled/)
+
+  bag.buyFood('rest-prosto')
+  assert.equal(card().match(/class="craftPart supplied"/g).length, 1)
+  assert.equal(card().match(/class="craftSource"/g).length, 1)
+  bag.buyFood('rest-buratino')
+  assert.doesNotMatch(card(), /class="craftSource"|data-make="wraps"[^>]*disabled/)
+  assert.ok(bag.craft('wraps', 1, 'rest-buratino', 'rest-prosto'))
+  assert.match(card(), /2 запасных хвата/)
+  assert.match(card(), /class="craftPart supplied"[^]*?class="craftArt"/)
+  assert.match(card(), /Пустая пачка/)
+  bag.buyFood('rest-kirieshki')
+  assert.ok(bag.craft('wraps', 2, 'rest-kirieshki', 'wraps'))
+  assert.doesNotMatch(card(), /craftCost|data-make/)
+  assert.match(card(), /Готово/)
+})

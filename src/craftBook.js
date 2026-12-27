@@ -1,5 +1,7 @@
-import { ArrowLeft, BookOpen, Check, CookingPot, Crosshair, Droplet, FlagTriangleRight, Flame, Footprints, Hammer, LockKeyhole, Milk, Navigation, NotebookPen, PackageOpen, PanelsTopLeft, PawPrint, Pin, Search, ShoppingBasket, TreePine, Wallet } from 'lucide'
+import { ArrowLeft, BookOpen, Check, ChevronDown, CookingPot, Crosshair, Droplet, FlagTriangleRight, Flame, Footprints, Hammer, Info, LockKeyhole, Navigation, NotebookPen, PackageOpen, PanelsTopLeft, PawPrint, Pin, Plus, Search, ShoppingBasket, Wallet } from 'lucide'
 import { craftArt } from './craftArt.js'
+import { craftBenefit } from './craftBenefits.js'
+import { materialArt } from './craftMaterials.js'
 import { canCraft, craftAvailable, craftStep, matchesPart, projectIds, projects, usedContainer } from './craftPlan.js'
 import { creelView, moneyBook, townGuide } from './craftJournal.js'
 import { diaryView } from './catDiary.js'
@@ -112,31 +114,59 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder, fresh 
     const ready = walking && part && canCraft(bag, id, grade + 1, part, base)
     if (ready) readyCount++
     const missing = []
-    function row(step, index) {
-      const made = index < grade, locked = index > grade
-      const cost = kind => {
-        const have = (kind === 'sticks' || kind === 'tetrad') ? bag.stackSize(kind) > 0 && !bag.lent.has(kind) : !!find(kind)
-        if (!have && !locked) missing.push(tr(...materials[kind][1]))
-        return `<span class="${!locked && have ? 'supplied' : ''}">${!locked && have ? icon(Check, 13) : ''}1 × ${tr(...materials[kind][0])}</span>`
-      }
-      return `<li class="${made ? 'done' : locked ? 'later' : 'now'}">
-        <i>${made ? icon(Check, 16) : locked ? icon(LockKeyhole, 13) : index + 1}</i>
-        <div><b>${tr(...step.name)}</b><p>${tr(...step.effect)}</p>
-        ${made ? '' : `<div class="craftCost">${materials[step.base] ? cost(step.base) : ''}${cost(step.material)}</div>`}</div>
-      </li>`
+    function ingredient(kind) {
+      const tool = !materials[kind]
+      const have = tool || (kind === 'sticks' || kind === 'tetrad'
+        ? bag.stackSize(kind) > 0 && !bag.lent.has(kind) : !!find(kind))
+      const name = tr(...(tool ? tools[kind] : materials[kind][0]))
+      if (!have) missing.push(kind)
+      const count = have ? '1/1' : '0/1'
+      const hint = have ? '' : ` title="${tr(...materials[kind][1])}"`
+      return `<div class="craftPart ${have ? 'supplied' : 'needed'}"${hint}>
+        <div>${materialArt(kind)}<small>${have ? icon(Check, 12) : ''}${count}</small></div>
+        ${name}</div>`
     }
-    const steps = projects[id].map(row).join('')
+    const cost = next ? `<div class="craftCost">
+      ${ingredient(next.base)}${icon(Plus, 18)}${ingredient(next.material)}
+    </div>` : ''
     const action = grade || id === 'light' ? tr('Улучшить', 'Upgrade') : tr('Собрать', 'Craft')
     const label = next ? tr(...next.name) : tr(...tools[id])
     const badge = fresh.has(id) && !grade ? `<small data-new-recipe>${tr('Новое', 'New')}</small>` : ''
+    const preview = complete ? grade : grade + 1
+    const stages = projects[id].map((step, index) => {
+      const made = index < grade, locked = index > grade
+      return `<li class="${made ? 'done' : locked ? 'later' : 'now'}">
+        <i>${made ? icon(Check, 16) : locked ? icon(LockKeyhole, 13) : index + 1}</i>
+        <div><b>${tr(...step.name)}</b><p>${tr(...step.effect)}</p>
+          ${locked ? `<span>${materialArt(step.material)}+ 1 × ${tr(...materials[step.material][0])}</span>` : ''}
+        </div>
+      </li>`
+    }).join('')
     return `<article data-project="${id}" tabindex="-1">
-      <div class="craftTitle"><div><h3>${tr(...tools[id])}</h3><span>${grade} / ${projects[id].length}${pins.includes(id) ? icon(Pin, 14) : ''}${badge}</span>${shortcut(id, true)}</div>
-        ${craftArt(id, grade || 1)}</div>
-      <ol>${steps}</ol>
+      <div class="craftRecipe">
+        <div class="craftTitle">
+          <div>
+            <div class="craftLevel">
+              <meter min="0" max="${projects[id].length}" value="${grade}" aria-label="${tr('Уровень', 'Level')}"></meter>
+              ${grade} / ${projects[id].length}${pins.includes(id) ? icon(Pin, 14) : ''}${badge}
+            </div>
+            <h3>${tr(...tools[id])}</h3>
+            <div class="craftBenefit">${craftBenefit(id, preview)}</div>
+            ${shortcut(id, true)}
+          </div>
+          ${craftArt(id, preview)}
+        </div>
+        ${cost}
+      </div>
       <div class="craftAction">
+        <details>
+          <summary aria-label="${tr('Детали', 'Details')} · ${tr(...tools[id])}">${icon(Info, 16)}${tr('Детали', 'Details')}${icon(ChevronDown, 14)}</summary>
+          ${missing.map(kind => `<div class="craftSource">${materialArt(kind)}${tr(...materials[kind][1])}</div>`).join('')}
+          <ol>${stages}</ol>
+          <p class="craftStorage">${tr('Инструменты не занимают ячеек.', 'Tools take no bag space.')}</p>
+        </details>
         ${complete ? `<strong>${icon(Check, 16)}${tr('Готово', 'Fully upgraded')}</strong>` :
-          `<p>${walking ? missing.join(' ') : tr('Перейдите в прогулку.', 'Switch to Walk to craft.')}</p>
-          <button data-make="${id}" data-grade="${grade + 1}" data-part="${part ?? ''}" data-base="${base ?? ''}" ${ready ? '' : 'disabled'}
+          `<button data-make="${id}" data-grade="${grade + 1}" data-part="${part ?? ''}" data-base="${base ?? ''}" ${ready ? '' : 'disabled'}
             aria-label="${action} · ${label}">${icon(Hammer, 16)}${action}</button>`}
       </div>
     </article>`
@@ -160,23 +190,28 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder, fresh 
     ${tr('Доступно', 'Ready')}<b>${readyCount}</b></button>`
   return `${head(tr('Мастерская', 'Crafting'), filter)}<section class="craftBody">
     ${shortcuts ? `<div class="craftLinks">${shortcuts}</div>` : ''}
-    ${cards ? `<p role="status"><b>${tr('Открыто рецептов', 'Recipes found')} · ${known.length} / ${available.length}</b>
-      ${tr('Инструменты не занимают ячеек.', 'Tools take no bag space.')}</p>
-      ${hints}<div class="craftCards">${cards}</div>` : firstRecipe(icon) + hints}
+    ${cards ? `<div class="craftOverview">
+      <div class="craftCount" title="${tr('Открыто рецептов', 'Recipes found')}">
+        ${icon(BookOpen, 17)}<b>${known.length} / ${available.length}</b>
+        <progress value="${known.length}" max="${available.length}" aria-label="${tr('Открыто рецептов', 'Recipes found')}"></progress>
+      </div>
+      ${hints}
+    </div>
+    <p role="status">${walking ? '' : tr('Перейдите в прогулку.', 'Switch to Walk to craft.')}</p>
+    <div class="craftCards">${cards}</div>` : firstRecipe() + hints}
   </section>`
 }
 
-function firstRecipe(icon) {
+function firstRecipe() {
   const hints = [
-    [TreePine, 'Подберите палку под деревом в лесу.', 'Pick up a fallen stick in the woods.'],
-    [Milk, 'Допейте молоко и оставьте пустой пакет.', 'Keep the empty carton after you finish your milk.'],
-    [NotebookPen, 'Купите тетрадь в «Продуктах» у станции.', 'Buy a notebook at the station grocery.'],
+    ['sticks', 'Палка из леса', 'Stick from the woods'],
+    ['carton', 'Пакет из-под молока', 'Empty milk carton'],
+    ['tetrad', 'Тетрадь из «Продуктов» у станции', 'Notebook from the station grocery'],
   ]
   return `<div class="craftEmpty">
     <h3>${tr('Как открыть первый рецепт', 'Find your first recipe')}</h3>
-    <p role="status">${tr('Достаточно найти один из материалов. Рецепт останется здесь, даже если отдать находку другу.',
-      'Find one ingredient to reveal a recipe. You’ll keep it even if you give the part to a friend.')}</p>
-    <ul>${hints.map(([shape, ru, en]) => `<li>${icon(shape, 28)}${tr(ru, en)}</li>`).join('')}</ul>
+    <p role="status">${tr('Найдите любой из этих материалов.', 'Find any one of these materials.')}</p>
+    <ul>${hints.map(([kind, ru, en]) => `<li>${materialArt(kind)}${tr(ru, en)}</li>`).join('')}</ul>
   </div>`
 }
 

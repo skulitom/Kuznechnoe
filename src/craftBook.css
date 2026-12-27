@@ -22,17 +22,17 @@
   color: #3e2d11;
   background: #ffd78f;
 }
-.craftTitle [data-new-recipe] { margin-left: 7px }
 .craftCards article:has([data-new-recipe]) { border-color: #ffd78f80 }
 dialog.glass.phone:has([data-page=craft]) {
   width: min(934px, 95vw);
+  max-width: 95vw;
   height: fit-content;
   padding: 0;
   border: 1px solid #a2cccc4d;
   border-radius: 24px;
   background: #0e252e;
 }
-.phone:has([data-page=craft]) #dismiss { top: 13px; right: 16px }
+.phone:has([data-page=craft]) #dismiss { top: 8px; right: 9px; width: 44px; height: 44px }
 .screen[data-page=craft] {
   --highlight: #90ebd7;
   height: auto;
@@ -71,18 +71,44 @@ dialog.glass.phone:has([data-page=craft]) {
   line-height: 1.4;
 }
 .craftBody [role=status] { margin-bottom: 15px; font-size: 14px }
-.craftBody [role=status] b { color: var(--highlight); margin-right: 9px }
-.craftEmpty { padding-top: 10px }
-.craftEmpty h3 { margin: 0 0 8px; font-size: 19px }
+.craftBody [role=status]:empty { margin: 0 }
+.craftOverview, .craftCount, .craftLevel {
+  display: flex;
+  align-items: center;
+  color: var(--highlight);
+}
+.craftOverview { margin: 0 0 13px; flex-wrap: wrap; gap: 8px 18px }
+.craftCount { gap: 8px; font-size: 14px }
+.craftCount progress {
+  width: clamp(42px, 10vw, 110px);
+  background: #071c248c;
+  border: none;
+  border-radius: 5px;
+  overflow: hidden;
+  height: 6px;
+}
+.craftCount progress::-webkit-progress-bar { background: transparent }
+.craftCount progress::-webkit-progress-value { background: var(--highlight); border-radius: 5px }
+.craftCount progress::-moz-progress-bar { background: var(--highlight) }
+.craftOverview .craftHints { margin: 0 0 0 auto }
+.craftOverview .craftHints[open] { flex-basis: 100% }
+@media (max-width: 366px) {
+  .craftCount progress { display: none }
+  .craftOverview { column-gap: 8px }
+}
+.craftEmpty { text-align: center; padding: 10px 0 }
+.craftEmpty h3 { justify-content: center; margin: 0 0 8px; font-size: 19px }
 .craftEmpty ul {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   margin: 20px 0 0;
   padding: 0;
 }
 .craftEmpty li {
   display: flex;
+  flex-direction: column;
+  text-wrap: balance;
   gap: 12px;
   align-items: center;
   padding: 16px;
@@ -91,48 +117,66 @@ dialog.glass.phone:has([data-page=craft]) {
   background: #0c232cba;
   border: 1px solid #c1fff42e;
 }
-.craftEmpty svg { flex: none; color: var(--highlight) }
-.craftEmpty li:nth-child(2) svg { color: #a7d8ff }
-.craftEmpty li:nth-child(3) svg { color: #ffd78f }
+.craftEmpty svg { width: 66px; height: 66px }
 .craftCards {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(258px, 100%), 1fr));
+  align-items: start;
   gap: 13px;
 }
 .craftCards article {
-  display: flex;
-  flex-direction: column;
+  container-type: inline-size;
   overflow: hidden;
   border-radius: 18px;
   border: 1px solid #c1fff42e;
   background: #0c232cba;
 }
+.craftCards article:has([data-make]:enabled):not(:has([data-new-recipe])) { border-color: #84edcf6e }
 .craftCards .craftTitle {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 6px 0 17px;
+  padding: 8px 8px 8px 16px;
   background: radial-gradient(circle at 81% 62%, #f9d48927, transparent 45%), #e2b56c11;
+  position: relative;
+  isolation: isolate;
 }
+.craftTitle::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, #d3fdf135 1px, transparent 1.2px) center / 13px 13px;
+  mask-image: linear-gradient(90deg, transparent 27%, black);
+  z-index: -1;
+}
+.craftTitle > div { flex: 1; min-width: 0 }
 .craftCards [data-project=pouch] .craftTitle {
   background: radial-gradient(circle at 81% 62%, #b6ec8d28, transparent 45%), #b5e3a710;
 }
 .craftCards [data-project=pole] .craftTitle {
   background: radial-gradient(circle at 81% 62%, #7acff330, transparent 45%), #7ccce511;
 }
-.craftCards .craftArt {
-  width: 44%;
-  height: 112px;
-  flex: none;
+.craftTitle > .craftArt {
+  width: 42%;
+  height: 108px;
   filter: drop-shadow(0 5px 4px #04182177);
 }
-.craftCards h3 { margin: 0 0 6px; font-size: 18px }
-.craftCards .craftTitle span { color: var(--highlight); font-size: 13px; font-weight: 650 }
-.craftCards ol {
-  list-style: none;
-  margin: 0;
-  padding: 0 15px;
+.craftCards h3 { margin: 7px 0 3px; font-size: 18px; line-height: 1.15; overflow-wrap: anywhere }
+.craftBenefit { font-size: 13px; color: #c3dddf; text-wrap: balance }
+.craftLevel { font-size: 12px; gap: 5px; font-weight: 650; flex-wrap: wrap }
+.craftLevel meter {
+  width: 38px;
+  height: 6px;
+  appearance: none;
+  background: #b7ecec30;
+  mask: linear-gradient(to right, black 46%, transparent 46% 54%, black 54%);
+  border-radius: 4px;
+  border: none;
 }
+.craftLevel meter::-webkit-meter-bar { height: 100%; background: transparent; border: 0 }
+.craftLevel meter::-webkit-meter-optimum-value { background: var(--highlight) }
+.craftLevel meter::-moz-meter-bar { background: var(--highlight) }
+.craftCards ol { list-style: none; margin: 12px 0 0; padding: 0 }
 .craftCards li {
   display: flex;
   gap: 9px;
@@ -157,59 +201,129 @@ dialog.glass.phone:has([data-page=craft]) {
 .craftCards .later { color: #b6cdce }
 .craftCards .later i { background: #b2cdcd20; color: inherit }
 .craftCards .done b { color: var(--highlight) }
-.craftCost { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px }
-.craftCost span {
-  display: inline-flex;
+.craftCost {
+  display: grid;
   align-items: center;
-  gap: 2px;
-  border-radius: 7px;
-  padding: 4px 6px;
-  background: #dcece910;
+  grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
+  gap: 6px;
+  padding: 14px;
+}
+.craftCost > svg { color: #9ebdbd }
+.craftPart {
+  --part: #ffce80;
+  height: 100%;
+  color: var(--part);
   font-size: 12px;
+  font-weight: 550;
+  text-align: center;
+  text-wrap: balance;
 }
-.now .craftCost span { color: #ffda98; background: #eca85819 }
-.now .craftCost .supplied { color: #94ebd8; background: #6ddfc819 }
-.craftCards .craftAction {
-  margin-top: auto;
-  padding: 0 15px 15px;
-  text-align: left;
+.craftPart.supplied { --part: #9ae8ce }
+.craftPart > div {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  border: 1px dashed #e8bd7557;
+  background: #ffba6410;
+  padding: 7px 0 13px;
 }
-.craftCards .craftAction p:not(:empty) { font-size: 12px; margin: 0 0 12px; color: #f7d69f }
-.phone .craftCards .craftAction button, .craftCards .craftAction strong {
-  width: 100%;
-  height: 39px;
+.craftPart.supplied > div { background: #61e7bc10; border: 1px solid #7cedca52 }
+.craftPart > div > svg { width: 46px; height: 46px; filter: drop-shadow(0 3px 2px #02111d66) }
+.craftPart small {
   display: flex;
-  gap: 7px;
+  align-items: center;
+  gap: 3px;
+  position: absolute;
+  bottom: 3px;
+  right: 4px;
+  color: var(--part);
+  background: #0f242a;
+  font-size: 11px;
+  line-height: 16px;
+  border-radius: 6px;
+  padding: 0 5px;
+  font-weight: 700;
+}
+/* The summary and Craft share a row. Opening Details uses the full width below. */
+.craftAction {
+  display: grid;
+  grid-template-columns: 44% 56%;
+  align-items: start;
+  padding: 0 14px 14px;
+}
+.craftAction details { grid-area: 1 / 1 / 2 / 3; min-width: 0 }
+.craftAction summary, .phone .craftAction button, .craftAction strong {
+  display: flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   border-radius: 11px;
+  min-height: 42px;
   font-size: 14px;
   font-weight: 650;
+}
+.craftAction summary {
+  width: calc(44% - 6px);
+  background: #d5fbff0d;
+  color: #c5dedd;
+  cursor: pointer;
+  font-size: 13px;
+  gap: 4px;
+}
+.craftAction summary::-webkit-details-marker { display: none }
+.craftAction summary:hover, .craftAction details[open] summary { background: #d5fbff20 }
+.craftAction details[open] summary svg:last-child { transform: rotate(180deg) }
+.craftAction summary:focus-visible { outline: 2px solid var(--sun) }
+.phone .craftAction button, .craftAction strong {
+  grid-area: 1 / 2;
+  z-index: 1;
   background: var(--highlight);
   color: #0e2b32;
 }
-.phone .craftCards .craftAction button:enabled:hover { background: #b4f6e7 }
-.phone .craftCards .craftAction button:disabled, .craftCards .craftAction strong {
+.phone .craftAction button:enabled:hover { background: #b4f6e7 }
+.phone .craftAction button:disabled, .craftAction strong {
   opacity: 1;
-  background: #c5f1ee0d;
   color: #9cb5b8;
+  background: #c5f1ee0d;
 }
-.craftCards .craftAction strong { color: var(--highlight) }
+.craftAction strong { color: var(--highlight); font-size: 13px }
+.craftRecipe:not(:has(.craftCost)) { margin-bottom: 14px }
+.craftSource { display: flex; gap: 9px; font-size: 13px; align-items: center; margin-top: 10px; color: #ffda98 }
+.craftSource svg, .craftCards li span svg { width: 26px; height: 26px }
+.craftCards li span { margin-top: 4px; display: flex; gap: 5px; align-items: center; font-size: 12px }
+.craftCards .craftStorage { color: #9cb5b8; font-size: 12px }
+/* A single project can use both sides of the workbench. */
+dialog.glass.phone:has(.craftCards > article:only-child) { width: min(700px, 95vw) }
+@container (min-width: 510px) {
+  .craftRecipe:has(.craftCost) { display: grid; grid-template-columns: 1fr 1fr }
+  .craftCards .craftTitle { padding: 16px 12px 16px 20px }
+  .craftTitle > .craftArt { height: 145px; width: 46% }
+  .craftCards h3 { font-size: 21px }
+  .craftBenefit { font-size: 14px }
+  .craftPart > div > svg { width: 68px; height: 68px }
+  .craftPart { font-size: 13px; height: auto }
+  .craftPart small { font-size: 12px; line-height: 19px }
+  .craftAction { margin-top: 14px; grid-template-columns: 1fr 1fr }
+  .craftAction summary { width: calc(50% - 7px) }
+}
 @media (max-width: 715px) {
   .craftBody { padding: 14px }
-  .craftCards { grid-template-columns: 1fr }
-  .craftCards .craftArt { width: 98px; height: 83px }
-  .craftCards .craftTitle { padding-right: 12px }
-  .craftCards li { padding: 12px 0 }
+  .craftCards { gap: 10px }
+}
+@media (max-width: 555px) {
+  .craftEmpty ul { grid-template-columns: 1fr }
+  .craftEmpty li { flex-direction: row; text-align: left; padding: 10px 16px }
+  .craftEmpty svg { width: 46px; height: 46px }
 }
 @media (max-height: 520px) {
   .craftHead { min-height: 52px }
-  .phone:has([data-page=craft]) #dismiss { top: 5px; right: 9px }
-  .craftCards .craftArt { height: 68px }
+  .phone:has([data-page=craft]) #dismiss { top: 4px }
+  .craftTitle > .craftArt { height: 80px }
   .craftBody { padding: 10px }
   .craftCards { gap: 8px }
-  .craftCards ol { padding: 0 10px }
-  .craftCards li { padding: 10px 0 }
+  .craftOverview { margin-bottom: 8px }
 }
 @media (max-width: 839px), (max-height: 559px) {
   .phone .packMeter [data-craft] { height: 30px; padding-inline: 7px; font-size: 12px; gap: 3px }
@@ -367,7 +481,7 @@ dialog.glass.phone:has([data-page=craft]) {
   display: none;
 }
 @media (max-width: 420px) {
-  .craftHead { gap: 7px; padding-left: 9px; padding-right: 53px }
+  .craftHead { gap: 7px; padding-left: 9px; padding-right: 60px }
   .phone .craftHead h2 { font-size: 17px }
   .phone .craftHead [data-ready-only] { padding: 0 6px; gap: 5px; font-size: 12px }
 }
