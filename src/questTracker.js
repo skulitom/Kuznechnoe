@@ -67,7 +67,7 @@ export function questBits(s, bag) {
 }
 
 const notes = {
-  [issued]: ['Отметиться у телевизора', 'Clock in at the TV'],
+  [issued]: ['Клеймо на телевизоре', 'Stamp on the old TV'],
   [met]: ['Заглянуть к бабушке', 'Check on Grandma'],
   [tea]: ['Чай на двоих', 'Tea for two'],
   [map]: ['Найти карту', 'Find the map'],
@@ -361,7 +361,7 @@ export function dayPlan(bits, s, bag) {
     else order.push(issued)
     add(issued, 0,
       ['Под ручкой телевизора выбито 7–20. Такой же след на латуни.',
-        '7–20 under the dial of the old TV. The same stamp on the brass.'])
+        '7–20 under the dial. The same stamp on the brass.'])
   }
   const store = canStore(s, bag)
   if (current(issued) && bag?.neural && !current(clues.receipt) && (!bag.delivered || current(clues.copy) || bag.expressUsed) && !bag.parcel && !store) {
@@ -375,9 +375,9 @@ export function dayPlan(bits, s, bag) {
       ['На срочной посылке нет ночного штампа. Оставь другую до утра и сравни.',
         'No night stamp on the express parcel. Leave another until morning and compare.'],
       ['Сравнить почтовые штампы', 'Compare the postmarks'])
-    else add('dispatch', bag.issued ? issued : 0, ['После отметки бригады доступны баки. Оставь еду или радиодеталь в баке у телевизора. Утром проверь другой бак.',
-      'Clocking in linked the crew to the bins. Leave food or a loose radio part in the bin beside the TV. Try a different bin in the morning.'],
-      ['Проверить ночной сбор', 'Try the night collection'])
+    else add('dispatch', bag.issued ? issued : 0, ['Щёлкнула пластинка. У баков разом отозвались крышки.',
+      'One click at the plate. Both lids answered at once.'],
+      ['Ночной сбор', 'The night collection'])
   }
   const stage = quarryStage(bits, bag)
   if (stage && workOrders[stage]) {
@@ -394,18 +394,18 @@ export function dayPlan(bits, s, bag) {
     if (area === 'flat' || ready) order.unshift('imprint')
     else order.push('imprint')
     if (ready) add('imprint', 0,
-      ['Три оттиска подошли к рисункам. Переверни накладную в принтере у дивана.',
-        'All three rubbings match the drawings. Turn over the waybill in the printer by the sofa bed.'],
+      ['Все три оттиска совпадают с вмятинами на обороте накладной.',
+        'All three rubbings match dents on the back of the waybill.'],
       ['Сверить оттиски дома', 'Compare the marks at home'])
     else add('imprint', 0,
-      ['На обороте накладной три значка. Осмотри вещи в инвентаре (R) со всех сторон. Мелкие клейма лучше видны вблизи.',
-        'Three symbols on the back of the waybill. Inspect items in Inventory (R) from all sides. Look closely for small stamps.'],
+      ['На обороте три неглубокие вмятины. Такие остаются от клейма.',
+        'Three shallow dents on the reverse. The edges look stamped.'],
       ['Найти клейма', 'Look for matching stamps'])
   }
   if (bag?.parcels.some(p => p.ready)) {
     order.unshift('parcel')
-    add('parcel', 0, ['Загляни в любой другой бак. Отправитель и получатель совпадают. Даты — нет.',
-      'Look into any other bin. The sender and recipient match. The dates don’t.'],
+    add('parcel', 0, ['Получатель, отправитель и дата совпадают. Не совпадает только бак.',
+      'Same sender, same recipient, same date. Different bin.'],
       ['Забрать отправление', 'Collect your parcel'])
   }
   if (store) {

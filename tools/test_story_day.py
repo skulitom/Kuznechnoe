@@ -102,7 +102,7 @@ def exercise(p):
     p.keyboard.press('i')
     p.click('[data-today]')
     assert 'Alyonka' in p.locator('.collectionNote').first.inner_text()
-    assert p.inner_text('.daySlip b') == 'Tue, 14 Jun'
+    assert p.inner_text('.daySlip b') == 'TUE, 14 JUN'
     p.click('[data-return=home]')
     assert 'outside' in p.inner_text('.dayRides [role=status]')
     p.click('#dismiss')

@@ -150,3 +150,24 @@ test('every collection point has its own address and a different destination aft
     assert.equal(collectionStop(bins, to, { source, ready: false }), from)
   }
 })
+
+test('the player can recognise their own carbon mark on the old set from the path', () => {
+  play('tuesday')
+  const scene = new T.Scene(), show = shiftReaderView(scene, H, () => {}, false)
+  const s = { ...position, neural: false, claimStage: 'posted', claimMark: 'pine' }
+  show(s, 0)
+  assert.equal(scene.getObjectByName('carbon pine'), undefined)
+  const origin = new T.Vector3(s.x, H(s.x, s.z) + 1.77, s.z)
+  for (const claimMark of ['moon', 'pine', 'fish']) {
+    show({ ...s, claimStage: 'copy', claimMark }, 1)
+    scene.updateMatrixWorld()
+    const paper = scene.getObjectByName('carbon ' + claimMark)
+    const direction = paper.getWorldPosition(new T.Vector3()).sub(origin).normalize()
+    const ray = new T.Raycaster(origin, direction)
+    const hits = ray.intersectObject(scene).filter(hit => hit.object.visible)
+    assert.ok(paper.visible && hits[0].object === paper)
+    assert.equal(paper.parent.children.filter(c => c.name.startsWith('carbon ') && c.visible).length, 1)
+    show({ ...s, claimStage: 'pending' }, 2)
+    assert.ok(!paper.visible)
+  }
+})

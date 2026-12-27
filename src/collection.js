@@ -81,7 +81,8 @@ export function collectionNote(s, bag, icon, bearingTo, bins = []) {
     const label = fast ? tr('Линия карьера · 7–20', 'Quarry line · 7–20') : tr('Ночной сбор', 'Night collection')
     sent.push(row(label + ' · ' + parcels.length + '/' + capacity,
       fast ? tr('Первое отправление уйдёт сразу. Забери его в любом другом баке.', 'Your first stack travels immediately. Collect it at any other bin.')
-        : tr('Сдай припасы в бак. Утром забери из любого другого.', 'Leave supplies in a bin. Collect them from any other bin next morning.')))
+        : bag.delivered ? tr('На отправке и выдаче разные номера баков.', 'Dispatch and collection have different bin numbers.')
+        : tr('Выемка в 23:59 · Выдача в 06:00', 'Pickup 23:59 · Delivery 06:00')))
   }
   return sent.join('')
 }

@@ -30,8 +30,8 @@
 }
 .claimActions button:hover { background: #c6fff2 }
 .claimDesk [data-empty] { color: var(--faint); padding: 10px 6px; margin-top: 8px; font-size: 13px }
-.claimActions:empty, .claimDesk p:empty { display: none }
-.claimActions:not(:empty) { margin-top: 17px }
+.claimDesk p:empty { display: none }
+.claimActions { margin-top: 17px }
 .claimPaper b { display: flex; gap: 8px; align-items: center }
 .claimEnvelope {
   position: relative;
@@ -102,7 +102,7 @@
 .claimTube small { bottom: 6%; font: bold clamp(9px, 2.45vw, 12px) monospace; white-space: pre }
 .claimTube.lockedOn { background: radial-gradient(#286050,#102823) }
 .claimTube.lockedOn > svg { position: absolute; top: 6%; width: 93%; height: 75% }
-.claimTube.lockedOn span { bottom: 20%; left: 12%; transition: scale .3s; scale: .55 }
+.claimTube.lockedOn span { opacity: 0; transition: opacity .4s }
 .claimFront {
   border: 2px solid #362c24;
   border-radius: 6px;
@@ -114,6 +114,7 @@
   padding: 10px 4px;
 }
 .claimFront [data-tune] {
+  position: relative;
   display: grid;
   place-items: center;
   width: 94%;
@@ -127,8 +128,8 @@
 }
 .claimFront [data-tune]:enabled:is(:hover,:focus-visible) { outline: 2px solid #fff4c4 }
 .claimFront i {
-  width: 28%;
-  height: 91%;
+  position: absolute;
+  inset: 5% 35%;
   border-radius: 4px;
   background: linear-gradient(#f6c86e 0 35%,#5b5550 35%);
   box-shadow: 2px 0 2px #000a;
@@ -153,3 +154,18 @@
 .claimPrint { color: #35557d; text-align: center; width: min(100%, 175px); margin: auto; font: bold 12px monospace }
 .inventoryBag .claimPrint { color: inherit }
 .claimPrint svg { display: block; width: 100%; height: auto; margin-bottom: 4px }
+@media (max-height: 493px) {
+  dialog.glass.collection:has(.claimDesk) { padding: 12px 18px }
+  .claimDesk h2 { font-size: 16px; margin-bottom: 9px }
+  .claimDesk p { margin: 8px 0; font-size: 13px }
+  .claimDesk .claimActions { margin-top: 9px }
+  .claimDesk .claimActions button { padding-block: 8px }
+  .claimPaper { padding: 8px 12px; font-size: 13px }
+  .claimKey { margin: 2px 0 }
+  .claimSet { max-width: 300px; margin-inline: auto; padding: 9px }
+  .claimTube { height: clamp(120px, 39vh, 152px) }
+  .claimFront { gap: 5px; padding: 6px 4px }
+  .claimCarbon { position: absolute; margin: -10px 0 0 9px; width: 42px; height: 28px }
+  .claimCarbon svg { width: 20px }
+  .claimSet + .claimCarbon + .claimActions { margin-inline: auto; width: 54% }
+}

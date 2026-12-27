@@ -22,12 +22,12 @@ const bin = `<svg width="105" height="82" viewBox="0 0 118 91" stroke="#304967" 
   <g transform="translate(103 40) rotate(13)"><path fill="#e6a642" d="M0 0h6v31H0z"/><path fill="#b84031" d="M0 0h6v6H0z"/><path d="M0 31l3 8 3-8"/></g>
 </svg>`
 const room = `<svg viewBox="0 0 214 124" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
-  <path d="M0 95H214M12 13h60v60H12zM42 13v60M12 39h60M0 76h67l19 26H0M16 80h28l7 10H20zM96 86h118m-110 0v37m99-37v37"/>
-  <path d="M148 17v21h-15V25h-13v13h-14V20H91v42H14M16 53a15 15 0 0 1 29 0"/>
-  <path fill="#153e39" d="M136 41h44v31h-44zM122 58h68l6 10v14h-75z"/>
-  <path d="M135 72h47m-38-23h26m-26 4h12M186 64h4"/>
-  <circle cx="201" cy="21" r="10"/><path d="M201 12v15"/>
-  <path class="claimFlash" d="M107 64v18m-9-9h18m-15-6 12 12m0-12-12 12" stroke="#fcffd0"/>
+  <path d="M0 94H214M12 14h66v56H12zM45 14v56M12 32h66M7 71h76M16 57h58m-43 0a12 12 0 0 1 24 0"/>
+  <path d="M0 85h64l20 28H0M14 90h29l8 13H22zM94 86h120m-111 0v37m96-37v37"/>
+  <path d="M137 55V34h43v21m-57 10 5-10h60l5 10v16h-70zM123 65h70m-59 8h44m-33-32h23m-23 6h13M184 74h3"/>
+  <path d="M136 73h38l5 17h-48z" fill="#153e39"/>
+  <circle cx="188" cy="16" r="12"/><path d="M187 6l1 10v7"/>
+  <path class="claimFlash" d="M110 58v22m-11-11h22m-19-8 16 16m0-16-16 16" stroke="#fcffd0"/>
 </svg>`
 
 export function claimLabel(kind) {
@@ -56,7 +56,7 @@ export function claimNote(bag, icon) {
   return art ? `<section class="daySaves"><div class="claimKey">${art}</div></section>` : ''
 }
 
-export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, valid, empties, tidy }) {
+export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, valid, empties, tidy, knock }) {
   if (!valid()) return
   const source = kind === 'claim' && binKey(what)
   if (kind === 'slip' && !bag.claimStage) bag.fileClaim('read')
@@ -67,11 +67,11 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
   modal.setAttribute('aria-label', claimLabel(kind))
   const date = storyDate().toUpperCase()
   const trash = source && empties ? `<button data-empty>${tr('Выбросить пустое', 'Bin the empties')} ×${empties}</button>` : ''
-  function sheet(title, paper, note = '', actions = file()) {
+  function sheet(title, paper, note = '') {
     root.innerHTML = `<h2>${title}</h2>
       <div class="claimPaper"><small>${date} &nbsp; · &nbsp; № 7–20</small>${paper}</div>
       <p role="status">${note}</p>
-      <div class="claimActions">${actions}</div>${trash}`
+      <div class="claimActions">${file()}</div>${trash}`
     root.querySelector('button').focus({ preventScroll: true })
   }
   let position = -1
@@ -120,7 +120,7 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
     if (stage === 'pending' || stage === 'sent') return sheet(tr('Отпечаток на бумаге', 'Carbon impression'),
       `<div class="claimPrint">${room}<small>05:59</small></div>`)
     if (!mark) return sheet(tr('Карандаш на бечёвке', 'A pencil on a string'),
-      `<div class="claimEnvelope">${marks.map(m => `<button data-mark="${m}" title="${label(m)}" aria-label="${label(m)}">${symbol(icon, m)}</button>`).join('')}</div>`, '', '')
+      `<div class="claimEnvelope">${marks.map(m => `<button data-mark="${m}" title="${label(m)}" aria-label="${label(m)}">${symbol(icon, m)}</button>`).join('')}</div>`)
     const stamp = `<b>${symbol(icon, mark)}${label(mark)}</b>`
     if (stage === 'posted' && source === bag.claim.source)
       return sheet(tr('Глухой стук', 'A hollow knock'), stamp,
@@ -139,6 +139,7 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
     }
     if (b.dataset.mark && bag.fileClaim(b.dataset.mark, source)) {
       sound('clunk')
+      knock()
       display()
     }
   }

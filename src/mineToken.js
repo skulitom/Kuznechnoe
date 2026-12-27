@@ -111,27 +111,32 @@ function paperModel(copy) {
 }
 
 export function tokenView(scene, reduced = false) {
-  let model, slip, copy, start
+  let model, slip, copy, start, fedDay
   return (s, time = 0) => {
     const visible = waiting(s)
     if (visible && !model) scene.add(model = tokenModel())
     if (model) model.visible = visible
     // The bed faces away from the desk. Wait for the first glance back.
     const opening = original(s), second = printed(s)
-    if (slip) slip.visible = opening
+    const morning = s.watch?.day ?? 1
+    if (slip) slip.visible = opening && fedDay === morning
     if (copy) copy.visible = second
     if (!opening && !second) return
     let paper = second ? copy : slip
     const read = second && s.weighbill === 3
-    if (!paper) {
+    if (!paper || opening && fedDay !== morning) {
       if (!read) {
         if (s.seat || s.seatMotion || s.pitch <= -.14) return
         const heading = Math.atan2(s.x - trayX, s.z - trayZ)
         if (Math.cos(s.yaw - heading) <= .76) return
       }
-      scene.add(paper = paperModel(second))
+      if (!paper) scene.add(paper = paperModel(second))
       if (second) copy = paper
-      else slip = paper
+      else {
+        fedDay = morning
+        slip = paper
+        slip.visible = true
+      }
       start = time
     }
     if (start === undefined) return

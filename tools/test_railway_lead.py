@@ -26,11 +26,14 @@ def exercise(p):
     go(p, 803.596, 1071.358, 804.617, 1070.637, 29.6)
     take(p, 'ticket in the tray')
     assert '23:59' in p.inner_text('.railTicket')
+    assert p.locator('.railSketch circle').count() == 3
+    assert 'red train' in p.get_attribute('.railSketch', 'aria-label')
     file_ticket(p)
 
     go(p, 782.519, 1073.781, 784.521, 1072.368, -18.7)
     take(p, 'hold ticket up to sign')
     assert '06:00' in p.inner_text('.railTicket')
+    assert '←' in p.inner_text('.railReturn')
     holes = p.locator('.railOverlay b').all_text_contents()
     assert len(holes) == 3
     file_ticket(p)

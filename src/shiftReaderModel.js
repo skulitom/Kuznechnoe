@@ -49,6 +49,28 @@ function tally() {
   ])
 }
 
+// A scrap caught under the two screws at the left of the plate.
+// Millimetres. Each line is a continuous stroke of blue carbon.
+const drawings = {
+  moon: [[[-2, 25], [-16, 19], [-23, 8], [-24, -5], [-17, -18], [-4, -24], [9, -22],
+    [20, -14], [24, -3], [12, -6], [1, -1], [-5, 9], [-2, 25]]],
+  pine: [[[0, 27], [-15, 10], [-8, 10], [-21, -4], [-13, -4], [-25, -17], [24, -17], [13, -4],
+    [21, -4], [8, 10], [15, 10], [0, 27]], [[0, -17], [0, -26]]],
+  fish: [[[-27, 0], [-18, 12], [-5, 16], [8, 11], [17, 0], [8, -10], [-5, -15], [-18, -12], [-27, 0]],
+    [[17, 0], [27, 13], [27, -13], [17, 0]], [[-6, 15], [-2, 6], [-2, -6], [-6, -15]], [[-15, 3], [-13, 3]]],
+}
+function carbon(mark) {
+  const bits = [block(0, 0, 0, 75, 70, 1.4, 0xf1dbac), block(-23, 31, 1, 25, 9, 2, 0xb8a680)]
+  for (const line of drawings[mark]) {
+    for (let i = 1; i < line.length; i++) {
+      const [x, y] = line[i - 1], [u, v] = line[i]
+      bits.push(block(0, 0, 0, Math.hypot(u - x, v - y) + 2.6, 4.4, .6, 0x243763)
+        .rotateZ(Math.atan2(v - y, u - x)).translate((x + u) / 2, (y + v) / 2, 1))
+    }
+  }
+  return merge(bits).scale(.001, .001, .001)
+}
+
 function reader(scene, ground, prepare) {
   const root = new T.Group(), face = new T.Group()
   root.position.copy(shiftAt(ground))
@@ -66,17 +88,34 @@ function reader(scene, ground, prepare) {
   face.add(tag, lamp)
   root.add(new T.Mesh(housing(), paint), face)
   scene.add(root)
-  return { root, tag, light: lamp.material.color }
+  const scraps = new Map()
+  function impression(mark) {
+    if (Object.hasOwn(drawings, mark) && !scraps.has(mark)) {
+      const paper = new T.Mesh(carbon(mark), paint)
+      paper.name = 'carbon ' + mark
+      paper.position.set(-.064, -.017, .027)
+      paper.rotation.z = -.09
+      face.add(paper)
+      scraps.set(mark, paper)
+    }
+    for (const [key, paper] of scraps) paper.visible = key === mark
+  }
+  return { root, tag, light: lamp.material.color, impression }
 }
 
 export function shiftReaderView(scene, ground, prepare, reduced) {
-  let model, active, since
+  let model, active, since, lastMark
   return (s, time) => {
     const near = story() && s.mode === 'walk' && Math.hypot(s.x - oldSet.x, s.z - oldSet.z) < 38
     if (model) model.root.visible = near
     if (!near) return
     model ??= reader(scene, ground, prepare)
     const { tag, light } = model, on = !!s.overnight?.gear
+    const mark = s.claimStage === 'copy' && !s.neural ? s.claimMark : undefined
+    if (mark !== lastMark) {
+      model.impression(mark)
+      lastMark = mark
+    }
     if (on !== active) {
       since = on && active === false && !reduced ? time : -Infinity
       active = on

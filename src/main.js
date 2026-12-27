@@ -220,7 +220,7 @@ import { canRest, cans, canTall, isCan, nozzles } from './sprayPlan.js'
 import { fireworks, grip as rocketGrip, nearbyThing } from './fireworks.js'
 import { thick, tossPlay } from './toss.js'
 import { openings } from './bins.js'
-import { binKey, collectionPanel } from './collection.js'
+import { binKey, collectionPanel, collectionStop } from './collection.js'
 import { notebookInsert, receiptPanel } from './routeSlip.js'
 import './routeSlip.css'
 import './collection.css'
@@ -448,6 +448,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get hasToken() { return bag.hasToken },
   get receiver() { return bag.receiver },
   get claimStage() { return bag.claimStage },
+  get claimMark() { return bag.claim.mark },
   get watchTier() { return bag.watchTier },
   get neural() { return bag.neural },
   get worksOpen() { return modal.open && modal.classList.contains('quarryWorks') },
@@ -2561,6 +2562,14 @@ function interact(expected) {
   } else if (kind === 'slip' || kind === 'claim' || kind === 'tune') {
     openClaim({ kind, what, bag, day: s.watch.day, icon, modal, dialog, empties: tosses.empties(), tidy: () => tosses.tidy(),
       sound: id => ambience.forage(id, at),
+      knock() {
+        const next = collectionStop(collectionBins, what, { ready: true, source: binKey(what) })
+        const reply = next && Math.hypot(what.x - next.x, what.z - next.z) < 10 ? next : what
+        const day = s.watch.day
+        for (const delay of [410, 590]) setTimeout(() => {
+          if (!turningDay && s.watch?.day === day && bag.claimStage === 'posted') ambience.forage('clunk', reply, .7)
+        }, delay)
+      },
       valid: () => !turningDay && !friends.waiting && !s.hasToken && s.mode === 'walk' && !s.seat &&
         (kind === 'claim' ? tosses.opening() === what : kind === 'tune' ? shiftTarget(s, world.H, offBy)?.kind === kind :
           printerTarget(s, walkEye, offBy)?.kind === kind) })
@@ -4628,8 +4637,8 @@ async function start() {
       const bin = tosses.opening()
       if (bin && collectionAvailable()) openCollection(bin)
     }
-    if (!before.gear && s.overnight.gear && s.neural) tell(tr('Смена началась. Баки принимают посылки на завтра. За пустую тару платят.',
-      'Clocked in. Bins now accept parcels for tomorrow. Empties earn roubles.'), 6000)
+    if (!before.gear && s.overnight.gear && s.neural) tell(tr('Смена началась. Явка баков — сто процентов.',
+      'Shift open. All bins present and accounted for.'), 6000)
     else if (before.limit < s.overnight.limit && s.neural && s.overnight.gear)
       tell(tr('Бак стал больше внутри. Мест для посылок · ', 'The bin grew on the inside. Parcel slots · ') + bag.binCapacity(s.overnight.limit, true), 5500)
     if (phone?.page === 'inventory') phone.refresh()

@@ -215,3 +215,21 @@ test('reduced motion and a previously read sheet both show the full printout imm
     assert.equal(target(s, printerTarget).what, 'printer')
   }
 })
+
+test('the printer repeats its three strokes on a later morning, only when looked at again', () => {
+  play('tuesday')
+  const scene = new T.Scene(), show = tokenView(scene)
+  const s = { ...study(...beds[0].exits[0], printerTray), claimStage: '', watch: { day: 1 } }
+  show(s, 0)
+  show(s, 2)
+  const paper = scene.children[0]
+  assert.ok(paper.visible && paper.position.distanceTo(printerTray) > .17)
+  s.watch.day++
+  show({ ...s, yaw: s.yaw + Math.PI }, 4)
+  assert.ok(!paper.visible)
+  show(s, 6)
+  assert.ok(paper.visible && paper.position.distanceTo(printerTray) === 0)
+  show(s, 6.45)
+  assert.ok(Math.abs(paper.position.distanceTo(printerTray) - .06) < .001)
+  assert.equal(scene.children.length, 1)
+})

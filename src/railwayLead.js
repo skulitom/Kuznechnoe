@@ -48,24 +48,45 @@ export function railwayLabel(what, bag) {
 
 const sign = 'КУЗНЕЧНОЕ'
 const holes = [0, 4, 5]
-const answer = holes.map(i => sign[i]).reverse().join('')
-const overlay = () => `<div class="railOverlay">${[...sign].map((letter, i) =>
+const visible = holes.map(i => sign[i])
+const answer = [...visible].reverse().join('')
+const outline = () => {
+  const slots = holes.map(i => i + 1).join(', ')
+  const label = tr('Вывеска на двух столбах у красной электрички. Девять клеток. Отверстия в клетках ',
+    'A sign on two posts beside a red train. Nine spaces. Holes in spaces ') + slots
+  return `<svg class="railSketch" viewBox="0 0 340 82" role="img" aria-label="${label}" fill="none"
+    stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M5 72l326-2M21 76l193-1m14 1h95M43 49l-1 22m116-22l1 22"/>
+    <path d="M8 9l185 1v42L8 51zM11 12l179 1v36L11 48z"/>
+    ${[...sign].map((_, i) => `<path d="M${10 + i * 20} 13v35" opacity=".47"/>`).join('')}
+    ${holes.map(i => `<circle cx="${20 + i * 20}" cy="31" r="8"/>`).join('')}
+    <g stroke="#91372b">
+      <path d="M210 65l3-31 7-8 18-1 11 5 76-7 1 38-76 6zM249 31l1 35M214 48l34 2 76-7m-113 9 39 3 74-7"/>
+      <path d="M216 46l1-11 11 1v11zm16 1V36h12l1 12zM255 46V35l11-1v11zm16-1V34l11-1v11zm16-1V32l11-1v11zm17-2V31l14-1v11z"/>
+      <path d="M261 28l17-11-10-8h24m-16 17 11-10-8-7M220 66l3 4h8l3-3m23 0 5 3h7l4-5m28-1 4 5h8l4-6"/>
+    </g>
+    <path d="M219 58h4m14 0h4m-13-27h6" stroke-width="3"/>
+  </svg>`
+}
+const overlay = () => `<div class="railOverlay" role="img" aria-label="${tr('В отверстиях слева направо ', 'Through the holes from the left ')}${visible.join(', ')}">${[...sign].map((letter, i) =>
   holes.includes(i) ? `<b>${letter}</b>` : `<span aria-hidden="true">${letter}</span>`).join('')}</div>`
-const direction = () => tr('← Обратно · справа налево', '← Return · right to left')
+const direction = () => `<span class="railReturn" role="img" aria-label="${tr('Обратно. Стрелка влево.', 'Return. Arrow pointing left.')}">← ${tr('Обратно', 'Return')}</span>`
 const passName = () => tr('Бессрочный проездной', 'Lifetime rail pass')
 const file = () => tr('Убрать в «На сегодня»', 'File under Today')
-const directions = () => tr('На платформе у красной электрички подними билет к вывеске «КУЗНЕЧНОЕ».',
-  'On the platform by the red train, hold the ticket up to a КУЗНЕЧНОЕ sign.')
+const sketch = ['Кто-то нарисовал вывеску на платформе у красной электрички. Три дырки прямо на месте букв.',
+  'Someone sketched the platform sign beside the red train. Three holes where the letters should be.']
+const imprint = ['На обороте проступил штамп той же кассы. Стрелка указывает влево.',
+  'The same ticket window stamped the back. The arrow points left.']
 
 export function railwayTask(bag, s) {
   if (!active(bag, s)) return null
   if (bag.railway === 1) return {
-    text: ['Взглянуть сквозь билет', 'Look through the ticket'],
-    detail: ['Сверить с вывеской «КУЗНЕЧНОЕ» на платформе.', 'Match it to a КУЗНЕЧНОЕ sign on the platform.'],
+    text: ['Найти вывеску с рисунка', 'Find the sign in the sketch'],
+    detail: sketch,
   }
   if (bag.railway === 2) return {
     text: ['Вернуться в кассу', 'Return to the ticket window'],
-    detail: ['В кассе на станции пробить буквы в обратном порядке.', 'Punch the letters in reverse at the station ticket window.'],
+    detail: imprint,
   }
   return null
 }
@@ -82,7 +103,7 @@ export function railwayNote(s, bag, bearingTo) {
   const heading = bag.railway === 1 ? tr('Вывеска', 'Station sign') : tr('Касса', 'Ticket window')
   const closest = (bag.railway === 1 ? boards : trays).reduce((a, b) => distance(s, a) < distance(s, b) ? a : b)
   return `<section class="daySaves"><h3>${heading} · ${bearingTo(closest)}</h3>
-    <small>${bag.railway === 1 ? directions() : direction()}</small>${bag.railway === 2 ? overlay() : ''}</section>`
+    ${bag.railway === 1 ? outline() : overlay() + direction()}</section>`
 }
 
 function ticket(stage, puzzle) {
@@ -92,20 +113,20 @@ function ticket(stage, puzzle) {
   const line = stage === 1 ? tr('Багаж — 1. Пассажир утерян.', 'Bags 1 · Passenger missing.')
     : stage === 3 ? tr('Кузнечное ⇄ Ваш подъезд', 'Kuznechnoe ⇄ Your doorstep')
     : direction()
-  const detail = stage === 1 ? directions() : stage === 3
+  const detail = stage === 1 ? tr(...sketch) : stage === 3
     ? tr('Багаж опознал вас. Проездной в «На сегодня». Карта не нужна.',
       'Your luggage has identified you. Use your pass in Today. No map required.')
-    : puzzle ? tr('Пробей три буквы, видимые сквозь отверстия.', 'Punch the three letters showing through the holes.')
-    : tr('Билет проступил с другой стороны. Внизу мелко напечатано «Пробить в кассе».',
-      'Ink seeps through the back of the ticket. Fine print reads “Punch at the ticket window.”')
+    : puzzle ? tr('Три окошка компостера. На клавишах те же буквы, что на вывеске.',
+      'Three windows on the punch. Its keys match the letters on the sign.')
+    : tr(...imprint)
   return `<h2>${title}</h2>
     <div class="railTicket"><div class="railDate">${tr('Кузнечное', 'Kuznechnoe')} · ${caption}</div>
-      ${stage === 2 ? overlay() : ''}
+      ${stage === 1 ? outline() : stage === 2 ? overlay() : ''}
       <strong>${line}</strong>
     </div>
     <p>${detail}</p>` + (puzzle ? `<div class="railKeys">${[...new Set(sign)].map(letter =>
-      `<button type="button" data-punch="${letter}">${letter}</button>`).join('')}</div>
-      <p role="status">_ _ _</p>
+      `<button type="button" data-punch="${letter}" aria-label="${tr('Пробить ', 'Punch ')}${letter}">${letter}</button>`).join('')}</div>
+      <p role="status" aria-live="polite">_ _ _</p>
       <button type="button" class="pill" data-clear>${tr('Сбросить', 'Clear')}</button>`
       : `<button type="button" class="pill accent" data-file>${file()}</button>`)
 }
@@ -150,7 +171,7 @@ export function openRailway({ s, bag, what, modal, dialog, blocked, sound }) {
     }
     if (stamps.length < 3) status.textContent = stamps.padEnd(3, '_').split('').join(' ')
     else {
-      status.textContent = stamps + ' · ' + tr('Чужой багаж. Начни с правого отверстия.', 'Wrong luggage. Start at the rightmost hole.')
+      status.textContent = stamps + ' · ' + tr('Чужой багаж. Компостер вернулся к правому краю.', 'Wrong luggage. The punch slides back to the right.')
       stamps = ''
     }
   }

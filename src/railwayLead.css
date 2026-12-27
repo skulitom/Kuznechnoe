@@ -23,6 +23,34 @@ dialog.glass.railwayLead {
 .railTicket strong {
   font-size: 15px;
 }
+.railSketch {
+  display: block;
+  width: min(100%, 340px);
+  margin: 8px auto;
+  background: #f0d8ae;
+  color: #584339;
+  border-radius: 4px;
+}
+.railSketch circle {
+  fill: #173438;
+  stroke: #fff0c5;
+  stroke-width: 1.8;
+}
+.railReturn {
+  display: block;
+  text-align: center;
+  font: bold 16px/1.25 monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.railTicket .railReturn {
+  display: inline-block;
+  padding: 2px 12px;
+  border: 3px double currentColor;
+  color: #813823;
+  transform: rotate(-2deg);
+}
+.daySaves .railReturn { color: #ffda94 }
 .railOverlay {
   display: grid;
   grid-template-columns: repeat(9, minmax(0, 1fr));
@@ -35,7 +63,7 @@ dialog.glass.railwayLead {
   background: #b37b54;
   margin: 8px auto;
   max-width: 340px;
-  color: #4224106b;
+  color: #513526;
 }
 .railOverlay b {
   justify-self: center;
@@ -44,16 +72,18 @@ dialog.glass.railwayLead {
   border-radius: 50%;
   width: min(100%, 1.36em);
   aspect-ratio: 1;
-  background: #fff8df;
-  color: #1f2629;
+  background: #edead9;
+  color: #242629;
   box-shadow: inset 0 2px 2px #33220c73;
 }
 .railKeys {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 5px;
 }
 .railKeys button {
+  min-width: 0;
+  padding: 0;
   background: #375a60;
   color: #fffbe9;
   font: bold 20px monospace;
@@ -62,5 +92,14 @@ dialog.glass.railwayLead {
   box-shadow: inset 0 -4px #183a3f;
 }
 .railKeys button:hover, .railKeys button:focus-visible { background: #417b82 }
-.railPage [role=status] { color: #ffda94; text-align: center; font-weight: 650 }
+.railKeys button:active { box-shadow: inset 0 2px #183a3f }
+.railPage [role=status] {
+  color: #ffda94;
+  background: #102527;
+  padding: 8px;
+  border-radius: 4px;
+  box-shadow: inset 0 2px 3px #0005;
+  text-align: center;
+  font: 650 15px/1.35 monospace;
+}
 .railPage .pill { width: 100%; white-space: normal; min-height: 42px }

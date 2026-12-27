@@ -14,11 +14,22 @@ function glyph(id) {
   return `<svg role="img" aria-label="${tr(...names[id])}" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">${symbols[id]}</svg>`
 }
 
-function stamps(bag, keys = false) {
-  return `<div class="rubbings">${[...imprintDigits].map(([id, d]) => {
-    if (!bag.tracings?.includes(id)) return ''
-    const mark = glyph(id) + '<b>' + d + '</b>'
-    return keys ? `<button data-punch="${d}" aria-label="${tr(...names[id])} · ${d}">${mark}</button>` : '<span>' + mark + '</span>'
+// The same three holes on the paper and the rubbing, offset for each die.
+function holes(id) {
+  const pins = { karta: [5, 13, 37], pogoda: [5, 29, 37], watch: [13, 21, 29] }
+  return `<svg class="pinHoles" aria-hidden="true" viewBox="0 0 42 6" fill="currentColor">${pins[id]
+    .map(x => `<circle cx="${x}" cy="3" r="1.8"/>`).join('')}</svg>`
+}
+
+function stamps(bag, position) {
+  const aligned = position !== undefined
+  return `<div class="rubbings">${punchOrder.map((id, i) => {
+    if (!bag.tracings?.includes(id)) return aligned ? '<span aria-hidden="true"></span>' : ''
+    const d = imprintDigits.get(id), mark = glyph(id) + '<b>' + d + '</b>'
+    if (!aligned) return '<span>' + mark + '</span>'
+    if (position < 0) return '<span>' + holes(id) + mark + '</span>'
+    const label = tr('Пробить', 'Punch') + ' · ' + tr(...names[id]) + ' · ' + d
+    return `<button data-punch="${d}" aria-label="${label}" aria-describedby="punchFeed" ${position === i ? 'aria-current="step"' : ''}>${holes(id)}${mark}</button>`
   }).join('')}</div>`
 }
 
@@ -28,8 +39,8 @@ export function reverseTab(bag) {
   return `<button class="carbonTab" data-carbon-roll>${label}<span>${punchOrder.map(glyph).join('')}</span></button>`
 }
 
-const hint = () => tr('На копирке проступили клейма. Осмотри предметы в инвентаре (R). Поверни, приблизь и сними оттиск.',
-  'Three stamps dented the paper. Inspect your things in Inventory (R). Turn them over, zoom in and trace the marks.')
+const hint = () => tr('На копирке вмятины от табличек. Осмотреть предмет в инвентаре · R',
+  'The plates left dents in the carbon paper. Inspect an item in Inventory · R')
 
 export function carbonNote(bag) {
   if (!bag.tracingCount && bag.weighbill !== 3) return ''
@@ -58,14 +69,20 @@ function counterfoil() {
     ${tr('«Пробовали. Сверху стучат».', '“Tried it. They knock from above.”')}</blockquote>`
 }
 
-export function reversePage(bag, digits, rejected) {
+export function reversePage(bag, digits = '', rejected) {
   const all = completeSet(bag.tracings)
+  const feed = all ? digits.length : -1
+  const current = punchOrder[feed]
+  const status = rejected ? tr('Отверстия не совпали. Принтер пожертвовал ещё одним бланком.',
+    'The holes didn’t line up. The printer has donated another form.') : ''
   const press = `<div class="punchCard">
-    <div class="punchGuide">${punchOrder.map((id, i) => `<span>${glyph(id)}<b>${digits[i] || '·'}</b></span>`).join('')}</div>
-    <small>${all ? tr('Пробей оттиски слева направо, как на корешке.', 'Punch your rubbings in the order shown above, left to right.') : hint()}</small>
-    ${stamps(bag, all)}
-    <div class="punchStatus" aria-live="polite">${rejected ? tr('Не совпало. Копирка согласна забыть.', 'Wrong order. The carbon paper will forget this incident.')
-      : all ? digits.length + ' / 3' : tr('Снято оттисков · ', 'Rubbings · ') + (bag.tracingCount || 0) + ' / 3'}</div>
+    <div class="punchGuide">${punchOrder.map((id, i) => {
+      const ink = digits[i] ? digits[i] === imprintDigits.get(id) ? 'inked' : 'smudged' : ''
+      return `<span class="${i === feed ? 'feeding' : ink}">${glyph(id)}<b>${digits[i] || ''}</b>${holes(id)}</span>`
+    }).join('')}</div>
+    ${stamps(bag, feed)}
+    ${all ? '' : '<small>' + hint() + '</small>'}
+    <div class="punchStatus" id="punchFeed" aria-live="polite">${status}${current ? ` <span>${tr('Под прессом', 'Under the punch')} · ${tr(...names[current])}</span>` : ''}</div>
     </div>`
   return `<section data-works="printer"><div class="pitPlate">7–20 · ${tr('ЭКЗ. 2', 'COPY 2')}</div>
     <h2>${tr('Корешок накладной', 'Waybill counterfoil')}</h2>

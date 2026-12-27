@@ -89,7 +89,7 @@ def exercise(p):
     p.click('.itemMenu [data-clip=token]')
     until(p, 's.phone.neural')
     p.click('#dismiss')
-    clock_in = 'Clock in at the TV'
+    clock_in = 'Stamp on the old TV'
     p.locator('#questList li').filter(has_text=clock_in).wait_for()
     today(p, [clock_in])
     # A meter reading and a repair slip don't set new objectives.

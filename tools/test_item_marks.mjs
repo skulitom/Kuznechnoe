@@ -131,6 +131,30 @@ test('failed tracing writes are retryable and malformed saved rubbings cannot pr
   assert.equal(load().tracingCount, 2)
 })
 
+test('the feed lines each rubbing up with its perforations without a separate number prompt', () => {
+  const bag = disk({ ...gear, weighbill: 3, tracings: ['watch'] }).load()
+  const pins = html => html.match(/<svg class="pinHoles".*?<\/svg>/g)
+  const partial = reversePage(bag, '', false)
+  assert.equal(pins(partial).length, 4)
+  assert.doesNotMatch(partial, /data-punch|aria-current|<b>[28]<\/b>/)
+  for (const id of ['pogoda', 'karta']) assert.ok(bag.traceImprint(id))
+  for (const en of [false, true]) {
+    if (english !== en) toggleLanguage()
+    for (const [typed, next] of [['', '2'], ['2', '8'], ['28', '6']]) {
+      const page = reversePage(bag, typed, false)
+      const holes = pins(page)
+      assert.deepEqual(holes.slice(0, 3), holes.slice(3))
+      assert.equal(new Set(holes).size, 3)
+      assert.deepEqual([...page.matchAll(/data-punch="(\d)"/g)].map(m => m[1]), ['2', '8', '6'])
+      assert.match(page, new RegExp('data-punch="' + next + '"[^>]*aria-current="step"'))
+      assert.match(page, /aria-describedby="punchFeed"/)
+      assert.doesNotMatch(page, /\/ 3|left to right|слева направо/)
+    }
+    assert.match(reversePage(bag, '6', false), /class="smudged"/)
+    assert.match(reversePage(bag, '', true), en ? /didn’t line up/ : /не совпали/)
+  }
+})
+
 test('a rotated plate must still face the lens and fit in the zoomed and panned view', () => {
   const camera = new OrthographicCamera(-1, 1, 1, -1, .1, 30)
   camera.position.set(0, 0, 5)
