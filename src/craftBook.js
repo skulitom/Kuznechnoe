@@ -121,10 +121,11 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder, fresh 
       const name = tr(...(tool ? tools[kind] : materials[kind][0]))
       if (!have) missing.push(kind)
       const count = have ? '1/1' : '0/1'
-      const hint = have ? '' : ` title="${tr(...materials[kind][1])}"`
-      return `<div class="craftPart ${have ? 'supplied' : 'needed'}"${hint}>
-        <div>${materialArt(kind)}<small>${have ? icon(Check, 12) : ''}${count}</small></div>
-        ${name}</div>`
+      const picture = `<span>${materialArt(kind)}<small>${have ? icon(Check, 12) : ''}${count}</small></span>`
+      if (have) return `<div class="craftPart supplied">${picture}${name}</div>`
+      return `<button class="craftPart needed" data-ingredient="${kind}" aria-expanded="false" aria-controls="clue-${id}"
+        aria-label="${name} · ${count} · ${tr('Где найти?', 'Where to find it')}" data-hint="${tr(...materials[kind][1])}">
+        ${picture}<i aria-hidden="true">?</i>${name}</button>`
     }
     const cost = next ? `<div class="craftCost">
       ${ingredient(next.base)}${icon(Plus, 18)}${ingredient(next.material)}
@@ -158,6 +159,7 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder, fresh 
         </div>
         ${cost}
       </div>
+      ${missing.length ? `<p class="craftClue" id="clue-${id}" aria-live="polite"></p>` : ''}
       <div class="craftAction">
         <details>
           <summary aria-label="${tr('Детали', 'Details')} · ${tr(...tools[id])}">${icon(Info, 16)}${tr('Детали', 'Details')}${icon(ChevronDown, 14)}</summary>

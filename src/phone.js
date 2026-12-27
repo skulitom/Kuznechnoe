@@ -4,6 +4,7 @@ import { fittingRoom } from './fittingRoom.js'
 import { beaconView, finderView, organizerView } from './fieldTools.js'
 import { creelView } from './craftJournal.js'
 import { craftBook, flaskView, rollView } from './craftBook.js'
+import { ingredientClue, refreshCraft } from './craftInteractions.js'
 import { flaskOptions } from './flask.js'
 import { craftStep } from './craftPlan.js'
 import { notebook } from './notebook.js'
@@ -796,6 +797,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     const home = view === 'home'
     if (home && s.watch && root.dataset.page !== 'home') bag.observeDate?.(s.watch.day)
     root.dataset.page = view
+    root.classList.toggle('craftMotion', view === 'craft' && !reduced)
     if (view === 'craft') {
       lastFinder = null
       const filtered = root.querySelector('[data-ready-only][aria-pressed=true]')
@@ -1058,6 +1060,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     })
     root.addEventListener('toggle', event => {
       if (event.target.matches('.mirrorStatus, .mirrorWear')) sizeCards(root)
+      if (event.target.open && event.target.matches('.craftAction details')) ingredientClue(event.target.closest('[data-project]'))
     }, true)
     root.onclick = (event) => {
       const b = event.target.closest('button')
@@ -1065,6 +1068,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       if (b.hasAttribute('data-filter-papers')) return filterPapers(b)
       if (b.hasAttribute('data-craft')) return render('craft')
       if (b.hasAttribute('data-craft-back')) return back()
+      if (b.dataset.ingredient) return ingredientClue(b.closest('[data-project]'), b)
       if (b.hasAttribute('data-ready-only')) {
         b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'))
         root.querySelector('.craftBody').scrollTop = 0
@@ -1431,14 +1435,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   // Something has changed hands while the page is open.
   function refresh() {
     if (!isOpen() || modal.querySelector('[data-inspection]')) return
-    if (page === 'craft') {
-      const body = modal.querySelector('.craftBody'), top = body.scrollTop
-      const id = document.activeElement.closest('[data-project]')?.dataset.project
-      render('craft')
-      modal.querySelector('.craftBody').scrollTop = top
-      if (id) modal.querySelector(`[data-project="${id}"]`).focus({ preventScroll: true })
-      return
-    }
+    if (page === 'craft') return refreshCraft(modal.querySelector('.screen'), render)
     if (page !== 'inventory') return
     const list = modal.querySelector('.phoneList'), from = list.contains(document.activeElement) && document.activeElement
     const [key, value] = from && Object.entries(from.dataset).find(([key]) => ['music', 'put', 'tape', 'item', 'hold', 'shoes', 'return', 'socket', 'fit', 'app'].includes(key)) || [], { scrollTop } = list

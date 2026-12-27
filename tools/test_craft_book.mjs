@@ -72,6 +72,9 @@ test('the illustrated recipe shows the current cost and keeps the longer instruc
   const only = card()
   const notes = only.match(/<details>[^]*?<\/details>/)[0]
   assert.equal(only.match(/class="craftPart needed"/g).length, 2)
+  assert.equal(only.match(/aria-expanded="false" aria-controls="clue-wraps"/g).length, 2)
+  assert.match(only, /data-ingredient="carton"[^>]+data-hint="Допейте молоко/)
+  assert.match(only, /id="clue-wraps" aria-live="polite"/)
   assert.equal(notes.match(/class="craftSource"/g).length, 2)
   assert.match(notes, /Допейте молоко/)
   assert.doesNotMatch(only.replace(notes, '').replace(/<[^>]*>/g, ''), /Если руки устанут|Допейте молоко|Накладки с двойной петлёй/)
@@ -82,7 +85,7 @@ test('the illustrated recipe shows the current cost and keeps the longer instruc
   assert.equal(card().match(/class="craftPart supplied"/g).length, 1)
   assert.equal(card().match(/class="craftSource"/g).length, 1)
   bag.buyFood('rest-buratino')
-  assert.doesNotMatch(card(), /class="craftSource"|data-make="wraps"[^>]*disabled/)
+  assert.doesNotMatch(card(), /class="craftSource"|data-ingredient|clue-wraps|data-make="wraps"[^>]*disabled/)
   assert.ok(bag.craft('wraps', 1, 'rest-buratino', 'rest-prosto'))
   assert.match(card(), /2 запасных хвата/)
   assert.match(card(), /class="craftPart supplied"[^]*?class="craftArt"/)

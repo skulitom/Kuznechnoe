@@ -15,7 +15,7 @@ def outdoor_gear(page):
             assert int(ready.locator('b').inner_text()) == available.count()
             assert available.locator('[data-make]:enabled').count() == available.count()
             card = page.locator(f'[data-project={project}]')
-            assert card.locator('.craftPart.supplied > div > svg').count() == 2
+            assert card.locator('.craftPart.supplied > span > svg').count() == 2
             assert card.locator('.craftBenefit').is_visible()
             details = card.locator('details')
             assert not details.locator('ol').is_visible()
