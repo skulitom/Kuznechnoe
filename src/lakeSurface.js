@@ -214,42 +214,45 @@ function lakeShader(small) {
           vec2 offset=p-swimmer.xy;
           float radius=length(offset);
           float wake=swimmer.z*(.4+.6*swimmer.w)*(1.-smoothstep(.26,1.15+1.65*swimmer.w,radius));
-          float detail=noise(p*vec2(7.,13.)+clock*.92);
-          float phase=radius*17.-clock*5.+ripple*2.4+detail*1.25;
-          float wave=sin(phase)*wake;
-          bend+=offset/max(.05,radius)*wave*.047;
-          crest=pow(max(wave,0.),5.)*(.4+detail);
+          if(wake>0.){
+            float detail=noise(p*vec2(7.,13.)+clock*.92);
+            float phase=radius*17.-clock*5.+ripple*2.4+detail*1.25;
+            float wave=sin(phase)*wake;
+            bend+=offset/max(.05,radius)*wave*.047;
+            crest=pow(max(wave,0.),5.)*(.4+detail);
+          }
         }
-        vec3 reflected=waterReflection(ray,bend,1.,mirrorWeight,.001);
-        vec3 blue=mix(vec3(.046,.255,.245),vec3(.011,.135,.209),smoothstep(.0,.5,depth));
-        bool okunovka=p.x> -1050.&&p.x< -644.&&p.y> -1545.&&p.y< -1177.;
-        blue*=.75+.4*a+.27*ripple;
+        // Each lake bends the reflection differently. Sample only after that adjustment.
+        vec3 c;
+        float straw=0.;
         float fresnel=.12+.74*pow(1.-max(0.,ray.y),4.);
+        bool okunovka=p.x> -1050.&&p.x< -644.&&p.y> -1545.&&p.y< -1177.;
         if(okunovka){
           ${clearWater}
           // Darken the little pools where the stream beds meet the sand.
           float outlet=min(length(p+vec2(691.,1442.4)),length(p+vec2(1042.2,1512.6)));
-          blue=mix(under,vec3(.027,.059,.043),1.-smoothstep(.95,5.61,outlet+.68*(a-.5)));
+          vec3 blue=mix(under,vec3(.027,.059,.043),1.-smoothstep(.95,5.61,outlet+.68*(a-.5)));
           // Small waves tilt towards the viewer and mirror higher, bluer sky than still water would.
           float open=smoothstep(2.,14.,bank);
           bend*=.22+.33*open;
           bend.y-=.02*open*(1.-ray.y);
-          reflected=waterReflection(ray,bend,1.,mirrorWeight,.001)*vec3(.74,.83,.92);
+          vec3 reflected=waterReflection(ray,bend,1.,mirrorWeight,.001)*vec3(.74,.83,.92);
           fresnel=.02+.84*pow(1.-max(0.,ray.y),4.6);
+          c=mix(blue,reflected,fresnel);
+          c+=vec3(.64,.8,.91)*smoothstep(.82,.98,ripple)*.05;
+          ${lakeLilies(small)}
         }
-        vec3 c=mix(blue,reflected,fresnel);
-        float straw=0.;
-        if(p.x>1945.&&p.x<2040.&&p.y>158.&&p.y<218.) {
+        else if(p.x>1945.&&p.x<2040.&&p.y>158.&&p.y<218.) {
           // Quieter ripples in the shelter of the alders.
           bend*=.14+.12*depth;
-          reflected=waterReflection(ray,bend,1.,mirrorWeight,.001);
+          vec3 reflected=waterReflection(ray,bend,1.,mirrorWeight,.001);
           vec3 shallows=mix(vec3(.074,.087,.043),vec3(.013,.053,.042),smoothstep(0.,.42,depth));
           c=mix(shallows,reflected*vec3(.67,.77,.75),fresnel);
         }
         else if(p.x>1355.&&p.x<1655.&&p.y> -785.&&p.y< -477.) {
           // Dark peat and nearly still water under a mirrored skyline.
           bend*=.047+.056*depth;
-          reflected=waterReflection(ray,bend,1.,mirrorWeight,.001);
+          vec3 reflected=waterReflection(ray,bend,1.,mirrorWeight,.001);
           vec3 bog=mix(vec3(.005,.010,.008),vec3(.026,.033,.018),a);
           float glass=.20+.61*pow(1.-max(0.,ray.y),3.);
           reflected*=mix(vec3(.29,.34,.27),vec3(.49,.61,.68),smoothstep(.026,.59,reflected.g));
@@ -261,7 +264,7 @@ function lakeShader(small) {
         else if(p.x>182.&&p.x<299.&&p.y< -90.&&p.y> -384.){
           // From duckweed under the deck into one sheltered, reflective lake.
           bend*=.25;
-          reflected=waterReflection(ray,bend*.35,1.,mirrorWeight,.001);
+          vec3 reflected=waterReflection(ray,bend*.35,1.,mirrorWeight,.001);
           float marsh=smoothstep(-181.,-118.,p.y+23.*(a-.5));
           // Brown with peat, and nearly black in the deeper pools.
           vec3 tea=mix(vec3(.013,.014,.0085),vec3(.008,.035,.017),marsh);
@@ -277,10 +280,6 @@ function lakeShader(small) {
             float shade=abs(dot(p-vec2(273.8,-104.15),vec2(.205,.979)));
             c*=.41+.59*smoothstep(.51,1.39,shade);
           }
-        }
-        else if(okunovka){
-          c+=vec3(.64,.8,.91)*smoothstep(.82,.98,ripple)*.05;
-          ${lakeLilies(small)}
         }
         else {
           ${pondWater}
