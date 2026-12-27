@@ -33,8 +33,11 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
     const nested = modal.open
     const first = inspectChoice(bag, original), view = inspectionView()
     const label = tr('Осмотреть', 'Inspect')
-    const hint = tr('Тяните, чтобы повернуть. Колесо или два пальца меняют масштаб.',
+    const hint = !sheet ? tr('Тяните, чтобы повернуть. Колесо или два пальца меняют масштаб.',
       'Drag to rotate. Scroll or pinch to zoom.')
+      : matchMedia('(pointer: coarse)').matches
+        ? tr('Двойное касание или щипок для увеличения', 'Double-tap or pinch to zoom')
+        : tr('Двойной щелчок или колесо для увеличения', 'Double-click or scroll to zoom')
     const button = (attr, shape, text, keys = '') => `<button data-${attr} title="${text}${keys && ' · ' + keys.split(' ')[0]}"
       aria-label="${text}"${keys && ` aria-keyshortcuts="${keys}"`}>${icon(shape, 20)}</button>`
     const html = `<section data-inspection>
@@ -74,6 +77,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
     }
     const panel = box.querySelector('[data-inspection]'), surface = panel.querySelector('canvas')
     const counter = panel.querySelector('output'), paper = panel.querySelector('.inspectPaper')
+    const guidance = panel.querySelector('.inspectDock > span')
     const minus = panel.querySelector('[data-zoom-out]'), plus = panel.querySelector('[data-zoom-in]')
     const cycle = panel.querySelector('.inspectCycle'), heading = panel.querySelector('h2')
     const dock = panel.querySelector('.traceDock'), trace = dock.querySelector('[data-trace]')
@@ -188,6 +192,13 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       const { yaw, pitch, zoom, panX, panY } = view.state
       Object.assign(panel.dataset, { zoom, yaw, pitch })
       counter.textContent = Math.round(zoom * 100) + '%'
+      if (sheet) {
+        const text = zoom > 1 ? tr('Перетащите лист, чтобы прочитать края', 'Drag to move the sheet') : hint
+        if (guidance.textContent !== text) {
+          guidance.textContent = text
+          surface.setAttribute('aria-label', text)
+        }
+      }
       minus.disabled = zoom <= 1
       plus.disabled = zoom >= 6
       if (!width || !height) return
@@ -275,7 +286,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
     }
     minus.onclick = () => key('-')
     plus.onclick = () => key('+')
-    inspectGestures(surface, view, redraw)
+    inspectGestures(surface, view, redraw, sheet)
     if (!sheet && original !== 'token') frames = previewFrames(surface, (visible, frame, tag) => {
       paper.hidden = true
       // A worker may still be drawing the last angle when the next drag starts.

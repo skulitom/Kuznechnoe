@@ -1,5 +1,5 @@
 import { Hook, Spool } from './strandIcons.js'
-import { paperNames } from './paperPlan.js'
+import { folderName, paperNames } from './paperPlan.js'
 import { FileText, BoomBox, CloudSun, MapPinned, Radio, CassetteTape, CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
 import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { treats } from './cookPlan.js'
@@ -198,7 +198,7 @@ export function foodItem(id, bag) {
 
 // Things that share a number, by what they are together.
 const together = {
-  papers: ['Бумаги', 'Papers'],
+  papers: folderName,
   mushrooms: ['Грибы', 'Mushrooms'],
   fish: ['Рыба', 'Fish'],
   parts: ['Радиодетали', 'Radio parts'],

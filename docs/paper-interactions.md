@@ -1,6 +1,10 @@
 # Paper interactions in Tuesday Again
 
-**Take a sheet with E, inspect it with R and put it away with Z.** Drag to rotate, scroll or pinch to zoom and use **F** to turn over a double-sided sheet. The same actions have on-screen controls. Use `[` and `]` or the arrows to browse the folder. Opening a paper from Inventory, Objectives or Field Notes leaves the player's hands alone.
+**Take a sheet with E, inspect it with R and put it away with Z.** Use **F** to turn a sheet over. Double-click or double-tap the small print for a closer look. Drag to move the magnified sheet. Double-click or double-tap again to fit the same side. The wheel, pinch gesture and zoom buttons also work.
+
+Open **Papers** in inventory or press the page counter in Inspect. The [folder](../src/paperIndex.js) groups sheets by subject. **Unread** filters the list to papers with an amber dot (front) or curved arrow (back). A new stamp or comparison can make a side unread again. Older saves start with no sides marked as read.
+
+Browsing the list leaves clues undiscovered. Choose a title to inspect it, or use `[` and `]` to read adjacent sheets. Opening a paper from Inventory, Objectives or Field Notes leaves the player's hands alone. The hand button in Inventory holds or stows that sheet.
 
 ## Start at the printer
 
@@ -19,11 +23,11 @@ Jump to [home and the first delivery](#home-and-the-first-delivery), [post and t
 
 | Where | Player action | Progress and limits |
 | --- | --- | --- |
-| [Bin envelope](../src/claimDesk.js) and [pencil](../src/pencil.js) | Take the envelope and inspect it at a lid. | Mark and send opens the pencil. Posting consumes the envelope and keeps the drawing. |
+| [Bin envelope](../src/claimDesk.js) and [pencil](../src/pencil.js) | Hold the envelope at a lid. Choose **Mark and send** there with E or from Inspect. | The pencil opens. Posting consumes the envelope and keeps the drawing. |
 | [Duplicate at another lid](../src/claimDesk.js) | Take the matching duplicate from a different lid. | Inspect it to record the find. Turn it over for the sketch. The pencil line survives reload. |
 | [Unplugged TV](../src/claimDesk.js) and [lamp carbon](../src/deskCarbon.js) | Tune the set in place. | The stamp responds to the desk lamp and a friend's flashlight. |
 | [Cupboard and porch tags](../src/carbonDoorView.js) | Knock, illuminate or pull the attached tag. | The lit doorway still checks the insert. The tag stays on the handle. |
-| [Second printer sheet](../src/mineToken.js) | Take the marked reply. Inspect it beside the printer and choose **Lay on desk**. | Lift the fold there. The object underneath has its own pickup. |
+| [Second printer sheet](../src/mineToken.js) | Hold the marked reply beside the printer. Choose **Lay on desk** there with E or from Inspect. | Lift the fold there. The object underneath has its own pickup. |
 | [Morning earnings](../src/quarryShift.js) | Take the dated statement. Inspect the rows and bonus. | Dawn replaces it. Reopening it makes no payment. |
 | [Mail notice](../src/mailNotice.js) | Take the collection notice from the tray. | The notice uses current parcel records and distances. Collection stays at the bin. |
 | [Calendar leaves](../src/wallCalendar.js) | Tear off a leaf to hold it. Inspect the dated page and train marks. | The pinned record still tracks departures and limits each day's tear. |
@@ -37,7 +41,7 @@ Jump to [home and the first delivery](#home-and-the-first-delivery), [post and t
 | [Collection timetable](../src/collection.js) | Send, reclaim and cancel at the bin. | The timetable, capacity checks, luggage and express service stay together. |
 | [Mining receipt](../src/routeSlip.js) | Receive the illustrated slip after a qualifying pickup. | The crew can share the discovery. Each player earns a receipt. The summit clue can come first. |
 | [Postmarks](../src/postmarkDesk.js) | Inspect the prints together. Turn over the night postmark for its clue. | Align the prints under a lid with the required equipment. |
-| [Freight return tag](../src/freightRide.js) | Hold the label and inspect the parcel details. | Board separately. One ride consumes the freight record and leaves luggage and postmarks alone. |
+| [Freight return tag](../src/freightRide.js) | Hold the label and inspect the parcel details. | Cancelling leaves the tag in hand. Boarding spends it and leaves luggage and postmarks alone. |
 | [Station trays and boards](../src/railwayLead.js) | Pull the perforated ticket from either tray. Hold it to the nameboard for the [alignment puzzle](../src/ticketSlide.js). | Return to punch it. The same ticket becomes a permanent pass. Objectives retains the rides. |
 | [Luggage check](../src/luggageCheck.js) | Take the tag at the window when eligible. | The extra bay and [pack tag](../src/packTag.js) keep their own delivery controls. |
 | [Summit notebook](../src/notebookPage.js) and [insert](../src/routeSlip.js) | Take a personal copy of the folded insert. | The shared book stays open for signatures. The two route clues work in either order. |
@@ -66,7 +70,7 @@ Jump to [home and the first delivery](#home-and-the-first-delivery), [post and t
 | --- | --- | --- |
 | [Four pinned sketches](../src/notePlan.js) | Inspect the landing, mailboxes, duty room or yard sketch. Choose **Take tracing**. | A copy goes into the folder. The pinned page stays available to others. |
 | [Four wall inscriptions](../src/wallScribble.js) | Read the stairs, ticket windows, hall or shed inscription at your own pace. | The [read action](../src/readSketch.js) opens a close view until dismissed. |
-| [Missing-cat posters](../src/posterPlan.js) | [Tear](../src/posterPlay.js) a [strip](../src/stripHand.js). The folder keeps the cat silhouette and a description on the back. | Nine designs cover ten placements. The two Tishka posters refer to one cat. |
+| [Missing-cat posters](../src/posterPlan.js) | [Tear](../src/posterPlay.js) a [strip](../src/stripHand.js). The cat's portrait is on the front and the description is on the back. | Nine designs cover ten placements. The two Tishka posters refer to one cat. |
 | [Tishka's owner](../src/tishkaNotes.js) | Open the owner's note from the phone or folder after the correct answer. | The trail, reply options and whistle recipe remain available. |
 | [Train route diagram](../src/railDiagram.js) | Zoom and pan the map in the carriage. | The diagram remains mounted. |
 | [Street banknotes](../src/roublePlan.js) | Pick up cash. | The wallet handles payment and a failed save. |
@@ -85,7 +89,7 @@ Jump to [home and the first delivery](#home-and-the-first-delivery), [post and t
 
 ## Regression checks
 
-[Folder tests](../tools/test_paper_folder.mjs) cover personal saves, grouped slots, failed writes and dawn. [Travel tests](../tools/test_travel_paper.mjs) check that reading does not spend a ticket. [Instrument tests](../tools/test_instrument_paper.mjs) check how to aim at fixed cards.
+[Folder tests](../tools/test_paper_folder.mjs) cover personal saves and grouped slots. [Index tests](../tools/test_paper_index.mjs) check the filter and both languages. [Read markers](../tools/test_paper_reading.mjs) cover changed sides, failed writes and dawn. [Gesture tests](../tools/test_inspect_view.mjs) cover zooming, panning and turning. [Travel tests](../tools/test_travel_paper.mjs) check that reading does not spend a ticket. [Instrument tests](../tools/test_instrument_paper.mjs) check how to aim at fixed cards.
 
 - First fax and morning sequence — [pickup](../tools/test_paper_pickup.mjs), [hand and portrait framing](../tools/test_paper_hand.mjs), [printer](../tools/test_printer.mjs), [first delivery](../tools/test_bin_route.py), [objectives and inventory](../tools/test_quest_tracker.py) and [co-op](../tools/test_crew_paper.py).
 - Other routes — [postmarks](../tools/test_postmarks.py), [summits](../tools/test_ridge_route.py), [railway](../tools/test_railway_lead.py), [quarry](../tools/test_quarry_shift.py), [power](../tools/test_thermal_hatches.mjs) and [anomalies](../tools/test_loop_desk.mjs).

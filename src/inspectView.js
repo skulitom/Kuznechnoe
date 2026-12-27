@@ -35,31 +35,55 @@ export function inspectionView() {
   return { state, turn, zoom, key }
 }
 
-export function inspectGestures(surface, view, redraw) {
+export function inspectGestures(surface, view, redraw, paper = false) {
   const points = new Map()
+  const distance = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+  let touch, start, tap
+  function zoomAt(e, factor) {
+    const rect = surface.getBoundingClientRect()
+    view.zoom(factor, (e.clientX - rect.left) / rect.width - .5, (e.clientY - rect.top) / rect.height - .5)
+    redraw()
+  }
+  const magnify = e => zoomAt(e, view.state.zoom > 1 ? 1 / view.state.zoom : 2)
   surface.oncontextmenu = e => e.preventDefault()
   surface.onpointerdown = e => {
     if (![0, 2].includes(e.button) || points.size >= 2) return
+    touch = paper && e.pointerType === 'touch'
+    start = touch && !points.size ? e : null
+    if (!start) tap = null
     surface.setPointerCapture(e.pointerId)
     points.set(e.pointerId, e)
     surface.style.cursor = 'grabbing'
   }
-  surface.onlostpointercapture = surface.onpointercancel = surface.onpointerup = e => {
-    points.delete(e.pointerId)
+  function release(e) {
+    if (!points.delete(e.pointerId)) return
+    if (start) start = tap = null
     if (!points.size) surface.style.cursor = ''
+  }
+  surface.onlostpointercapture = surface.onpointercancel = release
+  surface.onpointerup = e => {
+    if (start && e.pointerId === start.pointerId && e.timeStamp - start.timeStamp < 350 && distance(e, start) < 7) {
+      start = null
+      if (tap && e.timeStamp - tap.timeStamp < 350 && distance(e, tap) < 24) {
+        tap = null
+        magnify(e)
+      } else tap = e
+    }
+    release(e)
   }
   surface.onpointermove = e => {
     const last = points.get(e.pointerId)
     if (!last) return
+    if (start && distance(e, start) < 7) return
+    start = tap = null
     const { width, height, left, top } = surface.getBoundingClientRect()
     const x = e.clientX - last.clientX, y = e.clientY - last.clientY
     if (points.size === 2) {
       const other = [...points.values()].find(p => p !== last)
-      const gap = p => Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY)
-      view.zoom(gap(e) / Math.max(1, gap(last)),
+      view.zoom(distance(e, other) / Math.max(1, distance(last, other)),
         ((last.clientX + other.clientX) / 2 - left) / width - .5,
         ((last.clientY + other.clientY) / 2 - top) / height - .5, x / (2 * width), y / (2 * height))
-    } else if (e.buttons & 2 || e.shiftKey) view.zoom(1, 0, 0, x / width, y / height)
+    } else if (e.buttons & 2 || e.shiftKey || paper && view.state.zoom > 1) view.zoom(1, 0, 0, x / width, y / height)
     else {
       const scale = Math.PI / Math.min(width, height)
       view.turn(x * scale, y * scale)
@@ -69,11 +93,13 @@ export function inspectGestures(surface, view, redraw) {
   }
   surface.onwheel = e => {
     e.preventDefault()
-    const rect = surface.getBoundingClientRect()
     const delta = e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 120 : 1)
-    view.zoom(Math.exp(-Math.max(-400, Math.min(400, delta)) / 510),
-      (e.clientX - rect.left) / rect.width - .5, (e.clientY - rect.top) / rect.height - .5)
+    zoomAt(e, Math.exp(-Math.max(-400, Math.min(400, delta)) / 510))
+  }
+  surface.ondblclick = e => {
+    if (touch) return // Some browsers also synthesize a double click after two taps.
+    if (paper) return magnify(e)
+    view.key('home')
     redraw()
   }
-  surface.ondblclick = () => { view.key('home'); redraw() }
 }

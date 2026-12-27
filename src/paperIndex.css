@@ -90,10 +90,6 @@
   background: #f6c56d12;
   border: 1px solid #f6c56d44;
 }
-:is(.phone, [data-inspection]) .paperIndex button[data-filter-papers][aria-pressed=true] {
-  color: #293542;
-  background: #ffd68e;
-}
 :is(.phone, [data-inspection]) .paperIndex button[data-examine] {
   flex: 1;
   min-width: 0;
@@ -111,9 +107,13 @@
   background: #82e8d810;
   color: #9decde;
 }
-.phone .paperIndex button[data-hold][aria-pressed=true] { background: #9de7da; color: #183b3a }
 :is(.phone, [data-inspection]) .paperIndex button:is(:hover, :focus-visible):enabled { background-color: #bde9e323 }
 :is(.phone, [data-inspection]) .paperIndex button:focus-visible { outline: 2px solid #a8f1e2; outline-offset: -2px }
+.phone .paperIndex button[data-hold][aria-pressed=true] { background: #9de7da; color: #183b3a }
+:is(.phone, [data-inspection]) .paperIndex button[data-filter-papers][aria-pressed=true] {
+  color: #293542;
+  background: #ffd68e;
+}
 .paperIndex [data-unread] { margin-left: auto; color: #ffce82; flex: none }
 .paperIndex [data-unread=front], .slot [data-unread=front] {
   display: block;

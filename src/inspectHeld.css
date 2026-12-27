@@ -242,6 +242,15 @@ dialog.inspection::backdrop {
   .inspectDock { flex-direction: row; justify-content: center }
   .inspectDock > span { display: none }
 }
+/* A short landscape view has room for turn and zoom on the same row. */
+@media (height < 475px) and (width >= 575px) {
+  [data-inspection]:has(.paperControls:not([hidden])):not(:has(.paperIndex)) {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / 1fr auto;
+  }
+  [data-inspection] :is(.inspectTop, .inspectStage) { grid-column: 1 / -1 }
+  [data-inspection] .paperControls { justify-content: flex-start; padding-left: 15px }
+}
 
 .inspectPaper:not([hidden]) + canvas { opacity: 0 }
 .inspectPaper:not(.reversed) .inspectBack, .inspectPaper.reversed > svg:not(.inspectBack) { display: none }

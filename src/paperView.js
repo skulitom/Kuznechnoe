@@ -74,9 +74,8 @@ export function paperView({ panel, box, paper, view, redraw, s, bag, bins, readO
     box.close()
   }
   flip.onclick = () => {
-    const showBack = !reversed
-    view.key('home')
-    if (showBack) view.turn(Math.PI, 0)
+    const { yaw, pitch } = view.state
+    view.turn((reversed ? 0 : Math.PI) - yaw, -pitch)
     redraw()
   }
   function turn(back) {

@@ -3,25 +3,7 @@ import { bagArt } from './bagArt.js'
 import { tr } from './language.js'
 import { comparisonId, loopSites } from './loopIds.js'
 import { comparisonFor } from './loopNotes.js'
-import { isPaper, paperNames, paperSlot } from './paperPlan.js'
-
-// The index uses only the names and small inventory drawings. Generating
-// every page here would draw canvases and could reveal an unread clue.
-const sections = [
-  [['Почта', 'Post'], ['envelope', 'duplicate', 'reply', 'mail', 'receipt', 'postmarks']],
-  [['Билеты и маршруты', 'Travel'], ['freight', 'railTicket', 'luggageTag', 'summitCopy', 'summitSketch', 'summitPass']],
-  [['Смена', 'Shift'], ['earnings', 'workOrder', 'rubbing', 'benchTicket', 'meterStrip', 'waybill', 'counterfoil', 'carbonCopy']],
-  [['Оттиски', 'Prints'], ['coupons', 'impressions']],
-  [['Коты', 'Cats'], ['ownerNote', ...Object.keys(paperNames).filter(id => id.startsWith('strip'))]],
-]
-const town = ['В городе', 'Around town']
-
-export function paperGroups(ids) {
-  const remaining = new Set(ids.filter(id => isPaper(id) && paperSlot(id) === 'papers'))
-  const groups = sections.map(([label, members]) => [label, members.filter(id => remaining.delete(id))])
-  groups.push([town, [...remaining]])
-  return groups.filter(([, members]) => members.length)
-}
+import { folderName, paperGroups, paperNames } from './paperPlan.js'
 
 // A new reverse can appear on a sheet the player has read already.
 export function doubleSided(id, bag) {
@@ -36,8 +18,10 @@ export function unreadFace(id, bag) {
   if (!bag.paperSeen(id, true) && doubleSided(id, bag)) return 'back'
 }
 
-export const folderTitle = () => tr('Бумаги', 'Papers')
+export const folderTitle = () => tr(...folderName)
 
+// The index uses only the names and small inventory drawings. Generating
+// every page here would draw canvases and could reveal an unread clue.
 export function paperIndex(bag, held, icon, { current, walking } = {}) {
   const groups = paperGroups(bag.papers)
   let total = 0, unread = 0

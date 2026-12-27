@@ -68,9 +68,11 @@ of the mysterious fax**. Someone who went outside first can start at a lid. Thei
 must still make sense if they have never seen the fax. Taking the sheet alone records neither the date
 nor an objective. Put it away with Z or its quick key and inspect it again from inventory. Each player
 has their own copy, even with full pockets. At dawn the sheet resets with the printer and the discovery
-stays. The fax keeps its own key. Other sheets share the **Papers** slot. Choose a sheet in the inventory
-or use `[` and `]` in Inspect. Turn a double-sided paper over with **F** or by dragging. Actions at
-a lid or machine appear when inspecting the held paper within reach. The [paper interaction map](paper-interactions.md)
+stays. The fax keeps its own key. Other sheets share the **Papers** slot. Open that slot or press
+the page counter in Inspect to browse the folder. Choose **Unread** to find new papers. A curved
+arrow marks a back still to read. Opening the list leaves discoveries and the player's hands alone.
+Use `[` and `]` to read adjacent sheets, **F** to turn one over and the hand icon in the inventory
+to hold one. The [paper interaction map](paper-interactions.md)
 tracks the individual sources, records and controls.
 
 ### Morning two · Leave something behind
@@ -133,7 +135,8 @@ The four squared sheets elsewhere offer a tracing. Only the dated sketch counts 
 
 **Playable. The bin service is the tutorial.** The player supplies the evidence.
 
-1. **Under a lid.** Take the envelope. Inspect it at a lid and choose **Mark and send**. Choose a
+1. **Under a lid.** Take the envelope. With it in hand, use **Mark and send** at a lid
+   or inspect it there and choose the same action. Choose a
    moon, a pine or a fish. Draw something crooked beside it if you like. The knock comes from
    somewhere else. Take the duplicate from a different lid. Inspect it to see every wobble. On the
    reverse is a sketch of a television, the row of bins, and the Solnishko stamp.
@@ -146,7 +149,8 @@ The four squared sheets elsewhere offer a tracing. Only the dated sketch counts 
    is blue **05:59**. In the light it is red **06:01**. The broadcast clock never moves. Let a friend
    at home switch it back while the first player watches the screen. The lamp is shared. Each
    impression belongs to its maker. Switching it earns no progress by itself.
-4. **Second sheet.** Take the reply. Inspect it at the printer, lay it on the desk and lift the folded corner. The second date reading can happen
+4. **Second sheet.** Take the reply. With it in hand, choose **Lay on desk** at the printer
+   or from Inspect there. Lift the folded corner. The second date reading can happen
    right here. Something metal clinks against the desk. Pick up the mine token, marked **7–20**.
    Inspect it with **R**. Operate the catch on the model. The engraving inside shows where the insert
    goes. The player decides when to wear it behind the ear.

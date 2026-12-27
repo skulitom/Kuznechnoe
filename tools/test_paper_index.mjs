@@ -5,8 +5,8 @@ import { bagArt } from '../src/bagArt.js'
 import { play } from '../src/gameMode.js'
 import { english, toggleLanguage, tr } from '../src/language.js'
 import { comparisonId, loopBits } from '../src/loopIds.js'
-import { doubleSided, filterPapers, paperGroups, paperIndex, unreadFace } from '../src/paperIndex.js'
-import { paperIds, paperNames, stripId } from '../src/paperPlan.js'
+import { doubleSided, filterPapers, paperIndex, unreadFace } from '../src/paperIndex.js'
+import { paperGroups, paperIds, paperNames, stripId } from '../src/paperPlan.js'
 import { readPaper } from '../src/paperReading.js'
 import { paperFaces } from '../src/paperView.js'
 import { pocket } from '../src/pocket.js'
@@ -24,7 +24,7 @@ const express = { ...night, id: 'buratino' }
 test('the folder lists each owned variant once, skips the fax and never leaves an empty section', () => {
   const papers = [...paperIds, ...paperIds, 'constructor', 'missing', '__proto__']
   const grouped = paperGroups(papers)
-  assert.deepEqual(grouped.flatMap(([, group]) => group).sort(), [...ids].sort())
+  assert.deepEqual(grouped.flatMap(([, group]) => group), ids)
   assert.ok(grouped.every(([label, group]) => label.length === 2 && group.length))
   assert.deepEqual(paperGroups(['fax', 'missing']), [])
   assert.deepEqual(paperGroups(['tracing-ice']).map(([, group]) => group), [['tracing-ice']])

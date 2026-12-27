@@ -186,8 +186,18 @@ def exercise(p):
     p.click('[data-variant=tracing-air] [data-examine]')
     p.wait_for_selector('.looseSheet image')
     p.click('[data-paper-index]')
+    p.keyboard.press('Home')
+    p.keyboard.press('ArrowDown')
+    assert p.get_attribute('[data-inspection]', 'data-item') == 'tracing-air'
+    assert p.get_attribute('[data-inspection]', 'data-pitch') == '0'
     p.click('.paperRows [data-examine=duplicate]')
     p.wait_for_selector('[data-inspection][data-item=duplicate]')
+    surface = p.locator('.inspectStage canvas')
+    surface.dblclick()
+    p.keyboard.press('f')
+    p.wait_for_selector('[data-zoom="2"][data-paper-side=back]')
+    surface.dblclick()
+    p.wait_for_selector('[data-zoom="1"][data-paper-side=back]')
     assert state(p)['phone']['held'] == 'tracing-air'
     p.keyboard.press('r')
     p.wait_for_selector('[data-inspection]', state='detached')

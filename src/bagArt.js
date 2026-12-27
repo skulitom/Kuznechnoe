@@ -243,6 +243,7 @@ for (const [ids, glass, soda] of [['buratino chernoburatino dushes kremsoda', '#
 }
 
 export function bagArt(item) {
-  const art = pictures.get(item?.id?.startsWith('strip') ? 'catStrip' : item?.id)
+  const id = item?.id
+  const art = pictures.get(typeof id === 'string' && id.startsWith('strip') ? 'catStrip' : id)
   return art ? `<svg xmlns="http://www.w3.org/2000/svg" class="bagArt" width="48" height="48" viewBox="0 0 48 48" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${art}</svg>` : ''
 }

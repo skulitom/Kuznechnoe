@@ -19,10 +19,12 @@ test('inspection turns in either direction and zooms around the pointer without 
   assert.equal(key('k'), false)
 })
 
+const stage = () => ({ style: {}, setPointerCapture() {}, getBoundingClientRect: () => ({ width: 200, height: 200, top: 0, left: 0 }) })
+const finger = (pointerId, clientX, buttons = 1) => ({ button: buttons === 2 ? 2 : 0, buttons, pointerId, clientX, clientY: 100 })
+
 test('pinching and right dragging pan the zoomed view, cancelling a touch releases the camera', () => {
   const view = inspectionView(), initial = { ...view.state }
-  const surface = { style: {}, setPointerCapture() {}, getBoundingClientRect: () => ({ width: 200, height: 200, top: 0, left: 0 }) }
-  const finger = (pointerId, clientX, buttons = 1) => ({ button: buttons === 2 ? 2 : 0, buttons, pointerId, clientX, clientY: 100 })
+  const surface = stage()
   let redraws = 0, blocked = 0
   inspectGestures(surface, view, () => redraws++)
   surface.onpointerdown(finger(1, 50))
@@ -45,6 +47,67 @@ test('pinching and right dragging pan the zoomed view, cancelling a touch releas
   assert.ok(view.state.zoom > 1.5)
   surface.ondblclick()
   assert.deepEqual(view.state, initial)
+})
+
+test('a fitted sheet turns, a magnified sheet pans and double click keeps the same face', () => {
+  const view = inspectionView(), surface = stage()
+  inspectGestures(surface, view, () => {}, true)
+  surface.onpointerdown(finger(1, 0))
+  surface.onpointermove(finger(1, 200))
+  surface.onpointerup(finger(1, 200))
+  const back = { ...view.state }
+  assert.ok(Math.cos(back.yaw) < 0)
+  const spot = { clientX: 150, clientY: 50 }
+  surface.ondblclick(spot)
+  assert.deepEqual(view.state, { ...back, zoom: 2, panX: -.25, panY: .25 })
+  surface.onpointerdown(finger(1, 100))
+  surface.onpointermove(finger(1, 150))
+  surface.onpointerup(finger(1, 150))
+  assert.deepEqual(view.state, { ...back, zoom: 2, panY: .25 })
+  surface.ondblclick(spot)
+  assert.deepEqual(view.state, back)
+  view.key('home')
+  assert.equal(view.state.yaw, 0)
+})
+
+test('two nearby taps zoom once, even with a synthetic double click, while pinching still works', () => {
+  const view = inspectionView(), surface = stage()
+  inspectGestures(surface, view, () => {}, true)
+  const touch = (pointerId, x, timeStamp) => ({ ...finger(pointerId, x), pointerType: 'touch', timeStamp })
+  function tap(id, x, t) {
+    surface.onpointerdown(touch(id, x, t))
+    surface.onpointermove(touch(id, x + 1, t + 20))
+    surface.onpointerup(touch(id, x, t + 50))
+    surface.onlostpointercapture(touch(id, x, t + 52))
+  }
+  view.turn(Math.PI, 0)
+  const back = { ...view.state }
+  tap(1, 50, 0)
+  tap(2, 150, 150)
+  assert.deepEqual(view.state, back)
+  tap(3, 150, 300)
+  surface.ondblclick(finger(3, 150))
+  assert.deepEqual(view.state, { ...back, zoom: 2, panX: -.25 })
+  tap(4, 150, 500)
+  tap(5, 150, 650)
+  assert.deepEqual(view.state, back)
+  surface.onpointerdown(touch(6, 50, 800))
+  surface.onpointerdown(touch(7, 150, 850))
+  surface.onpointermove(touch(7, 200, 900))
+  assert.deepEqual(view.state, { ...back, zoom: 1.5, panX: .125 })
+})
+
+test('ordinary items still turn when magnified and reset on double click', () => {
+  const view = inspectionView(), surface = stage(), home = { ...view.state }
+  inspectGestures(surface, view, () => {})
+  view.zoom(2)
+  surface.onpointerdown(finger(1, 50))
+  surface.onpointermove(finger(1, 150))
+  assert.ok(view.state.yaw > 0)
+  assert.equal(view.state.panX, 0)
+  surface.onpointerup(finger(1, 150))
+  surface.ondblclick(finger(1, 150))
+  assert.deepEqual(view.state, home)
 })
 
 test('worker renders the latest pending view and releases retired frames even across a failed start', async () => {
