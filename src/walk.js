@@ -1068,6 +1068,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         s.yaw = seat.lookYaw ?? seat.yaw
         s.pitch = seat.pitch
       } else {
+        // A friend may have moved a chair into the place we stood before sitting.
+        if (hasStairs && stairStep === flatStep && stairBlocked(s.x, s.z, s)) giveWay()
         if (destination.yaw != null) s.yaw = destination.yaw
         if (destination.pitch != null) s.pitch = destination.pitch
       }

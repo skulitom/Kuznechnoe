@@ -30,7 +30,7 @@ function clear(s, c, others) {
     const p = local(pose)
     return p && nearBox(p.x, p.d, l + c.dx, a, r, b + c.dd)
   }
-  return !hit(s) && !hit(s.seat?.exit) && !others.some(hit)
+  return !hit(s) && !others.some(hit)
 }
 
 function reachable(pose, s, c) {

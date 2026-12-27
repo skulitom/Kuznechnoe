@@ -81,3 +81,20 @@ test('the moving back blocks the aisle and waits if someone steps in, including 
   advanceChairs(s, 1)
   assert.ok(!blocked())
 })
+
+test('a friend can pull the neighbouring chair into the old exit without stranding the sitter', () => {
+  const s = stand(5.39, 2.23), player = walker(town, s, true, H, H)
+  Object.assign(s, stand(5.39, 2.23), { deskChairPulled: true, deskChairSlide: 1 })
+  assert.ok(!stairBlocked(s.x, s.z, s))
+  aim(s, chairPad(s, 3))
+  assert.ok(player.toggleSeat())
+  assert.equal(s.seat.chair, 'deskChair')
+  const { x, z } = s.seat.exit
+  assert.ok(chairValid(stand(4.88, 2.52), s, 4, true))
+  s.spareChairPulled = true
+  assert.ok(advanceChairs(s, 1))
+  assert.ok(stairBlocked(x, z, s))
+  assert.ok(player.toggleSeat())
+  assert.ok(!stairBlocked(s.x, s.z, s))
+  assert.ok(Math.hypot(s.x - x, s.z - z) < .4)
+})
