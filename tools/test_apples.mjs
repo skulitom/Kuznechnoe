@@ -98,6 +98,25 @@ test('what hangs too high needs a jump or shoulders, and in the air nothing else
   assert.equal(play.target(), berry)
 })
 
+test('a picker reaches apples one metre higher or farther, one at a time even with the comb', () => {
+  for (const [height, distance] of [[3.5, .8], [2.2, 2.85]]) {
+    const apple = { kind: 'apple', food: 'aport', x: 0, y: H(0, 0) + height, z: -distance, crop: 1 }
+    const { s, play, look, bag } = picker([apple])
+    look(apple)
+    assert.equal(play.target(), undefined)
+    s.pickerGrade = 1
+    assert.equal(play.target(), apple)
+    s.pickerGrade = 2
+    assert.equal(play.pick(), 'aport')
+    assert.equal(play.pick(), undefined)
+    assert.deepEqual(bag, ['aport'])
+  }
+  const above = { kind: 'apple', food: 'aport', x: 0, y: H(0, 0) + 3.6, z: -1, crop: 1 }
+  const { play, look } = picker([above], { pickerGrade: 2 })
+  look(above)
+  assert.equal(play.target(), undefined)
+})
+
 test('they hang from summer on, a few are left in the snow, and a picked one is no longer drawn', () => {
   const { apples } = trees[2], count = season => apples.filter(p => ripe(p, season)).length
   assert.deepEqual([count(0), count(1), count(2)], [0, apples.length, apples.length])

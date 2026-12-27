@@ -116,6 +116,27 @@ test('the picture rests once the boots have settled', () => {
   }
 })
 
+test('the walking pole catches a sliding foot and its basket braces uphill on sand and snow', () => {
+  function trip(feel, grade, slope = 0, run = false) {
+    const w = on(feel, { slope, chance: always })
+    w.s.poleGrade = grade
+    w.go(3, { back: -1, run })
+    return w
+  }
+  const moss = tread('stone', { damp: 1 })
+  for (const run of [false, true]) {
+    assert.ok(trip(moss, 0, 0, run).s.slips)
+    for (const grade of [1, 2]) assert.ok(!trip(moss, grade, 0, run).s.slips)
+  }
+  for (const feel of [tread('sand'), tread('grass', { season: 3 })]) {
+    assert.equal(trip(feel, 0, .4).pace(), trip(feel, 1, .4).pace())
+    assert.ok(trip(feel, 2, .4).pace() > trip(feel, 1, .4).pace())
+    assert.equal(trip(feel, 2, .4).pace(), trip(feel, 0).pace())
+    assert.equal(trip(feel, 2, -.4).pace(), trip(feel, 0, -.4).pace())
+  }
+  for (const feel of [firm, tread('bog')]) assert.equal(trip(feel, 0, .3).pace(), trip(feel, 2, .3).pace())
+})
+
 test('a hill of sand or snow is harder than flat sand', () => {
   for (const feel of [tread('sand'), tread('grass', { season: 3 })]) {
     const flat = on(feel), up = on(feel, { slope: 0.4 }), down = on(feel, { slope: -0.4 })

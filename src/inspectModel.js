@@ -58,6 +58,7 @@ export function inspectSnapshot(s, bag, id = inspectedId(s)) {
     if (id === 'clocks') snap.fluff = s.fluff ?? puffs
     if (id === 'burs') snap.burDry = !!s.burDry
   } else if (id === 'backpack') snap.receiver = receiverSnapshot(s, bag)
+  else if (id === 'light') snap.lightGrade = s.lightGrade ?? bag?.craftGrade?.(id) ?? 0
   else if (id === 'helmet') snap.helmet = heldHelmet(s) ?? 1
   else if (id === 'felt') snap.padded = !!(s.padded || bag?.fitted?.('felt'))
   else if (id === 'coat') {
@@ -301,7 +302,7 @@ function inHand(s, id) {
     return pack
   }
   if (['coat', 'legs', 'hands', 'felt', 'rubber', 'studs'].includes(id)) return clothes(id, s)
-  if (id === 'light') return torchHand().userData.item.rotateX(.55)
+  if (id === 'light') return torchHand(s.lightGrade).userData.item.rotateX(.55)
   if (id === deckId) return deckCopy(s.player ?? innards({ tape: 0, on: false, ...s.deck }))
   if (isFood(id)) {
     const { group, show, rod, hold: [grip] } = foodModel(id)

@@ -90,7 +90,7 @@ export function stepwise(make, at, reach = 60) {
 // While the map covers a walk, the browser still has its last picture.
 // Give that picture one paint on return, without copying the WebGL buffer.
 export function walkPicture() {
-  const fields = ['x', 'z', 'yaw', 'pitch', 'fov', 'sunUpper', 'stairStep', 'seat', 'crouch', 'flashlight', 'season', 'weather', 'timeOfDay']
+  const fields = ['x', 'z', 'yaw', 'pitch', 'fov', 'sunUpper', 'stairStep', 'seat', 'crouch', 'flashlight', 'lightGrade', 'season', 'weather', 'timeOfDay']
   const last = {}
   let ready = false, covered = false
   const settled = s => s.mode === 'walk' && !s.target && !s.binoculars && !s.seatMotion &&

@@ -1,6 +1,8 @@
 import { Backpack, ChevronLeft, ChevronRight, Combine, Footprints, HardHat, Package, X } from 'lucide'
 import { bagArt } from './bagArt.js'
 import { tokenArt } from './collection.js'
+import { craftArt } from './craftArt.js'
+import { canCraft, craftStep, projectIds } from './craftPlan.js'
 import { dialId, sockets } from './dialPlan.js'
 import { garmentArt } from './equipmentPortrait.js'
 import { fitting, fitIds, toolOf } from './fitPlan.js'
@@ -15,6 +17,8 @@ import { deckId, isTape, tapeIds, tapeNumber } from './tapeList.js'
 import { watchParts } from './watchPlan.js'
 
 export function receiverName(s, id, bag) {
+  const made = craftStep(id, bag?.craftGrade?.(id))
+  if (made) return tr(...made.name)
   if (id === 'coat' && bag?.fitted('coat')) return tr(...linedName)
   const fitted = id === deckId && toolOf(id, s.deck?.fit)
   return fitted ? tr(...fitted.name) : inspectionName(id)
@@ -25,6 +29,17 @@ export function receiverName(s, id, bag) {
 function pairing(s, bag, a, b, combine) {
   const mismatch = tr('Не подходит', 'Doesn’t fit')
   const walk = tr('Только на прогулке', 'Only while walking')
+  if (combine.craft && (isRest(a) || isRest(b))) {
+    const [part, base] = isRest(a) ? [a, b] : [b, a]
+    for (const project of projectIds) {
+      const fit = bag.craftGrade(project) + 1
+      const next = craftStep(project, fit)
+      if (next?.base !== base || !canCraft(bag, project, fit, part)) continue
+      if (s.mode !== 'walk') return { reason: walk }
+      return { action: 'craft', project, part, fit, result: tr(...next.name), effect: tr(...next.effect) }
+    }
+    return { reason: mismatch }
+  }
   if (a === 'coat' || b === 'coat') {
     const part = a === 'coat' ? b : a
     if (part !== liningWire || !story() || !bag.neural || !bag.hasLayer('coat') || !bag.portions(part) ||
@@ -83,6 +98,11 @@ function pairing(s, bag, a, b, combine) {
 export function combineChoices(s, bag, id, combine) {
   const items = carried(s, bag, false).filter(item => item.count !== 0 && !isRest(item.id))
   for (const key of bag.rests()) items.push({ id: key, name: inspectionName(key), count: bag.amount(key) })
+  if (combine.craft && isRest(id)) for (const key of ['picker', 'pole']) {
+    const grade = bag.craftGrade(key)
+    if (grade && canCraft(bag, key, grade + 1, id))
+      items.push({ id: key, name: receiverName(s, key, bag), art: craftArt(key, grade) })
+  }
   const gear = ['watch', 'light']
   if (bag.hasToken) gear.push('token')
   if (heldHelmet(s)) gear.push('helmet')
@@ -105,6 +125,7 @@ export function joinPair(s, bag, id, selected, combine) {
   const plan = pairing(s, bag, id, selected.id, combine)
   if (!plan.action || plan.action !== selected.action || plan.part !== selected.part ||
       plan.back !== selected.back || plan.fit !== selected.fit) return false
+  if (plan.action === 'craft') return plan.project === selected.project && combine.craft(plan.project, plan.fit, plan.part)
   if (plan.action === 'fitWatch' || plan.action === 'fitCoat') return combine[plan.action](plan.part)
   if (plan.action === 'attachReceiver' || plan.action === 'detachReceiver') return combine[plan.action]()
   if (plan.action === 'socket') {
@@ -168,10 +189,12 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
     const action = menu.querySelector('[data-join]')
     action.disabled = !selected
     action.textContent = selected?.action === 'insert' ? tr('Играть', 'Play')
+      : selected?.action === 'craft' ? tr('Собрать', 'Craft')
       : selected?.action === 'attachReceiver' ? tr('Закрепить', 'Attach')
       : selected?.action === 'detachReceiver' ? tr('Снять', 'Detach') : tr('Установить', 'Fit')
     const status = menu.querySelector('[role=status]')
-    if (selected) {
+    if (selected?.effect) status.textContent = selected.effect
+    else if (selected) {
       status.textContent = selected.name + (selected.back ?
         tr(' · В карманы — ', ' · To pockets — ') + inspectionName(selected.back) : ' → ' + selected.result)
     } else status.textContent = choices.some(item => item.action)

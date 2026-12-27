@@ -149,6 +149,67 @@ test('turning checks the ground once and only tests obstructions for a better ai
   assert.equal(reads, 3)
 })
 
+test('the picker adds a metre of reach for ripe fruit only and still needs a clear path', () => {
+  let blocked = true, open = false
+  const plant = { ...berry, z: -3.25, reachable: () => open }
+  const { s, play } = gatherer({ plants: [plant], behind: () => blocked })
+  lookAt(s, plant, foragePosition(plant).y)
+  s.pickerGrade = 1
+  assert.equal(play.target(), undefined)
+  blocked = false
+  assert.equal(play.target(), undefined)
+  open = true
+  assert.equal(play.target(), plant)
+  s.pickerGrade = 0
+  assert.equal(play.target(), undefined)
+  s.pickerGrade = 2
+  s.jump = .1
+  assert.equal(play.target(), undefined)
+  s.jump = 0
+  s.season = 3
+  assert.equal(play.target(), undefined)
+  s.season = 1
+  assert.equal(play.target(), plant)
+  for (const kind of ['strawberry', 'raspberry', 'blueberry', 'lingonberry', 'branch', 'part', 'mushroom', 'burdock', 'plantain']) {
+    const p = { ...berry, kind, z: -crops[kind].reach - .9 }
+    const { s, play } = gatherer({ plants: [p], season: kind === 'lingonberry' ? 2 : 1 })
+    lookAt(s, p, foragePosition(p).y)
+    assert.equal(play.target(), undefined, kind)
+    s.pickerGrade = 2
+    const fruit = ['strawberry', 'raspberry', 'blueberry', 'lingonberry'].includes(kind)
+    assert.equal(play.target(), fruit ? p : undefined, kind)
+    p.z -= .2
+    lookAt(s, p, foragePosition(p).y)
+    assert.equal(play.target(), undefined, kind)
+  }
+})
+
+test('the comb takes two bunches only from the chosen bush, leaving the rest when pockets fill', () => {
+  for (const [p, id, n] of [[berry, 'berries', 2], [cane, 'raspberries', 2],
+    [low, 'blueberries', 6], [{ ...low, kind: 'lingonberry' }, 'lingonberries', 6]]) {
+    const next = { ...p, x: .1 }
+    const { s, play } = gatherer({ plants: [p, next], season: p.kind === 'lingonberry' ? 2 : 1 })
+    s.pickerGrade = 2
+    lookAt(s, p, foragePosition(p).y)
+    assert.equal(play.pick(), id)
+    assert.equal(s[id], n)
+    assert.equal(play.taken(p), (1 << n) - 1)
+    assert.equal(play.taken(next), 0)
+  }
+  const { s, play } = gatherer({ plants: [low] })
+  s.pickerGrade = 2
+  s.blueberries = handful.blueberries - 4
+  lookAt(s, low, 7.2)
+  assert.equal(play.pick(), 'blueberries')
+  assert.equal(s.blueberries, handful.blueberries)
+  assert.equal(play.pick(), 'full')
+  assert.equal(play.taken(low), 0b1111)
+  s.blueberries = 0
+  assert.equal(play.pick(), 'blueberries')
+  assert.equal(s.blueberries, 2)
+  assert.equal(play.target(), undefined)
+})
+
 test('berries are picked one at a time, eaten, and grow back', () => {
   const tasted = []
   const { s, play, heard, run } = gatherer({ plants: [berry], tasted: id => tasted.push(id) })

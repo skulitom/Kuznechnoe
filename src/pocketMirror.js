@@ -1,4 +1,6 @@
 import { tokenArt } from './collection.js'
+import { craftArt } from './craftArt.js'
+import { craftStep, projectIds } from './craftPlan.js'
 import {
   Armchair, Backpack, Bandage, BicepsFlexed, Binoculars, Check, ChevronDown, CircleCheck, Droplet, Ear,
   Flashlight, Footprints, Hand, HardHat, Heart, Hourglass, Leaf, Link, MapPinned, Thermometer, Wallet, Watch, ShieldCheck, Shirt, Snowflake, Waves,
@@ -115,6 +117,11 @@ function ailments(s, h) {
 const rangefinder = s => s.sighted && s.binoculars && s.mode === 'walk' && !s.target && story()
 function effects(s, bag, helmet, hat) {
   const list = []
+  for (const id of projectIds) {
+    const step = craftStep(id, bag.craftGrade?.(id))
+    if (step && (id !== 'light' || s.flashlight)) list.push([id === 'light' ? Flashlight : id === 'picker' ? Leaf : Footprints,
+      tr(...step.name), tr(...step.effect)])
+  }
   if (helmet) list.push([HardHat, tr('Защита головы', 'Head protection'), tr('Каска смягчает удары камней.', 'Your helmet cushions falling rocks.')])
   if (s.thermal) for (const id of [s.top, s.bottom]) {
     if (garments[id]) list.push([Thermometer, tr(...garments[id].name), tr(...resistanceNote(id))])
@@ -175,18 +182,20 @@ const basic = {
   backpack: [['Рюкзак', 'Backpack'], ['В рюкзаке ещё десять мест для вещей.', 'Your backpack adds ten spaces for items.']],
 }
 const lined = (id, bag) => id === 'coat' && bag?.fitted('coat')
-const gearName = (id, bag) => lined(id, bag) ? tr(...linedName) : tr(...(basic[id]?.[0] ?? layerNames[id] ?? shoeNames[id] ?? hatNames[id]))
+const gearName = (id, bag) => lined(id, bag) ? tr(...linedName) : tr(...(craftStep(id, bag?.craftGrade?.(id))?.name ?? basic[id]?.[0] ?? layerNames[id] ?? shoeNames[id] ?? hatNames[id]))
 export const inspectionName = id => basic[id] || layerNames[id] || shoeNames[id] ? gearName(id) : titleOf(id)
 const gearNote = (id, bag) => lined(id, bag)
   ? tr(...resistanceNote(bag.hatchMask === 3 ? 'balanced' : 'lined')) + ' · ' + tr('Защита от ушибов сохранена.', 'Still cushions falls.')
-  : tr(...(basic[id]?.[1] ?? layerNotes[id] ?? shoeNotes[id] ?? hatNotes[id]))
+  : tr(...(craftStep(id, bag?.craftGrade?.(id))?.effect ?? basic[id]?.[1] ?? layerNotes[id] ?? shoeNotes[id] ?? hatNotes[id]))
+
+const lightArt = (id, bag) => id === 'light' && bag.craftGrade?.(id) && craftArt(id, bag.craftGrade(id))
 
 // Use the same art on either side of the inventory. The helmet keeps the
 // colour of the particular one the player borrowed.
 export function gearCells(s, bag, slot) {
   return packedGear(s, bag).map(entry => {
     const { id, wear } = entry
-    const art = id === 'token' ? tokenArt : garmentArt(id, slot, bag.hasLayer(id)) || gearArt(helmets[s.packedHelmet - 1], id)(wear)
+    const art = id === 'token' ? tokenArt : lightArt(id, bag) || garmentArt(id, slot, bag.hasLayer(id)) || gearArt(helmets[s.packedHelmet - 1], id)(wear)
     const item = { ...entry, name: gearName(id, bag), use: gearNote(id, bag), art }
     return { ...item, items: [item] }
   })
@@ -213,14 +222,14 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting }) {
   const walking = s.mode === 'walk' ? '' : 'disabled'
   function accessory(place, label, shape, hint = '') {
     const id = gear[place], wrist = place === 'watch', torch = place === 'light'
-    const name = tool => basic[tool] ? gearName(tool) : titleOf(tool)
+    const name = tool => basic[tool] ? gearName(tool, bag) : titleOf(tool)
     const choices = available[place].filter(tool => tool !== id && (tool === 'lens' ? bag.lenses : basic[tool] || bag.amount(tool)))
     const pick = choices.map(tool => `<button data-clip="${tool}">${tr('Закрепить · ', 'Equip · ')}${name(tool)}</button>`)
     if (id) pick.push(`<button data-clip="">${tr('Снять', 'Unclip')}</button>`)
     let use = ''
     if (id === 'light') {
       use = `<button data-light aria-pressed="${!!s.flashlight}">${s.flashlight ? tr('Выключить', 'Switch off') : tr('Включить', 'Switch on')}</button>`
-      hint = tr('Карманный фонарь · F', 'Flashlight · F')
+      hint = gearNote(id, bag)
     } else if (id === 'lens') use = `<button data-use="lens" ${walking}>${s.binoculars ? tr('Опустить', 'Lower') : tr('Посмотреть', 'Look through')}</button>`
     else if (id && !basic[id]) {
       if (wrist || place === 'map') use = `<button data-use="${wrist ? 'dial' : 'map'}" ${walking}>${wrist ? tr('Открыть прогноз', 'Open forecast') : tr('Открыть карту', 'Open map')}</button>`
@@ -229,7 +238,7 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting }) {
     const inspect = id && !basic[id] ? `<button data-inspect="${id}">${wrist ? tr('Детали прибора', 'Device parts') : tr('Об этом предмете', 'Item actions')}</button>` : ''
     const face = wrist && id ? '<div class="watchFace" data-watch></div>' : ''
     const controls = pick.length ? `${face}<div class="mirrorPairs">${use}${inspect}${pick.join('')}</div>` : ''
-    const art = id && (garmentArt(id, slot, torch && !!s.flashlight) || bagArt({ id }))
+    const art = id && (lightArt(id, bag) || garmentArt(id, slot, torch && !!s.flashlight) || bagArt({ id }))
     return [place, shape, label, id && name(id), hint, controls, art, id]
   }
   function clothing(id, label, shape) {
