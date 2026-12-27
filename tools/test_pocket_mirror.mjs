@@ -18,6 +18,8 @@ test.afterEach(() => {
 })
 
 const icon = () => ''
+const effectNames = html => Array.from(html.matchAll(/class="effect \w+" role="img" aria-label="([^"]+)"/g), m => m[1])
+
 function visit(settings = {}) {
   const data = new Map([['kuznechnoe.tuesday.v2.pocket.v1', JSON.stringify(settings)]])
   const bag = pocket(() => {}, () => ({ getItem: k => data.get(k), setItem: (k, v) => data.set(k, v) }), null)
@@ -53,12 +55,27 @@ test('checking the mirror leaves the hand, grouped inventory and number assignme
   assert.match(view(), /In hand.*Empty/)
 })
 
+test('status icons show current warnings and net resistance changes as gear is removed', () => {
+  const { s, bag, view } = visit()
+  Object.assign(s, { season: 1, weather: 'clear', timeOfDay: 'daytime' })
+  assert.deepEqual(effectNames(view()), ['Overheating', 'Cold resistance +1', 'Heat resistance −1'])
+  toggleLanguage()
+  assert.deepEqual(effectNames(view()), ['Перегрев', 'От мороза +1', 'От жары −1'])
+  assert.ok(changeWear(s, bag, 'head', null))
+  assert.deepEqual(effectNames(view()), [])
+  assert.match(view(), /Нет активных эффектов/)
+  toggleLanguage()
+  assert.match(view(), /No active effects/)
+})
+
 test('show concurrent injuries, treatment and recovery even when one condition takes priority on the HUD', () => {
   const { s, aid, view } = visit()
   assert.match(view(), /No ailments/)
   aid.impact(12, 'stone')
   Object.assign(s, { limp: 2.1, arms: .24, smart: .5, sore: 'sting', worn: [{}, {}], stuck: 'bog' })
   const html = view()
+  assert.deepEqual(effectNames(html), ['Bleeding cut', 'Bruised', 'Stuck in mud', 'Limping · 3s', 'Tired arms'])
+  assert.match(html, /class="moreEffects"[^>]*>\+4</)
   for (const label of ['Bleeding cut', 'Bruised', 'data-bandage', 'Tired arms', '24 / 100', 'Limping · 3s',
     'Stuck in mud', 'rubber boots', 'Nettle sting · 38s', 'plantain leaf', 'Burs on clothes × 2']) assert.ok(html.includes(label), label)
   s.climb = true
@@ -86,6 +103,8 @@ test('the reflection matches the player and distinguishes upgrades on hand from 
   assert.match(html, /Head protection/)
   assert.match(html, /Dressings.*3 \/ 3/)
   assert.match(html, /Active benefits[\s\S]*Soft landing[\s\S]*Inactive upgrades[\s\S]*Rangefinder/)
+  assert.ok(effectNames(html).includes('Soft landing'))
+  assert.ok(!effectNames(html).includes('Rangefinder'))
   assert.doesNotMatch(html, /Sure footing|Extra grip/)
   bag.wear('rubber')
   s.binoculars = s.lens = true

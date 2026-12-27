@@ -1200,7 +1200,6 @@ div.slot {
   outline-offset: -2px;
 }
 .mirrorHeading,
-.mirrorHand,
 .mirrorWardrobe .equipmentPortrait {
   display: none;
 }
@@ -1363,11 +1362,6 @@ div.slot {
 .mirrorHeadline b {
   margin-right: auto;
 }
-.mirrorHeadline span {
-  font-size: 12px;
-  color: #ffb99d;
-  font-weight: 700;
-}
 .mirrorHeadline kbd {
   margin: 0;
   color: inherit;
@@ -1375,6 +1369,111 @@ div.slot {
 }
 .mirrorStatus[open] .mirrorHeadline > svg {
   transform: rotate(180deg);
+}
+.mirrorStatus:not([open]) :is(.reflection, .mirrorTitle, .mirrorStats),
+.mirrorStatus[open] :is(.effectsTitle, .effectStrip, .noEffects) {
+  display: none;
+}
+.mirrorStatus:not([open]) summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 10px 12px;
+  gap: 10px;
+  border-color: #91ceca47;
+  background: linear-gradient(120deg, #46847f29, #28726c16);
+}
+.mirrorStatus:not([open]) .mirrorHeadline {
+  color: #edf9f8;
+  font-size: 15px;
+}
+.mirrorStatus:not([open]) .mirrorHeadline :is(kbd, svg) {
+  color: var(--faint);
+}
+.effectStrip, .noEffects {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.noEffects {
+  color: var(--faint);
+  font-size: 13px;
+  min-height: 36px;
+}
+.noEffects svg {
+  color: var(--highlight);
+}
+.effect {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 5px;
+  flex: 1;
+  color: var(--highlight);
+}
+.effect.harm { color: #ffab94 }
+.effect.cold { color: #93d9ff }
+.effect.heat { color: #ffda83 }
+.effect > span, .moreEffects {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 40px;
+  max-width: 100%;
+  height: 40px;
+  border: 1px solid;
+  border-radius: 12px;
+  border-color: color-mix(in srgb, currentColor 36%, transparent);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.effect b {
+  position: absolute;
+  bottom: -2px;
+  right: -4px;
+  border-radius: 6px;
+  padding: 0 4px;
+  font: 700 12px/17px 'Onest Variable', sans-serif;
+  background: #0b2930;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.effect small {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(11px, 1.3vw, 12px);
+  font-weight: 600;
+}
+.moreEffects {
+  color: var(--faint);
+  font-weight: 650;
+}
+.mirrorStatus:has(+ [data-bandage]) .effect small,
+.effectStrip:has(> :nth-child(4)) small {
+  display: none;
+}
+@media (width < 840px), (height < 640px) {
+  .mirrorStatus:not([open]) summary {
+    padding: 5px 9px;
+    gap: 4px;
+  }
+  .effectStrip .effect small {
+    display: none;
+  }
+  .effect > span, .moreEffects {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+  .effect svg {
+    width: 19px;
+    height: 19px;
+  }
+  .effect b {
+    font-size: 10px;
+    line-height: 13px;
+  }
 }
 .mirrorStats {
   display: flex;
@@ -1502,21 +1601,6 @@ div.slot {
   .mirrorStat progress {
     height: 5px;
   }
-  .inventoryMirror:not(:has(> [data-bandage])) .mirrorStatus:not([open]) .mirrorHand {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding-top: 9px;
-    margin-top: 10px;
-    border-top: 1px solid #ffffff18;
-    color: var(--faint);
-    font-size: 12px;
-  }
-  .mirrorHand b {
-    margin-left: auto;
-    text-align: right;
-    color: white;
-  }
 }
 @media (min-width: 840px) and (560px <= height < 640px) {
   .inventoryMirror {
@@ -1540,9 +1624,6 @@ div.slot {
   .mirrorStat:not(:only-child) b {
     font-size: 12px;
     grid-column: auto;
-  }
-  .inventoryMirror:not(:has(> [data-bandage])) .mirrorStatus:not([open]) .mirrorHand {
-    display: none;
   }
   .inventoryMirror > [data-bandage] {
     min-height: 36px;

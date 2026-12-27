@@ -471,7 +471,7 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
     height: 45dvh;
     flex: none;
   }
-  .inventoryMirror .mirrorStatus summary {
+  .inventoryMirror .mirrorStatus[open] summary {
     grid-template-columns: 42px 1fr;
     padding-block: 2px;
   }
