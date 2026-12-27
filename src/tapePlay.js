@@ -504,7 +504,8 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
   }
   function reset(morning = false) {
     const next = { ...fresh(), fit: deck.fit }
-    if (morning && deck.by !== null && (mine() ? receiver() && bag.neural : mounted(positionOf(deck.by)))) {
+    const guest = morning && deck.by !== null && !mine() && positionOf(deck.by)
+    if (morning && (mine() ? receiver() && bag.neural : mounted(guest) && guest.receiver === 'linked')) {
       next.by = deck.by
       next.home = false
     }

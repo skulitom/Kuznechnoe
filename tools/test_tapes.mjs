@@ -12,6 +12,7 @@ import { hides } from '../src/rarePlan.js'
 import { coaches, datum, deck, express, railPoint, trainBlocked } from '../src/stationPlan.js'
 import { deckId, isTape, secretTapes, tapeIds, tapeNumber } from '../src/tapeList.js'
 import { deckHeard, musicRate, musicWave, outOfHearing, pairDuration, recordings, tapePosition, tunes } from '../src/tapeMusic.js'
+import { position, readPosition, passOn } from '../src/walkParty.js'
 import { walkFoley } from '../src/walkFoley.js'
 import { ownKey, play as playGame } from '../src/gameMode.js'
 import { apply, beats, caseSpots, cassettes, fresh, home, playing, readDeck, readDeed, side, swapping, wind, writeDeck, writeDeed } from '../src/tapePlan.js'
@@ -226,7 +227,7 @@ test('the bag keeps the cassettes and lends the player, and neither fills it up'
 // A walk with a host and guests. Everything the host says reaches every guest.
 function walk(count, more = {}) {
   const people = [], poses = () => people.map((p, i) => ({ slot: i, x: p.s.x, y: floor, z: p.s.z, yaw: p.s.yaw, food: p.s.food, tapes: !!p.s.tapes,
-    pack: p.bag.pack, receiver: p.bag.neural && p.bag.receiver }))
+    pack: p.bag.pack, receiver: p.bag.receiver ? p.bag.neural ? 'linked' : 'day' : undefined }))
   const lost = new Set(), others = i => () => people.length ? poses().filter(p => p.slot !== i && !lost.has(p.slot)) : []
   // Questions are on their way for a moment.
   const wire = [], deliver = () => { for (const [text, i] of wire.splice(0)) if (!lost.has(i)) people[0].play.requested(text, poses()[i], i) }
@@ -926,4 +927,25 @@ test('the host keeps one receiver for a guest at dawn, and a confirmed handoff c
   assert.ok(guest.play.receiver())
   guest.play.match(writeDeck({ ...fresh(), by: 0, fit: 0 }))
   assert.ok(!guest.bag.receiver && !guest.bag.portions(deckId))
+})
+
+test('a guest without the insert can listen on the strap for the day only', () => {
+  const { people: [host], join, run } = walk(2, { places: distant })
+  const guest = join(1, strappedSave(false))
+  equipAerial(guest, run)
+  assert.ok(guest.bag.attachReceiver(guest.s.deck.fit))
+  guest.hold(null)
+  for (const person of [host, guest]) person.stand(40, 60, { x: 40, y: floor, z: 0 })
+  run(.1)
+  const wire = (neural, pack = true) => JSON.stringify(position({ x: 1200, z: 80, pitch: 0, yaw: 0, crouch: 0,
+    jump: 0, immersion: 0, receiver: true, pack, neural }, { surface: () => 27, climbing: false, onRoof: false }))
+  assert.equal(readPosition(passOn(wire(false))).receiver, 'day')
+  assert.equal(readPosition(passOn(wire(true))).receiver, 'linked')
+  assert.equal(readPosition(passOn(wire(true, false))).receiver, undefined)
+  assert.equal(readPosition(wire(false).replace('"day"', '"unknown"')).receiver, undefined)
+  assert.ok(!host.s.deck.bagged && host.s.deck.air.call > 0)
+  assert.equal(host.s.deck.air.call, guest.s.deck.air.call)
+  host.play.fresh(true)
+  guest.play.match(host.play.row())
+  assert.ok(host.s.deck.home && !guest.bag.receiver && !guest.bag.portions(deckId))
 })

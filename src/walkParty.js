@@ -120,7 +120,8 @@ export function position(s, player) {
     ...(s.use && { use: writeUse(s.use) }),
     ...(s.cast && { cast: s.cast.map(round) }),
     ...(s.pack && { pack: true }),
-    ...(story() && s.pack && s.neural && s.receiver && { receiver: true }),
+    // The speaker is exposed on the strap. The chip determines what stays at dawn.
+    ...(story() && s.pack && s.receiver && { receiver: s.neural ? 'linked' : 'day' }),
     ...(s.mapper && { mapper: true }),
     ...(validDial(s.dial) && { dial: s.dial }),
     ...((s.offer || s.tied) && { up: s.offer ?? 'tied' }),
@@ -257,7 +258,7 @@ export function readPosition(raw, short) {
         Math.hypot(x - p.x, y - p.y, z - p.z) <= reach[kind] + 6) pose.cast = p.cast
   }
   if (p.pack === true) pose.pack = true
-  if (story() && pose.pack && p.receiver === true) pose.receiver = true
+  if (story() && pose.pack && (p.receiver === 'day' || p.receiver === 'linked')) pose.receiver = p.receiver
   if (p.mapper === true) pose.mapper = true
   if (validDial(p.dial)) pose.dial = p.dial
   if (ups.includes(p.up)) pose.up = p.up

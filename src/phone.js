@@ -1107,6 +1107,7 @@ export function makePhone({ modal, dialog, icon, inspectItem, reduced, aid, retu
     }
     if (plain && e.code === 'KeyZ' && !clothOpen) {
       const place = entries.find(i => i.slot === chosen)
+      if (place?.id === deckId && bag.receiver) return
       if (place && place.items.length === 1 && !place.wear && (place.count !== 0 || place.held) && s.mode === 'walk') {
         putDown(place.id)
         refresh()
