@@ -1,7 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { farGround, farShape } from '../src/farHills.js'
+import * as T from 'three'
+import { drawStretches } from '../src/stretches.js'
+import { farGround, farHills, farShape } from '../src/farHills.js'
 
 const read = (name) => {
   const b = readFileSync(new URL('../public/geo/' + name, import.meta.url))
@@ -53,4 +55,32 @@ test('every slope can be seen from above, within the budget', () => {
     }
   }
   assert.ok(count < 70000, `${count}`)
+})
+
+test('turns trim the distant rings together without losing faces at the wrap', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(72, 16 / 9, .1, 6300)
+  farHills(scene, heights, read('far.bin'), {})
+  const [mesh] = scene.children, { geometry } = mesh
+  const { index, attributes: { position }, drawRange } = geometry
+  assert.equal(index.count, pieces.reduce((n, piece) => n + piece.index.length, 0))
+  const renderer = { info: { render: { frame: 0 } }, getRenderTarget: () => null }
+  drawStretches(renderer, scene, { revision: 0 })
+  const view = new T.Frustum(), point = new T.Vector3()
+  camera.position.set(500, 25, -120)
+  let sent = 0
+  for (let i = 0; i < 12; i++) {
+    camera.rotation.y = i * Math.PI / 6
+    camera.updateMatrixWorld()
+    view.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    renderer.info.render.frame++
+    mesh.onBeforeRender(renderer, scene, camera, geometry, mesh.material)
+    const { start, count } = drawRange, end = Math.min(index.count, start + count)
+    sent += end - start
+    for (let k = 0; k < index.count; k++) if (k < start || k >= end) {
+      if (view.containsPoint(point.fromBufferAttribute(position, index.array[k]))) assert.fail('visible hill skipped')
+    }
+    mesh.onAfterRender(renderer, scene, camera, geometry, mesh.material)
+    assert.deepEqual(drawRange, { start: 0, count: Infinity })
+  }
+  assert.ok(sent < 12 * index.count * .7)
 })

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { indexedNormals } from './meshNormals.js'
+import { measure } from './stretches.js'
 
 // The land beyond the edge of the map, from the grid of real heights that
 // tools/far_hills.py bakes: low wooded hills to the west, the bays of Ladoga to the
@@ -110,7 +111,8 @@ export function farHills(scene, heights, bytes, season) {
       vec3 lake=mix(vec3(.27,.36,.42),vec3(.72,.78,.85),season.z);
       diffuseColor.rgb=mix(wood,lake,smoothstep(.4,.6,vLook.y));`)
   }
-  // All of it in one draw. The triangles behind the walker cost less than a dozen draws.
+  // Keep one mesh, but group the three rings by compass direction. A
+  // turn can now skip the unseen arc in all three with the same cut.
   const positions = [], looks = [], triangles = []
   for (const { positions: at, look, index } of farShape(heights, farGround(bytes))) {
     const first = positions.length / 3
@@ -118,11 +120,23 @@ export function farHills(scene, heights, bytes, season) {
     for (const v of look) looks.push(v)
     for (const i of index) triangles.push(first + i)
   }
+  const arcs = Array.from({ length: 128 }, () => [])
+  for (let i = 0; i < triangles.length; i += 3) {
+    const a = triangles[i], b = triangles[i + 1], c = triangles[i + 2]
+    const angle = Math.atan2(positions[3 * a + 2], positions[3 * a])
+    arcs[Math.floor(angle * arcs.length / (2 * Math.PI)) & (arcs.length - 1)].push(a, b, c)
+  }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   geo.setAttribute('look', new T.Float32BufferAttribute(looks, 3))
   geo.setIndex(triangles)
   indexedNormals(geo)
+  let start = 0
+  for (const arc of arcs) {
+    geo.index.array.set(arc, start)
+    start += arc.length
+  }
+  measure(geo, 3 * 256)
   const mesh = new T.Mesh(geo, material)
   mesh.frustumCulled = false
   scene.add(mesh)
