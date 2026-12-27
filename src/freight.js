@@ -83,9 +83,11 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
     return true
   }
 
-  function step(s, dt, ambience) {
+  function step(s, dt, ambience, flying) {
     seconds += dt
-    if (!direction && !dispatch(s)) return false
+    // A place link flies from the town overview. Start near the destination
+    // once it settles, without pausing a working already on the line.
+    if (!direction && (flying || !dispatch(s))) return false
     if (layover > 0) {
       layover -= dt
       if (layover > 0) return false

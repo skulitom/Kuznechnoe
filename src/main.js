@@ -4774,6 +4774,7 @@ async function start() {
     blackOut, putInHand, tapeFailed,
     get nibbling() { return nibbling },
     get compareModel() { return compareModel },
+    get flying() { return !!flight },
     get covered() { return modal.open },
     syncSleep(question) {
       if (lids.dozing && abed && !inBed()) lids.wake()
@@ -4994,6 +4995,7 @@ async function start() {
         toss: tosses.status(),
         pointing: points.status(),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,
+        ...((s.mode === 'walk' || s.mode === 'aerial') && { freight: world?.freight?.status() ?? null }),
         tv: world?.tv.on ? ['study', 'lounge'].filter(set => world.tv[set].on).join(' ') + ' on' : nearSet() ? 'nearby' : null,
         computer: { state: pc?.state ?? 'off', using: usingComputer(), nearby: canUseComputer(), programs: pc?.programs ?? [], game: pc?.playing?.status },
         outing: outing.status(),
@@ -5067,7 +5069,6 @@ async function start() {
               cat: world.cats.status(s, player.surface),
               cats: world.cats.locations(s),
               residents: world.residents.activities,
-              freight: world.freight?.status() ?? null,
               snakes: world.snakes.status(s),
               insects: world.insects.status(s),
               dragonflies: world.dragonflies.status(s),

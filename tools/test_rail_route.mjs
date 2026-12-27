@@ -166,15 +166,31 @@ test('standing on the track stops the diesel, and stepping clear lets it pull aw
   }
 })
 
-test('looking down the line brings the first working towards the observer and never resets it mid-run', () => {
+test('a flight to the crossing defers first dispatch but never freezes an existing freight', () => {
+  const { train, run } = fixture()
+  const overview = { mode: 'aerial', x: 1095, z: 125 }
+  train.step(overview, .1, null, true)
+  assert.equal(train.status(), null)
+  const [x, z] = places.find(p => p.id === 'crossing').pose
+  const first = run({ mode: 'aerial', x, z }, 1)
+  assert.ok(first.untilFront > 19 && first.untilFront < 21)
+  train.step(overview, .1, null, true)
+  assert.ok(train.status().head > first.head)
+})
+
+test('the first freight approaches the walker and keeps moving across changes of view', () => {
   const s = { ...walk, yaw: -205 * Math.PI / 180 }
   const { run } = fixture()
   const first = run(s, 1)
   assert.equal(first.direction, -1)
   assert.equal(first.cargo, 'empty')
+  // Aiming the aerial camera at the rails must not make the driver brake.
+  const above = run({ mode: 'aerial', x: 587.4, z: 826.9 }, 210)
+  assert.ok(above.untilFront < 0 && above.sinceRear < 0)
+  assert.equal(above.speed, 10)
   const later = run({ ...walk, yaw: 0 }, 70)
   assert.equal(later.direction, -1)
-  assert.ok(Math.abs(first.head - later.head - 70) < .001)
+  assert.ok(Math.abs(first.head - later.head - 280) < .001)
   assert.equal(fixture().run({ ...walk, yaw: 0 }, 1).cargo, 'gravel')
 })
 
