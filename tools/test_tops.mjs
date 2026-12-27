@@ -360,3 +360,27 @@ test('a step on the pavement skips the faces of furniture and moving things, a c
   near(tops.height(2.2, 1), ground + 1, 1e-5)
   assert.equal(reads.size, 2)
 })
+
+test('a refurnished street loses the old wall and gains the new step as soon as it is measured', () => {
+  const frontage = new T.Group()
+  const wall = new T.Mesh(box(0, 0, 0, 1, 2, 1), material)
+  wall.matrixAutoUpdate = false
+  frontage.add(wall)
+  const { scene, seen, tops } = yard([], [], { more: [frontage] })
+  const blocked = x => !!tops.stop(x, .61, x, .71, ground + .5, ground + 1.8)
+  const refresh = () => { seen.refresh(); while (!seen.prepare(20)); }
+  assert.ok(blocked(0) && !blocked(2))
+  near(tops.height(0, 0), ground + 2, .001)
+  // Re-use the same object in a new position without a query at its old one.
+  frontage.position.x = 2
+  refresh()
+  assert.ok(!blocked(0) && blocked(2))
+  assert.equal(tops.height(0, 0), -Infinity)
+  wall.geometry = box(0, 0, 0, 1, .18, 1)
+  refresh()
+  assert.ok(!blocked(2))
+  near(tops.under(2, 0, ground, .37), ground + .18, .001)
+  scene.remove(frontage)
+  refresh()
+  assert.equal(tops.under(2, 0, ground, .37), -Infinity)
+})

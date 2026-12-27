@@ -28,9 +28,12 @@ function solid({ isMesh, isSkinnedMesh, isInstancedMesh, frustumCulled, material
 }
 // Distant models swap in a shorter list of faces. Always search the full one.
 const faceList = g => g.userData.lists?.every ?? g.userData.full ?? g.index
-function shown(o) {
-  for (; o; o = o.parent) if (!o.visible) return false
-  return true
+function shown(o, scene) {
+  for (; o; o = o.parent) {
+    if (!o.visible) return false
+    if (o === scene) return true
+  }
+  return false
 }
 // In a hand, or lying about for anyone to take.
 function held(o) {
@@ -72,10 +75,11 @@ function bound(box, b, { array: p }, index, e, i, end) {
   box[b + 3] = east; box[b + 4] = high; box[b + 5] = south
 }
 
-export function surfaces(scene) {
+export function surfaces(scene, root = scene) {
   // Doors, trains, cats and people have a transform of their own. They stop
   // the spray, but paint would stay behind in the air when they move.
-  const known = new Map(), shared = new WeakMap(), moving = new Map()
+  const shared = new WeakMap(), moving = new Map()
+  let known = new Map(), revision = 0
   // What has been found but not measured yet, with the middle of it and how far it reaches.
   const later = new Map()
   let work = null, ready = false, local = [], listed = false, round = null
@@ -83,10 +87,22 @@ export function surfaces(scene) {
 
   function list() {
     listed = true
+    // Keep measurements only for the same shape in the same place. A
+    // whole room can leave the scene without its children losing a parent.
+    const previous = known
+    known = new Map()
+    moving.clear()
+    later.clear()
+    local = []
     // Hidden things too, which the scene otherwise leaves for later.
     scene.updateMatrixWorld(true)
     scene.traverse(o => {
-      if (!o.isMesh || known.has(o) || moving.has(o) || later.has(o)) return
+      if (!o.isMesh) return
+      const old = previous.get(o)
+      if (old && old.geometry === o.geometry && o.matrixWorld.equals(old.place ?? still)) {
+        known.set(o, old)
+        return
+      }
       // Its corners move, though it stays where it is, like the cushions of a sofa.
       if (o.userData.shifts) return moving.set(o, false)
       const fixed = o.matrixWorld.equals(still)
@@ -209,7 +225,7 @@ export function surfaces(scene) {
         }
       }
       const flipped = place && !mesh.isInstancedMesh && place.determinant() < 0
-      known.set(mesh, { mesh, box, all, index, place, shape, flipped })
+      known.set(mesh, { mesh, geometry: g, box, all, index, place, shape, flipped })
       later.delete(mesh)
       local = []
     }
@@ -229,6 +245,7 @@ export function surfaces(scene) {
   function forward(ms) {
     for (const end = performance.now() + ms; ;) {
       if (work.steps.next().done) {
+        if (work.refresh) revision++
         work = null
         return true
       }
@@ -335,7 +352,7 @@ export function surfaces(scene) {
       if (!rocky && mesh.material.userData.rock) continue
       for (const b of blocks) {
         if (apart(box, b)) continue
-        visible ??= shown(mesh)
+        visible ??= shown(mesh, root)
         if (!visible) break
         // A door has swung. The next pass finds it where it is now.
         if (place && !mesh.matrixWorld.equals(place)) {
@@ -382,7 +399,7 @@ export function surfaces(scene) {
       const z = e[2] * center.x + e[6] * center.y + e[10] * center.z + e[14]
       if (x - r > x1 || x + r < x0 || y - r > y1 || y + r < y0 || z - r > z1 || z + r < z0) continue
       moved?.(mesh)
-      if (!shown(mesh)) continue
+      if (!shown(mesh, root)) continue
       const index = faceList(g), count = (index ?? g.attributes.position).count
       const kind = unpainted + (mesh.material.side === DoubleSide ? twoSided : 0)
       const flip = mesh.matrixWorld.determinant() < 0
@@ -396,8 +413,12 @@ export function surfaces(scene) {
     refresh() {
       listed = false
       round = null
-      if (ready) work ??= { steps: measure() }
+      // A running pass may already have collected its list. Restart
+      // that work with the new scene, reusing every finished measurement.
+      work = ready ? { steps: measure(), refresh: true } : null
+      revision++
     },
+    get revision() { return revision },
     // Whether everything around a point has been found.
     measured: (x, z, room = 4) => ready || !!round && Math.hypot(x - round.x, z - round.z) < round.r - room,
     get ready() { return ready },
@@ -521,7 +542,7 @@ export function groundSheets(scene, now = () => performance.now()) {
       sheets ??= surfaces({ updateMatrixWorld() {}, traverse: see => scene.traverse(o => {
         const { terrain, pavement } = o.material?.userData ?? {}
         if (terrain || pavement || o.userData.ground) see(o)
-      }) })
+      }) }, scene)
       // A little at a time, and once in a frame at most.
       if (now() - last >= 8) {
         last = now()

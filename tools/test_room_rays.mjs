@@ -35,6 +35,26 @@ test('throwing glass and placing an item in the lounge leave the rest of the fla
   assert.ok(faces < 1000, `placing an item gathered ${faces} faces`)
 })
 
+test('the same throw sees a new shelf and loses it when its room leaves', () => {
+  const scene = new T.Scene(), room = new T.Group()
+  const shelf = new T.Mesh(new T.BoxGeometry(2, .2, 1), new T.MeshBasicMaterial())
+  shelf.position.y = 1
+  room.add(shelf)
+  const index = surfaces(scene), item = {}
+  index.prepare(Infinity)
+  const { touch, columns } = drawnRooms(index), area = columns(0, 2)
+  const height = () => [touch(item, 0, 2, 0, 0, -1, 0, 2)?.y, area.down(0, 2, 0)]
+  assert.deepEqual(height(), [undefined, undefined])
+  scene.add(room)
+  index.refresh()
+  index.prepare(Infinity)
+  for (const h of height()) assert.ok(Math.abs(h - 1.1) < 1e-5)
+  scene.remove(room)
+  index.refresh()
+  index.prepare(Infinity)
+  assert.deepEqual(height(), [undefined, undefined])
+})
+
 test('reuse covers both ends of a probe and expires as doors move', t => {
   const scene = new T.Scene(), shape = new T.BoxGeometry(.2, 1, 1)
   const door = new T.Mesh(shape, new T.MeshLambertMaterial())

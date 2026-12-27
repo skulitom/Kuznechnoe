@@ -21,7 +21,8 @@ const close = .15, thin = .02, column = 511
 
 // `collect` and `measured` are from surfaces.js, `ground` is the bare land, and `closed` tells where
 // nobody climbs at all.
-export function drawnTops({ collect, measured }, ground, closed = () => false, now = () => performance.now()) {
+export function drawnTops(surfaces, ground, closed = () => false, now = () => performance.now()) {
+  const { collect, measured } = surfaces
   const tiles = new Map()
   let season
   function plane(d, o, up) {
@@ -34,10 +35,10 @@ export function drawnTops({ collect, measured }, ground, closed = () => false, n
   // body whose knees are that many half metres up or a bit more.
   function tile(i, j, knees = column) {
     const key = (i * 4096 + j) * 512 + knees, kept = tiles.get(key), time = now(), flat = knees < column
-    if (kept && time - kept.time < lasting && kept.others.every(stays)) return kept
+    if (kept && kept.revision === surfaces.revision && time - kept.time < lasting && kept.others.every(stays)) return kept
     const x = i * wide, z = j * wide, y = flat ? knees / 2 : ground(x + wide / 2, z + wide / 2) - 2
     if (!measured(x + wide / 2, z + wide / 2)) return kept
-    const made = { time, tops: [], walls: [], others: [] }
+    const made = { time, revision: surfaces.revision, tops: [], walls: [], others: [] }
     const { data: d, count } = collect(x, flat ? y - 1 : y, z, x + wide, flat ? y + 1.8 : 1e4, z + wide, false, false,
       flat ? undefined : mesh => made.others.push({ mesh, seen: mesh.visible, at: mesh.matrixWorld.elements.slice() }), flat)
     for (let k = 0, o = 0; k < count; k++, o += faceFields) {

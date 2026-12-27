@@ -138,6 +138,23 @@ test('a post stops paint and snowballs from every side, also after it was drawn 
   }
 })
 
+test('furnishings arriving mid-search are included and detached rows stop catching throws', () => {
+  const scene = new T.Scene(), index = surfaces(scene)
+  const group = new T.Group()
+  group.add(wall())
+  const front = () => cast(everything(index), 0, 1, 0, 0, 0, -1, 5)
+  assert.equal(index.prepare(0), false)
+  scene.add(group)
+  index.refresh()
+  while (!index.prepare(20));
+  assert.ok(front())
+  scene.remove(group)
+  assert.equal(front(), undefined)
+  index.refresh()
+  while (!index.prepare(20));
+  assert.equal(index.size, 0)
+})
+
 test('big instance rows yield before publishing either their sphere or their collision boxes', () => {
   const scene = new T.Scene()
   const row = new T.InstancedMesh(new T.BoxGeometry(), solid(), 4500)

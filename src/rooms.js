@@ -19,14 +19,14 @@ export function drawnRooms(surfaces) {
       if (!surfaces.ready) return
       let at = sets.get(item)
       const now = performance.now(), u = x + dx * far, v = y + dy * far, w = z + dz * far
-      if (!at || now - at.time > stale || !contains(at, x, y, z) || !contains(at, u, v, w)) {
+      if (!at || at.revision !== surfaces.revision || now - at.time > stale || !contains(at, x, y, z) || !contains(at, u, v, w)) {
         // A long probe, like the six metres below broken glass, needs only
         // the faces along that line. For short hops keep room for the next
         // few rays, less among furniture where each extra face costs a test.
         const pad = far > .75 ? .02 : at?.faces.count > 128 ? .25 : .55
         const x0 = Math.min(x, u) - pad, y0 = Math.min(y, v) - pad, z0 = Math.min(z, w) - pad
         const x1 = Math.max(x, u) + pad, y1 = Math.max(y, v) + pad, z1 = Math.max(z, w) + pad
-        at = { x0, y0, z0, x1, y1, z1, time: now, faces: surfaces.collect(x0, y0, z0, x1, y1, z1, true) }
+        at = { x0, y0, z0, x1, y1, z1, time: now, revision: surfaces.revision, faces: surfaces.collect(x0, y0, z0, x1, y1, z1, true) }
         sets.set(item, at)
       }
       return cast(at.faces, x, y, z, dx, dy, dz, far) ?? null
@@ -46,7 +46,12 @@ export function drawnRooms(surfaces) {
     columns(low, high) {
       if (!surfaces.ready) return
       const kept = new Map()
+      let revision = surfaces.revision
       const at = (i, j) => {
+        if (revision !== surfaces.revision) {
+          kept.clear()
+          revision = surfaces.revision
+        }
         const key = i + ' ' + j
         let faces = kept.get(key)
         if (!faces) kept.set(key, faces = surfaces.collect(i * wide, low, j * wide, (i + 1) * wide, high, (j + 1) * wide))
