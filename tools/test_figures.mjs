@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { lamps } from '../src/beacons.js'
-import { ankleHeight, bodyShape, hipHeight } from '../src/bodyShape.js'
+import { ankleHeight, bodyShape, hatModel, hipHeight } from '../src/bodyShape.js'
+import { hatColor, hatIds } from '../src/hats.js'
 import { doingNow, doings, handsFull, readUse, writeUse } from '../src/busyPlan.js'
 import { crackerIds } from '../src/crackerPlan.js'
 import { food, foodIds } from '../src/foodPlan.js'
@@ -128,6 +129,26 @@ test('a figure is one skin that is cheap to draw, and everybody wears another ha
   assert.equal(hats.size, 4)
   // The same one is used again, not built once more.
   assert.equal(bodyShape(2).geometry, bodyShape(2).geometry)
+})
+
+test('a friend can switch, remove and cover a hat without changing face or dye', t => {
+  canvas(t)
+  const avatar = friend({}), initial = avatar.view.body.geometry
+  const change = pose => friend(pose, { avatar, frames: 1 }).view.body.geometry
+  const bare = change({ hat: null })
+  assert.ok(triangles(bare) < triangles(initial))
+  for (const hat of hatIds) {
+    const worn = change({ hat }), loose = hatModel(hat).geometry
+    assert.equal(triangles(worn), triangles(bare) + triangles(loose))
+    assert.ok(Math.abs(loose.boundingBox.min.y) < 1e-6)
+    const dye = loose.attributes.color, paint = new T.Color()
+    assert.ok(Array.from({ length: dye.count }, (_, i) => paint.fromBufferAttribute(dye, i).getHex()).includes(hatColor(hat)))
+    assert.deepEqual(worn.attributes.color.array.slice(0, bare.attributes.color.array.length), bare.attributes.color.array)
+    assert.deepEqual(worn.attributes.color.array.slice(bare.attributes.color.array.length), dye.array)
+    assert.equal(change({ hat, helmet: 1 }), bare)
+    assert.equal(change({ hat }), worn)
+  }
+  assert.equal(change({}), initial)
 })
 
 test('looking at a map, a phone or into a bag takes both hands and the eyes', t => {

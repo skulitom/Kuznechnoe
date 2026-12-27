@@ -22,13 +22,14 @@ export function bodyView(root, { hips, chest, head, limbs }, { own = false, hatl
   // Arms, legs and jumps stay well inside this ball, whatever the pose.
   body.boundingSphere = new T.Sphere(new T.Vector3(0, .6, 0), 2.4)
   root.add(body)
-  let worn, tone
-  // Under a helmet they wear no hat.
-  function dress(slot, helmet, cycling = false) {
-    const bare = hatless || !!helmet, now = 4 * slot + 2 * cycling + bare
-    if (now === worn) return tone
+  let worn, lastSlot, riding, tone
+  function dress(slot, hat, cycling = false) {
+    const now = hatless ? null : hat
+    if (slot === lastSlot && cycling === riding && now === worn) return tone
+    lastSlot = slot
+    riding = cycling
     worn = now
-    const made = bodyShape(slot, { own, hatless: bare, coat, cycling })
+    const made = bodyShape(slot, { own, hat: worn, coat, cycling })
     body.geometry = made.geometry
     return tone = made.tone
   }
@@ -108,8 +109,8 @@ export function bodyView(root, { hips, chest, head, limbs }, { own = false, hatl
     let most = 0
     for (let i = 1; i < 4; i++) if (skinWeight.getComponent(a, i) > skinWeight.getComponent(a, most)) most = i
     const joint = skinIndex.getComponent(a, most), node = carriers.get(joint)
-    // No paper on faces, and none under a helmet.
-    if (!node || (node === head && (hit.point.y < restAt.head[1] + .2 || worn % 2))) return
+    // Paper can land on a hat, but not on hair, faces or helmets.
+    if (!node || (node === head && (hit.point.y < restAt.head[1] + .2 || worn === null))) return
     const out = hit.face.normal.clone()
     if (out.dot(way) > 0) out.negate()
     return { node, point: hit.point.applyMatrix4(boneInverses[joint]), out: out.transformDirection(boneInverses[joint]) }

@@ -49,6 +49,17 @@ test('each player sees their own face, hat and jacket on a posed copy of the sam
   }
 })
 
+test('the rotating preview keeps a borrowed hat’s colour over a canvas jacket and shows its removal', t => {
+  const bag = loaded(t)
+  for (const [state, visible] of [[{ hat: 'cap' }, true], [{ hat: null }, false], [{ hat: 'cap', helmet: 2 }, false]]) {
+    const figure = dressedWalker(outfit(state, bag, 1))
+    const palette = colours(figure.root.getObjectByName('body').geometry)
+    assert.equal(palette.has(jacketColor(2)), visible)
+    assert.ok(palette.has(0xb5975a) && palette.has(lookOf(1).skin))
+    figure.dispose()
+  }
+})
+
 test('the model wears the equipped layers and clips, and never duplicates an item drawn into a hand', t => {
   const bag = loaded(t)
   const kit = outfit({ helmet: 3 }, bag, 1)
