@@ -70,9 +70,10 @@ export function poseActions() {
       s.cracker ? s.crackerLit > 0 : s.can ? !!s.spraying : s.lens ? !!s.binoculars :
       s.cast ? 'cast' : s.food === rodId ? s.line?.stage + s.line?.out : s.tapes ? 'tapes' : s.food ? s.roasting ? 'roasting' : s.mealAge < mealTime[food(s.food).way] :
       s.finds ? s.eating < eatTime || s.blowing < blowTime : false, sore = soreness(s)
+    const visible = s.canvas ? 'coat' : s.top
     const changed = item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting || sore !== hurts ||
-      hat !== s.hat || helmet !== s.helmet || packedHelmet !== s.packedHelmet || top !== s.top || bottom !== s.bottom
-    top = s.top
+      hat !== s.hat || helmet !== s.helmet || packedHelmet !== s.packedHelmet || top !== visible || bottom !== s.bottom
+    top = visible
     bottom = s.bottom
     hat = s.hat
     helmet = s.helmet
@@ -135,7 +136,7 @@ export function position(s, player) {
     ...(s.hold && { hold: s.hold }),
     ...(s.flashlight && { torch: true }),
     // Only the garments on the walker travel, by their number on each rail.
-    ...(top >= 0 && { top }),
+    ...(s.canvas ? { canvas: true } : top >= 0 && { top }),
     ...(bottom >= 0 && { bottom }),
     // Leaving it out keeps the original hat for this slot. Null means bareheaded.
     ...((s.hat === null || isHat(s.hat)) && { hat: s.hat }),
@@ -277,7 +278,8 @@ export function readPosition(raw, short) {
   if (ups.includes(p.up)) pose.up = p.up
   if (holds.includes(p.hold) && !p.swimming && !p.jumping) pose.hold = p.hold
   if (p.torch === true) pose.torch = true
-  if (Number.isInteger(p.top) && topIds[p.top]) pose.top = topIds[p.top]
+  if (p.canvas === true) pose.canvas = true
+  else if (Number.isInteger(p.top) && topIds[p.top]) pose.top = topIds[p.top]
   if (Number.isInteger(p.bottom) && bottomIds[p.bottom]) pose.bottom = bottomIds[p.bottom]
   if (p.hat === null || isHat(p.hat)) pose.hat = p.hat
   if (readHelmet(p.helmet)) pose.helmet = p.helmet
@@ -319,7 +321,7 @@ export function passOn(raw, pose = readPosition(raw)) {
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'ride', 'heels', 'disc', 'lean',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'line', 'fish',
   'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'receiver', 'watchTier', 'dial', 'up', 'hold', 'torch',
-  'top', 'bottom', 'hat', 'helmet', 'packedHelmet', 'pc', 'hid', 'sore', 'busy']
+  'canvas', 'top', 'bottom', 'hat', 'helmet', 'packedHelmet', 'pc', 'hid', 'sore', 'busy']
 function changedAction(a, b) {
   // A sled turns under whoever sits on it, so only sitting down and getting up count.
   if (!!a.cast !== !!b.cast || a.cycle?.id !== b.cycle?.id) return true

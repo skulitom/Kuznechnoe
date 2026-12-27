@@ -18,8 +18,8 @@ function palette({ attributes: { color } }) {
 
 test('tops and bottoms change independently on one skinned walker, including a borrowed hat', () => {
   const walker = trailWalker(true), pose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, depth: 0, crouch: 0, hat: 'cap' }
-  function wear(top, bottom) {
-    walker.update({ ...pose, top, bottom }, .05, 1, null, true)
+  function wear(top, bottom, canvas = false) {
+    walker.update({ ...pose, top, bottom, canvas }, .05, 1, null, true)
     walker.root.updateMatrixWorld(true)
     return walker.view.body.geometry
   }
@@ -33,6 +33,10 @@ test('tops and bottoms change independently on one skinned walker, including a b
     assert.ok(geometry.attributes.skinWeight.array.every(Number.isFinite))
     assert.ok(bodyShape(1, { top, bottom }).geometry.index.count / 3 < 7000)
   }
+  const covered = palette(wear('puffer', 'jeans', true))
+  assert.ok(covered.has(canvasColor) && covered.has(garments.jeans.color) && covered.has(jacketColor(2)))
+  assert.ok(!covered.has(garments.puffer.color))
+  assert.ok(palette(wear('puffer', 'jeans')).has(garments.puffer.color))
   assert.equal(initial, wear('unknown', 'unknown'))
   assert.equal(initial, wear())
 })

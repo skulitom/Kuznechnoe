@@ -146,7 +146,7 @@ export function angelView(scene, { ready = () => {}, reduced, snowDepth }) {
   function body(s, slot, dt) {
     if (!me) return
     if (!s.seat?.snow || s.mode !== 'walk') return me.update(null)
-    me.update({ x: s.x, y: s.seat.y, z: s.z, yaw: s.yaw, pitch: s.pitch, crouch: 0, depth: 0, seatYaw: s.seat.yaw, lying: true, sweep: s.sweep, pack: s.pack, hat: wornHat(s, slot), top: s.top, bottom: s.bottom }, dt, slot, null)
+    me.update({ x: s.x, y: s.seat.y, z: s.z, yaw: s.yaw, pitch: s.pitch, crouch: 0, depth: 0, seatYaw: s.seat.yaw, lying: true, sweep: s.sweep, pack: s.pack, hat: wornHat(s, slot), top: s.top, bottom: s.bottom, canvas: s.canvas }, dt, slot, null)
   }
   return Object.assign(function draw(s, angels, player, slot, time) {
     const dt = Math.min(.1, Math.max(0, time - drawnAt))
