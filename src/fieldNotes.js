@@ -3,7 +3,7 @@ import { story } from './gameMode.js'
 import { imprintDigits } from './imprintPlan.js'
 import { tr } from './language.js'
 import { mapperId } from './mapperPlan.js'
-import { foodRecovery } from './provisions.js'
+import { recoveryNote } from './provisions.js'
 import { clues } from './questTracker.js'
 import { hookId, wireId } from './strandTools.js'
 import { deckId } from './tapeList.js'
@@ -102,9 +102,7 @@ function observed(s, bag, keep) {
   note(bag.fitted?.('felt'), 'felt', 'cushion', ['Мягкая посадка', 'Soft landing'],
     ['В каждой пятке будто спрятан сугроб. Даже камни стали мягче.', 'A snowdrift in each heel. Even the rocks feel softer.'])
   for (const item of ['home-tea', 'vatrushka']) {
-    const health = foodRecovery(item) + '%'
-    note(knows(item), item, item, ['Восстановление', 'Recovery'],
-      ['На ходу восстанавливает до ' + health + ' здоровья.', 'Restores up to ' + health + ' health while walking.'])
+    note(knows(item), item, item, ['Восстановление', 'Recovery'], recoveryNote(item))
   }
   return Array.from(pages, ([id, notes]) => ({ id, notes }))
 }

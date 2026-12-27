@@ -6,7 +6,7 @@ import { food, isDish, isRest, keeps, left } from './foodPlan.js'
 import { findOrder, isFind, mouthful } from './foragePlan.js'
 import { hatNames } from './hats.js'
 import { story } from './gameMode.js'
-import { foodRecovery } from './provisions.js'
+import { recoveryNote } from './provisions.js'
 import { Mushroom } from './mushroomIcon.js'
 import { goodMushrooms, isMushroom } from './mushroomPlan.js'
 import { fishIds, isFish, rodId } from './fishPlan.js'
@@ -172,8 +172,8 @@ const tastes = {
 // The name of anything one can pick, buy or cook.
 export const titleOf = id => tr(...(hatNames[id] ?? kinds[id]?.[1] ?? food(id).name))
 function recoveryHint(id) {
-  const n = story() && foodRecovery(id)
-  return n ? tr(` На ходу восстановится до ${n}% здоровья.`, ` Recover up to ${n}% health while walking.`) : ''
+  const note = story() && recoveryNote(id)
+  return note ? ' ' + tr(...note) : ''
 }
 export function foodItem(id, bag) {
   const { name, way, portions: all } = food(id), rest = left(id, bag.portions(id)) - keeps(id), portions = all - keeps(id), amount = bag.amount(id)

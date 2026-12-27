@@ -37,6 +37,31 @@ test('ordinary footwear keeps the old tread and no pair makes dry paving faster'
   }
 })
 
+test('only a total below three slows outdoor sprints, by one metre per second', () => {
+  function speed(gear, run = true) {
+    const { s, p } = walk('asphalt')
+    Object.assign(s, gear)
+    p.step(1, 0, -1, run)
+    return Number((-p.velocity().z).toFixed(3))
+  }
+  for (const timeOfDay of ['morning', 'daytime', 'night']) {
+    const winter = { season: 3, timeOfDay, hat: 'cap' }
+    const summer = { season: 1, timeOfDay, hat: 'pompom' }
+    assert.equal(speed(winter), 7)
+    assert.equal(speed({ ...winter, gloves: true }), 8)
+    assert.equal(speed({ ...winter, helmet: 1 }), 8)
+    assert.equal(speed({ ...winter, hat: 'ushanka', shoes: 'felt', gloves: true }), 8)
+    assert.equal(speed(summer), 7)
+    assert.equal(speed({ ...summer, canvas: true }), 7)
+    assert.equal(speed({ ...summer, hat: 'brim', canvas: true }), 8)
+    assert.equal(speed({ ...summer, weather: 'rain' }), 7)
+    assert.equal(speed({ ...summer, sheltered: true }), 8)
+    assert.equal(speed({ ...summer, season: 0 }), 8)
+    assert.equal(speed({ ...winter, season: 2 }), 8)
+    assert.equal(speed(summer, false), speed({ ...summer, hat: null }, false))
+  }
+})
+
 test('rubber boots cross a brook, rain-soaked earth and a bog at a firm pace', () => {
   for (const kind of ['brook', 'earth', 'bog']) {
     const ordinary = walk(kind, { weather: 'rain' }), boots = walk(kind, { weather: 'rain', shoes: 'rubber' })

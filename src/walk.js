@@ -2,7 +2,7 @@ import { schoolId, stadiumObstacles } from './stadiumPlan.js'
 import { mast, galleryRails } from './mastPlan.js'
 import { schoolFrontObstacles } from './schoolFrontPlan.js'
 import { seatTaken, walkers } from './partyPlayers.js'
-import { hatStrain } from './hats.js'
+import { resistance, sprintPenalty } from './resistance.js'
 import { shopId as marketId, lid as marketLid, shopBlocked, shopCoords, doorPlanes, inShop } from './marketPlan.js'
 import { hatch } from './pioneerGreen.js'
 import { pionerskaya, streetObstacles } from './pionerskayaPlan.js'
@@ -1352,8 +1352,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       s.crouch *= Math.exp(-14 * t)
       if (s.crouch < .01) s.crouch = 0
       s.jump = lifted(c.x, c.y, c.z)
-      const effort = hands.strain(c, going, run)
-      s.arms = clamp(s.arms - effort * (effort > 0 ? hatStrain(s) : 1) * t, 0, 1)
+      s.arms = clamp(s.arms - hands.strain(c, going, run) * t, 0, 1)
       if (c.caught) tell(c.caught.hand ? 'hold' : 'foot', c.caught)
       if (c.kick) tell('kick')
       if (event?.over && mount(c.x, c.z, c.y, event.over)) break
@@ -1678,6 +1677,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     const friends = mates = walkers(others)
     // Nobody runs or climbs with a friend on their shoulders.
     const laden = friends.some(p => p.onMe)
+    const sprint = run && resistance(s).affected ? 8 - sprintPenalty : 8
     const duck = crouch || plunge > 0 || buckled > 0
     // Whoever has just been put down here has yet to stand on what is drawn here.
     const changes = movable?.changes, put = (tops || movable) && (laid.x !== s.x || laid.z !== s.z) || shifted !== changes
@@ -1717,7 +1717,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       }
       const inside = stairs ? flatInterior(s) : 0
       const landSpeed = low || s.onShoulders || laden ? 1.85 - 0.65 * inside :
-        (stairs ? (run ? 3.8 : 2.35 - 0.75 * inside) : run ? 8 : 3.8) * (1 - (run ? .4 : .22) * sore(s.limp))
+        (stairs ? (run ? 3.8 : 2.35 - 0.75 * inside) : run ? sprint : 3.8) * (1 - (run ? .4 : .22) * sore(s.limp))
       const thick = Number.isFinite(roofY) || s.onShoulders ? 0 : brush(s.x, s.z, s.jump)
       // Uphill in sand or snow every step slides back a little, and on wet moss a lot.
       const slipBack = give.snowDepth ? .9 * Math.min(1, give.sink / .11) : give.sink < .05 ? 0 : .9

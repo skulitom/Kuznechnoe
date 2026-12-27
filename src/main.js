@@ -26,6 +26,7 @@ import { firstAid } from './firstAid.js'
 import { aidSign } from './aidView.js'
 import { layerNames, layerNotes, shoeOffer, shoeNames, shoeNotes, shoeRack } from './shoes.js'
 import { isHat, wornHat } from './hats.js'
+import { resistance } from './resistance.js'
 import { strandKind } from './strandTools.js'
 import { strandPlay } from './strandPlay.js'
 import { dialMenu } from './dialMenu.js'
@@ -445,6 +446,7 @@ const seasonIcons = [Sprout, Sun, Leaf, Snowflake]
 const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -2.85, 0.43, 715, 4])
 const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() ? bag.shoes : undefined },
   get hat() { return bag.hat },
+  get sheltered() { return !player?.onRoof && indoors(this.x, this.z) },
   get hasToken() { return bag.hasToken },
   get receiver() { return bag.receiver },
   get claimStage() { return bag.claimStage },
@@ -5081,7 +5083,7 @@ async function start() {
         tv: world?.tv.on ? ['study', 'lounge'].filter(set => world.tv[set].on).join(' ') + ' on' : nearSet() ? 'nearby' : null,
         computer: { state: pc?.state ?? 'off', using: usingComputer(), nearby: canUseComputer(), programs: pc?.programs ?? [], game: pc?.playing?.status },
         outing: outing.status(),
-        phone: { page: phone.page, ...bag.state(), hat: wornHat(s), parcel: bag.parcel, parcels: bag.parcels, roubles: bag.roubles, binoculars: !!s.binoculars,
+        phone: { page: phone.page, ...bag.state(), hat: wornHat(s), resistance: resistance(s), parcel: bag.parcel, parcels: bag.parcels, roubles: bag.roubles, binoculars: !!s.binoculars,
           held: heldItem(s) ?? null, shortcuts: (list => Array.from(slotKeys, key => list.find(i => i.key === key)?.slot))(pockets(s, bag)),
           nearbySecret: world?.ship.action(s, walkEye) ? 'granite' : null },
         rockShip: world?.ship.status(),

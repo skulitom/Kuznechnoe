@@ -1,5 +1,6 @@
 import { felt } from './falling.js'
 import { story } from './gameMode.js'
+import { bruiseProtection } from './resistance.js'
 
 const { min, max, hypot, round, ceil } = Math
 const pause = 6, longestBleed = 15
@@ -57,6 +58,7 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
     if (!walking() || wait || s.seat || s.swimming || s.wading || s.onShoulders || s.ride) return false
     if (!Number.isFinite(speed) || speed < 9.5) return false
     const hit = landing(speed, kind, sink)
+    if (s.canvas) hit.bruise = max(0, hit.bruise - bruiseProtection)
     if (!hit.bleed && !hit.bruise) return false
     if (hit.bleed) {
       cut = true
@@ -66,7 +68,7 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
     }
     if (hit.bruise) {
       bruised = true
-      hp -= hit.bruise * (s.canvas ? .75 : 1)
+      hp -= hit.bruise
     }
     if (hp <= 0) exhausted()
     pace()
