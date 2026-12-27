@@ -3,6 +3,7 @@ import { isDevice, isRest } from './foodPlan.js'
 import { carried } from './items.js'
 import { isPaper } from './paperPlan.js'
 import { story } from './gameMode.js'
+import { bottomIds, garments, topIds } from './garments.js'
 import { dialId } from './dialPlan.js'
 import { hookId, wireId } from './strandTools.js'
 import { hookSpots, wireSpots } from './strandSites.js'
@@ -70,6 +71,8 @@ export function packedGear(s, bag, worn = bag.wornTools()) {
   if (worn.watch !== 'watch') add('watch')
   if (!worn.light) add('light')
   for (const { id } of layerRack) if (bag.hasLayer(id) && !bag.layer(id)) add(id)
+  for (const id of topIds) if (bag.ownsGarment?.(id) && bag.top !== id) add(id, 'coat')
+  for (const id of bottomIds) if (bag.ownsGarment?.(id) && bag.bottom !== id) add(id, 'legs')
   for (const { id } of shoeRack) if (bag.hasPair(id) && bag.shoes !== id) add(id, 'feet')
   return items
 }
@@ -89,6 +92,17 @@ export function changeClip(s, bag, place, id) {
   const items = carried(s, bag)
   const size = gear => stored(items, gear).length + packedGear(s, bag, gear).length
   return bag.clip(place, id, (before, after) => size(after) <= Math.max(space(bag), size(before)))
+}
+
+// A first purchase goes straight on. Only buying over a worn garment or
+// returning to the original outfit needs an extra pocket.
+export function roomToDress(s, bag, part, id) {
+  return !bag[part] || bag.ownsGarment(id) || kinds(s, bag, carried(s, bag, false)).length < space(bag)
+}
+
+export function changeGarment(s, bag, part, id) {
+  if (!canChangeShoes(s) || (bag[part] ?? null) === id || !roomToDress(s, bag, part, id)) return false
+  return bag.wearGarment(part, id)
 }
 
 // A matching item can be swapped with a full bag. Removing the backpack
@@ -113,6 +127,8 @@ export function changeWear(s, bag, place, id) {
     return id !== 'street' && id !== bag.shoes && bag.wear(id)
   }
   if (layerRack.some(layer => layer.id === place)) {
+    const part = place === 'coat' ? 'top' : place === 'legs' ? 'bottom' : null
+    if (part && (stow ? !bag.layer(place) : garments[id]?.slot === part)) return changeGarment(s, bag, part, id)
     if (!canChangeShoes(s)) return false
     if (stow) return bag.layer(place) && fits(s, bag, place) && bag.toggleLayer(place)
     return id === place && !bag.layer(place) && bag.toggleLayer(place)

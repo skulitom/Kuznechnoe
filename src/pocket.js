@@ -108,7 +108,7 @@ export const themes = {
 export const slotKeys = '1234567890'
 export const slotOf = id => isPaper(id) ? paperSlot(id) : isRest(id) ? 'rests' : isTape(id) ? 'tapes' : isMushroom(id) ? 'mushrooms' : isFish(id) ? 'fish' : isPart(id) ? 'parts' : isRare(id) ? 'rares' : id
 const kept = new Set(['lens', 'rockets', 'sparklers', 'snowball', ...canIds, ...crackerIds, ...findOrder, ...foodIds.map(slotOf), ...paperIds.map(slotOf)])
-const gearSlots = new Set(['helmet', 'watch', 'light', 'backpack', 'token', ...hatIds, ...shoeRack.map(p => p.id), ...layerRack.map(p => p.id)])
+const gearSlots = new Set(['helmet', 'watch', 'light', 'backpack', 'token', ...hatIds, ...Object.keys(garments), ...shoeRack.map(p => p.id), ...layerRack.map(p => p.id)])
 const validPlace = (id, pos) => (kept.has(id) || gearSlots.has(id)) && Number.isInteger(pos) && pos >= 0 && pos < 100
 const equipment = new Set(['whistle', 'thermos', rodId, ropeId, sledId, discId])
 const isDigit = digit => typeof digit === 'string' && /^[0-9]$/.test(digit)
@@ -377,6 +377,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
         if (!gearSlots.has(id)) continue
         const packed = isHat(id) ? hats.has(id) : id === 'token' ? hasToken && !neural : id === 'helmet' ? state?.packedHelmet : id === 'backpack' ? packedBag :
           id === 'watch' || id === 'light' ? worn[id] !== id :
+          garments[id] ? wardrobe.has(id) && outfit[garments[id].slot] !== id :
           layers.has(id) && !wearing.has(id) || pairs.has(id) && shoes !== id
         if (!packed) moved = layout.delete(id)
       }
@@ -933,6 +934,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function wearGarment(part, id) {
     if (part !== 'top' && part !== 'bottom') return false
     if (id !== null && (!wardrobe.has(id) || garments[id].slot !== part)) return false
+    // A swap in the fitting room or wardrobe uses the same square as a drag.
+    const before = outfit[part], pos = layout.get(id)
+    if (layout.delete(id) && before) layout.set(before, pos)
     if (id) outfit[part] = id
     else delete outfit[part]
     save()

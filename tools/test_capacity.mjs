@@ -4,7 +4,7 @@ import test from 'node:test'
 import { play } from '../src/gameMode.js'
 import { foodIds } from '../src/foodPlan.js'
 import { pockets } from '../src/items.js'
-import { changeClip, changeWear, fits, kinds, packedGear, space } from '../src/lostPlan.js'
+import { changeClip, changeWear, fits, kinds, packedGear, roomToDress, space } from '../src/lostPlan.js'
 import { pocket } from '../src/pocket.js'
 
 function visit(t, data = {}, game = 'tuesday') {
@@ -61,6 +61,28 @@ test('the pouch enlarges pockets and backpack without losing the slot for a stow
     bag.nextDay()
     assert.equal(space(load()), capacity)
   }
+})
+
+test('a full bag allows outfit swaps but has no room for an extra garment', t => {
+  const { bag, load, s, groceries } = visit(t, { wardrobe: ['teal', 'puffer'], outfit: { top: 'puffer' } })
+  s.mode = 'walk'
+  groceries(19)
+  assert.equal(kinds(s, bag).length, space(bag))
+  assert.ok(roomToDress(s, bag, 'bottom', 'jeans'))
+  assert.equal(roomToDress(s, bag, 'top', 'stripeKnit'), false)
+  assert.equal(changeWear(s, bag, 'coat', null), false)
+  assert.equal(changeWear(s, bag, 'legs', 'teal'), false)
+  assert.equal(changeWear(s, bag, 'coat', 'stripeKnit'), false)
+  assert.equal(load().top, 'puffer')
+  assert.ok(changeWear(s, bag, 'coat', 'teal'))
+  assert.equal(load().top, 'teal')
+  assert.equal(kinds(s, bag).length, space(bag))
+  bag.nextDay()
+  s.swimming = true
+  assert.equal(changeWear(s, bag, 'coat', null), false)
+  s.swimming = false
+  assert.ok(changeWear(s, bag, 'coat', null))
+  assert.deepEqual(packedGear(s, load()).map(item => item.id), ['teal', 'puffer'])
 })
 
 test('hats swap at capacity, keep their counts overnight and never displace a helmet', t => {

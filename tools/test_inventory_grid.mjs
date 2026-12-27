@@ -61,6 +61,24 @@ test('packed equipment occupies the selected cell, can move between rows and lea
   assert.equal(back.position('coat'), undefined)
 })
 
+test('unworn clothes keep their pocket on reload and swap without taking a hotkey', t => {
+  const { s, cells, load } = pack(t, { wardrobe: ['puffer', 'teal', 'jeans'], outfit: { top: 'teal', bottom: 'jeans' } })
+  const bag = load()
+  assert.ok(changeWear(s, bag, 'legs', null))
+  bag.moveCells(['puffer', 19], ['jeans', 5])
+  assert.equal(cells(bag)[5], 'jeans')
+  assert.equal(bag.itemAt('6'), undefined)
+  const again = load()
+  assert.equal(cells(again)[19], 'puffer')
+  assert.equal(cells(again)[5], 'jeans')
+  assert.ok(changeWear(s, again, 'coat', 'puffer'))
+  assert.ok(changeWear(s, again, 'legs', 'jeans'))
+  assert.equal(cells(load())[19], 'teal')
+  assert.equal(cells(load())[5], null)
+  assert.equal(load().position('puffer'), undefined)
+  assert.equal(load().position('jeans'), undefined)
+})
+
 test('a helmet returned to its peg frees its square and damaged placements do not hide items', t => {
   const { s, cells, load } = pack(t, { layout: { helmet: 6, junk: 3, rockets: -1, sparklers: 1.2, hands: 6 } })
   const bag = load()

@@ -4,6 +4,7 @@ import { equipmentPortrait, garmentArt } from './equipmentPortrait.js'
 import { story } from './gameMode.js'
 import { bottomIds, garments, originals, topIds } from './garments.js'
 import { tr } from './language.js'
+import { roomToDress } from './lostPlan.js'
 import { money } from './money.js'
 import { helmets } from './powerHousePlan.js'
 import { previewWalker } from './previewWalker.js'
@@ -75,14 +76,16 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
     root.querySelector('.fittingDetail h3').textContent = label(selected)
     root.querySelector('.fittingDetail strong').textContent = story() && !item.art ? tr(...resistanceNote(selected)) : ''
     const available = canChangeShoes(s)
+    const room = roomToDress(s, bag, part, selected)
     note.textContent = !available ? tr('Переоденься, стоя на земле.', 'Stand on the ground to change clothes.')
       : short ? tr(`Не хватает ${short}. Ищи купюры или сдавай пустую тару.`,
         `You need ${short} more. Find banknotes or recycle empties.`)
+      : !room ? tr('Освободи место в карманах для снятой вещи.', 'Free a pocket for the clothes you’re taking off.')
       : s.canvas && part === 'top' ? tr('Верх виден без брезентовой куртки. Сними её в инвентаре.', 'Your canvas jacket covers this top. Take it off in Inventory.')
-      : buy ? tr('После покупки вещь останется в гардеробе.', 'Once you buy it, it stays in your wardrobe.')
+      : buy ? tr('Купленная одежда останется у тебя после полуночи.', 'You keep purchased clothes after midnight.')
       : on ? tr('Выбери другую вещь, чтобы примерить её.', 'Select another piece to try it on.')
       : tr('Переодеться можно в инвентаре.', 'You can change clothes in Inventory.')
-    action.disabled = on || !available || !!short
+    action.disabled = on || !available || !room || !!short
     action.textContent = on ? tr('Надето', 'Wearing')
       : buy ? tr('Купить и надеть', 'Buy & wear') + ' · ' + money(item.price)
       : tr('Надеть', 'Wear')
@@ -98,6 +101,7 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
     const item = garments[selected] ?? originals[selected]
     const purchase = !item.art && !bag.ownsGarment(selected)
     if (!canChangeShoes(s) || purchase && !inClothes(s.x, s.z)) return
+    if (!roomToDress(s, bag, item.slot, selected)) return show()
     const ok = purchase ? bag.buyGarment(selected) : bag.wearGarment(item.slot, item.art ? null : selected)
     show()
     if (!ok) {

@@ -61,17 +61,28 @@ def shop(p):
     portrait = p.query_selector('.inventoryMirror canvas')
     p.click('[data-wear=coat] summary')
     assert not p.locator('[data-piece=teal]').count()
-    p.click('[data-piece=top]')
-    until(p, '!s.phone.outfit.top && s.phone.outfit.bottom==="jeans"')
-    p.click('[data-wear=coat] summary')
     p.click('[data-piece=puffer]')
+    until(p, '!s.phone.outfit.top && s.phone.outfit.bottom==="jeans"')
+    puff = p.locator('.slot[data-item=puffer]')
+    assert puff.count() == 1 and puff.get_attribute('aria-label') == 'Red puffer'
+    assert state(p)['phone']['resistance']['cold'] == before['cold'] + 1
+    puff.hover()
+    p.keyboard.press('r')
+    assert p.inner_text('[data-inspection] .inspectTitle') == 'Red puffer'
+    p.keyboard.press('Escape')
+    puff.click(button='right')
+    p.click('.itemMenu [data-clip=puffer]')
     until(p, 's.phone.outfit.top==="puffer" && s.phone.roubles===0')
-    p.click('[data-wear=legs] summary')
-    p.click('[data-piece=bottom]')
+    assert not puff.count()
+    legs = p.locator('[data-wear=legs] summary')
+    cell = p.locator('.slots > .slot:nth-child(20)')
+    legs.drag_to(cell, steps=8)
     until(p, 's.phone.outfit.top==="puffer" && !s.phone.outfit.bottom')
-    p.click('[data-wear=legs] summary')
-    p.click('[data-piece=jeans]')
+    assert cell.get_attribute('data-item') == 'jeans'
+    assert not legs.get_attribute('data-equipped')
+    cell.drag_to(legs, steps=8)
     until(p, 's.phone.outfit.bottom==="jeans" && s.phone.roubles===0')
+    assert legs.get_attribute('data-equipped') == 'jeans' and not p.locator('.slot[data-item=jeans]').count()
     assert state(p)['phone']['resistance'] == after
     if portrait:
         assert portrait.evaluate("node => node === document.querySelector('.inventoryMirror canvas')")
@@ -93,6 +104,15 @@ def explore(p):
     p.click('[data-garment=stripeKnit]')
     wear.click()
     until(p, 's.phone.outfit.top==="stripeKnit" && s.phone.outfit.bottom==="jeans"')
+    p.keyboard.press('Escape')
+    p.keyboard.press('i')
+    p.click('[data-wear=coat] summary')
+    p.click('[data-piece=stripeKnit]')
+    jumper = p.locator('.slot[data-item=stripeKnit]')
+    assert jumper.get_attribute('aria-label') == 'Джемпер в полоску'
+    assert jumper.locator('.garmentArt').count() == 1
+    jumper.dblclick()
+    until(p, 's.phone.outfit.top==="stripeKnit"')
     assert not errors, errors
     print('Free outfit, trousers display and Russian labels passed.')
 

@@ -28,6 +28,7 @@ import { isHat, wornHat } from './hats.js'
 import { clips } from './wornTools.js'
 import { bagArt } from './bagArt.js'
 import { shoeNames, canChangeShoes } from './shoes.js'
+import { garments } from './garments.js'
 import { winds } from './compass.js'
 import {
   Signal,
@@ -156,7 +157,7 @@ import { socketRows } from './dialMenu.js'
 import { mapperId } from './mapperPlan.js'
 import { isPart } from './partPlan.js'
 import { cassettes, deckId, isTape, tapeNumber } from './tapeList.js'
-import { changeWear, kinds as inPockets, space } from './lostPlan.js'
+import { changeGarment, changeWear, kinds as inPockets, space } from './lostPlan.js'
 import { secrets } from './secrets.js'
 import { tr, english } from './language.js'
 import { money } from './money.js'
@@ -335,7 +336,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     panel.innerHTML = html
     for (const tile of panel.querySelectorAll('.mirrorWear summary[data-equipped]')) {
       const info = tile.nextElementSibling
-      if (!isHat(tile.dataset.equipped)) info.querySelector('b').insertAdjacentHTML('afterend', fieldNote(true))
+      if (!isHat(tile.dataset.equipped)) info.querySelector('b').insertAdjacentHTML('afterend', fieldNote(true, tile.dataset.equipped))
       const actions = info.querySelector('.mirrorPairs') ?? info
       actions.insertAdjacentHTML('beforeend', examineButton(tile.dataset.equipped))
     }
@@ -549,8 +550,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     </section>`
   }
   let entries = []
-  function fieldNote(worn) {
-    if (!s.neural || !s.watch || !bag.knows('carry')) return ''
+  function fieldNote(worn, id) {
+    if (garments[id] || !s.neural || !s.watch || !bag.knows('carry')) return ''
     return `<small class="fieldState">${worn
       ? tr('В поле чипа', 'In the chip field')
       : tr('Надень до полуночи, чтобы сохранить.', 'Equip to carry through midnight.')}</small>`
@@ -693,7 +694,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       if (item.wear) {
         const hat = isHat(item.id), same = hat && item.id === wornHat(s, slot())
         const limited = hat ? s.helmet || same : ['coat', 'hands', 'legs', 'feet'].includes(item.wear) && !canChangeShoes(s)
-        const note = !hat ? fieldNote(false) : s.helmet ? `<small>${tr('Сначала снимите каску.', 'Take off your helmet first.')}</small>` : ''
+        const note = !hat ? fieldNote(false, item.id) : s.helmet ? `<small>${tr('Сначала снимите каску.', 'Take off your helmet first.')}</small>` : ''
         return `<div class="item"><div class="entry">${item.art}
           <div><b>${item.name}</b><small>${item.use}</small>${note}</div>
         </div><div class="itemActions"><button class="take" data-clip="${item.id}" data-equip="${item.wear}" ${limited ? 'disabled' : ''}>
@@ -948,16 +949,21 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     closeActions()
     inspectItem(id)
   }
-  function applyWear(place, id, pos) {
+  function applyWear(place, id, pos, part) {
     if (place === 'ear' && id === 'token' && !bag.linked) {
       examine('token')
       return false
     }
     const row = modal.querySelector(`[data-wear="${place}"]`)
     if (!row) return false
-    const previous = row.querySelector('summary').dataset.equipped
+    // The canvas jacket and gaiters share a tile with the outfit underneath.
+    // Only the item being replaced should move into the vacated square.
+    const visible = row.querySelector('summary').dataset.equipped
+    const outfit = part || garments[id]?.slot || (!id && garments[visible]?.slot)
+    const previous = outfit ? bag[outfit] : garments[visible] ? undefined : visible
     if (id === previous) return true
-    if (!changeWear(s, bag, place, id)) {
+    const changed = part ? changeGarment(s, bag, part, id) : changeWear(s, bag, place, id)
+    if (!changed) {
       const message = row.querySelector('[role=status]')
       if (message && row.open) {
         message.textContent = place === 'back' && !id
@@ -971,7 +977,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     if (id && !stacked) bag.releaseCell(id)
     if (previous && pos != null && !stacked && id !== 'helmet') bag.moveCells([previous, pos])
     if (place === 'light') flashlightButton?.()
-    gearChanged?.()
+    if (outfit) row.open = false
+    gearChanged?.(outfit ? 'rip' : undefined)
     planning = false
     chosen = id ?? previous
     const top = modal.querySelector('.phoneList').scrollTop
@@ -1039,7 +1046,10 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       const source = from.closest('[data-wear]')?.dataset.wear, dest = to.closest('[data-wear]')?.dataset.wear
       const id = from.dataset.item || from.dataset.equipped
       if (dest) return applyWear(dest, id, source ? undefined : position(from))
-      if (source) return applyWear(source, to.dataset.item ?? null, position(to))
+      if (source) {
+        if (to.dataset.item && !!garments[id] !== !!garments[to.dataset.item]) return
+        return applyWear(source, to.dataset.item ?? null, position(to))
+      }
       const moves = [[id, position(to)]]
       if (to.dataset.item) moves.push([to.dataset.item, position(from)])
       bag.moveCells(...moves)
@@ -1352,12 +1362,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       }
       if (b.dataset.piece) {
         const { outfit, piece } = b.dataset
-        if (!canChangeShoes(s) || b.getAttribute('aria-pressed') === 'true' || !bag.wearGarment(outfit, piece === outfit ? null : piece)) return
-        const row = b.closest('.mirrorWear')
-        row.open = false
-        gearChanged?.('rip')
-        render('inventory', detail(row) + ' summary')
-        return
+        return applyWear(b.closest('.mirrorWear').dataset.wear, bag[outfit] === piece ? null : piece, undefined, outfit)
       }
       if (b.dataset.layer) return applyWear(b.dataset.layer, bag.layer(b.dataset.layer) ? null : b.dataset.layer)
       if (b.hasAttribute('data-bandage')) {
