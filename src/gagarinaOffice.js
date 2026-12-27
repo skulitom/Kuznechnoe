@@ -1,3 +1,4 @@
+import { officeDoor, officePorch } from './gagarinaCourt.js'
 import { doorParts } from './doorParts.js'
 import { pierced } from './shopKit.js'
 
@@ -32,7 +33,7 @@ export function gagarinaOffice({
     shadow(u, sill - .076, w + .42, .39)
   }
   if (L > 14) {
-    const door = L * .45
+    const door = officeDoor(L)
     for (let j = 0; j < 15; j++) {
       const u = 3.39 + j * (L - 6.44) / 14
       for (let n = 0; n < 2; n++) {
@@ -42,7 +43,7 @@ export function gagarinaOffice({
       }
     }
     if (forward) {
-      entry(door, 22, { d: 2.082, w: 1.79, threshold: .825, canopy: 0x817259 })
+      entry(door, 22, officePorch)
       if (numberTile != null) {
         box(door - 1.5, 2.18, .026, .792, .602, .06, 0x3e4650)
         image(numberTile, door - 1.5, 1.898, .752, .564, .064)

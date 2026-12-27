@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { Scene } from 'three'
+import { batchesFor } from '../src/townBatch.js'
+import { streetProps } from '../src/streetProps.js'
+import { roadIndex } from '../src/roads.js'
+import { gagarinaCourt } from '../src/gagarinaCourt.js'
 import { easternHeights } from '../src/eastHomes.js'
 import { elevations } from '../src/frontage.js'
 import { gagarinaOffice } from '../src/gagarinaOffice.js'
@@ -68,4 +73,31 @@ test('the outside stair reaches the service door and every rung meets the climba
     near(b[0] - a[0], ladder.width)
     near(base + a[1], ladder.low + i * ladder.rise, .01)
   }
+})
+
+test('the hedge at 5A stops either side of the landing without moving the rest of the court', () => {
+  const { x, z, angle, entries } = walls.find(w => w.entries.length)
+  const c = Math.cos(angle), s = Math.sin(angle)
+  const Batch = batchesFor(H), roadLookup = roadIndex(town.roads)
+  function plant(buildings) {
+    const b = new Batch(), plants = { shrubs: [], flowers: [], meadow: [] }
+    const { frame } = streetProps(new Scene(), H, [])
+    gagarinaCourt({
+      data: { ...town, buildings }, H, frame, plants, roadLookup, strip: skip, rod: skip, cable: skip,
+      solid: b, gravel: b, apron: b, footway: b, asphalt: b,
+    })
+    return plants
+  }
+  const { shrubs, meadow } = plant(town.buildings)
+  const sides = new Set()
+  for (let i = 0; i < shrubs.length; i += 8) {
+    const dx = shrubs[i] - x, dz = shrubs[i + 2] - z, height = shrubs[i + 3]
+    const u = dx * c + dz * s - entries[0], d = dz * c - dx * s
+    if (Math.abs(u) > 6 || d > 4.3 || d < -2) continue
+    assert.ok(d >= 0 && Math.abs(u) > 1.17 + height / 2)
+    sides.add(Math.sign(u))
+  }
+  assert.equal(sides.size, 2)
+  const without = plant(town.buildings.filter(b => b[0] !== id))
+  assert.deepEqual(meadow, without.meadow)
 })

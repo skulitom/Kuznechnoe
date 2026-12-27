@@ -27,6 +27,31 @@ export const courtTrail = [
     [924.48, -41.93], [921.92, -43.03], [918.62, -44.16]],
   1.63,
 ]
+// 5A has no mapped entrance. Keep the planting strip and the modelled
+// steps aligned to the same point on the long wall facing the court.
+export const officeDoor = length => length * .45
+export const officePorch = { w: 1.79, d: 2.082, threshold: .825, canopy: 0x817259 }
+
+function officeClearance(buildings) {
+  const office = buildings.find(([id]) => id === 60382270)
+  if (!office) return
+  const front = elevations(office[1], []).find(side => side.length > 14 && Math.cos(side.angle) > 0)
+  if (!front) return
+  const { x, z, angle, length } = front
+  const c = Math.cos(angle), s = Math.sin(angle), door = officeDoor(length)
+  const back = Math.min(...office[1].map(([a, b]) => (b - z) * c - (a - x) * s))
+  return (px, pz, height) => {
+    const u = (px - x) * c + (pz - z) * s
+    const d = (pz - z) * c - (px - x) * s
+    if (u < 0 || u > length || d < back) return false
+    // The landing is wider than the door. Allow room for the outer
+    // leaves on both sides, down to the last tread.
+    const reach = .6 * height
+    return d < 0 || (d < officePorch.d + 2.2 + reach &&
+      Math.abs(u - door) < officePorch.w / 2 + .28 + reach)
+  }
+}
+
 export const officeTrees = [
   [1004.24, -65.59, 7.35, 1, 1.03],
   [996.34, -68.36, 10.62, 0, 1.44],
@@ -439,6 +464,7 @@ export function gagarinaCourt({
       }
     }
   }
+  const obstructsOffice = officeClearance(data.buildings)
   let seed = 235478231
   const rnd = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296
   // Narrow banks below the slab footpath, the screen along the
@@ -463,16 +489,11 @@ export function gagarinaCourt({
         px = x + (a - x) * v + 3.5 * (rnd() - 0.5),
         pz = z + (b - z) * v + 4.1 * (rnd() - 0.5)
       if (roadLookup.blocked(px, pz, null, 0.75)) continue
-      plants.shrubs.push(
-        px,
-        H(px, pz) - 0.106,
-        pz,
-        h * (0.61 + rnd()),
-        5 + (i % 3),
-        0.35 + rnd() * 0.42,
-        rnd(),
-        rnd(),
-      )
+      // Draw all four values first so clearing a step leaves the rest
+      // of the court and the next meadow in exactly the same places.
+      const height = h * (.61 + rnd()), hue = .35 + rnd() * .42, shade = rnd(), turn = rnd()
+      if (obstructsOffice?.(px, pz, height)) continue
+      plants.shrubs.push(px, H(px, pz) - .106, pz, height, 5 + (i % 3), hue, shade, turn)
     }
   for (const [x, z, a, b, n] of [
     [1042, -80, 1056, -75, 971],
