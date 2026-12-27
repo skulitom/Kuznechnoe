@@ -1,4 +1,4 @@
-"""Wake three times. Pass --calendar to tear a page each morning, --tremor to catch the quarry shudder."""
+"""Wake three times. Try --calendar for the pages, --tremor for the quarry or --observer for the handwriting."""
 import json
 import subprocess
 import sys
@@ -56,8 +56,18 @@ def shudder(p):
     print('The quarry shudder started at 10:00 and subsided.', flush=True)
 
 
-def exercise(p, tremor, calendar=False):
+def read_wall(p, link, name, text):
+    p.evaluate("h => { location.hash = h }", 'walk=' + link)
+    take(p, 'read scribble')
+    writing = p.locator(f'[data-wall-writing={name}]').filter(has_text=text)
+    writing.locator('canvas').wait_for()
+    p.click('#dismiss')
+
+
+def exercise(p, tremor, calendar=False, observer=False):
     plan = calendar_plan() if calendar else None
+    reading = "JSON.parse(localStorage['kuznechnoe.tuesday.v2.pocket.v1']).firstReading"
+    first = None
     for day in (1, 2, 3):
         if day > 1:
             p.click('#settings')
@@ -71,6 +81,17 @@ def exercise(p, tremor, calendar=False):
             shudder(p)
         else:
             assert s['watch']['time'].startswith('06:'), s['watch']
+        if observer:
+            if day == 1:
+                read_wall(p, '61.12220763,29.88248256,201.80,10.81,51,33', 'knock', 'I hid the spoon.')
+                first = p.evaluate(reading)
+                assert first['day'] == 1 and first['id'] == 'knock'
+            elif day == 2:
+                read_wall(p, '61.12220786,29.88248136,201.80,41.406,51,33', 'hiss', 'No batteries.')
+                read_wall(p, '61.12112577,29.88016724,299,31.77,51', 'count', 'I cut one line.')
+                read_wall(p, '61.12113432,29.88017704,299,32.75,51', 'witness',
+                          f"Stairs {first['time']}. You were reading. I was there.")
+            assert p.evaluate(reading) == first
         if calendar:
             tear_page(p, plan, day)
             continue
@@ -90,6 +111,6 @@ if __name__ == '__main__':
             if tremor:
                 # At 09:46 there is time to get up before advancing to 09:59.
                 c.add_init_script("localStorage['kuznechnoe.tuesday.v2.watch.v1'] ??= '1 565'")
-            exercise(visit(c, '?game=tuesday&lang=en'), tremor, '--calendar' in sys.argv)
+            exercise(visit(c, '?game=tuesday&lang=en'), tremor, '--calendar' in sys.argv, '--observer' in sys.argv)
         finally:
             b.close()

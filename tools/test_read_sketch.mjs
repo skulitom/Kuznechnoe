@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Vector3 } from 'three'
+import { ruinsFloor } from '../src/forestPlan.js'
 import { play } from '../src/gameMode.js'
 import { scribbles, sketches, wallWriting } from '../src/notePlan.js'
 import { powerHouse } from '../src/powerHousePlan.js'
@@ -21,7 +22,8 @@ test.afterEach(() => play('explore'))
 
 test('every sketch and scribble can be read from a standing position on its own floor', () => {
   const town = readTown(), { H } = walkingTerrain(readHeights(), town)
-  const s = { season: 1 }, player = walker(town, s, true, H, H)
+  const floor = (x, z) => ruinsFloor(x, z, H(x, z))
+  const s = { season: 1 }, player = walker(town, s, true, floor, H)
   for (const note of wallWriting) {
     Object.assign(s, face(note, 1.1))
     const { x, z, stairStep } = s

@@ -136,7 +136,7 @@ their window instead. It changes the morning after their first reading.
 
 [Sleeping spot](../src/observerView.js) · [Radio](../src/observerRadio.js) ·
 [Marks and props](../tools/test_observer_props.mjs) · [Hearing test](../tools/test_observer_radio.mjs) ·
-[Reader and reply](../tools/test_observer.mjs)
+[Reader and reply](../tools/test_observer.mjs) · [Play through three mornings](../tools/test_recurring.py) with `--observer`
 
 Look for four upright strokes crossed by a long slash. The marks stay through dawn. The writing
 follows the reader’s language. **E** brings the original strokes and a transcription close, with
