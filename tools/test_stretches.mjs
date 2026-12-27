@@ -403,7 +403,7 @@ test('software can skip a hidden middle stretch of several new streets on the fi
   assert.equal(resumes.length, 4)
 })
 
-test('software skips two short hidden streets while leaving the junctions in view', () => {
+for (const terrain of [false, true]) test(`software skips short hidden stretches of ${terrain ? 'terrain' : 'street'} between visible runs`, () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .1, 400)
   const { renderer, draw } = painter(scene), resumes = [], step = 3 * 256
   const g = new T.BufferGeometry()
@@ -411,6 +411,7 @@ test('software skips two short hidden streets while leaving the junctions in vie
   const visible = [true, false, false, true, false, false, false, true]
   g.setIndex(Array.from({ length: visible.length * step }, (_, i) => i % 3 + (visible[Math.floor(i / step)] ? 0 : 3)))
   const mesh = new T.Mesh(g, new T.MeshLambertMaterial())
+  mesh.material.userData.terrain = terrain
   scene.add(mesh)
   renderer.renderBufferDirect = (eye, where, geo) => resumes.push({ ...geo.drawRange })
   drawStretches(renderer, scene, flat, true)

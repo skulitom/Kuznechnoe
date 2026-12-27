@@ -124,7 +124,7 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
   let ratio = top, floor = least(top)
   const times = []
   let last = null, streak = 0, trial = null, calm = 0, pause = 0, retry = rest
-  let recovery = 12, moving = 0, lastDraw = 0, early = false
+  let recovery = 12, slowTicks = 0, lastDraw = 0, early = false
   function backOff() {
     pause = retry
     retry = Math.min(rest * 4, retry * 2)
@@ -135,7 +135,7 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
     last = now
     // A long gap is loading, a hidden tab or a menu, not a slow frame.
     if (!consecutive || gap <= 0 || gap > 400) {
-      times.length = streak = moving = 0
+      times.length = streak = slowTicks = 0
       // Let brief pauses in a turn pass without resizing the canvas.
       if ((trial || ratio < top) && now - lastDraw >= 350) {
         const changed = ratio !== top
@@ -151,16 +151,20 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
     }
     lastDraw = now
     if (++streak < 5) return false
-    moving = fast && gap <= 100 ? moving + 1 : 0
+    // Count slower ticks within this sample. A reversal often slows
+    // for one tick. A long gap still rules out a short trial.
+    if (gap > 100) slowTicks = 2
+    else if (!fast) slowTicks++
     times.push(gap)
     // During a sustained run or turn, three missed refreshes in twelve
     // warrant a small trial. Judge it over the same number of frames.
-    const short = moving >= times.length && !pause && (trial ? trial.motion : ratio === top)
+    const sustained = slowTicks === 0 || (slowTicks === 1 && times.length >= 12)
+    const short = sustained && !pause && (trial ? trial.motion : ratio === top)
     if (times.length < (short ? Math.min(12, sample) : sample)) return false
     // Missing every fourth refresh feels jerky even with a good median. Look
     // at the 80th percentile so one or two long tasks still don't count.
     const typical = times.sort((a, b) => a - b)[Math.floor(.8 * times.length)]
-    times.length = 0
+    times.length = slowTicks = 0
     if (trial) {
       const { from, cost } = trial
       trial = null
@@ -216,7 +220,7 @@ export function frameBudget(top, { slow = 24, quick = 18, sample = 24, rest = 40
       top = ratio = value
       floor = least(value)
       last = trial = null
-      times.length = streak = moving = calm = pause = 0
+      times.length = streak = slowTicks = calm = pause = 0
       early = false
       retry = rest
       recovery = 12

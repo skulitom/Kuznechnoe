@@ -22,8 +22,11 @@ export function gameLoop({ s, friends, update, draw, skipDraw, diagnostics, paus
       previous = stamp
       return
     }
-    if (diagnostics?.enabled && (browser.document.hidden || browser.walkProfiler)) diagnostics.reset()
-    const profile = browser.walkProfiler ?? (!browser.document.hidden ? diagnostics?.active : null)
+    let profile = browser.walkProfiler
+    if (diagnostics?.enabled) {
+      if (profile || browser.document.hidden) diagnostics.reset()
+      else profile = diagnostics.active
+    }
     profile?.begin(stamp)
     step(Math.max(0, Math.min(.1, (stamp - previous) / 1000)))
     profile?.updated()
