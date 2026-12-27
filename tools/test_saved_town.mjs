@@ -77,6 +77,7 @@ function page(x, heard, window) {
   const player = quiet({
     surface: () => 10, snowGround: () => 10, snowTop: () => 10, climbing: false, onRoof: false, reeling: false,
     giveWay: () => false, beside: p => ({ x: p.x + 1, z: 0 }), start: (x, z) => ({ x, z }),
+    stand: () => ({ level: 10 }),
     sled: { level: () => 10, stops: () => false, thick: () => 0 },
     rest(seat) { Object.assign(s, { seat, x: seat.x, z: seat.z, yaw: seat.yaw, pitch: seat.pitch }) },
     toggleSeat() { Object.assign(s, s.seat.exit, { seat: null }) },

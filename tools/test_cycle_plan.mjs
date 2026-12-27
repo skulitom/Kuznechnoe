@@ -3,12 +3,13 @@ import test from 'node:test'
 import { cycleAt, cycleLimit, pedal, footingAt, racks, fromRack } from '../src/cyclePlan.js'
 import { visitor } from './land.mjs'
 
-const street = { rough: () => 0, level: () => 0, stops: () => false }
+const tarmac = { roll: .46, loss: 0, grip: 1 }
+const street = { front: () => tarmac, rear: () => tarmac, level: () => 0, stops: () => false }
 const bicycle = () => cycleAt(0, { x: 0, z: 0, yaw: 0 }, 0)
 
 test('the shop bikes leave the rail on either side, and the grocer bike clears the door', () => {
   const { s, player } = visitor(...racks[0])
-  const ground = { ...player.sled, rough: () => .2 }
+  const ground = { ...street, ...player.sled }
   for (const [id, [x, z, angle]] of racks.entries()) for (const side of id === 2 ? [1] : [-1, 1]) {
     s.x = x - side * 1.3 * Math.sin(angle)
     s.z = z + side * 1.3 * Math.cos(angle)
@@ -87,7 +88,7 @@ test('steering mirrors through both turns and rough or uphill ground costs speed
   assert.equal(left.x, -right.x)
   assert.equal(left.z, right.z)
   const normal = ride(0)
-  assert.ok(ride(0, { ...street, rough: () => 1 }).speed < normal.speed)
+  assert.ok(ride(0, { ...street, rear: () => ({ ...tarmac, grip: .5 }) }).speed < normal.speed)
   assert.ok(ride(0, { ...street, level: (x, z) => -.2 * z }).speed < normal.speed)
 })
 

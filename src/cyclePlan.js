@@ -49,7 +49,6 @@ export function pedal(p, dt, right, back, fast, ground) {
   // the wheel when it is already outrunning the pedals.
   const throttle = (fast ? 11.8 : 8.35) * (.32 + .68 * push)
   const effort = push * (fast ? 5.6 : 4.32)
-  const rough = ground.rough(p.x, p.z)
   const initial = p.yaw
   let distance = 0, driven = 0
   // Cap travel at 11 cm a step, including on a slow frame.
@@ -60,13 +59,19 @@ export function pedal(p, dt, right, back, fast, ground) {
     p.steer += (steer - p.steer) * (1 - Math.exp(-10 * t))
     if (abs(p.steer) < .001 && !right) p.steer = 0
 
-    const pull = effort * clamp((throttle - speed) / 2.5, 0, 1)
-    const drag = .46 + .012 * speed ** 2 + rough * (.65 + .14 * abs(speed))
+    // The rear wheel drives. Both tyres resist rolling and the front
+    // takes more weight when braking, even across the edge of a road.
+    const dx = wheelbase / 2 * sin(p.yaw), dz = wheelbase / 2 * cos(p.yaw)
+    const front = ground.front(p.x - dx, p.z - dz), rear = ground.rear(p.x + dx, p.z + dz)
+    const pull = effort * (.48 + .52 * rear.grip) * clamp((throttle - speed) / 2.5, 0, 1)
+    const rolling = .5 * (front.roll + rear.roll + (front.loss + rear.loss) * abs(speed))
+    const drag = rolling + .012 * speed ** 2
     const hill = 8.5 * sin(p.pitch)
     if (brake) {
       // A held brake stays locked at rest even downhill. Walking the
       // bicycle back is a separate, slow action on a fresh press.
-      p.speed = p.backing ? max(-1.45, speed - 2.3 * t) : max(0, speed - (8.2 + hill) * t)
+      const stop = drag + (4.8 * front.grip + 2.8 * rear.grip) * min(1, back)
+      p.speed = p.backing ? max(-1.45, speed - 2.3 * t) : max(0, speed - max(1.5, stop + hill) * t)
     } else if (speed < 0) {
       p.speed = min(0, speed + (drag + pull) * t)
     } else if (speed || push) {

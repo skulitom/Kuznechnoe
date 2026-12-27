@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { cycleAt } from '../src/cyclePlan.js'
+import { cyclePlay } from '../src/cycling.js'
+
+// Constant level and no obstacles, so the only difference is tyre contact.
+function ride(kind, { weather = 'clear', season = 1, ice = false, depth = 0, brush = 0, speed = 0 } = {}) {
+  const p = cycleAt(0, { x: 0, z: 0, yaw: 0 }, 0)
+  p.speed = speed
+  const s = { season, weather, yaw: 0, seat: { cycle: p, exit: {} } }
+  const player = {
+    stand: () => ({ ice }), waterAt: () => null, snowTop: () => depth, snowDepth: () => depth,
+    sled: { level: () => 0, stops: () => false, thick: () => brush },
+  }
+  const underfoot = typeof kind === 'function' ? kind : () => kind
+  const { drive } = cyclePlay({ s, player, underfoot })
+  return { p, s, drive }
+}
+
+test('loose ground costs both acceleration and momentum, with extra drag in brush and snow', () => {
+  const launch = (kind, opts) => {
+    const { p, drive } = ride(kind, opts)
+    drive(1, 0, -1, true)
+    return p.speed
+  }
+  const coast = kind => {
+    const { p, drive } = ride(kind, { speed: 6 })
+    drive(1, 0, 0, false)
+    return p.speed
+  }
+  for (const measure of [launch, coast]) {
+    const surfaces = ['asphalt', 'gravel', 'earth', 'grass', 'sand', 'bog'].map(kind => measure(kind))
+    for (let i = 1; i < surfaces.length; i++) assert.ok(surfaces[i] < surfaces[i - 1])
+  }
+  assert.ok(launch('grass', { brush: 1 }) < launch('grass'))
+  assert.ok(launch('grass', { season: 3, depth: .35 }) < launch('grass', { season: 3, depth: .05 }))
+  assert.ok(launch('sand', { weather: 'rain' }) > launch('sand'))
+  assert.ok(launch('earth', { weather: 'rain' }) < launch('earth'))
+})
+
+test('the brake can be feathered and needs more room in rain and on ice', () => {
+  function stop(kind, opts, pressure = 1) {
+    const { p, drive } = ride(kind, { speed: 6, ...opts })
+    drive(5, 0, pressure, false)
+    assert.equal(p.speed, 0)
+    return -p.z
+  }
+  const dry = stop('asphalt'), rain = { weather: 'rain' }
+  assert.ok(dry > 2 && dry < 2.4)
+  assert.ok(stop('asphalt', {}, .4) > dry * 1.5)
+  assert.ok(stop('gravel') > dry && stop('asphalt', rain) > dry)
+  assert.ok(stop('leaves', rain) > stop('leaves'))
+  assert.ok(stop('wood', rain) > stop('wood') * 1.5)
+  assert.ok(stop('concrete', { season: 3, ice: true }) > dry * 2)
+})
+
+test('the rear drives, the front does more braking and weather refreshes both contact patches', () => {
+  function mixed(front, rear, back) {
+    const { p, drive } = ride((x, z) => z < 0 ? front : rear, { speed: 3 })
+    drive(.1, 0, back, false)
+    return p.speed
+  }
+  assert.ok(mixed('sand', 'asphalt', -1) > mixed('asphalt', 'sand', -1))
+  assert.ok(mixed('sand', 'asphalt', 1) > mixed('asphalt', 'sand', 1))
+
+  let samples = 0
+  const { s, drive } = ride(() => { samples++; return 'wood' })
+  for (let i = 0; i < 10; i++) drive(.01, 0, -1, false)
+  assert.equal(samples, 2)
+  s.weather = 'rain'
+  drive(.01, 0, -1, false)
+  assert.equal(samples, 4)
+})

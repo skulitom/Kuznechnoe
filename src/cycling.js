@@ -1,11 +1,10 @@
 import { cycleAt, footingAt, fromRack, pedal, racks } from './cyclePlan.js'
 import { openGround } from './outskirts.js'
+import { cycleTyre } from './cycleTyres.js'
 import { readCycle } from './cyclePose.js'
 
 const { sin, cos, hypot, atan2, abs, max } = Math
 const wrap = a => atan2(sin(a), cos(a))
-const gravel = new Set(['gravel', 'ballast', 'stone'])
-const slow = new Set(['earth', 'grass', 'litter', 'sand', 'bog', 'snow'])
 
 // The three stands share one inventory with the bikes left around town.
 // A moving bike belongs to the pose of the person riding it.
@@ -18,10 +17,8 @@ export function cyclePlay({ s, player, friends = () => [], slot = () => 0, indoo
       const lake = player.waterAt(x, z)
       return (lake && lake.level >= y - .12) || indoors(x, z) || player.sled.stops(x, z, y)
     },
-    rough(x, z) {
-      const on = underfoot(x, z)
-      return (slow.has(on) ? 1 : gravel.has(on) ? .46 : 0) + player.sled.thick(x, z)
-    },
+    front: cycleTyre(s, player, underfoot),
+    rear: cycleTyre(s, player, underfoot),
   }
   let left = new Map(), bell = 0
   const occupied = id => s.seat?.cycle?.id === id || friends().some(p => p.cycle?.id === id)

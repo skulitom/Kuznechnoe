@@ -6,7 +6,10 @@ import { parked, racks } from '../src/neighbourhood.js'
 import { shopLocal, curb } from '../src/shopPlan.js'
 import { passOn, position, readPosition } from '../src/walkParty.js'
 import { walkFrame } from '../src/walkFrame.js'
-import { terrain, visitor } from './land.mjs'
+import { cycleAt } from '../src/cyclePlan.js'
+import { footing } from '../src/footing.js'
+import { woodSpot } from '../src/lakeWoods.js'
+import { terrain, town, visitor } from './land.mjs'
 
 const distance = (p, q) => Math.hypot(p.x - q.x, p.z - q.z)
 function rider(slot = 0) {
@@ -169,4 +172,32 @@ test('a guest parks from the last riding pose and only a complete valid row repl
   assert.equal(guest.play.target()?.id, 1)
   assert.ok(guest.play.mount(1))
   assert.equal(distance(guest.s, at), 0)
+})
+
+test('the lake road changes from tarmac to gravel smoothly at different frame rates', () => {
+  const surface = footing(town)
+  const [x, z] = woodSpot(725, 0), [endX, endZ] = woodSpot(775, 0)
+  function cross(fps) {
+    const { s, player } = visitor(x, z, Math.atan2(x - endX, z - endZ))
+    const p = cycleAt(0, s, player.sled.level(x, z))
+    s.seat = { cycle: p, exit: {} }
+    const seen = new Set()
+    const play = cyclePlay({ s, player, underfoot(x, z, stand) {
+      const kind = surface({ x, z, season: s.season }, false, stand)
+      seen.add(kind)
+      return kind
+    } })
+    let peak = 0
+    for (let i = 0; i < 5 * fps; i++) {
+      const speed = p.speed
+      play.drive(1 / fps, 0, -1, true)
+      assert.ok(Math.abs(p.speed - speed) < 6 / fps)
+      peak = Math.max(peak, p.speed)
+    }
+    assert.deepEqual([...seen], ['asphalt', 'gravel'])
+    assert.ok(peak > p.speed + .3 && p.speed > 9)
+    return p
+  }
+  const low = cross(20), high = cross(120)
+  assert.ok(distance(low, high) < .15 && Math.abs(low.speed - high.speed) < .05)
 })
