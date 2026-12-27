@@ -16,7 +16,7 @@ import { cornerHome } from './cornerHomes.js'
 import { dormId } from './crossroads.js'
 import { elevations, windowBays, landings } from './frontage.js'
 import { fittings, masonry } from './masonry.js'
-import { oldFinish, oldHouses, oldPlaster, panelHouse, longHouse, historicBays, archedBays } from './pionerskaya.js'
+import { oldFinish, oldHouses, historicWall, panelHouse, longHouse, archedBays } from './pionerskaya.js'
 import { cornerHouse } from './cornerHouse.js'
 import { terraces } from './terracePlan.js'
 import { pharmacySteps } from './terraceHomes.js'
@@ -154,9 +154,9 @@ export function residences({
       id !== house23 &&
       (!west.flat.has(id) || id === 24877938) &&
       (historical || (!panel && !school && sides.length === 4 && (series || levels <= 3)))
-    const finish = panel || historical ? concrete : bricks
+    const finish = panel ? concrete : bricks
     const tint = historical
-      ? oldFinish.get(id)?.tint ?? 0xf6edd8
+      ? oldFinish.get(id).tint
       : panel
         ? 0xe2e5e5
         : cladding === 'plaster'
@@ -195,9 +195,7 @@ export function residences({
     const roof = railHip
       ? 0x594f4c
       : historical
-        ? id === longHouse
-          ? 0x874d43
-          : oldFinish.get(id)?.roof ?? 0x845950
+        ? oldFinish.get(id).roof
         : panel
           ? 0x727278
           : school
@@ -207,7 +205,7 @@ export function residences({
       ? sides.find((side) => side.doors.length)
       : sides.reduce((p, q) => (p.length > q.length ? p : q))
     const end9 = id === 23155801
-    const recessed = gagarinaPanel(id) || brickBlocks.has(id) || id === 60382270 || end9 || schoolRow.has(id)
+    const recessed = historical || gagarinaPanel(id) || brickBlocks.has(id) || id === 60382270 || end9 || schoolRow.has(id)
       || id === 75039773 || id === 23984016 || terraces.has(id) || pionerEaves.has(id)
 
     for (const side of sides) {
@@ -261,8 +259,8 @@ export function residences({
         continue
       }
       // Panel joints are tied to storeys, brick courses to real wall length.
-      const repeat = historical ? L / 9 : panel ? max(1, round(L / 3.16)) : L / 5.08
-      const v = historical ? 0.956 : (eaves - floor) / (panel ? pitch : 1.19)
+      const repeat = panel ? max(1, round(L / 3.16)) : L / 5.08
+      const v = (eaves - floor) / (panel ? pitch : 1.19)
       if (id === house23 && doors.length === 2) {
         house23Front({
           L, base, bottom, floor, pitch, eaves, angle, doors, local, box, rod, at, face, apron, H,
@@ -301,8 +299,7 @@ export function residences({
             const y = (lo - floor) / course, top = (hi - floor) / course
             finish.face(face(left, right, lo, hi), tint, [s, y, t, y, t, top, s, top])
           })
-        } else if (oldFinish.has(id)) oldPlaster(oldFinish.get(id), { L, low: foot, high: eaves, local, concrete, solid })
-        else if (!recessed) finish.face(face(0, L, foot, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
+        } else if (!recessed) finish.face(face(0, L, foot, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
       }
       const over = pitched ? 0.48 : 0.14
       box(L / 2, eaves - 0.035, over * 0.38, L + over * 2, 0.19, over * 1.32, roof)
@@ -374,7 +371,7 @@ export function residences({
           for (let y = low + 0.54; y < eaves; y += 2.85) box(u, y, 0.13, 0.2, 0.055, 0.22, 0x4a5051)
         }
       }
-      const bays = historical ? historicBays(side, id) : windowBays(side, { panel, id })
+      const bays = historical ? [] : windowBays(side, { panel, id })
       const nine = end9 && yubileynayaNine({
         L, floor, n, pitch, eaves, local, face, solid, bricks, image, roomImage, shadow, box, numberTile: atlas.ids.get(id),
       })
@@ -422,11 +419,8 @@ export function residences({
         archedBays({ L, box, face, solid, image, shadow, pitch, n, floor })
         continue
       }
-      if (historical) {
-        box(L * 0.5, eaves - 0.28, 0.09, L, 0.145, 0.19, 0xe0d9c7)
-        box(L * 0.5, eaves - 0.44, 0.07, L, 0.052, 0.144, 0x8b8474)
-        if (L > 10) rod(local(0, 3.45, 0.106), local(L, 3.45, 0.106), 0.022, oldFinish.get(id)?.pipe ?? 0x564e3d)
-      }
+      if (historical)
+        historicWall({ id, side, x, z, box, local, concrete, solid, eaves, rod, shadow, tiled, floor, pitch })
       const pharmacy = bays.find(b => b.pharmacy)?.u
       if (pharmacy) {
         pharmacySteps({ u: pharmacy, at, base, local, angle, box, rod, steps, terrace, porchLight })
@@ -436,7 +430,7 @@ export function residences({
         for (const y of [3.42, 3.5])
           rod(local(junction, y, .108), local(L, y, .108), .023, 0x494039)
       }
-      for (const { u, stair, wide, balcony, span, end, loggia, vent, hood } of bays) {
+      for (const { u, stair, wide, balcony, span, end, loggia } of bays) {
         for (let i = 0; i < n; i++) {
           const y = floor + i * pitch
           if (
@@ -457,18 +451,6 @@ export function residences({
             sill = 0.88
             height = 1.93
           }
-          if (historical && !stair) {
-            width = vent ? 0.48 : 1.42
-            height = vent ? 0.68 : 1.69
-            if (vent) sill += 0.91
-            if (!i && hood) {
-              shadow(u, 3.68, 3.73, 1.16)
-              box(u, 3.72, 0.683, 3.29, 0.147, 1.42, 0x79524a)
-              box(u, 3.59, 0.67, 3.1, 0.173, 1.34, 0xb8ae9e)
-              for (const sign of [-1, 1])
-                rod(local(u + sign * 1.16, 2.82, 0.075), local(u + sign * 1.16, 3.56, 1.18), 0.112, 0xb5b0a2)
-            }
-          }
           const onBalcony = balcony && i >= (end ? 2 : 1)
           if (onBalcony) width = 2.13
           const variant = Math.floor(random() * 8)
@@ -476,11 +458,9 @@ export function residences({
           const pane = stair ? 3 : (wide || onBalcony ? 8 : 0) + variant
           if (nine) nine.window({ i, u, pane, sill, width, height, stair, onBalcony, shopWindow })
           else {
-            const trim =
-              historical && pane % 3 === 0 ? 0x779d97 : historical && pane % 3 === 1 ? 0x957d69 : 0xfffdf5
-            const paint = stair || vent || shopWindow ? image : roomImage
-            paint(pane, u, sill, width, height, 0.065, stair ? 0xbdb6ac : trim)
-            if (!vent) windowFrame(u, sill, width, height, historical ? oldFinish.get(id)?.frames ?? 0xc0af99 : 0xaaa89e)
+            const paint = stair || shopWindow ? image : roomImage
+            paint(pane, u, sill, width, height, 0.065, stair ? 0xbdb6ac : 0xfffdf5)
+            windowFrame(u, sill, width, height, 0xaaa89e)
             if (onBalcony) {
               // Extend the left sash down to the balcony threshold as a door.
               const door = u - width * .312

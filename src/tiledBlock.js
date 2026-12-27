@@ -12,6 +12,9 @@ import {
 // 7 and 8 Gagarina are tiled the same way and use the same artwork.
 const { abs, min, max, floor, sin } = Math
 const half = joint / 2
+// The small lights of the old plaster houses take just the right sash.
+// The timber uprights cover the cut edge at the central meeting rail.
+const single = paneCells.pair.map(([x, y, w, h]) => [x + w / 2, y, w / 2, h])
 const steel = 0x575a59, metal = 0xd9dad5, pale = 0xe9e8e1
 
 export function tiledBlock({ scene, surface, Batch }) {
@@ -95,9 +98,10 @@ export function tiledBlock({ scene, surface, Batch }) {
     const { cheeks, glass, varied, drips } = tools(data)
     return (opening, glassSill) => {
       const { left, right, n, sill, head, u } = opening
-      const cells = right - left > 1.8 ? paneCells.triple : paneCells.pair
+      const cells = opening.stair ? paneCells.stair : opening.single ? single
+        : right - left > 1.8 ? paneCells.triple : paneCells.pair
       cheeks(opening, reveal, 0xc9c1b4)
-      glass(cells, varied(cells, u, n), left, right, glassSill, head, -reveal)
+      glass(cells, varied(cells, u, n), left, right, glassSill, head, -reveal, opening.stair)
       if (sill === glassSill) drips(opening)
     }
   }

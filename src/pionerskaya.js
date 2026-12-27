@@ -5,21 +5,29 @@ export const longHouse = 183583307
 // Plaster and slate in the views of August 2019: No. 4 is ochre and peeling, No. 6 pale yellow.
 export const oldFinish = new Map([
   [183583311, { tint: 0xe6bd78, roof: 0x77797a, bare: 0xe2c48e, frames: 0x8d6444, pipe: 0xb9552f }],
+  [longHouse, { tint: 0xf6edd8, roof: 0x874d43, bare: 0xe0d6c6, frames: 0xeee5d8, pipe: 0x564e3d }],
   [183583313, { tint: 0xf3e4b8, roof: 0x7c7d7c, bare: 0xe6dcc0, frames: 0xc0af99, pipe: 0x8c8268 }],
 ])
 // One plaster wall without the joints of a panel: the texture runs back and forth. Where the
 // paint has come off, the paler coat below shows in ragged patches.
-export function oldPlaster({ tint, bare }, { L, low, high, local, concrete, solid }) {
+export function oldPlaster({ tint, bare }, { L, low, high, local, concrete, solid, tiled, openings }) {
   const n = Math.max(1, Math.round(L / 7.4))
   for (let i = 0; i < n; i++) {
     const a = L * i / n, b = L * (i + 1) / n, [s, t] = i % 2 ? [.93, .07] : [.07, .93]
-    concrete.face([local(a, low, 0), local(b, low, 0), local(b, high, 0), local(a, high, 0)], tint, [s, .06, t, .06, t, .92, s, .92])
+    // Keep the same paint scale and direction on both sides of each cut.
+    const U = x => s + (t - s) * (x - a) / (b - a)
+    const V = y => .06 + .86 * (y - low) / (high - low)
+    tiled.around(a, b, low, high, openings, (l, r, lo, hi) => {
+      concrete.face([local(l, lo, 0), local(r, lo, 0), local(r, hi, 0), local(l, hi, 0)], tint,
+        [U(l), V(lo), U(r), V(lo), U(r), V(hi), U(l), V(hi)])
+    })
   }
   let seed = Math.round(L * 1000)
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   for (let i = 0; i < L * 1.3; i++) {
     const foot = i % 3 > 0, w = .12 + .7 * rand() ** 2.4, h = .1 + .5 * rand() ** 2.4
     const u = w + (L - 2 * w) * rand(), y = foot ? low + h * (.5 + .7 * rand()) : low + .8 + (high - low - 1.6) * rand()
+    if (openings.some(o => u + w > o.left && u - w < o.right && y + h > o.sill && y - h < o.head)) continue
     const rim = Array.from({ length: 9 }, (_, k) => {
       const t = k * Math.PI * 2 / 9, r = .62 + .38 * rand()
       return local(u + w * r * Math.cos(t), Math.max(low + .01, y + h * r * Math.sin(t)), .007)
@@ -57,6 +65,44 @@ export function historicBays({ length: L, doors }, id) {
     u: L * f,
     hood: id === longHouse && L > 32 && (f === 0.213 || f === 0.787),
   }))
+}
+
+// Low timber casements and the little paired upper lights at the ends.
+// The landing is between storeys. Its sill must clear the pipe at 3.45 m.
+export function historicWall(data) {
+  const { id, side, box, local, eaves, rod, shadow, tiled, floor, pitch } = data
+  const finish = oldFinish.get(id), L = side.length
+  const glaze = tiled.plasterWindows(data), openings = []
+  box(L / 2, eaves - .28, .09, L, .145, .19, 0xe0d9c7)
+  box(L / 2, eaves - .44, .07, L, .052, .144, 0x8b8474)
+  if (L > 10) rod(local(0, 3.45, .106), local(L, 3.45, .106), .022, finish.pipe)
+
+  for (const { u, stair, vent, hood } of historicBays(side, id)) {
+    for (let n = stair ? 1 : 0; n < 2; n++) {
+      const sill = stair ? 3.64 : floor + n * pitch + (vent ? 1.75 : .84)
+      const w = vent ? .48 : stair ? 1.19 : 1.42, h = vent ? .68 : stair ? 1.25 : 1.69
+      const left = u - w / 2, right = u + w / 2, head = sill + h
+      const opening = { u, n, left, right, sill, head, single: vent, stair }
+      openings.push(opening)
+      glaze(opening, sill)
+      const paint = finish.frames
+      const posts = [left + .024, right - .024]
+      if (!vent) posts.push(stair ? left + w * .32 : u)
+      for (const x of posts) box(x, sill + h / 2, -.084, .061, h, .078, paint)
+      for (const y of [sill + .028, head - .028])
+        box(u, y, -.078, w, .059, .09, paint)
+      box(u, sill - .035, .041, w + (vent ? .08 : .19), .07, .33, 0xc5bfb2)
+
+      if (hood && !n) {
+        shadow(u, 3.68, 3.73, 1.16)
+        box(u, 3.72, .683, 3.29, .147, 1.42, 0x79524a)
+        box(u, 3.59, .67, 3.1, .173, 1.34, 0xb8ae9e)
+        for (const sign of [-1, 1])
+          rod(local(u + sign * 1.16, 2.82, .075), local(u + sign * 1.16, 3.56, 1.18), .112, 0xb5b0a2)
+      }
+    }
+  }
+  oldPlaster(finish, { ...data, L, low: floor + .025, high: eaves, openings })
 }
 
 // Arched concrete spandrels over the paired recessed balconies. Each wing
