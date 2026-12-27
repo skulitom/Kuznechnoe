@@ -4,6 +4,8 @@ import { advanceChairs, chairPad, chairPoint, chairs, chairTarget, chairValid } 
 import { flatDepth, flatStep } from '../src/flatPlan.js'
 import { halfWidth, rise, stairBay, stairBlocked, stairPoint } from '../src/stairPlan.js'
 import { sampler } from '../src/paving.js'
+import { nearComputer } from '../src/computer.js'
+import { lampInView, lamps } from '../src/flatLamps.js'
 import { eyeHeight, walker } from '../src/walk.js'
 import { readHeights, readTown } from './townData.mjs'
 
@@ -15,7 +17,7 @@ function stand(u, d) {
   return { x, z, mode: 'walk', yaw: 0, pitch: 0, stairStep: flatStep, season: 1 }
 }
 function aim(s, p) {
-  const eye = floor + eyeHeight(s)
+  const eye = (s.seat?.y ?? floor) + eyeHeight(s)
   const look = at => {
     const x = at.x - s.x, z = at.z - s.z
     return { yaw: Math.atan2(-x, -z), pitch: Math.atan2(eye - at.y, Math.hypot(x, z)) }
@@ -48,8 +50,21 @@ for (const [i, c] of chairs.entries()) test(c.name + ' pulls out, takes one sitt
   const ahead = stand(c.x + (c.dx ? 1 : 0), c.d - (c.dd ? 1 : 0))
   assert.ok((-Math.sin(s.yaw) * (ahead.x - s.x) - Math.cos(s.yaw) * (ahead.z - s.z)) > 1)
   assert.ok(!chairValid(s, s, i, false))
+  if (i === 0) {
+    assert.ok(nearComputer(s), 'the screen is usable immediately after sitting down')
+    const [u, y, d] = lamps.desk.key
+    aim(s, { ...stand(u, d), y: floor + y })
+    assert.equal(lampInView(s, s.seat.y + eyeHeight(s))?.name, 'desk')
+    assert.ok(!nearComputer(s))
+  }
   assert.ok(player.toggleSeat())
   assert.deepEqual([s.x, s.z], [from.x, from.z])
+  assert.ok(!stairBlocked(s.x, s.z, s))
+  // The computer or tape player can take the use button when facing the desk.
+  aim(s, pad)
+  assert.ok(player.toggleSeat())
+  player.step(1 / 60, 0, 1, false)
+  assert.ok(!s.seat)
   assert.ok(!stairBlocked(s.x, s.z, s))
   assert.ok(!chairValid(s, s, i, false, [{ ...pad, seatYaw: 0 }]))
   assert.ok(chairValid(s, s, i, false))

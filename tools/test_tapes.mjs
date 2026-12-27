@@ -62,6 +62,20 @@ const part = (deck, u, up) => ({ x: deck.x + u * cos(deck.a), y: deck.y + up, z:
 const handle = deck => part(deck, 0, .26), speaker = deck => part(deck, -.15, .06), door = deck => part(deck, .15, .06)
 
 // ----- Alone -----
+test('the two worktable chairs put the cassette cases within reach, even when a friend moved the player', () => {
+  for (const [chair, x, d] of [['deskChair', 5.9, 1.985], ['spareChair', 5.44, 2.045]]) {
+    const { s, play, look } = person()
+    s.seat = { chair }
+    look(speaker(home), [x, d])
+    assert.equal(play.target()?.act, 'play')
+    s.deck.x += 5
+    look(caseSpots[1], [x, d])
+    assert.equal(play.target()?.act, 'tape')
+    s.seat = { lying: true }
+    assert.equal(play.target(), undefined)
+  }
+})
+
 test('the player goes along in the hand, plays there, and stands wherever it is put down', () => {
   const me = person(), { s, bag, play } = me
   me.look(handle(home))
