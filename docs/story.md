@@ -68,7 +68,8 @@ of the mysterious fax**. Someone who went outside first can start at a lid. Thei
 must still make sense if they have never seen the fax. Taking the sheet alone records neither the date
 nor an objective. Put it away with Z or its quick key and inspect it again from inventory. Each player
 has their own copy, even with full pockets. At dawn the sheet resets with the printer and the discovery
-stays. The later marked reply still has its own interaction at the tray.
+stays. The later marked reply still has its own interaction at the tray. The [paper interaction map](paper-interactions.md)
+tracks the other slips, wall notes and records.
 
 ### Morning two · Leave something behind
 
