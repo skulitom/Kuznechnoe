@@ -50,8 +50,40 @@ function indexed(shape) {
   return mergeVertices(shape, 1e-6)
 }
 
-function backrest(width, height, segments = 2) {
-  const geo = new RoundedBoxGeometry(0.098, height, width, segments, 0.047)
+// At a distance each rounded edge is less than two pixels wide. Keep
+// the six broad faces, one bevel along each edge and a cap at each corner.
+// Sharing their vertices lets the cabin light follow the curve as before.
+function upholstery(width, height, depth, radius, distant, segments = 1) {
+  if (!distant) return new RoundedBoxGeometry(width, height, depth, segments, radius)
+  const shape = new T.BoxGeometry(width, height, depth)
+  const { position, normal } = shape.attributes, faces = [...shape.index.array]
+  const corners = Array.from({ length: 8 }, () => [])
+  for (let i = 0; i < position.count; i++) {
+    const p = new T.Vector3().fromBufferAttribute(position, i)
+    const corner = (p.x > 0 ? 1 : 0) + (p.y > 0 ? 2 : 0) + (p.z > 0 ? 4 : 0)
+    for (let axis = 0; axis < 3; axis++) {
+      if (normal.getComponent(i, axis)) corners[corner][axis] = i
+      else position.setComponent(i, axis, p.getComponent(axis) - Math.sign(p.getComponent(axis)) * radius * .8)
+    }
+  }
+  // Each edge has one end with an even number of positive coordinates.
+  // Cap those corners and their opposites with reversed winding.
+  for (const i of [0, 3, 5, 6]) {
+    const start = corners[i], [x, y, z] = start
+    faces.push(x, z, y, ...corners[7 - i])
+    for (let axis = 0; axis < 3; axis++) {
+      const end = corners[i ^ (1 << axis)]
+      const a = (axis + 1) % 3, b = (axis + 2) % 3
+      faces.push(start[a], start[b], end[b], start[a], end[b], end[a])
+    }
+  }
+  shape.clearGroups()
+  shape.setIndex(faces)
+  return shape
+}
+
+function backrest(width, height, distant = false) {
+  const geo = upholstery(0.098, height, width, 0.047, distant, 2)
   const pos = geo.attributes.position
   for (let i = 0; i < pos.count; i++) {
     const t = pos.getY(i) / height + 0.5, z = pos.getZ(i)
@@ -86,6 +118,8 @@ function windowSeal(distant = false) {
 // Group identical fittings in one draw per shape. Geometry is shared by
 // all six cars and culled one car at a time along the line.
 export function fittings() {
+  const base = far => indexed(upholstery(0.534, 0.109, 0.492, 0.046, far))
+  const cushion = far => indexed(upholstery(0.453, 0.079, 0.457, 0.039, far))
   const loop = new T.CatmullRomCurve3([
     [0, -0.122, 0], [0, -0.014, 0.018], [0, 0.09, 0.073], [0, 0.125, 0.156],
     [0, 0.102, 0.224], [0, 0.019, 0.262], [0, -0.076, 0.237], [0, -0.117, 0.162],
@@ -95,12 +129,14 @@ export function fittings() {
     seal: windowSeal(),
     shell: backrest(0.492, 0.925),
     vinyl: backrest(0.456, 0.866),
-    base: indexed(new RoundedBoxGeometry(0.534, 0.109, 0.492, 1, 0.046)),
-    cushion: indexed(new RoundedBoxGeometry(0.453, 0.079, 0.457, 1, 0.039)),
+    base: base(false),
+    cushion: cushion(false),
     loop: new T.TubeGeometry(loop, 14, 0.021, 7, false),
     distant: {
-      shell: backrest(0.492, 0.925, 1),
-      vinyl: backrest(0.456, 0.866, 1),
+      shell: backrest(0.492, 0.925, true),
+      vinyl: backrest(0.456, 0.866, true),
+      base: base(true),
+      cushion: cushion(true),
       seal: windowSeal(true),
       loop: new T.TubeGeometry(loop, 8, 0.021, 4, false),
     },

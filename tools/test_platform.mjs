@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { commuterInterior } from '../src/commuterInterior.js'
+import { fittings } from '../src/coachFittings.js'
 import { hangLamp } from '../src/lampPosts.js'
 import { platformLighting } from '../src/platform.js'
 import { coaches, datum, deck, express, lower, nameBoards, platformApron, railPoint,
@@ -100,4 +101,26 @@ test('coach fittings retain their instances with distance and zoom, still doors 
   assert.ok(move(car.hi + 30) < full * .7)
   assert.equal(move(car.hi + 30, 4), full)
   for (const [i, m] of saloon.children.entries()) assert.equal(m.instanceMatrix, instances[i])
+})
+
+test('the distant seats keep a closed bevel, backrest rake and upholstery dimensions', () => {
+  const shapes = fittings()
+  for (const part of ['base', 'cushion', 'shell', 'vinyl']) {
+    const near = shapes[part], far = shapes.distant[part]
+    near.computeBoundingBox()
+    far.computeBoundingBox()
+    assert.ok(far.index.count < 54 * 3, part)
+    for (const end of ['min', 'max']) assert.ok(far.boundingBox[end].distanceTo(near.boundingBox[end]) < .004, part)
+    const centre = far.boundingBox.getCenter(new T.Vector3()), edges = new Set()
+    const at = i => new T.Vector3().fromBufferAttribute(far.attributes.position, i)
+    const index = far.index.array
+    for (let i = 0; i < index.length; i += 3) {
+      const [a, b, c] = index.subarray(i, i + 3)
+      const triangle = new T.Triangle(at(a), at(b), at(c))
+      assert.ok(triangle.getNormal(new T.Vector3()).dot(at(a).sub(centre)) > 0, part)
+      for (const [u, v] of [[a, b], [b, c], [c, a]]) edges.add(u + ',' + v)
+    }
+    assert.equal(edges.size, index.length, part)
+    for (const edge of edges) assert.ok(edges.has(edge.split(',').reverse().join(',')), part)
+  }
 })
