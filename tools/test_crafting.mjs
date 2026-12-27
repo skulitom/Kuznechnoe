@@ -94,8 +94,11 @@ test('Ready counts only the next affordable step and updates when another recipe
   const { s, bag } = kit('tuesday')
   const page = () => craftBook(s, bag, () => '')
   for (const id of [carton, bottle, cup]) bag.buyFood(id)
-  assert.match(page(), /data-ready-only[^>]*>[^<]*<b>3<\/b>/)
+  assert.match(page(), /data-ready-only[^>]*>[^<]*<b>4<\/b>/)
   assert.ok(bag.craft('wraps', 1, bottle, carton))
+  assert.match(page(), /data-ready-only[^>]*>[^<]*<b>1<\/b>/)
+  assert.match(page(), /data-make="bite" data-grade="1" data-part="rest-smetana" data-base="sticks"/)
+  assert.ok(bag.craft('bite', 1, cup, 'sticks'))
   assert.match(page(), /data-ready-only[^>]*disabled[^>]*>[^<]*<b>0<\/b>/)
   bag.buyFood(packet)
   assert.match(page(), /data-ready-only[^>]*>[^<]*<b>1<\/b>/)
@@ -231,4 +234,71 @@ test('damaged saves, duplicate pins and failed writes cannot create or lose prot
   assert.deepEqual(pins(), ['wraps', 'pads'])
   assert.equal(bag.partsRoll().spare.size, 0)
   assert.deepEqual(load().state().partPins, pins())
+})
+
+const fieldRecipes = [
+  ['bite', 'sticks', cup, tin],
+  ['beacon', 'sticks', foil, jar],
+  ['diary', 'tetrad', jar, packet],
+]
+for (const mode of ['explore', 'tuesday']) {
+  for (const [id, base, part, extra] of fieldRecipes) {
+    test(`${mode} inspects ${id} in both orders and saves each pinned step in Russian and English`, () => {
+      for (const lang of [0, 1]) {
+        if (english !== !!lang) toggleLanguage()
+        const { s, bag, pick, join, load } = kit(mode, 1, { crafts: { roll: 2 } })
+        if (base === 'tetrad') bag.buyFood(base)
+        bag.buyFood(part)
+        bag.buyFood(extra)
+        assert.ok(bag.pinProject(id, true))
+        const reserved = () => load().partsRoll().reserved.get(id)?.map(p => p.part)
+        assert.deepEqual(reserved(), [part, extra])
+        for (const [grade, host, material] of [[1, base, part], [2, id, extra]]) {
+          const { name, effect } = projects[id][grade - 1]
+          const page = craftBook(s, bag, () => '')
+          assert.ok(page.includes(`<b>${name[lang]}</b><p>${effect[lang]}</p>`))
+          const button = page.match(new RegExp(`<button data-make="${id}"[^>]*>`))?.[0]
+          assert.ok(button?.includes(`data-grade="${grade}" data-part="${material}" data-base="${host}"`))
+          assert.doesNotMatch(button, /disabled/)
+          const [a, b] = lang ? [material, host] : [host, material]
+          const row = pick(a, b)
+          for (const choice of [row, pick(b, a)]) {
+            assert.equal(choice.action, 'craft')
+            assert.equal(choice.project, id)
+            assert.equal(choice.fit, grade)
+            assert.equal(choice.result, name[lang])
+            assert.equal(choice.effect, effect[lang])
+            assert.match(choice.effect, lang ? /[A-Za-z]/ : /[А-Яа-яЁё]/)
+            assert.doesNotMatch(choice.effect, /%/)
+          }
+          assert.ok(join(a, row))
+          assert.equal(join(a, row), false)
+          const saved = load()
+          assert.equal(saved.craftGrade(id), grade)
+          assert.equal(receiverName(s, id, saved), name[lang])
+          assert.deepEqual(saved.rests(), grade === 1 ? [extra] : [])
+          assert.deepEqual(reserved(), grade === 1 ? [extra] : undefined)
+          assert.equal(saved.portions('tetrad'), base === 'tetrad' ? 11 : 0)
+          assert.equal(s.sticks, base === 'sticks' ? 0 : 1)
+          const mirror = pocketMirror({ s, bag: saved, slot: 0, icon: shape => { assert.ok(shape); return '' }, used: 0 })
+          assert.ok(mirror.includes(effect[lang]))
+        }
+        assert.ok(!craftBook(s, bag, () => '').includes(`data-make="${id}"`))
+      }
+    })
+  }
+}
+
+test('the bite indicator accepts each empty cup and only consumes the selected one', () => {
+  for (const food of ['smetana', 'chudo', 'rastishka', 'yantar', 'viola', 'ikorka']) {
+    const { bag, pick, join, load } = kit('explore')
+    const chosen = remainder(food), other = chosen === cup ? remainder('chudo') : cup
+    for (const item of [food, other, chosen]) bag.buyFood(item)
+    const full = bag.portions(food)
+    assert.equal(pick('sticks', food)?.action, undefined)
+    assert.ok(join('sticks', pick('sticks', chosen)))
+    const saved = load()
+    assert.deepEqual(saved.rests(), [other])
+    assert.equal(saved.portions(food), full)
+  }
 })

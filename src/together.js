@@ -603,6 +603,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
         return
       }
       const entry = visitor(slot)
+      if (p.hid) finder.marks.delete(slot)
       const index = others.findIndex(o => o.slot === slot)
       const old = others[index]
       const told = { ...p, slot, planted: standing.get(slot), burs: clothes.get(slot)?.length || 0 }, before = entry.told, now = performance.now(), even = entry.pace.hear(told, t, now, old)
@@ -653,10 +654,12 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       hopes = hopes.filter(h => h.slot !== slot)
       visitors.get(slot)?.avatar.wear()
       points.forget(slot)
+      finder.marks.delete(slot)
       const i = others.findIndex(p => p.slot === slot)
       gate?.left(slot)
       if (i < 0) return
       others.splice(i, 1)
+      if (!others.length) finder.shared = null
       const entry = visitors.get(slot)
       entry.avatar.update(null)
       entry.incoming = 0
@@ -671,6 +674,12 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       if (!others.some(o => o.slot === slot)) return
       visitors.get(slot).incoming = 0
       points.receive(at, slot)
+      invalidate()
+    },
+    onBeacon(at, slot) {
+      const p = others.find(p => p.slot === slot)
+      if (at && (!p || p.hid || p.busy === 'away' || s.hid)) return
+      finder.receiveBeacon(at, slot)
       invalidate()
     },
     onWave(slot) {
@@ -1037,6 +1046,11 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     if (el('newCrew')) el('newCrew').onclick = () => openCrew(null, true)
     if (el('hide')) el('hide').onclick = () => {
       s.hid = !s.hid
+      if (s.hid) {
+        if (finder.shared) party.beacon(null)
+        finder.shared = null
+        finder.marks.clear()
+      }
       el('hide').setAttribute('aria-checked', String(s.hid))
       refreshGroup()
     }
@@ -1263,6 +1277,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       s.wave = null
     },
     point: party.point,
+    beacon: party.beacon,
     aid: party.aid,
     // Don't occupy the link when everybody is across town. Allow a
     // little travel since the last pose, even for a running friend.

@@ -2,7 +2,7 @@ import { tokenArt } from './collection.js'
 import { craftArt } from './craftArt.js'
 import { craftStep, projectIds } from './craftPlan.js'
 import {
-  PanelsTopLeft, Navigation, PackageOpen, Search,
+  PanelsTopLeft, Navigation, PackageOpen, Search, FlagTriangleRight, Fish,
   Backpack, Bandage, BicepsFlexed, Binoculars, BookOpen, Check, Crosshair, PawPrint, ChevronDown, CircleCheck, Coffee, Droplet, Ear, Flower2,
   Flashlight, Footprints, Hand, HardHat, Heart, HeartCrack, Hourglass, IceCreamCone, Leaf, Link, MapPinned, Thermometer, Wallet, Watch, ShieldCheck, Shirt, Snowflake, Waves,
 } from 'lucide'
@@ -138,7 +138,7 @@ function ailments(s, h) {
 const rangefinder = s => s.sighted && s.binoculars && s.mode === 'walk' && !s.target && story()
 const craftIcon = { light: Flashlight, pouch: Backpack, pole: Footprints, tracker: PawPrint, laser: Crosshair, ledger: Wallet, guide: BookOpen,
   organizer: PanelsTopLeft, finder: Navigation, wraps: Hand, pads: ShieldCheck, sling: Backpack,
-  roll: PackageOpen, viewer: Search, flask: Droplet }
+  roll: PackageOpen, viewer: Search, flask: Droplet, bite: Fish, beacon: FlagTriangleRight, diary: PawPrint }
 function characterBenefits(s, bag, helmet) {
   const list = []
   for (const id of projectIds) {

@@ -1,6 +1,6 @@
 import { previewWalker } from './previewWalker.js'
 import { fittingRoom } from './fittingRoom.js'
-import { finderView, organizerView } from './fieldTools.js'
+import { beaconView, finderView, organizerView } from './fieldTools.js'
 import { craftBook, flaskView, rollView } from './craftBook.js'
 import { flaskOptions } from './flask.js'
 import { craftStep } from './craftPlan.js'
@@ -341,18 +341,22 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   function updateFinder() {
     const body = modal.querySelector('.craftJournal')
     if (!body) return
-    const html = finderView(s, bag, icon, finder)
+    const view = reading === 'beacon' ? beaconView : finderView
+    const html = view(s, bag, icon, finder)
     if (lastFinder === html) return
-    const top = body.scrollTop, focused = document.activeElement?.dataset.track
-    const stop = document.activeElement?.hasAttribute('data-stop-track')
+    const top = body.scrollTop
+    const button = document.activeElement
+    const key = ['data-track', 'data-stop-track', 'data-flag', 'data-mark'].find(attr => button?.hasAttribute(attr))
     body.innerHTML = lastFinder = html
     body.scrollTop = top
-    if (focused || stop) body.querySelector(stop ? '[data-stop-track]' : `[data-track="${focused}"]`)?.focus({ preventScroll: true })
+    if (key) body.querySelector(`[${key}="${button.getAttribute(key)}"]`)?.focus({ preventScroll: true })
   }
   let shownContext
   const tick = (items, used) => {
     if (modal.querySelector('[data-inspection][data-item=token]')) return
-    if (page === 'craft' && reading === 'finder') return updateFinder()
+    if (page === 'craft' && (reading === 'finder' || reading === 'beacon')) return updateFinder()
+    if (page === 'craft' && !reading && !bag.craftGrade('beacon') &&
+        !!finder?.beacons?.().length !== !!modal.querySelector('.craftLinks [data-read=beacon]')) return refresh()
     if (page === 'craft' && reading === 'flask') {
       // The tap or fire can go out while another player is here.
       const options = flaskOptions(s, bag)
@@ -759,7 +763,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       const filtered = root.querySelector('[data-ready-only][aria-pressed=true]')
       root.innerHTML = craftBook(s, bag, icon, reading, bearingTo, atGrocer?.(), finder)
       if (filtered) root.querySelector('[data-ready-only]:enabled')?.setAttribute('aria-pressed', 'true')
-      root.querySelector(focus || '[data-craft-back]').focus({ preventScroll: true })
+      const target = (focus && root.querySelector(focus)) || root.querySelector('[data-craft-back]')
+      target.focus({ preventScroll: true })
       return
     }
     if (view === 'wardrobe') {
@@ -1033,7 +1038,23 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         reading = b.dataset.read
         return render('craft')
       }
-      if (reading === 'finder' && (b.dataset.track || b.hasAttribute('data-stop-track'))) {
+      if (reading === 'beacon' && (b.dataset.mark || b.dataset.flag)) {
+        const { mark, flag } = b.dataset
+        const ok = mark ? finder.markBeacon(mark) : flag === 'share' ? finder.shareBeacon() :
+          flag === 'unshare' ? finder.unshareBeacon() : flag === 'clear' && finder.clearBeacon()
+        updateFinder()
+        const status = root.querySelector('.flagTool [role=status]')
+        if (!ok) status.textContent = tr('Не удалось изменить флажок. Попробуйте ещё раз.', 'Couldn’t update the flag. Try again.')
+        else if (flag === 'share') status.textContent = tr('Приглашение отправлено.', 'Invitation sent.')
+        return
+      }
+      if (reading === 'diary' && (b.dataset.meal || b.hasAttribute('data-stop-track'))) {
+        if (b.dataset.meal) {
+          if (finder.followMeal(b.dataset.meal)) return modal.close()
+        } else finder.stop()
+        return refresh()
+      }
+      if ((reading === 'finder' || reading === 'beacon') && (b.dataset.track || b.hasAttribute('data-stop-track'))) {
         if (b.dataset.track) {
           if (finder.follow(b.dataset.track)) return modal.close()
         } else finder.stop()
@@ -1076,7 +1097,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
           focus.focus({ preventScroll: true })
           if (more) more.scrollIntoView({ block: 'nearest' })
           else root.querySelector('.craftBody').scrollTop = 0
-        } else if (['laser', 'organizer', 'finder', 'roll', 'flask', 'viewer'].includes(make)) {
+        } else if (['laser', 'organizer', 'finder', 'roll', 'flask', 'viewer', 'beacon', 'diary'].includes(make)) {
           // The action appears in the card heading, above the old Craft button.
           const use = root.querySelector(`[data-project=${make}] :is([data-laser], [data-read], [data-viewer])`)
           use?.focus({ preventScroll: true })

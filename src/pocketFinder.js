@@ -1,4 +1,5 @@
 import { isDevice } from './foodPlan.js'
+import { atBeacon, beaconAt } from './beacon.js'
 import { isPart } from './partPlan.js'
 import { partySize } from './partyPlayers.js'
 import { deckId, isTape } from './tapeList.js'
@@ -21,10 +22,25 @@ function settled(id, item, slot) {
 // throw out of the shared object, the town save and the public row ID.
 export function finderWalk({ party, visit, online }) {
   const owners = new WeakMap()
+  const marks = new Map()
   let session = {}
   return {
+    marks, shared: null,
+    receiveBeacon(at, slot) {
+      const visitor = this.visit(slot)
+      if (!at || !visitor) return marks.delete(slot)
+      // Repeating the invitation for a newcomer leaves existing dials alone.
+      const old = marks.get(slot)
+      if (old?.visitor === visitor && old.at.tag === at.tag &&
+          old.at.x === at.x && old.at.y === at.y && old.at.z === at.z) return
+      marks.set(slot, { at, visitor })
+    },
     get session() { return session },
-    reset() { session = {} },
+    reset() {
+      session = {}
+      marks.clear()
+      this.shared = null
+    },
     visit(slot) { return online(slot) && visit(slot) },
     dropped(item) {
       if (item?.by === undefined) return
@@ -45,8 +61,9 @@ export function finderWalk({ party, visit, online }) {
 
 // Each row refers to one visit or one physical item. The UI holds only an
 // opaque key. Every read checks the live walk, including the click itself.
-export function makeFinder({ s, bag, friends }) {
+export function makeFinder({ s, bag, friends, level }) {
   let issued = new Map(), serial = 0, selected, ground, session, self, active
+  let marks = new WeakMap()
   const stop = () => { selected = null }
   function walk() {
     const group = friends()
@@ -54,24 +71,26 @@ export function makeFinder({ s, bag, friends }) {
     if (session !== next || ground !== group?.drops || self !== group?.slot || active !== group?.active) {
       stop()
       issued.clear()
+      marks = new WeakMap()
       session = next
       ground = group?.drops
       self = group?.slot
       active = group?.active
     }
-    if (!group || !ground || !player(self) || !Number.isFinite(s.x) || !Number.isFinite(s.z) || !bag.craftGrade('finder')) {
+    if (!group || !ground || !player(self) || !Number.isFinite(s.x) || !Number.isFinite(s.z)) {
       stop()
       issued.clear()
       return
     }
     return group
   }
-  function visitor(group, p) {
+  function visitor(group, p, invited = false) {
     if (!placed(p) || p.slot === self || !player(p.slot) || s.hid || p.hid || s.busy === 'away' || p.busy === 'away' ||
-        group.waiting || group.active === false || bag.craftGrade('finder') !== 2) return
+        group.waiting || group.active === false || !invited && bag.craftGrade('finder') !== 2) return
     return group.finder ? group.finder.visit(p.slot) : p
   }
   function read(group, row) {
+    if (!bag.craftGrade('finder')) return null
     const { id, slot, visit, item, key, k } = row
     let at
     if (slot !== self) {
@@ -89,7 +108,7 @@ export function makeFinder({ s, bag, friends }) {
   }
   function list() {
     const group = walk(), entries = []
-    if (!group) return entries
+    if (!group || !bag.craftGrade('finder')) return entries
     const next = new Map(), guests = new Map()
     function add(slot, visit, item, key) {
       const target = item ?? visit, old = issued.get(target), k = item?.k
@@ -110,12 +129,19 @@ export function makeFinder({ s, bag, friends }) {
       if (item?.by === self || guests.has(item?.by)) add(item.by, guests.get(item.by), item, key)
     }
     issued = next
-    if (selected && next.get(selected.item ?? selected.visit) !== selected) stop()
+    if (selected && !selected.special && next.get(selected.item ?? selected.visit) !== selected) stop()
     return entries.sort((a, b) => (b.kind === 'friend') - (a.kind === 'friend') || a.distance - b.distance)
   }
   function resolve(row) {
     if (!row) return null
     const group = walk()
+    if (!group) return null
+    if (row.special) {
+      if (selected !== row) return null
+      const target = s.mode === 'walk' && row.special()
+      if (!target) stop()
+      return target || null
+    }
     const target = row.item ?? row.visit
     if (issued.get(target) !== row) return null
     const entry = read(group, row)
@@ -126,11 +152,77 @@ export function makeFinder({ s, bag, friends }) {
     return entry
   }
   function follow(id) {
+    if (typeof id === 'string' && id.startsWith('b')) {
+      const special = () => beacons().find(b => b.id === id)
+      if (!special()) return false
+      selected = { special }
+      return true
+    }
     for (const row of issued.values()) if (row.id === id && resolve(row)) {
       selected = row
       return true
     }
     return false
   }
-  return { list, follow, stop, current: () => resolve(selected), slot: () => friends()?.slot ?? 0 }
+  function followMeal(name) {
+    if (s.mode !== 'walk' || !walk()) return false
+    const meal = bag.catTrust?.meal(name)
+    if (!meal || !Number.isFinite(meal.x) || !Number.isFinite(meal.z)) return false
+    const { x, z } = meal, id = 'm' + ++serial
+    const special = () => bag.craftGrade('diary') === 2 && bag.seen.has(name) &&
+      bag.catTrust.meal(name) === meal && meal.x === x && meal.z === z &&
+      { kind: 'meal', name, x, z, distance: Math.hypot(x - s.x, z - s.z), id }
+    if (!special()) return false
+    selected = { special }
+    return true
+  }
+  function beacons() {
+    const group = walk(), entries = []
+    if (!group || s.mode !== 'walk') return entries
+    function add(at, slot, shared) {
+      if (!marks.has(at)) marks.set(at, 'b' + ++serial)
+      entries.push({ ...at, id: marks.get(at), kind: 'beacon', slot, name: group.nameOf?.(slot) ?? String(slot + 1),
+        shared, distance: Math.hypot(at.x - s.x, at.z - s.z) })
+    }
+    if (bag.craftGrade('beacon') && bag.beacon) add(bag.beacon, self, group.finder?.shared === bag.beacon)
+    for (const [slot, { at, visitor: who }] of group.finder?.marks ?? []) {
+      if (visitor(group, group.others?.find(p => p.slot === slot), true) === who) add(at, slot, true)
+    }
+    return entries
+  }
+  const standing = () => s.mode === 'walk' && !s.target && !s.jump && !s.seat && !s.hang && !s.climb && !s.press &&
+    !s.onShoulders && !s.swimming && !s.ride
+  const here = tag => standing() && beaconAt({ tag, x: s.x, z: s.z, y: level?.(s.x, s.z) })
+  const canMarkBeacon = () => !!(bag.craftGrade('beacon') && here('meet'))
+  function canShareBeacon() {
+    const group = walk()
+    return !!(group?.active && group.finder && bag.craftGrade('beacon') === 2 && bag.beacon && standing() &&
+      atBeacon(bag.beacon, here('meet')) && group.others?.some(p => visitor(group, p, true)))
+  }
+  function shareBeacon() {
+    if (!canShareBeacon()) return false
+    const group = friends()
+    if (!group.beacon(bag.beacon)) return false
+    group.finder.shared = bag.beacon
+    return true
+  }
+  function unshareBeacon() {
+    const group = friends()
+    if (!group?.finder?.shared || !group.beacon(null)) return false
+    group.finder.shared = null
+    return true
+  }
+  function replace(at) {
+    if (!bag.craftGrade('beacon') || !bag.saveBeacon(at)) return false
+    unshareBeacon()
+    return true
+  }
+  function markBeacon(tag) {
+    const at = here(tag)
+    return !!at && replace(at)
+  }
+  const clearBeacon = () => !!bag.beacon && replace(null)
+  const guest = () => friends()?.active && !friends().schedulesBlasts
+  return { list, follow, followMeal, stop, guest, current: () => resolve(selected), slot: () => friends()?.slot ?? 0,
+    beacons, canMarkBeacon, canShareBeacon, markBeacon, clearBeacon, shareBeacon, unshareBeacon }
 }

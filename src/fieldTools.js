@@ -1,10 +1,10 @@
-import { ArrowUp, Check, PackageOpen, Save, UserRound } from 'lucide'
+import { ArrowUp, Check, FlagTriangleRight, House, PackageOpen, Save, Tent, UserRound } from 'lucide'
 import { bagArt } from './bagArt.js'
 import { catLandmark } from './catTrack.js'
 import { craftArt } from './craftArt.js'
 import { kindName, pockets, shared, titleOf } from './items.js'
 import { tr } from './language.js'
-import { slotKeys } from './pocket.js'
+import { album, slotKeys } from './pocket.js'
 
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 const metres = n => Math.round(n) + tr(' м', ' m')
@@ -50,23 +50,36 @@ export function organizerView(s, bag, icon, replace = 0) {
   </div>`
 }
 
-const nameOf = entry => entry.kind === 'friend' ? entry.name : titleOf(entry.k)
+const flags = { meet: FlagTriangleRight, camp: Tent, home: House }
+const label = tag => tag === 'meet' ? tr('Встреча', 'Meet here') : tag === 'camp' ? tr('Привал', 'Camp') : tr('Дом', 'Home')
+function nameOf(entry) {
+  if (entry.kind === 'beacon') return label(entry.tag) + ' · ' + entry.name
+  if (entry.kind === 'meal') return tr(album[entry.name][0], entry.name) + tr(' · Кормление', ' · Feeding spot')
+  return entry.kind === 'friend' ? entry.name : titleOf(entry.k)
+}
 const angle = (s, entry) => Math.atan2(entry.x - s.x, s.z - entry.z) + s.yaw
+function targetRow(s, icon, entry, active, owner, symbol) {
+  const { id, count } = entry
+  const here = entry.distance < 1
+  return `<button data-track="${id}" aria-pressed="${active?.id === id}">
+    <i>${icon(symbol, 21)}</i>
+    <span><b>${escape(nameOf(entry))}${count > 1 ? ' × ' + count : ''}</b>
+      <em>${owner} · ${escape(catLandmark(entry))}</em></span>
+    <strong>${here ? tr('Рядом', 'Nearby') : metres(entry.distance)}</strong>
+    <u style="transform:rotate(${here ? 0 : angle(s, entry)}rad)">${here ? icon(Check, 18) : icon(ArrowUp, 20)}</u>
+  </button>`
+}
+const stopButton = active => active ?
+  `<button data-stop-track>${tr('Закончить поиск', 'Stop tracking')} · ${escape(nameOf(active))}</button>` : ''
+
 export function finderView(s, bag, icon, finder) {
   const grade = bag.craftGrade('finder'), active = finder?.current()
   const all = s.mode === 'walk' ? finder?.list() ?? [] : []
   const row = entry => {
-    const { id, kind, count, slot } = entry
+    const { kind, slot } = entry
     const mine = kind === 'drop' && slot === finder.slot()
     const owner = kind === 'friend' ? tr('Друг', 'Friend') : mine ? tr('Ваша вещь', 'Yours') : tr('Игрок ', 'Player ') + (slot + 1)
-    const here = entry.distance < 1
-    return `<button data-track="${id}" aria-pressed="${active?.id === id}">
-      <i>${icon(kind === 'friend' ? UserRound : PackageOpen, 21)}</i>
-      <span><b>${escape(nameOf(entry))}${count > 1 ? ' × ' + count : ''}</b>
-        <em>${owner} · ${escape(catLandmark(entry))}</em></span>
-      <strong>${here ? tr('Рядом', 'Nearby') : metres(entry.distance)}</strong>
-      <u style="transform:rotate(${here ? 0 : angle(s, entry)}rad)">${here ? icon(Check, 18) : icon(ArrowUp, 20)}</u>
-    </button>`
+    return targetRow(s, icon, entry, active, owner, kind === 'friend' ? UserRound : PackageOpen)
   }
   const empty = s.mode !== 'walk' ? tr('Перейдите в прогулку.', 'Switch to Walk to use the finder.') :
     grade === 2 ? tr('Пока нет друзей и оброненных вещей.', 'No friends or dropped items to find right now.') :
@@ -76,7 +89,7 @@ export function finderView(s, bag, icon, finder) {
   return `<div class="fieldTool">
     <div class="toolIntro">${craftArt('finder', grade)}<p>${tr('Выберите цель. Стрелка указывает прямо на неё. Путь в обход стен и воды выбирайте сами.',
       'Choose a target. The arrow points straight to it. Look for a way around walls and water.')}</p></div>
-    ${active ? `<button data-stop-track>${tr('Закончить поиск', 'Stop tracking')} · ${escape(nameOf(active))}</button>` : ''}
+    ${stopButton(active)}
     ${all.length ? group(tr('Друзья', 'Friends'), all.filter(e => e.kind === 'friend')) +
       group(tr('Оброненные вещи', 'Dropped items'), all.filter(e => e.kind === 'drop')) : `<p role="status">${empty}</p>`}
   </div>`
@@ -102,4 +115,33 @@ export function finderDial(root, icon) {
     if (!near) arrow.style.transform = `rotate(${angle(s, entry).toFixed(3)}rad)`
     if (root.hidden) root.hidden = false
   }
+}
+export function beaconView(s, bag, icon, finder) {
+  const grade = bag.craftGrade('beacon'), entries = finder.beacons(), active = finder.current()
+  const own = entries.find(entry => entry.slot === finder.slot())
+  const canMark = finder.canMarkBeacon()
+  const canShare = grade === 2 && own && finder.canShareBeacon()
+  const mark = tag => `<button data-mark="${tag}" ${canMark ? '' : 'disabled'}>${icon(flags[tag], 16)}${label(tag)}</button>`
+  const controls = grade ? `<article class="keySet">
+    <h3>${own ? tr('Перенести флажок сюда', 'Move flag here') : tr('Отметить это место', 'Mark this spot')}</h3>
+    <div class="keyActions">${Object.keys(flags).map(mark).join('')}</div>
+    ${canMark ? '' : `<p>${tr('Встаньте на землю в режиме прогулки.', 'Stand on the ground in Walk mode.')}</p>`}
+  </article>` : ''
+  const share = grade === 2 ? `<button data-flag="share" ${canShare ? '' : 'disabled'}>${own?.shared ?
+    tr('Пригласить ещё раз', 'Invite again') : tr('Поделиться', 'Share with friends')}</button>
+    ${own?.shared ? `<button data-flag="unshare">${tr('Скрыть', 'Stop sharing')}</button>` : ''}` : ''
+  const row = entry => targetRow(s, icon, entry, active, entry !== own ? tr('Друг', 'Friend') :
+    own.shared ? tr('Видно друзьям', 'Shared') : tr('Только вам', 'Private'), flags[entry.tag])
+  return `<div class="fieldTool flagTool">
+    <div class="toolIntro">${craftArt('beacon', grade || 2)}<p>${tr('Выберите флажок, чтобы идти по стрелке.',
+      'Select a flag to follow the arrow.')} ${grade ? tr('Можно сохранить одно место. Новый флажок заменяет старый.',
+      'You can save one spot. A new flag replaces the last one.') : tr('Свой флажок не нужен.', 'You don’t need a flag of your own.')}</p></div>
+    ${active?.kind === 'beacon' ? stopButton(active) : ''}
+    <div class="finderRows">${entries.map(row).join('')}</div>
+    ${own ? `<div class="keyActions">${share}<button data-flag="clear">${tr('Убрать флажок', 'Clear flag')}</button></div>
+    ${grade === 2 && !canShare ? `<p>${tr('Чтобы пригласить друзей, встаньте у флажка во время совместной прогулки.',
+      'To invite friends, stand at your flag during a shared walk.')}</p>` : ''}` : ''}
+    ${controls}
+    <p role="status">${grade || entries.length ? '' : tr('Сейчас нет общих флажков.', 'No shared flags right now.')}</p>
+  </div>`
 }

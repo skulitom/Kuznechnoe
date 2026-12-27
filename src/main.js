@@ -229,6 +229,8 @@ import { sketchMap } from './sketch.js'
 import { finderDial } from './fieldTools.js'
 import { useFlask } from './flask.js'
 import { makeFinder } from './pocketFinder.js'
+import { biteDisplay } from './biteDisplay.js'
+import './bite.css'
 import { laserRange } from './catLaser.js'
 import { pointPlay } from './pointing.js'
 import { canRest, cans, canTall, isCan, nozzles } from './sprayPlan.js'
@@ -502,8 +504,9 @@ const finePointer = () => pointerQuery.matches
 // What they play with: whatever was used last. The first prompt is drawn while the page still loads.
 let padded = false
 const lastHand = () => padded ? 'pad' : finePointer() ? 'keys' : 'touch'
-const finder = makeFinder({ s, bag, friends: () => friends })
+const finder = makeFinder({ s, bag, friends: () => friends, level: (x, z) => player.surface(x, z) })
 const showFinder = finderDial(el('pocketSignal'), icon)
+const showBite = biteDisplay(el('biteCue'))
 const prompt = actionPrompt(s, offer, shelfOffer, id => !friends.drops.has(id))
 let player,
   releaseControls,
@@ -2048,6 +2051,7 @@ function useRod() {
 }
 // What to do next, the first few times.
 function rodTip(stage) {
+  if (fishing?.cue) return
   const hand = lastHand(), press = { keys: tr('ЛКМ', 'Click'), pad: 'RT', touch: tr('Коснитесь', 'Tap') }[hand]
   const hold = { keys: tr('Держите ЛКМ', 'Hold the left button'), pad: tr('Держите RT', 'Hold RT'), touch: tr('Держите палец', 'Hold a finger') }[hand]
   if (stage === 'ready') fishing.line.ice ? hint('icerod', press + tr(' — опустить леску', ' to let the line down'), 3600) : hint('rod', hold + tr(' и отпустите — забросить', ' and let go to cast'), 4200)
@@ -5379,8 +5383,9 @@ async function start() {
         const altitude = s.mode === 'walk' ? player.surface(s.x, s.z) + s.jump : H(at.x, at.z)
         const elevation = $('#elevation span'), metres = round(altitude) + tr(' м', ' m')
         if (elevation.textContent !== metres) elevation.textContent = metres
+        showBite(fishing, lastHand())
         const target = finder.current()
-        showFinder(s, target, target && bag.craftGrade('finder') === 2 ?
+        showFinder(s, target, Number.isFinite(target?.y) && (target.kind === 'beacon' || bag.craftGrade('finder') === 2) ?
           s.seat?.y ?? s.climb?.y ?? (altitude + (s.snowLift || 0)) : undefined)
         if (s.mode === 'walk' && (!story() || s.neural)) needle.turn(s.yaw)
         else $('#north svg').style.transform = 'rotate(' + (s.mode === 'map' ? 0 : s.yaw) + 'rad)'
@@ -5425,6 +5430,7 @@ async function start() {
         poppers: poppers.status(),
         ...(loose.stones.length && { stones: loose.stones.length }),
         fishing: fishing.status(),
+        following: finder.current(),
         sledding: sledding.status(),
         cycling: cycling.status(),
         ropes: ropes.status(),

@@ -67,7 +67,7 @@
 }
 .phone .fieldTool [data-recall-keys] { color: #102e32; background: var(--highlight) }
 .phone .fieldTool button:is([data-replace], [data-stop-track]) { color: #ffce93; background: #efb8761f }
-.phone .fieldTool button[data-stop-track] { margin-bottom: 18px; max-width: 100%; overflow-wrap: anywhere }
+.phone .fieldTool button[data-stop-track] { margin-bottom: 18px; max-width: 100%; white-space: normal; overflow-wrap: anywhere }
 .finderRows { display: grid; gap: 6px; margin-bottom: 18px }
 .phone .finderRows button {
   display: flex;
@@ -87,7 +87,7 @@
   color: var(--highlight);
 }
 .finderRows i { width: 38px; height: 38px; flex: none; background: #78dec91c }
-.finderRows span { display: grid; gap: 3px; overflow-wrap: anywhere }
+.finderRows span { display: grid; gap: 3px; min-width: 0; white-space: normal; overflow-wrap: anywhere }
 .finderRows em { font-style: normal; font-size: 13px; color: #c5d7db }
 .finderRows strong { white-space: nowrap; margin-left: auto; font-weight: 600; color: #ffda98 }
 .phone .fieldTool button[aria-pressed=true] { border-color: var(--highlight) }
@@ -191,3 +191,36 @@ dialog.glass.phone:has(.flaskTool) { width: min(516px, 95vw) }
 .flaskTool .keyActions { flex-wrap: wrap; gap: 6px }
 .phone .flaskTool button { flex: 1; padding-inline: 9px }
 .phone .flaskTool [data-flask=drink]:enabled { background: var(--highlight); color: #102e32 }
+
+.craftCards [data-project=bite] .craftTitle {
+  background: radial-gradient(circle at 82% 54%, #57bfef55, transparent 46%), #1c90b518;
+}
+.craftCards [data-project=beacon] .craftTitle {
+  background: radial-gradient(circle at 81% 56%, #ffae5761, transparent 45%), #c960381a;
+}
+.craftCards [data-project=diary] .craftTitle {
+  background: radial-gradient(circle at 81% 57%, #f7a4a353, transparent 45%), #bd799d19;
+}
+.flagTool .keyActions { justify-content: flex-start; flex-wrap: wrap; gap: 8px }
+.flagTool .keyActions + p { margin-top: 11px }
+.flagTool .keySet button { flex: auto }
+.phone .flagTool [data-flag=clear] { color: #ffce93; background: #efb8761f }
+.phone .flagTool [data-flag=share]:enabled { color: #102e32; background: var(--highlight) }
+.catPages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 12px;
+}
+.catPage {
+  border: 1px solid #b3ddd334;
+  border-radius: 16px;
+  background: #071b2594;
+  padding: 12px 15px 15px;
+}
+.catPage h3 > svg { width: 44px; height: 39px }
+.catPage h3 small { color: #ffb7a5 }
+.craftJournal .catPage p { font-size: 14px; margin: 6px 0 0 }
+.mealNote, .mealPlace { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--highlight) }
+.mealNote { border-top: 1px solid #ffffff21; margin-top: 12px; padding-top: 11px; color: #ffda98 }
+.mealPlace { margin-top: 5px }
+.phone .catPage button:is([data-meal], [data-stop-track]) { margin: 12px 0 0 }

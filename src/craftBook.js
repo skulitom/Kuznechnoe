@@ -1,8 +1,9 @@
-import { ArrowLeft, BookOpen, Check, Crosshair, Droplet, Flame, Hammer, LockKeyhole, Navigation, PackageOpen, PanelsTopLeft, PawPrint, Pin, Search, Wallet } from 'lucide'
+import { ArrowLeft, BookOpen, Check, Crosshair, Droplet, FlagTriangleRight, Flame, Hammer, LockKeyhole, Navigation, PackageOpen, PanelsTopLeft, PawPrint, Pin, Search, Wallet } from 'lucide'
 import { craftArt } from './craftArt.js'
 import { canCraft, craftAvailable, craftStep, matchesPart, projectIds, projects } from './craftPlan.js'
 import { moneyBook, townGuide } from './craftJournal.js'
-import { finderView, organizerView } from './fieldTools.js'
+import { diaryView } from './catDiary.js'
+import { beaconView, finderView, organizerView } from './fieldTools.js'
 import { flaskOptions } from './flask.js'
 import { tr } from './language.js'
 
@@ -33,6 +34,9 @@ const tools = {
   roll: ['Пенал', 'Parts roll'],
   flask: ['Фляга', 'Trail flask'],
   viewer: ['Лупа для купюр', 'Banknote lens'],
+  bite: ['Сигнализатор', 'Bite indicator'],
+  beacon: ['Флажок', 'Rally flag'],
+  diary: ['Дневник кошек', 'Cat diary'],
 }
 
 // One card per tool. The material is an exact inventory id by the time the
@@ -45,17 +49,22 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder) {
     <h2>${title}</h2>${filter}
   </div>`
   const way = spot => s.mode === 'walk' ? bearing(spot) : ''
-  if (reading && bag.craftGrade(reading)) {
+  if (reading && (bag.craftGrade(reading) || reading === 'beacon')) {
     const body = reading === 'roll' ? rollView(bag, icon) :
       reading === 'flask' ? flaskView(s, bag, icon) :
+      reading === 'beacon' ? beaconView(s, bag, icon, finder) :
+      reading === 'diary' ? diaryView(s, bag, icon, finder) :
       reading === 'finder' ? finderView(s, bag, icon, finder) :
       reading === 'organizer' ? organizerView(s, bag, icon) :
       reading === 'guide' ? townGuide(s, bag, icon, way) : moneyBook(bag, icon, way, inside)
     return `${head(tr(...tools[reading]))}<section class="craftBody craftJournal">${body}</section>`
   }
-  const readers = { tracker: PawPrint, guide: BookOpen, ledger: Wallet, organizer: PanelsTopLeft, finder: Navigation, roll: PackageOpen, flask: Droplet }
+  const readers = { tracker: PawPrint, guide: BookOpen, ledger: Wallet, organizer: PanelsTopLeft, finder: Navigation, roll: PackageOpen, flask: Droplet, beacon: FlagTriangleRight, diary: PawPrint }
   const shortcut = (id, small = false) => {
-    if (!bag.craftGrade(id)) return ''
+    if (!bag.craftGrade(id)) {
+      if (id !== 'beacon' || small || !finder?.beacons?.().length) return ''
+      return `<button data-read="beacon">${icon(FlagTriangleRight, 16)}${tr('Общие флажки', 'Shared flags')}</button>`
+    }
     if (id === 'viewer') {
       const label = s.viewerGrade ? tr('Убрать', 'Stow') : tr('Взять', 'Use')
       return `<button data-viewer aria-pressed="${!!s.viewerGrade}" ${s.mode === 'walk' ? '' : 'disabled'}>${icon(Search, 16)}${small ? label : tr('Лупа', 'Lens') + ' · ' + label}</button>`

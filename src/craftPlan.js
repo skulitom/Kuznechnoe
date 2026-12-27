@@ -142,6 +142,36 @@ export const projects = {
       effect: ['Обзор шире, дальность 20 м. Ночью включите фонарик. Поднимайте купюры как обычно.',
         'Scan a wider area up to 20 m away. Switch on your flashlight at night. Pick notes up as usual.'] },
   ],
+  bite: [
+    { base: 'sticks', material: 'cup',
+      name: ['Сигнализатор поклёвки', 'Bite indicator'],
+      effect: ['При настоящей поклёвке появится сигнал. На подсечку даётся ещё 1 секунда. Работает и на льду.',
+        'See a cue on a real bite and get 1 extra second to strike. Works on ice too.'] },
+    { base: 'bite', material: 'tin',
+      name: ['Индикатор натяжения', 'Tension gauge'],
+      effect: ['Три деления показывают натяжение лески. Подсказка на экране поможет вовремя потянуть или отпустить.',
+        'See 3 bars of line tension and a cue to reel in or ease off as the fish pulls.'] },
+  ],
+  beacon: [
+    { base: 'sticks', material: 'wrapper',
+      name: ['Флажок для встречи', 'Rally flag'],
+      effect: ['Отметьте одно место, стоя на земле. Чтобы вернуться, выберите флажок и идите по стрелке.',
+        'Mark 1 spot where you stand. Select your flag later to follow the arrow back.'] },
+    { base: 'beacon', material: 'jar',
+      name: ['Флажок с фонарём', 'Lantern flag'],
+      effect: ['У флажка можно пригласить друзей. Они сами выбирают, идти ли по стрелке. Своего флажка им не нужно.',
+        'Share the spot with friends while you’re there. They can follow it without crafting a flag.'] },
+  ],
+  diary: [
+    { base: 'tetrad', material: 'jar',
+      name: ['Кошачий дневник', 'Cat diary'],
+      effect: ['Узнайте характер знакомых уличных кошек, насколько они вам доверяют и когда вы их кормили.',
+        'See how each street cat you’ve met likes to be approached, how much they trust you and when you fed them.'] },
+    { base: 'diary', material: 'pack',
+      name: ['Дневник с картой кормлений', 'Feeding map'],
+      effect: ['Вернитесь по стрелке к месту кормления. Два угощения в одном месте в одно время суток помогают кошке запомнить его.',
+        'Follow the arrow back to a feeding spot. Feed a cat there twice at the same time of day to help it remember the place.'] },
+  ],
 }
 
 export const projectIds = Object.keys(projects)

@@ -19,6 +19,16 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
   const heard = new Map()
 
   const busy = () => s.mode !== 'walk' || s.swimming || player.climbing || !!s.hang || !!s.onShoulders || !!s.wave || !!s.binoculars
+  const indicator = () => bag?.craftGrade?.('bite') ?? 0
+  function cue() {
+    if (line.stage !== 'bite' && line.stage !== 'playing') return null
+    if (s.food !== rodId || busy() || s.fling < Infinity || line.ice !== (s.season === 3)) return null
+    if (line.stage === 'bite') return indicator() ? 'strike' : null
+    // haul adds strain only while winding against a run. A resting fish
+    // lets the line relax even with the reel turning.
+    return indicator() === 2 ? fight.running ? 'ease' : 'reel' : null
+  }
+  const tension = () => line.stage === 'playing' && indicator() === 2 ? Math.ceil(3 * fight.strain / snaps) : 0
   const ground = () => player.surface(s.x, s.z)
   const world = {
     // No fishing through a deck or a bridge.
@@ -294,7 +304,13 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
       return others || stir > 0
     }
     const before = line.age
-    line.age += dt
+    // Give the angler one more second. Stretch only the true bite so the
+    // float and winter rod keep signalling until the strike window closes.
+    if (line.stage === 'bite' && indicator()) {
+      const span = fish[line.id].bite
+      line.age += dt * span / (span + 1)
+      if (span - line.age < 1e-9) line.age = span
+    } else line.age += dt
     if (s.food !== rodId || busy() || s.fling < Infinity) {
       leave()
       return true
@@ -361,13 +377,19 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
   }
   return {
     line, press, release, rest, step, action, letGo, keep,
+    get cue() { return cue() },
+    get tension() { return tension() },
     // A finger on the screen acts at once, instead of waiting to see if it moves.
     get urgent() { return s.food === rodId && (line.stage === 'bite' || line.stage === 'playing') },
-    status: () => ({
-      stage: line.stage, fish: line.id, casts, landed, lost, force: line.force, bend: +line.bend.toFixed(2),
-      ...(lineOut(line.stage) && { float: [+line.x.toFixed(1), +line.z.toFixed(1)] }),
-      ...(line.ice && { ice: true }),
-      ...(line.stage === 'playing' && { running: fight.running, strain: +fight.strain.toFixed(2) }),
-    }),
+    status() {
+      const signal = cue()
+      return {
+        stage: line.stage, fish: line.id, casts, landed, lost, force: line.force, bend: +line.bend.toFixed(2),
+        ...(lineOut(line.stage) && { float: [+line.x.toFixed(1), +line.z.toFixed(1)] }),
+        ...(line.ice && { ice: true }),
+        ...(signal && { cue: signal, tension: tension() }),
+        ...(line.stage === 'playing' && { running: fight.running, strain: +fight.strain.toFixed(2) }),
+      }
+    },
   }
 }

@@ -19,6 +19,7 @@ import { signs } from './pals.js'
 import { readAid } from './aidTogether.js'
 import { holds, readHeavy } from './heavyPlan.js'
 import { readPoint, writePoint } from './pointing.js'
+import { atBeacon, beaconAt, readBeacon } from './beacon.js'
 import { readRocket, readDrop, readPlanted, writePlanted, withinReach } from './fireworks.js'
 import { canIds, sprayReach } from './sprayPlan.js'
 import { crackerIds } from './crackerPlan.js'
@@ -377,7 +378,7 @@ const channels = { tv: 'study', lounge: 'lounge' }
 
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSound, onSign, onAid, onPoint, onThrow, onPaint, nextPaint, onSketch, nextSketch, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onWalked, walkedNews, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, onDawn, watchNow, onWatch, clock,
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSound, onSign, onAid, onPoint, onBeacon, onThrow, onPaint, nextPaint, onSketch, nextSketch, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onWalked, walkedNews, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, onDawn, watchNow, onWatch, clock,
   // Most people just close the tab. After so long without the host, the friend with the lowest
   // number leads on, and after a quarter as long again the next one.
   calm = 25000 }) {
@@ -583,14 +584,17 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     status(before ? 'returning' : 'connecting')
     // Friends stay in sight while everybody finds each other again. Whoever does not turn up then
     // is gone after all.
+    const seenAt = new Map()
     function show(pose, first, place) {
       r.seen.add(number(place))
+      seenAt.set(number(place), pose)
       r.missing.delete(number(place))
       receive(pose, first, number(place))
     }
     function hide(who) {
       for (const item of r.items.values()) if (item.to === who) delete item.to
       r.seen.delete(who)
+      seenAt.delete(who)
       r.missing.delete(who)
       removed?.(who)
     }
@@ -1134,6 +1138,29 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
           onDoor?.(...door, number(source))
           return
         }
+        if (data.startsWith('rally ')) {
+          if (!link.ready || !r.seen.has(number(source))) return
+          const at = readBeacon(data.slice(6))
+          if (at === undefined || at && !atBeacon(at, seenAt.get(number(source)))) return
+          if (host) {
+            // Never trust a guest to specify the sender or a distant spot.
+            if (at && Date.now() < link.nextMark) return
+            if (!at && !link.marked) return
+            link.marked = !!at
+            if (at) {
+              link.nextMark = Date.now() + 200
+              // A fast step can be lost or still waiting for a relay tick.
+              // Give every recipient the same checked pose before the mark.
+              for (const other of r.links.values()) {
+                if (other !== link && other.ready && other.conn.open)
+                  relay(other, { id: source, step: link.step, t: link.t, hasty: false })
+              }
+            }
+            broadcast('rally ' + (at ? JSON.stringify(at) : 'off'), source, true)
+          }
+          onBeacon?.(at, number(source))
+          return
+        }
         if (data.startsWith('point ')) {
           const at = link.ready && readPoint(data.slice(6))
           if (!at) return
@@ -1640,6 +1667,23 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     },
     point(at) {
       if (room?.links.size) broadcast('point ' + writePoint(at), 0, true)
+    },
+    beacon(mark) {
+      if (!room) return false
+      const at = mark === null ? null : beaconAt(mark), now = Date.now()
+      if (at === undefined || at && now < room.nextMark) return false
+      const pose = at && sample()
+      if (at && !atBeacon(at, pose)) return false
+      let sent = false
+      for (const link of room.links.values()) if (link.ready && link.conn.open) {
+        // A movement update on the fast channel may still be in flight.
+        // Put the current step and the invitation in order on the reliable one.
+        if (at) sendPose(link, JSON.stringify(pose), now, false)
+        link.conn.send('rally ' + (at ? JSON.stringify(at) : 'off'))
+        sent = true
+      }
+      if (sent && at) room.nextMark = now + 250
+      return sent
     },
     launchRocket(shot) {
       if (room?.links.size) broadcast('rocket ' + JSON.stringify(shot), 0, true)

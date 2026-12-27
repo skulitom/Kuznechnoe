@@ -1,6 +1,7 @@
 import { firstMorning, threadParts } from './partDays.js'
 import { canCraft, craftAvailable, craftStep, projectIds } from './craftPlan.js'
 import { sortParts } from './partsRoll.js'
+import { beaconAt } from './beacon.js'
 import { watchParts } from './watchPlan.js'
 import { toolOf } from './fitPlan.js'
 import { archiveIds, knownActions } from './noteIds.js'
@@ -466,6 +467,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (Object.keys(set).length) keySets.set(n, set)
   }
   let activeKeySet = keySets.has(data.activeKeySet) ? data.activeKeySet : 0
+  let beacon = crafts.has('beacon') && beaconAt(data.beacon) || null
   // The flask stays in the kit across mornings. Its water belongs to
   // today's walk, independently of the shared taps, kettle and tea.
   const water = data.flask
@@ -941,6 +943,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(Object.keys(chosen).some(id => kept.has(id)) && { chosen: numbers(chosen) }),
       ...(keySets.size && { keySets: Object.fromEntries([...keySets].map(([n, set]) => [n, { ...set }])) }),
       ...(activeKeySet && { activeKeySet }),
+      ...(beacon && { beacon: { ...beacon } }),
       ...(lenses !== 1 && { lenses }),
       ...(cans.size && { cans: [...cans] }),
       ...(rockets && { rockets }),
@@ -1181,6 +1184,16 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     itemAt: owner,
     keySet: n => keySets.has(n) ? { ...keySets.get(n) } : null,
     get activeKeySet() { return activeKeySet },
+    get beacon() { return beacon },
+    saveBeacon(at) {
+      const next = at === null ? null : beaconAt(at)
+      if (!crafts.has('beacon') || next === undefined) return false
+      const old = beacon
+      beacon = next
+      if (save(true)) return true
+      beacon = old
+      return false
+    },
     saveKeySet: n => changeKeySet(n, true),
     recallKeySet: n => changeKeySet(n, false),
     settle,
