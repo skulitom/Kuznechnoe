@@ -60,6 +60,21 @@ export const lilyPads = `
 
 const planned = `texture2D(pondLife,(p-vec2(${(lifeBox[0] - lifeStep / 2).toFixed(1)},${(lifeBox[1] - lifeStep / 2).toFixed(1)}))/vec2(${(lifeSize[0] * lifeStep).toFixed(1)},${(lifeSize[1] * lifeStep).toFixed(1)}))`
 
+// The sky and tree line also cover a software walk away from the bank.
+// Keep the projected texture and its matrix together when using a mirror.
+export const waterReflection = `
+  vec3 waterReflection(vec3 ray,vec2 bend,float open,float weight,float pad){
+    vec3 reflected=vec3(0.);
+    if(weight>0.) reflected=texture2D(tDiffuse,clamp(proj.xy/proj.w+bend,pad,1.-pad)).rgb;
+    if(weight>=1.) return reflected;
+    vec3 up=normalize(vec3(-ray.x+bend.x*3.,ray.y,-ray.z+bend.y*3.));
+    float crowns=.085+.05*noise(up.xz/max(.1,length(up.xz))*21.)+.02*open;
+    vec3 heaven=mix(horizon,mix(zenith*1.5+horizon*.12,horizon*.9,cloudLevel),smoothstep(.02,.75,up.y));
+    heaven=mix(vec3(.022,.036,.018),heaven,smoothstep(crowns-.025,crowns+.02,up.y+.3*bend.y));
+    return mix(heaven,reflected,weight);
+  }
+`
+
 // Every pond without a colour of its own: dark water, brown over the shallows and green where
 // algae live in it. Needs p, ray, dist, depth, a, bend, ripple and the mirror of the landscape.
 // `mirrorLevel` is the height the mirror was drawn for. Other water shows open sky and a dark
@@ -69,16 +84,9 @@ export const pondWater = `
   float bank=depth*88., open=smoothstep(5.,60.,bank);
   bend*=.16+.42*open;
   vec2 seen=proj.xy/proj.w+bend;
-  vec3 mirrored=texture2D(tDiffuse,clamp(seen,.002,.998)).rgb;
   vec2 rim=abs(seen-.5);
   float astray=max(smoothstep(.018,.075,abs(wp.y-mirrorLevel)/(dist+3.)),smoothstep(.488,.503,max(rim.x,rim.y)));
-  if(astray>0.){
-    vec3 up=normalize(vec3(-ray.x+bend.x*3.,ray.y,-ray.z+bend.y*3.));
-    float crowns=.085+.05*noise(up.xz/max(.1,length(up.xz))*21.)+.02*open;
-    vec3 heaven=mix(horizon,mix(zenith*1.5+horizon*.12,horizon*.9,cloudLevel),smoothstep(.02,.75,up.y));
-    heaven=mix(vec3(.022,.036,.018),heaven,smoothstep(crowns-.025,crowns+.02,up.y+.3*bend.y));
-    mirrored=mix(mirrored,heaven,astray);
-  }
+  vec3 mirrored=waterReflection(ray,bend,open,mirrorWeight*(1.-astray),.002);
   vec3 deep=mix(vec3(.0095,.0165,.0125),vec3(.021,.046,.026),grown.a);
   vec3 shoal=mix(vec3(.052,.045,.021),vec3(.047,.062,.027),grown.a);
   vec3 body=mix(shoal,deep,smoothstep(.2,4.6,bank+1.2*(a-.5)))*(.78+.44*a);

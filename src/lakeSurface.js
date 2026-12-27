@@ -4,7 +4,7 @@ import { bedTexture, clearWater, growOnBed, lakeLilies, lilyRafts } from './lake
 import { lakeGeometry } from './lakeGeometry.js'
 import { snowPrints, winterIce } from './lakeWinter.js'
 import { pondFinder } from './pondPlan.js'
-import { lifeTexture, lilyPads, mireLilies, pondWater } from './pondWater.js'
+import { lifeTexture, lilyPads, mireLilies, pondWater, waterReflection } from './pondWater.js'
 import { matPicture, matStep, matWater } from './railMat.js'
 import { noise } from './stoneSurface.js'
 import { runningWater } from './streams.js'
@@ -58,12 +58,21 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   const last = new T.Matrix4(), offset = new T.Matrix4()
   let lastFov = 0, playerLevel = null, relight = false
   const findMirror = pondFinder(lakes)
-  let walking = false, lastPlane, lastTime = -Infinity, now = 0
+  let warmed = false, walking = false, lastPlane, lastTime = -Infinity, now = 0
   lake.onBeforeRender = function (renderer, scene, camera) {
     // The lake and stream shaders replace the entire reflection with ice.
     // Skip the second town render and start with a fresh mirror on thaw.
     if (season.value.z === 1) {
       lastFov = 0
+      testStream = false
+      return
+    }
+    // The first hidden picture still warms the reflection programs. Away
+    // from the bank a software walk can then skip drawing the town twice.
+    // Invalidate the cached pose even when returning to the same spot.
+    if (warmed && !u.mirrorWeight.value) {
+      lastFov = 0
+      lastTime = -Infinity
       testStream = false
       return
     }
@@ -107,6 +116,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       lens[5] /= spareView
       try {
         before.call(this, renderer, scene, camera)
+        warmed = true
       } finally {
         lens[0] = across
         lens[5] = up
@@ -131,11 +141,18 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
     mirrors: [lake, creek.mesh],
     // What is planted on Okunovka once its shore is known.
     grow: cover => growOnBed(u.bed.value, cover),
-    tick: (t, state) => {
+    tick: (t, state, banks) => {
       u.clock.value = t
       walking = state.mode === 'walk' && !state.target
       now = t
       playerLevel = state.mode === 'walk' ? state.waterLevel : null
+      u.mirrorWeight.value = 1
+      if (banks && walking && playerLevel == null && season.value.z !== 1) {
+        const { x, z } = state
+        const shore = banks.shore(x, z), creek = streams.nearest(x, z, 1)
+        const away = Math.min(shore?.away ?? Infinity, creek ? creek.dist - creek.width : Infinity)
+        if (!banks(x, z)) u.mirrorWeight.value = 1 - T.MathUtils.smoothstep(away, 1, 3.2)
+      }
       const wet = playerLevel != null && !state.onIce
       u.swimmer.value.set(state.x, state.z, wet ? state.immersion : 0, state.swimPace ?? 0)
     },
@@ -162,6 +179,7 @@ function lakeShader(small) {
       floatingMat: { value: null },
       matSize: { value: new T.Vector2() },
       mirrorLevel: { value: -1000 },
+      mirrorWeight: { value: 1 },
       snowTracks: { value: null },
       clock: { value: 0 },
       swimmer: { value: new T.Vector4() },
@@ -176,11 +194,12 @@ function lakeShader(small) {
       uniform sampler2D tDiffuse,shore,bed,pondLife,floatingMat;
       uniform vec2 matSize;
       ${snowPrints}
-      uniform float clock,cloudLevel,mirrorLevel,dusk;uniform vec3 season,zenith;
+      uniform float clock,cloudLevel,mirrorLevel,mirrorWeight,dusk;uniform vec3 season,zenith;
       uniform vec4 swimmer;
       ${noise}
       ${lilyPads}
       ${lilyRafts}
+      ${waterReflection}
       void main(){
         vec3 ray=cameraPosition-wp;float dist=length(ray);ray/=dist;
         float t=clock*.36;
@@ -201,7 +220,7 @@ function lakeShader(small) {
           bend+=offset/max(.05,radius)*wave*.047;
           crest=pow(max(wave,0.),5.)*(.4+detail);
         }
-        vec3 reflected=texture2D(tDiffuse,clamp(proj.xy/proj.w+bend,.001,.999)).rgb;
+        vec3 reflected=waterReflection(ray,bend,1.,mirrorWeight,.001);
         vec3 blue=mix(vec3(.046,.255,.245),vec3(.011,.135,.209),smoothstep(.0,.5,depth));
         bool okunovka=p.x> -1050.&&p.x< -644.&&p.y> -1545.&&p.y< -1177.;
         blue*=.75+.4*a+.27*ripple;
@@ -215,7 +234,7 @@ function lakeShader(small) {
           float open=smoothstep(2.,14.,bank);
           bend*=.22+.33*open;
           bend.y-=.02*open*(1.-ray.y);
-          reflected=texture2D(tDiffuse,clamp(proj.xy/proj.w+bend,.001,.999)).rgb*vec3(.74,.83,.92);
+          reflected=waterReflection(ray,bend,1.,mirrorWeight,.001)*vec3(.74,.83,.92);
           fresnel=.02+.84*pow(1.-max(0.,ray.y),4.6);
         }
         vec3 c=mix(blue,reflected,fresnel);
@@ -223,14 +242,14 @@ function lakeShader(small) {
         if(p.x>1945.&&p.x<2040.&&p.y>158.&&p.y<218.) {
           // Quieter ripples in the shelter of the alders.
           bend*=.14+.12*depth;
-          reflected=texture2D(tDiffuse,clamp(proj.xy/proj.w+bend,.001,.999)).rgb;
+          reflected=waterReflection(ray,bend,1.,mirrorWeight,.001);
           vec3 shallows=mix(vec3(.074,.087,.043),vec3(.013,.053,.042),smoothstep(0.,.42,depth));
           c=mix(shallows,reflected*vec3(.67,.77,.75),fresnel);
         }
         else if(p.x>1355.&&p.x<1655.&&p.y> -785.&&p.y< -477.) {
           // Dark peat and nearly still water under a mirrored skyline.
           bend*=.047+.056*depth;
-          reflected=texture2D(tDiffuse,clamp(proj.xy/proj.w+bend,.001,.999)).rgb;
+          reflected=waterReflection(ray,bend,1.,mirrorWeight,.001);
           vec3 bog=mix(vec3(.005,.010,.008),vec3(.026,.033,.018),a);
           float glass=.20+.61*pow(1.-max(0.,ray.y),3.);
           reflected*=mix(vec3(.29,.34,.27),vec3(.49,.61,.68),smoothstep(.026,.59,reflected.g));
@@ -242,7 +261,7 @@ function lakeShader(small) {
         else if(p.x>182.&&p.x<299.&&p.y< -90.&&p.y> -384.){
           // From duckweed under the deck into one sheltered, reflective lake.
           bend*=.25;
-          reflected=texture2D(tDiffuse,clamp(proj.xy/proj.w+bend*.35,.001,.999)).rgb;
+          reflected=waterReflection(ray,bend*.35,1.,mirrorWeight,.001);
           float marsh=smoothstep(-181.,-118.,p.y+23.*(a-.5));
           // Brown with peat, and nearly black in the deeper pools.
           vec3 tea=mix(vec3(.013,.014,.0085),vec3(.008,.035,.017),marsh);

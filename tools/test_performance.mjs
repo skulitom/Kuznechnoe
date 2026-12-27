@@ -1930,6 +1930,67 @@ test('frozen lakes skip the reflected scene and the first thawed frame draws it 
   assert.equal(draw(0), 2)
 })
 
+test('software walking fades to reflected sky inland and draws a fresh shoreline on return', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(73, 16 / 9)
+  let away = 6, overWater = false, stream, draws = 0, time = 0
+  const banks = Object.assign(() => overWater, { shore: () => ({ away }) })
+  const season = { value: new T.Vector3() }
+  const lake = water(scene, [], null, season, true, { lines: [], nearest: () => stream }, {}, null,
+    { value: new T.Vector4() }, camera, { value: new T.Matrix4() }, { value: new T.Vector3() })
+  const [mirror, creek] = lake.mirrors
+  const weight = mirror.material.uniforms.mirrorWeight
+  assert.equal(creek.material.uniforms.mirrorWeight, weight)
+  scene.updateMatrixWorld()
+  camera.position.set(40, 25, 30)
+  camera.updateMatrixWorld()
+  const gl = { createQuery() {}, getQueryParameter() { return false } }
+  const renderer = {
+    getContext: () => gl, getRenderTarget() {}, setRenderTarget() {},
+    xr: {}, shadowMap: {}, state: { buffers: { depth: { setMask() {} } } },
+    render() { draws++ },
+  }
+  function draw(state = {}, software = true) {
+    lake.tick(++time, { mode: 'walk', ...camera.position, ...state }, software ? banks : null)
+    mirror.onBeforeRender(renderer, scene, camera)
+    mirror.onAfterRender(renderer)
+    return [draws, weight.value]
+  }
+  assert.deepEqual(draw(), [1, 0], 'warm up once behind the loading screen')
+  for (let i = 0; i < 4; i++) {
+    camera.rotation.y += .4
+    camera.updateMatrixWorld()
+    lake.relight()
+    assert.deepEqual(draw(), [1, 0])
+  }
+  away = 2.1
+  draw()
+  assert.equal(draws, 2)
+  assert.ok(Math.abs(weight.value - .5) < .001)
+  away = .5
+  assert.deepEqual(draw(), [2, 1], 'same eye and mirror')
+  away = 8
+  assert.deepEqual(draw(), [2, 0])
+  assert.deepEqual(draw({ waterLevel: 10 }), [3, 1], 'fresh even at the same pose')
+  assert.deepEqual(draw(), [3, 0])
+  stream = { dist: 2, width: 1.5, level: 8 }
+  assert.deepEqual(draw(), [4, 1], 'at a stream')
+  stream = null
+  assert.deepEqual(draw(), [4, 0])
+  overWater = true
+  assert.deepEqual(draw(), [5, 1], 'jumping above the water')
+  overWater = false
+  assert.deepEqual(draw(), [5, 0])
+  assert.deepEqual(draw({ mode: 'aerial' }), [6, 1])
+  assert.deepEqual(draw(), [6, 0])
+  assert.deepEqual(draw({}, false), [7, 1], 'hardware walk')
+  season.value.z = 1
+  assert.deepEqual(draw(), [7, 1])
+  season.value.z = 0
+  assert.deepEqual(draw(), [7, 0])
+  away = 0
+  assert.deepEqual(draw(), [8, 1], 'thawed shore')
+})
+
 test('a cached courtyard mirror cannot lend its water pixels to the next visit upstairs', () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(73, 16 / 9)
   const streams = { lines: [], nearest() {} }

@@ -539,7 +539,7 @@ export function runningWater(scene, plan, uniforms, mainLevel, noise, overcast) 
     fragmentShader: `
       varying vec3 wp;
       varying vec4 proj,current;
-      uniform float clock,mirror,overcast;
+      uniform float clock,mirror,mirrorWeight,overcast;
       uniform sampler2D tDiffuse;
       uniform vec3 season;
       ${noise}
@@ -561,12 +561,13 @@ export function runningWater(scene, plan, uniforms, mainLevel, noise, overcast) 
         float fresnel=.124+.646*pow(1.-clamp(dot(ray,n),0.,1.),3.1);
         vec3 sky=mix(vec3(.18,.27,.32),vec3(.53,.69,.78),.48+.49*slope.y);
         vec2 uv=proj.xy/proj.w+slope*vec2(.024,.058);
-        float visible=(1.-smoothstep(.13,1.55,abs(wp.y-mirror)))*(1.-smoothstep(27.,58.,dist));
+        float visible=mirrorWeight*(1.-smoothstep(.13,1.55,abs(wp.y-mirror)))*(1.-smoothstep(27.,58.,dist));
         // The town creek runs brown with peat, under alders that close above it.
         float brook=step(300.,wp.x)*step(wp.x,353.)*step(-135.,wp.z)*step(wp.z,16.);
         float roofed=brook*smoothstep(-133.,-124.,wp.z)*(1.-smoothstep(-20.,-3.,wp.z))*(1.-.35*season.x-.3*season.y);
         sky=mix(sky,mix(vec3(.038,.052,.026),vec3(.21,.26,.2),smoothstep(.52,.86,swirls*.5+riffle*.5)),.82*roofed);
-        vec3 refl=mix(sky,texture2D(tDiffuse,clamp(uv,.002,.998)).rgb,visible);
+        vec3 refl=sky;
+        if(visible>0.) refl=mix(sky,texture2D(tDiffuse,clamp(uv,.002,.998)).rgb,visible);
         refl*=vec3(.73,.788,.795)*(1.-.41*shallow);
         vec3 tea=mix(vec3(.014,.046,.037),vec3(.063,.078,.046),shallow);
         tea=mix(tea,mix(vec3(.021,.017,.009),vec3(.082,.06,.032),shallow),brook);

@@ -899,7 +899,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     thread.visible = !!at && at.foot
     reeds(breeze.value, camera.position.x, camera.position.z)
     lilies(camera.position.x, camera.position.z)
-    lake.tick(time, state)
+    lake.tick(time, state, software ? lakeAt : null)
     // The sun still sees the full shadow frustum, even on a misty day.
     limitHaze(camera, mode === 'walk' && !(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) ? climate.air.value.x : 0)
     const flat = updateStairs.furnish.at
@@ -922,7 +922,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
         // this leaves the shelter map alone until the first real shower.
         weatherFX({ weather: 'thunderstorm' }, time, false)
         try {
-          drawBehind(renderer, scene, camera, lake.mirrors)
+          // A single rear view misses both side streets on the first turn.
+          drawBehind(renderer, scene, camera, lake.mirrors, !firstRoom)
         } finally {
           weatherFX(state, time, indoors)
         }
