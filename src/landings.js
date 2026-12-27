@@ -6,7 +6,8 @@ import { carPlan } from './carPlan.js'
 import { doorYards, bench as doorBench } from './doorYards.js'
 import { parkBench } from './litterPlan.js'
 import { bench, parked } from './eastLayout.js'
-import { bench as officeBench } from './gagarinaCourt.js'
+import { bench as officeBench, courtPlayLandings } from './gagarinaCourt.js'
+import { stationPlayLandings } from './playgroundPlan.js'
 import { seats as hillSeats } from './hillCourt.js'
 import { seats as kniSeats, kniStop, shelterPad, litterBins } from './kniPlan.js'
 import { stopShelter } from './entrancePlan.js'
@@ -90,7 +91,11 @@ export function addLandings(data, terrain, add) {
       seat([b.x, b.z, b.a], b.w, b.d, 0.475, 0.975, level, { usable: 1.74, pitch: -0.44 })
   }
   if (ids.has(77045657)) seat(bench, 2.62, 0.581, 0.505, 1.01)
-  if (ids.has(60382270)) seat(officeBench, 1.93, 0.59, 0.554, 0.951)
+  if (ids.has(60382270)) {
+    seat(officeBench, 1.93, 0.59, 0.554, 0.951)
+    courtPlayLandings(terrain, add)
+  }
+  if (ids.has(223392936)) stationPlayLandings(terrain, add)
   if (ids.has(restHouseId)) seat(restBench, 1.7, 0.56, 0.473, 0.93)
   if (ids.has(58901616)) for (const p of hillSeats) seat(p, 1.87, 0.57, 0.51, 0.946)
   // Only the screens of each shelter are walls. The planks and bins

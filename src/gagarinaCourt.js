@@ -1,4 +1,6 @@
 import { Color } from 'three'
+import { site } from './allotmentPlan.js'
+import { courtSlide, slideLandings } from './playgroundPlan.js'
 import { paving } from './paving.js'
 import { elevations } from './frontage.js'
 import { forkRim } from './gagarinaFork.js'
@@ -75,12 +77,21 @@ export const officeTrees = [
   [891.87, -61.23, 14.64, -1, 0.79],
 ]
 export function officeObstacles(at) {
-  at(slide)(0.801, 0, 4.37, 1.22)
   // One walks under the bars, between the ladder and the two posts.
   at(frameBars)(-1.42, 0, 0.07, 1.05)
   for (const w of [-0.492, 0.492]) at(frameBars)(1.427, w, 0.07, 0.07)
-  at(sandpit)(0, 0, 2.26, 1.76)
   at(fence)(5.89, 0, 11.83, 0.083, 0.67)
+}
+
+export function courtPlayLandings(terrain, add) {
+  slideLandings(slide, courtSlide, terrain, add)
+  // The sand follows the ground. The two seats and the end boards sit level.
+  const [x, z, a] = sandpit, base = terrain(x, z), sand = site(x, z, 2.07, 1.62, a)
+  add(sand.ring, (X, Z) => terrain(X, Z) + .169)
+  for (const side of [-1, 1]) {
+    add(site(...sand.point(0, side * .81), 2.26, .223, a).ring, () => base + .326)
+    add(site(...sand.point(side * 1.036, 0), .093, 1.526, a).ring, () => base + .295)
+  }
 }
 
 const begins = (line, x, z) => line[0][0] === x && line[0][1] === z
@@ -380,20 +391,14 @@ export function gagarinaCourt({
       beam([-1.389, 0.79, s * 0.488], [-1.285, 0.12, s * 0.414], 0.03, red)
       beam([2.27, 0.01, s * 0.328], [2.27, 0.543, s * 0.328], 0.041, green)
     }
-    box(-0.11, 1.516, 0, 1.21, 0.115, 1.079, 0x845936)
-    for (let j = 1; j <= 6; j++) box(-1.341 + 0.095 * j, 0.22 * j, 0, 0.175, 0.064, 0.857, amber)
-    const chute = [
-      [0.423, 1.578],
-      [0.765, 1.539],
-      [1.995, 0.692],
-      [2.512, 0.391],
-      [2.962, 0.34],
-    ]
+    box(...courtSlide.deck, 0x845936)
+    for (const rung of courtSlide.steps) box(...rung, amber)
+    const { chute, half } = courtSlide
     for (let j = 1; j < chute.length; j++) {
       const p = chute[j - 1],
         q = chute[j]
-      face(p, q, -0.39, 0.39, 0xf3c648)
-      for (const s of [-0.39, 0.39]) {
+      face(p, q, -half, half, 0xf3c648)
+      for (const s of [-half, half]) {
         const tip = ([u, y]) => local(u, y + 0.18, s)
         solid.face([local(...p, s), local(...q, s), tip(q), tip(p)], amber)
         rod(tip(p), tip(q), 0.026, amber)

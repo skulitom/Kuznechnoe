@@ -61,7 +61,7 @@ import {
 } from './stationPlan.js'
 import { cornerId, yardObstacles } from './stationYard.js'
 import { newPlots, formerToiletsId, stationRails } from './railPlots.js'
-import { gardenRoofs, gardenFences as stationFences, playYard, poleBases, tipper } from './stationGardens.js'
+import { gardenRoofs, gardenFences as stationFences, poleBases, tipper } from './stationGardens.js'
 import { shopObstacles, shopId } from './shopPlan.js'
 import { sunBlocked, sunFloor, sunCeiling, sunUpper, inSunShop, sill as sunSill, rise as sunRise, lid as sunLid } from './sunPlan.js'
 import { eastObstacles } from './eastLayout.js'
@@ -330,7 +330,6 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     for (const { ring } of newPlots) index(ring)
     for (const { ring } of gardenRoofs) index(ring)
     for (const { ring, boards } of stationFences) index({ ring, height: boards ? 1.28 : 1.25 })
-    for (const { ring } of playYard) index(ring)
     for (const { ring } of poleBases) index(ring)
     index(tipper.ring)
   }

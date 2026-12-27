@@ -1,3 +1,4 @@
+import { stationSlide, swingSeats } from './playgroundPlan.js'
 import * as T from 'three'
 import { gardenAngle, gardenPoint, gardenRoofs, gardenFences, gardenTracks, playYard, stationPaths, yardPoles, washingLines } from './stationGardens.js'
 import { railCottages } from './railCottages.js'
@@ -503,26 +504,26 @@ function playground({ H, frame, rod, solid, strip, gravel }, slideSite, swingSit
   const red = 0x994e37, ochre = 0xd2a03f, steel = 0x645f54
   // Small steel slide with a ladder and a lip that levels out at the foot.
   const { p, box, ground } = mount(slideSite)
-  box(-1.08, 1.28, 0, 0.65, 0.075, 0.84, ochre)
-  for (let i = 0; i < 6; i++) box(-1.77 + i * 0.061, 0.17 + i * 0.182, 0, 0.15, 0.044, 0.73, 0x706a59)
+  box(...stationSlide.deck, ochre)
+  for (const rung of stationSlide.steps) box(...rung, 0x706a59)
   for (const k of [-0.37, 0.37]) {
     rod(ground(-1.85, k), p(-1.23, 1.86, k), 0.039, red)
     rod(ground(-0.79, k), p(-0.79, 1.86, k), 0.039, red)
     rod(p(-1.23, 1.86, k), p(-0.79, 1.86, k), 0.037, ochre)
     rod(ground(1.27, k), p(1.27, 0.3, k), 0.035, red)
   }
-  const profile = [[-0.76, 1.32], [-0.54, 1.26], [1.19, 0.34], [1.52, 0.24], [1.88, 0.22]]
+  const { chute: profile, half } = stationSlide
   for (let i = 1; i < profile.length; i++) {
     const [a, h] = profile[i - 1], [b, y] = profile[i]
-    solid.face([p(a,h,-0.37), p(a,h,0.37), p(b,y,0.37), p(b,y,-0.37)], 0xb3b2a9)
-    for (const k of [-0.37, 0.37]) rod(p(a, h + 0.035, k), p(b, y + 0.035, k), 0.056, red)
+    solid.face([p(a,h,-half), p(a,h,half), p(b,y,half), p(b,y,-half)], 0xb3b2a9)
+    for (const k of [-half, half]) rod(p(a, h + 0.035, k), p(b, y + 0.035, k), 0.056, red)
   }
 
   const swing = mount(swingSite)
   for (const x of [-1.32, 1.32])
     for (const z of [-0.69, 0.69]) rod(swing.ground(x, z), swing.p(x, 2.23, 0), 0.047, steel)
   swing.box(0, 2.23, 0, 2.84, 0.11, 0.11, red)
-  for (const seat of [-0.61, 0.61]) {
+  for (const seat of swingSeats) {
     for (const k of [-0.24, 0.24])
       rod(swing.p(seat + k, 0.49, 0), swing.p(seat + k, 2.22, 0), 0.016, 0x423e39)
     swing.box(seat, 0.47, 0, 0.56, 0.075, 0.31, ochre)
