@@ -267,12 +267,33 @@ function fittings() {
   return { wheel: wheel(), crank: crank.finish(), pedal: step.finish(), stand: stand.finish() }
 }
 
+// Build each shape once. A negative red channel marks just the enamel
+// on the templates. All three finishes share positions, normals and indices.
+const primer = new T.Color(-1, 0, 0)
 const enamels = new Map()
-let shared
+let shared, parked
+
+function enamel(shape, tint) {
+  const { position, normal, color } = shape.attributes
+  const coat = new T.Color(tint)
+  const colors = new T.Uint16BufferAttribute(color.count * 3, 3, true)
+  for (let i = 0; i < color.count; i++) {
+    if (color.getX(i) < 0) colors.setXYZ(i, coat.r, coat.g, coat.b)
+    else colors.setXYZ(i, color.getX(i), color.getY(i), color.getZ(i))
+  }
+  return new T.BufferGeometry().setIndex(shape.index).setAttribute('position', position)
+    .setAttribute('normal', normal).setAttribute('color', colors)
+}
 
 export function cycleModel(scene, tint) {
-  shared ??= fittings()
-  if (!enamels.has(tint)) enamels.set(tint, { frame: frame(tint), fork: fork(tint) })
+  if (!shared) {
+    shared = fittings()
+    enamels.set(primer, { frame: frame(primer), fork: fork(primer) })
+  }
+  if (!enamels.has(tint)) {
+    const base = enamels.get(primer)
+    enamels.set(tint, { frame: enamel(base.frame, tint), fork: enamel(base.fork, tint) })
+  }
   const parts = enamels.get(tint), bike = new T.Group()
   function mount(name, shape, parent = bike) {
     const mesh = new T.Mesh(shape, paint)
@@ -306,12 +327,16 @@ export function cycleModel(scene, tint) {
 
 // Parked shop bikes face +X along the railing. Keep each a single draw
 // until somebody borrows it, using the same fittings as the moving one.
-export function bicycle(tint) {
-  const bike = cycleModel(new T.Group(), tint).pose({ x: 0, y: 0, z: 0, yaw: -PI / 2 })
+function rackShape() {
+  const bike = cycleModel(new T.Group(), primer).pose({ x: 0, y: 0, z: 0, yaw: -PI / 2 })
   bike.updateMatrixWorld()
   const parts = []
   bike.traverse(m => {
     if (m.isMesh) parts.push(m.geometry.clone().applyMatrix4(m.matrixWorld))
   })
   return mergeGeometries(parts)
+}
+
+export function bicycle(tint) {
+  return enamel(parked ??= rackShape(), tint)
 }

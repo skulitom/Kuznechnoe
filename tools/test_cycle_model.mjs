@@ -101,3 +101,26 @@ test('the moving parts share their meshes across colours and stay in the existin
   assert.equal(parked.index.count, parts.reduce((n, m) => n + m.geometry.index.count, 0))
   for (const attribute of Object.values(parked.attributes)) assert.ok(attribute.array.every(Number.isFinite))
 })
+
+test('only enamel changes between finishes, on the rack and in the saddle', () => {
+  const blue = 0x436879
+  const scene = new T.Group(), a = cycleModel(scene, red), b = cycleModel(scene, blue)
+  function compare(first, second) {
+    assert.equal(first.index, second.index)
+    for (const key of ['position', 'normal']) assert.equal(first.attributes[key], second.attributes[key])
+    const left = first.attributes.color, right = second.attributes.color
+    let painted = 0
+    const color = new T.Color()
+    for (let i = 0; i < left.count; i++) {
+      const x = color.fromBufferAttribute(left, i).getHex()
+      const y = color.fromBufferAttribute(right, i).getHex()
+      if (x === y) continue
+      assert.equal(x, red)
+      assert.equal(y, blue)
+      painted++
+    }
+    assert.ok(painted > 0 && painted < left.count)
+  }
+  compare(bicycle(red), bicycle(blue))
+  for (const name of ['Frame', 'Fork']) compare(a.getObjectByName(name).geometry, b.getObjectByName(name).geometry)
+})
