@@ -1,5 +1,5 @@
-// Handwritten posters about the cats that hide. The phone says nothing about such a cat until
-// somebody has torn a strip off its poster or found it, and the poster only says what the owner knows.
+// A strip, a trail clue or finding the cat opens its album entry. The poster
+// only says what the owner knows.
 import { onWall } from './notePlan.js'
 import { inStairs, stairBay, stairPoint } from './stairPlan.js'
 import { eyeHeight } from './walk.js'

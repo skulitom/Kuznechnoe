@@ -19,3 +19,71 @@
 .catTrack em {
   font-style: normal;
 }
+
+.catCase {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: #f4ead3;
+  color: #393229;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.catCase b {
+  color: #91392e;
+  font-size: 14px;
+}
+.catCase summary { cursor: pointer; }
+.catCase .craftArt {
+  float: right;
+  width: 66px;
+  height: 66px;
+  margin: 8px 0 3px 6px;
+  transform: rotate(-8deg);
+}
+.catCase ul {
+  margin: 6px 0;
+  padding-inline-start: 17px;
+}
+.catCase li::marker { color: #b85044; }
+.catCase p {
+  margin: 6px 0 0;
+  font: inherit;
+  color: inherit;
+}
+.catCase div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.phone .catCase button,
+.phone .catCall {
+  font-size: 12px;
+  padding: 5px 10px;
+  min-height: 33px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 10px;
+  gap: 5px;
+}
+.phone .catCase button {
+  color: white;
+  background: #7d352e;
+}
+.phone .catCase button:enabled:hover { background: #a03c31; }
+.phone .catCase button:focus-visible { outline-color: #60372f; }
+.phone .catCase small:not(:empty) {
+  display: block;
+  margin-top: 6px;
+  color: #782924;
+}
+.phone .catCall {
+  background: #16494d;
+  color: #9ff6df;
+}
+.phone .callProblem {
+  display: block;
+  padding: 5px;
+  color: #ffcf9a;
+  line-height: 1.35;
+}

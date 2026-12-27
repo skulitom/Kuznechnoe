@@ -184,6 +184,7 @@ test('Tishka’s trail teaches a single hidden recipe in both games, even on a r
     if (mode === 'explore') bag.petCat('Tishka')
     assert.ok(bag.followTishka(4))
     assert.ok(bag.knownCats().some(c => c.name === 'Tishka'))
+    assert.equal(bag.heard.has('Tishka'), false, 'examining wool does not take a strip')
     assert.equal(bag.followTishka(4), false)
     assert.equal(bag.answerTishka('wool'), false)
     const shared = load()

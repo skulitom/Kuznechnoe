@@ -160,6 +160,12 @@ test('the pencil marks follow the missing half and keep each design hidden in bo
         assert.ok(sketchSlip(top, load(), true).includes(name))
       }
     }
+    assert.doesNotMatch(page(), /data-app="summits"/)
+    assert.match(page(), /data-cat-lead/)
+    assert.ok(!page().includes(craftStep('signal', 1).name[lang]))
+    bag.petCat('Tishka')
+    bag.followTishka(7)
+    assert.ok(bag.answerTishka('wool'))
     assert.doesNotMatch(page(), /class="craftHints"/)
   }
 })

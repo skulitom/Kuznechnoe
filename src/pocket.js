@@ -430,7 +430,6 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // The missing cats from whose posters a strip has been torn off.
   const heard = known(data.heard, hidingIds)
   let tishkaTrail = validTrail(data.tishkaTrail) ? data.tishkaTrail : 0
-  if (tishkaTrail && !petted.has('Tishka')) heard.add('Tishka')
   const complete = group => group.every(c => petted.has(c.name))
   const found = known(data.found, secretIds)
   const earned = known(data.earned, Object.keys(badges))
@@ -1156,8 +1155,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     save()
     counted('poster', name)
   }
-  // Every cat the phone knows of.
-  const knownCats = () => albumCats.filter(c => !c.hidden || heard.has(c.name) || petted.has(c.name))
+  // A clue opens the case without tearing paper off either poster.
+  const knownCats = () => albumCats.filter(c => !c.hidden || heard.has(c.name) || petted.has(c.name) || (tishkaTrail && c.name === 'Tishka'))
   // Whether the phone tells about an achievement yet.
   const revealed = id => earned.has(id) || !sealed.has(id) && !(collected.has(id) && !tally[id]())
   function discover(id) {
@@ -1529,12 +1528,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get tishkaTrail() { return tishkaTrail },
     followTishka(bits) {
       if (!validTrail(bits) || (tishkaTrail & bits) === bits) return false
-      const before = tishkaTrail, newCat = !heard.has('Tishka') && !petted.has('Tishka')
+      const before = tishkaTrail
       tishkaTrail |= bits
-      if (newCat) heard.add('Tishka')
       if (save(true)) return true
       tishkaTrail = before
-      if (newCat) heard.delete('Tishka')
       return false
     },
     answerTishka(answer) {

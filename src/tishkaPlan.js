@@ -13,10 +13,11 @@ export const tishkaClues = [
   clue('spool', .47, -.62, 48, .07),
 ]
 
-export function tishkaTarget(s, feet) {
+export function tishkaTarget(s, surface) {
   const local = stairLocal(s.x, s.z)
   if (!local) return
   const [u, w] = local
+  const feet = surface(s.x, s.z) + (s.jump || 0)
   for (const clue of tishkaClues) {
     // The same windows and landings repeat upstairs. Keep the prompt on the
     // correct side of the front door and out of the neighbouring flat.

@@ -137,7 +137,9 @@ import {
   CircuitBoard,
   Plug,
 } from 'lucide'
-import { albumCats as cats, visitors, outNow } from './cats.js'
+import { albumCats as cats, cats as streetCats, visitors, outNow } from './cats.js'
+import { signalRange } from './catSignal.js'
+import { tishkaNote } from './tishkaNotes.js'
 import { catLandmark, catTrack } from './catTrack.js'
 import './catTrack.css'
 import { badges, chapters, riddles, sealed } from './badges.js'
@@ -265,7 +267,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, turnStamp, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, handleCopy, rideInParcel, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
+export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, turnStamp, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, handleCopy, rideInParcel, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, callCat, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
   let page, basePage, reading, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
   // The same Lucide shapes recur in slots, actions and the live mirror.
@@ -437,8 +439,10 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       ${note ? `<p class="chapterNote">${text(note)}</p>` : ''}${ids.filter(bag.revealed).map(entry).join('')}${secret(ids.filter(id => !bag.revealed(id)).length)}`).join('')}`
   }
   function catAlbum() {
-    catTab ??= visitors.some(cat => outNow(cat, s)) ? 'visitors' : 'locals'
+    const pending = !bag.knowsRecipe('signal') && (bag.tishkaTrail || bag.heard.has('Tishka') || bag.petted.has('Tishka'))
+    catTab ??= pending ? 'hiders' : visitors.some(cat => outNow(cat, s)) ? 'visitors' : 'locals'
     const guests = catTab === 'visitors', hidden = catTab === 'hiders'
+    const range = catTab === 'locals' && signalRange(bag.craftGrade('signal'))
     const all = bag.knownCats(), group = all.filter(c => (c.hidden ? 'hiders' : c.when ? 'visitors' : 'locals') === catTab)
     const missing = all.some(c => c.hidden), more = missing && all.length < cats.length
     const cards = group.map(({ name, coat, when }) => {
@@ -453,6 +457,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         <small data-cat="${name}">${haunt(name)}</small>
         <button class="catWay" data-find="${name}" title="${tr('Показать на карте', 'Show on the map')}" hidden>${icon(MapPinned, 13)}<em></em></button>
         ${!seen && bag.craftGrade('tracker') ? `<div class="catTrack" hidden>${icon(PawPrint, 13)}<em></em></div>` : ''}</div>
+        ${range && seen && streetCats.some(cat => cat.name === name) ? `<button class="catCall" data-signal-cat="${name}"
+          aria-label="${tr('Позвать', 'Call')} · ${tr(ru, name)}" ${s.mode === 'walk' ? '' : 'disabled'}>${icon(Signal, 14)}${tr('Позвать', 'Call')}</button>` : ''}
         ${clue && seen ? `<div class="visitWhen">${icon(clue[2], 16)}${text(clue)}</div>` : ''}
       </div>`
     })
@@ -460,7 +466,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       ${[['locals', PawPrint, tr('Местные', 'Locals')], ['visitors', MoonStar, tr('Гости', 'Visitors')], ...missing ? [['hiders', Search, tr('Пропавшие', 'Missing')]] : []]
         .map(([id, shape, label]) => `<button data-cats="${id}" aria-pressed="${id === catTab}">${icon(shape, 15)}${label}</button>`).join('')}
     </div>
-    ${hidden ? '' : group.some(c => !bag.seen.has(c.name)) ? `<div class="visitCount">${tr('Погладьте кошку, чтобы добавить её в альбом', 'Pet a cat to add it to your album')}</div>` : ''}
+    ${hidden ? tishkaNote(bag) : group.some(c => !bag.seen.has(c.name)) ? `<div class="visitCount">${tr('Погладьте кошку, чтобы добавить её в альбом', 'Pet a cat to add it to your album')}</div>` : ''}
+    ${range ? `<div class="visitCount">${tr('Сигнальный свисток', 'Signal whistle')} · ${range}${tr(' м', ' m')}</div>` : ''}
     ${guests ? `<div class="visitCount" data-out hidden><b>${tr('Сейчас на улице кто-то незнакомый', 'Somebody you have not met is out now')}</b></div>` : ''}
     <div class="album${guests ? ' visitors' : hidden ? ' hiders' : ''}">${cards.join('')}</div>
     <div class="tip">${icon(hidden && more ? Search : Heart, 15)}${hidden && more ? tr('Кто-то ещё не вернулся домой. Отрывайте листочки с объявлений и слушайте, кто мяукает', 'Somebody else has not come home. Tear a strip off the posters and listen for a meow')
@@ -1234,6 +1241,29 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         const spot = spotOf(b.dataset.find, catLocations(s))
         return spot ? showOnMap(spot) : tick()
       }
+      if (b.dataset.tishkaAnswer) {
+        if (bag.answerTishka(b.dataset.tishkaAnswer)) return render('cats', '[data-whistle-recipe]')
+        root.querySelector('[data-tishka] [role=status]').textContent = b.dataset.tishkaAnswer === 'wool' ?
+          tr('Не удалось сохранить ответ. Попробуйте ещё раз.', 'Couldn’t save your reply. Try again.') :
+          tr('Что осталось на перилах? Попробуйте ещё раз.', 'What caught on the railing? Try again.')
+        return
+      }
+      if (b.hasAttribute('data-whistle-recipe')) {
+        render('craft', '[data-project="signal"]')
+        return root.querySelector('[data-project="signal"]')?.scrollIntoView({ block: 'start' })
+      }
+      if (b.dataset.signalCat) {
+        const reason = callCat(b.dataset.signalCat)
+        if (!reason) return modal.close()
+        root.querySelector('.callProblem')?.remove()
+        const status = document.createElement('small')
+        status.className = 'callProblem'
+        status.setAttribute('role', 'status')
+        status.textContent = reason
+        b.after(status)
+        return status.scrollIntoView({ block: 'nearest' })
+      }
+      if (b.hasAttribute('data-call-album')) catTab = 'locals'
       if (b.dataset.cats) {
         catTab = b.dataset.cats
         return render('cats', `[data-cats="${catTab}"]`)
@@ -1506,6 +1536,10 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     close,
     back,
     won: id => fresh.add(id),
+    trailChanged() {
+      catTab = 'hiders'
+      if (page === 'cats' && isOpen()) render('cats', '[data-cats="hiders"]')
+    },
     learnedRecipes(ids) {
       for (const id of ids) freshRecipes.add(id)
       if (isOpen() && (page === 'inventory' || page === 'craft')) queueMicrotask(refresh)

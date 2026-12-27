@@ -76,6 +76,11 @@ import { feats } from './feats.js'
 import { sitting } from './hiders.js'
 import { posterOf, sheetHalf } from './posterPlan.js'
 import { posterPlay } from './posterPlay.js'
+import { cats as streetCats } from './cats.js'
+import { signalGrade, signalRange } from './catSignal.js'
+import { tishkaTarget } from './tishkaPlan.js'
+import { trailBit, wholeTrail, canAnswerTishka } from './tishkaCase.js'
+import { nextTrailLead, trailAction, trailDetail } from './tishkaNotes.js'
 import { badgeIcons, makePhone } from './phone.js'
 import { previewWalker } from './previewWalker.js'
 import { networking, together } from './together.js'
@@ -428,6 +433,32 @@ function found(kind, id, count, goal) {
     return sign([badgeIcons.cats, ScanSearch], words())
   })
   else lines.news(() => kind === 'missing' ? sign([badgeIcons.cats, House], words()) : sign([badgeIcons[kind]], words(), { count: count + ' / ' + goal }))
+  if (id === 'Tishka' && (kind === 'poster' || kind === 'missing')) trailNews()
+}
+function trailNews(id, shared = false) {
+  if (bag.knowsRecipe('signal')) return
+  phone?.trailChanged()
+  // A clue needs visible words. Ordinary achievement signs only speak them.
+  lines.news(() => {
+    const keys = lastHand() === 'keys' ? 'Q → ' : ''
+    if (canAnswerTishka(bag)) return keys + nextTrailLead(bag)
+    const clue = shared ? tr('Друг нашёл следы Тишки.', 'A friend found a clue about Tishka.') :
+      id ? trailDetail(id) : nextTrailLead(bag)
+    return clue + ' · ' + keys + tr('Кошки', 'Cats')
+  }, 5)
+}
+function callCat(name) {
+  const grade = bag.craftGrade('signal'), index = streetCats.findIndex(c => c.name === name)
+  if (!grade || index < 0 || !bag.petted.has(name) || s.mode !== 'walk' || turningDay || friends.waiting ||
+    player.onRoof || player.climbing || indoors(s.x, s.z) || world.cats.petting)
+    return tr('Выйдите на улицу и встаньте на землю.', 'Stand outside on open ground.')
+  const spot = world.cats.locations(s).find(c => c.name === name)
+  if (!spot || hypot(spot.x - s.x, spot.z - s.z) > signalRange(grade)) return tr('Подойдите поближе.', 'Move closer.')
+  if (!world.cats.canSignal(name, grade, s)) return tr('Дождитесь, пока кошка освободится. Проверьте, свободен ли путь.',
+    'Wait for the cat to settle and check for a clear path.')
+  if (friends.schedulesBlasts) world.cats.signal(name, grade)
+  friends.sign(grade === 1 ? 'callone' : 'calltwo', index)
+  ambience.forage('whistle', s)
 }
 let buzzing
 function phoneRings() {
@@ -1834,6 +1865,11 @@ function tapeFailed(at) {
   dirty = true
 }
 const walkEye = () => player.surface(s.x, s.z) + eyeHeight(s)
+function trailTarget() {
+  if (bag.tishkaTrail === wholeTrail || s.mode !== 'walk' || s.tear || s.wave || s.binoculars || s.swimming || player.climbing) return
+  const mark = tishkaTarget(s, player.surface)
+  if (mark && !(bag.tishkaTrail & trailBit[mark.id])) return mark
+}
 function pickupTarget() {
   return friends && (tosses?.aimed() ?? nearbyThing(friends.drops, s, player, friends.slot) ?? tosses?.top())
 }
@@ -2259,6 +2295,10 @@ const providers = [
     const what = paperwork?.target()
     return what && { kind: 'strip', what, at: what, off: Math.max(0, Math.min(offBy(what), offBy({ ...what, y: what.y - sheetHalf[1] })) - .12) }
   },
+  () => {
+    const what = trailTarget()
+    return what && located('paw', what, what, .14)
+  },
   () => threadTarget(s, walkEye, offBy),
   () => tokenTarget(s, walkEye, offBy),
   () => printerTarget(s, walkEye, offBy),
@@ -2441,7 +2481,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['hatch', 'thread', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip'])
+const handled = new Set(['hatch', 'thread', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip', 'paw'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight()
@@ -2821,7 +2861,9 @@ function interact(expected) {
       ambience.forage('munch', what, .3)
     }
     el('status').hidden = true
+    const oldFriend = bag.petted.has(what.name)
     bag.petCat(what.name)
+    if (oldFriend && what.name === 'Tishka') trailNews()
     if (treat) bag.unlock('catTreat')
   } else if (kind === 'animal') {
     const likes = likesOf(what.kind)
@@ -2843,6 +2885,13 @@ function interact(expected) {
   } else if (kind === 'find') takeFind(what, at)
   else if (kind === 'tin') showNotebook(what)
   else if (kind === 'strip') paperwork.pull(what)
+  else if (kind === 'paw') {
+    if (turningDay || friends.waiting || trailTarget() !== what) return
+    if (!bag.followTishka(trailBit[what.id])) return tell(tr('Не удалось записать улику.', 'Couldn’t save the clue.'))
+    friends.trail(bag.tishkaTrail)
+    ambience.forage('rustle', what, .5)
+    trailNews(what.id)
+  }
   else if (kind === 'pal' && what.act === 'give' && what.k === deckId) tapes(music.give(what.friend.slot))
   else if (kind === 'pal') {
     // A raised hand is met with an empty one.
@@ -3075,7 +3124,7 @@ function syncDoor() {
   const cycle = is('cycle')
   if (cycle && cycle !== 'park') ambience.expectCycle()
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
-    dish = is('dish'), cuppa = is('tea'), tape = is('tape'), build = is('fort'), lump = is('lump'), light = is('lamp'), wet = is('water'), duty = is('duty'), seat = is('seat'), bed = is('bed'), bar = is('bar'), edge = is('edge'), rope = is('rope'), belay = is('belay'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), help = is('help'), find = is('find'), tin = is('tin'), strip = is('strip'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf'), feeding = is('seeds')
+    dish = is('dish'), cuppa = is('tea'), tape = is('tape'), build = is('fort'), lump = is('lump'), light = is('lamp'), wet = is('water'), duty = is('duty'), seat = is('seat'), bed = is('bed'), bar = is('bar'), edge = is('edge'), rope = is('rope'), belay = is('belay'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), help = is('help'), find = is('find'), tin = is('tin'), strip = is('strip'), paw = is('paw'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf'), feeding = is('seeds')
   // During a ride nothing covers the view. E still gets up, and on a phone
   // there has to be something to press.
   const gliding = (s.ride?.speed > 1.2 || s.seat?.cycle?.speed > 1.2) && finePointer()
@@ -3085,7 +3134,7 @@ function syncDoor() {
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || tape?.act === 'wait' || strip === 'busy' || !!world?.cats.petting)
   button.classList.toggle('inspect', !!is('sketch') || !!is('quarry') || action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!(strip || bin || is('feeder') || is('shift') || is('parcel') || plant || burs || dish || cuppa || tape || build || lump || light || wet || duty || hearth || pal || help || find || is('banknote') || tin || load || slippery || soothing || feeding))
+  button.classList.toggle('gather', !!(strip || paw || bin || is('feeder') || is('shift') || is('parcel') || plant || burs || dish || cuppa || tape || build || lump || light || wet || duty || hearth || pal || help || find || is('banknote') || tin || load || slippery || soothing || feeding))
   button.classList.toggle('buy', !!ware)
   // An offer is remembered for a moment, and by now they may have turned away from the screen.
   const tv = action === 'tv' ? world.tv[nearSet()] : null
@@ -3151,6 +3200,9 @@ function syncDoor() {
   } else if (soothing) {
     const name = tr('Приложить подорожник', 'Lay the plantain leaf on')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Plantain, 17) + name
+  } else if (paw) {
+    const name = trailAction(paw.id)
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(PawPrint, 17) + name
   } else if (strip) {
     const name = tr('Оторвать листочек', 'Tear off a strip')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
@@ -3960,7 +4012,7 @@ function navigate(groundStep, preview) {
       dirty = true
       return true
     },
-    fitDial, openDial, useLens, toggleItem, putDown, consume, music: () => music, playMusic, changeTape: (by, tape) => tapes(music.change(by, tape)), fitPart: part => tapes(music.refit(part)), rocketAction, showOnMap, aimedRocket: () => fireworkShow.target(), quarry, mapped: canMap, openMap: () => switchMode('map', false), dialog: showPanel, catLocations: world?.cats.locations, level: player.surface })
+    fitDial, openDial, useLens, toggleItem, putDown, consume, music: () => music, playMusic, changeTape: (by, tape) => tapes(music.change(by, tape)), fitPart: part => tapes(music.refit(part)), rocketAction, showOnMap, aimedRocket: () => fireworkShow.target(), quarry, mapped: canMap, openMap: () => switchMode('map', false), dialog: showPanel, catLocations: world?.cats.locations, callCat, level: player.surface })
   let resumeLook = false
   function freeCursor() {
     resumeLook = cursor.release()
@@ -5112,6 +5164,12 @@ async function start() {
   if (journal) progress(questBits(s, bag))
   friends = together({
     journal, watch: s.watch,
+    trailNow: () => bag.tishkaTrail,
+    onTrail(bits) {
+      if (!bag.followTishka(bits)) return false
+      trailNews(null, true)
+      return true
+    },
     bagSaved() {
       if (friends.schedulesBlasts && !friends.visiting) s.watch?.save()
       if (!bag.save() || !s.watch?.saved) return false
@@ -5147,7 +5205,12 @@ async function start() {
       if (cue.surface && !friend.roof) groundStep(friend, cue.pace, cue.landing, cue.surface)
       ambience.nearby(cue, friend, player.surface(s.x, s.z) + s.jump, player.onRoof)
     },
-    onSign(what, friend, mine) {
+    onSign(what, friend, mine, catIndex) {
+      const grade = signalGrade(what)
+      if (grade && streetCats[catIndex]) {
+        if (friends.schedulesBlasts) world.cats.signal(streetCats[catIndex].name, grade, friend.slot)
+        return ambience.forage('whistle', friend)
+      }
       if (what === 'whistle') return whistle(friend)
       if (what === 'tear') {
         paperwork.theirs(friend)
