@@ -106,6 +106,20 @@ doesn't count. No countdown or announcement of the loop.
 [Calendar](../src/wallCalendar.js) · [Thread](../src/threadLine.js) · [Breakfast](../src/teaPlan.js) ·
 [Grandma](../src/grandmaPlay.js) · [Three mornings test](../tools/test_recurring.py)
 
+### Somebody else is counting
+
+**Playable, optional.** One flight above the flat, someone has written that they hid the spoon.
+It still taps twice. In the station waiting room the same hand insists both passengers sat in the
+writer’s seat. In the substation corridor the writer is awake here and asleep at the other end of
+the line. On a shed by the lake they burned June and found the fourteenth in the ashes.
+
+Look for four upright strokes crossed by a long slash. The marks stay through dawn. Reading one
+shows the words in the reader’s language and leaves objectives and evidence of the date alone.
+Leave the writer unnamed.
+
+[Locations and words](../src/notePlan.js) · [Handwriting](../src/wallScribble.js) ·
+[Rendering test](../tools/test_notes.mjs) · [Reading test](../tools/test_read_sketch.mjs)
+
 ## The first delivery
 
 **Playable. The bin service is the tutorial.** The player supplies the evidence.
@@ -367,7 +381,7 @@ ending. They confer no abilities and impose no prerequisites on the playable rou
   end. Walk over to the glass and pluck again. This time a spoon in the player's bag jumps.
 - **Reserved.** An orbiting chair reappears at the kitchen table facing the wall. Set an extra place
   or leave it alone. The phone only rings while somebody is washing the extra plate.
-- **Earlier traces.** A cardboard bed, pencil tallies, a radio left hissing and a sketch that
+- **Earlier traces.** A cardboard bed, a radio left hissing and a sketch that
   contradicts a System message could suggest another observer. The recurring initials **IRT** have
   no agreed expansion. Keep their meaning unresolved.
 

@@ -1,0 +1,114 @@
+// The same narrow, rather hurried capitals on plaster and timber. Each
+// stroke can be traced twice, including on machines without Cyrillic fonts.
+const letters = {
+  A: 'M0 12L4 0 7 12M1 8L7 7',
+  B: 'M1 12L0 0C9 -2 8 5 1 6C9 4 10 12 0 12',
+  C: 'M7 1C0 -4 -3 16 7 11',
+  D: 'M1 12L0 0C10 -1 9 12 0 12',
+  E: 'M7 0L1 1 0 12 7 11M0 6L5 5',
+  F: 'M0 12L1 1 7 0M0 6L5 5',
+  G: 'M7 1C0 -4 -3 16 7 11L7 6 4 7',
+  H: 'M0 0L1 12M7 0L6 12M0 7L7 5',
+  I: 'M1 0L.5 12',
+  J: 'M7 0Q8 17 0 11',
+  L: 'M1 0L0 12 7 11',
+  M: 'M0 12L1 0 4 8 7 0 8 12',
+  N: 'M0 12L0 0 7 12 7 0',
+  O: 'M5 0C-1 -1 -2 13 3 12C8 12 9 0 4 0',
+  P: 'M1 12L0 1C9 -3 10 7 1 6',
+  R: 'M1 12L0 1C9 -3 10 7 1 6L8 12',
+  S: 'M7 1C3 -3 -4 3 3 6S7 14 0 11',
+  T: 'M0 1L8 0M4 1L3 12',
+  U: 'M0 0C0 6 -1 13 4 12Q8 12 7 0',
+  W: 'M0 0L1 12 5 4 7 12 9 0',
+  Y: 'M0 0L4 6 7 0M4 6L3 12',
+  Б: 'M7 0L0 1 1 12C10 13 9 4 1 6',
+  Г: 'M0 12L1 1 7 0',
+  Д: 'M0 14L0 11 9 11 9 14M1 11Q3 6 3 1L7 0 8 11',
+  Ё: 'M7 0L1 1 0 12 7 11M0 6L5 5M2 -2V-2.6M6 -2V-2.7',
+  Ж: 'M0 0L5 6 10 0M0 12L5 6 10 12M5 0L5 12',
+  З: 'M0 1C7 -3 10 4 2 6C10 4 8 14 0 11',
+  И: 'M0 0L0 12 7 0 7 12',
+  К: 'M0 0L1 12M7 0L1 6 8 12',
+  Л: 'M0 12Q2 11 3 1L7 0 7 12',
+  П: 'M0 12L0 1 7 0 7 12',
+  У: 'M0 0L4 7M7 0Q4 12 0 12',
+  Х: 'M0 0L7 12M7 0L0 12',
+  Ц: 'M0 0L0 11 8 10 8 14M7 0L6 10',
+  Ч: 'M0 0Q-1 8 7 5M7 0L6 12',
+  Ы: 'M0 0L1 12C7 12 8 5 1 6M9 0L9 12',
+  Ь: 'M0 0L1 12C9 12 10 4 1 6',
+  Ю: 'M0 0L1 12M0 7L4 6M8 0C3 -1 2 13 7 12C12 12 12 0 8 0',
+  Я: 'M6 12L7 0C-1 0 -3 7 6 6M5 6L0 12',
+  1: 'M0 4L4 0 4 12',
+  4: 'M4 0L0 8 8 7M6 4L6 12',
+  '’': 'M1 -1L0 2',
+  '.': 'M0 11L.2 12',
+}
+const alike = { А: 'A', В: 'B', Е: 'E', М: 'M', Н: 'H', О: 'O', Р: 'P', С: 'C', Т: 'T' }
+const widths = { I: 4, '.': 4, '’': 4, ' ': 8, Ж: 13, Ы: 12, Ю: 13, W: 12, Д: 12 }
+const advance = c => widths[c] ?? 10
+
+export function scribble(g, id, words) {
+  const pale = id === 'seat' || id === 'june'
+  const ink = pale ? '#fff2cf' : '#1d2027', accent = pale ? '#ffbd86' : '#872b20'
+  g.lineCap = g.lineJoin = 'round'
+  function trace(d, colour, width) {
+    const path = new Path2D(d)
+    g.strokeStyle = colour
+    g.lineWidth = width
+    g.globalAlpha = .88
+    g.stroke(path)
+    g.save()
+    g.translate(-.45 * width, .33 * width)
+    g.rotate(-.012)
+    g.lineWidth = width * .63
+    g.globalAlpha = .45
+    g.stroke(path)
+    g.restore()
+  }
+  let seed = id.charCodeAt(0)
+  const jitter = () => Math.sin(++seed * 37.2)
+  words.toUpperCase().split('/').forEach((line, row) => {
+    const length = [...line].reduce((n, c) => n + advance(c), 0)
+    const size = Math.min(3, 251 / length)
+    g.save()
+    g.translate(162 - length * size / 2 + 6 * jitter(), 32 + row * 47)
+    g.rotate(.024 * jitter())
+    g.transform(size, 0, -.28, 2.34, 0, 0)
+    for (const c of line) {
+      if (c !== ' ') {
+        g.save()
+        g.translate(.24 * jitter(), .86 * jitter())
+        g.rotate(.079 * jitter())
+        g.scale(1, 1 + .067 * jitter())
+        trace(letters[alike[c] ?? c], ink, 1.18 + .17 * jitter())
+        g.restore()
+      }
+      g.translate(advance(c), 0)
+    }
+    if (row === 2) trace(`M${-length} 15q${length / 2} -1 ${length + 2} -1l${-length * .8} 2`, accent, .81)
+    g.restore()
+  })
+  // Four cuts, then that same long slash, even where the count starts over.
+  trace('M53 185l-2 26m11 -29l-1 31m9 -29l1 26m9 -30l-1 31M43 208l47 -21', ink, 2.4)
+  if (id === 'knock') {
+    trace('M133 210l68 -20c12 -19 43 -12 29 0q-9 9 -27 4l-67 20z', ink, 2.6)
+    trace('M245 185l10 -8m-8 17l15 -4M246 201l9 6', accent, 3)
+  } else if (id === 'seat') {
+    trace('M147 188l95 -9q-8 14 0 23l-94 12q5 -12 -1 -26M177 187l1 7m1 5v8', ink, 2)
+    trace('M201 190c-12 1 -11 13 0 11c10 -2 7 -13 -1 -11M221 188c-11 1 -11 13 0 11c9 -1 8 -14 -1 -11', accent, 3)
+  } else if (id === 'line') {
+    trace('M142 188c-17 1 -15 22 0 19c15 -4 10 -21 -1 -19M139 183v-6m-12 11l-7 -6m5 18l-9 3m14 3l-5 7m26 -27l6 -8M244 181c-34 8 -12 47 10 20q-19 1 -10 -20', ink, 2.4)
+    trace('M156 197l12 -1c14 24 16 -23 6 -3s22 14 12 -1s-4 24 10 10s-9 -18 -2 -7q9 9 24 0', accent, 2)
+  } else if (id === 'june') {
+    // The same nick in the four on every calendar leaf.
+    for (const x of [116, 172, 228]) {
+      g.save()
+      g.translate(x, 183 + 3 * jitter())
+      trace('M0 8l10 -8v28M26 0l-11 19h6m4 0h12M31 7l-2 23', ink, 2.8)
+      g.restore()
+    }
+    trace('M106 206l113 -21m-109 5l98 17M223 194c5 -27 63 -21 50 8q-8 18 -48 11q-8 -2 -2 -23', accent, 2.1)
+  }
+}

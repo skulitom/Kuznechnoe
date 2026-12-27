@@ -8,7 +8,7 @@ import { installCanvas } from './pageParts.mjs'
 import { badges, chapters, collected, goals, riddles, sealed } from '../src/badges.js'
 import { albumCats, cats, visitors } from '../src/cats.js'
 import { hiders } from '../src/hiders.js'
-import { layOut, notes } from '../src/notePlan.js'
+import { layOut, wallWriting } from '../src/notePlan.js'
 import { hangsBy, nextStrip, posterOf, posters, sheetHalf, sheets, spotOn, stripAt, tornOff, within } from '../src/posterPlan.js'
 import { postersView } from '../src/posterView.js'
 import { posterPlay, tearing } from '../src/posterPlay.js'
@@ -104,8 +104,8 @@ test('every missing cat has an original poster in two languages, a long way from
       const { size, lines } = layOut(text, 296, 136, measure)
       assert.ok(size >= 17 && lines.length <= 7, `${p.name}: ${size}`)
     }
-    // No poster covers another sheet on the same wall.
-    for (const o of [...notes, ...posters]) if (o !== p && o.wall === p.wall && Math.abs(o.y - p.y) < 1)
+    // No poster covers another poster or writing on the same wall.
+    for (const o of [...wallWriting, ...posters]) if (o !== p && o.wall === p.wall && Math.abs(o.y - p.y) < 1)
       assert.ok(hypot(o.x - p.x, o.z - p.z) > .23 || Math.abs(o.y - p.y) > .26, `${p.name} and ${o.id ?? o.name}`)
   }
 })

@@ -3016,9 +3016,11 @@ function interact(expected) {
     }
   } else if (kind === 'sketch') {
     if (turningDay) return
-    if (what.id === 'air') bag.observeDate(s.watch.day)
-    friends.discover(clues[what.id])
-    tell(sign([NotebookPen], tr(...what.words)), 5400)
+    if (what.sketch) {
+      if (what.id === 'air') bag.observeDate(s.watch.day)
+      friends.discover(clues[what.id])
+    }
+    tell(sign([NotebookPen], tr(...what.words).replaceAll('/', ' ')), 5400)
   } else if (kind === 'quarry') {
     if (!turningDay && !friends.waiting) openWorks(what, at)
   } else if (kind === 'feeder') {
@@ -3302,7 +3304,7 @@ function syncDoor() {
       : tr('Взять шахтёрский жетон', 'Take the mine token')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
   } else if (is('sketch')) {
-    const name = tr('Прочитать записку', 'Read note')
+    const name = here.what.scribble ? tr('Прочитать надпись', 'Read scribble') : tr('Прочитать записку', 'Read note')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
   } else if (is('quarry')) {
     const name = worksLabel(is('quarry'), s.discoveries, bag)
