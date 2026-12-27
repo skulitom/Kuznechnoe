@@ -1,153 +1,134 @@
 import * as T from 'three'
-import { paperCut, paperStock } from './paperStock.js'
 import { merge, part, plain } from './foodParts.js'
+import { paperCut, paperStock, printerSheet } from './paperStock.js'
+import { inkSheet } from './paperPrint.js'
+
 export { paperCut }
 
-// The leading edge is at the origin. The rest stays inside the printer
-// until it passes through the slot, a few lines at a time.
-export function paperShape(kind) {
-  const copy = kind === 'printer', folded = kind === 'return', fax = kind === 'slip'
-  const sheet = []
-  if (folded) {
-    // The carbon copy sits a little out of register. On the walker's
-    // right a turned corner exposes a narrow brass rim between the sheets.
-    const stock = new T.Shape().moveTo(-.024, 0).lineTo(.084, 0).lineTo(.084, .188)
-      .lineTo(-.084, .188).lineTo(-.084, .06).closePath()
-    const flap = new T.BufferGeometry()
-    flap.setAttribute('position', new T.Float32BufferAttribute([
-      -.084, .0005, .06, -.024, .0005, 0, -.037, .035, .047,
-    ], 3))
-    flap.computeVertexNormals()
-    sheet.push(
-      part(new T.BoxGeometry(.168, .001, .188), 0xa0c9cb).translate(-.012, -.0017, .082),
-      part(new T.ShapeGeometry(stock).rotateX(Math.PI / 2), 0xf3dda9).translate(0, .0005, 0),
-      part(new T.BoxGeometry(.046, .001, .009), 0xb87730).rotateY(Math.PI / 4).translate(-.061, -.0005, .022),
-      part(new T.BoxGeometry(.042, .0004, .003), 0xffe29a).rotateY(Math.PI / 4).translate(-.062, .0001, .021),
-      part(flap, (x, y) => y > .01 ? 0xfff8e3 : 0xbf9861))
-  } else sheet.push(part(new T.BoxGeometry(.168, .001, .188, 1, 1, fax ? 2 : 1), copy ? 0xc8e4df : fax ? 0xf8eed3 : 0xf3dda9).translate(0, 0, .094))
-  if (fax) return faxPrint(sheet)
-  function ink(x, z, w, h, color = 0x53423b) {
-    sheet.push(part(new T.BoxGeometry(w, .0006, h), color).translate(x, .001, z))
-  }
-  ink(0, .165, .14, .012, copy ? 0x165977 : 0x9f3925)
-  if (copy) ink(.045, .026, .04, .022, 0x9f3925)
-  for (let i = 0; i < 7; i++) {
-    const w = .13 - .014 * (i % 3)
-    ink(.069 - w / 2, .143 - i * .013, w, .003)
-  }
-  for (let i = 0; i < (folded ? 10 : 18); i++) ink(.002 - .004 * i, .026, .001 + i % 3 * .0008, .022)
-  return merge(sheet)
+// The printer's leading edge is at z = 0. In the hand, the same sheet
+// stands upright with its right edge just past the thumb.
+function grip(id) {
+  const [w, h] = paperStock(id)
+  const right = w === 168 ? 28 : 23
+  const below = id === 'reply' ? 96 : w === 168 ? 72 : paperCut(id) === 'strip' ? 28 : h * .36
+  return new T.Matrix4().makeRotationFromEuler(new T.Euler(Math.PI / 2, 0, Math.PI, 'ZXY'))
+    .setPosition((right - w / 2) / 1000, -below / 1000, 0)
 }
 
-// Match the silhouette and stamp colours of the close view. Millimetres
-// from the leading edge, with positive x on the reader's left.
-function faxPrint(sheet) {
-  const ink = 0x304961
-  function line(x, z, w, h, color = ink, angle = 0) {
-    // Long strokes cross the fold. Give them enough vertices to follow it.
-    const strip = new T.PlaneGeometry(w, h, 1, Math.ceil(h / 5)).rotateX(-Math.PI / 2).rotateY(angle)
-    sheet.push(part(strip.translate(x, 1, z).scale(.001, .001, .001), color))
-  }
-  line(0, 94, 168, 2, 0xe3d7bb)
-  line(0, 156, 90, 6)
-  for (const z of [146, 166]) line(0, z, 126, 2)
-  line(40, 174, 40, 3)
-  line(-46, 174, 30, 3)
-  // Open bin, envelope, wheels and the pencil hanging beside it.
-  line(6, 134, 62, 3)
-  line(36, 129, 3, 12, ink, -.4)
-  line(-26, 129, 3, 12, ink, -.4)
-  line(6, 122, 76, 6)
-  line(37, 98, 3, 48, ink, .17)
-  line(-24, 98, 3, 48, ink, -.15)
-  line(6, 74, 56, 3)
-  line(-44, 94, 6, 49, 0xd08a1b, .23)
-  line(11, 105, 30, 2)
-  for (const side of [-1, 1]) {
-    line(11 + side * 14, 112, 2, 14)
-    line(11 + side * 7, 114, 17, 2, ink, -.55 * side)
-    line(6 + side * 20, 69, 8, 7)
-    for (let z = 6; z < 188; z += 12) line(side * 79, z, 3, 4)
-    const color = side > 0 ? 0x356ba2 : 0xb34734, x = side * 34
-    for (const sign of [-1, 1]) {
-      line(x + sign * 29, 40, 2, 30, color)
-      line(x, 40 + sign * 15, 60, 2, color)
-    }
-    line(x, 45, 44, 6, color)
-    line(x, 34, 34, 3, color)
-  }
-  return merge(sheet)
-}
-
-// In the glove, the ink faces the eye and the thumb rests a little
-// below the crease on the right edge. Undo this turn for the pickup.
-const grip = new T.Matrix4().makeRotationFromEuler(new T.Euler(Math.PI / 2, 0, Math.PI, 'ZXY')).setPosition(-.056, -.072, 0)
-export function paperOrigin(tray, tilt, feed) {
+export function paperOrigin(tray, tilt, feed, id = 'fax') {
   const pose = new T.Matrix4().makeRotationFromEuler(tilt).setPosition(tray.x, tray.y, tray.z)
-    .multiply(new T.Matrix4().makeTranslation(0, 0, -feed)).multiply(grip.clone().invert())
+    .multiply(new T.Matrix4().makeTranslation(0, 0, -feed)).multiply(grip(id).invert())
   const { x, y, z, w } = new T.Quaternion().setFromRotationMatrix(pose)
   return { ...new T.Vector3().setFromMatrixPosition(pose), rotation: { x, y, z, w } }
 }
 
-// Millimetres in the reader's plane, with the right edge just beyond the
-// thumb. Merge the ink into the stock so each design draws just once.
-function smallPaper(id) {
-  const cut = paperCut(id)
-  const navy = 0x214364, red = 0xa03828, cream = 0xffefcb
-  const [w, h, colour] = paperStock(id)
-  const parts = [part(new T.BoxGeometry(w, h, 1), colour)]
-  const line = (x, y, width, height, ink = navy, angle = 0) =>
-    parts.push(part(new T.PlaneGeometry(width, height).rotateZ(angle).translate(x, y, .85), ink))
-  const seal = (x, y, radius, ink) =>
-    parts.push(part(new T.RingGeometry(radius - 3, radius, 16).translate(x, y, 1), ink))
-  if (cut === 'envelope') {
-    for (const side of [-1, 1]) line(38 * side, 17, 97, 2, 0xa78356, side * .65)
-    seal(0, -10, 14, red)
-    line(0, -10, 12, 4, red)
-  } else if (cut === 'ticket' || cut === 'strip') {
-    line(-9, h / 2 - 10, w - 38, 5, red)
-    for (let i = 0; i < 8; i++) line(w / 2 - 18, h * (i - 3.5) / 8, 2, 3)
-    if (cut === 'ticket') {
-      for (const x of [-48, -4, 7]) seal(x, 1, 5, navy)
-      line(-14, -22, 68, 4)
-    } else for (let i = 0; i < 7; i++) line(-45 + i * 10, -4, 6, 11)
-  } else if (cut === 'calendar') {
-    line(0, 56, w, 25, red)
-    for (const x of [-40, 40]) seal(x, 57, 6, cream)
-    line(-23, -5, 8, 58, red)
-    line(-29, 18, 19, 7, red, .5)
-    line(25, -5, 8, 58, red)
-    line(13, -15, 42, 7, red)
-    line(4, 3, 40, 7, red, 1.1)
-  } else if (cut === 'tag') {
-    seal(0, 43, 10, 0x8f562c)
-    line(0, 12, 60, 4, red)
-    seal(0, -17, 19, navy)
-  } else if (cut === 'stamps') {
-    for (const side of [-1, 1]) {
-      const ink = side > 0 ? navy : red
-      seal(-22, 32 * side, 23, ink)
-      for (const y of [-9, 0, 9]) line(23, 32 * side + y, 60, 3, ink, side * .1)
-    }
-  } else {
-    line(0, h / 2 - 16, w - 25, 7, cut === 'order' ? 0x27634b : navy)
-    for (let i = 0; i < (cut === 'carbon' ? 3 : 6); i++)
-      line(-5 * (i % 3), h / 2 - 34 - i * 12, w - 30 - 10 * (i % 3), 3)
-    if (cut === 'note') line(-8, -38, 73, 4, navy, .45)
-    else seal(-w / 2 + 28, 24 - h / 2, 15, red)
-  }
-  return merge(parts).translate(23 - w / 2, cut === 'strip' ? -4 : h * .14, 0).scale(.001, .001, .001)
+// Non-printing surfaces sample a white swatch outside the artwork. That
+// keeps the cut edge, backing sheet and fold in the same draw as the ink.
+function unprinted(shape, colour) {
+  const geometry = part(shape, colour)
+  geometry.attributes.uv.array.fill(0)
+  return geometry
 }
 
-export function paperModel(id = 'fax') {
-  const cut = paperCut(id)
-  if (!['slip', 'return', 'printer'].includes(cut)) return new T.Mesh(smallPaper(id), plain())
-  const sheet = paperShape(cut), { position } = sheet.attributes
-  // The unsupported half bends back a little, along the centre of the sheet.
-  if (cut === 'slip') for (let i = 0; i < position.count; i++) {
-    const rise = Math.max(0, position.getZ(i) - .094)
-    position.setY(i, position.getY(i) - .16 * rise)
+function foldedReply() {
+  const stock = new T.Shape().moveTo(-.024, 0).lineTo(.084, 0).lineTo(.084, .188)
+    .lineTo(-.084, .188).lineTo(-.084, .06).closePath()
+  const front = part(new T.ShapeGeometry(stock).rotateX(Math.PI / 2)).translate(0, .0005, 0)
+  const { position, uv } = front.attributes
+  for (let i = 0; i < position.count; i++) uv.setXY(i, .5 - position.getX(i) / .168, position.getZ(i) / .188)
+  const flap = new T.BufferGeometry()
+  flap.setAttribute('position', new T.Float32BufferAttribute([
+    -.084, .0005, .06, -.024, .0005, 0, -.037, .035, .047,
+  ], 3))
+  flap.computeVertexNormals()
+  return merge([
+    unprinted(new T.BoxGeometry(.168, .001, .188), 0xa0c9cb).translate(-.012, -.0017, .082),
+    front,
+    unprinted(new T.BoxGeometry(.046, .001, .009), 0xb87730).rotateY(Math.PI / 4).translate(-.061, -.0005, .022),
+    unprinted(new T.BoxGeometry(.042, .0004, .003), 0xffe29a).rotateY(Math.PI / 4).translate(-.062, .0001, .021),
+    unprinted(flap, (x, y) => y > .01 ? 0xfff8e3 : 0xbf9861),
+  ])
+}
+
+export function paperShape(page) {
+  const id = printerSheet(page), cut = paperCut(id)
+  if (id === 'reply') return foldedReply()
+  const [w, h, colour] = paperStock(id)
+  const thick = cut === 'envelope' || cut === 'tag' ? 1.6 : .7
+  const stock = new T.BoxGeometry(w, h, thick, 12, 12)
+  stock.clearGroups()
+  const { position, normal, uv } = stock.attributes
+  const tint = new T.Color(colour), colors = new Float32Array(position.count * 3)
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), y = position.getY(i)
+    const side = Math.sign(x), edge = Math.abs(x)
+    // Clipped label shoulders, punched ticket ends and a torn selvage.
+    if (cut === 'tag' && y > h / 2 - 16)
+      position.setX(i, x - side * Math.max(0, edge + y - (w + h) / 2 + 16))
+    if (cut === 'ticket' && edge === w / 2 && !y) position.setX(i, x - side * 6)
+    if (cut === 'strip' && x === -w / 2) position.setX(i, x + 1.2 + 1.2 * Math.cos(y * 4))
+    if (cut === 'receipt' && y === -h / 2) position.setY(i, y + (Math.round(12 * x / w) & 1) * 2)
+    if (normal.getZ(i) > 0) colors.fill(1, i * 3, i * 3 + 3)
+    else {
+      uv.setXY(i, 0, 0)
+      tint.toArray(colors, i * 3)
+    }
   }
-  sheet.computeVertexNormals()
-  return new T.Mesh(sheet.applyMatrix4(grip), plain())
+  stock.setAttribute('color', new T.BufferAttribute(colors, 3))
+  return stock.translate(0, h / 2, 0).scale(.001, .001, .001).rotateZ(Math.PI).rotateX(-Math.PI / 2)
+}
+
+// One reusable canvas per fitted grip. A new strip can share its glove
+// with the previous one while keeping its own printing.
+export function printSheet(mesh, id, s, tray = false) {
+  if (!mesh.material.map) {
+    const map = new T.CanvasTexture(document.createElement('canvas'))
+    map.colorSpace = T.SRGBColorSpace
+    map.anisotropy = 4
+    mesh.material = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, userData: { late: true } })
+  }
+  const { map } = mesh.material
+  // The printer reuses its mesh for different dimensions. Release the
+  // previous GPU storage before changing the size of that texture.
+  if (tray && mesh.userData.paper && paperCut(mesh.userData.paper) !== paperCut(id)) map.dispose()
+  inkSheet(map.image, id, s, tray)
+  map.needsUpdate = true
+  mesh.userData.paper = id
+  mesh.userData.mark = s.claimMark
+}
+
+// Keep the pinch area still. The free edge bows as it clears the roller,
+// then yields a little to the weight of the page.
+function bend(sheet, id) {
+  const { position } = sheet.attributes
+  const [width, height] = paperStock(id), cut = paperCut(id)
+  const stiff = cut === 'ticket' || cut === 'tag' || cut === 'envelope'
+  const depth = new Float32Array(position.count), curl = new Float32Array(position.count)
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i) * 1000, y = position.getY(i) * 1000
+    const top = Math.max(0, y - 18) / height, left = Math.max(0, -x - 36) / width
+    depth[i] = position.getZ(i)
+    curl[i] = (stiff ? .22 : 1) * (.013 * left ** 2 - .042 * top ** 2 - .011 * top * left)
+  }
+  let last
+  return amount => {
+    // Breathing can move the corner by less than a pixel for many frames.
+    amount = Math.round(amount * 64) / 64
+    if (amount === last) return
+    last = amount
+    for (let i = 0; i < position.count; i++) position.setZ(i, depth[i] + curl[i] * amount)
+    position.needsUpdate = true
+    sheet.computeVertexNormals()
+  }
+}
+
+export function paperModel(id = 'fax', s = {}) {
+  const sheet = paperShape(id).applyMatrix4(grip(id))
+  const mesh = new T.Mesh(sheet, plain())
+  printSheet(mesh, id, s)
+  if (id !== 'reply') {
+    mesh.userData.bend = bend(sheet, id)
+    mesh.userData.bend(1)
+  }
+  return mesh
 }

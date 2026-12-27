@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { play } from '../src/gameMode.js'
-import { paperCut } from '../src/paperHand.js'
+import { paperCut, paperModel } from '../src/paperHand.js'
+import { inkSheet } from '../src/paperPrint.js'
 import { paperIds } from '../src/paperPlan.js'
 import { faxOrigin } from '../src/mineToken.js'
 import { snowPlay } from '../src/snowPlay.js'
@@ -89,6 +90,15 @@ test('one fitted page per cut, restored after handing over an item in either fra
       snow.takeInHand(id)
       snow.step(.5)
       const page = show(), cut = paperCut(id)
+      assert.equal(page.userData.paper, id)
+      const { map } = page.material, version = map.version
+      assert.ok(map.isCanvasTexture)
+      assert.equal(show().material.map.version, version, 'idle frames reuse the print')
+      const { fingers } = page.parent.children[0].geometry.userData
+      for (const { curve, radius } of fingers.slice(0, 4))
+        assert.ok(curve.getPoint(1).z + radius < 0, id + ' fingertip through face')
+      const thumb = fingers.at(-1)
+      assert.ok(Math.abs(thumb.curve.getPoint(1).z - thumb.radius) < .004, id + ' thumb contact')
       if (pages.has(cut)) assert.equal(page, pages.get(cut))
       pages.set(cut, page)
       assert.ok(page.isMesh && page.visible && !page.children.length && !Array.isArray(page.material), id)
@@ -105,4 +115,50 @@ test('one fitted page per cut, restored after handing over an item in either fra
     s.handoff = null
     assert.equal(show(), last)
   }
+})
+
+test('a loose sheet bends away from the glove without changing the printing or the pinch', () => {
+  const page = paperModel('fax'), { bend } = page.userData
+  const { position } = page.geometry.attributes, { version } = page.material.map
+  bend(0)
+  const flat = position.clone()
+  bend(1)
+  let moved = 0, pinned = 0
+  for (let i = 0; i < position.count; i++) {
+    const distance = Math.abs(position.getZ(i) - flat.getZ(i))
+    if (position.getX(i) > -.03 && Math.abs(position.getY(i)) < .016) {
+      pinned++
+      assert.equal(distance, 0)
+    }
+    if (distance > .01) moved++
+  }
+  assert.ok(pinned && moved)
+  assert.equal(page.material.map.version, version)
+  bend(0)
+  assert.deepEqual(position.array, flat.array)
+})
+
+test('hand prints distinguish all papers and keep the personal strokes without transcribing clues', () => {
+  function print(id, s) {
+    const strokes = []
+    const context = new Proxy({}, {
+      get: (_, k) => (...args) => {
+        if (k === 'createLinearGradient') return { addColorStop() {} }
+        assert.notEqual(k, 'fillText')
+        assert.notEqual(k, 'strokeText')
+        strokes.push([k, ...args])
+      },
+      set: (_, k, value) => { strokes.push([k, value]); return true },
+    })
+    inkSheet({ getContext: () => context }, id, s)
+    return JSON.stringify(strokes)
+  }
+  const mine = { claimMark: 'moon', pencil: [0, 700, -1, 3000, 16000] }
+  assert.equal(new Set(paperIds.map(id => print(id, mine))).size, paperIds.length)
+  for (const id of ['duplicate', 'reply']) {
+    assert.notEqual(print(id, mine), print(id, { ...mine, claimMark: 'fish' }))
+    assert.notEqual(print(id, mine), print(id, { ...mine, pencil: [0, 4000] }))
+    assert.equal(print(id, {}), print(id, { pencil: [-1, 10] }))
+  }
+  assert.equal(print('fax', {}), print('fax', mine))
 })

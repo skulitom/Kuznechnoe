@@ -7,7 +7,8 @@ import { flatDepth, flatStep, furniture } from './flatPlan.js'
 import { printerButton, studyPrinter } from './flatStudy.js'
 import { gloss, merge, part, plain } from './foodParts.js'
 import { story } from './gameMode.js'
-import { paperOrigin, paperShape } from './paperHand.js'
+import { paperOrigin, paperShape, printSheet } from './paperHand.js'
+import { printerSheet } from './paperStock.js'
 import { powered } from './powerCut.js'
 import { printerRate, printerSpectrum } from './printerSignal.js'
 import { halfWidth, rise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
@@ -23,7 +24,16 @@ const trayDepth = studyPrinter.d + .14
 const [trayX, trayZ] = stairPoint(halfWidth + studyPrinter.x, -flatDepth - trayDepth)
 export const printerTray = { x: trayX, y: floor + .82, z: trayZ }
 const tilt = new T.Euler(-.035, -stairBay.angle, 0, 'YXZ'), feedStep = .06
-export const faxOrigin = paperOrigin(printerTray, tilt, 3 * feedStep)
+
+// Lift the sheet from the last visible roller position, even if the key
+// is pressed between two frames. An unseen or finished sheet is fully out.
+export function printerOrigin(s, id = 'fax') {
+  const feed = s.printerFeed
+  const distance = feed?.id === id && feed.day === (s.watch?.day ?? 1) ? feed.distance : 3 * feedStep
+  return paperOrigin(printerTray, tilt, distance, id)
+}
+export const faxOrigin = printerOrigin({})
+
 const atDesk = s => story() && !s.hasToken && !s.neural && inStudy(s)
 const waiting = s => s.claimStage === 'sent' && atDesk(s)
 const returning = s => s.claimStage === 'return' || s.claimStage === 'pending' && s.checkedDate > 0 &&
@@ -95,7 +105,7 @@ function deskTarget(s, eye, offBy, at, along, from, page) {
   const off = offBy(at)
   if (page) {
     if (off < .05 + Math.atan2(.18, distance)) {
-      if (page === 'slip' || page === 'return') return { kind: 'slip', what: page === 'slip' ? 'fax' : 'reply', at, off }
+      if (page === 'slip' || page === 'return') return { kind: 'slip', what: printerSheet(page), at, off }
       return { kind: 'quarry', what: page, at, off }
     }
   } else if (off < .05 + Math.atan2(.115, distance)) return { kind: 'token', what: mineToken, at, off }
@@ -145,12 +155,12 @@ function buttonLight() {
 }
 
 export function tokenView(scene, reduced = false) {
-  let model, slip, copy, lamp, start, fedDay, fedPage, stamp
+  let model, slip, copy, lamp, fedDay, fedPage, feeding, stamp
   const showCarbon = deskCarbonView(scene)
   const showHandles = carbonDoorView(scene, reduced)
   const stock = {}
   // The two surfaces have different local units and face opposite directions.
-  function impress(mark, surface) {
+  function impress(mark, surface, page) {
     if (!stamp || stamp.name !== mark) {
       stamp?.removeFromParent()
       stamp?.geometry.dispose()
@@ -158,15 +168,17 @@ export function tokenView(scene, reduced = false) {
       stamp.name = mark
     }
     stamp.visible = true
-    if (stamp.parent === surface) return
+    if (stamp.parent === surface && stamp.userData.page === page) return
+    stamp.userData.page = page
     surface.add(stamp)
     if (surface === model) {
       stamp.position.set(70, 0, .6)
       stamp.scale.setScalar(.7)
       stamp.rotation.set(0, 0, -.17)
     } else {
-      stamp.position.set(.042, .001, .032)
-      stamp.scale.setScalar(.001)
+      if (page === 'return') stamp.position.set(.044, .0014, .124)
+      else stamp.position.set(page === 'earnings' ? .02 : .042, .0014, .032)
+      stamp.scale.setScalar(page === 'return' ? .001 : .00075)
       stamp.rotation.set(-Math.PI / 2, Math.PI, 0, 'YXZ')
     }
   }
@@ -187,6 +199,7 @@ export function tokenView(scene, reduced = false) {
     if (slip) slip.visible = !!page && !second && fed
     const press = second && s.weighbill === 3
     if (copy) copy.visible = second && fed && !press
+    if (s.printerFeed && (!fed || press)) s.printerFeed = undefined
     if (!page || press) return
     let paper = second ? copy : slip
     const received = second ? s.printerCopy : fedToday(s, page)
@@ -197,28 +210,32 @@ export function tokenView(scene, reduced = false) {
         const heading = Math.atan2(s.x - trayX, s.z - trayZ)
         if (Math.cos(s.yaw - heading) <= .76) return
       }
-      const kind = ticket || report ? 'report' : page
-      const shape = stock[kind] ??= paperShape(kind)
+      const id = printerSheet(page)
+      const shape = stock[page] ??= paperShape(page)
       if (!paper) {
         scene.add(paper = new T.Mesh(shape, plain()))
         paper.rotation.copy(tilt)
       } else paper.geometry = shape
+      printSheet(paper, id, s, true)
       if (second) copy = paper
       else slip = paper
       fedDay = morning
       fedPage = page
       paper.visible = true
-      start = received ? s.printerUntil / 1000 - 3 / printerRate : time
+      const start = received ? (s.printerUntil ?? 0) / 1000 - 3 / printerRate : time
+      feeding = { id, day: morning, start, distance: 0 }
     }
-    if ((ticket || folded || report && s.hasMail && !s.hasNotice) && marks.includes(s.claimMark)) impress(s.claimMark, paper)
-    if (start !== undefined) {
-      const t = reduced ? 3 : Math.min(3, Math.max(0, (time - start) * printerRate))
+    if ((ticket || folded || report && s.hasMail && !s.hasNotice) && marks.includes(s.claimMark)) impress(s.claimMark, paper, page)
+    if (feeding) {
+      const t = reduced ? 3 : Math.min(3, Math.max(0, (time - feeding.start) * printerRate))
       const step = Math.floor(t)
       const feed = feedStep * (step + T.MathUtils.smoothstep(t - step, 0, .78))
       paper.position.copy(printerTray)
       paper.translateZ(-feed)
-      if (t === 3) start = undefined
+      feeding.distance = feed
+      if (t === 3) feeding = undefined
     }
+    if (s.printerFeed !== feeding) s.printerFeed = feeding
     if (received && !report && s.printerUntil > time * 1000 && powered(s)) {
       lamp ??= buttonLight()
       if (lamp.parent !== paper) paper.add(lamp)

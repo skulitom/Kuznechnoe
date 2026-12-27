@@ -217,8 +217,9 @@ import { deckId, isTape, tapeNumber } from './tapeList.js'
 import { toolOf } from './fitPlan.js'
 import { advanceSample, discoveryLog } from './crewSave.js'
 import { storyClock } from './storyClock.js'
-import { faxOrigin, printerApproach, printerTarget, printerTray, tokenTarget } from './mineToken.js'
+import { printerApproach, printerOrigin, printerTarget, printerTray, tokenTarget } from './mineToken.js'
 import { isPaper } from './paperPlan.js'
+import { printerSheet } from './paperStock.js'
 import { hasLight } from './wornTools.js'
 import { scalePoint } from './quarryPath.js'
 import { matchStep, scaleMarks, spareJaw, syncSpareJaw, worksLabel, worksSheet, worksTarget } from './quarryShift.js'
@@ -2765,15 +2766,15 @@ function openWorks(kind, at) {
   if (kind === 'dispatch' && quarryStage(s.discoveries, bag)) {
     if (worksTarget(s, walkEye, offBy)?.what !== kind) return
     const owned = bag.hasPaper('workOrder')
-    if (receivePaper('workOrder') && owned) examine()
+    if (receivePaper('workOrder', owned ? undefined : at) && owned) examine()
     return
   }
   const atPrinter = () => printerTarget(s, walkEye, offBy)?.what === kind
   if (kind === 'printer' || kind === 'mail' || kind === 'earnings' || kind === 'ticket') {
     if (!atPrinter() || kind === 'ticket' && !s.overnight?.gear) return
     if (kind !== 'printer' || bag.weighbill !== 3) {
-      const sheet = kind === 'printer' ? 'waybill' : kind === 'ticket' ? 'benchTicket' : kind
-      return receivePaper(sheet, faxOrigin)
+      const sheet = printerSheet(kind)
+      return receivePaper(sheet, printerOrigin(s, sheet))
     }
   }
   let step = 3, bits = s.discoveries
@@ -2817,7 +2818,7 @@ function openWorks(kind, at) {
         sound: id => ambience.forage(id, at),
         printed: () => {
           modal.close()
-          receivePaper('counterfoil', faxOrigin)
+          receivePaper('counterfoil', printerOrigin(s, 'counterfoil'))
         },
         back: () => {
           render()
@@ -2837,7 +2838,7 @@ function openWorks(kind, at) {
         if (!bag.fileWeighing(2)) return failed()
         ambience.forage('clunk', at)
         modal.close()
-        return receivePaper('meterStrip')
+        return receivePaper('meterStrip', at)
       }
       ambience.forage('clink', at, .45)
       render()
@@ -2852,7 +2853,7 @@ function openWorks(kind, at) {
         discover(clues.weighed)
         drawPins = pins()
         modal.close()
-        return receivePaper('rubbing')
+        return receivePaper('rubbing', at)
       }
       render()
     }
@@ -3091,7 +3092,7 @@ function interact(expected) {
     if (!claimInReach(kind, what)) return
     const id = kind === 'slip' ? what : kind === 'claim' && lidPaper(bag, what)
     if (!id) showClaim(kind, what, at)
-    else if (!bag.hasPaper(id)) receivePaper(id, kind === 'slip' ? faxOrigin : at, id === 'duplicate' ? binKey(what) : undefined)
+    else if (!bag.hasPaper(id)) receivePaper(id, kind === 'slip' ? printerOrigin(s, id) : at, id === 'duplicate' ? binKey(what) : undefined)
     else if (s.paper === id && (id === 'envelope' || id === 'reply')) showClaim(kind, what, at)
     else {
       if (s.paper !== id) take(id)
@@ -3279,14 +3280,14 @@ function writeNotebook(by) {
   held.innerHTML = notebookPage({ top, level: player.surface(top.x, top.z), entries: summits.entries(id), mine: summits.mine, ready: summits.ready(id), named: !!tuning.name })
   const canRead = () => readingNotebook() && !turningDay && !friends.waiting
   insertSketch(held, id, bag, canRead, kind => ambience.forage(kind, s), () => {
-    if (story()) receivePaper('summitSketch', top)
+    if (story()) receivePaper('summitSketch', ground(top, .6))
   })
   if (onFoot() && id === 'cliff' && bag.neural) {
     held.querySelector('h2').insertAdjacentHTML('afterend',
       '<div class="paperFold">' + notebookInsert(bag.hasPaper('summitCopy')) + '</div>')
     held.querySelector('[data-carbon]').onclick = () => {
       if (!canRead() || !bag.neural) return
-      if (!receivePaper('summitCopy', top)) return
+      if (!receivePaper('summitCopy', ground(top, .6))) return
       friends.discover(clues.copy)
       modal.close()
     }

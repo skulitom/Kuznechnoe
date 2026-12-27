@@ -8,7 +8,9 @@ import { tokenView } from '../src/mineToken.js'
 import { stairBay, stairPoint } from '../src/stairPlan.js'
 import { stairwell } from '../src/stairwell.js'
 import { spot } from '../src/teaPlan.js'
+import { installCanvas } from './pageParts.mjs'
 
+installCanvas()
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
 

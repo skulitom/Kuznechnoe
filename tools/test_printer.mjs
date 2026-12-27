@@ -8,10 +8,13 @@ import { bedside, restingPlaces } from '../src/flatSeats.js'
 import { printerButton } from '../src/flatStudy.js'
 import { forageLevel, forageSound } from '../src/forageSound.js'
 import { play } from '../src/gameMode.js'
-import { mineToken, printerApproach, printerTarget, printerTray, tokenTarget, tokenView } from '../src/mineToken.js'
+import { faxOrigin, mineToken, printerApproach, printerOrigin, printerTarget, printerTray, tokenTarget, tokenView } from '../src/mineToken.js'
+import { paperModel } from '../src/paperHand.js'
 import { printerRate } from '../src/printerSignal.js'
 import { halfWidth, rise, stairBay, stairPoint } from '../src/stairPlan.js'
+import { installCanvas } from './pageParts.mjs'
 
+installCanvas()
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
 const floor = stairBay.sill + flatStep * rise
@@ -21,6 +24,38 @@ const place = (x, d) => {
   const [X, Z] = stairPoint(halfWidth + x, -flatDepth - d)
   return face({ x: X, z: Z })
 }
+
+test('the first frame in hand matches every sheet at the last visible roller position', () => {
+  const point = (mesh, i) => new T.Vector3().fromBufferAttribute(mesh.geometry.attributes.position, i).applyMatrix4(mesh.matrixWorld)
+  const later = { neural: true, hasToken: true }
+  for (const [id, change] of Object.entries({
+    fax: {}, reply: { claimStage: 'return', claimMark: 'pine' }, waybill: { ...later, weighbill: 2 },
+    earnings: { ...later, hasEarnings: true }, mail: { ...later, hasMail: true }, benchTicket: { ...later, benchFare: 'tray' },
+  })) {
+    const s = { ...place(5.25, -2.8), ...change }, scene = new T.Scene(), show = tokenView(scene)
+    const held = paperModel(id, s), full = printerOrigin(s, id)
+    held.userData.bend?.(0)
+    assert.ok(printerApproach(s, 1000))
+    for (const time of [1, 1.22, 1.45, 2.6]) {
+      show(s, time)
+      const [sheet] = scene.children, pose = printerOrigin(s, id)
+      assert.equal(sheet.userData.paper, id)
+      held.position.copy(pose)
+      held.quaternion.copy(pose.rotation)
+      held.updateMatrixWorld()
+      sheet.updateMatrixWorld()
+      const n = sheet.geometry.attributes.position.count
+      assert.equal(held.geometry.attributes.position.count, n)
+      for (let i = 0; i < n; i++)
+        assert.ok(point(held, i).distanceTo(point(sheet, i)) < 1e-6, id)
+      if (time < 2) {
+        assert.notDeepEqual(pose, full)
+        assert.deepEqual(printerOrigin({ ...s, watch: { day: 2 } }, id), full)
+        if (id !== 'fax') assert.deepEqual(printerOrigin(s, 'fax'), faxOrigin)
+      } else assert.deepEqual(pose, full)
+    }
+  }
+})
 
 test('getting up is silent, the first approach is personal and does not itself read anything', () => {
   const [bed] = restingPlaces(bedside).beds
@@ -112,12 +147,23 @@ test('the reply can follow the first fax on the same day and only lifting it exp
   assert.equal(atLamp().what, mineToken)
   Object.assign(s, { neural: true, hasToken: true, hasEarnings: true, mains: 1 })
   show(s, 9)
-  const report = page.geometry
+  const report = page.geometry, ink = page.material.map
+  const size = geometry => {
+    const box = new T.Box3().setFromBufferAttribute(geometry.attributes.position).getSize(new T.Vector3())
+    return [box.x, box.z].map(m => Math.round(1000 * m))
+  }
   assert.notEqual(report, reply)
   assert.notEqual(report, fax, 'the earnings sheet must not show the bin or the paired stamps')
+  assert.deepEqual(size(report), [100, 168])
+  const version = ink.version
+  show(s, 9.25)
+  assert.equal(ink.version, version)
   Object.assign(s, { hasEarnings: false, hasMail: true })
   show(s, 10)
-  assert.equal(page.geometry, report)
+  assert.notEqual(page.geometry, report)
+  assert.deepEqual(size(page.geometry), [156, 96])
+  assert.equal(page.material.map, ink)
+  assert.ok(ink.version > version)
 })
 
 test('the turned corner, brass rim and blue copy are visible from the front of the real desk', () => {
@@ -238,6 +284,7 @@ test('software rendering retires the cue and reduced motion uses a stationary li
     show(s, 3)
     const [sheet] = scene.children, [lamp] = sheet.children
     assert.equal(sheet.position.distanceTo(printerTray) > .179, reduced)
+    if (reduced) assert.deepEqual(printerOrigin(s, 'fax'), faxOrigin)
     timing.drawn(3000, true)
     assert.equal(timing.animationDue(3100), !reduced)
     if (reduced) assert.equal(lamp.rotation.y, 0)
@@ -284,7 +331,7 @@ test('a quarry ticket feeds once, leaves the earnings sheet readable and respect
   assert.equal(aim(), undefined)
 })
 
-test('personal overnight post can wake the printer on its own and shares a sheet with the day’s earnings', () => {
+test('overnight post wakes the printer and its stamp fits the narrower earnings sheet', () => {
   const s = { ...place(5.25, -2.8), claimStage: 'sent', claimMark: 'pine', hasToken: true, neural: true,
     hasMail: true, printerDay: 1, watch: { day: 2 }, mains: 0 }
   const page = () => printerTarget(s, () => floor + 1.62, () => 0)?.what
@@ -301,6 +348,13 @@ test('personal overnight post can wake the printer on its own and shares a sheet
   assert.equal(page(), 'mail')
   s.hasEarnings = true
   assert.equal(page(), 'earnings')
+  show(s, 2.9)
+  const stamp = scene.getObjectByName('pine')
+  assert.ok(stamp.visible)
+  stamp.updateMatrix()
+  const ink = new T.Box3().setFromBufferAttribute(stamp.geometry.attributes.position).applyMatrix4(stamp.matrix)
+  const stock = new T.Box3().setFromBufferAttribute(stamp.parent.geometry.attributes.position)
+  assert.ok(ink.min.x > stock.min.x && ink.max.x < stock.max.x && ink.min.z > stock.min.z && ink.max.z < stock.max.z)
   s.hasMail = false
   show(s, 3)
   assert.ok(!scene.getObjectByName('pine')?.visible)

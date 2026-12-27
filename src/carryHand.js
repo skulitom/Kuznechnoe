@@ -33,7 +33,7 @@ import { blowTime, breathAt, breathFor, fluffLeft, puffBelow, puffReach } from '
 import { steamer } from './kitchenSpace.js'
 import { flow } from './liquid.js'
 import { foodModel } from './foodModel.js'
-import { paperCut, paperModel } from './paperHand.js'
+import { paperCut, paperModel, printSheet } from './paperHand.js'
 import { food, isFood, mealPose, mealTime, openTime, plated, remainder, remains, sealed, swallow } from './foodPlan.js'
 import { lasts, lineOut, rodId, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
@@ -567,10 +567,12 @@ export function carryView(camera, ball) {
       if (!['clocks', 'leaves', 'sticks', 'burs'].includes(id)) gathered[id].rotation.y = .5
     },
     meal(id) { if (!meals[id]) group.add(meals[id] = foodHand(id)) },
-    paper(id) {
+    paper(id, s) {
       const cut = paperCut(id)
-      if (!papers[cut]) group.add(papers[cut] = carryHand(['edge', cut === 'strip'], paperModel(id), 'paper-' + cut))
+      if (!papers[cut]) group.add(papers[cut] = carryHand(['edge', cut === 'strip', .0014], paperModel(id, s), 'paper-' + cut))
       sheet = papers[cut]
+      const { item } = sheet.userData
+      if (item.userData.paper !== id || item.userData.mark !== s.claimMark) printSheet(item, id, s)
     },
     palm() {
       if (palm) return
@@ -941,7 +943,7 @@ export function carryView(camera, ball) {
     for (const id in meals) meals[id].visible = id === meal
     if (sheet) sheet.visible = false
     if (paper) {
-      make.paper(paper)
+      make.paper(paper, s)
       sheet.visible = true
     }
     sleeves(s.worn)
@@ -1041,9 +1043,9 @@ export function carryView(camera, ball) {
       spot.sub(mouth.applyQuaternion(other.quaternion).multiplyScalar(size))
       other.position.set(-h * .62 * wide, -h * (wait ? 1.02 + .56 * low : 1.62), -.43).lerp(spot, up)
     } else if (paper) {
-      group.scale.setScalar(h * Math.min(2.65, camera.aspect * 3.6))
-      group.position.set(h * camera.aspect * (.64 - .04 * narrow), h * (-.57 + .16 * narrow), -.43)
-      group.rotation.set(.24, -.32, -.13)
+      group.scale.setScalar(h * Math.min(2.99, camera.aspect * 3.64))
+      group.position.set(h * camera.aspect * (.63 - .025 * narrow), h * (-.57 + .15 * narrow), -.43)
+      group.rotation.set(.13, -.24, -.09)
     } else if (meal) {
       const { kind, way, lips, show, piece, crumb, portions } = meals[meal].userData, age = s.mealAge ?? Infinity
       const eating = age < mealTime[way], now = reduced || !eating ? Infinity : age, jaw = eating ? .008 * Math.sin(15 * age) : 0
@@ -1398,6 +1400,16 @@ export function carryView(camera, ball) {
     const steady = data.level || data.way === 'drink' || data.kind === 'cup' || mouthful[finds]
     const suspended = data.kind === 'handle' || data.kind === 'bar' || data.kind === 'coil'
     const drift = sway(s, play, !reduced && !follow && data.kind !== 'rod', steady, suspended)
+    if (paper) {
+      const caught = reduced ? 1 : smooth(age, contactTime, .25)
+      const settle = reduced ? 0 : caught * (1 - smooth(age, .25, .43))
+      // Bring the print towards the eyes as the wrist turns, then lower
+      // it clear of the sightline. The trailing corner lags behind.
+      group.position.x -= h * camera.aspect * .08 * settle
+      group.position.y += h * .095 * settle
+      group.rotation.z += .06 * settle
+      data.item.userData.bend?.(caught + .56 * settle - 3 * (drift?.y || 0) * caught)
+    }
     // Steady the load on the way to the lips. Repeated bites and gulps
     // start partway through the action and must not restart the sway.
     let free = 1

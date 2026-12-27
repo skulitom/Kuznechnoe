@@ -8,7 +8,9 @@ import { beds, flatBlocked, flatDepth, flatStep, monitor } from '../src/flatPlan
 import { play } from '../src/gameMode.js'
 import { mineToken, printerTarget, printerTray, tokenTarget, tokenView } from '../src/mineToken.js'
 import { halfWidth, rise, stairBay, stairPoint } from '../src/stairPlan.js'
+import { installCanvas } from './pageParts.mjs'
 
+installCanvas()
 const base = stairBay.sill + flatStep * rise, eye = () => base + 1.62
 function study(u, d, aim = mineToken) {
   const [x, z] = stairPoint(halfWidth + u, -flatDepth - d)

@@ -321,10 +321,13 @@ export const grips = {
   // By the edge of a packet, a bar or a slice: the fingers lie flat behind it
   // and the thumb in front. It counts as endless, so that no finger curls over.
   // A plate or a pie lies on the fingers, which then point away from the walker.
-  edge(touch, flat = false) {
+  edge(touch, flat = false, clearance = 0) {
     const side = min(.036, max(.012, touch.reach(-.03, .012))), near = surface(touch, side, 1), far = surface(touch, side, -1)
     const solid = (x, y, z) => {
-      const [front, a] = near.reach(x, y), [back, b] = far.reach(x, y), over = x - side, off = max((z - front) / a, (back - z) / b)
+      const [front, a] = near.reach(x, y), [back, b] = far.reach(x, y), over = x - side
+      // On a thin sheet even the usual millimetre of compression lets
+      // the wool poke through the ink. Leave that room on the far side.
+      const off = max((z - front) / a, (back - clearance - z) / b)
       return over > 0 ? hypot(over, max(0, off)) : max(over, off)
     }
     const front = near.reach(0, -.01)[0], behind = min(...[.01, -.012, -.034].map(y => far.reach(side - .014, y)[0])), deep = (front - behind) / 2, thick = deep > .034

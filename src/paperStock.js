@@ -19,3 +19,6 @@ const stock = {
   note: [132, 138, 0xf5ebc7], order: [143, 165, 0xd2dfb4],
 }
 export const paperStock = id => stock[paperCut(id)]
+
+const tray = { slip: 'fax', return: 'reply', printer: 'waybill', ticket: 'benchTicket' }
+export const printerSheet = page => tray[page] ?? page

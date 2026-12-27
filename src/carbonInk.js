@@ -10,6 +10,8 @@ const drawings = {
   fish: [[[-27, 0], [-18, 12], [-5, 16], [8, 11], [17, 0], [8, -10], [-5, -15], [-18, -12], [-27, 0]],
     [[17, 0], [27, 13], [27, -13], [17, 0]], [[-6, 15], [-2, 6], [-2, -6], [-6, -15]], [[-15, 3], [-13, 3]]],
 }
+export const carbonStrokes = mark => drawings[mark]
+
 export function carbonInk(mark) {
   const bits = []
   for (const line of drawings[mark]) {
