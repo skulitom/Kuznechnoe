@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { readUse, writeUse } from '../src/busyPlan.js'
+import { discoveryList, fieldNotes } from '../src/fieldNotes.js'
+import { play } from '../src/gameMode.js'
+import { english, toggleLanguage } from '../src/language.js'
+import { sameOffer } from '../src/offers.js'
+import { pocket } from '../src/pocket.js'
+import { sidingLanding, sidingPlay, sidingLabel } from '../src/pressSiding.js'
+import { pressBoard, pressLandings, pressMachine, pressPoint } from '../src/pressSidingPlan.js'
+import { standing } from '../src/walkView.js'
+import { installCanvas } from './pageParts.mjs'
+
+installCanvas()
+test.beforeEach(() => play('tuesday'))
+test.afterEach(() => {
+  if (english) toggleLanguage()
+  play('explore')
+})
+
+function visit() {
+  const s = { mode: 'walk', watch: { day: 1 }, ...pressPoint(pressBoard, .45, 0, 1.08), yaw: 2, pitch: .3 }
+  let raw = '{}'
+  const load = () => pocket(undefined, () => ({ getItem: () => raw, setItem: (_, next) => { raw = next } }), null)
+  const bag = load(), sounds = []
+  const siding = sidingPlay({ s, bag, eye: () => s.y + 1.77, offBy: () => 0, sound: name => sounds.push(name) })
+  const player = {
+    surface: (x, z) => x === s.x && z === s.z && s.seat ? s.seat.y : x > 1000 ? pressMachine.y : pressBoard.y,
+    start: (x, z) => ({ x, z }),
+    rest(seat) { s.seat = seat; Object.assign(s, { x: seat.x, z: seat.z, yaw: seat.lookYaw }) },
+    toggleSeat() { Object.assign(s, s.seat.exit); s.seat = null },
+  }
+  const train = { perch: () => ({ x: 727, z: 1032, y: 14.4, yaw: 2, lookYaw: 3, pitch: .2 }) }
+  const step = (dt = .1, others = [], turning = false) => siding.step(dt, train, player, others, 0, turning)
+  const use = (part = siding.target()) => siding.use(part, train, player, [], 0)
+  const peer = at => ({ ...at, use: readUse(writeUse(at), at), slot: 1 })
+  step()
+  return { s, bag, load, sounds, player, train, step, use, target: siding.target, peer }
+}
+
+test('ring and board are separate choices. A stale tap or an occupied seat cannot book a trip', () => {
+  const { s, bag, player, target, step, use } = visit()
+  const ring = target()
+  assert.equal(ring.act, 'ring')
+  assert.ok(use())
+  assert.equal(target(), undefined)
+  s.shunt.phase = 'boarding'
+  step()
+  assert.equal(target().act, 'board')
+  assert.ok(!sameOffer(ring, target()))
+  assert.ok(!use(ring))
+  const start = standing(s, player)
+  assert.ok(use())
+  assert.equal(s.seat.wait, Infinity)
+  assert.deepEqual(standing(s, player), start)
+  const down = target()
+  assert.ok(use(down))
+  assert.ok(!s.seat && !bag.knows('granite-run'))
+  assert.ok(use())
+  s.shunt.phase = 'rolling'
+  step()
+  assert.ok(!use(down))
+  assert.ok(s.seat.wagon)
+  s.shunt.phase = 'arrived'
+  step()
+  assert.ok(!s.seat && bag.knows('granite-run') && !bag.knows('day-press'))
+  assert.equal(target().act, 'print')
+})
+
+test('ringing for a friend shares one train, with no automatic boarding or discoveries', () => {
+  const { s, sounds, target, step, peer, bag } = visit()
+  const p = peer(target().at)
+  step(.1, [{ ...p, busy: 'away' }])
+  assert.ok(!s.shunt)
+  step(.1, [p])
+  step(.1, [p])
+  assert.equal(s.shunt.direction, 1)
+  assert.deepEqual(sounds, ['clink'])
+  assert.ok(!s.seat && !bag.knows('granite-run'))
+  s.watch.day++
+  step()
+  assert.ok(!s.shunt)
+  assert.equal(target().act, 'ring')
+})
+
+test('a proof carries the pending scratch before dawn, the same stroke afterwards and no free ticket', () => {
+  const { s, step, load, bag, target, use } = visit()
+  Object.assign(s, pressLandings(1)[0])
+  const line = [10, 250, 300, -1, 279]
+  assert.ok(bag.scratchLoad(line))
+  assert.equal(target().act, 'print')
+  const ru = sidingLabel(target())
+  toggleLanguage()
+  assert.notEqual(ru, sidingLabel(target()))
+  assert.ok(use())
+  assert.deepEqual(s.pressInk, line)
+  assert.ok(!target() && !bag.knows('day-press'))
+  for (let i = 0; i < 36; i++) step()
+  assert.equal(s.pressCycle, 1)
+  assert.ok(load().knows('day-press'))
+  assert.ok(fieldNotes({}, bag, 'rail').some(n => n.id === 'day-press'))
+  assert.deepEqual(discoveryList({}, bag), [])
+  assert.deepEqual(bag.loadPending, line)
+  assert.ok(!bag.knows('granite-run') && !bag.trainReady(1))
+  bag.nextDay()
+  s.watch.day++
+  step()
+  assert.equal(s.pressCycle, undefined)
+  assert.ok(use())
+  assert.deepEqual(s.pressInk, line)
+  assert.ok(!bag.loadPending)
+})
+
+test('a neighbour can operate the press without writing my notebook', () => {
+  const { s, step, target, peer, bag } = visit()
+  Object.assign(s, pressLandings(1)[0])
+  const p = peer(target().at)
+  step(.1, [p])
+  assert.ok(s.pressCycle > 0)
+  for (let i = 0; i < 36; i++) step()
+  assert.equal(s.pressCycle, 1)
+  assert.ok(!bag.knows('day-press'))
+  assert.equal(target().act, 'print')
+})
+
+test('different seats have separate landing places and no one lands inside a blocked spot', () => {
+  const { player } = visit()
+  for (const direction of [1, -1]) {
+    const spots = pressLandings(direction)
+    for (let slot = 0; slot < 4; slot++) assert.equal(sidingLanding(direction, player, [], slot), spots[slot])
+    const others = [{ ...spots[0], slot: 1, told: spots[1] }]
+    assert.equal(sidingLanding(direction, player, others, 0), spots[2])
+    const blocked = { ...player, start: () => ({ error: 'wall' }) }
+    assert.equal(sidingLanding(direction, blocked, [], 0), undefined)
+  }
+})

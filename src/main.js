@@ -258,6 +258,8 @@ import { samovarLabel, samovarPlay } from './samovar.js'
 import { teaLiftLabel, teaLiftPlay } from './teaLift.js'
 import { coachLabel, coachPlay } from './coachGlass.js'
 import { hatchLabel, hatchPlay, openLoad, ridePrint, trainLabel } from './loadHatch.js'
+import { sidingLabel, sidingPlay } from './pressSiding.js'
+import { pressBlocks } from './pressSidingPlan.js'
 import { loadHatch, nearHatch } from './loadHatchPlan.js'
 import './loadHatch.css'
 import { makeFinder } from './pocketFinder.js'
@@ -1965,6 +1967,7 @@ const samovar = samovarPlay({ s, bag, eye: walkEye, offBy, sound: (...args) => a
 const teaLift = teaLiftPlay({ s, bag, eye: walkEye, offBy, travel, sound: (...args) => ambience.forage(...args) })
 const coach = coachPlay({ s, bag, eye: walkEye, offBy, travel,
   blocked: () => returnBlocked('coach'), sound: (...args) => ambience.forage(...args) })
+const siding = sidingPlay({ s, bag, eye: walkEye, offBy, sound: (...args) => ambience.forage(...args) })
 const loadTray = hatchPlay({ s, eye: walkEye, offBy, sound: (...args) => ambience.forage(...args) })
 function trailTarget() {
   if (bag.tishkaTrail === wholeTrail || s.mode !== 'walk' || s.tear || s.wave || s.binoculars || s.swimming || player.climbing) return
@@ -2469,6 +2472,7 @@ const providers = [
   teaLift.target,
   coach.target,
   loadTray.target,
+  siding.target,
   samovar.target,
   () => railwayTarget(s, bag, walkEye, offBy),
   () => writerRadioTarget(s, walkEye, offBy),
@@ -2633,6 +2637,7 @@ const providers = [
 ]
 function offer() {
   if (s.mode !== 'walk' || !player) return
+  if (s.seat?.wagon) return siding.target()
   if (s.seat?.cycle) return { kind: 'cycle', what: 'park', off: 0 }
   // With a cushion of the sofa in both arms there is only one thing to do.
   if (fort?.carrying()) {
@@ -3242,6 +3247,11 @@ function interact(expected) {
         syncNotebook()
       },
     })
+  } else if (kind === 'siding') {
+    if (turningDay || friends.waiting || !siding.use(prompt.shown, world.freight, player, friends.others, friends.slot)) return
+    prompt.clear()
+    friends.moved(true)
+    syncJump()
   } else if (kind === 'loadHatch') {
     if (turningDay || friends.waiting) return
     const act = loadTray.use(prompt.shown)
@@ -3611,6 +3621,9 @@ function syncDoor() {
   } else if (is('samovar') || is('teaLift')) {
     const name = is('teaLift') ? teaLiftLabel(here.act) : samovarLabel(here.act)
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Coffee, 17) + name
+  } else if (is('siding')) {
+    const name = sidingLabel(here)
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Hand, 17) + name
   } else if (is('carbonDoor') || is('coachGlass') || is('loadHatch')) {
     const name = is('loadHatch') ? hatchLabel(here.act) : is('coachGlass') ? coachLabel(here.act) : carbonLabel(here)
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Hand, 17) + name
@@ -5225,7 +5238,7 @@ async function start(resumeView) {
       ropes: (...at) => s.tied ? belaying.knots(...at) : ropes?.knots(...at), ropeBy: (...at) => s.tied ? belaying.stop(...at) : ropes?.by(...at),
       belay: { stop: (...at) => belaying.stop(...at), caught: () => belaying.caught(), draws: (...at) => belaying.draws(...at) }, wet: wetnessOf(water), tell: (kind, limb) => climbing?.tell(kind, limb) },
     // Small things meet the car and the cushions as they are drawn.
-    blocked: (x, z, drawn) => !drawn && (!!heavy?.blocks(x, z) || !!fort?.blocks(x, z) || !!snowmen?.blocks(x, z)) || !!world?.freight?.blocked(x, z) || !!world?.animals.blocks(x, z) || !!world?.picker && pickerBlocks(s.season, x, z, s),
+    blocked: (x, z, drawn) => !drawn && (!!heavy?.blocks(x, z) || !!fort?.blocks(x, z) || !!snowmen?.blocks(x, z)) || pressBlocks(x, z) || !!world?.freight?.blocked(x, z) || !!world?.animals.blocks(x, z) || !!world?.picker && pickerBlocks(s.season, x, z, s),
     movable: movables({ s, lying: () => tosses?.solid, heavy: () => heavy, fort: () => fort, snowmen: () => snowmen }) })
   ambience = walkAmbience(data, s, (muted) => {
     soundButton()
@@ -5989,6 +6002,14 @@ async function start(resumeView) {
     back.sync()
     watchComputer()
     if (simulate(dt, time, now, redraw.lastFrame)) dirty = true
+    const riding = s.seat?.wagon
+    if (siding.step(dt, world?.freight, player, friends.awake, friends.slot, turningDay)) {
+      dirty = true
+      if (riding) {
+        friends.moved(!s.seat?.wagon)
+        if (!s.seat?.wagon) syncJump()
+      }
+    }
     const hot = s.samovarHot
     if (samovar.step(dt, friends.awake, reduced, turningDay)) dirty = true
     if (hot !== s.samovarHot) prompt.clear()
@@ -6178,6 +6199,9 @@ async function start(resumeView) {
         ...(s.viewerGrade && { viewerGrade: s.viewerGrade }),
         ...(bag.craftGrade('flask') && { flask: bag.flask }),
         ...(s.watch && { samovar: { hot: !!s.samovarHot, pouring: !!s.samovarPour, rattling: !!s.samovarRattle } }),
+        ...(s.watch && { pressSiding: { act: prompt.shown?.kind === 'siding' ? prompt.shown.act : null,
+          direction: s.shunt?.direction ?? null, phase: s.shunt?.phase ?? null, riding: !!s.seat?.wagon,
+          cycle: s.pressCycle ?? null, mark: !!s.pressInk, printed: bag.knows('day-press'), visited: bag.knows('granite-run') } }),
         ...(s.watch && { loadHatch: { open: !!s.loadOpen, lit: !!s.loadLit, near: nearHatch(s),
           pending: !!bag.loadPending, printed: !!bag.loadInk, ready: s.trainReady,
           used: !!bag.calendar?.punched && bag.calendar.day === s.watch.day } }),

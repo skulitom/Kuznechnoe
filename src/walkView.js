@@ -3,9 +3,11 @@ import { sunUpper } from './sunPlan.js'
 
 // Store the ordinary lens even when the player looks through binoculars.
 export function standing(s, player) {
+  // The shunter runs only during play. On reload the last platform is safe.
+  const { x, z, yaw, pitch } = s.seat?.wagon ? s.seat.exit : s
   return {
-    x: s.x, z: s.z, yaw: s.yaw, pitch: s.pitch,
-    upper: s.sunUpper, roof: player.onRoof, y: player.surface(s.x, s.z), stairStep: s.stairStep,
+    x, z, yaw, pitch,
+    upper: s.sunUpper, roof: player.onRoof, y: player.surface(x, z), stairStep: s.stairStep,
     fov: s.binoculars?.fov ?? s.fov, autoLens: s.binoculars?.autoLens ?? s.autoLens, flashlight: s.flashlight,
   }
 }

@@ -111,9 +111,11 @@ export function seatView(state, camera, view) {
     camera.z += bulge * cos(state.yaw)
     camera.y += bulge
   }
+  // Clear the high steel side before swinging across the wagon rim.
+  const lift = m.wagon == null ? k : m.wagon ? k ** 5 : 1 - (1 - k) ** 5
   const yaw = state.yaw + m.turn * k, pitch = state.pitch + m.tilt * k
   camera.x += m.dx * k
-  camera.y += m.dy * k
+  camera.y += m.dy * lift
   camera.z += m.dz * k
   view.set(camera.x - sin(yaw) * cos(pitch), camera.y - sin(pitch), camera.z - cos(yaw) * cos(pitch))
 }

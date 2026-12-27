@@ -7,7 +7,7 @@ const cream = 0xf1d8a4, glass = 0x263946, red = 0xb53625
 
 // Build one indexed mesh for a whole car. Keep the ridges sharp and
 // paint the steel in the vertices, including the stencils and rust marks.
-function metalwork() {
+export function metalwork() {
   const vertices = [], colours = [], triangles = [], paint = new T.Color()
   function face(color, a, b, c, d) {
     const i = vertices.length / 3

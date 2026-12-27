@@ -1,0 +1,142 @@
+"""Ride the loaded train to the press. --friends lets a second player call it and stay behind."""
+import json
+import math
+import subprocess
+import sys
+
+from test_crew_load_hatch import scratch
+from test_crew_samovar import aim
+from test_crew_wake import morning
+from test_strand import browser, errors, state, sync_playwright, until, visit
+
+
+def plan():
+    return json.loads(subprocess.check_output(['node', '--input-type=module', '-e', """
+        import { pressBoard, pressExit, pressLandings, pressPoint } from './src/pressSidingPlan.js'
+        function site(at, direction) {
+            const landings = pressLandings(direction)
+            const eye = x => pressPoint(at, x, 1.77 + (at === pressBoard ? .165 : 0), 1.08)
+            return {bell:pressPoint(at,.45,1.35,-.21), host:eye(.45), guest:eye(-.65), landings}
+        }
+        console.log(JSON.stringify([site(pressBoard,-1), site(pressExit,1)]))
+    """], text=True))
+
+
+def distance(a, b):
+    return math.hypot(a['x'] - b['x'], a['z'] - b['z'])
+
+
+def use(p, act):
+    until(p, f"s.pressSiding?.act==='{act}'")
+    p.keyboard.press('e')
+
+
+def wait_for_train(p, direction):
+    cargo = 'gravel' if direction == 1 else 'empty'
+    until(p, f"s.pressSiding.direction==={direction} && s.pressSiding.phase==='boarding' && "
+             f"s.freight?.cargo==='{cargo}' && !s.freight.speed && !s.pressSiding.riding")
+
+
+def journey(host, route, direction, guest=None):
+    start, destination = route if direction == 1 else reversed(route)
+    aim(host, start['host'], start['bell'])
+    if guest:
+        aim(guest, start['guest'], start['bell'])
+        until(host, "s.pressSiding.act==='ring'")
+        observer = state(guest)
+    use(guest or host, 'ring')
+    wait_for_train(host, direction)
+    if guest:
+        wait_for_train(guest, direction)
+    use(host, 'board')
+    until(host, 's.pressSiding.riding')
+    if not guest and direction == 1:
+        use(host, 'down')
+        until(host, '!s.pressSiding.riding')
+        assert not state(host)['pressSiding']['visited']
+        use(host, 'board')
+        until(host, 's.pressSiding.riding')
+        print('Stepped down and boarded again while the wagons were stationary.', flush=True)
+    origin = state(host)
+    until(host, f"s.pressSiding.phase==='rolling' && s.pressSiding.riding && s.freight?.speed>0 && "
+                f"Math.hypot(s.x-{origin['x']},s.z-{origin['z']})>100")
+    halfway = state(host)
+    assert halfway['pressSiding']['act'] != 'down'
+    # The rider travels on the first wagon, a locomotive and half a wagon behind the buffers.
+    assert 20 < distance(halfway, halfway['freight']) < 29
+    assert distance(halfway, destination['bell']) > 50
+    if guest:
+        until(guest, f"s.pressSiding.phase==='rolling' && !s.pressSiding.riding && "
+                     f"t.players.some(q=>q.y>s.elevation+2 && Math.hypot(q.x-{origin['x']},q.z-{origin['z']})>80)")
+    print('Travelling with the', halfway['freight']['cargo'], 'wagons.', flush=True)
+    until(host, f"!s.pressSiding.riding && !s.seated && !s.jump && "
+                f"Math.hypot(s.x-{destination['bell']['x']},s.z-{destination['bell']['z']})<10")
+    landed = state(host)
+    assert any(distance(landed, at) < .08 for at in destination['landings']), landed['pressSiding']
+    assert landed['pressSiding']['visited'] and landed['watch']['day'] == 1
+    if guest:
+        until(guest, f"t.players.some(q=>Math.hypot(q.x-{landed['x']},q.z-{landed['z']})<.08)")
+        assert distance(observer, state(guest)) < .08
+
+
+def print_sample(host, guest=None):
+    assert not state(host)['pressSiding']['printed']
+    use(host, 'print')
+    until(host, 's.pressSiding.printed')
+    printed = state(host)
+    assert printed['pressSiding']['mark'] == (guest is None)
+    if guest:
+        other = state(guest)['pressSiding']
+        assert not other['visited'] and not other['printed'] and not other['riding']
+        print('The guest called one train and watched the rider arrive. Only the rider printed.', flush=True)
+    else:
+        assert printed['loadHatch']['pending']
+        print('The press picked up the engraving before the first dawn.', flush=True)
+
+
+def exercise(pw, friends):
+    route = plan()
+    b, town = browser(pw)
+    pages = []
+    try:
+        guest = None
+        if friends:
+            host = visit(town, menu=True)
+            with host.expect_navigation(timeout=120000):
+                host.click('#menuTogether')
+            host.wait_for_selector('#loading', state='detached', timeout=120000)
+            host.wait_for_selector('#inviteLink')
+            code = host.input_value('#inviteLink').split('#')[1]
+            host.click('#readyWalk')
+            guest = visit(b.new_context(), '?game=tuesday&lang=en#' + code)
+            pages.extend([host, guest])
+            guest.click('#joinWalk')
+            until(guest, 't.waiting===2 && (t.ready & 1)')
+            guest.click('#readyWalk')
+            morning(pages, 1)
+        else:
+            host = visit(town, '?game=tuesday&lang=en')
+            pages.append(host)
+            scratch(host)
+        for p in pages:
+            p.set_default_timeout(90000)
+        journey(host, route, 1, guest)
+        print_sample(host, guest)
+        if not guest:
+            journey(host, route, -1)
+            assert state(host)['pressSiding']['printed']
+            print('Returned on the empty train without a pass or implant.', flush=True)
+        assert not errors, errors
+    except Exception:
+        for p in pages:
+            s = state(p)
+            print(s['x'], s['z'], s['elevation'], s['watch']['time'], s.get('pressSiding'),
+                  s.get('freight'), p.locator('#shopDoor').text_content(), errors, flush=True)
+        raise
+    finally:
+        b.close()
+
+
+if __name__ == '__main__':
+    with sync_playwright() as pw:
+        exercise(pw, '--friends' in sys.argv)

@@ -567,6 +567,32 @@ passenger's bin ticket, return reservation, supplies and the shared clock are se
 [Calendar](../src/wallCalendar.js) · [Walking route](../tools/test_load_hatch_plan.mjs) ·
 [Save tests](../tools/test_load_hatch.mjs) · [Solo and co-op](../tools/test_crew_load_hatch.py)
 
+### One bell
+
+**Playable. Where does the granite go?** Walk round the nose of the stationary locomotive.
+Small spills of granite lead away from the sample hatch. A work glove at the turn has the
+same yellow paint on its cuff as the pull ring on the step beside the through line.
+
+1. Pull the ring. The signal turns amber. Stay on the ballast as the diesel comes in. When
+   the lamp goes green, there are ten seconds to climb onto the first loaded wagon. A friend
+   can flag the train down and stay behind. Every passenger chooses separately. Anyone can
+   climb down again while the train is standing.
+2. Follow the granite for **530 metres** round the bend. Look down into the wagon or back at
+   the station. On arrival, step off beside a cast-iron press. The same place can be found
+   on foot. No chip, ticket or quarry visit is required.
+3. Pull the yellow lever. The stone goes between the rollers. What comes out flat unfolds
+   into the computer room, complete with the blue quilt, little desk lamp and chipped 4.
+   The clock reads **06:00**. If you returned a scratched sample, *your* line is already on
+   the proof, even if the calendar at home hasn't printed it yet. Check the wall at dawn.
+   The press can run again. Each passenger sees their own mark and keeps their own notes.
+4. The second bell calls the empties back to the station. Leave the question open of
+   where the rest of the print run goes.
+
+[Stops](../src/pressSidingPlan.js) · [Spills](../src/graniteTrail.js) ·
+[Freight](../src/freight.js) · [Wagon](../src/pressTrain.js) · [Press](../src/pressSidingView.js) ·
+[Interactions](../src/pressSiding.js) · [Clearances](../tools/test_press_siding_plan.mjs) ·
+[Freight tests](../tools/test_press_train.mjs) · [Solo and co-op](../tools/test_crew_press_siding.py)
+
 ### Tea on schedule
 
 **Playable from the first visit.** At the left ticket window, beside the tray, an ordinary brass

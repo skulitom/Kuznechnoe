@@ -186,6 +186,12 @@ function observed(s, bag, keep) {
   note(bag.calendar?.etchings?.at(-1), 'rail', 'granite-proof', ['Печатная форма', 'Printing plate'],
     ['На листке моя царапина из вагона. Похоже, на карьере добывают печатные формы для утра. Кто утвердил тираж?',
       'That scratch on the calendar is mine, from the wagon. Looks like they quarry printing plates for the morning. Who ordered this many copies?'])
+  note(knows('granite-run'), 'rail', 'granite-run', ['Остановка по звонку', 'One bell'],
+    ['До поворота ехали вместе с гранитом. Там у путей стоит пресс. На обратную дорогу подают порожняк.',
+      'The granite and I got off at the bend. There’s a press beside the track. The empties take passengers back.'])
+  note(knows('day-press'), 'rail', 'day-press', ['Пробный оттиск', 'Proof copy'],
+    ['Под вал попал гранит. На выходе наша комната, шесть утра. Даже кровать заправлена. Можно печатать сразу выспавшихся?',
+      'Granite went under the roller. Out came our room at six in the morning, bed made. Can they print us well rested?'])
   note(knows('ink-ride'), 'rail', 'ink-ride', ['Порожняком', 'Running empty'],
     ['Сорванный до 07:15 листок довёз меня до весовой. Теперь на бумаге одни рельсы.',
       'I tore the page off before 07:15. It took me back to the scales. Just the tracks left on the paper.'])

@@ -3,6 +3,7 @@ import { story } from './gameMode.js'
 import { gravelDeparture as departure, morningCollection as ordinaryFrom } from './storyClock.js'
 import { throughTrainModel, freightLength } from './throughTrainModel.js'
 import { locomotiveLight } from './locomotiveLight.js'
+import { halt, stationLimit, stopMark, wagonPlace } from './pressTrain.js'
 
 const yardSpeed = 10, lineSpeed = 15, traction = .24, brake = .52
 
@@ -96,7 +97,7 @@ function limit(head, direction) {
   return Math.min(lineSpeed, Math.sqrt(yardSpeed ** 2 + 2 * traction * outside))
 }
 
-export function freightTraffic(scene, { route, crossing, entrances }, prepare, climate) {
+export function freightTraffic(scene, { route, crossing, entrances }, prepare, climate, quiet = false) {
   if (!route) return null
   const due = story() && timetable(route)
   let day, morning = false
@@ -105,7 +106,7 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
   const roadBounds = new Sphere(route.sample(route.crossing, new Vector3()), 33)
   const beamBounds = new Sphere(new Vector3(), 47)
   let camera
-  let active, direction, head, speed, untilFront, sinceRear
+  let active, direction, head, speed, untilFront, sinceRear, service
   let seconds = 0, layover = 0, audible = false, nextCheck = 0
 
   function clearStart(s) {
@@ -122,6 +123,7 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
   }
 
   function clearLine(ambience) {
+    service = null
     direction = layover = 0
     morning = false
     if (active) active.group.visible = false
@@ -130,6 +132,27 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
     ambience?.crossing?.(false, seconds)
     if (audible) ambience?.train?.(null)
     audible = false
+  }
+
+  // Catch a working already approaching the step. For other traffic, let
+  // its tail clear the stop and the road before bringing in the shunter.
+  function request(s, order, ambience) {
+    const way = order.direction, stop = stopMark(way)
+    const gap = way * (stop - head)
+    const running = direction && layover <= 0
+    if (running && direction === way && gap >= 2 && gap <= 170) {
+      service = order
+      return
+    }
+    if (running && (crossing.warning || Math.abs(head - direction * freightLength / 2 - stop) < 115)) return
+    service = order
+    morning = false
+    direction = way
+    speed = yardSpeed
+    head = stop - direction * 42
+    layover = 0
+    clearStart(s)
+    ambience?.freightHorn?.(route.sample(head, nose))
   }
 
   function dispatch(s) {
@@ -159,7 +182,21 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
       if (reset) clearLine(ambience)
       day = s.watch.day
       const at = due(s, ambience)
-      if (at != null) {
+      const order = s.shunt?.day === day ? s.shunt : null
+      if (order && order !== service) request(s, order, ambience)
+      // The horn still sounds at 07:15. Never replace a consist under
+      // its passengers or let the timetable move a stopped wagon.
+      if (service) {
+        if (service.phase === 'leaving' && Math.abs(head - stopMark(direction, true)) > 180) {
+          if (s.shunt === service) s.shunt = null
+          service = null
+          if (quiet) {
+            clearLine(ambience)
+            return true
+          }
+        }
+      } else if (quiet) return reset
+      else if (at != null && !order) {
         direction = 1
         speed = yardSpeed
         morning = true
@@ -188,7 +225,10 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
     route.sample(head, nose)
     const walking = s.mode === 'walk'
     const distance = Math.hypot(nose.x - s.x, nose.z - s.z)
-    let target = limit(head, direction), deceleration = brake
+    const remaining = service ? stationLimit(service, head, dt, s.seat?.wagon) : Infinity
+    const braking = remaining < Infinity ? 1.5 : brake
+    let target = service ? Math.min(lineSpeed, Math.sqrt(2 * braking * remaining)) : limit(head, direction)
+    let deceleration = braking
     // Leave room for a person on the track to get clear. Use stopping
     // distance, so a walker standing still sees the diesel brake to rest.
     function brakeFor(x, z) {
@@ -205,9 +245,11 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
     if (due && s.freightFriends) for (const p of s.freightFriends) {
       if (Math.hypot(nose.x - p.x, nose.z - p.z) < 240) brakeFor(p.x, p.z)
     }
-    const next = MathUtils.clamp(target, speed - deceleration * dt, speed + traction * dt)
-    head += direction * (speed + next) * .5 * dt
-    speed = next
+    const next = MathUtils.clamp(target, speed - deceleration * dt, speed + (service ? 1.4 : traction) * dt)
+    const advance = (speed + next) * .5 * dt
+    head += direction * Math.min(advance, remaining)
+    speed = advance >= remaining ? 0 : next
+    if (advance >= remaining && (service.phase === 'approach' || service.phase === 'rolling')) halt(service)
     route.sample(head, nose)
     const road = direction * (route.crossing - head)
     // The warning must stay on if the train slows on the crossing.
@@ -307,5 +349,8 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
         roadBounds.center.distanceToSquared(camera.position) < 240 ** 2) return true
     return entrances?.signals.some(p => p.bounds.center.distanceToSquared(camera.position) < 240 ** 2) ?? false
   }
-  return { step, draw, blocked, status, nearby }
+  function perch(slot) {
+    if (service) return wagonPlace(route, head, direction, slot)
+  }
+  return { step, draw, blocked, status, nearby, perch }
 }

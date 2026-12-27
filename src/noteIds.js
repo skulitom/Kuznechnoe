@@ -2,7 +2,7 @@ import { comparisonId, loopNoteIds, loopSites } from './loopIds.js'
 import { breakfastDishes } from './teaPlan.js'
 
 export const knownActions = [
-  'carbon-door', 'samovar', 'tea-lift', 'seat-ride', 'granite', 'ink-ride',
+  'carbon-door', 'samovar', 'tea-lift', 'seat-ride', 'granite', 'ink-ride', 'granite-run', 'day-press',
   'seal', 'install', 'carry', 'marker', 'compass', 'hook', 'wire', 'dial', 'map', 'receiver',
   'rail', 'slip', 'posted', 'duplicate', 'bin', 'tape', 'watch', 'light', 'cuff', 'home-tea', 'vatrushka', 'fold', 'post-line', 'watch-pads', 'watch-pins', 'roll-back', 'carbon-ride', 'freight', 'flash-cell', 'flash-post', 'bag-pull', 'updraft', ...breakfastDishes,
   ...loopSites.map(comparisonId), 'door-sketch',

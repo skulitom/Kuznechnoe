@@ -1,0 +1,181 @@
+import { useTime } from './busyPlan.js'
+import { food, mealTime } from './foodPlan.js'
+import { tr } from './language.js'
+import { pressBoard, pressExit, pressLandings, pressMachine, pressPoint } from './pressSidingPlan.js'
+import { callShunter } from './pressTrain.js'
+
+const bell = site => pressPoint(site, .45, 1.35, -.21)
+const out = bell(pressBoard), back = bell(pressExit)
+const lever = pressPoint(pressMachine, .4, 1.24, .294)
+const throat = pressPoint(pressMachine, 0, 1.58, .04)
+const tray = pressPoint(pressMachine, 0, 1.19, .34)
+const near = (p, q, r) => Math.abs(p.x - q.x) < r && Math.hypot(p.x - q.x, p.z - q.z) < r
+const handAt = (p, q) => p.use && !p.busy && !p.hid && p.seatYaw == null && !p.climbing && !p.swimming &&
+  near(p, q, 2.8) && Math.hypot(p.use.x - q.x, p.use.y - q.y, p.use.z - q.z) < .015
+
+export function sidingLabel({ act, what }) {
+  if (act === 'print') return tr('Опустить рычаг', 'Pull the lever')
+  if (act === 'down') return tr('Слезть с вагона', 'Climb down')
+  if (act === 'board') return what === 1 ? tr('Забраться на вагон с гранитом', 'Climb aboard the granite train')
+    : tr('На порожняке до станции', 'Ride the empties to the station')
+  return what === 1 ? tr('Вызвать товарный', 'Flag down a freight train') : tr('Вызвать порожняк', 'Call the empties')
+}
+
+// A step belongs to the person whose feet are on it. Keep each passenger's
+// preferred place free until everyone has come down from the wagon.
+export function sidingLanding(direction, player, others, slot) {
+  const landings = pressLandings(direction)
+  const free = p => {
+    if (others.some(q => near(p, q, 1) || q.told && near(p, q.told, 1))) return false
+    const at = player.start(p.x, p.z, 0)
+    return at.x === p.x && at.z === p.z && Math.abs(player.surface(p.x, p.z) - p.y) < .65
+  }
+  if (free(landings[slot])) return landings[slot]
+  const reserved = new Set(others.filter(p => (p.told ?? p).seatYaw != null).map(p => p.slot))
+  return landings.find((p, i) => !reserved.has(i) && free(p))
+}
+
+export function sidingPlay({ s, bag, eye, offBy, sound }) {
+  let day, phase, reaching = 0, printing = false
+  function target() {
+    if (!s.watch || s.mode !== 'walk' || s.watch.day !== day || s.seatMotion || s.target || s.binoculars || s.pc) return
+    const order = s.shunt
+    if (s.seat?.wagon) {
+      if (order?.phase === 'boarding') return { kind: 'siding', what: order.direction, act: 'down', off: 0 }
+      return
+    }
+    if (s.seat || s.roof || s.stairStep || s.jump || s.climb || s.hang || s.onShoulders || s.wave || s.hold ||
+        s.cast || s.ride || s.swimming || s.offer || s.tied || s.fling < Infinity ||
+        s.food && s.mealAge < mealTime[food(s.food)?.way]) return
+    const at = near(s, out, 2.5) ? out : near(s, back, 2.5) ? back : null
+    if (at && Math.abs(eye() - at.y) < 1.45) {
+      const what = at === out ? 1 : -1
+      const boarding = order?.direction === what && order.phase === 'boarding'
+      const off = offBy(at)
+      if (off < (boarding ? .95 : .29) && (boarding || !order || order.phase === 'leaving'))
+        return { kind: 'siding', what, act: boarding ? 'board' : 'ring', at, off }
+    }
+    if (near(s, lever, 2.55) && Math.abs(eye() - lever.y) < 1.45 && (s.pressCycle == null || s.pressCycle === 1)) {
+      const off = Math.min(offBy(lever), offBy(throat), offBy(tray))
+      if (off < .26) return { kind: 'siding', what: 'lever', act: 'print', at: lever, off }
+    }
+  }
+
+  function ring(direction) {
+    s.shunt = callShunter(direction, day)
+    sound('clink', direction === 1 ? out : back, .9)
+  }
+  function print(personal) {
+    s.pressInk = bag.loadPending || bag.loadInk || null
+    s.pressCycle = 0
+    printing = personal
+    sound('clunk', lever, .7)
+  }
+
+  function changeSeat(player, seat) {
+    // Sitting on a steel lip is no cure for a sprain.
+    const { limp, arms } = s
+    if (seat) player.rest(seat)
+    else {
+      s.seat.wait = 0
+      player.toggleSeat()
+    }
+    Object.assign(s, { limp, arms, use: null })
+    if (s.seatMotion) {
+      s.seatMotion.time = .95
+      s.seatMotion.wagon = !!seat
+    }
+    sound('clunk', s, .55)
+  }
+
+  function use(shown, train, player, others, slot) {
+    const part = target()
+    if (!part || shown?.kind !== part.kind || shown.act !== part.act || shown.what !== part.what) return
+    const { act, at, what } = part
+    if (act === 'board') {
+      const place = train?.perch(slot)
+      if (!place || player.onRoof || player.sliding || player.reeling || player.climbing) return
+      const exit = { x: s.x, z: s.z, yaw: s.yaw, pitch: s.pitch }
+      changeSeat(player, { ...place, wagon: true, wait: Infinity, exit })
+    } else if (act === 'down') {
+      const backTo = s.seat.exit
+      if (others.some(p => near(p, backTo, .75)) || player.start(backTo.x, backTo.z, 0).error) {
+        const landing = sidingLanding(-what, player, others, slot)
+        if (!landing) return
+        s.seat.exit = landing
+      }
+      changeSeat(player)
+    } else {
+      s.use = { ...at, left: useTime }
+      if (act === 'ring') ring(what)
+      else print(true)
+    }
+    return true
+  }
+
+  function step(dt, train, player, others, slot, turning) {
+    if (!s.watch) return false
+    let dirty = false
+    if (turning || s.watch.day !== day) {
+      day = s.watch.day
+      s.shunt = s.pressInk = null
+      s.pressCycle = phase = undefined
+      reaching = 0
+      printing = false
+      if (turning) return false
+    }
+    // Replicate pulls, never choices to board or entries in a notebook.
+    let hands = 0
+    for (const friend of others) {
+      const p = friend.told ?? friend, bit = 1 << friend.slot
+      if (!p.use) continue
+      const direction = handAt(p, out) ? 1 : handAt(p, back) ? -1 : 0
+      if (!direction && !handAt(p, lever)) continue
+      hands |= bit
+      if (reaching & bit) continue
+      if (direction && (!s.shunt || s.shunt.phase === 'leaving')) ring(direction)
+      if (!direction && near(s, lever, 20) && (s.pressCycle == null || s.pressCycle === 1)) print(false)
+    }
+    reaching = hands
+    if (phase !== s.shunt?.phase) {
+      phase = s.shunt?.phase
+      if (phase === 'boarding' || phase === 'arrived') sound('clunk', (phase === 'boarding') === (s.shunt.direction === 1) ? out : back, .7)
+      dirty = true
+    }
+    if (s.seat?.wagon && s.shunt) {
+      const pose = train.perch(slot)
+      if (pose) {
+        s.yaw += Math.atan2(Math.sin(pose.yaw - s.seat.yaw), Math.cos(pose.yaw - s.seat.yaw))
+        Object.assign(s.seat, pose)
+        s.x = pose.x
+        s.z = pose.z
+      }
+      if (phase === 'arrived') {
+        const exit = sidingLanding(s.shunt.direction, player, others, slot)
+        if (exit) {
+          s.seat.exit = exit
+          changeSeat(player)
+          if (s.shunt.direction === 1) bag.learn('granite-run')
+        }
+      }
+      dirty = true
+    }
+    if (s.pressCycle != null && !near(s, lever, 20)) {
+      s.pressCycle = undefined
+      s.pressInk = null
+      printing = false
+      dirty = true
+    }
+    if (s.pressCycle != null && s.pressCycle < 1) {
+      const last = s.pressCycle
+      s.pressCycle = Math.min(1, last + dt / 3.5)
+      for (const beat of [.37, .56, .9]) {
+        if (last < beat && s.pressCycle >= beat) sound(beat === .9 ? 'clink' : 'clunk', lever, .6)
+      }
+      if (s.pressCycle === 1 && printing) bag.learn('day-press')
+      dirty = true
+    }
+    return dirty
+  }
+  return { target, use, step }
+}
