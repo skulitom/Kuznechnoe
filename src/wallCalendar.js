@@ -10,18 +10,20 @@ import { inStudy } from './television.js'
 export const calendarAt = spot([6.28, -1.602], 1.73)
 const here = s => story() && s.watch?.day > 0 && inStudy(s)
 export function calendarTarget(s, eye, offBy) {
-  if (!here(s) || s.calendar?.day === s.watch.day || s.seat || s.seatMotion || s.target || s.binoculars ||
+  if (!here(s) || s.seat || s.seatMotion || s.target || s.binoculars ||
       s.pc || s.jump || s.climb || s.onShoulders || s.wave || s.hold || s.ride) return
-  const dx = calendarAt.x - s.x, dz = calendarAt.z - s.z
-  const distance = Math.hypot(dx, dz, calendarAt.y - eye())
+  const torn = s.calendar?.day === s.watch.day
+  if (torn && (!s.trainReady || s.routine?.paper < 1)) return
+  const at = torn ? calendarSound(s, 1) : calendarAt
+  const distance = Math.hypot(at.x - s.x, at.z - s.z, at.y - eye())
   if (distance > 1.9 || 6.28 - (stairLocal(s.x, s.z)[0] - halfWidth) < distance * .38) return
-  const off = offBy(calendarAt)
-  if (off < .025 + Math.atan2(.125, distance)) return { kind: 'calendar', what: 'leaf', at: calendarAt, off }
+  const off = offBy(at)
+  if (off < .025 + Math.atan2(.125, distance)) return { kind: 'calendar', what: torn ? 'train' : 'leaf', at, off }
 }
 
 // Small two-colour print with the same misprint on every leaf.
 const red = '#b63526', blue = '#1c5262', cream = '#f8e7bf'
-function print() {
+function print(line) {
   const paper = document.createElement('canvas')
   paper.width = 384
   paper.height = 480
@@ -39,6 +41,26 @@ function print() {
   text('14', 313, 302, red)
   block(241, 246, 15, 5, cream)
   block(252, 250, 6, 4, cream)
+  if (line) {
+    c.save()
+    c.translate(64, 255)
+    c.rotate(-.09)
+    block(-5, -4, 267, 72, '#fff1cc')
+    c.strokeStyle = '#154b74'
+    c.lineWidth = 5
+    c.lineCap = c.lineJoin = 'round'
+    c.beginPath()
+    let fresh = true
+    for (const n of line) {
+      if (n === -1) { fresh = true; continue }
+      const x = n % 256, y = n >> 8
+      if (fresh) c.moveTo(x + .01, y)
+      c.lineTo(x, y)
+      fresh = false
+    }
+    c.stroke()
+    c.restore()
+  }
   block(30, 329, 324, 4, red)
   text('ВТОРНИК', 382, 47, blue, 'sans-serif')
   // The little station board is printed underneath the rolling stock.
@@ -158,7 +180,16 @@ function make() {
     stand.add(page)
     return page
   })
-  return { stand, leaves }
+  function imprint(page, line) {
+    if (page.userData.line === line) return
+    if (page.material !== stock) {
+      page.material.map.dispose()
+      page.material.dispose()
+    }
+    page.userData.line = line
+    page.material = line ? new T.MeshLambertMaterial({ map: print(line), side: T.DoubleSide, emissive: 0x2e2519 }) : stock
+  }
+  return { stand, leaves, imprint }
 }
 
 export function calendarView(scene, reduced = false) {
@@ -176,6 +207,7 @@ export function calendarView(scene, reduced = false) {
     stand.visible = true
     const torn = s.calendar?.day === s.watch.day
     leaves[0].visible = !torn
+    if (!torn) book.imprint(leaves[0], s.loadInk)
     // Keep the upper edge under the binding as the loose sheet lifts.
     const lift = reduced ? 0 : s.routine?.lift ?? 0
     const travel = s.routine?.inkTravel ?? 0
@@ -189,6 +221,7 @@ export function calendarView(scene, reduced = false) {
       const leaf = leaves[i + 1]
       leaf.visible = i < count
       if (!leaf.visible) continue
+      book.imprint(leaf, s.calendar.etchings?.[i] ?? undefined)
       const [x, y, a] = pins[i]
       const current = torn && i === count - 1
       const progress = !reduced && current ? s.routine?.paper ?? 1 : 1

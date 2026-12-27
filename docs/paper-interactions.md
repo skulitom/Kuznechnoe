@@ -31,7 +31,7 @@ Jump to [home and the first delivery](#home-and-the-first-delivery), [post and t
 | [Second printer sheet](../src/mineToken.js) | Hold the marked reply beside the printer. Choose **Lay on desk** there with E or from Inspect. | Lift the fold there. The object underneath has its own pickup. |
 | [Morning earnings](../src/quarryShift.js) | Take the dated statement. Inspect the rows and bonus. | Dawn replaces it. Reopening it makes no payment. |
 | [Mail notice](../src/mailNotice.js) | Take the collection notice from the tray. | The notice uses current parcel records and distances. Collection stays at the bin. |
-| [Calendar leaves](../src/wallCalendar.js) | Tear off a leaf to hold it. Inspect the dated page and train marks. | The pinned record still tracks departures and limits each day's tear. |
+| [Calendar leaves](../src/wallCalendar.js) | Tear off a leaf to hold it. The second leaf has a wagon sketch on the back. Scratch a line on the [granite sample](../src/loadHatch.js) and check both faces after dawn. | With the insert worn and a quarry rubbing, a marked train caught before 07:15 can take its passenger to Bench 7 once that day. Board at the pin or from the held page in Inspect. |
 | [Shelf tabs](../src/threadLine.js) | Read the label on the shelf. | The component is still the pickup. |
 
 ### Post, travel and summits

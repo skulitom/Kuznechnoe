@@ -84,11 +84,11 @@ export function focusPosition(offer, project, width, height) {
 
 // These providers return the actual object in the world. Buying, throwing
 // things away and spending supplies still require the action button.
-const objects = new Set(['anomaly', 'cat', 'animal', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'grandma', 'strand', 'feeder', 'shift', 'parcel', 'shoes', 'dressings', 'find', 'plant', 'strip', 'tin'])
+const objects = new Set(['anomaly', 'calendar', 'cat', 'animal', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'grandma', 'strand', 'feeder', 'shift', 'parcel', 'shoes', 'dressings', 'find', 'plant', 'strip', 'tin'])
 function tappable(offer) {
   if (!offer?.at || !offer.what) return false
   const { kind, what, id } = offer
-  return objects.has(kind) || kind === 'cycle' || kind === 'seat' || kind === 'lamp' || kind === 'carbonDoor' || kind === 'samovar' || kind === 'teaLift' || kind === 'coachGlass' ||
+  return objects.has(kind) || kind === 'cycle' || kind === 'seat' || kind === 'lamp' || kind === 'carbonDoor' || kind === 'samovar' || kind === 'teaLift' || kind === 'coachGlass' || kind === 'loadHatch' ||
     kind === 'action' && what === 'pickup' && id != null
 }
 
@@ -104,7 +104,7 @@ export function sameOffer(first, next) {
   if (!tappable(first) || !tappable(next) || first.kind !== next.kind) return false
   if (first.kind === 'cycle') return first.what.id === next.what.id
   if (first.kind === 'coachGlass') return first.what === next.what && first.act === next.act && first.seat === next.seat
-  if (first.kind === 'carbonDoor' || first.kind === 'samovar' || first.kind === 'teaLift')
+  if (first.kind === 'carbonDoor' || first.kind === 'samovar' || first.kind === 'teaLift' || first.kind === 'loadHatch')
     return first.what === next.what && first.act === next.act
   if (first.kind === 'action') return first.id === next.id
   if (first.kind === 'strand' && first.what.act === 'rescue') return next.what.act === 'rescue' && first.what.slot === next.what.slot

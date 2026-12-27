@@ -177,6 +177,15 @@ function observed(s, bag, keep) {
     ['На обороте накладной три вмятины. Теперь у меня на пальцах три синих значка.', 'Three dents on the back of the waybill. I now have three blue symbols on my fingertips.'])
   note(bag.counterfoil, 'shift', 'counterfoil', ['Подъём № 7', 'Lift 7'],
     ['Ход клети — ноль. Ход поверхности — 40,05 м вверх. Что тогда стоит на месте?', 'Cage travel zero. Surface travel 40.05 m upwards. Which one is standing still?'])
+  note(knows('granite'), 'rail', 'granite', ['Срез породы', 'Cross section'],
+    ['Верхний слой — весовая в полночь. Чуть глубже — наша комната в шесть утра. У четвёрки скол, как на календаре.',
+      'The top layer shows the scales at midnight. A little deeper, our room at six. Even the 4 has the same chip as our calendar.'])
+  note(bag.calendar?.etchings?.at(-1), 'rail', 'granite-proof', ['Печатная форма', 'Printing plate'],
+    ['На листке моя царапина из вагона. Похоже, на карьере добывают печатные формы для утра. Кто утвердил тираж?',
+      'That scratch on the calendar is mine, from the wagon. Looks like they quarry printing plates for the morning. Who ordered this many copies?'])
+  note(knows('ink-ride'), 'rail', 'ink-ride', ['Порожняком', 'Running empty'],
+    ['Сорванный до 07:15 листок довёз меня до весовой. Теперь на бумаге одни рельсы.',
+      'I tore the page off before 07:15. It took me back to the scales. Just the tracks left on the paper.'])
   note(bag.coachPrint >= 1, 'rail', 'coach-print', ['Место у окна', 'Window seat'],
     ['Вагон 01. На стекле осталась моя ладонь. Из пустого вагона постучали в ответ.',
       'Coach 01. I left a palm print on the glass. Someone in the empty carriage knocked back.'])

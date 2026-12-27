@@ -658,6 +658,21 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // Older saves had the full illustration on every sheet.
   if (calendar && Number.isInteger(pinned.empty) && pinned.empty > 0 && pinned.empty < 1 << calendar.count)
     calendar.empty = pinned.empty
+  // The wagon carries the next impression. Pinned sheets keep their own ink
+  // even when somebody scratches a different line on a later Tuesday.
+  const engraving = line => {
+    const points = readPencil(line)
+    return points && Object.freeze(points)
+  }
+  let loadPending = story() && engraving(data.loadPending)
+  let loadInk = story() && engraving(data.loadInk)
+  if (calendar && loadInk && Array.isArray(pinned.etchings) && pinned.etchings.length === calendar.count) {
+    const lines = pinned.etchings.map(line => engraving(line) ?? null)
+    if (lines.some(Boolean)) calendar.etchings = lines
+    if (lines.at(-1) && pinned.punched === true && calendar.empty & (1 << (calendar.count - 1))) calendar.punched = true
+  }
+  const trainReady = day => story() && neural && weighbill > 0 && validDay(day) && calendar?.day === day &&
+    !!calendar.etchings?.at(-1) && !(calendar.empty & (1 << (calendar.count - 1)))
   let banknotes = story() && validDay(pickups?.day) && Number.isInteger(pickups.mask) &&
     pickups.mask > 0 && pickups.mask < (1 << noteValues.length)
     ? { day: pickups.day, mask: pickups.mask } : null
@@ -1107,6 +1122,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     expressUsed = false
     luggageUsed = false
     if (coachPrint === 1) coachPrint = 2
+    if (loadPending) {
+      loadInk = loadPending
+      loadPending = undefined
+    }
     seatUsed = false
     if (seatReturn) seatReturn = seatReturn.overnight ? null : Object.freeze({ ...seatReturn, overnight: true })
     // A parcel that arrived early stays an express delivery even if left until morning.
@@ -1229,6 +1248,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(wallChalk && { wallChalk }),
       ...(checkedDate && { checkedDate }),
       ...(calendar && { calendar }),
+      ...(loadPending && { loadPending }),
+      ...(loadInk && { loadInk }),
       ...(watchGrade && { watchGrade }),
       ...(threadMask && { threadMask }),
       ...(loopMask && { loopMask }),
@@ -1616,6 +1637,27 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return false
     },
     get checkedDate() { return checkedDate },
+    get loadPending() { return loadPending },
+    get loadInk() { return loadInk },
+    scratchLoad(line) {
+      const next = engraving(line)
+      if (!story() || !next || loadPending) return false
+      loadPending = next
+      if (save(true)) return true
+      loadPending = undefined
+      return false
+    },
+    trainReady,
+    punchTrain(day, leaf) {
+      if (!leaf || leaf !== calendar || !trainReady(day)) return false
+      const known = learned.has('ink-ride')
+      calendar = { ...leaf, empty: leaf.empty | (1 << (leaf.count - 1)), punched: true }
+      learned.add('ink-ride')
+      if (save(true)) return true
+      if (!known) learned.delete('ink-ride')
+      calendar = leaf
+      return false
+    },
     get calendar() { return calendar },
     tearPage(day, departed = false) {
       if (!story() || !validDay(day) || day <= (calendar?.day ?? 0)) return false
@@ -1623,6 +1665,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       const count = Math.min(3, (calendar?.count ?? 0) + 1), bit = 1 << (count - 1)
       const empty = ((calendar?.empty ?? 0) & ~bit) | (departed ? bit : 0)
       calendar = { day, count, ...(empty && { empty }) }
+      if (loadInk) {
+        calendar.etchings = Array.from({ length: count }, (_, i) =>
+          i === count - 1 ? loadInk : before?.etchings?.[i] ?? null)
+      }
       // Looking at the wall never records a reading. Taking a leaf does.
       recordDate(day)
       if (save(!!storage)) return true

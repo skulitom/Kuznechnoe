@@ -246,6 +246,9 @@ import { useFlask } from './flask.js'
 import { samovarLabel, samovarPlay } from './samovar.js'
 import { teaLiftLabel, teaLiftPlay } from './teaLift.js'
 import { coachLabel, coachPlay } from './coachGlass.js'
+import { hatchLabel, hatchPlay, openLoad, ridePrint, trainLabel } from './loadHatch.js'
+import { loadHatch, nearHatch } from './loadHatchPlan.js'
+import './loadHatch.css'
 import { makeFinder } from './pocketFinder.js'
 import { biteDisplay } from './biteDisplay.js'
 import './bite.css'
@@ -565,6 +568,8 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get coachPrint() { return bag.coachPrint },
   get pencil() { return bag.pencil },
   get calendar() { return bag.calendar },
+  get loadInk() { return bag.loadInk },
+  get trainReady() { return bag.trainReady(this.watch?.day) },
   get freightFriends() { return friends?.others ?? [] },
   get sleepers() { return this.watch && friends ? occupiedBedding(this.seat, friends.others) : 0 },
   get sharedJournal() { return !!friends?.sharedStory },
@@ -1933,6 +1938,7 @@ const samovar = samovarPlay({ s, bag, eye: walkEye, offBy, sound: (...args) => a
 const teaLift = teaLiftPlay({ s, bag, eye: walkEye, offBy, travel, sound: (...args) => ambience.forage(...args) })
 const coach = coachPlay({ s, bag, eye: walkEye, offBy, travel,
   blocked: () => returnBlocked('coach'), sound: (...args) => ambience.forage(...args) })
+const loadTray = hatchPlay({ s, eye: walkEye, offBy, sound: (...args) => ambience.forage(...args) })
 function trailTarget() {
   if (bag.tishkaTrail === wholeTrail || s.mode !== 'walk' || s.tear || s.wave || s.binoculars || s.swimming || player.climbing) return
   const mark = tishkaTarget(s, player.surface)
@@ -2407,6 +2413,7 @@ const providers = [
   () => worksTarget(s, walkEye, offBy),
   teaLift.target,
   coach.target,
+  loadTray.target,
   samovar.target,
   () => railwayTarget(s, bag, walkEye, offBy),
   () => sketchTarget(s, walkEye, offBy),
@@ -2622,8 +2629,25 @@ function useCoach(shown) {
   friends.moved(true)
 }
 
+function boardPrint(leaf) {
+  if (turningDay || friends.waiting) return
+  const ride = ridePrint(s, bag, leaf, player, friends.others, returnBlocked('calendar'))
+  if (!ride) return
+  if (ride.error) return tell(ride.error)
+  if (s.paper === 'calendarLeaf') putInHand(null, 'stow')
+  ambience.forage('rip', s, .55)
+  travel({ ...ride.at, flashlight: s.flashlight, fov: s.fov, autoLens: s.autoLens })
+  prompt.clear()
+  friends.moved(true)
+  ambience.forage('clunk', s, .65)
+}
+
 function travelPaperAction(id) {
   if (turningDay || friends.waiting || s.mode !== 'walk') return
+  if (id === 'calendarLeaf' && s.trainReady) {
+    const leaf = bag.calendar
+    return { name: trainLabel(), run: () => boardPrint(leaf) }
+  }
   if (id === 'railTicket') {
     const ride = coach.target()
     if (ride?.act === 'ride') return { name: coachLabel(ride.act), run: () => useCoach(ride) }
@@ -3159,6 +3183,18 @@ function interact(expected) {
         syncNotebook()
       },
     })
+  } else if (kind === 'loadHatch') {
+    if (turningDay || friends.waiting) return
+    const act = loadTray.use(prompt.shown)
+    if (!act) return
+    prompt.clear()
+    friends.moved(true)
+    if (act === 'examine') {
+      const day = s.watch.day
+      openLoad({ s, bag, icon, modal, dialog: walkDialog,
+        valid: () => !turningDay && !friends.waiting && s.watch.day === day && s.loadOpen && nearHatch(s),
+        sound: id => ambience.forage(id, loadHatch, .5) })
+    }
   } else if (kind === 'coachGlass') {
     useCoach(prompt.shown)
   } else if (kind === 'teaLift') {
@@ -3176,8 +3212,12 @@ function interact(expected) {
   } else if (kind === 'carbonDoor') {
     useCarbonDoor(what)
   } else if (kind === 'calendar') {
-    if (turningDay || friends.waiting || !calendarTarget(s, walkEye, offBy) ||
-        !bag.tearPage(s.watch.day, s.routine.departed)) return
+    if (turningDay || friends.waiting || calendarTarget(s, walkEye, offBy)?.what !== what) return
+    if (what === 'train') {
+      if (prompt.shown?.what === 'train') boardPrint(bag.calendar)
+      return
+    }
+    if (!bag.tearPage(s.watch.day, s.routine.departed)) return
     receivePaper('calendarLeaf', at)
     s.routine.turnPage()
     dirty = true
@@ -3504,11 +3544,11 @@ function syncDoor() {
   } else if (is('samovar') || is('teaLift')) {
     const name = is('teaLift') ? teaLiftLabel(here.act) : samovarLabel(here.act)
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Coffee, 17) + name
-  } else if (is('carbonDoor') || is('coachGlass')) {
-    const name = is('coachGlass') ? coachLabel(here.act) : carbonLabel(here)
+  } else if (is('carbonDoor') || is('coachGlass') || is('loadHatch')) {
+    const name = is('loadHatch') ? hatchLabel(here.act) : is('coachGlass') ? coachLabel(here.act) : carbonLabel(here)
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Hand, 17) + name
   } else if (is('calendar')) {
-    const name = tr('Оторвать листок календаря', 'Tear off the page')
+    const name = here.what === 'train' ? trainLabel() : tr('Оторвать листок календаря', 'Tear off the page')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
   } else if (is('thread')) {
     const name = tr('Взять ', 'Take ') + tr(...askFor(here.what))
@@ -5854,6 +5894,9 @@ async function start(resumeView) {
     const mist = s.coachMist
     if (coach.step(dt, friends.awake, turningDay)) dirty = true
     if (mist !== s.coachMist) prompt.clear()
+    const hatchOpen = s.loadOpen
+    if (loadTray.step(dt, friends.awake, turningDay, reduced, modal.open && modal.classList.contains('graniteTray'))) dirty = true
+    if (hatchOpen !== s.loadOpen) prompt.clear()
     const beam = !!s.watch && !turningDay && deskBeam(s, walkEye, friends.awake, reduced, syncTube)
     if (beam !== s.deskBeam) {
       s.deskBeam = beam
@@ -6028,6 +6071,9 @@ async function start(resumeView) {
         ...(s.viewerGrade && { viewerGrade: s.viewerGrade }),
         ...(bag.craftGrade('flask') && { flask: bag.flask }),
         ...(s.watch && { samovar: { hot: !!s.samovarHot, pouring: !!s.samovarPour, rattling: !!s.samovarRattle } }),
+        ...(s.watch && { loadHatch: { open: !!s.loadOpen, lit: !!s.loadLit, near: nearHatch(s),
+          pending: !!bag.loadPending, printed: !!bag.loadInk, ready: s.trainReady,
+          used: !!bag.calendar?.punched && bag.calendar.day === s.watch.day } }),
         ...(s.watch && { coachGlass: { side: s.coachSide ?? null, mist: !!s.coachMist, print: bag.coachPrint,
           touching: !!s.coachTouch, reservation: bag.seatReturn, used: bag.seatUsed } }),
         ...(s.watch && { teaLift: { site: s.teaLiftSite ?? null, warm: !!s.teaLiftWarm, lit: !!s.teaLiftLit,

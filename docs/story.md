@@ -79,7 +79,8 @@ tracks the individual sources, records and controls.
 
 The same gap in the 4. Tear off a page. The page underneath has it too. Compare an early tear with
 a late one. Pinned leaves keep the state of the train at the instant they were torn. A player who
-slept through yesterday's departure can catch it on a later Tuesday.
+slept through yesterday's departure can catch it on a later Tuesday. The second leaf has a picture
+of a particular freight wagon on the back. See [the granite run](#the-granite-run).
 
 Check the thread on the shelf beside the printer. The first component, a set of resistors, is now
 available. A tab stays torn once taken. It is possible to recognise the date without having done
@@ -473,6 +474,41 @@ holds a place. Loose supplies still go through the bins.
 [Window](../src/coachGlassView.js) · [Pass reverse](../src/seatSlip.js) ·
 [Journey](../src/coachGlass.js) · [Walking route](../tools/test_coach_glass_plan.mjs) ·
 [Reservations](../tools/test_coach_glass.mjs) · [Solo and co-op](../tools/test_crew_coach_glass.py)
+
+### The granite run
+
+**Playable. What leaves the quarry at 23:59:59?** The bill of lading says crushed stone. Some of
+the granite splits into printing plates. The last layer in the sample bears a picture of the
+computer room exactly as it will stand when the passenger wakes up. Someone is making mornings
+at Bench 7. Leave open how much of the town gets printed and who places the order.
+
+1. Turn over a second calendar leaf. Find **61543963** on the first rust-red freight wagon.
+   From coach 01, go past the open door and down the north steps. Beyond the lamp tower and
+   the concrete bin, turn right. Stay on the platform side of the standing freight. The small
+   green hatch has a yellow latch and the crossed picks from the neural token.
+2. Open the sample hatch. Another passenger nearby can open it too, or light the seam with a
+   torch. Examine the granite. Drag across the section or try the three layers. The first
+   shows the scales at **23:59** with the cuts and mass of the crew's actual test block. The
+   second shows the loaded train at **23:59:59**. The third shows the study at **06:00**.
+   The calendar has the familiar gap in the 4.
+3. There is a nail on a string. Scratch any line across the soft band and slide the sample back.
+   Leave the wall alone until dawn. The stroke then turns up on the calendar. Tear off a leaf
+   and look at both faces. The player can start here before the insert, pass or quarry visit.
+   The phone only records personal observations on sync. No objective announces the result.
+4. A passenger with a rubbing from the restored block and a worn insert can take the empty
+   train back to the scales. Tear off a marked leaf before **07:15**. That train waits on its
+   pin for the rest of this Tuesday. Touch the pin or inspect the held page and board from
+   the study or firm ground outdoors. The train disappears from the print. The tracks stay.
+   A late tear still proves where the page came from. There will be another train tomorrow.
+
+One mark per passenger per shipment. Until another sample arrives, the press keeps printing
+the same stroke. The older pins keep theirs. A blocked ride leaves the ticket intact. The
+passenger's bin ticket, return reservation, supplies and the shared clock are separate.
+
+[Siding](../src/loadHatchPlan.js) · [Hatch](../src/loadHatchView.js) ·
+[Three cuts](../src/granitePlate.js) · [Experiment](../src/loadHatch.js) ·
+[Calendar](../src/wallCalendar.js) · [Walking route](../tools/test_load_hatch_plan.mjs) ·
+[Save tests](../tools/test_load_hatch.mjs) · [Solo and co-op](../tools/test_crew_load_hatch.py)
 
 ### Tea on schedule
 

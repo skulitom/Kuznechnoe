@@ -10,6 +10,8 @@ import { gravelDeparture, storyDate } from './storyClock.js'
 import { paperNames } from './paperPlan.js'
 import { layOut, sketches } from './notePlan.js'
 import { wallDetail } from './notes.js'
+import { doubleSided } from './paperIndex.js'
+import { carbonLabel } from './pencil.js'
 
 const ink = '#243e50', blue = '#265787', red = '#ab422c'
 const text = (y, value, size = 18, fill = ink, x = 170) =>
@@ -23,7 +25,10 @@ function sheet(id, body, paper = '#f8edce', height = 390) {
     ${body}</svg>`
 }
 
-function calendar(id, { count, empty = 0 }) {
+const scratch = (line, x, y, width) => carbonLabel(line).replace('class="carbonLabel"',
+  `class="paperPencil" color="#124d78" x="${x}" y="${y}" width="${width}" height="${width / 4}"`)
+
+function calendar(id, { count, empty = 0, etchings }) {
   const train = `<g fill="${ink}">
     <path d="M-40 0v-18h3v-4h21v4h3v15h3v-10h5v-3h14v3h4v10h3v-10h22V0z"/>
     <path fill="#f8edce" d="M-37-15h6v5h-6zm15 0h6v5h-6z"/>
@@ -38,7 +43,44 @@ function calendar(id, { count, empty = 0 }) {
     ${text(40, tr('И Ю Н Ь', 'J U N E'), 27, '#f8edce')}
     <text font-family="Georgia,serif" font-size="225" fill="${red}" x="170" y="231">14</text>
     <path fill="#f8edce" d="M216 175h14v6h-14z"/>${rule(248)}
-    ${text(282, tr('ВТОРНИК', 'TUESDAY'), 30)}${text(310, time, 17, red)}${line}`)
+    ${text(282, tr('ВТОРНИК', 'TUESDAY'), 30)}${text(310, time, 17, red)}${line}
+    ${etchings?.at(-1) ? `<g transform="rotate(-7 170 211)">
+      <path fill="#f9efce" stroke="#bd9c67" d="M65 185h212l-4 53H66Z"/>${scratch(etchings.at(-1), 71, 187, 198)}</g>` : ''}`)
+}
+
+// A two-ink illustration on the back of a leaf. The cut in the wagon
+// matches the third bay from the near end on the platform side.
+function quarryTrain(id, s, bag) {
+  const page = bag.calendar, line = page.etchings?.at(-1)
+  const trees = Array.from({ length: 20 }, (_, i) => {
+    const x = 29 + i * 15, h = 10 + i * 11 % 23
+    return `M${x - 9} 137l9 -${h} 9 ${h}Z`
+  }).join('')
+  const wheels = [73, 99, 239, 265].map(x =>
+    `<circle cx="${x}" cy="210" r="11" fill="${ink}"/><circle cx="${x}" cy="210" r="4" fill="#b9b7a0"/>`).join('')
+  const caught = !(page.empty & (1 << (page.count - 1)))
+  const status = page.punched ? tr('ПОГАШЕНО', 'PUNCHED') : !caught ? tr('УШЁЛ В 07:15', 'LEFT AT 07:15')
+    : page.day !== s.watch?.day ? tr('РЕЙС ОКОНЧЕН', 'SERVICE ENDED')
+    : !bag.weighbill ? tr('ПОРОЖНЯК', 'EMPTY STOCK')
+      : !bag.neural ? tr('ЧИП ОТКЛЮЧЁН', 'CHIP OFFLINE') : tr('ОБРАТНО · 1 МЕСТО', 'RETURN · ONE SEAT')
+  return sheet(id, `
+    <path fill="${ink}" d="M0 0H340V54H0Z"/>${text(36, '7–20   ·   ' + tr('УСТУП 7', 'Bench 7'), 24, '#ffedbf')}
+    <path fill="#bed1c3" d="M18 62H322V187H18Z"/><circle cx="243" cy="98" r="24" fill="#f6ce76"/>
+    <path fill="#7d9890" d="M18 81l61 18v10l46 5v8l114 10v-11l50-10v-9l33-5v63H18Z"/>
+    <path fill="#315c5f" d="${trees}M19 134h302v27H19Z"/>
+    <path fill="${ink}" d="M39 159h262v48H39Z"/>${wheels}
+    <path fill="#b75a3a" stroke="${ink}" stroke-width="3" d="M43 141h254v56H43Z"/>
+    <path stroke="#753926" stroke-dasharray="4 19" stroke-width="52" d="M43 169H298"/>
+    <path stroke="${ink}" stroke-width="3" fill="none" d="M41 141l23 54m233-54-23 54M19 222h302m-302 7h302"/>
+    <path fill="#285452" stroke="${ink}" d="M229 179h20v13h-20Z"/>
+    <path stroke="#ffc450" stroke-width="3" d="M238 182h7m-2 0v7"/>
+    ${text(159, '61543963', 11, '#fff0bf', 253)}
+    <path stroke="#a52418" stroke-width="2" fill="none" d="M221 204Q200 166 239 166T257 204Q241 219 219 202"/>
+    ${text(258, tr('РОВНОЕ    →    КУЗНЕЧНОЕ', 'ROVNOYE   →   KUZNECHNOE'), 17)}
+    <path d="M16 272h308" stroke="${ink}" stroke-dasharray="5 4"/>
+    ${line ? scratch(line, 60, 279, 220) + text(362, status, 21, red) :
+      text(323, '23:59:59   →   06:00', 24, red) + text(356, tr('ЩЕБЕНЬ', 'CRUSHED STONE'), 17)}
+    ${page.punched ? '<circle fill="#503f36" cx="291" cy="294" r="12"/>' : ''}`)
 }
 
 function loop(id, bag) {
@@ -160,7 +202,8 @@ export function townPaper(id, s, bag) {
   if (id === 'impressions') return loop(id, bag)
   if (id.startsWith('strip')) return strip(id)
   if (id === 'coupons') return { front: coupon(id, bag.hatchMask) }
-  if (id === 'calendarLeaf') return { front: calendar(id, bag.calendar) }
+  if (id === 'calendarLeaf') return { front: calendar(id, bag.calendar),
+    ...(doubleSided(id, bag) && { back: quarryTrain(id, s, bag) }) }
   if (id === 'ownerNote') return { front: sheet(id, `${text(54, tr('Спасибо за Тишку!', 'Thanks for finding Tishka!'), 18, blue)}
     <path stroke="${red}" stroke-width="2" stroke-dasharray="3 5" d="M31 77h278M31 246h278"/>
     <g transform="translate(0 70) scale(.92)">${portrait('Tishka')}</g>
