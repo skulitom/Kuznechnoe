@@ -304,7 +304,7 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
   s.fling = Infinity
   let held, pressed = false, late = false, after, thrown = 0, waiting = false, swept = 0, trod
   const solid = solidThings()
-  const throwSurface = player.throwSurface ?? player.surface
+  const throwSurface = (x, z) => player.throwSurface ? player.throwSurface(x, z) : player.surface(x, z)
   const time = () => held ?? 0
   const quiet = () => s.mode === 'walk' && !s.swimming && !player.climbing && !s.wave && !s.binoculars
   const eating = () => s.eating < eatTime || s.blowing < blowTime || s.burThrow < burTime || s.strewing < strewTime || (s.food && s.mealAge < Infinity)
