@@ -1,43 +1,14 @@
 import * as T from 'three'
 import { tileGrid, tilesAcross } from './terrainGrid.js'
 import { cullByBox } from './spatialBatches.js'
-import { gridFaces, inStrips, remember } from './stretches.js'
+import { coarseStep, gridFaces, remember, terrainLevels } from './stretches.js'
 import { besideGrid, groves } from './groveGround.js'
-
-// Reuse the same index buffers across the survey. Distant cells have a full set of boundary
-// vertices so they meet high resolution tiles without cracks.
-function terrainIndex(n, stride) {
-  const indices = [],
-    row = n + 1
-  for (const [x, z] of inStrips(n, stride)) {
-    const a = z * row + x,
-      b = a + stride,
-      c = a + stride * row,
-      d = c + stride
-    if (x > 0 && x + stride < n && z > 0 && z + stride < n) {
-      indices.push(a, c, b, b, c, d)
-    } else {
-      const center = (a + d) / 2
-      for (const [u, v, step, split] of [
-        [a, c, row, x === 0],
-        [c, d, 1, z + stride === n],
-        [d, b, -row, x + stride === n],
-        [b, a, -1, z === 0],
-      ]) {
-        if (split) for (let j = u; j !== v; j += step) indices.push(j, j + step, center)
-        else indices.push(u, v, center)
-      }
-    }
-  }
-  return new T.Uint16BufferAttribute(indices, 1)
-}
 
 // Geometry arrives once the ground has been cut. Shade arrives later, after planting.
 export function terrainMeshes(scene, dim, grounds, uses, software = false) {
   const { n, points: corners } = tileGrid(dim)
-  const fine = new T.Uint16BufferAttribute(gridFaces(n), 1),
-    middle = terrainIndex(n, 2),
-    coarse = n % 4 ? middle : terrainIndex(n, 4)
+  const fine = new T.Uint16BufferAttribute(gridFaces(n), 1)
+  const { middle, coarse } = terrainLevels(n)
   // Most tiles have neither infill nor banks. Share their zeros on the CPU and GPU.
   const blank = new T.BufferAttribute(new Uint8Array(4 * corners), 4, true)
   const dry = new T.BufferAttribute(new Float32Array(corners), 1)
@@ -57,6 +28,8 @@ export function terrainMeshes(scene, dim, grounds, uses, software = false) {
       const near = shape.index ? new T.BufferAttribute(shape.index, 1) : fine
       g.setIndex(near)
       if (shape.rooms) remember(g, shape.rooms)
+      if (shape.middleRooms) remember(g, shape.middleRooms, undefined, middle)
+      if (shape.coarseRooms) remember(g, shape.coarseRooms, coarseStep, coarse)
       g.userData.full = near
       g.boundingSphere = new T.Sphere(new T.Vector3(...shape.sphere), shape.sphere[3])
       g.boundingBox = boxOf(shape.box)

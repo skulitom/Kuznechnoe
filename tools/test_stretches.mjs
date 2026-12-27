@@ -5,6 +5,8 @@ import { contactShade } from '../src/westRoad.js'
 import { cullByBox } from '../src/spatialBatches.js'
 import { ridgeCulling } from '../src/ridgeCulling.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
+import { buffersOf, groundTiles } from '../src/groundTiles.js'
+import { terrainMeshes } from '../src/terrainMeshes.js'
 import { drawStretches, inStrips, measure } from '../src/stretches.js'
 
 // A path that winds through the town, and jumps to another part of it now and then.
@@ -268,6 +270,40 @@ test('terrain skips a hidden strip between visible banks, retaining the whole li
     geo.drawRange.count = full
     assert.deepEqual(draw(0), both)
   }
+})
+
+test('distant terrain still trims hidden strips after a phone releases the uploaded positions', () => {
+  const dim = 1401
+  const [tile] = groundTiles(new Int16Array(dim ** 2), { carve: () => null }, null, true)
+  const transfer = buffersOf([tile])
+  for (const boxes of [tile.rooms, tile.middleRooms, tile.coarseRooms]) assert.ok(transfer.includes(boxes.buffer))
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .1, 4000)
+  const material = new T.MeshLambertMaterial()
+  material.userData.terrain = true
+  terrainMeshes(scene, dim, [material], [0]).lay(structuredClone([tile], { transfer }))
+  const [mesh] = scene.children, { geometry } = mesh, centre = geometry.boundingSphere.center
+  const { renderer, draw } = painter(scene)
+  drawStretches(renderer, scene, flat)
+  const position = geometry.attributes.position, points = position.array
+  let drawing = false
+  Object.defineProperty(position, 'array', { get() {
+    assert.ok(!drawing, 'drawing should not read positions back')
+    return points
+  } })
+  const levels = new Set()
+  for (const distance of [810, 1300, 810]) {
+    // Aim past the tile centre, leaving its far right corner in the lens
+    // and the first strip outside even with the allowance for turns.
+    camera.position.copy(centre).add(new T.Vector3(200 + distance / Math.sqrt(3), 2, distance))
+    camera.updateMatrixWorld()
+    drawing = true
+    const part = draw(camera).get(mesh)
+    drawing = false
+    levels.add(geometry.index)
+    assert.ok(part.share > 0 && part.share < 1, `only the edge is visible at ${distance} m`)
+    complete(camera, mesh, part)
+  }
+  assert.equal(levels.size, 2)
 })
 
 test('coarse terrain can skip a draw or shorten it, without splitting into two draws', () => {
