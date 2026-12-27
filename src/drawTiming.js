@@ -11,7 +11,8 @@ export function splinterAge(s) {
 
 // Simulation milliseconds. Only a completed paint resets the scene timers.
 export function drawTiming(s, world, reduced) {
-  let lastFrame = 0, sketchedAt = 0
+  let lastFrame = 0, sketchedAt = 0, gesturing = false
+  const gesture = () => s.mode === 'walk' && !!(s.restGrip || s.friendMotion)
   let pendingInfo = false, informedAt = -Infinity
   return {
     get lastFrame() { return lastFrame },
@@ -22,12 +23,17 @@ export function drawTiming(s, world, reduced) {
       if (s.mode === 'walk' && s.printerUntil > lastFrame &&
           (time >= s.printerUntil || !reduced && gap > (world?.software ? 85 : 32))) return true
       if (reduced || (s.mode !== 'aerial' && s.mode !== 'walk')) return false
+      // Only request extra frames during a visible gesture. Paint the
+      // return to rest once, including on an otherwise static software view.
+      if (gesturing && !gesture()) return true
+      if (gesture() && gap > (world?.software ? 100 : 32)) return true
       if (raining(s.weather) || s.weather === 'snow' || splinterAge(s) != null) return gap > (world?.software ? 85 : 28)
       if (!world?.software) return gap > 65
       return s.mode === 'walk' && gap > 100 && (s.samovarHot || s.teaLiftWarm || inShop(s.x, s.z) || world.movingWindows)
     },
     drawn(time, dirty) {
       lastFrame = time
+      gesturing = gesture()
       // Only a change in the view queues a refresh of the street name and links.
       if (dirty) pendingInfo = true
     },
