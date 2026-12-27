@@ -89,7 +89,10 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
   const { vertexShader, fragmentShader } = T.ShaderLib.lambert, draft = { uniforms: {}, vertexShader, fragmentShader }
   surface(draft)
   const everywhere = findPlaces(draft.fragmentShader)
-  const { programs, uses } = sharePlaces(everywhere, tileBounds(), 4, placeWork(draft.fragmentShader, everywhere))
+  // Hardware can compile four smaller programs in parallel. Software
+  // draws every variant before play. Two avoid repeating most of the
+  // shared code while keeping each view's set of local effects bounded.
+  const { programs, uses } = sharePlaces(everywhere, tileBounds(), software ? 2 : 4, placeWork(draft.fragmentShader, everywhere))
   const grounds = programs.map((keep, i) => {
     const mat = new T.MeshLambertMaterial({ map: ground })
     mat.userData.terrain = true

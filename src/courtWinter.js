@@ -3,10 +3,8 @@ export function courtOnGround(shader, season, assets) {
   courtWinter(shader, season, assets, undefined, 'rockP.x>1143. && rockP.x<1225. && rockP.z>43. && rockP.z<123. && ')
 }
 
-// All overlapping ground batches use a single field of compacted snow.
-// Project from town metres so a rut crosses the join between road and lawn.
-// `within` limits the court once more, for the ground: see groundPlaces.js.
-export function courtWinter(shader, season, assets, before = '#include <alphamap_fragment>', within = '') {
+// Roads outside the court still use its coordinates and gravel.
+export function courtProjection(shader, season, assets, extra = '') {
   shader.uniforms.courtWeather = season
   shader.uniforms.courtGrit = { value: assets.rocky_gravel }
   const common = 'varying vec2 courtXY;\n'
@@ -29,16 +27,22 @@ export function courtWinter(shader, season, assets, before = '#include <alphamap
       uniform sampler2D courtGrit;
     #endif
     uniform vec3 courtWeather;
-` +
-    courtThaw +
-    shader.fragmentShader.replace(
-      before,
-      `
+` + extra + shader.fragmentShader
+}
+
+// All overlapping ground batches use a single field of compacted snow.
+// Project from town metres so a rut crosses the join between road and lawn.
+// `within` limits the court once more, for the ground: see groundPlaces.js.
+export function courtWinter(shader, season, assets, before = '#include <alphamap_fragment>', within = '') {
+  courtProjection(shader, season, assets, courtThaw)
+  shader.fragmentShader = shader.fragmentShader.replace(
+    before,
+    `
       if(courtWeather.z>.01 && ${within}abs(courtXY.x-7.)<32. && abs(courtXY.y-21.)<30.){
         diffuseColor.rgb=mix(diffuseColor.rgb,thaw(courtXY,diffuseColor.rgb),courtWeather.z);
       }
       ${before}`,
-    )
+  )
 }
 
 export const courtThaw = `

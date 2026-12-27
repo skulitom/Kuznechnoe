@@ -7,6 +7,7 @@ import * as T from 'three'
 import { atmosphere, outdoorMaterials } from '../src/atmosphere.js'
 import { fieldView } from '../src/fieldView.js'
 import { graniteField } from '../src/granite.js'
+import { findPlaces } from '../src/groundPlaces.js'
 import { turf } from '../src/landscape.js'
 import { snowDrifts } from '../src/snowDrifts.js'
 import { outcrop } from '../src/outcrop.js'
@@ -179,4 +180,21 @@ test('terrain specializations match fresh assembly and preserve custom Lambert s
     }
   }
   assert.deepEqual(used, new Set(helpers))
+})
+
+test('the two software ground programs retain every local detail used by hardware tiles', () => {
+  const map = new T.Texture(), assets = new Proxy({}, { get: () => map })
+  function details(software) {
+    const { samples } = turf(new T.Scene(), new Int16Array(57 ** 2), map, {}, assets, map, map, { map }, software)
+    assert.equal(samples.length, software ? 2 : 4)
+    return new Set(samples.flatMap(({ material }) => {
+      const shader = { ...T.ShaderLib.lambert, uniforms: {} }
+      material.onBeforeCompile(shader)
+      const code = shader.fragmentShader
+      return findPlaces(code).map(({ from, to }) => code.slice(from, to))
+    }))
+  }
+  const expected = details(false)
+  assert.ok(expected.size > 0)
+  assert.deepEqual(details(true), expected)
 })

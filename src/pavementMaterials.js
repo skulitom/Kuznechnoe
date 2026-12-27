@@ -1,5 +1,5 @@
 import { lakeLane } from './lakeWoods.js'
-import { courtWinter } from './courtWinter.js'
+import { courtProjection, courtWinter } from './courtWinter.js'
 import { noise as forestNoise } from './stoneSurface.js'
 import { forkMargin, forkWear } from './gagarinaFork.js'
 import { shopLocal } from './shopPlan.js'
@@ -18,6 +18,32 @@ import { sandNumbers, vergeSand } from './streetPaint.js'
 // Paving already follows the terrain with a physical height offset.
 // A slope bias drags it in front of contact shadows at grazing angles.
 export const pavingOffset = { polygonOffset: true, polygonOffsetUnits: -1 }
+
+// A road batch can cross most of the map while missing a particular
+// junction entirely. Keep local effects only where at least one triangle
+// could reach them. Use the whole face, including strips crossing a box
+// with all three corners outside. Leave a margin for rotated coordinates.
+function roadPlaces({ attributes: { position }, index }) {
+  const places = { court: false, fork: false, crossing: false, steps: false }
+  const points = position.array, faces = index.array
+  let west, east, north, south
+  const reaches = (x, z, radius) => east >= x - radius && west <= x + radius &&
+    south >= z - radius && north <= z + radius
+  for (let i = 0; i < faces.length; i += 3) {
+    const a = faces[i] * 3, b = faces[i + 1] * 3, c = faces[i + 2] * 3
+    west = Math.min(points[a], points[b], points[c])
+    east = Math.max(points[a], points[b], points[c])
+    north = Math.min(points[a + 2], points[b + 2], points[c + 2])
+    south = Math.max(points[a + 2], points[b + 2], points[c + 2])
+    // courtOnGround, both Gagarina markings, and the two snow fields.
+    places.court ||= reaches(1184, 83, 42)
+    places.fork ||= reaches(1067.3, -78.5, 42)
+    places.crossing ||= reaches(-212.6, -334.5, 206)
+    places.steps ||= reaches(646, -88, 79)
+    if (places.court && places.fork && places.crossing && places.steps) break
+  }
+  return places
+}
 
 // Keep the texture, brightness and shader switches for each surface together.
 // The order also determines the drawing order of overlapping strips.
@@ -50,6 +76,7 @@ export function drawRoads(scene, paving, assets, season) {
     }
     mesh.material.onBeforeCompile = roadShader(assets, season, {
       brightness,
+      places: roadPlaces(mesh.geometry),
       profiled: !!profile,
       coverage: flags.YARD ? driveMask(surface) : null,
       forest: batch === forestLane,
@@ -61,9 +88,10 @@ export function drawRoads(scene, paving, assets, season) {
 
 // A material keeps this callback for the entire walk. Take just the shader
 // inputs so the road batches and their construction data can be collected.
-function roadShader(assets, season, { brightness, profiled, coverage, forest, pond, loose }) {
+function roadShader(assets, season, { brightness, places, profiled, coverage, forest, pond, loose }) {
   return s => {
-    courtWinter(s, season, assets)
+    if (places.court) courtWinter(s, season, assets)
+    else courtProjection(s, season, assets)
     if (profiled) roadVarying(s)
     if (coverage) s.uniforms.drive = { value: coverage }
     s.uniforms.season = season
@@ -162,7 +190,7 @@ function roadShader(assets, season, { brightness, profiled, coverage, forest, po
           ${asphaltWear}
         #endif
         #if CITY_ASPHALT
-          ${forkWear}
+          ${places.fork ? forkWear : ''}
         #endif
         #if GRAVEL
           ${unpavedWear}
@@ -262,7 +290,7 @@ function roadShader(assets, season, { brightness, profiled, coverage, forest, po
           #endif
         #endif
         #if CITY_ASPHALT || TRAIL==3
-          ${forkMargin}
+          ${places.fork ? forkMargin : ''}
         #endif
         if(season.z>.5){
           float prints=texture2D(aggregate,vMapUv*vec2(4.71,6.21)).r;
@@ -339,10 +367,10 @@ function roadShader(assets, season, { brightness, profiled, coverage, forest, po
           {
             vec2 town=vec2(1184.7,60.9)+mat2(.93356,.35843,-.35843,.93356)*courtXY;
             #if CITY_ASPHALT
-              ${packedStreet}
+              ${places.crossing ? packedStreet : ''}
             #endif
-            ${plainShoulder}
-            ${troddenLane}
+            ${places.crossing ? plainShoulder : ''}
+            ${places.steps ? troddenLane : ''}
           }
           // Snow fills the gaps between the stones. Boots leave it as uneven as sand.
           #if WOODROAD

@@ -68,3 +68,37 @@ test('road materials distinguish the yard, packed gravel and asphalt and supply 
   }
   assert.deepEqual(trails.sort(), [1, 2, 3, 4, 5])
 })
+
+test('road programs keep the local snow and wear only on strips that can reach them', () => {
+  const scene = new T.Scene(), town = paving()
+  const face = (batch, ...points) => batch.face(points.map(([x, z]) => [x, 0, z]), 0xffffff, [0, 0, 1, 0, 0, 1], [0, 1, 2])
+  for (const batch of Object.values(town)) if (batch?.face) face(batch, [0, 0], [1, 0], [0, 1])
+  // Two distant strips bracket the court but neither crosses it.
+  face(town.gardenLane, [900, 60], [901, 61], [900, 62])
+  face(town.gardenLane, [1300, 60], [1301, 61], [1300, 62])
+  // A triangle can cross an entire detail without a vertex inside.
+  face(town.stationRoad, [900, 60], [1300, 61], [900, 62])
+  face(town.stationRoad, [646, -88], [647, -88], [646, -87])
+  face(town.asphalt, [1067, -78], [1068, -78], [1067, -77])
+  face(town.asphalt, [-213, -334], [-212, -334], [-213, -335])
+  paintWith({ order: () => true })
+  try {
+    drawRoads(scene, town, { asphalt_02: new T.Texture(), gravel_road: new T.Texture() }, {})
+  } finally {
+    paintWith()
+  }
+  const roads = scene.children.filter(({ material }) => material.defines.CITY_ASPHALT)
+  for (const { material } of roads) {
+    const shader = { ...T.ShaderLib.lambert, uniforms: {} }
+    material.onBeforeCompile(shader)
+    const { STATION_ROAD, GARDEN_LANE } = material.defines
+    const station = !!STATION_ROAD && !GARDEN_LANE
+    const code = shader.fragmentShader
+    assert.ok(code.includes('varying vec2 courtXY;'))
+    assert.equal(code.includes('vec3 thaw('), station)
+    assert.equal(code.includes('vec3 trodden='), station)
+    assert.equal(code.includes('vec2 fork='), !STATION_ROAD)
+    assert.equal(code.includes('snowCrust(town,'), !STATION_ROAD)
+  }
+  assert.equal(roads.length, 3)
+})
