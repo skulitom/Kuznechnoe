@@ -1,4 +1,6 @@
+import { PlaneGeometry, RingGeometry } from 'three'
 import { isPaper } from './paperPlan.js'
+import { paperCut, paperStock } from './paperStock.js'
 
 // Match the enamel, leather and glass on the inventory icons with vertex colours.
 const ink = 0x29343b, steel = 0xa6bfbd, brass = 0xf1b755, pine = 0x416160
@@ -42,11 +44,6 @@ export function drawTool(p, id, x, y, z, pose = {}) {
     dial(ivory, .014, .007, .037)
     p.box(ink, x + .008, y + .007, z - .019, .03, .009, .005, .61)
     p.box(red, x - .009, y + .011, z - .019, .011, .035, .005, .65)
-  } else if (isPaper(id)) {
-    p.box(ivory, x, y, z, .126, .167, .003)
-    p.box(ink, x, y + .053, z - .002, .074, .012, .001)
-    p.box(steel, x, y + .007, z - .002, .044, .048, .001)
-    for (const side of sides) p.box(side < 0 ? pine : red, x + side * .024, y - .048, z - .002, .039, .018, .001, side * .08)
   } else if (id === 'pogoda' || id === 'karta') {
     const dial = id === 'pogoda'
     p.box(mint, x, y, z, dial ? .117 : .139, dial ? .087 : .108, .043)
@@ -92,6 +89,55 @@ export function drawTool(p, id, x, y, z, pose = {}) {
     p.box(0xd99b55, x, y, z, .115, .15, .065)
     p.box(0xffe0ab, x, y + .01, z - .033, .093, .059, .005)
     p.box(leather, x, y - .049, z - .033, .113, .015, .005)
+  }
+}
+
+// Pin the right edge under the mitten's thumb. Only the bold marks survive
+// at portrait scale. Each stroke is two triangles on the outward face.
+function drawSheet(p, id) {
+  const [w, h, colour] = paperStock(id), cut = paperCut(id)
+  const x = .26 + w / 2000, y = .8 - h * .00018
+  p.box(colour, x, y, -.16, w / 1000, h / 1000, .002)
+  const line = (u, v, width, height, dye = ink, angle = 0) =>
+    p.add(new PlaneGeometry(width / 1000, height / 1000), dye, x - u / 1000, y + v / 1000, -.162, angle, 0, Math.PI)
+  const seal = (u, v, radius, dye) =>
+    p.add(new RingGeometry((radius - 7) / 1000, radius / 1000, 8), dye, x - u / 1000, y + v / 1000, -.1625, 0, 0, Math.PI)
+  if (cut === 'envelope') {
+    for (const side of sides) line(side * 43, 22, 78, 6, 0xa78356, side * .64)
+    seal(0, -10, 16, red)
+  } else if (cut === 'ticket' || cut === 'strip') {
+    line(-9, h / 2 - 10, w - 38, 8, red)
+    line(w / 2 - 18, 0, 5, h, leather)
+    for (let i = 0; i < 4; i++) line(-w / 2 + 16 + 17 * i, -6, 9, 14)
+    if (cut === 'ticket') line(-14, -25, 76, 6)
+  } else if (cut === 'tag') {
+    seal(0, 43, 11, leather)
+    line(0, 12, 60, 7, red)
+    seal(0, -19, 20, ink)
+  } else if (cut === 'stamps') {
+    for (const side of sides) {
+      const dye = side > 0 ? ink : red
+      seal(-26, 32 * side, 23, dye)
+      line(24, 32 * side, 48, 9, dye, side * .1)
+    }
+  } else if (cut === 'calendar') {
+    line(0, 56, w, 25, red)
+    for (const side of sides) line(22 * side, -6, 12, 58, red)
+    line(6, 2, 40, 9, red, 1.1)
+    line(16, -15, 44, 9, red)
+  } else if (cut === 'slip') {
+    line(0, 62, 90, 10)
+    line(0, 6, 56, 46, steel)
+    for (const side of sides) line(34 * side, -54, 54, 24, side > 0 ? red : pine, side * .08)
+  } else {
+    line(0, h / 2 - 17, w - 24, 12, cut === 'order' ? pine : cut === 'return' ? red : ink)
+    for (let i = 0; i < 3; i++) line(-7 * i, h / 2 - 39 - 14 * i, w - 28 - 14 * i, 6)
+    if (cut === 'printer' || cut === 'return') {
+      if (cut === 'return') line(0, 6 - h / 2, w, 12, 0xa0c9cb)
+      else line(-45, -61, 40, 22, red)
+      for (let i = 0; i < 6; i++) line(i * 12, -61, 5, 22)
+    } else if (cut === 'note') line(-8, -38, 73, 6, ink, .45)
+    else seal(28 - w / 2, 17 - h / 2, 14, red)
   }
 }
 
@@ -167,5 +213,6 @@ export function drawGear(part, { pose, gear, held, receiver }) {
   clipped(gear.map, .113, 1.005, -.158)
   if (pose.torch) drawTool(part, 'light', -.31, .80, -.16, pose)
   else clipped(gear.light, -.16, 1.248, -.156)
-  if (held && !(held === 'light' && pose.torch)) drawTool(part, held, .31, .80, -.16, pose)
+  if (isPaper(held)) drawSheet(part, held)
+  else if (held && !(held === 'light' && pose.torch)) drawTool(part, held, .31, .80, -.16, pose)
 }

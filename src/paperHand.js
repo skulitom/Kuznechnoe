@@ -1,5 +1,7 @@
 import * as T from 'three'
+import { paperCut, paperStock } from './paperStock.js'
 import { merge, part, plain } from './foodParts.js'
+export { paperCut }
 
 // The leading edge is at the origin. The rest stays inside the printer
 // until it passes through the slot, a few lines at a time.
@@ -87,28 +89,12 @@ export function paperOrigin(tray, tilt, feed) {
   return { ...new T.Vector3().setFromMatrixPosition(pose), rotation: { x, y, z, w } }
 }
 
-// Papers of the same cut share a fitted glove, even when their writing differs.
-const cuts = {
-  fax: 'slip', envelope: 'envelope', duplicate: 'carbon', reply: 'return',
-  earnings: 'receipt', mail: 'envelope', receipt: 'receipt', postmarks: 'stamps',
-  freight: 'tag', railTicket: 'ticket', luggageTag: 'tag', summitCopy: 'carbon',
-  summitPass: 'stamps', workOrder: 'order', rubbing: 'strip', benchTicket: 'ticket',
-  meterStrip: 'strip', waybill: 'printer', counterfoil: 'ticket', carbonCopy: 'carbon',
-  coupons: 'tag', impressions: 'stamps', calendarLeaf: 'calendar',
-}
-export const paperCut = id => cuts[id] ?? (id.startsWith('strip') ? 'strip' : 'note')
-
 // Millimetres in the reader's plane, with the right edge just beyond the
 // thumb. Merge the ink into the stock so each design draws just once.
-function smallPaper(cut) {
+function smallPaper(id) {
+  const cut = paperCut(id)
   const navy = 0x214364, red = 0xa03828, cream = 0xffefcb
-  const [w, h, colour] = {
-    envelope: [156, 96, 0xefd7ad], ticket: [144, 80, 0xf4cd89],
-    strip: [114, 48, 0xf8ebc4], tag: [76, 126, 0xeabc62],
-    calendar: [127, 154, 0xfff2dc], receipt: [100, 168, cream],
-    carbon: [148, 103, 0xbcdeda], stamps: [132, 155, 0xd8e8df],
-    note: [132, 138, 0xf5ebc7], order: [143, 165, 0xd2dfb4],
-  }[cut]
+  const [w, h, colour] = paperStock(id)
   const parts = [part(new T.BoxGeometry(w, h, 1), colour)]
   const line = (x, y, width, height, ink = navy, angle = 0) =>
     parts.push(part(new T.PlaneGeometry(width, height).rotateZ(angle).translate(x, y, .85), ink))
@@ -155,7 +141,7 @@ function smallPaper(cut) {
 
 export function paperModel(id = 'fax') {
   const cut = paperCut(id)
-  if (!['slip', 'return', 'printer'].includes(cut)) return new T.Mesh(smallPaper(cut), plain())
+  if (!['slip', 'return', 'printer'].includes(cut)) return new T.Mesh(smallPaper(id), plain())
   const sheet = paperShape(cut), { position } = sheet.attributes
   // The unsupported half bends back a little, along the centre of the sheet.
   if (cut === 'slip') for (let i = 0; i < position.count; i++) {

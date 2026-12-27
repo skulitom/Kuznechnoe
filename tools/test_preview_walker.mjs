@@ -16,6 +16,8 @@ const { equipmentPortrait } = await import('../src/equipmentPortrait.js')
 const { deckId } = await import('../src/tapeList.js')
 const { fitIds } = await import('../src/fitPlan.js')
 const { partShape } = await import('../src/partModel.js')
+const { paperIds } = await import('../src/paperPlan.js')
+const { paperStock } = await import('../src/paperStock.js')
 
 function colours(geometry) {
   const { color } = geometry.attributes, paint = new Color(), set = new Set()
@@ -88,6 +90,25 @@ test('an unchanged outfit reuses every mesh and an equipment change only replace
   assert.ok(meshes.every((mesh, i) => mesh === figure.root.children[i]))
   figure.dispose()
   assert.deepEqual(freed.sort(), ['body', 'gear', 'head', 'legs'])
+})
+
+test('each held sheet matches its stock, reaches the thumb and stays in frame throughout a turn', t => {
+  play('tuesday')
+  const bag = pocket(), figure = dressedWalker(outfit({}, bag, 0))
+  t.after(() => { figure.dispose(); play('explore') })
+  const gear = figure.root.getObjectByName('gear')
+  for (const paper of paperIds) {
+    figure.update({ ...outfit({ paper }, bag, 0), gear: {} })
+    const { geometry } = gear
+    const [w, h, stock] = paperStock(paper), palette = colours(geometry)
+    const bounds = new Box3().setFromBufferAttribute(geometry.attributes.position)
+    const size = bounds.getSize(new Vector3())
+    assert.deepEqual([Math.round(size.x * 1000), Math.round(size.y * 1000)], [w, h], paper)
+    assert.ok(bounds.containsPoint(new Vector3(.272, .8, -.16)), paper)
+    assert.ok(Math.hypot(bounds.max.x, bounds.min.z) < .46, paper)
+    assert.ok(palette.has(stock) && palette.size > 1, paper)
+    assert.ok(geometry.index.count / 3 <= 48 && figure.root.children.length === 4, paper)
+  }
 })
 
 test('the rotating preview keeps a borrowed hat’s colour over a canvas jacket and shows its removal', t => {
