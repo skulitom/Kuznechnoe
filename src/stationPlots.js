@@ -490,7 +490,7 @@ export function growStationGardens({ H, plants, roadLookup, strip, gravel }) {
   for (const [line, width] of gardenTracks) strip(gravel, line, width, 0.044, 0xb6a284, 2.9)
 }
 
-function playground({ H, frame, rod, solid, strip, gravel }, slideSite, swingSite, hoopSite) {
+export function playground({ H, frame, rod, solid, strip, gravel }, slideSite, swingSite, hoopSite) {
   const mount = ({ xz, angle }) => {
     const y = H(...xz)
     const { local: p, box } = frame(xz[0], y, xz[1], angle)
@@ -520,27 +520,96 @@ function playground({ H, frame, rod, solid, strip, gravel }, slideSite, swingSit
   }
 
   const swing = mount(swingSite)
-  for (const x of [-1.32, 1.32])
-    for (const z of [-0.69, 0.69]) rod(swing.ground(x, z), swing.p(x, 2.23, 0), 0.047, steel)
-  swing.box(0, 2.23, 0, 2.84, 0.11, 0.11, red)
+  const iron = 0x46423d, zinc = 0x999181
+  swing.box(0, 2.23, 0, 2.84, .11, .11, red)
+  for (const x of [-1.32, 1.32]) {
+    // On the steeper plot the feet differ in height by 30 cm. Join the
+    // spreader to the actual legs while keeping the bar and seats level.
+    const apex = swing.p(x, 2.23, 0)
+    const ends = [-.69, .69].map(z => {
+      const foot = swing.ground(x, z)
+      rod(foot, apex, .047, steel)
+      return foot.clone().lerp(apex, 1 - 1.3 / (apex.y - foot.y))
+    })
+    rod(ends[0], ends[1], .024, red)
+    swing.box(x, 2.185, 0, .122, .171, .148, iron)
+    swing.box(Math.sign(x) * 1.41, 2.23, 0, .024, .121, .121, ochre)
+  }
   for (const seat of swingSeats) {
-    for (const k of [-0.24, 0.24])
-      rod(swing.p(seat + k, 0.49, 0), swing.p(seat + k, 2.22, 0), 0.016, 0x423e39)
-    swing.box(seat, 0.47, 0, 0.56, 0.075, 0.31, ochre)
-    const line = [-1, 1].map((z) => {
+    // Three varnished boards on transverse shoes. Split each hanger
+    // above the seat so it supports both edges without piercing the wood.
+    for (let i = -1; i <= 1; i++)
+      swing.box(seat, .4835, i * .106, .56, .048, .098, [0xc78b34, ochre, 0xdba547][i + 1])
+    for (const x of [seat - .24, seat + .24]) {
+      swing.box(x, .446, 0, .052, .027, .293, iron)
+      const joint = swing.p(x, .706, 0)
+      for (const s of [-1, 1]) {
+        const toe = swing.p(x, .506, s * .117)
+        swing.box(x, .505, s * .117, .047, .014, .047, steel)
+        rod(toe, joint, .011, steel)
+      }
+      rod(swing.p(x, .67, 0), swing.p(x, .74, 0), .024, red)
+      rod(joint, swing.p(x, 2.116, 0), .016, iron)
+      swing.box(x, 2.194, 0, .069, .196, .13, steel)
+      rod(swing.p(x - .05, 2.116, 0), swing.p(x + .05, 2.116, 0), .032, zinc)
+    }
+    const line = [-1, 1].map(z => {
       const q = swing.p(seat, 0, z)
       return [q.x, q.z]
     })
-    strip(gravel, line, 0.73, 0.027, 0x91775e, 2)
+    strip(gravel, line, .73, .027, 0x91775e, 2)
   }
 
   const hoop = mount(hoopSite)
-  hoop.box(0, 1.57, 0, 0.12, 3.21, 0.12, steel)
-  hoop.box(0, 2.92, 0.1, 1.28, 0.8, 0.094, 0x484443)
-  for (const x of [-0.29, 0.29]) hoop.box(x, 2.88, 0.16, 0.034, 0.43, 0.022, 0xd9ccae)
-  for (const h of [2.67, 3.09]) hoop.box(0, h, 0.16, 0.61, 0.033, 0.022, 0xd9ccae)
-  const rim = (t) => hoop.p(0.216 * Math.sin(t), 2.68, 0.38 + 0.216 * Math.cos(t))
-  for (let i = 0; i < 14; i++) rod(rim(i * Math.PI / 7), rim((i + 1) * Math.PI / 7), 0.018, red)
+  hoop.box(0, 1.57, 0, .12, 3.21, .12, steel)
+  hoop.box(0, 2.92, .1, 1.28, .8, .094, 0x484443)
+  // Folded edging, a painted target and two angle irons behind the board.
+  for (const s of [-1, 1]) {
+    hoop.box(s * .63, 2.92, .1, .023, .766, .106, iron)
+    hoop.box(0, 2.92 + s * .391, .1, 1.284, .018, .106, steel)
+    hoop.box(s * .29, 2.88, .148, .034, .387, .004, 0xd9ccae)
+    hoop.box(0, 2.88 + s * .21, .148, .614, .033, .004, 0xd9ccae)
+    hoop.box(0, 2.92 + s * .278, .034, .96, .05, .044, steel)
+    rod(hoop.p(0, 2.29, 0), hoop.p(s * .439, 2.64, .03), .022, steel)
+    for (const y of [2.642, 3.198])
+      rod(hoop.p(s * .439, y, .14), hoop.p(s * .439, y, .158), .019, zinc)
+  }
+  hoop.box(0, 2.632, .165, .176, .148, .04, red)
+  for (const x of [-.059, .059])
+    rod(hoop.p(x, 2.586, .18), hoop.p(x, 2.68, .228), .014, red)
+  basket(hoop.p, solid, red)
+}
+
+// One continuous rolled ring. Share vertices across the bends so the
+// highlights follow the steel all the way around, including at the seam.
+function basket(p, solid, red) {
+  const point = (a, y, r) => p(r * Math.sin(a), y, .434 + r * Math.cos(a))
+  const rim = [], triangles = []
+  for (let i = 0; i < 20; i++) {
+    for (let j = 0; j < 6; j++) {
+      const t = j * Math.PI / 3
+      rim.push(point(i * Math.PI / 10, 2.68 + .015 * Math.sin(t), .216 + .015 * Math.cos(t)))
+      const a = i * 6 + j, b = i * 6 + (j + 1) % 6
+      const c = (a + 6) % 120, d = (b + 6) % 120
+      triangles.push(a, c, d, a, d, b)
+    }
+  }
+  solid.face(rim, red, null, triangles)
+
+  // Two runs of flat cord share knots every half mesh. Keep the net
+  // open at the bottom and use the street batch's two-sided material.
+  const radii = [.216, .203, .171, .142, .132, .139]
+  for (let i = 0; i < 10; i++) for (const hand of [-1, 1]) {
+    const cord = [], faces = []
+    for (const [j, r] of radii.entries()) {
+      const a = (2 * i + hand * j) * Math.PI / 10
+      const y = 2.675 - j * .077
+      for (const edge of [-.004, .004]) cord.push(point(a + edge / r, y, r))
+      const k = j * 2
+      if (j) faces.push(k - 2, k, k + 1, k - 2, k + 1, k - 1)
+    }
+    solid.face(cord, hand > 0 ? 0xe6dcc0 : 0xcbbea2, null, faces)
+  }
 }
 
 export function stationPlots(context) {
