@@ -604,7 +604,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       }
     }
     const dx = deck.x - state.x, dz = deck.z - state.z
-    tune.gain.gain.setTargetAtTime(voices?.playing ? level * .48 : level, time, .12)
+    tune.gain.gain.setTargetAtTime(voices?.playing ? level * .78 : level, time, .12)
     tune.filter.frequency.setTargetAtTime(tone, time, .15)
     tune.pan?.pan.setTargetAtTime(deck.mine ? .12 : .5 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.4, Math.hypot(dx, dz)), time, .12)
   }
@@ -646,7 +646,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         }).catch(() => {})
       }
       const dx = deck.x - state.x, dz = deck.z - state.z
-      voice.gain.gain.setTargetAtTime(voices?.playing ? loud * .48 : loud, time, .1)
+      voice.gain.gain.setTargetAtTime(voices?.playing ? loud * .78 : loud, time, .1)
       voice.filter.frequency.setTargetAtTime(Math.min(tone, 3400), time, .15)
       voice.pan?.pan.setTargetAtTime(deck.mine ? .12 : .5 * (dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw)) / Math.max(1.4, Math.hypot(dx, dz)), time, .12)
     }

@@ -8,7 +8,7 @@ const aside = new Set(['wave', 'shush', 'stroke', 'gather', 'pulse'])
 const greetings = ['wave', 'hello', 'back'], dressings = ['help', 'bandage']
 
 // Sample just the syllable at the current audio playhead. In particular, a
-// quiet breath, a paused tab or a slow frame shouldn't leave her mouth open.
+// quiet pause, a hidden tab or a slow frame shouldn't leave her mouth open.
 function speaking(samples, rate, time) {
   const start = Math.max(0, Math.floor((time - .025) * rate))
   const end = Math.min(samples.length, start + Math.round(.06 * rate))
@@ -21,8 +21,7 @@ function speaking(samples, rate, time) {
 // A reply replaces a greeting, never the other way round. The actor, words,
 // take and button all belong to the same turn, even during a slow download.
 export function dialogue(s, decode, output, { covered, caption, pickerPose, reduced }) {
-  const cache = new Map()
-  let turn, waves = 0, help = 0
+  let recording, turn, waves = 0, help = 0
   function stopAudio() {
     if (!turn?.audio) return
     const { source, gain, context } = turn.audio
@@ -57,17 +56,18 @@ export function dialogue(s, decode, output, { covered, caption, pickerPose, redu
     const { context, gain, pan } = audio
     const dx = at ? at.x - s.x : 0, dz = at ? at.z - s.z : 0
     const distance = Math.hypot(dx, dz)
-    const level = .56 / (1 + .22 * Math.max(0, distance - 2))
+    const level = .42 / (1 + .22 * Math.max(0, distance - 2))
     gain.gain.setTargetAtTime(level, context.currentTime, .04)
     const side = dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw)
     pan?.pan.setTargetAtTime(.55 * side / Math.max(distance, 1), context.currentTime, .06)
   }
-  async function play(line, file, [offset, duration]) {
-    if (!cache.has(file)) cache.set(file, decode(file).catch(() => {
-      cache.delete(file)
+  async function play(line, [offset, duration]) {
+    // Both characters share one small bank of wordless sounds.
+    recording ??= decode('chatter').catch(() => {
+      recording = null
       return null
-    }))
-    const buffer = await cache.get(file)
+    })
+    const buffer = await recording
     if (turn !== line || line.silent) return
     if (!present(line)) return stop()
     const out = output()
@@ -84,7 +84,9 @@ export function dialogue(s, decode, output, { covered, caption, pickerPose, redu
     if (line.face) line.audio.samples = buffer.getChannelData(0)
     place(line)
     source.start(start, offset, duration)
-    line.until = performance.now() + duration * 1000 + (line.button ? 0 : 450)
+    // A chirrup lasts only a few syllables. Keep the text up for reading.
+    const end = performance.now() + duration * 1000
+    line.until = line.button ? end : Math.max(line.until, end + 450)
   }
   function speak(key, button) {
     if (button && turn?.button === button) return stop()
@@ -96,18 +98,15 @@ export function dialogue(s, decode, output, { covered, caption, pickerPose, redu
     if (!present(line)) return
     if (key === 'wave') key = greetings[waves++ % greetings.length]
     if (key === 'help') key = dressings[help++ % dressings.length]
-    // If only the longer version is voiced, use its matching words too.
-    if (!english && key === 'askKettle') key = 'greet'
-    if (!english && key === 'askHook') key = 'tea'
     const words = tr(...(picker ? pickerLines : grandmaLines)[key])
-    const language = tr('ru', 'en'), take = dialogueTakes[language][key]
+    const take = dialogueTakes[key]
     if (button && (!take || !output())) return
     stop()
     turn = line
     if (button) button.setAttribute('aria-pressed', 'true')
     else caption(picker ? tr('Степан Фомич', 'Stepan Fomich') : tr('Бабушка', 'Grandma'), words)
-    line.until = performance.now() + Math.max(2300, words.length * 66, (take?.[1] || 0) * 1000 + 450)
-    if (output() && take) play(line, (picker ? 'picker-' : 'grandma-') + language, take).catch(() => {
+    line.until = performance.now() + Math.max(2300, words.length * 66)
+    if (output() && take) play(line, take).catch(() => {
       if (turn === line) mute()
     })
   }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, statSync } from 'node:fs'
 import test from 'node:test'
 import { dialogue } from '../src/dialogue.js'
 import { dialogueTakes } from '../src/dialogueTakes.js'
@@ -36,26 +36,20 @@ function visit(load, reduced = false) {
     covered: () => room.open,
     caption(who, text) { room.who = who; room.text = text },
   })
-  return { ...player, s, files, room, starts, stops, context, samples }
+  return { ...player, player, s, files, room, starts, stops, context, samples }
 }
 
-test('each recording contains ordered, separate, named takes with text in both languages', () => {
-  for (const [lang, takes] of Object.entries(dialogueTakes)) {
-    for (const [name, words] of [['grandma', grandmaLines], ['picker', pickerLines]]) {
-      const data = readFileSync('public/audio/' + name + '-' + lang + '.mp3')
-      assert.ok(data.length > 100000 && data.length < 1000000)
-      let end = 0
-      for (const [key, [offset, duration]] of Object.entries(takes)) {
-        if (!Object.hasOwn(words, key)) continue
-        assert.ok(words[key][0] && words[key][1] && duration > 1 && offset > end, key)
-        end = offset + duration
-      }
-      assert.ok(end > 20)
-    }
-    for (const key of Object.keys(takes)) assert.ok(grandmaLines[key] || pickerLines[key])
-    for (const key of Object.keys(pickerLines)) assert.ok(takes[key])
+test('one shared sound bank has a distinct wordless take for every caption', () => {
+  const lines = { ...grandmaLines, ...pickerLines }
+  assert.deepEqual(Object.keys(dialogueTakes).sort(), Object.keys(lines).sort())
+  assert.ok(statSync('public/audio/chatter.mp3').size > 0)
+  assert.deepEqual(readdirSync('public/audio').filter(name => /^(grandma|picker)-(ru|en)\.mp3$/.test(name)), [])
+  let end = 0
+  for (const [key, [offset, duration]] of Object.entries(dialogueTakes)) {
+    assert.ok(lines[key][0] && lines[key][1], key)
+    assert.ok(offset > end && duration > .25 && duration < 3, key)
+    end = offset + duration
   }
-  for (const key of Object.keys(grandmaLines)) assert.ok(dialogueTakes.en[key])
 })
 
 test('a confirmed reply supersedes a greeting, keeps the right words and moves her mouth on audio time', async () => {
@@ -69,8 +63,8 @@ test('a confirmed reply supersedes a greeting, keeps the right words and moves h
   assert.equal(room.who, 'Бабушка')
   finish()
   await ready()
-  assert.deepEqual(files, ['grandma-ru'])
-  const [start, length] = dialogueTakes.ru.greet
+  assert.deepEqual(files, ['chatter'])
+  const [start, length] = dialogueTakes.greet
   assert.deepEqual(starts, [[10, start, length]])
   samples.fill(.16, start * 100, (start + .5) * 100)
   context.currentTime += .1
@@ -85,7 +79,7 @@ test('a confirmed reply supersedes a greeting, keeps the right words and moves h
   assert.equal(stops.length, 1)
 })
 
-test('the chosen language and character determine both the audio and subtitles', async () => {
+test('both languages share one buffer with separate gestures for each character', async () => {
   const { s, files, room, starts, speak, step, stop } = visit()
   toggleLanguage()
   speak('wave')
@@ -106,28 +100,43 @@ test('the chosen language and character determine both the audio and subtitles',
   speak('pickerPair')
   await ready()
   assert.equal(room.text, tr(...pickerLines.pickerPair))
-  assert.deepEqual(files, ['grandma-en', 'picker-en', 'picker-ru'])
-  assert.deepEqual(starts.at(-1), [10, ...dialogueTakes.ru.pickerPair])
+  assert.deepEqual(files, ['chatter'])
+  assert.deepEqual(starts.at(-1), [10, ...dialogueTakes.pickerPair])
 })
 
-test('the short quest directions and longer cloth readings follow the player’s language', async () => {
+test('changing language keeps the same sound and displays the matching quest clue or cloth text', async () => {
+  const { speak, room, files, starts, stop } = visit()
   for (const en of [false, true]) {
     if (en) toggleLanguage()
-    const { speak, room, files, starts, stop } = visit()
-    const lang = tr('ru', 'en')
-    for (const [question, cloth] of [['askKettle', 'greet'], ['askHook', 'tea'], ['askQuarry', 'mark']]) {
-      const key = en || question === 'askQuarry' ? question : cloth
-      const before = starts.length
-      speak(question)
+    for (const key of ['askKettle', 'greet', 'askHook', 'tea', 'askQuarry', 'mark']) {
+      speak(key)
       await ready()
       assert.equal(room.text, tr(...grandmaLines[key]))
-      const take = dialogueTakes[lang][key]
-      if (take) assert.deepEqual(starts.at(-1), [10, ...take])
-      else assert.equal(starts.length, before)
-      assert.deepEqual(files, ['grandma-' + lang])
+      assert.deepEqual(starts.at(-1), [10, ...dialogueTakes[key]])
       stop()
     }
   }
+  assert.deepEqual(files, ['chatter'])
+})
+
+test('a long clue remains readable after the short sound and mouth animation finish', async t => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const { speak, room, step, context, samples, player, s } = visit()
+  samples.fill(.15)
+  speak('sew')
+  await ready()
+  step()
+  assert.ok(s.grandma.speaking > 0 && player.playing)
+  now = 3200
+  context.currentTime += 3.2
+  step()
+  assert.equal(player.playing, false)
+  assert.equal(s.grandma.speaking, 0)
+  assert.equal(room.text, tr(...grandmaLines.sew))
+  now = 8000
+  step()
+  assert.equal(room.text, undefined)
 })
 
 test('only the visible speaker moves, and reduced motion keeps both still', async () => {
@@ -194,7 +203,7 @@ test('handkerchief playback toggles, stops on turning over, and never animates a
   assert.equal(b['aria-pressed'], 'false')
 })
 
-test('muted and unavailable recordings leave readable clues, with no wrong-language substitution', async () => {
+test('muted and unavailable sounds leave readable clues and a later interaction can retry', async () => {
   const { room, files, starts, speak } = visit(() => { throw new Error('offline') })
   room.muted = true
   speak('tea')
@@ -207,6 +216,6 @@ test('muted and unavailable recordings leave readable clues, with no wrong-langu
   speak('mark')
   await ready()
   assert.equal(room.text, grandmaLines.mark[0])
-  assert.ok(files.every(x => x === 'grandma-ru'))
+  assert.deepEqual(files, ['chatter', 'chatter'])
   assert.deepEqual(starts, [])
 })
