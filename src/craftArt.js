@@ -39,28 +39,35 @@ const wood = end => paint('#ce8446', 'M44 16H56L55 52 58 55 55 60 ' + end + 'V81
   line('#894830', 'M52 36L51 56 54 59M52 72L51 80 53 86') +
   line('#ffcc7b', 'M43 76L46 78M54 55L56 54')
 
-function picker(comb) {
-  // The narrow end fits over the branch. A V in the cut rim catches a stem.
-  const fruit = comb ? [38, 49, 60].map((x, i) =>
-    oval(x, i === 1 ? 6 : 13, 8, 8, '#808cec', ink) +
-    oval(x - 2, i === 1 ? 4 : 11, 2, 2, '#ced9ff')).join('') :
-    paint('#ef5743', 'M50 11C26 -2 31 40 50 33C68 40 75 -4 50 11Z', '#6d352d') +
-    line('#ffbd7d', 'M39 18Q39 13 43 13', 3) +
-    line('#915734', 'M50 12L47 4', 3) +
-    paint('#a5d671', 'M49 8Q47 -2 60 -2Q60 8 49 8Z', '#30553e')
-  const teeth = comb && [32, 41, 50, 59, 68].map(x =>
-    line(ink, `M${x} 26V10`, 6) + line(white, `M${x} 25V10`, 3)).join('')
-  return wood('56 105Q50 110 45 106') + line('#ffe3a2', 'M48 85V101', 2.5) +
-    oval(50, 18, 21, 8, '#316476', ink) + fruit +
-    '<g opacity=".83">' + paint('#61bfae', 'M29 15L41 21 45 16 50 28 56 16 60 21 71 15V34Q71 39 57 47V54H43V47Q29 39 29 34Z', ink) + '</g>' +
-    paint('#327975', 'M61 23L69 19V34L55 46Z') +
-    line('#d2fff2', (comb ? '' : 'M29 15L41 21 45 16 50 28 56 16 60 21 71 15') + 'M34 24V33L41 39', 2.5) +
-    line('#346a6b', 'M30 32Q50 40 70 32') +
-    line('#acffde', 'M38 37L49 40') +
-    paint('#e4563b', 'M41 46Q50 49 59 46V56Q50 60 41 56Z', ink) +
-    line('#ffca77', 'M44 50L49 51M44 54L47 55') +
-    (comb ? teeth + paint(steel, 'M31 22Q50 26 69 22V30Q50 34 31 30Z', ink) +
-      line(white, 'M34 25L48 27') + oval(37, 27, 2, 2, ink) + oval(63, 27, 2, 2, ink) : '')
+function pouch(tin) {
+  // A folded packet wraps around the cut edge and makes the carrying loop.
+  const strap = 'M20 44L21 25C21 3 70 0 71 22L72 42'
+  const rivet = (x, y) => oval(x, y, 3.3, 3.3, steel, ink) + oval(x - 1, y - 1, 1.3, 1.3, white)
+  return line(ink, strap, 12) + line('#bf5b37', strap, 7) +
+    line('#ffb55d', 'M18 30V23Q20 8 44 8', 3) +
+    paint('#377773', 'M12 33L32 24 81 31 61 43Z', ink) +
+    paint('#224852', 'M28 36L34 28 72 33 60 40Z') +
+    paint('#96c8b0', 'M60 41L81 31 79 77 59 89Z', ink) +
+    paint('#447775', 'M63 50L80 41 78 72 61 82Z') +
+    paint('#ffedc1', 'M12 33L61 41 59 89 14 80Z', ink) +
+    paint('#27978c', 'M15 56L60 74 58 87 16 79Z') +
+    paint('#65c6ae', 'M15 72L37 74 58 67 58 84 16 77Z') +
+    paint('#d94937', 'M15 51L59 58 59 67 15 59Z') +
+    oval(37, 61, 13, 14, '#e85239', white) +
+    paint(white, 'M37 51C36 56 30 59 30 64A7 7 0 0 0 44 64C44 60 39 56 37 51Z') +
+    paint('#d9803e', 'M10 32L61 40 82 30 83 39 61 50 11 42Z', ink) +
+    paint(gold, 'M12 34L60 42V48L13 40Z') +
+    line(white, 'M17 37L31 39M17 45V52') +
+    line('#7b4835', 'M50 46L54 41M55 47L59 42M65 42L72 39') +
+    (tin ? paint(steel, 'M14 68L24 71 27 84 14 81Z', ink) + rivet(20, 76) + rivet(50, 44) +
+      paint(steel, 'M63 52H91V77Q91 84 77 84T63 77Z', ink) +
+      paint('#648092', 'M80 56H89V78Q87 81 80 82Z') +
+      line('#516776', 'M64 62Q77 67 90 62M64 74Q77 79 90 74') +
+      line(white, 'M68 60V72M67 77L73 79', 3) +
+      oval(77, 52, 15, 6, '#637886', ink) +
+      oval(77, 52, 12, 4, '#314753', '#e0e5d6') +
+      paint('#d26339', 'M63 65Q77 69 91 65V73Q78 77 63 73Z', ink) + rivet(73, 71)
+      : paint('#b65936', 'M65 40L76 34V52L71 57 65 53Z', ink) + rivet(70, 48))
 }
 
 function pole(basket) {
@@ -83,10 +90,85 @@ function pole(basket) {
       paint('#976138', 'M45 69H55V74Q50 77 45 74Z') : '')
 }
 
+function booklet(cover, spine) {
+  return paint(spine, 'M20 14H77Q81 14 81 19V84Q81 89 76 89H21Q14 89 14 81V20Z', ink) +
+    paint('#ffe9ba', 'M19 18L78 15V84L21 85Q17 85 17 81Z', ink) +
+    line('#c69668', 'M35 82L73 81') +
+    paint(cover, 'M20 10H73Q78 10 78 15V75Q78 79 73 79H20Q14 79 14 83V17Q14 10 20 10Z', ink) +
+    paint(spine, 'M25 12V78H19L16 79V17Q16 12 20 12Z') +
+    line(ink, 'M26 12V77') + line('#fff1b6', 'M19 26V18Q19 15 22 15')
+}
+
+function ledger(slip) {
+  const rings = [23, 39, 55, 71].map(y =>
+    oval(22, y, 3, 3, ink) + line(ink, `M22 ${y}H11`, 7) + line(steel, `M22 ${y}H11`, 3)).join('')
+  const rouble = 'M45 57V29H54C69 29 69 45 54 45H39M39 51H57'
+  return booklet('#84c0cb', '#406581') +
+    line('#538ba4', 'M36 12V77M46 12V77M56 12V77M66 12V77M28 20H76M28 30H76M28 40H76M28 50H76M28 60H76M28 70H76', 2.5) +
+    line('#c1e8da', 'M29 15H72M30 17V72') + rings +
+    oval(51, 43, 21, 21, '#fff2c7', ink) + line('#b44230', rouble, 5) +
+    (slip ? '<g transform="translate(-3 0) rotate(25 78 56)">' +
+      paint('#ffefcc', 'M65 31H92V78L88 75 84 78 80 75 76 78 72 75 68 78 65 75Z', ink) +
+      paint('#368475', 'M75 37H81V43L85 48V56H71V48L75 43Z') +
+      line(white, 'M74 50H82') + line('#845343', 'M70 61H87M70 66H80M85 66H87') +
+      line('#dd7f36', 'M78 28V34', 4) + '</g>' +
+      oval(64, 76, 15, 15, '#ba642d', ink) + oval(64, 73, 14, 14, gold, ink) +
+      line('#fff2a8', 'M54 73Q55 64 64 63', 3) + line('#96472b', 'M61 70L65 67V79M61 79H69', 3) : '')
+}
+
+function guide(photo) {
+  return booklet('#dda854', '#a14c38') +
+    paint('#b43e32', 'M29 80H39V93L34 89 29 93Z', ink) +
+    paint('#fbe2a7', 'M30 15H73V73H30Z') +
+    oval(61, 29, 9, 9, '#f18143') +
+    paint('#729fa0', 'M31 49L45 36 59 44 72 33V71H31Z') +
+    paint('#327067', 'M31 49Q49 42 72 53V71H31Z') +
+    paint(white, 'M42 71Q41 64 58 61Q70 58 56 54Q49 50 62 47Q55 51 63 54Q76 59 62 64Q53 67 55 71Z') +
+    line('#764436', 'M43 36V59', 4) +
+    paint('#1c4742', 'M43 20L33 35H38L31 44H36L28 53H56L49 44H54L47 35H52Z') +
+    line('#72b691', 'M42 28L39 33M40 39L36 43M40 47L35 51', 2.5) +
+    (photo ? '<g transform="translate(12 17) scale(.82) rotate(24 69 69)">' +
+      paint('#fff3d2', 'M47 50H91V88H47Z', ink) +
+      paint('#6698b8', 'M51 54H87V80H51Z') + oval(78, 61, 5, 5, '#ffd476') +
+      paint('#295864', 'M51 72L56 64 61 71 73 74 82 67 87 71V80H51Z') +
+      paint('#d68957', 'M60 68H77V78H60Z') +
+      paint('#902f28', 'M56 69L67 60H72L81 69Z') +
+      line('#fff5b3', 'M64 72V75M72 72V75', 3) +
+      paint('#f4c058', 'M58 47L79 45 80 53 60 55Z') + '</g>' : '')
+}
+
+function tracker(bottle) {
+  const pink = '#ffa2ad'
+  return line(gold, 'M39 8Q50 2 61 8M45 11Q50 8 55 11', 3) +
+    paint('#317874', 'M36 59H64L60 94Q50 101 40 94Z', ink) +
+    paint('#82c9ad', 'M38 65L53 69 51 96 42 94Z') +
+    line(white, 'M41 69L42 80M43 85L58 88', 3) +
+    (bottle ? paint('#6db5c5', 'M33 75H67V84Q66 89 59 93V103Q50 109 41 103V93Q34 89 33 84Z', ink) +
+      paint('#afe9d9', 'M35 80H53L51 104 43 102V92Q36 88 35 84Z') +
+      line('#31677c', 'M34 82Q50 89 66 82M41 94Q50 99 59 94M41 99Q50 103 59 99') +
+      line(white, 'M39 81Q39 87 46 90M46 98V102', 3) +
+      paint(gold, 'M32 72Q50 79 68 72V79Q50 86 32 79Z', ink)
+      : paint(gold, 'M38 88Q50 94 62 88V96Q50 102 38 96Z', ink)) +
+    paint('#c44938', 'M18 26H82L66 63Q50 73 34 63Z', ink) +
+    paint('#fa8051', 'M21 28L57 32 51 66 35 62Z') +
+    line('#ffd995', 'M28 39L35 56', 3) +
+    paint(gold, 'M33 60Q50 68 67 60L65 68Q50 76 35 68Z', ink) +
+    oval(50, 25, 32, 12, white, ink) + oval(50, 25, 27, 8, '#c47c44', ink) +
+    paint('#7c4638', 'M27 25Q48 11 73 25Q51 20 27 25Z') +
+    oval(50, 28, 11, 4, ink) + line('#ffe298', 'M32 29L38 31') +
+    oval(50, 50, 15, 15, '#234856', white) +
+    '<g transform="rotate(-36 50 50)">' +
+    paint(pink, 'M44 53Q50 44 56 53C62 61 53 58 50 58S38 61 44 53Z') +
+    oval(41, 48, 2.4, 3.2, pink) + oval(46.5, 43, 2.5, 3.5, pink) +
+    oval(53.5, 43, 2.5, 3.5, pink) + oval(59, 48, 2.4, 3.2, pink) + '</g>'
+}
+
 export function craftArt(id, grade) {
-  const draw = { light: torch, picker, pole }
+  const draw = { light: torch, pouch, pole, ledger, guide, tracker }
   if (!Object.hasOwn(draw, id) || ![1, 2].includes(grade)) return ''
+  const pose = id === 'pouch' ? `translate(${grade === 1 ? 4 : 0} 4) rotate(-11 50 50)` :
+    id === 'ledger' || id === 'guide' ? `translate(${grade === 1 ? 4 : 0} 0) rotate(-10 50 50)` : 'rotate(42 50 50)'
   return `<svg xmlns="http://www.w3.org/2000/svg" class="craftArt" width="48" height="48" viewBox="0 0 100 100" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
-    <g transform="rotate(42 50 50)">${draw[id](grade === 2)}</g>
+    <g transform="${pose}">${draw[id](grade === 2)}</g>
   </svg>`
 }

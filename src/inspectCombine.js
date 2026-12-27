@@ -2,7 +2,7 @@ import { Backpack, ChevronLeft, ChevronRight, Combine, Footprints, HardHat, Pack
 import { bagArt } from './bagArt.js'
 import { tokenArt } from './collection.js'
 import { craftArt } from './craftArt.js'
-import { canCraft, craftStep, projectIds } from './craftPlan.js'
+import { canCraft, craftStep, matchesPart, projectIds } from './craftPlan.js'
 import { dialId, sockets } from './dialPlan.js'
 import { garmentArt } from './equipmentPortrait.js'
 import { fitting, fitIds, toolOf } from './fitPlan.js'
@@ -30,13 +30,14 @@ function pairing(s, bag, a, b, combine) {
   const mismatch = tr('Не подходит', 'Doesn’t fit')
   const walk = tr('Только на прогулке', 'Only while walking')
   if (combine.craft && (isRest(a) || isRest(b))) {
-    const [part, base] = isRest(a) ? [a, b] : [b, a]
     for (const project of projectIds) {
       const fit = bag.craftGrade(project) + 1
       const next = craftStep(project, fit)
-      if (next?.base !== base || !canCraft(bag, project, fit, part)) continue
+      if (!next) continue
+      const [part, base] = matchesPart(a, next.material) ? [a, b] : [b, a]
+      if (!canCraft(bag, project, fit, part, base)) continue
       if (s.mode !== 'walk') return { reason: walk }
-      return { action: 'craft', project, part, fit, result: tr(...next.name), effect: tr(...next.effect) }
+      return { action: 'craft', project, part, base, fit, result: tr(...next.name), effect: tr(...next.effect) }
     }
     return { reason: mismatch }
   }
@@ -98,7 +99,7 @@ function pairing(s, bag, a, b, combine) {
 export function combineChoices(s, bag, id, combine) {
   const items = carried(s, bag, false).filter(item => item.count !== 0 && !isRest(item.id))
   for (const key of bag.rests()) items.push({ id: key, name: inspectionName(key), count: bag.amount(key) })
-  if (combine.craft && isRest(id)) for (const key of ['picker', 'pole']) {
+  if (combine.craft && isRest(id)) for (const key of ['pouch', 'pole']) {
     const grade = bag.craftGrade(key)
     if (grade && canCraft(bag, key, grade + 1, id))
       items.push({ id: key, name: receiverName(s, key, bag), art: craftArt(key, grade) })
@@ -125,7 +126,8 @@ export function joinPair(s, bag, id, selected, combine) {
   const plan = pairing(s, bag, id, selected.id, combine)
   if (!plan.action || plan.action !== selected.action || plan.part !== selected.part ||
       plan.back !== selected.back || plan.fit !== selected.fit) return false
-  if (plan.action === 'craft') return plan.project === selected.project && combine.craft(plan.project, plan.fit, plan.part)
+  if (plan.action === 'craft') return plan.project === selected.project && plan.base === selected.base &&
+    combine.craft(plan.project, plan.fit, plan.part, plan.base)
   if (plan.action === 'fitWatch' || plan.action === 'fitCoat') return combine[plan.action](plan.part)
   if (plan.action === 'attachReceiver' || plan.action === 'detachReceiver') return combine[plan.action]()
   if (plan.action === 'socket') {

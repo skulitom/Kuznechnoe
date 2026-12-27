@@ -1,11 +1,14 @@
 import { previewWalker } from './previewWalker.js'
 import { fittingRoom } from './fittingRoom.js'
+import { craftBook } from './craftBook.js'
+import { craftStep } from './craftPlan.js'
 import { notebook } from './notebook.js'
 import './fieldNotebook.css'
 import './phone.css'
 import './inventory.css'
 import './daySheet.css'
 import './fittingRoom.css'
+import './craftBook.css'
 import { inventoryGrid, inventoryDrag, sizeCards, placeMenu, inspectionTarget } from './inventoryGrid.js'
 import { daySheet } from './daySheet.js'
 import './collection.css'
@@ -43,6 +46,7 @@ import {
   Armchair,
   ChevronLeft,
   Shirt,
+  Hammer,
   Wallpaper,
   Sparkles,
   Gamepad2,
@@ -254,7 +258,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, reduced, aid, returnTo, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
+export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, craft, reduced, aid, returnTo, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
   let page, basePage, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
@@ -541,6 +545,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
         <div class="packMeter">${icon(Backpack, 20)}<b>${title}</b>
           <progress value="${used}" max="${capacity}" aria-label="${title}"></progress><span>${used} / ${capacity}</span>
           ${s.watch ? `<span class="roubles">${amount(bag.roubles ?? 0)} ₽</span>` : ''}
+          ${craft ? `<button data-craft>${icon(Hammer, 15)}${tr('Сборка', 'Craft')}</button>` : ''}
         </div>
         <div class="slots">${cells.join('')}</div>
         ${bench ? `<div class="fieldNotes">${bench}</div>` : `<small class="slotHint">${note}</small>`}
@@ -674,6 +679,11 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
     const home = view === 'home'
     if (home && s.watch && root.dataset.page !== 'home') bag.observeDate?.(s.watch.day)
     root.dataset.page = view
+    if (view === 'craft') {
+      root.innerHTML = craftBook(s, bag, icon)
+      root.querySelector('[data-craft-back]').focus({ preventScroll: true })
+      return
+    }
     if (view === 'wardrobe') {
       fitting = fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearChanged,
         leave: () => garment ? modal.close() : render('inventory', '[data-wardrobe]') })
@@ -895,6 +905,17 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
       const b = event.target.closest('button')
       if (!b || b.closest('.cardNav')) return
       if (b.hasAttribute('data-wardrobe')) return render('wardrobe')
+      if (b.hasAttribute('data-craft')) return render('craft')
+      if (b.hasAttribute('data-craft-back')) return back()
+      if (b.dataset.make) {
+        const { make, grade, part, base } = b.dataset
+        const made = craft(make, Number(grade), part, base)
+        if (!made) refresh()
+        const status = root.querySelector('.craftBody [role=status]')
+        if (status) status.textContent = made ? tr('Готово · ', 'Made · ') + tr(...craftStep(make, grade).name)
+          : tr('Не удалось собрать. Проверьте материалы и сохранение.', 'Couldn’t craft that. Check your materials and save.')
+        return
+      }
       if (b.type === 'submit' && b.form) return
       if (b.hasAttribute('data-close-actions')) return closeActions()
       if (b.dataset.examine) return examine(b.dataset.examine)
@@ -1044,6 +1065,14 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
   // Something has changed hands while the page is open.
   function refresh() {
     if (!isOpen() || modal.querySelector('[data-inspection][data-item=token]')) return
+    if (page === 'craft') {
+      const body = modal.querySelector('.craftBody'), top = body.scrollTop
+      const id = document.activeElement.closest('[data-project]')?.dataset.project
+      render('craft')
+      modal.querySelector('.craftBody').scrollTop = top
+      if (id) modal.querySelector(`[data-project="${id}"]`).focus({ preventScroll: true })
+      return
+    }
     if (page !== 'inventory') return
     const list = modal.querySelector('.phoneList'), from = list.contains(document.activeElement) && document.activeElement
     const [key, value] = from && Object.entries(from.dataset).find(([key]) => ['music', 'put', 'tape', 'item', 'hold', 'shoes', 'return', 'socket', 'fit', 'app'].includes(key)) || [], { scrollTop } = list
@@ -1143,6 +1172,10 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
   const deep = () => isOpen() && (planning || page !== basePage || !!modal.querySelector('.itemMenu'))
   function back() {
     if (!deep()) return false
+    if (page === 'craft') {
+      render('inventory', '[data-craft]')
+      return true
+    }
     if (fitting) {
       fitting.leave()
       return true

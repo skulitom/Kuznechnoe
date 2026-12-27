@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Box3, Raycaster, Vector3 } from 'three'
+import { Box3, Raycaster, Scene, Vector3, Vector4 } from 'three'
 import { beamMode } from '../src/atmosphere.js'
 import { walkPicture } from '../src/frameBudget.js'
 import { inspectModel, inspectSnapshot } from '../src/inspectModel.js'
+import { thingView } from '../src/thingView.js'
 import { installCanvas } from './pageParts.mjs'
 
 installCanvas()
@@ -41,4 +42,40 @@ test('the worker sees both fittings on a stowed light and the bulb stays visible
   }
   assert.ok(heights[0] < heights[1] && heights[1] < heights[2])
   assert.equal(heights[0], heights[3])
+})
+
+test('the trail beam finds my drop and a friend’s once it lands, without moving either pickup', () => {
+  const scene = new Scene(), eye = new Vector3(0, 1.6, 0), lamp = { value: new Vector4() }
+  const draw = thingView(scene, false, null, lamp)
+  const mine = { k: 'cap', x: -1, y: 0, z: -3, a: 0, s: 1, by: 0, time: 0, touch: 0, age: 1 }
+  const gift = { ...mine, k: 'berries', x: 1, by: 2, age: .5, time: 1, legs: [[0, 1, 0, 0, 0, 0, 1]] }
+  const drops = new Map([[1, mine], [2, gift]])
+  const light = grade => {
+    lamp.value.w = beamMode({ mode: 'walk', flashlight: grade > -1, lightGrade: grade })
+    draw(drops, eye, 0)
+    return scene.getObjectByName('dropGlints')
+  }
+  for (const grade of [-1, 0, 1]) assert.equal(light(grade), undefined)
+  const grip = draw.pickupOrigin(mine), marks = light(2)
+  assert.ok(marks.visible && marks.material.depthTest && !marks.material.depthWrite)
+  assert.equal(marks.geometry.drawRange.count, 1)
+  gift.age = 1
+  assert.equal(light(2), marks)
+  assert.equal(marks.geometry.drawRange.count, 2)
+  assert.equal(marks.geometry.attributes.position.getX(1), gift.x)
+  assert.deepEqual(draw.pickupOrigin(mine), grip)
+  assert.equal(light(-1).visible, false)
+  drops.delete(1)
+  assert.equal(light(2).geometry.drawRange.count, 1)
+  drops.clear()
+  assert.equal(light(2).visible, false)
+})
+
+test('the trail beam ignores distant items, windfalls, story parts, bins, shards and pending pickups', () => {
+  const scene = new Scene(), draw = thingView(scene, true, null, { value: new Vector4(0, 0, 1, 3) })
+  const ordinary = { k: 'berries', x: 1, y: 0, z: -2, a: 0, s: 3, by: 1, time: 0, touch: 0, age: 2 }
+  const items = [{ z: -8.1 }, { y: 10 }, { k: 'sticks', by: undefined }, { k: 'ferrit', r: 1 },
+    { k: 'pogoda', r: 1 }, { b: 0 }, { k: 'buratino', r: 1, g: 1, crash: 1 }, { held: true }, { asked: 2 }]
+  draw(new Map(items.map((change, i) => [i + 1, { ...ordinary, ...change }])), new Vector3(0, 1, 0), 0)
+  assert.equal(scene.getObjectByName('dropGlints'), undefined)
 })

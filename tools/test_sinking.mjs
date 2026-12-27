@@ -157,3 +157,25 @@ test('Explore keeps its ordinary bog, snow, pace and landings', () => {
   step(2, true, true)
   assert.ok(s.z < -9)
 })
+
+test('a snow basket pushes free once without launching the walker or bypassing a rest', () => {
+  for (const kind of ['bog', 'snow']) {
+    const { p, s, drop, step } = kind === 'bog' ? visit('bog') : visit('grass', { season: 3 })
+    if (kind === 'bog') step(4)
+    else drop(3)
+    s.poleGrade = 1
+    p.jump()
+    assert.equal(s.stuck, kind)
+    s.poleGrade = 2
+    s.hurtRest = true
+    p.jump()
+    assert.equal(s.stuck, kind)
+    s.hurtRest = false
+    p.jump()
+    assert.equal(s.stuck, null)
+    assert.equal(s.struggle, 0)
+    assert.equal(p.velocity().up, 0)
+    step(2, true, true)
+    assert.ok(s.z < -4 && !s.stuck && !s.jump)
+  }
+})

@@ -8,7 +8,7 @@ import { pocket } from '../src/pocket.js'
 import { pocketMirror } from '../src/pocketMirror.js'
 import { english, toggleLanguage } from '../src/language.js'
 
-function kit(mode, sticks = 2, initial = {}) {
+function kit(mode, sticks = 1, initial = {}) {
   play(mode)
   let record = JSON.stringify(initial), fail = false
   const store = { getItem: () => record, setItem(_, value) {
@@ -25,14 +25,14 @@ function kit(mode, sticks = 2, initial = {}) {
   return { bag, s, load, pick, join, block() { fail = true } }
 }
 
-const [foil, bottle, tin, cup] = ['alenka', 'buratino', 'sgush', 'smetana'].map(remainder)
+const [foil, bottle, tin, cup, carton, packet] = ['alenka', 'buratino', 'sgush', 'smetana', 'prosto', 'kirieshki'].map(remainder)
 for (const mode of ['explore', 'tuesday']) {
   test(mode + ' crafts all six upgrades without story unlocks or spending full food', () => {
     const { s, bag, load, pick, join } = kit(mode)
-    for (const part of [foil, bottle, bottle, tin, tin, cup, 'alenka']) bag.buyFood(part)
+    for (const part of [foil, bottle, carton, packet, tin, tin, cup, 'alenka']) bag.buyFood(part)
     for (const [a, b, id, grade] of [
       ['light', foil, 'light', 1], [bottle, 'light', 'light', 2],
-      [bottle, 'sticks', 'picker', 1], [tin, 'picker', 'picker', 2],
+      [carton, packet, 'pouch', 1], [tin, 'pouch', 'pouch', 2],
       ['sticks', tin, 'pole', 1], [cup, 'pole', 'pole', 2],
     ]) {
       const row = pick(a, b)
@@ -51,48 +51,51 @@ for (const mode of ['explore', 'tuesday']) {
     assert.equal(bag.portions('alenka'), 4)
     assert.equal(bag.neural, false)
     bag.nextDay()
-    assert.deepEqual(load().state().crafts, { light: 2, picker: 2, pole: 2 })
+    assert.deepEqual(load().state().crafts, { light: 2, pouch: 2, pole: 2 })
     s.flashlight = true
     for (let lang = 0; lang <= 1; lang++) {
       if (english !== !!lang) toggleLanguage()
       const mirror = pocketMirror({ s, bag, slot: 0, icon: () => '', used: 0 })
-      for (const track of Object.values(projects)) assert.ok(mirror.includes(track[1].effect[lang]))
+      for (const track of [projects.light, projects.pouch, projects.pole]) assert.ok(mirror.includes(track[1].effect[lang]))
     }
   })
 }
 
-test('a selected bottle cannot be substituted, borrowed, spent twice or fitted from the map', () => {
-  const { s, bag, pick, join } = kit('tuesday', 1)
-  const other = remainder('pepsi')
-  bag.buyFood(other)
-  bag.buyFood(bottle)
-  const row = pick('sticks', bottle)
-  assert.equal(pick(bottle, 'sticks').project, 'picker')
+test('a selected carton cannot be substituted, borrowed, spent twice or fitted from the map', () => {
+  const { s, bag, pick, join } = kit('tuesday', 0)
+  const other = remainder('domik')
+  for (const key of [other, carton, packet]) bag.buyFood(key)
+  const row = pick(carton, packet)
+  assert.equal(pick(packet, carton).project, 'pouch')
   s.mode = 'map'
-  assert.equal(join('sticks', row), false)
+  assert.equal(join(carton, row), false)
   s.mode = 'walk'
-  bag.eatFood(bottle)
-  assert.equal(join('sticks', row), false)
-  bag.borrow(bottle)
-  assert.equal(join('sticks', row), false)
-  assert.equal(s.sticks, 1)
+  bag.eatFood(carton)
+  assert.equal(join(carton, row), false)
+  bag.borrow(carton)
+  assert.equal(join(carton, row), false)
   assert.equal(bag.portions(other), 1)
-  assert.equal(bag.craft('picker', 1, 'pepsi'), false)
-  assert.ok(bag.craft('picker', 1, other))
+  assert.equal(bag.craft('pouch', 1, packet, 'domik'), false)
+  assert.ok(bag.craft('pouch', 1, packet, other))
   bag.buyFood(tin)
   assert.equal(bag.craft('pole', 1, tin), false)
   assert.equal(bag.portions(tin), 1)
 })
 
+test('a previously crafted picker keeps its investment as a belt pouch', () => {
+  const { bag } = kit('tuesday', 0, { crafts: { picker: 2 } })
+  assert.deepEqual(bag.state().crafts, { pouch: 2 })
+})
+
 test('a failed write restores the exact order, stick count and any previous upgrade', () => {
   const { bag, s, block, load } = kit('explore')
-  for (const id of [foil, bottle, tin, cup]) bag.buyFood(id)
+  for (const id of [foil, bottle, tin, cup, carton, packet]) bag.buyFood(id)
   assert.ok(bag.craft('light', 1, foil))
   const before = bag.state(), rests = bag.rests()
   block()
-  for (const args of [['picker', 1, bottle], ['light', 2, bottle], ['pole', 1, tin]]) {
+  for (const args of [['pouch', 1, packet, carton], ['light', 2, bottle], ['pole', 1, tin]]) {
     assert.equal(bag.craft(...args), false)
-    assert.equal(s.sticks, 2)
+    assert.equal(s.sticks, 1)
     assert.deepEqual(bag.rests(), rests)
     assert.deepEqual(bag.state(), before)
     assert.deepEqual(load().state(), before)
@@ -106,7 +109,7 @@ test('a clean kit rejects story parts, malformed grades and skipped steps', () =
   const before = bag.state()
   for (const part of bag.foods()) assert.equal(bag.craft('light', 1, part), false)
   assert.equal(bag.craft('light', 2, bottle), false)
-  assert.equal(bag.craft('picker', 2, tin), false)
+  assert.equal(bag.craft('pouch', 2, tin), false)
   assert.equal(bag.craft('constructor', 1, tin), false)
   assert.deepEqual(bag.state(), before)
 })

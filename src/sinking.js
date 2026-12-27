@@ -9,6 +9,10 @@ export function sinking(s, reduced) {
     s.struggle = 0
   }
   reset()
+  function release() {
+    reset()
+    free = 4
+  }
   function soft() {
     if (s.jump || s.swimming || s.wading || s.onShoulders || s.ride) return
     if (ground.kind === 'bog' && s.shoes !== 'rubber') return 'bog'
@@ -37,10 +41,7 @@ export function sinking(s, reduced) {
       // A careful step lifts a leg, and crouching works even against a wall.
       const effort = crouch ? .8 : !moving ? 0 : run ? .22 : .48
       s.struggle -= effort * dt
-      if (s.struggle <= 0) {
-        reset()
-        free = 4
-      }
+      if (s.struggle <= 0) release()
     } else if (kind === 'bog') {
       const load = crouch ? -1 : !moving ? .4 : run ? 1 : -1
       weight = Math.max(0, weight + load * dt)
@@ -48,7 +49,7 @@ export function sinking(s, reduced) {
     } else weight = 0
   }
   return {
-    ground, reset, step, land,
+    ground, reset, step, land, release,
     depth: () => (reduced ? .18 : s.stuck === 'snow' ? .52 : .4) * s.struggle,
     pace: () => s.stuck ? .05 + .21 * (1 - s.struggle) : 1,
     working: crouch => s.stuck ? crouch : !crouch && soft() === 'bog',

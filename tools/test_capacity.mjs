@@ -32,6 +32,37 @@ test('worn binoculars have a number on a new walk, but need no storage', t => {
   assert.equal(changeClip(s, bag, 'belt', 'lens'), false)
 })
 
+test('the pouch enlarges pockets and backpack without losing the slot for a stowed pack', t => {
+  assert.equal(space({ pack: false }), 20)
+  assert.equal(space({ pack: true }), 30)
+  for (const [grade, capacity] of [[1, 22], [2, 25]]) {
+    const { bag, load, s, groceries } = visit(t, { crafts: { pouch: grade } })
+    assert.equal(space(bag), capacity)
+    groceries(capacity - 1)
+    assert.ok(changeClip(s, bag, 'neck', null))
+    assert.equal(kinds(s, bag).length, capacity)
+    assert.equal(fits(s, bag, foodIds[capacity]), false)
+    assert.ok(fits(s, bag, foodIds[0]), 'another of the same kind still stacks')
+    assert.ok(bag.takePack())
+    assert.equal(space(load()), capacity + 10)
+    assert.equal(changeWear(s, bag, 'back', null), false)
+    assert.ok(changeClip(s, bag, 'neck', 'lens'))
+    assert.ok(changeWear(s, bag, 'back', null))
+    assert.equal(space(load()), capacity)
+    assert.equal(kinds(s, load()).length, capacity)
+    assert.equal(changeClip(s, bag, 'neck', null), false)
+    assert.ok(changeWear(s, bag, 'back', 'backpack'))
+    for (const id of foodIds.slice(capacity - 1, capacity + 10)) {
+      assert.ok(fits(s, bag, id))
+      bag.buyFood(id)
+    }
+    assert.equal(kinds(s, load()).length, capacity + 10)
+    assert.equal(fits(s, bag, foodIds[capacity + 10]), false)
+    bag.nextDay()
+    assert.equal(space(load()), capacity)
+  }
+})
+
 test('hats swap at capacity, keep their counts overnight and never displace a helmet', t => {
   const { bag, load, s, groceries } = visit(t, { hats: { cap: 2, brim: -1, helmet: 1 }, hat: 'bogus' })
   assert.equal(bag.hat, 'pompom')

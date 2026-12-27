@@ -43,13 +43,16 @@ export const lost = [
   ...wireSpots.map(spot => ({ ...spot, id: wireId, story: true })),
 ]
 
-// Pockets hold twenty different things, however many there are of each, and the
-// backpack adds ten more. Everything empty counts as one thing, and so do
+// The pouch adds to the walker's own pockets, even without a backpack.
+// Everything empty counts as one thing, and so do
 // all the mushrooms, all the fish, all the radio parts and all the rare rockets. The cassette player
 // has a handle, the map a clip, and cassettes hardly take any room, so they always fit. Whoever already carries more keeps it all.
 const light = id => id === 'snowball' || id === deckId || isDevice(id) || isTape(id)
-const pockets = 20
-export const space = bag => bag.pack ? pockets + 10 : pockets
+function pocketSpace(bag) {
+  const grade = bag.craftGrade?.('pouch')
+  return 20 + (grade === 2 ? 5 : grade === 1 ? 2 : 0)
+}
+export const space = bag => pocketSpace(bag) + (bag.pack ? 10 : 0)
 
 // Wearables have no in-hand action or number key. Their original ownership
 // records also represent them in the bag, so stowing never mints a copy.
@@ -92,7 +95,7 @@ export function changeClip(s, bag, place, id) {
 export function changeWear(s, bag, place, id) {
   const stow = id === null
   if (place === 'back') {
-    if (stow) return bag.pack && kinds(s, bag).length < pockets && bag.togglePack()
+    if (stow) return bag.pack && kinds(s, bag).length < pocketSpace(bag) && bag.togglePack()
     return id === 'backpack' && !bag.pack && bag.togglePack()
   }
   if (place === 'head') {

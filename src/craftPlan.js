@@ -1,7 +1,7 @@
 import { food, isRest } from './foodPlan.js'
 
-// The second operation keeps everything made in the first. Only the stick
-// and the selected empty container are used up. Never open a full package.
+// The second operation keeps everything made in the first. Only loose
+// materials are spent. Never open a full package or consume existing gear.
 export const projects = {
   light: [
     { base: 'light', material: 'wrapper',
@@ -9,15 +9,15 @@ export const projects = {
       effect: ['Обёртка отражает свет. Дальность луча растёт с 34 до 50 м.', 'The foil extends the beam from 34 to 50 m.'] },
     { base: 'light', material: 'bottle',
       name: ['Фонарик с рассеивателем', 'Trail flashlight'],
-      effect: ['Широкий свет под ногами до 8 м. Дальний луч по-прежнему бьёт на 50 м.', 'Light the ground in a wide arc up to 8 m away and keep the 50 m beam.'] },
+      effect: ['Дальний луч 50 м. Широкий свет в радиусе 8 м отмечает вещи, которые вы или друзья обронили.', 'Keep the 50 m beam. A wide light marks items dropped by you or friends within 8 m.'] },
   ],
-  picker: [
-    { base: 'sticks', material: 'bottle',
-      name: ['Плодосъёмник', 'Fruit picker'],
-      effect: ['Дотягивайтесь до яблок и ягод на 1 м дальше.', 'Reach apples and berries 1 m farther away.'] },
-    { base: 'picker', material: 'tin',
-      name: ['Плодосъёмник с гребёнкой', 'Berry comb picker'],
-      effect: ['Собирайте до двух пучков ягод за раз. Дальность сбора по-прежнему +1 м.', 'Pick up to 2 bunches at once from a berry bush. Keep the extra 1 m of reach.'] },
+  pouch: [
+    { base: 'carton', material: 'pack',
+      name: ['Поясной подсумок', 'Belt pouch'],
+      effect: ['+2 ячейки для любых вещей, даже без рюкзака.', '+2 slots for any items, even without a backpack.'] },
+    { base: 'pouch', material: 'tin',
+      name: ['Подсумок с боковым карманом', 'Pouch with side pocket'],
+      effect: ['Ещё 3 ячейки. Всего +5, в том числе с рюкзаком.', 'Add 3 more slots for +5 in total. Works with a backpack too.'] },
   ],
   pole: [
     { base: 'sticks', material: 'tin',
@@ -25,7 +25,7 @@ export const projects = {
       effect: ['На скользкой тропе нога больше не срывается при ходьбе и беге.', 'Catch your footing on slick paths while walking or running.'] },
     { base: 'pole', material: 'cup',
       name: ['Посох с опорным кольцом', 'Pole with snow basket'],
-      effect: ['Сохраняйте равновесие на тропе и не соскальзывайте при подъёме по песку и снегу.', 'Keep your footing on slick paths and stop sliding back uphill on sand and snow.'] },
+      effect: ['Не скатывайтесь при подъёме по снегу и песку. Увязли в трясине или снегу? Нажмите прыжок.', 'Stop sliding back uphill on sand and snow. Press Jump to push free of mud or snow.'] },
   ],
 }
 
@@ -36,10 +36,13 @@ export function matchesPart(part, material) {
   return typeof part === 'string' && isRest(part) && food(part)?.kind === material
 }
 
-// Both the recipe book and Inspect → Combine validate the exact pairing again
-// before spending anything. A swap, a new morning or another click can stale it.
-export function canCraft(bag, id, grade, part) {
+// Validate both ends again on confirmation. A handover or a new morning
+// can change the contents of the shared empties slot after the preview.
+export function canCraft(bag, id, grade, part, base) {
   const step = craftStep(id, grade)
-  return !!step && grade === bag.craftGrade(id) + 1 && matchesPart(part, step.material) &&
-    bag.portions(part) > 0 && !bag.lent.has(part) && (step.base !== 'sticks' || bag.stackSize('sticks') > 0)
+  const available = item => bag.portions(item) > 0 && !bag.lent.has(item)
+  if (!step || grade !== bag.craftGrade(id) + 1 || !matchesPart(part, step.material) || !available(part)) return false
+  if (step.base === 'carton') return matchesPart(base, 'carton') && available(base)
+  if (base !== undefined && base !== step.base) return false
+  return step.base !== 'sticks' || bag.stackSize('sticks') > 0
 }

@@ -364,7 +364,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // These personal tools stay with the starter kit across mornings.
   const crafts = new Map()
   for (const id of projectIds) {
-    const grade = data.crafts?.[id]
+    // Credit anyone who already spent materials on the retired fruit picker.
+    const grade = data.crafts?.[id] ?? (id === 'pouch' ? data.crafts?.picker : 0)
     if (Number.isInteger(grade) && craftStep(id, grade)) crafts.set(id, grade)
   }
   if (!neural && !pairs.has('felt')) fitted.delete('felt')
@@ -1144,14 +1145,16 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     fitted: id => fitted.has(id) && (id !== 'felt' || pairs.has(id)) && (id !== 'coat' || layers.has(id)),
     craftGrade: id => crafts.get(id) ?? 0,
-    craft(id, grade, part) {
-      if (!canCraft(this, id, grade, part)) return false
+    craft(id, grade, part, base) {
+      if (!canCraft(this, id, grade, part, base)) return false
       const stick = craftStep(id, grade).base === 'sticks'
       if (stick && !forage) return false
       const before = [...meals]
       if (stick) forage.sticks--
-      if (portions(part) === 1) meals.delete(part)
-      else meals.set(part, portions(part) - 1)
+      for (const key of [part, base]) if (isRest(key)) {
+        if (portions(key) === 1) meals.delete(key)
+        else meals.set(key, portions(key) - 1)
+      }
       crafts.set(id, grade)
       if (save(true)) return true
       if (grade === 1) crafts.delete(id)

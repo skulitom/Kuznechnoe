@@ -695,7 +695,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const showFireworks = fireworkView(scene, reduced)
   const showNewYear = newYear(scene, H, reduced)
   const showGlass = glassView(scene, reduced, (x, y, z) => impactGround(paving, x, y, z))
-  const showThings = thingView(scene, reduced, snowDepth), showCooking = cookView(scene, reduced)
+  const showThings = thingView(scene, reduced, snowDepth, climate.flashlight), showCooking = cookView(scene, reduced)
   const showCrackers = crackerView(scene, reduced), showConfetti = popperView(scene, reduced), showStones = looseRockView(scene)
   campLogs(scene, floor, season)
   cairns(scene, floor, season, assets)
@@ -797,8 +797,6 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     if (snowmen) showSnowmen(state, snowmen, mode === 'walk' ? player.snowTop : player.snowGround, mode === 'walk' ? camera.position : null, time, climate.sunRay.value, Math.min(1, sun.intensity / 2.7))
     spray.draw(mode === 'walk' ? state : {}, others, time, reduced)
     showFireworks(shells, state.planted, others)
-    showThings(things, mode === 'walk' ? camera.position : null, time, state.season === 3)
-    showGlass(things, mode === 'walk' ? camera.position : null)
     showCrackers(crackers, state)
     showConfetti(poppers)
     showStones(loose?.stones)
@@ -829,6 +827,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       pixels.width / 2, pixels.height / 2, 2 / (pixels.height * camera.projectionMatrix.elements[5]),
       beamMode(state),
     )
+    showThings(things, mode === 'walk' ? camera.position : null, time, state.season === 3)
+    showGlass(things, mode === 'walk' ? camera.position : null)
     const indoors = lightScene(climate, scene, sun, ambient, overcast, state, camera, H, reduced ? 0 : time)
     const driftingSmoke = showSmoke(camera, state, time)
     const movingYards = neighbours(state, time, features.cycling, slot)

@@ -6,7 +6,7 @@ import { canModel } from './sprayTin.js'
 import { crackerModel } from './crackerModel.js'
 import { rodId } from './fishPlan.js'
 import { foodModel } from './foodModel.js'
-import { food, glasses, isFood } from './foodPlan.js'
+import { food, glasses, isDevice, isFood } from './foodPlan.js'
 import { berryGeometry, berrySize, blueberryGeometry, blueSize, burModel, clockModel, lingonberryGeometry, lingonSize, looseMaterial, plantainLeaf, raspberryGeometry, raspSize } from './forageModel.js'
 import { fluffLeft } from './dandelion.js'
 import { rocketModel } from './rocketModel.js'
@@ -16,6 +16,8 @@ import { snowballModel } from './snowView.js'
 import { driftFar, driftNear } from './snowDrifts.js'
 import { isCan } from './sprayPlan.js'
 import { isCracker } from './crackerPlan.js'
+import { isPart } from './partPlan.js'
+import { deckId, isTape } from './tapeList.js'
 import { rippleTime, thick } from './toss.js'
 import { along, standing } from './tossPlan.js'
 import { dollRound } from './toyModel.js'
@@ -101,14 +103,46 @@ export function thingModel(item, cold = false) {
   return whole
 }
 
+// One depth-tested point per drop, sharing a single draw even if a whole
+// pack has been emptied into the grass. The lake switches off the light
+// uniform while drawing its reflection, so the glints stay on shore.
+function dropGlints(flashlight) {
+  const geometry = new T.BufferGeometry()
+  // walkParty holds at most 400 confirmed drops.
+  geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(3 * 400), 3).setUsage(T.DynamicDrawUsage))
+  const glints = new T.Points(geometry, new T.ShaderMaterial({
+    uniforms: { flashlight }, transparent: true, depthWrite: false,
+    vertexShader: `uniform vec4 flashlight;
+      void main() {
+        vec4 p = modelViewMatrix * vec4(position, 1.);
+        gl_Position = flashlight.w >= 3. ? projectionMatrix * p : vec4(2.,2.,2.,1.);
+        gl_PointSize = clamp(.2 / (flashlight.z * max(1., -p.z)), 16., 36.);
+      }`,
+    fragmentShader: `void main() {
+        float r = 2. * length(gl_PointCoord - .5);
+        float ring = 1. - smoothstep(.045, .16, abs(r - .5));
+        float centre = 1. - smoothstep(.05, .23, r);
+        float shade = .6 * (1. - smoothstep(.5, .92, r));
+        vec3 tint = mix(vec3(.008,.07,.06), vec3(.32,1.,.79), ring);
+        gl_FragColor = vec4(mix(tint, vec3(1.,.84,.37), centre), max(shade, max(ring, centre)));
+        #include <colorspace_fragment>
+      }`,
+  }))
+  glints.name = 'dropGlints'
+  glints.userData.loose = true
+  glints.frustumCulled = false
+  return glints
+}
+
 // Everything lying about or in the air. Rockets put down for a friend stand
 // on their sticks, as they always have.
-export function thingView(scene, reduced, snowDepth) {
+export function thingView(scene, reduced, snowDepth, flashlight) {
   const objects = new Map(), spare = new Map(), at = { x: 0, y: 0, z: 0, rest: 0 }, ahead = {}, nose = new T.Quaternion(), euler = new T.Euler(0, 0, 0, 'YXZ')
   const lie = new T.Quaternion(), tumble = new T.Quaternion(), axis = new T.Vector3(), up = new T.Vector3(0, 1, 0), side = new T.Vector3(1, 0, 0), front = new T.Vector3(0, 0, 1)
   // Models are kept for the next one of the same kind.
   const kind = ({ k, n, r, t, dial }) => k === 'sparklers' ? k : [k, n, r, t, dial].join()
   const marks = []
+  let glints
   function ripple() {
     const ring = new T.Mesh(marks[0]?.geometry ?? new T.RingGeometry(.977, 1, 64),
       new T.MeshBasicMaterial({ color: 0xc1f9ec, transparent: true, side: T.DoubleSide, depthWrite: false, forceSinglePass: true }))
@@ -138,7 +172,18 @@ export function thingView(scene, reduced, snowDepth) {
   }
   function draw(items, eye, time, cold = false) {
     for (const mark of marks) mark.visible = false
-    let used = 0
+    if (glints) glints.visible = false
+    let used = 0, found = 0
+    const searching = eye && flashlight?.value.w === 3
+    function glint(id, item, position, half) {
+      if (id <= 0 || item.g || item.b !== undefined || position.distanceToSquared(eye) > 64) return
+      // An unlabelled rocket was put down by hand. Fallen twigs have no
+      // thrower. Story devices, parts and cassettes keep their own clues.
+      const k = item.k
+      if (k && (item.by === undefined || isDevice(k) || isPart(k) || k === deckId || isTape(k))) return
+      if (!glints) scene.add(glints = dropGlints(flashlight))
+      glints.geometry.attributes.position.setXYZ(found++, position.x, position.y + half + .17, position.z)
+    }
     const here = new Set(items?.values())
     for (const [item, mesh] of objects) {
       // A rod is a short one in winter, wherever it lies.
@@ -182,6 +227,7 @@ export function thingView(scene, reduced, snowDepth) {
       if (!item.k) {
         mesh.position.set(x, (snow ? aboveSnow(item, y, eye) : y) + .185, z)
         mesh.rotation.z = .12 * Math.sin(id * 3.7)
+        if (searching) glint(id, item, mesh.position, .185)
         continue
       }
       const { half: flat, long, aside, burn } = mesh.userData, { legs = [], touch } = item
@@ -242,6 +288,12 @@ export function thingView(scene, reduced, snowDepth) {
       }
       mesh.quaternion.copy(lie)
       burn?.(Math.max(0, item.r - age), reduced)
+      if (searching && at.leg === Infinity) glint(id, item, mesh.position, half)
+    }
+    if (found) {
+      glints.geometry.setDrawRange(0, found)
+      glints.geometry.attributes.position.needsUpdate = true
+      glints.visible = true
     }
   }
   return Object.assign(draw, { pickupOrigin })

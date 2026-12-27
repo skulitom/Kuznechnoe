@@ -1484,7 +1484,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (s.seat) return toggleSeat()
     if (s.hang) return letGo()
     if (s.climb) return leap()
-    if (soft && (s.stuck || s.hurtRest)) return
+    if (soft && s.hurtRest) return
+    if (soft && s.stuck) {
+      if (s.poleGrade === 2) soft.release()
+      return
+    }
     // Both hands are on a friend's rope.
     if (s.offer === 'belay') return
     refreshWater()
@@ -1723,7 +1727,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       // Uphill in sand or snow every step slides back a little, and on wet moss a lot.
       const slipBack = give.snowDepth ? .9 * Math.min(1, give.sink / .11) : give.sink < .05 ? 0 : .9
       const grade = clamp(-axisX * fallX - axisZ * fallZ, -0.2, 1)
-      // The broad basket braces an uphill step. It can't lift a boot out of a bog.
+      // The basket braces an uphill step. Pulling free needs a separate push.
       const braced = pole === 2 && grade > 0 && !give.mire
       const uphill = grade * (give.hold < slick ? Math.max(0.9, 0.6 * weight / give.hold) : braced ? 0 : slipBack)
       // Careful steps lose less.

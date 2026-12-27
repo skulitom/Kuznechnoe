@@ -99,6 +99,7 @@ function ailments(s, h) {
   if (s.stuck) {
     const snow = s.stuck === 'snow'
     list.push([snow ? Snowflake : Waves, snow ? tr('В сугробе', 'Stuck in snow') : tr('В трясине', 'Stuck in mud'),
+      s.poleGrade === 2 ? tr('Нажмите прыжок, чтобы оттолкнуться посохом.', 'Press Jump to push free with your pole.') :
       tr('Присядьте или идите медленно. Помогут ', 'Crouch or walk slowly. Try ') + tr(...shoeNames[snow ? 'felt' : 'rubber']).toLowerCase() + '.'])
   }
   if (s.limp > 0) list.push([Footprints, tr('Хромота', 'Limping') + remaining(s.limp)])
@@ -119,7 +120,7 @@ function effects(s, bag, helmet, hat) {
   const list = []
   for (const id of projectIds) {
     const step = craftStep(id, bag.craftGrade?.(id))
-    if (step && (id !== 'light' || s.flashlight)) list.push([id === 'light' ? Flashlight : id === 'picker' ? Leaf : Footprints,
+    if (step && (id !== 'light' || s.flashlight)) list.push([id === 'light' ? Flashlight : id === 'pouch' ? Backpack : Footprints,
       tr(...step.name), tr(...step.effect)])
   }
   if (helmet) list.push([HardHat, tr('Защита головы', 'Head protection'), tr('Каска смягчает удары камней.', 'Your helmet cushions falling rocks.')])

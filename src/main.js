@@ -448,7 +448,6 @@ const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -
 const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() ? bag.shoes : undefined },
   get hat() { return bag.hat },
   get lightGrade() { return bag.craftGrade('light') },
-  get pickerGrade() { return bag.craftGrade('picker') },
   get poleGrade() { return bag.craftGrade('pole') },
   get top() { return bag.top },
   get bottom() { return bag.bottom },
@@ -1089,11 +1088,11 @@ function grasp() {
 // What the two buttons under the right thumb do now, in one number.
 function thumbs() {
   const hold = grasp()
-  return +paddling() + 2 * !!s.swimming + 4 * !!s.hang + 8 * keys.has('touchCrouch') + 16 * (hold === 'leap') + 32 * (hold === 'still')
+  return +paddling() + 2 * !!s.swimming + 4 * !!s.hang + 8 * keys.has('touchCrouch') + 16 * (hold === 'leap') + 32 * (hold === 'still') + 64 * !!(s.stuck && s.poleGrade === 2)
 }
 function syncJump() {
   const button = el('jump'), low = el('duck'), swim = paddling(), grasped = button.dataset.grasp = grasp(), down = keys.has('touchCrouch')
-  button.textContent = swim ? tr('Быстрее', 'Faster') : s.hang ? tr('Вверх', 'Pull up') : grasped ? tr('Рывок', 'Leap') : tr('Прыжок', 'Jump')
+  button.textContent = s.stuck && s.poleGrade === 2 ? tr('Выбраться', 'Push free') : swim ? tr('Быстрее', 'Faster') : s.hang ? tr('Вверх', 'Pull up') : grasped ? tr('Рывок', 'Leap') : tr('Прыжок', 'Jump')
   button.classList.toggle('swim', swim)
   low.textContent = s.hang || grasped ? tr('Слезть', 'Let go') : s.swimming ? down ? tr('Всплыть', 'Come up') : tr('Нырнуть', 'Dive')
     : down ? tr('Встать', 'Stand') : tr('Присесть', 'Crouch')
@@ -3582,9 +3581,9 @@ function navigate(groundStep) {
     return true
   }
   const canLine = () => !turningDay && !friends.waiting && s.mode === 'walk' && canSet(dial?.level(), 'season')
-  function craft(id, grade, part) {
-    if (turningDay || friends.waiting || s.mode !== 'walk' || !bag.craft(id, grade, part)) return false
-    if (s.finds === 'sticks' && !s.sticks) putInHand(null)
+  function craft(id, grade, part, base) {
+    if (turningDay || friends.waiting || s.mode !== 'walk' || !bag.craft(id, grade, part, base)) return false
+    if (s.finds === 'sticks' && !s.sticks || s.food === base && !bag.portions(base)) putInHand(null)
     return finishFitting(part, true)
   }
   inspector = itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced, mapPicture: () => mapper?.picture(),
@@ -3723,7 +3722,7 @@ function navigate(groundStep) {
   // Escape puts away an open menu or question before it leaves the desk.
   modal.addEventListener('cancel', e => usingComputer() && pc.back() && e.preventDefault())
   modal.addEventListener('cancel', e => {
-    if (phone.isOpen() && phone.page === 'wardrobe' && phone.back()) e.preventDefault()
+    if (phone.isOpen() && (phone.page === 'wardrobe' || phone.page === 'craft') && phone.back()) e.preventDefault()
   })
   modal.addEventListener('close', () => {
     if (modal.classList.contains('computer')) {

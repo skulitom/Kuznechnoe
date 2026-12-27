@@ -107,15 +107,13 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
   // The plant closest to the line of sight that still has something on it.
   function target() {
     if (busy() || s.seat) return
-    const aloft = s.jump || s.onShoulders, picker = s.pickerGrade > 0
+    const aloft = s.jump || s.onShoulders
     let best, least = 1, soles, e, dx, dy, dz
     for (const p of around()) {
       if (!left(p)) continue
-      const { reach: arm, high: top } = crops[p.kind]
+      const { reach, high: top } = crops[p.kind]
       // Only what hangs above is picked in the air.
       if (aloft && !top) continue
-      const extra = picker && (p.kind === 'apple' || mouthful[finds[p.kind]]) ? 1 : 0
-      const reach = arm + extra
       const ax = p.x - s.x, az = p.z - s.z
       if (hypot(ax, az) > reach) continue
       // A turn over empty ground need not ask what is underfoot.
@@ -128,7 +126,7 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
         dz = -cos(e.yaw) * c
       }
       const { low, high, wide } = heart(p)
-      if (top && low - soles > top + extra) continue
+      if (top && low - soles > top) continue
       // Nearest point of the upright plant to the sightline, in a few steps.
       let closest = least
       for (let i = 0; i <= 4; i++) {
@@ -162,17 +160,8 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
     if (room <= 0 || !fits(id)) return 'full'
     const crop = left(p), { bunch, most } = crops[p.kind]
     let mask = 0
-    if (mouthful[id]) {
-      // The comb takes two bunches from this plant. Leave any berries
-      // that don't fit on the stalk, including part of the last bunch.
-      const limit = min(room, s.pickerGrade === 2 ? 2 * bunch : bunch)
-      let remaining = crop
-      for (let i = 0; i < limit && remaining; i++) remaining &= remaining - 1
-      mask = crop ^ remaining
-    } else {
-      // A whole bunch of burs comes off together.
-      for (let i = 0; i < most && !mask; i += bunch) mask = crop & ((1 << bunch) - 1) << i
-    }
+    // A whole bunch of burs comes off together.
+    for (let i = 0; i < most && !mask; i += bunch) mask = crop & ((1 << bunch) - 1) << i
     if (!mask) return
     picked.set(p, { mask: taken(p) | mask, time })
     revision++
