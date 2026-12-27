@@ -39,7 +39,9 @@ test('the sky and lake both follow the bow, without continuously redrawing still
   const climate = atmosphere()
   const dome = sky(new T.Scene(), { value: 0 }, { value: new T.Vector3() }, climate)
   assert.equal(dome.material.uniforms.rainbow, climate.rainbow)
-  assert.match(dome.material.fragmentShader, /dot\(d,-sunRay\)/)
+  assert.equal(dome.material.uniforms.sunDisk, climate.sunDisk)
+  assert.match(dome.material.fragmentShader, /dot\(d,-sunDisk\)/)
+  assert.match(dome.material.fragmentShader, /rainbow\*\(1\.-twilight\.x\)/)
   let changes = 0
   const update = skyUpdates({ refresh() {}, relight() { changes++ } }, {})
   const state = { season: 1, weather: 'clear', timeOfDay: 'evening', rainbow: 0 }

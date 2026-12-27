@@ -77,11 +77,13 @@ export function worldLights({ scene, renderer, small, software }) {
       span !== sun.shadow.camera.right
     ) {
       sun.target.position.set(x, 0, z)
-      sun.position.copy(sunRay).multiplyScalar(1179).add(sun.target.position)
       Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span })
       sun.shadow.camera.updateProjectionMatrix()
       renderer.shadowMap.needsUpdate = true
     }
+    // The shadow depth texture can be reused between small changes in
+    // direction. Keep the light on surfaces in step with the sky itself.
+    sun.position.copy(sunRay).multiplyScalar(1179).add(sun.target.position)
   }
 
   return { ambient, sun, updateShadows }

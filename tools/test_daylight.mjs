@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import * as T from 'three'
+import { atmosphere, lightScene, skyUpdates } from '../src/atmosphere.js'
+import { skies } from '../src/conditions.js'
 import { daylightAt, lightLevel, skyClock } from '../src/daylight.js'
 import { drawTiming } from '../src/drawTiming.js'
 import { unlit } from '../src/powerCut.js'
@@ -89,4 +92,65 @@ test('idle software views paint advancing light sparingly and pause on a steady 
     s.watch.minutes++
     assert.equal(timing.animationDue(1400), false)
   }
+})
+
+function outdoor() {
+  const sky = atmosphere(), scene = { fog: new T.FogExp2() }
+  const sun = new T.DirectionalLight(), ambient = new T.HemisphereLight()
+  const camera = { position: new T.Vector3(0, 1.77, 0) }
+  return s => {
+    lightScene(sky, scene, sun, ambient, {}, s, camera, () => 0)
+    const { sunRay, sunDisk, zenith, horizon, daylight, air, dusk, twilight, roomlight } = sky
+    const channels = [sunRay, sunDisk, zenith, horizon, daylight, air, twilight, roomlight].flatMap(u => u.value.toArray())
+    return [...channels, dusk.value, scene.fog.density, ...sun.color.toArray(), sun.intensity, ...ambient.color.toArray(), ambient.intensity]
+  }
+}
+
+test('every weather and season meets its original four skies without a step at a story boundary', () => {
+  const render = outdoor()
+  for (let season = 0; season < 4; season++) for (const weather of skies) {
+    let before = 'morning'
+    for (const [hour, timeOfDay] of [[6, 'morning'], [11, 'daytime'], [17, 'evening'], [21, 'night']]) {
+      const preset = { season, weather, timeOfDay, mode: 'walk' }
+      const target = render(preset)
+      const at = h => render({ ...story(h, season), weather, timeOfDay: h < hour ? before : timeOfDay })
+      for (const h of [hour - .0001, hour, hour + .0001]) {
+        const actual = at(h)
+        assert.ok(target.every((v, i) => Math.abs(v - actual[i]) < 1e-6), [h, season, weather].join())
+      }
+      before = timeOfDay
+    }
+  }
+})
+
+test('the sun sinks in the west while the moon lights the ground and summer stays brighter', () => {
+  const sky = atmosphere(), scene = { fog: new T.FogExp2() }, camera = { position: new T.Vector3(0, 1.77, 0) }
+  const show = (hour, season) => {
+    lightScene(sky, scene, new T.DirectionalLight(), new T.HemisphereLight(), {}, story(hour, season), camera, () => 0)
+    assert.ok(Math.abs(sky.sunRay.value.length() - 1) < 1e-8)
+    return sky.sunDisk.value.clone()
+  }
+  for (const season of [1, 3]) {
+    const dawn = show(6, season), high = show(8.5, season), sunset = show(17, season)
+    assert.ok(dawn.x > .8 && high.y > dawn.y && sunset.x < -.9)
+    assert.ok(show(19.625, season).y < 0)
+    assert.deepEqual(sky.twilight.value.toArray(), [.5, season === 1 ? .5 : 0])
+    assert.ok(show(21, season).x < -.8 && sky.sunRay.value.y > .4)
+  }
+  const dark = sky.zenith.value.b
+  show(21, 1)
+  assert.ok(sky.zenith.value.b > 5 * dark)
+})
+
+test('a moving sky reuses shadow depths and reflections between small changes', () => {
+  let mirrors = 0, fresh = 0, shadows = 0
+  const update = skyUpdates({ relight: () => mirrors++, refresh: () => fresh++ }, {})
+  const s = story(8)
+  for (let i = 0; i < 600; i++) {
+    s.watch.minutes += .02
+    if (update(s, 0)) shadows++
+  }
+  assert.equal(fresh, 1)
+  assert.ok(mirrors > 2 && mirrors < shadows && shadows < 40)
+  assert.equal(update(s, 0), false)
 })

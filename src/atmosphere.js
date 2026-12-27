@@ -7,7 +7,7 @@ import { inShop } from './marketPlan.js'
 import { inSunShop, sill } from './sunPlan.js'
 import { flatRoom, inStairs, rise, stairBay } from './stairPlan.js'
 import { flatStep } from './flatPlan.js'
-import { lampNames, lampOn, lamps } from './flatLamps.js'
+import { lampGlow, lampNames, lampOn, lamps } from './flatLamps.js'
 import { keys, powerHouse, zoneOf } from './powerHousePlan.js'
 import { oldTower } from './waterTowerPlan.js'
 import { inTicketOffice } from './ticketPlan.js'
@@ -15,7 +15,8 @@ import { shopAt } from './openShops.js'
 import { inGrocer, onGrocerRoof } from './grocerPlan.js'
 import { streetFieldGLSL, streetLighting, terrainLight } from './streetLighting.js'
 import { mistAt, mistCells, mistGLSL, mistiness, mistReach } from './groundMist.js'
-import { hourOf, nightOf, silverClouds, whiteNight } from './summerNight.js'
+import { nightOf, silverClouds } from './summerNight.js'
+import { daylightAt, lightLevel, moon } from './daylight.js'
 import { isLoose, leanFirst } from './grit.js'
 import { feederSupply } from './feeder.js'
 import { candlesLit, mains, roomLevel } from './powerCut.js'
@@ -26,10 +27,27 @@ const hours = {
   morning: { sun: [1, 0.28, -0.23], light: 0xffcc91, power: 2.42, ambient: 1.23, tint: [1, 0.9, 0.93], fog: [0.86, 0.69, 0.56], sky: [0.092, 0.315, 0.61], haze: 0.00155, lamps: 0.08 },
   daytime: { sun: [-780, 779, 420], light: 0xffeac9, power: 2.72, ambient: 1.38, tint: [1, 1, 1], fog: [0.69, 0.81, 0.87], sky: [0.08, 0.37, 0.69], haze: 0, lamps: 0 },
   evening: { sun: [-1, 0.165, 0.22], light: 0xff9957, power: 2.17, ambient: 0.96, tint: [0.91, 0.71, 0.76], fog: [0.75, 0.353, 0.239], sky: [0.068, 0.105, 0.269], haze: 0.0013, lamps: 0.58 },
-  night: { sun: [0.57, 0.52, 0.82], light: 0xb8d8ff, power: 1.06, ambient: 1.03, tint: [0.105, 0.178, 0.332], fog: [0.032, 0.055, 0.099], sky: [0.002, 0.006, 0.026], haze: 0.0018, lamps: 1 },
+  night: { sun: moon, light: 0xb8d8ff, power: 1.06, ambient: 1.03, tint: [0.105, 0.178, 0.332], fog: [0.032, 0.055, 0.099], sky: [0.002, 0.006, 0.026], haze: 0.0018, lamps: 1 },
   // The light comes from the whole of the northern sky, so there are hardly any shadows.
   whiteNight: { sun: [0.16, 0.62, -0.77], light: 0xd3dcff, power: 0.5, ambient: 1.42, tint: [0.39, 0.465, 0.59], fog: [0.27, 0.335, 0.44], sky: [0.05, 0.112, 0.265], haze: 0.0016, lamps: 0.62 },
 }
+// Mix linear light, including each preset's cloud cover. Normalize before
+// blending: the original noon vector is over a thousand times longer.
+for (const [name, hour] of Object.entries(hours)) {
+  const white = name === 'whiteNight', night = name === 'night' || white, day = name === 'daytime'
+  hour.ray = new T.Vector3(...hour.sun).normalize()
+  hour.blue = new T.Color(...hour.sky)
+  hour.daylight = new T.Color(...hour.tint)
+  hour.horizon = new T.Color(...hour.fog)
+  const clouds = white ? [0.215, 0.262, 0.325] : night ? [0.05, 0.071, 0.107] : [0.69, 0.74, 0.76]
+  hour.clouds = hour.horizon.clone().lerp(new T.Color(...clouds), day || night ? 1 : .55)
+  hour.sunlight = new T.Color(hour.light)
+  hour.overcast = day ? new T.Color(0xf2f1ed) : hour.sunlight
+  hour.fill = new T.Color(night ? 0xc0d5ff : 0xe4efff)
+  hour.diffuse = night ? hour.fill : new T.Color(0xebeef2)
+}
+const positions = { morning: 0, daytime: 1, evening: 2, night: 3, whiteNight: 3 }
+const mix = T.MathUtils.lerp
 const density = { clear: 0, overcast: 0, rain: 0.0046, thunderstorm: 0.0064, snow: 0.006, mist: 0.017 }
 
 export function atmosphere(profiles, still = false) {
@@ -37,6 +55,8 @@ export function atmosphere(profiles, still = false) {
     rainbow: { value: 0 },
     freshSnow: { value: 0 },
     sunRay: { value: new T.Vector3() },
+    sunDisk: { value: new T.Vector3() },
+    twilight: { value: new T.Vector2() },
     zenith: { value: new T.Color() },
     horizon: { value: new T.Color() },
     daylight: { value: new T.Color() },
@@ -72,16 +92,23 @@ export function atmosphere(profiles, still = false) {
 // Clouds and rain affect light intensity but leave the shadow depths
 // unchanged. A new tree canopy or new decorations can also reveal water.
 export function skyUpdates(lake, shadowMap) {
-  let hour, sky, season, event, flash, power, bow
+  let angle, reflection, summer, sky, season, event, flash, power, bow
   return (state, brightness) => {
-    const sunMoved = hour !== hourOf(state)
+    // Only expensive shadow depths and the cached mirror sample the
+    // path in steps. The light and sky advance on every rendered frame.
+    const { from, to, blend, white } = daylightAt(state)
+    const path = mix(positions[from], positions[to], blend)
+    const shadow = Math.round(path * 360), mirror = Math.round(path * 120)
+    const sunMoved = angle !== shadow || summer !== (white > 0)
     const decorations = event !== state.event, arc = Math.round((state.rainbow || 0) * 5)
     const level = Math.round(brightness * 3), lamps = Math.round(mains(state) * 3)
     if (decorations) shadowMap.needsUpdate = true
     if (decorations || season !== state.season) lake.refresh()
-    else if (sunMoved || sky !== state.weather || flash !== level || power !== lamps || bow !== arc) lake.relight()
+    else if (mirror !== reflection || sky !== state.weather || flash !== level || power !== lamps || bow !== arc) lake.relight()
     bow = arc
-    hour = hourOf(state)
+    summer = white > 0
+    angle = shadow
+    reflection = mirror
     sky = state.weather
     season = state.season
     event = state.event
@@ -92,20 +119,24 @@ export function skyUpdates(lake, shadowMap) {
 }
 
 export function lightScene(uniforms, scene, sun, ambient, overcast, state, camera, height, time = 0) {
-  const { timeOfDay = 'daytime', weather = 'clear' } = state
-  const hour = hours[hourOf(state)]
-  const night = timeOfDay === 'night', white = whiteNight(state), day = timeOfDay === 'daytime'
+  const { weather = 'clear' } = state
+  const { from, to, blend, day, night, white } = daylightAt(state)
+  const a = hours[from], b = hours[to]
   const cloudy = weather !== 'clear', mist = weather === 'mist'
   const rain = raining(weather), snow = weather === 'snow', storm = weather === 'thunderstorm'
   overcast.value = Number(cloudy)
   uniforms.rainbow.value = state.rainbow || 0
   uniforms.freshSnow.value = state.freshSnow || 0
-  uniforms.sunRay.value.set(...hour.sun).normalize()
-  uniforms.zenith.value.setRGB(...hour.sky)
-  uniforms.daylight.value.setRGB(...hour.tint)
-  const horizon = uniforms.horizon.value.setRGB(...hour.fog)
+  uniforms.twilight.value.set(night, white)
+  const ray = uniforms.sunRay.value.lerpVectors(a.ray, b.ray, blend).normalize()
+  // Let the sun set in the west. The light on the ground gradually
+  // comes from the moon, or from the northern sky in a white night.
+  if (night) uniforms.sunDisk.value.set(-1, .165 - .36 * night, .22 - .35 * night).normalize()
+  else uniforms.sunDisk.value.copy(ray)
+  uniforms.zenith.value.lerpColors(a.blue, b.blue, blend)
+  uniforms.daylight.value.lerpColors(a.daylight, b.daylight, blend)
+  const horizon = uniforms.horizon.value.lerpColors(cloudy ? a.clouds : a.horizon, cloudy ? b.clouds : b.horizon, blend)
   if (cloudy) {
-    horizon.lerp(new T.Color(...(white ? [0.215, 0.262, 0.325] : night ? [0.05, 0.071, 0.107] : [0.69, 0.74, 0.76])), day || night ? 1 : 0.55)
     if (rain) horizon.multiplyScalar(0.68)
     if (snow) horizon.multiplyScalar(1.08)
     if (mist) horizon.multiplyScalar(1.12)
@@ -138,12 +169,13 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   // looking almost horizontally across town. Walk keeps the ground fog.
   const orbit = state.mode === 'aerial' && !state.target ? state.r : 0
   const range = Math.max(0, above - 12, orbit - 35)
-  const near = Math.hypot(hour.haze, density[weather])
+  const near = Math.hypot(mix(a.haze, b.haze, blend), density[weather])
   const limit = mist ? 0.45 : snow ? 0.31 : rain ? 0.26 : 0.18
   const haze = near / (1 + range * near / limit)
-  uniforms.dusk.value = hour.lamps
+  const lamps = mix(a.lamps, b.lamps, blend)
+  uniforms.dusk.value = lamps
   // Below nought, the second number tells the windows of the town how many candles burn.
-  uniforms.air.value.set(indoors ? 0 : haze, hour.lamps * (mains(state) - candlesLit(state)), rain ? 1 : 0, white ? 2 : night ? 1 : 0)
+  uniforms.air.value.set(indoors ? 0 : haze, lamps * (mains(state) - candlesLit(state)), rain ? 1 : 0, night + white)
   // The same limit as in the shader of the surfaces.
   const lampsOn = uniforms.air.value.y > .1
   uniforms.windowTime.value = lampsOn ? (uniforms.windowTime.still ? 0 : time) : -1
@@ -153,36 +185,43 @@ export function lightScene(uniforms, scene, sun, ambient, overcast, state, camer
   scene.fog.color.copy(horizon)
   // Haze already takes the distance to the colour of the horizon on foot. Fog on top of
   // it is darker than the sky, and drew black hills on the night horizon.
-  scene.fog.density = day && !haze ? (cloudy ? 0.00067 : 0.00041) : haze && !indoors && state.mode === 'walk' ? 0 : 0.00031
-  ambient.intensity = hour.ambient * (cloudy ? 1.66 : 1)
-  // Under a closed sky the light is nearly neutral.
-  ambient.color.setHex(night ? 0xc0d5ff : cloudy ? 0xebeef2 : 0xe4efff)
-  sun.intensity = hour.power * (cloudy ? 0.213 : 1)
-  sun.color.setHex(cloudy && day ? 0xf2f1ed : hour.light)
-  const { r, g, b } = uniforms.daylight.value
-  uniforms.roomlight.value.set(r, g, b, 0)
-  const lit = indoors && !day ? roomLight(state, x, y, z) : 0
-  if (lit) {
-    // As bright as by day, and in the colour of a lamp.
-    const now = brightness(ambient.color, ambient.intensity, sun.color, sun.intensity), then = brightness(swatch.setHex(0xe4efff), hours.daytime.ambient, other.setHex(hours.daytime.light), hours.daytime.power)
-    const level = lit * then / now
-    uniforms.roomlight.value.set(level * 1.05, level * .985, level * .87, 1)
-  } else if (indoors && day && mains(state) < 1 && !inStairs(x, z) && !aboard(x, z) && shopAt(x, z) !== oldTower) {
-    // By day a shop without power is darker than the street.
-    const level = shopAt(x, z) === powerHouse && feederSupply(state) === 1 ? 1 : roomLevel(state)
-    uniforms.roomlight.value.set(r * level, g * level, b * level, 0)
+  const fog = !indoors && state.mode === 'walk' ? 0 : .00031
+  scene.fog.density = density[weather] ? fog : mix(fog, cloudy ? .00067 : .00041, day)
+  ambient.intensity = mix(a.ambient, b.ambient, blend) * (cloudy ? 1.66 : 1)
+  ambient.color.lerpColors(cloudy ? a.diffuse : a.fill, cloudy ? b.diffuse : b.fill, blend)
+  // At twilight the direct shafts grow faint before moonlight takes over.
+  sun.intensity = mix(a.power, b.power, blend) * (cloudy ? .213 : 1) * (1 - 2.6 * night * (1 - night))
+  sun.color.lerpColors(cloudy ? a.overcast : a.sunlight, cloudy ? b.overcast : b.sunlight, blend)
+  const { r, g, b: blue } = uniforms.daylight.value
+  const room = uniforms.roomlight.value.set(r, g, blue, 0)
+  if (indoors) {
+    if (day && mains(state) < 1 && !inStairs(x, z) && !aboard(x, z) && shopAt(x, z) !== oldTower) {
+      // By day a shop without power is darker than the street.
+      const level = shopAt(x, z) === powerHouse && feederSupply(state) === 1 ? 1 : roomLevel(state)
+      room.multiplyScalar(level)
+    }
+    const lit = day < 1 ? roomLight(state, x, y, z) : 0
+    if (lit) {
+      const now = brightness(ambient.color, ambient.intensity, sun.color, sun.intensity)
+      const noon = hours.daytime
+      const level = lit * brightness(noon.fill, noon.ambient, noon.sunlight, noon.power) / now
+      room.set(mix(room.x, level * 1.05, 1 - day), mix(room.y, level * .985, 1 - day),
+        mix(room.z, level * .87, 1 - day), 1 - day)
+    }
   }
   return indoors
 }
-const swatch = new T.Color(), other = new T.Color()
 const grey = c => .3 * c.r + .55 * c.g + .15 * c.b
 const brightness = (a, p, b, q) => grey(a) * p + .45 * grey(b) * q
 // How bright it is where somebody stands: 1 under a lamp, 0 where only the sky gives light.
 export function roomLight(state, x, y, z) {
-  const dim = { morning: .85, evening: .42 }[state.timeOfDay] ?? .13
   if (inStairs(x, z) && y < stairBay.sill + 15.5) {
     const room = Math.abs(y - stairBay.sill - flatStep * rise - 1.5) < 1.3 && flatRoom(x, z)
-    return room ? lampNames.some(name => lamps[name].room === room && !lamps[name].over && lampOn(state, name)) ? 1 : lampNames.some(name => lamps[name].room === room && lamps[name].flame && lampOn(state, name)) ? Math.max(dim, .4) : dim : 0
+    if (!room) return 0
+    const dim = lightLevel(state, { morning: .85, daytime: 1, evening: .42, night: .13 })
+    const candle = lampNames.some(name => lamps[name].room === room && lamps[name].flame && lampOn(state, name))
+    const light = lamps[room] ? lampGlow(state, room) : 0
+    return mix(candle ? Math.max(dim, .4) : dim, 1, light)
   }
   const shop = shopAt(x, z)
   if (shop === oldTower) return 0
@@ -216,13 +255,14 @@ export function mistOver(uniforms, survey) {
     })
   }
   function update(state, camera, indoors, time, reduced) {
-    const { mist, mistEye } = uniforms, wanted = indoors ? 0 : mistiness(state)
+    const { mist, mistEye } = uniforms, { white } = daylightAt(state)
+    const wanted = indoors || !white ? 0 : mistiness(state, true)
     if (wanted && !pending) prepare()
     if (!wanted || !map) return void mist.value.set(0, 1, 0, 0)
     if (before !== wanted) since = before === undefined ? time - 1200 : time
     before = wanted
     const { x, y, z } = camera.position, { thick, level } = mistAt(map, x, z)
-    mist.value.set(.044 * wanted * (reduced ? 1 : Math.min(1, (time - since) / 2500)), 1 / 1.05, reduced ? 0 : time / 1000 % 20000, state.weather === 'overcast' ? 0 : 1)
+    mist.value.set(.044 * wanted * white * (reduced ? 1 : Math.min(1, (time - since) / 2500)), 1 / 1.05, reduced ? 0 : time / 1000 % 20000, state.weather === 'overcast' ? 0 : 1)
     mistEye.value.set(thick, y - level)
   }
   return Object.assign(update, { prepare })
@@ -376,7 +416,7 @@ export function outdoorMaterials(uniforms, misty = true) {
         shader.fragmentShader = (occupied ? residentFragment : '') + (windows ? 'varying vec3 vRoom;\n' : '') + (mist ? mistGLSL + (terrain ? 'varying vec4 vMist;\n' : 'uniform sampler2D mistLand;\n') : '') +
           (attribute ? 'varying float vLamp;\n' : '') +
           (mapped ? streetFieldGLSL : '') +
-          'uniform vec4 air; uniform vec3 horizon,daylight,sunRay;\n' + (held ? 'uniform vec4 roomlight;\n' : '') +
+          'uniform vec4 air; uniform vec2 twilight; uniform vec3 horizon,daylight,sunRay;\n' + (held ? 'uniform vec4 roomlight;\n' : '') +
           shader.fragmentShader.replace('#include <colorspace_fragment>', `
             vec3 reflectedBeam = beamLight(gl_FragColor.rgb) + fireLight(gl_FragColor.rgb) + trainLight(gl_FragColor.rgb);
             ${held ? `
@@ -387,7 +427,7 @@ export function outdoorMaterials(uniforms, misty = true) {
               gl_FragColor.rgb = light * max(diffuseColor.rgb, .02) * mix(daylight, roomlight.rgb, walls);
             ` : 'gl_FragColor.rgb *= daylight;'}
             // In a light this weak the eye loses its sense for colour, for red and yellow first. Not under a lamp.
-            if(air.w > 1.5) gl_FragColor.rgb = mix(vec3(.90,1.,1.13)*dot(gl_FragColor.rgb,vec3(.16,.62,.22)), gl_FragColor.rgb, ${held ? '.6 + .4 * walls * roomlight.w' : '.6'});
+            if(twilight.y > 0.) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.90,1.,1.13)*dot(gl_FragColor.rgb,vec3(.16,.62,.22)), .4 * twilight.y${held ? ' * (1. - walls * roomlight.w)' : ''});
             gl_FragColor.rgb += reflectedBeam * max(1. - gl_FragColor.rgb, 0.);
             ${paving ? `
               float sheen=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);

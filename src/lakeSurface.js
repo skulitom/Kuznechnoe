@@ -296,7 +296,7 @@ function lakeShader(small) {
         else {
           ${pondWater}
         }
-        c+=vec3(1.,.88,.58)*pow(max(0.,dot(reflect(-ray,normalize(vec3(bend.x*9.,1.,bend.y*7.))),sunRay)),170.)*1.7*(1.-cloudLevel)*step(air.w,1.5);
+        c+=vec3(1.,.88,.58)*pow(max(0.,dot(reflect(-ray,normalize(vec3(bend.x*9.,1.,bend.y*7.))),sunRay)),170.)*1.7*(1.-cloudLevel)*(1.-twilight.y);
         c+=vec3(.18,.25,.26)*crest;
         c=mix(c,vec3(.55,.66,.72)*(.78+.25*a),season.z);
         ${winterIce}

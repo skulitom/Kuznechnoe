@@ -8,7 +8,7 @@ const smooth = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); retur
 
 export const mistReach = 2800, mistCells = 400
 const cell = 2 * mistReach / mistCells
-export const mistiness = s => whiteNight(s) ? { clear: 1, overcast: .45 }[s.weather ?? 'clear'] ?? 0 : 0
+export const mistiness = (s, white = whiteNight(s)) => white ? { clear: 1, overcast: .45 }[s.weather ?? 'clear'] ?? 0 : 0
 // How readily mist forms over each kind of land in the map: open ground, wood, scrub, wetland,
 // rock, quarry, industry, gardens, meadow, park, pitch and beach.
 const damp = [.35, .1, .4, .95, 0, .08, 0, .3, 1, .3, .45, .4]
