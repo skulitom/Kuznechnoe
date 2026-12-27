@@ -997,7 +997,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // extra offscreen draws to devices with a graphics card.
     if (software) {
       await inSlices(room.ahead())
-      if (room.make === updateMarket.furnish) await inSlices(paintRoom(room.surfaces))
+      const { surfaces } = room
+      for (const object of surfaces) queue.add(object, () => 0)
+      await inSlices(paintRoom(surfaces, renderer))
+      while (!surfaces.every(queue.there)) await new Promise(requestAnimationFrame)
       room.sent?.()
     } else await drawLater(renderer, scene, camera, queue, () => [], [room])
     // Hands and feet find the furniture from now on too.
@@ -1043,14 +1046,17 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // A software desktop can prepare the flat at the first step too,
     // without drawing the whole street behind the aerial picture.
     const warmDesktop = software && !coarse, flatStart = warmDesktop ? first : start
+    // A sprint can reveal another room in the first three seconds.
+    // Queue its programs with the opening view on desktop.
+    const approach = !coarse && s.mode === 'walk' ? 24 : 0
     const inSight = ({ make }) => make === showNewYear.furnish ? s.event === 'new-year' :
-      roomAtStart(make, make === updateStairs.furnish ? flatStart : s)
+      roomAtStart(make, make === updateStairs.furnish ? flatStart : s, approach)
     const indoors = small ? nearby.filter(inSight) : later.map(madeLater)
     // The first turn in Tuesday can reveal the whole study, its windows
     // and the hall before a background upload has even started.
     const home = (warmDesktop || waking) && indoors.find(room => room.make === updateStairs.furnish)
     firstRoom = !!home && waking
-    if (roomAtStart(updateMarket.furnish, s)) await stocked
+    if (roomAtStart(updateMarket.furnish, s, approach)) await stocked
     for (const room of indoors) {
       const near = inSight(room)
       // Without the workers the page would paint the goods in the middle of the walk.
@@ -1082,7 +1088,11 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     firstTurn = firstRoom || warmDesktop && s.mode === 'walk' && !s.target
     if (warmDesktop || firstRoom) {
       const samples = warmDesktop ? firstDraws(renderer, scene, known) : []
-      if (home) samples.push(...home.surfaces, ...details)
+      // The room groups are still hidden. Give their first actual draw
+      // the same loading cover as the street, including driver setup.
+      if (warmDesktop) for (const room of indoors) samples.push(...room.surfaces)
+      else if (home) samples.push(...home.surfaces)
+      if (home) samples.push(...details)
       await inTurns(drawFirstRoom(renderer, scene, camera, samples), rest, 8)
       await drawn(gl, 20000)
     }

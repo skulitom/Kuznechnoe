@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { cards, classicDisplays, classics, packs } from '../src/classicRange.js'
-import { paintLater } from '../src/latePaint.js'
+import { paintLater, paintOnDemand } from '../src/latePaint.js'
 import { classicPrint, prepareClassics } from '../src/classicPrint.js'
 import { classicStock } from '../src/classicShelves.js'
 import { groceryShelves } from '../src/marketShelves.js'
@@ -56,6 +56,9 @@ test('starting a walk by a shop prepares the nearby room, but browsing the map l
   assert.ok(!roomAtStart(room, { ...start, x: 1359 }))
   for (const mode of ['map', 'aerial']) assert.ok(!roomAtStart(room, { ...start, mode }))
   assert.ok(!roomAtStart({}, start))
+  assert.ok(roomAtStart(room, { ...start, x: 1381 }, 24))
+  assert.ok(!roomAtStart(room, { ...start, x: 1383 }, 24))
+  assert.ok(!roomAtStart(room, { ...start, mode: 'map' }, 24))
 })
 
 for (const build of [installSunShop, installMarket]) test(`${build.name} waits for uploads from the street and opens immediately inside`, () => {
@@ -106,6 +109,36 @@ test('software approaches paint shared market sheets in slices and tolerate ente
   assert.deepEqual(marks, ['a', 'a', 'b', 'b'])
   assert.ok(elsewhere.image)
   assert.deepEqual(marks.slice(4), ['c', 'c'])
+})
+
+test('late room uploads wait for paint and leave released and already visible sheets alone', () => {
+  const events = []
+  function paint() {
+    const map = new THREE.Texture({})
+    map.needsUpdate = true
+    paintLater(map, (function* () {
+      events.push('start')
+      yield
+      events.push('end')
+    })())
+    return map
+  }
+  const map = paint(), early = paint(), released = new THREE.Texture()
+  paintOnDemand(released, () => assert.fail('released sheet repainted'))
+  const renderer = { initTexture(sheet) {
+    assert.equal(sheet, map)
+    assert.ok(sheet.image)
+    events.push('upload')
+  } }
+  const steps = paintRoom([{ material: [{ map }, { emissiveMap: map }, { map: released }, { map: early }] }], renderer)
+  steps.next()
+  assert.deepEqual(events, ['start'])
+  steps.next()
+  assert.deepEqual(events, ['start', 'end', 'upload'])
+  steps.next()
+  assert.ok(early.image, 'the player entered during paint')
+  assert.ok(steps.next().done)
+  assert.deepEqual(events, ['start', 'end', 'upload', 'start', 'end'])
 })
 
 test('a jump to the closed supermarket door does not build the whole shop on arrival', () => {

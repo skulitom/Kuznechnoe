@@ -238,10 +238,10 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
 
 // A walk can start at the door, before there has been a frame to look ahead.
 // Use the same horizontal distance for a room above or below street level.
-export function roomAtStart({ at, reach }, { mode, x, z }) {
+export function roomAtStart({ at, reach }, { mode, x, z }, extra = 0) {
   if (mode !== 'walk' || !at) return false
   const spot = at.getWorldPosition(new Vector3())
-  return Math.hypot(spot.x - x, spot.z - z) < reach
+  return Math.hypot(spot.x - x, spot.z - z) < reach + extra
 }
 
 // Queuing a shop's programs does not upload its stock. On desktop keep
@@ -258,9 +258,23 @@ export function queueRoomAtStart(room, queue, { near, mode, small, flat }) {
 // The software walk builds rooms without the offscreen upload pass.
 // Finish pending canvas work in idle slices before showing the shelves.
 // Direct entry can still consume the rest of a sheet immediately.
-export function* paintRoom(surfaces) {
-  const sheets = new Set(surfaces.flatMap(strokesOf))
-  for (const strokes of sheets) yield* strokes
+export function* paintRoom(surfaces, renderer) {
+  const sheets = new Set()
+  for (const { material } of surfaces) for (const item of [material].flat()) {
+    for (const map of [item?.map, item?.emissiveMap]) {
+      const strokes = strokesFor(map)
+      if (!strokes || sheets.has(map)) continue
+      sheets.add(map)
+      yield* strokes
+      // Only upload fresh paint. Reading an unrelated, released source
+      // would repaint the whole sheet. The walker may have used it while
+      // we yielded, in which case the renderer already has this version.
+      if (renderer && map.version && strokesFor(map)) {
+        yield* sendSheet(renderer, map)
+        yield
+      }
+    }
+  }
 }
 
 // A phone has less memory, so each of its rooms waits until somebody comes near. `prepare` the
