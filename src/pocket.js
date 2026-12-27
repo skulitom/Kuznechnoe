@@ -1,3 +1,4 @@
+import { firstMorning, threadParts } from './partDays.js'
 import { watchParts } from './watchPlan.js'
 import { toolOf } from './fitPlan.js'
 import { archiveIds, knownActions } from './noteIds.js'
@@ -371,6 +372,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let claim = readClaim(story() && data.claim, hasToken || linked)
   let noticedRepeat = story() && (linked || hasToken || data.noticedRepeat === true)
   let checkedDate = story() && Number.isInteger(data.checkedDate) && data.checkedDate > 0 && data.checkedDate <= 999999 ? data.checkedDate : 0
+  let threadMask = story() && Number.isInteger(data.threadMask) && data.threadMask > 0 &&
+    data.threadMask < 1 << threadParts.length ? data.threadMask : 0
   let watchGrade = noticedRepeat && [1, 2].includes(data.watchGrade) ? data.watchGrade : 0
   const claimStage = () => claim.stage === 'sent' && !noticedRepeat ? 'pending' : claim.stage
   let railway = linked && [1, 2, 3].includes(data.railway) ? data.railway : 0
@@ -653,6 +656,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(noticedRepeat && { noticedRepeat }),
       ...(checkedDate && { checkedDate }),
       ...(watchGrade && { watchGrade }),
+      ...(threadMask && { threadMask }),
       ...(learned.size && { learned: [...learned] }),
       ...(linked && { archive: [...archive] }),
       ...(claim.stage && !neural && { claim }),
@@ -919,6 +923,24 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       save()
       return noticedRepeat
     },
+    get threadMask() { return threadMask },
+    takeThread(id, day) {
+      const place = threadParts.indexOf(id)
+      if (!story() || place < 0 || !Number.isInteger(day) || day < firstMorning(id) || day > 999999 ||
+        (threadMask & (1 << place)) || foodCount(this) >= roomFor) return false
+      // The torn tab and the part have to survive the same reload.
+      const before = portions(id)
+      threadMask |= 1 << place
+      meals.set(id, before + 1)
+      if (!save(true)) {
+        threadMask &= ~(1 << place)
+        if (before) meals.set(id, before)
+        else meals.delete(id)
+        return false
+      }
+      taste(id)
+      return true
+    },
     get watchGrade() { return watchGrade },
     get watchTier() { return watchGrade && clips.worn().watch === 'watch' ? watchGrade : 0 },
     fitWatch(part) {
@@ -927,8 +949,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       if (meals.get(part) === 1) meals.delete(part)
       else meals.set(part, meals.get(part) - 1)
       watchGrade++
-      save()
-      return true
+      if (save(true)) return true
+      watchGrade--
+      meals.set(part, portions(part) + 1)
+      return false
     },
     get claim() { return { ...claim, stage: claimStage() } },
     get claimStage() { return claimStage() },

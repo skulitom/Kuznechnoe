@@ -229,6 +229,7 @@ import { openClaim, claimLabel } from './claimDesk.js'
 import './claimDesk.css'
 import { railwayTarget, railwayLabel, openRailway } from './railwayLead.js'
 import './railwayLead.css'
+import { threadTarget } from './threadLine.js'
 import { shiftTarget } from './shiftReader.js'
 import { withstands } from './glassPlan.js'
 import { newOpenings } from './litterPlan.js'
@@ -451,6 +452,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get receiver() { return bag.receiver },
   get claimStage() { return bag.claimStage },
   get claimMark() { return bag.claim.mark },
+  get threadMask() { return bag.threadMask },
   get watchTier() { return bag.watchTier },
   get neural() { return bag.neural },
   get worksOpen() { return modal.open && modal.classList.contains('quarryWorks') },
@@ -2062,6 +2064,7 @@ const providers = [
     const what = paperwork?.target()
     return what && { kind: 'strip', what, at: what, off: Math.max(0, Math.min(offBy(what), offBy({ ...what, y: what.y - sheetHalf[1] })) - .12) }
   },
+  () => threadTarget(s, walkEye, offBy),
   () => tokenTarget(s, walkEye, offBy),
   () => printerTarget(s, walkEye, offBy),
   () => worksTarget(s, walkEye, offBy),
@@ -2234,7 +2237,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip'])
+const handled = new Set(['thread', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight()
@@ -2575,6 +2578,12 @@ function interact(expected) {
       valid: () => !turningDay && !friends.waiting && !s.hasToken && s.mode === 'walk' && !s.seat &&
         (kind === 'claim' ? tosses.opening() === what : kind === 'tune' ? shiftTarget(s, world.H, offBy)?.kind === kind :
           printerTarget(s, walkEye, offBy)?.kind === kind) })
+  } else if (kind === 'thread') {
+    if (turningDay || friends.waiting || threadTarget(s, walkEye, offBy)?.what !== what) return
+    if (!fits(s, bag, what) || !bag.takeThread(what, s.watch.day)) return refuse()
+    ambience.forage('rustle', at)
+    putInHand(what, 'reach', at)
+    belt.show(1800)
   } else if (kind === 'token') {
     if (turningDay || friends.waiting) return
     if (!fits(s, bag, 'token')) return tell(tr('Нужно место в сумке.', 'Make room in your bag.'))
@@ -2843,6 +2852,9 @@ function syncDoor() {
   } else if (is('slip') || is('claim') || is('tune') || is('railway')) {
     const name = is('railway') ? railwayLabel(here.what, bag) : claimLabel(here.kind)
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
+  } else if (is('thread')) {
+    const name = tr('Взять ', 'Take ') + tr(...askFor(here.what))
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
   } else if (is('token')) {
     const name = friends.others.length ? tr('Взять свой жетон', 'Take your token · one each')
       : tr('Взять шахтёрский жетон', 'Take the mine token')

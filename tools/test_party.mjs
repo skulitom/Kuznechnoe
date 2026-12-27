@@ -7,6 +7,8 @@ import { installCanvas } from './pageParts.mjs'
 installCanvas()
 const { passOn, poseActions, position, readPosition, shorten, walkParty } = await import('../src/walkParty.js')
 const { pocket } = await import('../src/pocket.js')
+const { play } = await import('../src/gameMode.js')
+const { storyClock } = await import('../src/storyClock.js')
 const { resistance } = await import('../src/resistance.js')
 const { tossPlay } = await import('../src/toss.js')
 const { heldHelmet, toggleHelmet, useHouse } = await import('../src/powerHousePlan.js')
@@ -96,6 +98,54 @@ test('only the host can announce the time or start an automatic morning', async 
   } finally {
     for (const p of groupPages.reverse()) p.party.leave()
   }
+})
+
+test('a guest’s equipped watch sets the shared pace until stowed or away', async t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const pages = [1, 2, 0].map(watchGrade => {
+    const p = person()
+    const localStorage = { getItem: key => key.endsWith('pocket.v1') ? JSON.stringify({ noticedRepeat: true, watchGrade }) : null, setItem() {} }
+    p.bag = pocket(undefined, () => localStorage, null)
+    Object.defineProperty(p.s, 'watchTier', { get: () => p.bag.watchTier })
+    p.watch = storyClock({ localStorage }, () => p.bag.watchTier, () => p.seen.values())
+    return p
+  })
+  const [host, wearer, other] = pages
+  try {
+    await group(...pages)
+    const see = check => [host, other].every(p => check(p.seen.get(wearer.party.slot)))
+    assert.ok(see(p => p.watchTier === 2))
+    assert.ok(pages.every(p => p.watch.duration === 2700))
+    host.watch.step(150)
+    assert.equal(host.watch.time, '07:00')
+
+    wearer.s.busy = 'away'
+    wearer.party.moved(true)
+    await until(() => see(p => p.busy === 'away'))
+    assert.equal(host.watch.duration, 1800)
+    assert.equal(other.watch.duration, 1800)
+    host.watch.step(100)
+    assert.equal(host.watch.time, '08:00')
+
+    delete wearer.s.busy
+    assert.ok(wearer.bag.clip('watch', null))
+    wearer.party.moved(true)
+    await until(() => see(p => !p.busy && !('watchTier' in p)))
+    assert.ok(pages.every(p => p.watch.duration === 1800))
+    assert.ok(host.bag.clip('watch', null))
+    host.party.moved(true)
+    await until(() => pages.every(p => p.watch.duration === 900))
+    host.watch.step(50)
+    assert.equal(host.watch.time, '09:00')
+  } finally {
+    for (const p of [other, wearer, host]) p.party.leave()
+  }
+  const pose = position(base, player)
+  for (const watchTier of [3, '2', null]) assert.ok(!('watchTier' in readPosition(JSON.stringify({ ...pose, watchTier }))))
+  play('explore')
+  assert.ok(!('watchTier' in position({ ...base, watchTier: 2 }, player)))
+  assert.ok(!('watchTier' in readPosition(JSON.stringify({ ...pose, watchTier: 2 }))))
 })
 
 test('nearby sounds reach the host and other guests once, never the sender', async () => {

@@ -1,5 +1,7 @@
 import { bounds, eyeHeight } from './walk.js'
 import { crops, dryBurs, findIds, finds, handful, mouthful, ripe } from './foragePlan.js'
+import { story } from './gameMode.js'
+import { firstMorning } from './partDays.js'
 import { isPart } from './partPlan.js'
 import { fall, hand } from './rooms.js'
 
@@ -81,7 +83,18 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
 
   const eye = (soles = player.surface(s.x, s.z) + s.jump) => ({ x: s.x, y: soles + eyeHeight(s), z: s.z, yaw: s.yaw, pitch: s.pitch })
   const busy = () => s.mode !== 'walk' || s.swimming || player.climbing || !!s.wave || !!s.binoculars
-  const taken = p => picked.get(p)?.mask ?? 0
+  // The eye and the hand read the same mask. Keep the spots themselves
+  // cached so a change of host or morning also works without moving.
+  const day = () => story() ? s.watch?.day ?? 1 : Infinity
+  let morning = day()
+  function changedMorning() {
+    const now = day()
+    if (morning === now) return false
+    morning = now
+    revision++
+    return true
+  }
+  const taken = p => p.kind === 'part' && day() < firstMorning(p.food) ? 1 : picked.get(p)?.mask ?? 0
   const left = p => ripe(p, s.season) & ~taken(p)
   function around() {
     if (hypot(s.x - from.x, s.z - from.z) > 3) {
@@ -317,7 +330,7 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
 
   function step(dt) {
     time += dt
-    let moving = false
+    let moving = changedMorning()
     if (season !== s.season) {
       season = s.season
       picked.clear()
@@ -395,7 +408,7 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
       picked.clear()
       revision++
     },
-    get revision() { return revision },
+    get revision() { changedMorning(); return revision },
     status: () => {
       const p = target(), closest = plants.concat(more(s.x, s.z, 60)).reduce((a, q) => {
         if (!left(q)) return a

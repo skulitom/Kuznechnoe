@@ -7,6 +7,7 @@ import { sightMarks } from './sightMarks.js'
 import { quarryWorks } from './quarryWorks.js'
 import { surveyBoxView } from './surveyBox.js'
 import { shiftReaderView } from './shiftReaderModel.js'
+import { threadLineView } from './threadLine.js'
 import { tokenView } from './mineToken.js'
 import { strandMarkers } from './strandMarkers.js'
 import { grandmaView } from './grandmaView.js'
@@ -28,6 +29,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker) {
   const showSurvey = surveyBoxView(scene, floor, prepare, reduced)
   const showShift = shiftReaderView(scene, floor, prepare, reduced)
   const showToken = tokenView(scene, reduced)
+  const showThread = threadLineView(scene, reduced)
   const showRoom = foldRoomView(scene, reduced, prepare)
   const showChairs = chairView(scene, reduced)
   const showArrival = arrivalView(scene, floor, reduced, prepare)
@@ -43,6 +45,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker) {
     showWorks(state, time)
     showShift(state, time)
     showToken(state, time)
+    showThread(state, time)
     showArrival(state, time)
     showSight(state, camera, others)
     showSites(state, time, camera.position.y)

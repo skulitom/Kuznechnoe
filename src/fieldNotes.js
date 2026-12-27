@@ -54,6 +54,15 @@ function observed(s, bag, keep) {
   note(bag.receipt, 'bin', 'receipt', ['Ночная квитанция', 'Night receipt'],
     ['Посылка одна. Пассажир один. Подпись продавлена в четырёх местах.', 'One parcel. One passenger. Four dents where the signature should be.'])
 
+  note(bag.threadMask & 1, 'rezistory', 'loop-wire', ['Красная нитка', 'Red thread'],
+    ['Под сгибом бумаги бледный циферблат.',
+      'A pale watch face on the folded paper.'])
+  note(bag.threadMask & 2, 'tranzistor', 'loop-pin', ['Три ножки', 'Three legs'],
+    ['У транзистора три ножки. На конверте выцвели стрелки часов.',
+      'Three legs on the transistor. Two faded hands on the envelope.'])
+  note(bag.threadMask & 4, 'ferrit', 'loop-coil', ['Под обмоткой', 'Under the winding'],
+    ['На бумаге три маленькие дуги. Узел так и остался на нитке.',
+      'Three little arcs on the paper. The knot stayed on the thread.'])
   note(bag.noticedRepeat && bag.checkedDate, 'watch', 'same-date', ['Две отметки', 'Two readings'],
     ['Вчера — вторник, 14 июня. Сегодня — вторник, 14 июня. Календарь доволен своей работой.',
       'Yesterday, Tuesday 14 June. Today, Tuesday 14 June. The calendar is pleased with itself.'])

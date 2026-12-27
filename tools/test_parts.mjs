@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { PerspectiveCamera, Scene, Vector2, Vector3 } from 'three'
 import { binSpots, shopPoint } from '../src/shopPlan.js'
 import { foragePlay } from '../src/forage.js'
 import { food, foodIds } from '../src/foodPlan.js'
 import { foodModel } from '../src/foodModel.js'
+import { play as playGame } from '../src/gameMode.js'
 import { foodItem } from '../src/items.js'
 import { junkBox, litterObstacles, oldSet } from '../src/litterPlan.js'
 import { fits, kinds } from '../src/lostPlan.js'
+import { mushroomView } from '../src/mushroomModel.js'
+import { firstMorning, threadParts } from '../src/partDays.js'
 import { partField, partSpots } from '../src/partField.js'
 import { junkBoxParts, oldSetParts, partGeometry, partShape } from '../src/partModel.js'
 import { isPart, partIds } from '../src/partPlan.js'
 import { pocket } from '../src/pocket.js'
+import { storyClock } from '../src/storyClock.js'
 import sizes from '../src/thingSizes.js'
 import { thingModel } from '../src/thingView.js'
 import { isThing, readThing, writeThing } from '../src/tossPlan.js'
@@ -62,6 +67,69 @@ test('a part is picked up with a look and a press, and later there is another', 
   assert.equal(play.target(), p)
   // In every season.
   for (const season of [0, 1, 2]) { s.season = season; play.step(.1); assert.equal(play.target(), p) }
+})
+
+test('radio salvage follows the shared morning while the player and camera stand still', t => {
+  playGame('tuesday')
+  t.after(() => playGame('explore'))
+  assert.deepEqual(threadParts, ['rezistory', 'tranzistor', 'ferrit'])
+  assert.deepEqual(threadParts.map(firstMorning), [2, 3, 4])
+  const watch = storyClock({ localStorage: memory('1 0') })
+  const [x, z] = row, s = { mode: 'walk', x, z, season: 1, watch }, ground = () => 28
+  const spots = partSpots(), field = partField(ground, undefined, spots)
+  const wild = foragePlay({ s, player: { surface: ground }, plants: [], more: field })
+  const scene = new Scene(), camera = new PerspectiveCamera()
+  camera.position.set(x, 29.7, z)
+  const view = mushroomView(scene, camera, new Vector2(x, z), field, { value: new Vector3() }, false,
+    { first: 'plata', geometry: partGeometry, name: 'parts ' })
+  function check(available) {
+    view.draw(wild)
+    const shown = scene.children.filter(m => m.visible).map(m => m.name.slice(6)).sort()
+    const expected = partIds.filter(id => !threadParts.includes(id) || available.includes(id)).sort()
+    assert.deepEqual(shown, expected)
+    assert.deepEqual(Object.keys(wild.status().nearest).sort(), expected)
+    for (const spot of spots) assert.equal(wild.taken(spot), Number(!expected.includes(spot.food)))
+    assert.equal(view.draw(wild), false)
+  }
+  check([])
+  wild.regrow()
+  watch.dawn()
+  assert.equal(wild.step(.01), true)
+  check(['rezistory'])
+  assert.ok(watch.receive('4 13'))
+  check(threadParts)
+  watch.restore()
+  check(['rezistory'])
+  watch.dawn()
+  check(['rezistory', 'tranzistor'])
+  playGame('explore')
+  check(threadParts)
+})
+
+test('the morning gates only natural pickups, even when an older save contains advanced parts', t => {
+  playGame('tuesday')
+  t.after(() => playGame('explore'))
+  const saved = memory(JSON.stringify({ food: { ferrit: 1, tranzistor: 1 } }))
+  const bag = pocket(undefined, () => saved, null)
+  for (const food of threadParts) {
+    const s = { mode: 'walk', x: 0, z: 1.2, yaw: 0, pitch: Math.atan2(1.7, 1.2), jump: 0,
+      crouch: 0, immersion: 0, bob: 0, season: 1, watch: { day: 1 } }
+    const p = { kind: 'part', food, x: 0, z: 0, size: 1, crop: 1 }
+    const surface = () => 0, more = partField(surface, undefined, [p])
+    const wild = foragePlay({ s, player: { surface }, plants: [], more, basket: id => (bag.buyFood(id), true) })
+    const before = food === 'rezistory' ? 0 : 1
+    assert.equal(bag.portions(food), before)
+    assert.equal(wild.target(), undefined)
+    assert.equal(wild.pick(p), undefined)
+    s.watch.day = firstMorning(food)
+    assert.equal(wild.target(), p)
+    s.watch.day--
+    assert.equal(wild.pick(p), undefined)
+    s.watch.day++
+    assert.equal(wild.pick(), food)
+    assert.equal(wild.target(), undefined)
+    assert.equal(bag.portions(food), before + 1)
+  }
 })
 
 test('six different ones earn a badge, and none of them is a snack', () => {
