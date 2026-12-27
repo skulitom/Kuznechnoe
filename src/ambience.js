@@ -50,6 +50,8 @@ import { powered } from './powerCut.js'
 import { callWatch, callSound, hearing } from './farCalls.js'
 import { crossingBells } from './crossingSound.js'
 import { homeWatch, homeHeard, homeSound } from './homeSounds.js'
+import { radioAt } from './observerPlan.js'
+import { observerRadio } from './observerRadio.js'
 import { birds } from './birdPlan.js'
 import { hourOf } from './summerNight.js'
 import { gust, limiter, soundStage } from './soundStage.js'
@@ -483,7 +485,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   }
   const foley = walkFoley(decode)
   const voices = subtitles ? dialogue(state, decode, () => active && volume > 0 && { context, master }, subtitles) : null
-  let rumble, shot, report, cycle
+  let rumble, shot, report, cycle, radio
   // Walls take the top off a far-off sound. Ease through doorways.
   function muffle({ gain, filter, level, cutoff = 3800 }, outside, glide = .11) {
     const t = context.currentTime
@@ -519,6 +521,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     source.start()
   }
   const fireBuffers = {}, playing = new Set()
+  const noise = () => fireBuffers.spray ??= sprayHiss(context)
   let fireworks
   // A hiss while the nozzle is held. A thin cap whistles, a wide one roars.
   let hiss, takes = 0
@@ -537,7 +540,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     }
     const cap = caps[state.nozzle ?? 1]
     const src = context.createBufferSource(), gain = context.createGain(), tone = context.createBiquadFilter()
-    src.buffer = fireBuffers.spray ??= sprayHiss(context)
+    src.buffer = noise()
     src.loop = true
     src.playbackRate.value = cap.rate * (.98 + .04 * Math.random())
     tone.type = 'peaking'
@@ -1421,6 +1424,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     }
     syncHearth()
     syncDeck()
+    radio(volume && state, onRoof)
     syncWater(active && state.mode === 'walk' && !last?.onRoof)
     syncSleds()
     liven(time, onRoof)
@@ -1472,6 +1476,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         active = false
         syncGlide(0)
         cycle.update()
+        radio()
         stopThunder()
         train(null)
         crossing(false)
@@ -1514,6 +1519,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
         stage = soundStage(context, master)
         bells = crossingBells(context, stage, state)
         cycle = cycleAudio(context, master, stage, foley, state)
+        radio = observerRadio(context, master, { at: radioAt, hiss: noise, earHeight, roomAround })
         fireworks = fireworkAudio(context, master, stage, foley, state, earHeight,
           p => (p === state ? last?.onRoof : p.roof) ? null : roomAround(p.x, p.z))
         firstSteps()

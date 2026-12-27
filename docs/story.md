@@ -122,6 +122,14 @@ It still taps twice. In the station waiting room the same hand insists both pass
 writer’s seat. In the substation corridor the writer is awake here and asleep at the other end of
 the line. On a shed by the lake they burned June and found the fourteenth in the ashes.
 
+The same hand has covered a concrete wall in the forest ruins, in the blind bay by the old
+fire scar. Two crushed cartons, a blanket, a pillow and three open tins lie underneath. Follow
+the hiss or the amber dial of a transistor set. Each morning there are two fresh cuts in the
+count. When the slab fills up the writer works back over the old grooves.
+
+[Sleeping spot](../src/observerView.js) · [Radio](../src/observerRadio.js) ·
+[Marks and props](../tools/test_observer_props.mjs) · [Hearing test](../tools/test_observer_radio.mjs)
+
 Look for four upright strokes crossed by a long slash. The marks stay through dawn. The writing
 follows the reader’s language. **E** brings the original strokes and a transcription close, with
 no timer or objective. These inscriptions give no date evidence. Leave the writer unnamed.
@@ -475,8 +483,7 @@ ending. They confer no abilities and impose no prerequisites on the playable rou
   end. Walk over to the glass and pluck again. This time a spoon in the player's bag jumps.
 - **Reserved.** An orbiting chair reappears at the kitchen table facing the wall. Set an extra place
   or leave it alone. The phone only rings while somebody is washing the extra plate.
-- **Earlier traces.** A cardboard bed, a radio left hissing and a sketch that
-  contradicts a System message could suggest another observer. The recurring initials **IRT** have
+- **Earlier traces.** A sketch at the sleeping spot could contradict a System message. The recurring initials **IRT** have
   no agreed expansion. Keep their meaning unresolved.
 
 One early reading was that a machine keeps the last quiet day because it cannot bear the next one.

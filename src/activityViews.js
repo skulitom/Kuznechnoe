@@ -26,6 +26,7 @@ import { strandMarkers } from './strandMarkers.js'
 import { grandmaView } from './grandmaView.js'
 import { pickerView } from './pickerView.js'
 import { notesView } from './notes.js'
+import { observerView } from './observerView.js'
 import { postersView } from './posterView.js'
 import { tishkaTrail } from './tishkaTrail.js'
 import { lostView } from './lostModel.js'
@@ -56,6 +57,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker, calm) {
   const showSamovar = samovarView(scene, reduced)
   const showLuggage = luggageTagView(scene)
   const showCalendar = calendarView(scene, reduced)
+  const showObserver = observerView(scene)
   const showThread = threadLineView(scene, reduced)
   const showRoom = foldRoomView(scene, reduced, prepare)
   const showHatches = hatchView(scene, reduced)
@@ -86,6 +88,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker, calm) {
     showSamovar(state, time)
     showLuggage(state, camera.position.y)
     showCalendar(state)
+    showObserver(state)
     showThread(state, time)
     showArrival(state, time)
     showSight(state, camera, others)
