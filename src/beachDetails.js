@@ -21,33 +21,90 @@ export function detailObstacles(rect) {
   rect(iceHole.at, iceHole.angle, iceHole.length, iceHole.width, undefined, true)
 }
 
-export function sandpitView(group, H, Batch, shadow) {
-  const wood = new Batch(), sides = 9
-  const post = (x, z, r, from, to, paint, top) => {
-    const point = (k, y, s = 1) => [x + s * r * cos((k / sides) * 2 * PI), y, z + s * r * sin((k / sides) * 2 * PI)]
-    for (let k = 0; k < sides; k++) {
-      wood.face([point(k, from), point(k + 1, from), point(k + 1, to), point(k, to)], paint)
-      wood.face([point(k, to), point(k + 1, to), [x, to + 0.004, z]], top, null, [0, 2, 1])
-    }
+// A strip shares its normals round the circumference but breaks cleanly
+// at the next fold. Follow the section up the post and in across its top.
+function bands(batch, sides) {
+  const strip = [], cap = []
+  for (let i = 0; i < sides; i++) {
+    const j = (i + 1) % sides
+    strip.push(i, i + sides, j + sides, i, j + sides, j)
+    cap.push(i, sides, j)
   }
-  for (const { x, z, r, h, paint } of pitLogs) {
-    const y = H(x, z)
-    post(x, z, r, y - 0.15, y + h, paint, 0x9a8262)
+  return (a, b, paint) => batch.face([...a, ...b], paint, null, b.length === 1 ? cap : strip)
+}
+
+export function sandpitView(group, H, Batch, shadow) {
+  const wood = new Batch(), cuts = 9, log = bands(wood, cuts), worn = new T.Color(0xbd9c72)
+  for (const [i, { x, z, r, h, paint }] of pitLogs.entries()) {
+    const y = H(x, z), top = y + h
+    const ring = (radius, up, offset = 0) => Array.from({ length: cuts }, (_, k) => {
+      const a = k * 2 * PI / cuts + i
+      return [x + radius * cos(a) + offset * cos(i), up, z + radius * sin(a) + offset * sin(i)]
+    })
+    // Paint worn back at the bevel. The darker heartwood is slightly off centre.
+    const shoulder = ring(r, top - 0.017), cut = ring(r - 0.014, top)
+    const heart = ring(r * (0.54 + 0.07 * sin(i * 3.7)), top, 0.012)
+    log(ring(r, y - 0.15), shoulder, paint)
+    log(shoulder, cut, new T.Color(paint).lerp(worn, 0.42))
+    log(cut, heart, 0xb89b76)
+    log(heart, [[x, top, z]], 0x9a7d5c)
     shadow([x, z], r * 2.1, r * 2.1, 0.75)
   }
   const [x, z] = sandpit.pole, y = H(x, z), { height, shade } = sandpit
   shadow(sandpit.pole, 0.4, 0.4, 0.7)
-  post(x, z, 0.06, y - 0.3, y + height, 0x8b8377, 0x8b8377)
-  // The round top: a low cone with a turned-down rim, brown-red and faded in patches.
-  const ring = (k, r, up) => [x + r * cos((k / 14) * 2 * PI), y + height + up, z + r * sin((k / 14) * 2 * PI)]
-  for (let k = 0; k < 14; k++) {
-    const tone = new T.Color(0x7d3b2c).multiplyScalar(0.86 + 0.2 * sin(k * 2.1) ** 2)
-    wood.face([ring(k, 0.07, 0.24), ring(k + 1, 0.07, 0.24), ring(k + 1, shade, -0.06), ring(k, shade, -0.06)], tone, null, [0, 2, 1, 0, 3, 2])
-    wood.face([ring(k, shade, -0.06), ring(k + 1, shade, -0.06), ring(k + 1, shade - 0.02, -0.13), ring(k, shade - 0.02, -0.13)], 0x5e2f25, null, [0, 2, 1, 0, 3, 2])
-    wood.face([ring(k, shade - 0.02, -0.08), ring(k + 1, shade - 0.02, -0.08), ring(k + 1, 0.07, 0.16), ring(k, 0.07, 0.16)], 0x6f5d48, null, [0, 2, 1, 0, 3, 2])
-    if (k % 7 === 0) for (const s of [0.5, 1]) wood.face([ring(k, 0.05, -0.42), ring(k, shade * 0.62 * s, 0), ring(k + 0.12, shade * 0.62 * s, 0), ring(k + 0.4, 0.05, -0.42)], 0x7d7264)
+  const sides = 16, band = bands(wood, sides)
+  const ring = (r, h) => Array.from({ length: sides }, (_, k) =>
+    [x + r * cos(k * 2 * PI / sides), y + height + h, z + r * sin(k * 2 * PI / sides)])
+  // One continuous skin, from the buried foot up through the collar,
+  // across the underside and round the folded lip to the crown.
+  let last = ring(0.08, -height - 0.3)
+  function turn(r, h, paint) {
+    const next = ring(r, h)
+    band(last, next, paint)
+    last = next
   }
-  const mesh = wood.finish(group, null, {}, true)
+  turn(0.08, -height + 0.17, 0x655d52)
+  turn(0.06, -height + 0.19, 0x958b79)
+  turn(0.06, -0.46, 0x8b8377)
+  turn(0.084, -0.46, 0x51473b)
+  turn(0.084, -0.36, 0x705e4d)
+  turn(0.06, -0.36, 0x938270)
+  turn(0.06, 0.115, 0x736959)
+  turn(0.14, 0.115, 0x574333)
+  turn(0.14, 0.18, 0x825b45)
+  turn(shade - 0.05, -0.09, 0x77634d)
+  turn(shade - 0.05, -0.13, 0x55382b)
+  turn(shade - 0.01, -0.13, 0x9b5238)
+  turn(shade, -0.105, 0x5e2f25)
+  turn(shade, -0.06, 0x743325)
+  const crown = ring(0.14, 0.22)
+  for (let i = 0; i < sides; i++) {
+    const j = (i + 1) % sides
+    const tone = new T.Color(0x8a4230).multiplyScalar(0.83 + 0.29 * sin(i * 2.1) ** 2)
+    wood.face([last[i], crown[i], crown[j], last[j]], tone)
+  }
+  last = crown
+  turn(0.14, 0.246, 0x663023)
+  band(last, [[x, y + height + 0.276, z]], 0xa55a41)
+
+  // Raised folds run out from under the crown. Every other one sits
+  // over a stiffening rib, braced back to the collar on the pole.
+  const strut = bands(wood, 4)
+  for (let i = 0; i < 8; i++) {
+    const c = cos(i * PI / 4), s = sin(i * PI / 4)
+    const at = (r, h, w = 0) => [x + r * c - w * s, y + height + h, z + r * s + w * c]
+    const start = at(0.13, 0.237), end = at(shade - 0.025, -0.039)
+    const a = at(shade - 0.025, -0.064, 0.014), b = at(shade - 0.025, -0.064, -0.014)
+    wood.face([start, at(0.13, 0.214, 0.014), a, end], 0xa5563c)
+    wood.face([start, end, b, at(0.13, 0.214, -0.014)], 0x813c2b)
+    wood.face([end, a, b], 0x5e2f25, null, [0, 1, 2])
+    if (i % 2) continue
+    const section = (r, h) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([w, v]) =>
+      at(r, h + 0.015 * v, 0.017 * w))
+    strut(section(0.12, 0.16), section(shade - 0.035, -0.106), 0x685440)
+    strut(section(0.07, -0.41), section(0.82, 0.018), 0x8b7864)
+  }
+  const mesh = wood.finish(group, null, { side: T.FrontSide }, true)
   mesh.name = 'sandpit'
 }
 

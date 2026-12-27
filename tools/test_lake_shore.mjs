@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import { test } from 'node:test'
+import * as T from 'three'
+import { batchesFor } from '../src/townBatch.js'
 import { eastMap } from '../src/eastRidge.js'
 import { sampler } from '../src/paving.js'
 import { outcropSurface } from '../src/outcrop.js'
-import { detailObstacles, iceHole, pitLogs, sandpit } from '../src/beachDetails.js'
+import { detailObstacles, iceHole, pitLogs, sandpit, sandpitView } from '../src/beachDetails.js'
 import { bankDistance, farthest } from '../src/lakeBed.js'
 import { places } from '../src/places.js'
 import {
@@ -110,4 +112,29 @@ test('the sandpit has two ways in, and the ice hole lies well out from the bank'
   const seen = []
   detailObstacles((at, angle, w, d, h, winter) => seen.push(winter))
   assert.deepEqual([seen.filter(Boolean).length, seen.length], [1, pitLogs.length + 2])
+})
+
+test('the logs meet the sand and the shade closes over the post, from above and below', () => {
+  const group = new T.Group()
+  sandpitView(group, H, batchesFor(H), () => {})
+  assert.equal(group.children.length, 1)
+  const [mesh] = group.children
+  const look = (point, direction) =>
+    new T.Raycaster(new T.Vector3(...point), new T.Vector3(...direction)).intersectObject(mesh)[0]
+  for (const { x, z, h, r } of pitLogs) {
+    const y = H(x, z)
+    const cut = look([x + 0.01, y + 1, z], [0, -1, 0])
+    assert.ok(cut.face.normal.y > 0.99 && Math.abs(cut.point.y - y - h) < 0.001)
+    const side = look([x + r + 0.04, y + 0.01, z], [-1, 0, 0])
+    assert.ok(side.face.normal.x > 0.9 && Math.abs(side.distance - 0.04) < 0.01)
+  }
+  const [x, z] = sandpit.pole, y = H(x, z) + sandpit.height
+  for (const r of [0.026, 0.065, 0.3, 0.9, sandpit.shade - 0.04]) {
+    const u = x + r * Math.cos(0.32), v = z + r * Math.sin(0.32)
+    const top = look([u, y + 1, v], [0, -1, 0])
+    assert.ok(top.point.y > y - 0.1 && top.face.normal.y > 0.9)
+    if (r < 0.06) continue // inside the post
+    const lining = look([u, y - 0.25, v], [0, 1, 0])
+    assert.ok(lining.point.y < top.point.y && lining.face.normal.y < -0.9)
+  }
 })
