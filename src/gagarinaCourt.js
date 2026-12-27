@@ -407,34 +407,50 @@ export function gagarinaCourt({
   }
   {
     const { box, local } = base(frameBars)
+    // There is a ten-centimetre fall across the frame. Seat each socket
+    // in its own concrete foot and keep the overhead rails level.
     for (const s of [-1, 1]) {
-      for (const u of [-1.427, 1.427]) box(u, 0.92, s * 0.492, 0.069, 2.135, 0.069, blue)
-      box(0, 1.98, s * 0.492, 2.896, 0.068, 0.069, red)
+      const z = s * 0.492
+      box(0, 1.98, z, 2.94, 0.068, 0.069, red)
+      for (const u of [-1.427, 1.427]) {
+        const p = local(u, 0, z), y = H(p.x, p.z) - p.y
+        box(u, y + 0.012, z, 0.166, 0.14, 0.166, 0x9c9384)
+        box(u, y + 0.123, z, 0.091, 0.09, 0.091, metal)
+        box(u, 0.9, z, 0.069, 2.092, 0.069, blue)
+        rod(local(u, 1.706, z), local(u * 0.81, 1.97, z), 0.025, blue)
+      }
     }
-    for (let j = 0; j <= 10; j++) {
-      const u = -1.41 + j * 0.282
-      rod(local(u, 1.978, -0.49), local(u, 1.978, 0.49), 0.023, amber)
+    // The round grips stop short of the rails, exposing the steel pins
+    // that pass through the box section and show on the outside.
+    const grip = (u, y, paint) => {
+      rod(local(u, y, -0.535), local(u, y, 0.535), 0.017, metal)
+      rod(local(u, y, -0.431), local(u, y, 0.431), 0.023, paint)
     }
-    for (let j = 1; j <= 5; j++) box(-1.42, 0.315 * j, 0, 0.048, 0.048, 0.984, green)
+    for (let j = 0; j <= 10; j++) grip(-1.41 + j * 0.282, 1.978, amber)
+    for (let j = 1; j <= 5; j++) grip(-1.427, 0.315 * j, green)
   }
   {
-    const { box } = base(sandpit)
+    const { box, local } = base(sandpit)
     for (const s of [-1, 1]) {
-      box(0, 0.133, s * 0.81, 2.18, 0.331, 0.097, blue)
-      box(0, 0.306, s * 0.81, 2.26, 0.04, 0.223, amber)
-      box(1.036 * s, 0.121, 0, 0.093, 0.348, 1.526, green)
+      // Two courses of boards, darker against the ground. The cleats
+      // carry a pair of planks with a narrow gap between them.
+      box(0, 0.037, s * 0.81, 2.18, 0.206, 0.097, 0x294c72)
+      box(0, 0.213, s * 0.81, 2.18, 0.146, 0.085, blue)
+      box(1.036 * s, 0.037, 0, 0.093, 0.206, 1.526, 0x24584e)
+      box(1.036 * s, 0.2175, 0, 0.083, 0.155, 1.538, green)
+      for (const u of [-1.036, 0, 1.036])
+        box(u, 0.113, s * 0.869, 0.084, 0.346, 0.038, 0x426f9f)
+      for (const side of [-1, 1]) {
+        const z = s * (0.81 + side * 0.057)
+        box(0, 0.306, z, 2.26, 0.04, 0.109, side > 0 ? amber : 0xeebf42)
+        for (const u of [-1.036, 1.036])
+          rod(local(u, 0.321, z), local(u, 0.329, z), 0.011, metal)
+      }
     }
-    patch(
-      apron,
-      [
-        [991.958, -60.13],
-        [993.76, -59.45],
-        [993.19, -58.089],
-        [991.361, -58.78],
-      ],
-      0.169,
-      0xd6b483,
-    )
+    // Run the fine sand into the boards on all four sides, following
+    // exactly the sloping surface in courtPlayLandings.
+    const [x, z, a] = sandpit
+    patch(gravel, site(x, z, 2.07, 1.62, a).ring, 0.169, 0xd6b483, 1.45)
   }
   {
     const { box } = base(bench)
