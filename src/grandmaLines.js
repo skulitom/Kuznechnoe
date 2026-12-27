@@ -2,8 +2,11 @@ import { glass } from './teaPlan.js'
 
 // These short replies are captioned in both languages.
 export const breakfastLines = {
+  forEveryone: ['Я всем чаю налила, ватрушки ещё тёплые. Тебе салфетку веером сложила.',
+    'Tea for everyone, and the buns are still warm. I folded your napkin into a fan.'],
   breakfast: ['На кухне чай и тёплая ватрушка.',
     'Tea and a warm bun in the kitchen.'],
+  byNapkin: ['Твой чай у салфетки, я её веером сложила.', 'Yours is the tea by the folded napkin.'],
   poured: ['Твой чай на синем блюдце.',
     'Your tea’s on the blue saucer.'],
   bun: ['Ватрушка на кухне твоя. Нюша уже завтракала, что бы она ни говорила.',
@@ -15,8 +18,8 @@ export const breakfastLines = {
 export function breakfastCue(s, bag) {
   if (s.watch?.day !== 1) return
   const left = s.tea?.breakfast
-  if (left === 3) return 'breakfast'
-  if (left & 1) return 'poured'
+  if (left === 3) return s.tea.settings ? 'forEveryone' : 'breakfast'
+  if (left & 1) return s.tea.settings ? 'byNapkin' : 'poured'
   if (left & 2) return 'bun'
   if (bag.portions(glass)) return 'together'
 }

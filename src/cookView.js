@@ -6,7 +6,7 @@ import { food } from './foodPlan.js'
 import { foodModel } from './foodModel.js'
 import { gloss, merge, part, plain, solid } from './foodParts.js'
 import { kitchenSpace, steamer } from './kitchenSpace.js'
-import { tableTop, worktop as top } from './teaPlan.js'
+import { worktop as top } from './teaPlan.js'
 
 const [x, d] = stove, [kettleX, kettleD] = jug
 // The front right ring for your own pot, and the back ones for friends.
@@ -58,7 +58,7 @@ export function cookView(scene, reduced) {
     const { bowl, salad, spoon } = saladBowl()
     supper = new T.Group()
     supper.add(new T.Mesh(bowl, gloss()), new T.Mesh(salad, plain()), new T.Mesh(spoon, gloss()))
-    supper.position.set(feast.at[0], tableTop + .001, -feast.at[1])
+    supper.position.set(feast.at[0], feast.height + .001, -feast.at[1])
     kitchen.add(supper)
   }
   // Hundreds of pieces make up the winter salad. A visit starting at

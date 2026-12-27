@@ -148,6 +148,77 @@ test('a guest’s equipped watch sets the shared pace until stowed or away', asy
   assert.ok(!('watchTier' in readPosition(JSON.stringify({ ...pose, watchTier: 2 }))))
 })
 
+test('each guest sees the other breakfast places change while everyone stands still', async t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const pages = [1, 3, 0].map(breakfast => person({ watch: { day: 4 }, tea: { placemat: true, breakfast } }))
+  const [, guest] = pages
+  const agree = () => pages.every(from => pages.every(to => {
+    if (to === from) return true
+    const p = to.seen.get(from.party.slot)
+    return p?.breakfastDay === from.s.watch.day && p.breakfast === from.s.tea.breakfast
+  }))
+  try {
+    await group(...pages)
+    assert.ok(agree())
+    const changed = poseActions()
+    changed(guest.s, player)
+    guest.s.tea.breakfast = 2
+    assert.ok(changed(guest.s, player))
+    assert.ok(!changed(guest.s, player))
+    guest.party.moved(true)
+    await until(agree)
+    // The regular pump also carries the empty plate without a movement event.
+    guest.s.tea.breakfast = 0
+    await until(agree)
+    changed(guest.s, player)
+    guest.s.watch.day++
+    assert.ok(changed(guest.s, player))
+    await until(agree)
+  } finally {
+    for (const p of pages.reverse()) p.party.leave()
+  }
+})
+
+test('breakfast is a validated story-only mark, even on a fully equipped step through the host', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const usual = position(base, player), watch = { day: 1 }, tea = { placemat: true, breakfast: 0 }
+  const marked = position({ ...base, watch, tea }, player)
+  assert.deepEqual(marked, { ...usual, b: 4 })
+  assert.deepEqual(position({ ...base, tea }, player), usual)
+  assert.deepEqual(position({ ...base, watch }, player), usual)
+  for (const day of [undefined, 0, 1.5, '1', 1000000])
+    assert.deepEqual(position({ ...base, watch: { day }, tea }, player), usual)
+  for (const breakfast of [undefined, -1, '1', 2.5, 4])
+    assert.deepEqual(position({ ...base, watch, tea: { ...tea, breakfast } }, player), usual)
+  assert.deepEqual(position({ ...base, watch, tea: { ...tea, placemat: false } }, player), usual)
+  for (const b of [3, '4', 4.5, 4000000, null, true]) {
+    const text = JSON.stringify({ ...usual, b, breakfast: 3, breakfastDay: 1 })
+    assert.deepEqual(readPosition(text), usual)
+    assert.deepEqual(JSON.parse(passOn(text)), usual)
+  }
+  const s = { ...base, watch: { day: 999999 }, tea: { ...tea, breakfast: 3 }, pack: true, receiver: true,
+    neural: true, watchTier: 2, mapper: true, dial: 3, hat: 'ushanka', packedHelmet: 2, top: 'teal', bottom: 'jeans',
+    flashlight: true, smart: 1, pot: { dish: 'home-borsch', ready: true }, food: 'home-tea', foodLeft: 1,
+    seat: { yaw: 1.234 }, busy: 'phone', use: { x: 1190.433, y: 27.414, z: 66.309 } }
+  const text = JSON.stringify({ ...position(s, player), t: 99999 })
+  const short = shorten(text), full = readPosition(text)
+  assert.equal(full.breakfastDay, 999999)
+  assert.equal(full.breakfast, 3)
+  assert.deepEqual(readPosition(short, true), full)
+  const relayed = passOn(short, full)
+  assert.equal(JSON.parse(relayed).b, 3999999)
+  const stamped = JSON.stringify({ ...JSON.parse(relayed), t: 99999 })
+  assert.ok(('from 1 ' + stamped).length <= 440)
+  assert.deepEqual(readPosition(stamped), full)
+  assert.equal(readPosition(text.padEnd(433)), undefined)
+  assert.equal(readPosition(JSON.stringify(usual).padEnd(421)), undefined)
+  play('explore')
+  assert.deepEqual(position({ ...base, watch, tea }, player), usual)
+  assert.deepEqual(readPosition(JSON.stringify(marked)), usual)
+})
+
 test('nearby sounds reach the host and other guests once, never the sender', async () => {
   const heard = [[], [], [], []]
   const [host, one, two, three] = await group(...heard.map((list, i) =>

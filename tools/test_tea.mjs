@@ -11,7 +11,7 @@ import { forageSounds } from '../src/forageSound.js'
 import { play } from '../src/gameMode.js'
 import { pocket } from '../src/pocket.js'
 import { flatRoom } from '../src/stairPlan.js'
-import { apply, boilTime, breakfastAt, bun, bunAt, chairs, fresh, full, glass, hot, kettleAt, matAt, places, potful, readDeed, readTea, spans, spot, tableTop, teapotAt, writeDeed, writeTea } from '../src/teaPlan.js'
+import { apply, boilTime, breakfastAt, breakfastPlaces, bun, bunAt, chairs, fresh, full, glass, hot, kettleAt, matAt, places, potful, readDeed, readTea, spans, spot, tableTop, teapotAt, writeDeed, writeTea } from '../src/teaPlan.js'
 import { teaPlay } from '../src/teaPlay.js'
 
 const paint = new Proxy({}, { get: (_, k) => /Gradient$/.test(k) ? () => ({ addColorStop() {} }) : /ImageData$/.test(k) ? (w, h) => ({ data: new Uint8ClampedArray(4 * w * h || 4) }) : k === 'measureText' ? () => ({ width: 40 }) : () => {}, set: () => true })
@@ -488,4 +488,86 @@ test('both dishes clear independently, leaving the same mat in place', t => {
   assert.equal(root.children.length, count)
   play('explore')
   assert.deepEqual(plates(), [false, false, false])
+})
+
+
+test('four personal settings stay separate as guests come and go', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const present = new Set([0, 1, 2, 3])
+  const group = breakfastPlaces.map((_, slot) => {
+    const me = maker({ slot, friends: () => [...present].filter(i => i !== slot).map(i =>
+      ({ slot: i, breakfastDay: group[i].s.watch.day, breakfast: group[i].s.tea.breakfast })) })
+    me.s.watch = { day: 5 }
+    return me
+  })
+  const left = [3, 3, 3, 3]
+  const agree = () => {
+    for (const slot of present) assert.deepEqual(group[slot].tea.status().settings, left)
+  }
+  agree()
+  for (const slot of [3, 0, 2, 1]) {
+    const me = group[slot], { cup, bun: plate } = breakfastPlaces[slot]
+    for (const [point, bit, id] of [[cup, 1, glass], [plate, 2, bun]]) {
+      for (const other of group) {
+        if (me === other) continue
+        other.stand([1.95, -4.4], point, tableTop + (bit === 1 ? .06 : .035))
+        assert.ok(!other.tea.use(), 'never reach past another person’s serving')
+      }
+      me.stand([1.95, -4.4], point, tableTop + (bit === 1 ? .06 : .035))
+      assert.equal(me.tea.use(), bit === 1 ? 'take' : 'bun')
+      assert.equal(me.bag.amount(id), 1)
+      left[slot] ^= bit
+      agree()
+    }
+    if (slot === 3) {
+      present.delete(3)
+      left[3] = null
+      agree()
+      present.add(3)
+      left[3] = 0
+      agree()
+    }
+  }
+  group[0].bag.nextDay()
+  group[0].s.watch.day++
+  assert.deepEqual(group[0].s.tea.settings, [3, 3, 3, 3], 'yesterday’s empty plates do not clear breakfast')
+  play('explore')
+  assert.ok(group.every(me => !me.s.tea.settings))
+})
+
+test('the right dishes appear as the group changes, and the last hot glass still steams', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const party = [], me = maker({ friends: () => party })
+  const root = new T.Group(), draw = apartment(root, () => new T.Texture())
+  const visible = pos => root.children.some(c => c.isGroup && c.visible && away([c.position.x, -c.position.z], pos) < .001)
+  const table = () => {
+    draw({ season: 1, tea: me.s.tea }, 3)
+    return breakfastPlaces.map(({ cup, bun }) => Number(visible(cup)) + 2 * Number(visible(bun)))
+  }
+  me.s.watch = { day: 2 }
+  me.table(breakfastAt)
+  table()
+  assert.ok(visible(breakfastAt) && visible(bunAt))
+  for (const slot of [1, 2, 3]) party.push({ slot, breakfastDay: 2, breakfast: 3 })
+  assert.deepEqual(table(), [3, 3, 3, 3])
+  assert.ok(!visible(breakfastAt) && !visible(bunAt))
+  const made = root.children.length
+  me.bag.takeBreakfast(glass)
+  party[0].breakfast = 1
+  party[1].breakfast = 0
+  party.pop()
+  assert.deepEqual(table(), [2, 1, 0, 0])
+  me.tea.step(.1)
+  assert.ok(me.tea.step(.1))
+  me.tea.step(200)
+  assert.ok(!me.tea.step(.1))
+  party[0].breakfast = 0
+  assert.ok(me.tea.step(.1), 'clearing a cold cup redraws the table')
+  assert.deepEqual(table(), [2, 0, 0, 0])
+  party.length = 0
+  assert.deepEqual(table(), [0, 0, 0, 0])
+  assert.ok(!visible(breakfastAt) && visible(bunAt))
+  assert.equal(root.children.length, made)
 })

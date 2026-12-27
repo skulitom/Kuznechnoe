@@ -42,6 +42,19 @@ test('a first morning greeting gets one invitation, and a sip in company counts 
   assert.deepEqual(lines, ['breakfast', 'askHook'])
 })
 
+test('Grandma points out the folded napkin only when greeted over a shared breakfast', () => {
+  for (const [breakfast, cue] of [[3, 'forEveryone'], [1, 'byNapkin'], [2, 'bun']]) {
+    const { grandma, s, lines, run } = visit()
+    s.watch = { day: 1 }
+    s.tea = { breakfast, settings: [breakfast, 3, null, null], boil: null }
+    run(1)
+    assert.deepEqual(lines, [])
+    assert.ok(grandma.use('greet'))
+    run(1)
+    assert.deepEqual(lines, [cue])
+  }
+})
+
 test('later breakfasts get no announcement but a missed first toast is still possible', () => {
   const { grandma, s, bag, lines, run } = visit()
   s.watch = { day: 4 }

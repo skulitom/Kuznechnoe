@@ -1,6 +1,7 @@
 import { cookTime, dishOf, recipes, takes } from './cookPlan.js'
 import { food, foodCount, left, roomFor } from './foodPlan.js'
 import { flatStep, furniture } from './flatPlan.js'
+import { story } from './gameMode.js'
 import { flatRoom } from './stairPlan.js'
 import { spot, tableTop, worktop } from './teaPlan.js'
 
@@ -13,9 +14,14 @@ export const hob = .932, serving = {
   pot: [stove[0] + .13, stove[1] - .115], pan: [stove[0] - .13, stove[1] - .1], kettle: [.6, -3.93],
 }
 const portions = { pot: spot(serving.pot, hob + .074), pan: spot(serving.pan, hob + .02), kettle: spot(serving.kettle, worktop + .06) }
-// All winter a big bowl of Olivier salad stands at the near end of the table, as for the New Year.
-export const feast = { dish: 'home-olivier', season: 3, at: [2.52, -4.262] }
-const bowl = spot(feast.at, tableTop + .06)
+// Grandma sets the winter salad on the empty stool by the window when the
+// near end of the table is laid for breakfast.
+const [leftEdge, farEdge, rightEdge, nearEdge] = furniture.windowStool
+const stool = [(leftEdge + rightEdge) / 2, (farEdge + nearEdge) / 2]
+export const feast = { dish: 'home-olivier', season: 3,
+  get at() { return story() ? stool : [2.52, -4.262] },
+  get height() { return story() ? .463 : tableTop },
+}
 const spots = { pot: spot(stove, hob), pan: spot(stove, hob), kettle: spot(jug, worktop) }
 // The cooker and the shared kettle use overlapping two-second recordings.
 // Don't start a fresh one in the last fraction of a beat, or on catching up.
@@ -27,6 +33,7 @@ export function heatingBeat(before, age, end) {
 // Prefer a held ingredient, then the bookmarked dish, then the last
 // suitable purchase. An existing pot stays where it was left.
 export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, offBy = () => Infinity }) {
+  const bowl = spot(feast.at, feast.height + .06)
   let cooked = 0
   s.pot = null
 
@@ -103,5 +110,5 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
     // The steam only moves for somebody who is there to see it.
     return s.stairStep === flatStep && Math.hypot(spots.pot.x - s.x, spots.pot.z - s.z) < 7
   }
-  return { target, use, step, status: () => ({ pot: s.pot && { ...s.pot }, offer: target() ?? null, cooked }) }
+  return { target, helping, use, step, status: () => ({ pot: s.pot && { ...s.pot }, offer: target() ?? null, cooked }) }
 }

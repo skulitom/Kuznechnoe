@@ -11,6 +11,7 @@ import { flatDepth, flatStep, furniture } from '../src/flatPlan.js'
 import { morsel } from '../src/foodModel.js'
 import { isFish } from '../src/fishPlan.js'
 import { dishIds, edible, food, foodIds, isDish, isFood, left, roomFor } from '../src/foodPlan.js'
+import { play } from '../src/gameMode.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { forageSounds } from '../src/forageSound.js'
 import { foodItem } from '../src/items.js'
@@ -162,6 +163,22 @@ test('in winter a bowl of Olivier salad stands on the kitchen table for everybod
   }
   Object.assign(s, { food: null, seat: null, stairStep: flatStep + 16 })
   assert.ok(!kitchen.target(), 'another floor')
+})
+
+test('with breakfast laid, the winter salad can be seen and taken on the spare window stool', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const [l, a, r, b] = furniture.windowStool, [x, d] = feast.at
+  assert.ok(x - .1 > l && x + .1 < r && d - .1 > a && d + .1 < b)
+  const { s, bag } = cook()
+  Object.assign(s, at(1.6, -4.6), { season: feast.season })
+  const scene = new T.Scene(), draw = cookView(scene, true)
+  draw(null, [], new T.Vector3(s.x, 33, s.z), 2, s.season)
+  const dish = scene.children[0].children[0].children.find(c => c.position.x === x && c.position.z === -d)
+  assert.ok(dish?.visible && Math.abs(dish.position.y - .463) < .002)
+  const target = at(x, d), kitchen = cookPlay({ s, bag, hold() {},
+    offBy: p => Math.hypot(p.x - target.x, p.z - target.z) })
+  assert.deepEqual(kitchen.use(), { taken: feast.dish })
 })
 
 test('people and plates have the light of the room they are in', () => {

@@ -5,7 +5,7 @@ import { pickerLines } from './pickerLines.js'
 import { watchPost } from './pickerPlan.js'
 
 // At breakfast Grandma uses the same wordless invitations and toast.
-const mealSounds = { breakfast: 'greet', poured: 'askKettle', bun: 'hello', together: 'toast', bite: 'stroke' }
+const mealSounds = { forEveryone: 'greet', byNapkin: 'askKettle', breakfast: 'greet', poured: 'askKettle', bun: 'hello', together: 'toast', bite: 'stroke' }
 const aside = new Set(['wave', 'shush', 'stroke', 'gather', 'pulse'])
 const greetings = ['wave', 'hello', 'back'], dressings = ['help', 'bandage']
 

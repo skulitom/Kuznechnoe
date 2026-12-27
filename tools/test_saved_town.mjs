@@ -507,6 +507,9 @@ test('a returning walker catches up once without clearing the current shared tow
   assert.ok(guest.bag.takeBreakfast('vatrushka'))
   assert.equal(host.s.tea.breakfast, 2)
   assert.equal(guest.s.tea.breakfast, 1)
+  await until(() => host.s.tea.settings?.[1] === 1 && guest.s.tea.settings?.[0] === 2)
+  assert.deepEqual(host.s.tea.settings, [2, 1, null, null])
+  assert.deepEqual(guest.s.tea.settings, host.s.tea.settings)
   assert.ok(host.friends.rollover())
   assert.ok(await host.sleep())
   host.watch.value = '10 0'
@@ -517,6 +520,8 @@ test('a returning walker catches up once without clearing the current shared tow
   assert.deepEqual(guest.resumed, [])
   assert.equal(host.s.tea.breakfast, 3)
   assert.equal(guest.s.tea.breakfast, 3)
+  assert.deepEqual(host.s.tea.settings, [3, 3, null, null])
+  assert.deepEqual(guest.s.tea.settings, host.s.tea.settings)
   assert.deepEqual(host.s.tea.cups, [0, 0, 0, 0, full])
   assert.deepEqual(guest.s.tea.cups, host.s.tea.cups)
 })

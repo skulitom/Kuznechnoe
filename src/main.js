@@ -2355,6 +2355,9 @@ const providers = [
     return what && { kind: 'water', what, off: what.off }
   },
   () => {
+    // Looking down at the window stool can also put the kettle in front of you.
+    const bowl = s.tea?.placemat && kitchen?.helping()
+    if (bowl) return { kind: 'dish', what: bowl, off: .05 }
     const what = tea?.target()
     return what && { kind: 'tea', what, off: what.off }
   },
@@ -3231,10 +3234,11 @@ function syncDoor() {
       button.querySelector('span').innerHTML = icon(CookingPot, 17) + name
   } else if (cuppa) {
     const { act, who } = cuppa
+    const own = cuppa.breakfast && s.tea.settings
     const name = act === 'boil' ? tr('Поставить чайник', 'Put the kettle on')
       : act === 'brew' ? tr('Заварить чай', 'Brew the tea')
-        : act === 'bun' ? tr('Взять ватрушку', 'Take the curd bun')
-        : act === 'take' ? tr('Взять чай', 'Take the tea')
+        : act === 'bun' ? own ? tr('Взять свою ватрушку', 'Take your curd bun') : tr('Взять ватрушку', 'Take the curd bun')
+        : act === 'take' ? own ? tr('Взять свой чай', 'Take your tea') : tr('Взять чай', 'Take the tea')
           : act === 'wait' ? ''
             : who?.me ? tr('Налить себе чаю', 'Pour yourself some tea')
               : who ? tr('Налить чаю · ', 'Pour tea for ') + friends.nameOf(who.slot) : tr('Налить стакан чая', 'Pour a glass of tea')

@@ -15,6 +15,14 @@ export const glass = 'home-tea', full = food(glass).portions
 // glasses, including the spare on the corner, available for pouring.
 export const breakfastAt = [2.55, -4.25], bunAt = [2.63, -4.4], bun = 'vatrushka'
 export const matAt = [2.584, -4.325]
+// The small linen runners fit between the candle, biscuits and spare glass.
+// Each colour keeps its own place, even when somebody leaves the walk.
+export const breakfastPlaces = [
+  { cup: [2.533, -4.28], bun: [2.619, -4.195] },
+  { cup: [2.351, -4.515], bun: [2.504, -4.455] },
+  { cup: [2.323, -4.29], bun: [2.434, -4.235] },
+  { cup: [2.716, -4.39], bun: [2.601, -4.365] },
+]
 // How many glasses one pot makes.
 export const potful = 6
 

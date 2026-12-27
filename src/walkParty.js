@@ -59,11 +59,19 @@ export function inviteText(base, code) {
   return url.href
 }
 const round = (n) => Math.round(n * 1000) / 1000
+// Send one number for the day and the two things left on this walker's mat.
+// Even an empty plate belongs to a particular morning.
+function breakfastMark(s) {
+  if (!story() || !s.watch || s.tea?.placemat !== true) return
+  const day = s.watch.day, left = s.tea.breakfast
+  if (Number.isInteger(day) && day >= 1 && day <= 999999 && Number.isInteger(left) && left >= 0 && left <= 3)
+    return day * 4 + left
+}
 // Discrete changes can be sent before rendering, even during a run.
 // Continuous motion, fuse timers and spray distance keep to the usual pace of
 // the steps. Compare crouching at the same threshold a partner sees on receipt.
 export function poseActions() {
-  let hand, stance, seat, using, pet, hurts, hat, helmet, packedHelmet, top, bottom
+  let hand, stance, seat, using, pet, hurts, hat, helmet, packedHelmet, top, bottom, breakfast
   return (s, player, item) => {
     const next = s.onShoulders ? 'shoulders' : s.swimming ? round(s.crouch) >= .55 ? 'dipped' : 'swimming' : player.climbing ? 'climbing' :
       s.jump > .03 ? 'jumping' : round(s.crouch) >= .55 ? 'crouched' : 'standing'
@@ -71,9 +79,10 @@ export function poseActions() {
       s.cracker ? s.crackerLit > 0 : s.can ? !!s.spraying : s.lens ? !!s.binoculars :
       s.cast ? 'cast' : s.food === rodId ? s.line?.stage + s.line?.out : s.tapes ? 'tapes' : s.food ? s.roasting ? 'roasting' : s.mealAge < mealTime[food(s.food).way] :
       s.finds ? s.eating < eatTime || s.blowing < blowTime : false, sore = soreness(s)
-    const visible = s.canvas ? 'coat' : s.top
+    const visible = s.canvas ? 'coat' : s.top, mat = breakfastMark(s)
     const changed = item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting || sore !== hurts ||
-      hat !== s.hat || helmet !== s.helmet || packedHelmet !== s.packedHelmet || top !== visible || bottom !== s.bottom
+      hat !== s.hat || helmet !== s.helmet || packedHelmet !== s.packedHelmet || top !== visible || bottom !== s.bottom || mat !== breakfast
+    breakfast = mat
     top = visible
     bottom = s.bottom
     hat = s.hat
@@ -106,6 +115,7 @@ const held = s => ({
 })
 export function position(s, player) {
   const cycle = s.seat?.cycle
+  const b = breakfastMark(s)
   const top = topIds.indexOf(s.top), bottom = bottomIds.indexOf(s.bottom)
   return {
     x: round(s.x),
@@ -148,6 +158,7 @@ export function position(s, player) {
     ...(soreness(s) && { sore: soreness(s) }),
     ...(s.petting != null && { pet: s.petting }),
     ...(s.pot && { pot: foodIds.indexOf(s.pot.dish), ...(s.pot.ready && { ready: true }) }),
+    ...(b && { b }),
     depth: round(s.immersion),
     upper: !!s.sunUpper,
     roof: player.onRoof,
@@ -165,7 +176,8 @@ export function position(s, player) {
 }
 // `short` ones leave out what is usual.
 export function readPosition(raw, short) {
-  if (typeof raw !== 'string' || raw.length > 420) return
+  // The mark takes at most 12 bytes. With "from 1 " a relayed step still fits in 440.
+  if (typeof raw !== 'string' || raw.length > 432) return
   let p
   try {
     p = JSON.parse(raw)
@@ -175,6 +187,8 @@ export function readPosition(raw, short) {
   if (!p || typeof p !== 'object') return
   if (short) p = { ...usual, ...p }
   const inside = (v, a, b) => Number.isFinite(v) && v >= a && v <= b
+  const marked = story() && Number.isInteger(p.b) && inside(p.b, 4, 3999999)
+  if (!marked && raw.length > 420) return
   if (
     !inside(p.x, bounds.west, bounds.east) ||
     !inside(p.z, bounds.north, bounds.south) ||
@@ -257,6 +271,10 @@ export function readPosition(raw, short) {
   }
   // What they have on the cooker at home.
   if (Number.isInteger(p.pot) && foodIds[p.pot] && isDish(foodIds[p.pot])) pose.pot = { dish: foodIds[p.pot], ready: p.ready === true }
+  if (marked) {
+    pose.breakfast = p.b % 4
+    pose.breakfastDay = Math.floor(p.b / 4)
+  }
   if (inside(p.pull, .1, 1)) pose.pull = p.pull
   if (Number.isInteger(p.pet) && inside(p.pet, 0, 40)) pose.pet = p.pet
   if (climbing && Array.isArray(p.hang) && p.hang.length === 2 && inside(p.hang[0], .5, 2.8) && inside(p.hang[1], -3.142, 3.142)) pose.hang = p.hang
@@ -310,7 +328,8 @@ const overtaken = (t, last, now) => !!last && t !== last.t && now - last.at < 20
 // came. Otherwise they would not see what somebody holds.
 export function passOn(raw, pose = readPosition(raw)) {
   if (!pose) return
-  const sent = JSON.parse(raw), { fish, bend, floatX, floatZ, sparkler, reaching, t, ...out } = pose
+  const sent = JSON.parse(raw), { fish, bend, floatX, floatZ, sparkler, reaching, t, breakfast, breakfastDay, ...out } = pose
+  if (breakfastDay) out.b = breakfastDay * 4 + breakfast
   for (const key of ['can', 'cracker', 'finds', 'food', 'line', 'use', 'cycle', 'top', 'bottom']) if (key in out) out[key] = sent[key]
   if (pose.pot) {
     out.pot = sent.pot
@@ -324,7 +343,7 @@ export function passOn(raw, pose = readPosition(raw)) {
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'woken', 'ride', 'heels', 'disc', 'lean',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'line', 'fish',
   'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'receiver', 'watchTier', 'dial', 'up', 'hold', 'torch',
-  'canvas', 'top', 'bottom', 'hat', 'helmet', 'packedHelmet', 'pc', 'hid', 'sore', 'busy']
+  'canvas', 'top', 'bottom', 'hat', 'helmet', 'packedHelmet', 'pc', 'hid', 'sore', 'busy', 'breakfast', 'breakfastDay']
 function changedAction(a, b) {
   // A sled turns under whoever sits on it, so only sitting down and getting up count.
   if (!!a.cast !== !!b.cast || a.cycle?.id !== b.cycle?.id) return true

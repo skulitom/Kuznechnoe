@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { steamer } from './kitchenSpace.js'
-import { boilTime, breakfastAt, bunAt, full, hot, kettleAt, matAt, places, spans, steaming, tableTop, teapotAt, worktop } from './teaPlan.js'
+import { jacketColor } from './partyPlayers.js'
+import { boilTime, breakfastAt, breakfastPlaces, bunAt, full, hot, kettleAt, matAt, places, spans, steaming, tableTop, teapotAt, worktop } from './teaPlan.js'
 
 const { sin, cos, min, max, atan2, PI } = Math
 const china = 0xf5f1e6, enamel = 0xf6efd9, black = 0x3b3c40, silver = 0xb9bdc0, half = PI / 2
@@ -35,7 +36,10 @@ const lip = new T.Vector3(0, 0.206, 0.087)
 // A glass in its holder, the same as in the hand. The one there is lit by the
 // sky, and would be black on a table under the lamp. Its handle is to the
 // right of whoever sits at that place.
-const settings = [...places, breakfastAt], handles = [2.6, -0.6, -2, 1.1, 2.9, -1.1]
+const breakfasts = [{ cup: breakfastAt, bun: bunAt, mat: matAt }, ...breakfastPlaces.map(({ cup, bun }, slot) => ({
+  cup, bun, slot, thread: jacketColor(slot), mat: [(cup[0] + bun[0]) / 2, (cup[1] + bun[1]) / 2],
+}))]
+const settings = [...places, ...breakfasts.map(p => p.cup)], handles = [2.6, -0.6, -2, 1.1, 2.9, -1.1, -2.16, 1, -.23, -2.05]
 const drawGlass = i => ({ lathe, tube, rod }) => {
   const [x, d] = settings[i], on = (a, y, out) => [x + out * sin(a), table + y, d - out * cos(a)]
   if (settings[i] === breakfastAt) saucer(lathe, breakfastAt, .062)
@@ -52,7 +56,7 @@ const drawGlass = i => ({ lathe, tube, rod }) => {
 const drawTea = i => ({ lathe }) => lathe(settings[i][0], table, settings[i][1], [[0, 0.1], [0.0325, 0.1], [0.0318, 0.06], [0.0282, 0.0085], [0, 0.0085]], 0x782a08, { segments: 28 })
 
 // The little linen mat stays put. One of its flowers was darned in blue.
-function drawMat({ box, lathe }) {
+function drawMat({ box }) {
   const [x, d] = matAt, red = 0xae423c
   box(x, table, d, .28, .0008, .34, 0xf5dba9)
   const stitch = (u, v, w, h, color = red) => box(x + u, table + .0006, d + v, w, .0004, h, color)
@@ -68,19 +72,52 @@ function drawMat({ box, lathe }) {
       stitch(-.103 + s * .009, v, .009, .008, color)
     }
   }
-  // The saucers cover an old tea ring and three crumbs.
-  lathe(breakfastAt[0], table, breakfastAt[1], [[.034, .0009], [.037, .0009]], 0xc08555, { segments: 24 })
-  for (const [u, v] of [[.009, -.013], [.016, -.018], [-.022, .006]])
-    stitch(bunAt[0] - x + u, bunAt[1] - d + v, .005, .004, 0xb9692b)
 }
 
-function saucer(lathe, [x, d], r) {
-  lathe(x, table, d, [[0, .003], [r * .68, .003], [r - .003, .013], [r, .012], [r * .7, .001], [0, .001]], china, { segments: 28 })
-  lathe(x, table, d, [[r - .003, .0135], [r, .0125], [r, .01]], 0x344e8a, { segments: 28 })
+// A pair of little matching doilies joined by a strip of linen. The narrow
+// waist leaves room for the candle's saucer and a mushroom from Grandma.
+function runner({ lathe, box }, { cup, bun, mat, thread }) {
+  const dx = bun[0] - cup[0], dd = bun[1] - cup[1], length = Math.hypot(dx, dd)
+  box(mat[0], table, mat[1], length, .0006, .032, thread, atan2(dd, dx))
+  for (const [[x, d], r] of [[cup, .043], [bun, .064]]) {
+    lathe(x, table, d, [[0, .0004], [r - .009, .0004]], 0xf5dba9)
+    lathe(x, table, d, [[r - .009, .0004], [r, .0004], [r, 0]], thread)
+    for (let i = 0; i < 20; i++) {
+      const a = PI * i / 10
+      box(x + cos(a) * (r - .0045), table + .0006, d + sin(a) * (r - .0045), .002, .0004, .006, china, a)
+    }
+  }
 }
-function drawBun({ lathe, oval }) {
-  const [x, d] = bunAt
-  saucer(lathe, bunAt, .089)
+
+// A napkin folded into a fan marks this player's place, even after breakfast.
+function napkin({ sheet, glaze }, { cup, bun, thread }) {
+  const a = atan2(bun[1] - cup[1], bun[0] - cup[0])
+  const fold = (y, width) => Array.from({ length: 11 }, (_, i) => {
+    const u = .051 + (i % 2 ? -.006 : .006), v = (i - 5) * width / 5
+    return [cup[0] + u * cos(a) - v * sin(a), table + y - 6 * v * v, cup[1] + u * sin(a) + v * cos(a)]
+  })
+  const hem = fold(.121, .041), shade = (_, i) => i % 2 ? .62 : 1
+  sheet(glaze, [fold(.137, .048), hem], { color: thread, shade })
+  sheet(glaze, [hem, fold(.002, .01)], { color: china, shade })
+}
+
+const linen = place => kit => {
+  const { cup, bun, thread } = place, { lathe, box } = kit
+  if (thread) runner(kit, place)
+  else drawMat(kit)
+  // The dishes cover an old tea ring and three crumbs.
+  lathe(cup[0], table, cup[1], [[.034, .0009], [.037, .0009]], 0xc08555, { segments: 24 })
+  for (const [u, v] of [[.009, -.013], [.016, -.018], [-.022, .006]])
+    box(bun[0] + u, table + .0006, bun[1] + v, .005, .0004, .004, 0xb9692b)
+}
+
+function saucer(lathe, [x, d], r, rim = 0x344e8a) {
+  lathe(x, table, d, [[0, .003], [r * .68, .003], [r - .003, .013], [r, .012], [r * .7, .001], [0, .001]], china, { segments: 28 })
+  lathe(x, table, d, [[r - .003, .0135], [r, .0125], [r, .01]], rim, { segments: 28 })
+}
+const drawBun = ({ bun, thread }) => ({ lathe, oval }) => {
+  const [x, d] = bun
+  saucer(lathe, bun, thread ? .066 : .089, thread)
   // The rolled edge browns before the curd in the middle.
   lathe(x, table, d, [[.032, .032], [.041, .045], [.049, .047], [.056, .043], [.063, .03], [.062, .018], [.053, .005], [0, .005]], 0xe8a04e, { segments: 28 })
   lathe(x, table, d, [[.038, .042], [.042, .046], [.049, .048], [.055, .045]], 0xc46b2c, { segments: 28 })
@@ -131,8 +168,9 @@ export function teaThings(root, draw) {
   const lamp = piece(({ oval }) => oval(kx + 0.086, bench + 0.008, kd, 0.006, 0.006, 0.006, 0xff7a2a), home.kettle)
   lamp.visible = false
   root.add(teapot, jug, stand, lamp)
-  const puffs = steamer(root, false, settings.length + 2), glasses = settings.map(() => null)
-  let mat, plate, jets, look = 0, steamed = false
+  const puffs = steamer(root, false, places.length + breakfastPlaces.length + 2), glasses = settings.map(() => null)
+  const laid = breakfasts.map(() => ({}))
+  let jets, look = 0, steamed = false
   function pour() {
     const jet = (color, opacity) => {
       const mesh = new T.Mesh(new T.CylinderGeometry(0.0026, 0.0034, 1, 8).translate(0, -0.5, 0), new T.MeshBasicMaterial({ color, opacity, transparent: true }))
@@ -147,6 +185,35 @@ export function teaThings(root, draw) {
     stood.add(drink)
     root.add(stood)
     return { stood, drink }
+  }
+  function serve(tea, steam) {
+    const group = tea.settings, solo = !group && tea.placemat ? tea.breakfast : null
+    breakfasts.forEach((place, index) => {
+      const { slot, cup, bun } = place, dishes = laid[index], i = places.length + index
+      const left = slot == null ? solo : group?.[slot]
+      const mine = left != null && slot != null && slot === tea.mySlot
+      if (left != null && !dishes.mat) {
+        dishes.mat = piece(linen(place), at(place.mat, tableTop))
+        root.add(dishes.mat)
+      }
+      if (mine && !dishes.fan) {
+        dishes.fan = piece(kit => napkin(kit, place), at(place.mat, tableTop))
+        root.add(dishes.fan)
+      }
+      if (left & 2 && !dishes.plate) {
+        dishes.plate = piece(drawBun(place), at(bun, tableTop))
+        if (group) dishes.plate.scale.setScalar(.8)
+        root.add(dishes.plate)
+      }
+      if (dishes.mat) dishes.mat.visible = left != null
+      if (dishes.fan) dishes.fan.visible = mine
+      if (dishes.plate) dishes.plate.visible = !!(left & 2)
+      if (left & 1) {
+        const { stood } = glasses[i] ??= glassAt(i)
+        stood.visible = true
+        if (tea.poured < steaming) steam.push({ from: [cup[0], tableTop + .11, -cup[1]], strong: .85 * min(1, (steaming - tea.poured) / 40), wide: .6 })
+      } else if (glasses[i]) glasses[i].stood.visible = false
+    })
   }
   return (tea, time) => {
     const { act } = tea, span = act && spans[act.act], age = act?.age ?? 0, steam = []
@@ -171,22 +238,7 @@ export function teaThings(root, draw) {
       stream(jets.brew, pouring && flowing, rim, tableTop + 0.012 + 0.08 * run)
     }
 
-    if (tea.placemat && !mat) {
-      mat = piece(drawMat, at(matAt, tableTop))
-      root.add(mat)
-    }
-    if (mat) mat.visible = !!tea.placemat
-    if (tea.breakfast & 2 && !plate) {
-      plate = piece(drawBun, at(bunAt, tableTop))
-      root.add(plate)
-    }
-    if (plate) plate.visible = !!(tea.breakfast & 2)
-    const first = places.length
-    if (tea.breakfast & 1) {
-      const { stood } = glasses[first] ??= glassAt(first)
-      stood.visible = true
-      if (tea.poured < steaming) steam.push({ from: [breakfastAt[0], tableTop + .11, -breakfastAt[1]], strong: .85 * min(1, (steaming - tea.poured) / 40), wide: .6 })
-    } else if (glasses[first]) glasses[first].stood.visible = false
+    serve(tea, steam)
     tea.cups.forEach((some, i) => {
       if (!some) {
         if (glasses[i]) glasses[i].stood.visible = false
