@@ -77,11 +77,15 @@ function picture(card, things, where = scene) {
   return card.drawn.join()
 }
 // The pauses of the visit come when the test says so.
-function visit() {
-  let waiting = []
+function visit(t) {
+  // The simulated GPU and frame budget share one clock. A busy test
+  // runner must not turn a single tick into a slow frame or a timeout.
+  let clock = 0, waiting = []
+  t.mock.method(performance, 'now', () => clock)
   return {
     rest: () => new Promise(resolve => { waiting.push(resolve) }),
     async next() {
+      clock++
       const some = waiting
       waiting = []
       for (const go of some) go()
@@ -234,8 +238,8 @@ test('the first picture is drawn as far as it goes, and whatever it lacked is th
   assert.equal(await queue.complete(), false)
 })
 
-test('after the start only a few are made at a time, whatever comes into view goes first, and a picture follows', async () => {
-  const { rest, next } = visit(), card = pretendCard(), queue = programQueue(card, null, null, 6, rest), things = Array.from({ length: 9 }, (_, i) => thing('thing ' + i))
+test('after the start only a few are made at a time, whatever comes into view goes first, and a picture follows', async t => {
+  const { rest, next } = visit(t), card = pretendCard(), queue = programQueue(card, null, null, 6, rest), things = Array.from({ length: 9 }, (_, i) => thing('thing ' + i))
   const making = () => card.info.programs.filter(p => !p.isReady()).length
   things.forEach((it, i) => queue.add(it, () => 20 + i))
   queue.guard(scene)
@@ -261,8 +265,8 @@ test('after the start only a few are made at a time, whatever comes into view go
   assert.equal(await next(), false, 'nobody asks for more pauses')
 })
 
-test('during the visit nobody asks about programs while the graphics card has much to take in', async () => {
-  const { rest, next } = visit(), card = pretendCard(), queue = programQueue(card, null, null, 4, rest), post = thing('post')
+test('during the visit nobody asks about programs while the graphics card has much to take in', async t => {
+  const { rest, next } = visit(t), card = pretendCard(), queue = programQueue(card, null, null, 4, rest), post = thing('post')
   await queue.complete()
   card.behind = 7
   queue.add(post, () => 5)
@@ -294,8 +298,8 @@ test('a graphics card counts as calm once it gets through everything at once, an
   assert.equal(clock, before + 10)
 })
 
-test('whatever nobody has asked for yet comes first when it turns up in a picture', async () => {
-  const { rest, next } = visit(), card = pretendCard(), queue = programQueue(card, null, null, 4, rest), shelf = thing('shelf'), wall = thing('wall')
+test('whatever nobody has asked for yet comes first when it turns up in a picture', async t => {
+  const { rest, next } = visit(t), card = pretendCard(), queue = programQueue(card, null, null, 4, rest), shelf = thing('shelf'), wall = thing('wall')
   queue.guard(scene)
   queue.add(wall, () => 0)
   await queue.complete()
@@ -433,8 +437,8 @@ test('each combination of shader inputs has its own program kind', () => {
   assert.equal(kinds.size, 3 * 64)
 })
 
-test('the ground has no hole while one of its programs is still being made', async () => {
-  const { rest, next } = visit(), card = pretendCard(), queue = programQueue(card, null, null, 4, rest)
+test('the ground has no hole while one of its programs is still being made', async t => {
+  const { rest, next } = visit(t), card = pretendCard(), queue = programQueue(card, null, null, 4, rest)
   const [near, far, other] = ['near', 'far', 'other'].map(name => thing(name)), grounds = [far.material, near.material]
   for (const material of grounds) material.standIns = grounds
   card.held.add('far')
@@ -482,9 +486,10 @@ test('a thing that has no shape yet is asked for only once it has one, and is no
   assert.equal(picture(card, [angel, wall]), 'snow,wall')
 })
 
-test('a whole picture waits for its programs, and a graphics card that lost them all makes them while it draws', async () => {
+test('a whole picture waits for its programs, and a graphics card that lost them all makes them while it draws', async t => {
+  const { rest, next } = visit(t)
   for (const change of [(card, queue) => { queue.whole = true }, card => card.lose()]) {
-    const { rest, next } = visit(), card = pretendCard(), queue = programQueue(card, null, null, 4, rest), things = ['one', 'two', 'three'].map(name => thing(name)), late = thing('late')
+    const card = pretendCard(), queue = programQueue(card, null, null, 4, rest), things = ['one', 'two', 'three'].map(name => thing(name)), late = thing('late')
     for (const it of things) queue.add(it, () => 0)
     queue.guard(scene)
     queue.ask(Infinity)
