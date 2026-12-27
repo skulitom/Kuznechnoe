@@ -2,8 +2,8 @@ import { crew, crewAt, gameLink, ownKey, storyKey } from './gameMode.js'
 import { clues, previousDiscoveries, questMask } from './questTracker.js'
 import { invitation } from './walkParty.js'
 
-const index = storyKey + 'groups.v1'
-const start = storyKey + 'start'
+export const crewIndex = storyKey + 'groups.v1'
+export const crewStartKey = storyKey + 'start'
 const valid = id => typeof id === 'string' && /^[0-9a-f]{12}$/.test(id)
 
 export function readInvite(text) {
@@ -15,7 +15,7 @@ export function readInvite(text) {
 
 export function hosted(browser = window) {
   try {
-    const list = JSON.parse(browser.localStorage.getItem(index))
+    const list = JSON.parse(browser.localStorage.getItem(crewIndex))
     return Array.isArray(list) ? list.filter(row => valid(row?.id) && Number.isSafeInteger(row.at) &&
       row.at > 0 && row.at < 8640000000000000 && Number.isInteger(row.bits) && row.bits >= 0 && row.bits <= 0xffffffff)
       .map(row => row.revision === 2 ? row : { ...row, revision: 2, bits: previousDiscoveries(row.bits) }) : []
@@ -25,27 +25,28 @@ export function recordCrew(bits, together, browser = window) {
   if (!crew) return false
   const row = { id: crew, bits, revision: 2, together: !!together, at: Date.now() }
   try {
-    browser.localStorage.setItem(index, JSON.stringify([row, ...hosted(browser).filter(r => r.id !== crew)]))
+    browser.localStorage.setItem(crewIndex, JSON.stringify([row, ...hosted(browser).filter(r => r.id !== crew)]))
     return true
   } catch { return false }
 }
 
 // Change the storage prefix before constructing any part of the town. Only
 // a local button press can automatically host a walk after navigation.
+export const newCrewId = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), n => n.toString(16).padStart(2, '0')).join('')
 export function openCrew(id, together = false, browser = window) {
-  id ??= Array.from(crypto.getRandomValues(new Uint8Array(6)), n => n.toString(16).padStart(2, '0')).join('')
+  id ??= newCrewId()
   const url = new URL(gameLink('tuesday', '', browser.location.href))
   if (id) {
     if (!valid(id)) return
     url.searchParams.set('crew', id)
-    try { browser.sessionStorage.setItem(start, (together ? 'host.' : 'solo.') + id) } catch { /* Open Together manually. */ }
+    try { browser.sessionStorage.setItem(crewStartKey, (together ? 'host.' : 'solo.') + id) } catch { /* Open Together manually. */ }
   } else url.searchParams.set('play', '1')
   browser.location.assign(url.href)
 }
 export function takeStart(browser = window) {
   try {
-    const intent = browser.sessionStorage.getItem(start)
-    browser.sessionStorage.removeItem(start)
+    const intent = browser.sessionStorage.getItem(crewStartKey)
+    browser.sessionStorage.removeItem(crewStartKey)
     if (!crew || browser.location.hash) return false
     if (intent === 'host.' + crew) return 'host'
     return intent === 'solo.' + crew && 'solo'

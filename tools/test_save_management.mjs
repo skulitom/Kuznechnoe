@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { crew, play, storyKey } from '../src/gameMode.js'
+import { copyStory, deleteStory, menuSaves } from '../src/menuSaves.js'
+
+const solo = '001122334455', host = 'abcdef123456', guest = 'ffee11223344'
+const index = storyKey + 'groups.v1', start = storyKey + 'start'
+const prefix = id => id ? storyKey + 'crew.' + id + '.' : storyKey
+const groups = [
+  { id: solo, at: 100, bits: 4, revision: 2, together: false },
+  { id: host, at: 200, bits: 2, together: true },
+  { id: guest, at: 300, bits: 0, guest: true },
+  null,
+]
+const checkpoint = JSON.stringify({ x: 53, z: 82, yaw: .8, pitch: 0, fov: 60 })
+
+function storage() {
+  const rows = new Map()
+  return {
+    rows,
+    get length() { return rows.size },
+    key: i => [...rows.keys()][i] ?? null,
+    getItem: k => rows.get(k) ?? null,
+    setItem: (k, v) => rows.set(k, String(v)),
+    removeItem: k => rows.delete(k),
+  }
+}
+
+function browser() {
+  const localStorage = storage(), sessionStorage = storage()
+  localStorage.setItem(index, JSON.stringify(groups))
+  localStorage.setItem('kuznechnoe.labels', 'false')
+  localStorage.setItem('kuznechnoe.pocket.v1', '{"steps":800}')
+  for (const [i, id] of ['', solo, host, guest].entries()) {
+    const p = prefix(id)
+    localStorage.setItem(p + 'watch.v1', (i + 1) + ' 750')
+    localStorage.setItem(p + 'pocket.v1', JSON.stringify({ steps: i + 12 }))
+    localStorage.setItem(p + 'checkpoint.v1', checkpoint)
+    localStorage.setItem(p + 'town.v1', '{"doors":"120"}')
+    localStorage.setItem(p + 'weather', 'mist')
+    localStorage.setItem(p.replace('tuesday.v2.', 'tuesday.') + 'computer.v1', 'personal notes')
+    sessionStorage.setItem(p + 'town', '{"doors":"000"}')
+    sessionStorage.setItem(p + 'place', checkpoint)
+    sessionStorage.setItem(p + 'group', 'old connection')
+    sessionStorage.setItem(p + 'pocket.v1', 'tab copy')
+  }
+  return { localStorage, sessionStorage, crypto: globalThis.crypto }
+}
+
+test.afterEach(() => play('explore'))
+
+test('deleting one story removes its progress and tab copies without touching other saves or personal files', () => {
+  for (const id of ['', solo, host]) {
+    play('tuesday', id)
+    const b = browser(), p = prefix(id)
+    b.sessionStorage.setItem(start, id === solo ? 'solo.' + solo : 'host.' + host)
+    for (const name of ['walked.v1', 'sketch.v1', 'discoveries.v1', 'discoveries.v2', 'played.v1', 'crewDay.v1'])
+      b.localStorage.setItem(p + name, '1')
+    const local = new Map(b.localStorage.rows), tab = new Map(b.sessionStorage.rows)
+    for (const name of ['watch.v1', 'pocket.v1', 'checkpoint.v1', 'town.v1', 'weather', 'walked.v1', 'sketch.v1',
+      'discoveries.v1', 'discoveries.v2', 'played.v1', 'crewDay.v1']) local.delete(p + name)
+    for (const name of ['town', 'place', 'group', 'pocket.v1']) tab.delete(p + name)
+    if (id) {
+      local.set(index, JSON.stringify(groups.filter(row => row?.id !== id)))
+      tab.delete(start)
+    }
+    assert.equal(deleteStory(id, b), true)
+    assert.deepEqual(b.localStorage.rows, local)
+    assert.deepEqual(b.sessionStorage.rows, tab)
+    assert.equal(menuSaves(b).some(row => row.id === id), false)
+    assert.equal(deleteStory(id, b), false)
+  }
+})
+
+test('a guest, an unlisted watch or malformed id cannot select a save for deletion', () => {
+  const b = browser()
+  b.localStorage.setItem(prefix('555555555555') + 'watch.v1', '2 420')
+  const local = new Map(b.localStorage.rows), tab = new Map(b.sessionStorage.rows)
+  for (const id of [guest, '555555555555', null, undefined, '../', 'crew.' + solo, ' '])
+    assert.equal(deleteStory(id, b), false)
+  assert.deepEqual(b.localStorage.rows, local)
+  assert.deepEqual(b.sessionStorage.rows, tab)
+})
+
+test('a manual copy keeps the solo checkpoint and inventory independent of the live story', () => {
+  for (const source of ['', solo]) {
+    play('tuesday', source)
+    const b = browser(), p = prefix(source)
+    b.localStorage.setItem(p + 'discoveries.v2', '4')
+    const local = new Map(b.localStorage.rows), tab = new Map(b.sessionStorage.rows)
+    const id = copyStory(b)
+    assert.match(id, /^[a-f0-9]{12}$/)
+    assert.ok(!groups.some(row => row?.id === id))
+    assert.equal(crew, source)
+    const copy = menuSaves(b).find(row => row.id === id)
+    assert.equal(copy.together, false)
+    assert.equal(copy.bits, 4)
+    assert.deepEqual(JSON.parse(b.localStorage.getItem(index)).filter(row => row?.id !== id), groups)
+    for (const [key, value] of local) if (key !== index) assert.equal(b.localStorage.getItem(key), value)
+    assert.deepEqual(b.sessionStorage.rows, tab)
+    const dest = prefix(id)
+    for (const name of ['watch.v1', 'pocket.v1', 'town.v1', 'weather', 'checkpoint.v1', 'discoveries.v2'])
+      assert.equal(b.localStorage.getItem(dest + name), local.get(p + name))
+    for (const name of ['town', 'group', 'place', 'computer.v1']) assert.equal(b.localStorage.getItem(dest + name), null)
+    assert.equal(b.localStorage.getItem(dest.replace('tuesday.v2.', 'tuesday.') + 'computer.v1'), null)
+    b.localStorage.setItem(p + 'pocket.v1', '{"steps":999}')
+    assert.equal(b.localStorage.getItem(dest + 'pocket.v1'), local.get(p + 'pocket.v1'))
+  }
+})
+
+test('Explore, shared games and visits cannot produce a solo copy', () => {
+  const b = browser(), local = new Map(b.localStorage.rows)
+  for (const [mode, id] of [['explore'], ['tuesday', host], ['tuesday', guest], ['tuesday', '111111111111']]) {
+    play(mode, id)
+    assert.equal(copyStory(b), false)
+  }
+  assert.deepEqual(b.localStorage.rows, local)
+})
+
+test('blocked storage reports unavailable instead of claiming success', () => {
+  play('tuesday')
+  const b = { get localStorage() { throw new Error('blocked') } }
+  assert.equal(copyStory(b), false)
+  assert.equal(deleteStory('', b), false)
+})
+
+test('a quota error during a copy leaves no new row and no orphaned progress', () => {
+  play('tuesday', solo)
+  for (const fail of [key => key.endsWith('pocket.v1'), key => key === index]) {
+    const b = browser(), local = new Map(b.localStorage.rows), tab = new Map(b.sessionStorage.rows)
+    const write = b.localStorage.setItem
+    b.localStorage.setItem = (k, v) => {
+      if (fail(k)) throw new DOMException('Full', 'QuotaExceededError')
+      write(k, v)
+    }
+    assert.equal(copyStory(b), false)
+    assert.deepEqual(b.localStorage.rows, local)
+    assert.deepEqual(b.sessionStorage.rows, tab)
+  }
+})

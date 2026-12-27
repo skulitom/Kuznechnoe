@@ -1,4 +1,4 @@
-import { hosted } from './crewSave.js'
+import { crewIndex, crewStartKey, hosted, newCrewId } from './crewSave.js'
 import { readDrop } from './fireworks.js'
 import { foodIds, isDevice } from './foodPlan.js'
 import { crew, ownKey, story, storyKey } from './gameMode.js'
@@ -6,6 +6,12 @@ import { previousDiscoveries, questMask } from './questTracker.js'
 import { savedStoryWatch, storyDate } from './storyClock.js'
 
 const original = storyKey, stamp = 'played.v1'
+const prefixFor = id => id ? original + 'crew.' + id + '.' : original
+// The original story shares its prefix with the entire list of worlds.
+// Only these records travel with a story. Personal computer files stay put.
+const progress = ['pocket.v1', 'town.v1', 'walked.v1', 'sketch.v1', 'watch.v1', 'checkpoint.v1',
+  'discoveries.v1', 'discoveries.v2', 'crewDay.v1', stamp, 'season', 'weather', 'timeOfDay', 'event']
+const records = [...progress, 'place', 'group', 'town']
 export const saveClock = row => storyDate() + ' · ' + row.time
 const positive = n => Number.isSafeInteger(n) && n > 0
 const validBits = n => Number.isInteger(n) && n >= 0 && ((n & questMask) >>> 0) === n
@@ -37,7 +43,7 @@ export function menuSaves(browser = window) {
   }
   const saves = []
   for (const slot of slots.values()) {
-    const { id } = slot, prefix = id ? original + 'crew.' + id + '.' : original
+    const { id } = slot, prefix = prefixFor(id)
     const watch = savedStoryWatch(browser, prefix + 'watch.v1')
     const current = read(browser, prefix + 'discoveries.v2')
     const journal = current ?? read(browser, prefix + 'discoveries.v1')
@@ -48,6 +54,69 @@ export function menuSaves(browser = window) {
     saves.push({ id, at, day: watch?.day ?? 1, time: watch?.time ?? '06:00', together: slot.together === true, bits })
   }
   return saves.sort((a, b) => b.at - a.at)
+}
+
+// Preserve unrecognised entries in the index. Only publish a new slot
+// after all its records fit, without changing the running world's id.
+export function copyStory(browser = window) {
+  if (!story()) return false
+  const source = menuSaves(browser).find(row => row.id === crew)
+  if (!source || source.together) return false
+  const written = []
+  try {
+    const store = browser.localStorage
+    const rows = JSON.parse(store.getItem(crewIndex) ?? '[]')
+    const id = newCrewId(), prefix = prefixFor(id)
+    if (!Array.isArray(rows) || rows.some(row => row?.id === id) ||
+        records.some(key => store.getItem(prefix + key) != null)) return false
+    for (const key of progress) {
+      const value = store.getItem(ownKey(key))
+      if (value == null) continue
+      store.setItem(prefix + key, value)
+      written.push(prefix + key)
+    }
+    const row = { id, at: Date.now(), bits: source.bits, revision: 2, together: false }
+    store.setItem(crewIndex, JSON.stringify([row, ...rows]))
+    return id
+  } catch {
+    for (const key of written) {
+      try { browser.localStorage.removeItem(key) } catch { /* The slot was never listed. */ }
+    }
+    return false
+  }
+}
+
+export function deleteStory(id, browser = window) {
+  // An invitation can leave a private bag on this computer. Only the
+  // worlds in Load game belong to this player, including the id ''.
+  if (!menuSaves(browser).some(row => row.id === id)) return false
+  const prefix = prefixFor(id), removed = []
+  try {
+    const { localStorage: store, sessionStorage: tab } = browser
+    const rows = id && JSON.parse(store.getItem(crewIndex))
+    if (id && !Array.isArray(rows)) return false
+    function remove(storage, key) {
+      const value = storage?.getItem(key)
+      if (value != null) {
+        storage.removeItem(key)
+        removed.push([storage, key, value])
+      }
+    }
+    for (const key of records) {
+      remove(tab, prefix + key)
+      remove(store, prefix + key)
+    }
+    if (id) {
+      if (['solo.' + id, 'host.' + id].includes(tab?.getItem(crewStartKey))) remove(tab, crewStartKey)
+      store.setItem(crewIndex, JSON.stringify(rows.filter(row => row?.id !== id)))
+    }
+    return true
+  } catch {
+    for (const [storage, key, value] of removed) {
+      try { storage.setItem(key, value) } catch { /* Storage became unavailable. */ }
+    }
+    return false
+  }
 }
 
 export function rememberPlayed(browser = window) {
