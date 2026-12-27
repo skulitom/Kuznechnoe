@@ -37,6 +37,12 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
     s.disoriented = effects.remaining('disoriented')
     s.entangled = effects.remaining('entangled')
     s.feverish = effects.remaining('feverish')
+    s.strongArms = effects.remaining('strongArms')
+    s.nightVision = effects.remaining('nightVision')
+    s.lightfoot = effects.remaining('lightfoot')
+    s.secondWind = effects.remaining('secondWind')
+    s.grounded = effects.remaining('grounded')
+    s.attuned = effects.remaining('attuned')
     s.maxHealth = effects.maxHealth
     s.hurtRest = wait > 0 || s.shocked > durations.shocked - .7
     s.effectPace = effects.pace
@@ -128,7 +134,7 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
   }
 
   function applyEffect(id) {
-    if (!walking() || id === 'shocked' && (s.gloves || s.shocked || wait)) return false
+    if (!walking() || id === 'shocked' && (s.gloves || s.grounded || s.shocked || wait)) return false
     if (id === 'dazed' && s.helmet) return false
     if (!effects.apply(id, !s.helmet && s.hat === 'ushanka')) return false
     if (id === 'contaminated') infectCut()
@@ -137,13 +143,15 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
     return true
   }
 
-  function nourish(points, remedy) {
+  function nourish(points, remedies) {
     if (!walking()) return false
     let helped = false
-    if (remedy === 'bleeding' && bleed) {
-      bleed /= 2
-      helped = true
-    } else if (remedy) helped = effects.remedy(remedy)
+    for (const remedy of remedies) {
+      if (remedy === 'bleeding' && bleed) {
+        bleed /= 2
+        helped = true
+      } else if (effects.remedy(remedy)) helped = true
+    }
     if (!bleed && !wait && hp < effects.maxHealth) {
       hp += points * effects.recovery
       if (hp >= effects.maxHealth) heal()

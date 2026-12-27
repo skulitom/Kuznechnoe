@@ -142,3 +142,34 @@ test('health uses the current maximum while arm strength and temporary HP stay i
   h.health = 72
   assert.match(view(), /A snack or a cup of tea/)
 })
+
+test('timed benefits have six distinct icons and localized hover descriptions without captions', () => {
+  const bag = pocket(() => {}, () => ({ getItem: () => null, setItem() {} }), null)
+  const s = { mode: 'walk', arms: 1 }
+  const effects = { strongArms: 43, nightVision: 88, lightfoot: 58, secondWind: 28, grounded: 55, attuned: 41 }
+  const aid = { status: () => ({ health: 100, dressings: 2, effects }), capacity: 2 }
+  function view() {
+    const icons = new Set()
+    const icon = (shape, size) => {
+      if (size === 23) icons.add(shape)
+      return '<svg/>'
+    }
+    const html = pocketMirror({ s, bag, aid, icon, slot: 0, used: 0 })
+    const strip = html.split('class="effectStrip">')[1].split('<span class="mirrorStats">')[0]
+    assert.equal(strip.replace(/<[^>]+>/g, '').trim(), '')
+    assert.doesNotMatch(strip, /effect harm/)
+    assert.equal(icons.size, 6)
+    return Array.from(strip.matchAll(/role="img" aria-label="([^"]+)" aria-description="([^"]+)"/g))
+  }
+  const en = view()
+  assert.deepEqual(en.map(([, label]) => label), ['Strong Arms · 43s', 'Night Vision · 88s', 'Lightfoot · 58s',
+    'Second Wind · 28s', 'Grounded · 55s', 'Attuned · 41s'])
+  for (const [i, advice] of [/30%/, /Blueberries/, /wildlife/, /twice/, /shocks/, /carbon paper/].entries())
+    assert.match(en[i][2], advice)
+  toggleLanguage()
+  const ru = view()
+  assert.deepEqual(ru.map(([, label]) => label), ['Сильные руки · 43 с', 'Ночное зрение · 88 с', 'Лёгкий шаг · 58 с',
+    'Второе дыхание · 28 с', 'Заземление · 55 с', 'В резонансе · 41 с'])
+  for (const [i, advice] of [/30%/, /Черника/, /малины/, /вдвое/, /током/, /копирки/].entries())
+    assert.match(ru[i][2], advice)
+})

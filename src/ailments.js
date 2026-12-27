@@ -5,10 +5,14 @@ export const durations = {
   infected: 90, poisoned: 15, brokenBone: 60, haste: 20, tank: 45,
   shocked: 8, splintered: 30, ringingEars: 12, soaked: 45,
   dehydrated: 45, dazed: 5, entangled: 10, contaminated: 60, disoriented: 20, feverish: 30,
+  strongArms: 45, nightVision: 90, lightfoot: 60, secondWind: 30, grounded: 60, attuned: 45,
 }
 export const tankHP = 25
 export const reliefSeconds = 30
 export const hastePercent = 20
+export const armSaving = 30
+export const restSeconds = 5
+const foodBenefits = new Set(['haste', 'tank', 'strongArms', 'nightVision', 'lightfoot'])
 
 const ids = Object.keys(durations)
 const seconds = time => Math.ceil(time - 1e-9)
@@ -18,14 +22,14 @@ const valid = (time, limit) => Number.isFinite(time) && time > 0 && time <= limi
 // points survive a save, and they never become permanent health on expiry.
 export function ailments(saved) {
   const left = {}
-  let bonus = 0, dose = 0, treated = false
+  let bonus = 0, dose = 0, treated = false, rest = 0, comfortable = false
   // Short encounters don't count. Once the threshold is reached the
   // timer stays full until the walker leaves the source of the effect.
   const rain = { id: 'soaked', threshold: 8, time: 0 }
   const heat = { id: 'dehydrated', threshold: 20, time: 0 }
   const cabinet = { id: 'contaminated', threshold: 8, time: 0 }
   const risks = [rain, heat, cabinet]
-  const rates = { soaked: 1, dehydrated: 1, contaminated: 1, splintered: 1 }
+  const rates = { soaked: 1, dehydrated: 1, contaminated: 1, splintered: 1, secondWind: 1 }
   for (const id of ids) {
     const value = saved?.effects?.[id]
     if (!valid(value, durations[id])) continue
@@ -43,6 +47,7 @@ export function ailments(saved) {
     left[id] = Math.max(left[id] ?? 0, time)
     if (id === 'tank') bonus = tankHP
     if (id === 'infected') treated = false
+    if (id === 'grounded') clear('shocked')
     return true
   }
   function clear(id) {
@@ -71,6 +76,9 @@ export function ailments(saved) {
       heat.speed = sunny && !sheltered && !s.swimming && s.thermal?.drink !== 'heat' ? 1 : 0
       cabinet.speed = s.thermal?.zone && !(s.canvas && s.lined) ? 1 : 0
       rates.splintered = resting ? 6 : 1
+      comfortable = resting && s.seat.comfortable && !s.ride && !s.stuck && !s.thermal?.zone
+      if (!comfortable) rest = 0
+      rates.secondWind = rest >= restSeconds ? 0 : 1
       rates.soaked = rain.speed || s.swimming ? 0 : s.thermal?.fire ? 8 : sheltered ? 4 : 1
       rates.dehydrated = heat.speed ? 0 : 1
       rates.contaminated = cabinet.speed ? 0 : 1
@@ -86,7 +94,7 @@ export function ailments(saved) {
       return changed
     },
     remedy(id) {
-      if (id === 'haste' || id === 'tank') return apply(id)
+      if (foodBenefits.has(id)) return apply(id)
       if (!left[id]) return false
       if (id === 'infected') {
         treated = true
@@ -109,6 +117,7 @@ export function ailments(saved) {
     },
     // Split at a deadline so a long frame never extends poison, protection or a penalty.
     interval(dt) {
+      if (comfortable && rest < restSeconds) dt = Math.min(dt, restSeconds - rest)
       for (const risk of risks) {
         if (risk.speed && !left[risk.id]) dt = Math.min(dt, (risk.threshold - risk.time) / risk.speed)
       }
@@ -127,11 +136,23 @@ export function ailments(saved) {
         dose = Math.min(20, dose + dt)
         changed = before !== this.maxHealth
       }
+      const split = left.splintered
       const fever = !treated && left.infected > durations.feverish && left.infected - dt <= durations.feverish + 1e-9
       for (const id in left) {
         const before = seconds(left[id])
         reduce(id, dt * (rates[id] ?? 1))
         if (!left[id] || before !== seconds(left[id])) changed = true
+      }
+      // Only finishing recovery reveals anomalies. Clearing the day's
+      // effects or starting an ordinary map trip never grants Attuned.
+      if (split && !left.splintered) apply('attuned')
+      if (comfortable && rest < restSeconds) {
+        rest += dt
+        if (rest >= restSeconds - 1e-9) {
+          rest = restSeconds
+          apply('secondWind')
+          changed = true
+        }
       }
       if (fever) {
         apply('feverish')
@@ -151,7 +172,7 @@ export function ailments(saved) {
     reset() {
       for (const id in left) delete left[id]
       for (const risk of risks) risk.time = 0
-      dose = bonus = 0
+      rest = dose = bonus = 0
       treated = false
     },
     snapshot(rounded) {

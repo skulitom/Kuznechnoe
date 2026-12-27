@@ -2663,6 +2663,7 @@ function useFeeder(what) {
   syncRelay = openRelay({ s, bag, modal, dialog, sound,
     valid: () => !turningDay && !friends.waiting && !!feederTarget(s, walkEye()),
     connect: connectFeeder,
+    ground: () => aid?.applyEffect('grounded'),
   })
 }
 

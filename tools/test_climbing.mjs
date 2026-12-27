@@ -264,7 +264,7 @@ test('only ground sprints count towards thirst, and a dazed walker can still ste
   assert.ok(free.p.velocity().z > 7.9)
 })
 
-test('thirst slows arm recovery, fever increases effort, and dazed climbers take their time', t => {
+test('Strong Arms and Second Wind affect climbing effort and recovery alongside ailments', t => {
   t.after(() => play('explore'))
   function climb(condition, run = false) {
     const { s, p, go } = visitor(8, condition)
@@ -285,10 +285,17 @@ test('thirst slows arm recovery, fever increases effort, and dazed climbers take
   assert.equal(climb({ shocked: 4, dehydrated: 45 }).recovery, thirsty.recovery)
   assert.ok(healthy.effort > 0)
   assert.ok(Math.abs(climb({ feverish: 30 }).effort - healthy.effort * 1.25) < 1e-9)
+  const rested = climb({ secondWind: 30, strongArms: 45 })
+  assert.ok(Math.abs(rested.effort - healthy.effort * .7) < 1e-9)
+  assert.ok(Math.abs(rested.recovery - healthy.recovery * 2) < 1e-9)
+  assert.equal(rested.grip, healthy.grip)
+  const sick = climb({ secondWind: 30, dehydrated: 45, strongArms: 45, feverish: 30 })
+  assert.ok(Math.abs(sick.effort - healthy.effort * .7 * 1.25) < 1e-9)
+  assert.equal(sick.recovery, healthy.recovery)
   assert.deepEqual(climb({ dazed: 5 }, true), healthy)
   assert.ok(climb({}, true).height > healthy.height)
   play('explore')
-  assert.deepEqual(climb({ dehydrated: 45, feverish: 30, dazed: 5 }, true), climb({}, true))
+  assert.deepEqual(climb({ secondWind: 30, strongArms: 45, dehydrated: 45, feverish: 30, dazed: 5 }, true), climb({}, true))
 })
 
 test('own hands and boots are drawn on the holds and hidden everywhere else', () => {

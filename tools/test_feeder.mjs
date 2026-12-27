@@ -89,16 +89,28 @@ test('the same open meter follows a local or remote connection and rechecks stal
     const s = { surveyOn: true, neural: true, overnight: { gear: true } }
     const bag = pocket(undefined, () => ({ getItem: () => JSON.stringify({ neural: true, issued: true }), setItem() {} }), null)
     const lever = {}, socket = { querySelector: () => ({}) }, reserve = {}
-    const nodes = { h2: {}, '.relayHandle': {}, '[data-reading]': {}, '[data-reserve]': reserve,
+    const label = {}, earth = { querySelector: () => label }
+    const nodes = { h2: {}, '[data-ground]': earth, '.relayHandle': {}, '[data-reading]': {}, '[data-reserve]': reserve,
       '[data-close-line]': lever, '[data-charge-light]': socket }
     const page = { isConnected: true, style: { setProperty() {} }, toggleAttribute() {},
       querySelector: key => nodes[key], querySelectorAll: () => [] }
     const modal = { open: true, querySelector: () => page, setAttribute() {}, close() { this.open = false } }
     let opened = 0, connections = 0, valid = true
     const sync = openRelay({ s, bag, modal, dialog: () => ++opened, sound() {}, valid: () => valid,
+      ground() { s.grounded = 60; return true },
       connect() { ++connections; s.feederOn = true } })
     const click = button => page.onclick({ target: { closest: () => button } })
     assert.ok(!lever.hidden && socket.hidden)
+    assert.match(label.textContent, /Заземлиться · 60 с/)
+    click(earth)
+    assert.equal(s.grounded, 60)
+    assert.ok(earth.disabled && !s.feederOn && !bag.flashCell)
+    s.grounded = 11.5
+    click(earth)
+    assert.match(label.textContent, /Заземление · 12 с/)
+    s.grounded = 0
+    sync()
+    assert.ok(!earth.disabled)
     if (remote) s.feederOn = true
     click(lever)
     assert.equal(connections, remote ? 0 : 1)
@@ -112,6 +124,8 @@ test('the same open meter follows a local or remote connection and rechecks stal
     assert.ok(bag.flashCell && socket.disabled && !reserve.hidden)
     assert.equal(opened, 1)
     valid = false
+    click(earth)
+    assert.equal(s.grounded, 0)
     assert.ok(!sync() && !modal.open)
   }
 })

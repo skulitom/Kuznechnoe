@@ -7,7 +7,7 @@ import {
   Flashlight, Footprints, Hand, HardHat, Heart, HeartCrack, Hourglass, IceCreamCone, Leaf, Link, MapPinned, Thermometer, Wallet, Watch, ShieldCheck, Shirt, Snowflake, Waves,
 } from 'lucide'
 import { effectName, temperatureSign, timedSigns } from './aidView.js'
-import { hastePercent, reliefSeconds, tankHP } from './ailments.js'
+import { armSaving, hastePercent, reliefSeconds, restSeconds, tankHP } from './ailments.js'
 import { lookOf } from './bodyShape.js'
 import { tired } from './climbPlay.js'
 import { bagArt } from './bagArt.js'
@@ -89,7 +89,7 @@ function reflection(slot, hat, helmet, hurt, resting) {
 
 const effectAdvice = {
   infected: [
-    `Заражение вдвое замедляет заживление. Без лечения через минуту начнётся лихорадка. Брусника или морс сократят заражение на ${reliefSeconds} с. Телепортация раздвоит вас.`,
+    `Заражение вдвое замедляет заживление. Без лечения через минуту начнётся лихорадка. Брусника или морс сократят заражение на ${reliefSeconds} с. Телепортация раздвоит вас. Поможет заземление на подстанции.`,
     `The mysterious virus halves healing. Untreated, it causes fever after a minute. Lingonberries or berry mors cut ${reliefSeconds}s off the timer. Teleporting splits you in two.`,
   ],
   poisoned: ['Трясина отнимает 1 ед. здоровья в секунду до 35. Минеральная вода снимает отравление.',
@@ -98,10 +98,10 @@ const effectAdvice = {
     `После падения скорость снижена на 30%. Молоко или кефир ускорят заживление на ${reliefSeconds} с.`,
     `The fall slows you by 30%. Milk or kefir shortens recovery by ${reliefSeconds}s.`,
   ],
-  shocked: ['Хватка ослабла вдвое. Фонарик барахлит. Телепортация раздвоит вас.',
-    'Grip and arm recovery are halved. Your flashlight may cut out. Teleporting will split you in two.'],
-  splintered: ['Карта доставила вас дважды. Присядьте на скамейку, чтобы быстрее прийти в себя. До этого телепортация недоступна.',
-    'The map delivered you twice. Sit on a bench to recover faster. Teleport again when the timer runs out.'],
+  shocked: ['Хватка ослабла вдвое. Фонарик барахлит. Телепортация раздвоит вас. Поможет заземление на подстанции.',
+    'Grip and arm recovery are halved. Your flashlight may cut out. Teleporting splits you in two. Ground yourself at the substation.'],
+  splintered: ['Карта доставила вас дважды. Присядьте на скамейку, чтобы быстрее прийти в себя. Затем вы увидите аномалии и снова сможете телепортироваться.',
+    'The map delivered you twice. Sit on a bench to recover faster. Then you can see anomalies and teleport again.'],
   ringingEars: ['После близкого взрыва звуки приглушены. Слух вернётся сам. Ушанка вдвое сокращает время восстановления.',
     'A nearby blast muffled your hearing. It will clear on its own. An ushanka halves recovery time.'],
   soaked: ['Быстрее мёрзнете и остываете. Удар током отнимет 8 ед. здоровья. Обсохните в помещении или у костра.',
@@ -119,6 +119,18 @@ const effectAdvice = {
   feverish: ['Из-за лихорадки вы острее чувствуете жару и холод. На подъём уходит на 25% больше сил. Помогут брусника или морс.',
     'Fever makes you more sensitive to heat and cold. Climbing takes 25% more effort. Try lingonberries or berry mors.'],
   haste: [`Шоколад или кофе ускоряют ходьбу и бег на ${hastePercent}%.`, `Chocolate or coffee boosts walking and running speed by ${hastePercent}%.`],
+  strongArms: [`После сытного обеда на подъём уходит на ${armSaving}% меньше сил.`,
+    `A protein-rich meal cuts climbing stamina use by ${armSaving}%.`],
+  nightVision: ['Черника или травяной чай помогают различать детали в темноте.',
+    'Blueberries or herbal tea help you see detail in the dark.'],
+  lightfoot: ['После земляники или малины шаги тише. К птицам и зверям можно подойти ближе.',
+    'Strawberries or raspberries soften your steps. You can get closer to wildlife.'],
+  secondWind: [`Отдохните ${restSeconds} с на скамейке или в кровати. Силы рук возвращаются вдвое быстрее.`,
+    `Rest on a bench or bed for ${restSeconds}s. Arm stamina recovers twice as fast.`],
+  grounded: ['Заземление на подстанции защищает от ударов током. На провода под напряжением лезть нельзя.',
+    'The substation grounding pulse blocks shocks. Live equipment is still off limits.'],
+  attuned: ['После раздвоения видны петли из копирки. Поищите их на станции и у весов в карьере.',
+    'After the split, you can see loops of carbon paper. Look near the station or the quarry scales.'],
   tank: [`Пельмени или рыба с костра дают ${tankHP} временных ед. здоровья. Они расходуются первыми.`,
     `Pelmeni or campfire fish give ${tankHP} temporary HP. These absorb damage first.`],
 }

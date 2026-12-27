@@ -3,6 +3,7 @@ import test from 'node:test'
 import { firstAid } from '../src/firstAid.js'
 import { play } from '../src/gameMode.js'
 import { pocket } from '../src/pocket.js'
+import { findBed, findSeat } from '../src/seating.js'
 import { treadOf } from '../src/tread.js'
 import { walker } from '../src/walk.js'
 
@@ -30,7 +31,7 @@ test('a scavenged aerial infects bare hands and only the right food hastens reco
   assert.equal(status().effects.infected, 90)
   aid.step(10)
   assert.equal(status().health, 54)
-  aid.taste('berries')
+  aid.taste('mishka')
   assert.equal(status().health, 56)
   assert.equal(status().effects.infected, 80)
   aid.taste('lingonberries')
@@ -87,7 +88,7 @@ test('a full walking reserve still allows a useful bite and avoids redundant car
   aid.taste('home-noodles')
   assert.equal(status().health, 100)
   const full = bag.care
-  aid.taste('berries')
+  aid.taste('mishka')
   assert.equal(bag.care, full)
   aid.taste('alenka')
   assert.equal(status().effects.haste, 20)
@@ -189,4 +190,119 @@ test('timed conditions validate saved values, pause in bed and clear at dawn or 
   assert.equal(aid.applyEffect('infected'), false)
   aid.taste('home-pelmeni')
   assert.equal(status().effects, undefined)
+})
+
+test('a protein dish heals once and can grant both Tank and Strong Arms', () => {
+  for (const id of ['home-pelmeni', 'fire-fish', 'fire-chunks', 'fire-sausage', 'uha']) {
+    const { aid, status, s } = visit({ health: 50 })
+    aid.taste(id)
+    assert.equal(status().health, 62, id)
+    assert.equal(s.strongArms, 45, id)
+    assert.equal(status().bonusHealth, ['fire-sausage', 'uha'].includes(id) ? undefined : 25, id)
+    aid.step(45)
+    assert.equal(status().effects, undefined)
+  }
+})
+
+test('berry benefits refresh separately, survive a reload and pause on the map', () => {
+  const { aid, status, reload } = visit()
+  aid.taste('berries')
+  aid.taste('blueberries')
+  aid.step(5)
+  aid.taste('raspberries')
+  assert.deepEqual(status().effects, { lightfoot: 60, nightVision: 85 })
+  aid.step(1.5)
+  const next = reload()
+  next.s.mode = 'map'
+  next.aid.step(50)
+  assert.equal(next.s.lightfoot, 58.5)
+  assert.equal(next.s.nightVision, 83.5)
+  next.s.mode = 'walk'
+  next.aid.applyEffect('dehydrated')
+  next.aid.taste('travyanoy')
+  assert.deepEqual(next.status().effects, { lightfoot: 59, nightVision: 90 })
+  next.aid.step(90)
+  assert.equal(next.status().effects, undefined)
+})
+
+test('Second Wind takes five uninterrupted seconds on a seat and runs down after getting up', () => {
+  const { aid, s, reload } = visit()
+  const row = { x: 0, z: -1, y: .45, a: 0, width: 1.5 }
+  const chair = extra => findSeat([{ ...row, ...extra }], s, () => 0, () => false)
+  const bench = chair()
+  const toilet = chair({ room: 'toilet' })
+  const bed = findBed([{ head: { x: -1, z: -1 }, feet: { x: 1, z: -1 }, exits: [] }], s, () => false)
+  assert.ok(bench && toilet && bed)
+  for (const seat of [toilet, { ...bench, fallen: true }, { ...bed, woken: true }, { snow: true }]) {
+    s.seat = seat
+    aid.step(10)
+    assert.equal(s.secondWind, 0)
+  }
+  s.seat = bench
+  aid.step(4.5)
+  s.seatMotion = {}
+  aid.step(1)
+  s.seatMotion = null
+  aid.step(4.5)
+  assert.equal(s.secondWind, 0)
+  aid.step(.5)
+  assert.equal(s.secondWind, 30)
+  aid.step(50)
+  assert.equal(s.secondWind, 30)
+  s.seat = null
+  aid.step(10)
+  assert.equal(reload().s.secondWind, 20)
+  s.seat = bed
+  aid.step(6)
+  assert.equal(s.secondWind, 30)
+  s.seat = null
+  aid.step(30)
+  assert.equal(s.secondWind, 0)
+})
+
+test('grounding clears a shock and blocks later shocks and wet damage until expiry', () => {
+  const { aid, s, status, reload } = visit()
+  aid.applyEffect('shocked')
+  aid.applyEffect('soaked')
+  assert.ok(s.hurtRest)
+  assert.ok(aid.applyEffect('grounded'))
+  assert.ok(!s.hurtRest)
+  assert.deepEqual(status().effects, { grounded: 60, soaked: 45 })
+  assert.equal(aid.applyEffect('shocked'), false)
+  assert.equal(status().health, 100)
+  assert.equal(aid.mapArrival(), false)
+  aid.step(59)
+  const next = reload()
+  assert.equal(next.aid.applyEffect('shocked'), false)
+  next.aid.step(1)
+  next.aid.applyEffect('soaked')
+  assert.ok(next.aid.applyEffect('shocked'))
+  assert.equal(next.status().health, 92)
+})
+
+test('only finishing a split reveals anomalies, including partway through a long step', () => {
+  const { aid, s, reload } = visit()
+  assert.equal(aid.mapArrival(), false)
+  assert.equal(s.attuned, 0)
+  aid.salvage('ferrit')
+  assert.ok(aid.mapArrival())
+  aid.step(32)
+  assert.equal(s.attuned, 43)
+  assert.equal(reload().s.attuned, 43)
+  aid.step(43)
+  assert.equal(s.attuned, 0)
+  aid.mapArrival()
+  s.seat = { comfortable: true }
+  aid.step(5)
+  assert.deepEqual([s.splintered, s.attuned, s.secondWind], [0, 45, 30])
+  aid.dawn()
+  assert.equal(reload().status().effects, undefined)
+  aid.applyEffect('splintered')
+  aid.dawn()
+  assert.equal(s.attuned, 0)
+  play('explore')
+  aid.taste('blueberries')
+  aid.step(10)
+  assert.equal(aid.applyEffect('grounded'), false)
+  assert.equal(aid.status().effects, undefined)
 })

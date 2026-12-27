@@ -1,3 +1,4 @@
+import { durations } from './ailments.js'
 import { feederState, feederReading, lightReserve } from './feeder.js'
 import { hasLight } from './wornTools.js'
 import { tr } from './language.js'
@@ -55,15 +56,20 @@ export function relayPanel() {
     <div class="relayCard">
       ${testButton('a', 'I')}${testButton('b', 'II')}${plate()}
     </div>
+    <button type="button" data-ground>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3V13M3 13H21M6 17H18M9 21H15"/></svg>
+      <span></span>
+    </button>
     <div role="status" aria-live="polite"><span data-reading></span><small data-reserve hidden></small></div>
   </section>`
 }
 
-export function openRelay({ s, bag, modal, dialog, valid, sound, connect }) {
+export function openRelay({ s, bag, modal, dialog, valid, sound, connect, ground }) {
   dialog(relayPanel(), 'relay')
   const page = modal.querySelector('.relayPanel')
   modal.setAttribute('aria-label', page.querySelector('h2').textContent)
   const socket = page.querySelector('[data-charge-light]'), lever = page.querySelector('[data-close-line]')
+  const earth = page.querySelector('[data-ground]')
   const status = page.querySelector('[data-reading]'), reserve = page.querySelector('[data-reserve]')
   let last
   function sync() {
@@ -73,7 +79,8 @@ export function openRelay({ s, bag, modal, dialog, valid, sound, connect }) {
       return false
     }
     const { mine, ready, town, engaged } = feederState(s)
-    const key = [mine, ready, town > .5, engaged, !!s.strandA, !!s.strandB, !!s.strandWire, !!s.strandPower,
+    const protection = Math.ceil(s.grounded || 0)
+    const key = [protection, mine, ready, town > .5, engaged, !!s.strandA, !!s.strandB, !!s.strandWire, !!s.strandPower,
       s.neural, s.overnight?.gear, bag.flashCell, bag.expressUsed, bag.revision].join()
     if (last === key) return true
     last = key
@@ -91,6 +98,9 @@ export function openRelay({ s, bag, modal, dialog, valid, sound, connect }) {
     page.querySelector('.relayHandle').hidden = !lever.hidden || !socket.hidden
     socket.disabled = !!bag.flashCell
     socket.querySelector('span').textContent = bag.flashCell ? tr('Заряд · 1', 'Charge · 1') : tr('Поднести фонарь', 'Hold up light')
+    earth.disabled = protection > 0
+    const label = protection ? tr('Заземление', 'Grounded') : tr('Заземлиться', 'Grounding pulse')
+    earth.querySelector('span').textContent = label + ' · ' + (protection || durations.grounded) + tr(' с', 's')
     status.textContent = feederReading(s, bag)
     return true
   }
@@ -100,6 +110,12 @@ export function openRelay({ s, bag, modal, dialog, valid, sound, connect }) {
     if (button === lever) {
       connect()
       sync()
+    } else if (button === earth) {
+      if (!ground()) return
+      sound('clunk')
+      sync()
+      status.textContent = tr('Защита от ударов током. На провода лезть нельзя.',
+        'Shocks blocked. Live equipment is still off limits.')
     } else if (button === socket) {
       if (!hasLight(bag)) {
         status.textContent = tr('Пустая прищепка. Фонарь в сумке.', 'Empty clip. The flashlight is in your bag.')

@@ -3,7 +3,7 @@ import { mast, galleryRails } from './mastPlan.js'
 import { schoolFrontObstacles } from './schoolFrontPlan.js'
 import { seatTaken, walkers } from './partyPlayers.js'
 import { sprintSpeed } from './resistance.js'
-import { armRecovery, gripFactor } from './remedy.js'
+import { armRecovery, climbingEffort, gripFactor } from './remedy.js'
 import { shopId as marketId, lid as marketLid, shopBlocked, shopCoords, doorPlanes, inShop } from './marketPlan.js'
 import { hatch } from './pioneerGreen.js'
 import { pionerskaya, streetObstacles } from './pionerskayaPlan.js'
@@ -1350,7 +1350,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     const going = !c.rest && Math.hypot(right, back) > .1
     const strength = gripFactor(s), recovery = armRecovery(s)
-    const effort = story() && s.feverish > 0 ? 1.25 : 1
+    const effort = climbingEffort(s)
     while (dt > 1e-9) {
       const t = Math.min(1 / 60, dt)
       dt -= t

@@ -62,6 +62,7 @@ export function findSeat(rows, s, surface, blocked, other, nearby = []) {
     const exit = exits.find(clear)
     if (!exit) continue
     nearest = { ...spot, y, yaw: Math.atan2(sin(yaw), cos(yaw)), pitch: row.pitch, exit }
+    if (!row.ice && row.room !== 'toilet') nearest.comfortable = true
     if (row.winter != null) nearest.winter = row.winter
     range = d
   }
@@ -90,7 +91,7 @@ export function findBed(rows, s, blocked, other) {
     if (d > range || u * sin(s.yaw) + v * cos(s.yaw) < 0.5 * d) continue
     if (walkers(other).some(p => p.seatYaw != null && from(p).d < 0.6)) continue
     const exit = exits.find(p => !blocked(p.x, p.z)) ?? { x: s.x, z: s.z }
-    nearest = { ...head, y, yaw, lookYaw, eye, pitch: -0.1, lying: true, exit }
+    nearest = { ...head, y, yaw, lookYaw, eye, pitch: -0.1, lying: true, comfortable: true, exit }
     range = d
   }
   return nearest

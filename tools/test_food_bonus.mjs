@@ -22,7 +22,11 @@ test('only edible items heal, and every portion advertises the immediate and wal
 test('hints include special effects alongside any warmth or cooling from the same portion', () => {
   for (const [id, effect, ru, en] of [
     ['alenka', 'haste', /Ускорение/, /Haste/],
-    ['home-pelmeni', 'tank', /Танк/, /Tank/],
+    ['home-pelmeni', 'tank', /Танк.*Сильные руки/, /Tank.*Strong Arms/],
+    ['uha', 'strongArms', /Сильные руки.*30%/, /Strong Arms.*30%/],
+    ['blueberries', 'nightVision', /Ночное зрение/, /Night Vision/],
+    ['travyanoy', 'nightVision', /Ночное зрение.*жажду/, /Night Vision.*dehydration/],
+    ['berries', 'lightfoot', /Лёгкий шаг/, /Lightfoot/],
     ['lingonberries', 'infected', /Инфекция/, /infection/],
     ['juice-mors', 'infected', /Инфекция.*ожоги/, /infection.*burns/],
     ['borjomi', 'poisoned', /отравление.*ожоги/, /poisoning.*burns/],

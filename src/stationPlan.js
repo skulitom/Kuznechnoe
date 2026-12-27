@@ -118,7 +118,7 @@ export function trainSeat(state, other) {
     const lookYaw = yaw - row.dir * side * (offset > 1 ? 0.89 : -0.53)
     return {
       x: px, z: pz, y: datum + deck + 0.458, yaw, lookYaw,
-      pitch: 0.042, exit: { x: ex, z: ez, yaw },
+      pitch: 0.042, comfortable: true, exit: { x: ex, z: ez, yaw },
     }
   }
 }

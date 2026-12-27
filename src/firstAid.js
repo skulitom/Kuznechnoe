@@ -2,7 +2,7 @@ import { freshExposure, sip } from './exposure.js'
 import { injuries } from './injury.js'
 import { pharmacy, counter } from './pharmacyPlan.js'
 import { story } from './gameMode.js'
-import { foodBonus, foodRecovery, hydrates, instantRecovery, mealRecovery } from './provisions.js'
+import { foodBonuses, foodRecovery, hydrates, instantRecovery, mealRecovery } from './provisions.js'
 import { smartTime, stingSeconds } from './remedy.js'
 
 const [x, z] = pharmacy.point(counter.left + .86, counter.front + .06)
@@ -83,7 +83,7 @@ export function firstAid({ s, bag, sound }) {
       if (!points) return
       sip(s.thermal, id)
       const quenched = hydrates(id) && patient.clearEffect('dehydrated')
-      const helped = patient.nourish(instantRecovery(id), foodBonus(id))
+      const helped = patient.nourish(instantRecovery(id), foodBonuses(id))
       if (!helped && !quenched && points <= energy) return
       energy = Math.max(energy, points)
       save()

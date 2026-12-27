@@ -1,7 +1,8 @@
 import {
-  Armchair, Bandage, Bone, Compass, Droplet, DropletOff, Droplets, EarOff, FastForward, Flame,
-  Footprints, Heart, Hourglass, Lasso, Leaf, Orbit, Radiation, ShieldPlus, Skull, Snowflake,
-  Split, ThermometerSnowflake, ThermometerSun, Virus, Waves, Zap,
+  Armchair, Bandage, Bone, Compass, Droplet, DropletOff, Droplets, Dumbbell, EarOff, FastForward, Feather, Flame,
+  Footprints, Heart, Hourglass, Infinity as InfinityIcon, Lasso, Leaf, Magnet, MoonStar, Orbit,
+  Radiation, ShieldPlus, Skull, Snowflake,
+  Split, ThermometerSnowflake, ThermometerSun, Virus, Waves, Wind, Zap,
 } from 'lucide'
 import { english, tr } from './language.js'
 
@@ -24,6 +25,12 @@ const effectNames = {
   disoriented: ['Потеря ориентации', 'Disoriented'],
   feverish: ['Лихорадка', 'Feverish'],
   haste: ['Ускорение', 'Haste'],
+  strongArms: ['Сильные руки', 'Strong Arms'],
+  nightVision: ['Ночное зрение', 'Night Vision'],
+  lightfoot: ['Лёгкий шаг', 'Lightfoot'],
+  secondWind: ['Второе дыхание', 'Second Wind'],
+  grounded: ['Заземление', 'Grounded'],
+  attuned: ['В резонансе', 'Attuned'],
   tank: ['Танк', 'Tank'],
 }
 export const effectName = id => tr(...effectNames[id])
@@ -44,6 +51,12 @@ export const timedSigns = [
   { id: 'disoriented', shape: Compass },
   { id: 'feverish', shape: ThermometerSun },
   { id: 'haste', shape: FastForward, benefit: true },
+  { id: 'strongArms', shape: Dumbbell, benefit: true },
+  { id: 'nightVision', shape: MoonStar, benefit: true },
+  { id: 'lightfoot', shape: Feather, benefit: true },
+  { id: 'secondWind', shape: Wind, benefit: true },
+  { id: 'grounded', shape: Magnet, benefit: true },
+  { id: 'attuned', shape: InfinityIcon, benefit: true },
   { id: 'tank', shape: ShieldPlus, benefit: true },
 ]
 

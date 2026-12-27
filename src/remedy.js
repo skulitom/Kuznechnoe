@@ -1,3 +1,4 @@
+import { armSaving } from './ailments.js'
 import { story } from './gameMode.js'
 
 // Nettles sting, and every child in the yard knew what came next: find a plantain
@@ -15,7 +16,15 @@ export function gripFactor(s) {
 // Thirst slows recovery without loosening a hold. Only the strongest
 // slowdown counts, even when a thirsty climber has stung hands.
 export function armRecovery(s) {
-  return story() && s.dehydrated > 0 ? .5 : gripFactor(s)
+  if (!story()) return 1
+  const recovery = s.dehydrated > 0 ? .5 : gripFactor(s)
+  return s.secondWind > 0 ? 2 * recovery : recovery
+}
+
+export function climbingEffort(s) {
+  if (!story()) return 1
+  const effort = s.feverish > 0 ? 1.25 : 1
+  return s.strongArms > 0 ? effort * (1 - armSaving / 100) : effort
 }
 
 // Seconds until it has passed by itself.
