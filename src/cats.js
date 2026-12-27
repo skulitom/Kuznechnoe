@@ -5,6 +5,7 @@ import { stepwise } from './frameBudget.js'
 import { birchSprig, catLighting, catModel, petModel, strideLength, trotLength, turnRadius } from './catModel.js'
 import { acts, angling, carry, comfort, companions, dash, doze, fright, give, groom, interest, irritated, keen, lie, napSites, natures, nuzzle, offered, pastime, sees, sit, solitude, springs, stalk, startled, stretch, stretching, wash, welcome } from './catNature.js'
 import { boxTime } from './catCarton.js'
+import { offerLasers } from './catLaser.js'
 import { catCall, cries, cryKinds, mouthAt } from './catVoice.js'
 import { catPaths, distancesFrom, junctions } from './catPaths.js'
 import { animalFloor, driftFar } from './snowDepth.js'
@@ -508,11 +509,13 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
   }
 
   // A straight way over open ground, without steps, walls or water in it.
-  function clear([x, z], [u, v]) {
-    const far = Math.hypot(u - x, v - z), parts = Math.max(1, Math.ceil(far / .3))
+  function clear([x, z], [u, v], playing = false) {
+    const far = Math.hypot(u - x, v - z), parts = Math.max(1, Math.ceil(far / (playing ? .18 : .3)))
     let before = land.level(x, z)
-    for (let i = 1; i <= parts; i++) {
+    for (let i = playing ? 0 : 1; i <= parts; i++) {
       const a = x + (u - x) * i / parts, b = z + (v - z) * i / parts, y = land.level(a, b)
+      if (playing && (!Number.isFinite(y) || indoors(a, b) || aboard(a, b) || land.iced?.(a, b) ||
+          land.thawed?.(a, b) || land.places?.low?.(a, b))) return false
       // The edge of the ice is a small hop.
       if (Math.abs(y - before) > (land.iced?.(a, b) ? .3 : .2) || !land.open(a, b)) return false
       before = y
@@ -529,6 +532,28 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
   function reachable({ p, mine, x, z, gone }) {
     if (gone || p.swimming || p.climbing || p.onShoulders || p.target || indoors(x, z) || aboard(x, z)) return false
     return mine ? p.mode === 'walk' && !p.wading && (!p.onIce || angling(p) || !!offered(p)) && !land.aloft?.() : !p.roof && !p.upper && !(p.depth > .03)
+  }
+
+  // Only the host offers a spot, to a free street cat on the same stretch
+  // of open ground. Remember each turn so it can retrace the whole game.
+  c.playing = k => visit?.phase === 'laser' && visit.player === k
+  c.chase = k => {
+    if (!land.open || !reachable(k) || k.p.hid || k.p.busy === 'away' ||
+        c.alarm || c.stroked || c.friend || scared || listening ||
+        led || regard || c.low || c.sleep || c.lie || c.wash || c.groom || c.nuzzle || c.stretch ||
+        (!c.playing(k) && (visit || c.act !== sit))) return false
+    const mark = k.dot, here = [c.x, c.z]
+    if (!clear(here, [mark.x, mark.z], true)) return false
+    const track = visit?.track ?? []
+    if (!track.length || Math.hypot(track.at(-1)[0] - c.x, track.at(-1)[1] - c.z) > .1) track.push(here)
+    const windup = c.act === stalk ? visit.windup : .4
+    visit = { phase: 'laser', player: k, mark, track, windup, sniff: 0, left: mark.grade === 2 ? 8 : 3 }
+    c.away = c.news = true
+    c.mood = 0
+    sampled = null
+    rest = haste = 0
+    c.become(stalk)
+    return true
   }
 
   function call(k, seconds) {
@@ -596,7 +621,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     if (visit?.phase === 'with') visit.left = Math.max(visit.left, more)
     else if (visit) {
       visit.track = [visit.way.at(-1) ?? [c.x, c.z], ...visit.way.slice(0, -1).reverse(), [c.x, c.z]]
-      Object.assign(visit, { k, left: more, way: [], phase: 'with', near: true, beside: 0, asked: 1, plays: 9 })
+      Object.assign(visit, { k, left: more, way: [], phase: 'with', near: true, beside: 0, asked: 1, plays: 9, mark: null })
       c.mood = 1
     } else if (towards(k).bold > .3 && reachable(k)) {
       call(k, more)
@@ -1066,6 +1091,26 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     let to = null, want = 0, stop = Infinity
     if (visit?.phase === 'with' && lead) keepCompany(others, dt, petting, hushed)
     let pose
+    if (visit?.phase === 'laser') {
+      const v = visit, { mark, player, track } = v
+      const left = Math.max(0, distance(mark, c) - .25)
+      if (!lead || petting || !people.includes(player) || !reachable(player) || player.p.hid ||
+          player.p.busy === 'away' || player.dot !== mark ||
+          track.length >= 96 || !land.open || sky.weather === 'thunderstorm') part(0)
+      else if (left > .005) {
+        const last = track.at(-1)
+        if (Math.hypot(last[0] - c.x, last[1] - c.z) > crumb) track.push([c.x, c.z])
+        const ready = (v.windup -= dt) <= 0
+        return tread(mark, [mark.x, mark.z], ready ? trot : 0, dt, false, { wiggle: ready ? 0 : 1 }, left)
+      } else if ((v.left -= dt) > 0) {
+        // Nose down for a moment, then sit for a stroke or a new dot.
+        rest = 1
+        c.become(sit)
+        c.mood = 1
+        v.sniff += dt
+        return tread(mark, null, 0, dt, false, { dip: v.sniff < .55 ? 1 : 0 }, 0)
+      } else part(0)
+    }
     if (visit?.phase === 'supper') {
       const v = visit, food = v.dish, far = Math.hypot(v.to[0] - c.x, v.to[1] - c.z)
       if (food.gone || petting || raining(sky.weather) || distance(s, c) < .8) part(.4)
@@ -1187,7 +1232,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
           visit.look = 1.6
           for (const i of [visit.way.length - 1, visit.way.length >> 1, visit.way.length >> 2]) {
             const p = visit.way[i]
-            if (i > 1 && Math.hypot(p[0] - c.x, p[1] - c.z) < 12 && clear([c.x, c.z], p)) {
+            if (i > 1 && Math.hypot(p[0] - c.x, p[1] - c.z) < 12 && clear([c.x, c.z], p, !!visit.mark)) {
               visit.way.splice(0, i)
               break
             }
@@ -1295,6 +1340,12 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
         mz += dz / far * go * (1 - nose)
       }
       step = Math.hypot(mx, mz)
+      // A turn can bow out of the checked line, and a new obstacle can
+      // appear mid-chase. Also check the actual stride on the way home.
+      if (step > 0 && visit?.mark && !clear([c.x, c.z], [c.x + mx, c.z + mz], true)) {
+        speed = step = 0
+        if (visit.phase === 'laser') part(0)
+      }
       if (step > 0) {
         c.x += mx
         c.z += mz
@@ -1704,6 +1755,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
       }
       whistles.clear()
     }
+    if (lead && land.lasers && s.weather !== 'thunderstorm') offerLasers(people, roaming, land.lasers(), land.level)
     // While friends are about, their cats walk on whatever this player does.
     if (!people.length) {
       bedside = null
