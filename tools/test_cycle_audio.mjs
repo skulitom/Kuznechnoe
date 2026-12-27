@@ -64,6 +64,11 @@ test('chain and freewheel trade places with speed and stop together on braking o
   update({ speed: 8, pedalling: false })
   assert.ok(chain.gain.value === 0 && coast.gain.value > 0)
   assert.ok(coast.playbackRate.value > slow)
+  update({ speed: 10 })
+  const loud = coast.gain.value, rate = coast.playbackRate.value
+  update({ speed: 12 })
+  assert.equal(coast.gain.value, loud)
+  assert.ok(coast.playbackRate.value > rate)
   update({ speed: -1 })
   assert.ok(chain.gain.value > 0 && coast.gain.value === 0)
   update({ speed: 0 })

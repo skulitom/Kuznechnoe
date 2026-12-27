@@ -53,7 +53,8 @@ test('the bicycles leave either side of the shop rail or the grocer, park nearby
     assert.deepEqual([saved, x, z], [id, s.x, s.z])
     assert.ok(Math.abs(yaw) <= Math.PI, 'the rider can be saved before the first turn')
     const start = { x: s.x, z: s.z }
-    for (let i = 0; i < 30; i++) play.drive(.05, 0, -1, false)
+    // Park just over two metres along, while the rail still separates the two sides.
+    for (let i = 0; i < 50 && distance(s, start) <= 2; i++) play.drive(.05, 0, -1, false)
     assert.ok(distance(s, start) > 2)
     const { cycle } = s.seat
     assert.ok(cycle.pedalling && cycle.crank > 0 && cycle.wheel > 0)

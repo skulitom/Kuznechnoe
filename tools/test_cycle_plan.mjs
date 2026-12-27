@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cycleAt, pedal, footingAt, racks, fromRack } from '../src/cyclePlan.js'
+import { cycleAt, cycleLimit, pedal, footingAt, racks, fromRack } from '../src/cyclePlan.js'
 import { visitor } from './land.mjs'
 
 const street = { rough: () => 0, level: () => 0, stops: () => false }
@@ -44,6 +44,38 @@ test('pedalling turns the cranks, freewheeling leaves them still, and braking ho
   assert.ok(p.z > stopped && p.speed < 0)
 })
 
+test('a quicker launch settles into cruising, sprinting or a slow stick pace', () => {
+  const normal = bicycle(), sprint = bicycle(), slow = bicycle()
+  pedal(normal, 1, 0, -1, false, street)
+  pedal(sprint, 1, 0, -1, true, street)
+  assert.ok(normal.speed > 3.6 && sprint.speed > 4.8)
+  pedal(normal, 8, 0, -1, false, street)
+  pedal(sprint, 8, 0, -1, true, street)
+  pedal(slow, 9, 0, -.4, false, street)
+  assert.ok(normal.speed > 7.5 && normal.speed < 8)
+  assert.ok(sprint.speed > 10.5 && sprint.speed < 11.2)
+  assert.ok(slow.speed > 3 && slow.speed < 4.5)
+
+  const { crank, speed } = sprint
+  pedal(sprint, .25, 0, -1, false, street)
+  assert.ok(sprint.speed < speed && sprint.speed > speed - .6)
+  assert.equal(sprint.crank, crank)
+  assert.equal(sprint.pedalling, false)
+})
+
+test('a descent adds speed up to the limit and a held brake keeps the bike still', () => {
+  const hill = { ...street, level: (x, z) => .3 * z }
+  const bike = bicycle()
+  pedal(bike, 8, 0, -1, true, hill)
+  assert.equal(bike.speed, cycleLimit)
+  pedal(bike, 4, 0, 1, false, hill)
+  assert.equal(bike.speed, 0)
+  const at = bike.z
+  pedal(bike, .5, 0, 1, false, hill)
+  pedal(bike, .5, 0, 0, false, hill)
+  assert.equal(bike.z, at)
+})
+
 test('steering mirrors through both turns and rough or uphill ground costs speed', () => {
   const ride = (turn, ground = street) => {
     const p = bicycle()
@@ -66,7 +98,7 @@ test('a long frame cannot carry the front wheel through a rail or over a drop', 
     { level: (x, z) => z < -4 ? -1 : 0 },
   ]) {
     const p = bicycle()
-    p.speed = 11
+    p.speed = cycleLimit
     pedal(p, .65, 0, -1, true, { ...street, ...ground })
     assert.ok(p.z > -3.5 && p.z < -3)
     assert.equal(p.speed, 0)

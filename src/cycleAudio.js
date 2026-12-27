@@ -46,8 +46,8 @@ export function cycleAudio(context, master, stage, foley, listener) {
         return { kind, src, gain: gain.gain }
       })
     }
-    const pace = Math.min(1, speed / 10), sounding = bike.pedalling || bike.speed < 0 ? 'chain' : 'coast'
-    const level = (sounding === 'chain' ? .09 : .105) * Math.sqrt(pace)
+    const pace = speed / 10, sounding = bike.pedalling || bike.speed < 0 ? 'chain' : 'coast'
+    const level = (sounding === 'chain' ? .09 : .105) * Math.sqrt(Math.min(1, pace))
     for (const { kind, src, gain } of loops) {
       gain.setTargetAtTime(kind === sounding ? level : 0, time, .045)
       src.playbackRate.setTargetAtTime(.46 + pace * .95, time, .065)
