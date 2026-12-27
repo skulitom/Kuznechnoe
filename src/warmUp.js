@@ -122,12 +122,15 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
   const dot = new WebGLRenderTarget(1, 1), prepared = new Set(), spot = new Vector3()
   // Two independent requests for the next frame would both get the same one.
   // Share the time for sheets and reserve separate refreshes for geometry.
-  let began, turn = Promise.resolve()
-  async function rest(wait) {
-    if (!wait && now() - began < 3) return
+  // Fast calls can queue an entire atlas before the clock notices.
+  // Share four roughly one-megabyte strips across both queues.
+  let began, strips = 0, turn = Promise.resolve()
+  const full = () => strips >= 4 || now() - began >= 3
+  async function rest() {
     turn = turn.then(() => frame())
     await turn
     began = now()
+    strips = 0
   }
   // The street and room queues can reach the same material during an
   // upload. Binding a half-sent sheet would force every remaining row
@@ -136,8 +139,11 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
   async function upload(map) {
     const strokes = strokesFor(map)
     if (strokes) await inSlices(strokes)
-    await rest()
-    for (const _ of sendSheet(renderer, map)) await rest()
+    if (full()) await rest()
+    for (const _ of sendSheet(renderer, map)) {
+      strips++
+      if (full()) await rest()
+    }
   }
   async function send(surfaces, moved) {
     let sent = 0
@@ -163,8 +169,10 @@ export async function drawLater(renderer, scene, camera, queue, streets, rooms =
           prepared.add(material)
         }
       }
-      await rest(true)
-      drawPart(renderer, scene, camera, part.filter(object => within(scene, object)), dot)
+      await rest()
+      // A turn may already have reached these objects during the transfer.
+      const unseen = part.filter(object => !alreadyDrawn(renderer, object) && within(scene, object))
+      if (unseen.length) drawPart(renderer, scene, camera, unseen, dot)
       if (moved?.()) return surfaces.slice(sent)
     }
   }

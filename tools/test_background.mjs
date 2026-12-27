@@ -171,6 +171,44 @@ test('a shop and a street sharing a sheet wait for the last strip before drawing
   }
 })
 
+test('street and shop share a strip limit even when WebGL queues copies instantly', async t => {
+  globalThis.ImageBitmap = class extends Sheet {}
+  t.after(() => { delete globalThis.ImageBitmap })
+  const scene = new T.Scene(), gl = card(), counts = [], rows = new Map()
+  gl.texSubImage2D = (...args) => {
+    counts[counts.length - 1]++
+    const map = gl.state.bound
+    rows.set(map, (rows.get(map) ?? 0) + args[5])
+  }
+  quickSheets(gl, () => true)
+  function mesh(height) {
+    const map = new T.Texture(new ImageBitmap(true, 1024, height))
+    map.needsUpdate = true
+    const item = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial({ map }))
+    scene.add(item)
+    return item
+  }
+  const street = mesh(768), shop = mesh(1792), draws = []
+  const renderer = {
+    getContext: () => gl, shadowMap: {}, getRenderTarget() {}, setRenderTarget() {},
+    initTexture(map) {
+      gl.bindTexture('2d', map)
+      send(gl, map.image)
+      gl.bindTexture('2d', null)
+    },
+    render(view) {
+      const { map } = view.children[0].material
+      assert.equal(rows.get(map), map.image.height)
+      draws.push(map)
+    },
+  }
+  const frame = () => new Promise(done => setImmediate(() => { counts.push(0); done() }))
+  await drawLater(renderer, scene, new T.Camera(), { add() {}, there: () => true }, () => [street], [{ surfaces: [shop] }], undefined, frame, () => 0)
+  assert.equal(counts.reduce((a, b) => a + b, 0), 10)
+  assert.equal(Math.max(...counts), 4)
+  assert.equal(draws.length, 2)
+})
+
 test('a turn from the flat never interrupts the nearby shop’s stock upload', async t => {
   globalThis.HTMLCanvasElement = Sheet
   t.after(() => { delete globalThis.HTMLCanvasElement })
