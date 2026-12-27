@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { bench, doorYards } from './doorYards.js'
-import { merge, part } from './foodParts.js'
+import { pieces } from './pickerModel.js'
 import { drawLitter, weathered } from './litterModel.js'
 import { parkBench } from './litterPlan.js'
 import { paving } from './paving.js'
@@ -9,25 +9,56 @@ import { boundFurniture, cellKey } from './spatialBatches.js'
 const { hypot, max, round, sin } = Math
 const green = 0x46ab66, iron = 0x252a38, concrete = 0x9b9586
 
-const box = (x, y, z, w, h, d, color, turn = 0, tip = 0) =>
-  part(new T.BoxGeometry(w, h, d).rotateZ(tip).rotateY(turn).translate(x, y, z), color)
+// Turn the middle row into a shoulder, then draw in just the top. The boards
+// get a few extra strips across their width for grain in the green paint.
+function chamfer(parts, w, h, d, cut, paint, plank = false) {
+  const g = parts.add(new T.BoxGeometry(w, h, d, 1, 2, plank ? 4 : 1), paint)
+  const { position, normal, color } = g.attributes
+  for (let i = 0; i < position.count; i++) {
+    if (position.getY(i) === 0) position.setY(i, h / 2 - cut)
+    else if (position.getY(i) > 0) position.setXYZ(i, position.getX(i) * (1 - 2 * cut / w), h / 2, position.getZ(i) * (1 - 2 * cut / d))
+  }
+  g.computeVertexNormals()
+  const tint = new T.Color(), worn = new T.Color(0xbda276)
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), z = position.getZ(i), up = normal.getY(i)
+    tint.set(paint)
+    if (plank && up > .99) tint.multiplyScalar(1 + .085 * sin(117 * z + .9 * x + paint))
+    else if (plank && up > .1) tint.lerp(worn, .19 + .16 * sin(44 * z + x + paint))
+    else if (up < .1) tint.multiplyScalar(position.getY(i) < 0 ? .52 : .92)
+    color.setXYZ(i, tint.r, tint.g, tint.b)
+  }
+  return g
+}
 
-// Three painted planks on two steel posts. The posts stand in old kerb stones that
-// lie across the bench, and both go on below the ground where it falls away.
+// A shallow carriage bolt with a dark ring where it bites into the paint.
+function bolt(parts, x, z) {
+  const head = new T.CircleGeometry(.015, 8).rotateX(-Math.PI / 2)
+  head.attributes.position.setY(0, .005)
+  head.computeVertexNormals()
+  parts.add(head, 0x27372e).translate(x, bench.height + .0003, z)
+  new T.Color(0xb8bcae).toArray(head.attributes.color.array)
+}
+
+// Three painted planks on two steel posts. Old kerb stones support the feet
+// and continue below the ground where it falls away.
 export function benchParts() {
-  const { length, height } = bench, planks = []
-  for (const [z, off, long, shade] of [[-.17, .012, 0, green], [-.021, -.008, .03, 0x40a25f], [.171, .004, -.02, 0x4cb36e]])
-    planks.push(box(off, height - .021, z, length + long, .042, .138, shade))
-  const feet = [-1, 1].flatMap(s => {
+  const { length, height } = bench, parts = pieces()
+  const boards = [[-.17, .012, 0, green], [-.021, -.008, .03, 0x40a25f], [.171, .004, -.02, 0x4cb36e]]
+  for (const [z, off, long, shade] of boards)
+    chamfer(parts, length + long, .042, .138, .006, shade, true).translate(off, height - .021, z)
+  for (const s of [-1, 1]) {
     const x = .64 * s
-    return [
-      box(x, .07, 0, .062, .71, .062, iron),
-      box(x, height - .054, 0, .056, .026, .43, iron),
-      box(x + .012, -.045, -.085, .165, .34, .55, concrete, .05 * s),
-      ...[-.17, -.021, .171].map(z => part(new T.CylinderGeometry(.0105, .0105, .006, 6).translate(x, height + .002, z), 0x55605a)),
-    ]
-  })
-  return merge([...planks, ...feet])
+    chamfer(parts, .165, .34, .55, .015, concrete).rotateY(.05 * s).translate(x + .012, -.045, -.085)
+    parts.slab(0x60483a, x, .131, 0, .099, .012, .135)
+    parts.slab(iron, x, .26, 0, .062, .29, .062)
+    parts.slab(iron, x, height - .055, 0, .076, .026, .43)
+    // Diagonal struts carry the outer boards back to the post.
+    for (const end of [-1, 1])
+      parts.slab(0x414445, 0, 0, 0, .032, .022, .18).rotateX(-end * .7).translate(x, height - .12, end * .09)
+    for (const [z] of boards) bolt(parts, x, z)
+  }
+  return parts.finish()
 }
 
 // A yard with its bench to the left lists its corners the other way round.
