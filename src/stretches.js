@@ -257,7 +257,9 @@ export function drawStretches(renderer, scene, land, software = false, lake = nu
       start = first < last || !room ? first * step : Infinity
       count = last - first < all ? (last - first) * step : Infinity
       used = 0
-      const minimum = cables ? 4 : Math.ceil((software && !ground ? least / 4 : least) / step)
+      // Terrain already has 256-triangle strips. On software even two
+      // consecutive hidden strips justify a break, as on the streets.
+      const minimum = cables ? 4 : Math.ceil((software ? least / 4 : least) / step)
       if (extra && renderer.renderBufferDirect && (cuts || revision) && last - first >= minimum + 2 &&
           (cables || list.count >= least)) {
         for (let i = first + 1; i < last - 1;) {
