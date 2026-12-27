@@ -42,7 +42,7 @@ export function atmosphere(profiles, still = false) {
     daylight: { value: new T.Color() },
     // The same for people and for what they carry, who may stand in a lit room. The last number is 1 there.
     roomlight: { value: new T.Vector4() },
-    // The shadow sheet is painted only on the first evening.
+    // Keep the window shadows for every evening after their first use.
     profiles: { value: null, paint: profiles },
     windowTime: { value: -1, still },
     stormTime: { value: -1 },
@@ -63,7 +63,7 @@ export function atmosphere(profiles, still = false) {
     mistEye: { value: new T.Vector2() },
     mistLand: { value: null },
     // Lamplight on the ground and the area it covers, filled in with the lamps. The map is large, and no
-    // surface looks at it by day, so it stays off the graphics card until the lamps are first lit.
+    // surface looks at it by day. Software can bind it during loading.
     streetMap: { value: null, sheet: null },
     streetBox: { value: new T.Vector4() },
   }
@@ -196,20 +196,28 @@ export function roomLight(state, x, y, z) {
 
 const stormLight = new T.Color(.75, .85, 1.1)
 
-// Ask for the map of the mist when it is first needed, and let the mist gather once it is there.
+// A new texture format can make the software driver specialise every lit
+// material again. Bind the actual sheets before the first outdoor draws.
+// The clock and the sky still decide when any of these effects are seen.
+export function prepareLamps({ streetMap, profiles, windowTime }) {
+  streetMap.value = streetMap.sheet
+  if (!windowTime.still) profiles.value ??= profiles.paint?.()
+}
+
+// The survey can run during loading or when the mist first rolls in.
 export function mistOver(uniforms, survey) {
-  let map, asked, since, before
-  return (state, camera, indoors, time, reduced) => {
-    const { mist, mistEye, mistLand } = uniforms, wanted = indoors ? 0 : mistiness(state)
-    if (wanted && !asked) {
-      asked = true
-      survey().then(land => {
-        map = land
-        const texture = mistLand.value = new T.DataTexture(Uint16Array.from(land, T.DataUtils.toHalfFloat), mistCells, mistCells, T.RGFormat, T.HalfFloatType)
-        texture.minFilter = texture.magFilter = T.LinearFilter
-        texture.needsUpdate = true
-      })
-    }
+  let map, pending, since, before
+  function prepare() {
+    return pending ??= survey().then(land => {
+      map = land
+      const texture = uniforms.mistLand.value = new T.DataTexture(Uint16Array.from(land, T.DataUtils.toHalfFloat), mistCells, mistCells, T.RGFormat, T.HalfFloatType)
+      texture.minFilter = texture.magFilter = T.LinearFilter
+      texture.needsUpdate = true
+    })
+  }
+  function update(state, camera, indoors, time, reduced) {
+    const { mist, mistEye } = uniforms, wanted = indoors ? 0 : mistiness(state)
+    if (wanted && !pending) prepare()
     if (!wanted || !map) return void mist.value.set(0, 1, 0, 0)
     if (before !== wanted) since = before === undefined ? time - 1200 : time
     before = wanted
@@ -217,6 +225,7 @@ export function mistOver(uniforms, survey) {
     mist.value.set(.044 * wanted * (reduced ? 1 : Math.min(1, (time - since) / 2500)), 1 / 1.05, reduced ? 0 : time / 1000 % 20000, state.weather === 'overcast' ? 0 : 1)
     mistEye.value.set(thick, y - level)
   }
+  return Object.assign(update, { prepare })
 }
 
 // The fourth component of the existing light uniform doubles as the switch.

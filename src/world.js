@@ -27,7 +27,7 @@ import { partySize } from './partyPlayers.js'
 import { televisions } from './television.js'
 import { monitorGlass } from './computer.js'
 import { heldHelmet } from './powerHousePlan.js'
-import { atmosphere, beamMode, lightScene, mistOver, outdoorMaterials, skyUpdates } from './atmosphere.js'
+import { atmosphere, beamMode, lightScene, mistOver, outdoorMaterials, prepareLamps, skyUpdates } from './atmosphere.js'
 import { compileShadows } from './shadowPrograms.js'
 import { shadowSheet } from './windowShadows.js'
 import { chimneySmoke } from './chimneySmoke.js'
@@ -209,7 +209,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // On a desktop drawing in software, keep one painter alongside the
   // terrain work. It finishes before the walk needs those cores.
   const alone = software || !!window.bundledAssets
-  const roomy = software && !coarse && navigator.deviceMemory >= 8
+  const warmDesktop = software && !coarse
+  const roomy = warmDesktop && navigator.deviceMemory >= 8
   const paintAhead = roomy && navigator.hardwareConcurrency >= 4 && !window.bundledAssets
   const painting = paintAhead ? paintShop(undefined, 1) : alone ? null : paintShop()
   const nextSheet = paintAhead && painting.open ? stagePaint(renderer, painting) : null
@@ -226,7 +227,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile')
   // A browser that makes programs only one after another gets the mist at once. Later on
   // the walk would stop for each of them.
-  const materials = outdoorMaterials(climate, misty || !parallel)
+  const materials = outdoorMaterials(climate, warmDesktop || misty || !parallel)
   const output = sceneOutput(renderer, materials.prepare, materials.variant)
   const shopLamps = roomLamps(climate.flashlight, output.prepare)
   function dress(object) {
@@ -732,7 +733,9 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   queue?.guard(scene)
   const updateSky = skyUpdates(lake, renderer.shadowMap)
   const gatherMist = mistOver(climate, async () => {
-    const land = inSlices(layMist({ height: H, kind: landKind, house: nearHouse, water: lakeAt, brook: (x, z) => streams.inside(x, z, 9) }))
+    const ground = layMist({ height: H, kind: landKind, house: nearHouse, water: lakeAt, brook: (x, z) => streams.inside(x, z, 9) })
+    if (warmDesktop) return inTurns(ground, rest, 8)
+    const land = inSlices(ground)
     const change = materials.mistPrograms()
     if (change) await changePrograms(renderer, scene, camera, change)
     return land
@@ -1053,18 +1056,24 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     }
     // A software desktop can prepare the flat at the first step too,
     // without drawing the whole street behind the aerial picture.
-    const warmDesktop = software && !coarse, flatStart = warmDesktop ? first : start
-    // A sprint can reveal another room in the first three seconds.
-    // Queue its programs with the opening view on desktop.
-    const approach = !coarse && s.mode === 'walk' ? 24 : 0
+    const flatStart = warmDesktop ? first : start
+    if (warmDesktop) {
+      prepareLamps(climate)
+      await gatherMist.prepare()
+    }
+    // A direct walk link can bypass all the time normally available to
+    // furnish on approach. On a roomy software desktop, stage the fixed
+    // interiors before handing over. Keep tighter budgets elsewhere.
+    const opening = roomy ? first : s
+    const approach = roomy ? Infinity : !coarse && s.mode === 'walk' ? 24 : 0
     const inSight = ({ make }) => make === showNewYear.furnish ? s.event === 'new-year' :
-      roomAtStart(make, make === updateStairs.furnish ? flatStart : s, approach)
+      roomAtStart(make, make === updateStairs.furnish ? flatStart : opening, approach)
     const indoors = small ? nearby.filter(inSight) : later.map(madeLater)
     // The first turn in Tuesday can reveal the whole study, its windows
     // and the hall before a background upload has even started.
     const home = (warmDesktop || waking) && indoors.find(room => room.make === updateStairs.furnish)
     firstRoom = !!home && waking
-    if (roomAtStart(updateMarket.furnish, s, approach)) await stocked
+    if (roomAtStart(updateMarket.furnish, opening, approach)) await stocked
     for (const room of indoors) {
       const near = inSight(room)
       // Without the workers the page would paint the goods in the middle of the walk.
@@ -1079,9 +1088,12 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     for (const object of finds) queue.add(object, () => 0)
     const details = home && surfacesOf([cats.prepareHome(), nextDoor.prepareWindow()])
     if (home) {
-      const posters = showActivities.preparePosters(flatStart, s)
+      const position = home.at.getWorldPosition(new T.Vector3())
+      const here = { mode: 'walk', x: position.x, z: position.z }
+      showCooking.prepare(s.season, here)
+      const posters = showActivities.preparePosters(here, s)
       if (posters) details.push(...await inTurns(posters, rest, 8))
-      details.push(...await inTurns(showActivities.prepareNotes(flatStart), rest, 8))
+      details.push(...await inTurns(showActivities.prepareNotes(here), rest, 8))
       for (const mesh of details) queue.add(mesh, () => 0)
     }
     // Software skips the offscreen street draws. On a phone the shared

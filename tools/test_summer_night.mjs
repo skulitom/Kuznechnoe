@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { atmosphere, mistOver, prepareLamps } from '../src/atmosphere.js'
 import { hourOf, nightOf, silverClouds, whiteNight } from '../src/summerNight.js'
 import { layMist, mistAt, mistCells, mistiness, mistReach } from '../src/groundMist.js'
 import { fireflyGlades, glowReach, glowworms, isShining, wormIn } from '../src/glowworms.js'
@@ -260,4 +261,32 @@ test('glow-worms dim under a firework and recover after it has faded', () => {
   assert.ok(far.lit > .3)
   run(20)
   assert.ok(w.lit > .3)
+})
+
+test('warming night textures leaves daylight intact and does not repeat the survey at night', async () => {
+  let painted = 0, asked = 0
+  const climate = atmosphere(() => ++painted), sheet = {}
+  climate.streetMap.sheet = sheet
+  const ground = new Float32Array(2 * mistCells ** 2)
+  const survey = async () => { asked++; return ground }
+  const mist = mistOver(climate, survey), camera = new T.PerspectiveCamera()
+  const day = { season: 1, timeOfDay: 'daytime', weather: 'clear' }
+  mist(day, camera, false, 10, false)
+  assert.equal(asked, 0)
+  prepareLamps(climate)
+  prepareLamps(climate)
+  assert.equal(climate.streetMap.value, sheet)
+  assert.equal(painted, 1)
+  assert.equal(climate.windowTime.value, -1)
+  await Promise.all([mist.prepare(), mist.prepare()])
+  const map = climate.mistLand.value
+  assert.equal(map.image.width, mistCells)
+  assert.equal(climate.mist.value.x, 0)
+  mist({ ...day, timeOfDay: 'night' }, camera, false, 20, false)
+  assert.ok(climate.mist.value.x > 0)
+  mist(day, camera, false, 30, false)
+  assert.equal(climate.mist.value.x, 0)
+  assert.equal(climate.mistLand.value, map)
+  assert.equal(asked, 1)
+  prepareLamps(atmosphere(() => assert.fail('still windows need no animation'), true))
 })
