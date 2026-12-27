@@ -230,13 +230,21 @@ def alone(pw):
     shot(p, 'beside-the-bed')
     stood = state(p)
     assert p.locator('#season').is_hidden()
-    p.evaluate("localStorage.setItem('kuznechnoe.tuesday.v2.season', 'winter')")
+    # Another tab's more recent story must not take over the reload.
+    p.evaluate("""() => {
+        const prefix = 'kuznechnoe.tuesday.v2.'
+        localStorage[prefix+'season'] = 'winter'
+        localStorage[prefix+'groups.v1'] = JSON.stringify([
+            {id:'12345678cafe', at:Date.now()+60000, bits:0, revision:2, together:false}
+        ])
+    }""")
     p.wait_for_timeout(600)
     p.reload(timeout=120000)
     loaded(p, resume=('Resume game', 'Tuesday Again', 'Solo'))
     now = state(p)
     assert now['mode'] == 'walk' and not now['seated'] and abs(now['x'] - stood['x']) + abs(now['z'] - stood['z']) < .3, (now['x'], now['z'])
-    assert 'game=tuesday' in p.url
+    assert 'game=tuesday' in p.url and 'crew=' not in p.url
+    p.evaluate("localStorage.removeItem('kuznechnoe.tuesday.v2.groups.v1')")
     assert p.locator('#season').is_hidden() and now['season'] == 'Winter'
     # The other town has its own season and bag.
     switch(p, 'explore')

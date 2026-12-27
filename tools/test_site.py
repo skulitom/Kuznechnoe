@@ -1874,6 +1874,16 @@ with sync_playwright() as pw:
         p.close()
         p = open_view(fallback=True)
         assert state()["mode"] == "map" and not p.locator("#pick").count()
+        # A map-only visit has no walker to supply a reload position.
+        scale = state()['scale']
+        p.mouse.move(435, 320)
+        p.mouse.wheel(0, -250)
+        p.wait_for_function("scale => JSON.parse(render_game_to_text()).scale > scale", arg=scale)
+        before = state()
+        p.reload()
+        loaded(p, timeout=load_timeout, resume=('Продолжить игру', 'Просто гулять', 'В одиночку'))
+        after = state()
+        assert after['mode'] == 'map' and all(abs(after[k] - before[k]) < .01 for k in ('x', 'z', 'scale'))
         # The map starts with the place strip folded.
         assert not p.locator("#strip").count()
         click("#collapse")
