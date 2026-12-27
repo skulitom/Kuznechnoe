@@ -239,24 +239,25 @@ test('after an overloaded draw the next tick is free for input before rain or th
   const state = { mode: 'walk', weather: 'thunderstorm', x, z }
   const world = { frames, tv: {}, software: true }
   const timing = drawTiming(state, world, false)
-  async function draw() {
+  async function draw(elapsed = 700) {
     timing.drawn(now, true)
     const done = Promise.resolve()
     frames.sent(done, state.weather)
-    now += 700
+    now += elapsed
     await done
   }
   await draw()
   assert.equal(timing.animationDue(now), true)
-  for (const [weather, gap] of [['thunderstorm', 85], ['clear', 100]]) {
+  for (const [weather, elapsed, gap] of [['thunderstorm', 700, 140], ['clear', 2200, 250]]) {
     state.weather = weather
-    await draw()
+    await draw(elapsed)
     assert.equal(timing.animationDue(now), false)
     assert.equal(frames.busy('walk', weather), false)
     world.tv.needsFrame = true
     assert.equal(timing.animationDue(now), true)
     world.tv.needsFrame = false
     now += gap - 1
+    assert.equal(frames.deferBackground(62), true)
     assert.equal(frames.backgroundDue, false)
     now++
     assert.equal(frames.backgroundDue, true)

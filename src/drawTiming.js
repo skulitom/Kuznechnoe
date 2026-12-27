@@ -70,7 +70,10 @@ export function drawTiming(s, world, reduced) {
 export function softwareFrames(now = () => performance.now()) {
   let pending, previous, sky, slow = 0
   let heavy = 0, recovered = 0
-  let finished = -Infinity, background = Infinity
+  let finished = -Infinity, background = Infinity, inputGap = 0
+  function ready(gap) {
+    return !pending && now() - finished >= Math.max(gap, inputGap)
+  }
   return {
     // Two consecutive software draws below eight frames a second leave
     // little room to render the whole town again in a reflection. Keep
@@ -83,12 +86,12 @@ export function softwareFrames(now = () => performance.now()) {
     // after every slow draw. Count its usual gap from completion, remembering
     // even a final movement until the next picture. Input never waits here.
     deferBackground(gap) {
-      if (!pending && now() - finished >= gap) return false
+      if (ready(gap)) return false
       background = Math.min(background, gap)
       return true
     },
     get backgroundDue() {
-      return background !== Infinity && !pending && now() - finished >= background
+      return background !== Infinity && ready(background)
     },
     sent(done, weather, triangles = Infinity) {
       background = Infinity
@@ -113,6 +116,10 @@ export function softwareFrames(now = () => performance.now()) {
               if (recovered >= 8) heavy = recovered = 0
             }
           }
+          // A distant animal can otherwise start another multi-second
+          // paint before the player has time to react to this one. Leave
+          // a fifth of the last draw for input, at most a quarter second.
+          inputGap = heavy >= 2 ? Math.min(250, (end - start) / 5) : 0
           finished = costly ? end : -Infinity
         }
         clear()
