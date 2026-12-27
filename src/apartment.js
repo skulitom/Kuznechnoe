@@ -2,6 +2,7 @@ import { candles } from './candles.js'
 import * as T from 'three'
 import { atOnce, stepwise } from './frameBudget.js'
 import { batch } from './shopBatch.js'
+import { cullByBox } from './spatialBatches.js'
 import { bathroom, curtain, toilet } from './flatBath.js'
 import { flatHeight as H, flatEntry, furniture, walls, openings, rooms, roomAt, yardWindows, cactusWindow } from './flatPlan.js'
 import { fabrics, weaves } from './flatFabrics.js'
@@ -124,10 +125,24 @@ function fittings(root, { map, textile, weave, glaze }, lights, detail, pending)
   // Finish the room lighting first, so a nearby shop can't share this program.
   const fixtures = new T.Group()
   const b = batch(fixtures, detail), fine = batch(fixtures, { sides: 32, ball: [22, 15] })
-  const { panel, sheet, label } = b
+  const { panel, label } = b
+  // The small round fittings and curved surfaces span the entire flat.
+  // Group the fixed ones on either side of the hall, keeping each piece
+  // whole. A piece crossing a partition extends its own batch's bounds.
+  const sections = pending ? Array.from({ length: 6 }, () => batch(fixtures, detail)) : []
+  function section(x, d) {
+    if (!pending) return b
+    const row = d < rooms.hall[1] ? 0 : d < rooms.living[1] ? 1 : 2
+    return sections[2 * row + Number(x >= rooms.foyer[2])]
+  }
+  function sheet(material, rows, options) {
+    const [x, , d] = rows[0][0]
+    const group = material === soft.glaze ? section(x, d) : b
+    group.sheet(material, rows, options)
+  }
   // Plates, lids and dials need smoother edges than rods and buttons.
-  const cylinder = (x, y, d, r, ...rest) => (r > 0.042 ? fine : b).cylinder(x, y, d, r, ...rest)
-  const oval = (x, y, d, w, h, l, ...rest) => (Math.max(w, h, l) > 0.06 ? fine : b).produce(x, y, d, w, h, l, ...rest)
+  const cylinder = (x, y, d, r, ...rest) => (r > 0.042 ? fine : section(x, d)).cylinder(x, y, d, r, ...rest)
+  const oval = (x, y, d, w, h, l, ...rest) => (Math.max(w, h, l) > 0.06 ? fine : section(x, d)).produce(x, y, d, w, h, l, ...rest)
   const paint = new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide })
   const fabric = new T.MeshBasicMaterial({ map: textile, vertexColors: true, side: T.DoubleSide })
   const woven = new T.MeshBasicMaterial({ map: weave, vertexColors: true, side: T.DoubleSide, alphaTest: 0.5 })
@@ -160,17 +175,30 @@ function fittings(root, { map, textile, weave, glaze }, lights, detail, pending)
       Math.atan2(-dd, dy), -Math.atan2(dx, Math.hypot(dy, dd)))
   }
   function* finishSteps() {
-    // Keep the batches off the scene until both have their room lighting.
+    // Keep the batches off the scene until all have their room lighting.
     yield* b.steps()
     yield* fine.steps()
+    const first = fixtures.children.length
+    for (const group of sections) yield* group.steps()
+    for (const mesh of fixtures.children.slice(first)) {
+      const shape = mesh.isInstancedMesh ? mesh : mesh.geometry
+      shape.computeBoundingBox()
+      cullByBox(mesh, shape.boundingBox)
+    }
     for (const mesh of fixtures.children) lighting(mesh.material, lights, shining.indexOf(mesh.material) + 1)
     root.add(fixtures)
-    if (pending) root.wallBoxes = b.boxMesh
+    if (pending) {
+      root.wallBoxes = b.boxMesh
+      // Write the opaque rooms to the depth buffer before the landscape.
+      // Even a view through a window is mostly plaster and furniture.
+      root.wallBoxes.renderOrder = -5
+    }
   }
   const print = key => [ink(key), uv(key)]
   // A single piece of furniture can contain dozens of curved surfaces. Keep
   // their order within each material when spreading them over several frames.
-  const surfaces = { panel, sheet, label, face, top, mat, ...softShapes({ sheet, print, rod, oval }) }
+  const soft = softShapes({ sheet, print, rod, oval })
+  const surfaces = { panel, sheet, label, face, top, mat, ...soft }
   if (pending) for (const [name, draw] of Object.entries(surfaces)) {
     if (typeof draw === 'function') surfaces[name] = (...args) => { pending.push(() => draw(...args)) }
   }

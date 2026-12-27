@@ -267,6 +267,33 @@ test('the stairwell plaster hides the edges of the flat floor, ceiling and parti
   }
 })
 
+test('turning to the study wall leaves the far fittings out of the draw', () => {
+  const flat = new THREE.Group()
+  apartment(flat, () => new THREE.Texture())
+  const [x, z] = stairPoint(halfWidth, -flatDepth)
+  flat.position.set(x, stairBay.sill + stairRise * flatStep, z)
+  flat.rotation.y = -stairBay.angle
+  flat.updateMatrixWorld()
+  const camera = new THREE.PerspectiveCamera(64, 16 / 9, .12, 6300)
+  camera.position.set(5.1, 1.62, 1.33).applyMatrix4(flat.matrixWorld)
+  const fixtures = flat.wallBoxes.parent.children
+  const triangles = meshes => meshes.reduce((n, mesh) => n + mesh.geometry.index.count / 3 * (mesh.count ?? 1), 0)
+  function facing(heading) {
+    camera.rotation.set(.1, -heading * Math.PI / 180, 0, 'YXZ')
+    camera.updateMatrixWorld()
+    const frustum = new THREE.Frustum().setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    return fixtures.filter(mesh => mesh.intersectsFrustum(frustum))
+  }
+  const wall = facing(210), hall = facing(90)
+  assert.ok(wall.includes(flat.wallBoxes))
+  assert.ok(flat.wallBoxes.material.depthWrite && !flat.wallBoxes.material.transparent)
+  assert.ok(flat.wallBoxes.renderOrder < 0)
+  assert.ok(triangles(wall) < triangles(fixtures) / 2)
+  assert.ok(triangles(hall) > triangles(wall) + 100000)
+  assert.deepEqual(facing(210).map(m => m.id), wall.map(m => m.id))
+})
+
 test('flat joinery, fabrics and furniture have distinct front surfaces', () => {
   const group = new THREE.Group()
   apartment(group, () => new THREE.Texture())

@@ -1,5 +1,5 @@
 import { Box3, Frustum, Matrix4, Vector3 } from 'three'
-import { flatDepth, flatHeight, flatStep, openings, roomAt, rooms, windowSpans } from './flatPlan.js'
+import { flatDepth, flatEntry, flatHeight, flatStep, openings, roomAt, rooms, windowSpans } from './flatPlan.js'
 import { halfWidth, rise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
 
 const floor = stairBay.sill + flatStep * rise
@@ -50,8 +50,23 @@ function through({ vertical, at, a, b }, x, d) {
   return [side(-1, a), side(1, b)]
 }
 
+// The study looks across the hall into solid partitions. No window
+// beyond the hall lines up with its door. Keep the stairwell whenever
+// a line past the left jamb can reach the far edge of the flat entrance.
+// Widen both jambs for the plaster, and the eye for a whole stride.
+const studyDoor = gaps.computer.find(gap => gap.at === rooms.computer[3])
+const studyWindow = gaps.computer.filter(gap => gap !== studyDoor)
+function exitsInReach(name, u, d) {
+  if (name !== 'computer') return gaps[name]
+  const jamb = studyDoor.a - .08
+  const width = jamb - (flatEntry.x + margin)
+  const depth = flatEntry.w + flatEntry.width / 2 + .08 - studyDoor.at
+  if ((u + stride - jamb) * depth < (studyDoor.at - d - stride) * width) return studyWindow
+  return gaps.computer
+}
+
 export function flatSight() {
-  let room, x, z, ways
+  let room, x, z, ways, openingsInReach
   function update(eye, camera) {
     const here = camera?.isPerspectiveCamera && stairLocal(eye.x, eye.z)
     if (here) {
@@ -66,7 +81,8 @@ export function flatSight() {
           room = name
           x = eye.x
           z = eye.z
-          ways = gaps[name].map(gap => through(gap, u, d))
+          openingsInReach = exitsInReach(name, u, d)
+          ways = openingsInReach.map(gap => through(gap, u, d))
           return true
         }
       }
@@ -92,7 +108,7 @@ export function flatSight() {
     if (!room) return false
     view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(view, camera.coordinateSystem, camera.reversedDepth)
-    for (const gap of gaps[room]) if (frustum.intersectsBox(gap.box)) return false
+    for (const gap of openingsInReach) if (frustum.intersectsBox(gap.box)) return false
     return true
   }
   return { update, hidden, closed }

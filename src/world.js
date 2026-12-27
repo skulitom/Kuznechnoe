@@ -903,7 +903,9 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // The sun still sees the full shadow frustum, even on a misty day.
     limitHaze(camera, mode === 'walk' && !(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) ? climate.air.value.x : 0)
     const flat = updateStairs.furnish.at
-    const inside = !at && flat.visible && flat.wallBoxes && (software || alreadyDrawn(renderer, flat.wallBoxes))
+    // A closed room also hides the lake. Give the first loading picture
+    // its reflection pass or the window will pay for it on the first turn.
+    const inside = !firstTurn && !at && flat.visible && flat.wallBoxes && (software || alreadyDrawn(renderer, flat.wallBoxes))
     const shop = !at && salesFloor?.visible && salesFloor.material.visible && salesFloor.layers.test(camera.layers) &&
       (software || alreadyDrawn(renderer, salesFloor))
     limitRidges(mode === 'walk' ? camera.position : null, pixels.height, camera.projectionMatrix.elements[5],
@@ -1077,7 +1079,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // Canvas paint runs on the same device as software WebGL. Finish
     // queued sheets while loading instead of competing with a walk.
     if (software) for (const strokes of unpainted()) await inTurns(strokes, rest, 8)
-    firstTurn = warmDesktop && s.mode === 'walk' && !s.target
+    firstTurn = firstRoom || warmDesktop && s.mode === 'walk' && !s.target
     if (warmDesktop || firstRoom) {
       const samples = warmDesktop ? firstDraws(renderer, scene, known) : []
       if (home) samples.push(...home.surfaces, ...details)

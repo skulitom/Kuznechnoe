@@ -3,7 +3,7 @@ import test from 'node:test'
 import * as T from 'three'
 import { WebGLRenderLists } from 'three/src/renderers/webgl/WebGLRenderLists.js'
 import { cullCells } from '../src/cellMeshes.js'
-import { flatDepth, flatStep, rooms, windowSpans } from '../src/flatPlan.js'
+import { flatDepth, flatStep, openings, rooms, windowSpans } from '../src/flatPlan.js'
 import { flatSight } from '../src/flatSight.js'
 import { exteriorScenery, ridgeCulling } from '../src/ridgeCulling.js'
 import { cullByBox } from '../src/spatialBatches.js'
@@ -17,7 +17,7 @@ function point(u, d, y = 1.62) {
 }
 const camera = () => new T.PerspectiveCamera(73, 16 / 9, .12, 4300)
 
-test('every rejected direction from a furnished room meets the opaque boxes of the flat', () => {
+function wallBoxes() {
   const scene = new T.Scene(), update = stairwell(scene, () => new T.Texture())
   update(point(4.75, 4.9), { season: 3, timeOfDay: 'night' }, 0)
   const walls = update.furnish.at.wallBoxes
@@ -28,6 +28,11 @@ test('every rejected direction from a furnished room meets the opaque boxes of t
     walls.getMatrixAt(i, matrix)
     if ([1, 2, 4, 6, 8, 9].every(k => !matrix.elements[k])) boxes.push(walls.geometry.boundingBox.clone().applyMatrix4(matrix))
   }
+  return boxes
+}
+
+test('every rejected direction from a furnished room meets the opaque boxes of the flat', () => {
+  const boxes = wallBoxes()
   const lens = camera(), flat = flatSight(), ray = new T.Ray()
   for (const name of ['living', 'nyusha', 'balcony', 'cactus', 'kitchen', 'computer']) {
     const [l, a, r, b] = rooms[name], u = (l + r) / 2, d = (a + b) / 2
@@ -165,4 +170,41 @@ test('a view sealed by walls skips only outdoor draw calls, including nested and
   }
   update(lens.position)
   assert.deepEqual(draw(), all, 'the walls have not been drawn yet')
+})
+
+test('the study door frames the hall, with a possible glimpse of the landing near the jamb', () => {
+  const lens = camera(), flat = flatSight()
+  for (const [u, d] of [[3.8, -2.72], [5.08, -1.33], [4.3, -1.81]]) {
+    lens.position.copy(point(u, d))
+    flat.update(lens.position, lens)
+    lens.lookAt(point(4.57, -.62))
+    lens.updateMatrixWorld()
+    assert.ok(flat.closed(lens))
+    lens.lookAt(point(4.98, -4.38))
+    lens.updateMatrixWorld()
+    assert.ok(!flat.closed(lens))
+  }
+  lens.position.copy(point(5.89, -1.11))
+  assert.ok(flat.update(lens.position, lens))
+  lens.lookAt(point(0, .49))
+  lens.updateMatrixWorld()
+  assert.ok(!flat.closed(lens))
+})
+
+test('lines from the study door to other windows cross solid plaster even with every door open', () => {
+  const boxes = wallBoxes(), ray = new T.Ray()
+  const door = openings.find(g => !g.vertical && g.at === rooms.computer[3] && g.a > rooms.computer[0])
+  for (const name of ['cactus', 'living', 'balcony']) {
+    const { from, to } = windowSpans[name]
+    for (let i = 0; i <= 40; i++) {
+      ray.origin.set(door.a + (door.b - door.a) * i / 40, 1.62, -door.at)
+      for (let j = 0; j <= 80; j++) {
+        ray.direction.set(from[0] + (to[0] - from[0]) * j / 80, 1.62, -from[1] - (to[1] - from[1]) * j / 80)
+        const distance = ray.direction.distanceTo(ray.origin)
+        ray.direction.sub(ray.origin).normalize()
+        const hit = new T.Vector3()
+        assert.ok(boxes.some(box => ray.intersectBox(box, hit) && hit.distanceTo(ray.origin) < distance - .1), name)
+      }
+    }
+  }
 })
