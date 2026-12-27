@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { climbGear } from './climbGear.js'
 import { dressSleeve, wool } from './handWool.js'
 import { openHand, sleeveView } from './wave.js'
 
@@ -203,7 +204,7 @@ export function climbView(scene) {
   function press({ x, y, z, rise, level, t, held, friend }, eyes) {
     const flat = level ? T.MathUtils.smoothstep(t, .1, .32) : 0, gone = T.MathUtils.smoothstep(t, .46, .66)
     arms.forEach((arm, i) => {
-      const { side, turn, hook, flat: palm, fist, sleeve, upper } = arm, pulled = held && side > 0
+      const { side, turn, hook, flat: palm, fist, sleeve, upper } = arm, pulled = !!held && side > 0
       for (const node of [turn, sleeve, upper]) node.visible = gone < 1 || pulled
       if (!turn.visible) return
       shoulder.copy(eyes).addScaledVector(upright, -.33).addScaledVector(right, .2 * side).addScaledVector(out, .13)
@@ -222,11 +223,15 @@ export function climbView(scene) {
       sleeved(arm, hook.visible ? hook : palm)
     })
   }
+  let wraps = 0, pads = 0
   return (climb, over, camera, slot, helping, sway = null, guard = null, state) => {
     const wall = climb ?? over
     lean = sway
     group.visible = !!(wall || helping || guard)
     if (!group.visible) return
+    const wrists = state?.wrapGrade ?? 0, knees = climb ? state?.padGrade ?? 0 : 0
+    if (wrists !== wraps) climbGear(arms, 'wraps', wraps = wrists)
+    if (knees !== pads) climbGear(legs, 'pads', pads = knees, group)
     for (const jacket of jackets) dressSleeve(jacket, slot, state)
     if (!wall) {
       for (const node of lower) node.visible = false
@@ -278,6 +283,14 @@ export function climbView(scene) {
         // Knees go up and out to the sides, clear of the wall.
         pole.copy(right).multiplyScalar(side).addScaledVector(out, .25).addScaledVector(upright, .5)
         fold(.43, .42)
+        if (pads) {
+          // The front follows the bend, clear of both bones. Use the
+          // hip-to-ankle axis for alignment even as a foot leaves a hold.
+          const pad = legs[i - 2].pads
+          pad.position.copy(joint)
+          across.crossVectors(bow, way)
+          pad.quaternion.setFromRotationMatrix(basis.makeBasis(across, bow, way))
+        }
         bone(thigh, joint, root, .4)
         bone(shin, end, joint, .36)
       }
