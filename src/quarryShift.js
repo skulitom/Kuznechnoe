@@ -3,7 +3,8 @@ import { crew, story } from './gameMode.js'
 import { tr } from './language.js'
 import { money } from './money.js'
 import { dispatchPoint, scalePoint, trail } from './quarryPath.js'
-import { clues, quarryStage } from './questTracker.js'
+import { ticketFax, ticketLabel } from './benchTicket.js'
+import { benchFare, clues, quarryStage } from './questTracker.js'
 import { reverseTab } from './shiftCarbon.js'
 import { feederAt } from './powerHousePlan.js'
 import { storyDate } from './storyClock.js'
@@ -31,6 +32,7 @@ export function worksTarget(s, eye, offBy) {
 }
 
 export function worksLabel(kind, bits, bag) {
+  if (kind === 'ticket') return ticketLabel()
   if (kind === 'earnings') return tr('Прочитать отчёт о выплатах', 'Read earnings fax')
   if (kind === 'printer') return tr('Прочитать распечатку', 'Read the printout')
   if (kind === 'meter') return tr('Сопоставить ленты', 'Compare strips')
@@ -70,11 +72,14 @@ export function shiftRecord(s, bag, bearingTo) {
     title = !n ? rim() : n === trail.length - 1 ? scale() : tr('Жёлтый столбик ', 'Yellow post ') + number(n)
     text = tr('У обрыва сначала на запад. По столбикам вниз, к весовой.', 'At the rim go west first. Take the marked path down to the scales.')
     if (stage === 'collect') text += ' · ' + mark(bits) + ' / ' + mass(bits)
+    if (benchFare(bits, bag) === 'held') text += tr(' · Талон 7–20. От любого бака до весовой, один рейс.',
+      ' · Ticket 7–20. Any bin to the scales, one ride.')
     if (stage === 'down' && !bag.signed.has('rovnoye')) text += tr(' Рядом с ящиком можно расписаться в тетради для обратного билета.',
       ' Sign the book beside the box for a return ticket.')
   } else if (stage === 'wait') {
     title = scale() + ' · ' + mark(bits)
-    text = mass(0) + ' → ' + mass(bits) + tr(' · Повторное взвешивание в 06:00.', ' · Reweigh at 06:00.')
+    text = mass(0) + ' → ' + mass(bits) + tr(' · Повторное взвешивание в 06:00.', ' · Reweigh at 06:00.') +
+      tr(' На квитанции номер домашнего факса.', ' My home fax number is on the docket.')
   } else if (stage === 'meter') {
     at = feederAt
     title = substation()
@@ -154,7 +159,7 @@ function weighing(bits, bag) {
   if (!chipped) return live + `<p>${tr('Гранит · Контрольная проба. Выбери, с какого края отколоть кусок.', 'Granite · Control block. Choose which edge to chip.')}</p>
     <div class="jaws"><button data-chip="left">I · ${tr('Слева', 'Left')}</button><button data-chip="right">II · ${tr('Справа', 'Right')}</button></div>`
   if (!ready) return live + `<p>${tr('Скол', 'Cut')} ${mark(bits)} · −${grams(bits)} ${tr('г', 'g')}</p>
-    <em>${tr('Зажим закрыт до следующей смены. Можешь спать. За камнем присмотрят весы.', 'Clamp sealed until next shift. Go ahead and sleep. The scales will watch the rock.')}</em>
+    <em>${tr('Зажим опечатан до 06:00. Копия на домашний факс. Откуда у весов мой номер?', 'Clamp sealed until 06:00. Copy to home fax. How did the scales get my number?')}</em>
     ${crew && chipped !== notches ? '<button data-second data-chip="' + (chipped === clues.left ? 'right' : 'left') + '" disabled></button>' : ''}`
   return live + `<div class="scaleLog">
     <div>23:59 · ${mark(bits)}<b>${mass(bits)}</b></div><div>06:00 · ${tr('Цел', 'Intact')}<b>${mass(0)}</b></div>
@@ -230,6 +235,7 @@ function earningsSheet(bag) {
 }
 
 function worksPaper(kind, bits, bag, step) {
+  if (kind === 'ticket') return ticketFax(bag, mark(bits), mass(bits), bits & clues.left, bits & clues.right)
   if (kind === 'earnings') return earningsSheet(bag)
   const title = kind === 'printer' ? tr('Накладная', 'Waybill') : kind === 'meter' ? substation()
     : kind === 'dispatch' ? tr('Наряд на смену', 'Shift order') : scale()
@@ -238,10 +244,18 @@ function worksPaper(kind, bits, bag, step) {
   return `<div class="pitPlate">${tr('РОВНОЕ','ROVNOYE')} · 7–20</div><h2>${title}</h2>${body}`
 }
 
+export function nextSheet(kind, bits, bag) {
+  if (!bag.neural || !bag.hasEarnings) return
+  if (kind === 'ticket' || kind === 'printer' && bag.weighbill === 3) return 'earnings'
+  if (kind !== 'earnings') return
+  if (bag.weighbill === 3) return 'printer'
+  if (benchFare(bits, bag) === 'tray') return 'ticket'
+}
+
 export function worksSheet(kind, bits, bag, step = 3) {
   const body = worksPaper(kind, bits, bag, step)
-  const other = (kind === 'earnings' || kind === 'printer') && bag.neural && bag.weighbill === 3 && bag.hasEarnings
+  const other = nextSheet(kind, bits, bag)
   return `<section data-works="${kind}" data-cuts="${bits & (notches | clues.developed)}">${body}<p role="status" hidden></p>
-    ${other ? `<button data-next-sheet>${kind === 'printer' ? worksLabel('earnings') : tr('Прочитать накладную', 'Read waybill')}</button>` : ''}
+    ${other ? `<button data-next-sheet>${other === 'printer' ? tr('Прочитать накладную', 'Read waybill') : worksLabel(other)}</button>` : ''}
     <button data-leave>${tr('Закрыть','Close')}</button></section>`
 }

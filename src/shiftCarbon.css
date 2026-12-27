@@ -17,6 +17,37 @@
 .worksPage .carbonTab { justify-content: space-between; padding-inline: 14px; white-space: normal }
 .worksPage .carbonTab svg, .carbonNote svg { width: 23px; height: 23px }
 .worksPage .carbonTab span, .carbonOrder { color: #335684 }
+.worksPage .carbonTab.folded {
+  --fold: 33px;
+  min-height: 49px;
+  position: relative;
+  padding-right: calc(var(--fold) + 18px);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--fold)), calc(100% - var(--fold)) 100%, 0 100%);
+  font: bold 14px monospace;
+  letter-spacing: .09em;
+  box-shadow: inset 0 4px 5px #29405926;
+}
+.carbonTab.folded i {
+  width: 20px;
+  height: 22px;
+  border-radius: 4px;
+  transform: rotate(-6deg);
+  background: radial-gradient(circle, #24406350 1.2px, transparent 1.6px) center 2px / 6px 5px repeat-x;
+  box-shadow: inset 1px 2px 2px #254f7666, inset -1px -2px 2px #fff9;
+}
+.carbonTab.folded i:nth-child(2) { transform: translateY(2px) rotate(5deg) }
+.carbonTab.folded::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  right: 0;
+  width: var(--fold);
+  height: var(--fold);
+  border-top-left-radius: 4px;
+  background: linear-gradient(135deg, #ffefa7, #e29961 42%, #9d4838 50%);
+  box-shadow: -3px -3px 5px #142b4780;
+}
+.worksPage .carbonTab:focus-visible { box-shadow: inset 0 0 0 3px #213d64 }
 .worksPage .carbonActions button { margin-top: 10px; white-space: normal }
 .punchCard {
   color: #304967;
@@ -45,7 +76,7 @@
 .punchGuide .feeding b::before { content: ''; display: block; border: 8px solid transparent; border-top-color: currentColor; margin-top: 9px }
 .punchGuide .inked { color: #254979; box-shadow: inset 1px 1px 6px #31507b30; background: #bbcdd7 }
 .punchGuide .inked b { transform: rotate(-6deg); text-shadow: 1px 1px #5376a570 }
-.punchGuide .smudged b { color: #873628; transform: rotate(14deg); text-shadow: 3px 2px 1px #87362888 }
+.punchGuide .smudged b { color: #873628; transform: rotate(14deg); text-shadow: 3px 2px 1px #87362888; text-decoration: line-through }
 .worksPage .punchGuide svg { width: 31px }
 .worksPage .punchCard small { font-size: 15px; color: inherit }
 .rubbings:not(:empty) { margin-block: 12px; gap: 6px }
@@ -67,10 +98,19 @@
 .punchCard .rubbings span { flex-wrap: wrap; min-height: 47px }
 .punchCard .rubbings span:empty { background: #65736f17; border-color: #8a8d84 }
 .worksPage .rubbings button { flex-wrap: wrap; min-height: 57px; box-shadow: 0 3px #78604c; box-sizing: border-box }
-.worksPage .rubbings button[aria-current] { background: #ffe3a0; border-color: #873628; box-shadow: 0 3px #873628 }
+.worksPage .rubbings button:hover { background: #ffe3a0; border-color: #873628; box-shadow: 0 3px #873628 }
 .worksPage .rubbings button:focus-visible { outline: 3px solid #183e68; outline-offset: 1px }
 .worksPage .rubbings button:active { transform: translateY(2px); box-shadow: none }
 .worksPage .rubbings svg, .rubbings svg { width: 25px; color: #273f42 }
 .worksPage .punchCard .pinHoles { width: 100%; height: 8px; color: #65594a; filter: drop-shadow(0 1px #fff9) }
 .punchStatus { text-align: center; font-size: 14px; font-weight: 650; color: #843727; margin-top: 6px }
 .punchStatus span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+@media (prefers-reduced-motion: no-preference) {
+  .carbonTab.folded::after { transform-origin: bottom right; transition: transform .18s }
+  .carbonTab.folded:is(:hover,:focus-visible)::after { transform: scale(1.14) }
+  .punchGuide [data-fresh] b { animation: carbonPress .22s ease-out }
+  @keyframes carbonPress {
+    from { opacity: .2; transform: translateY(-9px) scale(1.5) }
+    55% { opacity: 1; transform: scaleY(.7) }
+  }
+}

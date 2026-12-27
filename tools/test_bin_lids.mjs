@@ -180,3 +180,27 @@ test('only lids with a ready parcel show the ribbon, including opposite deliveri
   assert.ok(bag.collect(a.key, 'buratino'))
   assert.equal(show().length, 0)
 })
+
+test('an unspent ticket lifts a chair flag at usable lids without hiding a parcel', () => {
+  const { a, b, update } = yard(true)
+  const ride = { replyFrom: undefined, claimStage: 'done', benchFare: 'held' }
+  assert.equal(update({ ...ride, benchFare: 'tray' }).length, 0)
+  const sheets = update(ride)
+  assert.equal(sheets.length, 2)
+  for (const mount of [a, b]) {
+    const sheet = sheets.find(m => at(m, mount))
+    for (const side of [1, -1]) {
+      const ink = print(sheet, mount, side)
+      assert.equal(ink(36, 54), 0x304775)
+      assert.equal(ink(36, 82), 0xab3c29)
+      assert.equal(ink(36, 40), 0xc0e0df)
+    }
+  }
+  const both = update({ ...ride, replyFrom: a.key })
+  assert.equal(print(both.find(m => at(m, a)), a, 1)(36, 54), 0x304775)
+  assert.equal(print(both.find(m => at(m, b)), b, 1)(30, 46), 0xb8733e)
+  assert.equal(update({ ...ride, benchFare: 'used' }).length, 0)
+  assert.equal(update(ride).length, 2)
+  play('explore')
+  assert.equal(update(ride).length, 0)
+})

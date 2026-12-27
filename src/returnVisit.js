@@ -58,19 +58,28 @@ export function returnStops(bag) {
   return list
 }
 
-export function returnObstacle(s, player, health, carrying) {
+export function returnObstacle(s, player, health, carrying, ticket = false) {
   if (health !== 100 || s.hurtRest || s.arms < 1 || s.limp > 0 || s.smart > 0)
-    return tr('Карта перевозит только целых пассажиров. Сначала отдохните и поправьтесь.', 'The map requires intact passengers. Rest and recover first.')
+    return ticket ? tr('Бак принимает только целых свидетелей. Сначала поправься.',
+      'The bin only accepts witnesses in one piece. Recover first.') : tr('Карта перевозит только целых пассажиров. Сначала отдохните и поправьтесь.', 'The map requires intact passengers. Rest and recover first.')
   if (s.hold || carrying || s.cast || s.fling < Infinity || s.tied || s.offer || s.binoculars || heldItem(s) && s.food !== mapperId)
-    return tr('Ручная кладь запрещена. Для себя карта сделала исключение.', 'Empty hands only. The map has made an exception for itself.')
+    return ticket ? tr('Сначала освободи руки. Талон подождёт.', 'Free your hands first. The ticket can wait.') : tr('Ручная кладь запрещена. Для себя карта сделала исключение.', 'Empty hands only. The map has made an exception for itself.')
   if (s.seat || s.seatMotion || s.ride || s.jump || s.stuck || s.struggle || s.swimming || s.wading ||
     s.onIce || s.onShoulders || s.press || s.stairStep || s.sunUpper || player.onRoof || player.reeling ||
     player.climbing || player.sliding || player.velocity().up || indoors(s.x, s.z))
-    return tr('Карта и полы не ладят. Встаньте на твёрдую землю на улице.', 'The map insists on firm ground outside.')
+    return ticket ? tr('Для посадки встань на твёрдую землю.', 'Stand on firm ground to board.') : tr('Карта и полы не ладят. Встаньте на твёрдую землю на улице.', 'The map insists on firm ground outside.')
 }
 
 export function returnLanding(id, bag, player, others) {
-  const place = returnStop(id, bag)
+  return landing(returnStop(id, bag), player, others)
+}
+
+// A punched transfer brings one person to the bench without adding a map pin.
+export function benchLanding(player, others) {
+  return landing(bench, player, others)
+}
+
+function landing(place, player, others) {
   if (!place) return
   // Use the first ring around the stones so everyone faces the notebook
   // within arm's reach, even on a summit with a steep drop on one side.

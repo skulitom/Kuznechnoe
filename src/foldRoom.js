@@ -4,6 +4,7 @@ import { blue, red, yellow, steel, iron, enamel, brass } from './strandFinish.js
 import { foldRoom, foldInside } from './foldRoomPlan.js'
 import { surveyPlate } from './surveyBox.js'
 import { story } from './gameMode.js'
+import { scalePoint } from './quarryPath.js'
 import { stonesOf, tops } from './summitPlan.js'
 
 const { PI, sin, cos } = Math, tau = PI * 2, sides = [-1, 1]
@@ -278,7 +279,7 @@ export function arrivalView(scene, floor, reduced, prepare) {
     const next = s.passenger, fresh = next !== last
     if (fresh) {
       last = next
-      top = next && tops.find(t => t.id === next.id)
+      top = next?.id === 'bench' ? scalePoint : next && tops.find(t => t.id === next.id)
     }
     if (!top && !fresh) return
     if (!top || !story() || s.mode !== 'walk' || !Number.isFinite(next.yaw) ||
@@ -288,8 +289,11 @@ export function arrivalView(scene, floor, reduced, prepare) {
       return
     }
     if (fresh) {
-      const { height, tin } = stonesOf(tops.indexOf(top)), base = floor(top.x, top.z)
-      rest = base + height + .045
+      const bench = top === scalePoint
+      // On the left of the receipt slot, just above the steel lid.
+      const { height, tin } = bench ? { height: .383, tin: { x: -.29, y: .32, z: -.24 } } : stonesOf(tops.indexOf(top))
+      const base = bench ? top.y : floor(top.x, top.z)
+      rest = base + height + (bench ? .004 : .045)
       end = base + tin.y
       start = time
       facing = next.yaw + PI + .28

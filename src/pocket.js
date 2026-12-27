@@ -534,7 +534,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let parcels = readParcels(data, capacity), delivered = story() && data.delivered === true
   let receipt = linked && data.receipt === true
   let weighbill = linked && [1, 2, 3].includes(data.weighbill) ? data.weighbill : 0
-  const tracings = known(story() && data.tracings, [...imprintDigits.keys()])
+  let benchTicket = linked && !weighbill && ['held', 'used'].includes(data.benchTicket) ? data.benchTicket : ''
+  const tracings = new Set(story() && Array.isArray(data.tracings) ? data.tracings.filter(id => imprintDigits.has(id)) : [])
   let counterfoil = weighbill === 3 && completeSet([...tracings]) && data.counterfoil === true
   let expressUsed = story() && data.expressUsed === true
   let hatchMask = story() && linked && Number.isInteger(data.hatchMask) &&
@@ -775,12 +776,24 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     save()
     return true
   }
+  function changeTicket(next, gear) {
+    if (!active(gear) || weighbill || !((!benchTicket && next === 'held') ||
+        (benchTicket === 'held' && next === 'used'))) return false
+    const previous = benchTicket
+    benchTicket = next
+    if (save(true)) return true
+    benchTicket = previous
+    return false
+  }
   function fileWeighing(next = 1) {
     if (!story() || !neural || ![1, 2, 3].includes(next) || next > weighbill + 1) return false
     if (weighbill >= next) return true
     const before = weighbill
     weighbill = next
-    if (save(true)) return true
+    if (save(true)) {
+      benchTicket = ''
+      return true
+    }
     weighbill = before
     return false
   }
@@ -935,6 +948,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(matched && { matched }),
       ...(bay && { bay }),
       ...(weighbill && { weighbill }),
+      ...(benchTicket && !weighbill && { benchTicket }),
       ...(railway && { railway }),
       ...(mounted && { receiver: true }),
       ...(linked && { linked }),
@@ -1390,6 +1404,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get bay() { return bay },
     matchPostmarks, claimBay,
     get weighbill() { return weighbill },
+    get benchTicket() { return benchTicket },
+    changeTicket,
     fileWeighing, traceImprint, punchRoll,
     get tracings() { return [...tracings] },
     get tracingCount() { return tracings.size },

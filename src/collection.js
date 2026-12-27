@@ -1,3 +1,4 @@
+import { boardingStub } from './benchTicket.js'
 import { tokenArt } from './tokenArt.js'
 import { ArrowRight, Check, Compass, Moon, Package, Stamp, Trash2, Zap } from 'lucide'
 import { bagArt } from './bagArt.js'
@@ -71,6 +72,8 @@ export function collectionNote(s, bag, icon, bearingTo, bins = []) {
         : bag.delivered ? tr('На отправке и выдаче разные номера баков.', 'Dispatch and collection have different bin numbers.')
         : tr('Выемка в 23:59 · Выдача в 06:00', 'Pickup 23:59 · Delivery 06:00')))
   }
+  if (s.benchFare === 'held') sent.unshift(row(tr('Обратный талон', 'Return ticket'),
+    tr('Один рейс до весовой.', 'One ride to the quarry scales.')))
   return sent.join('')
 }
 
@@ -112,6 +115,7 @@ export function collectionPanel(b, bag, icon, empties, s, together = false, paid
     <h2>${together ? tr('Мои посылки', 'My parcels') : tr('Пункт сбора', 'Collection point')} <small>${parcels.length} / ${capacity}</small></h2>
     ${together ? `<small>${tr('Бак общий. Места, посылки и рубли у каждого свои.', 'Shared bin. Separate slots, parcels and roubles.')}</small>` : ''}
     ${bag.bay ? `<small class="binBay">${tr('Камера хранения · +1 место', 'Left luggage · +1 slot')}</small>` : ''}
+    ${s.benchFare === 'held' ? boardingStub() : ''}
     ${postmarkButton(bag, icon)}
     <p>${tr('До отправки можно забрать здесь. После — в любом другом баке. Бак один. Отверстий много.',
       'Take it back here before pickup. Collect at any other bin after delivery. One bin. Many openings.')}</p>

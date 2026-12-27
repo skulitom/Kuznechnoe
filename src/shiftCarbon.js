@@ -22,33 +22,40 @@ function holes(id) {
     .map(x => `<circle cx="${x}" cy="3" r="1.8"/>`).join('')}</svg>`
 }
 
-function stamps(bag, position) {
-  const aligned = position !== undefined
-  return `<div class="rubbings">${punchOrder.map((id, i) => {
-    if (!bag.tracings?.includes(id)) return aligned ? '<span aria-hidden="true"></span>' : ''
-    const d = imprintDigits.get(id), mark = glyph(id) + '<b>' + d + '</b>'
-    if (!aligned) return '<span>' + mark + '</span>'
-    if (position < 0) return '<span>' + holes(id) + mark + '</span>'
+// The tray keeps the walker’s collection order, even after a bad impression.
+function stamps(bag, tray = false) {
+  const found = bag.tracings
+  const ready = tray && completeSet(found)
+  const pieces = found.map(id => {
+    const d = imprintDigits.get(id)
+    const mark = (tray ? holes(id) : '') + glyph(id) + '<b>' + d + '</b>'
+    if (!ready) return '<span>' + mark + '</span>'
     const label = tr('Пробить', 'Punch') + ' · ' + tr(...names[id]) + ' · ' + d
-    return `<button data-punch="${d}" aria-label="${label}" aria-describedby="punchFeed" ${position === i ? 'aria-current="step"' : ''}>${holes(id)}${mark}</button>`
-  }).join('')}</div>`
+    return `<button type="button" data-punch="${d}" aria-label="${label}" aria-describedby="punchFeed">${mark}</button>`
+  })
+  if (tray) while (pieces.length < punchOrder.length) pieces.push('<span aria-hidden="true"></span>')
+  return `<div class="rubbings">${pieces.join('')}</div>`
 }
 
 export function reverseTab(bag) {
   if (bag.weighbill !== 3) return ''
+  if (!bag.counterfoil && !bag.knows?.('roll-back'))
+    return `<button type="button" class="carbonTab folded" data-carbon-roll
+      aria-label="${tr('Отогнуть уголок', 'Lift the folded corner')}">
+      <span aria-hidden="true">№ 7–20</span><span aria-hidden="true"><i></i><i></i><i></i></span></button>`
   const label = bag.counterfoil ? tr('Открыть корешок', 'Read counterfoil') : tr('На обороте', 'On the reverse')
-  return `<button class="carbonTab" data-carbon-roll>${label}<span>${punchOrder.map(glyph).join('')}</span></button>`
+  return `<button type="button" class="carbonTab" data-carbon-roll>${label}<span>${punchOrder.map(glyph).join('')}</span></button>`
 }
 
-const hint = () => tr('На копирке вмятины от табличек. Осмотреть предмет в инвентаре · R',
-  'The plates left dents in the carbon paper. Inspect an item in Inventory · R')
+const hint = () => tr('На копирке видны даже царапины с обратной стороны приборов.',
+  'The carbon picked up even the scratches on the backs of the instruments.')
 
 export function carbonNote(bag) {
-  if (!bag.tracingCount && bag.weighbill !== 3) return ''
-  const order = bag.weighbill === 3
+  const order = bag.weighbill === 3 && (bag.knows?.('roll-back') || bag.counterfoil)
+  if (!bag.tracingCount && !order) return ''
   const heading = bag.counterfoil ? tr('Корешок · Подъём № 7', 'Counterfoil · Lift 7') : tr('Оттиски · 7–20', 'Rubbings · 7–20')
-  const text = bag.counterfoil ? tr('Клеть не двигалась. Из карьера подняли весь посёлок. За лишнего пассажира вернули ',
-    'The cage never moved. The whole village came up out of the pit. Excess fare refunded · ') + money(stampPrice)
+  const text = bag.counterfoil ? tr('По корешку клеть стояла на месте. А поверхность поднялась на 40,05 м. За лишнего пассажира вернули ',
+    'The slip says the cage stood still. The surface rose 40.05 m. Excess fare refunded · ') + money(stampPrice)
     : !order ? tr('Под скрещёнными молотками выбито «7–20».', 'Under the crossed hammers, a tiny “7–20”.')
     : completeSet(bag.tracings) ? tr('Оттиски подходят к накладной. Корешок остался в принтере у дивана.',
       'The rubbings fit the waybill. Its counterfoil is still in the printer by the sofa bed.') : hint()
@@ -74,14 +81,17 @@ export function reversePage(bag, digits = '', rejected) {
   const all = completeSet(bag.tracings)
   const feed = all ? digits.length : -1
   const current = punchOrder[feed]
+  const previous = punchOrder[feed - 1]
   const status = rejected ? tr('Отверстия не совпали. Принтер пожертвовал ещё одним бланком.',
-    'The holes didn’t line up. The printer has donated another form.') : ''
+    'The holes didn’t line up. The printer has donated another form.')
+    : !previous ? '' : digits[feed - 1] === imprintDigits.get(previous)
+      ? tr('Чёткий оттиск.', 'A clean impression.') : tr('Копирка съехала.', 'The carbon slipped.')
   const press = `<div class="punchCard">
     <div class="punchGuide">${punchOrder.map((id, i) => {
       const ink = digits[i] ? digits[i] === imprintDigits.get(id) ? 'inked' : 'smudged' : ''
-      return `<span class="${i === feed ? 'feeding' : ink}">${glyph(id)}<b>${digits[i] || ''}</b>${holes(id)}</span>`
+      return `<span class="${i === feed ? 'feeding' : ink}"${digits[i] && i === feed - 1 ? ' data-fresh' : ''}>${glyph(id)}<b>${digits[i] || ''}</b>${holes(id)}</span>`
     }).join('')}</div>
-    ${stamps(bag, feed)}
+    ${stamps(bag, true)}
     ${all ? '' : '<small>' + hint() + '</small>'}
     <div class="punchStatus" id="punchFeed" aria-live="polite">${status}${current ? ` <span>${tr('Под прессом', 'Under the punch')} · ${tr(...names[current])}</span>` : ''}</div>
     </div>`

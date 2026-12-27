@@ -211,13 +211,14 @@ import { storyClock } from './storyClock.js'
 import { printerApproach, printerTarget, printerTray, tokenTarget } from './mineToken.js'
 import { hasLight } from './wornTools.js'
 import { scalePoint } from './quarryPath.js'
-import { matchStep, spareJaw, syncSpareJaw, worksLabel, worksSheet, worksTarget } from './quarryShift.js'
+import { matchStep, nextSheet, spareJaw, syncSpareJaw, worksLabel, worksSheet, worksTarget } from './quarryShift.js'
 import './quarryShift.css'
 import { reversePage } from './shiftCarbon.js'
 import { completeSet, imprintDigits, matchingPunch } from './imprintPlan.js'
 import './shiftCarbon.css'
 import { sketchTarget } from './readSketch.js'
-import { clues, knowsRoute, knowsWorkshop, mountQuest, overnight, quarryStage, questBits, questMask } from './questTracker.js'
+import { boardBench } from './benchTicket.js'
+import { benchFare, clues, knowsRoute, knowsWorkshop, mountQuest, overnight, quarryStage, questBits, questMask } from './questTracker.js'
 import './questTracker.css'
 import { crew, discarded, discardStory, enterGame, game, games, ownKey, story } from './gameMode.js'
 import { bedside } from './flatSeats.js'
@@ -469,6 +470,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get neural() { return bag.neural },
   get worksOpen() { return modal.open && modal.classList.contains('quarryWorks') },
   get weighbill() { return bag.weighbill },
+  get benchFare() { return benchFare(this.discoveries, bag) },
   get hasEarnings() { return bag.hasEarnings },
   get stampCount() { return bag.stampCount },
   get sighted() { return bag.fitted('lens') },
@@ -1533,7 +1535,7 @@ function switchMode(request, capture = true) {
 
 // Opening the map stops a slide or a hook pull. Check before it does,
 // then again when the walker asks to return.
-const returnBlocked = () => returnObstacle(s, player, aid?.status().health, fort?.carrying())
+const returnBlocked = (ticket = false) => returnObstacle(s, player, aid?.status().health, fort?.carrying(), ticket)
 let blockedOnEntry, blockedInBag
 function returnTo(id, map = false) {
   if (friends.waiting || turningDay || (map ? !views.overWalk || s.mode !== 'map' : s.mode !== 'walk')) return
@@ -2340,6 +2342,7 @@ function checkPostmarks(bin) {
 
 function openCollection(bin, paid, reserved) {
   const source = binKey(bin)
+  const blockedAtLid = s.benchFare === 'held' && returnBlocked(true)
   dialog(collectionPanel(bin, bag, icon, tosses.empties(), s, !!crew || !!friends.others.length, paid, reserved), 'collection')
   const panel = modal.querySelector('.collectionPanel')
   modal.setAttribute('aria-label', tr('Пункт сбора', 'Collection point'))
@@ -2349,6 +2352,24 @@ function openCollection(bin, paid, reserved) {
     if (!button || !modal.open || turningDay) return
     // Recheck the same opening. A friend can wake the town while it is open.
     if (!collectionAvailable() || s.seat || tosses.opening() !== bin) return modal.close()
+    if (button.hasAttribute('data-board-bench')) {
+      if (friends.waiting) return
+      const ride = boardBench(s, bag, player, friends.others, blockedAtLid || returnBlocked(true))
+      if (!ride) return modal.close()
+      if (ride.error) {
+        const line = panel.querySelector('[data-board-status]')
+        line.textContent = ride.error
+        line.scrollIntoView({ block: 'nearest' })
+        return
+      }
+      modal.close()
+      travel({ ...ride.at, flashlight: s.flashlight })
+      s.passenger = { id: 'bench', yaw: ride.at.yaw, left: 4 }
+      friends.moved(true)
+      ambience.forage('clunk', scalePoint)
+      tell(tr('Свидетель доставлен. Верх и низ не перепутаны.', 'Witness delivered. This side up, as requested.'), 4100)
+      return
+    }
     if (button.hasAttribute('data-check-post')) return checkPostmarks(bin)
     if (button.hasAttribute('data-tidy')) {
       modal.close()
@@ -2458,7 +2479,9 @@ function openWorks(kind, at) {
     const cmd = button.dataset
     if ('leave' in cmd) return modal.close()
     if ('nextSheet' in cmd) {
-      kind = kind === 'printer' ? 'earnings' : 'printer'
+      const next = nextSheet(kind, s.discoveries, bag)
+      if (!next) return modal.close()
+      kind = next
       ambience.forage('rustle', at)
       render()
       modal.scrollTop = 0
@@ -2467,9 +2490,17 @@ function openWorks(kind, at) {
     }
     bits |= s.discoveries
     const stage = quarryStage(bits, bag)
-    if (kind === 'printer' && bag.weighbill === 3) {
+    if (kind === 'ticket' && 'tearTicket' in cmd) {
+      if (s.benchFare !== 'tray' || !s.overnight?.gear || printerTarget(s, walkEye, offBy)?.what !== 'ticket')
+        return modal.close()
+      if (!bag.changeTicket('held', true)) return failed()
+      ambience.forage('rustle', at)
+      render()
+      page.querySelector('[data-leave]').focus({ preventScroll: true })
+    } else if (kind === 'printer' && bag.weighbill === 3) {
       if ('carbonRoll' in cmd || 'face' in cmd) {
         reverse = 'carbonRoll' in cmd
+        if (reverse) bag.learn('roll-back')
         digits = ''
         rejected = false
         ambience.forage('rustle', at)

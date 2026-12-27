@@ -198,3 +198,21 @@ test('each paper stroke has its own roller pass and a pause before the next', ()
   assert.ok(forageLevel('printer', 1.5) > .025 && forageLevel('printer', 0) < .1)
   assert.equal(forageLevel('printer', 6), 0)
 })
+
+test('a quarry ticket feeds once, leaves the earnings sheet readable and respects a cut in power', () => {
+  const s = { ...place(4.2, -2.86), neural: true, hasToken: true, claimStage: 'sent',
+    benchFare: 'tray', hasEarnings: true, claimMark: 'fish', watch: { day: 3 } }
+  const aim = () => printerTarget(s, () => floor + 1.65, () => 0)?.what
+  s.mains = 0
+  assert.ok(!printerApproach(s))
+  assert.equal(aim(), undefined)
+  delete s.mains
+  assert.equal(aim(), 'ticket')
+  assert.ok(printerApproach(s, 2000))
+  assert.ok(!printerApproach(s, 2100))
+  s.benchFare = 'held'
+  assert.equal(aim(), 'earnings')
+  assert.ok(!printerApproach(s, 2500))
+  s.hasEarnings = false
+  assert.equal(aim(), undefined)
+})

@@ -27,6 +27,7 @@ function printerPage(s) {
   if (!story() || !inStudy(s)) return
   if (!s.neural && !s.hasToken && s.claimStage !== 'sent') return 'slip'
   if (s.neural && s.weighbill === 2) return 'printer'
+  if (s.neural && s.benchFare === 'tray') return 'ticket'
   if (s.hasEarnings) return 'earnings'
   if (s.neural && s.weighbill === 3) return 'printer'
 }
@@ -40,14 +41,14 @@ export function printerApproach(s, time = 0) {
   if (!page) return false
   if (page === 'printer') {
     if (s.weighbill === 3 || s.printerCopy && (!s.hasEarnings || s.printerDay === morning)) return false
-  } else if (page === 'earnings' || returning(s)) {
+  } else if (page === 'earnings' || page === 'ticket' || returning(s)) {
     if (s.printerDay === morning) return false
   } else if (s.printerDay || s.claimStage) return false
   const dx = s.x - trayX, dz = s.z - trayZ, d = Math.hypot(dx, dz)
   if (d > 2.15) return false
   if (d > 1.15 && dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw) < d * .5) return false
   if (page === 'printer') s.printerCopy = true
-  if (page === 'slip' || s.hasEarnings) s.printerDay = morning
+  if (page === 'slip' || page === 'ticket' || s.hasEarnings) s.printerDay = morning
   s.printerUntil = time + 3000 / printerRate
   return true
 }
@@ -59,7 +60,7 @@ export function tokenTarget(s, eye, offBy) {
 export function printerTarget(s, eye, offBy) {
   const page = printerPage(s)
   if (!page) return
-  if (page === 'earnings' && s.printerDay !== s.watch?.day && !powered(s)) return
+  if ((page === 'earnings' || page === 'ticket') && s.printerDay !== s.watch?.day && !powered(s)) return
   return deskTarget(s, eye, offBy, printerTray, studyPrinter.x, trayDepth, page)
 }
 
@@ -189,10 +190,10 @@ export function tokenView(scene, reduced = false) {
     if (visible && marks.includes(s.claimMark)) impress(s.claimMark, model)
     // The bed faces away from the desk. Wait for the first glance back.
     const page = printerPage(s), opening = page === 'slip'
-    const report = page === 'earnings', second = page === 'printer'
+    const ticket = page === 'ticket', report = page === 'earnings', second = page === 'printer'
     const morning = s.watch?.day ?? 1
     const fed = fedDay === morning && fedPage === page
-    if (slip) slip.visible = (opening || report) && fed
+    if (slip) slip.visible = (opening || report || ticket) && fed
     if (copy) copy.visible = second && fed
     if (!page) return
     let paper = second ? copy : slip
@@ -200,7 +201,7 @@ export function tokenView(scene, reduced = false) {
     const received = second ? s.printerCopy : s.printerDay === morning
     if (!fed) {
       if (!read && !received) {
-        if ((report || opening && returning(s)) && !powered(s)) return
+        if ((report || ticket || opening && returning(s)) && !powered(s)) return
         if (s.seat || s.seatMotion || s.pitch <= -.14 || Math.hypot(s.x - trayX, s.z - trayZ) > 2.15) return
         const heading = Math.atan2(s.x - trayX, s.z - trayZ)
         if (Math.cos(s.yaw - heading) <= .76) return
@@ -213,7 +214,7 @@ export function tokenView(scene, reduced = false) {
       paper.visible = true
       start = received ? s.printerUntil / 1000 - 3 / printerRate : time
     }
-    if (opening && returning(s)) impress(s.claimMark, paper)
+    if (ticket && marks.includes(s.claimMark) || opening && returning(s)) impress(s.claimMark, paper)
     if (start !== undefined) {
       const t = reduced || read ? 3 : Math.min(3, Math.max(0, (time - start) * printerRate))
       const step = Math.floor(t)

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { OrthographicCamera, PlaneGeometry, Mesh, Vector3 } from 'three'
 import { ownKey, play } from '../src/gameMode.js'
+import { fieldNotes } from '../src/fieldNotes.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { pocket, stampPrice } from '../src/pocket.js'
 import { clues, dayContext, dayPlan } from '../src/questTracker.js'
@@ -66,6 +67,7 @@ test('tracings persist without the device, do not duplicate gear and stay with t
   bag = load()
   assert.equal(bag.portions('pogoda'), 0)
   assert.ok(completeSet(bag.tracings))
+  assert.deepEqual(bag.tracings, ['pogoda', 'watch', 'karta'])
   assert.ok(!bag.punchRoll('286'))
   play('tuesday', 'abdcef123456')
   assert.notEqual(ownKey('pocket.v1'), solo)
@@ -81,8 +83,15 @@ test('the waybill, actual rubbings and a matching order are all needed for one r
   assert.equal(plan(), undefined)
   assert.equal(reverseTab(bag), '')
   assert.ok(bag.fileWeighing(3))
-  assert.match(plan().text[1], /stamps/)
+  const front = dayContext(atHome, bag)
+  assert.doesNotMatch(plan()?.text[1] ?? '', /stamps|reverse/i)
+  assert.equal(carbonNote(bag), '')
   assert.match(reverseTab(bag), /data-carbon-roll/)
+  assert.doesNotMatch(reverseTab(bag), /<svg|data-punch/)
+  assert.ok(bag.learn('roll-back'))
+  assert.notEqual(dayContext(atHome, bag), front)
+  assert.match(plan().text[1], /stamps/)
+  assert.match(reverseTab(bag), /<svg/)
   for (const id of items) {
     assert.equal(bag.punchRoll('286'), false)
     assert.doesNotMatch(reversePage(bag, '', false), /data-punch/)
@@ -131,8 +140,24 @@ test('failed tracing writes are retryable and malformed saved rubbings cannot pr
   assert.equal(load().tracingCount, 2)
 })
 
-test('the feed lines each rubbing up with its perforations without a separate number prompt', () => {
-  const bag = disk({ ...gear, weighbill: 3, tracings: ['watch'] }).load()
+test('the hidden impressions belong to the walker who turned the sheet and last through the next morning', () => {
+  const { load } = disk({ ...gear, weighbill: 3, tracings: ['watch'] })
+  const bag = load()
+  const observed = b => fieldNotes({}, b, 'shift').some(note => note.id === 'roll-back')
+  assert.equal(observed(bag), false)
+  assert.doesNotMatch(carbonNote(bag), /carbonOrder|Map needle|Storm|Стрелка|Гроза/)
+  bag.learn('roll-back')
+  bag.nextDay()
+  const after = load()
+  assert.ok(observed(after))
+  assert.match(carbonNote(after), /carbonOrder/)
+  assert.doesNotMatch(carbonNote(after), /Inventory|инвентар|<b>[28]<\/b>/i)
+  play('tuesday', 'abdcef123456')
+  assert.equal(observed(load()), false)
+})
+
+test('the active die gives a pattern but the press never highlights the matching rubbing', () => {
+  const bag = disk({ ...gear, weighbill: 3, tracings: ['watch'], learned: ['roll-back'] }).load()
   const pins = html => html.match(/<svg class="pinHoles".*?<\/svg>/g)
   const partial = reversePage(bag, '', false)
   assert.equal(pins(partial).length, 4)
@@ -140,17 +165,21 @@ test('the feed lines each rubbing up with its perforations without a separate nu
   for (const id of ['pogoda', 'karta']) assert.ok(bag.traceImprint(id))
   for (const en of [false, true]) {
     if (english !== en) toggleLanguage()
-    for (const [typed, next] of [['', '2'], ['2', '8'], ['28', '6']]) {
+    for (const [typed, next] of [['', 'Map needle|Стрелка'], ['2', 'Storm|Гроза'], ['28', 'Clock|Часы']]) {
       const page = reversePage(bag, typed, false)
       const holes = pins(page)
-      assert.deepEqual(holes.slice(0, 3), holes.slice(3))
+      assert.deepEqual([holes[2], holes[1], holes[0]], holes.slice(3))
       assert.equal(new Set(holes).size, 3)
-      assert.deepEqual([...page.matchAll(/data-punch="(\d)"/g)].map(m => m[1]), ['2', '8', '6'])
-      assert.match(page, new RegExp('data-punch="' + next + '"[^>]*aria-current="step"'))
+      assert.deepEqual([...page.matchAll(/data-punch="(\d)"/g)].map(m => m[1]), ['6', '8', '2'])
+      assert.doesNotMatch(page, /aria-current|Inventory|инвентар/i)
+      assert.match(page, new RegExp('class="feeding"><svg [^>]*aria-label="(' + next + ')'))
+      assert.equal((page.match(/data-fresh/g) ?? []).length, typed ? 1 : 0)
       assert.match(page, /aria-describedby="punchFeed"/)
       assert.doesNotMatch(page, /\/ 3|left to right|слева направо/)
     }
-    assert.match(reversePage(bag, '6', false), /class="smudged"/)
+    assert.match(reversePage(bag, '6', false), /class="smudged" data-fresh/)
+    assert.match(reversePage(bag, '6', false), en ? /carbon slipped/ : /Копирка съехала/)
+    assert.match(reversePage(bag, '2', false), en ? /clean impression/ : /Чёткий оттиск/)
     assert.match(reversePage(bag, '', true), en ? /didn’t line up/ : /не совпали/)
   }
 })

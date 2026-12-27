@@ -1,7 +1,7 @@
 """Run a shift from the quarry rim through the night, meter and home printer."""
 import sys
 from playwright.sync_api import sync_playwright
-from test_bin_route import get_up
+from test_bin_route import get_up, open_bin
 from test_feeder import meter
 from test_ridge_route import today
 from test_strand import browser, errors, go, state, take, until, visit
@@ -50,8 +50,27 @@ def exercise(p, midnight=False):
         p.click('#putBack')
     until(p, 's.watch.day===2 && s.seated')
     get_up(p)
-    # A fresh approach also changes the walk link left in the URL overnight.
-    go(p, 573.15, -1481.5, 573, -1483, 21)
+    if midnight:
+        go(p, 573.15, -1481.5, 573, -1483, 21)
+    else:
+        p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
+        works(p, 'read return ticket', 'ticket')
+        assert weight in p.inner_text('.freightFax') and '20.000' not in p.inner_text('.freightFax')
+        p.click('[data-next-sheet]')
+        assert '5 ₽' in p.inner_text('.returnTotal')
+        p.click('[data-next-sheet]')
+        p.click('[data-tear-ticket]')
+        until(p, "s.phone.benchTicket==='held'")
+        assert not p.locator('[data-tear-ticket]').count()
+        p.click('[data-leave]')
+        objective(p, 'Take the return ticket to a bin')
+        today(p)
+        assert not p.locator('[data-return=bench]').count()
+        p.click('#dismiss')
+        open_bin(p)
+        p.click('[data-board-bench]')
+        until(p, "s.phone.benchTicket==='used' && Math.hypot(s.x-573,s.z+1483)<2.2")
+        assert state(p)['phone']['roubles'] == 5
     objective(p, 'Check the weight')
     works(p, 'take a rubbing', 'scale')
     assert '20.000 kg' in p.text_content('[data-works=scale] output')
@@ -108,7 +127,7 @@ if __name__ == '__main__':
                 localStorage[key+'discoveries.v2'] ??= String(1 | 4 | (1<<24) | (1<<25))
                 localStorage[key+'pocket.v1'] ??= JSON.stringify({
                     neural:true, issued:true, pack:true, food:{karta:1}, clips:{map:'karta'},
-                    signed:['cliff'], stamped:['cliff'], receipt:true, delivered:true, currency:2, roubles:5})
+                    pendingEarnings:[{id:'rest-baikal',count:1,amount:5}], signed:['cliff'], stamped:['cliff'], receipt:true, delivered:true, currency:2, roubles:5})
             }""")
             exercise(visit(c, '?game=tuesday&lang=en'), midnight)
         finally:

@@ -71,12 +71,24 @@ def exercise(p):
 
     p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
     works(p, 'read the printout', 'printer')
-    p.click('[data-carbon-roll]')
-    punch(p, '628')
+    tab = p.locator('[data-carbon-roll]')
+    assert not tab.locator('svg').count()
+    assert 'roll-back' not in state(p)['phone'].get('learned', [])
+    tab.press('Enter')
+    until(p, "s.phone.learned?.includes('roll-back')")
+    buttons = p.locator('[data-punch]')
+    assert buttons.evaluate_all('bs=>bs.map(b=>b.dataset.punch)') == list('628')
+    assert not p.locator('[data-punch][aria-current]').count()
+    buttons.first.press('Enter')
+    p.wait_for_selector('.smudged[data-fresh]')
+    punch(p, '28')
     assert not p.locator('[data-impression]').is_visible()
+    assert 'didn’t line up' in p.inner_text('#punchFeed')
     phone = state(p)['phone']
     assert not phone.get('counterfoil') and phone['roubles'] == 5
-    punch(p, '286')
+    punch(p, '2')
+    p.wait_for_selector('.inked[data-fresh]')
+    punch(p, '86')
     p.wait_for_selector('[data-impression]')
     assert '+2,500 ₽' in p.inner_text('[data-impression]')
     until(p, 's.phone.counterfoil===true && s.phone.roubles===2505')
@@ -88,6 +100,7 @@ def exercise(p):
     check_marks(p, found)
     phone = state(p)['phone']
     assert phone['counterfoil'] is True and phone['roubles'] == 2505
+    assert phone['tracings'] == found and 'roll-back' in phone['learned']
     works(p, 'read the printout', 'printer')
     if p.locator('[data-carbon-roll]').is_visible():
         p.click('[data-carbon-roll]')

@@ -151,6 +151,13 @@ export function quarryStage(bits, bag) {
   return ['meter', 'printer', 'filed'][bag.weighbill - 1]
 }
 
+// The crew shares the cut. Each passenger can tear off one ticket, until
+// they collect their own strip. The permanent map stop is independent.
+export function benchFare(bits, bag) {
+  if (bag && story() && (bits & issued) && !bag.weighbill && quarryStage(bits, bag) === 'collect' &&
+      bag.benchTicket !== 'used') return bag.benchTicket || 'tray'
+}
+
 const workOrders = {
   rim: [['Проверить пересадку', 'Check the transfer'],
     ['На обороте билета указан край карьера «Ровное». Ищи зелёный ящик у каменной пирамидки.',
@@ -400,15 +407,20 @@ export function dayPlan(bits, s, bag, limit = 2) {
   }
   const stage = quarryStage(bits, bag)
   if (stage && workOrders[stage]) {
-    const close = area === 'bench' || stage === 'meter' && station || stage === 'printer' && area === 'flat'
+    const riding = stage === 'collect' && area !== 'bench' && benchFare(bits, bag) === 'held'
+    const close = area === 'bench' || riding || stage === 'meter' && station || stage === 'printer' && area === 'flat'
     const [text, detail] = workOrders[stage]
     const notch = bits & clues.left || bits & clues.right
     const after = { down: clues.dispatch, wait: notch, collect: notch, meter: clues.weighed }[stage]
     if (close || bag.stampCount && (stage === 'collect' || stage !== 'wait' && area !== 'flat' && !station)) order.unshift('quarry')
     else order.push('quarry')
-    add('quarry', after || 0, detail, text)
+    if (riding) {
+      add('quarry', 0, ['На талоне вместо адреса отправителя — весовая. На месте кассы нарисован бак.',
+        'The sender’s address is the quarry scales. The ticket office looks suspiciously like a bin.'],
+        ['Вернуться к весам по талону', 'Take the return ticket to a bin'])
+    } else add('quarry', after || 0, detail, text)
   }
-  if (stage === 'filed' && !bag.counterfoil) {
+  if (stage === 'filed' && bag.knows('roll-back') && !bag.counterfoil) {
     const ready = bag.tracingCount === 3
     if (area === 'flat' || ready) order.unshift('imprint')
     else order.push('imprint')
@@ -477,7 +489,7 @@ export function questRows(bits, s, bag) {
 
 export function dayContext(s, bag) {
   return [neighbourhood(s), bag.focusLead, canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
-    bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
+    bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.benchTicket, bag.knows('roll-back'), bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
     bag.claimStage, s.watch?.day > bag.checkedDate, bag.knows('post-line'), bag.tokenOpen, bag.railway, bag.matched, bag.bay, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),
     bag.noted.devices.has(dialId), !!bag.portions(wireId), !!(bag.portions(mapperId) || bag.portions(hookId) || bag.portions(wireId) || bag.portions(dialId))].join()

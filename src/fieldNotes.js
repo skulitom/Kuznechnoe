@@ -130,6 +130,8 @@ function observed(s, bag, keep) {
     ['Один импульс. В карьере 23:59:59, на подстанции уже 06:00.', 'The same pulse reads 23:59:59 at the quarry and 06:00 at the substation.'])
   note(bag.weighbill >= 3, 'shift', 'print', ['Накладная', 'Waybill'],
     ['С карьера списали 18 часов. Кузнечному выдали один вторник. Подпись моя.', 'The quarry was debited 18 hours. Kuznechnoe was issued one Tuesday. My handwriting.'])
+  note(knows('roll-back') || bag.counterfoil, 'shift', 'roll-back', ['На пальцах', 'Carbon fingers'],
+    ['На обороте накладной три вмятины. Теперь у меня на пальцах три синих значка.', 'Three dents on the back of the waybill. I now have three blue symbols on my fingertips.'])
   note(bag.counterfoil, 'shift', 'counterfoil', ['Подъём № 7', 'Lift 7'],
     ['Ход клети — ноль. Ход поверхности — 40,05 м вверх. Что тогда стоит на месте?', 'Cage travel zero. Surface travel 40.05 m upwards. Which one is standing still?'])
   note(bag.railway >= 1, 'rail', 'outbound', ['Туда', 'Outbound'],
