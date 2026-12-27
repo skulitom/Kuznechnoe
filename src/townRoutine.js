@@ -2,10 +2,11 @@ import { clockInLids } from './binReply.js'
 import { oldSet } from './litterPlan.js'
 import { spot, tableTop, teapotAt } from './teaPlan.js'
 import { flatStep } from './flatPlan.js'
-import { calendarAt } from './wallCalendar.js'
+import { gravelDeparture, morningCollection } from './storyClock.js'
+import { calendarSound, pinnedTrains } from './wallCalendar.js'
 
 const kitchen = spot(teapotAt, tableTop)
-const breakfast = 6 * 60 + 14, collection = 8 * 60 + 30, shot = 10 * 60, low = 12 * 60 + 20
+const breakfast = 6 * 60 + 14, shot = 10 * 60, low = 12 * 60 + 20
 
 // The hands set the appointment. Impacts and the page in flight take the
 // same time on every watch. Joining, loading or setting the hands should
@@ -13,21 +14,26 @@ const breakfast = 6 * 60 + 14, collection = 8 * 60 + 30, shot = 10 * 60, low = 1
 export function townRoutine(s, bins, sound, quarry, reduced) {
   const watch = s.watch
   let day = watch.day, high = watch.minutes
-  let clink = Infinity, shake = Infinity, voltage = Infinity, paper = Infinity
+  let clink = Infinity, shake = Infinity, voltage = Infinity, paper = Infinity, train = Infinity
   const home = () => s.mode === 'walk' && s.stairStep === flatStep
   const replyAt = () => day === 2 ? 2.12 : .45
   function step(dt, host) {
     const now = watch.minutes
-    if (day !== watch.day) {
+    const dawn = day !== watch.day
+    if (dawn) {
       day = watch.day
       high = now
-      clink = shake = voltage = paper = Infinity
+      clink = shake = voltage = paper = train = Infinity
     }
     const crossed = minute => high < minute && minute <= now && now - minute < 3
     if (crossed(breakfast)) clink = 0
-    if (crossed(collection) && s.mode === 'walk' && !s.lidResponse && !s.replyFrom && !s.knock && !s.benchFare &&
+    const depart = high < gravelDeparture && now >= gravelDeparture
+    const collect = high < morningCollection && now >= morningCollection
+    if (crossed(gravelDeparture) && !reduced) train = 0
+    if (crossed(morningCollection) && s.mode === 'walk' && !s.lidResponse && !s.replyFrom && !s.knock && !s.benchFare &&
         Math.hypot(s.x - oldSet.x, s.z - oldSet.z) < 28) {
       s.lidResponse = clockInLids(bins, oldSet)
+      if (s.lidResponse) s.lidResponse.scheduled = true
     }
     if (crossed(shot) && host) quarry.scheduled()
     if (crossed(low)) voltage = 0
@@ -36,23 +42,28 @@ export function townRoutine(s, bins, sound, quarry, reduced) {
     if (clink < 3 && home()) {
       const hits = beat => clink <= beat && clink + dt > beat
       if (hits(1.12) || hits(1.45)) sound('glassTap', kitchen, .72)
-      if (day > 1 && hits(replyAt())) sound('knock', calendarAt, .42)
+      if (day > 1 && hits(replyAt())) sound('knock', calendarSound(s, this.paper), .42)
     }
     const before = this.jolt, lift = this.lift
     clink += dt
     paper += dt
+    train += dt
     voltage += dt
     shake += dt
     if (shake < 1.9 && home() && ((shake >= .47 && shake - dt < .47) || (shake >= .75 && shake - dt < .75)))
       sound('clink', kitchen)
-    return before !== this.jolt || lift !== this.lift || paper < .65 + dt
+    return dawn || depart || collect || before !== this.jolt || lift !== this.lift ||
+      paper < .65 + dt || (train < 3.45 + dt && home())
   }
   return {
     step,
     // The same blast arrives over the existing walk connection on guests.
     shudder() { shake = 0 },
     turnPage() { paper = 0 },
-    get paper() { return Math.min(1, paper / .65) },
+    get paper() { return reduced ? 1 : Math.min(1, paper / .65) },
+    get departed() { return high >= gravelDeparture },
+    get collection() { return high >= morningCollection },
+    get inkTravel() { return this.departed ? Math.min(1, train / 3.45) : 0 },
     get lift() {
       const t = clink - replyAt()
       if (day === 1 || reduced || t < 0 || t >= .64 || !home()) return 0
@@ -68,10 +79,13 @@ export function townRoutine(s, bins, sound, quarry, reduced) {
       const t = clink - (clink < 1.45 ? 1.12 : 1.45)
       return t >= 0 && t < .33 ? .002 * Math.sin(33 * t) * (1 - t / .33) : 0
     },
-    status: () => ({
-      day: watch.day, rings: Math.min(3, watch.day),
-      torn: s.calendar?.day === watch.day, pages: s.calendar?.count ?? 0,
-      shake: shake < 2 ? 1 - shake / 2 : 0,
-    }),
+    status() {
+      return {
+        day: watch.day, rings: Math.min(3, watch.day),
+        torn: s.calendar?.day === watch.day, pages: s.calendar?.count ?? 0,
+        departed: this.departed, collection: this.collection, pinnedTrains: pinnedTrains(s.calendar),
+        shake: shake < 2 ? 1 - shake / 2 : 0,
+      }
+    },
   }
 }

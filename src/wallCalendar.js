@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { merge, part, plain } from './foodParts.js'
+import { gravelDeparture } from './storyClock.js'
 import { story } from './gameMode.js'
 import { stairBay, stairLocal, halfWidth } from './stairPlan.js'
 import { spot } from './teaPlan.js'
@@ -19,12 +20,12 @@ export function calendarTarget(s, eye, offBy) {
 }
 
 // Small two-colour print with the same misprint on every leaf.
+const red = '#b63526', blue = '#1c5262', cream = '#f8e7bf'
 function print() {
   const paper = document.createElement('canvas')
   paper.width = 384
   paper.height = 480
   const c = paper.getContext('2d')
-  const red = '#b63526', blue = '#1c5262', cream = '#f8e7bf'
   const block = (x, y, w, h, color) => { c.fillStyle = color; c.fillRect(x, y, w, h) }
   const text = (word, y, size, color, family = 'serif') => {
     c.fillStyle = color
@@ -36,36 +37,98 @@ function print() {
   block(0, 0, 384, 73, blue)
   text('И Ю Н Ь', 56, 49, cream)
   text('14', 313, 302, red)
-  block(183, 215, 16, 4, cream)
+  block(241, 246, 15, 5, cream)
+  block(252, 250, 6, 4, cream)
   block(30, 329, 324, 4, red)
   text('ВТОРНИК', 382, 47, blue, 'sans-serif')
-  // The sun, telegraph wires and the row of five hoppers below the type.
+  // The little station board is printed underneath the rolling stock.
   c.fillStyle = red
   c.beginPath()
-  c.arc(301, 446, 38, 0, Math.PI * 2)
+  c.arc(316, 439, 31, 0, Math.PI * 2)
   c.fill()
-  for (let i = 0; i < 5; i++) {
-    const x = 52 + 57 * i
-    block(x, 435, 52, 19, blue)
-    block(x + 7, 454, 8, 6, blue)
-    block(x + 37, 454, 8, 6, blue)
-    block(x + 8, 437, 3, 14, cream)
-    block(x + 40, 437, 3, 14, cream)
-  }
-  for (const x of [38, 151, 265, 350]) {
+  for (const x of [33, 93, 275, 350]) {
     block(x - 2, 404, 5, 58, blue)
-    block(x - 10, 411, 20, 4, blue)
+    block(x - 10, 410, 20, 4, blue)
   }
-  block(36, 416, 316, 2, blue)
+  block(30, 414, 322, 2, blue)
+  const two = n => String(n).padStart(2, '0')
+  text(two(Math.floor(gravelDeparture / 60)) + ':' + two(gravelDeparture % 60), 454, 42, blue, 'sans-serif')
   block(0, 460, 384, 20, blue)
   for (let i = 0; i < 26; i++) block(i * 15, 4, 8, 3, cream)
+  return texture(paper)
+}
+
+function texture(paper) {
   const map = new T.CanvasTexture(paper)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
   return map
 }
 
+// A narrow second pass of ink. Move only the printed strip so that the
+// stock, the sun and the station board don't need repainting on each frame.
+function freightInk() {
+  const strip = document.createElement('canvas')
+  strip.width = 384
+  strip.height = 48
+  const c = strip.getContext('2d')
+  const block = (x, y, w, h, color = blue) => { c.fillStyle = color; c.fillRect(x, y, w, h) }
+  block(119, 5, 245, 38, cream)
+  const wheel = x => {
+    c.fillStyle = blue
+    c.beginPath()
+    c.arc(x, 43, 5, 0, Math.PI * 2)
+    c.fill()
+  }
+  block(25, 34, 340, 5)
+  block(28, 11, 53, 23)
+  block(34, 5, 43, 7)
+  block(32, 15, 10, 8, cream)
+  block(68, 15, 9, 8, cream)
+  block(27, 27, 55, 4, red)
+  block(23, 19, 5, 6, red)
+  wheel(36)
+  wheel(72)
+  for (let i = 0; i < 6; i++) {
+    const x = 87 + 47 * i
+    if (i !== 2 && i !== 4) {
+      block(x + 4, 11, 34, 4)
+      block(x + 11, 7, 19, 5)
+    }
+    block(x, 15, 42, 21)
+    for (const bar of [5, 19, 33]) block(x + bar, 18, 3, 14, cream)
+    wheel(x + 7)
+    wheel(x + 35)
+  }
+  block(365, 19, 5, 9, red)
+  return texture(strip)
+}
+
+function moveInk(leaf, travel) {
+  const ink = leaf.children[0]
+  if (ink.userData.travel === travel) return
+  ink.userData.travel = travel
+  ink.visible = travel < 1
+  if (!ink.visible) return
+  ink.position.x = -.096 * travel
+  ink.scale.x = 1 - travel
+  const uv = ink.geometry.attributes.uv
+  uv.setX(0, travel)
+  uv.setX(2, travel)
+  uv.needsUpdate = true
+}
+
 const pins = [[-.227, .016, -.07], [-.43, -.028, .095], [-.632, .025, -.05]]
+const pinX = -.071
+export const pinnedTrains = record => ((1 << (record?.count ?? 0)) - 1) & ~(record?.empty ?? 0)
+
+export function calendarSound(s, progress) {
+  if (s.calendar?.day !== s.watch.day) return calendarAt
+  const [x, y] = pins[s.calendar.count - 1]
+  const t = T.MathUtils.smoothstep(progress, 0, 1), curl = Math.sin(t * Math.PI)
+  return spot([6.28 + .019 * t - .14 * curl, -1.602 - x * t], 1.73 + y * t - .09 * curl)
+}
+
 function make() {
   const board = [], brass = 0xd59a45
   const box = (x, y, z, w, h, d, tint) => board.push(part(new T.BoxGeometry(w, h, d), tint).translate(x, y, z))
@@ -76,15 +139,22 @@ function make() {
   for (const x of [-.084, .084]) box(x, .132, .011, .008, .011, .005, brass)
   const tack = (x, y, z) => part(new T.SphereGeometry(.009, 12, 8), brass).translate(x, y, z)
   board.push(tack(0, .168, -.012))
-  for (const [x, y, a] of pins)
-    board.push(tack(x - .067 - .102 * Math.sin(a), y + .102 - .067 * Math.sin(a), -.018))
+  for (const [x, y, a] of pins) {
+    for (const edge of [-.101, .102]) {
+      board.push(tack(x + pinX * Math.cos(a) - edge * Math.sin(a), y + edge * Math.cos(a) + pinX * Math.sin(a), -.018))
+    }
+  }
   const stand = new T.Mesh(merge(board), plain())
   stand.position.copy(calendarAt)
   stand.rotation.y = -stairBay.angle - Math.PI / 2
   const stock = new T.MeshLambertMaterial({ map: print(), side: T.DoubleSide, emissive: 0x2e2519 })
   const paper = new T.PlaneGeometry(.192, .24, 1, 10)
+  const blueInk = new T.MeshLambertMaterial({ map: freightInk(), alphaTest: .42, emissive: 0x2e2519 })
   const leaves = Array.from({ length: 4 }, () => {
     const page = new T.Mesh(paper, stock)
+    const ink = new T.Mesh(new T.PlaneGeometry(.192, .024), blueInk)
+    ink.position.set(0, -.098, .0007)
+    page.add(ink)
     stand.add(page)
     return page
   })
@@ -107,7 +177,11 @@ export function calendarView(scene, reduced = false) {
     const torn = s.calendar?.day === s.watch.day
     leaves[0].visible = !torn
     // Keep the upper edge under the binding as the loose sheet lifts.
-    const lift = s.routine?.lift ?? 0
+    const lift = reduced ? 0 : s.routine?.lift ?? 0
+    const travel = s.routine?.inkTravel ?? 0
+    const run = reduced && s.routine?.departed ? 1 : travel * travel * (2 - travel)
+    const caught = pinnedTrains(s.calendar)
+    moveInk(leaves[0], run)
     leaves[0].rotation.x = -lift
     leaves[0].position.set(0, .12 * (1 - Math.cos(lift)), .12 * Math.sin(lift))
     const count = s.calendar?.count ?? 0
@@ -116,10 +190,16 @@ export function calendarView(scene, reduced = false) {
       leaf.visible = i < count
       if (!leaf.visible) continue
       const [x, y, a] = pins[i]
-      const progress = !reduced && torn && i === count - 1 ? s.routine?.paper ?? 1 : 1
+      const current = torn && i === count - 1
+      const progress = !reduced && current ? s.routine?.paper ?? 1 : 1
       const t = T.MathUtils.smoothstep(progress, 0, 1), curl = Math.sin(t * Math.PI)
-      leaf.position.set(x * t, y * t - .09 * curl, .14 * curl - .019 * t)
-      leaf.rotation.set(.54 * curl, -.22 * curl, a * t - .28 * curl)
+      // The free edge pivots around the line of the two tacks.
+      const swing = current ? lift * t : 0
+      const shift = pinX * (1 - Math.cos(swing))
+      leaf.position.set(x * t + shift * Math.cos(a), y * t - .09 * curl + shift * Math.sin(a),
+        .14 * curl - .019 * t - pinX * Math.sin(swing))
+      leaf.rotation.set(.54 * curl - (current ? lift * (1 - t) : 0), -.22 * curl - swing, a * t - .28 * curl, 'ZXY')
+      moveInk(leaf, caught & (1 << i) ? 0 : current ? run : 1)
     }
   }
 }

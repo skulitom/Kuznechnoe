@@ -1,10 +1,10 @@
 import { Frustum, Group, MathUtils, Matrix4, Quaternion, Sphere, Vector3 } from 'three'
 import { story } from './gameMode.js'
+import { gravelDeparture as departure, morningCollection as ordinaryFrom } from './storyClock.js'
 import { throughTrainModel, freightLength } from './throughTrainModel.js'
 import { locomotiveLight } from './locomotiveLight.js'
 
 const yardSpeed = 10, lineSpeed = 15, traction = .24, brake = .52
-const departure = 7 * 60 + 15, ordinaryFrom = 8 * 60 + 30
 
 // The service leaves the north approach 25 seconds from the crossing.
 // The clock starts it, but a faster watch never speeds up the wheels.

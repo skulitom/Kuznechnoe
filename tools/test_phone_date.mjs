@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { badges } from '../src/badges.js'
 import { play } from '../src/gameMode.js'
 import { toggleLanguage } from '../src/language.js'
 import { pocket } from '../src/pocket.js'
 import { element, installPageImports } from './pageParts.mjs'
 
-test('only opening Phone home counts as checking its calendar', async t => {
+async function handset(t) {
   t.mock.timers.enable({ apis: ['setInterval'] })
   const hooks = installPageImports()
   globalThis.document = { documentElement: {} }
@@ -13,7 +14,6 @@ test('only opening Phone home counts as checking its calendar', async t => {
   const { makePhone } = await import('../src/phone.js')
   play('tuesday')
   const bag = pocket(() => {}, () => ({ getItem: () => null, setItem() {} }), null)
-  const check = t.mock.method(bag, 'observeDate')
   const s = { mode: 'walk', planted: [], watch: { day: 1, time: '08:00' } }
   const screen = element(), modal = element()
   screen.querySelectorAll = modal.querySelectorAll = () => []
@@ -35,6 +35,12 @@ test('only opening Phone home counts as checking its calendar', async t => {
     delete globalThis.document
     delete globalThis.matchMedia
   })
+  return { bag, phone, screen, s, close }
+}
+
+test('only opening Phone home counts as checking its calendar', async t => {
+  const { bag, phone, screen, s, close } = await handset(t)
+  const check = t.mock.method(bag, 'observeDate')
   phone.open('inventory')
   t.mock.timers.tick(1000)
   assert.equal(check.mock.callCount(), 0)
@@ -58,4 +64,43 @@ test('only opening Phone home counts as checking its calendar', async t => {
   phone.open()
   assert.doesNotMatch(screen.innerHTML, /Tue, 14 Jun/)
   assert.equal(check.mock.callCount(), 2)
+})
+
+test('the story phone reveals hints from discoveries while keeping every achievement in the totals', async t => {
+  const { bag, phone, screen, s } = await handset(t)
+  toggleLanguage()
+  t.after(toggleLanguage)
+  const view = page => {
+    phone.open(page)
+    return screen.innerHTML
+  }
+  const ids = ['radio', 'rare', 'quarry', 'secret']
+  const veteran = pocket(() => {}, () => ({ getItem: () => JSON.stringify({ earned: ids }) }), null)
+  assert.ok(ids.every(veteran.revealed))
+  const hidden = view('achievements')
+  assert.doesNotMatch(hidden, /data-badge="(radio|rare|quarry|secret)"/)
+  assert.equal(hidden.match(/data-badge=|aria-hidden="true">\?<\/i>/g).length, Object.keys(badges).length)
+  const hint = view('secrets')
+  assert.match(hint, /three spokes/)
+  assert.doesNotMatch(hint, /Solnishko|starship|prompt appears/)
+  assert.equal(bag.checkedDate, 0)
+
+  play('explore')
+  const watch = s.watch
+  delete s.watch
+  assert.ok(ids.every(bag.revealed))
+  assert.match(view('secrets'), /Solnishko/)
+  play('tuesday')
+  s.watch = watch
+  bag.taste('rezistory')
+  assert.deepEqual(ids.filter(bag.revealed), ['radio'])
+  bag.visit('quarry')
+  bag.observeDate(1)
+  assert.deepEqual(ids.filter(bag.revealed), ['radio', 'quarry'])
+  bag.observeDate(2)
+  assert.ok(bag.revealed('rare'))
+  bag.discover('granite')
+  assert.ok(ids.every(bag.revealed))
+  assert.match(view('secrets'), /granite starship/)
+  assert.match(view('achievements'), /First contact/)
 })

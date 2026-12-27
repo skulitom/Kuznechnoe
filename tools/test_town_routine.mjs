@@ -178,3 +178,52 @@ test('reduced motion keeps the sounds and softens the 12:20 dip, which never cut
     assert.equal(s.mains, 1)
   }
 })
+
+test('a knock lands on the sheet that was actually torn, including with reduced motion', () => {
+  for (const reduced of [false, true]) {
+    const { watch, s, step, to, heard, routine } = town({ reduced })
+    watch.dawn(false)
+    step(0)
+    to(6, 14)
+    s.calendar = { day: 2, count: 2 }
+    routine.turnPage()
+    for (let i = 0; i < 135; i++) step(1 / 60)
+    const knock = heard.at(-1)
+    assert.equal(knock.name, 'knock')
+    assert.deepEqual(knock.at, spot([6.28 + .019, -1.602 + .43], 1.73 - .028))
+    assert.equal(routine.lift === 0, reduced)
+  }
+})
+
+test('ink follows the same departure on every watch and late arrivals find the paper without a replay', () => {
+  for (const tier of [0, 1, 2]) {
+    const { s, watch, routine, step, to } = town({ tier })
+    to(7, 14)
+    assert.ok(!routine.departed && !routine.collection)
+    to(7, 15)
+    assert.ok(routine.departed && !routine.collection)
+    assert.equal(routine.inkTravel, 0)
+    step(1.725)
+    assert.equal(routine.inkTravel, .5)
+    step(2)
+    assert.equal(routine.inkTravel, 1)
+    Object.assign(s, yard)
+    to(8, 30)
+    assert.ok(s.lidResponse.scheduled && routine.collection)
+    assert.equal(watch.time, '08:30')
+    const resumed = town({ row: watch.row(), tier })
+    assert.equal(resumed.routine.inkTravel, 1)
+    assert.ok(resumed.routine.collection && !resumed.s.lidResponse)
+    watch.set('daytime')
+    step(0)
+    watch.set('morning')
+    step(0)
+    assert.ok(routine.departed && routine.collection)
+    watch.dawn(false)
+    step(0)
+    assert.ok(!routine.collection && !routine.departed && !routine.inkTravel)
+  }
+  const still = town({ reduced: true })
+  still.to(7, 15)
+  assert.equal(still.routine.inkTravel, 1)
+})

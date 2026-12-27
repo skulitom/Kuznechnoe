@@ -4,6 +4,7 @@ import { carbonInk } from './carbonInk.js'
 import { binKey, marks } from './claimPlan.js'
 import { merge, part, plain } from './foodParts.js'
 import { story } from './gameMode.js'
+import { oldSet } from './litterPlan.js'
 
 // After the slide on the old set has moved, the nearest two covers
 // answer in turn. Each clack lands on the frame the cover drops shut.
@@ -27,11 +28,12 @@ export const knockBeats = [.16, .38]
 
 // The paper lifts a little as you approach. Use the actual out-facing rim,
 // so that turning toward one cover doesn't move the whole row.
-function approach(scene, s, source) {
+function approach(scene, s, source, only) {
   if (!Number.isFinite(s.yaw)) return
   const lookX = -Math.sin(s.yaw), lookZ = -Math.cos(s.yaw)
   let best, lift = 0
   for (const m of lidMounts(scene) ?? []) {
+    if (only && m !== only) continue
     const x = m.pose.elements[12] - s.x, z = m.pose.elements[14] - s.z
     const d2 = x * x + z * z
     if (d2 >= 25 || !d2 || m.key === source) continue
@@ -47,7 +49,7 @@ function approach(scene, s, source) {
 
 function coverView(scene, reduced) {
   const frame = { raised: undefined, angle: 0, changed: false }
-  return (s, source, ride) => {
+  return (s, source, ride, sample) => {
     const response = s && !source && !ride ? s.lidResponse : null
     const tap = response?.taps.find(({ beat }) => response.age >= beat - .52 && response.age < beat)
     let mount, angle = 0
@@ -68,8 +70,8 @@ function coverView(scene, reduced) {
           const first = age < one, t = first ? age / one : (age - one) / (two - one)
           angle = (first ? .35 : .61) * 4 * t * (1 - t)
         }
-      } else if (!ride && (s.claimStage === 'slip' || s.claimStage === 'posted')) {
-        const near = approach(scene, s, source)
+      } else if (!ride && !response?.scheduled && (sample || s.claimStage === 'slip' || s.claimStage === 'posted')) {
+        const near = approach(scene, s, source, s.claimStage ? undefined : sample)
         if (near) {
           mount = near.mount
           angle = near.angle * (s.knock ? T.MathUtils.smoothstep(s.knock.age, two, .82) : 1)
@@ -102,7 +104,15 @@ function ticket(mark, parcel, chair = false) {
     line(0, 108, 132, 7, parcel ? red : blue)
     line(0, 15, 132, 2, blue)
     if (marks.includes(mark)) parts.push(carbonInk(mark).scale(1.2 * side, 1.2, 1).translate(-33 * side, 62, z))
-    if (chair) {
+    if (!mark && !parcel && !chair) {
+      // Same flap as the envelope hanging directly below. No personal mark.
+      line(0, 61, 90, 52, blue)
+      line(0, 61, 79, 41, 0xffedc2, .55)
+      for (const sign of [-1, 1])
+        parts.push(part(new T.BoxGeometry(53, 6, .5), blue).rotateZ(.62 * sign)
+          .translate(21 * sign, 70, z + side * 1.1))
+      line(0, 55, 12, 12, red, 1.7)
+    } else if (chair) {
       line(18, 62, 6, 62, blue)
       line(36, 82, 36, 20, 0xa8723c)
       line(36, 82, 36, 4, red, .4)
@@ -123,11 +133,55 @@ function ticket(mark, parcel, chair = false) {
   return merge(parts).scale(.001, .001, .001).translate(-.009, .014, -.012)
 }
 
+// The first lid swallows the sample as it shuts. The second keeps it in
+// view for late arrivals, until this walker posts their own drawing.
+function lidsAndCollection(scene, reduced) {
+  let pair, sheet
+  const cover = coverView(scene, reduced)
+  const tilt = new T.Matrix4()
+  return (s, source, ride) => {
+    const response = s && s.lidResponse
+    const ready = s && s.routine?.collection && !source && !s.benchFare && !s.knock &&
+      (!s.claimStage || s.claimStage === 'slip') && !s.hasToken && !s.neural &&
+      (!response || response.scheduled) && (s.x - oldSet.x) ** 2 + (s.z - oldSet.z) ** 2 < 32 ** 2
+    if (ready) pair ??= clockInLids(lidMounts(scene), oldSet)?.taps
+    let mount, lift = 1
+    if (ready && pair?.length === 2) {
+      const [first, second] = pair
+      const age = response?.age ?? Infinity
+      const start = age < first.beat ? first : second
+      const elapsed = age - (start.beat - .52)
+      if (elapsed >= 0) {
+        mount = start.bin
+        if (!reduced) {
+          lift = T.MathUtils.smoothstep(elapsed, 0, .24)
+          if (start === first) lift *= 1 - T.MathUtils.smoothstep(elapsed, .35, .52)
+        }
+      }
+    }
+    const frame = cover(s, source, ride, mount)
+    if (sheet) sheet.visible = !!mount
+    if (!mount) return frame
+    if (!sheet) {
+      sheet = new T.Mesh(ticket(), plain())
+      sheet.name = 'collection sheet'
+      sheet.matrixAutoUpdate = false
+      scene.add(sheet)
+    }
+    const raised = mount === frame.raised
+    if (raised) mount.mesh.getMatrixAt(mount.index, sheet.matrix)
+    else sheet.matrix.copy(mount.pose)
+    sheet.matrix.multiply(tilt.makeRotationX(-1.49 + 1.14 * lift + (raised ? frame.angle * .55 : 0)))
+    sheet.matrixWorldNeedsUpdate = true
+    return frame
+  }
+}
+
 // The paper travels with the actual cover, including the raised railway
 // platform. Copies are local to a walker, just like the contents of the bin.
 export function binReplyView(scene, reduced) {
   const copies = [], tilt = new T.Matrix4()
-  const cover = coverView(scene, reduced)
+  const cover = lidsAndCollection(scene, reduced)
   const still = new T.Matrix4().makeRotationX(-.35)
   let shape, fare, lastMark, lastParcel, from, x, z, animated, boarding
   return s => {

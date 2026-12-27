@@ -2961,7 +2961,8 @@ function interact(expected) {
       ? tr('Оба рукава сошлись на комнатной температуре.', 'Both sleeves have agreed on room temperature.')
       : tr('Латунный талон втянулся в шов.', 'The seam swallowed the brass ticket.')))
   } else if (kind === 'calendar') {
-    if (turningDay || friends.waiting || !calendarTarget(s, walkEye, offBy) || !bag.tearPage(s.watch.day)) return
+    if (turningDay || friends.waiting || !calendarTarget(s, walkEye, offBy) ||
+        !bag.tearPage(s.watch.day, s.routine.departed)) return
     ambience.forage('rustle', at)
     s.routine.turnPage()
     dirty = true

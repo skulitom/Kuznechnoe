@@ -79,7 +79,7 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
       : short ? tr(`Не хватает ${short}. Ищи купюры или сдавай пустую тару.`,
         `You need ${short} more. Find banknotes or recycle empties.`)
       : s.canvas && part === 'top' ? tr('Верх виден без брезентовой куртки. Сними её в инвентаре.', 'Your canvas jacket covers this top. Take it off in Inventory.')
-      : buy ? tr('Покупка останется у тебя и завтра.', 'Yours to keep, even after midnight.')
+      : buy ? tr('После покупки вещь останется в гардеробе.', 'Once you buy it, it stays in your wardrobe.')
       : on ? tr('Выбери другую вещь, чтобы примерить её.', 'Select another piece to try it on.')
       : tr('Переодеться можно в инвентаре.', 'You can change clothes in Inventory.')
     action.disabled = on || !available || !!short

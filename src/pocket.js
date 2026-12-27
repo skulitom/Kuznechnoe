@@ -616,6 +616,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const pinned = data.calendar
   let calendar = story() && validDay(pinned?.day) && [1, 2, 3].includes(pinned.count) && pinned.count <= pinned.day
     ? { day: pinned.day, count: pinned.count } : undefined
+  // Older saves had the full illustration on every sheet.
+  if (calendar && Number.isInteger(pinned.empty) && pinned.empty > 0 && pinned.empty < 1 << calendar.count)
+    calendar.empty = pinned.empty
   let banknotes = story() && validDay(pickups?.day) && Number.isInteger(pickups.mask) &&
     pickups.mask > 0 && pickups.mask < (1 << noteValues.length)
     ? { day: pickups.day, mask: pickups.mask } : null
@@ -1162,7 +1165,16 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // A clue opens the case without tearing paper off either poster.
   const knownCats = () => albumCats.filter(c => !c.hidden || heard.has(c.name) || petted.has(c.name) || (tishkaTrail && c.name === 'Tishka'))
   // Whether the phone tells about an achievement yet.
-  const revealed = id => earned.has(id) || !sealed.has(id) && !(collected.has(id) && !tally[id]())
+  function revealed(id) {
+    if (earned.has(id)) return true
+    if (story()) {
+      if (id === 'radio') return parts() > 0
+      if (id === 'rare') return noticedRepeat
+      if (id === 'quarry') return visited.has('quarry')
+      if (id === 'secret') return found.has('granite')
+    }
+    return !sealed.has(id) && (!collected.has(id) || tally[id]() > 0)
+  }
   function discover(id) {
     if (!secretIds.includes(id) || found.has(id)) return
     found.add(id)
@@ -1386,9 +1398,11 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get noticedRepeat() { return noticedRepeat },
     get checkedDate() { return checkedDate },
     get calendar() { return calendar },
-    tearPage(day) {
+    tearPage(day, departed = false) {
       if (!story() || !validDay(day) || day <= (calendar?.day ?? 0)) return false
-      calendar = { day, count: Math.min(3, (calendar?.count ?? 0) + 1) }
+      const count = Math.min(3, (calendar?.count ?? 0) + 1), bit = 1 << (count - 1)
+      const empty = ((calendar?.empty ?? 0) & ~bit) | (departed ? bit : 0)
+      calendar = { day, count, ...(empty && { empty }) }
       // Looking at the wall never records a reading. Taking a leaf does.
       if (noticedRepeat || day <= checkedDate) save()
       else this.observeDate(day)

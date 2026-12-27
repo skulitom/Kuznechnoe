@@ -5,7 +5,7 @@ import { flatStep } from '../src/flatPlan.js'
 import { play } from '../src/gameMode.js'
 import { pocket } from '../src/pocket.js'
 import { spot } from '../src/teaPlan.js'
-import { calendarAt, calendarTarget, calendarView } from '../src/wallCalendar.js'
+import { calendarAt, calendarSound, calendarTarget, calendarView, pinnedTrains } from '../src/wallCalendar.js'
 import { installCanvas } from './pageParts.mjs'
 
 installCanvas()
@@ -90,4 +90,68 @@ test('aim at the paper in the study to take a page, with a fresh leaf above the 
   assert.ok(!bag.noticedRepeat)
   show({ ...s, mode: 'map' })
   assert.ok(!stand.visible)
+})
+
+test('the brass pin catches an early train, and a later page keeps the empty track in the same save', () => {
+  const load = file(), other = file()
+  const early = load(), late = other()
+  assert.ok(early.tearPage(1, false))
+  assert.ok(late.tearPage(1, true))
+  assert.equal(pinnedTrains(load().calendar), 1)
+  assert.equal(pinnedTrains(other().calendar), 0)
+  assert.ok(!late.tearPage(1, false))
+  assert.equal(pinnedTrains(other().calendar), 0)
+  for (const [day, departed, mask] of [[2, true, 1], [3, false, 5], [4, true, 1], [5, false, 5]]) {
+    assert.ok(load().tearPage(day, departed))
+    assert.equal(pinnedTrains(load().calendar), mask)
+  }
+  for (const empty of [undefined, -1, 4, '1', .5, 1 << 24])
+    assert.equal(pinnedTrains(file({ calendar: { day: 2, count: 2, empty } })().calendar), 3)
+})
+
+test('the train is cropped at the edge of its page, never on an earlier pin', () => {
+  const s = room(), scene = new T.Scene(), show = calendarView(scene)
+  s.watch.day = 3
+  s.calendar = { day: 2, count: 2, empty: 2 }
+  s.routine = { inkTravel: 0 }
+  show(s)
+  const [book, first, second, last] = scene.children[0].children
+  const ink = page => page.children[0]
+  assert.ok(ink(first).visible && !ink(second).visible && ink(book).visible)
+  s.routine.inkTravel = .5
+  show(s)
+  const moving = ink(book)
+  assert.ok(moving.scale.x > 0 && moving.scale.x < 1)
+  assert.equal(moving.position.x - .096 * moving.scale.x, -.096)
+  assert.equal(moving.geometry.attributes.uv.getX(0), 1 - moving.scale.x)
+  assert.equal(ink(first).scale.x, 1)
+  // Taking it in mid-departure can't freeze a half-train.
+  s.calendar = { day: 3, count: 3, empty: 6 }
+  show(s)
+  assert.ok(last.visible && !book.visible)
+  assert.equal(ink(last).scale.x, moving.scale.x)
+  s.routine.inkTravel = 1
+  show(s)
+  assert.ok(ink(first).visible && !ink(last).visible && !ink(second).visible)
+})
+
+test('a torn sheet carries the knock, pivoting on its pins without lifting earlier pages', () => {
+  const s = room(), scene = new T.Scene(), show = calendarView(scene)
+  s.watch.day = 3
+  s.calendar = { day: 3, count: 3 }
+  s.routine = { lift: 0 }
+  for (const paper of [0, .25, .5, .9, 1]) {
+    s.routine.paper = paper
+    show(s)
+    const sheet = scene.children[0].children[3]
+    assert.ok(sheet.getWorldPosition(new T.Vector3()).distanceTo(calendarSound(s, paper)) < 1e-6)
+  }
+  const [book, first, second, last] = scene.children[0].children
+  const pin = () => last.localToWorld(new T.Vector3(-.071, -.101, 0))
+  const start = pin()
+  s.routine.lift = .19
+  show(s)
+  assert.ok(!book.visible && last.rotation.y < 0 && last.position.z > first.position.z)
+  assert.ok(Math.abs(first.rotation.y) < 1e-8 && Math.abs(second.rotation.y) < 1e-8)
+  assert.ok(start.distanceTo(pin()) < 1e-6)
 })

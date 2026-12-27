@@ -291,6 +291,59 @@ test('clock-in handles a missed frame, reduced motion, interruption and a real d
   assert.equal(clockInLids(bins, plate), null)
 })
 
+test('the morning sample goes from the TV end to the other rim and gives way to a real reply', () => {
+  const { mounts, update } = yard()
+  const taps = clockInLids(mounts, shiftAt(H)).taps
+  const [first, last] = taps.map(t => t.bin)
+  const state = { routine: { collection: true }, claimStage: '', claimMark: undefined, replyFrom: undefined }
+  const frame = (age, scheduled = true) => update({ ...state, lidResponse: { taps, age, scheduled } })
+  const onHinge = (paper, mount) => new T.Vector3()
+    .setFromMatrixPosition(cover(mount).invert().multiply(paper.matrixWorld)).length() < .0001
+  assert.equal(frame(.25).length, 0)
+  const [paper] = frame(.64)
+  assert.ok(onHinge(paper, first))
+  assert.equal(frame(.9).length, 0)
+  assert.deepEqual(frame(1.28), [paper])
+  assert.ok(onHinge(paper, last))
+  assert.equal(frame(1.28, false).length, 0)
+  assert.deepEqual(update(state), [paper])
+  assert.ok(at(paper, last))
+  for (const side of [1, -1]) {
+    const ink = print(paper, last, side)
+    assert.equal(ink(0, 55), 0xab3c29)
+    assert.equal(ink(43, 68), 0x304775)
+    assert.equal(ink(82, 72), undefined)
+  }
+  const closed = cover(last)
+  update({ ...state, ...approach(first, 1.25) })
+  assert.deepEqual(cover(last), closed)
+  assert.ok(cover(first).elements.every((v, i) => v === Math.fround(first.pose.elements[i])))
+  update({ ...state, ...approach(last, 1.25) })
+  assert.notDeepEqual(cover(last), closed)
+  assert.ok(onHinge(paper, last))
+  const [reply] = update({ ...state, replyFrom: last.key, claimStage: 'posted', claimMark: 'pine' })
+  assert.equal(paper.visible, false)
+  assert.ok(at(reply, first))
+  assert.equal(print(reply, first, 1)(-51, 74), 0x243763)
+})
+
+test('late arrivals see their own sample until they post, with still lids in reduced motion', () => {
+  const { mounts, update } = yard(true)
+  const last = clockInLids(mounts, shiftAt(H)).taps[1].bin
+  const closed = cover(last)
+  const state = { ...approach(last, 1.25), routine: { collection: true }, claimStage: 'slip', replyFrom: undefined }
+  const [paper] = update(state)
+  assert.ok(at(paper, last))
+  assert.deepEqual(cover(last), closed)
+  for (const patch of [{ mode: 'map' }, { routine: { collection: false } }, { routine: null }, { hasToken: true },
+    { neural: true }, { claimStage: 'copy' }, { knock: {} }, { benchFare: 'held' }, { x: last.x + 50 }]) {
+    assert.ok(!update({ ...state, ...patch }).includes(paper))
+    assert.deepEqual(update(state), [paper])
+  }
+  play('explore')
+  assert.equal(update(state).length, 0)
+})
+
 test('only lids with a ready parcel show the ribbon, including opposite deliveries at two senders', () => {
   const { a, b, update } = yard()
   let storage = JSON.stringify({ neural: true, issued: true, food: { alenka: 2, buratino: 3 } })

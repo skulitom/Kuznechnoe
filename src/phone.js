@@ -477,19 +477,22 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     const complete = bag.found.size === secrets.length
     return secrets.map(secret => {
       const found = bag.found.has(secret.id)
+      const detail = found ? text(secret.story) : s.watch && secret.id === 'granite'
+        ? tr('На граните под соснами вырезан круг с тремя лучами.', 'A circle with three spokes, cut into the granite under the pines.')
+        : text(secret.hint)
       return `${secret.id === 'granite' ? graniteScene(found) : ''}
       <div class="entry ${found ? 'earned' : ''}">
         <i>${icon(found ? Rocket : Mountain, 23)}</i>
         <div><b>${text(found ? secret.name : secret.clue)}</b>
-        <small>${text(found ? secret.story : secret.hint)}</small></div>
+        <small>${detail}</small></div>
       </div>`
-    }).join('') + `<div class="tip">${icon(Sparkles, 17)}${complete ? tr(
+    }).join('') + (s.watch && !complete ? '' : `<div class="tip">${icon(Sparkles, 17)}${complete ? tr(
       'Когда свечение погаснет, нажмите на знак ещё раз.',
       'Press the mark again after the glow fades.',
     ) : tr(
       'Осмотрите место на прогулке. Рядом с находкой появится подсказка.',
       'Explore on foot. A prompt appears when you reach something unusual.',
-    )}</div>`
+    )}</div>`)
   }
   // The climbing log: what was really climbed, and the tops with a notebook, the nearest first.
   function summitLog() {

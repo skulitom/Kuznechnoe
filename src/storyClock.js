@@ -6,12 +6,16 @@ import { tr } from './language.js'
 // dial. A different watch changes the rate from now on, never the position.
 export const periods = ['morning', 'daytime', 'evening', 'night']
 export const dayLength = 15 * 60
+export const gravelDeparture = 7 * 60 + 15, morningCollection = 8 * 60 + 30
 const ticks = 2700
 const start = 6 * 60, span = 24 * 60 - start
 const begins = [6, 11, 17, 21].map(hour => (hour * 60 - start) * ticks / span)
 const phase = elapsed => periods[begins.findLastIndex(value => value <= elapsed)]
 const pad = n => String(n).padStart(2, '0')
-const minute = elapsed => Math.min(span - 1, Math.floor(elapsed * span / ticks))
+// Round the same absolute reading that drives the timetable. A fraction
+// of a tick either way mustn't put a saved clock one minute behind a lid.
+const minutesAt = elapsed => start + elapsed * span / ticks
+const minute = elapsed => Math.min(span - 1, Math.floor(minutesAt(elapsed)) - start)
 function timeOf(elapsed) {
   const minutes = start + minute(elapsed)
   return pad(Math.floor(minutes / 60)) + ':' + pad(minutes % 60)
@@ -86,7 +90,7 @@ export function storyClock(browser = window, equipped = () => 0, others = () => 
     get left() { return Math.ceil((ticks - elapsed) / rate()) },
     get late() { return elapsed >= ticks * (span - 30) / span },
     // Events follow the hands, including half ticks and shared watch upgrades.
-    get minutes() { return start + elapsed * span / ticks },
+    get minutes() { return minutesAt(elapsed) },
     get time() { return timeOf(elapsed) },
     // A manual edit moves the hands and the sky together. Moving them
     // backwards buys more time without starting another day.
