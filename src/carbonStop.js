@@ -18,12 +18,16 @@ export function useCopy(action, key, s, bag, player, others, blocked) {
   if (copyKey(stop) !== key) return { error: tr('Копия сменилась.', 'That copy has changed.') }
   if (action === 'tear' && stop) return bag.clearStop(stop) ? { cleared: true } : { error: saveError() }
   if (blocked) return { error: blocked }
-  const here = carbonSite(s, player)
-  if (!here) return { error: tr('На неровной или сырой земле копирка мнётся. Попробуй на дорожке.',
-    'Damp or uneven ground creases the paper. Try the path.') }
-  if (action === 'copy' && !stop) return bag.copyStop(here) ? { copied: true } : { error: saveError() }
+  if (action === 'copy' && !stop) {
+    const here = carbonSite(s, player)
+    if (!here) return { error: tr('Для копии нужен ровный сухой участок. Отойди от препятствий и попробуй на дорожке.',
+      'Find a flat, dry spot with room to land. Try the middle of the path.') }
+    return bag.copyStop(here) ? { copied: true } : { error: saveError() }
+  }
   if (action !== 'ride' || !stop) return { error: tr('Нет такой копии.', 'No such copy.') }
-  if (metres(here, stop) < 3) return { error: close() }
+  // A departure uses the same checks as a regular map ride. Clearance
+  // all the way around the walker is needed only where they will land.
+  if (metres(s, stop) < 3) return { error: close() }
   const at = carbonLanding(stop, player, others)
   if (!at) return { error: tr('На той стороне негде встать. Копия осталась цела.',
     'No safe footing at the other end. Your copy is intact.') }

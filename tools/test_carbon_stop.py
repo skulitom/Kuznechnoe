@@ -33,6 +33,7 @@ def exercise(p):
     go(p, 1203, 88, 1205, 91, 10)
     today(p)
     p.click('[data-copy-stop=ride]')
+    assert not p.locator('dialog[open] .copyPaper').count(), p.inner_text('.copyPaper [role=status]')
     until(p, "s.mode==='walk' && !s.phone.page && !s.phone.carbonStop && Math.hypot(s.x-573,s.z+1481)<.1")
     assert 'carbon-ride' in state(p)['phone']['learned']
     today(p)
@@ -43,6 +44,7 @@ def exercise(p):
     paper(p)
     assert p.locator('#pin-carbon[data-teleport]').count()
     p.click('[data-copy-stop=ride]')
+    assert not p.locator('dialog[open] .copyPaper').count(), p.inner_text('.copyPaper [role=status]')
     until(p, "s.mode==='walk' && !s.phone.carbonStop && Math.hypot(s.x-573,s.z+1481)<.1")
     assert not p.locator('#pin-carbon').count()
     p.set_viewport_size({'width': 375, 'height': 700})

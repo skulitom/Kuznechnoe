@@ -107,6 +107,17 @@ test('invalid ground, unsafe arrival and failed writes never consume a stop or r
   assert.ok(!load().knows('carbon-ride'))
 })
 
+test('a player on foot by a wall can board with normal map clearance, while recording needs landing space', () => {
+  const bag = disk().load()
+  const byWall = { ...flat, blockedAt: x => x > away.x + .2 && x < away.x + .4 }
+  assert.ok(useCopy('copy', '', away, bag, byWall, []).error)
+  assert.ok(bag.copyStop(at))
+  const code = key(bag)
+  assert.equal(useCopy('ride', code, away, bag, byWall, [], 'recover').error, 'recover')
+  assert.ok(useCopy('ride', code, away, bag, byWall, []).at)
+  assert.equal(bag.carbonStop, undefined)
+})
+
 test('save data is read only as a bounded location, and both languages expose an explicit tear step', () => {
   for (const change of [{ x: -1e6 }, { z: 1e6 }, { yaw: '2' }, { z: null }]) {
     assert.equal(disk({ carbonStop: { ...at, ...change } }).load().carbonStop, undefined)
