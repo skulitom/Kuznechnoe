@@ -20,19 +20,44 @@ function gagarinaOne() {
   const [id, ring] = town.buildings.find(([id]) => id === 166152622)
   const skip = () => {}
   return elevations(ring, town.architecture[id].entrances).map(side => {
-    const boxes = [], photos = [], rods = []
+    const boxes = [], photos = [], rods = [], brick = []
     houses({
       ...side, id, L: side.length, eaves: 15.96, local: (...p) => p, at: () => 0,
       box: (x, y, z, w, h, d) => boxes.push({ x, y, z, w, h, d }),
       wall: (...p) => photos.push(p), tube: (...p) => rods.push(p),
-      rect: skip, surface: skip, tile: skip, image: skip, shadow: skip, entry: skip, solid: { face: skip },
+      rect: skip, surface: skip, tile: skip, image: skip, shadow: skip, entry: skip,
+      bricks: { face: (points, tint, uv) => brick.push({ points, uv }) }, solid: { face: skip },
     })
-    return { boxes, photos, rods }
+    return { boxes, photos, rods, brick, length: side.length }
   })
 }
 const walls = gagarinaOne()
 const slab = b => b.w > 2 && b.d > 1 && b.h === .169
 const isPeg = b => b.z === .38 && b.h === .094
+
+test('Gagarina 1 has continuous brick courses around all 300 recessed windows', () => {
+  let count = 0
+  const near = (a, b) => Math.abs(a - b) < .0001
+  for (const { photos, brick, length } of walls) {
+    const panes = photos.filter(p => p[6] < 0)
+    count += panes.length
+    let area = 0
+    for (const { points, uv } of brick) {
+      const [[l, y], , [r, top]] = points
+      assert.ok(r > l && top > y)
+      for (const [i, [x, h, z]] of points.entries()) {
+        assert.equal(z, 0)
+        assert.ok(near(uv[2 * i] * 10.4, x) && near(uv[2 * i + 1] * 2.1, h))
+      }
+      assert.ok(!panes.some(([, , x, w, low, high]) =>
+        x + w > l + .0001 && x < r - .0001 && low < top && high > y))
+      area += (r - l) * (top - y)
+    }
+    for (const [, , , w, low, high] of panes) area += w * (high - low)
+    assert.ok(near(area, length * (15.96 - .585)))
+  }
+  assert.equal(count, 300)
+})
 
 test('each open balcony of Gagarina 1 has a doorway clear of the sill and a continuous rail', () => {
   let count = 0

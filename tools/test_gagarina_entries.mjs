@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { eastHomes, easternHeights } from '../src/eastHomes.js'
 import { elevations } from '../src/frontage.js'
-import { gagarinaEntries } from '../src/gagarinaEntries.js'
 import { fittings } from '../src/masonry.js'
 import { readTown } from './townData.mjs'
 
@@ -18,14 +17,13 @@ const walls = elevations(ring, town.architecture[id].entrances).map(side => {
   const boxes = [], images = []
   const wall = {
     ...side, id, L: side.length, base: 0, eaves: easternHeights.get(id), numberTile: atlas.ids.get(id),
-    local: (...p) => p, shadow: skip, terrace: skip, solid: { face: skip },
+    local: (...p) => p, shadow: skip, terrace: skip, bricks: { face: skip }, solid: { face: skip },
     // Round the highest apron on the entrance side up to 11 cm.
     at: () => .11,
     box: (u, y, d, w, h, depth) => boxes.push({ u, y, w, h, front: d + depth / 2 }),
     image: (tile, u, y, w, h, d = .048) => images.push({ tile, u, y, w, h, d }),
   }
   east.decorate(wall)
-  gagarinaEntries(wall)
   return { ...side, boxes, images }
 })
 

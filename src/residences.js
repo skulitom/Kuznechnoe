@@ -26,7 +26,7 @@ import { windowAspect } from './windowShadows.js'
 import { balconyDetails } from './balconyDetails.js'
 import { railHip as stationHips } from './eastLayout.js'
 import { eastHomes, easternHeights } from './eastHomes.js'
-import { gagarinaEntries } from './gagarinaEntries.js'
+import { gagarinaOne } from './gagarinaOne.js'
 import { courts } from './courts.js'
 import { westHomes } from './westHomes.js'
 import { paving } from './paving.js'
@@ -296,7 +296,7 @@ export function residences({
             finish.face(face(left, right, lo, hi), tint, [s, y, t, y, t, top, s, top])
           })
         } else if (oldFinish.has(id)) oldPlaster(oldFinish.get(id), { L, low: foot, high: eaves, local, concrete, solid })
-        else if (!gagarinaPanel(id)) finish.face(face(0, L, foot, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
+        else if (!gagarinaPanel(id) && id !== gagarinaOne) finish.face(face(0, L, foot, eaves), tint, [0, 0, repeat, 0, repeat, v, 0, v])
       }
       const over = pitched ? 0.48 : 0.14
       box(L / 2, eaves - 0.035, over * 0.38, L + over * 2, 0.19, over * 1.32, roof)
@@ -321,6 +321,7 @@ export function residences({
         continue
       if (
         east.decorate({
+          bricks, numberTile: atlas.ids.get(id),
           tops,
           apron,
           concrete,
@@ -343,7 +344,6 @@ export function residences({
           gaps,
         })
       ) {
-        if (id === 166152622) gagarinaEntries({ L, angle, doors, box, image, shadow, numberTile: atlas.ids.get(id) })
         openUp()
         continue
       }
