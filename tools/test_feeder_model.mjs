@@ -6,6 +6,9 @@ import { feederModel } from '../src/feederModel.js'
 import { play } from '../src/gameMode.js'
 import { powerHouseFront } from '../src/powerHouse.js'
 import { feederAt, feederTarget, level, powerHouse } from '../src/powerHousePlan.js'
+import { yellow } from '../src/strandFinish.js'
+import { strandMarkers } from '../src/strandMarkers.js'
+import { strandSites } from '../src/strandSites.js'
 
 function room() {
   const scene = new T.Scene()
@@ -41,6 +44,54 @@ test('the ordinary diagram stays intact in Explore, the new dial and handle shar
     s.yaw = Math.atan2(-direction.x, -direction.z)
     s.pitch = Math.atan2(-direction.y, Math.hypot(direction.x, direction.z))
     assert.equal(feederTarget(s, eye.y).what, 'test')
+  }
+})
+
+function paintAt(scene, eye, point) {
+  const ray = new T.Raycaster(eye, point.clone().sub(eye).normalize())
+  const [hit] = ray.intersectObject(scene)
+  assert.ok(hit && hit.point.distanceTo(point) < .004)
+  return new T.Color().fromBufferAttribute(hit.object.geometry.attributes.color, hit.face.a).getHex()
+}
+
+test('the two contact marks and loop are visible below the lever and can be examined up close', () => {
+  play('tuesday')
+  const { scene, eye, s, meter } = room()
+  const face = (x, y) => meter.localToWorld(new T.Vector3(x, y, .028))
+  const sample = x => paintAt(scene, eye, face(x, -.22))
+  const ink = sample(-.091)
+  assert.notEqual(ink, yellow)
+  assert.equal(sample(-.028), yellow)
+  for (const side of [-1, 1]) {
+    assert.equal(sample(-.091 + side * .006), yellow)
+    assert.equal(sample(-.028 + side * .006), ink)
+  }
+  assert.equal(paintAt(scene, eye, face(.083, -.22)), ink)
+  assert.equal(paintAt(scene, eye, face(.114, -.221)), 0xba3927)
+  for (const [x, z] of [[s.x, s.z], powerHouse.point(2.75, 2.94)]) {
+    const direction = face(0, -.215).sub(new T.Vector3(x, eye.y, z))
+    const aim = { ...s, x, z, yaw: Math.atan2(-direction.x, -direction.z),
+      pitch: Math.atan2(-direction.y, Math.hypot(direction.x, direction.z)) }
+    assert.equal(feederTarget(aim, eye.y)?.what, 'test')
+    assert.equal(feederTarget({ ...aim, strandPower: true }, eye.y)?.what, 'tag')
+    assert.equal(feederTarget({ ...aim, feederOn: true }, eye.y)?.what, 'tag')
+  }
+})
+
+test('both sides of each yard switch show the corresponding numeral with the handle up or down', () => {
+  play('tuesday')
+  const scene = new T.Scene(), show = strandMarkers(scene, () => 18.82, () => {}, true)
+  for (const powered of [false, true]) {
+    show({ mode: 'walk', x: 438, z: -99, strandPower: powered }, 0)
+    scene.updateMatrixWorld()
+    for (const { act, x, y, z } of strandSites.filter(p => p.act === 'a' || p.act === 'b')) {
+      for (const side of [-1, 1]) {
+        const eye = new T.Vector3(x, y + .54, z + side * 1.6)
+        const sample = offset => paintAt(scene, eye, new T.Vector3(x + offset, y + .068, z + side * .237))
+        assert.equal(sample(0) === yellow, act === 'b')
+        for (const offset of [-.021, .021]) assert.equal(sample(offset) === yellow, act === 'a')
+      }
+    }
   }
 })
 

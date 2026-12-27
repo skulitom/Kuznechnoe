@@ -305,7 +305,9 @@ import { windowAction } from './casements.js'
 import { lampInView, toggleLamp } from './flatLamps.js'
 import { flatStep } from './flatPlan.js'
 import { shopAt, shopDoors, standingOpen } from './openShops.js'
-import { expressAvailable, feederLabel, feederReading, feederState, feederSupply } from './feeder.js'
+import { openRelay } from './relay.js'
+import './relay.css'
+import { expressAvailable, flashAvailable, feederLabel, feederReading, feederState, feederSupply } from './feeder.js'
 import { feederAt, feederTarget, heldHelmet, helmets, houseAction, phoneAt, powerHouse, useHouse } from './powerHousePlan.js'
 import { inGrocer, grocerDoor, openAllDay } from './grocerPlan.js'
 import { inTicketOffice, ticketAction, useTicketDoor } from './ticketPlan.js'
@@ -2424,7 +2426,8 @@ function openCollection(bin, paid, reserved) {
       return tosses.tidy()
     }
     const { limit, gear } = s.overnight
-    const id = button.dataset.sendStack
+    const pending = button.dataset.useFlash
+    const id = pending || button.dataset.sendStack
     const parcel = bag.parcels.find(p => p.id === button.dataset.reclaim)
     const fail = words => { panel.querySelector('[data-failure]').textContent = words }
     if (button.dataset.stamp) {
@@ -2439,7 +2442,13 @@ function openCollection(bin, paid, reserved) {
     }
     const hadSlip = bag.receipt, hadExpress = !!bag.postmarks.express, hadBox = !!bag.freight
     const nightOnly = panel.querySelector('input[value=night]')?.checked === true
-    if (id) {
+    const flash = !!pending || !!id && !!panel.querySelector('input[value=flash]:checked')
+    if (flash) {
+      const waiting = bag.parcels.some(p => p.id === id && !p.ready && !p.nightOnly)
+      if (waiting !== !!pending || !flashAvailable(s, bag) || !bag.flashPost(id, source, limit, gear))
+        return fail(tr('Вспышка не удалась. Заряд остался в фонаре.', 'No flash. The charge is still in the flashlight.'))
+      if (!pending && (s.food || heldItem(s)) === id) putInHand(null)
+    } else if (id) {
       if (!bag.deposit(id, source, limit, gear, nightOnly)) return fail(tr('Отправление не принято. Припасы остались в сумке.',
         'Dispatch failed. The supplies are still in your bag.'))
       if ((s.food || heldItem(s)) === id) putInHand(null)
@@ -2447,7 +2456,7 @@ function openCollection(bin, paid, reserved) {
       if (!parcel || !fits(s, bag, parcel.id) || !bag.collect(source, parcel.id, gear))
         return fail(tr('Проверь место в сумке. Отправление осталось в баке.', 'Check your bag space. The bin still has your parcel.'))
     } else return
-    const early = id && !nightOnly && expressAvailable(s, bag) && bag.expedite(s.overnight.gear)
+    const early = flash || id && !nightOnly && expressAvailable(s, bag) && bag.expedite(s.overnight.gear)
     if (!hadSlip && bag.receipt) {
       friends.discover(clues.receipt)
       friends.moved(true)
@@ -2462,10 +2471,15 @@ function openCollection(bin, paid, reserved) {
       file.focus({ preventScroll: true })
       return
     }
-    modal.close()
     ambience.forage('clunk', bin)
     friends.moved(true)
     dirty = true
+    if (pending && bag.parcels.some(p => p.id === pending && p.ready && p.source !== source)) {
+      openCollection(bin)
+      modal.querySelector('[data-reclaim="' + pending + '"]')?.focus()
+      return
+    }
+    modal.close()
     if (!hadBox && bag.freight) {
       const label = freightPaper(s, bag, collectionBins)
       if (label) {
@@ -2486,7 +2500,9 @@ function openCollection(bin, paid, reserved) {
         return
       }
     }
-    tell(early ? tr('Уже доставлено. Заберите в другом баке. Ожидание отменено за ненадобностью.',
+    tell(flash ? tr('Вспышка. Выдано право забрать посылку в другом баке. Солнце на месте.',
+      'Flash accepted. Collect at a different bin. Sunrise has been excused.')
+      : early ? tr('Уже доставлено. Заберите в другом баке. Ожидание отменено за ненадобностью.',
       'Delivered. Collect at any other bin. Waiting has been declared redundant.')
       : id && nightOnly ? tr('Ночная почта. Раньше утра не будить.', 'Night post. Do not disturb before dawn.')
       : id ? tr('Выемка ночью. Выдача с 06:00 в другом баке.', 'Night pickup. Collect at a different bin from 06:00.')
@@ -2496,14 +2512,19 @@ function openCollection(bin, paid, reserved) {
   }
 }
 
+let syncRelay
 function useFeeder(what) {
   if (what === 'connect') {
     s.feederOn = true
     friends.moved(true)
     dirty = true
   } else {
-    ambience.forage('clunk', feederAt, .4)
-    tell(feederReading(s, bag), 5400)
+    const sound = id => ambience.forage(id, feederAt, .55)
+    sound('clink')
+    syncRelay = openRelay({ s, bag, modal, dialog, sound,
+      valid: () => !turningDay && !friends.waiting && !!feederTarget(s, walkEye()),
+      connect: () => { if (feederState(s).ready) useFeeder('connect') },
+    })
   }
 }
 
@@ -5238,10 +5259,11 @@ async function start() {
     if (switched) ambience.forage('clunk', feederAt)
     if (early) tell(tr('Карьер дал обратный ток. Твоя посылка прибыла досрочно. Проверь другой бак.',
       'The quarry is feeding the line. Your parcel arrived early. Check another bin.'), 5600)
-    else if (switched && (Math.hypot(s.x - feederAt.x, s.z - feederAt.z) < 5 || s.neural))
+    else if (switched && !(modal.open && modal.querySelector('.relayPanel')) && (Math.hypot(s.x - feederAt.x, s.z - feederAt.z) < 5 || s.neural))
       tell(feederReading(s, bag), 5200)
   }
   const update = (dt, time, now) => {
+    if (syncRelay && !syncRelay()) syncRelay = undefined
     if (s.lidResponse) {
       s.lidResponse = turningDay || s.mode !== 'walk' ? null :
         tickLids(s.lidResponse, dt, bin => ambience.forage('clunk', bin, .75))

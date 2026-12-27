@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Box3, Raycaster, Scene, Vector3, Vector4 } from 'three'
+import { Box3, Color, Raycaster, Scene, Vector3, Vector4 } from 'three'
 import { beamMode } from '../src/atmosphere.js'
+import { torchHand } from '../src/busyModel.js'
 import { walkPicture } from '../src/frameBudget.js'
+import { play } from '../src/gameMode.js'
 import { inspectModel, inspectSnapshot } from '../src/inspectModel.js'
 import { thingView } from '../src/thingView.js'
 import { installCanvas } from './pageParts.mjs'
@@ -42,6 +44,51 @@ test('the worker sees both fittings on a stowed light and the bulb stays visible
   }
   assert.ok(heights[0] < heights[1] && heights[1] < heights[2])
   assert.equal(heights[0], heights[3])
+})
+
+test('the charged lens shows the bolt and letter in Inspect only, including through the fitted diffuser', t => {
+  t.after(() => play('explore'))
+  for (const grade of [0, 1, 2]) {
+    play('tuesday')
+    const bag = { craftGrade: () => grade, flashCell: false }
+    const snapshot = () => inspectSnapshot({}, bag, 'light')
+    const bare = snapshot()
+    bag.flashCell = true
+    const charged = snapshot()
+    assert.deepEqual(charged, inspectSnapshot({ flashlight: true, lightGrade: grade }, bag))
+    assert.notEqual(JSON.stringify(bare), JSON.stringify(charged))
+    const { root, dispose } = inspectModel(structuredClone(charged))
+    const stamp = root.getObjectByName('flash-cell')
+    assert.ok(stamp)
+    // Four downward key presses turn the lens towards the inspection camera.
+    root.rotation.x = Math.PI / 3
+    root.updateMatrixWorld(true)
+    function ink(x, y) {
+      const at = stamp.localToWorld(new Vector3(x / 1000, y / 1000, 0))
+      const [hit] = new Raycaster(at.setZ(5), new Vector3(0, 0, -1)).intersectObject(root)
+      assert.equal(hit.object, stamp)
+      return new Color().fromBufferAttribute(stamp.geometry.attributes.color, hit.face.a).getHex()
+    }
+    assert.equal(ink(-5.25, 0), 0xac3424)
+    assert.equal(ink(5, -2), 0xfff2bf)
+    assert.equal(ink(7, 1), 0x1d3f4b)
+    const bulb = root.children[0].localToWorld(new Vector3(0, .0905, 0))
+    const [hit] = new Raycaster(bulb.setZ(5), new Vector3(0, 0, -1)).intersectObject(root)
+    assert.equal(hit.object, stamp.parent)
+    dispose()
+    assert.equal(torchHand(grade).getObjectByName('flash-cell'), undefined)
+    bag.flashCell = false
+    assert.deepEqual(snapshot(), bare)
+    const spent = inspectModel(snapshot())
+    assert.equal(spent.root.getObjectByName('flash-cell'), undefined)
+    spent.dispose()
+    play('explore')
+    bag.flashCell = true
+    assert.deepEqual(snapshot(), bare)
+    const stale = inspectModel(charged)
+    assert.equal(stale.root.getObjectByName('flash-cell'), undefined)
+    stale.dispose()
+  }
 })
 
 test('the trail beam finds my drop and a friend’s once it lands, without moving either pickup', () => {

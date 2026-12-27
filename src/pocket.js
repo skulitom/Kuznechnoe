@@ -562,6 +562,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let benchTicket = linked && !weighbill && ['held', 'used'].includes(data.benchTicket) ? data.benchTicket : ''
   const tracings = new Set(story() && Array.isArray(data.tracings) ? data.tracings.filter(id => imprintDigits.has(id)) : [])
   let counterfoil = weighbill === 3 && completeSet([...tracings]) && data.counterfoil === true
+  let flashCell = linked && learned.has('flash-cell') && data.flashCell === true
   let expressUsed = story() && data.expressUsed === true
   let hatchMask = story() && linked && Number.isInteger(data.hatchMask) &&
     data.hatchMask > 0 && data.hatchMask <= 3 ? data.hatchMask : 0
@@ -674,8 +675,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (!validSource(source) || !canDeposit(id, limit, gear)) return false
     return transfer({ id, count: stackSize(id), source, ready: false, ...(nightOnly === true && { nightOnly }) }, 0)
   }
-  function expedite(gear) {
-    const parcel = parcels.find(p => !p.ready && !p.nightOnly)
+  function expedite(gear, target) {
+    const parcel = parcels.find(p => !p.ready && !p.nightOnly && (!target || target === p))
     if (!active(gear) || expressUsed || !parcel) return false
     parcel.ready = true
     parcel.overnight = false
@@ -882,6 +883,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     recycled = 0
     issuedHats.clear()
     const worn = inField()
+    if (!worn.has('light')) flashCell = false
     if (!neural) hasToken = false
     else learned.add('carry')
     layout.delete('helmet')
@@ -977,6 +979,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(earnings.size && { earnings: earningsCopy(earnings) }),
       ...(earningsBonus && { earningsBonus }),
       ...(expressUsed && { expressUsed }),
+      ...(flashCell && { flashCell }),
       ...(delivered && { delivered }),
       ...(receipt && { receipt }),
       ...((postmarks.night || postmarks.express) && { postmarks: readPostmarks(postmarks) }),
@@ -1535,12 +1538,42 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get bottom() { return outfit.bottom },
     ownsGarment: id => wardrobe.has(id),
     buyGarment, wearGarment,
+    get flashCell() { return flashCell },
+    chargeLight(power, gear) {
+      if (!active(gear) || power !== true || flashCell || clips.worn().light !== 'light') return false
+      const known = learned.has('flash-cell')
+      flashCell = true
+      learned.add('flash-cell')
+      if (save(true)) return true
+      flashCell = false
+      if (!known) learned.delete('flash-cell')
+      return false
+    },
+    flashPost(id, source, limit, gear) {
+      if (!active(gear) || !flashCell || expressUsed || clips.worn().light !== 'light' || !validSource(source)) return false
+      const waiting = parcels.find(p => p.id === id)
+      if (waiting ? waiting.ready || waiting.nightOnly : !canDeposit(id, limit, gear)) return false
+      const known = learned.has('flash-post')
+      flashCell = false
+      learned.add('flash-post')
+      // The cell and the parcel travel in one write. Existing parcels keep their sender.
+      if (waiting) {
+        if (expedite(gear, waiting)) return true
+      } else {
+        expressUsed = true
+        if (transfer({ id, count: stackSize(id), source, ready: true, overnight: false }, 0)) return true
+        expressUsed = false
+      }
+      flashCell = true
+      if (!known) learned.delete('flash-post')
+      return false
+    },
     get expressUsed() { return expressUsed },
     get signedTops() { return [...signed] },
     get stamped() { return [...stamped] },
     get stampCount() { return stamped.size },
     stampTop,
-    stackSize, binCapacity, canDeposit, deposit, expedite, collect, recycle, recycleEmpties,
+    stackSize, binCapacity, canDeposit, deposit, expedite: gear => expedite(gear), collect, recycle, recycleEmpties,
     bindForage, atRisk, nextDay,
     equipment: id => equipment.has(id),
     save: () => save(true),

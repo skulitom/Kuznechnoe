@@ -58,8 +58,10 @@ export function inspectSnapshot(s, bag, id = inspectedId(s)) {
     if (id === 'clocks') snap.fluff = s.fluff ?? puffs
     if (id === 'burs') snap.burDry = !!s.burDry
   } else if (id === 'backpack') snap.receiver = receiverSnapshot(s, bag)
-  else if (id === 'light') snap.lightGrade = s.lightGrade ?? bag?.craftGrade?.(id) ?? 0
-  else if (id === 'helmet') snap.helmet = heldHelmet(s) ?? 1
+  else if (id === 'light') {
+    snap.lightGrade = s.lightGrade ?? bag?.craftGrade?.(id) ?? 0
+    snap.flashCell = story() && bag?.flashCell === true
+  } else if (id === 'helmet') snap.helmet = heldHelmet(s) ?? 1
   else if (id === 'felt') snap.padded = !!(s.padded || bag?.fitted?.('felt'))
   else if (id === 'coat') {
     snap.lined = !!(s.lined || bag?.fitted?.('coat'))
@@ -314,6 +316,27 @@ function makerStamp(body, id) {
   body.children[0].add(mark)
 }
 
+// A postmark on the lower half of the glass, clear of both the bulb and
+// the narrow mouth of the diffuser. Only the inspection copy gets the ink.
+function expressStamp(lens) {
+  const red = 0xac3424, ink = 0x1d3f4b
+  const bolt = new T.Shape([[1.7, 3.25], [-2.1, -.35], [-.35, -.35], [-1.5, -3.25],
+    [2.15, .5], [.35, .5]].map(([x, y]) => new T.Vector2(x, y)))
+  const pieces = [
+    part(new T.RingGeometry(3.75, 4.5, 28).translate(-5.25, 0, 0), red),
+    part(new T.ShapeGeometry(bolt).translate(-5.25, 0, 0), red),
+    part(new T.PlaneGeometry(9.8, 6.8).translate(5, 0, 0), ink),
+    part(new T.PlaneGeometry(8.2, 5.2).translate(5, 0, .05), 0xfff2bf),
+    ...[-1, 1].map(side => part(new T.PlaneGeometry(5.6, .85)
+      .rotateZ(side * .62).translate(5 + side * 2.1, 1.05, .1), ink)),
+  ]
+  const stamp = new T.Mesh(merge(pieces).scale(.001, .001, .001), lens.material)
+  stamp.name = 'flash-cell'
+  stamp.rotation.x = -Math.PI / 2
+  stamp.position.set(0, .09, .009)
+  lens.add(stamp)
+}
+
 function inHand(s, id) {
   if (id === 'watch') {
     const group = new T.Group()
@@ -334,7 +357,11 @@ function inHand(s, id) {
     return pack
   }
   if (['coat', 'legs', 'hands', 'felt', 'rubber', 'studs'].includes(id)) return clothes(id, s)
-  if (id === 'light') return torchHand(s.lightGrade).userData.item.rotateX(.55)
+  if (id === 'light') {
+    const { item, lens } = torchHand(s.lightGrade).userData
+    if (story() && s.flashCell) expressStamp(lens)
+    return item.rotateX(.55)
+  }
   if (id === deckId) return deckCopy(s.player ?? innards({ tape: 0, on: false, ...s.deck }))
   if (isFood(id)) {
     const { group, show, rod, hold: [grip] } = foodModel(id)

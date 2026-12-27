@@ -1,3 +1,4 @@
+import { flashAvailable } from './feeder.js'
 import { railwayTask } from './railwayLead.js'
 import { firstLead } from './claimDesk.js'
 import { Check, ChevronUp, ListChecks } from 'lucide'
@@ -285,7 +286,8 @@ export function dayPlan(bits, s, bag, limit = 2) {
       ready ? [['Вставить конденсатор', 'Fit the capacitor'], ['Вставить плату', 'Fit the circuit board'], ['Вставить трансформатор', 'Fit the transformer']][n] : notes[next])
   }
   const proofs = bag?.postmarks
-  const traceLine = current(issued) && proofs?.night && !proofs.express && bag.knows('post-line') &&
+  const flash = flashAvailable(s, bag)
+  const traceLine = !flash && current(issued) && proofs?.night && !proofs.express && bag.knows('post-line') &&
     !bag.expressUsed && !s?.feederOn
   if (traceLine && !current(clues.meter)) {
     order.unshift('post-line')
@@ -293,7 +295,8 @@ export function dayPlan(bits, s, bag, limit = 2) {
       'The corner of the night postmark hides a telephone and a meter. “Old substation” in red pencil.'],
       ['Найти счётчик с рисунка', 'Find the meter in the sketch'])
   }
-  if (!s?.feederOn && (traceLine || !current(feeder) || bag?.parcels.some(p => !p.ready && !p.nightOnly) && !bag.expressUsed) &&
+  if (!s?.feederOn && (current(clues.meter) || current(feeder)) &&
+    (traceLine || !current(feeder) || !flash && bag?.parcels.some(p => !p.ready && !p.nightOnly) && !bag.expressUsed) &&
     (s ? (station || traceLine && current(clues.meter)) && (on || s.surveyOn) : bits & (power | survey))) {
     const after = current(survey) && !on ? survey : power
     if (traceLine && current(clues.meter)) order.unshift(feeder)
@@ -302,12 +305,12 @@ export function dayPlan(bits, s, bag, limit = 2) {
       else order.unshift(feeder)
     }
     add(feeder, after,
-      ['На схеме напротив телефона стрелка ушла за ноль. Попробуй рычаг рядом с ней.',
-        'On the diagram opposite the telephone, the needle has gone below zero. Try the lever beside it.'])
+      ['На счётчике напротив телефона те же клейма. Изменилась ли стрелка?',
+        'The meter opposite the phone has the same markings. Has the needle moved?'])
   }
   if (current(clues.meter) && !current(wire)) add(wire, clues.meter,
-    ['У счётчика приписка о запасном проводе за гаражами. Ищи красные клеммы.',
-      'The meter tag mentions spare wire behind the garages. Look for red terminals.'])
+    ['На бирке счётчика красный провод уходит за двое гаражных ворот.',
+      'On the meter tag a loop of red wire disappears behind two garage doors.'])
   else if (current(wire) && bag && !bag.noted.devices.has(wireId) && (!current(span) || station && traceLine)) add(wire, 0,
     ['Ракету нашли за гаражами подстанции.', 'The wire rocket was behind the substation garages.'],
     ['Найти свою ракету', 'Find your own wire rocket'])
@@ -317,6 +320,8 @@ export function dayPlan(bits, s, bag, limit = 2) {
   if (restore || ![room, power, latch].every(current) && (bits & (power | latch | wire | clues.meter) || pressed || on || open)) {
     if (!on) add(power, [power, wire, latch, clues.meter].find(current),
       pressed ? ['Горит одна лампа. Найди вторую кнопку во дворе.', 'One light is on. Find the other yard switch.']
+        : current(clues.meter) ? ['На бирке два жёлтых кружка, I и II. Во дворе на рычагах такая же краска.',
+          'Two yellow circles on the tag, I and II. The yard handles have the same paint.']
         : ['Во дворе две кнопки. Красные клеммы можно замкнуть проводом.', 'There are two yard switches. Wire can bridge the red terminals.'],
       current(power) ? ['Снова включить двор', 'Restore yard power'] : notes[power])
     else if (!open) add(latch, current(power) ? power : wire,
@@ -412,7 +417,7 @@ export function dayPlan(bits, s, bag, limit = 2) {
         ready ? ['Отправить пробную посылку', 'Send a test parcel'] : ['Найти что-нибудь для отправки', 'Find something to post'])
     } else add('dispatch', bag.issued ? issued : 0, bag.issued ?
       ['Щёлкнула пластинка. По очереди хлопнули две крышки.', 'One click at the plate. Two lids answered in turn.'] :
-      ['У телевизора уже отметились. На общей частоте слышно, как хлопают крышки.', 'Someone clocked in at the TV. The crew picked up two clacks from the bins.'],
+      ['У телевизора уже отметились. В общей описи появились баки.', 'Someone clocked in at the TV. Bins appeared on the shared manifest.'],
       bag.issued ? ['Проверить, где щёлкнули крышки', 'Check the lids that answered'] :
         ['Проверить баки у телевизора', 'Check the bins by the TV'])
   }
@@ -475,6 +480,10 @@ export function dayPlan(bits, s, bag, limit = 2) {
       if (proofs.express) add('post', 0, ['Возле срочного штампа пустое место для ночного.',
         'There’s a space for the night stamp beside the express one.'],
         ['Получить ночное отправление', 'Collect an overnight parcel'])
+      else if (proofs.night && flash) add('post', 0,
+        ['На фонаре проявился такой же знак молнии, как на крышке бака.',
+          'The flash on the lens matches the lightning mark on the lid.'],
+        ['Проверить вспышку у бака', 'Try the flash at a bin'])
       else if (proofs.night && s?.feederOn && !bag.expressUsed) add('post', 0,
         ['Пошёл ток с карьера. Под крышкой есть место для срочного штампа.',
           'The quarry line is live. There’s a space for an express postmark under the lid.'],
@@ -504,7 +513,7 @@ export function questRows(bits, s, bag) {
 }
 
 export function dayContext(s, bag) {
-  return [neighbourhood(s), s.sharedJournal, bag.knows('bin'), !bag.delivered && bag.knows('bin') && !bag.parcel && canPost(s, bag), bag.focusLead, canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
+  return [neighbourhood(s), s.sharedJournal, bag.flashCell, bag.flashCell && flashAvailable(s, bag), bag.knows('bin'), !bag.delivered && bag.knows('bin') && !bag.parcel && bag.revision, bag.focusLead, canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
     bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.benchTicket, bag.knows('roll-back'), bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
     bag.claimStage, s.watch?.day > bag.checkedDate, bag.knows('post-line'), bag.tokenOpen, bag.railway, bag.matched, bag.bay, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),

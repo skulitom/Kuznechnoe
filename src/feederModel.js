@@ -3,6 +3,7 @@ import { merge, part } from './foodParts.js'
 import { story } from './gameMode.js'
 import { brass, copper, enamel, iron, steel } from './strandFinish.js'
 import { surveyPlate } from './surveyBox.js'
+import { yardTag } from './yardTag.js'
 
 const { PI } = Math
 const ink = 0x252725, paper = 0xf7eed3, red = 0xb53325, green = 0x3f5c51
@@ -45,6 +46,7 @@ function cabinet() {
     disc(...pivot, .044, .024, .025, steel),
     box(.064, -.04, .068, .033, .034, .084, steel),
     ammeter(), surveyPlate().scale(.52, .52, .52).translate(-.084, -.119, .034),
+    yardTag().translate(0, -.215, .026),
   ]
   for (const x of [townX, mineX]) parts.push(
     disc(x, lampY, .035, .031, .01, ink),

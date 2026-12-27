@@ -103,6 +103,12 @@ function observed(s, bag, keep) {
     ['На руке часы видно по клавише T. Телефон показывает то же время.', 'With the watch on, T brings it into view. The phone keeps the same time.'])
   note(knows('light'), 'light', 'light', ['Прищепка', 'The clip'],
     ['На куртке фонарик оставляет руки свободными. Выключатель — F.', 'Clipped to my jacket, the light leaves both hands free. F works the switch.'])
+  note(knows('flash-cell'), 'light', 'flash-cell', ['Минус один', 'Minus one'],
+    ['У счётчика луч ушёл обратно в фонарь. На стекле проступил штамп срочной почты. Под прищепкой заряд доживает до утра.',
+      'The meter sent the beam back into the flashlight. An express stamp appeared on the glass. Clipped on, it holds the charge overnight.'])
+  note(knows('flash-post'), 'light', 'flash-post', ['Вспышка', 'Flash post'],
+    ['Одна вспышка под крышкой, и посылку уже выдают в другом баке. Счётчик остался на подстанции.',
+      'One flash under the lid and my parcel was ready at another bin. The meter was still at the substation.'])
   note(knows('hook'), hookId, 'hook', ['Синее кольцо', 'Blue ring'],
     ['Крюк зацепился, а подтянуло меня. Кольцо держится крепче, чем кажется.', 'The hook caught and I was the one reeled in. The ring is sturdier than it looks.'])
   note(knows('wire'), wireId, 'wire', ['Красные клеммы', 'Red terminals'],

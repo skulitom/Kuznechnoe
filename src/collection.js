@@ -1,13 +1,13 @@
 import { freightPaper } from './freightRide.js'
 import { boardingStub } from './benchTicket.js'
 import { tokenArt } from './tokenArt.js'
-import { ArrowRight, Check, Compass, Moon, Package, Stamp, Sunrise, Trash2, Zap } from 'lucide'
+import { ArrowRight, Check, Compass, Moon, Package, Flashlight, Stamp, Sunrise, Trash2, Zap } from 'lucide'
 import { bagArt } from './bagArt.js'
 import { binKey } from './claimPlan.js'
 import { titleOf } from './items.js'
 import { money } from './money.js'
 import { recyclingRate, cleanupBonus, cleanupGoal } from './pocket.js'
-import { expressAvailable } from './feeder.js'
+import { expressAvailable, flashAvailable } from './feeder.js'
 import { food } from './foodPlan.js'
 import { stampDesk } from './routeSlip.js'
 import { tr } from './language.js'
@@ -76,6 +76,11 @@ export function collectionNote(s, bag, icon, bearingTo, bins = []) {
   }
   if (s.benchFare === 'held') sent.unshift(row(tr('Обратный талон', 'Return ticket'),
     tr('Один рейс до весовой.', 'One ride to the quarry scales.')))
+  if (bag.flashCell) sent.unshift(row(tr('Фонарь · Заряд 1', 'Flashlight · 1 charge'),
+    bag.expressUsed ? tr('Срочный рейс уже был. Заряд остался.', 'Express has run. Charge held in reserve.')
+      : s.feederOn ? tr('Линия под током. Заряд про запас.', 'Line live. Charge held in reserve.')
+        : flashAvailable(s, bag) ? tr('Срочная почта без тока.', 'Express post without mains power.')
+          : tr('Закрепи фонарь на одежде.', 'Clip on the flashlight.')))
   return freightPaper(s, bag, bins, bearingTo) + sent.join('')
 }
 
@@ -87,11 +92,12 @@ export function postmarkButton(bag, icon) {
     <span>${express ? icon(Zap, 16) : ''}${night ? icon(Moon, 16) : ''}</span></button>`
 }
 
-function sorting(fast, held, icon) {
+function sorting(fast, held, icon, flash) {
   const soon = fast ? tr('Срочно', 'Express') : tr('Первым рейсом', 'First pickup')
   return `<div class="binSort" role="group" aria-label="${tr('Отправление', 'Dispatch')}">
     <label><input type="radio" name="pickup" value="first" ${held ? '' : 'checked'}>${icon(Zap, 16)}${soon}</label>
     <label><input type="radio" name="pickup" value="night" ${held ? 'checked' : ''}>${icon(Moon, 16)}${tr('Только ночью', 'Night only')}</label>
+    ${flash ? `<label><input type="radio" name="pickup" value="flash">${icon(Flashlight, 16)}${tr('Вспышка', 'Flash')}</label>` : ''}
   </div>`
 }
 
@@ -113,6 +119,7 @@ export function collectionPanel(b, bag, icon, empties, s, together = false, paid
   const kept = bag.keptEmpties()
   const supplies = bag.atRisk().filter(id => bag.canDeposit(id, limit, gear))
   const fast = expressAvailable(s, bag)
+  const flash = flashAvailable(s, bag)
   const hold = reserved ?? (together && !fast)
   const choice = !bag.expressUsed && supplies.length > 0
   const item = (id, count) => (bagArt({ id }) || icon(Package, 26)) +
@@ -121,7 +128,8 @@ export function collectionPanel(b, bag, icon, empties, s, together = false, paid
     const action = p.ready ? tr('Получить', 'Collect') : tr('Вернуть', 'Take back')
     const wait = p.ready ? tr('В любом другом баке', 'Any other bin') : tr('Утром', 'After dawn')
     return `<div class="parcelLine">${item(p.id, p.count)}${p.nightOnly ? `<span class="nightHold" title="${tr('Только ночью', 'Night only')}">${icon(Moon, 16)}</span>` : ''}
-      ${canRetrieve(p, source) ? `<button data-reclaim="${p.id}">${action}${icon(ArrowRight, 16)}</button>` : `<small>${wait}</small>`}</div>`
+      ${canRetrieve(p, source) ? `<button data-reclaim="${p.id}">${action}${icon(ArrowRight, 16)}</button>` : `<small>${wait}</small>`}
+      ${flash && !p.ready && !p.nightOnly ? `<button data-use-flash="${p.id}">${icon(Flashlight, 16)}${tr('Вспышка · Отправить срочно', 'Flash · Send express')}</button>` : ''}</div>`
   })
   return `<section class="collectionPanel">
     <div class="collectionStamp">${icon(Stamp, 21)} ${tr('Ночная смена', 'Night shift')} · ${String(b.i + 1).padStart(3, '0')}</div>
@@ -138,10 +146,12 @@ export function collectionPanel(b, bag, icon, empties, s, together = false, paid
       <small>${tr('Бонус за день', 'Daily bonus')} · ${bag.recycled}/${cleanupGoal} · +${money(cleanupBonus)}${bag.recycled === cleanupGoal ? ' ✓' : ''}</small>
       ${kept ? `<small>${tr('В пенале', 'Kept for crafting')} · ${kept}</small>` : ''}</span>
       ${empties ? `<button data-tidy>${tr('Сдать', 'Recycle')} ×${empties} · +${money(bag.recyclingPay(empties))}</button>` : ''}</div>
-    ${choice ? sorting(fast, hold, icon) + `<small class="binSchedule">
+    ${choice ? sorting(fast, hold, icon, flash) + `<small class="binSchedule">
       <span>${fast ? tr('Линия карьера · 7–20. Один груз без очереди.', 'Quarry line · 7–20. One stack skips the queue.') :
         tr('Выемка в полночь или раньше, если дадут ток.', 'Pickup at midnight or sooner if the power comes on.')}</span>
-      <span>${tr('Выемка в 23:59 · Выдача в 06:00', 'Pickup 23:59 · Delivery 06:00')}</span></small>` : ''}
+      <span>${tr('Выемка в 23:59 · Выдача в 06:00', 'Pickup 23:59 · Delivery 06:00')}</span>
+      ${flash ? `<span>${tr('Срочно · Один заряд фонаря. Выдача сразу в другом баке.',
+        'Express · Uses one flashlight charge. Collect immediately at a different bin.')}</span>` : ''}</small>` : ''}
     ${supplies.length ? `<div class="sendStacks">${supplies.map(id => `<button data-send-stack="${id}">${item(id, bag.stackSize(id))}
       <span>${tr('Сдать', 'Send')}${icon(ArrowRight, 16)}</span></button>`).join('')}</div>`
       : parcels.length < capacity ? `<p>${tr('Принеси еду, находки или радиодетали.', 'Bring food, foraged supplies or loose radio parts.')}</p>` : ''}

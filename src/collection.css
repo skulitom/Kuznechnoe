@@ -187,3 +187,32 @@ dialog.glass.collection { width: min(92vw, 445px); padding: clamp(17px, 4vw, 28p
   .binTimetable span { gap: 2px; font-size: 14px }
   .binTimetable .binExamples .bagArt { width: 19px }
 }
+.binSort:has([value=flash]) { grid-template-columns: repeat(3, minmax(0,1fr)) }
+.binSort:has([value=flash]:checked) + .binSchedule span:first-child { display: none }
+.binSort:has([value=flash]:checked) + .binSchedule span:nth-child(3) { display: inline }
+.parcelLine:has([data-use-flash]) { flex-wrap: wrap }
+.parcelLine:has([data-use-flash]) b { flex: 1 }
+.collectionPanel [data-use-flash] {
+  flex: 1 0 100%;
+  white-space: normal;
+  padding: 10px;
+  color: #ffe4a3;
+  background: #ffcd6322;
+  font-size: 14px;
+  border-radius: 7px;
+  gap: 6px;
+}
+.collectionPanel [data-use-flash]:hover { background: #ffcd633b }
+
+@media (max-width: 400px) {
+  .binSort:has([value=flash]) label { padding-inline: 0; font-size: 12px }
+  .binSort:has([value=flash]) svg { display: none }
+  dialog.glass.collection:has(.binSort) { padding: 13px }
+  .collectionPanel:has(.binSort) h2 { margin: 9px 0 5px; font-size: 19px }
+  .binTimetable { margin: 8px 0 }
+  .collectionPanel:has(.binSort) p { margin: 7px 0; font-size: 13px; line-height: 1.3 }
+  .collectionPanel:has(.binSort) .binRefund { margin: 8px 0; padding: 7px 0 }
+  .collectionPanel:has(.binSort) .sendStacks:empty { display: none }
+  .collectionPanel:has(.binSort) [data-send-stack] { min-height: 48px; padding-block: 5px }
+  .collectionPanel:has(.binSort) .binSchedule { margin: 6px 0 }
+}

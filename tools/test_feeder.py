@@ -1,5 +1,5 @@
 """Follow a registered delivery through the substation and the next morning."""
-from test_bin_route import browser, collect_stack, errors, get_up, go, send_stack, state, sync_playwright, take, until, visit
+from test_bin_route import browser, collect_stack, errors, get_up, go, open_bin, send_stack, state, sync_playwright, take, until, visit
 
 
 def meter(p):
@@ -11,7 +11,12 @@ def exercise(p):
     send_stack(p, 'alenka')
     meter(p)
     take(p, 'check the meter')
+    p.wait_for_selector('.relayCard')
     assert not state(p)['feeder']['ready']
+    assert not p.locator('[data-charge-light]').is_visible()
+    p.click('[data-probe=a]')
+    assert 'Yard circuit open' in p.inner_text('.relayPanel [role=status]')
+    p.click('#dismiss')
     go(p, 435, -108.5, 435.5, -110, 20)
     take(p, 'rocket')
     until(p, "s.phone.held==='nitka'")
@@ -23,6 +28,13 @@ def exercise(p):
     meter(p)
     take(p, 'connect return line')
     until(p, 's.feeder.engaged && s.feeder.expressUsed && s.phone.parcel.ready')
+    take(p, 'check return line')
+    p.wait_for_selector('.relayPanel[data-live]')
+    assert p.locator('.relayCard [data-on]').count() == 2
+    p.click('[data-charge-light]')
+    until(p, 's.phone.flashCell')
+    assert p.locator('[data-charge-light]').is_disabled()
+    p.click('#dismiss')
     collect_stack(p)
     assert state(p)['watch']['day'] == 1
     send_stack(p, 'buratino')
@@ -33,8 +45,20 @@ def exercise(p):
     morning = state(p)
     assert not morning['feeder']['engaged'] and not morning['feeder']['expressUsed']
     assert morning['phone']['parcel']['ready']
+    assert morning['phone']['flashCell']
+    get_up(p)
+    collect_stack(p)
+    p.click('[data-file-slip]')
+    open_bin(p)
+    flash = p.locator('.binSort input[value=flash]')
+    assert not flash.is_checked()
+    flash.check()
+    assert 'one flashlight charge' in p.inner_text('.binSchedule')
+    p.click('[data-send-stack=buratino]')
+    until(p, '!s.feeder.engaged && s.feeder.expressUsed && s.phone.parcel.ready && !s.phone.flashCell')
+    collect_stack(p)
     assert not errors, errors
-    print('The first parcel arrived early, the second waited for dawn, and the line reset.')
+    print('Meter test, live express, overnight collection and one stored charge at a dark bin passed.')
 
 
 if __name__ == '__main__':

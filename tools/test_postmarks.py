@@ -51,6 +51,8 @@ def night_first(p):
     p.locator('#questList li:not(.done)').first.filter(has_text='Find the meter in the sketch').wait_for()
     meter(p)
     take(p, 'check the meter')
+    p.wait_for_selector('.relayCard')
+    p.click('#dismiss')
     p.locator('#questList li').filter(has_text='Power the yard').wait_for()
     assert not errors, errors
     print('Turned a night postmark over, reopened it and visited the meter.')

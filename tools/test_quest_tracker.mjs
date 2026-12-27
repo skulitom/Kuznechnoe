@@ -376,8 +376,10 @@ test('the yard keeps its latch lead, the duty room points back to the live meter
   let bits = questBits(s, bag)
   const leads = () => questRows(bits, s, bag).filter(r => !r.done).map(r => r.text)
   assert.match(leads()[0], /latch/)
-  assert.match(leads()[1], /return line/)
+  assert.doesNotMatch(leads().join(' '), /return line/)
   Object.assign(s, { x: 458, z: -104 })
+  assert.doesNotMatch(leads().join(' '), /return line/)
+  bits |= clues.meter
   assert.match(leads()[0], /return line/)
   s.feederOn = true
   bits |= questBits(s, bag)

@@ -165,10 +165,14 @@ export const dialling = 4.6, ringing = 17
 export const phoneAt = at(desk.x - phone.u, desk.top + 0.09, desk.d - phone.v)
 
 export const feederAt = at(2.75, 1.84, 3.33)
+const tagAt = at(2.75, 1.625, 3.33)
 export function feederTarget(s, eye) {
   if (!story() || !ready(s) || s.seat || s.ride || s.cast || s.climb || s.onShoulders || s.hold ||
     Math.abs(s.x - feederAt.x) > 2 || Math.abs(s.z - feederAt.z) > 2 || !inDutyRoom(s.x, s.z)) return
   const { away, off: miss } = off(s, eye, feederAt)
+  const tag = off(s, eye, tagAt)
+  if (tag.away < 2 && tag.off < miss && tag.off < .025 + Math.atan2(.12, Math.max(.35, tag.away)))
+    return { kind: 'feeder', what: feederAction(s) === 'test' ? 'test' : 'tag', off: tag.off, at: tagAt }
   if (away < 2 && miss < .06 + Math.atan2(.2, Math.max(.5, away)))
     return { kind: 'feeder', what: feederAction(s), off: Math.max(0, miss - .1), at: feederAt }
 }

@@ -6,6 +6,7 @@ import { blue, brass, copper, enamel, iron, red, steel, yellow } from './strandF
 import { hookSpots, plates, practiceRings, rescueRings, strandSites, wireEnds, wireSpots } from './strandSites.js'
 import { bridgeEnds } from './wireCrossing.js'
 import { wireCrossingView } from './wireCrossingView.js'
+import { yardContact } from './yardTag.js'
 
 const outdoor = [...practiceRings, ...rescueRings]
 const { PI, cos, sin } = Math, sides = [-1, 1]
@@ -92,6 +93,10 @@ function switchBox(site, ground, fixed, group, material) {
   housing.push(pin(0, .24, .22, steel, 24).rotateZ(PI / 2))
   for (const side of sides) {
     const rotate = g => g.rotateZ(-side * PI / 2)
+    // Readable from either side of the cable even with the handle lowered.
+    const badge = yardContact(!left, .092).translate(0, 0, .244)
+    const mount = pin(.226, .092, .035, iron, 20).rotateX(PI / 2)
+    housing.push(merge([mount, badge]).rotateX(-.28).rotateY(side < 0 ? PI : 0))
     housing.push(rotate(solid([[.105, 0], [.105, .239], [.132, .237], [.158, .213], [.16, 0]], enamel, 24)),
       rotate(pin(.165, .096, .025, iron)), rotate(pin(.183, .051, .022, brass)))
     for (const z of left ? [0] : [-.031, .031])
