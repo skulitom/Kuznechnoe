@@ -1,7 +1,8 @@
 import { firstMorning, threadParts } from './partDays.js'
-import { canCraft, craftAvailable, craftStep, discoverRecipes, projectIds } from './craftPlan.js'
+import { canCraft, craftAvailable, craftStep, discoverRecipes, hiddenRecipe, projectIds } from './craftPlan.js'
 import { sortParts } from './partsRoll.js'
-import { isSketch, sketches, sketchPairs, sketchProject } from './summitRiddles.js'
+import { sketches, sketchPairs, sketchProject } from './summitRiddles.js'
+import { canAnswerTishka, validTrail } from './tishkaCase.js'
 import { beaconAt } from './beacon.js'
 import { watchParts } from './watchPlan.js'
 import { toolOf } from './fitPlan.js'
@@ -427,6 +428,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   // The missing cats from whose posters a strip has been torn off.
   const heard = known(data.heard, hidingIds)
+  let tishkaTrail = validTrail(data.tishkaTrail) ? data.tishkaTrail : 0
+  if (tishkaTrail && !petted.has('Tishka')) heard.add('Tishka')
   const complete = group => group.every(c => petted.has(c.name))
   const found = known(data.found, secretIds)
   const earned = known(data.earned, Object.keys(badges))
@@ -474,7 +477,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const assembled = id => sketchPairs[id].every(top => solved.has(top))
   for (const id of crafts.keys()) recipes.add(id)
   for (const id of Object.keys(sketchPairs)) if (assembled(id)) recipes.add(id)
-  const canPin = id => available.includes(id) && (!isSketch(id) || recipes.has(id)) && !!craftStep(id, (crafts.get(id) ?? 0) + 1)
+  const canPin = id => available.includes(id) && (!hiddenRecipe(id) || recipes.has(id)) && !!craftStep(id, (crafts.get(id) ?? 0) + 1)
   let partPins = Array.isArray(data.partPins) ?
     [...new Set(data.partPins.filter(canPin))].slice(0, crafts.get('roll') ?? 0) : []
   for (const id of partPins) recipes.add(id)
@@ -1002,6 +1005,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(trust.size && { catTrust: Object.fromEntries(trust) }),
       ...(catMeals.size && { catMeals: Object.fromEntries(catMeals) }),
       ...(heard.size && { heard: [...heard] }),
+      ...(tishkaTrail && { tishkaTrail }),
       found: [...found],
       earned: [...earned],
       ...(layout.size && { layout: Object.fromEntries(layout) }),
@@ -1521,6 +1525,20 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     fitted: id => fitted.has(id) && (id !== 'felt' || pairs.has(id)) && (id !== 'coat' || layers.has(id)),
     craftGrade: id => crafts.get(id) ?? 0,
     knowsRecipe: id => recipes.has(id),
+    get tishkaTrail() { return tishkaTrail },
+    followTishka(bits) {
+      if (!validTrail(bits) || (tishkaTrail & bits) === bits) return false
+      const before = tishkaTrail, newCat = !heard.has('Tishka') && !petted.has('Tishka')
+      tishkaTrail |= bits
+      if (newCat) heard.add('Tishka')
+      if (save(true)) return true
+      tishkaTrail = before
+      if (newCat) heard.delete('Tishka')
+      return false
+    },
+    answerTishka(answer) {
+      return answer === 'wool' && canAnswerTishka(this) && save(true, 'signal')
+    },
     solvedSketch: top => solved.has(top),
     answerSketch(top, answer) {
       if (!Object.hasOwn(sketches, top) || solved.has(top) || sketches[top].answer !== answer) return false

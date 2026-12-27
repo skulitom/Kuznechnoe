@@ -1,6 +1,7 @@
 import { food, isRest } from './foodPlan.js'
 import { story } from './gameMode.js'
 import { isSketch } from './summitRiddles.js'
+import { signalRange, signalTime } from './catSignal.js'
 
 // The second operation keeps everything made in the first. Only loose
 // materials and individual sheets of paper are spent.
@@ -37,6 +38,12 @@ export const projects = {
       name: ['Трубка с раструбом', 'Long listening horn'],
       effect: ['Оторвите номер с объявления о пропаже. Альбом подскажет, теплее или холоднее.', 'Take a strip from a missing cat poster. Check Cats for warmer or colder clues as you search.'] },
   ],
+  signal: [1, 2].map(grade => ({
+    base: grade === 1 ? 'tin' : 'signal', material: grade === 1 ? 'cup' : 'bottle',
+    name: grade === 1 ? ['Сигнальный свисток', 'Signal whistle'] : ['Двухтональный свисток', 'Two-tone whistle'],
+    effect: [`В альбоме «Кошки» позовите знакомую уличную кошку в радиусе ${signalRange(grade)} м. Она пойдёт за вами на ${signalTime(grade)} с.`,
+      `In Cats, call a street cat you’ve petted within ${signalRange(grade)} m. It follows you for ${signalTime(grade)} seconds.`],
+  })),
   laser: [
     { base: 'light', material: 'jar',
       name: ['Лазерная указка', 'Laser pointer'],
@@ -234,6 +241,7 @@ export const projects = {
 }
 
 export const projectIds = Object.keys(projects)
+export const hiddenRecipe = id => isSketch(id) || id === 'signal'
 export const craftAvailable = id => story() || !['ledger', 'flask', 'viewer', 'creel'].includes(id)
 export const usedContainer = base => base === 'carton' || base === 'tin' || base === 'bottle'
 export const lensLimit = grade => 12 - 3 * grade
@@ -256,7 +264,7 @@ export function discoverRecipes(available, known, meals, lent, sticks) {
   }
   return available.filter(id => {
     const { base, material } = projects[id][0]
-    return !known.has(id) && !isSketch(id) && (parts.has(base) || parts.has(material))
+    return !known.has(id) && !hiddenRecipe(id) && (parts.has(base) || parts.has(material))
   })
 }
 
@@ -266,7 +274,7 @@ export function canCraft(bag, id, grade, part, base) {
   const step = craftStep(id, grade)
   const available = item => bag.portions(item) > 0 && !bag.lent.has(item)
   if (!step || grade !== bag.craftGrade(id) + 1 || !matchesPart(part, step.material) || !available(part)) return false
-  if (!craftAvailable(id)) return false
+  if (!craftAvailable(id) || (id === 'signal' && !bag.knowsRecipe(id))) return false
   if (usedContainer(step.base)) return matchesPart(base, step.base) && available(base)
   if (step.base === 'tetrad') return base === 'tetrad' && available(base)
   if (base !== undefined && base !== step.base) return false

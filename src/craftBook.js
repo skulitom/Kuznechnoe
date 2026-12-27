@@ -25,6 +25,7 @@ const tools = {
   pouch: ['Подсумок', 'Belt pouch'],
   pole: ['Посох', 'Walking pole'],
   tracker: ['Поиск кошек', 'Cat tracker'],
+  signal: ['Сигнальный свисток', 'Signal whistle'],
   laser: ['Указка', 'Laser pointer'],
   guide: ['Путеводитель', 'Town guide'],
   ledger: ['Книга учёта', 'Ledger'],
@@ -87,6 +88,10 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder, fresh 
     if (id === 'laser') {
       const label = s.laserOn ? tr('Убрать', 'Stow') : tr('Взять', 'Use')
       return `<button data-laser aria-pressed="${!!s.laserOn}" ${s.mode === 'walk' ? '' : 'disabled'}>${icon(Crosshair, 16)}${small ? label : tr('Указка', 'Laser') + ' · ' + label}</button>`
+    }
+    if (id === 'signal') {
+      if (!small && bag.craftGrade('tracker')) return ''
+      return `<button data-app="cats" data-call-album>${icon(PawPrint, 16)}${tr('Кошки', 'Cats')}</button>`
     }
     if (!readers[id]) return ''
     const label = id === 'tracker' ? tr('Кошки', 'Cats') : tr(...tools[id])

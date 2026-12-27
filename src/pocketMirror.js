@@ -147,7 +147,7 @@ function ailments(s, h) {
 }
 
 const rangefinder = s => s.sighted && s.binoculars && s.mode === 'walk' && !s.target && story()
-const craftIcon = { light: Flashlight, pouch: Backpack, pole: Footprints, tracker: PawPrint, laser: Crosshair, ledger: Wallet, guide: BookOpen,
+const craftIcon = { light: Flashlight, pouch: Backpack, pole: Footprints, tracker: PawPrint, signal: PawPrint, laser: Crosshair, ledger: Wallet, guide: BookOpen,
   organizer: PanelsTopLeft, finder: Navigation, wraps: Hand, pads: ShieldCheck, sling: Backpack,
   roll: PackageOpen, viewer: Search, flask: Droplet, bite: Fish, beacon: FlagTriangleRight, diary: PawPrint,
   cleats: Footprints, creel: ShoppingBasket, cookbook: CookingPot, fins: Waves, guard: CookingPot, scope: Binoculars }

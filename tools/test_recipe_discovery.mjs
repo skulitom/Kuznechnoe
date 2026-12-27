@@ -3,8 +3,7 @@ import test from 'node:test'
 import { play } from '../src/gameMode.js'
 import { pocket } from '../src/pocket.js'
 import { remainder } from '../src/foodPlan.js'
-import { craftAvailable, projectIds, projects } from '../src/craftPlan.js'
-import { isSketch } from '../src/summitRiddles.js'
+import { craftAvailable, hiddenRecipe, projectIds, projects } from '../src/craftPlan.js'
 import { craftBook, rollView } from '../src/craftBook.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { element, installPageImports } from './pageParts.mjs'
@@ -159,9 +158,55 @@ for (const mode of ['explore', 'tuesday']) {
       bag.buyFood(part)
       const expected = projectIds.filter(id => {
         const { base, material } = projects[id][0]
-        return craftAvailable(id) && !isSketch(id) && (base === kind || material === kind)
+        return craftAvailable(id) && !hiddenRecipe(id) && (base === kind || material === kind)
       })
       assert.deepEqual(projectIds.filter(bag.knowsRecipe), expected, kind)
     }
   })
 }
+
+test('Tishka’s trail teaches a single hidden recipe in both games, even on a return visit', () => {
+  const [tin, cup] = ['sgush', 'smetana'].map(remainder)
+  for (const mode of ['explore', 'tuesday']) {
+    const { bag, load, notices, block } = kit(mode, { tishkaTrail: 8 })
+    bag.buyFood(tin)
+    bag.buyFood(cup)
+    bag.buyFood(bottle)
+    assert.equal(bag.tishkaTrail, 0)
+    assert.equal(bag.knowsRecipe('signal'), false)
+    assert.equal(bag.craft('signal', 1, cup, tin), false)
+    assert.doesNotMatch(craftBook({ mode: 'walk' }, bag, () => ''), /data-project="signal"/)
+    for (const bits of [0, 8, -1, 1.1, '2', null, undefined]) assert.equal(bag.followTishka(bits), false)
+    block(true)
+    assert.equal(bag.followTishka(4), false)
+    assert.equal(bag.heard.has('Tishka'), false)
+    block(false)
+    if (mode === 'explore') bag.petCat('Tishka')
+    assert.ok(bag.followTishka(4))
+    assert.ok(bag.knownCats().some(c => c.name === 'Tishka'))
+    assert.equal(bag.followTishka(4), false)
+    assert.equal(bag.answerTishka('wool'), false)
+    const shared = load()
+    assert.equal(shared.tishkaTrail, 4)
+    assert.ok(shared.followTishka(3))
+    if (mode === 'tuesday') {
+      assert.equal(shared.answerTishka('wool'), false)
+      shared.petCat('Tishka')
+    }
+    assert.equal(shared.answerTishka('bell'), false)
+    block(true)
+    assert.equal(shared.answerTishka('wool'), false)
+    assert.equal(shared.knowsRecipe('signal'), false)
+    block(false)
+    assert.ok(shared.answerTishka('wool'))
+    assert.equal(load().answerTishka('wool'), false)
+    assert.deepEqual(notices.filter(ids => ids.includes('signal')), [['signal']])
+    const solved = load()
+    assert.equal(solved.craftGrade('signal'), 0)
+    assert.match(craftBook({ mode: 'walk' }, solved, () => ''), /data-make="signal"/)
+    assert.ok(solved.craft('signal', 1, cup, tin))
+    assert.ok(solved.craft('signal', 2, bottle))
+    assert.equal(load().craftGrade('signal'), 2)
+    for (const part of [tin, cup, bottle]) assert.equal(solved.portions(part), 0)
+  }
+})

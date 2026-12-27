@@ -548,6 +548,30 @@ function scope(lined) {
       line(white, 'M25 36L36 43M41 44L47 45', 3) : '')
 }
 
+function signal(twin) {
+  const cord = 'M15 51C3 67 23 91 56 91C77 91 79 80 60 79Q24 79 17 52'
+  const rim = twin ? gold : steel, glint = twin ? '#ffe08c' : '#e3f6fa', shade = twin ? '#b3652d' : '#657f91'
+  return line(ink, cord, 9) + line('#e6533d', cord, 5) +
+    line('#ffad75', 'M26 81Q39 90 56 89M66 88Q74 85 68 82M37 74L46 76') +
+    oval(17, 48, 8, 7, rim, ink) + oval(17, 48, 4, 3.4, ink) +
+    line('#fc6551', 'M17 49L13 58', 4) +
+    paint(rim, 'M8 61L21 57 24 65 11 69Z', ink) + line(white, 'M12 63L16 62') +
+    (twin ? paint('#d8853b', 'M21 47Q13 11 44 13H87L94 21V33L55 46Z', ink) +
+      line(glint, 'M24 26Q31 15 44 16H83', 3) +
+      paint(ink, 'M52 14H64L68 22H56Z') + line(ink, 'M21 33Q30 22 44 22H92', 3) : '') +
+    paint(shade, 'M21 44Q25 23 44 23H87L95 31V46L66 50Q63 72 43 74Z', ink) +
+    paint(rim, 'M30 32L41 24H86L93 31Z') +
+    paint(ink, 'M52 24H64L69 32H57Z') + line(ink, 'M57 32H94M87 33V45') +
+    line(glint, 'M69 26H83M67 36H83', 3) + line(white, 'M91 34V40') +
+    oval(43, 52, 23, 23, rim, ink) + oval(43, 52, 18, 18, shade) +
+    line(white, 'M24 48Q27 34 42 32M59 62L56 66', 3) +
+    paint(glint, 'M30 56L31 40 39 46Q43 44 47 46L55 40 56 56Q55 65 43 65T30 56Z', ink) +
+    line(ink, 'M37 52V54M49 52V54', 3) + paint(ink, 'M40 56H46L43 60Z') +
+    line(ink, 'M32 57L26 56M33 60L29 62M54 57L60 56M53 60L57 62') +
+    line(gold, 'M16 32Q14 24 18 19M10 31Q8 21 14 15', 3) +
+    (twin ? line(white, 'M45 6H55M50 1V11M5 47V39M1 43H9', 2.5) : '')
+}
+
 function tracker(bottle) {
   return line(gold, 'M39 8Q50 2 61 8M45 11Q50 8 55 11', 3) +
     paint('#317874', 'M36 59H64L60 94Q50 101 40 94Z', ink) +
@@ -572,12 +596,13 @@ function tracker(bottle) {
 
 export function craftArt(id, grade) {
   const draw = { light: torch, pouch, pole, ledger, guide, tracker, laser, organizer, finder,
-    wraps, pads, sling, flask, viewer, roll, bite, beacon, diary, cleats, creel, cookbook, fins, guard, scope }
+    wraps, pads, sling, flask, viewer, roll, bite, beacon, diary, cleats, creel, cookbook, fins, guard, scope, signal }
   if (!Object.hasOwn(draw, id) || ![1, 2].includes(grade)) return ''
   const pose = id === 'pouch' ? `translate(${grade === 1 ? 4 : 0} 4) rotate(-11 50 50)` :
     id === 'fins' ? (grade === 1 ? 'translate(0 8)' : 'translate(1.5 0) scale(.97)') :
     id === 'guard' ? 'translate(5 1) scale(.94) rotate(-6 50 50)' :
     id === 'scope' ? `translate(${grade === 1 ? -3 : -6} -1) rotate(28 50 50)` :
+    id === 'signal' ? (grade === 1 ? 'translate(4 0) rotate(-27 50 50)' : 'translate(6 5) scale(.96) rotate(-27 50 50)') :
     id === 'bite' ? 'translate(3 0) rotate(24 50 50)' :
     id === 'beacon' ? 'translate(-4 0) scale(.97) rotate(8 50 50)' :
     id === 'cleats' ? 'rotate(-9 50 50)' :
