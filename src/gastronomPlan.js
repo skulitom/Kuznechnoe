@@ -35,11 +35,14 @@ export const till = { left: 7.6, right: 8.95, front: room.front, back: 2.35 }
 export const cashier = [8.56, 1.34]
 // Soda water in the corner by the right window, and a table to drink it at.
 export const soda = { left: 11.27, right: room.right, front: 0.55, back: 1.99 }
-export const table = { left: 9.84, right: 10.4, front: 1.04, back: 1.6 }
+export const drain = { offset: 0.045, depth: 0.125 }
+const radius = 0.297
+export const table = { left: 10.12 - radius, right: 10.12 + radius, front: 1.32 - radius, back: 1.32 + radius, round: radius }
 export const radiator = { left: 9.12, right: 10.52, front: room.front, back: 0.48 }
 export const drinks = { left: 11.42, right: room.right, front: 2.5, back: 6.85 }
 export const ficus = { left: 9.44, right: 9.9, front: 6.54, back: room.back }
-export const fittings = [greens, baskets, bread, dairy, crates, ...racks, pyramid, service, till, soda, table, radiator, drinks, ficus]
+const machines = { ...soda, left: soda.left - drain.offset - drain.depth / 2 }
+export const fittings = [greens, baskets, bread, dairy, crates, ...racks, pyramid, service, till, machines, table, radiator, drinks, ficus]
 export const staffDoor = { left: 10.2, right: 10.95, top: 2.02 }
 
 export const gastronom = shopFloor({

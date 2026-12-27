@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { gate, gateOpening, scanPhase } from './marketPlan.js'
+import { checkout, gate, gateOpening, scanPhase } from './marketPlan.js'
 import { classics as goods } from './classicRange.js'
 
 const steel = 0xa8aca9,
@@ -321,8 +321,8 @@ export function tillFurniture(parts, surface, atlas, hang, classics) {
     const till = x - 0.48
     // A rounded metal tray at the exit, with a rubber belt on the aisle side.
     function rounded(y, h, inset, col) {
-      const r = 0.116,
-        half = 0.455 - inset,
+      const r = checkout.radius,
+        half = checkout.depth / 2 - inset,
         w = width - 2 * inset
       box(x, y, d, w - r * 2, h, half * 2, col)
       for (const s of [-1, 1]) {

@@ -29,9 +29,16 @@ export const wings = {
   right: { left: room.right - strip, right: room.right, front: reach, back: room.back },
 }
 export const freezer = { left: room.left, right: room.left + 0.92, front: 0.42, back: 3.86 }
+// Measured from the freezer along the wall and out into the shop.
+export const rodBin = { along: 1.32, out: 0.26, rim: 0.166 }
+export const windowBoard = { extension: 0.1, depth: 0.2, offset: 0.05 }
 export const table = { left: 9.58, right: room.right, front: 1.9, back: 3.5 }
 export const radiator = { left: 8.4, right: 9.8, front: room.front, back: 0.43 }
-export const fittings = [wings.left, wings.back, wings.right, freezer, table, radiator]
+const boards = windows.map(({ left, right }) => ({
+  left: left - windowBoard.extension, right: right + windowBoard.extension,
+  front: room.front, back: room.front + windowBoard.offset + windowBoard.depth / 2,
+}))
+export const fittings = [wings.left, wings.back, wings.right, freezer, table, radiator, ...boards]
 export const seller = [6.5, 11.24]
 // The way to the store rooms, at the end of the right-hand aisle.
 export const staffDoor = { left: 9.02, right: 9.74, top: 2.02 }
@@ -39,5 +46,6 @@ export const staffDoor = { left: 9.02, right: 9.74, top: 2.02 }
 export const everestShop = shopFloor({
   id: house.id, title: ['Эверест', 'Everest shop'],
   corner: [house.x, house.z], angle: house.a, ground: house.base, sill, height, room, shell, rails, fittings,
+  posts: [[room.left + rodBin.out, freezer.back + rodBin.along, rodBin.rim + 0.27]],
   doors: [{ name: 'everest', entry, opening }], freestanding: true,
 })

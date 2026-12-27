@@ -115,13 +115,22 @@ test('customers can reach every shelf, and the walls, counter and red door stay 
   const middle = r => [(r.left + r.right) / 2, (r.front + r.back) / 2]
   for (const spot of [counter, cooler, chest, bonnet, deli, store, rack, crates, sacks, greens, ...radiators].map(middle)) assert.ok(!free(...spot), spot.join())
   for (const [x, d] of [[4.9, 3.6], [1.2, 1.4], [0.1, 2], [6, 0.1], [6, 5.1], [shell.width - 0.1, 1.4], [shell.width - 0.1, 3], [entry.x + 1.1, 0]]) assert.ok(!free(x, d), `${x} ${d}`)
-  // Walk hard at each wall from the middle of the room.
-  for (let i = 0; i < 24; i++) {
-    Object.assign(s, place(3.2 + (i % 3) * 3.4, 1.3), { yaw: i * Math.PI / 12 })
-    if (Math.abs(Math.cos(s.yaw - inward) + 1) < 0.3 && i % 3 === 0) continue
-    for (let k = 0; k < 60; k++) p.step(0.05, 0, -1, true)
-    p.stop()
-    assert.ok(inGrocer(s.x, s.z), `left through the wall at ${i}`)
+  // Walk hard at each wall. A diagonal run can slide along the window ledge
+  // and leave by the open door even when starting well away from it.
+  for (const open of [true, false]) {
+    s.grocerOpen = open
+    s.grocerSwing = +open
+    for (let i = 0; i < 24; i++) {
+      Object.assign(s, place(3.2 + (i % 3) * 3.4, 1.3), { yaw: i * Math.PI / 12 })
+      for (let k = 0; k < 60; k++) {
+        p.step(0.05, 0, -1, true)
+        if (inGrocer(s.x, s.z)) continue
+        const [x, d] = grocerCoords(s.x, s.z)
+        assert.ok(open && d <= 0 && Math.abs(x - entry.x) < entry.width / 2, `left through the wall at ${i}`)
+        break
+      }
+      p.stop()
+    }
   }
   // From the end of the building the red door leads nowhere.
   const out = customer(shell.width + 1.2, 1.4, { ...openAllDay, yaw: inward + Math.PI / 2 })

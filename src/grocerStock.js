@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { bonnet, chest, cooler, counter, crates, deli as glassCase, entry, greens, rack, radiators, sacks, shell, store } from './grocerPlan.js'
+import { bags, bonnet, chest, cooler, counter, crates, deli as glassCase, entry, greens, rack, radiators, roadWindow, sacks, shell, store } from './grocerPlan.js'
 import { loaf as shape, loafSize } from './loaves.js'
 import { iceBaskets, shopkeeper } from './sunStock.js'
 
@@ -92,14 +92,14 @@ export function room({ box, panel, print, glass, cylinder, produce }, floor) {
       : [[x + k * a, y, d - b], [x + k * a, y, d + b], [x + k * a, y + 0.055, d + b], [x + k * a, y + 0.055, d - b]])
   }
   // A small frosted window high in the road wall, long since boarded outside.
-  const u = 5.42, y = 1.88, w = 0.92, h = 0.6
+  const { x: u, width: w, overhang, depth: projection } = roadWindow, y = 1.88, h = 0.6
   print.glow([[u - w / 2, y - h / 2, wall + 0.02], [u + w / 2, y - h / 2, wall + 0.02], [u + w / 2, y + h / 2, wall + 0.02], [u - w / 2, y + h / 2, wall + 0.02]], 0xbfc3d2)
   for (const s of [-1, 1]) {
     box(u + s * (w / 2 + 0.03), y, wall + 0.04, 0.08, h + 0.16, 0.08, ledge)
     box(u, y + s * (h / 2 + 0.03), wall + 0.04, w + 0.14, 0.08, 0.08, ledge)
   }
   box(u, y, wall + 0.032, 0.04, h, 0.03, ledge)
-  box(u, y - h / 2 - 0.085, wall + 0.11, w + 0.24, 0.035, 0.22, ledge)
+  box(u, y - h / 2 - 0.085, wall + projection / 2, w + 2 * overhang, 0.035, projection, ledge)
   geranium({ produce, cylinder }, u + 0.31, y - h / 2 - 0.066, wall + 0.12, 0.72)
   heating({ box, cylinder, produce })
   television({ box, cylinder, print })
@@ -565,10 +565,9 @@ export function farEnd(kit) {
       classics.place(['buratino', 'kremsoda', 'sayany'][(n + j + high) % 3], x + (n % 4 - 1.5) * 0.098, y + 0.028, z + (Math.floor(n / 4) - 2) * 0.106, -Math.PI / 2 + n * 0.7, { back: true })
   }
   // Two sacks leaning on the wall.
-  for (const [k, id] of [[-1, 'sugar'], [1, 'flour']]) {
-    const z = (sacks.front + sacks.back) / 2 + k * 0.235, x = sacks.left + 0.3
-    produce(x, 0.34, z, 0.2, 0.36, 0.225, k < 0 ? 0xe5ddc8 : 0xefe9d9)
-    produce(x, 0.1, z, 0.215, 0.13, 0.235, k < 0 ? 0xdcd3bc : 0xe7e0cd)
+  for (const [k, { id, x, d: z, rx, rd }] of bags.entries()) {
+    produce(x, 0.34, z, 0.2, 0.36, 0.225, k ? 0xefe9d9 : 0xe5ddc8)
+    produce(x, 0.1, z, rx, 0.13, rd, k ? 0xe7e0cd : 0xdcd3bc)
     produce(x + 0.02, 0.71, z, 0.07, 0.07, 0.12, 0xe9e2cf)
     cylinder(x + 0.01, 0.66, z, 0.085, 0.02, 0x8a6a45)
     print(id, x - 0.203, 0.36, z, 0.27, 0.27, -1, 0)

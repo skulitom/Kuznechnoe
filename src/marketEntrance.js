@@ -1,3 +1,5 @@
+import { basketRack } from './marketPlan.js'
+
 // The doors face into the shop, so their numbers run right to left in local X.
 export function lockers({ box, cylinder, label }, { print, locker }) {
   const metal = 0x838c86, graphite = 0x303835
@@ -36,9 +38,10 @@ export function lockers({ box, cylinder, label }, { print, locker }) {
 // with two upright guides, the baskets nested with their handles folded flat.
 export function baskets({ box, cylinder }, { x, d }, floorHeight) {
   const dark = 0x2f3030, steel = 0x909798
-  for (const z of [d - 0.247, d + 0.247]) {
+  const { offset, halfWidth, tube, depth } = basketRack
+  for (const z of [d - offset, d + offset]) {
     const base = floorHeight(z) + 0.123
-    box(x, base, z, 0.563, 0.043, 0.427, dark)
+    box(x, base, z, 0.563, 0.043, depth, dark)
     for (const s of [-1, 1]) {
       for (const t of [-1, 1]) {
         const front = z + 0.15 * t, h = floorHeight(front) + 0.041
@@ -46,7 +49,7 @@ export function baskets({ box, cylinder }, { x, d }, floorHeight) {
         cylinder(x + s * 0.214, h, front, 0.041, 0.034, dark, 0, Math.PI / 2)
         cylinder(x + s * 0.214, h, front, 0.014, 0.039, steel, 0, Math.PI / 2)
       }
-      cylinder(x + s * 0.283, base + 0.26, z, 0.012, 0.56, steel)
+      cylinder(x + s * halfWidth, base + 0.26, z, tube, 0.56, steel)
     }
     const count = z < d ? 11 : 9
     const top = base + 0.204 + count * 0.052

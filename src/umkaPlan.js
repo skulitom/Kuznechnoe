@@ -1,4 +1,5 @@
 import { shopFloor } from './shopFloor.js'
+import { keeperPosts } from './shopClearance.js'
 
 // «Умка-2», the children's shop on the corner of Yubileynaya 5. x runs to the
 // right along the long front from near the corner, d in from it, in metres.
@@ -50,5 +51,5 @@ export const umka = shopFloor({
   corner: [1212.4, -117.4], angle, along, ground, sill, height, room, rails, porch: [landing, ...treads],
   doors: [{ name: 'umka', entry, opening }], underfoot: 'wood',
   leaves: [{ from: [bench.left, 0.33], to: [bench.right, 0.33] }],
-  fittings, posts: [[...seller, 0.4]],
+  fittings, posts: keeperPosts(seller),
 })

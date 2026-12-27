@@ -1,5 +1,6 @@
 import { bearing, railPoint } from './stationPlan.js'
 import { swingDoor } from './swingDoor.js'
+import { nearFitting } from './shopClearance.js'
 
 // The maroon corner shop on Privokzalnaya, as seen from the road. x runs to
 // the right along the front and d runs in from it, in metres.
@@ -28,11 +29,18 @@ export const radiators = [{ left: 4.02, right: 4.54, front: 0.2, back: 0.4 }, { 
 export const rack = { left: 9.7, right: 11, front: 0.2, back: 0.66 }
 export const crates = { left: 11, right: 11.67, front: 0.78, back: 2.02 }
 export const sacks = { left: 11.05, right: 11.67, front: 2.75, back: 3.7 }
+export const bags = ['sugar', 'flour'].map((id, i) => ({
+  id, x: sacks.left + 0.3, d: (sacks.front + sacks.back) / 2 + (i - 0.5) * 0.47, rx: 0.215, rd: 0.235,
+}))
+export const roadWindow = { x: 5.42, width: 0.92, overhang: 0.12, depth: 0.22 }
+const ledgeHalf = roadWindow.width / 2 + roadWindow.overhang
 export const greens = { left: 9.9, right: 11.67, front: 4.05, back: 4.946 }
 const bin = { left: 1.83, right: 2.36, front: -0.83, back: -0.31 }
 const fittings = [
   { ...deli, left: 0.2, back: shell.depth }, { ...counter, left: deli.right, back: shell.depth }, ...radiators,
-  rack, crates, sacks, greens,
+  { left: roadWindow.x - ledgeHalf, right: roadWindow.x + ledgeHalf, front: shell.wall, back: shell.wall + roadWindow.depth },
+  ...bags.map(({ x, d, rx, rd }) => ({ left: x - rx, right: x + rx, front: d - rd, back: d + rd, round: rx })),
+  rack, crates, greens,
 ]
 
 const [originX, originZ] = railPoint(lot.u, lot.w)
@@ -85,5 +93,5 @@ export function grocerBlocked(x, z, state, height = -Infinity) {
   const room = 0.3
   if (d < wall + room) return Math.abs(u - entry.x) > entry.width / 2 - 0.265
   if (u < wall + room || u > width - wall - room || d > depth - wall - room) return true
-  return fittings.some(r => within(r, u, d, 0.27))
+  return fittings.some(r => nearFitting(r, u, d))
 }

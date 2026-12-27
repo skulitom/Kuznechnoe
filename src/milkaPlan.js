@@ -1,4 +1,5 @@
 import { shopFloor } from './shopFloor.js'
+import { keeperPosts } from './shopClearance.js'
 import { sampler } from './paving.js'
 import { bySquares } from './patches.js'
 
@@ -72,7 +73,7 @@ export const milka = shopFloor({
   corner, angle, ground, sill, height, room, shell, doors: [yardDoor, verandaDoor], underfoot: 'wood', freestanding: true,
   porch: [deck, ...steps], rails,
   leaves: [{ wall: 'back', from: stools[0], to: stools.at(-1) }],
-  fittings, posts: [[...pillar, 0.36], [...hostess, 0.4], [...figures[0], 0.46], [...figures[1], 0.4]],
+  fittings, posts: [[...pillar, 0.36], ...keeperPosts(hostess), [...figures[0], 0.54], [...figures[1], 0.44]],
 })
 
 // The plank house next door and the terrace that joins the two.

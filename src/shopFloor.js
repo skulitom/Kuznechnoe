@@ -1,4 +1,5 @@
 import { swingDoor } from './swingDoor.js'
+import { nearFitting } from './shopClearance.js'
 
 // A room that can be walked into from the street. x runs to the right along
 // the front as seen from outside and d runs in from it, in metres. Doors,
@@ -115,7 +116,7 @@ export function shopFloor({
     }
     if (u < room.left + skin || u > room.right - skin || d < room.front + skin || d > room.back - skin) return true
     return partitions.some(r => within(r, u, d, 0.27)) || posts.some(([a, b, r]) => Math.hypot(u - a, d - b) < r) ||
-      fittings.some(r => within(r, u, d, 0.27))
+      fittings.some(r => nearFitting(r, u, d))
   }
   // The ground under its porches and in front of its doors, as lines with a
   // width. Nothing grows there. See keepClear in footpaths.js.

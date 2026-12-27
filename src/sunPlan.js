@@ -1,4 +1,5 @@
 import { shopAngle, shopLocal, landingSteps } from './shopPlan.js'
+import { nearDisplay } from './shopClearance.js'
 
 // The sketch is viewed from the front step. x goes right, d goes into
 // the building. Both rooms use the same counter and stairwell footprint.
@@ -179,7 +180,7 @@ export function sunBlocked(x, z, state, upper, height = -Infinity) {
     if (d < stair.start + 0.1 && u < stair.divider !== !!upper) return true
   }
   for (const [l, h, front, back] of displays)
-    if (u > l - r && u < h + r && d > front - r && d < back + r) return true
+    if (nearDisplay(u, d, l, h, front, back, r)) return true
   if (
     !upper &&
     d > counter.front - r &&

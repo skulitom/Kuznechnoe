@@ -8,6 +8,7 @@ import {
   halfDoor,
   doorGap,
   doorPlanes,
+  endBay,
   fixtures,
   inShop,
   rear,
@@ -447,10 +448,10 @@ function* salesFloor(parent, surface, assets) {
               : dir < 0 && x === shelfX(1)
                 ? 'soda'
                 : stock[dir === 1 ? 0 : 1]
-          const at = d + dir * (l / 2 + 0.027)
+          const at = d + dir * (l / 2 + endBay.offset)
           for (const s of [-1, 1]) box(x + s * 0.485, 1.23, at, 0.038, 1.74, 0.145, 0xeab633)
           const count = type === 'soda' ? 4 : 5
-          yield* goods(x, at, 0, dir, 0.92, type, count, 1.63 / count, 0.471, 0.191)
+          yield* goods(x, at, 0, dir, 0.92, type, count, 1.63 / count, 0.471, endBay.reach)
         }
       }
     } else {
@@ -477,7 +478,7 @@ function* salesFloor(parent, surface, assets) {
     }
   }
 
-  function bread({ x, d, depth: l }) {
+  function bread({ x, d, width, depth: l }) {
     const box = (u, ...rest) => parts.box(2 * x - u, ...rest)
     const produce = (u, ...rest) => parts.produce(2 * x - u, ...rest)
     const loaves = ['nareznoy', 'borodinsky', 'kirpich', 'darnitsky', 'bublik']
@@ -485,7 +486,7 @@ function* salesFloor(parent, surface, assets) {
     shop.wall(x + 0.1, 1.19, d, 0.5, 2.18, l)
     for (let j = 0; j < 5; j++) {
       const y = 0.398 + j * 0.383
-      box(x, y, d, 1.037, 0.051, l, 0xbd8857)
+      box(x, y, d, width, 0.051, l, 0xbd8857)
       box(x + 0.489, y + 0.058, d, 0.061, 0.103, l, 0xc69159)
       box(x + 0.24, y + 0.05, d, 0.43, 0.05, l - 0.05, 0x9a6a40)
       for (let k = 0; k < 35; k++) {
@@ -602,7 +603,7 @@ function* salesFloor(parent, surface, assets) {
     else if (kind === 'bakery') bread(f)
     else if (kind === 'pillar') {
       box(x, 2.46, d, 0.317, 4.79, 0.317, 0x83a07b)
-      box(x, 0.486, d, 0.346, 0.68, 0.346, steel)
+      box(x, 0.486, d, f.width, 0.68, f.depth, steel)
     } else if (kind === 'freezer') freezer(f)
     else if (kind === 'baskets') baskets(parts, f, floorHeight)
     else yield* display(f)

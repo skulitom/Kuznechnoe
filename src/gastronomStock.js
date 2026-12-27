@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { abacus, board, register, saucer, scales, showcase } from './everestStock.js'
 import {
-  baskets, bread, butcher, cashier, counter, crates, dairy, drinks, ficus, greens, height, opening, pyramid, racks, radiator, room, service, soda, staffDoor, table, till, windows,
+  baskets, bread, butcher, cashier, counter, crates, dairy, drain, drinks, ficus, greens, height, opening, pyramid, racks, radiator, room, service, soda, staffDoor, table, till, windows,
 } from './gastronomPlan.js'
 import { crops, niche } from './gastronomPrint.js'
 import { geranium, offered } from './grocerStock.js'
@@ -385,12 +385,12 @@ function sodaWater(kit) {
     const [high, low] = [niche[0], niche[0] + niche[1]].map(v => 0.03 + tall * (1 - v / crops.soda[3])), mid = (low + high) / 2, half = wide * 0.41
     for (const s of [-1, 1]) w.box(t + s * half, mid, deep + 0.02, 0.022, high - low, 0.075, chrome)
     w.box(t, high, deep + 0.02, 2 * half + 0.022, 0.022, 0.075, chrome)
-    w.box(t, low, deep + 0.045, 2 * half + 0.022, 0.03, 0.125, chrome)
+    w.box(t, low, deep + drain.offset, 2 * half + 0.022, 0.03, drain.depth, chrome)
     w.cloth(w.crop('drain'), [[[t - half, low + 0.017, deep], [t + half, low + 0.017, deep]], [[t - half, low + 0.017, deep + 0.1], [t + half, low + 0.017, deep + 0.1]]], bright(1.1))
     w.rod(t, high - 0.05, deep + 0.03, 0.014, 0.09, steel)
     // Pointing anywhere at the niche or the buttons over it will do, and the
     // machine soon pours the next one.
-    const at = w.at(t, low + 0.02, deep + 0.045)
+    const at = w.at(t, low + 0.02, deep + drain.offset)
     offered(kit, 'gazirovka', at, [0.1, high - low + 0.1, 2 * half], () => tumbler(kit, at[0], at[1], at[2], 0.085, 0xe58a5e), { open: true, refill: 3 })
     // Clean glasses wait upside down on the top.
     for (let k = 0; k < 3; k++) w.rod(t - 0.16 + k * 0.1, tall + 0.13, deep - 0.16 - (k % 2) * 0.07, 0.033, 0.11, 0xdcebe9)
@@ -400,7 +400,7 @@ function sodaWater(kit) {
   cylinder(x, 0.02, d, 0.2, 0.04, ink)
   cylinder(x, 0.53, d, 0.026, 1.0, chrome)
   cylinder(x, 1.04, d, 0.29, 0.028, marble)
-  cylinder(x, 1.036, d, 0.297, 0.018, chrome)
+  cylinder(x, 1.036, d, table.round, 0.018, chrome)
   tumbler(kit, x - 0.1, 1.055, d + 0.05, 0.03, 0xe58a5e)
   tumbler(kit, x + 0.13, 1.055, d - 0.08, 0, 0)
   box(x + 0.02, 1.1, d - 0.06, 0.1, 0.09, 0.035, green)

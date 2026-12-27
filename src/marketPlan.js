@@ -1,4 +1,5 @@
 import { market, lobby } from './novostroyekPlan.js'
+import { nearFitting } from './shopClearance.js'
 
 // Local metres. u runs along the front, d increases into the shop.
 const c = Math.cos(market.a),
@@ -69,9 +70,12 @@ export function doorGap(state) {
 // fixtures in the same plan, independent of the mapped building shell.
 export const fixtures = []
 const fit = (kind, x, d, width, depth, ...stock) => fixtures.push({ kind, x, d, width, depth, stock })
+export const basketRack = { offset: 0.247, halfWidth: 0.283, tube: 0.012, depth: 0.427 }
+export const checkout = { depth: 0.91, radius: 0.116 }
+export const endBay = { offset: 0.027, reach: 0.191 }
 fit('lockers', 5.51, 0.33, 2.98, 0.32)
-fit('baskets', 0.54, 1.47, 0.63, 1.12)
-fit('baskets', 3.43, 1.33, 0.69, 1.03)
+for (const [x, d] of [[0.54, 1.47], [3.43, 1.33]])
+  fit('baskets', x, d, 2 * (basketRack.halfWidth + basketRack.tube), 2 * basketRack.offset + basketRack.depth)
 // The marked doorway view puts the tills across the left side, with
 // customers walking towards the wall and then back along the exit lane.
 export const tillRows = [5.55, 8.36, 12.76]
@@ -96,12 +100,12 @@ export function gateOpening(x, z) {
 }
 for (const d of [gate.near, gate.far]) fit('guide', gate.x + 0.42, d, 1.01, 0.15)
 for (const [i, d] of tillRows.entries()) {
-  fit('checkout', 3.04, d, 3.28, 0.92, i + 1)
+  fit('checkout', 3.04, d, 3.28, checkout.depth, i + 1)
   fit('chair', 2.94, d + 0.79, 0.72, 0.68)
 }
 fit('produce', 6.88, 3.01, 3.2, 1.45)
 fit('produce', 10.52, 3.01, 3.32, 1.45)
-fit('bakery', 23.81, 12.41, 0.97, 7.18)
+fit('bakery', 23.81, 12.41, 1.037, 7.18)
 for (const [i, types] of [
   ['cereal', 'pasta'],
   ['sweet', 'tea'],
@@ -124,7 +128,15 @@ export const pillars = [
   [6.88, 9.62],
   [22.94, 4.08],
 ]
-for (const [u, d] of pillars) fit('pillar', u, d, 0.32, 0.32)
+for (const [u, d] of pillars) fit('pillar', u, d, 0.346, 0.346)
+
+// A shelf carries stock at both ends. The tills have a curved tray and the
+// gate guides run between round posts, so the ends take less room on a turn.
+const bounds = fixtures.map(({ kind, x, d, width, depth }) => {
+  const w = width / 2, l = depth / 2 + (kind === 'shelf' ? endBay.offset + endBay.reach : 0)
+  const round = kind === 'checkout' ? checkout.radius : kind === 'guide' ? l : 0
+  return { left: x - w, right: x + w, front: d - l, back: d + l, round }
+})
 
 export function shopBlocked(x, z, state) {
   const p = shopCoords(x, z)
@@ -141,9 +153,5 @@ export function shopBlocked(x, z, state) {
   }
   if (d <= 0.4) return offset > 2 * halfDoor - pad
   if (u < 0.2 + pad || u > salesEnd - pad || d > rear - pad) return true
-  return fixtures.some(
-    (f) =>
-      Math.abs(f.x - u) < f.width / 2 + pad &&
-      Math.abs(f.d - d) < f.depth / 2 + pad + (f.kind === 'shelf' ? 0.22 : 0),
-  )
+  return bounds.some(f => nearFitting(f, u, d, pad))
 }

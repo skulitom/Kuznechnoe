@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { aisle, counter, entry, freezer, height, opening, radiator, reach, room, seller, shelf, staffDoor, table, windows, wings } from './everestPlan.js'
+import { aisle, counter, entry, freezer, height, opening, radiator, reach, rodBin, room, seller, shelf, staffDoor, table, windowBoard, windows, wings } from './everestPlan.js'
 import { cards } from './everestPrint.js'
 import { geranium, foldedRod, offered } from './grocerStock.js'
 import { loaf, loafSize } from './loaves.js'
@@ -61,7 +61,7 @@ function shellOfRoom({ box, panel, floorPanel, lamp, print, produce, cylinder },
   for (const { left: l, right: r, top, sill = 0 } of gaps) {
     for (const x of [l - 0.035, r + 0.035]) box(x, (sill + top) / 2, front + 0.01, 0.07, top - sill, 0.024, trim)
     box((l + r) / 2, top + 0.035, front + 0.01, r - l + 0.14, 0.07, 0.024, trim)
-    if (sill) box((l + r) / 2, sill - 0.02, front + 0.05, r - l + 0.2, 0.04, 0.2, white)
+    if (sill) box((l + r) / 2, sill - 0.02, front + windowBoard.offset, r - l + 2 * windowBoard.extension, 0.04, windowBoard.depth, white)
   }
   // Fluorescent tubes in three rows.
   for (const x of [3.4, 5.85, 8.3]) for (const d of [1.9, 4.7, 7.5, 9.9]) {
@@ -550,8 +550,8 @@ function customers(kit) {
   const other = against(kit, room.left, freezer.back, 1, 0)
   other.art('corner', 0.86, 1.62, 0.02, 1.0, 0.7, bright(1.1))
   // Fishing rods and closed beach umbrellas share a bin by the counter.
-  other.rod(1.32, 0.2, 0.26, 0.16, 0.4, 0x6f7f86)
-  for (const y of [0.05, 0.38]) other.rod(1.32, y, 0.26, 0.166, 0.025, 0x55636a)
+  other.rod(rodBin.along, 0.2, rodBin.out, 0.16, 0.4, 0x6f7f86)
+  for (const y of [0.05, 0.38]) other.rod(rodBin.along, y, rodBin.out, rodBin.rim, 0.025, 0x55636a)
   for (const [i, [t, v]] of [[1.24, 0.2], [1.3, 0.18], [1.36, 0.2]].entries()) {
     other.rod(t, 1.05, v, 0.007, 1.98, [0xc79a52, 0x8a5a34, 0xd2ab63][i])
     other.rod(t, 0.5, v, 0.014, 0.3, 0xb88a5a)
