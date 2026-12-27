@@ -45,14 +45,25 @@ export function drawTiming(s, world, reduced) {
 // as soon as the last one is done. Explicit draws (e.g. a manual time step)
 // can overtake it, so only the newest completion can open the gate.
 export function softwareFrames() {
-  let pending
+  let pending, previous, sky
   return {
-    sent(done) {
+    sent(done, weather) {
+      previous = pending
       pending = done
-      const clear = () => { if (pending === done) pending = undefined }
+      sky = weather
+      const clear = () => {
+        if (pending === done) pending = previous = undefined
+        if (previous === done) previous = undefined
+      }
       done.then(clear, clear)
     },
-    busy(mode) { return !!pending && (mode === 'walk' || mode === 'aerial') },
+    busy(mode, weather) {
+      if (!pending || mode !== 'walk' && mode !== 'aerial') return false
+      // A weather change can follow the old sky directly, without
+      // waiting for its completion callback and another animation tick.
+      // Keep just one such slot, even if the menu is tapped repeatedly.
+      return !!previous || weather == null || weather === sky
+    },
     shown() { return pending },
   }
 }

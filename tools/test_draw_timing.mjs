@@ -132,3 +132,29 @@ test('software startup follows new uploads only while the camera settles', async
   await openingView(frames, memory, browser)
   assert.equal(ticks, 6, 'background tab')
 })
+
+test('one sky change can follow a pending view while rapid switches coalesce', async () => {
+  const frames = softwareFrames()
+  let first, second, last
+  const day = new Promise(resolve => { first = resolve })
+  const storm = new Promise(resolve => { second = resolve })
+  const clear = new Promise(resolve => { last = resolve })
+  frames.sent(day, 'clear')
+  assert.ok(frames.busy('walk', 'clear'))
+  assert.equal(frames.busy('walk', 'thunderstorm'), false)
+  frames.sent(storm, 'thunderstorm')
+  assert.ok(frames.busy('walk', 'clear'))
+  assert.ok(frames.busy('aerial', 'rain'))
+  first()
+  await day
+  assert.ok(frames.busy('walk', 'thunderstorm'))
+  assert.equal(frames.busy('walk', 'clear'), false)
+  frames.sent(clear, 'clear')
+  assert.ok(frames.busy('walk', 'thunderstorm'))
+  second()
+  await storm
+  assert.equal(frames.shown(), clear)
+  last()
+  await clear
+  assert.equal(frames.busy('walk', 'clear'), false)
+})

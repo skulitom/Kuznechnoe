@@ -157,6 +157,28 @@ test('mirrors get the whole shape, and a warm-up keeps what it has set', () => {
   assert.equal(mesh.onBeforeShadow, T.Object3D.prototype.onBeforeShadow)
 })
 
+test('software lake draws trim to the reflected lens without using the walker’s horizon', () => {
+  const scene = new T.Scene(), mesh = road(), lake = {}
+  scene.add(mesh)
+  const { renderer, draw } = painter(scene)
+  // All the road is behind a wall for the walker. The lake sees over it.
+  const land = { revision: 1, hidden() { assert.equal(renderer.target, null); return true } }
+  drawStretches(renderer, scene, land, true, lake)
+  const walker = eye(3)
+  assert.equal(draw(walker).get(mesh).share, 0)
+  for (let turn = 1; turn < 8; turn++) {
+    const mirror = eye(turn)
+    mirror.position.y = -3
+    mirror.projectionMatrix.elements[6] = .45
+    mirror.updateMatrixWorld()
+    const span = draw(mirror, lake).get(mesh)
+    assert.ok(span.share < 1)
+    complete(mirror, mesh, span)
+    assert.equal(draw(walker).get(mesh).share, 0)
+  }
+  assert.equal(draw(walker, {}).get(mesh).share, 1, 'unrelated render targets are untouched')
+})
+
 test('terrain skips a hidden strip between visible banks, retaining the whole list for other passes', () => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .1, 400)
   const geo = new T.BufferGeometry(), material = new T.MeshLambertMaterial()
