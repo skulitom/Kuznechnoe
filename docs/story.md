@@ -127,8 +127,16 @@ fire scar. Two crushed cartons, a blanket, a pillow and three open tins lie unde
 the hiss or the amber dial of a transistor set. Each morning there are two fresh cuts in the
 count. When the slab fills up the writer works back over the old grooves.
 
+Above the blanket the writer swears they cut one line and woke to two. On the second
+Tuesday, another line under the spoon points to a radio with no batteries. Read any of
+these marks with **E**. The next morning, look beside the count. The writer has recorded
+the place and town time of that first reading. Friends can compare what their walls say.
+If nobody has caught the reader yet, the third Tuesday brings a line about a light in
+their window instead. It changes the morning after their first reading.
+
 [Sleeping spot](../src/observerView.js) · [Radio](../src/observerRadio.js) ·
-[Marks and props](../tools/test_observer_props.mjs) · [Hearing test](../tools/test_observer_radio.mjs)
+[Marks and props](../tools/test_observer_props.mjs) · [Hearing test](../tools/test_observer_radio.mjs) ·
+[Reader and reply](../tools/test_observer.mjs)
 
 Look for four upright strokes crossed by a long slash. The marks stay through dawn. The writing
 follows the reader’s language. **E** brings the original strokes and a transcription close, with

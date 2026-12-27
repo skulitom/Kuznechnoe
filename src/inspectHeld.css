@@ -16,7 +16,7 @@ dialog.glass.wallReading { width: min(94vw, 650px); padding: 26px 22px 18px; max
   background: #293e43;
   box-shadow: 0 6px 22px #061e245e;
 }
-[data-wall-writing=knock] canvas { background: #c6b99f }
+[data-wall-writing=knock] canvas, [data-wall-writing=hiss] canvas { background: #c6b99f }
 [data-wall-writing=line] canvas { background: #274337 }
 [data-wall-writing] figcaption { font-size: 16px; color: #e7f3ed; text-wrap: balance }
 [data-wall-writing] button { margin-top: 12px; padding: 10px 22px; border-radius: 28px; background: #87e4d5; color: #112e34 }

@@ -1,7 +1,8 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial, SRGBColorSpace } from 'three'
 import { english } from './language.js'
 import { story } from './gameMode.js'
-import { wallWriting } from './notePlan.js'
+import { wallWriting, wallWords, writtenYet } from './notePlan.js'
+import { earlierReading } from './observerPlan.js'
 import { sketch } from './noteSketch.js'
 import { scribble } from './wallScribble.js'
 
@@ -24,13 +25,13 @@ function paper(g, id, caption) {
   g.fillRect(wide / 2 - 34, 0, 68, 17)
 }
 
-function paint(g, note, i) {
+function paint(g, note, i, s) {
   g.save()
   g.translate(i % across * wide, Math.floor(i / across) * high)
   g.beginPath()
   g.rect(0, 0, wide, high)
   g.clip()
-  const words = note.words[Number(english)]
+  const words = wallWords(note, s)[Number(english)]
   if (note.scribble) {
     g.clearRect(0, 0, wide, high)
     scribble(g, note.id, words)
@@ -39,13 +40,13 @@ function paint(g, note, i) {
 }
 
 // Use the identical strokes and line breaks at reading distance.
-export function wallDetail(note) {
+export function wallDetail(note, s) {
   const page = document.createElement('canvas')
   page.width = wide * 3
   page.height = high * 3
   const g = page.getContext('2d')
   g.scale(3, 3)
-  paint(g, note, 0)
+  paint(g, note, 0, s)
   return page
 }
 
@@ -72,16 +73,16 @@ function sheet(note, i, down) {
 // Written the first time somebody comes near one, a sheet at a time.
 export function notesView(scene, still) {
   const pages = story() ? wallWriting : [], down = ceil(pages.length / across)
-  let canvas, g, map, meshes, written = 0, language
-  const inRange = (note, x, z) => hypot(note.x - x, note.z - z) < (note.indoors ? 26 : 55)
-  function write(x, z) {
+  let canvas, g, map, meshes, written = 0, language, seenReading
+  const inRange = (note, s) => hypot(note.x - s.x, note.z - s.z) < (note.indoors ? 26 : 55) && writtenYet(note, s)
+  function write(s) {
     if (!canvas) {
       canvas = document.createElement('canvas')
       canvas.width = wide * across
       canvas.height = high * down
       g = canvas.getContext('2d')
     }
-    paint(g, pages[written], written)
+    paint(g, pages[written], written, s)
     if (++written < pages.length) return
     if (map) return void (map.needsUpdate = true)
     map = Object.assign(new CanvasTexture(canvas), { colorSpace: SRGBColorSpace, anisotropy: 8, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter })
@@ -93,36 +94,42 @@ export function notesView(scene, still) {
     meshes = pages.map((note, i) => {
       const material = note.scribble ? (note.indoors ? pencil : chalk) : (note.indoors ? inside : outside)
       const mesh = new Mesh(sheet(note, i, down), material)
-      mesh.visible = inRange(note, x, z)
+      mesh.visible = inRange(note, s)
       scene.add(mesh)
       return mesh
     })
   }
-  function remaining() {
+  function remaining(s) {
+    // Only the witness inscription changes when yesterday's reading becomes visible.
+    const first = earlierReading(s)
+    if (seenReading !== first) {
+      seenReading = first
+      written = Math.min(written, pages.findIndex(note => note.id === 'witness'))
+    }
     if (language !== english) {
       language = english
       written = 0
     }
     return written < pages.length
   }
-  function update({ x, z, mode }) {
+  function update(s) {
     let near = false
     pages.forEach((note, i) => {
-      const seen = inRange(note, x, z)
+      const seen = inRange(note, s)
       near ||= seen
       if (meshes) meshes[i].visible = seen
     })
-    if (mode !== 'walk' || !near) return
-    do if (remaining()) write(x, z)
+    if (s.mode !== 'walk' || !near) return
+    do if (remaining(s)) write(s)
     while (still && written < pages.length)
   }
   // All the pages share one texture. Write them a page at a time, but
   // only submit the nearby indoor sheets with the opening room.
-  function* prepare({ x, z, mode }) {
-    const nearby = note => note.indoors && inRange(note, x, z)
-    if (mode !== 'walk' || !pages.some(nearby)) return []
-    while (remaining()) {
-      write(x, z)
+  function* prepare(s) {
+    const nearby = note => note.indoors && inRange(note, s)
+    if (s.mode !== 'walk' || !pages.some(nearby)) return []
+    while (remaining(s)) {
+      write(s)
       if (written < pages.length) yield
     }
     return meshes.filter((_, i) => nearby(pages[i]))

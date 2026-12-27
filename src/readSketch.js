@@ -1,5 +1,5 @@
 import { story } from './gameMode.js'
-import { wallWriting } from './notePlan.js'
+import { wallWriting, writtenYet } from './notePlan.js'
 import { inDutyRoom, inner, powerHouse } from './powerHousePlan.js'
 import { front, halfWidth, stairLocal } from './stairPlan.js'
 import { inTicketOffice } from './ticketPlan.js'
@@ -19,13 +19,16 @@ function beside(s, note) {
 export function sketchTarget(s, eye, offBy) {
   if (!story() || s.mode !== 'walk' || s.target || s.seat || s.ride || s.jump || s.wave || s.swimming ||
     s.onShoulders || s.hold || s.cast || s.binoculars || s.climb) return
+  // The two marks on the landing can both be within reach.
+  let best
   for (const note of wallWriting) {
     const dx = s.x - note.x, dz = s.z - note.z
-    if (dx * dx + dz * dz > 4 || !beside(s, note)) continue
+    if (dx * dx + dz * dz > 4 || !writtenYet(note, s) || !beside(s, note)) continue
     const distance = Math.hypot(dx, dz, eye() - note.y)
     if (distance > 2 || dx * Math.sin(note.face) + dz * Math.cos(note.face) <= .25 * distance) continue
     const off = offBy(note)
-    if (off < .055 + Math.atan2(note.scribble ? .3 : .18, Math.max(.55, distance)))
-      return { kind: 'sketch', what: note, at: note, off }
+    if ((!best || off < best.off) && off < .055 + Math.atan2(note.scribble ? .3 : .18, Math.max(.55, distance)))
+      best = { kind: 'sketch', what: note, at: note, off }
   }
+  return best
 }

@@ -229,6 +229,7 @@ import './shiftCarbon.css'
 import { copyPaper, copyTitle, useCopy } from './carbonStop.js'
 import './carbonStop.css'
 import { sketchTarget } from './readSketch.js'
+import { wallWords } from './notePlan.js'
 import { wallDetail } from './notes.js'
 import { boardBench } from './benchTicket.js'
 import { benchFare, clues, knowsRoute, knowsWorkshop, mountQuest, overnight, quarryStage, questBits, questMask } from './questTracker.js'
@@ -555,6 +556,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
     if (this.claimStage === 'posted') return bag.hasPaper('duplicate') ? undefined : bag.replyFrom
     return this.overnight?.gear ? bag.replyFrom : undefined
   },
+  get firstReading() { return bag.firstReading },
   get checkedDate() { return bag.checkedDate },
   get claimMark() { return bag.claim.mark },
   get pencil() { return bag.pencil },
@@ -3166,13 +3168,14 @@ function interact(expected) {
     }
   } else if (kind === 'sketch') {
     if (turningDay || friends.waiting || sketchTarget(s, walkEye, offBy)?.what !== what) return
-    const page = wallDetail(what), id = 'tracing-' + what.id
-    const label = tr(...what.words).replaceAll('/', ' ')
+    const page = wallDetail(what, s), id = 'tracing-' + what.id
+    const label = tr(...wallWords(what, s)).replaceAll('/', ' ')
     walkDialog(`<figure data-wall-writing="${what.id}"><figcaption>${label}</figcaption></figure>`, 'wallReading')
     const frame = modal.querySelector('figure')
     modal.setAttribute('aria-label', label)
     page.setAttribute('aria-hidden', 'true')
     frame.prepend(page)
+    if (what.scribble) bag.readInscription(what.id, s.watch)
     if (what.sketch) {
       if (what.id === 'air') bag.observeDate(s.watch.day)
       friends.discover(clues[what.id])

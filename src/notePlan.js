@@ -1,5 +1,6 @@
 import { angle, level, powerHouse, room } from './powerHousePlan.js'
 import { powerEntry, powerPoint } from './substationPlan.js'
+import { byBed, earlierReading, witnessWords } from './observerPlan.js'
 import { pitch, stairBay } from './stairPlan.js'
 
 const walls = {
@@ -31,7 +32,7 @@ export const sketches = [
   { id: 'ice', words: ['Пруд на Зелёной.', 'Zelyonaya pond.'], ...onWall('yard', 0), y: 19.385 },
 ].map(note => ({ ...note, sketch: true, paper: 'squared' }))
 
-// One hand, four places. Slashes mark the breaks in the handwriting.
+// One hand in five places. Slashes mark the breaks in the handwriting.
 export const scribbles = [
   { id: 'knock', ...onWall('landing', -.12), step: 32, y: stairBay.sill + 2 * pitch + 1.56,
     words: ['Я спрятал ложку./Всё равно стучит./Два раза.', 'I hid the spoon./It still taps./Twice.'] },
@@ -41,9 +42,26 @@ export const scribbles = [
     words: ['Здесь утро./В трубке ночь./Я там сплю.', 'Morning here./Night on the line./I’m asleep there.'] },
   { id: 'june', ...onWall('shed', .1), y: 45.7,
     words: ['Я сжёг июнь./В пепле опять/четырнадцатое.', 'I burned June./Found the 14th/in the ashes.'] },
+  { id: 'count', wall: 'ruins', ...byBed(-.37, 27.52),
+    words: ['Ставлю черту./Утром их две./Я сплю один.', 'I cut one line./I wake to two./I sleep alone.'] },
+  { id: 'hiss', ...onWall('landing', -.05), step: 32, y: stairBay.sill + 2 * pitch + .8, since: 2,
+    words: ['В руинах/шипит радио./Без батареек.', 'In the ruins/the radio hisses./No batteries.'] },
+  { id: 'witness', wall: 'ruins', ...byBed(.72, 27.49), since: 3,
+    words: ['В шесть/в твоём окне/снова свет.', 'At six/your window/lights up again.'] },
 ].map(note => ({ ...note, scribble: true }))
 
 export const wallWriting = [...sketches, ...scribbles]
+
+// The same rule governs the wall, close-up and prompt. A late visitor can
+// find the line about the lit window even before leaving a personal trace.
+export function writtenYet(note, s) {
+  return !note.since || s.watch?.day >= note.since || (note.id === 'witness' && !!earlierReading(s))
+}
+
+export function wallWords(note, s) {
+  const first = note.id === 'witness' && earlierReading(s)
+  return first ? witnessWords(first) : note.words
+}
 
 // Break the words into lines, as large as they fit on the paper.
 export function layOut(words, width, height, measure) {

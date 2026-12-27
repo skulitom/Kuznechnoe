@@ -11,3 +11,28 @@ export function byBed(along, y, out = 0) {
 export const bed = byBed(0, 26.437)
 export const radioPosition = [1.03, .115, .235]
 export const radioAt = byBed(radioPosition[0], bed.y + radioPosition[1], radioPosition[2])
+
+// Only the first deliberate reading leaves a trace. Keep the time on the
+// town clock, never a real timestamp, player name or location history.
+const stairs = ['Лестница', 'Stairs'], ruins = ['Руины', 'Ruins']
+const places = {
+  knock: stairs, hiss: stairs, seat: ['Вокзал', 'Station'], line: ['Подстанция', 'Substation'],
+  june: ['Сарай', 'Shed'], count: ruins, witness: ruins,
+}
+
+export function readSighting(row) {
+  if (!row || typeof row.id !== 'string' || !Object.hasOwn(places, row.id) ||
+      !Number.isInteger(row.day) || row.day < 1 || row.day > 999999 ||
+      typeof row.time !== 'string' || !/^(0[6-9]|1\d|2[0-3]):[0-5]\d$/.test(row.time)) return
+  return Object.freeze({ id: row.id, day: row.day, time: row.time })
+}
+
+export function earlierReading(s) {
+  const first = s?.firstReading
+  if (first && s.watch?.day > first.day) return first
+}
+
+export function witnessWords({ id, time }) {
+  const [ru, en] = places[id]
+  return [`${ru} ${time}./Ты читаешь./Я рядом.`, `${en} ${time}./You were reading./I was there.`]
+}

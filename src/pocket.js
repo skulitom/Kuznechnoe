@@ -9,6 +9,7 @@ import { toolOf } from './fitPlan.js'
 import { breakfastDishes, glass } from './teaPlan.js'
 import { archiveIds, knownActions } from './noteIds.js'
 import { comparisonId, fullLoop, loopBits, loopSites } from './loopIds.js'
+import { readSighting } from './observerPlan.js'
 import { readClaim, nextClaim, readPencil } from './claimPlan.js'
 import { dailyPapers, isPaper, looseIds, paperIds, paperSlot, stripId } from './paperPlan.js'
 import { cats, albumCats, visitors } from './cats.js'
@@ -556,6 +557,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let duplicateSource = papers.has('duplicate') && validSource(data.duplicateSource) ? data.duplicateSource : undefined
   let pencil = story() && claim.mark ? readPencil(data.pencil) : undefined
   let noticedRepeat = story() && (linked || hasToken || data.noticedRepeat === true)
+  let firstReading = story() ? readSighting(data.firstReading) : undefined
   let checkedDate = story() && Number.isInteger(data.checkedDate) && data.checkedDate > 0 && data.checkedDate <= 999999 ? data.checkedDate : 0
   let threadMask = story() && Number.isInteger(data.threadMask) && data.threadMask > 0 &&
     data.threadMask < 1 << threadParts.length ? data.threadMask : 0
@@ -1209,6 +1211,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(tokenOpen && { tokenOpen }),
       ...(breakfast && { breakfast }),
       ...(noticedRepeat && { noticedRepeat }),
+      ...(firstReading && { firstReading }),
       ...(checkedDate && { checkedDate }),
       ...(calendar && { calendar }),
       ...(watchGrade && { watchGrade }),
@@ -1543,6 +1546,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return false
     },
     get noticedRepeat() { return noticedRepeat },
+    get firstReading() { return firstReading },
+    readInscription(id, watch) {
+      if (!story() || firstReading) return
+      firstReading = readSighting({ id, day: watch.day, time: watch.time })
+      if (firstReading) save()
+    },
     get checkedDate() { return checkedDate },
     get calendar() { return calendar },
     tearPage(day, departed = false) {

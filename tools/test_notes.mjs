@@ -3,18 +3,19 @@ import test from 'node:test'
 import { play } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { scribbles, sketches, wallWriting } from '../src/notePlan.js'
-import { notesView } from '../src/notes.js'
+import { notesView, wallDetail } from '../src/notes.js'
 import { bounds } from '../src/walk.js'
 import { installCanvas, paint } from './pageParts.mjs'
 
 const at = id => wallWriting.find(note => note.id === id)
 
-test('four bilingual scribbles are scattered among the story sketches', () => {
+test('seven bilingual scribbles are scattered among the story sketches', () => {
   assert.deepEqual(wallWriting, [...sketches, ...scribbles])
   assert.deepEqual(scribbles.map(n => [n.id, n.wall]), [
     ['knock', 'landing'], ['seat', 'tickets'], ['line', 'hall'], ['june', 'shed'],
+    ['count', 'ruins'], ['hiss', 'landing'], ['witness', 'ruins'],
   ])
-  assert.equal(new Set(wallWriting.map(note => note.id)).size, 8)
+  assert.equal(new Set(wallWriting.map(note => note.id)).size, 11)
   for (const { id, words: [ru, en], x, y, z, face } of wallWriting) {
     assert.ok(/[а-яё]/i.test(ru) && /[a-z]/i.test(en) && !/[а-яё]/i.test(en), id)
     assert.ok(x > bounds.west && x < bounds.east && z > bounds.north && z < bounds.south && y > 5 && y < 60 && Number.isFinite(face), id)
@@ -100,8 +101,38 @@ test('switching languages redraws the sketches and bare wall lettering on one te
     }
     if (i) assert.ok(map.version > version)
     version = map.version
+    for (const { id } of scribbles) for (const time of ['06:17', '23:48', '19:05']) {
+      wallDetail(at('witness'), { firstReading: { id, time, day: 1 }, watch: { day: 2 } })
+    }
     toggleLanguage()
   }
+})
+
+test('the ruins gain a reply at dawn on the same texture and retain it on reload', t => {
+  const { meshes, show } = view(t, true)
+  const s = { ...at('count'), mode: 'walk', watch: { day: 1 } }
+  show(s)
+  const wall = meshes[wallWriting.indexOf(at('witness'))]
+  const { map } = wall.material
+  const before = map.version
+  s.firstReading = { id: 'count', day: 1, time: '23:58' }
+  show(s)
+  assert.ok(!wall.visible && map.version === before)
+  s.watch.day++
+  show(s)
+  assert.ok(wall.visible && map.version > before)
+  const after = map.version
+  show(s)
+  s.watch.day++
+  show(s)
+  assert.equal(map.version, after)
+  assert.equal(wall.material.map, map)
+  const restored = []
+  const redisplay = notesView({ add: m => restored.push(m) }, false)
+  const start = redisplay.prepare({ ...at('call'), mode: 'walk' })
+  while (!start.next().done) {}
+  redisplay(s)
+  assert.ok(restored[wallWriting.indexOf(at('witness'))].visible)
 })
 
 test('opening the landing prepares just its indoor meshes, a page at a time', t => {
