@@ -14,6 +14,17 @@ const between = ['x', 'y', 'z', 'pitch', 'crouch', 'depth']
 // These belong to the place of the body. Whatever else friends do is seen as soon as it is known.
 const bodily = ['jumping', 'flip', 'swimming', 'climbing', 'hang', 'grip', 'weak', 'sliding', 'onShoulders', 'seatYaw', 'lying', 'woken', 'sweep', 'cycle']
 const far = (a, b) => hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+// A few lost frames can look like a rest, especially for someone turning on the spot.
+// Count a short gap as movement if the same part of the pose is still changing.
+const inPlace = ['yaw', 'pitch', 'crouch', 'depth'], phases = ['flip', 'sweep']
+function continued(before, last, p, gap, way) {
+  if (!before) return false
+  const pace = far(before.p, last.p) / max(1, last.t - before.t)
+  if (pace > (gap > latest ? .0004 : 0) && way > .5 * pace * gap) return true
+  if (gap > latest) return false
+  return inPlace.some(key => before.p[key] !== last.p[key] && last.p[key] !== p[key]) ||
+    phases.some(key => last.p[key] != null && p[key] != null && last.p[key] !== p[key])
+}
 // What is new about somebody does not move them. `onMe` is from src/carrying.js.
 export function stay(from, to) {
   for (const key of [...between, 'yaw', ...bodily, 'onMe']) to[key] = from[key]
@@ -50,9 +61,9 @@ export function evenPace() {
       clear()
       steps.push(start = { t: clock = at - gap, p: shown ? { ...shown } : p })
     } else {
-      const before = steps.at(-2), pace = before ? far(before.p, last.p) / max(1, last.t - before.t) : 0, way = far(last.p, p), often = gap < 250 ? usual + (gap - usual) * .1 : usual
+      const way = far(last.p, p), often = gap < 250 ? usual + (gap - usual) * .1 : usual
       // They stood there until just before this step, unless they have clearly walked on all along.
-      if (gap > 1.7 * usual && way < .012 * usual && !(pace > .0004 && way > .5 * pace * gap)) {
+      if (gap > 1.7 * usual && way < .012 * usual && !continued(steps.at(-2), last, p, gap, way)) {
         steps.push(start = { t: last.t + gap - usual, p: last.p })
         gap = usual
       }
@@ -90,6 +101,8 @@ export function evenPace() {
     for (const key of between) p[key] = a[key] + (b[key] - a[key]) * f
     p.yaw = a.yaw + atan2(sin(b.yaw - a.yaw), cos(b.yaw - a.yaw)) * f
     for (const key of bodily) p[key] = on[key]
+    // These phases only exist during their own action. Never blend into a different pose.
+    for (const key of phases) if (a[key] != null && b[key] != null) p[key] = a[key] + (b[key] - a[key]) * f
     if (on.cycle && f > 0 && f < 1) {
       const turn = b.seatYaw - a.seatYaw
       p.seatYaw = a.seatYaw + atan2(sin(turn), cos(turn)) * f

@@ -280,6 +280,38 @@ test('a network that waits a moment every second or so stops nobody', () => {
   even(seen(letters))
 })
 
+test('lost steps interrupt neither a turn on the spot nor a slow walk', () => {
+  for (const [key, change] of [['yaw', .015], ['pitch', .002], ['x', .005]]) {
+    const pace = evenPace(), shown = { ...pose }, shares = []
+    for (let i = 0; i < 400; i++) {
+      const t = i * 16, now = t + 20, value = i * change
+      // Four frames go missing every half second, even as yaw wraps through ±π.
+      if (i % 30 < 26) pace.hear({ ...pose, [key]: key === 'yaw' ? Math.atan2(Math.sin(value), Math.cos(value)) : value }, t, now, shown)
+      const before = shown[key]
+      pace.step(.016, now, shown)
+      const delta = shown[key] - before
+      if (i > 150) shares.push((key === 'yaw' ? Math.atan2(Math.sin(delta), Math.cos(delta)) : delta) / change)
+    }
+    even(shares)
+  }
+})
+
+test('flips and snow angel strokes progress between packets and end with their pose', () => {
+  for (const [key, doing] of [['flip', { jumping: true }], ['sweep', { lying: true, seatYaw: 0 }]]) {
+    const pace = evenPace(), shown = { ...pose, ...doing, [key]: 0 }
+    let most = 0
+    for (let t = 0; t <= 1100; t += 10) {
+      if (t % 80 === 0 && t <= 880) pace.hear(t === 880 ? pose : { ...pose, ...doing, [key]: t / 800 }, t, t + 30, shown)
+      const before = shown[key]
+      pace.step(.01, t + 30, shown)
+      if (shown[key] != null) most = Math.max(most, shown[key] - before)
+      else if (before != null) assert.equal(before, 1)
+    }
+    assert.ok(most > 0 && most < .025, `${key} advanced ${most} in 10 ms`)
+    assert.equal(shown[key], undefined)
+  }
+})
+
 test('a page that draws seldom says each step once, and the last one again when it has stopped', t => {
   t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000 })
   const peer = new EventEmitter(), c = Object.assign(new EventEmitter(), { open: true, serialization: 'raw', out: [], hasty: [], send(text) { this.out.push(text) }, hurry(text) { return !!this.hasty.push(text) }, close() {} })
