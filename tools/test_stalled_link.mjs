@@ -28,7 +28,8 @@ for (const sender of ['host', 'guest']) test(`steps still arriving cannot hide a
   const { net, a, b } = await pair(t)
   const [from, to] = sender === 'host' ? [a, b] : [b, a]
   const actions = []
-  to.on('data', text => { if (!text.startsWith('{')) actions.push(text) })
+  // Replayed movement can have empty placeholders for superseded steps.
+  to.on('data', text => { if (text && !text.startsWith('{')) actions.push(text) })
   // The direct link has been healthy long enough to stop listening for relays.
   await wait(32000)
   const walking = setInterval(() => {
@@ -54,7 +55,7 @@ test('a stalled direct link can recover on its own when both relays are unavaila
   net.emqx.fail()
   const received = []
   a.on('data', text => received.push(text))
-  const walking = setInterval(() => a.hurry('{}'), 50)
+  const walking = setInterval(() => { if (!a.hurry('{}')) a.send('{}') }, 50)
   t.after(() => clearInterval(walking))
   net.stuck = true
   b.send('take 5')
@@ -63,9 +64,11 @@ test('a stalled direct link can recover on its own when both relays are unavaila
   net.stuck = false
   net.flow()
   await wait(1200)
-  b.hurry('{"x":2}')
+  if (!b.hurry('{"x":2}')) b.send('{"x":2}')
   await wait(10)
-  assert.deepEqual(received, ['take 5', '{"x":2}'])
+  assert.ok(b.hurry('{"x":3}'))
+  await wait(10)
+  assert.deepEqual(received, ['take 5', '{"x":2}', '{"x":3}'])
   assert.deepEqual([a.way, b.way], ['direct', 'direct'])
 })
 

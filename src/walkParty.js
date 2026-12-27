@@ -531,7 +531,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     link.stamp = frame
     const step = stamped(message, frame, link.sentOrder)
     link.unsure = hasty && link.lastPose !== undefined && !!link.conn.hurry?.(shorten(step))
-    if (!link.unsure) link.conn.send(step)
+    if (link.unsure) link.quickAt = now
+    else link.conn.send(step)
     link.lastSend = now
     link.lastPose = message
   }
@@ -829,7 +830,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       }
       const text = 'from ' + id + ' ' + stamped(step, t, order), sure = !hasty || !last || !recipient.conn.hurry?.(shorten(text))
       // Without a channel for steps every second one is enough, and pump sends the last.
-      if (sure && hasty && last && now - last.at < 29) return
+      if (sure && hasty && last?.sure && now - last.at < 29) return
       if (sure) recipient.conn.send(text)
       recipient.sent.set(id, { step, sure, at: now })
     }
@@ -1762,7 +1763,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       if (!room || room.edits) return
       let message, now = Date.now()
       for (const link of room.links.values()) {
-        if ((action ? link.earlyAction : now - link.stepped < (link.unsure ? 12 : 29)) || !link.ready || link.sendConditions || !canSend(link.conn)) continue
+        // One reliable update mid-run should not cost the next fast frame.
+        const cadence = now - link.quickAt < 40 ? 12 : 29
+        if ((action ? link.earlyAction : now - link.stepped < cadence) || !link.ready || link.sendConditions || !canSend(link.conn)) continue
         if (!message) {
           const pose = sample()
           if (!pose) return

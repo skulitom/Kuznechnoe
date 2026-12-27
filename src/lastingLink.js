@@ -36,6 +36,7 @@ export class LastingLink extends Emitter {
   // Which build of the page the friend has open.
   page = ''
   #waiting = []
+  #quickSince = new Map()
   #bytes = 0
   #sent = []
   #last = 0
@@ -65,6 +66,7 @@ export class LastingLink extends Emitter {
     // A newer step replaces one that has not left yet, unless something that
     // was done in between depends on it.
     const whose = feet(text)
+    if (whose) this.#quickSince.delete(whose)
     for (let i = this.#waiting.length - 1; whose && i >= 0; i--) {
       const other = feet(this.#waiting[i])
       if (!other) break
@@ -80,7 +82,16 @@ export class LastingLink extends Emitter {
   }
   // A step that may get lost, past everything else. Says whether this road can do that.
   hurry(text) {
-    return !this.closed && !!this.road?.hurry?.(text, this.stalled)
+    if (this.closed || !this.road?.hurry) return false
+    // One channel can go quiet while the other is fine. On long runs,
+    // route one current pose per walker through the ordered channel.
+    // Returning false lets the caller send the full step in its place.
+    const whose = feet(text), now = Date.now()
+    const since = this.#quickSince.get(whose)
+    if (since !== undefined && now - since >= 600) return false
+    if (!this.road.hurry(text, this.stalled)) return false
+    if (whose && since === undefined) this.#quickSince.set(whose, now)
+    return true
   }
   // What should travel next, or nothing.
   take(limit = 6000) {
@@ -155,6 +166,7 @@ export class LastingLink extends Emitter {
     if (this.closed || this.road === road) return
     const old = this.road
     this.road = road
+    this.#quickSince.clear()
     this.stalled = false
     this.#rewind()
     old?.left?.(this)

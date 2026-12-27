@@ -137,9 +137,7 @@ for (const server of [false, true]) test(`four players see each other's clothes 
   }
 })
 
-// A movement frame and an inventory click can share the same browser
-// timestamp. WebRTC is free to deliver the click before that frame.
-for (const hop of ['guest', 'host']) test(`delayed movement from the ${hop} cannot undo a same-frame item change`, async t => {
+async function trio(t) {
   const net = internet(), host = page(net, 'host'), guest = page(net, 'guest'), friend = page(net, 'friend')
   t.after(() => {
     for (const p of [host, guest, friend]) p.party.leave()
@@ -152,6 +150,37 @@ for (const hop of ['guest', 'host']) test(`delayed movement from the ${hop} cann
   friend.party.start(host.code)
   await until(() => friend.seen.size === 2)
   await wait(100)
+  return { net, host, guest, friend }
+}
+
+// Three direct players in motion. Lose only the unordered packets; the
+// action channel and its acknowledgements are still getting through.
+for (const lost of ['guest', 'host']) test(`continuous movement catches up while every quick step from the ${lost} is lost`, async t => {
+  const { net, host, guest, friend } = await trio(t)
+  let dropped = 0
+  net.lost = (text, who) => {
+    if (who !== lost) return false
+    dropped++
+    return true
+  }
+  for (let i = 1; i <= 100; i++) {
+    for (const p of [guest, host]) p.change({ x: 1125 + i / 10, hat: i > 50 ? 'cap' : null })
+    await wait(16)
+    if (i === 50 || i === 100) {
+      for (const [viewer, mover] of [[host, guest], [friend, guest], [friend, host]]) {
+        const seen = viewer.seen.get(mover.party.slot)
+        assert.ok(seen.x > 1125 + (i - 45) / 10, `still at ${seen.x} after ${i} frames`)
+        assert.equal(seen.hat, i > 50 ? 'cap' : null)
+      }
+    }
+  }
+  assert.ok(dropped > 80)
+})
+
+// A movement frame and an inventory click can share the same browser
+// timestamp. WebRTC is free to deliver the click before that frame.
+for (const hop of ['guest', 'host']) test(`delayed movement from the ${hop} cannot undo a same-frame item change`, async t => {
+  const { net, host, guest, friend } = await trio(t)
   const slot = guest.party.slot, delayed = []
   net.lost = (text, who) => {
     if (who !== hop || !text.includes('"x":1125,') || text.includes('"hat"')) return false
