@@ -94,3 +94,58 @@ test('turns cull pieces of a dense rubble patch without changing its reach or st
   }
   assert.ok(submitted < 24 * stones.length * .7)
 })
+
+test('a quarry turns out of view in parts without changing which boulders pass the size test', () => {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(70, 1.6, .1, 6300), view = new T.Frustum()
+  const stones = Array.from({ length: 1600 }, (_, i) => {
+    const radius = .7 + (i % 7) * .4, x = -940 + i % 40 * 23, z = -940 + Math.floor(i / 40) * 23
+    return [new T.Matrix4().makeScale(radius, .67 * radius, .75 * radius).setPosition(x, 8, z)]
+  })
+  graniteField(scene, { outcrops: [] }, () => 0, {}, {}, { blocked: () => true }, stones)
+  const parts = scene.children.filter(m => m.castShadow)
+  assert.ok(parts.length > 1 && parts.length <= 16)
+  // The original unsplit field sorted by size before computing its sphere.
+  const whole = new T.InstancedMesh(parts[0].geometry, parts[0].material, stones.length)
+  stones.sort(([a], [b]) => b.elements[0] - a.elements[0])
+  stones.forEach(([matrix], i) => whole.setMatrixAt(i, matrix))
+  whole.computeBoundingSphere()
+  const right = Math.max(...stones.map(([m]) => m.elements[12]))
+  const place = e => e[12] + ',' + e[14], matrix = new T.Matrix4()
+  for (const [x, y, z, fov, height, software] of [
+    [-475, 10, -475, 70, 1080, false], [850, 10, -475, 70, 1080, false],
+    [-475, 2000, -475, 70, 900, false], [850, 10, -475, 15, 480, true],
+  ]) {
+    camera.position.set(x, y, z)
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+    const distance = Math.max(x - right, whole.boundingSphere.distanceToPoint(camera.position))
+    const limit = 1.6 * distance / camera.projectionMatrix.elements[5] / height
+    const expected = new Set(stones.filter(([m]) => m.elements[0] > limit).map(([m]) => place(m.elements)))
+    for (const m of parts) {
+      m.onBeforeRender({ domElement: { height }, software }, scene, camera)
+      for (let i = 0; i < m.count; i++) {
+        m.getMatrixAt(i, matrix)
+        assert.ok(expected.delete(place(matrix.elements)))
+      }
+      m.onBeforeShadow()
+      assert.equal(m.count, m.instanceMatrix.count)
+    }
+    assert.equal(expected.size, 0)
+  }
+  camera.position.set(-475, 10, -475)
+  const point = new T.Vector3()
+  let submitted = 0
+  for (let i = 0; i < 24; i++) {
+    camera.rotation.y = i * Math.PI / 12
+    camera.updateMatrixWorld()
+    view.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    for (const part of parts) {
+      if (part.intersectsFrustum(view)) submitted += part.count
+      else for (let k = 0; k < part.count; k++) {
+        part.getMatrixAt(k, matrix)
+        assert.ok(!view.containsPoint(point.setFromMatrixPosition(matrix)))
+      }
+    }
+  }
+  assert.ok(submitted < 24 * stones.length * .5)
+})

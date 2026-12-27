@@ -495,9 +495,21 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     slab.setPosition(x, H(x, z) - 0.18 * rise, z)
     add(slab.elements)
   }
-  function field(list, small) {
-    // Largest first, so that a distant group can leave out stones too small to see.
-    if (!small) list.sort((a, b) => radii[b] - radii[a])
+  // Divide crowded fields into smaller draws, but keep the original field's
+  // distance switch. The same stones must be present at every zoom level.
+  const stoneSphere = new T.Sphere(), transform = new T.Matrix4()
+  function divide(list, shape, size) {
+    const sphere = new T.Sphere(), parts = new Map()
+    for (const rock of list) {
+      const at = 20 * rock
+      // Match InstancedMesh's Float32 positions and original union order.
+      for (let k = 0; k < 16; k++) transform.elements[k] = Math.fround(rows[at + k])
+      sphere.union(stoneSphere.copy(shape.boundingSphere).applyMatrix4(transform))
+      put(parts, Math.floor(rows[at + 12] / size) + 128 * Math.floor(rows[at + 14] / size), rock)
+    }
+    return { sphere, parts }
+  }
+  function field(list, small, range) {
     // With their number given here, every copy would first get a matrix that is thrown away.
     const mesh = new T.InstancedMesh(small ? fragments : plainShapes, small ? chips : plain, 0)
     mesh.count = list.length
@@ -508,13 +520,8 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     if (!small) {
       mesh.castShadow = true
       mesh.customDepthMaterial = depth
-      const { center, radius } = mesh.boundingSphere, total = list.length
-      let left = Infinity, right = -Infinity, back = Infinity, front = -Infinity
-      for (const rock of list) {
-        const x = rows[20 * rock + 12], z = rows[20 * rock + 14]
-        left = Math.min(left, x); right = Math.max(right, x)
-        back = Math.min(back, z); front = Math.max(front, z)
-      }
+      const { center, radius } = range.sphere ?? mesh.boundingSphere, total = list.length
+      const { left, right, back, front } = range
       mesh.onBeforeRender = (renderer, _, camera) => {
         const { x, z } = camera.position
         const dx = Math.max(0, left - x, x - right), dz = Math.max(0, back - z, z - front)
@@ -535,26 +542,32 @@ export function graniteField(scene, data, H, season, assets, roads, stones, fall
     scene.add(mesh)
     return mesh
   }
-  for (const list of groups.values()) for (const part of stoneGroups(list, rows)) field(part, false)
+  for (const group of groups.values()) for (const list of stoneGroups(group, rows)) {
+    // Largest first, so every part still draws just a prefix.
+    list.sort((a, b) => radii[b] - radii[a])
+    let left = Infinity, right = -Infinity, back = Infinity, front = -Infinity
+    for (const rock of list) {
+      const x = rows[20 * rock + 12], z = rows[20 * rock + 14]
+      left = Math.min(left, x); right = Math.max(right, x)
+      back = Math.min(back, z); front = Math.max(front, z)
+    }
+    const range = { left, right, back, front }
+    if (list.length < 1000) field(list, false, range)
+    else {
+      const { sphere, parts } = divide(list, plainShapes, fieldSpan / 4)
+      range.sphere = sphere
+      for (const part of parts.values()) field(part, false, range)
+    }
+  }
 
-  // Turning in a dense patch used to submit thousands of small stones
-  // even with almost all of them behind the eye. Cull in 100 m squares,
-  // keeping the original 300 m patch's distance switch for every part.
-  const loose = [], stoneSphere = new T.Sphere(), transform = new T.Matrix4()
+  const loose = []
   for (const list of rubble.values()) {
     if (list.length < 1500) {
       const mesh = field(list, true)
       loose.push({ sphere: mesh.boundingSphere, meshes: [mesh] })
       continue
     }
-    const sphere = new T.Sphere(), parts = new Map()
-    for (const rock of list) {
-      const at = 20 * rock
-      // Match InstancedMesh's Float32 positions and original union order.
-      for (let k = 0; k < 16; k++) transform.elements[k] = Math.fround(rows[at + k])
-      sphere.union(stoneSphere.copy(fragments.boundingSphere).applyMatrix4(transform))
-      put(parts, Math.floor(rows[at + 12] / 100) + 128 * Math.floor(rows[at + 14] / 100), rock)
-    }
+    const { sphere, parts } = divide(list, fragments, 100)
     loose.push({ sphere, meshes: Array.from(parts.values(), part => field(part, true)) })
   }
   // The small stones are drawn from copies and nobody walks on them.
