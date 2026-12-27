@@ -260,9 +260,18 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, craft, atGrocer, returnContainers, reduced, aid, returnTo, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
+export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, craft, atGrocer, returnContainers, reduced, aid, returnTo, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
   let page, basePage, reading, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
+  // The same Lucide shapes recur in slots, actions and the live mirror.
+  // Cache only the immutable SVG, never item labels, counts or state.
+  const icons = new WeakMap()
+  function icon(shape, size = 19) {
+    let sizes = icons.get(shape)
+    if (!sizes) icons.set(shape, sizes = new Map())
+    if (!sizes.has(size)) sizes.set(size, drawIcon(shape, size))
+    return sizes.get(size)
+  }
   const isOpen = () => modal.open && modal.classList.contains('phone')
   const text = (pair) => tr(pair[0], pair[1])
   const amount = n => n.toLocaleString(english ? 'en-US' : 'ru-RU')
@@ -506,7 +515,15 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, craf
     return `<button data-examine="${id}" aria-keyshortcuts="R" class="${compact ? 'lay' : ''}"
       title="${label} · R" aria-label="${label}">${icon(Search, 16)}${compact ? '' : label + '<span class="hotkey"> · R</span>'}</button>`
   }
+  // Local tape actions already refresh through deckTip. Compare against
+  // the controls we actually drew for delayed replies and the end of a swap.
+  const deckState = () => s.deck?.mine ? [music()?.handy(), s.deck.on, s.deck.tape, s.deck.fit].join() : ''
+  let shownDeck
+  function syncDeck() {
+    if (page === 'inventory' && isOpen() && shownDeck !== deckState()) refresh()
+  }
   function inventory(used) {
+    shownDeck = deckState()
     if (planning) {
       shownContext = context()
       return `<div class="inventoryMirror"></div>
@@ -1033,11 +1050,11 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, craf
       }
       if (b.dataset.music) {
         b.dataset.music === '0' ? playMusic() : changeTape(Number(b.dataset.music))
-        return refresh()
+        return syncDeck()
       }
       if (b.dataset.tape) {
         changeTape(1, Number(b.dataset.tape))
-        return refresh()
+        return syncDeck()
       }
       if (b.dataset.socket !== undefined) {
         fitDial(b.dataset.socket || undefined)
@@ -1049,7 +1066,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, craf
       }
       if (b.dataset.fit !== undefined) {
         fitPart(b.dataset.fit || undefined)
-        return refresh()
+        return syncDeck()
       }
       if (b.dataset.eat) {
         modal.close()
@@ -1170,7 +1187,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, craf
     }
     if (plain && e.code === 'KeyP') {
       playMusic()
-      refresh()
+      syncDeck()
     }
     if (!digit) return
     e.preventDefault()
@@ -1222,6 +1239,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, craf
     },
     number,
     refresh,
+    syncDeck,
     isOpen,
     get page() {
       return isOpen() ? page : null

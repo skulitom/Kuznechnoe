@@ -5022,7 +5022,6 @@ async function start() {
   }
   const stirWater = lakeActivity({ s, world, friends, player, ambience, splash })
   const stepWildlife = wildlife({ s, world, friends, ambience, bag, seeds, wild, player })
-  let deckKeys = ''
   const simulate = simulation({
     s, world, friends, player, ambience, reduced, stirWater, stepWildlife,
     sledding, storm, outage, fireworkShow, petards, points, tosses, pals, heavy, angels,
@@ -5048,13 +5047,7 @@ async function start() {
       showModes()
       if (s.mode === 'map' && !mapped) switchMode('walk', false)
     },
-    syncDeck() {
-      // Show the controls for what the cassette player is doing now.
-      const keys = phone?.page === 'inventory' ? [music.handy(), s.deck.on, s.deck.tape, s.deck.mine].join() : ''
-      if (keys === deckKeys) return
-      deckKeys = keys
-      if (keys) phone.refresh()
-    },
+    syncDeck: () => phone?.syncDeck(),
   })
   let warnedTonight = false, connected, linked = false
   function syncFeeder() {
@@ -5218,7 +5211,7 @@ async function start() {
   const restScene = behindDialog()
   const loop = gameLoop({
     s, friends, update, draw, paused: () => !!pauseMenu || discarded,
-    skipDraw: stamp => restScene(stamp, s.mode, modal.open && (!finePointer() || inspector?.active || phone?.page === 'inventory')) || world?.frames?.busy(s.mode, s.weather) || picture.uncover(s),
+    skipDraw: stamp => restScene(stamp, s.mode, modal.open && (!finePointer() || inspector?.active || phone?.isOpen())) || world?.frames?.busy(s.mode, s.weather) || picture.uncover(s),
   })
   window.advanceTime = ms => {
     world?.whole()

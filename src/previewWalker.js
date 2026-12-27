@@ -8,20 +8,20 @@ const wrap = angle => ((angle % turn) + turn) % turn
 // The paper portrait stays in place until the first frame is ready. Changing
 // a slot never waits for a model, a shader, or a readback from the graphics card.
 export function previewWalker({ s, bag, slot = () => 0, reduced = false }) {
-  let canvas, fallback, frames, observer, motion, subject, signature, width, height
+  let canvas, fallback, frames, observer, motion, subject, signature, width, height, displayWidth
   let frame, drag, last, pause = 0, angle = .31, failed = false, ready = false
   const calm = () => reduced || motion?.matches
 
   function stop() {
     if (frame !== undefined) cancelAnimationFrame(frame)
-    frame = last = undefined
+    frames?.stop()
+    frame = last = width = height = undefined
   }
 
   function dispose() {
     stop()
-    frames?.stop()
     observer?.disconnect()
-    motion?.removeEventListener?.('change', fit)
+    motion?.removeEventListener?.('change', resume)
     if (canvas?.parentNode && fallback) canvas.replaceWith(fallback)
     canvas = fallback = frames = observer = signature = drag = motion = undefined
     ready = failed = false
@@ -48,7 +48,11 @@ export function previewWalker({ s, bag, slot = () => 0, reduced = false }) {
       observer.disconnect()
       observer.observe(canvas)
     }
-    if (!calm() && canvas.isConnected && frame === undefined) frame = requestAnimationFrame(spin)
+    resume()
+  }
+
+  function resume() {
+    if (!calm() && width && canvas?.isConnected && frame === undefined) frame = requestAnimationFrame(spin)
   }
 
   function spin(time) {
@@ -56,7 +60,7 @@ export function previewWalker({ s, bag, slot = () => 0, reduced = false }) {
     if (!canvas?.isConnected || calm()) return
     // Let slow frames finish before requesting another, and keep a
     // keyboard user's chosen angle until they leave the slider.
-    if (!drag && time >= pause && !canvas.matches(':focus-visible') && (last === undefined || time - last >= 50)) {
+    if (!drag && time >= pause && (last === undefined || time - last >= 50) && !canvas.matches(':focus-visible')) {
       angle = wrap(angle + Math.min(100, time - (last ?? time)) * turn / 18000)
       last = time
       paint()
@@ -65,15 +69,18 @@ export function previewWalker({ s, bag, slot = () => 0, reduced = false }) {
 
   function fit() {
     const element = ready ? canvas : fallback
-    if (!element?.isConnected) return
+    if (!element?.isConnected) return stop()
     const { clientWidth: w, clientHeight: h } = element
+    // An inspection hides the walker and borrows the same worker. Cancel
+    // pending frames too, or a late bitmap can restart a hidden rotation.
     if (!w || !h) return stop()
+    displayWidth = w
     const scale = Math.min(2, 512 / h, 384 / w, window.devicePixelRatio || 1)
     const x = Math.max(1, Math.round(w * scale)), y = Math.max(1, Math.round(h * scale))
-    if (width === x && height === y && ready && (calm() || frame !== undefined)) return
+    if (width === x && height === y) return
+    stop()
     width = x
     height = y
-    stop()
     paint()
   }
 
@@ -101,7 +108,7 @@ export function previewWalker({ s, bag, slot = () => 0, reduced = false }) {
     }
     canvas.onpointermove = e => {
       if (drag?.id !== e.pointerId) return
-      rotate(drag.angle + (e.clientX - drag.x) * Math.PI / canvas.clientWidth)
+      rotate(drag.angle + (e.clientX - drag.x) * Math.PI / displayWidth)
     }
     canvas.onlostpointercapture = canvas.onpointerup = canvas.onpointercancel = e => {
       if (drag?.id !== e.pointerId) return
@@ -118,7 +125,7 @@ export function previewWalker({ s, bag, slot = () => 0, reduced = false }) {
     frames = previewFrames(canvas, presented, fail)
     if (!frames) return fail()
     motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
-    motion?.addEventListener?.('change', fit)
+    motion?.addEventListener?.('change', resume)
     observer = new ResizeObserver(fit)
   }
 
@@ -128,10 +135,9 @@ export function previewWalker({ s, bag, slot = () => 0, reduced = false }) {
       if (!canvas) start()
       if (!frames) return
       const kit = outfit(s, bag, slot()), next = JSON.stringify(kit)
-      if (next !== signature) {
+      const changed = next !== signature
+      if (changed) {
         stop()
-        frames.stop()
-        width = height = undefined
         // Show the new attachment before continuing the usual rotation.
         if (kit.receiver && !subject?.receiver && !drag) {
           angle = Math.PI - .35
@@ -141,11 +147,13 @@ export function previewWalker({ s, bag, slot = () => 0, reduced = false }) {
         signature = next
       }
       fallback = element
-      observer.disconnect()
       if (ready) element.replaceWith(canvas)
-      observer.observe(ready ? canvas : element)
-      // ResizeObserver runs after layout. Never force it during a slot change.
-      if (ready && !calm() && frame === undefined) frame = requestAnimationFrame(spin)
+      // A bag update can move the same canvas with a frame still in flight.
+      // Keep observing it and let that frame finish before requesting another.
+      if (!ready || changed) {
+        observer.disconnect()
+        observer.observe(ready ? canvas : element)
+      }
     } catch {
       fail()
     }
