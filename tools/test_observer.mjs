@@ -194,3 +194,54 @@ test('a failed strip save keeps the drawing and old progress intact', () => {
   assert.equal(bag.wallChalk, before)
   assert.deepEqual(file.open().wallChalk, before)
 })
+
+test('six personal radio keys can be changed until dawn and only follow a joined fax', () => {
+  const mine = computer(), theirs = computer(), watch = { day: 3, time: '16:21' }
+  play('tuesday', '123456abcdef')
+  for (const file of [mine, theirs]) {
+    const bag = file.open()
+    bag.readInscription('knock', { day: 1, time: '06:14' })
+    bag.leaveChalk(2, [614])
+    bag.traceStrip(3, 'reply')
+    bag.traceStrip(3, 'count')
+    assert.equal(bag.leaveSignal(watch, 1), false)
+    bag.traceStrip(3, 'join')
+    for (const keys of [0, -1, 64, .5, '2', {}, NaN]) assert.equal(bag.leaveSignal(watch, keys), false)
+    assert.ok(!bag.leaveSignal({ ...watch, time: '05:59' }, 1))
+    assert.ok(!bag.leaveSignal({ ...watch, day: 2 }, 1))
+    assert.ok(bag.leaveSignal(watch, file === mine ? 63 : 1))
+  }
+  const bag = mine.open()
+  assert.ok(!bag.leaveSignal(watch, 63))
+  assert.ok(bag.leaveSignal(watch, 37))
+  assert.ok(bag.wipeChalk(3))
+  bag.nextDay()
+  const fresh = mine.open()
+  assert.deepEqual(fresh.wallChalk.signal, { ...watch, keys: 37 })
+  assert.ok(!fresh.leaveSignal({ ...watch, day: 4 }, 1))
+  assert.equal(theirs.open().wallChalk.signal.keys, 1)
+  assert.ok(!fresh.checkedDate && !fresh.noticedRepeat)
+  play('tuesday')
+  assert.equal(mine.open().wallChalk, undefined)
+  play('explore')
+  assert.equal(mine.open().leaveSignal(watch, 63), false)
+})
+
+test('damaged radio settings and a failed write leave the rest of the correspondence intact', () => {
+  const file = computer(), firstReading = { id: 'june', day: 1, time: '11:21' }
+  const mark = { day: 2, line: [1], strip: 'joined' }
+  const good = { day: 3, time: '06:41', keys: 32 }
+  const saved = wallChalk => file.rows.set(ownKey('pocket.v1'), JSON.stringify({ firstReading, wallChalk }))
+  saved({ ...mark, strip: 'pair', signal: good })
+  assert.equal(file.open().wallChalk.signal, undefined)
+  for (const damage of [{ day: 2 }, { day: 1e6 }, { time: '23:60' }, { keys: 0 }, { keys: [1] }, { keys: 64 }]) {
+    saved({ ...mark, signal: { ...good, ...damage } })
+    assert.deepEqual(file.open().wallChalk, { ...mark, wiped: 0 })
+  }
+  saved({ ...mark, signal: good })
+  const bag = file.open(), before = bag.wallChalk
+  file.rows.set = () => { throw Error('Full') }
+  assert.equal(bag.leaveSignal(good, 3), false)
+  assert.equal(bag.wallChalk, before)
+  assert.deepEqual(file.open().wallChalk.signal, good)
+})

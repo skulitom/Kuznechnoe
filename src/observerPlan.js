@@ -22,11 +22,11 @@ const places = {
 }
 
 const validDay = day => Number.isInteger(day) && day >= 1 && day <= 999999
+const townTime = time => typeof time === 'string' && /^(0[6-9]|1\d|2[0-3]):[0-5]\d$/.test(time)
 
 export function readSighting(row) {
   if (!row || typeof row.id !== 'string' || !Object.hasOwn(places, row.id) ||
-      !validDay(row.day) ||
-      typeof row.time !== 'string' || !/^(0[6-9]|1\d|2[0-3]):[0-5]\d$/.test(row.time)) return
+      !validDay(row.day) || !townTime(row.time)) return
   return Object.freeze({ id: row.id, day: row.day, time: row.time })
 }
 
@@ -38,7 +38,28 @@ export function readChalk(row, first) {
   if (!line) return
   const wiped = validDay(row.wiped) && row.wiped > row.day ? row.wiped : 0
   const strip = ['received', 'posted', 'pair', 'joined'].includes(row.strip) ? row.strip : undefined
-  return Object.freeze({ day: row.day, line: Object.freeze(line), wiped, ...(strip && { strip }) })
+  const signal = strip === 'joined' && readSignal(row.signal, row.day)
+  return Object.freeze({ day: row.day, line: Object.freeze(line), wiped, ...(strip && { strip }), ...(signal && { signal }) })
+}
+
+// Six band keys, leftmost in the low bit. A released key leaves a beat of silence.
+export const keyCount = 6, keyInterval = .33
+
+function readSignal(row, drawn) {
+  if (!validDay(row?.day) || row.day <= drawn || !townTime(row.time) ||
+      !Number.isInteger(row.keys) || row.keys < 1 || row.keys >= 1 << keyCount) return
+  return Object.freeze({ day: row.day, time: row.time, keys: row.keys })
+}
+
+export function setSignal(mark, watch, keys) {
+  if (mark?.strip !== 'joined' || !watch || (mark.signal && mark.signal.day !== watch.day)) return
+  const signal = readSignal({ day: watch.day, time: watch.time, keys }, mark.day)
+  if (signal && signal.keys !== mark.signal?.keys) return Object.freeze({ ...mark, signal })
+}
+
+export function returnedSignal(s) {
+  const signal = s.wallChalk?.signal
+  if (signal && s.watch?.day > signal.day) return signal
 }
 
 // These are impressions of the wall drawing. They do not consume a sheet,

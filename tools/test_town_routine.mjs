@@ -261,3 +261,47 @@ test('ink follows the same departure on every watch and late arrivals find the p
   still.to(7, 15)
   assert.equal(still.routine.inkTravel, 1)
 })
+
+test('after dawn the six radio keys answer the spoon on the current page, with rests intact', () => {
+  for (const reduced of [false, true]) for (const tier of [0, 2]) {
+    const { watch, s, routine, to, step, heard } = town({ reduced, tier, row: '3 0' })
+    s.wallChalk = { signal: { day: 3, keys: 37 } } // keys 1, 3 and 6
+    to(6, 14)
+    for (let i = 0; i < 300; i++) step(1 / 60)
+    assert.equal(routine.signalKeys, 0)
+    assert.equal(heard.length, 3)
+    watch.dawn(false)
+    step(0)
+    heard.length = 0
+    to(6, 14)
+    assert.equal(routine.signalKeys, 0)
+    s.calendar = { day: 4, count: 1 }
+    const moved = new Set()
+    for (let i = 1; i <= 300; i++) {
+      step(1 / 60)
+      const beat = (i / 60 - 2.12) / .33
+      if (beat >= 0 && routine.lift > 1e-6) moved.add(Math.floor(beat) + 1)
+    }
+    assert.deepEqual([...moved], reduced ? [] : [1, 3, 6])
+    assert.equal(routine.signalKeys, 37)
+    assert.deepEqual(heard.map(hit => hit.name), ['knock', 'glassTap', 'glassTap', 'knock', 'knock', 'knock'])
+    for (const [i, expected] of [2.12, 2.78, 3.77].entries()) {
+      const note = heard[i + 3]
+      assert.ok(Math.abs(note.seconds - 5 - expected) < .02)
+      assert.deepEqual(note.at, heard[0].at)
+    }
+    const late = town({ row: watch.row() })
+    late.s.wallChalk = s.wallChalk
+    late.step(.1)
+    assert.equal(late.routine.signalKeys, 37)
+    assert.deepEqual(late.heard, [])
+    watch.dawn(false)
+    step(0)
+    assert.equal(routine.signalKeys, 0)
+    Object.assign(s, yard)
+    to(6, 14)
+    step(5)
+    assert.equal(heard.length, 6)
+    assert.equal(routine.signalKeys, 37)
+  }
+})
