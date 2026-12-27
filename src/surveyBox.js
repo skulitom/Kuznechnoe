@@ -2,6 +2,7 @@ import * as T from 'three'
 import { merge, part, solid } from './foodParts.js'
 import { story } from './gameMode.js'
 import { brass, enamel, iron, red, steel, yellow } from './strandFinish.js'
+import { surveyLine } from './surveyLine.js'
 import { surveyPoint, surveyTurn } from './surveyPlan.js'
 
 const { PI, sin, cos } = Math
@@ -164,16 +165,19 @@ function apparatus(scene, ground, prepare, root) {
 
 export function surveyBoxView(scene, ground, prepare, reduced) {
   let root, update
+  const line = surveyLine(scene, ground, prepare, reduced)
   return (s, time) => {
-    const near = story() && s.mode === 'walk' && Math.hypot(s.x - surveyPoint.x, s.z - surveyPoint.z) < 88
-    if (root) root.visible = near
-    if (!near) return
-    if (!root) {
+    const walking = story() && s.mode === 'walk'
+    const on = !!(s.surveyOn || s.quarryPulse)
+    const near = walking && Math.hypot(s.x - surveyPoint.x, s.z - surveyPoint.z) < 88
+    if (near && !root) {
       root = new T.Group()
       root.position.copy(surveyPoint)
       root.rotation.y = surveyTurn
       update = apparatus(scene, ground, prepare, root)
     }
-    update(time, !!(s.surveyOn || s.quarryPulse), reduced)
+    if (root) root.visible = near
+    if (near) update(time, on, reduced)
+    line(s, time, walking, on)
   }
 }

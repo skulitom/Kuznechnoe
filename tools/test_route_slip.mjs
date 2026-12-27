@@ -42,6 +42,27 @@ test('no paper leaks before installation, and the two partial records have disti
   }
 })
 
+test('the printed course stays fixed while the personal bearing changes at the recorder', () => {
+  const bag = load({ neural: true })
+  const started = clues.receipt, checked = started | questBits({ surveyOn: true }, bag)
+  const bearing = at => at === surveyPoint ? '1600 m · N' : '192 m · SE'
+  for (let i = 0; i < 2; i++) {
+    const print = receiptPanel(started)
+    const sketch = print.match(/<svg class="ridgeSketch"[^]+?<\/svg>/)[0]
+    assert.match(sketch, english ? /role="img" aria-label="[^"]*striped poles with red flags[^"]*green tin/ :
+      /role="img" aria-label="[^"]*полосатых вешек с красными флажками[^"]*зелёной жестянке/)
+    assert.ok(sketch.includes(english ? '247 m · 096°' : '247 м · 096°'))
+    assert.doesNotMatch(print, /ridgeBearing/)
+    const first = routeRecord(state(started), bag, bearing)
+    const next = routeRecord(state(checked), bag, bearing)
+    assert.ok(first.includes(sketch) && next.includes(sketch))
+    assert.match(first, /ridgeBearing.*1600 m · N/)
+    assert.match(next, /ridgeBearing.*192 m · SE/)
+    for (const bits of [0, clues.copy, all]) assert.doesNotMatch(routeRecord(state(bits), bag, bearing), /ridgeSketch|ridgeBearing/)
+    toggleLanguage()
+  }
+})
+
 test('only the bin offers a fare, for an unpaid personal signature, in either language', () => {
   const bag = load({ neural: true, signed: ['lovers', 'cliff'], currency: 2, roubles: stampPrice })
   const panel = (bits, paid) => collectionPanel({ x: 2, z: 3, i: 1 }, bag, () => '', 0, state(bits), true, paid)
