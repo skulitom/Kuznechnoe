@@ -4564,7 +4564,9 @@ async function start() {
     grandma?.tasted(id)
     if (id === 'home-tea' || id === 'vatrushka') bag.learn(id)
     bag.taste(id)
-    aid?.taste(id)
+    if (isPart(id)) {
+      if (aid?.salvage(id)) tell(tr('Антенна шепчет. Кто-то называет завтрашнюю дату.', 'The aerial whispers tomorrow’s date.'), 4200)
+    } else aid?.taste(id)
     if (fromFire(id)) bag.unlock('campfire')
   }
   wild = foragePlay({ s, player, rooms, fits: room, blow: fluff.blow, plants: world?.forage ?? [], more: world?.litter, basket: id => meals.stow(id), behind: world?.woods.between, clothes: staffClothes(),

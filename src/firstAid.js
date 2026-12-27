@@ -2,7 +2,7 @@ import { expose, freshExposure, sip } from './exposure.js'
 import { injuries } from './injury.js'
 import { pharmacy, counter } from './pharmacyPlan.js'
 import { story } from './gameMode.js'
-import { foodRecovery, mealRecovery } from './provisions.js'
+import { foodBonus, foodRecovery, instantRecovery, mealRecovery } from './provisions.js'
 
 const [x, z] = pharmacy.point(counter.left + .86, counter.front + .06)
 const windowAt = { x, z, y: pharmacy.level + 1.1 }
@@ -36,8 +36,17 @@ export function firstAid({ s, bag, sound }) {
     const off = offBy(windowAt)
     if (off < .51) return { kind: 'dressings', what: windowAt, at: windowAt, off: Math.max(0, off - .29) }
   }
+  // Story events can apply the same timed effects as hazards and food.
+  function applyEffect(id) {
+    if (!patient.applyEffect(id)) return false
+    save()
+    return true
+  }
   return {
-    status, target,
+    status, target, applyEffect,
+    salvage(id) {
+      return id === 'ferrit' && !s.gloves && applyEffect('infected')
+    },
     get capacity() { return supply },
     enlarge() {
       if (supply === 3 || !bag.visits?.pocket) return
@@ -50,10 +59,11 @@ export function firstAid({ s, bag, sound }) {
     },
     taste(id) {
       if (!story() || s.mode !== 'walk') return
-      sip(s.thermal, id)
       const points = foodRecovery(id)
-      if (points <= energy) return
-      energy = points
+      if (!points) return
+      sip(s.thermal, id)
+      patient.nourish(instantRecovery(id), foodBonus(id))
+      energy = Math.max(energy, points)
       save()
     },
     step(dt) {

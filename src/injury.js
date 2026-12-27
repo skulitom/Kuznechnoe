@@ -1,4 +1,5 @@
-import { felt } from './falling.js'
+import { ailments } from './ailments.js'
+import { felt, sprawls } from './falling.js'
 import { story } from './gameMode.js'
 import { bruiseProtection } from './resistance.js'
 
@@ -13,10 +14,12 @@ function landing(speed, kind, sink) {
   const hit = felt(speed, max(soft, Number.isFinite(sink) ? sink : 0))
   const sharp = (kind === 'stone' || kind === 'ballast') && hit >= 9.5
   const bruise = hit > 11 ? round(2 + 1.65 * (hit - 11) ** 1.55) : 0
-  return { bruise, bleed: sharp ? min(longestBleed, 7 + hit - 9.5) : 0 }
+  return { broken: hit > sprawls, bruise, bleed: sharp ? min(longestBleed, 7 + hit - 9.5) : 0 }
 }
 
 export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
+  const effects = ailments(story() && saved)
+  let bogTime = 0
   let hp = 100, bleed = 0, wait = 0, cut = false, bruised = false, bandaged = false
   let x = s.x, z = s.z, changed = false, exposure
   const walking = () => story() && s.mode === 'walk'
@@ -25,6 +28,7 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
   const seconds = () => wait ? max(1, ceil(wait - 1e-9)) : 0
   function pace() {
     s.hurtRest = wait > 0
+    s.effectPace = effects.pace
     s.hurtPace = max(.45, .45 + .55 * hp / 100 - (bleed ? .08 : 0))
   }
 
@@ -32,7 +36,7 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
     hp = saved.health
     cut = saved.cut === true
     if (saved.exposure === 'cold' || saved.exposure === 'heat') exposure = saved.exposure
-    bruised = (!cut && !exposure) || saved.bruised === true
+    bruised = saved.bruised === true || (saved.bruised == null && !cut && !exposure)
     bandaged = cut && saved.bandaged === true
     if (hp === 0) wait = valid(saved.wait, pause) ? saved.wait : pause
     else if (cut && !bandaged && valid(saved.bleed, longestBleed)) bleed = saved.bleed
@@ -40,6 +44,12 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
   pace()
 
   function reset() {
+    effects.reset()
+    bogTime = 0
+    heal()
+  }
+
+  function heal() {
     changed ||= hp !== 100
     hp = 100
     wait = bleed = 0
@@ -62,16 +72,16 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
     const hit = landing(speed, kind, sink)
     if (s.canvas) hit.bruise = max(0, hit.bruise - bruiseProtection)
     if (!hit.bleed && !hit.bruise) return false
+    const damage = effects.absorb(hit.bruise + (hit.bleed ? 4 : 0))
+    if (!damage) return true
+    if (hit.broken) effects.apply('brokenBone')
     if (hit.bleed) {
       cut = true
       bandaged = false
       bleed = max(bleed, hit.bleed)
-      hp -= 4
     }
-    if (hit.bruise) {
-      bruised = true
-      hp -= hit.bruise
-    }
+    if (hit.bruise) bruised = true
+    hp -= damage
     if (hp <= 0) exhausted()
     pace()
     changed = true
@@ -91,26 +101,30 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
   const rest = () => !!seated() && treat(false)
   const bandage = () => treat(true)
 
-  function step(dt, danger = 0) {
-    const distance = hp < 100 ? hypot(s.x - x, s.z - z) : 0
-    x = s.x
-    z = s.z
-    if (!walking() || !Number.isFinite(dt) || dt <= 0) return false
-    if (hp === 100 && !changed && !danger) return false
-    // Reopening a saved walk starts in bed. Keep the wound until the
-    // walker can move, but let a forced rest finish even while waking.
-    if (s.seat?.woken) dt = min(dt, wait)
-    const before = health(), left = seconds(), bleeding = !!bleed
-    // A jump to a new place on the map is not a burst of running.
-    const speed = distance < 14 * dt ? distance / dt : 0
-    const moving = !seated() && (s.jump || s.climb || s.swimming || speed > .35)
-    if (bleed && seated()) rest()
+  function applyEffect(id) {
+    if (!walking() || !effects.apply(id)) return false
+    pace()
+    return true
+  }
+
+  function nourish(points, remedy) {
+    if (!walking()) return
+    if (remedy === 'bleeding') bleed /= 2
+    else if (remedy) effects.remedy(remedy)
+    if (!bleed && !wait && hp < 100) {
+      hp += points * effects.recovery
+      if (hp >= 100) heal()
+    }
+    pace()
+  }
+
+  function progress(dt, danger, moving, speed) {
     // Spend only the part of this frame up to the next change, including
     // when the last point is lost between two frames.
     if (bleed) {
       const rate = !moving ? .65 : speed > 4.25 ? 1.8 : 1.2
-      const time = min(dt, bleed, hp / rate)
-      hp -= rate * time
+      const time = min(dt, bleed, (hp + effects.bonus) / rate)
+      hp -= effects.absorb(rate * time)
       bleed -= time
       dt -= time
       if (hp < 1e-9) exhausted()
@@ -125,30 +139,64 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
         hp = 35
       }
     }
-    if (danger > 0 && dt > 0 && !wait && !bleed) {
-      // No chain of forced rests when someone is already hurt. In a
-      // dangerous place, sitting still no longer heals the same damage.
+    if (dt <= 0 || wait || bleed) return
+    const poison = effects.poisoned ? dt : 0
+    if (danger > 0 || poison) {
+      // Keep enough health to walk out of danger. Never heal and take
+      // environmental damage in the same interval.
       if (hp > 35) {
-        exposure = s.thermal.strain < 0 ? 'cold' : 'heat'
-        hp = max(35, hp - min(dt, danger) * (s.thermal.zone ? 3 : 1))
+        const damage = poison + min(dt, danger) * (s.thermal?.zone ? 3 : 1)
+        const loss = effects.absorb(damage)
+        if (loss && danger) exposure = s.thermal.strain < 0 ? 'cold' : 'heat'
+        hp = max(35, hp - loss)
       }
-      dt = 0
+      return
     }
-    if (dt > 0 && !wait && !bleed) {
-      if (!moving) hp += dt * (seated() ? 4 : .8)
-      else if (hp < 100 && !s.jump && !s.climb && !s.swimming && !s.seat && !s.seatMotion && !s.onShoulders && !s.ride)
-        hp += useFood(min(dt, 100 - hp))
-      if (hp >= 100 - 1e-9) reset()
+    if (hp === 100) return
+    const recovery = dt * effects.recovery
+    if (!moving) hp += recovery * (seated() ? 4 : .8)
+    else if (!s.jump && !s.climb && !s.swimming && !s.seat && !s.seatMotion && !s.onShoulders && !s.ride)
+      hp += useFood(min(recovery, 100 - hp))
+    if (hp >= 100 - 1e-9) heal()
+  }
+
+  function step(dt, danger = 0) {
+    const distance = hp < 100 ? hypot(s.x - x, s.z - z) : 0
+    x = s.x
+    z = s.z
+    if (!walking() || !Number.isFinite(dt) || dt <= 0) return false
+    if (s.stuck !== 'bog') bogTime = 0
+    if (hp === 100 && !changed && !danger && s.stuck !== 'bog' && !effects.active) return false
+    // Waking in bed preserves injuries until the walker gets up.
+    if (s.seat?.woken) dt = min(dt, wait)
+    const before = health(), left = seconds(), bleeding = !!bleed, bonus = ceil(effects.bonus)
+    const speed = distance < 14 * dt ? distance / dt : 0
+    const moving = !seated() && (s.jump || s.climb || s.swimming || speed > .35)
+    if (bleed && seated()) rest()
+    while (dt > 0) {
+      const bog = s.stuck === 'bog' && bogTime < 3
+      const span = effects.interval(bog ? min(dt, 3 - bogTime) : dt)
+      dt -= span
+      progress(span, max(0, danger - dt), moving, speed)
+      if (effects.step(span)) changed = true
+      if (bog) {
+        bogTime += span
+        if (bogTime >= 3 - 1e-9) {
+          bogTime = 3
+          effects.apply('poisoned')
+          changed = true
+        }
+      }
     }
     pace()
-    const visible = changed || before !== health() || left !== seconds() || bleeding !== !!bleed
+    const visible = changed || bonus !== ceil(effects.bonus) || before !== health() || left !== seconds() || bleeding !== !!bleed
     changed = false
     return visible
   }
 
   return {
-    impact, step, reset, bandage, rest,
-    status: () => ({ health: health(), ...(exposure && { exposure }), cut, bruised, bleeding: bleed > 0, bandaged, recovering: wait > 0, restSeconds: seconds() }),
-    record: () => hp === 100 ? null : { health: hp, ...(exposure && { exposure }), cut, bruised, bleed, bandaged, wait },
+    impact, step, reset, bandage, rest, applyEffect, nourish,
+    status: () => ({ health: health(), ...effects.snapshot(true), ...(exposure && { exposure }), cut, bruised, bleeding: bleed > 0, bandaged, recovering: wait > 0, restSeconds: seconds() }),
+    record: () => hp === 100 && !effects.active ? null : { health: hp, ...effects.snapshot(false), ...(exposure && { exposure }), cut, bruised, bleed, bandaged, wait },
   }
 }

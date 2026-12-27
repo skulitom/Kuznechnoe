@@ -9,11 +9,12 @@ const cool = new Set([
 const { abs, sign, min, max } = Math
 const ease = (value, points) => abs(value) <= points ? 0 : value - sign(value) * points
 export const freshExposure = () => ({ strain: 0, drink: null, left: 0, zone: null, fire: false })
+export const drinkProtection = id => hot.has(id) ? 'cold' : cool.has(id) ? 'heat' : null
 
 // One signed scale, from cold to heat. A drink can ease a chill but never
 // pushes the wearer into the opposite extreme. Refill, don't stack.
 export function sip(t, id) {
-  const drink = hot.has(id) ? 'cold' : cool.has(id) ? 'heat' : null
+  const drink = drinkProtection(id)
   if (!drink) return
   t.drink = drink
   t.left = 60

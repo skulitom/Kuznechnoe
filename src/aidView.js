@@ -1,13 +1,42 @@
-import { Armchair, Bandage, Droplet, Footprints, Heart, Hourglass, Snowflake, Sun, Waves } from 'lucide'
+import { Armchair, Bandage, Bone, Droplet, Flame, Footprints, Heart, Hourglass, ShieldPlus, Skull, Snowflake, ThermometerSnowflake, Virus, Waves, Zap } from 'lucide'
 import { english, tr } from './language.js'
+
+const effectNames = {
+  infected: ['Заражение', 'Infected'],
+  poisoned: ['Отравление', 'Poisoned'],
+  brokenBone: ['Перелом', 'Broken bone'],
+  bleeding: ['Порез с кровотечением', 'Bleeding cut'],
+  frozen: ['Обморожение', 'Frozen'],
+  burned: ['Ожог', 'Burned'],
+  haste: ['Ускорение', 'Haste'],
+  tank: ['Танк', 'Tank'],
+}
+export const effectName = id => tr(...effectNames[id])
+
+// Injuries first. Tank sits beside the remaining temporary HP.
+export const timedSigns = [
+  { id: 'poisoned', shape: Skull },
+  { id: 'infected', shape: Virus },
+  { id: 'brokenBone', shape: Bone },
+  { id: 'haste', shape: Zap, benefit: true },
+  { id: 'tank', shape: ShieldPlus, benefit: true },
+]
+
+export function temperatureSign(strain, injury, risk) {
+  const load = Math.abs(strain)
+  const side = load >= 10 ? strain < 0 ? 'cold' : 'heat' : risk || injury
+  if (!side) return
+  const severe = load >= 80 || injury === side
+  if (side === 'cold') return [ThermometerSnowflake, severe ? effectName('frozen') : tr('Замерзаете', 'Freezing'), side]
+  return [Flame, severe ? effectName('burned') : tr('Перегрев', 'Overheating'), side]
+}
 
 function condition(h) {
   if (h.recovering) return [Hourglass, tr('Перевести дух', 'Catching your breath')]
-  if (h.bleeding) return [Droplet, tr('Кровотечение', 'Bleeding')]
+  if (h.bleeding) return [Droplet, effectName('bleeding')]
   if (h.bandaged) return [Bandage, tr('Повязка наложена', 'Bandaged')]
   if (h.cut) return [Bandage, tr('Порез', 'Cut')]
-  if (h.exposure && !h.bruised) return h.exposure === 'cold' ? [Snowflake, tr('Переохлаждение', 'Hypothermia')] : [Sun, tr('Перегрев', 'Heat exhaustion')]
-  return h.health < 100 ? [Armchair, tr('Ушиб', 'Bruised')] : [Heart, tr('Первая помощь', 'First aid')]
+  return h.bruised ? [Armchair, tr('Ушиб', 'Bruised')] : [Heart, tr('Здоровье', 'Health')]
 }
 
 function footing(s) {
@@ -30,9 +59,9 @@ export function aidSign(app, s, aid, icon, open) {
   let last
   return () => {
     const h = aid.status()
-    const strain = Math.round(s.thermal?.strain ?? 0), load = Math.abs(strain)
-    const warning = load >= 10 && (strain < 0 ? 'cold' : 'heat')
-    const show = s.mode === 'walk' && (warning || s.stuck || h.health < 100 || h.bleeding)
+    const strain = s.thermal?.strain ?? 0, load = Math.abs(strain)
+    const showHealth = h.health < 100 || h.bleeding
+    const show = s.mode === 'walk' && (load >= 10 || s.stuck || showHealth || h.effects)
     veil.hidden = !show || load <= 20
     if (!show) {
       button.hidden = true
@@ -40,21 +69,29 @@ export function aidSign(app, s, aid, icon, open) {
     }
     button.hidden = false
     const depth = Math.round(100 * (s.struggle || 0))
-    const next = [english, h.health, h.bleeding, h.bandaged, h.restSeconds, h.exposure, h.bruised, s.stuck, depth, strain].join()
+    const next = [english, h.health, h.bleeding, h.bandaged, h.cut, h.restSeconds, h.exposure, h.bruised, s.stuck, depth,
+      Math.trunc(strain), h.bonusHealth, h.effects && Object.keys(h.effects)].join()
     if (next === last) return
     last = next
     const [symbol, label] = condition(h), [surface, ground] = footing(s)
-    const cold = warning === 'cold'
-    const feel = cold ? tr('Холод', 'Cold') : tr('Жара', 'Heat')
+    const [shape, feel, warning] = temperatureSign(strain, h.exposure) ?? []
+    const active = timedSigns.filter(sign => h.effects?.[sign.id])
+    const icons = active.map(sign => {
+      const mark = icon(sign.shape, active.length > 2 ? 14 : 18)
+      return sign.benefit ? mark : `<span class="bleed">${mark}</span>`
+    }).join('')
+    const extra = h.bonusHealth ? ' +' + h.bonusHealth : ''
     if (!veil.hidden) {
       veil.className = warning
       veil.style.opacity = ((load - 20) / 100).toFixed(2)
     }
-    button.title = [warning && feel, s.stuck && ground, h.health < 100 && label, tr('Инвентарь', 'Inventory')].filter(Boolean).join(' · ')
-    button.setAttribute('aria-label', button.title + ' · ' + h.health + '/100')
+    button.title = [feel, s.stuck && ground, showHealth && label, ...active.map(sign => effectName(sign.id)),
+      tr('Инвентарь', 'Inventory')].filter(Boolean).join(' · ')
+    button.setAttribute('aria-label', button.title + ' · ' + h.health + '/100' + extra)
     button.innerHTML = `${s.stuck ? `<span>${icon(surface, 19)}${icon(Footprints, 17)}<i style="--level:${depth}%"></i></span>` : ''}
-      ${h.health < 100 || h.bleeding ? `<span class="${h.bleeding ? 'bleed' : ''}">${icon(symbol, 18)}${h.recovering ? h.restSeconds : h.health}<i style="--level:${h.health}%"></i></span>` : ''}
-      ${warning ? `<span class="${warning}">${icon(cold ? Snowflake : Sun, 18)}<i style="--level:${load}%"></i></span>` : ''}
+      ${showHealth ? `<span class="${h.bleeding ? 'bleed' : ''}">${icon(symbol, 18)}${h.recovering ? h.restSeconds : h.health}<i style="--level:${h.health}%"></i></span>` : ''}
+      ${warning ? `<span class="${warning}">${icon(shape, 18)}<i style="--level:${load}%"></i></span>` : ''}
+      ${active.length ? `<span>${icons}${extra}</span>` : ''}
       <kbd>I</kbd>`
   }
 }

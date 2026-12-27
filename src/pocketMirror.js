@@ -2,9 +2,11 @@ import { tokenArt } from './collection.js'
 import { craftArt } from './craftArt.js'
 import { craftStep, projectIds } from './craftPlan.js'
 import {
-  Backpack, Bandage, BicepsFlexed, Binoculars, BookOpen, Check, PawPrint, ChevronDown, CircleCheck, Coffee, Droplet, Ear, Flame, Flower2,
-  Flashlight, Footprints, Hand, HardHat, Heart, HeartCrack, Hourglass, IceCreamCone, Leaf, Link, MapPinned, Thermometer, ThermometerSnowflake, Wallet, Watch, ShieldCheck, Shirt, Snowflake, Waves,
+  Backpack, Bandage, BicepsFlexed, Binoculars, BookOpen, Check, PawPrint, ChevronDown, CircleCheck, Coffee, Droplet, Ear, Flower2,
+  Flashlight, Footprints, Hand, HardHat, Heart, HeartCrack, Hourglass, IceCreamCone, Leaf, Link, MapPinned, Thermometer, Wallet, Watch, ShieldCheck, Shirt, Snowflake, Waves,
 } from 'lucide'
+import { effectName, temperatureSign, timedSigns } from './aidView.js'
+import { hastePercent, reliefSeconds, tankHP } from './ailments.js'
 import { lookOf } from './bodyShape.js'
 import { tired } from './climbPlay.js'
 import { bagArt } from './bagArt.js'
@@ -84,12 +86,29 @@ function reflection(slot, hat, helmet, hurt, resting) {
   </svg>`
 }
 
+const effectAdvice = {
+  infected: [
+    `Загадочный вирус с ферритовой антенны вдвое замедляет восстановление. Брусника или морс сокращают заражение на ${reliefSeconds} с. Надевайте перчатки.`,
+    `A mysterious virus from the ferrite aerial halves healing. Lingonberries or berry mors cut ${reliefSeconds}s off the timer. Wear gloves next time.`,
+  ],
+  poisoned: ['Трясина отнимает 1 ед. здоровья в секунду до 35. Минеральная вода снимает отравление.',
+    'Bog poisoning drains 1 HP per second down to 35 HP. Mineral water clears it.'],
+  brokenBone: [
+    `После падения скорость снижена на 30%. Молоко или кефир ускорят заживление на ${reliefSeconds} с.`,
+    `The fall slows you by 30%. Milk or kefir shortens recovery by ${reliefSeconds}s.`,
+  ],
+  haste: [`Шоколад или кофе ускоряют ходьбу и бег на ${hastePercent}%.`, `Chocolate or coffee boosts walking and running speed by ${hastePercent}%.`],
+  tank: [`Пельмени или рыба с костра дают ${tankHP} временных ед. здоровья. Они расходуются первыми.`,
+    `Pelmeni or campfire fish give ${tankHP} temporary HP. These absorb damage first.`],
+}
 const remaining = seconds => ' · ' + Math.ceil(seconds) + tr(' с', 's')
 function ailments(s, h) {
   const list = []
   if (h?.recovering) list.push([Hourglass, tr('Перевести дух', 'Catching your breath') + remaining(h.restSeconds),
     tr('Перерыв оформлен. По окончании — 35 ед. здоровья.', 'Emergency break approved. Return with 35 HP.')])
-  if (h?.bleeding) list.push([Droplet, tr('Порез с кровотечением', 'Bleeding cut'), tr('Присядьте или попросите друга перевязать порез. На бегу кровь идёт сильнее.', 'Sit down or ask a friend to bandage the cut. Running makes it bleed faster.')])
+  if (h?.bleeding) list.push([Droplet, effectName('bleeding'),
+    tr('Присядьте или перевяжите порез. На бегу кровь идёт сильнее. Гематоген вдвое сократит оставшееся время кровотечения.',
+      'Sit down or ask a friend to bandage the cut. Running increases blood loss. Hematogen halves the remaining bleeding time.')])
   else if (h?.bandaged) list.push([Bandage, tr('Порез перевязан', 'Bandaged cut'),
     tr('Кровотечение остановлено. Бинт выполнил план.', 'Bleeding stopped. The dressing met its quota.')])
   else if (h?.cut) list.push([Bandage, tr('Порез', 'Cut')])
@@ -318,17 +337,16 @@ export function pocketMirror({ s, bag, aid, icon, slot, used, items = carried(s,
   const { cold, heat, exposure, affected, minimum } = resistance(s, hat)
   const coldLabel = tr('Мороз', 'Cold'), heatLabel = tr('Жара', 'Heat')
   const t = s.thermal, load = Math.abs(t?.strain ?? 0)
-  if (affected || load >= 10 || h?.exposure) {
-    const cause = affected ? exposure : load >= 10 ? t.strain < 0 ? 'cold' : 'heat' : h.exposure
-    const title = cause === 'cold' ? tr('Замерзаете', 'Freezing') : tr('Перегрев', 'Overheating')
+  const temperature = temperatureSign(t?.strain ?? 0, h?.exposure, affected && exposure)
+  if (temperature) {
+    const [shape, title, cause] = temperature
     const relief = cause === 'cold' ? tr('Чай или костёр помогут отогреться.', 'Tea or a campfire will warm you up.')
-      : tr('Прохладный напиток поможет остыть.', 'A cold drink will help you cool down.')
+      : tr('Мороженое или прохладный напиток помогут остыть.', 'Ice cream or a cold drink will cool you down.')
     const effect = load >= 80 ? tr('Бег недоступен.', 'Too exhausted to sprint.')
       : load >= 50 ? tr('Тяжело бежать.', 'Running is a struggle.')
       : affected ? tr(`Скорость бега −${sprintPenalty} м/с.`, `Sprint speed −${sprintPenalty} m/s.`) : ''
-    const advice = affected ? t?.zone ? tr('Воздух обжигает сквозь ткань.', 'The air burns right through the fabric.') : relief
-      : tr('Самочувствие улучшается.', 'Recovering.')
-    harm.unshift([cause === 'cold' ? ThermometerSnowflake : Flame, title, [effect, advice].filter(Boolean).join(' ')])
+    const advice = affected && t?.zone ? tr('Вернитесь за порог.', 'Step back over the sill.') : ''
+    harm.unshift([shape, title, [effect, advice, relief].filter(Boolean).join(' ')])
   }
   if (t?.drink) temporary.push([t.drink === 'cold' ? Coffee : IceCreamCone, t.drink === 'cold' ? tr('Согревает', 'Warmed up') : tr('Освежает', 'Cooled down'),
     t.drink === 'cold' ? tr('Мороз +1 после горячего.', 'Cold +1 from a hot meal or drink.') : tr('Жара +1 после холодного.', 'Heat +1 from a cold treat or drink.')])
@@ -342,6 +360,15 @@ export function pocketMirror({ s, bag, aid, icon, slot, used, items = carried(s,
   if (h?.foodRecovery) temporary.unshift([Heart, tr('Восстановление на ходу', 'Walking recovery') + ' · ' + h.foodRecovery + tr(' ед. здоровья', ' HP'),
     tr('Еда пополняет запас. При кровотечении расход приостановлен. Остаток списывается утром.',
       'Food tops up the reserve. Bleeding pauses recovery. Unused credit expires at dawn.')])
+  for (const { id, shape, benefit } of timedSigns) {
+    const seconds = h?.effects?.[id]
+    if (!seconds) continue
+    const extra = id === 'tank' ? ' · +' + h.bonusHealth + tr(' ед. здоровья', ' HP') : ''
+    const label = effectName(id) + remaining(seconds) + extra
+    const row = [shape, label, tr(...effectAdvice[id])]
+    if (benefit) temporary.push(row)
+    else harm.push(row)
+  }
   const benefits = [...temporary, ...characterBenefits(s, bag, helmet)]
   if (t) for (const id of [s.top, s.bottom]) {
     if (garments[id]) benefits.push([Thermometer, tr(...garments[id].name), tr(...resistanceNote(id))])
@@ -366,7 +393,7 @@ export function pocketMirror({ s, bag, aid, icon, slot, used, items = carried(s,
         </span>
         ${effectStrip(icon, harm, temporary)}
         <span class="mirrorStats">
-          ${h ? stat(Heart, tr('Здоровье', 'Health'), h.health + ' / 100', h.health) : ''}
+          ${h ? stat(Heart, tr('Здоровье', 'Health'), h.health + ' / 100' + (h.bonusHealth ? ' +' + h.bonusHealth : ''), h.health) : ''}
           ${stat(BicepsFlexed, tr('Сила рук', 'Arm strength'), arms + ' / 100', arms)}
           ${h ? stat(Bandage, tr('Бинты', 'Dressings'), h.dressings + ' / ' + aid.capacity) : ''}
         </span>
