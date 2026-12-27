@@ -273,7 +273,7 @@ test('terrain skips a hidden strip between visible banks, retaining the whole li
 })
 
 test('distant terrain still trims hidden strips after a phone releases the uploaded positions', () => {
-  const dim = 14 * 64 + 1
+  const dim = 1401
   const [tile] = groundTiles(new Int16Array(dim ** 2), { carve: () => null }, null, true)
   const transfer = buffersOf([tile])
   for (const boxes of [tile.rooms, tile.middleRooms, tile.coarseRooms]) assert.ok(transfer.includes(boxes.buffer))
@@ -292,7 +292,9 @@ test('distant terrain still trims hidden strips after a phone releases the uploa
   } })
   const levels = new Set()
   for (const distance of [810, 1300, 810]) {
-    camera.position.copy(centre).add(new T.Vector3(130 + distance / Math.sqrt(3), 2, distance))
+    // Aim past the tile centre, leaving its far right corner in the lens
+    // and the first strip outside even with the allowance for turns.
+    camera.position.copy(centre).add(new T.Vector3(200 + distance / Math.sqrt(3), 2, distance))
     camera.updateMatrixWorld()
     drawing = true
     const part = draw(camera).get(mesh)
