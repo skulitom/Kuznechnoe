@@ -242,7 +242,7 @@ export function* plantForest(
   const leavesInAir = driftingLeaves(scene, shade, geom.attributes, uniforms)
   shade.index(geom.attributes.base, geom.attributes.species, leavesInAir)
   const updateDetail = nearbyTrees(scene, geom, shade, uniforms, branches, foliageGLSL, treeGround, (x, z) => !taken(x, z) && clear(x, z), {
-    forestCount, range,
+    forestCount, range, software,
   })
   const views = treeViews({ ...updateDetail.shader, shapes: updateDetail.shapes, small })
   treePictures(scene, geom, views, uniforms, small)
@@ -250,7 +250,7 @@ export function* plantForest(
   // The camera and the directional light see the same seasonal silhouette.
   let previous = 0
   function refreshTrees(camera, renderer, firstRoom = false) {
-    updateDetail(camera)
+    updateDetail(camera, renderer.domElement?.height)
     const next = season.value.z > 0.5 ? 2 : season.value.y > 0.5 ? 1 : 0
     const fresh = views.take(renderer)
     // Keep the leafless tree sheets out of the first walking frames on

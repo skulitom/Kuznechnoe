@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { branchAtlas } from '../src/branchAtlas.js'
 import { drawnKind, drawnKinds, grownAmongOthers, isLeafy, shapeOf, standAt, treeHeight, treeKind, treeKinds } from '../src/treeKinds.js'
-import { treeShape } from '../src/treeDetail.js'
+import { nearbyTrees, treeShape } from '../src/treeDetail.js'
+import { treeShade } from '../src/treeShade.js'
 import { surveyWoods } from '../src/mushroomPlan.js'
 
 import * as T from 'three'
@@ -292,5 +293,62 @@ test('ferns on opposite banks share detail while the hidden bank is culled', () 
     assert.ok(patch.geometry.index.count < full.count)
     patch.onBeforeShadow()
     assert.equal(patch.geometry.index, full)
+  }
+})
+
+test('software distant wood keeps every fork and every corner of the same sprays', () => {
+  function kept({ index, attributes: { position, normal, surface } }) {
+    const starts = new Set(), corners = []
+    for (let k = 0; k < index.count; k++) {
+      const i = index.getX(k)
+      if (surface.getZ(i) >= 0) {
+        for (const a of [position, normal, surface]) corners.push(a.getX(i), a.getY(i), a.getZ(i))
+      } else if (k % 3 === 0 && surface.getX(i) === 0) starts.add(i)
+    }
+    return { corners, stems: [...starts].map(i => [position.getX(i), position.getY(i), position.getZ(i)]) }
+  }
+  for (const type of [0, 1, 2, 3, 7, 8, 9, 10, 11, 12, 13, 14]) {
+    const branches = [], twigs = []
+    const full = treeShape(type, branches), far = treeShape(type, twigs, false, true)
+    assert.deepEqual(twigs, branches)
+    assert.deepEqual(kept(far), kept(full))
+    assert.ok(far.index.count < full.index.count)
+    assert.ok(far.attributes.position.count < full.attributes.position.count)
+  }
+})
+
+test('software stands keep one tree per root through turns, steps, lens and resolution changes', () => {
+  const source = new T.InstancedBufferGeometry(), shade = treeShade()
+  const array = (items, size) => new T.InstancedBufferAttribute(Float32Array.from(items), size)
+  source.setAttribute('base', array([-1, 0, -8, 8, 0, 0, -48, 8, 0, 0, 48, 8], 4))
+  source.setAttribute('species', array([1, .5, .25, .25, 1, .25, .75, .5, 1, .75, .5, .75], 4))
+  source.setAttribute('treeLimit', array([76, 76, 76], 1))
+  shade.index(source.attributes.base, source.attributes.species)
+  const full = treeShape(1).index.count, thin = treeShape(1, null, false, true).index.count
+  assert.ok(thin < .8 * full)
+  for (const software of [false, true]) {
+    const scene = new T.Scene(), camera = new T.PerspectiveCamera(72, 1.6)
+    const light = { treeEye: { value: new T.Vector3() }, detailRadius: { value: 19 } }
+    const refresh = nearbyTrees(scene, source, shade, light, null, '', () => 0, () => false,
+      { forestCount: 0, range: 76, software })
+    function seen(height = 396, fov = 72, yaw = 0, z = 0) {
+      camera.position.set(0, 1.7, z)
+      camera.rotation.y = yaw
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+      shade.update(camera.position)
+      refresh(camera, height)
+      const result = []
+      for (const { visible, geometry } of scene.children) if (visible)
+        for (let i = 0; i < geometry.instanceCount; i++) result.push([geometry.attributes.base.getZ(i), geometry.index.count])
+      return result.sort(([a], [b]) => a - b)
+    }
+    const far = software ? thin : full
+    assert.deepEqual(seen(), [[-48, far], [-8, full]])
+    assert.deepEqual(seen(396, 72, Math.PI), [[48, far]])
+    assert.deepEqual(seen(396, 15), [[-48, full], [-8, full]])
+    assert.deepEqual(seen(1440), [[-48, full], [-8, full]])
+    assert.deepEqual(seen(), [[-48, far], [-8, full]])
+    assert.deepEqual(seen(396, 72, 0, -36), [[-48, full]])
   }
 })

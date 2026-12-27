@@ -51,7 +51,7 @@ const outlines = [
 
 // `limbs` collects where each branch leaves the stem, bends and ends, in heights of the tree.
 // `whole` sprays keep their empty corners, so that a tree is as large as in its flat pictures.
-export function treeShape(type, limbs, whole) {
+export function treeShape(type, limbs, whole, thin = false) {
   const pine = type === 0,
     closed = type === 11,
     spruce = type === 1 || closed,
@@ -75,9 +75,14 @@ export function treeShape(type, limbs, whole) {
   }
   // Overlap the joints. The bark coordinates continue up the central stem.
   function wood(a, b, r, s, sides = 4) {
+    // In the small solid view the twigs are about a pixel wide. Keep
+    // every fork and spray, with fewer sides around the narrow stems.
+    if (thin) sides = Math.min(sides, r <= .007 ? 3 : r < .012 ? 4 : 6)
     const d = b.clone().sub(a).normalize()
     const across = new T.Vector3(1, 0, 0).applyQuaternion(new T.Quaternion().setFromUnitVectors(up, d))
-    const start = pos.length / 3
+    // A tip narrower than a third of a pixel can end at one vertex.
+    const start = pos.length / 3, point = thin && s < .0015
+    if (point) vertex(b, d, .5, b.y, -1)
     for (let j = 0; j <= sides; j++) {
       const n = across.clone().applyAxisAngle(d, (j * 2 * Math.PI) / sides)
       const rough = 1 + 0.085 * Math.sin((j * 5 * 2 * Math.PI) / sides)
@@ -91,6 +96,10 @@ export function treeShape(type, limbs, whole) {
         a.y,
         -1,
       )
+      if (point) {
+        if (j) faces.push(start + j, start + j + 1, start)
+        continue
+      }
       vertex(
         b
           .clone()
@@ -669,22 +678,32 @@ function crownReach({ radius, rise }, height, hue, tone) {
 
 // Reuse the terrain's spatial index. Only rebuild the list of potential
 // trees and generate undergrowth when crossing a cell boundary.
-export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL, ground, clear, { forestCount, range }) {
+export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL, ground, clear, { forestCount, range, software }) {
   const uniforms = { ...light, barkMap: { value: barkTexture() }, branches: { value: branches } }
   const treeEye = uniforms.treeEye.value
   const mat = new T.ShaderMaterial({ side: T.DoubleSide, uniforms, ...solidTrees(foliageGLSL) })
   mat.userData.streetObjects = true
   // Standing trees, and after the undergrowth the crowns on branches, large and small, the bushes and the pine boughs.
   const undergrown = [4, 5, 6], standingTypes = [0, 1, 2, 3, 7, 8, 9, 10, 11, 12, 13, 14]
-  const group = Array.from({ length: 15 }, (_, type) => {
-    // Climbers ask for the branches of the trees, which come with the shape.
-    const shape = type < 4 || type > 10 ? limbedTree(type) : treeShape(type)
+  function batch(shape) {
     const mesh = new T.Mesh(shape, mat)
     mesh.frustumCulled = false
     mesh.visible = false
     scene.add(mesh)
-    return { mesh, crown: type < 4 || type > 10 ? crownSize(shape) : null, ids: [], count: 0, changed: false }
+    return { mesh, ids: [], count: 0, changed: false }
+  }
+  // Climbers and the photographed sheets always use the original forms.
+  const group = Array.from({ length: 15 }, (_, type) => {
+    if (type >= 4 && type <= 10) return batch(treeShape(type))
+    const shape = limbedTree(type)
+    return { ...batch(shape), crown: crownSize(shape) }
   })
+  const stems = standingTypes.map(type => group[type])
+  if (software) for (const type of standingTypes) {
+    const thin = batch(treeShape(type, null, false, true))
+    group[type].thin = thin
+    stems.push(thin)
+  }
   const { base, species, treeLimit } = geometry.attributes
   // A turn can change every batch at once. Fill the interleaved buffer
   // directly instead of building and copying another array of instances.
@@ -839,7 +858,7 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
   const forward = new T.Vector3()
   let version = -1, band = -Infinity, frozen
   // Where the eye was and which way it looked, the last time the trees around it were picked out.
-  const looked = new Float64Array(7)
+  const looked = new Float64Array(8)
   function sameView(...view) {
     let same = true
     view.forEach((value, i) => {
@@ -848,7 +867,7 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
     })
     return same
   }
-  function update(camera) {
+  function update(camera, height = Infinity) {
     let fresh = false
     treeEye.copy(camera.position)
     const vertical = Math.round(treeEye.y / 16) * 16
@@ -889,15 +908,21 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
 
     const slope = viewSlope(camera, forward)
     const padding = Math.hypot(1, slope)
-    if (sameView(treeEye.x, treeEye.y, treeEye.z, forward.x, forward.z, slope, uniforms.detailRadius.value) && !fresh) return
+    // At about 100 pixels per tree height the thinnest limbs are below
+    // a pixel. A closer look or a longer lens calls for the full stem.
+    const thinAt = software && camera.isPerspectiveCamera && camera.fov >= 50
+      ? Math.max(3, height * camera.projectionMatrix.elements[5] / 200) ** 2 : Infinity
+    if (sameView(treeEye.x, treeEye.y, treeEye.z, forward.x, forward.z, slope, uniforms.detailRadius.value, thinAt) && !fresh) return
     if (!winter) for (const i of undergrown) visiblePlants(group[i], slope, padding)
-    for (const t of standingTypes) group[t].count = 0
+    for (const tree of stems) tree.count = 0
     const { x: eyeX, y: eyeY, z: eyeZ } = treeEye
     for (let o = 0; o < 7 * standing; o += 7) {
       const dx = stand[o] - eyeX, dy = stand[o + 1] - eyeY, dz = stand[o + 2] - eyeZ
-      if (dx * dx + dz * dz + dy * dy > stand[o + 4]) continue
+      const d2 = dx * dx + dz * dz + dy * dy
+      if (d2 > stand[o + 4]) continue
       if (slope > 0 && outsideView(dx, dz, forward, slope, stand[o + 3] * padding)) continue
-      const i = stand[o + 6], tree = group[stand[o + 5]]
+      const i = stand[o + 6], full = group[stand[o + 5]]
+      const tree = full.thin && d2 > Math.max(100, thinAt * base.getW(i) ** 2) ? full.thin : full
       if (tree.ids[tree.count] !== i) {
         tree.ids[tree.count] = i
         tree.changed = true
@@ -907,8 +932,7 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
 
     // The shader handles movement inside the blend. Avoid streaming the
     // instance buffer again until the actual set of visible stems changes.
-    for (const t of standingTypes) {
-      const tree = group[t]
+    for (const tree of stems) {
       if (!tree.changed && tree.count === tree.ids.length) continue
       tree.changed = false
       tree.ids.length = tree.count
