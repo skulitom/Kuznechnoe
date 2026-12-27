@@ -1,4 +1,5 @@
 import { story } from './gameMode.js'
+import { food } from './foodPlan.js'
 import { mouthful } from './foragePlan.js'
 import { deckId } from './tapeList.js'
 import { dialId } from './dialPlan.js'
@@ -49,7 +50,7 @@ export function withinHands(s, player, friend) {
 // checks it again when the actual delivery arrives. One exchange per player.
 // Reliable links already retry in order. A missing receipt is not a refusal:
 // if the reply was lost after collection, refunding would duplicate the gift.
-export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed, notify, approach = () => {}, blocked = () => false, now = () => performance.now() }) {
+export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed, notify, approach = () => {}, poured = () => {}, blocked = () => false, now = () => performance.now() }) {
   let incoming, outgoing
   // More than one receipt per friend: a delayed packet from an earlier
   // gift can arrive after a subsequent one on a different route.
@@ -80,12 +81,20 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
     })).sort((a, b) => a.distance - b.distance)
   }
   function give(slot, k, amount, expected = visit(slot)) {
+    return offer(slot, k === cash ? { k, amount } : tosses.gift(k), expected)
+  }
+  const canPour = () => s.food === 'thermos' && s.foodLeft > 1 && tosses.gift('thermos')?.r === bag.portions('thermos')
+  function pour(slot) {
+    // A serving is a full cup to the recipient, one measure to the owner.
+    const cup = { k: 'flask-tea', r: food('flask-tea').portions }
+    return offer(slot, canPour() && cup, visit(slot), true)
+  }
+  function offer(slot, item, expected, tea = false) {
     if (outgoing?.waiting) return fail('waiting', slot)
     if (outgoing || incoming || s.handoff) return fail('busy', slot)
     if (!expected || expected !== visit(slot) || !near(slot)) return fail('far', slot)
-    const item = k === cash ? { k, amount } : tosses.gift(k)
-    if (!item || !readGift(JSON.stringify(item)) || k === cash && amount > bag.roubles) return fail('missing', slot)
-    outgoing = { slot, id: ticket(), item, visit: expected, until: now() + lifetime }
+    if (!item || !readGift(JSON.stringify(item)) || isCash(item) && item.amount > bag.roubles) return fail('missing', slot)
+    outgoing = { slot, id: ticket(), item, tea, visit: expected, until: now() + lifetime }
     if (send('ask', outgoing, JSON.stringify(item))) return true
     outgoing = null
     return fail('offline', slot)
@@ -99,19 +108,32 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
     if (item.k === 'snowball' && s.season !== 3) return 'missing'
     return tosses.refuses(item)
   }
+  function debit({ item, tea }) {
+    if (isCash(item)) return bag.giveRoubles(item.amount)
+    if (!tea) return tosses.handOver(item)
+    if (!canPour() || !bag.pourTea()) return false
+    s.foodLeft = bag.portions('thermos')
+    return true
+  }
   function settle(result) {
-    const { slot, item, paid, waiting, visit: intended } = outgoing
+    const { slot, item, tea, paid, waiting, visit: intended } = outgoing
     outgoing = null
     if (result === 'done') {
       // A late receipt can arrive across town, or after a slot changed hands.
       if (!waiting && intended === visit(slot) && near(slot)) {
+        if (tea) poured()
         friends.playHandoff(friends.slot, slot, item)
         friends.showHandoff(slot, isCash(item) ? cash : JSON.stringify(item))
       }
     } else if (paid && result !== 'unknown') {
       if (isCash(item)) {
         if (!bag.refundRoubles(item.amount)) result = 'unknown'
-      } else pickedUp({ ...item, to: friends.slot }, true)
+      } else if (tea && bag.restoreTea()) {
+        if (s.food === 'thermos') s.foodLeft = bag.portions('thermos')
+      } else {
+        // If the flask was already refilled or put down, keep the loose cup.
+        pickedUp({ ...item, to: friends.slot }, true)
+      }
     }
     if (paid) changed(item)
     notify(result === 'done' && (waiting || intended !== visit(slot)) ? 'confirmed' : result, slot, item)
@@ -153,9 +175,8 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
       if (what === 'no') return settle(refusalReasons.has(body) ? body : 'offline')
       if (what === 'done' && outgoing.paid) return settle('done')
       if (what !== 'ready' || outgoing.paid) return
-      const { item } = outgoing
       const here = current(outgoing)
-      if (!here || !(isCash(item) ? bag.giveRoubles(item.amount) : tosses.handOver(item))) {
+      if (!here || !debit(outgoing)) {
         send('cancel', outgoing)
         return settle(here ? 'missing' : 'far')
       }
@@ -192,7 +213,7 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
     send('check', outgoing)
   }
   return {
-    give, nearby, available, receive, step,
+    give, pour, nearby, available, receive, step,
     get active() { return friends.active && friends.awake.length > 0 },
     show(text, from, to) {
       const item = text === cash ? story() && { k: cash } : readGift(text)

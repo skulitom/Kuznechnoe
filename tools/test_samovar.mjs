@@ -6,6 +6,8 @@ import { discoveryList, fieldNotes, savedDiscoveries } from '../src/fieldNotes.j
 import { firstAid } from '../src/firstAid.js'
 import { useFlask } from '../src/flask.js'
 import { play } from '../src/gameMode.js'
+import { handoffPlay } from '../src/handoff.js'
+import { tossPlay } from '../src/toss.js'
 import { sameOffer } from '../src/offers.js'
 import { palPlay } from '../src/pals.js'
 import { pocket } from '../src/pocket.js'
@@ -159,12 +161,21 @@ test('the empty beach thermos can be refilled and immediately pour a friend a se
   assert.ok(use('thermos'))
   assert.equal(s.foodLeft, 7)
   assert.equal(load().portions('thermos'), 7)
-  const friend = { slot: 1, x: s.x, z: s.z - 1.25, y: hallLevel }, received = []
-  const pals = palPlay({ s, bag, player: { surface: () => hallLevel }, friends: () => [friend],
-    tosses: () => ({ give: (to, item) => to === friend && received.push(item) }) })
+  const friend = { slot: 1, x: s.x, z: s.z - 1.25, y: hallLevel }, visit = {}, messages = []
+  const player = { surface: () => hallLevel, snowBlocked: () => false }
+  const friends = { slot: 0, awake: [friend], visit: () => visit,
+    handoff: (to, text) => to === friend.slot && messages.push(text), playHandoff() {}, showHandoff() {} }
+  const tosses = tossPlay({ s, player, bag })
+  const exchange = handoffPlay({ s, player, bag, friends, tosses, changed() {}, notify() {} })
+  const pals = palPlay({ s, bag, player, friends: () => friends.awake, pour: exchange.pour })
   s.yaw = s.pitch = 0
   assert.equal(pals.use(), 'pour')
-  assert.deepEqual(received, [{ k: 'flask-tea', r: 3 }])
+  assert.equal(load().portions('thermos'), 7, 'nothing spent on the offer')
+  const [, token, cup] = messages[0].split(' ')
+  assert.deepEqual(JSON.parse(cup), { k: 'flask-tea', r: 3 })
+  exchange.receive('ready ' + token, 1)
+  assert.equal(messages[1], 'send ' + token)
+  exchange.receive('done ' + token, 1)
   assert.equal(load().portions('thermos'), 6)
   assert.equal(s.foodLeft, 6)
 })

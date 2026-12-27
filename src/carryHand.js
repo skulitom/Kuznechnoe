@@ -44,7 +44,7 @@ export { wool }
 
 // These are the same however a thing looks. The others close on the thing
 // itself, so each kind of thing has its own glove.
-const shared = new Set(['cup', 'ball', 'barrel', 'box', 'lighter', 'tin', 'bar', 'flick', 'trigger'])
+const shared = new Set(['cup', 'serve', 'ball', 'barrel', 'box', 'lighter', 'tin', 'bar', 'flick', 'trigger'])
 const gloves = {}
 const gloveFor = (key, way, item, frame, sizes = []) => gloves[key] ??= glove(way, item && feel(item, frame), ...sizes)
 // Where the forearm joins the hand that wears a glove, and the way it goes on.
@@ -334,9 +334,16 @@ export function foodHand(id) {
 // The strip that comes off a wrapper or a packet. Tins, bottles and jars have none.
 export const tears = id => ['wrapper', 'pack'].includes(food(remainder(id))?.kind)
 
-// The same fitted glove on either side of the exchange, even for something
-// taken straight out of the bag. Reuse the ordinary food and tool models.
-function giftGrip({ k, amount }) {
+// Use the same fitted gloves for gifts taken straight out of the bag.
+function giftGrip({ k, amount }, serving) {
+  // Offer the little thermos cup on the palm, leaving its rim and sides
+  // free for the receiver's ordinary drinking grip.
+  if (serving) {
+    const { group, show } = foodModel(k)
+    const hand = carryHand('serve', group)
+    hand.userData.show = show
+    return hand
+  }
   if (k === 'roubles') {
     const notes = banknotes()
     notes.userData.show(amount)
@@ -361,6 +368,13 @@ function giftGrip({ k, amount }) {
   if (isFood(k)) return foodHand(k)
 }
 
+function teaSteam(hand, strong) {
+  const data = hand.userData
+  if (!strong && !data.steam) return
+  data.steam ??= steamer(data.item, false, 1)
+  data.steam(strong ? [{ from: [0, .04, 0], strong, wide: .34 }] : [], flow.time)
+}
+
 export function handoffHands(parent, meals, prepare = hand => hand) {
   const kept = new Map(), inPalm = new T.Vector3()
   let last
@@ -369,21 +383,25 @@ export function handoffHands(parent, meals, prepare = hand => hand) {
     // Remove the previous frame's flight before reusing a grip, even when
     // interrupted by another gesture or an inventory change.
     if (last) last.userData.item.position.copy(inPalm)
-    if (last && (!pose || kept.get(gift.k) !== last)) {
+    const serving = gift?.k === 'flask-tea' && gift.giving
+    const key = serving ? 'pour' : gift?.k
+    if (last && (!pose || kept.get(key) !== last)) {
       last.visible = false
+      if (last.userData.steam) teaSteam(last, 0)
       last.userData.item.visible = true
       letOpen(glove(last), 0)
       last = null
     }
     if (!pose) return
     const { k, amount, r, n = 1, t, dial } = gift
-    let hand = kept.get(k)
+    let hand = kept.get(key)
     if (!hand) {
-      hand = isFood(k) && meals[k] || giftGrip(gift)
+      const meal = !serving && isFood(k)
+      hand = meal && meals[k] || giftGrip(gift, serving)
       if (!hand) return
       if (!hand.parent) parent.add(prepare(hand))
-      if (isFood(k)) meals[k] = hand
-      kept.set(k, hand)
+      if (meal) meals[k] = hand
+      kept.set(key, hand)
     }
     const { item, show } = hand.userData
     if (k === 'roubles') item.userData.show(amount)
@@ -398,6 +416,7 @@ export function handoffHands(parent, meals, prepare = hand => hand) {
     }
     hand.visible = true
     item.visible = pose.holding
+    if (k === 'flask-tea') teaSteam(hand, !reduced && pose.holding ? .53 * pose.lift : 0)
     inPalm.copy(item.position)
     letOpen(glove(hand), reduced ? Number(!pose.holding) : pose.open)
     return last = hand
@@ -523,7 +542,7 @@ export function carryView(camera, ball) {
     for (const id in snacks) snacks[id].visible = false
     return inLeft = helpers[kind]
   }
-  let fist, palm, wand, spark, binoculars, steam, sheet
+  let fist, palm, wand, spark, binoculars, sheet
   const tins = new Map(), gathered = {}, meals = {}, snacks = {}, papers = {}
   const make = {
     rocket() { if (!fist) group.add(fist = rocketHand()) },
@@ -1037,12 +1056,8 @@ export function carryView(camera, ball) {
       if (way === 'strand') meals[meal].userData.item.userData.setActive(!!s.cast, s.cast?.[4], reduced, s.quarryPulse)
       if (way === 'dial') meals[meal].userData.item.userData.setSlots(s.dial)
       show(way === 'drink' ? remains(s.foodLeft, age) : s.foodLeft, eating && open, s.toasts?.[meal])
-      if (meal === 'flask-tea' && (!reduced || steam)) {
-        // The last wisps fade as the rim comes up to the eye.
-        steam ??= steamer(meals[meal].userData.item, false, 1)
-        const strong = reduced ? 0 : .53 * Math.min(1, s.foodLeft) * (1 - raise)
-        steam(strong > 0 ? [{ from: [0, .04, 0], strong, wide: .34 }] : [], flow.time)
-      }
+      // The last wisps fade as the rim comes up to the eye.
+      if (meal === 'flask-tea') teaSteam(meals[meal], reduced ? 0 : .53 * Math.min(1, s.foodLeft) * (1 - raise))
       // The empty bottle or packet goes down before the next one comes up.
       if (!s.foodLeft && !s.foodStays && eating && !reduced) lift *= 1 - T.MathUtils.smoothstep(age, mealTime[way] - .34, mealTime[way])
       group.scale.setScalar(size)

@@ -359,6 +359,12 @@ export const grips = {
     solid: (a, b, c) => hypot(a - x, b - y, c) - r, hand: { at: [x, y - r, .012], faces: [0, 1, -.15], fingers: [0, .15, -1] },
     sides: [.04, .01, -.02, -.05], closing: { most: [.75, .85, .5] }, thumb: { at: [x + r * .93, y - r * .3, -r * .22], faces: [-.93, .3, .22] },
   }),
+  // Slide the fingers under the base of the thermos cup. Keep the wrist
+  // below the glove that will wrap around it from the other side.
+  serve: () => ({
+    pose: { fingers: [[.2, .24, .12, -.04], [.22, .25, .12, 0], [.25, .26, .14, .03], [.3, .28, .16, .08]], thumb: [.12, .3, .72, .12, .14] },
+    place: lay({ at: [0, -.063, .064], faces: [0, 1, .32], fingers: [0, .32, -1] }), arm: elbow,
+  }),
   // A hollow palm for berries.
   cup: () => ({
     pose: { fingers: [[.42, .5, .3, 0], [.46, .52, .32, 0], [.5, .56, .34, 0], [.56, .6, .36, .02]], thumb: [.12, .62, .75, .12, .2] },

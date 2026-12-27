@@ -38,9 +38,10 @@ function walker(i) {
   player.blockedAt = () => !!p.obstacle
   player.stepTo = to => Object.assign(s, to)
   p.pals = palPlay({ s, player, bag, friends: () => friends.awake, tosses: () => tosses,
-    give: (...args) => p.exchange.give(...args) })
+    give: (...args) => p.exchange.give(...args), pour: slot => p.exchange.pour(slot) })
   p.exchange = handoffPlay({ s, player, bag, friends, tosses, pickedUp: tosses.collect,
-    approach: p.pals.approach, changed: item => p.changes.push(item), notify: result => p.notices.push(result),
+    approach: p.pals.approach, poured: () => { p.poured = (p.poured ?? 0) + 1 },
+    changed: item => p.changes.push(item), notify: result => p.notices.push(result),
     blocked: () => !!p.busy, now: () => p.now ?? performance.now() })
   return p
 }
@@ -119,6 +120,63 @@ test('the Give prompt only steps in on acceptance and never steps over an obstac
     assert.equal(a.s.z, obstacle ? 0 : -1.35)
     assert.equal(a.bag.portions('alenka'), 0)
     assert.equal(b.bag.portions('alenka'), 4)
+  }
+})
+
+function teaPair() {
+  const pairOfWalkers = pair()
+  const { a, b } = pairOfWalkers
+  a.bag.buyFood('thermos', 4)
+  Object.assign(a.s, { food: 'thermos', foodLeft: 4, yaw: -Math.PI / 2, pitch: .1 })
+  a.hear(b.pose(), false, 1)
+  return pairOfWalkers
+}
+
+test('pouring tea serves a full cup, keeps the flask in hand, and never tosses it', () => {
+  const { a, b, finish } = teaPair()
+  for (let n = 1; n <= 3; n++) {
+    assert.equal(a.pals.use(), 'pour')
+    finish()
+    assert.equal(a.load().portions('thermos'), 4 - n)
+    assert.equal(a.s.foodLeft, 4 - n)
+    assert.equal(a.s.food, 'thermos')
+    assert.equal(a.poured, n)
+    assert.equal(b.load().portions('flask-tea'), n * 3)
+    assert.deepEqual(a.gestures.at(-1), [0, 1, { k: 'flask-tea', r: 3 }])
+  }
+  assert.equal(a.pals.target().act, 'give')
+  assert.equal(a.exchange.pour(1), false)
+  assert.equal(a.load().portions('thermos'), 1)
+  // Giving a packed cup is still distinct from pouring a new one.
+  a.bag.buyFood('flask-tea', 2)
+  assert.ok(a.exchange.give(1, 'flask-tea'))
+  finish()
+  assert.equal(b.load().portions('flask-tea'), 11)
+  assert.equal(a.load().portions('flask-tea'), 0)
+  assert.equal(a.poured, 3)
+})
+
+test('a refusal, a changed hand or a failed save costs no tea', () => {
+  for (const why of ['full', 'late', 'changed', 'save', 'refilled']) {
+    const { a, b, deliver, finish } = teaPair()
+    b.full = why === 'full'
+    assert.equal(a.pals.use(), 'pour')
+    deliver()
+    if (why === 'changed') a.s.food = null
+    if (why === 'save') a.store.setItem = () => { throw Error('full') }
+    deliver()
+    b.full = true
+    if (why === 'refilled') {
+      assert.ok(a.bag.refillThermos())
+      a.s.foodLeft = 7
+    }
+    finish()
+    const left = why === 'refilled' ? 7 : 4
+    assert.equal(a.load().portions('thermos'), left, why)
+    assert.equal(a.s.foodLeft, left, why)
+    assert.equal(a.load().portions('flask-tea'), why === 'refilled' ? 3 : 0)
+    assert.equal(b.bag.portions('flask-tea'), 0)
+    assert.equal(a.poured, undefined)
   }
 })
 

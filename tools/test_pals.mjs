@@ -105,7 +105,7 @@ function pair(me = {}, other = {}) {
   const s = { ...walker(), ...me }, sent = [], offered = [], signed = [], met = [], others = [friend(other)], bag = pocket(() => {}, shelf)
   const drops = new Map()
   const tosses = tossPlay({ s, player, bag, rooms: null, hold: id => { s.food = id }, drops: () => drops, friends: () => others, send: item => { sent.push(item); return true } })
-  const pals = palPlay({ s, player, bag, friends: () => others, slot: () => 0, tosses: () => tosses, give: (...a) => offered.push(a), sign: (...a) => signed.push(a), sound: k => met.push(k), pick: () => { s.burs++ } })
+  const pals = palPlay({ s, player, bag, friends: () => others, slot: () => 0, tosses: () => tosses, give: (...a) => offered.push(a), pour: slot => offered.push([slot, 'pour']), sign: (...a) => signed.push(a), sound: k => met.push(k), pick: () => { s.burs++ } })
   return { s, bag, sent, offered, signed, met, others, pals, tosses }
 }
 
@@ -190,7 +190,7 @@ test('things are handed over in one piece, and tea is poured from the thermos', 
   assert.deepEqual(offered, [[1, 'buratino']])
   assert.equal(bag.portions('buratino'), 3, 'kept until the other player is ready')
   assert.equal(sent.length, 0, 'a direct handoff creates no ground item')
-  // The directed throw still used by pouring tea retains its old flight.
+  // A directed throw from an older client still has its original flight.
   tosses.give(friend())
   assert.equal(bag.portions('buratino'), 0)
   const item = readThing(writeThing({ ...sent[0], by: 0 }))
@@ -203,9 +203,12 @@ test('things are handed over in one piece, and tea is poured from the thermos', 
   assert.equal(readThing(JSON.stringify({ ...JSON.parse(writeThing(item)), to: 7 })), undefined)
   const tea = pair({ food: 'thermos', foodLeft: 4, mealAge: Infinity })
   tea.bag.buyFood('thermos', 4)
-  tea.pals.use()
-  assert.deepEqual([tea.sent[0].k, tea.sent[0].r, tea.sent[0].to], ['flask-tea', 3, 1])
-  assert.deepEqual([tea.s.foodLeft, tea.bag.portions('thermos'), tea.s.food], [3, 3, 'thermos'])
+  assert.equal(tea.pals.use(), 'pour')
+  assert.deepEqual(tea.offered, [[1, 'pour']])
+  assert.deepEqual(tea.sent, [])
+  assert.deepEqual([tea.s.foodLeft, tea.bag.portions('thermos'), tea.s.food], [4, 4, 'thermos'])
+  tea.s.handoff = { k: 'flask-tea', age: 0 }
+  assert.equal(tea.pals.target(), undefined)
   assert.equal(s.fling < Infinity, true)
 })
 

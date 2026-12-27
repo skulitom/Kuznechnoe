@@ -163,6 +163,23 @@ test('opposite hands reach one shared point on a slope, and only the gift crosse
   assert.equal(grip(giver.limbs[1].fore).userData.item.position.length(), 0)
 })
 
+test('offer tea from underneath and take it by the side without moving the cup', () => {
+  const friend = trailWalker(), { fore } = friend.limbs[1]
+  function gripAt(giving) {
+    const handoff = { k: 'flask-tea', r: 3, giving, age: handoffAt - (giving ? .00001 : 0), yaw: 0, distance: 1.34, dy: 0 }
+    friend.update({ ...still, handoff }, 1 / 60, 0, null, true)
+    friend.root.updateMatrixWorld(true)
+    const hand = grip(fore)
+    return { centre: hand.userData.item.getWorldPosition(new T.Vector3()), wrist: fore.localToWorld(new T.Vector3(0, -foreArm, 0)), hand }
+  }
+  const give = gripAt(true), take = gripAt(false)
+  assert.ok(give.centre.distanceTo(take.centre) < .005)
+  assert.ok(give.wrist.y < take.wrist.y - .015)
+  assert.equal(gripAt(true).hand, give.hand)
+  friend.update({ ...still, food: 'flask-tea', left: 3 }, 1 / 60)
+  assert.equal(grip(fore), take.hand)
+})
+
 test('the camera hand follows the other palm, within the portrait view', () => {
   const camera = new T.PerspectiveCamera(60, .45, .02, 50), view = snowView(new T.Scene(), camera, {})
   const aim = (yaw, dy) => {

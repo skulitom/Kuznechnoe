@@ -82,7 +82,7 @@ def handoff_walk():
         assert not any(item['k'] == 'alenka' for item in state(page)['toss']['lying'])
     try:
         host = open_game(base + '?lang=en&season=summer&time=daytime&sky=clear#' + square(1107, 90),
-                         motion='no-preference', bag='{"food":{"alenka":8}}')
+                         motion='no-preference', bag='{"food":{"alenka":8,"thermos":4}}')
         pages.append(host)
         host.click('#together')
         host.click('#hostWalk')
@@ -113,8 +113,17 @@ def handoff_walk():
         guest.locator('#shopDoor').filter(has_text='Give').tap()
         check(host, 8)
         check(guest, 0)
+        for page in pages:
+            page.evaluate('advanceTime(1600)')
+        take(host, 'thermos')
+        host.locator('#shopDoor').filter(has_text='Pour tea').wait_for()
+        host.keyboard.press('e')
+        until(guest, "s.food.held==='flask-tea' && s.food.left===3")
+        until(host, "s.food.held==='thermos' && s.food.left===3")
+        for page in pages:
+            assert not any(item['k'] == 'flask-tea' for item in state(page)['toss']['lying'])
         assert not errors, errors
-        print('Handed a bar both ways', flush=True)
+        print('Handed a bar both ways and poured tea', flush=True)
     finally:
         for page in pages:
             page.context.browser.close()

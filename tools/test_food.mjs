@@ -643,6 +643,18 @@ test('steam leaves with the tea cup and respects reduced motion', () => {
   assert.ok(steaming(Infinity))
   assert.ok(!steaming(.25))
   assert.ok(!steaming(Infinity, true))
+  function passing(giving, age, reduced = false) {
+    const handoff = { k: 'flask-tea', r: 3, giving, age, distance: 1.3, dy: .2, yaw: .1 }
+    view({ mode: 'walk', handoff, fling: Infinity }, { lift: 1, release: 9 }, true, 1, reduced)
+    let wisps = 0
+    camera.traverseVisible(o => { if (o.isSprite && o.material.opacity > 0) wisps++ })
+    return wisps
+  }
+  assert.ok(passing(true, .38))
+  assert.equal(passing(false, .38), 0)
+  assert.equal(passing(true, .68), 0)
+  assert.ok(passing(false, .68))
+  assert.equal(passing(false, .68, true), 0)
 })
 
 test('open tins and packets show the remaining sweets down to the last one', () => {
