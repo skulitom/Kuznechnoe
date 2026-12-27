@@ -65,7 +65,7 @@ test('being wet cools heat faster and only accelerates cold while wet, even on a
 })
 
 test('a shock briefly stops the walker and interrupts the flashlight without changing its switch', () => {
-  const { s, aid } = visit()
+  const { s, aid, reload } = visit()
   Object.assign(s, { gloves: true, flashlight: true, lightGrade: 2 })
   assert.equal(aid.applyEffect('shocked'), false)
   s.gloves = false
@@ -76,6 +76,7 @@ test('a shock briefly stops the walker and interrupts the flashlight without cha
   assert.equal(beamMode(s, true), 3)
   aid.step(.75)
   assert.equal(s.hurtRest, false)
+  assert.equal(reload().s.hurtRest, false)
   assert.equal(aid.applyEffect('shocked'), false)
   aid.step(.25)
   assert.equal(beamMode(s), 3)

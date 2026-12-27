@@ -17,4 +17,4 @@ export const hatNames = {
 }
 
 export const hatNotes = Object.fromEntries(hatIds.map(id => [id, resistanceNote(id)]))
-hatNotes.ushanka = hatNotes.ushanka.map((note, i) => note + (i ? ' · Ringing ears lasts half as long.' : ' · Звон в ушах проходит вдвое быстрее.'))
+hatNotes.ushanka = hatNotes.ushanka.map((note, i) => note + (i ? ' · Halves the duration of ringing ears.' : ' · Звон в ушах проходит вдвое быстрее.'))

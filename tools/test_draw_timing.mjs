@@ -158,3 +158,17 @@ test('one sky change can follow a pending view while rapid switches coalesce', a
   await clear
   assert.equal(frames.busy('walk', 'clear'), false)
 })
+
+test('an idle software view paints the double only during a visible pass', () => {
+  const s = { mode: 'walk', x: 0, z: 0, splintered: 30 }
+  const world = { tv: {}, software: true, movingWindows: false }
+  const view = drawTiming(s, world, false)
+  assert.equal(view.animationDue(100), true)
+  assert.equal(drawTiming(s, world, true).animationDue(100), false)
+  s.splintered = 27
+  assert.equal(view.animationDue(200), false)
+  s.splintered = 18
+  assert.equal(view.animationDue(300), true)
+  s.seat = {}
+  assert.equal(view.animationDue(400), false)
+})

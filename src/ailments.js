@@ -50,11 +50,13 @@ export function ailments(saved) {
     // Swimming soaks immediately. Rain needs eight continuous seconds,
     // a thunderstorm four. Start drying only once out of the water and rain.
     environment(s, resting) {
-      const outside = raining(s.weather) && !s.sheltered
+      const showers = raining(s.weather)
+      const sheltered = (showers || left.soaked) && s.sheltered
+      const outside = showers && !sheltered
       rainRate = outside ? s.weather === 'thunderstorm' ? 2 : 1 : 0
       if (!outside) rain = 0
       settling = resting ? 6 : 1
-      drying = outside || s.swimming ? 0 : s.thermal?.fire ? 8 : left.soaked && s.sheltered ? 4 : 1
+      drying = outside || s.swimming ? 0 : s.thermal?.fire ? 8 : sheltered ? 4 : 1
       if ((s.swimming || outside && left.soaked) && left.soaked !== durations.soaked) return apply('soaked')
       return false
     },
@@ -76,7 +78,10 @@ export function ailments(saved) {
     // Split at a deadline so a long frame never extends poison, protection or a penalty.
     interval(dt) {
       if (rainRate && !left.soaked) dt = Math.min(dt, (8 - rain) / rainRate)
-      for (const id in left) if (rate(id)) dt = Math.min(dt, left[id] / rate(id))
+      for (const id in left) {
+        const speed = rate(id)
+        if (speed) dt = Math.min(dt, left[id] / speed)
+      }
       return dt
     },
     step(dt) {

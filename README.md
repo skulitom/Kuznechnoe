@@ -205,6 +205,11 @@ A snack restores 4 HP immediately and supplies up to 12 HP as you walk. A cooked
 | Frozen | Severe cold prevents sprinting and can drain HP. | Get to shelter or a campfire and have hot tea or fish soup. |
 | Broken bone | A hard landing slows you by 30% for 60 seconds. | Milk, kefir or tvorog takes 30 seconds off recovery. |
 | Burned | Severe heat prevents sprinting and can drain HP. | Leave the heat and have ice cream or a cold drink. |
+| Shocked | Trying to climb live equipment briefly stops you. For 8 seconds your grip and arm recovery are halved, and the flashlight can cut out. A wet shock costs 8 HP. | Work gloves prevent the effect. Live equipment stays off limits. |
+| Splintered | Teleporting by map or carbon copy while Infected or Shocked leaves a second you walking ahead. You land safely, but the map needs 30 seconds before another trip. | Sit on a bench for 5 seconds to settle the split. Wait for infection or shock to pass before your next trip. |
+| Ringing ears | Close firecrackers, rocket bursts and quarry blasts muffle nearby sounds for 12 seconds. | Keep your distance. An ushanka cuts the duration in half. |
+| Nettle sting | Brushing nettles weakens grip and arm recovery by 25% for 75 seconds. If you’re also Shocked, only the stronger penalty applies. | Wear gaiters or apply a plantain leaf. A friend can help. |
+| Soaked | Swimming, 8 seconds in rain or 4 in a thunderstorm leave you wet. You get cold 50% faster and cool down from heat twice as fast. | Dry off in 45 seconds out of the rain. Drying is four times faster indoors and eight times faster by a campfire. |
 | Haste | Walk and run 20% faster for 20 seconds. | Eat a bar of chocolate or drink home-brewed coffee. |
 | Tank | Gain 25 temporary HP that absorb damage first and expire after 45 seconds. | Eat pelmeni, borscht, shchi or fish cooked over a campfire. |
 

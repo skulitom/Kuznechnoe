@@ -47,6 +47,7 @@ test('no figure or surface work during travel, in photo views or with reduced mo
   const s = { mode: 'walk', splintered: 29 }, player = { surface: assert.fail }
   show({ ...s, splintered: 0 }, 0, player)
   show({ ...s, target: {} }, 0, player)
+  show({ ...s, seat: {} }, 0, player)
   show({ ...s, mode: 'map' }, 0, player)
   show(s, 0)
   splinterView(scene, true)(s, 0, player)

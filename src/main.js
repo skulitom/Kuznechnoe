@@ -469,6 +469,7 @@ if (local.length) modes.push(['photo', Camera, '360°'])
 // In the story there is only the walk, and the map once somebody has found one. Nobody looks at the
 // town from above, or starts a walk wherever they like.
 const onFoot = () => story() && !!world
+const carePaused = () => turningDay || modal.open || menuOpen() || pauseMenu || document.hidden
 const canMap = () => !onFoot() || !!mapper?.at
 const allowedMode = mode => viewMode(mode, onFoot(), canMap())
 const modesNow = () => modes.filter(([id]) => allowedMode(id) === id)
@@ -4881,7 +4882,7 @@ async function start() {
     ask: text => friends.askHome(kind + ' ' + text),
   })
   remedy = remedyPlay({ s, player, near: wild.around, friends: company, sound: ambience.forage,
-    paused: () => turningDay || modal.open || menuOpen() || pauseMenu || document.hidden,
+    paused: carePaused,
     cried(friend) {
       ambience.forage('sting', friend)
       // Their number shows what would help.
@@ -5455,7 +5456,7 @@ async function start() {
     if (wrist.active && wrist.step(dt, keys.has('t'), reduced, modal.open || menuOpen() || turningDay || route || world?.cats.petting || document.hidden)) dirty = true
     syncFeeder()
     if (care?.step(dt)) dirty = true
-    if (aid && !turningDay && !modal.open && !menuOpen() && !pauseMenu && !document.hidden) {
+    if (aid && !carePaused()) {
       if (printerApproach(s, time)) {
         ambience.forage('printer', printerTray)
         dirty = true

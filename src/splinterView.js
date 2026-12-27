@@ -1,4 +1,5 @@
 import { FrontSide, MathUtils } from 'three'
+import { splinterAge } from './drawTiming.js'
 import { trailWalker } from './trailWalker.js'
 
 // A local copy with the same clothes and gait, but no shadow or belongings.
@@ -23,8 +24,8 @@ export function splinterView(scene, reduced) {
   return (s, slot, player) => {
     const left = s.splintered
     if (!left && !path) return
-    const start = Math.ceil(left / 10) * 10, t = start - left
-    if (reduced || !left || t >= 3 || s.mode !== 'walk' || s.target || !player) {
+    const t = splinterAge(s)
+    if (reduced || t == null || !player) {
       if (path) {
         figure.root.removeFromParent()
         figure.update(null)
@@ -32,6 +33,7 @@ export function splinterView(scene, reduced) {
       }
       return
     }
+    const start = left + t
     if (!path || start !== path.start || left > last) {
       figure ??= afterimage()
       figure.update(null)

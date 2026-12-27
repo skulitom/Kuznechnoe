@@ -190,6 +190,7 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
     if (s.seat?.woken) dt = min(dt, wait)
     if (dt && effects.environment(s, seated())) changed = true
     const before = health(), left = seconds(), bleeding = !!bleed, bonus = ceil(effects.bonus)
+    const stopped = s.hurtRest
     const speed = distance < 14 * dt ? distance / dt : 0
     const moving = !seated() && (s.jump || s.climb || s.swimming || speed > .35)
     if (bleed && seated()) rest()
@@ -210,7 +211,9 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
       }
     }
     pace()
-    const visible = changed || bonus !== ceil(effects.bonus) || before !== health() || left !== seconds() || bleeding !== !!bleed
+    // Save the end of the brief stun even if the displayed second hasn't changed.
+    const visible = changed || stopped !== s.hurtRest || bonus !== ceil(effects.bonus) ||
+      before !== health() || left !== seconds() || bleeding !== !!bleed
     changed = false
     return visible
   }

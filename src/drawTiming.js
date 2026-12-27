@@ -1,6 +1,14 @@
 import { raining } from './conditions.js'
 import { inShop } from './marketPlan.js'
 
+// The double only animates during the first three seconds of each ten.
+// Rest accelerates the timer, so leave the double out while seated.
+export function splinterAge(s) {
+  if (!s.splintered || s.mode !== 'walk' || s.target || s.seat) return
+  const age = Math.ceil(s.splintered / 10) * 10 - s.splintered
+  if (age < 3) return age
+}
+
 // Simulation milliseconds. Only a completed paint resets the scene timers.
 export function drawTiming(s, world, reduced) {
   let lastFrame = 0, sketchedAt = 0
@@ -14,9 +22,7 @@ export function drawTiming(s, world, reduced) {
       if (s.mode === 'walk' && s.printerUntil > lastFrame &&
           (time >= s.printerUntil || !reduced && gap > (world?.software ? 85 : 32))) return true
       if (reduced || (s.mode !== 'aerial' && s.mode !== 'walk')) return false
-      if (s.mode === 'walk' && s.splintered && Math.ceil(s.splintered / 10) * 10 - s.splintered < 3)
-        return gap > (world?.software ? 85 : 32)
-      if (raining(s.weather) || s.weather === 'snow') return gap > (world?.software ? 85 : 28)
+      if (raining(s.weather) || s.weather === 'snow' || splinterAge(s) != null) return gap > (world?.software ? 85 : 28)
       if (!world?.software) return gap > 65
       return s.mode === 'walk' && gap > 100 && (inShop(s.x, s.z) || world.movingWindows)
     },
