@@ -221,8 +221,39 @@ def exercise(p):
     p.locator('#shopDoor').filter(has_text='Read note').wait_for()
     assert p.locator('#questList li:not(.done)').all_inner_texts() == [clock_in]
     p.keyboard.press('e')
-    p.locator('[data-wall-writing=call]').filter(has_text='Lights flickered').wait_for()
-    p.click('#dismiss')
+    reading = p.locator('[data-wall-writing=call]').filter(has_text='Lights flickered')
+    reading.get_by_role('button', name='Take tracing').click()
+    until(p, "s.phone.held==='tracing-call'")
+    p.keyboard.press('r')
+    p.wait_for_selector('[data-inspection][data-item=tracing-call]')
+    assert p.locator('[data-paper-compare]').is_hidden()
+    p.click('[data-inspect-light]')
+    p.click('[data-zoom-in]')
+    p.click('[data-paper-compare]')
+    p.wait_for_selector('[data-overlay=open][data-zoom="1"]')
+    p.keyboard.press('ArrowLeft')
+    p.keyboard.press('Escape')
+    p.wait_for_selector('[data-lit][data-zoom="1.25"]')
+    assert 'door-sketch' not in state(p)['phone'].get('learned', [])
+    p.keyboard.press('c')
+    # Pointer deltas are in screen pixels. Derive them from the artwork, even
+    # when the window is wider than the two sheets.
+    x, y, dx, dy = p.locator('.looseSheet > svg').evaluate("""svg => {
+        const m = svg.getScreenCTM()
+        const t = svg.querySelector('[data-overlay-sheet]').transform.baseVal.getItem(0).matrix
+        return [m.e + m.a * 210, m.f + m.d * 160, -t.e * m.a, -t.f * m.d]
+    }""")
+    p.mouse.move(x, y)
+    p.mouse.down()
+    p.mouse.move(x + dx, y + dy, steps=6)
+    p.mouse.up()
+    p.wait_for_selector('[data-overlay=matched]')
+    until(p, "s.phone.learned.includes('door-sketch')")
+    assert state(p)['phone']['held'] == 'tracing-call'
+    p.click('[data-paper-compare]')
+    p.wait_for_selector('[data-inspection][data-zoom="1.25"]')
+    p.keyboard.press('r')
+    p.wait_for_selector('[data-inspection]', state='detached')
     objectives(p, [clock_in])
     assert not errors, errors
     print('Both lists followed the envelope, tuning, repeated date and token. Neither note added an objective.')

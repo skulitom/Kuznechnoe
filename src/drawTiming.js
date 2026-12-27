@@ -27,9 +27,16 @@ export function drawTiming(s, world, reduced) {
       // return to rest once, including on an otherwise static software view.
       if (gesturing && !gesture()) return true
       if (gesture() && gap > (world?.software ? 100 : 32)) return true
-      if (raining(s.weather) || s.weather === 'snow' || splinterAge(s) != null) return gap > (world?.software ? 85 : 28)
+      const weatherGap = world?.software ? 85 : 28
+      if (splinterAge(s) != null) return gap > weatherGap
+      // Once a scene takes longer to draw than its animation interval,
+      // avoid starting the next background draw at the first opportunity
+      // to open a door or switch on a light. Input bypasses animationDue.
+      if (raining(s.weather) || s.weather === 'snow')
+        return gap > weatherGap && !(world?.frames?.overloaded && world.frames.deferBackground(weatherGap))
       if (!world?.software) return gap > 65
-      return s.mode === 'walk' && gap > 100 && (s.samovarHot || s.teaLiftWarm || inShop(s.x, s.z) || world.movingWindows)
+      return s.mode === 'walk' && gap > 100 && (s.samovarHot || s.teaLiftWarm || inShop(s.x, s.z) || world.movingWindows) &&
+        !(world.frames?.overloaded && world.frames.deferBackground(100))
     },
     drawn(time, dirty) {
       lastFrame = time
@@ -62,24 +69,31 @@ export function drawTiming(s, world, reduced) {
 // can overtake it, so only the newest completion can open the gate.
 export function softwareFrames(now = () => performance.now()) {
   let pending, previous, sky, slow = 0
-  let finished = -Infinity, background = Infinity
+  let heavy = 0, recovered = 0
+  let finished = -Infinity, background = Infinity, inputGap = 0
+  function ready(gap) {
+    return !pending && now() - finished >= Math.max(gap, inputGap)
+  }
   return {
     // Two consecutive software draws below eight frames a second leave
     // little room to render the whole town again in a reflection. Keep
     // the lighter water for this visit so it never flickers in and out.
     get slow() { return slow >= 2 },
+    // A full view may take seconds even with the simpler water. Wait
+    // for two such draws, then require sustained headroom to go back.
+    get overloaded() { return heavy >= 2 },
     // A train or a distant animal can otherwise claim the very first tick
     // after every slow draw. Count its usual gap from completion, remembering
     // even a final movement until the next picture. Input never waits here.
     deferBackground(gap) {
-      if (!pending && now() - finished >= gap) return false
+      if (ready(gap)) return false
       background = Math.min(background, gap)
       return true
     },
     get backgroundDue() {
-      return background !== Infinity && !pending && now() - finished >= background
+      return background !== Infinity && ready(background)
     },
-    sent(done, weather) {
+    sent(done, weather, triangles = Infinity) {
       background = Infinity
       const start = now()
       previous = pending
@@ -93,6 +107,19 @@ export function softwareFrames(now = () => performance.now()) {
         if (pending === done) {
           const end = now(), costly = end - start >= 125
           if (slow < 2) slow = costly ? slow + 1 : 0
+          // The foreground pass for a watch says little about the cost
+          // of the world behind it. Ignore it in both directions.
+          if (triangles >= 20000) {
+            if (heavy < 2) heavy = end - start >= 500 ? heavy + 1 : 0
+            else {
+              recovered = end - start < 175 ? recovered + 1 : 0
+              if (recovered >= 8) heavy = recovered = 0
+            }
+          }
+          // A distant animal can otherwise start another multi-second
+          // paint before the player has time to react to this one. Leave
+          // a fifth of the last draw for input, at most a quarter second.
+          inputGap = heavy >= 2 ? Math.min(250, (end - start) / 5) : 0
           finished = costly ? end : -Infinity
         }
         clear()

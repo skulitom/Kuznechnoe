@@ -1,4 +1,4 @@
-// The host leaves, seen from src/together.js itself: what the pages of the others say and keep.
+// Walks with friends, seen from src/together.js itself. What each page shows and keeps.
 // tools/test_handover.mjs has the town and the links, and tools/test_rejoin.mjs the rules.
 import assert from 'node:assert/strict'
 import { after, afterEach } from 'node:test'
@@ -21,12 +21,14 @@ afterEach(() => {
 })
 after(() => net.close())
 const nothing = () => {}, quiet = things => new Proxy(things, { get: (_, key) => key in things ? things[key] : nothing })
-function page(x) {
-  const s = { mode: 'walk', x, z: 0, yaw: 0, pitch: 0, crouch: 0, immersion: 0, jump: 0, season: 1, weather: 'clear', timeOfDay: 'daytime', event: 'none', fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity }
+function page(x, reduced) {
+  const s = { mode: 'walk', x, z: 0, yaw: 0, pitch: 0, crouch: 0, immersion: 0, jump: 0, bob: 0, season: 1, weather: 'clear', timeOfDay: 'daytime', event: 'none', fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity }
   const modal = element(), said = [], town = () => quiet({})
-  const player = quiet({ surface: () => 10, climbing: false, onRoof: false, beside: p => ({ x: p.x + 1, z: 0 }) })
-  const world = quiet({ cats: quiet({ news: () => [], petting: false, stirred: false, visiting: false }), tv: { study: { elapsed: null }, lounge: { elapsed: null } } })
-  const friends = together(quiet({ world, s, player, modal, reduced: true, icon: () => '', tell: text => said.push(text), startHost: () => true, travel: at => Object.assign(s, at),
+  const player = quiet({ surface: () => 10, footing: () => 10, sliding: false, climbing: false, onRoof: false, beside: p => ({ x: p.x + 1, z: 0 }) })
+  const figures = new Map()
+  const world = quiet({ addVisitor: root => figures.set(root.userData.slot, root), software: false, residents: town(),
+    cats: quiet({ news: () => [], petting: false, stirred: false, visiting: false }), tv: { study: { elapsed: null }, lounge: { elapsed: null } } })
+  const friends = together(quiet({ world, s, player, modal, reduced, indoors: () => false, icon: () => '', tell: text => said.push(text), startHost: () => true, travel: at => Object.assign(s, at),
     fires: town, heavy: town, angels: town, tea: town, ropes: town, belaying: town, summits: town, home: () => ({}), sledding: nothing, points: quiet({}), sketch: quiet({}),
     dialog(html, kind) {
       modal.classList.add(kind)
@@ -34,7 +36,7 @@ function page(x) {
     } }))
   friends.mount()
   const timer = setInterval(() => friends.update(.03), 30), open = found.get('together').onclick
-  const me = { s, said, friends, get news() { return friends.state().news }, sees: () => friends.others.map(p => p.slot), open: () => (open(), modal.innerHTML),
+  const me = { s, said, friends, figures, modal, get news() { return friends.state().news }, sees: () => friends.others.map(p => p.slot), open: () => (open(), modal.innerHTML),
     press(id) {
       assert.match(me.open(), new RegExp(`id="${id}"`))
       found.get(id).onclick()
@@ -56,8 +58,8 @@ function page(x) {
   return me
 }
 // A walk that is under way.
-async function walk(count) {
-  const all = Array.from({ length: count }, (_, i) => page(10 * i)), [host, ...guests] = all
+async function walk(count, reduced = true) {
+  const all = Array.from({ length: count }, (_, i) => page(10 * i, reduced)), [host, ...guests] = all
   host.press('hostWalk')
   await until(() => host.status === 'waiting')
   host.open()
@@ -126,4 +128,66 @@ test('whoever is left alone hides from nobody, and an ended walk invites nobody'
   await until(() => heir.status === 'ended')
   assert.equal(heir.said.at(-1), 'The host ended the walk.')
   assert.doesNotMatch(host.open(), /invited/)
+})
+
+// The listener faces between two friends, both beyond the reach of a casual glance.
+async function listenTogether(count, reduced = false) {
+  const { all } = await walk(count, reduced)
+  for (const [i, p] of all.entries()) {
+    p.modal.close()
+    Object.assign(p.s, { x: 4 * i, z: i === 1 ? 4 : 0, pitch: 0, yaw: (i - 1) * 3 * Math.PI / 4 })
+    p.friends.moved(true)
+  }
+  await wait(1600)
+  return all
+}
+
+function looking(page) {
+  const root = page.figures.get(1)
+  assert.ok(root.visible)
+  assert.equal(page.friends.others.find(p => p.slot === 1).yaw, 0, 'the listener keeps the same heading')
+  // Measure the whole turn, including shoulders and neck. The face points along local −Z.
+  const [hips] = root.children, [chest] = hips.children, [head] = chest.children
+  return head.getWorldDirection(head.position.clone()).negate()
+}
+
+test('a wave and a whistle turn a friend’s head on both the caller’s and the observer’s page', async () => {
+  const [host, listener, other] = await listenTogether(3)
+  for (const p of [host, other]) assert.ok(Math.abs(looking(p).x) < .1)
+  host.friends.wave()
+  await wait(600)
+  for (const p of [host, other]) assert.ok(looking(p).x < -.2)
+  await wait(1800)
+  other.friends.sign('whistle')
+  await wait(600)
+  for (const p of [host, other]) assert.ok(looking(p).x > .2)
+  await wait(1600)
+  for (const p of [host, other]) assert.ok(Math.abs(looking(p).x) < .1)
+  assert.equal(listener.s.yaw, 0)
+})
+
+test('a friend looks up at a burst, ducks at a hit and settles back', async () => {
+  const [host] = await listenTogether(2)
+  host.friends.notice('firework', { x: 4, y: 60, z: -10 })
+  await wait(600)
+  assert.ok(looking(host).y > .2)
+  assert.equal(host.s.friendMotion, true)
+  host.friends.notice('snow', { x: 4, y: 11.4, z: 3.8, by: 0, target: 1 })
+  await wait(300)
+  assert.ok(looking(host).y < -.1)
+  await wait(1600)
+  assert.ok(Math.abs(looking(host).y) < .1)
+  assert.equal(host.s.friendMotion, false)
+})
+
+test('reduced motion keeps a friend’s head still through a greeting and a burst', async () => {
+  const [host] = await listenTogether(2, true)
+  host.friends.wave()
+  await wait(600)
+  assert.ok(Math.abs(looking(host).x) < .1)
+  await wait(1800)
+  host.friends.notice('firework', { x: 4, y: 60, z: -10 })
+  await wait(600)
+  assert.ok(Math.abs(looking(host).y) < .1)
+  assert.equal(host.s.friendMotion, false)
 })

@@ -16,7 +16,7 @@ export function stirPerches(list, event) {
 
 // Local and shared throws use the same impact points. Copy the coordinates
 // now: the flight sampler reuses its scratch point at the next bounce.
-export function itemReactions(world, self = () => 0, splashInPool) {
+export function itemReactions(world, self = () => 0, splashInPool, notice) {
   function alert(kind, { x, y, z }, radius, by) {
     if (!world) return
     const event = { kind, x, y, z, radius }
@@ -39,9 +39,16 @@ export function itemReactions(world, self = () => 0, splashInPool) {
     firework(kind, at) {
       // The shell bursts some 67 metres overhead. The fuse is quiet.
       if (kind === 'launch') alert('blast', at, 12)
-      if (kind === 'burst') alert('blast', at, 80)
+      if (kind === 'burst') {
+        alert('blast', at, 80)
+        notice?.('firework', at)
+      }
     },
-    snow: at => alert('impact', at, 2, at.by),
+    snow(at) {
+      alert('impact', at, 2, at.by)
+      // Keep the thrower, the struck walker and the direction of impact.
+      notice?.('snow', at)
+    },
     squirt: at => alert('impact', at, 1.2, at.by),
     landing({ k, g, by, w }, at, hard) {
       if (world?.puddles?.ripple(at, .45 + .65 * hard) && !w) splashInPool?.(at, hard)

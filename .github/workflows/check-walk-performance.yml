@@ -1,0 +1,33 @@
+name: Check terrain and vegetation rendering
+on:
+  push:
+    branches: [codex/check-walk-performance-4ab75657]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Locate render and map dependencies
+        run: |
+          git grep -nE 'cover\.png|cover\.webp|maskPath\(.cover.|coverWeights|groundWeights|texture(2D)?\(cover,' -- src tools | cut -c1-200
+          git grep -nE 'renderOrder = ' -- src | cut -c1-135
+          ls tools/test* | grep -E 'tree|forest|field|soil|ground|terrain|grit|tile|sight|view|plant'
+      - run: npm test
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install -r tools/requirements-browser.txt
+      - name: Smoke test the dev server
+        run: |
+          npm run dev -- --port 5177 > dev.log 2>&1 &
+          for i in {1..30}; do curl -sf http://127.0.0.1:5177/ > /dev/null && break || sleep 1; done
+          BUSY=6 python3 -u tools/test_site.py --smoke http://127.0.0.1:5177/

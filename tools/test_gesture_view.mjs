@@ -23,13 +23,13 @@ function fixture() {
         this.info.render.triangles += this.cost
         passes.push(arm.visible && camera.visible ? 'together' : 'street')
       } else {
-        assert.ok(camera.visible && arm.visible)
+        assert.ok(camera.visible)
         assert.equal(camera.parent, scene)
         assert.equal(view.fog, scene.fog)
         assert.deepEqual(view.children, [ambient, sun, camera])
         assert.equal(view.background, this.saved)
         this.info.render.triangles += 100
-        passes.push('arm')
+        passes.push(arm.visible ? 'arm' : 'lower')
       }
     },
     copyFramebufferToTexture(texture) {
@@ -40,9 +40,9 @@ function fixture() {
     },
   }
   const { draw } = gestureView(renderer, scene, camera, ambient, sun), passes = []
-  const render = (time, active = true, allowed = true) => {
+  const render = (time, active = true, allowed = true, overloaded = false) => {
     arm.visible = active
-    draw(state, time, active, allowed)
+    draw(state, time, active, allowed, overloaded)
     assert.ok(renderer.info.autoReset)
     return passes.splice(0)
   }
@@ -148,4 +148,18 @@ test('warming a hand samples one pixel and restores its visibility and viewport'
   assert.equal(hand.visible, false)
   assert.equal(hand.parent, camera)
   assert.ok(viewport.equals(original))
+})
+
+test('an overloaded stationary view can finish a gesture without hiding movement or delaying the next update', () => {
+  const { camera, render } = fixture()
+  const gesture = (time, active = true) => render(time, active, true, true)
+  gesture(0, false)
+  assert.deepEqual(gesture(.8), ['arm'])
+  assert.deepEqual(gesture(.9, false), ['lower'])
+  assert.deepEqual(gesture(1, false), ['street', 'save'])
+  assert.deepEqual(gesture(1.3), ['arm'])
+  camera.position.z++
+  assert.deepEqual(gesture(1.4, false), ['street', 'save'])
+  assert.deepEqual(gesture(1.8), ['arm'])
+  assert.deepEqual(gesture(3), ['street', 'save', 'arm'])
 })

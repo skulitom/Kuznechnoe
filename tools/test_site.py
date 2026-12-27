@@ -1362,6 +1362,27 @@ with sync_playwright() as pw:
         assert p.locator(place('sunshop')).inner_text() == 'Солнышко'
         assert not p.locator('#reset').is_visible() and not p.locator('#status').is_visible()
         shot("aerial")
+        setting('tuning')
+        click('#tab-display')
+        record = p.locator('#recordFreezes')
+        assert record.get_attribute('aria-checked') == 'false'
+        record.click()
+        assert record.get_attribute('aria-checked') == 'true'
+        # Deliberate delay in the test page only. The report must cover
+        # the gap even when the view itself has no animation to draw.
+        p.evaluate("""async () => {
+          await new Promise(requestAnimationFrame)
+          const until = performance.now() + 300
+          while (performance.now() < until) {}
+          await new Promise(requestAnimationFrame)
+        }""")
+        p.wait_for_function("Number(document.querySelector('#freezeCount').textContent) > 0")
+        record.click()
+        with p.expect_download() as saved:
+            click('#saveFreezes')
+        report = json.loads(saved.value.path().read_text(encoding='utf-8'))
+        assert any(e['kind'] == 'callback' and e['durationMs'] >= 250 for e in report['events'])
+        click('#dismiss')
         click('#settings')
         assert p.locator('#language').inner_text() == 'English'
         shot('menu')

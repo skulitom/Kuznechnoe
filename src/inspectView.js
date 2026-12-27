@@ -36,7 +36,7 @@ export function inspectionView() {
   return { state, turn, zoom, key }
 }
 
-export function inspectGestures(surface, view, redraw, paper = false) {
+export function inspectGestures(surface, view, redraw, paper = false, slide) {
   const points = new Map()
   const distance = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
   let touch, start, tap
@@ -84,6 +84,10 @@ export function inspectGestures(surface, view, redraw, paper = false) {
       view.zoom(distance(e, other) / Math.max(1, distance(last, other)),
         ((last.clientX + other.clientX) / 2 - left) / width - .5,
         ((last.clientY + other.clientY) / 2 - top) / height - .5, x / (2 * width), y / (2 * height))
+    } else if (!(e.buttons & 2) && !e.shiftKey && slide?.(x, y)) {
+      // The loose sheet took the drag. A pinch still moves the whole pair.
+      points.set(e.pointerId, e)
+      return
     } else if (e.buttons & 2 || e.shiftKey || paper && view.state.zoom > 1) view.zoom(1, 0, 0, x / width, y / height)
     else {
       const scale = Math.PI / Math.min(width, height)

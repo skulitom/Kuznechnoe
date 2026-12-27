@@ -771,7 +771,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       gathered, drifting, hearth, snow, snowmen, angels, sledding, treads,
       points, toys, ropes, belaying, loose,
     } = features
-    beginFrame(state)
+    beginFrame(state, frames?.overloaded)
     output.updateSight(state)
     const { x, z, mode } = state
     wind(time)
@@ -950,12 +950,12 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       const quiet = frames.slow && mode === 'walk' && !at && !indoors && !others.length &&
         !state.ride && !state.swimming && !state.binoculars && !state.wave?.five && !cats.petting &&
         (state.weather === 'clear' || state.weather === 'overcast')
-      gesture.draw(state, time, !!(wave || wrist || state.restGrip), quiet)
+      gesture.draw(state, time, !!(wave || wrist || state.restGrip), quiet, frames.overloaded && !cats.closeMotion)
     } else renderer.render(scene, camera)
     profile?.submitted(renderer.info.render, pixels)
     if (frames) {
       const done = drawn(gl, 60000)
-      frames.sent(done, state.weather)
+      frames.sent(done, state.weather, renderer.info.render.triangles)
       profile?.pending?.(done)
     }
     if (mode === 'walk') furnishAhead?.(camera.position)
