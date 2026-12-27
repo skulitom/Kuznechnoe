@@ -12,6 +12,17 @@ def works(p, action, kind):
     p.wait_for_selector(f'dialog[open] [data-works="{kind}"]')
 
 
+def read_sheet(p, item):
+    until(p, f"s.phone.held==='{item}'")
+    p.keyboard.press('r')
+    return p.locator('.looseSheet > svg').text_content()
+
+
+def close_sheet(p):
+    p.keyboard.press('r')
+    p.wait_for_selector('[data-inspection]', state='detached')
+
+
 def objective(p, text):
     p.locator('#questList li:not(.done)').filter(has_text=text).wait_for(state='attached')
 
@@ -21,13 +32,16 @@ def exercise(p, midnight=False):
     get_up(p)
     go(p, 583, -1324.5, 583, -1326, 21)
     objective(p, 'Check the transfer')
-    works(p, 'read the shift order', 'dispatch')
+    take(p, 'take shift order')
+    until(p, "s.phone.held==='workOrder'")
+    objective(p, 'Inspect the work order')
+    assert 'Yellow posts' in read_sheet(p, 'workOrder')
     assert p.locator('.pitSketch').evaluate("""svg => {
         const path = svg.querySelector('polyline').getBBox(), box = svg.viewBox.baseVal
         return path.width && path.height && path.x >= box.x && path.y >= box.y &&
             path.x + path.width <= box.x + box.width && path.y + path.height <= box.y + box.height
     }""")
-    p.click('[data-leave]')
+    close_sheet(p)
     objective(p, 'Find the scales')
 
     go(p, 573, -1481.5, 573, -1483, 21)
@@ -54,15 +68,18 @@ def exercise(p, midnight=False):
         go(p, 573.15, -1481.5, 573, -1483, 21)
     else:
         p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
-        works(p, 'read return ticket', 'ticket')
-        assert weight in p.inner_text('.freightFax') and '20.000' not in p.inner_text('.freightFax')
-        p.click('[data-next-sheet]')
-        assert '5 ₽' in p.inner_text('.returnTotal')
-        p.click('[data-next-sheet]')
-        p.click('[data-tear-ticket]')
+        take(p, 'take return ticket')
+        slip = read_sheet(p, 'benchTicket')
+        assert weight in slip and '20.000' not in slip
+        assert not state(p)['phone'].get('benchTicket')
+        p.click('[data-paper-action]')
         until(p, "s.phone.benchTicket==='held'")
-        assert not p.locator('[data-tear-ticket]').count()
-        p.click('[data-leave]')
+        assert 'One ride' in read_sheet(p, 'benchTicket')
+        assert not p.locator('[data-paper-action]').is_visible()
+        close_sheet(p)
+        take(p, 'take earnings fax')
+        assert '5 ₽' in read_sheet(p, 'earnings')
+        close_sheet(p)
         objective(p, 'Take the return ticket to a bin')
         today(p)
         assert not p.locator('[data-return=bench]').count()
@@ -78,7 +95,9 @@ def exercise(p, midnight=False):
     assert weight in log and '20.000 kg' in log
     p.click('[data-rubbing]')
     until(p, 's.phone.weighbill===1')
-    p.click('[data-leave]')
+    roll = read_sheet(p, 'rubbing')
+    assert weight in roll and '20.000 kg' in roll
+    close_sheet(p)
     objective(p, 'Match the two strips')
     today(p)
     p.wait_for_selector('[data-stage=meter]')
@@ -91,18 +110,22 @@ def exercise(p, midnight=False):
     assert not p.locator('[data-aligned]').count()
     assert state(p)['phone']['weighbill'] == 1
     p.click(f'[data-shift="{direction}"]')
-    assert 'printer' in p.text_content('[data-aligned]')
     until(p, 's.phone.weighbill===2')
-    p.click('[data-leave]')
+    assert 'Home printer' in read_sheet(p, 'meterStrip')
+    close_sheet(p)
 
     p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
     objective(p, 'Check the printer at home')
-    works(p, 'read the printout', 'printer')
-    roll = p.text_content('.endRoll')
+    take(p, 'take the waybill')
+    until(p, "s.phone.held==='waybill' && s.phone.weighbill===2")
+    roll = read_sheet(p, 'waybill')
     assert delta in roll and '+1 Tuesday' in roll
-    assert p.get_attribute('blockquote .carbonLabel path', 'd') == 'M16 9h.01L40 13L48 9'
+    assert p.get_attribute('.looseSheet .paperPencil path', 'd') == 'M16 9h.01L40 13L48 9'
     until(p, 's.phone.weighbill===3')
-    p.click('[data-leave]')
+    assert 'roll-back' not in state(p)['phone'].get('learned', [])
+    p.click('[data-paper-flip]')
+    until(p, "s.phone.learned?.includes('roll-back')")
+    close_sheet(p)
     go(p, 583, -1324.5, 583, -1326, 21)
     today(p)
     p.wait_for_selector('[data-stage=filed]')

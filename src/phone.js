@@ -362,7 +362,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   }
   let shownContext
   const tick = (items, used) => {
-    if (modal.querySelector('[data-inspection][data-item=token]')) return
+    if (modal.querySelector('[data-inspection]')) return
     if (page === 'craft' && (reading === 'finder' || reading === 'beacon')) return updateFinder()
     if (page === 'craft' && !reading && !bag.craftGrade('beacon') &&
         !!finder?.beacons?.().length !== !!modal.querySelector('.craftLinks [data-read=beacon]')) return refresh()
@@ -660,7 +660,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     // Several of a kind under one number: a line for each.
     const kinds = group.length > 1 ? `<div class="item">
       <div class="entry" ${paint(place)}>${icon(place.shape, 32)}
-        <div><b>${kindName(chosen)}</b><small>${chosen !== 'tapes' ? keyed ? tr('Нажимайте цифру ещё раз, чтобы взять следующее.', 'Press the number again for the next one.') : tr('Выберите, что взять в руку.', 'Choose what to take in hand.')
+        <div><b>${kindName(chosen)}</b><small>${chosen === 'papers' ? tr('Выберите листок.', 'Choose a sheet.') :
+          chosen !== 'tapes' ? keyed ? tr('Нажимайте цифру ещё раз, чтобы взять следующее.', 'Press the number again for the next one.') : tr('Выберите, что взять в руку.', 'Choose what to take in hand.')
           : s.deck?.mine ? tr('Вставьте любую: магнитофон может остаться в рюкзаке.', 'Put any of them in. The player can stay in the bag.') : tr('Их можно послушать на магнитофоне.', 'Play them on the cassette player.')}</small></div>
       </div>
       <div class="groceries">${group.map(i => `<div data-variant="${i.id}" ${paint(i)}>${icon(i.shape, 20)}
@@ -669,7 +670,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
           : `<button data-hold="${i.id}" aria-pressed="${i.held}" ${disabled}>${i.held ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')}</button>`}
         ${isPart(i.id) && s.deck?.mine ? `<button class="lay" data-fit="${i.id}" aria-label="${tr('Вставить', 'Put in')}" title="${tr('Вставить', 'Put in')}" ${disabled || (music()?.handy() ? '' : 'disabled')}>${icon(Plug, 17)}</button>` : ''}
         ${examineButton(i.id, true)}
-        <button class="lay" data-put="${i.id}" aria-label="${tr('Положить', 'Put down')}" title="${tr('Положить', 'Put down')}" ${disabled}>${icon(ArrowDownToLine, 17)}</button></div>`).join('')}</div>
+        ${isPaper(i.id) ? '' : `<button class="lay" data-put="${i.id}" aria-label="${tr('Положить', 'Put down')}" title="${tr('Положить', 'Put down')}" ${disabled}>${icon(ArrowDownToLine, 17)}</button>`}</div>`).join('')}</div>
     </div>` : ''
     const card = group.length > 1 ? '' : group.map(item => {
       if (item.id === 'token' && !bag.linked) return `<div class="item"><div class="entry">${item.art}
@@ -1387,7 +1388,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   }
   // Something has changed hands while the page is open.
   function refresh() {
-    if (!isOpen() || modal.querySelector('[data-inspection][data-item=token]')) return
+    if (!isOpen() || modal.querySelector('[data-inspection]')) return
     if (page === 'craft') {
       const body = modal.querySelector('.craftBody'), top = body.scrollTop
       const id = document.activeElement.closest('[data-project]')?.dataset.project
@@ -1423,7 +1424,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     render('inventory', `[data-item="${id}"], [data-equipped="${id}"]`)
   }
   function number(e) {
-    if (page !== 'inventory' || modal.querySelector('[data-inspection][data-item=token]')) return
+    if (page !== 'inventory' || modal.querySelector('[data-inspection]')) return
     if (e.isComposing || e.target?.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName)) return
     if (e.key === 'Escape' && closeActions()) {
       e.preventDefault()

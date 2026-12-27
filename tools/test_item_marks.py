@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 from game_start import loaded
 from test_bin_route import get_up
 from test_inspect_held import inspect
-from test_quarry_shift import works
+from test_quarry_shift import close_sheet, read_sheet, works
 from test_strand import browser, errors, state, until, visit
 
 
@@ -65,7 +65,7 @@ def exercise(p):
     until(p, '!s.phone.page')
 
     p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
-    works(p, 'read the printout', 'printer')
+    works(p, 'open the press', 'printer')
     tab = p.locator('[data-carbon-roll]')
     assert not tab.locator('svg').count()
     assert 'roll-back' not in state(p)['phone'].get('learned', [])
@@ -96,10 +96,9 @@ def exercise(p):
     phone = state(p)['phone']
     assert not phone.get('counterfoil') and phone['roubles'] == 5
     p.keyboard.press('Enter')
-    p.wait_for_selector('[data-impression]')
-    assert '+2,500 ₽' in p.inner_text('[data-impression]')
     until(p, 's.phone.counterfoil===true && s.phone.roubles===2505')
-    p.click('[data-leave]')
+    assert '+2,500 ₽' in read_sheet(p, 'counterfoil')
+    close_sheet(p)
     p.wait_for_selector('dialog[open]', state='hidden')
 
     p.reload(timeout=120000)
@@ -108,7 +107,7 @@ def exercise(p):
     phone = state(p)['phone']
     assert phone['counterfoil'] is True and phone['roubles'] == 2505
     assert phone['tracings'] == found and 'roll-back' in phone['learned']
-    works(p, 'read the printout', 'printer')
+    works(p, 'open the press', 'printer')
     if p.locator('[data-carbon-roll]').is_visible():
         p.click('[data-carbon-roll]')
     p.wait_for_selector('[data-impression]')

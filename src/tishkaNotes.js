@@ -35,8 +35,9 @@ export function tishkaNote(bag) {
   if (bag.knowsRecipe('signal')) return `<details class="catCase" data-tishka ${bag.craftGrade('signal') ? '' : 'open'}>
     <summary><b>${tr('Записка от хозяйки Тишки', 'A note from Tishka’s owner')}</b></summary>
     ${craftArt('signal', 1)}
-    <p>${tr('«Опять утащил мои нитки! Спасибо, что нашли Тишку. Вот как сделать свисток, которым я подзываю дворовых кошек».',
-      '“He’s been into my sewing basket again! Thanks for finding Tishka. Here’s how I made the whistle I use to call the courtyard cats.”')}</p>
+    ${bag.hasPaper?.('ownerNote') ? `<button data-examine="ownerNote">${tr('Осмотреть записку', 'Inspect note')}</button>` :
+      `<p>${tr('«Опять утащил мои нитки! Спасибо, что нашли Тишку. Вот как сделать свисток, которым я подзываю дворовых кошек».',
+      '“He’s been into my sewing basket again! Thanks for finding Tishka. Here’s how I made the whistle I use to call the courtyard cats.”')}</p>`}
     <button data-whistle-recipe>${tr('Сигнальный свисток', 'Signal whistle')}</button>
   </details>`
   const found = Object.keys(clues).filter(id => bag.tishkaTrail & trailBit[id])

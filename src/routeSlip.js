@@ -13,7 +13,7 @@ const punches = bag => {
     '<i' + (stops.includes(id) ? ' class="punched"' : '') + '>' + (i + 1) + '</i>').join('') + '</span>'
 }
 
-const seat = `<svg width="47" height="45" viewBox="0 0 52 50" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true">
+export const seat = `<svg width="47" height="45" viewBox="0 0 52 50" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true">
   <g stroke-width="2.3">
     <path d="m11 26 21 3 10-5-19-3zM11 26 8 7l12-4 3 18m-11 6-2 14m22-11 2 16m7-22 3 14M22 23l-1 12"/>
     <path d="M9 12 21 8M15 21l-1-10M11 26v3l21 4 10-5v-4"/>
@@ -43,7 +43,7 @@ const rod = `<path d="M0 0l4 .3-.2 27-4-.2z" fill="#fff6de"/>
   <path d="M1 4h2v6H1zm0 11h2v6H1z" stroke="#ac4327" fill="#ac4327"/>
   <path d="M4 1q6-2 15 1l-5 3 4 5q-7-3-14-1Z" stroke="#993525" fill="#c55937"/>`
 
-function sketch() {
+export function ridgeSketch() {
   const label = tr(`От зелёного самописца вдоль полосатых вешек с красными флажками к зелёной жестянке в пирамидке на обрыве. ${distance} м, ${heading}.`,
     `From the green recorder past striped poles with red flags to a green tin in the cliff cairn. ${distance} m at ${heading}.`)
   return `<svg class="ridgeSketch" viewBox="0 0 248 68" role="img" aria-label="${label}" fill="none" stroke="#304848"
@@ -85,23 +85,21 @@ function receipt(bits, s, bearingTo) {
   return slip(freight(), tr('Посылок — 1. Пассажиров — 1.', 'Parcels 1 · Passengers 1'),
     tr('Вместо подписи четыре вмятины. От самописца копия уехала на восток в зелёной жестянке.',
       'Four dents for a signature. The copy left the recorder heading east in a green tin.'),
-    sketch() + (bearingTo ? `<span class="ridgeBearing"><span>${place}</span><span>${bearingTo(at, true)}</span></span>` : ''))
+    ridgeSketch() + (bearingTo ? `<span class="ridgeBearing"><span>${place}</span><span>${bearingTo(at, true)}</span></span>` : ''))
 }
 
 function copy() {
-  return slip(tr('Копия', 'Carbon copy'), tr('За стул не расписывайся. Всю дорогу на мне сидел.', 'Don’t sign for the chair. It sat on me all the way up.'),
-    tr('Распишись за себя в тетради на вершине. Забери ночную посылку из другого бака. По квитанции в баке пробьют билет до любой твоей подписи.',
-      'Sign your own name in a summit book. Collect an overnight parcel at a different bin. With the receipt, any bin can issue a ticket to a place you signed.'),
-    tr('Срочная почта ходит без пассажиров.', 'Express freight carries no passengers.'), true)
+  return slip(tr('Копия', 'Carbon copy'), tr('За стул не расписывайся.', 'Don’t sign for the chair.'),
+    tr('Подпись на вершине. Ночная посылка из другого бака. Штамп в любом баке.',
+      'Summit signature. Overnight parcel from another bin. Stamp at any bin.'),
+    tr('Срочная почта без пассажиров.', 'Express · No passengers.'), true)
 }
 
-function transfer() {
+export function transferSketch() {
   const first = trail[1], length = metres(dispatchPoint, first), course = paperBearing(dispatchPoint, first)
   const label = tr(`От зелёного ящика на запад к жёлтому столбику 01. ${length} м, ${course}.`,
     `From the green box west to yellow post 01. ${length} m at ${course}.`)
-  return `<div class="transferStub">
-    <span>${tr('Пересадка', 'Transfer')}<b>${tr(...topOf('rovnoye').name)}</b></span>
-    <svg viewBox="0 0 190 54" role="img" aria-label="${label}" fill="none" stroke="#304848"
+  return `<svg viewBox="0 0 190 54" role="img" aria-label="${label}" fill="none" stroke="#304848"
         stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
       <path opacity=".5" d="M1 51l13-2 19 1m23-6 11 1 17-4m42 6 11-1 6 2 41-1"/>
       <path fill="#839293" d="M15 24h4v24h-4zM143 30h5v16h-5zm32 0h5v16h-5z"/>
@@ -118,7 +116,13 @@ function transfer() {
         <text x="17" y="24" fill="#203439">01</text>
         <text x="82" y="15" fill="currentColor">${length} ${tr('м', 'm')} · ${course}</text>
       </g>
-    </svg></div>`
+    </svg>`
+}
+
+function transfer() {
+  return `<div class="transferStub">
+    <span>${tr('Пересадка', 'Transfer')}<b>${tr(...topOf('rovnoye').name)}</b></span>
+    ${transferSketch()}</div>`
 }
 
 function pass(bag) {
@@ -149,19 +153,9 @@ export function routeRecord(s, bag, bearingTo) {
   return ''
 }
 
-export function notebookInsert(open) {
-  return `<button type="button" data-carbon aria-expanded="${open}" aria-controls="carbonLeaf">
-      <span>7–20</span>${open ? tr('Сложить листок', 'Fold the slip') : tr('Развернуть листок', 'Unfold the slip')}
-    </button>
-    <div id="carbonLeaf" ${open ? '' : 'hidden'}>${copy()}</div>`
-}
-
-export function receiptPanel(bits) {
-  return `<div class="collectionPanel slipPrinter"><h2>${tr('На дне посылки', 'Under the parcel')}</h2>
-    ${receipt(bits)}
-    <p>${knowsRoute(bits) ? tr('Номер совпал. Открыт горный маршрут.', 'Matching numbers. Summit line open.')
-      : tr('Квитанция в разделе «Цели».', 'Receipt filed under Objectives.')}</p>
-    <button class="pill accent" data-file-slip>${tr('Убрать квитанцию', 'Put receipt away')}</button></div>`
+export function notebookInsert(owned) {
+  return `<button type="button" data-carbon><span>7–20</span>${owned
+    ? tr('Достать копию', 'Hold your copy') : tr('Взять копию', 'Take a copy')}</button>`
 }
 
 export function stampDesk(s, bag, paid) {

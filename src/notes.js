@@ -38,6 +38,17 @@ function paint(g, note, i) {
   g.restore()
 }
 
+// Use the identical strokes and line breaks at reading distance.
+export function wallDetail(note) {
+  const page = document.createElement('canvas')
+  page.width = wide * 3
+  page.height = high * 3
+  const g = page.getContext('2d')
+  g.scale(3, 3)
+  paint(g, note, 0)
+  return page
+}
+
 // The lower edge of a sheet lifts a little. Writing stays flush with the wall.
 function sheet(note, i, down) {
   const position = [], normal = [], uv = [], index = []

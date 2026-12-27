@@ -65,7 +65,7 @@ export function returnObstacle(s, player, health, carrying, ticket = false) {
     return ticket === 'freight' ? tr('Тара хрупкая. Сначала поправься.', 'Fragile cargo. Recover before boarding.')
       : ticket ? tr('Бак принимает только целых свидетелей. Сначала поправься.',
       'The bin only accepts witnesses in one piece. Recover first.') : tr('Карта перевозит только целых пассажиров. Сначала отдохните и поправьтесь.', 'The map requires intact passengers. Rest and recover first.')
-  if (s.hold || carrying || s.cast || s.fling < Infinity || s.tied || s.offer || s.binoculars || heldItem(s) && s.food !== mapperId)
+  if (s.hold || carrying || s.cast || s.fling < Infinity || s.tied || s.offer || s.binoculars || heldItem(s) && !s.paper && s.food !== mapperId)
     return ticket ? tr('Сначала освободи руки. Талон подождёт.', 'Free your hands first. The ticket can wait.') : tr('Ручная кладь запрещена. Для себя карта сделала исключение.', 'Empty hands only. The map has made an exception for itself.')
   if (s.seat || s.seatMotion || s.ride || s.jump || s.stuck || s.struggle || s.swimming || s.wading ||
     s.onIce || s.onShoulders || s.press || s.stairStep || s.sunUpper || player.onRoof || player.reeling ||

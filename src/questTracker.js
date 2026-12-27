@@ -462,7 +462,11 @@ export function dayPlan(bits, s, bag, limit = 2) {
     const after = { down: clues.dispatch, wait: notch, collect: notch, meter: clues.weighed }[stage]
     if (close || bag.stampCount && (stage === 'collect' || stage !== 'wait' && area !== 'flat' && !station)) order.unshift('quarry')
     else order.push('quarry')
-    if (riding) {
+    if (stage === 'printer' && bag.hasPaper?.('waybill')) {
+      add('quarry', 0, ['Синяя копия.', 'Blue carbon.'], ['Осмотреть накладную', 'Inspect the waybill'])
+    } else if (stage === 'rim' && bag.hasPaper?.('workOrder')) {
+      add('quarry', 0, ['Печать карьера.', 'Quarry seal.'], ['Осмотреть наряд', 'Inspect the work order'])
+    } else if (riding) {
       add('quarry', 0, ['На талоне вместо адреса отправителя — весовая. На месте кассы нарисован бак.',
         'The sender’s address is the quarry scales. The ticket office looks suspiciously like a bin.'],
         ['Вернуться к весам по талону', 'Take the return ticket to a bin'])
@@ -565,6 +569,7 @@ export function questRows(bits, s, bag) {
 export function dayContext(s, bag) {
   return [neighbourhood(s), s.sharedJournal, bag.flashCell, bag.flashCell && flashAvailable(s, bag), bag.knows('bin'), bag.knows('bin') && !bag.parcel && bag.revision, bag.focusLead, canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
     s.watch?.day, bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.benchTicket, bag.knows('roll-back'), bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
+    bag.hasPaper?.('waybill'), bag.hasPaper?.('workOrder'), bag.hasPaper?.('duplicate'), bag.hasPaper?.('reply'),
     bag.claimStage, bag.knows('post-line'), bag.tokenOpen, bag.railway, bag.matched, bag.bay, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.receipt, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, s.partForecast?.id, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),
     bag.noted.devices.has(dialId), !!bag.portions(wireId), !!(bag.portions(mapperId) || bag.portions(hookId) || bag.portions(wireId) || bag.portions(dialId))].join()

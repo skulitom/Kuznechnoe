@@ -16,10 +16,13 @@ def exercise(p):
     until(p, 's.watch.day===2 && s.seated')
     get_up(p)
     collect_stack(p)
-    p.wait_for_selector('[data-keep-box]')
+    until(p, "s.phone.held==='freight'")
+    p.keyboard.press('r')
+    assert 'Alyonka' in p.locator('.looseSheet > svg').text_content()
+    p.click('[data-paper-action]')
     assert 'Alyonka' in p.inner_text('.boxManifest s')
     assert state(p)['phone']['freight'] == {'id': 'alenka', 'source': source}
-    p.click('[data-keep-box]')
+    p.click('#dismiss')
     go(p, 438, -99, 437, -100.6, 6)
     today(p)
     assert p.locator('[data-freight-ride]').count() == 1

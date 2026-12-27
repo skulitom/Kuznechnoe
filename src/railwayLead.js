@@ -1,5 +1,4 @@
 import { claimSymbol } from './claimDesk.js'
-import { boxStamp } from './freightLabel.js'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
 import { depot, planCoordinates } from './plazas.js'
@@ -49,14 +48,14 @@ export function railwayLabel(what, bag) {
   if (!what.tray) return tr('Поднять билет к вывеске', 'Hold ticket up to sign')
   if (bag.railway === 3) return tr('Забрать багажную бирку', 'Collect luggage tag')
   if (bag.railway === 2) return tr('Пробить обратный билет', 'Punch the return ticket')
-  return tr('Билет в лотке', 'Ticket in the tray')
+  return bag.railway ? tr('Достать билет', 'Hold your ticket') : tr('Взять билет из лотка', 'Take ticket from tray')
 }
 
-const sign = 'КУЗНЕЧНОЕ'
+export const sign = 'КУЗНЕЧНОЕ'
 export const holes = [0, 4, 5]
 const visible = holes.map(i => sign[i])
 const answer = [...visible].reverse().join('')
-const outline = () => {
+export const railSketch = () => {
   const slots = holes.map(i => i + 1).join(', ')
   const label = tr('Вывеска на двух столбах у красной электрички. Девять клеток. Отверстия в клетках ',
     'A sign on two posts beside a red train. Nine spaces. Holes in spaces ') + slots
@@ -77,8 +76,7 @@ const outline = () => {
 const overlay = () => `<div class="railOverlay" role="img" aria-label="${tr('В отверстиях слева направо ', 'Through the holes from the left ')}${visible.join(', ')}">${[...sign].map((letter, i) =>
   holes.includes(i) ? `<b>${letter}</b>` : `<span aria-hidden="true">${letter}</span>`).join('')}</div>`
 const direction = () => `<span class="railReturn" role="img" aria-label="${tr('Обратно. Стрелка влево.', 'Return. Arrow pointing left.')}">← ${tr('Обратно', 'Return')}</span>`
-const passName = () => tr('Бессрочный проездной', 'Lifetime rail pass')
-const file = () => tr('В раздел «Цели»', 'File under Objectives')
+export const passName = () => tr('Бессрочный проездной', 'Lifetime rail pass')
 const sketch = ['Кто-то нарисовал вывеску на платформе у красной электрички. Три дырки прямо на месте букв.',
   'Someone sketched the platform sign beside the red train. Three holes where the letters should be.']
 const imprint = ['На обороте проступил штамп той же кассы. Стрелка указывает влево.',
@@ -120,7 +118,7 @@ export function railwayNote(s, bag, bearingTo) {
         'Instant travel without a map. Stand outside, rested and empty-handed.')}</small></section>`
   }
   return `<section class="daySaves"><h3>${approach()}</h3>
-    ${bag.railway === 1 ? outline() : bag.railway === 2 ? overlay() + direction() : tr(...railwayTask(bag, s).detail)}</section>`
+    ${bag.railway === 1 ? railSketch() : bag.railway === 2 ? overlay() + direction() : tr(...railwayTask(bag, s).detail)}</section>`
 }
 
 const blank = () => tr('Сквозь дырки виден ещё один билет.', 'There’s a second ticket under this one.')
@@ -145,31 +143,6 @@ function punchPress(caption) {
     <button type="button" class="pill" data-clear>${tr('Новый бланк', 'New blank')}</button>`
 }
 
-function ticket(bag, icon, puzzle) {
-  const stage = bag.railway
-  const date = stage === 1 ? tr('Туда · Вт 23:59', 'Outbound · Tue 23:59') : tr('Обратно · Вт 06:00', 'Return · Tue 06:00')
-  const caption = tr('Кузнечное', 'Kuznechnoe') + ' · ' + date
-  if (puzzle) return punchPress(caption)
-  const title = stage === 3 ? passName() : stage === 1 ? tr('Билет в лотке', 'Ticket in the tray') : tr('На просвет', 'Against the light')
-  const line = stage === 1 ? tr('Багаж — 1. Пассажир утерян.', 'Bags 1 · Passenger missing.')
-    : stage === 3 ? tr('Кузнечное ⇄ Ваш подъезд', 'Kuznechnoe ⇄ Your doorstep')
-    : direction()
-  const detail = stage === 1 ? tr(...sketch) : stage === 3
-    ? tr('Багаж опознал вас. Проездной в разделе «Цели». Карта не нужна.',
-      'Your luggage has identified you. Find your pass under Objectives. No map required.')
-    : tr(...imprint)
-  const stamp = bag.matched && bag.claim?.mark && icon
-    ? `<span class="railMark" role="img" aria-label="${tr('Мой штамп с посылки', 'My parcel stamp')}">${claimSymbol(icon, bag.claim.mark, 20)}</span>` : ''
-  const clink = stage === 3 && bag.matched ? tr(' Под проездным звякнула бирка.', ' A tag clinked under the pass.') : ''
-  return `<h2>${title}</h2>
-    <div class="railTicket"><div class="railDate">${stamp}${caption}</div>
-      ${stage === 1 ? outline() : stage === 2 ? overlay() : ''}
-      <strong>${line}</strong>
-    </div>
-    <p>${detail}${clink}</p>
-    <button type="button" class="pill accent" data-file>${file()}</button>`
-}
-
 function baggage(bag, icon) {
   const mark = bag.claim?.mark
   const title = tr('Камера хранения', 'Left luggage')
@@ -177,16 +150,13 @@ function baggage(bag, icon) {
   return `<h2>${title}</h2><div class="railTicket">
     <div class="railDate">${tr('Кузнечное · Вт 05:59', 'Kuznechnoe · Tue 05:59')}</div>
     <strong>${tr('Пассажир · 1 место ручной клади', 'Passenger · 1 piece of hand luggage')}</strong>
-    <div class="railSlot" ${bag.bay ? 'data-issued' : ''}>
-      ${bag.bay ? tag + boxStamp() : `<button type="button" data-tag aria-label="${tr('Потянуть за бирку', 'Pull the tag')}">${tag}</button>`}
+    <div class="railSlot">
+      <button type="button" data-tag aria-label="${tr('Потянуть за бирку', 'Pull the tag')}">${tag}</button>
     </div></div>
-    ${bag.bay ? `<p>${tr('В каждом баке ещё одно место. Ночная почта возвращает коробку. А на лямке рюкзака появилась эта же бирка.',
-      'You have one more slot at every bin. The night post returns the box. There’s a matching tag on your backpack strap.')}</p>
-      <button type="button" class="pill accent" data-file>${file()}</button>`
-    : `<p role="status">${tr('Владелец багажа · посылка', 'Owner of luggage · parcel')}</p>`}`
+    <p role="status">${tr('Владелец багажа · посылка', 'Owner of luggage · parcel')}</p>`
 }
 
-export function openRailway({ s, bag, what, modal, dialog, blocked, sound, icon }) {
+export function openRailway({ s, bag, what, modal, dialog, blocked, sound, icon, receivePaper }) {
   if (blocked?.() || !near(s, bag, what)) return
   const failed = () => tr('Не удалось записать. Попробуй ещё раз.', 'Couldn’t save. Please try again.')
   const tag = bag.railway === 3
@@ -194,20 +164,19 @@ export function openRailway({ s, bag, what, modal, dialog, blocked, sound, icon 
     dialog(`<p role="status">${failed()}</p>`, 'railwayLead')
     return
   }
-  sound?.('rustle')
-  const puzzle = what.tray && bag.railway === 2
-  function show() {
-    const body = !what.tray && bag.railway === 1 ? ticketSlide(sign, holes)
-      : tag ? baggage(bag, icon) : ticket(bag, icon, puzzle && bag.railway === 2)
-    dialog(`<section class="railPage">${body}</section>`, 'railwayLead')
-    const page = modal.querySelector('.railPage')
-    modal.setAttribute('aria-label', page.querySelector('h2').textContent)
-    return page
+  const take = id => {
+    modal.close()
+    receivePaper(id, what)
   }
-  const page = show()
-  const fileAway = node => { node.querySelector('[data-file]').onclick = () => modal.close() }
+  if (what.tray && bag.railway === 1) return take('railTicket')
+  sound?.('rustle')
+  const body = !what.tray ? ticketSlide(sign, holes) : tag ? baggage(bag, icon)
+    : punchPress(tr('Кузнечное · Обратно · Вт 06:00', 'Kuznechnoe · Return · Tue 06:00'))
+  dialog(`<section class="railPage">${body}</section>`, 'railwayLead')
+  const page = modal.querySelector('.railPage')
+  modal.setAttribute('aria-label', page.querySelector('h2').textContent)
   if (!what.tray) {
-    fileAway(page)
+    page.querySelector('[data-file]').onclick = () => modal.close()
     const valid = strip => modal.open && modal.contains(strip) && !blocked?.() && near(s, bag, what)
     return slideTicket(page, holes, valid, () => {
       if (!bag.railwayStep(2, s.overnight?.gear)) {
@@ -215,9 +184,7 @@ export function openRailway({ s, bag, what, modal, dialog, blocked, sound, icon 
         return false
       }
       sound?.('clink')
-      const printed = show()
-      fileAway(printed)
-      printed.querySelector('[data-file]').focus({ preventScroll: true })
+      take('railTicket')
       return true
     })
   }
@@ -231,13 +198,10 @@ export function openRailway({ s, bag, what, modal, dialog, blocked, sound, icon 
         return
       }
       sound?.('clunk')
-      const issued = show()
-      fileAway(issued)
-      issued.querySelector('[data-file]').focus({ preventScroll: true })
+      take('luggageTag')
     }
     return
   }
-  if (!puzzle) return fileAway(page)
   const buttons = [...page.querySelectorAll('[data-punch]')]
   const discs = page.querySelectorAll('.railCatch i'), feed = page.querySelector('[data-feed]')
   let stamps = ''
@@ -272,8 +236,6 @@ export function openRailway({ s, bag, what, modal, dialog, blocked, sound, icon 
       return newBlank(tr('Чужой багаж. Компостер съел улики.', 'Wrong luggage. The punch ate the evidence.'))
     if (!bag.railwayStep(3, s.overnight?.gear)) return newBlank(failed())
     sound?.('clunk')
-    const issued = show()
-    fileAway(issued)
-    issued.querySelector('[data-file]').focus({ preventScroll: true })
+    take('railTicket')
   }
 }

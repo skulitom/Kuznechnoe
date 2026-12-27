@@ -5,7 +5,8 @@ import { english, toggleLanguage } from '../src/language.js'
 import { pocket, stampPrice } from '../src/pocket.js'
 import { clues, questBits } from '../src/questTracker.js'
 import { collectionPanel } from '../src/collection.js'
-import { routeRecord, receiptPanel, notebookInsert, paperBearing } from '../src/routeSlip.js'
+import { travelPaper } from '../src/travelPaper.js'
+import { routeRecord, ridgeSketch, notebookInsert, paperBearing } from '../src/routeSlip.js'
 import { dispatchPoint, trail } from '../src/quarryPath.js'
 import { topOf, tops } from '../src/summitPlan.js'
 import { surveyPoint } from '../src/surveyPlan.js'
@@ -34,10 +35,9 @@ test('no paper leaks before installation, and the two partial records have disti
     assert.match(slip, /1\.1 km/)
     assert.doesNotMatch(slip, /[Pp]unch|[Пп]робить/)
     assert.match(note(clues.receipt | questBits({ surveyOn: true }, bag), topOf('cliff')), /1\.1 km/)
-    assert.match(receiptPanel(clues.receipt), /data-file-slip/)
     assert.match(note(clues.copy), english ? /Express/ : /Срочная/)
-    assert.match(notebookInsert(false), /aria-expanded="false"/)
-    assert.match(notebookInsert(true), /aria-expanded="true"/)
+    assert.match(notebookInsert(false), english ? /Take a copy/ : /Взять копию/)
+    assert.match(notebookInsert(true), english ? /Hold your copy/ : /Достать копию/)
     assert.match(note(all), /0 \/ 12/)
     toggleLanguage()
   }
@@ -48,8 +48,10 @@ test('the printed course stays fixed while the personal bearing changes at the r
   const started = clues.receipt, checked = started | questBits({ surveyOn: true }, bag)
   const bearing = at => at === surveyPoint ? '1600 m · N' : '192 m · SE'
   for (let i = 0; i < 2; i++) {
-    const print = receiptPanel(started)
-    const sketch = print.match(/<svg class="ridgeSketch"[^]+?<\/svg>/)[0]
+    const print = travelPaper('receipt', state(started), bag).front
+    const sketch = ridgeSketch()
+    assert.match(print, /ridgeSketch/)
+    assert.match(print, /096°/)
     assert.match(sketch, english ? /role="img" aria-label="[^"]*striped poles with red flags[^"]*green tin/ :
       /role="img" aria-label="[^"]*полосатых вешек с красными флажками[^"]*зелёной жестянке/)
     assert.ok(sketch.includes(english ? '247 m · 096°' : '247 м · 096°'))

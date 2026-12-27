@@ -220,13 +220,14 @@ import { faxOrigin, printerApproach, printerTarget, printerTray, tokenTarget } f
 import { isPaper } from './paperPlan.js'
 import { hasLight } from './wornTools.js'
 import { scalePoint } from './quarryPath.js'
-import { matchStep, nextSheet, scaleMarks, spareJaw, syncSpareJaw, worksLabel, worksSheet, worksTarget } from './quarryShift.js'
+import { matchStep, scaleMarks, spareJaw, syncSpareJaw, worksLabel, worksSheet, worksTarget } from './quarryShift.js'
 import './quarryShift.css'
 import { openCarbon } from './shiftCarbon.js'
 import './shiftCarbon.css'
 import { copyPaper, copyTitle, useCopy } from './carbonStop.js'
 import './carbonStop.css'
 import { sketchTarget } from './readSketch.js'
+import { wallDetail } from './notes.js'
 import { boardBench } from './benchTicket.js'
 import { benchFare, clues, knowsRoute, knowsWorkshop, mountQuest, overnight, quarryStage, questBits, questMask } from './questTracker.js'
 import './questTracker.css'
@@ -247,8 +248,8 @@ import { canRest, cans, canTall, isCan, nozzles } from './sprayPlan.js'
 import { fireworks, grip as rocketGrip, nearbyThing } from './fireworks.js'
 import { thick, tossPlay } from './toss.js'
 import { openings } from './bins.js'
-import { binKey, collectionPanel, collectionStop, postmarkButton } from './collection.js'
-import { notebookInsert, receiptPanel } from './routeSlip.js'
+import { binKey, collectionPanel, collectionStop } from './collection.js'
+import { notebookInsert } from './routeSlip.js'
 import './routeSlip.css'
 import './collection.css'
 import { boardFreight, collectParcel, freightPaper } from './freightRide.js'
@@ -257,6 +258,7 @@ import './postmarkDesk.css'
 import { openPostmarks } from './postmarkDesk.js'
 import { mailCall } from './mailNotice.js'
 import { openClaim, claimLabel } from './claimDesk.js'
+import { lidPaper } from './claimPaper.js'
 import './claimDesk.css'
 import { railwayTarget, railwayLabel, openRailway } from './railwayLead.js'
 import './railwayLead.css'
@@ -294,6 +296,8 @@ import { partForecast } from './partForecast.js'
 import { isPart } from './partPlan.js'
 import { dryBurs, handful, isFind, mouthful } from './foragePlan.js'
 import { pickerBlocks } from './pickerPlan.js'
+import { instrumentLabel, instrumentTarget, readInstrument } from './instrumentPaper.js'
+import './instrumentPaper.css'
 import { Mushroom } from './mushroomIcon.js'
 import { dandelionPlay } from './dandelion.js'
 import { remedyPlay } from './remedy.js'
@@ -542,7 +546,11 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get receiver() { return bag.receiver },
   get claimStage() { return bag.claimStage },
   get hasFax() { return bag.hasPaper('fax') },
-  get replyFrom() { return this.claimStage === 'posted' || this.overnight?.gear ? bag.replyFrom : undefined },
+  get hasReply() { return bag.hasPaper('reply') },
+  get replyFrom() {
+    if (this.claimStage === 'posted') return bag.hasPaper('duplicate') ? undefined : bag.replyFrom
+    return this.overnight?.gear ? bag.replyFrom : undefined
+  },
   get checkedDate() { return bag.checkedDate },
   get claimMark() { return bag.claim.mark },
   get pencil() { return bag.pencil },
@@ -561,7 +569,10 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get weighbill() { return bag.weighbill },
   get benchFare() { return benchFare(this.discoveries, bag) },
   get hasMail() { return bag.hasMail },
-  get hasEarnings() { return bag.hasEarnings },
+  get hasNotice() { return bag.hasPaper('mail') },
+  get hasWaybill() { return bag.hasPaper('waybill') },
+  get hasBenchTicket() { return bag.hasPaper('benchTicket') },
+  get hasEarnings() { return bag.hasEarnings && !bag.hasPaper('earnings') },
   get stampCount() { return bag.stampCount },
   get sighted() { return bag.fitted('lens') },
   get padded() { return bag.fitted('felt') && bag.shoes === 'felt' },
@@ -1708,6 +1719,7 @@ function handleCopy(button, map = false) {
   }
   drawPins = pins()
   dirty = true
+  if (result.copied && !map) receivePaper('carbonCopy')
   if (result.at) {
     modal.close()
     travel({ ...result.at, flashlight: s.flashlight }, map)
@@ -1904,7 +1916,9 @@ function trailTarget() {
 function pickupTarget() {
   return friends && (tosses?.aimed() ?? nearbyThing(friends.drops, s, player, friends.slot) ?? tosses?.top())
 }
+let lastSheet
 function putInHand(item, pickup, origin) {
+  if (item !== 'fax' && isPaper(item)) lastSheet = item
   if (item) stowLaser()
   if (item && s.seat?.cycle) cycling.park()
   if (s.binoculars) lowerLens()
@@ -1926,6 +1940,25 @@ function take(item, gained, origin) {
   if (!gained && before !== after) ambience.forage(after ? 'drawItem' : 'stowItem', s)
   belt.show(item ? 2400 : 1500, gained)
 }
+function receivePaper(id, origin, data) {
+  if (!story() || !isPaper(id) || turningDay || s.mode !== 'walk') return false
+  const fresh = !bag.hasPaper(id)
+  if (fresh && !bag.takePaper(id, data)) {
+    tell(tr('Не удалось взять листок. Попробуйте ещё раз.', 'Couldn’t take the paper. Try again.'))
+    return false
+  }
+  if (s.paper !== id) {
+    ambience.forage('rustle', origin ?? s)
+    take(id, fresh || origin ? { [id]: 1 } : undefined, origin)
+  }
+  return true
+}
+
+function paperAction(id) {
+  if (!story() || turningDay || friends.waiting || s.mode !== 'walk' || !bag.hasPaper(id)) return
+  return claimPaperAction(id) ?? travelPaperAction(id) ?? worksPaperAction(id)
+}
+
 function letGo() {
   nibbling = false
   meals?.release()
@@ -1947,6 +1980,10 @@ function endPress() {
 // the next one, and after the last the hand is empty. Cassettes have keys of their own for that.
 function toggleItem(id) {
   if (world.cats.petting) return
+  if (id === 'papers') {
+    const next = s.paper && s.paper !== 'fax' ? s.paper : bag.hasPaper(lastSheet) ? lastSheet : bag.papers.find(i => i !== 'fax')
+    return next ? toggleItem(next) : belt.show()
+  }
   if (isPaper(id)) return bag.hasPaper(id) && take(s.paper === id ? null : id)
   if (shared(id)) {
     const all = carried(s, bag).filter(i => i.slot === id).map(i => i.id), at = all.indexOf(s.food)
@@ -2353,7 +2390,7 @@ const providers = [
   },
   () => hatchTarget(s, walkEye, offBy),
   () => !care?.pending && aid?.target(offBy),
-  () => feederTarget(s, walkEye()),
+  () => instrumentTarget(s, walkEye(), world, offBy),
   // The telephone and the helmets in the control house of the substation.
   () => {
     const what = powerHouse.inside(s.x, s.z) && houseAction(s, walkEye(), friends?.others.map(heldHelmet))
@@ -2542,8 +2579,43 @@ function collectionAvailable() {
   return s.neural && s.overnight?.gear && !s.ride && !s.jump && !s.hold && !s.onShoulders && !s.cast && s.fling === Infinity
 }
 
+function stationDesk(what) {
+  openRailway({ s, bag, what, modal, dialog, icon, receivePaper,
+    sound: id => ambience.forage(id, what), blocked: () => turningDay || friends.waiting })
+}
+
+function travelPaperAction(id) {
+  if (turningDay || friends.waiting || s.mode !== 'walk') return
+  if (id === 'railTicket' || id === 'postmarks' && bag.railway === 3) {
+    const at = railwayTarget(s, bag, walkEye, offBy)?.what
+    if (at && (!at.tray || bag.railway >= 2)) return { name: railwayLabel(at, bag), run: () => stationDesk(at) }
+  }
+  if ((id === 'postmarks' || id === 'receipt') && collectionAvailable() && !s.seat) {
+    const bin = tosses.opening()
+    if (!bin || !(bag.postmarks.night || bag.postmarks.express)) return
+    return { name: tr('Штемпели', 'Postmarks'), run: () => checkPostmarks(bin) }
+  }
+  if (id === 'freight' && bag.freight) return {
+    name: tr('Посадка', 'Boarding'),
+    run() {
+      if (turningDay || friends.waiting || s.mode !== 'walk') return
+      const label = freightPaper(s, bag, collectionBins)
+      if (!label) return
+      if (s.paper === 'freight') take(null)
+      const blocked = returnBlocked('freight')
+      const title = tr('Обратная тара', 'Returnable packaging')
+      dialog(`<section class="collectionPanel slipPrinter"><h2>${title}</h2>${label}</section>`, 'collection')
+      modal.setAttribute('aria-label', title)
+      modal.querySelector('[data-freight-ride]').onclick = () => {
+        const problem = rideInParcel(blocked || null)
+        if (problem) modal.querySelector('[data-freight-status]').textContent = problem
+      }
+    },
+  }
+}
+
 function checkPostmarks(bin) {
-  const valid = () => modal.open && !turningDay && !friends.waiting && collectionAvailable() &&
+  const valid = () => s.mode === 'walk' && !turningDay && !friends.waiting && collectionAvailable() &&
     !s.seat && tosses.opening() === bin
   if (!valid()) return modal.close()
   openPostmarks({
@@ -2604,6 +2676,7 @@ function openCollection(bin, paid, reserved) {
       ambience.forage('clunk', bin)
       drawPins = pins()
       dirty = true
+      receivePaper('summitPass', bin)
       openCollection(bin, button.dataset.stamp, panel.querySelector('input[value=night]')?.checked)
       return
     }
@@ -2624,20 +2697,7 @@ function openCollection(bin, paid, reserved) {
         return fail(tr('Проверь место в сумке. Отправление осталось в баке.', 'Check your bag space. The bin still has your parcel.'))
     } else return
     const early = flash || id && !nightOnly && expressAvailable(s, bag) && bag.expedite(s.overnight.gear)
-    if (!hadSlip && bag.receipt) {
-      friends.discover(clues.receipt)
-      friends.moved(true)
-      dirty = true
-      ambience.forage('rustle', bin)
-      dialog(receiptPanel(s.discoveries | clues.receipt), 'collection')
-      modal.setAttribute('aria-label', tr('Квитанция', 'Receipt'))
-      const file = modal.querySelector('[data-file-slip]')
-      file.insertAdjacentHTML('beforebegin', postmarkButton(bag, icon))
-      modal.querySelector('[data-check-post]').onclick = () => checkPostmarks(bin)
-      file.onclick = () => modal.close()
-      file.focus({ preventScroll: true })
-      return
-    }
+    if (!hadSlip && bag.receipt) friends.discover(clues.receipt)
     ambience.forage('clunk', bin)
     friends.moved(true)
     dirty = true
@@ -2647,33 +2707,15 @@ function openCollection(bin, paid, reserved) {
       return
     }
     modal.close()
-    if (bag.freight && hadBox !== bag.freight.source) {
-      const label = freightPaper(s, bag, collectionBins)
-      if (label) {
-        const blocked = returnBlocked('freight')
-        const title = tr('Обратная тара', 'Returnable packaging')
-        dialog(`<section class="collectionPanel slipPrinter"><h2>${title}</h2>
-          <p>${tr('Посылка в сумке. Обратно коробка поедет с пассажиром.',
-            'Your parcel is in your bag. The empty box takes one passenger back.')}</p>
-          ${label}<button class="pill accent" data-keep-box>${tr('Оставить бирку в «Целях»', 'Keep tag in Objectives')}</button></section>`, 'collection')
-        modal.setAttribute('aria-label', title)
-        const keep = modal.querySelector('[data-keep-box]')
-        keep.focus({ preventScroll: true })
-        keep.onclick = () => modal.close()
-        modal.querySelector('[data-freight-ride]').onclick = () => {
-          const problem = rideInParcel(blocked || null)
-          if (problem) modal.querySelector('[data-freight-status]').textContent = problem
-        }
-        return
-      }
-    }
+    if (bag.freight && hadBox !== bag.freight.source) return receivePaper('freight', bin)
+    if (!hadSlip && bag.receipt) return receivePaper('receipt', bin)
+    if (!hadExpress && bag.postmarks.express) return receivePaper('postmarks', bin)
     tell(flash ? tr('Вспышка. Выдано право забрать посылку в другом баке. Солнце на месте.',
       'Flash accepted. Collect at a different bin. Sunrise has been excused.')
       : early ? tr('Уже доставлено. Заберите в другом баке. Ожидание отменено за ненадобностью.',
       'Delivered. Collect at any other bin. Waiting has been declared redundant.')
       : id && nightOnly ? tr('Ночная почта. Раньше утра не будить.', 'Night post. Do not disturb before dawn.')
       : id ? tr('Выемка ночью. Выдача с 06:00 в другом баке.', 'Night pickup. Collect at a different bin from 06:00.')
-      : !hadExpress && bag.postmarks.express ? tr('Срочная почта. На крышке остался оттиск.', 'Express delivery. A postmark remains on the lid.')
       : !parcel.ready ? tr('Отправка отменена. Вчерашний день уведомят.', 'Dispatch cancelled. Yesterday will be notified.')
       : tr('Выдано. Во всех остальных баках одновременно закончилось.', 'Collected. Every other bin just ran out.'))
   }
@@ -2697,20 +2739,46 @@ function useFeeder(what) {
   })
 }
 
+function worksPaperAction(id) {
+  const valid = () => !turningDay && !friends.waiting && s.mode === 'walk' && s.overnight?.gear &&
+    s.benchFare === 'tray' && bag.hasPaper('benchTicket')
+  if (id !== 'benchTicket' || !valid()) return
+  return { name: tr('Оторвать талон', 'Tear off ticket'), run() {
+    if (!valid()) return
+    if (!bag.changeTicket('held', true)) return tell(tr('Не удалось сохранить. Попробуй ещё раз.', 'Couldn’t save. Try again.'))
+    receivePaper('benchTicket')
+    tell(tr('Посадка у любого работающего бака.', 'Board at any active bin.'))
+  } }
+}
+
 function openWorks(kind, at) {
+  if (turningDay || friends.waiting || s.mode !== 'walk') return
+  if (kind === 'dispatch' && quarryStage(s.discoveries, bag)) {
+    if (worksTarget(s, walkEye, offBy)?.what !== kind) return
+    const owned = bag.hasPaper('workOrder')
+    if (receivePaper('workOrder') && owned) examine()
+    return
+  }
+  const atPrinter = () => printerTarget(s, walkEye, offBy)?.what === kind
+  if (kind === 'printer' || kind === 'mail' || kind === 'earnings' || kind === 'ticket') {
+    if (!atPrinter() || kind === 'ticket' && !s.overnight?.gear) return
+    if (kind !== 'printer' || bag.weighbill !== 3) {
+      const sheet = kind === 'printer' ? 'waybill' : kind === 'ticket' ? 'benchTicket' : kind
+      return receivePaper(sheet, faxOrigin)
+    }
+  }
   let step = 3, bits = s.discoveries
   function discover(bit) {
     friends.discover(bit)
     bits |= bit
     dirty = true
   }
-  if (kind === 'dispatch' && quarryStage(bits, bag) === 'rim') discover(clues.dispatch)
   ambience.forage(kind === 'scale' ? 'clunk' : 'rustle', at, .7)
   dialog('<div class="worksPage"></div>', 'quarryWorks')
   const page = modal.querySelector('.worksPage')
   const spare = () => kind === 'scale' && s.sharedJournal && spareJaw(bits, friends.others)
   function render() {
-    page.innerHTML = worksSheet(kind, bits, bag, step, s.sharedJournal, collectionBins, s)
+    page.innerHTML = worksSheet(kind, bits, bag, step, s.sharedJournal)
     const second = page.querySelector('[data-second]')
     if (second) syncSpareJaw(second, bits, friends.others)
     modal.setAttribute('aria-label', page.querySelector('h2').textContent)
@@ -2723,44 +2791,25 @@ function openWorks(kind, at) {
     note.hidden = false
     note.textContent = tr('Не удалось записать. Попробуй ещё раз.', 'Couldn’t save. Please try again.')
   }
-  if (kind === 'printer' && bag.weighbill === 2 && !bag.fileWeighing(3)) {
-    render()
-    failed()
-    page.querySelector('[data-leave]').onclick = () => modal.close()
-    return
-  }
   render()
   page.onclick = e => {
     const button = e.target.closest('button')
     if (!button || !modal.open || !modal.contains(button) || turningDay || friends.waiting) return
     const cmd = button.dataset
     if ('leave' in cmd) return modal.close()
-    if ('nextSheet' in cmd) {
-      const next = nextSheet(kind, s.discoveries, bag)
-      if (!next) return modal.close()
-      kind = next
-      ambience.forage('rustle', at)
-      render()
-      modal.scrollTop = 0
-      page.querySelector('[data-next-sheet]')?.focus({ preventScroll: true })
-      return
-    }
     bits |= s.discoveries
     const stage = quarryStage(bits, bag)
-    if (kind === 'ticket' && 'tearTicket' in cmd) {
-      if (s.benchFare !== 'tray' || !s.overnight?.gear || printerTarget(s, walkEye, offBy)?.what !== 'ticket')
-        return modal.close()
-      if (!bag.changeTicket('held', true)) return failed()
-      ambience.forage('rustle', at)
-      render()
-      page.querySelector('[data-leave]').focus({ preventScroll: true })
-    } else if (kind === 'printer' && bag.weighbill === 3 && 'carbonRoll' in cmd) {
+    if (kind === 'printer' && bag.weighbill === 3 && 'carbonRoll' in cmd) {
+      if (!atPrinter()) return modal.close()
       bag.learn('roll-back')
       ambience.forage('rustle', at)
       openCarbon({ page, bag, failed,
-        valid: () => modal.open && modal.contains(page) && !turningDay && !friends.waiting && bag.neural,
+        valid: () => modal.open && modal.contains(page) && !turningDay && !friends.waiting && bag.neural && atPrinter(),
         sound: id => ambience.forage(id, at),
-        printed: () => { dirty = true },
+        printed: () => {
+          modal.close()
+          receivePaper('counterfoil', faxOrigin)
+        },
         back: () => {
           render()
           page.querySelector('[data-carbon-roll]')?.focus({ preventScroll: true })
@@ -2773,16 +2822,19 @@ function openWorks(kind, at) {
         if (meter) useFeeder(meter.what)
         return
       }
-      if (!cmd.shift) return
+      if (!cmd.shift || !feederTarget(s, walkEye())) return
       step = Math.max(0, Math.min(6, step + Number(cmd.shift)))
       if (step === matchStep(bits)) {
         if (!bag.fileWeighing(2)) return failed()
         ambience.forage('clunk', at)
-      } else ambience.forage('clink', at, .45)
+        modal.close()
+        return receivePaper('meterStrip')
+      }
+      ambience.forage('clink', at, .45)
       render()
       const next = page.querySelector('[data-shift="' + cmd.shift + '"]:enabled') || page.querySelector('[data-shift]:enabled')
       if (next) next.focus({ preventScroll: true })
-    } else if (kind === 'scale') {
+    } else if (kind === 'scale' && worksTarget(s, walkEye, offBy)?.what === kind) {
       if (cmd.chip && (stage === 'down' || stage === 'wait' && cmd.chip === spare())) {
         discover(cmd.chip === 'left' ? clues.left : clues.right)
         ambience.forage('clunk', at)
@@ -2790,7 +2842,8 @@ function openWorks(kind, at) {
         if (!bag.fileWeighing()) return failed()
         discover(clues.weighed)
         drawPins = pins()
-        ambience.forage('rustle', at)
+        modal.close()
+        return receivePaper('rubbing')
       }
       render()
     }
@@ -2826,6 +2879,47 @@ function useCarbonDoor(door) {
   bag.learn('carbon-door')
   friends.moved(true)
   ambience.forage('clink', s, .65)
+}
+
+function claimInReach(kind, what) {
+  if (turningDay || friends.waiting || s.hasToken || s.mode !== 'walk' || s.seat) return false
+  if (kind === 'claim') return !!what && tosses.opening() === what
+  if (kind === 'tune') return shiftTarget(s, world.H, offBy)?.kind === kind
+  return printerTarget(s, walkEye, offBy)?.what === what
+}
+
+function claimPaperAction(id) {
+  if (id === 'envelope') {
+    const lid = tosses.opening()
+    if (claimInReach('claim', lid)) return {
+      name: tr('Подписать и отправить', 'Mark and send'), run: () => showClaim('claim', lid, lid),
+    }
+  }
+  if (id === 'reply' && claimInReach('slip', id)) return {
+    name: tr('Положить на стол', 'Lay on desk'), run: () => showClaim('slip', id, printerTray),
+  }
+  if (id === 'duplicate' && claimInReach('tune')) {
+    const { at, what } = shiftTarget(s, world.H, offBy)
+    return { name: claimLabel('tune', s.claimStage), run: () => showClaim('tune', what, at) }
+  }
+}
+
+function showClaim(kind, what, at) {
+  syncTube = openClaim({ kind, what, bag, day: s.watch.day, icon, modal, dialog: walkDialog,
+    empties: tosses.empties(), tidy: () => tosses.tidy(),
+    deskLight: () => powered(s) ? lampOn(s, 'desk') : null,
+    torch: () => s.deskBeam,
+    switchDesk() { toggleLamp(s, 'desk'); dirty = true },
+    sound: id => ambience.forage(id, at),
+    knock() {
+      const next = collectionStop(collectionBins, what, { ready: true, source: binKey(what) })
+      if (!next) return
+      // Distant knocks travel up the pipe from the direction of the reply.
+      const k = Math.min(1, 6 / Math.hypot(what.x - next.x, what.z - next.z))
+      s.knock = { age: 0, day: s.watch.day, key: binKey(next), x: what.x + k * (next.x - what.x),
+        z: what.z + k * (next.z - what.z), y: what.y + k * (next.y - what.y) }
+    },
+    valid: () => claimInReach(kind, what) })
 }
 
 function interact(expected) {
@@ -2982,31 +3076,16 @@ function interact(expected) {
   }
   else if (kind === 'rope') useRope(what)
   else if (kind === 'heavy') heavy.use(what)
-  else if (kind === 'railway') {
-    openRailway({ s, bag, what, modal, dialog, icon, sound: id => ambience.forage(id, at), blocked: () => turningDay || friends.waiting })
-  } else if (kind === 'slip' && what === 'fax') {
-    if (turningDay || friends.waiting || printerTarget(s, walkEye, offBy)?.what !== what) return
-    if (!bag.takePaper(what)) return tell(tr('Не удалось сохранить. Факс остался в лотке.', 'Couldn’t save. The fax is still in the tray.'))
-    ambience.forage('rustle', at)
-    take(what, { [what]: 1 }, faxOrigin)
-  } else if (kind === 'slip' || kind === 'claim' || kind === 'tune') {
-    syncTube = openClaim({ kind, what, bag, day: s.watch.day, icon, modal, dialog: walkDialog,
-      empties: tosses.empties(), tidy: () => tosses.tidy(),
-      deskLight: () => powered(s) ? lampOn(s, 'desk') : null,
-      torch: () => s.deskBeam,
-      switchDesk() { toggleLamp(s, 'desk'); dirty = true },
-      sound: id => ambience.forage(id, at),
-      knock() {
-        const next = collectionStop(collectionBins, what, { ready: true, source: binKey(what) })
-        if (!next) return
-        // Distant knocks travel up the pipe from the direction of the reply.
-        const k = Math.min(1, 6 / Math.hypot(what.x - next.x, what.z - next.z))
-        s.knock = { age: 0, day: s.watch.day, key: binKey(next), x: what.x + k * (next.x - what.x),
-          z: what.z + k * (next.z - what.z), y: what.y + k * (next.y - what.y) }
-      },
-      valid: () => !turningDay && !friends.waiting && !s.hasToken && s.mode === 'walk' && !s.seat &&
-        (kind === 'claim' ? tosses.opening() === what : kind === 'tune' ? shiftTarget(s, world.H, offBy)?.kind === kind :
-          printerTarget(s, walkEye, offBy)?.kind === kind) })
+  else if (kind === 'railway') stationDesk(what)
+  else if (kind === 'slip' || kind === 'claim' || kind === 'tune') {
+    if (!claimInReach(kind, what)) return
+    const id = kind === 'slip' ? what : kind === 'claim' && lidPaper(bag, what)
+    if (!id) showClaim(kind, what, at)
+    else if (!bag.hasPaper(id)) receivePaper(id, kind === 'slip' ? faxOrigin : at, id === 'duplicate' ? binKey(what) : undefined)
+    else {
+      if (s.paper !== id) take(id)
+      inspector.open(id)
+    }
   } else if (kind === 'hatch') {
     if (turningDay || friends.waiting || hatchTarget(s, walkEye, offBy)?.what !== what) return
     reachOut()
@@ -3021,13 +3100,13 @@ function interact(expected) {
     if (!paid) return refuse()
     ambience.forage('clink', at)
     syncNotebook()
-    tell('+' + money(paid) + ' · ' + (s.hatchMask === 3
-      ? tr('Оба рукава сошлись на комнатной температуре.', 'Both sleeves have agreed on room temperature.')
-      : tr('Латунный талон втянулся в шов.', 'The seam swallowed the brass ticket.')))
+    receivePaper('coupons', at)
+    tell('+' + money(paid))
   } else if (kind === 'anomaly') {
     const day = s.watch.day
     openLoop({ id: what, bag, modal, icon, sound: id => ambience.forage(id, at, .4),
       dialog: walkDialog,
+      takeSlip: () => receivePaper('impressions', at),
       valid: () => !turningDay && !friends.waiting && s.watch.day === day &&
         anomalyTarget(s, player, walkEye(), reduced)?.what === what,
       recorded() {
@@ -3040,7 +3119,7 @@ function interact(expected) {
   } else if (kind === 'calendar') {
     if (turningDay || friends.waiting || !calendarTarget(s, walkEye, offBy) ||
         !bag.tearPage(s.watch.day, s.routine.departed)) return
-    ambience.forage('rustle', at)
+    receivePaper('calendarLeaf', at)
     s.routine.turnPage()
     dirty = true
   } else if (kind === 'thread') {
@@ -3064,14 +3143,30 @@ function interact(expected) {
       tell(tr('Латунный жетон · В сумке', 'Brass token · In your bag'))
     }
   } else if (kind === 'sketch') {
-    if (turningDay) return
+    if (turningDay || friends.waiting || sketchTarget(s, walkEye, offBy)?.what !== what) return
+    const page = wallDetail(what), id = 'tracing-' + what.id
+    const label = tr(...what.words).replaceAll('/', ' ')
+    walkDialog(`<figure data-wall-writing="${what.id}"><figcaption>${label}</figcaption></figure>`, 'wallReading')
+    const frame = modal.querySelector('figure')
+    modal.setAttribute('aria-label', label)
+    page.setAttribute('aria-hidden', 'true')
+    frame.prepend(page)
     if (what.sketch) {
       if (what.id === 'air') bag.observeDate(s.watch.day)
       friends.discover(clues[what.id])
+      const copy = document.createElement('button')
+      copy.textContent = bag.hasPaper(id) ? tr('Достать копию', 'Hold tracing') : tr('Снять копию', 'Take tracing')
+      copy.onclick = () => {
+        if (modal.open && frame.isConnected && !friends.waiting && sketchTarget(s, walkEye, offBy)?.what === what &&
+            receivePaper(id, at)) modal.close()
+      }
+      frame.append(copy)
     }
-    tell(sign([NotebookPen], tr(...what.words).replaceAll('/', ' ')), 5400)
   } else if (kind === 'quarry') {
     if (!turningDay && !friends.waiting) openWorks(what, at)
+  } else if (kind === 'instrument') {
+    if (turningDay || friends.waiting || instrumentTarget(s, walkEye(), world, offBy)?.what !== what) return
+    readInstrument(what, s, modal, walkDialog)
   } else if (kind === 'feeder') {
     if (turningDay || feederTarget(s, walkEye())?.what !== what) return
     friends.discover(clues.meter)
@@ -3159,19 +3254,18 @@ function writeNotebook(by) {
   // Whoever is reading further up stays there while a friend writes.
   const place = by === 'friend' && page.scrollTop + page.clientHeight < page.scrollHeight - 8 ? page.scrollTop : null, reading = !!page && document.activeElement === page
   held.innerHTML = notebookPage({ top, level: player.surface(top.x, top.z), entries: summits.entries(id), mine: summits.mine, ready: summits.ready(id), named: !!tuning.name })
-  insertSketch(held, id, bag, () => readingNotebook() && !turningDay && !friends.waiting, kind => ambience.forage(kind, s))
+  const canRead = () => readingNotebook() && !turningDay && !friends.waiting
+  insertSketch(held, id, bag, canRead, kind => ambience.forage(kind, s), () => {
+    if (story()) receivePaper('summitSketch', top)
+  })
   if (onFoot() && id === 'cliff' && bag.neural) {
-    const expanded = held.dataset.carbonOpen === 'yes'
-    held.querySelector('h2').insertAdjacentHTML('afterend', '<div class="paperFold">' + notebookInsert(expanded) + '</div>')
-    const fold = held.querySelector('.paperFold')
-    fold.onclick = e => {
-      if (turningDay || !readingNotebook() || !e.target.closest('[data-carbon]')) return
-      const show = held.dataset.carbonOpen !== 'yes'
-      if (show) friends.discover(clues.copy)
-      ambience.forage('rustle', s)
-      held.dataset.carbonOpen = show ? 'yes' : 'no'
-      fold.innerHTML = notebookInsert(show)
-      fold.querySelector('[data-carbon]').focus({ preventScroll: true })
+    held.querySelector('h2').insertAdjacentHTML('afterend',
+      '<div class="paperFold">' + notebookInsert(bag.hasPaper('summitCopy')) + '</div>')
+    held.querySelector('[data-carbon]').onclick = () => {
+      if (!canRead() || !bag.neural) return
+      if (!receivePaper('summitCopy', top)) return
+      friends.discover(clues.copy)
+      modal.close()
     }
   }
   const lines = held.querySelector('ol')
@@ -3233,7 +3327,7 @@ function syncDoor() {
   if (key.textContent !== press) key.textContent = press
   button.classList.toggle('pad', press === 'X')
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || tape?.act === 'wait' || strip === 'busy' || !!world?.cats.petting)
-  button.classList.toggle('inspect', !!is('anomaly') || !!is('sketch') || !!is('quarry') || action === 'diagram' || action === 'tv' || action === 'computer')
+  button.classList.toggle('inspect', !!is('instrument') || !!is('anomaly') || !!is('sketch') || !!is('quarry') || action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
   button.classList.toggle('gather', !!(strip || paw || bin || is('feeder') || is('shift') || is('parcel') || plant || burs || dish || cuppa || tape || build || lump || light || wet || duty || hearth || pal || help || find || is('banknote') || tin || load || slippery || soothing || feeding))
   button.classList.toggle('buy', !!ware)
@@ -3334,7 +3428,7 @@ function syncDoor() {
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId || find?.id === dialId || strandKind(find?.id) ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
   } else if (is('slip') || is('claim') || is('tune') || is('railway')) {
-    const name = is('railway') ? railwayLabel(here.what, bag) : claimLabel(here.kind, s.claimStage, here.what)
+    const name = is('railway') ? railwayLabel(here.what, bag) : claimLabel(here.kind, s.claimStage, here.what, bag)
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
   } else if (is('anomaly')) {
     const name = traceLabel(here.what, s.loopMask)
@@ -3361,6 +3455,9 @@ function syncDoor() {
   } else if (is('quarry')) {
     const name = worksLabel(is('quarry'), s.discoveries, bag)
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
+  } else if (is('instrument')) {
+    const name = instrumentLabel(here.what)
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Scan, 17) + name
   } else if (is('feeder')) {
     const name = quarryStage(s.discoveries, bag) === 'meter' ? worksLabel('meter') : feederLabel(is('feeder'))
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Zap, 17) + name
@@ -4054,6 +4151,13 @@ function navigate(groundStep, preview) {
     taken: p => wild.taken(p), blocked: () => turningDay || friends.waiting,
     sound: () => { ambience.forage('clink', s, .45); dirty = true } })
   inspector = itemInspector({ s, bag, modal, forecast, icon, dialog, freeCursor, reduced, mapPicture: () => mapper?.picture(),
+    paperAction, bins: () => collectionBins,
+    readOrder() {
+      if (!turningDay && !friends.waiting && quarryStage(s.discoveries, bag) === 'rim') {
+        friends.discover(clues.dispatch)
+        dirty = true
+      }
+    },
     clink: () => ambience.forage('clink', s, .45),
     pullLuggage(id) {
       if (!story() || turningDay || friends.waiting || s.mode !== 'walk' || !bag.neural || !bag.pack || !bag.bay || bag.luggageUsed)
@@ -5578,6 +5682,7 @@ async function start(resumeView) {
   }
   const answerMail = mailCall(() => collectionAvailable() && !menuOpen())
   const update = (dt, time, now) => {
+    if (s.paper && !bag.hasPaper(s.paper)) putInHand(null, 'stow')
     if (syncRelay && !syncRelay()) syncRelay = undefined
     if (s.lidResponse) {
       s.lidResponse = turningDay || s.mode !== 'walk' ? null :

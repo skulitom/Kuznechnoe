@@ -1,33 +1,26 @@
-import { bagArt } from './bagArt.js'
 import { binKey, collectionStop, quantity } from './collection.js'
 import { titleOf } from './items.js'
 import { tr } from './language.js'
-import { carbonLabel } from './pencil.js'
 import { paperBearing } from './routeSlip.js'
-import { storyDate } from './storyClock.js'
 
 const number = b => '№' + String(b.i + 1).padStart(3, '0')
 
 // A different sender may mean a different nearest collection point for
 // each stack. The paper is a view of the current contents, never a claim.
 export function mailNotice(bag, bins = [], at) {
-  if (!bag.neural || !bag.hasMail) return ''
-  const rows = bag.luggage.map(p => {
+  if (!bag.neural || !bag.hasMail) return []
+  return bag.luggage.map(p => {
     const source = bins.find(b => binKey(b) === p.source)
     const nearest = at && collectionStop(bins, at, p)
     const distance = nearest && Math.round(Math.hypot(nearest.x - at.x, nearest.z - at.z))
     const stop = nearest ? number(nearest) + ' · ' + distance + tr(' м', ' m') + ' · ' + paperBearing(at, nearest) : ''
-    return `<div class="mailLine" data-arrived="${p.id}">${bagArt({ id: p.id })}
-      <div>${titleOf(p.id)} ${quantity(p.id, p.count)}
-        <span>${source ? `<s>${number(source)}</s> → ` : ''}${stop || tr('Другой бак', 'Another bin')}</span>
-      </div></div>`
-  }).join('')
-  return `<div class="returnSlip mailNotice">
-    <div class="mailTimes">${storyDate(true)} 23:59 → ${storyDate(true)} 06:00</div>
-    <strong>${tr('К выдаче · ближайший бак', 'Ready · nearest bin')}</strong>
-    ${rows}
-    <div class="mailSeal">${carbonLabel(bag.pencil)}<b>7–20</b></div>
-  </div>`
+    return {
+      id: p.id,
+      item: titleOf(p.id) + ' ' + quantity(p.id, p.count),
+      sender: source && number(source),
+      destination: stop || tr('Другой бак', 'Another bin'),
+    }
+  })
 }
 
 // Use one pair of knocks on approaching the first eligible lid each morning.

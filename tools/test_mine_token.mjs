@@ -266,7 +266,14 @@ test('taking the fax empties the tray without hiding a reply due that morning', 
     s.claimStage = stage
     show(s, 3)
     assert.ok(paper.visible)
-    assert.equal(target(s, printerTarget).what, printerTray)
+    assert.equal(target(s, printerTarget).what, 'reply')
+    s.hasReply = true
+    s.mains = 0
+    show(s, 4)
+    assert.ok(!paper.visible)
+    assert.equal(target(s, printerTarget).what, 'reply')
+    s.hasReply = false
+    delete s.mains
   }
 })
 
@@ -333,7 +340,7 @@ test('a second sheet feeds on a walk home and stays available after reading it',
   assert.equal(copy.visible, false)
   show(s, 20)
   assert.equal(scene.children.length, 3)
-  assert.ok(copy.visible && Math.abs(feed() - .18) < .001)
+  assert.ok(!copy.visible)
   assert.equal(target(s, printerTarget).what, 'printer')
 })
 
@@ -356,13 +363,13 @@ test('the tray stays quiet before comparison, out of reach and in Explore', () =
   assert.equal(target(s, printerTarget), undefined)
 })
 
-test('reduced motion and a previously read sheet both show the full printout immediately', () => {
+test('reduced motion shows the full page and the press remains usable after inspection', () => {
   for (const weighbill of [2, 3]) {
     const scene = new T.Scene(), show = tokenView(scene, weighbill === 2)
     const s = { ...study(5.3, -2.5, printerTray), neural: true, hasToken: true, weighbill }
     show(s, 1)
-    assert.equal(scene.children.length, 1)
-    assert.ok(Math.abs(scene.children[0].position.distanceTo(printerTray) - .18) < .001)
+    assert.equal(scene.children.length, weighbill === 2 ? 1 : 0)
+    if (weighbill === 2) assert.ok(Math.abs(scene.children[0].position.distanceTo(printerTray) - .18) < .001)
     assert.equal(target(s, printerTarget).what, 'printer')
   }
 })

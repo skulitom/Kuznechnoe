@@ -9,15 +9,16 @@ const marks = {
   fish: [Fish, 'Рыба', 'Fish'],
 }
 
+export function binNumber(bins, key) {
+  const b = bins.find(bin => binKey(bin) === key)
+  return b ? String(b.i + 1).padStart(3, '0') : '···'
+}
+
 function docket(receipt, express, bins, icon) {
-  const number = key => {
-    const b = bins.find(bin => binKey(bin) === key)
-    return b ? String(b.i + 1).padStart(3, '0') : '···'
-  }
   const label = express ? tr('Срочная', 'Express') : tr('Ночная', 'Overnight')
   return `<div class="postDocket ${express ? 'fast' : ''} ${receipt ? '' : 'absent'}">
     <b>${icon(express ? Zap : Moon, 16)}${label}</b>
-    ${receipt ? `<span>${titleOf(receipt.id)}</span><strong>${number(receipt.source)} → ${number(receipt.dest)}</strong>`
+    ${receipt ? `<span>${titleOf(receipt.id)}</span><strong>${binNumber(bins, receipt.source)} → ${binNumber(bins, receipt.dest)}</strong>`
       : `<span>${tr('Нет оттиска', 'No impression')}</span>`}
   </div>`
 }
@@ -30,13 +31,13 @@ const stock = `<path fill-rule="evenodd" stroke-width="1.4" d="M0 6 6 0H360L366 
   <path d="M8 112h7m26 0h6m-19-20v7m0 26v7M319 112h6m26 0h7m-20-20v7m0 26v7"/>`
 
 const nightPlate = `<g class="bluePlate">${stock}
-  <text x="183" y="38" font-size="26">23:59 → 06:00</text>
+  <text stroke="none" fill="currentColor" x="183" y="38" font-size="26">23:59 → 06:00</text>
   <path d="M62 157h242M77 150l-7-55q-1-6 4-7h4q5-1 6 6l3 26h49q6 1 5 8l-1 5H87m-7-3h58m-49 2-5 24m47-23 6 23" stroke-width="3.2"/>
   <path d="M181 154v-45l57-19 57 19v45m-119-46 62-23 62 23M186 116h103v34H186zM238 117v33" stroke-width="2.6"/>
   <path d="M191 121h42v22h-42zM243 121h41v22h-41zM187 146h49m4 0h48"/>
   <path d="M192 144v-10h40v10m12-1v-9h39v9" stroke-dasharray="2 4"/>
-  <g transform="translate(26 43) rotate(-90)"><text font-size="15">7–20</text></g>
-  <g transform="translate(346 180) rotate(90)"><text font-size="15">7–20</text></g>
+  <g transform="translate(26 43) rotate(-90)"><text stroke="none" fill="currentColor" font-size="15">7–20</text></g>
+  <g transform="translate(346 180) rotate(90)"><text stroke="none" fill="currentColor" font-size="15">7–20</text></g>
 </g>`
 
 // The lamp lenses sit under the same two pictograms as on the cabinet.
@@ -46,7 +47,7 @@ const pencil = `<g class="postPencil">${stock}
     <circle cx="103" cy="105" r="36"/><circle cx="103" cy="105" r="31"/>
     <path d="M79 93a27 27 0 0 1 11-11" stroke-width="6"/>
     <path d="M78 105h8m33 0h8m-4-4v8m-20-30v6m9-4-2 5m10 0-4 4M84 89l19 20"/>
-    <circle cx="103" cy="109" r="3"/><text x="103" y="127" font-size="13">A</text>
+    <circle cx="103" cy="109" r="3"/><text stroke="none" fill="currentColor" x="103" y="127" font-size="13">A</text>
     <path d="M145 80l9-9 9 9m-15-2v5h12v-5m12-5 15 12m-17-9 5-6m-3 15 14-12m-3-3 6 6"/>
     <circle cx="154" cy="96" r="8"/><circle cx="180" cy="96" r="8"/>
     <path d="M175 112h11v36h-11zm5 21 5 14m-13 2 23-4" stroke-width="4"/>
@@ -58,7 +59,7 @@ const pencil = `<g class="postPencil">${stock}
   </g>
   <g transform="translate(178 198) rotate(-4)">
     <path d="M-48-17h96v34h-96zM-43-13h86v26h-86z"/>
-    <text y="8" font-size="23">7–20</text>
+    <text stroke="none" fill="currentColor" y="8" font-size="23">7–20</text>
   </g>
   <path d="M138 32h30l-3 8 22-24-3 10h42" stroke-width="3"/>
 </g>`
@@ -106,8 +107,8 @@ function turnPostmark(root, bag, modal, valid, sound) {
   button.focus({ preventScroll: true })
 }
 
-const carbon = () => `<g class="redPlate">${stock}
-  <text x="183" y="204" font-size="22">7–20 · ${tr('СРОЧНО', 'EXPRESS')}</text>
+const carbon = () => `<g class="redPlate" color="#a53025" stroke="currentColor">${stock}
+  <text stroke="none" fill="currentColor" x="183" y="204" font-size="22">7–20 · ${tr('СРОЧНО', 'EXPRESS')}</text>
   <path d="M5 185h26l-7-7m7 7-7 7m305-150h26l-7-7m7 7-7 7" stroke-width="3"/>
   <path d="M145 99q2-10 10-11l34-5 4-7h-27m-6 1 6-5h122M211 84l-14-9 14-10 12 10-12 9m-13-19h26" stroke-width="2.5"/>
   <path d="M145 96l25-4 1 30-30 3zM151 101l5-1v9l-6 1zM159 100l7-1v9l-7 1zM143 115l27-3m-25 14 5 4 13-2 3-5"/>
@@ -116,7 +117,7 @@ const carbon = () => `<g class="redPlate">${stock}
   <path d="M85 116h44l-1-25H85zM106 90v27M85 97h44m-29-8q0-13 7-6 8-7 7 6" stroke-width="2.6"/>
 </g>`
 
-function impression(icon, mark) {
+function impression(symbol) {
   return `<g class="postInk">
     <path d="M88 88l-2-10q1-15 19-16 13 1 15 14l-1 12z" fill="#b24b38"/>
     <circle cx="104" cy="60" r="5" fill="#b24b38"/>
@@ -124,12 +125,20 @@ function impression(icon, mark) {
     <path d="M103 135v12l10 4v4H98l-1-20m22 0v12l10 4v4h-16l-1-20" fill="#244465"/>
     <circle cx="158" cy="65" r="21" fill="#ffefc4" stroke-width="3"/>
     <path d="M122 98q28-2 29-13" stroke-dasharray="3 3"/>
-    <g transform="translate(145 52)" stroke="none">${icon(mark, 26)}</g>
+    <g transform="translate(145 52)" stroke="none">${symbol}</g>
     <path d="M189 112l49-16 49 16" fill="#fdf2d4"/>
     <rect x="200" y="94" width="76" height="21" rx="1" fill="#8c3028"/>
     <text x="238" y="109" font-size="15" fill="#fff2d6" stroke="none">${tr('КАССА', 'TICKETS')}</text>
     <path d="M218 134a6 6 0 1 0-12 0m63 0a6 6 0 1 0-12 0" stroke-width="2.5"/>
   </g>`
+}
+
+// Only the registered result can show the third layer, including the owner's mark.
+export function postmarkPrint(kind, symbol) {
+  if (kind === 'matched') return nightPlate + carbon() + impression(symbol)
+  if (kind === 'night') return nightPlate
+  if (kind === 'express') return carbon()
+  return pencil
 }
 
 function headline(bag) {
@@ -159,7 +168,7 @@ export function openPostmarks({ bag, icon, modal, dialog, sound, valid, bins, on
         <g transform="translate(117 13)">
           ${night ? nightPlate : ''}
           ${carbon()}
-          ${pair ? impression(icon, mark) : ''}
+          ${pair ? impression(icon(mark, 26)) : ''}
         </g>
       </svg>`}
       ${pair ? `<input type="range" min="-10" max="10" value="9" aria-label="${label}">` : ''}

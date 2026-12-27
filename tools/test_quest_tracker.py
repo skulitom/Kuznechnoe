@@ -1,6 +1,6 @@
 """Follow a fresh Tuesday through the first new morning. Check both lists along the way."""
 import sys
-from test_bin_route import at_desk, browser, errors, get_up, go, install_chip, state, sync_playwright, take, take_token, tune_tv, turn_token, until, visit
+from test_bin_route import at_desk, browser, errors, get_up, go, install_chip, lay_reply, state, sync_playwright, take, take_token, tune_tv, turn_token, until, visit
 
 
 def objectives(p, expected):
@@ -32,7 +32,10 @@ def exercise(p):
     # The tally one flight up belongs to someone else. It gives no evidence of the date.
     p.evaluate("location.hash='walk=61.12220763,29.88248256,201.80,10.81,51,33'")
     take(p, 'read scribble')
-    p.locator('#status .spoken').filter(has_text='I hid the spoon. It still taps. Twice.').wait_for(state='attached')
+    writing = p.locator('[data-wall-writing=knock]')
+    writing.filter(has_text='I hid the spoon. It still taps. Twice.').wait_for()
+    assert writing.locator('canvas').is_visible() and not writing.locator('button').count()
+    p.click('#dismiss')
     assert not state(p)['watch']['noticed']
     objectives(p, [])
     p.keyboard.press('q')
@@ -90,13 +93,16 @@ def exercise(p):
         p.click('#dismiss')
         until(p, "s.watch.noticed && s.phone.claim.stage==='return'")
     p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
-    take(p, 'read the slip')
+    lay_reply(p)
     assert 'Pine' in p.get_attribute('[data-lift-slip]', 'aria-label')
     assert p.locator('.returnUnder').is_hidden()
     p.click('[data-fold]')
     assert state(p)['watch']['noticed'] == ('--phone' in sys.argv or '--objectives' in sys.argv)
     assert not state(p)['phone'].get('hasToken')
-    take(p, 'read the slip')
+    p.wait_for_selector('#dialog[open]', state='detached')
+    take(p, 'inspect reply')
+    p.wait_for_selector('.looseSheet > svg')
+    p.click('[data-paper-action]')
     p.click('[data-lift-slip]')
     until(p, "s.watch.noticed && s.phone.claim.stage==='sent'")
     assert '05:59' in p.inner_text('.returnUnder')

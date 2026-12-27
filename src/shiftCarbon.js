@@ -11,7 +11,7 @@ const symbols = {
 const names = {
   watch: ['Часы', 'Clock'], karta: ['Стрелка на карте', 'Map needle'], pogoda: ['Гроза', 'Storm'],
 }
-function glyph(id) {
+export function glyph(id) {
   return `<svg role="img" aria-label="${tr(...names[id])}" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">${symbols[id]}</svg>`
 }
 
@@ -56,17 +56,9 @@ export function carbonNote(bag) {
 
 function counterfoil() {
   return `<div class="scaleLog endRoll" data-impression>
-    <div>${tr('Клеть № 7', 'Cage 7')}<b>23:59:59</b></div>
-    <div>${tr('Ход клети', 'Cage travel')}<b>0.00 ${tr('м', 'm')}</b></div>
-    <div>${tr('Поднято', 'Load raised')}<b>${tr('Кузнечное', 'Kuznechnoe')}</b></div>
-    <div>${tr('Ход поверхности', 'Surface travel')}<b>↑ 40.05 ${tr('м', 'm')}</b></div>
-    <div>${tr('Прибытие', 'Arrival')}<b>06:00:00</b></div>
     <div>${tr('Возврат проезда', 'Fare refunded')}<b>+${money(stampPrice)}</b></div>
-    <div class="carbonCopy">${glyph('karta')}${tr('Карта завтрашнего дня · Копия места, где стоишь. Одна копия — один обратный рейс.',
-      'Map of Tomorrow · A carbon copy of where you stand. One return trip per copy.')}</div></div>
-    <p>${tr('Карандашом на полях, в две руки.', 'Two hands have written in the margin.')}</p>
-    <blockquote>${tr('«А если завтра не поднимать?»', '“What if we leave it down tomorrow?”')}<br>
-    ${tr('«Пробовали. Сверху стучат».', '“Tried it. They knock from above.”')}</blockquote>`
+    <div class="carbonCopy">${glyph('karta')}${tr('Карта завтрашнего дня · Одна копия на один рейс.',
+      'Map of Tomorrow · One trip per copy.')}</div></div>`
 }
 
 // Only the rubbings and the printed counterfoil belong to the save.
@@ -191,8 +183,8 @@ export function openCarbon({ page, bag, valid, sound, failed, back, printed }) {
         return handle.focus({ preventScroll: true })
       }
       sound('clunk')
-      printed?.()
-      show()
+      if (printed) printed()
+      else show()
     }
   }
   board.onkeydown = e => {

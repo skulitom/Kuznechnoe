@@ -44,7 +44,7 @@ export function sketchSlip(id, bag, open) {
   return tab + `<div class="sketchPaper">${body}</div>`
 }
 
-export function insertSketch(held, id, bag, canAnswer, sound) {
+export function insertSketch(held, id, bag, canAnswer, sound, onSolved) {
   if (!Object.hasOwn(sketches, id)) return
   const slip = document.createElement('div')
   slip.className = 'sketchSlip'
@@ -72,6 +72,7 @@ export function insertSketch(held, id, bag, canAnswer, sound) {
       }
       sound('scratch')
       show(true)
+      onSolved?.()
     }
     slip.querySelector('[data-sketch-toggle]').focus({ preventScroll: true })
   }

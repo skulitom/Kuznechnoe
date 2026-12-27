@@ -87,10 +87,78 @@ export function paperOrigin(tray, tilt, feed) {
   return { ...new T.Vector3().setFromMatrixPosition(pose), rotation: { x, y, z, w } }
 }
 
-export function paperModel() {
-  const sheet = paperShape('slip'), { position } = sheet.attributes
+// Papers of the same cut share a fitted glove, even when their writing differs.
+const cuts = {
+  fax: 'slip', envelope: 'envelope', duplicate: 'carbon', reply: 'return',
+  earnings: 'receipt', mail: 'envelope', receipt: 'receipt', postmarks: 'stamps',
+  freight: 'tag', railTicket: 'ticket', luggageTag: 'tag', summitCopy: 'carbon',
+  summitPass: 'stamps', workOrder: 'order', rubbing: 'strip', benchTicket: 'ticket',
+  meterStrip: 'strip', waybill: 'printer', counterfoil: 'ticket', carbonCopy: 'carbon',
+  coupons: 'tag', impressions: 'stamps', calendarLeaf: 'calendar',
+}
+export const paperCut = id => cuts[id] ?? (id.startsWith('strip') ? 'strip' : 'note')
+
+// Millimetres in the reader's plane, with the right edge just beyond the
+// thumb. Merge the ink into the stock so each design draws just once.
+function smallPaper(cut) {
+  const navy = 0x214364, red = 0xa03828, cream = 0xffefcb
+  const [w, h, colour] = {
+    envelope: [156, 96, 0xefd7ad], ticket: [144, 80, 0xf4cd89],
+    strip: [114, 48, 0xf8ebc4], tag: [76, 126, 0xeabc62],
+    calendar: [127, 154, 0xfff2dc], receipt: [100, 168, cream],
+    carbon: [148, 103, 0xbcdeda], stamps: [132, 155, 0xd8e8df],
+    note: [132, 138, 0xf5ebc7], order: [143, 165, 0xd2dfb4],
+  }[cut]
+  const parts = [part(new T.BoxGeometry(w, h, 1), colour)]
+  const line = (x, y, width, height, ink = navy, angle = 0) =>
+    parts.push(part(new T.PlaneGeometry(width, height).rotateZ(angle).translate(x, y, .85), ink))
+  const seal = (x, y, radius, ink) =>
+    parts.push(part(new T.RingGeometry(radius - 3, radius, 16).translate(x, y, 1), ink))
+  if (cut === 'envelope') {
+    for (const side of [-1, 1]) line(38 * side, 17, 97, 2, 0xa78356, side * .65)
+    seal(0, -10, 14, red)
+    line(0, -10, 12, 4, red)
+  } else if (cut === 'ticket' || cut === 'strip') {
+    line(-9, h / 2 - 10, w - 38, 5, red)
+    for (let i = 0; i < 8; i++) line(w / 2 - 18, h * (i - 3.5) / 8, 2, 3)
+    if (cut === 'ticket') {
+      for (const x of [-48, -4, 7]) seal(x, 1, 5, navy)
+      line(-14, -22, 68, 4)
+    } else for (let i = 0; i < 7; i++) line(-45 + i * 10, -4, 6, 11)
+  } else if (cut === 'calendar') {
+    line(0, 56, w, 25, red)
+    for (const x of [-40, 40]) seal(x, 57, 6, cream)
+    line(-23, -5, 8, 58, red)
+    line(-29, 18, 19, 7, red, .5)
+    line(25, -5, 8, 58, red)
+    line(13, -15, 42, 7, red)
+    line(4, 3, 40, 7, red, 1.1)
+  } else if (cut === 'tag') {
+    seal(0, 43, 10, 0x8f562c)
+    line(0, 12, 60, 4, red)
+    seal(0, -17, 19, navy)
+  } else if (cut === 'stamps') {
+    for (const side of [-1, 1]) {
+      const ink = side > 0 ? navy : red
+      seal(-22, 32 * side, 23, ink)
+      for (const y of [-9, 0, 9]) line(23, 32 * side + y, 60, 3, ink, side * .1)
+    }
+  } else {
+    line(0, h / 2 - 16, w - 25, 7, cut === 'order' ? 0x27634b : navy)
+    for (let i = 0; i < (cut === 'carbon' ? 3 : 6); i++)
+      line(-5 * (i % 3), h / 2 - 34 - i * 12, w - 30 - 10 * (i % 3), 3)
+    if (cut === 'note') line(-8, -38, 73, 4, navy, .45)
+    else seal(-w / 2 + 28, 24 - h / 2, 15, red)
+  }
+  return merge(parts).translate(23 - w / 2, cut === 'strip' ? -4 : h * .14, 0).scale(.001, .001, .001)
+}
+
+export function paperModel(id = 'fax') {
+  const cut = paperCut(id)
+  if (!['slip', 'return', 'printer'].includes(cut)) return new T.Mesh(smallPaper(cut), plain())
+  const sheet = paperShape(cut), { position } = sheet.attributes
   // The unsupported half bends back a little, along the centre of the sheet.
-  for (let i = 0; i < position.count; i++) {
+  if (cut === 'slip') for (let i = 0; i < position.count; i++) {
     const rise = Math.max(0, position.getZ(i) - .094)
     position.setY(i, position.getY(i) - .16 * rise)
   }

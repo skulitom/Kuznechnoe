@@ -39,9 +39,12 @@ export function posterPlay({ s, player, bag, sound = () => {}, sign = () => {} }
       // Let go before it gave: it still hangs there.
       if (age < tearing.off && !free() || now >= tearing.gone) s.tear = null
       if (s.tear && age < tearing.off && now >= tearing.off) {
+        if (bag.hear(name, true) === false) {
+          s.tear = null
+          return true
+        }
         sound('tear', s)
         sign('tear')
-        bag.hear(name)
       }
       return true
     },

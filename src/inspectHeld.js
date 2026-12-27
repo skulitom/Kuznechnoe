@@ -4,7 +4,7 @@ import { packTagControl } from './packTag.js'
 import { inspectToken } from './inspectToken.js'
 import { fieldNotes } from './fieldNotes.js'
 import { isPaper } from './paperPlan.js'
-import { faxArt } from './faxArt.js'
+import { paperView } from './paperView.js'
 import { ChevronLeft, ChevronRight, Minus, Plus, RotateCcw, X, Scan, Move3d } from 'lucide'
 import { tr } from './language.js'
 import { inspectSnapshot, inspectedId } from './inspectModel.js'
@@ -23,7 +23,7 @@ import { inspectCombine, receiverName } from './inspectCombine.js'
 export const canInspect = s => s.mode === 'walk' && inspectedId(s) && !s.crackerLit && !s.sparkTime &&
   !s.tapes && !s.ride && !s.climb && !s.hang && !s.wave && !s.binoculars && !(s.fling < Infinity)
 
-export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced, equip, mapPicture, combine, pullLuggage, clink, forecast }) {
+export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced, equip, mapPicture, combine, pullLuggage, clink, forecast, bins, paperAction, readOrder }) {
   let active
   function open(original = inspectedId(s)) {
     if (active || !original) return
@@ -78,6 +78,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
     const status = dock.querySelector('[role=status]')
     let width, height, frames, back, id, subject, image, marked, menu, token, control
     const facts = panel.querySelector('.inspectFacts')
+    const pages = sheet && paperView({ panel, box, paper, view, redraw, s, bag, bins, readOrder, paperAction, nested })
     function updateFacts() {
       const notes = fieldNotes(s, bag, id)
       facts.hidden = !notes.length
@@ -158,18 +159,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       back = null
       paper.hidden = false
       paper.classList.remove('reversed')
-      if (sheet) {
-        paper.classList.add('looseSheet')
-        paper.removeAttribute('aria-hidden')
-        paper.innerHTML = faxArt()
-        const face = paper.firstElementChild
-        face.setAttribute('aria-label', [face.getAttribute('aria-label'), ...Array.from(face.querySelectorAll('text'), n => n.textContent)].join(' · '))
-        if (!bag.readFax(s.watch.day)) {
-          dock.hidden = false
-          status.textContent = tr('Не удалось сохранить. Осмотрите ещё раз.', 'Couldn’t save. Inspect again.')
-        }
-        return
-      }
+      if (sheet) return pages.show(id)
       const picture = nested && modal.querySelector(`[data-equipped="${id}"] svg, .slot[data-item="${id}"] svg`)
       if (picture) paper.replaceChildren(picture.cloneNode(true))
       else paper.innerHTML = bagArt({ id }) || icon(Move3d, 60)
@@ -198,11 +188,8 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       plus.disabled = zoom >= 6
       if (!width || !height) return
       if (token) return token.draw(view.state)
-      if (sheet) {
-        const face = paper.firstElementChild
-        face.style.transform = `perspective(${Math.max(width, height) * 2}px) rotateX(${-pitch}rad) rotateY(${yaw}rad)`
-        face.classList.toggle('verso', Math.cos(pitch) * Math.cos(yaw) < 0)
-      } else if (frames) {
+      if (sheet) pages.draw(width, height)
+      else if (frames) {
         reveal(false)
         control?.position(null)
         frames.draw({ kind: 'item', subject, width, height, ...view.state }, image)
@@ -215,6 +202,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       if (!paper.hidden) paper.style.transform = `translate(${panX * 100}%, ${panY * 100}%) scale(${zoom})`
     }
     function key(k) {
+      if (sheet && pages.key(k)) return true
       if (token?.key(k) || control?.key(k) || menu?.key(k)) return true
       if (k === 'escape' || k === 'r') {
         box.close()
@@ -241,9 +229,15 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       redraw()
     }
     const observer = new ResizeObserver(resize)
+    // The shared dialog may already be showing the next paper when the
+    // browser delivers the previous desk's queued close event.
+    function closed() {
+      if (!box.open) end()
+    }
     function end() {
       if (active?.panel !== panel) return
       active = null
+      box.removeEventListener('close', closed)
       observer.disconnect()
       frames?.stop()
       menu?.dispose()
@@ -252,7 +246,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       if (nested) {
         modal.removeEventListener('close', closeChild)
         box.remove()
-        if ((token || control) && modal.open) combine?.refresh?.()
+        if ((token || control || sheet) && modal.open) combine?.refresh?.()
       } else panel.remove()
     }
     let sealed = bag.tokenOpen, worn = bag.neural
@@ -263,7 +257,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       updateFacts()
     }
     active = { panel, key, box, nested, end, syncToken, id: original }
-    box.addEventListener('close', end, { once: true })
+    box.addEventListener('close', closed)
     if (nested) {
       modal.addEventListener('close', closeChild, { once: true })
       box.showModal()
@@ -298,6 +292,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       if (!active) return
       if (!active.box.open || !active.panel.isConnected) active.end()
       else if (active.id === 'token' && !bag.hasToken) active.box.close()
+      else if (isPaper(active.id) && !bag.hasPaper(active.panel.dataset.item)) active.box.close()
       else if (!active.nested && (s.mode !== 'walk' || inspectedId(s) !== active.id)) active.box.close()
       else active.syncToken()
     },
@@ -305,7 +300,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       if (!active) return false
       if (e.code === 'BracketLeft') k = '['
       if (e.code === 'BracketRight') k = ']'
-      if (e.repeat && (k === 'r' || k === 'escape' || k === 'c' || k === 'e') || active.key(k)) e.preventDefault()
+      if (e.repeat && (k === 'r' || k === 'escape' || k === 'c' || k === 'e' || k === 'f') || active.key(k)) e.preventDefault()
       return true
     },
   }

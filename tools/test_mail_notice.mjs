@@ -5,7 +5,9 @@ import { play } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { mailNotice, mailCall } from '../src/mailNotice.js'
 import { pocket } from '../src/pocket.js'
-import { nextSheet, worksSheet, worksLabel } from '../src/quarryShift.js'
+import { worksPaper } from '../src/worksPaper.js'
+import { nextSheet } from '../src/worksTray.js'
+import { worksLabel } from '../src/quarryShift.js'
 
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
@@ -24,27 +26,32 @@ test('only overnight mail awaiting this walker gets a collection notice, with on
   const reload = load(), one = reload()
   assert.ok(one.deposit('alenka', a, 2, true) && one.deposit('buratino', b, 2, true))
   assert.equal(one.hasMail, false)
-  assert.equal(mailNotice(one, bins, at), '')
+  assert.deepEqual(mailNotice(one, bins, at), [])
   one.nextDay()
   const bag = reload(), before = bag.state()
   assert.equal(bag.mailFrom, '*')
   for (const en of [false, true]) {
     if (en !== english) toggleLanguage()
-    const slip = worksSheet('mail', 1, bag, 3, true, bins, at)
-    assert.match(slip, /data-arrived="alenka"[^]*<s>№003<\/s> → №010 · 5 [мm] · 000°/)
-    assert.match(slip, /data-arrived="buratino"[^]*<s>№010<\/s> → №003 · 1 [мm] · 090°/)
-    assert.match(slip, /carbonLabel/)
+    const slip = worksPaper('mail', at, bag, bins).front
+    assert.match(slip, /data-arrived="alenka"[^]*№003[^]*→ №010 · 5 [мm] · 000°/)
+    assert.match(slip, /data-arrived="buratino"[^]*№010[^]*→ №003 · 1 [мm] · 090°/)
+    assert.match(slip, /paperPencil/)
     assert.match(slip, en ? /Collection notice/ : /Извещение/)
     assert.match(worksLabel('mail'), en ? /notice/ : /извещение/)
     assert.doesNotMatch(slip, /returnTotal|data-next-sheet|data-reclaim/)
     assert.deepEqual(before, bag.state())
   }
-  assert.equal(mailNotice(load()(), bins, at), '')
+  assert.deepEqual(mailNotice(load()(), bins, at), [])
+  assert.ok(bag.takePaper('mail'))
+  assert.ok(bag.clip('ear', null))
+  assert.doesNotMatch(worksPaper('mail', at, bag, bins).front, /Collected|Выдано/)
+  assert.ok(bag.clip('ear', 'token'))
   assert.equal(bag.collect(a, 'alenka', true), false)
   assert.ok(bag.collect(a, 'buratino', true))
   assert.equal(bag.mailFrom, a)
-  assert.doesNotMatch(mailNotice(bag, bins, at), /data-arrived="buratino"/)
+  assert.doesNotMatch(worksPaper('mail', at, bag, bins).front, /data-arrived="buratino"/)
   assert.ok(bag.collect(b, 'alenka', true))
+  assert.match(worksPaper('mail', at, bag, bins).front, /Collected|Выдано/)
   assert.equal(reload().hasMail, false)
   assert.equal(reload().mailFrom, undefined)
 })
@@ -54,25 +61,24 @@ test('payouts, mine paperwork and mail can share the tray without awarding anyth
   for (const other of [{ overnight: false }, { overnight: null }, { ready: false }]) {
     const bag = load({ parcels: [{ ...night, ...other }] })()
     assert.ok(!bag.hasMail && !bag.mailFrom)
-    assert.equal(nextSheet('ticket', 1, bag), undefined)
+    assert.equal(nextSheet(bag), undefined)
   }
   const alone = load({ parcels: [night] })()
-  assert.equal(nextSheet('ticket', 1, alone), 'mail')
+  assert.equal(nextSheet(alone), 'mail')
   const earnings = [{ id: 'rest-baikal', count: 1, amount: 5 }]
   const both = load({ earnings, parcels: [night] })()
   const before = both.state()
-  assert.equal(nextSheet('ticket', 1, both), 'earnings')
-  const report = worksSheet('earnings', 1, both, 3, false, bins, at)
-  assert.match(report, /returnTotal[^]*5 ₽[^]*mailNotice/)
-  assert.match(report, /pairedSlips/)
-  assert.match(worksSheet('printer', 1, both), /<blockquote>[^]*carbonLabel[^]*<\/blockquote>/)
-  assert.doesNotMatch(worksSheet('printer', 1, load({ pencil: null })()), /carbonLabel/)
+  assert.equal(nextSheet(both), 'earnings')
+  assert.match(worksPaper('earnings', at, both).front, /5 ₽/)
+  assert.match(worksPaper('mail', at, both, bins).front, /data-arrived/)
+  assert.match(worksPaper('waybill', at, both).front, /paperPencil/)
+  assert.doesNotMatch(worksPaper('waybill', at, load({ pencil: null })()).front, /paperPencil/)
   assert.deepEqual(both.state(), before)
   const filed = { neural: true, hasMail: true, weighbill: 3 }
-  assert.equal(nextSheet('mail', 1, filed), 'printer')
-  assert.equal(nextSheet('printer', 1, filed), 'mail')
+  assert.equal(nextSheet(filed), 'mail')
+  assert.equal(nextSheet({ ...filed, hasNotice: true }), 'printer')
   const off = load({ neural: false, linked: true, parcels: [night] })()
-  assert.equal(mailNotice(off, bins, at), '')
+  assert.deepEqual(mailNotice(off, bins, at), [])
   assert.equal(off.mailFrom, undefined)
 })
 

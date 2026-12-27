@@ -55,7 +55,9 @@ def exercise(p):
     assert morning['phone']['flashCell']
     get_up(p)
     collect_stack(p)
-    p.click('[data-file-slip]')
+    until(p, "s.phone.held==='receipt'")
+    p.keyboard.press('z')
+    until(p, '!s.phone.held')
     open_bin(p)
     flash = p.locator('.binSort input[value=flash]')
     assert not flash.is_checked()

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { play } from '../src/gameMode.js'
+import { readPaper } from '../src/paperReading.js'
 import { pocket } from '../src/pocket.js'
-import { marks, channels } from '../src/claimPlan.js'
-import { claimNote } from '../src/claimDesk.js'
+import { binKey, marks, channels } from '../src/claimPlan.js'
+import { claimPaper, lidPaper } from '../src/claimPaper.js'
+import { claimLabel, firstLead, claimNote } from '../src/claimDesk.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { dayPlan, questMask } from '../src/questTracker.js'
 import { changeWear, kinds, space } from '../src/lostPlan.js'
@@ -221,4 +223,79 @@ test('a player who checked two dates before tuning still has to open the marked 
   const old = file({ noticedRepeat: true, claim: { stage: 'sent', mark: 'moon' } })()
   assert.equal(dayPlan(0, {}, old)[0].text[1], 'Look beside the printer')
   assert.ok(old.takeToken())
+})
+
+test('bins first: unsigned paper, the other lid, and the folded reply each survive leaving mid-task', () => {
+  const load = file(), a = { x: -1, z: 2 }, b = { x: 3, z: 4 }
+  const first = load()
+  assert.equal(lidPaper(first, a), 'envelope')
+  const pickup = claimLabel('claim', '', a, first)
+  assert.ok(first.takePaper('envelope'))
+  assert.notEqual(claimLabel('claim', '', a, first), pickup)
+  assert.ok(!first.claimStage && !first.checkedDate)
+  assert.doesNotMatch(claimPaper('envelope', {}, first).front, /СОЛНЫШКО|carbonLabel/)
+  const sender = load()
+  sender.observeDate(1)
+  assert.ok(sender.hasPaper('envelope') && sender.fileClaim('pine', binKey(a), [257, 520]))
+  assert.ok(!sender.hasPaper('envelope'))
+  assert.equal(lidPaper(sender, a), undefined)
+  assert.equal(lidPaper(sender, b), 'duplicate')
+  assert.ok(!sender.takePaper('duplicate', binKey(a)))
+  assert.ok(sender.takePaper('duplicate', binKey(b)))
+  const copy = load()
+  assert.ok(!copy.hasPaper('envelope') && copy.hasPaper('duplicate'))
+  assert.equal(copy.claimStage, 'posted')
+  assert.equal(firstLead(copy, 1).text[1], 'Inspect the duplicate')
+  assert.ok(readPaper('duplicate', copy, 1))
+  assert.ok(readPaper('duplicate', copy, 1, true))
+  assert.equal(copy.claimStage, 'copy')
+  const { front, back } = claimPaper('duplicate', {}, copy)
+  assert.match(front, /M1 1h.01L8 2/)
+  assert.doesNotMatch(front, /СОЛНЫШКО/)
+  assert.match(back, /СОЛНЫШКО/)
+  assert.ok(copy.fileClaim('tune', 5))
+  assert.equal(copy.claimStage, 'pending')
+  copy.nextDay()
+  assert.ok(copy.takePaper('reply'))
+  const returned = load()
+  assert.ok(returned.hasPaper('reply') && returned.hasPaper('duplicate'))
+  assert.equal(firstLead(returned, 2).text[1], 'Check the fold at the printer')
+  assert.ok(readPaper('reply', returned, 2))
+  const reply = claimPaper('reply', {}, returned).front
+  assert.match(reply, /06:01/)
+  assert.match(reply, /M1 1h.01L8 2/)
+  assert.doesNotMatch(reply, /05:59|mineToken/)
+  assert.ok(!returned.noticedRepeat && !returned.takeToken() && !returned.liftSlip(1))
+  assert.ok(returned.liftSlip(2))
+  assert.ok(!returned.hasPaper('reply') && !load().hasPaper('reply'))
+  assert.ok(load().takeToken())
+})
+
+test('a failed save leaves the envelope or the reply exactly where it was', () => {
+  let text = '{}', full = false
+  const storage = { getItem: () => text, setItem(_, data) {
+    if (full) throw Error('full')
+    text = data
+  } }
+  const bag = pocket(undefined, () => storage, null)
+  assert.ok(bag.takePaper('envelope'))
+  full = true
+  assert.ok(!bag.fileClaim('fish', '1,2') && bag.hasPaper('envelope'))
+  full = false
+  bag.observeDate(1)
+  assert.ok(bag.fileClaim('fish', '1,2'))
+  full = true
+  assert.ok(!bag.takePaper('duplicate', '3,4') && !bag.hasPaper('duplicate'))
+  full = false
+  assert.ok(bag.takePaper('duplicate', '3,4'))
+  full = true
+  assert.ok(!readPaper('duplicate', bag, 1))
+  assert.equal(bag.claimStage, 'posted')
+  full = false
+  assert.ok(readPaper('duplicate', bag, 1) && bag.fileClaim('tune', 8))
+  assert.ok(bag.takePaper('reply'))
+  full = true
+  assert.ok(!bag.liftSlip(2) && bag.hasPaper('reply') && !bag.noticedRepeat)
+  full = false
+  assert.ok(bag.liftSlip(2) && !bag.hasPaper('reply'))
 })

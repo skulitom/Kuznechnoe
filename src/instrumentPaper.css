@@ -1,0 +1,15 @@
+dialog.glass.instrumentPaper {
+  width: min(92vw, 740px);
+  padding: clamp(12px, 3vw, 22px);
+}
+.instrumentPaper h2 {
+  margin: 0 36px 16px 0;
+  font-size: 19px;
+}
+.instrumentPaper canvas {
+  display: block;
+  width: 100%;
+  object-fit: contain;
+  max-height: 70dvh;
+  filter: drop-shadow(1px 5px 5px #0005);
+}

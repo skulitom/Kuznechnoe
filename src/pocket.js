@@ -10,7 +10,7 @@ import { breakfastDishes, glass } from './teaPlan.js'
 import { archiveIds, knownActions } from './noteIds.js'
 import { fullLoop, loopBits } from './loopIds.js'
 import { readClaim, nextClaim, readPencil } from './claimPlan.js'
-import { isPaper, paperIds } from './paperPlan.js'
+import { dailyPapers, isPaper, looseIds, paperIds, paperSlot, stripId } from './paperPlan.js'
 import { cats, albumCats, visitors } from './cats.js'
 import { periods } from './conditions.js'
 import { hiders } from './hiders.js'
@@ -105,8 +105,8 @@ export const themes = {
 // waits in the bag until one is free. What counts as one thing in the bag also shares a number: all
 // the mushrooms, fish, radio parts, rare rockets and cassettes, and everything empty.
 export const slotKeys = '1234567890'
-export const slotOf = id => isRest(id) ? 'rests' : isTape(id) ? 'tapes' : isMushroom(id) ? 'mushrooms' : isFish(id) ? 'fish' : isPart(id) ? 'parts' : isRare(id) ? 'rares' : id
-const kept = new Set(['lens', 'rockets', 'sparklers', 'snowball', ...canIds, ...crackerIds, ...findOrder, ...foodIds.map(slotOf), ...paperIds])
+export const slotOf = id => isPaper(id) ? paperSlot(id) : isRest(id) ? 'rests' : isTape(id) ? 'tapes' : isMushroom(id) ? 'mushrooms' : isFish(id) ? 'fish' : isPart(id) ? 'parts' : isRare(id) ? 'rares' : id
+const kept = new Set(['lens', 'rockets', 'sparklers', 'snowball', ...canIds, ...crackerIds, ...findOrder, ...foodIds.map(slotOf), ...paperIds.map(slotOf)])
 const gearSlots = new Set(['helmet', 'watch', 'light', 'backpack', 'token', ...hatIds, ...shoeRack.map(p => p.id), ...layerRack.map(p => p.id)])
 const validPlace = (id, pos) => (kept.has(id) || gearSlots.has(id)) && Number.isInteger(pos) && pos >= 0 && pos < 100
 const equipment = new Set(['whistle', 'thermos', rodId, ropeId, sledId, discId])
@@ -542,7 +542,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   if (story()) for (const id of noted.devices) if (meals.has(id)) notes.devices.add(id)
   let hasToken = neural || story() && data.hasToken === true
   let claim = readClaim(story() && data.claim, hasToken || linked)
-  const papers = known(story() && data.papers, paperIds)
+  const papers = known(story() && data.papers, looseIds)
+  let duplicateSource = papers.has('duplicate') && validSource(data.duplicateSource) ? data.duplicateSource : undefined
   let pencil = story() && claim.mark ? readPencil(data.pencil) : undefined
   let noticedRepeat = story() && (linked || hasToken || data.noticedRepeat === true)
   let checkedDate = story() && Number.isInteger(data.checkedDate) && data.checkedDate > 0 && data.checkedDate <= 999999 ? data.checkedDate : 0
@@ -979,10 +980,35 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     return 0
   }
   const recycleEmpties = gear => active(gear) ? cashIn('recycling') : 0
+  // Derive earned documents from the same facts that authorize the
+  // corresponding action. A forged inventory list cannot grant a ride.
+  const evidence = {
+    receipt: () => receipt, postmarks: () => postmarks.night || postmarks.express,
+    freight: () => freight, railTicket: () => railway, luggageTag: () => bay,
+    summitPass: () => stamped.size, summitSketch: () => solved.size,
+    rubbing: () => weighbill, meterStrip: () => weighbill >= 2,
+    counterfoil: () => counterfoil, carbonCopy: () => carbonStop,
+    waybill: () => weighbill === 3 || weighbill === 2 && papers.has('waybill'),
+    benchTicket: () => !weighbill && (benchTicket || papers.has('benchTicket')),
+    calendarLeaf: () => calendar, coupons: () => hatchMask, impressions: () => loopMask,
+    ownerNote: () => recipes.has('signal'),
+    envelope: () => !claim.mark && !hasToken && papers.has('envelope'),
+    reply: () => claim.stage === 'return' && papers.has('reply'),
+    duplicate: () => claim.mark && papers.has('duplicate') &&
+      (claim.stage !== 'posted' || nextClaim(claim, 'copy', duplicateSource)),
+  }
+  const hasPaper = id => story() && isPaper(id) && !!(evidence[id] ? evidence[id]() : papers.has(id))
+  // The lid and the player can be separated by a reload before the
+  // duplicate is read. Keep only a different, well-formed source.
+  for (const id of papers) {
+    if (!hasPaper(id) || id.startsWith('strip') && !heard.has(id.slice(5))) papers.delete(id)
+  }
+  const loosePapers = () => [...papers].filter(hasPaper)
   function nextDay() {
     if (!story()) return
-    for (const id of papers) layout.delete(id)
-    papers.clear()
+    for (const id of dailyPapers) papers.delete(id)
+    layout.delete('fax')
+    delete slots.fax
     flask = null
     earnings = pendingEarnings
     pendingEarnings = new Map()
@@ -1040,6 +1066,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     save()
   }
   function state() {
+    const sheets = loosePapers()
     return {
       steps,
       seen: [...petted],
@@ -1119,7 +1146,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(focusLead && { focusLead }),
       ...(linked && { archive: [...archive] }),
       ...(pencil && { pencil: pencil.slice() }),
-      ...(papers.size && { papers: [...papers] }),
+      ...(sheets.length && { papers: sheets }),
+      ...(sheets.includes('duplicate') && duplicateSource && { duplicateSource }),
       ...(claim.stage && (!neural || claim.mark) && { claim: { ...claim } }),
       ...(tracings.size && { tracings: [...tracings] }),
       ...(counterfoil && { counterfoil }),
@@ -1195,11 +1223,17 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (complete(albumCats)) unlock('allCats')
   }
   // Somebody has torn a strip off the poster about a missing cat.
-  function hear(name) {
+  function hear(name, torn = false) {
     if (!hidingIds.includes(name) || heard.has(name) || petted.has(name)) return
     heard.add(name)
-    save()
+    if (torn && story()) papers.add(stripId(name))
+    if (!save(torn && story() && !!storage)) {
+      heard.delete(name)
+      papers.delete(stripId(name))
+      return false
+    }
     counted('poster', name)
+    return true
   }
   // A clue opens the case without tearing paper off either poster.
   const knownCats = () => albumCats.filter(c => !c.hidden || heard.has(c.name) || petted.has(c.name) || (tishkaTrail && c.name === 'Tishka'))
@@ -1439,13 +1473,17 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get calendar() { return calendar },
     tearPage(day, departed = false) {
       if (!story() || !validDay(day) || day <= (calendar?.day ?? 0)) return false
+      const before = calendar, date = checkedDate, repeat = noticedRepeat
       const count = Math.min(3, (calendar?.count ?? 0) + 1), bit = 1 << (count - 1)
       const empty = ((calendar?.empty ?? 0) & ~bit) | (departed ? bit : 0)
       calendar = { day, count, ...(empty && { empty }) }
       // Looking at the wall never records a reading. Taking a leaf does.
-      if (noticedRepeat || day <= checkedDate) save()
-      else this.observeDate(day)
-      return true
+      recordDate(day)
+      if (save(!!storage)) return true
+      calendar = before
+      checkedDate = date
+      noticedRepeat = repeat
+      return false
     },
     observeDate(day) {
       if (!recordDate(day)) return false
@@ -1520,12 +1558,21 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return from
     },
     get claimStage() { return claimStage() },
-    hasPaper: id => story() && papers.has(id),
-    takePaper(id) {
-      if (!story() || !isPaper(id) || papers.has(id) || hasToken || claim.stage === 'sent' || claimStage() === 'return') return false
+    hasPaper,
+    get papers() { return story() ? paperIds.filter(hasPaper) : [] },
+    paperData: id => id === 'duplicate' && hasPaper(id) ? duplicateSource : undefined,
+    takePaper(id, source) {
+      if (!story() || !looseIds.includes(id) || hasPaper(id) || id.startsWith('strip')) return false
+      if (id === 'fax' && (hasToken || claim.stage === 'sent' || claimStage() === 'return')) return false
+      if (id === 'earnings' && !earnings.size || id === 'mail' && !this.hasMail) return false
+      if (id === 'duplicate') {
+        if (claim.stage === 'posted' && !nextClaim(claim, 'copy', source)) return false
+        duplicateSource = validSource(source) ? source : undefined
+      }
       papers.add(id)
-      if (save(true)) return true
+      if (hasPaper(id) && save(true)) return true
       papers.delete(id)
+      if (id === 'duplicate') duplicateSource = undefined
       return false
     },
     // Reading later must not rewind a claim started at a lid. Save the date

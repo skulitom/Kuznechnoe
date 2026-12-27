@@ -2,6 +2,21 @@
 @import './packTag.css';
 @import './inspectCombine.css';
 
+dialog.wallReading { width: min(94vw, 650px); padding: 36px 22px 22px }
+[data-wall-writing] { margin: 0; text-align: center }
+[data-wall-writing] canvas {
+  display: block;
+  width: min(100%, 82dvh);
+  height: auto;
+  margin: 12px auto;
+  background: #293e43;
+  box-shadow: 0 6px 22px #061e245e;
+}
+[data-wall-writing=knock] canvas { background: #c6b99f }
+[data-wall-writing=line] canvas { background: #274337 }
+[data-wall-writing] figcaption { font-size: 16px; color: #e7f3ed; text-wrap: balance }
+[data-wall-writing] button { margin-top: 12px; padding: 10px 22px; border-radius: 28px; background: var(--mint); color: #112e34 }
+
 #inspectHeld {
   position: absolute;
   right: calc(var(--gutter) + 79px);
@@ -135,6 +150,38 @@ dialog.inspection::backdrop {
 }
 /* Light through the stock leaves a faint reversed impression. */
 .inspectPaper.looseSheet .verso > :not(:first-child) { opacity: .14 }
+.paperControls:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 3px 8px;
+}
+.inspection [data-inspection] .paperControls button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  height: auto;
+  min-height: 38px;
+  padding: 6px 14px;
+  border-radius: 22px;
+  background: #285357;
+  font-weight: 700;
+}
+.inspection [data-inspection] .paperControls button[hidden] { display: none }
+.inspection [data-inspection] .paperControls [data-paper-action] {
+  background: #ffda91;
+  color: #283d41;
+}
+@media (hover: hover) and (pointer: fine) {
+  .paperControls button::after { content: ' · ' attr(aria-keyshortcuts); opacity: .75 }
+  .inspection [data-inspection] .paperControls button:hover { filter: brightness(1.15) }
+}
+@media (width < 460px), (height < 520px) {
+  .inspection [data-inspection] .paperControls button { font-size: 12px; padding-inline: 10px }
+}
 .inspectDock > span {
   font-size: 14px;
   font-weight: 480;

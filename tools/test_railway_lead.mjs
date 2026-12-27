@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { claimStamp } from '../src/claimPaper.js'
+import { travelPaper } from '../src/travelPaper.js'
 import { play } from '../src/gameMode.js'
 import { boxStamp, freightLabel } from '../src/freightLabel.js'
 import { english, toggleLanguage } from '../src/language.js'
@@ -68,6 +70,7 @@ test('no objectives or free pass before a personal find, even in a registered cr
 })
 
 function desk() {
+  let held
   let page, html, buttons, discs, feed, focus
   const modal = { setAttribute() {}, querySelector: () => page, contains: key => page.contains(key), close() { this.open = false } }
   function dialog(content) {
@@ -102,7 +105,15 @@ function desk() {
     return focus
   }
   const slide = () => page.querySelector('[data-right]').onclick()
-  return { modal, dialog, punch, button, move, slide, get html() { return html }, get status() { return feed.textContent },
+  function visit(options) {
+    const { s, bag } = options
+    openRailway({ ...options, modal, dialog, receivePaper(id) {
+      assert.ok(!modal.open)
+      held = id
+      html = travelPaper(id, s, bag).front
+    } })
+  }
+  return { modal, dialog, visit, punch, button, move, slide, get held() { return held }, get html() { return html }, get status() { return feed.textContent },
     get tray() { return discs.map(disc => disc.textContent).join('') } }
 }
 
@@ -114,7 +125,7 @@ test('the stencil needs a live sign, a personal chip and a successful save on re
     this.railway = next
     return true
   } }
-  const open = () => openRailway({ s, bag, what: find(s, bag).what, modal: view.modal, dialog: view.dialog, blocked: () => blocked })
+  const open = () => view.visit({ s, bag, what: find(s, bag).what, blocked: () => blocked })
   open()
   view.slide()
   view.modal.close()
@@ -146,9 +157,10 @@ test('the rubbing survives a detour, the punch allows retries and only the owner
   for (let i = 0; i < 2; i++) {
     const view = desk()
     const bag = { ...registered, railwayStep(next) { assert.equal(next, this.railway + 1); this.railway = next; return true } }
-    const open = s => openRailway({ modal: view.modal, dialog: view.dialog, bag, s, what: find(s, bag).what })
+    const open = s => view.visit({ bag, s, what: find(s, bag).what })
     open(counter())
     assert.equal(bag.railway, 1)
+    assert.equal(view.held, 'railTicket')
     assert.match(view.html, /23:59/)
     assert.doesNotMatch(view.html, /data-punch/)
     assert.doesNotMatch(view.html, /КУЗНЕЧНОЕ|data-punch|railOverlay/)
@@ -227,7 +239,7 @@ test('a blocked press, a lost chip or a full save leaves the counter retryable',
     this.railway = next
     return true
   } }
-  const open = () => openRailway({ s, bag, what: find(s, bag).what, dialog: view.dialog, modal: view.modal, blocked: () => blocked })
+  const open = () => view.visit({ s, bag, what: find(s, bag).what, blocked: () => blocked })
   open()
   const order = [...view.html.matchAll(/data-punch="(.)"/g)].map(m => m[1]).reverse().join('')
   view.punch(order.slice(0, 2))
@@ -278,7 +290,7 @@ test('the owner can pull a tag at either window, once and only while still in re
   bag.matched = true
   const open = at => {
     const what = find(at, bag).what
-    openRailway({ s: at, bag, what, modal: view.modal, dialog: view.dialog, icon: () => '<svg/>' })
+    view.visit({ s: at, bag, what, icon: () => '<svg/>' })
     assert.match(view.html, /data-tag/)
     assert.doesNotMatch(view.html, /boxStamp/)
     return view.modal.querySelector('.railPage').querySelector('[data-tag]').onclick
@@ -289,31 +301,33 @@ test('the owner can pull a tag at either window, once and only while still in re
   assert.ok(!bag.bay && !view.modal.open)
   open(counter(1))()
   assert.ok(bag.bay)
-  assert.match(view.html, /data-issued/)
-  assert.ok(view.html.includes(boxStamp()))
+  assert.equal(view.held, 'luggageTag')
+  assert.match(view.html, /boxStamp/)
   assert.doesNotMatch(view.html, /data-freight-ride/)
   assert.equal(find(counter(), bag), undefined)
   assert.equal(railwayTask(bag), null)
   assert.match(railwayNote(counter(), bag), /\+1/)
 })
 
-test('a matched parcel leaves its mark on the pass and a sound in the tray before claiming the tag', () => {
+test('a matched parcel leaves its mark on the pass before claiming the tag', () => {
   const bag = { ...registered, claim: { mark: 'moon' }, matched: false, railwayStep(step) { this.railway = step; return true } }
   const view = desk()
-  const open = s => openRailway({ modal: view.modal, dialog: view.dialog, s, bag, what: find(s, bag).what, icon: () => '<svg/>' })
+  const open = s => view.visit({ s, bag, what: find(s, bag).what, icon: () => '<svg/>' })
   open(counter())
-  assert.doesNotMatch(view.html, /railMark|boxStamp/)
+  const stamp = claimStamp('moon', 170, 342)
+  assert.ok(!view.html.includes(stamp))
+  assert.doesNotMatch(view.html, /boxStamp/)
   bag.matched = true
   open(counter())
-  assert.match(view.html, /railMark/)
+  assert.ok(view.html.includes(stamp))
   open(sign())
   view.slide()
   view.slide()
   open(counter())
   view.punch('ЧЕК')
   assert.equal(bag.railway, 3)
-  assert.match(view.html, /railMark/)
-  assert.match(view.html, /звякнула/)
+  assert.ok(view.html.includes(stamp))
+  assert.match(view.html, /Бессрочный проездной/)
   assert.doesNotMatch(view.html, /boxStamp|data-issued/)
 })
 
@@ -335,7 +349,7 @@ test('the return label pairs the same seat with the item, bin, live bearing and 
 test('an interrupted drag leaves the outbound ticket intact and a release can align all three rings', () => {
   const view = desk(), s = sign()
   const bag = { ...registered, railway: 1, railwayStep(next) { this.railway = next; return true } }
-  openRailway({ modal: view.modal, dialog: view.dialog, s, bag, what: find(s, bag).what })
+  view.visit({ s, bag, what: find(s, bag).what })
   const slider = view.modal.querySelector('.railPage').querySelector('[data-slide]')
   Object.assign(slider, { clientWidth: 432, setPointerCapture(id) { assert.equal(id, 11) } })
   const start = { pointerId: 11, button: 0, clientX: 18 }

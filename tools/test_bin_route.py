@@ -37,6 +37,20 @@ def draw_mark(p):
     return line
 
 
+def examine(p, paper):
+    take(p, 'take ' + paper)
+    until(p, f"s.phone.held==='{paper}'")
+    assert not p.locator('#dialog[open]').count()
+    p.keyboard.press('r')
+    p.wait_for_selector('.looseSheet > svg')
+
+
+def lay_reply(p):
+    examine(p, 'reply')
+    assert '06:01' in p.locator('.looseSheet > svg').text_content()
+    p.click('[data-paper-action]')
+
+
 def tune_tv(p, after_fax=None, draw=False):
     at_desk(p)
     assert p.locator('#shopDoor').filter(has_text='mine token').is_hidden()
@@ -56,19 +70,23 @@ def tune_tv(p, after_fax=None, draw=False):
     if after_fax:
         after_fax(p)
     go(p, 1185.890, 112.987, 1185.412, 114.232, 17.55)
-    take(p, 'under the lid')
+    examine(p, 'envelope')
+    p.click('[data-paper-action]')
     line = draw_mark(p) if draw else None
     p.click('.claimEnvelope [data-mark=pine]')
     p.locator('.claimDesk [role=status]').filter(has_text='another lid').wait_for()
     p.click('[data-fold]')
     go(p, 1188.055, 113.765, 1188.306, 115.343, 15.38)
-    take(p, 'under the lid')
-    assert 'Pine' in p.inner_text('.claimPaper')
+    examine(p, 'duplicate')
+    assert 'Pine' in p.locator('.looseSheet > svg').text_content()
     if draw:
-        assert p.get_attribute('.claimCopy + .carbonLabel path', 'd') == line
+        assert p.get_attribute('.looseSheet .carbonLabel path', 'd') == line
     else:
-        assert not p.locator('.claimDesk .carbonLabel').count()
-    p.click('[data-fold]')
+        assert not p.locator('.looseSheet .carbonLabel').count()
+    p.click('[data-paper-flip]')
+    p.locator('.looseSheet > svg').filter(has_text='СОЛНЫШКО').wait_for()
+    p.keyboard.press('r')
+    p.wait_for_selector('[data-inspection]', state='detached')
     go(p, 1190.0, 113.816, 1189.498, 114.930, 40)
     take(p, 'tune the tv')
     assert p.locator('.claimCarbon').get_attribute('aria-label') == 'Pine'
@@ -188,21 +206,26 @@ def collect_stack(p):
 
 def read_earnings(p, line=None):
     p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
+    take(p, 'take earnings fax')
+    until(p, "s.phone.held==='earnings'")
     for _ in range(2):
-        take(p, 'read earnings fax')
-        p.wait_for_selector('[data-works=earnings]')
-        rows = p.locator('.returnRows tbody tr')
-        assert rows.count() == 2
+        p.keyboard.press('r')
+        report = p.locator('.looseSheet > svg').text_content()
         for name, count, amount in [('Alyonka chocolate', 3, 15), ('Buratino lemonade', 2, 10)]:
-            assert rows.filter(has_text=name).locator('td').all_inner_texts() == [f'{count} × 5 ₽', f'{amount} ₽']
-        assert p.inner_text('.returnBonus b') == '2,500 ₽'
-        assert p.inner_text('.returnTotal b') == '2,525 ₽'
-        if line:
-            assert p.get_attribute('.mailSeal .carbonLabel path', 'd') == line
-            assert 'Alyonka chocolate' in p.inner_text('[data-arrived=alenka]')
-            assert '°' in p.inner_text('[data-arrived=alenka]')
-        p.click('[data-leave]')
+            assert f'{name}{count} × 5 ₽{amount} ₽' in report
+        assert '2,500 ₽' in report and '2,525 ₽' in report
+        p.keyboard.press('r')
+        p.wait_for_selector('[data-inspection]', state='detached')
         assert state(p)['phone']['roubles'] == 2525
+    if line:
+        take(p, 'take collection notice')
+        until(p, "s.phone.held==='mail'")
+        p.keyboard.press('r')
+        assert p.get_attribute('.looseSheet .paperPencil path', 'd') == line
+        arrival = p.locator('[data-arrived=alenka]').text_content()
+        assert 'Alyonka chocolate' in arrival and '°' in arrival
+        p.keyboard.press('r')
+        p.wait_for_selector('[data-inspection]', state='detached')
 
 
 def exercise(p):
@@ -224,7 +247,7 @@ def exercise(p):
         print('The TV freed the cursor and returned it to the walk.')
         return
     p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
-    take(p, 'read the slip')
+    lay_reply(p)
     p.click('[data-lift-slip]')
     assert p.get_attribute('.returnUnder .carbonLabel path', 'd') == line
     p.click('[data-fold]')

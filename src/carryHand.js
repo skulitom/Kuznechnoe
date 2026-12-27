@@ -31,7 +31,7 @@ import { blowTime, breathAt, breathFor, fluffLeft, puffBelow, puffReach } from '
 import { steamer } from './kitchenSpace.js'
 import { flow } from './liquid.js'
 import { foodModel } from './foodModel.js'
-import { paperModel } from './paperHand.js'
+import { paperCut, paperModel } from './paperHand.js'
 import { food, isFood, mealPose, mealTime, openTime, plated, remainder, remains, sealed, swallow } from './foodPlan.js'
 import { lasts, lineOut, rodId, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
@@ -520,7 +520,7 @@ export function carryView(camera, ball) {
     return inLeft = helpers[kind]
   }
   let fist, palm, wand, spark, binoculars, steam, sheet
-  const tins = new Map(), gathered = {}, meals = {}, snacks = {}
+  const tins = new Map(), gathered = {}, meals = {}, snacks = {}, papers = {}
   const make = {
     rocket() { if (!fist) group.add(fist = rocketHand()) },
     sparkler() {
@@ -542,7 +542,11 @@ export function carryView(camera, ball) {
       if (!['clocks', 'leaves', 'sticks', 'burs'].includes(id)) gathered[id].rotation.y = .5
     },
     meal(id) { if (!meals[id]) group.add(meals[id] = foodHand(id)) },
-    paper(id) { if (!sheet) group.add(sheet = carryHand('edge', paperModel(), id)) },
+    paper(id) {
+      const cut = paperCut(id)
+      if (!papers[cut]) group.add(papers[cut] = carryHand(['edge', cut === 'strip'], paperModel(id), 'paper-' + cut))
+      sheet = papers[cut]
+    },
     palm() {
       if (palm) return
       palm = carryHand('ball', ball)
@@ -897,8 +901,11 @@ export function carryView(camera, ball) {
     for (const id in gathered) gathered[id].visible = id === finds
     if (meal) make.meal(meal)
     for (const id in meals) meals[id].visible = id === meal
-    if (paper) make.paper(paper)
-    if (sheet) sheet.visible = !!paper
+    if (sheet) sheet.visible = false
+    if (paper) {
+      make.paper(paper)
+      sheet.visible = true
+    }
     sleeves(s.worn)
     if (bare) make.palm()
     if (fist) fist.visible = rocket

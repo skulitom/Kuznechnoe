@@ -3,7 +3,7 @@ import { benchFare } from './questTracker.js'
 import { benchLanding } from './returnVisit.js'
 
 // The two jaws leave the same bites in the edge of the passenger stub.
-const drawing = (left, right) => `<svg viewBox="0 0 320 84" fill="none" stroke="currentColor" stroke-width="1.7"
+export const ticketDrawing = (left, right) => `<svg viewBox="0 0 320 84" fill="none" stroke="currentColor" stroke-width="1.7"
     stroke-linecap="round" stroke-linejoin="round" role="img"
     aria-label="${tr('От бака через пустой стул к весам на карьере', 'From a bin, via an empty chair, to the quarry scales')}">
   <path stroke-dasharray="4 4" d="M72 45h58m55 0h52"/>
@@ -30,29 +30,7 @@ const drawing = (left, right) => `<svg viewBox="0 0 320 84" fill="none" stroke="
   </g>
 </svg>`
 
-const title = () => tr('Возврат отправителю', 'Return to sender')
 const trip = () => tr('Бак → Весовая', 'Bin → Quarry scales')
-const tear = () => tr('Оторвать талон', 'Tear off ticket')
-export const ticketLabel = () => tr('Прочитать обратный талон', 'Read return ticket')
-
-export function ticketFax(bag, mark, mass, left, right) {
-  const held = bag.benchTicket === 'held'
-  return `<div class="pitPlate">${tr('Ровное · Весовая', 'Rovnoye · Weighbridge')} · 7–20</div>
-    <h2>${title()}</h2>
-    <div class="freightFax">
-      <div class="freightRow"><span>23:59 · ${tr('Проба', 'Sample')} ${mark}</span><b>${mass}</b></div>
-      <div class="freightRow"><span>06:00 · ${tr('Свидетели', 'Witnesses')}</span><b>0 / 1</b></div>
-      ${drawing(left, right)}
-      <span>${tr('Весы требуют свидетеля. Показания весов в расчёт не принимаются.',
-        'The scales demand a witness. The scales’ own testimony has been ruled inadmissible.')}</span>
-    </div>
-    ${held ? `<div class="tornFare" role="status">${tr('Талон в «Целях». Посадка у любого работающего бака.',
-      'Ticket filed under Objectives. Board at any active bin.')}</div>`
-      : `<button type="button" data-tear-ticket>
-        <span><b>${trip()}</b><small>${tr('Один пассажир · Без оплаты', 'One passenger · No fare')}</small></span>
-        <strong>${tear()}</strong></button>`}`
-}
-
 export function boardingStub() {
   return `<button type="button" data-board-bench>
       <span><b>${trip()}</b><small>7–20 · ${tr('Одна поездка', 'One ride')}</small></span>

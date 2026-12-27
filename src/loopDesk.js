@@ -102,11 +102,11 @@ export function loopPage(id, bag, icon, lit = false) {
     ${ticket(id, mask, light)}
     <section aria-live="polite">
       <h3>${label}</h3>
-      ${read ? `<p>${tr(...found.detail)}</p>
-        ${!light && mask === fullLoop ? `<div class="traceResult"><b>${tr(...done.name)}</b><p>${tr(...done.detail)}</p></div>` : ''}
+      ${read ? `<details><summary>${tr('Полевые записи', 'Field notes')}</summary><p>${tr(...found.detail)}</p>
+        ${!light && mask === fullLoop ? `<div class="traceResult"><b>${tr(...done.name)}</b><p>${tr(...done.detail)}</p></div>` : ''}</details>
         <div class="traceActions">
           <button class="pill" data-light>${flip}</button>
-          <button class="pill accent" data-file>${tr('Убрать', 'Put away')}</button>
+          <button class="pill accent" data-file>${tr('Взять листок', 'Take slip')}</button>
         </div>`
         : `<label>${task}
           <input type="range" min="-8" max="8" value="${register[id].start}" aria-label="${task}">
@@ -117,7 +117,7 @@ export function loopPage(id, bag, icon, lit = false) {
 
 // The view can lose focus, change day or be replaced by a different dialog
 // during a drag. Check the original offer again just before committing.
-export function openLoop({ id, bag, modal, icon, dialog, valid, sound, recorded }) {
+export function openLoop({ id, bag, modal, icon, dialog, valid, sound, recorded, takeSlip }) {
   if (!story() || !Object.hasOwn(loopBits, id) || !valid()) return
   dialog('<article class="traceSheet"></article>', 'loopDesk')
   modal.setAttribute('aria-label', title())
@@ -127,7 +127,11 @@ export function openLoop({ id, bag, modal, icon, dialog, valid, sound, recorded 
     page.innerHTML = loopPage(id, bag, icon, lit)
     const file = page.querySelector('[data-file]')
     if (file) {
-      file.onclick = () => modal.close()
+      file.onclick = () => {
+        if (!modal.open || !modal.contains(file)) return
+        if (story() && valid()) takeSlip?.()
+        modal.close()
+      }
       const light = page.querySelector('[data-light]')
       light.onclick = () => {
         if (!modal.open || !modal.contains(light)) return

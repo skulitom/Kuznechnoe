@@ -9,6 +9,9 @@ import { buzzerGate } from '../src/dutyRoute.js'
 import { clues, dayPlan, quarryStage } from '../src/questTracker.js'
 import { dispatchPoint, scalePoint, trail } from '../src/quarryPath.js'
 import { matchStep, nextPost, shiftRecord, spareJaw, syncSpareJaw, worksLabel, worksSheet, worksTarget } from '../src/quarryShift.js'
+import { readPaper } from '../src/paperReading.js'
+import { worksPaper } from '../src/worksPaper.js'
+import { nextSheet } from '../src/worksTray.js'
 import { sightReadings } from '../src/sightMarks.js'
 import { returnStop } from '../src/returnVisit.js'
 
@@ -111,7 +114,7 @@ test('each paper preserves the matching mass and punch, and the two rolls line u
         assert.doesNotMatch(sheet, /data-aligned|06:00:00/)
       }
       assert.match(worksSheet('meter', after, { weighbill: 2 }), /data-aligned/)
-      const copy = worksSheet('printer', after, { weighbill: 3 })
+      const copy = worksPaper('waybill', { discoveries: after }, { weighbill: 3 }).front
       assert.ok(copy.includes('+' + delta + ' ') && copy.includes('06:00:00'))
       toggleLanguage()
     }
@@ -126,21 +129,21 @@ test('the fax uses the amounts paid for each brand and keeps the other sheet acc
   const before = bag.state()
   for (const en of [false, true]) {
     if (english !== en) toggleLanguage()
-    const report = worksSheet('earnings', read, bag)
+    const report = worksPaper('earnings', {}, bag).front
     assert.ok(report.includes(en ? 'Buratino lemonade' : 'Лимонад «Буратино»'))
     assert.ok(report.includes(en ? 'Baikal herb soda' : 'Напиток «Байкал»'))
-    assert.match(report, /2 × 7 ₽<\/td><td>14 ₽/)
-    assert.match(report, /<b>19 ₽<\/b>/)
+    assert.match(report, /2 × 7 ₽[^]*14 ₽/)
+    assert.match(report, /19 ₽/)
     assert.doesNotMatch(report, /returnBonus|data-carbon-roll/)
-    assert.match(report, /data-next-sheet/)
+    assert.equal(nextSheet({ neural: true, hasEarnings: true, weighbill: 3 }), 'earnings')
     const other = worksSheet('printer', read, bag)
     assert.match(other, /data-carbon-roll/)
-    assert.ok(other.includes(worksLabel('earnings')))
+    assert.equal(nextSheet({ neural: true, weighbill: 3 }), 'printer')
     assert.doesNotMatch(worksSheet('scale', read, bag), /data-next-sheet/)
   }
   assert.deepEqual(bag.state(), before)
   assert.ok(bag.clip('ear', null))
-  assert.doesNotMatch(worksSheet('earnings', read, bag), /data-next-sheet/)
+  assert.equal(nextSheet(bag), 'earnings')
 })
 
 test('the next bearing advances around the lip without pointing back midway between posts', () => {
@@ -220,4 +223,74 @@ test('an open crew panel offers the other jaw only while a friend stands beside 
   syncSpareJaw(button, marked, [{ ...friend, hid: true }])
   assert.ok(button.disabled)
   assert.equal(button.textContent, hint)
+})
+
+test('a taken waybill stays unread through dawn and failed writes, with separate proof on each side', () => {
+  const { storage, load } = disk({ weighbill: 2 })
+  let bag = load()
+  const tray = () => nextSheet({ neural: true, weighbill: bag.weighbill, hasWaybill: bag.hasPaper('waybill') })
+  assert.ok(bag.hasPaper('rubbing') && bag.hasPaper('meterStrip'))
+  assert.equal(readPaper('waybill', bag, 1), false)
+  storage.full = true
+  assert.equal(bag.takePaper('waybill'), false)
+  assert.equal(tray(), 'printer')
+  storage.full = false
+  assert.ok(bag.takePaper('waybill'))
+  bag.nextDay()
+  bag = load()
+  assert.equal(tray(), undefined)
+  assert.equal(bag.weighbill, 2)
+  storage.full = true
+  assert.equal(readPaper('waybill', bag, 2), false)
+  assert.equal(load().weighbill, 2)
+  storage.full = false
+  assert.ok(readPaper('waybill', bag, 2))
+  assert.equal(tray(), 'printer')
+  assert.ok(!bag.knows('roll-back'))
+  assert.ok(readPaper('waybill', bag, 2, true))
+  assert.ok(load().knows('roll-back'))
+  assert.ok(!bag.hasPaper('counterfoil'))
+})
+
+test('the order is personal until read and earnings expire without erasing other proof', () => {
+  const { load } = disk({ earnings: [{ id: 'rest-baikal', count: 1, amount: 5 }], earningsBonus: 2500 })
+  let bag = load(), shared = false
+  const inspect = () => readPaper('workOrder', bag, 2, false, () => { shared = true })
+  assert.ok(!inspect() && !shared)
+  const pickup = worksLabel('dispatch', route, bag)
+  assert.ok(bag.takePaper('workOrder') && bag.takePaper('earnings'))
+  assert.notEqual(worksLabel('dispatch', route, bag), pickup)
+  assert.ok(!shared)
+  bag = load()
+  const balance = bag.roubles
+  assert.ok(readPaper('earnings', bag, 1))
+  assert.ok(bag.hasPaper('earnings'))
+  assert.equal(bag.roubles, balance)
+  bag.nextDay()
+  bag = load()
+  assert.ok(!bag.hasPaper('earnings') && bag.hasPaper('workOrder'))
+  assert.ok(inspect() && shared)
+})
+
+test('each proof has localized, self-contained artwork without awarding anything', () => {
+  const bag = disk({ weighbill: 3, tracings: ['watch', 'pogoda', 'karta'], counterfoil: true,
+    clips: { map: 'karta' }, carbonStop: { x: 573, z: -1481, yaw: 1.25 } }).load()
+  const at = { x: 450, z: 25, discoveries: read }
+  const before = bag.state()
+  for (const id of ['workOrder', 'rubbing', 'meterStrip', 'waybill', 'counterfoil', 'carbonCopy']) {
+    const ru = worksPaper(id, at, bag)
+    toggleLanguage()
+    const en = worksPaper(id, at, bag)
+    toggleLanguage()
+    assert.notEqual(ru.front, en.front)
+    for (const svg of [...Object.values(ru), ...Object.values(en)]) {
+      assert.match(svg, /^<svg [^]*<\/svg>$/)
+      assert.doesNotMatch(svg, /NaN|undefined|<button|<script|href=/)
+    }
+  }
+  assert.deepEqual(bag.state(), before)
+  assert.ok(bag.hasPaper('carbonCopy'))
+  assert.ok(bag.clearStop(bag.carbonStop))
+  assert.ok(!bag.hasPaper('carbonCopy'))
+  assert.equal(worksPaper('carbonCopy', at, bag), undefined)
 })

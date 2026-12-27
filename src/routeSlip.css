@@ -187,14 +187,8 @@
   white-space: nowrap;
 }
 .notebook [data-carbon]:hover { background: #b5cee3 }
-.notebook .routeSlip { margin: 2px 0 4px }
 @media (prefers-reduced-motion: no-preference) {
-  .slipPrinter .routeSlip, .notebook .routeSlip { animation: slipOut .42s ease-out }
   .stampDesk .routePaid strong { animation: punchIn .26s ease-out }
-}
-@keyframes slipOut {
-  from { clip-path: inset(0 0 100%); transform: translateY(-10px) }
-  to { clip-path: inset(0); transform: none }
 }
 @keyframes punchIn {
   from { transform: scale(1.65); opacity: .05 }

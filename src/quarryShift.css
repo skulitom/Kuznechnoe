@@ -28,7 +28,7 @@ dialog.glass.quarryWorks {
   font: italic 17px/1.35 Georgia, serif;
 }
 .worksPage svg { display: block; width: 100% }
-.worksPage .pitSketch, .worksPage .scaleLog {
+.worksPage .scaleLog {
   box-sizing: border-box;
   padding: 13px 14px;
   color: #293e3d;
@@ -68,7 +68,6 @@ dialog.glass.quarryWorks {
   padding-left: 21px;
 }
 .worksPage .endRoll b { color: #215577 }
-.worksPage [data-next-sheet] { margin-top: 12px }
 .returnSlip {
   color: #273c3b;
   padding: 16px clamp(14px, 4vw, 21px);
@@ -87,42 +86,7 @@ dialog.glass.quarryWorks {
   letter-spacing: .09em;
   text-transform: uppercase;
 }
-.returnRows { max-height: 35dvh; overflow: auto; scrollbar-width: thin; scrollbar-color: #73684d66 transparent }
-.returnRows table { border-spacing: 0; width: 100%; text-align: left }
-.returnRows th, .returnRows td { padding-block: 8px; overflow-wrap: anywhere }
-.returnRows thead th {
-  position: sticky;
-  top: 0;
-  background: #f8edcb;
-  font-size: .92em;
-  border-bottom: 1px solid #68543188;
-}
-.returnRows tr + tr > * { border-top: 1px dashed #68543175 }
-.returnRows tr > :nth-child(2) { text-align: center; padding-inline: 5px; width: 30% }
-.returnRows tr > :last-child { text-align: right; width: 19% }
-.returnRows td:last-child { color: #21554b; font-size: 1.1em }
-.returnRows span { display: block; font: 500 12px/1.3 system-ui, sans-serif; margin-top: 2px; color: #565442 }
-.returnTotal, .returnBonus {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-  flex-wrap: wrap;
-  overflow-wrap: anywhere;
-  padding-top: 10px;
-  border-top: 3px double #68543199;
-  font-size: 1.1em;
-}
-.returnTotal b { font-size: 1.25em; color: #8c3c26 }
-.returnBonus { border-top: 1px dashed #68543175; padding-block: 8px; font-size: inherit }
-@media (max-height: 680px) {
-  .returnSlip { padding-block: 10px }
-  .returnRows th, .returnRows td, .returnBonus { padding-block: 5px }
-  .returnTotal { padding-top: 5px }
-}
-@media (max-height: 470px) {
-  .returnRows { max-height: none }
-}
+@media (max-height: 680px) { .returnSlip { padding-block: 10px } }
 .worksPage button {
   min-height: 43px;
   border-radius: 9px;
@@ -184,21 +148,9 @@ dialog.glass.quarryWorks {
   @keyframes feedStrip { from { clip-path: inset(0 0 96% 0); transform: translateY(-8px) } }
 }
 
-.freightFax, .worksPage [data-tear-ticket], .collectionPanel [data-board-bench] {
+.collectionPanel [data-board-bench] {
   font: 650 14px/1.4 ui-monospace, monospace;
   color: #213f4c;
-}
-.freightFax {
-  padding: 16px 17px;
-  border-radius: 5px 5px 0 0;
-  background: repeating-linear-gradient(#79471709 0 1px, transparent 1px 4px), linear-gradient(132deg, #ffefd4, #f3deb9);
-}
-.freightRow { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1px 10px }
-.freightRow + .freightRow { margin-top: 4px; padding-top: 4px; border-top: 1px dotted #7c664e }
-.freightRow b { color: #9d392c }
-.freightFax svg { margin-block: 7px }
-.freightFax > span { font: italic 16px/1.25 Georgia, serif }
-.worksPage [data-tear-ticket], .collectionPanel [data-board-bench] {
   display: flex;
   width: 100%;
   gap: 8px;
@@ -206,14 +158,14 @@ dialog.glass.quarryWorks {
   text-align: left;
   padding: 13px 14px;
   white-space: normal;
-  border-radius: 0 0 5px 5px;
+  margin: 12px 0 4px;
+  border-radius: 5px;
   background: radial-gradient(circle at 5px 0, #29504b 2px, transparent 2.5px) 0 0/10px 7px repeat-x, #c0e0df;
   box-shadow: 0 3px 3px #06141450;
 }
-.collectionPanel [data-board-bench] { margin: 12px 0 4px; border-radius: 5px }
 .collectionPanel [data-board-bench]:hover { filter: brightness(1.09) }
 .collectionPanel [data-board-status]:not(:empty) { display: block; color: #ffcb98; margin: 5px 0 14px }
-.worksPage [data-tear-ticket] strong, [data-board-bench] strong {
+[data-board-bench] strong {
   color: #862d24;
   text-align: center;
   font-weight: 750;
@@ -223,86 +175,9 @@ dialog.glass.quarryWorks {
   transform: rotate(-3deg);
   max-width: 42%;
 }
-.worksPage [data-tear-ticket] small, .collectionPanel [data-board-bench] small {
+.collectionPanel [data-board-bench] small {
   color: inherit;
   font: 550 13px/1.35 system-ui, sans-serif;
   margin-top: 3px;
   display: block;
-}
-.tornFare {
-  background: radial-gradient(circle at 5px 0, #f3deb9 2px, transparent 2.5px) 0 0/10px 7px repeat-x;
-  padding-top: 12px;
-  color: #ffdc93;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .worksPage [data-tear-ticket] { transition: transform .16s ease; transform-origin: top left }
-  .worksPage [data-tear-ticket]:hover { transform: rotate(1deg) translateY(2px) }
-  .tornFare { animation: feedStrip .28s ease-out }
-}
-@media (max-width: 380px), (max-height: 550px) {
-  dialog.glass.quarryWorks:has([data-works=ticket]) { max-height: min(94dvh, 100dvh - 2 * var(--safe)) }
-  .worksPage:has([data-works=ticket]) { padding: 12px }
-  .worksPage [data-works=ticket] .pitPlate { max-width: calc(100% - 32px); letter-spacing: .03em }
-  .worksPage [data-works=ticket] h2 { margin-block: 7px }
-  .freightFax { padding: 9px 10px; font-size: 13px }
-  .freightFax > span { font-size: 15px }
-  .worksPage [data-tear-ticket] { padding: 10px 9px; font-size: 13px }
-  .worksPage [data-tear-ticket] strong { padding: 5px 7px }
-  .worksPage [data-works=ticket] [data-leave],
-  .worksPage [data-works=ticket] [data-next-sheet] { margin-top: 6px }
-}
-@media (min-width: 560px) and (max-height: 470px) {
-  dialog.glass.quarryWorks:has([data-works=ticket]) { width: min(94vw, 650px); max-width: 94vw }
-  .worksPage [data-works=ticket] {
-    display: grid;
-    grid-template-columns: 1.12fr 1fr;
-    column-gap: 12px;
-    align-items: center;
-  }
-  .worksPage [data-works=ticket] .pitPlate { grid-column: 1 / -1; justify-self: start }
-  .worksPage [data-works=ticket] h2 { grid-column: 1 / -1; font-size: 20px }
-  .freightFax { grid-column: 1; grid-row: 3 / span 4; border-radius: 5px }
-  .worksPage [data-tear-ticket] { border-radius: 5px }
-}
-
-.mailNotice { margin-top: 12px; background-color: #f6ebcc }
-.mailTimes {
-  padding-bottom: 7px;
-  border-bottom: 1px dashed #5c54397a;
-  margin-bottom: 8px;
-  text-align: center;
-  font-size: clamp(11px, 3vw, 14px);
-}
-.mailLine {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 53px;
-  padding-block: 4px;
-  overflow-wrap: anywhere;
-}
-.mailLine + .mailLine { border-top: 1px dashed #68543175 }
-.worksPage .mailLine svg { width: 34px; height: 34px; flex: none }
-.mailLine span { display: block; color: #275874; font-size: 13px }
-.mailLine s { color: #985743 }
-.mailSeal {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  border-top: 1px dashed #5c54397a;
-  padding-top: 6px;
-  gap: 12px;
-}
-.mailSeal svg.carbonLabel { margin: 0; width: min(55%, 142px) }
-.mailSeal b {
-  padding: 0 8px;
-  font: bold 16px monospace;
-  border: 3px double;
-  color: #99432e;
-  transform: rotate(-5deg);
-}
-.worksPage blockquote .carbonLabel { margin: 8px 0 0 auto; color: #f8dbad }
-@media (min-width: 740px) {
-  dialog.glass.quarryWorks:has(.pairedSlips) { width: min(94vw, 844px) }
-  .pairedSlips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px }
 }

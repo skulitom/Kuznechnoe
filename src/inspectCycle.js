@@ -5,6 +5,7 @@ import { slotOf } from './pocket.js'
 export function inspectChoice(bag, id, step = 0) {
   const slot = slotOf(id)
   const items = slot === id ? [id] : slot === 'rests' ? bag.rests()
+    : slot === 'papers' ? bag.papers.filter(item => slotOf(item) === slot)
     : bag.foods().filter(item => slotOf(item) === slot)
   const index = items.indexOf(id), total = items.length
   if (index < 0) return { id, position: 1, total: 1 }

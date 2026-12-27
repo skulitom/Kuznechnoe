@@ -68,8 +68,10 @@ of the mysterious fax**. Someone who went outside first can start at a lid. Thei
 must still make sense if they have never seen the fax. Taking the sheet alone records neither the date
 nor an objective. Put it away with Z or its quick key and inspect it again from inventory. Each player
 has their own copy, even with full pockets. At dawn the sheet resets with the printer and the discovery
-stays. The later marked reply still has its own interaction at the tray. The [paper interaction map](paper-interactions.md)
-tracks the other slips, wall notes and records.
+stays. The fax keeps its own key. Other sheets share the **Papers** slot. Choose a sheet in the inventory
+or use **[** and **]** in Inspect. Turn a double-sided paper over with **F** or by dragging. Actions at
+a lid or machine appear when inspecting the held paper within reach. The [paper interaction map](paper-interactions.md)
+tracks the individual sources, records and controls.
 
 ### Morning two · Leave something behind
 
@@ -119,8 +121,9 @@ writer’s seat. In the substation corridor the writer is awake here and asleep 
 the line. On a shed by the lake they burned June and found the fourteenth in the ashes.
 
 Look for four upright strokes crossed by a long slash. The marks stay through dawn. The writing
-follows the reader’s language. Pressing **E** makes the same words available to a screen reader
-and leaves objectives and evidence of the date alone. Leave the writer unnamed.
+follows the reader’s language. **E** brings the original strokes and a transcription close, with
+no timer or objective. These inscriptions give no date evidence. Leave the writer unnamed.
+The four squared sheets elsewhere offer a tracing. Only the dated sketch counts as a date reading.
 
 [Locations and words](../src/notePlan.js) · [Handwriting](../src/wallScribble.js) ·
 [Rendering test](../tools/test_notes.mjs) · [Reading test](../tools/test_read_sketch.mjs) ·
@@ -130,8 +133,9 @@ and leaves objectives and evidence of the date alone. Leave the writer unnamed.
 
 **Playable. The bin service is the tutorial.** The player supplies the evidence.
 
-1. **Under a lid.** Choose a moon, a pine or a fish. Draw something crooked beside it if you like.
-   The knock comes from somewhere else. Open a different lid. The copy has every wobble. On the
+1. **Under a lid.** Take the envelope. Inspect it at a lid and choose **Mark and send**. Choose a
+   moon, a pine or a fish. Draw something crooked beside it if you like. The knock comes from
+   somewhere else. Take the duplicate from a different lid. Inspect it to see every wobble. On the
    reverse is a sketch of a television, the row of bins, and the Solnishko stamp.
 2. **The unplugged set.** Find it opposite the flat. Turn the knob until its symbol matches the paper.
    The picture resolves into the computer room. The bottom of the picture reads **Tue, 14 Jun 05:59**.
@@ -142,7 +146,7 @@ and leaves objectives and evidence of the date alone. Leave the writer unnamed.
    is blue **05:59**. In the light it is red **06:01**. The broadcast clock never moves. Let a friend
    at home switch it back while the first player watches the screen. The lamp is shared. Each
    impression belongs to its maker. Switching it earns no progress by itself.
-4. **Second sheet.** At the printer, lift the folded corner. The second date reading can happen
+4. **Second sheet.** Take the reply. Inspect it at the printer, lay it on the desk and lift the folded corner. The second date reading can happen
    right here. Something metal clinks against the desk. Pick up the mine token, marked **7–20**.
    Inspect it with **R**. Operate the catch on the model. The engraving inside shows where the insert
    goes. The player decides when to wear it behind the ear.
@@ -194,6 +198,9 @@ always work. A missed experiment can wait for any later Tuesday.
   stage and one from the station. Money and recorded discoveries survive separately.
 - **For money.** Spare empties earn ₽5 apiece with the service active. The fifth of the day earns
   a one-time ₽2,500 bonus. The next fax itemises paid disposal. A parcel is a separate transaction.
+- **On paper.** The printer issues yesterday's statement and current collection notice separately.
+  Those two sheets clear with the first fax at dawn. An unposted envelope, a duplicate, unspent
+  tickets and collected evidence survive. Reading a receipt again never pays twice.
 - **Express.** A live return line or a prepared flashlight can provide a same-day shipment once
   per day for eligible cargo. Compare its postmark with an overnight one. The two services are
   useful for more than storage.

@@ -8,7 +8,9 @@ import { play } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { pocket } from '../src/pocket.js'
 import { benchFare, clues, dayContext, dayPlan, overnight } from '../src/questTracker.js'
-import { nextSheet, shiftRecord, worksLabel, worksSheet } from '../src/quarryShift.js'
+import { worksPaper } from '../src/worksPaper.js'
+import { nextSheet } from '../src/worksTray.js'
+import { shiftRecord } from '../src/quarryShift.js'
 import { scalePoint } from '../src/quarryPath.js'
 import { returnObstacle, returnStop } from '../src/returnVisit.js'
 import { readTown, readHeights } from './townData.mjs'
@@ -49,15 +51,15 @@ test('only a sealed, developed sample issues the matching slip, alongside the ex
   for (const en of [false, true]) {
     if (english !== en) toggleLanguage()
     for (const [mask, mass] of [[clues.left, '19.980'], [clues.right, '19.960'], [clues.left | clues.right, '19.940']]) {
-      const slip = worksSheet('ticket', order | clues.developed | mask, bag)
-      assert.ok(slip.includes(mass) && slip.includes('data-tear-ticket'))
+      const slip = worksPaper('benchTicket', { discoveries: order | clues.developed | mask }, bag).front
+      assert.ok(slip.includes(mass) && slip.includes('0 / 1'))
       assert.doesNotMatch(slip, /20\.000|data-rubbing|data-return=/)
-      assert.match(slip, en ? /Tear off ticket/ : /Оторвать талон/)
+      assert.match(slip, en ? /Tear off/ : /Оторвать/)
     }
-    assert.equal(nextSheet('ticket', morning, bag), 'earnings')
-    assert.equal(nextSheet('earnings', morning, bag), 'ticket')
-    const report = worksSheet('earnings', morning, bag)
-    assert.ok(report.includes(worksLabel('ticket')) && report.includes('5 ₽'))
+    const tray = { ...state(bag), hasEarnings: true }
+    assert.equal(nextSheet(tray), 'ticket')
+    assert.equal(nextSheet({ ...tray, hasBenchTicket: true }), 'earnings')
+    assert.match(worksPaper('earnings', tray, bag).front, /5 ₽/)
   }
   assert.deepEqual(bag.state(), before)
   play('explore')
@@ -82,9 +84,11 @@ test('boarding is personal, rechecked at the bin, and safe to retry on a full la
   assert.match(collectionNote(s, bag, () => '', () => '6 m', [bin]), /6 m/)
   assert.match(shiftRecord(s, bag), /7–20/)
   assert.match(dayPlan(morning, s, bag)[0].text[1], /ticket to a bin/)
-  assert.equal(nextSheet('earnings', morning, bag), undefined)
+  assert.equal(nextSheet(s), undefined)
   assert.equal(benchFare(morning, load()), 'held')
-  assert.doesNotMatch(worksSheet('ticket', morning, bag), /data-tear-ticket/)
+  const stub = worksPaper('benchTicket', s, bag).front
+  assert.doesNotMatch(stub, /Tear off|Оторвать|0 \/ 1/)
+  assert.match(stub, /One ride|1 поездка/)
   const board = (player, blocked) => boardBench(s, bag, player, [], blocked)
   assert.equal(board({}, 'blocked').error, 'blocked')
   assert.ok(board({ start: () => ({ error: 'occupied' }) }).error)

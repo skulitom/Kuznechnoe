@@ -1,3 +1,5 @@
+import { isPaper } from './paperPlan.js'
+
 // Match the enamel, leather and glass on the inventory icons with vertex colours.
 const ink = 0x29343b, steel = 0xa6bfbd, brass = 0xf1b755, pine = 0x416160
 const leather = 0x86492d, mint = 0x83cbb1, ivory = 0xfff2cc, red = 0xda4831
@@ -40,7 +42,7 @@ export function drawTool(p, id, x, y, z, pose = {}) {
     dial(ivory, .014, .007, .037)
     p.box(ink, x + .008, y + .007, z - .019, .03, .009, .005, .61)
     p.box(red, x - .009, y + .011, z - .019, .011, .035, .005, .65)
-  } else if (id === 'fax') {
+  } else if (isPaper(id)) {
     p.box(ivory, x, y, z, .126, .167, .003)
     p.box(ink, x, y + .053, z - .002, .074, .012, .001)
     p.box(steel, x, y + .007, z - .002, .044, .048, .001)

@@ -34,7 +34,7 @@ export function useCopy(action, key, s, bag, player, others, blocked) {
   return bag.clearStop(stop, true) ? { at } : { error: saveError() }
 }
 
-const landscape = inked => `<svg viewBox="0 0 126 78" fill="none" stroke="currentColor" stroke-width="1.7"
+export const copyLandscape = inked => `<svg viewBox="0 0 126 78" fill="none" stroke="currentColor" stroke-width="1.7"
   stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
   <g opacity=".56" stroke-width="1.1">
     <path d="M1 31Q24 20 39 25T76 24Q102 14 125 19M1 35Q23 24 38 29T77 28Q105 18 125 23M2 62Q22 55 41 61T88 61T124 58M2 69Q25 60 39 66T89 66T125 64"/>
@@ -66,7 +66,7 @@ export function copyPaper(s, bag, tearing = false) {
       'Good for one return. The paper comes back blank.')
   return `<section class="copyPaper" data-copy-key="${copyKey(stop)}">
     <div class="copyHeading"><b>${copyTitle()}</b><span>№ 7–20</span></div>
-    <div class="copyDrawing">${landscape(!!stop)}
+    <div class="copyDrawing">${copyLandscape(!!stop)}
       <div><strong>${heading}</strong><p role="status">${text}</p></div>
     </div>
     <div class="copyActions">${action}</div></section>`

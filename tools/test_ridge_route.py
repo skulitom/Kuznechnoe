@@ -28,6 +28,19 @@ def slip(p, expected):
     }""")
 
 
+def inspect_paper(p, item, *expected):
+    until(p, f"s.phone.held==='{item}'")
+    p.wait_for_selector('dialog[open]', state='hidden')
+    p.keyboard.press('r')
+    paper = p.locator('.looseSheet > svg')
+    for phrase in expected:
+        assert phrase in paper.text_content()
+    p.keyboard.press('r')
+    p.wait_for_selector('[data-inspection]', state='detached')
+    p.keyboard.press('z')
+    until(p, '!s.phone.held')
+
+
 def arrival(p):
     until(p, "s.mode==='walk' && !s.phone.page && Math.hypot(s.x-1193,s.z+1498)<1.9")
     arrived = state(p)
@@ -39,9 +52,7 @@ def arrival(p):
 
 def exercise(p):
     collect_overnight(p)
-    slip(p, 'Passengers 1')
-    p.click('[data-file-slip]')
-    p.wait_for_selector('dialog[open]', state='hidden')
+    inspect_paper(p, 'receipt', 'Passengers 1', '096°')
     today(p)
     slip(p, '096°')
     assert not p.locator('[data-return="top-cliff"]').count()
@@ -49,9 +60,11 @@ def exercise(p):
 
     go(p, 1191.65, -1498, 1193, -1498, 39)
     take(p, 'open the tin')
-    assert p.get_attribute('[data-carbon]', 'aria-expanded') == 'false'
+    assert 'Take a copy' in p.inner_text('[data-carbon]')
     p.click('[data-carbon]')
-    slip(p, 'Carbon copy')
+    inspect_paper(p, 'summitCopy', 'Carbon copy')
+    take(p, 'open the tin')
+    assert 'Hold your copy' in p.inner_text('[data-carbon]')
     p.click('[data-sign]')
     until(p, "s.summits.signed.includes('cliff')")
     p.click('[data-shut]')
@@ -69,6 +82,7 @@ def exercise(p):
     until(p, 's.phone.roubles===25')
     assert not p.locator('[data-stamp="cliff"]').count()
     p.click('#dismiss')
+    inspect_paper(p, 'summitPass', '1 / 12', '257°')
     today(p)
     slip(p, '257°')
     assert p.locator('.transferStub svg').evaluate('svg => svg.getBoundingClientRect().width > 100')

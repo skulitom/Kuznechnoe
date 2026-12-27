@@ -120,6 +120,7 @@ export function fieldSlip(g, season, seated = false, recording = false) {
   g.fillText(tr('С. Ф.', 'S. F.'), 680, 559)
   g.fillStyle = red
   g.fillRect(95, 469, 292, 5)
+  return note.join(' ')
 }
 
 export function pickerView(scene, ground, prepare) {

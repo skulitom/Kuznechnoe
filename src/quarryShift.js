@@ -1,21 +1,15 @@
-import { food } from './foodPlan.js'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
-import { mailNotice } from './mailNotice.js'
-import { carbonLabel } from './pencil.js'
-import { money } from './money.js'
 import { dispatchPoint, scalePoint, trail } from './quarryPath.js'
-import { ticketFax, ticketLabel } from './benchTicket.js'
 import { benchFare, clues, quarryStage } from './questTracker.js'
 import { reverseTab } from './shiftCarbon.js'
 import { dutyApproach } from './dutyRoute.js'
-import { storyDate } from './storyClock.js'
 
 const notches = clues.left | clues.right
 export const scaleMarks = bits => bits & (clues.dispatch | notches | clues.developed)
-const mark = bits => (bits & notches) === notches ? 'I + II' : bits & clues.left ? 'I' : 'II'
-const grams = bits => (bits & clues.left ? 20 : 0) + (bits & clues.right ? 40 : 0)
-const mass = bits => ((20000 - grams(bits)) / 1000).toFixed(3) + tr(' кг', ' kg')
+export const mark = bits => (bits & notches) === notches ? 'I + II' : bits & clues.left ? 'I' : 'II'
+export const grams = bits => (bits & clues.left ? 20 : 0) + (bits & clues.right ? 40 : 0)
+export const mass = bits => ((20000 - grams(bits)) / 1000).toFixed(3) + tr(' кг', ' kg')
 const rim = () => tr('Край карьера «Ровное»', 'Rim of Rovnoye quarry')
 const scale = () => tr('Весовая', 'Quarry scales')
 const substation = () => tr('Счётчик в дежурке', 'Duty room meter')
@@ -35,13 +29,15 @@ export function worksTarget(s, eye, offBy) {
 }
 
 export function worksLabel(kind, bits, bag) {
-  if (kind === 'ticket') return ticketLabel()
-  if (kind === 'mail') return tr('Прочитать извещение', 'Read collection notice')
-  if (kind === 'earnings') return tr('Прочитать отчёт о выплатах', 'Read earnings fax')
-  if (kind === 'printer') return tr('Прочитать распечатку', 'Read the printout')
+  if (kind === 'ticket') return tr('Взять обратный талон', 'Take return ticket')
+  if (kind === 'mail') return tr('Взять извещение', 'Take collection notice')
+  if (kind === 'earnings') return tr('Взять отчёт о выплатах', 'Take earnings fax')
+  if (kind === 'printer') return bag.weighbill === 3 ? tr('Открыть пресс', 'Open the press') : tr('Взять накладную', 'Take the waybill')
   if (kind === 'meter') return tr('Сопоставить ленты', 'Compare strips')
-  if (kind === 'dispatch') return quarryStage(bits, bag)
-    ? tr('Прочитать наряд', 'Read the shift order') : tr('Осмотреть ящик', 'Examine the box')
+  if (kind === 'dispatch') {
+    if (!quarryStage(bits, bag)) return tr('Осмотреть ящик', 'Examine the box')
+    return bag.hasPaper?.('workOrder') ? tr('Осмотреть наряд', 'Inspect the work order') : tr('Взять наряд', 'Take shift order')
+  }
   if (bits & clues.developed && !bag.weighbill) return tr('Снять оттиск', 'Take a rubbing')
   return tr('Взвесить пробу', 'Use the scales')
 }
@@ -90,9 +86,9 @@ export function shiftRecord(s, bag, bearingTo) {
     title = way.title
     text = mark(bits) + ' · ' + mass(bits) + ' → ' + mass(0) + tr(' · Скол исчез. Лента цела.', ' · The cut is gone. The paper remembers.')
   } else if (stage === 'printer') {
-    title = tr('Вывод на печать', 'Print job sent')
-    text = tr('Обе ленты сошлись на отметке 06:00. Копия ушла на домашний принтер.',
-      'Both traces met at 06:00. A copy went to the printer at home.')
+    title = tr('Накладная · 7–20', 'Waybill · 7–20')
+    text = bag.hasPaper?.('waybill') ? tr('Осмотреть накладную.', 'Inspect the waybill.') :
+      tr('Копия ушла на домашний принтер.', 'Copy sent to the printer at home.')
   } else {
     title = tr('Накладная · 7–20', 'Waybill · 7–20')
     text = mark(bits) + ' · ' + mass(bits) + ' → ' + mass(0) +
@@ -102,7 +98,7 @@ export function shiftRecord(s, bag, bearingTo) {
     ${at && bearingTo ? '<strong>' + bearingTo(at, true) + '</strong>' : ''}</aside>`
 }
 
-function sketch() {
+export function orderSketch() {
   const points = trail.map(p => [93 + (p.x - dispatchPoint.x) * 2.6 + (dispatchPoint.z - p.z), 29 + (dispatchPoint.z - p.z) * .30])
   return `<svg class="pitSketch" viewBox="0 0 342 110" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
     <path stroke="#987456" d="M6 46h102l19 13h42l17 13h44l16 15h91M6 51h100l19 13h42l17 13h44l16 15h93"/>
@@ -114,13 +110,6 @@ function sketch() {
       <text x="8" y="23">${tr('З','W')}</text><text x="117" y="26">7–20</text><text x="257" y="69">−40 ${tr('м','m')}</text>
       <text x="10" y="75">01</text><text x="159" y="103">${number(trail.length-2)}</text>
     </g></svg>`
-}
-
-function dispatch(stage) {
-  if (!stage) return `<p>${tr('Ящик заперт. В щели застрял кружок билетной бумаги.', 'Locked. A little round punch of ticket paper is caught in the slot.')}</p>`
-  return sketch() + `<small>${tr('Уступ №7 · Учёт породы после взрыва', 'Bench 7 · Post-blast rock inventory')}</small><p>${tr('У камней свернуть на запад. По жёлтым столбикам на нижний уступ. Отколоть край контрольной пробы и оставить на весах до утра.',
-    'Turn west at the cairn. Follow the yellow posts to the lower bench. Chip one edge of the control block. Leave it on the scales overnight.')}</p>
-    <em>${tr('Ночью самосвалы не ходят. Кто расписывается за обратный рейс?', 'No haul trucks run at night. Who keeps signing for the return trip?')}</em>`
 }
 
 function block(bits, restored) {
@@ -169,11 +158,7 @@ function weighing(bits, bag, shared) {
   return live + `<div class="scaleLog">
     <div>23:59 · ${mark(bits)}<b>${mass(bits)}</b></div><div>06:00 · ${tr('Цел', 'Intact')}<b>${mass(0)}</b></div>
     <div>${tr('Зажим открывали', 'Clamp opened')}<b>0 ×</b></div></div>
-    <p>${tr('Скол исчез. На ленте остался его след. На полях карандашом «Сверить с обратной линией в дежурке подстанции».',
-      'The cut is gone. Its trace is still on the roll. Pencilled in the margin, “Check against the return meter in the substation duty room.”')}</p>
-    ${bag.weighbill ? '<em>' + (bag.stampCount ? tr('Весовая добавлена на карту. Вниз бесплатно. Сила тяжести подала жалобу.',
-      'Scales added to your map. Free descent. Gravity has lodged an objection.') :
-      tr('Оттиск снят. Первый штамп горного маршрута откроет остановку у весов.', 'Strip copied. Your first summit stamp adds the scales to your map.')) + '</em>'
+    ${bag.weighbill ? '<em>' + tr('Оттиск снят.', 'Strip copied.') + '</em>'
       : '<button data-rubbing>' + tr('Снять оттиск', 'Take a rubbing') + '</button>'}`
 }
 
@@ -181,7 +166,7 @@ export function matchStep(bits) {
   return (bits & notches) === notches ? 6 : bits & clues.left ? 1 : 5
 }
 
-function pulse(bits) {
+export function pulse(bits) {
   return (bits & clues.left ? 'l5 -3 4 -22 4 25 5 0' : '') +
     (bits & clues.right ? 'l4 -30 5 30 3 0 4 -15 4 15' : '')
 }
@@ -197,79 +182,21 @@ function meter(bits, bag, step) {
       <path d="M0 41H${x}${line}H340" stroke="#a53e2c"/>
       <path d="M0 41H${y}${line}H340" transform="translate(0 109) scale(1 -1)" stroke="#2a6383"/>
     </svg><div>${tr('Подстанция', 'Substation')}<b>${matched ? '06:00:00' : '––:––:––'}</b></div></div>
-    ${matched ? `<p data-aligned>${tr('На весах ещё 23:59:59. Тот же импульс на подстанции уже в 06:00. Идёт из карьера в посёлок. В графе «Получатель» — принтер у твоей кровати.',
-        'The scales say 23:59:59. The same pulse reaches town at 06:00, flowing out of the quarry. The delivery address is the printer beside your bed.')}</p>`
+    ${matched ? `<p data-aligned>${tr('Копия на домашний принтер.', 'Copy sent to home printer.')}</p>`
       : `<p>${tr('Подведи нижний след под верхний. Сколы должны совпасть.', 'Slide the lower trace under the upper one. Match the notches.')}</p>
       <div class="stripDrive"><button data-shift="-1" ${slot === 0 ? 'disabled' : ''}>${tr('← Влево', '← Left')}</button>
         <b aria-live="polite">${slot + 1} / 7</b>
         <button data-shift="1" ${slot === 6 ? 'disabled' : ''}>${tr('Вправо →', 'Right →')}</button></div>`}`
 }
 
-function printout(bits, bag) {
-  const signature = carbonLabel(bag.pencil)
-  return `<div class="scaleLog endRoll"><div>${tr('Отгрузка · ВТ', 'Sent · TUE')}<b>23:59:59</b></div>
-    <div>${tr('Приёмка · ВТ', 'Received · TUE')}<b>06:00:00</b></div>
-    <div>${tr('Гранит ·', 'Granite ·')} ${mark(bits)}<b>+${grams(bits)} ${tr('г','g')}</b></div>
-    <div>${tr('Карьер «Ровное»', 'Rovnoye quarry')}<b>−18 ${tr('ч', 'h')}</b></div>
-    <div>${tr('Кузнечное', 'Kuznechnoe')}<b>+1 ${tr('вторник', 'Tuesday')}</b></div></div>
-    <p>${signature ? tr('Бумага ещё тёплая.', 'The paper is still warm.') :
-      tr('Внизу — строка твоим почерком. Бумага ещё тёплая.', 'One line at the bottom in your handwriting. The paper is still warm.')}</p>
-    <blockquote>${tr('«Если в следующий раз я попрошу поднять меня, сперва спроси, на какую поверхность».',
-      '“Next time I ask you to bring me up, ask me which surface first.”')}${signature}</blockquote>`
-}
-
-function earningsSheet(bag) {
-  const rows = bag.earnings, bonus = bag.earningsBonus
-  const total = rows.reduce((sum, row) => sum + row.amount, bonus)
-  return `<h2>${tr('Выплаты за вторсырьё', 'Bin earnings')}</h2>
-    <div class="returnSlip">
-      <strong>${tr('За прошлую смену', 'Last shift')}</strong>
-      <div class="returnRows">
-        <table>
-          <thead><tr><th>${tr('Сдано', 'Item')}</th><th>${tr('Шт. × цена', 'Qty × rate')}</th><th>${tr('Сумма', 'Paid')}</th></tr></thead>
-          <tbody>${rows.map(({ id, count, amount }) => {
-            const item = food(id)
-            return `<tr><th scope="row">${tr(...item.name)}<span>${tr(...food(item.of).name)}</span></th>
-              <td>${count}${amount % count ? '' : ' × ' + money(amount / count)}</td><td>${money(amount)}</td></tr>`
-          }).join('')}</tbody>
-        </table>
-      </div>
-      ${bonus ? `<div class="returnBonus">${tr('Бонус за день', 'Daily bonus')}<b>${money(bonus)}</b></div>` : ''}
-      <div class="returnTotal">${tr('Зачислено', 'Total credited')}<b>${money(total)}</b></div>
-    </div>
-    <small>${tr('Повторное чтение не оплачивается.', 'Reading this twice does not pay twice.')}</small>`
-}
-
-function worksPaper(kind, bits, bag, step, shared, bins, at) {
-  if (kind === 'ticket') return ticketFax(bag, mark(bits), mass(bits), bits & clues.left, bits & clues.right)
-  if (kind === 'earnings' || kind === 'mail') {
-    const town = `<div class="pitPlate">${tr('КУЗНЕЧНОЕ', 'KUZNECHNOE')} · ${storyDate().toUpperCase()}</div>`
-    const account = kind === 'earnings' ? earningsSheet(bag) : ''
-    const rows = mailNotice(bag, bins, at)
-    const notice = rows && `<h2>${tr('Извещение', 'Collection notice')}</h2>${rows}
-      <small>${tr('Выдаём из любого другого бака. По одному разу. Даже во вторник.',
-        'Collect at any bin except the sender. Once per parcel. Even on Tuesdays.')}</small>`
-    return town + (account && notice ? `<div class="pairedSlips"><div>${account}</div><div>${notice}</div></div>` : account || notice)
-  }
-  const title = kind === 'printer' ? tr('Накладная', 'Waybill') : kind === 'meter' ? substation()
-    : kind === 'dispatch' ? tr('Наряд на смену', 'Shift order') : scale()
-  const body = kind === 'printer' ? printout(bits, bag) + reverseTab(bag) : kind === 'meter' ? meter(bits, bag, step)
-    : kind === 'dispatch' ? dispatch(quarryStage(bits, bag)) : weighing(bits, bag, shared)
-  return `<div class="pitPlate">${tr('РОВНОЕ','ROVNOYE')} · 7–20</div><h2>${title}</h2>${body}`
-}
-
-export function nextSheet(kind, bits, bag) {
-  if (!bag.neural || !bag.hasEarnings && !bag.hasMail) return
-  if (kind === 'ticket' || kind === 'printer' && bag.weighbill === 3) return bag.hasEarnings ? 'earnings' : 'mail'
-  if (kind !== 'earnings' && kind !== 'mail') return
-  if (bag.weighbill === 3) return 'printer'
-  if (benchFare(bits, bag) === 'tray') return 'ticket'
-}
-
-export function worksSheet(kind, bits, bag, step = 3, shared = false, bins, at) {
-  const body = worksPaper(kind, bits, bag, step, shared, bins, at)
-  const other = nextSheet(kind, bits, bag)
-  return `<section data-works="${kind}" data-cuts="${scaleMarks(bits)}">${body}<p role="status" hidden></p>
-    ${other ? `<button data-next-sheet>${other === 'printer' ? tr('Прочитать накладную', 'Read waybill') : worksLabel(other)}</button>` : ''}
+// Only fixed apparatus opens a panel. Loose sheets go straight to the hand.
+export function worksSheet(kind, bits, bag, step = 3, shared = false) {
+  const title = kind === 'printer' ? tr('Пресс', 'Press') : kind === 'meter' ? substation()
+    : kind === 'dispatch' ? tr('Ящик нарядов', 'Order box') : scale()
+  const body = kind === 'printer' ? reverseTab(bag) : kind === 'meter' ? meter(bits, bag, step)
+    : kind === 'dispatch' ? `<p>${tr('Ящик заперт. В щели кружок билетной бумаги.', 'Locked. A circle of ticket paper in the slot.')}</p>`
+    : weighing(bits, bag, shared)
+  return `<section data-works="${kind}" data-cuts="${scaleMarks(bits)}">
+    <div class="pitPlate">${tr('РОВНОЕ','ROVNOYE')} · 7–20</div><h2>${title}</h2>${body}<p role="status" hidden></p>
     <button data-leave>${tr('Закрыть','Close')}</button></section>`
 }

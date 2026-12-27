@@ -2,6 +2,7 @@
 import json
 import subprocess
 
+from test_bin_route import examine
 from test_crew_breakfast import at
 from test_crew_wake import morning
 from test_paper_train import no_objectives
@@ -30,7 +31,8 @@ def marks(host, guest):
     players = [(host, 'pine'), (guest, 'fish')]
     for p, mark in players:
         go(p, 1185.890, 112.987, 1185.412, 114.232, 17.55)
-        take(p, 'under the lid')
+        examine(p, 'envelope')
+        p.click('[data-paper-action]')
         p.click(f'.claimEnvelope [data-mark={mark}]')
         p.locator('.claimDesk [role=status]').filter(has_text='another lid').wait_for()
         p.click('[data-fold]')
@@ -40,9 +42,10 @@ def marks(host, guest):
             no_objectives(guest)
     for p, mark in reversed(players):
         go(p, 1188.055, 113.765, 1188.306, 115.343, 15.38)
-        take(p, 'under the lid')
-        assert p.inner_text('.claimCopy b') == mark.title()
-        p.click('[data-fold]')
+        examine(p, 'duplicate')
+        assert mark.title() in p.locator('.looseSheet > svg').text_content()
+        p.keyboard.press('r')
+        p.wait_for_selector('[data-inspection]', state='detached')
         until(p, f"s.phone.claim?.stage==='copy' && s.phone.claim.mark==='{mark}'")
         if p is guest:
             assert state(host)['phone']['claim']['stage'] == 'posted'

@@ -9,9 +9,20 @@ def today(p):
     p.wait_for_selector('.daySheet')
 
 
-def file_ticket(p):
-    p.click('.railPage [data-file]')
+def read_ticket(p, expected):
+    until(p, "s.phone.held==='railTicket'")
     p.wait_for_selector('dialog[open]', state='hidden')
+    p.keyboard.press('r')
+    ticket = p.locator('.looseSheet > svg')
+    assert expected in ticket.text_content()
+    return ticket
+
+
+def file_ticket(p):
+    p.keyboard.press('r')
+    p.wait_for_selector('[data-inspection]', state='detached')
+    p.keyboard.press('z')
+    until(p, '!s.phone.held')
 
 
 def exercise(p):
@@ -24,8 +35,8 @@ def exercise(p):
     p.click('#dismiss')
 
     go(p, 803.596, 1071.358, 804.617, 1070.637, 29.6)
-    take(p, 'ticket in the tray')
-    assert '23:59' in p.inner_text('.railTicket')
+    take(p, 'take ticket from tray')
+    read_ticket(p, '23:59')
     assert p.locator('.railSketch circle').count() == 3
     assert 'red train' in p.get_attribute('.railSketch', 'aria-label')
     file_ticket(p)
@@ -37,9 +48,9 @@ def exercise(p):
     p.click('[data-right]')
     assert p.get_attribute('[data-slide]', 'aria-valuenow') == '-1'
     p.locator('[data-slide]').press('ArrowRight')
-    assert '06:00' in p.inner_text('.railTicket')
-    assert '←' in p.inner_text('.railReturn')
-    holes = p.locator('.railOverlay b').all_text_contents()
+    ticket = read_ticket(p, '06:00')
+    assert '←' in ticket.text_content()
+    holes = [letter for letter in ticket.locator('text').all_text_contents() if len(letter) == 1]
     assert len(holes) == 3
     file_ticket(p)
     today(p)
@@ -68,8 +79,7 @@ def exercise(p):
     assert p.locator('.railCatch i:not(:empty)').all_text_contents() == holes[:0:-1]
     p.keyboard.press('ArrowLeft')
     p.keyboard.press('Enter')
-    p.wait_for_selector('.railPage [data-file]')
-    assert 'Lifetime rail pass' in p.inner_text('.railPage')
+    read_ticket(p, 'Lifetime rail pass')
     file_ticket(p)
 
     go(p, 438, -99, 437, -100.6, 6)
