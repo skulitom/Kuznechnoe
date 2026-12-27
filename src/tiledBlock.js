@@ -89,6 +89,19 @@ export function tiledBlock({ scene, surface, Batch }) {
     return { quad, lay, pick, mark, upright, cheeks, glass, varied, loggiaWindow, drips }
   }
 
+  // On the older plaster houses, the timber joinery projects in front
+  // of the glass and the door panels below it share the same reveal.
+  function plasterWindows(data) {
+    const { cheeks, glass, varied, drips } = tools(data)
+    return (opening, glassSill) => {
+      const { left, right, n, sill, head, u } = opening
+      const cells = right - left > 1.8 ? paneCells.triple : paneCells.pair
+      cheeks(opening, reveal, 0xc9c1b4)
+      glass(cells, varied(cells, u, n), left, right, glassSill, head, -reveal)
+      if (sill === glassSill) drips(opening)
+    }
+  }
+
   // Brick houses share the painted glazing, reflections and room lights.
   // The narrower sash on the long balconies is the top of the door.
   function brickWindows(data) {
@@ -399,5 +412,5 @@ export function tiledBlock({ scene, surface, Batch }) {
     paint.renderOrder = 1
     fill(paint.material)
   }
-  return { wall, end, panels, brickWindows, finish }
+  return { wall, end, panels, brickWindows, around, plasterWindows, finish }
 }

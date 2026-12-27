@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { tiledBlock } from '../src/tiledBlock.js'
 import { eastHomes, easternHeights } from '../src/eastHomes.js'
 import { elevations } from '../src/frontage.js'
 import { fittings } from '../src/masonry.js'
@@ -11,7 +12,7 @@ const skip = () => {}, near = (a, b) => Math.abs(a - b) < .0001
 const assets = Object.fromEntries(['schoolwork', 'terraces', 'endwall', 'eastwork', 'school', 'courtwork', 'concrete_wall_004', 'town']
   .map(key => [key, { image: { width: 4096, height: 3072 } }]))
 const atlas = fittings(() => ({}), assets, town.buildings, town.architecture)
-const east = eastHomes(null, assets, skip, { add: skip }, skip, class { face() {} })
+const east = eastHomes(null, assets, skip, { add: skip }, tiledBlock({ Batch: class { face() {} } }))
 
 const walls = elevations(ring, town.architecture[id].entrances).map(side => {
   const boxes = [], images = []

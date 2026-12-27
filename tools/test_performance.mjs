@@ -12,7 +12,7 @@ import { packData } from './packedData.mjs'
 import { cell, usedParts } from './usedPhotos.mjs'
 import { gaps } from './solidWalls.mjs'
 import { layouts, unpack } from '../src/dataPack.js'
-import { maskPath, masks, piece, pieceAt, pieces, sizes, stripSize, texturePath } from '../src/sceneAssets.js'
+import { maskPath, masks, piece, pieceAt, pieces, sizes, stripSize, texturePath, townTextures } from '../src/sceneAssets.js'
 import { panels, photoWall } from '../src/projection.js'
 import { worldLights } from '../src/worldRenderer.js'
 import { grassTiles } from '../src/cutGrass.js'
@@ -326,7 +326,10 @@ test('nothing can be seen through a house that hides what is behind it', async (
 
 test('the walls only show parts that the packed photographs keep', async () => {
   const used = await photograph(), list = JSON.parse(readFileSync('packed/index.json', 'utf8'))
-  for (const name of ['eastwork', 'courtwork', 'brickwork', 'schoolwork', 'endwall', 'pioner12']) {
+  // Only the hall still needs a photograph from Pionerskaya during startup.
+  for (const names of [townTextures, Object.keys(sizes), Object.keys(list)])
+    assert.deepEqual(names.filter(name => name.startsWith('pioner')), ['pioner13'])
+  for (const name of ['eastwork', 'courtwork', 'brickwork', 'schoolwork', 'endwall']) {
     const { cells } = used[name], shown = cells.filter(Boolean).length / cells.length
     assert.ok(shown > 0.05 && shown < 0.7, name + ' shows ' + shown)
     assert.ok(list[name].kept, name)
@@ -334,6 +337,7 @@ test('the walls only show parts that the packed photographs keep', async () => {
   // Two painters take plaster and a door from these.
   const has = (name, x, y) => used[name].cells[Math.floor(y / cell) * used[name].wide + Math.floor(x / cell)]
   assert.ok(has('eastwork', 420, 1060) && has('courtwork', 2280, 3530))
+  assert.ok(has('pioner13', 950, 410) && list.pioner13.kept, 'the sloping wall above the hall doors')
   // Every touched 32px cell, including the 16px filtering margin in
   // photograph(), must still fit inside a retained piece of the original.
   const { cells, wide } = used.terraces

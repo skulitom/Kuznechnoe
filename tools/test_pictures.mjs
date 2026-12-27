@@ -16,7 +16,11 @@ test('the place cards show views of the model and never a real photograph', () =
     ...readdirSync('references/photos').map(file => 'references/photos/' + file),
     ...Object.keys(photos).map(name => `public/textures/${name}.jpg`),
   ].map(file => [print(file), file]))
-  assert.equal(real.size, 8)
+  assert.equal(real.size, 12)
+  for (const name of ['pioner3', 'pioner10', 'pioner12', 'pioner14']) {
+    assert.ok(existsSync(`references/photos/${name}.jpg`), name)
+    assert.ok(!existsSync(`public/textures/${name}.jpg`), name)
+  }
   for (const file of readdirSync('public/photos')) assert.ok(!real.has(print('public/photos/' + file)), file)
 })
 
@@ -25,5 +29,6 @@ test('the credits name the authors of the photographs without showing them', asy
   t.after(() => { delete globalThis.window })
   const { sources } = await import('../src/photos.js'), page = sources()
   assert.ok(!/<img|\/photos\//.test(page.replace(/https?:\/\/[^"]+/g, '')))
+  for (const id of [186290, 186296, 186297, 186298, 186299]) assert.ok(page.includes(`/photo/${id}/`), id)
   for (const [file] of Object.values(photos)) assert.ok(page.includes(encodeURIComponent(file)), file)
 })

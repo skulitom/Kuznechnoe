@@ -48,7 +48,7 @@ export function pioneerTen({ side, upper, box, local, solid, rod }) {
   for (const k of [-1, 1]) box(mid + k * 2.253, 4.54, .706, .058, .192, 1.475, 0x726b60)
   for (let j = -6; j <= 6; j++) box(mid + j * .352, 4.429, .686, .062, .069, 1.465, iron)
   guard(mid, 4.63, 4.38, 1.342, 15)
-  if (side.x < 1190) dish(1.06)
+  if (side.x < 1190) pioneerDish({ box, local, bar, solid }, 1.06, 4.26, 0xc6c5b9)
 
   function guard(u, y, width, d, count) {
     const deck = d > 1, left = u - width / 2, step = width / count
@@ -93,27 +93,27 @@ export function pioneerTen({ side, upper, box, local, solid, rod }) {
       }
     }
   }
+}
 
-  // The west balcony alone has a satellite dish. Its receiver arm
-  // starts at the low point of the rim, clear of the window guard.
-  function dish(x) {
-    const hub = [x, 4.26, .438]
-    box(x, 4.113, .047, .163, .416, .125, iron)
-    bar([x, 4.26, .064], hub, .036)
-    bar([x, 3.971, .064], hub, .023)
-    const point = (k, r, back = 0) => {
-      const a = k * Math.PI / 8, h = Math.sin(a) * r
-      return [x + .39 * Math.cos(a) * r, 4.26 + .417 * h, .438 + .094 * r * r - .097 * h - back]
-    }
-    for (let i = 0; i < 16; i++) {
-      const a = local(...point(i, .5)), b = local(...point(i + 1, .5))
-      const c = local(...point(i, 1)), e = local(...point(i + 1, 1))
-      solid.face([local(...hub), a, b], 0xc6c5b9, null, [0, 1, 2])
-      solid.face([a, c, e, b], 0xc6c5b9)
-      solid.face([c, local(...point(i, 1, .029)), local(...point(i + 1, 1, .029)), e], 0x837f73)
-    }
-    const feed = [x, 4.163, .992]
-    bar(point(12, 1), feed, .018)
-    bar(feed, [x, 4.246, .917], .047, 0x6c7172)
+// One dish on the west wing of No. 10, a red one above
+// the continuous balcony of No. 14. The arm starts at the low rim.
+export function pioneerDish({ box, local, bar, solid }, x, y, colour) {
+  const hub = [x, y, .438]
+  box(x, y - .147, .047, .163, .416, .125, iron)
+  bar([x, y, .064], hub, .036)
+  bar([x, y - .289, .064], hub, .023)
+  const point = (k, r, back = 0) => {
+    const a = k * Math.PI / 8, h = Math.sin(a) * r
+    return [x + .39 * Math.cos(a) * r, y + .417 * h, .438 + .094 * r * r - .097 * h - back]
   }
+  for (let i = 0; i < 16; i++) {
+    const a = local(...point(i, .5)), b = local(...point(i + 1, .5))
+    const c = local(...point(i, 1)), e = local(...point(i + 1, 1))
+    solid.face([local(...hub), a, b], colour, null, [0, 1, 2])
+    solid.face([a, c, e, b], colour)
+    solid.face([c, local(...point(i, 1, .029)), local(...point(i + 1, 1, .029)), e], 0x837f73)
+  }
+  const feed = [x, y - .097, .992]
+  bar(point(12, 1), feed, .018)
+  bar(feed, [x, y - .014, .917], .047, 0x6c7172)
 }

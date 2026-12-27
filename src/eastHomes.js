@@ -5,7 +5,6 @@ import { terraces } from './terracePlan.js'
 import { panels, photoPlane } from './projection.js'
 import { doorParts } from './doorParts.js'
 import { panelBlocks } from './panelBlocks.js'
-import { tiledBlock } from './tiledBlock.js'
 import { eaves as tiledEaves, gagarinaPanel, tiledEnd } from './tiledPlan.js'
 import { wingId } from './novostroyekPlan.js'
 import { railHomes } from './railHomes.js'
@@ -46,12 +45,11 @@ export const rect = (x, y, r, b) => [
   [x, b],
 ]
 const metal = 0x515153
-export function eastHomes(scene, assets, rod, steps, canvas, Batch) {
+export function eastHomes(scene, assets, rod, steps, tiled) {
   const schoolSkin = panels(scene, assets.schoolwork)
   const terraceSkin = panels(scene, assets.terraces, 'terraces')
   const four = panels(scene, assets.endwall)
   const skin = panels(scene, assets.eastwork)
-  const tiled = tiledBlock({ scene, surface: canvas, Batch })
   function surface(id, coords, point, n = 4, m = 3, glass) {
     const cell = tiles.indexOf(id)
     if (cell < 0) throw Error('Unknown street photograph')
@@ -164,7 +162,6 @@ export function eastHomes(scene, assets, rod, steps, canvas, Batch) {
     surface,
     finish: () => {
       skin.finish()
-      tiled.finish()
       terraceSkin.finish()
       schoolSkin.finish()
       // The end wall is in shade in the source. Restore its albedo before

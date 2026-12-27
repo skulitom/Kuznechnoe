@@ -4,7 +4,7 @@
 export const townTextures = [
   'concrete_wall_004', 'foliage', 'concrete_moss',
   'brickwork', 'courtwork', 'eastwork', 'terraces', 'schoolwork', 'endwall',
-  'pioner10', 'pioner12', 'pioner14', 'pioner13', 'pioner3',
+  'pioner13',
 ]
 export const landscapeTextures = [
   'grass_ground', 'gravel_road', 'asphalt_02', 'rocky_gravel',
@@ -42,8 +42,7 @@ export function piece(name, i, image) {
 export const sizes = {
   town: [960, 586], station: [960, 720], train: [960, 720], courtwork: [3072, 3840], schoolwork: [3072, 3840],
   terraces: import.meta.env?.PROD ? stripSize('terraces') : [3072, 2880],
-  endwall: [1200, 980], eastwork: [4096, 3072], pioner10: [1500, 1000],
-  pioner12: [1500, 1000], pioner14: [1500, 1000], pioner13: [1500, 1000], pioner3: [1500, 1000],
+  endwall: [1200, 980], eastwork: [4096, 3072], pioner13: [1500, 1000],
   brickwork: [3072, 2880],
 }
 // The page's own painters draw with these, so they have to be there first.

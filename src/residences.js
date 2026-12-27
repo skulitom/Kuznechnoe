@@ -1,3 +1,4 @@
+import { tiledBlock } from './tiledBlock.js'
 import { pioneerGable, pioneerHomes, pionerEaves } from './pioneerHomes.js'
 import { house23, house23Front } from './house23.js'
 import { bathhouse } from './bathhouse.js'
@@ -88,8 +89,9 @@ export function residences({
   const atlas = fittings(surface, assets, data.buildings, data.architecture)
   const steps = landings()
   const enclosedBalconies = [], apartments = []
-  const pioneer = pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface })
-  const east = eastHomes(scene, assets, rod, steps, surface, Batch)
+  const tiled = tiledBlock({ scene, surface, Batch })
+  const pioneer = pioneerHomes({ scene, assets, rod, solid, steps, Batch, surface, tiled })
+  const east = eastHomes(scene, assets, rod, steps, tiled)
   const court = courts(scene, assets, rod, steps)
   const west = westHomes(scene, assets, rod, steps)
   const bricks = new Batch(),
@@ -206,7 +208,7 @@ export function residences({
       : sides.reduce((p, q) => (p.length > q.length ? p : q))
     const end9 = id === 23155801
     const recessed = gagarinaPanel(id) || brickBlocks.has(id) || id === 60382270 || end9 || schoolRow.has(id)
-      || id === 75039773 || id === 23984016 || terraces.has(id)
+      || id === 75039773 || id === 23984016 || terraces.has(id) || pionerEaves.has(id)
 
     for (const side of sides) {
       const { x, z, length: L, angle, doors } = side
@@ -743,6 +745,7 @@ export function residences({
   })
   pioneer.finish()
   east.finish()
+  tiled.finish()
   court.finish()
   west.finish()
   parts.finish()

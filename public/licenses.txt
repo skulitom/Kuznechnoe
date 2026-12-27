@@ -288,13 +288,14 @@ on Google Maps were used as visual references only.
 Pionerskaya Street. Photographs by 3dfxVoodoo3 via DomoPhoto, July 2020.
 Original photographs and adapted projections under CC BY-SA 4.0
 https://creativecommons.org/licenses/by-sa/4.0/
-The source photographs are unchanged. Selected wall surfaces have been
-rectified, cropped, tiled and combined with 3D geometry in the viewer.
-textures/pioner10.jpg https://xn--d1aqfbaa1ao.xn--p1ai/photo/186296/
-textures/pioner12.jpg https://xn--d1aqfbaa1ao.xn--p1ai/photo/186297/
-textures/pioner14.jpg https://xn--d1aqfbaa1ao.xn--p1ai/photo/186298/
+The photographs of Nos. 3, 10, 12 and 14 are references for the model.
+The viewer uses a cropped and perspective-corrected section of the
+photograph of No. 13 on the sloping wall above the entrance.
+references/photos/pioner10.jpg https://xn--d1aqfbaa1ao.xn--p1ai/photo/186296/
+references/photos/pioner12.jpg https://xn--d1aqfbaa1ao.xn--p1ai/photo/186297/
+references/photos/pioner14.jpg https://xn--d1aqfbaa1ao.xn--p1ai/photo/186298/
 textures/pioner13.jpg https://xn--d1aqfbaa1ao.xn--p1ai/photo/186299/
-textures/pioner3.jpg https://xn--d1aqfbaa1ao.xn--p1ai/photo/186290/
+references/photos/pioner3.jpg https://xn--d1aqfbaa1ao.xn--p1ai/photo/186290/
 
 Walk ambience
 
