@@ -202,3 +202,24 @@ test('Explore has no accumulating strain, new clothing or coupon claims', () => 
   assert.equal(bag.hatchMask, 0)
   assert.ok(!bag.tryHat('brim'))
 })
+
+test('warm and light outfits contribute only while worn, independently of the outer jacket', () => {
+  const { read } = locker({ roubles: 60 })
+  const bag = read()
+  const s = { ...winter(), get top() { return bag.top }, get bottom() { return bag.bottom } }
+  assert.ok(bag.buyGarment('puffer'))
+  assert.equal(resistance(s).cold, 6)
+  assert.ok(!resistance(s).affected)
+  assert.ok(bag.buyGarment('jeans'))
+  assert.equal(resistance(s).cold, 7)
+  s.canvas = true
+  assert.equal(resistance(s).cold, 8)
+  assert.ok(bag.wearGarment('top', null))
+  assert.equal(resistance(s).cold, 6)
+  assert.ok(bag.buyGarment('trousers'))
+  Object.assign(s, { hat: null, season: 1 })
+  assert.equal(resistance(s).heat, 3)
+  assert.ok(!resistance(s).affected)
+  assert.ok(bag.wearGarment('bottom', null))
+  assert.ok(resistance(s).affected)
+})

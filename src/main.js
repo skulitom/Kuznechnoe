@@ -440,6 +440,8 @@ const seasonIcons = [Sprout, Sun, Leaf, Snowflake]
 const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -2.85, 0.43, 715, 4])
 const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() ? bag.shoes : undefined },
   get hat() { return bag.hat },
+  get top() { return bag.top },
+  get bottom() { return bag.bottom },
   get sheltered() { return !player?.onRoof && indoors(this.x, this.z) },
   get hasToken() { return bag.hasToken },
   get receiver() { return bag.receiver },

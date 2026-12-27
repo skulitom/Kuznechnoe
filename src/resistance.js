@@ -8,6 +8,8 @@ const warm = { cold: 1, heat: -1 }, shade = { cold: -1, heat: 1 }
 const insulating = { cold: 1, heat: 0 }
 const gear = {
   pompom: warm, ushanka: warm, cap: shade, brim: shade,
+  teal: warm, stripeKnit: warm, hoodieOrange: warm, puffer: { cold: 2, heat: -2 },
+  jeans: insulating, trousers: shade,
   coat: warm, hands: insulating, legs: insulating, felt: insulating,
   lined: { cold: 3, heat: 2 }, balanced: { cold: 4, heat: 3 },
 }
@@ -35,6 +37,10 @@ export function resistance(s, hat = s.hat) {
   if (s.gloves) add(gear.hands)
   if (s.gaiters) add(gear.legs)
   if (s.shoes === 'felt') add(gear.felt)
+  if (s.thermal) {
+    if (s.top) add(gear[s.top])
+    if (s.bottom) add(gear[s.bottom])
+  }
   const season = s.season === 3 ? 'cold' : s.season === 1 ? 'heat' : null
   const t = s.thermal
   const exposure = t?.zone || (season && !s.sheltered ? season : null)

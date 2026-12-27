@@ -10,6 +10,7 @@ import { clips } from './wornTools.js'
 import { equipmentPortrait, garmentArt } from './equipmentPortrait.js'
 import { heldBy } from './fortPlan.js'
 import { story } from './gameMode.js'
+import { garments } from './garments.js'
 import { hatColor, hatIds, hatNames, hatNotes, wornHat } from './hats.js'
 import { baseResistance, outdoorMinimum, resistance, resistanceNote, sprintPenalty } from './resistance.js'
 import { carried, titleOf } from './items.js'
@@ -115,6 +116,9 @@ const rangefinder = s => s.sighted && s.binoculars && s.mode === 'walk' && !s.ta
 function effects(s, bag, helmet, hat) {
   const list = []
   if (helmet) list.push([HardHat, tr('Защита головы', 'Head protection'), tr('Каска смягчает удары камней.', 'Your helmet cushions falling rocks.')])
+  if (s.thermal) for (const id of [s.top, s.bottom]) {
+    if (garments[id]) list.push([Thermometer, tr(...garments[id].name), tr(...resistanceNote(id))])
+  }
   if (hat) list.push([Thermometer, gearName(hat), gearNote(hat)])
   if (s.shoes === 'rubber') list.push([Waves, tr('Проходимость', 'Sure footing'), tr('Легче идти вброд. В болоте ноги не вязнут.', 'Wade more easily and avoid getting stuck in bogs.')])
   if (s.shoes === 'felt') list.push([Snowflake, tr('Лёгкий шаг', 'Light step'), gearNote('felt')])
