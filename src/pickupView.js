@@ -45,6 +45,16 @@ export function pickupView(camera) {
   function reach(group, hand, origin, age, source, free, pointing) {
     const more = source === 'more'
     const weight = origin && aim(group, origin, age, more, free, !pointing)
+    const trayRotation = hand.userData.item?.userData.paper && origin?.rotation
+    if (weight && trayRotation) {
+      // Meet the page flat on the tray. Bringing it within arm's length
+      // must preserve its apparent size until the wrist starts to turn.
+      const flat = weight * (1 - smooth(age, contactTime, .31))
+      const depth = -target.copy(origin).applyMatrix4(camera.matrixWorldInverse).z
+      group.scale.lerp(scale.setScalar(Math.min(1, .61 / depth)), flat)
+      camera.getWorldQuaternion(q).invert().multiply(rotation.copy(trayRotation))
+      group.quaternion.slerp(q, flat * smooth(age, 0, .085))
+    }
     if (more || age >= contactTime || !hand.userData.item) return
     grip.copy(group.quaternion).multiply(hand.quaternion)
     if (pointing) {
@@ -82,7 +92,7 @@ export function pickupView(camera) {
     } else q.multiply(grip)
     pose.compose(target, q, scale).multiply(saved)
     pose.decompose(target, q, scale)
-    const grasp = weight * (1 - smooth(age, .045, contactTime))
+    const grasp = weight * (1 - smooth(age, trayRotation ? .085 : .045, contactTime))
     loose.position.lerp(target, grasp)
     loose.quaternion.slerp(q, grasp)
     loose.scale.lerp(scale, grasp)

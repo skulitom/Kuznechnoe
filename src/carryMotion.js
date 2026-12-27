@@ -2,6 +2,8 @@ import { smooth } from './throwPose.js'
 
 // Seconds since a change of grip. A new pack can come out after .4 seconds.
 export const pickupTime = .36
+// A glance after the grip is complete. It never delays input.
+export const paperGlance = .84
 
 // The hand reaches out for a shelf or a find. Close the fingers before
 // pulling back. An occupied palm only makes a short trip for the next bunch.

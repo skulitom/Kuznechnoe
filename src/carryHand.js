@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { carrySway, pickupPose, pickupTime } from './carryMotion.js'
+import { carrySway, paperGlance, pickupPose, pickupTime } from './carryMotion.js'
 import { handoffEdge, handoffPose, handoffTime } from './handoffMotion.js'
 import { palHeight, palPush } from './palMotion.js'
 import { meetingPoint } from './palView.js'
@@ -1403,13 +1403,13 @@ export function carryView(camera, ball) {
     const drift = sway(s, play, !reduced && !follow && data.kind !== 'rod', steady, suspended)
     if (paper) {
       const caught = reduced ? 1 : smooth(age, contactTime, .25)
-      const settle = reduced ? 0 : caught * (1 - smooth(age, .25, .43))
+      const glance = reduced || play.pickup !== 'reach' ? 0 : caught * (1 - smooth(age, .42, paperGlance))
       // Bring the print towards the eyes as the wrist turns, then lower
       // it clear of the sightline. The trailing corner lags behind.
-      group.position.x -= h * camera.aspect * .08 * settle
-      group.position.y += h * .095 * settle
-      group.rotation.z += .06 * settle
-      data.item.userData.bend?.(caught + .56 * settle - 3 * (drift?.y || 0) * caught)
+      group.position.x -= h * camera.aspect * .08 * glance
+      group.position.y += h * .095 * glance
+      group.rotation.z += .06 * glance
+      data.item.userData.bend?.(reduced ? 1 : caught * (1 + .56 * (1 - smooth(age, .25, .41)) - 3 * (drift?.y || 0)))
     }
     // Steady the load on the way to the lips. Repeated bites and gulps
     // start partway through the action and must not restart the sway.
@@ -1441,7 +1441,7 @@ export function carryView(camera, ball) {
     if (!entry || age >= contactTime + .025 || !data.frame || play.pickup === 'more') pointing = null
     else if (sleeveFromPoint?.visible) pointing = sleeveFromPoint
     const opening = (pointing || origin) && play.pickup !== 'more' ?
-      free * (pointing ? 1 : .72) * (1 - smooth(age, .068, contactTime + .025)) : entry ? free * entry.open : 0
+      free * (pointing ? 1 : .72) * (1 - smooth(age, .068, paper ? contactTime : contactTime + .025)) : entry ? free * entry.open : 0
     const swayWeight = drift && free * (play.pickup === 'more' ? 1 : smooth(age, .12, pickupTime))
     // A valve, trigger or flick owns the fingers as soon as it is used.
     const controlled = can || data.way === 'squirt' || way === 'flick'

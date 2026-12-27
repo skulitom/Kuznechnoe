@@ -9,7 +9,7 @@ import { isPaper } from './paperPlan.js'
 import { story } from './gameMode.js'
 import { fall } from './rooms.js'
 import { leavesAt, swingTime } from './throwPose.js'
-import { pickupTime } from './carryMotion.js'
+import { paperGlance, pickupTime } from './carryMotion.js'
 import { pawPrints } from './pawPrints.js'
 import { packedDepth } from './snowDepth.js'
 
@@ -340,7 +340,8 @@ export function snowPlay(s, player, sound = () => {}, reduced = false, rooms, im
       if (s.sparkTime <= 0 || s.swimming) stowSparkler()
       else s.sparkReach += (Number(s.reaching) - s.sparkReach) * (1 - Math.exp(-18 * dt))
     }
-    const lifting = time - picked < pickupTime || time - refused < refusal + .05
+    const liftTime = !reduced && s.paper && pickup === 'reach' ? paperGlance : pickupTime
+    const lifting = time - picked < liftTime || time - refused < refusal + .05
     time += dt
     if (s.season !== 3) {
       if (s.hasSnowball || s.snowball || balls.length || prints.length || bursts.length || marks.length) clear()

@@ -6,6 +6,7 @@ import { paperCut, paperModel } from '../src/paperHand.js'
 import { inkSheet } from '../src/paperPrint.js'
 import { paperIds } from '../src/paperPlan.js'
 import { faxOrigin } from '../src/mineToken.js'
+import { contactTime } from '../src/pickupView.js'
 import { snowPlay } from '../src/snowPlay.js'
 import { snowView } from '../src/snowView.js'
 import { installCanvas } from './pageParts.mjs'
@@ -37,7 +38,7 @@ test('taking the paper frees the previous grip and keeps the hand out of the sno
 
 test('one page rises from the tray and rests clear of the reticle even in portrait', () => {
   play('tuesday')
-  for (const [aspect, reduced] of [[16 / 9, false], [390 / 844, true]]) {
+  for (const [aspect, reduced] of [[16 / 9, false], [390 / 844, false], [390 / 844, true]]) {
     const camera = new T.PerspectiveCamera(73, aspect, .12, 300), origin = new T.Vector3().copy(faxOrigin)
     camera.position.copy(origin).add(new T.Vector3(.05, .5, .7))
     camera.lookAt(origin)
@@ -53,17 +54,33 @@ test('one page rises from the tray and rests clear of the reticle even in portra
       return items
     }
     const [page] = show()
+    const corner = () => new T.Vector3().fromBufferAttribute(page.geometry.attributes.position, 0)
+      .applyMatrix4(page.matrixWorld).project(camera)
+    const initial = corner()
     if (!reduced) {
       assert.ok(page.getWorldPosition(new T.Vector3()).distanceTo(origin) < 1e-6)
       assert.ok(page.getWorldQuaternion(new T.Quaternion()).angleTo(new T.Quaternion().copy(faxOrigin.rotation)) < 1e-6)
+      snow.step(.08)
+      show()
+      assert.ok(page.getWorldPosition(new T.Vector3()).distanceTo(origin) < 1e-6)
+      snow.step(contactTime - .08)
+      show()
+      const held = corner()
+      assert.ok(Math.hypot(initial.x - held.x, initial.y - held.y) < 1e-5)
+      assert.ok(page.getWorldQuaternion(new T.Quaternion()).angleTo(new T.Quaternion().copy(faxOrigin.rotation)) < 1e-6)
     } else assert.equal(snow.pickupOrigin, undefined)
-    snow.step(.5)
+    snow.step(.42 - snow.lift)
     assert.deepEqual(show(), [page])
     assert.ok(page.visible)
     const { position } = page.geometry.attributes
     const corners = position.clone().applyMatrix4(page.matrixWorld).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix)
     const { min, max } = new T.Box3().setFromBufferAttribute(corners)
     assert.ok(min.x > 0 && max.x < 1 && min.y > -1 && max.y < -.05)
+    const raised = corner()
+    assert.equal(snow.step(.5), !reduced)
+    show()
+    if (reduced) assert.ok(corner().distanceTo(initial) < 1e-6)
+    else assert.ok(corner().y < raised.y - .05)
     snow.takeInHand(null, 'stow')
     snow.step(.5)
     assert.equal(show().length, 0)
