@@ -4952,12 +4952,17 @@ async function start() {
   back.sync()
   remember = () => {
     if (discarded) return
+    const place = views.checkpoint(player)
     if (s.watch && friends.schedulesBlasts && !friends.visiting) {
       s.watch.save()
-      if (s.watch.saved) rememberPlayed()
+      if (s.watch.saved) {
+        rememberPlayed()
+        // Keep a manually saved solo story in step with its watch on exit.
+        if (!friends.active) keepCheckpoint(place, window, { existingOnly: true })
+      }
     }
     bag.keepForage()
-    keepPlace(views.checkpoint(player))
+    keepPlace(place)
     mapper?.save()
   }
   window.addEventListener('pagehide', remember)

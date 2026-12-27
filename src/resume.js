@@ -26,12 +26,14 @@ function returned(browser) {
 export const keepPlace = (place, browser = window) => keep(placeKey, place, browser)
 // Only a manual solo save opts into resuming away from home on a fresh
 // visit. Match the watch so a newer autosave never opens at an old spot.
-export function keepCheckpoint(place, browser = window) {
+export function keepCheckpoint(place, browser = window, { existingOnly = false } = {}) {
   if (!story() || !place) return false
   try {
+    const key = ownKey('checkpoint.v1')
+    if (existingOnly && !browser.localStorage.getItem(key)) return false
     const watch = browser.localStorage.getItem(ownKey('watch.v1'))
     if (!watch) return false
-    browser.localStorage.setItem(ownKey('checkpoint.v1'), JSON.stringify({ watch, place }))
+    browser.localStorage.setItem(key, JSON.stringify({ watch, place }))
     return true
   } catch { return false }
 }

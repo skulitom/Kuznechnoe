@@ -55,10 +55,17 @@ test('a copy loads at the saved spot, without overriding newer progress, an invi
   play('tuesday', solo)
   const b = { ...browser(), location: { hash: '' }, document: {}, performance: { getEntriesByType: () => [] } }
   const place = JSON.parse(checkpoint)
+  b.localStorage.removeItem(prefix(solo) + 'checkpoint.v1')
+  const onExit = { existingOnly: true }
+  assert.equal(keepCheckpoint(place, b, onExit), false)
+  assert.equal(lastPlace(b), null)
   assert.equal(keepCheckpoint(place, b), true)
   const id = copyStory(b)
   b.localStorage.setItem(prefix(solo) + 'watch.v1', '3 120')
   assert.equal(lastPlace(b), null)
+  const moved = { ...place, x: 95 }
+  assert.equal(keepCheckpoint(moved, b, onExit), true)
+  assert.deepEqual(lastPlace(b), moved)
   play('tuesday', id)
   assert.deepEqual(lastPlace(b), place)
   for (const hash of ['#together=invite', '#walk=1,2,3']) {
