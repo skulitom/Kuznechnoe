@@ -76,6 +76,7 @@ test('both lists turn personal observations into objectives, even with the whole
   check('Compare the date after waking', 'Сверить дату после сна')
   bag.nextDay()
   s.watch.day++
+  check('Check the date again', 'Сверить дату')
   assert.ok(bag.observeDate(s.watch.day))
   check('Check the printer shown on TV', 'Проверить принтер с экрана')
 })
@@ -317,7 +318,8 @@ test('a companion’s discovery cannot claim another player’s personal shortcu
   assert.ok(bag.retrofit('lens'))
   assert.deepEqual(nearby().filter(row => !row.done).map(row => row.text), ['Check the weight'])
   assert.equal(bag.weighbill, 0)
-  assert.deepEqual(questRows(questMask & (clues.dispatch - 1), { x: 1190, z: 115 }, bag), [])
+  const unsigned = questRows(questMask & (clues.dispatch - 1), { x: 1190, z: 115 }, bag)
+  assert.deepEqual(unsigned.filter(row => !row.done).map(row => row.text), ['Sign the notebook'])
 })
 
 test('the morning table follows shared milestones and fits a full group', t => {
@@ -357,6 +359,7 @@ test('friends unlock storage together but each fits the parts that match their o
 
 test('a guest sees one open personal map lead even after the crew has already found it', t => {
   const bag = registered(t)
+  play('tuesday', '0123456789ab')
   const bits = 131072 | 1 | 2 | 4
   for (const at of [{ x: 1211, z: 94 }, { x: 1190, z: 115 }]) {
     const rows = questRows(bits, at, bag)
@@ -467,4 +470,78 @@ test('the second service is suggested only after seeing a delivery and powering 
   assert.ok(!leads().includes('Try express delivery'))
   s.feederOn = true
   assert.equal(leads()[0], 'Try express delivery')
+})
+
+test('the folded print gives a personal lead that hands off to the yard, meter and next pickup', t => {
+  const bag = walk(t, { neural: true, issued: true, food: { alenka: 2 } })
+  const s = { x: 1188, z: 115 }
+  const panel = mountQuest({ app, s, bag, icon: () => '' })
+  const hud = () => app.querySelector('#questList').textContent
+  assert.ok(bag.deposit('alenka', '118541,11423'))
+  bag.nextDay()
+  assert.ok(bag.collect('118830,11534'))
+  let bits = questBits(s, bag)
+  const plan = () => dayPlan(bits, s, bag, Infinity).map(row => row.text[1])
+  panel(bits)
+  assert.doesNotMatch(hud(), /meter in the sketch/)
+  bag.learn('post-line')
+  panel(bits)
+  assert.match(hud(), /meter in the sketch/)
+  assert.ok(plan().slice(0, 2).includes('Find the meter in the sketch'))
+  Object.assign(s, { x: 458, z: -105 })
+  bits |= clues.meter
+  assert.equal(plan()[0], 'Power the yard')
+  assert.ok(plan().includes('Look behind the garages'))
+  assert.ok(!plan().includes('Find the meter in the sketch'))
+  s.strandWire = true
+  bits |= questBits(s, bag)
+  assert.equal(plan()[0], 'Check the return line')
+  s.feederOn = true
+  Object.assign(s, { x: 1188, z: 115 })
+  assert.equal(plan()[0], 'Try express delivery')
+  assert.ok(bag.deposit('alenka', '118541,11423') && bag.expedite())
+  assert.equal(plan()[0], 'Collect your parcel')
+  assert.ok(bag.collect('118830,11534'))
+  assert.equal(plan()[0], 'Compare postmarks at a bin')
+})
+
+test('putting the token away remembers the sync and leaves a way back after sleeping', t => {
+  const bag = registered(t), s = { x: 1211, z: 94 }
+  const current = () => dayPlan(questMask, s, bag)[0].text[1]
+  assert.ok(bag.clip('ear', null))
+  assert.equal(current(), 'Put the token back on')
+  bag.nextDay()
+  assert.equal(current(), 'Recover your token')
+  assert.ok(bag.takeToken())
+  assert.equal(current(), 'Put the token back on')
+  assert.ok(bag.clip('ear', 'token'))
+  assert.notEqual(current(), 'Try on the insert')
+})
+
+test('the personal pin ranks only open leads, survives dawn and cannot reveal an undiscovered route', t => {
+  const bag = registered(t), s = { x: 1190, z: 115 }
+  assert.equal(bag.focusOn('<img>'), false)
+  assert.ok(bag.focusOn('post-line'))
+  assert.deepEqual(dayPlan(1, s, bag), [])
+  const bits = 1 | 4 | clues.meter | clues.receipt
+  const panel = mountQuest({ app, s, bag, icon: () => '' })
+  const all = dayPlan(bits, s, bag, Infinity)
+  assert.ok(all.length > 2)
+  const map = all.find(row => row.task === 4)
+  assert.doesNotMatch(map.detail[1], /crew|group/)
+  const last = all.at(-1)
+  panel(bits)
+  assert.ok(!app.querySelector('#questList').textContent.includes(last.text[1]))
+  assert.ok(bag.focusOn(String(last.task)))
+  panel(bits)
+  assert.ok(app.querySelector('#questList').textContent.includes(last.text[1]))
+  assert.equal(dayPlan(bits, s, bag).length, 2)
+  bag.nextDay()
+  const loaded = pocket(undefined, () => window.localStorage, null)
+  assert.equal(dayPlan(bits, s, loaded)[0].task, last.task)
+  assert.deepEqual(dayPlan(1, s, loaded), [])
+  assert.ok(loaded.focusOn(''))
+  assert.equal(dayPlan(bits, s, loaded)[0].task, all[0].task)
+  play('explore')
+  assert.equal(loaded.focusOn('32'), false)
 })

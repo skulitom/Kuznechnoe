@@ -1,6 +1,59 @@
-"""Send two personal parcels, line up the paperwork and use the extra space after another morning."""
+"""Compare two dispatches, or use --night to inspect a first overnight delivery."""
+import sys
 from test_bin_route import browser, collect_stack, errors, get_up, go, open_bin, state, sync_playwright, take, until, visit
 from test_feeder import meter
+
+
+def night_first(p):
+    get_up(p)
+    open_bin(p)
+    p.check('.binSort input[value=night]')
+    p.click('[data-send-stack=alenka]')
+    until(p, 's.phone.parcel?.nightOnly')
+    p.click('#settings')
+    p.click('#putBack')
+    until(p, 's.watch.day===2 && s.seated')
+    get_up(p)
+    collect_stack(p)
+    p.click('[data-check-post]')
+    corner = p.locator('[data-lift-post]')
+    corner.wait_for()
+    assert not p.locator('[data-post-line]').count()
+    assert 'post-line' not in state(p)['phone'].get('learned', [])
+    corner.press('Enter')
+    assert 'Old substation' in p.inner_text('[data-post-line] [role=status]')
+    assert 'post-line' in state(p)['phone']['learned']
+    corner.click()
+    assert not p.locator('[data-post-line]').count()
+    p.click('[data-fold]')
+    take(p, 'collection')
+    p.click('[data-check-post]')
+    p.wait_for_selector('[data-post-line] .postPencil')
+    p.click('[data-fold]')
+    assert not state(p)['phone'].get('matched')
+    assert not state(p)['feeder']['engaged']
+    p.keyboard.press('i')
+    p.click('[data-today]')
+    p.click('.otherLeads summary')
+    extra = p.locator('.otherLeads [data-focus-lead]').first
+    hidden = extra.get_attribute('data-focus-lead')
+    extra.click()
+    selected = f'.dayLeads li:first-child [data-focus-lead="{hidden}"][aria-pressed=true]'
+    p.wait_for_selector(selected)
+    assert p.locator('.otherLeads[open]').count() == 1
+    p.click(selected)
+    assert not p.locator('[data-focus-lead][aria-pressed=true]').count()
+    key = '[data-focus-lead="post-line"]'
+    p.click(key)
+    p.wait_for_selector('.dayLeads li:first-child ' + key + '[aria-pressed=true]')
+    assert 'rotary phone' in p.get_attribute('.dayLeads .meterSketch', 'aria-label')
+    p.click('#dismiss')
+    p.locator('#questList li:not(.done)').first.filter(has_text='Find the meter in the sketch').wait_for()
+    meter(p)
+    take(p, 'check the meter')
+    p.locator('#questList li').filter(has_text='Power the yard').wait_for()
+    assert not errors, errors
+    print('Turned a night postmark over, reopened it and visited the meter.')
 
 
 def exercise(p):
@@ -33,7 +86,7 @@ def exercise(p):
     until(p, 's.phone.parcels.length===1 && s.phone.postmarks?.express')
     take(p, 'collection')
     p.click('[data-check-post]')
-    assert not p.locator('[data-postmarks] input').count()
+    assert not p.locator('[data-postmarks] input, [data-lift-post]').count()
     p.click('[data-fold]')
     p.click('#settings')
     p.click('#putBack')
@@ -47,6 +100,7 @@ def exercise(p):
     p.click('[data-check-post]')
     slider = p.locator('[data-postmarks] input')
     slider.wait_for()
+    assert not p.locator('[data-lift-post]').count()
     for _ in range(8):
         slider.press('ArrowLeft')
     assert not state(p)['phone'].get('matched')
@@ -84,6 +138,7 @@ if __name__ == '__main__':
               neural:true, issued:true, claim:{stage:'sent',mark:'fish'}, railway:3,
               food:{alenka:2,buratino:3,pogoda:1}, notes:{devices:['pogoda']},
               dialParts:['kondensator']})""")
-            exercise(visit(c, '?game=tuesday&lang=en'))
+            run = night_first if '--night' in sys.argv else exercise
+            run(visit(c, '?game=tuesday&lang=en'))
         finally:
             b.close()

@@ -396,6 +396,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let issued = linked && data.issued === true
   let breakfast = story() && [1, 2, 3].includes(data.breakfast) ? data.breakfast : 0
   const learned = known(story() && data.learned, knownActions)
+  const validLead = key => typeof key === 'string' && /^(?:[a-z-]{1,20}|[0-9]{1,10})?$/.test(key)
+  let focusLead = linked && validLead(data.focusLead) ? data.focusLead : ''
   const archive = known(linked && data.archive, archiveIds)
   if (linked) archive.add('install')
   let revision = 0
@@ -891,6 +893,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(watchGrade && { watchGrade }),
       ...(threadMask && { threadMask }),
       ...(learned.size && { learned: [...learned] }),
+      ...(focusLead && { focusLead }),
       ...(linked && { archive: [...archive] }),
       ...(claim.stage && (!neural || claim.mark) && { claim: { ...claim } }),
       ...(tracings.size && { tracings: [...tracings] }),
@@ -1138,6 +1141,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return true
     },
     get revision() { return revision },
+    get focusLead() { return focusLead },
+    focusOn(key) {
+      if (!story() || !neural || !validLead(key)) return false
+      const previous = focusLead
+      focusLead = key
+      if (save(true)) return true
+      focusLead = previous
+      return false
+    },
     get archive() { return [...archive] },
     syncNotes(ids) {
       if (!story() || !neural) return false

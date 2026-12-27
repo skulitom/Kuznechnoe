@@ -1,7 +1,7 @@
-import { storyDate } from './storyClock.js'
+import { periodName, storyDate } from './storyClock.js'
 import { claimNote } from './claimDesk.js'
 import { railwayNote } from './railwayLead.js'
-import { ArrowUpRight, Check, House, UsersRound, Map as MapFold, MapPin, Mountain, MoonStar, Sunrise } from 'lucide'
+import { ArrowUpRight, Check, ChevronDown, House, UsersRound, Map as MapFold, MapPin, Mountain, MoonStar, Pin, Sunrise } from 'lucide'
 import { tr } from './language.js'
 import { crew } from './gameMode.js'
 import { dayPlan, personalFinds } from './questTracker.js'
@@ -13,7 +13,7 @@ import { mapperId } from './mapperPlan.js'
 import { carbonNote } from './shiftCarbon.js'
 import { shiftRecord } from './quarryShift.js'
 import { routeRecord } from './routeSlip.js'
-import { periodName } from './storyClock.js'
+import { meterSketch } from './postmarkDesk.js'
 
 export function tickets(s, bag, icon, bearingTo) {
   if (!s.watch || !bag.neural || !bag.portions(mapperId)) return ''
@@ -55,8 +55,25 @@ function skyline(night) {
   </svg>`
 }
 
+function leads(s, bag, icon) {
+  const plan = dayPlan(s.discoveries ?? 0, s, bag, Infinity)
+  function row({ task, text, detail }) {
+    const title = tr(...text), pinned = bag.focusLead === String(task)
+    const label = tr('Закрепить цель', 'Pin objective')
+    const pin = task !== 'token' && (plan.length > 1 || pinned)
+      ? `<button type="button" data-focus-lead="${task}" aria-pressed="${pinned}" title="${pinned ? tr('Открепить цель', 'Unpin objective') : label}"
+          aria-label="${label} · ${title}">${icon(Pin, 17)}</button>` : ''
+    const art = task === 'post-line' ? meterSketch() : ''
+    return `<li${pin ? ' class="pinnable"' : ''}><b>${title}</b><small>${tr(...detail)}</small>${art}${pin}</li>`
+  }
+  return `<ol class="dayLeads">${plan.slice(0, 2).map(row).join('')}</ol>
+    ${plan.length > 2 ? `<details class="otherLeads">
+      <summary>${icon(ChevronDown, 16)}${tr('Другие цели', 'Other leads')} (${plan.length - 2})</summary>
+      <ol start="3">${plan.slice(2).map(row).join('')}</ol>
+    </details>` : ''}`
+}
+
 export function daySheet(s, bag, icon, bearingTo, bins) {
-  const plan = dayPlan(s.discoveries ?? 0, s, bag)
   const unclaimed = crew ? personalFinds(s.discoveries, bag) : []
   const dawn = bag.noticedRepeat && bag.morning
   const note = dawn && (dawn.lost || dawn.kept.length)
@@ -73,7 +90,7 @@ export function daySheet(s, bag, icon, bearingTo, bins) {
     ${chipCard(s, bag, icon)}
     ${claimNote(bag, icon)}
     ${note}
-    <ol class="dayLeads">${plan.map(row => `<li><b>${tr(...row.text)}</b><small>${tr(...row.detail)}</small></li>`).join('')}</ol>
+    ${leads(s, bag, icon)}
     ${unclaimed.length ? `<section class="daySaves crewFinds">
       <h3>${icon(UsersRound, 17)}${tr('Находки бригады', 'Crew finds')}</h3>
       <small>${tr('Каждому по экземпляру. Твои ещё на месте.', 'One each. Yours are still there.')}</small>

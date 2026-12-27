@@ -37,7 +37,7 @@ dialog.glass.collection:has([data-postmarks]) {
     radial-gradient(ellipse at 50% 40%, #709d93, #25484d 77%, #192f35);
   box-shadow: inset 0 4px 8px #091827a6, inset 0 -1px #d2faf931;
 }
-.postLight > svg {
+.postLight > svg, .postTurn > svg, .meterSketch {
   display: block;
   width: 100%;
   margin-block: 5px;
@@ -47,8 +47,31 @@ dialog.glass.collection:has([data-postmarks]) {
 }
 .postLight > svg:has(+ input:not([hidden])) { touch-action: none; cursor: grab }
 .postLight > svg:has(+ input:not([hidden])):active { cursor: grabbing }
-.postLight text { stroke: none; fill: currentColor }
+.daySheet .meterSketch { width: min(225px, 100%); margin: 8px 0 0; transform: rotate(-1deg) }
+.postLight text, .meterSketch text { stroke: none; fill: currentColor }
 .bluePlate > path:first-child { fill: #c7e7f7 }
+.postTurn { position: relative; width: 61%; margin: 12px auto }
+.postTurn > svg { margin: 0; clip-path: polygon(0 0, 100% 0, 100% 71%, 82% 100%, 0 100%) }
+.postPencil { color: #9f3424 }
+.postPencil > path:first-child { fill: #ffead0 }
+.postTurn [data-lift-post] {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18%;
+  aspect-ratio: 1;
+  filter: drop-shadow(-2px -3px 2px #271b238c);
+}
+.postTurn [data-lift-post]::before {
+  content: '';
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, #ffe4be 8%, #e4775d 35%, #ab3c30 52%);
+  clip-path: polygon(1% 99%, 5% 6%, 99% 1%);
+}
+.postTurn [data-lift-post]::after { content: ''; position: absolute; inset: auto 0 0 auto; min-width: 44px; min-height: 44px }
+[data-post-line] [data-lift-post]::before { background: linear-gradient(135deg, #c7e7f7, #507596 52%) }
+.postTurn [data-lift-post]:hover { filter: drop-shadow(-3px -4px 3px #271b238c) brightness(1.2) }
 .redPlate { color: #a53025; transform: translateX(var(--post-slide, 0)); stroke-width: 2.2 }
 .redPlate > path:first-child { fill: #ffd9ba }
 .postLight .bluePlate + .redPlate > path:first-child { fill-opacity: .48 }
@@ -58,10 +81,15 @@ dialog.glass.collection:has([data-postmarks]) {
 [data-aligned] .postLight .redPlate > path:first-child { fill-opacity: .19 }
 @media (min-height: 510px) {
   .postLight > svg:not(:has(+ input:not([hidden]))) { width: 121%; margin-left: -10.5% }
+  .postTurn { width: 74%; margin-block: 16px }
 }
 [data-aligned] .postInk { opacity: 1 }
 @media (prefers-reduced-motion: no-preference) {
   [data-aligned] .postInk { transition: opacity .35s ease-in }
+  .postTurn [data-lift-post]::before { transform-origin: 50% 50%; transition: transform .2s }
+  .postTurn [data-lift-post]:hover::before { transform: translate(-4%, -4%) scale(1.08) }
+  .postTurn svg > g { transform-origin: center; animation: postTurn .25s ease-out }
+  @keyframes postTurn { from { transform: perspective(800px) rotateY(-75deg) } }
 }
 .postLight input {
   --handle: repeating-linear-gradient(90deg, #c39859 0 2px, #f8d899 2px 4px);

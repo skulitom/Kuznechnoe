@@ -720,6 +720,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     }
     const bagTop = previous && modal.querySelector('.inventoryBag').scrollTop
     const panelTop = previous && previous.scrollTop
+    const moreOpen = planning && root.querySelector('.otherLeads[open]')
     const apps = {
       achievements: [tr('Достижения', 'Achievements'), Trophy, bag.earned.size, Object.keys(badges).length],
       cats: [tr('Кошки', 'Cats'), Cat, bag.seen.size, bag.knownCats().length],
@@ -793,6 +794,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         aria-label="${home ? tr('Закрыть', 'Close') : tr('Домой', 'Home')}"></button>`
     if (previous) {
       root.querySelector('.inventoryMirror').replaceWith(previous)
+      if (moreOpen) root.querySelector('.otherLeads')?.setAttribute('open', '')
       previous.scrollTop = panelTop
       root.querySelector('.inventoryBag').scrollTop = bagTop
     }
@@ -1005,6 +1007,21 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         root.querySelector('.phoneList').scrollTop = root.querySelector('.inventoryBag').scrollTop = 0
         return
       }
+      if (b.hasAttribute('data-focus-lead')) {
+        const key = b.dataset.focusLead
+        if (!bag.focusOn(bag.focusLead === key ? '' : key)) {
+          const line = b.closest('li')
+          if (!line.querySelector('[role=alert]')) line.insertAdjacentHTML('beforeend',
+            `<small role="alert">${tr('Не удалось сохранить цель.', 'Couldn’t save the objective.')}</small>`)
+          return
+        }
+        render('inventory')
+        const target = root.querySelector(`.dayLeads [data-focus-lead="${key}"]`) ??
+          root.querySelector('.dayLeads [data-focus-lead]') ?? root.querySelector('[data-today]')
+        target.focus({ preventScroll: true })
+        target.closest('li')?.scrollIntoView({ block: 'nearest' })
+        return
+      }
       if (b.dataset.return) {
         const problem = returnTo?.(b.dataset.return)
         if (problem) b.closest('.dayRides').querySelector('[role=status]').textContent = problem
@@ -1161,6 +1178,14 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     const now = modal.querySelector('.phoneList')
     now.scrollTop = scrollTop
     if (!from) return
+    if (from.dataset.focusLead) {
+      now.querySelector(`[data-focus-lead="${from.dataset.focusLead}"]`)?.focus({ preventScroll: true })
+      return
+    }
+    if (from.matches('.otherLeads summary')) {
+      now.querySelector('.otherLeads summary')?.focus({ preventScroll: true })
+      return
+    }
     const target = key && (menu || now).querySelector(`[data-${key}="${value}"]:enabled`)
     // If fitting replaced the button, leave focus on the new menu's first action.
     if (target || !menu) (target || now.querySelector('.slot[aria-pressed=true]'))?.focus({ preventScroll: true })

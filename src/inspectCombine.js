@@ -51,7 +51,15 @@ function pairing(s, bag, a, b, combine) {
   }
   if (a === 'watch' || b === 'watch') {
     const part = a === 'watch' ? b : a, pos = watchParts.indexOf(part)
-    if (!story() || !bag.noticedRepeat || !combine.fitWatch || pos < 0 || !bag.portions(part)) return { reason: mismatch }
+    if (!story() || !combine.fitWatch || pos < 0 || !bag.portions(part)) return { reason: mismatch }
+    if (!bag.noticedRepeat) {
+      if (!(bag.threadMask & (1 << pos))) return { reason: mismatch }
+      const today = bag.checkedDate && bag.checkedDate === s.watch?.day
+      return {
+        reason: today ? tr('Сверить дату после сна', 'Compare dates after sleep') : tr('Проверить дату на часах', 'Check the watch date'),
+        trace: tr('Контакты совпали. Медная дорожка ведёт к дате.', 'The contacts line up. A copper trace runs to the date.'),
+      }
+    }
     if (pos < bag.watchGrade) return { reason: tr('Уже установлено', 'Already fitted') }
     if (pos !== bag.watchGrade) return { reason: tr('Нужна первая доработка', 'Needs the first upgrade') }
     if (s.mode !== 'walk') return { reason: walk }
@@ -116,9 +124,10 @@ export function combineChoices(s, bag, id, combine) {
     const art = key === 'token' ? tokenArt : garmentArt(key, 0, bag.hasLayer(key))
     items.push({ id: key, name: receiverName(s, key, bag), art, shape })
   }
+  const rank = item => item.action ? 0 : item.trace ? 1 : 2
   return items.filter(item => item.id !== id)
     .map(item => ({ ...item, ...pairing(s, bag, id, item.id, combine) }))
-    .sort((a, b) => Number(!!a.reason) - Number(!!b.reason))
+    .sort((a, b) => rank(a) - rank(b))
 }
 
 // A handover, day change or a late reply from the host can invalidate the
@@ -202,7 +211,7 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
         tr(' · В карманы — ', ' · To pockets — ') + inspectionName(selected.back) : ' → ' + selected.result)
     } else status.textContent = choices.some(item => item.action)
       ? tr('С чем соединить?', 'Choose an item to combine.')
-      : tr('Подходящих вещей при себе нет.', 'Nothing you have fits.')
+      : choices[0]?.trace ?? tr('Подходящих вещей при себе нет.', 'Nothing you have fits.')
   }
   function open() {
     if (menu || !active()) return

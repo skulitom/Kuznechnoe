@@ -62,7 +62,7 @@
   flex: none;
   color: #ffda94;
 }
-.dayLeads {
+:is(.dayLeads, .otherLeads ol) {
   display: grid;
   padding: 0;
   list-style: none;
@@ -70,11 +70,11 @@
   margin: 18px 0;
   gap: 13px;
 }
-.dayLeads li {
+:is(.dayLeads, .otherLeads) li {
   position: relative;
   padding-left: 36px;
 }
-.dayLeads li::before {
+:is(.dayLeads, .otherLeads) li::before {
   counter-increment: step;
   content: counter(step);
   position: absolute;
@@ -90,8 +90,44 @@
   font-size: 13px;
   font-weight: 650;
 }
-.dayLeads b { font-size: 16px }
-.inventoryBag :is(.dayLeads, .dayRides, .daySaves) small {
+:is(.dayLeads, .otherLeads) b { font-size: 16px }
+.daySheet li.pinnable { padding-right: 48px; min-height: 44px; scroll-margin-block: 8px }
+.daySheet [data-focus-lead] {
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  color: var(--faint);
+  background: #a6d3d810;
+  border: 1px solid #a5d4da24;
+}
+.daySheet [data-focus-lead][aria-pressed=true] {
+  color: #ffda94;
+  background: #ffbd491c;
+  border-color: #ffda9466;
+}
+.daySheet [data-focus-lead][aria-pressed=true] svg { fill: currentColor; transform: rotate(-38deg) }
+.otherLeads { margin: -5px 0 14px }
+.otherLeads summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 41px;
+  padding: 0 10px;
+  background: #80cabe0d;
+  color: var(--highlight);
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.otherLeads summary::-webkit-details-marker { display: none }
+.otherLeads summary:hover { background: #80cabe1c }
+.otherLeads summary:focus-visible { outline: 2px solid var(--sun); outline-offset: -2px }
+.otherLeads[open] summary svg { transform: rotate(180deg) }
+.otherLeads ol { counter-reset: step 2 }
+.inventoryBag :is(.dayLeads, .otherLeads, .dayRides, .daySaves) small {
   display: block;
   margin-top: 4px;
   color: var(--faint);

@@ -1,4 +1,4 @@
-"""Inspect a worn watch before and after recognising the day, and fit both radio parts."""
+"""Recognise the day by inspecting a worn watch, then fit both radio parts."""
 from playwright.sync_api import sync_playwright
 from test_bin_route import get_up
 from test_strand import browser, errors, state, until, visit
@@ -52,22 +52,10 @@ def exercise(p):
     p.keyboard.press('i')
     p.locator(watch).wait_for()
     assert state(p)['watch']['day'] == 2 and not state(p)['watch']['noticed']
-    panel = inspect_pair(p, watch, 'watch')
-    for part in ['rezistory', 'tranzistor']:
-        row = panel.locator(f'[data-pair="{part}"]')
-        assert row.is_disabled() and 'Doesn’t fit' in row.inner_text()
-    assert not panel.locator('[data-pair]:enabled').count()
-    panel.locator('[data-pair-close]').click()
-    panel.locator('[data-close-inspection]').click()
-    panel.wait_for(state='detached')
-    p.keyboard.press('i')
-    until(p, '!s.phone.page')
-    p.keyboard.press('t')
-    until(p, 's.watch.noticed')
-    p.keyboard.press('i')
-    p.locator(parts).wait_for()
     assert p.locator(parts + ' span').inner_text() == '2'
     panel = inspect_pair(p, watch, 'watch')
+    assert 'Tue, 14 Jun' in panel.locator('h2').inner_text()
+    until(p, 's.watch.noticed')
     assert panel.locator('[data-pair=tranzistor]').is_disabled()
     fit(p, panel, 'rezistory', 1)
     # The open grid must now contain exactly the transistor, no stale stack.

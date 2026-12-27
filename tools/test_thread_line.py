@@ -38,7 +38,10 @@ def sleep(p, day):
 
 def fit_watch(p, i):
     p.keyboard.press('i')
+    note = ('watch-pads', 'watch-pins')[i]
+    assert note not in state(p)['phone'].get('learned', [])
     panel = inspect_pair(p, '[data-equipped=watch]', 'watch')
+    assert note in state(p)['phone']['learned']
     fit(p, panel, parts[i], i+1)
     p.click('#dismiss')
 

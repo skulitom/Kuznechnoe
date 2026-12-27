@@ -115,7 +115,7 @@ test('only the next socket fits, and a moved part never spends a different one i
   assert.equal(bag.dial, 3)
 })
 
-test('the watch gives no hints in Explore or before noticing a repeated date', () => {
+test('ordinary spare parts give no hints in Explore or before noticing a repeated date', () => {
   for (const game of ['explore', 'tuesday']) {
     const { bag, pair, join } = walk(game)
     if (game === 'tuesday') bag.observeDate(1)
@@ -130,6 +130,51 @@ test('the watch gives no hints in Explore or before noticing a repeated date', (
       assert.equal(join('watch', row), false)
       assert.equal(bag.portions(id), 1)
     }
+  }
+})
+
+test('only the part from an observed packet points to the date, from either end of the pair', () => {
+  const { s, bag, pair, choices, join } = walk()
+  const [first, second] = watchParts
+  s.watch = { day: 3 }
+  bag.buyFood(second)
+  assert.ok(bag.takeThread(first, 3))
+  const plain = pair('watch', second), clue = pair('watch', first)
+  assert.equal(plain.trace, undefined)
+  assert.ok(clue.trace && clue.reason && !clue.action)
+  assert.equal(choices('watch')[0].id, first)
+  assert.equal(pair(first, 'watch').trace, clue.trace)
+  assert.equal(join('watch', clue), false)
+  assert.equal(bag.portions(first), 1)
+  bag.observeDate(3)
+  assert.notEqual(pair(first, 'watch').reason, clue.reason)
+  s.watch.day++
+  assert.equal(pair(first, 'watch').reason, clue.reason)
+  assert.ok(bag.observeDate(4))
+  assert.equal(pair('watch', first).action, 'fitWatch')
+  assert.equal(pair('watch', first).trace, undefined)
+})
+
+test('the watch bezel reveals only uncovered contacts, in the same positions as the fittings', () => {
+  installCanvas()
+  for (const [game, threadMask, watchGrade, visible] of [
+    ['explore', 3, 0, 0], ['tuesday', 4, 0, 0], ['tuesday', 1, 0, 1], ['tuesday', 2, 0, 2],
+    ['tuesday', 3, 0, 3], ['tuesday', 3, 1, 2], ['tuesday', 3, 2, 0],
+  ]) {
+    play(game)
+    const s = { watch: { time: '09:20', day: 3 } }
+    const snap = inspectSnapshot(s, { threadMask, watchGrade, noticedRepeat: watchGrade > 0 }, 'watch')
+    const { root, dispose } = inspectModel(structuredClone(snap))
+    const contacts = root.getObjectByName('watchContacts')
+    assert.equal(!!contacts, !!visible)
+    if (contacts) {
+      for (const [bit, x, y] of [[1, -28, -25], [1, 2, -25], [2, 0, 25], [2, 4, 25]]) {
+        const p = contacts.localToWorld(new Vector3((x + 1) / 1000, y / 1000, 1))
+        const hit = new Raycaster(p, new Vector3(0, 0, -1)).intersectObject(root)[0]
+        assert.equal(hit.object === contacts, !!(visible & bit))
+      }
+    }
+    dispose()
   }
 })
 

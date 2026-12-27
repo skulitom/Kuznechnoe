@@ -54,6 +54,7 @@ def exercise(p):
     p.click('#putBack')
     until(p, 's.watch.day===2 && s.seated')
     get_up(p)
+    objectives(p, ['Check the date again'])
     at_desk(p)
     assert not state(p)['watch']['noticed']
     assert p.locator('#shopDoor').filter(has_text='mine token').is_hidden()
@@ -102,6 +103,7 @@ def exercise(p):
     p.wait_for_selector('.slot[data-item=token]')
     assert p.locator('#compass[hidden]').count()
     p.click('#dismiss')
+    objectives(p, ['Put the token back on'])
     p.keyboard.press('q')
     p.click('[data-app=notebook]')
     p.wait_for_selector('[data-notebook-offline]')

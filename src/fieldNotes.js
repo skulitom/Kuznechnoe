@@ -61,6 +61,9 @@ function observed(s, bag, keep) {
   note(marks?.night, 'bin', 'post-night', ['Ночная почта', 'Night post'],
     ['На штампе от ночной посылки пустой стул. Бумага проколота с двух сторон.',
       'An empty chair on the night postmark. A hole at either end.'])
+  note(knows('post-line'), 'bin', 'post-line', ['Под уголком', 'Under the corner'],
+    ['На обороте ночного штампа красным карандашом нарисованы счётчик и телефон. «Старая подстанция · Срочная почта».',
+      'A meter and a telephone in red pencil on the night postmark. “Old substation · Express mail.”'])
   note(marks?.express, 'bin', 'post-express', ['Срочная почта', 'Express post'],
     ['Посылка обогнала меня. На красном оттиске под крышкой два прокола и пол-электрички.',
       'The parcel beat me here. Two holes and half a train on the red slip under the lid.'])
@@ -80,6 +83,12 @@ function observed(s, bag, keep) {
   note(bag.threadMask & 4, 'ferrit', 'loop-coil', ['Под обмоткой', 'Under the winding'],
     ['На бумаге три маленькие дуги. Узел так и остался на нитке.',
       'Three little arcs on the paper. The knot stayed on the thread.'])
+  note(knows('watch-pads'), 'watch', 'watch-pads', ['Две дорожки', 'Twin tracks'],
+    ['Две медные дорожки на ободке. Точно такой же изгиб у резисторов с красной нитки.',
+      'Two copper tracks on the rim. The resistors from the red thread have the very same bends.'])
+  note(knows('watch-pins'), 'watch', 'watch-pins', ['Три контакта', 'Three contacts'],
+    ['Три точки над циферблатом. Расстояние как раз под ножки транзистора.',
+      'Three dots above the dial. Just the spacing of the transistor legs.'])
   note(bag.noticedRepeat && bag.checkedDate, 'watch', 'same-date', ['Две отметки', 'Two readings'],
     ['Вчера — вторник, 14 июня. Сегодня — вторник, 14 июня. Календарь доволен своей работой.',
       'Yesterday, Tuesday 14 June. Today, Tuesday 14 June. The calendar is pleased with itself.'])

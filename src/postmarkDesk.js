@@ -39,6 +39,64 @@ const nightPlate = `<g class="bluePlate">${stock}
   <g transform="translate(346 180) rotate(90)"><text font-size="15">7–20</text></g>
 </g>`
 
+// The lamp lenses sit under the same two pictograms as on the cabinet.
+const pencil = `<g class="postPencil">${stock}
+  <g stroke-width="2.7" transform="rotate(-2 182 115)">
+    <path d="M57 57l144 2 1 105-145-2zM62 62l135 2v94l-135-1z"/>
+    <circle cx="103" cy="105" r="36"/><circle cx="103" cy="105" r="31"/>
+    <path d="M79 93a27 27 0 0 1 11-11" stroke-width="6"/>
+    <path d="M78 105h8m33 0h8m-4-4v8m-20-30v6m9-4-2 5m10 0-4 4M84 89l19 20"/>
+    <circle cx="103" cy="109" r="3"/><text x="103" y="127" font-size="13">A</text>
+    <path d="M145 80l9-9 9 9m-15-2v5h12v-5m12-5 15 12m-17-9 5-6m-3 15 14-12m-3-3 6 6"/>
+    <circle cx="154" cy="96" r="8"/><circle cx="180" cy="96" r="8"/>
+    <path d="M175 112h11v36h-11zm5 21 5 14m-13 2 23-4" stroke-width="4"/>
+    <path d="M219 100q-4-21 19-25 27-6 52 0 17 3 16 21l-21 3-4-11q-18-4-37 1l-3 13z"/>
+    <path d="M239 104l47-2 13 40v8l-72 2v-8zm-11 40 69-2m-47-53v14m24-16v14"/>
+    <ellipse cx="262" cy="123" rx="18" ry="15" stroke-width="5" stroke-dasharray="3 7.4"/>
+    <circle cx="262" cy="123" r="7"/>
+    <path d="M228 102q-22 15-11 47t39 17q9-6 16-3" stroke-dasharray="3 4"/>
+  </g>
+  <g transform="translate(178 198) rotate(-4)">
+    <path d="M-48-17h96v34h-96zM-43-13h86v26h-86z"/>
+    <text y="8" font-size="23">7–20</text>
+  </g>
+  <path d="M138 32h30l-3 8 22-24-3 10h42" stroke-width="3"/>
+</g>`
+
+const pencilLabel = () => tr('Счётчик с двумя лампочками напротив дискового телефона. Штамп 7–20.',
+  'A meter with two lamps opposite a rotary phone. Stamped 7–20.')
+
+export function meterSketch() {
+  return `<svg class="meterSketch" viewBox="-2 -2 370 229" fill="none" stroke="currentColor" stroke-width="2"
+    stroke-linejoin="round" stroke-linecap="round" role="img" aria-label="${pencilLabel()}">${pencil}</svg>`
+}
+
+function turnPostmark(root, bag, modal, valid, sound) {
+  const button = root.querySelector('[data-lift-post]')
+  const sheet = root.querySelector('.postTurn > svg')
+  const status = root.querySelector('[role=status]')
+  function turn(back) {
+    root.toggleAttribute('data-post-line', back)
+    button.setAttribute('aria-label', back ? tr('Вернуть лицевой стороной', 'Turn face up') : tr('Приподнять уголок', 'Lift the corner'))
+    sheet.setAttribute('aria-label', back
+      ? pencilLabel()
+      : tr('Ночной штамп с загнутым красным уголком.', 'Night postmark with a folded red corner.'))
+    sheet.innerHTML = back ? pencil : nightPlate
+    status.textContent = back ? tr('Старая подстанция · Срочная почта', 'Old substation · Express mail')
+      : tr('На сгибе красная пыль.', 'Red dust in the crease.')
+  }
+  turn(bag.knows('post-line'))
+  button.onclick = () => {
+    if (!modal.open || !modal.contains(root)) return
+    if (!valid()) return modal.close()
+    const back = !root.hasAttribute('data-post-line')
+    if (back && !bag.knows('post-line')) bag.learn('post-line')
+    turn(back)
+    sound('rustle')
+  }
+  button.focus({ preventScroll: true })
+}
+
 const carbon = () => `<g class="redPlate">${stock}
   <text x="183" y="204" font-size="22">7–20 · ${tr('СРОЧНО', 'EXPRESS')}</text>
   <path d="M5 185h26l-7-7m7 7-7 7m305-150h26l-7-7m7 7-7 7" stroke-width="3"/>
@@ -85,17 +143,19 @@ export function openPostmarks({ bag, icon, modal, dialog, sound, valid, bins, on
     <h2>${icon(Ticket, 22)}${heading}</h2>
     ${docket(night, false, bins, icon)}${docket(express, true, bins, icon)}
     <div class="postLight">
-      <svg viewBox="0 0 600 251" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" role="img" aria-label="${description}">
+      ${!express ? `<div class="postTurn">
+        <svg viewBox="-2 -2 370 229" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" role="img"></svg>
+        <button type="button" data-lift-post></button>
+      </div>` : `<svg viewBox="0 0 600 251" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" role="img" aria-label="${description}">
         <g transform="translate(117 13)">
           ${night ? nightPlate : ''}
-          ${express ? carbon() : ''}
+          ${carbon()}
           ${pair ? impression(icon, mark) : ''}
         </g>
-      </svg>
+      </svg>`}
       ${pair ? `<input type="range" min="-10" max="10" value="9" aria-label="${label}">` : ''}
     </div>
-    <p role="status">${pair ? '' : night ? tr('У проколов красная пыль.', 'Red dust around the holes.')
-      : tr('У проколов синие волокна.', 'Blue fibres around the holes.')}</p>
+    <p role="status">${!night ? tr('У проколов синие волокна.', 'Blue fibres around the holes.') : ''}</p>
     <button data-fold>${tr('Убрать', 'Put away')}</button>
   </section>`, 'collection')
   modal.setAttribute('aria-label', heading)
@@ -106,6 +166,7 @@ export function openPostmarks({ bag, icon, modal, dialog, sound, valid, bins, on
   const fold = root.querySelector('[data-fold]')
   fold.onclick = () => modal.close()
   sound('rustle')
+  if (!express) return turnPostmark(root, bag, modal, valid, sound)
   if (!pair) return fold.focus({ preventScroll: true })
   function reveal() {
     root.setAttribute('data-aligned', '')

@@ -8,6 +8,7 @@ import { inspectionView, inspectGestures } from './inspectView.js'
 import { mapperId } from './mapperPlan.js'
 import { bagArt } from './bagArt.js'
 import { story } from './gameMode.js'
+import { storyDate } from './storyClock.js'
 import { imprintDigits } from './imprintPlan.js'
 import { paperPlate } from './inspectFace.js'
 import { inspectionDrawing } from './inspectionDrawing.js'
@@ -128,7 +129,13 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       frames?.stop()
       menu?.dispose()
       id = panel.dataset.item = choice.id
-      const title = heading.textContent = receiverName(s, id, bag)
+      const dated = id === 'watch' && story() && s.watch?.day
+      const title = heading.textContent = receiverName(s, id, bag) + (dated ? ' · ' + storyDate() : '')
+      if (dated) {
+        bag.observeDate(s.watch.day)
+        if ((bag.threadMask & 1) && !bag.watchGrade) bag.learn('watch-pads')
+        if ((bag.threadMask & 2) && bag.watchGrade < 2) bag.learn('watch-pins')
+      }
       box.setAttribute('aria-label', label + ' · ' + title)
       if (cycle) {
         cycle.hidden = choice.total === 1

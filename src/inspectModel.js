@@ -67,6 +67,7 @@ export function inspectSnapshot(s, bag, id = inspectedId(s)) {
   } else if (id === 'watch') {
     snap.watch = { time: s.watch?.time ?? new Date().toTimeString().slice(0, 5), day: s.watch?.day ?? 0 }
     if (story() && bag?.noticedRepeat && bag.watchGrade) snap.watch.grade = bag.watchGrade
+    if (story() && (bag?.threadMask & 3)) snap.watch.thread = bag.threadMask & 3
   }
   return snap
 }
@@ -234,6 +235,36 @@ function clothes(id, s) {
   return group.rotateX(.28).rotateY(Math.PI - .64)
 }
 
+// Fine copper tracks on the bezel run from the solder pads to the date.
+function watchContacts(group, { thread, grade = 0 }) {
+  const ink = 0xd6a150, pieces = []
+  const line = (x, y, w, h) => pieces.push(part(new T.PlaneGeometry(w, h).translate(x, y, 77.05), ink))
+  const pad = (x, y) => pieces.push(part(new T.RingGeometry(.65, 1.4, 14).translate(x, y, 77.12), ink))
+  if (thread & 1 && grade === 0) {
+    for (const x of [-15, 15]) {
+      for (const side of [-1, 1]) {
+        pad(x + side * 13, -25)
+        line(x + side * 10, -25, 4, .65)
+        line(x + side * 8, -25, .65, 4)
+        line(x, -25 + side * 2, 16.6, .65)
+      }
+    }
+    line(32.8, -25, 6.8, .65)
+    line(36.2, -5.25, .65, 40)
+    line(35.6, 14.5, 1.6, .65)
+  }
+  if (thread & 2 && grade < 2) {
+    for (const x of [-4, 0, 4]) pad(x, 25)
+    line(18, 25, 25, .65)
+    line(30.5, 23, .65, 4.6)
+  }
+  if (!pieces.length) return
+  const contacts = new T.Mesh(merge(pieces).scale(.001, .001, .001), plain())
+  contacts.name = 'watchContacts'
+  contacts.position.copy(group.children[0].position)
+  group.add(contacts)
+}
+
 // Two resistors cut from the bundle, soldered across the lower bezel.
 // Leave the glass and the engraving on the underside clear.
 function watchFittings(group, grade) {
@@ -288,6 +319,7 @@ function inHand(s, id) {
     const group = new T.Group()
     watchCase(group, document.createElement('canvas'))({ wrist: id, time: s.watch?.time ?? '--:--', day: s.watch?.day })
     group.children[0].rotation.z = -1.39
+    if (s.watch?.thread) watchContacts(group, s.watch)
     if (s.watch?.grade) watchFittings(group, s.watch.grade)
     return group
   }
