@@ -226,3 +226,19 @@ test('only known software renderers drop multisampling and the probe is released
     assert.equal(worldContext(canvas), context)
   }
 })
+
+test('a brief slowdown when reversing still counts as one fast turn', t => {
+  for (const [ticks, gap, trial] of [[1, 33.34, true], [2, 33.34, false], [1, 110, false]]) {
+    const view = display(t), state = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0 }
+    view.draw(state)
+    let direction = 1
+    for (let i = 1; i <= 28; i++) {
+      if (i % 12 === 8) direction *= -1
+      const slow = i % 12 >= 8 && i % 12 < 8 + ticks
+      state.yaw += direction * (slow ? .005 : .1)
+      view.draw(state, slow ? gap : 33.34)
+      if (i === 16) assert.deepEqual(view.sizes, trial ? [1.35] : [])
+    }
+    if (trial) assert.deepEqual(view.sizes, [1.35, 1.5], 'a fixed frame cap still restores sharpness')
+  }
+})
