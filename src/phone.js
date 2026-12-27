@@ -18,6 +18,7 @@ import { inventoryGrid, inventoryDrag, sizeCards, placeMenu, inspectionTarget } 
 import { daySheet } from './daySheet.js'
 import { paperBearing } from './routeSlip.js'
 import { isPaper } from './paperPlan.js'
+import { filterPapers, folderTitle, paperIndex, unreadFace } from './paperIndex.js'
 import './collection.css'
 import { improvements } from './retrofit.js'
 import { dayContext, objectivesTitle } from './questTracker.js'
@@ -592,10 +593,14 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     const paint = item => item.colour ? `style="--paint:${item.colour}"` : ''
     const tile = (key, item) => {
       if (!item) return key ? `<div class="slot" data-key="${key}"><kbd>${key}</kbd></div>` : '<div class="slot"></div>'
-      const { slot, shape, count, held } = item, name = item.name + (count === null ? '' : ', ' + count)
+      const { slot, shape, count, held } = item
+      const folder = slot === 'papers'
+      const fresh = (folder || slot === 'fax') && item.items.some(i => unreadFace(i.id, bag))
+      const name = (folder ? folderTitle() : item.name) + (count === null ? '' : ', ' + count) +
+        (fresh ? tr(' · Не прочитано', ' · Unread') : '')
       return `<button class="slot ${held ? 'held' : ''}" ${key ? `data-key="${key}"` : ''} data-item="${slot}" aria-haspopup="dialog" aria-keyshortcuts="R Shift+F10" ${item.wear ? 'data-wear-only' : ''}
         aria-pressed="false" title="${name}" aria-label="${name}">${key ? `<kbd>${key}</kbd>` : ''}
-        <u ${paint(item)}>${item.art || bagArt(item) || icon(shape, 25)}</u>${count === null ? '' : `<span>${count}</span>`}</button>`
+        <u ${paint(item)}>${item.art || bagArt(folder ? { id: slot } : item) || icon(shape, 25)}</u>${fresh ? '<i data-unread="front"></i>' : ''}${count === null ? '' : `<span>${count}</span>`}</button>`
     }
     const title = bag.pack ? tr('Рюкзак', 'Backpack') : tr('Карманы', 'Pockets')
     const capacity = space(bag), grid = inventoryGrid(packed, capacity, bag)
@@ -648,6 +653,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     const disabled = s.mode === 'walk' ? '' : 'disabled'
     const worn = Object.values(bag.wornTools())
     const { slot: chosen, items: group } = place
+    if (chosen === 'papers') return paperIndex(bag, s.paper, icon, { walking: !disabled })
     const paint = item => item.colour ? `style="--paint:${item.colour}"` : ''
     const planted = s.planted.length, aimed = planted && aimedRocket()
     const action = (data, label, key, off = disabled) =>
@@ -669,8 +675,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     // Several of a kind under one number: a line for each.
     const kinds = group.length > 1 ? `<div class="item">
       <div class="entry" ${paint(place)}>${icon(place.shape, 32)}
-        <div><b>${kindName(chosen)}</b><small>${chosen === 'papers' ? tr('Выберите листок.', 'Choose a sheet.') :
-          chosen !== 'tapes' ? keyed ? tr('Нажимайте цифру ещё раз, чтобы взять следующее.', 'Press the number again for the next one.') : tr('Выберите, что взять в руку.', 'Choose what to take in hand.')
+        <div><b>${kindName(chosen)}</b><small>${chosen !== 'tapes' ? keyed ? tr('Нажимайте цифру ещё раз, чтобы взять следующее.', 'Press the number again for the next one.') : tr('Выберите, что взять в руку.', 'Choose what to take in hand.')
           : s.deck?.mine ? tr('Вставьте любую: магнитофон может остаться в рюкзаке.', 'Put any of them in. The player can stay in the bag.') : tr('Их можно послушать на магнитофоне.', 'Play them on the cassette player.')}</small></div>
       </div>
       <div class="groceries">${group.map(i => `<div data-variant="${i.id}" ${paint(i)}>${icon(i.shape, 20)}
@@ -679,7 +684,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
           : `<button data-hold="${i.id}" aria-pressed="${i.held}" ${disabled}>${i.held ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')}</button>`}
         ${isPart(i.id) && s.deck?.mine ? `<button class="lay" data-fit="${i.id}" aria-label="${tr('Вставить', 'Put in')}" title="${tr('Вставить', 'Put in')}" ${disabled || (music()?.handy() ? '' : 'disabled')}>${icon(Plug, 17)}</button>` : ''}
         ${examineButton(i.id, true)}${give(i.id)}
-        ${isPaper(i.id) ? '' : `<button class="lay" data-put="${i.id}" aria-label="${tr('Положить', 'Put down')}" title="${tr('Положить', 'Put down')}" ${disabled}>${icon(ArrowDownToLine, 17)}</button>`}</div>`).join('')}</div>
+        <button class="lay" data-put="${i.id}" aria-label="${tr('Положить', 'Put down')}" title="${tr('Положить', 'Put down')}" ${disabled}>${icon(ArrowDownToLine, 17)}</button></div>`).join('')}</div>
     </div>` : ''
     const card = group.length > 1 ? '' : group.map(item => {
       if (item.id === 'token' && !bag.linked) return `<div class="item"><div class="entry">${item.art}
@@ -914,7 +919,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     root.querySelector('.inventoryBag').insertAdjacentHTML('beforeend', menuPanel(itemActions(place), id, place.name))
     sizeInventory(root)
     const menu = root.querySelector('.itemMenu')
-    const first = menu.querySelector('.cardFlow button:enabled') ?? menu.querySelector('button')
+    const first = menu.querySelector('.paperRows [data-examine]') ?? menu.querySelector('.cardFlow button:enabled') ?? menu.querySelector('button')
     first.focus({ preventScroll: true })
     return menu
   }
@@ -1047,6 +1052,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     root.onclick = (event) => {
       const b = event.target.closest('button')
       if (!b || b.closest('.cardNav')) return
+      if (b.hasAttribute('data-filter-papers')) return filterPapers(b)
       if (b.hasAttribute('data-craft')) return render('craft')
       if (b.hasAttribute('data-craft-back')) return back()
       if (b.hasAttribute('data-ready-only')) {
@@ -1312,7 +1318,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         return
       }
       if (item) {
-        if (event.pointerType === 'touch' || !event.detail || !matchMedia('(pointer: fine)').matches) return openActions(b)
+        if (item === 'papers' || event.pointerType === 'touch' || !event.detail || !matchMedia('(pointer: fine)').matches) return openActions(b)
         root.querySelector('details[open]')?.removeAttribute('open')
         select(item)
         if (event.detail === 2) {
@@ -1512,6 +1518,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       const menu = modal.querySelector('.itemMenu')
       if (!menu && modal.querySelector('[data-inspect-token]:enabled:is(:hover,:focus-visible)')) return examine('token')
       const variant = menu?.querySelector('[data-variant]:hover') ?? menu?.querySelector('[data-variant]:focus-within')
+      if (menu?.dataset.actions === 'papers' && !variant) return
       const tile = menu ? null : modal.querySelector('.slot[data-item]:hover, .mirrorWear summary[data-equipped]:hover')
         ?? e.target?.closest?.('.slot[data-item], .mirrorWear summary[data-equipped]') ?? modal.querySelector('.mirrorWear[open] summary')
       return examine(inspectionTarget(entries, menu?.dataset.actions ?? chosen, tile?.dataset, variant?.dataset.variant))

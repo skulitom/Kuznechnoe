@@ -5,7 +5,8 @@ import { inspectToken } from './inspectToken.js'
 import { fieldNotes } from './fieldNotes.js'
 import { isPaper } from './paperPlan.js'
 import { paperView } from './paperView.js'
-import { ChevronLeft, ChevronRight, Minus, Plus, RotateCcw, X, Scan, Move3d } from 'lucide'
+import { ChevronLeft, ChevronRight, FolderOpen, Minus, Plus, RotateCcw, X, Scan, Move3d } from 'lucide'
+import { folderTitle } from './paperIndex.js'
 import { tr } from './language.js'
 import { inspectSnapshot, inspectedId } from './inspectModel.js'
 import { previewFrames } from './previewFrames.js'
@@ -40,7 +41,8 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       <div class="inspectTop"><div class="inspectTitle">${icon(Scan, 21)}<h2 aria-live="polite" aria-atomic="true"></h2></div>
         ${first.total > 1 ? `<div class="inspectCycle" role="group" aria-label="${tr('В этой ячейке', 'In this slot')}">
           ${button('inspect-prev', ChevronLeft, tr('Предыдущий предмет', 'Previous item'), 'PageUp [')}
-          <span data-inspect-position></span>
+          ${sheet ? `<button data-paper-index aria-expanded="false" title="${folderTitle()}" aria-label="${folderTitle()}">
+            ${icon(FolderOpen, 18)}<span data-inspect-position></span></button>` : '<span data-inspect-position></span>'}
           ${button('inspect-next', ChevronRight, tr('Следующий предмет', 'Next item'), 'PageDown ]')}
         </div>` : ''}
         <div data-combine-host></div>
@@ -78,7 +80,8 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
     const status = dock.querySelector('[role=status]')
     let width, height, frames, back, id, subject, image, marked, menu, token, control
     const facts = panel.querySelector('.inspectFacts')
-    const pages = sheet && paperView({ panel, box, paper, view, redraw, s, bag, bins, readOrder, paperAction, nested })
+    const pages = sheet && paperView({ panel, box, paper, view, redraw, s, bag, bins, readOrder, paperAction, nested,
+      icon, surface, pick: next => show(inspectChoice(bag, next)) })
     function updateFacts() {
       const notes = fieldNotes(s, bag, id)
       facts.hidden = !notes.length
@@ -177,6 +180,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       else failed()
     }
     function step(direction) {
+      if (sheet) pages.closeIndex()
       show(inspectChoice(bag, id, direction))
       return true
     }
@@ -203,6 +207,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
     }
     function key(k) {
       if (sheet && pages.key(k)) return true
+      if (sheet && pages.browsing) return false
       if (token?.key(k) || control?.key(k) || menu?.key(k)) return true
       if (k === 'escape' || k === 'r') {
         box.close()

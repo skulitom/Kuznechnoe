@@ -1,6 +1,7 @@
 @import './forecastButton.css';
 @import './packTag.css';
 @import './inspectCombine.css';
+@import './paperIndex.css';
 
 dialog.glass.wallReading { width: min(94vw, 650px); padding: 26px 22px 18px; max-height: 96dvh }
 [data-wall-writing] { margin: 0; text-align: center }
