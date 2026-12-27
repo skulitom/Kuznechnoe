@@ -6,7 +6,7 @@ import { alreadyDrawn, drawAgain } from '../src/sameAgain.js'
 import { neighbourhoodCats } from '../src/cats.js'
 import { stairwell } from '../src/stairwell.js'
 import { firstStep } from '../src/viewModes.js'
-import { drawFirstRoom, drawLater, largeFacades, portions, roomAtStart, surfacesOf } from '../src/warmUp.js'
+import { drawFirstRoom, drawLater, firstDraws, largeFacades, portions, roomAtStart, surfacesOf } from '../src/warmUp.js'
 
 test('large painted walls get separate loading pauses within the pixel limit', () => {
   const scene = new T.Scene(), sent = []
@@ -29,6 +29,31 @@ test('large painted walls get separate loading pauses within the pixel limit', (
   assert.ok(steps.next().done)
   assert.ok(!painted && !sent.includes(small) && !sent.includes(back))
   assert.equal(room.image.width, 5000) // finish this fixture before the next walk
+})
+
+test('software gives each linked program one small draw, skipping mirrors and empty meshes', () => {
+  const scene = new T.Scene(), properties = new Map()
+  const linked = {}, other = {}
+  function shape(program, count, parent = scene) {
+    const mesh = new T.InstancedMesh(new T.PlaneGeometry(), new T.MeshBasicMaterial(), count)
+    parent.add(mesh)
+    properties.set(mesh.material, { currentProgram: program })
+    return mesh
+  }
+  const big = shape(linked, 14), small = shape(linked, 3)
+  const rain = shape(other, 12), mirror = shape(other, 1)
+  const room = new T.Group()
+  scene.add(room)
+  room.visible = false
+  shape(other, 2, room)
+  shape(linked, 0)
+  shape(other, 1).geometry.setDrawRange(0, 0)
+  shape(undefined, 1)
+  const skip = new Set([mirror])
+  assert.deepEqual(firstDraws({ properties }, scene, skip), [small, rain])
+  assert.equal(big.count, 14)
+  assert.equal(rain.count, 12)
+  assert.deepEqual([...skip], [mirror])
 })
 
 test('the software first draw warms only the hidden flat and restores the canvas between batches', () => {
