@@ -4,6 +4,9 @@ import { play } from '../src/gameMode.js'
 import { pocket } from '../src/pocket.js'
 import { remainder } from '../src/foodPlan.js'
 import { craftAvailable, projectIds, projects } from '../src/craftPlan.js'
+import { craftBook, rollView } from '../src/craftBook.js'
+import { english, toggleLanguage } from '../src/language.js'
+import { element, installPageImports } from './pageParts.mjs'
 
 const carton = remainder('prosto'), bottle = remainder('buratino'), foil = remainder('alenka')
 function kit(mode, data = {}) {
@@ -38,6 +41,68 @@ test('full food and borrowed parts give no clues, then the first empty reveals m
   assert.ok(restored.knowsRecipe('tracker'))
   restored.buyFood(carton)
   assert.equal(notices.length, 2)
+})
+
+test('a fresh book offers leads in both languages and still allows shared flags', t => {
+  const { bag } = kit('explore')
+  const initial = english
+  t.after(() => { if (english !== initial) toggleLanguage() })
+  for (const language of [true, false]) {
+    if (english !== language) toggleLanguage()
+    const finder = { beacons: () => [{}] }
+    const page = craftBook({ mode: 'walk' }, bag, () => '', undefined, undefined, false, finder)
+    assert.match(page, /data-read="beacon"/)
+    assert.match(page, english ? /Find your first recipe/ : /Как открыть первый рецепт/)
+    assert.doesNotMatch(page, /data-project|data-ready-only|data-make/)
+  }
+})
+
+test('new cards follow pins and the parts roll only lists discovered recipes', () => {
+  const { bag, notices } = kit('explore', { crafts: { roll: 1 }, partPins: ['pads'] })
+  bag.buyFood(bottle)
+  const page = craftBook({ mode: 'walk' }, bag, () => '', undefined, undefined, false, undefined, new Set(notices[0]))
+  assert.deepEqual([...page.matchAll(/data-project="(\w+)"/g)].map(match => match[1]), ['pads', 'wraps', 'roll'])
+  assert.match(page, /data-project="wraps"[^]*?data-new-recipe/)
+  assert.doesNotMatch(rollView(bag, () => ''), /data-pin-project="tracker"/)
+})
+
+test('closing Craft directly keeps discoveries from the next walk unread', async t => {
+  const hooks = installPageImports()
+  globalThis.document = { documentElement: {} }
+  globalThis.matchMedia = () => ({ matches: false })
+  const { makePhone } = await import('../src/phone.js')
+  play('explore')
+  const modal = element(), screen = element()
+  screen.querySelectorAll = modal.querySelectorAll = () => []
+  modal.querySelector = key => key === '.screen' ? screen : null
+  function dialog() {
+    modal.open = true
+    modal.classList.add('phone')
+    screen.dataset = {}
+  }
+  const bag = pocket(undefined, () => ({ getItem: () => null, setItem() {} }), null, undefined, undefined,
+    ids => phone.learnedRecipes(ids))
+  const phone = makePhone({ modal, bag, craft() {}, s: { mode: 'walk', planted: [] }, icon: () => '', dialog })
+  function close() {
+    modal.open = false
+    phone.close()
+  }
+  t.after(() => {
+    close()
+    hooks.deregister()
+    delete globalThis.document
+    delete globalThis.matchMedia
+  })
+  phone.open('craft')
+  close()
+  bag.buyFood(bottle)
+  phone.open('inventory')
+  assert.match(screen.innerHTML, /data-new-recipes>1</)
+  phone.open('craft')
+  assert.match(screen.innerHTML, /data-new-recipe>/)
+  close()
+  phone.open('inventory')
+  assert.doesNotMatch(screen.innerHTML, /data-new-recipes/)
 })
 
 test('a new stick is recorded even without a free number, with no repeated writes', () => {

@@ -149,7 +149,7 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder, fresh 
 function firstRecipe(icon) {
   const hints = [
     [TreePine, 'Подберите палку под деревом в лесу.', 'Pick up a fallen stick in the woods.'],
-    [Milk, 'Допейте молоко и оставьте пустой пакет.', 'Finish a carton of milk and keep the empty carton.'],
+    [Milk, 'Допейте молоко и оставьте пустой пакет.', 'Keep the empty carton after you finish your milk.'],
     [NotebookPen, 'Купите тетрадь в «Продуктах» у станции.', 'Buy a notebook at the station grocery.'],
   ]
   return `<div class="craftEmpty">

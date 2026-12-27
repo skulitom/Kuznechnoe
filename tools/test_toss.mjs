@@ -267,6 +267,21 @@ test('intact containers keep their material when emptied and only a real pickup 
   assert.deepEqual(heard, [])
 })
 
+test('passing a wrapper teaches the recipient without costing the sender a recipe', () => {
+  const sender = thrower(), friend = thrower()
+  const part = remainder('alenka')
+  sender.bag.buyFood(part)
+  assert.ok(sender.bag.knowsRecipe('light'))
+  sender.hold(part)
+  assert.equal(sender.toss.give({ x: 0, y: 0, z: -1, slot: 1 }), part)
+  assert.equal(friend.bag.knowsRecipe('light'), false)
+  friend.toss.collect(sender.lying.get(1))
+  assert.equal(sender.bag.portions(part), 0)
+  assert.equal(friend.bag.portions(part), 1)
+  assert.ok(sender.bag.knowsRecipe('light'))
+  assert.ok(friend.bag.knowsRecipe('light'))
+})
+
 test('over the back of a table, on a slope and in the open there is still a place for it', () => {
   const put = (state, list) => {
     const t = thrower(state, { ...open, ...feet({ yaw: 0 }) }, undefined, [], tops(list))

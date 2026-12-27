@@ -314,12 +314,14 @@ test('buy it, open it and finish it in as many goes as it has', () => {
       }
       run(swallow[way] - .1)
       assert.equal(bag.portions(id), portions - go + 1, 'not swallowed yet')
+      if (id === 'buratino') assert.equal(bag.knowsRecipe('wraps'), false)
       run(.2)
       assert.equal(bag.portions(id), portions - go)
       assert.equal(s.foodLeft, portions - go)
       run(mealTime[way])
     }
     assert.equal(s.food, remainder(id), 'only what is left of it')
+    if (id === 'buratino') assert.ok(bag.knowsRecipe('wraps'), 'the empty bottle reveals climbing wraps')
     assert.equal(!!s.food, id !== 'kruzhka')
     assert.equal(tasted.length, portions)
     assert.deepEqual([...new Set(heard)].filter(kind => !forageSounds.includes(kind)), [], 'every sound exists')

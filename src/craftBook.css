@@ -72,7 +72,7 @@ dialog.glass.phone:has([data-page=craft]) {
 }
 .craftBody [role=status] { margin-bottom: 15px; font-size: 14px }
 .craftBody [role=status] b { color: var(--highlight); margin-right: 9px }
-.craftEmpty { padding: 10px 0 0; text-align: center }
+.craftEmpty { padding-top: 10px }
 .craftEmpty h3 { margin: 0 0 8px; font-size: 19px }
 .craftEmpty ul {
   display: grid;
@@ -87,7 +87,6 @@ dialog.glass.phone:has([data-page=craft]) {
   align-items: center;
   padding: 16px;
   font-size: 14px;
-  text-align: left;
   border-radius: 16px;
   background: #0c232cba;
   border: 1px solid #c1fff42e;

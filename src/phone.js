@@ -1464,6 +1464,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   function close() {
     if (!timer || isOpen()) return false
     read()
+    // Reopening the phone must not mark later discoveries as read.
+    page = undefined
     clearInterval(timer)
     lastBag = lastMirror = undefined
     cardSize?.disconnect()
