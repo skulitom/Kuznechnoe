@@ -1,6 +1,7 @@
 import { looseGround } from './grit.js'
 import { courtWinter } from './courtWinter.js'
 import * as T from 'three'
+import { fadeTwigs } from './spatialBatches.js'
 import { paving } from './paving.js'
 import { wholeTree } from './treePlacement.js'
 import {
@@ -799,16 +800,11 @@ export function shopYard({ frame, rod, H, scene, surface, assets, Batch, season,
   }
   const tips = new T.BufferGeometry()
   tips.setAttribute('position', new T.Float32BufferAttribute(twigs, 3))
-  scene.add(
-    new T.LineSegments(
-      tips,
-      new T.LineBasicMaterial({ color: 0x332d28, transparent: true, opacity: 0.356, depthWrite: false }),
-    ),
-  )
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(branches, 3))
   scene.add(
-    new T.LineSegments(geo, new T.LineBasicMaterial({ color: 0x423933, transparent: true, opacity: 0.699 })),
+    fadeTwigs(new T.LineSegments(tips, new T.LineBasicMaterial({ color: 0x332d28, transparent: true, opacity: 0.356, depthWrite: false }))),
+    fadeTwigs(new T.LineSegments(geo, new T.LineBasicMaterial({ color: 0x423933, transparent: true, opacity: 0.699 }))),
   )
   // Pitted faces, shaded joints and separate top materials so the snow
   // stays on the coping and parking surface.

@@ -201,6 +201,43 @@ export function edgeDetail(mesh, surface, distance, distant = surface, far = Inf
   mesh.onBeforeShadow = () => geo.setIndex(full)
 }
 
+// A thicket can have tens of thousands of short, hairline strokes.
+// Fade them together on a software walk once even the longest segment
+// approaches a pixel at the nearest edge. Re-evaluate for each lens.
+export function fadeTwigs(lines) {
+  const { geometry, material } = lines, { position } = geometry.attributes
+  const { array } = position
+  let longest = 0
+  for (let i = 0; i < array.length; i += 6) {
+    const x = array[i + 3] - array[i], y = array[i + 4] - array[i + 1], z = array[i + 5] - array[i + 2]
+    longest = Math.max(longest, x * x + y * y + z * z)
+  }
+  const length = Math.sqrt(longest), centre = new T.Vector3()
+  geometry.computeBoundingSphere()
+  let opacity
+  lines.onBeforeRender = (renderer, scene, camera, shape, paint) => {
+    if (!renderer.software || !camera.isPerspectiveCamera || camera.fov < 50 || camera.near >= .2 ||
+        shape !== geometry || paint !== material || position.version || shape.drawRange.count !== Infinity) return
+    const scale = lines.matrixWorld.getMaxScaleOnAxis(), sphere = shape.boundingSphere
+    centre.copy(sphere.center).applyMatrix4(lines.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+    const depth = -centre.z - sphere.radius * scale
+    if (depth <= 0) return
+    const height = renderer.getRenderTarget()?.height ?? renderer.domElement.height
+    const pixels = length * scale * height * camera.projectionMatrix.elements[5] / (2 * depth)
+    if (pixels >= 1.25) return
+    opacity = material.opacity
+    material.opacity *= T.MathUtils.smoothstep(pixels, .75, 1.25)
+    if (!material.opacity) shape.drawRange.count = 0
+  }
+  lines.onAfterRender = () => {
+    if (opacity === undefined) return
+    material.opacity = opacity
+    geometry.drawRange.count = Infinity
+    opacity = undefined
+  }
+  return lines
+}
+
 // How far away a batch still has something to draw, for a picture this tall and
 // zoomed in this much. Beyond that it need not be submitted at all.
 const reaches = new WeakMap()

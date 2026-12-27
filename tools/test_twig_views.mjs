@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { LineBasicMaterial, OrthographicCamera, PerspectiveCamera, Scene } from 'three'
+import { BufferGeometry, Float32BufferAttribute, LineSegments, LineBasicMaterial, OrthographicCamera, PerspectiveCamera, Scene } from 'three'
+import { fadeTwigs } from '../src/spatialBatches.js'
 import { fineTwigs } from '../src/squareTrees.js'
 
 const draw = (lines, camera, paint = lines.material) => {
@@ -68,4 +69,36 @@ test('another pass can choose a shorter list and keep it afterwards', () => {
     assert.deepEqual(draw(lines, camera), { start, count })
     assert.deepEqual(draw(lines, camera, new LineBasicMaterial()), { start, count })
   }
+})
+
+test('software walks fade the last subpixel twigs and restore them for zoom, larger targets and close views', () => {
+  const geo = new BufferGeometry().setAttribute('position', new Float32BufferAttribute([0, 0, 0, 0, .1, 0, 0, 0, 0, 1, 0, 0], 3))
+  const paint = new LineBasicMaterial({ transparent: true, opacity: .7 })
+  const lines = fadeTwigs(new LineSegments(geo, paint))
+  const camera = new PerspectiveCamera(90, 1, .12, 6300)
+  const renderer = { software: true, domElement: { height: 400 }, getRenderTarget: () => null }
+  function run(distance, fov = 90) {
+    camera.position.z = distance
+    camera.fov = fov
+    camera.updateMatrixWorld()
+    camera.updateProjectionMatrix()
+    lines.onBeforeRender(renderer, null, camera, geo, paint)
+    const result = [geo.drawRange.count, paint.opacity]
+    lines.onAfterRender()
+    assert.equal(paint.opacity, .7)
+    assert.equal(geo.drawRange.count, Infinity)
+    return result
+  }
+  assert.deepEqual(run(320), [0, 0])
+  const [count, opacity] = run(200)
+  assert.ok(count === Infinity && opacity > 0 && opacity < .7)
+  for (const args of [[320, 15], [120], [0]]) assert.deepEqual(run(...args), [Infinity, .7])
+  renderer.getRenderTarget = () => ({ height: 900 })
+  assert.deepEqual(run(320), [Infinity, .7])
+  renderer.getRenderTarget = () => null
+  renderer.software = false
+  assert.deepEqual(run(320), [Infinity, .7])
+  renderer.software = true
+  geo.attributes.position.needsUpdate = true
+  assert.deepEqual(run(320), [Infinity, .7])
 })
