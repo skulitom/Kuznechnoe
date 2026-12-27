@@ -30,7 +30,7 @@ import { railHip as stationHips } from './eastLayout.js'
 import { eastHomes, easternHeights } from './eastHomes.js'
 import { brickBlocks } from './gagarinaOne.js'
 import { shopRuns, yubileynayaNine } from './yubileynayaNine.js'
-import { courts } from './courts.js'
+import { courts, sadovayaId } from './courts.js'
 import { westHomes } from './westHomes.js'
 import { paving } from './paving.js'
 import { nurseryWall, nurseryRoof } from './central.js'
@@ -205,7 +205,7 @@ export function residences({
       ? sides.find((side) => side.doors.length)
       : sides.reduce((p, q) => (p.length > q.length ? p : q))
     const end9 = id === 23155801
-    const recessed = historical || gagarinaPanel(id) || brickBlocks.has(id) || id === 60382270 || end9 || schoolRow.has(id)
+    const recessed = historical || id === sadovayaId || gagarinaPanel(id) || brickBlocks.has(id) || id === 60382270 || end9 || schoolRow.has(id)
       || id === 75039773 || id === 23984016 || terraces.has(id) || pionerEaves.has(id)
 
     for (const side of sides) {
@@ -352,7 +352,7 @@ export function residences({
       }
       if (cornerHome({ id, side, box, local, at, terrace, image, shadow, base, rod, steps, solid, bricks }))
         continue
-      if (court.decorate({ id, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves, solid }))
+      if (court.decorate({ id, x, z, tiled, concrete, L, angle, doors, box, local, at, terrace, image, shadow, base, eaves, solid }))
         continue
       if (west.decorate({ id, L, angle, doors, box, local, at, terrace, image, roomImage, shadow, base, eaves, solid, gaps })) {
         openUp()
@@ -636,7 +636,7 @@ export function residences({
         schoolRow.has(id) ||
         railHip ||
         end9 ||
-        id === 183583310 ||
+        id === sadovayaId ||
         info['roof:shape'] === 'hipped'
       const p = local(hip ? width * 0.43 : l, eaves + roofRise, -width / 2)
       const q = local(hip ? L - width * 0.43 : r, eaves + roofRise, -width / 2)

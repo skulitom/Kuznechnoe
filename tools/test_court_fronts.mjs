@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Scene, Texture, Vector3 } from 'three'
-import { courts } from '../src/courts.js'
+import { courts, sadovayaId } from '../src/courts.js'
+import { tiledBlock } from '../src/tiledBlock.js'
+import { reveal } from '../src/tiledPlan.js'
 import { elevations } from '../src/frontage.js'
 
 const town = JSON.parse(readFileSync(new URL('../public/geo/town.json', import.meta.url)))
@@ -10,6 +12,12 @@ function facade(id, choose = wall => wall.doors.length) {
   const [, ring] = town.buildings.find(([n]) => n === id)
   const wall = elevations(ring, town.architecture[id].entrances).find(choose)
   const boxes = [], rods = [], landings = [], faces = []
+  const panes = [], plaster = []
+  class Batch {
+    face(points) {
+      if (points.every(p => p.z === -reveal)) panes.push(points)
+    }
+  }
   const scene = new Scene()
   const home = courts(scene, { courtwork: new Texture({ width: 3072, height: 3840 }) },
     (a, b, r) => rods.push([a, b, r]), { add: (...args) => landings.push(args) })
@@ -17,28 +25,54 @@ function facade(id, choose = wall => wall.doors.length) {
   assert.ok(home.decorate({
     ...wall, id, L: wall.length, base: 0, eaves, local: (...xyz) => new Vector3(...xyz),
     box: (...args) => boxes.push(args), solid: { face: points => faces.push(points) },
+    tiled: tiledBlock({ Batch }), concrete: { face: points => plaster.push(points) },
     at: () => 0, image() {}, shadow() {}, terrace() {},
   }))
   const { geometry } = home.finish()
   for (const { array } of Object.values(geometry.attributes)) assert.ok(array.every(Number.isFinite))
   for (const [, , , w, h, d] of boxes) assert.ok(w > 0 && h > 0 && d > 0)
-  return { boxes, rods, landings, faces, geometry, wall, eaves }
+  return { boxes, rods, landings, faces, geometry, wall, eaves, panes, plaster }
 }
 
-test('the two restored lower windows at Sadovaya 3 line up with the rooms above', () => {
-  const { boxes, eaves, geometry } = facade(183583310)
-  const { position, roomAspect } = geometry.attributes
-  const lights = new Map()
-  for (let j = 0; j < position.count; j++) if (roomAspect.getX(j) > 0) {
-    const key = Math.round(position.getY(j) / 3)
-    if (!lights.has(key)) lights.set(key, [])
-    lights.get(key).push(position.getX(j))
+test('Sadovaya 3 has one recessed pane per opening and plaster meets all four returns', () => {
+  for (const [i, count] of [16, 4, 12, 4].entries()) {
+    const { wall, eaves, plaster, panes, faces } = facade(sadovayaId, (_, j) => j === i)
+    assert.equal(panes.length, count)
+    let area = 0
+    for (const [a, , b] of [...plaster, ...panes]) {
+      assert.ok(b.x > a.x && b.y > a.y)
+      area += (b.x - a.x) * (b.y - a.y)
+    }
+    assert.ok(Math.abs(area - (eaves - .585) * wall.length) < 1e-6)
+    for (const [a, , b] of panes) {
+      assert.ok(plaster.every(([l, , r]) => r.x <= a.x || l.x >= b.x || r.y <= a.y || l.y >= b.y))
+      const returns = faces.filter(pts => pts.some(p => p.z === 0) && pts.some(p => p.z === -reveal)
+        && pts.every(p => a.x <= p.x && p.x <= b.x && a.y <= p.y && p.y <= b.y))
+      assert.equal(returns.length, 4)
+    }
   }
+})
+
+test('the shop keeps both fanlights and its signs, and the restored windows line up with the rooms above', () => {
+  const { boxes, eaves, geometry, panes } = facade(sadovayaId)
+  const { position, roomAspect } = geometry.attributes
+  assert.equal(roomAspect, undefined, 'the printed signs do not receive room lights')
   const sills = boxes.filter(([, , , , h, d]) => h < .1 && d === .266)
   assert.equal(sills.length, 12)
   for (const [x, y] of sills) {
-    assert.ok(lights.get(Math.round((y + .7) / 3)).some(u => Math.abs(u - x) < .01))
+    assert.ok(panes.some(([a, , b]) => Math.abs((a.x + b.x) / 2 - x) < .01 && Math.abs(a.y - y - .037) < .01))
     if (y < 3) assert.ok(sills.some(([u, v]) => v > 4 && Math.abs(u - x) < .09))
+  }
+  const bars = boxes.filter(([, y, z, w, h]) => y < eaves && z < 0 && w > .8 && h < .1)
+  assert.equal(bars.length, 2)
+  for (const [x, y] of bars) {
+    assert.ok(boxes.some(([u, v, z, , h]) => z < 0 && u === x && h > .9 && Math.abs(v + h / 2 - y) < .01))
+  }
+  for (const x of [.86, 1.46, 4.03, 5.23]) {
+    const edge = []
+    for (let j = 0; j < position.count; j++)
+      if (position.getZ(j) > .07 && Math.abs(position.getX(j) - x) < .53) edge.push(position.getY(j))
+    assert.ok(edge.length >= 4 && Math.max(...edge) - Math.min(...edge) > .29)
   }
   assert.equal(boxes.filter(([, y, , w, , d]) => y > eaves + 1 && w > 1.4 && d > 2).length, 3)
 })
