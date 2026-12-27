@@ -40,7 +40,8 @@ def exercise(p):
     p.click('[data-copy-stop=copy]')
     until(p, '!!s.phone.carbonStop')
     p.click('#dismiss')
-    go(p, 1203, 88, 1205, 91, 10)
+    # Use a different walk link so the browser actually fires hashchange.
+    go(p, 1050, -1520, 1193, -1498, 0)
     paper(p)
     assert p.locator('#pin-carbon[data-teleport]').count()
     p.click('[data-copy-stop=ride]')
@@ -51,7 +52,17 @@ def exercise(p):
     paper(p)
     p.click('[data-copy-stop=copy]')
     p.click('[data-copy-stop=ask]')
-    assert p.locator('.copyPaper').evaluate('el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth')
+    # The decorative punches straddle the edges of the sheet. Check the
+    # actual scroll container and the two controls inside the perforation.
+    assert p.locator('dialog[open].copyDesk').evaluate("""dialog => {
+        const sheet = dialog.querySelector('.copyPaper').getBoundingClientRect()
+        const buttons = [...dialog.querySelectorAll('[data-copy-stop]')]
+        return dialog.scrollWidth <= dialog.clientWidth && sheet.left >= 0 && sheet.right <= innerWidth &&
+            buttons.length === 2 && buttons.every(b => {
+                const box = b.getBoundingClientRect()
+                return box.left >= sheet.left && box.right <= sheet.right && box.top >= 0 && box.bottom <= innerHeight
+            })
+    }""")
     p.click('[data-copy-stop=tear]')
     until(p, '!s.phone.carbonStop')
     assert state(p)['phone']['roubles'] == 2500
