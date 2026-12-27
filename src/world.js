@@ -948,7 +948,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       const quiet = frames.slow && mode === 'walk' && !at && !indoors && !others.length &&
         !state.ride && !state.swimming && !state.binoculars && !state.wave?.five && !cats.petting &&
         (state.weather === 'clear' || state.weather === 'overcast')
-      gesture.draw(state, time, !!(wave || wrist), quiet)
+      gesture.draw(state, time, !!(wave || wrist || state.restGrip), quiet)
     } else renderer.render(scene, camera)
     profile?.submitted(renderer.info.render, pixels)
     if (frames) {

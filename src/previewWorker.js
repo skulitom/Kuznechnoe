@@ -25,13 +25,14 @@ function makeView(item) {
   const side = item ? 1 : -1
   key.position.set(-3 * side, 5, 4 * side)
   rim.position.set(4 * side, 3, -2 * side)
-  scene.add(new T.HemisphereLight(0xfff8ee, 0xc7d2eb, 1.9), key, rim)
+  const fill = new T.HemisphereLight(0xfff8ee, 0xc7d2eb, 1.9)
+  scene.add(fill, key, rim)
   camera.position.set(0, item ? 0 : 1.5, side * 5)
   camera.lookAt(0, item ? 0 : 1, 0)
-  return { scene, camera }
+  return { scene, camera, key, fill }
 }
 
-function render({ kind, game, english: en, subject, width, height, yaw, pitch = 0, zoom = 1, panX = 0, panY = 0 }) {
+function render({ kind, game, english: en, subject, width, height, yaw, pitch = 0, zoom = 1, panX = 0, panY = 0, lit }) {
   if (!renderer) {
     screen = new OffscreenCanvas(width, height)
     renderer = new T.WebGLRenderer({ canvas: screen, alpha: true, antialias: true })
@@ -42,6 +43,14 @@ function render({ kind, game, english: en, subject, width, height, yaw, pitch = 
   if (en !== english) toggleLanguage()
   const item = kind === 'item', view = views[kind] ??= makeView(item)
   const { scene, camera } = view
+  // A low beam picks out raised edges as the object turns. Reuse the
+  // same light rig and shader programs, leaving the portrait alone.
+  if (item) {
+    if (lit) view.key.position.set(-6, 1, 1.6)
+    else view.key.position.set(-3, 5, 4)
+    view.key.intensity = lit ? 4.1 : 2.35
+    view.fill.intensity = lit ? 1.15 : 1.9
+  }
   const signature = JSON.stringify(item ? [subject, game, en] : subject)
   let previous
   if (!item && view.figure && view.signature !== signature) {

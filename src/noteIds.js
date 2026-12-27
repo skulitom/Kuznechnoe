@@ -5,7 +5,7 @@ export const knownActions = [
   'carbon-door', 'samovar', 'tea-lift', 'seat-ride', 'granite', 'ink-ride',
   'seal', 'install', 'carry', 'marker', 'compass', 'hook', 'wire', 'dial', 'map', 'receiver',
   'rail', 'slip', 'posted', 'duplicate', 'bin', 'tape', 'watch', 'light', 'cuff', 'home-tea', 'vatrushka', 'fold', 'post-line', 'watch-pads', 'watch-pins', 'roll-back', 'carbon-ride', 'freight', 'flash-cell', 'flash-post', 'bag-pull', 'updraft', ...breakfastDishes,
-  ...loopSites.map(comparisonId),
+  ...loopSites.map(comparisonId), 'door-sketch',
 ]
 
 // The phone stores keys, never translated strings.

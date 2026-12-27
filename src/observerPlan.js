@@ -37,7 +37,20 @@ export function readChalk(row, first) {
   const line = readPencil(row.line)
   if (!line) return
   const wiped = validDay(row.wiped) && row.wiped > row.day ? row.wiped : 0
-  return Object.freeze({ day: row.day, line: Object.freeze(line), wiped })
+  const strip = ['received', 'posted', 'pair', 'joined'].includes(row.strip) ? row.strip : undefined
+  return Object.freeze({ day: row.day, line: Object.freeze(line), wiped, ...(strip && { strip }) })
+}
+
+// These are impressions of the wall drawing. They do not consume a sheet,
+// advance the bin service or count as checking a date.
+export function traceStrip(mark, day, action) {
+  if (!mark || !validDay(day) || day <= mark.day || mark.strip === 'joined') return
+  const first = action === 'reply' ? 'received' : action === 'count' ? 'posted' : undefined
+  if (mark.strip === 'pair') {
+    if (action === 'join') return Object.freeze({ ...mark, strip: 'joined' })
+  } else if (first && mark.strip !== first) {
+    return Object.freeze({ ...mark, strip: mark.strip ? 'pair' : first })
+  }
 }
 
 export function copiedChalk(s) {

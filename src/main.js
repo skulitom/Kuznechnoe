@@ -10,6 +10,7 @@ import { album, heldItem, pocket, slotKey, slotKeys } from './pocket.js'
 import { craftStep, lensLimit } from './craftPlan.js'
 import { carried, pockets, shared, titleOf } from './items.js'
 import { changeWear, fits, lostPlay } from './lostPlan.js'
+import { restingGrip } from './restingGrip.js'
 import { palPlay } from './pals.js'
 import { handoffPlay } from './handoff.js'
 import { helpUp } from './helpUp.js'
@@ -5833,6 +5834,7 @@ async function start(resumeView) {
     else if (switched && !(modal.open && modal.querySelector('.relayPanel')) && (Math.hypot(s.x - feederAt.x, s.z - feederAt.z) < 5 || s.neural))
       tell(feederReading(s, bag), 5200)
   }
+  const idleHand = restingGrip()
   const answerMail = mailCall(() => collectionAvailable() && !menuOpen())
   const update = (dt, time, now) => {
     if (s.paper && !bag.hasPaper(s.paper)) putInHand(null, 'stow')
@@ -5865,6 +5867,9 @@ async function start(resumeView) {
     handoff.step()
     if (inspector?.active) inspector.sync()
     if (syncTube && !syncTube()) syncTube = undefined
+    s.restGrip = idleHand(dt, s, friends.slot, !reduced && s.mode === 'walk' && !friends.waiting &&
+      !turningDay && !document.hidden && !modal.open && !menuOpen() && !phone.isOpen() &&
+      !wrist.active && !s.binoculars && !world?.cats.petting)
     if (friends.waiting) {
       if (wrist.active) dirty = wrist.clear()
       friends.update(dt, now)

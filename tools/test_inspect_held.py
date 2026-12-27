@@ -46,6 +46,13 @@ def chocolate(p):
     p.mouse.up()
     yaw = float(panel.get_attribute('data-yaw'))
     assert yaw != 0
+    lamp = panel.locator('[data-inspect-light]')
+    p.keyboard.press('l')
+    assert lamp.get_attribute('aria-pressed') == 'true'
+    assert float(panel.get_attribute('data-yaw')) == yaw
+    lamp.click()
+    assert lamp.get_attribute('aria-pressed') == 'false'
+    p.mouse.move(x, y)
     p.keyboard.press('ArrowRight')
     assert float(panel.get_attribute('data-yaw')) != yaw
     p.mouse.wheel(0, -120)

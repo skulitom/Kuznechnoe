@@ -189,3 +189,23 @@ test('an idle software view paints the double only during a visible pass', () =>
   s.seat = {}
   assert.equal(view.animationDue(400), false)
 })
+
+test('gesture frames stop after the last visible movement on a quiet walk', () => {
+  const s = { mode: 'walk', weather: 'clear', x: 0, z: 0 }
+  const world = { software: true, tv: {} }
+  const view = drawTiming(s, world, false)
+  for (const key of ['restGrip', 'friendMotion']) {
+    view.drawn(100, false)
+    assert.ok(!view.animationDue(2000))
+    s[key] = true
+    assert.ok(view.animationDue(2000))
+    view.drawn(2000, false)
+    assert.ok(!view.animationDue(2050) && view.animationDue(2105))
+    s[key] = null
+    assert.ok(view.animationDue(2050))
+    view.drawn(2050, false)
+    assert.ok(!view.animationDue(10000))
+  }
+  s.friendMotion = true
+  assert.ok(!drawTiming(s, world, true).animationDue(10000))
+})

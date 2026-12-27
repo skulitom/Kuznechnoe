@@ -282,6 +282,12 @@ test('a first view and a quick turn free their upload slots for the unseen stree
   }, () => 0)
   assert.deepEqual(visits, [['left'], ['far']])
   assert.equal(frames, 3)
+  const left = street[1]
+  visits.length = 0
+  await drawLater(renderer, scene, camera, { there: () => true }, () => [left, far], [], undefined, async () => {
+    if (++frames === 5) see(left)
+  }, () => 0)
+  assert.deepEqual(visits, [['far']])
   assert.ok(!alreadyDrawn(renderer, far))
   right.material.needsUpdate = true
   assert.ok(!alreadyDrawn(renderer, right))

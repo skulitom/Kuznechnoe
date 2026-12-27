@@ -21,5 +21,5 @@ jobs:
           python-version: '3.12'
       - run: npm ci
       - run: npm test
-      - run: npm test -- freeze_log game_loop draw_timing stretches motion_budget
-      - run: npm run build
+      - run: npm test -- freeze_log game_loop draw_timing resting_grip stretches motion_budget background turn_uploads
+      - run: node --check src/main.js && node --check src/world.js

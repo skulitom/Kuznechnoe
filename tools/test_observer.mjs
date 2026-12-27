@@ -154,3 +154,43 @@ test('bad chalk data and failed writes cannot leave a phantom reply or erase a g
     assert.deepEqual(bag.wallChalk, file.open().wallChalk)
   }
 })
+
+test('the two fax impressions meet in either order, even if the original is wiped between visits', () => {
+  for (const [a, b] of [['count', 'reply'], ['reply', 'count']]) {
+    const file = computer(), bag = file.open(), watch = file.clock()
+    assert.ok(!bag.traceStrip(3, a))
+    bag.readInscription('seat', watch)
+    assert.ok(bag.leaveChalk(2, [0, 29, -1, 614]))
+    for (const day of [1, 2, 3.5, 1e6]) assert.ok(!bag.traceStrip(day, a))
+    assert.ok(!bag.traceStrip(3, 'knock') && !bag.traceStrip(3, 'join'))
+    assert.ok(bag.traceStrip(3, a))
+    assert.ok(!bag.traceStrip(3, a) && !bag.traceStrip(3, 'join'))
+    assert.ok(bag.wipeChalk(3))
+    bag.nextDay()
+    const later = file.open()
+    assert.equal(later.wallChalk.strip, a === 'count' ? 'posted' : 'received')
+    assert.ok(later.traceStrip(4, b))
+    assert.equal(file.open().wallChalk.strip, 'pair')
+    assert.ok(!later.traceStrip(4, b))
+    assert.ok(later.traceStrip(4, 'join'))
+    const joined = file.open()
+    assert.equal(joined.wallChalk.strip, 'joined')
+    assert.deepEqual(joined.wallChalk.line, [0, 29, -1, 614])
+    assert.ok(!joined.traceStrip(5, 'join') && !joined.traceStrip(5, a))
+    assert.ok(!joined.checkedDate && !joined.noticedRepeat && !joined.hasPaper('fax'))
+  }
+})
+
+test('a failed strip save keeps the drawing and old progress intact', () => {
+  const file = computer(), firstReading = { id: 'june', day: 1, time: '11:21' }
+  const wallChalk = { day: 2, line: [1, 45], strip: ['joined'] }
+  file.rows.set(ownKey('pocket.v1'), JSON.stringify({ firstReading, wallChalk }))
+  const bag = file.open()
+  assert.equal(bag.wallChalk.strip, undefined)
+  assert.ok(bag.traceStrip(3, 'reply'))
+  const before = bag.wallChalk
+  file.rows.set = () => { throw Error('Full') }
+  assert.ok(!bag.traceStrip(3, 'count'))
+  assert.equal(bag.wallChalk, before)
+  assert.deepEqual(file.open().wallChalk, before)
+})

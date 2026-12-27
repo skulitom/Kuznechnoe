@@ -31,7 +31,7 @@ export function paperView({ panel, box, paper, view, redraw, s, bag, bins, readO
   panel.querySelector('.inspectStage').after(controls)
   const flip = controls.querySelector('[data-paper-flip]'), use = controls.querySelector('[data-paper-action]')
   const status = controls.firstElementChild
-  let id, faces, reversed, failed, index
+  let id, faces, reversed, failed, index, lit
   paper.classList.add('looseSheet')
   paper.removeAttribute('aria-hidden')
 
@@ -79,10 +79,15 @@ export function paperView({ panel, box, paper, view, redraw, s, bag, bins, readO
     redraw()
   }
   function turn(back) {
-    if (back === reversed) return
+    const light = view.state.lit
+    if (back === reversed && lit === light) return
+    const changedSide = reversed !== back
     reversed = back
-    const saved = !back || !faces.back || readPaper(id, bag, s.watch.day, true)
-    status.textContent = failed || !saved ? tr('Не удалось сохранить. Осмотрите ещё раз.', 'Couldn’t save. Inspect again.') : ''
+    lit = light
+    if (changedSide) {
+      const saved = !back || !faces.back || readPaper(id, bag, s.watch.day, true)
+      status.textContent = failed || !saved ? tr('Не удалось сохранить. Осмотрите ещё раз.', 'Couldn’t save. Inspect again.') : ''
+    }
     flip.classList.toggle('unread', !!faces.back && !bag.paperSeen(id, true))
     panel.dataset.paperSide = back ? 'back' : 'front'
     flip.textContent = back ? tr('На лицевую', 'Show front') : tr('Перевернуть', 'Turn over')
@@ -93,6 +98,18 @@ export function paperView({ panel, box, paper, view, redraw, s, bag, bins, readO
     const words = Array.from(image.querySelectorAll('text, svg[aria-label]'), n => n.getAttribute('aria-label') || n.textContent)
     image.setAttribute('aria-label', [image.getAttribute('aria-label'), ...words].filter(Boolean).join(' · '))
     image.classList.toggle('verso', back && !faces.back)
+    // Transmitted ink is a reflection of a face already read. Never
+    // reveal (or file) a new clue just by switching the lamp on.
+    if (lit && faces.back && bag.paperSeen(id, !back)) {
+      const bounds = image.viewBox.baseVal
+      image.insertAdjacentHTML('beforeend', back ? faces.front : faces.back)
+      const ink = image.lastElementChild
+      ink.setAttribute('aria-hidden', 'true')
+      ink.setAttribute('width', bounds.width)
+      ink.setAttribute('height', bounds.height)
+      ink.setAttribute('transform', `translate(${bounds.width} 0) scale(-1 1)`)
+      ink.classList.add('showThrough')
+    }
   }
   return {
     closeIndex,

@@ -1463,7 +1463,9 @@ export function carryView(camera, ball) {
     }
     // Apply the same movement about the grip to both hands. In particular
     // a fast opening must keep the other fingertips on the cap.
-    const together = other.visible && (entry || swayWeight || play.refusal < 1)
+    const rest = free && meal && s.restGrip?.id === meal && !follow && !returning && !s.handoff &&
+      age >= pickupTime && s.restGrip
+    const together = other.visible && (entry || swayWeight || rest || play.refusal < 1)
     if (together) {
       spot.subVectors(other.position, group.position)
       mealTurn.copy(group.quaternion).invert()
@@ -1481,6 +1483,7 @@ export function carryView(camera, ball) {
       offset(entry, free, h, camera.aspect)
       if (origin || pointing) pickup.reach(group, shown, origin, age, play.pickup, free, pointing)
     }
+    if (rest) offset(rest, free, group.scale.x, 1)
     if (swayWeight) offset(drift, swayWeight, h, Math.min(1, camera.aspect))
     if (together) {
       mealTurn.premultiply(group.quaternion)

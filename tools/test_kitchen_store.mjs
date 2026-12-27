@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { flatDepth, flatStep } from '../src/flatPlan.js'
+import { halfWidth, rise, stairBay, stairBlocked, stairPoint } from '../src/stairPlan.js'
+import { advanceKitchen, kitchenAccessible, kitchenClear, kitchenPoint, kitchenReach, kitchenStores, kitchenTarget } from '../src/kitchenStore.js'
+import { food } from '../src/foodPlan.js'
+
+const base = stairBay.sill + flatStep * rise
+function stand(u, d) {
+  const [x, z] = stairPoint(halfWidth + u, -flatDepth - d)
+  return { mode: 'walk', stairStep: flatStep, x, z }
+}
+function aim(s, index, act, eye = base + 1.77) {
+  const ray = at => {
+    const dx = at.x - s.x, dy = at.y - eye, dz = at.z - s.z
+    const length = Math.hypot(dx, dy, dz)
+    return [dx / length, dy / length, dz / length]
+  }
+  const [x, y, z] = ray(kitchenPoint(index, act))
+  return kitchenTarget(s, eye, at => {
+    const [a, b, c] = ray(at)
+    return Math.acos(Math.min(1, x * a + y * b + z * c))
+  })?.what
+}
+
+test('from the kitchen aisle each pull, its contents and the open handle are separate targets', () => {
+  const s = stand(1.53, -4.15)
+  assert.equal(stairBlocked(s.x, s.z, s), false)
+  assert.deepEqual(kitchenStores.map(store => food(store.item).kind), ['wrapper', 'cup', 'carton'])
+  for (const [index, store] of kitchenStores.entries()) {
+    assert.deepEqual(aim(s, index, 'open'), { index, act: 'open' })
+    assert.ok(!kitchenAccessible(s, index))
+    s[store.open] = true
+    advanceKitchen(s, .1)
+    assert.ok(s[store.at] > 0 && s[store.at] < 1 && !kitchenAccessible(s, index))
+    advanceKitchen(s, .35)
+    assert.deepEqual(aim(s, index, 'close'), { index, act: 'close' })
+    assert.deepEqual(aim(s, index, 'take'), { index, act: 'take' })
+    s[store.taken] = true
+    assert.notEqual(aim(s, index, 'take')?.act, 'take')
+    s[store.open] = false
+    advanceKitchen(s, .01, true)
+    assert.equal(s[store.at], 0)
+  }
+})
+
+test('a drawer stops at knees, cannot open through a friend and clears the aisle when shut', () => {
+  const s = stand(1.53, -4.15), friend = stand(1.08, -3.96)
+  const blocked = () => stairBlocked(friend.x, friend.z, s)
+  assert.ok(!blocked() && kitchenClear(s, 0))
+  assert.ok(!kitchenClear(s, 0, [friend]) && !kitchenClear(s, 2, [friend]))
+  assert.ok(kitchenClear(s, 0, [{ ...friend, stairStep: flatStep - 16 }]))
+  const drawer = kitchenStores[0]
+  s[drawer.open] = true
+  advanceKitchen(s, .3)
+  assert.ok(blocked())
+  s[drawer.open] = false
+  advanceKitchen(s, .3)
+  assert.ok(!blocked())
+})
+
+test('no taking through a wall, floor, closed door or the open drawer above the carton', () => {
+  const s = stand(1.53, -4.15)
+  assert.ok(!kitchenReach(stand(.8, -2.94), 2, 'take'))
+  assert.ok(!kitchenReach({ ...s, stairStep: flatStep - 16 }, 2, 'take'))
+  assert.ok(!kitchenReach({ x: s.x, z: s.z, y: base + 3 }, 2, 'take'))
+  assert.ok(!kitchenReach(stand(2.3, -4.15), 2, 'take'))
+  assert.ok(!kitchenAccessible(s, 2))
+  for (const i of [0, 2]) s[kitchenStores[i].open] = true
+  advanceKitchen(s, 1)
+  assert.ok(!kitchenAccessible(s, 2))
+  // Looking through the pulled-out drawer can only select its own object.
+  assert.deepEqual(aim(s, 2, 'take'), { index: 0, act: 'take' })
+})

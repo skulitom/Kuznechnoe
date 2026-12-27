@@ -22,6 +22,21 @@ test('inspection turns in either direction and zooms around the pointer without 
 const stage = () => ({ style: {}, setPointerCapture() {}, getBoundingClientRect: () => ({ width: 200, height: 200, top: 0, left: 0 }) })
 const finger = (pointerId, clientX, buttons = 1) => ({ button: buttons === 2 ? 2 : 0, buttons, pointerId, clientX, clientY: 100 })
 
+test('inspection light keeps the angle and crop, and resets with the item', () => {
+  const view = inspectionView()
+  view.turn(Math.PI, .2)
+  view.zoom(2, .1, -.1)
+  const pose = { ...view.state }
+  assert.equal(pose.lit, false)
+  assert.equal(view.key('l'), true)
+  assert.deepEqual(view.state, { ...pose, lit: true })
+  view.key('l')
+  assert.deepEqual(view.state, pose)
+  view.key('l')
+  view.key('home')
+  assert.deepEqual(view.state, inspectionView().state)
+})
+
 test('pinching and right dragging pan the zoomed view, cancelling a touch releases the camera', () => {
   const view = inspectionView(), initial = { ...view.state }
   const surface = stage()
