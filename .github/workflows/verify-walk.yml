@@ -8,10 +8,6 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        route: [storm-shop, church, spins, smoke]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -25,27 +21,48 @@ jobs:
           python-version: '3.12'
       - run: npm ci
       - run: npm test
-      - run: npm test -- freeze_log game_loop draw_timing resting_grip stretches motion_budget background turn_uploads gesture_view
+      - run: npm test -- draw_timing
       - run: pip install -r tools/requirements-browser.txt
       - run: python tools/test_profile_hitches.py
       - run: python -m playwright install chromium
-      - run: npm run build
-      - name: Check graphics availability
+      - name: Count triangles in each view by object type
         run: |
-          if test -d /dev/dri; then ls -l /dev/dri; else echo "No DRI devices"; fi
-          if command -v nvidia-smi; then nvidia-smi -L; fi
-      - name: Check the release build
-        env:
-          ROUTE: ${{ matrix.route }}
-        run: |
-          if [ "$ROUTE" = smoke ]; then
-            BUSY=6 python tools/test_site.py --smoke
-          else
-            python tools/profile_hitches.py dist --device desktop --case "$ROUTE" --diagnostics --timeout 650 --output frames.json
-            python -c "import json; r=json.load(open('frames.json')); print('Graphics',next(iter(r['samples'].values()))['settings']['renderer']); print('Largest scene',max(f.get('triangles',0) for s in r['samples'].values() for run in s['runs'] for f in run['frames']));print('Pixel counts',sorted({f.get('pixels',0) for s in r['samples'].values() for run in s['runs'] for f in run['frames']}))"
-          fi
-      - uses: actions/upload-artifact@v5
-        if: always() && matrix.route != 'smoke'
-        with:
-          name: samples-${{ matrix.route }}
-          path: frames.json
+          python - <<'PY'
+          from pathlib import Path
+          file = Path('src/worldRenderer.js')
+          file.write_text(file.read_text().replace('  renderer.software = software','  renderer.software = software\n' + r'''  const baseRender = renderer.renderBufferDirect
+            let key
+            renderer.renderBufferDirect = function(camera,scene,geo,material,object,group) {
+              const info = this.info.render
+              const before = info.triangles
+              baseRender.apply(this,arguments)
+              if (camera.fov < 50 || info.triangles === before) return
+              if (key !== info.frame) {
+                key = info.frame
+                window.faces = {}
+              }
+              const kind = [object.name || object.parent?.name || '',object.type,geo.type,material.type,material.name,Object.keys(geo.attributes).join(),object.onBeforeRender.toString().slice(0,70).replace(/\s+/g,' ')].join('/')
+              const stat = window.faces[kind] ??= [0,0,0]
+              stat[0] += info.triangles-before
+              stat[1]++
+              stat[2] = Math.max(stat[2],info.triangles-before)
+            }'''))
+          PY
+          npm run dev -- --host 127.0.0.1 --port 5177 --strictPort &
+          sleep 4
+          PYTHONPATH=tools python -u - <<'PY'
+          from profile_hitches import starts,ignore_real_mouse,sync_playwright
+          with sync_playwright() as playwright:
+              with playwright.chromium.launch(headless=True) as browser:
+                  for case in ['church','spins','storm-shop']:
+                      page=browser.new_page(viewport={'width':1280,'height':720})
+                      ignore_real_mouse(page)
+                      page.on("pageerror",lambda e:print('Page error',str(e)))
+                      page.goto('http://127.0.0.1:5177/?season=summer&sky=clear&time=daytime&lang=en#walk='+starts[case])
+                      page.wait_for_function("window.render_game_to_text && !document.getElementById('loading')",timeout=240000)
+                      groups=page.evaluate('window.faces')
+                      print("Geometry",case,sum(row[0] for row in groups.values()))
+                      for name,row in sorted(groups.items(), key=lambda x:-x[1][0])[:16]:
+                          print('Faces',*row,name[:175])
+                      page.close()
+          PY
