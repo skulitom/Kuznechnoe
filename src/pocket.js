@@ -24,6 +24,7 @@ import { toolClips } from './wornTools.js'
 import { ropeId } from './ropePlan.js'
 import { discId, sledId } from './sledPlan.js'
 import { shoeRack, layerRack } from './shoes.js'
+import { hatForSlot, hatIds, isHat } from './hats.js'
 import { story, ownKey } from './gameMode.js'
 import { badges, collected, goals, sealed } from './badges.js'
 import { readEntry, tops } from './summitPlan.js'
@@ -92,7 +93,7 @@ export const themes = {
 export const slotKeys = '1234567890'
 export const slotOf = id => isRest(id) ? 'rests' : isTape(id) ? 'tapes' : isMushroom(id) ? 'mushrooms' : isFish(id) ? 'fish' : isPart(id) ? 'parts' : isRare(id) ? 'rares' : id
 const kept = new Set(['lens', 'rockets', 'sparklers', 'snowball', ...canIds, ...crackerIds, ...findOrder, ...foodIds.map(slotOf)])
-const gearSlots = new Set(['helmet', 'watch', 'light', 'backpack', 'token', ...shoeRack.map(p => p.id), ...layerRack.map(p => p.id)])
+const gearSlots = new Set(['helmet', 'watch', 'light', 'backpack', 'token', ...hatIds, ...shoeRack.map(p => p.id), ...layerRack.map(p => p.id)])
 const validPlace = (id, pos) => (kept.has(id) || gearSlots.has(id)) && Number.isInteger(pos) && pos >= 0 && pos < 100
 const equipment = new Set(['whistle', 'thermos', rodId, ropeId, sledId, discId])
 const isDigit = digit => typeof digit === 'string' && /^[0-9]$/.test(digit)
@@ -178,7 +179,7 @@ function readVisits(v) {
 
 // `counted` hears about each new thing of a kind that is counted: which one, how many there are
 // now and how many it takes.
-export function pocket(notify = () => {}, storage = () => localStorage, tab = offlineTab(), counted = () => {}) {
+export function pocket(notify = () => {}, storage = () => localStorage, tab = offlineTab(), counted = () => {}, slot = () => 0) {
   const key = ownKey('pocket.v1')
   let data, saved = true
   try {
@@ -205,6 +206,25 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // Everybody starts with a pair of binoculars. Those left lying in the town stay there, see
   // keepsakes in main.js.
   let lenses = Number.isSafeInteger(data.lenses) && data.lenses >= 0 ? data.lenses : 1
+  // Guests learn their slot after loading the bag. Resolve the starter lazily
+  // until the first change, then keep the actual item even on a different walk.
+  let hat = isHat(data.hat) || data.hat === null ? data.hat : undefined
+  const onHead = () => hat === undefined ? hatForSlot(slot()) : hat
+  const hats = new Map()
+  for (const id of hatIds) {
+    const n = data.hats?.[id]
+    if (Number.isSafeInteger(n) && n > 0) hats.set(id, n)
+  }
+  function packHat(id) {
+    hats.set(id, (hats.get(id) ?? 0) + 1)
+  }
+  function unpackHat(id) {
+    if (hats.get(id) > 1) hats.set(id, hats.get(id) - 1)
+    else {
+      hats.delete(id)
+      layout.delete(id)
+    }
+  }
   function numbers(from) {
     const to = {}
     for (const [id, digit] of Object.entries(from ?? {})) if (kept.has(id) && isDigit(digit) && !Object.values(to).includes(digit)) to[id] = digit
@@ -233,7 +253,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       const worn = clips.worn()
       for (const id of layout.keys()) {
         if (!gearSlots.has(id)) continue
-        const packed = id === 'token' ? hasToken && !neural : id === 'helmet' ? state?.packedHelmet : id === 'backpack' ? packedBag :
+        const packed = isHat(id) ? hats.has(id) : id === 'token' ? hasToken && !neural : id === 'helmet' ? state?.packedHelmet : id === 'backpack' ? packedBag :
           id === 'watch' || id === 'light' ? worn[id] !== id :
           layers.has(id) && !wearing.has(id) || pairs.has(id) && shoes !== id
         if (!packed) moved = layout.delete(id)
@@ -633,6 +653,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(received.size && { received: [...received] }),
       ...(received.size && { provisions: Object.fromEntries(findOrder.filter(savedFind).map(id => [id, savedFind(id)])) }),
       ...(layers.size && { layers: [...layers], wearing: [...wearing] }),
+      ...(hat !== undefined && { hat }),
+      ...(hats.size && { hats: Object.fromEntries(hats) }),
       ...(pairs.size && { pairs: [...pairs], shoes }),
       ...(Object.keys(hunted).length && { hunted: { ...hunted } }),
       ...(visited.size && { visited: [...visited] }),
@@ -810,6 +832,31 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     settle,
     assignSlot,
     get lenses() { return lenses },
+    get hat() { return onHead() },
+    hats: id => hats.get(id) ?? 0,
+    wearHat(id) {
+      const previous = onHead()
+      if (previous === id || id !== null && !hats.has(id)) return false
+      if (id) unpackHat(id)
+      if (previous) packHat(previous)
+      hat = id
+      save()
+      return true
+    },
+    takeHat(id, equip) {
+      if (!isHat(id)) return false
+      if (equip && !onHead()) hat = id
+      else packHat(id)
+      save()
+      return true
+    },
+    dropHat(id, packed) {
+      if (!isHat(id) || (packed ? !hats.has(id) : onHead() !== id)) return false
+      if (packed) unpackHat(id)
+      else hat = null
+      save()
+      return true
+    },
     takeLens() {
       clips.beforePickup('lens')
       lenses++

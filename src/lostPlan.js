@@ -9,6 +9,7 @@ import { mapperSpot } from './mapperPlan.js'
 import { angle, desk, heldHelmet, inDutyRoom, level, powerHouse, toggleHelmet } from './powerHousePlan.js'
 import { slotOf } from './pocket.js'
 import { canChangeShoes, layerRack, shoeRack } from './shoes.js'
+import { hatIds, isHat } from './hats.js'
 import { discId, isSled, sledId } from './sledPlan.js'
 import { deckId, isTape } from './tapeList.js'
 import { field, seats } from './stadiumPlan.js'
@@ -56,6 +57,10 @@ export function packedGear(s, bag, worn = bag.wornTools()) {
   const items = []
   const add = (id, wear = id) => items.push({ id, slot: id, wear, count: null })
   if (heldHelmet(s) && !s.helmet) add('helmet', 'head')
+  for (const id of hatIds) {
+    const count = bag.hats(id)
+    if (count) items.push({ id, slot: id, wear: 'head', count })
+  }
   if (bag.hasPack && !bag.pack) add('backpack', 'back')
   if (bag.hasToken && !worn.ear) add('token', 'ear')
   if (worn.watch !== 'watch') add('watch')
@@ -91,8 +96,12 @@ export function changeWear(s, bag, place, id) {
     return id === 'backpack' && !bag.pack && bag.togglePack()
   }
   if (place === 'head') {
-    if (stow) return !!s.helmet && fits(s, bag, 'helmet') && toggleHelmet(s)
-    return id === 'helmet' && !s.helmet && toggleHelmet(s)
+    if (s.helmet) return stow && fits(s, bag, 'helmet') && toggleHelmet(s)
+    if (id === 'helmet') return toggleHelmet(s)
+    if (!stow && !isHat(id)) return false
+    // Swapping the last hat in a stack frees a cell for the one coming off.
+    if (bag.hat && (stow || bag.hats(id) > 1) && !fits(s, bag, bag.hat)) return false
+    return bag.wearHat(id)
   }
   if (place === 'feet') {
     if (!canChangeShoes(s)) return false

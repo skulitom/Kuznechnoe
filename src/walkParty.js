@@ -6,6 +6,7 @@ import { codeMark, crew, story } from './gameMode.js'
 import { cleanWords, readName, writeName } from './names.js'
 import { bounds } from './walk.js'
 import { longestCut } from './powerCut.js'
+import { isHat } from './hats.js'
 import { readHelmet } from './powerHousePlan.js'
 import { readScreen } from './screenPlan.js'
 import { sparkLife } from './snowPlay.js'
@@ -60,7 +61,7 @@ const round = (n) => Math.round(n * 1000) / 1000
 // Continuous motion, fuse timers and spray distance keep to the usual pace of
 // the steps. Compare crouching at the same threshold a partner sees on receipt.
 export function poseActions() {
-  let hand, stance, seat, using, pet, hurts, helmet, packedHelmet
+  let hand, stance, seat, using, pet, hurts, hat, helmet, packedHelmet
   return (s, player, item) => {
     const next = s.onShoulders ? 'shoulders' : s.swimming ? round(s.crouch) >= .55 ? 'dipped' : 'swimming' : player.climbing ? 'climbing' :
       s.jump > .03 ? 'jumping' : round(s.crouch) >= .55 ? 'crouched' : 'standing'
@@ -69,7 +70,8 @@ export function poseActions() {
       s.cast ? 'cast' : s.food === rodId ? s.line?.stage + s.line?.out : s.tapes ? 'tapes' : s.food ? s.roasting ? 'roasting' : s.mealAge < mealTime[food(s.food).way] :
       s.finds ? s.eating < eatTime || s.blowing < blowTime : false, sore = soreness(s)
     const changed = item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting || sore !== hurts ||
-      helmet !== s.helmet || packedHelmet !== s.packedHelmet
+      hat !== s.hat || helmet !== s.helmet || packedHelmet !== s.packedHelmet
+    hat = s.hat
     helmet = s.helmet
     packedHelmet = s.packedHelmet
     hurts = sore
@@ -127,6 +129,8 @@ export function position(s, player) {
     ...((s.offer || s.tied) && { up: s.offer ?? 'tied' }),
     ...(s.hold && { hold: s.hold }),
     ...(s.flashlight && { torch: true }),
+    // Leaving it out keeps the original hat for this slot. Null means bareheaded.
+    ...((s.hat === null || isHat(s.hat)) && { hat: s.hat }),
     ...(s.helmet ? { helmet: s.helmet } : s.packedHelmet && { packedHelmet: s.packedHelmet }),
     ...(s.pc && { pc: s.pc }),
     ...(s.hid && { hid: true }),
@@ -264,6 +268,7 @@ export function readPosition(raw, short) {
   if (ups.includes(p.up)) pose.up = p.up
   if (holds.includes(p.hold) && !p.swimming && !p.jumping) pose.hold = p.hold
   if (p.torch === true) pose.torch = true
+  if (p.hat === null || isHat(p.hat)) pose.hat = p.hat
   if (readHelmet(p.helmet)) pose.helmet = p.helmet
   else if (readHelmet(p.packedHelmet)) pose.packedHelmet = p.packedHelmet
   if (readScreen(p.pc)) pose.pc = p.pc
@@ -302,7 +307,7 @@ export function passOn(raw, pose = readPosition(raw)) {
 // crouch depth or a burning fuse must not consume the extra action packet.
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'ride', 'heels', 'disc', 'lean',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'line', 'fish',
-  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'receiver', 'dial', 'up', 'hold', 'torch', 'helmet', 'packedHelmet', 'pc', 'hid', 'sore', 'busy']
+  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'receiver', 'dial', 'up', 'hold', 'torch', 'hat', 'helmet', 'packedHelmet', 'pc', 'hid', 'sore', 'busy']
 function changedAction(a, b) {
   // A sled turns under whoever sits on it, so only sitting down and getting up count.
   if (!!a.cast !== !!b.cast || a.cycle?.id !== b.cycle?.id) return true
@@ -869,7 +874,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
               mine.confirmed?.()
               delete mine.confirmed
             }
-            if (r.items.size < capacity) {
+            // A pending throw has only a temporary ID. At the limit the host can
+            // fill the last place first and send our throw back straight after.
+            if (r.items.size - r.flying.length < capacity) {
               r.items.set(id, mine || thing)
               onItems?.(mine ? undefined : thing)
             }
@@ -1642,9 +1649,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     },
     // Everything lies where it lay, after a refresh and on the next visit.
     lying: () => lying().map(([, text]) => text),
-    // Nothing lies about any more, and friends on the walk hear of it.
-    sweep() {
-      for (const id of [...local.keys()]) take(id, nobody)
+    // A hat left for a friend survives dawn. Loading a save replaces everything.
+    sweep(keepHats = false) {
+      for (const [id, item] of [...local]) if (!keepHats || !isHat(item.k)) take(id, nobody)
     },
     // At once, and again for whoever had a hand on one of them just then.
     tellDoors() {

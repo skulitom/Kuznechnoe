@@ -5,7 +5,9 @@ import * as T from 'three'
 import { installCanvas } from './pageParts.mjs'
 
 installCanvas()
-const { position, readPosition, walkParty } = await import('../src/walkParty.js')
+const { passOn, poseActions, position, readPosition, shorten, walkParty } = await import('../src/walkParty.js')
+const { pocket } = await import('../src/pocket.js')
+const { tossPlay } = await import('../src/toss.js')
 const { heldHelmet, toggleHelmet, useHouse } = await import('../src/powerHousePlan.js')
 const { readGrip, writeGrip } = await import('../src/gripPlan.js')
 const { cleanName, cleanWords, readName, writeName } = await import('../src/names.js')
@@ -114,6 +116,74 @@ test('nearby sounds reach the host and other guests once, never the sender', asy
     }
   } finally {
     for (const p of [three, two, one, host]) p.party.leave()
+  }
+})
+
+test('hat changes travel with ordinary and short steps, including an explicitly bare head', () => {
+  const changed = poseActions(), s = { ...base }, usual = position(s, player)
+  assert.ok(!('hat' in usual))
+  changed(s, player)
+  for (const hat of [null, 'pompom', 'ushanka', 'cap', 'brim', null, undefined]) {
+    s.hat = hat
+    assert.ok(changed(s, player))
+    assert.ok(!changed(s, player))
+    const step = JSON.stringify(position(s, player)), short = shorten(step)
+    const expected = hat === undefined ? usual : { ...usual, hat }
+    assert.deepEqual(readPosition(step), expected)
+    assert.deepEqual(readPosition(passOn(short, readPosition(short, true))), expected)
+  }
+  for (const hat of [false, 0, 'helmet', 'constructor', ['cap'], {}]) {
+    const step = JSON.stringify({ ...usual, hat })
+    assert.deepEqual(readPosition(step), usual)
+    assert.deepEqual(JSON.parse(passOn(step)), usual)
+  }
+})
+
+test('two guests trade their actual starter hats across dawn and the host sees both changes', async () => {
+  function guest() {
+    const p = person({ mode: 'walk' }, { onPickup(item) {
+      p.toss.collect(item)
+      p.party.moved(true)
+    } })
+    let saved
+    p.load = () => pocket(undefined, () => ({ getItem: () => saved, setItem: (_, v) => { saved = v } }), null, undefined, () => p.party.slot)
+    p.bag = p.load()
+    Object.defineProperty(p.s, 'hat', { get: () => p.bag.hat })
+    p.toss = tossPlay({ s: p.s, bag: p.bag, drops: () => p.party.drops, send: p.party.toss,
+      player: { ...player, dropPoint: () => ({ x: base.x, y: player.surface(), z: base.z - 1 }) } })
+    return p
+  }
+  const pages = await group(person(), guest(), guest()), [host, one, two] = pages
+  const at = { x: base.x, z: base.z, y: player.surface() }
+  const agree = () => [one, two].every(from => pages.every(to => from === to || from.s.hat === to.seen.get(from.party.slot)?.hat))
+  try {
+    assert.ok(host.party.toss({ ...at, k: 'sticks', s: 0 }))
+    for (const [p, k] of [[one, 'ushanka'], [two, 'cap']]) {
+      assert.equal(p.s.hat, k)
+      assert.equal(p.toss.put(k), k)
+      assert.equal(p.load().hat, null)
+      p.party.moved(true)
+    }
+    await until(() => agree() && pages.every(p => p.party.drops.size === 3))
+    host.party.sweep(true)
+    await until(() => pages.every(p => p.party.drops.size === 2))
+    const ids = new Map(Array.from(host.party.drops, ([id, item]) => [item.k, id]))
+    one.party.pickUp(ids.get('cap'))
+    two.party.pickUp(ids.get('ushanka'))
+    await until(() => agree() && pages.every(p => !p.party.drops.size))
+    assert.equal(one.load().hat, 'cap')
+    assert.equal(two.load().hat, 'ushanka')
+    assert.equal(one.toss.put('cap'), 'cap')
+    await until(() => host.party.drops.size === 1)
+    const [last] = host.party.drops.keys()
+    await until(() => [one, two].every(p => p.party.drops.has(last)))
+    one.party.pickUp(last)
+    two.party.pickUp(last)
+    await until(() => pages.every(p => !p.party.drops.size))
+    const copies = p => Number(p.bag.hat === 'cap') + p.bag.hats('cap')
+    assert.equal(copies(one) + copies(two), 1)
+  } finally {
+    for (const p of [two, one, host]) p.party.leave()
   }
 })
 

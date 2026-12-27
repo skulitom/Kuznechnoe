@@ -1134,7 +1134,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
   // Nothing has been touched yet.
   function freshTown(walkers = 0) {
     ground?.fresh?.()
-    party.sweep()
+    party.sweep(walkers > 0)
     doors.match(untouched, true)
     for (const thing of [fires(), ropes(), angels(), heavy()]) thing.fresh()
     for (const [name, thing] of Object.entries(home())) {

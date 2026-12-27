@@ -198,6 +198,34 @@ const tops = list => ({ rooms: { touch(item, x, y, z, dx, dy, dz, long) {
 } } })
 const feet = t => ({ dropPoint: turn => ({ x: -Math.sin(t.yaw + turn) * .9, y: 0, z: -Math.cos(t.yaw + turn) * .9 }) })
 
+test('dropping a worn or packed hat leaves the hands alone and only spends a successful drop', () => {
+  const t = thrower({}, { ...open, ...feet({ yaw: 0 }) }, undefined, [], { fits: () => false })
+  const { bag, toss, s, lying } = t
+  t.hold('lens')
+  assert.equal(toss.put('cap'), undefined)
+  assert.equal(toss.refuses({ k: 'cap' }), 'bag')
+  assert.equal(toss.put('pompom'), 'pompom')
+  assert.equal(bag.hat, null)
+  assert.equal(toss.put('pompom'), undefined)
+  assert.ok(!toss.refuses({ k: 'cap' }))
+  assert.ok(toss.collect({ k: 'cap' }).equipped)
+  assert.equal(bag.hat, 'cap')
+  assert.ok(!toss.collect({ k: 'cap' }).equipped)
+  assert.equal(toss.put('cap', true), 'cap')
+  assert.equal(bag.hats('cap'), 0)
+  assert.equal(bag.hat, 'cap')
+  assert.equal(toss.put('cap', true), undefined)
+  assert.equal(lying.size, 2)
+  assert.equal(readThing(writeThing({ ...lying.get(1), n: 2 })), undefined)
+  s.helmet = 1
+  assert.equal(toss.put('cap'), undefined)
+  delete s.helmet
+  t.fill()
+  assert.equal(toss.put('cap'), 'full')
+  assert.equal(bag.hat, 'cap')
+  assert.equal(toss.inHand().k, 'lens')
+})
+
 test('Z lays anything down where you look, without a throw, and it can be picked up again', () => {
   const spots = [['rockets', 'rocket', t => t.bag.takeRockets(1)], ['lens', 'lens', () => {}], ...crackerIds.map(id => [id, id, t => t.bag.takeCrackers(id, 1)]), ...cans.map(({ id }) => [id, id, t => t.bag.cans.add(id)]),
     ...findIds.map(id => [id, id, t => { t.s[id] = 2 }]), ...foodIds.filter(id => id !== deckId).map(id => [id, id, t => t.bag.buyFood(id)])]

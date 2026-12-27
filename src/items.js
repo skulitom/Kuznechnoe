@@ -4,6 +4,7 @@ import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { treats } from './cookPlan.js'
 import { food, isDish, isRest, keeps, left } from './foodPlan.js'
 import { findOrder, isFind, mouthful } from './foragePlan.js'
+import { hatNames } from './hats.js'
 import { story } from './gameMode.js'
 import { foodRecovery } from './provisions.js'
 import { Mushroom } from './mushroomIcon.js'
@@ -169,7 +170,7 @@ const tastes = {
   pepper: ['Хрустит! А можно начинить рисом на кухне', 'Crunchy! Or stuff it with rice in the kitchen'],
 }
 // The name of anything one can pick, buy or cook.
-export const titleOf = id => tr(...(kinds[id]?.[1] ?? food(id).name))
+export const titleOf = id => tr(...(hatNames[id] ?? kinds[id]?.[1] ?? food(id).name))
 function recoveryHint(id) {
   const n = story() && foodRecovery(id)
   return n ? tr(` На ходу восстановится до ${n}% здоровья.`, ` Recover up to ${n}% health while walking.`) : ''
