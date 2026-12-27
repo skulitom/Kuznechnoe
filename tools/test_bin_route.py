@@ -1,4 +1,5 @@
 """Activate bins at the old TV, recycle empties and collect an overnight delivery at a different bin."""
+import sys
 from playwright.sync_api import sync_playwright
 from test_strand import browser, errors, go, state, take, until, visit
 
@@ -201,6 +202,19 @@ def exercise(p):
     assert state(p)['timeOfDay'] == 'morning'
     assert state(p)['watch']['noticed']
     line = tune_tv(p, draw=True)
+    if '--mouse' in sys.argv:
+        # The browser helper emulates a desktop walk with the cursor captured.
+        p.mouse.click(560, 347)
+        p.wait_for_function('!!document.pointerLockElement')
+        take(p, 'look at the tv screen')
+        p.wait_for_function('!document.pointerLockElement')
+        p.click('[data-desk-lamp]')
+        until(p, 's.apartment.deskLamp')
+        p.click('[data-fold]')
+        p.wait_for_function('!!document.pointerLockElement')
+        assert not errors, errors
+        print('The TV freed the cursor and returned it to the walk.')
+        return
     p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
     take(p, 'read the slip')
     p.click('[data-lift-slip]')

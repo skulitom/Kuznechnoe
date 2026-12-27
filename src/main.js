@@ -663,6 +663,10 @@ let resumeLook = false
 function freeCursor() {
   resumeLook = cursor.release()
 }
+function walkDialog(html, kind) {
+  freeCursor()
+  dialog(html, kind)
+}
 function dialog(html, kind = '') {
   closeMenus()
   belt.hide()
@@ -2940,7 +2944,8 @@ function interact(expected) {
   else if (kind === 'railway') {
     openRailway({ s, bag, what, modal, dialog, icon, sound: id => ambience.forage(id, at), blocked: () => turningDay || friends.waiting })
   } else if (kind === 'slip' || kind === 'claim' || kind === 'tune') {
-    syncTube = openClaim({ kind, what, bag, day: s.watch.day, icon, modal, dialog, empties: tosses.empties(), tidy: () => tosses.tidy(),
+    syncTube = openClaim({ kind, what, bag, day: s.watch.day, icon, modal, dialog: walkDialog,
+      empties: tosses.empties(), tidy: () => tosses.tidy(),
       deskLight: () => powered(s) ? lampOn(s, 'desk') : null,
       switchDesk() { toggleLamp(s, 'desk'); dirty = true },
       sound: id => ambience.forage(id, at),
@@ -2975,10 +2980,7 @@ function interact(expected) {
   } else if (kind === 'anomaly') {
     const day = s.watch.day
     openLoop({ id: what, bag, modal, sound: id => ambience.forage(id, at, .4),
-      dialog: (html, kind) => {
-        freeCursor()
-        dialog(html, kind)
-      },
+      dialog: walkDialog,
       valid: () => !turningDay && !friends.waiting && s.watch.day === day &&
         anomalyTarget(s, player, walkEye(), reduced)?.what === what,
       recorded() {

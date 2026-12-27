@@ -179,8 +179,15 @@ As the double image closes, look for a strip of punched blue carbon folded into 
 The same form turns up at the station, the scales and the chamber. Its two strands pass very close
 to one another. Seen from the side, they never touch. Let the player draw the connection.
 
+Slide the two prints into register. Once the player has felt the ink on their fingers, they can
+pick out the three fixed impressions up close even after the effect fades. The station ticket
+has two punches. The scales print hours in the space for weight. The workshop stitches the two
+sheets together. The three records line up into a single fingerprint, **One passenger**. Future
+splits clear in ten seconds. Each player keeps their own impressions across mornings.
+
 [Arrival](../src/firstAid.js) · [Recovery](../src/ailments.js) · [Locations](../src/anomalyPlan.js) ·
-[Paper model](../src/anomalyView.js) · [Personal impressions](../tools/test_loop_save.mjs)
+[Paper model](../src/anomalyView.js) · [Field notes](../src/loopNotes.js) ·
+[Alignment](../src/loopDesk.js) · [Personal impressions](../tools/test_loop_save.mjs)
 
 ## Mining
 
