@@ -96,7 +96,7 @@ export function gridFaces(n) {
   return faces
 }
 
-export function drawStretches(renderer, scene, land, software = false) {
+export function drawStretches(renderer, scene, land, software = false, lake = null) {
   // With software rasterization, checking many more strips on the first
   // frame is cheaper than drawing hidden ones for several frames.
   const questions = software ? 5000 : 300, interiorQuestions = software ? 3000 : 72
@@ -119,14 +119,17 @@ export function drawStretches(renderer, scene, land, software = false) {
   function begin(next) {
     camera = next
     frame = renderer.info.render.frame
-    // Mirrors see the town from elsewhere, and a warm-up has its own way.
-    apart = !!renderer.getRenderTarget()
+    // A storm relights the whole lake. On software, trim the second
+    // landscape against the reflected lens and its oblique clip plane.
+    // Only the direct view can reuse the walker's hill and house tests.
+    const target = renderer.getRenderTarget()
+    apart = !!target && (!software || target !== lake)
     if (apart) return
     asked = interior = 0
     measured = 0
-    if (round && holds(camera)) return
+    if (!target && round && holds(camera)) return
     round++
-    revision = land.revision
+    revision = target ? 0 : land.revision
     eye.setFromMatrixPosition(place.copy(camera.matrixWorld))
     view.multiplyMatrices(lens.copy(camera.projectionMatrix), camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(view, camera.coordinateSystem, camera.reversedDepth)
