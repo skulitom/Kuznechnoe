@@ -7,6 +7,7 @@ import { folderName, paperGroups, paperNames } from './paperPlan.js'
 
 // A new reverse can appear on a sheet the player has read already.
 export function doubleSided(id, bag) {
+  if (id === 'railTicket') return bag.railway === 3
   if (id === 'postmarks') return !!bag.postmarks.night
   if (id === 'earnings') return bag.earnings.length > 4
   if (id === 'impressions') return loopSites.some(site => bag.knows(comparisonId(site)) && comparisonFor(site, bag))

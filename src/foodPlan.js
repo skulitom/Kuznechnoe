@@ -1,4 +1,5 @@
 import { cards, classics, pastryPrices } from './classicRange.js'
+import { drinkProtection } from './exposure.js'
 import { range } from './marketRange.js'
 import { mushrooms, poisonous } from './mushroomPlan.js'
 import { parts } from './partPlan.js'
@@ -373,6 +374,7 @@ foods.set(dialId, { id: dialId, name: ['Прогноз на завтра', 'Tomo
 foods.set(hookId, { id: hookId, name: ['Крюк наоборот', 'Backwards Hook'], ask: ['крюк', 'hook'], way: 'strand', portions: 1, price: 0 })
 foods.set(wireId, { id: wireId, name: ['Ракета с ниткой', 'Wire Rocket'], ask: ['ракету с ниткой', 'wire rocket'], way: 'strand', portions: 1, price: 0 })
 export const keeps = id => id === 'thermos' ? 1 : 0
+export const warmCup = (id, left) => drinkProtection(id) === 'cold' && left > keeps(id)
 export const isDevice = id => id === mapperId || id === dialId || !!strandKind(id)
 export const single = id => id === 'thermos' || id === 'whistle' || id === rodId || id === sledId || id === discId || id === ropeId || id === deckId || isDevice(id) || isTape(id)
 export const isRest = id => !!id && id.startsWith('rest-')

@@ -177,6 +177,15 @@ function observed(s, bag, keep) {
     ['На обороте накладной три вмятины. Теперь у меня на пальцах три синих значка.', 'Three dents on the back of the waybill. I now have three blue symbols on my fingertips.'])
   note(bag.counterfoil, 'shift', 'counterfoil', ['Подъём № 7', 'Lift 7'],
     ['Ход клети — ноль. Ход поверхности — 40,05 м вверх. Что тогда стоит на месте?', 'Cage travel zero. Surface travel 40.05 m upwards. Which one is standing still?'])
+  note(bag.coachPrint >= 1, 'rail', 'coach-print', ['Место у окна', 'Window seat'],
+    ['Вагон 01. На стекле осталась моя ладонь. Из пустого вагона постучали в ответ.',
+      'Coach 01. I left a palm print on the glass. Someone in the empty carriage knocked back.'])
+  note(bag.coachPrint === 3, 'rail', 'coach-pair', ['Два пассажира', 'Two passengers'],
+    ['Второй след изнутри. Даже кривой мизинец мой. Я приложил ладонь. Стекло щёлкнуло, как компостер.',
+      'The second print was on the inside. Even the crooked little finger is mine. I put my hand to it. The glass clicked like a ticket punch.'])
+  note(knows('seat-ride'), 'rail', 'seat-ride', ['Остановка по требованию', 'Request stop'],
+    ['Из вагона 01 я вышел там, где сел в электричку. Рельсы туда ещё не провели.',
+      'I stepped off coach 01 right where I boarded. They haven’t laid the tracks there yet.'])
   note(bag.railway >= 1, 'rail', 'outbound', ['Туда', 'Outbound'],
     ['Вторник, 23:59. Багаж на месте. Пассажира потеряли.', 'Tuesday, 23:59. The bag is accounted for. The passenger is missing.'])
   note(bag.railway >= 2, 'rail', 'return', ['Обратно', 'Return'],

@@ -12,6 +12,7 @@ import { strandView, strandMuzzle } from './strandModel.js'
 import { sightMarks } from './sightMarks.js'
 import { quarryWorks } from './quarryWorks.js'
 import { teaLiftView } from './teaLiftView.js'
+import { coachGlassView } from './coachGlassView.js'
 import { surveyBoxView } from './surveyBox.js'
 import { shiftReaderView } from './shiftReaderModel.js'
 import { calendarView } from './wallCalendar.js'
@@ -43,6 +44,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker, calm) {
   const showSight = sightMarks(floor)
   const showWorks = quarryWorks(scene, floor, reduced, prepare)
   const showLift = teaLiftView(scene, reduced)
+  const showCoach = coachGlassView(scene, reduced)
   const showSurvey = surveyBoxView(scene, floor, prepare, reduced)
   const showShift = shiftReaderView(scene, floor, prepare, reduced)
   const showBox = freightArrivalView(scene, reduced)
@@ -75,6 +77,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker, calm) {
     showSurvey(state, time)
     showWorks(state, time)
     showLift(state, time)
+    showCoach(state, time)
     showShift(state, time)
     showReply(state)
     showBox(state, time)

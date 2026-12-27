@@ -568,6 +568,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   if (claim.stage === 'sent' && claim.mark && !noticedRepeat) claim.stage = 'return'
   const claimStage = () => (claim.stage === 'return' || claim.stage === 'sent') && !noticedRepeat ? 'pending' : claim.stage
   let railway = linked && [1, 2, 3].includes(data.railway) ? data.railway : 0
+  let coachPrint = story() && [1, 2, 3].includes(data.coachPrint) ? data.coachPrint : 0
+  const windowSeat = () => railway === 3 && coachPrint === 3
+  let seatUsed = windowSeat() && data.seatUsed === true
+  const savedSeat = windowSeat() && !seatUsed && readCarbonStop(data.seatReturn)
+  let seatReturn = savedSeat && typeof data.seatReturn.overnight === 'boolean'
+    ? Object.freeze({ ...savedSeat, overnight: data.seatReturn.overnight }) : null
   // How many things have gone into bins, up to what the achievement takes.
   let binned = Number.isSafeInteger(data.binned) && data.binned > 0 ? Math.min(goals.tidy, data.binned) : 0
   const berries = () => berryIds.filter(id => tasted.has(id)).length
@@ -1023,7 +1029,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // also restores the read mark. Only two bits per paper need to be saved.
   const editions = {
     postmarks: back => back ? postmarks.night : matched || postmarks,
-    railTicket: () => railway + (matched ? 4 : 0),
+    railTicket: back => back ? coachPrint + (seatReturn ? seatReturn.overnight ? 8 : 4 : seatUsed ? 12 : 0)
+      : railway + (matched ? 4 : 0),
     freight: () => freight,
     summitPass: () => stamped.size,
     summitSketch: () => solved.size,
@@ -1098,6 +1105,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     layout.delete('helmet')
     expressUsed = false
     luggageUsed = false
+    if (coachPrint === 1) coachPrint = 2
+    seatUsed = false
+    if (seatReturn) seatReturn = seatReturn.overnight ? null : Object.freeze({ ...seatReturn, overnight: true })
     // A parcel that arrived early stays an express delivery even if left until morning.
     for (const parcel of parcels) if (!parcel.ready) {
       delete parcel.nightOnly
@@ -1206,6 +1216,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(weighbill && { weighbill }),
       ...(benchTicket && !weighbill && { benchTicket }),
       ...(railway && { railway }),
+      ...(coachPrint && { coachPrint }),
+      ...(seatReturn && { seatReturn }),
+      ...(seatUsed && { seatUsed }),
       ...(mounted && { receiver: true }),
       ...(linked && { linked }),
       ...(tokenOpen && { tokenOpen }),
@@ -1538,6 +1551,37 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return false
     },
     get railway() { return railway },
+    get coachPrint() { return coachPrint },
+    get seatReturn() { return seatReturn },
+    get seatUsed() { return seatUsed },
+    pressCoach(side) {
+      if (!story() || !(coachPrint === 0 && side === 'outside' || coachPrint === 2 && side === 'inside')) return false
+      coachPrint++
+      if (save(true)) return true
+      coachPrint--
+      return false
+    },
+    reserveSeat(site) {
+      if (!story() || !neural || !windowSeat() || seatReturn || seatUsed) return false
+      const at = readCarbonStop(site)
+      if (!at) return false
+      seatReturn = Object.freeze({ ...at, overnight: false })
+      if (save(true)) return true
+      seatReturn = null
+      return false
+    },
+    punchSeat(expected) {
+      if (!story() || !neural || !seatReturn || expected !== seatReturn) return false
+      const known = learned.has('seat-ride')
+      seatUsed = true
+      seatReturn = null
+      learned.add('seat-ride')
+      if (save(true)) return true
+      seatUsed = false
+      seatReturn = expected
+      if (!known) learned.delete('seat-ride')
+      return false
+    },
     railwayStep(next, gear) {
       if (!active(gear) || railway === 3 || next !== railway + 1) return false
       railway = next

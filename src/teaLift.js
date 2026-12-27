@@ -1,12 +1,10 @@
 import { useTime } from './busyPlan.js'
 import { beamHitsStamp, carbonObstacle } from './carbonLight.js'
-import { drinkProtection } from './exposure.js'
-import { food, keeps, mealTime } from './foodPlan.js'
+import { food, mealTime, warmCup } from './foodPlan.js'
 import { tr } from './language.js'
 import { heldItem } from './pocket.js'
 import { teaLandings, teaLiftSite, teaLiftTarget, teaLower, teaUpper } from './teaLiftPlan.js'
 
-const warmCup = (id, left) => drinkProtection(id) === 'cold' && left > keeps(id)
 const glass = site => site === 'lower' ? teaLower : teaUpper
 const plates = [teaLower, teaUpper].map(p => ({ ...p, y: p.y - .131, z: p.z + .155 }))
 export const teaLiftLabel = act => act === 'ride' ? tr('Подняться на край карьера', 'Ride up to the rim')

@@ -7,6 +7,7 @@ import { tr } from './language.js'
 import { binNumber, postmarkPrint } from './postmarkDesk.js'
 import { holes, passName, railSketch, sign } from './railwayLead.js'
 import { ridgeSketch, seat, transferSketch } from './routeSlip.js'
+import { seatSlip } from './seatSlip.js'
 import { topOf, tops } from './summitPlan.js'
 import { sketchPairs } from './summitRiddles.js'
 
@@ -145,7 +146,7 @@ export function travelPaper(id, s, bag, bins = []) {
     case 'receipt': return { front: receipt() }
     case 'postmarks': return post(bag, bins)
     case 'freight': return bag.freight && { front: tags(bag, bins, true) }
-    case 'railTicket': return { front: ticket(bag) }
+    case 'railTicket': return { front: ticket(bag), ...(bag.railway === 3 && { back: seatSlip(bag) }) }
     case 'luggageTag': return { front: tags(bag, bins, false) }
     case 'summitCopy': return { front: copy() }
     case 'summitSketch': return { front: drawings(bag) }

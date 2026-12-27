@@ -1256,7 +1256,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         return
       }
       if (b.dataset.return) {
-        const problem = returnTo?.(b.dataset.return)
+        const problem = returnTo?.(b.dataset.return, b.hasAttribute('data-rail') ? 'rail' : 'phone')
         if (problem) b.closest('.dayRides').querySelector('[role=status]').textContent = problem
         return
       }

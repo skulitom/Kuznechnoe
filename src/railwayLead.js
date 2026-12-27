@@ -103,6 +103,19 @@ export function railwayTask(bag, s) {
   return null
 }
 
+function windowSeat(bag, bearingTo) {
+  if (bag.coachPrint !== 3) return ''
+  const stop = bag.seatReturn
+  const seat = tr('Вагон 01', 'Coach 01')
+  const status = stop
+    ? [tr('Обратно от окна на платформе', 'Board at the window on the platform'), bearingTo?.(stop),
+      stop.overnight ? tr('до рассвета', 'until dawn') : tr('действует и завтра', 'also valid tomorrow')].filter(Boolean).join(' · ')
+    : bag.seatUsed ? tr('Талон погашен. Следующий рейс утром.', 'Stub punched. Next service in the morning.')
+      : tr('Кнопка «На станцию» запомнит место посадки на ровной земле в 30 м от станции или дальше.',
+        '“To the station” saves your boarding spot on level ground at least 30 m from the station.')
+  return `<small>${seat} · ${status}</small>`
+}
+
 export function railwayNote(s, bag, bearingTo) {
   if (!s.watch || !active(bag, s) || !bag.railway && !bag.matched) return ''
   const approach = () => {
@@ -110,9 +123,10 @@ export function railwayNote(s, bag, bearingTo) {
     return bearingTo ? title + ' · ' + bearingTo(at, true) : title
   }
   if (bag.railway === 3) {
-    const ride = (id, name) => `<button type="button" data-return="${id}" ${s.mode === 'walk' ? '' : 'disabled'}>${name}</button>`
+    const ride = (id, name) => `<button type="button" data-rail data-return="${id}" ${s.mode === 'walk' ? '' : 'disabled'}>${name}</button>`
     return `<section class="dayRides"><h3>${passName()}</h3>
       <div>${ride('station', tr('На станцию', 'To the station'))}${ride('home', tr('К подъезду', 'To your doorstep'))}</div>
+      ${windowSeat(bag, bearingTo)}
       ${bag.matched && !bag.bay ? `<small>${approach()}</small>` : ''}
       ${bag.bay ? `<small>${tr('Багажная бирка · +1 место в баке', 'Luggage tag · +1 bin slot')}</small>` : ''}
       ${bag.bay && bag.pack && !bag.luggageUsed && bag.luggage?.length && s.mode === 'walk'

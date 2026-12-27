@@ -244,6 +244,7 @@ import { finderDial } from './fieldTools.js'
 import { useFlask } from './flask.js'
 import { samovarLabel, samovarPlay } from './samovar.js'
 import { teaLiftLabel, teaLiftPlay } from './teaLift.js'
+import { coachLabel, coachPlay } from './coachGlass.js'
 import { makeFinder } from './pocketFinder.js'
 import { biteDisplay } from './biteDisplay.js'
 import './bite.css'
@@ -559,6 +560,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get firstReading() { return bag.firstReading },
   get checkedDate() { return bag.checkedDate },
   get claimMark() { return bag.claim.mark },
+  get coachPrint() { return bag.coachPrint },
   get pencil() { return bag.pencil },
   get calendar() { return bag.calendar },
   get freightFriends() { return friends?.others ?? [] },
@@ -1738,15 +1740,27 @@ function handleCopy(button, map = false) {
   }
 }
 
-function returnTo(id, map = false) {
+function returnTo(id, via) {
+  const map = via === 'map', rail = via === 'rail'
   if (friends.waiting || turningDay || (map ? !views.overWalk || s.mode !== 'map' : s.mode !== 'walk')) return
+  if (rail && (bag.railway !== 3 || !bag.neural || id !== 'station' && id !== 'home')) return
   const blocked = (map ? blockedOnEntry : blockedInBag) || returnBlocked()
   if (blocked) return blocked
   const at = returnLanding(id, bag, player, friends.others)
   if (!at) return tr('Здесь пока нельзя встать.', 'No safe place to stand here right now.')
+  const previous = bag.seatReturn
+  if (rail && id === 'station') {
+    const problem = coach.reserve(player, at)
+    if (problem) return problem
+  }
   travel({ ...at, flashlight: s.flashlight }, map)
-  mapArrival()
-  bag.learn(bag.railway === 3 && (id === 'home' || id === 'station') ? 'rail' : 'map')
+  if (!previous && bag.seatReturn) {
+    ambience.forage('clunk', s, .65)
+    tell(tr('Вагон 01 · Место посадки забронировано.', 'Coach 01 · Boarding spot reserved.'))
+  }
+  const pass = rail || map && !mapEquipped(bag) && bag.railway === 3 && (id === 'station' || id === 'home')
+  if (!pass) mapArrival()
+  bag.learn(pass ? 'rail' : 'map')
   const summit = returnStop(id, bag)?.summit
   if (summit && s.mode === 'walk') {
     s.passenger = { id: summit, yaw: at.yaw, left: 4 }
@@ -1915,6 +1929,8 @@ function tapeFailed(at) {
 const walkEye = () => player.surface(s.x, s.z) + eyeHeight(s)
 const samovar = samovarPlay({ s, bag, eye: walkEye, offBy, sound: (...args) => ambience.forage(...args) })
 const teaLift = teaLiftPlay({ s, bag, eye: walkEye, offBy, travel, sound: (...args) => ambience.forage(...args) })
+const coach = coachPlay({ s, bag, eye: walkEye, offBy, travel,
+  blocked: () => returnBlocked('coach'), sound: (...args) => ambience.forage(...args) })
 function trailTarget() {
   if (bag.tishkaTrail === wholeTrail || s.mode !== 'walk' || s.tear || s.wave || s.binoculars || s.swimming || player.climbing) return
   const mark = tishkaTarget(s, player.surface)
@@ -2388,6 +2404,7 @@ const providers = [
   () => printerTarget(s, walkEye, offBy),
   () => worksTarget(s, walkEye, offBy),
   teaLift.target,
+  coach.target,
   samovar.target,
   () => railwayTarget(s, bag, walkEye, offBy),
   () => sketchTarget(s, walkEye, offBy),
@@ -2593,8 +2610,22 @@ function stationDesk(what) {
     sound: id => ambience.forage(id, what), blocked: () => turningDay || friends.waiting })
 }
 
+function useCoach(shown) {
+  if (turningDay || friends.waiting) return
+  const action = coach.use(shown, player, friends.others)
+  if (typeof action === 'string') return tell(action)
+  if (!action) return
+  dirty = true
+  prompt.clear()
+  friends.moved(true)
+}
+
 function travelPaperAction(id) {
   if (turningDay || friends.waiting || s.mode !== 'walk') return
+  if (id === 'railTicket') {
+    const ride = coach.target()
+    if (ride?.act === 'ride') return { name: coachLabel(ride.act), run: () => useCoach(ride) }
+  }
   if (id === 'railTicket' || id === 'postmarks' && bag.railway === 3) {
     const at = railwayTarget(s, bag, walkEye, offBy)?.what
     if (at && (!at.tray || bag.railway >= 2)) return { name: railwayLabel(at, bag), run: () => stationDesk(at) }
@@ -3126,6 +3157,8 @@ function interact(expected) {
         syncNotebook()
       },
     })
+  } else if (kind === 'coachGlass') {
+    useCoach(prompt.shown)
   } else if (kind === 'teaLift') {
     if (turningDay || friends.waiting) return
     const action = teaLift.use(prompt.shown, player, friends.others, friends.slot)
@@ -3464,8 +3497,8 @@ function syncDoor() {
   } else if (is('samovar') || is('teaLift')) {
     const name = is('teaLift') ? teaLiftLabel(here.act) : samovarLabel(here.act)
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Coffee, 17) + name
-  } else if (is('carbonDoor')) {
-    const name = carbonLabel(here)
+  } else if (is('carbonDoor') || is('coachGlass')) {
+    const name = is('coachGlass') ? coachLabel(here.act) : carbonLabel(here)
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Hand, 17) + name
   } else if (is('calendar')) {
     const name = tr('Оторвать листок календаря', 'Tear off the page')
@@ -3823,7 +3856,7 @@ function detail(p) {
   if (el('walkHere')) el('walkHere').onclick = () => walkFrom(p)
   if (revisit) el('returnHere').onclick = () => {
     if (s.mode !== 'map' || !views.overWalk || views.selected !== p || friends.waiting || turningDay) return
-    const problem = returnTo(p.id, true)
+    const problem = returnTo(p.id, 'map')
     if (problem) tell(problem)
   }
   if (p.id === 'station') el('railMapButton').onclick = showRailMap
@@ -5811,6 +5844,9 @@ async function start(resumeView) {
     const warm = s.teaLiftWarm
     if (teaLift.step(dt, friends.awake, turningDay, reduced)) dirty = true
     if (warm !== s.teaLiftWarm) prompt.clear()
+    const mist = s.coachMist
+    if (coach.step(dt, friends.awake, turningDay)) dirty = true
+    if (mist !== s.coachMist) prompt.clear()
     const beam = !!s.watch && !turningDay && deskBeam(s, walkEye, friends.awake, reduced, syncTube)
     if (beam !== s.deskBeam) {
       s.deskBeam = beam
@@ -5985,6 +6021,8 @@ async function start(resumeView) {
         ...(s.viewerGrade && { viewerGrade: s.viewerGrade }),
         ...(bag.craftGrade('flask') && { flask: bag.flask }),
         ...(s.watch && { samovar: { hot: !!s.samovarHot, pouring: !!s.samovarPour, rattling: !!s.samovarRattle } }),
+        ...(s.watch && { coachGlass: { side: s.coachSide ?? null, mist: !!s.coachMist, print: bag.coachPrint,
+          touching: !!s.coachTouch, reservation: bag.seatReturn, used: bag.seatUsed } }),
         ...(s.watch && { teaLift: { site: s.teaLiftSite ?? null, warm: !!s.teaLiftWarm, lit: !!s.teaLiftLit,
           knocking: !!s.teaLiftKnock, arrived: !!s.teaLiftArrival } }),
         railMap: readingRailMap() ? 'open' : canReadMap() ? 'nearby' : null,

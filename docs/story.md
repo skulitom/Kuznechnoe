@@ -429,6 +429,35 @@ ride back to the sending bin after collecting an overnight parcel in person.
 [Postmarks](../src/postmarkDesk.js) · [Freight](../src/freightRide.js) ·
 [Station test](../tools/test_railway_lead.py) · [Delivery test](../tools/test_postmarks.py)
 
+### Two passengers, one seat
+
+**Playable across two mornings.** In the waiting room someone has written “I rode alone. We both
+sat in my seat.” Turn over the lifetime pass in Inspect. The passenger count is one. Between the
+**23:59** and **06:00** stamps are two palms. The picture shows the second window from the open
+door of the red train, opposite the platform stairs. The window works even before finding the pass.
+
+1. On the platform, breathe on the glass. A hot drink in hand or the warmth of a recent sip
+   works too. A friend on either side can steam up the window. Leave a handprint. Listen for
+   the answering knock from the empty carriage.
+2. Return after a dawn. A second print has appeared inside, with **7–20** legible from the
+   aisle. Both prints carry the passenger's own envelope mark, if they have one. The second
+   stamp on the pass has filled in. Take the open door and match the hand from the aisle or
+   either adjacent seat. The window punches both prints. Who rode in the other direction?
+3. With the insert worn, the completed pass now has a return stub. Use **To the station** in
+   Objectives from level, dry ground at least 30 m away. The first eligible trip reserves the
+   boarding spot. Map travel and later visits leave the reservation alone.
+4. Restock, go home or sleep. From the platform, touch the same window to ride back, or inspect
+   the pass in hand while facing it. The reservation lasts through one dawn. Each passenger
+   gets one return ride per day. If the landing is blocked, the punch can wait.
+
+The prints, stub and observations belong to each player. Keep the knock, the second passenger
+and the question of which side of the window is yesterday's out of the checklist. The train
+holds a place. Loose supplies still go through the bins.
+
+[Window](../src/coachGlassView.js) · [Pass reverse](../src/seatSlip.js) ·
+[Journey](../src/coachGlass.js) · [Walking route](../tools/test_coach_glass_plan.mjs) ·
+[Reservations](../tools/test_coach_glass.mjs) · [Solo and co-op](../tools/test_crew_coach_glass.py)
+
 ### Tea on schedule
 
 **Playable from the first visit.** At the left ticket window, beside the tray, an ordinary brass
