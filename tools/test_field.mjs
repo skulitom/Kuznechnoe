@@ -306,6 +306,10 @@ test('grass switches between the same two meshes through steps and reversals', (
   assert.deepEqual(look(22), [2, 0])
   assert.deepEqual(look(32), [0, 1])
   const { near, far } = field.plots.get(plotKey(0, 0))
+  for (const mesh of [near, far]) {
+    assert.deepEqual(mesh.geometry.boundingSphere.center.toArray(), [8, 0, 8])
+    assert.equal(mesh.frustumCulled, false)
+  }
   assert.deepEqual(look(32, Math.PI), [0, 0])
   assert.deepEqual(look(22), [2, 0])
   assert.equal(field.plots.get(plotKey(0, 0)).near, near)
@@ -320,6 +324,7 @@ test('the grass near the walker is drawn, and gives way round a mushroom', () =>
   for (let i = 0; i < 80; i++) field.draw(camera, [])
   const [i, j] = plotOf(40, 40), plot = field.plots.get(plotKey(i, j))
   assert.ok(plot && plotGap(i, j, 40, 40) === 0)
+  assert.deepEqual(plot.near.geometry.boundingSphere.center.toArray(), [40, plot.root.getY(0), 40])
   // Grass and flowers stop looking for walkers at the first empty place.
   const { walkers, pressBounds } = plot.near.material.uniforms
   const bloom = scene.children.find(o => o.name === 'dandelion').material.uniforms
