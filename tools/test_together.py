@@ -1,4 +1,4 @@
-"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, --ice to do so through holes in the ice, --leaf to tear a strip off a poster beside a friend and to lay a plantain leaf on their nettle sting, --snowman to build a big snowman that takes two, --pigeons to feed one flock on the square together, --fireworks to find the rare rockets of the day and light them together, or --music to take the cassette player to the beach and hear it together. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
+"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --handoff to pass a chocolate bar both ways, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, --ice to do so through holes in the ice, --leaf to tear a strip off a poster beside a friend and to lay a plantain leaf on their nettle sting, --snowman to build a big snowman that takes two, --pigeons to feed one flock on the square together, --fireworks to find the rare rockets of the day and light them together, or --music to take the cassette player to the beach and hear it together. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
 from pathlib import Path
 from urllib.parse import urlsplit
 import json
@@ -70,6 +70,54 @@ def shot(p,name):
 
 def dist(a,b):
     return math.hypot(a['x']-b['x'],a['z']-b['z'])
+
+
+def handoff_walk():
+    """One packed bar from a desktop, then the same bar back from a phone's hand."""
+    pages = []
+    def square(x, bearing):
+        return f"walk={61.123 + 124 / 111430:.7f},{29.86 + x / 53890:.7f},{bearing},12,65"
+    def check(page, portions):
+        until(page, f"(s.food.bag.alenka??0)==={portions}")
+        assert not any(item['k'] == 'alenka' for item in state(page)['toss']['lying'])
+    try:
+        host = open_game(base + '?lang=en&season=summer&time=daytime&sky=clear#' + square(1107, 90),
+                         motion='no-preference', bag='{"food":{"alenka":8}}')
+        pages.append(host)
+        host.click('#together')
+        host.click('#hostWalk')
+        host.wait_for_selector('#inviteLink')
+        link = host.input_value('#inviteLink')
+        host.click('#dismiss')
+        guest = open_game(base if standalone else link, True, motion='no-preference', bag='{"food":{"buratino":4}}')
+        pages.append(guest)
+        if standalone:
+            guest.click('#together')
+            guest.fill('#invitation', link)
+        guest.locator('#joinWalk').tap()
+        for p in pages:
+            until(p, "t.players?.length===1")
+        guest.evaluate(f"location.hash='{square(1108.6, 270)}'")
+        for p in pages:
+            until(p, "Math.hypot(t.players[0].x-s.x,t.players[0].z-s.z)<2")
+        host.keyboard.press('i')
+        host.locator('.slot[data-item=alenka]').click(button='right')
+        host.locator('[data-give=alenka]').click()
+        shot(host, 'give-chocolate')
+        host.locator('[data-handoff] button[type=submit]').click()
+        check(host, 4)
+        check(guest, 4)
+        until(guest, "s.food.held==='alenka'")
+        for page in pages:
+            page.evaluate('advanceTime(1600)')
+        guest.locator('#shopDoor').filter(has_text='Give').tap()
+        check(host, 8)
+        check(guest, 0)
+        assert not errors, errors
+        print('Handed a bar both ways', flush=True)
+    finally:
+        for page in pages:
+            page.context.browser.close()
 
 
 def refresh_walk():
@@ -1166,6 +1214,9 @@ def group_walk():
 
 
 with sync_playwright() as pw:
+    if '--handoff' in sys.argv:
+        handoff_walk()
+        sys.exit(0)
     if '--refresh' in sys.argv:
         refresh_walk()
         sys.exit(0)
