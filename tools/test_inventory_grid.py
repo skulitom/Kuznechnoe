@@ -46,6 +46,8 @@ def grid(p, touch=False):
           const box = canvas.getBoundingClientRect()
           return [...document.querySelectorAll('.mirrorWear summary')].every(item => {
             const slot = item.getBoundingClientRect()
+            // The ear fitting sits below the preview, the other slots flank it.
+            if (item.closest('[data-wear=ear]')) return slot.top >= box.bottom
             return slot.right <= box.left || slot.left >= box.right
           })
         }""")
