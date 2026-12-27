@@ -230,6 +230,11 @@ export function serverLine({ secret, urls = brokers, Socket = globalThis.WebSock
       // Whether it has answered and may still let us in.
       slow: () => !socket && [...waiting.values()].some(w => w.opened),
       subscribe,
+      // Ask again on the same connection without interrupting other topics.
+      async refresh(id) {
+        const topic = await topicOf(id)
+        if (!closed && s.hearing.has(topic)) subscribe(topic)
+      },
       // Sealing takes a moment. Messages must still leave in order. On a server that takes only so
       // many a second, the addresses of a call follow each other slowly, and play makes room for them.
       send(to, message, play) {

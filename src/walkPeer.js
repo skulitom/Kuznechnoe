@@ -176,14 +176,18 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
     link.visit = which
     // The first answer wins, unless this road is better than the present one.
     const move = link.road !== road && (silent || better(road, link.road))
-    link.hear({ a }, move || link.road === road)
+    // A greeting comes privately. Even a quick reply on the current server
+    // doesn't prove its shared subscription still delivers the host's play.
+    link.hear({ a }, move)
     if (move) {
       if (link.road?.kind === 'direct') link.directAt = later(link)
+      // A server we're trying again may have lost just this subscription.
+      else if (link.road?.server && road.server) road.server.refresh(all)
       link.turn++
       link.travel(road)
+      link.asking = 0
     }
     peer.friend = talk
-    link.asking = 0
     link.begin()
     for (const part of link.early?.splice(0) ?? []) link.hear(part)
   }
