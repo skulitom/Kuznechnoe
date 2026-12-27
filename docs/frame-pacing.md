@@ -29,6 +29,10 @@ The runner clicks **New game** in an empty browser context. At the instant the l
 
 The report records time from navigation to loading screen removal (`loadingMs`). From that point it measures when the first update accepts W and leaves the bed (`controlMs`), the first moving scene submission (`submitMs`) and observed GPU completion (`redrawMs`). A WebGL fence includes any earlier queued work and polling delay. It cannot confirm physical display time. Each phase records real animation frame intervals. The optional limit fails with exit 1 if any interval or the first redraw reaches the threshold. Invalid runs exit 2. Add `--require-gpu` to reject software rendering. Use `--executable-path /usr/bin/chromium` for a local browser and `--timeout` to change the default 600-second timeout.
 
+To set a separate startup budget, add `--startup-limit-ms` with a millisecond limit measured on the same machine. It checks `startupMs`, the time from game navigation through completion of the first moving redraw. Loading and redraw time both count so moving work past the loading screen cannot improve this result. The title menu is excluded.
+
+The JSON field `stageStartsMs` records when terrain, town, forest, lights, uploads and the opening view begin, measured from navigation. Subtract adjacent timestamps for elapsed time. Background jobs overlap these stages. The same `loading-*` marks appear in the browser performance timeline. Older builds without marks still report the overall times.
+
 ## What runs
 
 Each case starts in a fresh browser context on a clear summer day. Desktop uses 1280 × 720. Mobile uses a 390 × 844 touch viewport and a fourfold CPU slowdown. Set `--mobile-cpu 1` for normal speed. By default both devices run the original four cases once. For sustained reversals, moving turns, the supermarket frontage, station weather changes and busy interiors, add `--case spins --case power --case weave --case storefront --case station --case market --case flat` on both builds. These cases are opt-in so existing baseline files still work.

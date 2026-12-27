@@ -33,6 +33,7 @@ export function loadingBar(root, wait = painted, pass = turn) {
       return result
     },
     stage(name) {
+      performance.mark('loading-' + name)
       const [, label] = stages[name], next = stages[order[order.indexOf(name) + 1]]
       root.querySelector('span').textContent = label()
       built = next ? next[0] : 1

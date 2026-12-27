@@ -1,4 +1,5 @@
 """Browser-free validation tests for profile_tuesday.py."""
+import math
 import unittest
 
 from profile_tuesday import check
@@ -8,7 +9,7 @@ def sample():
     start = dict(mode='walk', room='computer', x=0, z=0, day=1, left=900, time='06:00',
                  timeOfDay='morning', seated=True, dialog=False, heading=140)
     stood = dict(start, seated=False, z=1)
-    return dict(start=start, controlMs=8, submitMs=12, redrawMs=32, phases={
+    return dict(start=start, loadingMs=1230, controlMs=8, submitMs=12, redrawMs=32, phases={
         'stand': dict(gaps=[16] * 50, end=stood),
         'right': dict(gaps=[16] * 400, headings=[232, 323, 55, 147], end=dict(stood, heading=147)),
         'left': dict(gaps=[16] * 400, headings=[55, 323, 232, 140], end=stood),
@@ -23,6 +24,14 @@ class TuesdayTest(unittest.TestCase):
         self.assertEqual(check(data), 1050)
         data['phases']['left']['gaps'][1] = 1400
         self.assertEqual(check(data), 1400)
+
+    def test_startup_includes_the_first_completed_move(self):
+        data = sample()
+        check(data)
+        self.assertEqual(data['startupMs'], 1230 + 32)
+        for duration in (0, -1, math.nan, math.inf):
+            with self.assertRaisesRegex(ValueError, 'loading'):
+                check(dict(data, loadingMs=duration))
 
     def test_incomplete_or_late_runs_are_invalid(self):
         for change in (dict(left=899), dict(time='06:01'), dict(dialog=True), dict(seated=False)):

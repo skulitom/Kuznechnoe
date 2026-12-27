@@ -1117,6 +1117,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     scene.add(glass)
     for (const mesh of glass.children) queue.add(mesh, () => parallel ? 1 : 0)
     await meanwhile(Promise.all([queue.begin(software || firstRoom), painting?.dry()]))
+    performance.mark('loading-uploads')
     await inTurns(sized(scene))
     // Canvas paint runs on the same device as software WebGL. Finish
     // queued sheets while loading instead of competing with a walk.
@@ -1137,6 +1138,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       await inTurns(drawFirstRoom(renderer, scene, camera, samples), rest, 8)
       await drawn(gl, 20000)
     }
+    performance.mark('loading-opening')
     queue.finish()
     // Somebody above the town is going to set out from the last of these places.
     const eye = () => s.mode === 'walk' ? camera.position : arrival.destination ?? places.at(-1) ?? camera.position

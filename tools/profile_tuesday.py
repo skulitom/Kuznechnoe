@@ -70,7 +70,10 @@ probe = """(() => {
     delete window.walkProfiler
     if (gl.isContextLost()) throw Error('Lost WebGL context')
     const debug = gl.getExtension('WEBGL_debug_renderer_info')
-    return {start, phases, loadingMs: started, controlMs, submitMs, redrawMs,
+    const stageStartsMs = Object.fromEntries(performance.getEntriesByType('mark')
+      .filter(m => m.name.startsWith('loading-') && m.startTime <= started)
+      .map(m => [m.name.slice(8), m.startTime]))
+    return {start, phases, loadingMs: started, stageStartsMs, controlMs, submitMs, redrawMs,
       renderer: debug && gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)}
   }
 })()"""
@@ -82,6 +85,8 @@ def check(data):
             and start['time'] == '06:00' and start['left'] == 900, f'Unexpected opening: {start}')
     require(0 <= data.get('controlMs', -1) <= data.get('submitMs', -1) <= data.get('redrawMs', -1) and data['redrawMs'] > 0,
             'First scene did not finish drawing')
+    require(0 < data.get('loadingMs', 0) < math.inf, 'Missing loading time')
+    data['startupMs'] = data['loadingMs'] + data['redrawMs']
     require(distance(start, phases['stand']['end']) > .6, 'W did not move the player')
     for point in [start, *(phase['end'] for phase in phases.values())]:
         require(point['mode'] == 'walk' and point['room'] == 'computer' and not point['dialog'],
@@ -108,10 +113,12 @@ def main():
     parser.add_argument('--require-gpu', action='store_true', help='Reject software rendering')
     parser.add_argument('--timeout', type=int, default=600, help='Timeout in seconds')
     parser.add_argument('--gap-limit-ms', type=float, help='Require all intervals and first redraw below this limit')
+    parser.add_argument('--startup-limit-ms', type=float, help='Require time from navigation through the first moving redraw below this limit')
     parser.add_argument('--output', type=Path, help='JSON file, otherwise stdout')
     args = parser.parse_args()
-    if args.timeout < 1 or args.gap_limit_ms is not None and not 0 < args.gap_limit_ms < math.inf:
-        parser.error('Timeout and gap limit must be positive and finite')
+    if args.timeout < 1 or any(limit is not None and not 0 < limit < math.inf
+                               for limit in (args.gap_limit_ms, args.startup_limit_ms)):
+        parser.error('Timeout and limits must be positive and finite')
     try:
         base = args.build if args.build.startswith(('http://', 'https://')) else serve(args.build)
         with sync_playwright() as pw, pw.chromium.launch(headless=True, executable_path=args.executable_path,
@@ -135,10 +142,13 @@ def main():
             args.output.write_text(text, encoding='utf-8')
         else:
             sys.stdout.write(text)
-        print(f"Loading {data['loadingMs'] / 1000:.1f} s, control {data['controlMs']:.1f} ms, "
+        print(f"Startup {data['startupMs'] / 1000:.1f} s, loading {data['loadingMs'] / 1000:.1f} s, control {data['controlMs']:.1f} ms, "
               f"first submit {data['submitMs']:.1f} ms, first redraw {data['redrawMs']:.1f} ms", file=sys.stderr)
         for name, row in data['phases'].items():
             print(f"{name} longest interval {row['metrics']['max']:.1f} ms", file=sys.stderr)
+        if args.startup_limit_ms and data['startupMs'] >= args.startup_limit_ms:
+            print(f"Startup limit reached ({data['startupMs']:.1f} ms >= {args.startup_limit_ms} ms)", file=sys.stderr)
+            return 1
         if args.gap_limit_ms and worst >= args.gap_limit_ms:
             print(f'Gap limit reached ({worst:.1f} ms >= {args.gap_limit_ms} ms)', file=sys.stderr)
             return 1
