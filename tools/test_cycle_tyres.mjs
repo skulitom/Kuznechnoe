@@ -116,3 +116,13 @@ test('a sustained sprint around a bend tracks the same line on slow and fast fra
   assert.ok(Math.hypot(slow.x - fast.x, slow.z - fast.z) < .1)
   assert.ok(Math.abs(slow.yaw - fast.yaw) < .01)
 })
+
+test('light stick pressure gets moving on soft ground without cancelling the cost of the surface', () => {
+  function nudge(kind) {
+    const { p, drive } = ride(kind)
+    drive(2, 0, -.2, false)
+    return -p.z
+  }
+  const road = nudge('asphalt'), grass = nudge('grass'), sand = nudge('sand')
+  assert.ok(road > grass && grass > sand && sand > .4)
+})

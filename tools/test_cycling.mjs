@@ -6,7 +6,7 @@ import { parked, racks } from '../src/neighbourhood.js'
 import { shopLocal, curb } from '../src/shopPlan.js'
 import { passOn, position, readPosition } from '../src/walkParty.js'
 import { walkFrame } from '../src/walkFrame.js'
-import { cycleAt } from '../src/cyclePlan.js'
+import { cycleAt, footingAt } from '../src/cyclePlan.js'
 import { footing } from '../src/footing.js'
 import { woodSpot } from '../src/lakeWoods.js'
 import { terrain, town, visitor } from './land.mjs'
@@ -174,19 +174,37 @@ test('a guest parks from the last riding pose and only a complete valid row repl
   assert.equal(distance(guest.s, at), 0)
 })
 
+const surface = footing(town)
+function lakeRide(from, to) {
+  const [x, z] = woodSpot(from, 0), [endX, endZ] = woodSpot(to, 0)
+  const { s, player } = visitor(x, z, Math.atan2(x - endX, z - endZ))
+  const p = cycleAt(0, s, player.sled.level(x, z))
+  p.pitch = footingAt(player.sled, x, z, p.yaw, p.level).pitch
+  s.seat = { cycle: p, exit: {} }
+  const seen = new Set()
+  const play = cyclePlay({ s, player, underfoot(x, z, stand) {
+    const kind = surface({ x, z, season: s.season }, false, stand)
+    seen.add(kind)
+    return kind
+  } })
+  return { p, play, seen, start: { x, z } }
+}
+
+test('a light stick starts up the lake road and releasing it on the descent still coasts', () => {
+  const up = lakeRide(645, 605), down = lakeRide(605, 645)
+  assert.ok(up.p.pitch > .12 && down.p.pitch < -.12)
+  down.p.speed = 4
+  for (let i = 0; i < 180; i++) {
+    up.play.drive(1 / 60, 0, -.35, false)
+    down.play.drive(1 / 60, 0, 0, false)
+  }
+  assert.ok(distance(up.p, up.start) > 2.5 && up.p.speed < 2.5 && up.p.pedalling)
+  assert.ok(down.p.speed > 5 && down.p.crank === 0)
+})
+
 test('the lake road changes from tarmac to gravel smoothly at different frame rates', () => {
-  const surface = footing(town)
-  const [x, z] = woodSpot(725, 0), [endX, endZ] = woodSpot(775, 0)
   function cross(fps) {
-    const { s, player } = visitor(x, z, Math.atan2(x - endX, z - endZ))
-    const p = cycleAt(0, s, player.sled.level(x, z))
-    s.seat = { cycle: p, exit: {} }
-    const seen = new Set()
-    const play = cyclePlay({ s, player, underfoot(x, z, stand) {
-      const kind = surface({ x, z, season: s.season }, false, stand)
-      seen.add(kind)
-      return kind
-    } })
+    const { p, play, seen } = lakeRide(725, 775)
     let peak = 0
     for (let i = 0; i < 5 * fps; i++) {
       const speed = p.speed

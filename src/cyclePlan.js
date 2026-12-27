@@ -50,6 +50,7 @@ export function pedal(p, dt, right, back, fast, ground) {
   // the wheel when it is already outrunning the pedals.
   const throttle = (fast ? 11.8 : 8.35) * (.32 + .68 * push)
   const effort = push * (fast ? 5.6 : 4.32)
+  const lowGear = min(1, push * 6) * (1 - push)
   const initial = p.yaw
   let distance = 0, driven = 0
   // The front wheel travels farther on a bend. Keep its probes within 11 cm.
@@ -73,10 +74,13 @@ export function pedal(p, dt, right, back, fast, ground) {
     const curvature = tan(p.steer) / wheelbase
     const scrub = .02 * (v2 * curvature) ** 2
 
-    const pull = effort * (.48 + .52 * rear.grip) * clamp((throttle - speed) / 2.5, 0, 1)
     const rolling = .5 * (front.roll + rear.roll + (front.loss + rear.loss) * abs(speed))
     const drag = rolling + .012 * v2 + scrub
     const hill = 8.5 * sin(p.pitch)
+    // A light stick selects an easier gear to get moving against the
+    // slope or soft ground. Blend back to normal gearing at jogging pace.
+    const boost = lowGear * clamp(rolling + hill, 0, 1.6) * max(0, 1 - speed / 3.5)
+    const pull = (effort * (.48 + .52 * rear.grip) + boost) * clamp((throttle - speed) / 2.5, 0, 1)
     if (p.backing || speed < 0) {
       // Walk the bike back at the requested pace. Plant both feet on
       // release so it cannot freewheel backwards into a wall.
