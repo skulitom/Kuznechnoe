@@ -227,7 +227,7 @@ export function saplings(scene, groups, H, season, rand, small, overcast) {
         patch.receiveShadow = true
         patch.customDepthMaterial = depth
         boundInstances(patch)
-        // Cull individually, but keep the stand's original detail range.
+        // Keep the stand's shared detail range for hardware and zoomed views.
         edgeDetail(patch, far, 118, outline, 245, mesh.boundingSphere)
         scene.add(patch)
       }

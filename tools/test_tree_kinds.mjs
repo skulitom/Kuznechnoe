@@ -349,6 +349,8 @@ test('software stands keep one tree per root through turns, steps, lens and reso
     assert.deepEqual(seen(396, 15), [[-48, full], [-8, full]])
     assert.deepEqual(seen(1440), [[-48, full], [-8, full]])
     assert.deepEqual(seen(), [[-48, far], [-8, full]])
+    assert.deepEqual(seen(396, 72, 0, -28), [[-48, far]], 'narrow branches a fraction of a pixel across')
+    assert.deepEqual(seen(720, 72, 0, -28), [[-48, full]])
     assert.deepEqual(seen(396, 72, 0, -36), [[-48, full]])
   }
 })

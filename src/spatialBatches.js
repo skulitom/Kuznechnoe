@@ -193,7 +193,11 @@ export function* propCells(parts, span = 320, software = false) {
 export function edgeDetail(mesh, surface, distance, distant = surface, far = Infinity, stand) {
   const geo = mesh.geometry, full = geo.index
   mesh.onBeforeRender = (renderer, scene, camera) => {
-    const near = (stand ?? mesh.boundingSphere).distanceToPoint(camera.position) / camera.projectionMatrix.elements[5]
+    // A single close sapling can otherwise pull an entire stand into
+    // full detail. On a software walk use each planted patch's own sphere.
+    const local = renderer?.software && stand?.isSphere && camera.near < .2 && camera.fov >= 50
+    const bounds = local ? mesh.boundingSphere : stand ?? mesh.boundingSphere
+    const near = bounds.distanceToPoint(camera.position) / camera.projectionMatrix.elements[5]
     // A smaller software picture needs fewer facets for the same outline.
     const scale = Math.max(renderer?.software ? .3 : 1, (renderer?.domElement.height ?? 0) / 1080)
     geo.setIndex(near > far * scale ? distant : near > distance * Math.min(1, scale) ? surface : full)

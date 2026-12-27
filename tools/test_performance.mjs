@@ -2439,6 +2439,29 @@ test('dense saplings keep their roots and shared detail while groups behind the 
   assert.deepEqual(actual.sort(), roots.map(([x, z]) => [x, z]).sort())
 })
 
+test('a distant sapling patch can shed tiny branches independently during a software walk', () => {
+  const scene = new T.Scene()
+  const roots = Array.from({ length: 80 }, (_, i) => [2 + i % 8, i < 40 ? 2 : 69, 1])
+  saplings(scene, [roots], () => 3, {}, () => .5, true, {})
+  const [far, close] = scene.children.filter(o => o.isInstancedMesh)
+  const camera = new T.PerspectiveCamera(75, 1, .1, 1000)
+  camera.position.set(6, 4, 108)
+  const renderer = { software: true, domElement: { height: 396 } }
+  const full = close.geometry.index
+  function detail(patch) {
+    patch.onBeforeRender(renderer, scene, camera)
+    return patch.geometry.index
+  }
+  assert.equal(detail(close), full)
+  assert.ok(detail(far).count < full.count)
+  assert.equal(detail(close), full, 'the shared geometry can switch back on the next draw')
+  camera.fov = 35
+  camera.updateProjectionMatrix()
+  assert.equal(detail(far), full)
+  far.onBeforeShadow()
+  assert.equal(far.geometry.index, full)
+})
+
 test('one-pixel warm-up samples instances and restores colour and shadow draws even on failure', () => {
   const scene = new T.Scene()
   const leaves = new T.InstancedBufferGeometry().copy(new T.PlaneGeometry())

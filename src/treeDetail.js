@@ -908,10 +908,10 @@ export function nearbyTrees(scene, geometry, shade, light, branches, foliageGLSL
 
     const slope = viewSlope(camera, forward)
     const padding = Math.hypot(1, slope)
-    // At about 100 pixels per tree height the thinnest limbs are below
+    // At about 130 pixels per tree height the thinnest limbs are below
     // a pixel. A closer look or a longer lens calls for the full stem.
     const thinAt = software && camera.isPerspectiveCamera && camera.fov >= 50
-      ? Math.max(3, height * camera.projectionMatrix.elements[5] / 200) ** 2 : Infinity
+      ? Math.max(2.25, height * camera.projectionMatrix.elements[5] / 260) ** 2 : Infinity
     if (sameView(treeEye.x, treeEye.y, treeEye.z, forward.x, forward.z, slope, uniforms.detailRadius.value, thinAt) && !fresh) return
     if (!winter) for (const i of undergrown) visiblePlants(group[i], slope, padding)
     for (const tree of stems) tree.count = 0
