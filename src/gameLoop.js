@@ -9,7 +9,7 @@ export function catchUp(previous, now, step) {
 // Simulation time is in milliseconds. Only a hidden host supplies an extra
 // wall clock sample to the systems that normally read their own clock.
 export function gameLoop({ s, friends, update, draw, skipDraw, paused = () => false }, browser = window) {
-  let time = browser.performance.now(), previous = time
+  let time = browser.performance.now(), previous = time, primed = false
   function step(dt, now) {
     time += dt * 1000
     update(dt, time, now)
@@ -43,10 +43,22 @@ export function gameLoop({ s, friends, update, draw, skipDraw, paused = () => fa
     })
   }
   return {
+    // Set up the opening scene once without starting the clock, polling
+    // input on every paint, or queuing more pictures behind the first.
+    prime() {
+      step(0)
+      draw(time)
+      primed = true
+    },
     start() {
-      // Manual steps can run while the page is still waiting for the world.
-      previous = time
-      frame(time)
+      if (primed) {
+        previous = browser.performance.now()
+        browser.requestAnimationFrame(frame)
+      } else {
+        // Manual steps can run while the page is still waiting for the world.
+        previous = time
+        frame(time)
+      }
       browser.setInterval(background, 1000)
     },
     draw: () => draw(time),

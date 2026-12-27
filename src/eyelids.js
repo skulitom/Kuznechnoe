@@ -45,7 +45,9 @@ export function eyelids(parent, later = setTimeout, clock = () => performance.no
       to(0, .3)
     },
     // The first thing of a visit that begins in bed.
-    open() {
+    open(ready = false) {
+      // On a cold start the loading screen covers the change of view.
+      if (ready) return to(0, 0)
       doing = 'night'
       to(1, 0)
       after(1, () => {

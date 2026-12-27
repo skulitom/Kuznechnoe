@@ -118,3 +118,29 @@ test('the first live tick adds no time after a manual step during loading', () =
     ['draw', 660, true], ['step', 0, 660, undefined], ['draw', 660, false],
   ])
 })
+
+test('a primed bedroom waits for control before making another frame or advancing time', () => {
+  let now = 200, next, watch
+  const events = []
+  const loop = gameLoop({
+    s: {}, friends: { others: [] },
+    update: (dt, time) => events.push(['step', dt, time]),
+    draw: time => events.push(['draw', time]),
+    skipDraw: () => false,
+  }, {
+    performance: { now: () => now },
+    requestAnimationFrame(callback) { next = callback },
+    setInterval(callback) { watch = callback },
+  })
+  loop.prime()
+  assert.deepEqual(events, [['step', 0, 200], ['draw', 200]])
+  assert.equal(next, undefined)
+  assert.equal(watch, undefined)
+  now = 18200
+  loop.draw()
+  loop.start()
+  assert.deepEqual(events.slice(2), [['draw', 200]])
+  assert.ok(watch)
+  next(18216)
+  assert.deepEqual(events.slice(3), [['step', .016, 216], ['draw', 216]])
+})
