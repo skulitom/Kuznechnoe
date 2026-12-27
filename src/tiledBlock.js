@@ -95,7 +95,10 @@ export function tiledBlock({ scene, surface, Batch }) {
     function loggiaWindow(u, n, w, sill, head, d, i = pick(u, n, paneCells.loggia.length)) {
       glass(paneCells.loggia, i, u - w / 2, u + w / 2, sill, head, d, false, !!pick(u, n + 1, 2))
     }
-    return { brickWindow, loggiaWindow }
+    function stairWindow(u, n, w, sill, head, depth) {
+      glass(paneCells.landing, w > 2.5 ? 2 : n % 2, u - w / 2, u + w / 2, sill, head, depth, true)
+    }
+    return { brickWindow, loggiaWindow, stairWindow }
   }
 
   // Long walls of 7 and 8 Gagarina use the same small tiles, reveals and
@@ -106,10 +109,15 @@ export function tiledBlock({ scene, surface, Batch }) {
     function window(hole) {
       const { left, right, sill, head, u, n } = hole
       cheeks(hole, reveal, pale)
-      const cells = right - left > 1.8 ? paneCells.triple : paneCells.sash
-      glass(cells, pick(u, n + .94, cells.length), left, right, sill, head, -reveal)
+      if (hole.landing != null) {
+        glass(paneCells.landing, hole.landing, left, right, sill, head, -reveal, true)
+      } else {
+        const cells = right - left > 1.8 ? paneCells.triple : paneCells.sash
+        glass(cells, pick(u, n + .94, cells.length), left, right, sill, head, -reveal)
+      }
       data.box(u, sill - .021, .005, right - left + .13, .042, .26, metal)
-      drips(hole)
+      if (hole.landing == null) drips(hole)
+      else data.shadow(u, sill - .044, right - left + .15, .2)
     }
     function seal(l, r, y) {
       mark(sealantCells[pick(l, y, 2)], l, r, y - .14, y + .14, .005)

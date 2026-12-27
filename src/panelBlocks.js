@@ -1,5 +1,4 @@
 import { balconyBays, gardenBays } from './eastLayout.js'
-import { photoPlane } from './projection.js'
 import { endFoot, endPitch as pitch, storeys, tile } from './tiledPlan.js'
 
 // Glass on the garden side, left to right in 186306 and 186308. Each
@@ -70,38 +69,44 @@ export function panelBlocks({
     if (l > .1) seam(l, foot, parapet - .14)
     attic(l, r, colour)
   }
-  // One storey of the staircase, with two windows. Each half of the picture
-  // has its own window: where the half ends, and the glass inside it.
-  const staircase = photoPlane([917, 200], [988, 186], [988, 316], [917, 329])
+  // The narrow and wide lights in photo 186307 sit at the two landings
+  // of each flight. Keep their measured offsets from the door centre.
   const landings = [
-    [0, 0.53, [0.54, 0.3185, 0.73, 0.257]],
-    [0.53, 1, [0.55, 0.736, 0.71, 0.252]],
+    [.195, .905, .138, .39],
+    [.175, .905, .553, .81],
   ]
   function stair() {
-    const u = doors[0].u
-    const left = u - 1.29, right = u + 1.29
+    const u = doors[0].u, width = 2.58, left = u - width / 2, right = u + width / 2
     bay(0, left, true)
     bay(right, L, true)
-    fill(left, right, foot, parapet, green)
     attic(left, right, green)
-    const start = entry(u, 21, { roof: false, threshold: 0.232 })
-    box(u, start, 0.756, 2.83, 0.18, 1.69, 0x938e89)
-    box(u, start + 0.14, 0.753, 2.98, 0.11, 1.77, teal)
-    for (let n = 0; n < storeys; n++) {
+    const start = entry(u, 21, { roof: false, threshold: .232 })
+    fill(left, right, foot, endFoot + pitch, teal)
+    box(u, start, .756, 2.83, .18, 1.69, 0x938e89)
+    box(u, start + .14, .753, 2.98, .11, 1.77, teal)
+    // A folded drip edge and lamp are visible from below the entry slab.
+    box(u, start + .18, 1.626, 3, .053, .046, 0x667574)
+    box(u, start - .122, .47, .41, .076, .238, 0x505757)
+    box(u, start - .17, .47, .354, .035, .193, 0xe7dfbf)
+    for (const side of [-1, 1])
+      box(u + side * 1.25, eaves / 2, .047, .073, eaves - .34, .11, 0xbebfc1)
+    const lEdge = left + .175 * width, rEdge = left + .905 * width
+    fill(left, lEdge, endFoot + pitch, parapet, chalk)
+    fill(rEdge, right, endFoot + pitch, parapet, chalk)
+    for (let n = 1; n < storeys; n++) {
       const y = endFoot + n * pitch
-      const width = 2.58
-      if (n) {
-        for (const [top, end, [cx, cy, w, h]] of landings) {
-          const corners = [staircase(0, top), staircase(1, top), staircase(1, end), staircase(0, end)], part = end - top
-          wall(307, corners, u - width / 2, width, y + (1 - end) * pitch, y + (1 - top) * pitch, 0.028, 4, 3, [cx, (cy - top) / part, w, h / part, 0.999])
-        }
-        box(u, y + 0.052, 0.068, width, 0.062, 0.13, 0x969494)
-      } else {
-        box(u, 1.63, 0.061, width, 2.15, 0.067, teal)
-        box(u, start + 0.48, 0.085, width, 0.54, 0.067, teal)
+      let low = y
+      for (const [landing, [l, r, bottom, top]] of landings.entries()) {
+        const a = left + l * width, b = left + r * width
+        const sill = y + bottom * pitch, head = y + top * pitch
+        fill(lEdge, rEdge, low, sill, green)
+        if (a > lEdge) fill(lEdge, a, sill, head, chalk)
+        facing.window({ u: (a + b) / 2, n, left: a, right: b, sill, head, landing })
+        low = head
       }
+      fill(lEdge, rEdge, low, y + pitch, green)
+      seal(left, right, y)
     }
-    for (const side of [-1, 1]) box(u + side * 1.25, eaves * 0.5, 0.091, 0.073, eaves - 0.34, 0.11, 0xbebfc1)
   }
   function arc(u, w, y, stained) {
     // The top is level. The curved underside and its return are visible

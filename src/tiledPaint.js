@@ -69,6 +69,9 @@ export const paneCells = {
   loggia: Array.from({ length: 4 }, (_, i) => [4 + i * 511, 1254, 504, 336]),
   // Equal lights in the narrow brick bays. The last strip shares a row with the stairs.
   pair: Array.from({ length: 3 }, (_, i) => [1026 + i * 340, 1598, 332, 436]),
+  // The last strip under the stair windows fits two short landing lights
+  // on Gagarina and the wider three-light opening at Yubileynaya 4.
+  landing: [[4, 1948, 236, 96], [248, 1948, 236, 96], [492, 1948, 380, 96]],
   stair: Array.from({ length: 2 }, (_, i) => [4 + i * 511, 1598, 504, 342]),
 }
 export const panesPaint = surface => away(surface, 'panesPaint')(paneSheet, paneSheet, c => {
@@ -245,6 +248,27 @@ export const panesPaint = surface => away(surface, 'panesPaint')(paneSheet, pane
       rect(x, y, w, h, shade)
       glare(x, y, w, h, 0.8)
       frames(x, y, w, h, [{ a: 0, b: 0.32 }, { a: 0.32, b: 1, fixed: true }], cream, { edge: 18, post: 26, sash: 13 })
+    })
+  })
+  paneCells.landing.forEach(([x, y, w, h], i) => {
+    clip(x, y, w, h, () => {
+      const wide = i === 2
+      room(x, y, w, h, '#697981', '#303f44')
+      // Catch the opposite handrail through each half-flight. The
+      // frosted bottom lights take just a faint band of reflected sky.
+      rect(x, y + h * .54, w, h, '#5e797371')
+      if (i !== 0) {
+        const line = k => y + h * (.84 - k * .067)
+        for (let k = 0; k < 13; k++) rect(x + k * w / 12, line(k), 2, h, '#29323393')
+        c.fillStyle = '#343b3a'
+        c.beginPath()
+        for (const [k, d] of [[0, 0], [12, 0], [12, 4], [0, 4]]) c.lineTo(x + k * w / 12, line(k) + d)
+        c.fill()
+      }
+      glare(x, y, w, h, .82, .14)
+      const lights = wide ? [{ a: 0, b: .32 }, { a: .32, b: .68, fixed: true }, { a: .68, b: 1 }]
+        : i ? [{ a: 0, b: .5, fixed: true }, { a: .5, b: 1 }] : [{ a: 0, b: 1, fixed: true }]
+      frames(x, y, w, h, lights, [207, 211, 206], { edge: 6, post: 7, sash: 4 })
     })
   })
   // Gagarina 1–4. These sashes have a central post, including the windows

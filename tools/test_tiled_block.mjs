@@ -13,7 +13,7 @@ import { eaves, endFoot, endPitch, endPlan, joint, levels, openings, paintStrips
 import { addressCells, marksSheet, paneCells, paneSheet, rustCell, sealantCells, stains } from '../src/tiledPaint.js'
 import { tiledBlock } from '../src/tiledBlock.js'
 import { panelBlocks } from '../src/panelBlocks.js'
-import { panels, photoPlane } from '../src/projection.js'
+import { panels } from '../src/projection.js'
 
 const town = readTown()
 const base = stairBay.sill - 0.232
@@ -339,11 +339,13 @@ test('Gagarina 7 and 8 have continuous tiles up to the reveals and sills directl
     const { mosaic, panes, boxes, room } = draw([side], 'panels')
     const glass = panes.faces.map(f => extent(f.points)), tiles = mosaic.faces.map(f => extent(f.points))
     const columns = side.length < 1.24 ? 0 : side.length > 43 ? 6 : side.length > 4 ? 2 : 1
-    assert.equal(glass.length, columns * storeys, 'one column on each side of the staircase, none in a return')
+    assert.equal(glass.length, columns * storeys + (side.doors.length ? 8 : 0))
     near([...glass, ...tiles].reduce((sum, e) => sum + area(e), 0), side.length * (15.97 - endFoot - .025))
     for (const [i, e] of glass.entries()) {
-      near(e.low, floor(i % storeys) + .94)
-      near(e.high, floor(i % storeys) + 2.45)
+      if (i < columns * storeys) {
+        near(e.low, floor(i % storeys) + .94)
+        near(e.high, floor(i % storeys) + 2.45)
+      }
       assert.ok(e.out < -.1, 'glass is recessed')
       const centre = (e.left + e.right) / 2
       const sill = boxes.find(([u, y, d, w, h]) => Math.abs(u - centre) < .001 && Math.abs(y + h / 2 - e.low) < .001)
@@ -389,41 +391,37 @@ test('the fifteen attic vents, loggias and walking boundaries agree with the two
   }
 })
 
-test('every stair window at Gagarina 7 and 8 is lit, and only its glass', () => {
-  // Corners of the two panes in one storey of the staircase, measured in the
-  // 1500 by 1000 photograph 186307.
-  const storey = [[917, 200], [988, 186], [988, 316], [917, 329]]
-  const across = photoPlane(...storey), panes = [[0.175, 0.905, 0.19, 0.447], [0.195, 0.905, 0.61, 0.862]]
+test('the two landing lights per floor at Gagarina 7 and 8 follow photo 186307 and stay lit', () => {
+  // Horizontal and vertical bounds on the 2.58 m strip, measured from
+  // its left edge and the TOP of one storey in the original photograph.
+  const bounds = [[.195, .905, .61, .862], [.175, .905, .19, .447]]
   for (const id of [175525466, 69713250]) {
-    const building = town.buildings.find(b => b[0] === id), skip = () => {}
-    let stairs = 0
-    for (const side of elevations(building[1], town.architecture[id].entrances)) {
-      if (!side.doors.length) continue
-      const door = side.doors[0].u
-      const parts = draw([{ ...side, id }], 'panels').photos.filter(p => p.glass?.length === 5)
-      if (!parts.length) continue
-      stairs++
-      parts.sort((a, b) => b.hi - a.hi)
-      assert.equal(parts.length, 8, 'two windows on each of the four storeys above the door')
-      parts.forEach(({ k, corners, u, w, lo, hi, glass: [cx, cy, a, b, always] }, i) => {
-        assert.equal(k, 307)
-        near(u + w / 2, door)
-        // The two halves of a storey meet, and so do the storeys.
-        if (i) near(hi, parts[i - 1].lo)
-        const top = parts[i - i % 2].hi, height = top - parts[i - i % 2 + 1].lo, [left, right, head, foot] = panes[i % 2]
-        near(height, endPitch)
-        near(cx - a / 2, left, 0.002)
-        near(cx + a / 2, right, 0.002)
-        const from = (top - hi + (hi - lo) * (cy - b / 2)) / height, to = (top - hi + (hi - lo) * (cy + b / 2)) / height
-        near(from, head, 0.002)
-        near(to, foot, 0.002)
-        // The picture is cut where the wall is, so neither half is stretched.
-        const cut = [top - hi, top - hi, top - lo, top - lo].map(v => v / height)
-        corners.forEach((corner, j) => across([0, 1, 1, 0][j], cut[j]).forEach((v, n) => near(corner[n], v, 1e-6)))
-        assert.ok(always > 0.98 && always < 1, 'the staircase is lit all night')
-      })
+    const stairs = longWalls.filter(s => s.id === id && s.doors.length)
+    assert.equal(stairs.length, 3)
+    for (const side of stairs) {
+      const { panes, room, photos } = draw([side], 'panels')
+      const left = side.doors[0].u - 1.29
+      assert.ok(!photos.some(p => p.k === 307))
+      const lights = panes.faces.map(({ points, uv }, i) => ({ ...extent(points), uv, i }))
+        .filter(e => e.left > left && e.right < left + 2.58).sort((a, b) => a.low - b.low)
+      assert.equal(lights.length, 8)
+      for (const [j, e] of lights.entries()) {
+        const top = endFoot + (2 + Math.floor(j / 2)) * endPitch
+        const [l, r, a, b] = bounds[j % 2]
+        near(e.left, left + l * 2.58)
+        near(e.right, left + r * 2.58)
+        near(e.low, top - b * endPitch)
+        near(e.high, top - a * endPitch)
+        const [x, y] = paneCells.landing[j % 2]
+        near(e.uv[0] * paneSheet, x)
+        near((1 - e.uv[5]) * paneSheet, y)
+        for (let k = 0; k < 4; k++) {
+          const v = 4 * e.i + k
+          near(room[3 * v + 2], .999)
+          assert.equal(panes.mesh.roomAspect[v], 0)
+        }
+      }
     }
-    assert.equal(stairs, 3, 'one staircase behind each entrance')
   }
 })
 
