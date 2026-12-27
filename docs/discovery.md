@@ -11,7 +11,7 @@ friends settle on the sofa with drinks and plan their next trip. Coffee helps wi
 Those few minutes at home are part of the expedition. A task as small as making coffee gives
 someone a reason to say “I made you one too.”
 
-[Alexander Bruce's early interview about the game that became Antichamber](https://www.gamedeveloper.com/pc/road-to-the-igf-alexander-bruce-s-i-hazard-the-journey-of-life-i-)
+[Alexander Bruce's early interview about the game that became Antichamber](https://www.gamedeveloper.com/game-platforms/road-to-the-igf-alexander-bruce-s-i-hazard-the-journey-of-life-i-)
 describes building puzzles around ideas and sometimes finding the meaning in a working puzzle.
 [Nathan Grayson's review](https://www.rockpapershotgun.com/wot-i-think-antichamber) captures both
 the pleasure of carrying an insight into another room and the frustration of wondering whether

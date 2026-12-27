@@ -13,7 +13,7 @@ from test_strand import browser, errors, go, state, sync_playwright, take, until
 def seed(context, linked):
     save = dict(neural=linked, noticedRepeat=True, clips={'light': 'light'},
                 claim={'stage': 'sent', 'mark': 'pine'} if linked else {'stage': 'return', 'mark': 'fish'})
-    context.add_init_script("""if (location.protocol !== 'about:') {
+    context.add_init_script("""if (self === top && /^https?:$/.test(location.protocol)) {
         const crew = new URLSearchParams(location.search).get('crew') || location.hash.split('~')[1]
         const prefix = 'kuznechnoe.tuesday.v2.' + (crew ? 'crew.' + crew + '.' : '')
         localStorage[prefix + 'pocket.v1'] ??= JSON.stringify(%s)
@@ -61,6 +61,8 @@ def cross(p, doors, target, torch):
     assert math.hypot(s['x'] - tab['x'], s['z'] - tab['z']) < 3.8
     assert s['flashlight'] is torch and s['phone']['neural'], s['apartment']
     assert s['phone']['claim']['mark'] == 'pine'
+    p.wait_for_function("""() => Object.keys(localStorage).some(key =>
+        key.endsWith('.pocket.v1') && JSON.parse(localStorage[key]).archive?.includes('carbon-door'))""")
 
 
 def alone(p, doors):
