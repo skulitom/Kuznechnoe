@@ -33,6 +33,7 @@ starts = {
     'turn': views['town'],
     'sprint': views['pine'],
     'shop': views['town'],
+    'storm-shop': entrance,
     'night': '61.12220847,29.88232697,206.7,4,72',
 }
 screens = {'desktop': (1280, 720), 'mobile': (390, 844)}
@@ -157,7 +158,7 @@ def validate(scenario, data):
     check_view(start, starts[scenario])
     for name, row in rows.items():
         require(row['end']['mode'] == 'walk' and len(row['gaps']) >= 10, f'Incomplete {name} sample')
-        if scenario in ('swim', 'quarry', 'stadium', 'church') and 'frames' in row:
+        if scenario in ('swim', 'quarry', 'stadium', 'church', 'storm-shop') and 'frames' in row:
             # A slow first draw may finish after the next input.
             # Only submission must be inside the first interval with a draw.
             first = next((i for i, frame in enumerate(row['frames']) if frame['calls']), None)
@@ -225,6 +226,24 @@ def validate(scenario, data):
                 and outside['shop']['door'] == 0, f'Expected closed shop door: {outside}')
         require(inside['shop']['door'] == 1 and inside['shop']['inside'] and distance(outside, inside) > 5,
                 f'Did not walk through the shop door: {inside}')
+    elif scenario == 'storm-shop':
+        require(list(rows) == ['storm', 'entry', 'light-on', 'light-off', 'clear'], 'Incomplete storm shop visit')
+        require(start['weather'] == 'clear' and not start['flashlight'] and start['shop']['action'] == 'open'
+                and start['shop']['door'] == 0 and not start['shop']['inside'], 'Expected clear weather at the door')
+        previous = start
+        for name, row in rows.items():
+            end = row['end']
+            require(end['weather'] == ('clear' if name == 'clear' else 'thunderstorm')
+                    and end['flashlight'] == (name == 'light-on'), f'{name} missed the requested lighting')
+            require(end['shop']['inside'] == (name != 'storm'), f'{name} on wrong side of the door')
+            if name == 'entry':
+                require(distance(previous, end) > 5 and end['shop']['door'] == 1, 'Did not cross the threshold')
+            else:
+                require(distance(previous, end) < .5, f'{name} moved the player')
+            if name in ('storm', 'clear'):
+                require(0 <= row['submitMs'] <= row['redrawMs'] <= sum(row['gaps']) + 1
+                        and row['redrawMs'] > 0, f'Invalid {name} redraw timing')
+            previous = end
     elif scenario == 'swim':
         require(list(rows) == ['enter', 'dive', 'surface', 'ashore'], 'Incomplete swim route')
         enter, dive, surface, ashore = rows.values()
@@ -393,7 +412,7 @@ def main():
     launch.add_argument('--channel', help='Use chrome for the installed browser')
     launch.add_argument('--executable-path', help='Path to an installed Chromium executable')
     parser.add_argument('--mobile-cpu', type=float, default=4, help='Mobile CPU slowdown factor')
-    parser.add_argument('--diagnostics', action='store_true', help='Record frame details and swim, quarry, stadium and church redraw times')
+    parser.add_argument('--diagnostics', action='store_true', help='Record frame details and swim, quarry, stadium, church and storm-shop redraw times')
     parser.add_argument('--require-gpu', action='store_true', help='Reject known software or undisclosed renderers')
     parser.add_argument('--runs', type=int, default=1)
     parser.add_argument('--timeout', type=int, default=180, help='Seconds per load or scenario')
