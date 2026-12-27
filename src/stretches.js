@@ -13,7 +13,7 @@ import * as T from 'three'
 const ordinary = 3 * 1024, groundStep = 3 * 256, least = 2 * ordinary
 // Distant tiles have fewer than 2,048 triangles. They still span 400 m.
 // Smaller stretches let the same hill and frustum checks reject them.
-const coarseStep = 3 * 128
+export const coarseStep = 3 * 64
 // How far the walker may go and the view may turn before the next choice.
 const stride = 1, turn = 2 * Math.PI / 180, straight = 1 + 2 * Math.cos(turn)
 // Room for raised snow and for what sways in the wind.
@@ -46,8 +46,7 @@ export function roomsAlong(list, { array, itemSize }, step = groundStep) {
 }
 // Shapes may share a list of faces, and some take another one from further away.
 const rooms = new WeakMap()
-export function remember(geometry, boxes, step = groundStep) {
-  const { index } = geometry
+export function remember(geometry, boxes, step = groundStep, index = geometry.index) {
   if (!rooms.has(geometry)) rooms.set(geometry, new Map())
   rooms.get(geometry).set(index, { boxes, step, behind: new Int32Array(boxes.length / 6 - 1) })
 }
@@ -94,6 +93,40 @@ export function gridFaces(n) {
     faces.push(a, c, a + 1, a + 1, c, c + 1)
   }
   return faces
+}
+
+// Reuse the same index buffers across the survey. Distant cells have a full set of boundary
+// vertices so they meet high resolution tiles without cracks.
+function terrainIndex(n, stride) {
+  const indices = [],
+    row = n + 1
+  for (const [x, z] of inStrips(n, stride)) {
+    const a = z * row + x,
+      b = a + stride,
+      c = a + stride * row,
+      d = c + stride
+    if (x > 0 && x + stride < n && z > 0 && z + stride < n) {
+      indices.push(a, c, b, b, c, d)
+    } else {
+      const center = (a + d) / 2
+      for (const [u, v, step, split] of [
+        [a, c, row, x === 0],
+        [c, d, 1, z + stride === n],
+        [d, b, -row, x + stride === n],
+        [b, a, -1, z === 0],
+      ]) {
+        if (split) for (let j = u; j !== v; j += step) indices.push(j, j + step, center)
+        else indices.push(u, v, center)
+      }
+    }
+  }
+  return new T.Uint16BufferAttribute(indices, 1)
+}
+
+// The worker measures the same two stitched grids that the renderer draws.
+export function terrainLevels(n) {
+  const middle = terrainIndex(n, 2)
+  return { middle, coarse: n % 4 ? middle : terrainIndex(n, 4) }
 }
 
 export function drawStretches(renderer, scene, land, software = false, lake = null, weather = null) {
