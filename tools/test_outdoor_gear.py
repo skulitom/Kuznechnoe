@@ -6,6 +6,15 @@ from test_strand import browser, errors, sync_playwright, until, visit
 def outdoor_gear(page):
     page.keyboard.press('Tab')
     page.locator('[data-craft]').click()
+    pole = page.locator('[data-project=pole]')
+    tin = pole.locator('[data-ingredient=tin]')
+    tin.click()
+    assert tin.get_attribute('aria-expanded') == 'true'
+    assert 'peas' in pole.locator('.craftClue').inner_text()
+    assert not pole.locator('ol').is_visible()
+    tin.press('Enter')
+    assert tin.get_attribute('aria-expanded') == 'false'
+    assert not pole.locator('.craftClue').inner_text()
     ready = page.locator('[data-ready-only]')
     ready.click()
     for project in ('wraps', 'pads', 'sling'):
