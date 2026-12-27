@@ -137,6 +137,65 @@ function guide(photo) {
       paint('#f4c058', 'M58 47L79 45 80 53 60 55Z') + '</g>' : '')
 }
 
+function wraps(grip) {
+  const finger = (x, y) => `<g transform="translate(${x} ${y})">` +
+    paint('#5eb4b1', 'M-7 24V0H7V24Z', ink) +
+    oval(0, 0, 7, 3.5, '#224958', '#b3e5cc') + line(white, 'M-4 7V13') + '</g>'
+  return finger(33, 19) + finger(47, 12) + finger(61, 15) + finger(75, 22) +
+    paint('#40847f', 'M26 33Q51 26 82 35V55L77 75V86H32L30 71 13 55Q6 44 14 40Q19 36 26 45Z', ink) +
+    paint('#96d5b8', 'M25 45L33 53 30 63 15 50 21 43Z') +
+    oval(17, 43, 8, 4, '#244555', '#b3e5cc') +
+    paint('#ffdb94', 'M31 37L54 34 77 39 71 69 39 72 30 61 37 54Z', ink) +
+    paint('#cf7f43', 'M54 36L75 40 70 66 57 69Z') +
+    line('#99512f', 'M38 41L46 40M41 64L48 64M62 63L67 62') +
+    (grip ? paint('#364962', 'M28 44L80 36 81 51 33 59Z', ink) +
+      line(steel, 'M38 47L41 53M48 45L51 51M58 44L61 50M68 42L71 48', 3) +
+      paint('#52e3d2', 'M29 79Q52 84 79 78V90Q55 96 29 90Z', ink) +
+      line('#257575', 'M63 87L74 85') + line(white, 'M35 85L45 86', 3) : '') +
+    `<g transform="translate(0 ${grip ? 0 : 5})">` +
+    paint('#ee623b', 'M28 66Q50 71 80 65V78Q63 85 28 80Z', ink) +
+    line('#ffba57', 'M33 71L55 73', 4) +
+    paint(gold, 'M57 67L70 66V80L57 81Z', ink) + line(white, 'M61 71H66V75') + '</g>'
+}
+
+function pads(shield) {
+  const shell = paint('#3d696f', 'M6 31H58V41H6ZM7 52H57V62H7Z', ink) +
+    paint('#fff1c6', 'M12 27L14 11 19 14 24 10 29 13 35 10 40 14 47 11 51 29Z', ink) +
+    line('#79a4bb', 'M17 18H45M16 22H46') + line('#ee7563', 'M23 14V26') +
+    paint('#be493b', 'M10 32Q10 23 20 23H43Q54 23 54 32L49 60Q46 71 32 71T15 60Z', ink) +
+    paint('#f78b3f', 'M13 32Q13 26 21 26H42L40 56Q37 68 22 64L17 57Z') +
+    line('#ffe09b', 'M17 42L16 34Q16 29 23 29', 3) +
+    line('#8c4033', 'M24 51Q31 56 40 51M25 57Q31 61 37 57', 3) +
+    (shield ? paint('#398ba0', 'M15 39Q32 26 49 39L45 59Q33 75 19 59Z', ink) +
+      paint('#7cdcd4', 'M17 40Q25 34 36 36L31 63 22 58Z') +
+      line('#236772', 'M21 46Q31 40 43 46M23 54Q31 49 41 54') +
+      line(white, 'M21 41L28 38M24 49L29 47M26 57L31 55', 2.5) : '') +
+    oval(45, 31, 3, 3, steel, ink)
+  return `<g transform="rotate(-10 32 40)">${shell}</g><g transform="translate(36 17) rotate(10 32 40)">${shell}</g>`
+}
+
+function sling(strap) {
+  const loop = 'M27 31C9 44 11 93 45 87'
+  return (strap ? line(ink, loop, 15) + line('#e96b43', loop, 10) +
+    line('#ffbb62', 'M22 38Q16 51 23 70', 3) +
+    paint(gold, 'M23 66L34 77 23 86 14 73Z', ink) + line('#863825', 'M22 73L26 78', 3) : '') +
+    paint('#bf703d', 'M43 49H57L56 72 60 69 62 74 56 79V96Q50 103 43 96Z', ink) +
+    line('#ffe3a2', 'M47 67V91', 3) + line('#86442e', 'M52 77L51 88') +
+    paint('#fdf1c7', 'M17 21L82 18 69 54 52 65 31 56Z', ink) +
+    paint('#5797b0', 'M18 24L32 55 49 62 36 33Z') +
+    paint('#318390', 'M80 21L68 53 54 61 65 30Z') +
+    paint('#d14b40', 'M27 40L51 47 74 37 72 45 51 53 30 47Z') +
+    oval(51, 48, 8, 9, '#ef6541', white) +
+    paint(white, 'M51 42Q43 53 51 53T51 42Z') +
+    paint('#689ca1', 'M17 21L36 9 49 13 64 8 82 18 52 35Z', ink) +
+    paint('#224859', 'M24 20L36 14 51 22 66 13 76 18 52 31Z') +
+    line(white, 'M22 24L51 35 78 21', 3) +
+    paint(gold, 'M35 55Q49 63 65 56L63 65Q51 70 38 65Z', ink) +
+    line(white, 'M42 61L49 63') +
+    (strap ? oval(31, 32, 4, 4, steel, ink) +
+      paint('#e96b43', 'M41 83H58V92H41Z', ink) + line('#ffce81', 'M44 86H52') : '')
+}
+
 function organizer(extra) {
   // Ten keys on a concertina of paper. The second tray hinges out below it.
   const slots = extra && Array.from({ length: 10 }, (_, i) =>
@@ -239,9 +298,12 @@ function tracker(bottle) {
 }
 
 export function craftArt(id, grade) {
-  const draw = { light: torch, pouch, pole, ledger, guide, tracker, laser, organizer, finder }
+  const draw = { light: torch, pouch, pole, ledger, guide, tracker, laser, organizer, finder, wraps, pads, sling }
   if (!Object.hasOwn(draw, id) || ![1, 2].includes(grade)) return ''
   const pose = id === 'pouch' ? `translate(${grade === 1 ? 4 : 0} 4) rotate(-11 50 50)` :
+    id === 'wraps' ? 'rotate(-11 50 50)' :
+    id === 'pads' ? 'translate(0 1)' :
+    id === 'sling' ? 'rotate(27 50 50)' :
     id === 'organizer' ? `translate(0 ${grade === 1 ? 13 : 2}) rotate(-7 50 50)` :
     id === 'finder' ? `translate(0 ${grade === 1 ? -5 : 0}) rotate(-8 50 50)` :
     id === 'ledger' || id === 'guide' ? `translate(${grade === 1 ? 4 : 0} 0) rotate(-10 50 50)` : 'rotate(42 50 50)'

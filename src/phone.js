@@ -749,7 +749,9 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     root.dataset.page = view
     if (view === 'craft') {
       lastFinder = null
+      const filtered = root.querySelector('[data-ready-only][aria-pressed=true]')
       root.innerHTML = craftBook(s, bag, icon, reading, bearingTo, atGrocer?.(), finder)
+      if (filtered) root.querySelector('[data-ready-only]:enabled')?.setAttribute('aria-pressed', 'true')
       root.querySelector(focus || '[data-craft-back]').focus({ preventScroll: true })
       return
     }
@@ -981,6 +983,11 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       if (b.hasAttribute('data-wardrobe')) return render('wardrobe')
       if (b.hasAttribute('data-craft')) return render('craft')
       if (b.hasAttribute('data-craft-back')) return back()
+      if (b.hasAttribute('data-ready-only')) {
+        b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'))
+        root.querySelector('.craftBody').scrollTop = 0
+        return
+      }
       if (b.hasAttribute('data-laser')) {
         if (toggleLaser()) modal.close()
         return
@@ -1026,7 +1033,13 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         const { make, grade, part, base } = b.dataset
         const made = craft(make, Number(grade), part, base)
         if (!made) refresh()
-        else if (['laser', 'organizer', 'finder'].includes(make)) {
+        else if (root.querySelector('[data-ready-only][aria-pressed=true]')) {
+          const more = root.querySelector(`[data-make="${make}"]:enabled`)
+          const focus = more || root.querySelector('[data-ready-only]')
+          focus.focus({ preventScroll: true })
+          if (more) more.scrollIntoView({ block: 'nearest' })
+          else root.querySelector('.craftBody').scrollTop = 0
+        } else if (['laser', 'organizer', 'finder'].includes(make)) {
           // The action appears in the card heading, above the old Craft button.
           const use = root.querySelector(`[data-project=${make}] :is([data-laser], [data-read])`)
           use?.focus({ preventScroll: true })

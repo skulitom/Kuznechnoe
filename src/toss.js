@@ -16,6 +16,8 @@ import { isRare } from './rarePlan.js'
 import { eatTime, throwTime as burTime } from './forage.js'
 import { blowTime, puffs } from './dandelion.js'
 import { strewTime } from './feedPlan.js'
+import { layTime } from './remedy.js'
+import { stokeTime } from './campfire.js'
 import { along, canPickUp, flingTime, gliders, handoffGrace, knocks, loft, mostNumbers, power, share, speedOf, standing, tapTime } from './tossPlan.js'
 import { hand, meets, rebound } from './rooms.js'
 import { leavesAt, throwWay } from './throwPose.js'
@@ -25,6 +27,7 @@ import { story } from './gameMode.js'
 import { edgeNormal, openGround } from './outskirts.js'
 
 const gravity = 9.81
+const handReach = .95
 export const thick = .05
 export const rippleTime = .65
 const { hypot, sin, cos, atan2, min, max, sqrt, abs, floor, PI } = Math
@@ -296,7 +299,7 @@ export function flight({ x, y, z, vx, vy, vz }, { surface, soil = surface, wallA
 // hand. It then belongs to whoever picks it up.
 // `hold` takes something else in hand, `stop` ends a meal after this mouthful,
 // and `drops` is everything lying about.
-export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, stop = () => {}, drops, send, crack = () => {}, prick = () => {}, lob = () => {}, impact = () => {}, sound = () => {}, friends = () => [], drawn, hosting = () => true, remove = () => {}, bases = () => [], bins = [], fits = () => true, self = () => 0, take = () => {}, strength = () => 7.3, random = Math.random }) {
+export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, stop = () => {}, drops, send, crack = () => {}, prick = () => {}, lob = () => {}, impact = () => {}, sound = () => {}, friends = () => [], drawn, hosting = () => true, remove = () => {}, bases = () => [], bins = [], fits = () => true, self = () => 0, take = () => {}, slingBusy = () => false, strength = () => 7.3, random = Math.random }) {
   s.pull = s.flung = 0
   s.fling = Infinity
   let held, pressed = false, late = false, after, thrown = 0, waiting = false, swept = 0, trod
@@ -522,17 +525,45 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     sound('toss', s)
     return thing.k
   }
-  // Meant for this player, or thrown to them while they look up with nothing
-  // in their hands.
+  // The sling has to reach the moving item from the chest. Check the drawn
+  // room, things stacked on the floor, and the collision walls in between.
+  function clearCatch(dx, high, dz, y) {
+    const dy = high - 1.12 + .5 * (s.crouch ?? 0), from = y - dy, far = hypot(dx, dy, dz)
+    if (far < .01) return true
+    const ux = dx / far, uy = dy / far, uz = dz / far
+    if (rooms?.touch?.(feeler, s.x, from, s.z, ux, uy, uz, far) || solid.seen(s.x, from, s.z, ux, uy, uz, far)) return false
+    const blocked = player.snowBlocked ?? player.wallAt
+    for (let d = .1; d < far; d += .1)
+      if (blocked?.(s.x + ux * d, from + uy * d, s.z + uz * d)) return false
+    return true
+  }
+  function slingFree(item) {
+    if (item.lit || item.k === 'sparklers' && item.r > 0 || s.sparkTime || s.crackerLit > 0) return false
+    if (s.busy || s.seat || s.ride || s.hold || s.hang || s.onShoulders || s.offer || s.tied ||
+        s.use || s.spraying || s.reaching || s.tapes || s.cast || s.laserOn || s.roasting ||
+        s.stoking < stokeTime || s.laying < layTime || s.fling < Infinity || held !== undefined ||
+        s.crackerThrow < crackerTime || s.line && s.line.stage !== 'ready' ||
+        eating() || slingBusy()) return false
+    return !s.food || !['deck', 'sled', 'fish', 'tie', 'strand', 'map', 'dial'].includes(food(s.food)?.way)
+  }
+  // Direct handoffs keep their reservation. A free throw must come from
+  // someone the player faces, at a height where it can be caught.
   function caught(item) {
     if (item.asked || item.b !== undefined || item.g && item.age >= item.crash || item.by === undefined || item.by === self() || s.mode !== 'walk' || s.swimming || player.climbing || refuses(item)) return
     const age = item.age ?? 0
     if (item.to === self()) return age >= item.legs?.[0][6] && age < item.time + handoffGrace
     // What only falls because its pile gave way is no throw.
-    if (item.to !== undefined || !item.legs || !(hypot(item.legs[0][3], item.legs[0][5]) > .4) || age >= item.time || age < .12 || inHand() || heldItem(s) || !quiet()) return
+    if (item.to !== undefined || !item.legs || !(hypot(item.legs[0][3], item.legs[0][5]) > .4) || age >= item.time || age < .12 || !quiet()) return
     const { x, y, z } = along(item, age, spot), dx = x - s.x, dz = z - s.z, far = hypot(dx, dz), high = y - player.surface(s.x, s.z) - s.jump
     const [a, , b] = item.legs[0], fx = item.x + a - s.x, fz = item.z + b - s.z
-    return far < .95 && high > .35 && high < 2.15 && (-fx * sin(s.yaw) - fz * cos(s.yaw)) / hypot(fx, fz) > .3
+    if (!(far < handReach + 1 && high > .35 && high < 2.15 && (-fx * sin(s.yaw) - fz * cos(s.yaw)) / hypot(fx, fz) > .3)) return
+    const carrying = heldItem(s) || inHand()
+    if (!carrying && far < handReach) return true
+    const grade = bag.craftGrade?.('sling')
+    if (!grade || carrying && grade !== 2 || !slingFree(item)) return
+    // Don't scoop up a sliding item or one that's already moving away.
+    const before = along(item, age - .03, {})
+    return item.legs[spot.leg].length !== 5 && hypot(before.x - s.x, before.z - s.z) > far && clearCatch(dx, high, dz, y)
   }
   // Everything empty goes into the bin in front of you, a few of them in sight.
   const empties = () => bag.rests().reduce((n, id) => n + bag.portions(id), 0)
@@ -781,8 +812,12 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     else if (isCracker(k)) bag.takeCrackers(k, 1)
     else if (isFind(k)) {
       s[k] = min(handful[k], s[k] + n)
-      if (k === 'clocks') s.fluff = r
-      if (k === 'burs') s.burDry = !!r
+      // A catch that goes straight into the bag leaves the dandelion
+      // or bur already in the hand as it was.
+      if (thing.asked === undefined || thing.to !== undefined || s.finds !== k) {
+        if (k === 'clocks') s.fluff = r
+        if (k === 'burs') s.burDry = !!r
+      }
     } else if (isFood(k)) {
       if (k === dialId) bag.takeDial(dial)
       else bag.buyFood(k, r)

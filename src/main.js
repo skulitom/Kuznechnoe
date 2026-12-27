@@ -455,6 +455,8 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get hat() { return bag.hat },
   get lightGrade() { return bag.craftGrade('light') },
   get poleGrade() { return bag.craftGrade('pole') },
+  get wrapGrade() { return bag.craftGrade('wraps') },
+  get padGrade() { return bag.craftGrade('pads') },
   get top() { return bag.top },
   get bottom() { return bag.bottom },
   get sheltered() { return !player?.onRoof && indoors(this.x, this.z) },
@@ -3621,6 +3623,15 @@ function syncAim(cat) {
   // What the arms have left on a wall.
   const arms = s.mode === 'walk' && !modal.open ? climbing?.arms ?? null : null
   aim.classList.toggle('arms', arms !== null)
+  const wraps = arms !== null && !s.climb?.rope && !s.tied && s.wrapGrade
+  if (wraps) {
+    const grips = player.gripsLeft
+    if (aim.dataset.wraps !== String(wraps)) aim.dataset.wraps = wraps
+    if (aim.dataset.grips !== String(grips)) aim.dataset.grips = grips
+  } else if (aim.hasAttribute('data-wraps')) {
+    delete aim.dataset.wraps
+    delete aim.dataset.grips
+  }
   const mark = el('focusMark')
   const position = looking && arms === null && !ring && (!heldItem(s) || prompt.shown?.kind === 'strand') && !el('shopDoor').hidden &&
     focusPosition(prompt.shown, world.project, innerWidth, innerHeight)
@@ -4820,6 +4831,7 @@ async function start() {
     drops: () => friends.drops, send: (thing, confirmed) => friends.toss(thing, confirmed), remove: id => friends.clear(id), hosting: () => friends.schedulesBlasts,
     bases: () => [...heavy?.boxes() ?? [], ...fort?.boxes() ?? [], ...music ? [['deck', music.box()]] : []],
     crack: petards.hurl, prick: wild.toss, impact: reactions.landing,
+    slingBusy: () => !canThrow() || !!friends?.waiting,
     recycled(earned, at) {
       if (!earned) return tell(tr('Касса не отвечает. Попробуй ещё раз.', 'Cashier offline. Try again.'))
       ambience.forage('coins', at)
@@ -5419,6 +5431,7 @@ async function start() {
               climbing: player.climbing,
               rock: s.climb ? { height: s.jump, hold: s.climb.hold, foot: s.climb.foot, lean: s.climb.lean, stuck: s.climb.stuck } : null,
               arms: s.arms,
+              ...(s.wrapGrade && { gripsLeft: player.gripsLeft }),
               limping: s.limp > 0,
               canClimbDown: !!climbing.edge(),
               onRoof: player.onRoof,

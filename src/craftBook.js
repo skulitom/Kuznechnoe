@@ -27,15 +27,18 @@ const tools = {
   ledger: ['Книга учёта', 'Ledger'],
   organizer: ['Органайзер', 'Organizer'],
   finder: ['Искатель', 'Finder'],
+  wraps: ['Накладки', 'Climbing wraps'],
+  pads: ['Наколенники', 'Knee pads'],
+  sling: ['Сачок', 'Catching sling'],
 }
 
 // One card per tool. The material is an exact inventory id by the time the
 // button is drawn, so clicking it can never spend a replacement after a trade.
 export function craftBook(s, bag, icon, reading, bearing, inside, finder) {
   const available = projectIds.filter(id => id !== 'ledger' || story())
-  const head = title => `<div class="craftHead">
+  const head = (title, filter = '') => `<div class="craftHead">
     <button data-craft-back aria-label="${reading ? tr('К сборке', 'Back to crafting') : tr('К инвентарю', 'Back to inventory')}">${icon(ArrowLeft, 19)}</button>
-    <h2>${title}</h2>
+    <h2>${title}</h2>${filter}
   </div>`
   const way = spot => s.mode === 'walk' ? bearing(spot) : ''
   if (reading && bag.craftGrade(reading)) {
@@ -59,6 +62,7 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder) {
   const shortcuts = available.map(id => shortcut(id)).join('')
   const empties = bag.rests().filter(id => !bag.lent.has(id))
   const walking = s.mode === 'walk'
+  let readyCount = 0
   const card = id => {
     const grade = bag.craftGrade(id)
     const complete = grade === projects[id].length
@@ -67,6 +71,7 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder) {
     const part = next && find(next.material)
     const base = next?.base === 'carton' ? find('carton') : next?.base
     const ready = walking && part && canCraft(bag, id, grade + 1, part, base)
+    if (ready) readyCount++
     const missing = []
     function row(step, index) {
       const made = index < grade, locked = index > grade
@@ -96,10 +101,14 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder) {
       </div>
     </article>`
   }
-  return `${head(tr('Мастерская', 'Crafting'))}<section class="craftBody">
+  const cards = available.map(card).join('')
+  const filter = !walking ? '' : `<button data-ready-only aria-pressed="false" ${readyCount ? '' : 'disabled'}
+    title="${tr('Показать только доступные рецепты', 'Show only recipes you can make now')}">
+    ${tr('Доступно', 'Ready')}<b>${readyCount}</b></button>`
+  return `${head(tr('Мастерская', 'Crafting'), filter)}<section class="craftBody">
     ${shortcuts ? `<div class="craftLinks">${shortcuts}</div>` : ''}
     <p role="status">${tr('Инструменты не занимают ячеек. Откройте записи здесь, а для фонарика нажмите F.',
       'Tools take no bag space. Read your notes here and press F to use the flashlight.')}</p>
-    <div class="craftCards">${available.map(card).join('')}</div>
+    <div class="craftCards">${cards}</div>
   </section>`
 }

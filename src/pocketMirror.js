@@ -137,7 +137,7 @@ function ailments(s, h) {
 
 const rangefinder = s => s.sighted && s.binoculars && s.mode === 'walk' && !s.target && story()
 const craftIcon = { light: Flashlight, pouch: Backpack, pole: Footprints, tracker: PawPrint, laser: Crosshair, ledger: Wallet, guide: BookOpen,
-  organizer: PanelsTopLeft, finder: Navigation }
+  organizer: PanelsTopLeft, finder: Navigation, wraps: Hand, pads: ShieldCheck, sling: Backpack }
 function characterBenefits(s, bag, helmet) {
   const list = []
   for (const id of projectIds) {

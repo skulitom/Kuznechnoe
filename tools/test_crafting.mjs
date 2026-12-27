@@ -3,6 +3,7 @@ import test from 'node:test'
 import { play } from '../src/gameMode.js'
 import { remainder } from '../src/foodPlan.js'
 import { projects } from '../src/craftPlan.js'
+import { craftBook } from '../src/craftBook.js'
 import { combineChoices, joinPair, receiverName } from '../src/inspectCombine.js'
 import { pocket } from '../src/pocket.js'
 import { pocketMirror } from '../src/pocketMirror.js'
@@ -27,6 +28,34 @@ function kit(mode, sticks = 1, initial = {}) {
 
 const [foil, bottle, tin, cup, carton, packet] = ['alenka', 'buratino', 'sgush', 'smetana', 'prosto', 'kirieshki'].map(remainder)
 for (const mode of ['explore', 'tuesday']) {
+  test(mode + ' assembles six outdoor upgrades from the exact ingredients and retains them on reload', () => {
+    const { s, bag, load, pick, join } = kit(mode)
+    for (const part of [carton, carton, bottle, bottle, packet, packet, cup, 'tetrad']) bag.buyFood(part)
+    for (const [a, b, id, grade] of [
+      [carton, bottle, 'wraps', 1], [packet, 'wraps', 'wraps', 2],
+      [cup, 'tetrad', 'pads', 1], [bottle, 'pads', 'pads', 2],
+      ['sticks', carton, 'sling', 1], [packet, 'sling', 'sling', 2],
+    ]) {
+      const row = pick(a, b)
+      assert.equal(row.project, id)
+      assert.equal(row.fit, grade)
+      if (grade === 1) assert.equal(pick(b, a).project, id)
+      assert.doesNotMatch(row.effect, /%/)
+      assert.ok(join(a, row))
+      assert.equal(join(a, row), false)
+      assert.equal(load().craftGrade(id), grade)
+    }
+    assert.equal(s.sticks, 0)
+    assert.equal(bag.portions('tetrad'), 11)
+    assert.deepEqual(bag.rests(), [])
+    assert.equal(bag.neural, false)
+    for (const en of [false, true]) {
+      if (english !== en) toggleLanguage()
+      const mirror = pocketMirror({ s, bag, slot: 0, icon: shape => { assert.ok(shape); return '' }, used: 0 })
+      for (const id of ['wraps', 'pads', 'sling']) assert.ok(mirror.includes(projects[id][1].effect[Number(en)]))
+    }
+  })
+
   test(mode + ' crafts all six upgrades without story unlocks or spending full food', () => {
     const { s, bag, load, pick, join } = kit(mode)
     for (const part of [foil, bottle, carton, packet, tin, tin, cup, 'alenka']) bag.buyFood(part)
@@ -60,6 +89,20 @@ for (const mode of ['explore', 'tuesday']) {
     }
   })
 }
+
+test('Ready counts only the next affordable step and updates when another recipe spends the same carton', () => {
+  const { s, bag } = kit('tuesday')
+  const page = () => craftBook(s, bag, () => '')
+  for (const id of [carton, bottle, cup]) bag.buyFood(id)
+  assert.match(page(), /data-ready-only[^>]*>[^<]*<b>3<\/b>/)
+  assert.ok(bag.craft('wraps', 1, bottle, carton))
+  assert.match(page(), /data-ready-only[^>]*disabled[^>]*>[^<]*<b>0<\/b>/)
+  bag.buyFood(packet)
+  assert.match(page(), /data-ready-only[^>]*>[^<]*<b>1<\/b>/)
+  assert.match(page(), /data-make="wraps" data-grade="2" data-part="rest-kirieshki"/)
+  s.mode = 'map'
+  assert.doesNotMatch(page(), /data-ready-only/)
+})
 
 test('a selected carton cannot be substituted, borrowed, spent twice or fitted from the map', () => {
   const { s, bag, pick, join } = kit('tuesday', 0)

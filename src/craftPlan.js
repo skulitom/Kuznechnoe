@@ -82,6 +82,36 @@ export const projects = {
       effect: ['Узнайте, выше или ниже лежит вещь. В совместной игре ищите друзей и вещи, которые они обронили.',
         'See how far above or below you the item is. In co-op, find friends and their dropped items too.'] },
   ],
+  wraps: [
+    { base: 'carton', material: 'bottle',
+      name: ['Накладки для лазания', 'Climbing wraps'],
+      effect: ['Если руки устанут, накладки один раз помогут удержаться. Точка под кольцом загорится снова после полного отдыха на земле.',
+        'Get 1 emergency grip when your arms give out. The dot below the ring lights up again after a full rest on solid ground.'] },
+    { base: 'wraps', material: 'pack',
+      name: ['Накладки с двойной петлёй', 'Double-loop wraps'],
+      effect: ['Ещё 1 хват, всего 2. Каждый возвращает столько сил, сколько нужно для двух рывков. На верёвке запас не расходуется.',
+        'Get 2 grips in total. Each restores enough strength for two climbing leaps. Rope climbs use no grips.'] },
+  ],
+  pads: [
+    { base: 'tetrad', material: 'cup',
+      name: ['Наколенники', 'Knee pads'],
+      effect: ['После жёсткого приземления хромота проходит на 3 секунды раньше. Урон от падения сохраняется.',
+        'Limp for 3 fewer seconds after a hard landing. Fall damage stays the same.'] },
+    { base: 'pads', material: 'bottle',
+      name: ['Наколенники со щитками', 'Reinforced knee pads'],
+      effect: ['Ещё на 3 секунды меньше, всего на 6. Переломы заживают как обычно.',
+        'Cut another 3 seconds off a new limp, for 6 seconds total. Broken bones still need time to heal.'] },
+  ],
+  sling: [
+    { base: 'sticks', material: 'carton',
+      name: ['Сачок для ловли', 'Catching sling'],
+      effect: ['Радиус ловли +1 м. Повернитесь к другу и освободите руки, чтобы поймать брошенную вещь.',
+        'Add 1 m to your catch radius. Face a friend with empty hands to catch an item they throw.'] },
+    { base: 'sling', material: 'pack',
+      name: ['Сачок с ремнём', 'Shoulder sling'],
+      effect: ['Теперь можно ловить вещи прямо в сумку, даже если в руке другой предмет. В сумке должно быть место.',
+        'Catch supplies into your bag while holding an ordinary item. You still need room in the bag.'] },
+  ],
 }
 
 export const projectIds = Object.keys(projects)

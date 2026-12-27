@@ -296,3 +296,48 @@ dialog.glass.phone:has([data-page=craft]) {
   background: #ff998929;
   color: #ffbda7;
 }
+.craftCards [data-project=wraps] .craftTitle {
+  background: radial-gradient(circle at 80% 62%, #39c5aa55, transparent 47%), #51e4ba10;
+}
+.craftCards [data-project=pads] .craftTitle {
+  background: radial-gradient(circle at 80% 62%, #76adff4d, transparent 47%), #477aca1f;
+}
+.craftCards [data-project=sling] .craftTitle {
+  background: radial-gradient(circle at 80% 62%, #fe9e5d4a, transparent 47%), #b56c401f;
+}
+.phone .craftHead [data-ready-only] {
+  width: auto;
+  padding: 0 8px 0 12px;
+  gap: 7px;
+  margin-left: auto;
+  background: #78dec91c;
+  color: var(--highlight);
+  border-radius: 15px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.craftHead [data-ready-only] b {
+  background: #143439;
+  color: var(--highlight);
+  border-radius: 12px;
+  padding: 2px 6px;
+  font-size: 13px;
+}
+.phone .craftHead [data-ready-only][aria-pressed=true] {
+  color: #102e32;
+  background: var(--highlight);
+}
+.phone .craftHead [data-ready-only]:enabled:hover { box-shadow: inset 0 0 0 1px #b4f6e7 }
+.craftHead:has([data-ready-only][aria-pressed=true]) + .craftBody .craftCards article:not(:has([data-make]:enabled)) {
+  display: none;
+}
+@media (max-width: 420px) {
+  .craftHead { gap: 7px; padding-left: 9px; padding-right: 53px }
+  .phone .craftHead h2 { font-size: 17px }
+  .phone .craftHead [data-ready-only] { padding: 0 6px; gap: 5px; font-size: 12px }
+}
+@media (max-width: 355px) {
+  .craftHead { gap: 5px }
+  .phone .craftHead:has([data-ready-only]) h2 { font-size: 15px; letter-spacing: -.025em }
+  .craftHead [data-ready-only] b { padding-inline: 4px }
+}
