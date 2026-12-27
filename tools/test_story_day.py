@@ -97,7 +97,7 @@ def exercise(p):
     until(p, "s.grandma.visible && s.grandma.offer==='sew'")
     assert not state(p)['strand']['survey']
     p.keyboard.press('e')
-    until(p, 's.grandma.cloth?.inside')
+    until(p, 's.grandma.visits?.inside')
     p.keyboard.press('i')
     p.click('[data-today]')
     assert 'Alyonka' in p.locator('.collectionNote').first.inner_text()
@@ -138,7 +138,7 @@ if __name__ == '__main__':
                 localStorage[key+'discoveries.v1'] ??= '16384'
                 localStorage[key+'season'] ??= 'winter'
                 localStorage[key+'pocket.v1'] ??= JSON.stringify({
-                    neural:true, issued:true, care:{injury:{health:72,cut:true},dressings:1}, pack:true, kerchief:{met:true,tea:true},
+                    neural:true, issued:true, care:{injury:{health:72,cut:true},dressings:1}, pack:true, visits:{met:true,tea:true},
                     food:{alenka:2, buratino:3, karta:1, pogoda:1, kryuk:1, nitka:1}, dialParts:['kondensator'],
                     pairs:['rubber','felt'], shoes:'rubber', rockets:2, sparklers:3})""")
             exercise(visit(c, '?game=tuesday&lang=en'))

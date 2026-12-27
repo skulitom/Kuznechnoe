@@ -28,7 +28,7 @@ function loaded(t) {
   const saved = {
     neural: true, food: { karta: 1, pogoda: 1, kryuk: 1, nitka: 1 }, dialParts: ['kondensator', 'plata'],
     pack: true, pairs: ['rubber', 'studs', 'felt'], shoes: 'rubber', layers: ['hands', 'legs', 'coat'],
-    wearing: ['hands', 'legs', 'coat'], kerchief: { met: true }, clips: { watch: 'pogoda' },
+    wearing: ['hands', 'legs', 'coat'], visits: { met: true }, clips: { watch: 'pogoda' },
   }
   return pocket(undefined, () => ({ getItem: () => JSON.stringify(saved), setItem() {} }), null)
 }
@@ -52,7 +52,7 @@ test('each player sees their own face, hat and jacket on a posed copy of the sam
 test('the model wears the equipped layers and clips, and never duplicates an item drawn into a hand', t => {
   const bag = loaded(t)
   const kit = outfit({ helmet: 3 }, bag, 1)
-  assert.ok(kit.coat && kit.gloves && kit.gaiters && kit.kerchief && kit.pose.pack)
+  assert.ok(kit.coat && kit.gloves && kit.gaiters && kit.pose.pack)
   assert.equal(kit.pose.helmet, 3)
   const figure = dressedWalker(kit)
   for (const id of ['lens', 'light', 'karta', 'kryuk', 'nitka', 'pogoda']) assert.ok(figure.root.getObjectByName(id), id)
@@ -73,6 +73,13 @@ test('the model wears the equipped layers and clips, and never duplicates an ite
   const stowed = outfit({ flashlight: true }, bag, 1)
   assert.ok(!stowed.pose.torch)
   assert.ok(!stowed.gear.map)
+})
+
+test('an old visit does not add anything to the jacket in either inventory portrait', t => {
+  const bag = loaded(t), s = { pack: true }
+  const legacy = Object.assign(Object.create(bag), { kerchief: { met: true, tea: true, mark: true } })
+  assert.deepEqual(outfit(s, legacy, 0), outfit(s, bag, 0))
+  assert.equal(equipmentPortrait({ s, bag: legacy }), equipmentPortrait({ s, bag }))
 })
 
 test('the worn and inspected packs share the fitted receiver, without moving the player or borrowing a second deck', t => {

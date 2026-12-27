@@ -25,20 +25,20 @@ function visit(options = {}) {
   return { grandma, s, lines, run, bag }
 }
 
-test('the first morning starts with an invitation, and a sip in company counts as one toast', () => {
+test('a first morning greeting gets one invitation, and a sip in company counts as one toast', () => {
   const { grandma, s, bag, lines, run } = visit()
   s.watch = { day: 1 }
   s.tea = { breakfast: 3, boil: null }
   assert.ok(grandma.use('greet'))
   run(1)
   assert.deepEqual(lines, ['breakfast'])
-  assert.ok(bag.kerchief.met && !bag.kerchief.tea)
+  assert.ok(bag.visits.met && !bag.visits.tea)
   assert.ok(bag.takeBreakfast(glass))
   s.tea.breakfast = 2
   s.food = glass
   grandma.tasted(glass)
   grandma.tasted(glass)
-  assert.ok(bag.kerchief.tea)
+  assert.ok(bag.visits.tea)
   assert.deepEqual(lines, ['breakfast', 'askHook'])
 })
 
@@ -54,7 +54,7 @@ test('the breakfast reply follows the plate and does not toast a walker in anoth
   assert.ok(bag.takeBreakfast(glass))
   Object.assign(s, spot([2.1, -4.2]))
   grandma.tasted(glass)
-  assert.ok(!bag.kerchief.tea)
+  assert.ok(!bag.visits.tea)
 })
 
 test('personal answers take precedence over the gesture and repeated toasts stay quiet', () => {
@@ -89,7 +89,7 @@ test('a later glass gets a toast instead of repeating the old hook clue', () => 
   assert.deepEqual(lines, ['askHook', 'toast'])
 })
 
-test('showing a device before tea leaves room for the invitation and skips the redundant request', () => {
+test('showing a device before tea never starts an unsolicited follow-up', () => {
   for (const food of ['karta', 'kryuk']) {
     const { grandma, s, lines, run } = visit()
     s.food = food
@@ -97,15 +97,15 @@ test('showing a device before tea leaves room for the invitation and skips the r
     run(5)
     assert.deepEqual(lines, ['askQuarry'])
     run(1)
-    assert.deepEqual(lines, ['askQuarry', 'askKettle'])
+    assert.deepEqual(lines, ['askQuarry'])
     s.food = glass
     assert.ok(grandma.use('tea'))
     run(2)
-    assert.deepEqual(lines, ['askQuarry', 'askKettle', 'toast'])
+    assert.deepEqual(lines, ['askQuarry', 'toast'])
   }
 })
 
-test('an early glass, leaving, or a new morning cancels the follow-up', () => {
+test('no second line after a quick toast, leaving or a new morning', () => {
   for (const next of ['tea', 'leave', 'reset']) {
     const { grandma, s, lines, run } = visit()
     s.food = 'kryuk'
@@ -129,7 +129,7 @@ test('the workshop and a wound both allow a first visit without a greeting', () 
     s.workshopKnown = act === 'sew'
     assert.ok(grandma.use(act))
     run(8.5)
-    assert.deepEqual(lines, [act, 'askKettle'])
+    assert.deepEqual(lines, [act])
     s.bleeding = false
     s.food = glass
     assert.ok(grandma.use('tea'))
@@ -153,12 +153,12 @@ test('only the guest whose request was confirmed hears the answer, even on a rep
   host.run(.25)
   assert.deepEqual(guest.lines, ['askQuarry'])
   for (const visitor of [guest, other, host]) visitor.run(6)
-  assert.deepEqual(guest.lines, ['askQuarry', 'askKettle'])
+  assert.deepEqual(guest.lines, ['askQuarry'])
   assert.deepEqual(other.lines, [])
   assert.deepEqual(host.lines, [])
 })
 
-test('a passing greeting reaches a nearby guest once and a distant host stays out of earshot', () => {
+test('a passing wave stays silent for every walker', () => {
   const guest = visit({ guest: () => true, slot: () => 1 })
   const host = visit({ friends: () => [{ ...guest.s, slot: 1 }], send: guest.grandma.match })
   host.s.stairStep--
@@ -166,11 +166,11 @@ test('a passing greeting reaches a nearby guest once and a distant host stays ou
     host.run(.5)
     guest.run(.5)
   }
-  assert.deepEqual(guest.lines, ['wave'])
+  assert.deepEqual(guest.lines, [])
   assert.deepEqual(host.lines, [])
 })
 
-test('hush for a sleeping cat, a kind word while petting her and one comment on the quarry', () => {
+test('quiet company for the cat and only one comment on the quarry', () => {
   let mood = 'asleep'
   const { grandma, lines, run, s } = visit({ nyusha: () => mood })
   assert.ok(grandma.match('cat'))
@@ -184,16 +184,16 @@ test('hush for a sleeping cat, a kind word while petting her and one comment on 
     s.quarryPulse = false
     run(5)
   }
-  assert.deepEqual(lines, ['shush', 'stroke', 'pulse'])
+  assert.deepEqual(lines, ['pulse'])
 })
 
-test('only a successful pick in earshot gets a line', () => {
+test('foraging stays quiet even when someone is close enough to hear', () => {
   for (const [distance, picked] of [[2, true], [2, false], [12, true]]) {
     const { grandma, lines, run, s } = visit({ terrain: () => 26, gather: () => picked })
     Object.assign(s, grandmaTrail.at(-1), { stairStep: 0, y: 26 })
     s.x += distance
     assert.ok(grandma.match('gather'))
     run(6)
-    assert.deepEqual(lines, distance === 2 && picked ? ['gather'] : [])
+    assert.deepEqual(lines, [])
   }
 })

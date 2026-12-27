@@ -33,15 +33,15 @@ function observed(s, bag, keep) {
     ['Утром со мной вернулось надетое снаряжение. Поле заканчивается на подкладке карманов.',
       'I woke up wearing the gear I had on. The field stops at the pocket lining.'])
 
-  const cloth = bag.kerchief
-  note(cloth?.met, 'kerchief', 'window', ['Первый узелок', 'First knot'],
-    ['На платке вышито наше окно. С изнанки видны узелки.', 'Our window is stitched into the cloth. Little knots on the back.'])
-  note(cloth?.tea, 'kerchief', 'cups', ['Чай на двоих', 'Tea for two'],
-    ['У окна теперь два стакана. У бабушкиного вышит даже подстаканник.', 'Two glasses by the window now. Even the holder on Grandma’s is stitched in.'])
-  note(cloth?.mark, 'kerchief', 'thread', ['Знакомый шов', 'Familiar stitch'],
-    ['Бабушка узнала шов на крюке. На платке появилась метка 7–20.', 'Grandma knew the stitching on the hook. The cloth now bears a 7–20 mark.'])
-  note(cloth?.inside, 'kerchief', 'reverse', ['Изнанка', 'The other side'],
-    ['На изнанке ещё одна кухня. Бабушка говорит, что подшила дорогу к подъезду прямо в карту.', 'A second kitchen on the back. Grandma says she stitched the way to our front steps into the map.'])
+  const visits = bag.visits
+  note(visits?.met, 'grandma', 'window', ['Дома', 'At home'],
+    ['Бабушка дома. У Нюши в гостях, если спросить Нюшу.', 'Grandma’s home. Visiting Nyusha, according to Nyusha.'])
+  note(visits?.tea, 'grandma', 'cups', ['Чай на двоих', 'Tea for two'],
+    ['Выпили с бабушкой чаю. На её стакане старый подстаканник.', 'We had tea together. Grandma still uses that old metal glass holder.'])
+  note(visits?.mark, 'grandma', 'thread', ['Знакомая метка', 'A familiar mark'],
+    ['Бабушка узнала метку. Такую же видела у карьера на ящике.', 'Grandma recognised the mark. She saw another one on a box by the quarry.'])
+  note(visits?.inside, 'grandma', 'reverse', ['Домой', 'Home'],
+    ['Бабушка помнит, как на 7–20 отмечали обратный путь. На карте появился наш подъезд.', 'Grandma remembers how they marked the return trip at 7–20. Our front steps have a mark of their own.'])
 
   note(knows('slip') || bag.claimStage === 'slip', 'bin', 'slip', ['Без подписи', 'Unsigned slip'],
     ['Принято в 05:59. Отправлено в 06:01. Очень быстрая почта.', 'Received at 05:59. Posted at 06:01. Impressive service.'])

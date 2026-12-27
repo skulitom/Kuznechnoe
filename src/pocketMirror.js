@@ -119,7 +119,8 @@ function effects(s, bag, helmet) {
   if (s.padded) list.push([ShieldCheck, tr('Мягкая посадка', 'Soft landing'), tr('Подошвы смягчают падение.', 'Padded soles soften falls.')])
   for (const id of Object.keys(layerNames)) if (bag.layer(id)) list.push([ShieldCheck, tr(...layerNames[id]), tr(...layerNotes[id])])
   if (rangefinder(s)) list.push([Binoculars, tr('Дальномер', 'Rangefinder'), tr('Видны расстояния до опор, колец и друзей.', 'See distances to anchors, rings and friends.')])
-  if (bag.kerchief?.pocket) list.push([Bandage, tr('Бабушкин платок', 'Grandma’s handkerchief'), tr('Место для бинта', 'Dressing capacity') + ' +1'])
+  if (bag.visits?.pocket) list.push([Bandage, tr('Бинты · +1', 'Dressings · +1'),
+    tr('Бабушка показала, как сложить бинты, чтобы влез ещё один.', 'Grandma showed me how to fold the dressings to fit a spare.')])
   if (s.tied) list.push([ShieldCheck, tr('На страховке', 'On belay'), tr('Друг держит верёвку.', 'A friend holds your rope.')])
   if (s.onShoulders) list.push([Hand, tr('На плечах у друга', 'Riding on a friend’s shoulders')])
   return list
@@ -245,7 +246,7 @@ function wardrobe({ s, bag, slot, icon, helmet, hurt, resting }) {
     accessory('light', tr('Фонарь', 'Light'), Flashlight),
     accessory('watch', tr('Часы', 'Watch'), Watch),
     story() ? accessory('map', tr('Карта', 'Map'), MapPinned) :
-      ['pocket', Wallet, tr('Карман', 'Pocket'), null, tr('Сюда поместится сложенный платок.', 'A folded handkerchief would fit here.')],
+      ['pocket', Wallet, tr('Карман', 'Pocket'), null, ''],
     accessory('belt', tr('Пояс', 'Belt'), Link, loop),
     accessory('hip', tr('Бедро', 'Hip'), Link, loop),
     ...(bag.tokenOpen ? [['ear', Ear, tr('Ухо', 'Ear'), gear.ear && gearName('token'), '',
@@ -312,8 +313,6 @@ export function pocketMirror({ s, bag, aid, icon, slot, used }) {
       <h3>${tr('Снаряжение', 'Equipped')}</h3>
       <section class="mirrorGear">${gear.map(([shape, label, value]) =>
         `<div>${icon(shape, 17)}<span>${label}</span><b>${value}</b></div>`).join('')}
-        ${bag.kerchief ? `<div>${icon(Wallet, 17)}${tr('Бабушкин платок', 'Grandma’s handkerchief')}
-          <button data-mirror-cloth>${tr('Развернуть', 'Unfold')}</button></div>` : ''}
       </section>
       <h3>${tr('Бонусы', 'Active benefits')}</h3>
       <section class="mirrorNotes">${buffs.length ? rows(buffs) : `<small>${tr('Сейчас бонусов нет.', 'No active bonuses.')}</small>`}</section>

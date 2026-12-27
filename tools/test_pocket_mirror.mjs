@@ -73,7 +73,7 @@ test('show concurrent injuries, treatment and recovery even when one condition t
 test('the reflection matches the player and distinguishes upgrades on hand from active benefits', () => {
   const { s, bag, view } = visit({
     pairs: ['rubber', 'felt', 'studs'], fitted: ['felt', 'lens'], shoes: 'felt',
-    kerchief: { met: true, mark: true, tea: true },
+    visits: { met: true, mark: true, tea: true },
   })
   s.helmet = 2
   const html = view(1)
@@ -100,7 +100,7 @@ test('Explore keeps its normal equipment and ailments without story health or up
   assert.match(view(), /Grazed hand[\s\S]*Flashlight/)
   assert.match(view(), /data-wear="pocket"/)
   assert.doesNotMatch(view(), /data-wear="map"/)
-  assert.doesNotMatch(view(), /Health|Dressings|Street shoes|Inactive upgrades/)
+  assert.doesNotMatch(view(), /Health|Dressings|Street shoes|Inactive upgrades|handkerchief/)
   toggleLanguage()
   assert.match(view(), /Зеркальце/)
   assert.match(view(), /Сила рук[\s\S]*Ссадина[\s\S]*Фонарик/)
@@ -157,15 +157,18 @@ test('a clipped map and forecast have their own controls while the watch still s
   assert.doesNotMatch(view(), /data-equipped="(karta|pogoda)"/)
 })
 
-test('the kerchief can be unfolded from status and urgent treatment stays outside closed slots', () => {
+test('legacy visits grant the spare dressing without an item, and urgent treatment stays outside closed slots', () => {
   const { aid, view } = visit({ kerchief: { met: true, tea: true, mark: true } })
   aid.impact(12, 'stone')
   const rendered = view()
-  assert.match(rendered, /class="mirrorGear"[\s\S]*Grandma’s handkerchief[\s\S]*data-mirror-cloth/)
+  assert.equal(aid.capacity, 3)
+  assert.match(rendered, /Grandma showed me how to fold the dressings to fit a spare/)
+  assert.doesNotMatch(rendered, /handkerchief|data-mirror-cloth|data-kerchief/i)
   assert.equal(rendered.match(/data-bandage/g).length, 1)
   assert.ok(rendered.lastIndexOf('</details>') < rendered.indexOf('data-bandage'))
   toggleLanguage()
-  assert.match(view(), /Бабушкин платок[\s\S]*Развернуть/)
+  assert.doesNotMatch(view(), /платок|Развернуть|data-mirror-cloth/)
+  assert.match(view(), /Бабушка показала, как сложить бинты/)
   assert.match(view(), /Перевязать порез/)
 })
 

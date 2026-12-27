@@ -18,8 +18,8 @@ function read(browser, key) {
 // choosing a sky or assigning the starting binoculars a slot earns no row.
 function olderSave(browser) {
   const bag = read(browser, original + 'pocket.v1')
-  if (positive(bag?.steps) || bag?.kerchief?.met === true || bag?.pack === true || bag?.neural === true || bag?.hasToken === true ||
-    bag?.issued === true || foodIds.some(id => positive(bag?.food?.[id])) ||
+  if (positive(bag?.steps) || (bag?.visits ?? bag?.kerchief)?.met === true || bag?.pack === true ||
+    bag?.neural === true || bag?.hasToken === true || bag?.issued === true || foodIds.some(id => positive(bag?.food?.[id])) ||
     Array.isArray(bag?.notes?.devices) && bag.notes.devices.some(isDevice)) return true
   const town = read(browser, original + 'town.v1')
   return typeof town?.doors === 'string' && /^[012]+$/.test(town.doors) && /[12]/.test(town.doors) ||

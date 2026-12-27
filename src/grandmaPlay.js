@@ -4,11 +4,11 @@ import { story } from './gameMode.js'
 import { grandmaForage } from './grandmaForage.js'
 import { breakfastCue } from './grandmaLines.js'
 import { grandmaPick } from './grandmaOutdoors.js'
-import { grandmaBlocked, grandmaPath, grandmaPrevious, grandmaSees, grandmaStops as stops } from './grandmaPaths.js'
+import { grandmaBlocked, grandmaPath, grandmaPrevious, grandmaSees, grandmaStops as stops, grandmaTraffic } from './grandmaPaths.js'
 import { grandmaSync } from './grandmaSync.js'
 import { powered } from './powerCut.js'
 import { flatRoom } from './stairPlan.js'
-import { bun, glass, hot, spot } from './teaPlan.js'
+import { glass, hot, spot } from './teaPlan.js'
 
 const { abs, atan2, cos, hypot, min, max, sin, PI } = Math
 const arc = a => atan2(sin(a), cos(a))
@@ -37,24 +37,26 @@ const byPillow = p => distance(p, pillow) < .45
 const responses = { greet: 'wave', show: 'point', tea: 'offer', help: 'offer', sew: 'mend' }
 
 // The walker in the bed still has to be able to get up with a single press.
-export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyusha = () => 'resting', friends = () => [], guest = () => false, slot = () => 0, reduced, send, ask,
+export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = () => 'resting', friends = () => [], guest = () => false, slot = () => 0, reduced, send, ask,
   terrain, feet = () => s.y, gather, leave }) {
   const pose = s.grandma = {}
   const outing = terrain && grandmaForage({ s, pose, terrain, feet, friends, gather, leave, reduced })
   let route, previous, dwell, next, interruption, attention, greeting, nearby, resting, listening
   let hour, rain, power, boiling, cooking, pulse, waiting, watched, clock, lastAct
   let visiting, bedside, stroking
+  const traffic = grandmaTraffic()
+  let yielding, retry, crowded
   const inFlat = () => s.mode === 'walk' && s.stairStep === flatStep && flatRoom(s.x, s.z)
   const here = p => p ? !p.hid && !p.lying && p.busy !== 'away' && floor(p) : inFlat() && !s.hid && !s.seat?.lying
   const atHome = () => inFlat() || friends().some(p => p.busy !== 'away' && floor(p))
   // Each walker hears nearby gestures. Personal replies wait for the
   // confirmation that changes this walker's bag, even on a guest's page.
   const repeat = new Map()
-  let elapsed = 0, quietUntil = 0, invitation
+  let elapsed = 0, quietUntil = 0
   function say(key, reply = false) {
     if (!speak || !story() || !reply && elapsed < quietUntil || elapsed < repeat.get(key)) return
     if (distance(s, pose) >= 3.8) return
-    if (key === 'gather' ? abs(feet() - pose.y) > 1.5 : !here(null) || !grandmaSees(pose, s)) return
+    if (!here(null) || !grandmaSees(pose, s)) return
     repeat.set(key, key === 'pulse' ? Infinity : elapsed + (reply ? 12 : 60))
     quietUntil = elapsed + 5
     speak(key)
@@ -64,6 +66,9 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
     friends().some(p => p.lying && floor(p) && byPillow(p))
   function resume() {
     route = []
+    traffic.update([], 0)
+    yielding = false
+    retry = crowded = 0
     previous = grandmaPrevious(pose)
     dwell = s.timeOfDay === 'night' ? 0 : pose.stop === 'cat' ? catVisit : 8
     visiting = bedside = 0
@@ -81,7 +86,6 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
   function reset() {
     outing?.reset()
     repeat.clear()
-    invitation = undefined
     quietUntil = 0
     const { x, y, z, yaw } = stops.bedroom
     Object.assign(pose, { x, y, z, yaw, stop: 'bedroom', turn: 0, tilt: 0, walk: 0,
@@ -139,29 +143,23 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
   }
   function acknowledge(act) {
     if (act === 'help' && !aid.receive()) return
-    const before = bag.kerchief
-    const cloth = bag.stitch(act)
-    const pocket = cloth?.pocket && !before?.pocket
+    const before = bag.visits
+    const visits = bag.rememberGrandma(act)
+    const pocket = visits?.pocket && !before?.pocket
     if (pocket) aid.enlarge()
     changed(act, pocket)
-    // A visitor can skip the greeting by arriving with something in hand.
-    // Let the reply finish before offering tea to anyone still here.
     if (act === 'tea') {
-      const speaking = elapsed < invitation || elapsed < repeat.get('askHook')
-      invitation = undefined
-      const toast = before?.tea || before?.mark
-      if (!toast || !speaking) say(toast ? 'toast' : 'askHook', true)
+      if (!before?.tea && !before?.mark) say('askHook', true)
+      else if (elapsed >= quietUntil) say('toast', true)
       return
     }
-    const offer = breakfastCue(s, bag) ?? 'askKettle'
-    const cue = act === 'show' ? 'askQuarry' : act === 'greet' ? offer : act
+    const cue = act === 'show' ? 'askQuarry' : act === 'greet' ? breakfastCue(s, bag) ?? 'askKettle' : act
     say(cue, true)
-    if (speak && !cloth?.tea && !repeat.has(offer)) invitation = elapsed + (act === 'sew' ? 8 : 5.5)
   }
   function target() {
     if (!story() || s.binoculars || s.jump || s.wave || !near(null)) return
     // Only the first toast can take the place of standing up at the table.
-    if (s.seat && (!atTable(s) || bag.kerchief?.tea)) return
+    if (s.seat && (!atTable(s) || bag.visits?.tea)) return
     const d = distance(pose, s)
     if (d <= .3) return
     const across = abs(arc(bearing(pose, s) - s.yaw))
@@ -169,12 +167,13 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
     const pitch = max(0, atan2(up - 1.54, d) - s.pitch, s.pitch - atan2(up - .83, d))
     const off = hypot(max(0, across - atan2(.21, d)), pitch)
     if (off > .16 || across > 1) return
-    const cloth = bag.kerchief
+    const visits = bag.visits
     const act = aid.status().bleeding ? 'help'
-      : tea(s) && !cloth?.tea ? 'tea'
-      : device(s) && !cloth?.mark ? 'show'
-      : canAsk() && !cloth?.inside ? 'sew'
-      : tea(s) ? 'tea' : !cloth ? 'greet' : 'read'
+      : tea(s) && !visits?.tea ? 'tea'
+      : device(s) && !visits?.mark ? 'show'
+      : canAsk() && !visits?.inside ? 'sew'
+      : tea(s) ? 'tea' : !visits?.met ? 'greet' : null
+    if (!act) return
     return { kind: 'grandma', what: act, off, at: { x: pose.x, y: level + 1.22, z: pose.z } }
   }
   // Leave the aisle to someone carrying a hot pot. Always reach the next
@@ -182,13 +181,12 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
   function choose(visitors) {
     const list = hour === 'night' && taken() ? ['bedroom'] : routines[hour] ?? routines.daytime
     const busy = visitors.some(p => !seated(p) && flatRoom(p.x, p.z) === 'kitchen')
-    if (busy && stops[interruption]?.room === 'kitchen') interruption = 'cupboard'
     for (let i = 0; i <= list.length; i++) {
       const name = interruption || list[next++ % list.length]
       interruption = undefined
-      if (busy && stops[name].room === 'kitchen' || visitors.some(p => distance(stops[name], p) < .62)) continue
+      if (busy && stops[name].room === 'kitchen' || traffic.crowded(stops[name])) continue
       if (name === pose.stop) break
-      const path = grandmaPath(pose.stop, name, s.fort?.list)
+      const path = grandmaPath(pose.stop, name, s.fort?.list, traffic.open)
       if (!path.length) continue
       route = path
       return
@@ -201,6 +199,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
         // Look in on the sleeper in the study before going to bed.
         hour = 'night'
         route = []
+        yielding = false
         greeting = nearby = next = listening = dwell = 0
         interruption = 'bedroom'
       }
@@ -226,7 +225,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
     const invited = visitors.some(atTable)
     if (invited && !waiting) interruption = 'table'
     waiting = invited
-    if (interruption) {
+    if (interruption && !yielding) {
       route = []
       dwell = 0
     }
@@ -238,18 +237,39 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
     pulse = !!s.quarryPulse
     listening = max(0, listening - dt)
   }
+  function makeRoom() {
+    if (retry > 0) return
+    retry = .45
+    const path = traffic.aside(pose, previous, s.fort?.list)
+    if (!path.length) return
+    if (distance(pose, stops[pose.stop]) > .001) {
+      const end = path.shift()
+      if (end.name !== pose.stop) previous = pose.stop
+      pose.stop = end.name
+    }
+    route = path
+    yielding = true
+    dwell = 0
+  }
   function move(dt, visitors) {
     let goal = stops[pose.stop], d = distance(pose, goal)
     if (d < .001) {
       if ((dwell -= dt) > 0) return
       if (!route.length) choose(visitors)
       if (!route.length) return
+      if (!yielding && !traffic.open(pose, route[0])) {
+        makeRoom()
+        return
+      }
       previous = pose.stop
       goal = route.shift()
       pose.stop = goal.name
       d = distance(pose, goal)
+    } else if (!yielding && !traffic.open(pose, goal)) {
+      makeRoom()
+      return
     }
-    const by = bearing(pose, goal), step = min(d, .86 * dt)
+    const by = bearing(pose, goal), step = min(d, (yielding ? 1.12 : .86) * dt)
     const x = pose.x + step * sin(by), z = pose.z + step * cos(by)
     if (grandmaBlocked(x, z, s.fort?.list) || visitors.some(p =>
       distance(p, { x, z }) < .58 && distance(p, pose) > distance(p, { x, z }))) {
@@ -258,6 +278,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
         previous = goal.name
       } else if (previous) pose.stop = previous
       route = []
+      yielding = false
       dwell = 3
       return
     }
@@ -265,8 +286,11 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
     pose.z = z
     pose.stride = (pose.stride + step * 2 * PI / .91) % (2 * PI)
     if (d <= step + .001 && !route.length) {
-      dwell = goal.name === 'cat' ? catVisit : goal.room === 'kitchen' ? 9 : 14
-      bedside = stroking = 0
+      dwell = yielding ? 12 : goal.name === 'cat' ? catVisit : goal.room === 'kitchen' ? 9 : 14
+      yielding = false
+      // When joining a visitor, give them the first turn with Nyusha.
+      bedside = goal.name === 'cat' && visitors.some(p => flatRoom(p.x, p.z) === 'nyusha') ? -3 : 0
+      stroking = 0
     }
     return by
   }
@@ -292,13 +316,14 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
     }
     const home = atHome()
     if (pose.act === 'sleep') return sleep(dt, home)
-    const leaving = outing?.due(dt, home, bag?.kerchief)
+    const leaving = outing?.due(dt, home, bag?.visits)
     if (!home && !leaving && !(s.timeOfDay === 'night' && s.mode === 'walk')) {
       visiting = 0
       return false
     }
     const visitors = friends().filter(here)
     if (here(null)) visitors.unshift(s)
+    traffic.update(visitors, dt)
     observe(dt, visitors)
     if (leaving) {
       if (pose.stop === 'hall' && distance(pose, stops.hall) < .001) {
@@ -338,15 +363,22 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
     }
     const who = attention?.who
     const focus = who == null ? watched : who === slot() ? s : visitors.find(p => p.slot === who)
-    const engaged = watched && pose.act !== 'stroke' && !(atTable(watched) && route.length) &&
-      distance(pose, watched) < 2.45 && nearby < (tea(watched) || device(watched) ? 10 : 4)
+    const passing = route.length || distance(pose, stops[pose.stop]) > .01
+    const engaged = !passing && watched && pose.act !== 'stroke' &&
+      distance(pose, watched) < 2.45 && nearby < (tea(watched) || device(watched) ? 10 : 3)
+    // Let somebody lean in to stroke the cat and give them the bedside
+    // if they stay. Elsewhere step aside as soon as paths converge.
+    retry -= dt
+    crowded = traffic.crowded(pose) ? crowded + dt : 0
+    if (!yielding && who == null && crowded > (pose.stop === 'cat' ? 1.2 : 0)) makeRoom()
+    const waveOnMove = passing && who == null && attention?.act === 'wave'
+    const by = yielding || waveOnMove || !attention && !engaged && !listening ? move(dt, visitors) : undefined
     const stop = stops[pose.stop]
-    const by = !attention && !engaged && !listening ? move(dt, visitors) : undefined
     const walking = by !== undefined
     const still = !walking && distance(pose, stop) < .02
     const at = who != null ? focus : attention?.station ?? focus
     let yaw = by ?? stop.yaw
-    if (at && (attention || engaged)) yaw = bearing(pose, at)
+    if (!walking && at && attention && !waveOnMove) yaw = bearing(pose, at)
     const speed = 3.2 * dt
     pose.yaw = arc(pose.yaw + max(-speed, min(speed, arc(yaw - pose.yaw))))
     const settled = still && !route.length && abs(arc(stop.yaw - pose.yaw)) < .08
@@ -355,7 +387,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
       return true
     }
     const withCat = settled && pose.stop === 'cat' && !attention && !engaged && !listening
-    const look = focus && !withCat && !listening && (attention || nearby < 6)
+    const look = !walking && focus && !withCat && !listening && (attention || nearby < 4)
     const turn = look ? arc(bearing(pose, focus) - pose.yaw) : 0
     const tilt = withCat ? .42 : look ?
       atan2(1.38 - (seated(focus) ? 1.08 : 1.65 - (focus.crouch || 0)), max(.4, distance(pose, focus))) : 0
@@ -383,13 +415,11 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
     ...shared, target, wave,
     tasted(id) {
       if (!story() || s.watch?.day !== 1 || !near(null)) return
-      if (id === bun && (bag.breakfast & 2)) say('bite')
       // A first sip together is the same toast as raising the glass by hand.
-      if (id === glass && (bag.breakfast & 1) && !bag.kerchief?.tea && tea(s)) shared.use('tea')
+      if (id === glass && (bag.breakfast & 1) && !bag.visits?.tea && tea(s)) shared.use('tea')
     },
     use(act) {
       if (act !== target()?.what) return false
-      if (act === 'read') return read()
       return shared.use(act)
     },
     step(dt) {
@@ -404,21 +434,12 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, read, changed, nyu
         if (guest()) gather(grandmaPick)
         if (visible && leg.gathering) {
           sound('pluck', pose, .4)
-          if (lastAct === 'gather') say('gather')
         }
       }
       const update = visible !== pose.visible
       pose.visible = visible
-      if (invitation !== undefined) {
-        if (!near(null)) invitation = undefined
-        else if (elapsed >= invitation) {
-          invitation = undefined
-          if (!tea(s)) say(breakfastCue(s, bag) ?? 'askKettle', true)
-        }
-      }
       if (visible && s.quarryPulse && pose.act === 'listen' && !repeat.has('pulse')) say('pulse')
       if (visible && pose.act !== lastAct) {
-        if (pose.act === 'wave' || pose.act === 'shush' || pose.act === 'stroke') say(pose.act)
         if (pose.act === 'offer') sound(pose.cup ? 'clink' : 'rip', pose, .36)
         if (pose.act === 'mend') sound('rip', pose, .22)
         if (pose.act === 'point') sound('pickup', pose, .32)

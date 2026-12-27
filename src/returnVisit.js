@@ -25,7 +25,7 @@ const home = { id: 'home', shortRu: 'Домой', name: 'Home', walk: stairPoint
 export const mapEquipped = bag => story() && bag.neural && bag.portions(mapperId) > 0 && bag.wornTools().map === mapperId
 
 function learned(id, bag) {
-  if (id === home.id) return bag.kerchief?.inside ? home : undefined
+  if (id === home.id) return bag.visits?.inside ? home : undefined
   if (id === bench.id) return bag.weighbill && bag.stampCount ? bench : undefined
   const top = summits.get(id)
   if (top) return bag.stamped?.includes(top.summit) ? top : undefined

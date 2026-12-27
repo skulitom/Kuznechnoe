@@ -8,8 +8,6 @@ import { inventoryGrid, inventoryDrag, sizeCards, placeMenu, inspectionTarget } 
 import { daySheet } from './daySheet.js'
 import './collection.css'
 import { improvements } from './retrofit.js'
-import { kerchiefCard, turnCloth } from './kerchief.js'
-import { breakfastCue } from './grandmaLines.js'
 import { dayContext } from './questTracker.js'
 import { showWatch } from './storyClock.js'
 import { gearCells, pocketMirror } from './pocketMirror.js'
@@ -251,7 +249,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, reduced, aid, returnTo, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, listen, hearing = () => true }) {
+export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, reduced, aid, returnTo, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true }) {
   let page, basePage, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
   const isOpen = () => modal.open && modal.classList.contains('phone')
@@ -280,8 +278,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
     const heading = (Math.round(Math.atan2(dx, -dz) * 4 / Math.PI) + 8) % 8
     return metres <= 2 ? tr('Рядом', 'Nearby') : amount(Math.round(metres)) + tr(' м', ' m') + (s.watch && !s.neural ? '' : ' · ' + winds()[heading])
   }
-  // Only replace the readout when it changes. Leave numbered pockets,
-  // a drag in progress and the current side of the cloth alone.
+  // Only replace the readout when it changes. Leave numbered pockets and any drag in progress alone.
   let lastMirror, cardSize
   const preview = previewWalker({ s, bag, slot, reduced })
   const detail = node => node?.dataset.wear ? '[data-wear="' + node.dataset.wear + '"]' : '.mirrorStatus'
@@ -301,7 +298,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
         const row = active.closest('.mirrorWear')
         const key = ['clip', 'layer', 'light', 'draw', 'inspect', 'use', 'examine'].find(k => active.hasAttribute('data-' + k))
         focus = detail(row) + (key ? ' [data-' + key + '="' + active.getAttribute('data-' + key) + '"]' : ' summary')
-      } else focus = active.hasAttribute('data-mirror-cloth') ? '[data-mirror-cloth]' : '[data-bandage]'
+      } else focus = '[data-bandage]'
     }
     const list = panel.parentNode, top = list.scrollTop, offset = panel.scrollTop
     panel.innerHTML = html
@@ -325,7 +322,6 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
     if (modal.querySelector('[data-inspection][data-item=token]')) return
     showWatch(modal, s, bag)
     if (page === 'inventory') {
-      if (listen) for (const button of modal.querySelectorAll('[data-listen]')) button.disabled = !hearing()
       const slip = modal.querySelector('.daySlip')
       if (slip) {
         if (shownContext !== context()) return refresh()
@@ -483,7 +479,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
       ${canFit && !fitted ? `<div class="itemActions"><button data-retrofit="${id}">${label}</button></div>` : ''}
     </section>`
   }
-  let clothOpen = false, entries = []
+  let entries = []
   function fieldNote(worn) {
     if (!s.neural || !s.watch || !bag.knows('carry')) return ''
     return `<small class="fieldState">${worn
@@ -535,7 +531,6 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
       : keyed ? tr('ПКМ — действия · R — осмотреть · Двойной щелчок — взять', 'Right-click for actions · R to inspect · Double-click to take')
       : tr('Перетаскивай вещи между сумкой и снаряжением.', 'Drag items between your bag and equipment.')
     const bench = workshop()
-    const cloth = clothOpen && kerchiefCard(bag.kerchief, !!s.tea?.cups.at(-1), listen, breakfastCue(s, bag))
     return `<div class="inventoryMirror"></div>
       <section class="inventoryBag" aria-label="${title}">
         <div class="packMeter">${icon(Backpack, 20)}<b>${title}</b>
@@ -544,7 +539,6 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
         </div>
         <div class="slots">${cells.join('')}</div>
         ${bench ? `<div class="fieldNotes">${bench}</div>` : `<small class="slotHint">${note}</small>`}
-        ${cloth ? menuPanel(cloth, '', tr('Бабушкин платок', 'Grandma’s handkerchief')) : ''}
       </section>`
   }
   // Generate only the actions for the requested cell, on demand.
@@ -749,8 +743,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
   function closeActions(focus = true) {
     const menu = modal.querySelector('.itemMenu')
     if (!menu) return false
-    const target = clothOpen ? modal.querySelector('.mirrorStatus summary') : cell(menu.dataset.actions)
-    clothOpen = false
+    const target = cell(menu.dataset.actions)
     menu.remove()
     if (focus) target?.focus({ preventScroll: true })
     return true
@@ -806,26 +799,18 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
     if (previous && pos != null) bag.moveCells([previous, pos])
     if (place === 'light') flashlightButton?.()
     gearChanged?.()
-    planning = clothOpen = false
+    planning = false
     chosen = id ?? previous
     const top = modal.querySelector('.phoneList').scrollTop
     render('inventory', detail(row) + ' summary')
     modal.querySelector('.phoneList').scrollTop = top
     return true
   }
-  function readCloth() {
-    if (!isOpen()) open('inventory')
-    modal.querySelector('.inventoryMirror details[open]')?.removeAttribute('open')
-    planning = false
-    clothOpen = true
-    render('inventory')
-    modal.querySelector('[data-kerchief]')?.focus({ preventScroll: true })
-  }
   function open(view = 'home') {
     if (isOpen()) return render(view, view === 'inventory' ? '.slot[aria-pressed=true]' : undefined)
     if (modal.open) return
     basePage = view
-    planning = clothOpen = false
+    planning = false
     // Start from what is in your hand.
     chosen = undefined
     chosenAt = 0
@@ -881,7 +866,6 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
       if (to.dataset.item) moves.push([to.dataset.item, position(from)])
       bag.moveCells(...moves)
       chosen = id
-      clothOpen = false
       render('inventory', `[data-item="${id}"]`)
     })
     root.addEventListener('toggle', event => {
@@ -973,12 +957,6 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
         return toggleItem(b.dataset.draw)
       }
       if (b.dataset.layer) return applyWear(b.dataset.layer, bag.layer(b.dataset.layer) ? null : b.dataset.layer)
-      if (b.hasAttribute('data-mirror-cloth')) return readCloth()
-      if (b.hasAttribute('data-kerchief')) {
-        turnCloth(b)
-        return sizeInventory(root)
-      }
-      if (b.dataset.listen) return hearing() && listen?.(b.dataset.listen, b)
       if (b.hasAttribute('data-bandage')) {
         if (aid?.bandage()) reflect()
         return
@@ -1095,7 +1073,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
       }
       return
     }
-    if (plain && e.code === 'KeyR' && inspectItem && !clothOpen) {
+    if (plain && e.code === 'KeyR' && inspectItem) {
       e.preventDefault()
       const menu = modal.querySelector('.itemMenu')
       if (!menu && modal.querySelector('[data-inspect-token]:enabled:is(:hover,:focus-visible)')) return examine('token')
@@ -1104,7 +1082,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
         ?? e.target?.closest?.('.slot[data-item], .mirrorWear summary[data-equipped]') ?? modal.querySelector('.mirrorWear[open] summary')
       return examine(inspectionTarget(entries, menu?.dataset.actions ?? chosen, tile?.dataset, variant?.dataset.variant))
     }
-    if (plain && e.code === 'KeyZ' && !clothOpen) {
+    if (plain && e.code === 'KeyZ') {
       const place = entries.find(i => i.slot === chosen)
       if (place?.id === deckId && bag.receiver) return
       if (place && place.items.length === 1 && !place.wear && (place.count !== 0 || place.held) && s.mode === 'walk') {
@@ -1144,7 +1122,6 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
   }
   return {
     open,
-    readCloth,
     close,
     back,
     won: id => fresh.add(id),

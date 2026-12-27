@@ -36,42 +36,25 @@ def exercise(p, host=None):
         since = state(host)['grandma']['time']
         until(host, f's.grandma.time > {since + .35}')
     p.keyboard.press('e')
-    until(p, "s.grandma.offer==='read'")
-    p.keyboard.press('e')
-    card = p.locator('.kerchief')
-    card.wait_for()
-    before = card.locator('.linen:visible').text_content()
-    card.locator('[data-kerchief]').click()
-    assert card.locator('.linen:visible').text_content() != before
-    p.keyboard.press('Escape')
-    card.wait_for(state='hidden')
-    assert state(p)['phone']['page'] == 'inventory'
-    p.keyboard.press('Escape')
-    print('Both sides visible', flush=True)
+    until(p, "s.grandma.visits?.met && !s.grandma.offer")
+    assert not p.locator('dialog[open]').count()
     for item, act, flag in [('home-tea', 'tea', 'tea'), ('kryuk', 'show', 'pocket')]:
         carry(p, item)
         until(p, f"s.grandma.offer==='{act}'")
         since = state(p)['grandma']['time']
         until(p, f's.grandma.time > {since + .8}')
         p.keyboard.press('e')
-        until(p, f's.grandma.cloth?.{flag}')
+        until(p, f's.grandma.visits?.{flag}')
         if host:
             until(host, "s.grandma.act==='" + ('offer' if act == 'tea' else 'point') + "'")
     assert state(p)['condition']['dressings'] == 3
     p.keyboard.press('i')
     p.click('.mirrorStatus summary')
-    unfold = p.locator('[data-mirror-cloth]')
-    unfold.focus()
-    unfold.click()
-    card.wait_for()
-    card.scroll_into_view_if_needed()
-    assert card.locator('.itemActions small').is_visible()
-    print('Pocket enlarged', flush=True)
+    assert not p.locator('[data-mirror-cloth], [data-kerchief]').count()
+    print('Grandma remembers the visit, with no gift or extra menu', flush=True)
 
 
 def nyusha(p, host=None):
-    p.keyboard.press('Escape')
-    p.wait_for_selector('.kerchief', state='hidden')
     p.keyboard.press('Escape')
     p.wait_for_selector('dialog[open]', state='hidden')
     # Leave the path from the sofa clear. The room has three separate targets.
@@ -109,7 +92,7 @@ def invite(pw, c):
         for w in (host, guest):
             until(w, "t.status==='connected' && !!t.friend")
         exercise(guest, host)
-        assert not state(host)['grandma']['cloth']
+        assert not state(host)['grandma']['visits']
         assert state(host)['condition']['dressings'] == 2
         print('Independent progress', flush=True)
         nyusha(guest, host)

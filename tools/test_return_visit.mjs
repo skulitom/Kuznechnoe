@@ -72,7 +72,7 @@ test('a shared pin and a friend’s device never grant a personal teleport', () 
 })
 
 test('neither a carried map nor a token enables travel before installation', () => {
-  const { bag, s, player } = visit({ food: { [mapperId]: 1 }, visited: ['station'], kerchief: { met: true, inside: true } })
+  const { bag, s, player } = visit({ food: { [mapperId]: 1 }, visited: ['station'], visits: { met: true, inside: true } })
   s.watch = {}
   s.food = mapperId
   assert.equal(bag.wornTools().map, mapperId)
@@ -132,10 +132,10 @@ test('inventory lists only visited destinations, with distinct names for the two
 
 test('a personal shortcut lasts through morning and requires a map in this bag', () => {
   const { bag } = visit({ neural: true, food: { [mapperId]: 1 } })
-  bag.stitch('tea')
-  bag.stitch('show')
+  bag.rememberGrandma('tea')
+  bag.rememberGrandma('show')
   assert.equal(returnStop('home', bag), undefined)
-  bag.stitch('sew')
+  bag.rememberGrandma('sew')
   bag.nextDay({ gear: true, limit: 0 })
   assert.equal(returnStop('home', bag)?.id, 'home')
   const { bag: restored } = visit(bag.state())
@@ -147,7 +147,7 @@ test('a personal shortcut lasts through morning and requires a map in this bag',
   assert.equal(returnStop('home', bag), undefined)
 })
 
-test('returning home faces the front door and leaves room for four walkers outside', () => {
+test('an old home shortcut still faces the door and leaves room for four walkers outside', () => {
   const { bag, player } = visit({ neural: true, food: { [mapperId]: 1 }, kerchief: { met: true, inside: true } })
   const [x, z] = stairPoint(stairEntry.x, stairEntry.w)
   const others = []

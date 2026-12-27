@@ -7,8 +7,6 @@ import { play } from '../src/gameMode.js'
 import { grandmaPlay } from '../src/grandmaPlay.js'
 import { grandmaView } from '../src/grandmaView.js'
 import { grandmaStops, isGrandmaPosition } from '../src/grandmaPaths.js'
-import { kerchiefCard } from '../src/kerchief.js'
-import { toggleLanguage } from '../src/language.js'
 import { pocket } from '../src/pocket.js'
 import { boilTime, glass, spot } from '../src/teaPlan.js'
 
@@ -24,7 +22,7 @@ function visit(data = {}, nyusha) {
   const effects = [], sound = id => effects.push(id), bag = load(), aid = firstAid({ s, bag, sound })
   const actions = []
   const grandma = grandmaPlay({ s, bag, aid, sound, nyusha, eye: () => s.y + (s.seat ? 1.31 : 1.66), friends: () => [], slot: () => 0,
-    changed: (act, pocket) => actions.push([act, !!pocket]), read: () => actions.push(['read']) })
+    changed: (act, pocket) => actions.push([act, !!pocket]) })
   const g = s.grandma
   s.yaw = Math.atan2(s.x - g.x, s.z - g.z)
   const advance = seconds => {
@@ -38,7 +36,7 @@ function visit(data = {}, nyusha) {
   return { actions, advance, aid, bag, doIt, effects, g, grandma, load, s }
 }
 
-test('wake, wave, treat a new wound and read, without taking away an exit or using the walker’s dressing', () => {
+test('wake, wave, treat a new wound without another prompt, without taking away an exit or using the walker’s dressing', () => {
   const { actions, advance, aid, bag, doIt, g, grandma, s } = visit()
   s.seat = { lying: true, woken: true }
   advance(1)
@@ -49,8 +47,8 @@ test('wake, wave, treat a new wound and read, without taking away an exit or usi
   assert.equal(g.act, 'wave')
   doIt('greet')
   assert.deepEqual(actions, [['greet', false]])
-  assert.equal(bag.kerchief.days, 0)
-  doIt('read')
+  assert.ok(bag.visits.met && !('days' in bag.visits))
+  assert.ok(!grandma.target() && !grandma.use('read'))
   aid.impact(12, 'stone')
   assert.ok(aid.status().bleeding)
   doIt('help')
@@ -62,7 +60,7 @@ test('wake, wave, treat a new wound and read, without taking away an exit or usi
   assert.ok(!grandma.use('sew'))
   assert.ok(!grandma.use('tea'))
   assert.ok(!grandma.use('show'))
-  assert.deepEqual(actions, [['greet', false], ['read'], ['help', false]])
+  assert.deepEqual(actions, [['greet', false], ['help', false]])
   s.yaw += Math.PI
   assert.ok(!grandma.target())
   s.yaw -= Math.PI
@@ -72,12 +70,10 @@ test('wake, wave, treat a new wound and read, without taking away an exit or usi
   assert.ok(!g.visible)
 })
 
-test('both orders of the keepsake, including a second way in, leave exactly one extra slot after a reload', () => {
+test('both orders of the conversation, including a second way in, leave exactly one extra slot after a reload', () => {
   for (const order of [['tea', 'show'], ['show', 'tea'], ['sew', 'tea'], ['tea', 'sew']]) {
     const { actions, aid, bag, doIt, load, s } = visit()
-    assert.equal(kerchiefCard(bag.kerchief), '')
-    bag.stitch('dawn')
-    assert.ok(!bag.kerchief)
+    assert.ok(!bag.visits)
     aid.impact(12, 'stone')
     assert.ok(aid.bandage())
     for (const act of order) {
@@ -96,36 +92,22 @@ test('both orders of the keepsake, including a second way in, leave exactly one 
     assert.equal(again.status().dressings, 2)
     again.refill()
     assert.equal(again.status().dressings, 3)
-    const back = load()
-    back.stitch('dawn')
     const last = load()
-    assert.deepEqual(last.kerchief, { ...bag.kerchief, days: 1 })
+    assert.deepEqual(last.visits, bag.visits)
     const fresh = firstAid({ s, bag: last, sound() {} })
     fresh.dawn()
     assert.equal(fresh.status().dressings, 3)
-    const card = kerchiefCard(last.kerchief)
-    assert.match(card, /data-kerchief/)
-    assert.equal(card.match(/<svg /g).length, 2)
-    toggleLanguage()
-    assert.notEqual(kerchiefCard(last.kerchief), card)
-    toggleLanguage()
   }
 })
 
 test('a discovery from an earlier day can be discussed at home after the switches reset', () => {
   const { bag, doIt, grandma, load, s } = visit({ kerchief: { met: true, tea: true, days: 1 } })
-  assert.equal(grandma.target().what, 'read')
+  assert.ok(!grandma.target())
   s.workshopKnown = true
   doIt('sew')
-  assert.ok(load().kerchief.inside)
-  assert.ok(load().kerchief.pocket)
-  assert.equal(grandma.target().what, 'read')
-  assert.match(kerchiefCard(bag.kerchief), /карте/)
-  toggleLanguage()
-  assert.match(kerchiefCard(bag.kerchief), /way home/)
-  assert.match(kerchiefCard(bag.kerchief, true), /one glass each/)
-  assert.doesNotMatch(kerchiefCard(bag.kerchief, false), /one glass each/)
-  toggleLanguage()
+  assert.ok(load().visits.inside)
+  assert.ok(load().visits.pocket)
+  assert.ok(!grandma.target())
 })
 
 test('the host validates a visitor’s request against the shared discovery, with no change to the host’s pocket', () => {
@@ -137,22 +119,22 @@ test('the host validates a visitor’s request against the shared discovery, wit
   assert.equal(grandma.requested(request, { ...visitor, x: s.x + 20 }, 1), false)
   assert.ok(grandma.requested(request, visitor, 1))
   assert.equal(grandma.requested(request, visitor, 1), false)
-  assert.ok(!bag.kerchief)
+  assert.ok(!bag.visits)
 })
 
 test('ignore malformed or unearned inventory fields, keep Explore separate', () => {
   const { bag, aid, load } = visit({ kerchief: { met: true, mark: 1, tea: 'yes', days: 100, pocket: true }, care: { dressings: 3 } })
-  assert.equal(bag.kerchief.days, 0)
-  assert.ok(!bag.kerchief.pocket)
+  assert.ok(bag.visits.met && !('days' in bag.visits))
+  assert.ok(!bag.visits.pocket)
   assert.equal(aid.status().dressings, 2)
-  bag.stitch('tea')
-  assert.ok(!bag.kerchief.pocket)
-  bag.stitch('show')
-  assert.ok(bag.kerchief.pocket)
+  bag.rememberGrandma('tea')
+  assert.ok(!bag.visits.pocket)
+  bag.rememberGrandma('show')
+  assert.ok(bag.visits.pocket)
   play('explore')
-  assert.ok(!load().kerchief)
-  assert.ok(!load().stitch('tea'))
-  assert.ok(!load().kerchief)
+  assert.ok(!load().visits)
+  assert.ok(!load().rememberGrandma('tea'))
+  assert.ok(!load().visits)
 })
 
 test('rounds can be interrupted by the weather, kettle, a power cut, a pulse, and a change of hour', () => {
@@ -245,7 +227,7 @@ test('a visitor in Nyusha’s room draws Grandma to the bedside, then she goes b
   assert.ok(Math.abs(contact - 6) < .1)
   assert.ok(knitting && left)
   assert.deepEqual(actions, [])
-  assert.ok(!bag.kerchief)
+  assert.ok(!bag.visits)
 })
 
 test('let Nyusha sleep, shush a visitor, wait while she washes and leave room for other hands', () => {

@@ -339,7 +339,7 @@ test('a shared story waits through a refresh, shares finds both ways and stays w
   await until(() => [host, guest].every(p => !p.modal.open && !p.friends.waiting))
   await same(guest, town)
 
-  host.bag.stitch('greet')
+  host.bag.rememberGrandma('greet')
   const greeting = questBits(host.s, host.bag)
   host.friends.discover(greeting)
   await until(() => guest.friends.state().progress === greeting)
@@ -350,7 +350,7 @@ test('a shared story waits through a refresh, shares finds both ways and stays w
   await until(() => [host, guest].every(p => p.friends.state().progress === both))
   assert.equal(host.bag.dial, undefined)
   assert.equal(host.bag.hasToken, false, 'the shared lead cannot give the host a token')
-  assert.equal(guest.bag.kerchief, null)
+  assert.equal(guest.bag.visits, null)
 
   host.press('leaveWalk')
   await until(() => guest.friends.state().host && guest.friends.state().status === 'waiting', 9000)
@@ -397,7 +397,7 @@ test('a guest can engage the feeder while the host powers the yard, until dawn f
 test('a morning drink appears only after sleeping, including on a solo save', async () => {
   gameMode.play('tuesday')
   const home = browser(0), first = home.open()
-  first.bag.stitch('tea')
+  first.bag.rememberGrandma('tea')
   first.friends.discover(questBits(first.s, first.bag))
   const next = home.open()
   assert.deepEqual(next.s.tea.cups, [0, 0, 0, 0, 0])
@@ -421,7 +421,7 @@ test('a returning walker catches up once without clearing the current shared tow
   await until(() => !guest.friends.waiting)
   await wait(100)
   assert.deepEqual(guest.automatic, [], 'a newcomer has no earlier morning here')
-  guest.bag.stitch('tea')
+  guest.bag.rememberGrandma('tea')
   guest.friends.discover(questBits(guest.s, guest.bag))
   await until(() => host.friends.state().progress === questBits(guest.s, guest.bag))
   guest.press('leaveWalk')
@@ -429,7 +429,7 @@ test('a returning walker catches up once without clearing the current shared tow
 
   host.watch.value = '9 650'
   host.use('baikal', 105)
-  host.bag.stitch('greet')
+  host.bag.rememberGrandma('greet')
   assert.equal(host.bag.installChip(), false)
   assert.ok(collectToken(host.bag))
   assert.ok(host.bag.installChip())
@@ -468,7 +468,7 @@ test('a returning walker catches up once without clearing the current shared tow
   await until(() => guest.watch.value === host.watch.value && !guest.friends.waiting)
   await wait(100)
   assert.deepEqual(guest.automatic, [], 'refreshing on the same day is safe')
-  host.bag.stitch('sew')
+  host.bag.rememberGrandma('sew')
   host.friends.discover(questBits(host.s, host.bag))
   assert.ok(host.friends.rollover())
   assert.ok(await host.sleep())

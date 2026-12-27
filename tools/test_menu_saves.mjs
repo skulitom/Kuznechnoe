@@ -62,6 +62,7 @@ test('original saves predating the clock can come from a real bag, town change o
   for (const [key, value, bits = 0] of [
     ['pocket.v1', { steps: 12 }], ['pocket.v1', { food: { alenka: 2 } }],
     ['pocket.v1', { notes: { devices: ['pogoda'] } }],
+    ['pocket.v1', { kerchief: { met: true } }], ['pocket.v1', { visits: { met: true } }],
     ['town.v1', { doors: '00000100' }],
     ['town.v1', { items: [JSON.stringify({ x: 1250, z: 200, y: 5 })] }],
     ['discoveries.v1', 1, previousDiscoveries(1)], ['discoveries.v2', 1, 1],

@@ -283,7 +283,7 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
   column-fill: auto;
   overflow-wrap: anywhere;
 }
-.cardFlow :is(.entry, .groceries > div, .deckFace, .mirrorNotes > div, .mirrorGear > div, button, .linen) {
+.cardFlow :is(.entry, .groceries > div, .deckFace, .mirrorNotes > div, .mirrorGear > div, button) {
   break-inside: avoid;
 }
 .cardFlow h3 {
@@ -634,7 +634,7 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
   background: linear-gradient(155deg, #214952, #102e35);
   box-shadow: 0 8px 38px #001018aa, 0 1px 4px #00101855;
 }
-.itemMenu:has(.groceries, .kerchief) {
+.itemMenu:has(.groceries) {
   width: 428px;
 }
 .itemMenu:not(.paged) .cardWindow {
@@ -657,10 +657,8 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
   color: #c0e2e2;
   background: #14363f;
 }
-.itemMenu .item .entry, .itemMenu .selvage {
+.itemMenu .item .entry {
   padding-right: 27px;
-}
-.itemMenu .item:not(.kerchief) .entry {
   align-items: flex-start;
   padding-bottom: 10px;
 }
@@ -708,15 +706,6 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
 }
 .phone .itemMenu [data-examine] {
   color: var(--highlight);
-}
-.itemMenu .kerchief .itemActions {
-  display: flex;
-}
-.itemMenu .kerchief .itemActions button {
-  width: auto;
-}
-.itemMenu .kerchief .linen svg {
-  max-height: 28dvh;
 }
 .fieldNotes {
   margin-top: 8px;
@@ -778,12 +767,6 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
 @media (height < 480px) {
   .itemMenu .item .entry small {
     font-size: 11px;
-  }
-  .itemMenu .kerchief .linen svg {
-    max-height: 18dvh;
-  }
-  .itemMenu .kerchief .linen p {
-    font-size: 14px;
   }
   .inventoryBag .itemMenu .itemActions button {
     min-height: 29px;

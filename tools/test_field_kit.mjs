@@ -21,6 +21,32 @@ function save(initial) {
   return () => pocket(() => {}, () => store, null)
 }
 
+test('old conversations keep the extra dressing space and the actual supply on reload', () => {
+  const load = save({ kerchief: { met: true, tea: true, inside: true, days: 7 }, care: { dressings: 1 } })
+  const bag = load()
+  const aid = firstAid({ s: { mode: 'walk' }, bag, sound() {} })
+  assert.deepEqual(bag.visits, { met: true, tea: true, mark: false, inside: true, pocket: true })
+  assert.equal(aid.capacity, 3)
+  assert.equal(aid.status().dressings, 1)
+  bag.rememberGrandma('show')
+  aid.enlarge()
+  const next = load()
+  assert.deepEqual(next.visits, { met: true, tea: true, mark: true, inside: true, pocket: true })
+  assert.equal(next.care.dressings, 1)
+  assert.equal(Object.hasOwn(next.state(), 'kerchief'), false)
+  assert.equal(Object.hasOwn(next.state().visits, 'days'), false)
+})
+
+test('a saved capacity flag cannot substitute for a conversation', () => {
+  const bag = save({ visits: { met: true, tea: 'yes', mark: 1, pocket: true } })()
+  const aid = firstAid({ s: { mode: 'walk' }, bag, sound() {} })
+  assert.equal(aid.capacity, 2)
+  assert.equal(bag.rememberGrandma('tea').pocket, false)
+  assert.equal(bag.rememberGrandma('show').pocket, true)
+  aid.enlarge()
+  assert.equal(aid.status().dressings, 3)
+})
+
 test('treatment, refills and walking shoes survive reloading without affecting another game', () => {
   const load = save(), bag = load(), s = { mode: 'walk', x: 10, z: 10 }
   assert.ok(!bag.wear('felt'))

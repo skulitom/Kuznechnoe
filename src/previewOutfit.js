@@ -21,7 +21,7 @@ export function outfit(s, bag, slot) {
     food: s.food, left: s.foodLeft, toast: Math.round((s.toasts?.[s.food] ?? 0) * 20),
   }
   return { pose, gear, held, slot, coat: bag.layer('coat'), gloves: bag.layer('hands'), gaiters: bag.layer('legs'),
-    pair: bag.shoes, padded: s.padded, kerchief: !!bag.kerchief, burs: s.worn, receiver: receiverSnapshot(s, bag) }
+    pair: bag.shoes, padded: s.padded, burs: s.worn, receiver: receiverSnapshot(s, bag) }
 }
 
 const brass = 0xe3b269, leather = 0x874a2c
@@ -36,7 +36,7 @@ function strap(parent, y, w, h, color) {
   return piece(parent, new T.CylinderGeometry(w, w, h, 12), color, 0, y, 0)
 }
 
-function clothes(walker, { pair, padded, gaiters, gloves, kerchief }) {
+function clothes(walker, { pair, padded, gaiters, gloves }) {
   // Only the private copy is recoloured. Skinning keeps the toes and fingers
   // attached even when a held tool has its own articulated glove.
   const { color, skinIndex } = walker.view.body.geometry.attributes
@@ -65,7 +65,6 @@ function clothes(walker, { pair, padded, gaiters, gloves, kerchief }) {
       }
     }
   }
-  if (kerchief) piece(walker.chest, new T.BoxGeometry(.098, .069, .012), 0xf5dbb0, -.11, .28, -.135).rotation.z = .24
 }
 
 // Use the real item geometry. Centre on its extents, since the origin of a

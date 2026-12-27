@@ -1577,7 +1577,6 @@ function nightPasses(turn, automatic, resumedDay) {
     strands?.clear()
     care?.clear()
     aid?.dawn()
-    if (story()) bag.stitch('dawn')
     bag.forgetHunts()
     wild.regrow()
     if (s.watch) {
@@ -2761,7 +2760,6 @@ function syncDoor() {
       : act === 'show' ? tr('Показать бабушке', 'Show Grandma')
       : act === 'help' ? tr('Попросить бабушку перевязать', 'Ask Grandma for a bandage')
       : act === 'sew' ? tr('Спросить бабушку про 7–20', 'Ask Grandma about 7–20')
-      : act === 'read' ? tr('Бабушкин платок', 'Grandma’s handkerchief')
       : tr('Поздороваться с бабушкой', 'Greet Grandma')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(act === 'tea' ? CupSoda : act === 'help' ? Bandage : HandHelping, 17) + name
   } else if (is('aidFriend')) {
@@ -3490,7 +3488,6 @@ function navigate(groundStep) {
   inspectButton.setAttribute('aria-label', tr('Осмотреть', 'Inspect'))
   inspectButton.onclick = examine
   phone = makePhone({ modal, bag, s, icon, releaseMouse: cursor.release, inspectItem: inspector.open, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
-    listen: ambience.speak, hearing: () => ambience.supported && ambience.enabled && tuning.volume > 0,
     gearChanged() {
       s.pack = bag.pack
       showCompass()
@@ -4556,19 +4553,15 @@ async function start() {
     speak: ambience.speak,
     guest, slot: mySlot, reduced, ...homeMessages('grandma'),
     terrain: world?.H, feet: () => player.surface(s.x, s.z) + s.jump, gather: wild.gather, leave: () => leaveRussula(friends),
-    read() {
-      phone.readCloth()
-    },
     changed(act, pocket) {
       dirty = true
       phone?.refresh()
       if (act === 'sew') tell(bag.portions(mapperId)
         ? tr('Открыт путь домой. Расстояние подало жалобу.', 'Return home unlocked. Distance has filed a complaint.')
-        : tr('Путь домой подшит. Осталось раздобыть свою карту.', 'Route home stitched in. Bring your own map.'))
+        : tr('Адрес запомнили. Осталось раздобыть свою карту.', 'Home address saved. Map sold separately.'))
       // Spoken clues already have their own caption. Keep rewards separate.
-      else if (pocket) tell(tr('Место для бинта +1', 'Dressing capacity +1'))
+      else if (pocket) tell(tr('Сложить пополам. Ещё раз пополам. Вместимость +1 бинт.', 'Fold in half. And again. Room for one more dressing.'))
       else if (act === 'help') tell(tr('Бабушка остановила кровь. Без записи.', 'Grandma stopped the bleeding. No appointment necessary.'))
-      else if (act === 'greet') tell(sign([Hand, Backpack], tr('Бабушкин платок', 'Grandma’s handkerchief')))
     },
   }) : null
   finds = world && lostPlay({ s, player, bag, ground: world.terrain, hidden: [...rareSpots(tuesday), ...tapeSpots] })
@@ -5083,7 +5076,7 @@ async function start() {
         rockShip: world?.ship.status(),
         season: seasons[s.season],
         labels: s.labels,
-        ...(grandma && { grandma: { ...s.grandma, offer: prompt.shown?.kind === 'grandma' ? prompt.shown.what : null, cloth: bag.kerchief || null } }),
+        ...(grandma && { grandma: { ...s.grandma, offer: prompt.shown?.kind === 'grandma' ? prompt.shown.what : null, visits: bag.visits || null } }),
         ...(world?.picker?.pose.visible && { picker: { item: world.picker.pose.item, pointing: world.picker.pose.point > .95, speaking: world.picker.pose.speaking } }),
         ...(strands && { strand: { power: !!s.strandPower, bridge: !!s.strandSpan, survey: !!s.surveyOn, pulse: !!s.quarryPulse, latch: !!s.strandLatch, opened: !!s.foldOpen, on: !!s.foldOn, reeling: player.reeling, target: prompt.shown?.kind === 'strand' ? prompt.shown.what.act : null } }),
         ...(mapper && { dial: { mine: s.dial ?? -1, shared: dial.level() }, mapper: { mine: !!s.mapper, opens: canMap(), squares: mapper.squares } }),

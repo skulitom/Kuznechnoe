@@ -38,14 +38,14 @@ export const overnight = bits => ({
 
 export function questBits(s, bag) {
   if (!story()) return 0
-  const cloth = bag.kerchief, devices = bag.noted.devices, level = bag.dial
+  const visits = bag.visits, devices = bag.noted.devices, level = bag.dial
   let bits = 0
   if (bag.issued) bits |= issued
   if (bag.receipt) bits |= clues.receipt
-  if (cloth?.met) bits |= met
-  if (cloth?.tea) bits |= tea
-  if (cloth?.mark) bits |= mark
-  if (cloth?.inside) bits |= inside
+  if (visits?.met) bits |= met
+  if (visits?.tea) bits |= tea
+  if (visits?.mark) bits |= mark
+  if (visits?.inside) bits |= inside
   if (devices.has(mapperId) || s.mapper) bits |= map
   if (devices.has(hookId)) bits |= hook
   if (devices.has(wireId)) bits |= wire
@@ -84,7 +84,7 @@ const notes = {
   [span]: ['Соединить берега', 'Link the banks'],
   [feeder]: ['Проверить обратную линию', 'Check the return line'],
   [survey]: ['Найти метку у карьера', 'Follow the quarry mark'],
-  [inside]: ['Спросить про изнанку', 'Ask about the other side'],
+  [inside]: ['Спросить про 7–20', 'Ask about 7–20'],
   [fitted]: ['Улучшить одну вещь', 'Refit an old favourite'],
   [clues.air]: ['Записка на лестнице', 'Note on the landing'],
   [clues.call]: ['Записка у почтовых ящиков', 'Note by the mailboxes'],
@@ -207,24 +207,23 @@ export function dayPlan(bits, s, bag) {
     leads.set(task, { task, after, text, detail })
   }
   // Place can rank known leads. Only an interaction can supply a new one.
-  // Routes can be shared. A request from Grandma follows the conversation
-  // of the player whose handkerchief is in this inventory.
-  const cloth = bag ? bag.kerchief : { met: current(met), tea: current(tea), mark: current(mark), inside: current(inside) }
-  const ask = knows && cloth?.mark && !cloth.inside
-  const show = cloth?.tea && !cloth.mark && (bag ? own(hookId) : current(hook))
-  const brew = cloth?.met && !cloth.tea
+  // Routes can be shared. Conversations with Grandma are personal.
+  const visits = bag ? bag.visits : { met: current(met), tea: current(tea), mark: current(mark), inside: current(inside) }
+  const ask = knows && visits?.mark && !visits.inside
+  const show = visits?.tea && !visits.mark && (bag ? own(hookId) : current(hook))
+  const brew = visits?.met && !visits.tea
   if (home) {
     if (ask) add(inside, bench,
-      ['На приборе та же метка 7–20, что на платке. Спроси бабушку про изнанку.',
-        'The machine bears the same 7–20 mark as the handkerchief. Ask Grandma about the other side.'])
+      ['На приборе метка 7–20. Бабушка уже видела такую у карьера.',
+        'The machine is stamped 7–20. Grandma recognised that mark from the quarry.'])
     if (show) add(mark, hook, ['Бабушка узнала свой узелок. Покажи ей крюк.',
       'Grandma asked to see her knot. Hold up the hook for her.'])
     if (brew) add(tea, met, bag?.portions('home-tea') ?
       ['Чай уже у меня. Бабушка ждёт.', 'I have the tea. Grandma is waiting.'] : s?.tea?.breakfast & 1 ?
       ['Бабушка уже налила чай. Возьми стакан со стола и посиди с ней.',
         'Grandma poured the tea. Take your glass from the table and join her.'] :
-      ['Бабушка попросила чаю. Вскипяти чайник, завари чай и подойди к ней со стаканом.',
-        'Grandma asked for tea. Boil the kettle, brew a pot and take a glass to her.'])
+      ['За чаем можно посидеть с бабушкой. Чайник на кухне.',
+        'We could share some tea. The kettle is in the kitchen.'])
   }
   if (current(clues.air) && !current(map)) add(map, clues.air,
     ['На лестнице нарисовали приёмник. Под ним написано «Антенна у баков».',
@@ -234,7 +233,7 @@ export function dayPlan(bits, s, bag) {
     add(map, 0, ['У старого телевизора напротив дома уже нашли карту. Там может оказаться ещё одна.',
       'Someone in your group found a map by the old TV across from home. Check there for your own.'],
       ['Найти свою карту', 'Find your own map'])
-  if (cloth?.tea && !cloth.mark && (bag ? !bag.noted.devices.has(hookId) : !current(hook))) add(hook, tea,
+  if (visits?.tea && !visits.mark && (bag ? !bag.noted.devices.has(hookId) : !current(hook))) add(hook, tea,
     ['За чаем бабушка рассказала о крюке с её узелком у синего кольца во дворе.',
       'Over tea, Grandma mentioned a hook with her knot on it, near the blue ring in the yard.'])
   const station = area === 'station' || area === 'yard'
@@ -326,8 +325,8 @@ export function dayPlan(bits, s, bag) {
   if (current(wire) && !current(span) && (!bag || own(wireId))) add(span, wire,
     ['На болотной тропе ищи красные клеммы по обе стороны воды.', 'Look for matching red contacts across the water on the marsh path.'])
   if (!current(survey) && (bits & (wire | mark))) add(survey, current(mark) ? mark : wire,
-    current(mark) ? ['Бабушка видела у карьера ящик с такой же меткой, как на платке.',
-      'Grandma remembers a box at the quarry with the same mark as the handkerchief.']
+    current(mark) ? ['Бабушка видела ящик с такой же меткой у карьера.',
+      'Grandma saw a box with the same mark by the quarry.']
       : ['На ракете указаны красные клеммы у карьера.', 'The wire rocket lists red terminals at the quarry.'])
   if (s && bag && current(clues.receipt) && !current(clues.copy)) {
     const close = area === 'cliff' || current(survey)
@@ -442,7 +441,7 @@ export function questRows(bits, s, bag) {
 export function dayContext(s, bag) {
   return [neighbourhood(s), canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
     bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
-    bag.claimStage, bag.tokenOpen, bag.railway, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.kerchief?.met, bag.kerchief?.tea, bag.kerchief?.mark, bag.kerchief?.inside, !!bag.portions(hookId), bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
+    bag.claimStage, bag.tokenOpen, bag.railway, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),
     bag.noted.devices.has(dialId), !!bag.portions(wireId), !!(bag.portions(mapperId) || bag.portions(hookId) || bag.portions(wireId) || bag.portions(dialId))].join()
 }

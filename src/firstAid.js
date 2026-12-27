@@ -9,7 +9,7 @@ const windowAt = { x, z, y: pharmacy.level + 1.1 }
 // Part of the walker's own bag. A visitor in somebody else's town still
 // has the same dressings and the same sore knee.
 export function firstAid({ s, bag, sound }) {
-  let supply = bag.kerchief?.pocket ? 3 : 2
+  let supply = bag.visits?.pocket ? 3 : 2
   const stored = bag.care?.foodRecovery
   let energy = story() && Number.isFinite(stored) && stored > 0 && stored <= mealRecovery ? stored : 0
   function useFood(points) {
@@ -38,7 +38,7 @@ export function firstAid({ s, bag, sound }) {
     status, target,
     get capacity() { return supply },
     enlarge() {
-      if (supply === 3 || !bag.kerchief?.pocket) return
+      if (supply === 3 || !bag.visits?.pocket) return
       supply = 3
       dressings++
       save()

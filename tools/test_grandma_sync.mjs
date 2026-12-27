@@ -191,7 +191,7 @@ test('a guest can visit while the host is outside and watch the whole round of t
   const gained = [], queue = [], sent = [], rooms = new Set()
   const make = (walker, friends) => grandmaPlay({
     s: walker, slot: () => walker.slot, guest: () => walker === s, friends: () => friends,
-    bag: { stitch(act) { gained.push([walker.slot, act]) } }, aid: { status: () => ({}) },
+    bag: { rememberGrandma(act) { gained.push([walker.slot, act]) } }, aid: { status: () => ({}) },
     eye: () => walker.y + 1.66, changed() {}, sound() {},
     send: text => sent.push(text), ask: text => !!queue.push(text),
   })

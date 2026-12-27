@@ -119,7 +119,7 @@ test('both languages share one buffer with separate gestures for each character'
   assert.deepEqual(starts.at(-1), [10, ...dialogueTakes.pickerPair])
 })
 
-test('changing language keeps the same sound and displays the matching quest clue or cloth text', async () => {
+test('changing language keeps the same sound and displays the matching quest clue or saved caption', async () => {
   const { speak, room, files, starts, stop } = visit()
   for (const en of [false, true]) {
     if (en) toggleLanguage()
@@ -189,7 +189,7 @@ test('muting keeps captions, and a delayed download never starts in another room
   }
 })
 
-test('handkerchief playback toggles, stops on turning over, and never animates a distant speaker', async () => {
+test('dialogue playback toggles, stops when hidden, and never animates a distant speaker', async () => {
   const { speak, step, mute, room, starts, s, stops } = visit()
   room.open = true
   s.grandma.visible = false

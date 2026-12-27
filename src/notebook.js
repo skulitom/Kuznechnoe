@@ -1,4 +1,4 @@
-import { Backpack, ChevronDown, Coffee, Cookie, FileText, Footprints, NotebookPen, Package, Scissors, Ticket, Trash2, WifiOff } from 'lucide'
+import { Backpack, ChevronDown, Coffee, Cookie, FileText, Footprints, NotebookPen, Package, House, Ticket, Trash2, WifiOff } from 'lucide'
 import { bagArt } from './bagArt.js'
 import { tokenArt } from './collection.js'
 import { garmentArt } from './equipmentPortrait.js'
@@ -8,7 +8,7 @@ import { inspectionName } from './pocketMirror.js'
 
 const shapes = { backpack: Backpack, 'home-tea': Coffee, vatrushka: Cookie, felt: Footprints }
 const papers = {
-  kerchief: [Scissors, 'Бабушкин платок', 'Grandma’s handkerchief'],
+  grandma: [House, 'Бабушка', 'Grandma'],
   bin: [Trash2, 'Мусорный бак', 'Rubbish bin'],
   shift: [FileText, 'Бумаги со смены', 'Shift papers'],
   rail: [Ticket, 'Билет', 'Rail ticket'],

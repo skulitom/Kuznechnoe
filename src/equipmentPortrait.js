@@ -136,11 +136,6 @@ const straps = `
   <path fill="none" stroke="#ceaf7e" stroke-width="2" d="M77 113Q75 126 82 141M141 110Q144 119 143 136"/>
   <path fill="#d4aa66" stroke-width="2" d="M72 134l13-4 2 7-13 4zM137 131l11-1v7l-11 1z"/>`
 
-const kerchief = `
-  <path fill="#fff4cf" d="M124 170L125 145L145 150L144 158L148 164Z"/>
-  <path fill="#f5dbb0" d="M124 168L140 142L148 161Z"/>
-  <path stroke="#9e3029" stroke-width="2" fill="none" d="M127 164L140 147L145 159M134 157l4 2 2-5-3 1Z"/>`
-
 function jacket(bag) {
   return `<path fill="currentColor" d="M89 97Q62 104 62 126L69 158L64 202Q67 212 106 212Q143 212 153 200L149 151L156 118Q155 103 130 96Z"/>
     <path fill="#122c44" opacity=".33" stroke="none" d="M70 126L86 139L89 166L81 187Q107 202 147 183L150 199Q113 214 66 201L72 158Z"/>
@@ -153,7 +148,6 @@ function jacket(bag) {
     <path fill="none" stroke="#ffe5ab" stroke-width="2.5" d="M85 107L116 123L137 106M116 124L116 210"/>
     <path fill="#ffba56" d="M112 122L117 122L116 135L110 133Z"/>
     ${bag.pack ? straps : ''}
-    ${bag.kerchief ? kerchief : ''}
     <path fill="currentColor" d="M125 159L148 155L150 182Q138 190 126 186ZM75 161L104 165L102 189Q82 190 73 183Z"/>
     <path fill="#13283d" opacity=".28" stroke="none" d="M127 160L147 156L147 166L127 171ZM76 163L103 167L103 176L76 173Z"/>
     <path fill="none" d="M126 168L138 169L148 164M75 170L90 176L103 174"/>

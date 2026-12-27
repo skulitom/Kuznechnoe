@@ -9,14 +9,19 @@ const point = (x, d) => stairPoint(halfWidth + x, -flatDepth - d)
 // The entry leaf can swing either way. Stay on the far side of the coat rack.
 const plan = {
   bedroom: [4.87, -1.38, ...beds[0].head],
+  television: [5.255, -1.515, 5.9, -.94],
+  lamp: [5.265, -2.93, 4.58, -3.85],
   study: [4.6, -1.17],
   landing: [4.55, .22],
+  linen: [5.555, .16, 6.1, -.2],
   cactus: [4.36, 2.51, 6.35, 2.4],
+  chest: [3.63, 2.48, 3.7, 3.6],
   passage: [2.62, .22],
   hall: [1.61, .4, 1.47, -.4],
 
   // Turn round the front corner of the cooker, between the two stools.
   cupboard: [2.62, -2.8, 2.47, -3.46],
+  basin: [1.53, -2.69, .55, -2.67],
   threshold: [2.47, -3.46],
   corner: [2.23, -3.87],
   bend: [2.045, -4.04],
@@ -25,12 +30,14 @@ const plan = {
   table: [1.83, -4.52, 2.56, -4.725],
 
   rug: [1.35, 1.99],
+  chair: [.32, 2.103, -.28, 2.8],
   lounge: [1.12, 2.98, -.28, 3.81],
   desk: [1.62, 3.94, 2.84, 4.03],
   shelves: [.45, 4.23, -.38, 4.23],
   sofa: [1.67, 5.27, -.14, 6.14],
   window: [1.95, 7.1, 1.73, 8.12],
   cat: [4.51, 5.39, 5.37, 5.38],
+  cushion: [4.85, 4.413, 5.37, 5.38],
   quilt: [4.8, 5.98, 3.8, 5.98],
 }
 
@@ -48,11 +55,17 @@ function aisle(first, ...next) {
   }
 }
 aisle('bedroom', 'study', 'landing', 'passage', 'hall', 'rug', 'lounge', 'desk', 'sofa', 'window')
-aisle('landing', 'cactus')
+aisle('bedroom', 'television', 'lamp')
+aisle('study', 'television')
+aisle('landing', 'linen')
+aisle('landing', 'cactus', 'chest')
 aisle('passage', 'cupboard', 'threshold', 'corner', 'bend', 'kitchen', 'kettle')
+aisle('cupboard', 'basin')
 aisle('kitchen', 'table')
 aisle('lounge', 'shelves', 'sofa')
 aisle('sofa', 'cat', 'quilt')
+aisle('rug', 'chair')
+aisle('cat', 'cushion')
 
 export function grandmaBlocked(x, z, cushions) {
   if (!cushions) return false
@@ -70,15 +83,19 @@ function clear(a, b, cushions) {
   return true
 }
 
-export function grandmaPath(from, to, cushions) {
+export function grandmaPath(from, to, cushions, open) {
   if (from === to || !neighbours.has(from) || !neighbours.has(to)) return []
+  return findPath(from, name => name === to, cushions, open)
+}
+
+function findPath(from, arrive, cushions, open) {
   const fort = cushions?.some(p => p.at === 'up' || p.at === 'roof')
   const queue = [from], via = new Map([[from, null]])
   for (const a of queue) {
     for (const b of neighbours.get(a)) {
-      if (via.has(b) || fort && !clear(a, b, cushions)) continue
+      if (via.has(b) || fort && !clear(a, b, cushions) || open && !open(grandmaStops[a], grandmaStops[b])) continue
       via.set(b, a)
-      if (b === to) {
+      if (arrive(b)) {
         const route = []
         for (let at = b; at !== from; at = via.get(at)) route.push(grandmaStops[at])
         return route.reverse()
@@ -87,6 +104,90 @@ export function grandmaPath(from, to, cushions) {
     }
   }
   return []
+}
+
+// Keep the through routes free, especially the long single-file passage to the
+// kitchen. The extra branches all end beside furniture, clear of the doors.
+const quiet = new Set(['television', 'lamp', 'linen', 'basin', 'chest', 'chair', 'shelves', 'window', 'cushion', 'kettle', 'table'])
+const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+
+// Check the whole aisle. Let her step away if a walker is already beside
+// her, allowing two centimetres for a slightly oblique sideways step.
+function clearOf(a, b, p, radius) {
+  const dx = b.x - a.x, dz = b.z - a.z
+  const dot = (p.x - a.x) * dx + (p.z - a.z) * dz
+  if (dot <= 0) return true
+  const t = Math.min(1, dot / (dx * dx + dz * dz)), x = a.x + t * dx, z = a.z + t * dz
+  return Math.hypot(x - p.x, z - p.z) >= Math.min(radius, distance(a, p) - .02) || !grandmaSees({ x, z }, p)
+}
+
+export function grandmaTraffic() {
+  const tracks = new Map(), space = []
+  function update(visitors, dt) {
+    space.length = 0
+    for (const key of tracks.keys()) if (!visitors.some(p => (p.slot ?? -1) === key)) tracks.delete(key)
+    for (const p of visitors) {
+      const key = p.slot ?? -1
+      let q = tracks.get(key)
+      if (!q) {
+        q = { x: p.x, z: p.z, hold: 0 }
+        tracks.set(key, q)
+      }
+      const d = distance(q, p), seated = p.seat || p.seatYaw != null
+      // Project a short part of a real stride, never a jump to another room.
+      // Hold it across the small gaps between a friend's position updates.
+      if (seated || d > .9) q.hold = 0
+      else if (d > .002 && dt > 0) {
+        const scale = Math.min(.65 / dt, 1.65 / d)
+        q.dx = (p.x - q.x) * scale
+        q.dz = (p.z - q.z) * scale
+        q.hold = .15
+      } else q.hold -= dt
+      q.x = p.x
+      q.z = p.z
+      q.radius = seated ? .55 : .97
+      space.push(q)
+      if (q.hold > 0) for (const t of [.5, 1]) {
+        const ahead = { x: p.x + t * q.dx, z: p.z + t * q.dz, radius: .7 }
+        if (!grandmaSees(p, ahead)) break
+        space.push(ahead)
+      }
+    }
+  }
+  const open = (a, b) => space.every(p => clearOf(a, b, p, p.radius))
+  const crowded = a => space.some(p => distance(a, p) < p.radius * .85 && grandmaSees(a, p))
+  function aside(pose, previous, cushions) {
+    const walkers = [...tracks.values()]
+    const rest = name => quiet.has(name) && walkers.every(p => distance(grandmaStops[name], p) >= p.radius)
+    const safe = (a, b) => walkers.every(p => clearOf(a, b, p, Math.min(.64, p.radius)))
+    const at = distance(pose, grandmaStops[pose.stop]) < .001
+    const ends = at ? neighbours.get(pose.stop) : [pose.stop, previous]
+    let best = [], least = Infinity
+    // In an aisle she can only continue or retrace her steps. Rejoin the
+    // graph at an endpoint, never cut through the corner on a guest's page.
+    for (const end of ends) {
+      const first = grandmaStops[end]
+      if (!first || !safe(pose, first) || at && cushions && !clear(pose.stop, end, cushions)) continue
+      const back = at || end !== pose.stop ? pose.stop : previous
+      const path = rest(end) ? [] : findPath(end, rest, cushions, (a, b) => b.name !== back && safe(a, b))
+      if (!path.length && !rest(end)) continue
+      // Crossing to one side frees the aisle sooner than hurrying ahead
+      // of a faster walker. Prefer the nearer refuge for equal directions.
+      const length = distance(first, pose)
+      let score = length + .5 * path.length
+      for (const p of walkers) {
+        if (p.hold <= 0 || !length || distance(pose, p) > 2.5) continue
+        const along = ((first.x - pose.x) * p.dx + (first.z - pose.z) * p.dz) / (length * Math.hypot(p.dx, p.dz))
+        score += (along < 0 ? 10 : 5) * Math.abs(along)
+      }
+      if (score < least) {
+        best = [first, ...path]
+        least = score
+      }
+    }
+    return best
+  }
+  return { update, open, crowded, aside }
 }
 
 // Both the frame and the folded leaf can cut across a glance through a doorway.

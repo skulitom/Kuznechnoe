@@ -170,11 +170,10 @@ function offlineTab() {
   }
 }
 
-function readKerchief(v) {
+function readVisits(v) {
   if (v?.met !== true) return null
   const tea = v.tea === true, mark = v.mark === true, inside = v.inside === true
-  const days = Number.isInteger(v.days) && v.days >= 0 && v.days < 100 ? v.days : 0
-  return { met: true, tea, mark, inside, days, pocket: tea && (mark || inside) }
+  return { met: true, tea, mark, inside, pocket: tea && (mark || inside) }
 }
 
 // `counted` hears about each new thing of a kind that is counted: which one, how many there are
@@ -311,7 +310,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let mounted = story() && pack && !packedBag && data.receiver === true
   const attached = () => mounted && pack && !packedBag && lent.has(deckId)
   let care = story() && data.care
-  let kerchief = story() && readKerchief(data.kerchief)
+  let visits = story() ? readVisits(data.visits ?? data.kerchief) : null
   let neural = story() && data.neural === true
   let linked = neural || story() && data.linked === true
   let tokenOpen = linked || story() && data.tokenOpen === true
@@ -609,7 +608,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(pack && { pack }),
       ...(packedBag && { packedBag }),
       ...(care && { care }),
-      ...(kerchief && { kerchief }),
+      ...(visits && { visits }),
       ...(story() && { neural, issued, hasToken }),
       ...(morning && { morning }),
       ...(fitted.size && { fitted: [...fitted] }),
@@ -897,19 +896,14 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       save()
       return true
     },
-    get kerchief() { return kerchief },
-    stitch(act) {
+    get visits() { return visits },
+    rememberGrandma(act) {
       if (!story()) return
       const field = { greet: 'met', help: 'met', tea: 'tea', show: 'mark', sew: 'inside' }
-      if (act === 'dawn') {
-        if (!kerchief || kerchief.days === 99) return kerchief
-        kerchief = { ...kerchief, days: kerchief.days + 1 }
-      } else {
-        if (!Object.hasOwn(field, act) || kerchief?.[field[act]]) return kerchief
-        kerchief = readKerchief({ ...kerchief, met: true, [field[act]]: true })
-      }
+      if (!Object.hasOwn(field, act) || visits?.[field[act]]) return visits
+      visits = readVisits({ ...visits, met: true, [field[act]]: true })
       save()
-      return kerchief
+      return visits
     },
     get care() { return care },
     saveCare(record) {
