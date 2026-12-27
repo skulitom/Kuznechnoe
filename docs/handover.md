@@ -84,14 +84,16 @@ makes the first picture's programs first and the rest during the visit, and leav
 ready. Something about a change of hour appears to get round that. This is not proven. With the graphics card nearly
 full, the page also crashed at that moment, in both games.
 
-**A friend's page may not hear that the host ended the walk.** Seen three times on 26 December, each time on an
-overloaded computer, for example at the end of `test_together.py --refresh`, which waits for `ended`. Repeats passed. Nobody has
-proven a cause. Two are possible: the `bye` in `end()` and `finish()` of [walkParty.js](../src/walkParty.js) is lost, and
-the friend then waits `patience` (90 s) for the host to return, or reloading took so long that the friend had already
-taken over the walk.
+**Ending a walk under load.** On 27 December [the handover tests](../tools/test_handover.mjs) reproduced guests
+missing an explicit end when the direct channel stalled, the active relay went silent or just the group subscription
+stopped working. The host now prepares a private goodbye for each guest as they join and sends it over the available
+relays when ending the walk. Refreshing or passing the lead still lets the walk continue. A complete loss of all
+connections can still leave friends waiting.
 
-**Two browser checks depend on how busy the computer is.** `test_together.py --fireworks` looks for a rocket too soon,
-and `--refresh` fails if a reload takes about a minute.
+**Two browser checks depend on how busy the computer is.** During a long reload a guest can take over. The
+`--refresh` check in [test_together.py](../tools/test_together.py) checks that one host remains, the original
+invite is unchanged and the other player hears the end. The `--fireworks` check can still
+look for a rocket too soon.
 
 **Three new sounds have not been judged by ear:** the phone buzzing, the quiet "ouch" and the hiss on the television.
 Only the owner can do that.

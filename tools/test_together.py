@@ -116,10 +116,17 @@ def refresh_walk():
         print('Guest refresh passed', flush=True)
         reload(host)
         unmoved(before)
-        host.click('#together')
-        assert host.input_value('#inviteLink') == link
-        host.click('#endWalk')
-        until(guest, "t.status==='ended'")
+        # On a slow reload the friend may already have taken over. Both
+        # pages must agree on one host, and the original invite must survive.
+        leaders = [p for p in pages if state(p)['together']['host']]
+        assert len(leaders) == 1, 'Expected exactly one host after reload'
+        leader = leaders[0]
+        other = guest if leader is host else host
+        print('Original host resumed' if leader is host else 'Guest took over during reload', flush=True)
+        leader.click('#together')
+        assert leader.input_value('#inviteLink') == link
+        leader.click('#endWalk')
+        until(other, "t.status==='ended'")
         assert not errors, errors
         print('Host refresh passed', flush=True)
     finally:
