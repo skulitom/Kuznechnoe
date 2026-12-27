@@ -3,9 +3,11 @@ import { helmetGeometry } from './helmet.js'
 import { helmets } from './powerHousePlan.js'
 import { openHand } from './wave.js'
 import { laserMount } from './laserMount.js'
-import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, handoffHands, leftPinch, letOpen, rocketHand, sprayHand, tears } from './carryHand.js'
+import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, handoffHands, leftPinch, letOpen, rocketHand, sprayHand, teaSteam, tears } from './carryHand.js'
 import { handoffEdge, handoffPose } from './handoffMotion.js'
 import { handHeight } from './handoffAim.js'
+import { palHeight, palPush } from './palMotion.js'
+import { palmFace } from './handShape.js'
 import { wool } from './handWool.js'
 import { lineOut, rodId, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
@@ -35,6 +37,28 @@ import { openBag, paperMap, phoneHand, torchHand } from './busyModel.js'
 import { feelings, toward } from './faceMood.js'
 import { footwork, kneeBend } from './gait.js'
 import { ankleHeight, calf, foreArm, handDown, hipHeight, hipX, neckY, shoulderX, shoulderY, thigh, upperArm } from './bodyShape.js'
+
+// Bottles, cartons and glasses have different necks. Measure once per
+// grip in its toasting position, with the hand and sleeve excluded.
+function toastRim(hand) {
+  const { item, lips } = hand.userData
+  const tilt = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), lips.y > .12 ? -.32 : -.12)
+  const point = new T.Vector3(0, 0, Infinity), at = new T.Vector3()
+  function scan(node, parent) {
+    if (!node.visible || node.isSprite) return
+    node.updateMatrix()
+    const local = parent.clone().multiply(node.matrix)
+    const vertices = node.geometry?.attributes.position
+    if (vertices) for (let i = 0; i < vertices.count; i++) {
+      at.fromBufferAttribute(vertices, i).applyMatrix4(local)
+      if (at.z < point.z) point.set(0, at.y, at.z)
+    }
+    for (const child of node.children) scan(child, local)
+  }
+  scan(item, new T.Matrix4().makeRotationFromQuaternion(tilt))
+  if (!Number.isFinite(point.z)) point.copy(lips).applyQuaternion(tilt)
+  return { tilt, point }
+}
 
 // The origin is the soles when standing, the plank when seated and the
 // mattress below the eyes when lying down.
@@ -337,7 +361,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   function wristAt({ arm, fore }, out) {
     return out.set(0, -foreArm, 0).applyQuaternion(fore.quaternion).add(fore.position).applyQuaternion(arm.quaternion).add(arm.position)
   }
-  function bring(limb, hand, { low, high, flat }, drop, lying, stride = 0) {
+  function bring(limb, hand, { low, high, flat }, drop, lying, stride = 0, toast) {
     const rest = lying ? flat : low
     target.copy(rest.place)
     if (hand === handset) {
@@ -359,6 +383,21 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       // Clear the chest on the way up.
       target.z -= .07 * Math.sin(Math.PI * raise)
       want.slerp(turn.copy(head.quaternion).multiply(high.turn), raise)
+    }
+    if (toast) {
+      const { push, aim, height } = toast
+      // If the walkers are already close, hold the drink near the coat
+      // until the tap. Leave room for the other bottle and both gloves.
+      target.z = Math.max(target.z, Math.min(-.2, .16 - aim.distance / 2))
+      if (push > 0) {
+        // A capped bottle leans towards its partner. An open glass stays
+        // nearly level. Bring the nearest edge of each rim to the same spot.
+        const rim = hand.userData.toast ??= toastRim(hand)
+        meetAt(aim, height + palHeight(aim, false) - 1.31, aim.distance / 2)
+        target.lerp(meeting.sub(tip.copy(rim.point).applyQuaternion(turn)), push)
+        want.slerp(turn.multiply(rim.tilt), push)
+        drop *= 1 - push
+      } else target.z -= .2 * push
     }
     target.add(tip.copy(join).applyQuaternion(want))
     if (drop && hand !== handset) {
@@ -525,6 +564,17 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   const grown = new T.Quaternion(), straight = new T.Vector3(0, 1, 0)
   const pass = handoffHands(right.fore, meals, shadowed), passFrom = new T.Vector3(), meeting = new T.Vector3()
   let exchanging = false, resumeGrip = 0, passTurn = 0
+  // Work in chest coordinates, undoing step sway, lean and any difference
+  // between the player's heading and the line between the two walkers.
+  function meetAt(aim, height, depth, edge = 0, bearingScale = 1) {
+    const ahead = (aim.yaw ?? root.rotation.y) - root.rotation.y
+    const bearing = Math.atan2(Math.sin(ahead), Math.cos(ahead)) * bearingScale
+    level.copy(hips.quaternion).multiply(chest.quaternion).invert()
+    turn.setFromAxisAngle(upward, bearing).premultiply(level)
+    meeting.set(edge, height + (aim.dy ?? 0) / 2, -depth).applyQuaternion(turn)
+      .sub(tip.copy(hips.position).applyQuaternion(level))
+      .sub(tip.copy(chest.position).applyQuaternion(turnBack.copy(chest.quaternion).invert()))
+  }
   function passTo(p, exchange) {
     const gift = p.handoff
     const grip = pass(gift, exchange, reduced)
@@ -537,21 +587,10 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       (paper ? -.4 : .2) * (1 - reach), .12 * open))
     join.copy(grip.userData.wrist)
     if (!reduced && gift.distance != null) {
-      // Both walkers aim for the same spot between them. Undo the turn of
-      // the hips, the forward lean and the step sway in the chest frame.
-      const { depth, rise } = exchange
-      const height = handHeight(p) + rise
-      // Lead a half-turn with the shoulders. Aiming straight behind while
-      // the arm is coming up would take it through the coat.
-      const ahead = (gift.yaw ?? root.rotation.y) - root.rotation.y
-      const bearing = Math.atan2(Math.sin(ahead), Math.cos(ahead)) *
-        smooth(gift.age, .25, .45) * (1 - smooth(gift.age, .69, .9))
-      level.copy(hips.quaternion).multiply(chest.quaternion).invert()
-      turn.setFromAxisAngle(upward, bearing).premultiply(level)
-      // Grasp opposite ends of flat paper, keeping the centre still.
-      meeting.set(handoffEdge(gift, grip), height, -depth).applyQuaternion(turn)
-        .sub(tip.copy(hips.position).applyQuaternion(level))
-        .sub(tip.copy(chest.position).applyQuaternion(turnBack.copy(chest.quaternion).invert()))
+      const { depth } = exchange
+      // Lead a half-turn with the shoulders, and grasp opposite edges of paper.
+      const face = smooth(gift.age, .25, .45) * (1 - smooth(gift.age, .69, .9))
+      meetAt(gift, handHeight(p), depth, handoffEdge(gift, grip), face)
       want.slerp(turn, reach)
       target.lerp(tip.set(0, 0, Math.max(0, depth - .82)).applyQuaternion(turn).add(meeting), reach)
       meeting.add(tip.copy(join).applyQuaternion(turn))
@@ -1170,6 +1209,15 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     else if (doing === 'bag' && share) watch = { x: -.05, y: -.38 }
     else if (doing === 'pc' && share) [watch, reading] = [{ x: 0, y: -.05 }, .22]
     else if (doing === 'rail' && share) watch = look(tip.set(-.06 + .24 * Math.sin(.55 * breath), 1.36, -.74).applyAxisAngle(upward, root.rotation.y).add(root.position))
+    else if (p.palAim || p.handoff?.yaw != null && p.handoff.distance != null) {
+      // Follow the exchange, not a spectator who happens to be nearer.
+      // Glance down at the gift, then back at the other walker's face.
+      const partner = p.palAim ?? p.handoff, dy = partner.dy ?? 0
+      const see = p.palAim ? strike : smooth(partner.age, .12, .42) * (1 - smooth(partner.age, .65, .9))
+      const high = p.palAim ? palHeight(partner, p.up === 'five') - 1.31 : 0
+      const y = handHeight(p) + T.MathUtils.lerp(.38 + dy, high + dy / 2, see)
+      watch = look(tip.set(0, y, -partner.distance * (1 - .5 * see)).applyAxisAngle(upward, partner.yaw).add(root.position))
+    }
     else if (stoop > .3) watch = look(pet)
     else if (stretch > .2) watch = look(useAt)
     else if (aim) watch = look(aim)
@@ -1182,7 +1230,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     const five = wave || strike > .05 || (p.up && p.up !== 'belay' && p.up !== 'tied'), hurrah = eats && way === 'pop' && clock > swallow.pop
     moods.feel(view.face, dt, {
       eyes: eye && !prone ? look(eye) : null, watch, reading: reading * share,
-      joy: Math.max(five || hurrah ? 1 : 0, .85 * stoop, p.line === 'caught' ? .95 : 0, p.jumping && flip > .02 ? .8 : 0, p.sliding ? .6 : 0, p.hold === 'sled' ? .5 : 0),
+      joy: Math.max(five || hurrah ? 1 : 0, p.handoff ? (p.handoff.giving ? .54 : .73) : 0, .85 * stoop, p.line === 'caught' ? .95 : 0, p.jumping && flip > .02 ? .8 : 0, p.sliding ? .6 : 0, p.hold === 'sled' ? .5 : 0),
       glad: p.sparkler || p.finds || p.snowball || p.food ? 1 : 0,
       chew: eats && !drinks ? meal.chew : 0, bite: raised * (drinks || way === 'soap' || way === 'pop' || p.blowing ? 0 : p.finds ? .6 : 1 - Math.min(1, 4 * meal.chew)),
       sip: drinks ? raised : 0, blow: p.blowing ? smooth(raise, .5, 1) : way === 'soap' ? raised : 0,
@@ -1244,7 +1292,9 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     if (p.pack && !daypack) chest.add(daypack = packModel(true))
     if (daypack) daypack.visible = !!p.pack
     putOn(p.helmet)
-    cheer += ((p.up === 'clink' ? 1 : 0) + .7 * (p.food ? strike : 0) - cheer) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 11))
+    const invite = p.palAim && !p.handoff && (wave?.five || p.up === 'clink' && p.food && !p.eating) && !p.lying && !cycling && !p.swimming && !p.climbing
+    const push = !invite || reduced ? 0 : palPush(p.strikeAge, strike)
+    cheer += ((p.up === 'clink' ? 1 : 0) - cheer) * (snap || instant || reduced ? 1 : 1 - Math.exp(-dt * 11))
     cloth[0].box[4] = p.pack ? .3 : .155
     const kneels = !!cat && !p.swimming && !p.climbing && !p.jumping && p.seatYaw == null
     if (kneels) pet.copy(cat)
@@ -1373,6 +1423,23 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       // Under a low roof the back is bent, with the chin up and the legs out of the door.
       hips.position.y = 0.1
       chest.rotation.x = (p.low ? -.86 : -.14) + (reduced ? 0 : .009 * Math.sin(1.75 * breath))
+    }
+    if (exchange && !reduced) {
+      // A small answering nod just after taking the gift.
+      const { giving, age } = p.handoff
+      const nod = giving ? 0 : .14 * smooth(age, .65, .82) * (1 - smooth(age, .82, 1.06))
+      head.rotation.x = T.MathUtils.lerp(head.rotation.x, -.26 - chest.rotation.x, exchange.reach) - nod * blend
+    }
+    // Let the shoulder carry the last part of the reach without stretching
+    // the sleeve. Keep the hips planted, even on a bench.
+    if (invite && push > 0) {
+      const { distance, dy } = p.palAim
+      const ahead = p.palAim.yaw - yaw
+      const swivel = Math.atan2(Math.sin(ahead), Math.cos(ahead))
+      const lean = T.MathUtils.clamp(distance - .93 + .28 * Math.abs(dy) + .1 * duck, .04, .72)
+      chest.rotation.y += T.MathUtils.clamp(swivel, -1.05, 1.05) * push
+      chest.rotation.x = T.MathUtils.lerp(chest.rotation.x, -lean, push)
+      head.rotation.x = T.MathUtils.lerp(head.rotation.x, lean + .27 * dy - .12, push)
     }
     // Face up along the bed with the feet ahead of the pillow.
     const over = stoop ? stoop * T.MathUtils.clamp(Math.hypot(pet.x - pos.x, pet.z - pos.z) - .66, 0, 1.6) : 0
@@ -1574,6 +1641,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
             if (way === 'strand') meals[p.food].userData.item.userData.setActive(!!p.cast, p.cast?.[4], reduced)
             if (way === 'dial') meals[p.food].userData.item.userData.setSlots(p.dial)
             meals[p.food].userData.show(food(p.food).way === 'drink' ? poured : p.left, p.eating && meal.open, (p.toast ?? 0) / 20)
+            if (p.food === 'flask-tea') teaSteam(meals[p.food], reduced ? 0 : .53 * Math.min(1, poured) * (1 - meal.raise))
           }
           puffed = p.blowing ? puffed + dt : 0
           if (p.finds === 'clocks') gathered.clocks.userData.show(fluffLeft(p.fluff ?? 2, p.blowing ? puffed : undefined))
@@ -1625,7 +1693,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
             held += ((p.roasting ? 1 : 0) - held) * ease(7)
             if (hand.userData.kind === 'rod') holdRod(hand, p, facing, dt, snap || instant || reduced)
             else holdFood(hand, p)
-            bring(limbs[1], hand, mealPoses, reachDown, p.lying, hand.userData.kind === 'rod' ? 0 : stride)
+            const toast = invite && p.up === 'clink' && way === 'drink' ? { aim: p.palAim, height: handHeight(p), push } : null
+            bring(limbs[1], hand, mealPoses, reachDown, p.lying, hand.userData.kind === 'rod' ? 0 : stride, toast)
             if (p.eating && (way === 'bag' || meal.reach)) nibble(hand, meal)
           }
           else if (p.lens) {
@@ -1662,9 +1731,19 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
           fore.rotation.z = (1.8 + 0.31 * swing) * lift
         }
         if (wave?.five) {
-          // The palm goes up and out to the friend in front.
-          reachFor(limbs[1], target.set(.2 - .08 * lift, .08 + .56 * lift, -.16 - .17 * lift - .2 * strike), aside.set(.55, -1, .35))
-          attach(limbs[1], hand, want.identity(), join.set(0, 0, 0))
+          // Roll the wrist open on the way up. Aim the palm, not the
+          // wrist or fingertips, at the middle of the other glove.
+          const raised = reduced ? 1 : smooth(lift, 0, 1)
+          target.set(.235 - .09 * raised, -.06 + .63 * raised, -.1 - .27 * raised - .16 * Math.sin(Math.PI * raised))
+          want.setFromEuler(euler.set(-1.48 + 1.33 * raised, -.18, -.28 + .12 * raised))
+          if (invite) target.z = Math.max(target.z, Math.min(-.16, .13 - p.palAim.distance / 2))
+          if (push > 0) {
+            meetAt(p.palAim, handHeight(p) + palHeight(p.palAim, true) - 1.31, p.palAim.distance / 2)
+            target.lerp(meeting.sub(tip.set(0, .075, palmFace).applyQuaternion(turn)), push)
+            want.slerp(turn, push)
+          } else target.z -= .2 * push
+          reachFor(limbs[1], target, aside.set(.55, -1, .35))
+          attach(limbs[1], hand, want, join.set(0, 0, 0))
         } else {
           hand.position.set(0, -foreArm, 0)
           hand.rotation.set(0, 0.43, Math.PI + 0.17 * swing)

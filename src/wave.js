@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { meetingPoint } from './palView.js'
-import { palPush } from './palMotion.js'
+import { palHeight, palPush } from './palMotion.js'
 import { gestureGlove } from './handModel.js'
 import { dressSleeve, addCuff, wool } from './handWool.js'
 import { fingers } from './handShape.js'
@@ -109,7 +109,7 @@ export function waveView(camera, reduced = false) {
       sleeve.rotation.set(-.18 - .29 * tap, -.1, .32 + .22 * tap)
       hand.rotation.set(.17 - .38 * arc + .28 * tap, -.19 + .22 * tap, -.18 - .29 * tap + .13 * arc)
       sleeve.position.set(height * camera.aspect * (.56 - .22 * up), height * (-1.8 + 1.55 * up), -.25 + .017 * arc)
-      if (state?.palAim) meetingPoint(meet, camera, state, state.palAim, 1.6, .32, .4)
+      if (state?.palAim) meetingPoint(meet, camera, state, state.palAim, palHeight(state.palAim, true), .32, .4)
       else meet.set(0, -.09 * height, -.36)
       palm.set(0, .075, -.021).multiplyScalar(scale).applyQuaternion(hand.quaternion).applyQuaternion(sleeve.quaternion)
       sleeve.position.lerp(meet.sub(palm), tap)

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { carrySway, pickupPose, pickupTime } from './carryMotion.js'
 import { handoffEdge, handoffPose, handoffTime } from './handoffMotion.js'
-import { palPush } from './palMotion.js'
+import { palHeight, palPush } from './palMotion.js'
 import { meetingPoint } from './palView.js'
 import { banknotes } from './roubleNote.js'
 import { isHat } from './hats.js'
@@ -311,6 +311,7 @@ export function foodHand(id) {
     hand = carryHand('trigger', model)
     about.animate = age => flex(hand.children[0], 'squeeze', squeezed, animate(age))
   }
+  else if (id === 'flask-tea') hand = carryHand(['wrap', true], model, id)
   else if (['grip', 'wrap'].includes(kind)) hand = carryHand('wrap', model, id)
   else if (kind === 'fish') {
     // A fish lies across the hand, so the forearm comes straight from behind it.
@@ -370,7 +371,7 @@ function giftGrip({ k, amount }, serving) {
   if (isFood(k)) return foodHand(k)
 }
 
-function teaSteam(hand, strong) {
+export function teaSteam(hand, strong) {
   const data = hand.userData
   if (!strong && !data.steam) return
   data.steam ??= steamer(data.item, false, 1)
@@ -1377,7 +1378,7 @@ export function carryView(camera, ball) {
       if (meal === 'flask-tea') group.scale.multiplyScalar(1 + .28 * up)
       group.quaternion.slerp(mealTurn.setFromEuler(euler.set(pitch - .08 * tap, -.1 + .16 * tap, .09 + .12 * tap)), up)
       spot.set(h * camera.aspect * .29, -h * .14, -.5)
-      if (s.palAim) meetingPoint(tip, camera, s, s.palAim, 1.49)
+      if (s.palAim) meetingPoint(tip, camera, s, s.palAim, palHeight(s.palAim, false))
       else tip.set(0, -h * .17, -.65)
       spot.lerp(tip, tap).sub(mouth.copy(meals[meal].userData.lips).applyQuaternion(group.quaternion).multiplyScalar(group.scale.x))
       group.position.lerp(spot, up)

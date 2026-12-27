@@ -269,7 +269,7 @@ export const grips = {
     thumb: { at: around(r + .0275, 225, .03), faces: [.7, -.2, -.68], flat: .5 }, arm: [.24, 0, 1],
   }),
   // Round a bottle, a cup, a carton or an apple, along its own outline.
-  wrap(touch) {
+  wrap(touch, low = false) {
     const { solid, at } = column(touch), points = [-5, -3, 0, 3].flatMap(k => at(k)?.ring ?? []), xs = points.map(p => p[0]), zs = points.map(p => p[1])
     const right = max(...xs), left = min(...xs), near = max(...zs), far = min(...zs), wide = (right - left) / 2, deep = (near - far) / 2, r = min(wide, deep), x = right - wide, z = near - deep
     // It ends at the top, or below the cap of a mushroom. A thin stem is pinched
@@ -284,10 +284,12 @@ export const grips = {
     const ring = at(4)?.ring ?? points, area = abs(ring.reduce((sum, [a, b], i) => sum + a * ring[(i + 1) % ring.length][1] - b * ring[(i + 1) % ring.length][0], 0)) / 2
     const square = area > 3.55 * wide * deep, turn = (266 - max(0, 1 - r / .034) * 40) * PI / 180
     // Something low is held between the fingers and the thumb near its top.
-    const y = min(.022, top - (cap ? .018 : .006))
+    // A thermos cap is only a few centimetres tall. Pinch the lower
+    // band, keeping a clear rim for drinking and touching another glass.
+    const y = low ? .008 : min(.022, top - (cap ? .018 : .006))
     const spot = square ? meet(solid, [x + wide * .12, y, near + .06], [0, 0, -1]) : meet(solid, [x + .15 * cos(turn), y, z - .15 * sin(turn)], [-cos(turn), 0, sin(turn)])
     return grip({
-      solid, hand: { at: [right - wide * .02, min(-.012, top - (cap ? .052 : .04)), z + deep * .14], faces: [-1, .02, -.14], fingers: [-.2, .34, -.92] },
+      solid, hand: { at: [right - wide * .02, low ? -.041 : min(-.012, top - (cap ? .052 : .04)), z + deep * .14], faces: [-1, .02, -.14], fingers: [-.2, .34, -.92] },
       // A finger that misses a small apple stays beside the others.
       closing: down < -4 ? {} : { most: [.95, 1.1, .65] }, thumb: spot,
     })

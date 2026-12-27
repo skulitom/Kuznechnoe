@@ -9,8 +9,13 @@ export function palAim(a, b) {
   const dx = a.x - b.x, dz = a.z - b.z, distance = Math.hypot(dx, dz)
   const dy = b.y + handHeight(b) - a.y - handHeight(a)
   if (distance < .12 || distance > 3.5 || Math.abs(dy) > 1.9) return
-  return { distance, dy, yaw: Math.atan2(dx, dz) }
+  // For a step or a deep crouch, both lower their hands. Asking the
+  // lower walker to reach all the way up would pull the wrist off the arm.
+  const lower = .45 * Math.abs(dy) + .2 * Math.max(a.crouch ?? 0, b.crouch ?? 0)
+  return { distance, dy, lower, yaw: Math.atan2(dx, dz) }
 }
+
+export const palHeight = (aim, five) => five ? 1.6 - (aim.lower ?? 0) : 1.49 - .5 * (aim.lower ?? 0)
 
 // Draw back a little before the tap. Keep a short contact around the
 // sound at the halfway mark, then recoil and settle into the raised pose.
