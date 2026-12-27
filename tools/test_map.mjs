@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { roadIndex as mapRoads, searchIndex, labelSpace, mapScale, visibleLines } from '../src/mapLayout.js'
-import { walkPicture } from '../src/frameBudget.js'
+import { hillshade, mapRelief } from '../src/atlas.js'
+import { atOnce, walkPicture } from '../src/frameBudget.js'
 import { houseNumber } from '../src/mapText.js'
 import { places } from '../src/places.js'
 import { oldWest } from '../src/hikePlan.js'
@@ -10,6 +11,67 @@ import { climbWood } from '../src/climbPlan.js'
 import { readTown } from './townData.mjs'
 
 const town = readTown()
+
+test('relief tiles match one continuous survey, including every join and outer edge', () => {
+  const H = (x, z) => Math.sin(x / 64) * 30 + Math.cos(x / 34 + z / 120) * 13
+  const all = atOnce(hillshade(H, 40))
+  for (const x of [0, 70]) for (const y of [0, 70]) {
+    const tile = atOnce(hillshade(H, 40, 70, x, y))
+    for (let row = 0; row < 70; row++) {
+      const from = ((y + row) * 140 + x) * 4
+      assert.deepEqual(tile.subarray(row * 280, (row + 1) * 280), all.subarray(from, from + 280))
+    }
+  }
+})
+
+test('map relief pauses when hidden and only surveys the latest viewport and its margin once', async t => {
+  const canvas = { hidden: true }, painted = [], turns = []
+  let samples = 0, redraws = 0
+  const mock = {
+    ImageData: class { constructor(data, width) { this.width = width } },
+    document: { createElement: () => ({ getContext: () => ({
+      drawImage() {},
+      putImageData({ width }, x, y) { painted.push([width, x, y]) },
+    }) }) },
+    requestIdleCallback: cb => turns.push(cb),
+  }
+  for (const [name, value] of Object.entries(mock)) {
+    const old = globalThis[name]
+    t.after(() => { if (old === undefined) delete globalThis[name]; else globalThis[name] = old })
+    globalThis[name] = value
+  }
+  async function drain() {
+    await new Promise(setImmediate)
+    while (turns.length) {
+      turns.shift()({ timeRemaining: () => 12 })
+      await new Promise(setImmediate)
+    }
+  }
+  const relief = mapRelief(canvas, () => ++samples, () => redraws++)
+  const town = () => relief(20, 20, 90, 90)
+  const hills = () => relief(900, 900, 1000, 1000)
+  assert.equal(town(), undefined)
+  await drain()
+  assert.equal(samples, 0)
+  canvas.hidden = false
+  town()
+  hills() // Pan before the first idle slice.
+  await drain()
+  assert.equal(redraws, 2)
+  assert.deepEqual(painted, [[175, 0, 0], [100, 900, 900]])
+  const sheet = hills()
+  assert.equal(sheet.width, 1400)
+  assert.equal(town(), sheet)
+  await drain()
+  assert.deepEqual(painted.slice(2).sort(), [[100, 600, 600], [100, 600, 700], [100, 700, 600], [100, 700, 700]])
+  const before = samples
+  assert.ok(before < 100000, 'two local views need a fraction of the two million survey heights')
+  town()
+  hills()
+  await drain()
+  assert.equal(redraws, 3)
+  assert.equal(samples, before)
+})
 
 test('map culling keeps crossing roads, enclosing areas and the edges of wide strokes', () => {
   const visible = visibleLines(-10, -5, 10, 5)

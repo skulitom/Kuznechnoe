@@ -37,15 +37,16 @@ import { inSlices } from './frameBudget.js'
 import { roadIndex, visibleLines } from './mapLayout.js'
 import { houseNumber, mapText } from './mapText.js'
 import { tops } from './summitPlan.js'
+import { terrainHalf, terrainSize, tilesAcross } from './terrainGrid.js'
+
 // Directional relief, lit from the northwest, with a pixel for every `step` metres. The map shares
 // the walking grid. Reading a height from that takes a while, and two million of them seconds, so
 // there are pauses in between. Neighbouring pixels share their samples.
-export function* hillshade(H, step) {
-  const size = 5600 / step, data = new Uint8ClampedArray(4 * size * size)
-  function* heights(row) {
-    const line = new Float64Array(size + 2)
+export function* hillshade(H, step, size = terrainSize / step, left = 0, top = 0) {
+  const data = new Uint8ClampedArray(4 * size * size)
+  function* heights(row, line = new Float64Array(size + 2)) {
     for (let i = 0; i < line.length; i++) {
-      line[i] = H((i - .5) * step - 2800, (row + .5) * step - 2800)
+      line[i] = H((left + i - .5) * step - terrainHalf, (top + row + .5) * step - terrainHalf)
       if (i % 200 === 199) yield
     }
     return line
@@ -54,9 +55,10 @@ export function* hillshade(H, step) {
     here = yield* heights(-1),
     south = yield* heights(0)
   for (let row = 0; row < size; row++) {
+    const spare = north
     north = here
     here = south
-    south = yield* heights(row + 1)
+    south = yield* heights(row + 1, spare)
     for (let col = 0; col < size; col++) {
       const dx = (here[col + 2] - here[col]) / (2 * step),
         dz = (south[col + 1] - north[col + 1]) / (2 * step)
@@ -71,6 +73,68 @@ export function* hillshade(H, step) {
   }
   return data
 }
+
+// The overview is useful immediately while panning. Fill in its detail only
+// where somebody is looking, keeping the finished squares for the next visit.
+// Each square samples one pixel beyond every edge for the same slopes as
+// a single, complete survey. Paint onto one sheet so filtering crosses joins.
+export function mapRelief(canvas, H, redraw) {
+  const step = 4, size = terrainSize / step / tilesAcross
+  const ready = new Set(), wanted = []
+  let sheet, waiting, resume
+  const shown = () => canvas.hidden && new Promise(resolve => { resume = resolve })
+  function* detail() {
+    if (sheet.width !== size * tilesAcross) {
+      // Keep the overview under any newly revealed squares until they finish.
+      const coarse = sheet
+      sheet = document.createElement('canvas')
+      sheet.width = sheet.height = size * tilesAcross
+      sheet.getContext('2d').drawImage(coarse, 0, 0, sheet.width, sheet.height)
+      yield
+    }
+    const c = sheet.getContext('2d')
+    while (wanted.length) {
+      const id = wanted.pop()
+      if (ready.has(id)) continue
+      const x = id % tilesAcross * size, y = Math.floor(id / tilesAcross) * size
+      const pixels = yield* hillshade(H, step, size, x, y)
+      c.putImageData(new ImageData(pixels, size), x, y)
+      ready.add(id)
+      yield
+    }
+  }
+  async function shade() {
+    waiting = true
+    if (!sheet) {
+      const pixels = await inSlices(hillshade(H, 32), shown)
+      sheet = document.createElement('canvas')
+      sheet.width = sheet.height = terrainSize / 32
+      sheet.getContext('2d').putImageData(new ImageData(pixels, sheet.width), 0, 0)
+      redraw()
+    }
+    await inSlices(detail(), shown)
+    waiting = false
+    redraw()
+  }
+  const tile = p => clamp(Math.floor((p + terrainHalf) / (size * step)), 0, tilesAcross - 1)
+  return (left, top, right, bottom) => {
+    // Leave room for small movements and the filter at the edge of the screen.
+    // A large pan replaces the queue, after at most one unfinished square.
+    resume?.()
+    resume = null
+    if (ready.size < tilesAcross ** 2) {
+      const west = tile(left - 64), east = tile(right + 64), north = tile(top - 64), south = tile(bottom + 64)
+      wanted.length = 0
+      for (let row = north; row <= south; row++) for (let col = west; col <= east; col++) {
+        const id = row * tilesAcross + col
+        if (!ready.has(id)) wanted.push(id)
+      }
+      if (wanted.length && !waiting) shade()
+    }
+    return sheet
+  }
+}
+
 // `redraw` is called when there is more to show than before.
 export function atlas(canvas, data, H, redraw = () => {}) {
   const { runs, streets } = roadIndex(data.roads)
@@ -84,19 +148,7 @@ export function atlas(canvas, data, H, redraw = () => {}) {
     peaks = tops.map(top => ({ ...top, high: Math.round(H(top.x, top.z)) }))
   }
   if (H) heights(H)
-  let relief, shading, goOn, open
-  // The map opens at once. A rough relief follows after some frames, and then the fine one.
-  // Work on it rests while the map is closed.
-  const shown = () => canvas.hidden && new Promise(resolve => { goOn = resolve })
-  async function shade() {
-    for (const step of [32, 4]) {
-      const sheet = document.createElement('canvas'), pixels = await inSlices(hillshade(H, step), shown)
-      sheet.width = sheet.height = 5600 / step
-      sheet.getContext('2d').putImageData(new ImageData(pixels, sheet.width), 0, 0)
-      relief = sheet
-      redraw()
-    }
-  }
+  let relief, open
   const c = canvas.getContext('2d')
   const view = {}
   let overview
@@ -212,9 +264,11 @@ export function atlas(canvas, data, H, redraw = () => {}) {
     fill(sedgeHollow, '#b5c994')
     fill(openSand, '#ddca9e')
     fill(thicket, '#c4d7a9')
-    if (H) shading ??= shade()
-    goOn?.()
-    if (relief) c.drawImage(relief, -2800, -2800, 5600, 5600)
+    if (H) {
+      relief ??= mapRelief(canvas, H, redraw)
+      const sheet = relief(left, top, right, bottom)
+      if (sheet) c.drawImage(sheet, -terrainHalf, -terrainHalf, terrainSize, terrainSize)
+    }
     for (const [, p, holes] of lakes) {
       fill(p, '#8dc9dd')
       stroke(p, '#60a6c1', 0.94 / s)
