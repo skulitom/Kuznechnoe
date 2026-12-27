@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { lookOf } from './bodyShape.js'
+import { loft, lookOf } from './bodyShape.js'
 import { garments } from './garments.js'
 import { hatColor } from './hats.js'
 import { canvasColor, jacketColor } from './partyPlayers.js'
@@ -9,19 +9,28 @@ import { drawGear } from './previewGear.js'
 // Four stationary meshes share one untextured material. Bake each section's
 // colours and transforms once, then turn the whole figure about its feet.
 function section(draw, kit) {
-  const points = [], colours = [], clips = []
+  const points = [], normals = [], indices = [], colours = [], clips = []
   const point = new T.Vector3(), paint = new T.Color()
-  function add(shape, color, x, y, z, rz, rx, ry) {
+  function add(shape, color, x = 0, y = 0, z = 0, rz = 0, rx = 0, ry = 0) {
     const matrix = new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, rz)).setPosition(x, y, z)
-    paint.setHex(color)
+    const varied = typeof color === 'function'
+    if (!varied) paint.setHex(color)
     const { index, attributes } = shape
-    for (let i = 0; i < index.count; i++) {
-      point.fromBufferAttribute(attributes.position, index.getX(i)).applyMatrix4(matrix)
+    // Preserve smooth normals across the rounded fabric and hard edges on
+    // tools. A shared vertex is transformed and stored only once.
+    const base = points.length / 3
+    for (let i = 0; i < index.count; i++) indices.push(base + index.getX(i))
+    for (let i = 0; i < attributes.position.count; i++) {
+      point.fromBufferAttribute(attributes.position, i).applyMatrix4(matrix)
       points.push(point.x, point.y, point.z)
+      point.fromBufferAttribute(attributes.normal, i).transformDirection(matrix)
+      normals.push(point.x, point.y, point.z)
+      if (varied) paint.setHex(color(i))
       colours.push(paint.r, paint.g, paint.b)
     }
   }
   draw({
+    add,
     box(color, x, y, z, w, h, d, rz = 0, rx = 0, ry = 0) {
       add(new T.BoxGeometry(w, h, d), color, x, y, z, rz, rx, ry)
     },
@@ -29,80 +38,192 @@ function section(draw, kit) {
       const shape = new T.CylinderGeometry(top, bottom, height, sides, 1, false, Math.PI / sides)
       add(shape.scale(1, 1, depth), color, x, y, z, rz, rx, 0)
     },
+    oval(color, x, y, z, w, h, d, rz = 0, rx = 0, ry = 0) {
+      add(new T.SphereGeometry(1, 8, 5).scale(w, h, d), color, x, y, z, rz, rx, ry)
+    },
+    profile(color, x, y, z, rows, columns = 12, power = 2.5, rz = 0, rx = 0, ry = 0) {
+      add(loft(rows, columns, power), color, x, y, z, rz, rx, ry)
+    },
     mark(id) { clips.push(id) },
   }, kit)
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3))
   geometry.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
-  geometry.computeVertexNormals()
+  geometry.setIndex(indices)
+  geometry.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
   geometry.userData.clips = clips
   return geometry
 }
 
 const sides = [-1, 1], navy = 0x243853, cream = 0xffedc8
-function head({ ring, box }, { slot, pose: { hat, helmet } }) {
+const shade = (dye, level) => new T.Color(dye).multiplyScalar(level).getHex()
+
+function head({ profile, oval, box }, { slot, pose: { hat, helmet } }) {
   const { skin, hair } = lookOf(slot)
-  ring(skin, 0, 1.47, 0, .083, .078, .105)
-  ring(skin, 0, 1.532, -.012, .144, .091, .117, 1, 10)
-  ring(skin, 0, 1.631, -.012, .145, .144, .087, 1, 10)
-  ring(hair, 0, 1.694, .002, .13, .155, .094, 1, 10)
-  box(hair, 0, 1.595, .089, .211, .143, .093)
-  for (const sign of sides) {
-    box(skin, sign * .137, 1.584, 0, .037, .059, .044)
-    box(0x352632, sign * .052, 1.606, -.151, .019, .025, .011)
-    box(hair, sign * .052, 1.635, -.15, .042, .009, .009, .09 * sign)
-    box(0x974e3b, sign * .015, 1.522, -.124, .034, .009, .011, .18 * sign)
+  profile(skin, 0, 1.428, 0, [[0, .071, .077], [.109, .074, .082]])
+  profile(skin, 0, 1.46, -.009, [
+    [.021, .053, .083, .054], [.042, .092, .112, .078], [.085, .126, .13, .119],
+    [.137, .142, .136], [.21, .14, .134], [.26, .105, .109], [.285, .047, .055],
+  ], 16, 2.3)
+  // The back of the hair curves into the nape. A short fringe shows below the hat.
+  profile(hair, 0, 1.5, .046, [
+    [.022, .088, .024, .066], [.064, .134, .057, .095], [.143, .148, .091, .103],
+    [.166, .146, .19, .105], [.216, .132, .172, .092], [.254, .088, .132, .054], [.268, .031, .071, .028],
+  ], 16, 2.2)
+  for (const side of sides) {
+    oval(skin, side * .137, 1.579, -.004, .026, .038, .021)
+    oval(hair, side * .127, 1.631, -.063, .017, .043, .034, side * .19)
+    // Follow the cheek rather than placing the eyes on a flat plane.
+    oval(0x2e2222, side * .05, 1.603, -.139, .013, .018, .007, 0, 0, -side * .37)
+    box(0xfff4d7, side * .05 + .003, 1.609, -.146, .005, .006, .003)
+    oval(hair, side * .05, 1.636, -.138, .026, .006, .006, -side * .08, 0, -side * .38)
+    box(0x7d4135, side * .015, 1.526, -.13, .033, .008, .008, side * .17, 0, -side * .16)
   }
-  box(skin, 0, 1.57, -.153, .032, .033, .031)
+  oval(shade(skin, .91), 0, 1.566, -.143, .019, .022, .021, 0, -.22)
   if (helmet) {
     const enamel = helmets[helmet - 1].color
-    ring(enamel, 0, 1.736, 0, .108, .173, .134, 1, 10)
-    ring(enamel, 0, 1.676, -.021, .193, .198, .03, 1, 10)
-    box(enamel, 0, 1.773, 0, .044, .083, .23)
+    profile(enamel, 0, 1.677, 0, [
+      [0, .176, .178], [.048, .172, .17], [.107, .135, .134], [.139, .074, .079],
+    ], 16)
+    profile(enamel, 0, 1.675, -.004, [[-.011, .193, .229, .179], [.008, .196, .228, .181], [.019, .172, .177]], 16)
+    oval(enamel, 0, 1.763, 0, .026, .065, .149)
   } else if (hat) {
-    const dye = hatColor(hat)
-    ring(dye, 0, 1.744, 0, .113, .175, .128, 1, 10)
+    const dye = hatColor(hat), trim = shade(dye, .62)
     if (hat === 'pompom') {
-      ring(cream, 0, 1.693, 0, .176, .179, .052, 1, 10)
-      ring(cream, 0, 1.836, 0, .048, .06, .075)
+      profile(dye, 0, 1.68, 0, [
+        [0, .163, .167], [.045, .161, .163], [.092, .137, .141], [.126, .081, .084], [.134, .032, .036],
+      ], 16, 2.1)
+      profile(cream, 0, 1.667, 0, [
+        [0, .161, .163], [.008, .175, .175], [.047, .176, .176], [.057, .16, .165],
+      ], 16, 2.1, 0, -.025)
+      profile(trim, 0, 1.732, 0, [[0, .164, .166], [.012, .159, .161]], 16, 2.1)
+      oval(cream, 0, 1.837, .006, .056, .053, .058)
     } else if (hat === 'ushanka') {
-      box(0xa37654, 0, 1.71, -.14, .235, .086, .05)
-      for (const sign of sides) box(dye, sign * .15, 1.64, 0, .049, .174, .16)
-    } else if (hat === 'cap') box(dye, 0, 1.683, -.149, .245, .023, .164, 0, -.1)
-    else ring(dye, 0, 1.683, 0, .205, .233, .052, 1, 10)
+      profile(dye, 0, 1.675, 0, [[0, .162, .163], [.106, .155, .152], [.135, .113, .116]], 12, 3)
+      profile(0x946745, 0, 1.659, 0, [[0, .159, .164], [.013, .177, .18], [.086, .174, .178], [.098, .154, .152]], 14, 3)
+      for (const side of sides) oval(0x80593c, side * .155, 1.645, 0, .03, .111, .096, side * .07)
+      box(0xefbd72, 0, 1.706, -.182, .045, .045, .008, Math.PI / 4)
+    } else if (hat === 'cap') {
+      profile(trim, 0, 1.659, 0, [[0, .153, .156], [.045, .159, .163]], 16)
+      profile(dye, 0, 1.69, 0, [[0, .166, .191, .161], [.046, .172, .187, .165], [.089, .122, .134], [.11, .04, .05]], 16)
+      oval(trim, 0, 1.672, -.157, .133, .014, .109, 0, -.13)
+      oval(trim, 0, 1.8, 0, .017, .011, .017)
+    } else {
+      profile(dye, 0, 1.665, 0, [[0, .173, .169], [.107, .148, .147], [.129, .128, .13]], 16)
+      profile(cream, 0, 1.689, 0, [[0, .174, .17], [.03, .167, .163]], 16)
+      profile(dye, 0, 1.67, 0, [[-.031, .228, .227], [-.018, .231, .231], [.021, .163, .16]], 18, 2.1)
+    }
   }
 }
 
-function jacket({ ring, box }, { slot, pose, gloves, coat }) {
+// Carry the bands round the elbow in the sleeve mesh. Two coincident
+// rows at a change of dye give the stripe a clean edge as the arm turns.
+function sleeve(add, side, top, dye, trim, accent) {
+  const rows = [], colours = [], columns = 12
+  let cloth = trim
+  function row(y, width, next = cloth) {
+    const course = [y, width, width * 1.09]
+    rows.push(course)
+    colours.push(cloth)
+    if (next !== cloth) {
+      rows.push(course)
+      colours.push(next)
+      cloth = next
+    }
+  }
+  row(.855, .065)
+  row(.864, .074)
+  row(.91, .077, dye)
+  if (top === 'stripeKnit' || top === 'puffer') {
+    for (let i = 0; i < 6; i++) {
+      const y = .928 + .086 * i, w = .08 + i * .004
+      if (top === 'stripeKnit') row(y, w, i % 2 ? dye : 0x55616f)
+      else {
+        row(y, w - .005, trim)
+        row(y + .008, w, dye)
+        if (i < 5) row(y + .041, w + .008)
+      }
+    }
+  } else {
+    row(.935, .08)
+    row(1.051, .086)
+    row(1.099, .089)
+    row(1.125, .083)
+    if (!top) {
+      row(1.222, .092, trim)
+      row(1.245, .094, accent)
+      row(1.265, .096, trim)
+      row(1.287, .099, dye)
+    }
+    row(1.34, .102)
+  }
+  row(1.39, .092)
+  row(1.418, .06)
+  row(1.428, .025)
+  const shape = loft(rows, columns, 2.2), p = shape.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i), forearm = Math.max(0, 1.112 - y)
+    p.setX(i, p.getX(i) + side * (.291 - .192 * (y - 1.112) - .122 * forearm))
+    p.setZ(i, p.getZ(i) - .26 * forearm)
+  }
+  shape.computeVertexNormals()
+  add(shape, i => i === p.count - 2 ? trim : colours[Math.floor(i / columns)] ?? dye)
+}
+
+function jacket({ add, ring, box, oval, profile }, { slot, pose, gloves, coat }) {
   const top = !coat && pose.top, dye = coat ? canvasColor : jacketColor(slot, pose)
-  const trim = new T.Color(dye).multiplyScalar(.59).getHex()
+  const trim = shade(dye, .56), dark = shade(dye, .27)
   const puff = top === 'puffer', stripe = top === 'stripeKnit', hoodie = top === 'hoodieOrange'
-  const knit = stripe || top === 'teal'
-  const detail = hoodie ? 0xff8628 : knit ? cream : trim
+  const knit = stripe || top === 'teal', original = !top && !coat
+  const accent = hoodie ? 0xff8628 : original ? 0xd3e9db : 0xe6bd79
+  // Ease the jacket in at the waist and round it over the shoulders.
   if (puff || stripe) {
     for (let i = 0; i < 6; i++) {
-      const y = .877 + i * .087
-      const width = .229 - .003 * i
-      ring(stripe && i % 2 ? 0x485568 : dye, 0, y, 0, width, width + .006, .088, .73, 10)
-      if (puff) ring(trim, 0, y - .04, 0, width + .007, width + .007, .011, .74, 10)
+      const y = .842 + i * .086, w = .229 - .003 * i, d = .16 - .002 * i
+      if (puff) profile(dye, 0, y, 0, [
+        [0, w - .003, d], [.017, w + .009, d + .011], [.065, w + .009, d + .011], [.087, w - .003, d],
+      ], 14)
+      else ring(i % 2 ? 0x55616f : dye, 0, y + .043, 0, w - .003, w, .086, d / w, 16)
     }
-  } else ring(dye, 0, 1.094, 0, .22, .234, .522, .72, 10)
-  ring(trim, 0, .828, 0, .235, .235, .042, .72, 10)
-  ring(dye, 0, 1.389, 0, .133, .224, .092, .73, 10)
-  ring(trim, 0, 1.447, 0, .133, .136, knit ? .034 : .073, .87)
+    profile(dye, 0, 1.35, 0, [[0, .221, .153], [.047, .19, .138], [.086, .115, .094]], 16)
+  } else {
+    profile(dye, 0, 0, 0, [
+      [.829, .225, .16], [.87, .234, .165], [1.035, .214, .155], [1.219, .217, .153],
+      [1.331, .226, .15], [1.391, .204, .138], [1.434, .118, .098],
+    ], 16)
+  }
+  profile(trim, 0, .809, 0, [[0, .212, .15], [.009, .235, .165], [.042, .235, .167], [.051, .224, .16]], 16)
+  if (hoodie) oval(dye, 0, 1.353, .107, .19, .129, .116)
+  profile(trim, 0, 1.398, 0, [
+    [0, .127, .107], [.019, .148, .129], [knit ? .052 : .079, .138, .124], [knit ? .059 : .088, .119, .104],
+  ], 16)
   if (!knit) {
-    box(detail, 0, 1.109, -.166, .015, .54, .012, 0, .023)
-    box(0xe9bd74, 0, 1.337, -.168, .026, .043, .014)
+    const lift = puff ? .011 : 0
+    box(dark, 0, 1.086, -.159 - lift, .022, .524, .018, 0, .033)
+    box(hoodie ? accent : 0x95a3a4, 0, 1.088, -.169 - lift, .007, .52, .004, 0, .033)
+    box(dark, 0, 1.386, -.14 - lift, .022, .087, .021, 0, .29)
+    box(0xf1c06d, 0, 1.344, -.163 - lift, .02, .046, .016, -.08)
   }
   for (const sign of sides) {
-    const x = sign * .303
-    ring(dye, sign * .251, 1.251, 0, .091, .083, .31, 1, 7, sign * .23)
-    ring(dye, x, 1.009, -.026, .079, .071, .251, 1, 7, sign * .065, .21)
-    ring(detail, x, .887, -.054, .076, .075, .047, 1, 7)
-    ring(gloves ? 0xdb8840 : 0x334b64, x, .807, -.076, .064, .05, .13, 1.12, 7, 0, .2)
-    if (!knit) box(trim, sign * .122, .977, -.14, .023, .14, .018, sign * -.42, 0, sign * -.48)
-    if (hoodie) box(0xff8628, sign * .05, 1.324, -.162, .012, .168, .011)
-    if (top === 'teal') box(cream, sign * .083, 1.272, -.151, .054, .054, .015, Math.PI / 4)
+    const x = sign * .304, wool = gloves ? 0xdb8840 : 0x334b64
+    sleeve(add, sign, top, dye, trim, accent)
+    profile(wool, x, .799, -.082, [
+      [-.068, .023, .039], [-.053, .045, .065], [-.023, .054, .074], [.039, .059, .067], [.073, .05, .054],
+    ], 10, 2.4, 0, .21)
+    oval(wool, sign * .272, .813, -.142, .029, .048, .032, -sign * .2, .45)
+    if (!knit) {
+      const z = puff ? -.157 : -.147
+      box(dark, sign * .126, .974, z, .024, .135, .017, sign * .438, .06, -sign * .38)
+      box(accent, sign * .107, 1.019, z - .016, .018, .029, .012, sign * .21)
+    }
+    if (hoodie) {
+      box(cream, sign * .053, 1.334, -.154, .009, .165, .011, sign * .09, .1)
+      box(accent, sign * .061, 1.248, -.164, .014, .031, .014)
+    }
+    if (top === 'teal') {
+      box(cream, sign * .048, 1.295, -.154, .02, .14, .014, sign * .79)
+      box(dark, sign * .034, 1.257, -.157, .016, .095, .013, sign * .79)
+    }
   }
 }
 

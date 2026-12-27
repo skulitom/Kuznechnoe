@@ -84,7 +84,7 @@ function smooth(geometry) {
 }
 // Rings one above the other: [height, half width, half depth ahead, half depth behind].
 // Both ends are closed.
-function loft(rings, columns = 14, power = 2.5) {
+export function loft(rings, columns = 14, power = 2.5) {
   const at = [], index = [], n = rings.length
   for (const [y, w, front, back = front] of rings) for (let i = 0; i < columns; i++) {
     const a = 2 * PI * i / columns, c = cos(a), s = sin(a), k = (abs(c) ** power + abs(s) ** power) ** (-1 / power)

@@ -36,16 +36,22 @@ function loaded(t) {
 
 const paletteOf = figure => new Set(figure.root.children.flatMap(mesh => [...colours(mesh.geometry)]))
 const clipsOf = figure => figure.root.getObjectByName('gear').geometry.userData.clips
-const triangles = figure => figure.root.children.reduce((n, { geometry }) => n + geometry.attributes.position.count / 3, 0)
+const triangles = figure => figure.root.children.reduce((n, { geometry }) => n + geometry.index.count / 3, 0)
 
-test('each player keeps their own colours on a low-poly, untextured inventory figure', () => {
+test('the rounded inventory figure keeps each player’s colours within a lightweight mesh budget', () => {
   const bag = pocket()
   for (let slot = 0; slot < partySize; slot++) {
     const figure = dressedWalker(outfit({}, bag, slot))
     const meshes = figure.root.children, palette = paletteOf(figure)
     assert.equal(meshes.length, 4)
     assert.ok(meshes.every(m => m.isMesh && !m.isSkinnedMesh && !m.material.map && m.material === meshes[0].material))
-    assert.ok(triangles(figure) < 1500)
+    assert.ok(triangles(figure) < 4800)
+    for (const { geometry } of meshes) {
+      const { position, normal } = geometry.attributes
+      assert.ok(geometry.index.count > position.count, 'shared vertices keep the render buffers small')
+      assert.equal(normal.count, position.count)
+      assert.ok(position.array.every(Number.isFinite) && normal.array.every(Number.isFinite))
+    }
     const bounds = new Box3().setFromObject(figure.root, true)
     assert.ok(bounds.min.y >= 0 && bounds.min.y < .01 && bounds.max.y > 1.7 && bounds.max.y < 1.9)
     assert.ok(palette.has(jacketColor(slot)))
@@ -88,7 +94,7 @@ test('the model wears the equipped layers and clips, and never duplicates an ite
   assert.ok(kit.coat && kit.gloves && kit.gaiters && kit.pose.pack)
   assert.equal(kit.pose.helmet, 3)
   const figure = dressedWalker(kit)
-  assert.ok(triangles(figure) < 2000)
+  assert.ok(triangles(figure) < 5800)
   for (const id of ['lens', 'light', 'karta', 'kryuk', 'nitka', 'pogoda']) assert.ok(clipsOf(figure).includes(id), id)
   const palette = paletteOf(figure)
   for (const hex of [0xb5975a, 0x51654d, 0xdb8840]) assert.ok(palette.has(hex))
