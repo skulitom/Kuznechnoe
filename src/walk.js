@@ -73,6 +73,7 @@ import { powerBoundary, powerDoorBlocked, powerObstacles, underPowerLintel } fro
 import { findBed, findSeat } from './seating.js'
 import { advancePull, barRows, findBar, hangFeet, startPull } from './pullUpBar.js'
 import { restingPlaces } from './flatSeats.js'
+import { chairSeat } from './chairPlan.js'
 import { throughWindow, useWindow } from './casements.js'
 import { flatStep } from './flatPlan.js'
 import { openShops, shopAt } from './openShops.js'
@@ -1001,7 +1002,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     const blocked = (x, z) => obstacle(x, z) || (waterAt(x, z) && !s.onIce)
     const flat = hasStairs && restingPlaces(s)
-    if (flat) return findBed(flat.beds, s, blocked, other) ?? findSeat(flat.couches, s, surface, blocked, other)
+    if (flat) return chairSeat(s, surface(s.x, s.z) + eyeHeight(s), other) ??
+      findBed(flat.beds, s, blocked, other) ?? findSeat(flat.couches, s, surface, blocked, other)
     return findSeat(rows, s, surface, blocked, other, nearby)
   }
   // Move the walker at once and let the camera catch up.

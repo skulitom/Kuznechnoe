@@ -3,7 +3,7 @@ import { carbonDoorView } from './carbonDoorView.js'
 import { carbonInk } from './carbonInk.js'
 import { marks } from './claimPlan.js'
 import { deskCarbonView, tokenPrint } from './deskCarbon.js'
-import { flatDepth, flatStep, furniture } from './flatPlan.js'
+import { chairs, flatDepth, flatStep, furniture } from './flatPlan.js'
 import { printerButton, studyPrinter } from './flatStudy.js'
 import { gloss, merge, part, plain } from './foodParts.js'
 import { story } from './gameMode.js'
@@ -98,10 +98,10 @@ function deskTarget(s, eye, offBy, at, along, from, page) {
   const y = eye(), distance = Math.hypot(s.x - at.x, y - at.y, s.z - at.z)
   if (distance > 1.9 || y <= at.y) return
   // From the far side the chair back can hide either end of the desk.
-  const [left, back, right, front] = furniture.chair
-  const t = ((front + back) / 2 + .225 - from) / (d - from)
+  const chair = chairs[0]
+  const t = (chair.d + chair.dd * (s[chair.at] ?? 0) + .225 - from) / (d - from)
   const atChair = along + t * (u - halfWidth - along)
-  if (t < 1 && Math.abs(atChair - (left + right) / 2) < .235 && at.y + t * (y - at.y) < floor + 1.12) return
+  if (t > 0 && t < 1 && Math.abs(atChair - chair.x) < .235 && at.y + t * (y - at.y) < floor + 1.12) return
   const off = offBy(at)
   if (page) {
     if (off < .05 + Math.atan2(.18, distance)) {
