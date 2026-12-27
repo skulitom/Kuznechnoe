@@ -23,6 +23,7 @@ import { drawUrns } from './binModel.js'
 import { story } from './gameMode.js'
 import { pickerGlade, pickerGladeAt, pickerPlay } from './pickerPlan.js'
 import { drawnGround, groundSheets, impactGround, surfaces } from './surfaces.js'
+import { updateYardGate } from './yardGateView.js'
 import { partySize } from './partyPlayers.js'
 import { televisions } from './television.js'
 import { monitorGlass } from './computer.js'
@@ -869,6 +870,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     cliffs.focus(camera.position)
     showHike.update(camera.position)
     lovers.update(camera.position)
+    updateYardGate(scene, state)
     updateTrain(camera.position, state, camera.projectionMatrix.elements[5] * Math.max(1, pixels.height / 1080))
     const salesFloor = updateMarket(camera.position, state, reduced ? null : time)
     updateSunShop(camera.position, state)
