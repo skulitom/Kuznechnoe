@@ -7,6 +7,20 @@ export const fourteen = 60770957,
   sixteen = 34071611,
   eighteen = 60770951
 export const twins = new Set([fourteen, sixteen, eighteen])
+// Along each wall, measured from the centre of a doorway. The porch sides
+// are open between the concrete returns and the three slim pipes at the lip.
+export const twinPorch = {
+  offset: 1.07, pierWidth: .28, pierDepth: .415, pierCenter: .197,
+  pipes: [-.097, 0, .097], depth: 1.54, radius: .028,
+}
+export const vulkanCanopy = {
+  posts: [3.15, 8.66], depth: 2.26, radius: .057,
+  drain: { u: 8.66, depth: 2.38, radius: .045 },
+}
+export const vulkanPorches = {
+  doors: [11.37, 20.53], offset: 1.429, radius: .024,
+  depths: Array.from({ length: 5 }, (_, i) => .187 + i * .435),
+}
 export const salon = { left: 22.065, right: 29.695, depth: 4.655 }
 export const pinePosition = [-99.96, -215.57]
 export const stumpPosition = [-112.54, -234.02]
@@ -39,9 +53,12 @@ export function westObstacles(data) {
       function rect(a, b, l, r) {
         result.push([point(a, l), point(a, r), point(b, r), point(b, l)])
       }
+      function post(u, depth, radius) {
+        rect(u - radius, u + radius, depth - radius, depth + radius)
+      }
       if (id === cornerCanopy.id && length < 16 && c > 0) {
         const { posts, depth, radius } = cornerCanopy
-        for (const u of posts) rect(u - radius, u + radius, depth - radius, depth + radius)
+        for (const u of posts) post(u, depth, radius)
       }
       if (id === stripedHouse && doors.length) {
         for (const u of [11.15, 14.33, 34.61, 37.62]) rect(u - 0.84, u + 0.84, 0, 1.23)
@@ -54,12 +71,29 @@ export function westObstacles(data) {
         for (const { u } of doors)
           for (const delta of [-0.964, 0.964]) rect(u + delta - 0.04, u + delta + 0.04, 0, 1.42)
       if (id === vulkan && c < 0) {
-        if (length > 16) {
+        if (length < 16) {
+          const { posts, depth, radius, drain } = vulkanCanopy
+          for (const u of posts) post(u, depth, radius)
+          post(drain.u, drain.depth, drain.radius)
+        } else {
           rect(salon.left, salon.right, 0, salon.depth)
           rect(0.96, 5.36, 0, 0.93)
+          const { doors, offset, depths, radius } = vulkanPorches
+          for (const u of doors)
+            for (const sign of [-1, 1])
+              for (const depth of depths) post(u + sign * offset, depth, radius)
         }
-      } else if (twins.has(id) && length < 16 && c > 0) {
-        for (const u of cabinetRow(id, length)) rect(u - 0.47, u + 0.47, 0, 0.631)
+      } else if (twins.has(id)) {
+        if (length < 16 && c > 0)
+          for (const u of cabinetRow(id, length)) rect(u - 0.47, u + 0.47, 0, 0.631)
+        if (length >= 16) {
+          const { offset, pierWidth, pierCenter, pierDepth, pipes, depth, radius } = twinPorch
+          for (const { u } of doors) for (const sign of [-1, 1]) {
+            const x = u + sign * offset
+            rect(x - pierWidth / 2, x + pierWidth / 2, pierCenter - pierDepth / 2, pierCenter + pierDepth / 2)
+            for (const dx of pipes) post(x + dx, depth, radius)
+          }
+        }
       }
     }
     if (id === sixteen) {

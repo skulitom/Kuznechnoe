@@ -8,8 +8,11 @@ import { pierced } from './shopKit.js'
 import {
   stripedHouse as seventeen,
   vulkan,
+  vulkanCanopy,
+  vulkanPorches,
   salon,
   twins,
+  twinPorch,
   cabinetRow,
   sixteen,
   eighteen,
@@ -427,11 +430,12 @@ export function westHomes(scene, assets, rod, steps) {
         shadow(u, head, 3.17, 1.65)
         for (const dir of [-1, 1]) {
           solid.face([cover(dir, .025, head), cover(dir, 1.84, lip), cover(dir, .025, lip)], 0x49382e, null, [0, 1, 2])
-          const x = u + dir * 1.07
-          box(x, y + 1.217, .197, .28, 2.434, .415, 0xbfb8ac)
-          for (let i = -1; i <= 1; i++) {
-            const a = x + i * .097
-            pipe(a, at(a, 1.54) - .056, a, y + 2.541, 1.54, .028, 0x82b9ae)
+          const { offset, pierWidth, pierCenter, pierDepth, pipes, depth, radius } = twinPorch
+          const x = u + dir * offset
+          box(x, y + 1.217, pierCenter, pierWidth, 2.434, pierDepth, 0xbfb8ac)
+          for (const dx of pipes) {
+            const a = x + dx
+            pipe(a, at(a, depth) - .056, a, y + 2.541, depth, radius, 0x82b9ae)
           }
         }
       }
@@ -463,9 +467,10 @@ export function westHomes(scene, assets, rod, steps) {
         // belongs to volcano.js.
         box(5.97, 3.91, 1.24, 6.42, 0.163, 2.61, 0xb9a78f)
         box(5.97, 3.91, 2.51, 6.54, 0.19, 0.11, 0x827461)
-        for (const u of [3.15, 8.66]) {
-          pipe(u, -0.44, u, 3.87, 2.26, 0.057, 0x533b32)
-          box(u, 3.79, 2.26, 0.24, 0.071, 0.24, 0x574640)
+        const { posts, depth, radius } = vulkanCanopy
+        for (const u of posts) {
+          pipe(u, -0.44, u, 3.87, depth, radius, 0x533b32)
+          box(u, 3.79, depth, 0.24, 0.071, 0.24, 0x574640)
         }
         pipe(6.92, 7.15, 6.92, 7.38)
         rod(local(6.92, 7.38, 0.08), local(6.92, 7.82, 0.92), 0.038, steel)
@@ -587,7 +592,7 @@ export function westHomes(scene, assets, rod, steps) {
         pipe(u, at(u, .11), u, 2.529, .11, .021)
         rail([u, 2.529, .11], [u, 2.629, .02], .022)
       }
-      for (const u of [11.37, 20.53]) {
+      for (const u of vulkanPorches.doors) {
         const y = landing(u, 2.01, 1.43, .095)
         const tint = u < 15 ? 0x733440 : 0x462d38
         const high = 3.898, lip = 3.242, half = 1.509
@@ -599,13 +604,11 @@ export function westHomes(scene, assets, rod, steps) {
           rod(hood(x, 0), hood(x, 2.11), .021, tint)
         }
         for (const k of [-1, 1]) {
-          const x = u + k * 1.429
+          const x = u + k * vulkanPorches.offset
           solid.face([hood(k * half, 0), hood(k * half, 2.11), local(u + k * half, lip, 0)], tint, null, [0, 1, 2])
           rail([x, lip, .03], [x, lip, 2.084], .046)
-          for (let i = 0; i < 5; i++) {
-            const d = .187 + i * .435
-            pipe(x, at(x, d) - .054, x, lip, d, .024, 0x4b4c41)
-          }
+          for (const d of vulkanPorches.depths)
+            pipe(x, at(x, d) - .054, x, lip, d, vulkanPorches.radius, 0x4b4c41)
         }
         if (u < 15)
           wall(3, [[1056, 739], [1087, 744], [1089, 868], [1059, 868]], u - .596, 1.192, y, y + 2.31, .087)

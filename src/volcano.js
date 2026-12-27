@@ -6,6 +6,7 @@ import { arch, blocks, counter, entry, opening, outer, pad, room, sill, volcano,
 import { frontPrint, volcanoFloor, volcanoPrint } from './volcanoPrint.js'
 import { fitOut } from './volcanoStock.js'
 import { whiteNight } from './summerNight.js'
+import { vulkanCanopy } from './westLayout.js'
 
 const { PI } = Math
 const brown = 0x5b2f20, rust = 0x4a3029, concrete = 0xaba69b, pale = 0xb4c1cd, steel = 0x9da3a5, ink = 0x26262a
@@ -52,9 +53,10 @@ function front({ Batch, box, rod, local, steps, base, angle, porchLight, roof },
   // Snow settles on the canopy.
   roof.awning(local, 5.97, 4, 1.24, 6.42, 2.61)
   // A bent pipe drains the canopy down the right-hand post.
-  const bend = [[8.3, 4.12, 2.5], [8.38, 4, 2.52], [8.46, 3.88, 2.52], [8.54, 3.76, 2.5], [8.62, 3.64, 2.44], [8.66, 3.5, 2.38]]
+  const { u, depth, radius } = vulkanCanopy.drain
+  const bend = [[8.3, 4.12, 2.5], [8.38, 4, 2.52], [8.46, 3.88, 2.52], [8.54, 3.76, 2.5], [8.62, 3.64, 2.44], [u, 3.5, depth]]
   for (let i = 1; i < bend.length; i++) rod(local(...bend[i - 1]), local(...bend[i]), 0.052, i % 2 ? 0xe9e9e4 : ink)
-  rod(local(8.66, 3.5, 2.38), local(8.66, 0.1, 2.38), 0.045, 0x3f2f2a)
+  rod(local(u, 3.5, depth), local(u, 0.1, depth), radius, 0x3f2f2a)
   faces.finish(root, print.map, {}, true).material.userData.streetObjects = true
 }
 
