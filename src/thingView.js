@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { binocularModel } from './carryHand.js'
+import { hatModel } from './bodyShape.js'
+import { isHat } from './hats.js'
 import { canModel } from './sprayTin.js'
 import { crackerModel } from './crackerModel.js'
 import { rodId } from './fishPlan.js'
@@ -35,6 +37,7 @@ export function model({ k, n = 1, r, t, dial }, cold) {
   if (isCan(k)) return canModel(k)
   if (isCracker(k)) return crackerModel(k)
   if (k === 'lens') return binocularModel()
+  if (isHat(k)) return hatModel(k)
   if (k === 'snowball') return snowballModel()
   if (k === 'burs') return burModel(!!r)
   if (k === 'sticks') return stickModel()

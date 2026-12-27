@@ -25,6 +25,7 @@ import { fitAt, workbench } from './retrofit.js'
 import { firstAid } from './firstAid.js'
 import { aidSign } from './aidView.js'
 import { layerNames, layerNotes, shoeOffer, shoeNames, shoeNotes, shoeRack } from './shoes.js'
+import { isHat, wornHat } from './hats.js'
 import { strandKind } from './strandTools.js'
 import { strandPlay } from './strandPlay.js'
 import { dialMenu } from './dialMenu.js'
@@ -366,7 +367,8 @@ const canvas = el('world'),
   map = el('map'),
   bar = el('bottom'),
   modal = el('dialog')
-const bag = pocket(award, undefined, undefined, (kind, id, count, goal) => found(kind, id, count, goal))
+const mySlot = () => friends?.slot ?? 0
+const bag = pocket(award, undefined, undefined, (kind, id, count, goal) => found(kind, id, count, goal), mySlot)
 // One hilltop can earn several things at once. They are told one after another.
 const lines = lineUp({
   read: () => lineText(el('status')),
@@ -442,6 +444,7 @@ const modesNow = () => modes.filter(([id]) => allowedMode(id) === id)
 const seasonIcons = [Sprout, Sun, Leaf, Snowflake]
 const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -2.85, 0.43, 715, 4])
 const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() ? bag.shoes : undefined },
+  get hat() { return bag.hat },
   get hasToken() { return bag.hasToken },
   get receiver() { return bag.receiver },
   get claimStage() { return bag.claimStage },
@@ -1726,13 +1729,15 @@ function syncNozzle() {
   button.style.setProperty('--paint', '#' + cans.find(c => c.id === s.can).paint.toString(16).padStart(6, '0'))
 }
 // Lay down what is in the hand, or something straight from the bag.
-function putDown(id) {
+function putDown(id, packed = false) {
   if (s.mode !== 'walk' || world.cats.petting) return
-  if (s.tapes || (id ?? s.food) === deckId) return putDeck()
+  if (!isHat(id) && (s.tapes || (id ?? s.food) === deckId)) return putDeck()
   if (!id && !heldItem(s)) return belt.show()
-  const done = tosses.put(id)
+  const done = tosses.put(id, packed)
   if (done === 'full' || done === 'nowhere') refuse()
+  if (isHat(done)) friends.moved(true)
   if (done) dirty = true
+  return done
 }
 // A mouthful straight from the bag. The rest of it stays in the hand.
 function consume(id) {
@@ -1836,7 +1841,14 @@ function dropOrigin(thing) {
 }
 // Something thrown or put down is in the bag now, whoever it came from.
 function pickedUp(thing, returned = false) {
-  const { item, gained, burning } = tosses.collect(thing, returned)
+  const { item, gained, burning, equipped } = tosses.collect(thing, returned)
+  if (isHat(thing.k)) {
+    friends.moved(true)
+    phone?.refresh()
+    dirty = true
+    if (!returned) tell((equipped ? tr('На голове · ', 'Wearing · ') : tr('В сумке · ', 'In bag · ')) + titleOf(thing.k))
+    return
+  }
   // Handed over or caught while there is something else in the hand.
   if (heldItem(s) && !burning && (thing.to !== undefined || thing.asked !== undefined)) return belt.show(2400, gained)
   const origin = returned || !item || thing.x == null ? undefined : world?.pickupOrigin?.(thing) ?? dropOrigin(thing)
@@ -3496,7 +3508,7 @@ function navigate(groundStep) {
       friends.moved(true)
       dirty = true
     },
-    slot: () => friends?.slot ?? 0,
+    slot: mySlot,
     bench: () => workbench(s, walkEye),
     retrofit(id) {
       if (fitAt(s, walkEye, bag, id)) {
@@ -4406,7 +4418,6 @@ async function start() {
   // These features start before Together connects. Read the current group
   // on each use, including after a visitor becomes the host.
   const company = () => friends?.others ?? []
-  const mySlot = () => friends?.slot ?? 0
   const guest = () => !!friends && !friends.schedulesBlasts
   const homeMessages = kind => ({
     send: text => friends?.tellHome(kind + ' ' + text),
@@ -5071,7 +5082,7 @@ async function start() {
         tv: world?.tv.on ? ['study', 'lounge'].filter(set => world.tv[set].on).join(' ') + ' on' : nearSet() ? 'nearby' : null,
         computer: { state: pc?.state ?? 'off', using: usingComputer(), nearby: canUseComputer(), programs: pc?.programs ?? [], game: pc?.playing?.status },
         outing: outing.status(),
-        phone: { page: phone.page, ...bag.state(), parcel: bag.parcel, parcels: bag.parcels, roubles: bag.roubles, binoculars: !!s.binoculars,
+        phone: { page: phone.page, ...bag.state(), hat: wornHat(s), parcel: bag.parcel, parcels: bag.parcels, roubles: bag.roubles, binoculars: !!s.binoculars,
           held: heldItem(s) ?? null, shortcuts: (list => Array.from(slotKeys, key => list.find(i => i.key === key)?.slot))(pockets(s, bag)),
           nearbySecret: world?.ship.action(s, walkEye) ? 'granite' : null },
         rockShip: world?.ship.status(),

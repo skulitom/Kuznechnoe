@@ -1904,6 +1904,33 @@ test('a guest sees their own throw at once and gets it back if it was refused', 
   assert.ok(!guest.toss({ ...thrown, r: 99 }))
 })
 
+test('a pending hat never hides the last confirmed drop and comes back just once if refused', t => {
+  const peer = new EventEmitter(), c = connection(), returned = []
+  peer.connect = () => c
+  peer.destroy = () => {}
+  const guest = walkParty({ makePeer: () => peer, changed() {}, receive() {}, sample: () => base, onReturn: item => returned.push(item.k) })
+  t.after(() => guest.leave())
+  guest.start(code)
+  peer.emit('open')
+  c.emit('open')
+  c.emit('data', 'welcome 2')
+  c.emit('data', JSON.stringify(base))
+  const hat = { x: 0, y: 0, z: -1, k: 'cap', s: 900 }
+  for (let i = 1; i < 400; i++) c.emit('data', 'item ' + i + ' ' + JSON.stringify({ x: 0, y: 0, z: 0 }))
+  assert.ok(guest.toss(hat))
+  c.emit('data', 'item 400 ' + JSON.stringify({ ...hat, by: 0, k: 'pompom' }))
+  c.emit('data', 'back')
+  assert.equal(guest.drops.size, 400)
+  assert.equal(guest.drops.get(400).k, 'pompom')
+  assert.deepEqual(returned, ['cap'])
+  assert.ok(!guest.toss(hat))
+  c.emit('data', 'taken 1 0')
+  assert.ok(guest.toss(hat))
+  c.emit('data', 'item 401 ' + JSON.stringify({ ...hat, by: 2 }))
+  c.close()
+  assert.deepEqual(returned, ['cap'])
+})
+
 test('what the host let through reaches a guest in full, even if a stall brings it all at once', t => {
   const peer = new EventEmitter(), c = connection(), seen = {}
   const count = what => () => { seen[what] = (seen[what] ?? 0) + 1 }

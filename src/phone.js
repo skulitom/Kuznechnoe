@@ -11,6 +11,7 @@ import { improvements } from './retrofit.js'
 import { dayContext } from './questTracker.js'
 import { showWatch, storyDate } from './storyClock.js'
 import { gearCells, pocketMirror } from './pocketMirror.js'
+import { isHat, wornHat } from './hats.js'
 import { clips } from './wornTools.js'
 import { bagArt } from './bagArt.js'
 import { shoeNames, canChangeShoes } from './shoes.js'
@@ -296,7 +297,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
       else if (active.dataset.shoes) focus = '[data-shoes="' + active.dataset.shoes + '"]'
       else if (active.closest('.mirrorWear')) {
         const row = active.closest('.mirrorWear')
-        const key = ['clip', 'layer', 'light', 'draw', 'inspect', 'use', 'examine'].find(k => active.hasAttribute('data-' + k))
+        const key = ['clip', 'layer', 'light', 'draw', 'inspect', 'use', 'examine', 'put'].find(k => active.hasAttribute('data-' + k))
         focus = detail(row) + (key ? ' [data-' + key + '="' + active.getAttribute('data-' + key) + '"]' : ' summary')
       } else focus = '[data-bandage]'
     }
@@ -304,7 +305,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
     panel.innerHTML = html
     for (const tile of panel.querySelectorAll('.mirrorWear summary[data-equipped]')) {
       const info = tile.nextElementSibling
-      info.querySelector('b').insertAdjacentHTML('afterend', fieldNote(true))
+      if (!isHat(tile.dataset.equipped)) info.querySelector('b').insertAdjacentHTML('afterend', fieldNote(true))
       const actions = info.querySelector('.mirrorPairs') ?? info
       actions.insertAdjacentHTML('beforeend', examineButton(tile.dataset.equipped))
     }
@@ -579,11 +580,14 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
         <div><b>${item.name}</b><small>${item.use}</small></div></div>
         <div class="itemActions">${examineButton(item.id)}</div></div>`
       if (item.wear) {
-        const limited = ['coat', 'hands', 'legs', 'feet'].includes(item.wear) && !canChangeShoes(s)
+        const hat = isHat(item.id), same = hat && item.id === wornHat(s, slot())
+        const limited = hat ? s.helmet || same : ['coat', 'hands', 'legs', 'feet'].includes(item.wear) && !canChangeShoes(s)
+        const note = !hat ? fieldNote(false) : s.helmet ? `<small>${tr('Сначала снимите каску.', 'Take off your helmet first.')}</small>` : ''
         return `<div class="item"><div class="entry">${item.art}
-          <div><b>${item.name}</b><small>${item.use}</small>${fieldNote(false)}</div>
+          <div><b>${item.name}</b><small>${item.use}</small>${note}</div>
         </div><div class="itemActions"><button class="take" data-clip="${item.id}" data-equip="${item.wear}" ${limited ? 'disabled' : ''}>
-          ${tr('Надеть', 'Equip')}</button>${examineButton(item.id)}</div></div>`
+          ${same ? tr('Уже надето', 'Already equipped') : tr('Надеть', 'Equip')}</button>
+          ${hat ? action(`data-put="${item.id}"`, tr('Положить', 'Drop'), 'Z') : ''}${examineButton(item.id)}</div></div>`
       }
       const none = item.count === 0 && !item.held, verb = verbOf(item.id, bag), deck = item.id === deckId
       const compatible = Object.entries(clips()).filter(([, options]) => options.includes(item.id)).map(([place]) => place)
@@ -730,7 +734,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
   }
   function cell(id) {
     if (id === deckId && bag.receiver) return modal.querySelector('.mirrorWear summary[data-equipped="backpack"]')
-    return modal.querySelector(`[data-item="${id}"], .mirrorWear summary[data-equipped="${id}"]`)
+    return modal.querySelector(`[data-item="${id}"]`) ?? modal.querySelector(`.mirrorWear summary[data-equipped="${id}"]`)
   }
   function sizeInventory(root) {
     const menu = modal.querySelector('.itemMenu')
@@ -796,8 +800,10 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
       }
       return false
     }
-    if (id) bag.releaseCell(id)
-    if (previous && pos != null) bag.moveCells([previous, pos])
+    // A second copy keeps its square. A helmet covers the hat without packing it.
+    const stacked = isHat(id) && bag.hats(id)
+    if (id && !stacked) bag.releaseCell(id)
+    if (previous && pos != null && !stacked && id !== 'helmet') bag.moveCells([previous, pos])
     if (place === 'light') flashlightButton?.()
     gearChanged?.()
     planning = false
@@ -968,7 +974,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
       }
       if (b.dataset.shoes) return applyWear('feet', b.dataset.shoes === 'street' ? null : b.dataset.shoes)
       if (b.dataset.put) {
-        putDown(b.dataset.put)
+        putDown(b.dataset.put, !!b.closest('.itemMenu'))
         return refresh()
       }
       if (b.dataset.music) {
@@ -1083,11 +1089,19 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
         ?? e.target?.closest?.('.slot[data-item], .mirrorWear summary[data-equipped]') ?? modal.querySelector('.mirrorWear[open] summary')
       return examine(inspectionTarget(entries, menu?.dataset.actions ?? chosen, tile?.dataset, variant?.dataset.variant))
     }
-    if (plain && e.code === 'KeyZ') {
+    if (plain && e.code === 'KeyZ' && s.mode === 'walk') {
+      const head = modal.querySelector('.mirrorWear[data-wear="head"][open] summary')
+      if (head) {
+        if (isHat(head.dataset.equipped)) {
+          putDown(head.dataset.equipped)
+          refresh()
+        }
+        return
+      }
       const place = entries.find(i => i.slot === chosen)
       if (place?.id === deckId && bag.receiver) return
-      if (place && place.items.length === 1 && !place.wear && (place.count !== 0 || place.held) && s.mode === 'walk') {
-        putDown(place.id)
+      if (place && place.items.length === 1 && (!place.wear || isHat(place.id)) && (place.count !== 0 || place.held)) {
+        putDown(place.id, true)
         refresh()
       }
     }

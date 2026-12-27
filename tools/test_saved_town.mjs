@@ -585,6 +585,16 @@ test('alone, a new morning puts everything back, and it stays that way', async (
   assert.deepEqual(home.open().town(), untouched)
 })
 
+test('a hat left on the ground is still there after dawn and a reload', async () => {
+  const home = browser(0), me = home.open()
+  me.use('sticks', 105)
+  assert.ok(me.friends.toss({ x: 0, y: 10, z: 1, k: 'pompom', s: 2 }))
+  assert.ok(me.friends.propose())
+  await me.sleep()
+  assert.deepEqual(me.town().things, ['pompom'])
+  assert.deepEqual(home.open().town().things, ['pompom'])
+})
+
 test('friends are asked, and then the morning comes for all of them, but not to the guest’s own town', async () => {
   const two = browser(6), host = browser(0).open(), guest = two.open()
   host.use('baikal', 105)

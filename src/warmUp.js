@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Object3D, Sphere, StaticDrawUsage, Vector3, Vector4, WebGLRenderTarget } from 'three'
+import { BufferAttribute, BufferGeometry, Object3D, PerspectiveCamera, Sphere, StaticDrawUsage, Vector3, Vector4, WebGLRenderTarget } from 'three'
 import { inSlices } from './frameBudget.js'
 import { pendingPaint, strokesFor, strokesOf, unpainted } from './latePaint.js'
 import { alreadyDrawn } from './sameAgain.js'
@@ -507,5 +507,26 @@ export function drawPart(renderer, scene, camera, part, target) {
   } finally {
     renderer.setRenderTarget(before)
     for (const back of undo.reverse()) back()
+  }
+}
+
+// The back of the opening street can have materials whose first real
+// pixels are still expensive after a one-triangle draw. Make one small
+// picture facing the other way while the loading screen is still up.
+export function drawBehind(renderer, scene, camera, mirrors) {
+  const behind = new PerspectiveCamera(92, 2.5, camera.near, camera.far)
+  behind.layers.mask = camera.layers.mask
+  const direction = camera.getWorldDirection(new Vector3())
+  behind.position.setFromMatrixPosition(camera.matrixWorld)
+  behind.rotation.y = Math.atan2(direction.x, direction.z)
+  const viewport = renderer.getViewport(new Vector4())
+  const hide = [camera, ...mirrors].filter(object => object.visible)
+  try {
+    for (const object of hide) object.visible = false
+    renderer.setViewport(0, 0, 160, 64)
+    renderer.render(scene, behind)
+  } finally {
+    renderer.setViewport(viewport)
+    for (const object of hide) object.visible = true
   }
 }

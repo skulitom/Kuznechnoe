@@ -1,7 +1,7 @@
 import { tokenArt } from './collection.js'
 import {
   Armchair, Backpack, Bandage, BicepsFlexed, Binoculars, Check, ChevronDown, CircleCheck, Droplet, Ear,
-  Flashlight, Footprints, Hand, HardHat, Heart, Hourglass, Leaf, Link, MapPinned, Wallet, Watch, ShieldCheck, Shirt, Snowflake, Waves,
+  Flashlight, Footprints, Hand, HardHat, Heart, Hourglass, Leaf, Link, MapPinned, Thermometer, Wallet, Watch, ShieldCheck, Shirt, Snowflake, Waves,
 } from 'lucide'
 import { lookOf } from './bodyShape.js'
 import { tired } from './climbPlay.js'
@@ -10,6 +10,7 @@ import { clips } from './wornTools.js'
 import { equipmentPortrait, garmentArt } from './equipmentPortrait.js'
 import { heldBy } from './fortPlan.js'
 import { story } from './gameMode.js'
+import { hatColor, hatIds, hatNames, hatNotes, wornHat } from './hats.js'
 import { carried, titleOf } from './items.js'
 import { deckId } from './tapeList.js'
 import { tr } from './language.js'
@@ -38,8 +39,8 @@ const hats = {
 }
 
 // Match the coat, hat and complexion friends see, including a borrowed hard hat.
-function reflection(slot, helmet, hurt, resting) {
-  const { skin, hair, hat } = lookOf(slot)
+function reflection(slot, hat, helmet, hurt, resting) {
+  const { skin, hair } = lookOf(slot)
   return `<svg class="reflection" viewBox="0 0 100 108" aria-hidden="true" color="${paint(jacketColor(slot))}">
     <defs>
       <clipPath id="mirrorGlass"><circle cx="50" cy="51" r="42"/></clipPath>
@@ -71,7 +72,8 @@ function reflection(slot, helmet, hurt, resting) {
       <ellipse cx="50" cy="60" rx="3" ry="2" fill="#924630" opacity=".42"/>
       <path d="M44 65q6 ${hurt ? -3 : 5} 12 0" stroke="#76432e" stroke-width="2" stroke-linecap="round" fill="none"/>
       ${helmet ? `<path d="M24 39h3a23 23 0 0 1 46 0h3v4H24Z" fill="${paint(helmet.color)}"/>
-        <path d="M44 36l1-20h10l1 20M26 40h48" fill="none" stroke="#513627" stroke-opacity=".28" stroke-width="2"/>` : hats[hat]}
+        <path d="M44 36l1-20h10l1 20M26 40h48" fill="none" stroke="#513627" stroke-opacity=".28" stroke-width="2"/>`
+        : hat ? `<g color="${paint(hatColor(hat))}">${hats[hat]}</g>` : ''}
       <path fill="#fff" opacity=".24" d="M40 4H52L4 71V53ZM66 4H62L8 79V84Z"/>
     </g>
     <path fill="#fff9ce" d="M12 13l1.5 7 7 2-7 1.5L12 31l-2-7.5L3 22l7-2zM90 68l1 5 5 1-5 1-1 5-1-5-5-1 5-1z"/>
@@ -110,9 +112,10 @@ function ailments(s, h) {
 }
 
 const rangefinder = s => s.sighted && s.binoculars && s.mode === 'walk' && !s.target && story()
-function effects(s, bag, helmet) {
+function effects(s, bag, helmet, hat) {
   const list = []
   if (helmet) list.push([HardHat, tr('Защита головы', 'Head protection'), tr('Каска смягчает удары камней.', 'Your helmet cushions falling rocks.')])
+  if (hat) list.push([Thermometer, gearName(hat), gearNote(hat)])
   if (s.shoes === 'rubber') list.push([Waves, tr('Проходимость', 'Sure footing'), tr('Легче идти вброд. В болоте ноги не вязнут.', 'Wade more easily and avoid getting stuck in bogs.')])
   if (s.shoes === 'felt') list.push([Snowflake, tr('Лёгкий шаг', 'Light step'), tr('Легче идти по снегу и песку.', 'Less drag in snow and sand.')])
   if (s.shoes === 'studs') list.push([Footprints, tr('Сцепление', 'Extra grip'), tr('Подошвы держат на льду и мокром камне.', 'Grip on ice and wet rock.')])
@@ -167,9 +170,9 @@ const basic = {
   helmet: [['Каска', 'Helmet'], ['Смягчает удары камней.', 'Cushions falling rocks.']],
   backpack: [['Рюкзак', 'Backpack'], ['В рюкзаке ещё десять мест для вещей.', 'Your backpack adds ten spaces for items.']],
 }
-const gearName = id => tr(...(basic[id]?.[0] ?? layerNames[id] ?? shoeNames[id]))
+const gearName = id => tr(...(basic[id]?.[0] ?? layerNames[id] ?? shoeNames[id] ?? hatNames[id]))
 export const inspectionName = id => basic[id] || layerNames[id] || shoeNames[id] ? gearName(id) : titleOf(id)
-const gearNote = id => tr(...(basic[id]?.[1] ?? layerNotes[id] ?? shoeNotes[id]))
+const gearNote = id => tr(...(basic[id]?.[1] ?? layerNotes[id] ?? shoeNotes[id] ?? hatNotes[id]))
 
 // Use the same art on either side of the inventory. The helmet keeps the
 // colour of the particular one the player borrowed.
@@ -197,7 +200,7 @@ function footwear(s, bag, icon) {
   return `${advice ? `<small>${advice}</small>` : ''}<div class="mirrorPairs">${choices.join('')}</div>`
 }
 
-function wardrobe({ s, bag, slot, icon, helmet, hurt, resting }) {
+function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting }) {
   const empty = tr('Пусто', 'Empty'), draw = gearArt(helmet, bag.shoes)
   const gear = bag.wornTools(), available = clips()
   const walking = s.mode === 'walk' ? '' : 'disabled'
@@ -233,10 +236,24 @@ function wardrobe({ s, bag, slot, icon, helmet, hurt, resting }) {
     const controls = mounted ? `<button data-inspect="${deckId}">♫ · ${tr('Приёмник', 'Receiver')}</button>` + action : action
     return [place, shape, label, worn && (gearName(id) + (mounted ? ' ♫' : '')), owned ? gearNote(id) : story() ? '' : tip, controls, null, worn && id]
   }
+  function headwear() {
+    const label = tr('Голова', 'Head')
+    if (helmet) return equipment('head', HardHat, label, 'helmet', true, helmet)
+    const choices = hatIds.filter(id => id !== hat && bag.hats(id))
+    if (heldHelmet(s)) choices.push('helmet')
+    const actions = hat ? [
+      `<button data-clip="">${tr('Снять', 'Take off')}</button>`,
+      `<button data-put="${hat}" aria-keyshortcuts="Z" ${walking}>${tr('Положить', 'Drop')}<span class="hotkey"> · Z</span></button>`,
+    ] : []
+    for (const id of choices) actions.push(`<button data-clip="${id}" title="${gearNote(id)}">${tr('Надеть · ', 'Put on · ')}${gearName(id)}</button>`)
+    const note = hat ? gearNote(hat) : !story() && !choices.length && tr('На старой подстанции можно взять каску.', 'Look for a helmet at the old substation.')
+    return ['head', HardHat, label, hat && gearName(hat), note, actions.length ? `<div class="mirrorPairs">${actions.join('')}</div>` : '',
+      hat && garmentArt(hat), hat]
+  }
   const loop = story() ? tr('Крепление для инструмента или термоса.', 'Holds a tool or a thermos flask.') : tr('Место для верёвки.', 'Clip a rope here.')
   const pair = bag.shoes !== 'street' && bag.shoes
   const rows = [
-    equipment('head', HardHat, tr('Голова', 'Head'), 'helmet', heldHelmet(s), helmet, tr('На старой подстанции можно взять каску.', 'Look for a helmet at the old substation.')),
+    headwear(),
     accessory('neck', tr('Шея', 'Neck'), Binoculars, tr('Для бинокля или свистка.', 'Hang binoculars or a whistle here.')),
     clothing('coat', tr('Куртка', 'Coat'), Shirt),
     clothing('hands', tr('Руки', 'Hands'), Hand),
@@ -273,8 +290,8 @@ function wardrobe({ s, bag, slot, icon, helmet, hurt, resting }) {
 }
 
 export function pocketMirror({ s, bag, aid, icon, slot, used }) {
-  const h = aid?.status(), helmet = helmets[s.helmet - 1]
-  const harm = ailments(s, h), buffs = effects(s, bag, helmet)
+  const h = aid?.status(), helmet = helmets[s.helmet - 1], hat = wornHat(s, slot)
+  const harm = ailments(s, h), buffs = effects(s, bag, helmet, hat)
   if (h?.foodRecovery) buffs.unshift([Heart, tr('Восстановление на ходу', 'Walking recovery') + ' · ' + h.foodRecovery + '%',
     tr('Еда пополняет запас. При кровотечении расход приостановлен. Остаток списывается утром.',
       'Food tops up the reserve. Bleeding pauses recovery. Unused credit expires at dawn.')])
@@ -288,10 +305,10 @@ export function pocketMirror({ s, bag, aid, icon, slot, used }) {
     `<div>${icon(shape, 17)}<div><b>${label}</b>${note ? `<small>${note}</small>` : ''}</div></div>`).join('')
   const arms = percent(s.arms ?? 1), gear = equipment(s, bag, used, slot)
   const treat = h?.bleeding && h.dressings && s.mode === 'walk' && !s.swimming && !s.climb
-  return `${wardrobe({ s, bag, slot, icon, helmet, hurt, resting })}
+  return `${wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting })}
     <details class="mirrorStatus" name="mirror">
       <summary aria-keyshortcuts="V">
-        ${reflection(slot, helmet, hurt, resting)}
+        ${reflection(slot, hat, helmet, hurt, resting)}
         <span class="mirrorHeadline"><b>${mirrorTitle()}</b>
           ${harm.length ? `<span>${icon(harm[0][0], 14)} ${harm.length}</span>` : ''}
           <kbd class="hotkey">V</kbd>${icon(ChevronDown, 16)}

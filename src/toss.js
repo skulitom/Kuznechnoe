@@ -7,6 +7,7 @@ import { dialId } from './dialPlan.js'
 import { deckId } from './tapeList.js'
 import { handful, isFind, mouthful } from './foragePlan.js'
 import { heldItem } from './pocket.js'
+import { isHat } from './hats.js'
 import { isCan } from './sprayPlan.js'
 import { isSkewer } from './firePlan.js'
 import { isCracker, throwTime as crackerTime } from './crackerPlan.js'
@@ -484,17 +485,23 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     const at = { x: box.x + p * box.s + q * box.c, y: box.top, z: box.z + p * box.c - q * box.s, a }, to = solid.rest(k, at, (x, z) => solid.top(x, z, at.y + .02))
     return to.y < most ? { ...to, a } : undefined
   }
-  function put(k) {
-    const own = inHand(), mine = k === undefined || k === own?.k, thing = mine ? own : one(k)
+  function put(k, packed = false) {
+    const own = inHand(), mine = k === undefined || k === own?.k
+    const hat = isHat(k)
+    if (hat && (packed ? !bag.hats(k) : s.helmet || bag.hat !== k)) return
+    const thing = mine ? own : hat ? { k } : one(k)
     if (!thing || thing.lit || thing.k === deckId || !quiet() || held !== undefined || s.fling < Infinity) return
     if (mine && eating()) return stop()
     if (mine && binAhead(bins, { x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z }, s.yaw, s.pitch)) return go(0)
     const at = spotAhead(thing.k, anyWay())
     if (!at || at.y > player.surface(s.x, s.z) + s.jump + 1.9 || story() && !openGround(at.x, at.z)) return 'nowhere'
     if (!send({ ...thing, ...at, s: floor(random() * 1e6), legs: null })) return 'full'
-    const next = part(thing)
+    if (hat) bag.dropHat(k, packed)
+    else {
+      const next = part(thing)
+      if (mine) hold(next ?? null)
+    }
     sound(landing(thing.k), at, .35)
-    if (mine) hold(next ?? null)
     return thing.k
   }
   // Into the hands of the friend in front of you, and to their feet if they
@@ -745,6 +752,7 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
 
   // Why it cannot be picked up, if so.
   function refuses({ k, n = 1 }) {
+    if (isHat(k) && !s.helmet && !bag.hat) return false
     // One of each on a stick at a time.
     if ((isSkewer(k) || single(k)) && bag.portions(k)) return 'hand'
     if (story() && isDevice(k) && !bag.neural) return 'unlinked'
@@ -757,6 +765,12 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
   // Into the bag. Says what to hold, and what to show in the bar.
   function collect(thing, returned = false) {
     const { k = 'rockets', n = 1, r, dial, t = 0, age = 0 } = thing
+    if (isHat(k)) {
+      const equipped = !s.helmet && !bag.hat
+      bag.takeHat(k, equipped)
+      if (!returned) sound('grasp', s)
+      return { item: null, equipped, gained: { [k]: 1 } }
+    }
     if (k === 'lens') bag.takeLens()
     else if (k === 'rockets') bag.takeRockets(1)
     else if (k === 'sparklers') {

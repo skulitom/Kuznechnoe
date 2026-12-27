@@ -2,6 +2,7 @@ import { schoolId, stadiumObstacles } from './stadiumPlan.js'
 import { mast, galleryRails } from './mastPlan.js'
 import { schoolFrontObstacles } from './schoolFrontPlan.js'
 import { seatTaken, walkers } from './partyPlayers.js'
+import { hatStrain } from './hats.js'
 import { shopId as marketId, lid as marketLid, shopBlocked, shopCoords, doorPlanes, inShop } from './marketPlan.js'
 import { hatch } from './pioneerGreen.js'
 import { pionerskaya, streetObstacles } from './pionerskayaPlan.js'
@@ -1351,7 +1352,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       s.crouch *= Math.exp(-14 * t)
       if (s.crouch < .01) s.crouch = 0
       s.jump = lifted(c.x, c.y, c.z)
-      s.arms = clamp(s.arms - hands.strain(c, going, run) * t, 0, 1)
+      const effort = hands.strain(c, going, run)
+      s.arms = clamp(s.arms - effort * (effort > 0 ? hatStrain(s) : 1) * t, 0, 1)
       if (c.caught) tell(c.caught.hand ? 'hold' : 'foot', c.caught)
       if (c.kick) tell('kick')
       if (event?.over && mount(c.x, c.z, c.y, event.over)) break

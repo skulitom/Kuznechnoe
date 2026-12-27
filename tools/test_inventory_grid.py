@@ -46,6 +46,8 @@ def grid(p, touch=False):
           const box = canvas.getBoundingClientRect()
           return [...document.querySelectorAll('.mirrorWear summary')].every(item => {
             const slot = item.getBoundingClientRect()
+            // The ear fitting sits below the preview, the other slots flank it.
+            if (item.closest('[data-wear=ear]')) return slot.top >= box.bottom
             return slot.right <= box.left || slot.left >= box.right
           })
         }""")
@@ -73,6 +75,17 @@ def grid(p, touch=False):
     move(slot(18), worn('light'))
     assert p.get_attribute(worn('light'), 'data-equipped') == 'light'
     assert p.locator(item('light')).count() == 0
+    assert p.get_attribute(worn('head'), 'data-equipped') == 'pompom'
+    assert p.locator('[data-wear=head] [data-put=pompom]').is_enabled()
+    move(worn('head'), slot(18))
+    assert p.get_attribute(slot(18), 'data-item') == 'pompom'
+    assert not p.get_attribute(worn('head'), 'data-equipped')
+    p.click(item('pompom'), button='right')
+    assert p.locator('.itemMenu [data-put=pompom]').is_enabled()
+    p.click('.itemMenu [data-close-actions]')
+    move(slot(18), worn('head'))
+    assert p.get_attribute(worn('head'), 'data-equipped') == 'pompom'
+    assert not p.locator(item('pompom')).count()
     move(item('pogoda'), worn('watch'))
     assert p.get_attribute(worn('watch'), 'data-equipped') == 'pogoda'
     assert p.locator(item('watch')).count() == 1

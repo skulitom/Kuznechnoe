@@ -1,6 +1,7 @@
 import { lookOf } from './bodyShape.js'
 import { bagArt } from './bagArt.js'
 import { trimColor, woolColor } from './handWool.js'
+import { hatColor, isHat, wornHat } from './hats.js'
 import { jacketColor } from './partyPlayers.js'
 
 const paint = n => '#' + n.toString(16).padStart(6, '0')
@@ -8,8 +9,7 @@ const wool = paint(woolColor), trim = paint(trimColor)
 const canvas = '#b5975a', leather = '#db8840', gaiters = '#738665'
 const handColor = layer => layer ? leather : wool
 
-// The four hats follow the numbers on the walk. The colour of the coat
-// carries through the crown, even under the ear flaps.
+// Each hat keeps its original dye when it changes hands.
 const hats = {
   pompom: `
     <path fill="currentColor" d="M72 52Q74 23 98 19C119 13 143 23 146 47Z"/>
@@ -53,8 +53,8 @@ function hardHat(helmet) {
   </g>`
 }
 
-function face(slot, helmet, hurt, resting) {
-  const { skin, hair, hat } = lookOf(slot)
+function face(slot, hat, helmet, hurt, resting) {
+  const { skin, hair } = lookOf(slot)
   return `<g transform="rotate(-4 110 74)">
     <path fill="${paint(hair)}" d="M76 77Q65 61 76 40Q85 23 114 27Q151 26 145 72L132 93L89 98Z"/>
     <path fill="${paint(skin)}" d="M81 68C69 62 65 78 75 83Q79 86 84 84Q87 106 115 106Q141 105 144 84C154 84 155 65 145 68L140 50L91 44Z"/>
@@ -69,7 +69,7 @@ function face(slot, helmet, hurt, resting) {
         <g fill="#fff8da"><circle cx="103" cy="73" r="1.6"/><circle cx="129" cy="72" r="1.6"/></g>
       </g>`}
     <path stroke="#753928" fill="none" d="${hurt ? 'M110 93q5-6 13-3' : 'M108 90q8 7 17-2'}"/>
-    ${helmet ? hardHat(helmet) : hats[hat]}
+    ${helmet ? hardHat(helmet) : hat ? `<g color="${paint(hatColor(hat))}">${hats[hat]}</g>` : ''}
   </g>`
 }
 
@@ -205,7 +205,7 @@ export function equipmentPortrait({ s, bag, slot = 0, helmet, hurt, resting, gea
         ${coat ? patches : ''}
       </g>
       ${kit(gear, s.flashlight)}
-      ${face(slot, helmet, hurt, resting)}
+      ${face(slot, wornHat(s, slot), helmet, hurt, resting)}
     </g>
   </svg>`
 }
@@ -256,6 +256,9 @@ const extras = {
 }
 
 export function garmentArt(id, slot = 0, layer = false) {
+  if (isHat(id)) return `<svg class="garmentArt" width="40" height="40" viewBox="49 -26 122 122" aria-hidden="true">
+    <g stroke="#142535" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" color="${paint(hatColor(id))}">${hats[id]}</g>
+  </svg>`
   if (!Object.hasOwn(clothes, id)) return ''
   const colour = id === 'hands' ? handColor(layer) : layer ? canvas : paint(jacketColor(slot))
   return `<svg class="garmentArt" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">

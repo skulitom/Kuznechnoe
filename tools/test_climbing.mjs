@@ -165,6 +165,29 @@ test('the hands stay where the top begins while the body goes over it', () => {
   assert.equal(s.crouch, 0)
 })
 
+test('warm hats save a little strength in winter and light hats in the summer sun', () => {
+  function effort(season, hat, more) {
+    const { s, p, go } = visitor(6, { season, hat, timeOfDay: 'daytime', ...more })
+    p.jump()
+    assert.ok(go(6, 0, -1, { until: () => s.climb && s.jump > 1.5 }))
+    const before = s.arms
+    go(.3, 0, -1)
+    assert.ok(s.climb && before > s.arms)
+    return before - s.arms
+  }
+  for (const season of [1, 3]) {
+    const bare = effort(season, null)
+    for (const [hat, cold] of Object.entries({ pompom: 4, ushanka: 5, cap: -3, brim: -4 })) {
+      const ratio = effort(season, hat) / bare
+      assert.ok(Math.abs(ratio - (1 + (season === 3 ? -cold : cold) / 100)) < 1e-6, [hat, season, ratio])
+    }
+    assert.equal(effort(season, 'ushanka', { helmet: 1 }), bare)
+  }
+  for (const more of [{ timeOfDay: 'night' }, { weather: 'rain' }])
+    assert.equal(effort(1, 'pompom', more), effort(1, null, more))
+  assert.equal(effort(2, 'cap'), effort(2, null))
+})
+
 test('own hands and boots are drawn on the holds and hidden everywhere else', () => {
   const scene = new T.Scene(), draw = climbView(scene), camera = new T.PerspectiveCamera(), group = scene.getObjectByName('climbing')
   const { s, p, go } = visitor(6)

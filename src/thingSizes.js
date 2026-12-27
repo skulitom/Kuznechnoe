@@ -4,6 +4,10 @@ export default `
 18 445 17 sparklers
 95 150 195 lens
 155 162 161 snowball
+252 314 311 pompom
+177 370 388 ushanka
+156 411 336 cap
+189 462 452 brim
 14 71 14 petards
 43 154 43 owls
 68 199 68 sprayRed sprayBlue sprayGreen

@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { firstAid } from '../src/firstAid.js'
 import { play, story } from '../src/gameMode.js'
+import { hatIds, hatNames, hatNotes } from '../src/hats.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { changeWear, kinds } from '../src/lostPlan.js'
 import { pocket } from '../src/pocket.js'
-import { gearCells, pocketMirror } from '../src/pocketMirror.js'
+import { gearCells, inspectionName, pocketMirror } from '../src/pocketMirror.js'
 
 test.beforeEach(() => {
   play('tuesday')
@@ -22,6 +23,7 @@ function visit(settings = {}) {
   const bag = pocket(() => {}, () => ({ getItem: k => data.get(k), setItem: (k, v) => data.set(k, v) }), null)
   const s = {
     mode: 'walk', x: 0, z: 0, arms: 1,
+    get hat() { return bag.hat },
     get shoes() { return story() ? bag.shoes : undefined },
     get padded() { return bag.fitted('felt') && bag.shoes === 'felt' },
     get sighted() { return bag.fitted('lens') },
@@ -113,7 +115,8 @@ test('wearable slots leave empty spaces visible and only offer gear the walker o
   assert.match(start, /class="mirrorStatus" name="mirror"/)
   assert.match(start, /aria-keyshortcuts="V"/)
   assert.equal(start.match(/data-wear=/g).length, 12)
-  for (const name of ['Head', 'Back', 'Map', 'Coat', 'Hands', 'Legs', 'Feet']) assert.ok(start.includes(name + ' · Empty'))
+  assert.match(start, /Head · Pom-pom hat/)
+  for (const name of ['Back', 'Map', 'Coat', 'Hands', 'Legs', 'Feet']) assert.ok(start.includes(name + ' · Empty'))
   assert.doesNotMatch(start, /substation|campfire|Odezhda|Yubileynaya|Map of Tomorrow|Forecast/i)
   assert.doesNotMatch(start, /Windbreaker|Mittens|Trousers|Street shoes/)
   assert.doesNotMatch(start, /data-mirror-cloth|data-shoes=|data-item=/)
@@ -129,6 +132,47 @@ test('wearable slots leave empty spaces visible and only offer gear the walker o
   assert.doesNotMatch(wearing, /data-shoes="felt"|data-shoes="studs"/)
   s.swimming = true
   assert.equal(view().match(/data-shoes="\w+" aria-pressed="\w+" disabled/g).length, 2)
+})
+
+test('the four starter hats have names, effects and a drop action in either language', () => {
+  const { s, view } = visit()
+  delete s.hat // A walker with no explicit choice still dresses by slot.
+  for (const language of [1, 0]) {
+    if (!language) toggleLanguage()
+    for (const [slot, id] of hatIds.entries()) {
+      const html = view(slot)
+      assert.equal(inspectionName(id), hatNames[id][language])
+      assert.ok(html.includes(`data-equipped="${id}"`))
+      assert.ok(html.includes(`data-put="${id}" aria-keyshortcuts="Z"`))
+      assert.ok(html.includes(hatNotes[id][language]))
+    }
+  }
+})
+
+test('a hat keeps its dye on another coat and only counts while visible on the head', () => {
+  const { s, bag, view } = visit({ hats: { ushanka: 2 } })
+  const [tile] = gearCells(s, bag, 0)
+  assert.equal(tile.count, 2)
+  assert.equal(tile.wear, 'head')
+  assert.match(tile.art, /#eba331/)
+  assert.match(view(), /data-clip="ushanka"/)
+  assert.ok(changeWear(s, bag, 'head', 'ushanka'))
+  const worn = view()
+  assert.match(worn, /Head · Ushanka/)
+  assert.match(worn, /equipmentPortrait.*#278db0.*#eba331.*reflection.*#278db0.*#eba331/s)
+  const active = worn.split('Active benefits')[1]
+  assert.ok(active.includes(hatNotes.ushanka[1]))
+  assert.ok(!active.includes(hatNotes.pompom[1]))
+  s.helmet = 1
+  assert.doesNotMatch(view(), /data-put="ushanka"|#eba331/)
+  assert.ok(!view().includes(hatNotes.ushanka[1]))
+  assert.ok(changeWear(s, bag, 'head', null))
+  assert.match(view(), /Head · Ushanka/)
+  assert.ok(changeWear(s, bag, 'head', null))
+  const bare = view()
+  assert.match(bare, /Head · Empty/)
+  assert.doesNotMatch(bare, /data-put="ushanka"|#eba331|undefined/)
+  assert.ok(gearCells(s, bag, 0).some(item => item.id === 'ushanka' && item.count === 2))
 })
 
 test('a clipped map and forecast have their own controls while the watch still shows time', () => {
