@@ -175,10 +175,8 @@ export function kniObstacles(at) {
   const stop = at(kniStop)
   stop(0, -0.856, 4.76, 0.112)
   for (const side of [-1, 1]) stop(side * 2.34, -0.092, 0.105, 1.67)
-  stop(0, -0.45, 3.8, 0.5)
 
   at(notice)(0, 0, 2.56, 0.14)
-  for (const pos of litterBins) at(pos)(0, 0, 0.47, 0.43, 0.85)
   gardenSpans((pos, len, gate, frontage) => at(pos)(0, 0, len + 0.042, 0.089, frontage ? 1.44 : gate ? 1.38 : 1.32))
 }
 

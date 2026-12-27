@@ -165,7 +165,7 @@ export function drawLitter({ scene, data, H, material, season, lay }) {
   for (const { ring } of collection) lay(ring, 0xa7a196)
   // One mesh for each kind of bin in a block of the town.
   const cells = new Map(), up = new T.Vector3(0, 1, 0), turn = new T.Quaternion(), one = new T.Vector3(1, 1, 1), tone = new T.Color()
-  for (const item of [...bins, ...containers.map(c => ({ ...c, kind: 'container', lift: .06 }))]) {
+  for (const item of [...bins, ...containers]) {
     const key = item.kind + cellKey(item.x, item.z, 416)
     if (!cells.has(key)) cells.set(key, [])
     cells.get(key).push(item)
@@ -186,8 +186,8 @@ export function drawLitter({ scene, data, H, material, season, lay }) {
     scene.add(mesh)
   }
   // The old television and the box of junk beside it.
-  const ground = H(oldSet.x, oldSet.z) + .072
-  const set = new T.Mesh(merge([oldSetParts().rotateY(-oldSet.a), junkBoxParts().rotateY(-junkBox.a).translate(junkBox.x - oldSet.x, H(junkBox.x, junkBox.z) + .072 - ground, junkBox.z - oldSet.z)]), material)
+  const ground = H(oldSet.x, oldSet.z) + oldSet.lift
+  const set = new T.Mesh(merge([oldSetParts().rotateY(-oldSet.a), junkBoxParts().rotateY(-junkBox.a).translate(junkBox.x - oldSet.x, H(junkBox.x, junkBox.z) + junkBox.lift - ground, junkBox.z - oldSet.z)]), material)
   set.name = 'old television'
   set.position.set(oldSet.x, ground, oldSet.z)
   set.castShadow = set.receiveShadow = true

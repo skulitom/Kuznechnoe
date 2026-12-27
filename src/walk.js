@@ -49,7 +49,7 @@ import { cornerObstacles, cornerShops, hotel, serviceHouse, vergeObstacles } fro
 import { hallId, pineRoadObstacles } from './pineRoadPlan.js'
 import { shelterObstacles } from './entrancePlan.js'
 import { urns } from './bins.js'
-import { railStop, stopSign, returnSign, litterBin, railSigns, bendPriority, plotScreens, porch as bendPorch } from './railBendPlan.js'
+import { railStop, stopSign, returnSign, railSigns, bendPriority, plotScreens, porch as bendPorch } from './railBendPlan.js'
 import { vergeRail, spanFeet } from './crossingYard.js'
 import { centreRoofs, centreFences, centrePlatforms, waysideCross } from './centrePlan.js'
 import { signalFoot, wirePosts } from './railFootpath.js'
@@ -257,7 +257,6 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   if (hasStation) {
     for (const ring of shelterObstacles(railStop, stopSign)) index(ring)
     for (const { ring } of [...railSigns, returnSign, bendPriority]) index(ring)
-    index({ ring: litterBin.ring, height: .73 })
     for (const { ring } of urns) index({ ring, height: .6 })
     for (const { ring } of plotScreens) index({ ring, height: 1.86 })
     index(bendPorch.ring)
@@ -271,9 +270,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     for (const [hut] of cornerHuts) index(hut.ring)
     for (const { ring } of centreRoofs) index(ring)
     for (const { ring } of centreFences) index({ ring, height: 1.05 })
-    for (const { stop, pole, bin } of centrePlatforms) {
+    for (const { stop, pole } of centrePlatforms) {
       for (const ring of shelterObstacles(stop, pole)) index(ring)
-      index({ ring: bin.ring, height: 0.76 })
     }
     index(waysideCross.ring)
     for (const p of [
@@ -307,7 +305,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     for (const barrier of [...stadiumObstacles(), ...schoolFrontObstacles()]) index(barrier)
   const seats = addLandings(data, terrain ?? (() => 0), (ring, top, winter) => index({ ring, top, winter }))
   if (shops.includes(powerHouse)) seats.push(...houseSeats)
-  for (const item of litterObstacles(data)) index(item)
+  for (const item of litterObstacles(data, terrain)) index(item)
   for (const rail of handrails) index(rail)
   if (data.buildings.some(([id]) => id === formerToiletsId)) {
     for (const { ring } of stationRails) index({ ring, height: .96 })

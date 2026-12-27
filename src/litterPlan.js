@@ -29,7 +29,7 @@ export const parkBench = site(1213.8, -233.2, bench.length, bench.depth, .43)
 // Waste collection points on the map that had nothing in the model yet: [x, z, turn]. The front
 // faces the road. The number of containers and the slab are estimates, and two of the sites were
 // drawn up to the road from where the map puts them.
-export const container = { width: 1.3, depth: 1, height: 1.2 }
+export const container = { width: 1.3, depth: 1, height: 1.2, kind: 'container', lift: .06, rimRise: .0075 }
 export const collection = [
   [1377.8, -25, -.24], [1315.4, -312.4, 1.5], [935.9, -161.2, -.21], [1070.3, -390.6, .36],
   [221.8, -2.6, .43], [54.9, -209.3, -.26], [746.6, 934, .95], [985.4, 1156.8, 1.68],
@@ -39,8 +39,8 @@ export const containers = collection.flatMap(({ point, a }) => [-.8, .78].map((u
 containers.push(...[-2.44, 2.5].map((u, i) => ({ ...site(...collection[6].point(u, -.1), container.width, container.depth, collection[6].a + .06 * i), ...container })))
 
 // An old television with its back off stands at the end of the row by Solnishko.
-export const oldSet = { ...site(...shopPoint(24.02, 48.82), .64, .4, .42 + PI), height: .5 }
-export const junkBox = { ...site(...shopPoint(22.98, 48.27), .46, .34, .9), height: .27 }
+export const oldSet = { ...site(...shopPoint(24.02, 48.82), .64, .4, .42 + PI), height: .5, lift: .072 }
+export const junkBox = { ...site(...shopPoint(22.98, 48.27), .46, .34, .9), height: .27, lift: .072 }
 
 const inTown = data => data.architecture && data.roads
 const hasDormitory = data => data.buildings.some(([id]) => id === dormitoryId)
@@ -48,7 +48,7 @@ const hasDormitory = data => data.buildings.some(([id]) => id === dormitoryId)
 export const newBins = data => inTown(data) ? [...doorYards(data).flatMap(y => y.bin ? [{ lift: .058, ...y.bin }] : []), ...streetBins, ...hasDormitory(data) ? [dormitoryBin] : []] : []
 export const newOpenings = data => inTown(data) ? [
   ...newBins(data).map(({ x, z, height, lift }) => ({ x, z, lift, rim: height, r: .3, deep: height > .6 ? .3 : .25 })),
-  ...containers.map(({ x, z }) => ({ x, z, rim: 1.24, r: .5, deep: .34, wide: .33 })),
+  ...containers.map(({ x, z, lift, height, rimRise }) => ({ x, z, lift, rim: height + rimRise, r: .5, deep: .34, wide: .33 })),
   // The bins that stood there before: by Solnishko, behind the market, at the beach, in the court of
   // the shops, on the sports ground and outside the house of culture.
   ...openBins.map(i => shopPoint(binSpots[i], 49.533)).map(([x, z]) => ({ x, z, rim: 1.29, r: .56, deep: .32, wide: .4 })),
@@ -58,7 +58,14 @@ export const newOpenings = data => inTown(data) ? [
   { x: groundsBin[0], z: groundsBin[1], rim: .68, r: .42, deep: .29, wide: .22 },
   ...[clubPoint(...hallBin)].map(([x, z]) => ({ x, z, level: 21.74, rim: .69, r: .33 })),
 ] : []
-export const litterObstacles = data => inTown(data) ? [...newBins(data), ...containers, oldSet, junkBox].map(({ ring, height }) => ({ ring, height })) : []
+export function litterObstacles(data, terrain) {
+  if (!inTown(data)) return []
+  // The mesh sits level on its paving, even where the verge slopes under it.
+  return [...newBins(data), ...containers, oldSet, junkBox].map(({ ring, x, z, lift, height, rimRise = 0 }) => {
+    const y = (terrain?.(x, z) ?? 0) + lift + height + rimRise
+    return { ring, top: () => y }
+  })
+}
 // The slabs under the containers, in the form of the town's roads.
 export const collectionWalks = data => inTown(data) ? collection.map(({ point }) => [[point(-1.75, .1), point(1.75, .1)], 1.9]) : []
 // All the new paving, for whatever has to keep off it.

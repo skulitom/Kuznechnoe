@@ -8,13 +8,13 @@ import { parkBench } from './litterPlan.js'
 import { bench, parked } from './eastLayout.js'
 import { bench as officeBench } from './gagarinaCourt.js'
 import { seats as hillSeats } from './hillCourt.js'
-import { seats as kniSeats, kniStop, shelterPad } from './kniPlan.js'
+import { seats as kniSeats, kniStop, shelterPad, litterBins } from './kniPlan.js'
 import { stopShelter } from './entrancePlan.js'
-import { railStop, platformHeight as railStopHeight } from './railBendPlan.js'
+import { railStop, platformHeight as railStopHeight, litterBin } from './railBendPlan.js'
 import { centrePlatforms, centreLift } from './centrePlan.js'
 import { blueStop, platformLift } from './mastPlan.js'
 import { club, clubPoint, seats as hallSeats, shelter, shelterFloor } from './plazas.js'
-import { seats as retailSeats } from './retailPlan.js'
+import { seats as retailSeats, bins as retailBins } from './retailPlan.js'
 import { camps, log, logsAt } from './firePlan.js'
 import { iceSeats } from './icePlan.js'
 import { field, seats as fieldSeats, schoolId } from './stadiumPlan.js'
@@ -82,24 +82,34 @@ export function addLandings(data, terrain, add) {
   if (ids.has(60382270)) seat(officeBench, 1.93, 0.59, 0.554, 0.951)
   if (ids.has(restHouseId)) seat(restBench, 1.7, 0.56, 0.473, 0.93)
   if (ids.has(58901616)) for (const p of hillSeats) seat(p, 1.87, 0.57, 0.51, 0.946)
-  if (ids.has(38615526)) for (const p of kniSeats) seat(p, 2.06, 0.6, 0.546, -0.97)
-  // These benches already have obstacles or a floor in their site plans.
+  // Only the screens of each shelter are walls. The planks and bins
+  // stand level on their platforms, even when the verge slopes.
+  function bin({ x, z, ring }, height) {
+    const top = terrain(x, z) + height
+    add(ring, () => top)
+  }
   if (ids.has(138473108)) {
     row([...railPoint(31.45, -2.019), bearing], 1.92, datum + deck + 0.481, -1)
-    for (const [b, v, width, h] of [
-      [stopShelter, -0.323, 3.27, 0.173 + 0.496],
-      [railStop, -0.323, 3.27, railStopHeight + .496],
-      ...centrePlatforms.map(({ stop }) => [stop, -0.323, 3.27, centreLift + 0.496]),
-      [blueStop, -0.528, 4.89, platformLift + 0.535],
-    ]) row([...b.point(0, v), b.a], width, terrain(b.x, b.z) + h, -1)
-    retailSeats.forEach(({ x, z, a, w }, i) =>
-      row([x, z, a + i * Math.PI], w, terrain(x, z) + 0.562, -1))
+    for (const [b, lift] of [
+      [stopShelter, .173], [railStop, railStopHeight], ...centrePlatforms.map(({ stop }) => [stop, centreLift]),
+    ]) seat([...b.point(0, -.323), b.a], 3.27, .488, .496, -1.0435, terrain(b.x, b.z) + lift)
+    seat([...blueStop.point(0, -.528), blueStop.a], 4.89, .445, .535, 0, terrain(blueStop.x, blueStop.z) + platformLift, { back: -1 })
+    bin(litterBin, railStopHeight + .7265)
+    for (const p of centrePlatforms) bin(p.bin, centreLift + .746)
+  }
+  if (ids.has(23984016)) {
+    retailSeats.forEach(({ x, z, a, w, d }, i) =>
+      seat([x, z, a + i * Math.PI], w, d, .562, -1.031))
+    for (const p of retailBins) bin(p, .652)
   }
   if (ids.has(38615526)) {
     const [x, z, a] = kniStop
-    const p = site(x, z, 0, 0, a).point(0, -0.45)
-    row([...p, a], 3.76, terrain(...p) + shelterPad.rise + 0.465, -1)
+    const p = site(x, z, 0, 0, a).point(0, -.45)
+    seat([...p, a], 3.76, .48, .4645, -.8885, terrain(...p) + shelterPad.rise)
+    for (const p of kniSeats) seat(p, 2.02, .6, .546, -.97)
+    for (const [x, z, a] of litterBins) bin(site(x, z, .507, .43, a), .726)
   }
+  // These benches already have obstacles or a floor in their site plans.
   if (ids.has(39472082))
     for (const [x, z, a] of yardSeats) row([x, z, a], 2.04, terrain(x, z) + 0.568, -1)
   if (ids.has(schoolId))

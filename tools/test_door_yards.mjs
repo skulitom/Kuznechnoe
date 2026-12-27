@@ -1,5 +1,12 @@
-import { bins as courtBins } from '../src/retailPlan.js'
-import { yardBins } from '../src/novostroyekPlan.js'
+import { bins as courtBins, seats as courtSeats } from '../src/retailPlan.js'
+import { site } from '../src/allotmentPlan.js'
+import { stopShelter } from '../src/entrancePlan.js'
+import { railStop, platformHeight, litterBin } from '../src/railBendPlan.js'
+import { centrePlatforms, centreLift } from '../src/centrePlan.js'
+import { blueStop, platformLift } from '../src/mastPlan.js'
+import { kniStop, shelterPad, litterBins } from '../src/kniPlan.js'
+import { westStairs } from '../src/westRoad.js'
+import { yardBins, localFloor } from '../src/novostroyekPlan.js'
 import { openBins } from '../src/shopPlan.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -9,7 +16,7 @@ import { approaches } from '../src/okunovka.js'
 import { bench, box, doorYards, urn, yardWalks } from '../src/doorYards.js'
 import { benchParts, drawDoorYards } from '../src/doorYardModel.js'
 import { boxParts, containerParts, scrap, urnParts } from '../src/litterModel.js'
-import { collection, container, containers, litter, newBins, newOpenings, parkBench, scraps } from '../src/litterPlan.js'
+import { collection, container, containers, litter, newBins, newOpenings, parkBench, scraps, oldSet, junkBox } from '../src/litterPlan.js'
 import { openings } from '../src/bins.js'
 import { eastMap } from '../src/eastRidge.js'
 import { footpaths } from '../src/footpaths.js'
@@ -92,6 +99,41 @@ test('each bench can be sat on, and the way from the door stays open', () => {
   for (const { x, z } of [...bins, ...containers]) assert.ok(player.start(x, z, 0)?.error, `${x}, ${z} can be walked through`)
 })
 
+test('shelter seats stop a walker at the front edge and support a jump without passing the back wall', () => {
+  const [x, z, a] = kniStop, kni = site(x, z, 0, 0, a)
+  const s = { mode: 'walk', x, z, yaw: 0, season: 1 }, west = westStairs(H)
+  const ground = (x, z) => localFloor(x, z, west.height(x, z, H(x, z)))
+  const player = walker(town, s, true, ground, H)
+  for (const [b, v, rise] of [
+    [stopShelter, -.323, .173 + .496], [railStop, -.323, platformHeight + .496],
+    ...centrePlatforms.map(({ stop }) => [stop, -.323, centreLift + .496]),
+    [blueStop, -.528, platformLift + .535], [kni, -.45, shelterPad.rise + .4645],
+  ]) {
+    const top = (b === kni ? H(...b.point(0, v)) : H(b.x, b.z)) + rise
+    const [x, z] = b.point(0, .8)
+    Object.assign(s, { x, z, yaw: -b.a })
+    player.reset()
+    player.step(.8, 0, -1, false)
+    const ahead = (s.z - b.z) * Math.cos(b.a) - (s.x - b.x) * Math.sin(b.a) - v
+    assert.ok(ahead > .32 && ahead < .4 && player.surface(s.x, s.z) < top - .35, 'seat edge at ' + [x, z])
+    player.jump()
+    player.step(.5, 0, -1, false)
+    player.step(.9, 0, 0, false)
+    assert.ok(Math.abs(player.surface(s.x, s.z) - top) < .001 && !s.jump, 'missed seat at ' + [x, z])
+    assert.ok(player.blockedAt(...b.point(0, -.85), top + .3), 'missing back wall at ' + [x, z])
+  }
+})
+
+test('the shop seats, bins and discarded television support feet at their actual heights', () => {
+  const player = walker(town, { mode: 'walk', x: 0, z: 0, season: 1 }, true, level, H, handrails)
+  for (const { x, z } of courtSeats) assert.ok(Math.abs(player.surface(x, z) - H(x, z) - .562) < .001)
+  for (const [{ x, z }, rise] of [
+    [litterBin, platformHeight + .7265], ...centrePlatforms.map(({ bin }) => [bin, centreLift + .746]),
+    ...courtBins.map(b => [b, .652]), ...litterBins.map(([x, z]) => [{ x, z }, .726]),
+    [oldSet, .072 + .5], [junkBox, .072 + .27],
+  ]) assert.ok(Math.abs(player.surface(x, z) - H(x, z) - rise) < .001, 'support at ' + [x, z])
+})
+
 test('litter can go into every new bin and container', () => {
   const holes = openings(H, town.roads, newOpenings(town)), before = openings(H, town.roads)
   // And into the ones that stood there before: by Solnishko, behind the market, at the beach, in the
@@ -161,6 +203,20 @@ test('the furniture keeps its measured size, and the paving faces the sky', () =
   drawDoorYards({ scene, data: town, H, season: { value: new T.Vector3() }, ...kit })
   const count = name => scene.children.filter(m => m.name === name).reduce((n, m) => n + m.count, 0)
   assert.deepEqual([count('door benches'), count('bins')], [yards.length + 1, bins.length + containers.length])
+  // Sampling at both ends catches tops that tilt with the ground underneath.
+  const player = walker(town, { mode: 'walk', x: 0, z: 0, season: 1 }, true, level, H, handrails)
+  const matrix = new T.Matrix4()
+  for (const mesh of scene.children.filter(m => m.name === 'bins')) {
+    mesh.geometry.computeBoundingBox()
+    const { max } = mesh.geometry.boundingBox
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix)
+      for (const t of [-.7, .7]) {
+        const { x, y, z } = new T.Vector3(max.x * t, max.y, 0).applyMatrix4(matrix)
+        assert.ok(Math.abs(player.surface(x, z) - y) < .001, 'bin rim at ' + [x, z])
+      }
+    }
+  }
   assert.ok(scene.children.some(m => m.name === 'litter'))
   for (const { vertices: p, index } of [kit.asphalt, kit.apron]) {
     assert.ok(index.length)

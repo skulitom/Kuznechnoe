@@ -36,7 +36,6 @@ export function shelterObstacles(hut, pole) {
     rect(0, -0.765, 3.84, 0.09),
     rect(-1.88, 0, 0.09, 1.61),
     rect(1.88, 0, 0.09, 1.61),
-    rect(0, -0.32, 3.29, 0.47),
     pole.ring,
   ]
 }

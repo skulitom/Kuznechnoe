@@ -79,7 +79,7 @@ export function drawBinLids(scene, data, H, bins, material) {
     lips.push(mount)
   }
   for (const { x, z, a, height, lift, depth } of bins) lip([x, z], a, depth / 2, height + lift)
-  for (const { x, z, a, height, depth } of containers) lip([x, z], a, depth / 2 + .025, height + .067)
+  for (const { x, z, a, height, depth, lift, rimRise } of containers) lip([x, z], a, depth / 2 + .025, height + lift + rimRise)
   for (const { x, z, a, rim } of urns) lip([x, z], a, .19, rim)
   for (const i of openBins) lip(shopPoint(binSpots[i], 49.533), shopAngle + Math.PI, .607, 1.33)
   for (const p of yardBins) lip(market.point(...p), market.a, .59, marketLift + 1.222)

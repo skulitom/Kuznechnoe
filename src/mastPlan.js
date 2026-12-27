@@ -138,7 +138,6 @@ export function mastObstacles() {
     screen(0, -0.935, 5.26, 0.076),
     screen(-2.59, 0, 0.082, 1.94),
     screen(2.59, 0, 0.082, 1.94),
-    screen(0, -0.52, 4.81, 0.39),
     ...[brickHouse, workshop, radioHut, ...stacks, ...footings].map((f) => f.ring),
     ...[truckWarning, blueMarker].map(([x, z]) => site(x, z, 0.104, 0.104, 0).ring),
   ]
