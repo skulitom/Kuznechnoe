@@ -17,6 +17,7 @@ import { elevations, windowBays, landings } from './frontage.js'
 import { fittings, masonry } from './masonry.js'
 import { oldFinish, oldHouses, oldPlaster, panelHouse, longHouse, historicBays, archedBays } from './pionerskaya.js'
 import { cornerHouse } from './cornerHouse.js'
+import { terraces } from './terracePlan.js'
 import { pharmacySteps } from './terraceHomes.js'
 import { shopFronts } from './shopFronts.js'
 import { pierced } from './shopKit.js'
@@ -205,7 +206,7 @@ export function residences({
       : sides.reduce((p, q) => (p.length > q.length ? p : q))
     const end9 = id === 23155801
     const recessed = gagarinaPanel(id) || brickBlocks.has(id) || id === 60382270 || end9 || schoolRow.has(id)
-      || id === 75039773 || id === 23984016
+      || id === 75039773 || id === 23984016 || terraces.has(id)
 
     for (const side of sides) {
       const { x, z, length: L, angle, doors } = side

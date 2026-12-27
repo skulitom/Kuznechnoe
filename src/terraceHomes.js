@@ -8,50 +8,81 @@ import { pierced } from './shopKit.js'
 // Original photo coordinates are in the two-column terraces atlas.
 const dark = 0x554a42,
   trim = 0xd1cfc4
-const wallSamples = [
-  [
-    [356, 151],
-    [450, 172],
-    [450, 272],
-    [356, 255],
-  ],
-  [
-    [451, 173],
-    [540, 191],
-    [540, 288],
-    [451, 273],
-  ],
-  [
-    [357, 256],
-    [451, 273],
-    [451, 370],
-    [357, 355],
-  ],
-  [
-    [451, 274],
-    [537, 287],
-    [537, 383],
-    [451, 370],
-  ],
-]
+const white = 0xf3f2ee, wine = 0x704947, silver = 0xb5bfc9
+const pitch = 2.866, bottom = .91, top = bottom + 5 * pitch
+
 export function terraceHomes(side, skin) {
-  const { id, L, angle, box, local, at, image, shadow, tube, entry, rect, doors, eaves } = side
+  const { id, L, angle, box, local, at, shadow, tube, entry, doors, eaves, solid, tilePanel: tile, panelWindow } = side
   const p = local(0, 0, 0)
   const run = panelRun(id, angle, L, p.x, p.z)
-  if (!run) return
+  const grey = id === 170846912 || id === 39472082, ten = id === 39472081
+  // The short returns are real walls between the staggered wings.
+  // A continuous concrete base leaves only the modelled vents visible.
+  const face = (l, r, a, b, d) => [local(l, a, d), local(r, a, d), local(r, b, d), local(l, b, d)]
+  side.concrete.face(face(0, L, -.04, bottom, .014), 0xc2baab, [0, 0, L / 4, 0, L / 4, .24, 0, .24])
+  if (!run) {
+    tile(0, L, bottom, eaves, white)
+    return
+  }
   const wall = photoWall(skin, local)
-  const grey = id === 170846912 || id === 39472082,
-    ten = id === 39472081
-  const pitch = 2.866,
-    bottom = 0.91,
-    top = bottom + 5 * pitch
-  const number = Math.round(p.x * 7 + p.z * 3)
-  for (let i = 0; i < L; i += 2.25) {
-    const w = Math.min(2.25, L - i)
-    wall(2, rect(353, 650, 544, 677), i, w, -0.04, 0.92, 0.016)
-    if (w > 1.5 && i % 4.5 === 0) {
-      box(i + 0.76, 0.387, 0.051, 0.452, 0.194, 0.069, 0x383634)
-      for (let j = -1; j <= 1; j++) box(i + 0.76 + 0.108 * j, 0.387, 0.093, 0.021, 0.207, 0.028, 0x8a8780)
+  for (let u = .76; u < L - .74; u += 4.5) {
+    if (doors?.some(d => Math.abs(d.u - u) < 1.86)) continue
+    box(u, .387, .051, .452, .194, .069, 0x383634)
+    for (let j = -1; j <= 1; j++) box(u + .108 * j, .387, .093, .021, .207, .028, 0x8a8780)
+  }
+  // Sealant is a strip on the surface, including where the wall turns
+  // a corner. Stop the upright strips at the edge of each panel.
+  function joint(l, r, y) {
+    solid.face(face(l, r, y - .024, y + .024, .009), 0xa29d93)
+  }
+  function upright(x, low, high) {
+    solid.face(face(x - .019, x + .019, low, high, .008), 0x9a968d)
+  }
+  // 186269: one stack to the right of the vertical gable joint. In
+  // 186271 only the strips beside the lights are grey, with white spandrels.
+  function flats(l, r, u, width, colour, infill = colour) {
+    const left = u - width / 2, right = u + width / 2
+    for (let n = 0; n < 5; n++) {
+      const y = bottom + pitch * n, sill = y + .77, head = y + 2.4
+      tile(l, r, y, sill, colour)
+      tile(l, left, sill, head, infill)
+      tile(right, r, sill, head, infill)
+      tile(l, r, head, y + pitch, colour)
+      panelWindow({ u, n, left, right, sill, head })
+      if (n) joint(l, r, y)
+    }
+  }
+  // DomoPhoto 186270 shows two lights per storey in the four flights
+  // above the canopy. Their centre follows the surveyed doorway.
+  function staircase(l, r, u) {
+    const y = entry(u, 21, { roof: false, w: 2.32, d: 1.12, threshold: .155 })
+    box(u, y, .592, 2.98, .139, 1.29, 0x706b64)
+    box(u, y + .084, 1.207, 3.09, .092, .163, 0x98948d)
+    box(u, y - .113, .6, .36, .084, .232, 0x4a4946)
+    box(u, y - .164, .6, .315, .032, .188, 0xf2e8cb)
+    const width = ten ? 1.64 : 1.4, left = u - width / 2, right = u + width / 2
+    const shaft = ten ? 0xb6b5ae : 0xe1ded4
+    tile(l, r, bottom, bottom + pitch, shaft)
+    for (const sign of [-1, 1])
+      box(u + sign * 1.38, (y + top) / 2, .06, .116, top - y, .134, grey ? 0xa1a5a3 : ten ? 0xbdbbb3 : wine)
+    for (let n = 1; n < 5; n++) {
+      const y = bottom + n * pitch
+      joint(l, r, y)
+      for (let j = 0; j < 2; j++) {
+        const low = y + j * pitch / 2, sill = low + .24, head = sill + .86
+        tile(l, r, low, sill, shaft)
+        tile(l, left, sill, head, shaft)
+        tile(right, r, sill, head, shaft)
+        tile(l, r, head, low + pitch / 2, shaft)
+        panelWindow({ u, n, left, right, sill, head, landing: 1 })
+        if (ten && j) {
+          // The upper half-flight at No. 10 has a projecting concrete hood.
+          box(u, head + .077, .202, 2.19, .154, .476, 0x9b978c)
+          for (const sign of [-1, 1])
+            box(u + sign * .929, (sill + head - .042) / 2, .183, .186, head - sill + .042, .402, 0xbcb6a8)
+          box(u, sill - .095, .204, 2.06, .106, .425, 0xada89d)
+        }
+      }
     }
   }
   const coping = (u, w, c, out = 0) => {
@@ -66,169 +97,57 @@ export function terraceHomes(side, skin) {
     box(u, y, d, w, 0.065, 0.164, trim)
     shadow(u, y, w + 0.18, 0.296)
   }
+  tile(0, L, top, eaves, white)
+  joint(0, L, top)
   if (run.face === 'end') {
-    // Southern gable of No. 10. The tree hides the lowest window.
-    wall(
-      0,
-      [
-        [1007, 14],
-        [1344, 171],
-        [1344, 618],
-        [1007, 626],
-      ],
-      0,
-      L,
-      3.64,
-      eaves - 0.176,
-      0.024,
-      10,
-      15,
-    )
-    wall(
-      0,
-      [
-        [1007, 492],
-        [1342, 551],
-        [1342, 621],
-        [1007, 639],
-      ],
-      0,
-      L,
-      bottom,
-      3.64,
-      0.023,
-      8,
-      3,
-    )
-    image(2, L * 0.606, 1.599, 1.67, 1.473, 0.067)
-    for (let n = 0; n < 5; n++) sill(L * 0.606, 1.562 + n * pitch, 1.76)
-    for (let j = 0; j < 4; j++) {
-      const u = (L * (j + 0.5)) / 4
-      if (!grey && !ten) coping(u, L / 4, 0x673b31)
-      box(u - L / 8, 8.2, 0.049, 0.052, 14.62, 0.051, 0xa6a499)
-    }
+    flats(0, L, L * .606, 2.02, white)
+    upright(L / 2, bottom, eaves)
+    for (const x of [L / 4, 3 * L / 4]) upright(x, top, eaves)
     return
   }
   if (run.face === 'entry') {
-    const count = Math.max(1, Math.round(L / 3.13)),
-      width = L / count
+    const count = Math.max(1, Math.round(L / 3.13)), width = L / count
     for (let j = 0; j < count; j++) {
-      const u = (j + 0.5) * width
+      const l = j * width, r = l + width, u = (l + r) / 2
+      if (j) upright(l, bottom, eaves)
       if (doors.length && j === 1) {
-        const center = doors[0].u
-        const y = entry(center, 21, { roof: false, w: 2.32, d: 1.12, threshold: 0.155 })
-        box(center, y, 0.592, 2.98, 0.139, 1.29, 0x706b64)
-        box(center, y + 0.084, 1.207, 3.09, 0.092, 0.163, 0x98948d)
-        const source = ten
-          ? [
-              [681, 168],
-              [749, 143],
-              [749, 636],
-              [681, 660],
-            ]
-          : [
-              [790, 220],
-              [878, 211],
-              [878, 557],
-              [790, 558],
-            ]
-        wall(ten ? 0 : 1, source, u - width / 2, width, y + 0.052, eaves - 0.151, 0.048, 5, 14)
-        for (let k = 0; k < 9; k++) {
-          const v = y + 0.86 + 1.348 * k
-          if (ten) box(u, v + 0.88, 0.198, 2.19, 0.134, 0.476, 0x8f8c82)
-          sill(u, v, 1.47, ten ? 0.193 : 0.111)
-        }
-        for (let side of [-1, 1])
-          box(u + side * (width / 2 - 0.083), 9.17, 0.112, 0.154, 12.96, 0.217, grey ? 0xa7a8a5 : 0x9f9485)
+        staircase(l, r, doors[0].u)
+        coping(u, width, 0xc7c4ba)
         continue
       }
       const burgundy = !grey && (ten ? count === 3 : count !== 3)
-      const i = (number + j) & 1
-      if (burgundy) {
-        const x = i ? 1054 : 975,
-          r = i ? 1133 : 1054
-        wall(
-          1,
-          [
-            [x, 237 - i * 7],
-            [r, 230 - i * 7],
-            [r, 540],
-            [x, 540],
-          ],
-          j * width,
-          width,
-          bottom + pitch,
-          top,
-          0.023,
-          4,
-          12,
-        )
-        wall(1, rect(x, 456, r, 531), j * width, width, bottom, bottom + pitch, 0.024)
-      } else if (grey) {
-        for (let n = 0; n < 5; n++)
-          wall(
-            2,
-            wallSamples[(number + j + n) & 3],
-            j * width,
-            width,
-            bottom + n * pitch,
-            bottom + (n + 1) * pitch,
-            0.023,
-          )
-      } else {
-        const x = i ? 887 : 726,
-          r = i ? 945 : 778
-        wall(
-          1,
-          [
-            [x, i ? 242 : 255],
-            [r, i ? 237 : 251],
-            [r, 601],
-            [x, 601],
-          ],
-          j * width,
-          width,
-          bottom,
-          top,
-          0.023,
-          4,
-          12,
-        )
-      }
-      coping(u, width, burgundy ? 0x603c33 : 0xbfbeb6)
-      for (let n = 0; n < 5; n++) sill(u, bottom + 0.72 + n * pitch, width * 0.691)
-      if (j === 0 && count === 2) side.pipe(0.084)
+      const colour = burgundy ? wine : white
+      flats(l, r, u, ten ? 1.69 : 2.08, colour, grey ? silver : colour)
+      coping(u, width, burgundy && !ten ? wine : 0xc7c4ba)
+      if (j === 0 && count === 2) side.pipe(.084)
     }
     return
   }
+  const number = Math.round(p.x * 7 + p.z * 3)
   const w = L / run.count, d = 1.25
   for (let j = 0; j < run.count; j++) {
     const i = run.first + j,
       u = (j + 0.5) * w
     const balcony = recessed(i)
     coping(u, w, balcony ? 0xa6a69e : 0xd4d3cc, balcony ? d - 0.097 : 0)
+    if (!balcony) {
+      flats(j * w, (j + 1) * w, u, 2.06, grey ? white : wine, grey ? silver : wine)
+      if (j && !recessed(i - 1)) upright(j * w, bottom, top)
+      continue
+    }
+    tile(j * w, (j + 1) * w, bottom, top, silver)
     // One full-height web on each joint, with a foot directly underneath.
     // The two outer webs sit just inside the ends of the projecting slab.
     const left = u - w / 2 + (recessed(i - 1) ? 0 : 0.055)
     const right = u + w / 2 - (recessed(i + 1) ? 0 : 0.055)
-    if (balcony) {
-      for (const v of recessed(i + 1) ? [left] : [left, right]) {
-        box(v, (bottom + top) / 2, d / 2, 0.11, top - bottom, d, 0xb8b6ac)
-        const low = Math.min(at(v, 0.1), at(v, d)) - 0.12
-        box(v, (low + bottom) / 2, d / 2, 0.11, bottom - low, d, 0x948d80)
-      }
+    for (const v of recessed(i + 1) ? [left] : [left, right]) {
+      box(v, (bottom + top) / 2, d / 2, 0.11, top - bottom, d, 0xb8b6ac)
+      const low = Math.min(at(v, 0.1), at(v, d)) - 0.12
+      box(v, (low + bottom) / 2, d / 2, 0.11, bottom - low, d, 0x948d80)
     }
     for (let n = 0; n < 5; n++) {
       const y = bottom + n * pitch,
         k = (number + n * 7 + i * 13) & 3
-      if (!balcony) {
-        if (!grey) {
-          const x = i % 2 ? 1054 : 975
-          wall(1, rect(x, 381 + 75 * (k % 2), x + 79, 456 + 75 * (k % 2)), u - w / 2, w, y, y + pitch)
-        } else wall(2, wallSamples[k], u - w / 2, w, y, y + pitch)
-        sill(u, y + 0.736, w * 0.69)
-        continue
-      }
       terraceBalcony(side, { i, n, k, u, w, y, pitch, d, left, right, ten, grey, wall, sill })
     }
     if (i === 1 || i === 5 || i === 10) {

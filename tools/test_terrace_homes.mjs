@@ -10,25 +10,30 @@ import { terraces, panelRun, recessed } from '../src/terracePlan.js'
 
 const town = readTown(), H = sampler(readHeights())
 const near = (a, b) => Math.abs(a - b) < .0001
-const fronts = []
+const walls = []
 for (const [id, ring] of town.buildings) {
   if (!terraces.has(id)) continue
   const entries = town.architecture[id].entrances
   const ground = entries.map(([i]) => H(...ring[i])).sort((a, b) => a - b)
   const base = ground[Math.floor(ground.length / 2)] ?? H(...ring[0])
-  for (const { angle, length: L, x, z } of elevations(ring, entries)) {
+  for (const { angle, length: L, x, z, doors: entriesOnWall } of elevations(ring, entries)) {
     const run = panelRun(id, angle, L, x, z)
-    if (run?.face !== 'flats') continue
     const c = Math.cos(angle), s = Math.sin(angle)
     const at = (u, d) => H(x + c*u - s*d, z + s*u + c*d) - base
     const boxes = [], rods = [], faces = [], glass = [], doors = []
+    const tiles = [], windows = [], stairs = []
+    const eaves = easternHeights.get(id)
     terraceHomes({
-      id, angle, L, at, rect, eaves: easternHeights.get(id),
+      id, angle, L, at, rect, eaves, doors: entriesOnWall,
       local: (u, y, d) => new Vector3(x + u, y, z + d),
       box: (u, y, d, w, h, depth) => {
         assert.ok(w > 0 && h > 0 && depth > 0)
         boxes.push({ u, y, d, w, h, depth, lo: y - h / 2, hi: y + h / 2, out: d + depth / 2 })
       },
+      concrete: { face() {} }, pipe() {},
+      entry(u) { stairs.push(u); return 2.544 },
+      tilePanel(left, right, sill, head) { tiles.push({ left, right, sill, head }) },
+      panelWindow(hole) { windows.push(hole) },
       brickWindow(u, n, width, low, head, d, sign) {
         doors.push({ u, n, width, low, head, d, sign })
       },
@@ -38,9 +43,55 @@ for (const [id, ring] of town.buildings) {
       shadow() {}, image() {}, tube: (...args) => rods.push(args),
       solid: { face: pts => faces.push(pts.map(p => p.sub(new Vector3(x, 0, z)))) },
     }, { add() {} })
-    fronts.push({ id, run, w: L / run.count, at, boxes, faces, rods, glass, doors })
+    walls.push({ id, run, L, eaves, at, boxes, faces, rods, glass, doors, tiles, windows, stairs, entriesOnWall })
   }
 }
+
+const fronts = walls.filter(s => s.run?.face === 'flats').map(s => ({ ...s, w: s.L / s.run.count }))
+
+test('the masonry covers every wall and short return with exactly one opening per window', () => {
+  assert.equal(walls.length, 96)
+  let flats = 0
+  for (const { run, L, eaves, tiles, windows } of walls) {
+    let area = 0
+    const parts = [...tiles, ...windows]
+    for (const [i, { left, right, sill, head }] of parts.entries()) {
+      assert.ok(left >= -.0001 && left < right && right <= L + .0001)
+      assert.ok(sill >= .91 && sill < head && head <= eaves)
+      area += (right - left) * (head - sill)
+      for (let j = 0; j < i; j++) {
+        const other = parts[j]
+        assert.ok(other.right <= left + .0001 || other.left >= right - .0001 ||
+          other.head <= sill + .0001 || other.sill >= head - .0001)
+      }
+    }
+    assert.ok(near(area, L * (eaves - .91)))
+    if (run?.face === 'end') {
+      assert.deepEqual(windows.map(w => w.n), [0, 1, 2, 3, 4])
+      assert.ok(windows.every(w => w.left > L / 2 && near(w.u, L * .606)))
+    }
+    flats += windows.filter(w => w.landing == null).length
+  }
+  assert.equal(flats, 520)
+})
+
+test('each surveyed entrance has eight unobstructed half-flight lights above the canopy', () => {
+  let count = 0
+  for (const { id, stairs, entriesOnWall, windows, boxes } of walls) {
+    assert.deepEqual(stairs, entriesOnWall.map(d => d.u))
+    const landings = windows.filter(w => w.landing != null)
+    assert.equal(landings.length, 8 * stairs.length)
+    for (const [i, { left, right, u, sill, head }] of landings.entries()) {
+      assert.ok(near(u, stairs[0]) && near(sill, .91 + 2.866 * (1 + i / 2) + .24))
+      assert.ok(!boxes.some(b => b.u + b.w/2 > left && b.u - b.w/2 < right &&
+        b.lo < head - .0001 && b.hi > sill + .0001))
+      const hood = boxes.find(b => near(b.u, u) && near(b.lo, head) && b.out > .4)
+      assert.equal(!!hood, id === 39472081 && i % 2 === 1)
+    }
+    count += landings.length
+  }
+  assert.equal(count, 128)
+})
 
 test('all 48 loggias have a continuous support down to the actual slope and a roof over their vents', () => {
   let bays = 0

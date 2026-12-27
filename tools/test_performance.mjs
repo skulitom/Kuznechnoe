@@ -12,7 +12,8 @@ import { packData } from './packedData.mjs'
 import { cell, usedParts } from './usedPhotos.mjs'
 import { gaps } from './solidWalls.mjs'
 import { layouts, unpack } from '../src/dataPack.js'
-import { maskPath, masks, piece, pieceAt, pieces, texturePath } from '../src/sceneAssets.js'
+import { maskPath, masks, piece, pieceAt, pieces, sizes, stripSize, texturePath } from '../src/sceneAssets.js'
+import { panels, photoWall } from '../src/projection.js'
 import { worldLights } from '../src/worldRenderer.js'
 import { grassTiles } from '../src/cutGrass.js'
 import { batchBox, billboards, billboardTiles, boundInstances, cullByBox, propCells, propMesh, edgeDetail } from '../src/spatialBatches.js'
@@ -187,21 +188,50 @@ test('painters cut the same parts out of a whole picture and out of a strip', as
   }
 })
 
+test('terrace panels keep the same shapes and sample the same pixels in the production strip', () => {
+  const name = 'terraces', whole = sizes[name], strip = stripSize(name)
+  assert.equal(texturePath(name, true), 'textures/terraces-pieces.webp')
+  assert.ok(strip[0] * strip[1] < whole[0] * whole[1] * .03)
+  // One oblique sample per cutout, in the original DomoPhoto coordinates.
+  const samples = [
+    [2, [[97, 382], [211, 395], [211, 427], [97, 416]]],
+    [4, [[554, 725], [630, 728], [630, 835], [554, 841]]],
+    [5, [[1351, 597], [1402, 596], [1402, 613], [1351, 614]]],
+  ]
+  function project(size, source) {
+    const texture = new T.Texture()
+    texture.userData.size = size
+    const skin = panels(new T.Scene(), texture, source), wall = photoWall(skin, (...p) => p)
+    for (const [i, [tile, corners]] of samples.entries()) wall(tile, corners, i * 3, 2, 1, 3)
+    return skin.finish().geometry
+  }
+  const original = project(whole), full = project(whole, name), packed = project(strip, name)
+  assert.deepEqual(full.attributes.uv.array, original.attributes.uv.array)
+  assert.deepEqual(packed.attributes.position.array, original.attributes.position.array)
+  assert.deepEqual(packed.index.array, original.index.array)
+  const uv = original.attributes.uv, mapped = packed.attributes.uv
+  for (let i = 0; i < uv.count; i++) {
+    const k = Math.floor(i * samples.length / uv.count), [x, y] = pieces[name][k]
+    assert.ok(Math.abs(mapped.getX(i) * strip[0] - pieceAt(name, k) + x - uv.getX(i) * whole[0]) < .001)
+    assert.ok(Math.abs((1 - mapped.getY(i)) * strip[1] + y - (1 - uv.getY(i)) * whole[1]) < .001)
+  }
+})
+
 test('the build only uses packed pictures of the originals as they are now', async t => {
   const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs')
   const root = mkdtempSync(join(tmpdir(), 'packed-'))
   t.after(() => rmSync(root, { recursive: true }))
   assert.deepEqual(packedPictures({}, root), [])
   for (const dir of ['packed', 'public/textures']) mkdirSync(root + '/' + dir, { recursive: true })
-  for (const name of ['endwall', 'terraces', 'eastwork']) writeFileSync(`${root}/public/textures/${name}.jpg`, name)
-  for (const name of ['endwall', 'terraces']) writeFileSync(`${root}/packed/${name}.avif`, name)
-  const marks = Object.fromEntries(['endwall', 'terraces', 'eastwork'].map(name => [name, { original: print(`${root}/public/textures/${name}.jpg`) }]))
+  for (const name of ['endwall', 'schoolwork', 'eastwork']) writeFileSync(`${root}/public/textures/${name}.jpg`, name)
+  for (const name of ['endwall', 'schoolwork']) writeFileSync(`${root}/packed/${name}.avif`, name)
+  const marks = Object.fromEntries(['endwall', 'schoolwork', 'eastwork'].map(name => [name, { original: print(`${root}/public/textures/${name}.jpg`) }]))
   writeFileSync(root + '/packed/index.json', JSON.stringify(marks))
-  writeFileSync(root + '/public/textures/terraces.jpg', 'repainted')
+  writeFileSync(root + '/public/textures/schoolwork.jpg', 'repainted')
   const said = []
   t.mock.method(console, 'warn', text => said.push(text))
   assert.deepEqual(packedPictures({}, root), ['endwall'])
-  assert.deepEqual(said.splice(0).map(text => text.split(' ')[0]), ['terraces', 'eastwork'])
+  assert.deepEqual(said.splice(0).map(text => text.split(' ')[0]), ['schoolwork', 'eastwork'])
   // Ten squares, of which the packed picture keeps the first and the last three.
   const squares = list => ({ endwall: { cells: Uint8Array.from({ length: 10 }, (_, i) => +list.includes(i)) } })
   marks.endwall.kept = bits(squares([0, 7, 8, 9]).endwall.cells).toString('base64')
@@ -296,7 +326,7 @@ test('nothing can be seen through a house that hides what is behind it', async (
 
 test('the walls only show parts that the packed photographs keep', async () => {
   const used = await photograph(), list = JSON.parse(readFileSync('packed/index.json', 'utf8'))
-  for (const name of ['eastwork', 'courtwork', 'brickwork', 'schoolwork', 'terraces', 'endwall', 'pioner12']) {
+  for (const name of ['eastwork', 'courtwork', 'brickwork', 'schoolwork', 'endwall', 'pioner12']) {
     const { cells } = used[name], shown = cells.filter(Boolean).length / cells.length
     assert.ok(shown > 0.05 && shown < 0.7, name + ' shows ' + shown)
     assert.ok(list[name].kept, name)
@@ -304,6 +334,17 @@ test('the walls only show parts that the packed photographs keep', async () => {
   // Two painters take plaster and a door from these.
   const has = (name, x, y) => used[name].cells[Math.floor(y / cell) * used[name].wide + Math.floor(x / cell)]
   assert.ok(has('eastwork', 420, 1060) && has('courtwork', 2280, 3530))
+  // Every touched 32px cell, including the 16px filtering margin in
+  // photograph(), must still fit inside a retained piece of the original.
+  const { cells, wide } = used.terraces
+  cells.forEach((shown, i) => {
+    if (!shown) return
+    const x = i % wide * cell, y = Math.floor(i / wide) * cell
+    assert.ok(pieces.terraces.some(([l, t, w, h]) => l <= x && t <= y && x + cell <= l + w && y + cell <= t + h),
+      `terraces crop misses cell at ${x}, ${y}`)
+  })
+  for (const [x, y] of [[151, 1365], [272, 1286], [438, 2685], [310, 2680], [594, 2700], [2914, 2522]])
+    assert.ok(has('terraces', x, y), `unused terrace detail at ${x}, ${y}`)
   assert.deepEqual(packedPictures(used), Object.keys(list), 'run node tools/pack_pictures.mjs for the others')
 })
 

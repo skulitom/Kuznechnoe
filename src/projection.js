@@ -1,3 +1,4 @@
+import { pieceAt, pieces, stripSize } from './sceneAssets.js'
 import { windowAspect } from './windowShadows.js'
 import * as T from 'three'
 import { indexedNormals } from './meshNormals.js'
@@ -24,14 +25,19 @@ export function photoPlane([x0, y0], [x1, y1], [x2, y2], [x3, y3]) {
   }
 }
 
-export function panels(scene, texture) {
+export function panels(scene, texture, name) {
   const positions = [],
     uv = [],
     index = []
   const [width, height] = texture.userData?.size ?? [texture.image.width, texture.image.height]
+  // Layouts always measure pixels in the original. On the published strip
+  // the same pixels have moved horizontally and vertically without scaling.
+  const strip = name && stripSize(name)
+  const parts = strip && width === strip[0] && height === strip[1] && pieces[name]
   const litPanels = []
   function add(surface, project, columns = 1, rows = 1, glass = null) {
     const base = positions.length / 3
+    let dx = 0, dy = 0
     if (glass) litPanels.push({ base, columns, rows, glass })
     for (let j = 0; j <= rows; j++)
       for (let i = 0; i <= columns; i++) {
@@ -41,7 +47,13 @@ export function panels(scene, texture) {
         if (p.isVector3) positions.push(p.x, p.y, p.z)
         else positions.push(...p)
         const [x, y] = project(s, t)
-        uv.push(x / width, 1 - y / height)
+        if (parts && i === 0 && j === 0) {
+          const part = parts.findIndex(([l, top, w, h]) => x >= l && x <= l + w && y >= top && y <= top + h)
+          if (part < 0) throw new Error('Missing strip for ' + name + ' at ' + x + ', ' + y)
+          dx = pieceAt(name, part) - parts[part][0]
+          dy = -parts[part][1]
+        }
+        uv.push((x + dx) / width, 1 - (y + dy) / height)
         if (i < columns && j < rows) {
           const p = base + j * (columns + 1) + i,
             q = p + columns + 1

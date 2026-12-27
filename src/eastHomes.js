@@ -48,7 +48,7 @@ export const rect = (x, y, r, b) => [
 const metal = 0x515153
 export function eastHomes(scene, assets, rod, steps, canvas, Batch) {
   const schoolSkin = panels(scene, assets.schoolwork)
-  const terraceSkin = panels(scene, assets.terraces)
+  const terraceSkin = panels(scene, assets.terraces, 'terraces')
   const four = panels(scene, assets.endwall)
   const skin = panels(scene, assets.eastwork)
   const tiled = tiledBlock({ scene, surface: canvas, Batch })
@@ -145,8 +145,10 @@ export function eastHomes(scene, assets, rod, steps, canvas, Batch) {
     const data = { ...side, surface, wall, tile, tube, pipe, entry, rect, forward: Math.cos(angle) > 0 }
     if (schoolRow.has(id)) schoolHomes({ ...data, ...tiled.brickWindows(data) }, schoolSkin)
     else if (id === 23984016) tradingBlock({ ...data, ...tiled.brickWindows(data) }, terraceSkin)
-    else if (terraces.has(id)) terraceHomes({ ...data, ...tiled.brickWindows(data) }, terraceSkin)
-    else if (id === 75039773) yubileynaya({ ...data, ...tiled.brickWindows(data), tilePanel: tiled.panels(data).tile }, four, steps)
+    else if (terraces.has(id)) {
+      const { tile, window } = tiled.panels(data)
+      terraceHomes({ ...data, ...tiled.brickWindows(data), tilePanel: tile, panelWindow: window }, terraceSkin)
+    } else if (id === 75039773) yubileynaya({ ...data, ...tiled.brickWindows(data), tilePanel: tiled.panels(data).tile }, four, steps)
     else if (id === wingId) tiled.wall(data)
     else if (tiledEnd(id, L)) tiled.end(data)
     else if (gagarinaPanel(id)) panelBlocks(data, tiled.panels(data))

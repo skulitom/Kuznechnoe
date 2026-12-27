@@ -13,11 +13,36 @@ export const landscapeTextures = [
 
 // The painters cut pieces out of these. The graphics card never needs them.
 export const cutouts = ['school']
+
+// Only these parts of a picture are cut out: left, top, width and height. The
+// published site has nothing but the parts, side by side with a gap between them.
+export const pieces = {
+  // Parapets from No. 12, stone facing and openings at No. 7,
+  // then the service grilles at No. 1. Keep 32+ pixels for mip filtering.
+  terraces: [
+    [64, 1216, 320, 224], [224, 2592, 448, 224], [2848, 2464, 128, 128],
+  ],
+  school: [
+    [624, 149, 53, 62], [722, 132, 50, 65], [805, 122, 54, 63], [629, 263, 51, 57],
+    [728, 249, 50, 62], [810, 239, 58, 65], [476, 180, 42, 58], [546, 165, 49, 53],
+  ],
+}
+export const pieceAt = (name, i) => pieces[name].slice(0, i).reduce((x, [, , width]) => x + width + 8, 0)
+export function stripSize(name) {
+  const parts = pieces[name]
+  return [pieceAt(name, parts.length) - 8, Math.max(...parts.map(p => p[3]))]
+}
+export function piece(name, i, image) {
+  const [x, y, width, height] = pieces[name][i], strip = pieceAt(name, pieces[name].length) - 8
+  return image.width === strip ? [pieceAt(name, i), 0, width, height] : [x, y, width, height]
+}
+
 // The width and height of each photograph that is laid over walls, so that the
 // walls can go up while it is still on its way.
 export const sizes = {
   town: [960, 586], station: [960, 720], train: [960, 720], courtwork: [3072, 3840], schoolwork: [3072, 3840],
-  terraces: [3072, 2880], endwall: [1200, 980], eastwork: [4096, 3072], pioner10: [1500, 1000],
+  terraces: import.meta.env?.PROD ? stripSize('terraces') : [3072, 2880],
+  endwall: [1200, 980], eastwork: [4096, 3072], pioner10: [1500, 1000],
   pioner12: [1500, 1000], pioner14: [1500, 1000], pioner13: [1500, 1000], pioner3: [1500, 1000],
   brickwork: [3072, 2880],
 }
@@ -40,17 +65,3 @@ export function texturePath(name, packed = import.meta.env?.PROD, modern = avif)
 // Maps of the land are not photographs. They keep every pixel.
 export const masks = ['shore', 'cover', 'haul', 'geology']
 export const maskPath = (name, packed = import.meta.env?.PROD) => 'geo/' + name + (packed ? '.webp' : '.png')
-
-// Only these parts of a picture are cut out: left, top, width and height. The
-// published site has nothing but the parts, side by side with a gap between them.
-export const pieces = {
-  school: [
-    [624, 149, 53, 62], [722, 132, 50, 65], [805, 122, 54, 63], [629, 263, 51, 57],
-    [728, 249, 50, 62], [810, 239, 58, 65], [476, 180, 42, 58], [546, 165, 49, 53],
-  ],
-}
-export const pieceAt = (name, i) => pieces[name].slice(0, i).reduce((x, [, , width]) => x + width + 8, 0)
-export function piece(name, i, image) {
-  const [x, y, width, height] = pieces[name][i], strip = pieceAt(name, pieces[name].length) - 8
-  return image.width === strip ? [pieceAt(name, i), 0, width, height] : [x, y, width, height]
-}
