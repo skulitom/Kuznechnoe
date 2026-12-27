@@ -211,6 +211,9 @@ import { groundMemory } from './groundMemory.js'
 import { sandPrints } from './sandPrints.js'
 import { tapePlay } from './tapePlay.js'
 import { waterPlay } from './waterPlay.js'
+import { household } from './household.js'
+import { kitchenStores, kitchenTarget } from './kitchenStore.js'
+import { yardGate } from './yardGate.js'
 import { fortPlay } from './fortPlay.js'
 import { eyelids } from './eyelids.js'
 import { cassettes, readDeck } from './tapePlan.js'
@@ -650,7 +653,7 @@ let player,
   kitchen,
   tea,
   music,
-  plumbing,
+  plumbing, fixtures,
   fort,
   campfire,
   fluff,
@@ -2399,6 +2402,13 @@ const providers = [
     const id = spray?.target()
     return id && { kind: 'action', what: 'can', id, off: 0 }
   },
+  // Look at a handle to move the front, or at the contents to take them.
+  () => s.stairStep === flatStep && kitchenTarget(s, walkEye(), offBy),
+  () => {
+    if (Math.abs(s.x - yardGate.x) > 5 || Math.abs(s.z - yardGate.z) > 5) return
+    const what = yardGate.action(s, walkEye(), world?.terrain ?? H)
+    return what && { kind: 'fixture', what, at: what.at, off: what.off }
+  },
   // A switch often sits right beside a door. It goes first only when it is looked at.
   // How high the eyes are takes some finding out, so this is asked only in the flat.
   () => {
@@ -2607,7 +2617,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['anomaly', 'hatch', 'calendar', 'thread', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip', 'paw'])
+const handled = new Set(['anomaly', 'hatch', 'calendar', 'thread', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'dish', 'tea', 'tape', 'fort', 'fixture', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip', 'paw'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight()
@@ -3306,6 +3316,10 @@ function interact(expected) {
   else if (kind === 'tea') serveTea()
   else if (kind === 'tape') tapes(music.use(what))
   else if (kind === 'fort') dirty = !!fort.use(what) || dirty
+  else if (kind === 'fixture') {
+    if (!fixtures.use(what)) refuse()
+    dirty = true
+  }
   else if (kind === 'water') useWater(what)
   else if (kind === 'lump') {
     if (snowmen.use(what)) friends.moved()
@@ -3435,7 +3449,7 @@ function syncDoor() {
   }
   const button = el('shopDoor')
   const here = prompt.update(performance.now()), is = kind => here?.kind === kind && here.what
-  const cycle = is('cycle')
+  const cycle = is('cycle'), fixture = is('fixture')
   if (cycle && cycle !== 'park') ambience.expectCycle()
   const action = is('action'), pickup = here?.id, cat = is('cat'), beast = is('animal'), secret = is('secret'), bin = is('bin'), plant = is('plant'), hearth = is('hearth'), ware = is('ware'),
     dish = is('dish'), cuppa = is('tea'), tape = is('tape'), build = is('fort'), lump = is('lump'), light = is('lamp'), wet = is('water'), duty = is('duty'), seat = is('seat'), bed = is('bed'), bar = is('bar'), edge = is('edge'), rope = is('rope'), belay = is('belay'), burs = is('burs'), snowy = is('snow'), pal = is('pal'), help = is('help'), find = is('find'), tin = is('tin'), strip = is('strip'), paw = is('paw'), load = is('heavy'), slippery = is('fish'), lift = is('sled'), soothing = is('leaf'), feeding = is('seeds')
@@ -3448,7 +3462,7 @@ function syncDoor() {
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || tape?.act === 'wait' || strip === 'busy' || !!world?.cats.petting)
   button.classList.toggle('inspect', !!is('instrument') || !!is('anomaly') || !!is('sketch') || !!is('quarry') || action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!(strip || paw || bin || is('feeder') || is('shift') || is('parcel') || plant || burs || dish || cuppa || tape || build || lump || light || wet || duty || hearth || pal || help || find || is('banknote') || tin || load || slippery || soothing || feeding))
+  button.classList.toggle('gather', !!(strip || paw || bin || is('feeder') || is('shift') || is('parcel') || plant || burs || dish || cuppa || tape || build || lump || fixture || light || wet || duty || hearth || pal || help || find || is('banknote') || tin || load || slippery || soothing || feeding))
   button.classList.toggle('buy', !!ware)
   // An offer is remembered for a moment, and by now they may have turned away from the screen.
   const tv = action === 'tv' ? world.tv[nearSet()] : null
@@ -3660,6 +3674,13 @@ function syncDoor() {
       : act === 'take' ? tr('Взять ', 'Take the ') + tr(...(toolOf(deckId, s.deck.fit) ?? food(deckId)).ask) : act === 'choose' ? tr('Выбрать кассету', 'Choose a cassette')
         : act === 'stop' ? tr('Остановить кассету', 'Stop the tape') : tr('Включить кассету', 'Play the tape')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(act === 'stop' ? Square : act === 'play' ? Play : act === 'take' ? BoomBox : act === 'fit' || act === 'unfit' ? CircuitBoard : CassetteTape, 17) + name
+  } else if (fixture) {
+    const { act, index, open } = fixture, store = kitchenStores[index]
+    const name = act === 'gate' ? open ? tr('Закрыть калитку', 'Close gate') : tr('Открыть калитку', 'Open gate')
+      : act === 'take' ? tr('Взять ', 'Take the ') + tr(...food(store.item).ask)
+      : store.hinge ? act === 'open' ? tr('Открыть шкафчик', 'Open cupboard') : tr('Закрыть шкафчик', 'Close cupboard')
+      : act === 'open' ? tr('Выдвинуть ящик', 'Open drawer') : tr('Задвинуть ящик', 'Close drawer')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Hand, 17) + name
   } else if (wet) {
     const { act, tap } = wet
     const name = act === 'flush' ? tr('Смыть', 'Flush') : act === 'bathe' ? tr('Встать под душ', 'Take a shower')
@@ -5338,6 +5359,13 @@ async function start(resumeView) {
     ...homeMessages('tape') })
   fort = fortPlay({ s, player, offBy, friends: company, slot: mySlot, guest,
     ...homeMessages('sofa'), empty: () => putInHand(null), sound: ambience.forage })
+  fixtures = household({ s, guest, slot: mySlot, others: company, terrain: world?.terrain ?? H, reduced,
+    ...homeMessages('household'), sound: ambience.forage, fits: room,
+    // Foil, cups and cartons go into the same bundle as the packaging left after a meal.
+    take(id, at) {
+      bag.buyFood(id)
+      take(id, { [id]: 1 }, at)
+    } })
   plumbing = waterPlay({ s, player, offBy, free: () => !heldItem(s), sound: ambience.forage, friends: company, slot: mySlot,
     guest, ...homeMessages('water'),
     // Everything goes red or blue for a moment, and the friend at the other tap shows at their number.
@@ -5602,7 +5630,7 @@ async function start(resumeView) {
     summits: () => summits,
     walked: () => mapper,
     tea: () => tea,
-    home: () => ({ tape: music, sofa: fort, water: plumbing, snow: snowmen, bikes: cycling, ...(grandma && { grandma }) }),
+    home: () => ({ tape: music, sofa: fort, water: plumbing, household: fixtures, snow: snowmen, bikes: cycling, ...(grandma && { grandma }) }),
     onThing(thing) {
       if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)
       if (thing.legs && thing.by !== friends.slot && !document.hidden) ambience.forage('toss', along(thing, 0, {}))
@@ -5787,7 +5815,7 @@ async function start(resumeView) {
   const simulate = simulation({
     s, world, friends, player, ambience, reduced, stirWater, stepWildlife,
     sledding, storm, outage, fireworkShow, petards, points, tosses, pals, heavy, angels,
-    summits, mapper, strands, grandma, climbs, snowmen, kitchen, tea, music, fort, plumbing, meals, seeds,
+    summits, mapper, strands, grandma, climbs, snowmen, kitchen, tea, music, fort, plumbing, fixtures, meals, seeds,
     toys, poppers, fishing, ropes, belaying, loose, remedy, paperwork, wild, campfire,
     fluff, quarry, snow, treads, spray,
   }, {
@@ -6079,6 +6107,7 @@ async function start(resumeView) {
         ...(s.dutyLine && { line: { group: s.dutyLine.group, left: s.dutyLine.left, hour: s.dutyLine.hour } }),
         fort: fort.status(),
         water: plumbing.status(),
+        household: fixtures.row(),
         snowmen: snowmen.status(),
         campfire: campfire.status(),
         toss: tosses.status(),
