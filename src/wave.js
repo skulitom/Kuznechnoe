@@ -1,8 +1,7 @@
 import * as T from 'three'
 import { gestureGlove } from './handModel.js'
-import { addCuff, wool } from './handWool.js'
+import { dressSleeve, addCuff, wool } from './handWool.js'
 import { fingers } from './handShape.js'
-import { jacketColor } from './partyPlayers.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 export const waveDuration = 1.9
@@ -81,11 +80,11 @@ export function sleeveView(camera, hand, long = .46) {
 
 export function waveView(camera) {
   const hand = openHand(), { sleeve, jacket } = sleeveView(camera, hand)
-  return (pose) => {
+  return (pose, state) => {
     sleeve.visible = !!pose
     if (!pose) return
     const { lift, swing, slot, push = 0 } = pose
-    jacket.color.setHex(jacketColor(slot))
+    dressSleeve(jacket, slot, state)
     // Position in view space so zoom and narrow screens keep the gesture in frame.
     const height = 0.25 / camera.projectionMatrix.elements[5]
     const scale = height * Math.min(2.85, camera.aspect * 3.6)

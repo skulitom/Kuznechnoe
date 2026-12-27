@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { jacketColor } from './partyPlayers.js'
+import { dressSleeve } from './handWool.js'
 import { bareHand, sleeveView } from './wave.js'
 
 const { sin } = Math
@@ -24,7 +24,7 @@ export function washView(scene) {
     return { arm, jacket, side }
   })
   const right = new T.Vector3(), way = new T.Vector3(), inward = new T.Vector3(), over = new T.Vector3(), basis = new T.Matrix4()
-  return (rub, camera, slot) => {
+  return (rub, camera, slot, state) => {
     group.visible = !!rub
     if (!rub) return
     const { at, age } = rub
@@ -41,7 +41,7 @@ export function washView(scene) {
       arm.quaternion.setFromRotationMatrix(basis.makeBasis(over, way, inward.negate()))
       arm.position.copy(at).addScaledVector(way, -palm + side * 0.017 * sin(7.3 * age)).addScaledVector(inward, 0.026 + 0.003 * sin(5.1 * age))
         .addScaledVector(right, side * 0.006 * sin(3.7 * age))
-      jacket.color.setHex(jacketColor(slot))
+      dressSleeve(jacket, slot, state)
     }
   }
 }

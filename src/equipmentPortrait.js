@@ -1,5 +1,6 @@
 import { lookOf } from './bodyShape.js'
 import { bagArt } from './bagArt.js'
+import { garments } from './garments.js'
 import { trimColor, woolColor } from './handWool.js'
 import { hatColor, isHat, wornHat } from './hats.js'
 import { jacketColor } from './partyPlayers.js'
@@ -105,10 +106,16 @@ const spat = `
 function legs(s, covered) {
   const rise = s.shoes === 'rubber' ? 15 : s.shoes === 'studs' ? 7 : 4
   const shoe = (covered ? `<g transform="translate(0 -${rise})">${spat}</g>` : '') + boot(s.shoes, s.padded)
-  return `<path fill="#2b3947" d="M73 196H147L145 249L149 263L145 268L147 287L117 289L112 254L107 231L102 266L97 291L67 293L68 266L65 262L69 254Z"/>
+  const cloth = garments[s.bottom]
+  const print = s.bottom === 'jeans' ? `
+    <path stroke="#e9bf82" stroke-width="1.8" stroke-dasharray="3 3" fill="none" d="M78 213L73 253L69 262L72 267L71 281M141 212V249L145 262L141 268L142 278M77 224Q90 221 93 211M127 211Q131 219 141 222"/>
+    <path fill="#87a1bd" d="M66 279L99 277L98 287L66 289ZM115 271L148 270L149 279L116 281Z"/>`
+    : s.bottom === 'trousers' ? flowers([[82,216],[97,224],[77,231],[90,238],[79,248],[94,254],[74,263],[88,269],[78,277],
+      [119,216],[135,222],[119,233],[136,239],[122,248],[138,254],[125,264],[141,268],[130,275]], 1.12) : ''
+  return `<path fill="${cloth?.slot === 'bottom' ? paint(cloth.color) : '#2b3947'}" d="M73 196H147L145 249L149 263L145 268L147 287L117 289L112 254L107 231L102 266L97 291L67 293L68 266L65 262L69 254Z"/>
     <path stroke="none" fill="#47596a" d="M78 212L91 215L82 244L70 253L77 242ZM73 259L88 255L78 264L76 280L71 281ZM115 219L126 219L124 245L118 248ZM120 254L133 251L125 260L124 278L119 275Z"/>
     <path fill="#172633" stroke="none" d="M74 218L76 208L143 204L143 246L137 226L109 225L100 251L90 259L97 224Z"/>
-    <path stroke="#89a4ac" stroke-width="1.8" opacity=".56" fill="none" d="M75 220L72 251M71 270L70 280M143 251L146 262M143 270L144 281"/>
+    <path stroke="#89a4ac" stroke-width="1.8" opacity=".56" fill="none" d="M75 220L72 251M71 270L70 280M143 251L146 262M143 270L144 281"/>${print}
     <g transform="translate(133 304)">${shoe}</g>
     <g transform="translate(81 310) scale(-1 1)">${shoe}</g>`
 }
@@ -136,13 +143,39 @@ const straps = `
   <path fill="none" stroke="#ceaf7e" stroke-width="2" d="M77 113Q75 126 82 141M141 110Q144 119 143 136"/>
   <path fill="#d4aa66" stroke-width="2" d="M72 134l13-4 2 7-13 4zM137 131l11-1v7l-11 1z"/>`
 
-function jacket(bag) {
-  return `<path fill="currentColor" d="M89 97Q62 104 62 126L69 158L64 202Q67 212 106 212Q143 212 153 200L149 151L156 118Q155 103 130 96Z"/>
+// Knitted bands and quilting follow the folds on both sleeves and the torso.
+function bands(top, lines) {
+  if (top === 'stripeKnit') return `<path fill="none" stroke="#6d7078" stroke-width="7" stroke-linecap="butt" d="${lines}"/>`
+  if (top === 'puffer') return `<path fill="none" stroke="#ee5a55" stroke-width="4" transform="translate(0 2)" d="${lines}"/>
+    <path fill="none" stroke="#6f0b12" stroke-width="2.4" d="${lines}"/>`
+  return ''
+}
+
+function front(top) {
+  if (top === 'teal' || top === 'stripeKnit') return `
+    <path fill="currentColor" d="M85 97Q112 113 136 96L139 104Q114 128 83 105Z"/>
+    <path fill="none" stroke="#142535" stroke-width="1.8" stroke-dasharray="2 4" opacity=".5" d="M91 104Q112 119 133 103M71 202Q112 211 148 198"/>
+    ${top === 'teal' ? `<path fill="none" stroke="#c2d6cf" stroke-width="5" d="M94 149L112 131L130 149"/>
+      <path fill="none" stroke="#254d59" stroke-width="4" d="M102 155L112 145L122 155"/>` : ''}`
+  const hoodie = top === 'hoodieOrange'
+  return `
+    <path fill="${hoodie ? '#42434b' : '#a9171e'}" d="M86 95Q110 109 138 94L144 110L116 124L79 109Z"/>
+    <path fill="none" stroke="#141f2c" stroke-width="6" d="M116 111V208M78 183L91 164M142 181L131 163"/>
+    <path fill="none" stroke="#a6a8ae" stroke-width="2" d="M116 113V208"/>
+    <path stroke="${hoodie ? '#ef7d23' : '#ffdf9e'}" stroke-width="4" d="M116 113V124"/>
+    ${hoodie ? `<path fill="none" stroke="#d3c8ae" stroke-width="2" d="M105 114L103 142M126 113L128 137"/>
+      <path stroke="#ef7d23" stroke-width="4" d="M103 141V145M128 136V140"/><path fill="#ef7d23" stroke="none" d="M131 131H139V148H131Z"/>` : ''}`
+}
+
+function jacket(bag, top) {
+  const body = `<path fill="currentColor" d="M89 97Q62 104 62 126L69 158L64 202Q67 212 106 212Q143 212 153 200L149 151L156 118Q155 103 130 96Z"/>${bands(top, 'M66 118Q106 130 154 115M66 135Q111 146 152 132M70 152Q113 161 148 149M69 169Q113 180 148 166M68 186Q108 197 150 183')}
     <path fill="#122c44" opacity=".33" stroke="none" d="M70 126L86 139L89 166L81 187Q107 202 147 183L150 199Q113 214 66 201L72 158Z"/>
     <path stroke="none" fill="#fff6d9" opacity=".21" d="M91 116Q94 143 91 161L108 160L108 141L102 144L105 123ZM123 119L126 143L134 142L136 114Z"/>
     <path fill="none" stroke="#213546" opacity=".5" d="M97 161L112 162M126 134L141 132M125 190L138 189L146 186"/>
     <path fill="currentColor" d="M65 196Q114 206 151 192L154 202Q119 218 65 207Z"/>
-    <path fill="#122c44" stroke="none" opacity=".4" d="M66 198Q115 209 150 194L152 201Q119 216 66 206Z"/>
+    <path fill="#122c44" stroke="none" opacity=".4" d="M66 198Q115 209 150 194L152 201Q119 216 66 206Z"/>`
+  if (top) return body + front(top) + (bag.pack ? straps : '')
+  return body + `
     <path fill="#2b3947" d="M85 92Q99 85 133 90L140 106L115 126L86 114Z"/>
     <path fill="none" stroke="#141f2c" stroke-width="6" d="M85 107L116 123L137 106M116 121L116 209"/>
     <path fill="none" stroke="#ffe5ab" stroke-width="2.5" d="M85 107L116 123L137 106M116 124L116 210"/>
@@ -157,11 +190,11 @@ function jacket(bag) {
 
 // The nearer arm turns in towards the strap. Its two yellow bands match
 // the cuffs the player sees when they look down at their own hands.
-const sleeve = layer => `
-  <path fill="currentColor" d="M73 108Q59 105 51 124L35 163Q30 180 47 186Q62 190 78 166L68 149L75 127"/>
+const sleeve = (layer, top) => `
+  <path fill="currentColor" d="M73 108Q59 105 51 124L35 163Q30 180 47 186Q62 190 78 166L68 149L75 127"/>${bands(top, 'M54 120L72 128M47 136L67 144M41 152L59 160')}
   <path fill="#162b42" stroke="none" opacity=".34" d="M47 176L58 158L64 133L73 126L66 151L73 166L57 182L46 182Z"/>
   <path stroke="#fffbda" opacity=".4" stroke-width="4" d="M45 151L55 125Q59 116 65 115" fill="none"/>
-  <path fill="currentColor" d="M42 165L59 144L79 162L60 183Q44 193 37 176"/>
+  <path fill="currentColor" d="M42 165L59 144L79 162L60 183Q44 193 37 176"/>${bands(top, 'M46 162L63 177')}
   <path stroke="none" fill="#192b43" opacity=".27" d="M42 180Q54 184 68 160L77 162L59 182Q50 189 42 180Z"/>
   <g transform="translate(68 155) rotate(39)">
     <path fill="${handColor(layer)}" d="M-11-8Q-14-23-5-26Q8-29 10-19Q19-25 17-14L10-3L-8-1Z"/>
@@ -170,9 +203,9 @@ const sleeve = layer => `
     <path stroke="${trim}" d="M-11-5H11M-11 1H11"/>
   </g>`
 
-function arm(on, layer) {
+function arm(on, layer, top) {
   return `
-    <path fill="currentColor" d="M139 107Q158 99 166 126L174 154L180 166L177 173L181 187L159 193L145 164L141 139Z"/>
+    <path fill="currentColor" d="M139 107Q158 99 166 126L174 154L180 166L177 173L181 187L159 193L145 164L141 139Z"/>${bands(top, 'M144 121L161 119M146 138L167 135M149 154L171 150M154 171L176 165')}
     <path fill="#152c48" opacity=".34" stroke="none" d="M143 124L153 155L166 164L157 164L169 190L159 189L145 162Z"/>
     <path fill="none" d="M158 153L173 157M168 161L177 170"/>
     ${on ? `<g transform="translate(173 196) rotate(23)">
@@ -191,17 +224,18 @@ function arm(on, layer) {
 }
 
 export function equipmentPortrait({ s, bag, slot = 0, helmet, hurt, resting, gear = {} }) {
-  const coat = bag.layer?.('coat'), gloves = bag.layer?.('hands')
+  const coat = bag.layer?.('coat') || s.canvas, gloves = bag.layer?.('hands')
+  const top = !coat && garments[s.top]?.slot === 'top' ? s.top : undefined
   return `<svg class="equipmentPortrait" viewBox="0 0 220 340" aria-hidden="true">
     <ellipse cx="109" cy="316" rx="78" ry="12" fill="#06131e" opacity=".38"/>
-    <g stroke="#142535" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" color="${paint(jacketColor(slot))}">
+    <g stroke="#142535" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" color="${paint(jacketColor(slot, { top }))}">
       ${bag.pack ? pack : ''}
       ${bag.pack && s.pack && bag.receiver ? receiver : ''}
       ${legs(s, bag.layer?.('legs'))}
       <g color="${coat ? canvas : 'inherit'}">
-        ${arm(s.flashlight, gloves)}
-        ${jacket(bag)}
-        ${sleeve(gloves)}
+        ${arm(s.flashlight, gloves, top)}
+        ${jacket(bag, top)}
+        ${sleeve(gloves, top)}
         ${coat ? patches : ''}
       </g>
       ${kit(gear, s.flashlight)}
@@ -230,8 +264,32 @@ const lamp = `
   <path fill="none" stroke="#fff7d1" d="M13 12L16 16M17 23V33"/>
   <rect x="20" y="23" width="4" height="6" rx="2" fill="#e17137"/>`
 
+// The four-petal print is also woven into the legs of the character model.
+const flowers = (points, size) => points.map(([x, y], i) =>
+  `<path fill="${i % 2 ? '#d8d6cf' : '#8f919d'}" stroke="none" transform="translate(${x} ${y}) scale(${size})" d="M-1-1C-4-5 4-5 1-1C5-4 5 4 1 1C4 5-4 5-1 1C-5 4-5-4-1-1Z"/>`).join('')
+const jumper = `<path fill="currentColor" d="M14 5Q20 8 26 5L33 8L38 28L31 30L29 18V35Q20 38 11 35V18L9 30L2 28L7 8Z"/>
+  <path stroke="none" fill="#071a30" opacity=".3" d="M29 14V35L21 36L25 31L26 18ZM11 29V16L7 28L9 29Z"/>
+  <path fill="none" d="M14 6Q20 15 26 6M11 32Q20 35 29 32M4 25L9 26M31 26L36 25"/>
+  <path stroke="#fff6d9" opacity=".48" fill="none" d="M7 16L9 10L12 9"/>`
+const denim = `<path fill="currentColor" d="M11 4H29L34 36L24 37L20 16L16 37L6 36Z"/>
+  <path stroke="none" fill="#121828" opacity=".4" d="M11 6H29V9H11ZM20 13L26 33L24 35L20 18L16 36L13 35Z"/>
+  <path fill="none" d="M10 8H30M10 14L15 10M30 14L25 10"/>
+  <circle cx="20" cy="6" r="1.1" stroke="none" fill="#eed08a"/>`
+
 const clothes = {
   watch, light: lamp,
+  teal: jumper + `<path fill="none" stroke="#c2d6cf" stroke-width="2.4" d="M14 21L20 15L26 21"/>
+    <path fill="none" stroke="#254d59" d="M16 24L20 20L24 24"/>`,
+  stripeKnit: jumper + `<path fill="none" stroke="#6d7078" stroke-width="3" d="M13 14H27M13 21H27M13 28H27M8 13L10 14M6.5 20L9 21M30 14L32 13M31 21L33.5 20"/>`,
+  puffer: jumper + `<path fill="none" stroke="#6f0b12" d="M12 14H28M12 20H28M12 26H28M7 14H10M6 20H9M30 14H33M31 20H34"/>
+    <path fill="#a9171e" d="M14 4Q20 1 26 4L27 10Q20 13 13 10Z"/>
+    <path d="M20 6V36M13 28L16 24M27 28L24 24"/><path stroke="#ffdf9e" d="M21 7V11"/>`,
+  hoodieOrange: jumper + `<path fill="#42434b" d="M12 9Q9 1 20 2Q31 1 28 9L20 13Z"/>
+    <path stroke="#a6a8ae" d="M20 13V35M13 28L16 24M27 28L24 24"/>
+    <path stroke="#ef7d23" stroke-width="2.5" d="M25 15V19M16 12L15 17"/>`,
+  jeans: denim + `<path stroke="#e9bf82" stroke-dasharray="2 2" d="M12 12L9 33M28 12L31 33"/>
+    <path fill="#87a1bd" d="M6 32L16 33V37L5 36ZM24 33L34 32L35 36L24 37Z"/>`,
+  trousers: denim + flowers([[17,12],[24,14],[13,18],[27,20],[15,24],[25,25],[11,30],[29,31]], .65),
   hands: `<g transform="translate(11 17) rotate(-18)">${mitten}</g>
     <g transform="translate(29 23) rotate(17) scale(-1 1)">${mitten}</g>`,
   coat: `<path fill="currentColor" d="M14 5L8 8Q6 9 5 14L2 27L8 29L11 20L10 35Q20 38 30 35L29 20L32 29L38 27L35 13Q34 9 31 8L26 5Z"/>
@@ -260,9 +318,9 @@ export function garmentArt(id, slot = 0, layer = false) {
     <g stroke="#142535" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" color="${paint(hatColor(id))}">${hats[id]}</g>
   </svg>`
   if (!Object.hasOwn(clothes, id)) return ''
-  const colour = id === 'hands' ? handColor(layer) : layer ? canvas : paint(jacketColor(slot))
+  const colour = garments[id] ? paint(garments[id].color) : id === 'hands' ? handColor(layer) : layer ? canvas : paint(jacketColor(slot))
   return `<svg class="garmentArt" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-    <g stroke="#142535" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" color="${colour}">${clothes[id]}${layer ? extras[id] : ''}</g>
+    <g stroke="#142535" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" color="${colour}">${clothes[id]}${layer && extras[id] || ''}</g>
   </svg>`
 }
 

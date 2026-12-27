@@ -1,7 +1,7 @@
 import * as T from 'three'
+import { dressSleeve } from './handWool.js'
 import { leftPinch } from './carryHand.js'
 import { english } from './language.js'
-import { jacketColor } from './partyPlayers.js'
 import { posterOf, sheetHalf, spotOn, stripAt, stripSize } from './posterPlan.js'
 import { tearing } from './posterPlay.js'
 import { paintStrip } from './posterView.js'
@@ -37,7 +37,7 @@ export function stripHand(camera) {
     position.needsUpdate = true
     paper.geometry.computeVertexNormals()
   }
-  return (tear, slot, reduced) => {
+  return (tear, slot, reduced, state) => {
     arm.visible = !!tear
     if (!tear) return
     const { name, strip, age } = tear, poster = posterOf(name), look = `${english} ${name}`
@@ -75,6 +75,6 @@ export function stripHand(camera) {
     sleeve.position.copy(joint).applyQuaternion(hand.quaternion)
     way.copy(shoulder.set(-half * .5 - .2, -.5, .02)).sub(at).divideScalar(size).sub(sleeve.position).normalize()
     sleeve.quaternion.setFromUnitVectors(down, way)
-    jacket.color.setHex(jacketColor(slot))
+    dressSleeve(jacket, slot, state)
   }
 }
