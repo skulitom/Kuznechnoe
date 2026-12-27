@@ -113,12 +113,13 @@ It still taps twice. In the station waiting room the same hand insists both pass
 writer’s seat. In the substation corridor the writer is awake here and asleep at the other end of
 the line. On a shed by the lake they burned June and found the fourteenth in the ashes.
 
-Look for four upright strokes crossed by a long slash. The marks stay through dawn. Reading one
-shows the words in the reader’s language and leaves objectives and evidence of the date alone.
-Leave the writer unnamed.
+Look for four upright strokes crossed by a long slash. The marks stay through dawn. The writing
+follows the reader’s language. Pressing **E** makes the same words available to a screen reader
+and leaves objectives and evidence of the date alone. Leave the writer unnamed.
 
 [Locations and words](../src/notePlan.js) · [Handwriting](../src/wallScribble.js) ·
-[Rendering test](../tools/test_notes.mjs) · [Reading test](../tools/test_read_sketch.mjs)
+[Rendering test](../tools/test_notes.mjs) · [Reading test](../tools/test_read_sketch.mjs) ·
+[Objectives test](../tools/test_quest_tracker.py)
 
 ## The first delivery
 

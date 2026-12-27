@@ -29,6 +29,11 @@ def exercise(p):
     assert start['seated'] and start['watch']['day'] == 1 and start['watch']['time'].startswith('06:')
     assert [start[key] for key in ('season', 'weather', 'timeOfDay', 'event')] == ['Summer', 'clear', 'morning', 'none']
     get_up(p)
+    # The tally one flight up belongs to someone else. It gives no evidence of the date.
+    p.evaluate("location.hash='walk=61.12220763,29.88248256,201.80,10.81,51,33'")
+    take(p, 'read scribble')
+    p.locator('#status .spoken').filter(has_text='I hid the spoon. It still taps. Twice.').wait_for(state='attached')
+    assert not state(p)['watch']['noticed']
     objectives(p, [])
     p.keyboard.press('q')
     date = p.inner_text('.phoneClock b')
