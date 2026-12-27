@@ -2675,6 +2675,12 @@ dialog.preferences {
 #app.software #loading:not(.overMap) {
   background: #173531ed;
 }
+/* A moving full-screen backdrop blur stalls software compositing on the
+   first dive. Keep the rising waterline and darken the tint instead. */
+.software #murk {
+  background: linear-gradient(#14392e91, #0d2520be 42%, #051412ec);
+}
+.software #murk,
 .software .glass,
 .software #status,
 .software .pin span {

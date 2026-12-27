@@ -3,6 +3,7 @@ import { tr, english } from './language.js'
 import { discarded, ownKey, story } from './gameMode.js'
 import { markerColor } from './partyPlayers.js'
 import { bends, grain, long, sketchBook, tracer } from './sketchPlan.js'
+import { mapContext } from './mapLayout.js'
 import { nudge } from './nudge.js'
 import './sketch.css'
 
@@ -13,7 +14,7 @@ const dark = '#152d30'
 
 export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends, walker, drew, refresh, browser = window }) {
   const file = ownKey('sketch.v1')
-  const el = id => document.getElementById(id), app = el('app'), root = el('sketch'), c = root.getContext('2d')
+  const el = id => document.getElementById(id), app = el('app'), root = el('sketch'), c = mapContext(root)
   const book = sketchBook(stored()), paths = new WeakMap(), history = []
   let tool = null, unsaved = false
   // The finger, mouse or stick that draws or rubs just now.

@@ -34,7 +34,7 @@ import { later } from './almazPlan.js'
 import { clamp } from './scenery.js'
 import { tr } from './language.js'
 import { inSlices } from './frameBudget.js'
-import { roadIndex, visibleLines } from './mapLayout.js'
+import { mapContext, roadIndex, visibleLines } from './mapLayout.js'
 import { houseNumber, mapText } from './mapText.js'
 import { tops } from './summitPlan.js'
 import { terrainHalf, terrainSize, tilesAcross } from './terrainGrid.js'
@@ -89,10 +89,10 @@ export function mapRelief(canvas, H, redraw) {
       const coarse = sheet
       sheet = document.createElement('canvas')
       sheet.width = sheet.height = size * tilesAcross
-      sheet.getContext('2d').drawImage(coarse, 0, 0, sheet.width, sheet.height)
+      mapContext(sheet, canvas).drawImage(coarse, 0, 0, sheet.width, sheet.height)
       yield
     }
-    const c = sheet.getContext('2d')
+    const c = mapContext(sheet, canvas)
     while (wanted.length) {
       const id = wanted.pop()
       if (ready.has(id)) continue
@@ -109,7 +109,7 @@ export function mapRelief(canvas, H, redraw) {
       const pixels = await inSlices(hillshade(H, 32), shown)
       sheet = document.createElement('canvas')
       sheet.width = sheet.height = terrainSize / 32
-      sheet.getContext('2d').putImageData(new ImageData(pixels, sheet.width), 0, 0)
+      mapContext(sheet, canvas).putImageData(new ImageData(pixels, sheet.width), 0, 0)
       redraw()
     }
     await inSlices(detail(), shown)
@@ -149,7 +149,7 @@ export function atlas(canvas, data, H, redraw = () => {}) {
   }
   if (H) heights(H)
   let relief, open
-  const c = canvas.getContext('2d')
+  const c = mapContext(canvas)
   const view = {}
   let overview
   function home() {

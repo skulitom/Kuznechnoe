@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { roadIndex as mapRoads, searchIndex, labelSpace, mapScale, visibleLines } from '../src/mapLayout.js'
+import { roadIndex as mapRoads, mapContext, searchIndex, labelSpace, mapScale, visibleLines } from '../src/mapLayout.js'
 import { hillshade, mapRelief } from '../src/atlas.js'
 import { atOnce, walkPicture } from '../src/frameBudget.js'
 import { houseNumber } from '../src/mapText.js'
@@ -11,6 +11,15 @@ import { climbWood } from '../src/climbPlan.js'
 import { readTown } from './townData.mjs'
 
 const town = readTown()
+
+test('map layers and detached relief use the software hint only for a software walk', () => {
+  const layer = { getContext: (...args) => args }
+  const software = { ...layer, closest: selector => selector === '#app.software' }
+  assert.deepEqual(mapContext(layer), ['2d'])
+  assert.deepEqual(mapContext(layer, { closest: () => null }), ['2d'])
+  assert.deepEqual(mapContext(software), ['2d', { willReadFrequently: true }])
+  assert.deepEqual(mapContext(layer, software), mapContext(software))
+})
 
 test('relief tiles match one continuous survey, including every join and outer edge', () => {
   const H = (x, z) => Math.sin(x / 64) * 30 + Math.cos(x / 34 + z / 120) * 13

@@ -1,6 +1,14 @@
 import { streetNames } from './language.js'
 import { openGround } from './outskirts.js'
 
+// Keep the first map raster and subsequent relief uploads off the software
+// WebGL queue. Detached relief canvases follow the visible map's renderer.
+export function mapContext(canvas, map = canvas) {
+  return map.closest?.('#app.software')
+    ? canvas.getContext('2d', { willReadFrequently: true })
+    : canvas.getContext('2d')
+}
+
 // Coordinates are metres in the same east / south frame as the walker.
 export function mapScale(scale, width) {
   const limit = width / scale
