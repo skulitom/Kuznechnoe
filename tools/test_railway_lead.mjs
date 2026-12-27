@@ -54,6 +54,17 @@ test('both ticket trays and both town-side signs work on foot with no live track
   }
 })
 
+test('a ticket already in hand leaves the tray clear until it is ready to punch', () => {
+  const ticket = { ...registered, railway: 1 }
+  const held = { ...counter(), paper: 'railTicket' }
+  assert.equal(find(held, ticket), undefined)
+  assert.ok(find({ ...held, paper: 'fax' }, ticket).what.tray)
+  assert.ok(find(counter(), ticket).what.tray)
+  assert.equal(find({ ...sign(), paper: 'railTicket' }, ticket, 0, datum + deck).kind, 'railway')
+  assert.ok(find(held, { ...ticket, railway: 2 }).what.tray)
+  assert.ok(find(held, { ...ticket, railway: 3, matched: true }).what.tray)
+})
+
 test('no objectives or free pass before a personal find, even in a registered crew', () => {
   const crew = { ...counter(), overnight: { gear: true } }
   assert.equal(railwayTask(registered), null)

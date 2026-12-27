@@ -254,12 +254,12 @@ import { binKey, collectionPanel, collectionStop } from './collection.js'
 import { notebookInsert } from './routeSlip.js'
 import './routeSlip.css'
 import './collection.css'
-import { boardFreight, collectParcel, freightPaper } from './freightRide.js'
+import { boardFreight, collectParcel, freightPaper, freightStop } from './freightRide.js'
 import './freightLabel.css'
 import './postmarkDesk.css'
 import { openPostmarks } from './postmarkDesk.js'
 import { mailCall } from './mailNotice.js'
-import { openClaim, claimLabel } from './claimDesk.js'
+import { openClaim, claimLabel, claimUseLabel } from './claimDesk.js'
 import { lidPaper } from './claimPaper.js'
 import './claimDesk.css'
 import { railwayTarget, railwayLabel, openRailway } from './railwayLead.js'
@@ -1677,6 +1677,7 @@ function rideInParcel(blocked = freightBlocked) {
   if (friends.waiting || turningDay) return
   const ride = boardFreight(s, bag, collectionBins, player, friends.others, blocked || returnBlocked('freight'))
   if (ride.error) return ride.error
+  if (s.paper === 'freight') putInHand(null, 'stow')
   modal.close()
   travel({ ...ride.at, flashlight: s.flashlight })
   s.passenger = { id: 'freight', source: ride.source, yaw: ride.at.yaw, left: 4 }
@@ -2599,18 +2600,19 @@ function travelPaperAction(id) {
     if (!bin || !(bag.postmarks.night || bag.postmarks.express)) return
     return { name: tr('Штемпели', 'Postmarks'), run: () => checkPostmarks(bin) }
   }
-  if (id === 'freight' && bag.freight) return {
+  if (id === 'freight' && freightStop(s, bag, collectionBins)) return {
     name: tr('Посадка', 'Boarding'),
     run() {
       if (turningDay || friends.waiting || s.mode !== 'walk') return
       const label = freightPaper(s, bag, collectionBins)
       if (!label) return
-      if (s.paper === 'freight') take(null)
       const blocked = returnBlocked('freight')
       const title = tr('Обратная тара', 'Returnable packaging')
       dialog(`<section class="collectionPanel slipPrinter"><h2>${title}</h2>${label}</section>`, 'collection')
       modal.setAttribute('aria-label', title)
-      modal.querySelector('[data-freight-ride]').onclick = () => {
+      const board = modal.querySelector('[data-freight-ride]')
+      board.onclick = () => {
+        if (!modal.open || !modal.contains(board)) return
         const problem = rideInParcel(blocked || null)
         if (problem) modal.querySelector('[data-freight-status]').textContent = problem
       }
@@ -2896,11 +2898,11 @@ function claimPaperAction(id) {
   if (id === 'envelope') {
     const lid = tosses.opening()
     if (claimInReach('claim', lid)) return {
-      name: tr('Подписать и отправить', 'Mark and send'), run: () => showClaim('claim', lid, lid),
+      name: claimUseLabel(id), run: () => showClaim('claim', lid, lid),
     }
   }
   if (id === 'reply' && claimInReach('slip', id)) return {
-    name: tr('Положить на стол', 'Lay on desk'), run: () => showClaim('slip', id, printerTray),
+    name: claimUseLabel(id), run: () => showClaim('slip', id, printerTray),
   }
   if (id === 'duplicate' && claimInReach('tune')) {
     const { at, what } = shiftTarget(s, world.H, offBy)
@@ -3086,6 +3088,7 @@ function interact(expected) {
     const id = kind === 'slip' ? what : kind === 'claim' && lidPaper(bag, what)
     if (!id) showClaim(kind, what, at)
     else if (!bag.hasPaper(id)) receivePaper(id, kind === 'slip' ? faxOrigin : at, id === 'duplicate' ? binKey(what) : undefined)
+    else if (s.paper === id && (id === 'envelope' || id === 'reply')) showClaim(kind, what, at)
     else {
       if (s.paper !== id) take(id)
       inspector.open(id)
@@ -3437,7 +3440,7 @@ function syncDoor() {
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId || find?.id === dialId || strandKind(find?.id) ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
   } else if (is('slip') || is('claim') || is('tune') || is('railway')) {
-    const name = is('railway') ? railwayLabel(here.what, bag) : claimLabel(here.kind, s.claimStage, here.what, bag)
+    const name = is('railway') ? railwayLabel(here.what, bag) : claimLabel(here.kind, s.claimStage, here.what, bag, s.paper)
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
   } else if (is('anomaly')) {
     const name = traceLabel(here.what, s.loopMask)

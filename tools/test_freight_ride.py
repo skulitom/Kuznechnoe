@@ -23,11 +23,12 @@ def exercise(p):
     assert 'Alyonka' in p.inner_text('.boxManifest s')
     assert state(p)['phone']['freight'] == {'id': 'alenka', 'source': source}
     p.click('#dismiss')
+    assert state(p)['phone']['held'] == 'freight'
     go(p, 438, -99, 437, -100.6, 6)
     today(p)
     assert p.locator('[data-freight-ride]').count() == 1
     p.click('[data-freight-ride]')
-    until(p, 's.mode==="walk" && !s.phone.page && !s.phone.freight && Math.hypot(s.x-1185.412,s.z-114.232)<=2')
+    until(p, 's.mode==="walk" && !s.phone.page && !s.phone.freight && s.phone.held!=="freight" && Math.hypot(s.x-1185.412,s.z-114.232)<=2')
     take(p, 'collection')
     assert '0 /' in p.inner_text('.collectionPanel h2')
     p.click('#dismiss')

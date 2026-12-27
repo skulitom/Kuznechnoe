@@ -8,7 +8,7 @@ import { watchParts } from './watchPlan.js'
 import { toolOf } from './fitPlan.js'
 import { breakfastDishes, glass } from './teaPlan.js'
 import { archiveIds, knownActions } from './noteIds.js'
-import { fullLoop, loopBits } from './loopIds.js'
+import { comparisonId, fullLoop, loopBits, loopSites } from './loopIds.js'
 import { readClaim, nextClaim, readPencil } from './claimPlan.js'
 import { dailyPapers, isPaper, looseIds, paperIds, paperSlot, stripId } from './paperPlan.js'
 import { cats, albumCats, visitors } from './cats.js'
@@ -1005,9 +1005,70 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (!inFolder(id) || id.startsWith('strip') && !heard.has(id.slice(5))) papers.delete(id)
   }
   const loosePapers = () => [...papers].filter(inFolder)
+
+  // A stamp can change one side without changing the other. Compare each
+  // face with the edition that was read, so rolling back a failed transaction
+  // also restores the read mark. Only two bits per paper need to be saved.
+  const editions = {
+    postmarks: back => back ? postmarks.night : matched || postmarks,
+    railTicket: () => railway + (matched ? 4 : 0),
+    freight: () => freight,
+    summitPass: () => stamped.size,
+    summitSketch: () => solved.size,
+    benchTicket: () => benchTicket,
+    carbonCopy: () => carbonStop,
+    calendarLeaf: () => calendar,
+    mail: () => parcels.filter(overnightParcel).length,
+    coupons: () => hatchMask,
+    impressions: back => back
+      ? loopSites.reduce((bits, id) => learned.has(comparisonId(id)) ? bits | loopBits[id] : bits, 0)
+      : loopMask,
+  }
+  const edition = (id, back) => editions[id]?.(back) ?? 0
+  const seenFaces = new Map()
+  if (story() && data.paperSeen && typeof data.paperSeen === 'object') {
+    for (const id of paperIds) {
+      const mask = data.paperSeen[id]
+      if (!inFolder(id) || ![1, 2, 3].includes(mask)) continue
+      seenFaces.set(id, [mask & 1 ? edition(id, false) : undefined, mask & 2 ? edition(id, true) : undefined])
+    }
+  }
+  function seen(id, back) {
+    const read = seenFaces.get(id)?.[Number(back)]
+    return read !== undefined && read === edition(id, back)
+  }
+  function savedFaces() {
+    let marks
+    for (const id of seenFaces.keys()) {
+      if (!inFolder(id)) continue
+      const mask = (seen(id, false) ? 1 : 0) | (seen(id, true) ? 2 : 0)
+      if (mask) (marks ??= {})[id] = mask
+    }
+    return marks
+  }
+  function paperSeen(id, back = false) {
+    return hasPaper(id) && typeof back === 'boolean' && seen(id, back)
+  }
+  // When inspection files a discovery, let its own transaction commit both.
+  function markPaperSeen(id, back = false, commit) {
+    if (!hasPaper(id) || typeof back !== 'boolean') return false
+    if (seen(id, back)) return commit ? commit() : true
+    const before = seenFaces.get(id)
+    const faces = before ? before.slice() : []
+    faces[Number(back)] = edition(id, back)
+    seenFaces.set(id, faces)
+    if (commit ? commit() : save(true)) return true
+    if (before) seenFaces.set(id, before)
+    else seenFaces.delete(id)
+    return false
+  }
+
   function nextDay() {
     if (!story()) return
-    for (const id of dailyPapers) papers.delete(id)
+    for (const id of dailyPapers) {
+      papers.delete(id)
+      seenFaces.delete(id)
+    }
     layout.delete('fax')
     delete slots.fax
     flask = null
@@ -1067,7 +1128,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     save()
   }
   function state() {
-    const sheets = loosePapers()
+    const sheets = loosePapers(), marks = savedFaces()
     return {
       steps,
       seen: [...petted],
@@ -1148,6 +1209,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(linked && { archive: [...archive] }),
       ...(pencil && { pencil: pencil.slice() }),
       ...(sheets.length && { papers: sheets }),
+      ...(marks && { paperSeen: marks }),
       ...(sheets.includes('duplicate') && duplicateSource && { duplicateSource }),
       ...(claim.stage && (!neural || claim.mark) && { claim: { ...claim } }),
       ...(tracings.size && { tracings: [...tracings] }),
@@ -1455,11 +1517,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return true
     },
     knows: id => learned.has(id),
-    learn(id) {
+    learn(id, required = false) {
       if (!story() || !knownActions.includes(id) || learned.has(id)) return false
       learned.add(id)
-      save()
-      return true
+      if (save(required)) return true
+      learned.delete(id)
+      return false
     },
     get railway() { return railway },
     railwayStep(next, gear) {
@@ -1559,7 +1622,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return from
     },
     get claimStage() { return claimStage() },
-    hasPaper,
+    hasPaper, paperSeen, markPaperSeen,
     get papers() { return story() ? paperIds.filter(hasPaper) : [] },
     paperData: id => id === 'duplicate' && hasPaper(id) ? duplicateSource : undefined,
     takePaper(id, source) {
@@ -1584,8 +1647,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       if (!claim.stage) claim = nextClaim(claim, 'read')
       learned.add('slip')
       const dated = recordDate(day)
-      if (read && before === claim && !dated) return true
-      if (save(true)) return true
+      const changed = !read || before !== claim || dated
+      if (markPaperSeen('fax', false, changed ? () => save(true) : undefined)) return true
       if (!read) learned.delete('slip')
       claim = before
       checkedDate = date
@@ -1593,17 +1656,20 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return false
     },
     get pencil() { return pencil?.slice() },
-    fileClaim(action, value, drawing) {
+    fileClaim(action, value, drawing, day) {
       if (!story() || hasToken) return false
       const next = nextClaim(claim, action, value)
       if (!next) return false
-      const previous = claim, oldLine = pencil
+      const previous = claim, oldLine = pencil, date = checkedDate, repeat = noticedRepeat
       const note = next.stage === 'copy' ? 'duplicate' : next.stage
       const remember = next.stage !== 'return' && !learned.has(note)
       claim = next
       if (claim.stage === 'posted') pencil = readPencil(drawing)
       if (remember) learned.add(note)
+      if (action === 'copy' && day !== undefined) recordDate(day)
       if (save(!!storage)) return true
+      checkedDate = date
+      noticedRepeat = repeat
       claim = previous
       pencil = oldLine
       if (remember) learned.delete(note)

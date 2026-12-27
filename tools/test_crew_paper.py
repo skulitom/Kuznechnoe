@@ -31,8 +31,15 @@ def marks(host, guest):
     players = [(host, 'pine'), (guest, 'fish')]
     for p, mark in players:
         go(p, 1185.890, 112.987, 1185.412, 114.232, 17.55)
-        examine(p, 'envelope')
-        p.click('[data-paper-action]')
+        if p is host:
+            take(p, 'take envelope')
+            until(p, "s.phone.held==='envelope'")
+            take(p, 'mark and send')
+            p.wait_for_selector('.claimEnvelope')
+            assert not state(p)['phone'].get('claim')
+        else:
+            examine(p, 'envelope')
+            p.click('[data-paper-action]')
         p.click(f'.claimEnvelope [data-mark={mark}]')
         p.locator('.claimDesk [role=status]').filter(has_text='another lid').wait_for()
         p.click('[data-fold]')

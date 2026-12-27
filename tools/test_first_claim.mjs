@@ -5,7 +5,7 @@ import { readPaper } from '../src/paperReading.js'
 import { pocket } from '../src/pocket.js'
 import { binKey, marks, channels } from '../src/claimPlan.js'
 import { claimPaper, lidPaper } from '../src/claimPaper.js'
-import { claimLabel, firstLead, claimNote } from '../src/claimDesk.js'
+import { claimLabel, claimUseLabel, firstLead, claimNote } from '../src/claimDesk.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { dayPlan, questMask } from '../src/questTracker.js'
 import { changeWear, kinds, space } from '../src/lostPlan.js'
@@ -231,7 +231,11 @@ test('bins first: unsigned paper, the other lid, and the folded reply each survi
   assert.equal(lidPaper(first, a), 'envelope')
   const pickup = claimLabel('claim', '', a, first)
   assert.ok(first.takePaper('envelope'))
-  assert.notEqual(claimLabel('claim', '', a, first), pickup)
+  const inspect = claimLabel('claim', '', a, first)
+  assert.notEqual(inspect, pickup)
+  assert.equal(claimLabel('claim', '', a, first, 'fax'), inspect)
+  assert.equal(claimLabel('claim', '', a, first, 'envelope'), claimUseLabel('envelope'))
+  assert.notEqual(inspect, claimUseLabel('envelope'))
   assert.ok(!first.claimStage && !first.checkedDate)
   assert.doesNotMatch(claimPaper('envelope', {}, first).front, /СОЛНЫШКО|carbonLabel/)
   const sender = load()
@@ -245,6 +249,7 @@ test('bins first: unsigned paper, the other lid, and the folded reply each survi
   const copy = load()
   assert.ok(!copy.hasPaper('envelope') && copy.hasPaper('duplicate'))
   assert.equal(copy.claimStage, 'posted')
+  assert.equal(claimLabel('claim', 'posted', b, copy, 'duplicate'), claimLabel('claim', 'posted', b, copy))
   assert.equal(firstLead(copy, 1).text[1], 'Inspect the duplicate')
   assert.ok(readPaper('duplicate', copy, 1))
   assert.ok(readPaper('duplicate', copy, 1, true))
@@ -260,6 +265,11 @@ test('bins first: unsigned paper, the other lid, and the folded reply each survi
   const returned = load()
   assert.ok(returned.hasPaper('reply') && returned.hasPaper('duplicate'))
   assert.equal(firstLead(returned, 2).text[1], 'Check the fold at the printer')
+  const hold = held => claimLabel('slip', returned.claimStage, 'reply', returned, held)
+  assert.equal(hold('reply'), claimUseLabel('reply'))
+  assert.equal(hold('duplicate'), hold())
+  assert.notEqual(hold('reply'), hold())
+  assert.ok(!returned.noticedRepeat && !returned.takeToken())
   assert.ok(readPaper('reply', returned, 2))
   const reply = claimPaper('reply', {}, returned).front
   assert.match(reply, /06:01/)

@@ -23,8 +23,11 @@ const points = [...ticketTrays, ...boards]
 function near(s, bag, at) {
   if (!at || !active(bag, s) || s.mode !== 'walk' || s.ride || s.jump || s.seat || s.target ||
       bag.railway === 3 && (!bag.matched || bag.bay)) return false
-  if (at.tray) return ticketTrays.includes(at) && distance(s, at) < 2.65 && inTicketOffice(s.x, s.z) &&
-    planCoordinates(depot, s.x, s.z)[1] > booths.front
+  if (at.tray) {
+    if (bag.railway === 1 && s.paper === 'railTicket') return false
+    return ticketTrays.includes(at) && distance(s, at) < 2.65 && inTicketOffice(s.x, s.z) &&
+      planCoordinates(depot, s.x, s.z)[1] > booths.front
+  }
   if (bag.railway !== 1 || !boards.includes(at) || distance(s, at) > 3.65) return false
   const [, w] = railLocal(s.x, s.z)
   return w >= -2.52 && w < 1.9

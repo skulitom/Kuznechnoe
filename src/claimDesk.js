@@ -45,12 +45,22 @@ const room = `<svg viewBox="0 0 214 124" preserveAspectRatio="none" fill="none" 
   </g>
 </svg>`
 
-export function claimLabel(kind, stage, what, bag) {
-  if (kind === 'slip' && what === 'reply')
-    return bag?.hasPaper('reply') ? tr('Осмотреть ответ', 'Inspect reply') : tr('Взять ответ', 'Take reply')
+export function claimUseLabel(id) {
+  if (id === 'envelope') return tr('Подписать и отправить', 'Mark and send')
+  if (id === 'reply') return tr('Положить на стол', 'Lay on desk')
+}
+
+export function claimLabel(kind, stage, what, bag, held) {
+  if (kind === 'slip' && what === 'reply') {
+    if (!bag?.hasPaper(what)) return tr('Взять ответ', 'Take reply')
+    return held === what ? claimUseLabel(what) : tr('Осмотреть ответ', 'Inspect reply')
+  }
   if (kind === 'claim' && bag) {
     const id = lidPaper(bag, what)
-    if (id === 'envelope') return bag.hasPaper(id) ? tr('Осмотреть конверт', 'Inspect envelope') : tr('Взять конверт', 'Take envelope')
+    if (id === 'envelope') {
+      if (!bag.hasPaper(id)) return tr('Взять конверт', 'Take envelope')
+      return held === id ? claimUseLabel(id) : tr('Осмотреть конверт', 'Inspect envelope')
+    }
     if (id === 'duplicate') return bag.hasPaper(id) ? tr('Осмотреть копию', 'Inspect duplicate') : tr('Взять копию', 'Take duplicate')
   }
   if (kind === 'slip' && what === 'fax') return tr('Взять факс', 'Take fax')
