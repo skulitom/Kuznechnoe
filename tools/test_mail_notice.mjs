@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { binKey } from '../src/claimPlan.js'
+import { play } from '../src/gameMode.js'
+import { english, toggleLanguage } from '../src/language.js'
+import { mailNotice, mailCall } from '../src/mailNotice.js'
+import { pocket } from '../src/pocket.js'
+import { nextSheet, worksSheet, worksLabel } from '../src/quarryShift.js'
+
+test.beforeEach(() => play('tuesday'))
+test.afterEach(() => play('explore'))
+const bins = [{ i: 2, x: 1, z: 0, y: 1 }, { i: 9, x: 0, y: 1, z: -5 }, { i: 12, x: -7, y: 1, z: 2 }]
+const [a, b] = bins.map(binKey)
+const at = { x: 0, z: 0 }
+function load(data = {}) {
+  let row = JSON.stringify({ neural: true, issued: true, food: { alenka: 2, buratino: 3 },
+    claim: { stage: 'sent', mark: 'fish' }, pencil: [215, 712, -1, 275, 556], ...data })
+  return () => pocket(undefined, () => ({ getItem: () => row, setItem(_, v) { row = v } }), null)
+}
+
+test('only overnight mail awaiting this walker gets a collection notice, with one real alternative per sender', t => {
+  const original = english
+  t.after(() => { if (original !== english) toggleLanguage() })
+  const reload = load(), one = reload()
+  assert.ok(one.deposit('alenka', a, 2, true) && one.deposit('buratino', b, 2, true))
+  assert.equal(one.hasMail, false)
+  assert.equal(mailNotice(one, bins, at), '')
+  one.nextDay()
+  const bag = reload(), before = bag.state()
+  assert.equal(bag.mailFrom, '*')
+  for (const en of [false, true]) {
+    if (en !== english) toggleLanguage()
+    const slip = worksSheet('mail', 1, bag, 3, true, bins, at)
+    assert.match(slip, /data-arrived="alenka"[^]*<s>№003<\/s> → №010 · 5 [мm] · 000°/)
+    assert.match(slip, /data-arrived="buratino"[^]*<s>№010<\/s> → №003 · 1 [мm] · 090°/)
+    assert.match(slip, /carbonLabel/)
+    assert.match(slip, en ? /Collection notice/ : /Извещение/)
+    assert.match(worksLabel('mail'), en ? /notice/ : /извещение/)
+    assert.doesNotMatch(slip, /returnTotal|data-next-sheet|data-reclaim/)
+    assert.deepEqual(before, bag.state())
+  }
+  assert.equal(mailNotice(load()(), bins, at), '')
+  assert.equal(bag.collect(a, 'alenka', true), false)
+  assert.ok(bag.collect(a, 'buratino', true))
+  assert.equal(bag.mailFrom, a)
+  assert.doesNotMatch(mailNotice(bag, bins, at), /data-arrived="buratino"/)
+  assert.ok(bag.collect(b, 'alenka', true))
+  assert.equal(reload().hasMail, false)
+  assert.equal(reload().mailFrom, undefined)
+})
+
+test('payouts, mine paperwork and mail can share the tray without awarding anything', () => {
+  const night = { id: 'alenka', count: 2, ready: true, source: a, overnight: true }
+  for (const other of [{ overnight: false }, { overnight: null }, { ready: false }]) {
+    const bag = load({ parcels: [{ ...night, ...other }] })()
+    assert.ok(!bag.hasMail && !bag.mailFrom)
+    assert.equal(nextSheet('ticket', 1, bag), undefined)
+  }
+  const alone = load({ parcels: [night] })()
+  assert.equal(nextSheet('ticket', 1, alone), 'mail')
+  const earnings = [{ id: 'rest-baikal', count: 1, amount: 5 }]
+  const both = load({ earnings, parcels: [night] })()
+  const before = both.state()
+  assert.equal(nextSheet('ticket', 1, both), 'earnings')
+  const report = worksSheet('earnings', 1, both, 3, false, bins, at)
+  assert.match(report, /returnTotal[^]*5 ₽[^]*mailNotice/)
+  assert.match(report, /pairedSlips/)
+  assert.match(worksSheet('printer', 1, both), /<blockquote>[^]*carbonLabel[^]*<\/blockquote>/)
+  assert.doesNotMatch(worksSheet('printer', 1, load({ pencil: null })()), /carbonLabel/)
+  assert.deepEqual(both.state(), before)
+  const filed = { neural: true, hasMail: true, weighbill: 3 }
+  assert.equal(nextSheet('mail', 1, filed), 'printer')
+  assert.equal(nextSheet('printer', 1, filed), 'mail')
+  const off = load({ neural: false, linked: true, parcels: [night] })()
+  assert.equal(mailNotice(off, bins, at), '')
+  assert.equal(off.mailFrom, undefined)
+})
+
+test('one pair of knocks on approach, never from the same lid, floor above, map or another walker', () => {
+  const s = { ...at, mode: 'walk', watch: { day: 2 }, neural: true, overnight: { gear: true } }
+  const near = () => 1.7
+  let handsFree = false
+  const call = mailCall(() => handsFree)
+  assert.equal(call(s, bins, near, a), undefined)
+  handsFree = true
+  for (const props of [{ mode: 'map' }, { seat: true }, { neural: false }, { knock: {} }, { stairStep: 24 }, { overnight: {} }])
+    assert.equal(call({ ...s, ...props }, bins, near, a), undefined)
+  assert.equal(call(s, bins, near), undefined)
+  assert.equal(call({ ...s, z: 5 }, bins, near, a), undefined)
+  const answer = call(s, bins, near, a)
+  assert.equal(answer.key, b)
+  assert.equal(answer.z, bins[1].z)
+  assert.equal(call({ ...s, z: -3 }, bins, near, a), undefined)
+  s.watch.day++
+  assert.equal(call(s, bins, near, '*').key, a)
+  const second = mailCall()
+  assert.equal(second(s, bins, () => 12, b), undefined)
+  assert.equal(second({ ...s, x: 1 }, bins, near, b).key, a)
+})

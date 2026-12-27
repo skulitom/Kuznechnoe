@@ -100,6 +100,7 @@ def exercise(p, midnight=False):
     works(p, 'read the printout', 'printer')
     roll = p.text_content('.endRoll')
     assert delta in roll and '+1 Tuesday' in roll
+    assert p.get_attribute('blockquote .carbonLabel path', 'd') == 'M16 9h.01L40 13L48 9'
     until(p, 's.phone.weighbill===3')
     p.click('[data-leave]')
     go(p, 583, -1324.5, 583, -1326, 21)
@@ -127,6 +128,7 @@ if __name__ == '__main__':
                 localStorage[key+'discoveries.v2'] ??= String(1 | 4 | (1<<24) | (1<<25))
                 localStorage[key+'pocket.v1'] ??= JSON.stringify({
                     neural:true, issued:true, pack:true, food:{karta:1}, clips:{map:'karta'},
+                    claim:{stage:'sent',mark:'pine'}, pencil:[2320,3368,2352],
                     pendingEarnings:[{id:'rest-baikal',count:1,amount:5}], signed:['cliff'], stamped:['cliff'], receipt:true, delivered:true, currency:2, roubles:5})
             }""")
             exercise(visit(c, '?game=tuesday&lang=en'), midnight)

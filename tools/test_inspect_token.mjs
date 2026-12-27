@@ -4,6 +4,7 @@ import test from 'node:test'
 import { play } from '../src/gameMode.js'
 import { inspectionView } from '../src/inspectView.js'
 import { pocket } from '../src/pocket.js'
+import { collectToken } from './tokenFixture.mjs'
 
 registerHooks({ load: (url, from, next) => url.endsWith('.css') ? { format: 'module', shortCircuit: true, source: '' } : next(url, from) })
 const { inspectToken } = await import('../src/inspectToken.js')
@@ -21,10 +22,10 @@ function element() {
 globalThis.document = { createElement: element }
 globalThis.matchMedia = () => ({ matches: false })
 
-function setup(t, reduced) {
+function setup(t, reduced, initial = { hasToken: true }) {
   play('tuesday')
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  let data = '{"hasToken":true}'
+  let data = JSON.stringify(initial)
   const load = () => pocket(undefined, () => ({ getItem: () => data, setItem(_, row) { data = row } }), null)
   const bag = load(), view = inspectionView(), listeners = new Map()
   const surface = {
@@ -104,4 +105,31 @@ test('sliding the catch can be cancelled and opening it never equips on close', 
   t.mock.timers.tick(3000)
   assert.equal(load().neural, false)
   assert.ok(strip.removed)
+})
+
+test('recovering an opened token next morning resumes at the insert with a choice to wear it', t => {
+  play('tuesday')
+  const bag = pocket(undefined, () => ({ getItem: () => null, setItem() {} }), null)
+  assert.ok(collectToken(bag))
+  bag.nextDay()
+  assert.ok(!bag.hasToken && bag.tokenOpen && !bag.linked && bag.takeToken())
+  const { api, rotate, strip, load } = setup(t, false, bag.state())
+  assert.ok('data-install-chip' in strip.child)
+  assert.ok(!load().neural)
+  rotate()
+  assert.ok(strip.hidden && !strip.child)
+  api.key('e')
+  assert.ok(!load().neural)
+  rotate()
+  strip.child.onclick()
+  assert.ok(load().neural)
+  api.dispose()
+})
+
+test('a previously worn token still opens on its stamped face', t => {
+  const { api, rotate, strip } = setup(t, true, { linked: true, hasToken: true })
+  assert.ok(strip.hidden && !strip.child)
+  rotate()
+  assert.ok('data-install-chip' in strip.child)
+  api.dispose()
 })

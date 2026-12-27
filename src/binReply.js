@@ -23,20 +23,68 @@ export function tickLids(response, dt, clack) {
   return response.age < 1.56 ? response : null
 }
 
-function clockInView(scene, reduced) {
-  let raised
-  return response => {
-    if (!response && !raised) return
+export const knockBeats = [.16, .38]
+
+// The paper lifts a little as you approach. Use the actual out-facing rim,
+// so that turning toward one cover doesn't move the whole row.
+function approach(scene, s, source) {
+  if (!Number.isFinite(s.yaw)) return
+  const lookX = -Math.sin(s.yaw), lookZ = -Math.cos(s.yaw)
+  let best, lift = 0
+  for (const m of lidMounts(scene) ?? []) {
+    const x = m.pose.elements[12] - s.x, z = m.pose.elements[14] - s.z
+    const d2 = x * x + z * z
+    if (d2 >= 25 || !d2 || m.key === source) continue
+    const d = Math.sqrt(d2), facing = (lookX * x + lookZ * z) / d
+    const up = T.MathUtils.smoothstep(facing, .86, .99) * T.MathUtils.smoothstep(5 - d, 0, 3.5)
+    if (up > lift) {
+      best = m
+      lift = up
+    }
+  }
+  if (best && !s.sheltered) return { mount: best, angle: .38 * lift }
+}
+
+function coverView(scene, reduced) {
+  const frame = { raised: undefined, angle: 0, changed: false }
+  return (s, source, ride) => {
+    const response = s && !source && !ride ? s.lidResponse : null
     const tap = response?.taps.find(({ beat }) => response.age >= beat - .52 && response.age < beat)
-    const mount = tap && lidMounts(scene)?.find(m => m.key === tap.key)
-    if (raised && raised !== mount) tiltLid(raised, 0)
-    if (mount && (!reduced || raised !== mount)) {
+    let mount, angle = 0
+    if (tap) {
+      mount = lidMounts(scene)?.find(m => m.key === tap.key)
       const t = tap.beat - response.age
       const lift = T.MathUtils.smoothstep(.52 - t, 0, .24)
       const drop = Math.max(0, 1 - t / .16)
-      tiltLid(mount, reduced ? .62 : .92 * lift * (1 - drop * drop))
+      angle = reduced ? .62 : .92 * lift * (1 - drop * drop)
+    } else if (s && !reduced) {
+      const [one, two] = knockBeats
+      if (source && s.knock && s.knock.age < two) {
+        // The two impacts come from just one hinge, even though a duplicate
+        // may be collected elsewhere. The second kick is the stronger one.
+        const { key, age } = s.knock
+        if (key && key !== source) {
+          mount = lidMounts(scene)?.find(m => m.key === key)
+          const first = age < one, t = first ? age / one : (age - one) / (two - one)
+          angle = (first ? .35 : .61) * 4 * t * (1 - t)
+        }
+      } else if (!ride && (s.claimStage === 'slip' || s.claimStage === 'posted')) {
+        const near = approach(scene, s, source)
+        if (near) {
+          mount = near.mount
+          angle = near.angle * (s.knock ? T.MathUtils.smoothstep(s.knock.age, two, .82) : 1)
+        }
+      }
     }
-    raised = mount
+    if (!angle) mount = undefined
+    frame.changed = frame.raised !== mount || frame.angle !== angle
+    if (frame.changed) {
+      if (frame.raised && frame.raised !== mount) tiltLid(frame.raised, 0)
+      if (mount) tiltLid(mount, angle)
+      frame.raised = mount
+      frame.angle = angle
+    }
+    return frame
   }
 }
 
@@ -79,12 +127,13 @@ function ticket(mark, parcel, chair = false) {
 // platform. Copies are local to a walker, just like the contents of the bin.
 export function binReplyView(scene, reduced) {
   const copies = [], tilt = new T.Matrix4()
-  const clockIn = clockInView(scene, reduced)
+  const cover = coverView(scene, reduced)
+  const still = new T.Matrix4().makeRotationX(-.35)
   let shape, fare, lastMark, lastParcel, from, x, z, animated, boarding
   return s => {
     const active = s.mode === 'walk' && story()
     const source = active && s.replyFrom, ride = active && s.benchFare === 'held'
-    clockIn(active && !source && !ride ? s.lidResponse : undefined)
+    const { changed, raised } = cover(active && s, source, ride)
     if (!source && !ride) {
       if (from || boarding) for (const copy of copies) copy.visible = false
       from = boarding = undefined
@@ -92,7 +141,7 @@ export function binReplyView(scene, reduced) {
     }
     const parcel = s.claimStage !== 'posted', mark = s.claimMark
     const moving = !reduced && !!s.knock
-    if (!moving && !animated && source === from && ride === boarding && parcel === lastParcel && mark === lastMark &&
+    if (!changed && !moving && !animated && source === from && ride === boarding && parcel === lastParcel && mark === lastMark &&
         Math.abs(x - s.x) < 2 && Math.abs(z - s.z) < 2) return
     x = s.x
     z = s.z
@@ -127,7 +176,10 @@ export function binReplyView(scene, reduced) {
       const copy = copies[n++]
       copy.geometry = paper
       copy.visible = true
-      copy.matrix.multiplyMatrices(mount.pose, tilt)
+      if (mount === raised) mount.mesh.getMatrixAt(mount.index, copy.matrix)
+      else copy.matrix.copy(mount.pose)
+      const answers = moving && delivery && s.knock.key === mount.key
+      copy.matrix.multiply(answers ? tilt : still)
       copy.matrixWorldNeedsUpdate = true
     }
     for (; n < copies.length; n++) copies[n].visible = false

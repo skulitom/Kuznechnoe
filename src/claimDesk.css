@@ -1,3 +1,4 @@
+@import './pencil.css';
 .claimDesk h2 { font-size: 21px; margin: 0 30px 18px 0 }
 .claimPaper {
   background: repeating-linear-gradient(0deg, #965b3110 0 1px, transparent 1px 4px), #f6eacc;
@@ -90,7 +91,7 @@
 }
 .claimSet {
   display: grid;
-  grid-template-columns: 1fr clamp(56px, 15vw, 71px);
+  grid-template-columns: clamp(56px, 15vw, 71px) minmax(0, 1fr);
   gap: 8px;
   padding: clamp(8px, 2vw, 14px);
   border-radius: 14px;
@@ -125,6 +126,7 @@
 .claimTube.lockedOn > svg { position: absolute; top: 6%; width: 93%; height: 75% }
 .claimTube.lockedOn span { opacity: 0; transition: opacity .4s }
 .claimFront {
+  grid-area: 1 / 1;
   border: 2px solid #362c24;
   border-radius: 6px;
   background: linear-gradient(120deg, #d6bc8d, #987c5c);
@@ -180,6 +182,9 @@
   .claimDesk h2 { font-size: 16px; margin-bottom: 9px }
   .claimDesk p { margin: 8px 0; font-size: 13px }
   .claimDesk .claimActions { margin-top: 9px }
+  .claimEnvelope { padding-block: 29px 7px; margin-top: 2px }
+  .claimEnvelope::before { height: 25px }
+  .claimEnvelope button { width: 44px }
   .claimDesk .claimActions button { padding-block: 8px }
   .claimPaper { padding: 8px 12px; font-size: 13px }
   .claimKey { margin: 2px 0 }

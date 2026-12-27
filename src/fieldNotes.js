@@ -48,7 +48,7 @@ function observed(s, bag, keep) {
   note(knows('posted') || ['posted', 'copy'].includes(bag.claimStage), 'bin', 'posted', ['Ответный стук', 'A knock back'],
     ['Конверт упал на дно. Отозвался другой бак.', 'The envelope hit the bottom. A different bin answered.'])
   note(knows('duplicate') || bag.claimStage === 'copy', 'bin', 'duplicate', ['Второй экземпляр', 'Duplicate'],
-    ['На копии мой рисунок. Даже карандаш нажимали в тех же местах.', 'My drawing on the copy, down to where the pencil dug in.'])
+    ['Та же метка. Бак скопировал конверт и бесплатно дорисовал телевизор.', 'Same mark. The bin copied the envelope and threw in a sketch of a TV for free.'])
   note(knows('fold'), 'token', 'fold', ['Под сгибом', 'Under the fold'],
     ['Под вторым листом лежал жетон. На обоих листах одно и то же число.',
       'The token was under the second sheet. Both sheets had the same date.'])

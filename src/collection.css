@@ -216,3 +216,9 @@ dialog.glass.collection { width: min(92vw, 445px); padding: clamp(17px, 4vw, 28p
   .collectionPanel:has(.binSort) [data-send-stack] { min-height: 48px; padding-block: 5px }
   .collectionPanel:has(.binSort) .binSchedule { margin: 6px 0 }
 }
+.collectionStamp svg.carbonLabel {
+  color: #ffdfa6;
+  width: min(29%, 104px);
+  height: 25px;
+  margin: -5px 0 -5px auto;
+}

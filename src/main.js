@@ -246,12 +246,13 @@ import { boardFreight, collectParcel, freightPaper } from './freightRide.js'
 import './freightLabel.css'
 import './postmarkDesk.css'
 import { openPostmarks } from './postmarkDesk.js'
+import { mailCall } from './mailNotice.js'
 import { openClaim, claimLabel } from './claimDesk.js'
 import './claimDesk.css'
 import { railwayTarget, railwayLabel, openRailway } from './railwayLead.js'
 import './railwayLead.css'
 import { threadTarget } from './threadLine.js'
-import { clockInLids, tickLids } from './binReply.js'
+import { clockInLids, knockBeats, tickLids } from './binReply.js'
 import { shiftAt, shiftTarget } from './shiftReader.js'
 import { withstands } from './glassPlan.js'
 import { newOpenings } from './litterPlan.js'
@@ -489,6 +490,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get worksOpen() { return modal.open && modal.classList.contains('quarryWorks') },
   get weighbill() { return bag.weighbill },
   get benchFare() { return benchFare(this.discoveries, bag) },
+  get hasMail() { return bag.hasMail },
   get hasEarnings() { return bag.hasEarnings },
   get stampCount() { return bag.stampCount },
   get sighted() { return bag.fitted('lens') },
@@ -2592,7 +2594,7 @@ function openWorks(kind, at) {
   const page = modal.querySelector('.worksPage')
   const spare = () => kind === 'scale' && s.sharedJournal && spareJaw(bits, friends.others)
   function render() {
-    page.innerHTML = worksSheet(kind, bits, bag, step, s.sharedJournal)
+    page.innerHTML = worksSheet(kind, bits, bag, step, s.sharedJournal, collectionBins, s)
     const second = page.querySelector('[data-second]')
     if (second) syncSpareJaw(second, bits, friends.others)
     modal.setAttribute('aria-label', page.querySelector('h2').textContent)
@@ -2835,7 +2837,7 @@ function interact(expected) {
         if (!next) return
         // Distant knocks travel up the pipe from the direction of the reply.
         const k = Math.min(1, 6 / Math.hypot(what.x - next.x, what.z - next.z))
-        s.knock = { age: 0, day: s.watch.day, x: what.x + k * (next.x - what.x),
+        s.knock = { age: 0, day: s.watch.day, key: binKey(next), x: what.x + k * (next.x - what.x),
           z: what.z + k * (next.z - what.z), y: what.y + k * (next.y - what.y) }
       },
       valid: () => !turningDay && !friends.waiting && !s.hasToken && s.mode === 'walk' && !s.seat &&
@@ -3143,7 +3145,7 @@ function syncDoor() {
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId || find?.id === dialId || strandKind(find?.id) ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
   } else if (is('slip') || is('claim') || is('tune') || is('railway')) {
-    const name = is('railway') ? railwayLabel(here.what, bag) : claimLabel(here.kind)
+    const name = is('railway') ? railwayLabel(here.what, bag) : claimLabel(here.kind, s.claimStage)
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
   } else if (is('thread')) {
     const name = tr('Взять ', 'Take ') + tr(...askFor(here.what))
@@ -5339,6 +5341,7 @@ async function start() {
     else if (switched && !(modal.open && modal.querySelector('.relayPanel')) && (Math.hypot(s.x - feederAt.x, s.z - feederAt.z) < 5 || s.neural))
       tell(feederReading(s, bag), 5200)
   }
+  const answerMail = mailCall(() => collectionAvailable() && !menuOpen())
   const update = (dt, time, now) => {
     if (syncRelay && !syncRelay()) syncRelay = undefined
     if (s.lidResponse) {
@@ -5346,13 +5349,18 @@ async function start() {
         tickLids(s.lidResponse, dt, bin => ambience.forage('clunk', bin, .75))
       dirty = true
     }
+    if (s.watch && s.hasMail && !s.knock && !turningDay && !friends.waiting && !modal.open) {
+      const answer = answerMail(s, collectionBins, walkEye, bag.mailFrom)
+      if (answer) s.knock = answer
+    }
     if (s.knock) {
       const knock = s.knock
-      if (turningDay || s.watch?.day !== knock.day || bag.claimStage !== 'posted') s.knock = null
+      const live = knock.mail ? s.hasMail && bag.mailFrom !== knock.key : bag.claimStage === 'posted'
+      if (turningDay || s.watch?.day !== knock.day || !live) s.knock = null
       else if (!modal.open) {
         const before = knock.age
         knock.age += dt
-        for (const beat of [.16, .38]) if (before < beat && knock.age >= beat) ambience.forage('clunk', knock, .7)
+        for (const beat of knockBeats) if (before < beat && knock.age >= beat) ambience.forage('clunk', knock, .7)
         if (knock.age >= .9) s.knock = null
         dirty = true
       }

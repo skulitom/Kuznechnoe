@@ -5,7 +5,8 @@ import { merge, part } from './foodParts.js'
 import { story } from './gameMode.js'
 import { oldSet } from './litterPlan.js'
 import { lampAt } from './mapperPlan.js'
-import { shiftAt } from './shiftReader.js'
+import { readerMount, replayTV, shiftAt } from './shiftReader.js'
+import { shiftTube } from './shiftReaderTube.js'
 import { brass, enamel, iron, steel } from './strandFinish.js'
 import { surveyPlate } from './surveyBox.js'
 
@@ -88,7 +89,16 @@ function reader(scene, ground, prepare) {
     }
     for (const [key, paper] of scraps) paper.visible = key === mark
   }
-  return { root, tag, light: lamp.material.color, impression }
+  let tube
+  function broadcast(on) {
+    if (on && !tube) {
+      tube = shiftTube()
+      tube.position.sub(readerMount)
+      root.add(tube)
+    }
+    if (tube) tube.visible = on
+  }
+  return { root, tag, light: lamp.material.color, impression, broadcast }
 }
 
 export function shiftReaderView(scene, ground, prepare, reduced) {
@@ -99,6 +109,8 @@ export function shiftReaderView(scene, ground, prepare, reduced) {
     if (!near) return
     model ??= reader(scene, ground, prepare)
     const { tag, light } = model, on = !!s.overnight?.gear
+    const tuned = replayTV(s)
+    model.broadcast(tuned)
     const mark = s.claimStage === 'copy' && !s.neural ? s.claimMark : undefined
     if (mark !== lastMark) {
       model.impression(mark)
@@ -110,7 +122,8 @@ export function shiftReaderView(scene, ground, prepare, reduced) {
     }
     const u = on ? Math.min(1, (time - since) / .36) : 0
     tag.position.x = -.053 + .106 * u * u * (3 - 2 * u)
-    if (on) light.setHex(0x89e7a3)
+    if (tuned) light.setHex(0xb0ffdf)
+    else if (on && !mark) light.setHex(0x89e7a3)
     else if (!s.neural && s.claimStage !== 'copy') light.setHex(0x433629)
     else light.setHex(0xffb336).multiplyScalar(reduced ? 1 : .57 + .43 * lampAt(time))
   }

@@ -27,3 +27,15 @@ export function nextClaim(claim, action, value) {
   if (action === 'tune' && claim.stage === 'copy' && bands.includes(claim.mark) && value === channelFor(claim.mark))
     return { stage: 'return', mark: claim.mark }
 }
+
+// The label is local to one save. A point is packed as y * 256 + x,
+// with -1 lifting the pencil. Never accept path data or text from storage.
+export const pencilLimit = 256
+export function readPencil(line) {
+  if (!Array.isArray(line) || !line.length || line.length > pencilLimit || line[0] === -1 || line.at(-1) === -1) return
+  for (let i = 0; i < line.length; i++) {
+    const n = line[i]
+    if (!Number.isInteger(n) || n < -1 || n >= 256 * 64 || n === -1 && line[i - 1] === -1) return
+  }
+  return line.slice()
+}

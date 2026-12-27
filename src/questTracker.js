@@ -426,11 +426,11 @@ export function dayPlan(bits, s, bag, limit = 2) {
   const firstPost = !bag?.delivered && !bag?.receipt && (s?.sharedJournal || !current(clues.receipt))
   const needReceipt = current(clues.copy) && !current(clues.receipt)
   const unmarked = proofs && unmarkedMail(bag, proofs)
-  const store = canStore(s, bag) && !(s?.sharedJournal && firstPost && bag.parcel)
+  const store = !firstPost && canStore(s, bag)
   if (current(issued) && bag?.neural && (firstPost || needReceipt || unmarked && bag.knows('bin')) && !bag.parcel && !store) {
     if (area === 'bins' || area === 'flat' && s?.sharedJournal && firstPost) order.unshift('dispatch')
     else order.push('dispatch')
-    if (needReceipt) add('dispatch', clues.copy,
+    if (needReceipt && (!firstPost || bag.knows('bin') && canPost(s, bag))) add('dispatch', clues.copy,
       ['Для билета нужна квитанция. Оставь посылку в баке на ночь и утром забери из другого. Срочные не считаются.',
         'The copy calls for a receipt. Send a parcel overnight and collect it at another bin. Express skips the night shift.'],
       ['Дождаться ночной почты', 'Try the overnight post'])
@@ -554,7 +554,9 @@ export function questRows(bits, s, bag) {
   const rows = todo.map(row => ({ text: tr(...row.text), done: false }))
   if (tick) {
     const text = tick === clues.receipt && s?.sharedJournal && !bag?.receipt
-      ? tr('Бригада получила ночную квитанцию', 'Crew received the night receipt') : tr(...notes[tick])
+      ? tr('Бригада получила ночную квитанцию', 'Crew received the night receipt')
+      : tick === clues.copy && s?.sharedJournal
+        ? tr('Бригада нашла второй экземпляр', 'Crew found the carbon copy') : tr(...notes[tick])
     rows.unshift({ text, done: true })
   }
   return rows

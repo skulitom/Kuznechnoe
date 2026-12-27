@@ -5,7 +5,7 @@ import { beaconAt } from './beacon.js'
 import { watchParts } from './watchPlan.js'
 import { toolOf } from './fitPlan.js'
 import { archiveIds, knownActions } from './noteIds.js'
-import { readClaim, nextClaim } from './claimPlan.js'
+import { readClaim, nextClaim, readPencil } from './claimPlan.js'
 import { cats, albumCats, visitors } from './cats.js'
 import { periods } from './conditions.js'
 import { hiders } from './hiders.js'
@@ -526,6 +526,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   if (story()) for (const id of noted.devices) if (meals.has(id)) notes.devices.add(id)
   let hasToken = neural || story() && data.hasToken === true
   let claim = readClaim(story() && data.claim, hasToken || linked)
+  let pencil = story() && claim.mark ? readPencil(data.pencil) : undefined
   let noticedRepeat = story() && (linked || hasToken || data.noticedRepeat === true)
   let checkedDate = story() && Number.isInteger(data.checkedDate) && data.checkedDate > 0 && data.checkedDate <= 999999 ? data.checkedDate : 0
   let threadMask = story() && Number.isInteger(data.threadMask) && data.threadMask > 0 &&
@@ -1048,6 +1049,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(learned.size && { learned: [...learned] }),
       ...(focusLead && { focusLead }),
       ...(linked && { archive: [...archive] }),
+      ...(pencil && { pencil: pencil.slice() }),
       ...(claim.stage && (!neural || claim.mark) && { claim: { ...claim } }),
       ...(tracings.size && { tracings: [...tracings] }),
       ...(counterfoil && { counterfoil }),
@@ -1410,14 +1412,22 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return from
     },
     get claimStage() { return claimStage() },
-    fileClaim(action, value) {
+    get pencil() { return pencil?.slice() },
+    fileClaim(action, value, drawing) {
       if (!story() || hasToken) return false
       const next = nextClaim(claim, action, value)
       if (!next) return false
+      const previous = claim, oldLine = pencil
+      const note = next.stage === 'copy' ? 'duplicate' : next.stage
+      const remember = next.stage !== 'return' && !learned.has(note)
       claim = next
-      if (claim.stage !== 'return') learned.add(claim.stage === 'copy' ? 'duplicate' : claim.stage)
-      save()
-      return true
+      if (claim.stage === 'posted') pencil = readPencil(drawing)
+      if (remember) learned.add(note)
+      if (save(!!storage)) return true
+      claim = previous
+      pencil = oldLine
+      if (remember) learned.delete(note)
+      return false
     },
     get hasToken() { return hasToken },
     takeToken() {
@@ -1562,6 +1572,16 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get postmarks() { return readPostmarks(postmarks) },
     get matched() { return matched },
     get bay() { return bay },
+    get hasMail() { return neural && parcels.some(overnightParcel) },
+    get mailFrom() {
+      if (!neural) return
+      let from
+      for (const p of parcels) if (overnightParcel(p)) {
+        if (from && from !== p.source) return '*'
+        from = p.source
+      }
+      return from
+    },
     get luggage() { return parcels.filter(overnightParcel).map(parcelCopy) },
     get luggageUsed() { return luggageUsed },
     pullLuggage,

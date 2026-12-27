@@ -1,6 +1,8 @@
 import { food } from './foodPlan.js'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
+import { mailNotice } from './mailNotice.js'
+import { carbonLabel } from './pencil.js'
 import { money } from './money.js'
 import { dispatchPoint, scalePoint, trail } from './quarryPath.js'
 import { ticketFax, ticketLabel } from './benchTicket.js'
@@ -34,6 +36,7 @@ export function worksTarget(s, eye, offBy) {
 
 export function worksLabel(kind, bits, bag) {
   if (kind === 'ticket') return ticketLabel()
+  if (kind === 'mail') return tr('Прочитать извещение', 'Read collection notice')
   if (kind === 'earnings') return tr('Прочитать отчёт о выплатах', 'Read earnings fax')
   if (kind === 'printer') return tr('Прочитать распечатку', 'Read the printout')
   if (kind === 'meter') return tr('Сопоставить ленты', 'Compare strips')
@@ -202,22 +205,23 @@ function meter(bits, bag, step) {
         <button data-shift="1" ${slot === 6 ? 'disabled' : ''}>${tr('Вправо →', 'Right →')}</button></div>`}`
 }
 
-function printout(bits) {
+function printout(bits, bag) {
+  const signature = carbonLabel(bag.pencil)
   return `<div class="scaleLog endRoll"><div>${tr('Отгрузка · ВТ', 'Sent · TUE')}<b>23:59:59</b></div>
     <div>${tr('Приёмка · ВТ', 'Received · TUE')}<b>06:00:00</b></div>
     <div>${tr('Гранит ·', 'Granite ·')} ${mark(bits)}<b>+${grams(bits)} ${tr('г','g')}</b></div>
     <div>${tr('Карьер «Ровное»', 'Rovnoye quarry')}<b>−18 ${tr('ч', 'h')}</b></div>
     <div>${tr('Кузнечное', 'Kuznechnoe')}<b>+1 ${tr('вторник', 'Tuesday')}</b></div></div>
-    <p>${tr('Внизу — строка твоим почерком. Бумага ещё тёплая.', 'One line at the bottom in your handwriting. The paper is still warm.')}</p>
+    <p>${signature ? tr('Бумага ещё тёплая.', 'The paper is still warm.') :
+      tr('Внизу — строка твоим почерком. Бумага ещё тёплая.', 'One line at the bottom in your handwriting. The paper is still warm.')}</p>
     <blockquote>${tr('«Если в следующий раз я попрошу поднять меня, сперва спроси, на какую поверхность».',
-      '“Next time I ask you to bring me up, ask me which surface first.”')}</blockquote>`
+      '“Next time I ask you to bring me up, ask me which surface first.”')}${signature}</blockquote>`
 }
 
 function earningsSheet(bag) {
   const rows = bag.earnings, bonus = bag.earningsBonus
   const total = rows.reduce((sum, row) => sum + row.amount, bonus)
-  return `<div class="pitPlate">${tr('КУЗНЕЧНОЕ', 'KUZNECHNOE')} · ${storyDate().toUpperCase()}</div>
-    <h2>${tr('Выплаты за вторсырьё', 'Bin earnings')}</h2>
+  return `<h2>${tr('Выплаты за вторсырьё', 'Bin earnings')}</h2>
     <div class="returnSlip">
       <strong>${tr('За прошлую смену', 'Last shift')}</strong>
       <div class="returnRows">
@@ -236,26 +240,34 @@ function earningsSheet(bag) {
     <small>${tr('Повторное чтение не оплачивается.', 'Reading this twice does not pay twice.')}</small>`
 }
 
-function worksPaper(kind, bits, bag, step, shared) {
+function worksPaper(kind, bits, bag, step, shared, bins, at) {
   if (kind === 'ticket') return ticketFax(bag, mark(bits), mass(bits), bits & clues.left, bits & clues.right)
-  if (kind === 'earnings') return earningsSheet(bag)
+  if (kind === 'earnings' || kind === 'mail') {
+    const town = `<div class="pitPlate">${tr('КУЗНЕЧНОЕ', 'KUZNECHNOE')} · ${storyDate().toUpperCase()}</div>`
+    const account = kind === 'earnings' ? earningsSheet(bag) : ''
+    const rows = mailNotice(bag, bins, at)
+    const notice = rows && `<h2>${tr('Извещение', 'Collection notice')}</h2>${rows}
+      <small>${tr('Выдаём из любого другого бака. По одному разу. Даже во вторник.',
+        'Collect at any bin except the sender. Once per parcel. Even on Tuesdays.')}</small>`
+    return town + (account && notice ? `<div class="pairedSlips"><div>${account}</div><div>${notice}</div></div>` : account || notice)
+  }
   const title = kind === 'printer' ? tr('Накладная', 'Waybill') : kind === 'meter' ? substation()
     : kind === 'dispatch' ? tr('Наряд на смену', 'Shift order') : scale()
-  const body = kind === 'printer' ? printout(bits) + reverseTab(bag) : kind === 'meter' ? meter(bits, bag, step)
+  const body = kind === 'printer' ? printout(bits, bag) + reverseTab(bag) : kind === 'meter' ? meter(bits, bag, step)
     : kind === 'dispatch' ? dispatch(quarryStage(bits, bag)) : weighing(bits, bag, shared)
   return `<div class="pitPlate">${tr('РОВНОЕ','ROVNOYE')} · 7–20</div><h2>${title}</h2>${body}`
 }
 
 export function nextSheet(kind, bits, bag) {
-  if (!bag.neural || !bag.hasEarnings) return
-  if (kind === 'ticket' || kind === 'printer' && bag.weighbill === 3) return 'earnings'
-  if (kind !== 'earnings') return
+  if (!bag.neural || !bag.hasEarnings && !bag.hasMail) return
+  if (kind === 'ticket' || kind === 'printer' && bag.weighbill === 3) return bag.hasEarnings ? 'earnings' : 'mail'
+  if (kind !== 'earnings' && kind !== 'mail') return
   if (bag.weighbill === 3) return 'printer'
   if (benchFare(bits, bag) === 'tray') return 'ticket'
 }
 
-export function worksSheet(kind, bits, bag, step = 3, shared = false) {
-  const body = worksPaper(kind, bits, bag, step, shared)
+export function worksSheet(kind, bits, bag, step = 3, shared = false, bins, at) {
+  const body = worksPaper(kind, bits, bag, step, shared, bins, at)
   const other = nextSheet(kind, bits, bag)
   return `<section data-works="${kind}" data-cuts="${scaleMarks(bits)}">${body}<p role="status" hidden></p>
     ${other ? `<button data-next-sheet>${other === 'printer' ? tr('Прочитать накладную', 'Read waybill') : worksLabel(other)}</button>` : ''}

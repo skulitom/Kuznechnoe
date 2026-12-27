@@ -12,7 +12,7 @@ import { lostPlay } from '../src/lostPlan.js'
 import { mapperId, mapperSpot } from '../src/mapperPlan.js'
 import { choose, sameOffer, tappedOffer } from '../src/offers.js'
 import { partField, partSpots } from '../src/partField.js'
-import { partGeometry } from '../src/partModel.js'
+import { oldSetParts, partGeometry } from '../src/partModel.js'
 import { pocket } from '../src/pocket.js'
 import { shiftAt, shiftTarget } from '../src/shiftReader.js'
 import { shiftReaderView } from '../src/shiftReaderModel.js'
@@ -170,4 +170,89 @@ test('the player can recognise their own carbon mark on the old set from the pat
     show({ ...s, claimStage: 'pending' }, 2)
     assert.ok(!paper.visible)
   }
+})
+
+test('the glass and knobs are reachable from the open end of the row without taking over the lane side', () => {
+  play('tuesday')
+  const s = { ...position, neural: false, claimMark: 'fish', overnight: { gear: true } }
+  const player = walker(town, s, false, H, H)
+  const eye = new T.Vector3(), base = H(oldSet.x, oldSet.z) + .072
+  function stand(u, v) {
+    const [x, z] = oldSet.point(u, v)
+    assert.deepEqual(player.start(x, z, 0, false), { x, z })
+    Object.assign(s, { x, z })
+    player.reset()
+    player.step(.05, 0, 0, false)
+    eye.set(s.x, player.surface(s.x, s.z) + eyeHeight(s), s.z)
+  }
+  stand(0, 1.4)
+  assert.equal(shiftTarget({ ...s, claimStage: 'pending' }, H, p => p.y < at.y ? 0 : 1), undefined)
+  assert.equal(shiftTarget({ ...s, claimStage: 'pending' }, H, () => 0).at.y, at.y)
+  function walkTo(u, v) {
+    const [x, z] = oldSet.point(u, v)
+    for (let i = 0; i < 150 && Math.hypot(s.x - x, s.z - z) > .08; i++) {
+      s.yaw = Math.atan2(s.x - x, s.z - z)
+      player.step(1 / 60, 0, -1, false)
+    }
+    assert.ok(Math.hypot(s.x - x, s.z - z) <= .08)
+    eye.set(s.x, player.surface(s.x, s.z) + eyeHeight(s), s.z)
+  }
+  walkTo(-1.05, 1.35)
+  walkTo(-1.05, -1.5)
+  for (const [u, v] of [[-.65, -1.5], [-.25, -1]]) {
+    walkTo(u, v)
+    for (const [across, depth, up] of [[-.075, -.204, .275], [.232, -.2, .365], [.232, -.2, .285]]) {
+      const [x, z] = oldSet.point(across, depth)
+      const look = new T.Vector3(x, base + up, z).sub(eye)
+      const off = point => look.angleTo(new T.Vector3().copy(point).sub(eye))
+      for (const claimStage of ['copy', 'pending', 'return']) {
+        const offer = shiftTarget({ ...s, claimStage }, H, off)
+        assert.equal(offer.kind, 'tune')
+        assert.equal(offer.at.x, x)
+        assert.equal(offer.at.z, z)
+      }
+      for (const claimStage of ['', 'slip', 'posted', 'sent'])
+        assert.equal(shiftTarget({ ...s, claimStage }, H, off), undefined)
+    }
+  }
+  stand(-1.9, -1.5)
+  assert.equal(shiftTarget({ ...s, claimStage: 'pending' }, H, () => 0), undefined)
+})
+
+test('only a personal locked signal leaves the same frozen frame on the glass through dawn', () => {
+  play('tuesday')
+  const scene = new T.Scene(), show = shiftReaderView(scene, H, () => {}, true)
+  const s = { ...position, neural: false, claimMark: 'moon', overnight: { gear: true } }
+  const set = new T.Mesh(oldSetParts(), new T.MeshBasicMaterial({ side: T.DoubleSide }))
+  const ground = H(oldSet.x, oldSet.z) + .072
+  set.position.set(oldSet.x, ground, oldSet.z)
+  set.rotation.y = -oldSet.a
+  scene.add(set)
+  for (const claimStage of ['posted', 'copy']) {
+    show({ ...s, claimStage }, 1)
+    assert.equal(scene.getObjectByName('frozen broadcast'), undefined)
+  }
+  show({ ...s, claimStage: 'pending' }, 2)
+  const tube = scene.getObjectByName('frozen broadcast')
+  assert.ok(tube.visible && !scene.getObjectByName('carbon moon').visible)
+  const frame = tube.material.map
+  scene.updateMatrixWorld()
+  const [x, z] = oldSet.point(-.65, -1.5)
+  const eye = new T.Vector3(x, H(x, z) + 1.77, z)
+  // Cast at the drawing and the time below it. The CRT is drawn in
+  // front of the original glass. The visual itself has no interaction.
+  tube.raycast = T.Mesh.prototype.raycast
+  for (const [u, h] of [[-.075, .275], [.018, .318], [-.077, .186]]) {
+    const [a, b] = oldSet.point(u, -.204)
+    const ray = new T.Raycaster(eye, new T.Vector3(a, ground + h, b).sub(eye).normalize())
+    const [first] = ray.intersectObjects([tube, set])
+    assert.equal(first.object, tube)
+  }
+  show({ ...s, claimStage: 'return' }, 800)
+  assert.ok(tube.visible && tube.material.map === frame)
+  show({ ...s, claimStage: 'sent' }, 801)
+  assert.ok(!tube.visible)
+  play('explore')
+  show({ ...s, claimStage: 'pending' }, 802)
+  assert.ok(!tube.parent.visible)
 })

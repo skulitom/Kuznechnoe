@@ -264,3 +264,45 @@ dialog.glass.quarryWorks {
   .freightFax { grid-column: 1; grid-row: 3 / span 4; border-radius: 5px }
   .worksPage [data-tear-ticket] { border-radius: 5px }
 }
+
+.mailNotice { margin-top: 12px; background-color: #f6ebcc }
+.mailTimes {
+  padding-bottom: 7px;
+  border-bottom: 1px dashed #5c54397a;
+  margin-bottom: 8px;
+  text-align: center;
+  font-size: clamp(11px, 3vw, 14px);
+}
+.mailLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 53px;
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+}
+.mailLine + .mailLine { border-top: 1px dashed #68543175 }
+.worksPage .mailLine svg { width: 34px; height: 34px; flex: none }
+.mailLine span { display: block; color: #275874; font-size: 13px }
+.mailLine s { color: #985743 }
+.mailSeal {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  border-top: 1px dashed #5c54397a;
+  padding-top: 6px;
+  gap: 12px;
+}
+.mailSeal svg.carbonLabel { margin: 0; width: min(55%, 142px) }
+.mailSeal b {
+  padding: 0 8px;
+  font: bold 16px monospace;
+  border: 3px double;
+  color: #99432e;
+  transform: rotate(-5deg);
+}
+.worksPage blockquote .carbonLabel { margin: 8px 0 0 auto; color: #f8dbad }
+@media (min-width: 740px) {
+  dialog.glass.quarryWorks:has(.pairedSlips) { width: min(94vw, 844px) }
+  .pairedSlips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px }
+}

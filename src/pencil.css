@@ -1,0 +1,64 @@
+.pencilStrip {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  gap: 5px;
+  align-items: center;
+  border-radius: 3px;
+  padding: 3px 4px 3px 10px;
+  color: #385b82;
+  background: #fff8df;
+  box-shadow: inset 0 0 0 1px #a68d60a1;
+}
+.pencilStrip [data-pencil] {
+  width: 100%;
+  aspect-ratio: 4;
+  min-height: 44px;
+  background: repeating-linear-gradient(#4579aa00 0 15px,#578bba30 15px 16px);
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+.pencilStrip [data-pencil]:focus-visible { outline: 2px solid #53788e }
+.pencilStrip [data-full] { cursor: not-allowed; box-shadow: inset 0 -2px #ad5536 }
+.pencilStrip circle { fill: #b53e18; visibility: hidden }
+.pencilStrip :focus-visible circle { visibility: visible }
+.pencilStrip circle[data-down] { fill: currentColor }
+.pencilStrip [data-undo-pencil] {
+  background: #6c98ad20;
+  color: inherit;
+  width: 36px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+}
+.pencilStrip [data-undo-pencil]:disabled { opacity: .33 }
+.pencilStrip [data-undo-pencil]:enabled:hover { background: #6c98ad44 }
+svg.carbonLabel {
+  display: block;
+  width: min(94%, 196px);
+  margin-inline: auto;
+  color: #305080;
+  transform: rotate(-2deg);
+}
+.claimKey:has(.carbonLabel) { flex-wrap: wrap }
+.claimKey > .carbonLabel, .claimPaper > .carbonLabel {
+  border-bottom: 1px dotted;
+  flex-basis: 100%;
+  max-width: 196px;
+}
+.inventoryBag .claimKey > .carbonLabel { color: #f5d9a4 }
+.returnUnder .carbonLabel { max-width: 124px; margin-top: 3px }
+.claimDesk .claimCarbon:has(.carbonLabel) {
+  width: 58%;
+  display: flex;
+  padding: 0 8px;
+  gap: 9px;
+}
+.claimCarbon > svg:first-child { flex: none }
+.claimCarbon svg.carbonLabel { width: min(70%, 123px); height: 30px }
+@media (max-height: 493px) {
+  .pencilStrip [data-pencil] { max-width: 208px; justify-self: center }
+  .claimDesk .claimCarbon:has(.carbonLabel) { width: 82px; gap: 3px; padding: 0 3px }
+  .claimDesk .claimCarbon .carbonLabel { width: 50px }
+}

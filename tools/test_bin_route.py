@@ -19,7 +19,24 @@ def at_desk(p):
     until(p, "s.stairStep===24 || Math.hypot(s.x-1211.4, s.z-94.27)<2")
 
 
-def tune_tv(p, after_fax=None):
+def draw_mark(p):
+    strip = p.locator('[data-pencil]')
+    r = strip.bounding_box()
+    star = [(.3, .18), (.36, .47), (.52, .43), (.4, .59), (.45, .85), (.29, .68), (.16, .8), (.2, .56), (.1, .38), (.24, .42), (.3, .18)]
+    for i, (x, y) in enumerate(star):
+        p.mouse.move(r['x'] + r['width'] * x, r['y'] + r['height'] * y)
+        if i == 0:
+            p.mouse.down()
+    p.mouse.up()
+    line = strip.locator('path').get_attribute('d')
+    assert line.count('L') >= 8
+    p.click('[data-pencil]', position={'x': 8, 'y': 10})
+    p.click('[data-undo-pencil]')
+    assert strip.locator('path').get_attribute('d') == line
+    return line
+
+
+def tune_tv(p, after_fax=None, draw=False):
     at_desk(p)
     assert p.locator('#shopDoor').filter(has_text='mine token').is_hidden()
     p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
@@ -31,12 +48,17 @@ def tune_tv(p, after_fax=None):
         after_fax(p)
     go(p, 1185.890, 112.987, 1185.412, 114.232, 17.55)
     take(p, 'under the lid')
+    line = draw_mark(p) if draw else None
     p.click('.claimEnvelope [data-mark=pine]')
     p.locator('.claimDesk [role=status]').filter(has_text='another lid').wait_for()
     p.click('[data-fold]')
     go(p, 1188.055, 113.765, 1188.306, 115.343, 15.38)
     take(p, 'under the lid')
     assert 'Pine' in p.inner_text('.claimPaper')
+    if draw:
+        assert p.get_attribute('.claimCopy + .carbonLabel path', 'd') == line
+    else:
+        assert not p.locator('.claimDesk .carbonLabel').count()
     p.click('[data-fold]')
     go(p, 1190.0, 113.816, 1189.498, 114.930, 40)
     take(p, 'tune the tv')
@@ -51,6 +73,13 @@ def tune_tv(p, after_fax=None):
     assert '05:59' in p.inner_text('.claimTube')
     p.click('[data-fold]')
     until(p, "s.phone.claim?.stage===(s.watch.noticed?'return':'pending')")
+    if draw:
+        take(p, 'look at the tv screen')
+        assert p.locator('.claimTube.lockedOn').is_visible()
+        assert p.locator('[data-tune]').is_disabled()
+        assert p.get_attribute('.claimCarbon .carbonLabel path', 'd') == line
+        p.click('[data-fold]')
+    return line
 
 
 def take_token(p):
@@ -64,11 +93,12 @@ def turn_token(p):
     p.locator('.slot[data-item=token]').hover()
     p.keyboard.press('r')
     p.wait_for_selector('[data-inspection][data-item=token]')
-    assert not p.locator('[data-install-chip]').count()
-    for _ in range(12):
-        p.keyboard.press('ArrowRight')
     assert not p.locator('[data-open-seal]').count()
     if not state(p)['phone'].get('tokenOpen'):
+        assert not p.locator('[data-install-chip]').count()
+        for _ in range(12):
+            p.keyboard.press('ArrowRight')
+        assert not p.locator('[data-open-seal]').count()
         p.keyboard.press('e')
         assert not state(p)['phone'].get('tokenOpen')
         catch = p.locator('.tagCatch').bounding_box()
@@ -134,7 +164,7 @@ def collect_stack(p):
     assert state(p)['phone']['food'][delivery['id']] == delivery['count']
 
 
-def read_earnings(p):
+def read_earnings(p, line=None):
     p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
     for _ in range(2):
         take(p, 'read earnings fax')
@@ -145,6 +175,10 @@ def read_earnings(p):
             assert rows.filter(has_text=name).locator('td').all_inner_texts() == [f'{count} × 5 ₽', f'{amount} ₽']
         assert p.inner_text('.returnBonus b') == '2,500 ₽'
         assert p.inner_text('.returnTotal b') == '2,525 ₽'
+        if line:
+            assert p.get_attribute('.mailSeal .carbonLabel path', 'd') == line
+            assert 'Alyonka chocolate' in p.inner_text('[data-arrived=alenka]')
+            assert '°' in p.inner_text('[data-arrived=alenka]')
         p.click('[data-leave]')
         assert state(p)['phone']['roubles'] == 2525
 
@@ -153,10 +187,11 @@ def exercise(p):
     get_up(p)
     assert state(p)['timeOfDay'] == 'morning'
     assert state(p)['watch']['noticed']
-    tune_tv(p)
+    line = tune_tv(p, draw=True)
     p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
     take(p, 'read the slip')
     p.click('[data-lift-slip]')
+    assert p.get_attribute('.returnUnder .carbonLabel path', 'd') == line
     p.click('[data-fold]')
     take_token(p)
     install_chip(p)
@@ -189,7 +224,7 @@ def exercise(p):
     p.click('[data-today]')
     assert 'Collect · №' in p.inner_text('.collectionNote')
     p.click('#dismiss')
-    read_earnings(p)
+    read_earnings(p, line)
     collect_stack(p)
     after = state(p)['phone']
     assert after['neural'] and after['pack'] and not after['food'].get('buratino'), after

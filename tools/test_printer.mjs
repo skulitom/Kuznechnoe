@@ -277,3 +277,27 @@ test('a quarry ticket feeds once, leaves the earnings sheet readable and respect
   s.hasEarnings = false
   assert.equal(aim(), undefined)
 })
+
+test('personal overnight post can wake the printer on its own and shares a sheet with the day’s earnings', () => {
+  const s = { ...place(5.25, -2.8), claimStage: 'sent', claimMark: 'pine', hasToken: true, neural: true,
+    hasMail: true, printerDay: 1, watch: { day: 2 }, mains: 0 }
+  const page = () => printerTarget(s, () => floor + 1.62, () => 0)?.what
+  assert.equal(page(), undefined)
+  assert.ok(!printerApproach(s))
+  s.mains = 1
+  assert.equal(page(), 'mail')
+  assert.ok(printerApproach(s, 1000))
+  assert.ok(!printerApproach(s, 1200))
+  const scene = new T.Scene(), show = tokenView(scene)
+  show(s, 2.8)
+  assert.ok(scene.getObjectByName('pine')?.visible)
+  s.mains = 0
+  assert.equal(page(), 'mail')
+  s.hasEarnings = true
+  assert.equal(page(), 'earnings')
+  s.hasMail = false
+  show(s, 3)
+  assert.ok(!scene.getObjectByName('pine')?.visible)
+  s.hasEarnings = false
+  assert.equal(page(), undefined)
+})

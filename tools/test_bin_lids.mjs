@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
 import { drawBinLids, lidMounts } from '../src/binLids.js'
-import { binReplyView, clockInLids, tickLids } from '../src/binReply.js'
+import { binReplyView, clockInLids, knockBeats, tickLids } from '../src/binReply.js'
 import { openings } from '../src/bins.js'
 import { binKey } from '../src/claimPlan.js'
 import { eastMap } from '../src/eastRidge.js'
@@ -139,9 +139,10 @@ test('two knocks lift the paper in stages while reduced motion shows a still, fu
   function heights(reduced) {
     const { b, update } = yard(reduced)
     return [0, .32, .62, null].map(age => {
-      const [sheet] = update({ knock: age === null ? null : { age } })
-      assert.ok(at(sheet, b))
-      return new T.Box3().setFromObject(sheet).max.y - b.pose.elements[13]
+      const [sheet] = update({ knock: age === null ? null : { age, key: b.key } })
+      const relative = cover(b).invert().multiply(sheet.matrixWorld)
+      assert.ok(new T.Vector3().setFromMatrixPosition(relative).length() < .0001)
+      return new T.Box3().setFromBufferAttribute(sheet.geometry.attributes.position).applyMatrix4(relative).max.y
     })
   }
   const [flat, first, second, end] = heights(false)
@@ -154,6 +155,85 @@ function cover({ mesh, index }) {
   mesh.getMatrixAt(index, matrix)
   return matrix
 }
+
+function approach(mount, distance) {
+  const { x, z } = new T.Vector3(0, 0, distance).applyMatrix4(mount.pose)
+  return { x, z, yaw: Math.atan2(x - mount.pose.elements[12], z - mount.pose.elements[14]) }
+}
+
+test('only the envelope in view stirs on approach after the slip, then the sender stays shut', () => {
+  const { a, b, update } = yard()
+  const slip = { claimStage: 'slip', replyFrom: undefined }
+  const closed = [cover(a), cover(b)]
+  const both = () => [cover(a), cover(b)]
+  const near = approach(a, 1.25)
+  for (const patch of [{ claimStage: '' }, { sheltered: true }, { ...approach(a, 6) }, { yaw: near.yaw + Math.PI }]) {
+    update({ ...slip, ...near, ...patch })
+    assert.deepEqual(both(), closed)
+  }
+  assert.equal(update({ ...slip, ...near }).length, 0)
+  assert.notDeepEqual(cover(a), closed[0])
+  assert.deepEqual(cover(b), closed[1])
+  const version = a.mesh.instanceMatrix.version
+  update({ ...slip, ...near })
+  assert.equal(a.mesh.instanceMatrix.version, version)
+  update(near)
+  assert.deepEqual(both(), closed)
+  const [copy] = update(approach(b, 1.25))
+  assert.deepEqual(cover(a), closed[0])
+  assert.notDeepEqual(cover(b), closed[1])
+  assert.ok(new T.Vector3().setFromMatrixPosition(cover(b).invert().multiply(copy.matrixWorld)).length() < .0001)
+  update({ claimStage: 'copy', replyFrom: undefined })
+  assert.deepEqual(both(), closed)
+  const still = yard(true)
+  still.update({ ...slip, ...approach(still.a, 1.25) })
+  assert.deepEqual(cover(still.a), closed[0])
+})
+
+test('only the sounding cover kicks, with a stronger second impact, for the pencil copy and for a parcel', () => {
+  for (const claimStage of ['posted', 'sent']) {
+    const { a, b, station, update } = yard()
+    const rest = [cover(a), cover(b)]
+    const state = { claimStage, replyFrom: station.key }
+    const [first, second] = [a, b].map(m => update(state).find(sheet => at(sheet, m)))
+    assert.ok(first && second)
+    const other = second.matrix.clone()
+    const [one, two] = knockBeats
+    const lid = age => {
+      update({ ...state, knock: { key: a.key, age } })
+      assert.deepEqual(cover(b), rest[1])
+      assert.deepEqual(second.matrix, other)
+      return cover(a)
+    }
+    assert.deepEqual(lid(0), rest[0])
+    const low = lid(one / 2)
+    assert.deepEqual(lid(one), rest[0])
+    const high = lid((one + two) / 2)
+    assert.deepEqual(lid(two), rest[0])
+    const tip = new T.Vector3(.1016, -.2452, .036)
+    assert.ok(tip.clone().applyMatrix4(low).y > tip.clone().applyMatrix4(rest[0]).y)
+    assert.ok(tip.clone().applyMatrix4(high).y > tip.clone().applyMatrix4(low).y)
+    lid(one / 2)
+    update({ mode: 'map' })
+    assert.deepEqual(cover(a), rest[0])
+  }
+})
+
+test('the ticket stays put when the opposite cover has mail, including reduced motion', () => {
+  for (const reduced of [false, true]) {
+    const { a, b, update } = yard(reduced)
+    const state = { benchFare: 'held', claimStage: 'sent' }
+    const closed = [cover(a), cover(b)]
+    const fare = update(state).find(m => at(m, a))
+    const rest = fare.matrix.clone()
+    update({ ...state, knock: { key: b.key, age: .27 } })
+    assert.deepEqual(fare.matrix, rest)
+    assert.deepEqual(cover(a), closed[0])
+    assert.equal(cover(b).equals(closed[1]), reduced)
+    update({ ...state, knock: { key: a.key, age: .27 } })
+    assert.deepEqual([cover(a), cover(b)], closed)
+  }
+})
 
 test('clocking in taps the two real covers beside the TV, nearest first, without signalling a delivery', () => {
   const { a, b, mounts, update } = yard()

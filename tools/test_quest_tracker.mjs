@@ -107,9 +107,13 @@ test('shared clues do not expose the token, or reveal what is inside before the 
 test('a token can be inspected again in either language without installing or identifying the insert', t => {
   const bag = walk(t), card = () => chipCard({ mode: 'walk', watch: {} }, bag, () => '')
   assert.equal(card(), '')
-  assert.ok(collectToken(bag))
+  assert.ok(deliver(bag) && bag.takeToken())
+  assert.match(card(), /thin seam/)
+  assert.doesNotMatch(card(), /thin insert/)
+  assert.ok(bag.studyToken())
   for (let i = 0; i < 2; i++) {
     assert.match(card(), /data-inspect-token/)
+    assert.match(card(), /thin insert|тонкая пластинка/)
     assert.doesNotMatch(card(), /data-install-chip|neural|behind your ear|compass|old TV|нейро|за ухом|компас|телевизор/i)
     toggleLanguage()
   }
@@ -595,6 +599,28 @@ test('the first lid, supplies, posting, recall and pickup change both lists as t
   expect('Check the departure point')
 })
 
+test('a late start and a shared carbon copy cannot skip a personal visit to the lid', t => {
+  const s = { x: 1188, z: 115, watch: { late: true }, overnight: { gear: true, limit: 1 } }
+  const solo = walk(t, { neural: true, issued: true, food: { alenka: 1 } })
+  assert.equal(dayPlan(1, s, solo)[0].text[1], 'Check the lids that answered')
+  const bag = walk(t, { neural: true })
+  s.sharedJournal = true
+  const copy = 1 | clues.copy
+  const active = (bits = copy) => questRows(bits, s, bag).filter(row => !row.done).map(row => row.text)
+  assert.deepEqual(active(), ['Check the bins by the TV'])
+  bag.learn('bin')
+  assert.deepEqual(active(), ['Find something to post'])
+  bag.buyFood('alenka')
+  assert.deepEqual(active(1), ['Send a test parcel'])
+  assert.deepEqual(active(), ['Try the overnight post'])
+  assert.deepEqual(questRows(copy, s, bag)[0], { text: 'Crew found the carbon copy', done: true })
+  assert.ok(bag.deposit('alenka', 'a', 1, true, true))
+  bag.buyFood('buratino')
+  assert.deepEqual(active(), ['Check the morning post'])
+  bag.nextDay()
+  assert.deepEqual(active(), ['Collect your parcel'])
+})
+
 test('a crew receipt opens the quarry without skipping my first lid, parcel or pickup', t => {
   const bag = walk(t, { neural: true })
   const s = { x: 1188, z: 115, sharedJournal: true, overnight: { gear: true, limit: 1 }, watch: { late: false } }
@@ -615,6 +641,12 @@ test('a crew receipt opens the quarry without skipping my first lid, parcel or p
   assert.match(first[0].detail[1], /shared manifest/)
   assert.equal(first[1].text[1], 'Check the departure point')
   assert.deepEqual(questRows(bits, s, bag)[0], { text: 'Crew received the night receipt', done: true })
+  s.watch.late = true
+  bag.buyFood('alenka')
+  mail('Check the bins by the TV')
+  mail('Check the bins by the TV', 1 | clues.copy)
+  bag.nextDay()
+  s.watch.late = false
   bag.learn('bin')
   mail('Find something to post')
   bag.buyFood('alenka')

@@ -1,5 +1,6 @@
 import { freightPaper } from './freightRide.js'
 import { boardingStub } from './benchTicket.js'
+import { carbonLabel } from './pencil.js'
 import { tokenArt } from './tokenArt.js'
 import { ArrowRight, Check, Compass, Moon, Package, Flashlight, Stamp, Sunrise, Trash2, Zap } from 'lucide'
 import { bagArt } from './bagArt.js'
@@ -44,7 +45,8 @@ export function chipCard(s, bag, icon) {
   return `<section class="chipCard">${tokenArt}<div>
     <small>${tr('РОВНОЕ · 7–20', 'ROVNOYE · 7–20')}</small>
     <b>${tr('Шахтёрский жетон', 'Miner’s token')}</b>
-    <p>${tr('Латунь. На ребре тонкая щель.', 'Brass. A thin seam runs around the edge.')}</p>
+    <p>${bag.tokenOpen ? tr('Крышка сдвинута. Под ней тонкая пластинка.', 'The cover has slid back. A thin insert sits inside.')
+      : tr('Латунь. На ребре тонкая щель.', 'Brass. A thin seam runs around the edge.')}</p>
     <button data-inspect-token ${s.mode === 'walk' ? '' : 'disabled'}>${tr('Осмотреть жетон', 'Examine token')}${icon(ArrowRight, 16)}</button>
     </div></section>`
 }
@@ -148,7 +150,7 @@ export function collectionPanel(b, bag, icon, empties, s, together = false, paid
       ${flash && !p.ready && !p.nightOnly ? `<button data-use-flash="${p.id}">${icon(Flashlight, 16)}${tr('Вспышка · Отправить срочно', 'Flash · Send express')}</button>` : ''}</div>`
   })
   return `<section class="collectionPanel">
-    <div class="collectionStamp">${icon(Stamp, 21)} ${tr('Ночная смена', 'Night shift')} · ${String(b.i + 1).padStart(3, '0')}</div>
+    <div class="collectionStamp">${icon(Stamp, 21)} ${tr('Ночная смена', 'Night shift')} · ${String(b.i + 1).padStart(3, '0')}${carbonLabel(bag.pencil)}</div>
     <h2>${together ? tr('Мои посылки', 'My parcels') : tr('Пункт сбора', 'Collection point')} <small>${parcels.length} / ${capacity}</small></h2>
     ${together ? `<small>${tr('Бак общий. Места, посылки и рубли у каждого свои.', 'Shared bin. Separate slots, parcels and roubles.')}</small>` : ''}
     ${bag.bay ? `<small class="binBay">${tr('Камера хранения · +1 место', 'Left luggage · +1 slot')}</small>` : ''}

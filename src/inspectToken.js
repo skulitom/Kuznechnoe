@@ -102,6 +102,7 @@ export function inspectToken({ panel, bag, equip, reduced }) {
   const track = disc.querySelector('.tagTrack')
   disc.classList.toggle('still', calm)
   disc.classList.toggle('unsealed', !!bag.tokenOpen)
+  const initialYaw = bag.tokenOpen && !bag.linked ? Math.PI : 0
   const strip = document.createElement('aside')
   strip.className = 'tokenAction'
   strip.setAttribute('role', 'status')
@@ -176,7 +177,8 @@ export function inspectToken({ panel, bag, equip, reduced }) {
   function draw(view) {
     if (disposed) return
     lastView = view
-    const { yaw, pitch, zoom, panX, panY } = view
+    const { pitch, zoom, panX, panY } = view
+    const yaw = view.yaw + initialYaw
     paper.style.transform = `translate(${panX * 100}%, ${panY * 100}%) scale(${zoom})`
     disc.style.transform = `rotateX(${-pitch}rad) rotateY(${yaw}rad)`
     clear = -Math.cos(yaw) * Math.cos(pitch) >= .7

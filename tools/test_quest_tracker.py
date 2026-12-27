@@ -47,7 +47,7 @@ def exercise(p):
         assert page.locator('#questTracker button span').inner_text() == 'Objectives'
         objectives(page, ['Investigate the meaning of the mysterious fax'])
 
-    tune_tv(p, read_fax)
+    line = tune_tv(p, read_fax, draw=True)
     assert not state(p)['watch']['noticed']
     objectives(p, ['Compare the date after waking'])
     p.click('#settings')
@@ -82,6 +82,7 @@ def exercise(p):
     p.click('[data-lift-slip]')
     until(p, "s.watch.noticed && s.phone.claim.stage==='sent'")
     assert '05:59' in p.inner_text('.returnUnder')
+    assert p.get_attribute('.returnUnder .carbonLabel path', 'd') == line
     assert p.locator('.unfolded .mineToken').is_visible()
     p.click('[data-fold]')
     p.keyboard.press('q')
