@@ -51,6 +51,34 @@ test('a town cannot restore unbounded, malformed, future or wrong-season footpri
   assert.equal(play.paws.prints.length, 0)
 })
 
+test('grass far from the camera keeps settling without repainting the new view', () => {
+  const trail = grassTrail(new T.Scene())
+  const s = { mode: 'walk', season: 1, x: 0, z: 0 }
+  const step = dt => trail.step(dt, s, {}, [], false)
+  step(.05)
+  s.x = .5
+  step(.05)
+  const first = trail.uniforms.bends.value[0]
+  assert.equal(first.z, 1)
+  s.x = 200
+  trail.draw([s], { x: 200, z: 0 })
+  for (let i = 0; i < 10; i++) assert.equal(step(.05), false)
+  assert.ok(first.z > 0 && first.z < 1)
+  // A fixed camera can be away from the player. Use the lens position
+  // and include a bend pressing a stem just inside the 18 m boundary.
+  trail.draw([s], { x: 0, z: 18.77 })
+  assert.equal(step(.05), true)
+  s.x += .5
+  assert.equal(step(.79), true)
+  assert.equal(step(.02), true, 'the last local stem straightens even with a distant bend left')
+  assert.equal(first.z, 0)
+  assert.equal(step(.1), false)
+  trail.draw([s], { x: 200, z: 0 })
+  assert.equal(step(.1), true)
+  assert.equal(step(1.4), true)
+  assert.equal(step(.05), false)
+})
+
 test('separate crossings wear a grassy path shared with friends, including under reduced motion', () => {
   const scene = new T.Scene(), { paths, step, uniforms } = grassTrail(scene)
   const s = { mode: 'walk', season: 1, x: 0, z: 0 }, friend = { x: 0, z: 0 }

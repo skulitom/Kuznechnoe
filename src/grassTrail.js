@@ -14,9 +14,10 @@ export function grassTrail(scene) {
   const row = count => ({ value: Array.from({ length: count }, () => new Vector3()) })
   const walkers = row(mostWalkers), bends = row(steps)
   const previous = new WeakMap(), paths = wornPaths(scene)
-  let count = 0, elapsed = 0
+  let count = 0, elapsed = 0, eye
 
-  function draw(people) {
+  function draw(people, position) {
+    eye = position
     let n = 0
     for (const p of people) {
       if (grounded(p)) walkers.value[n++].set(p.x, p.z, 1)
@@ -45,8 +46,17 @@ export function grassTrail(scene) {
 
   function step(dt, s, player, others, reduced) {
     const active = s.mode === 'walk' && s.season !== 3
-    const changed = count > 0
-    for (let i = 0; i < count; i++) bends.value[i].z -= dt / 1.35
+    // A link can move the camera to a different hillside before the
+    // grass has sprung back. Keep ageing every bend, but only request
+    // pictures within reach of parted() (18 m + .78 m around a stem).
+    let changed = false, settling = false
+    for (let i = 0; i < count; i++) {
+      const bend = bends.value[i]
+      bend.z -= dt / 1.35
+      if (eye && (eye.x - bend.x) ** 2 + (eye.z - bend.y) ** 2 > 19 ** 2) continue
+      changed = true
+      if (bend.z > 0) settling = true
+    }
     while (count && (!active || reduced || bends.value[0].z <= 0)) {
       const done = bends.value.shift()
       done.z = 0
@@ -58,7 +68,7 @@ export function grassTrail(scene) {
     // A short repaint after stopping lets the last stems spring back.
     if (paths.step(s, active && !(s.freshSnow > .55))) return true
     elapsed += dt
-    if (!changed || count && elapsed < 1 / 24) return false
+    if (!changed || settling && count && elapsed < 1 / 24) return false
     elapsed = 0
     return true
   }

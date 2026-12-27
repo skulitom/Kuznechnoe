@@ -632,7 +632,7 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
 
   function draw(camera, people = []) {
     const { x, y, z } = camera.position
-    trail.draw(people)
+    trail.draw(people, camera.position)
     const slope = viewSlope(camera, forward), winter = season.value.z > .5
     tend(x, z, slope)
     for (const plot of plots.values()) {
