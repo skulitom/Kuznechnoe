@@ -7,7 +7,7 @@ import { pioneerGable, pioneerHomes, pionerEaves } from '../src/pioneerHomes.js'
 
 const town = JSON.parse(readFileSync(new URL('../public/geo/town.json', import.meta.url)))
 
-function house(id) {
+function house(id, at = () => 0) {
   const [, ring] = town.buildings.find(([number]) => number === id)
   const sides = elevations(ring, town.architecture[id].entrances)
   const assets = Object.fromEntries([3, 10, 12, 14].map(n => ['pioner' + n, { userData: { size: [1500, 1000] } }]))
@@ -23,7 +23,7 @@ function house(id) {
     const handled = home.draw({
       id, sides, side, base: 0, eaves: pionerEaves.get(id) ?? 16,
       box: (...b) => boxes.push(b), local: (...p) => new Vector3(...p),
-      image() {}, at: () => 0, terrace() {}, shadow() {},
+      image() {}, at, terrace() {}, shadow() {},
     })
     for (const [, , , w, h, d] of boxes) assert.ok(w > 0 && h > 0 && d > 0)
     return { ...side, boxes, faces, rods, world, handled }
@@ -56,6 +56,24 @@ test('the four lower windows and cellar hatches on No. 10 leave both staircases 
   assert.equal(hatches.length, 2)
   for (const {u} of front.doors)
     for (const [x, , , w] of [...lower, ...hatches]) assert.ok(Math.abs(u - x) > w / 2 + 1.55)
+})
+
+test('both sides of each flight at No. 10 reach the slope and support the rails', () => {
+  const at = (x, d) => -.008 * x - .013 * d
+  const { boxes, faces, rods, doors } = house(183583318, at).find(w => w.doors.length)
+  for (const { u } of doors) {
+    const steps = boxes.filter(([x, , , w]) => x === u && w === 2.095)
+    for (const sign of [-1, 1]) {
+      const edge = u + sign * 1.55
+      const sides = faces.filter(ps => ps.every(p => Math.abs(p.x - edge) < .001))
+      assert.equal(sides.length, 2)
+      for (const [a, b] of sides) for (const p of [a, b]) assert.ok(p.y < at(p.x, p.z))
+      assert.ok(sides[0][3].z === 0 && sides[1][2].z > steps[0][5])
+      for (const [, y, , , h, d] of steps)
+        assert.ok(rods.some(([a, b]) => Math.abs(a.x - u - sign * .98) < .001 &&
+          Math.abs(a.z - d) < .001 && a.y <= y + h / 2 && b.y > y + .8))
+    }
+  }
 })
 
 test('No. 12 has nine street windows, two on the end and boarded gables up to the ridge', () => {
