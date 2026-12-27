@@ -1,3 +1,4 @@
+import { freightPaper } from './freightRide.js'
 import { boardingStub } from './benchTicket.js'
 import { tokenArt } from './tokenArt.js'
 import { ArrowRight, Check, Compass, Moon, Package, Stamp, Trash2, Zap } from 'lucide'
@@ -74,7 +75,7 @@ export function collectionNote(s, bag, icon, bearingTo, bins = []) {
   }
   if (s.benchFare === 'held') sent.unshift(row(tr('Обратный талон', 'Return ticket'),
     tr('Один рейс до весовой.', 'One ride to the quarry scales.')))
-  return sent.join('')
+  return freightPaper(s, bag, bins, bearingTo) + sent.join('')
 }
 
 export function postmarkButton(bag, icon) {

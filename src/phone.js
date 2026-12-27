@@ -263,7 +263,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, reduced, aid, returnTo, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
+export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, reduced, aid, returnTo, rideInParcel, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
   let page, basePage, reading, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
   // The same Lucide shapes recur in slots, actions and the live mirror.
@@ -1111,6 +1111,11 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
           root.querySelector('.dayLeads [data-focus-lead]') ?? root.querySelector('[data-today]')
         target.focus({ preventScroll: true })
         target.closest('li')?.scrollIntoView({ block: 'nearest' })
+        return
+      }
+      if (b.hasAttribute('data-freight-ride')) {
+        const problem = rideInParcel()
+        if (problem) b.closest('.freightLabel').querySelector('[data-freight-status]').textContent = problem
         return
       }
       if (b.dataset.return) {

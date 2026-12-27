@@ -548,6 +548,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let postmarks = readPostmarks(linked && data.postmarks)
   let matched = !!(postmarks.night && postmarks.express && data.matched === true)
   let bay = matched && railway === 3 && data.bay === true
+  let freight = bay && validStack(data.freight?.id, 1) && validSource(data.freight.source)
+    ? { id: data.freight.id, source: data.freight.source } : undefined
   const capacity = bay ? 5 : 4
   let morning
   if (story() && Number.isSafeInteger(data.morning?.lost) && data.morning.lost >= 0 && data.morning.lost <= supplies.length)
@@ -642,11 +644,14 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // the original order, quantity and collection point available for retry.
   function transfer(parcel, amount, dest) {
     const { id } = parcel, previous = parcels, past = delivered, before = stackSize(id), tracked = received.has(id)
-    const hadReceipt = receipt, previousMarks = postmarks
+    const hadReceipt = receipt, previousMarks = postmarks, previousBox = freight
     carry(id, amount, !!amount)
     if (amount && parcel.ready) {
       delivered = true
-      if (parcel.overnight) receipt = true
+      if (parcel.overnight) {
+        receipt = true
+        if (bay && !freight) freight = { id, source: parcel.source }
+      }
       // Older parcels can be ready with no record of the service used.
       if (parcel.overnight !== undefined) {
         const kind = parcel.overnight ? 'night' : 'express'
@@ -659,6 +664,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     delivered = past
     receipt = hadReceipt
     postmarks = previousMarks
+    freight = previousBox
     carry(id, before, tracked)
     return false
   }
@@ -973,6 +979,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...((postmarks.night || postmarks.express) && { postmarks: readPostmarks(postmarks) }),
       ...(matched && { matched }),
       ...(bay && { bay }),
+      ...(freight && { freight: { ...freight } }),
       ...(weighbill && { weighbill }),
       ...(benchTicket && !weighbill && { benchTicket }),
       ...(railway && { railway }),
@@ -1472,6 +1479,17 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get postmarks() { return readPostmarks(postmarks) },
     get matched() { return matched },
     get bay() { return bay },
+    get freight() { return freight && { ...freight } },
+    useFreight(source, gear) {
+      if (!active(gear) || !bay || !freight || source !== freight.source) return false
+      const previous = freight, known = learned.has('freight')
+      freight = undefined
+      learned.add('freight')
+      if (save(true)) return true
+      freight = previous
+      if (!known) learned.delete('freight')
+      return false
+    },
     matchPostmarks, claimBay,
     get weighbill() { return weighbill },
     get benchTicket() { return benchTicket },

@@ -20,6 +20,16 @@ dialog.glass.railwayLead {
   margin-bottom: 9px;
   font: bold 14px/1.35 monospace;
 }
+.railMark {
+  display: inline-flex;
+  vertical-align: middle;
+  color: #355371;
+  padding: 3px;
+  border: 3px double;
+  border-radius: 50%;
+  margin-right: 8px;
+  transform: rotate(-13deg);
+}
 .railTicket strong {
   font-size: 15px;
 }
@@ -240,10 +250,26 @@ dialog.glass.railwayLead {
   border-radius: 50%;
   box-shadow: inset 1px 3px 1px #2b1a0e;
 }
+.railSlot[data-issued] { grid-template-columns: 85px min(50%, 125px); gap: 10px; justify-content: center }
+.railSlot[data-issued] .boxStamp { width: 100%; transform: rotate(-5deg) }
 .railSlot[data-issued] .railBrass { transform: rotate(12deg) translateY(8px) }
 @media (prefers-reduced-motion: no-preference) {
   .railSlot [data-tag] { transition: transform .18s }
   .railSlot [data-tag]:hover { transform: translateY(7px) }
   .railSlot[data-issued] .railBrass { animation: takeBrass .36s ease-out }
   @keyframes takeBrass { from { transform: translateY(-19px) } }
+}
+@media (min-width: 560px) and (max-height: 520px) {
+  dialog.glass.railwayLead:has(.railSlot) { width: min(94vw, 640px); max-width: 94vw; padding: 14px }
+  .railPage:has(.railSlot) {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 8px 18px;
+    align-items: center;
+  }
+  .railPage:has(.railSlot) h2 { grid-column: 1 / -1; margin-bottom: 2px }
+  .railPage .railTicket:has(.railSlot) { grid-row: 2 / 4; padding: 8px }
+  .railPage:has(.railSlot) p { margin: 0; align-self: end }
+  .railPage:has(.railSlot) .pill { align-self: start }
+  .railSlot { height: 131px; margin-top: 10px }
 }

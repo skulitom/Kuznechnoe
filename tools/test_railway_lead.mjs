@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { play } from '../src/gameMode.js'
+import { boxStamp, freightLabel } from '../src/freightLabel.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { depot } from '../src/plazas.js'
 import { pocket } from '../src/pocket.js'
@@ -232,6 +233,7 @@ test('the owner can pull a tag at either window, once and only while still in re
     const what = find(at, bag).what
     openRailway({ s: at, bag, what, modal: view.modal, dialog: view.dialog, icon: () => '<svg/>' })
     assert.match(view.html, /data-tag/)
+    assert.doesNotMatch(view.html, /boxStamp/)
     return view.modal.querySelector('.railPage').querySelector('[data-tag]').onclick
   }
   const pull = open(s)
@@ -241,7 +243,42 @@ test('the owner can pull a tag at either window, once and only while still in re
   open(counter(1))()
   assert.ok(bag.bay)
   assert.match(view.html, /data-issued/)
+  assert.ok(view.html.includes(boxStamp()))
+  assert.doesNotMatch(view.html, /data-freight-ride/)
   assert.equal(find(counter(), bag), undefined)
   assert.equal(railwayTask(bag), null)
   assert.match(railwayNote(counter(), bag), /\+1/)
+})
+
+test('a matched parcel leaves its mark on the pass and a sound in the tray before claiming the tag', () => {
+  const bag = { ...registered, claim: { mark: 'moon' }, matched: false, railwayStep(step) { this.railway = step; return true } }
+  const view = desk()
+  const open = s => openRailway({ modal: view.modal, dialog: view.dialog, s, bag, what: find(s, bag).what, icon: () => '<svg/>' })
+  open(counter())
+  assert.doesNotMatch(view.html, /railMark|boxStamp/)
+  bag.matched = true
+  open(counter())
+  assert.match(view.html, /railMark/)
+  open(sign())
+  open(counter())
+  view.punch('ЧЕК')
+  assert.equal(bag.railway, 3)
+  assert.match(view.html, /railMark/)
+  assert.match(view.html, /звякнула/)
+  assert.doesNotMatch(view.html, /boxStamp|data-issued/)
+})
+
+test('the return label pairs the same seat with the item, bin, live bearing and a single boarding control', () => {
+  for (let i = 0; i < 2; i++) {
+    const label = freightLabel('027', 'A & B <toy>', '417 m · NE')
+    assert.ok(label.includes(boxStamp()))
+    assert.match(label, english ? /passenger seat/ : /пассажирское кресло/)
+    assert.match(label, /<s>A &amp; B &lt;toy&gt;<\/s>/)
+    assert.match(label, english ? /1 passenger · 1 ride/ : /1 пассажир · 1 рейс/)
+    assert.equal(label.match(/data-freight-ride/g).length, 1)
+    assert.match(label, /<button type="button" data-freight-ride>[\s\S]*027<small>417 m · NE<\/small>/)
+    assert.match(label, english ? /Ride back/ : /Ехать обратно/)
+    assert.match(label, /<small role="status" data-freight-status><\/small>/)
+    toggleLanguage()
+  }
 })

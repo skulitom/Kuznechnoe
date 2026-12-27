@@ -1,4 +1,5 @@
 import { claimSymbol } from './claimDesk.js'
+import { boxStamp } from './freightLabel.js'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
 import { depot, planCoordinates } from './plazas.js'
@@ -137,7 +138,8 @@ function punchPress(caption) {
     <button type="button" class="pill" data-clear>${tr('Новый бланк', 'New blank')}</button>`
 }
 
-function ticket(stage, puzzle) {
+function ticket(bag, icon, puzzle) {
+  const stage = bag.railway
   const date = stage === 1 ? tr('Туда · Вт 23:59', 'Outbound · Tue 23:59') : tr('Обратно · Вт 06:00', 'Return · Tue 06:00')
   const caption = tr('Кузнечное', 'Kuznechnoe') + ' · ' + date
   if (puzzle) return punchPress(caption)
@@ -149,12 +151,15 @@ function ticket(stage, puzzle) {
     ? tr('Багаж опознал вас. Проездной в разделе «Цели». Карта не нужна.',
       'Your luggage has identified you. Find your pass under Objectives. No map required.')
     : tr(...imprint)
+  const stamp = bag.matched && bag.claim?.mark && icon
+    ? `<span class="railMark" role="img" aria-label="${tr('Мой штамп с посылки', 'My parcel stamp')}">${claimSymbol(icon, bag.claim.mark, 20)}</span>` : ''
+  const clink = stage === 3 && bag.matched ? tr(' Под проездным звякнула бирка.', ' A tag clinked under the pass.') : ''
   return `<h2>${title}</h2>
-    <div class="railTicket"><div class="railDate">${caption}</div>
+    <div class="railTicket"><div class="railDate">${stamp}${caption}</div>
       ${stage === 1 ? outline() : stage === 2 ? overlay() : ''}
       <strong>${line}</strong>
     </div>
-    <p>${detail}</p>
+    <p>${detail}${clink}</p>
     <button type="button" class="pill accent" data-file>${file()}</button>`
 }
 
@@ -166,10 +171,10 @@ function baggage(bag, icon) {
     <div class="railDate">${tr('Кузнечное · Вт 05:59', 'Kuznechnoe · Tue 05:59')}</div>
     <strong>${tr('Пассажир · 1 место ручной клади', 'Passenger · 1 piece of hand luggage')}</strong>
     <div class="railSlot" ${bag.bay ? 'data-issued' : ''}>
-      ${bag.bay ? tag : `<button type="button" data-tag aria-label="${tr('Потянуть за бирку', 'Pull the tag')}">${tag}</button>`}
+      ${bag.bay ? tag + boxStamp() : `<button type="button" data-tag aria-label="${tr('Потянуть за бирку', 'Pull the tag')}">${tag}</button>`}
     </div></div>
-    ${bag.bay ? `<p>${tr('Посылка согласилась взять вас с собой. В каждом баке стало на одно место больше.',
-      'Your parcel has agreed to take you along. You have one more slot at every bin.')}</p>
+    ${bag.bay ? `<p>${tr('В каждом баке ещё одно место. Ночная почта вернёт коробку. Берегите голову.',
+      'You have one more slot at every bin. The night post returns the box. Mind your head.')}</p>
       <button type="button" class="pill accent" data-file>${file()}</button>`
     : `<p role="status">${tr('Владелец багажа · посылка', 'Owner of luggage · parcel')}</p>`}`
 }
@@ -186,7 +191,7 @@ export function openRailway({ s, bag, what, modal, dialog, blocked, sound, icon 
   sound?.('rustle')
   const puzzle = what.tray && bag.railway === 2
   function show() {
-    dialog(`<section class="railPage">${tag ? baggage(bag, icon) : ticket(bag.railway, puzzle && bag.railway === 2)}</section>`, 'railwayLead')
+    dialog(`<section class="railPage">${tag ? baggage(bag, icon) : ticket(bag, icon, puzzle && bag.railway === 2)}</section>`, 'railwayLead')
     const page = modal.querySelector('.railPage')
     modal.setAttribute('aria-label', page.querySelector('h2').textContent)
     return page

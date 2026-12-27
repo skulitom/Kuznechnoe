@@ -70,6 +70,9 @@ function observed(s, bag, keep) {
   note(bag.matched, 'bin', 'post-match', ['Место у окна', 'Window seat'],
     ['Совместил проколы. На стуле сидит моя посылка. На ней моя шапка. За окном касса в Кузнечном.',
       'I lined up the holes. My parcel is sitting in my seat, wearing my hat. Outside the window is the station ticket office.'])
+  note(knows('freight'), 'rail', 'freight', ['На обратном пути', 'Return freight'],
+    ['Посылку выдали мне. Пустую коробку отправили обратно в тот бак, откуда я её послал. Меня вписали в графу «Тара».',
+      'I collected my parcel. The empty box went back to the bin I sent it from. I travelled under “Packing materials”.'])
   note(bag.bay, 'rail', 'luggage', ['Ручная кладь', 'Hand luggage'],
     ['Касса записала меня в ручную кладь. В каждом баке появилось ещё одно место.',
       'The ticket office listed me as hand luggage. I have an extra slot in every bin.'])

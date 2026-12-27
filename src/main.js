@@ -239,6 +239,8 @@ import { binKey, collectionPanel, collectionStop, postmarkButton } from './colle
 import { notebookInsert, receiptPanel } from './routeSlip.js'
 import './routeSlip.css'
 import './collection.css'
+import { boardFreight, freightPaper } from './freightRide.js'
+import './freightLabel.css'
 import './postmarkDesk.css'
 import { openPostmarks } from './postmarkDesk.js'
 import { openClaim, claimLabel } from './claimDesk.js'
@@ -1563,7 +1565,19 @@ function switchMode(request, capture = true) {
 // Opening the map stops a slide or a hook pull. Check before it does,
 // then again when the walker asks to return.
 const returnBlocked = (ticket = false) => returnObstacle(s, player, aid?.status().health, fort?.carrying(), ticket)
-let blockedOnEntry, blockedInBag
+let blockedOnEntry, blockedInBag, freightBlocked
+function rideInParcel(blocked = freightBlocked) {
+  if (friends.waiting || turningDay) return
+  const ride = boardFreight(s, bag, collectionBins, player, friends.others, blocked || returnBlocked('freight'))
+  if (ride.error) return ride.error
+  modal.close()
+  travel({ ...ride.at, flashlight: s.flashlight })
+  s.passenger = { id: 'freight', source: ride.source, yaw: ride.at.yaw, left: 4 }
+  friends.moved(true)
+  ambience.forage('clunk', s)
+  tell(tr('Тара возвращена. Содержимое может выйти.', 'Packaging returned. Contents may disembark.'), 3800)
+}
+
 function returnTo(id, map = false) {
   if (friends.waiting || turningDay || (map ? !views.overWalk || s.mode !== 'map' : s.mode !== 'walk')) return
   const blocked = (map ? blockedOnEntry : blockedInBag) || returnBlocked()
@@ -2416,7 +2430,7 @@ function openCollection(bin, paid, reserved) {
       openCollection(bin, button.dataset.stamp, panel.querySelector('input[value=night]')?.checked)
       return
     }
-    const hadSlip = bag.receipt, hadExpress = !!bag.postmarks.express
+    const hadSlip = bag.receipt, hadExpress = !!bag.postmarks.express, hadBox = !!bag.freight
     const nightOnly = panel.querySelector('input[value=night]')?.checked === true
     if (id) {
       if (!bag.deposit(id, source, limit, gear, nightOnly)) return fail(tr('Отправление не принято. Припасы остались в сумке.',
@@ -2445,6 +2459,26 @@ function openCollection(bin, paid, reserved) {
     ambience.forage('clunk', bin)
     friends.moved(true)
     dirty = true
+    if (!hadBox && bag.freight) {
+      const label = freightPaper(s, bag, collectionBins)
+      if (label) {
+        const blocked = returnBlocked('freight')
+        const title = tr('Обратная тара', 'Returnable packaging')
+        dialog(`<section class="collectionPanel slipPrinter"><h2>${title}</h2>
+          <p>${tr('Посылка в сумке. Обратно коробка поедет с пассажиром.',
+            'Your parcel is in your bag. The empty box takes one passenger back.')}</p>
+          ${label}<button class="pill accent" data-keep-box>${tr('Оставить бирку в «Целях»', 'Keep tag in Objectives')}</button></section>`, 'collection')
+        modal.setAttribute('aria-label', title)
+        const keep = modal.querySelector('[data-keep-box]')
+        keep.focus({ preventScroll: true })
+        keep.onclick = () => modal.close()
+        modal.querySelector('[data-freight-ride]').onclick = () => {
+          const problem = rideInParcel(blocked || null)
+          if (problem) modal.querySelector('[data-freight-status]').textContent = problem
+        }
+        return
+      }
+    }
     tell(early ? tr('Уже доставлено. Заберите в другом баке. Ожидание отменено за ненадобностью.',
       'Delivered. Collect at any other bin. Waiting has been declared redundant.')
       : id && nightOnly ? tr('Ночная почта. Раньше утра не будить.', 'Night post. Do not disturb before dawn.')
@@ -3692,7 +3726,10 @@ function navigate(groundStep, preview) {
     dirty = true
   }
   function showPanel(html, kind) {
-    if (kind === 'phone' && s.watch) blockedInBag = returnBlocked()
+    if (kind === 'phone' && s.watch) {
+      blockedInBag = returnBlocked()
+      freightBlocked = bag.freight && returnBlocked('freight')
+    }
     dialog(html, kind)
     if (kind === 'phone') teacher.did('phone')
   }
@@ -3762,7 +3799,7 @@ function navigate(groundStep, preview) {
   inspectButton.innerHTML = icon(Scan, 23)
   inspectButton.setAttribute('aria-label', tr('Осмотреть', 'Inspect'))
   inspectButton.onclick = examine
-  phone = makePhone({ modal, bag, s, icon, preview, releaseMouse: cursor.release, inspectItem: inspector.open, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
+  phone = makePhone({ modal, bag, s, icon, preview, releaseMouse: cursor.release, inspectItem: inspector.open, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, reduced, aid, returnTo, rideInParcel, toggleFlashlight, flashlightButton, bins: () => collectionBins,
     gearChanged(sound) {
       if (sound) ambience.forage(sound, s, sound === 'rip' ? .32 : 1)
       s.pack = bag.pack

@@ -1,4 +1,5 @@
 import { heldItem } from './pocket.js'
+import { freightArrivalView } from './freightArrival.js'
 import { binReplyView } from './binReply.js'
 import { foldRoomView, chairView, arrivalView } from './foldRoom.js'
 import { hatchView } from './thermalHatches.js'
@@ -33,6 +34,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker) {
   const showWorks = quarryWorks(scene, floor, reduced, prepare)
   const showSurvey = surveyBoxView(scene, floor, prepare, reduced)
   const showShift = shiftReaderView(scene, floor, prepare, reduced)
+  const showBox = freightArrivalView(scene, reduced)
   const showReply = binReplyView(scene, reduced)
   const showToken = tokenView(scene, reduced)
   const showRailway = railwayClues(scene)
@@ -55,6 +57,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker) {
     showWorks(state, time)
     showShift(state, time)
     showReply(state)
+    showBox(state, time)
     showToken(state, time)
     showRailway(state, camera.position.y)
     showLuggage(state, camera.position.y)

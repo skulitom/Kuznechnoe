@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { pocket } from '../src/pocket.js'
+import { binKey, collectionNote } from '../src/collection.js'
+import { boardFreight, freightStop, freightPaper } from '../src/freightRide.js'
+import { play } from '../src/gameMode.js'
+
+const a = { i: 7, x: 1185.41, z: 114.23, y: .75, r: .32 }
+const b = { i: 15, x: 430.46, z: 22.25, y: .75, r: .32 }
+const from = binKey(a), dest = binKey(b)
+const s = { x: 430, z: 22, mode: 'walk', neural: true, overnight: { gear: true, limit: 1 } }
+const player = { start: () => ({}), surface: () => 0, stand: () => ({}),
+  waterAt: () => false, wallAt: () => false, blockedAt: () => false }
+const postmarks = { night: { id: 'alenka', source: from, dest }, express: { id: 'buratino', source: dest, dest: from } }
+function file(extra = {}) {
+  let data = JSON.stringify({ issued: true, neural: true, receipt: true, postmarks,
+    matched: true, railway: 3, bay: true, food: { alenka: 2, buratino: 1 }, ...extra })
+  const storage = { getItem: () => data, setItem(_, value) {
+    if (storage.full) throw Error('disk full')
+    data = value
+  } }
+  return { storage, load: () => pocket(undefined, () => storage, null) }
+}
+
+test.beforeEach(() => play('tuesday'))
+test.afterEach(() => play('explore'))
+
+test('only a collected overnight parcel with the luggage tag earns a ride, never a recall or an express delivery', () => {
+  for (const tag of [false, true]) {
+    const { load } = file({ bay: tag })
+    let bag = load()
+    assert.ok(bag.deposit('alenka', from) && bag.collect(from, 'alenka'))
+    assert.ok(!bag.freight)
+    assert.ok(bag.deposit('buratino', from) && bag.expedite() && bag.collect(dest, 'buratino'))
+    assert.ok(!bag.freight)
+    assert.ok(bag.deposit('alenka', from))
+    bag.nextDay()
+    bag = load()
+    assert.ok(!bag.freight && !bag.collect(from, 'alenka'))
+    assert.ok(bag.collect(dest, 'alenka'))
+    assert.equal(bag.portions('alenka'), 2)
+    assert.deepEqual(load().freight, tag ? { id: 'alenka', source: from } : undefined)
+  }
+})
+
+test('a saved box stays personal, survives dawn and another shipment, then returns once to its original opening', () => {
+  const { load, storage } = file()
+  let bag = load()
+  const peer = file().load()
+  assert.ok(bag.deposit('alenka', from) && bag.deposit('buratino', dest))
+  bag.nextDay()
+  storage.full = true
+  assert.ok(!bag.collect(dest, 'alenka') && !bag.freight)
+  storage.full = false
+  assert.ok(bag.collect(dest, 'alenka') && bag.collect(from, 'buratino'))
+  assert.deepEqual(bag.freight, { id: 'alenka', source: from })
+  bag.freight.source = dest
+  bag.nextDay()
+  bag = load()
+  assert.equal(freightStop(s, bag, [b, a]), a)
+  assert.match(collectionNote(s, bag, () => '', () => '755 m', [b, a]), /008.*755 m/)
+  assert.ok(!freightPaper(s, peer, [a, b]) && !peer.useFreight(from))
+  const ride = (who = player) => boardFreight(s, bag, [a, b], who, [])
+  assert.ok(!bag.useFreight(dest))
+  assert.ok(boardFreight({ ...s, x: a.x, z: a.z }, bag, [a], player, []).error)
+  assert.ok(boardFreight(s, bag, [a], player, [], 'blocked').error)
+  assert.ok(ride({ start: () => ({ error: 'busy' }) }).error)
+  assert.ok(bag.clip('ear', null))
+  assert.ok(ride().error && !bag.useFreight(from))
+  assert.ok(bag.clip('ear', 'token'))
+  storage.full = true
+  assert.ok(ride().error && !bag.knows('freight') && load().freight)
+  storage.full = false
+  const { at, source } = ride()
+  assert.equal(source, from)
+  assert.ok(Math.hypot(a.x - at.x, a.z - at.z) < 2)
+  assert.ok(!load().freight && load().knows('freight') && ride().error)
+})
+
+test('coordinates alone cannot create a route, and Explore never has a return label', () => {
+  const freight = { id: 'alenka', source: from }
+  for (const extra of [{ bay: false }, { railway: 2 }, { matched: false }, { postmarks: {} },
+    { freight: { id: 'unknown', source: from } }, { freight: { id: 'alenka', source: '12,34' } }]) {
+    const bag = file({ freight, ...extra }).load()
+    assert.equal(freightPaper(s, bag, [a]), '')
+    assert.ok(boardFreight(s, bag, [a], player, []).error)
+  }
+  const bag = file({ freight }).load()
+  play('explore')
+  assert.equal(freightPaper(s, bag, [a]), '')
+  assert.ok(boardFreight(s, bag, [a], player, []).error)
+})
