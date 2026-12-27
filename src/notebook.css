@@ -134,3 +134,62 @@ dialog.glass.notebook:not([open]) {
     animation: none;
   }
 }
+
+/* A folded half-sheet tucked under the notebook heading. */
+.notebook .sketchSlip {
+  margin: 0 19px 4px 55px;
+  flex: none;
+  font: 14px/1.35 'Onest Variable', sans-serif;
+  color: #49381c;
+}
+.notebook .sketchSlip button {
+  min-height: 33px;
+  padding: 5px 10px;
+  background: #f6dd97;
+  border-radius: 4px 8px 4px 4px;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+}
+.notebook [data-sketch-toggle] span { font-size: 17px; margin-right: 6px }
+.notebook [data-sketch-toggle][aria-expanded=true] { border-bottom-left-radius: 0; border-bottom-right-radius: 0 }
+.notebook .sketchPaper {
+  background: linear-gradient(-45deg, transparent 11px, #dab96f 11px 22px, #fff2c9 22px);
+  filter: drop-shadow(1px 3px 2px #684f2d26);
+  border-top: 1px dashed #ceb16a;
+  padding: 10px 21px 12px 12px;
+  max-height: 32dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.notebook .sketchChoices { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px }
+.notebook .sketchChoices button { border: 1px solid #674e2355; background: #ffffff78; font-size: 13px }
+.notebook .sketchSlip button:is(:hover,:focus-visible) { background: #ffe7aa; outline: 2px solid #886329 }
+.notebook .sketchSlip small { display: block; font-size: 13px; margin-top: 5px }
+.notebook [data-sketch-note] { color: #8b3a22 }
+.notebook [data-sketch-note]:empty { display: none }
+.notebook [data-sketch-saved] strong { display: block; margin-top: 5px }
+.notebook [data-sketch-saved], .notebook [data-sketch-recipe] { display: flex; gap: 10px; align-items: center }
+.notebook .sketchPaper .craftArt { width: 64px; height: 64px; flex: none }
+.notebook .sketchHalf {
+  flex: none;
+  display: flex;
+  overflow: hidden;
+  width: 37px;
+  background: #fffdf5;
+  border-radius: 3px;
+  rotate: -5deg;
+  clip-path: polygon(0 0, 100% 0, 86% 18%, 100% 43%, 92% 64%, 100% 77%, 90% 100%, 0 100%);
+}
+.notebook .sketchHalf.right {
+  justify-content: flex-end;
+  rotate: 5deg;
+  clip-path: polygon(100% 0, 10% 0, 0 18%, 12% 43%, 4% 64%, 12% 77%, 0 100%, 100% 100%);
+}
+.notebook .sketchHalf .craftArt { filter: grayscale(1) sepia(.35); opacity: .82 }
+@media (max-width: 480px), (max-height: 520px) {
+  .notebook .sketchSlip { margin-inline: 22px 14px; font-size: 13px }
+  .notebook .sketchPaper { padding-top: 6px; padding-bottom: 8px }
+  .notebook .sketchSlip button { padding: 4px 7px }
+}

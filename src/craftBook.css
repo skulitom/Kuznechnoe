@@ -376,3 +376,28 @@ dialog.glass.phone:has([data-page=craft]) {
   .phone .craftHead:has([data-ready-only]) h2 { font-size: 15px; letter-spacing: -.025em }
   .craftHead [data-ready-only] b { padding-inline: 4px }
 }
+
+.phone .sketchLead { color: #ffd78f; font-weight: 550 }
+.craftHints { margin: -3px 0 14px; font-size: 13px }
+.craftEmpty + .craftHints { margin: 16px 0 0 }
+.craftHints summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  cursor: pointer;
+  color: #ffd78f;
+  font-weight: 600;
+}
+.craftHints summary::after { content: '⌄'; margin-left: 2px }
+.craftHints[open] summary::after { transform: rotate(180deg) }
+.craftHints p { margin: 7px 0; max-width: 64ch }
+.phone .craftHints button {
+  display: inline-flex;
+  gap: 5px;
+  font-size: 13px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  color: var(--highlight);
+  background: #a5ece413;
+}

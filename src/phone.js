@@ -161,6 +161,7 @@ import { quarryDistance } from './quarry.js'
 import { Mushroom } from './mushroomIcon.js'
 import { Sled } from './sledIcon.js'
 import { tops } from './summitPlan.js'
+import { sketchLead } from './summitSketch.js'
 
 // Lucide has no snake.
 const Snake = [['path', { d: 'M3 20h10.5a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7H15' }], ['path', { d: 'M15 4h2.2a2 2 0 0 1 0 4H15z' }], ['path', { d: 'M19.2 6H21' }]]
@@ -495,7 +496,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     ${list.map(top => {
       const done = bag.signed.has(top.id)
       return `<div class="entry top ${done ? 'earned' : ''}"><i>${icon(done ? NotebookPen : FlagTriangleRight, 20)}</i>
-        <div><b>${text(top.name)}</b><small>${tr('высота ', 'height ')}${metres(level(top.x, top.z))}${done ? tr(' · подпись\u00a0есть', ' · signed') : ''}${walking ? `<br><span data-top="${top.id}"></span>` : ''}</small></div>
+        <div><b>${text(top.name)}</b><small>${tr('высота ', 'height ')}${metres(level(top.x, top.z))}${done ? tr(' · подпись\u00a0есть', ' · signed') : ''}${walking ? `<br><span data-top="${top.id}"></span>` : ''}${sketchLead(top.id, bag)}</small></div>
         ${mapped() ? `<button data-peak="${top.id}">${icon(MapPinned, 15)}${tr('На карте', 'On the map')}</button>` : ''}</div>`
     }).join('')}
     <div class="tip">${icon(NotebookPen, 17)}${tr('На каждой вершине стоит тур, в нём коробка с тетрадью. Распишитесь и положите на место.', 'Every top has a cairn with a tin in it, and a notebook in the tin. Sign it and put it back.')}</div>`

@@ -180,17 +180,19 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
   host.innerHTML = `<button data-combine aria-label="${title}" aria-keyshortcuts="C" title="${title} · C"
     aria-expanded="false">${icon(Combine, 19)}<span>${title} · C</span></button>`
   const toggle = host.firstElementChild
-  let menu, observer, page, pages, selected, choices, covered
+  let menu, observer, frame, page, pages, selected, choices, covered, feedback
   const active = () => panel.isConnected && panel.closest('dialog')?.open && panel.dataset.item === id
   const turn = by => {
     if (page + by < 0 || page + by >= pages) return
     page += by
     selected = null
+    feedback = ''
     draw()
   }
   function dismiss() {
     if (!menu) return
     observer.disconnect()
+    cancelAnimationFrame(frame)
     menu.remove()
     menu = null
     for (const sibling of covered) sibling.inert = false
@@ -230,7 +232,8 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
     else if (selected) {
       status.textContent = selected.name + (selected.back ?
         tr(' · В карманы — ', ' · To pockets — ') + inspectionName(selected.back) : ' → ' + selected.result)
-    } else status.textContent = choices.some(item => item.action)
+    } else if (feedback) status.textContent = feedback
+    else status.textContent = choices.some(item => item.action)
       ? tr('С чем соединить?', 'Choose an item to combine.')
       : choices[0]?.trace ?? tr('Подходящих вещей при себе нет.', 'Nothing you have fits.')
   }
@@ -238,6 +241,7 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
     if (menu || !active()) return
     page = 0
     selected = null
+    feedback = ''
     choices = combineChoices(s, bag, id, combine)
     menu = document.createElement('div')
     menu.className = 'combineShade'
@@ -270,6 +274,7 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
       if ('pairPrev' in data) return turn(-1)
       if ('pairNext' in data) return turn(1)
       if (data.pair) {
+        feedback = ''
         selected = choices.find(item => item.id === data.pair && item.action)
         for (const row of menu.querySelectorAll('[data-pair]')) row.setAttribute('aria-pressed', String(row === button))
         describe()
@@ -283,13 +288,19 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
         }
         selected = null
         choices = combineChoices(s, bag, id, combine)
-        draw()
-        menu.querySelector('[role=status]').textContent = experiment ?
+        feedback = experiment ?
           tr('Не получилось. Материалы не потрачены.', 'No luck. No materials used.') :
           tr('Не получилось. Проверьте вещи.', 'Couldn’t fit that. Check your items.')
+        draw()
       }
     }
-    observer = new ResizeObserver(draw)
+    // Showing or hiding the page controls changes the list's own height.
+    // Let layout settle before redrawing in response to that change.
+    draw()
+    observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(draw)
+    })
     observer.observe(menu.querySelector('.combineList'))
     menu.querySelector('[data-pair-close]').focus({ preventScroll: true })
   }

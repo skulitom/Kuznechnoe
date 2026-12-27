@@ -40,6 +40,7 @@ import { dialMenu } from './dialMenu.js'
 import { mapperId } from './mapperPlan.js'
 import { mapEquipped, returnLanding, returnObstacle, returnStop, summitStops } from './returnVisit.js'
 import { notebookPage } from './notebookPage.js'
+import { insertSketch } from './summitSketch.js'
 import { discoveryList } from './fieldNotes.js'
 import { topOf } from './summitPlan.js'
 import { looseRock } from './looseRock.js'
@@ -2995,6 +2996,7 @@ function writeNotebook(by) {
   // Whoever is reading further up stays there while a friend writes.
   const place = by === 'friend' && page.scrollTop + page.clientHeight < page.scrollHeight - 8 ? page.scrollTop : null, reading = !!page && document.activeElement === page
   held.innerHTML = notebookPage({ top, level: player.surface(top.x, top.z), entries: summits.entries(id), mine: summits.mine, ready: summits.ready(id), named: !!tuning.name })
+  insertSketch(held, id, bag, () => readingNotebook() && !turningDay && !friends.waiting, kind => ambience.forage(kind, s))
   if (onFoot() && id === 'cliff' && bag.neural) {
     const expanded = held.dataset.carbonOpen === 'yes'
     held.querySelector('h2').insertAdjacentHTML('afterend', '<div class="paperFold">' + notebookInsert(expanded) + '</div>')

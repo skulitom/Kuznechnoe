@@ -7,7 +7,9 @@ import { play } from '../src/gameMode.js'
 import { combineChoices, joinPair } from '../src/inspectCombine.js'
 import { pocket } from '../src/pocket.js'
 import { sketches, sketchPairs } from '../src/summitRiddles.js'
-import { oldEntries } from '../src/summitPlan.js'
+import { oldEntries, topOf } from '../src/summitPlan.js'
+import { sketchLead, sketchSlip } from '../src/summitSketch.js'
+import { english, toggleLanguage } from '../src/language.js'
 
 const bottle = 'rest-buratino', tin = 'rest-sgush', foil = 'rest-alenka', pack = 'rest-kirieshki'
 const tools = { fins: [bottle, pack, bottle], scope: [tin, 'rest-honey', foil], guard: [tin, foil, 'rest-smetana'] }
@@ -123,4 +125,41 @@ test('invalid answers and forged pins do not teach hidden recipes', () => {
   assert.equal(bag.knowsRecipe('fins'), false)
   assert.equal(bag.partsRoll().reserved.size, 0)
   assert.deepEqual([0, 1, 2].map(lensLimit), [12, 9, 6])
+})
+
+test('the pencil marks follow the missing half and keep each design hidden in both languages', t => {
+  const initial = english
+  t.after(() => { if (english !== initial) toggleLanguage() })
+  for (const lang of [0, 1]) {
+    if (english !== !!lang) toggleLanguage()
+    const { bag, load } = kit('explore')
+    const page = () => craftBook(s, bag, icon)
+    assert.match(page(), /data-app="summits"/)
+    assert.equal(sketchSlip('cliff', bag, true), '')
+    assert.equal(sketchLead('highest', bag), '')
+    for (const [project, [one, two]] of Object.entries(sketchPairs)) {
+      const name = craftStep(project, 1).name[lang]
+      const title = topOf(two).name[lang]
+      assert.ok(!page().includes(name))
+      assert.ok(!sketchSlip(one, bag, false).includes(sketches[one].question[lang]))
+      for (const top of [one, two]) {
+        const slip = sketchSlip(top, bag, true)
+        assert.ok(!slip.includes(name))
+        assert.ok(slip.includes(sketches[top].question[lang]))
+        assert.equal(slip.match(/data-sketch-answer=/g).length, 3)
+        assert.ok(sketches[top].choices.every(choice => slip.includes(choice[lang])))
+      }
+      assert.ok(bag.answerSketch(one, sketches[one].answer))
+      assert.ok(sketchLead(one, load()).includes(title))
+      assert.ok(sketchSlip(one, load(), true).includes(title))
+      assert.ok(!sketchSlip(one, bag, true).includes(name))
+      assert.ok(bag.answerSketch(two, sketches[two].answer))
+      assert.ok(page().includes(name))
+      for (const top of [one, two]) {
+        assert.equal(sketchLead(top, bag), '')
+        assert.ok(sketchSlip(top, load(), true).includes(name))
+      }
+    }
+    assert.doesNotMatch(page(), /class="craftHints"/)
+  }
 })
