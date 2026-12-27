@@ -12,3 +12,8 @@ export const garments = {
   jeans: { slot: 'bottom', name: ['Синие джинсы', 'Blue jeans'], price: 18_750, color: 0x55708f },
   trousers: { slot: 'bottom', name: ['Брюки в цветочек', 'Floral trousers'], price: 12_500, color: 0x2d2f36 },
 }
+
+export const originals = {
+  top: { slot: 'top', name: ['Своя куртка', 'Original jacket'], art: 'coat' },
+  bottom: { slot: 'bottom', name: ['Свои брюки', 'Original trousers'], art: 'legs' },
+}

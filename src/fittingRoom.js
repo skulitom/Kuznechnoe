@@ -1,8 +1,8 @@
-import { ArrowLeft, Check, LockKeyhole, Rotate3D, Wallet } from 'lucide'
+import { Check, Rotate3D, Wallet } from 'lucide'
 import { inClothes } from './clothesPlan.js'
 import { equipmentPortrait, garmentArt } from './equipmentPortrait.js'
 import { story } from './gameMode.js'
-import { bottomIds, garments, topIds } from './garments.js'
+import { bottomIds, garments, originals, topIds } from './garments.js'
 import { tr } from './language.js'
 import { money } from './money.js'
 import { helmets } from './powerHousePlan.js'
@@ -10,25 +10,16 @@ import { previewWalker } from './previewWalker.js'
 import { resistanceNote } from './resistance.js'
 import { canChangeShoes } from './shoes.js'
 
-const originals = {
-  top: { slot: 'top', name: ['Своя куртка', 'Original jacket'], art: 'coat' },
-  bottom: { slot: 'bottom', name: ['Свои брюки', 'Original trousers'], art: 'legs' },
-}
-
-// The shop opens on the hanger under the crosshair. The same wardrobe in
-// the phone lets you change anywhere, but only the shop can sell a piece.
-export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearChanged, leave }) {
-  let selected = garment ?? s.top ?? s.bottom ?? 'top'
-  const shop = !!garment
+export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearChanged }) {
+  let selected = garment
   const label = id => tr(...(garments[id] ?? originals[id]).name)
-  const heading = shop ? tr('Одежда +', 'Odezhda +') : tr('Гардероб', 'Wardrobe')
+  const heading = tr('Одежда +', 'Odezhda +')
   const rail = (part, group, name) => `<fieldset><legend>${name}</legend><div class="rail">
     ${[part, ...group].map(id => `<button data-garment="${id}" aria-label="${label(id)}" title="${label(id)}">
       ${garmentArt(originals[id]?.art ?? id, slot())}
       <span class="stitch"></span></button>`).join('')}
   </div></fieldset>`
   root.innerHTML = `<div class="fittingHead">
-      ${shop ? '' : `<button data-unfit aria-label="${tr('Назад', 'Back')}">${icon(ArrowLeft, 19)}</button>`}
       <h2>${heading}</h2>
       ${story() ? `<span class="balance">${icon(Wallet, 16)} <b></b></span>` : ''}
     </div>
@@ -62,20 +53,19 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
   function show() {
     const item = garments[selected] ?? originals[selected], part = item.slot
     const owned = !!item.art || bag.ownsGarment(selected), on = worn(part) === selected
-    const buy = !owned && shop && story()
+    const buy = !owned && story()
     const short = buy && item.price > bag.roubles ? money(item.price - bag.roubles) : ''
     if (balance) balance.textContent = money(bag.roubles)
     for (const tile of root.querySelectorAll('[data-garment]')) {
       const id = tile.dataset.garment
       const equipped = worn('top') === id || worn('bottom') === id
       const locked = !originals[id] && !bag.ownsGarment(id)
-      const price = locked && shop && story() ? money(garments[id].price) : ''
+      const price = locked && story() ? money(garments[id].price) : ''
       tile.setAttribute('aria-label', price ? label(id) + ' · ' + price : label(id))
       tile.setAttribute('aria-pressed', id === selected)
       tile.classList.toggle('priced', !!price)
       tile.classList.toggle('equipped', equipped)
-      tile.querySelector('span').innerHTML = equipped ? icon(Check, 12)
-        : locked && !shop ? icon(LockKeyhole, 11) : price
+      tile.querySelector('span').innerHTML = equipped ? icon(Check, 12) : price
     }
     pose.top = s.top
     pose.bottom = s.bottom
@@ -85,21 +75,19 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
     root.querySelector('.fittingDetail h3').textContent = label(selected)
     root.querySelector('.fittingDetail strong').textContent = story() && !item.art ? tr(...resistanceNote(selected)) : ''
     const available = canChangeShoes(s)
-    note.textContent = !owned && !shop ? tr('Магазин «Одежда +» на Юбилейной, 3.', 'Visit Odezhda + at 3 Yubileynaya.')
-      : !available ? tr('Переоденься, стоя на земле.', 'Stand on the ground to change clothes.')
+    note.textContent = !available ? tr('Переоденься, стоя на земле.', 'Stand on the ground to change clothes.')
       : short ? tr(`Не хватает ${short}. Ищи купюры или сдавай пустую тару.`,
         `You need ${short} more. Find banknotes or recycle empties.`)
       : s.canvas && part === 'top' ? tr('Верх виден без брезентовой куртки. Сними её в инвентаре.', 'Your canvas jacket covers this top. Take it off in Inventory.')
-      : buy ? tr('Покупка останется в гардеробе и завтра.', 'Yours to keep, even after midnight.')
+      : buy ? tr('Покупка останется у тебя и завтра.', 'Yours to keep, even after midnight.')
       : on ? tr('Выбери другую вещь, чтобы примерить её.', 'Select another piece to try it on.')
-      : tr('Можно вернуться к прежней одежде в гардеробе.', 'You can change back in your wardrobe.')
-    action.disabled = on || !available || !!short || !owned && !shop
-    action.textContent = on ? tr('Надето', 'Wearing') : !owned && !shop ? tr('В магазине', 'In store') + (story() ? ' · ' + money(item.price) : '')
+      : tr('Переодеться можно в инвентаре.', 'You can change clothes in Inventory.')
+    action.disabled = on || !available || !!short
+    action.textContent = on ? tr('Надето', 'Wearing')
       : buy ? tr('Купить и надеть', 'Buy & wear') + ' · ' + money(item.price)
       : tr('Надеть', 'Wear')
   }
 
-  root.querySelector('[data-unfit]')?.addEventListener('click', leave)
   for (const tile of root.querySelectorAll('[data-garment]')) {
     tile.onclick = () => {
       selected = tile.dataset.garment
@@ -109,7 +97,7 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
   action.onclick = () => {
     const item = garments[selected] ?? originals[selected]
     const purchase = !item.art && !bag.ownsGarment(selected)
-    if (!canChangeShoes(s) || purchase && (!shop || !inClothes(s.x, s.z))) return
+    if (!canChangeShoes(s) || purchase && !inClothes(s.x, s.z)) return
     const ok = purchase ? bag.buyGarment(selected) : bag.wearGarment(item.slot, item.art ? null : selected)
     show()
     if (!ok) {
@@ -121,5 +109,5 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
   }
   show()
   root.querySelector('[aria-pressed=true]').focus({ preventScroll: true })
-  return { dispose: mirror.dispose, leave }
+  return { dispose: mirror.dispose }
 }

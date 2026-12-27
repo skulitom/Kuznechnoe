@@ -1,30 +1,3 @@
-.phoneTitle button[data-wardrobe] {
-  width: auto;
-  margin-left: auto;
-  margin-right: 43px;
-  padding-inline: 11px;
-  gap: 6px;
-  border-radius: 20px;
-  color: #97ecdc;
-  font-size: 14px;
-}
-.phoneTitle:has([data-today]) button[data-wardrobe] { margin-right: 0 }
-.phoneTitle button[data-wardrobe] + [data-today] { margin-left: 0 }
-@media (max-width: 839px), (max-height: 559px) {
-  .phoneTitle button[data-wardrobe] { padding: 0; width: 32px; height: 32px }
-  .phoneTitle button[data-wardrobe] span { display: none }
-  .phoneTitle:has([data-wardrobe]) { padding-inline: 10px; gap: 5px }
-  .phoneTitle:has([data-wardrobe]) h2 { font-size: 16px }
-}
-@media (pointer: coarse) {
-  .phoneTitle button[data-wardrobe] + [data-today] { margin-right: 49px }
-}
-@media (max-width: 355px) {
-  .screen[data-page=inventory] .phoneTitle:has([data-wardrobe]) { gap: 4px; padding-inline-start: 7px }
-  .phoneTitle button[data-wardrobe] + [data-today] { padding-inline: 4px }
-  .screen[data-page=inventory] .phoneTitle:has([data-wardrobe]) h2 { font-size: 14px }
-}
-
 dialog.glass.phone:has([data-page=wardrobe]) {
   width: min(754px, 95vw);
   height: fit-content;
@@ -54,7 +27,6 @@ dialog.phone:has([data-page=wardrobe])::backdrop {
   border-bottom: 1px solid #bdd9da26;
   gap: 12px;
 }
-.fittingHead button { width: 34px; height: 34px; border-radius: 50%; background: #06192244 }
 .phone .fittingHead h2 { font-size: 23px }
 .fittingHead .balance {
   margin-left: auto;
@@ -220,5 +192,4 @@ dialog.phone:has([data-page=wardrobe])::backdrop {
 @media (max-width: 355px) {
   .phone .fittingHead h2 { font-size: 16px }
   .fittingHead .balance { font-size: 14px; gap: 4px }
-  .fittingHead:has([data-unfit]) .balance svg { display: none }
 }

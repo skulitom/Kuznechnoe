@@ -4044,7 +4044,7 @@ function navigate(groundStep, preview) {
   // Escape puts away an open menu or question before it leaves the desk.
   modal.addEventListener('cancel', e => usingComputer() && pc.back() && e.preventDefault())
   modal.addEventListener('cancel', e => {
-    if (phone.isOpen() && (phone.page === 'wardrobe' || phone.page === 'craft') && phone.back()) e.preventDefault()
+    if (phone.isOpen() && phone.page === 'craft' && phone.back()) e.preventDefault()
   })
   modal.addEventListener('close', () => {
     if (modal.classList.contains('computer')) {

@@ -50,7 +50,6 @@ import {
   TrainFront,
   Armchair,
   ChevronLeft,
-  Shirt,
   Hammer,
   Wallpaper,
   Sparkles,
@@ -323,7 +322,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       else if (active.dataset.shoes) focus = '[data-shoes="' + active.dataset.shoes + '"]'
       else if (active.closest('.mirrorWear')) {
         const row = active.closest('.mirrorWear')
-        const key = ['clip', 'layer', 'light', 'draw', 'inspect', 'use', 'examine', 'put'].find(k => active.hasAttribute('data-' + k))
+        const key = ['clip', 'layer', 'piece', 'light', 'draw', 'inspect', 'use', 'examine', 'put'].find(k => active.hasAttribute('data-' + k))
         focus = detail(row) + (key ? ' [data-' + key + '="' + active.getAttribute('data-' + key) + '"]' : ' summary')
       } else focus = '[data-bandage]'
     }
@@ -780,12 +779,11 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       return
     }
     if (view === 'wardrobe') {
-      fitting = fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearChanged,
-        leave: () => garment ? modal.close() : render('inventory', '[data-wardrobe]') })
+      fitting = fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearChanged })
       return
     }
     // After visiting Home, even an app first opened by a shortcut goes back here.
-    if (home || basePage === 'wardrobe' && view === 'inventory') basePage = view
+    if (home) basePage = view
     const cheatTitle = tr('Читы', 'Cheats')
     const title = home ? tr('Кузнечное', 'Kuznechnoe') : view === 'cheats' ? cheatTitle : view === 'wallpaper' ? tr('Обои', 'Wallpaper') : apps[view][0]
     const steps = amount(bag.steps)
@@ -814,8 +812,6 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       : `${view === 'wallpaper' ? lakeWallpaper(bag.wallpaper) : ''}<div class="phoneTitle">
          <button data-app="home" aria-label="${tr('Назад', 'Back')}">${icon(ChevronLeft, 22)}</button>
          <h2>${planning ? objectivesTitle() : title}</h2>
-         ${view === 'inventory' && !planning ? `<button data-wardrobe aria-label="${tr('Гардероб', 'Wardrobe')}">
-           ${icon(Shirt, 18)}<span>${tr('Гардероб', 'Wardrobe')}</span></button>` : ''}
          ${view === 'inventory' && s.watch && s.overnight ? `<button data-today aria-pressed="${planning}">
            ${planning ? icon(Backpack, 16) + title : icon(ListChecks, 16) + objectivesTitle()}</button>` : ''}
        </div>
@@ -937,7 +933,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     return true
   }
   function open(view = 'home', garment) {
-    if (isOpen()) return render(view, view === 'inventory' ? '.slot[aria-pressed=true]' : undefined)
+    if (view === 'wardrobe' && !garment) return
+    if (isOpen()) return render(view, view === 'inventory' ? '.slot[aria-pressed=true]' : undefined, garment)
     if (modal.open) return
     if (view === 'cookbook') {
       reading = 'cookbook'
@@ -1008,7 +1005,6 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     root.onclick = (event) => {
       const b = event.target.closest('button')
       if (!b || b.closest('.cardNav')) return
-      if (b.hasAttribute('data-wardrobe')) return render('wardrobe')
       if (b.hasAttribute('data-craft')) return render('craft')
       if (b.hasAttribute('data-craft-back')) return back()
       if (b.hasAttribute('data-ready-only')) {
@@ -1282,6 +1278,15 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         modal.close()
         return toggleItem(b.dataset.draw)
       }
+      if (b.dataset.piece) {
+        const { outfit, piece } = b.dataset
+        if (!canChangeShoes(s) || b.getAttribute('aria-pressed') === 'true' || !bag.wearGarment(outfit, piece === outfit ? null : piece)) return
+        const row = b.closest('.mirrorWear')
+        row.open = false
+        gearChanged?.('rip')
+        render('inventory', detail(row) + ' summary')
+        return
+      }
       if (b.dataset.layer) return applyWear(b.dataset.layer, bag.layer(b.dataset.layer) ? null : b.dataset.layer)
       if (b.hasAttribute('data-bandage')) {
         if (aid?.bandage()) reflect()
@@ -1485,10 +1490,6 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         reading = undefined
         render('craft', `[data-read="${book}"]`)
       } else render('inventory', '[data-craft]')
-      return true
-    }
-    if (fitting) {
-      fitting.leave()
       return true
     }
     if (closeActions()) return true

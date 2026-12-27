@@ -159,7 +159,7 @@ test('wearable slots leave empty spaces visible and only offer gear the walker o
   assert.match(start, /aria-keyshortcuts="V"/)
   assert.equal(start.match(/data-wear=/g).length, 12)
   assert.match(start, /Head · Pom-pom hat/)
-  for (const name of ['Back', 'Map', 'Coat', 'Hands', 'Legs', 'Feet']) assert.ok(start.includes(name + ' · Empty'))
+  for (const name of ['Back', 'Map', 'Top', 'Hands', 'Legs', 'Feet']) assert.ok(start.includes(name + ' · Empty'))
   assert.doesNotMatch(start, /substation|campfire|Odezhda|Yubileynaya|Map of Tomorrow|Forecast/i)
   assert.doesNotMatch(start, /Windbreaker|Mittens|Trousers|Street shoes/)
   assert.doesNotMatch(start, /data-mirror-cloth|data-shoes=|data-item=/)
@@ -175,6 +175,29 @@ test('wearable slots leave empty spaces visible and only offer gear the walker o
   assert.doesNotMatch(wearing, /data-shoes="felt"|data-shoes="studs"/)
   s.swimming = true
   assert.equal(view().match(/data-shoes="\w+" aria-pressed="\w+" disabled/g).length, 2)
+})
+
+test('owned outfits share the existing top and leg controls without occupying a pocket', () => {
+  const { s, bag, view } = visit({ wardrobe: ['teal', 'puffer', 'jeans'], outfit: { top: 'puffer', bottom: 'jeans' }, layers: ['coat', 'legs'] })
+  const before = kinds(s, bag).length
+  const html = view()
+  assert.match(html, /Top · Red puffer/)
+  assert.match(html, /Legs · Blue jeans/)
+  assert.match(html, /data-outfit="top" data-piece="puffer" aria-pressed="true"/)
+  assert.match(html, /data-outfit="bottom" data-piece="bottom" aria-pressed="false"/)
+  assert.match(html, /data-piece="teal"/)
+  assert.doesNotMatch(html, /data-piece="(trousers|hoodieOrange|stripeKnit)"|data-equipped="(puffer|jeans)"/)
+  assert.ok(bag.wearGarment('top', null))
+  assert.equal(kinds(s, bag).length, before)
+  assert.match(view(), /data-piece="top" aria-pressed="true"/)
+  bag.toggleLayer('coat')
+  assert.match(view(), /data-equipped="coat"/)
+  assert.match(view(), /data-piece="puffer"/)
+  s.swimming = true
+  assert.equal(view().match(/data-piece="[^"]+" aria-pressed="[^"]+" disabled/g).length, 5)
+  toggleLanguage()
+  assert.match(view(), /Своя куртка/)
+  assert.match(view(), /Свои брюки/)
 })
 
 test('the four starter hats have names, effects and a drop action in either language', () => {
