@@ -2451,7 +2451,7 @@ test('dense saplings keep their roots and shared detail while groups behind the 
   assert.deepEqual(actual.sort(), roots.map(([x, z]) => [x, z]).sort())
 })
 
-test('a distant sapling patch can shed tiny branches independently during a software walk', () => {
+test('a distant sapling patch can shed tiny branches independently on hardware and software walks', () => {
   const scene = new T.Scene()
   const roots = Array.from({ length: 80 }, (_, i) => [2 + i % 8, i < 40 ? 2 : 69, 1])
   saplings(scene, [roots], () => 3, {}, () => .5, true, {})
@@ -2467,11 +2467,58 @@ test('a distant sapling patch can shed tiny branches independently during a soft
   assert.equal(detail(close), full)
   assert.ok(detail(far).count < full.count)
   assert.equal(detail(close), full, 'the shared geometry can switch back on the next draw')
+  renderer.software = false
+  assert.equal(detail(far), full, 'hardware keeps the normal threshold even at low resolution')
+  camera.position.z = 185
+  assert.ok(detail(far).count < full.count)
+  assert.equal(detail(close), full)
+  camera.near = 1
+  camera.updateProjectionMatrix()
+  assert.equal(detail(far), full, 'overhead cameras keep the shared detail range')
+  camera.near = .1
   camera.fov = 35
   camera.updateProjectionMatrix()
   assert.equal(detail(far), full)
+  camera.fov = 75
+  camera.updateProjectionMatrix()
+  assert.ok(detail(far).count < full.count)
   far.onBeforeShadow()
   assert.equal(far.geometry.index, full)
+})
+
+test('winter saplings draw only wood at every detail and in shadows, keeping firs intact', () => {
+  const scene = new T.Scene(), season = { value: new T.Vector3() }
+  const roots = [[0, 0, 1]]
+  saplings(scene, [roots, roots, roots], () => 3, season, () => .5, false, {})
+  const camera = new T.PerspectiveCamera(75, 1, .1, 1000)
+  const renderer = { domElement: { height: 1080 } }
+  const plants = scene.children.filter(o => o.isInstancedMesh)
+  assert.equal(plants.length, 3)
+  for (const [kind, patch] of plants.entries()) {
+    const { geometry } = patch, blade = geometry.attributes.blade.array
+    function draw(z, winter) {
+      camera.position.set(0, 4, z)
+      season.value.z = winter
+      patch.onBeforeRender(renderer, scene, camera)
+      return geometry.index
+    }
+    const full = draw(10, 0), bare = draw(10, 1)
+    const levels = new Set()
+    for (const z of [10, 220, 450]) {
+      const summer = draw(z, 0), winter = draw(z, 1)
+      levels.add(winter)
+      if (kind) {
+        assert.ok(winter.count > 0 && winter.count < summer.count)
+        assert.deepEqual(winter.array, summer.array.filter(i => !blade[i]))
+      } else assert.equal(winter, summer)
+    }
+    assert.equal(levels.size, 3)
+    patch.onBeforeShadow()
+    assert.equal(geometry.index, bare, 'all winter branches cast shadows')
+    season.value.z = 0
+    patch.onBeforeShadow()
+    assert.equal(geometry.index, full, 'leaves return even if shadows draw first')
+  }
 })
 
 test('one-pixel warm-up samples instances and restores colour and shadow draws even on failure', () => {
