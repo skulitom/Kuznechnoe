@@ -41,9 +41,9 @@ export function ailments(saved) {
   }
   if (left.contaminated && valid(saved.dose, 20)) dose = saved.dose
   treated = !!left.infected && saved?.treated === true
-  function apply(id, protectedEars = false) {
+  function apply(id, time = durations[id]) {
     if (typeof id !== 'string' || !Object.hasOwn(durations, id)) return false
-    const time = id === 'ringingEars' && protectedEars ? durations[id] / 2 : durations[id]
+    if (!valid(time, durations[id])) return false
     left[id] = Math.max(left[id] ?? 0, time)
     if (id === 'tank') bonus = tankHP
     if (id === 'infected') treated = false

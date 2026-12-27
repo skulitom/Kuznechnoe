@@ -2,6 +2,7 @@ import { dialId } from './dialPlan.js'
 import { story } from './gameMode.js'
 import { imprintDigits } from './imprintPlan.js'
 import { tr } from './language.js'
+import { impressions, traced } from './loopNotes.js'
 import { mapperId } from './mapperPlan.js'
 import { recoveryNote } from './provisions.js'
 import { clues } from './questTracker.js'
@@ -145,6 +146,8 @@ function observed(s, bag, keep) {
   note(knows('carbon-ride'), mapperId, 'carbon-ride', ['Чистый лист', 'Blank again'],
     ['Я снова на месте, а копия исчезла. Бумага чистая, можно снять ещё один оттиск.',
       'Back where I stood. The copy is gone. The paper is ready for another impression.'])
+  for (const [id, { name, detail }] of Object.entries(impressions))
+    note(traced(bag.loopMask, id), mapperId, 'carbon-' + id, name, detail)
   for (const [item, digit] of imprintDigits) {
     note(bag.tracings?.includes(item), item, 'stamp-' + item, ['Оттиск', 'Rubbing'],
       ['Под молотками видна цифра ' + digit + '.', 'Under the crossed hammers I can make out a ' + digit + '.'])

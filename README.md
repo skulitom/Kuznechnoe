@@ -207,7 +207,7 @@ A snack restores 4 HP immediately and supplies up to 12 HP as you walk. A cooked
 | Broken bone | A hard landing slows you by 30% for 60 seconds. | Milk, kefir or tvorog takes 30 seconds off recovery. |
 | Burned | Severe heat prevents sprinting and can drain HP. | Leave the heat and have ice cream or a cold drink. |
 | Shocked | Trying to climb live equipment briefly stops you. For 8 seconds your grip and arm recovery are halved, and the flashlight can cut out. A wet shock costs 8 HP. | Work gloves or Grounded prevent the effect. Live equipment stays off limits. |
-| Splintered | Teleporting by map or carbon copy while Infected or Shocked leaves a second you walking ahead. You land safely, but the map needs 30 seconds before another trip. | Sit on a bench for 5 seconds to settle the split. Wait for infection or shock to pass before your next trip. |
+| Splintered | Teleporting by map or carbon copy while Infected or Shocked leaves a second you walking ahead. You land safely, but the map needs up to 30 seconds before another trip. | Sitting on a bench settles the split six times faster. Wait for infection or shock to pass before your next trip. |
 | Ringing ears | Close firecrackers, rocket bursts and quarry blasts muffle nearby sounds for 12 seconds. | Keep your distance. An ushanka cuts the duration in half. |
 | Nettle sting | Brushing nettles weakens grip and arm recovery by 25% for 75 seconds. If you’re also Shocked, only the stronger penalty applies. | Wear gaiters or apply a plantain leaf. A friend can help. |
 | Soaked | Swimming, 8 seconds in rain or 4 in a thunderstorm leave you wet. You get cold 50% faster and cool down from heat twice as fast. | Dry off in 45 seconds out of the rain. Drying is four times faster indoors and eight times faster by a campfire. |
@@ -231,7 +231,9 @@ Different benefits work together. For example, pelmeni give you both Tank and St
 | Lightfoot | Your footsteps are half as loud for 60 seconds. Most wildlife lets you get 40% closer on foot. Loud landings and splashes can still startle animals. | Eat wild strawberries or raspberries. |
 | Second Wind | Arm stamina recovers twice as fast. The boost lasts 30 seconds after you get up. | Rest for 5 uninterrupted seconds on a bench, chair, sofa, train seat or bed. |
 | Grounded | Clears Shocked and blocks shocks for 60 seconds, even when Soaked. | Choose **Grounding pulse** on the return line meter in the duty room at Kuznechnaya substation. |
-| Attuned | For 45 seconds, you can see floating loops of carbon paper. Look around you, outside the Fold workshop, at the quarry scales and on the station platform. | Recover from Splintered after teleporting. Sit for 5 seconds or let the 30-second timer run out. |
+| Attuned | For 45 seconds, you can see floating loops of carbon paper. Look closely at one and press **E** or tap the action button. Slide the two prints into alignment. | Recover from Splintered after teleporting. |
+
+In **Tuesday Again**, your field notes keep each impression across mornings. Once you've recorded one, you can still spot faint traces up close after Attuned wears off. Take your time. **Explore** keeps the town free of anomalies.
 
 ### Short walks for watching animals
 

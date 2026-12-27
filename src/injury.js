@@ -133,10 +133,11 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
     return true
   }
 
-  function applyEffect(id) {
+  function applyEffect(id, duration) {
     if (!walking() || id === 'shocked' && (s.gloves || s.grounded || s.shocked || wait)) return false
     if (id === 'dazed' && s.helmet) return false
-    if (!effects.apply(id, !s.helmet && s.hat === 'ushanka')) return false
+    if (id === 'ringingEars' && !s.helmet && s.hat === 'ushanka') duration = durations.ringingEars / 2
+    if (!effects.apply(id, duration)) return false
     if (id === 'contaminated') infectCut()
     if (id === 'shocked' && s.soaked) hp = max(1, hp - effects.absorb(8))
     pace()

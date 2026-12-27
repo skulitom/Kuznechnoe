@@ -1,0 +1,141 @@
+dialog.glass.loopDesk {
+  width: min(94vw, 432px);
+  padding: clamp(14px, 4vw, 23px);
+  max-height: 94dvh;
+  background: linear-gradient(152deg, #22464b, #0f272e 72%);
+  color: #edf8f5;
+}
+.traceHead {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 40px;
+}
+.traceSheet h2 { font-size: 20px }
+.traceHead span { font-size: 14px; color: #94dfd1; font-weight: 650 }
+.traceTicket {
+  --ink: #1e4867;
+  background:
+    linear-gradient(95deg, #aa704430, transparent 15%, transparent 83%, #a6754122),
+    repeating-linear-gradient(0deg, #62451f08 0 1px, transparent 1px 3px),
+    #f6e6be;
+  color: var(--ink);
+  margin: 18px 0;
+  border-radius: 5px;
+  padding: 12px 14px 10px;
+  position: relative;
+  box-shadow: 0 2px 0 #bc9966, 0 6px 15px #06161866, inset 0 0 0 5px #f1ddb1, inset 0 0 0 6px #a29879;
+}
+.traceTicket::before, .traceTicket::after {
+  content: "";
+  position: absolute;
+  bottom: 64px;
+  background: #142f36;
+  width: 16px;
+  height: 16px;
+  box-shadow: inset 0 2px #af8f5e;
+  border-radius: 50%;
+}
+.traceTicket::before { left: -8px }
+.traceTicket::after { right: -8px }
+.traceSerial {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid;
+  font: 700 13px/1.7 monospace;
+  letter-spacing: .07em;
+}
+.traceSerial span { letter-spacing: .16em }
+.traceSerial b:first-child { color: #a33d2c }
+.tracePlate {
+  display: block;
+  width: 100%;
+  height: clamp(126px, 24dvh, 196px);
+  background: repeating-linear-gradient(90deg, transparent 0 11px, #1e48670c 11px 12px);
+}
+.tracePlate [data-offset] { color: #bf4731; opacity: .8; mix-blend-mode: multiply }
+.traceRoute {
+  border-top: 1.5px dashed #937c58;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-top: 6px;
+}
+.tracePunch { display: grid; justify-items: center; color: #665e4f; font-size: 11px; font-weight: 650 }
+.tracePunch svg { width: 44px; height: 33px }
+.tracePunch[data-punched] { color: var(--ink); position: relative }
+.tracePunch[data-punched]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(50% + 15px);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #142f36;
+  box-shadow: inset 0 2px #987749, 0 1px #fff6dc;
+}
+.traceSheet h3 { margin: 0 0 6px; color: #ffdb98; font-size: 17px }
+.traceSheet p, .traceSheet label { font-size: 15px; line-height: 1.45; margin: 0; color: #ecf5f4 }
+.traceSheet input[type=range] {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 10px 0 0;
+  appearance: none;
+  padding: 0 12px;
+  border: 1px solid #70a29b80;
+  border-radius: 9px;
+  background:
+    linear-gradient(#a2c9be, #a2c9be) center / calc(100% - 24px) 2px no-repeat,
+    repeating-linear-gradient(90deg, #88b5ac 0 1px, transparent 1px 6.25%) center / calc(100% - 24px) 10px no-repeat,
+    #0a2026;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.traceSheet input::-webkit-slider-thumb {
+  appearance: none;
+  width: 32px;
+  height: 30px;
+  background: repeating-linear-gradient(90deg, #164c4e 0 2px, transparent 2px 5px) center / 12px 14px no-repeat, #87decb;
+  box-shadow: inset 0 2px #e6fff790, inset 0 -3px #26574c88, 0 2px 5px #0006;
+  border-radius: 7px;
+}
+.traceSheet input::-moz-range-thumb {
+  width: 32px;
+  height: 30px;
+  border-radius: 7px;
+  background: #87decb;
+}
+.traceSheet :is(button, input):focus-visible { outline: 2px solid #f8d793; outline-offset: 2px }
+.traceSheet [role=status] { color: #ffcf93 }
+.traceSheet [data-file] { width: 100%; justify-content: center; margin-top: 14px; min-height: 42px }
+.traceResult { margin-top: 12px; padding-top: 10px; border-top: 1px solid #6a999d73; color: #97ecdc }
+@media (max-width: 370px) {
+  .traceSerial { font-size: 11px }
+  .tracePunch { font-size: 10px }
+}
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 510px) {
+  dialog.glass.loopDesk { width: min(96vw, 770px); max-width: 96vw; padding: 14px }
+  .traceSheet { display: grid; grid-template-columns: 1.1fr 1fr; gap: 9px 18px; align-items: center }
+  .traceHead { grid-column: 1/-1 }
+  .traceTicket { margin: 0; padding-block: 8px }
+  .tracePlate { height: clamp(88px, 100dvh - 196px, 168px) }
+  .traceSheet p, .traceSheet label { font-size: 13px }
+  .traceSerial { font-size: 11px }
+  .tracePunch { font-size: 10px }
+}
+
+@media (max-height: 680px) {
+  .traceSheet:has(.traceResult) .tracePlate { height: clamp(74px, 100dvh - 490px, 156px) }
+  .traceSheet:has(.traceResult) p { font-size: 13px }
+  .traceSheet:has(.traceResult) .traceTicket { margin-block: 10px }
+  .traceSheet:has(.traceResult) [data-file] { margin-top: 9px }
+}
+@media (orientation: landscape) and (max-height: 380px) and (min-width: 510px) {
+  .traceSheet:has(.traceResult) .tracePlate { height: 88px }
+  .traceSheet:has(.traceResult) .traceTicket { margin: 0 }
+  .traceSheet:has(.traceResult) p { font-size: 12px; line-height: 1.3 }
+  .traceResult { margin-top: 6px; padding-top: 6px }
+}

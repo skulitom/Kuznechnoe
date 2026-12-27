@@ -129,8 +129,8 @@ const effectAdvice = {
     `Rest on a bench or bed for ${restSeconds}s. Arm stamina recovers twice as fast.`],
   grounded: ['Заземление на подстанции защищает от ударов током. На провода под напряжением лезть нельзя.',
     'The substation grounding pulse blocks shocks. Live equipment is still off limits.'],
-  attuned: ['После раздвоения видны петли из копирки. Поищите их на станции и у весов в карьере.',
-    'After the split, you can see loops of carbon paper. Look near the station or the quarry scales.'],
+  attuned: ['Разверните синюю петлю из копирки. Ищите следы на перроне, у весов в карьере и у мастерской.',
+    'Approach a loop of carbon paper and unfold it. Look on the platform, by the quarry scales and outside the Fold.'],
   tank: [`Пельмени или рыба с костра дают ${tankHP} временных ед. здоровья. Они расходуются первыми.`,
     `Pelmeni or campfire fish give ${tankHP} temporary HP. These absorb damage first.`],
 }

@@ -261,6 +261,9 @@ import { railwayTarget, railwayLabel, openRailway } from './railwayLead.js'
 import './railwayLead.css'
 import { calendarTarget } from './wallCalendar.js'
 import { townRoutine } from './townRoutine.js'
+import { anomalyTarget } from './anomalyPlan.js'
+import { openLoop, traceLabel } from './loopDesk.js'
+import './loopDesk.css'
 import { threadTarget } from './threadLine.js'
 import { clockInLids, knockBeats, tickLids } from './binReply.js'
 import { shiftAt, shiftTarget } from './shiftReader.js'
@@ -545,6 +548,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get railPrint() { return bag.matched && !bag.bay },
   get railStage() { return bag.neural && (bag.issued || this.overnight?.gear) ? bag.railway : undefined },
   get luggageTag() { return bag.matched && !bag.bay && bag.railway === 3 && bag.neural && (bag.issued || !!this.overnight?.gear) },
+  get loopMask() { return bag.loopMask },
   get threadMask() { return bag.threadMask },
   get watchTier() { return bag.watchTier },
   get neural() { return bag.neural },
@@ -654,6 +658,10 @@ function hint(id, text, ms, times = 1) {
 }
 // The same as a sign: what helps here, or what is missing.
 const tip = (id, shapes, words, ms = 3000, times = 3) => hint(id, sign(shapes, words), ms, times)
+let resumeLook = false
+function freeCursor() {
+  resumeLook = cursor.release()
+}
 function dialog(html, kind = '') {
   closeMenus()
   belt.hide()
@@ -2313,6 +2321,7 @@ const providers = [
     const what = trailTarget()
     return what && located('paw', what, what, .14)
   },
+  () => (s.attuned || s.loopMask) && anomalyTarget(s, player, walkEye(), reduced),
   () => calendarTarget(s, walkEye, offBy),
   () => threadTarget(s, walkEye, offBy),
   () => tokenTarget(s, walkEye, offBy),
@@ -2496,7 +2505,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['hatch', 'calendar', 'thread', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip', 'paw'])
+const handled = new Set(['anomaly', 'hatch', 'calendar', 'thread', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip', 'paw'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight()
@@ -2960,6 +2969,20 @@ function interact(expected) {
     tell('+' + money(paid) + ' · ' + (s.hatchMask === 3
       ? tr('Оба рукава сошлись на комнатной температуре.', 'Both sleeves have agreed on room temperature.')
       : tr('Латунный талон втянулся в шов.', 'The seam swallowed the brass ticket.')))
+  } else if (kind === 'anomaly') {
+    const day = s.watch.day
+    openLoop({ id: what, bag, modal, sound: id => ambience.forage(id, at, .4),
+      dialog: (html, kind) => {
+        freeCursor()
+        dialog(html, kind)
+      },
+      valid: () => !turningDay && !friends.waiting && s.watch.day === day &&
+        anomalyTarget(s, player, walkEye(), reduced)?.what === what,
+      recorded() {
+        dirty = true
+        syncNotebook()
+      },
+    })
   } else if (kind === 'calendar') {
     if (turningDay || friends.waiting || !calendarTarget(s, walkEye, offBy) ||
         !bag.tearPage(s.watch.day, s.routine.departed)) return
@@ -3154,7 +3177,7 @@ function syncDoor() {
   if (key.textContent !== press) key.textContent = press
   button.classList.toggle('pad', press === 'X')
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || tape?.act === 'wait' || strip === 'busy' || !!world?.cats.petting)
-  button.classList.toggle('inspect', !!is('sketch') || !!is('quarry') || action === 'diagram' || action === 'tv' || action === 'computer')
+  button.classList.toggle('inspect', !!is('anomaly') || !!is('sketch') || !!is('quarry') || action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
   button.classList.toggle('gather', !!(strip || paw || bin || is('feeder') || is('shift') || is('parcel') || plant || burs || dish || cuppa || tape || build || lump || light || wet || duty || hearth || pal || help || find || is('banknote') || tin || load || slippery || soothing || feeding))
   button.classList.toggle('buy', !!ware)
@@ -3256,6 +3279,9 @@ function syncDoor() {
       button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId || find?.id === dialId || strandKind(find?.id) ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
   } else if (is('slip') || is('claim') || is('tune') || is('railway')) {
     const name = is('railway') ? railwayLabel(here.what, bag) : claimLabel(here.kind, s.claimStage)
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
+  } else if (is('anomaly')) {
+    const name = traceLabel(here.what, s.loopMask)
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
   } else if (is('calendar')) {
     const name = tr('Оторвать листок календаря', 'Tear off the page')
@@ -4038,10 +4064,6 @@ function navigate(groundStep, preview) {
       return true
     },
     fitDial, openDial, useLens, toggleItem, putDown, consume, music: () => music, playMusic, changeTape: (by, tape) => tapes(music.change(by, tape)), fitPart: part => tapes(music.refit(part)), rocketAction, showOnMap, aimedRocket: () => fireworkShow.target(), quarry, mapped: canMap, openMap: () => switchMode('map', false), dialog: showPanel, catLocations: world?.cats.locations, callCat, level: player.surface })
-  let resumeLook = false
-  function freeCursor() {
-    resumeLook = cursor.release()
-  }
   // A local tape replaces the channel on this device for this session only.
   chooseTape = () => {
     releaseControls()

@@ -1,5 +1,6 @@
 import { freshExposure, sip } from './exposure.js'
 import { injuries } from './injury.js'
+import { fullLoop, registeredSplit } from './loopIds.js'
 import { pharmacy, counter } from './pharmacyPlan.js'
 import { story } from './gameMode.js'
 import { foodBonuses, foodRecovery, hydrates, instantRecovery, mealRecovery } from './provisions.js'
@@ -44,7 +45,8 @@ export function firstAid({ s, bag, sound }) {
   }
   // Story events can apply the same timed effects as hazards and food.
   function applyEffect(id) {
-    if (!patient.applyEffect(id)) return false
+    const short = id === 'splintered' && bag.loopMask === fullLoop
+    if (!patient.applyEffect(id, short ? registeredSplit : undefined)) return false
     save()
     return true
   }
