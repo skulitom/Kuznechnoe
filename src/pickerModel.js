@@ -37,7 +37,7 @@ export function pieces() {
     add(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(point)), points.length * 3, r, 5), color)
   const mushroom = (kind, x, y, z, size, lean) =>
     list.push(mushroomGeometry(kind, true).clone().scale(size, size, size).rotateZ(lean).translate(x, y, z))
-  return { oval, slab, ring, turn, rod, wire, mushroom, finish: () => mergeGeometries(list) }
+  return { add, oval, slab, ring, turn, rod, wire, mushroom, finish: () => mergeGeometries(list) }
 }
 
 function boots() {

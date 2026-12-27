@@ -64,3 +64,40 @@ test('putting down the stand leaves another bicycle free to roll without pedalli
   assert.equal(b.getObjectByName('Front wheel').rotation.x, -3)
   close(a.getObjectByName('Right pedal').position, b.getObjectByName('Right pedal').position)
 })
+
+test('stays, frame and guards clear the tyre on both sides of a full turn', () => {
+  const bike = cycleModel(new T.Group(), red)
+  const v = new T.Vector3()
+  for (const steer of [-.62, -.31, 0, .31, .62]) {
+    bike.pose({ ...flat, steer })
+    bike.updateMatrixWorld(true)
+    for (const wheel of ['Front wheel', 'Rear wheel']) {
+      const axle = bike.getObjectByName(wheel)
+      for (const name of ['Frame', 'Fork']) {
+        const part = bike.getObjectByName(name), { position } = part.geometry.attributes
+        const local = axle.matrixWorld.clone().invert().multiply(part.matrixWorld)
+        for (let i = 0; i < position.count; i++) {
+          v.fromBufferAttribute(position, i).applyMatrix4(local)
+          if (Math.abs(v.x) >= .02) continue
+          const r = Math.hypot(v.y, v.z)
+          assert.ok(r < .295 || r > .345, name + ' crosses ' + wheel)
+        }
+      }
+    }
+  }
+})
+
+test('the moving parts share their meshes across colours and stay in the existing draw calls', () => {
+  const group = new T.Group(), a = cycleModel(group, red), b = cycleModel(group, 0x436879)
+  const parts = []
+  a.traverse(m => { if (m.isMesh) parts.push(m) })
+  assert.equal(parts.length, 8)
+  for (const part of parts) {
+    const other = b.getObjectByName(part.name)
+    assert.equal(part.material, other.material)
+    if (part.name !== 'Frame' && part.name !== 'Fork') assert.equal(part.geometry, other.geometry)
+  }
+  const parked = bicycle(red)
+  assert.equal(parked.index.count, parts.reduce((n, m) => n + m.geometry.index.count, 0))
+  for (const attribute of Object.values(parked.attributes)) assert.ok(attribute.array.every(Number.isFinite))
+})
