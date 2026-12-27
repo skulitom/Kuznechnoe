@@ -204,7 +204,8 @@ export function residences({
       ? sides.find((side) => side.doors.length)
       : sides.reduce((p, q) => (p.length > q.length ? p : q))
     const end9 = id === 23155801
-    const recessed = gagarinaPanel(id) || brickBlocks.has(id) || id === 60382270 || end9 || id === 75039773 || schoolRow.has(id)
+    const recessed = gagarinaPanel(id) || brickBlocks.has(id) || id === 60382270 || end9 || schoolRow.has(id)
+      || id === 75039773 || id === 23984016
 
     for (const side of sides) {
       const { x, z, length: L, angle, doors } = side
@@ -291,7 +292,7 @@ export function residences({
       if (id !== wingId) {
         const plinth = id === house23 ? 0x894733 : 0x85817a, foot = floor + 0.025
         pierced(0, L, bottom, foot, gaps.filter(g => g.sill < floor).map(g => ({ ...g, top: Infinity })), (...at) => solid.face(face(...at), plinth))
-        if (gaps.length) {
+        if (gaps.length && !recessed) {
           pierced(0, L, foot, eaves, gaps, (left, right, lo, hi) => {
             const s = repeat * left / L, t = repeat * right / L
             const y = (lo - floor) / course, top = (hi - floor) / course

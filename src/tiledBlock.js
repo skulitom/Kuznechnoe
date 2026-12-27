@@ -106,7 +106,9 @@ export function tiledBlock({ scene, surface, Batch }) {
         mark(stains[pick(u, n, stains.length)], left - .07, right + .07, max(.61, sill - .72), sill - .06, .005)
     }
     function stairWindow(u, n, w, sill, head, depth) {
-      glass(paneCells.landing, w > 2.5 ? 2 : n % 2, u - w / 2, u + w / 2, sill, head, depth, true)
+      const tall = head - sill > 1.2
+      const cells = tall ? paneCells.stair : paneCells.landing
+      glass(cells, !tall && w > 2.5 ? 2 : n % 2, u - w / 2, u + w / 2, sill, head, depth, true)
     }
     return { brickWindow, loggiaWindow, stairWindow }
   }

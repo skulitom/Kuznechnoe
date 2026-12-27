@@ -1,5 +1,4 @@
 import { panelRun, recessed, loggias } from './terracePlan.js'
-import { shoppingFront } from './retailCourt.js'
 import { photoPlane, photoWall } from './projection.js'
 import { pierced } from './shopKit.js'
 
@@ -397,97 +396,6 @@ export function terraceHomes(side, skin) {
       const feed = [u - 1.287, h + 0.307, 2.061]
       tube([u - 1.238, h + 0.022, 1.923], feed, 0.014, 0x706e68)
       tube(feed, [u - 1.254, h + 0.279, 1.966], 0.038, 0x48484a)
-    }
-  }
-}
-
-// No. 1. The upper apartments sit on a taller shop floor. Count outward
-// from each OSM door to keep the staircase glazing on the centreline.
-export function tradingBlock(ctx, skin) {
-  const { L, box, local, doors, pipe, entry, rect, shadow, tube, image, gaps } = ctx
-  const wall = photoWall(skin, local)
-  const high = 4.09,
-    pitch = 2.94
-  // One shop on the street side can be walked into. See sweetShop.js.
-  pierced(0, L, -0.316, 4.04, gaps, (l, r, lo, hi) => box((l + r) / 2, (lo + hi) / 2, 0.029, r - l, hi - lo, 0.062, 0xddd6c7))
-  if (!gaps.length) for (let i = 0; i < 4; i++) box(L / 2, 0.62 + 0.833 * i, 0.094, L + 0.012, 0.116, 0.194, 0xa5a19b)
-  box(L / 2, 4.04, 0.132, L, 0.189, 0.264, 0x857e76)
-  const stair = [
-    [1153, 229],
-    [1235, 214],
-    [1235, 569],
-    [1153, 570],
-  ]
-  const windows = [
-    [
-      [1340, 206],
-      [1414, 194],
-      [1414, 565],
-      [1340, 566],
-    ],
-    [
-      [1257, 217],
-      [1320, 209],
-      [1320, 566],
-      [1257, 567],
-    ],
-    [
-      [924, 267],
-      [986, 258],
-      [986, 572],
-      [924, 575],
-    ],
-  ]
-  function strip(left, right, k, isStair = false) {
-    wall(5, isStair ? stair : windows[k % 3], left, right - left, high, high + pitch * 4, 0.021, 4, 11)
-    for (let j = 0; j < 4; j++) {
-      const y = high + (isStair ? 0.26 : 0.76) + pitch * j
-      box((left + right) / 2, y, 0.106, (right - left) * 0.71, 0.067, 0.218, 0x99978e)
-      shadow((left + right) / 2, y, (right - left) * 0.78, 0.301)
-    }
-  }
-  const frontage = doors.length > 0
-  if (frontage) {
-    let from = 0
-    for (const [i, { u }] of doors.entries()) {
-      const n = i ? 5 : 2,
-        step = (u - 1.613 - from) / n
-      for (let j = 0; j < n; j++) strip(from + j * step, from + (j + 1) * step, i + j)
-      strip(u - 1.613, u + 1.613, 0, true)
-      from = u + 1.613
-      pipe(u - 1.794)
-      box(u, 16.497, -4.36, 0.272, 1.411, 5.36, 0xb8b9b1)
-      box(u, 17.214, -4.36, 0.361, 0.072, 5.5, 0x575656)
-      const top = entry(u, 21, { d: 1.86, w: 1.526, threshold: 0.664, canopy: 0x565d5f })
-      for (const dir of [-1, 1]) {
-        const x = u + dir * 1.095
-        tube([x, -0.4, 1.695], [x, top, 1.695], 0.043)
-        for (const y of [0.65, 1.63]) tube([x, y, 0.11], [x, y, 1.797])
-        tube([x, 1.63, 1.797], [x, 1.04, 2.961])
-        tube([x, -0.4, 2.961], [x, 1.04, 2.961])
-        for (let j = 0; j < 9; j++) tube([x, 0.64, 0.15 + j * 0.18], [x, 1.63, 0.15 + j * 0.18], 0.013)
-      }
-    }
-    for (let i = 0; i < 2; i++) strip(from + ((L - from) * i) / 2, from + ((L - from) * (i + 1)) / 2, 4 + i)
-    box(L - 3.14, 1.202, 0.192, 1.876, 2.564, 0.193, 0xedeae1)
-    image(21, L - 3.14, 0.163, 1.57, 2.134, 0.296)
-    box(L - 3.14, 2.52, 0.618, 2.244, 0.092, 1.32, 0x53514b)
-    for (let j = 0; j < 22; j++) {
-      const u = ((j + 0.5) * L) / 22
-      if (doors.some((d) => Math.abs(u - d.u) < 2.46)) continue
-      if (u > 42) {
-        wall(5, rect(1348, 592, 1406, 617), u - 0.89, 1.78, 2.69, 3.34, 0.153)
-      } else {
-        box(u, 1.974, 0.199, 3.05, 3.181, 0.158, 0x464b4b)
-        image(8 + (j % 5), u, 0.46, 2.78, 2.994, 0.292, 0x999e9d)
-      }
-    }
-  } else {
-    if (L >= 14) shoppingFront(ctx, L, gaps)
-    const count = L < 14 ? 4 : 23
-    for (let j = 0; j < count; j++) {
-      const w = L / count
-      strip(j * w, (j + 1) * w, 3 + j)
     }
   }
 }

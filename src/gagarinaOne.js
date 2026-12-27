@@ -34,7 +34,7 @@ export function gagarinaEntries({ L, angle, doors, box, image, shadow, numberTil
 // The windows sit inside the same continuous courses on all
 // four sides. Each wall is split at the floors first so that pierced()
 // only has to deal with one row of openings at a time.
-export function streetBrick({ local, solid, bricks, L, eaves }, rowTops) {
+export function streetBrick({ local, solid, bricks, L, eaves }, rowTops, base = .585) {
   const rows = Array.from({ length: rowTops?.length ?? 5 }, () => [])
   function open(n, u, w, sill, head, door, leaf, floor) {
     const left = u - w / 2, right = u + w / 2, depth = -.135
@@ -64,7 +64,7 @@ export function streetBrick({ local, solid, bricks, L, eaves }, rowTops) {
     return depth
   }
   function finish() {
-    let y = .585
+    let y = base
     for (const [n, holes] of rows.entries()) {
       const high = rowTops?.[n] ?? (n === rows.length - 1 ? eaves : y + 2.945)
       pierced(0, L, y, high, holes, (l, r, low, top) => {
