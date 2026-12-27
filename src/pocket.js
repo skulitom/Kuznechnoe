@@ -519,7 +519,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let threadMask = story() && Number.isInteger(data.threadMask) && data.threadMask > 0 &&
     data.threadMask < 1 << threadParts.length ? data.threadMask : 0
   let watchGrade = noticedRepeat && [1, 2].includes(data.watchGrade) ? data.watchGrade : 0
-  const claimStage = () => claim.stage === 'sent' && !noticedRepeat ? 'pending' : claim.stage
+  // Older saves used the same stage for a sheet in transit and an exposed token.
+  if (claim.stage === 'sent' && claim.mark && !noticedRepeat) claim.stage = 'return'
+  const claimStage = () => (claim.stage === 'return' || claim.stage === 'sent') && !noticedRepeat ? 'pending' : claim.stage
   let railway = linked && [1, 2, 3].includes(data.railway) ? data.railway : 0
   // How many things have gone into bins, up to what the achievement takes.
   let binned = Number.isSafeInteger(data.binned) && data.binned > 0 ? Math.min(goals.tidy, data.binned) : 0
@@ -1270,14 +1272,25 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     get noticedRepeat() { return noticedRepeat },
     get checkedDate() { return checkedDate },
-    observeDate(day, lifted = false) {
-      if (!story() || noticedRepeat || !Number.isInteger(day) || day <= checkedDate || day > 999999) return false
-      if (checkedDate) {
-        noticedRepeat = true
-        if (lifted && claim.stage === 'sent') learned.add('fold')
-      } else checkedDate = day
+    observeDate(day) {
+      if (!story() || noticedRepeat || !validDay(day) || day <= checkedDate) return false
+      if (checkedDate) noticedRepeat = true
+      else checkedDate = day
       save()
       return noticedRepeat
+    },
+    liftSlip(day) {
+      if (!story() || hasToken || claim.stage !== 'return' || !validDay(day) ||
+          (!noticedRepeat && (!checkedDate || day <= checkedDate))) return false
+      const knewDate = noticedRepeat, knewFold = learned.has('fold')
+      noticedRepeat = true
+      claim.stage = 'sent'
+      learned.add('fold')
+      if (save(!!storage)) return true
+      claim.stage = 'return'
+      noticedRepeat = knewDate
+      if (!knewFold) learned.delete('fold')
+      return false
     },
     get threadMask() { return threadMask },
     takeThread(id, day) {
@@ -1330,7 +1343,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       const next = nextClaim(claim, action, value)
       if (!next) return false
       claim = next
-      if (claim.stage !== 'sent') learned.add(claim.stage === 'copy' ? 'duplicate' : claim.stage)
+      if (claim.stage !== 'return') learned.add(claim.stage === 'copy' ? 'duplicate' : claim.stage)
       save()
       return true
     },

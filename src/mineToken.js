@@ -20,17 +20,21 @@ const [trayX, trayZ] = stairPoint(halfWidth + studyPrinter.x, -flatDepth - trayD
 export const printerTray = { x: trayX, y: floor + .82, z: trayZ }
 const atDesk = s => story() && !s.hasToken && !s.neural && inStudy(s)
 const waiting = s => s.claimStage === 'sent' && atDesk(s)
-const returning = s => s.claimStage === 'pending' && s.checkedDate > 0 &&
+const returning = s => s.claimStage === 'return' || s.claimStage === 'pending' && s.checkedDate > 0 &&
   s.watch?.day > s.checkedDate && marks.includes(s.claimMark)
 
 function printerPage(s) {
   if (!story() || !inStudy(s)) return
-  if (!s.neural && !s.hasToken && s.claimStage !== 'sent') return 'slip'
+  if (!s.neural && !s.hasToken && s.claimStage !== 'sent') return returning(s) ? 'return' : 'slip'
   if (s.neural && s.weighbill === 2) return 'printer'
   if (s.neural && s.benchFare === 'tray') return 'ticket'
   if (s.hasEarnings) return 'earnings'
   if (s.neural && s.weighbill === 3) return 'printer'
 }
+
+// The first fax and the reply can arrive on the same morning.
+const fedToday = (s, page) => s.printerDay === (s.watch?.day ?? 1) &&
+  (page !== 'return' || s.printerReturnDay === s.printerDay)
 
 // First approach in this walk. Getting up from the sofa leaves the walker
 // facing away. Turning towards the desk or walking right beside it is enough.
@@ -41,14 +45,15 @@ export function printerApproach(s, time = 0) {
   if (!page) return false
   if (page === 'printer') {
     if (s.weighbill === 3 || s.printerCopy && (!s.hasEarnings || s.printerDay === morning)) return false
-  } else if (page === 'earnings' || page === 'ticket' || returning(s)) {
-    if (s.printerDay === morning) return false
+  } else if (page === 'earnings' || page === 'ticket' || page === 'return') {
+    if (fedToday(s, page)) return false
   } else if (s.printerDay || s.claimStage) return false
   const dx = s.x - trayX, dz = s.z - trayZ, d = Math.hypot(dx, dz)
   if (d > 2.15) return false
   if (d > 1.15 && dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw) < d * .5) return false
   if (page === 'printer') s.printerCopy = true
-  if (page === 'slip' || page === 'ticket' || s.hasEarnings) s.printerDay = morning
+  if (page === 'return') s.printerReturnDay = morning
+  if (page !== 'printer' || s.hasEarnings) s.printerDay = morning
   s.printerUntil = time + 3000 / printerRate
   return true
 }
@@ -60,8 +65,8 @@ export function tokenTarget(s, eye, offBy) {
 export function printerTarget(s, eye, offBy) {
   const page = printerPage(s)
   if (!page) return
-  if ((page === 'earnings' || page === 'ticket') && s.printerDay !== s.watch?.day && !powered(s)) return
-  return deskTarget(s, eye, offBy, printerTray, studyPrinter.x, trayDepth, page)
+  if ((page === 'earnings' || page === 'ticket' || page === 'return') && !fedToday(s, page) && !powered(s)) return
+  return deskTarget(s, eye, offBy, printerTray, studyPrinter.x, trayDepth, page === 'return' ? 'slip' : page)
 }
 
 function deskTarget(s, eye, offBy, at, along, from, page) {
@@ -126,8 +131,25 @@ function tokenModel() {
 
 // The leading edge is at the origin. The rest stays inside the printer
 // until it passes through the slot, a few lines at a time.
-function paperModel(copy) {
-  const sheet = [part(new T.BoxGeometry(.168, .001, .188), copy ? 0xc8e4df : 0xf3dda9).translate(0, 0, .094)]
+function paperShape(copy, folded) {
+  const sheet = []
+  if (folded) {
+    // The carbon copy sits a little out of register. On the walker's
+    // right a turned corner exposes a narrow brass rim between the sheets.
+    const stock = new T.Shape().moveTo(-.024, 0).lineTo(.084, 0).lineTo(.084, .188)
+      .lineTo(-.084, .188).lineTo(-.084, .06).closePath()
+    const flap = new T.BufferGeometry()
+    flap.setAttribute('position', new T.Float32BufferAttribute([
+      -.084, .0005, .06, -.024, .0005, 0, -.037, .035, .047,
+    ], 3))
+    flap.computeVertexNormals()
+    sheet.push(
+      part(new T.BoxGeometry(.168, .001, .188), 0xa0c9cb).translate(-.012, -.0017, .082),
+      part(new T.ShapeGeometry(stock).rotateX(Math.PI / 2), 0xf3dda9).translate(0, .0005, 0),
+      part(new T.BoxGeometry(.046, .001, .009), 0xb87730).rotateY(Math.PI / 4).translate(-.061, -.0005, .022),
+      part(new T.BoxGeometry(.042, .0004, .003), 0xffe29a).rotateY(Math.PI / 4).translate(-.062, .0001, .021),
+      part(flap, (x, y) => y > .01 ? 0xfff8e3 : 0xbf9861))
+  } else sheet.push(part(new T.BoxGeometry(.168, .001, .188), copy ? 0xc8e4df : 0xf3dda9).translate(0, 0, .094))
   function ink(x, z, w, h, color = 0x53423b) {
     sheet.push(part(new T.BoxGeometry(w, .0006, h), color).translate(x, .001, z))
   }
@@ -137,10 +159,8 @@ function paperModel(copy) {
     const w = .13 - .014 * (i % 3)
     ink(.069 - w / 2, .143 - i * .013, w, .003)
   }
-  for (let i = 0; i < 18; i++) ink(.002 - .004 * i, .026, .001 + i % 3 * .0008, .022)
-  const paper = new T.Mesh(merge(sheet), plain())
-  paper.rotation.set(-.035, -stairBay.angle, 0, 'YXZ')
-  return paper
+  for (let i = 0; i < (folded ? 10 : 18); i++) ink(.002 - .004 * i, .026, .001 + i % 3 * .0008, .022)
+  return merge(sheet)
 }
 
 // A thin film on the green key. The pinhead of light is visible from
@@ -160,6 +180,7 @@ function buttonLight() {
 
 export function tokenView(scene, reduced = false) {
   let model, slip, copy, lamp, start, fedDay, fedPage, stamp
+  const stock = {}
   // The two surfaces have different local units and face opposite directions.
   function impress(mark, surface) {
     if (!stamp || stamp.name !== mark) {
@@ -189,24 +210,28 @@ export function tokenView(scene, reduced = false) {
     if (model) model.visible = visible
     if (visible && marks.includes(s.claimMark)) impress(s.claimMark, model)
     // The bed faces away from the desk. Wait for the first glance back.
-    const page = printerPage(s), opening = page === 'slip'
+    const page = printerPage(s), folded = page === 'return'
     const ticket = page === 'ticket', report = page === 'earnings', second = page === 'printer'
     const morning = s.watch?.day ?? 1
     const fed = fedDay === morning && fedPage === page
-    if (slip) slip.visible = (opening || report || ticket) && fed
+    if (slip) slip.visible = !!page && !second && fed
     if (copy) copy.visible = second && fed
     if (!page) return
     let paper = second ? copy : slip
     const read = second && s.weighbill === 3
-    const received = second ? s.printerCopy : s.printerDay === morning
+    const received = second ? s.printerCopy : fedToday(s, page)
     if (!fed) {
       if (!read && !received) {
-        if ((report || ticket || opening && returning(s)) && !powered(s)) return
+        if ((report || ticket || folded) && !powered(s)) return
         if (s.seat || s.seatMotion || s.pitch <= -.14 || Math.hypot(s.x - trayX, s.z - trayZ) > 2.15) return
         const heading = Math.atan2(s.x - trayX, s.z - trayZ)
         if (Math.cos(s.yaw - heading) <= .76) return
       }
-      if (!paper) scene.add(paper = paperModel(second))
+      const shape = stock[second || folded ? page : 'slip'] ??= paperShape(second, folded)
+      if (!paper) {
+        scene.add(paper = new T.Mesh(shape, plain()))
+        paper.rotation.set(-.035, -stairBay.angle, 0, 'YXZ')
+      } else paper.geometry = shape
       if (second) copy = paper
       else slip = paper
       fedDay = morning
@@ -214,7 +239,7 @@ export function tokenView(scene, reduced = false) {
       paper.visible = true
       start = received ? s.printerUntil / 1000 - 3 / printerRate : time
     }
-    if (ticket && marks.includes(s.claimMark) || opening && returning(s)) impress(s.claimMark, paper)
+    if ((ticket || folded) && marks.includes(s.claimMark)) impress(s.claimMark, paper)
     if (start !== undefined) {
       const t = reduced || read ? 3 : Math.min(3, Math.max(0, (time - start) * printerRate))
       const step = Math.floor(t)

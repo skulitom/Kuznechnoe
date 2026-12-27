@@ -1093,6 +1093,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       if (b.hasAttribute('data-inspect-token')) return examine('token')
       if (b.hasAttribute('data-today')) {
         planning = !planning
+        if (planning && s.watch) bag.observeDate?.(s.watch.day)
         render('inventory', '[data-today]')
         root.querySelector('.phoneList').scrollTop = root.querySelector('.inventoryBag').scrollTop = 0
         return

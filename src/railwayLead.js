@@ -50,7 +50,7 @@ export function railwayLabel(what, bag) {
 }
 
 const sign = 'КУЗНЕЧНОЕ'
-const holes = [0, 4, 5]
+export const holes = [0, 4, 5]
 const visible = holes.map(i => sign[i])
 const answer = [...visible].reverse().join('')
 const outline = () => {
@@ -115,29 +115,47 @@ export function railwayNote(s, bag, bearingTo) {
     ${bag.railway === 1 ? outline() : bag.railway === 2 ? overlay() + direction() : tr(...railwayTask(bag, s).detail)}</section>`
 }
 
+const blank = () => tr('Сквозь дырки виден ещё один билет.', 'There’s a second ticket under this one.')
+
+function punchPress(caption) {
+  const row = [...sign].map((letter, i) => {
+    if (!holes.includes(i)) return `<span aria-hidden="true">${letter}</span>`
+    const label = tr('Пробить ', 'Punch ') + letter + tr(', окошко ', ', window ') + (i + 1)
+    return `<button type="button" data-punch="${letter}" aria-label="${label}" aria-disabled="false"><b>${letter}</b></button>`
+  }).join('')
+  return `<h2>${tr('Кассовый компостер', 'Ticket punch')}</h2>
+    <div class="railPress">
+      <div class="railTicket">
+        <div class="railDate">${caption}</div>
+        <div class="railDies" role="group" aria-label="${tr('Отверстия в билете', 'Holes in the ticket')}">${row}</div>
+        ${direction()}
+      </div>
+      <div class="railCatch" role="status" aria-live="polite" aria-atomic="true">
+        <span data-feed>${blank()}</span>${holes.map(() => '<i></i>').join('')}
+      </div>
+    </div>
+    <button type="button" class="pill" data-clear>${tr('Новый бланк', 'New blank')}</button>`
+}
+
 function ticket(stage, puzzle) {
-  const title = stage === 3 ? passName() : stage === 1 ? tr('Билет в лотке', 'Ticket in the tray') :
-    puzzle ? tr('Кассовый компостер', 'Ticket punch') : tr('На просвет', 'Against the light')
-  const caption = stage === 1 ? tr('Туда · Вт 23:59', 'Outbound · Tue 23:59') : tr('Обратно · Вт 06:00', 'Return · Tue 06:00')
+  const date = stage === 1 ? tr('Туда · Вт 23:59', 'Outbound · Tue 23:59') : tr('Обратно · Вт 06:00', 'Return · Tue 06:00')
+  const caption = tr('Кузнечное', 'Kuznechnoe') + ' · ' + date
+  if (puzzle) return punchPress(caption)
+  const title = stage === 3 ? passName() : stage === 1 ? tr('Билет в лотке', 'Ticket in the tray') : tr('На просвет', 'Against the light')
   const line = stage === 1 ? tr('Багаж — 1. Пассажир утерян.', 'Bags 1 · Passenger missing.')
     : stage === 3 ? tr('Кузнечное ⇄ Ваш подъезд', 'Kuznechnoe ⇄ Your doorstep')
     : direction()
   const detail = stage === 1 ? tr(...sketch) : stage === 3
     ? tr('Багаж опознал вас. Проездной в разделе «Цели». Карта не нужна.',
       'Your luggage has identified you. Find your pass under Objectives. No map required.')
-    : puzzle ? tr('Три окошка компостера. На клавишах те же буквы, что на вывеске.',
-      'Three windows on the punch. Its keys match the letters on the sign.')
     : tr(...imprint)
   return `<h2>${title}</h2>
-    <div class="railTicket"><div class="railDate">${tr('Кузнечное', 'Kuznechnoe')} · ${caption}</div>
+    <div class="railTicket"><div class="railDate">${caption}</div>
       ${stage === 1 ? outline() : stage === 2 ? overlay() : ''}
       <strong>${line}</strong>
     </div>
-    <p>${detail}</p>` + (puzzle ? `<div class="railKeys">${[...new Set(sign)].map(letter =>
-      `<button type="button" data-punch="${letter}" aria-label="${tr('Пробить ', 'Punch ')}${letter}">${letter}</button>`).join('')}</div>
-      <p role="status" aria-live="polite">_ _ _</p>
-      <button type="button" class="pill" data-clear>${tr('Сбросить', 'Clear')}</button>`
-      : `<button type="button" class="pill accent" data-file>${file()}</button>`)
+    <p>${detail}</p>
+    <button type="button" class="pill accent" data-file>${file()}</button>`
 }
 
 function baggage(bag, icon) {
@@ -192,29 +210,42 @@ export function openRailway({ s, bag, what, modal, dialog, blocked, sound, icon 
     return
   }
   if (!puzzle) return fileAway(page)
+  const buttons = [...page.querySelectorAll('[data-punch]')]
+  const discs = page.querySelectorAll('.railCatch i'), feed = page.querySelector('[data-feed]')
   let stamps = ''
-  const status = page.querySelector('[role=status]')
+  function newBlank(message) {
+    stamps = ''
+    for (const button of buttons) button.setAttribute('aria-disabled', 'false')
+    for (const disc of discs) disc.textContent = ''
+    feed.textContent = message
+    sound?.('rustle')
+  }
+  page.onkeydown = e => {
+    const index = buttons.indexOf(e.target)
+    if (index < 0 || e.altKey || e.metaKey || e.ctrlKey) return
+    const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
+    if (!step) return
+    e.preventDefault()
+    buttons[index + step]?.focus()
+  }
   page.onclick = e => {
     const button = e.target.closest('button')
     if (!button || !modal.open || blocked?.() || !modal.contains(button) || !page.contains(button)) return
     if (bag.railway !== 2 || !near(s, bag, what)) return modal.close()
-    if ('clear' in button.dataset) stamps = ''
-    else if (button.dataset.punch) {
-      sound?.('clink')
-      stamps += button.dataset.punch
-    }
-    if (stamps === answer) {
-      if (!bag.railwayStep(3, s.overnight?.gear)) {
-        status.textContent = failed()
-        stamps = ''
-        return
-      }
-      return fileAway(show())
-    }
-    if (stamps.length < 3) status.textContent = stamps.padEnd(3, '_').split('').join(' ')
-    else {
-      status.textContent = stamps + ' · ' + tr('Чужой багаж. Компостер вернулся к правому краю.', 'Wrong luggage. The punch slides back to the right.')
-      stamps = ''
-    }
+    if ('clear' in button.dataset) return newBlank(blank())
+    if (!buttons.includes(button) || stamps.includes(button.dataset.punch)) return
+    sound?.('clink')
+    button.setAttribute('aria-disabled', 'true')
+    feed.textContent = ''
+    discs[stamps.length].textContent = button.dataset.punch
+    stamps += button.dataset.punch
+    if (stamps.length < holes.length) return
+    if (stamps !== answer)
+      return newBlank(tr('Чужой багаж. Компостер съел улики.', 'Wrong luggage. The punch ate the evidence.'))
+    if (!bag.railwayStep(3, s.overnight?.gear)) return newBlank(failed())
+    sound?.('clunk')
+    const issued = show()
+    fileAway(issued)
+    issued.querySelector('[data-file]').focus({ preventScroll: true })
   }
 }

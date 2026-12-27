@@ -83,6 +83,7 @@ export function firstLead(bag, day) {
     pending: bag.checkedDate && day > bag.checkedDate
       ? [['Сверить дату', 'Check the date again'], ['Вчера было 14 июня. А сегодня?', 'Yesterday was 14 June. What about today?']]
       : [['Сверить дату после сна', 'Compare the date after waking'], ['На экране восходит солнце. Часы стоят на 05:59.', 'Sunrise in the window. The clock is stuck at 05:59.']],
+    return: [['Проверить принтер с экрана', 'Check the printer shown on TV'], ['Дата та же. На экране был мой принтер.', 'Same date. That was my printer on the screen.']],
     sent: bag.knows?.('fold') && !bag.linked
       ? [['Осмотреть стол у принтера', 'Look beside the printer'], ['Что-то звякнуло под вторым листом.', 'Something clinked under the second sheet.']]
       : [['Проверить принтер с экрана', 'Check the printer shown on TV'], ['В углу кадра виден мой принтер.', 'My printer was in the corner of the picture.']],
@@ -94,7 +95,7 @@ export function claimNote(bag, icon) {
   if (bag.hasToken || bag.linked) return ''
   const { stage, mark } = bag.claim
   const art = stage === 'slip' ? bin() : stage === 'copy' ? duplicate(impression(icon, mark))
-    : ['pending', 'sent'].includes(stage) ? `<div class="claimPrint">${room}<small>05:59</small></div>` : ''
+    : ['pending', 'return', 'sent'].includes(stage) ? `<div class="claimPrint">${room}<small>05:59</small></div>` : ''
   return art ? `<section class="daySaves"><div class="claimKey">${art}</div></section>` : ''
 }
 
@@ -102,7 +103,8 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
   if (!valid()) return
   const source = kind === 'claim' && binKey(what)
   if (kind === 'slip' && !bag.claimStage) bag.fileClaim('read')
-  const returned = kind === 'slip' && bag.claimStage === 'pending' && bag.checkedDate > 0 && day > bag.checkedDate
+  const returned = kind === 'slip' && (bag.claimStage === 'return' ||
+    bag.claimStage === 'pending' && bag.checkedDate > 0 && day > bag.checkedDate && marks.includes(bag.claim.mark))
   if (!returned) bag.observeDate(day)
   sound('rustle')
   dialog('<section class="claimDesk"></section>', 'collection')
@@ -170,7 +172,7 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
       `<div class="claimKey"><span><b>${tr('ВЫВОЗ', 'COLLECTION')}</b>
        <span>05:59 &nbsp; ${tr('Принято', 'Received')}</span><span>06:01 &nbsp; ${tr('Отправлено', 'Posted')}</span></span>${bin()}</div>`)
     if (kind === 'tune') return tune(mark)
-    if (stage === 'pending' || stage === 'sent') return sheet(tr('Отпечаток на бумаге', 'Carbon impression'),
+    if (stage === 'pending' || stage === 'return' || stage === 'sent') return sheet(tr('Отпечаток на бумаге', 'Carbon impression'),
       `<div class="claimPrint">${room}<small>05:59</small></div>`)
     if (!mark) return sheet(tr('Карандаш на бечёвке', 'A pencil on a string'),
       `<div class="claimEnvelope">${marks.map(m => `<button data-mark="${m}" title="${label(m)}" aria-label="${label(m)}">${claimSymbol(icon, m)}</button>`).join('')}</div>`)
@@ -187,7 +189,11 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
     if (!b || !root.contains(b) || b.hasAttribute('data-tune')) return
     if (b.hasAttribute('data-fold') || !valid()) return modal.close()
     if (b.hasAttribute('data-lift-slip')) {
-      if (!returned || !bag.observeDate(day, true)) return modal.close()
+      if (!returned || b.disabled) return
+      if (!bag.liftSlip(day)) {
+        root.querySelector('[role=status]').textContent = tr('Не удалось сохранить. Попробуй ещё раз.', 'Couldn’t save. Try lifting the corner again.')
+        return
+      }
       sound('clink')
       b.parentElement.classList.add('unfolded')
       b.disabled = true

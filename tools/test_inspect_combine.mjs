@@ -292,6 +292,7 @@ test('opening the list never assigns a quick key, and a token only appears after
   assert.equal(bag.takeToken(), false)
   bag.observeDate(1)
   bag.observeDate(2)
+  assert.ok(!bag.takeToken() && bag.liftSlip(2))
   assert.equal(bag.takeToken(), true)
   assert.ok(pair(tapeIds[1], 'token').reason)
   bag.studyToken()

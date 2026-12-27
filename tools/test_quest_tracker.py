@@ -54,29 +54,40 @@ def exercise(p):
     p.click('#putBack')
     until(p, 's.watch.day===2 && s.seated')
     get_up(p)
-    objectives(p, ['Check the date again'])
+    p.locator('#questList li').filter(has_text='Check the date again').wait_for()
     at_desk(p)
     assert not state(p)['watch']['noticed']
     assert p.locator('#shopDoor').filter(has_text='mine token').is_hidden()
+    if '--phone' in sys.argv:
+        p.keyboard.press('q')
+        assert p.inner_text('.phoneClock b') == date
+        p.click('#dismiss')
+        until(p, "s.watch.noticed && s.phone.claim.stage==='return'")
+        objectives(p, ['Check the printer shown on TV'])
+        assert p.locator('#shopDoor').filter(has_text='mine token').is_hidden()
+    elif '--objectives' in sys.argv:
+        p.keyboard.press('i')
+        p.click('[data-today]')
+        p.locator('.dayLeads li b').filter(has_text='Check the printer shown on TV').wait_for()
+        p.click('#dismiss')
+        until(p, "s.watch.noticed && s.phone.claim.stage==='return'")
     p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
-    folded = '--phone' not in sys.argv
-    if folded:
-        take(p, 'read the slip')
-        assert 'Pine' in p.get_attribute('[data-lift-slip]', 'aria-label')
-        assert p.locator('.returnUnder').is_hidden()
-        p.click('[data-fold]')
-        assert not state(p)['watch']['noticed']
-        take(p, 'read the slip')
-        p.click('[data-lift-slip]')
-        until(p, 's.watch.noticed')
-        assert '05:59' in p.inner_text('.returnUnder')
-        assert p.locator('.unfolded .mineToken').is_visible()
-        p.click('[data-fold]')
+    take(p, 'read the slip')
+    assert 'Pine' in p.get_attribute('[data-lift-slip]', 'aria-label')
+    assert p.locator('.returnUnder').is_hidden()
+    p.click('[data-fold]')
+    assert state(p)['watch']['noticed'] == ('--phone' in sys.argv or '--objectives' in sys.argv)
+    assert not state(p)['phone'].get('hasToken')
+    take(p, 'read the slip')
+    p.click('[data-lift-slip]')
+    until(p, "s.watch.noticed && s.phone.claim.stage==='sent'")
+    assert '05:59' in p.inner_text('.returnUnder')
+    assert p.locator('.unfolded .mineToken').is_visible()
+    p.click('[data-fold]')
     p.keyboard.press('q')
     assert p.inner_text('.phoneClock b') == date
-    until(p, 's.watch.noticed')
     p.click('#dismiss')
-    objectives(p, ['Look beside the printer' if folded else 'Check the printer shown on TV'])
+    objectives(p, ['Look beside the printer'])
     take_token(p)
     p.locator('#questList li').filter(has_text='Inspect the warm seam on the token').wait_for()
     objectives(p, ['Inspect the warm seam on the token'])
@@ -93,7 +104,7 @@ def exercise(p):
     p.click('[data-app=notebook]')
     assert p.locator('[data-observation]').first.get_attribute('data-observation') == 'install'
     assert p.locator('[data-observation=duplicate]').count() == 1
-    assert p.locator('[data-observation=fold]').count() == int(folded)
+    assert p.locator('[data-observation=fold]').count() == 1
     assert not p.locator('[data-observation=carry]').count()
     p.click('#dismiss')
     p.keyboard.press('i')
@@ -108,7 +119,7 @@ def exercise(p):
     p.click('[data-app=notebook]')
     p.wait_for_selector('[data-notebook-offline]')
     assert p.locator('[data-observation=duplicate]').count() == 1
-    assert p.locator('[data-observation=fold]').count() == int(folded)
+    assert p.locator('[data-observation=fold]').count() == 1
     p.click('#dismiss')
     p.keyboard.press('i')
     p.locator('.slot[data-item=token]').click(button='right')

@@ -84,7 +84,11 @@ test('the slip is optional and there is no early pickup, even with a full crew j
     assert.deepEqual(load().claim, { stage: 'pending', mark })
     assert.ok(!back.takeToken())
     assert.ok(!load().observeDate(1))
+    assert.ok(!back.liftSlip(1))
     assert.ok(back.observeDate(2))
+    assert.deepEqual(load().claim, { stage: 'return', mark })
+    assert.ok(!back.takeToken() && !load().takeToken())
+    assert.ok(back.liftSlip(2) && !back.liftSlip(2))
     assert.deepEqual(load().claim, { stage: 'sent', mark })
     assert.ok(back.takeToken() && !back.takeToken() && !back.installChip())
     assert.equal(kinds({}, back).filter(k => k.wear === 'ear').length, 1)
@@ -132,7 +136,7 @@ test('a teammate clocking in never hides a personal clue or equips a second play
   assert.ok(!b.observeDate(4) && !b.observeDate(3) && !b.observeDate(4))
   b.nextDay()
   assert.ok(!b.takeToken())
-  assert.ok(b.observeDate(5))
+  assert.ok(b.observeDate(5) && !b.takeToken() && b.liftSlip(5))
   assert.ok(b.takeToken() && b.studyToken() && b.installChip())
   assert.ok(b.railwayStep(1, true))
   assert.equal(a.railway, 0)
@@ -181,4 +185,36 @@ test('Explore ignores all claim, record, breakfast and pairing state', () => {
   assert.ok(!bag.neural && !bag.tokenOpen && !bag.linked && !bag.hasToken && !bag.breakfast && !bag.railway)
   assert.ok(!bag.fileClaim('read') && !bag.takeToken() && !bag.takeBreakfast('home-tea') && !bag.knows('light'))
   assert.deepEqual(bag.archive, [])
+})
+
+test('the second sheet can establish the date, and a failed save leaves the folded sheet available', () => {
+  let text = JSON.stringify({ claim: { stage: 'sent', mark: 'pine' }, checkedDate: 3 })
+  let full = true
+  const storage = { getItem: () => text, setItem(_, row) {
+    if (full) throw new Error('full')
+    text = row
+  } }
+  const load = () => pocket(undefined, () => storage, null)
+  const bag = load()
+  assert.equal(bag.claimStage, 'pending')
+  assert.ok(!bag.liftSlip(3) && !bag.liftSlip(4))
+  assert.ok(!bag.noticedRepeat && !bag.takeToken() && !bag.knows('fold'))
+  full = false
+  assert.ok(bag.liftSlip(4) && !bag.liftSlip(4))
+  assert.ok(load().noticedRepeat && load().knows('fold') && load().takeToken())
+})
+
+test('a player who checked two dates before tuning still has to open the marked sheet', () => {
+  const load = file()
+  const bag = load()
+  bag.observeDate(1)
+  bag.observeDate(2)
+  assert.ok(!bag.liftSlip(2))
+  assert.ok(bag.fileClaim('moon', '11,12') && bag.fileClaim('copy', '13,14') && bag.fileClaim('tune', 2))
+  const back = load()
+  assert.equal(back.claimStage, 'return')
+  assert.ok(!back.takeToken() && back.liftSlip(2) && back.takeToken())
+  assert.ok(!load().liftSlip(3))
+  const old = file({ noticedRepeat: true, claim: { stage: 'sent', mark: 'moon' } })()
+  assert.ok(old.takeToken())
 })

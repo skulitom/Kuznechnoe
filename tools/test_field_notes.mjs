@@ -111,6 +111,7 @@ test('an actual bag syncs newly learned facts only while the token is worn, even
   bag.observeDate(1)
   bag.nextDay()
   bag.observeDate(2)
+  assert.ok(!bag.takeToken() && bag.liftSlip(2))
   assert.ok(bag.takeToken())
   bag.studyToken()
   assert.equal(bag.syncNotes(['slip']), false)

@@ -43,13 +43,26 @@ def exercise(p):
 
     go(p, 805.061, 1073.433, 806.082, 1072.712, 29.6)
     take(p, 'punch the return ticket')
-    p.wait_for_selector('.railKeys')
-    assert p.locator('.railKeys').evaluate('el => el.scrollWidth <= el.clientWidth')
+    p.wait_for_selector('.railDies')
+    assert p.locator('.railDies').evaluate('el => el.scrollWidth <= el.clientWidth')
+    buttons = p.locator('.railTicket [data-punch]')
+    assert buttons.all_text_contents() == holes
+    assert buttons.evaluate_all('buttons => buttons.every(b => b.offsetWidth >= 44 && b.offsetHeight >= 44)')
+    buttons.first.click()
+    assert buttons.first.get_attribute('aria-disabled') == 'true'
+    assert p.locator('.railCatch i:not(:empty)').all_text_contents() == holes[:1]
+    p.click('.railPage [data-clear]')
+    assert not p.locator('.railCatch i:not(:empty)').count()
     for glyph in holes:
         p.click(f'[data-punch="{glyph}"]')
     assert 'Wrong' in p.inner_text('.railPage [role=status]')
-    for glyph in reversed(holes):
-        p.click(f'[data-punch="{glyph}"]')
+    buttons.last.focus()
+    p.keyboard.press('Enter')
+    p.keyboard.press('ArrowLeft')
+    p.keyboard.press('Space')
+    assert p.locator('.railCatch i:not(:empty)').all_text_contents() == holes[:0:-1]
+    p.keyboard.press('ArrowLeft')
+    p.keyboard.press('Enter')
     p.wait_for_selector('.railPage [data-file]')
     assert 'Lifetime rail pass' in p.inner_text('.railPage')
     file_ticket(p)

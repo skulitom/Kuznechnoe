@@ -65,6 +65,8 @@ test('a marked return gets a fresh paper feed once on approach after waking', ()
   assert.ok(printerApproach(s, 6000))
   assert.equal(printerApproach(s, 6100), false)
   assert.equal(s.claimStage, 'pending')
+  s.claimStage = 'return'
+  assert.equal(printerApproach(s, 6200), false)
   show(s, 6.45)
   assert.ok(sheet.visible && lamp.visible && sheet.getObjectByName('fish').visible)
   assert.ok(Math.abs(sheet.position.distanceTo(printerTray) - .06) < .001)
@@ -75,6 +77,65 @@ test('a marked return gets a fresh paper feed once on approach after waking', ()
   assert.ok(printerApproach(resume, 9000))
   play('explore')
   assert.equal(printerApproach({ ...resume, printerDay: undefined }, 9000), false)
+})
+
+test('the reply can follow the first fax on the same day and only lifting it exposes the token', () => {
+  const s = { ...place(5.25, -2.8), watch: { day: 2 }, checkedDate: 1 }
+  const scene = new T.Scene(), show = tokenView(scene), eye = () => floor + 1.62
+  const atTray = () => printerTarget(s, eye, () => 0)?.kind
+  const atLamp = () => tokenTarget({ ...s, ...place(4.5, -2.7), claimStage: s.claimStage }, eye, () => 0)
+  assert.ok(printerApproach(s, 1000))
+  show(s, 3)
+  const [page] = scene.children, plain = page.geometry
+  Object.assign(s, { claimStage: 'return', claimMark: 'pine', mains: 0 })
+  show(s, 4)
+  assert.equal(atTray(), undefined)
+  assert.ok(!page.visible && !printerApproach(s, 4100))
+  s.mains = 1
+  assert.equal(atTray(), 'slip')
+  assert.ok(printerApproach(s, 5000))
+  show(s, 5)
+  assert.equal(page.position.distanceTo(printerTray), 0)
+  assert.ok(page.getObjectByName('pine').visible)
+  assert.notEqual(page.geometry, plain)
+  assert.equal(scene.children.length, 1)
+  s.mains = 0
+  show(s, 7)
+  assert.ok(page.visible && page.position.distanceTo(printerTray) > .179)
+  assert.equal(atTray(), 'slip')
+  assert.equal(atLamp(), undefined)
+  s.claimStage = 'sent'
+  show(s, 8)
+  assert.ok(!page.visible && scene.getObjectByName('pine').parent.visible)
+  assert.equal(atTray(), undefined)
+  assert.equal(atLamp().what, mineToken)
+  Object.assign(s, { neural: true, hasToken: true, hasEarnings: true, mains: 1 })
+  show(s, 9)
+  assert.equal(page.geometry, plain)
+})
+
+test('the turned corner, brass rim and blue copy are visible from the front of the real desk', () => {
+  const scene = new T.Scene(), show = tokenView(scene, true), flat = new T.Group()
+  apartment(flat, () => new T.Texture())
+  const [x, z] = stairPoint(halfWidth, -flatDepth)
+  flat.position.set(x, floor, z)
+  flat.rotation.y = -stairBay.angle
+  flat.updateMatrixWorld()
+  const s = { ...place(5.25, -2.8), claimStage: 'return', claimMark: 'moon' }
+  show(s)
+  const [page] = scene.children
+  scene.updateMatrixWorld()
+  const origin = new T.Vector3(s.x, floor + 1.62, s.z)
+  const look = (x, y, z) => {
+    const at = page.localToWorld(new T.Vector3(x, y, z))
+    const ray = new T.Raycaster(origin, at.sub(origin).normalize())
+    const [hit] = ray.intersectObjects([page, flat])
+    assert.equal(hit.object.id, page.id)
+    return new T.Color().fromBufferAttribute(page.geometry.attributes.color, hit.face.a).getHex()
+  }
+  assert.equal(look(-.043, .0235, .043), 0xbf9861)
+  assert.equal(look(-.062, .0003, .021), 0xffe29a)
+  assert.equal(look(-.084, -.0012, -.006), 0xa0c9cb)
 })
 
 test('a paid shift feeds one ordinary sheet alongside any other desk delivery', () => {

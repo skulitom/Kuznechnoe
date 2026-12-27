@@ -50,7 +50,7 @@ def tune_tv(p, after_fax=None):
     assert knob.is_disabled() and 'Pine' in knob.get_attribute('aria-label')
     assert '05:59' in p.inner_text('.claimTube')
     p.click('[data-fold]')
-    until(p, "s.phone.claim?.stage==='sent'")
+    until(p, "s.phone.claim?.stage===(s.watch.noticed?'return':'pending')")
 
 
 def take_token(p):
@@ -154,6 +154,10 @@ def exercise(p):
     assert state(p)['timeOfDay'] == 'morning'
     assert state(p)['watch']['noticed']
     tune_tv(p)
+    p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
+    take(p, 'read the slip')
+    p.click('[data-lift-slip]')
+    p.click('[data-fold]')
     take_token(p)
     install_chip(p)
     go(p, 1190.3, 113.4, 1189.944, 114.790, 46)

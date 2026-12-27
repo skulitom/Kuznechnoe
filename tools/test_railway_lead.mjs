@@ -67,21 +67,37 @@ test('no objectives or free pass before a personal find, even in a registered cr
 })
 
 function desk() {
-  let page, html
+  let page, html, buttons, discs, feed, focus
   const modal = { setAttribute() {}, querySelector: () => page, contains: key => page.contains(key), close() { this.open = false } }
   function dialog(content) {
     html = content
     modal.open = true
-    const nodes = { h2: {}, '[role=status]': {}, '[data-file]': { focus() {} }, '[data-tag]': { focus() {} } }
-    page = { querySelector: key => nodes[key], contains: key => key.page === page || key === nodes['[data-tag]'] }
+    feed = {}
+    const nodes = { h2: {}, '[data-feed]': feed, '[role=status]': {}, '[data-file]': { focus() {} }, '[data-tag]': { focus() {} } }
+    discs = [...html.matchAll(/<i><\/i>/g)].map(() => ({ textContent: '' }))
+    buttons = [...html.matchAll(/data-punch="(.)"/g)].map(([, punch]) => ({
+      dataset: { punch }, closest() { return this }, setAttribute(name, value) { this[name] = value },
+      focus() { focus = punch },
+    }))
+    page = {
+      querySelector: key => nodes[key],
+      querySelectorAll: key => key === '[data-punch]' ? buttons : key === '.railCatch i' ? discs : [],
+      contains: key => buttons.includes(key) || key.page === page || key === nodes['[data-tag]'],
+    }
   }
+  const button = letter => buttons.find(key => key.dataset.punch === letter)
   function punch(text) {
     for (const letter of text) {
-      const key = { page, dataset: letter === '-' ? { clear: '' } : { punch: letter }, closest: () => key }
+      const key = letter === '-' ? { page, dataset: { clear: '' }, closest() { return this } } : button(letter)
       page.onclick({ target: key })
     }
   }
-  return { modal, dialog, punch, get html() { return html }, get status() { return page.querySelector('[role=status]').textContent } }
+  function move(letter, key) {
+    page.onkeydown({ target: button(letter), key, preventDefault() {} })
+    return focus
+  }
+  return { modal, dialog, punch, button, move, get html() { return html }, get status() { return feed.textContent },
+    get tray() { return discs.map(disc => disc.textContent).join('') } }
 }
 
 test('the rubbing survives a detour, the punch allows retries and only the owner gets travel buttons', () => {
@@ -116,15 +132,28 @@ test('the rubbing survives a detour, the punch allows retries and only the owner
     assert.ok(clues.includes(print.join(', ')))
     const s = counter()
     open(s)
-    assert.equal(view.html.match(/data-punch/g).length, 7)
-    assert.equal(view.html.match(/aria-label="(?:Пробить|Punch) ./g).length, 7)
+    assert.equal(view.html.match(/aria-label="(?:Пробить|Punch) ./g).length, 3)
+    assert.match(view.html, /class="railDies" role="group"/)
+    assert.match(view.html, english ? /← Return/ : /← Обратно/)
+    const row = [...view.html.matchAll(/(?:aria-hidden="true">|data-punch=")([А-Я])/g)].map(m => m[1])
+    assert.equal(row.join(''), 'КУЗНЕЧНОЕ')
+    assert.deepEqual([...view.html.matchAll(/data-punch="(.)"/g)].map(m => m[1]), print)
+    assert.equal(view.move('Е', 'ArrowLeft'), 'К')
+    assert.equal(view.move('Е', 'ArrowRight'), 'Ч')
     view.punch(print.join(''))
     assert.match(view.status, english ? /Wrong/ : /Чужой/)
     assert.equal(bag.railway, 2)
-    view.punch('К-')
-    assert.equal(view.status, '_ _ _')
+    assert.equal(view.tray, '')
+    view.punch('КК')
+    assert.equal(view.tray, 'К')
+    assert.equal(view.button('К')['aria-disabled'], 'true')
+    view.punch('-')
+    assert.equal(view.tray, '')
+    assert.equal(view.button('К')['aria-disabled'], 'false')
+    assert.match(view.status, english ? /under/ : /дырок|дырки/)
     const reverse = print.reverse().join('')
     view.punch(reverse.slice(0, 2))
+    assert.equal(view.tray, reverse.slice(0, 2))
     s.x += 15
     view.punch(reverse[2])
     assert.equal(bag.railway, 2)
@@ -139,6 +168,40 @@ test('the rubbing survives a detour, the punch allows retries and only the owner
     assert.equal(railwayNote(counter(), registered), '')
     toggleLanguage()
   }
+})
+
+test('a blocked press, a lost chip or a full save leaves the counter retryable', () => {
+  const view = desk(), s = counter()
+  let blocked = false, full = true, calls = 0
+  const bag = { ...registered, railway: 2, railwayStep(next) {
+    calls++
+    if (full) return false
+    this.railway = next
+    return true
+  } }
+  const open = () => openRailway({ s, bag, what: find(s, bag).what, dialog: view.dialog, modal: view.modal, blocked: () => blocked })
+  open()
+  const order = [...view.html.matchAll(/data-punch="(.)"/g)].map(m => m[1]).reverse().join('')
+  view.punch(order.slice(0, 2))
+  blocked = true
+  view.punch(order.slice(2))
+  assert.equal(view.tray, order.slice(0, 2))
+  blocked = false
+  bag.neural = false
+  view.punch(order.slice(2))
+  assert.equal(calls, 0)
+  assert.equal(view.modal.open, false)
+  bag.neural = true
+  open()
+  view.punch(order)
+  assert.equal(view.tray, '')
+  assert.equal(calls, 1)
+  assert.equal(bag.railway, 2)
+  assert.match(view.status, /записать/)
+  full = false
+  view.punch(order)
+  assert.equal(calls, 2)
+  assert.equal(bag.railway, 3)
 })
 
 test('personal progress saves in order and unlocks exactly two stops without a map', () => {
