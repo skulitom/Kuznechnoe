@@ -19,11 +19,17 @@ test.afterEach(() => {
 })
 
 function visit() {
-  const s = { mode: 'walk', watch: { day: 1 }, ...pressPoint(pressBoard, .45, 0, 1.08), yaw: 2, pitch: .3 }
+  const s = { mode: 'walk', watch: { day: 1 }, ...pressPoint(pressBoard, .45, 0, 1.08), yaw: pressBoard.yaw, pitch: .32 }
   let raw = '{}'
   const load = () => pocket(undefined, () => ({ getItem: () => raw, setItem: (_, next) => { raw = next } }), null)
   const bag = load(), sounds = []
-  const siding = sidingPlay({ s, bag, eye: () => s.y + 1.77, offBy: () => 0, sound: name => sounds.push(name) })
+  const eye = () => s.y + 1.77
+  function offBy(p) {
+    const x = s.x - p.x, y = eye() - p.y, z = s.z - p.z
+    const dot = (x * Math.sin(s.yaw) + z * Math.cos(s.yaw)) * Math.cos(s.pitch) + y * Math.sin(s.pitch)
+    return Math.acos(Math.min(1, dot / Math.hypot(x, y, z)))
+  }
+  const siding = sidingPlay({ s, bag, eye, offBy, sound: name => sounds.push(name) })
   const player = {
     surface: (x, z) => x === s.x && z === s.z && s.seat ? s.seat.y : x > 1000 ? pressMachine.y : pressBoard.y,
     start: (x, z) => ({ x, z }),
@@ -69,7 +75,7 @@ test('ring and board are separate choices. A stale tap or an occupied seat canno
 
 test('ringing for a friend shares one train, with no automatic boarding or discoveries', () => {
   const { s, sounds, target, step, peer, bag } = visit()
-  const p = peer(target().at)
+  const p = { ...peer(target().at), x: s.x, z: s.z }
   step(.1, [{ ...p, busy: 'away' }])
   assert.ok(!s.shunt)
   step(.1, [p])
@@ -133,4 +139,25 @@ test('different seats have separate landing places and no one lands inside a blo
     const blocked = { ...player, start: () => ({ error: 'wall' }) }
     assert.equal(sidingLanding(direction, blocked, [], 0), undefined)
   }
+})
+
+test('approach from the platform, and call again after missing a departure', () => {
+  const { s, target, step, use } = visit()
+  Object.assign(s, pressPoint(pressBoard, .45, 0, -1.5), { yaw: pressBoard.yaw - Math.PI })
+  assert.ok(!target())
+  Object.assign(s, pressPoint(pressBoard, .45, 0, 1.08), { yaw: pressBoard.yaw })
+  assert.ok(use())
+  const active = s.shunt
+  active.phase = 'rolling'
+  assert.ok(use())
+  assert.equal(active.next, 1)
+  assert.equal(s.shunt, active)
+  assert.ok(!target())
+  step(.1, [], true)
+  assert.equal(s.shunt, active)
+  active.phase = 'leaving'
+  step()
+  assert.equal(s.shunt.phase, 'approach')
+  assert.notEqual(s.shunt, active)
+  assert.equal(s.shunt.direction, 1)
 })

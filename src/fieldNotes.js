@@ -187,8 +187,8 @@ function observed(s, bag, keep) {
     ['На листке моя царапина из вагона. Похоже, на карьере добывают печатные формы для утра. Кто утвердил тираж?',
       'That scratch on the calendar is mine, from the wagon. Looks like they quarry printing plates for the morning. Who ordered this many copies?'])
   note(knows('granite-run'), 'rail', 'granite-run', ['Остановка по звонку', 'One bell'],
-    ['До поворота ехали вместе с гранитом. Там у путей стоит пресс. На обратную дорогу подают порожняк.',
-      'The granite and I got off at the bend. There’s a press beside the track. The empties take passengers back.'])
+    ['До поворота ехали вместе с гранитом. Там у путей стоит пресс. На станине выбито 7–20.',
+      'The granite and I got off at the bend. There’s a press beside the track. Stamped into the frame, 7–20.'])
   note(knows('day-press'), 'rail', 'day-press', ['Пробный оттиск', 'Proof copy'],
     ['Под вал попал гранит. На выходе наша комната, шесть утра. Даже кровать заправлена. Можно печатать сразу выспавшихся?',
       'Granite went under the roller. Out came our room at six in the morning, bed made. Can they print us well rested?'])

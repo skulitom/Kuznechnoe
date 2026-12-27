@@ -4,6 +4,7 @@ import { Scene, Vector3 } from 'three'
 import { play } from '../src/gameMode.js'
 import { graniteTrail } from '../src/graniteTrail.js'
 import { loadHatch, loadYaw } from '../src/loadHatchPlan.js'
+import { sidingLanding } from '../src/pressSiding.js'
 import { pressBlocks, pressBoard, pressExit, pressLandings, pressMachine, pressPoint } from '../src/pressSidingPlan.js'
 import { footRails } from '../src/railFootpath.js'
 import { trackNetwork } from '../src/railTrack.js'
@@ -64,7 +65,7 @@ test('walk from the sample hatch past the nose of the parked locomotive to the s
   }
 })
 
-test('two clear approaches, four landings within reach and two spares per direction', () => {
+test('two clear approaches, four landings within reach and overflow space per direction', () => {
   for (const [site, offset] of [[pressBoard, 2.7], [pressExit, 3.42], [pressMachine, 3.42]]) {
     const { x, y, z } = site
     const { distance, s } = route.nearest(x, z)
@@ -77,7 +78,7 @@ test('two clear approaches, four landings within reach and two spares per direct
   const ring = pressPoint(pressBoard, .45, 1.35, -.21)
   for (const dir of [-1, 1]) {
     const places = pressLandings(dir)
-    assert.ok(places.length >= 6)
+    assert.ok(places.length > 6)
     const target = dir === 1 ? lever : ring
     for (const [i, at] of places.entries()) {
       const { x, y, z, yaw, pitch } = at
@@ -95,6 +96,30 @@ test('two clear approaches, four landings within reach and two spares per direct
   assert.ok(pressBlocks(pressMachine.x, pressMachine.z))
   play('explore')
   assert.ok(!pressBlocks(pressMachine.x, pressMachine.z))
+})
+
+test('three friends standing between the first six places leave a safe exit in summer and snow', () => {
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+  for (const direction of [1, -1]) {
+    const places = pressLandings(direction)
+    // A single 1 m exclusion circle can cover at most one of these four.
+    const separate = (direction === 1 ? [0, 4, 6, 8] : [0, 3, 4, 7]).map(i => places[i])
+    for (const [i, at] of separate.entries())
+      for (const other of separate.slice(0, i)) assert.ok(distance(at, other) > 2)
+    const pairs = direction === 1 ? [[0, 1], [2, 3], [4, 5]] : [[0, 1], [2, 4], [3, 5]]
+    const friends = pairs.map(([a, b], i) => ({
+      slot: i + 1, x: (places[a].x + places[b].x) / 2, z: (places[a].z + places[b].z) / 2,
+    }))
+    assert.ok(places.slice(0, 6).every(at => friends.some(q => distance(q, at) < 1)))
+    for (const season of [1, 3]) {
+      const { p } = start(direction === 1 ? pressExit : pressBoard, season)
+      for (const { x, z } of friends) assert.deepEqual(p.start(x, z, 0), { x, z })
+      const exit = sidingLanding(direction, p, friends, 0)
+      assert.ok(places.slice(6).includes(exit))
+      assert.ok(friends.every(q => distance(q, exit) >= 1))
+      assert.ok(route.nearest(exit.x, exit.z).distance > 2.8)
+    }
+  }
 })
 
 test('the entire ride stays within the map, clear of overhead wires, poles and standing stock', () => {

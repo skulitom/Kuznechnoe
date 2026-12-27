@@ -576,10 +576,12 @@ same yellow paint on its cuff as the pull ring on the step beside the through li
 1. Pull the ring. The signal turns amber. Stay on the ballast as the diesel comes in. When
    the lamp goes green, there are ten seconds to climb onto the first loaded wagon. A friend
    can flag the train down and stay behind. Every passenger chooses separately. Anyone can
-   climb down again while the train is standing.
+   climb down again while the train is standing. A second pull after departure reserves
+   the next freight without disturbing anyone on board.
 2. Follow the granite for **530 metres** round the bend. Look down into the wagon or back at
    the station. On arrival, step off beside a cast-iron press. The same place can be found
-   on foot. No chip, ticket or quarry visit is required.
+   on foot. No chip, ticket or quarry visit is required. The press has the same **7–20**
+   cast into its frame as the number on the station ticket.
 3. Pull the yellow lever. The stone goes between the rollers. What comes out flat unfolds
    into the computer room, complete with the blue quilt, little desk lamp and chipped 4.
    The clock reads **06:00**. If you returned a scratched sample, *your* line is already on
@@ -591,7 +593,8 @@ same yellow paint on its cuff as the pull ring on the step beside the through li
 [Stops](../src/pressSidingPlan.js) · [Spills](../src/graniteTrail.js) ·
 [Freight](../src/freight.js) · [Wagon](../src/pressTrain.js) · [Press](../src/pressSidingView.js) ·
 [Interactions](../src/pressSiding.js) · [Clearances](../tools/test_press_siding_plan.mjs) ·
-[Freight tests](../tools/test_press_train.mjs) · [Solo and co-op](../tools/test_crew_press_siding.py)
+[Freight tests](../tools/test_press_train.mjs) · [Proof copies](../tools/test_press_siding.mjs) ·
+[Printing animation](../tools/test_press_siding_view.mjs) · [Solo and co-op](../tools/test_crew_press_siding.py)
 
 ### Tea on schedule
 

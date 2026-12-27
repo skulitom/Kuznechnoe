@@ -10,6 +10,8 @@ const lever = pressPoint(pressMachine, .4, 1.24, .294)
 const throat = pressPoint(pressMachine, 0, 1.58, .04)
 const tray = pressPoint(pressMachine, 0, 1.19, .34)
 const near = (p, q, r) => Math.abs(p.x - q.x) < r && Math.hypot(p.x - q.x, p.z - q.z) < r
+const onStep = (p, site) => (p.x - site.x) * Math.sin(site.yaw) + (p.z - site.z) * Math.cos(site.yaw) >= 0
+const canCall = order => !order || !order.next && ['rolling', 'arrived', 'leaving'].includes(order.phase)
 const handAt = (p, q) => p.use && !p.busy && !p.hid && p.seatYaw == null && !p.climbing && !p.swimming &&
   near(p, q, 2.8) && Math.hypot(p.use.x - q.x, p.use.y - q.y, p.use.z - q.z) < .015
 
@@ -47,12 +49,15 @@ export function sidingPlay({ s, bag, eye, offBy, sound }) {
     if (s.seat || s.roof || s.stairStep || s.jump || s.climb || s.hang || s.onShoulders || s.wave || s.hold ||
         s.cast || s.ride || s.swimming || s.offer || s.tied || s.fling < Infinity ||
         s.food && s.mealAge < mealTime[food(s.food)?.way]) return
-    const at = near(s, out, 2.5) ? out : near(s, back, 2.5) ? back : null
+    // The back of each ring is within reach from the live track. A
+    // passenger standing there would signal and obstruct the same train.
+    const at = near(s, out, 2.5) && onStep(s, pressBoard) ? out
+      : near(s, back, 2.5) && onStep(s, pressExit) ? back : null
     if (at && Math.abs(eye() - at.y) < 1.45) {
       const what = at === out ? 1 : -1
       const boarding = order?.direction === what && order.phase === 'boarding'
       const off = offBy(at)
-      if (off < (boarding ? .95 : .29) && (boarding || !order || order.phase === 'leaving'))
+      if (off < (boarding ? .95 : .29) && (boarding || canCall(order)))
         return { kind: 'siding', what, act: boarding ? 'board' : 'ring', at, off }
     }
     if (near(s, lever, 2.55) && Math.abs(eye() - lever.y) < 1.45 && (s.pressCycle == null || s.pressCycle === 1)) {
@@ -62,7 +67,9 @@ export function sidingPlay({ s, bag, eye, offBy, sound }) {
   }
 
   function ring(direction) {
-    s.shunt = callShunter(direction, day)
+    // A second call must never move the train under another passenger.
+    if (s.shunt && s.shunt.phase !== 'leaving') s.shunt.next = direction
+    else s.shunt = callShunter(direction, day)
     sound('clink', direction === 1 ? out : back, .9)
   }
   function print(personal) {
@@ -114,26 +121,27 @@ export function sidingPlay({ s, bag, eye, offBy, sound }) {
   }
 
   function step(dt, train, player, others, slot, turning) {
-    if (!s.watch) return false
+    // A cancelled vote can reopen the same day with the rider still seated.
+    if (!s.watch || turning) return false
     let dirty = false
-    if (turning || s.watch.day !== day) {
+    if (s.watch.day !== day) {
       day = s.watch.day
       s.shunt = s.pressInk = null
       s.pressCycle = phase = undefined
       reaching = 0
       printing = false
-      if (turning) return false
     }
+    if (s.shunt?.phase === 'leaving' && s.shunt.next) s.shunt = callShunter(s.shunt.next, day)
     // Replicate pulls, never choices to board or entries in a notebook.
     let hands = 0
     for (const friend of others) {
       const p = friend.told ?? friend, bit = 1 << friend.slot
       if (!p.use) continue
-      const direction = handAt(p, out) ? 1 : handAt(p, back) ? -1 : 0
+      const direction = handAt(p, out) && onStep(p, pressBoard) ? 1 : handAt(p, back) && onStep(p, pressExit) ? -1 : 0
       if (!direction && !handAt(p, lever)) continue
       hands |= bit
       if (reaching & bit) continue
-      if (direction && (!s.shunt || s.shunt.phase === 'leaving')) ring(direction)
+      if (direction && canCall(s.shunt)) ring(direction)
       if (!direction && near(s, lever, 20) && (s.pressCycle == null || s.pressCycle === 1)) print(false)
     }
     reaching = hands

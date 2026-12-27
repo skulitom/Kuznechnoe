@@ -313,7 +313,7 @@ function service(stop, visible, order, direction, reduced) {
   stop.root.visible = visible
   if (!stop.root.visible) return
   const phase = order?.direction === direction ? order.phase : undefined
-  const ready = phase === 'boarding', coming = phase === 'approach'
+  const ready = phase === 'boarding', coming = phase === 'approach' || order?.next === direction
   const paint = stop.signal.material
   paint.color.setHex(ready ? 0x53ef92 : coming ? 0xffa120 : 0x523422)
   paint.emissive.setHex(ready ? 0x29c068 : coming ? 0xe27011 : 0x120900)

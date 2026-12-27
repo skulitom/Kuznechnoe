@@ -23,14 +23,15 @@ function face(p, target) {
   return { ...p, yaw: Math.atan2(dx, dz), pitch: Math.atan2(p.y + 1.77 - target.y, Math.hypot(dx, dz)) }
 }
 
-// Two rows on the slight uphill grade, leaving both the step and the space
-// behind it clear. At the platform there is room for a line abreast.
+// Leave the first six places close to the controls. The extra rows and
+// ends of the line give each stop at least four places over 2 m apart,
+// so three people standing between pairs cannot block every exit.
 const lever = pressPoint(pressMachine, .4, 1.24, .294)
 const ring = pressPoint(pressBoard, .45, 1.35, -.21)
-const bend = [1.35, 2.43, 5.04].flatMap(z => [.53, -.53].map(x =>
+const bend = [1.35, 2.43, 5.04, 7.14, 9.24].flatMap(z => [.53, -.53].map(x =>
   face(pressPoint(pressMachine, x, -.009 * z, z), lever)))
 // The slope of the adjacent siding raises the boots ~15 cm at this row.
-const station = [0, 1.06, -1.06, 2.12, -2.12, 3.18].map(x =>
+const station = [0, 1.06, -1.06, 2.12, -2.12, 3.18, -3.18, 4.24, -4.24, 5.3].map(x =>
   face(pressPoint(pressBoard, x, .155, 1.04), ring))
 
 export function pressLandings(direction) {

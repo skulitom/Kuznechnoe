@@ -139,7 +139,9 @@ export function freightTraffic(scene, { route, crossing, entrances }, prepare, c
   function request(s, order, ambience) {
     const way = order.direction, stop = stopMark(way)
     const gap = way * (stop - head)
-    const running = direction && layover <= 0
+    // Ambient traffic depends on each walker's first view and motion
+    // preference. Start a shared call from a common approach instead.
+    const running = direction && layover <= 0 && (service || !s.freightFriends?.length)
     if (running && direction === way && gap >= 2 && gap <= 170) {
       service = order
       return

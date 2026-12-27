@@ -92,7 +92,10 @@ test('a friend on the rails can stop the loaded train, then let it through', () 
   const p = route.sample(4580, new Vector3())
   s.freightFriends.push(p)
   until('rolling')
-  for (let i = 0; i < 330; i++) step()
+  // The brakes ease off on approach. Wait for a full stop and verify
+  // that the train holds the gap while the track is occupied.
+  for (let i = 0; i < 450 && step().speed > 0; i++) {}
+  for (let i = 0; i < 20; i++) step()
   const held = train.status()
   assert.equal(held.speed, 0)
   assert.ok(Math.abs(held.head - 4575) < .2)
@@ -114,4 +117,23 @@ test('a new dawn clears the rails, and quiet play runs only the requested train'
   assert.equal(step(), null)
   assert.equal(train.perch(0), undefined)
   assert.equal(train.blocked(s.x, s.z), false)
+})
+
+test('two callers get the same boarding window despite different ambient traffic', () => {
+  const both = [service(1), service(1, true)]
+  for (const { s, watch, step } of both) {
+    s.shunt = null
+    watch.minutes = 600
+    s.freightFriends = [pressPoint(pressBoard, -.65, 0, 1.08)]
+    for (let i = 0; i < 232; i++) step()
+  }
+  assert.ok(both[0].train.status())
+  assert.equal(both[1].train.status(), null)
+  for (const { s } of both) s.shunt = callShunter(1, 1)
+  for (let i = 0; i < 250; i++) {
+    const [a, b] = both.map(({ step }) => step())
+    assert.equal(a.head, b.head)
+    assert.equal(both[0].s.shunt.phase, both[1].s.shunt.phase)
+  }
+  assert.equal(both[0].s.shunt.phase, 'rolling')
 })

@@ -35,6 +35,7 @@ Jump to [home and the first delivery](#home-and-the-first-delivery), [post and t
 | [Morning earnings](../src/quarryShift.js) | Take the dated statement. Inspect the rows and bonus. | Dawn replaces it. Reopening it makes no payment. |
 | [Mail notice](../src/mailNotice.js) | Take the collection notice from the tray. | The notice uses current parcel records and distances. Collection stays at the bin. |
 | [Calendar leaves](../src/wallCalendar.js) | Tear off a leaf to hold it. The second leaf has a wagon sketch on the back. Scratch a line on the [granite sample](../src/loadHatch.js) and check both faces after dawn. | With the insert worn and a quarry rubbing, a marked train caught before 07:15 can take its passenger to Bench 7 once that day. Board at the pin or from the held page in Inspect. |
+| [Proof copy](../src/pressSiding.js) | Follow the spilled stone from the sample hatch to the yellow ring. Ride the freight to the bend, or walk there. Pull the lever on the press. | A miniature room unfolds over your latest granite scratch. Compare it to the wall calendar after dawn. The proof stays on the press. Each rider keeps their own drawing and observations. |
 | [Shelf tabs](../src/threadLine.js) | Read the label on the shelf. | The component is still the pickup. |
 
 ### Post, travel and summits

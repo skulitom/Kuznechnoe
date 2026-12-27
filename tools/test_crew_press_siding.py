@@ -37,6 +37,21 @@ def wait_for_train(p, direction):
              f"s.freight?.cargo==='{cargo}' && !s.freight.speed && !s.pressSiding.riding")
 
 
+def look_while_moving(p, before):
+    # Walking gets you up from a bench. On a moving wagon the view must still turn.
+    p.keyboard.down('w')
+    p.keyboard.down('l')
+    try:
+        until(p, f"(s.heading-{before['heading']}+360)%360>14 && (s.heading-{before['heading']}+360)%360<120")
+    finally:
+        p.keyboard.up('l')
+        p.keyboard.up('w')
+    after = state(p)
+    assert after['seated'] and after['pressSiding']['riding']
+    assert distance(after, before) > 1 and 20 < distance(after, after['freight']) < 29
+    print('Looking right worked. Walking forward kept the rider aboard.', flush=True)
+
+
 def journey(host, route, direction, guest=None):
     start, destination = route if direction == 1 else reversed(route)
     aim(host, start['host'], start['bell'])
@@ -68,6 +83,8 @@ def journey(host, route, direction, guest=None):
     if guest:
         until(guest, f"s.pressSiding.phase==='rolling' && !s.pressSiding.riding && "
                      f"t.players.some(q=>q.y>s.elevation+2 && Math.hypot(q.x-{origin['x']},q.z-{origin['z']})>80)")
+    elif direction == 1:
+        look_while_moving(host, halfway)
     print('Travelling with the', halfway['freight']['cargo'], 'wagons.', flush=True)
     until(host, f"!s.pressSiding.riding && !s.seated && !s.jump && "
                 f"Math.hypot(s.x-{destination['bell']['x']},s.z-{destination['bell']['z']})<10")
