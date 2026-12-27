@@ -921,17 +921,22 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   function showGift(k) {
     const exchange = handoff?.()
     if (!exchange?.active || !exchange.available(k)) return
-    const people = exchange.nearby(), id = k === 'roubles' ? k : chosen, balance = bag.roubles
+    const id = k === 'roubles' ? k : chosen
     const root = modal.querySelector('.screen')
     closeActions(false)
     root.querySelector('.inventoryBag').insertAdjacentHTML('beforeend',
-      menuPanel(giveMenu(k, balance, people), id, tr('Передать другу', 'Give to a friend')))
+      menuPanel(giveMenu(k), id, tr('Передать другу', 'Give to a friend')))
     const menu = root.querySelector('.itemMenu')
     menu.classList.add('giveMenu')
-    sizeInventory(root)
     const form = menu.querySelector('form')
-    if (form) wireGift(form, k, people, balance, exchange.give, () => modal.close())
-    else menu.querySelector('button').focus({ preventScroll: true })
+    const update = wireGift(form, k, exchange, bag, () => modal.close())
+    sizeInventory(root)
+    if (!menu.contains(document.activeElement)) menu.querySelector('button').focus({ preventScroll: true })
+    // Refresh only this form, and only while the card is open.
+    const nearby = setInterval(() => {
+      if (!form.isConnected || !isOpen()) clearInterval(nearby)
+      else update()
+    }, 250)
   }
   function examine(id) {
     if (!id || !inspectItem) return
@@ -1426,8 +1431,16 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     if (page !== 'inventory') return
     const list = modal.querySelector('.phoneList'), from = list.contains(document.activeElement) && document.activeElement
     const [key, value] = from && Object.entries(from.dataset).find(([key]) => ['music', 'put', 'tape', 'item', 'hold', 'shoes', 'return', 'socket', 'fit', 'app'].includes(key)) || [], { scrollTop } = list
+    const gift = modal.querySelector('.giveMenu')
     const actions = modal.querySelector('.itemMenu')?.dataset.actions
     render('inventory')
+    if (gift) {
+      modal.querySelector('.inventoryBag').append(gift)
+      sizeInventory(modal.querySelector('.screen'))
+      modal.querySelector('.phoneList').scrollTop = scrollTop
+      if (from && gift.contains(from)) from.focus({ preventScroll: true })
+      return
+    }
     const menu = actions && showActions(actions)
     const now = modal.querySelector('.phoneList')
     now.scrollTop = scrollTop

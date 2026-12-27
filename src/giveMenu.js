@@ -2,60 +2,118 @@ import { tr } from './language.js'
 import { money } from './money.js'
 import { titleOf } from './items.js'
 
-export function giveMenu(k, balance, friends) {
+export function giveMenu(k) {
   const cash = k === 'roubles'
   const title = cash ? tr('Передать деньги', 'Give roubles') : tr('Передать · ', 'Give · ') + titleOf(k)
-  const empty = !friends.length ? tr('Подойдите к другу на расстояние до 3 м.', 'Stand within 3 m of a friend.')
-    : cash && !balance ? tr('В кошельке пока пусто.', 'Your wallet is empty.') : ''
-  const heading = '<h3>' + title + '</h3>'
-  if (empty) return heading + '<p role="status">' + empty + '</p>'
-  // Keep the original visit alongside the slot. A friend may leave while this is open.
-  const choices = friends.map(({ slot, name, distance }) => {
-    const other = friends.some(f => f.slot !== slot && f.name === name)
-    const label = other ? name + ' (#' + (slot + 1) + ')' : name
-    return `<option value="${slot}">${label} · ${distance.toFixed(1)} ${tr('м', 'm')}</option>`
-  }).join('')
-  const amounts = [50, 100, 500, 1000].filter(n => n <= balance)
   return `<form data-handoff autocomplete="off">
-    ${heading}
-    <label>${tr('Кому', 'To')}<select name="recipient">${choices}</select></label>
-    ${cash ? `<label>${tr('Сумма', 'Amount')}<span>${tr('Есть ', 'Available ')}${money(balance)}</span>
+    <h3>${title}</h3>
+    <label>${tr('Кому', 'To')}<span data-nearby></span><select name="recipient" required></select></label>
+    ${cash ? `<label>${tr('Сумма', 'Amount')}<span data-balance></span>
       <input name="amount" inputmode="numeric" maxlength="16" placeholder="₽" required pattern="[0-9]+"></label>
-      <div class="giveAmounts">${amounts.map(n => `<button type="button" data-amount="${n}">${money(n)}</button>`).join('')}</div>` : ''}
+      <div class="giveAmounts">${[50, 100, 500, 1000].map(n => `<button type="button" data-amount="${n}">${money(n)}</button>`).join('')}</div>` : ''}
     <p role="status"></p>
-    <button type="submit" class="take" ${cash ? 'disabled' : ''}>${tr('Передать', 'Give')}</button>
+    <button type="submit" class="take" disabled>${tr('Передать', 'Give')}</button>
   </form>`
 }
 
-export function wireGift(form, k, friends, balance, give, close) {
-  if (!form) return
+const same = (a, b) => a && a.slot === b.slot && a.visit === b.visit
+
+// Keep the list still as walkers pass each other. A slot can be reused by
+// somebody else, so remember the actual visit even while out of reach.
+export function giftChoices(previous, nearby, selected) {
+  const staying = previous.map(p => nearby.find(f => same(p, f))).filter(Boolean)
+  const friends = staying.concat(nearby.filter(p => !staying.includes(p)))
+  return { friends, friend: friends.find(f => same(selected, f)) }
+}
+
+function label(friend, friends) {
+  const { slot, name, distance } = friend
+  const other = friends.some(f => f.slot !== slot && f.name === name)
+  const metres = distance.toFixed(1).replace('.', tr(',', '.'))
+  return name + (other ? ' (#' + (slot + 1) + ')' : '') + ' · ' + metres + tr(' м', ' m')
+}
+
+export function wireGift(form, k, exchange, bag, close) {
   const { recipient, amount } = form.elements
   const submit = form.querySelector('[type=submit]'), status = form.querySelector('[role=status]')
+  const wallet = form.querySelector('[data-balance]'), amounts = form.querySelectorAll('[data-amount]')
+  const count = form.querySelector('[data-nearby]')
   const value = () => /^[0-9]+$/.test(amount.value) ? Number(amount.value) : 0
+  let friends = [], selected, balance, failed = false
+  function choices() {
+    const nearby = exchange.active ? exchange.nearby() : []
+    // Only preselect on open. After a departure another player must be chosen explicitly.
+    if (selected === undefined) selected = nearby[0] ?? null
+    const result = giftChoices(friends, nearby, selected)
+    const { friend } = result
+    if (friends.length !== nearby.length) count.textContent = nearby.length ? tr('Рядом ', 'Nearby ') + nearby.length : ''
+    friends = result.friends
+    const options = friends.map(f => [String(f.slot), label(f, friends)])
+    if (!friend) options.unshift(['', friends.length ? tr('Выберите друга', 'Choose a friend') : tr('Никого рядом', 'Nobody nearby')])
+    for (const [i, [slot, name]] of options.entries()) {
+      const option = recipient.options[i]
+      if (!option) recipient.add(new Option(name, slot))
+      else {
+        if (option.value !== slot) option.value = slot
+        if (option.text !== name) option.text = name
+      }
+    }
+    if (recipient.length > options.length) recipient.length = options.length
+    if (recipient.disabled !== !friends.length) recipient.disabled = !friends.length
+    const slot = friend ? String(friend.slot) : ''
+    if (recipient.value !== slot) recipient.value = slot
+    return friend
+  }
   function update() {
-    const n = value()
-    submit.disabled = !Number.isSafeInteger(n) || n < 1 || n > balance
-    status.textContent = !amount.value || !submit.disabled ? '' : n > balance ?
-      tr('Недостаточно денег.', 'Not enough roubles.') : tr('Укажите целое число рублей.', 'Enter a whole number of roubles.')
-    submit.textContent = tr('Передать', 'Give') + (submit.disabled ? '' : ' ' + money(n))
+    const friend = choices()
+    const available = exchange.available(k)
+    if (amount && balance !== bag.roubles) {
+      balance = bag.roubles
+      wallet.textContent = tr('Есть ', 'Available ') + money(balance)
+      for (const b of amounts) b.hidden = +b.dataset.amount > balance
+    }
+    const n = amount && value()
+    const valid = !amount || Number.isSafeInteger(n) && n > 0 && n <= balance
+    const disabled = !friend || !valid || !available
+    if (submit.disabled !== disabled) submit.disabled = disabled
+    const text = tr('Передать', 'Give') + (amount && valid ? ' ' + money(n) : '')
+    if (submit.textContent !== text) submit.textContent = text
+    const message = !friends.length ? tr('Подойдите к другу на расстояние до 3 м.', 'Stand within 3 m of a friend.')
+      : !friend ? selected ? tr('Друг больше не рядом.', 'Your friend is no longer nearby.') : tr('Выберите получателя.', 'Select a recipient.')
+      : !available ? tr('Предмет недоступен.', 'Item unavailable.')
+      : amount && !balance ? tr('В кошельке пока пусто.', 'Your wallet is empty.')
+      : amount && amount.value && !valid ? n > balance ? tr('Недостаточно денег.', 'Not enough roubles.') : tr('Введите целое число рублей.', 'Enter a whole number of roubles.')
+      : failed ? tr('Не удалось передать. Попробуйте ещё раз.', 'Couldn’t give this. Try again.')
+      : amount && valid ? tr('Останется ', 'Remaining ') + money(balance - n) : ''
+    if (status.textContent !== message) status.textContent = message
+    return friend
+  }
+  recipient.onchange = () => {
+    selected = friends.find(p => String(p.slot) === recipient.value) ?? null
+    failed = false
+    update()
   }
   if (amount) {
-    amount.oninput = update
-    for (const b of form.querySelectorAll('[data-amount]')) b.onclick = () => {
+    amount.oninput = () => { failed = false; update() }
+    for (const b of amounts) b.onclick = () => {
       amount.value = b.dataset.amount
-      update()
+      amount.oninput()
     }
   }
   form.onsubmit = event => {
     event.preventDefault()
-    const friend = friends.find(p => p.slot === Number(recipient.value))
-    if (!form.isConnected || submit.disabled || !friend) return
+    if (!form.isConnected || submit.disabled) return
+    const friend = update()
+    if (!friend || submit.disabled) return
     submit.disabled = true
-    if (give(friend.slot, k, amount && value(), friend.visit)) close()
+    if (exchange.give(friend.slot, k, amount && value(), friend.visit)) close()
     else {
-      status.textContent = tr('Не удалось передать. Проверьте, что друг рядом.', 'Couldn’t give this. Check your friend is still nearby.')
-      submit.disabled = false
+      failed = true
+      update()
     }
   }
-  ;(friends.length === 1 && amount || recipient).focus({ preventScroll: true })
+  update()
+  const focus = friends.length <= 1 && amount || recipient
+  if (!focus.disabled) focus.focus({ preventScroll: true })
+  return update
 }

@@ -862,6 +862,7 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
   color: #c9e4e2;
 }
 .giveMenu label span { float: right; color: #f8da95 }
+.giveMenu label [data-nearby] { color: var(--highlight) }
 .giveMenu :is(input,select) {
   box-sizing: border-box;
   display: block;
@@ -886,8 +887,9 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
   font-size: 13px;
   white-space: nowrap;
 }
-.giveMenu p { font-size: 13px; margin: 6px 0; color: #ffdfb6 }
-.giveMenu p:empty, .giveAmounts:empty { display: none }
+.giveMenu p { font-size: 13px; line-height: 1.3; margin: 6px 0; min-height: 1.3em; color: #ffdfb6 }
+.giveAmounts button[hidden] { display: none }
+.giveMenu form:has(input) [role=status] { font-variant-numeric: tabular-nums }
 .giveMenu form button[type=submit] {
   display: block;
   width: 100%;
