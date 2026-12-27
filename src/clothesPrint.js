@@ -416,6 +416,36 @@ function snowflake(line, x, y, r, color) {
   }
 }
 
+// The front rail uses a single sheet for the six swing tags. A little
+// fabric swatch marks each ticket. The price field doubles as a fitting
+// invitation when the walk has no wallet.
+export function garmentTickets(surface, rack, stock, paid) {
+  const width = 320, height = 160, ink = '#253945', paper = '#fff3d5', red = '#a63626'
+  const map = surface(width, height * rack.length, g => {
+    const { rect, text, disc } = tools(g)
+    for (const { id } of rack) {
+      const { name: [ru, en], price, color } = stock[id]
+      rect(0, 0, width, height, paper)
+      rect(0, 7, width, 7, red)
+      rect(0, height - 14, width, 7, red)
+      disc(160, 18, 8, '#cfaa60')
+      disc(160, 18, 4, ink)
+      rect(10, 32, 12, 95, '#' + color.toString(16).padStart(6, '0'))
+      text(ru, 116, 57, 'bold 26px Georgia', ink, 175)
+      text(en, 116, 102, 'italic bold 24px Georgia', ink, 173)
+      rect(212, 29, 98, 101, red)
+      for (const dy of [37, 120]) for (let x = 218; x < 305; x += 10) rect(x, dy, 6, 2, paper)
+      if (paid) text(price + ' ₽', 261, 82, 'bold 44px Arial', paper, 86)
+      else {
+        text('Примерить', 261, 63, 'bold 21px Arial', paper, 86)
+        text('Try on', 261, 99, 'bold 23px Arial', paper, 86)
+      }
+      g.translate(0, height)
+    }
+  })
+  return Object.fromEntries(rack.map(({ id }, i) => [id, { map, uv: [0, (i + .02) / rack.length, 1, .96 / rack.length] }]))
+}
+
 // Small fitting cards on cream stock. Both lines are printed on the same
 // ticket, so the writing stays in place when the language changes.
 export function shoeTickets(surface, rack, names) {

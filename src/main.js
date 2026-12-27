@@ -27,6 +27,8 @@ import { aidSign } from './aidView.js'
 import { layerNames, layerNotes, linedName, shoeOffer, shoeNames, shoeNotes, shoeRack } from './shoes.js'
 import { hatNames, hatNotes, isHat, wornHat } from './hats.js'
 import { receiverMeter } from './receiverSignal.js'
+import { garmentOffer } from './garmentRack.js'
+import { garments } from './garments.js'
 import { resistance } from './resistance.js'
 import { hatchClimate, hatchTarget } from './thermalHatches.js'
 import { strandKind } from './strandTools.js'
@@ -99,6 +101,7 @@ import {
   BedSingle,
   BicepsFlexed,
   PersonStanding,
+  Shirt,
   Camera,
   Keyboard,
   Monitor,
@@ -2071,6 +2074,7 @@ const providers = [
   () => railwayTarget(s, bag, walkEye, offBy),
   () => sketchTarget(s, walkEye, offBy),
   () => grandma?.target(),
+  () => garmentOffer(s, walkEye, offBy),
   () => {
     const offer = shoeOffer(s, walkEye, offBy)
     return offer?.what.hat && !bag.hatAvailable(offer.what.id) ? undefined : offer
@@ -2475,6 +2479,7 @@ function interact(expected) {
     tell(tr('Бинты выданы по норме · ', 'Dressing quota replenished · ') + aid.status().dressings)
     return
   }
+  if (kind === 'garment') return phone.open('wardrobe', what.id)
   if (kind === 'shoes') {
     if (turningDay || friends.waiting) return
     if (what.hat) {
@@ -2806,7 +2811,7 @@ function syncDoor() {
   button.classList.toggle('bench', !!cycle || !!seat || !!bed || !!bar || !!edge || !!rope || !!belay || !!snowy || !!lift)
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
-  const site = is('strand'), pair = is('shoes')
+  const site = is('strand'), pair = is('shoes'), garment = is('garment')
   if (cycle) {
     const name = cycle === 'park' ? tr('Слезть с велосипеда', 'Park bicycle') : tr('Сесть на велосипед', 'Ride bicycle')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Bike, 17) + name
@@ -2827,6 +2832,11 @@ function syncDoor() {
   } else if (is('hatch')) {
     const name = tr('Вытянуть талон', 'Pull brass ticket')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
+  } else if (garment) {
+    const item = garments[garment.id]
+    const price = story() && !bag.ownsGarment(garment.id) ? ' · ' + item.price + ' ₽' : ''
+    const name = tr('Примерить', 'Try on') + ' · ' + tr(...item.name) + price
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Shirt, 17) + name
   } else if (pair) {
     const wearing = pair.hat ? s.hat === pair.id : pair.layer ? bag.layer(pair.id) : s.shoes === pair.id
     const item = pair.hat ? hatNames[pair.id] : pair.id === 'coat' && s.lined ? linedName :
@@ -3564,7 +3574,8 @@ function navigate(groundStep) {
   inspectButton.setAttribute('aria-label', tr('Осмотреть', 'Inspect'))
   inspectButton.onclick = examine
   phone = makePhone({ modal, bag, s, icon, releaseMouse: cursor.release, inspectItem: inspector.open, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
-    gearChanged() {
+    gearChanged(sound) {
+      if (sound) ambience.forage(sound, s, sound === 'rip' ? .32 : 1)
       s.pack = bag.pack
       showCompass()
       friends.moved(true)
@@ -3662,6 +3673,9 @@ function navigate(groundStep) {
   }
   // Escape puts away an open menu or question before it leaves the desk.
   modal.addEventListener('cancel', e => usingComputer() && pc.back() && e.preventDefault())
+  modal.addEventListener('cancel', e => {
+    if (phone.isOpen() && phone.page === 'wardrobe' && phone.back()) e.preventDefault()
+  })
   modal.addEventListener('close', () => {
     if (modal.classList.contains('computer')) {
       pc.exit()

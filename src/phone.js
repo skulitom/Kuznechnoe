@@ -1,9 +1,11 @@
 import { previewWalker } from './previewWalker.js'
+import { fittingRoom } from './fittingRoom.js'
 import { notebook } from './notebook.js'
 import './fieldNotebook.css'
 import './phone.css'
 import './inventory.css'
 import './daySheet.css'
+import './fittingRoom.css'
 import { inventoryGrid, inventoryDrag, sizeCards, placeMenu, inspectionTarget } from './inventoryGrid.js'
 import { daySheet } from './daySheet.js'
 import './collection.css'
@@ -40,6 +42,7 @@ import {
   TrainFront,
   Armchair,
   ChevronLeft,
+  Shirt,
   Wallpaper,
   Sparkles,
   Gamepad2,
@@ -281,7 +284,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
     return metres <= 2 ? tr('Рядом', 'Nearby') : amount(Math.round(metres)) + tr(' м', ' m') + (s.watch && !s.neural ? '' : ' · ' + winds()[heading])
   }
   // Only replace the readout when it changes. Leave numbered pockets and any drag in progress alone.
-  let lastMirror, cardSize
+  let lastMirror, cardSize, fitting
   const preview = previewWalker({ s, bag, slot, reduced })
   const detail = node => node?.dataset.wear ? '[data-wear="' + node.dataset.wear + '"]' : '.mirrorStatus'
   function reflect() {
@@ -644,7 +647,9 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
   // Achievements that nobody has read about yet. The walk only shows a picture of them.
   const fresh = new Set()
   const read = () => { if (page === 'achievements') fresh.clear() }
-  function render(view, focus) {
+  function render(view, focus, garment) {
+    fitting?.dispose()
+    fitting = undefined
     if (view !== page) read()
     if (view !== 'inventory') {
       if (page === 'inventory') preview.dispose()
@@ -669,8 +674,13 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
     const home = view === 'home'
     if (home && s.watch && root.dataset.page !== 'home') bag.observeDate?.(s.watch.day)
     root.dataset.page = view
+    if (view === 'wardrobe') {
+      fitting = fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearChanged,
+        leave: () => garment ? modal.close() : render('inventory', '[data-wardrobe]') })
+      return
+    }
     // After visiting Home, even an app first opened by a shortcut goes back here.
-    if (home) basePage = view
+    if (home || basePage === 'wardrobe' && view === 'inventory') basePage = view
     const cheatTitle = tr('Читы', 'Cheats')
     const title = home ? tr('Кузнечное', 'Kuznechnoe') : view === 'cheats' ? cheatTitle : view === 'wallpaper' ? tr('Обои', 'Wallpaper') : apps[view][0]
     const steps = amount(bag.steps)
@@ -699,6 +709,8 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
       : `${view === 'wallpaper' ? lakeWallpaper(bag.wallpaper) : ''}<div class="phoneTitle">
          <button data-app="home" aria-label="${tr('Назад', 'Back')}">${icon(ChevronLeft, 22)}</button>
          <h2>${planning ? objectivesTitle() : title}</h2>
+         ${view === 'inventory' && !planning ? `<button data-wardrobe aria-label="${tr('Гардероб', 'Wardrobe')}">
+           ${icon(Shirt, 18)}<span>${tr('Гардероб', 'Wardrobe')}</span></button>` : ''}
          ${view === 'inventory' && s.watch && s.overnight ? `<button data-today aria-pressed="${planning}">
            ${planning ? icon(Backpack, 16) + title : icon(ListChecks, 16) + objectivesTitle()}</button>` : ''}
        </div>
@@ -814,7 +826,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
     modal.querySelector('.phoneList').scrollTop = top
     return true
   }
-  function open(view = 'home') {
+  function open(view = 'home', garment) {
     if (isOpen()) return render(view, view === 'inventory' ? '.slot[aria-pressed=true]' : undefined)
     if (modal.open) return
     basePage = view
@@ -830,7 +842,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
       cardSize = new ResizeObserver(() => sizeInventory(root))
       cardSize.observe(root)
     }
-    render(view, view === 'inventory' ? '.slot[aria-pressed=true]' : undefined)
+    render(view, view === 'inventory' ? '.slot[aria-pressed=true]' : undefined, garment)
     clearInterval(timer)
     timer = setInterval(tick, 1000)
     root.onsubmit = (e) => {
@@ -882,6 +894,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
     root.onclick = (event) => {
       const b = event.target.closest('button')
       if (!b || b.closest('.cardNav')) return
+      if (b.hasAttribute('data-wardrobe')) return render('wardrobe')
       if (b.type === 'submit' && b.form) return
       if (b.hasAttribute('data-close-actions')) return closeActions()
       if (b.dataset.examine) return examine(b.dataset.examine)
@@ -1020,7 +1033,8 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
         modal.close()
         return rocketAction(b.dataset.rocket)
       }
-      if (theme) bag.theme(theme)
+      if (!theme) return
+      bag.theme(theme)
       const scroll = root.querySelector('.phoneList').scrollTop
       render(page, `[data-theme="${theme}"]`)
       root.querySelector('.phoneList').scrollTop = scroll
@@ -1121,12 +1135,18 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, redu
     clearInterval(timer)
     cardSize?.disconnect()
     preview.dispose()
+    fitting?.dispose()
+    fitting = undefined
     timer = null
     return resumeLook
   }
   const deep = () => isOpen() && (planning || page !== basePage || !!modal.querySelector('.itemMenu'))
   function back() {
     if (!deep()) return false
+    if (fitting) {
+      fitting.leave()
+      return true
+    }
     if (closeActions()) return true
     if (planning) {
       planning = false

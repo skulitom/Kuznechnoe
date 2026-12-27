@@ -5,7 +5,9 @@ import {
 } from './clothesPlan.js'
 import { shopkeeper } from './sunStock.js'
 import { bright, cycle, side, spread } from './shopKit.js'
-import { shoeTickets } from './clothesPrint.js'
+import { garmentTickets, shoeTickets } from './clothesPrint.js'
+import { garmentRack, upperRail } from './garmentRack.js'
+import { garments } from './garments.js'
 import { fittingRack, layerNames, shoeNames } from './shoes.js'
 import { hatColor, hatNames } from './hats.js'
 import { story } from './gameMode.js'
@@ -46,8 +48,8 @@ export function walls(kit, floor, high) {
 }
 
 export const range = {
-  upper: ['teal', 'ombre', 'hoodieOrange', 'hoodieRed', 'quilt', 'navySweat', 'burgundy', 'stripeKnit', 'navyHoodie', 'purpleHoodie'],
-  lower: ['whiteKnit', 'navyZip', 'quilt', 'puffer', 'greyTee', 'vest', 'plaidHoodie', 'teal', 'stripeKnit', 'navySweat'],
+  upper: upperRail.map(item => item.id),
+  lower: ['whiteKnit', 'navyZip', 'quilt', 'navyHoodie', 'greyTee', 'vest', 'plaidHoodie', 'burgundy', 'ombre', 'navySweat'],
   blouses: ['lace', 'dotBlouse', 'greyBlouse', 'coral', 'redPrint'], tops: ['redPrint', 'greenDots', 'skirt', 'trousers', 'coral'],
   dresses: ['plaidDress', 'knitDress', 'dotDress', 'taupe', 'mint', 'plaidDress', 'dotDress'],
   under: ['gownStripe', 'nightRose', 'skirt', 'nightLilac', 'trousers', 'gownBlue', 'nightRose'],
@@ -71,17 +73,23 @@ function packets(w, l, r, y, v, colors) {
   })
 }
 
-export function* frontRoom(kit) {
+export function* frontRoom(kit, surface) {
   const { box, produce, cylinder, print } = kit
   // Sweaters and jackets in two tiers across the partition.
   {
     const w = side(kit, sweaters.left, partition.front, 0, -1), long = sweaters.right - sweaters.left
     w.slats(0, long, 0.2, 2.4)
     spread(0.12, long - 0.08, 16, (t, i) => w.art('picture' + i % 10, t, 2.25 - (i % 3) * 0.055, 0.03, 0.13, 0.17))
-    for (const [ids, y] of [[range.upper, 1.98], [range.lower, 1.13]]) {
-      w.rail(0.24, long, y + 0.03, 0.3)
-      spread(0.24, long, 10, (t, i) => w.hang(ids[i], t, y, 0.4 - (i % 2) * 0.045, 0.6, y > 1.5 ? 0.78 : 0.75, { behind: 4 }))
+    w.rail(.24, long, 2.01, .3)
+    for (const { id, x, d } of upperRail) {
+      const t = x - sweaters.left, v = partition.front - d
+      w.hang(id, t, 1.98, v, .6, .78, { behind: 4 })
+      // A wire hook back to the rail, with two sloping wooden shoulders.
+      w.box(t, 2.01, (v + .29) / 2, .01, .012, v - .3, chrome)
+      for (const sign of [-1, 1]) w.box(t + sign * .076, 1.915, v - .008, .169, .016, .02, wood, 0, sign * .39)
     }
+    w.rail(.24, long, 1.16, .3)
+    spread(.24, long, 10, (t, i) => w.hang(range.lower[i], t, 1.13, .4 - (i % 2) * .045, .6, .75, { behind: 4 }))
     for (let i = 0; i < 5; i++) {
       const l = 0.26 + i * 0.75
       w.basket(l, l + 0.72, 0.05, 0.42, 0.16)
@@ -173,6 +181,22 @@ export function* frontRoom(kit) {
   }
   yield
   trouserRail(kit)
+  const tickets = garmentTickets(surface, garmentRack, garments, story())
+  for (const { id, x, y, d } of garmentRack) {
+    const w = side(kit, x, d, 0, -1)
+    // Two clip hangers face the door on the freestanding rack.
+    if (garments[id].slot === 'bottom') {
+      w.hang(id, 0, 1.5, -.06, .55, 1.12, { behind: 1 })
+      w.box(0, 1.51, -.16, .016, .016, .21, chrome)
+      w.box(0, 1.465, -.045, .275, .012, .012, chrome)
+      for (const s of [-1, 1]) w.box(s * .093, 1.445, -.026, .035, .05, .018, black)
+    }
+    // A short brass pin and cord on a two-ply label.
+    w.rod(0, y + .092, -.003, .002, .09, wood)
+    w.box(0, y + .135, -.013, .023, .009, .034, 0xb39752)
+    w.box(0, y, -.004, .226, .11, .006, wine)
+    w.art(tickets[id], 0, y, 0, .222, .106)
+  }
   woodwork(kit)
   shopkeeper(kit, print, { position: seller, hair: 0x8a5a37, apron: 0x3f6f86, shirt: 0xf1e7d8, skin: 0xf7c5a2 })
   // A knitted fox in a blue pinafore watches the passage.

@@ -1,0 +1,203 @@
+.phoneTitle button[data-wardrobe] {
+  width: auto;
+  margin-left: auto;
+  margin-right: 43px;
+  padding-inline: 11px;
+  gap: 6px;
+  border-radius: 20px;
+  color: #97ecdc;
+  font-size: 14px;
+}
+.phoneTitle:has([data-today]) button[data-wardrobe] { margin-right: 0 }
+.phoneTitle button[data-wardrobe] + [data-today] { margin-left: 0 }
+@media (max-width: 839px), (max-height: 559px) {
+  .phoneTitle button[data-wardrobe] { padding: 0; width: 32px; height: 32px }
+  .phoneTitle button[data-wardrobe] span { display: none }
+  .phoneTitle:has([data-wardrobe]) { padding-inline: 10px; gap: 5px }
+  .phoneTitle:has([data-wardrobe]) h2 { font-size: 16px }
+}
+@media (max-width: 355px) {
+  .phoneTitle button[data-wardrobe] + [data-today] { margin-right: 42px; padding-inline: 5px }
+  .phoneTitle:has([data-wardrobe]) h2 { font-size: 14px }
+}
+
+dialog.glass.phone:has([data-page=wardrobe]) {
+  width: min(754px, 95vw);
+  height: fit-content;
+  padding: 0;
+  border: 1px solid #a2cccc4d;
+  border-radius: 24px;
+  background: #0e252e;
+}
+dialog.phone:has([data-page=wardrobe])::backdrop {
+  background: #05151eb5;
+  backdrop-filter: none;
+}
+.phone:has([data-page=wardrobe]) #dismiss { top: 14px; right: 16px }
+.screen[data-page=wardrobe] {
+  border-radius: inherit;
+  height: auto;
+  max-height: 93dvh;
+  overflow-y: auto;
+  background: linear-gradient(145deg, #193d43, #102c34 50%, #0c242e);
+  scrollbar-width: thin;
+}
+.fittingHead {
+  display: flex;
+  align-items: center;
+  padding: 0 64px 0 22px;
+  min-height: 62px;
+  border-bottom: 1px solid #bdd9da26;
+  gap: 12px;
+}
+.fittingHead button { width: 34px; height: 34px; border-radius: 50%; background: #06192244 }
+.phone .fittingHead h2 { font-size: 23px }
+.fittingHead .balance {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: #ffdb93;
+  white-space: nowrap;
+  font-size: 15px;
+}
+.fittingBody {
+  display: grid;
+  grid-template-columns: 41% minmax(0, 1fr);
+  padding: 20px;
+  gap: 26px;
+}
+.fittingMirror {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse at 45% 32%, #608481, #34585c 58%, #23434c);
+  box-shadow: inset 0 0 0 1px #cfe9df29;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.fittingMirror::before {
+  content: '';
+  position: absolute;
+  inset: 17px;
+  background: repeating-linear-gradient(#dbefdc66 0 1px, transparent 1px 10px) left / 5px 100% no-repeat,
+    repeating-linear-gradient(#dbefdc99 0 1px, transparent 1px 50px) left / 11px 100% no-repeat;
+  pointer-events: none;
+}
+.fittingFigure { position: relative; flex: 1; min-height: 240px }
+.fittingFigure .equipmentPortrait {
+  position: absolute;
+  inset: 4% 4% 0;
+  width: 92%;
+  height: 96%;
+}
+.fittingMirror small {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  align-items: center;
+  margin: 4px 0 14px;
+  color: #d2e7e4;
+  font-size: 12px;
+}
+.fittingMirror:has(svg.equipmentPortrait) small { visibility: hidden }
+.fittingChoices { display: flex; flex-direction: column; gap: 18px; padding: 5px 6px 5px 0 }
+.fittingChoices fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
+.fittingChoices legend {
+  font-size: 13px;
+  font-weight: 650;
+  color: #cae0df;
+  padding: 0;
+  margin-bottom: 8px;
+}
+.fittingChoices .rail { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 8px }
+.fittingChoices [data-garment] {
+  position: relative;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  aspect-ratio: 1;
+  border-radius: 13px;
+  background-color: #ffffff0c;
+  border: 1px solid #d2ece329;
+}
+.fittingChoices .garmentArt { width: 75%; height: 75%; filter: drop-shadow(0 3px 2px #02101c48) }
+.fittingChoices [data-garment][aria-pressed=true] {
+  background-color: #65bca42e;
+  border-color: #7ce7ce;
+  box-shadow: inset 0 0 0 1px #7ce7ce;
+}
+.fittingChoices [data-garment]:focus-visible { outline-offset: 2px }
+.fittingChoices .stitch:not(:empty) {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  padding: 3px 4px;
+  border-radius: 7px;
+  background: #0c222ced;
+  color: #ffda97;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 650;
+}
+.fittingChoices .equipped .stitch:not(:empty) { color: #0b3736; background: #8bedd2; padding: 2px; border-radius: 50% }
+.fittingDetail { border-top: 1px solid #bdd9da26; padding-top: 16px; flex: 1 }
+.fittingDetail > div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 3px 8px }
+.fittingDetail strong { color: #91e8d7; font-size: 13px; font-weight: 600 }
+.fittingDetail strong:empty { display: none }
+.phone .fittingDetail h3 {
+  color: #ffefd5;
+  font-weight: 680;
+  font-size: 22px;
+  margin: 0;
+  padding: 0;
+  text-transform: none;
+  letter-spacing: -.02em;
+}
+.fittingDetail p { color: #c0d6d8; line-height: 1.45; min-height: 2.9em; font-size: 14px; margin: 5px 0 0 }
+.phone .fittingChoices [data-dress] {
+  min-height: 46px;
+  padding: 8px;
+  border-radius: 13px;
+  background: #ffd083;
+  color: #172c31;
+  font-size: 16px;
+  font-weight: 690;
+}
+.phone .fittingChoices [data-dress]:enabled:hover { background: #ffe1ac }
+.phone .fittingChoices [data-dress]:disabled { opacity: 1; background: #ffffff12; color: #afc9c9 }
+@media (max-width: 610px) and (orientation: portrait) {
+  dialog.glass.phone:has([data-page=wardrobe]) { width: min(410px, 95vw) }
+  .fittingBody { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 13px }
+  .fittingFigure { min-height: clamp(135px, 100dvh - 500px, 292px) }
+  .fittingMirror small { margin-bottom: 7px }
+  .fittingChoices { gap: 12px; padding: 0 }
+  .fittingChoices legend { margin-bottom: 5px }
+  .fittingDetail { padding-top: 10px }
+  .fittingDetail p { font-size: 13px }
+  .fittingHead { min-height: 54px; padding: 0 56px 0 13px; gap: 7px }
+  .phone .fittingHead h2, .phone .fittingDetail h3 { font-size: 19px }
+  .phone:has([data-page=wardrobe]) #dismiss { top: 10px; right: 12px }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .fittingBody { padding: 9px; gap: 15px; grid-template-columns: 37% minmax(0,1fr) }
+  .fittingHead { min-height: 44px; padding-left: 12px }
+  .phone:has([data-page=wardrobe]) #dismiss { top: 5px; right: 12px }
+  .fittingFigure { min-height: 160px }
+  .fittingChoices { gap: 7px; padding: 0 }
+  .fittingChoices legend { margin-bottom: 2px; font-size: 12px }
+  .fittingChoices .rail { grid-template-columns: repeat(5,minmax(0,min(16dvh,60px))); gap: 6px }
+  .fittingDetail { padding-top: 6px }
+  .fittingDetail p, .fittingMirror small { font-size: 12px; margin: 2px 0 4px; min-height: 0 }
+  .phone .fittingHead h2, .phone .fittingDetail h3 { font-size: 18px }
+  .phone .fittingChoices [data-dress] { min-height: 37px; font-size: 14px }
+}
+@media (max-height: 350px), (max-height: 630px) and (orientation: portrait) {
+  .fittingBody { padding-block: 7px }
+  .fittingChoices { gap: 6px }
+  .fittingChoices legend { margin-bottom: 2px }
+  .fittingDetail { padding-top: 4px }
+  .fittingDetail p { margin-block: 2px; font-size: 12px; line-height: 1.3; min-height: 0 }
+  .fittingMirror small { display: none }
+  .fittingChoices .rail { grid-template-columns: repeat(5, minmax(0, 46px)) }
+}
