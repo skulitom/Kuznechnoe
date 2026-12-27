@@ -121,7 +121,10 @@ export function insects({ heads, ground, clear = () => true, breeze = { value: 0
         const rest = b.sort.basks ? open + (b.goal.kind === 'ground' ? .25 : .9) * pump ** 3 : closed - .5 * max(0, pump - .8)
         b.flap = damp(b.flap, rest, 5, dt)
       }
-      const scare = b.alarm || !bee && people.find(p => hypot(p.x - b.x, p.z - b.z, (p.y - b.y) / 2) < (p.pace > 5 ? 2.4 : p.pace > .35 ? p.crouch > .3 ? .55 : 1.3 : .4))
+      const scare = b.alarm || !bee && people.find(p => {
+        const reach = p.pace > 5 ? 2.4 * p.stepReach : p.pace > .35 ? p.crouch > .3 ? .55 : 1.3 * p.stepReach : .4
+        return hypot(p.x - b.x, p.z - b.z, (p.y - b.y) / 2) < reach
+      })
       b.alarm = null
       if (scare || gone(b.goal) || b.age > b.rest) {
         const h = !scare && bee && b.visits > 9 + b.seed % 8 ? null : next(b, s, scare)
@@ -197,7 +200,7 @@ export function insects({ heads, ground, clear = () => true, breeze = { value: 0
     }
     const people = [{ id: 'me', x: s.x, z: s.z, y: ground(s.x, s.z), crouch: s.crouch ?? 0 },
       ...others.map(p => ({ id: p.slot, x: p.x, z: p.z, y: p.y ?? 0, crouch: p.crouch ?? 0 }))]
-    trackPace(people, last, dt)
+    trackPace(people, last, dt, s)
     let moving = fresh
     for (const b of list) {
       if (!live(b, s, people, dt)) continue

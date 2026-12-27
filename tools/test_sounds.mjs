@@ -13,8 +13,9 @@ import { crossingBells } from '../src/crossingSound.js'
 import { halfWidth, stairDoor, stairEntry, stairPoint, stairBay } from '../src/stairPlan.js'
 import { flatDepth, flatStep, rooms } from '../src/flatPlan.js'
 import { tanks } from '../src/substationPlan.js'
-import { layers, natureMap, outsideCutoff, passingTrain, snowSlots, snowStep, windy } from '../src/ambience.js'
+import { layers, natureMap, outsideCutoff, passingTrain, snowSlots, snowStep, stepGain, windy } from '../src/ambience.js'
 import { footing } from '../src/footing.js'
+import { play } from '../src/gameMode.js'
 import { splashes, stepLevel, stepSound, surfaces, takes, wetStep } from '../src/stepAudio.js'
 import { doorKinds, doorSound, doorWatch, leaves } from '../src/doorAudio.js'
 import { handKinds, handSound, handWatch } from '../src/handAudio.js'
@@ -970,4 +971,17 @@ test('autumn and food clips are independent and loaded only on demand', async ()
     assert.equal(bite.duration, .74)
   }
   assert.ok(!sounds.meal('wrapper', 'alenka'))
+})
+
+test('Lightfoot halves local footfalls only while walking in Story', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const s = { mode: 'walk', lightfoot: 3 }
+  assert.equal(stepGain(s, false), .5)
+  assert.equal(stepGain(s, true), 1)
+  assert.equal(stepGain(s, false, { gain: .3 }), 1)
+  for (const state of [{ lightfoot: 0 }, { swimming: true }, { wading: true }, { ride: {} }, { seat: {} }])
+    assert.equal(stepGain({ ...s, ...state }, false), 1)
+  play('explore')
+  assert.equal(stepGain(s, false), 1)
 })

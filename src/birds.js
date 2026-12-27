@@ -316,7 +316,7 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
   function preen(b, f, people, dt, quiet) {
     if (reduced) return 0
     if (b.preen || time >= b.nextPreen) {
-      if (!quiet || f.meal || f.alarm || f.fled || people.some(p => near(p, b, birds[b.kind].shy * (p.pace > .35 ? 2 : 1)))) {
+      if (!quiet || f.meal || f.alarm || f.fled || people.some(p => near(p, b, birds[b.kind].shy * (p.pace > .35 ? 2 * p.stepReach : 1)))) {
         b.preen = null
         b.nextPreen = max(b.nextPreen, time + 1 + b.seed % 3)
       } else if (!b.preen) {
@@ -349,7 +349,7 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
   function swimming(b, f, s, people, dt) {
     const lead = f.members[0], bold = !f.alarm && beggars.has(b.kind), food = bold ? scrap(b, 9) : null
     let gx, gz, want = 0
-    const wary = f.alarm ? b === lead && f.alarm : people.find(p => hypot(p.x - b.x, p.z - b.z) < (p.offer && bold ? 1.3 : p.pace > 5 ? birds[b.kind].shy * 1.5 : birds[b.kind].shy * (p.pace > .35 ? 1 : .55)))
+    const wary = f.alarm ? b === lead && f.alarm : people.find(p => hypot(p.x - b.x, p.z - b.z) < (p.offer && bold ? 1.3 : birds[b.kind].shy * p.stepReach * (p.pace > 5 ? 1.5 : p.pace > .35 ? 1 : .55)))
     const host = bold && !wary && people.find(p => p.offer && p.still > 1.2 && hypot(p.x - b.x, p.z - b.z) < 34)
     if (b.climb) return scramble(b, f, f.alarm || wary || host, dt, time, stand)
     if (b === lead && f.bank && (wary || food || host || b.age > 52) && !f.members[1].climb) f.bank = null
@@ -844,7 +844,7 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
     }
     const people = [{ id: 'me', x: s.x, z: s.z, y: ground(s.x, s.z), yaw: s.yaw, crouch: s.crouch ?? 0, food: s.food },
       ...others.map(p => ({ id: p.slot, x: p.x, z: p.z, y: p.y ?? 0, yaw: p.yaw ?? 0, crouch: p.crouch ?? 0, food: p.food }))]
-    trackPace(people, last, dt, (p, old) => {
+    trackPace(people, last, dt, s, (p, old) => {
       p.still = p.pace < .3 ? (old?.still ?? 0) + dt : 0
       p.offer = crumbs(p.food)
     })
@@ -876,8 +876,9 @@ export function flocks({ ponds = [], puddles, soaring = [], roofs = [], ledges =
         const scare = people.find(p => {
           const d = hypot(p.x - b.x, p.z - b.z), offer = p.offer && beggars.has(b.kind) && p.pace < 2
           // While there is food they put up with a good deal, but not with being run at.
-          const bold = f.meal ? shy * (p.pace > 5 ? 2.6 : p.pace > 2.2 ? .8 : p.pace > .35 ? .5 : .3) : Infinity
-          return d < min(bold, offer ? .7 : b.mode === 'swim' ? p.pace > 5 ? shy * .8 : 1.1 : shy * (p.pace > 5 ? 2.6 : p.pace > .35 ? 1 : .6) * (p.crouch > .3 ? .6 : 1))
+          const reach = shy * p.stepReach
+          const bold = f.meal ? reach * (p.pace > 5 ? 2.6 : p.pace > 2.2 ? .8 : p.pace > .35 ? .5 : .3) : Infinity
+          return d < min(bold, offer ? .7 : b.mode === 'swim' ? p.pace > 5 ? reach * .8 : 1.1 : reach * (p.pace > 5 ? 2.6 : p.pace > .35 ? 1 : .6) * (p.crouch > .3 ? .6 : 1))
         }) ?? prowling.find(c => hypot(c.x - b.x, c.z - b.z) < (c.low ? 1 : c.pace > 1.6 ? 3.6 : c.pace > .2 ? 2 : .8) * (catches.has(b.kind) ? 1 : .6))
         if (scare) {
           flee(f, scare)

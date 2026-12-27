@@ -8,6 +8,7 @@ import { birdIds, birds, crew, crumbIds, crumbs, cranePair, groundFlock, gulls, 
 import { roofField } from '../src/roofWalk.js'
 import { nestView } from '../src/nestView.js'
 import { treeIndex } from '../src/fallenSticks.js'
+import { play } from '../src/gameMode.js'
 import { flocks, sight } from '../src/birds.js'
 import { birdGeometry, birdShapes, birdView } from '../src/birdView.js'
 import { calls } from '../src/farCalls.js'
@@ -328,6 +329,29 @@ test('a flock flies up from somebody running, and settles somewhere else', () =>
   assert.ok(flock.members.every(b => b.mode === 'stand'))
   assert.ok(!flock.members.length || flock.members.length === count && hypot(flock.x - from.x, flock.z - from.z) > 8)
   assert.ok(of(...birdIds).every(b => b.mode !== 'fly'))
+})
+
+test('Lightfoot softens approach to a flock, but stepping right up to it still frightens the birds', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const spot = { kind: 'pigeon', id: 'square', x: 60, z: 0, count: 1, seed: .3 }
+  for (const lightfoot of [0, 20]) {
+    const { s, life } = scene({ x: 50, flock: null, spots: [spot], where: (x, z, kind) => kind === 'pigeon' && 'square' })
+    const bird = life.list.find(b => b.kind === 'pigeon')
+    Object.assign(s, { lightfoot, x: bird.x + 1.5, z: bird.z })
+    life.step(s, 1 / 30)
+    assert.ok(!bird.flock.fled)
+    s.x -= .12
+    life.step(s, 1 / 30)
+    assert.equal(!!bird.flock.fled, !lightfoot)
+    if (lightfoot) {
+      for (let i = 0; i < 5; i++) {
+        s.x -= .12
+        life.step(s, 1 / 30)
+      }
+      assert.ok(bird.flock.fled)
+    }
+  }
 })
 
 test('thunder sends a flock already in view into the tree canopy', () => {

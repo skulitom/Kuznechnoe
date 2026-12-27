@@ -1,5 +1,6 @@
 import { heldItem } from './pocket.js'
 import { carbonArrivalView } from './carbonArrival.js'
+import { anomalyView } from './anomalyView.js'
 import { splinterView } from './splinterView.js'
 import { freightArrivalView } from './freightArrival.js'
 import { binReplyView } from './binReply.js'
@@ -42,6 +43,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker, calm) {
   const showBox = freightArrivalView(scene, reduced)
   const showCarbon = carbonArrivalView(scene, camera, reduced)
   const showSplinter = splinterView(scene, reduced || calm)
+  const showAnomalies = anomalyView(scene, reduced || calm)
   const showReply = binReplyView(scene, reduced)
   const showToken = tokenView(scene, reduced)
   const showDutyCable = dutyCableView(scene, floor)
@@ -69,6 +71,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker, calm) {
     showBox(state, time)
     showCarbon(state, time)
     showSplinter(state, slot, player)
+    showAnomalies(state, player)
     showToken(state, time)
     showDutyCable(state)
     showCloud(state, time)

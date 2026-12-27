@@ -1,4 +1,5 @@
 import { asset } from './assets.js'
+import { lightfoot } from './walkerPace.js'
 import { dialogue } from './dialogue.js'
 import { inSlices, inTurns } from './frameBudget.js'
 import { raining, readPreference, roofRunoff, savePreference } from './conditions.js'
@@ -220,6 +221,9 @@ const ambient = [...layers, ...hums, 'store', 'downpour']
 const sounds = [...ambient, 'snow']
 // Moved by the same gusts, so the trees and the wind rise together.
 export const windy = new Set(['wind', 'leaves', 'reeds', 'frost'])
+// A landing still thumps. A neighbour's step already carries its own gain.
+export const stepGain = (s, landing, nearby) => !nearby && !landing && lightfoot(s) ? .5 : 1
+
 // tools/snow.py packs twelve isolated boot contacts into a single file.
 export const snowSlots = 12, snowSeconds = 0.4, snowMaxGain = 0.55 * footVolume
 
@@ -1027,7 +1031,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     const [room, echo] = inside ? echoes[surface] ?? [] : []
     const level = footsteps * stepLevel(surface, pace, landing, crouched) * (.88 + .2 * Math.random()) * (nearby?.gain ?? 1)
     const step = {
-      level, room, echo, rate: (landing ? .87 : .95) + .1 * Math.random(),
+      level: level * stepGain(state, landing, nearby), room, echo, rate: (landing ? .87 : .95) + .1 * Math.random(),
       pan: nearby?.pan ?? (landing ? 0 : footfalls % 2 ? .09 : -.09), dull: nearby?.dull ?? clearEars,
     }
     if (contact) {
@@ -1051,7 +1055,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     const clip = foley.winter('boot')
     if (!clip) return false
     const { rate, gain } = snowStep(pace, landing, crouched)
-    const level = footsteps * gain
+    const level = footsteps * gain * stepGain(state, landing, at)
     stage.play(clip.buffer, { offset: clip.offset, duration: clip.duration, rate,
       level: level * (at ? at.gain * (mix.snow || 1) : mix.snow),
       pan: at ? at.pan : landing ? 0 : footfalls % 2 ? .1 : -.1, dull: at?.dull })
@@ -1148,7 +1152,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     source.buffer = track.buffer
     const { rate, gain } = snowStep(pace, landing, state.crouch > .3)
     source.playbackRate.value = rate
-    track.gain.gain.setTargetAtTime(footsteps * gain * mix.snow, now, 0.005)
+    track.gain.gain.setTargetAtTime(footsteps * gain * mix.snow * stepGain(state, landing), now, 0.005)
     track.pan?.pan.setTargetAtTime(landing ? 0 : footfalls % 2 ? 0.1 : -0.1, now, 0.012)
     track.nextContact = now + 0.24
     source.connect(track.gain)

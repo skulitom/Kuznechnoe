@@ -187,7 +187,7 @@ export function wildlife({ ground, snowDepth, where = () => true, trees, edges =
   function shyOf(c, p) {
     const { shy } = animals[c.kind]
     if (eats(c.kind, p.food) && p.pace < 2.2) return (p.pace < .35 ? .1 : .35) * shy
-    return shy * (p.pace > 5 ? 2.3 : p.pace > .35 ? 1 : .42) * (p.crouch > .3 ? .6 : 1)
+    return shy * p.stepReach * (p.pace > 5 ? 2.3 : p.pace > .35 ? 1 : .42) * (p.crouch > .3 ? .6 : 1)
   }
 
   // ----- The squirrel -----
@@ -512,9 +512,11 @@ export function wildlife({ ground, snowDepth, where = () => true, trees, edges =
   // ----- The elk -----
   function elk(c, people, dt) {
     const near = nearest(c, people), d = near ? hypot(near.x - c.x, near.z - c.z) : Infinity, shy = near ? shyOf(c, near) : 0
-    if (c.mode !== 'leave' && (c.alarm || d < shy)) {
+    // A quiet walker cannot mask a louder companion farther away.
+    const scare = d < shy ? near : near?.stepReach < 1 && nearest(c, people, (p, distance) => distance < shyOf(c, p))
+    if (c.mode !== 'leave' && (c.alarm || scare)) {
       become(c, 'leave')
-      c.hurry = !!c.alarm || near.pace > 4 || d < 20
+      c.hurry = !!c.alarm || scare.pace > 4 || d < 20
       c.from = { x: c.x, z: c.z }
     }
     if (c.mode === 'leave') {
@@ -653,7 +655,7 @@ export function wildlife({ ground, snowDepth, where = () => true, trees, edges =
     }
     const people = [{ id: 'me', x: s.x, z: s.z, y: ground(s.x, s.z) + (s.snowLift || 0), yaw: s.yaw, crouch: s.crouch ?? 0, food: s.food },
       ...others.map(p => ({ id: p.slot, x: p.x, z: p.z, y: p.y ?? 0, yaw: p.yaw ?? 0, crouch: p.crouch ?? 0, food: p.food }))]
-    trackPace(people, last, dt, (p, old) => {
+    trackPace(people, last, dt, s, (p, old) => {
       p.still = p.pace < .3 ? (old?.still ?? 0) + dt : 0
     })
 

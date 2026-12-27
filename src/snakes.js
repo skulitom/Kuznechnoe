@@ -136,7 +136,9 @@ export function grassSnakes({ ground, open = () => true, covers = () => [], toda
     for (const p of people) {
       const d = min(...body.map(b => hypot(p.x - b[0], p.z - b[2], ((p.y ?? b[1]) - b[1]) / 2)))
       if (d < closest) [closest, watcher] = [d, p]
-      if (d < (p.pace > 5 ? nerve.running : p.pace > .35 && p.crouch < .3 ? nerve.walking : p.crouch > .3 ? nerve.crouching : nerve.standing)) alarmed = true
+      const reach = p.pace > 5 ? nerve.running * p.stepReach : p.pace > .35 && p.crouch < .3 ? nerve.walking * p.stepReach
+        : p.crouch > .3 ? nerve.crouching : nerve.standing
+      if (d < reach) alarmed = true
     }
     if (c.mood === 'gone') {
       c.rest -= dt
@@ -227,7 +229,7 @@ export function grassSnakes({ ground, open = () => true, covers = () => [], toda
     }
     const people = [{ id: 'me', x: s.x, z: s.z, y: ground(s.x, s.z), crouch: s.crouch ?? 0 },
       ...others.map(p => ({ id: p.slot, x: p.x, z: p.z, y: p.y, crouch: p.crouch ?? 0 }))]
-    trackPace(people, last, dt)
+    trackPace(people, last, dt, s)
     let changed = false
     for (const c of near) if (live(c, people, dt)) changed = true
     look(s, dt)

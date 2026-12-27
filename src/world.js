@@ -769,6 +769,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       points, toys, ropes, belaying, loose,
     } = features
     beginFrame(state)
+    output.updateSight(state)
     const { x, z, mode } = state
     wind(time)
     breeze.value = reduced ? 0 : time

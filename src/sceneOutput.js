@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { story } from './gameMode.js'
+import { whiteNight } from './summerNight.js'
 
 // Three normally compiles a second program for each material when rendering
 // the same landscape into the linear lake reflection. Keep both passes linear
@@ -6,7 +8,7 @@ import * as T from 'three'
 // `variant` gives the part of the key that can change while the material is in use.
 export function sceneOutput(renderer, prepareLate, variant = () => '') {
   renderer.outputColorSpace = T.LinearSRGBColorSpace
-  const screen = { value: true }
+  const screen = { value: true }, sight = { value: 0 }
   const prepared = new WeakSet()
   function prepare(material) {
     if (!material || prepared.has(material)) return
@@ -24,9 +26,19 @@ export function sceneOutput(renderer, prepareLate, variant = () => '') {
     material.onBeforeCompile = function (shader, renderer) {
       before.call(this, shader, renderer)
       shader.uniforms.toScreen = screen
-      shader.fragmentShader = 'uniform bool toScreen;\n' + shader.fragmentShader.replace(
-        '#include <colorspace_fragment>',
-        'if (toScreen) gl_FragColor = sRGBTransferOETF(gl_FragColor);',
+      shader.uniforms.nightSight = sight
+      // Lift only the dim parts of the final picture. The lake keeps
+      // the original light so reflected details get the lift just once.
+      shader.fragmentShader = 'uniform bool toScreen; uniform float nightSight;\n' + shader.fragmentShader.replace(
+        '#include <colorspace_fragment>', `
+        if (toScreen) {
+          if (nightSight > 0.) {
+            vec3 rgb = gl_FragColor.rgb;
+            float shade = max(0., 1. - 2. * max(rgb.r, max(rgb.g, rgb.b)));
+            gl_FragColor.rgb += rgb * vec3(1.3, 2.1, 1.4) * (shade * shade * nightSight);
+          }
+          gl_FragColor = sRGBTransferOETF(gl_FragColor);
+        }`,
       )
     }
   }
@@ -45,6 +57,11 @@ export function sceneOutput(renderer, prepareLate, variant = () => '') {
   }
   return {
     prepare,
+    // One uniform shared by the initial scene and late arrivals.
+    updateSight(state) {
+      sight.value = state.nightVision > 0 && state.mode === 'walk' && !state.target && state.timeOfDay === 'night' && story()
+        ? Math.min(1, state.nightVision / 2) * (whiteNight(state) ? .5 : 1) : 0
+    },
     // Everything in the scene, and whatever joins it later, is also shown to `each`.
     attach(scene, each) {
       also = each

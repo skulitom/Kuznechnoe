@@ -171,7 +171,10 @@ export function dragonflyLife({ places, water, ground, clear = () => true, reduc
       b.hind = damp(b.hind, hind - flick, 14, dt)
       b.sweep = damp(b.sweep, sweep, 12, dt)
       const shy = sort.narrow ? .5 : 1
-      const scare = b.alarm || people.find(p => hypot(p.x - b.x, p.z - b.z, (p.y - b.y) / 2) < shy * (p.pace > 5 ? 3 : p.pace > .35 ? p.crouch > .3 ? .8 : 1.8 : .45))
+      const scare = b.alarm || people.find(p => {
+        const reach = p.pace > 5 ? 3 : p.pace > .35 ? p.crouch > .3 ? .8 : 1.8 : .45
+        return hypot(p.x - b.x, p.z - b.z, (p.y - b.y) / 2) < shy * p.stepReach * reach
+      })
       b.alarm = null
       if (scare || b.age > b.rest) {
         const spot = scare || random() < (sort.life === 'post' ? .25 : .8) ? next(b, scare) : null
@@ -241,7 +244,7 @@ export function dragonflyLife({ places, water, ground, clear = () => true, reduc
     }
     const people = [{ id: 'me', x: s.x, z: s.z, y: ground(s.x, s.z), crouch: s.crouch ?? 0 },
       ...others.map(p => ({ id: p.slot, x: p.x, z: p.z, y: p.y ?? 0, crouch: p.crouch ?? 0 }))]
-    trackPace(people, last, dt)
+    trackPace(people, last, dt, s)
     let moving = fresh
     for (const b of list) {
       if (!live(b, s, people, dt)) continue

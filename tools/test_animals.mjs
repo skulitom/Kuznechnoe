@@ -8,6 +8,7 @@ import { animalRig, bodies, stillness } from '../src/animalPose.js'
 import { animalGeometry, restOf } from '../src/animalModel.js'
 import { animalView } from '../src/animalView.js'
 import { along, herdAt, herdMiddle, herdSize, herdSpot, roundLength, roundTime, drivePace } from '../src/herdPlan.js'
+import { play } from '../src/gameMode.js'
 import { food } from '../src/foodPlan.js'
 import { houseDistance, landCover } from '../src/fieldPlan.js'
 import { dice } from '../src/snakePlan.js'
@@ -368,6 +369,33 @@ test('whoever creeps gets nearer to a hare than whoever runs', () => {
   }
   assert.ok(start(1.5, .67) + 4 < start(3.8, 0) && start(3.8, 0) + 8 < start(8, 0))
 })
+test('Lightfoot lets a walker approach a hare without silencing companions or blasts', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const approach = (more, friend = false) => {
+    const { s, wild, beside } = setting('hare', { timeOfDay: 'evening', lightfoot: 10, ...more })
+    const hare = beside(44)
+    s.x = hare.x + 13
+    s.z = hare.z
+    const step = () => wild.step(s, 1 / 30, friend ? [{ slot: 1, x: s.x, z: s.z }] : [])
+    step()
+    assert.notEqual(hare.mode, 'flee')
+    s.x -= .13
+    step()
+    return { hare, wild, step }
+  }
+  const { hare, wild, step } = approach({})
+  assert.equal(hare.mode, 'listen')
+  wild.disturb({ kind: 'blast', x: hare.x, z: hare.z, y: hare.y, radius: 10 })
+  step()
+  assert.equal(hare.mode, 'flee')
+  assert.equal(approach({ lightfoot: 0 }).hare.mode, 'flee')
+  assert.equal(approach({ swimming: true }).hare.mode, 'flee')
+  assert.equal(approach({}, true).hare.mode, 'flee')
+  play('explore')
+  assert.equal(approach({}).hare.mode, 'flee')
+})
+
 test('an elk lifts its head, then goes off between the trees and is gone for the day', () => {
   const place = { id: 'elk a', kind: 'elk', x: 0, z: 100, to: 0, seed: .3 }, { s, wild, run, near, gap } = setting('elk', { timeOfDay: 'evening', x: 0, z: 0, edges: () => [place] })
   const c = near()

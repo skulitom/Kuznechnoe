@@ -5,6 +5,7 @@ import { firstView, programQueue, visiblePrograms } from '../src/programQueue.js
 import { calm, changePrograms, programKind } from '../src/warmUp.js'
 import { atmosphere, outdoorMaterials } from '../src/atmosphere.js'
 import { sceneOutput } from '../src/sceneOutput.js'
+import { play } from '../src/gameMode.js'
 
 // A graphics card that makes two programs at a time, in the order in which it is asked for them. Each material takes
 // one program for single things and another one for copies.
@@ -575,4 +576,42 @@ test('software finishes even offscreen program checks before the opening walk', 
   await queue.finish()
   assert.equal(await queue.complete(), false)
   assert.equal(pauses, before, 'no leftover polling alongside the first frame')
+})
+
+test('night vision follows the walker and expires without changing a program or the lake', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const scene = new T.Scene(), output = sceneOutput({})
+  const compile = () => {
+    const mat = new T.MeshLambertMaterial()
+    scene.add(new T.Mesh(new T.BoxGeometry(), mat))
+    const shader = { ...T.ShaderLib.lambert, uniforms: {} }
+    mat.onBeforeCompile(shader)
+    return { mat, shader }
+  }
+  output.attach(scene)
+  const { mat, shader } = compile()
+  const key = mat.customProgramCacheKey(), version = mat.version
+  const { nightSight, toScreen } = shader.uniforms
+  const walk = { mode: 'walk', timeOfDay: 'night', season: 2, nightVision: 30 }
+  const level = overrides => {
+    output.updateSight({ ...walk, ...overrides })
+    return nightSight.value
+  }
+  assert.equal(nightSight.value, 0)
+  assert.equal(level(), 1)
+  assert.equal(compile().shader.uniforms.nightSight, nightSight)
+  assert.match(shader.fragmentShader, /if \(toScreen\)\s*\{\s*if \(nightSight > 0\.\)/)
+  scene.onBeforeRender({ getRenderTarget: () => ({}) })
+  assert.equal(toScreen.value, false)
+  scene.onAfterRender()
+  assert.equal(toScreen.value, true)
+  assert.equal(level({ season: 1 }), .5)
+  assert.equal(level({ nightVision: 1 }), .5)
+  for (const state of [{ nightVision: 0 }, { mode: 'photo' }, { target: {} }, { timeOfDay: 'daytime' }])
+    assert.equal(level(state), 0)
+  play('explore')
+  assert.equal(level(), 0)
+  assert.equal(mat.customProgramCacheKey(), key)
+  assert.equal(mat.version, version)
 })
