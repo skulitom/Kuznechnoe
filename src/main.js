@@ -4959,6 +4959,7 @@ function navigate(groundStep, preview) {
     }
     if (box) {
       const way = directions[b]
+      if (way && inspector.steer(b)) return
       const at = document.activeElement
       if (way?.[0] && at?.type === 'range' && box.contains(at)) {
         way[0] < 0 ? at.stepDown() : at.stepUp()

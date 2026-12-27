@@ -2,6 +2,8 @@
 
 **Take a sheet with E, inspect it with R and put it away with Z.** Use **F** to turn a sheet over. Double-click or double-tap the small print for a closer look. Drag to move the magnified sheet. Double-click or double-tap again to fit the same side. The wheel, pinch gesture and zoom buttons also work.
 
+The bulb (**L**) changes the light in Inspect. Raised edges catch side light on 3D objects in either mode. On paper it brings up faint ink from the other side once that face has been read. It never operates the flashlight in the walk. **Home** resets the view.
+
 Open **Papers** in inventory or press the page counter in Inspect. The [folder](../src/paperIndex.js) groups sheets by subject. **Unread** filters the list to papers with an amber dot (front) or curved arrow (back). A new stamp or comparison can make a side unread again. Older saves start with no sides marked as read.
 
 Browsing the list leaves clues undiscovered. Choose a title to inspect it, or use `[` and `]` to read adjacent sheets. Opening a paper from Inventory, Objectives or Field Notes leaves the player's hands alone. The hand button in Inventory holds or stows that sheet.
@@ -27,6 +29,7 @@ Jump to [home and the first delivery](#home-and-the-first-delivery), [post and t
 | [Bin envelope](../src/claimDesk.js) and [pencil](../src/pencil.js) | Hold the envelope at a lid. Choose **Mark and send** there with E or from Inspect. | The pencil opens. Posting consumes the envelope and keeps the drawing. |
 | [Duplicate at another lid](../src/claimDesk.js) | Take the matching duplicate from a different lid. | Inspect it to record the find. Turn it over for the sketch. The pencil line survives reload. |
 | [Unplugged TV](../src/claimDesk.js) and [lamp carbon](../src/deskCarbon.js) | Tune the set in place. | The stamp responds to the desk lamp and a friend's flashlight. |
+| [Two watermarks](../src/doorOverlay.js) | After tuning the set, inspect the duplicate and the 06:00 tracing in either order. Use the bulb on either, then **Overlay** (C). Slide the crosses into the rings with a drag, arrows or D-pad. | Matching adds a flashlight observation. **Separate** or Esc restores the previous view. Both sheets stay in the folder. |
 | [Cupboard and porch tags](../src/carbonDoorView.js) | Knock, illuminate or pull the attached tag. | The lit doorway still checks the insert. The tag stays on the handle. |
 | [Second printer sheet](../src/mineToken.js) | Hold the marked reply beside the printer. Choose **Lay on desk** there with E or from Inspect. | Lift the fold there. The object underneath has its own pickup. |
 | [Morning earnings](../src/quarryShift.js) | Take the dated statement. Inspect the rows and bonus. | Dawn replaces it. Reopening it makes no payment. |

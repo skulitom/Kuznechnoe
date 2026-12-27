@@ -4,6 +4,7 @@ import { claimPaper } from './claimPaper.js'
 import { travelPaper } from './travelPaper.js'
 import { worksPaper } from './worksPaper.js'
 import { townPaper } from './townPaper.js'
+import { doorOverlay, doorSheet, matchDoors } from './doorOverlay.js'
 import { readPaper } from './paperReading.js'
 import { filterPapers, paperIndex } from './paperIndex.js'
 
@@ -27,11 +28,17 @@ export function paperView({ panel, box, paper, view, redraw, s, bag, bins, readO
   controls.className = 'paperControls'
   controls.innerHTML = `<span role="status"></span>
     <button data-paper-flip aria-keyshortcuts="F" hidden></button>
+    <button data-paper-compare aria-keyshortcuts="C" hidden></button>
     <button data-paper-action aria-keyshortcuts="E" hidden></button>`
   panel.querySelector('.inspectStage').after(controls)
   const flip = controls.querySelector('[data-paper-flip]'), use = controls.querySelector('[data-paper-action]')
   const status = controls.firstElementChild
-  let id, faces, reversed, failed, index, lit
+  const guidance = document.createElement('span')
+  guidance.className = 'paperDirection'
+  guidance.setAttribute('role', 'status')
+  controls.append(guidance)
+  const compare = controls.querySelector('[data-paper-compare]')
+  let id, faces, reversed, failed, index, lit, pair, pose, layer
   paper.classList.add('looseSheet')
   paper.removeAttribute('aria-hidden')
 
@@ -78,6 +85,43 @@ export function paperView({ panel, box, paper, view, redraw, s, bag, bins, readO
     view.turn((reversed ? 0 : Math.PI) - yaw, -pitch)
     redraw()
   }
+  function registration() {
+    const { x, y, matched, failed } = pair.state
+    layer.setAttribute('transform', `translate(${x} ${y})`)
+    panel.dataset.overlay = matched ? 'matched' : 'open'
+    const message = failed ? tr('Не удалось сохранить. Сдвиньте лист ещё раз.', 'Couldn’t save. Slide again.')
+      : matched ? tr('Две бирки', 'Two tags') : ''
+    if (status.textContent !== message) status.textContent = message
+    const description = matched ? tr('Луч соединяет бирки на шкафу в прихожей и на запертой двери у подъезда.',
+      'A beam joins the tags on the hall cupboard and the padlocked door by the entrance.')
+      : [x > 4 ? tr('Влево', 'Left') : x < -4 ? tr('Вправо', 'Right') : '',
+        y > 4 ? tr('Вверх', 'Up') : y < -4 ? tr('Вниз', 'Down') : ''].filter(Boolean).join(' · ')
+    paper.firstElementChild.setAttribute('aria-label', description)
+    if (guidance.textContent !== description) guidance.textContent = description
+  }
+  function separate() {
+    pair = layer = null
+    delete panel.dataset.overlay
+    guidance.textContent = status.textContent = ''
+    Object.assign(view.state, pose)
+    lit = undefined // Repaint the saved face without marking it read again.
+    redraw()
+  }
+  compare.onclick = () => {
+    if (pair) return separate()
+    if (!box.open || index || compare.hidden || !doorSheet(id, bag)) return
+    pair = matchDoors(bag)
+    if (!pair) return
+    pose = { ...view.state }
+    view.key('home')
+    view.state.lit = true
+    paper.innerHTML = doorOverlay(bag)
+    layer = paper.querySelector('[data-overlay-sheet]')
+    compare.textContent = tr('Разделить', 'Separate')
+    registration()
+    redraw()
+    surface.focus({ preventScroll: true })
+  }
   function turn(back) {
     const light = view.state.lit
     if (back === reversed && lit === light) return
@@ -91,30 +135,56 @@ export function paperView({ panel, box, paper, view, redraw, s, bag, bins, readO
     flip.classList.toggle('unread', !!faces.back && !bag.paperSeen(id, true))
     panel.dataset.paperSide = back ? 'back' : 'front'
     flip.textContent = back ? tr('На лицевую', 'Show front') : tr('Перевернуть', 'Turn over')
+    const watermark = lit && !failed && doorSheet(id, bag)
+    compare.hidden = !watermark || !bag.canMatchDoors
+    compare.textContent = id === 'duplicate' ? tr('Наложить кальку', 'Overlay tracing') : tr('Наложить копию', 'Overlay duplicate')
+    controls.hidden = !failed && flip.hidden && use.hidden && compare.hidden && !status.textContent
     const html = back && faces.back || faces.front
-    paper.innerHTML = html
+    paper.innerHTML = watermark ? doorOverlay(bag, id) : html
     const image = paper.firstElementChild
     image.setAttribute('role', 'img')
     const words = Array.from(image.querySelectorAll('text, svg[aria-label]'), n => n.getAttribute('aria-label') || n.textContent)
     image.setAttribute('aria-label', [image.getAttribute('aria-label'), ...words].filter(Boolean).join(' · '))
-    image.classList.toggle('verso', back && !faces.back)
+    image.classList.toggle('verso', !watermark && back && !faces.back)
     // Transmitted ink is a reflection of a face already read. Never
     // reveal (or file) a new clue just by switching the lamp on.
-    if (lit && faces.back && bag.paperSeen(id, !back)) {
+    if (watermark || lit && faces.back && bag.paperSeen(id, !back)) {
       const bounds = image.viewBox.baseVal
-      image.insertAdjacentHTML('beforeend', back ? faces.front : faces.back)
+      image.insertAdjacentHTML('beforeend', watermark ? html : back ? faces.front : faces.back)
       const ink = image.lastElementChild
       ink.setAttribute('aria-hidden', 'true')
       ink.setAttribute('width', bounds.width)
       ink.setAttribute('height', bounds.height)
-      ink.setAttribute('transform', `translate(${bounds.width} 0) scale(-1 1)`)
+      if (watermark) {
+        ink.setAttribute('x', bounds.x)
+        ink.setAttribute('y', bounds.y)
+        ink.style.opacity = '.12'
+      } else ink.setAttribute('transform', `translate(${bounds.width} 0) scale(-1 1)`)
       ink.classList.add('showThrough')
     }
   }
   return {
     closeIndex,
     get browsing() { return !!index },
+    get hint() {
+      if (pair && !pair.state.matched) return tr('Совместите крестики с кольцами', 'Slide the crosses into the rings')
+      if (!view.state.lit && panel.hasAttribute('data-watermark')) return matchMedia('(pointer: coarse)').matches
+        ? tr('Нажмите на лампочку', 'Tap the bulb to see through the paper') : tr('На просвет · L', 'Hold to light · L')
+    },
+    get aligning() { return !!pair && !pair.state.matched },
+    slide(dx, dy) {
+      if (!pair || index) return false
+      if (pair.drag(dx, dy, paper.firstElementChild.getScreenCTM()?.a)) {
+        registration()
+        if (pair.state.matched) redraw()
+      }
+      else if (view.state.zoom > 1) return false
+      return true
+    },
     show(next) {
+      pair = layer = null
+      delete panel.dataset.overlay
+      guidance.textContent = ''
       id = next
       reversed = undefined
       failed = !readPaper(id, bag, s.watch.day, false, readOrder)
@@ -123,11 +193,12 @@ export function paperView({ panel, box, paper, view, redraw, s, bag, bins, readO
       const option = !failed && action()
       use.hidden = !option
       use.textContent = option?.name ?? ''
-      controls.hidden = !failed && flip.hidden && use.hidden
+      panel.toggleAttribute('data-watermark', !failed && doorSheet(id, bag))
       turn(false)
       redraw()
     },
     draw(width, height) {
+      if (pair) return
       const { yaw, pitch } = view.state
       turn(!failed && Math.cos(pitch) * Math.cos(yaw) < 0)
       const mirror = reversed && faces.back ? ' rotateY(180deg)' : ''
@@ -145,7 +216,18 @@ export function paperView({ panel, box, paper, view, redraw, s, bag, bins, readO
         } else return false
         return true
       }
-      if (k === 'f' && !flip.hidden) flip.click()
+      if (pair) {
+        if (k === 'escape' || k === 'c') separate()
+        else if (k === 'l') { separate(); return false }
+        else if (pair.key(k)) {
+          registration()
+          if (k === 'home' || k === '0') view.zoom(1 / view.state.zoom)
+          redraw()
+        } else return k === 'e' || k === 'f'
+        return true
+      }
+      if (k === 'c' && !compare.hidden) compare.click()
+      else if (k === 'f' && !flip.hidden) flip.click()
       else if (k === 'e' && !use.hidden) use.click()
       else return false
       return true
