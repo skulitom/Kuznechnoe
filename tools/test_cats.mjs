@@ -530,10 +530,12 @@ test('a cat creeps up on a bird, springs too late and goes home again', () => {
   let hunts = 0, sprung = 0, watched = 0
   for (const [name, seed] of [['Marusya', 1], ['Marusya', 2], ['Persik', 1], ['Persik', 2], ['Persik', 4]]) {
     const { pets, cat, run, life, fly, said } = yard(name, seed)
-    let was = cat(), since = 0, quick = 0, words = 0
+    let was = cat(), since = 0, quick = 0, words = 0, before = 0
     run(480, () => {
       fly()
       const now = cat(), pace = far(now, was) / tick
+      if (was.doing === 'stalk') assert.ok(before - pace < 1.2, `it lands instead of stopping dead from ${before.toFixed(1)} m/s`)
+      before = pace
       if (now.doing === 'stalk') {
         if (was.doing !== 'stalk') { hunts++; since = quick = 0; words = said.length }
         since += tick

@@ -90,6 +90,8 @@ const { clamp, damp, lerp } = T.MathUtils
 // How near a visiting cat sits down, and when it gets up to come after you.
 const besides = 1.02, behind = 1.95
 const crumb = 0.45, trot = 3
+// How far from the place that the host tells its cat may really be.
+const rounded = 0.08
 // Seconds a running cat sticks to a turn, whoever is around it.
 const resolve = 4
 
@@ -1024,19 +1026,21 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     }
     if (petting) return over(null)
     if (v.spring != null) {
-      if ((v.spring -= dt) <= 0) return over(bird)
-      return [v.leap, trot]
+      // It lands and comes to a halt before it looks up after the bird.
+      const left = Math.hypot(v.leap[0] - c.x, v.leap[1] - c.z)
+      if ((v.spring -= dt) <= 0 || left < .02) return over(bird)
+      return [v.leap, trot, left]
     }
     if (!sits) return over(bird.gone ? null : bird)
     if (v.left < 0 || d > sees + 4) return over(null)
     // A hop to the side does not put it off any more.
     if (d < springs || (v.set && d < springs + .8)) {
       v.set += dt
-      if (v.set < 1.25) return
+      if (v.set < 1.25) return [[bird.x, bird.z], 0]
       const f = Math.max(0, d - .45) / d
       v.leap = [c.x + (bird.x - c.x) * f, c.z + (bird.z - c.z) * f]
       if (!clear([c.x, c.z], v.leap)) return over(bird)
-      v.spring = .45
+      v.spring = 1.6
       return [v.leap, trot]
     }
     v.set = 0
@@ -1053,7 +1057,8 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     }
     // Far off it only keeps low. The nearer it gets, the slower it goes.
     if (d > 5.5) return [v.seen, 1]
-    if (v.creeping) return [v.seen, .26 + .07 * d]
+    // It freezes softly, over the last few centimetres.
+    return [v.seen, v.creeping ? .26 + .07 * d : 0]
   }
 
   // Over open ground, from point to point. The caller says how fast at most.
@@ -1138,11 +1143,11 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     if (visit?.phase === 'hunt') {
       const go = sneak(dt, petting)
       if (visit.phase === 'hunt') {
-        if (go) [to, want] = go
+        if (go) [to, want, stop = Infinity] = go
         s = visit.bird
         rest = 0
         pose = { wiggle: visit.set > .25 && visit.spring == null ? 1 : 0 }
-        return tread(s, to, want, dt, petting, pose)
+        return tread(s, to, want, dt, petting, pose, stop)
       }
     }
     if (led) {
@@ -1156,7 +1161,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
       }
       // Walk a little faster than the host's cat, never at the last moment.
       if (led.home || lag > (led.still ? .12 : .01)) {
-        to = [led.x, led.z]
+        to = led.home ? [led.x, led.z] : steady(led.x - c.x, led.z - c.z)
         // Even a creeping cat keeps moving between decimetre reports.
         want = clamp(2.1 * lag, led.home ? 1.1 : 0, trot + .2)
         if (led.home && led.still) stop = lag
@@ -1251,6 +1256,14 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     }
     return tread(s, to, petting ? 0 : want, dt, petting, pose, stop)
   }
+  // Friends hear where a cat is to the nearest decimetre. Going to each of those points
+  // in turn would take it from side to side. It keeps to its line while that may still be
+  // right, and otherwise turns just as far as it has to.
+  function steady(dx, dz) {
+    const sin = Math.sin(c.heading), cos = Math.cos(c.heading), ahead = dx * sin + dz * cos, side = dx * cos - dz * sin
+    const on = ahead < 0 ? Math.min(0, ahead + rounded) : ahead, off = Math.sign(side) * Math.max(0, Math.abs(side) - rounded)
+    return Math.hypot(on, off) > .01 ? [c.x + on * sin + off * cos, c.z + on * cos - off * sin] : null
+  }
   function tread(s, to, want, dt, petting, more, stop = Infinity) {
     const d = distance(s, c), facing = d < .33 ? s.yaw ?? c.heading : Math.atan2(s.x - c.x, s.z - c.z), look = wrap(facing - c.heading)
     const dx = to ? to[0] - c.x : 0, dz = to ? to[1] - c.z : 0, far = Math.hypot(dx, dz)
@@ -1270,11 +1283,23 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     const target = rest ? 0 : want * smooth(c.rise, .34, .95) * (1 - smooth(Math.abs(turn), .4, 1.5)) * (1 - smooth(c.lie, 0, .3))
     speed = petting ? 0 : Math.min(braking(stop, dt), damp(speed, target, rest ? 12 : 7, dt))
     if (rest && speed < .025) speed = 0
-    const step = Math.min(far, speed * dt)
-    if (step > 0) {
-      c.x += dx / far * step
-      c.z += dz / far * step
-      ground(step)
+    // It goes where its nose points, round a bend instead of sideways across it, and takes a
+    // last step when it stops. Only the end of the way leads straight to the very place.
+    let step = 0
+    if (to ? far > 0 && speed > 0 : speed > .15) {
+      const go = Math.min(to ? far : Infinity, speed * dt), nose = to ? smooth(far, .05, .35) : 1
+      let mx = go * Math.sin(c.heading) * nose, mz = go * Math.cos(c.heading) * nose
+      if (nose && Math.abs(turn) > .2 && land.open && !land.open(c.x + mx * .2 / go, c.z + mz * .2 / go)) mx = mz = 0
+      if (to) {
+        mx += dx / far * go * (1 - nose)
+        mz += dz / far * go * (1 - nose)
+      }
+      step = Math.hypot(mx, mz)
+      if (step > 0) {
+        c.x += mx
+        c.z += mz
+        ground(step)
+      }
     }
     steps(step, rest && !turn ? 0 : pivot * turnRadius, dt)
     // The shared give pose also tells friends when the sprig leaves the mouth.
@@ -1705,7 +1730,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
       if (here && (moving || settling)) {
         const range = distance(s, c)
         if (range <= sight + 1) redraw = true
-        if (range < 8 + 8 * c.run && (c.stride > .02 || c.rise % 1 || c.bristle > 0) && (s.x - c.x) * Math.sin(s.yaw) + (s.z - c.z) * Math.cos(s.yaw) > -0.5)
+        if (range < 8 + 8 * c.run && (c.stride > .02 || c.rise % 1 || c.bristle > 0 || c.wiggle > .02) && (s.x - c.x) * Math.sin(s.yaw) + (s.z - c.z) * Math.cos(s.yaw) > -0.5)
           closeMotion = true
       }
     }

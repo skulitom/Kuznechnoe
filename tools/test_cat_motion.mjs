@@ -29,6 +29,37 @@ test('a visiting cat steps down from the paving as it rejoins its path', () => {
   assert.fail('expected a visit and return')
 })
 
+test('off its street a cat goes where its nose points and never slides sideways or stops dead', () => {
+  for (const [i, { name }] of cats.entries()) {
+    const pets = neighbourhoodCats(new T.Scene(), () => 0, undefined, dice(3), dice(53))
+    pets.explore({ open: () => true, level: () => 0 })
+    const s = { ...walker, x: cats[i].x + 3, z: cats[i].z + 1 }
+    pets.step(s, 0)
+    const c = pets.roaming[i]
+    let way = 1, away = 0, pace = 0, slides = []
+    for (let t = 0; t < 60; t += dt) {
+      // Somebody waits for the cat, then strolls about with it at their heels.
+      if (t > 12 && t % 20 > 9) {
+        way += 2.2 * dt * Math.sin(1.3 * t)
+        s.x += 1.5 * dt * Math.sin(way)
+        s.z += 1.5 * dt * Math.cos(way)
+      }
+      const { x, z } = c
+      pets.step(s, dt)
+      const dx = c.x - x, dz = c.z - z, now = Math.hypot(dx, dz) / dt
+      if (c.away) {
+        away += now * dt
+        assert.ok(pace - now < .8, `${name} stopped dead from ${pace.toFixed(2)} m/s`)
+      }
+      pace = now
+      slides = [...slides.slice(-14), dx * Math.cos(c.heading) - dz * Math.sin(c.heading)]
+      const slid = Math.abs(slides.reduce((a, b) => a + b))
+      assert.ok(slid < .04, `${name} slid ${(100 * slid).toFixed(1)} cm sideways in a quarter of a second`)
+    }
+    if (name === 'Ryzhik') assert.ok(away > 5, 'it came along')
+  }
+})
+
 const guest = { ...walker, x: home.x, z: home.z + 5 }
 const [first] = catPaths(cats).get(home.name)
 const road = (at, rest = 0) => [0, 0, 1, at, rest, 400, 1, 0, 0]
@@ -92,6 +123,27 @@ test('street cats brake smoothly at tight turns and rests, and walk through gent
       last = now
     }
     assert.ok(crossed)
+  }
+})
+
+test('a friend’s cat keeps a straight line, although its places are rounded to decimetres', () => {
+  for (const pace of [.3, .6, 1]) for (const way of [.4, 1.1, 2.6]) {
+    // Always in view, where it may not catch up unseen.
+    const pets = street(), s = { ...guest, z: home.z + 14 }, row = m => [...road(0), offPath + Math.round(10 * (home.x + m * Math.sin(way))), offPath + Math.round(10 * (home.z + m * Math.cos(way)))]
+    pets.step(s, dt, [], false)
+    const c = pets.roaming[0]
+    let turned = 0, widest = 0
+    for (let i = 0; i < 9 / dt; i++) {
+      const m = pace * i * dt
+      if (i % 12 === 0) pets.hear([row(m)], s, i === 0)
+      const { heading } = c
+      pets.step(s, dt, [], false)
+      if (i * dt < 3) continue
+      turned += Math.abs(c.heading - heading)
+      widest = Math.max(widest, Math.abs((c.x - home.x) * Math.cos(way) - (c.z - home.z) * Math.sin(way)))
+    }
+    assert.ok(turned < .5, `at ${pace} m/s it turned ${turned.toFixed(2)} rad on a straight line`)
+    assert.ok(widest < .15, `at ${pace} m/s it strayed ${widest.toFixed(2)} m`)
   }
 })
 
