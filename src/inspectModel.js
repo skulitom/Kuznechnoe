@@ -377,6 +377,14 @@ function inHand(s, id) {
     const { portions, way } = food(id), remaining = s.foodLeft ?? portions
     rod?.winter(s.line?.ice ?? s.season === 3)
     group.userData.setSlots?.(s.dial)
+    if (story() && id === dialId) {
+      // Centre of the red pushbutton on the instrument, in case coordinates.
+      const button = new T.Object3D()
+      button.name = 'forecastButton'
+      button.userData.inspectFace = { halfWidth: .01, halfHeight: .01, depth: 0 }
+      button.position.set(.041, .116, .033)
+      group.children[0].add(button)
+    }
     group.userData.setActive?.(!!s.cast, s.cast?.[4], true, s.quarryPulse)
     show(remaining, remaining < portions && id !== 'thermos', s.toasts?.[id], false)
     // Show the whole sled or coil, including what trails behind the grip.

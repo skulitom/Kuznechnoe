@@ -1171,6 +1171,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     ship,
     spray,
     forage,
+    spareParts: parts,
     // What lies or grows about in the forest, near a place.
     litter: (x, z, r) => sticks(x, z, r).concat(mushrooms(x, z, r), lowBerries(x, z, r), parts(x, z, r), plantains(x, z, r), nettles(x, z, r), orchard.near(x, z, r)),
     woods,

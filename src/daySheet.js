@@ -1,7 +1,7 @@
 import { periodName, storyDate } from './storyClock.js'
 import { claimNote } from './claimDesk.js'
 import { railwayNote } from './railwayLead.js'
-import { ArrowUpRight, Check, ChevronDown, House, UsersRound, Map as MapFold, MapPin, Mountain, MoonStar, Pin, Sunrise } from 'lucide'
+import { ArrowUpRight, CloudRain, Check, ChevronDown, House, UsersRound, Map as MapFold, MapPin, Mountain, MoonStar, Pin, Scan, Sunrise } from 'lucide'
 import { tr } from './language.js'
 import { dayPlan, feeder, personalFinds } from './questTracker.js'
 import { dutyBearing } from './dutyRoute.js'
@@ -58,15 +58,17 @@ function skyline(night) {
 
 function leads(s, bag, icon, bearingTo) {
   const plan = dayPlan(s.discoveries ?? 0, s, bag, Infinity)
-  function row({ task, text, detail }) {
+  function row({ task, text, detail, inspect }) {
     const title = tr(...text), pinned = bag.focusLead === String(task)
     const label = tr('Закрепить цель', 'Pin objective')
     const pin = task !== 'token' && (plan.length > 1 || pinned)
       ? `<button type="button" data-focus-lead="${task}" aria-pressed="${pinned}" title="${pinned ? tr('Открепить цель', 'Unpin objective') : label}"
           aria-label="${label} · ${title}">${icon(Pin, 17)}</button>` : ''
+    const inspectLink = inspect ? `<button type="button" class="leadInspect" data-examine="${inspect}">
+      ${icon(Scan, 17)}${tr('Осмотреть прибор', 'Inspect the device')}</button>` : ''
     const art = task === 'post-line' ? meterSketch() : ''
     const way = task === 'post-line' || task === feeder ? `<small>${dutyBearing(s, bearingTo)}</small>` : ''
-    return `<li${pin ? ' class="pinnable"' : ''}><b>${title}</b><small>${tr(...detail)}</small>${art}${way}${pin}</li>`
+    return `<li${pin ? ' class="pinnable"' : ''}><b>${title}</b><small>${tr(...detail)}</small>${art}${way}${inspectLink}${pin}</li>`
   }
   return `<ol class="dayLeads">${plan.slice(0, 2).map(row).join('')}</ol>
     ${plan.length > 2 ? `<details class="otherLeads">
@@ -93,6 +95,11 @@ export function daySheet(s, bag, icon, bearingTo, bins) {
     ${claimNote(bag, icon)}
     ${note}
     ${leads(s, bag, icon, bearingTo)}
+    ${bag.neural && bag.dial >= 0 && s.partForecast ? `<section class="dayRides">
+      <h3>${icon(CloudRain, 17)}${tr('Местный прогноз', 'Local forecast')}</h3>
+      <button type="button" data-examine="${dialId}"><span>${titleOf(s.partForecast.id)}
+        <small>${bearingTo(s.partForecast, true)}</small></span>${icon(ArrowUpRight, 16)}</button>
+    </section>` : ''}
     ${unclaimed.length ? `<section class="daySaves crewFinds">
       <h3>${icon(UsersRound, 17)}${tr('Находки бригады', 'Crew finds')}</h3>
       <small>${tr('Каждому по экземпляру. Твои ещё на месте.', 'One each. Yours are still there.')}</small>

@@ -46,6 +46,7 @@ export function luggageCheck(mark) {
 export function packTag(mark) {
   const tag = new T.Mesh(luggageCheck(mark), gloss())
   tag.name = 'luggageTag'
+  tag.userData.inspectFace = { halfWidth: .04, halfHeight: .051, depth: .004 }
   tag.rotation.z = -.09
   tag.position.set(.096, .455, .333)
   const rivet = merge([
@@ -54,20 +55,4 @@ export function packTag(mark) {
   ])
   tag.add(new T.Mesh(rivet, gloss()))
   return tag
-}
-
-// Project the stamped face, not the strap behind it. Use percentages so
-// CSS can follow the frame even when the worker caps the bitmap size.
-export function tagRect(tag, camera) {
-  if (!tag) return null
-  const facing = new T.Vector3(0, 0, 1).transformDirection(tag.matrixWorld).transformDirection(camera.matrixWorldInverse)
-  if (facing.z < .8) return null
-  const bounds = new T.Box2(), corner = new T.Vector3()
-  for (const x of [-.04, .04]) for (const y of [-.051, .051]) {
-    corner.set(x, y, .004).applyMatrix4(tag.matrixWorld).project(camera)
-    if (Math.abs(corner.x) > 1 || Math.abs(corner.y) > 1 || Math.abs(corner.z) > 1) return null
-    bounds.expandByPoint(corner)
-  }
-  const { min, max } = bounds
-  return { left: (1 + min.x) * 50, top: (1 - max.y) * 50, width: (max.x - min.x) * 50, height: (max.y - min.y) * 50 }
 }

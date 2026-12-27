@@ -279,7 +279,8 @@ export function dayPlan(bits, s, bag, limit = 2) {
   if (current(dial) && validDial(n) && n < sockets.length) {
     const next = [hour, weather, season][n], last = [dial, hour, weather][n]
     const ready = own(sockets[n]) && bag?.dial === n
-    if (ready && area !== 'bridge') order.unshift(next)
+    const raining = !ready && s?.partForecast?.id === sockets[n]
+    if ((ready || raining) && area !== 'bridge') order.unshift(next)
     const clue = [
       ['На первом гнезде значок часов. Нужен конденсатор.', 'The first socket has a clock on it. A capacitor would fit.'],
       ['На втором гнезде значок погоды. Не хватает платы.', 'The weather control has an empty slot for a circuit board.'],
@@ -289,7 +290,13 @@ export function dayPlan(bits, s, bag, limit = 2) {
         : ['Последнее гнездо отвечает за времена года. Нужен трансформатор.',
           'The season control has one socket left. It takes a transformer.'],
     ][n]
-    add(next, !ready && n === 2 && current(clues.ice) ? clues.ice : last,
+    if (raining) add(next, last,
+      ['На оттиске капли летят вверх. Судя по прогнозу, дождь идёт над одной деталью.',
+        'The drops on the print are going up. The whole shower fits over one part.'],
+      [['Найти конденсатор под дождём', 'Find the capacitor in the rain'],
+        ['Найти плату под дождём', 'Find the board in the rain'],
+        ['Найти трансформатор под дождём', 'Find the transformer in the rain']][n])
+    else add(next, !ready && n === 2 && current(clues.ice) ? clues.ice : last,
       !ready ? clue : !current(issued)
         ? ['Деталь в сумке. Вставь её в свободное гнездо.', 'The part is in your bag. Fit it to the empty socket.']
       : current(next) ? ['Деталь в сумке. Установи её в свой прибор. Место в баке уже есть.',
@@ -297,6 +304,7 @@ export function dayPlan(bits, s, bag, limit = 2) {
       : ['Деталь в сумке. Вставь её в прибор, чтобы в баке стало на одно место больше.',
         'The part is in your bag. Fit it to the device to add a slot to the bins.'],
       ready ? [['Вставить конденсатор', 'Fit the capacitor'], ['Вставить плату', 'Fit the circuit board'], ['Вставить трансформатор', 'Fit the transformer']][n] : notes[next])
+    if (bag && !raining) leads.get(next).inspect = dialId
   }
   const proofs = bag?.postmarks
   const flash = flashAvailable(s, bag)
@@ -555,7 +563,7 @@ export function questRows(bits, s, bag) {
 export function dayContext(s, bag) {
   return [neighbourhood(s), s.sharedJournal, bag.flashCell, bag.flashCell && flashAvailable(s, bag), bag.knows('bin'), bag.knows('bin') && !bag.parcel && bag.revision, bag.focusLead, canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
     bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.benchTicket, bag.knows('roll-back'), bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
-    bag.claimStage, s.watch?.day > bag.checkedDate, bag.knows('post-line'), bag.tokenOpen, bag.railway, bag.matched, bag.bay, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.receipt, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
+    bag.claimStage, s.watch?.day > bag.checkedDate, bag.knows('post-line'), bag.tokenOpen, bag.railway, bag.matched, bag.bay, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.receipt, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, s.partForecast?.id, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),
     bag.noted.devices.has(dialId), !!bag.portions(wireId), !!(bag.portions(mapperId) || bag.portions(hookId) || bag.portions(wireId) || bag.portions(dialId))].join()
 }

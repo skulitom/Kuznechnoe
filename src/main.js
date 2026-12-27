@@ -272,6 +272,7 @@ import { cookPlay } from './cooking.js'
 import { teaPlay } from './teaPlay.js'
 import { recipes } from './cookPlan.js'
 import { food, foodCount, fromFire, isFood, isRest, roomFor, single } from './foodPlan.js'
+import { partForecast } from './partForecast.js'
 import { isPart } from './partPlan.js'
 import { dryBurs, handful, isFind, mouthful } from './foragePlan.js'
 import { pickerBlocks } from './pickerPlan.js'
@@ -426,7 +427,7 @@ const calledIt = (kind, id) => kind === 'places' ? labelOf(places.find(p => p.id
   : kind === 'poster' ? tr(...posterOf(id).title) + ' ' + tr(album[id][0], id)
   : kind === 'hills' ? tr('Холм выше 60 м', 'A hill above 60 m') : kind === 'rings' ? tr('Старое кострище', 'An old campfire')
   : kind === 'paint' ? tr(...cans.find(c => c.id === id).name) : titleOf(id)
-let inspector, phone, showRailMap, chooseTape, pc, showComputer, showNotebook
+let inspector, forecast, phone, showRailMap, chooseTape, pc, showComputer, showNotebook
 // Which of the two sets answers, 'study' or 'lounge'.
 const nearSet = () => !player.onRoof && nearTV(s)
 const canUseComputer = () => nearComputer(s) && !player.onRoof
@@ -3845,7 +3846,10 @@ function navigate(groundStep, preview) {
     }
     return paid
   }
-  inspector = itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced, mapPicture: () => mapper?.picture(),
+  forecast = partForecast({ s, bag, nearby: (x, z, r) => world?.spareParts(x, z, r) ?? [],
+    taken: p => wild.taken(p), blocked: () => turningDay || friends.waiting,
+    sound: () => { ambience.forage('clink', s, .45); dirty = true } })
+  inspector = itemInspector({ s, bag, modal, forecast, icon, dialog, freeCursor, reduced, mapPicture: () => mapper?.picture(),
     clink: () => ambience.forage('clink', s, .45),
     pullLuggage(id) {
       if (!story() || turningDay || friends.waiting || s.mode !== 'walk' || !bag.neural || !bag.pack || !bag.bay || bag.luggageUsed)
@@ -5391,6 +5395,7 @@ async function start() {
     watchComputer()
     if (simulate(dt, time, now, redraw.lastFrame)) dirty = true
     if (ambience.stepDialogue?.()) dirty = true
+    forecast?.step()
     if (s.watch) syncNotebook()
     updateMeter(s)
     if (wrist.active && wrist.step(dt, keys.has('t'), reduced, modal.open || menuOpen() || turningDay || route || world?.cats.petting || document.hidden)) dirty = true
@@ -5564,6 +5569,7 @@ async function start() {
         weather: s.weather,
         ...(s.weather === 'thunderstorm' && { storm: { lightning: s.lightning ?? null, thunderIn: storm.delay } }),
         ...(!powered(s) && { power: 'out' }),
+        ...(s.partForecast && { partForecast: s.partForecast }),
         ...(s.watch && { feeder: { ...feederState(s), expressUsed: bag.expressUsed } }),
         timeOfDay: s.timeOfDay,
         ...(s.watch && { watch: { day: s.watch.day, time: s.watch.time, left: s.watch.left, tier: s.watch.tier, duration: s.watch.duration, grade: bag.watchGrade, noticed: bag.noticedRepeat, ...s.overnight, kept: bag.parcels.map(p => p.id) } }),

@@ -724,3 +724,27 @@ test('a numbered solo save has personal memories, even when the player left a ma
   assert.match(rows[0].detail[1], /Last time/)
   assert.doesNotMatch(rows[0].detail[1], /group/)
 })
+
+test('rain is a personal repair lead only while a real component is marked', t => {
+  const bag = registered(t)
+  assert.ok(bag.takeDial())
+  const s = { x: 457, z: -104, discoveries: questBits({}, bag), timeOfDay: 'morning', overnight: {} }
+  const lines = () => dayPlan(s.discoveries, s, bag).map(row => row.text[1])
+  const page = () => daySheet(s, bag, () => '', () => 'By the desk')
+  assert.doesNotMatch(page(), /Local forecast/)
+  assert.match(page(), /data-examine="pogoda"[^]*Inspect the device/)
+  for (const id of sockets) {
+    assert.doesNotMatch(lines().join(' '), /rain/)
+    s.partForecast = { id, x: 456, z: -103 }
+    assert.match(lines()[0], /in the rain/)
+    assert.match(page(), /data-examine="pogoda"[^]*By the desk/)
+    bag.buyFood(id)
+    assert.match(lines()[0], /^Fit the/)
+    delete s.partForecast
+    assert.ok(bag.fitDial(id))
+    s.discoveries |= questBits(s, bag)
+  }
+  s.partForecast = { id: 'ferrit', x: 471, z: -103 }
+  assert.doesNotMatch(lines().join(' '), /rain/)
+  assert.match(page(), /Local forecast/)
+})

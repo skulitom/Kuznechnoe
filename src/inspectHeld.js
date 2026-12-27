@@ -1,3 +1,5 @@
+import { dialId } from './dialPlan.js'
+import { forecastButton } from './forecastButton.js'
 import { packTagControl } from './packTag.js'
 import { inspectToken } from './inspectToken.js'
 import { fieldNotes } from './fieldNotes.js'
@@ -19,7 +21,7 @@ import { inspectCombine, receiverName } from './inspectCombine.js'
 export const canInspect = s => s.mode === 'walk' && inspectedId(s) && !s.crackerLit && !s.sparkTime &&
   !s.tapes && !s.ride && !s.climb && !s.hang && !s.wave && !s.binoculars && !(s.fling < Infinity)
 
-export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced, equip, mapPicture, combine, pullLuggage, clink }) {
+export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced, equip, mapPicture, combine, pullLuggage, clink, forecast }) {
   let active
   function open(original = inspectedId(s)) {
     if (active || !original) return
@@ -70,7 +72,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
     const cycle = panel.querySelector('.inspectCycle'), heading = panel.querySelector('h2')
     const dock = panel.querySelector('.traceDock'), trace = dock.querySelector('[data-trace]')
     const status = dock.querySelector('[role=status]')
-    let width, height, frames, back, id, subject, image, marked, menu, token, luggage
+    let width, height, frames, back, id, subject, image, marked, menu, token, control
     const facts = panel.querySelector('.inspectFacts')
     function updateFacts() {
       const notes = fieldNotes(s, bag, id)
@@ -117,7 +119,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       frames = null
       paper.hidden = false
       panel.classList.add('paperOnly')
-      luggage?.position(null, true)
+      control?.position(null, true, view.state)
       if (marked || story() && id === 'coat') {
         paper.insertAdjacentHTML('beforeend', inspectionDrawing(id, subject))
         back = paper.lastElementChild
@@ -130,8 +132,8 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       // The previous frame can still be in flight, even at the same angle.
       frames?.stop()
       menu?.dispose()
-      luggage?.dispose()
-      luggage = null
+      control?.dispose()
+      control = null
       id = panel.dataset.item = choice.id
       const dated = id === 'watch' && story() && s.watch?.day
       const title = heading.textContent = receiverName(s, id, bag) + (dated ? ' · ' + storyDate() : '')
@@ -161,7 +163,8 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
         return
       }
       subject = inspectSnapshot(s, bag, id)
-      if (subject.luggageTag) luggage = packTagControl({ panel, bag, mark: subject.claimMark, icon, pullLuggage, updateFacts, clink })
+      if (subject.luggageTag) control = packTagControl({ panel, bag, mark: subject.claimMark, icon, pullLuggage, updateFacts, clink })
+      if (story() && id === dialId && forecast && bag.neural) control = forecastButton({ panel, s, bag, forecast, updateFacts })
       image = id === mapperId && mapPicture?.()
       menu = inspectCombine({ panel, s, bag, icon, combine, id, redraw, close: closeChild })
       if (frames) redraw()
@@ -181,17 +184,18 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       if (token) return token.draw(view.state)
       if (frames) {
         reveal(false)
-        luggage?.position(null)
+        control?.position(null)
         frames.draw({ kind: 'item', subject, width, height, ...view.state }, image)
       } else if (back) {
         const face = paperPlate(id, view.state, width, height)
         paper.classList.toggle('reversed', face.back)
         reveal(face.clear)
+        control?.position(null, !face.back, view.state)
       }
       if (!paper.hidden) paper.style.transform = `translate(${panX * 100}%, ${panY * 100}%) scale(${zoom})`
     }
     function key(k) {
-      if (token?.key(k) || luggage?.key(k) || menu?.key(k)) return true
+      if (token?.key(k) || control?.key(k) || menu?.key(k)) return true
       if (k === 'escape' || k === 'r') {
         box.close()
         return true
@@ -224,11 +228,11 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       frames?.stop()
       menu?.dispose()
       token?.dispose()
-      luggage?.dispose()
+      control?.dispose()
       if (nested) {
         modal.removeEventListener('close', closeChild)
         box.remove()
-        if ((token || luggage && bag.luggageUsed) && modal.open) combine?.refresh?.()
+        if ((token || control) && modal.open) combine?.refresh?.()
       } else panel.remove()
     }
     let sealed = bag.tokenOpen, worn = bag.neural
@@ -259,7 +263,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       if (frame.width === width && frame.height === height &&
         Object.keys(view.state).every(key => frame[key] === view.state[key])) {
         if (visible) reveal(true)
-        luggage?.position(tag)
+        control?.position(tag)
       }
     }, failed)
     show(first)

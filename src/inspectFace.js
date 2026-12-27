@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { Box2, Vector3 } from 'three'
 import { dialId } from './dialPlan.js'
 import { mapperId } from './mapperPlan.js'
 
@@ -28,4 +28,20 @@ export function paperPlate(id, { yaw, pitch, zoom, panX, panY }, width, height) 
   for (const x of [-42, 42]) for (const y of [-20, 20])
     corners.push({ x: 2 * (panX + (cx + x) * edge / width), y: 2 * (panY + (cy + y) * edge / height) })
   return { back: facing > 0, clear: plateInFrame(facing, corners) }
+}
+
+// Project an interactive face in percentages, independent of the worker's bitmap size.
+export function controlRect(tag, camera) {
+  if (!tag?.userData.inspectFace) return null
+  const { halfWidth: w, halfHeight: h, depth } = tag.userData.inspectFace
+  const facing = new Vector3(0, 0, 1).transformDirection(tag.matrixWorld).transformDirection(camera.matrixWorldInverse)
+  if (facing.z < .8) return null
+  const bounds = new Box2(), corner = new Vector3()
+  for (const x of [-w, w]) for (const y of [-h, h]) {
+    corner.set(x, y, depth).applyMatrix4(tag.matrixWorld).project(camera)
+    if (Math.abs(corner.x) > 1 || Math.abs(corner.y) > 1 || Math.abs(corner.z) > 1) return null
+    bounds.expandByPoint(corner)
+  }
+  const { min, max } = bounds
+  return { left: (1 + min.x) * 50, top: (1 - max.y) * 50, width: (max.x - min.x) * 50, height: (max.y - min.y) * 50 }
 }

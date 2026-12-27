@@ -126,6 +126,9 @@ function observed(s, bag, keep) {
       'The lining handed me my parcel. The box stayed behind. The tag has gone cold until morning.'])
   note(knows('dial'), dialId, 'dial', ['Первый контакт', 'First contact'],
     ['Радиодеталь встала в гнездо. На приборе ожил переключатель.', 'A radio part clicked into the socket. A switch on the instrument came to life.'])
+  note(knows('updraft'), dialId, 'updraft', ['Местные осадки', 'Local showers'],
+    ['Красная кнопка даёт прогноз для одной детали. Дождь идёт от неё вверх. Под крышей тоже.',
+      'The red button gives a forecast for a single part. Rain falls up from it. Even indoors.'])
   note(bag.noted?.devices?.has(mapperId), mapperId, 'paths', ['Мои шаги', 'Footsteps'],
     ['На карте уже нарисована дорога, по которой я сюда пришёл.', 'The map already shows the route I took to get here.'])
   note(knows('map'), mapperId, 'map', ['Знакомые места', 'Familiar places'],
