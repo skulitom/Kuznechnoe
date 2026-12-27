@@ -1403,6 +1403,13 @@ with sync_playwright() as pw:
         assert p.locator('#dialog details[open] summary').inner_text() == 'Walk'
         click('#dismiss')
         expect(True)
+        key('Tab')
+        expect(False)
+        assert p.locator('[data-page=inventory] .slots').is_visible()
+        key('Tab')
+        assert p.locator('[data-page=inventory] .slots').is_visible()
+        key('i')
+        expect(True)
         if args.smoke:
             # First free the mouse and reveal the view switcher, then open the main menu.
             key('Escape')

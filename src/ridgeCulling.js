@@ -1,4 +1,4 @@
-import { Matrix4 } from 'three'
+import { Box3, Matrix4, Mesh, Sphere } from 'three'
 import { courtyardSight } from './courtyardSight.js'
 import { marketWalls } from './marketWalls.js'
 import { flatSight } from './flatSight.js'
@@ -277,11 +277,24 @@ export function ridgeCulling(scene, renderer, sun, heights, houses, exterior) {
     const dx = Math.max(0, min.x - x, x - max.x), dz = Math.max(0, min.z - z, z - max.z)
     return Math.hypot(dx, dz) > reach + 2 * slack
   }
+  // Shelves and stock arrive after the outdoor batches were indexed.
+  // Test the same bounds as Three's ordinary frustum check, in world
+  // space. Never guess the extent of a custom or unbounded draw.
+  const sphere = new Sphere(), bounds = new Box3()
+  const behindWalls = {
+    has(mesh) {
+      if (!mesh.frustumCulled || mesh.intersectsFrustum !== Mesh.prototype.intersectsFrustum) return false
+      const local = mesh.boundingSphere === undefined ? mesh.geometry.boundingSphere : mesh.boundingSphere
+      if (!local || local.isEmpty()) return false
+      return flat.hidden(sphere.copy(local).applyMatrix4(mesh.matrixWorld).getBoundingBox(bounds))
+    },
+  }
   // The renderer asks this for whatever stands still. The answer holds until the revision changes.
   const land = {
     get revision() { return active && !renderer.getRenderTarget() ? revision : 0 },
     hiddenScenery(eye) {
-      return exterior && active && camera && eye === camera && !renderer.getRenderTarget() && flat.closed(camera) ? exterior : null
+      if (!exterior || !active || !flat.active || eye !== camera || renderer.getRenderTarget()) return null
+      return flat.closed(camera) ? exterior : behindWalls
     },
     hidden(box, mesh) {
       const reach = reaches[mesh.hillAt]

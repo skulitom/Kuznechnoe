@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { crew, play, storyKey } from '../src/gameMode.js'
 import { copyStory, deleteStory, menuSaves } from '../src/menuSaves.js'
+import { keepCheckpoint, lastPlace } from '../src/resume.js'
+import { pocket } from '../src/pocket.js'
 
 const solo = '001122334455', host = 'abcdef123456', guest = 'ffee11223344'
 const index = storyKey + 'groups.v1', start = storyKey + 'start'
@@ -48,6 +50,35 @@ function browser() {
 }
 
 test.afterEach(() => play('explore'))
+
+test('a copy loads at the saved spot, without overriding newer progress, an invite or a walk link', () => {
+  play('tuesday', solo)
+  const b = { ...browser(), location: { hash: '' }, document: {}, performance: { getEntriesByType: () => [] } }
+  const place = JSON.parse(checkpoint)
+  assert.equal(keepCheckpoint(place, b), true)
+  const id = copyStory(b)
+  b.localStorage.setItem(prefix(solo) + 'watch.v1', '3 120')
+  assert.equal(lastPlace(b), null)
+  play('tuesday', id)
+  assert.deepEqual(lastPlace(b), place)
+  for (const hash of ['#together=invite', '#walk=1,2,3']) {
+    b.location.hash = hash
+    assert.equal(lastPlace(b), null)
+  }
+})
+
+test('saving the bag retries a failed write and clears the failure on success', () => {
+  const store = storage()
+  let full = true
+  const bag = pocket(undefined, () => full ? { getItem: () => null, setItem() { throw new Error('full') } } : store)
+  bag.step()
+  assert.equal(bag.save(), false)
+  assert.equal(bag.saved, false)
+  full = false
+  assert.equal(bag.save(), true)
+  assert.equal(bag.saved, true)
+  assert.equal(pocket(undefined, () => store).steps, bag.steps)
+})
 
 test('deleting one story removes its progress and tab copies without touching other saves or personal files', () => {
   for (const id of ['', solo, host]) {

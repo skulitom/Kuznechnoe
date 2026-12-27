@@ -219,13 +219,17 @@ export function mistOver(uniforms, survey) {
   }
 }
 
+// The fourth component of the existing light uniform doubles as the switch.
+export const beamMode = s => s.mode === 'walk' && s.flashlight ? 1 + (s.lightGrade ?? 0) : 0
+
 // Reconstruct the point in camera space from perspective depth. This also
 // reaches the custom grass, water and tree shaders without another scene pass.
 // The light and eye share an origin, so the depth test provides occlusion.
 export const beam = (loose, held) => `
   uniform vec4 flashlight;
   vec3 beamLight(vec3 reflectance) {
-    if (flashlight.w == 0. || gl_FragCoord.w < 1./34.) return vec3(0.);
+    bool reflector = flashlight.w >= 2.;
+    if (flashlight.w == 0. || gl_FragCoord.w < (reflector ? 1./50. : 1./34.)) return vec3(0.);
     vec2 slope = (gl_FragCoord.xy - flashlight.xy) * flashlight.z;
     float spread = dot(slope, slope);
     vec3 p = vec3(slope, -1.) / gl_FragCoord.w;
@@ -233,8 +237,17 @@ export const beam = (loose, held) => `
     vec3 n = cross(dFdx(p), dFdy(p));
     float incidence = abs(dot(p,n)) * inversesqrt(max(metres2 * dot(n,n), 1.e-24));
     // Bright centre, broad feathered spill and a softer grazing angle on paths.
-    float cone = .68 * exp(-17. * spread) + .32 * exp(-3.6 * spread);
-    float power = cone * (.68 + .32 * incidence) * (1. - smoothstep(400.,1156.,metres2));
+    float centre = exp(-17. * spread);
+    float cone = .68 * centre + .32 * exp(-3.6 * spread);
+    float power = cone * (1. - smoothstep(400.,1156.,metres2));
+    if (reflector) {
+      // A tight 50 m spot over the original beam. Keep the foreground clear of glare.
+      float spot = centre * centre;
+      power += 1.6 * spot * spot * smoothstep(100.,625.,metres2) * (1. - smoothstep(1369.,2500.,metres2));
+      // The frosted sleeve fills the dark edges within 8 m, leaving the centre alone.
+      if (flashlight.w >= 3.) power += .34 * (1. - cone) * (1. - smoothstep(9.,64.,metres2));
+    }
+    power *= .68 + .32 * incidence;
     ${loose ? `
       // Each stone and hollow shines on the side that faces the lamp.
       vec3 side = normalize(n) - lean;

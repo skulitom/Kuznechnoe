@@ -208,3 +208,44 @@ test('lines from the study door to other windows cross solid plaster even with e
     }
   }
 })
+
+test('a view through the study window skips distant shop stock behind the jambs', () => {
+  const scene = new T.Scene(), lens = camera(), sun = new T.DirectionalLight()
+  let target = null
+  const cull = ridgeCulling(scene, { getRenderTarget: () => target }, sun, new Int16Array(201 ** 2), [], exteriorScenery(scene))
+  lens.position.copy(point(5.08, -1.33))
+  lens.lookAt(point(4.98, -4.38))
+  lens.updateMatrixWorld()
+  cull(lens.position, 720, 1, lens)
+  const shelves = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial(), 1)
+  const rack = new T.Group()
+  scene.add(rack)
+  rack.add(shelves)
+  rack.position.set(1189, 29, 59)
+  rack.updateMatrixWorld()
+  const hidden = cull.land.hiddenScenery(lens)
+  assert.ok(!hidden.has(shelves), 'unknown extents stay visible')
+  shelves.computeBoundingSphere()
+  assert.ok(shelves.intersectsFrustum(new T.Frustum().setFromProjectionMatrix(
+    new T.Matrix4().multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse))))
+  assert.ok(hidden.has(shelves))
+  assert.ok(!hidden.has(new T.Mesh()), 'a late arrival has no sphere yet')
+  shelves.frustumCulled = false
+  assert.ok(!hidden.has(shelves))
+  shelves.frustumCulled = true
+  shelves.intersectsFrustum = () => true
+  assert.ok(!hidden.has(shelves))
+  delete shelves.intersectsFrustum
+  rack.position.copy(point(4.98, -45))
+  rack.updateMatrixWorld()
+  assert.ok(!hidden.has(shelves), 'the street through the window stays visible')
+  rack.position.copy(point(2, 3))
+  rack.updateMatrixWorld()
+  assert.ok(!hidden.has(shelves), 'the rest of the flat stays visible')
+  assert.equal(cull.land.hiddenScenery(camera()), null)
+  target = {}
+  assert.equal(cull.land.hiddenScenery(lens), null)
+  target = null
+  cull(lens.position)
+  assert.equal(cull.land.hiddenScenery(lens), null)
+})

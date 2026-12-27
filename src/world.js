@@ -27,7 +27,7 @@ import { partySize } from './partyPlayers.js'
 import { televisions } from './television.js'
 import { monitorGlass } from './computer.js'
 import { heldHelmet } from './powerHousePlan.js'
-import { atmosphere, lightScene, mistOver, outdoorMaterials, skyUpdates } from './atmosphere.js'
+import { atmosphere, beamMode, lightScene, mistOver, outdoorMaterials, skyUpdates } from './atmosphere.js'
 import { compileShadows } from './shadowPrograms.js'
 import { shadowSheet } from './windowShadows.js'
 import { chimneySmoke } from './chimneySmoke.js'
@@ -827,7 +827,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // Use physical pixels and the final lens, including binoculars and seated views.
     climate.flashlight.value.set(
       pixels.width / 2, pixels.height / 2, 2 / (pixels.height * camera.projectionMatrix.elements[5]),
-      mode === 'walk' && state.flashlight ? 1 : 0,
+      beamMode(state),
     )
     const indoors = lightScene(climate, scene, sun, ambient, overcast, state, camera, H, reduced ? 0 : time)
     const driftingSmoke = showSmoke(camera, state, time)

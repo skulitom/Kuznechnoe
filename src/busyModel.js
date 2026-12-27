@@ -372,12 +372,49 @@ function flashlight() {
     new T.Mesh(painted([mirror]), new T.MeshBasicMaterial({ vertexColors: true }))]
 }
 
-let torchParts
-export function torchHand() {
+// Fold the printed edge of the wrapper over the outside of the rim. Its
+// pleats catch a different strip of light as the player turns the torch.
+function reflector() {
+  const profile = [
+    [83, 25.7, 0x722c28], [84, 26.7, 0xe7b14a], [86, 26.9, 0xca4841], [90, 26.9, 0xba352c],
+    [92, 27, 0xffcf69], [94, 27.5, 0xbac2c3], [104, 31.3, 0x7f8c99], [105, 31.5, 0xf9f6dc],
+    [105, 30.1, 0xabb5bd], [96, 25, 0xfffff8], [90.2, 22, 0xc1c9ce],
+  ]
+  const foil = turn(profile, 40, true), g = foil[0], p = g.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    if (p.getY(i) < 94 || Math.floor(i / profile.length) % 2) continue
+    p.setXYZ(i, p.getX(i) * .964, p.getY(i), p.getZ(i) * .964)
+  }
+  g.computeVertexNormals()
+  const mesh = new T.Mesh(painted([foil]), casing())
+  mesh.name = 'reflector'
+  return mesh
+}
+
+// The shoulder of a cut bottle clips over the foil. An open mouth leaves
+// the long beam intact while the ridges scatter light to the sides.
+function diffuser() {
+  const sleeve = turn([
+    [101, 32, 0x216985], [102, 33, 0x3e99aa], [106, 33, 0x54b4b7], [107, 32, 0xacdedb],
+    [109, 32, 0xd6f3ef], [111, 30.5, 0x90cfdb], [113, 32, 0xecfff7], [115, 32, 0xc4e6e6],
+    [119, 31, 0xb2e5e5], [126, 25, 0xe2fff9], [129, 21, 0x79bfc7], [130, 21, 0x75b8c4],
+    [130, 19, 0xe3fffe],
+  ], 32)
+  const mesh = new T.Mesh(painted([sleeve]), new T.MeshPhongMaterial({
+    vertexColors: true, transparent: true, opacity: .7, side: T.DoubleSide, specular: 0xb8dfeb, shininess: 60,
+  }))
+  mesh.name = 'diffuser'
+  return mesh
+}
+
+let torchParts, foil, sleeve
+export function torchHand(grade = 0) {
   torchParts ??= flashlight()
   const torch = new T.Group(), lens = torchParts[1].clone()
   torch.add(torchParts[0].clone(), lens)
   const hand = carryHand('wrap', torch, 'torch')
   hand.userData.lens = lens
+  if (grade >= 1) torch.add((foil ??= reflector()).clone())
+  if (grade >= 2) torch.add((sleeve ??= diffuser()).clone())
   return hand
 }

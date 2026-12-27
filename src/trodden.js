@@ -89,11 +89,12 @@ export function trodden({ storage = () => localStorage } = {}) {
       return !!cells && add(cells)
     },
     save() {
-      if (!unsaved) return
+      if (!unsaved) return true
       try {
         storage().setItem(key, JSON.stringify(writeCells(order)))
         unsaved = 0
-      } catch { /* Storage may be full or blocked. */ }
+        return true
+      } catch { return false }
     },
   }
 }

@@ -329,7 +329,7 @@ import { badgeLine, foundLine, lessons, lineUp } from './lessons.js'
 import { mistiness } from './groundMist.js'
 import { loadingBar } from './loadingBar.js'
 import { tipReader } from './loadingTips.js'
-import { hadGroup, keepPlace, lastPlace } from './resume.js'
+import { hadGroup, keepCheckpoint, keepPlace, lastPlace } from './resume.js'
 import { walkView } from './walkView.js'
 import { aerialFrame, firstStep, mapFrame, photoPosition, startsAtDoor, viewMode, windowView } from './viewModes.js'
 import { aerialFlight, pose, stepRoute } from './cameraMotion.js'
@@ -447,6 +447,9 @@ const seasonIcons = [Sprout, Sun, Leaf, Snowflake]
 const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -2.85, 0.43, 715, 4])
 const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() ? bag.shoes : undefined },
   get hat() { return bag.hat },
+  get lightGrade() { return bag.craftGrade('light') },
+  get pickerGrade() { return bag.craftGrade('picker') },
+  get poleGrade() { return bag.craftGrade('pole') },
   get top() { return bag.top },
   get bottom() { return bag.bottom },
   get sheltered() { return !player?.onRoof && indoors(this.x, this.z) },
@@ -3574,6 +3577,11 @@ function navigate(groundStep) {
     return true
   }
   const canLine = () => !turningDay && !friends.waiting && s.mode === 'walk' && canSet(dial?.level(), 'season')
+  function craft(id, grade, part) {
+    if (turningDay || friends.waiting || s.mode !== 'walk' || !bag.craft(id, grade, part)) return false
+    if (s.finds === 'sticks' && !s.sticks) putInHand(null)
+    return finishFitting(part, true)
+  }
   inspector = itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced, mapPicture: () => mapper?.picture(),
     equip() {
       if (turningDay || friends.waiting || s.mode !== 'walk' || !bag.installChip()) return false
@@ -3586,7 +3594,7 @@ function navigate(groundStep) {
       return true
     },
     combine: { attachReceiver: () => strapReceiver(true), detachReceiver: () => strapReceiver(false),
-      canLine,
+      canLine, craft,
       fitCoat: part => finishFitting(part, bag.fitCoat(part, canLine())),
       fitWatch: part => finishFitting(part, !turningDay && !friends.waiting && s.mode === 'walk' && bag.fitWatch(part)),
       music: () => music, fitDial, hold: putInHand, refresh: () => phone?.refresh(),
@@ -3609,7 +3617,7 @@ function navigate(groundStep) {
   inspectButton.innerHTML = icon(Scan, 23)
   inspectButton.setAttribute('aria-label', tr('Осмотреть', 'Inspect'))
   inspectButton.onclick = examine
-  phone = makePhone({ modal, bag, s, icon, releaseMouse: cursor.release, inspectItem: inspector.open, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
+  phone = makePhone({ modal, bag, s, icon, releaseMouse: cursor.release, inspectItem: inspector.open, craft, reduced, aid, returnTo, toggleFlashlight, flashlightButton, bins: () => collectionBins,
     gearChanged(sound) {
       if (sound) ambience.forage(sound, s, sound === 'rip' ? .32 : 1)
       s.pack = bag.pack
@@ -3974,12 +3982,14 @@ function navigate(groundStep) {
       if (!e.ctrlKey) inspector.key(e, k)
       return
     }
-    // Q is the phone. I goes straight to the inventory on it.
-    if ((k === 'q' || k === 'i') && !e.ctrlKey && (!modal.open || phone.isOpen()) && e.target.tagName !== 'INPUT') {
+    // Plain Tab opens the bag on a walk. In dialogs and menus it moves focus.
+    const bagTab = k === 'tab' && s.mode === 'walk' && !modal.open && !menuOpen() && !e.shiftKey && !e.defaultPrevented
+    if ((k === 'q' || k === 'i' || bagTab) && !e.ctrlKey && (!modal.open || phone.isOpen()) &&
+        !e.target.isContentEditable && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
       e.preventDefault()
       if (!e.repeat) {
         if (phone.isOpen() && (k === 'q' || phone.page === 'inventory')) modal.close()
-        else phone.open(k === 'i' ? 'inventory' : 'home')
+        else phone.open(k === 'q' ? 'home' : 'inventory')
       }
       return
     }
@@ -4407,8 +4417,8 @@ async function start() {
   if (onFoot()) {
     s.watch = storyClock(window, () => bag.watchTier, () => friends?.others ?? [])
     s.timeOfDay = s.watch.period
-    bag.bindForage(s)
   }
+  bag.bindForage(s)
   aid = onFoot() ? firstAid({ s, bag, sound: (...args) => ambience.forage(...args) }) : null
   const showAid = aid && aidSign(el('app'), s, aid, icon, () => phone.open('inventory'))
   const water = { s, shore: (x, z) => player.waterAt.shore(x, z), brook: world?.nature.brook }
@@ -4753,10 +4763,9 @@ async function start() {
     journal, watch: s.watch,
     bagSaved() {
       if (friends.schedulesBlasts && !friends.visiting) s.watch?.save()
-      bag.keepForage()
-      const saved = bag.saved && (s.watch?.saved ?? true)
-      if (saved && s.watch && !friends.visiting) rememberPlayed()
-      return saved
+      if (!bag.save() || !s.watch?.saved) return false
+      if (friends.visiting || friends.active && !friends.schedulesBlasts) return true
+      return rememberPlayed() && (friends.active || keepCheckpoint(views.checkpoint(player)))
     },
     keepSky() {
       if (!friends.visiting) s.watch?.save()

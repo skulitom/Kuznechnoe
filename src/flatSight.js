@@ -111,5 +111,5 @@ export function flatSight() {
     for (const gap of openingsInReach) if (frustum.intersectsBox(gap.box)) return false
     return true
   }
-  return { update, hidden, closed }
+  return { update, hidden, closed, get active() { return !!room } }
 }

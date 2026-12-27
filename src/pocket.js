@@ -1,4 +1,5 @@
 import { firstMorning, threadParts } from './partDays.js'
+import { canCraft, craftStep, projectIds } from './craftPlan.js'
 import { watchParts } from './watchPlan.js'
 import { toolOf } from './fitPlan.js'
 import { archiveIds, knownActions } from './noteIds.js'
@@ -360,6 +361,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let revision = 0
   const pairs = known(story() && data.pairs, shoeRack.map(pair => pair.id))
   const fitted = known(story() && data.fitted, ['lens', 'felt', 'coat'])
+  // These personal tools stay with the starter kit across mornings.
+  const crafts = new Map()
+  for (const id of projectIds) {
+    const grade = data.crafts?.[id]
+    if (Number.isInteger(grade) && craftStep(id, grade)) crafts.set(id, grade)
+  }
   if (!neural && !pairs.has('felt')) fitted.delete('felt')
   const layers = known(story() && data.layers, ['coat', 'hands', 'legs'])
   if (!linked || !neural && !layers.has('coat')) fitted.delete('coat')
@@ -457,7 +464,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     return Number.isInteger(n) && n > 0 && n <= handful[id] ? n : 0
   }
   function bindForage(s) {
-    if (!story() || forage) return
+    if (forage) return
     for (const id of findOrder) {
       const n = savedFind(id)
       if (n) s[id] = n
@@ -741,6 +748,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(story() && { neural, issued, hasToken }),
       ...(morning && { morning }),
       ...(fitted.size && { fitted: [...fitted] }),
+      ...(crafts.size && { crafts: Object.fromEntries(crafts) }),
       ...clips.saved(),
       ...(parcels.length && { parcels: parcels.map(p => ({ ...p })) }),
       ...(hatchMask && { hatchMask }),
@@ -793,6 +801,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     const record = JSON.stringify(state())
     try {
       storage().setItem(key, record)
+      saved = true
     } catch {
       saved = false
       if (required) return false
@@ -1134,6 +1143,24 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       save()
     },
     fitted: id => fitted.has(id) && (id !== 'felt' || pairs.has(id)) && (id !== 'coat' || layers.has(id)),
+    craftGrade: id => crafts.get(id) ?? 0,
+    craft(id, grade, part) {
+      if (!canCraft(this, id, grade, part)) return false
+      const stick = craftStep(id, grade).base === 'sticks'
+      if (stick && !forage) return false
+      const before = [...meals]
+      if (stick) forage.sticks--
+      if (portions(part) === 1) meals.delete(part)
+      else meals.set(part, portions(part) - 1)
+      crafts.set(id, grade)
+      if (save(true)) return true
+      if (grade === 1) crafts.delete(id)
+      else crafts.set(id, grade - 1)
+      if (stick) forage.sticks++
+      meals.clear()
+      for (const [key, quantity] of before) meals.set(key, quantity)
+      return false
+    },
     fitCoat(part, canLine) {
       if (!story() || !neural || canLine !== true || !layers.has('coat') || fitted.has('coat') ||
           part !== liningWire || !meals.has(part) || lent.has(part)) return false
@@ -1193,6 +1220,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     stackSize, binCapacity, canDeposit, deposit, expedite, collect, recycle, recycleEmpties,
     bindForage, atRisk, nextDay,
     equipment: id => equipment.has(id),
+    save: () => save(true),
     keepForage() {
       if (received.size) save()
     },

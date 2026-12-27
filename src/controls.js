@@ -34,7 +34,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         [keys('1') + '–' + keys('0'), tr('достать или убрать предмет', 'take out or put away an item')],
         [keys(wheel), tr('следующий предмет, в бинокле — ближе и дальше', 'next item, or zoom through the binoculars')],
         [keys('R'), tr('осмотреть предмет в руке. Поворачивайте мышью, приближайте колесом', 'inspect what you’re holding. Drag to turn it and scroll to zoom')],
-        [keys('I'), tr('инвентарь', 'inventory')],
+        [keys('I') + ' / ' + keys('Tab'), tr('инвентарь', 'inventory')],
         [keys('Q'), tr('телефон и текущее время', 'phone and current time')],
         ...(mapped ? [[keys('M'), tr('карта и обратно', 'map and back')]] : []),
         [keys('F'), tr('фонарик', 'flashlight')],
