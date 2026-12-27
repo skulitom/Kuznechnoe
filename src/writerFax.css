@@ -1,0 +1,102 @@
+[data-wall-writing]:has([data-writer-fax]) canvas {
+  width: min(100%, max(160px, calc((96dvh - 205px) * 4 / 3)));
+}
+[data-wall-writing]:has(.writerFax:not([hidden])) canvas { display: none }
+[data-wall-writing] > [data-writer-fax] {
+  border: 0;
+  border-radius: 2px;
+  color: #244967;
+  background: #ede3c8;
+  box-shadow: 0 3px 9px #05161c66;
+  font-weight: 650;
+}
+[data-wall-writing] > [data-writer-fax=posted] { color: #913d34 }
+[data-wall-writing] > [data-writer-fax][aria-expanded=true] {
+  color: #cce7e6;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  box-shadow: none;
+}
+.writerFax[hidden] { display: none }
+.writerFax {
+  margin: 10px auto 0;
+  max-width: 460px;
+  font-size: 16px;
+}
+.writerFax p {
+  color: #f4e6c7;
+  margin: 12px auto 2px;
+  font: italic 1.14em/1.35 Georgia, serif;
+  text-wrap: balance;
+}
+.writerFax label { display: block; color: #bfe8e2 }
+.writerFax input {
+  display: block;
+  width: 90%;
+  height: 40px;
+  margin: 0 auto;
+  accent-color: #a0e7d8;
+  cursor: ew-resize;
+}
+.faxTear {
+  --seam: 49% 0, 51% 6%, 49% 18%, 50% 28%, 48% 36%, 49.6% 42%, 49% 54%, 52% 58%, 49% 70%, 51% 76%, 48% 84%, 51% 93%, 50% 100%;
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 2;
+  filter: drop-shadow(0 5px 5px #03141780);
+}
+.faxTear[data-strip=pair] { margin-block: 9% }
+.faxHalf {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(#efe6cd 0 3px, #ece2c9 3px 4px);
+  color: #285378;
+  clip-path: polygon(0 0, var(--seam), 0 100%);
+}
+.faxHalf::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, #554e43 0 25%, transparent 28%) 0 0 / 4% 10% repeat-y;
+}
+.faxPosted {
+  clip-path: polygon(100% 0, var(--seam), 100% 100%);
+  color: #9c423a;
+  transform: translateY(var(--shift, 0%));
+}
+.faxPosted::before { background-position: right top }
+[data-strip=posted] .faxPosted { transform: translateX(-25%) rotate(3deg) }
+[data-strip=received] .faxReceived { transform: translateX(25%) rotate(-3deg) }
+.faxStamp {
+  position: absolute;
+  left: 7%;
+  width: 28%;
+  top: 9%;
+  border: .5cqw double;
+  border-radius: .8cqw;
+  padding-block: .6cqw;
+  font: bold 3.35cqw/1.15 monospace;
+  text-transform: uppercase;
+  transform: rotate(-3deg);
+}
+.faxStamp b { display: block; font-size: 1.82em }
+.faxPosted .faxStamp { left: 65%; transform: rotate(4deg) }
+.faxRegister { position: absolute; inset: 0; width: 100%; height: 100% }
+.faxHalf svg.carbonLabel {
+  position: absolute;
+  top: 49%;
+  left: 17%;
+  width: 66%;
+  height: 34%;
+  transform: none;
+  color: #156963;
+}
+.faxSix {
+  position: absolute;
+  top: 25%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-7deg);
+  color: #173e42;
+  font: bold 4.1cqw/1 monospace;
+}

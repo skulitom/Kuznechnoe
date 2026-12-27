@@ -82,6 +82,19 @@ def draw(writing):
     writing.locator('[data-chalk=wipe]').wait_for()
 
 
+def fax_strip(writing, expected):
+    writing.locator('[data-writer-fax]').click()
+    paper = writing.locator('.writerFax')
+    paper.locator(f'[data-strip={expected}]').wait_for()
+    if expected == 'pair':
+        slide = paper.locator('[data-align-fax]')
+        for _ in range(3):
+            slide.press('ArrowLeft')
+        paper.locator('[data-strip=joined]').wait_for()
+    if expected in ('pair', 'joined'):
+        assert all(time in paper.inner_text() for time in ('05:59', '06:00', '06:01', '06:14'))
+
+
 def exercise(p, tremor, calendar=False, observer=False, chalk=False):
     plan = calendar_plan() if calendar else None
     reading = "JSON.parse(localStorage['kuznechnoe.tuesday.v2.pocket.v1']).firstReading"
@@ -116,12 +129,13 @@ def exercise(p, tremor, calendar=False, observer=False, chalk=False):
                     mark = p.evaluate(drawing)
                     assert mark['day'] == 2 and -1 in mark['line']
             elif chalk and day == 3:
-                read_wall(p, stairs, 'reply', 'Copy destroyed.')
-                read_wall(p, '61.12112577,29.88016724,299,31.77,51', 'count', 'Opposite the spoon.')
+                read_wall(p, stairs, 'reply', 'Copy destroyed.', lambda w: fax_strip(w, 'received'))
+                read_wall(p, '61.12112577,29.88016724,299,31.77,51', 'count', 'Opposite the spoon.',
+                          lambda w: fax_strip(w, 'pair'))
                 read_wall(p, ruins, 'witness', first['time'], lambda w: w.locator('[data-chalk=wipe]').click())
-                assert p.evaluate(drawing) == {**mark, 'wiped': 3}
+                assert p.evaluate(drawing) == {**mark, 'wiped': 3, 'strip': 'joined'}
             elif chalk:
-                read_wall(p, stairs, 'reply', 'It snowed in my room.')
+                read_wall(p, stairs, 'reply', 'It snowed in my room.', lambda w: fax_strip(w, 'joined'))
                 assert p.evaluate(drawing)['line'] == mark['line']
             assert p.evaluate(reading) == first
         if calendar:

@@ -2,11 +2,13 @@ import { tr } from './language.js'
 import { wallDetail } from './notes.js'
 import { earlierReading } from './observerPlan.js'
 import { drawPencil, pencilStrip } from './pencil.js'
+import { writerFax } from './writerFax.js'
 
 // Uncommitted strokes live only in this close-up. Recheck the day and
 // location on submission, since a host can start a new morning too.
 export function chalkReply({ frame, note, s, bag, icon, valid, sound }) {
-  if (note.id !== 'witness' || !earlierReading(s) || bag.wallChalk?.wiped) return
+  if (note.id !== 'witness') return writerFax({ frame, note, s, bag, valid, sound })
+  if (!earlierReading(s) || bag.wallChalk?.wiped) return
   const day = s.watch.day
   const controls = document.createElement('div')
   controls.className = 'chalkReply'

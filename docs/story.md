@@ -150,9 +150,26 @@ copy stays put. Sleep again. Chalk dust has settled beneath the drawing on the s
 “You rubbed it out. It snowed in my room.” Each reader gets one exchange per save.
 Missing a sound or a morning costs nothing. The reply stays on the landing.
 
+**Between the stamps.** After that first copy appears, unfold the torn fax strip below
+the inscription on the landing. The blue receipt says **05:59**. The other half is
+above the blanket, under the inscription by the tally marks. The red postmark says
+**06:01**. Each points to the other. Start at either end, even long after the printer
+has stopped offering the original fax.
+
+Move the right half up or down until the torn edges meet. A registration circle closes,
+the two pieces of the player's drawing join and an impression appears in the middle
+at **06:00**. A knock. “At 06:14 I knock first. One tap could be the pipes. Two means
+you’re home.” Listen in the study one morning. The answer has been coming before the
+spoon since the third Tuesday.
+
+Each reader keeps their own impressions through sleep, erasure and reloading. Open the
+joined strip at either wall. No paper is taken from the printer or from another reader.
+It supplies neither evidence of the date nor an objective.
+
 [Sleeping spot](../src/observerView.js) · [Radio](../src/observerRadio.js) ·
 [Marks and props](../tools/test_observer_props.mjs) · [Hearing test](../tools/test_observer_radio.mjs) ·
 [Reader and reply](../tools/test_observer.mjs) · [Chalk](../src/chalkReply.js) ·
+[Torn fax](../src/writerFax.js) · [Alignment test](../tools/test_writer_fax.mjs) ·
 [Play through the mornings](../tools/test_recurring.py) with `--observer` or `--chalk`
 
 Look for four upright strokes crossed by a long slash. The marks stay through dawn. The writing
