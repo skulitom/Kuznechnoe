@@ -476,6 +476,12 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
     padding-block: 2px;
   }
 }
+@media (height < 340px) {
+  .mirrorStatus:not([open]) summary {
+    padding-block: 2px;
+    gap: 2px;
+  }
+}
 @media (height < 560px) and (orientation: landscape) {
   dialog.glass.phone:has([data-page=inventory]) {
     width: 98vw;
