@@ -577,6 +577,15 @@ export function walkPeer(Peer, id, pass, { page = '', Socket, urls, speed = 1, t
     // is closing and nothing can be sealed any more.
     farewell(word) {
       for (const server of new Set([...links.values()].map(l => l.road?.server))) farewells.get(server)?.[word]()
+      // A direct guest stops listening to the group after 30 seconds. Even
+      // when their current road is stuck they still hear private messages.
+      // Only back up an explicit end, never race a handover or a refresh.
+      if (!host || word !== 'bye' || peer.leaving) return
+      for (const link of links.values()) {
+        if (!link.open || !link.src) continue
+        for (const server of line.list) if (server.open)
+          server.send(link.src, { type: 'PLAY', c: 'word', w: word, visit })
+      }
     },
     destroy() {
       if (peer.destroyed) return

@@ -154,6 +154,34 @@ async function walk(net, strict, calms) {
   return all
 }
 
+for (const trouble of ['stuck direct channel', 'silent relay', 'missing shared topic']) test(`ending the walk reaches everyone despite a ${trouble}`, async t => {
+  const net = internet(), direct = trouble === 'stuck direct channel'
+  const [host, ...guests] = await walk(net, !direct, Array(3).fill(5000))
+  t.after(() => {
+    for (const p of [host, ...guests]) p.party.leave()
+    net.close()
+  })
+  // By now a guest on WebRTC listens only at their own address on the servers.
+  await wait(32000)
+  assert.ok(together([host, ...guests]))
+  if (direct) net.stuck = true
+  else if (trouble === 'silent relay') net.hive.deaf = true
+  else {
+    // Only one guest misses the group announcement. The private end of
+    // the connection can still arrive and look like an ordinary disconnect.
+    const [topic, listeners] = [...net.hive.topics].find(([, list]) => list.length === 2)
+    net.hive.topics.set(topic, listeners.slice(1))
+    net.emqx.fail()
+  }
+  host.party.leave()
+  await wait(500)
+  for (const p of guests) {
+    assert.equal(p.states.at(-1), 'ended')
+    assert.equal(p.states.filter(state => state === 'ended').length, 1)
+    assert.equal(p.party.active, false)
+  }
+})
+
 describe('when the host is just gone', () => {
   for (const [how, strict] of [['over direct links', false], ['through a server', true]]) test(`a friend leads on when the host has only closed the tab, ${how}`, async () => {
     const net = internet(), pages = await walk(net, strict, Array(3).fill(2000)), [one, two, three] = pages
