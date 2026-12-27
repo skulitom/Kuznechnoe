@@ -1325,6 +1325,8 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     get schedulesBlasts() { return party.schedulesBlasts },
     get slot() { return party.slot },
     get active() { return party.active },
+    // A numbered save can also be a solo game or a copy of one.
+    get sharedStory() { return !!journal && (sharedSave || party.active) },
     changeCondition: party.changeCondition,
     remember,
     acceptLink, saves,

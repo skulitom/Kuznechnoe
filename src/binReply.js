@@ -1,9 +1,44 @@
 import * as T from 'three'
-import { lidMounts } from './binLids.js'
+import { lidMounts, tiltLid } from './binLids.js'
 import { carbonInk } from './carbonInk.js'
-import { marks } from './claimPlan.js'
+import { binKey, marks } from './claimPlan.js'
 import { merge, part, plain } from './foodParts.js'
 import { story } from './gameMode.js'
+
+// After the slide on the old set has moved, the nearest two covers
+// answer in turn. Each clack lands on the frame the cover drops shut.
+export function clockInLids(bins, at) {
+  if (!story() || !bins) return null
+  const distance = b => Math.hypot(b.x - at.x, b.z - at.z)
+  const taps = bins.filter(b => distance(b) < 8).sort((a, b) => distance(a) - distance(b))
+    .slice(0, 2).map((bin, i) => ({ bin, key: binKey(bin), beat: i ? 1.45 : .88 }))
+  return taps.length ? { taps, age: 0 } : null
+}
+
+export function tickLids(response, dt, clack) {
+  if (!story()) return null
+  const before = response.age
+  response.age += dt
+  for (const { beat, bin } of response.taps) if (before < beat && response.age >= beat) clack(bin)
+  return response.age < 1.56 ? response : null
+}
+
+function clockInView(scene, reduced) {
+  let raised
+  return response => {
+    if (!response && !raised) return
+    const tap = response?.taps.find(({ beat }) => response.age >= beat - .52 && response.age < beat)
+    const mount = tap && lidMounts(scene)?.find(m => m.key === tap.key)
+    if (raised && raised !== mount) tiltLid(raised, 0)
+    if (mount && (!reduced || raised !== mount)) {
+      const t = tap.beat - response.age
+      const lift = T.MathUtils.smoothstep(.52 - t, 0, .24)
+      const drop = Math.max(0, 1 - t / .16)
+      tiltLid(mount, reduced ? .62 : .92 * lift * (1 - drop * drop))
+    }
+    raised = mount
+  }
+}
 
 // Millimetres from the little hinge. Both sides take a carbon impression.
 function ticket(mark, parcel, chair = false) {
@@ -44,10 +79,12 @@ function ticket(mark, parcel, chair = false) {
 // platform. Copies are local to a walker, just like the contents of the bin.
 export function binReplyView(scene, reduced) {
   const copies = [], tilt = new T.Matrix4()
+  const clockIn = clockInView(scene, reduced)
   let shape, fare, lastMark, lastParcel, from, x, z, animated, boarding
   return s => {
     const active = s.mode === 'walk' && story()
     const source = active && s.replyFrom, ride = active && s.benchFare === 'held'
+    clockIn(active && !source && !ride ? s.lidResponse : undefined)
     if (!source && !ride) {
       if (from || boarding) for (const copy of copies) copy.visible = false
       from = boarding = undefined

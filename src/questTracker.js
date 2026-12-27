@@ -3,7 +3,7 @@ import { firstLead } from './claimDesk.js'
 import { Check, ChevronUp, ListChecks } from 'lucide'
 import { readPreference, savePreference } from './conditions.js'
 import { dialId, sockets, validDial } from './dialPlan.js'
-import { crew, story } from './gameMode.js'
+import { story } from './gameMode.js'
 import { english, tr } from './language.js'
 import { mapperId } from './mapperPlan.js'
 import { dispatchPoint, scalePoint } from './quarryPath.js'
@@ -179,11 +179,12 @@ const workOrders = {
       'Both strips name the same recipient. The printer beside the sofa bed where you wake up.']],
 }
 
-function canStore(s, bag) {
-  if (!s?.watch?.late || !s.overnight?.gear || !bag?.neural) return false
-  const { limit, gear } = s.overnight
+function canPost(s, bag) {
+  const { limit, gear } = s?.overnight ?? {}
   return bag.atRisk().some(id => bag.canDeposit(id, limit, gear))
 }
+
+const canStore = (s, bag) => !!(s?.watch?.late && s.overnight?.gear && bag?.neural && canPost(s, bag))
 
 // The short line is for the walker. The second, in Inventory, can say
 // how a lead connects to an earlier find.
@@ -243,7 +244,7 @@ export function dayPlan(bits, s, bag, limit = 2) {
         'We could share some tea. The kettle is in the kitchen.'])
   }
   if (current(map) && bag && !bag.noted.devices.has(mapperId))
-    add(map, 0, crew ? ['У старого телевизора напротив дома уже нашли карту. Там может оказаться ещё одна.',
+    add(map, 0, s?.sharedJournal ? ['У старого телевизора напротив дома уже нашли карту. Там может оказаться ещё одна.',
       'Someone in your group found a map by the old TV across from home. Check there for your own.'] :
       ['В прошлый раз карта лежала у старого телевизора напротив дома.', 'Last time the map was by the old TV across from home.'],
       ['Найти свою карту', 'Find your own map'])
@@ -401,9 +402,19 @@ export function dayPlan(bits, s, bag, limit = 2) {
       ['Для билета нужна квитанция. Оставь посылку в баке на ночь и утром забери из другого. Срочные не считаются.',
         'The copy calls for a receipt. Send a parcel overnight and collect it at another bin. Express skips the night shift.'],
       ['Дождаться ночной почты', 'Try the overnight post'])
-    else add('dispatch', bag.issued ? issued : 0, ['Щёлкнула пластинка. У баков разом отозвались крышки.',
-      'One click at the plate. Both lids answered at once.'],
-      ['Проверить, где щёлкнули крышки', 'Check the lids that answered'])
+    else if (bag.knows('bin')) {
+      const ready = canPost(s, bag)
+      add('dispatch', 0, ready
+        ? ['На крышке два времени. Выемка в 23:59, выдача в 06:00. Что станет с посылкой к утру?',
+          'Two times on the lid. Pickup at 23:59, delivery at 06:00. What will come through in the morning?']
+        : ['На крышке нарисованы еда, грибы и радиодетали. Для проверки хватит одной вещи.',
+          'The lid shows food, mushrooms and loose radio parts. One item would do for a test.'],
+        ready ? ['Отправить пробную посылку', 'Send a test parcel'] : ['Найти что-нибудь для отправки', 'Find something to post'])
+    } else add('dispatch', bag.issued ? issued : 0, bag.issued ?
+      ['Щёлкнула пластинка. По очереди хлопнули две крышки.', 'One click at the plate. Two lids answered in turn.'] :
+      ['У телевизора уже отметились. На общей частоте слышно, как хлопают крышки.', 'Someone clocked in at the TV. The crew picked up two clacks from the bins.'],
+      bag.issued ? ['Проверить, где щёлкнули крышки', 'Check the lids that answered'] :
+        ['Проверить баки у телевизора', 'Check the bins by the TV'])
   }
   const stage = quarryStage(bits, bag)
   if (stage && workOrders[stage]) {
@@ -438,6 +449,11 @@ export function dayPlan(bits, s, bag, limit = 2) {
     add('parcel', 0, ['Получатель, отправитель и дата совпадают. Не совпадает только бак.',
       'Same sender, same recipient, same date. Different bin.'],
       ['Забрать отправление', 'Collect your parcel'])
+  } else if (bag?.parcel && !bag.receipt) {
+    order.push('parcel')
+    add('parcel', 0, ['На крышке стоит 06:00. Ночная почта приходит в другой бак. Можно поспать дома или погулять до полуночи.',
+      'The lid says 06:00. After the night pickup, a different bin gets the parcel. Sleep at home or stay out until midnight.'],
+      ['Проверить почту утром', 'Check the morning post'])
   }
   if (store) {
     order.unshift('store')
@@ -488,7 +504,7 @@ export function questRows(bits, s, bag) {
 }
 
 export function dayContext(s, bag) {
-  return [neighbourhood(s), bag.focusLead, canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
+  return [neighbourhood(s), s.sharedJournal, bag.knows('bin'), !bag.delivered && bag.knows('bin') && !bag.parcel && canPost(s, bag), bag.focusLead, canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
     bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.benchTicket, bag.knows('roll-back'), bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
     bag.claimStage, s.watch?.day > bag.checkedDate, bag.knows('post-line'), bag.tokenOpen, bag.railway, bag.matched, bag.bay, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),

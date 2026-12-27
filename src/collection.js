@@ -1,7 +1,7 @@
 import { freightPaper } from './freightRide.js'
 import { boardingStub } from './benchTicket.js'
 import { tokenArt } from './tokenArt.js'
-import { ArrowRight, Check, Compass, Moon, Package, Stamp, Trash2, Zap } from 'lucide'
+import { ArrowRight, Check, Compass, Moon, Package, Stamp, Sunrise, Trash2, Zap } from 'lucide'
 import { bagArt } from './bagArt.js'
 import { binKey } from './claimPlan.js'
 import { titleOf } from './items.js'
@@ -58,13 +58,14 @@ export function collectionNote(s, bag, icon, bearingTo, bins = []) {
   const parcels = bag.parcels, capacity = bag.binCapacity(limit, gear)
   const row = (label, info, parcel) => {
     const b = collectionStop(bins, s, parcel)
+    const place = !parcel ? tr('Бак', 'Bin') : parcel.ready ? tr('Получить', 'Collect') : tr('Вернуть', 'Recall')
     return `<div class="collectionNote">${icon(Package, 19)}<div><b>${label}</b>
-      <small>${info}</small>${b ? `<small>${tr('Бак', 'Bin')} · ${bearingTo(b)}</small>` : ''}</div></div>`
+      <small>${info}</small>${b ? `<small>${place} · №${String(b.i + 1).padStart(3, '0')} · ${bearingTo(b)}</small>` : ''}</div></div>`
   }
   const sent = parcels.map(p => row(titleOf(p.id) + ' ' + quantity(p.id, p.count),
     p.nightOnly ? tr('Только ночью · Выдача в 06:00 в другом баке.', 'Night only · Collect at a different bin at 06:00.')
       : p.ready ? tr('Доставлено во все остальные баки. Забрать можно один раз.', 'Delivered to all other bins. Collect once.')
-      : tr('До утра можно забрать здесь. Потом — в любом другом баке.', 'Recall at the original bin today. Collect at any other bin after dawn.'), p))
+      : tr('Выдача в другом баке с 06:00. До отправки можно вернуть.', 'Delivery at 06:00 to a different bin. Recall before pickup.'), p))
   if (parcels.length < capacity) {
     const fast = expressAvailable(s, bag)
     const label = fast ? tr('Линия карьера · 7–20', 'Quarry line · 7–20') : tr('Ночной сбор', 'Night collection')
@@ -94,6 +95,16 @@ function sorting(fast, held, icon) {
   </div>`
 }
 
+function timetable(icon, empty) {
+  const examples = empty ? ['alenka', 'bely', 'rezistory'].map(id => bagArt({ id })).join('') : ''
+  return `<div class="binTimetable">
+    ${examples ? `<span class="binExamples" aria-hidden="true">${examples}</span>` : ''}
+    <span>${icon(Moon, 17)}<b>23:59</b></span>
+    <i></i>${icon(ArrowRight, 17)}
+    <span>${icon(Sunrise, 18)}<b>06:00</b></span>
+  </div>`
+}
+
 export function collectionPanel(b, bag, icon, empties, s, together = false, paid, reserved) {
   const { gear, limit } = s.overnight
   const capacity = bag.binCapacity(limit, gear)
@@ -119,6 +130,7 @@ export function collectionPanel(b, bag, icon, empties, s, together = false, paid
     ${bag.bay ? `<small class="binBay">${tr('Камера хранения · +1 место', 'Left luggage · +1 slot')}</small>` : ''}
     ${s.benchFare === 'held' ? boardingStub() : ''}
     ${postmarkButton(bag, icon)}
+    ${!bag.receipt && !parcels.length ? timetable(icon, !supplies.length) : ''}
     <p>${tr('До отправки можно забрать здесь. После — в любом другом баке. Бак один. Отверстий много.',
       'Take it back here before pickup. Collect at any other bin after delivery. One bin. Many openings.')}</p>
     <div class="sendStacks">${stored.join('')}</div>

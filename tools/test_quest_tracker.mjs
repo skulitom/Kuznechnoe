@@ -362,6 +362,7 @@ test('a guest sees one open personal map lead even after the crew has already fo
   play('tuesday', '0123456789ab')
   const bits = 131072 | 1 | 2 | 4
   for (const at of [{ x: 1211, z: 94 }, { x: 1190, z: 115 }]) {
+    at.sharedJournal = true
     const rows = questRows(bits, at, bag)
     assert.deepEqual(rows.filter(row => /own map/.test(row.text)), [{ text: 'Find your own map', done: false }])
     assert.doesNotMatch(rows.map(row => row.text).join(' '), /Clock in|bins/)
@@ -544,4 +545,41 @@ test('the personal pin ranks only open leads, survives dawn and cannot reveal an
   assert.equal(dayPlan(bits, s, loaded)[0].task, all[0].task)
   play('explore')
   assert.equal(loaded.focusOn('32'), false)
+})
+
+test('the first lid, supplies, posting, recall and pickup change both lists as they happen', t => {
+  const bag = walk(t, { neural: true, issued: true })
+  const s = { x: 1188, z: 115, overnight: { gear: true, limit: 0 } }
+  const track = mountQuest({ app, s, bag, icon: () => '' })
+  const expect = phrase => {
+    const bits = questBits(s, bag)
+    track(bits)
+    assert.equal(dayPlan(bits, s, bag)[0].text[1], phrase)
+    assert.ok(app.querySelector('#questList').textContent.includes(phrase))
+  }
+  expect('Check the lids that answered')
+  bag.learn('bin')
+  expect('Find something to post')
+  bag.buyFood('alenka')
+  expect('Send a test parcel')
+  assert.ok(bag.deposit('alenka', 'a'))
+  expect('Check the morning post')
+  assert.ok(bag.collect('a'))
+  expect('Send a test parcel')
+  assert.ok(bag.deposit('alenka', 'a', 0, true, true))
+  expect('Check the morning post')
+  assert.ok(!bag.expedite())
+  bag.nextDay()
+  expect('Collect your parcel')
+  assert.ok(bag.collect('b'))
+  expect('Check the departure point')
+})
+
+test('a numbered solo save has personal memories, even when the player left a map behind', t => {
+  const bag = registered(t)
+  play('tuesday', '0123456789ab')
+  const s = { x: 1211, z: 94, sharedJournal: false }
+  const rows = dayPlan(questBits(s, bag) | 4, s, bag)
+  assert.match(rows[0].detail[1], /Last time/)
+  assert.doesNotMatch(rows[0].detail[1], /group/)
 })

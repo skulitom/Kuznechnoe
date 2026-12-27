@@ -3,7 +3,6 @@ import { claimNote } from './claimDesk.js'
 import { railwayNote } from './railwayLead.js'
 import { ArrowUpRight, Check, ChevronDown, House, UsersRound, Map as MapFold, MapPin, Mountain, MoonStar, Pin, Sunrise } from 'lucide'
 import { tr } from './language.js'
-import { crew } from './gameMode.js'
 import { dayPlan, personalFinds } from './questTracker.js'
 import { chipCard, collectionNote, gearNote } from './collection.js'
 import { dialId } from './dialPlan.js'
@@ -74,7 +73,7 @@ function leads(s, bag, icon) {
 }
 
 export function daySheet(s, bag, icon, bearingTo, bins) {
-  const unclaimed = crew ? personalFinds(s.discoveries, bag) : []
+  const unclaimed = s.sharedJournal ? personalFinds(s.discoveries, bag) : []
   const dawn = bag.noticedRepeat && bag.morning
   const note = dawn && (dawn.lost || dawn.kept.length)
     ? `<div class="lastDawn">${icon(Sunrise, 19)}<span><b>${tr('С утра', 'This morning')}</b>${[

@@ -167,8 +167,15 @@ def exercise(p):
     take(p, 'activate bins')
     until(p, 's.phone.issued')
 
+    p.locator('#questList li').filter(has_text='Check the lids that answered').wait_for()
     recycle(p)
+    p.locator('#questList li').filter(has_text='Send a test parcel').wait_for()
     send_stack(p, 'alenka')
+    p.locator('#questList li').filter(has_text='Check the morning post').wait_for()
+    p.keyboard.press('i')
+    p.click('[data-today]')
+    assert 'Recall · №' in p.inner_text('.collectionNote')
+    p.click('#dismiss')
     assert state(p)['phone']['food']['buratino'] == 3
     p.click('#settings')
     p.click('#putBack')
@@ -177,6 +184,11 @@ def exercise(p):
     assert morning['parcel']['ready'] and not morning.get('food', {}).get('alenka'), morning
     assert morning['roubles'] == 2525
     get_up(p)
+    p.locator('#questList li').filter(has_text='Collect your parcel').wait_for()
+    p.keyboard.press('i')
+    p.click('[data-today]')
+    assert 'Collect · №' in p.inner_text('.collectionNote')
+    p.click('#dismiss')
     read_earnings(p)
     collect_stack(p)
     after = state(p)['phone']

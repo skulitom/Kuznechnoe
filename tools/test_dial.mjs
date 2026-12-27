@@ -40,7 +40,7 @@ test('story links cannot turn the controls, including on a returning walk', () =
 })
 
 test('an instrument is in reach from the room, never through the wall, and a full bag can take it', () => {
-  const bag = pocket(), ground = player.surface
+  const bag = pocket(undefined, null, null), ground = player.surface
   const [x, z] = powerHouse.point(2.18, 2.3)
   const s = { ...stand, x, z, yaw: 3.103, pitch: .584 }
   const finds = lostPlay({ s, player, bag, ground })
@@ -131,7 +131,7 @@ test('the whole walk can use the best device, only while someone carries it', ()
 
 test('shared forecast controls require the local chip, even with a fully repaired device nearby', () => {
   installCanvas()
-  const bag = pocket(), friend = { dial: 3 }
+  const bag = pocket(undefined, null, null), friend = { dial: 3 }
   const menu = { parentElement: {}, hidden: true, prepend() {}, querySelectorAll: () => [] }
   const dial = dialMenu({ s: stand, bag, menu, company: () => [friend], icon: () => '' })
   dial.sync()
@@ -158,7 +158,7 @@ test('a laid-down or handed-on device keeps the parts fitted to it', () => {
   const item = { ...toss.inHand(), x: 10, y: 15, z: -3, s: 1 }
   assert.equal(item.dial, 2)
   const gift = readThing(writeThing(item))
-  const other = pocket()
+  const other = pocket(undefined, null, null)
   const receiving = tossPlay({ ...options, bag: other })
   assert.equal(receiving.refuses(gift), 'unlinked')
   assert.ok(collectToken(other) && other.installChip())
@@ -187,7 +187,7 @@ test('the catches and pointer on two devices move independently', async () => {
 })
 
 test('a full food bag can recover a device but cannot take a second one', () => {
-  const bag = pocket(), s = { ...stand }, item = { k: dialId, r: 1, dial: 3 }
+  const bag = pocket(undefined, null, null), s = { ...stand }, item = { k: dialId, r: 1, dial: 3 }
   const toss = tossPlay({ s, player, bag, drops: () => new Map(), fits: id => fits(s, bag, id) })
   bag.buyFood('plata', roomFor)
   assert.equal(toss.refuses({ k: 'plata' }), 'bag')

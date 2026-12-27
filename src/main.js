@@ -248,7 +248,8 @@ import './claimDesk.css'
 import { railwayTarget, railwayLabel, openRailway } from './railwayLead.js'
 import './railwayLead.css'
 import { threadTarget } from './threadLine.js'
-import { shiftTarget } from './shiftReader.js'
+import { clockInLids, tickLids } from './binReply.js'
+import { shiftAt, shiftTarget } from './shiftReader.js'
 import { withstands } from './glassPlan.js'
 import { newOpenings } from './litterPlan.js'
 import { campfirePlay } from './campfire.js'
@@ -471,6 +472,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get replyFrom() { return this.claimStage === 'posted' || this.overnight?.gear ? bag.replyFrom : undefined },
   get checkedDate() { return bag.checkedDate },
   get claimMark() { return bag.claim.mark },
+  get sharedJournal() { return !!crew && !!friends?.sharedStory },
   get railStage() { return bag.neural && (bag.issued || this.overnight?.gear) ? bag.railway : undefined },
   get luggageTag() { return bag.matched && !bag.bay && bag.railway === 3 && bag.neural && (bag.issued || !!this.overnight?.gear) },
   get threadMask() { return bag.threadMask },
@@ -2384,8 +2386,9 @@ function checkPostmarks(bin) {
 function openCollection(bin, paid, reserved) {
   const source = binKey(bin)
   const blockedAtLid = s.benchFare === 'held' && returnBlocked(true)
-  dialog(collectionPanel(bin, bag, icon, tosses.empties(), s, !!crew || !!friends.others.length, paid, reserved), 'collection')
+  dialog(collectionPanel(bin, bag, icon, tosses.empties(), s, friends.sharedStory, paid, reserved), 'collection')
   const panel = modal.querySelector('.collectionPanel')
+  if (panel) bag.learn('bin')
   modal.setAttribute('aria-label', tr('Пункт сбора', 'Collection point'))
   if (paid) panel.querySelector('.routePaid').scrollIntoView({ block: 'nearest' })
   panel.onclick = e => {
@@ -2482,7 +2485,7 @@ function openCollection(bin, paid, reserved) {
     tell(early ? tr('Уже доставлено. Заберите в другом баке. Ожидание отменено за ненадобностью.',
       'Delivered. Collect at any other bin. Waiting has been declared redundant.')
       : id && nightOnly ? tr('Ночная почта. Раньше утра не будить.', 'Night post. Do not disturb before dawn.')
-      : id ? tr('Отправление принято. Выдача в другом баке.', 'Parcel accepted. Collect at another bin.')
+      : id ? tr('Выемка ночью. Выдача с 06:00 в другом баке.', 'Night pickup. Collect at a different bin from 06:00.')
       : !hadExpress && bag.postmarks.express ? tr('Срочная почта. На крышке остался оттиск.', 'Express delivery. A postmark remains on the lid.')
       : !parcel.ready ? tr('Отправка отменена. Вчерашний день уведомят.', 'Dispatch cancelled. Yesterday will be notified.')
       : tr('Выдано. Во всех остальных баках одновременно закончилось.', 'Collected. Every other bin just ran out.'))
@@ -4946,9 +4949,11 @@ async function start() {
       const bin = tosses.opening()
       if (bin && collectionAvailable()) openCollection(bin, undefined, modal.querySelector('input[value=night]')?.checked)
     }
-    if (!before.gear && s.overnight.gear && s.neural) tell(tr('Смена началась. Явка баков — сто процентов.',
-      'Shift open. All bins present and accounted for.'), 6000)
-    else if (before.limit < s.overnight.limit && s.neural && s.overnight.gear)
+    if (!before.gear && s.overnight.gear && s.neural) {
+      const tv = shiftAt(world.H)
+      if (s.mode === 'walk' && Math.hypot(s.x - tv.x, s.z - tv.z) < 9)
+        s.lidResponse = clockInLids(collectionBins, tv)
+    } else if (before.limit < s.overnight.limit && s.neural && s.overnight.gear)
       tell(tr('Бак стал больше внутри. Мест для посылок · ', 'The bin grew on the inside. Parcel slots · ') + bag.binCapacity(s.overnight.limit, true), 5500)
     if (phone?.page === 'inventory') phone.refresh()
   }
@@ -5233,6 +5238,11 @@ async function start() {
       tell(feederReading(s, bag), 5200)
   }
   const update = (dt, time, now) => {
+    if (s.lidResponse) {
+      s.lidResponse = turningDay || s.mode !== 'walk' ? null :
+        tickLids(s.lidResponse, dt, bin => ambience.forage('clunk', bin, .75))
+      dirty = true
+    }
     if (s.knock) {
       const knock = s.knock
       if (turningDay || s.watch?.day !== knock.day || bag.claimStage !== 'posted') s.knock = null

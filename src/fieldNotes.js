@@ -52,7 +52,7 @@ function observed(s, bag, keep) {
   note(knows('fold'), 'token', 'fold', ['Под сгибом', 'Under the fold'],
     ['Под вторым листом лежал жетон. На обоих листах одно и то же число.',
       'The token was under the second sheet. Both sheets had the same date.'])
-  note(bag.issued || knows('bin'), 'bin', 'bin', ['Смена открыта', 'Clocked in'],
+  note(bag.delivered || knows('bin'), 'bin', 'bin', ['Смена открыта', 'Clocked in'],
     ['Баки платят за пустую тару и принимают посылки. Получать у другой крышки.', 'Bins pay for empties and accept parcels. Collection is at a different lid.'])
   note(bag.receipt, 'bin', 'receipt', ['Ночная квитанция', 'Night receipt'],
     ['Посылка одна. Пассажир один. Подпись продавлена в четырёх местах.', 'One parcel. One passenger. Four dents where the signature should be.'])

@@ -53,6 +53,16 @@ function cover() {
 const mounts = new WeakMap()
 export const lidMounts = scene => mounts.get(scene)
 
+// Pivot on the two pins at the back. Keep the rest pose intact for
+// deliveries, which use the same mounting point as the moving cover.
+const hinge = new T.Matrix4().makeTranslation(0, .011, -.031)
+const back = hinge.clone().invert(), swing = new T.Matrix4(), turn = new T.Matrix4()
+export function tiltLid({ mesh, index, pose }, angle) {
+  if (angle) swing.multiplyMatrices(pose, hinge).multiply(turn.makeRotationX(-angle)).multiply(back)
+  mesh.setMatrixAt(index, angle ? swing : pose)
+  mesh.instanceMatrix.needsUpdate = true
+}
+
 // Each kind of street furniture has a different rim. Use its actual
 // orientation and height, including the raised platform and the shop yards.
 export function drawBinLids(scene, data, H, bins, material) {
@@ -64,8 +74,9 @@ export function drawBinLids(scene, data, H, bins, material) {
     if (!cells.has(key)) cells.set(key, [])
     const pose = new T.Matrix4().makeRotationY(-turn)
       .setPosition(x - Math.sin(turn) * depth, level + height, z + Math.cos(turn) * depth)
-    cells.get(key).push(pose)
-    lips.push({ x, z, key: binKey({ x, z }), pose })
+    const mount = { x, z, key: binKey({ x, z }), pose }
+    cells.get(key).push(mount)
+    lips.push(mount)
   }
   for (const { x, z, a, height, lift, depth } of bins) lip([x, z], a, depth / 2, height + lift)
   for (const { x, z, a, height, depth } of containers) lip([x, z], a, depth / 2 + .025, height + .067)
@@ -90,7 +101,11 @@ export function drawBinLids(scene, data, H, bins, material) {
   for (const list of cells.values()) {
     const mesh = new T.InstancedMesh(shape, material, list.length)
     mesh.name = 'bin lids'
-    list.forEach((matrix, i) => mesh.setMatrixAt(i, matrix))
+    list.forEach((mount, index) => {
+      mount.mesh = mesh
+      mount.index = index
+      mesh.setMatrixAt(index, mount.pose)
+    })
     mesh.receiveShadow = true
     boundFurniture(mesh, .045)
     scene.add(mesh)

@@ -14,7 +14,9 @@ const net = internet()
 const document = installWalkPage(net.on('here'))
 const { together } = await import('../src/together.js')
 const gameMode = await import('../src/gameMode.js')
-const { discoveryLog, hosted } = await import('../src/crewSave.js')
+const { discoveryLog, hosted, recordCrew } = await import('../src/crewSave.js')
+const { daySheet } = await import('../src/daySheet.js')
+const { collectionPanel } = await import('../src/collection.js')
 const { overnight, questBits, questMask } = await import('../src/questTracker.js')
 const { angelPlay } = await import('../src/angels.js')
 const { campfirePlay } = await import('../src/campfire.js')
@@ -317,9 +319,29 @@ test('whoever leads a friend’s walk keeps the friend’s town going, also over
   assert.deepEqual(two.open().town(), mine)
 })
 
+test('numbered solo slots use the same bin defaults and personal leads as the original solo slot', () => {
+  for (const [id, shared] of [['', false], ['012345abcdef', false], ['012345abcdef', true]]) {
+    gameMode.play('tuesday', id)
+    const home = browser(0)
+    home.open()
+    if (id) assert.ok(recordCrew(0, shared))
+    const { s, bag, friends } = home.open()
+    assert.equal(friends.sharedStory, shared)
+    assert.ok(collectToken(bag) && bag.installChip() && bag.registerKit())
+    bag.buyFood('alenka')
+    const discoveries = questBits({ mapper: true }, bag)
+    Object.assign(s, { discoveries, overnight: overnight(discoveries), neural: true,
+      sharedJournal: !!id && friends.sharedStory })
+    const panel = collectionPanel({ x: 1, z: 1, i: 1 }, bag, () => '', 0, s, friends.sharedStory)
+    assert.ok(panel.includes(shared ? 'value="night" checked' : 'value="first" checked'))
+    assert.equal(daySheet(s, bag, () => '', () => '').includes('crewFinds'), shared)
+  }
+})
+
 test('a shared story waits through a refresh, shares finds both ways and stays with the next host', async () => {
   gameMode.play('tuesday', '012345abcdef')
   const one = browser(0), two = browser(6), first = one.open()
+  assert.equal(first.friends.sharedStory, false)
   first.use('baikal', 105)
   first.s.feederOn = true
   const town = first.town(), link = await invite(first)
@@ -331,6 +353,7 @@ test('a shared story waits through a refresh, shares finds both ways and stays w
   assert.equal(host.friends.rollover(), false, 'still in the ready check')
   guest.join(link)
   await reunited(host, guest)
+  assert.ok(host.friends.sharedStory && guest.friends.sharedStory)
   await until(() => guest.friends.state().waiting === 2)
   assert.equal(guest.watch.value, host.watch.value)
   host.press('readyWalk')
@@ -363,6 +386,7 @@ test('a shared story waits through a refresh, shares finds both ways and stays w
   const next = two.open()
   assert.deepEqual(next.town(), town)
   assert.equal(next.s.feederOn, true, 'the new host saved the contact with the shared town')
+  assert.equal(next.friends.sharedStory, true)
   assert.equal(next.friends.state().progress, both)
   assert.ok(hosted().some(row => row.id === gameMode.crew && row.bits === both && row.together))
 })
@@ -374,6 +398,7 @@ test('a guest can engage the feeder while the host powers the yard, until dawn f
   const link = await invite(host)
   guest.join(link)
   await reunited(host, guest)
+  assert.ok(host.friends.sharedStory && guest.friends.sharedStory)
   await until(() => guest.s.sunOpen)
   host.s.strandWire = true
   guest.s.feederOn = true
@@ -391,6 +416,7 @@ test('a guest can engage the feeder while the host powers the yard, until dawn f
   await until(() => party.every(p => !p.s.feederOn && !p.s.strandWire))
   late.press('leaveWalk')
   back.press('leaveWalk')
+  assert.equal(back.friends.sharedStory, false)
   assert.equal(back.s.feederOn, false, 'visiting did not power the private town')
   assert.equal(one.open().s.feederOn, false, 'the new day stays clear on disk')
 })

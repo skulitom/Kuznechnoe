@@ -35,7 +35,7 @@ test('a first hook can be tried on the spot and the pull ends on dry land', () =
       s.yaw = Math.atan2(s.x - x, s.z - z)
       s.pitch = Math.atan2(eye() - y, Math.hypot(s.x - x, s.z - z))
     }
-    const bag = pocket(), lost = lostPlay({ s, player, bag, ground })
+    const bag = pocket(undefined, null, null), lost = lostPlay({ s, player, bag, ground })
     const { x, z, up, tall } = hookSpots[i]
     aim({ x, y: ground(x, z) + up + tall, z })
     assert.equal(lost.target(), undefined)

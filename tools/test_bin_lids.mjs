@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
 import { drawBinLids, lidMounts } from '../src/binLids.js'
-import { binReplyView } from '../src/binReply.js'
+import { binReplyView, clockInLids, tickLids } from '../src/binReply.js'
 import { openings } from '../src/bins.js'
 import { binKey } from '../src/claimPlan.js'
 import { eastMap } from '../src/eastRidge.js'
@@ -13,6 +13,7 @@ import { newBins, newOpenings } from '../src/litterPlan.js'
 import { sampler } from '../src/paving.js'
 import { pocket } from '../src/pocket.js'
 import { binSpots, openBins, shopPoint } from '../src/shopPlan.js'
+import { shiftAt } from '../src/shiftReader.js'
 import { railPoint, stationBins } from '../src/stationPlan.js'
 
 const read = name => readFileSync(new URL(`../public/geo/${name}`, import.meta.url))
@@ -88,7 +89,7 @@ function yard(reduced = false) {
     scene.updateMatrixWorld()
     return scene.children.filter(m => !m.isInstancedMesh && m.visible)
   }
-  return { a, b, update, station: mount(railPoint(...stationBins[0])) }
+  return { a, b, update, mounts: lidMounts(scene), station: mount(railPoint(...stationBins[0])) }
 }
 
 const at = (sheet, mount) => new T.Vector3().setFromMatrixPosition(sheet.matrixWorld)
@@ -146,6 +147,68 @@ test('two knocks lift the paper in stages while reduced motion shows a still, fu
   const [flat, first, second, end] = heights(false)
   assert.ok(flat < .01 && first > .04 && second > first + .04 && end > .11)
   assert.deepEqual(heights(true), [end, end, end, end])
+})
+
+function cover({ mesh, index }) {
+  const matrix = new T.Matrix4()
+  mesh.getMatrixAt(index, matrix)
+  return matrix
+}
+
+test('clocking in taps the two real covers beside the TV, nearest first, without signalling a delivery', () => {
+  const { a, b, mounts, update } = yard()
+  const bins = openings(H, data.roads, newOpenings(data))
+  const plate = shiftAt(H), events = []
+  const rest = mount => cover(mount).elements.every((v, i) => v === Math.fround(mount.pose.elements[i]))
+  let response = clockInLids(bins, plate)
+  const pair = [a, b].sort((p, q) => Math.hypot(p.x - plate.x, p.z - plate.z) - Math.hypot(q.x - plate.x, q.z - plate.z))
+  for (const mount of pair) {
+    response = tickLids(response, events.length ? .33 : .64, bin => events.push(bin))
+    assert.equal(update({ claimStage: 'sent', replyFrom: undefined, lidResponse: response }).length, 0)
+    assert.deepEqual(mounts.filter(m => !rest(m)).map(m => m.key), [mount.key])
+    const relative = mount.pose.clone().invert().multiply(cover(mount))
+    const pin = new T.Vector3(.086, .011, -.031)
+    assert.ok(pin.clone().applyMatrix4(relative).distanceTo(pin) < .0001)
+    const tip = new T.Vector3(.1016, -.2452, .036).applyMatrix4(relative)
+    assert.ok(tip.z > .19 && tip.y > -.17)
+    response = tickLids(response, .25, bin => events.push(bin))
+    assert.equal(events.at(-1), bins.find(bin => binKey(bin) === mount.key))
+    update({ replyFrom: undefined, lidResponse: response })
+    assert.ok(mounts.every(rest))
+  }
+  assert.equal(tickLids(response, .6, bin => events.push(bin)), null)
+  assert.deepEqual(events.map(binKey), pair.map(m => m.key))
+  assert.equal(clockInLids([], plate), null)
+  assert.equal(clockInLids(bins, { x: -9000, z: 20 }), null)
+})
+
+test('clock-in handles a missed frame, reduced motion, interruption and a real delivery', () => {
+  const { a, b, update } = yard(true)
+  const bins = openings(H, data.roads, newOpenings(data))
+  const plate = shiftAt(H), taps = []
+  const response = clockInLids(bins, plate)
+  const frame = props => update({ claimStage: 'sent', replyFrom: undefined, lidResponse: response, ...props })
+  const covers = () => [cover(a), cover(b)]
+  const closed = covers()
+  tickLids(response, .45, bin => taps.push(bin))
+  frame()
+  const still = covers()
+  assert.notDeepEqual(still, closed)
+  tickLids(response, .3, bin => taps.push(bin))
+  frame()
+  assert.deepEqual(covers(), still)
+  for (const patch of [{ lidResponse: null }, { mode: 'map' }, { replyFrom: a.key }, { benchFare: 'held' }]) {
+    frame(patch)
+    assert.deepEqual(covers(), closed)
+    frame()
+    assert.deepEqual(covers(), still)
+  }
+  assert.equal(tickLids(response, 1, bin => taps.push(bin)), null)
+  assert.equal(taps.length, 2)
+  frame()
+  assert.deepEqual(covers(), closed)
+  play('explore')
+  assert.equal(clockInLids(bins, plate), null)
 })
 
 test('only lids with a ready parcel show the ribbon, including opposite deliveries at two senders', () => {
