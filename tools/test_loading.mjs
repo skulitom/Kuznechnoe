@@ -14,7 +14,7 @@ import { newYear } from '../src/newYear.js'
 import { boardNumbers, frontNumbers, houseFronts, iceNumbers, iceTexture, rinkBoards, sandNumbers, vergeSand } from '../src/streetPaint.js'
 import { picturePlan, pictures } from '../src/pictures.js'
 import { surface } from '../src/townSurface.js'
-import { paints, photographs, sizes, texturePath, townTextures } from '../src/sceneAssets.js'
+import { landscapeTextures, paints, photographs, sizes, texturePath, townTextures } from '../src/sceneAssets.js'
 import { trails, yard } from '../src/milkaPlan.js'
 
 // A canvas that accepts everything.
@@ -489,9 +489,10 @@ function browser(t, sizes) {
   return { asked, decoding, bitmaps, sent, renderer, settle }
 }
 
-test('only software desktops with enough memory send the largest wall photos ahead of a turn', () => {
+test('roomy software desktops send terrain and large wall textures through one bounded queue', () => {
   const desktop = picturePlan(true, false, 8)
   assert.equal(desktop.limit, 17)
+  assert.ok(landscapeTextures.every(desktop.decoded))
   const walls = photographs.filter(desktop.decoded)
   assert.ok(walls.includes('eastwork') && walls.includes('schoolwork'))
   const pixels = walls.map(name => sizes[name][0] * sizes[name][1])
@@ -499,7 +500,7 @@ test('only software desktops with enough memory send the largest wall photos ahe
   assert.ok(pixels.reduce((n, size) => n + size, 0) <= 54e6)
   for (const plan of [picturePlan(true, false, 4), picturePlan(true, false), picturePlan(true, true, 16)]) {
     assert.equal(plan.limit, 0)
-    assert.ok(!photographs.some(plan.decoded))
+    assert.ok(!photographs.some(plan.decoded) && !landscapeTextures.some(plan.decoded))
   }
   const phone = picturePlan(false, true, 8), card = picturePlan(false, false)
   assert.equal(phone.limit, 17)

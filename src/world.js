@@ -295,7 +295,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     dress(object)
     queue.add(object, inView)
   }
-  await images.forTown(alone || !painting?.open)
+  await images.forTown(painting)
   assets.stonemason = statue
   await progress.stage('town')
   await painting?.ready()

@@ -70,9 +70,9 @@ test('painting on the page waits for the rest of the walls and land, shop labels
     [texturePath('station')]: wall.promise, [maskPath('cover')]: cover.promise, 'textures/lemonade.jpg': label.promise,
   })
   const files = pictures(), ready = []
-  const town = files.forTown(true).then(() => ready.push('town'))
+  const town = files.forTown().then(() => ready.push('town'))
   const forest = files.forForest(true).then(() => ready.push('forest'))
-  await files.forTown(false)
+  await files.forTown({ open: true })
   await files.forForest(false)
   await turn()
   assert.deepEqual(ready, [])
@@ -88,10 +88,24 @@ test('painting on the page waits for the rest of the walls and land, shop labels
   await assert.rejects(files.stock(), /lemonade/)
 })
 
+test('a software painter can build during a wall download but play still waits for the upload', async t => {
+  const wall = Promise.withResolvers()
+  const { pictures } = page(t, { [texturePath('eastwork')]: wall.promise })
+  const files = pictures(), ready = []
+  const local = files.forTown({ open: false }).then(() => ready.push('local'))
+  const upload = files.upload().then(() => ready.push('upload'))
+  await files.forTown({ open: true })
+  await turn()
+  assert.deepEqual(ready, [])
+  wall.resolve(200)
+  await Promise.all([local, upload])
+  assert.deepEqual(ready.sort(), ['local', 'upload'])
+})
+
 test('a missing rock map fails at the forest stage before canvas readback', async t => {
   const { pictures } = page(t, { [maskPath('geology')]: 404 })
   const files = pictures()
-  await files.forTown(false)
+  await files.forTown({ open: true })
   await assert.rejects(files.forForest(false), /Failed to load .*geology/)
   await assert.rejects(files.upload(), /Failed to load .*geology/)
 })

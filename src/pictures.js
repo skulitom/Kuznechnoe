@@ -1,15 +1,16 @@
 import * as T from 'three'
 import { download } from './assets.js'
-import { cutouts, photographs, sizes, townTextures } from './sceneAssets.js'
+import { cutouts, landscapeTextures, photographs, sizes, townTextures } from './sceneAssets.js'
 
-// A software renderer can spend most of a first turn decoding and uploading
-// a few large walls. On a desktop with room for them, start those alongside
-// the terrain. At most 17 MP await upload and 54 MP of walls stay resident.
-// Phones and machines with unknown memory keep the on-demand path.
+// On a software desktop with room to spare, decode the ground and wall
+// textures alongside construction. A first terrain draw alone can ask
+// for six of these maps at once. Share the 17 MP queue between them and
+// keep at most 54 MP of walls resident. Small devices still load on demand.
 export function picturePlan(software, coarse, memory) {
   if (software) {
     const early = new Set()
     if (!coarse && memory >= 8) {
+      for (const name of landscapeTextures) early.add(name)
       let left = 54e6
       for (const name of photographs) {
         const [w, h] = sizes[name], pixels = w * h

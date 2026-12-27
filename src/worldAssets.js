@@ -58,11 +58,11 @@ export function worldPictures({ software, coarse, memory, fetching }) {
 
   return {
     assets, grass, coast, cover,
-    // When the page paints everything itself, all of that stage's
-    // photographs must be available before it begins.
-    async forTown(alone) {
+    // Even a single painter on a software desktop can wait for each
+    // wall photo separately. The page itself needs every source up front.
+    async forTown(painting) {
       await paint
-      if (alone) await walls
+      if (!painting?.open) await walls
     },
     async forForest(alone) {
       await rock
