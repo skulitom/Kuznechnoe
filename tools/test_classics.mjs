@@ -10,7 +10,7 @@ import { installMarket } from '../src/marketInterior.js'
 import { drawAgain } from '../src/sameAgain.js'
 import { shopPosition } from '../src/marketPlan.js'
 import { installSunShop } from '../src/sunInterior.js'
-import { roomAtStart, roomsAhead } from '../src/warmUp.js'
+import { paintRoom, roomAtStart, roomsAhead } from '../src/warmUp.js'
 import { allStalls } from '../src/wares.js'
 import * as aptekaStock from '../src/aptekaStock.js'
 import * as krasnoeStock from '../src/krasnoeStock.js'
@@ -81,6 +81,31 @@ for (const build of [installSunShop, installMarket]) test(`${build.name} waits f
   early(eye, state, 0)
   assert.equal(early.furnish.ahead().next().done, true)
   assert.equal(early.furnish().visible, true)
+})
+
+test('software approaches paint shared market sheets in slices and tolerate entering mid-paint', () => {
+  const marks = []
+  function sheet(letter) {
+    const map = new THREE.Texture({})
+    paintLater(map, (function* () {
+      marks.push(letter)
+      yield
+      marks.push(letter)
+    })())
+    return map
+  }
+  const map = sheet('a'), other = sheet('b'), elsewhere = sheet('c')
+  const pending = paintRoom([{ material: { map } }, { material: [{ emissiveMap: map }, { map: other }] }])
+  assert.equal(pending.next().done, false)
+  assert.deepEqual(marks, ['a'])
+  assert.ok(map.image)
+  assert.deepEqual(marks, ['a', 'a'])
+  assert.equal(pending.next().done, false)
+  assert.equal(pending.next().done, true)
+  assert.ok(other.image)
+  assert.deepEqual(marks, ['a', 'a', 'b', 'b'])
+  assert.ok(elsewhere.image)
+  assert.deepEqual(marks.slice(4), ['c', 'c'])
 })
 
 test('a jump to the closed supermarket door does not build the whole shop on arrival', () => {

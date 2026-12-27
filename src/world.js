@@ -153,7 +153,7 @@ import { roadIndex } from './roads.js'
 import { approaches, routePlants } from './okunovka.js'
 import { landFiles, worldPictures } from './worldAssets.js'
 import { roomLamps } from './roomLamps.js'
-import { changePrograms, drawFirstRoom, drawLater, drawn, largeFacades, lightsOf, nearestFirst, prepareFacades, queueRoomAtStart, roomAtStart, roomsAhead, sized, surfacesOf } from './warmUp.js'
+import { changePrograms, drawFirstRoom, drawLater, drawn, largeFacades, lightsOf, nearestFirst, paintRoom, prepareFacades, queueRoomAtStart, roomAtStart, roomsAhead, sized, surfacesOf } from './warmUp.js'
 import { firstView, programQueue, visiblePrograms } from './programQueue.js'
 import { unpainted } from './latePaint.js'
 import { sightline } from './sightline.js'
@@ -981,6 +981,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // extra offscreen draws to devices with a graphics card.
     if (software) {
       await inSlices(room.ahead())
+      if (room.make === updateMarket.furnish) await inSlices(paintRoom(room.surfaces))
       room.sent?.()
     } else await drawLater(renderer, scene, camera, queue, () => [], [room])
     // Hands and feet find the furniture from now on too.

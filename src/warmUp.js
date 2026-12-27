@@ -255,6 +255,14 @@ export function queueRoomAtStart(room, queue, { near, mode, small, flat }) {
   if (mode === 'walk' && (small || room.make === flat)) room.sent?.()
 }
 
+// The software walk builds rooms without the offscreen upload pass.
+// Finish pending canvas work in idle slices before showing the shelves.
+// Direct entry can still consume the rest of a sheet immediately.
+export function* paintRoom(surfaces) {
+  const sheets = new Set(surfaces.flatMap(strokesOf))
+  for (const strokes of sheets) yield* strokes
+}
+
 // A phone has less memory, so each of its rooms waits until somebody comes near. `prepare` the
 // next one on the way there, before anybody looks inside. Running there from this far takes ten
 // seconds, about as long as a slow phone needs to furnish the largest one in its pauses.
