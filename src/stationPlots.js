@@ -491,7 +491,7 @@ export function growStationGardens({ H, plants, roadLookup, strip, gravel }) {
   for (const [line, width] of gardenTracks) strip(gravel, line, width, 0.044, 0xb6a284, 2.9)
 }
 
-export function playground({ H, frame, rod, solid, strip, gravel }, slideSite, swingSite, hoopSite) {
+export function playground({ H, frame, rod, solid, walks }, slideSite, swingSite, hoopSite) {
   const mount = ({ xz, angle }) => {
     return frame(xz[0], H(...xz), xz[1], angle)
   }
@@ -548,11 +548,9 @@ export function playground({ H, frame, rod, solid, strip, gravel }, slideSite, s
       swing.box(x, 2.194, 0, .069, .196, .13, steel)
       rod(swing.local(x - .05, 2.116, 0), swing.local(x + .05, 2.116, 0), .032, zinc)
     }
-    const line = [-1, 1].map(z => {
-      const q = swing.local(seat, 0, z)
-      return [q.x, q.z]
-    })
-    strip(gravel, line, .73, .027, 0x91775e, 2)
+    // Shoes scuff a short oval in the turf. The path pass softens both
+    // ends and clears the same ground when it plants the grass.
+    walks.add([swing.local(seat, 0, -.64), swing.local(seat, 0, .64)], .74)
   }
 
   const hoop = mount(hoopSite)
