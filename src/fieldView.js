@@ -421,7 +421,11 @@ export function fieldView(scene, plan, season, overcast, breeze, small) {
     geometry.setAttribute('rank', plot.rank)
     geometry.setAttribute('arid', plot.arid)
     geometry.setIndex(index)
-    geometry.boundingSphere = new T.Sphere(new T.Vector3(), Infinity)
+    // Plot visibility is handled below, but Three still uses the centre
+    // for near-to-far drawing. Only the empty warm-up mesh has no plot.
+    const centre = new T.Vector3()
+    if (plot.count) centre.set((plot.i + .5) * side, plot.root.getY(0), (plot.j + .5) * side)
+    geometry.boundingSphere = new T.Sphere(centre, Infinity)
     const mesh = new T.Mesh(geometry, grass)
     mesh.name = 'field'
     mesh.matrixAutoUpdate = mesh.frustumCulled = false
