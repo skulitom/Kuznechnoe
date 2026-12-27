@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { play } from '../src/gameMode.js'
-import { remainder } from '../src/foodPlan.js'
+import { isRest, remainder } from '../src/foodPlan.js'
 import { projects } from '../src/craftPlan.js'
+import { craftArt } from '../src/craftArt.js'
 import { craftBook } from '../src/craftBook.js'
 import { combineChoices, joinPair, receiverName } from '../src/inspectCombine.js'
 import { pocket } from '../src/pocket.js'
@@ -240,19 +241,24 @@ const fieldRecipes = [
   ['bite', 'sticks', cup, tin],
   ['beacon', 'sticks', foil, jar],
   ['diary', 'tetrad', jar, packet],
+  ['cleats', carton, tin, foil],
+  ['creel', 'sticks', jar, carton],
+  ['cookbook', tin, packet, foil],
 ]
 for (const mode of ['explore', 'tuesday']) {
   for (const [id, base, part, extra] of fieldRecipes) {
+    if (mode === 'explore' && id === 'creel') continue
     test(`${mode} inspects ${id} in both orders and saves each pinned step in Russian and English`, () => {
+      assert.notEqual(craftArt(id, 1), craftArt(id, 2))
       for (const lang of [0, 1]) {
         if (english !== !!lang) toggleLanguage()
         const { s, bag, pick, join, load } = kit(mode, 1, { crafts: { roll: 2 } })
-        if (base === 'tetrad') bag.buyFood(base)
+        if (base !== 'sticks') bag.buyFood(base)
         bag.buyFood(part)
         bag.buyFood(extra)
         assert.ok(bag.pinProject(id, true))
         const reserved = () => load().partsRoll().reserved.get(id)?.map(p => p.part)
-        assert.deepEqual(reserved(), [part, extra])
+        assert.deepEqual(reserved(), isRest(base) ? [base, part, extra] : [part, extra])
         for (const [grade, host, material] of [[1, base, part], [2, id, extra]]) {
           const { name, effect } = projects[id][grade - 1]
           const page = craftBook(s, bag, () => '')
@@ -275,19 +281,54 @@ for (const mode of ['explore', 'tuesday']) {
           assert.equal(join(a, row), false)
           const saved = load()
           assert.equal(saved.craftGrade(id), grade)
+          const art = craftArt(id, grade)
+          assert.match(art, /^<svg /)
+          assert.ok(craftBook(s, saved, () => '').includes(art))
           assert.equal(receiverName(s, id, saved), name[lang])
           assert.deepEqual(saved.rests(), grade === 1 ? [extra] : [])
           assert.deepEqual(reserved(), grade === 1 ? [extra] : undefined)
           assert.equal(saved.portions('tetrad'), base === 'tetrad' ? 11 : 0)
           assert.equal(s.sticks, base === 'sticks' ? 0 : 1)
-          const mirror = pocketMirror({ s, bag: saved, slot: 0, icon: shape => { assert.ok(shape); return '' }, used: 0 })
-          assert.ok(mirror.includes(effect[lang]))
+          const status = () => pocketMirror({ s, bag: saved, slot: 0, icon: shape => { assert.ok(shape); return '' }, used: 0 })
+          if (id === 'cleats') {
+            s.cleatsGrade = 0
+            assert.ok(!status().includes(effect[lang]))
+            s.cleatsGrade = grade
+          }
+          assert.ok(status().includes(effect[lang]))
         }
         assert.ok(!craftBook(s, bag, () => '').includes(`data-make="${id}"`))
       }
     })
   }
 }
+
+test('Explore cannot reserve or craft the creel even with all three ingredients', () => {
+  const { s, bag, pick } = kit('explore', 1, { crafts: { roll: 2 }, food: { [jar]: 1, [carton]: 1 } })
+  assert.doesNotMatch(craftBook(s, bag, () => ''), /data-project="creel"/)
+  assert.equal(bag.pinProject('creel', true), false)
+  assert.equal(pick('sticks', jar)?.action, undefined)
+  assert.equal(pick(jar, 'sticks')?.action, undefined)
+  assert.equal(bag.craft('creel', 1, jar, 'sticks'), false)
+  assert.equal(s.sticks, 1)
+  assert.equal(bag.portions(jar), 1)
+})
+
+test('the recipe box needs the selected empty tin even if another tin is available', () => {
+  const { bag, pick, join, load } = kit('explore')
+  const second = remainder('goroshek')
+  for (const id of ['sgush', tin, second, packet]) bag.buyFood(id)
+  const full = bag.portions('sgush')
+  assert.equal(pick('sgush', packet)?.action, undefined)
+  const row = pick(packet, second)
+  assert.equal(row.project, 'cookbook')
+  assert.ok(bag.eatFood(second))
+  assert.equal(join(packet, row), false)
+  assert.equal(bag.portions(tin), 1)
+  assert.ok(join(tin, pick(tin, packet)))
+  assert.deepEqual(load().rests(), [])
+  assert.equal(load().portions('sgush'), full)
+})
 
 test('the bite indicator accepts each empty cup and only consumes the selected one', () => {
   for (const food of ['smetana', 'chudo', 'rastishka', 'yantar', 'viola', 'ikorka']) {

@@ -1,8 +1,9 @@
-import { ArrowLeft, BookOpen, Check, Crosshair, Droplet, FlagTriangleRight, Flame, Hammer, LockKeyhole, Navigation, PackageOpen, PanelsTopLeft, PawPrint, Pin, Search, Wallet } from 'lucide'
+import { ArrowLeft, BookOpen, Check, CookingPot, Crosshair, Droplet, FlagTriangleRight, Flame, Footprints, Hammer, LockKeyhole, Navigation, PackageOpen, PanelsTopLeft, PawPrint, Pin, Search, ShoppingBasket, Wallet } from 'lucide'
 import { craftArt } from './craftArt.js'
-import { canCraft, craftAvailable, craftStep, matchesPart, projectIds, projects } from './craftPlan.js'
-import { moneyBook, townGuide } from './craftJournal.js'
+import { canCraft, craftAvailable, craftStep, matchesPart, projectIds, projects, usedContainer } from './craftPlan.js'
+import { creelView, moneyBook, townGuide } from './craftJournal.js'
 import { diaryView } from './catDiary.js'
+import { recipeBox } from './recipeBox.js'
 import { beaconView, finderView, organizerView } from './fieldTools.js'
 import { flaskOptions } from './flask.js'
 import { tr } from './language.js'
@@ -37,6 +38,9 @@ const tools = {
   bite: ['Сигнализатор', 'Bite indicator'],
   beacon: ['Флажок', 'Rally flag'],
   diary: ['Дневник кошек', 'Cat diary'],
+  cleats: ['Ледоступы', 'Cleats'],
+  creel: ['Корзина для рыбы', 'Fish creel'],
+  cookbook: ['Коробка рецептов', 'Recipe box'],
 }
 
 // One card per tool. The material is an exact inventory id by the time the
@@ -48,22 +52,29 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder) {
     <button data-craft-back aria-label="${reading ? tr('К сборке', 'Back to crafting') : tr('К инвентарю', 'Back to inventory')}">${icon(ArrowLeft, 19)}</button>
     <h2>${title}</h2>${filter}
   </div>`
-  const way = spot => s.mode === 'walk' ? bearing(spot) : ''
+  const way = spot => s.mode === 'walk' && bearing ? bearing(spot) : ''
   if (reading && (bag.craftGrade(reading) || reading === 'beacon')) {
     const body = reading === 'roll' ? rollView(bag, icon) :
       reading === 'flask' ? flaskView(s, bag, icon) :
       reading === 'beacon' ? beaconView(s, bag, icon, finder) :
+      reading === 'cookbook' ? recipeBox(bag, icon, way) :
+      reading === 'creel' ? creelView(bag, icon, way, inside) :
       reading === 'diary' ? diaryView(s, bag, icon, finder) :
       reading === 'finder' ? finderView(s, bag, icon, finder) :
       reading === 'organizer' ? organizerView(s, bag, icon) :
       reading === 'guide' ? townGuide(s, bag, icon, way) : moneyBook(bag, icon, way, inside)
     return `${head(tr(...tools[reading]))}<section class="craftBody craftJournal">${body}</section>`
   }
-  const readers = { tracker: PawPrint, guide: BookOpen, ledger: Wallet, organizer: PanelsTopLeft, finder: Navigation, roll: PackageOpen, flask: Droplet, beacon: FlagTriangleRight, diary: PawPrint }
+  const readers = { tracker: PawPrint, guide: BookOpen, ledger: Wallet, organizer: PanelsTopLeft, finder: Navigation, roll: PackageOpen, flask: Droplet, beacon: FlagTriangleRight, diary: PawPrint,
+    creel: ShoppingBasket, cookbook: CookingPot }
   const shortcut = (id, small = false) => {
     if (!bag.craftGrade(id)) {
       if (id !== 'beacon' || small || !finder?.beacons?.().length) return ''
       return `<button data-read="beacon">${icon(FlagTriangleRight, 16)}${tr('Общие флажки', 'Shared flags')}</button>`
+    }
+    if (id === 'cleats') {
+      const label = s.cleatsGrade ? tr('Снять', 'Remove') : tr('Надеть', 'Fit')
+      return `<button data-cleats aria-pressed="${!!s.cleatsGrade}" ${s.mode === 'walk' ? '' : 'disabled'}>${icon(Footprints, 16)}${small ? label : tr(...tools[id]) + ' · ' + label}</button>`
     }
     if (id === 'viewer') {
       const label = s.viewerGrade ? tr('Убрать', 'Stow') : tr('Взять', 'Use')
@@ -88,7 +99,7 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder) {
     const next = craftStep(id, grade + 1)
     const find = kind => empties.find(p => matchesPart(p, kind))
     const part = next && find(next.material)
-    const base = next?.base === 'carton' ? find('carton') : next?.base
+    const base = usedContainer(next?.base) ? find(next.base) : next?.base
     const ready = walking && part && canCraft(bag, id, grade + 1, part, base)
     if (ready) readyCount++
     const missing = []
@@ -144,7 +155,7 @@ export function rollView(bag, icon) {
     const material = kind => tr(...materials[kind][0])
     const detail = parts ? parts.map(({ kind, part }) =>
       `<span class="${part ? 'keptPart' : ''}">${part ? icon(Check, 14) : tr('Нужно · ', 'Need · ')}${material(kind)}</span>`
-    ).join('') : [next.base === 'carton' && material('carton'), material(next.material)].filter(Boolean).join(' + ')
+    ).join('') : [usedContainer(next.base) && material(next.base), material(next.material)].filter(Boolean).join(' + ')
     return `<button data-pin-project="${id}" aria-pressed="${!!parts}" ${locked ? 'disabled' : ''}>
       ${craftArt(id, grade + 1)}<span><b>${tr(...tools[id])}</b><small>${detail}</small></span>
       ${icon(Pin, 18)}</button>`

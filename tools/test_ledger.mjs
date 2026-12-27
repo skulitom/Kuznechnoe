@@ -23,7 +23,7 @@ function wallet(initial) {
   return { load: () => pocket(undefined, () => store, null), store }
 }
 
-const empty = { banknotes: 0, recycling: 0, returns: 0, refunds: 0, garments: 0, fees: 0, shopping: 0, earned: 0, spent: 0 }
+const empty = { banknotes: 0, recycling: 0, returns: 0, fish: 0, refunds: 0, garments: 0, fees: 0, shopping: 0, earned: 0, spent: 0 }
 const equipment = { neural: true, issued: true, signed: ['school'], weighbill: 3, tracings: punchOrder,
   layers: ['coat'], wearing: ['coat'], fitted: ['coat'] }
 
@@ -51,7 +51,7 @@ test('the book records successful payments only, separately from the opening bal
   assert.equal(bag.redeemHatch('heat'), stampPrice)
   assert.equal(bag.redeemHatch('heat'), 0)
   const earned = noteValues[0] + 3 * recyclingRate + 2 * stampPrice, spent = garments.jeans.price + stampPrice + 85
-  const expected = { earned, spent, banknotes: noteValues[0], recycling: 3 * recyclingRate, returns: 0, refunds: 2 * stampPrice,
+  const expected = { earned, spent, banknotes: noteValues[0], recycling: 3 * recyclingRate, returns: 0, fish: 0, refunds: 2 * stampPrice,
     garments: garments.jeans.price, fees: stampPrice, shopping: 85 }
   assert.deepEqual(bag.ledger, expected)
   bag.ledger.banknotes = 500

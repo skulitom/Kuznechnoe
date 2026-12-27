@@ -24,8 +24,8 @@ export function heatingBeat(before, age, end) {
   return age > before && age <= end - beat && (!before || Math.floor(before / beat) !== Math.floor(age / beat))
 }
 
-// Standing at the cooker, whatever is in the hand goes in the pot, or else the
-// last thing bought that can be cooked. `s.pot` stays where it was left.
+// Prefer a held ingredient, then the bookmarked dish, then the last
+// suitable purchase. An existing pot stays where it was left.
 export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, offBy = () => Infinity }) {
   let cooked = 0
   s.pot = null
@@ -37,7 +37,13 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
       return far < 1.45 && (dx * -Math.sin(s.yaw) + dz * -Math.cos(s.yaw)) / far > .62
     })
   }
-  const larder = () => dishOf(s.food) ? s.food : bag.foods().findLast(dishOf)
+  function larder() {
+    if (dishOf(s.food)) return s.food
+    // An explicit choice should never quietly use the wrong groceries if
+    // a friend takes the last ingredient or the next morning comes.
+    const wanted = bag.markedDish
+    return bag.foods().findLast(id => wanted ? dishOf(id) === wanted : dishOf(id))
+  }
   // Standing, you have to look at the bowl. On the couch it is within reach.
   function helping() {
     if (s.season !== feast.season || s.mode !== 'walk' || s.wave || s.binoculars || s.stairStep !== flatStep || s.food === feast.dish) return
@@ -50,10 +56,12 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
     if (s.food === 'thermos') return s.foodLeft < food('thermos').portions ? { flask: true, dish: 'thermos' } : undefined
     const from = larder()
     if (from) return { from, dish: dishOf(from) }
+    if (bag.markedDish) return { dish: bag.markedDish, missing: true }
   }
   function use() {
     const found = target()
     if (!found) return
+    if (found.missing) return { missing: found.dish }
     const { dish, from, ready, flask, bowl: shared } = found
     if (flask) {
       bag.buyFood('thermos', food('thermos').portions - s.foodLeft)

@@ -172,10 +172,41 @@ export const projects = {
       effect: ['Вернитесь по стрелке к месту кормления. Два угощения в одном месте в одно время суток помогают кошке запомнить его.',
         'Follow the arrow back to a feeding spot. Feed a cat there twice at the same time of day to help it remember the place.'] },
   ],
+  cleats: [
+    { base: 'carton', material: 'tin',
+      name: ['Ледоступы на пятки', 'Heel cleats'],
+      effect: ['Отпустите клавиши движения на льду и остановитесь за 1 секунду. Снимите ледоступы, чтобы снова скользить.',
+        'Release movement on ice to stop within 1 second. Take them off to glide again.'] },
+    { base: 'cleats', material: 'wrapper',
+      name: ['Ледоступы на подошву', 'Full-sole cleats'],
+      effect: ['Легче поворачивать на льду. Ноги не скользят на мокрых камнях и досках.',
+        'Turn more tightly on ice and keep your footing on slick stones and wet planks.'] },
+  ],
+  creel: [
+    { base: 'sticks', material: 'jar',
+      name: ['Корзина для рыбы', 'Fish creel'],
+      effect: ['Выберите свежую рыбу и продайте её в «Продуктах» у станции. За каждую рыбу своя цена.',
+        'Sell a fresh fish of your choice at the station grocery. Each species has its own price.'] },
+    { base: 'creel', material: 'carton',
+      name: ['Корзина с перегородками', 'Divided creel'],
+      effect: ['Продайте сразу 3 рыбы разных видов и получите ещё 50 ₽.',
+        'Sell 3 different kinds of fish together for an extra 50 ₽.'] },
+  ],
+  cookbook: [
+    { base: 'tin', material: 'pack',
+      name: ['Коробка рецептов', 'Recipe box'],
+      effect: ['Все 20 домашних рецептов. Узнайте, что можно приготовить из ваших продуктов и на сколько порций их хватит.',
+        'See all 20 kitchen recipes, which dishes you can make and how many servings you have ingredients for.'] },
+    { base: 'cookbook', material: 'wrapper',
+      name: ['Коробка с закладкой', 'Bookmarked recipes'],
+      effect: ['Отметьте 1 блюдо для плиты. Узнайте, где купить недостающий продукт и сколько он стоит.',
+        'Bookmark 1 dish for the stove. See where to buy a missing ingredient and what it costs.'] },
+  ],
 }
 
 export const projectIds = Object.keys(projects)
-export const craftAvailable = id => story() || !['ledger', 'flask', 'viewer'].includes(id)
+export const craftAvailable = id => story() || !['ledger', 'flask', 'viewer', 'creel'].includes(id)
+export const usedContainer = base => base === 'carton' || base === 'tin'
 export const craftStep = (id, grade) => Object.hasOwn(projects, id) && projects[id][grade - 1]
 
 export function matchesPart(part, material) {
@@ -189,7 +220,7 @@ export function canCraft(bag, id, grade, part, base) {
   const available = item => bag.portions(item) > 0 && !bag.lent.has(item)
   if (!step || grade !== bag.craftGrade(id) + 1 || !matchesPart(part, step.material) || !available(part)) return false
   if (!craftAvailable(id)) return false
-  if (step.base === 'carton') return matchesPart(base, 'carton') && available(base)
+  if (usedContainer(step.base)) return matchesPart(base, step.base) && available(base)
   if (step.base === 'tetrad') return base === 'tetrad' && available(base)
   if (base !== undefined && base !== step.base) return false
   return step.base !== 'sticks' || bag.stackSize('sticks') > 0

@@ -11,6 +11,7 @@ import { periods } from './conditions.js'
 import { hiders } from './hiders.js'
 import { camps, isSkewer } from './firePlan.js'
 import { fishIds, isFish, rodId } from './fishPlan.js'
+import { catchPrice } from './fishMarket.js'
 import { isMushroom, mushroomIds } from './mushroomPlan.js'
 import { secrets } from './secrets.js'
 import { canIds } from './sprayPlan.js'
@@ -111,7 +112,7 @@ export const cleanupGoal = 5
 export const cleanupBonus = 2500
 export const containerRate = 20
 const returnKinds = new Set(['bottle', 'jar', 'tin'])
-const columns = { banknotes: 'earned', shopping: 'spent', recycling: 'earned', returns: 'earned', refunds: 'earned', garments: 'spent', fees: 'spent' }
+const columns = { banknotes: 'earned', shopping: 'spent', recycling: 'earned', returns: 'earned', fish: 'earned', refunds: 'earned', garments: 'spent', fees: 'spent' }
 
 // Rebuild both totals from the categories. The opening balance is never
 // counted as income, even when the notebook is made several days in.
@@ -457,6 +458,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     const grade = data.crafts?.[id] ?? (id === 'pouch' ? data.crafts?.picker : 0)
     if (Number.isInteger(grade) && craftStep(id, grade)) crafts.set(id, grade)
   }
+  let markedDish = crafts.get('cookbook') === 2 && dishIds.includes(data.markedDish) ? data.markedDish : null
+  let cleatsOff = crafts.has('cleats') && data.cleatsOff === true
   const canPin = id => projectIds.includes(id) && craftAvailable(id) && !!craftStep(id, (crafts.get(id) ?? 0) + 1)
   let partPins = Array.isArray(data.partPins) ?
     [...new Set(data.partPins.filter(canPin))].slice(0, crafts.get('roll') ?? 0) : []
@@ -858,8 +861,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     const amount = shop ? count * containerRate : recyclingPay(count)
     return { stacks, count, amount: canPay(category, amount) ? amount : 0 }
   }
-  function cashIn(category) {
-    const { stacks, count, amount } = emptyOffer(category)
+  // Recheck the exact selection at the till. A fish may have been given
+  // away or eaten since the offer was displayed. Never substitute another.
+  function fishOffer(ids) {
+    const amount = story() && catchPrice(crafts.get('creel'), ids)
+    if (!amount || !canPay('fish', amount) || ids.some(id => lent.has(id) || portions(id) < 1)) return { amount: 0 }
+    return { amount, stacks: ids.map(id => [id, 1]) }
+  }
+  function cashIn(category, ids) {
+    const { stacks, count, amount } = category === 'fish' ? fishOffer(ids) : emptyOffer(category)
     if (!amount) return 0
     const before = [...meals]
     for (const [id, quantity] of stacks) {
@@ -964,6 +974,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(morning && { morning }),
       ...(fitted.size && { fitted: [...fitted] }),
       ...(crafts.size && { crafts: Object.fromEntries(crafts) }),
+      ...(markedDish && { markedDish }),
+      ...(cleatsOff && { cleatsOff }),
       ...(partPins.length && { partPins: [...partPins] }),
       ...clips.saved(),
       ...(parcels.length && { parcels: parcels.map(p => ({ ...p })) }),
@@ -1430,6 +1442,24 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     fitted: id => fitted.has(id) && (id !== 'felt' || pairs.has(id)) && (id !== 'coat' || layers.has(id)),
     craftGrade: id => crafts.get(id) ?? 0,
+    get markedDish() { return markedDish },
+    markDish(dish) {
+      if (crafts.get('cookbook') !== 2 || dish !== null && !dishIds.includes(dish)) return false
+      const before = markedDish
+      markedDish = dish
+      if (save(true)) return true
+      markedDish = before
+      return false
+    },
+    get cleatsGrade() { return cleatsOff ? 0 : crafts.get('cleats') ?? 0 },
+    wearCleats(enabled) {
+      if (!crafts.has('cleats') || typeof enabled !== 'boolean') return false
+      const before = cleatsOff
+      cleatsOff = !enabled
+      if (save(true)) return true
+      cleatsOff = before
+      return false
+    },
     partsRoll,
     keptEmpties(atShop = false) {
       if (!partPins.length) return 0
@@ -1522,6 +1552,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get ledger() { return tracking() ? { ...ledger } : null },
     get returnValue() { return emptyOffer('returns').amount },
     returnContainers: () => cashIn('returns'),
+    fishQuote: ids => fishOffer(ids).amount,
+    sellFish: ids => cashIn('fish', ids),
     get hasEarnings() { return earnings.size > 0 },
     get earnings() { return earningsCopy(earnings) },
     get earningsBonus() { return earningsBonus },

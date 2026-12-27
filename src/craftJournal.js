@@ -1,4 +1,8 @@
-import { Backpack, BadgeRussianRuble, MapPin, NotebookPen, Store } from 'lucide'
+import { Backpack, BadgeRussianRuble, Circle, CircleCheck, MapPin, NotebookPen, Store } from 'lucide'
+import { bagArt } from './bagArt.js'
+import { craftArt } from './craftArt.js'
+import { fishPrices, mixedBonus } from './fishMarket.js'
+import { titleOf } from './items.js'
 import { entry, grocerPoint } from './grocerPlan.js'
 import { nameOf, tr } from './language.js'
 import { lost } from './lostPlan.js'
@@ -10,6 +14,35 @@ import { discId, sledId } from './sledPlan.js'
 const [x, z] = grocerPoint(entry.x, 0)
 const grocery = { x, z }
 const localShop = () => tr('Продукты у станции', 'Station grocery')
+
+export function creelView(bag, icon, bearing, inside, selected = []) {
+  const grade = bag.craftGrade('creel')
+  const amount = bag.fishQuote(selected)
+  const mixed = selected.length === 3
+  const option = id => {
+    const n = bag.lent.has(id) ? 0 : bag.portions(id)
+    const chosen = selected.includes(id), disabled = !n || mixed && !chosen
+    return `<button data-fish="${id}" aria-pressed="${chosen}" ${disabled ? 'disabled' : ''}>
+      ${bagArt({ id })}<span><b>${titleOf(id)}</b><small>${tr('С собой', 'In bag')} · ${n}</small></span>
+      <strong>${money(fishPrices[id])}</strong>${icon(chosen ? CircleCheck : Circle, 17)}
+    </button>`
+  }
+  const selection = !selected.length ? tr('Выберите рыбу', 'Select a fish') :
+    !amount ? tr('Выберите 1 или 3 вида', 'Choose 1 or 3 species') :
+    mixed ? tr('Рыбное ассорти', 'Mixed order') + ' · +' + money(mixedBonus) : titleOf(selected[0])
+  return `<div class="fieldTool creelTool">
+    <div class="toolIntro">${craftArt('creel', grade)}<p>${tr('Выберите одну рыбу из рюкзака. Продать её можно в магазине у станции.',
+      'Sell a fish from your bag at the station grocery.')}
+      ${grade === 2 ? tr('За 3 разных вида сразу получите ещё ', 'For 3 different species together, earn an extra ') + money(mixedBonus) + '.' : ''}</p></div>
+    <h3>${icon(Store, 18)}${localShop()}<small>${inside ? tr('Вы здесь', 'You’re here') : bearing(grocery)}</small></h3>
+    <div class="marketRows">${Object.keys(fishPrices).map(option).join('')}</div>
+    <div class="marketTotal">
+      <div><b>${selection}</b><small>${tr('В кошельке', 'Wallet')} · ${money(bag.roubles)}</small></div>
+      <button data-sell-fish="${amount}" ${inside && amount ? '' : 'disabled'}>${tr('Продать', 'Sell')}${amount ? ' · ' + money(amount) : ''}</button>
+    </div>
+    <p role="status">${inside ? '' : tr('Зайдите в магазин для продажи.', 'Go inside the grocery to sell.')}</p>
+  </div>`
+}
 
 export function moneyBook(bag, icon, bearing, inside) {
   const book = bag.ledger
@@ -32,6 +65,7 @@ export function moneyBook(bag, icon, bearing, inside) {
       ${row(tr('Банкноты', 'Banknotes'), book.banknotes)}
       ${row(tr('Переработка', 'Recycling'), book.recycling)}
       ${row(tr('Сдача тары', 'Container returns'), book.returns)}
+      ${row(tr('Продажа рыбы', 'Fish sales'), book.fish)}
       ${row(tr('Возвраты', 'Refunds'), book.refunds)}
     </dl><dl>
       ${row(tr('Потрачено', 'Spent'), book.spent)}

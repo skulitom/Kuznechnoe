@@ -224,3 +224,69 @@ dialog.glass.phone:has(.flaskTool) { width: min(516px, 95vw) }
 .mealNote { border-top: 1px solid #ffffff21; margin-top: 12px; padding-top: 11px; color: #ffda98 }
 .mealPlace { margin-top: 5px }
 .phone .catPage button:is([data-meal], [data-stop-track]) { margin: 12px 0 0 }
+
+.craftCards [data-project=cleats] .craftTitle {
+  background: radial-gradient(circle at 81% 54%, #a6deff52, transparent 48%), #4683aa1f;
+}
+.craftCards [data-project=creel] .craftTitle {
+  background: radial-gradient(circle at 80% 58%, #f3be6461, transparent 46%), #f3ab5414;
+}
+.craftCards [data-project=cookbook] .craftTitle {
+  background: radial-gradient(circle at 80% 54%, #ff987352, transparent 48%), #dc816520;
+}
+.phone .screen button[data-cleats][aria-pressed=true] { color: #102e32; background: var(--highlight) }
+.marketRows, .recipeCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.phone .marketRows button, .recipeCards article {
+  border: 1px solid #c1fff426;
+  border-radius: 14px;
+  color: #edf7f9;
+  background: #071b2594;
+  text-align: left;
+  white-space: normal;
+}
+.phone .marketRows button {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto 17px;
+  justify-content: stretch;
+  padding: 8px 12px;
+  gap: 10px;
+}
+.marketRows .bagArt { width: 42px; height: 42px }
+.marketRows small, .marketTotal small { display: block; margin-top: 4px; color: #c0d3d9 }
+.marketRows strong { color: #ffda98; font-weight: 650 }
+.phone .marketRows [aria-pressed=true] { color: var(--highlight); background: #64ebcb20 }
+.marketTotal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin: 8px 0 14px }
+.phone .marketTotal button:enabled { color: #102e32; background: var(--highlight) }
+.creelTool .marketTotal b { font-size: 15px }
+.recipeCards article { display: flex; flex-direction: column; padding: 14px }
+.recipeCards h3 { font-size: 15px; margin-bottom: 8px }
+.recipeCards h3 svg, .cookSource svg { flex: none }
+.recipeCards details, .recipeCards p, .recipeCards details summary { font-size: 14px; line-height: 1.4 }
+.recipeCards details, .recipeCards p { color: #c8d9e0 }
+.recipeCards details summary { margin: 0 }
+.recipeCards .cookSource { display: flex; gap: 6px; margin-top: 9px; color: #ffda98 }
+.cookSource svg { margin-top: 3px }
+.recipeCards .recipeActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  margin-top: auto;
+  font-size: 13px;
+  color: var(--highlight);
+}
+.recipeCards .recipeActions:not(:has(*)), .recipeBox [role=status]:empty { display: none }
+.phone .recipeCards button { font-size: 13px; margin-left: auto; padding: 6px 10px; min-height: 34px }
+.recipeCards article:has([aria-pressed=true]) { border-color: #ffd28a }
+.phone .recipeCards [aria-pressed=true] { background: #f6c2791c; color: #ffd28a }
+.recipeCards [aria-pressed=true] svg { fill: currentColor }
+@media (max-width: 390px) {
+  .phone .marketRows button { gap: 7px; padding: 7px 9px; grid-template-columns: 32px minmax(0, 1fr) auto 17px }
+  .marketRows .bagArt { width: 32px; height: 32px }
+}

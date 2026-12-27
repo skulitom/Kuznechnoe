@@ -1,6 +1,7 @@
 import { previewWalker } from './previewWalker.js'
 import { fittingRoom } from './fittingRoom.js'
 import { beaconView, finderView, organizerView } from './fieldTools.js'
+import { creelView } from './craftJournal.js'
 import { craftBook, flaskView, rollView } from './craftBook.js'
 import { flaskOptions } from './flask.js'
 import { craftStep } from './craftPlan.js'
@@ -263,7 +264,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, reduced, aid, returnTo, rideInParcel, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
+export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, rideInParcel, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
   let page, basePage, reading, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
   // The same Lucide shapes recur in slots, actions and the live mirror.
@@ -927,7 +928,11 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   function open(view = 'home', garment) {
     if (isOpen()) return render(view, view === 'inventory' ? '.slot[aria-pressed=true]' : undefined)
     if (modal.open) return
-    basePage = view
+    if (view === 'cookbook') {
+      reading = 'cookbook'
+      view = 'craft'
+    }
+    basePage = view === 'craft' ? 'inventory' : view
     planning = false
     // Start from what is in your hand.
     chosen = undefined
@@ -1006,6 +1011,48 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       }
       if (b.hasAttribute('data-viewer')) {
         if (toggleViewer()) modal.close()
+        return
+      }
+      if (b.hasAttribute('data-cleats')) {
+        if (s.mode !== 'walk') return
+        const ok = bag.wearCleats(!s.cleatsGrade)
+        const card = b.closest('article')
+        refresh()
+        const status = root.querySelector('.craftBody [role=status]')
+        if (!ok) status.textContent = tr('Не удалось сохранить изменения.', 'Couldn’t save changes.')
+        else status.textContent = s.cleatsGrade ? tr('Ледоступы надеты.', 'Cleats fitted.') : tr('Ледоступы сняты.', 'Cleats removed.')
+        root.querySelector(card ? '[data-project=cleats] [data-cleats]' : '.craftLinks [data-cleats]')?.focus({ preventScroll: true })
+        return
+      }
+      if (reading === 'cookbook' && b.dataset.dish) {
+        const { dish } = b.dataset
+        const ok = bag.markDish(bag.markedDish === dish ? null : dish)
+        refresh()
+        const body = root.querySelector('.craftJournal')
+        if (!ok) body.querySelector('[role=status]').textContent = tr('Не удалось сохранить изменения.', 'Couldn’t save changes.')
+        const target = body.querySelector(`[data-dish="${dish}"]`)
+        target?.focus({ preventScroll: true })
+        target?.closest('article').scrollIntoView({ block: 'nearest' })
+        return
+      }
+      if (reading === 'creel' && (b.dataset.fish || b.hasAttribute('data-sell-fish'))) {
+        const body = root.querySelector('.craftJournal'), top = body.scrollTop
+        const selected = [...body.querySelectorAll('[data-fish][aria-pressed=true]')].map(option => option.dataset.fish)
+        const id = b.dataset.fish
+        if (id) {
+          const next = selected.includes(id) ? selected.filter(key => key !== id) :
+            bag.craftGrade('creel') === 1 ? [id] : [...selected, id]
+          body.innerHTML = creelView(bag, icon, bearingTo, atGrocer(), next)
+        } else {
+          const paid = sellFish(selected, Number(b.dataset.sellFish))
+          body.innerHTML = creelView(bag, icon, bearingTo, atGrocer())
+          body.querySelector('[role=status]').textContent = paid ? tr('Получено ', 'Received ') + money(paid) :
+            tr('Проверьте улов, место и сохранение.', 'Check your catch, location and save.')
+        }
+        body.scrollTop = top
+        const next = body.querySelector(id ? `[data-fish="${id}"]` : '[data-fish]:enabled')
+        const target = next || root.querySelector('[data-craft-back]')
+        target.focus({ preventScroll: true })
         return
       }
       if (reading === 'roll' && b.dataset.pinProject) {
@@ -1097,9 +1144,9 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
           focus.focus({ preventScroll: true })
           if (more) more.scrollIntoView({ block: 'nearest' })
           else root.querySelector('.craftBody').scrollTop = 0
-        } else if (['laser', 'organizer', 'finder', 'roll', 'flask', 'viewer', 'beacon', 'diary'].includes(make)) {
+        } else if (['laser', 'organizer', 'finder', 'roll', 'flask', 'viewer', 'beacon', 'diary', 'cleats', 'cookbook', 'creel'].includes(make)) {
           // The action appears in the card heading, above the old Craft button.
-          const use = root.querySelector(`[data-project=${make}] :is([data-laser], [data-read], [data-viewer])`)
+          const use = root.querySelector(`[data-project=${make}] :is([data-laser], [data-read], [data-viewer], [data-cleats])`)
           use?.focus({ preventScroll: true })
           use?.scrollIntoView({ block: 'center', inline: 'nearest' })
         }

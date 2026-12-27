@@ -464,6 +464,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get lightGrade() { return bag.craftGrade('light') },
   get poleGrade() { return bag.craftGrade('pole') },
   get wrapGrade() { return bag.craftGrade('wraps') },
+  get cleatsGrade() { return bag.cleatsGrade },
   get padGrade() { return bag.craftGrade('pads') },
   get flaskFire() { return campfire?.canHeatFlask ?? false },
   get viewerGrade() { return this.viewerOn ? bag.craftGrade('viewer') : 0 },
@@ -1870,6 +1871,7 @@ function shop(stock, origin) {
 function cook() {
   const result = kitchen.use()
   if (!result) return
+  if (result.missing) return phone.open('cookbook')
   dirty = true
   if (result === 'full') return refuse()
   belt.show(2400, result.taken ? { [result.taken]: 1 } : {})
@@ -3164,7 +3166,8 @@ function syncDoor() {
       button.dataset.ware = ware.id + price
     }
   } else if (dish) {
-    const name = dish.ready ? tr('Взять ', 'Take ') + tr(...food(dish.dish).ask) : tr(...recipes.get(dish.dish).ask)
+    const name = dish.missing ? tr('Нужны продукты · Открыть рецепты', 'Missing ingredients · Open recipes') :
+      dish.ready ? tr('Взять ', 'Take ') + tr(...food(dish.dish).ask) : tr(...recipes.get(dish.dish).ask)
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(CookingPot, 17) + name
   } else if (cuppa) {
@@ -3781,6 +3784,20 @@ function navigate(groundStep, preview) {
     return finishFitting(part, true)
   }
   const atGrocer = () => s.mode === 'walk' && !player.onRoof && inGrocer(s.x, s.z)
+  function sellFish(ids, expected) {
+    if (turningDay || friends.waiting || !atGrocer() || bag.fishQuote(ids) !== expected) return 0
+    const paid = bag.sellFish(ids)
+    if (paid) {
+      if (ids.includes(s.food)) {
+        if (!bag.portions(s.food)) putInHand(null)
+        else meals.held()
+      }
+      ambience.forage('coins', s)
+      friends.moved(true)
+      dirty = true
+    }
+    return paid
+  }
   function returnContainers() {
     if (turningDay || friends.waiting || !atGrocer()) return 0
     const paid = bag.returnContainers()
@@ -3827,7 +3844,7 @@ function navigate(groundStep, preview) {
   inspectButton.innerHTML = icon(Scan, 23)
   inspectButton.setAttribute('aria-label', tr('Осмотреть', 'Inspect'))
   inspectButton.onclick = examine
-  phone = makePhone({ modal, bag, s, icon, preview, releaseMouse: cursor.release, inspectItem: inspector.open, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, reduced, aid, returnTo, rideInParcel, toggleFlashlight, flashlightButton, bins: () => collectionBins,
+  phone = makePhone({ modal, bag, s, icon, preview, releaseMouse: cursor.release, inspectItem: inspector.open, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, rideInParcel, toggleFlashlight, flashlightButton, bins: () => collectionBins,
     gearChanged(sound) {
       if (sound) ambience.forage(sound, s, sound === 'rip' ? .32 : 1)
       s.pack = bag.pack
@@ -5467,6 +5484,8 @@ async function start() {
         campfire: campfire.status(),
         toss: tosses.status(),
         pointing: points.status(),
+        ...(bag.craftGrade('cleats') && { cleatsGrade: s.cleatsGrade }),
+        ...(bag.markedDish && { markedDish: bag.markedDish }),
         ...(s.laserOn && { laser: bag.craftGrade('laser') }),
         ...(s.viewerGrade && { viewerGrade: s.viewerGrade }),
         ...(bag.craftGrade('flask') && { flask: bag.flask }),

@@ -411,6 +411,79 @@ function diary(map) {
       oval(75, 60, 4, 4, white) + '</g>' : '')
 }
 
+function cleats(full) {
+  const spikes = paint(steel, 'M10 70H38V81H34L31 92 26 81H21L16 92 13 81H10Z', ink) +
+    line(white, 'M14 77H28M31 77H34', 3)
+  return paint('#3d6380', 'M13 23H47L55 41Q63 52 84 54Q95 55 94 71L77 76 12 71Q7 62 14 50Z', ink) +
+    paint('#649db1', 'M15 27H42L50 46 44 58 17 52Z') +
+    paint('#274458', 'M15 45L30 51 45 68H13L12 61Z') +
+    paint('#28455e', 'M65 66Q70 52 81 54Q92 55 92 66Z') +
+    line('#b1e3dc', 'M19 33V41M79 58Q85 57 88 61', 3) +
+    paint('#e89549', 'M10 17Q10 8 18 8H42Q49 8 50 14L51 26H10Z', ink) +
+    line('#ffe1a3', 'M15 19V15Q15 13 21 13H35', 3) +
+    line(ink, 'M38 35L51 31M43 44L55 39M49 52L60 46', 8) +
+    line(white, 'M38 35L51 31M43 44L55 39M49 52L60 46', 3) +
+    paint('#465464', 'M9 63Q55 70 94 64L95 73Q76 79 49 75L44 71H37V76H10Z', ink) +
+    line('#b8d9d5', 'M14 68H26M43 68Q65 73 87 69', 3) +
+    spikes +
+    paint('#e15134', 'M9 49L23 54 31 42 41 47 32 74H10Z', ink) +
+    line('#ffa251', 'M13 61L13 69H28L34 52', 4) +
+    oval(23, 61, 5, 5, gold, ink) + line(white, 'M21 61H24') +
+    (full ? '<g transform="translate(45 0)">' + spikes + '</g>' +
+      paint('#ec643b', 'M43 74L62 45 72 50 67 63 93 59 96 70 80 77H45Z', ink) +
+      line('#ffd65e', 'M52 69L59 59M72 71L90 66', 4) +
+      paint(gold, 'M55 55L61 46 73 52 68 62Z', ink) +
+      line(white, 'M61 54L63 51 68 54', 2.5) : '')
+}
+
+function creel(divided) {
+  const handle = 'M12 56Q13 9 49 9Q85 9 88 56'
+  const catchOfDay = (back, belly) => paint(back, 'M21 49L18 31 10 12 25 18 35 6 31 31 43 50Z', ink) +
+    paint(belly, 'M20 28L26 24 32 15 28 31 38 45 27 46Z') +
+    line(white, 'M17 18L22 22M25 32L28 38', 2.5)
+  return line(ink, handle, 12) + line('#b06b39', handle, 7) +
+    line('#ffdf8b', 'M25 19Q37 6 57 8', 3) +
+    oval(50, 46, 43, 14, '#87432b', ink) +
+    oval(50, 46, 38, 10, '#432f2f') +
+    (divided ? line('#f4e3b6', 'M38 35L33 58M62 35L68 58', 5) +
+      '<g transform="translate(32 -2) scale(.82 1)">' + catchOfDay('#e66148', '#ffc671') + '</g>' +
+      '<g transform="translate(102 8) scale(-.87 .9)">' + catchOfDay('#7192d4', '#e0edf6') + '</g>' : '') +
+    '<g transform="translate(1 0) rotate(-9 30 40)">' + catchOfDay('#40a5a1', '#aeebbf') + '</g>' +
+    paint('#ab552b', 'M8 45Q48 66 92 45L86 78Q84 92 50 92T14 78Z', ink) +
+    paint('#e89a42', 'M11 51Q38 63 73 54L67 87Q36 94 19 82Z') +
+    line('#9d532c', 'M19 56L25 82M33 58L37 88M49 61V90M66 59L62 88M81 55L74 84', 4) +
+    line('#ffd676', 'M15 61L27 65M37 67L49 68M60 67L70 65M79 63L87 60M24 73L36 76M46 77L58 77M68 75L81 71M22 81L29 84M37 86L48 87M58 86L68 84', 5) +
+    paint(gold, 'M6 42Q49 61 94 42V51Q53 71 6 51Z', ink) +
+    line(white, 'M11 48L30 54M76 54L86 51', 3) +
+    (divided ? paint('#216c6a', 'M33 54L47 57 45 89 31 86ZM55 57L69 54 71 86 57 89Z', ink) +
+      paint('#fff1bc', 'M27 64Q51 69 73 64L72 80Q52 86 28 80Z', ink) +
+      paint('#288c85', 'M36 68L43 72Q52 64 64 73Q54 82 43 75L36 79Z') + oval(57, 73, 1.6, 1.6, ink) :
+      paint('#bb5234', 'M43 54H57V74L50 80 43 74Z', ink) + oval(50, 68, 4, 4, gold, ink))
+}
+
+function cookbook(marked) {
+  return paint('#2a777f', 'M8 42L25 30H93V77L76 91H8Z', ink) +
+    paint('#f29355', 'M21 46V21Q21 17 25 17H30V12H49L54 17H87V46Z', ink) +
+    paint('#97d9d2', 'M17 49V26H56L61 19H80V49Z', ink) +
+    paint(white, 'M14 52V34L19 29H74V52Z', ink) +
+    line('#c28658', 'M33 35H60M33 41H51') +
+    paint('#e74e3c', 'M19 35L24 38Q33 33 29 43H20Z') +
+    paint('#428872', 'M20 31L25 35 29 32 27 38 22 37Z') +
+    paint('#51bfb5', 'M8 44H76V91H16Q8 91 8 85Z', ink) +
+    paint('#24858b', 'M10 76Q38 88 74 59V89H17Q10 89 10 83Z') +
+    paint(steel, 'M6 42H76L92 31V40L76 52H6Z', ink) +
+    line(white, 'M11 46H32M79 45L88 38M12 57V68', 3) +
+    line('#85cebc', 'M81 57L87 52M81 64L87 59M81 71L87 66') +
+    oval(42, 69, 24, 19, '#f6cf83', ink) + oval(42, 69, 20, 16, white) +
+    line('#c76c41', 'M36 63Q32 59 36 57M43 63Q39 59 43 57M50 63Q46 59 50 57', 2.5) +
+    paint('#e7563c', 'M27 68H57Q55 80 42 80Q29 80 27 68Z', ink) +
+    line('#ffc35d', 'M34 72Q35 75 41 75', 3) +
+    (marked ? paint('#e14149', 'M59 17Q67 10 78 17V82L69 74 59 84Z', ink) +
+      paint('#ff6b49', 'M61 21H67V69L61 76Z') +
+      paint('#ffdd67', 'M69 17L73 25 83 26 76 33 78 43 69 38 60 43 62 33 55 26 65 25Z', ink) +
+      line(white, 'M66 29L69 27M64 49V61', 3) : '')
+}
+
 function tracker(bottle) {
   return line(gold, 'M39 8Q50 2 61 8M45 11Q50 8 55 11', 3) +
     paint('#317874', 'M36 59H64L60 94Q50 101 40 94Z', ink) +
@@ -435,11 +508,14 @@ function tracker(bottle) {
 
 export function craftArt(id, grade) {
   const draw = { light: torch, pouch, pole, ledger, guide, tracker, laser, organizer, finder,
-    wraps, pads, sling, flask, viewer, roll, bite, beacon, diary }
+    wraps, pads, sling, flask, viewer, roll, bite, beacon, diary, cleats, creel, cookbook }
   if (!Object.hasOwn(draw, id) || ![1, 2].includes(grade)) return ''
   const pose = id === 'pouch' ? `translate(${grade === 1 ? 4 : 0} 4) rotate(-11 50 50)` :
     id === 'bite' ? 'translate(3 0) rotate(24 50 50)' :
     id === 'beacon' ? 'translate(-4 0) scale(.97) rotate(8 50 50)' :
+    id === 'cleats' ? 'rotate(-9 50 50)' :
+    id === 'creel' ? 'rotate(6 50 50)' :
+    id === 'cookbook' ? 'rotate(-7 50 50)' :
     id === 'flask' ? `translate(${grade === 1 ? 5 : -2} 0) rotate(-8 50 50)` :
     id === 'viewer' ? 'translate(0 1)' :
     id === 'roll' ? 'rotate(-12 50 50)' :

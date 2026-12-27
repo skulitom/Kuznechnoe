@@ -1,4 +1,4 @@
-import { craftStep, matchesPart } from './craftPlan.js'
+import { craftStep, matchesPart, usedContainer } from './craftPlan.js'
 import { isRest } from './foodPlan.js'
 
 // Claims are recomputed each time. Nothing leaves the shared empties slot
@@ -24,7 +24,7 @@ export function sortParts(pins, grade, crafts, meals, lent) {
         }
         reserved.get(id).push({ kind, part })
       }
-      if (step.base === 'carton') claim(step.base)
+      if (usedContainer(step.base)) claim(step.base)
       claim(step.material)
     }
   }
