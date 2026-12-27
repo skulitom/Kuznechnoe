@@ -1,4 +1,4 @@
-"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --handoff to pass a chocolate bar both ways, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, --ice to do so through holes in the ice, --leaf to tear a strip off a poster beside a friend and to lay a plantain leaf on their nettle sting, --snowman to build a big snowman that takes two, --pigeons to feed one flock on the square together, --fireworks to find the rare rockets of the day and light them together, or --music to take the cassette player to the beach and hear it together. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
+"""Opt-in online smoke test. Connect two temporary Chrome profiles, use --group for four, --handoff to pass a chocolate bar both ways and pour tea, --gestures to high five and clink drinks, --refresh to reload both pages, --water to jump off shoulders in a lake, --fishing to fish beside a friend, --ice to do so through holes in the ice, --leaf to tear a strip off a poster beside a friend and to lay a plantain leaf on their nettle sting, --snowman to build a big snowman that takes two, --pigeons to feed one flock on the square together, --fireworks to find the rare rockets of the day and light them together, or --music to take the cassette player to the beach and hear it together. Add --without-peerjs to any of them to meet through the public brokers alone, as players must where PeerJS is blocked."""
 from pathlib import Path
 from urllib.parse import urlsplit
 import json
@@ -72,34 +72,89 @@ def dist(a,b):
     return math.hypot(a['x']-b['x'],a['z']-b['z'])
 
 
-def handoff_walk():
-    """One packed bar from a desktop, then the same bar back from a phone's hand."""
-    pages = []
+def meet_on_square(pages, guest_x=1108.6):
+    """Two players facing each other within arm's reach, one on a phone."""
     def square(x, bearing):
         return f"walk={61.123 + 124 / 111430:.7f},{29.86 + x / 53890:.7f},{bearing},12,65"
+    host = open_game(base + '?lang=en&season=summer&time=daytime&sky=clear#' + square(1107, 90),
+                     motion='no-preference', bag='{"food":{"alenka":8,"thermos":4}}')
+    pages.append(host)
+    host.click('#together')
+    host.click('#hostWalk')
+    host.wait_for_selector('#inviteLink')
+    link = host.input_value('#inviteLink')
+    host.click('#dismiss')
+    guest = open_game(base if standalone else link, True, motion='no-preference', bag='{"food":{"buratino":4}}')
+    pages.append(guest)
+    if standalone:
+        guest.click('#together')
+        guest.fill('#invitation', link)
+    guest.locator('#joinWalk').tap()
+    for p in pages:
+        until(p, "t.players?.length===1")
+    guest.evaluate(f"location.hash='{square(guest_x, 270)}'")
+    for p in pages:
+        until(p, "Math.hypot(t.players[0].x-s.x,t.players[0].z-s.z)<2")
+    return host, guest
+
+
+def gesture_walk():
+    """Start a high five on the desktop, then return the invitation with a toast from the phone."""
+    pages = []
+    try:
+        host, guest = meet_on_square(pages, 1108.45)
+
+        def interact(page, words):
+            door = page.locator('#shopDoor').filter(has_text=words)
+            if page is host:
+                door.wait_for()
+                page.keyboard.press('e')
+            else:
+                door.tap()
+
+        def gesture(first, reply, words, badge):
+            interact(first, words)
+            until(reply, f"t.friend?.up==='{badge}'")
+            before = state(reply)
+            together = before['together']
+            assert together['friend']['upTo'] == together['slot']
+            assert badge not in before['phone']['earned']
+            interact(reply, words + ' back')
+            for page in pages:
+                until(page, f"s.phone.earned.includes('{badge}') && t.friend && !t.friend.up")
+
+        # The first request is withdrawn before the phone replies.
+        interact(host, 'High five')
+        until(guest, "t.friend?.up==='five'")
+        interact(host, 'Lower hand')
+        until(guest, "t.friend && !t.friend.up")
+        for page in pages:
+            assert 'five' not in state(page)['phone']['earned']
+
+        gesture(host, guest, 'High five', 'five')
+        take(host, 'thermos')
+        take(guest, 'buratino')
+        gesture(guest, host, 'Clink', 'clink')
+        for page, drink in ((host, 'thermos'), (guest, 'buratino')):
+            after = state(page)
+            food = after['food']
+            assert food['held'] == drink and food['left'] == food['bag'][drink] == 4, food
+            assert not any(item['k'] in ('thermos', 'buratino') for item in after['toss']['lying'])
+        assert not errors, errors
+        print('High five and clink passed', flush=True)
+    finally:
+        for page in pages:
+            page.context.browser.close()
+
+
+def handoff_walk():
+    """One packed bar from a desktop, the same bar back from a phone and tea from a thermos."""
+    pages = []
     def check(page, portions):
         until(page, f"(s.food.bag.alenka??0)==={portions}")
         assert not any(item['k'] == 'alenka' for item in state(page)['toss']['lying'])
     try:
-        host = open_game(base + '?lang=en&season=summer&time=daytime&sky=clear#' + square(1107, 90),
-                         motion='no-preference', bag='{"food":{"alenka":8,"thermos":4}}')
-        pages.append(host)
-        host.click('#together')
-        host.click('#hostWalk')
-        host.wait_for_selector('#inviteLink')
-        link = host.input_value('#inviteLink')
-        host.click('#dismiss')
-        guest = open_game(base if standalone else link, True, motion='no-preference', bag='{"food":{"buratino":4}}')
-        pages.append(guest)
-        if standalone:
-            guest.click('#together')
-            guest.fill('#invitation', link)
-        guest.locator('#joinWalk').tap()
-        for p in pages:
-            until(p, "t.players?.length===1")
-        guest.evaluate(f"location.hash='{square(1108.6, 270)}'")
-        for p in pages:
-            until(p, "Math.hypot(t.players[0].x-s.x,t.players[0].z-s.z)<2")
+        host, guest = meet_on_square(pages)
         host.keyboard.press('i')
         host.locator('.slot[data-item=alenka]').click(button='right')
         host.locator('[data-give=alenka]').click()
@@ -1223,6 +1278,9 @@ def group_walk():
 
 
 with sync_playwright() as pw:
+    if '--gestures' in sys.argv:
+        gesture_walk()
+        sys.exit(0)
     if '--handoff' in sys.argv:
         handoff_walk()
         sys.exit(0)

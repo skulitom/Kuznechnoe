@@ -160,7 +160,7 @@ import { sightline } from './sightline.js'
 import { pointView } from './pointView.js'
 import { splashView } from './splashView.js'
 import * as T from 'three'
-import { waveView } from './wave.js'
+import { cameraWave, waveView } from './wave.js'
 import { wristView } from './wristView.js'
 import { climbView } from './climbView.js'
 import { soreView } from './soreView.js'
@@ -790,7 +790,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const wrist = mode === 'walk' && !at ? features.wrist : null
     if (wrist) showWrist ??= wristView(camera)
     showWrist?.(wrist, slot, state)
-    showSnow(state, snow, !wrist && !state.seat?.cycle && !state.wave && !state.binoculars && !wall && !edge && !cats.petting && !(state.ride && isSled(state.food)), slot, showPoints?.sleeve)
+    const wave = cameraWave(state, reduced)
+    showSnow(state, snow, !wrist && !state.seat?.cycle && !wave && !state.binoculars && !wall && !edge && !cats.petting && !(state.ride && isSled(state.food)), slot, showPoints?.sleeve)
     if (sledding?.sleds.length || sledding?.tracks.pieces.length || showSled?.lively || state.ride) showSled ??= sledView(scene, roads, { reduced, ready: addVisitor })
     showSled?.(state, sledding, slot, figure, walkSurface, time)
     if (treads?.prints.length || treads?.paws.prints.length) showTreads ??= sandPrintView(scene, trodden)
@@ -807,8 +808,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     showCrackers(crackers, state)
     showConfetti(poppers)
     showStones(loose?.stones)
-    if (state.wave) showWave ??= waveView(camera)
-    showWave?.(state.wave, state)
+    if (wave) showWave ??= waveView(camera, reduced)
+    showWave?.(wave, state)
     const nursed = mode === 'walk' && !wrist && !at && !cats.petting && !state.binoculars && !state.seat?.cycle && soreness(state) > 1 && state
     if (nursed) showSore ??= soreView(camera)
     showSore?.(nursed || null, slot, reduced)
@@ -962,7 +963,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     if (parallel) renderer.compile(model, camera, scene)
   }
   const hands = stepwise(function* () {
-    showWave ??= waveView(camera)
+    showWave ??= waveView(camera, reduced)
     yield
     showSore ??= soreView(camera)
     yield

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { carrySway, pickupPose, pickupTime } from './carryMotion.js'
 import { handoffEdge, handoffPose, handoffTime } from './handoffMotion.js'
+import { palPush } from './palMotion.js'
 import { meetingPoint } from './palView.js'
 import { banknotes } from './roubleNote.js'
 import { isHat } from './hats.js'
@@ -1365,11 +1366,21 @@ export function carryView(camera, ball) {
       group.position.set(h * camera.aspect * (.56 - .06 * narrow), h * (rest - 1.44), -.43)
       group.rotation.set(0, 0, rocket ? .22 - .08 * narrow : .06)
     }
-    // Hold out a drink to clink it with a friend's.
-    if (meal && s.raised > .001 && s.offer !== 'five') {
-      group.position.x -= h * camera.aspect * .3 * s.raised
-      group.position.y += h * .2 * s.raised
-      group.position.z -= .05 * s.raised + .08 * (s.strike || 0)
+    // Bring the rim to the other drink. A small cup and a tall bottle
+    // need different wrist paths even when the players stand level.
+    if (meal && s.raised > .001 && s.offer !== 'five' && meals[meal].userData.way === 'drink') {
+      const tap = reduced ? 0 : palPush(s.strikeAge, s.strike)
+      const up = reduced ? Number(s.offer === 'clink') : T.MathUtils.lerp(smooth(s.raised, 0, 1), 1, Math.max(0, tap))
+      const arc = 4 * up * (1 - up), pitch = T.MathUtils.clamp(s.pitch ?? 0, .16, .48)
+      if (meal === 'flask-tea') group.scale.multiplyScalar(1 + .28 * up)
+      group.quaternion.slerp(mealTurn.setFromEuler(euler.set(pitch - .08 * tap, -.1 + .16 * tap, .09 + .12 * tap)), up)
+      spot.set(h * camera.aspect * .29, -h * .14, -.5)
+      if (s.palAim) meetingPoint(tip, camera, s, s.palAim, 1.49)
+      else tip.set(0, -h * .17, -.65)
+      spot.lerp(tip, tap).sub(mouth.copy(meals[meal].userData.lips).applyQuaternion(group.quaternion).multiplyScalar(group.scale.x))
+      group.position.lerp(spot, up)
+      group.position.y += h * .09 * arc
+      group.position.z += .03 * arc
     }
     // The item leaves the hand as the arm comes forward, and the fingers open.
     const shown = s.lens ? binoculars : rocket ? fist : sparkler ? wand : can ? tins.get(s.can) : cracker ? bangers[cracker] : finds ? gathered[finds] : meal ? meals[meal] : paper ? sheet : palm

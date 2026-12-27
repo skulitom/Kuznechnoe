@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { meetingPoint } from './palView.js'
+import { palPush } from './palMotion.js'
 import { gestureGlove } from './handModel.js'
 import { dressSleeve, addCuff, wool } from './handWool.js'
 import { fingers } from './handShape.js'
@@ -78,8 +80,18 @@ export function sleeveView(camera, hand, long = .46) {
   return { sleeve, jacket }
 }
 
-export function waveView(camera) {
-  const hand = openHand(), { sleeve, jacket } = sleeveView(camera, hand)
+// A gift can arrive as a high five is coming down. Let the glove slip
+// below the frame before the receiving hand starts to come into view.
+export function cameraWave({ wave, handoff }, reduced) {
+  if (!wave || !handoff) return wave
+  if (reduced || handoff.age >= .12) return null
+  const lift = 1 - handoff.age / .12
+  return { ...wave, lift: wave.lift * lift, push: palPush(wave.strikeAge, wave.push) * lift, strikeAge: Infinity }
+}
+
+export function waveView(camera, reduced = false) {
+  const hand = openHand(), { sleeve, jacket } = sleeveView(camera, hand, 1.22)
+  const meet = new T.Vector3(), palm = new T.Vector3()
   return (pose, state) => {
     sleeve.visible = !!pose
     if (!pose) return
@@ -89,16 +101,26 @@ export function waveView(camera) {
     const height = 0.25 / camera.projectionMatrix.elements[5]
     const scale = height * Math.min(2.85, camera.aspect * 3.6)
     sleeve.scale.setScalar(scale)
+    if (pose.five) {
+      // Lift from below the screen, roll the wrist open and keep the palm
+      // itself over the meeting point while the elbow swings out.
+      const up = reduced ? 1 : T.MathUtils.smoothstep(lift, 0, 1), arc = 4 * up * (1 - up)
+      const tap = reduced ? 0 : palPush(pose.strikeAge, push)
+      sleeve.rotation.set(-.18 - .29 * tap, -.1, .32 + .22 * tap)
+      hand.rotation.set(.17 - .38 * arc + .28 * tap, -.19 + .22 * tap, -.18 - .29 * tap + .13 * arc)
+      sleeve.position.set(height * camera.aspect * (.56 - .22 * up), height * (-1.8 + 1.55 * up), -.25 + .017 * arc)
+      if (state?.palAim) meetingPoint(meet, camera, state, state.palAim, 1.6, .32, .4)
+      else meet.set(0, -.09 * height, -.36)
+      palm.set(0, .075, -.021).multiplyScalar(scale).applyQuaternion(hand.quaternion).applyQuaternion(sleeve.quaternion)
+      sleeve.position.lerp(meet.sub(palm), tap)
+      return
+    }
     sleeve.position.set(
       height * camera.aspect * 0.54 - scale * 0.033 * swing,
       height * (-1.68 + 1.34 * lift),
       -0.25 - .05 * push,
     )
-    if (pose.five) {
-      sleeve.position.x *= .62 - .3 * push
-      sleeve.position.y += height * .22
-    }
     sleeve.rotation.set(-0.1, -0.18, 0.21 + 0.12 * swing)
-    hand.rotation.z = -0.12 + 0.27 * swing
+    hand.rotation.set(0, 0, -0.12 + 0.27 * swing)
   }
 }

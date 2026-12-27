@@ -178,9 +178,13 @@ test('a hand goes back when nobody comes, when the friend leaves, and when they 
   assert.equal(p.top.s.offer, null)
   p.run(1)
   assert.ok(!p.top.s.help && !p.top.s.use && p.top.s.crouch < .01)
-  // A high five is still what it was.
-  p.top.s.offer = 'five'
-  p.top.pals.use({ friend: { x: 0, y: 2.1, z: -1.5, slot: 1 }, act: 'five' })
+  // A friend down at the foot is too far below for a high five.
+  assert.equal(p.top.pals.target(), undefined)
+  // Move their actual network pose onto the ledge. Walking cancels
+  // the climbing aid above, but leaves this greeting alone.
+  Object.assign(p.foot.s, { x: 0, z: -1.65, yaw: PI })
+  p.top.s.yaw = 0
+  assert.equal(p.top.pals.use(), 'five')
   p.top.help.step(1 / 60, 0, true)
   p.top.pals.step(1 / 60)
   assert.equal(p.top.s.offer, 'five')
