@@ -134,6 +134,16 @@ export function fitPonds(raw, lakes, roads) {
 // The narrow gravel causeway past the substation and the fork at its east end.
 export const besideCauseway = (x, z) => x >= 484 && x <= 584 && z >= -132 && z <= -107
 
+// On this steep bank the downhill edge of a clump may be suspended
+// above the pond even when the centre of the clump touches the ground.
+export function lowRoot(ground, x, z, r) {
+  // Circumscribe the footprint so we also cover slopes between samples.
+  r /= Math.cos(Math.PI / 8)
+  const d = r * Math.SQRT1_2
+  return min(ground(x - r, z), ground(x + r, z), ground(x, z - r), ground(x, z + r),
+    ground(x - d, z - d), ground(x - d, z + d), ground(x + d, z - d), ground(x + d, z + d))
+}
+
 // Metre by metre along the ponds that a walk can reach: a low lip of peat and roots, wet at the
 // foot. `register(col, row)` hears of every four-metre cell that the line comes close to.
 const lip = 2, edged = 2
@@ -334,7 +344,12 @@ export function pondGreens(lakes, H, blocked) {
   // Nobody walks to the ponds beyond the lake. Their bushes and trees show from afar.
   const walked = x => x > west
   // `kind`: 0 sedge, 1 reeds with brown heads
-  const tuft = (x, z, level, size, kind) => tufts.push(x, max(H(x, z), level - .32) - .05, z, size, kind, random())
+  function tuft(x, z, level, size, kind) {
+    let foot = H(x, z)
+    // The outer blades of tuftShape start up to .24 m from the centre.
+    if (besideCauseway(x, z)) foot = min(foot, lowRoot(H, x, z, .24 * (.72 + .6 * size)))
+    tufts.push(x, max(foot, level - .32) - .05, z, size, kind, random())
+  }
   const banks = (level, outer, holes, inBox) => {
     for (const ring of [outer, ...holes]) {
       const line = shoreLine(ring)

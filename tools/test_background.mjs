@@ -651,7 +651,7 @@ test('the worker goes through the trees of the survey as the page does, and find
   assert.equal(edges.laid().length, 2, 'neither the house nor the gravel is sent')
   crew.mow(lists, walks.ways, edges.laid())
   desk.onmessage({ data: ['grass', parts.grass] })
-  const cut = await crew.grass(), along = roadsideGrass(town.roads, streams.pondGround, roadIndex(paved)), fresh = cutGrass(lists, along, clearing(walks, streams.inPond, edges.paved, H))
+  const cut = await crew.grass(), along = roadsideGrass(town.roads, streams.pondGround, roadIndex(paved)), fresh = cutGrass(lists, along, clearing(walks, streams.inPond, edges.paved, H, streams.pondGround))
   assert.deepEqual(cut, fresh)
   const inYard = rows => { let n = 0; for (let i = 0; i < rows.length; i += 4) if (Math.abs(rows[i]) < 699 && Math.abs(rows[i + 2] + 600) < 299 && rows[i + 1] < H(rows[i], rows[i + 2])) n++; return n }
   assert.ok(inYard(lists.meadow) > 300 && !inYard(cut.meadow) && !inYard(cut.grass), 'nothing comes up through the middle of a yard')

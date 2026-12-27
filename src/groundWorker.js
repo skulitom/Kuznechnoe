@@ -66,7 +66,7 @@ onmessage = ({ data: [data, heights] }) => {
     postMessage(['little', little], buffersIn(little))
     // While it plants the trees, the page sends the rest of the grass, and the paths and yards on which none may grow.
     onmessage = ({ data: [sown, ways, yards] }) => {
-      const grass = cutGrass(sown, along, clearing(pathTiles(undefined, ways), streams.inPond, pavedGround(yards).paved, H))
+      const grass = cutGrass(sown, along, clearing(pathTiles(undefined, ways), streams.inPond, pavedGround(yards).paved, H, streams.pondGround))
       postMessage(['grass', grass], [grass, ...grass.tiles].flatMap(buffersIn))
       onmessage = spread(beside, dim)
     }

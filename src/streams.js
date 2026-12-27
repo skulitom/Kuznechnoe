@@ -249,9 +249,16 @@ export function channels(data, H, roads, planTrails) {
     if (ditchCells.has(id)) return vergeSubdivisions
     return ponds.has(cx, cz) && cut[id] !== 2 ? 4 : 8
   }
+  // Adjacent clumps around the causeway sample the same bank triangles
+  // many times. Reuse just their metre-grid corners within this survey.
+  const bankOffsets = new Map()
   function vertexOffset(x, z) {
-    const h = H(x, z)
-    return (shape(x, z, h)?.y ?? h) - h
+    const bank = besideCauseway(x, z) && Number.isInteger(x) && Number.isInteger(z)
+    const id = x * surveyCells + z
+    if (bank && bankOffsets.has(id)) return bankOffsets.get(id)
+    const h = H(x, z), dy = (shape(x, z, h)?.y ?? h) - h
+    if (bank) bankOffsets.set(id, dy)
+    return dy
   }
   // Evaluate the same triangle used by carve(). Sampling the continuous
   // profile instead leaves gaps on steep banks and at the ditch lips.

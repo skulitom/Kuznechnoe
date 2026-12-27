@@ -449,7 +449,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   await rest()
   birdCherries(plants.shrubs, (x, z) => (landKind(x, z) === 1 || landKind(x, z) === 2) && nearHouse(x, z) > 25 && !exposed(x, z), streams.treeGround)
   // More of the short grass comes up in the openings of the woods, once the trees are planted.
-  const cleared = clearing(walks, streams.inPond, onPad, H), sown = { ...plants }
+  const cleared = clearing(walks, streams.inPond, onPad, H, streams.pondGround), sown = { ...plants }
   ground.mow(sown, walks.ways, yards())
   plants.meadow = []
   // No fern comes up where berries or mushrooms grow.
@@ -485,7 +485,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   await gather()
   await rest()
   const cut = await ground.grass(() => cutGrass(sown, roadsideGrass(data.roads, streams.pondGround, roads), cleared)), short = cut.meadow.length
-  cleared.trim(plants.meadow)
+  cleared.trim(plants.meadow, 4, 'meadow')
   const everyMeadow = new Float64Array(short + plants.meadow.length)
   everyMeadow.set(cut.meadow)
   everyMeadow.set(plants.meadow, short)
