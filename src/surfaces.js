@@ -6,6 +6,7 @@ const faces = 64, few = 8
 // Maximum work between time checks. One transformed copy costs roughly
 // six triangles, and its box takes six floats.
 const batch = 6000, copies = batch / 6
+const preparationMs = 3
 const fields = 22 // corners, their normals, the face normal, kind
 export { fields as faceFields }
 const twoSided = 1, unpainted = 2
@@ -250,7 +251,7 @@ export function surfaces(scene, root = scene) {
   }
   // Measure the town a few milliseconds at a time for throws and shared
   // paint. Finish any nearby search first so hands can already use it.
-  function prepare(ms = 3) {
+  function prepare(ms = preparationMs) {
     if (ready && !work) return true
     if (work?.circle) {
       const { circle } = work
@@ -260,15 +261,28 @@ export function surfaces(scene, root = scene) {
     work ??= { steps: measure() }
     return forward(ms) ? ready = true : ready
   }
+  // Let hands prepare nearby surfaces first. Throws and paint can spend
+  // what remains in the same tick. Only count time spent measuring.
+  let remaining = Infinity
+  function limitPreparation(update) {
+    return (dt, time, now) => {
+      remaining = preparationMs
+      try { return update(dt, time, now) }
+      finally { remaining = Infinity }
+    }
+  }
   function forward(ms) {
-    for (const end = performance.now() + ms; ;) {
+    if (remaining <= 0) return false
+    const start = performance.now(), end = start + Math.min(ms, remaining)
+    do {
       if (work.steps.next().done) {
         if (work.refresh) revision++
         work = null
-        return true
+        break
       }
-      if (performance.now() >= end) return false
-    }
+    } while (performance.now() < end)
+    if (remaining !== Infinity) remaining -= performance.now() - start
+    return !work
   }
   // Hands only need what is close. That takes a moment, and more follows on the way.
   function prepareNear(x, z, r = 32, ms = 2) {
@@ -428,7 +442,7 @@ export function surfaces(scene, root = scene) {
     return { data: out.slice(0, n * fields), count: n }
   }
   return {
-    prepare, prepareNear, collect,
+    prepare, prepareNear, limitPreparation, collect,
     // Look for furniture added since the last pass.
     refresh() {
       listed = false

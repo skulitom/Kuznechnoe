@@ -6065,7 +6065,8 @@ async function start(resumeView) {
   }
   const restScene = behindDialog()
   const loop = gameLoop({
-    s, friends, update, draw, diagnostics: freezes, paused: () => !!pauseMenu || discarded,
+    s, friends, draw, diagnostics: freezes, paused: () => !!pauseMenu || discarded,
+    update: world ? world.surfaces.limitPreparation(update) : update,
     skipDraw: stamp => restScene(stamp, s.mode, modal.open && (!finePointer() || inspector?.active || phone?.isOpen())) || world?.frames?.busy(s.mode, s.weather) || picture.uncover(s),
   })
   window.advanceTime = ms => {

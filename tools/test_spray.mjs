@@ -211,6 +211,30 @@ test('big instance rows yield before publishing either their sphere or their col
   assert.ok(row.boundingSphere.equals(sphere))
 })
 
+test('hands and throws share one preparation budget per update', t => {
+  const row = new T.InstancedMesh(new T.BoxGeometry(), solid(), 3072)
+  const index = surfaces(new T.Scene().add(row))
+  const read = t.mock.method(row, 'getMatrixAt')
+  let other = 0
+  // Each batch of 512 copies costs a millisecond.
+  t.mock.method(performance, 'now', () => other + read.mock.callCount() / 512)
+  const tick = index.limitPreparation(() => {
+    const start = read.mock.callCount()
+    assert.equal(index.prepareNear(0, 0), false)
+    assert.equal(read.mock.callCount() - start, 1024)
+    other += 7 // Unrelated simulation work doesn't consume the search budget.
+    assert.equal(index.prepare(), false)
+    assert.equal(read.mock.callCount() - start, 1536)
+    index.prepareNear(0, 0)
+    assert.equal(read.mock.callCount() - start, 1536)
+  })
+  tick()
+  tick()
+  assert.equal(index.prepareNear(0, 0, 32, Infinity), true, 'standalone calls keep their own budget')
+  assert.equal(index.prepare(Infinity), true)
+  assert.equal(index.size, 1)
+})
+
 test('tiles that share a face list keep their own bounds', () => {
   const near = new T.PlaneGeometry(4, 4).translate(300, 1, -2), far = new T.PlaneGeometry(4, 4).translate(0, 1, -2)
   far.setIndex(near.index)
