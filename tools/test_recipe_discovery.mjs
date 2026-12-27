@@ -4,6 +4,7 @@ import { play } from '../src/gameMode.js'
 import { pocket } from '../src/pocket.js'
 import { remainder } from '../src/foodPlan.js'
 import { craftAvailable, projectIds, projects } from '../src/craftPlan.js'
+import { isSketch } from '../src/summitRiddles.js'
 import { craftBook, rollView } from '../src/craftBook.js'
 import { english, toggleLanguage } from '../src/language.js'
 import { element, installPageImports } from './pageParts.mjs'
@@ -150,7 +151,7 @@ test('a rejected notebook purchase teaches nothing and real discoveries survive 
 })
 
 for (const mode of ['explore', 'tuesday']) {
-  test(mode + ' can discover every available tool using either loose component', () => {
+  test(mode + ' can discover every ordinary tool using either loose component', () => {
     const parts = { tetrad: 'tetrad', carton, bottle, wrapper: foil, cup: remainder('smetana'),
       tin: remainder('sgush'), pack: remainder('kirieshki'), jar: remainder('honey') }
     for (const [kind, part] of Object.entries(parts)) {
@@ -158,7 +159,7 @@ for (const mode of ['explore', 'tuesday']) {
       bag.buyFood(part)
       const expected = projectIds.filter(id => {
         const { base, material } = projects[id][0]
-        return craftAvailable(id) && (base === kind || material === kind)
+        return craftAvailable(id) && !isSketch(id) && (base === kind || material === kind)
       })
       assert.deepEqual(projectIds.filter(bag.knowsRecipe), expected, kind)
     }

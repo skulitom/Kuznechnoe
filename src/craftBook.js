@@ -41,6 +41,9 @@ const tools = {
   cleats: ['Ледоступы', 'Cleats'],
   creel: ['Корзина для рыбы', 'Fish creel'],
   cookbook: ['Коробка рецептов', 'Recipe box'],
+  fins: ['Ласты', 'Swim fins'],
+  guard: ['Подставка', 'Skewer rest'],
+  scope: ['Насадка', 'Binocular lens'],
 }
 
 // One card per tool. The material is an exact inventory id by the time the

@@ -405,6 +405,25 @@ test('Okunovka Beach leads through shallows to a surface swim and back to dry la
   }
 })
 
+test('each fin upgrade adds one metre per second to both swim speeds without changing land or wading', () => {
+  const lake = [5, [[-30, -30], [30, -30], [30, 30], [-30, 30]]]
+  function pace(x, run, finsGrade, shoes) {
+    const s = { x, z: 0, yaw: 0, season: 1, finsGrade, shoes }
+    const w = walker({ buildings: [], lakes: [lake] }, s, false, () => 5)
+    w.step(2, 0, -1, run)
+    assert.equal(s.swimming, x === 0)
+    assert.equal(s.wading, x === 28)
+    return -w.velocity().z
+  }
+  for (const run of [false, true]) {
+    for (const grade of [1, 2]) {
+      assert.ok(Math.abs(pace(0, run, grade) - ((run ? 2.95 : 1.85) + grade)) < .01)
+    }
+    assert.equal(pace(35, run, 2), pace(35, run, 0))
+    for (const shoes of [undefined, 'rubber']) assert.equal(pace(28, run, 2, shoes), pace(28, run, 0, shoes))
+  }
+})
+
 test('water starts, island shores, walls and a stationary change to ice', () => {
   const square = (r) => [[-r, -r], [r, -r], [r, r], [-r, r]]
   const lake = [5, square(30), [square(4)]]

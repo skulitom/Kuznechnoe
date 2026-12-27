@@ -1778,8 +1778,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       // Rubber boots ease the drag on the shins only while the feet touch bottom.
       const swim = run ? 2.95 : 1.85
       const drag = s.wading && shoes === 'rubber' && dryPace > swim ? .3 * s.immersion : s.immersion
+      const fins = s.swimming ? s.finsGrade ?? 0 : 0
       const strideShare = soft && !s.swimming && !s.jump && !vy ? (s.hurtPace ?? 1) * (s.effectPace ?? 1) * soft.pace() : 1
-      const speed = Math.min(steepest, dryPace + (swim - dryPace) * drag) * strideShare
+      const speed = Math.min(steepest, dryPace + (swim - dryPace) * drag + fins) * strideShare
       const targetX = axisX * speed, targetZ = axisZ * speed
       // Release under a low canopy keeps the player down until there is room.
       if (s.crouch !== target && (target || canStand(ground))) {

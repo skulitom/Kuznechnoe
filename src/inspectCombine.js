@@ -6,7 +6,8 @@ import { canCraft, craftStep, matchesPart, projectIds } from './craftPlan.js'
 import { dialId, sockets } from './dialPlan.js'
 import { garmentArt } from './equipmentPortrait.js'
 import { fitting, fitIds, toolOf } from './fitPlan.js'
-import { isRest } from './foodPlan.js'
+import { food, isRest } from './foodPlan.js'
+import { isSketch } from './summitRiddles.js'
 import { story } from './gameMode.js'
 import { carried } from './items.js'
 import { tr } from './language.js'
@@ -26,7 +27,12 @@ export function receiverName(s, id, bag) {
 
 // The same pair works from either end. Only show a result once both pieces
 // belong to this walker, even if another player's equipment is within reach.
-function pairing(s, bag, a, b, combine) {
+const hidden = projectIds.filter(isSketch)
+const scraps = new Set(hidden.flatMap(id => {
+  const { base, material } = craftStep(id, 1)
+  return [base, material]
+}))
+function pairing(s, bag, a, b, combine, testing = false) {
   const mismatch = tr('Не подходит', 'Doesn’t fit')
   const walk = tr('Только на прогулке', 'Only while walking')
   if (combine.craft && (isRest(a) || isRest(b))) {
@@ -37,7 +43,19 @@ function pairing(s, bag, a, b, combine) {
       const [part, base] = matchesPart(a, next.material) ? [a, b] : [b, a]
       if (!canCraft(bag, project, fit, part, base)) continue
       if (s.mode !== 'walk') return { reason: walk }
+      if (fit === 1 && isSketch(project) && !bag.knowsRecipe(project)) {
+        if (testing) return { action: 'experiment', project, part, base, fit }
+        break
+      }
       return { action: 'craft', project, part, base, fit, result: tr(...next.name), effect: tr(...next.effect) }
+    }
+    // Give real and fruitless experiments the same preview and list position.
+    const scrap = id => isRest(id) && scraps.has(food(id)?.kind) && bag.portions(id) > 0 && !bag.lent.has(id)
+    if (!testing && scrap(a) && scrap(b) && food(a).kind !== food(b).kind && hidden.some(id => !bag.knowsRecipe(id))) {
+      if (s.mode !== 'walk') return { reason: walk }
+      return { action: 'experiment', result: tr('Пробная сборка', 'Experiment'),
+        effect: tr('Если подойдут, уйдёт по 1 штуке. При неудаче обе останутся.',
+          'A match uses 1 of each. If they don’t fit, keep both.') }
     }
     return { reason: mismatch }
   }
@@ -124,7 +142,7 @@ export function combineChoices(s, bag, id, combine) {
     const art = key === 'token' ? tokenArt : garmentArt(key, 0, bag.hasLayer(key))
     items.push({ id: key, name: receiverName(s, key, bag), art, shape })
   }
-  const rank = item => item.action ? 0 : item.trace ? 1 : 2
+  const rank = item => item.action === 'experiment' || item.trace ? 1 : item.action ? 0 : 2
   return items.filter(item => item.id !== id)
     .map(item => ({ ...item, ...pairing(s, bag, id, item.id, combine) }))
     .sort((a, b) => rank(a) - rank(b))
@@ -133,7 +151,9 @@ export function combineChoices(s, bag, id, combine) {
 // A handover, day change or a late reply from the host can invalidate the
 // preview. Don't substitute another part or displace a different cassette.
 export function joinPair(s, bag, id, selected, combine) {
-  const plan = pairing(s, bag, id, selected.id, combine)
+  const plan = pairing(s, bag, id, selected.id, combine, true)
+  if (selected.action === 'experiment') return plan.action === 'experiment' &&
+    combine.craft(plan.project, plan.fit, plan.part, plan.base)
   if (!plan.action || plan.action !== selected.action || plan.part !== selected.part ||
       plan.back !== selected.back || plan.fit !== selected.fit) return false
   if (plan.action === 'craft') return plan.project === selected.project && plan.base === selected.base &&
@@ -202,6 +222,7 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
     action.disabled = !selected
     action.textContent = selected?.action === 'insert' ? tr('Играть', 'Play')
       : selected?.action === 'craft' ? tr('Собрать', 'Craft')
+      : selected?.action === 'experiment' ? tr('Пробовать', 'Try')
       : selected?.action === 'attachReceiver' ? tr('Закрепить', 'Attach')
       : selected?.action === 'detachReceiver' ? tr('Снять', 'Detach') : tr('Установить', 'Fit')
     const status = menu.querySelector('[role=status]')
@@ -253,6 +274,7 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
         for (const row of menu.querySelectorAll('[data-pair]')) row.setAttribute('aria-pressed', String(row === button))
         describe()
       } else if ('join' in data && selected) {
+        const experiment = selected.action === 'experiment'
         button.disabled = true
         if (joinPair(s, bag, id, selected, combine)) {
           dismiss()
@@ -262,7 +284,9 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
         selected = null
         choices = combineChoices(s, bag, id, combine)
         draw()
-        menu.querySelector('[role=status]').textContent = tr('Не получилось. Проверьте вещи.', 'Couldn’t fit that. Check your items.')
+        menu.querySelector('[role=status]').textContent = experiment ?
+          tr('Не получилось. Материалы не потрачены.', 'No luck. No materials used.') :
+          tr('Не получилось. Проверьте вещи.', 'Couldn’t fit that. Check your items.')
       }
     }
     observer = new ResizeObserver(draw)

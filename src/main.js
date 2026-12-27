@@ -7,6 +7,7 @@ import { rememberPlayed } from './menuSaves.js'
 import './quickShapes.js'
 import { badges, sealed } from './badges.js'
 import { album, heldItem, pocket, slotKey, slotKeys } from './pocket.js'
+import { craftStep, lensLimit } from './craftPlan.js'
 import { carried, pockets, shared, titleOf } from './items.js'
 import { changeWear, fits, lostPlay } from './lostPlan.js'
 import { palPlay } from './pals.js'
@@ -403,7 +404,8 @@ function recipesFound(ids) {
   phone?.learnedRecipes(ids)
   lines.news(() => {
     const where = lastHand() === 'keys' ? 'Tab' : tr('Инвентарь', 'Inventory')
-    const label = ids.length === 1 ? tr('Новый рецепт', 'New recipe') : tr('Новые рецепты', 'New recipes') + ' · ' + ids.length
+    const label = ids.length === 1 ? tr('Новый рецепт · ', 'New recipe · ') + tr(...craftStep(ids[0], 1).name) :
+      tr('Новые рецепты', 'New recipes') + ' · ' + ids.length
     return sign([Hammer], label + ' · ' + where + tr(' → Сборка', ' → Craft'))
   })
 }
@@ -475,6 +477,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get hat() { return bag.hat },
   get lightGrade() { return bag.craftGrade('light') },
   get poleGrade() { return bag.craftGrade('pole') },
+  get finsGrade() { return bag.craftGrade('fins') },
   get wrapGrade() { return bag.craftGrade('wraps') },
   get cleatsGrade() { return bag.cleatsGrade },
   get padGrade() { return bag.craftGrade('pads') },
@@ -3600,7 +3603,8 @@ function zoom(factor, x, y) {
   if (s.mode === 'map') chart.zoom(factor, x, y)
   else if (s.mode === 'photo') fov = clamp(fov / factor, 32, 95)
   else if (s.mode === 'walk') {
-    s.fov = clamp(s.fov / factor, 12, s.binoculars ? s.walkLens / 1.5 : s.walkLens)
+    const limit = s.binoculars ? lensLimit(bag.craftGrade('scope')) : 12
+    s.fov = clamp(s.fov / factor, limit, s.binoculars ? s.walkLens / 1.5 : s.walkLens)
     // Two fingers do it without binoculars. All the way out is the usual lens again.
     if (!s.binoculars) s.pinched = !(s.autoLens = s.fov === s.walkLens)
   } else s.r = clamp(s.r / factor, 12, 1940)
@@ -3642,7 +3646,8 @@ function useLens(keepHeld = false) {
     belt.hide()
     s.binoculars = { fov: s.fov, autoLens: s.autoLens }
     s.autoLens = false
-    s.fov = Math.max(12, s.fov / 3)
+    const grade = bag.craftGrade('scope')
+    s.fov = Math.max(lensLimit(grade), s.fov / (3 + grade))
     el('app').classList.add('binoculars')
   }
   dirty = true

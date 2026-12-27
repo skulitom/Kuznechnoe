@@ -200,8 +200,11 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     const fire = aimed()
     return fire && hot(fire) ? fire : undefined
   }
+  const guarded = id => bag.craftGrade?.('guard') >= (id === 'fire-bread' || id === 'fire-sausage' ? 1 : 2)
   function press() {
     if (s.mealAge < Infinity || !over()) return false
+    // Take the press while aiming at the fire so it can't start a bite.
+    if (guarded(s.food) && s.toasts[s.food] >= golden[0]) return true
     return s.roasting = true
   }
   function release() {
@@ -314,7 +317,12 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     if (s.roasting && !isSkewer(s.food)) s.roasting = false
     if (fire) {
       const id = s.food
-      const brown = s.toasts[id] = toasted(id, s.toasts[id], dt, fire)
+      const before = s.toasts[id], brown = toasted(id, before, dt, fire)
+      if (brown >= golden[0] && guarded(id)) {
+        // Stop even when one long frame would char it. Never undo earlier browning.
+        s.toasts[id] = max(before, golden[0])
+        release()
+      } else s.toasts[id] = brown
       sizzle -= dt
       // Space out the crackles as the food dries. Leave the final tenth
       // for the last sound to die away before the food turns to charcoal.
@@ -324,7 +332,7 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
         sound(id === 'fire-sausage' ? 'sizzle' : 'toast', fire, 1 - dry)
       }
     } else sizzle = 0
-    const reach = fire ? 1 : 0
+    const reach = fire && s.roasting ? 1 : 0
     if (reach !== s.roastReach) {
       s.roastReach += (reach - s.roastReach) * (1 - exp(-dt * 7))
       if (abs(reach - s.roastReach) < .004) s.roastReach = reach

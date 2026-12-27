@@ -1,5 +1,6 @@
 import { food, isRest } from './foodPlan.js'
 import { story } from './gameMode.js'
+import { isSketch } from './summitRiddles.js'
 
 // The second operation keeps everything made in the first. Only loose
 // materials and individual sheets of paper are spent.
@@ -202,11 +203,40 @@ export const projects = {
       effect: ['Отметьте 1 блюдо для плиты. Узнайте, где купить недостающий продукт и сколько он стоит.',
         'Bookmark 1 dish for the stove. See where to buy a missing ingredient and what it costs.'] },
   ],
+  fins: [
+    { base: 'bottle', material: 'pack',
+      name: ['Самодельные ласты', 'Swim fins'],
+      effect: ['Скорость плавания +1 м/с. На мелководье шаг обычный.', 'Swim 1 m/s faster. Wading speed stays the same.'] },
+    { base: 'fins', material: 'bottle',
+      name: ['Удлинённые ласты', 'Long swim fins'],
+      effect: ['Ещё +1 м/с в воде, всего +2 м/с.', 'Longer blades bring the swim bonus to +2 m/s.'] },
+  ],
+  guard: [
+    { base: 'tin', material: 'wrapper',
+      name: ['Подставка для шампура', 'Skewer rest'],
+      effect: ['Автоматически поднимает хлеб и сосиски с огня, когда они подрумянятся.',
+        'Lifts bread and sausages off the campfire as soon as they turn golden.'] },
+    { base: 'guard', material: 'cup',
+      name: ['Усиленная подставка', 'Braced skewer rest'],
+      effect: ['Теперь поднимает вовремя любой шампур, даже с рыбой или грибами.',
+        'Lifts every skewer when the food turns golden, including fish and mushrooms.'] },
+  ],
+  scope: [
+    { base: 'tin', material: 'jar',
+      name: ['Насадка на бинокль', 'Binocular lens'],
+      effect: ['Бинокль приближает сильнее. Колесом мыши или кнопкой + можно сузить угол обзора до 9°.',
+        'Binoculars start closer. Zoom in with the wheel or + to a 9° field of view.'] },
+    { base: 'scope', material: 'wrapper',
+      name: ['Насадка с отражателем', 'Reflector lens'],
+      effect: ['Ещё сильнее приближает дальние детали. Угол обзора до 6°.',
+        'See finer details at a distance. Zoom in to a 6° field of view.'] },
+  ],
 }
 
 export const projectIds = Object.keys(projects)
 export const craftAvailable = id => story() || !['ledger', 'flask', 'viewer', 'creel'].includes(id)
-export const usedContainer = base => base === 'carton' || base === 'tin'
+export const usedContainer = base => base === 'carton' || base === 'tin' || base === 'bottle'
+export const lensLimit = grade => 12 - 3 * grade
 export const craftStep = (id, grade) => Object.hasOwn(projects, id) && projects[id][grade - 1]
 
 export function matchesPart(part, material) {
@@ -226,7 +256,7 @@ export function discoverRecipes(available, known, meals, lent, sticks) {
   }
   return available.filter(id => {
     const { base, material } = projects[id][0]
-    return !known.has(id) && (parts.has(base) || parts.has(material))
+    return !known.has(id) && !isSketch(id) && (parts.has(base) || parts.has(material))
   })
 }
 

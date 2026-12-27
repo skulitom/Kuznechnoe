@@ -1,6 +1,7 @@
 import { firstMorning, threadParts } from './partDays.js'
 import { canCraft, craftAvailable, craftStep, discoverRecipes, projectIds } from './craftPlan.js'
 import { sortParts } from './partsRoll.js'
+import { isSketch, sketches, sketchPairs, sketchProject } from './summitRiddles.js'
 import { beaconAt } from './beacon.js'
 import { watchParts } from './watchPlan.js'
 import { toolOf } from './fitPlan.js'
@@ -468,11 +469,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   let markedDish = crafts.get('cookbook') === 2 && dishIds.includes(data.markedDish) ? data.markedDish : null
   let cleatsOff = crafts.has('cleats') && data.cleatsOff === true
-  const canPin = id => projectIds.includes(id) && craftAvailable(id) && !!craftStep(id, (crafts.get(id) ?? 0) + 1)
+  const recipes = known(data.recipes, available)
+  const solved = known(data.summitSketches, Object.keys(sketches))
+  const assembled = id => sketchPairs[id].every(top => solved.has(top))
+  for (const id of crafts.keys()) recipes.add(id)
+  for (const id of Object.keys(sketchPairs)) if (assembled(id)) recipes.add(id)
+  const canPin = id => available.includes(id) && (!isSketch(id) || recipes.has(id)) && !!craftStep(id, (crafts.get(id) ?? 0) + 1)
   let partPins = Array.isArray(data.partPins) ?
     [...new Set(data.partPins.filter(canPin))].slice(0, crafts.get('roll') ?? 0) : []
-  const recipes = known(data.recipes, available)
-  for (const id of [...crafts.keys(), ...partPins]) recipes.add(id)
+  for (const id of partPins) recipes.add(id)
   const stickRecipes = available.filter(id => craftStep(id, 1).base === 'sticks')
   const foundStick = () => forage?.sticks > 0 && stickRecipes.some(id => !recipes.has(id))
   const partsRoll = () => sortParts(partPins, crafts.get('roll') ?? 0, crafts, meals, lent)
@@ -1024,6 +1029,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(fitted.size && { fitted: [...fitted] }),
       ...(crafts.size && { crafts: Object.fromEntries(crafts) }),
       ...(recipes.size && { recipes: available.filter(id => recipes.has(id)) }),
+      ...(solved.size && { summitSketches: [...solved] }),
       ...(markedDish && { markedDish }),
       ...(cleatsOff && { cleatsOff }),
       ...(partPins.length && { partPins: [...partPins] }),
@@ -1088,9 +1094,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       wallpaper,
     }
   }
-  function save(required = false) {
+  function save(required = false, recipe) {
     revision++
     const found = learnRecipes()
+    // A successful experiment or the second half of a sketch teaches the
+    // recipe in the same transaction as the item or the answer.
+    if (recipe && !recipes.has(recipe)) {
+      recipes.add(recipe)
+      found.push(recipe)
+    }
     const record = JSON.stringify(state())
     try {
       storage().setItem(key, record)
@@ -1509,6 +1521,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     fitted: id => fitted.has(id) && (id !== 'felt' || pairs.has(id)) && (id !== 'coat' || layers.has(id)),
     craftGrade: id => crafts.get(id) ?? 0,
     knowsRecipe: id => recipes.has(id),
+    solvedSketch: top => solved.has(top),
+    answerSketch(top, answer) {
+      if (!Object.hasOwn(sketches, top) || solved.has(top) || sketches[top].answer !== answer) return false
+      const id = sketchProject[top]
+      solved.add(top)
+      if (save(true, assembled(id) ? id : undefined)) return true
+      solved.delete(top)
+      return false
+    },
     get markedDish() { return markedDish },
     markDish(dish) {
       if (crafts.get('cookbook') !== 2 || dish !== null && !dishIds.includes(dish)) return false
@@ -1558,7 +1579,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       crafts.set(id, grade)
       const pins = partPins
       if (pins.includes(id) && !canPin(id)) partPins = pins.filter(key => key !== id)
-      if (save(true)) return true
+      if (save(true, id)) return true
       partPins = pins
       if (grade === 1) crafts.delete(id)
       else crafts.set(id, grade - 1)

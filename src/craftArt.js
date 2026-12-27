@@ -484,6 +484,70 @@ function cookbook(marked) {
       line(white, 'M66 29L69 27M64 49V61', 3) : '')
 }
 
+function fins(long) {
+  const fin = (long ? paint('#2883aa', 'M5 58H35L40 86 24 84 20 78 16 84 0 86Z', ink) +
+    line('#77eadf', 'M5 81L8 67M35 81L32 67', 3) +
+    paint(gold, 'M2 69L20 66 38 69 39 75 20 71 1 75Z', ink) : '') +
+    paint('#2478ae', 'M8 17Q8 1 20 1T32 17L39 68Q20 63 1 68Z', ink) +
+    paint('#44cbda', 'M10 29L20 24 30 29 35 63Q20 60 5 63Z') +
+    line('#2779a2', 'M14 39L12 58M26 39L28 58', 3) +
+    line('#bdffea', 'M10 40L7 58M20 40V55', 2.5) +
+    oval(20, 19, 10, 15, '#133b56', ink) +
+    line('#6dbcd8', 'M13 17Q13 9 18 8', 3) +
+    paint('#db4834', 'M6 22Q20 16 34 22L35 33 28 32 23 36 9 32 5 34Z', ink) +
+    paint(gold, 'M8 24L19 21 15 31 8 30ZM21 32L26 22 32 24 31 30Z') +
+    line(white, 'M10 25L14 24M27 13L29 16')
+  return '<g transform="translate(14 4) rotate(9 20 10)">' + fin + '</g>' +
+    '<g transform="translate(46 9) rotate(-9 20 10)">' + fin + '</g>'
+}
+
+function guard(cradle) {
+  const spit = 'M5 34L90 21 95 22'
+  return paint('#607884', 'M22 48H78L76 84C76 95 24 95 24 84Z', ink) +
+    paint(steel, 'M25 53L62 54V89Q27 89 26 83Z') +
+    line(ink, 'M24 79Q50 89 76 79M24 74Q50 84 76 74') +
+    line(white, 'M29 55V72M29 84L38 86', 3) +
+    oval(50, 48, 29, 10, '#40535b', ink) +
+    line(white, 'M25 49Q33 56 52 55') +
+    paint('#e66136', 'M22 56Q50 67 78 56V71Q50 82 22 71Z', ink) +
+    line(gold, 'M28 64L35 66M64 66L72 64', 3) +
+    paint('#ffcf5d', 'M50 72Q39 71 43 60L47 63Q52 60 50 53Q64 68 50 72Z', ink) +
+    paint('#a2b7bf', 'M31 44L26 20 32 17 38 28 43 16 48 19 44 48Z', ink) +
+    line(white, 'M32 26L36 42') +
+    (cradle ? paint('#36aaa7', 'M49 37L56 24 87 20 84 43Q65 56 49 37Z', ink) +
+      line('#90f6df', 'M56 37Q64 45 76 41', 3) : '') +
+    line(ink, spit, 8) + line('#e1a456', spit, 4) +
+    paint('#c84331', 'M50 20Q62 12 78 14C91 15 90 32 77 31Q68 29 57 36C46 40 40 25 50 20Z', ink) +
+    line('#ff9961', 'M50 26Q58 18 78 18', 4) +
+    line('#812e29', 'M56 20L62 26M66 17L72 23M76 16L81 21', 2.5) +
+    line(white, 'M10 31L23 29M51 26L54 24', 2.5) +
+    (cradle ? paint(steel, 'M42 34L51 31 58 40Q67 44 83 30L92 28 85 42Q66 57 49 45Z', ink) +
+      line(white, 'M49 36Q56 54 81 41', 3) : '')
+}
+
+function scope(lined) {
+  return paint('#476475', 'M35 59H65V88Q50 98 35 88Z', ink) +
+    line(steel, 'M41 70V86M47 70V87', 3) +
+    paint('#273f4e', 'M31 83Q50 91 69 83V92Q50 99 31 92Z', ink) +
+    paint('#728b97', 'M19 30H81V62Q80 76 50 76T19 62Z', ink) +
+    paint(steel, 'M21 40H57V74Q21 74 21 61Z') +
+    line(ink, 'M20 55Q24 64 50 64T80 55M20 61Q24 70 50 70T80 61') +
+    line(white, 'M28 53V61M32 66L42 68', 3) +
+    paint('#e76637', 'M17 40Q50 61 83 40V51Q50 73 17 51Z', ink) +
+    line(gold, 'M23 48Q35 55 50 55', 3) +
+    paint('#70b8b7', 'M17 26H83V37Q81 52 50 52T17 37Z', ink) +
+    line(white, 'M23 36V42M30 38V46', 3) +
+    oval(50, 27, 34, 21, lined ? gold : '#aeebd6', ink) +
+    oval(50, 27, 27, 16, '#15527c', ink) +
+    paint('#29a8b9', 'M26 28Q30 12 55 13L36 38Q28 35 26 28Z') +
+    paint('#69dfca', 'M44 41L67 18Q84 38 44 41Z') +
+    line(white, 'M33 25Q35 19 47 18M62 34L65 32', 4) +
+    (lined ? line(white, 'M68 10L71 17 79 19 71 21 68 29 66 21 58 19 66 17Z', 3) +
+      paint(gold, 'M68 14L73 19 68 24 63 19Z') +
+      line(gold, 'M77 5L81 10M84 15H89M88 24L83 28', 3) +
+      line(white, 'M25 36L36 43M41 44L47 45', 3) : '')
+}
+
 function tracker(bottle) {
   return line(gold, 'M39 8Q50 2 61 8M45 11Q50 8 55 11', 3) +
     paint('#317874', 'M36 59H64L60 94Q50 101 40 94Z', ink) +
@@ -508,9 +572,12 @@ function tracker(bottle) {
 
 export function craftArt(id, grade) {
   const draw = { light: torch, pouch, pole, ledger, guide, tracker, laser, organizer, finder,
-    wraps, pads, sling, flask, viewer, roll, bite, beacon, diary, cleats, creel, cookbook }
+    wraps, pads, sling, flask, viewer, roll, bite, beacon, diary, cleats, creel, cookbook, fins, guard, scope }
   if (!Object.hasOwn(draw, id) || ![1, 2].includes(grade)) return ''
   const pose = id === 'pouch' ? `translate(${grade === 1 ? 4 : 0} 4) rotate(-11 50 50)` :
+    id === 'fins' ? (grade === 1 ? 'translate(0 8)' : 'translate(1.5 0) scale(.97)') :
+    id === 'guard' ? 'translate(5 1) scale(.94) rotate(-6 50 50)' :
+    id === 'scope' ? `translate(${grade === 1 ? -3 : -6} -1) rotate(28 50 50)` :
     id === 'bite' ? 'translate(3 0) rotate(24 50 50)' :
     id === 'beacon' ? 'translate(-4 0) scale(.97) rotate(8 50 50)' :
     id === 'cleats' ? 'rotate(-9 50 50)' :

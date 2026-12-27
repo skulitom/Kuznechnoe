@@ -5,7 +5,7 @@ import * as T from 'three'
 import { campfirePlay, stokeTime } from '../src/campfire.js'
 import { readTown } from './townData.mjs'
 import {
-  addStick, aimsAt, bakeTime, burn, camps, campFires, canAdd, coalTime, done, glow, hot, light, log, logsAt, makeFire, most, need, onStick, readDeed, readFire,
+  addStick, aimsAt, bakeTime, burn, camps, campFires, canAdd, coalTime, done, glow, golden, hot, light, log, logsAt, makeFire, most, need, onStick, readDeed, readFire,
   skewers, sticksIn, stickTime, toasted, toastTime, wetness, writeDeed, writeFire,
 } from '../src/firePlan.js'
 import { food, fromFire, isFood } from '../src/foodPlan.js'
@@ -312,6 +312,53 @@ test('a fish from the lake is roasted whole or in pieces', () => {
     assert.equal(c.bag.portions(id), 0)
     assert.equal(c.s.sticks, 1)
   }
+})
+
+test('the skewer guard lifts bread and sausages, then every skewer, even after a long frame', t => {
+  for (const grade of [1, 2]) for (const id of skewers) {
+    const c = camper()
+    t.mock.method(c.bag, 'craftGrade', key => key === 'guard' ? grade : 0)
+    burning(c)
+    c.bag.buyFood(id)
+    c.hold(id)
+    assert.ok(c.fire.press())
+    c.wait(2)
+    assert.ok(c.s.roasting && c.s.roastReach > .99)
+    c.fire.step(40)
+    if (grade === 1 && !['fire-bread', 'fire-sausage'].includes(id)) {
+      assert.ok(c.s.roasting)
+      assert.equal(c.s.toasts[id], 1)
+      continue
+    }
+    assert.equal(c.s.roasting, false)
+    assert.equal(c.s.roastReach, 0)
+    assert.equal(c.saved().toast[id], golden[0])
+    assert.ok(c.fire.press(), 'aiming over the fire still takes the press')
+    c.wait(2)
+    assert.equal(c.s.roasting, false)
+    assert.equal(c.s.toasts[id], golden[0])
+    c.s.pitch = -.3
+    assert.equal(c.fire.press(), false, 'look away to eat')
+  }
+})
+
+test('a newly fitted guard cannot restore overcooked food or brown it further', t => {
+  const c = camper()
+  burning(c)
+  const id = 'fire-sausage'
+  c.bag.buyFood(id)
+  c.hold(id)
+  c.fire.press()
+  c.wait(23)
+  const before = c.s.toasts[id]
+  assert.ok(before > golden[1] && before < 1)
+  t.mock.method(c.bag, 'craftGrade', key => key === 'guard' ? 1 : 0)
+  c.wait(1)
+  assert.equal(c.s.roasting, false)
+  assert.equal(c.s.toasts[id], before)
+  c.fire.press()
+  c.wait(4)
+  assert.equal(c.s.toasts[id], before)
 })
 
 test('held too long it is burnt, and a cold fire toasts nothing', () => {

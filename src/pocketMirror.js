@@ -139,7 +139,7 @@ const rangefinder = s => s.sighted && s.binoculars && s.mode === 'walk' && !s.ta
 const craftIcon = { light: Flashlight, pouch: Backpack, pole: Footprints, tracker: PawPrint, laser: Crosshair, ledger: Wallet, guide: BookOpen,
   organizer: PanelsTopLeft, finder: Navigation, wraps: Hand, pads: ShieldCheck, sling: Backpack,
   roll: PackageOpen, viewer: Search, flask: Droplet, bite: Fish, beacon: FlagTriangleRight, diary: PawPrint,
-  cleats: Footprints, creel: ShoppingBasket, cookbook: CookingPot }
+  cleats: Footprints, creel: ShoppingBasket, cookbook: CookingPot, fins: Waves, guard: CookingPot, scope: Binoculars }
 function characterBenefits(s, bag, helmet) {
   const list = []
   for (const id of projectIds) {
