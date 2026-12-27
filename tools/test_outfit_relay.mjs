@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict'
+import { play } from '../src/gameMode.js'
+import { heldItem } from '../src/pocket.js'
+import { deckId } from '../src/tapeList.js'
+import { poseActions, position, walkParty } from '../src/walkParty.js'
+import { walkPeer } from '../src/walkPeer.js'
+import { internet, until } from './coopNetwork.mjs'
+import { ownTime } from './ownTime.mjs'
+
+const { test } = ownTime()
+const player = { surface: () => 10.532, climbing: false, onRoof: false }
+const standing = { mode: 'walk', x: 1124.726, z: -29.281, yaw: 1.265, pitch: -.413, crouch: 0, immersion: 0, jump: 0 }
+const still = position(standing, player)
+
+// Keep everyone still. None of the changes should need a step or a turn.
+function page(net, name, initial) {
+  const { Peer, Socket } = net.on(name), action = poseActions()
+  const s = { ...standing, ...initial, roubles: 52000, slots: { alenka: '2' }, wardrobe: ['puffer', 'teal'] }
+  const me = { seen: new Map() }
+  me.party = walkParty({
+    makePeer: (id, pass, lead) => walkPeer(Peer, id, pass, { Socket, ...lead }),
+    clock: Date.now, sample: () => position(s, player),
+    changed(state, code) { if (code) me.code = code },
+    onWays(ways) { me.ways = ways },
+    onThrow(origin, slot) { me.thrown = { origin, slot } },
+    removed: slot => me.seen.delete(slot),
+    receive({ t, ...pose }, first, slot) { me.seen.set(slot, pose) },
+  })
+  const changed = () => action(s, player, s.food || heldItem(s))
+  changed()
+  me.change = fields => {
+    Object.assign(s, fields)
+    me.party.moved(changed())
+  }
+  return me
+}
+
+function sees(viewer, wearer, visible) {
+  // Exact snapshots catch stale fields and disclosure of pocket contents.
+  assert.deepEqual(viewer.seen.get(wearer.party.slot), { ...still, ...visible })
+  assert.ok(!viewer.seen.has(viewer.party.slot))
+}
+
+for (const server of [false, true]) test(`four players see each other's clothes and held items ${server ? 'through the server' : 'on direct links'}`, async () => {
+  play('tuesday')
+  const net = internet()
+  if (server) net.strict.add('host')
+  const coat = {
+    canvas: true, bottom: 'jeans', hat: 'cap', pack: true, gloves: true, gaiters: true,
+    shoes: 'felt', padded: true, gear: { neck: 'lens', watch: 'pogoda', hip: 'thermos', light: 'light', map: 'karta', ear: 'token' },
+  }
+  const host = page(net, 'host', { top: 'teal', hat: 'brim' })
+  const guest = page(net, 'guest', {
+    ...coat, gear: { ...coat.gear, strap: deckId }, top: 'puffer', food: 'alenka', foodLeft: 2, flashlight: true, receiver: true, neural: true,
+  })
+  const late = page(net, 'late', { top: 'stripeKnit', bottom: 'trousers', hat: null, lens: true })
+  const fourthLook = { gear: { hip: 'verevka' }, helmet: 1, shoes: 'studs', rocket: true }
+  const fourth = page(net, 'fourth', fourthLook)
+  const all = [host, guest, late, fourth]
+  let back
+  try {
+    host.party.start()
+    await until(() => host.code)
+    guest.party.start(host.code)
+    await until(() => host.seen.size && guest.seen.size, 9000)
+    late.party.start(host.code)
+    await until(() => [host, guest, late].every(p => p.seen.size === 2), 9000)
+    fourth.party.start(host.code)
+    await until(() => all.every(p => p.seen.size === 3), 9000)
+    for (const p of [host, guest, late]) sees(p, fourth, fourthLook)
+    const route = server ? 'server' : 'direct'
+    await until(() => [guest, late, fourth].every(p => host.ways.get(p.party.slot)?.way === route), 9000)
+    for (const p of [guest, late, fourth]) sees(p, host, { top: 'teal', hat: 'brim' })
+    for (const p of [host, late, fourth]) sees(p, guest, { ...coat, food: 'alenka', left: 2, torch: true, receiver: 'linked' })
+    for (const p of [host, guest, fourth]) sees(p, late, { top: 'stripeKnit', bottom: 'trousers', hat: null, lens: true })
+
+    // Only the clips change. Even losing the direct, unordered step from the
+    // host to the other guest must not leave the old equipment on screen.
+    let dropped = false
+    net.lost = text => {
+      if (!text.startsWith('from ' + guest.party.slot + ' ')) return false
+      dropped = true
+      return true
+    }
+    const gear = { belt: 'thermos', neck: 'whistle', light: 'light', ear: 'token' }
+    guest.change({ gear: { ...gear, strap: deckId } })
+    await until(() => [host, late, fourth].every(p => p.seen.get(guest.party.slot)?.gear?.neck === 'whistle'))
+    assert.equal(dropped, !server)
+    net.lost = () => false
+    for (const p of [host, late, fourth]) sees(p, guest, { ...coat, gear, food: 'alenka', left: 2, torch: true, receiver: 'linked' })
+
+    // The throw also carries a pose. Expanding the clothes to their full
+    // names during relay would overflow the packet with this many tools.
+    guest.change({ food: null, foodLeft: undefined, gear: coat.gear })
+    const aim = { yaw: 1.042, pitch: .12, speed: 17.023 }
+    guest.party.throwSnowball(aim)
+    await until(() => host.thrown && late.thrown && fourth.thrown)
+    assert.deepEqual(host.thrown, {
+      origin: { ...still, ...coat, ...aim, torch: true, receiver: 'linked' }, slot: guest.party.slot,
+    })
+    assert.deepEqual(late.thrown, host.thrown)
+    assert.deepEqual(fourth.thrown, host.thrown)
+
+    // Removing the coat reveals the top again. Clear old equipment while
+    // both other players also change their outfits and what they are holding.
+    guest.change({
+      canvas: false, neural: false, hat: null, food: null, flashlight: false, pack: false, receiver: false,
+      gloves: false, gaiters: false, shoes: 'street', padded: false, gear: {},
+    })
+    late.change({ top: undefined, bottom: undefined, lens: false, snowball: true })
+    const changed = { top: 'hoodieOrange', hat: 'ushanka', pack: true, shoes: 'rubber', gear: { watch: 'watch' } }
+    host.change(changed)
+    await until(() => [host, late, fourth].every(p => p.seen.get(guest.party.slot)?.top === 'puffer') &&
+      [host, guest, fourth].every(p => p.seen.get(late.party.slot)?.snowball) &&
+      [guest, late, fourth].every(p => p.seen.get(host.party.slot)?.pack))
+    for (const p of [host, late, fourth]) sees(p, guest, { top: 'puffer', bottom: 'jeans', hat: null })
+    for (const p of [host, guest, fourth]) sees(p, late, { snowball: true, hat: null })
+    for (const p of [guest, late, fourth]) sees(p, host, changed)
+
+    const session = guest.party.session
+    guest.party.pause()
+    await until(() => [host, late, fourth].every(p => !p.seen.has(session.slot)))
+    late.change({ snowball: false, food: deckId, foodLeft: 1, tapes: true })
+    await until(() => host.seen.get(late.party.slot)?.tapes)
+    back = page(net, 'guest', { hat: 'pompom', top: 'teal' })
+    back.party.start(session.code, session)
+    await until(() => [host, late, fourth, back].every(p => p.seen.size === 3), 9000)
+    assert.equal(back.party.slot, session.slot)
+    sees(back, host, changed)
+    sees(back, fourth, fourthLook)
+    sees(back, late, { food: deckId, left: 1, tapes: true, hat: null })
+    for (const p of [host, late, fourth]) sees(p, back, { hat: 'pompom', top: 'teal' })
+  } finally {
+    for (const p of [...all, back]) p?.party.leave()
+    net.close()
+    play('explore')
+  }
+})

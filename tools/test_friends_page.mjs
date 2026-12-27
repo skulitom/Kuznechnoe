@@ -120,6 +120,24 @@ test('friends who stand still or are far away do not make the page draw all the 
   assert.ok(await asked(page, 30, walk) > .9)
 })
 
+test('while the map camera moves, changes to clips and hats reach friends at the last walking position', async t => {
+  const page = open(), one = await friend('one')
+  t.after(() => {
+    one.party.leave()
+    heard.pagehide()
+  })
+  const me = () => one.seen.get(0)
+  const { x, z } = me()
+  Object.assign(page.s, { mode: 'map', x: 805, z: 925, gear: { neck: 'whistle' }, hat: 'cap' })
+  page.friends.moved(true)
+  await until(() => me().gear?.neck === 'whistle')
+  assert.deepEqual([me().x, me().z, me().hat], [x, z, 'cap'])
+  Object.assign(page.s, { gear: {}, hat: null })
+  page.friends.moved(true)
+  await until(() => me().hat === null)
+  assert.deepEqual([me().x, me().z, me().gear], [x, z, undefined])
+})
+
 test('a friend who stops is drawn where they stopped, on the map and in the water too', async t => {
   const page = open(), one = await friend('one', { x: 6, z: -4 })
   t.after(() => {

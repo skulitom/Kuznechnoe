@@ -1,5 +1,5 @@
 import { ownKey, story } from './gameMode.js'
-import { invitation, readConditionsMessage, readFaces, readPosition, readTerm } from './walkParty.js'
+import { fitPose, invitation, passOn, readConditionsMessage, readFaces, readTerm } from './walkParty.js'
 
 // A refresh, or a phone that dropped the tab to save memory, puts you back
 // where you were walking, together with whoever you were walking with. A new
@@ -75,7 +75,11 @@ export function townBook(browser = window) {
   }
 }
 
-export const keepGroup = (group, browser = window) => keep(groupKey, group, browser)
+export function keepGroup(group, browser = window) {
+  // The saved step must fit the same limits as an arriving one.
+  if (group?.at) group = { ...group, at: JSON.parse(fitPose(JSON.stringify(group.at))) }
+  keep(groupKey, group, browser)
+}
 // Whether there is a walk to go back to, without reading it yet.
 export const hadGroup = (browser = window) => returned(browser) && !!read(groupKey, browser)
 // Read it once. A copy of the tab must not turn up as the same walker.
@@ -85,5 +89,8 @@ export function lastGroup(browser = window, back = returned(browser)) {
   if (!back || !group) return null
   const { code, host, slot, me, faces, term, at, sky, waiting } = group
   if (typeof code !== 'string' || !invitation(code) || typeof host !== 'boolean' || !Number.isInteger(slot) || !/^[a-f0-9]{32}$/.test(me)) return null
-  return { code, host, slot, me, ...([2, 3, 4].includes(waiting) && { waiting }), ...(readFaces(faces) && { faces }), ...(readTerm(term) && { term }), at: readPosition(JSON.stringify(at)), sky: readConditionsMessage(JSON.stringify(sky) ?? '', true) }
+  // The map can retransmit this step before the player walks again.
+  // Keep the validated wire IDs for clothing, tools and held items.
+  const step = passOn(JSON.stringify(at))
+  return { code, host, slot, me, ...([2, 3, 4].includes(waiting) && { waiting }), ...(readFaces(faces) && { faces }), ...(readTerm(term) && { term }), at: step && JSON.parse(step), sky: readConditionsMessage(JSON.stringify(sky) ?? '', true) }
 }

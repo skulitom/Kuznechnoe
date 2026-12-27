@@ -7,7 +7,7 @@ import { studySleeper } from './flatSeats.js'
 import { crewStart } from './crewStart.js'
 import { storySaves } from './storySaves.js'
 import { morningCups, questMask } from './questTracker.js'
-import { inviteText, poseActions, position, walkParty } from './walkParty.js'
+import { dressPosition, inviteText, poseActions, position, walkParty } from './walkParty.js'
 import { eyeHeight } from './walk.js'
 import { friendsWalk } from './walkLink.js'
 import { maxEarshot } from './nearbySound.js'
@@ -350,12 +350,14 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     // Whoever is writing something looks at their phone.
     s.busy = party.active ? talk.typing && !document.hidden ? 'phone' : doing() : null
     if (party.active && s.mode === 'walk') last = position(s, player)
-    else if (last?.sparkTime != null) {
-      delete last.stroke
-      if (s.sparkler) last.sparkTime = s.sparkTime
-      else delete last.sparkTime
+    else if (party.active && last) {
+      dressPosition(last, s)
+      if (last.sparkTime != null) {
+        delete last.stroke
+        if (s.sparkler) last.sparkTime = s.sparkTime
+        else delete last.sparkTime
+      }
     }
-    // Looking at the map from above, they stand where they left off.
     if (last && s.busy) last.busy = s.busy
     else delete last?.busy
     return last

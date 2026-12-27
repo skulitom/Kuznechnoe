@@ -40,6 +40,7 @@ import { readDoor, readDoors } from './sharedDoors.js'
 import { readCats } from './sharedCats.js'
 import { doings, readUse, writeUse } from './busyPlan.js'
 import { tired } from './climbPlay.js'
+import { gearMark, readGear } from './walkGear.js'
 
 // One invite per group. The server sees a random routing ID. The second
 // half of the invite is checked over the data channel before sending a pose.
@@ -69,11 +70,13 @@ function breakfastMark(s) {
   if (Number.isInteger(day) && day >= 1 && day <= 999999 && Number.isInteger(left) && left >= 0 && left <= 3)
     return day * 4 + left
 }
+const radioMark = s => story() && s.pack && s.receiver ? s.neural ? 'linked' : 'day' : undefined
 // Discrete changes can be sent before rendering, even during a run.
 // Continuous motion, fuse timers and spray distance keep to the usual pace of
 // the steps. Compare crouching at the same threshold a partner sees on receipt.
 export function poseActions() {
   let hand, stance, seat, using, pet, hurts, hat, helmet, packedHelmet, top, bottom, breakfast
+  let gear, pack, receiver, torch, portions
   return (s, player, item) => {
     const next = s.onShoulders ? 'shoulders' : s.swimming ? round(s.crouch) >= .55 ? 'dipped' : 'swimming' : player.climbing ? 'climbing' :
       s.jump > .03 ? 'jumping' : round(s.crouch) >= .55 ? 'crouched' : 'standing'
@@ -82,8 +85,15 @@ export function poseActions() {
       s.cast ? 'cast' : s.food === rodId ? s.line?.stage + s.line?.out : s.tapes ? 'tapes' : s.food ? s.roasting ? 'roasting' : s.mealAge < mealTime[food(s.food).way] :
       s.finds ? s.eating < eatTime || s.blowing < blowTime : false, sore = soreness(s)
     const visible = s.canvas ? 'coat' : s.top, mat = breakfastMark(s)
-    const changed = item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting || sore !== hurts ||
+    const worn = gearMark(s), radio = radioMark(s)
+    const changed = gear !== worn || pack !== s.pack || receiver !== radio || torch !== s.flashlight || portions !== s.foodLeft ||
+      item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting || sore !== hurts ||
       hat !== s.hat || helmet !== s.helmet || packedHelmet !== s.packedHelmet || top !== visible || bottom !== s.bottom || mat !== breakfast
+    gear = worn
+    pack = s.pack
+    receiver = radio
+    torch = s.flashlight
+    portions = s.foodLeft
     breakfast = mat
     top = visible
     bottom = s.bottom
@@ -115,11 +125,36 @@ const held = s => ({
   ...(s.food === rodId && s.line && { line: writeLine(s.line) }),
   ...(s.food && { food: foodIds.indexOf(s.food), left: s.foodLeft, ...(isSkewer(s.food) && { toast: Math.round(20 * (s.toasts?.[s.food] ?? 0)), ...(s.roasting && { roasting: true }) }), ...(s.mealAge < mealTime[food(s.food).way] && { eating: true, ...(s.mealMore && { more: true }) }), ...(s.food === deckId && s.tapes && { eating: true }) }),
 })
+// The map camera can move far away while the walker stays put. Refresh
+// the same outfit fields on that last step, including any empty slots.
+export function dressPosition(step, s) {
+  function set(key, value) {
+    if (value !== undefined) step[key] = value
+    else if (key in step) delete step[key]
+  }
+  const top = topIds.indexOf(s.top), bottom = bottomIds.indexOf(s.bottom)
+  set('pack', s.pack ? true : undefined)
+  set('g', gearMark(s) || undefined)
+  set('watchTier', story() && (s.watchTier === 1 || s.watchTier === 2) ? s.watchTier : undefined)
+  set('receiver', radioMark(s))
+  set('mapper', s.mapper ? true : undefined)
+  set('dial', validDial(s.dial) ? s.dial : undefined)
+  set('torch', s.flashlight ? true : undefined)
+  // Only the visible garments travel, by their number on each rail.
+  set('canvas', s.canvas ? true : undefined)
+  set('top', !s.canvas && top >= 0 ? top : undefined)
+  set('bottom', bottom >= 0 ? bottom : undefined)
+  // Leaving it out keeps the original hat for this slot. Null means bareheaded.
+  set('hat', s.hat === null || isHat(s.hat) ? s.hat : undefined)
+  set('helmet', s.helmet || undefined)
+  set('packedHelmet', !s.helmet && s.packedHelmet || undefined)
+  return step
+}
+
 export function position(s, player) {
   const cycle = s.seat?.cycle
   const b = breakfastMark(s)
-  const top = topIds.indexOf(s.top), bottom = bottomIds.indexOf(s.bottom)
-  return {
+  return dressPosition({
     x: round(s.x),
     z: round(s.z),
     // Off a seat, share the actual height of the soles in the snow.
@@ -140,21 +175,8 @@ export function position(s, player) {
     ...(s.use && { use: writeUse(s.use) }),
     ...(story() && s.seat?.woken && s.seat.lying && { woken: true }),
     ...(s.cast && { cast: s.cast.map(round) }),
-    ...(s.pack && { pack: true }),
-    ...(story() && (s.watchTier === 1 || s.watchTier === 2) && { watchTier: s.watchTier }),
-    // The speaker is exposed on the strap. The chip determines what stays at dawn.
-    ...(story() && s.pack && s.receiver && { receiver: s.neural ? 'linked' : 'day' }),
-    ...(s.mapper && { mapper: true }),
-    ...(validDial(s.dial) && { dial: s.dial }),
     ...((s.offer || s.tied) && { up: s.offer ?? 'tied' }),
     ...(s.hold && { hold: s.hold }),
-    ...(s.flashlight && { torch: true }),
-    // Only the garments on the walker travel, by their number on each rail.
-    ...(s.canvas ? { canvas: true } : top >= 0 && { top }),
-    ...(bottom >= 0 && { bottom }),
-    // Leaving it out keeps the original hat for this slot. Null means bareheaded.
-    ...((s.hat === null || isHat(s.hat)) && { hat: s.hat }),
-    ...(s.helmet ? { helmet: s.helmet } : s.packedHelmet && { packedHelmet: s.packedHelmet }),
     ...(s.pc && { pc: s.pc }),
     ...(s.hid && { hid: true }),
     ...(soreness(s) && { sore: soreness(s) }),
@@ -174,7 +196,7 @@ export function position(s, player) {
     ...(s.hang && { hang: [round(s.hang.y - player.surface(s.x, s.z) - s.jump), round(s.hang.yaw)] }),
     ...(s.climb && s.arms < tired && { weak: true }),
     ...(s.climb ? { grip: writeGrip(s.climb) } : s.press && { grip: writePress(s.press, { x: s.x, y: player.surface(s.x, s.z) + s.jump, z: s.z }) }),
-  }
+  }, s)
 }
 // `short` ones leave out what is usual.
 export function readPosition(raw, short) {
@@ -187,7 +209,7 @@ export function readPosition(raw, short) {
     return
   }
   if (!p || typeof p !== 'object') return
-  if (short) p = { ...usual, ...p }
+  if (short || p.q === 1) p = { ...usual, ...p }
   const inside = (v, a, b) => Number.isFinite(v) && v >= a && v <= b
   const marked = story() && Number.isInteger(p.b) && inside(p.b, 4, 3999999)
   if (!marked && raw.length > 420) return
@@ -294,6 +316,7 @@ export function readPosition(raw, short) {
         Math.hypot(x - p.x, y - p.y, z - p.z) <= reach[kind] + 6) pose.cast = p.cast
   }
   if (p.pack === true) pose.pack = true
+  readGear(pose, p.g)
   if (story() && (p.watchTier === 1 || p.watchTier === 2)) pose.watchTier = p.watchTier
   if (story() && pose.pack && (p.receiver === 'day' || p.receiver === 'linked')) pose.receiver = p.receiver
   if (p.mapper === true) pose.mapper = true
@@ -317,11 +340,14 @@ export function readPosition(raw, short) {
 }
 // When a step was taken, in milliseconds by the walker’s own clock. Friends draw it from that as
 // evenly as it was walked. It is no part of the pose: who stands still says nothing new.
-const stamped = (pose, t) => t === undefined ? pose : pose.slice(0, -1) + ',"t":' + t + '}'
+const stamped = (pose, t) => fitPose(t === undefined ? pose : pose.slice(0, -1) + ',"t":' + t + '}')
 // Most steps are taken upright and on dry ground. Saying so would fill more than half of them.
 const usual = { crouch: 0, depth: 0, upper: false, roof: false, jumping: false, swimming: false, climbing: false }
 const needless = new RegExp(`,"(${Object.keys(usual).join('|')})":(0|false)(?=[,}])`, 'g')
 export const shorten = step => step.replace(needless, '')
+// A full outfit, a held item and a shared action can overflow a reliable
+// packet. Mark just those packets to restore the same defaults as a quick step.
+export const fitPose = raw => raw.length <= 420 ? raw : shorten(raw).replace('{', '{"q":1,')
 // Steps can overtake each other. Their clock starts anew every 100 seconds, so after a long rest, or
 // after a cut that a link may survive for 75, it would take new ones for old.
 const overtaken = (t, last, now) => !!last && t !== last.t && now - last.at < 20000 && (last.t - t + 100000) % 100000 < 20000
@@ -330,7 +356,11 @@ const overtaken = (t, last, now) => !!last && t !== last.t && now - last.at < 20
 // came. Otherwise they would not see what somebody holds.
 export function passOn(raw, pose = readPosition(raw)) {
   if (!pose) return
-  const sent = JSON.parse(raw), { fish, bend, floatX, floatZ, sparkler, reaching, t, breakfast, breakfastDay, ...out } = pose
+  const sent = JSON.parse(raw), { fish, bend, floatX, floatZ, sparkler, reaching, t, breakfast, breakfastDay,
+    tapes, gear, shoes, gloves, gaiters, padded, ...out } = pose
+  const g = gearMark(pose)
+  if (g) out.g = g
+  if (tapes) out.eating = true
   if (breakfastDay) out.b = breakfastDay * 4 + breakfast
   for (const key of ['can', 'cracker', 'finds', 'food', 'line', 'use', 'cycle', 'top', 'bottom']) if (key in out) out[key] = sent[key]
   if (pose.pot) {
@@ -344,9 +374,10 @@ export function passOn(raw, pose = readPosition(raw)) {
 // crouch depth or a burning fuse must not consume the extra action packet.
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'woken', 'ride', 'heels', 'disc', 'lean',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'line', 'fish',
-  'eating', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'receiver', 'watchTier', 'dial', 'up', 'hold', 'torch',
+  'eating', 'left', 'tapes', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'receiver', 'watchTier', 'dial', 'up', 'hold', 'torch',
   'canvas', 'top', 'bottom', 'hat', 'helmet', 'packedHelmet', 'pc', 'hid', 'sore', 'busy', 'breakfast', 'breakfastDay']
 function changedAction(a, b) {
+  if (gearMark(a) !== gearMark(b)) return true
   // A sled turns under whoever sits on it, so only sitting down and getting up count.
   if (!!a.cast !== !!b.cast || a.cycle?.id !== b.cycle?.id) return true
   if ((a.crouch >= .55) !== (b.crouch >= .55) || !!a.sparkTime !== !!b.sparkTime || (a.seatYaw == null) !== (b.seatYaw == null)) return true
@@ -1349,11 +1380,11 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (data.startsWith('throw ')) {
           const origin = link.ready && readPosition(data.slice(6))
           const { speed } = origin ? JSON.parse(data.slice(6)) : {}
-          if (speed > 0 && speed <= 30) origin.speed = speed
+          if (Number.isFinite(speed) && speed > 0 && speed <= 30) origin.speed = speed
           if (origin && !(host && Date.now() < link.throws?.get(source))) {
             link.throws ??= new Map()
             link.throws.set(source, Date.now() + 140)
-            if (host) broadcast('throw ' + JSON.stringify(origin), source, true)
+            if (host) broadcast('throw ' + fitPose(passOn(data.slice(6), origin)), source, true)
             onThrow?.(origin, number(source))
           }
           return
@@ -1696,7 +1727,9 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       } else if (room.links.get(0)?.ready) room.tvRequests.set(channel, on)
     },
     throwSnowball(aim) {
-      if (room?.links.size) broadcast('throw ' + JSON.stringify({ ...sample(), ...(aim && { yaw: round(aim.yaw), pitch: round(aim.pitch), speed: round(aim.speed) }) }), 0, true)
+      if (!room?.links.size) return
+      const origin = { ...sample(), ...(aim && { yaw: round(aim.yaw), pitch: round(aim.pitch), speed: round(aim.speed) }) }
+      broadcast('throw ' + fitPose(JSON.stringify(origin)), 0, true)
     },
     point(at) {
       if (room?.links.size) broadcast('point ' + writePoint(at), 0, true)

@@ -507,8 +507,18 @@ const allowedMode = mode => viewMode(mode, onFoot(), canMap())
 const modesNow = () => modes.filter(([id]) => allowedMode(id) === id)
 const seasonIcons = [Sprout, Sun, Leaf, Snowflake]
 const home = () => (compact() ? [1130, 261, -2.89, 0.54, 882, 2] : [1095, 125, -2.85, 0.43, 715, 4])
+// Step sampling and action detection can both ask in the same frame.
+// Resolve visible clips only after the pocket has changed.
+let gearRevision, visibleGear
 const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() ? bag.shoes : undefined },
   get hat() { return bag.hat },
+  get gear() {
+    if (gearRevision !== bag.revision) {
+      visibleGear = bag.wornTools()
+      gearRevision = bag.revision
+    }
+    return visibleGear
+  },
   get lightGrade() { return bag.craftGrade('light') },
   get poleGrade() { return bag.craftGrade('pole') },
   get finsGrade() { return bag.craftGrade('fins') },
