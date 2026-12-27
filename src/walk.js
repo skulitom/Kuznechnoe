@@ -49,9 +49,9 @@ import { cornerObstacles, cornerShops, hotel, serviceHouse, vergeObstacles } fro
 import { hallId, pineRoadObstacles } from './pineRoadPlan.js'
 import { shelterObstacles } from './entrancePlan.js'
 import { urns } from './bins.js'
-import { railStop, stopSign, returnSign, railSigns, bendPriority, plotScreens, porch as bendPorch } from './railBendPlan.js'
+import { railStop, stopSign, returnSign, platformHeight, railSigns, bendPriority, plotScreens, porch as bendPorch } from './railBendPlan.js'
 import { vergeRail, spanFeet } from './crossingYard.js'
-import { centreRoofs, centreFences, centrePlatforms, waysideCross } from './centrePlan.js'
+import { centreRoofs, centreFences, centrePlatforms, centreLift, forestStop, waysideCross } from './centrePlan.js'
 import { signalFoot, wirePosts } from './railFootpath.js'
 import { forkPosts } from './pondFork.js'
 import { culvertInlet } from './shoreline.js'
@@ -258,8 +258,8 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     else if (id !== 138473108 && id !== 721857925 && !isShkolnayaHouse(id) && !isAlmazHouse(id) && !isGardenStreetHouse(id) && !isMiddleHome(id) && !isLadozhskayaHouse(id) && !isRedrawn(id) && id !== kioskId && id !== restHouseId && !cornerShops.has(id)) index({ ring: p, house: true })
   }
   if (hasStation) {
-    for (const ring of shelterObstacles(railStop, stopSign)) index(ring)
-    for (const { ring } of [...railSigns, returnSign, bendPriority]) index(ring)
+    for (const part of shelterObstacles(railStop, [stopSign, returnSign], terrain, platformHeight)) index(part)
+    for (const { ring } of [...railSigns, bendPriority]) index(ring)
     for (const { ring } of urns) index({ ring, height: .6 })
     for (const { ring } of plotScreens) index({ ring, height: 1.86 })
     index(bendPorch.ring)
@@ -274,11 +274,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     for (const { ring } of centreRoofs) index(ring)
     for (const { ring } of centreFences) index({ ring, height: 1.05 })
     for (const { stop, pole } of centrePlatforms) {
-      for (const ring of shelterObstacles(stop, pole)) index(ring)
+      for (const part of shelterObstacles(stop, [pole], terrain, centreLift, stop === forestStop ? centreLift : 0)) index(part)
     }
     index(waysideCross.ring)
     for (const p of [
-      ...easternObstacles(),
+      ...easternObstacles(terrain),
       ...centralObstacles(),
       basin,
       ...potRings,
@@ -342,8 +342,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (hasStadium) low = Math.min(low, stadiumLid(x, z, feet, radius))
     const parts = hanging.get(cell(x) * 256 + cell(z))
     if (parts) for (const b of parts) {
-      if (feet > b.to || low <= b.underside || x < b.west || x > b.east || z < b.north || z > b.south) continue
-      if (inside(b.p, x, z) || nearWall(b.p, x, z, Math.min(.15, radius))) low = b.underside
+      if (feet > b.to || x < b.west || x > b.east || z < b.north || z > b.south) continue
+      const r = Math.min(.15, radius)
+      if (!inside(b.p, x, z) && !nearWall(b.p, x, z, r)) continue
+      low = Math.min(low, typeof b.underside === 'function' ? b.underside(x, z, feet, r) : b.underside)
     }
     return low
   }

@@ -334,7 +334,7 @@ export function localFloor(x, z, h) {
   }
   return h
 }
-export function easternObstacles() {
+export function easternObstacles(terrain) {
   const rect = (u, v, w, d) => site(...market.point(u, v), w, d, market.a).ring
   const bankRail = (u, v, w, d) => ({
     ring: site(...wing.point(u, v), w, d, wing.a).ring,
@@ -361,7 +361,7 @@ export function easternObstacles() {
     site(...centre, 1.39, 1.45, 0.12).ring,
     site(1479.51, -89.62, 1.875, 0.56, 0.12).ring,
     flags.ring,
-    ...stopObstacles(),
+    ...stopObstacles(terrain),
     ...mastObstacles(),
     rect(4.04, 1.39, 0.711, 1.46),
     rect(20.86, 1.097, 1.82, 2.091),

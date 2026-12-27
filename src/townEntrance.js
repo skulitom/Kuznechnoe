@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { paving } from './paving.js'
-import { stopPad, stopPole, stopBay, stopShelter, townSign, signLegs } from './entrancePlan.js'
+import { stopPad, stopPole, stopBay, stopShelter, townSign, signLegs, arch, braces, grille, sidePosts, stopPlate } from './entrancePlan.js'
 import { onTrim } from './spatialBatches.js'
 
 // Bent rod lettering. Each stroke has its own tangent at the weld, so
@@ -285,11 +285,11 @@ export function shelter(
   const { local: p, box } = frame(x, H(x, z) + lift, z, a)
   const panel = galvanized ? 0x92999b : 0x296448,
     trim = galvanized ? 0x60696c : 0x294d40
-  for (const u of [-1.88, 1.88]) {
+  for (const u of sidePosts) {
     for (const v of [-0.766, 0.76]) box(u, 0.965, v, 0.072, 2.79, 0.072, trim)
     box(u, 0.207, 0, 0.049, 1.021, 1.521, panel)
-    for (const h of [0.755, 1.98, 2.264]) box(u, h, 0, 0.075, 0.049, 1.536, trim)
-    for (let i = -4; i <= 4; i++) box(u, 1.389, i * 0.151, 0.02, 1.24, 0.02, panel)
+    for (const h of braces) box(u, h, 0, 0.075, 0.049, 1.536, trim)
+    for (const v of grille) box(u, 1.389, v, 0.02, 1.24, 0.02, panel)
   }
   for (let j = -1; j <= 1; j++) {
     const u = j * 1.246
@@ -300,8 +300,8 @@ export function shelter(
   for (const u of [-1.37, 0, 1.37]) box(u, 0.084, -0.337, 0.074, 0.74, 0.41, trim)
   for (let j = 0; j < 4; j++) box(0, 0.464, -0.512 + j * 0.126, 3.27, 0.064, 0.11, 0x926341)
   for (const y of [0.698, 0.856, 0.991]) box(0, y, -0.598, 3.27, 0.105, 0.044, 0x9a6b44)
-  const edge = (u, i) => p(u, 2.315 + Math.sin((Math.PI * i) / 12) * 0.38, -0.977 + (2.084 * i) / 12)
-  for (let i = 0; i < 12; i++) {
+  const edge = (u, i) => p(u, ...arch[i])
+  for (let i = 0; i < arch.length - 1; i++) {
     const corners = [edge(-2, i), edge(-2, i + 1), edge(2, i + 1), edge(2, i)]
     tops.face(corners, galvanized ? 0x99a4aa : 0x668273)
     for (const u of [-2, -0.64, 0.64, 2]) rod(edge(u, i), edge(u, i + 1), 0.035, trim)
@@ -314,7 +314,7 @@ export function shelter(
     const metal = 0x868884
     rod(q(0, -0.35, 0), q(0, 3.096, 0), 0.036, metal)
     b(0, -0.064, 0, 0.18, 0.273, 0.18, 0x66615a)
-    b(0, 2.805, 0.038, 0.711, 1.01, 0.043, metal)
+    b(...stopPlate, metal)
     if (!sign.paired) for (const y of [2.5, 3.094]) {
       b(0, y, 0.009, 0.63, 0.069, 0.037, 0x6b716e)
       for (const u of [-0.26, 0.26]) b(u, y, -0.014, 0.024, 0.024, 0.019, 0x404546)
