@@ -1,4 +1,5 @@
-import { panelRun, recessed, loggias } from './terracePlan.js'
+import { panelRun, recessed } from './terracePlan.js'
+import { terraceBalcony } from './terraceBalconies.js'
 import { photoPlane, photoWall } from './projection.js'
 import { pierced } from './shopKit.js'
 
@@ -32,96 +33,6 @@ const wallSamples = [
     [537, 383],
     [451, 370],
   ],
-]
-const glazing = [
-  [
-    [98, 110],
-    [221, 136],
-    [221, 188],
-    [98, 165],
-  ],
-  [
-    [96, 220],
-    [218, 238],
-    [218, 290],
-    [96, 271],
-  ],
-  [
-    [229, 449],
-    [332, 458],
-    [332, 506],
-    [229, 498],
-  ],
-  [
-    [104, 548],
-    [213, 551],
-    [213, 597],
-    [104, 594],
-  ],
-  [
-    [642, 325],
-    [716, 337],
-    [716, 376],
-    [642, 369],
-  ],
-  [
-    [228, 552],
-    [331, 555],
-    [331, 600],
-    [228, 598],
-  ],
-  [
-    [228, 241],
-    [332, 257],
-    [332, 306],
-    [228, 292],
-  ],
-  [
-    [230, 346],
-    [329, 359],
-    [329, 403],
-    [230, 396],
-  ],
-  [
-    [561, 214],
-    [636, 229],
-    [636, 269],
-    [561, 256],
-  ],
-  [
-    [563, 309],
-    [637, 320],
-    [637, 363],
-    [563, 352],
-  ],
-  [
-    [560, 575],
-    [638, 577],
-    [638, 614],
-    [560, 614],
-  ],
-  [
-    [98, 325],
-    [217, 336],
-    [217, 386],
-    [98, 373],
-  ],
-]
-// Ground floor first. Original dark timber enclosures at 12 are sparse.
-// Keep the clear gaps in the loggias and avoid repeating dish shadows.
-const panes = [
-  [3, 11, 11, 1, 0],
-  [5, 2, 7, 6, -1],
-  [10, -1, 9, 9, 8],
-  [-1, 2, 4, 4, 5],
-  [-1, -1, -1, 8, -1],
-  [-1, 6, 7, -1, 9],
-  [-1, 1, 0, -1, -1],
-  [4, -1, 5, 8, 6],
-  [-1, 4, -1, 7, -1],
-  [6, -1, 1, 5, 4],
-  [-1, -1, -1, 1, 6],
-  [0, 1, 4, -1, -1],
 ]
 export function terraceHomes(side, skin) {
   const { id, L, angle, box, local, at, image, shadow, tube, entry, rect, doors, eaves } = side
@@ -318,72 +229,7 @@ export function terraceHomes(side, skin) {
         sill(u, y + 0.736, w * 0.69)
         continue
       }
-      box(u, y + 1.504, 0.047, w - 0.022, 2.82, 0.097, 0x746f65)
-      image(2 + k, u, y + 0.718, 2.405, 1.746, 0.111)
-      const edge = ten ? d - 0.09 : d + 0.053
-      box(u, y, edge / 2, w, 0.159, edge, 0x939189)
-      box(u, y + (ten ? 0.665 : 0.551), d - 0.022, w, ten ? 0.792 : 1.018, 0.147, trim)
-      wall(
-        2,
-        k % 2
-          ? [
-              [97, 382],
-              [211, 395],
-              [211, 427],
-              [97, 416],
-            ]
-          : [
-              [231, 302],
-              [330, 316],
-              [330, 350],
-              [231, 338],
-            ],
-        u - w / 2,
-        w,
-        y + (ten ? 0.31 : 0.033),
-        y + 1.057,
-        d + 0.064,
-      )
-      sill(u, y + 1.053, w, d + 0.038)
-      if (ten) {
-        // No. 10. The arch dies into the underside of the slab. End the
-        // slab here so a straight concrete lip never crosses the opening.
-        const arch = (k, high) =>
-          local(
-            u + w * (k / 12 - 0.5),
-            y + (high ? 0.31 : 0.237 * Math.sin((k * Math.PI) / 12) - 0.033),
-            d + 0.072,
-          )
-        const foot = (j, h = -0.0795) => local(u + w * (j / 12 - 0.5), y + h, edge)
-        for (let k = 0; k < 12; k++) {
-          side.solid.face([arch(k, false), arch(k + 1, false), arch(k + 1, true), arch(k, true)], trim)
-          side.solid.face([arch(k, false), foot(k), foot(k + 1), arch(k + 1, false)], 0x7f766f)
-        }
-        side.solid.face([foot(0, 0.0795), foot(0, 0.31), foot(12, 0.31), foot(12, 0.0795)], 0x908e83)
-        side.solid.face([foot(0, 0.31), arch(0, true), arch(12, true), foot(12, 0.31)], trim)
-        if (!recessed(i - 1)) side.solid.face([foot(0), arch(0, false), arch(0, true), foot(0, 0.31)], trim)
-        if (!recessed(i + 1)) side.solid.face([foot(12), foot(12, 0.31), arch(12, true), arch(12, false)], trim)
-      }
-      const sample = panes[loggias.indexOf(i)][n]
-      const open = grey ? sample < 0 : (i * 3 + n * 5) % 7 < 4
-      if (!open) {
-        const t = grey ? sample : (i * 3 + n * 11) % glazing.length
-        // Glazing fits between the webs and under the slab. On No. 10
-        // the frames stand back behind the arch, on a wider bottom rail.
-        const span = right - left - 0.11, mid = (left + right) / 2
-        const z = ten ? edge - 0.043 : d + 0.008
-        const timber = t === 2, paint = timber ? 0x6c4937 : trim
-        wall(2, glazing[t], mid - span / 2, span, y + 1.059, y + pitch - 0.071, z, 3, 2)
-        box(mid, y + pitch - 0.104, z, span, 0.066, 0.084, paint)
-        if (ten) box(mid, y + 1.076, d - 0.094, span, 0.076, 0.172, paint)
-        for (let b = 0; b < 5; b++)
-          box(mid + (span - 0.046) * (b / 4 - 0.5), y + 1.921, z + 0.019, 0.046, 1.742, 0.061, paint)
-        if (timber) box(mid, y + 2.38, z + 0.021, span, 0.057, 0.065, paint)
-      } else {
-        for (let a = 0; a < 4; a++) box(u - w * 0.354 + a * w * 0.233, y + 1.183, d, 0.027, 0.266, 0.035, dark)
-        box(u, y + 1.308, d, w, 0.048, 0.047, 0x726e68)
-      }
-      if (n === 4) box(u, top, d * 0.5, w, 0.143, d + 0.081, 0x88847b)
+      terraceBalcony(side, { i, n, k, u, w, y, pitch, d, left, right, ten, grey, wall, sill })
     }
     if (i === 1 || i === 5 || i === 10) {
       const h = (i === 1 ? 4 : 2) * pitch + 1.74

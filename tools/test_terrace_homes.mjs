@@ -21,7 +21,7 @@ for (const [id, ring] of town.buildings) {
     if (run?.face !== 'flats') continue
     const c = Math.cos(angle), s = Math.sin(angle)
     const at = (u, d) => H(x + c*u - s*d, z + s*u + c*d) - base
-    const boxes = [], rods = [], faces = [], glass = []
+    const boxes = [], rods = [], faces = [], glass = [], doors = []
     terraceHomes({
       id, angle, L, at, rect, eaves: easternHeights.get(id),
       local: (u, y, d) => new Vector3(x + u, y, z + d),
@@ -29,13 +29,16 @@ for (const [id, ring] of town.buildings) {
         assert.ok(w > 0 && h > 0 && depth > 0)
         boxes.push({ u, y, d, w, h, depth, lo: y - h / 2, hi: y + h / 2, out: d + depth / 2 })
       },
+      brickWindow(u, n, width, low, head, d, sign) {
+        doors.push({ u, n, width, low, head, d, sign })
+      },
+      loggiaWindow(u, n, width, low, head, d, cell) {
+        glass.push({ x: u - width / 2, end: u + width / 2, u, n, width, low, head, d, cell })
+      },
       shadow() {}, image() {}, tube: (...args) => rods.push(args),
       solid: { face: pts => faces.push(pts.map(p => p.sub(new Vector3(x, 0, z)))) },
-    }, { add: point => {
-      const a = point(0, 1), b = point(1, 0)
-      if (a.z - z > 1 && b.y - a.y > 1.5) glass.push({ x: a.x - x, end: b.x - x, head: b.y, d: a.z - z })
-    } })
-    fronts.push({ id, run, w: L / run.count, at, boxes, faces, rods, glass })
+    }, { add() {} })
+    fronts.push({ id, run, w: L / run.count, at, boxes, faces, rods, glass, doors })
   }
 }
 
@@ -60,15 +63,62 @@ test('all 48 loggias have a continuous support down to the actual slope and a ro
   assert.equal(bays, 48)
 })
 
-test('each enclosed bay fits between the concrete cheeks with a head rail over the photographed glass', () => {
+test('the 240 balcony openings keep the mix of timber, white glazing and open rails on each building', () => {
+  for (const id of terraces.keys()) {
+    const walls = fronts.filter(side => side.id === id)
+    const silver = id === 39472082 || id === 170846912
+    const windows = walls.flatMap(side => side.glass)
+    assert.equal(windows.length, silver ? 38 : 27)
+    assert.equal(windows.filter(g => g.cell === 1).length, silver ? 2 : 4)
+    for (const { run, w, glass, doors } of walls) {
+      for (let j = 0; j < run.count; j++) {
+        const stack = [...glass, ...doors].filter(p => Math.floor(p.u / w) === j)
+        const bays = recessed(run.first + j) ? [0, 1, 2, 3, 4] : []
+        assert.deepEqual(stack.map(p => p.n).sort(), bays)
+      }
+    }
+  }
+})
+
+test('each enclosure fits between the concrete cheeks with a head rail and a post on each divider', () => {
   for (const { boxes, glass } of fronts) {
     assert.ok(glass.length)
     for (const pane of glass) {
       for (const edge of [pane.x, pane.end])
         assert.ok(boxes.some(b => b.h > 14 && near(Math.abs(edge - b.u), b.w / 2)))
-      assert.ok(boxes.some(b => near(b.hi, pane.head) && near(b.d, pane.d) && near(b.w, pane.end - pane.x)))
+      assert.ok(boxes.some(b => near(b.hi, pane.head) && near(b.d, pane.d) && near(b.w, pane.width)))
+      assert.ok(boxes.some(b => b.lo <= pane.low && b.hi > pane.low && near(b.w, pane.width) &&
+        b.out - b.depth < pane.d && b.out > pane.d))
+      const lights = [4, 5, 3, 5][pane.cell]
+      assert.ok(lights && pane.d > 1 && pane.head - pane.low > 1.5)
+      for (let i = 1; i < lights; i++) {
+        const post = pane.x + i * pane.width / lights
+        assert.ok(boxes.some(b => near(b.u, post) && near(b.lo, pane.low) && near(b.hi, pane.head) &&
+          b.out - b.depth < pane.d && b.out > pane.d))
+      }
     }
   }
+})
+
+test('the 110 open balconies have a door down to the slab and a sill clear of the narrow sash', () => {
+  let count = 0
+  for (const { run, w, doors, boxes } of fronts) {
+    for (const { u, n, width, low, head, d, sign } of doors) {
+      const bay = run.first + Math.floor(u / w)
+      assert.equal(sign, bay % 2 ? 1 : -1)
+      const leaf = .35 * width, door = u + sign * (width - leaf) / 2
+      const y = .91 + n * 2.866
+      const slab = boxes.find(b => near(b.h, .159) && near(b.y, y) && Math.abs(b.u - u) < .1)
+      assert.ok(slab && d > 0 && d < .1)
+      assert.ok(boxes.some(b => near(b.u, door) && near(b.w, leaf) && near(b.lo, slab.hi) && near(b.hi, low)))
+      assert.ok(boxes.some(b => near(b.u, door - sign * leaf / 2) && near(b.lo, slab.hi) && near(b.hi, head)))
+      assert.ok(boxes.some(b => near(b.hi, low) && near(b.u, u - sign * leaf / 2) &&
+        b.w > width - leaf && b.w < width - leaf + .08 && b.out > d))
+      assert.ok(boxes.some(b => near(b.u, u) && b.w > width && near(b.y, y + 1.308) && b.d > 1.2))
+      count++
+    }
+  }
+  assert.equal(count, 110)
 })
 
 test('the curved soffits at No. 10 meet the slab underside along the whole span', () => {

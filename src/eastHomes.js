@@ -145,7 +145,7 @@ export function eastHomes(scene, assets, rod, steps, canvas, Batch) {
     const data = { ...side, surface, wall, tile, tube, pipe, entry, rect, forward: Math.cos(angle) > 0 }
     if (schoolRow.has(id)) schoolHomes({ ...data, ...tiled.brickWindows(data) }, schoolSkin)
     else if (id === 23984016) tradingBlock({ ...data, ...tiled.brickWindows(data) }, terraceSkin)
-    else if (terraces.has(id)) terraceHomes(data, terraceSkin)
+    else if (terraces.has(id)) terraceHomes({ ...data, ...tiled.brickWindows(data) }, terraceSkin)
     else if (id === 75039773) yubileynaya({ ...data, ...tiled.brickWindows(data), tilePanel: tiled.panels(data).tile }, four, steps)
     else if (id === wingId) tiled.wall(data)
     else if (tiledEnd(id, L)) tiled.end(data)
