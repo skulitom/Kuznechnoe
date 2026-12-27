@@ -50,8 +50,8 @@ const widths = { I: 4, '.': 4, '’': 4, ' ': 8, Ж: 13, Ы: 12, Ю: 13, W: 12, 
 const advance = c => widths[c] ?? 10
 
 export function scribble(g, id, words) {
-  const pale = id === 'seat' || id === 'june'
-  const ink = pale ? '#fff2cf' : '#1d2027', accent = pale ? '#ffbd86' : '#872b20'
+  const [ink, accent] = id === 'knock' ? ['#1d2027', '#872b20']
+    : id === 'line' ? ['#c4b99c', '#db9164'] : ['#fff2cf', '#ffbd86']
   g.lineCap = g.lineJoin = 'round'
   function trace(d, colour, width) {
     const path = new Path2D(d)

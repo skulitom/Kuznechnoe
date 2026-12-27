@@ -8,7 +8,8 @@ const walls = {
   grocery: [806.228, 1007.452, 2.2175], market: [1320.086, 12.942, .8446], hut: [-805.055, -1537.724, -.2547], shed: [-799.872, -1533.781, -.2553],
   boxes: [1212.316, 86.686, -.3805], landing: [1211.061, 89.282, 2.7611],
   tickets: [798.933, 1071.335, 2.1857],
-  hall: [...powerHouse.point(13.5, 1.95), Math.PI - angle],
+  // Clear of the battery door at 14.2, on the green paint below the whitewash.
+  hall: [...powerHouse.point(12.45, 1.95), Math.PI - angle],
   everest: [-60.8286, -263.7483, -.9307],
   duty: [...powerHouse.point(4.78, room.front), Math.PI - angle],
   yard: [...powerPoint(-1.65, -.051), Math.PI - powerEntry.angle],
@@ -36,7 +37,7 @@ export const scribbles = [
     words: ['Я спрятал ложку./Всё равно стучит./Два раза.', 'I hid the spoon./It still taps./Twice.'] },
   { id: 'seat', ...onWall('tickets', -1.18), y: 12.5,
     words: ['Я ехал один./Мы оба сидели/на моём месте.', 'I rode alone./We both sat/in my seat.'] },
-  { id: 'line', ...onWall('hall', 0), y: level + 1.54,
+  { id: 'line', ...onWall('hall', 0), y: level + 1.19,
     words: ['Здесь утро./В трубке ночь./Я там сплю.', 'Morning here./Night on the line./I’m asleep there.'] },
   { id: 'june', ...onWall('shed', .1), y: 45.7,
     words: ['Я сжёг июнь./В пепле опять/четырнадцатое.', 'I burned June./Found the 14th/in the ashes.'] },
