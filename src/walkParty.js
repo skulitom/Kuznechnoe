@@ -15,7 +15,7 @@ import { skies, periods, events } from './conditions.js'
 import { partySize } from './partyPlayers.js'
 import { blastCooldown } from './quarry.js'
 import { canPickUp, passes, readThing, writeThing } from './tossPlan.js'
-import { signs } from './pals.js'
+import { palReach, signs } from './pals.js'
 import { signalGrade } from './catSignal.js'
 import { validTrail } from './tishkaCase.js'
 import { readAid } from './aidTogether.js'
@@ -440,9 +440,23 @@ const settled = 1300
 // The name each television of the flat has in a message.
 const channels = { tv: 'study', lounge: 'lounge' }
 
+// The two bags interpret the offer. The host checks the envelope, the
+// players' identities and their reach without unpacking either bag.
+function readHandoff(text, show) {
+  if (typeof text !== 'string' || !text || text.length > (show ? 180 : 400) || /[\x00-\x1f]/.test(text)) return
+  if (show) return { near: true }
+  const [, what, token, body] = /^(ask|ready|send|done|no|cancel) ([0-9a-f]{16})(?: (.+))?$/.exec(text) ?? []
+  if (!what || (what !== 'no' && !!body !== (what === 'ask'))) return
+  // Once a bag has paid, the other one must be able to accept or reject
+  // the delivery even if somebody has stepped away in the meantime.
+  return { what, token, near: what === 'ask' || what === 'ready' }
+}
+const inReach = (a, b) => a && b && a.busy !== 'away' && b.busy !== 'away' &&
+  Math.hypot(a.x - b.x, a.z - b.z) <= palReach && Math.abs(a.y - b.y) <= 1.1
+
 // Guests only connect to the host. The host assigns slots, validates each
 // message and relays it to the rest of the group without echoing the sender.
-export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSound, onSign, onAid, onPoint, onBeacon, onThrow, onPaint, nextPaint, onSketch, nextSketch, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onWalked, walkedNews, onTrail, trailNow, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, onDawn, watchNow, onWatch, clock,
+export function walkParty({ makePeer, loadPeer, sample, receive, removed, changed, onWave, onSound, onSign, onAid, onHandoff, onShowHandoff, onPoint, onBeacon, onThrow, onPaint, nextPaint, onSketch, nextSketch, onBlast, onLightning, darkness, onDark, onRocket, planted, onPlanted, onCracker, worn, onWorn, named, onNamed, onSay, onRope, ropeNews, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onItems, tvTime, onTV, conditions, onConditions, onFire, fireNews, onHeavy, heavyNow, onAngel, angelNews, onSummit, summitNews, onWalked, walkedNews, onTrail, trailNow, onTea, teaNow, onHome, homeNow, onDoor, onDoors, doorsNow, onCats, onWays, onOld, onHeir, onDawn, watchNow, onWatch, clock,
   // Most people just close the tab. After so long without the host, the friend with the lowest
   // number leads on, and after a quarter as long again the next one.
   calm = 25000 }) {
@@ -656,12 +670,43 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
   }
   // Only the two walkers concerned need the exchange. A guest goes via
   // the host, who supplies the actual source just as for ordinary steps.
-  function sendAid(text, to, source = 0) {
+  function sendTo(text, to, source = 0, pose) {
     if (!room || to === number(room.slot)) return false
     const link = room.links.get(room.host ? room.faces.indexOf(to) : 0)
     if (!link?.ready || !link.conn.open) return false
+    if (pose) {
+      sendPose(link, JSON.stringify(pose), Date.now())
+      if (!link.conn.open) return false
+    }
     link.conn.send(source ? 'from ' + source + ' ' + text : text)
-    return true
+    return !!link.conn.open
+  }
+  // Only onlookers need the separate gesture. They never receive the
+  // offer, its token or the receipt through the game message handler.
+  function showOthers(text, to, source) {
+    const data = 'show ' + to + ' ' + text
+    let sent = false
+    for (const { id, ready, conn } of room.links.values()) {
+      if (!ready || id === source || number(id) === to || !conn.open) continue
+      conn.send(source ? 'from ' + source + ' ' + data : data)
+      sent ||= !!conn.open
+    }
+    if (source && to !== number(0)) onShowHandoff?.(text, number(source), to)
+    return sent
+  }
+  function handoff(to, text, show = false) {
+    if (room?.state !== 'connected' || !Number.isInteger(to) || !room.seenAt.has(to) || to === number(room.slot)) return false
+    const note = readHandoff(text, show)
+    if (!note || show && room.seenAt.size < 2) return false
+    const pose = sample(), place = room.faces.indexOf(to)
+    if (note.near) {
+      const link = room.links.get(room.host ? place : 0)
+      if (!link?.ready || !link.conn.open || link.conn.silent || room.ways?.includes(place + 'w')) return false
+      if (!inReach(pose, room.seenAt.get(to))) return false
+    }
+    if (show && room.host) return showOthers(text, to, 0)
+    const data = (show ? 'show ' : 'handoff ') + to + ' ' + text
+    return sendTo(data, to, 0, pose)
   }
   // Pass the session a refresh interrupted to carry on with it.
   async function start(code, before) {
@@ -686,7 +731,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     status(before ? 'returning' : 'connecting')
     // Friends stay in sight while everybody finds each other again. Whoever does not turn up then
     // is gone after all.
-    const seenAt = new Map()
+    const seenAt = r.seenAt = new Map()
     function show(pose, first, place) {
       r.seen.add(number(place))
       seenAt.set(number(place), pose)
@@ -1221,9 +1266,41 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
             link.aidAt = now
             if (link.aidLeft < 1) return
             link.aidLeft--
-            if (note.to !== number(0)) return sendAid(data, note.to, source)
+            if (note.to !== number(0)) return sendTo(data, note.to, source)
           }
           if (note.to === number(r.slot)) onAid?.(note.what, number(source), note.token)
+          return
+        }
+        if (data.startsWith('handoff ') || data.startsWith('show ')) {
+          const [, kind, target, text] = /^(handoff|show) ([0-3]) (.+)$/.exec(data) ?? []
+          const show = kind === 'show', to = +target, from = number(source)
+          const note = link.ready && readHandoff(text, show)
+          if (!note || from === to) return
+          if (host) {
+            const place = r.faces.indexOf(to), other = r.links.get(place)
+            if (place && (!other?.ready || !other.conn.open)) {
+              // They left after accepting but before we could pass it on.
+              if (note.what === 'send') sendTo('handoff ' + from + ' no ' + note.token, from, place)
+              return
+            }
+            if (note.near) {
+              if (!link.pose || other?.conn.silent || !inReach(JSON.parse(link.pose), place ? seenAt.get(to) : sample())) return
+              const now = Date.now()
+              link.offers = Math.min(8, (link.offers ?? 8) + (now - (link.offeredAt ?? now)) / 250)
+              link.offeredAt = now
+              if (link.offers < 1) return
+              link.offers--
+            }
+            if (show) return showOthers(text, to, source)
+            if (place) {
+              // The reliable action can overtake a pose waiting for the next relay tick.
+              relay(other, { id: source, step: link.step, t: link.t, order: link.order, hasty: false })
+              return sendTo(data, to, source)
+            }
+          }
+          if (show) {
+            if (to !== number(r.slot) && seenAt.has(from) && seenAt.has(to)) onShowHandoff?.(text, from, to)
+          } else if (to === number(r.slot)) onHandoff?.(text, from)
           return
         }
         // Only the host sees to it that nobody does these too often. What it let
@@ -1964,8 +2041,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     },
     aid(what, to, token) {
       const text = 'aid ' + what + ' ' + to + ' ' + token
-      return !!(story() && Number.isInteger(to) && readAid(text) && sendAid(text, to))
+      return !!(story() && Number.isInteger(to) && readAid(text) && sendTo(text, to))
     },
+    handoff: (to, text) => handoff(to, text),
+    showHandoff: (to, text) => handoff(to, text, true),
     wave: () => broadcast('wave'),
     sound: cue => broadcast('cue ' + cue),
     say: text => broadcast('say ' + cleanWords(text), 0, true),
