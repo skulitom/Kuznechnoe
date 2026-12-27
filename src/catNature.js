@@ -6,6 +6,9 @@ import { raining } from './conditions.js'
 import { treats } from './cookPlan.js'
 import { rodId } from './fishPlan.js'
 
+// The diary describes the same milestones as the cats on the street.
+export const recognition = 21, sprigTrust = 42, regularMeals = 2
+
 export const natures = Object.fromEntries([
   // Ryzhik meets everybody at the shop door and walks along for a while.
   ['Ryzhik', .95, .9, .35, 1, 'rolled', 135],

@@ -144,3 +144,29 @@ test('a wall, a scare, or a withdrawn helping stops the neighbour’s feeding vi
     assert.ok(!dish.eaten)
   }
 })
+
+test('a guest records only completed encounters in their own diary without steering the host’s cat', () => {
+  let saved
+  const journal = () => pocket(undefined, () => ({ getItem: () => saved, setItem: (_, v) => { saved = v } }), null)
+  const { pets, s } = street(0)
+  const bag = journal()
+  pets.explore({ trust: bag.catTrust })
+  s.z = home.z + 1.3
+  s.pitch = .6
+  const guest = seconds => {
+    for (let i = 0; i < seconds / dt; i++) pets.step(s, dt, [], false)
+  }
+  assert.ok(pets.pet(s, flat, 'sosiski'))
+  s.pitch = .1
+  guest(1)
+  assert.equal(bag.catTrust.meal(home.name), undefined)
+  s.pitch = .6
+  assert.ok(pets.pet(s, flat, 'sosiski'))
+  guest(5)
+  const record = journal().catTrust
+  assert.equal(record.meal(home.name).count, 1)
+  assert.equal(record.meal(home.name).when, 'daytime')
+  assert.equal(record.get(home.name), 22)
+  assert.equal(record.meal('Busya'), undefined)
+  assert.ok(!pets.roaming[0].away)
+})

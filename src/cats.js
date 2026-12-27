@@ -3,7 +3,7 @@ import { raining } from './conditions.js'
 import { inRange } from './disturbance.js'
 import { stepwise } from './frameBudget.js'
 import { birchSprig, catLighting, catModel, petModel, strideLength, trotLength, turnRadius } from './catModel.js'
-import { acts, angling, carry, comfort, companions, dash, doze, fright, give, groom, interest, irritated, keen, lie, napSites, natures, nuzzle, offered, pastime, sees, sit, solitude, springs, stalk, startled, stretch, stretching, wash, welcome } from './catNature.js'
+import { acts, angling, carry, recognition, regularMeals, sprigTrust, comfort, companions, dash, doze, fright, give, groom, interest, irritated, keen, lie, napSites, natures, nuzzle, offered, pastime, sees, sit, solitude, springs, stalk, startled, stretch, stretching, wash, welcome } from './catNature.js'
 import { boxTime } from './catCarton.js'
 import { offerLasers } from './catLaser.js'
 import { catCall, cries, cryKinds, mouthAt } from './catVoice.js'
@@ -215,7 +215,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
   let territory = distancesFrom(exits, start)
   // What only the host decides needs no dice that everybody shares.
   const roll = given ?? Math.random
-  const c = living({ ...home, lighting: catLighting(), move, leave, told, follow: hear, petted, standing }, roll)
+  const c = living({ ...home, lighting: catLighting(), move, leave, told, follow: hear, petted, rememberPet, standing }, roll)
   let link, direction, along, remaining, rest, close, speed, yawRate
   // Friends on one walk count along, so their cats choose the same way.
   let choices = Math.floor(1e6 * Math.random()), haste = 0, next
@@ -604,12 +604,15 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     if (k.mine) land.trust?.set(c.name, known.trust)
   }
   // Somebody has stroked it, or fed it. Even a shy one remembers that.
-  function petted(k, treat) {
+  function rememberPet(k, treat) {
     remember(k, treat ? 22 : 7)
     if (treat && k?.mine && !c.low && !land.iced?.(c.x, c.z)) {
       land.trust?.feed?.(c.name, c.x, c.z, sky.timeOfDay)
       nextMeal = 160
     }
+  }
+  function petted(k, treat) {
+    rememberPet(k, treat)
     scared = shy = 0
     if (!land.open || !k || led) return
     if (roll() < .35 + .5 * c.nature.chatty) {
@@ -790,7 +793,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
     if (!nextMeal && !regard && c.act === sit && !raining(sky.weather)) {
       nextMeal = 5
       const meal = land.trust?.meal?.(c.name)
-      if (meal?.count >= 2 && meal.when === sky.timeOfDay && distance(meal, c) < 20 &&
+      if (meal?.count >= regularMeals && meal.when === sky.timeOfDay && distance(meal, c) < 20 &&
           land.trust.get(c.name) > 0 && !land.thawed?.(meal.x, meal.z) &&
           !others.some(o => o !== c && distance(o, meal) < 1) && clear([c.x, c.z], [meal.x, meal.z])) {
         nextMeal = 210
@@ -809,7 +812,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
       const known = towards(k)
       // Familiar footsteps carry across a yard. Wait for the walker to
       // slow down, and check the whole approach before calling out.
-      const greeted = known.trust >= 21 && far > 5 && k.speed < 2 && c.act === sit &&
+      const greeted = known.trust >= recognition && far > 5 && k.speed < 2 && c.act === sit &&
         !raining(sky.weather) && !regard && far <= 14 + known.trust * .075
       const w = greeted ? { reach: 20, rate: 1.6 } : welcome(known, { still: k.still, crouch: k.p.crouch > .5, food })
       if (!w || far > w.reach || roll() > w.rate * dt || !reachable(k)) continue
@@ -818,7 +821,7 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
       call(k, interest(known, roll))
       if (greeted) {
         visit.recognised = true
-        if (known.trust >= 42 && !giftWait && !food && sky.season !== 3 && sky.weather === 'clear' &&
+        if (known.trust >= sprigTrust && !giftWait && !food && sky.season !== 3 && sky.weather === 'clear' &&
             (c.surface === 'grass' || c.surface === 'gravel') && roll() < .34) {
           visit.pickUp = 1.3
           giftWait = 180
@@ -1729,7 +1732,13 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
       else if (c.leave()) c.standing()
     }
     const here = s.mode === 'walk' && !s.target, people = watched(here ? [s, ...friends] : friends, s, dt)
-    if (content && lead) content.cat.petted(people.find(k => k.mine), !!content.treat)
+    if (content) {
+      const me = people.find(k => k.mine)
+      if (lead) content.cat.petted(me, !!content.treat)
+      // Visitors remember their own completed encounters. Only the leader
+      // chooses a response, a route or a call for the shared street cat.
+      else content.cat.rememberPet?.(me, !!content.treat)
+    }
     for (const c of all) {
       c.stroked = stroke?.cat === c
       c.alarm = lead && c.pending
