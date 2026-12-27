@@ -39,7 +39,9 @@ function section(draw, kit) {
       add(shape.scale(1, 1, depth), color, x, y, z, rz, rx, 0)
     },
     oval(color, x, y, z, w, h, d, rz = 0, rx = 0, ry = 0) {
-      add(new T.SphereGeometry(1, 8, 5).scale(w, h, d), color, x, y, z, rz, rx, ry)
+      const small = Math.max(w, h, d) < .05
+      const shape = new T.SphereGeometry(1, small ? 6 : 8, small ? 4 : 5)
+      add(shape.scale(w, h, d), color, x, y, z, rz, rx, ry)
     },
     profile(color, x, y, z, rows, columns = 12, power = 2.5, rz = 0, rx = 0, ry = 0) {
       add(loft(rows, columns, power), color, x, y, z, rz, rx, ry)
@@ -227,23 +229,51 @@ function jacket({ add, ring, box, oval, profile }, { slot, pose, gloves, coat })
   }
 }
 
-function trousers({ ring, box }, { pose: { bottom }, gaiters, pair, padded }) {
+function trousers({ ring, box, profile }, { pose: { bottom }, gaiters, pair, padded }) {
   const fabric = garments[bottom]?.color ?? navy
   const boot = ({ rubber: 0x51654d, felt: 0xc7a078, studs: 0xb6734b })[pair] ?? 0x6a4a35
+  const tall = pair === 'rubber', felt = pair === 'felt', cuff = tall ? .306 : felt ? .258 : .219
+  const sole = padded ? 0x99e6d5 : pair === 'studs' ? 0xd87142 : 0x352d31
   for (const sign of sides) {
-    const x = sign * .114
-    ring(fabric, x, .529, 0, .107, .081, .655, 1.07)
-    if (bottom === 'jeans') ring(0x87a1bd, x, .25, 0, .088, .088, .043)
-    if (bottom === 'trousers') for (let i = 0; i < 5; i++)
-      box(i % 2 ? 0xd7d4d0 : 0x8d87a2, x + (i % 2 ? -.03 : .03), .329 + i * .092, -.092 - i * .003, .038, .038, .012, .785)
-    if (gaiters) {
-      ring(0x738665, x, .379, 0, .103, .094, .211)
-      for (const y of [.301, .458]) ring(0xd4ae6d, x, y, 0, .104, .104, .016)
+    const x = sign * .111, turn = -sign * .09
+    profile(fabric, x, 0, 0, [
+      [.187, .072, .08], [.255, .086, .087], [.288, .082, .088], [.387, .092, .091, .104],
+      [.471, .09, .105, .089], [.524, .098, .108, .096], [.733, .11, .12], [.845, .111, .123],
+    ], 12, 2.3)
+    if (bottom === 'jeans' && !gaiters && !tall) {
+      ring(0x87a1bd, x, cuff + .036, 0, .092, .093, .043, 1.05, 12)
     }
-    ring(boot, x, .183, 0, .094, .092, pair === 'rubber' ? .24 : .131)
-    ring(pair === 'felt' ? cream : pair === 'rubber' ? 0xffca64 : 0x452e25, x, pair === 'rubber' ? .304 : .242, 0, .1, .1, .032)
-    box(boot, x, .103, -.048, .162, .129, .269, 0, 0, -sign * .07)
-    box(padded ? 0x99e6d5 : pair === 'studs' ? 0xd87142 : 0x352d31, x, .027, -.048, .173, .048, .284, 0, 0, -sign * .07)
+    if (bottom === 'trousers') for (let i = gaiters ? 2 : 0; i < 5; i++) {
+      const at = x + (i % 2 ? -.03 : .03)
+      box(i % 2 ? 0xd7d4d0 : 0x8d87a2, at, .33 + i * .092, -.092 - i * .006, .036, .036, .014, .785)
+    }
+    if (gaiters) {
+      profile(0x738665, x, 0, 0, [[.226, .096, .101], [.319, .102, .112], [.44, .105, .115], [.47, .098, .107]])
+      for (const y of [.326, .451]) {
+        profile(0xd4ae6d, x, y, 0, [[-.01, .109, .12], [.01, .109, .12]])
+        box(0x775334, x + sign * .06, y, -.108, .027, .03, .013, 0, 0, -sign * .47)
+      }
+    }
+
+    // A longer front than heel rounds off the toe. Turn the boots slightly
+    // outwards, keeping their welts and laces on the same axis.
+    profile(sole, x, 0, 0, [
+      [.003, .083, .182, .087], [.015, .094, .196, .097], [.047, .094, .197, .097], [.053, .089, .193, .091],
+    ], 12, 3, 0, 0, turn)
+    profile(boot, x, 0, 0, [
+      [.042, .087, .186, .091], [.067, .093, .192, .093], [.099, .089, .181, .089],
+      [.121, .085, .145, .088], [.153, .083, .104, .087], [.181, .085, .091], [cuff, .093, .094],
+    ], 12, 2.8, 0, 0, turn)
+    // Gaiters cover the tops of taller boots, including the folded rim.
+    if (!gaiters || !tall && !felt) {
+      profile(felt ? cream : tall ? 0xffca64 : 0x483022, x, cuff, 0, [
+        [-.025, .094, .098], [-.016, .101, .103], [.012, .099, .103], [.018, .091, .095],
+      ], 12)
+    }
+    if (!tall && !felt) {
+      box(0xd4aa78, x + sign * .011, .143, -.122, .097, .012, .014, sign * .09, .84, turn)
+      box(0xd4aa78, x + sign * .009, .173, -.097, .094, .011, .013, -sign * .09, .37, turn)
+    }
   }
 }
 

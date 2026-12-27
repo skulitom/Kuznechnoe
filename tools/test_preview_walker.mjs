@@ -72,6 +72,19 @@ test('an unchanged outfit reuses every mesh and an equipment change only replace
   assert.ok(!clipsOf(figure).includes('light'))
   figure.update(outfit({ flashlight: true, top: 'puffer' }, bag, 0))
   assert.deepEqual(freed, ['gear', 'body'])
+  const dressed = outfit({ flashlight: true, top: 'puffer', bottom: 'jeans' }, bag, 0)
+  const legs = figure.root.getObjectByName('legs')
+  const floor = new Box3().setFromObject(legs, true).min.y
+  for (const pair of ['felt', 'rubber', 'studs', 'street']) {
+    figure.update({ ...dressed, pair })
+    assert.equal(new Box3().setFromObject(legs, true).min.y, floor, 'the soles stay planted across footwear changes')
+    assert.ok(triangles(figure) < 5800)
+  }
+  figure.update({ ...dressed, pair: 'rubber' })
+  assert.ok(colours(legs.geometry).has(0xffca64))
+  figure.update({ ...dressed, pair: 'rubber', gaiters: true })
+  assert.ok(!colours(legs.geometry).has(0xffca64), 'a tall boot rim stays underneath the gaiters')
+  assert.deepEqual(freed, ['gear', 'body', 'legs'])
   assert.ok(meshes.every((mesh, i) => mesh === figure.root.children[i]))
   figure.dispose()
   assert.deepEqual(freed.sort(), ['body', 'gear', 'head', 'legs'])
