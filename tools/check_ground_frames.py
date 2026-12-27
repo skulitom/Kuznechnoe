@@ -43,7 +43,7 @@ for(const mesh of scene.children){
  if(mesh.material?.userData?.streetObjects && mesh.geometry?.attributes?.treeLimit && mesh.renderOrder===1)cards.push(mesh)
  if(mesh.name==='field' && mesh.geometry?.boundingSphere)grass.push([mesh.geometry.boundingSphere,mesh.geometry.boundingSphere.center.clone()])
 }
-function draw(before,all,vegetation=before) {
+function draw(before,all,vegetation=before,front=vegetation) {
   if(!!window.baseGround!==before){
     window.baseGround=before
     for(const m of grounds){
@@ -53,7 +53,7 @@ function draw(before,all,vegetation=before) {
     }
   }
   tex.value=before?window.plainCover:c
-  for(const m of cards)m.renderOrder=vegetation?0:1
+  for(const m of cards)m.renderOrder=front?0:1
   for(const [s,centre] of grass)if(vegetation)s.center.set(0,0,0);else s.center.copy(centre)
   const pixels=all?new Uint8Array(4*g.drawingBufferWidth*g.drawingBufferHeight):one
   const start=performance.now()
@@ -75,8 +75,12 @@ function diff(a,b){
  return {sum,max,changed}
 }
 const changed={terrain:diff(before,ground),vegetation:diff(ground,after),replaced:window.replaced,grass:grass.length,cards:cards.length}
-const samples=[[],[]]
-for(let i=0;i<5;i++)for(const j of [0,1,1,0])samples[j].push(draw(!j,false))
+const samples=[[],[],[],[]]
+const cases=[[true,true,true],[false,true,true],[true,false,false],[false,false,true]]
+for(let i=0;i<6;i++)for(const j of [0,1,2,3,3,2,1,0]){
+ const [base,grassOld,forestOld]=cases[(j+i)%4]
+ samples[(j+i)%4].push(draw(base,false,grassOld,forestOld))
+}
 draw(false,false)
 return {samples,changed,position:cam.position.toArray(),size:[g.drawingBufferWidth,g.drawingBufferHeight],gpu:g.getParameter(g.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL)}
 }"""
@@ -89,7 +93,7 @@ with sync_playwright() as pw:
     page.on("pageerror",lambda e: errors.append(str(e)[:300]))
     page.on("console",lambda m: errors.append(m.text[:400]) if m.type=='error' and 'Shader Error' in m.text else None)
     page.add_init_script('window.checkShaders=true')
-    for i,view in enumerate(['61.13567325,29.84790184,317.1,12,62','61.12220847,29.88232697,111.8,4,72','61.1246997,29.8606068,337,5,74']):
+    for i,view in enumerate(['61.13567325,29.84790184,317.1,12,62','61.12220847,29.88232697,111.8,4,72','61.1246997,29.8606068,337,5,74','61.12165386,29.88690643,90,32,72']):
         print('Summer view',view)
         if i==0:
             page.goto(url+'?lang=en&season=summer&time=daytime&sky=clear#walk='+view)
@@ -102,6 +106,6 @@ with sync_playwright() as pw:
         samples=info.pop('samples')
         print('Frame context',info)
         for j,rows in enumerate(samples):
-            print('Frame before' if j==0 else 'Frame after',list(map(statistics.median,zip(*rows))),[round(r[0],1) for r in rows])
+            print('Frame '+['before','ground','bothPlants','skipTrees'][j],list(map(statistics.median,zip(*rows))),[round(r[0],1) for r in rows])
     br.close()
     assert not errors, errors[:4]
