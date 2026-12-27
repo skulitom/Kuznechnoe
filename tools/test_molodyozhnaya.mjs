@@ -154,10 +154,10 @@ test('the barrel hood and iron ring fit the first entrance of Molodyozhnaya 5', 
   const faces = [], tubes = [], entries = []
   schoolHomes({
     id, L, doors, local: V, eaves: 7.38, entry: u => entries.push(u), tube: (...args) => tubes.push(args),
-    box() {}, shadow() {}, solid: { face(points) { faces.push(points) } },
+    box() {}, shadow() {}, brickWindow() {}, solid: { face(points) { faces.push(points) } },
   }, { add() {} })
   assert.deepEqual(entries, doors.map(d => d.u))
-  const roof = faces.filter(points => points.some(p => p.z < .02))
+  const roof = faces.filter(points => points.some(p => p.z < .02) && points.some(p => p.z > 1))
   assert.equal(roof.length, 12)
   const end = Math.max(...roof[0].map(p => p.z))
   const lip = faces.filter(points => points.every(p => p.z === end))

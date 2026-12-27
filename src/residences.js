@@ -204,7 +204,7 @@ export function residences({
       ? sides.find((side) => side.doors.length)
       : sides.reduce((p, q) => (p.length > q.length ? p : q))
     const end9 = id === 23155801
-    const recessed = gagarinaPanel(id) || brickBlocks.has(id) || id === 60382270 || end9 || id === 75039773
+    const recessed = gagarinaPanel(id) || brickBlocks.has(id) || id === 60382270 || end9 || id === 75039773 || schoolRow.has(id)
 
     for (const side of sides) {
       const { x, z, length: L, angle, doors } = side

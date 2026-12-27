@@ -1,4 +1,5 @@
-import { photoPlane, photoWall } from './projection.js'
+import { pierced } from './shopKit.js'
+import { photoWall } from './projection.js'
 
 // DomoPhoto 186310–315. Two flat plans occur on both sides of the road,
 // with the staircases on the east. Measurements in the photographs use
@@ -11,406 +12,137 @@ export const schoolRow = new Map([
   [146972226, 8],
   [137880257, 9],
 ])
-// The part of a window picture that can light up at night: middle and size.
-const glass = [0.5, 0.5, 1, 1]
-// Windows inside the pictures of the end walls: share of the wall's length, width and sill.
+// Measured centres and widths of the windows on the south gables.
 const endWindows = {
-  3: [[0.307, 1.35, 4.88], [0.704, 0.95, 4.88], [0.726, 0.9, 1.09]],
-  5: [[0.328, 1.5, 4.71], [0.719, 0.85, 4.71]],
-  7: [[0.303, 1.3, 4.88], [0.716, 0.95, 4.88]],
-  6: [[0.328, 1.45, 4.97], [0.702, 0.95, 4.97], [0.324, 1.5, 1.45], [0.723, 0.95, 1.45]],
-  8: [[0.329, 1.5, 4.97], [0.741, 0.95, 4.97]],
-  9: [[0.358, 1.2, 4.6], [0.589, 1.2, 4.6], [0.84, 1.1, 4.6]],
+  3: [[.307, 1.35], [.704, .95]],
+  5: [[.328, 1.50], [.719, .85]],
+  7: [[.303, 1.30], [.716, .95]],
+  6: [[.328, 1.45], [.702, .95]],
+  8: [[.329, 1.50], [.741, .95]],
+  9: [[.358, 1.20], [.589, 1.20], [.840, 1.10]],
 }
 const dark = 0x443d36,
   zinc = 0x888c91
-const ends = {
-  3: [
-    0,
-    [
-      [104, 313],
-      [645, 149],
-      [645, 729],
-      [104, 704],
-    ],
-    0.56,
-  ],
-  5: [
-    1,
-    [
-      [54, 348],
-      [425, 130],
-      [425, 718],
-      [54, 695],
-    ],
-    0.92,
-  ],
-  7: [
-    2,
-    [
-      [985, 244],
-      [1392, 366],
-      [1392, 738],
-      [985, 787],
-    ],
-    0.83,
-  ],
-  6: [
-    3,
-    [
-      [185, 331],
-      [707, 174],
-      [707, 707],
-      [185, 690],
-    ],
-    0.55,
-  ],
-  8: [
-    4,
-    [
-      [132, 321],
-      [482, 124],
-      [482, 681],
-      [132, 658],
-    ],
-    0.64,
-  ],
-  9: [
-    5,
-    [
-      [932, 310],
-      [1405, 414],
-      [1405, 700],
-      [932, 773],
-    ],
-    0.59,
-  ],
+
+// Clear strips of plaster from between the windows in DomoPhoto
+// 186310–312. Keep each house's paint and weathering on both floors.
+// South gable, north gable, street, courtyard.
+const finishes = {
+  3: [[484, 225, 638, 544], [118, 326, 178, 575], [355, 261, 397, 584], [824, 254, 899, 473]],
+  5: [[320, 190, 416, 575], [199, 267, 245, 447], [683, 261, 775, 458], [501, 176, 568, 443]],
+  7: [[1197, 340, 1281, 699], [1333, 368, 1390, 609], [997, 306, 1098, 697], [878, 328, 960, 666]],
 }
-const front = {
-  3: [
-    0,
-    [
-      [653, 151],
-      [1408, 427],
-      [1408, 698],
-      [653, 752],
-    ],
-  ],
-  5: [
-    1,
-    [
-      [441, 130],
-      [1435, 454],
-      [1435, 701],
-      [441, 705],
-    ],
-  ],
-  6: [
-    3,
-    [
-      [716, 176],
-      [1355, 465],
-      [1355, 645],
-      [716, 704],
-    ],
-  ],
-  8: [
-    4,
-    [
-      [493, 125],
-      [1407, 421],
-      [1407, 649],
-      [493, 674],
-    ],
-  ],
+// The old stencilled numbers and the two enamel street plates on the
+// gables. The photographs look along the wall, so rectify each separately.
+const endNames = {
+  3: [0, [[577, 566], [645, 565], [645, 619], [577, 619]]],
+  5: [1, [[388, 600], [440, 595], [440, 653], [388, 653]]],
+  6: [3, [[609, 579], [657, 575], [657, 595], [609, 598]]],
+  7: [2, [[1355, 624], [1378, 624], [1378, 641], [1355, 642]]],
 }
-// Apply an entire plane only where it is unobstructed. Finish occluded
-// areas using masonry and individual windows from the same street.
+// Rectified centres in the July 2020 courtyard views. The second row
+// over the doorways is a little more irregular than the ground floor.
+const upperBays = {
+  3: [.081, .212, .326, .442, .569, .696, .801, .927],
+  5: [.084, .207, .310, .443, .573, .685, .806, .937],
+  6: [.054, .152, .256, .357, .483, .624, .751, .943],
+  8: [.067, .171, .275, .388, .516, .642, .786, .920],
+}
+
+const split = 3.75
 export function schoolHomes(side, skin) {
-  const { id, L, forward, local, doors, box, tube, eaves, shadow, entry, solid } = side
+  const { id, L, forward, local, doors, box, tube, eaves, shadow, entry, solid, bricks, brickWindow } = side
   const photo = photoWall(skin, local)
-  const no = schoolRow.get(id),
-    end = L < 15,
-    plaster = no === 3 || no === 5 || no === 7
-  const top = eaves - 0.184
-  const sill = (u, y, w) => {
-    box(u, y - 0.042, 0.113, w + 0.135, 0.064, 0.233, 0xb6b0a4)
-    box(u, y - 0.012, 0.179, w + 0.171, 0.026, 0.203, 0xd4d2c8)
-    shadow(u, y - 0.079, w + 0.28, 0.29)
+  const no = schoolRow.get(id), end = L < 15, plaster = no === 3 || no === 5 || no === 7
+  const holes = [[], []]
+  // Anchor the plaster to wall coordinates so the grain continues above
+  // and below the openings. Mirror at the joins to avoid a hard seam.
+  const [x, y, right, bottom] = finishes[no]?.[end ? forward ? 0 : 1 : doors.length ? 3 : 2] ?? []
+  // No. 7 has one large patch of bare render under the south cornice.
+  const span = no === 7 && end && forward ? L * .83 : L / Math.ceil(L / 3.5)
+  const v = h => y + (bottom - y) * (eaves - h) / (eaves - .585)
+  function wall(l, r, low, high) {
+    if (plaster) {
+      for (let i = Math.floor(l / span); i * span < r - .0001; i++) {
+        const a = Math.max(l, i * span), b = Math.min(r, (i + 1) * span)
+        const u = t => x + (right - x) * Math.abs(t / span - i - i % 2)
+        photo((no - 3) / 2, [[u(a), v(high)], [u(b), v(high)], [u(b), v(low)], [u(a), v(low)]],
+          a, b - a, low, high, 0, 1, 1)
+      }
+    } else {
+      const a = l / 10.4, b = r / 10.4, y = low / 2.1, top = high / 2.1
+      bricks.face([local(l, low, 0), local(r, low, 0), local(r, high, 0), local(l, high, 0)],
+        0xf4f3ef, [a, y, b, y, b, top, a, top])
+    }
   }
-  const mortar = (tile, points, span, height) => {
-    const nx = Math.round(L / span),
-      ny = Math.round((top - 0.51) / height)
-    for (let i = 0; i < nx; i++)
-      for (let j = 0; j < ny; j++)
-        photo(
-          tile,
-          points,
-          (i * L) / nx,
-          L / nx,
-          0.51 + (j * (top - 0.51)) / ny,
-          0.51 + ((j + 1) * (top - 0.51)) / ny,
-          0.011,
-          1,
-          1,
-        )
+  function masonry() {
+    pierced(0, L, .585, split, holes[0], wall)
+    pierced(0, L, split, eaves, holes[1], wall)
+  }
+  function pane(u, n, w, balcony = false, low = 1.19 + 3.32 * n, h = 1.64) {
+    const left = u - w / 2, right = u + w / 2, top = low + h, depth = -.16
+    const sill = balcony ? 3.832 : low
+    holes[n].push({ left, right, sill, top })
+    const paint = plaster ? 0xcbb9a6 : 0xc6c5bf
+    function reveal(x, y, a, b, colour) {
+      solid.face([local(x, y, 0), local(a, b, 0), local(a, b, depth), local(x, y, depth)], colour)
+    }
+    reveal(left, sill, left, top, paint)
+    reveal(right, top, right, sill, paint)
+    reveal(left, top, right, top, plaster ? 0x877368 : 0x8c8a84)
+    reveal(right, sill, left, sill, 0xe4ded2)
+    brickWindow(u, n, w, low, top, depth, balcony ? 1 : 0)
+    if (balcony) {
+      // Double doors. Both leaves reach the slab. Fit the solid lower
+      // panels below the glass, with one centre post running to the head.
+      const colour = 0xe2ded0
+      box(u, (sill + low) / 2, depth + .024, w, low - sill, .048, colour)
+      box(u, sill + .026, -.025, w + .14, .052, .28, 0x827971)
+      for (const sign of [-1, 1])
+        box(u + sign * w / 4, (sill + low) / 2, depth + .056, w / 2 - .15, low - sill - .19, .023, 0xb7b3a8)
+      box(u, (sill + top) / 2, depth + .036, .06, top - sill, .072, colour)
+    } else {
+      box(u, sill - .034, .027, w + .135, .068, .382, 0xb6b0a4)
+      if (plaster) box(u, sill - .016, .179, w + .171, .032, .203, 0xd4d2c8)
+      else box(u, top + .052, .024, w + .32, .103, .06, 0x9b9992)
+      shadow(u, sill - .068, w + .28, .29)
+    }
   }
   if (plaster) {
-    if (end && forward && no === 3)
-      mortar(
-        0,
-        [
-          [513, 252],
-          [607, 223],
-          [607, 482],
-          [513, 486],
-        ],
-        1.96,
-        3.24,
-      )
-    else if (!end && doors.length)
-      mortar(
-        0,
-        [
-          [671, 286],
-          [739, 300],
-          [739, 459],
-          [671, 449],
-        ],
-        1.55,
-        1.89,
-      )
-    else
-      mortar(
-        2,
-        [
-          [998, 339],
-          [1083, 353],
-          [1083, 633],
-          [998, 636],
-        ],
-        1.55,
-        1.89,
-      )
     for (const [y, d, c] of [
-      [0.19, 0.286, 0x997e68],
-      [0.257, 0.21, 0xe8d5b7],
-      [0.298, 0.12, 0xb39c86],
-      [0.35, 0.09, 0xe0ccb2],
-    ])
-      box(L / 2, eaves - y, d * 0.44, L + d, 0.055, d, c)
-  } else
-    mortar(
-      3,
-      [
-        [369, 415],
-        [435, 405],
-        [435, 519],
-        [369, 527],
-      ],
-      1.39,
-      2.11,
-    )
-  box(L / 2, 0.455, 0.04, L, 0.092, 0.132, 0x70695e)
-  const win = [
-    [
-      0,
-      [
-        [750, 235],
-        [806, 252],
-        [806, 378],
-        [750, 368],
-      ],
-    ],
-    [
-      0,
-      [
-        [752, 534],
-        [807, 535],
-        [807, 674],
-        [752, 671],
-      ],
-    ],
-    [
-      3,
-      [
-        [784, 264],
-        [828, 280],
-        [828, 402],
-        [784, 389],
-      ],
-    ],
-    [
-      4,
-      [
-        [598, 218],
-        [656, 236],
-        [656, 348],
-        [598, 333],
-      ],
-    ],
-    [
-      5,
-      [
-        [780, 389],
-        [855, 374],
-        [855, 491],
-        [780, 498],
-      ],
-    ],
-    [
-      5,
-      [
-        [697, 409],
-        [751, 398],
-        [751, 506],
-        [697, 511],
-      ],
-    ],
-    [
-      2,
-      [
-        [388, 408],
-        [437, 401],
-        [437, 504],
-        [388, 512],
-      ],
-    ],
-  ]
-  const pane = (u, k, j, w = 1.39, balconyDoor = false) => {
-    const y = 1.19 + 3.32 * k
-    const [tile, sample] = win[j]
-    photo(tile, sample, u - w / 2, w, y, y + 1.64, 0.043, 2, 2, glass)
-    if (!balconyDoor) sill(u, y, w)
+      [.19, .286, 0x997e68], [.257, .21, 0xe8d5b7], [.298, .12, 0xb39c86], [.35, .09, 0xe0ccb2],
+    ]) box(L / 2, eaves - y, d * .44, L + d, .055, d, c)
   }
-  // The same picture again over a window inside a whole-wall picture, so that it can light up.
-  const relight = (tile, project, u, low, bottom, w = 1.24) => {
-    const [a, b] = [u / L - w / 2 / L, u / L + w / 2 / L], [s, t] = [low + 1.5, low].map((y) => (top - y) / (top - bottom))
-    photo(tile, [project(a, s), project(b, s), project(b, t), project(a, t)], u - w / 2, w, low, low + 1.5, 0.031, 2, 2, glass)
-  }
+  box(L / 2, .455, .04, L, .092, .132, 0x70695e)
   if (end) {
-    const [tile, points, y] = ends[no]
-    // Under a tree or car, stop the projected image at the last
-    // unobstructed brick course and restore the lower window in 3D.
-    const masked = plaster || no === 9 || no === 8
     if (forward) {
-      const cut = masked ? (no === 3 ? 0.589 : no === 5 ? 0.732 : 1) : 0
-      const project = photoPlane(...points)
-      const region = (a, b, t) =>
-        photo(
-          tile,
-          [project(a, 0), project(b, 0), project(b, t), project(a, t)],
-          L * a,
-          L * (b - a),
-          top - (top - y) * t,
-          top,
-          0.023,
-          8,
-          6,
-        )
-      if (cut) region(0, cut, no === 5 ? 0.48 : no === 3 ? 0.578 : 0.49)
-      if (cut < 1) region(cut, 1, 1)
-      for (const [u, w, low] of endWindows[no]) relight(tile, project, u * L, low, y, w)
-    }
-    const bays =
-      no === 9 ? [0.37, 0.65, 0.87] : no === 5 ? [0.245, 0.61] : no === 7 ? [0.269, 0.703] : [0.246, 0.647]
-    for (let j = 0; j < bays.length; j++)
-      for (let k = 0; k < 2; k++) {
-        const u = bays[j] * L
-        if (!forward || (!k && masked && (no !== 3 || !j))) pane(u, k, plaster ? k : 2 + k, 1.27)
+      for (const [f, w] of endWindows[no]) {
+        pane(f * L, 0, w, false, no === 6 ? 1.45 : 1.19, 1.5)
+        pane(f * L, 1, w, false, no === 9 ? 4.6 : no === 5 ? 4.71 : plaster ? 4.88 : 4.97, 1.5)
       }
+    } else {
+      const bays = no === 9 ? [.37, .65, .87] : no === 5 ? [.245, .61] : no === 7 ? [.269, .703] : [.246, .647]
+      for (const f of bays) for (const n of [0, 1]) pane(f * L, n, 1.27)
+    }
+    masonry()
+    if (forward && endNames[no]) {
+      const [tile, corners] = endNames[no], plate = no === 6 || no === 7
+      const w = plate ? .98 : 1.21, h = plate ? .4 : .69, u = L - 1.12
+      if (plate) box(u, 2.34, .024, w + .045, h + .045, .052, 0x58595a)
+      photo(tile, corners, u - w / 2, w, 2.34 - h / 2, 2.34 + h / 2, plate ? .055 : .007)
+    }
     if (no === 6 && forward) {
       box(6.32, 1.29, 0.219, 0.93, 1.29, 0.416, 0xb2b2af)
       box(6.32, 1.99, 0.26, 1.14, 0.093, 0.53, zinc)
       tube([6.32, 0.77, 0.216], [6.32, -0.14, 0.41], 0.069, 0x8e3229)
-      tube([6.32, 1.87, 0.13], [6.32, top, 0.13], 0.028)
+      tube([6.32, 1.87, 0.13], [6.32, eaves - .184, 0.13], 0.028)
     }
     return
   }
-  const courtyard = doors.length > 0
-  if (courtyard) {
-    const [tile, points] = front[no] || front[5]
-    // Project only the upper storey continuously. Doors and the service
-    // runs are modelled at map scale, so exclude their images below.
-    const project = photoPlane(...points)
-    const facadeHeight = top - (tile === 1 ? 1.03 : 0.5)
+  if (doors.length) {
     if (no !== 9) {
-      const t = (top - 3.984) / facadeHeight
-      photo(tile, [points[0], points[1], project(1, t), project(0, t)], 0, L, 3.984, top, 0.023, 23, 4)
-      // Downstairs windows, including the flower pots at No. 5.
-      const panes = [
-        [
-          0,
-          [
-            [748, 528],
-            [819, 531],
-            [819, 677],
-            [748, 676],
-          ],
-        ],
-        [
-          0,
-          [
-            [908, 541],
-            [967, 543],
-            [967, 670],
-            [908, 671],
-          ],
-        ],
-        [
-          1,
-          [
-            [581, 543],
-            [664, 548],
-            [664, 697],
-            [581, 697],
-          ],
-        ],
-        [
-          1,
-          [
-            [783, 560],
-            [847, 565],
-            [847, 698],
-            [783, 699],
-          ],
-        ],
-        [
-          3,
-          [
-            [784, 504],
-            [831, 513],
-            [831, 634],
-            [784, 631],
-          ],
-        ],
-        [
-          4,
-          [
-            [597, 479],
-            [657, 486],
-            [657, 616],
-            [597, 615],
-          ],
-        ],
-        [
-          4,
-          [
-            [773, 493],
-            [824, 500],
-            [824, 619],
-            [773, 616],
-          ],
-        ],
-      ]
-      const positions = [0.091, 0.222, 0.444, 0.556, 0.778, 0.91]
-      const order = plaster ? (no === 5 ? [2, 3, 0, 1, 1, 0] : [0, 1, 1, 3, 0, 1]) : [5, 4, 6, 5, 4, 6]
-      positions.forEach((f, j) => {
-        const [k, q] = panes[order[j]]
-        const u = L * f
-        photo(k, q, u - 0.693, 1.386, 1.148, 2.901, 0.043, 3, 3, glass)
-        sill(u, 1.2, 1.348)
-      })
+      for (const f of [.091, .222, .444, .556, .778, .91]) pane(L * f, 0, 1.386, false, 1.148, 1.753)
+      for (const f of upperBays[no] ?? upperBays[5]) pane(L * f, 1, 1.24, false, 4.73, 1.5)
       if (no === 3)
         photo(
           0,
@@ -457,47 +189,14 @@ export function schoolHomes(side, skin) {
         2.55,
         0.041,
       )
-    // Locate the sill lip on the actual photographed opening. The
-    // perspective of the far end changes by more than a factor of two.
-    if (no !== 9) {
-      const courses = [
-        [
-          [777, 935, 1044, 1134, 1216, 1284, 1332, 1382],
-          [382, 413, 437, 456, 472, 485, 493, 507],
-        ],
-        [
-          [615, 817, 949, 1086, 1194, 1271, 1342, 1407],
-          [386, 431, 458, 481, 497, 516, 530, 540],
-        ],
-        null,
-        [
-          [807, 936, 1037, 1112, 1184, 1246, 1290, 1342],
-          [392, 425, 455, 477, 500, 510, 527, 540],
-        ],
-        [
-          [627, 796, 929, 1045, 1151, 1235, 1314, 1375],
-          [338, 378, 406, 425, 445, 460, 475, 491],
-        ],
-      ]
-      const [xs, upper] = courses[tile]
-      for (let j = 0; j < xs.length; j++) {
-        const t = (xs[j] - points[0][0]) / (points[1][0] - points[0][0])
-        const near = points[3][1] - points[0][1],
-          far = points[2][1] - points[1][1]
-        const s = (t * far) / ((1 - t) * near + t * far)
-        const y = project(s, 0)[1],
-          height = project(s, 1)[1] - y
-        const lip = top - ((upper[j] - y) / height) * facadeHeight
-        sill(s * L, lip, 1.184)
-        relight(tile, project, s * L, lip + 0.04, top - facadeHeight)
+    if (no === 9) {
+      for (let j = 0; j < 12; j++) {
+        const u = (L * (j + .5)) / 12
+        if (!doors.some((d) => Math.abs(d.u - u) < 1.64)) pane(u, 0, 1.39)
+        pane(u, 1, 1.39)
       }
     }
-    if (no === 9)
-      for (let j = 0; j < 12; j++) {
-        const u = (L * (j + 0.5)) / 12
-        if (!doors.some((d) => Math.abs(d.u - u) < 1.64)) pane(u, 0, 2 + (j % 4))
-        pane(u, 1, 2 + ((j + 1) % 4))
-      }
+    masonry()
     // Gas main, rising elbow and brackets follow the staggered lines
     // above the two doors. The left door at No. 5 has a barrel canopy.
     const x = no === 8 ? L * 0.36 : 0.11,
@@ -567,28 +266,11 @@ export function schoolHomes(side, skin) {
   // Street wall. The small, open balconies on the plaster houses
   // flank the row of four pairs of windows. No. 9 has no balconies.
   if (no === 9) {
-    photo(
-      5,
-      [
-        [208, 468],
-        [919, 313],
-        [919, 586],
-        [208, 581],
-      ],
-      L * 0.212,
-      L * 0.788,
-      3.56,
-      top,
-      0.023,
-      23,
-      4,
-    )
-    for (let j = 0; j < 3; j++) pane(((j + 0.52) * L) / 14, 1, 5)
     for (let j = 0; j < 14; j++) {
-      const u = ((j + 0.52) * L) / 14
-      pane(u, 0, 4 + (j % 2), j % 4 === 1 ? 1.95 : 1.31)
+      const u = ((j + .52) * L) / 14
+      for (const n of [0, 1]) pane(u, n, j % 4 === 1 ? 1.95 : 1.31)
     }
-    return
+    return masonry()
   }
   // The pale downpipe in 186312 falls between the central pair of bays.
   if (no === 7) side.pipe(L / 2)
@@ -596,27 +278,11 @@ export function schoolHomes(side, skin) {
     const u = (L * (j + 0.58)) / 10.16
     const open = plaster && [0, 2, 7, 9].includes(j)
     const width = [3, 4, 6, 8].includes(j) ? 1.79 : 1.21
-    pane(u, 0, plaster ? j % 2 : 2 + (j % 2), width)
-    pane(u, 1, plaster ? 6 : 2 + ((j + 1) % 2), width, open && no === 7)
+    pane(u, 0, width)
+    pane(u, 1, width, open)
     if (!open) continue
     const y = 3.76
-    box(u, y, 0.443, 1.97, 0.144, 0.934, 0x80786d)
-    if (no === 7) {
-      // Keep the lit photograph above the kick panels. The leaves meet
-      // the slab without an ordinary window sill running through them.
-      const paint = j === 7 ? 0xbeb6a4 : 0xe2ded0
-      box(u, 4.17, .059, width, .68, .083, paint)
-      box(u, 3.858, .097, width + .14, .05, .196, 0x827971)
-      for (const sign of [-1, 1]) {
-        box(u + sign * .303, 4.18, .105, .451, .446, .023, 0xb7b3a8)
-        box(u + sign * .628, 4.998, .053, .068, 2.35, .087, paint)
-      }
-      box(u, 5, .061, .051, 2.31, .073, paint)
-      box(u, 6.177, .053, 1.33, .073, .087, paint)
-    } else {
-      box(u, 4.32, 0.104, 0.93, 1.13, 0.078, 0x545353)
-      box(u, 4.31, 0.147, 0.822, 0.937, 0.026, 0xbcb5a1)
-    }
+    box(u, y, .443, 1.97, .144, .934, 0x80786d)
     for (let j = 0; j < 13; j++) box(u - 0.925 + j * 0.154, y + 0.574, 0.882, 0.025, 1.054, 0.024, dark)
     for (const v of [0.13, 0.62, 1.08]) box(u, y + v, 0.882, 1.898, 0.035, 0.043, dark)
     for (const a of [-0.927, 0.927]) {
@@ -638,6 +304,7 @@ export function schoolHomes(side, skin) {
     }
     shadow(u, y - 0.022, 2.41, 1.416)
   }
+  masonry()
 }
 
 // The two hoods at the south end of Molodyozhnaya 7. The sheet falls
