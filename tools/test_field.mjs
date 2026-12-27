@@ -321,14 +321,17 @@ test('the grass near the walker is drawn, and gives way round a mushroom', () =>
   const [i, j] = plotOf(40, 40), plot = field.plots.get(plotKey(i, j))
   assert.ok(plot && plotGap(i, j, 40, 40) === 0)
   // Grass and flowers stop looking for walkers at the first empty place.
-  const { walkers } = plot.near.material.uniforms
-  assert.equal(scene.children.find(o => o.name === 'dandelion').material.uniforms.walkers, walkers)
+  const { walkers, pressBounds } = plot.near.material.uniforms
+  const bloom = scene.children.find(o => o.name === 'dandelion').material.uniforms
+  assert.equal(bloom.walkers, walkers)
+  assert.equal(bloom.pressBounds, pressBounds)
   const people = walkers.value.map((_, i) => ({ x: 40 + i, z: 42 - i }))
   field.draw(camera, people)
   assert.deepEqual(walkers.value.map(v => v.toArray()), people.map(p => [p.x, p.z, 1]))
   field.draw(camera, [people[0], null, people[2]])
   assert.deepEqual(walkers.value[1].toArray(), [42, 40, 1])
   assert.equal(walkers.value[2].z, 0)
+  assert.deepEqual(pressBounds.value.toArray(), [39.21, 39.21, 42.79, 42.79])
   field.draw(camera, [])
   assert.equal(walkers.value[0].z, 0)
   const near = () => rows(plan.plot(i, j).tufts).filter(([x, , z]) => hypot(x - 40, z - 40) < .5).map(r => r[3])
@@ -336,6 +339,33 @@ test('the grass near the walker is drawn, and gives way round a mushroom', () =>
   field.part(40, 40, .5)
   assert.ok(!near().length || Math.max(...near()) <= before)
   assert.equal(side, 16)
+})
+
+test('grass checks for pressure only around grounded walkers and their fading steps', () => {
+  const trail = grassTrail(new T.Scene()), bounds = trail.uniforms.pressBounds.value
+  const s = { mode: 'walk', season: 1, x: -2300, z: 1700 }
+  const draw = (dt, reduced = false) => {
+    trail.step(dt, s, {}, [], reduced)
+    trail.draw([s])
+  }
+  const empty = () => bounds.x > bounds.z && bounds.y > bounds.w
+  assert.ok(empty())
+  draw(.05)
+  s.x++
+  s.z--
+  draw(.05)
+  assert.deepEqual(bounds.toArray(), [-2300.79, 1698.21, -2298.21, 1700.79])
+  s.jumping = true
+  draw(.1)
+  assert.deepEqual(bounds.toArray(), [-2300.79, 1699.21, -2299.21, 1700.79])
+  draw(1.3)
+  assert.ok(empty())
+  s.jumping = false
+  draw(.05)
+  s.z++
+  draw(.05)
+  draw(.05, true)
+  assert.deepEqual(bounds.toArray(), [-2299.79, 1699.21, -2298.21, 1700.79])
 })
 
 test('nearby walkers bend the grass behind them briefly without uprooting the meadow', () => {
