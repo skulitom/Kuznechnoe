@@ -11,7 +11,7 @@ function barrel(p, x, y, z, angle, sides) {
     p.ring(colour, x, y + up * at, z + depth * at, top, bottom, height, 1, sides, 0, angle)
 }
 
-function tool(p, id, x, y, z, pose) {
+export function drawTool(p, id, x, y, z, pose = {}) {
   if (id === 'lens') {
     p.box(ink, x, y, z, .106, .042, .045, 0, .79)
     p.box(steel, x, y + .009, z - .026, .024, .024, .012, .785, .79)
@@ -80,7 +80,7 @@ function tool(p, id, x, y, z, pose) {
     p.box(0xd85833, x, y - .104, z, .178, .315, .04)
     for (const side of sides) p.box(steel, x + .082 * side, y - .104, z + .028, .018, .355, .035)
   } else if (id === 'magnitofon') {
-    radio(p, x, y, z, -1)
+    drawRadio(p, x, y, z, -1)
   } else {
     p.box(0xd99b55, x, y, z, .115, .15, .065)
     p.box(0xffe0ab, x, y + .01, z - .033, .093, .059, .005)
@@ -88,7 +88,7 @@ function tool(p, id, x, y, z, pose) {
   }
 }
 
-function radio(p, x, y, z, face, receiver) {
+export function drawRadio(p, x, y, z, face, receiver) {
   const front = z + face * .046
   p.box(ink, x, y, z, .296, .17, .09)
   p.box(steel, x, y + .052, front, .265, .028, .009)
@@ -123,7 +123,7 @@ function backpack(p, receiver) {
   }
   if (receiver) {
     p.mark('receiver')
-    radio(p, 0, 1.088, .353, 1, receiver)
+    drawRadio(p, 0, 1.088, .353, 1, receiver)
   } else {
     p.box(0x345151, 0, 1.065, .318, .267, .16, .065)
     p.box(web, 0, 1.095, .351, .22, .009, .005)
@@ -135,7 +135,7 @@ export function drawGear(part, { pose, gear, held, receiver }) {
   function clipped(id, x, y, z) {
     if (!id || id === held) return
     part.mark(id)
-    tool(part, id, x, y, z, pose)
+    drawTool(part, id, x, y, z, pose)
   }
   if (pose.pack) backpack(part, receiver)
   if (gear.ear && gear.ear !== held) {
@@ -158,7 +158,7 @@ export function drawGear(part, { pose, gear, held, receiver }) {
     clipped(gear.belt, .157, .801, -.162)
   }
   clipped(gear.map, .113, 1.005, -.158)
-  if (pose.torch) tool(part, 'light', -.31, .80, -.16, pose)
+  if (pose.torch) drawTool(part, 'light', -.31, .80, -.16, pose)
   else clipped(gear.light, -.16, 1.248, -.156)
-  if (held && !(held === 'light' && pose.torch)) tool(part, held, .31, .80, -.16, pose)
+  if (held && !(held === 'light' && pose.torch)) drawTool(part, held, .31, .80, -.16, pose)
 }

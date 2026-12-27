@@ -4,6 +4,96 @@ import * as T from 'three'
 import { flow } from '../src/liquid.js'
 import { packModel } from '../src/packModel.js'
 import { whistle } from '../src/whistleModel.js'
+import { trailWalker } from '../src/trailWalker.js'
+import { wool } from '../src/handWool.js'
+import { workGloves } from '../src/trailGear.js'
+import { sceneOutput } from '../src/sceneOutput.js'
+import { installCanvas } from './pageParts.mjs'
+
+installCanvas()
+
+function dressed(own = false) {
+  const walker = trailWalker(false, own)
+  function show(state, wave) {
+    walker.update({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, depth: 0, crouch: 0, ...state }, .05, 0, null, true, wave)
+    walker.root.updateMatrixWorld(true)
+    const mesh = walker.root.getObjectByName('worn gear')
+    return mesh?.visible ? mesh : null
+  }
+  return { walker, show }
+}
+
+function colours(mesh) {
+  const { color } = mesh.geometry.attributes, ink = new T.Color(), palette = new Set()
+  for (let i = 0; i < color.count; i++) palette.add(ink.fromBufferAttribute(color, i).getHex())
+  return palette
+}
+
+test('a companion wears one skin of equipment, shared with neither the first-person view nor another player', () => {
+  const { walker, show } = dressed(), other = dressed()
+  const gear = { neck: 'lens', watch: 'pogoda', map: 'karta', light: 'light', hip: 'nitka', belt: 'kryuk', ear: 'token' }
+  const outfit = { gear, gloves: true, gaiters: true, shoes: 'felt', padded: true, pack: true, receiver: 'linked' }
+  const model = show(outfit), original = model.geometry
+  assert.equal(model.skeleton, walker.view.skeleton)
+  assert.ok(original.index.count / 3 < 3200)
+  const palette = colours(model)
+  for (const ink of [workGloves, 0x738665, 0xc7a078, 0x99e6d5, 0x4185ab]) assert.ok(palette.has(ink))
+  const bounds = new T.Box3().setFromObject(model, true)
+  assert.ok(bounds.min.y > -.002 && bounds.min.y < .01 && bounds.max.y > 1.6)
+  assert.ok(bounds.max.z > .4, 'receiver sits over the pack')
+  assert.equal(show({ ...outfit, x: .2, gear: { ...gear } }).geometry, original)
+  assert.equal(other.show({}), null)
+  assert.equal(dressed(true).show(outfit), null)
+  assert.equal(show({}), null)
+  assert.equal(show(outfit).geometry, original)
+  let disposed = 0
+  original.addEventListener('dispose', () => disposed++)
+  const replacement = show({ shoes: 'rubber' })
+  assert.equal(replacement, model)
+  assert.equal(disposed, 1)
+  assert.ok(colours(replacement).has(0x51654d))
+  assert.ok(!colours(replacement).has(0x99e6d5))
+  assert.ok(colours(show({ shoes: 'studs' })).has(0xd87142))
+  assert.equal(show({ shoes: 'street', receiver: 'day' }), null)
+  assert.equal(show({ pack: true, receiver: 'day' }), model)
+  assert.equal(show({ pack: true }), null)
+})
+
+test('a tool moves off its clip into the hand and goes back without a second copy', () => {
+  const { show } = dressed()
+  for (const [place, id, inUse] of [
+    ['neck', 'lens', { lens: true }],
+    ['light', 'light', { torch: true }],
+    ['map', 'karta', { busy: 'map' }],
+    ['watch', 'pogoda', { food: 'pogoda', left: 1 }],
+    ['belt', 'kryuk', { food: 'kryuk', left: 1 }],
+    ['hip', 'nitka', { food: 'nitka', left: 1 }],
+  ]) {
+    const gear = { [place]: id }, clip = show({ gear }).geometry
+    assert.equal(show({ gear, ...inUse }), null, id)
+    assert.equal(show({ gear }).geometry, clip)
+  }
+})
+
+test('new and previously used grips follow work gloves without recolouring shared wool', () => {
+  const { walker, show } = dressed(), wave = { lift: 1, swing: .2 }
+  const scene = new T.Scene(), known = new Set()
+  sceneOutput({}).attach(scene, o => known.add(o.material))
+  scene.add(walker.root)
+  const hand = () => walker.limbs[1].fore.getObjectsByProperty('isMesh', true)
+    .find(o => o.geometry.userData.pose && o.visible && o.parent.visible)
+  show({}, wave)
+  assert.equal(hand().material, wool)
+  show({ gloves: true }, wave)
+  assert.equal(hand().material.color.getHex(), workGloves)
+  assert.ok(known.has(hand().material), 'the new material has been through the scene lighting pass')
+  show({ gloves: true, snowball: true })
+  assert.equal(hand().material.color.getHex(), workGloves)
+  show({ snowball: true })
+  assert.equal(hand().material, wool)
+  show({}, wave)
+  assert.equal(hand().material, wool)
+})
 
 test('a whistle swings by its cord only in the hand that moved it', () => {
   const held = whistle(), other = whistle(), { time, still } = flow

@@ -48,7 +48,7 @@ const looks = [
 export const lookOf = slot => looks[slot] ?? looks[0]
 
 // Pieces that are bound to joints and painted, to become one mesh.
-function pieces() {
+export function bodyPieces() {
   const list = [], paint = new T.Color()
   let set = 0
   // `to` is a joint, or gives the joints of a point and their shares.
@@ -187,7 +187,7 @@ export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, c
   const dye = hat === undefined ? coat : undefined
   const key = [slot, own, worn, dye, coat, cycling, top, bottom].join()
   if (made.has(key)) return made.get(key)
-  const { add, into, done } = pieces(), { skin, hair } = lookOf(slot)
+  const { add, into, done } = bodyPieces(), { skin, hair } = lookOf(slot)
   const jacket = new T.Color(coat ?? jacketColor(slot, { top })), shade = jacket.clone().multiplyScalar(.62), navy = garments[bottom]?.color ?? 0x2b3947, dark = 0x1b242d, boot = 0x6a4a35, sole = 0x2a2522
   // The coat hangs from the shoulders. Its skirt goes with the legs, so that it lies in the
   // lap of somebody who sits.
@@ -359,7 +359,7 @@ function makeHat(id, add, dye = hatColor(id)) {
 
 // The very same pieces, standing on the ground instead of bound to the head.
 export function hatModel(id) {
-  const { add, done } = pieces()
+  const { add, done } = bodyPieces()
   makeHat(id, (g, colour) => add(g, colour, 'head'))
   const geometry = done()
   geometry.deleteAttribute('skinIndex')

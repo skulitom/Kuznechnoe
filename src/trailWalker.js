@@ -27,6 +27,7 @@ import { shoulderHeight, under } from './dive.js'
 import { barAhead, hangDrop, pullHeight } from './pullUpBar.js'
 import { armAngle, legAngle, soles } from './angelPlan.js'
 import { bodyView } from './bodyView.js'
+import { trailGear, workGloves } from './trailGear.js'
 import { handsFull } from './busyPlan.js'
 import { openBag, paperMap, phoneHand, torchHand } from './busyModel.js'
 import { feelings, toward } from './faceMood.js'
@@ -111,11 +112,18 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     if (helmet) helmet.visible = !!n
   }
   const limbs = []
-  // Keep the same fitted glove as in the close-up, shaded like the coat.
+  // Each grip replaces a resting fist. Switch its wool on this walker only,
+  // including grips made before the work gloves were put on.
+  const grips = []
+  let mittens = wool
   function shadowed(part) {
     part.traverse(o => {
       if (!o.isMesh) return
-      if (o.material === wool) o.castShadow = true
+      if (o.material === wool) {
+        grips.push(o)
+        o.material = mittens
+        o.castShadow = true
+      }
       o.receiveShadow = true
     })
     return part
@@ -146,6 +154,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     limbs.push({ side, arm, fore, fist, leg, shin, foot })
   }
   const view = bodyView(root, { hips, chest, head, limbs }, { own, hatless, coat })
+  const gear = !own && coat == null && trailGear(view)
   // Clothes that burs cling to, in the order they are named to friends. Each
   // is an upright rounded post in the frame of the joint that moves it.
   const [left, right] = limbs
@@ -622,6 +631,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     if (!released) {
       released = group(fore)
       released.add(snowball.children[0].clone())
+      grips.push(released.children[0])
     }
     released.visible = true
     const open = smooth(f, 0, .26) * (1 - smooth(f, .64, 1))
@@ -1618,6 +1628,17 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       if (lending && !occupied && !torchArm) prop(limbs[0])
     }
     occupy(p, occupied, reduced)
+    if (gear) {
+      const next = p.gloves ? material(workGloves) : wool
+      if (next !== mittens) {
+        mittens = next
+        for (const grip of grips) grip.material = mittens
+        // The scene picks up a new material when a mesh joins it. The
+        // waving hand exists even before the first item is picked up.
+        if (mittens !== wool) right.fore.add(hand)
+      }
+      gear(p, carrying && (p.lens ? 'lens' : p.food), !!shining, !!paper?.visible)
+    }
     if (cycling) pedal(p)
     previous = p
     head.rotation.y = looked + headTurn
