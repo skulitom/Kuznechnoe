@@ -101,6 +101,8 @@ export function verges(scene, sown, season, plants, overcast, breeze, tiles) {
         float drift=sin(base.x*.47+base.z*.32)+cos(base.z*.81-base.x*.23);
         bool flower=base.w<0.;
         bool spire=abs(base.w)>.45 && season.x+season.z<.5 && drift>(flower?mix(.12,.7,season.y):1.52);
+        // Autumn keeps the fireweed spires but hides every other flower.
+        if(flower && !spire && season.y>.5){gl_Position=vec4(2.,2.,2.,1.);return;}
         float h=abs(base.w)*(1.-smoothstep(75.,140.,d))*(spire?1.42-.21*season.y:1.);
         vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
         float blade=6.28*fract(base.z*13.87+base.x*1.345);
@@ -126,8 +128,7 @@ export function verges(scene, sown, season, plants, overcast, breeze, tiles) {
         float blade=fract(sin(floor(v.x*317.))*1357.43);
         float fringe=mix(.28+.34*blade,1.,side);
         bool spire=v.y<.5;
-        if(t.a*fringe<(spire?.31:.42)||season.z>.5||(!spire && fract(4.*v.y)<.095*blade)||
-          (!spire && v.y<.75 && season.y>.5))discard;
+        if(t.a*fringe<(spire?.31:.42)||season.z>.5||(!spire && fract(4.*v.y)<.095*blade))discard;
         vec3 rgb=t.rgb*t.rgb*brightness*vec3(.55,.74,.45)*mix(vec3(1.),vec3(.66,.61,.74),overcast);
         if(v.y<.75)rgb=t.rgb*t.rgb*mix(vec3(.91),vec3(.58,.64,.7),overcast)*(spire?min(1.,brightness):1.);
         else rgb=mix(vec3(.08,.106,.032),rgb,.62+.29*fract(v.y*4.));

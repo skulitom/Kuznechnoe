@@ -410,6 +410,9 @@ export function billboardTiles(source, material, span, forest = false) {
     for (const i of list) height = Math.max(height, Math.abs(base.getW(i)))
     const bounds = new T.Box3().setFromBufferAttribute(geo.attributes.base), mesh = billboards(geo, material, bounds, height)
     if (forest) {
+      // Let buildings and foreground plants fill the depth buffer before
+      // the tree cards sample their atlas. Terrain still follows at 50.
+      mesh.renderOrder = 1
       // Test the closest possible base, including on the mirrored pass.
       // The sun has no range cutoff and must see the entire patch.
       const all = list.length

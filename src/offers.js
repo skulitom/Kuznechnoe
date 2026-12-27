@@ -63,6 +63,7 @@ export function actionPrompt(s, find, shelf, missing) {
     // A pulled drawer can reveal a second action at the same screen point.
     // Never take the contents on a press that was still showing the handle.
     if (shown?.kind === 'fixture' && !sameOffer(shown, current)) return
+    if (shown?.kind === 'seat' && shown.what.chair && shown.at && !sameOffer(shown, current)) return
     // A second friend can cross the reticle between a paint and a tap.
     // Poses change continuously, but the visit belongs to this player.
     if (directed(shown) || directed(current)) {

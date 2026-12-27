@@ -188,7 +188,7 @@ export function stairBlocked(x, z, s, step = s.stairStep || 0) {
   const [u, w] = p
   if (inFlatFootprint(u, w)) {
     const unfolded = !!(s.sleepers & (1 << pullout.slot))
-    return step !== flatStep || flatBlocked(u - halfWidth, -w - flatDepth, unfolded, s.season) ||
+    return step !== flatStep || flatBlocked(u - halfWidth, -w - flatDepth, unfolded, s.season, s) ||
       kitchenBlocked(s, u - halfWidth, -w - flatDepth) || sashBlocked(u - halfWidth, -w - flatDepth, s) ||
       apartmentDoor.blocked(w + flatDepth, halfWidth - u, s)
   }

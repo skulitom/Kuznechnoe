@@ -4,6 +4,7 @@ import * as T from 'three'
 import { groundTiles } from '../src/groundTiles.js'
 import { terrainSurface } from '../src/terrainSurface.js'
 import { terrainMeshes } from '../src/terrainMeshes.js'
+import { markCover } from './pagesAssets.mjs'
 
 const n = 12, dim = 14 * n + 1
 
@@ -15,6 +16,27 @@ test('texture coordinates give the shader town metres from the south-west corner
     assert.ok(Math.abs(uv[2 * i] * 5600 - 2800 - position[3 * i]) < .001)
     assert.ok(Math.abs(uv[2 * i + 1] * 5600 - 2800 + position[3 * i + 2]) < .001)
   }
+})
+
+test('the cover shortcut leaves every possible mixed sample and the map edges unmarked', () => {
+  // Same cell width as the 4096-square map. Even a corner two cells
+  // away may be sampled after displacement and bilinear interpolation.
+  const width = 4096, height = 13, source = new Uint8Array(width * height).fill(1)
+  const at = (x, y) => x + y * width
+  source[at(100, 6)] = 11
+  for (let y = 0; y < height; y++) source.fill(0, at(512, y), at(512, y) + 25)
+  const marked = markCover(source, width, height)
+  assert.equal(marked[at(97, 6)], 129)
+  assert.equal(marked[at(520, 6)], 128)
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const i = at(x, y)
+    assert.equal(marked[i] & 127, source[i])
+    if (!(marked[i] & 128)) continue
+    assert.ok(x >= 2 && y >= 2 && x < width - 2 && y < height - 2)
+    for (const dx of [-2, -1, 0, 1, 2]) for (const dy of [-2, -1, 0, 1, 2])
+      assert.equal(source[at(x + dx, y + dy)], source[i])
+  }
+  assert.throws(() => markCover(Uint8Array.of(128), 1, 1), /cover flag/)
 })
 
 function tile(cut = false) {

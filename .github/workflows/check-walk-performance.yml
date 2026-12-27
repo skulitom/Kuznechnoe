@@ -16,18 +16,29 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - name: Locate render and map dependencies
-        run: |
-          git grep -nE 'cover\.png|cover\.webp|maskPath\(.cover.|coverWeights|groundWeights|texture(2D)?\(cover,' -- src tools | cut -c1-200
-          git grep -nE 'renderOrder = ' -- src | cut -c1-135
-          ls tools/test* | grep -E 'tree|forest|field|soil|ground|terrain|grit|tile|sight|view|plant'
       - run: npm test
+      - run: npm test -- terrain grit field ground_memory tree_kinds wood_plants world_assets shared_programs
+      - run: npm test -- performance
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: python3 -m pip install -r tools/requirements-browser.txt
-      - name: Smoke test the dev server
+      - run: python3 tools/check_ground_frames.py instrument
+      - run: npm run build
+      - name: Check the shipped mask
         run: |
-          npm run dev -- --port 5177 > dev.log 2>&1 &
-          for i in {1..30}; do curl -sf http://127.0.0.1:5177/ > /dev/null && break || sleep 1; done
-          BUSY=6 python3 -u tools/test_site.py --smoke http://127.0.0.1:5177/
+          cp public/geo/cover.png dist/plain.png
+          node --input-type=module <<'NODE'
+          import sharp from 'sharp'
+          import {markCover} from './tools/pagesAssets.mjs'
+          const red=src=>sharp(src).extractChannel(0).raw().toBuffer({resolveWithObject:true})
+          const {data,info}=await red('public/geo/cover.png'), {data:out}=await red('dist/geo/cover.webp')
+          const expected=markCover(data,info.width,info.height)
+          let interiors=0
+          for(let i=0;i<data.length;i++){
+            if((out[i]&127)!==data[i] || out[i]!==expected[i])throw Error("cover "+i)
+            if(out[i]>127)interiors++
+          }
+          console.log('Cover interiors',interiors,'of',data.length)
+          NODE
+      - run: python3 -u tools/check_ground_frames.py profile

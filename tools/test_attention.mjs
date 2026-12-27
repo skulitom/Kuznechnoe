@@ -112,3 +112,55 @@ test('checking a packet lowers the gaze, giving priority to meals and reduced mo
     assert.equal(model.reacting, false)
   }
 })
+
+test('a brief nod and brow lift require mutual eye contact and do not repeat with each glance', () => {
+  function sample(changes = {}, hz = 60) {
+    const a = walkerAttention()
+    const around = { ...empty, eye: { ...eye, x: 0, yaw: Math.PI, ...changes } }
+    let low = 0, brow = 0, later = 0
+    for (let frame = 0; frame < 11 * hz; frame++) {
+      const pose = a.step(1 / hz, p, around, true)
+      if (!pose) continue
+      if (frame > 2 * hz) later = Math.max(later, Math.abs(pose.nod))
+      low = Math.min(pose.nod, low)
+      brow = Math.max(pose.brow, brow)
+    }
+    return { low, brow, later }
+  }
+  for (const hz of [24, 60, 120]) {
+    const { low, brow, later } = sample({}, hz)
+    assert.ok(low < -.14 && brow > .48)
+    assert.equal(later, 0)
+  }
+  for (const away of [{ yaw: 0 }, { pitch: -.9 }, { busy: 'phone' }, { z: -4 }])
+    assert.equal(sample(away).low, 0)
+})
+
+test('the eyes lead the head to a shared spot, even when the pointing arm changes direction', () => {
+  const a = walkerAttention(), around = { ...empty, eye }
+  const spot = { x: -120, y: 200, z: -80 }
+  const step = dt => a.step(dt, p, around, true)
+  a.notice('point', p, { ...eye, spot })
+  assert.ok(step(.42).yaw < -.3)
+  spot.x = 120
+  const first = step(.13)
+  assert.ok(first.target.x < 0 && first.yaw < 0)
+  assert.ok(step(.6).yaw > .6 && first.pitch > .4)
+  a.notice('point', p, { ...eye, spot })
+  assert.equal(step(.05).target.y, 200)
+  assert.ok(step(.3).yaw < -.55)
+  assert.equal(step(2.3), null)
+})
+
+test('a hidden speaker or pointer cannot give away a location through a wall', () => {
+  for (const kind of ['point', 'talk']) {
+    const a = walkerAttention()
+    const at = { ...eye, spot: { x: -2, y: 2, z: -3 } }
+    a.notice(kind, p, at, wall)
+    assert.equal(a.step(.35, p, empty, true), null)
+    a.notice(kind, p, at)
+    a.step(.15, p, { ...empty, eye }, true)
+    a.step(.1, p, empty, true)
+    assert.equal(a.step(.3, p, empty, true), null)
+  }
+})

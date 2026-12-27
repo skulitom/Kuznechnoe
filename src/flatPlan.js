@@ -173,6 +173,18 @@ export const furniture = {
   trestle: [2.19, -4.84, 2.49, -4.26],
   climber: [2.9, -3.77, 3.18, -3.47],
 }
+// A chair always returns to its photographed position. The short travel by
+// the cassette table leaves space for the cat tree just behind the backrest.
+export const chairs = [
+  ['chair', 'computer', 0, .365, .52],
+  ['spindle', 'living', -.37, 0, .53],
+  ['sideChair', 'living', 0, .35, .53],
+  ['deskChair', 'cactus', 0, .185, .53],
+  ['spareChair', 'cactus', 0, .31, .476],
+].map(([name, room, dx, dd, seat]) => {
+  const [l, a, r, b] = furniture[name]
+  return { name, room, dx, dd, seat, x: (l + r) / 2, d: (a + b) / 2, open: name + 'Pulled', at: name + 'Slide' }
+})
 const [left, front, right, back] = furniture.corner
 export const ficus = { x: (left + right) / 2, d: (front + back) / 2, spread: 0.5 }
 export const winterTree = { x: ficus.x + 0.05, d: ficus.d + 0.03, spread: 0.53 }
@@ -247,7 +259,8 @@ export function underLintel(x, d) {
 const slim = new Set(['table', 'kitchenStool', 'trestle', 'oven'])
 const shaped = new Set(['coffee', 'corner', 'console', 'balconyPlant', 'basin', 'wc'])
 const boxes = Object.entries(furniture).filter(([name]) => !shaped.has(name))
-  .map(([name, [l, a, r, b]]) => ({ l, a, r, b, room: slim.has(name) ? 0.16 : 0.21, sofa: name === 'sofaBed' }))
+  .map(([name, [l, a, r, b]]) => ({ l, a, r, b, room: slim.has(name) ? 0.16 : 0.21, sofa: name === 'sofaBed',
+    chair: chairs.find(c => c.name === name) }))
 // Keep the back of the bowed console, the panel behind the toilet and the
 // projecting hardware separate from the larger pieces they belong to.
 boxes.push({ l: 2.855, a: 6.009, r: 3.14, b: 7.011 },
@@ -265,7 +278,7 @@ boxes.push({ l: ovenPull.left, a: ovenPull.d - ovenPull.bow, r: ovenPull.right, 
 function nearOval(x, d, oval, scale = 1) {
   return ((x - oval.x) / (scale * oval.rx + 0.21)) ** 2 + ((d - oval.d) / (scale * oval.rd + 0.21)) ** 2 < 1
 }
-export function flatBlocked(x, d, unfolded = false, season) {
+export function flatBlocked(x, d, unfolded = false, season, state) {
   if (walls.some(w => near(w, x, d))) return true
   for (const o of openings) {
     if (!o.leaf) continue
@@ -273,8 +286,11 @@ export function flatBlocked(x, d, unfolded = false, season) {
     const along = ((vertical ? x : d) - at) * swing
     if (along > 0 && nearBox(along, vertical ? d : x, 0, hinge - 0.045, o.b - o.a, hinge + 0.045)) return true
   }
-  for (const f of boxes)
-    if (nearBox(x, d, f.l, f.a, unfolded && f.sofa ? pullout.edge : f.r, f.b, f.room)) return true
+  for (const f of boxes) {
+    const at = f.chair && state?.[f.chair.at]
+    const dx = at ? f.chair.dx * at : 0, dd = at ? f.chair.dd * at : 0
+    if (nearBox(x - dx, d - dd, f.l, f.a, unfolded && f.sofa ? pullout.edge : f.r, f.b, f.room)) return true
+  }
   if (nearOval(x, d, teaTable) || nearOval(x, d, consoleBoard, consoleBoard.top) || nearOval(x, d, toiletSeat)) return true
   // A shallow dip in the middle of the basin rim, rounder towards the ends.
   const side = Math.abs(d - basinRim.d) / (basinRim.rd + 0.21)

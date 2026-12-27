@@ -85,15 +85,41 @@ export async function leaves(source) {
   return sharp(data, { raw: info }).webp({ quality: 76, alphaQuality: 100 })
 }
 
+// The terrain shader moves the sample by at most .6 * .36 + 1.55 * .85
+// metres on each axis, then interpolates between neighbouring centres.
+// Mark a cell only if that whole footprint has one land class. The low
+// seven bits stay intact for lookups from either side of a boundary.
+export function markCover(data, width, height) {
+  const radius = Math.ceil(.5 + 1.6 * Math.max(width, height) / 5600)
+  if (data.some(id => id >= 128)) throw new Error('Land class overlaps the cover flag')
+  const marked = new Uint8Array(data)
+  for (let y = radius; y < height - radius; y++) {
+    cell: for (let x = radius; x < width - radius; x++) {
+      const i = y * width + x, id = data[i]
+      for (let row = i - radius * width; row <= i + radius * width; row += width)
+        for (let j = row - radius; j <= row + radius; j++)
+          if (data[j] !== id) continue cell
+      marked[i] |= 128
+    }
+  }
+  return marked
+}
+
 export async function pagesAssets(dir, packed) {
   await packGeo(dir)
   const image = await assetCache('.cache/webp', [sharp.versions, print('tools/pagesAssets.mjs'), print('src/sceneAssets.js')])
   // The maps of the land keep every pixel.
   for (const name of masks) {
     const source = join(dir, maskPath(name, false)), output = join(dir, maskPath(name, true))
-    const pixels = bytes => sharp(bytes).removeAlpha().toColourspace('srgb').raw().toBuffer()
-    await image(source, output, input => sharp(input).webp({ lossless: true, exact: true, quality: 100, effort: 6 }).toBuffer(), async (input, bytes) => {
-      const [before, after] = await Promise.all([pixels(input), pixels(bytes)])
+    let tagged
+    if (name === 'cover') {
+      const { data, info } = await sharp(source).extractChannel(0).raw().toBuffer({ resolveWithObject: true })
+      tagged = { data: markCover(data, info.width, info.height), raw: info }
+    }
+    const mask = input => tagged ? sharp(tagged.data, { raw: tagged.raw }) : sharp(input)
+    const pixels = picture => picture.removeAlpha().toColourspace('srgb').raw().toBuffer()
+    await image(source, output, input => mask(input).webp({ lossless: true, exact: true, quality: 100, effort: 6 }).toBuffer(), async (input, bytes) => {
+      const [before, after] = await Promise.all([pixels(mask(input)), pixels(sharp(bytes))])
       if (!before.equals(after)) throw new Error('Round trip failed: ' + name)
     })
     await unlink(source)

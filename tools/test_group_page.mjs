@@ -11,7 +11,12 @@ const net = internet()
 const kept = []
 const sessionStorage = { getItem: () => null, removeItem() {}, setItem: (key, text) => key.endsWith('group') && kept.push(JSON.parse(text)) }
 const document = installWalkPage(net.on('here'), { sessionStorage, removeEventListener() {} })
+// The chat overlay measures the status bar and projects each speaker's label.
+Object.assign(globalThis, { innerWidth: 800, innerHeight: 600 })
+document.createElement = () => Object.assign(element(), { getBoundingClientRect: () => ({ left: 0, right: 0, bottom: 0 }) })
+document.createElement().id = 'status'
 const { together } = await import('../src/together.js')
+const { boneNames } = await import('../src/bodyShape.js')
 
 const pages = []
 afterEach(() => {
@@ -22,11 +27,11 @@ afterEach(() => {
 after(() => net.close())
 const nothing = () => {}, quiet = things => new Proxy(things, { get: (_, key) => key in things ? things[key] : nothing })
 function page(x, reduced) {
-  const s = { mode: 'walk', x, z: 0, yaw: 0, pitch: 0, crouch: 0, immersion: 0, jump: 0, bob: 0, season: 1, weather: 'clear', timeOfDay: 'daytime', event: 'none', fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity }
+  const s = { mode: 'walk', x, z: 0, yaw: 0, pitch: 0, fov: 73, crouch: 0, immersion: 0, jump: 0, bob: 0, season: 1, weather: 'clear', timeOfDay: 'daytime', event: 'none', fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity }
   const modal = element(), said = [], town = () => quiet({})
   const player = quiet({ surface: () => 10, footing: () => 10, sliding: false, climbing: false, onRoof: false, beside: p => ({ x: p.x + 1, z: 0 }) })
   const figures = new Map()
-  const world = quiet({ addVisitor: root => figures.set(root.userData.slot, root), software: false, residents: town(),
+  const world = quiet({ addVisitor: root => figures.set(root.userData.slot, root), software: false, residents: town(), sight: () => ({ distance: 0 }),
     cats: quiet({ news: () => [], petting: false, stirred: false, visiting: false }), tv: { study: { elapsed: null }, lounge: { elapsed: null } } })
   const friends = together(quiet({ world, s, player, modal, reduced, indoors: () => false, icon: () => '', tell: text => said.push(text), startHost: () => true, travel: at => Object.assign(s, at),
     fires: town, heavy: town, angels: town, tea: town, ropes: town, belaying: town, summits: town, home: () => ({}), sledding: nothing, points: quiet({}), sketch: quiet({}),
@@ -166,6 +171,55 @@ test('a wave and a whistle turn a friend’s head on both the caller’s and the
   assert.equal(listener.s.yaw, 0)
 })
 
+test('the listener looks from the pointing friend to the spot, ignoring laser marks', async () => {
+  const [host, , other] = await listenTogether(3)
+  const spot = { x: -2, y: 14.5, z: -2 }
+  other.friends.point(spot)
+  await wait(420)
+  for (const page of [other, host]) assert.ok(looking(page).x > .12, 'first watch the raised hand on the right')
+  await wait(920)
+  for (const page of [other, host]) {
+    const face = looking(page)
+    assert.ok(face.x < -.25 && face.y > .08, 'then look up and to the left')
+  }
+  await wait(1600)
+  for (const page of [other, host]) assert.ok(Math.abs(looking(page).x) < .1)
+  other.friends.point({ ...spot, grade: 1, y: 10 })
+  await wait(1200)
+  for (const page of [other, host]) assert.ok(Math.abs(looking(page).x) < .1)
+})
+
+function speak(page) {
+  const { talk } = page.friends
+  assert.ok(talk.key({ target: document.body }, 'u'))
+  assert.ok(talk.key({ target: document.body, code: 'Digit1' }, '1'))
+}
+
+// Measure separation on the rendered face, independent of head rotation.
+function mouth(page, slot) {
+  const root = page.figures.get(slot)
+  root.updateMatrixWorld(true)
+  const { bones } = root.getObjectByName('body').skeleton
+  const lip = name => root.position.clone().setFromMatrixPosition(bones[boneNames.indexOf(name)].matrixWorld)
+  return lip('lipT').distanceTo(lip('lipB'))
+}
+
+test('a nearby speaker articulates a phrase and draws the listener’s gaze', async () => {
+  const [host, listener, other] = await listenTogether(3)
+  speak(other)
+  let opening = 0
+  for (let i = 0; i < 12; ++i) {
+    await wait(50)
+    opening = Math.max(opening, Math.min(mouth(host, 2), mouth(listener, 2)))
+  }
+  assert.ok(opening > .003, 'both host and guest see the speaker’s lips part')
+  assert.equal(listener.friends.talk.state().lines.at(-1).slot, 2)
+  for (const page of [host, other]) assert.ok(looking(page).x > .2)
+  await wait(2500)
+  for (const page of [host, listener]) assert.ok(mouth(page, 2) < .001)
+  for (const page of [host, other]) assert.ok(Math.abs(looking(page).x) < .1)
+})
+
 test('a friend looks up at a burst, ducks at a hit and settles back', async () => {
   const [host] = await listenTogether(2)
   host.friends.notice('firework', { x: 4, y: 60, z: -10 })
@@ -180,8 +234,15 @@ test('a friend looks up at a burst, ducks at a hit and settles back', async () =
   assert.equal(host.s.friendMotion, false)
 })
 
-test('reduced motion keeps a friend’s head still through a greeting and a burst', async () => {
-  const [host] = await listenTogether(2, true)
+test('reduced motion keeps friends still through greetings, words, pointing and bursts', async () => {
+  const [host, listener] = await listenTogether(2, true)
+  speak(host)
+  await wait(450)
+  assert.ok(mouth(listener, 0) < .001)
+  assert.ok(Math.abs(looking(host).x) < .1)
+  host.friends.point({ x: 12, y: 12, z: -2 })
+  await wait(1300)
+  assert.ok(Math.abs(looking(host).x) < .1)
   host.friends.wave()
   await wait(600)
   assert.ok(Math.abs(looking(host).x) < .1)

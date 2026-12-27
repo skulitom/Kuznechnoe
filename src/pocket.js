@@ -9,7 +9,7 @@ import { toolOf } from './fitPlan.js'
 import { breakfastDishes, glass } from './teaPlan.js'
 import { archiveIds, knownActions } from './noteIds.js'
 import { comparisonId, fullLoop, loopBits, loopSites } from './loopIds.js'
-import { readChalk, readSighting, traceStrip } from './observerPlan.js'
+import { readChalk, readSighting, setSignal, traceStrip } from './observerPlan.js'
 import { readClaim, nextClaim, readPencil } from './claimPlan.js'
 import { dailyPapers, isPaper, looseIds, paperIds, paperSlot, stripId } from './paperPlan.js'
 import { cats, albumCats, visitors } from './cats.js'
@@ -1317,6 +1317,13 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (found.length) onRecipes(found)
     return true
   }
+  function updateChalk(next) {
+    const before = wallChalk
+    wallChalk = next
+    if (save(true)) return true
+    wallChalk = before
+    return false
+  }
   function unlock(id) {
     if (earned.has(id)) return
     earned.add(id)
@@ -1626,28 +1633,20 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get wallChalk() { return wallChalk },
     leaveChalk(day, line) {
       if (!story() || wallChalk) return false
-      wallChalk = readChalk({ day, line }, firstReading)
-      if (!wallChalk) return false
-      if (save(true)) return true
-      wallChalk = undefined
-      return false
+      const next = readChalk({ day, line }, firstReading)
+      return !!next && updateChalk(next)
     },
     traceStrip(day, action) {
       const next = story() && traceStrip(wallChalk, day, action)
-      if (!next) return false
-      const before = wallChalk
-      wallChalk = next
-      if (save(true)) return true
-      wallChalk = before
-      return false
+      return !!next && updateChalk(next)
+    },
+    leaveSignal(watch, keys) {
+      const next = story() && setSignal(wallChalk, watch, keys)
+      return !!next && updateChalk(next)
     },
     wipeChalk(day) {
       if (!story() || !validDay(day) || !wallChalk || wallChalk.wiped || day < wallChalk.day) return false
-      const before = wallChalk
-      wallChalk = day === before.day ? undefined : Object.freeze({ ...before, wiped: day })
-      if (save(true)) return true
-      wallChalk = before
-      return false
+      return updateChalk(day === wallChalk.day ? undefined : Object.freeze({ ...wallChalk, wiped: day }))
     },
     get checkedDate() { return checkedDate },
     get loadPending() { return loadPending },

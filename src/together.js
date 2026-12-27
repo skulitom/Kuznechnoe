@@ -171,7 +171,12 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     invalidate()
   }
   const talk = talking({ s, modal, hud, icon, sight: world?.sight, others, nameOf: playerName, number, tagOf: slot => visitors.get(slot).tag,
-    me: () => party.slot, send: text => party.say(text), sound: onWords, letGo, lockMouse, invalidate, connected: () => mode === 'connected' })
+    me: () => party.slot, sound: onWords, letGo, lockMouse, invalidate, connected: () => mode === 'connected',
+    send(text) {
+      party.say(text)
+      greetNearby('talk', party.slot)
+    },
+  })
 
   const carry = carrying()
   // For how long I have been standing upright with somebody on my shoulders.
@@ -269,6 +274,9 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     eye.z = camera.z
     eye.y = camera.y + eyeHeight(s)
     eye.slot = party.slot
+    eye.yaw = s.yaw
+    eye.pitch = s.pitch
+    eye.busy = s.busy
     close.eye = s.hid || s.seat?.lying || s.swimming ? null : eye
     close.cold = !reduced && s.season === 3 && !p.warm
     if (close.cold) {
@@ -291,11 +299,11 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       visitors.get(p.slot).avatar.notice(kind, p, at, player.snowBlocked)
     }
   }
-  function greetNearby(kind, slot, p) {
+  function greetNearby(kind, slot, p, spot) {
     if (!others.length || (p ?? s).hid) return
     const { x, z } = p ?? s
     const y = p ? p.y + (p.seatYaw == null ? 1.7 - p.crouch : .88) : player.surface(x, z) + s.jump + eyeHeight(s)
-    notice(kind, { x, y, z, slot })
+    notice(kind, { x, y, z, slot, spot })
   }
   function showFriends(y) {
     const wet = s.immersion > .03, below = s.onShoulders && others.find(p => !p.onShoulders && Math.hypot(p.x - s.x, p.z - s.z) < 1)
@@ -465,7 +473,13 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     onSay(text, slot) {
       talk.receive(text, slot)
       // Their number stirs, as it does for a whistle.
-      if (visitors.has(slot)) visitors.get(slot).calling = 1.2
+      const entry = visitors.get(slot)
+      if (!entry) return
+      entry.calling = 1.2
+      const p = others.find(o => o.slot === slot)
+      if (!p || p.hid || reduced || s.mode !== 'walk' || document.hidden) return
+      if (Math.hypot(s.x - p.x, s.z - p.z) < 24) entry.avatar.say(text)
+      greetNearby('talk', slot, p)
     },
     onOld: () => tell(tr('Друг не может войти: у него старая версия игры. Попросите обновить страницу.', 'A friend can’t join because they have an older version open. Ask them to reload the page.'), 8000),
     sample: remember,
@@ -733,7 +747,9 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       rename(slot, '')
     },
     onPoint(at, slot) {
-      if (!others.some(o => o.slot === slot)) return
+      const p = others.find(o => o.slot === slot)
+      if (!p) return
+      if (at.grade == null) greetNearby('point', slot, p, at)
       visitors.get(slot).incoming = 0
       points.receive(at, slot)
       invalidate()
@@ -1399,7 +1415,10 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       waving = 0
       s.wave = null
     },
-    point: party.point,
+    point(at) {
+      if (at.grade == null) greetNearby('point', party.slot, null, at)
+      return party.point(at)
+    },
     beacon: party.beacon,
     trail: party.trail,
     aid: party.aid,
