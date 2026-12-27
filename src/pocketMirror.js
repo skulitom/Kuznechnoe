@@ -89,8 +89,8 @@ function reflection(slot, hat, helmet, hurt, resting) {
 
 const effectAdvice = {
   infected: [
-    `Вирус с ферритовой антенны вдвое замедляет заживление. Без лечения через минуту начнётся лихорадка. Брусника или морс сократят заражение на ${reliefSeconds} с. Телепортация раздвоит вас.`,
-    `The ferrite aerial’s virus halves healing. Untreated, it causes fever after a minute. Lingonberries or berry mors cut ${reliefSeconds}s off the timer. Teleporting splits you in two.`,
+    `Заражение вдвое замедляет заживление. Без лечения через минуту начнётся лихорадка. Брусника или морс сократят заражение на ${reliefSeconds} с. Телепортация раздвоит вас.`,
+    `The mysterious virus halves healing. Untreated, it causes fever after a minute. Lingonberries or berry mors cut ${reliefSeconds}s off the timer. Teleporting splits you in two.`,
   ],
   poisoned: ['Трясина отнимает 1 ед. здоровья в секунду до 35. Минеральная вода снимает отравление.',
     'Bog poisoning drains 1 HP per second down to 35 HP. Mineral water clears it.'],
@@ -112,8 +112,8 @@ const effectAdvice = {
     'A hard fall or close blast knocked you off balance. You can still walk and climb slowly. A helmet prevents this.'],
   entangled: ['Репьи замедляют вас на 40%. Снимите их с одежды или искупайтесь.',
     'Burdock slows you by 40%. Pull off the burs or go for a swim.'],
-  contaminated: ['В проходах за станком максимум здоровья снижается до 80. Выйдите и подождите или примите душ дома. Защитит куртка с медной подкладкой.',
-    'The workshop aisles can lower your maximum HP to 80. Step out and wait or shower at home. A copper-lined jacket protects you.'],
+  contaminated: ['Максимум здоровья падает до 80. Через порез можно заразиться. Выйдите из прохода и подождите или примите душ дома. Защитит куртка с медной подкладкой.',
+    'Maximum HP can drop to 80. Bleeding cuts can get infected. Leave the aisle and wait or shower at home. A copper-lined jacket protects you.'],
   disoriented: ['После поворота ручки станка компас сбился. Сверяйтесь с картой, пока стрелка не придёт в норму.',
     'Turning the workshop dial threw off your compass. You can still trust the map.'],
   feverish: ['Из-за лихорадки вы острее чувствуете жару и холод. На подъём уходит на 25% больше сил. Помогут брусника или морс.',

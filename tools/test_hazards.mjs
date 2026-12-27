@@ -191,6 +191,20 @@ test('dehydration needs a sustained sunny summer sprint and accepts drinks even 
   assert.equal(s.dehydrated, 0)
 })
 
+test('a cool drink can wear off partway through a long hot run', () => {
+  function run(frames) {
+    const { s, aid } = visit()
+    Object.assign(s, { season: 1, weather: 'clear', timeOfDay: 'daytime', sprinting: true })
+    aid.taste('borjomi')
+    for (let i = 0; i < frames; i++) aid.step(79 / frames)
+    assert.equal(s.dehydrated, 0)
+    aid.step(1)
+    assert.equal(s.dehydrated, 45)
+  }
+  run(1)
+  run(790)
+})
+
 test('only a close blast or an unprotected heavy landing dazes the walker', () => {
   const { s, aid } = visit()
   aid.blast(false)

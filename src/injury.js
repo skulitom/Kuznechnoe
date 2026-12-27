@@ -211,15 +211,17 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
     if (s.stuck !== 'bog') bogTime = 0
     // Waking in bed preserves injuries until the walker gets up.
     if (s.seat?.woken) dt = min(dt, wait)
-    if (dt && effects.environment(s, seated())) changed = true
     const before = health(), left = seconds(), bleeding = !!bleed, bonus = ceil(effects.bonus)
     const stopped = s.hurtRest
     const speed = distance < 14 * dt ? distance / dt : 0
     const moving = !seated() && (s.jump || s.climb || s.swimming || speed > .35)
     if (bleed && seated()) rest()
     while (dt > 0) {
+      if (effects.environment(s, seated())) changed = true
       const bog = s.stuck === 'bog' && bogTime < 3
-      const span = effects.interval(bog ? min(dt, 3 - bogTime) : dt)
+      // A cool drink delays dehydration only for the protected part of a sprint.
+      const cool = s.sprinting && s.thermal?.drink === 'heat' && s.thermal.left
+      const span = effects.interval(min(dt, bog ? 3 - bogTime : dt, cool > 0 ? cool : dt))
       dt -= span
       const danger = expose(s, span, effects.remaining('soaked'))
       progress(span, danger, moving, speed)
