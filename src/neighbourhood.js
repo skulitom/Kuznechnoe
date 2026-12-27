@@ -5,6 +5,7 @@ import { raining } from './conditions.js'
 import { pieces } from './pickerModel.js'
 import { racks } from './cyclePlan.js'
 import { bicycle, cycleModel } from './cycleModel.js'
+import { wornHat } from './hats.js'
 import { trailWalker } from './trailWalker.js'
 
 export { racks, bicycle }
@@ -107,7 +108,7 @@ export function neighbourhood(scene, H, still, ready = root => scene.add(root)) 
     const p = s.mode === 'walk' && !s.target && s.seat?.cycle
     if (p && !rider) ready((rider = trailWalker(still, true)).root)
     if (p) rider.update({ x: p.x, y: p.y, z: p.z, yaw: s.yaw, pitch: s.pitch, depth: 0,
-      crouch: 0, cycle: p, seatYaw: p.yaw, slot }, Math.min(.1, Math.max(0, time - last)), slot, null, true)
+      crouch: 0, cycle: p, seatYaw: p.yaw, slot, hat: wornHat(s, slot) }, Math.min(.1, Math.max(0, time - last)), slot, null, true)
     else rider?.update(null)
     last = time
     return laundry(s, time)

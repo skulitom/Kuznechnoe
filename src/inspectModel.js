@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { bodyShape, boneNames } from './bodyShape.js'
+import { bodyShape, boneNames, hatModel } from './bodyShape.js'
 import { torchHand } from './busyModel.js'
 import { findsHand } from './carryHand.js'
 import { isCracker } from './crackerPlan.js'
@@ -12,6 +12,7 @@ import { food, fromFire, isFood, left } from './foodPlan.js'
 import { isFind } from './foragePlan.js'
 import { gestureGlove } from './handModel.js'
 import { addCuff } from './handWool.js'
+import { isHat } from './hats.js'
 import { helmetGeometry } from './helmet.js'
 import { mapperModel, mapperPicture, syncMappers } from './mapperModel.js'
 import { mapperId } from './mapperPlan.js'
@@ -199,6 +200,7 @@ function inHand(s, id) {
     group.children[0].rotation.z = -1.39
     return group
   }
+  if (isHat(id)) return hatModel(id).rotateX(.24).rotateY(Math.PI - .45)
   if (id === 'helmet') {
     const { color } = helmets[(heldHelmet(s) ?? 1) - 1]
     return new T.Mesh(helmetGeometry(), new T.MeshPhongMaterial({ color, side: T.DoubleSide })).rotateX(.24).rotateY(Math.PI - .45)

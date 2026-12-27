@@ -2,6 +2,7 @@ import * as T from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { jacketColor } from './partyPlayers.js'
 import { trimColor, woolColor } from './handWool.js'
+import { hatColor, hatForSlot } from './hats.js'
 
 const { abs, cos, max, min, PI, sin } = Math
 const ramp = (v, a, b) => {
@@ -36,13 +37,13 @@ export function faceAt(x, y) {
 }
 export const eyeSpot = { x: .046, y: .138 }, browY = .178, mouthY = .064
 
-// Everybody has a hat, hair and face of their own, all year round.
+// The face stays with the player. The hat here is the one they start with.
 const looks = [
-  { hat: 'pompom', skin: 0xdb9f78, hair: 0x5a3a28 },
-  { hat: 'ushanka', skin: 0xe3ad88, hair: 0x8a5a30 },
-  { hat: 'cap', skin: 0xc98a62, hair: 0x33241f },
-  { hat: 'brim', skin: 0xe6b38f, hair: 0xb98545 },
-]
+  { skin: 0xdb9f78, hair: 0x5a3a28 },
+  { skin: 0xe3ad88, hair: 0x8a5a30 },
+  { skin: 0xc98a62, hair: 0x33241f },
+  { skin: 0xe6b38f, hair: 0xb98545 },
+].map((face, slot) => ({ ...face, hat: hatForSlot(slot) }))
 export const lookOf = slot => looks[slot] ?? looks[0]
 
 // Pieces that are bound to joints and painted, to become one mesh.
@@ -141,11 +142,14 @@ function tube(top, bottom, length, columns = 10) {
 const made = new Map()
 // The whole figure as one mesh. Your own body has three sets: the limbs, the coat and the
 // head. Somebody `hatless` wears something else there.
-export function bodyShape(slot = 0, { own = false, hatless = false, coat, cycling = false } = {}) {
-  const key = [slot, own, hatless, coat, cycling].join()
+export function bodyShape(slot = 0, { own = false, hatless = false, hat, coat, cycling = false } = {}) {
+  const worn = hatless ? null : hat === undefined ? hatForSlot(slot) : hat
+  // The yard keeper's cap still matches his coat. A traded hat keeps its own colour.
+  const dye = hat === undefined ? coat : undefined
+  const key = [slot, own, worn, dye, coat, cycling].join()
   if (made.has(key)) return made.get(key)
-  const { add, into, done } = pieces(), { hat, skin, hair } = lookOf(slot)
-  const jacket = new T.Color(coat ?? jacketColor(slot)), shade = jacket.clone().multiplyScalar(.62), navy = 0x2b3947, dark = 0x1b242d, cream = 0xf3dfb6, boot = 0x6a4a35, sole = 0x2a2522
+  const { add, into, done } = pieces(), { skin, hair } = lookOf(slot)
+  const jacket = new T.Color(coat ?? jacketColor(slot)), shade = jacket.clone().multiplyScalar(.62), navy = 0x2b3947, dark = 0x1b242d, boot = 0x6a4a35, sole = 0x2a2522
   // The coat hangs from the shoulders. Its skirt goes with the legs, so that it lies in the
   // lap of somebody who sits.
   const drapes = (x, y, z) => {
@@ -226,12 +230,31 @@ export function bodyShape(slot = 0, { own = false, hatless = false, coat, cyclin
     const u = min(1, abs(x) / .031) ** 2, up = max(0, min(1, (y - crown - mouthY) / .0085 / (1 - .75 * u) + .5))
     return [[x < 0 ? 'cornerL' : 'cornerR', u], ['lipT', (1 - u) * up], ['lipB', (1 - u) * (1 - up)]]
   })
-  if (!hatless) hats[hat]((g, colour) => add(onHead(g, 0, 0, skull.z), colour, 'head'), { jacket, shade, cream })
+  if (worn) makeHat(worn, (g, colour) => add(onHead(g, 0, 0, skull.z), colour, 'head'), dye)
   const geometry = done()
   geometry.boundingSphere = new T.Sphere(new T.Vector3(0, .95, 0), 1.2)
   const result = { geometry, tone: skin }
   made.set(key, result)
   return result
+}
+
+function makeHat(id, add, dye = hatColor(id)) {
+  const jacket = new T.Color(dye)
+  hats[id](add, { jacket, shade: jacket.clone().multiplyScalar(.62), cream: 0xf3dfb6 })
+}
+
+// The very same pieces, standing on the ground instead of bound to the head.
+export function hatModel(id) {
+  const { add, done } = pieces()
+  makeHat(id, (g, colour) => add(g, colour, 'head'))
+  const geometry = done()
+  geometry.deleteAttribute('skinIndex')
+  geometry.deleteAttribute('skinWeight')
+  geometry.computeBoundingBox()
+  geometry.translate(0, -geometry.boundingBox.min.y, 0)
+  const mesh = new T.Mesh(geometry, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
+  mesh.castShadow = mesh.receiveShadow = true
+  return mesh
 }
 
 // Measured from the neck, around the middle of the head.

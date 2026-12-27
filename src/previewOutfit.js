@@ -3,6 +3,7 @@ import { boneNames } from './bodyShape.js'
 import { torchHand } from './busyModel.js'
 import { dialId } from './dialPlan.js'
 import { wool } from './handWool.js'
+import { wornHat } from './hats.js'
 import { heldItem } from './pocket.js'
 import { ropeId } from './ropePlan.js'
 import { model } from './thingView.js'
@@ -14,7 +15,7 @@ export function outfit(s, bag, slot) {
   const gear = bag.wornTools(), held = s.food || heldItem(s)
   const pose = {
     x: 0, y: 0, z: 0, yaw: 0, pitch: -.055, depth: 0, crouch: 0,
-    pack: bag.pack, helmet: s.helmet, torch: !!(gear.light && s.flashlight), dial: bag.dial,
+    pack: bag.pack, helmet: s.helmet, hat: wornHat(s, slot), torch: !!(gear.light && s.flashlight), dial: bag.dial,
     lens: s.lens, rocket: s.rocket, sparkler: s.sparkler, sparkTime: s.sparkTime, snowball: s.snowball,
     cracker: s.cracker, can: s.can, finds: s.finds, dry: s.burDry, fluff: s.fluff,
     food: s.food, left: s.foodLeft, toast: Math.round((s.toasts?.[s.food] ?? 0) * 20),

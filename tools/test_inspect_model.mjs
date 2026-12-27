@@ -7,6 +7,7 @@ import { fishIds, rodId } from '../src/fishPlan.js'
 import { findOrder } from '../src/foragePlan.js'
 import { foodPhotos } from '../src/foodModel.js'
 import { food } from '../src/foodPlan.js'
+import { hatIds } from '../src/hats.js'
 import { mapperModel, syncMappers } from '../src/mapperModel.js'
 import { helmets } from '../src/powerHousePlan.js'
 import { applyInspectionBitmap, inspectedId, inspectModel, inspectSnapshot, inspectionBitmap } from '../src/inspectModel.js'
@@ -129,7 +130,7 @@ test('wearable models match the clock, borrowed helmet and shoe fittings', () =>
   item('felt', meshes => { plain = meshes.length })
   s.padded = true
   item('felt', meshes => assert.equal(meshes.length, plain + 2))
-  for (const id of ['legs', 'backpack', 'light', 'lens', 'whistle', 'karta', 'nitka', 'kryuk', 'thermos']) item(id)
+  for (const id of [...hatIds, 'legs', 'backpack', 'light', 'lens', 'whistle', 'karta', 'nitka', 'kryuk', 'thermos']) item(id)
 })
 
 test('only the map and photographic labels need a bitmap, and the worker closes its copy', async () => {
