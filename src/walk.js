@@ -165,6 +165,15 @@ export function eyeHeight(state) {
 // Boots hardly hold on ice. This is how fast they can change the speed there, in
 // metres a second squared: a steady scrape, and more of it the wilder the slide.
 const scrape = 2.4, scramble = 0.35
+// Heel teeth dig in when the walker stops pushing. The second row catches
+// across a turn or a reversal, without adding drive to a forward stride.
+// At 12 m/s² even a full run settles within a second, with a little glide.
+function iceHold(cleats, x, z, vx, vz) {
+  if (cleats !== 1 && cleats !== 2) return scrape
+  const across = vx * z - vz * x, along = vx * x + vz * z
+  const turning = cleats === 2 && (Math.abs(across) > 1 || along < 0)
+  return turning || (!x && !z) ? 12 : scrape
+}
 // What the weight of the body does on a slope, in the same units.
 const weight = 9.8
 // How long the soles find little hold after one of them has shot away, and how long the
@@ -719,7 +728,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   let stretch = stepHeight
   // How the ground gives way, where and in what weather that was asked, and which way it falls.
   const soft = s.shoes != null ? sinking(s, reduced) : null
-  let give = firm, feltX, feltZ, feltSeason, feltWeather, feltShoes, feltSnow, feltRaised, fallX = 0, fallZ = 0
+  let give = firm, feltX, feltZ, feltSeason, feltWeather, feltShoes, feltCleats, feltSnow, feltRaised, fallX = 0, fallZ = 0
   // The share of the usual pace, how deep standing feet have settled, the extra depth of a
   // landing, and the time since a sole shot away with the side it went to.
   let share = 1, mire = 0, landed = 0, slipAge = -1, slipSide = 1, lastDrop = 0
@@ -745,7 +754,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // whether the air already rushes past.
   let dip = 0, dipped = 1, buckled = 0, rushing = false
   const felt = () => s.x === feltX && s.z === feltZ && s.season === feltSeason && s.weather === feltWeather && s.shoes === feltShoes &&
-    (s.season !== 3 || s.freshSnow === feltSnow)
+    s.cleatsGrade === feltCleats && (s.season !== 3 || s.freshSnow === feltSnow)
   const raised = () => Number.isFinite(roofY) || laid.x === s.x && laid.z === s.z && Number.isFinite(laid.y)
   // The slope of the land itself. Benches and steps are no slope.
   const land = (x, z) => Math.max(floor?.(x, z) ?? 0, waterAt(x, z)?.level ?? -Infinity)
@@ -755,6 +764,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     feltSeason = s.season
     feltWeather = s.weather
     feltShoes = s.shoes
+    feltCleats = s.cleatsGrade
     feltSnow = s.freshSnow
     feltRaised = raised()
     const off = !tread || Number.isFinite(roofY) || s.onShoulders || s.swimming || icy
@@ -763,6 +773,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       soft.ground.sink = 0
     }
     give = off ? firm : tread(soft?.ground, ground)
+    // Just enough purchase to prevent a slip. Keep the drag of a brook,
+    // the cushioning of snow and the better grip of studded boots.
+    if (feltCleats === 2 && give.hold < slick) give = { ...give, hold: slick }
     fallX = fallZ = 0
     // Whoever is on a bridge does not feel the bank under it.
     if (off || ground > land(s.x, s.z) + 0.12) return
@@ -1713,7 +1726,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         (reduced || (!s.immersion && !s.swimming && !s.wading)) &&
         (s.crouch === (duck ? crouchDrop : 0) || (!duck && !canStand(surface(s.x, s.z))))) return changed
     let ground = surface(s.x, s.z)
-    const shoes = s.shoes
+    const shoes = s.shoes, cleats = s.cleatsGrade
     const norm = Math.max(1, Math.hypot(right, back))
     const cx = Math.cos(s.yaw),
       sx = Math.sin(s.yaw)
@@ -1858,7 +1871,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         icy = onIce(ground)
         // Every 15 cm of the way, and once more where the walker comes to rest.
         const rest = !right && !back && !vx && !vz
-        if (shoes !== feltShoes || wasIce !== icy || tread && !felt() &&
+        if (shoes !== feltShoes || cleats !== feltCleats || wasIce !== icy || tread && !felt() &&
             (rest || s.season !== feltSeason || s.weather !== feltWeather || !(Math.hypot(s.x - feltX, s.z - feltZ) < 0.15))) feel(ground)
       }
       // Preserve the backward impulse, with enough air control to steer.
@@ -1866,8 +1879,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       const steer = s.flip ? 0.4 : shortHop && (!run || low) ? 0.5 : 1
       // In the air only a jump from something slippery is hard to steer.
       const skidding = icy && feltShoes !== 'studs'
-      const hold = icy ? (skidding ? scrape : Infinity) : airborne && give.hold >= slick ? Infinity :
-        grips(Math.hypot(vx, vz)) * (slipAge >= 0 && slipAge < slipping ? 0.4 : 1)
+      let hold = Infinity
+      if (skidding) hold = airborne ? scrape : iceHold(cleats, axisX, axisZ, vx, vz)
+      else if (!icy && (!airborne || give.hold < slick)) {
+        hold = grips(Math.hypot(vx, vz)) * (slipAge >= 0 && slipAge < slipping ? 0.4 : 1)
+      }
       if (!airborne && !icy && give.hold < slick) {
         const steep = Math.hypot(fallX, fallZ), pull = weight * steep / Math.hypot(1, steep)
         // Soles that hold keep a standing walker in place. Whoever pushes can always
