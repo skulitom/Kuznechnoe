@@ -1137,10 +1137,19 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         if (data.startsWith('point ')) {
           const at = link.ready && readPoint(data.slice(6))
           if (!at) return
-          const now = Date.now()
-          link.points ??= new Map()
-          if (host && now < (link.points.get(source) ?? 0)) return
-          link.points.set(source, now + 60)
+          if (host) {
+            link.points ??= new Map()
+            const last = link.points.get(source), now = Date.now()
+            // Allow one immediate stow per accepted laser, preserving the
+            // cooldown for the next click and ignoring repeated stows.
+            if (at.grade === 0) {
+              if (!last?.laser) return
+              last.laser = false
+            } else {
+              if (last && now < last.next) return
+              link.points.set(source, { next: now + 60, laser: !!at.grade })
+            }
+          }
           if (host) broadcast('point ' + writePoint(at), source, true)
           onPoint?.(at, number(source))
           return

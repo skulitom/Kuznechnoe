@@ -1065,7 +1065,7 @@ test('a bad invite or fifth player cannot receive poses or displace the group', 
   assert.equal(second.out.at(-1), 'bye')
 })
 test('a four-player host relays validated snapshots per recipient, including late joins and slot reuse', t => {
-  t.mock.timers.enable({ apis: ['setInterval'] })
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'] })
   const peer = new EventEmitter()
   peer.open = true
   peer.destroy = () => peer.emit('close')
@@ -1131,6 +1131,21 @@ test('a four-player host relays validated snapshots per recipient, including lat
   assert.deepEqual([a.out, b.out, c.out], [[], [sent(1, 'point 12.5 -3 700.25')], [sent(1, 'point 12.5 -3 700.25')]])
   host.point({ x: 1.239, y: 2, z: -3 })
   assert.deepEqual([a.out, b.out.at(-1), c.out.at(-1)], [['point 1.24 2 -3'], 'point 1.24 2 -3', 'point 1.24 2 -3'])
+  // A guest can stow right away. Neither repeated clears nor another
+  // quick click can break the sender's rate limit.
+  for (const member of [a, b, c]) member.out.length = 0
+  points.length = 0
+  a.emit('data', 'point beam0')
+  for (const msg of ['1 2 3 beam3', '1 2 3 beam1', 'beam0', 'beam0', '1 2 3 beam2']) b.emit('data', 'point ' + msg)
+  const beam = [sent(2, 'point 1 2 3 beam1'), sent(2, 'point beam0')]
+  assert.deepEqual(points, [[{ x: 1, y: 2, z: 3, grade: 1 }, 2], [{ grade: 0 }, 2]])
+  assert.deepEqual([a.out, b.out, c.out], [beam, [], beam])
+  t.mock.timers.tick(60)
+  b.emit('data', 'point 1 2 3 beam2')
+  assert.deepEqual(points.at(-1), [{ x: 1, y: 2, z: 3, grade: 2 }, 2])
+  host.point({ x: 9, y: 8, z: 7, grade: 2 })
+  host.point({ grade: 0 })
+  for (const member of [a, b, c]) assert.deepEqual(member.out.slice(-2), ['point 9 8 7 beam2', 'point beam0'])
   for (const member of [a, b, c]) member.out.length = 0
   b.out.push('', '')
   a.emit('data', 'sky {"weather":"mist"}')

@@ -4,6 +4,7 @@ import { fingers } from './handShape.js'
 import { openHand, sleeveView } from './wave.js'
 import { markerColor } from './partyPlayers.js'
 import { circlePose, pointLife } from './pointing.js'
+import { laserMount } from './laserMount.js'
 
 // A thin circle in the player's colour, with a soft dark edge to keep it
 // readable on snow and sky. It always faces whoever looks at it.
@@ -39,8 +40,31 @@ function circle() {
   return mesh
 }
 
+// A bright centre and a soft red halo. The town's depth buffer clips both.
+function glint() {
+  const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
+    vertexShader: `varying vec2 at;
+      void main() {
+        at = position.xy;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+      }`,
+    fragmentShader: `varying vec2 at;
+      void main() {
+        float d = length(at);
+        float hot = 1. - smoothstep(.04, .19, d);
+        float core = 1. - smoothstep(.2, .32, d);
+        float halo = .67 * (1. - smoothstep(.2, 1., d)) * smoothstep(-.5, -.24, at.y);
+        gl_FragColor = vec4(1., .004 + .88 * hot, .002 + .67 * hot, mix(halo, 1., core));
+        #include <colorspace_fragment>
+      }`,
+    transparent: true, depthTest: true, depthWrite: false,
+  }))
+  mesh.renderOrder = 60
+  return mesh
+}
+
 export function pointView(scene, camera, distance, reduced) {
-  const circles = new Map(), group = new T.Group(), at = new T.Vector3()
+  const circles = new Map(), dots = new Map(), group = new T.Group(), at = new T.Vector3()
   group.name = 'pointing'
   scene.add(group)
   function make(who) {
@@ -57,16 +81,34 @@ export function pointView(scene, camera, distance, reduced) {
     last = time
     if (marks.length || mine) camera.updateWorldMatrix(true, false)
     for (const { mesh } of circles.values()) mesh.visible = false
+    for (const dot of dots.values()) dot.visible = false
     for (const m of marks) {
-      const pose = circlePose(m.age, reduced)
-      if (!pose) continue
-      const view = circles.get(m.who) ?? make(m.who), { mesh } = view, { uniforms } = mesh.material
       at.set(m.x, m.y, m.z)
       const depth = -spot.copy(at).applyMatrix4(camera.matrixWorldInverse).z
       if (depth <= 0) continue
+      const unit = depth * 2 / height / camera.projectionMatrix.elements[5]
+      if (m.grade) {
+        let dot = dots.get(m.who)
+        if (!dot) {
+          dots.set(m.who, dot = glint())
+          group.add(dot)
+        }
+        // Foreshorten the glow near the horizon and keep the hot centre
+        // above the ground even when the position was rounded down.
+        const size = T.MathUtils.clamp(.065, 9 * unit, 20 * unit)
+        const rise = size * Math.max(.52, Math.abs(camera.position.y - at.y) / camera.position.distanceTo(at))
+        dot.position.copy(at).y += .008 + .4 * rise
+        dot.quaternion.copy(camera.quaternion)
+        dot.scale.set(size, rise, 1)
+        dot.visible = true
+        continue
+      }
+      const pose = circlePose(m.age, reduced)
+      if (!pose) continue
+      const view = circles.get(m.who) ?? make(m.who), { mesh } = view, { uniforms } = mesh.material
       // The same size on the screen from anywhere. Up close it lies on the
       // thing itself, but it never fills the view of somebody pointed at.
-      const even = depth * pixels * 2 / height / camera.projectionMatrix.elements[5]
+      const even = unit * pixels
       const size = Math.min(Math.max(.045, even), 1.45 * even)
       mesh.position.copy(at)
       mesh.quaternion.copy(camera.quaternion)
@@ -89,6 +131,7 @@ export function pointView(scene, camera, distance, reduced) {
     const lens = camera.projectionMatrix.elements
     let next, longest = 0
     for (const m of marks) {
+      if (m.grade) continue
       const wait = m.age - m.checked
       if (m.age >= pointLife || wait < .4 || wait <= longest || m.seen && camera.position.distanceTo(m.seen) < .25) continue
       at.set(m.x, m.y, m.z).applyMatrix4(camera.matrixWorldInverse)
@@ -125,6 +168,7 @@ function handView(camera) {
   function showHand(aim, slot, state) {
     sleeve.visible = false
     if (!aim) return
+    laserMount(hand, aim.grade)
     to.set(aim.x, aim.y, aim.z).applyMatrix4(camera.matrixWorldInverse)
     if (to.z >= 0) return
     const lens = camera.projectionMatrix.elements

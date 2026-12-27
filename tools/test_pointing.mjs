@@ -37,14 +37,175 @@ test('only a plain place in the world is accepted from friends', () => {
     assert.equal(readPoint(text), undefined, text)
 })
 
-function world({ distance = 10, way = { x: 0, y: 0, z: -1 }, water, ...more } = {}) {
+test('laser points have just two explicit suffixes and one stow command', () => {
+  for (const grade of [1, 2]) {
+    const at = { x: 1.25, y: -2, z: 3, grade }
+    assert.equal(writePoint(at), '1.25 -2 3 beam' + grade)
+    assert.deepEqual(readPoint(writePoint(at)), at)
+  }
+  assert.equal(writePoint({ x: 1, y: 2, z: 3, grade: 0 }), '1 2 3')
+  assert.deepEqual(readPoint(writePoint({ grade: 0 })), { grade: 0 })
+  for (const suffix of ['beam', 'beam0', 'beam3', 'beam-1', 'beam01', 'beam1.0', 'beam1 ', 'beam2 beam1', 'BEAM1'])
+    assert.equal(readPoint('1 2 3 ' + suffix), undefined, suffix)
+  for (const text of ['beam1', 'beam0 ', 'beam0 1 2 3', '1 2 3beam2', '99999 1 2 beam2'])
+    assert.equal(readPoint(text), undefined, text)
+})
+
+function world({ distance = 10, way = { x: 0, y: 0, z: -1 }, water, surface = 20, ...more } = {}) {
   const s = { mode: 'walk' }, sent = [], seen = { distance, way }
   const play = pointPlay({
-    s, player: { waterAt: () => water && { level: water } }, send: at => sent.push(at),
+    s, player: { waterAt: () => water && { level: water }, surface: () => surface }, send: at => sent.push(at),
     sight: aim => ({ from: { x: 5, y: 20, z: 7 }, aim: seen.aim = aim, ...seen }), ...more,
   })
   return { s, play, sent, seen }
 }
+
+test('a laser needs dry ground within the crafted pointer’s range', () => {
+  for (const [grade, range] of [[1, 12], [2, 24]]) {
+    const atEdge = world({ distance: range, surface: 19.55 })
+    assert.ok(atEdge.play.point(undefined, grade))
+    assert.deepEqual(atEdge.sent, [{ x: 5, y: 20, z: 7 - range, grade }])
+    for (const [setup, reason] of [
+      [{ distance: range + .01 }, 'range'], [{ distance: Infinity }, 'ground'],
+      [{ distance: NaN }, 'ground'], [{ distance: null }, 'ground'], [{ distance: -1 }, 'ground'],
+      [{ water: 20 }, 'ground'], [{ surface: NaN }, 'ground'],
+      [{ surface: 19.54 }, 'ground'], [{ surface: 20.46 }, 'ground'],
+    ]) {
+      const missed = [], { play, sent } = world({ ...setup, miss: why => missed.push(why) })
+      assert.equal(play.point(undefined, grade), false)
+      assert.deepEqual(missed, [reason])
+      assert.deepEqual(play.lasers, [])
+      assert.deepEqual(sent, [])
+    }
+  }
+})
+
+test('a centimetre-rounded laser cannot slip across a shoreline locally or on a friend’s walk', () => {
+  const missed = [], { play, sent } = world({
+    distance: 9.997,
+    player: { waterAt: (_, z) => z <= -3, surface: () => 20 },
+    miss: why => missed.push(why),
+  })
+  assert.equal(play.point(null, 1), false)
+  assert.deepEqual(sent, [])
+  play.receive({ x: 5, y: 20, z: -3, grade: 2 }, 1)
+  play.receive({ x: 5, y: 23, z: 1, grade: 2 }, 1)
+  assert.deepEqual(play.lasers, [])
+  assert.deepEqual(missed, ['ground'], 'only a local miss prompts the player')
+})
+
+test('a physical dot is visible without projections and keeps one target for cats until redirected or expired', t => {
+  setGame('tuesday')
+  t.after(() => setGame('explore'))
+  const { play, sent, seen } = world()
+  play.receive({ x: 5, y: 20, z: 6 }, 1)
+  play.receive({ x: 5, y: 20, z: 2, grade: 2 }, 2)
+  assert.ok(play.point(null, 1))
+  const [theirs, mine] = play.lasers
+  assert.deepEqual(mine, { ...sent[0], who: 'me', age: 0 })
+  assert.deepEqual(theirs, { x: 5, y: 20, z: 2, grade: 2, who: 2, age: 0 })
+  assert.deepEqual(play.status().marks, [{ x: 5, y: 20, z: 2, grade: 2, who: 2 }, { ...sent[0], who: 'me' }])
+  play.step(7.8)
+  assert.equal(play.lasers[1], mine)
+  assert.equal(mine.age, 7.8)
+  assert.equal(play.hand.grade, 1)
+  close(play.hand.lift, .5)
+  assert.equal(play.arm(2).grade, 2)
+  assert.equal(play.arm(2).lift, 1)
+  play.step(.2)
+  assert.equal(play.hand, null)
+  assert.deepEqual(play.marks, [theirs])
+  assert.equal(play.lasers[0], theirs)
+  play.step(6)
+  assert.deepEqual(play.lasers, [])
+  assert.equal(play.arm(2), null)
+  assert.ok(play.point(null, 2))
+  const previous = play.lasers[0]
+  play.step(.2)
+  seen.distance = 18
+  assert.ok(play.point(null, 2))
+  assert.equal(play.lasers.length, 1)
+  assert.notEqual(play.lasers[0], previous)
+  assert.equal(play.lasers[0].z, -11)
+  assert.equal(play.hand.lift, 1)
+})
+
+test('stowing clears only the sender’s laser and does not remove a newer circle', () => {
+  for (const how of ['cancel', 'pickup']) {
+    const a = world(), b = world()
+    a.play.point(null, 1)
+    b.play.receive(a.sent[0], 2)
+    b.play.point(null, 2)
+    if (how === 'cancel') a.play.cancel()
+    else {
+      a.s.food = 'apple'
+      a.play.step(.1)
+    }
+    assert.deepEqual(a.play.lasers, [])
+    assert.deepEqual(a.sent[1], { grade: 0 })
+    a.play.cancel()
+    assert.equal(a.sent.length, 2)
+    b.play.receive(a.sent[1], 2)
+    assert.deepEqual(b.play.lasers.map(m => m.who), ['me'])
+    b.play.receive({ x: 2, y: 7, z: 3 }, 2)
+    b.play.receive(a.sent[1], 2)
+    assert.deepEqual(b.play.marks.map(m => m.who), ['me', 2])
+    b.play.receive(a.sent[0], 2)
+    b.play.forget(2)
+    assert.deepEqual(b.play.lasers.map(m => m.who), ['me'])
+  }
+})
+
+test('an outstanding laser read follows the current empty hand and walk', async () => {
+  for (const how of ['success', 'cancel', 'pickup', 'returned', 'map', 'range', 'sky']) {
+    const depth = Promise.withResolvers(), missed = []
+    const { play, sent, s } = world({ distance: depth.promise, miss: why => missed.push(why) })
+    assert.ok(play.point(null, 2))
+    play.step(.1)
+    assert.equal(play.hand.grade, 2)
+    assert.deepEqual(play.lasers, [])
+    if (how === 'cancel') play.cancel()
+    if (how === 'map') s.mode = 'map'
+    if (how === 'pickup' || how === 'returned') s.food = 'apple'
+    if (how === 'returned') { play.step(.1); s.food = null }
+    if (how === 'range') Object.assign(s, { x: 35, z: 7 })
+    depth.resolve(how === 'sky' ? Infinity : 10)
+    await depth.promise
+    assert.deepEqual(missed, how === 'sky' ? ['ground'] : how === 'range' ? ['range'] : [], how)
+    assert.equal(sent.length, +(how === 'success'), how)
+    assert.equal(play.lasers.length, sent.length)
+    if (how === 'success') {
+      assert.equal(play.hand.grade, 2)
+      close(play.hand.lift, pointPose(.1))
+    }
+  }
+})
+
+test('a laser glint uses scene depth without extra visibility reads and leaves the normal glove and circle intact', () => {
+  const camera = new T.PerspectiveCamera(), { play } = world()
+  camera.position.set(5, 20, 7)
+  const view = pointView(new T.Scene(), camera, () => assert.fail('extra depth read'))
+  const hand = view.sleeve.children[0], ring = view.group.children[0]
+  for (const grade of [1, 2]) {
+    play.point(null, grade)
+    play.step(5)
+    view.draw(play.marks, 0, 720, play.hand, 5)
+    view.look(play.marks)
+    assert.ok(hand.userData.laser.visible)
+    assert.ok(!ring.visible)
+    const [dot] = view.group.children.filter(o => o.visible)
+    assert.ok(dot.material.depthTest)
+    assert.ok(!dot.material.depthWrite)
+    assert.ok(dot.scale.x < .3)
+    close(dot.position.z, -3)
+  }
+  play.point()
+  play.step(.3)
+  view.draw(play.marks, 0, 720, play.hand, 6)
+  assert.deepEqual(view.group.children.filter(o => o.visible), [ring])
+  assert.ok(!ring.material.depthTest)
+  assert.ok(!hand.userData.laser.visible)
+})
 
 test('the viewer controls projections while both walkers can point and see each other’s arms', t => {
   setGame('tuesday')
