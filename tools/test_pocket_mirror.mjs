@@ -38,6 +38,14 @@ function visit(settings = {}) {
   return { s, bag, aid, view }
 }
 
+test('a preloaded character skips the paper doll and keeps the same equipment controls', () => {
+  const { s, bag, aid, view } = visit({ pack: true })
+  const hot = pocketMirror({ s, bag, aid, icon, slot: 0, used: kinds(s, bag).length, portraitReady: true })
+  const slot = '<svg class="equipmentPortrait"></svg>'
+  assert.ok(hot.includes(slot))
+  assert.equal(hot, view().replace(/<svg class="equipmentPortrait".*?<\/svg>/s, slot))
+})
+
 test('checking the mirror leaves the hand, grouped inventory and number assignments intact', () => {
   const { s, bag, view } = visit({ food: { syroezhka: 1, ryzhik: 1 }, pack: true })
   s.food = 'syroezhka'

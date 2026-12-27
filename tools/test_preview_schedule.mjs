@@ -91,10 +91,13 @@ test('a remounted portrait reuses a pending frame and yields the worker during i
   canvas.isConnected = false
   const state = {}, warm = previewWalker({ s: state, bag: pocket() })
   warm.prepare()
+  assert.equal(warm.ready, false)
   assert.equal(jobs.length, 5)
   assert.equal(jobs.at(-1).kind, 'player')
   finish()
   assert.equal(shown, 4)
+  assert.equal(warm.ready, true)
+  warm.prepare()
   assert.equal(spin, null, 'a preloaded portrait stays still until visible')
   for (let i = 0; i < 3; i++) {
     warm.mount({ ...svg, isConnected: true })
@@ -107,10 +110,17 @@ test('a remounted portrait reuses a pending frame and yields the worker during i
     assert.equal(jobs.length, 5, 'opening a bag with unchanged equipment needs no render')
   }
   state.flashlight = true
+  warm.refresh()
+  assert.equal(jobs.length, 5, 'hidden panels cannot claim the renderer')
   warm.mount({ ...svg, isConnected: true })
   resize()
   assert.equal(jobs.length, 6)
   assert.ok(jobs.at(-1).subject.pose.torch)
   finish()
+  state.snowball = true
+  warm.refresh()
+  assert.equal(jobs.at(-1).subject.held, 'snowball')
+  finish()
   warm.dispose()
+  assert.equal(warm.ready, false)
 })

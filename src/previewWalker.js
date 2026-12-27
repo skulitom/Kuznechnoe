@@ -176,5 +176,10 @@ export function previewWalker({ s, bag, slot = () => 0, reduced = false, kind = 
     observer.observe(shown ? canvas : element)
   }
 
-  return { prepare, mount, hide, dispose }
+  return {
+    prepare, mount, hide, dispose,
+    get ready() { return !!shown },
+    // A held item can change without changing any of the wearable controls.
+    refresh() { if (displayWidth) prepare() },
+  }
 }

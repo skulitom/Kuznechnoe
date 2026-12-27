@@ -235,7 +235,7 @@ function footwear(s, bag, icon) {
   return `${advice ? `<small>${advice}</small>` : ''}<div class="mirrorPairs">${choices.join('')}</div>`
 }
 
-function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting }) {
+function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitReady }) {
   const empty = tr('Пусто', 'Empty'), draw = gearArt(helmet, bag.shoes)
   const gear = bag.wornTools(), available = clips()
   const walking = s.mode === 'walk' ? '' : 'disabled'
@@ -310,7 +310,7 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting }) {
   const label = tr('Экипировка', 'Wearables')
   return `<div class="mirrorHeading"><b>${label}</b><span>${rows.filter(row => row[3]).length} / ${rows.length}</span></div>
     <section class="mirrorWardrobe" aria-label="${label}">
-      ${equipmentPortrait({ s, bag, slot, helmet, hurt, resting, gear })}
+      ${portraitReady ? '<svg class="equipmentPortrait"></svg>' : equipmentPortrait({ s, bag, slot, helmet, hurt, resting, gear })}
       ${rows.map(([id, shape, place, item, note, actions = '', picture, tool]) =>
         `<details class="mirrorWear" name="mirror" data-wear="${id}">
           <summary class="${item ? 'worn' : 'vacant'}" ${tool ? `data-equipped="${tool}"` : ''}
@@ -331,7 +331,7 @@ function effectStrip(icon, harm, temporary) {
   return `<span class="effectStrip">${tiles(harm, 'harm')}${tiles(temporary, 'benefit')}</span>`
 }
 
-export function pocketMirror({ s, bag, aid, icon, slot, used, items = carried(s, bag) }) {
+export function pocketMirror({ s, bag, aid, icon, slot, used, items = carried(s, bag), portraitReady }) {
   const h = aid?.status(), helmet = helmets[s.helmet - 1], hat = wornHat(s, slot)
   const harm = ailments(s, h), temporary = []
   const { cold, heat, exposure, affected, minimum } = resistance(s, hat)
@@ -384,7 +384,7 @@ export function pocketMirror({ s, bag, aid, icon, slot, used, items = carried(s,
     `<div>${icon(shape, 17)}<div><b>${label}</b>${note ? `<small>${note}</small>` : ''}</div></div>`).join('')
   const arms = Math.round((s.arms ?? 1) * 100), gear = equipment(s, bag, used, slot, items)
   const treat = h?.bleeding && h.dressings && s.mode === 'walk' && !s.swimming && !s.climb
-  return `${wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting })}
+  return `${wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitReady })}
     <details class="mirrorStatus" name="mirror">
       <summary aria-keyshortcuts="V">
         ${reflection(slot, hat, helmet, hurt, resting)}
