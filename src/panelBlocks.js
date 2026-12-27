@@ -23,7 +23,7 @@ const dishes = {
 // dark strips between the windows. On the other side only the flanks of
 // the stair towers are white. No. 8's unseen entrance side follows No. 7.
 export function panelBlocks({
-  tops, id, L, doors, eaves, local, box, wall, shadow, tube, surface, entry, solid, forward,
+  tops, id, L, doors, eaves, local, box, shadow, tube, surface, entry, solid, forward,
 }, facing) {
   const teal = 0x30545b, green = 0x396069, chalk = 0xf5f5f1, silver = 0xc7cdd2
   const foot = endFoot + .025, parapet = endFoot + pitch * storeys
@@ -133,7 +133,7 @@ export function panelBlocks({
       sample,
       (s, t) => point(s, (1 - t) * (y + 0.951) + t * bottom(s), d + 0.009),
       14,
-      3,
+      1,
     )
     box(u, y, d * 0.5, w, 0.14, d, 0x909092)
     box(u, y + 0.972, d, w + 0.018, 0.053, 0.138, 0xb9b4a7)
@@ -149,44 +149,45 @@ export function panelBlocks({
         ],
         0x817f79,
       )
-      rodArc(a, b, 0.094, 0.017, 0x6a6863)
-    }
-    function rodArc(a, b, v, r, c) {
-      tube([u + (a - 0.5) * w, bottom(a) + v, d + 0.018], [u + (b - 0.5) * w, bottom(b) + v, d + 0.018], r, c)
+      // The dark joint is flush with the concrete. Follow the soffit
+      // with a thin strip rather than a cylinder at every subdivision.
+      solid.face([
+        point(a, bottom(a) + .077, d + .014), point(b, bottom(b) + .077, d + .014),
+        point(b, bottom(b) + .111, d + .014), point(a, bottom(a) + .111, d + .014),
+      ], 0x6a6863)
     }
     shadow(u, y, w + 0.32, 1.81)
   }
-  const windows = [
-    [
-      [490, 154],
-      [594, 194],
-      [594, 253],
-      [490, 214],
-    ],
-    [
-      [620, 351],
-      [694, 372],
-      [694, 410],
-      [620, 393],
-    ],
-    [
-      [490, 457],
-      [594, 478],
-      [594, 509],
-      [490, 494],
-    ],
-    [
-      [492, 587],
-      [594, 608],
-      [594, 662],
-      [492, 649],
-    ],
-  ]
-  // Set the picture of the inner door a metre behind the edge. The washing
-  // in 186308 only hangs on the left of the fourth storey of No. 8.
-  const washing = [[146, 316], [260, 323], [260, 368], [146, 361]]
-  const back = [[280, 232], [364, 247], [364, 286], [280, 276]]
-  const shaded = [[286, 340], [360, 348], [360, 378], [286, 369]]
+  // The open loggias have an inner window and a door in the shade of
+  // the upper slab. The narrow sash (35%) lines up with the door below.
+  function inner(u, y, n, side) {
+    const span = 2.2, leaf = span * .35, fixed = span - leaf
+    const d = .131, sill = y + 1.03, head = y + 2.37
+    const door = u + side * fixed / 2, post = door - side * leaf / 2
+    facing.balconyDoor(u, n, span, sill, head, d, side)
+    box(door, y + .565, d, leaf, .93, .041, 0xbebcb0)
+    box(door, y + .56, d + .027, leaf - .16, .73, .02, 0x929288)
+    box(post, y + 1.24, d + .022, .059, 2.27, .064, 0xcac9c1)
+    box(post + side * .068, y + 1.18, d + .072, .026, .146, .052, 0x575248)
+    box(u - side * leaf / 2, sill - .026, d + .04, fixed + .066, .052, .157, 0xcbcbc8)
+    box(u, head + .024, d, span + .12, .057, .095, 0xafaead)
+    for (const sign of [-1, 1]) {
+      const low = sign === side ? y + .107 : sill
+      box(u + sign * span / 2, (low + head) / 2, d, .056, head - low, .085, 0xb6b5b0)
+    }
+  }
+  // The laundry is on the fourth floor at the left of 186308. The
+  // folds hang clear of both the rear door and the concrete parapet.
+  function laundry(u, w, y) {
+    const top = y + 2.16, d = .878
+    tube([u - w / 2 + .08, top, d], [u + w / 2 - .08, top, d], .009, 0x777569)
+    for (const [left, width, drop, colour] of [[-1.26, .61, .84, 0x6898ae], [-.55, .89, 1.01, 0xdfdfd4], [.48, .51, .77, 0x68a6a0]]) {
+      const point = (i, bottom) => local(u + left + width * i / 7, top - (bottom ? drop + .028 * Math.sin(i) : 0),
+        d + (bottom ? .045 * Math.cos(i * 2) : 0))
+      for (let i = 0; i < 7; i++) solid.face([point(i, 1), point(i + 1, 1), point(i + 1, 0), point(i, 0)], colour)
+      for (const x of [.052, width - .052]) box(u + left + x, top, d, .023, .084, .042, 0xb69b69)
+    }
+  }
   function stack(u, w, j, column) {
     // The backing stops inside the side walls, clear of the ends of the slabs.
     box(u, 7.98, 0.051, w - 0.05, 14.91, 0.08, 0x46494a)
@@ -199,31 +200,23 @@ export function panelBlocks({
       const y = 0.653 + n * pitch
       arc(u, w, y, open || (n === 4 && j === 0))
       tops?.roof?.face([[-1, .09], [1, .09], [1, 1.22], [-1, 1.22]].map(([i, d]) => local(u + i * (w / 2 - .083), y + .107, d)))
-      const d = open ? 0.131 : 1.168
-      const top = n === storeys - 1 ? 15.14 : y + pitch - .06
-      const sample = wood ? 3 : (j + n) % 3
-      const inside = j === 0 && n === 3 ? washing : j === 1 && n === 4 ? back : shaded
-      if (open && j > 1) {
-        // Inside the overhang one glazed door and a window stand in shade.
-        const side = j % 2 ? 1 : -1, light = u - side * .46
-        const jamb = u + side * .78
-        wall(306, windows[(j + n) % 3], light - .69, 1.38, y + 1.03, y + 2.31, d, 3, 2)
-        wall(308, n % 2 ? shaded : back, jamb - .37, .74, y + 1.03, y + 2.31, d, 2, 2)
-        box(jamb, y + .58, d, .74, .9, .04, 0xa7a598)
-        box(u, y + 2.33, d, 2.35, .065, .07, 0xafaead)
-        for (const a of [light - .69, light + .69, jamb - .37, jamb + .37])
-          box(a, y + 1.66, d, .058, 1.33, .077, 0xb6b5b0)
-        box(light, y + 1.01, d, 1.51, .052, .133, 0xcbcbc8)
-      } else wall(open ? 308 : 306, open ? inside : windows[sample], u - w * 0.476, w * 0.952, y + 0.942, top, d, 6, 2)
       if (open) {
-        box(u, y + 1.31, 0.108, w - 0.25, 2.427, 0.023, 0x383638)
-        for (const sign of [-1, 1]) box(u + sign * w * 0.467, y + 1.795, 0.62, 0.072, 1.804, 1.16, 0x89877d)
+        box(u, y + 1.31, .108, w - .25, 2.427, .023, 0x383638)
+        for (const sign of [-1, 1]) box(u + sign * w * .467, y + 1.795, .62, .072, 1.804, 1.16, 0x89877d)
+        inner(u, y, n, j % 2 ? 1 : -1)
+        if (id === 69713250 && j === 0 && n === 3) laundry(u, w, y)
       } else {
-        const c = wood ? 0x6f4931 : 0xc6c7c3
-        const panes = sample === 1 ? 3 : 4
-        for (let k = 0; k <= panes; k++)
-          box(u + w * (k / panes - .5) * .94, (top + y + 1) / 2, d + .04, .04, top - y - 1, .055, c)
-        box(u, y + 1.021, d + 0.04, w - 0.082, 0.049, 0.116, c)
+        // Keep the timber and replacement frames in their photographed
+        // positions. Each post lands on a divider in the glazing below.
+        const cell = wood ? 1 : (j + 3 * n + id) % 7 === 0 ? 0 : 2 + (j + n) % 2
+        const lights = [4, 5, 3, 5][cell], width = w - .19
+        const low = y + .99, top = n === storeys - 1 ? 15.14 : y + pitch - .06
+        const c = wood ? 0x775239 : 0xc6c7c3, d = 1.168
+        facing.loggiaWindow(u, n, width, low, top, d, cell)
+        for (let i = 0; i <= lights; i++)
+          box(u + width * (i / lights - .5), (top + low) / 2, d + .021, wood ? .076 : .049, top - low, .062, c)
+        box(u, low + .027, d + .035, width + .04, .054, .116, c)
+        box(u, top - .026, d + .025, width + .04, .052, .078, c)
       }
     }
   }

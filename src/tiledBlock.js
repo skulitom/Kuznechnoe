@@ -71,35 +71,39 @@ export function tiledBlock({ scene, surface, Batch }) {
       shadow(u, sill - 0.03, right - left + 0.13, 0.27)
       mark(stains[pick(u, n, stains.length)], left - 0.09, right + 0.09, sill - 0.75, sill - 0.03, 0.005)
     }
-    return { quad, lay, pick, mark, upright, cheeks, glass, drips }
-  }
-
-  // Brick houses share the painted glazing, reflections and room lights.
-  // The narrower sash on the long balconies is the top of the door.
-  function brickWindows(data) {
-    const { glass, pick, mark } = tools(data)
     const previous = []
-    function brickWindow(u, n, w, sill, head, d, door) {
-      const wide = w > 1.8
-      let cells = paneCells.sash
-      if (wide && !door) cells = paneCells.triple
-      if (!wide && (door || pick(u, n, 2))) cells = paneCells.pair
+    function varied(cells, u, n) {
       // Avoid repeating the same plants or curtains in neighbouring flats.
       const candidate = pick(u, n + .94, cells.length)
       const last = previous[n]
       const i = last?.cells === cells && last.i === candidate
         ? (candidate + 1 + pick(u, n, cells.length - 1)) % cells.length : candidate
       previous[n] = { cells, i }
-      const mirror = door ? door > 0 : pick(u + 5, n, 2) === 1
-      const left = u - w / 2, right = u + w / 2
-      glass(cells, i, left, right, sill, head, d, false, mirror)
-      if (!door && (n < 2 || data.L < 14))
-        mark(stains[pick(u, n, stains.length)], left - .07, right + .07, max(.61, sill - .72), sill - .06, .005)
+      return i
     }
     // Each apartment gets its own glass and night lighting, even where
     // adjacent loggias share a slab. Keep light off the cladding below.
     function loggiaWindow(u, n, w, sill, head, d, i = pick(u, n, paneCells.loggia.length)) {
       glass(paneCells.loggia, i, u - w / 2, u + w / 2, sill, head, d, false, !!pick(u, n + 1, 2))
+    }
+    return { quad, lay, pick, mark, upright, cheeks, glass, varied, loggiaWindow, drips }
+  }
+
+  // Brick houses share the painted glazing, reflections and room lights.
+  // The narrower sash on the long balconies is the top of the door.
+  function brickWindows(data) {
+    const { glass, varied, loggiaWindow, pick, mark } = tools(data)
+    function brickWindow(u, n, w, sill, head, d, door) {
+      const wide = w > 1.8
+      let cells = paneCells.sash
+      if (wide && !door) cells = paneCells.triple
+      if (!wide && (door || pick(u, n, 2))) cells = paneCells.pair
+      const i = varied(cells, u, n)
+      const mirror = door ? door > 0 : pick(u + 5, n, 2) === 1
+      const left = u - w / 2, right = u + w / 2
+      glass(cells, i, left, right, sill, head, d, false, mirror)
+      if (!door && (n < 2 || data.L < 14))
+        mark(stains[pick(u, n, stains.length)], left - .07, right + .07, max(.61, sill - .72), sill - .06, .005)
     }
     function stairWindow(u, n, w, sill, head, depth) {
       glass(paneCells.landing, w > 2.5 ? 2 : n % 2, u - w / 2, u + w / 2, sill, head, depth, true)
@@ -110,7 +114,7 @@ export function tiledBlock({ scene, surface, Batch }) {
   // Long walls of 7 and 8 Gagarina use the same small tiles, reveals and
   // windows as the ends.
   function panels(data) {
-    const { lay, pick, cheeks, glass, drips, mark, upright } = tools(data)
+    const { lay, pick, cheeks, glass, drips, mark, upright, varied, loggiaWindow } = tools(data)
     const tile = (l, r, lo, hi, colour) => lay(mosaic, [mosaicSize, mosaicSize], colour, l, r, lo, hi)
     function window(hole) {
       const { left, right, sill, head, u, n } = hole
@@ -119,7 +123,7 @@ export function tiledBlock({ scene, surface, Batch }) {
         glass(paneCells.landing, hole.landing, left, right, sill, head, -reveal, true)
       } else {
         const cells = right - left > 1.8 ? paneCells.triple : paneCells.sash
-        glass(cells, pick(u, n + .94, cells.length), left, right, sill, head, -reveal)
+        glass(cells, varied(cells, u, n), left, right, sill, head, -reveal)
       }
       data.box(u, sill - .021, .005, right - left + .13, .042, .26, metal)
       if (hole.landing == null) drips(hole)
@@ -131,7 +135,10 @@ export function tiledBlock({ scene, surface, Batch }) {
     function seam(u, lo, hi) {
       upright(sealantCells[pick(u, lo, 2)], u - .12, u + .12, lo, hi, .006)
     }
-    return { tile, window, seal, seam }
+    function balconyDoor(u, n, width, low, high, d, sign) {
+      glass(paneCells.sash, pick(u, n, paneCells.sash.length), u - width / 2, u + width / 2, low, high, d, false, sign > 0)
+    }
+    return { tile, window, seal, seam, loggiaWindow, balconyDoor }
   }
 
   // One end of 7 or 8 Gagarina, up to the roof. The joints have been smeared

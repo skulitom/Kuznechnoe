@@ -39,12 +39,12 @@ function draw(sides, kind = 'wall') {
     }
   }
   const block = tiledBlock({ scene: {}, surface: () => ({}), Batch })
-  const boxes = [], photos = [], solid = new Batch(), concrete = new Batch(), skip = () => {}
+  const boxes = [], photos = [], rods = [], solid = new Batch(), concrete = new Batch(), skip = () => {}
   for (const side of sides) {
     const data = {
       ...side, L: side.length, base, bottom: -1.5, eaves: kind === 'wall' ? eaves : 15.97, solid, concrete,
       local: (u, y, w) => Object.assign([u, y, w], { x: u, y, z: w }),
-      box: (...b) => boxes.push(b), tube: skip, shadow: skip, terrace: skip, at: () => 0, entry: () => 2.62,
+      box: (...b) => boxes.push(b), tube: (...r) => rods.push(r), shadow: skip, terrace: skip, at: () => 0, entry: () => 2.62,
       forward: Math.cos(side.angle) > 0, surface: skip,
       wall: (k, corners, u, w, lo, hi, off, n, m, glass) => photos.push({ k, corners, u, w, lo, hi, off, glass }),
     }
@@ -57,7 +57,7 @@ function draw(sides, kind = 'wall') {
   }
   const [mosaic, brown, plinth, panes, marks] = batches
   block.finish()
-  return { mosaic, brown, plinth, panes, marks, solid, concrete, boxes, photos, room: panes.mesh.room }
+  return { mosaic, brown, plinth, panes, marks, solid, concrete, boxes, photos, rods, room: panes.mesh.room }
 }
 const extent = points => {
   const [us, ys, ws] = [0, 1, 2].map(k => points.map(p => p[k]))
@@ -345,7 +345,8 @@ test('Gagarina 7 and 8 have continuous tiles up to the reveals and sills directl
   const { floor } = endPlan(ends[0])
   for (const side of longWalls) {
     const { mosaic, panes, boxes, room } = draw([side], 'panels')
-    const glass = panes.faces.map(f => extent(f.points)), tiles = mosaic.faces.map(f => extent(f.points))
+    const glass = panes.faces.map(({ points }, index) => ({ ...extent(points), index })).filter(e => e.out < 0)
+    const tiles = mosaic.faces.map(f => extent(f.points))
     const columns = side.length < 1.24 ? 0 : side.length > 43 ? 6 : side.length > 4 ? 2 : 1
     assert.equal(glass.length, columns * storeys + (side.doors.length ? 8 : 0))
     near([...glass, ...tiles].reduce((sum, e) => sum + area(e), 0), side.length * (15.97 - endFoot - .025))
@@ -360,10 +361,10 @@ test('Gagarina 7 and 8 have continuous tiles up to the reveals and sills directl
       assert.ok(sill && sill[3] > e.right - e.left && sill[2] - sill[5] / 2 <= e.out, 'sill runs the full width and depth')
       for (const t of tiles) assert.ok(t.right <= e.left || t.left >= e.right || t.high <= e.low || t.low >= e.high, 'tiles overlap a pane')
       for (let k = 0; k < 4; k++) {
-        const j = i * 12 + k * 3
+        const j = e.index * 12 + k * 3
         near(Math.abs(room[j]), .42)
         near(Math.abs(room[j + 1]), .42)
-        near(room[j + 2], room[i * 12 + 2])
+        near(room[j + 2], room[e.index * 12 + 2])
       }
     }
   }
@@ -372,7 +373,11 @@ test('Gagarina 7 and 8 have continuous tiles up to the reveals and sills directl
 test('the fifteen attic vents, loggias and walking boundaries agree with the two garden fronts', () => {
   for (const side of longWalls.filter(s => s.length > 43)) {
     const { id, x, z, angle, length } = side, w = length / 15
-    const { boxes, photos } = draw([side], 'panels')
+    const { boxes, panes } = draw([side], 'panels')
+    const balconies = panes.faces.map(({ points, uv }, index) => ({ ...extent(points), uv, index })).filter(e => e.out > 0)
+    assert.equal(balconies.length, 45)
+    assert.equal(balconies.filter(e => e.out < .2).length, id === 175525466 ? 5 : 15)
+    let wood = 0
     const projections = [0, 1, 4, 5, 6, 9, 10, 13, 14]
     const vents = boxes.filter(([, , , width]) => width === .222)
     assert.equal(vents.length, 15)
@@ -388,13 +393,42 @@ test('the fifteen attic vents, loggias and walking boundaries agree with the two
     for (const [i, j] of projections.entries()) {
       near(along(obstacles[i].ring[0]), w * j)
       near(along(obstacles[i].ring[2]), w * (j + 1))
-      const stack = photos.filter(p => Math.floor((p.u + p.w / 2) / w) === j && p.w > 1)
+      const stack = balconies.filter(e => Math.floor((e.left + e.right) / (2 * w)) === j)
       assert.equal(stack.length, 5)
       // The doors behind open balconies appear a metre behind the outer frames.
       // The top storey is clear of the trees in both July 2020 pictures.
       const open = id === 175525466 ? [5, 13, 14] : [1, 6, 9, 10]
-      assert.equal(stack[4].off < .2, open.includes(j))
-      if (j === 0) assert.equal(stack[3].off < .2, id === 69713250)
+      assert.equal(stack[4].out < .2, open.includes(j))
+      if (j === 0) assert.equal(stack[3].out < .2, id === 69713250)
+      for (const [n, e] of stack.entries()) {
+        const { index, uv, out } = e, open = out < .2
+        const x = Math.min(uv[0], uv[2]) * paneSheet, y = (1 - uv[5]) * paneSheet
+        const cell = (open ? paneCells.sash : paneCells.loggia).findIndex(([l, t]) => Math.abs(l - x) + Math.abs(t - y) < 1e-6)
+        assert.ok(cell >= 0)
+        if (!open && cell === 1) wood++
+        near(e.low, .653 + n * endPitch + (open ? 1.03 : .99))
+        near(e.right - e.left, open ? 2.2 : w - .19)
+        near(out, open ? .131 : 1.168)
+        const aspect = open ? (e.right - e.left) / (e.high - e.low) : 0
+        for (let k = 0; k < 4; k++) near(panes.mesh.roomAspect[4 * index + k], aspect)
+        if (open) assert.equal(Math.sign(uv[0] - uv[2]), j % 2 ? 1 : -1)
+      }
+    }
+    assert.equal(wood, id === 175525466 ? 3 : 9)
+  }
+})
+
+test('the curved joints follow each soffit without a rod per segment, and only No. 8 has the outdoor washing line', () => {
+  for (const side of longWalls.filter(s => s.length > 43)) {
+    const { solid, rods } = draw([side], 'panels')
+    const joints = solid.faces.map(f => extent(f.points)).filter(e => e.flat && Math.abs(e.out - 1.254) < .0001)
+    assert.equal(joints.length, 9 * 5 * 14)
+    assert.ok(rods.length < 45, 'only the dishes and outdoor washing need rods')
+    const lines = rods.filter(([[a], [b]]) => Math.abs(b - a) > 2)
+    assert.equal(lines.length, side.id === 69713250 ? 1 : 0)
+    for (const [[left, y], [right]] of lines) {
+      near((left + right) / 2, side.length / 30)
+      near(y, .653 + 3 * endPitch + 2.16)
     }
   }
 })
