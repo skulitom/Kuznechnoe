@@ -333,10 +333,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     for (const { ring } of poleBases) index(ring)
     index(tipper.ring)
   }
-  const beach = beachPlan(data.beach, culvertInlet(data))
+  const beach = beachPlan(data.beach, culvertInlet(data), terrain ?? (() => hasStation ? datum : 0))
+  const beachLid = (x, z, feet, radius = body.wall) => beach.lid?.(x, z, feet, s.season === 3, radius) ?? Infinity
   const bars = data.beach ? barRows(terrain ?? (() => 0)) : []
   for (const p of beach.obstacles) index(p)
-  for (const ring of beach.nets) index({ ring, winter: false })
   if (terrain) for (const rail of galleryRails(terrain(mast.x, mast.z))) index(rail)
   const powerFence = powerBoundary(data)
   if (powerFence) for (const ring of powerObstacles(data, powerFence)) index(ring)
@@ -542,6 +542,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     if (!openGround(x, z)) return 'edge'
     if (against(x, z, moving, clearance, size)) return 'tree'
     if (hikeBlocked(x, z) || loversBlocked(x, z)) return 'tree'
+    if (!moving) {
+      const lid = beachLid(x, z, -Infinity)
+      if (Number.isFinite(lid) && baseSurface(x, z) + standingHeight > lid) return 'wall'
+    } else if (size !== body && clearance >= beachLid(x, z, clearance, size.wall)) return 'wall'
     const test = grid.get(cell(x) * 256 + cell(z))
     // The stuck car is like any other, only that it moves.
     const car = own && movable?.car(x, z)
@@ -1568,6 +1572,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   // What stops a sled whose runners are at the height `y`, with somebody on it.
   function stopsSled(x, z, y) {
     const head = y + 1.35
+    if (head > beachLid(x, z, y)) return true
     if (obstacle(x, z, true, y + sledStep)) return true
     if (hasStation && (aboard(x, z) || head > ticketCeiling(x, z))) return true
     if (hasSun && head > sunCeiling(x, z, s.sunUpper, y)) return true
@@ -1588,6 +1593,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   }
   function canStand(ground) {
     const feet = ground + s.jump
+    if (feet + standingHeight > beachLid(s.x, s.z, feet)) return false
     if ((Number.isFinite(roofY) || s.climb ? covers : roof)?.lid(s.x, s.z, feet + .05) < feet + standingHeight) return false
     if (hasStairs && !Number.isFinite(roofY) && stairCeiling(s.x, s.z, s.stairStep) < feet + standingHeight) return false
     if (hasStation && ticketCeiling(s.x, s.z, feet) < feet + standingHeight) return false
@@ -1969,7 +1975,11 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
           if (pile > top + .2 && room(x, top + .1, z)?.ceiling < pile + height) return false
           top = paved = pile
         }
-        if (lid < (airborne ? feet : top) + height) return false
+        const level = airborne ? feet : top
+        if (lid < level + height) return false
+        // A change of season may put the net right through a walker.
+        // Let them leave it, then require enough headroom to cross back.
+        if (level + height > beachLid(x, z, level) && feet + height <= beachLid(s.x, s.z, feet)) return false
         // Whoever holds a friend's rope is tied to the tree as well, and takes no step over the edge
         // or on to rock that nobody can stand on.
         if (s.offer === 'belay' && (top < feet - .55 || hands && fallLine(x, z))) return false
@@ -2006,7 +2016,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         }
         // Whatever else is drawn between the knees and the eyes. A fence or a bench with a top to get
         // up on stops the feet a little later, where the hands reach that.
-        const level = airborne ? feet : top, met = tops?.stop(x, z, s.x, s.z, level + 0.5, level + height - 0.1)
+        const met = tops?.stop(x, z, s.x, s.z, level + 0.5, level + height - 0.1)
         if (!met) return true
         const more = 1 + 0.12 / (met.far || 1)
         return supportSurface(x + (met.x - x) * more, z + (met.z - z) * more) > level + 0.4
@@ -2142,8 +2152,9 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         s.jump = 0.2 + s.crouch
         vy = Math.min(vy, 0)
       }
-      if (s.jump && (hasSun || hasStation || hasStairs || hasGrocer || shops.length)) {
+      if (s.jump && (hasSun || hasStation || hasStairs || hasGrocer || shops.length || beach.lid)) {
         const cap = Math.min(
+          beachLid(s.x, s.z, feet),
           hasSun ? sunCeiling(s.x, s.z, s.sunUpper, feet) : Infinity,
           hasStation ? ticketCeiling(s.x, s.z, Math.max(ground, roofY) + s.jump) : Infinity,
           hasGrocer ? grocerCeiling(s.x, s.z, feet) : Infinity,

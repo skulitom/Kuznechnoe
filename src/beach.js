@@ -36,6 +36,16 @@ const courtPines = [
 // Looking towards the wide gate from between the posts, the nearer
 // upright is about ten degrees to its right in the winter panorama.
 export const netAngle = -1.025
+const netHalf = 4.65, netStep = netHalf / 5, netBase = 1.58, netPitch = .108
+const sag = u => .115 * (1 - (u / 4.64) ** 2)
+// The ten panels run straight between knots. Interpolate the height of
+// the cord the same way, including the dip in the middle of the court.
+function cord(u) {
+  const k = Math.min(5, Math.abs(u) / netStep), i = Math.floor(k)
+  return netBase - sag(i * netStep) * (1 - k + i) - sag((i + 1) * netStep) * (k - i)
+}
+const barRadius = .0175
+const barEnd = u => u + Math.sign(u) * (barPost + .05)
 
 // Tall trunks visible from the open ice to the east. The high crowns
 // leave room to see the water from the trail beneath them.
@@ -54,40 +64,48 @@ const position = ([x, z], ang, u, v) => [
   z + Math.sin(ang) * u + Math.cos(ang) * v,
 ]
 
-export function beachPlan(b, pipe) {
+export function beachPlan(b, pipe, terrain = () => 0) {
   const nets = [],
     obstacles = [],
+    spans = [],
     fence = []
-  const rect = (p, ang, w, h, height, winter) => {
-    const ring = [
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, 1],
-    ].map(([i, j]) => position(p, ang, (i * w) / 2, (j * h) / 2))
-    obstacles.push({ ring, height, winter })
-  }
+  const outline = (p, ang, w, h) => [[-1, -1], [1, -1], [1, 1], [-1, 1]]
+    .map(([i, j]) => position(p, ang, i * w / 2, j * h / 2))
+  const rect = (p, ang, w, h, height, winter) =>
+    obstacles.push({ ring: outline(p, ang, w, h), height, winter })
+  const post = (p, ang, width, to) =>
+    obstacles.push({ ring: outline(p, ang, width, width), from: -Infinity, to })
   if (!b) return { obstacles, fence, nets }
   if (pipe) rect(position([pipe.x, pipe.z], pipe.dir, 0.42, 0), pipe.dir, 1.28, 2.02)
-  for (const p of b.waste_disposal) rect(containerPoint(p), -0.24, 1.28, 0.94, 1.16)
-  for (const p of b.parking) rect(parkingPost(p), 0, 0.1, 0.1)
+  for (const p of b.waste_disposal) {
+    const at = containerPoint(p), base = terrain(...at)
+    obstacles.push({ ring: outline(at, -.24, 1.24, .894), top: () => base + 1.094 })
+    const lid = position(at, -.24, 0, -.52)
+    obstacles.push({ ring: outline(lid, -.24, 1.3, .05), top: () => base + 1.11 })
+  }
+  for (const p of b.parking) {
+    const at = parkingPost(p), base = terrain(...at)
+    post(at, 0, .092, base + 2.46)
+    spans.push({ at, angle: -1.31, half: .325, depth: .03, bottom: base + 1.855, top: base + 2.525 })
+  }
   for (const p of b.dressing_room) rect(p, hutAngle, 2.27, 1.59, undefined, false)
   for (const p of winterBeach.dressing_room) rect(p, p[2], 1.76, 1.49, undefined, true)
-  for (const [u] of beachBar.posts) rect(barPoint(u), beachBar.angle, barPost * 2, barPost * 2)
+  const barY = terrain(...beachBar.at)
+  for (const [u, h] of beachBar.posts) post(barPoint(u), beachBar.angle, barPost * 2, barY + h)
+  for (const { from, to, height } of beachBar.rails) {
+    const left = barEnd(from), right = barEnd(to)
+    spans.push({ at: barPoint((left + right) / 2), angle: beachBar.angle, half: (right - left) / 2,
+      depth: barRadius, bottom: barY + height - barRadius, top: barY + height + barRadius })
+  }
   detailObstacles(rect)
   // The seats, granite and table are indexed with their heights in landings.js.
   rect(clump, 0, 0.4, 0.4)
   for (const [x, z, , r] of [...eastPines, ...courtPines]) rect([x, z], 0, r * 2, r * 2)
   for (const p of b.beachvolleyball) {
-    for (const s of [-1, 1]) rect(position(p, netAngle, s * 4.65, 0), netAngle, 0.118, 0.118)
-    nets.push(
-      [
-        [-4.65, -0.026],
-        [4.65, -0.026],
-        [4.65, 0.026],
-        [-4.65, 0.026],
-      ].map(([u, v]) => position(p, netAngle, u, v)),
-    )
+    const y = terrain(...p)
+    for (const s of [-1, 1]) post(position(p, netAngle, s * netHalf, 0), netAngle, .118, y + 2.972)
+    spans.push({ at: p, angle: netAngle, half: netHalf, depth: .026, bottom: y - .019, top: y + 9 * netPitch + .036, net: true })
+    nets.push(outline(p, netAngle, 2 * netHalf, .052))
   }
   const inset = ([x, z]) => {
     if (!b.entrance.some(([px, pz]) => px === x && pz === z)) return 0
@@ -118,7 +136,21 @@ export function beachPlan(b, pipe) {
       for (let j = 1; j < low.length; j++) span(low[j - 1], low[j], true)
     } else span(a, end)
   }
-  return { obstacles, fence, nets }
+  // Both the hands and a thrown ball can pass below these. The posts
+  // still stand when the net is taken down.
+  function lid(x, z, feet, winter, radius) {
+    for (const { at, angle, half, depth, bottom, top, net } of spans) {
+      const dx = x - at[0], dz = z - at[1]
+      if (Math.abs(dx) > half + .5 || Math.abs(dz) > half + .5 || (net && winter)) continue
+      const c = Math.cos(angle), s = Math.sin(angle), u = dx * c + dz * s, v = dz * c - dx * s
+      const reach = (net ? radius : Math.min(radius, .15)) + depth
+      if (Math.max(0, Math.abs(u) - half) ** 2 + v * v > reach * reach) continue
+      const lift = net ? cord(u) : 0
+      if (feet <= top + lift) return bottom + lift
+    }
+    return Infinity
+  }
+  return { obstacles, fence, nets, lid }
 }
 
 // Faded blue chain link along the parking edge. A tiled diamond weave
@@ -411,7 +443,7 @@ export function lakeBeach({
   for (const [x, z] of b.beachvolleyball) {
     const { local, box } = frame(x, H(x, z), z, netAngle)
     for (const s of [-1, 1]) {
-      const u = s * 4.65
+      const u = s * netHalf
       const [px, pz] = position([x, z], netAngle, u, 0)
       const ground = H(px, pz) - H(x, z)
       shadow([px, pz], 0.44, 0.36, 0.9, netAngle)
@@ -421,15 +453,14 @@ export function lakeBeach({
       for (const h of [0.43, 1.58, 2.55])
         rod(local(u, h, -0.075), local(u, h, 0.075), 0.017, 0x564636)
     }
-    const sag = (u) => 0.115 * (1 - (u / 4.64) ** 2)
     const at = (u, v) => local(u, v - sag(u), 0)
     for (let j = 0; j < 10; j++) {
-      const u = (j - 5) * 0.93
+      const u = (j - 5) * netStep
       for (let k = 0; k <= 9; k++) {
-        const h = 1.58 + 0.108 * k
+        const h = netBase + netPitch * k
         const r = k === 9 ? 0.036 : k === 0 ? 0.019 : 0.007
         net.face(
-          [at(u, h - r), at(u + 0.93, h - r), at(u + 0.93, h + r), at(u, h + r)],
+          [at(u, h - r), at(u + netStep, h - r), at(u + netStep, h + r), at(u, h + r)],
           k === 9 ? 0xf0eddf : 0x8c8775,
         )
       }
@@ -500,8 +531,7 @@ function beachBars(scene, H, frame, rod, shadow) {
   mesh.castShadow = mesh.receiveShadow = true
   scene.add(mesh)
   for (const { from, to, height } of rails) {
-    const ends = [from, to].map(u => u + (u < 0 ? -1 : u > 0 ? 1 : 0) * (barPost + 0.05))
-    rod(local(ends[0], height, 0), local(ends[1], height, 0), 0.0175, 0x3d3a3a)
+    rod(local(barEnd(from), height, 0), local(barEnd(to), height, 0), barRadius, 0x3d3a3a)
     // Yellow brushed over the bar beside each pipe, and a bead of rusty weld.
     for (const [u, side] of [[from, 1], [to, -1]]) {
       rod(local(u + side * barPost * 0.9, height, 0), local(u + side * (barPost + 0.016), height, 0), 0.0215, 0x9a7a4c)
