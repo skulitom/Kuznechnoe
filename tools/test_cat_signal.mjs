@@ -11,10 +11,10 @@ import { dice } from '../src/synth.js'
 
 const home = cats[0], dt = 1 / 30
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
-function yard(land) {
+function yard(land, seed = 4) {
   const s = { mode: 'walk', x: home.x, z: home.z + 10, yaw: 0, pitch: 0, jump: 0,
     season: 1, timeOfDay: 'daytime', weather: 'clear' }
-  const pets = neighbourhoodCats(new Scene(), () => 0, undefined, dice(4), dice(8))
+  const pets = neighbourhoodCats(new Scene(), () => 0, undefined, dice(seed), dice(8))
   pets.explore({ open: () => true, ...land })
   function step(friends, lead) {
     const before = pets.at(0)
@@ -72,6 +72,29 @@ test('no signal for a missing cat, a house cat, a visitor, or a cat that is busy
   const other = yard()
   other.pets.signal(home.name, 1)
   assert.ok(!other.step([{ slot: 1, x: home.x + .8, z: home.z, pet: 0 }]).away)
+})
+
+test('a cat already coming to greet this walker answers once and keeps its route back', () => {
+  const { pets, step, s } = yard({}, 2)
+  s.x = home.x + 2.736
+  s.z = home.z - 7.518
+  const cat = pets.roaming[0]
+  for (let i = 0; i < 600 && !cat.visits(); i++) step()
+  assert.ok(cat.visits())
+  for (let i = 0; i < 20; i++) step()
+  assert.ok(distance(home, cat) > .25)
+  assert.ok(pets.canSignal(home.name, 2, s))
+  const friend = { slot: 3, x: s.x + 4, z: s.z }
+  pets.signal(home.name, 2, friend.slot)
+  step([friend])
+  assert.ok(pets.canSignal(home.name, 2, s))
+  pets.signal(home.name, 2)
+  step()
+  assert.equal(pets.canSignal(home.name, 2, s), false)
+  for (let i = 0; i < 30 * 55; i++) step()
+  assert.ok(cat.visits() && distance(cat, s) < 1.5)
+  for (let i = 0; i < 30 * 40 && cat.away; i++) step()
+  assert.ok(!cat.away && distance(home, cat) < .01)
 })
 
 test('a signal names one cat and never takes it from a friend or gathers a second one', () => {

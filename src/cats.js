@@ -576,11 +576,15 @@ function roamingCat(original, index, exits, roads, given, links, terrain, land) 
   // Check the whole line, even the last metre where a wall might divide them.
   c.canSignal = (k, grade) => {
     const range = signalRange(grade)
-    return !visit && c.act === sit && range > 0 && distance(k, c) <= range &&
+    // A friendly cat can start coming over on its own while the player
+    // opens the album. Only that same walker's visit can become a call.
+    const free = !visit || (visit.phase === 'with' && visit.k.p === k.p && !visit.signal)
+    return free && c.act === sit && range > 0 && distance(k, c) <= range &&
       !k.p.onIce && !k.p.jump && !k.p.jumping && willing(k) && clear([c.x, c.z], [k.x, k.z], true)
   }
   c.answerSignal = (k, grade) => {
-    call(k, signalTime(grade))
+    if (visit) visit.left = Math.max(visit.left, signalTime(grade))
+    else call(k, signalTime(grade))
     visit.signal = grade
     c.hush = 0
     c.say('trill', 12)
@@ -1781,7 +1785,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     if (signals.size) {
       if (lead && s.weather !== 'thunderstorm') for (const k of people) {
         const request = signals.get(k.id)
-        if (!request || roaming.some(c => c.visits(k))) continue
+        if (!request || roaming.some(c => c !== request.cat && c.visits(k))) continue
         const { cat, grade } = request
         if (cat.canSignal(k, grade)) cat.answerSignal(k, grade)
       }
@@ -2013,7 +2017,7 @@ export function neighbourhoodCats(scene, terrain, roads, random, shy = Math.rand
     whistle(slot = 'me') { whistles.add(slot) },
     canSignal(name, grade, s) {
       const cat = streetCat(name)
-      return !!cat && stroke?.cat !== cat && s.weather !== 'thunderstorm' && !roaming.some(c => c.visits()) &&
+      return !!cat && stroke?.cat !== cat && s.weather !== 'thunderstorm' && !roaming.some(c => c !== cat && c.visits()) &&
         cat.canSignal({ p: s, mine: true, x: s.x, z: s.z }, grade)
     },
     signal(name, grade, slot = 'me') {

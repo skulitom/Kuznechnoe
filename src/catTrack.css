@@ -34,6 +34,7 @@
   font-size: 14px;
 }
 .catCase summary { cursor: pointer; }
+.phone .catCase summary b { display: inline; }
 .catCase .craftArt {
   float: right;
   width: 66px;
