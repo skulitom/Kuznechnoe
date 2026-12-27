@@ -7,6 +7,7 @@ import { story } from './gameMode.js'
 import { english, tr } from './language.js'
 import { mapperId } from './mapperPlan.js'
 import { dispatchPoint, scalePoint } from './quarryPath.js'
+import { money } from './money.js'
 import { stampPrice } from './pocket.js'
 import { hookId, wireId } from './strandTools.js'
 
@@ -343,9 +344,9 @@ export function dayPlan(bits, s, bag) {
       add('stamp', clues.copy, enough
         ? ['В баке можно оплатить постоянную остановку в месте, где ты расписался. Понадобится карта.',
           'At a bin, pay for a permanent stop where you signed. Travel with your map.']
-        : ['Ищи монеты на улице или сдавай пустую упаковку в бак. На первый штамп нужно ' + stampPrice + ' ₽.',
-          'Look for coins on the street or recycle empties at a bin. Your first stamp costs ₽' + stampPrice + '.'],
-        enough ? ['Пробить билет в баке', 'Punch a ticket at a bin'] : ['Найти монеты или сдать тару', 'Find coins or recycle empties'])
+        : ['Ищи купюры на улице или сдавай пустую упаковку в бак. На первый штамп нужно ' + money(stampPrice) + '.',
+          'Look for banknotes on the street or recycle empties at a bin. Your first stamp costs ' + money(stampPrice) + '.'],
+        enough ? ['Пробить билет в баке', 'Punch a ticket at a bin'] : ['Найти купюры или сдать тару', 'Find banknotes or recycle empties'])
     } else if (area === 'cliff') add('stamp', clues.copy,
       ['Второй экземпляр требует подпись пассажира в тетради. Подойдёт любая вершина.',
         'The carbon copy calls for the passenger’s signature in a summit notebook. Any summit will do.'],

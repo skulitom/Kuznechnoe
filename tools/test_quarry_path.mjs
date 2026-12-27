@@ -111,7 +111,7 @@ function load(saved) {
 }
 
 test('the transfer needs a personal stamp, weighing and equipped map', () => {
-  const kit = { neural: true, food: { [mapperId]: 1 }, roubles: stampPrice }
+  const kit = { neural: true, food: { [mapperId]: 1 }, currency: 2, roubles: stampPrice }
   const stamped = { ...kit, signed: ['cliff'], stamped: ['cliff'] }
   for (const saved of [kit, stamped, { ...kit, weighbill: 1 }, { ...kit, weighbill: 1, stamped: ['cliff'] }])
     assert.equal(returnStop('bench', load(saved)), undefined)

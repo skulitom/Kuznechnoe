@@ -1,65 +1,52 @@
-import * as T from 'three'
-import { roubleModel } from './roubleModel.js'
+import { roubleNote } from './roubleNote.js'
+import { story } from './gameMode.js'
 
-// A short reflection at the edge of the coin. Keep depth testing on so it
-// can't shine through a wall. The coin itself rests still until picked up.
-function glint() {
-  const shape = new T.Shape()
-  shape.moveTo(0, 1).lineTo(.12, .12).lineTo(.8, 0).lineTo(.12, -.12)
-    .lineTo(0, -1).lineTo(-.12, -.12).lineTo(-.8, 0).lineTo(-.12, .12).closePath()
-  return new T.ShapeGeometry(shape)
-}
-
+// Each denomination keeps the same slot across days. Only make paper
+// within sight of the walker, and reuse it on the next morning.
 export function roubleView(scene, reduced) {
   const shown = new Map()
-  let star
-  function make(value) {
-    const coin = roubleModel(value)
-    coin.name = 'rouble'
-    const flash = new T.Mesh(star ??= glint(), new T.MeshBasicMaterial({
-      color: 0xfff2bb, side: T.DoubleSide, transparent: true, depthWrite: false,
-    }))
-    flash.position.set(.03, .018, -.024)
-    coin.add(flash)
-    scene.add(coin)
-    return { coin, flash }
-  }
   return (change, eye, time) => {
+    if (!story() || !eye || !change) {
+      for (const { paper } of shown.values()) paper.visible = false
+      return
+    }
     for (const spot of change.spots()) {
       const { x, z, slot, taken } = spot
-      const far = eye ? Math.hypot(eye.x - x, eye.z - z) : Infinity
       let item = shown.get(slot)
-      if (far > 24 || taken && (reduced || item?.spot !== spot || !item.coin.visible)) {
-        if (item) item.coin.visible = false
+      if (Math.hypot(eye.x - x, eye.z - z) > 24 || taken && (reduced || item?.spot !== spot || !item.paper.visible)) {
+        if (item) item.paper.visible = false
         continue
       }
-      if (!item) shown.set(slot, item = make(spot.value))
-      const { coin, flash } = item
+      if (!item) {
+        const paper = roubleNote(spot.value)
+        paper.name = 'banknote'
+        scene.add(paper)
+        shown.set(slot, item = { paper })
+      }
+      const { paper } = item
       if (item.spot !== spot) {
         item.spot = spot
         item.start = undefined
       }
       if (taken) {
-        const t = Math.min(1, (time - (item.start ??= time)) / .34)
-        flash.visible = false
-        coin.visible = t < 1
-        coin.position.y = spot.y + .46 * (1 - (1 - t) ** 2)
-        coin.rotation.x = t * Math.PI
-        coin.scale.setScalar(1 - t * t)
+        // The near edge rises first. The note turns and slips towards
+        // the walker without a flash, a spin or a metallic bounce.
+        const t = Math.min(1, (time - (item.start ??= time)) / .4)
+        const pull = t * t
+        paper.visible = t < 1
+        paper.position.set(x + (eye.x - x) * pull * .55, spot.y + (eye.y - spot.y) * t * .58, z + (eye.z - z) * pull * .55)
+        paper.rotation.set(-1.35 * t, spot.yaw + .32 * t, .24 * Math.sin(t * Math.PI), 'YXZ')
+        paper.scale.setScalar(1 - pull * pull)
         continue
       }
       change.place(spot)
-      coin.visible = true
-      coin.position.set(x, spot.y, z)
-      coin.rotation.set(0, (slot % 5 - 2) * .32, 0)
-      coin.scale.setScalar(1)
-      const gleam = reduced ? .5 : Math.max(0, Math.cos(time * 2.3 + slot * 4)) ** 8
-      flash.visible = gleam > .03 && far < 17
-      if (flash.visible) {
-        flash.lookAt(eye)
-        flash.material.opacity = gleam
-        flash.scale.setScalar((.04 + far * .009) * (.6 + gleam))
-      }
+      paper.visible = true
+      // An occasional draught lifts one edge a few millimetres.
+      const breeze = reduced ? 0 : Math.max(0, Math.sin(1.7 * time + slot)) ** 8
+      const tilt = .15 * breeze * (.7 + .3 * Math.sin(14 * time))
+      paper.position.set(x, spot.y + .055 * tilt, z)
+      paper.rotation.set(-tilt, spot.yaw, 0, 'YXZ')
+      paper.scale.setScalar(1)
     }
   }
 }

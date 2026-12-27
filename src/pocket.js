@@ -28,9 +28,9 @@ import { ropeId } from './ropePlan.js'
 import { discId, sledId } from './sledPlan.js'
 import { hatRack, shoeRack, layerRack, liningWire } from './shoes.js'
 import { garments } from './garments.js'
-import { coinValues } from './roublePlan.js'
+import { noteValues } from './roublePlan.js'
 import { hatForSlot, hatIds, isHat } from './hats.js'
-import { story, ownKey } from './gameMode.js'
+import { crew, story, ownKey } from './gameMode.js'
 import { badges, collected, goals, sealed } from './badges.js'
 import { readEntry, tops } from './summitPlan.js'
 
@@ -104,7 +104,9 @@ const equipment = new Set(['whistle', 'thermos', rodId, ropeId, sledId, discId])
 const isDigit = digit => typeof digit === 'string' && /^[0-9]$/.test(digit)
 
 export const recyclingRate = 5
-export const stampPrice = 10
+export const stampPrice = 2500
+export const cleanupGoal = 5
+export const cleanupBonus = 2500
 
 // Only stacks completely described by their id and quantity can travel.
 // Skewers have a cooking state, and burs can be fresh or dry.
@@ -447,11 +449,26 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let expressUsed = story() && data.expressUsed === true
   let hatchMask = story() && linked && Number.isInteger(data.hatchMask) &&
     data.hatchMask > 0 && data.hatchMask <= 3 ? data.hatchMask : 0
-  let roubles = story() && Number.isSafeInteger(data.roubles) && data.roubles > 0 ? data.roubles : 0
+  // Convert pre-banknote wallets once at the clothing exchange rate.
+  const balance = story() && Number.isSafeInteger(data.roubles) && data.roubles > 0 ? data.roubles : 0
+  let roubles = data.currency === 2 ? balance : Math.min(Number.MAX_SAFE_INTEGER, balance * 250)
+  let recycled = story() && Number.isInteger(data.recycled) && data.recycled > 0 ? Math.min(cleanupGoal, data.recycled) : 0
+  let seed = story() && Number.isInteger(data.noteSeed) && (data.noteSeed >>> 0) === data.noteSeed ? data.noteSeed : undefined
+  function noteSeed() {
+    if (!story()) return
+    if (seed === undefined) {
+      // Numbered walks share a world id. The original solo slot has no id.
+      const n = crew ? parseInt(crew, 16) : Math.floor(Math.random() * 2 ** 32)
+      seed = (n ^ Math.floor(n / 2 ** 32)) >>> 0
+      save()
+    }
+    return seed
+  }
   const validDay = day => Number.isInteger(day) && day > 0 && day <= 999999
-  let coins = story() && validDay(data.coins?.day) && Number.isInteger(data.coins.mask) &&
-    data.coins.mask > 0 && data.coins.mask < (1 << coinValues.length)
-    ? { day: data.coins.day, mask: data.coins.mask } : null
+  const pickups = data.banknotes ?? data.coins
+  let banknotes = story() && validDay(pickups?.day) && Number.isInteger(pickups.mask) &&
+    pickups.mask > 0 && pickups.mask < (1 << noteValues.length)
+    ? { day: pickups.day, mask: pickups.mask } : null
   const active = gear => story() && neural && (issued || gear === true)
   const binCapacity = (limit, gear) => active(gear) ? (bay ? 2 : 1) + ([1, 2, 3].includes(limit) ? limit : 0) : 0
   // Older marks referred to stacks still in the bag. Keep their quantities,
@@ -568,27 +585,34 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     bay = false
     return false
   }
-  // Loose change is available before bin registration. Store the day's
-  // pickups with the credit so a failed save leaves the coin on the ground.
-  const coinTaken = (day, slot) => coins !== null && coins.day === day && !!(coins.mask & (1 << slot))
-  function takeCoin(day, slot) {
-    if (!story() || !validDay(day) || day < (coins?.day ?? 0) || !Number.isInteger(slot) ||
-        slot < 0 || slot >= coinValues.length || coinTaken(day, slot)) return 0
-    const value = coinValues[slot], before = coins
+  // Paper money is available before bin registration. Store the day's
+  // pickups with the credit so a failed save leaves the note on the ground.
+  const noteTaken = (day, slot) => banknotes !== null && banknotes.day === day && !!(banknotes.mask & (1 << slot))
+  function takeNote(day, slot) {
+    if (!story() || !validDay(day) || day < (banknotes?.day ?? 0) || !Number.isInteger(slot) ||
+        slot < 0 || slot >= noteValues.length || noteTaken(day, slot)) return 0
+    const value = noteValues[slot], before = banknotes
     if (!Number.isSafeInteger(roubles + value)) return 0
-    coins = { day, mask: (coins?.day === day ? coins.mask : 0) | (1 << slot) }
+    banknotes = { day, mask: (banknotes?.day === day ? banknotes.mask : 0) | (1 << slot) }
     roubles += value
     if (save(true)) return value
-    coins = before
+    banknotes = before
     roubles -= value
     return 0
   }
+  // Keep normal refunds below the cost of a new pack. The neighbourhood
+  // cleanup bonus is paid just once when the fifth empty lands each day.
+  function recyclingPay(n) {
+    return n * recyclingRate + (recycled < cleanupGoal && recycled + n >= cleanupGoal ? cleanupBonus : 0)
+  }
   function recycle(n = 1, gear) {
     if (!active(gear) || !Number.isSafeInteger(n) || n < 1) return 0
-    const earned = n * recyclingRate
+    const earned = recyclingPay(n), before = recycled
     if (!Number.isSafeInteger(roubles + earned)) return 0
+    recycled = Math.min(cleanupGoal, recycled + n)
     roubles += earned
     if (save(true)) return earned
+    recycled = before
     roubles -= earned
     return 0
   }
@@ -672,6 +696,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function nextDay() {
     if (!story()) return
     breakfast = 0
+    recycled = 0
     issuedHats.clear()
     const worn = inField()
     if (!neural) hasToken = false
@@ -754,8 +779,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(parcels.length && { parcels: parcels.map(p => ({ ...p })) }),
       ...(hatchMask && { hatchMask }),
       ...(issuedHats.size && { issuedHats: [...issuedHats] }),
-      ...(roubles && { roubles }),
-      ...(coins && { coins: { ...coins } }),
+      ...(roubles && { currency: 2, roubles }),
+      ...(recycled && { recycled }),
+      ...(seed !== undefined && { noteSeed: seed }),
+      ...(banknotes && { banknotes: { ...banknotes } }),
       ...(expressUsed && { expressUsed }),
       ...(delivered && { delivered }),
       ...(receipt && { receipt }),
@@ -1198,7 +1225,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get parcel() { return parcels.length ? parcelCopy(parcels[0]) : null },
     get parcels() { return parcels.map(parcelCopy) },
     get roubles() { return roubles },
-    coinTaken, takeCoin,
+    noteSeed, noteTaken, takeNote, recyclingPay,
+    get recycled() { return recycled },
     get hatchMask() { return hatchMask },
     redeemHatch(side) {
       const bit = side === 'cold' ? 1 : side === 'heat' ? 2 : 0
@@ -1373,6 +1401,22 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       }
       save()
       return true
+    },
+    // Only purchases from shelves debit the wallet. Foraging, gifts and
+    // returns still use buyFood, with no price attached.
+    purchaseFood(id, price) {
+      const item = food(id), before = portions(id)
+      if (!story() || !item || isDevice(id) || lent.has(id) || single(id) && before ||
+          !Number.isSafeInteger(price) || price < 0 || price > roubles) return false
+      const undo = clips.beforePickup(id)
+      meals.set(id, before + item.portions)
+      roubles -= price
+      if (save(true)) return true
+      roubles += price
+      if (before) meals.set(id, before)
+      else meals.delete(id)
+      undo?.()
+      return false
     },
     buyFood(id, portions = food(id)?.portions) {
       if (!food(id)) return

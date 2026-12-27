@@ -1,4 +1,4 @@
-"""Pick up loose change, spend it at Одежда + and check the saved outfit."""
+"""Pick up a banknote, spend it at Одежда + and check the saved outfit."""
 from game_start import loaded
 from test_strand import browser, errors, state, sync_playwright, until, visit
 
@@ -11,49 +11,49 @@ def wardrobe(p):
     return p.locator('[data-dress]')
 
 
-def pocket_change(p):
+def pick_up_note(p):
     p.wait_for_function("""() => {
         const b = document.querySelector('#shopDoor')
-        return !b.hidden && b.textContent.includes('Pick up 5 ₽')
+        return !b.hidden && b.textContent.includes('Pick up 5,000 ₽')
     }""")
-    assert state(p)['phone']['roubles'] == 270
+    assert state(p)['phone']['roubles'] == 63750
     p.keyboard.press('e')
-    until(p, 's.phone.roubles===275')
+    until(p, 's.phone.roubles===68750')
     p.keyboard.press('e')
-    assert state(p)['phone']['roubles'] == 275
+    assert state(p)['phone']['roubles'] == 68750
     p.evaluate("h => { location.hash = h }", rail)
 
 
 def shop(p):
     p.wait_for_function("""() => {
         const b = document.querySelector('#shopDoor')
-        return !b.hidden && b.textContent.includes('Red puffer · 200 ₽')
+        return !b.hidden && b.textContent.includes('Red puffer · 50,000 ₽')
     }""")
     before = state(p)['phone']['resistance']
     p.keyboard.press('e')
     buy = wardrobe(p)
-    assert '200 ₽' in buy.inner_text()
+    assert '50,000 ₽' in buy.inner_text()
     assert 'Cold +2 · Heat −2' in p.inner_text('.fittingDetail')
     p.click('[data-garment=teal]')
-    assert '50 ₽' in buy.inner_text()
-    assert state(p)['phone']['roubles'] == 275
+    assert '12,500 ₽' in buy.inner_text()
+    assert state(p)['phone']['roubles'] == 68750
     assert state(p)['phone']['resistance'] == before
     p.keyboard.press('Escape')
     assert 'wardrobe' not in state(p)['phone']
     p.keyboard.press('e')
     buy = wardrobe(p)
     buy.click()
-    until(p, 's.phone.outfit?.top==="puffer" && s.phone.roubles===75')
+    until(p, 's.phone.outfit?.top==="puffer" && s.phone.roubles===18750')
     assert buy.is_disabled()
     p.click('[data-garment=jeans]')
-    assert '75 ₽' in buy.inner_text()
+    assert '18,750 ₽' in buy.inner_text()
     assert p.inner_text('.fittingDetail strong') == 'Cold +1'
     buy.click()
     until(p, 's.phone.outfit.bottom==="jeans" && s.phone.roubles===0')
     after = state(p)['phone']['resistance']
     assert after['cold'] == before['cold'] + 3 and after['heat'] == before['heat'] - 2
     p.click('[data-garment=hoodieOrange]')
-    assert buy.is_disabled() and '50 ₽' in p.inner_text('.fittingDetail')
+    assert buy.is_disabled() and '12,500 ₽' in p.inner_text('.fittingDetail')
     p.keyboard.press('Escape')
     p.keyboard.press('i')
     p.click('[data-wardrobe]')
@@ -95,9 +95,10 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         b, c = browser(pw)
         try:
-            c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= '{"roubles":270}'""")
+            # Seed 136 puts the 5,000 ₽ note on the path outside the flat on day one.
+            c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= '{"currency":2,"roubles":63750,"noteSeed":136}'""")
             p = visit(c, '?lang=en&game=tuesday' + path)
-            pocket_change(p)
+            pick_up_note(p)
             shop(p)
             p.reload(timeout=120000)
             loaded(p)

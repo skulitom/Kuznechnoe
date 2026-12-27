@@ -10,7 +10,7 @@ import { food, foodIds, isRest, remainder, roomFor, staysInHand } from '../src/f
 import { foodPlay } from '../src/foodPlay.js'
 import { play } from '../src/gameMode.js'
 import { nearbyThing } from '../src/fireworks.js'
-import { pocket } from '../src/pocket.js'
+import { cleanupBonus, pocket, recyclingRate } from '../src/pocket.js'
 import { snowPlay } from '../src/snowPlay.js'
 import { binAhead, bins, openings, urns } from '../src/bins.js'
 import { flight, thick, tossPlay } from '../src/toss.js'
@@ -765,7 +765,7 @@ test('an active bin removes empties and only the person depositing them gets a r
   const { bag, s, toss, run, lying, hold } = thrower({ pitch: .6, overnight: { gear: true } },
     open, () => .37, bins, { recycled: amount => payments.push(amount) })
   assert.ok(collectToken(bag) && bag.installChip())
-  bag.buyFood('rest-alenka', 3)
+  bag.buyFood('rest-alenka', 4)
   bag.buyFood('alenka', 1)
   hold('rest-alenka')
   assert.ok(toss.tidy())
@@ -784,8 +784,8 @@ test('an active bin removes empties and only the person depositing them gets a r
   lying.set(2, { ...empty, by: 1, age: 0 })
   run(2)
   assert.equal(lying.size, 0)
-  assert.deepEqual(payments, [15, 5])
-  assert.equal(bag.roubles, 20)
+  assert.deepEqual(payments, [4 * recyclingRate, recyclingRate + cleanupBonus])
+  assert.equal(bag.roubles, 5 * recyclingRate + cleanupBonus)
   bag.nextDay()
-  assert.equal(bag.roubles, 20)
+  assert.equal(bag.roubles, 5 * recyclingRate + cleanupBonus)
 })

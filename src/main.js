@@ -28,6 +28,7 @@ import { layerNames, layerNotes, linedName, shoeOffer, shoeNames, shoeNotes, sho
 import { hatNames, hatNotes, isHat, wornHat } from './hats.js'
 import { receiverMeter } from './receiverSignal.js'
 import { garmentOffer } from './garmentRack.js'
+import { money } from './money.js'
 import { roublePlay } from './roublePlan.js'
 import { garments } from './garments.js'
 import { resistance } from './resistance.js'
@@ -90,7 +91,7 @@ import {
   Smartphone,
   Backpack,
   Coffee,
-  Coins,
+  Banknote,
   CupSoda,
   Hand,
   HandHelping,
@@ -500,7 +501,7 @@ let player,
   pals,
   helping,
   belaying,
-  finds, streetCoins,
+  finds, banknotes,
   heavy,
   angels,
   summits,
@@ -1771,6 +1772,12 @@ function shop(stock, origin) {
   if (!result) return
   dirty = true
   if (result === 'full') return refuse()
+  if (result === 'owned') return tell(tr('Уже есть в инвентаре.', 'You already have one.'))
+  if (result === 'offline') return tell(tr('Не удалось сохранить покупку. Деньги остались у тебя.', 'Could not save the purchase. No money was taken.'))
+  if (result === 'poor') return tell(tr('Не хватает ', 'You need another ') + money(stock.ware.price - bag.roubles) +
+    tr('. Поищи купюры на улице.', '. Look for banknotes outside.'))
+  reachOut()
+  if (story() && stock.ware.price) tell('−' + money(stock.ware.price) + ' · ' + tr('Баланс ', 'Balance ') + money(bag.roubles))
   belt.show(2400, { [result]: 1 })
 }
 function cook() {
@@ -2132,7 +2139,7 @@ const providers = [
     const what = finds?.target()
     return what && located('find', what, ground(what, what.tall))
   },
-  () => streetCoins?.target(offBy),
+  () => banknotes?.target(offBy),
   // A hand down to a friend, or theirs.
   () => {
     const what = helping?.target()
@@ -2259,7 +2266,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['hatch', 'thread', 'coin', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'ware', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip'])
+const handled = new Set(['hatch', 'thread', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'dish', 'tea', 'tape', 'fort', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight()
@@ -2647,7 +2654,7 @@ function interact(expected) {
     if (!paid) return refuse()
     ambience.forage('clink', at)
     syncNotebook()
-    tell('+' + paid + ' ₽ · ' + (s.hatchMask === 3
+    tell('+' + money(paid) + ' · ' + (s.hatchMask === 3
       ? tr('Оба рукава сошлись на комнатной температуре.', 'Both sleeves have agreed on room temperature.')
       : tr('Латунный талон втянулся в шов.', 'The seam swallowed the brass ticket.')))
   } else if (kind === 'thread') {
@@ -2656,12 +2663,12 @@ function interact(expected) {
     ambience.forage('rustle', at)
     putInHand(what, 'reach', at)
     belt.show(1800)
-  } else if (kind === 'coin') {
+  } else if (kind === 'banknote') {
     if (turningDay || friends.waiting) return
-    const paid = streetCoins.collect(what)
-    if (!paid) return tell(tr('Не удалось сохранить. Монета осталась на месте.', 'Could not save. The coin is still there.'))
-    ambience.forage('coins', at)
-    tell('+' + paid + ' ₽ · ' + tr('Баланс ', 'Balance ') + bag.roubles + ' ₽')
+    const paid = banknotes.collect(what)
+    if (!paid) return tell(tr('Не удалось сохранить. Купюра осталась на месте.', 'Could not save. The banknote is still there.'))
+    ambience.forage('rustle', at)
+    tell('+' + money(paid) + ' · ' + tr('Баланс ', 'Balance ') + money(bag.roubles))
   } else if (kind === 'token') {
     if (turningDay || friends.waiting) return
     if (!fits(s, bag, 'token')) return tell(tr('Нужно место в сумке.', 'Make room in your bag.'))
@@ -2839,7 +2846,7 @@ function syncDoor() {
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || tape?.act === 'wait' || strip === 'busy' || !!world?.cats.petting)
   button.classList.toggle('inspect', !!is('sketch') || !!is('quarry') || action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
-  button.classList.toggle('gather', !!(strip || bin || is('feeder') || is('shift') || is('parcel') || plant || burs || dish || cuppa || tape || build || lump || light || wet || duty || hearth || pal || help || find || is('coin') || tin || load || slippery || soothing || feeding))
+  button.classList.toggle('gather', !!(strip || bin || is('feeder') || is('shift') || is('parcel') || plant || burs || dish || cuppa || tape || build || lump || light || wet || duty || hearth || pal || help || find || is('banknote') || tin || load || slippery || soothing || feeding))
   button.classList.toggle('buy', !!ware)
   // An offer is remembered for a moment, and by now they may have turned away from the screen.
   const tv = action === 'tv' ? world.tv[nearSet()] : null
@@ -2874,7 +2881,7 @@ function syncDoor() {
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
   } else if (garment) {
     const item = garments[garment.id]
-    const price = story() && !bag.ownsGarment(garment.id) ? ' · ' + item.price + ' ₽' : ''
+    const price = story() && !bag.ownsGarment(garment.id) ? ' · ' + money(item.price) : ''
     const name = tr('Примерить', 'Try on') + ' · ' + tr(...item.name) + price
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Shirt, 17) + name
   } else if (pair) {
@@ -2940,9 +2947,9 @@ function syncDoor() {
   } else if (is('thread')) {
     const name = tr('Взять ', 'Take ') + tr(...askFor(here.what))
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
-  } else if (is('coin')) {
-    const name = tr('Поднять ', 'Pick up ') + here.what.value + ' ₽'
-    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Coins, 17) + name
+  } else if (is('banknote')) {
+    const name = tr('Поднять ', 'Pick up ') + money(here.what.value)
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Banknote, 17) + name
   } else if (is('token')) {
     const name = friends.others.length ? tr('Взять свой жетон', 'Take your token · one each')
       : tr('Взять шахтёрский жетон', 'Take the mine token')
@@ -2983,7 +2990,7 @@ function syncDoor() {
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(act === 'light' ? Flame : FlameKindling, 17) + name
   } else if (ware) {
-    const name = tr('Купить ', 'Buy ') + tr(...food(ware.id).ask), price = ware.price + ' ₽'
+    const name = tr('Купить ', 'Buy ') + tr(...food(ware.id).ask), price = money(ware.price)
     if (button.dataset.ware !== ware.id + price) {
       const label = button.querySelector('span'), tag = document.createElement('b')
       label.innerHTML = icon(ShoppingBasket, 17)
@@ -4704,7 +4711,7 @@ async function start() {
     },
   }) : null
   finds = world && lostPlay({ s, player, bag, ground: world.terrain, hidden: [...rareSpots(tuesday), ...tapeSpots] })
-  if (s.watch) streetCoins = roublePlay(s, player, bag, world.terrain)
+  if (onFoot()) banknotes = roublePlay(s, player, bag, world.terrain)
   tosses = tossPlay({ s, player, bag, rooms, fits: room, self: () => friends.slot, take: id => friends.pickUp(id), hold: putInHand, stop: () => meals.release(),
     drops: () => friends.drops, send: (thing, confirmed) => friends.toss(thing, confirmed), remove: id => friends.clear(id), hosting: () => friends.schedulesBlasts,
     bases: () => [...heavy?.boxes() ?? [], ...fort?.boxes() ?? [], ...music ? [['deck', music.box()]] : []],
@@ -4712,7 +4719,7 @@ async function start() {
     recycled(earned, at) {
       if (!earned) return tell(tr('Касса не отвечает. Попробуй ещё раз.', 'Cashier offline. Try again.'))
       ambience.forage('coins', at)
-      tell(tr('Утиль принят. ', 'Waste accepted. ') + '+' + earned + ' ₽ · ' + tr('Баланс ', 'Balance ') + bag.roubles + ' ₽')
+      tell(tr('Утиль принят. ', 'Waste accepted. ') + '+' + money(earned) + ' · ' + tr('Баланс ', 'Balance ') + money(bag.roubles))
       dirty = true
     },
     lob(speed) {
@@ -5162,7 +5169,7 @@ async function start() {
       else world.render(s, time * 0.001, {
         player, walkSurface: player.surface, wrist: wrist.pose, slot: friends.slot, others: friends.others, things: friends.drops,
         blast: quarry.event, shells: fireworkShow.shells, crackers: petards, poppers,
-        gathered: wild, drifting: fluff.seeds, meals, hearth: campfire, finds, streetCoins,
+        gathered: wild, drifting: fluff.seeds, meals, hearth: campfire, finds, banknotes,
         snow, snowmen, angels, sledding, cycling, treads, points, heavy, toys, ropes, belaying, loose,
       })
       if (dirty) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { play } from '../src/gameMode.js'
-import { pocket, stampPrice } from '../src/pocket.js'
+import { cleanupBonus, cleanupGoal, pocket, recyclingRate, stampPrice } from '../src/pocket.js'
 import { summitPlay } from '../src/summits.js'
 import { topOf } from '../src/summitPlan.js'
 
@@ -65,7 +65,7 @@ test('legacy deliveries keep their contents without guessing how they arrived', 
 })
 
 test('failed writes roll back the receipt, stack, stamp and balance together with their transfers', () => {
-  const { load, store, writes } = visit({ food: { alenka: 3 }, signed: ['school'], roubles: 15 })
+  const { load, store, writes } = visit({ food: { alenka: 3 }, signed: ['school'], currency: 2, roubles: stampPrice + 5 })
   const bag = load()
   assert.ok(bag.deposit('alenka', 'a'))
   bag.nextDay()
@@ -85,13 +85,14 @@ test('failed writes roll back the receipt, stack, stamp and balance together wit
   assert.equal(writes(), before + 2)
 })
 
-test('a solo stamp costs ten once per signed summit and survives dawn', () => {
+test('a daily cleanup earns one stamp, charged once per signed summit across dawn', () => {
   const { load, writes } = visit({ signed: ['school', 'pit'] })
   const bag = load()
-  assert.equal(stampPrice, 10)
-  bag.recycle(1)
+  assert.equal(stampPrice, 2500)
+  assert.equal(cleanupBonus, stampPrice)
+  bag.recycle(cleanupGoal - 1)
   assert.equal(bag.stampTop('pit', true), false)
-  bag.recycle(3)
+  assert.equal(bag.recycle(1), recyclingRate + cleanupBonus)
   const before = writes()
   bag.signedTops.push('cliff')
   for (const id of ['cliff', '', 'unknown', undefined]) assert.equal(bag.stampTop(id, true), false)
@@ -100,18 +101,20 @@ test('a solo stamp costs ten once per signed summit and survives dawn', () => {
   assert.ok(bag.stampTop('pit', true))
   bag.stamped.length = 0
   assert.equal(bag.stampTop('pit', true), false)
-  assert.equal(bag.roubles, 10)
+  assert.equal(bag.roubles, cleanupGoal * recyclingRate)
   bag.nextDay()
   const later = load()
   assert.equal(later.stampTop('pit', true), false)
+  assert.equal(later.stampTop('school', true), false)
+  assert.equal(later.recycle(cleanupGoal), cleanupGoal * recyclingRate + cleanupBonus)
   assert.ok(later.stampTop('school', true))
   assert.deepEqual(load().stamped, ['school', 'pit'])
-  assert.equal(load().roubles, 0)
+  assert.equal(load().roubles, 2 * cleanupGoal * recyclingRate)
 })
 
 test('the crew can share a notebook and activated bins while each signs and pays separately', () => {
   play('tuesday', '123456abcdef')
-  const lead = visit({ roubles: 10 }), guest = visit({ roubles: 10, issued: false })
+  const lead = visit({ currency: 2, roubles: stampPrice }), guest = visit({ currency: 2, roubles: stampPrice, issued: false })
   const a = lead.load(), b = guest.load()
   const { x, z } = topOf('pit'), s = { mode: 'walk', x, z: z + 1, season: 1, timeOfDay: 'morning', weather: 'clear' }
   const player = { surface: () => 0 }
@@ -126,7 +129,7 @@ test('the crew can share a notebook and activated bins while each signs and pays
   assert.equal(b.stampTop('pit', true, true), false)
   assert.ok(visitor.sign('pit'))
   assert.equal(b.stampTop('pit', true, 1), false)
-  assert.equal(b.roubles, 10)
+  assert.equal(b.roubles, stampPrice)
   assert.deepEqual(b.stamped, [])
   assert.ok(b.stampTop('pit', true, true))
   assert.deepEqual(guest.load().stamped, ['pit'])
@@ -135,7 +138,7 @@ test('the crew can share a notebook and activated bins while each signs and pays
 })
 
 test('only known personal signatures can keep stamps and only an installed chip enables them', () => {
-  const data = { signed: ['pit', 'unknown'], stamped: ['west', 'pit', 'pit', 'unknown'], roubles: 10, receipt: true }
+  const data = { signed: ['pit', 'unknown'], stamped: ['west', 'pit', 'pit', 'unknown'], currency: 2, roubles: stampPrice, receipt: true }
   assert.deepEqual(visit(data).load().stamped, ['pit'])
   for (const mode of ['tuesday', 'explore']) {
     play(mode)

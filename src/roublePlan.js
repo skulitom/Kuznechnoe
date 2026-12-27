@@ -1,65 +1,77 @@
+import { story } from './gameMode.js'
 import { roubleSpots } from './roubleSpots.js'
 import { sceneryRandom } from './scenery.js'
 
-// Eleven coins worth 40 ₽ in all. Save by index in this list, so keep its
-// order stable. Each player can pick up their own share during the same walk.
-export const coinValues = [1, 1, 2, 2, 2, 2, 5, 5, 5, 5, 10]
+// Slots are shared with the old pickup mask. Changing the artwork or
+// reloading a save must never pay out the same find twice.
+export const noteValues = [100, 100, 200, 200, 200, 200, 500, 500, 1000, 2000, 5000]
 
-export function dailyCoins(day) {
-  const random = sceneryRandom(day * 9147)
-  const slots = coinValues.map((_, i) => i)
-  // Spots are in neighbourhood order. Pick a location in each stretch of
-  // town, then deal out the denominations without favouring any one street.
+// Random access by story day lets a returning friend join the same layout
+// without replaying the intervening days. On even days leave out both
+// adjacent mornings' choices, so no spot repeats on consecutive days.
+export function dailyNotes(day, seed) {
+  const random = n => sceneryRandom(Math.imul(n ^ seed, 0x9e3779b1))
+  const choose = random(day), yesterday = random(day - 1), tomorrow = random(day + 1)
+  const slots = noteValues.map((_, i) => i)
   const step = roubleSpots.length / slots.length
-  return coinValues.map((_, i) => {
+  return noteValues.map((_, i) => {
     const first = Math.floor(i * step), end = Math.floor((i + 1) * step)
-    const place = day === 1 && i === 0 ? 0 : first + Math.floor(random() * (end - first))
-    const [slot] = slots.splice(Math.floor(random() * slots.length), 1)
-    return { ...roubleSpots[place], slot, value: coinValues[slot] }
+    let candidates = roubleSpots.slice(first, end)
+    if (day % 2 === 0) {
+      const a = Math.floor(yesterday() * candidates.length), b = Math.floor(tomorrow() * candidates.length)
+      candidates = candidates.filter((_, j) => j !== a && j !== b)
+    }
+    return candidates[Math.floor(choose() * candidates.length)]
+  }).map(place => {
+    const [slot] = slots.splice(Math.floor(choose() * slots.length), 1)
+    return { ...place, slot, value: noteValues[slot], yaw: (choose() - .5) * Math.PI }
   })
 }
 
 export function roublePlay(s, player, bag, terrain) {
-  let day, coins
+  if (!story() || !s.watch) return
+  const seed = bag.noteSeed()
+  let day, notes
   function spots() {
+    if (!story()) return []
     if (day !== s.watch.day) {
       day = s.watch.day
-      coins = dailyCoins(day)
-      for (const coin of coins) coin.taken = bag.coinTaken(day, coin.slot)
+      notes = dailyNotes(day, seed)
+      for (const note of notes) note.taken = bag.noteTaken(day, note.slot)
     }
-    return coins
+    return notes
   }
   // The pavement is measured when the walker gets close. Sample it again
   // as the street loads and after snowfall, for both the mesh and its prompt.
-  function place(coin) {
+  function place(note) {
     const now = performance.now()
-    if (coin.season === s.season && now < coin.next) return
-    const { x, z } = coin
+    if (note.season === s.season && now < note.next) return
+    const { x, z } = note
     const base = player.snowGround(x, z)
-    coin.y = Math.max(terrain(x, z) + (coin.lift ?? .012), player.footing(x, z, base) + .006, player.snowTop(x, z) + .006)
-    coin.season = s.season
-    coin.next = now + 500
+    note.y = Math.max(terrain(x, z) + (note.lift ?? .012), player.footing(x, z, base) + .006, player.snowTop(x, z) + .006)
+    note.season = s.season
+    note.next = now + 500
   }
   function target(offBy) {
     if (s.mode !== 'walk' || s.seat || s.ride || s.jump || s.swimming || s.hang || s.onShoulders ||
         player.climbing || player.onRoof || player.reeling) return
-    for (const coin of spots()) {
-      if (coin.taken) continue
-      const dx = coin.x - s.x, dz = coin.z - s.z, far = Math.hypot(dx, dz)
+    for (const note of spots()) {
+      if (note.taken) continue
+      const dx = note.x - s.x, dz = note.z - s.z, far = Math.hypot(dx, dz)
       if (far > 2.1) continue
-      place(coin)
-      if (Math.abs(coin.y - player.surface(s.x, s.z)) > .85) continue
-      const off = offBy(coin)
+      place(note)
+      if (Math.abs(note.y - player.surface(s.x, s.z)) > .85) continue
+      const off = offBy(note)
       if (off > .32 && far > .5) continue
       for (let d = .2; d < far; d += .2)
-        if (player.wallAt(s.x + dx * d / far, coin.y + .85, s.z + dz * d / far)) return
-      return { kind: 'coin', what: coin, at: coin, off: Math.max(0, off - .12) }
+        if (player.wallAt(s.x + dx * d / far, note.y + .85, s.z + dz * d / far)) return
+      return { kind: 'banknote', what: note, at: note, off: Math.max(0, off - .12) }
     }
   }
-  function collect(coin) {
-    if (!spots().includes(coin) || coin.taken) return 0
-    const paid = bag.takeCoin(day, coin.slot)
-    if (paid) coin.taken = true
+  function collect(note) {
+    if (!spots().includes(note) || note.taken) return 0
+    const paid = bag.takeNote(day, note.slot)
+    if (paid) note.taken = true
     return paid
   }
   return { spots, place, target, collect }

@@ -66,10 +66,11 @@ def exercise(p):
     money = state(p)['phone']['roubles']
     take(p, 'brass ticket')
     until(p, 's.thermal.hatchMask===1')
+    assert state(p)['phone']['roubles'] == money + 2500
     go(p, 425.25, -87.95, 425.25, -86.52, 20.69)
     take(p, 'brass ticket')
     until(p, "s.thermal.zone==='heat' && !s.phone.resistance.affected && s.thermal.hatchMask===3")
-    assert state(p)['phone']['roubles'] == money + 20
+    assert state(p)['phone']['roubles'] == money + 5000
     p.click('#settings')
     p.click('#putBack')
     until(p, 's.watch.day===2 && s.seated')

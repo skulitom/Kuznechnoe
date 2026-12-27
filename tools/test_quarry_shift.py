@@ -108,7 +108,7 @@ if __name__ == '__main__':
                 localStorage[key+'discoveries.v2'] ??= String(1 | 4 | (1<<24) | (1<<25))
                 localStorage[key+'pocket.v1'] ??= JSON.stringify({
                     neural:true, issued:true, pack:true, food:{karta:1}, clips:{map:'karta'},
-                    signed:['cliff'], stamped:['cliff'], receipt:true, delivered:true, roubles:5})
+                    signed:['cliff'], stamped:['cliff'], receipt:true, delivered:true, currency:2, roubles:5})
             }""")
             exercise(visit(c, '?game=tuesday&lang=en'), midnight)
         finally:

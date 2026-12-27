@@ -1,5 +1,6 @@
 import { tr } from './language.js'
 import { completeSet, imprintDigits, punchOrder } from './imprintPlan.js'
+import { money } from './money.js'
 import { stampPrice } from './pocket.js'
 
 const symbols = {
@@ -47,7 +48,7 @@ export function carbonNote(bag) {
   const order = bag.weighbill === 3
   const heading = bag.counterfoil ? tr('Корешок · Подъём № 7', 'Counterfoil · Lift 7') : tr('Оттиски · 7–20', 'Rubbings · 7–20')
   const text = bag.counterfoil ? tr('Клеть не двигалась. Из карьера подняли весь посёлок. За лишнего пассажира вернули ',
-    'The cage never moved. The whole village came up out of the pit. Excess fare refunded · ') + stampPrice + ' ₽'
+    'The cage never moved. The whole village came up out of the pit. Excess fare refunded · ') + money(stampPrice)
     : !order ? tr('Под скрещёнными молотками выбито «7–20».', 'Under the crossed hammers, a tiny “7–20”.')
     : completeSet(bag.tracings) ? tr('Оттиски подходят к накладной. Корешок остался в принтере у дивана.',
       'The rubbings fit the waybill. Its counterfoil is still in the printer by the sofa bed.') : hint()
@@ -63,7 +64,7 @@ function counterfoil() {
     <div>${tr('Поднято', 'Load raised')}<b>${tr('Кузнечное', 'Kuznechnoe')}</b></div>
     <div>${tr('Ход поверхности', 'Surface travel')}<b>↑ 40.05 ${tr('м', 'm')}</b></div>
     <div>${tr('Прибытие', 'Arrival')}<b>06:00:00</b></div>
-    <div>${tr('Возврат проезда', 'Fare refunded')}<b>+${stampPrice} ₽</b></div></div>
+    <div>${tr('Возврат проезда', 'Fare refunded')}<b>+${money(stampPrice)}</b></div></div>
     <p>${tr('Карандашом на полях, в две руки.', 'Two hands have written in the margin.')}</p>
     <blockquote>${tr('«А если завтра не поднимать?»', '“What if we leave it down tomorrow?”')}<br>
     ${tr('«Пробовали. Сверху стучат».', '“Tried it. They knock from above.”')}</blockquote>`

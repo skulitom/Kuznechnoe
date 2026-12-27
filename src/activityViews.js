@@ -68,14 +68,14 @@ export function activityViews({ scene, camera, reduced, prepare, floor, picker, 
   const showNotes = notesView(scene, reduced)
   const showPosters = postersView(scene, reduced)
   const showLost = lostView(scene, reduced)
-  const showChange = roubleView(scene, reduced)
+  const showBanknotes = roubleView(scene, reduced)
   const showTapes = tapeView(scene)
   const showHeavy = heavyView(scene, floor, stuckCar)
   const showGrasp = graspView(scene)
   const showBeacons = beaconView(scene, climate)
   let showWash
 
-  function update(state, time, { slot, others = [], heavy, snowmen, sledding, finds, streetCoins, hearth }) {
+  function update(state, time, { slot, others = [], heavy, snowmen, sledding, finds, banknotes, hearth }) {
     const walking = state.mode === 'walk', eye = walking ? camera.position : null
     showNotes(state)
     showStory?.(state, time, others)
@@ -86,7 +86,7 @@ export function activityViews({ scene, camera, reduced, prepare, floor, picker, 
     showGrasp(walking && (heavy?.hands(state) || snowmen?.hands(state) || !heldItem(state) && sledding?.hands()), camera, slot, state)
     showBeacons(others, hearth?.around(), eye, time, reduced)
     if (finds) showLost(finds.spots, eye, finds.gone, time)
-    if (streetCoins) showChange(streetCoins, eye, time)
+    showBanknotes(banknotes, eye, time)
     if (state.deck) showTapes(state, eye, time)
   }
   return Object.assign(update, { preparePosters: showPosters.prepare, prepareNotes: showNotes.prepare })

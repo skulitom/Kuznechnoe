@@ -9,19 +9,19 @@ afterEach(() => play('explore'))
 
 function shop(data = {}) {
   play('tuesday')
-  const saves = new Map([[ownKey('pocket.v1'), JSON.stringify(data)]])
+  const saves = new Map([[ownKey('pocket.v1'), JSON.stringify({ currency: 2, ...data })]])
   const store = { getItem: k => saves.get(k), setItem: (k, v) => saves.set(k, v) }
   return { load: () => pocket(undefined, () => store, null), store }
 }
 
-test('the +2 puffer takes four basic purchases worth of savings, with no charge for falling short', () => {
-  const { load } = shop({ neural: true, roubles: 195 })
+test('the +2 puffer costs four times as much as a sweater and never charges an underfunded wallet', () => {
+  const { load } = shop({ neural: true, roubles: 49_995 })
   const bag = load()
-  for (const id of ['teal', 'hoodieOrange', 'stripeKnit', 'trousers']) assert.equal(garments[id].price, 50)
-  assert.equal(garments.jeans.price, 75)
-  assert.equal(garments.puffer.price, 200)
+  for (const id of ['teal', 'hoodieOrange', 'stripeKnit', 'trousers']) assert.equal(garments[id].price, 12_500)
+  assert.equal(garments.jeans.price, 18_750)
+  assert.equal(garments.puffer.price, 50_000)
   assert.equal(bag.buyGarment('puffer'), false)
-  assert.equal(bag.roubles, 195)
+  assert.equal(bag.roubles, 49_995)
   assert.equal(bag.recycle(1, true), 5)
   assert.ok(bag.buyGarment('puffer'))
   assert.equal(load().roubles, 0)

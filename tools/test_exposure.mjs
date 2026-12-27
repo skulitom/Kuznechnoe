@@ -205,7 +205,7 @@ test('Explore has no accumulating strain, new clothing or coupon claims', () => 
 })
 
 test('warm and light outfits contribute only while worn, independently of the outer jacket', () => {
-  const { read } = locker({ roubles: garments.puffer.price + garments.jeans.price + garments.trousers.price })
+  const { read } = locker({ currency: 2, roubles: garments.puffer.price + garments.jeans.price + garments.trousers.price })
   const bag = read()
   const s = { ...winter(), get top() { return bag.top }, get bottom() { return bag.bottom } }
   assert.ok(bag.buyGarment('puffer'))

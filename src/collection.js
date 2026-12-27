@@ -3,7 +3,8 @@ import { ArrowRight, Check, Compass, Moon, Package, Stamp, Trash2, Zap } from 'l
 import { bagArt } from './bagArt.js'
 import { binKey } from './claimPlan.js'
 import { titleOf } from './items.js'
-import { recyclingRate } from './pocket.js'
+import { money } from './money.js'
+import { recyclingRate, cleanupBonus, cleanupGoal } from './pocket.js'
 import { expressAvailable } from './feeder.js'
 import { food } from './foodPlan.js'
 import { stampDesk } from './routeSlip.js'
@@ -115,8 +116,9 @@ export function collectionPanel(b, bag, icon, empties, s, together = false, paid
     <p>${tr('До отправки можно забрать здесь. После — в любом другом баке. Бак один. Отверстий много.',
       'Take it back here before pickup. Collect at any other bin after delivery. One bin. Many openings.')}</p>
     <div class="sendStacks">${stored.join('')}</div>
-    <div class="binRefund">${icon(Trash2, 17)} <span>${tr('За пустую упаковку', 'Per empty')} · ${recyclingRate} ₽</span>
-      ${empties ? `<button data-tidy>${tr('Сдать', 'Recycle')} ×${empties} · +${empties * recyclingRate} ₽</button>` : ''}</div>
+    <div class="binRefund">${icon(Trash2, 17)} <span>${tr('За пустую упаковку', 'Per empty')} · ${money(recyclingRate)}
+      <small>${tr('Бонус за день', 'Daily bonus')} · ${bag.recycled}/${cleanupGoal} · +${money(cleanupBonus)}${bag.recycled === cleanupGoal ? ' ✓' : ''}</small></span>
+      ${empties ? `<button data-tidy>${tr('Сдать', 'Recycle')} ×${empties} · +${money(bag.recyclingPay(empties))}</button>` : ''}</div>
     ${choice ? sorting(fast, hold, icon) + `<small class="binSchedule">
       <span>${fast ? tr('Линия карьера · 7–20. Один груз без очереди.', 'Quarry line · 7–20. One stack skips the queue.') :
         tr('Выемка в полночь или раньше, если дадут ток.', 'Pickup at midnight or sooner if the power comes on.')}</span>

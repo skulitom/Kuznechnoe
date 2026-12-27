@@ -13,7 +13,7 @@ import { lostView } from '../src/lostModel.js'
 import { lostPlay } from '../src/lostPlan.js'
 import { mapperId } from '../src/mapperPlan.js'
 import { mineToken, tokenTarget } from '../src/mineToken.js'
-import { pocket, recyclingRate, stampPrice } from '../src/pocket.js'
+import { cleanupBonus, pocket, recyclingRate, stampPrice } from '../src/pocket.js'
 import { level, powerHouse } from '../src/powerHousePlan.js'
 import { clues, dayPlan, knowsRoute, overnight, personalFinds, questBits, questMask } from '../src/questTracker.js'
 import { returnStop } from '../src/returnVisit.js'
@@ -160,17 +160,17 @@ test('two clients using the same collection points keep their parcels and balanc
   host.clockIn()
   const guest = open(1)
   guest.install()
-  for (const [client, quantity] of [[host, 2], [guest, 5]]) {
+  for (const [client, quantity, bonus] of [[host, 2, 0], [guest, 5, cleanupBonus]]) {
     const { bag, s: { overnight: { limit, gear } } } = client
     bag.buyFood('alenka', quantity)
     bag.buyFood('rest-buratino', quantity)
     assert.ok(bag.deposit('alenka', source, limit, gear))
-    assert.equal(bag.recycleEmpties(gear), quantity * recyclingRate)
+    assert.equal(bag.recycleEmpties(gear), quantity * recyclingRate + bonus)
     assert.equal(bag.portions('alenka'), 0)
     bag.nextDay(client.s.overnight)
   }
   const back = open(1)
-  assert.equal(back.bag.roubles, 5 * recyclingRate)
+  assert.equal(back.bag.roubles, 5 * recyclingRate + cleanupBonus)
   assert.ok(back.bag.collect(destination, 'alenka', back.s.overnight.gear))
   assert.equal(back.bag.portions('alenka'), 5)
   assert.equal(back.bag.collect(destination, 'alenka', true), false)
@@ -203,7 +203,7 @@ test('a receipt and a notebook copy from different walkers unlock a shared route
 
   guest.install()
   guest.take(mapperId)
-  assert.equal(guest.bag.recycle(2, guest.s.overnight.gear), stampPrice)
+  assert.equal(guest.bag.recycle(5, guest.s.overnight.gear), 5 * recyclingRate + cleanupBonus)
   const { x, z } = topOf('cliff')
   Object.assign(guest.s, { x, z: z + 1, yaw: 0 })
   const notebook = summitPlay({ s: guest.s, bag: guest.bag, player: { surface: () => 0 } })
@@ -222,7 +222,7 @@ test('a receipt and a notebook copy from different walkers unlock a shared route
   for (const { bag } of [lead, back]) bag.nextDay()
   const a = open(0).bag, b = open(1).bag
   assert.deepEqual([a.receipt, b.receipt], [true, false])
-  assert.deepEqual([a.roubles, b.roubles], [3 * recyclingRate, 0])
+  assert.deepEqual([a.roubles, b.roubles], [3 * recyclingRate, 5 * recyclingRate + cleanupBonus - stampPrice])
   assert.deepEqual([a.stamped, b.stamped], [[], ['cliff']])
   assert.equal(returnStop('top-cliff', a), undefined)
   assert.equal(returnStop('top-cliff', b)?.summit, 'cliff')

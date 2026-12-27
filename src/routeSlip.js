@@ -1,4 +1,5 @@
 import { tr } from './language.js'
+import { money } from './money.js'
 import { stampPrice } from './pocket.js'
 import { clues, knowsRecorder, knowsRoute } from './questTracker.js'
 import { topOf, tops } from './summitPlan.js'
@@ -103,15 +104,15 @@ export function stampDesk(s, bag, paid) {
     : tr('Один штамп на все вторники. Для поездки надень карту и открой раздел «Цели».',
       'One stamp covers every Tuesday. Equip your map and open Objectives to travel.')
   return `<section class="stampDesk">
-    <h3>${tr('Горный маршрут', 'Summit line')}<span>${bag.roubles} ₽</span></h3>
+    <h3>${tr('Горный маршрут', 'Summit line')}<span>${money(bag.roubles)}</span></h3>
     ${punches(bag)}
     <p>${message}</p>
     ${stamped.length && !(s.discoveries & clues.dispatch) ? '<p class="transferNote">' +
       tr('Пересадка · Край карьера «Ровное». Наряды у каменной пирамидки.',
         'Transfer · Rim of Rovnoye quarry. Shift orders beside the cairn.') + '</p>' : ''}
     ${available.map(id => id === paid
-      ? `<div class="routePaid" role="status"><span>${tr(...topOf(id).name)} · −${stampPrice} ₽</span><strong>${tr('Пробито', 'Punched')}</strong></div>`
+      ? `<div class="routePaid" role="status"><span>${tr(...topOf(id).name)} · −${money(stampPrice)}</span><strong>${tr('Пробито', 'Punched')}</strong></div>`
       : `<button type="button" data-stamp="${id}" ${bag.roubles < stampPrice ? 'disabled' : ''}>
-        <span>${tr(...topOf(id).name)}</span><strong>${tr('Пробить', 'Punch')} · ${stampPrice} ₽</strong></button>`).join('')}
+        <span>${tr(...topOf(id).name)}</span><strong>${tr('Пробить', 'Punch')} · ${money(stampPrice)}</strong></button>`).join('')}
   </section>`
 }

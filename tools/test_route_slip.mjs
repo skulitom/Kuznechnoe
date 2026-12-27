@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { play } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
-import { pocket } from '../src/pocket.js'
+import { pocket, stampPrice } from '../src/pocket.js'
 import { clues, questBits } from '../src/questTracker.js'
 import { collectionPanel } from '../src/collection.js'
 import { routeRecord, receiptPanel, notebookInsert } from '../src/routeSlip.js'
@@ -43,7 +43,7 @@ test('no paper leaks before installation, and the two partial records have disti
 })
 
 test('only the bin offers a fare, for an unpaid personal signature, in either language', () => {
-  const bag = load({ neural: true, signed: ['lovers', 'cliff'], roubles: 10 })
+  const bag = load({ neural: true, signed: ['lovers', 'cliff'], currency: 2, roubles: stampPrice })
   const panel = (bits, paid) => collectionPanel({ x: 2, z: 3, i: 1 }, bag, () => '', 0, state(bits), true, paid)
   assert.doesNotMatch(panel(clues.receipt), /data-stamp/)
   assert.doesNotMatch(panel(clues.copy), /data-stamp/)
@@ -53,6 +53,7 @@ test('only the bin offers a fare, for an unpaid personal signature, in either la
   for (let i = 0; i < 2; i++) {
     const page = panel(all, 'cliff')
     assert.match(page, /routePaid/)
+    assert.ok(page.includes(english ? '−2,500 ₽' : '−2\u00a0500 ₽'))
     assert.doesNotMatch(page, /data-stamp="cliff"/)
     assert.match(page, /data-stamp="lovers" disabled/)
     assert.equal(routeRecord(state(all), bag).match(/class="punched"/g).length, 1)

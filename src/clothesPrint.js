@@ -430,15 +430,17 @@ export function garmentTickets(surface, rack, stock, paid) {
       rect(0, height - 14, width, 7, red)
       disc(160, 18, 8, '#cfaa60')
       disc(160, 18, 4, ink)
-      rect(10, 32, 12, 95, '#' + color.toString(16).padStart(6, '0'))
-      text(ru, 116, 57, 'bold 26px Georgia', ink, 175)
-      text(en, 116, 102, 'italic bold 24px Georgia', ink, 173)
-      rect(212, 29, 98, 101, red)
-      for (const dy of [37, 120]) for (let x = 218; x < 305; x += 10) rect(x, dy, 6, 2, paper)
-      if (paid) text(price + ' ₽', 261, 82, 'bold 44px Arial', paper, 86)
+      rect(10, 32, 12, 106, '#' + color.toString(16).padStart(6, '0'))
+      text(ru, 170, 43, 'bold 26px Georgia', ink, 272)
+      text(en, 170, 70, 'italic bold 22px Georgia', ink, 272)
+      // Give the five-digit total its own band instead of squeezing it
+      // into the narrow space beside the garment names.
+      rect(31, 88, 279, 51, red)
+      for (const x of [39, 300]) for (let y = 93; y < 134; y += 9) rect(x, y, 2, 5, paper)
+      if (paid) text(price.toLocaleString('ru-RU').replaceAll('\u00a0', ' ') + ' ₽', 170, 115, 'bold 42px Arial', paper, 238)
       else {
-        text('Примерить', 261, 63, 'bold 21px Arial', paper, 86)
-        text('Try on', 261, 99, 'bold 23px Arial', paper, 86)
+        text('Примерить', 122, 115, 'bold 24px Arial', paper, 140)
+        text('Try on', 247, 115, 'bold 24px Arial', paper, 88)
       }
       g.translate(0, height)
     }

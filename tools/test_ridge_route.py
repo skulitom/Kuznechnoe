@@ -1,7 +1,7 @@
 """Recover an overnight parcel, follow the paper trail and return to a signed summit."""
 from playwright.sync_api import sync_playwright
 from game_start import loaded
-from test_bin_route import exercise as collect_overnight, open_bin
+from test_bin_route import exercise as collect_overnight, open_bin, seed_route
 from test_strand import browser, errors, go, state, take, until, visit
 
 
@@ -62,10 +62,11 @@ def exercise(p):
     p.click('#dismiss')
 
     open_bin(p)
-    assert state(p)['phone']['roubles'] == 15
+    assert state(p)['phone']['roubles'] == 2525
+    assert '2,500 ₽' in p.inner_text('[data-stamp="cliff"]')
     p.click('[data-stamp="cliff"]')
     assert 'Cliff beyond the quarry' in p.text_content('.routePaid')
-    until(p, 's.phone.roubles===5')
+    until(p, 's.phone.roubles===25')
     assert not p.locator('[data-stamp="cliff"]').count()
     p.click('#dismiss')
     today(p)
@@ -74,7 +75,7 @@ def exercise(p):
 
     p.reload(timeout=120000)
     loaded(p)
-    until(p, "s.phone.roubles===5 && s.summits.signed.includes('cliff')")
+    until(p, "s.phone.roubles===25 && s.summits.signed.includes('cliff')")
     today(p)
     p.wait_for_selector('[data-return="top-cliff"]')
     assert p.locator('.daySheet .punched').count() == 1
@@ -86,7 +87,7 @@ def exercise(p):
     p.click('#pin-top-cliff[data-teleport]')
     p.click('#returnHere')
     arrival(p)
-    assert state(p)['phone']['roubles'] == 5
+    assert state(p)['phone']['roubles'] == 25
     assert not errors, errors
     print('Read both slips, signed the cliff notebook, paid once and returned to the tin. The stamp survived reload.')
 
@@ -95,8 +96,7 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         b, c = browser(pw)
         try:
-            c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= JSON.stringify({
-                food:{alenka:2, buratino:3, 'rest-alenka':1, 'rest-buratino':2}, pack:true})""")
+            seed_route(c)
             exercise(visit(c, '?game=tuesday&lang=en'))
         finally:
             b.close()

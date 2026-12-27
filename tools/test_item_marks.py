@@ -78,7 +78,8 @@ def exercise(p):
     assert not phone.get('counterfoil') and phone['roubles'] == 5
     punch(p, '286')
     p.wait_for_selector('[data-impression]')
-    until(p, 's.phone.counterfoil===true && s.phone.roubles===15')
+    assert '+2,500 ₽' in p.inner_text('[data-impression]')
+    until(p, 's.phone.counterfoil===true && s.phone.roubles===2505')
     p.click('[data-leave]')
     p.wait_for_selector('dialog[open]', state='hidden')
 
@@ -86,13 +87,13 @@ def exercise(p):
     loaded(p)
     check_marks(p, found)
     phone = state(p)['phone']
-    assert phone['counterfoil'] is True and phone['roubles'] == 15
+    assert phone['counterfoil'] is True and phone['roubles'] == 2505
     works(p, 'read the printout', 'printer')
     if p.locator('[data-carbon-roll]').is_visible():
         p.click('[data-carbon-roll]')
     p.wait_for_selector('[data-impression]')
     assert not p.locator('[data-punch]:enabled').count()
-    assert state(p)['phone']['roubles'] == 15
+    assert state(p)['phone']['roubles'] == 2505
     assert not errors, errors
     print('Inspected three items, rejected a wrong order and reloaded the single payment.')
 
@@ -108,7 +109,7 @@ if __name__ == '__main__':
                 localStorage[key+'pocket.v1'] ??= JSON.stringify({
                     neural:true, issued:true, pack:true, food:{karta:1,pogoda:1},
                     clips:{map:'karta',watch:'watch'}, signed:['cliff'], stamped:['cliff'],
-                    receipt:true, delivered:true, weighbill:3, roubles:5})
+                    receipt:true, delivered:true, weighbill:3, currency:2, roubles:5})
             }""")
             exercise(visit(c, '?game=tuesday&lang=en'))
         finally:

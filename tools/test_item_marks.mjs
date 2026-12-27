@@ -75,7 +75,7 @@ test('tracings persist without the device, do not duplicate gear and stay with t
 })
 
 test('the waybill, actual rubbings and a matching order are all needed for one refund', () => {
-  const { load, storage } = disk({ ...gear, roubles: 5, weighbill: 2 })
+  const { load, storage } = disk({ ...gear, currency: 2, roubles: 5, weighbill: 2 })
   const bag = load()
   const plan = () => dayPlan(bits, atHome, bag).find(row => row.task === 'imprint')
   assert.equal(plan(), undefined)

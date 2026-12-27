@@ -149,6 +149,7 @@ import { cassettes, deckId, isTape, tapeNumber } from './tapeList.js'
 import { changeWear, kinds as inPockets, space } from './lostPlan.js'
 import { secrets } from './secrets.js'
 import { tr, english, labelOf } from './language.js'
+import { money } from './money.js'
 import { lakeWallpaper, catPortrait, graniteScene, quarryScene } from './phoneArt.js'
 import { quarryDistance } from './quarry.js'
 import { Mushroom } from './mushroomIcon.js'
@@ -544,7 +545,7 @@ export function makePhone({ modal, dialog, icon, releaseMouse, inspectItem, craf
       <section class="inventoryBag" aria-label="${title}">
         <div class="packMeter">${icon(Backpack, 20)}<b>${title}</b>
           <progress value="${used}" max="${capacity}" aria-label="${title}"></progress><span>${used} / ${capacity}</span>
-          ${s.watch ? `<span class="roubles">${amount(bag.roubles ?? 0)} ₽</span>` : ''}
+          ${s.watch ? `<span class="roubles">${money(bag.roubles ?? 0)}</span>` : ''}
           ${craft ? `<button data-craft>${icon(Hammer, 15)}${tr('Сборка', 'Craft')}</button>` : ''}
         </div>
         <div class="slots">${cells.join('')}</div>

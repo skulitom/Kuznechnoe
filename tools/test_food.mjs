@@ -13,6 +13,7 @@ import { isSkewer } from '../src/firePlan.js'
 import { fishIds, isFish, rodId } from '../src/fishPlan.js'
 import { again, count, dishIds, edible, fireIds, food, foodIds, fromFire, isDish, isFood, isRest, keeps, left, mealPose, mealTime, openTime, remainder, remains, roomFor, sealed, swallow } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
+import { play } from '../src/gameMode.js'
 import { forageSounds } from '../src/forageSound.js'
 import { grocer } from '../src/grocer.js'
 import { grocerAngle, grocerBlocked, grocerLevel, grocerPoint, inGrocer, lot, openAllDay, shell } from '../src/grocerPlan.js'
@@ -232,6 +233,68 @@ function shopper(id, saved = memory()) {
   const run = time => { for (let t = 0; t < time - 1e-9; t += .05) meals.step(.05) }
   return { s, bag, player, snow, meals, heard, tasted, run, saved, look: next => { ware = next && { id: next, price: food(next).price } } }
 }
+
+test('a story shopper pays the displayed shelf price exactly once and keeps the pack on reload', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const { s, bag, meals, heard, saved } = shopper('bulochka', memory('{"currency":2,"roubles":85}'))
+  const found = meals.target()
+  const removed = []
+  found.ware.price = 85
+  found.ware.take = gone => removed.push(gone)
+  assert.equal(meals.buy(found), 'bulochka')
+  assert.equal(meals.buy(found), undefined)
+  assert.deepEqual(removed, [true])
+  assert.equal(s.food, 'bulochka')
+  assert.deepEqual(heard, ['coins'])
+  assert.equal(meals.status().bought, 1)
+  assert.equal(meals.status().spent, 85)
+  assert.equal(bag.roubles, 0)
+  const again = shopper('bulochka', saved).bag
+  assert.equal(again.roubles, 0)
+  assert.equal(again.amount('bulochka'), 1)
+})
+
+test('a declined sale leaves the pack, wallet and hand unchanged', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  for (const reason of ['poor', 'offline', 'full']) {
+    const { bag, meals, heard, saved } = shopper('bulochka', memory(JSON.stringify({ currency: 2, roubles: reason === 'poor' ? 0 : 500 })))
+    if (reason === 'full') bag.buyFood('alenka', roomFor * food('alenka').portions)
+    if (reason === 'offline') saved.setItem = () => { throw Error('quota') }
+    const found = meals.target(), before = bag.state(), status = meals.status()
+    found.ware.take = () => assert.fail('the pack must stay on the shelf')
+    assert.equal(meals.buy(found), reason)
+    assert.ok(!found.ware.gone)
+    assert.deepEqual(heard, [])
+    assert.deepEqual(meals.status(), status)
+    assert.deepEqual(bag.state(), before)
+  }
+})
+
+test('a second fishing rod cannot take money when only one can be carried', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const { bag, meals } = shopper(rodId, memory(JSON.stringify({ currency: 2, roubles: 2 * food(rodId).price })))
+  assert.equal(meals.buy(), rodId)
+  assert.equal(meals.buy(), 'owned')
+  assert.equal(bag.roubles, food(rodId).price)
+  assert.equal(bag.amount(rodId), 1)
+})
+
+test('items stowed away from the till stay free in the story, and Explore needs no wallet', t => {
+  play('tuesday')
+  t.after(() => play('explore'))
+  const { bag, meals } = shopper('bulochka')
+  assert.equal(meals.buy(), 'poor')
+  assert.ok(meals.stow('bulochka'))
+  assert.equal(bag.amount('bulochka'), 1)
+  assert.equal(bag.roubles, 0)
+  play('explore')
+  const free = shopper('bulochka')
+  assert.equal(free.meals.buy(), 'bulochka')
+  assert.equal(free.bag.roubles, 0)
+})
 
 test('buy it, open it and finish it in as many goes as it has', () => {
   for (const id of ['buratino', 'alenka', 'mishka', 'semerenko', 'kruzhka']) {

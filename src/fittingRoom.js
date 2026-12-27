@@ -4,7 +4,7 @@ import { equipmentPortrait, garmentArt } from './equipmentPortrait.js'
 import { story } from './gameMode.js'
 import { bottomIds, garments, topIds } from './garments.js'
 import { tr } from './language.js'
-import { recyclingRate } from './pocket.js'
+import { money } from './money.js'
 import { helmets } from './powerHousePlan.js'
 import { previewWalker } from './previewWalker.js'
 import { resistanceNote } from './resistance.js'
@@ -63,16 +63,19 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
     const item = garments[selected] ?? originals[selected], part = item.slot
     const owned = !!item.art || bag.ownsGarment(selected), on = worn(part) === selected
     const buy = !owned && shop && story()
-    const short = buy && item.price > bag.roubles
-    if (balance) balance.textContent = bag.roubles + ' ₽'
+    const short = buy && item.price > bag.roubles ? money(item.price - bag.roubles) : ''
+    if (balance) balance.textContent = money(bag.roubles)
     for (const tile of root.querySelectorAll('[data-garment]')) {
       const id = tile.dataset.garment
       const equipped = worn('top') === id || worn('bottom') === id
       const locked = !originals[id] && !bag.ownsGarment(id)
+      const price = locked && shop && story() ? money(garments[id].price) : ''
+      tile.setAttribute('aria-label', price ? label(id) + ' · ' + price : label(id))
       tile.setAttribute('aria-pressed', id === selected)
+      tile.classList.toggle('priced', !!price)
       tile.classList.toggle('equipped', equipped)
       tile.querySelector('span').innerHTML = equipped ? icon(Check, 12)
-        : locked ? shop && story() ? garments[id].price + ' ₽' : shop ? '' : icon(LockKeyhole, 11) : ''
+        : locked && !shop ? icon(LockKeyhole, 11) : price
     }
     pose.top = s.top
     pose.bottom = s.bottom
@@ -84,15 +87,15 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
     const available = canChangeShoes(s)
     note.textContent = !owned && !shop ? tr('Магазин «Одежда +» на Юбилейной, 3.', 'Visit Odezhda + at 3 Yubileynaya.')
       : !available ? tr('Переоденься, стоя на земле.', 'Stand on the ground to change clothes.')
-      : short ? tr(`Не хватает ${item.price - bag.roubles} ₽. Ищи монеты на улице или сдавай пустую упаковку по ${recyclingRate} ₽.`,
-        `You need ${item.price - bag.roubles} ₽ more. Look for loose coins or recycle empties for ${recyclingRate} ₽ each.`)
+      : short ? tr(`Не хватает ${short}. Ищи купюры или сдавай пустую тару.`,
+        `You need ${short} more. Find banknotes or recycle empties.`)
       : s.canvas && part === 'top' ? tr('Верх виден без брезентовой куртки. Сними её в инвентаре.', 'Your canvas jacket covers this top. Take it off in Inventory.')
       : buy ? tr('Покупка останется в гардеробе и завтра.', 'Yours to keep, even after midnight.')
       : on ? tr('Выбери другую вещь, чтобы примерить её.', 'Select another piece to try it on.')
       : tr('Можно вернуться к прежней одежде в гардеробе.', 'You can change back in your wardrobe.')
-    action.disabled = on || !available || short || !owned && !shop
-    action.textContent = on ? tr('Надето', 'Wearing') : !owned && !shop ? tr('В магазине', 'In store') + (story() ? ' · ' + item.price + ' ₽' : '')
-      : buy ? tr('Купить и надеть', 'Buy & wear') + ' · ' + item.price + ' ₽'
+    action.disabled = on || !available || !!short || !owned && !shop
+    action.textContent = on ? tr('Надето', 'Wearing') : !owned && !shop ? tr('В магазине', 'In store') + (story() ? ' · ' + money(item.price) : '')
+      : buy ? tr('Купить и надеть', 'Buy & wear') + ' · ' + money(item.price)
       : tr('Надеть', 'Wear')
   }
 

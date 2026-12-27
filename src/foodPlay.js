@@ -1,6 +1,7 @@
 import { eyeHeight } from './walk.js'
-import { again, edible, food, foodCount, keeps, left, mealPose, mealTime, openTime, plated, remainder, roomFor, sealed, staysInHand, swallow } from './foodPlan.js'
+import { again, edible, food, foodCount, keeps, left, mealPose, mealTime, openTime, plated, remainder, roomFor, sealed, single, staysInHand, swallow } from './foodPlan.js'
 import { aimedWare, restock, takeWare } from './wares.js'
+import { story } from './gameMode.js'
 import { treats } from './cookPlan.js'
 import { strewTime } from './feedPlan.js'
 
@@ -28,8 +29,9 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     return aim({ x: s.x, y: player.surface(s.x, s.z) + s.jump + eyeHeight(s), z: s.z }, s.yaw, s.pitch)
   }
 
+  const hasRoom = id => foodCount(bag) < roomFor && fits(id)
   function stow(id) {
-    if (foodCount(bag) >= roomFor || !fits(id)) return false
+    if (!hasRoom(id)) return false
     bag.buyFood(id)
     return true
   }
@@ -37,7 +39,13 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
   function buy(found = target(), origin) {
     if (!found || found.ware.gone) return
     const { id, price } = found.ware
-    if (!stow(id)) return 'full'
+    if (!hasRoom(id)) return 'full'
+    // Only a shelf sale has a price. Commit it before moving the pack.
+    if (story()) {
+      if (single(id) && bag.portions(id)) return 'owned'
+      if (bag.roubles < price) return 'poor'
+      if (!bag.purchaseFood(id, price)) return 'offline'
+    } else bag.buyFood(id)
     takeWare(found)
     bought++
     spent += price

@@ -116,6 +116,8 @@ dialog.glass.collection { width: min(92vw, 445px); padding: clamp(17px, 4vw, 28p
 .parcelLine > small { text-align: right }
 .collectionPanel [data-reclaim], .binRefund button { margin-left: auto; padding: 8px 10px; flex: none; gap: 5px }
 .binRefund { margin: 13px 0; padding: 12px 0; border-block: 1px dashed #f5d59b45; font-size: 13px }
+.binRefund small { display: block; margin-top: 3px; font-size: 12px }
+@media (max-width: 480px) { .binRefund { flex-wrap: wrap } }
 .binRefund button { color: var(--highlight); background: #83dfc714; border-radius: 9px; font-weight: 650 }
 .binRefund button:hover { background: #83dfc72e }
 

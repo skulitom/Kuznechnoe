@@ -419,8 +419,8 @@ test('the cost and first ticket are grounded in this walker’s own signatures a
   const bag = walk(t, { neural: true, signed: ['school'] })
   const s = { x: 1188, z: 115, discoveries: 1 | clues.copy | clues.receipt }
   const leads = () => dayPlan(s.discoveries, s, bag).map(row => row.text[1])
-  assert.deepEqual(leads(), ['Find coins or recycle empties'])
-  assert.ok(bag.recycle(2, true))
+  assert.deepEqual(leads(), ['Find banknotes or recycle empties'])
+  assert.ok(bag.recycle(5, true))
   assert.deepEqual(leads(), ['Punch a ticket at a bin'])
   assert.ok(bag.stampTop('school', true, true))
   assert.deepEqual(leads(), ['Check the transfer'])

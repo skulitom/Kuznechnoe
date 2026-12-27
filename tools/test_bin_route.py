@@ -3,6 +3,11 @@ from playwright.sync_api import sync_playwright
 from test_strand import browser, errors, go, state, take, until, visit
 
 
+def seed_route(c):
+    c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= JSON.stringify({
+        food:{alenka:2, buratino:3, 'rest-alenka':3, 'rest-buratino':2}, pack:true, noticedRepeat:true})""")
+
+
 def get_up(p):
     p.wait_for_function("document.querySelector('#eyelids').style.getPropertyValue('--shut')==='0'")
     p.keyboard.press('e')
@@ -95,14 +100,14 @@ def open_bin(p):
 def recycle(p):
     open_bin(p)
     assert state(p)['phone']['roubles'] == 0
-    assert '+15 ₽' in p.inner_text('[data-tidy]')
+    assert '+2,525 ₽' in p.inner_text('[data-tidy]')
     p.click('[data-tidy]')
-    until(p, 's.phone.roubles===15')
+    until(p, 's.phone.roubles===2525')
     food = state(p)['phone']['food']
     assert food['alenka'] == 2 and food['buratino'] == 3
     assert not any(item.startswith('rest-') for item in food)
     p.keyboard.press('i')
-    assert p.inner_text('.packMeter .roubles').strip() == '15 ₽'
+    assert p.inner_text('.packMeter .roubles').strip() == '2,525 ₽'
     p.click('#dismiss')
 
 
@@ -151,23 +156,22 @@ def exercise(p):
     until(p, 's.watch.day===2 && s.seated')
     morning = state(p)['phone']
     assert morning['parcel']['ready'] and not morning.get('food', {}).get('alenka'), morning
-    assert morning['roubles'] == 15
+    assert morning['roubles'] == 2525
     get_up(p)
 
     collect_stack(p)
     after = state(p)['phone']
     assert after['neural'] and after['pack'] and not after['food'].get('buratino'), after
-    assert after['roubles'] == 15
+    assert after['roubles'] == 2525
     assert not errors, errors
-    print('Activated bins, recycled three empties and recovered two portions of chocolate from another bin after sleeping.')
+    print('Activated bins, recycled five empties and recovered two portions of chocolate from another bin after sleeping.')
 
 
 if __name__ == '__main__':
     with sync_playwright() as pw:
         b, c = browser(pw)
         try:
-            c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= JSON.stringify({
-                food:{alenka:2, buratino:3, 'rest-alenka':1, 'rest-buratino':2}, pack:true, noticedRepeat:true})""")
+            seed_route(c)
             exercise(visit(c, '?game=tuesday&lang=en'))
         finally:
             b.close()

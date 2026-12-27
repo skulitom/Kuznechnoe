@@ -33,7 +33,7 @@ for (const game of ['tuesday', 'explore']) test(game + ' shows the right price o
   const { shop, map, labels } = display(game)
   assert.deepEqual(garmentRack.map(item => item.id).sort(), Object.keys(garments).sort())
   assert.deepEqual(labels, garmentRack.flatMap(({ id }) => [...garments[id].name,
-    ...(game === 'tuesday' ? [garments[id].price + ' ₽'] : ['Примерить', 'Try on'])]))
+    ...(game === 'tuesday' ? [garments[id].price.toLocaleString('en-US').replace(',', ' ') + ' ₽'] : ['Примерить', 'Try on'])]))
   for (const [i, item] of garmentRack.entries()) {
     const { id, x, d, y, at } = item
     const [u, v] = garments[id].slot === 'top' ? [3, 2.94] : [2.23, 1.14]

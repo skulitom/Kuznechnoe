@@ -45,10 +45,11 @@ export function toolClips(saved, owns, save) {
   }
   function beforePickup(id) {
     if (!tools.has(id) || owns(id)) return
-    const next = resolve(chosen, [id])
+    const before = { ...chosen }, next = resolve(chosen, [id])
     for (const [place, tool] of Object.entries(resolve(chosen))) {
       if (next[place] !== tool) chosen[place] = tool
     }
+    return () => { chosen = before }
   }
   function clip(place, id, accept) {
     if (!places.includes(place) || id !== null && (!options[place].includes(id) || !owns(id))) return false

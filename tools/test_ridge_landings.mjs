@@ -31,7 +31,7 @@ function round(x, z, visit) {
 }
 
 test('a stamp grants just its own map destination and survives dawn', () => {
-  const bag = withMap({ signed: ids, roubles: stampPrice })
+  const bag = withMap({ signed: ids, currency: 2, roubles: stampPrice })
   const friend = withMap({ signed: ids })
   assert.deepEqual(returnStops(bag), [])
   assert.ok(bag.stampTop('cliff', true, true))
