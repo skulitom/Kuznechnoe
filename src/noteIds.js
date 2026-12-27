@@ -1,6 +1,6 @@
 export const knownActions = [
   'seal', 'install', 'carry', 'marker', 'compass', 'hook', 'wire', 'dial', 'map', 'receiver',
-  'rail', 'slip', 'posted', 'duplicate', 'bin', 'tape', 'watch', 'light', 'cuff', 'home-tea', 'vatrushka',
+  'rail', 'slip', 'posted', 'duplicate', 'bin', 'tape', 'watch', 'light', 'cuff', 'home-tea', 'vatrushka', 'fold',
 ]
 
 // The phone stores keys, never translated strings.

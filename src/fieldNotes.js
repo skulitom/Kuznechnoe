@@ -49,6 +49,9 @@ function observed(s, bag, keep) {
     ['Конверт упал на дно. Отозвался другой бак.', 'The envelope hit the bottom. A different bin answered.'])
   note(knows('duplicate') || bag.claimStage === 'copy', 'bin', 'duplicate', ['Второй экземпляр', 'Duplicate'],
     ['На копии мой рисунок. Даже карандаш нажимали в тех же местах.', 'My drawing on the copy, down to where the pencil dug in.'])
+  note(knows('fold'), 'token', 'fold', ['Под сгибом', 'Under the fold'],
+    ['Под вторым листом лежал жетон. На обоих листах одно и то же число.',
+      'The token was under the second sheet. Both sheets had the same date.'])
   note(bag.issued || knows('bin'), 'bin', 'bin', ['Смена открыта', 'Clocked in'],
     ['Баки платят за пустую тару и принимают посылки. Получать у другой крышки.', 'Bins pay for empties and accept parcels. Collection is at a different lid.'])
   note(bag.receipt, 'bin', 'receipt', ['Ночная квитанция', 'Night receipt'],

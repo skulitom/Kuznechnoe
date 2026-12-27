@@ -114,3 +114,19 @@ test('a connected station advances one stack per registered walker, leaving an u
   s.feederOn = false
   assert.ok(!expressAvailable(s, bag))
 })
+
+test('a crew sorting choice survives the line switching on while the panel is open', () => {
+  const s = { feederOn: false, neural: true, overnight: { gear: true } }
+  const b = { i: 0, x: 4, z: 2 }
+  const bag = pocket(undefined, () => ({ getItem: () => JSON.stringify({ neural: true, issued: true, food: { alenka: 2 } }), setItem() {} }), null)
+  const panel = (crew, keep) => collectionPanel(b, bag, () => '', 0, s, crew, undefined, keep)
+  assert.match(panel(true), /value="night" checked/)
+  assert.match(panel(false), /value="first" checked/)
+  s.feederOn = true
+  assert.match(panel(true, true), /value="night" checked/)
+  assert.match(panel(true, false), /value="first" checked/)
+  assert.ok(bag.deposit('alenka', binKey(b), 0, true, true))
+  assert.equal(bag.expedite(true), false)
+  assert.match(panel(true), /nightHold/)
+  assert.ok(expressAvailable(s, bag))
+})

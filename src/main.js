@@ -2314,7 +2314,7 @@ function openCollection(bin, paid, reserved) {
       ambience.forage('clunk', bin)
       drawPins = pins()
       dirty = true
-      openCollection(bin, button.dataset.stamp)
+      openCollection(bin, button.dataset.stamp, panel.querySelector('input[value=night]')?.checked)
       return
     }
     const hadSlip = bag.receipt, hadExpress = !!bag.postmarks.express
@@ -2346,11 +2346,11 @@ function openCollection(bin, paid, reserved) {
     ambience.forage('clunk', bin)
     friends.moved(true)
     dirty = true
-    tell(early ? tr('Уже доставлено. В любом другом баке. Петля благодарит за пунктуальность.',
-      'Already delivered. Try any other bin. The loop appreciates your punctuality.')
+    tell(early ? tr('Уже доставлено. Заберите в другом баке. Ожидание отменено за ненадобностью.',
+      'Delivered. Collect at any other bin. Waiting has been declared redundant.')
       : id && nightOnly ? tr('Ночная почта. Раньше утра не будить.', 'Night post. Do not disturb before dawn.')
       : id ? tr('Отправление принято. Выдача в другом баке.', 'Parcel accepted. Collect at another bin.')
-      : !hadExpress && bag.postmarks.express ? tr('Срочная почта. На крышке остался оттиск.', 'Express delivery. A postmark stayed on the lid.')
+      : !hadExpress && bag.postmarks.express ? tr('Срочная почта. На крышке остался оттиск.', 'Express delivery. A postmark remains on the lid.')
       : !parcel.ready ? tr('Отправка отменена. Вчерашний день уведомят.', 'Dispatch cancelled. Yesterday will be notified.')
       : tr('Выдано. Во всех остальных баках одновременно закончилось.', 'Collected. Every other bin just ran out.'))
   }
@@ -4740,7 +4740,7 @@ async function start() {
       openWorks('scale', scalePoint)
     if (!routeKnown && knowsRoute(bits) && modal.open && modal.querySelector('.collectionPanel [data-failure]')) {
       const bin = tosses.opening()
-      if (bin && collectionAvailable()) openCollection(bin)
+      if (bin && collectionAvailable()) openCollection(bin, undefined, modal.querySelector('input[value=night]')?.checked)
     }
     if (!before.gear && s.overnight.gear && s.neural) tell(tr('Смена началась. Явка баков — сто процентов.',
       'Shift open. All bins present and accounted for.'), 6000)

@@ -1036,10 +1036,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     get noticedRepeat() { return noticedRepeat },
     get checkedDate() { return checkedDate },
-    observeDate(day) {
+    observeDate(day, lifted = false) {
       if (!story() || noticedRepeat || !Number.isInteger(day) || day <= checkedDate || day > 999999) return false
-      if (checkedDate) noticedRepeat = true
-      else checkedDate = day
+      if (checkedDate) {
+        noticedRepeat = true
+        if (lifted && claim.stage === 'sent') learned.add('fold')
+      } else checkedDate = day
       save()
       return noticedRepeat
     },

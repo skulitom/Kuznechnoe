@@ -44,7 +44,9 @@ export function firstLead(bag) {
     posted: [['Выяснить, откуда стучали', 'Find the source of the knock'], ['Постучали под другой крышкой.', 'It came from under another lid.']],
     copy: [['Найти телевизор с рисунка', 'Find the TV in the sketch'], ['На копии даже грифель сломался в том же месте.', 'Even the broken pencil stroke came through.']],
     pending: [['Сверить дату после сна', 'Compare the date after waking'], ['На экране восходит солнце. Часы стоят на 05:59.', 'Sunrise in the window. The clock is stuck at 05:59.']],
-    sent: [['Проверить принтер с экрана', 'Check the printer shown on TV'], ['В углу кадра виден мой принтер.', 'My printer was in the corner of the picture.']],
+    sent: bag.knows?.('fold') && !bag.linked
+      ? [['Осмотреть стол у принтера', 'Look beside the printer'], ['Что-то звякнуло под вторым листом.', 'Something clinked under the second sheet.']]
+      : [['Проверить принтер с экрана', 'Check the printer shown on TV'], ['В углу кадра виден мой принтер.', 'My printer was in the corner of the picture.']],
   }[stage]
   return lead && { text: lead[0], detail: lead[1] }
 }
@@ -146,7 +148,7 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
     if (!b || !root.contains(b) || b.hasAttribute('data-tune')) return
     if (b.hasAttribute('data-fold') || !valid()) return modal.close()
     if (b.hasAttribute('data-lift-slip')) {
-      if (!returned || !bag.observeDate(day)) return modal.close()
+      if (!returned || !bag.observeDate(day, true)) return modal.close()
       sound('clink')
       b.parentElement.classList.add('unfolded')
       b.disabled = true

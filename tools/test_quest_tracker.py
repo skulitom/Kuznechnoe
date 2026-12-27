@@ -1,4 +1,5 @@
 """Follow a fresh Tuesday through the first new morning. Check both lists along the way."""
+import sys
 from test_bin_route import at_desk, browser, errors, get_up, go, install_chip, state, sync_playwright, take, take_token, tune_tv, turn_token, until, visit
 
 
@@ -57,21 +58,24 @@ def exercise(p):
     assert not state(p)['watch']['noticed']
     assert p.locator('#shopDoor').filter(has_text='mine token').is_hidden()
     p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
-    take(p, 'read the slip')
-    assert 'Pine' in p.get_attribute('[data-lift-slip]', 'aria-label')
-    assert p.locator('.returnUnder').is_hidden()
-    p.click('[data-fold]')
-    assert not state(p)['watch']['noticed']
-    take(p, 'read the slip')
-    p.click('[data-lift-slip]')
-    until(p, 's.watch.noticed')
-    assert '05:59' in p.inner_text('.returnUnder')
-    assert p.locator('.unfolded .mineToken').is_visible()
-    p.click('[data-fold]')
+    folded = '--phone' not in sys.argv
+    if folded:
+        take(p, 'read the slip')
+        assert 'Pine' in p.get_attribute('[data-lift-slip]', 'aria-label')
+        assert p.locator('.returnUnder').is_hidden()
+        p.click('[data-fold]')
+        assert not state(p)['watch']['noticed']
+        take(p, 'read the slip')
+        p.click('[data-lift-slip]')
+        until(p, 's.watch.noticed')
+        assert '05:59' in p.inner_text('.returnUnder')
+        assert p.locator('.unfolded .mineToken').is_visible()
+        p.click('[data-fold]')
     p.keyboard.press('q')
     assert p.inner_text('.phoneClock b') == date
+    until(p, 's.watch.noticed')
     p.click('#dismiss')
-    objectives(p, ['Check the printer shown on TV'])
+    objectives(p, ['Look beside the printer' if folded else 'Check the printer shown on TV'])
     take_token(p)
     p.locator('#questList li').filter(has_text='Inspect the warm seam on the token').wait_for()
     objectives(p, ['Inspect the warm seam on the token'])
@@ -88,6 +92,7 @@ def exercise(p):
     p.click('[data-app=notebook]')
     assert p.locator('[data-observation]').first.get_attribute('data-observation') == 'install'
     assert p.locator('[data-observation=duplicate]').count() == 1
+    assert p.locator('[data-observation=fold]').count() == int(folded)
     assert not p.locator('[data-observation=carry]').count()
     p.click('#dismiss')
     p.keyboard.press('i')
@@ -101,6 +106,7 @@ def exercise(p):
     p.click('[data-app=notebook]')
     p.wait_for_selector('[data-notebook-offline]')
     assert p.locator('[data-observation=duplicate]').count() == 1
+    assert p.locator('[data-observation=fold]').count() == int(folded)
     p.click('#dismiss')
     p.keyboard.press('i')
     p.locator('.slot[data-item=token]').click(button='right')

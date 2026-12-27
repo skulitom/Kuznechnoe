@@ -93,7 +93,7 @@ export function railwayTask(bag, s) {
   }
   if (bag.matched && !bag.bay) return {
     text: ['Показать оттиск в кассе', 'Show the print at the station'],
-    detail: ['На совмещённых штампах видна касса с двумя окошками. В одном сидит моя посылка.',
+    detail: ['На совмещённых штампах видна касса с двумя окошками. Рядом на стуле моя посылка.',
       'The two marks make a picture of a ticket office. Two windows. My parcel has a seat.'],
   }
   return null
