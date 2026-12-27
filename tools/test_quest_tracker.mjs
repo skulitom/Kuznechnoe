@@ -394,12 +394,18 @@ test('receipt first, copy first and express post give different leads with the s
   const both = clues.receipt | clues.copy
   assert.ok(bag.deposit('alenka', 'a'))
   assert.ok(bag.expedite() && bag.collect('b'))
-  assert.deepEqual(leads(0), ['Compare the postmarks'])
+  assert.deepEqual(leads(0), ['Collect an overnight parcel'])
   assert.deepEqual(leads(clues.copy), ['Try the overnight post'])
   assert.ok(bag.deposit('alenka', 'a'))
   bag.nextDay()
   assert.deepEqual(leads(clues.copy)[0], 'Collect your parcel')
   assert.ok(bag.collect('b'))
+  assert.deepEqual(leads(0), ['Compare postmarks at a bin', 'Check the departure point'])
+  assert.ok(bag.matchPostmarks())
+  assert.deepEqual(leads(0), ['Show the print at the station', 'Check the departure point'])
+  for (const step of [1, 2, 3]) assert.ok(bag.railwayStep(step))
+  assert.equal(leads(0)[0], 'Show the print at the station')
+  assert.ok(bag.claimBay())
   assert.deepEqual(leads(0), ['Check the departure point'])
   const recorder = { x: 947, z: -1524, surveyOn: true }
   assert.deepEqual(leads(0, recorder), ['Check the tin', 'Refit the binoculars'])
@@ -434,4 +440,31 @@ test('an earlier group fitting neither spends someone else’s refit nor hides t
   assert.ok(leads(box).includes('Refit the binoculars'))
   bag.retrofit('lens')
   assert.doesNotMatch(leads(box).join(' '), /Refit/)
+})
+
+test('personal mail leads survive a morning and never assume a shared stamp is yours', t => {
+  const bag = walk(t, { neural: true, issued: true, food: { alenka: 2 } })
+  const s = { x: 1188, z: 115 }
+  const leads = () => dayPlan(questBits(s, bag) | clues.receipt, s, bag).map(row => row.text[1])
+  assert.ok(bag.deposit('alenka', 'a') && bag.expedite())
+  assert.equal(leads()[0], 'Collect your parcel')
+  assert.ok(bag.collect('b'))
+  bag.nextDay()
+  assert.ok(!bag.expressUsed)
+  assert.equal(leads()[0], 'Collect an overnight parcel')
+  assert.ok(!leads().includes('Compare postmarks at a bin'))
+})
+
+test('the second service is suggested only after seeing a delivery and powering the line', t => {
+  const bag = walk(t, { neural: true, issued: true, food: { alenka: 2 } })
+  const s = { x: 1188, z: 115, feederOn: true }
+  const leads = () => dayPlan(questBits(s, bag), s, bag).map(row => row.text[1])
+  assert.ok(!leads().includes('Try express delivery'))
+  assert.ok(bag.deposit('alenka', 'a'))
+  bag.nextDay()
+  assert.ok(bag.collect('b'))
+  s.feederOn = false
+  assert.ok(!leads().includes('Try express delivery'))
+  s.feederOn = true
+  assert.equal(leads()[0], 'Try express delivery')
 })

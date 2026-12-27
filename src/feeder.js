@@ -36,8 +36,8 @@ export function feederReading(s, bag) {
     'Town supply offline. The quarry is feeding the duty room. The phone works.')
   if (bag.expressUsed) return tr('Срочная доставка выполнена. Расход электричества отнесён на завтра.',
     'Priority delivery complete. Electricity billed to tomorrow.')
-  if (expressAvailable(s, bag)) return tr('Ток идёт от карьера. Следующее отправление в баке прибудет сразу.',
-    'Current flows from the quarry. Your next bin delivery arrives immediately.')
+  if (expressAvailable(s, bag)) return tr('Ток идёт от карьера. В баке работает срочная почта.',
+    'Power from the quarry. Express delivery available at any bin.')
   return tr('Карьер отдаёт ток. Счёт выставлен на завтра.',
     'The quarry is supplying power. Tomorrow is picking up the bill.')
 }

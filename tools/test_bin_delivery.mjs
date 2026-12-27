@@ -274,6 +274,126 @@ test('a failed early dispatch leaves the allowance and the original recall intac
   assert.deepEqual(bag.state(), load().state())
 })
 
+test('a night reservation can be recalled and never consumes the express allowance', () => {
+  const { load } = visit({ food: { alenka: 3, buratino: 1 } })
+  assert.ok(load().deposit('alenka', a, 1, true, true))
+  const bag = load()
+  assert.deepEqual(bag.parcel, { id: 'alenka', source: a, count: 3, ready: false, nightOnly: true })
+  bag.parcels[0].nightOnly = false
+  assert.ok(!bag.expedite() && !bag.expressUsed)
+  assert.ok(!bag.collect(c) && bag.collect(a))
+  assert.deepEqual(load().postmarks, {})
+  assert.ok(bag.deposit('alenka', a, 1, true, true))
+  assert.ok(bag.deposit('buratino', b, 1))
+  assert.ok(bag.expedite())
+  const sent = load()
+  assert.deepEqual(sent.parcels.map(p => p.ready), [false, true])
+  assert.deepEqual(sent.postmarks, {})
+  sent.nextDay()
+  const morning = load()
+  assert.ok(morning.parcels.every(p => p.ready && !('nightOnly' in p)))
+  assert.ok(morning.state().parcels.every(p => !('nightOnly' in p)))
+  assert.deepEqual(morning.postmarks, {})
+  assert.ok(morning.collect(c, 'buratino'))
+  assert.ok(!morning.receipt && !morning.matchPostmarks())
+  assert.ok(morning.collect(b, 'alenka'))
+  assert.ok(morning.receipt && !morning.matched)
+  const both = { express: { id: 'buratino', source: b, dest: c }, night: { id: 'alenka', source: a, dest: b } }
+  morning.postmarks.night.source = b
+  morning.state().postmarks.express.id = 'other'
+  assert.deepEqual(morning.postmarks, both)
+  assert.ok(morning.deposit('alenka', c) && morning.expedite() && morning.collect(a))
+  assert.ok(morning.deposit('buratino', c))
+  morning.nextDay()
+  assert.ok(morning.collect(b))
+  assert.deepEqual(load().postmarks, both)
+})
+
+test('proof, comparison and an extra place each commit once for the owner or roll back', () => {
+  const { load, block } = visit({ food: { alenka: 3 }, receipt: true, issued: false })
+  const bag = load(), friend = visit({ railway: 3 }).load()
+  assert.ok(bag.deposit('alenka', a, 0, true))
+  bag.nextDay()
+  block(true)
+  assert.ok(!bag.collect(b, 'alenka', true))
+  assert.deepEqual(bag.postmarks, {})
+  assert.deepEqual(bag.state(), load().state())
+  block(false)
+  assert.ok(bag.collect(b, 'alenka', true))
+  assert.ok(!bag.matchPostmarks() && !bag.claimBay())
+  assert.ok(bag.deposit('alenka', c, 0, true) && bag.expedite(true))
+  block(true)
+  assert.ok(!bag.collect(a, 'alenka', true))
+  assert.deepEqual(bag.postmarks, { night: { id: 'alenka', source: a, dest: b } })
+  assert.deepEqual(bag.state(), load().state())
+  block(false)
+  assert.ok(bag.collect(a, 'alenka', true))
+  assert.ok(bag.clip('ear', null) && !bag.matchPostmarks() && bag.clip('ear', 'token'))
+  block(true)
+  assert.ok(!bag.matchPostmarks() && !bag.matched && !load().matched)
+  block(false)
+  assert.ok(bag.matchPostmarks() && !bag.matchPostmarks() && load().matched)
+  assert.ok(!bag.claimBay())
+  for (const step of [1, 2, 3]) assert.ok(bag.railwayStep(step, true))
+  assert.ok(bag.clip('ear', null) && !bag.claimBay() && bag.clip('ear', 'token'))
+  block(true)
+  assert.ok(!bag.claimBay() && !bag.bay && !load().bay)
+  assert.equal(bag.binCapacity(3, true), 4)
+  block(false)
+  assert.ok(bag.claimBay() && !bag.claimBay())
+  assert.ok(load().matched && load().bay)
+  assert.equal(bag.binCapacity(0, true), 2)
+  assert.equal(bag.binCapacity(3, true), 5)
+  assert.equal(bag.binCapacity(3), 0)
+  assert.deepEqual(friend.postmarks, {})
+  assert.ok(!friend.matchPostmarks() && !friend.claimBay())
+  assert.equal(friend.binCapacity(3, true), 4)
+})
+
+test('only a validated personal bay carries a fifth parcel through dawn and reload', () => {
+  const postmarks = { express: { id: 'alenka', source: a, dest: b }, night: { id: 'rockets', source: c, dest: a } }
+  const unlocked = { postmarks, matched: true, bay: true, railway: 3 }
+  const { load } = visit({ ...unlocked, food: { alenka: 2, puzyri: 2, buratino: 1 }, rockets: 3, sparklers: 4, petards: 2 })
+  const bag = load()
+  const ids = ['rockets', 'sparklers', 'alenka', 'puzyri', 'petards']
+  for (const id of ids) assert.ok(bag.deposit(id, a, 3, true, true))
+  assert.ok(!bag.deposit('buratino', a, 3))
+  assert.equal(load().parcels.length, 5)
+  assert.ok(bag.clip('ear', null))
+  bag.nextDay()
+  const morning = load()
+  assert.ok(morning.matched && morning.bay && !morning.neural)
+  assert.equal(morning.binCapacity(3, true), 0)
+  assert.deepEqual(morning.parcels.map(p => p.id), ids)
+  assert.deepEqual(new Set(morning.morning.kept), new Set(ids))
+  assert.ok(morning.takeToken() && morning.clip('ear', 'token'))
+  assert.ok(morning.collect(c, 'petards'))
+  assert.equal(load().crackers('petards'), 2)
+  const parcels = bag.state().parcels
+  for (const bad of [{ railway: 2 }, { matched: 'true' }, { bay: 1 }, { postmarks: null }]) {
+    const other = visit({ ...unlocked, ...bad, parcels }).load()
+    assert.ok(!other.bay)
+    assert.equal(other.parcels.length, 4)
+  }
+})
+
+test('legacy receipts and damaged addresses never create new postmarks', () => {
+  assert.deepEqual(visit({ receipt: true, delivered: true, expressUsed: true }).load().postmarks, {})
+  const legacy = visit({ parcel: { id: 'alenka', source: a, ready: true, count: 3 } }).load()
+  assert.ok(legacy.collect(b) && legacy.delivered)
+  assert.deepEqual(legacy.postmarks, {})
+  const express = { id: 'alenka', source: a, dest: b }
+  for (const bad of [{ id: 'karta' }, { id: '<em>' }, { source: '' }, { dest: {} }, { dest: a }]) {
+    const other = visit({ railway: 3, matched: true, bay: true, postmarks: { express, night: { ...express, ...bad } } }).load()
+    assert.deepEqual(other.postmarks, { express })
+    assert.ok(!other.matched && !other.bay)
+  }
+  play('explore')
+  const free = visit({ railway: 3, matched: true, bay: true, postmarks: { express, night: express } }).load()
+  assert.deepEqual(free.postmarks, {})
+  assert.ok(!free.matched && !free.bay)
+})
+
 test('early dispatch stays in the personal crew bag and is disabled in Explore', () => {
   const rows = new Map(), store = { getItem: key => rows.get(key), setItem: (key, row) => rows.set(key, row) }
   function open(crew) {

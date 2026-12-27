@@ -106,7 +106,10 @@ test('a connected station advances one stack per registered walker, leaving an u
   assert.ok(!expressAvailable(s, bag))
   assert.ok(!bag.collect(binKey(b)))
   assert.ok(bag.collect(binKey(dest)))
-  assert.equal(panel(), normal)
+  assert.doesNotMatch(normal, /data-check-post/)
+  assert.match(panel(), /data-check-post/)
+  assert.match(panel(), /data-send-stack="alenka"/)
+  assert.doesNotMatch(panel(), /class="binSort"/)
   bag.nextDay(s.overnight)
   s.feederOn = false
   assert.ok(!expressAvailable(s, bag))

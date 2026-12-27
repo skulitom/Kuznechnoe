@@ -54,6 +54,20 @@ function observed(s, bag, keep) {
   note(bag.receipt, 'bin', 'receipt', ['Ночная квитанция', 'Night receipt'],
     ['Посылка одна. Пассажир один. Подпись продавлена в четырёх местах.', 'One parcel. One passenger. Four dents where the signature should be.'])
 
+  const marks = bag.postmarks
+  note(marks?.night, 'bin', 'post-night', ['Ночная почта', 'Night post'],
+    ['На штампе от ночной посылки пустой стул. Бумага проколота с двух сторон.',
+      'An empty chair on the night postmark. A hole at either end.'])
+  note(marks?.express, 'bin', 'post-express', ['Срочная почта', 'Express post'],
+    ['Посылка обогнала меня. На красном оттиске под крышкой два прокола и пол-электрички.',
+      'The parcel beat me here. Two holes and half a train on the red slip under the lid.'])
+  note(bag.matched, 'bin', 'post-match', ['Место у окна', 'Window seat'],
+    ['Совместил проколы. На стуле сидит моя посылка. На ней моя шапка. За окном касса в Кузнечном.',
+      'I lined up the holes. My parcel is sitting in my seat, wearing my hat. Outside the window is the station ticket office.'])
+  note(bag.bay, 'rail', 'luggage', ['Ручная кладь', 'Hand luggage'],
+    ['Касса записала меня в ручную кладь. В каждом баке появилось ещё одно место.',
+      'The ticket office listed me as hand luggage. I have an extra slot in every bin.'])
+
   note(bag.threadMask & 1, 'rezistory', 'loop-wire', ['Красная нитка', 'Red thread'],
     ['Под сгибом бумаги бледный циферблат.',
       'A pale watch face on the folded paper.'])

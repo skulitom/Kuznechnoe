@@ -44,6 +44,39 @@ test('getting up is silent, the first approach is personal and does not itself r
   assert.equal(printerApproach(place(5.2, -2.9)), false)
 })
 
+test('a marked return gets a fresh paper feed once on approach after waking', () => {
+  const scene = new T.Scene(), show = tokenView(scene)
+  const s = place(5.2, -2.9)
+  assert.ok(printerApproach(s, 1000))
+  show(s, 1)
+  const [sheet] = scene.children, [lamp] = sheet.children
+  Object.assign(s, { checkedDate: 1, claimStage: 'pending', claimMark: 'fish' })
+  show(s, 3)
+  assert.equal(sheet.getObjectByName('fish'), undefined)
+  assert.equal(printerApproach(s, 3000), false)
+  s.watch.day++
+  show({ ...s, seat: {} }, 4)
+  assert.ok(!sheet.visible && !lamp.visible)
+  for (const change of [{ checkedDate: 0 }, { checkedDate: 2 }, { claimMark: undefined }, { claimMark: 'toString' },
+    { claimStage: 'posted' }, { claimStage: 'sent' }, { neural: true }, { hasToken: true }, { seat: {} }, { mains: 0 }])
+    assert.equal(printerApproach({ ...s, ...change }, 5000), false)
+  show({ ...s, mains: 0 }, 5)
+  assert.ok(!sheet.visible && !lamp.visible)
+  assert.ok(printerApproach(s, 6000))
+  assert.equal(printerApproach(s, 6100), false)
+  assert.equal(s.claimStage, 'pending')
+  show(s, 6.45)
+  assert.ok(sheet.visible && lamp.visible && sheet.getObjectByName('fish').visible)
+  assert.ok(Math.abs(sheet.position.distanceTo(printerTray) - .06) < .001)
+  show(s, 7.6)
+  assert.ok(!lamp.visible && sheet.position.distanceTo(printerTray) > .179)
+  assert.equal(printerApproach(s, 8000), false)
+  const resume = { ...s, printerDay: undefined }
+  assert.ok(printerApproach(resume, 9000))
+  play('explore')
+  assert.equal(printerApproach({ ...resume, printerDay: undefined }, 9000), false)
+})
+
 test('the green key stays put relative to the desk and its coloured edge sweeps once during transmission', () => {
   const scene = new T.Scene(), show = tokenView(scene), s = place(5.2, -2.9)
   const flat = new T.Group()

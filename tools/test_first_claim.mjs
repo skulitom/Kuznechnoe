@@ -42,19 +42,39 @@ test('the slip is optional and there is no early pickup, even with a full crew j
     assert.deepEqual(back.claim, { stage: 'copy', source: '22,-18', mark })
     assert.ok(back.fileClaim('tune', channels[i]))
     assert.ok(!back.fileClaim('tune', channels[i]))
-    assert.equal(back.claimStage, 'pending')
+    assert.deepEqual(load().claim, { stage: 'pending', mark })
     assert.ok(!back.takeToken())
     assert.ok(!load().observeDate(1))
     assert.ok(back.observeDate(2))
-    assert.equal(load().claimStage, 'sent')
+    assert.deepEqual(load().claim, { stage: 'sent', mark })
     assert.ok(back.takeToken() && !back.takeToken() && !back.installChip())
     assert.equal(kinds({}, back).filter(k => k.wear === 'ear').length, 1)
     assert.ok(!changeWear({}, back, 'ear', 'token'))
     assert.ok(back.studyToken() && !back.neural)
     assert.ok(load().installChip())
     assert.equal(load().wornTools().ear, 'token')
+    const worn = load()
+    assert.deepEqual(worn.claim, { stage: 'sent', mark })
+    worn.claim.mark = 'invalid'
+    worn.state().claim.mark = 'invalid'
+    assert.equal(worn.claim.mark, mark)
+    worn.nextDay()
+    assert.equal(load().claim.mark, mark)
     assert.deepEqual(kinds({}, load()), [])
   }
+})
+
+test('old tokens keep only a recognised mark and never invent one', () => {
+  for (const claim of [undefined, { stage: 'sent' }, { stage: 'sent', mark: 'other' }, { stage: 'sent', mark: ['fish'] }]) {
+    const load = file({ neural: true, claim })
+    assert.deepEqual(load().claim, { stage: 'sent' })
+    load().nextDay()
+    assert.deepEqual(load().claim, { stage: 'sent' })
+  }
+  const load = file({ linked: true, claim: { stage: 'sent', mark: 'moon' } })
+  const bag = load()
+  assert.ok(bag.takeToken() && bag.clip('ear', 'token'))
+  assert.deepEqual(load().claim, { stage: 'sent', mark: 'moon' })
 })
 
 test('a teammate clocking in never hides a personal clue or equips a second player', () => {

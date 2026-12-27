@@ -118,3 +118,49 @@ dialog.glass.collection { width: min(92vw, 445px); padding: clamp(17px, 4vw, 28p
 .binRefund { margin: 13px 0; padding: 12px 0; border-block: 1px dashed #f5d59b45; font-size: 13px }
 .binRefund button { color: var(--highlight); background: #83dfc714; border-radius: 9px; font-weight: 650 }
 .binRefund button:hover { background: #83dfc72e }
+
+.collectionPanel [data-check-post] {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  margin: 12px 0;
+  border: 1px dashed #9de7db8c;
+  background: #7fccbc0b;
+  border-radius: 6px;
+  color: #aeebdd;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.collectionPanel [data-check-post]:hover { background: #95dcca22 }
+.collectionPanel [data-check-post] span { display: flex; gap: 6px; margin-left: auto; color: #ffda94 }
+.binSort {
+  display: grid;
+  grid-template-columns: repeat(2,1fr);
+  padding: 3px;
+  gap: 3px;
+  border-radius: 10px;
+  background: #051b22b0;
+}
+.binSort label {
+  cursor: pointer;
+  min-height: 43px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 620;
+  border-radius: 8px;
+  padding: 3px;
+  color: #c0d6d9;
+}
+.binSort input { position: absolute; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+.binSort label:has(:checked) { color: #14333b; background: #9de6d9 }
+.binSort label:has(:focus-visible) { outline: 2px solid #ffda94; outline-offset: 2px }
+.binSchedule { display: block; margin: 9px 3px 12px; font-size: 13px; color: #bdd1d1 }
+.binSchedule span + span, .binSort:has([value=night]:checked) + .binSchedule span:first-child { display: none }
+.binSort:has([value=night]:checked) + .binSchedule span + span { display: inline }
+.binBay, .nightHold { color: #9de6d9 }

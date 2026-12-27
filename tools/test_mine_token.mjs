@@ -74,6 +74,51 @@ test('the delivered token waits only until collected', () => {
   assert.equal(target(s), undefined)
 })
 
+test('the same carbon stroke is visible on the return slip and beside the metal check', () => {
+  const flat = new T.Group(), scene = new T.Scene(), show = tokenView(scene, true)
+  apartment(flat, () => new T.Texture())
+  const [x, z] = stairPoint(halfWidth, -flatDepth)
+  flat.position.set(x, base, z)
+  flat.rotation.y = -stairBay.angle
+  flat.updateMatrixWorld()
+  function visibleInk(stamp, u, d) {
+    scene.updateMatrixWorld()
+    const first = new T.Box3().setFromArray(stamp.geometry.attributes.position.array.subarray(0, 36 * 3)).getCenter(new T.Vector3())
+    const view = ray(study(u, d, stamp.localToWorld(first)))
+    const [hit] = view.intersectObject(stamp.parent)
+    assert.equal(hit.object.id, stamp.id)
+    assert.ok(hit.distance < view.intersectObject(flat)[0].distance)
+  }
+  const read = { ...study(5.25, -2.8, printerTray), checkedDate: 1, watch: { day: 2 }, claimStage: 'pending' }
+  const desk = study(4.5, -2.7)
+  for (const claimMark of ['moon', 'fish', 'pine']) {
+    const pending = { ...read, claimMark }
+    show(pending)
+    assert.equal(target(pending, printerTarget).kind, 'slip')
+    assert.equal(target(pending), undefined)
+    const stamp = scene.getObjectByName(claimMark), sheet = stamp.parent
+    assert.ok(sheet.visible && stamp.visible)
+    visibleInk(stamp, 5.25, -2.8)
+    const delivered = { ...desk, claimMark }
+    show(delivered)
+    assert.ok(!sheet.visible && stamp.visible && stamp.parent.visible)
+    assert.equal(target(delivered).kind, 'token')
+    assert.equal(target(delivered, printerTarget), undefined)
+    visibleInk(stamp, 4.5, -2.7)
+    show({ ...delivered, hasToken: true })
+    assert.ok(!stamp.visible && !stamp.parent.visible)
+    show(desk)
+    assert.ok(!stamp.visible)
+  }
+  const fresh = new T.Scene(), afterPhone = tokenView(fresh)
+  afterPhone({ ...desk, claimMark: 'fish' })
+  assert.ok(fresh.getObjectByName('fish').visible)
+  assert.equal(fresh.children.length, 1)
+  play('explore')
+  afterPhone({ ...desk, claimMark: 'fish' })
+  assert.ok(!fresh.getObjectByName('fish').visible)
+})
+
 test('pickup requires a deliberate look from beside the desk', () => {
   const s = study(4.5, -2.7)
   for (const change of [{ yaw: s.yaw + .45 }, { seat: {} }, { target: {} }, { binoculars: true }, { jump: .1 }])

@@ -1,5 +1,5 @@
 """Follow a fresh Tuesday through the first new morning. Check both lists along the way."""
-from test_bin_route import at_desk, browser, errors, get_up, go, install_chip, state, sync_playwright, take_token, tune_tv, turn_token, until, visit
+from test_bin_route import at_desk, browser, errors, get_up, go, install_chip, state, sync_playwright, take, take_token, tune_tv, turn_token, until, visit
 
 
 def objectives(p, expected):
@@ -56,9 +56,20 @@ def exercise(p):
     at_desk(p)
     assert not state(p)['watch']['noticed']
     assert p.locator('#shopDoor').filter(has_text='mine token').is_hidden()
+    p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
+    take(p, 'read the slip')
+    assert 'Pine' in p.get_attribute('[data-lift-slip]', 'aria-label')
+    assert p.locator('.returnUnder').is_hidden()
+    p.click('[data-fold]')
+    assert not state(p)['watch']['noticed']
+    take(p, 'read the slip')
+    p.click('[data-lift-slip]')
+    until(p, 's.watch.noticed')
+    assert '05:59' in p.inner_text('.returnUnder')
+    assert p.locator('.unfolded .mineToken').is_visible()
+    p.click('[data-fold]')
     p.keyboard.press('q')
     assert p.inner_text('.phoneClock b') == date
-    until(p, 's.watch.noticed')
     p.click('#dismiss')
     objectives(p, ['Check the printer shown on TV'])
     take_token(p)

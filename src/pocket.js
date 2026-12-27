@@ -114,18 +114,31 @@ function validStack(id, n) {
   return Number.isSafeInteger(n) && n > 0 &&
     (fireworks.has(id) || (looseFinds.includes(id) ? n <= handful[id] : packable.has(id) && n <= roomFor * food(id).portions))
 }
-const parcelCopy = ({ id, count, source, ready }) => ({ id, count, source, ready })
-function readParcels(data) {
+const parcelCopy = ({ id, count, source, ready, nightOnly }) =>
+  ({ id, count, source, ready, ...(!ready && nightOnly === true && { nightOnly }) })
+function readParcels(data, capacity) {
   if (!story()) return []
   const parcels = []
   for (const p of Array.isArray(data.parcels) ? data.parcels : [data.parcel]) {
     if (!p || !validSource(p.source) || typeof p.ready !== 'boolean' || !validStack(p.id, p.count) || parcels.some(row => row.id === p.id)) continue
     const parcel = parcelCopy(p)
-    if (p.ready && p.overnight === true) parcel.overnight = true
+    if (p.ready && typeof p.overnight === 'boolean') parcel.overnight = p.overnight
     parcels.push(parcel)
-    if (parcels.length === 4) break
+    if (parcels.length === capacity) break
   }
   return parcels
+}
+
+function readPostmarks(data) {
+  const marks = {}
+  for (const kind of ['night', 'express']) {
+    const mark = data?.[kind]
+    if (!mark) continue
+    const { id, source, dest } = mark
+    if (validStack(id, 1) && validSource(source) && validSource(dest) && source !== dest)
+      marks[kind] = { id, source, dest }
+  }
+  return marks
 }
 
 export function heldItem(s) {
@@ -410,10 +423,14 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let wallpaper = availableThemes().includes(data.wallpaper) ? data.wallpaper : null
 
   const supplies = ['rockets', 'sparklers', ...crackerIds, ...findOrder, ...foodIds]
+  let postmarks = readPostmarks(linked && data.postmarks)
+  let matched = !!(postmarks.night && postmarks.express && data.matched === true)
+  let bay = matched && railway === 3 && data.bay === true
+  const capacity = bay ? 5 : 4
   let morning
   if (story() && Number.isSafeInteger(data.morning?.lost) && data.morning.lost >= 0 && data.morning.lost <= supplies.length)
-    morning = { lost: data.morning.lost, kept: [...known(data.morning.kept, supplies)].slice(0, 4) }
-  let parcels = readParcels(data), delivered = story() && data.delivered === true
+    morning = { lost: data.morning.lost, kept: [...known(data.morning.kept, supplies)].slice(0, capacity) }
+  let parcels = readParcels(data, capacity), delivered = story() && data.delivered === true
   let receipt = linked && data.receipt === true
   let weighbill = linked && [1, 2, 3].includes(data.weighbill) ? data.weighbill : 0
   const tracings = known(story() && data.tracings, [...imprintDigits.keys()])
@@ -423,7 +440,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     data.hatchMask > 0 && data.hatchMask <= 3 ? data.hatchMask : 0
   let roubles = story() && Number.isSafeInteger(data.roubles) && data.roubles > 0 ? data.roubles : 0
   const active = gear => story() && neural && (issued || gear === true)
-  const binCapacity = (limit, gear) => active(gear) ? 1 + ([1, 2, 3].includes(limit) ? limit : 0) : 0
+  const binCapacity = (limit, gear) => active(gear) ? (bay ? 2 : 1) + ([1, 2, 3].includes(limit) ? limit : 0) : 0
   // Older marks referred to stacks still in the bag. Keep their quantities,
   // including loose finds, without creating parcels the player never posted.
   const received = known(story() && data.received, findOrder)
@@ -477,31 +494,41 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   // Both sides of the transfer go into one save. A failed write must leave
   // the original order, quantity and collection point available for retry.
-  function transfer(parcel, amount) {
+  function transfer(parcel, amount, dest) {
     const { id } = parcel, previous = parcels, past = delivered, before = stackSize(id), tracked = received.has(id)
-    const hadReceipt = receipt
+    const hadReceipt = receipt, previousMarks = postmarks
     carry(id, amount, !!amount)
-    if (amount && parcel.ready) delivered = true
-    if (amount && parcel.overnight) receipt = true
+    if (amount && parcel.ready) {
+      delivered = true
+      if (parcel.overnight) receipt = true
+      // Older parcels can be ready with no record of the service used.
+      if (parcel.overnight !== undefined) {
+        const kind = parcel.overnight ? 'night' : 'express'
+        if (!postmarks[kind]) postmarks = { ...postmarks, [kind]: { id, source: parcel.source, dest } }
+      }
+    }
     parcels = amount ? parcels.filter(p => p !== parcel) : [...parcels, parcel]
     if (save(true)) return true
     parcels = previous
     delivered = past
     receipt = hadReceipt
+    postmarks = previousMarks
     carry(id, before, tracked)
     return false
   }
-  function deposit(id, source, limit, gear) {
+  function deposit(id, source, limit, gear, nightOnly = false) {
     if (!validSource(source) || !canDeposit(id, limit, gear)) return false
-    return transfer({ id, count: stackSize(id), source, ready: false }, 0)
+    return transfer({ id, count: stackSize(id), source, ready: false, ...(nightOnly === true && { nightOnly }) }, 0)
   }
   function expedite(gear) {
-    const parcel = parcels.find(p => !p.ready)
+    const parcel = parcels.find(p => !p.ready && !p.nightOnly)
     if (!active(gear) || expressUsed || !parcel) return false
     parcel.ready = true
+    parcel.overnight = false
     expressUsed = true
     if (save(true)) return true
     parcel.ready = false
+    delete parcel.overnight
     expressUsed = false
     return false
   }
@@ -512,7 +539,21 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     const here = stackSize(id), n = here + parcel.count
     if (!validStack(id, n) || looseFinds.includes(id) && !forage) return false
     if (packable.has(id) && foodCount({ foods, portions }) - count(id, here) + count(id, n) > roomFor) return false
-    return transfer(parcel, n)
+    return transfer(parcel, n, source)
+  }
+  function matchPostmarks() {
+    if (!story() || !neural || matched || !postmarks.night || !postmarks.express) return false
+    matched = true
+    if (save(true)) return true
+    matched = false
+    return false
+  }
+  function claimBay() {
+    if (!story() || !neural || !matched || railway !== 3 || bay) return false
+    bay = true
+    if (save(true)) return true
+    bay = false
+    return false
   }
   function recycle(n = 1, gear) {
     if (!active(gear) || !Number.isSafeInteger(n) || n < 1) return 0
@@ -611,6 +652,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     expressUsed = false
     // A parcel that arrived early stays an express delivery even if left until morning.
     for (const parcel of parcels) if (!parcel.ready) {
+      delete parcel.nightOnly
       parcel.ready = true
       parcel.overnight = true
     }
@@ -687,6 +729,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(expressUsed && { expressUsed }),
       ...(delivered && { delivered }),
       ...(receipt && { receipt }),
+      ...((postmarks.night || postmarks.express) && { postmarks: readPostmarks(postmarks) }),
+      ...(matched && { matched }),
+      ...(bay && { bay }),
       ...(weighbill && { weighbill }),
       ...(railway && { railway }),
       ...(mounted && { receiver: true }),
@@ -699,7 +744,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(threadMask && { threadMask }),
       ...(learned.size && { learned: [...learned] }),
       ...(linked && { archive: [...archive] }),
-      ...(claim.stage && !neural && { claim }),
+      ...(claim.stage && (!neural || claim.mark) && { claim: { ...claim } }),
       ...(tracings.size && { tracings: [...tracings] }),
       ...(counterfoil && { counterfoil }),
       ...(stamped.size && { stamped: [...stamped] }),
@@ -1088,6 +1133,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get morning() { return morning },
     get delivered() { return delivered },
     get receipt() { return receipt },
+    get postmarks() { return readPostmarks(postmarks) },
+    get matched() { return matched },
+    get bay() { return bay },
+    matchPostmarks, claimBay,
     get weighbill() { return weighbill },
     fileWeighing, traceImprint, punchRoll,
     get tracings() { return [...tracings] },

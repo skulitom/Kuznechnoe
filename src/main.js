@@ -226,10 +226,12 @@ import { canRest, cans, canTall, isCan, nozzles } from './sprayPlan.js'
 import { fireworks, grip as rocketGrip, nearbyThing } from './fireworks.js'
 import { thick, tossPlay } from './toss.js'
 import { openings } from './bins.js'
-import { binKey, collectionPanel, collectionStop } from './collection.js'
+import { binKey, collectionPanel, collectionStop, postmarkButton } from './collection.js'
 import { notebookInsert, receiptPanel } from './routeSlip.js'
 import './routeSlip.css'
 import './collection.css'
+import './postmarkDesk.css'
+import { openPostmarks } from './postmarkDesk.js'
 import { openClaim, claimLabel } from './claimDesk.js'
 import './claimDesk.css'
 import { railwayTarget, railwayLabel, openRailway } from './railwayLead.js'
@@ -449,7 +451,9 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get hasToken() { return bag.hasToken },
   get receiver() { return bag.receiver },
   get claimStage() { return bag.claimStage },
+  get checkedDate() { return bag.checkedDate },
   get claimMark() { return bag.claim.mark },
+  get luggageTag() { return bag.matched && !bag.bay && bag.railway === 3 && bag.neural && (bag.issued || !!this.overnight?.gear) },
   get threadMask() { return bag.threadMask },
   get watchTier() { return bag.watchTier },
   get neural() { return bag.neural },
@@ -2266,9 +2270,23 @@ function collectionAvailable() {
   return s.neural && s.overnight?.gear && !s.ride && !s.jump && !s.hold && !s.onShoulders && !s.cast && s.fling === Infinity
 }
 
-function openCollection(bin, paid) {
+function checkPostmarks(bin) {
+  const valid = () => modal.open && !turningDay && !friends.waiting && collectionAvailable() &&
+    !s.seat && tosses.opening() === bin
+  if (!valid()) return modal.close()
+  openPostmarks({
+    bag, icon, modal, dialog, valid, bins: collectionBins, sound: id => ambience.forage(id, bin),
+    onMatch() {
+      if (!valid() || !bag.matchPostmarks()) return false
+      dirty = true
+      return true
+    },
+  })
+}
+
+function openCollection(bin, paid, reserved) {
   const source = binKey(bin)
-  dialog(collectionPanel(bin, bag, icon, tosses.empties(), s, !!crew || !!friends.others.length, paid), 'collection')
+  dialog(collectionPanel(bin, bag, icon, tosses.empties(), s, !!crew || !!friends.others.length, paid, reserved), 'collection')
   const panel = modal.querySelector('.collectionPanel')
   modal.setAttribute('aria-label', tr('Пункт сбора', 'Collection point'))
   if (paid) panel.querySelector('.routePaid').scrollIntoView({ block: 'nearest' })
@@ -2277,6 +2295,7 @@ function openCollection(bin, paid) {
     if (!button || !modal.open || turningDay) return
     // Recheck the same opening. A friend can wake the town while it is open.
     if (!collectionAvailable() || s.seat || tosses.opening() !== bin) return modal.close()
+    if (button.hasAttribute('data-check-post')) return checkPostmarks(bin)
     if (button.hasAttribute('data-tidy')) {
       modal.close()
       return tosses.tidy()
@@ -2295,16 +2314,17 @@ function openCollection(bin, paid) {
       openCollection(bin, button.dataset.stamp)
       return
     }
-    const hadSlip = bag.receipt
+    const hadSlip = bag.receipt, hadExpress = !!bag.postmarks.express
+    const nightOnly = panel.querySelector('input[value=night]')?.checked === true
     if (id) {
-      if (!bag.deposit(id, source, limit, gear)) return fail(tr('Отправление не принято. Припасы остались в сумке.',
+      if (!bag.deposit(id, source, limit, gear, nightOnly)) return fail(tr('Отправление не принято. Припасы остались в сумке.',
         'Dispatch failed. The supplies are still in your bag.'))
       if ((s.food || heldItem(s)) === id) putInHand(null)
     } else if (button.hasAttribute('data-reclaim')) {
       if (!parcel || !fits(s, bag, parcel.id) || !bag.collect(source, parcel.id, gear))
         return fail(tr('Проверь место в сумке. Отправление осталось в баке.', 'Check your bag space. The bin still has your parcel.'))
     } else return
-    const early = id && expressAvailable(s, bag) && bag.expedite(s.overnight.gear)
+    const early = id && !nightOnly && expressAvailable(s, bag) && bag.expedite(s.overnight.gear)
     if (!hadSlip && bag.receipt) {
       friends.discover(clues.receipt)
       friends.moved(true)
@@ -2313,6 +2333,8 @@ function openCollection(bin, paid) {
       dialog(receiptPanel(s.discoveries | clues.receipt), 'collection')
       modal.setAttribute('aria-label', tr('Квитанция', 'Receipt'))
       const file = modal.querySelector('[data-file-slip]')
+      file.insertAdjacentHTML('beforebegin', postmarkButton(bag, icon))
+      modal.querySelector('[data-check-post]').onclick = () => checkPostmarks(bin)
       file.onclick = () => modal.close()
       file.focus({ preventScroll: true })
       return
@@ -2323,7 +2345,9 @@ function openCollection(bin, paid) {
     dirty = true
     tell(early ? tr('Уже доставлено. В любом другом баке. Петля благодарит за пунктуальность.',
       'Already delivered. Try any other bin. The loop appreciates your punctuality.')
-      : id ? tr('Квитанция выдана. После полуночи — в любой другой бак.', 'Receipt issued. Try any other bin after midnight.')
+      : id && nightOnly ? tr('Ночная почта. Раньше утра не будить.', 'Night post. Do not disturb before dawn.')
+      : id ? tr('Отправление принято. Выдача в другом баке.', 'Parcel accepted. Collect at another bin.')
+      : !hadExpress && bag.postmarks.express ? tr('Срочная почта. На крышке остался оттиск.', 'Express delivery. A postmark stayed on the lid.')
       : !parcel.ready ? tr('Отправка отменена. Вчерашний день уведомят.', 'Dispatch cancelled. Yesterday will be notified.')
       : tr('Выдано. Во всех остальных баках одновременно закончилось.', 'Collected. Every other bin just ran out.'))
   }
@@ -2584,7 +2608,7 @@ function interact(expected) {
   else if (kind === 'rope') useRope(what)
   else if (kind === 'heavy') heavy.use(what)
   else if (kind === 'railway') {
-    openRailway({ s, bag, what, modal, dialog, sound: id => ambience.forage(id, at), blocked: () => turningDay || friends.waiting })
+    openRailway({ s, bag, what, modal, dialog, icon, sound: id => ambience.forage(id, at), blocked: () => turningDay || friends.waiting })
   } else if (kind === 'slip' || kind === 'claim' || kind === 'tune') {
     openClaim({ kind, what, bag, day: s.watch.day, icon, modal, dialog, empties: tosses.empties(), tidy: () => tosses.tidy(),
       sound: id => ambience.forage(id, at),
@@ -4968,9 +4992,9 @@ async function start() {
     linked = registered
     if (!on) return
     const early = expressAvailable(s, bag) && bag.expedite(s.overnight.gear)
-    if (modal.open && modal.classList.contains('collection') && !modal.querySelector('[data-file-slip]')) {
+    if (modal.open && modal.querySelector('.collectionPanel:not(.slipPrinter)')) {
       const bin = tosses.opening()
-      if (bin && collectionAvailable()) openCollection(bin)
+      if (bin && collectionAvailable()) openCollection(bin, undefined, modal.querySelector('input[value=night]')?.checked)
       else modal.close()
     }
     if (phone?.page === 'inventory') phone.refresh()

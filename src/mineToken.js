@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { carbonInk } from './carbonInk.js'
+import { marks } from './claimPlan.js'
 import { flatDepth, flatStep, furniture } from './flatPlan.js'
 import { printerButton, studyPrinter } from './flatStudy.js'
 import { gloss, merge, part, plain } from './foodParts.js'
@@ -21,6 +23,8 @@ const printed = s => hasCopy(s) && story() && inStudy(s)
 const atDesk = s => story() && !s.hasToken && !s.neural && inStudy(s)
 const waiting = s => s.claimStage === 'sent' && atDesk(s)
 const original = s => s.claimStage !== 'sent' && atDesk(s)
+const returning = s => s.claimStage === 'pending' && s.checkedDate > 0 &&
+  s.watch?.day > s.checkedDate && marks.includes(s.claimMark)
 
 // First approach in this walk. Getting up from the sofa leaves the walker
 // facing away. Turning towards the desk or walking right beside it is enough.
@@ -28,7 +32,8 @@ export function printerApproach(s, time = 0) {
   if (!story() || s.stairStep !== flatStep || s.seat || s.seatMotion || s.target || s.jump ||
       s.ride || s.onShoulders || s.binoculars || s.pc || !powered(s)) return false
   const second = s.weighbill === 2 && s.neural
-  if (second ? s.printerCopy : s.printerDay || s.claimStage || s.neural || s.hasToken) return false
+  if (second ? s.printerCopy : s.neural || s.hasToken) return false
+  if (!second && (returning(s) ? s.printerDay === s.watch.day : s.printerDay || s.claimStage)) return false
   const dx = s.x - trayX, dz = s.z - trayZ, d = Math.hypot(dx, dz)
   if (d > 2.15 || !inStudy(s)) return false
   if (d > 1.15 && dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw) < d * .5) return false
@@ -97,7 +102,7 @@ function tokenModel() {
   // The stamped face is all that shows above the folded time slip.
   const slip = [bar(169, 125, 1, 0xe9dfc6)]
   for (let row = 0; row < 7; row++) {
-    const width = row === 0 ? 138 : 114 - (row % 3) * 19
+    const width = row === 0 ? 138 : 106 - (row % 3) * 19
     slip.push(bar(width, row === 0 ? 6 : 2, .4, 0x584d40).translate(width / 2 - 69, 46 - row * 12, .7))
   }
   for (let i = 0; i < 17; i++) slip.push(bar(i % 3 + 1, 17, .4, 0x613528).translate(8 + 4 * i, -38, .7))
@@ -144,12 +149,35 @@ function buttonLight() {
 }
 
 export function tokenView(scene, reduced = false) {
-  let model, slip, copy, lamp, start, fedDay
+  let model, slip, copy, lamp, start, fedDay, stamp
+  // The two surfaces have different local units and face opposite directions.
+  function impress(mark, surface) {
+    if (!stamp || stamp.name !== mark) {
+      stamp?.removeFromParent()
+      stamp?.geometry.dispose()
+      stamp = new T.Mesh(carbonInk(mark), plain())
+      stamp.name = mark
+    }
+    stamp.visible = true
+    if (stamp.parent === surface) return
+    surface.add(stamp)
+    if (surface === model) {
+      stamp.position.set(70, 0, .6)
+      stamp.scale.setScalar(.7)
+      stamp.rotation.set(0, 0, -.17)
+    } else {
+      stamp.position.set(.042, .001, .032)
+      stamp.scale.setScalar(.001)
+      stamp.rotation.set(-Math.PI / 2, Math.PI, 0, 'YXZ')
+    }
+  }
   return (s, time = 0) => {
     if (lamp) lamp.visible = false
+    if (stamp) stamp.visible = false
     const visible = waiting(s)
     if (visible && !model) scene.add(model = tokenModel())
     if (model) model.visible = visible
+    if (visible && marks.includes(s.claimMark)) impress(s.claimMark, model)
     // The bed faces away from the desk. Wait for the first glance back.
     const opening = original(s), second = printed(s)
     const morning = s.watch?.day ?? 1
@@ -161,6 +189,7 @@ export function tokenView(scene, reduced = false) {
     const received = second ? s.printerCopy : s.printerDay === morning
     if (!paper || opening && fedDay !== morning) {
       if (!read && !received) {
+        if (opening && returning(s) && !powered(s)) return
         if (s.seat || s.seatMotion || s.pitch <= -.14 || Math.hypot(s.x - trayX, s.z - trayZ) > 2.15) return
         const heading = Math.atan2(s.x - trayX, s.z - trayZ)
         if (Math.cos(s.yaw - heading) <= .76) return
@@ -174,6 +203,7 @@ export function tokenView(scene, reduced = false) {
       }
       start = received ? s.printerUntil / 1000 - 3 / printerRate : time
     }
+    if (opening && returning(s)) impress(s.claimMark, paper)
     if (start !== undefined) {
       const t = reduced || read ? 3 : Math.min(3, Math.max(0, (time - start) * printerRate))
       const step = Math.floor(t)

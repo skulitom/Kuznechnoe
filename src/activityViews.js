@@ -10,6 +10,7 @@ import { surveyBoxView } from './surveyBox.js'
 import { shiftReaderView } from './shiftReaderModel.js'
 import { threadLineView } from './threadLine.js'
 import { tokenView } from './mineToken.js'
+import { luggageTagView } from './luggageTag.js'
 import { strandMarkers } from './strandMarkers.js'
 import { grandmaView } from './grandmaView.js'
 import { pickerView } from './pickerView.js'
@@ -30,6 +31,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker) {
   const showSurvey = surveyBoxView(scene, floor, prepare, reduced)
   const showShift = shiftReaderView(scene, floor, prepare, reduced)
   const showToken = tokenView(scene, reduced)
+  const showLuggage = luggageTagView(scene)
   const showThread = threadLineView(scene, reduced)
   const showRoom = foldRoomView(scene, reduced, prepare)
   const showHatches = hatchView(scene, reduced)
@@ -48,6 +50,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker) {
     showWorks(state, time)
     showShift(state, time)
     showToken(state, time)
+    showLuggage(state, camera.position.y)
     showThread(state, time)
     showArrival(state, time)
     showSight(state, camera, others)

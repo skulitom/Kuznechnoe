@@ -1,11 +1,12 @@
 import { Fish, Moon, TreePine } from 'lucide'
 import { binKey, channels, marks } from './claimPlan.js'
 import { tr } from './language.js'
+import { tokenArt } from './tokenArt.js'
 import { storyDate } from './storyClock.js'
 
 const icons = [Moon, TreePine, Fish]
 const names = [['Месяц', 'Moon'], ['Ёлка', 'Pine'], ['Рыба', 'Fish']]
-const symbol = (icon, mark) => icon(icons[marks.indexOf(mark)], 25)
+export const claimSymbol = (icon, mark, size = 25) => icon(icons[marks.indexOf(mark)], size)
 const label = mark => tr(...names[marks.indexOf(mark)])
 const file = () => `<button data-fold>${tr('Убрать', 'Put away')}</button>`
 
@@ -51,7 +52,7 @@ export function firstLead(bag) {
 export function claimNote(bag, icon) {
   if (bag.hasToken) return ''
   const { stage, mark } = bag.claim
-  const art = stage === 'slip' ? bin : stage === 'copy' ? symbol(icon, mark) + set
+  const art = stage === 'slip' ? bin : stage === 'copy' ? claimSymbol(icon, mark) + set
     : ['pending', 'sent'].includes(stage) ? `<div class="claimPrint">${room}<small>05:59</small></div>` : ''
   return art ? `<section class="daySaves"><div class="claimKey">${art}</div></section>` : ''
 }
@@ -60,7 +61,8 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
   if (!valid()) return
   const source = kind === 'claim' && binKey(what)
   if (kind === 'slip' && !bag.claimStage) bag.fileClaim('read')
-  const recognised = bag.observeDate(day)
+  const returned = kind === 'slip' && bag.claimStage === 'pending' && bag.checkedDate > 0 && day > bag.checkedDate
+  if (!returned) bag.observeDate(day)
   sound('rustle')
   dialog('<section class="claimDesk"></section>', 'collection')
   const root = modal.querySelector('.claimDesk')
@@ -83,7 +85,7 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
           <button data-tune aria-label="${tr('Повернуть ручку настройки', 'Turn the tuning knob')}"><i></i></button>
           <div class="claimVents"></div><small>7–20</small>
         </div>
-      </div><div class="claimCarbon" aria-label="${label(mark)}">${symbol(icon, mark)}</div>
+      </div><div class="claimCarbon" aria-label="${label(mark)}">${claimSymbol(icon, mark)}</div>
       <div class="claimActions">${file()}</div>`
     const knob = root.querySelector('[data-tune]')
     knob.focus({ preventScroll: true })
@@ -92,7 +94,7 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
       position = (position < 0 ? dir === 1 ? 0 : marks.length - 1 : position + dir + marks.length) % marks.length
       knob.style.setProperty('--turn', (-44 + 44 * position) + 'deg')
       const screen = root.querySelector('.claimTube')
-      screen.firstChild.innerHTML = symbol(icon, marks[position])
+      screen.firstChild.innerHTML = claimSymbol(icon, marks[position])
       knob.setAttribute('aria-label', tr('Настройка', 'Tune') + ' · ' + label(marks[position]))
       const locked = bag.fileClaim('tune', channels[position])
       sound(locked ? 'clunk' : 'clink')
@@ -112,16 +114,26 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
   }
   function display() {
     const { stage, mark } = bag.claim
+    if (returned) {
+      const name = tr('Отогнуть уголок', 'Lift the folded corner')
+      const stamp = mark ? claimSymbol(icon, mark) : '7–20'
+      sheet(tr('Второй лист', 'Second sheet'), `<div class="returnFold">
+        <div class="returnUnder"><div><small>${date}</small><strong>05:59</strong>${stamp}</div>${tokenArt}</div>
+        <button type="button" data-lift-slip aria-label="${name}${mark ? ' · ' + label(mark) : ''}">
+          <span>${tr('Отправлено', 'Posted')}<b>06:01</b></span>
+          <i aria-hidden="true">${stamp}</i>
+        </button></div>`)
+      return
+    }
     if (kind === 'slip') return sheet(tr('Факс без подписи', 'Unsigned fax'),
       `<div class="claimKey"><span><b>${tr('ВЫВОЗ', 'COLLECTION')}</b>
-       <span>05:59 &nbsp; ${tr('Принято', 'Received')}</span><span>06:01 &nbsp; ${tr('Отправлено', 'Posted')}</span></span>${bin}</div>`,
-      recognised && stage === 'sent' ? tr('Под бумагой звякнул металл.', 'Something metal clinks under the paper.') : '')
+       <span>05:59 &nbsp; ${tr('Принято', 'Received')}</span><span>06:01 &nbsp; ${tr('Отправлено', 'Posted')}</span></span>${bin}</div>`)
     if (kind === 'tune') return tune(mark)
     if (stage === 'pending' || stage === 'sent') return sheet(tr('Отпечаток на бумаге', 'Carbon impression'),
       `<div class="claimPrint">${room}<small>05:59</small></div>`)
     if (!mark) return sheet(tr('Карандаш на бечёвке', 'A pencil on a string'),
-      `<div class="claimEnvelope">${marks.map(m => `<button data-mark="${m}" title="${label(m)}" aria-label="${label(m)}">${symbol(icon, m)}</button>`).join('')}</div>`)
-    const stamp = `<b>${symbol(icon, mark)}${label(mark)}</b>`
+      `<div class="claimEnvelope">${marks.map(m => `<button data-mark="${m}" title="${label(m)}" aria-label="${label(m)}">${claimSymbol(icon, m)}</button>`).join('')}</div>`)
+    const stamp = `<b>${claimSymbol(icon, mark)}${label(mark)}</b>`
     if (stage === 'posted' && source === bag.claim.source)
       return sheet(tr('Глухой стук', 'A hollow knock'), stamp,
         tr('Из-под другой крышки постучали в ответ.', 'A knock answers from under another lid.'))
@@ -133,6 +145,15 @@ export function openClaim({ kind, what, bag, day, icon, modal, dialog, sound, va
     const b = event.target.closest('button')
     if (!b || !root.contains(b) || b.hasAttribute('data-tune')) return
     if (b.hasAttribute('data-fold') || !valid()) return modal.close()
+    if (b.hasAttribute('data-lift-slip')) {
+      if (!returned || !bag.observeDate(day)) return modal.close()
+      sound('clink')
+      b.parentElement.classList.add('unfolded')
+      b.disabled = true
+      root.querySelector('[role=status]').textContent = tr('Та же дата. Под бумагой звякнул металл.', 'Same date. Something metal clinks under the paper.')
+      root.querySelector('[data-fold]').focus({ preventScroll: true })
+      return
+    }
     if (b.hasAttribute('data-empty')) {
       modal.close()
       return tidy()

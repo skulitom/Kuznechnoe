@@ -169,3 +169,68 @@
   .claimCarbon svg { width: 20px }
   .claimSet + .claimCarbon + .claimActions { margin-inline: auto; width: 54% }
 }
+
+.returnFold {
+  position: relative;
+  margin: 7px 0 0;
+  isolation: isolate;
+  perspective: 760px;
+  color: #204a69;
+}
+.returnUnder, .returnFold [data-lift-slip] {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  min-height: 124px;
+  gap: 8px;
+  padding: 12px;
+}
+.returnUnder {
+  visibility: hidden;
+  background: repeating-linear-gradient(#16556510 0 1px,transparent 1px 19px),#d2e1d6;
+  box-shadow: inset 1px 3px 6px #403a2a44;
+}
+.returnUnder div { display: grid; justify-items: center }
+.returnUnder small { text-align: center; font-size: 12px }
+.returnUnder .mineToken { width: min(36%, 95px); filter: drop-shadow(2px 3px 1px #37240d66) }
+.returnFold [data-lift-slip] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  color: inherit;
+  background: linear-gradient(135deg, #ffefce, #eed3a2);
+  clip-path: polygon(0 0,100% 0,100% calc(100% - 37px),calc(100% - 37px) 100%,0 100%);
+  box-shadow: inset 0 2px #9a764656;
+  transform-origin: 50% 2%;
+  transition: transform .45s;
+  cursor: pointer;
+}
+.returnFold [data-lift-slip]::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 37px;
+  height: 37px;
+  background: linear-gradient(135deg, #fff8e3 10%, #c4a46e 50%);
+  box-shadow: -3px -3px 7px #86521255;
+}
+.returnFold i {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border: 3px double;
+  border-radius: 50%;
+  transform: rotate(-13deg);
+}
+.returnFold i svg { width: 40px; height: 40px }
+.returnFold b, .returnUnder strong { font: bold 23px/1.6 monospace; color: #913d2a }
+.returnFold:focus-within { outline: 2px dashed #506977; outline-offset: 3px }
+.returnFold [data-lift-slip]:enabled:hover { transform: rotateX(17deg) }
+.returnFold.unfolded .returnUnder { visibility: visible }
+.returnFold.unfolded [data-lift-slip] { transform: rotateX(94deg); pointer-events: none }
+@media (prefers-reduced-motion: reduce) {
+  .returnFold [data-lift-slip] { transition: none }
+  .returnFold [data-lift-slip]:enabled:hover { transform: none }
+}

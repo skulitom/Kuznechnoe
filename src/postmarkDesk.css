@@ -1,0 +1,130 @@
+dialog.glass.collection:has([data-postmarks]) {
+  width: min(94vw, 542px);
+  padding: clamp(14px, 4vw, 23px);
+  max-height: 96dvh;
+}
+[data-postmarks] h2 {
+  display: flex;
+  align-items: center;
+  margin: 0 35px 16px 0;
+  gap: 10px;
+}
+[data-postmarks] h2 svg { color: #ffda94 }
+.postDocket {
+  --slip: #c3e4fe;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(100px, 26%) 1fr auto;
+  gap: 8px;
+  padding: 9px 0;
+  border-top: 1px dashed #acccca4d;
+  font-size: 14px;
+}
+.postDocket.fast { --slip: #ffae97 }
+.postDocket b { color: var(--slip); display: flex; align-items: center; gap: 6px; font-weight: 580 }
+.postDocket strong { font: 650 14px/1.1 ui-monospace, monospace; color: var(--slip) }
+.postDocket span { overflow-wrap: anywhere }
+.postDocket.absent span { color: #a4bbbb; grid-column: span 2 }
+.postLight {
+  margin-top: 9px;
+  border-radius: 13px;
+  overflow: hidden;
+  user-select: none;
+  color: #244465;
+  background:
+    repeating-linear-gradient(90deg, #bbfff407 0 1px, transparent 1px 12px),
+    repeating-linear-gradient(0deg, #bbfff407 0 1px, transparent 1px 12px),
+    radial-gradient(ellipse at 50% 40%, #709d93, #25484d 77%, #192f35);
+  box-shadow: inset 0 4px 8px #091827a6, inset 0 -1px #d2faf931;
+}
+.postLight > svg {
+  display: block;
+  width: 100%;
+  margin-block: 5px;
+  font-family: ui-monospace, monospace;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.postLight:has(input:not([hidden])) > svg { touch-action: none; cursor: grab }
+.postLight:has(input:not([hidden])) > svg:active { cursor: grabbing }
+.postLight text { stroke: none; fill: currentColor }
+.bluePlate > path:first-child { fill: #c7e7f7 }
+.redPlate { color: #a53025; transform: translateX(var(--post-slide, 0)); stroke-width: 2.2 }
+.redPlate > path:first-child { fill: #ffd9ba }
+.postLight:has(.bluePlate) .redPlate > path:first-child { fill-opacity: .48 }
+.postLight .postInk { opacity: 0 }
+.postInk text { fill: #fff3db }
+[data-aligned] .redPlate { transform: translateX(0) }
+[data-aligned] .postLight .redPlate > path:first-child { fill-opacity: .19 }
+@media (min-height: 510px) {
+  .postLight:not(:has(input:not([hidden]))) > svg { width: 121%; margin-left: -10.5% }
+}
+[data-aligned] .postInk { opacity: 1 }
+@media (prefers-reduced-motion: no-preference) {
+  [data-aligned] .postInk { transition: opacity .35s ease-in }
+}
+.postLight input {
+  --handle: repeating-linear-gradient(90deg, #c39859 0 2px, #f8d899 2px 4px);
+  display: block;
+  appearance: none;
+  width: 68%;
+  height: 42px;
+  margin: 0 auto 7px;
+  cursor: ew-resize;
+  border-radius: 7px;
+  outline-offset: 1px;
+  background:
+    linear-gradient(#efdaaa, #efdaaa) center / 2px 100% no-repeat,
+    linear-gradient(#0a1b1d, #172f35 66%, #668079) center / 100% 7px no-repeat,
+    repeating-linear-gradient(90deg, #abdbd9aa 0 1px, transparent 1px 5%) center / 100% 16px no-repeat;
+}
+.postLight input::-webkit-slider-thumb {
+  appearance: none;
+  width: 38px;
+  height: 28px;
+  border: 3px solid #e7c283;
+  border-radius: 6px;
+  background: var(--handle);
+  box-shadow: 0 3px #795328, 0 5px 5px #0009;
+}
+.postLight input::-moz-range-thumb {
+  width: 32px;
+  height: 22px;
+  border: 3px solid #e7c283;
+  border-radius: 6px;
+  background: var(--handle);
+  box-shadow: 0 3px #795328, 0 5px 5px #0009;
+}
+[data-postmarks] p { text-align: center; margin: 12px 0; line-height: 1.4 }
+[data-postmarks] [data-fold] {
+  display: flex;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  color: #102c31;
+  font-weight: 650;
+  background: #9ce7d9;
+  border-radius: 10px;
+}
+[data-postmarks] [data-fold]:hover { background: #c6fff2 }
+@media (max-width: 420px) {
+  .postDocket { font-size: 13px; grid-template-columns: 1fr auto; gap: 2px 6px }
+  .postDocket strong { grid-area: 1 / 2 }
+  .postDocket span { grid-column: span 2 }
+  .postDocket.absent span { grid-column: 2 }
+}
+@media (max-height: 480px) and (min-width: 541px) {
+  dialog.glass.collection:has([data-postmarks]) { width: min(96vw, 828px); padding: 15px }
+  [data-postmarks] {
+    display: grid;
+    grid-template-columns: 1fr 1.6fr;
+    gap: 0 14px;
+    align-items: center;
+  }
+  [data-postmarks] h2 { font-size: 18px; margin-bottom: 7px }
+  .postDocket { font-size: 13px; grid-template-columns: 1fr auto; gap: 3px 5px }
+  .postDocket strong { grid-area: 1 / 2 }
+  .postDocket span { grid-column: span 2 }
+  .postLight { grid-area: 1 / 2 / span 5; margin: 15px 0 0 }
+  [data-postmarks] p { margin: 6px 0 10px; font-size: 13px }
+}

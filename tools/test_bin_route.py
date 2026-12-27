@@ -87,8 +87,6 @@ def install_chip(p):
 
 
 def open_bin(p):
-    if after_fax:
-        after_fax(p)
     go(p, 1185.890, 112.987, 1185.412, 114.232, 17.55)
     take(p, 'collection')
     p.wait_for_selector('.collectionPanel')

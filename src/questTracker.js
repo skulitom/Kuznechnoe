@@ -265,7 +265,7 @@ export function dayPlan(bits, s, bag) {
         'The part is in your bag. Fit it to the device to add a slot to the bins.'],
       ready ? [['Вставить конденсатор', 'Fit the capacitor'], ['Вставить плату', 'Fit the circuit board'], ['Вставить трансформатор', 'Fit the transformer']][n] : notes[next])
   }
-  if (!s?.feederOn && (!current(feeder) || bag?.parcels.some(p => !p.ready) && !bag.expressUsed) &&
+  if (!s?.feederOn && (!current(feeder) || bag?.parcels.some(p => !p.ready && !p.nightOnly) && !bag.expressUsed) &&
     (s ? station && (on || s.surveyOn) : bits & (power | survey))) {
     const after = current(survey) && !on ? survey : power
     if (station) {
@@ -364,17 +364,14 @@ export function dayPlan(bits, s, bag) {
         '7–20 under the dial. The same stamp on the brass.'])
   }
   const store = canStore(s, bag)
-  if (current(issued) && bag?.neural && !current(clues.receipt) && (!bag.delivered || current(clues.copy) || bag.expressUsed) && !bag.parcel && !store) {
+  const proofs = bag?.postmarks
+  if (current(issued) && bag?.neural && !current(clues.receipt) && (!bag.delivered || current(clues.copy)) && !bag.parcel && !store) {
     if (area === 'bins') order.unshift('dispatch')
     else order.push('dispatch')
     if (current(clues.copy)) add('dispatch', clues.copy,
       ['Для билета нужна квитанция. Оставь посылку в баке на ночь и утром забери из другого. Срочные не считаются.',
         'The copy calls for a receipt. Send a parcel overnight and collect it at another bin. Express skips the night shift.'],
       ['Дождаться ночной почты', 'Try the overnight post'])
-    else if (bag.expressUsed) add('dispatch', 0,
-      ['На срочной посылке нет ночного штампа. Оставь другую до утра и сравни.',
-        'No night stamp on the express parcel. Leave another until morning and compare.'],
-      ['Сравнить почтовые штампы', 'Compare the postmarks'])
     else add('dispatch', bag.issued ? issued : 0, ['Щёлкнула пластинка. У баков разом отозвались крышки.',
       'One click at the plate. Both lids answered at once.'],
       ['Проверить, где щёлкнули крышки', 'Check the lids that answered'])
@@ -414,6 +411,26 @@ export function dayPlan(bits, s, bag) {
       'Midnight inspects bags. Deposit supplies in a bin and collect them from a different one tomorrow.'],
       ['Сдать припасы в бак', 'Leave supplies in a bin'])
   }
+  if (current(issued) && proofs && !bag.matched) {
+    const both = proofs.night && proofs.express
+    if (both) {
+      if (area === 'bins' || !store && !bag.parcel) order.unshift('post')
+      else order.push('post')
+      add('post', 0, ['На двух оттисках под крышкой дырочки на одном расстоянии.',
+        'The two postmarks under the lid have holes the same distance apart.'],
+        ['Сравнить штампы в баке', 'Compare postmarks at a bin'])
+    } else if (!bag.parcel && !store && !leads.has('dispatch')) {
+      if (area === 'bins') order.unshift('post')
+      else order.push('post')
+      if (proofs.express) add('post', 0, ['Возле срочного штампа пустое место для ночного.',
+        'There’s a space for the night stamp beside the express one.'],
+        ['Получить ночное отправление', 'Collect an overnight parcel'])
+      else if (proofs.night && s?.feederOn && !bag.expressUsed) add('post', 0,
+        ['Пошёл ток с карьера. Под крышкой есть место для срочного штампа.',
+          'The quarry line is live. There’s a space for an express postmark under the lid.'],
+        ['Опробовать срочную почту', 'Try express delivery'])
+    }
+  }
   const train = bag && railwayTask(bag, s)
   if (train) {
     add('railway', 0, train.detail, train.text)
@@ -433,7 +450,7 @@ export function questRows(bits, s, bag) {
 export function dayContext(s, bag) {
   return [neighbourhood(s), canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
     bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
-    bag.claimStage, bag.tokenOpen, bag.railway, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
+    bag.claimStage, bag.tokenOpen, bag.railway, bag.matched, bag.bay, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),
     bag.noted.devices.has(dialId), !!bag.portions(wireId), !!(bag.portions(mapperId) || bag.portions(hookId) || bag.portions(wireId) || bag.portions(dialId))].join()
 }

@@ -72,8 +72,8 @@ function desk() {
   function dialog(content) {
     html = content
     modal.open = true
-    const nodes = { h2: {}, '[role=status]': {}, '[data-file]': {} }
-    page = { querySelector: key => nodes[key], contains: key => key.page === page }
+    const nodes = { h2: {}, '[role=status]': {}, '[data-file]': { focus() {} }, '[data-tag]': { focus() {} } }
+    page = { querySelector: key => nodes[key], contains: key => key.page === page || key === nodes['[data-tag]'] }
   }
   function punch(text) {
     for (const letter of text) {
@@ -157,4 +157,28 @@ test('personal progress saves in order and unlocks exactly two stops without a m
   assert.equal(returnStop('town', load()), undefined)
   play('explore')
   assert.equal(returnStop('home', bag), undefined)
+})
+
+test('the owner can pull a tag at either window, once and only while still in reach', () => {
+  const s = counter(), view = desk()
+  const bag = { ...registered, railway: 3, matched: false, bay: false, claim: { mark: 'moon' },
+    claimBay() { this.bay = true; return true } }
+  assert.equal(find(s, bag), undefined)
+  bag.matched = true
+  const open = at => {
+    const what = find(at, bag).what
+    openRailway({ s: at, bag, what, modal: view.modal, dialog: view.dialog, icon: () => '<svg/>' })
+    assert.match(view.html, /data-tag/)
+    return view.modal.querySelector('.railPage').querySelector('[data-tag]').onclick
+  }
+  const pull = open(s)
+  s.x += 15
+  pull()
+  assert.ok(!bag.bay && !view.modal.open)
+  open(counter(1))()
+  assert.ok(bag.bay)
+  assert.match(view.html, /data-issued/)
+  assert.equal(find(counter(), bag), undefined)
+  assert.equal(railwayTask(bag), null)
+  assert.match(railwayNote(counter(), bag), /\+1/)
 })

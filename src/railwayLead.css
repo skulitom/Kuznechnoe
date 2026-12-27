@@ -103,3 +103,59 @@ dialog.glass.railwayLead {
   font: 650 15px/1.35 monospace;
 }
 .railPage .pill { width: 100%; white-space: normal; min-height: 42px }
+
+.railSlot {
+  position: relative;
+  margin: 20px 0 3px;
+  padding-top: 7px;
+  display: grid;
+  place-items: center;
+  height: 146px;
+}
+.railSlot::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 66%;
+  height: 12px;
+  background: #2e2119;
+  box-shadow: 0 2px #fff3c4, 0 -3px #986c46, inset 0 3px 3px #150e0c;
+  border-radius: 6px;
+}
+.railSlot [data-tag] {
+  background: none;
+  padding: 0 16px;
+  cursor: grab;
+  border-radius: 4px;
+  align-self: start;
+}
+.railBrass {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 80px;
+  padding: 8px 0;
+  border-radius: 12px;
+  background: linear-gradient(107deg,#e0a750,#ffdf8e 31%,#d5a250 56%,#fdd989 97%);
+  color: #623d1c;
+  font: 800 17px/1 monospace;
+  box-shadow: inset 1px 2px #ffeca0, inset -2px -2px #a26d39, 0 4px #6e421f, 2px 8px 5px #40281559;
+  outline: 1px solid #76432088;
+  outline-offset: -5px;
+}
+.railBrass i {
+  width: 13px;
+  height: 13px;
+  background: #624225;
+  border: 1px solid #e5b865;
+  border-radius: 50%;
+  box-shadow: inset 1px 3px 1px #2b1a0e;
+}
+.railSlot[data-issued] .railBrass { transform: rotate(12deg) translateY(8px) }
+@media (prefers-reduced-motion: no-preference) {
+  .railSlot [data-tag] { transition: transform .18s }
+  .railSlot [data-tag]:hover { transform: translateY(7px) }
+  .railSlot[data-issued] .railBrass { animation: takeBrass .36s ease-out }
+  @keyframes takeBrass { from { transform: translateY(-19px) } }
+}
