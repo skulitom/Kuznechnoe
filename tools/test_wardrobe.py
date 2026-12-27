@@ -1,8 +1,9 @@
-"""Buy at Одежда +, change from Inventory, and check the result in a saved story."""
+"""Pick up loose change, spend it at Одежда + and check the saved outfit."""
 from game_start import loaded
 from test_strand import browser, errors, state, sync_playwright, until, visit
 
 rail = '#walk=61.1235437,29.8830423,316.902,12.2,65'
+path = '#walk=61.12222077,29.88239896,0,61.6,65'
 
 
 def wardrobe(p):
@@ -10,12 +11,25 @@ def wardrobe(p):
     return p.locator('[data-dress]')
 
 
+def pocket_change(p):
+    p.wait_for_function("""() => {
+        const b = document.querySelector('#shopDoor')
+        return !b.hidden && b.textContent.includes('Pick up 5 ₽')
+    }""")
+    assert state(p)['phone']['roubles'] == 270
+    p.keyboard.press('e')
+    until(p, 's.phone.roubles===275')
+    p.keyboard.press('e')
+    assert state(p)['phone']['roubles'] == 275
+    p.evaluate("h => { location.hash = h }", rail)
+
+
 def shop(p):
-    before = state(p)['phone']['resistance']
     p.wait_for_function("""() => {
         const b = document.querySelector('#shopDoor')
         return !b.hidden && b.textContent.includes('Red puffer · 200 ₽')
     }""")
+    before = state(p)['phone']['resistance']
     p.keyboard.press('e')
     buy = wardrobe(p)
     assert '200 ₽' in buy.inner_text()
@@ -81,12 +95,17 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         b, c = browser(pw)
         try:
-            c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= '{"neural":true,"roubles":275}'""")
-            p = visit(c, '?lang=en&game=tuesday' + rail)
+            c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= '{"roubles":270}'""")
+            p = visit(c, '?lang=en&game=tuesday' + path)
+            pocket_change(p)
             shop(p)
             p.reload(timeout=120000)
             loaded(p)
             until(p, 's.phone.outfit?.top==="puffer" && s.phone.outfit.bottom==="jeans" && s.phone.roubles===0')
+            p.evaluate("h => { location.hash = h }", path)
+            until(p, 'Math.hypot(s.x - 1207.08, s.z - 86.83) < .2')
+            p.keyboard.press('e')
+            assert state(p)['phone']['roubles'] == 0
             assert not errors, errors
             print('Outfit restored after reload.')
             p.close()

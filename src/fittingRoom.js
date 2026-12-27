@@ -84,8 +84,8 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
     const available = canChangeShoes(s)
     note.textContent = !owned && !shop ? tr('Магазин «Одежда +» на Юбилейной, 3.', 'Visit Odezhda + at 3 Yubileynaya.')
       : !available ? tr('Переоденься, стоя на земле.', 'Stand on the ground to change clothes.')
-      : short ? tr(`Не хватает ${item.price - bag.roubles} ₽. Сдавай утиль в бак по ${recyclingRate} ₽ за штуку.`,
-        `You need ${item.price - bag.roubles} ₽ more. Recycle at a collection bin for ${recyclingRate} ₽ per item.`)
+      : short ? tr(`Не хватает ${item.price - bag.roubles} ₽. Ищи монеты на улице или сдавай пустую упаковку по ${recyclingRate} ₽.`,
+        `You need ${item.price - bag.roubles} ₽ more. Look for loose coins or recycle empties for ${recyclingRate} ₽ each.`)
       : s.canvas && part === 'top' ? tr('Верх виден без брезентовой куртки. Сними её в инвентаре.', 'Your canvas jacket covers this top. Take it off in Inventory.')
       : buy ? tr('Покупка останется в гардеробе и завтра.', 'Yours to keep, even after midnight.')
       : on ? tr('Выбери другую вещь, чтобы примерить её.', 'Select another piece to try it on.')
