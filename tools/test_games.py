@@ -81,6 +81,12 @@ def title(pw):
         }""")
         p = visit(c, menu=True)
         assert p.is_disabled('#menuLoad') and not p.locator('#menuContinue').count()
+        assert 'Leningrad Oblast' not in p.inner_text('#mainMenu')
+        p.focus('#menuExplore')
+        p.keyboard.press('ArrowDown')
+        assert p.locator('#menuSettings:focus').count()
+        p.keyboard.press('ArrowDown')
+        assert p.locator('#menuLanguage:focus').count()
         assert p.evaluate("""() => {
             const old = 'kuznechnoe.tuesday.'
             return !localStorage[old+'watch.v1'] && !localStorage[old+'crew.a001b002c003.pocket.v1']
@@ -89,6 +95,7 @@ def title(pw):
         }""")
         p.click('#menuLanguage')
         assert 'Новая игра' in p.inner_text('#menuNewGame')
+        assert 'Ленинградская область' not in p.inner_text('#mainMenu')
         p.click('#menuLanguage')
         p.click('#menuSettings')
         p.fill('[data-tune=name]', 'Lida')
@@ -112,6 +119,17 @@ def title(pw):
         }""")
         p.reload(timeout=120000)
         assert 'Day 4 · 18:00' in p.inner_text('#menuContinue')
+        # The language and settings row still fits below Explore on a short phone.
+        p.set_viewport_size({'width': 568, 'height': 320})
+        assert p.evaluate("""() => {
+            const box = id => document.getElementById(id).getBoundingClientRect()
+            const walk = box('menuExplore')
+            return ['menuSettings', 'menuLanguage'].every(id => {
+                const b = box(id)
+                return b.left >= walk.left && b.right <= walk.right && b.top >= walk.bottom && b.bottom <= innerHeight
+            })
+        }""")
+        p.set_viewport_size({'width': 1120, 'height': 695})
         with p.expect_navigation(timeout=120000):
             p.click('#menuNewGame')
         p.wait_for_selector('#loading', state='detached', timeout=120000)

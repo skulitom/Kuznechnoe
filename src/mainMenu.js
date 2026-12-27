@@ -47,12 +47,7 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
       return button('saved' + i, row.together ? UsersRound : UserRound, slotName(row) + ' · ' + clock(row),
         (row.together ? tr('Вместе', 'Together') : tr('В одиночку', 'Solo')) + (saved ? ' · ' + saved : ''), 'data-slot="' + i + '"')
     })
-    body.innerHTML = `<div class="menuTools">
-      <button id="menuLanguage">${icon(Globe, 17)}${tr('English', 'Русский')}</button>
-      <button id="menuSettings" aria-haspopup="dialog">${icon(Settings, 17)}${tr('Настройки', 'Settings')}</button>
-    </div>
-    <section class="frontPage" aria-labelledby="frontTitle">
-      <div class="menuRegion">${tr('Ленинградская область', 'Leningrad Oblast')}</div>
+    body.innerHTML = `<section class="frontPage" aria-labelledby="frontTitle">
       <h1 id="frontTitle">${tr('Кузнечное', 'Kuznechnoe')}</h1>
       ${listing ? `<button id="menuBack">${icon(ArrowLeft)}${tr('Назад', 'Back')}</button>
         <h2>${tr('Загрузить игру', 'Load game')}</h2>
@@ -66,6 +61,10 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
           ${multiplayer ? button('menuTogether', UsersRound, tr('Начать вместе', 'Start together')) : ''}
         </div>
         ${walking ? '' : '<div class="menuActions freeWalk">' + button('menuExplore', Trees, tr('Просто гулять', 'Explore'), tr('Свободная прогулка', 'Free roam')) + '</div>'}`}
+      <div class="menuTools">
+        <button id="menuSettings" aria-haspopup="dialog">${icon(Settings, 18)}${tr('Настройки', 'Settings')}</button>
+        <button id="menuLanguage" lang="${tr('en', 'ru')}">${icon(Globe, 18)}${tr('English', 'Русский')}</button>
+      </div>
     </section>`
     if (!listing) menu.querySelector('.menuActions button').classList.add('primary')
     menu.scrollTop = 0
