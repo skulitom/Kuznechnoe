@@ -1,5 +1,6 @@
 import { piece } from './sceneAssets.js'
 import { awayWith } from './sheet.js'
+import { paintSunPanes } from './sunGlass.js'
 
 // Sheets that borrow a piece of one of the town's photographs. The workers can
 // paint these too, so nothing here may need the page.
@@ -429,6 +430,8 @@ export function redBrick(surface, assets) {
 // The trees opposite in the windows of the Solnishko shop.
 export function shopGlass(surface, assets) {
   return awayWith(surface, 'shopGlass', assets, ['foliage'])(1024, 768, (g, w, h) => {
+    g.save()
+    g.scale(1, 2 / 3)
     const glass = g.createLinearGradient(0, 0, 0, h)
     glass.addColorStop(0, '#64767f')
     glass.addColorStop(0.52, '#2b3031')
@@ -451,5 +454,7 @@ export function shopGlass(surface, assets) {
     g.fillStyle = '#aaadb3'
     g.globalAlpha = 0.091
     for (let j = 0; j < 20; j++) g.fillRect((j * 1173) % 1024, 0, 3 + ((j * 23) % 34), h)
+    g.restore()
+    paintSunPanes(g, assets.foliage.image)
   })
 }

@@ -111,7 +111,7 @@ export function gagarina(
         ]
       : windows[j]
     const depth = one ? shell.open(n, u, w, low, low + h) : .044
-    wall(k, sample, u - w / 2, w, low, low + h, depth, one ? 2 : 4, one ? 1 : 3, [.5, .5, .99, .96])
+    wall(k, sample, u - w / 2, w, low, low + h, depth, one ? 1 : 4, one ? 1 : 3, [.5, .5, .99, .96])
     // On the open balconies of No. 1 the last sash belongs to the
     // balcony door. Keep the lit photograph above its solid kick panel.
     const leaf = door ? (end ? .68 : .73) : 0

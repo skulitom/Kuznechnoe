@@ -36,12 +36,15 @@ export function streetBrick({ local, solid, bricks, L, eaves }) {
   function open(n, u, w, sill, head) {
     const left = u - w / 2, right = u + w / 2, depth = -.135
     rows[n].push({ left, right, sill, top: head })
-    // A painted bevel around the sash catches light even on the shaded side.
-    const inset = (x, y) => local(x + (x === left ? .043 : -.043), y + (y === sill ? .043 : -.043), depth + .006)
+    // Model the painted bevel on the gables and at eye level. Higher up
+    // the long walls, the frames in the photograph suffice.
+    const bevel = n === 0 || L < 14
+    const inset = (x, y) => local(x + (x === left ? .043 : -.043), y + (y === sill ? .043 : -.043), depth)
     function corner(a, b, c, d, tint) {
-      const p = local(a, b, depth + .029), q = local(c, d, depth + .029)
+      const back = bevel ? depth + .029 : depth
+      const p = local(a, b, back), q = local(c, d, back)
       solid.face([local(a, b, 0), local(c, d, 0), q, p], tint)
-      solid.face([p, q, inset(c, d), inset(a, b)], 0xdfdaca)
+      if (bevel) solid.face([p, q, inset(c, d), inset(a, b)], 0xdfdaca)
     }
     corner(left, sill, left, head, 0xc6bda9)
     corner(right, head, right, sill, 0xc6bda9)

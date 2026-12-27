@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { pastryPrices } from './classicRange.js'
+import { reflections } from './sunGlass.js'
 import { retailCourt } from './retailCourt.js'
 import { paving } from './paving.js'
 import {
@@ -173,7 +174,7 @@ export function shopPavilions({ frame, tops, glass, rod }, sign) {
         glass.face(
           [p(l, y, off), p(r, y, off), p(r, y + h, off), p(l, y + h, off)],
           0xacb4b8,
-          [0, 0, 0.75, 0, 0.75, 1, 0, 1],
+          reflections(0, 0, .75),
         )
       for (const j of [l, r]) b(j, y + h / 2, off + 0.018, 0.056, h + 0.087, 0.085, frameCol)
       for (const j of [y, y + h]) b(u, j, off + 0.018, w, 0.057, 0.085, frameCol)
@@ -231,7 +232,7 @@ export function shopPavilions({ frame, tops, glass, rod }, sign) {
         glass.face(
           [pane(-0.82, 0.97, 0), pane(-0.02, 0.97, 0), pane(-0.02, 2.24, 0), pane(-0.82, 2.24, 0)],
           0xc4c2b5,
-          [0.1, 0.28, 0.48, 0.28, 0.48, 0.9, 0.1, 0.9],
+          reflections(.1, .28, .48, .9),
         )
         for (const s of [-1, 1])
           rod(pane(-0.42, 2.24, 0.026), pane(-0.42 + s * 0.167, 1.72, 0.022), 0.005, 0x403533)
@@ -294,7 +295,7 @@ function shopRow(ctx, sign) {
       glass.face(
         [local(l, sill, 0.064), local(r, sill, 0.064), local(r, h, 0.064), local(l, h, 0.064)],
         0xffffff,
-        [0, 0, 1, 0, 1, 1, 0, 1],
+        reflections(),
       )
       for (let i = 0; i <= panes; i++)
         box(l + (width * i) / panes, sill + height / 2, 0.09, 0.081, height, 0.094, white)

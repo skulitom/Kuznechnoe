@@ -1,4 +1,5 @@
 import { redBrick, shopGlass } from './photoPaint.js'
+import { reflections, sunPane } from './sunGlass.js'
 import { shopAngle, shopPoint, landingSteps, posts, curb, shopRails, rearStoop } from './shopPlan.js'
 import { doorX, leaf } from './sunPlan.js'
 import { installSunShop } from './sunInterior.js'
@@ -236,25 +237,35 @@ export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surfa
   }
   box(10.18, peak + 0.11, -3.228, 0.135, 0.103, 7.265, 0x908e81)
   // Sashes have depth, metal lintels and a slightly projecting drip edge.
-  function windowAt(start, angle, u, y, width, h, style) {
+  function windowAt(start, angle, u, y, width, h, style, pane) {
     const { local: pt, box } = frame(...local(...start), shopAngle + angle)
     const l = u - width / 2,
       r = u + width / 2
-    box(u, y + h / 2, 0.013, width + 0.173, h + 0.189, 0.054, trim)
-    const uv = (u * 0.127) % 1
-    glass.face([pt(l, y, 0.074), pt(r, y, 0.074), pt(r, y + h, 0.074), pt(l, y + h, 0.074)], 0xfefefe, [
-      uv,
-      0.03,
-      uv + 0.36,
-      0.03,
-      uv + 0.36,
-      0.974,
-      uv,
-      0.974,
-    ])
-    for (const a of [l, r]) box(a, y + h / 2, 0.102, 0.061, h + 0.12, 0.083, cream)
-    for (const b of [y, y + h]) box(u, b, 0.105, width, 0.062, 0.076, cream)
-    box(u, y - 0.044, 0.146, width + 0.185, 0.072, 0.184, grey)
+    const uv = (u * .127) % 1
+    if (style !== 'shut') {
+      glass.face([pt(l, y, .04), pt(r, y, .04), pt(r, y + h, .04), pt(l, y + h, .04)], 0xffffff,
+        pane == null ? reflections(uv, .03, uv + .36, .974) : sunPane(pane))
+    }
+    for (const a of [l, r]) {
+      box(a, y + h / 2, .046, .115, h + .12, .112, trim)
+      box(a, y + h / 2, .081, .067, h + .074, .114, cream)
+    }
+    for (const b of [y, y + h]) box(u, b, .069, width, .072, .128, cream)
+    box(u, y - .044, .116, width + .185, .072, .252, grey)
+    if (pane != null && style !== 'open') {
+      // Turn one course of the existing red brick sheet on end above
+      // the window. Wrap its edges back into the wall and shade the soffit.
+      const a = l - .131, b = r + .131, bottom = y + h + .043, top = bottom + .211
+      const left = pt(a, bottom, .103), right = pt(b, bottom, .103)
+      const tl = pt(a, top, .103), tr = pt(b, top, .103)
+      const v = Math.round((b - a) / .077) / 40
+      brick.face([left, right, tr, tl], 0xfff4eb, [0, 0, 0, v, 1 / 16, v, 1 / 16, 0])
+      for (const x of [a, b])
+        solid.face([pt(x, bottom, 0), pt(x, bottom, .103), pt(x, top, .103), pt(x, top, 0)], 0x823e2a)
+      solid.face([tl, tr, pt(b, top, 0), pt(a, top, 0)], 0x924831)
+      solid.face([left, right, pt(b, bottom, 0), pt(a, bottom, 0)], 0x58382b)
+      box(u, y - .083, .229, width + .189, .03, .029, 0x79796e)
+    }
     if (style === 'shut' || style === 'open') {
       box(u, y + h + 0.132, 0.128, width + 0.233, 0.276, 0.213, cream)
       // In the winter view the middle blind stops just below the roll.
@@ -264,25 +275,32 @@ export function sunShop({ brick, glass, frame, rod, H, tops, scene, solid, surfa
         box(u + k * (width / 2 - .004), y + h / 2, .224, .041, h + .028, .016, cream)
         box(u + k * (width / 2 + .084), y + h + .132, .235, .043, .264, .019, 0x96948b)
       }
+      if (style === 'open') {
+        box(u, y + h / 2, .071, .052, h, .094, cream)
+        box(u, y + h * .663, .076, width, .047, .094, cream)
+      }
       const drop = style === 'shut' ? h + 0.026 : 0.232
       box(u, y + h - drop * 0.5, 0.164, width - 0.016, drop, 0.052, 0xc7c4bb)
       for (let i = 0; i < drop / 0.057; i++)
         box(u, y + h - i * 0.057, 0.192, width - 0.022, 0.009, 0.008, 0xa5a29a)
       box(u, y + h - drop, .176, width - .08, .036, .086, 0x89877f)
       for (const k of [-1, 1]) box(u + k * .442, y + h - drop, .221, .114, .024, .024, 0x63625d)
-    } else if (style === 'high') box(u, y + h * 0.61, 0.109, width, 0.046, 0.081, cream)
+    } else if (style === 'high') {
+      box(u, y + h * .61, .077, width, .046, .108, cream)
+      if (pane != null) box(u, y + h * .305, .071, .042, h * .61, .091, cream)
+    }
   }
   const lowerSill = .538, lowerHeight = 1.604, upperSill = 3.535
   const front = (...p) => windowAt([0, 0, 0], 0, ...p)
   for (const [j, u] of [2.32, 4.91, 7.424].entries()) {
-    front(u, lowerSill, 1.545, lowerHeight, j === 1 ? 'open' : 'shut')
-    front(u, upperSill, 0.813, 1.61, 'high')
+    front(u, lowerSill, 1.545, lowerHeight, j === 1 ? 'open' : 'shut', j === 1 ? 6 : null)
+    front(u, upperSill, 0.813, 1.61, 'high', j)
   }
-  front(10.115, upperSill, 0.759, 1.61, 'high')
-  front(10.115, 5.754, 0.672, 1.526, 'fixed')
-  for (const u of [1.926, 6.371]) {
-    windowAt([12, 0, 0], -Math.PI * 0.5, u, 3.51, 0.841, 1.61, 'high')
-    windowAt([12, 0, 0], -Math.PI * 0.5, u, 0.716, 0.888, 1.792, 'fixed')
+  front(10.115, upperSill, 0.759, 1.61, 'high', 3)
+  front(10.115, 5.754, 0.672, 1.526, 'fixed', 1)
+  for (const [i, u] of [1.926, 6.371].entries()) {
+    windowAt([12, 0, 0], -Math.PI * 0.5, u, 3.51, 0.841, 1.61, 'high', 3 - i * 2)
+    windowAt([12, 0, 0], -Math.PI * 0.5, u, 0.716, 0.888, 1.792, 'fixed', 4 + i)
   }
   // On the rear wall the middle ground-floor bay is the service door.
   for (const u of [1.7, 4.3, 9.64]) {
