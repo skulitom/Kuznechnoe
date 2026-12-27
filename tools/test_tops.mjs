@@ -115,6 +115,28 @@ test('rails and poles are in the way of somebody on foot, wires and blades of gr
   })
 })
 
+test('a shoulder against one wall does not let anybody walk through the next', () => {
+  const { tops, s, go, put } = yard([box(-.5, 0, 0, 1, 3, 6), box(1, 0, -.5, 2, 3, 1)], [])
+  for (const x of [.06, .11, .15]) {
+    const hit = tops.stop(x, .13, x, .17, ground + .5, ground + 1.8)
+    assert.ok(hit, `missing the end wall at ${x}`)
+    near(hit.z, 0, .001)
+    put(x, 2)
+    go(1, 0, -1)
+    near(s.z, .15, .05, 'stopped in the corner')
+    go(1, 0, 1)
+    assert.ok(s.z > 2, 'backed out')
+  }
+})
+
+test('walking along a wall does not catch on joints between panels', () => {
+  const { tops } = yard([box(-.5, 0, 1, 1, 3, 2), box(-.5, 0, -1, 1, 3, 2)], [])
+  for (const x of [.06, .11, .149]) {
+    for (let z = .22; z > -.1; z -= .04)
+      assert.equal(tops.stop(x, z - .04, x, z, ground + .5, ground + 1.8), null)
+  }
+})
+
 test('nobody is caught by a thing they are in already', () => {
   const sheets = new T.Mesh(box(20, 0, 0, 2, 3, 2), new T.MeshLambertMaterial({ side: T.DoubleSide }))
   const { s, go, put } = yard([box(0, 0, 0, 2, 3, 2)], [], { more: [sheets] })
@@ -297,6 +319,27 @@ test('a top goes where its thing goes, and nobody stands on what lives or is clo
   assert.equal(tops.height(0, 0), -Infinity, 'it has left')
   wait(5000)
   near(tops.height(4, 0), ground + 1, 1e-4, 'it is here now')
+})
+
+test('fixed objects stop feet in their local frame, including the open space beside a round post', () => {
+  const wall = new T.Mesh(new T.BoxGeometry(4, 3, .2), material)
+  wall.position.set(5, ground + 1.5, 2)
+  wall.rotation.y = Math.PI / 2
+  const post = new T.InstancedMesh(new T.CylinderGeometry(.5, .5, 2, 16), material, 1)
+  post.position.set(10, ground + 1, 0)
+  post.setMatrixAt(0, new T.Matrix4().makeTranslation(2, 0, 0))
+  for (const mesh of [wall, post]) {
+    mesh.updateMatrix()
+    mesh.matrixAutoUpdate = false
+  }
+  const { tops, s, go, put } = yard([], [], { more: [wall, post] })
+  put(4, 2)
+  go(1, 1, 0)
+  near(s.x, 4.75, .05, 'rotated wall')
+  put(12, 2)
+  go(1, 0, -1)
+  near(s.z, .65, .05, 'post')
+  assert.equal(tops.stop(12.51, .58, 12.51, .7, ground + .5, ground + 1.8), null)
 })
 
 test('a step on the pavement skips the faces of furniture and moving things, a climb still finds them', () => {

@@ -71,7 +71,7 @@ export function drawnTops({ collect, measured }, ground, closed = () => false, n
       for (const w of tile(i, j, knees)?.walls ?? []) if (w.west <= x + r && w.east >= x - r && w.north <= z + r && w.south >= z - r) see(w)
   }
   // The nearest point of what somebody at sx, sz sees from its front between two heights.
-  function nearest(x, z, sx, sz, low, high) {
+  function nearest(x, z, sx, sz, low, high, skip) {
     const met = { far: close }
     beside(x, z, close, w => {
       if (w.low >= high || w.high <= low) return
@@ -79,7 +79,13 @@ export function drawnTops({ collect, measured }, ground, closed = () => false, n
       for (const [a, b, dx, dz] of w.edges) {
         const l = dx * dx + dz * dz, t = l ? max(0, min(1, ((x - a) * dx + (z - b) * dz) / l)) : 0
         const px = a + t * dx, pz = b + t * dz, far = hypot(px - x, pz - z)
-        if (far < met.far && (w.kind & 1 || (sx - px) * w.nx + (sz - pz) * w.nz > 0)) Object.assign(met, { far, x: px, z: pz })
+        if (far >= met.far || !(w.kind & 1) && (sx - px) * w.nx + (sz - pz) * w.nz <= 0) continue
+        // Ignore the plane already touching the shoulder, including the
+        // ends of adjoining panels that would otherwise catch at a seam.
+        if (skip && (skip.far < 1e-5
+          ? abs(w.nx * skip.nz - w.nz * skip.nx) < .001
+          : (px - skip.x) * (sx - skip.x) + (pz - skip.z) * (sz - skip.z) <= 1e-6)) continue
+        Object.assign(met, { far, x: px, z: pz, nx: w.nx, nz: w.nz })
       }
     }, max(0, floor(low * 2)))
     return met
@@ -117,10 +123,18 @@ export function drawnTops({ collect, measured }, ground, closed = () => false, n
     // Where something drawn upright between two heights is in the way of a step from sx, sz to x, z.
     // Whoever is too close already may still step back, and whoever fell right into it gets out.
     stop(x, z, sx, sz, low, high) {
-      const met = nearest(x, z, sx, sz, low, high)
-      if (met.far >= close) return null
-      const { far } = nearest(sx, sz, sx, sz, low, high)
-      return far > close - .05 && met.far < far - 1e-6 ? met : null
+      // Being too close to one wall must not let us cross the next.
+      // Only a step already brushing a wall needs a second look.
+      let skip
+      for (let i = 0; i < 2; i++) {
+        const met = nearest(x, z, sx, sz, low, high, skip)
+        if (met.far >= close) return null
+        const from = nearest(sx, sz, sx, sz, low, high, skip)
+        if (from.far > close - .05 && met.far < from.far - 1e-6) return met
+        if (from.far === close) return null
+        skip = from
+      }
+      return null
     },
     // What carries a foot, at most `rise` higher than it is now: a road, paving, a doorstep. A change
     // of level needs a place for most of the foot, so feet go over kerb stones and narrow gaps.

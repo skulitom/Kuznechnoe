@@ -173,7 +173,7 @@ export function surfaces(scene) {
       if (mesh.isInstancedMesh) {
         if (!g.boundingBox) g.computeBoundingBox()
         const n = mesh.instanceMatrix.count
-        if (place && (index ?? g.attributes.position).count > 36) shape = crate(g.boundingBox)
+        if (place && mesh.material.isMeshBasicMaterial && (index ?? g.attributes.position).count > 36) shape = crate(g.boundingBox)
         box = new Float32Array(n * 6)
         for (let i = 0; i < n; i += copies) {
           const end = Math.min(i + copies, n)
@@ -343,7 +343,9 @@ export function surfaces(scene) {
           local = []
           break
         }
-        if (street && place) break
+        // Fixed outdoor meshes may use a local origin too. Only the room
+        // furnishings have their own walking rules here.
+        if (street && place && mesh.material.isMeshBasicMaterial) break
         if (mesh.isInstancedMesh) {
           if (!rocky && Math.max(box[b + 3] - box[b], box[b + 4] - box[b + 1], box[b + 5] - box[b + 2]) < .2) continue
           // Batches pick the list for the current distance, and this is close.
