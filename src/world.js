@@ -1084,7 +1084,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const indoors = small ? nearby.filter(inSight) : later.map(madeLater)
     // The first turn in Tuesday can reveal the whole study, its windows
     // and the hall before a background upload has even started.
-    const home = (warmDesktop || waking) && indoors.find(room => room.make === updateStairs.furnish)
+    const home = warmDesktop || waking ? indoors.find(room => room.make === updateStairs.furnish) : undefined
     // Start decoding the portraits while the room builders run. Taking
     // the first generator step immediately would skip still-loading images.
     const landing = home?.at.getWorldPosition(new T.Vector3())
