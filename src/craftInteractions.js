@@ -1,3 +1,16 @@
+import { craftResult } from './craftBook.js'
+
+// Keep the feedback in view even when Ready filters out the finished card.
+// Each timeout owns only its stamp, so it cannot dismiss a newer result.
+export function showCraftResult(root, id, grade, icon) {
+  const result = root.querySelector('.craftResult')
+  if (!result) return
+  result.innerHTML = craftResult(id, grade, icon)
+  const stamp = result.firstElementChild
+  setTimeout(() => stamp.remove(), 3500)
+  root.querySelector(`[data-project="${id}"]`)?.classList.add('crafted')
+}
+
 // The two missing parts share a single short clue. The full notes have both.
 export function ingredientClue(card, button) {
   const current = card.querySelector('[data-ingredient][aria-expanded=true]')
@@ -5,6 +18,7 @@ export function ingredientClue(card, button) {
   current?.setAttribute('aria-expanded', 'false')
   const show = button && current !== button
   const clue = card.querySelector('.craftClue')
+  clue.classList.remove('restored')
   clue.textContent = show ? button.dataset.hint : ''
   if (show) {
     card.querySelector('details').open = false
@@ -20,18 +34,34 @@ export function refreshCraft(root, render) {
   const active = document.activeElement
   const cardId = active.closest('[data-project]')?.dataset.project
   const notes = body.querySelectorAll('.craftAction details[open], .craftHints[open]')
-  const clues = body.querySelectorAll('[data-ingredient][aria-expanded=true]')
+  const missing = body.querySelectorAll('[data-ingredient]')
+  const stamp = root.querySelector('.craftStamp')
   render('craft')
+  if (stamp) {
+    stamp.classList.remove('fresh')
+    root.querySelector('.craftResult')?.append(stamp)
+  }
   const card = id => root.querySelector(`[data-project="${id}"]`)
   for (const note of notes) {
     const id = note.closest('[data-project]')?.dataset.project
     const target = id ? card(id)?.querySelector('details') : root.querySelector('.craftHints')
-    if (target) target.open = true
+    if (target) {
+      target.classList.add('restored')
+      target.open = true
+    }
   }
-  for (const old of clues) {
+  for (const old of missing) {
     const project = card(old.closest('[data-project]').dataset.project)
-    const button = project?.querySelector(`[data-ingredient="${old.dataset.ingredient}"]`)
-    if (button) ingredientClue(project, button)
+    if (!project) continue
+    const kind = old.dataset.ingredient
+    project.querySelector(`[data-supplied="${kind}"]`)?.classList.add('received')
+    if (old.getAttribute('aria-expanded') === 'true') {
+      const button = project.querySelector(`[data-ingredient="${kind}"]`)
+      if (button) {
+        ingredientClue(project, button)
+        project.querySelector('.craftClue').classList.add('restored')
+      }
+    }
   }
   root.querySelector('.craftBody').scrollTop = top
   const ready = root.querySelector('[data-ready-only]:enabled')

@@ -52,6 +52,7 @@ dialog.glass.phone:has([data-page=craft]) {
 }
 .phone .craftHead h2 { font-size: 22px }
 .craftHead button {
+  flex: none;
   width: 34px;
   height: 34px;
   border-radius: 50%;
@@ -355,8 +356,8 @@ dialog.glass.phone:has(.craftCards > article:only-child) { width: min(700px, 95v
     transition: transform 190ms ease-out;
   }
   .craftMotion .craftAction button:enabled:active { transform: scale(.97) }
-  .craftMotion .craftClue:not(:empty),
-  .craftMotion .craftAction details[open] > :not(summary) {
+  .craftMotion .craftClue:not(:empty, .restored),
+  .craftMotion .craftAction details[open]:not(.restored) > :not(summary) {
     animation: craftReveal 160ms ease-out;
   }
 }
@@ -573,4 +574,95 @@ dialog.glass.phone:has(.craftCards > article:only-child) { width: min(700px, 95v
   border-radius: 10px;
   color: var(--highlight);
   background: #a5ece413;
+}
+
+/* A result uses the space between the title and Ready. It never shifts the
+   recipe grid or covers a control, including on the last filtered craft. */
+.craftResult { min-width: 0; margin-inline: auto }
+.craftResult:empty { position: absolute }
+.phone .craftHead .craftResult:not(:empty) + [data-ready-only] { margin-left: 0 }
+.craftStamp {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 14px;
+  border-radius: 14px;
+  background: #70e7c619;
+  color: #a2f3de;
+}
+.craftMade {
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.18;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.craftAssembly {
+  width: 72px;
+  height: 44px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.craftAssembly > svg {
+  grid-area: 1 / 1;
+  width: 42px;
+  height: 42px;
+  filter: drop-shadow(0 2px 2px #05171d66);
+}
+.craftAssembly > svg:nth-child(-n+2) {
+  --offset: -17px;
+  --tilt: -14deg;
+  width: 30px;
+  height: 30px;
+  opacity: 0;
+}
+.craftAssembly > svg:nth-child(2) { --offset: 17px; --tilt: 14deg }
+.craftAssembly i {
+  position: absolute;
+  bottom: 2px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: #092a2e;
+  background: var(--highlight);
+  box-shadow: 0 0 0 2px #163e40;
+  border-radius: 50%;
+}
+.craftAssembly i svg { stroke-width: 3 }
+@media (max-width: 660px) {
+  .craftHead:has(.craftStamp) h2 { position: absolute; clip-path: inset(50%) }
+}
+@media (max-width: 490px) {
+  .craftStamp { padding: 0 }
+  .craftMade { position: absolute; clip-path: inset(50%); width: 1px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .craftMotion .fresh .craftAssembly > svg:nth-child(-n+2) { animation: craftJoin 320ms ease-in both }
+  .craftMotion .fresh .craftAssembly > svg:nth-child(3) { animation: craftSettle 340ms 240ms ease-out both }
+  .craftMotion .fresh .craftAssembly i { animation: craftSettle 260ms 410ms ease-out both }
+  .craftMotion .fresh .craftMade { animation: craftReveal 170ms 260ms ease-out both }
+  .craftMotion .craftPart.received small { animation: craftSettle 320ms ease-out }
+  .craftMotion .crafted .craftLevel meter { animation: craftFill 420ms ease-out }
+  .craftMotion .crafted .craftLevel meter[value="1"] { --remaining: 100% }
+}
+@keyframes craftJoin {
+  0%, 24% { opacity: 1; transform: translateX(var(--offset)) rotate(var(--tilt)) }
+  76% { opacity: 1 }
+  to { opacity: 0; transform: translateX(0) rotate(0) scale(.5) }
+}
+@keyframes craftSettle {
+  from { opacity: 0; transform: scale(.55) rotate(-9deg) }
+  60% { opacity: 1; transform: scale(1.12) rotate(3deg) }
+  to { opacity: 1; transform: none }
+}
+@keyframes craftFill {
+  from { clip-path: inset(0 var(--remaining, 50%) 0 0) }
+  to { clip-path: inset(0) }
 }

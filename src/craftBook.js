@@ -50,6 +50,19 @@ const tools = {
   scope: ['Насадка', 'Binocular lens'],
 }
 
+// The refreshed card already previews the next grade. Show the actual
+// ingredients and the item that just went into the bag in the header.
+export function craftResult(id, grade, icon) {
+  const step = craftStep(id, grade)
+  return `<span class="craftStamp fresh">
+    <span class="craftAssembly" aria-hidden="true">
+      ${materialArt(step.base)}${materialArt(step.material)}${craftArt(id, grade)}
+      <i>${icon(Check, 13)}</i>
+    </span>
+    <span class="craftMade">${tr('Готово · ', 'Made · ')}${tr(...step.name)}</span>
+  </span>`
+}
+
 // One card per tool. The material is an exact inventory id by the time the
 // button is drawn, so clicking it can never spend a replacement after a trade.
 export function craftBook(s, bag, icon, reading, bearing, inside, finder, fresh = new Set()) {
@@ -57,7 +70,7 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder, fresh 
   const pins = bag.craftGrade('roll') ? [...bag.partsRoll().reserved.keys()] : []
   const head = (title, filter = '') => `<div class="craftHead">
     <button data-craft-back aria-label="${reading ? tr('К сборке', 'Back to crafting') : tr('К инвентарю', 'Back to inventory')}">${icon(ArrowLeft, 19)}</button>
-    <h2>${title}</h2>${filter}
+    <h2>${title}</h2>${filter ? '<span class="craftResult" role="status" aria-atomic="true"></span>' : ''}${filter}
   </div>`
   const way = spot => s.mode === 'walk' && bearing ? bearing(spot) : ''
   if (reading && (bag.craftGrade(reading) || reading === 'beacon')) {
@@ -122,7 +135,7 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder, fresh 
       if (!have) missing.push(kind)
       const count = have ? '1/1' : '0/1'
       const picture = `<span>${materialArt(kind)}<small>${have ? icon(Check, 12) : ''}${count}</small></span>`
-      if (have) return `<div class="craftPart supplied">${picture}${name}</div>`
+      if (have) return `<div class="craftPart supplied" data-supplied="${kind}">${picture}${name}</div>`
       return `<button class="craftPart needed" data-ingredient="${kind}" aria-expanded="false" aria-controls="clue-${id}"
         aria-label="${name} · ${count} · ${tr('Где найти?', 'Where to find it')}" data-hint="${tr(...materials[kind][1])}">
         ${picture}<i aria-hidden="true">?</i>${name}</button>`

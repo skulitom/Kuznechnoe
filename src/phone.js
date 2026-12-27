@@ -4,9 +4,8 @@ import { fittingRoom } from './fittingRoom.js'
 import { beaconView, finderView, organizerView } from './fieldTools.js'
 import { creelView } from './craftJournal.js'
 import { craftBook, flaskView, rollView } from './craftBook.js'
-import { ingredientClue, refreshCraft } from './craftInteractions.js'
+import { ingredientClue, refreshCraft, showCraftResult } from './craftInteractions.js'
 import { flaskOptions } from './flask.js'
-import { craftStep } from './craftPlan.js'
 import { notebook } from './notebook.js'
 import './fieldNotebook.css'
 import './phone.css'
@@ -1060,7 +1059,10 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     })
     root.addEventListener('toggle', event => {
       if (event.target.matches('.mirrorStatus, .mirrorWear')) sizeCards(root)
-      if (event.target.open && event.target.matches('.craftAction details')) ingredientClue(event.target.closest('[data-project]'))
+      if (event.target.matches('.craftAction details')) {
+        if (event.target.open) ingredientClue(event.target.closest('[data-project]'))
+        else event.target.classList.remove('restored')
+      }
     }, true)
     root.onclick = (event) => {
       const b = event.target.closest('button')
@@ -1206,8 +1208,16 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       if (b.dataset.make) {
         const { make, grade, part, base } = b.dataset
         const made = craft(make, Number(grade), part, base)
-        if (!made) refresh()
-        else if (root.querySelector('[data-ready-only][aria-pressed=true]')) {
+        if (!made) {
+          refresh()
+          root.querySelector('.craftStamp')?.remove()
+          const status = root.querySelector('.craftBody [role=status]')
+          status.textContent = tr('Не удалось собрать. Проверьте материалы и сохранение.', 'Couldn’t craft that. Check your materials and save.')
+          status.scrollIntoView({ block: 'nearest' })
+          return
+        }
+        showCraftResult(root, make, Number(grade), icon)
+        if (root.querySelector('[data-ready-only][aria-pressed=true]')) {
           const more = root.querySelector(`[data-make="${make}"]:enabled`)
           const focus = more || root.querySelector('[data-ready-only]')
           focus.focus({ preventScroll: true })
@@ -1219,9 +1229,6 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
           use?.focus({ preventScroll: true })
           use?.scrollIntoView({ block: 'center', inline: 'nearest' })
         }
-        const status = root.querySelector('.craftBody [role=status]')
-        if (status) status.textContent = made ? tr('Готово · ', 'Made · ') + tr(...craftStep(make, grade).name)
-          : tr('Не удалось собрать. Проверьте материалы и сохранение.', 'Couldn’t craft that. Check your materials and save.')
         return
       }
       if (b.type === 'submit' && b.form) return
