@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { cullByBox, edgeDetail } from './spatialBatches.js'
+import { boundInstances, cullByBox, edgeDetail, plantCells } from './spatialBatches.js'
 import { gridIndex } from './cellMeshes.js'
 import { frond } from './plantAtlas.js'
 import { hillGarden } from './lookout.js'
@@ -432,14 +432,23 @@ export function ferns(scene, sprouts, season, rand, ground) {
       leaves.setMatrixAt(i * 6 + j, transform.matrix)
     }
   }
-  leaves.receiveShadow = true
   // Keep the bent silhouette using two sections when a software view
   // cannot resolve the seven bends of a distant frond.
   const full = blade.index, far = gridIndex(blade, 4)
-  leaves.onBeforeRender = (renderer, _, camera) => {
-    const small = renderer.software && leaves.boundingSphere?.distanceToPoint(camera.position) > 60 * camera.projectionMatrix.elements[5]
+  let range
+  const detail = (renderer, _, camera) => {
+    const small = renderer.software && range.distanceToPoint(camera.position) > 60 * camera.projectionMatrix.elements[5]
     blade.setIndex(small ? far : full)
   }
-  leaves.onBeforeShadow = () => blade.setIndex(full)
-  scene.add(leaves)
+  const shadow = () => blade.setIndex(full)
+  // A walk can pass just one end of a kilometre of ferns. Keep the six
+  // fronds at each root together, sharing their shape and painted sheet.
+  for (const patch of plantCells(leaves, 768, 144)) {
+    boundInstances(patch)
+    range ??= leaves.boundingSphere
+    patch.receiveShadow = true
+    patch.onBeforeRender = detail
+    patch.onBeforeShadow = shadow
+    scene.add(patch)
+  }
 }

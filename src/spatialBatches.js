@@ -134,6 +134,39 @@ export function cellKey(x, z, span) {
   return Math.floor(x / span) * 1000 + Math.floor(z / span)
 }
 
+// Group a planted stand only after its random poses and colours are fixed.
+// Keep the original sphere for detail switches shared by all the patches.
+export function* plantCells(stand, minimum, span) {
+  if (stand.count < minimum) {
+    yield stand
+    return
+  }
+  const cells = new Map(), matrix = new T.Matrix4(), tint = new T.Color()
+  for (let i = 0; i < stand.count; i++) {
+    stand.getMatrixAt(i, matrix)
+    const key = cellKey(matrix.elements[12], matrix.elements[14], span)
+    if (!cells.has(key)) cells.set(key, [])
+    cells.get(key).push(i)
+  }
+  if (cells.size === 1) {
+    yield stand
+    return
+  }
+  stand.computeBoundingSphere()
+  for (const list of cells.values()) {
+    const mesh = new T.InstancedMesh(stand.geometry, stand.material, list.length)
+    for (const [i, original] of list.entries()) {
+      stand.getMatrixAt(original, matrix)
+      mesh.setMatrixAt(i, matrix)
+      if (stand.instanceColor) {
+        stand.getColorAt(original, tint)
+        mesh.setColorAt(i, tint)
+      }
+    }
+    yield mesh
+  }
+}
+
 // Keep sparse areas in large batches. Divide the busiest blocks so a street
 // behind the viewer can be culled independently of the nearest railing. Every
 // batch costs a draw call, and that is dearer than the boxes in it.

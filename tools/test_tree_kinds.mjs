@@ -7,8 +7,8 @@ import { treeShape } from '../src/treeDetail.js'
 import { surveyWoods } from '../src/mushroomPlan.js'
 
 import * as T from 'three'
-import { timber, timberMesh } from '../src/undergrowth.js'
-import { batchBox, batchReach, billboardTiles } from '../src/spatialBatches.js'
+import { ferns, timber, timberMesh } from '../src/undergrowth.js'
+import { batchBox, batchReach, billboardTiles, plantCells } from '../src/spatialBatches.js'
 import { forestRuins } from '../src/forestRuins.js'
 
 const raw = readFileSync(new URL('../public/geo/trees.bin', import.meta.url))
@@ -217,4 +217,58 @@ test('the clearing keeps every stone up close but skips the grit from Novostroye
   assert.ok(reach(1080, 1.4) > 200 && reach(1080, 1.4) < distance)
   assert.ok(reach(1080, 8) > distance)
   assert.equal(chips.count, 3150)
+})
+
+test('patches preserve each planted matrix and tint and leave compact stands alone', () => {
+  const stand = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), 90)
+  const matrix = new T.Matrix4(), tint = new T.Color()
+  for (let i = 0; i < stand.count; i++) {
+    stand.setMatrixAt(i, matrix.makeTranslation(1 + i % 3 * 20, i, 3))
+    stand.setColorAt(i, tint.setScalar((i + 1) / 90))
+  }
+  assert.equal([...plantCells(stand, 60, 72)][0], stand)
+  const patches = [...plantCells(stand, 60, 18)]
+  assert.equal(patches.length, 3)
+  const roots = new Set()
+  for (const patch of patches) {
+    assert.equal(patch.count, 30)
+    for (let i = 0; i < patch.count; i++) {
+      patch.getMatrixAt(i, matrix)
+      patch.getColorAt(i, tint)
+      const root = matrix.elements[13]
+      assert.equal(matrix.elements[12], 1 + root % 3 * 20)
+      assert.equal(tint.r, Math.fround((root + 1) / 90))
+      roots.add(root)
+    }
+  }
+  assert.equal(roots.size, stand.count)
+})
+
+test('ferns on opposite banks share detail while the hidden bank is culled', () => {
+  const scene = new T.Scene(), page = globalThis.document
+  const pen = new Proxy({}, { get: () => () => {} })
+  globalThis.document = { createElement: () => ({ getContext: () => pen }) }
+  const roots = Array.from({ length: 128 }, (_, i) => [i % 12, i % 2 ? -160 : 160])
+  try { ferns(scene, roots, {}, () => .5, () => 0) } finally { globalThis.document = page }
+  assert.equal(scene.children.length, 2)
+  const [a, b] = scene.children
+  assert.equal(a.geometry, b.geometry)
+  assert.equal(a.material, b.material)
+  const camera = new T.PerspectiveCamera(70, 1.5, .1, 3000)
+  const view = new T.Frustum().setFromProjectionMatrix(camera.projectionMatrix)
+  assert.equal(scene.children.filter(m => m.intersectsFrustum(view)).length, 1)
+  const full = a.geometry.index
+  for (const patch of scene.children) {
+    assert.equal(patch.count, 64 * 6)
+    assert.equal(patch.instanceColor, null)
+    assert.ok(patch.receiveShadow)
+    camera.position.z = 0
+    patch.onBeforeRender({software: true}, scene, camera)
+    assert.equal(patch.geometry.index, full)
+    camera.position.z = 800
+    patch.onBeforeRender({software: true}, scene, camera)
+    assert.ok(patch.geometry.index.count < full.count)
+    patch.onBeforeShadow()
+    assert.equal(patch.geometry.index, full)
+  }
 })
