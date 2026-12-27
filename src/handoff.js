@@ -4,7 +4,9 @@ import { mouthful } from './foragePlan.js'
 import { deckId } from './tapeList.js'
 import { dialId } from './dialPlan.js'
 import { validContents } from './tossPlan.js'
-import { palReach } from './pals.js'
+import { withinHands } from './pals.js'
+
+export { withinHands }
 
 const cash = 'roubles'
 const lifetime = 8000
@@ -29,21 +31,6 @@ export function readGift(text) {
   if (!Number.isInteger(n) || n < 1 || n > (mouthful[k] ?? 1)) return
   if (k === deckId || k === 'sparklers' && item.r !== 0 || k === dialId && dial === undefined) return
   if (validContents(item)) return item
-}
-
-export function withinHands(s, player, friend) {
-  if (!friend || s.mode !== 'walk' || s.hid || s.swimming || s.jump || s.onShoulders || player.climbing ||
-      s.ride || s.seat?.lying || s.seat?.cycle || s.hang || s.sparkTime || s.crackerLit > 0 ||
-      friend.hid || friend.swimming || friend.jumping || friend.onShoulders || friend.climbing ||
-      friend.ride != null || friend.lying || friend.cycle || friend.busy === 'away' || friend.busy === 'map') return false
-  const { x, y, z } = friend.told ?? friend, dx = x - s.x, dz = z - s.z
-  const distance = Math.hypot(dx, dz), feet = player.surface(s.x, s.z)
-  if (!(distance <= palReach && Math.abs(y - feet) <= 1.1)) return false
-  for (let d = .12; d < distance; d += .12) {
-    const u = d / distance
-    if (player.snowBlocked(s.x + dx * u, feet + 1 + (y - feet) * u, s.z + dz * u)) return false
-  }
-  return true
 }
 
 // The receiver checks room before the sender parts with anything, then

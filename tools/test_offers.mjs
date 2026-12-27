@@ -242,3 +242,27 @@ test('pressing Give never changes the friend or the item between the prompt and 
   target = show(2)
   assert.equal(prompt.action(), target, 'a new pose for the same visitor is fine')
 })
+
+test('high fives and toasts keep the named partner and a second tap must show a cancellation first', () => {
+  const visit = {}
+  for (const act of ['five', 'clink']) {
+    const seen = (slot = 1, who = visit, cancel = false) => ({ kind: 'pal', visit: who, what: { act, cancel, friend: { slot } } })
+    let target = seen()
+    const prompt = actionPrompt(walker(), () => target)
+    for (const next of [seen(2), seen(1, {}), seen(1, visit, true)]) {
+      target = seen()
+      prompt.update(0)
+      target = next
+      assert.equal(prompt.action(), undefined)
+    }
+    prompt.update(0)
+    assert.equal(prompt.action(), target)
+    prompt.update(0)
+    target = seen()
+    assert.equal(prompt.action(), undefined, 'a timed-out invitation cannot be restarted by lowering a hand')
+    prompt.update(0)
+    target = seen()
+    target.what.back = true
+    assert.equal(prompt.action(), target, 'the two can raise their hands at once')
+  }
+})

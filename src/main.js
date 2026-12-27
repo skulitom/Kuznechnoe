@@ -3004,7 +3004,7 @@ function interact(expected) {
     tell(sign(surface ? [Footprints, surface] : [Footprints], tr(...shoeNotes[s.shoes])))
     return
   }
-  const passing = kind === 'pal' && (what.act === 'pour' || what.act === 'give' && what.k !== deckId)
+  const passing = kind === 'pal' && (['five', 'clink', 'pour'].includes(what.act) || what.act === 'give' && what.k !== deckId)
   if (handled.has(kind) && !passing || kind === 'action' && what !== 'computer' && what !== 'diagram') reachOut(kind === 'animal' ? 1.6 : useTime, kind === 'action')
   if (kind === 'action') {
     if (what === 'pickup') return pickUp(id)
@@ -3070,7 +3070,7 @@ function interact(expected) {
   else if (kind === 'pal' && what.act === 'give' && what.k === deckId) tapes(music.give(what.friend.slot))
   else if (kind === 'pal') {
     // A raised hand is met with an empty one.
-    if (what.act === 'five' && heldItem(s)) putInHand(null)
+    if (what.act === 'five' && !what.cancel && heldItem(s)) putInHand(null)
     pals.use(what)
   }
   else if (kind === 'help') {
@@ -3445,7 +3445,10 @@ function syncDoor() {
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
   } else if (pal || find) {
     const verb = find && (isRare(find.id) || isTape(find.id) || find.id === dialId || strandKind(find.id)) ? tr('Взять ', 'Take the ') + tr(...food(find.id).ask) : find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider'), [mapperId]: tr('Взять прибор', 'Take the device') }[find.id]
-      : pal.act === 'found' ? tr('Нашёл!', 'Found you!') : pal.act === 'five' ? tr('Дать пять', 'High five') : pal.act === 'clink' ? tr('Чокнуться', 'Clink') : pal.act === 'bur' ? tr('Снять репей', 'Pick off a bur') : pal.act === 'leaf' ? tr('Приложить подорожник · ', 'Plantain leaf for ') + friends.nameOf(pal.friend.slot)
+      : pal.act === 'found' ? tr('Нашёл!', 'Found you!')
+        : pal.act === 'five' ? (pal.cancel ? tr('Опустить руку', 'Lower hand') : pal.back ? tr('Ответить на «дай пять»', 'High five back') : tr('Дать пять', 'High five')) + ' · ' + friends.nameOf(pal.friend.slot)
+        : pal.act === 'clink' ? (pal.cancel ? tr('Опустить напиток', 'Lower drink') : pal.back ? tr('Чокнуться в ответ', 'Clink back') : tr('Чокнуться', 'Clink')) + ' · ' + friends.nameOf(pal.friend.slot)
+        : pal.act === 'bur' ? tr('Снять репей', 'Pick off a bur') : pal.act === 'leaf' ? tr('Приложить подорожник · ', 'Plantain leaf for ') + friends.nameOf(pal.friend.slot)
         : pal.act === 'pour' ? tr('Налить чаю · ', 'Pour tea · ') + friends.nameOf(pal.friend.slot) : tr('Отдать ', 'Give ') + tr(...askFor(pal.k)) + ' · ' + friends.nameOf(pal.friend.slot)
     const name = find && story() && friends.others.length ? verb + tr(' · каждому', ' · one each') : verb
     if (button.querySelector('span').textContent !== name)
@@ -5566,7 +5569,7 @@ async function start(resumeView) {
       else tell(tr('Передать не удалось. Проверьте соединение.', 'Couldn’t give this. Check your connection.'))
     },
   })
-  pals = palPlay({ s, player, bag, give: handoff.give, pour: handoff.pour, friends: () => friends.awake, slot: () => friends.slot, tosses: () => tosses, sign: friends.sign, sound: ambience.forage,
+  pals = palPlay({ s, player, bag, visit: friends.visit, give: handoff.give, pour: handoff.pour, friends: () => friends.awake, slot: () => friends.slot, tosses: () => tosses, sign: friends.sign, sound: ambience.forage,
     spend() {
       remedy.spend()
       bag.unlock('plantain')

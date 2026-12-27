@@ -15,7 +15,7 @@ import { skies, periods, events } from './conditions.js'
 import { partySize } from './partyPlayers.js'
 import { blastCooldown } from './quarry.js'
 import { canPickUp, passes, readThing, writeThing } from './tossPlan.js'
-import { palReach, signs } from './pals.js'
+import { greetings, palReach, signs } from './pals.js'
 import { signalGrade } from './catSignal.js'
 import { validTrail } from './tishkaCase.js'
 import { readAid } from './aidTogether.js'
@@ -79,7 +79,7 @@ const warmMark = s => story() && s.thermal?.drink === 'cold' && s.thermal.left >
 // the steps. Compare crouching at the same threshold a partner sees on receipt.
 export function poseActions() {
   let hand, stance, seat, using, pet, hurts, hat, helmet, packedHelmet, top, bottom, breakfast
-  let gear, pack, receiver, torch, portions, warm
+  let gear, pack, receiver, torch, portions, warm, offer, offerTo
   return (s, player, item) => {
     const next = s.onShoulders ? 'shoulders' : s.swimming ? round(s.crouch) >= .55 ? 'dipped' : 'swimming' : player.climbing ? 'climbing' :
       s.jump > .03 ? 'jumping' : round(s.crouch) >= .55 ? 'crouched' : 'standing'
@@ -90,8 +90,10 @@ export function poseActions() {
     const visible = s.canvas ? 'coat' : s.top, mat = breakfastMark(s)
     const worn = gearMark(s), radio = radioMark(s), heat = warmMark(s)
     const changed = gear !== worn || pack !== s.pack || receiver !== radio || torch !== s.flashlight || portions !== s.foodLeft || warm !== heat ||
-      item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting || sore !== hurts ||
+      offer !== s.offer || offerTo !== s.offerTo || item !== hand || next !== stance || seat !== s.seat || use !== using || pet !== s.petting || sore !== hurts ||
       hat !== s.hat || helmet !== s.helmet || packedHelmet !== s.packedHelmet || top !== visible || bottom !== s.bottom || mat !== breakfast
+    offer = s.offer
+    offerTo = s.offerTo
     gear = worn
     pack = s.pack
     receiver = radio
@@ -115,7 +117,7 @@ export function poseActions() {
 }
 
 // What somebody does with both hands or holds out to a friend.
-const ups = ['five', 'clink', 'hand', 'belay', 'tied']
+const ups = [...greetings, 'hand', 'belay', 'tied']
 // What friends see in the hand. Nothing, while it is just being thrown.
 const held = s => ({
   ...(s.lens && { lens: true, ...(s.binoculars && { looking: true }) }),
@@ -181,6 +183,7 @@ export function position(s, player) {
     ...(story() && s.seat?.woken && s.seat.lying && { woken: true }),
     ...(s.cast && { cast: s.cast.map(round) }),
     ...((s.offer || s.tied) && { up: s.offer ?? 'tied' }),
+    ...(greetings.includes(s.offer) && s.offerTo != null && { upTo: s.offerTo }),
     ...(s.hold && { hold: s.hold }),
     ...(s.pc && { pc: s.pc }),
     ...(s.hid && { hid: true }),
@@ -327,7 +330,15 @@ export function readPosition(raw, short, relayed = false) {
   if (story() && p.w === 1) pose.warm = true
   if (p.mapper === true) pose.mapper = true
   if (validDial(p.dial)) pose.dial = p.dial
-  if (ups.includes(p.up)) pose.up = p.up
+  if (ups.includes(p.up)) {
+    // A malformed address must not turn into an open invitation.
+    if (greetings.includes(p.up) && p.upTo !== undefined) {
+      if (Number.isInteger(p.upTo) && p.upTo >= 0 && p.upTo < partySize) {
+        pose.up = p.up
+        pose.upTo = p.upTo
+      }
+    } else pose.up = p.up
+  }
   if (holds.includes(p.hold) && !p.swimming && !p.jumping) pose.hold = p.hold
   if (p.torch === true) pose.torch = true
   if (p.canvas === true) pose.canvas = true
@@ -391,7 +402,7 @@ export function passOn(raw, pose = readPosition(raw)) {
 // crouch depth or a burning fuse must not consume the extra action packet.
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'woken', 'ride', 'heels', 'disc', 'lean',
   'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'line', 'fish',
-  'eating', 'left', 'tapes', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'receiver', 'watchTier', 'dial', 'up', 'hold', 'torch',
+  'eating', 'left', 'tapes', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'receiver', 'watchTier', 'dial', 'up', 'upTo', 'hold', 'torch',
   'canvas', 'top', 'bottom', 'hat', 'helmet', 'packedHelmet', 'pc', 'hid', 'sore', 'busy', 'breakfast', 'breakfastDay', 'warm']
 function changedAction(a, b) {
   if (gearMark(a) !== gearMark(b)) return true

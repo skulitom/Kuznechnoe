@@ -1,8 +1,9 @@
-import { food, isRest, keeps, single } from './foodPlan.js'
+import { food, isRest, keeps, mealTime, single } from './foodPlan.js'
+import { handsFull } from './busyPlan.js'
 import { heldItem } from './pocket.js'
 import { inTub } from './waterPlan.js'
 
-const { sin, cos, hypot, abs, max, min } = Math
+const { sin, cos, hypot, abs, max } = Math
 export const offerTime = 7, strikeTime = .42, palReach = 3, foundReach = 5
 // Signs between friends. A high five and a clink need both, the others happen
 // at once, and a whistle is for everybody. A leaf is one of plantain, laid where
@@ -11,19 +12,49 @@ export const offerTime = 7, strikeTime = .42, palReach = 3, foundReach = 5
 // taken by the friend below, which is in helpUp.js. `held` is the jerk when a fall ends on the rope
 // that a friend holds, see belay.js. `tear` is a strip off the poster in front of them.
 export const signs = ['whistle', 'five', 'clink', 'bur', 'found', 'leaf', 'hand', 'held', 'tear']
-const asks = ['five', 'clink']
+export const greetings = ['five', 'clink']
 
 const drinks = id => !!id && !isRest(id) && food(id).way === 'drink'
 const emptyHanded = p => !(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food || p.pot && p.swimming)
 
+// Shared by offers of an item and the moment hands or bottles touch.
+function inReach(s, player, friend, reach = palReach) {
+  if (!friend || s.mode !== 'walk' || s.hid || s.swimming || s.jump || s.onShoulders || player.climbing ||
+      s.ride || s.seat?.lying || s.seat?.cycle || s.hang || s.sparkTime || s.crackerLit > 0 ||
+      friend.hid || friend.swimming || friend.jumping || friend.onShoulders || friend.climbing ||
+      friend.ride != null || friend.lying || friend.cycle || friend.busy === 'away' || friend.busy === 'map') return false
+  const { x, y, z } = friend.told ?? friend
+  return hypot(x - s.x, z - s.z) <= reach && abs(y - player.surface(s.x, s.z)) <= 1.1
+}
+
+export function withinHands(s, player, friend, reach) {
+  if (!inReach(s, player, friend, reach)) return false
+  const { x, y, z } = friend.told ?? friend, dx = x - s.x, dz = z - s.z
+  const distance = hypot(dx, dz), feet = player.surface(s.x, s.z)
+  for (let d = .12; d < distance; d += .12) {
+    const u = d / distance
+    if (player.snowBlocked(s.x + dx * u, feet + 1 + (y - feet) * u, s.z + dz * u)) return false
+  }
+  return true
+}
+
 // What E does with the friend you are looking at. Nothing has to be learnt:
 // what is in the two hands decides it.
-export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign, give, pour, sound = () => {}, pick = () => {}, spend = () => {} }) {
-  let left = 0, strike = 0
-  s.offer = null
+export function palPlay({ s, player, bag, friends, slot = () => 0, visit = slot => slot, tosses, sign, give, pour, sound = () => {}, pick = () => {}, spend = () => {} }) {
+  let left = 0, invited, drink, completed
+  s.offer = s.offerTo = null
+  s.strikeAge = Infinity
   s.raised = s.strike = 0
   const free = () => s.mode === 'walk' && !s.swimming && !player.climbing && !s.binoculars && !s.onShoulders && !(s.fling < Infinity)
   const level = () => player.surface(s.x, s.z) + s.jump
+
+  // Replacing a pose is routine. Replacing the player in its slot is not.
+  const partner = p => p.slot === s.offerTo && visit(p.slot) === invited
+  // An old page sent just the raised hand. Only a pair is unambiguous.
+  const forMe = p => p.upTo == null ? friends().length === 1 : p.upTo === slot()
+  const available = p => !p.handoff && !p.hold && p.busy !== 'away' && !handsFull(p.busy)
+  const toast = p => drinks(s.food) && s.foodLeft > keeps(s.food) && !(s.mealAge < mealTime.drink) &&
+    drinks(p.food) && p.left > keeps(p.food) && !p.eating
 
   // Close enough to a hidden friend to see that it is them.
   const spotted = () => s.mode === 'walk' && !s.hid && friends().find(p => {
@@ -48,19 +79,22 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
     const hiding = spotted()
     if (hiding) return { friend: hiding, act: 'found' }
     const friend = facing()
-    if (!friend) return
+    if (!friend || s.handoff || s.strikeAge < strikeTime) return
+    if (partner(friend) && greetings.includes(s.offer)) return { friend, act: s.offer, cancel: true, back: true }
+    if (completed?.slot === friend.slot && completed.visit === visit(friend.slot) && completed.act === friend.up) return
+    if (greetings.includes(friend.up) && !forMe(friend)) return
     const mine = !heldItem(s)
-    const toast = drinks(s.food) && s.foodLeft > keeps(s.food) && drinks(friend.food) && friend.left > keeps(friend.food)
-    if (toast && friend.up === 'clink') return { friend, act: 'clink', back: true }
+    const ready = available(s) && available(friend) && inReach(s, player, friend)
+    const clink = ready && toast(friend)
+    if (clink && friend.up === 'clink') return { friend, act: 'clink', back: true }
     // What is in the hand is put away for it.
-    if (friend.up === 'five') return { friend, act: 'five', back: true }
+    if (ready && friend.up === 'five') return { friend, act: 'five', back: true }
     // Next to somebody on a bench you sit down first, whatever you carry. From
     // there you can still clink, hand things over and pick off burs.
     if (friend.seatYaw != null && !friend.lying && player.seatAction(friends())) return
-    if (toast) return { friend, act: 'clink', back: false }
+    if (clink) return { friend, act: 'clink', back: false }
     if (friend.sore && friend.sore < 3 && s.finds === 'leaves' && s.leaves) return { friend, act: 'leaf' }
     if (friend.burs && (mine || s.finds === 'burs')) return { friend, act: 'bur' }
-    if (s.handoff) return
     if (s.food === 'thermos' && s.foodLeft > 1 && friend.ride == null && !s.seat?.lying) return { friend, act: 'pour' }
     // On a sled they need both hands, and nobody needs a second sled or whistle.
     if (friend.ride != null) return
@@ -69,7 +103,7 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
       return thing && !thing.lit && !s.sparkTime && !s.seat?.lying && !(single(thing.k) && friend.food === thing.k) ? { friend, act: 'give', k: thing.k } : undefined
     }
     // Not through the shower curtain.
-    if (emptyHanded(friend) && !s.seat && !friend.lying && !inTub(friend)) return { friend, act: 'five' }
+    if (ready && emptyHanded(friend) && !s.seat && !inTub(friend)) return { friend, act: 'five' }
   }
   // One step up to them, so that the hands can meet. Never through a wall or a fence.
   function approach({ x, z }) {
@@ -84,11 +118,18 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
     }
   }
   function use(to = target()) {
-    if (!to) return
+    if (!to || s.strikeAge < strikeTime) return
     const { friend, act } = to
+    if (to.cancel) {
+      if (act === s.offer && partner(friend)) cancel()
+      return act
+    }
     if (act !== 'found' && act !== 'give' && act !== 'pour') approach(friend)
-    if (asks.includes(act)) {
+    if (greetings.includes(act)) {
       s.offer = act
+      s.offerTo = friend.slot
+      invited = visit(friend.slot)
+      drink = s.food
       left = offerTime
     } else if (act === 'found') {
       sign('found', friend.slot)
@@ -107,39 +148,65 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
     else give(friend.slot, to.k)
     return act
   }
-  // Both hands have met.
-  function met(act, with_) {
-    strike = strikeTime
-    s.offer ??= act
-    left = min(left || strikeTime, strikeTime)
-    sound(act === 'five' ? 'clap' : 'cheers', with_)
-    bag.unlock(act)
+  function cancel() {
+    if (greetings.includes(s.offer)) s.offer = null
+    s.offerTo = null
+    s.strikeAge = Infinity
+    s.strike = 0
+    invited = drink = null
+    left = 0
+  }
+  function waiting(p) {
+    if (!p || !partner(p) || !free() || !available(s) || !available(p) || !inReach(s, player, p)) return false
+    if (p.up && (p.up !== s.offer || !forMe(p))) return false
+    return s.offer === 'five' ? !heldItem(s) : s.food === drink && toast(p)
+  }
+  // The reliable sign may overtake the raised-hand pose. It must still
+  // match our own live invitation and the person we're reaching towards.
+  function met(act, friend) {
+    if (s.offer !== act || !greetings.includes(act) || s.strikeAge < strikeTime || !waiting(friend)) return false
+    if (!withinHands(s, player, friend, 1.6)) return false
+    s.strikeAge = 0
+    return true
   }
   function step(dt) {
     let moving = false
-    if (asks.includes(s.offer)) {
-      left -= dt
-      const near = friends().find(p => p.up === s.offer && hypot(p.x - s.x, p.z - s.z) < 2.4)
-      const still = free() && (s.offer === 'five' ? !heldItem(s) : drinks(s.food))
-      // One of the two says that it happened, so that it happens once.
-      if (near && still && !strike && left > strikeTime && near.slot > slot()) {
-        sign(s.offer, near.slot)
-        met(s.offer, near)
+    // Don't offer to answer a second time while their last hand is
+    // still up on a slower connection.
+    if (completed && !friends().some(p => p.slot === completed.slot && p.up === completed.act && visit(p.slot) === completed.visit))
+      completed = null
+    if (greetings.includes(s.offer)) {
+      const near = friends().find(partner)
+      if (s.strikeAge === Infinity) {
+        left -= dt
+        if (left <= 0 || !waiting(near)) cancel()
+        // Only the lower slot signals contact. Complete the gesture even
+        // if the partner lowers their hand a frame earlier.
+        else if (near.up === s.offer && near.slot > slot() && met(s.offer, near)) sign(s.offer, near.slot)
       }
-      if (left <= 0 || !still) s.offer = null
+      if (s.strikeAge < strikeTime) {
+        const before = s.strikeAge
+        s.strikeAge += dt
+        if (before < strikeTime / 2 && s.strikeAge >= strikeTime / 2 && near) {
+          sound(s.offer === 'five' ? 'clap' : 'cheers', near)
+          bag.unlock(s.offer)
+        }
+        if (s.strikeAge >= strikeTime) {
+          if (near?.up === s.offer) completed = { slot: near.slot, visit: invited, act: s.offer }
+          cancel()
+        } else s.strike = sin(Math.PI * s.strikeAge / strikeTime)
+      }
       moving = true
-    }
-    strike = max(0, strike - dt)
-    s.strike = strike ? sin(Math.PI * (1 - strike / strikeTime)) : 0
-    const up = asks.includes(s.offer) ? 1 : 0
+    } else if (s.offerTo != null) cancel()
+    const up = greetings.includes(s.offer) ? 1 : 0
     if (abs(up - s.raised) > .002) {
       s.raised += (up - s.raised) * (1 - Math.exp(-dt * 11))
       moving = true
     } else s.raised = up
     // An open palm in your own view, too.
-    if (s.offer === 'five' || (s.wave?.five && s.raised > .02)) s.wave = { five: true, lift: s.raised, swing: 0, slot: slot(), push: s.strike }
+    if (s.offer === 'five' || (s.wave?.five && s.raised > .02)) s.wave = { five: true, lift: s.raised, swing: 0, slot: slot(), push: s.strike, strikeAge: s.strikeAge }
     else if (s.wave?.five) s.wave = null
-    return moving || strike > 0
+    return moving
   }
-  return { target, use, met, step, approach, cancel() { s.offer = null } }
+  return { target, use, met, step, approach, cancel }
 }

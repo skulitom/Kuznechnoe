@@ -7,14 +7,14 @@ import { offerTime, palPlay, signs, strikeTime } from '../src/pals.js'
 import { pocket } from '../src/pocket.js'
 import { tossPlay } from '../src/toss.js'
 import { along, passes, readThing, writeThing } from '../src/tossPlan.js'
-import { position, readPosition } from '../src/walkParty.js'
+import { passOn, poseActions, position, readPosition } from '../src/walkParty.js'
 
 const shelf = () => {
   const kept = new Map()
   return { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) }
 }
 const walker = (x = 0, z = 0, yaw = 0) => ({ mode: 'walk', x, z, yaw, pitch: .1, jump: 0, crouch: 0, immersion: 0, season: 1, fov: 60, bob: 0, burs: 0, worn: [] })
-const player = { surface: () => 5, climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), wallAt: () => false, blockedAt: () => false, roofTop: () => -Infinity, waterAt: () => undefined, seatAction: () => undefined }
+const player = { surface: () => 5, climbing: false, onRoof: false, velocity: () => ({ x: 0, z: 0 }), wallAt: () => false, blockedAt: () => false, snowBlocked: () => false, roofTop: () => -Infinity, waterAt: () => undefined, seatAction: () => undefined }
 const friend = more => ({ slot: 1, x: 0, y: 5, z: -1.4, crouch: 0, burs: 0, ...more })
 
 test('pockets hold twenty different things and the backpack adds ten, and nobody loses anything', () => {
@@ -101,11 +101,11 @@ test('a whistle is blown again and again, and a thermos runs out of tea but stay
   assert.ok(!play.press(), 'nothing left to drink')
 })
 
-function pair(me = {}, other = {}) {
+function pair(me = {}, other = {}, options = {}) {
   const s = { ...walker(), ...me }, sent = [], offered = [], signed = [], met = [], others = [friend(other)], bag = pocket(() => {}, shelf)
   const drops = new Map()
   const tosses = tossPlay({ s, player, bag, rooms: null, hold: id => { s.food = id }, drops: () => drops, friends: () => others, send: item => { sent.push(item); return true } })
-  const pals = palPlay({ s, player, bag, friends: () => others, slot: () => 0, tosses: () => tosses, give: (...a) => offered.push(a), pour: slot => offered.push([slot, 'pour']), sign: (...a) => signed.push(a), sound: k => met.push(k), pick: () => { s.burs++ } })
+  const pals = palPlay({ s, player, bag, friends: () => others, slot: () => 0, tosses: () => tosses, give: (...a) => offered.push(a), pour: slot => offered.push([slot, 'pour']), sign: (...a) => signed.push(a), sound: k => met.push(k), pick: () => { s.burs++ }, ...options })
   return { s, bag, sent, offered, signed, met, others, pals, tosses }
 }
 
@@ -120,6 +120,7 @@ test('what is in the two hands decides what E does with a friend', () => {
   assert.ok(steps.length === 1 && Math.abs(steps[0].z + 1.3) < .01 && Math.abs(steps[0].x) < .01)
   // Through a shop window they only wave.
   Object.assign(player, { blockedAt: (x, z) => z < -.6 && z > -1 })
+  assert.equal(apart.pals.use(), 'five', 'lower the raised hand')
   assert.equal(apart.pals.use(), 'five')
   assert.equal(steps.length, 1)
   Object.assign(player, { blockedAt: () => false })
@@ -181,6 +182,138 @@ test('a high five needs both hands, and happens once', () => {
   assert.equal(s.offer, null)
   assert.equal(signed.length, 1)
   assert.ok(strikeTime < offerTime && signs.includes('five'))
+})
+
+test('a raised hand follows the chosen visit among a group, never a stranger in that slot', () => {
+  let chosen = {}
+  const { s, pals, signed, met, others } = pair({}, {}, { visit: slot => slot === 1 ? chosen : slot })
+  const other = friend({ slot: 2, x: .7, up: 'five', upTo: 0 })
+  others.unshift(other)
+  pals.use()
+  assert.equal(s.offerTo, 1)
+  pals.step(.2)
+  assert.equal(pals.met('five', other), false)
+  assert.equal(pals.met('clink', others[1]), false)
+  assert.deepEqual(signed, [])
+  others[1] = friend({ x: -.08 })
+  assert.ok(pals.target().cancel, 'new position, same visit')
+  chosen = {}
+  others[1] = friend({ up: 'five', upTo: 0 })
+  assert.ok(!pals.target().cancel)
+  pals.step(.3)
+  assert.equal(s.offerTo, null)
+  assert.deepEqual(met, [])
+  others[1].upTo = 2
+  assert.equal(pals.target(), undefined, 'the hand was raised for someone else')
+  delete others[1].upTo
+  assert.equal(pals.target(), undefined, 'unaddressed old gesture in a group')
+  others[1].upTo = 0
+  assert.ok(pals.target().back)
+  pals.use()
+  pals.step(.02)
+  assert.deepEqual(signed, [['five', 1]])
+})
+
+test('cancel, timeout, busy hands and separation all close the invitation', () => {
+  for (const stop of [
+    ({ pals }) => { assert.ok(pals.target().cancel); pals.use() },
+    ({ pals }) => pals.step(offerTime),
+    ({ s }) => { s.handoff = { k: 'roubles' } },
+    ({ s }) => { s.food = 'alenka' },
+    ({ others }) => { others[0].busy = 'bag' },
+    ({ others }) => { others[0].told = { x: 0, y: 5, z: -4 } },
+    ({ others }) => { others[0].upTo = 2; others[0].up = 'five' },
+    ({ others }) => { others.splice(0) },
+  ]) {
+    const game = pair()
+    const { s, pals, signed, met, others } = game, selected = others[0]
+    pals.use()
+    pals.step(.1)
+    stop(game)
+    pals.step(.02)
+    assert.equal(s.offer, null, String(stop))
+    assert.equal(s.offerTo, null)
+    assert.equal(pals.met('five', selected), false, 'a late reply cannot lift our hand')
+    pals.step(.5)
+    assert.deepEqual([signed, met], [[], []])
+  }
+})
+
+test('clink once as the glasses meet and finish lowering even if the other player is quicker', () => {
+  const game = pair({ food: 'buratino', foodLeft: 3, mealAge: Infinity }, { slot: 0, food: 'thermos', left: 2 }, { slot: () => 1 })
+  const { s, pals, met, signed, others } = game
+  pals.use()
+  assert.equal(s.offerTo, 0)
+  assert.equal(pals.target().cancel, true)
+  pals.step(offerTime - .1)
+  assert.ok(pals.met('clink', others[0]), 'the sign arrived before the pose')
+  assert.equal(pals.met('clink', others[0]), false)
+  pals.step(strikeTime / 2 - .01)
+  assert.equal(pals.target(), undefined)
+  assert.deepEqual(met, [])
+  pals.step(.011)
+  assert.deepEqual(met, ['cheers'])
+  assert.ok(s.strike > .99 && s.strikeAge > strikeTime / 2)
+  pals.step(strikeTime / 2)
+  assert.equal(s.offer, null)
+  assert.equal(s.strikeAge, Infinity)
+  assert.deepEqual(signed, [], 'only the lower slot announces the meeting')
+  assert.deepEqual([s.foodLeft, others[0].left], [3, 2])
+  for (const change of [{ foodLeft: 0 }, { mealAge: .2 }, { food: 'thermos' }]) {
+    Object.assign(s, { food: 'buratino', foodLeft: 3, mealAge: Infinity })
+    pals.use()
+    Object.assign(s, change)
+    pals.step(.04)
+    assert.equal(s.offer, null)
+  }
+})
+
+test('approach before touching and do not clap again while waiting for a late lowering pose', () => {
+  const { pals, others, signed, met } = pair({}, { z: -1.75, up: 'five', upTo: 0 }, { player: { ...player, stepTo() {} } })
+  pals.use()
+  pals.step(.2)
+  assert.deepEqual(signed, [])
+  others[0].z = -1.6
+  pals.step(.2)
+  assert.equal(signed.length, 1)
+  pals.step(.3)
+  assert.deepEqual(met, ['clap'])
+  assert.equal(pals.target(), undefined)
+  others[0].up = undefined
+  pals.step(.1)
+  assert.equal(pals.target().act, 'five')
+})
+
+test('a wall between the players stops their hands from meeting', () => {
+  const { pals, signed, met } = pair({}, { up: 'five', upTo: 0 }, { player: { ...player, snowBlocked: () => true } })
+  pals.use()
+  pals.step(.3)
+  assert.deepEqual([signed, met], [[], []])
+})
+
+test('both gestures carry their recipient through a relay and send an update on a change of mind', () => {
+  const s = walker(), changed = poseActions()
+  changed(s, player)
+  for (const offer of ['five', 'clink']) {
+    for (const offerTo of [0, 3, 1]) {
+      Object.assign(s, { offer, offerTo })
+      assert.ok(changed(s, player))
+      assert.ok(!changed(s, player))
+      const raw = JSON.stringify(position(s, player))
+      const pose = readPosition(passOn(raw))
+      assert.deepEqual([pose.up, pose.upTo], [offer, offerTo])
+    }
+  }
+  for (const upTo of [4, -1, .2, '0', null]) {
+    const pose = readPosition(JSON.stringify({ ...position(s, player), upTo }))
+    assert.equal(pose.up, undefined)
+    assert.equal(pose.upTo, undefined)
+  }
+  s.offer = 'hand'
+  assert.ok(changed(s, player))
+  assert.equal(position(s, player).upTo, undefined)
+  s.offer = null
+  assert.ok(changed(s, player))
 })
 
 test('things are handed over in one piece, and tea is poured from the thermos', () => {
