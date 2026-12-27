@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { passingPose } from './passing.js'
 import { speaking } from './speaking.js'
 import { walkerAttention } from './attention.js'
 import { restingGrip } from './restingGrip.js'
@@ -190,8 +191,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   const [left, right] = limbs
   const attention = walkerAttention(), adjust = restingGrip()
   const winter = winterIdle({ limbs, hips, chest, reachFor, attach, shadowed })
-  const voice = speaking()
-  let reaction, speech, restGrip, neck = 0
+  const voice = speaking(), giveRoom = passingPose()
+  let reaction, speech, brush, restGrip, neck = 0
   // Where a rope ends.
   root.userData.fists = [left.fist, right.fist]
   const cloth = [
@@ -1262,6 +1263,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       root.visible = false
       previous = reaction = speech = null
       voice.reset()
+      brush = giveRoom(0, null, null, false)
       neck = 0
       restGrip = adjust(0, null)
       attention.reset()
@@ -1462,11 +1464,21 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       hips.position.y = 0.1
       chest.rotation.x = (p.low ? -.86 : -.14) + (reduced ? 0 : .009 * Math.sin(1.75 * breath))
     }
+    // Draw the nearer shoulder back while the head keeps its bearing.
+    // Leave the feet, collision body and the other player's route alone.
+    brush = giveRoom(dt, p, around, attentive && onFeet && !busy && !p.torch && duck < .05 &&
+      !lowering && !winter.moving && !reaction?.flinch)
+    if (brush) {
+      chest.rotation.y += brush.yaw
+      chest.rotation.z += brush.lean
+      headTurn -= brush.yaw * .84
+      head.rotation.z -= brush.lean * .62
+    }
     if (reaction) {
       chest.rotation.y += .18 * reaction.yaw
       chest.rotation.x += .08 * reaction.flinch + .2 * reaction.nod
       chest.rotation.z += (slot % 2 ? .08 : -.08) * reaction.flinch
-      head.rotation.z = -.07 * reaction.flinch
+      head.rotation.z -= .07 * reaction.flinch
     }
     if (speech) head.rotation.z += speech.tilt
     if (exchange && !reduced) {
@@ -1534,7 +1546,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     if (pinch) pinch.visible = false
     if (second) second.visible = false
     winter.step(dt, slot, attentive && around.cold && onFeet && !busy && !p.torch && !lowering &&
-      duck < .05 && !p.warm && reaction?.kind !== 'hit', snow, gait.going)
+      duck < .05 && !p.warm && !brush && reaction?.kind !== 'hit', snow, gait.going)
     // The floor below a seat. From a high edge the legs dangle.
     let below = -.45
     if (seated && !rides && !cycling && !p.lying && around.ground) {
@@ -1637,6 +1649,12 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       for (const key in to) rest[key] += (to[key] - rest[key]) * quick
       arm.rotation.set(rest.x, rest.y, rest.z)
       fore.rotation.set(rest.bend, 0, 0)
+      if (brush && side * brush.lean > 0) {
+        // Let the far arm finish its swing, draw this elbow to the seam.
+        arm.rotation.x *= 1 - .62 * brush.tuck
+        arm.rotation.z -= side * .083 * brush.tuck
+        fore.rotation.x += .4 * brush.tuck
+      }
       arm.position.x = side * (p.woken ? .165 : shoulderX)
       arm.position.z = p.woken ? -.064 : 0
       arm.position.y = shoulderY + .048 * (reaction?.flinch ?? 0) + (reduced ? 0 : .003 * Math.sin(1.75 * breath))
@@ -1863,7 +1881,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   return { root, chest, head, limbs, face: view.face, view, update, touch, wear, fluff, dust, reachFor,
     notice: attention.notice, say: voice.say,
     get warming() { return winter.moving },
-    get reacting() { return !!(reaction || speech || neck || restGrip || winter.moving) },
+    get reacting() { return !!(reaction || speech || brush || neck || restGrip || winter.moving) },
     // Where the light in their hand comes out.
     lamp: () => shining && root.visible ? shining.children[0].userData.lens.localToWorld(lens.set(0, .0905, 0)) : null,
     // `force` is 0 for a gentle toss and 1 for all their strength.
