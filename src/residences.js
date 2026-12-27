@@ -26,6 +26,7 @@ import { windowAspect } from './windowShadows.js'
 import { balconyDetails } from './balconyDetails.js'
 import { railHip as stationHips } from './eastLayout.js'
 import { eastHomes, easternHeights } from './eastHomes.js'
+import { gagarinaEntries } from './gagarinaEntries.js'
 import { courts } from './courts.js'
 import { westHomes } from './westHomes.js'
 import { paving } from './paving.js'
@@ -342,6 +343,7 @@ export function residences({
           gaps,
         })
       ) {
+        if (id === 166152622) gagarinaEntries({ L, angle, doors, box, image, shadow, numberTile: atlas.ids.get(id) })
         openUp()
         continue
       }
