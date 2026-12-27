@@ -3456,3 +3456,23 @@ test('a room is furnished in the pauses of the walk before its turn, or at once 
     assert.ok(shelves > walls + 1 && goods > shelves + 1, 'others get a turn between two steps')
   }
 })
+
+test('a medium street and its snow share the same cuts while a compact mesh stays whole', () => {
+  const scene = new T.Scene(), position = new Float32Array(12000 * 9)
+  for (let i = 0; i < position.length; i += 9) {
+    const x = i % 2 ? 600 : 0
+    position.set([x, 0, 0, x + 1, 0, 0, x, 0, 1], i)
+  }
+  const surface = new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(position, 3))
+  const street = new T.Mesh(surface), snow = new T.Mesh(surface)
+  const compact = new T.Mesh(surface.clone().scale(.1, 1, 1))
+  scene.add(street, snow, compact)
+  assert.equal(cullCells(scene), 2)
+  assert.equal(compact.children.length, 0)
+  assert.equal(street.children.length, 1)
+  assert.equal(street.children[0].geometry, snow.children[0].geometry)
+  for (const part of [street, street.children[0]]) {
+    assert.equal(part.geometry.index.count, 6000 * 3)
+    assert.ok(part.geometry.boundingSphere.radius < 1)
+  }
+})

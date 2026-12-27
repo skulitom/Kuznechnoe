@@ -110,7 +110,8 @@ function attach(mesh, piece) {
 
 // Many surfaces of one material span the whole town. Share their vertex
 // buffers, but let the camera and the shadow pass reject one piece at a time.
-export function cullCells(scene, least = 18000, reach = 110) {
+const streetFaces = 8000
+export function cullCells(scene, least = streetFaces, reach = 110) {
   const owners = new Map()
   scene.traverse(object => {
     if (!object.geometry) return
@@ -132,7 +133,10 @@ export function cullCells(scene, least = 18000, reach = 110) {
     const span = geometry.userData.cellSpan
     if (!span && geometry.boundingSphere && !(geometry.boundingSphere.radius > reach)) continue
     const index = geometry.index?.array ?? sequence(count)
-    const cells = faceCells(position, index, stride, undefined, span)
+    // A single 24k-face leaf can cover several streets. Limit the
+    // triangles revealed together at a corner, but keep dense, compact
+    // stands with an explicit span on their own budget.
+    const cells = faceCells(position, index, stride, span ? undefined : streetFaces, span)
     if (cells.length < 2) {
       geometry.boundingSphere ??= sphereAround(position)
       continue
@@ -141,7 +145,7 @@ export function cullCells(scene, least = 18000, reach = 110) {
       const piece = i ? new T.BufferGeometry() : geometry
       if (i) for (const [name, value] of Object.entries(geometry.attributes)) piece.setAttribute(name, value)
       piece.setIndex(new T.BufferAttribute(position.count > 65535 ? part : new Uint16Array(part), 1))
-      piece.boundingBox = measure(piece)
+      piece.boundingBox = measure(piece, 3 * 512)
       piece.boundingSphere = piece.boundingBox.getBoundingSphere(new T.Sphere())
       // Leave room for raised winter surfaces and decals.
       const box = piece.boundingBox.clone().expandByScalar(0.5)
