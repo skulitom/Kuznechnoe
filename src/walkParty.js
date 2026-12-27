@@ -335,12 +335,19 @@ export function readPosition(raw, short) {
   if ([1, 2, 3].includes(p.sore)) pose.sore = p.sore
   if (p.onShoulders) pose.onShoulders = true
   if (p.flip) pose.flip = p.flip
-  if (Number.isInteger(p.t) && inside(p.t, 0, 99999)) pose.t = p.t
+  if (Number.isInteger(p.t) && inside(p.t, 0, 99999)) {
+    pose.t = p.t
+    if (Number.isInteger(p.o) && inside(p.o, 1, 65535)) pose.o = p.o
+  }
   return pose
 }
 // When a step was taken, in milliseconds by the walker’s own clock. Friends draw it from that as
 // evenly as it was walked. It is no part of the pose: who stands still says nothing new.
-const stamped = (pose, t) => fitPose(t === undefined ? pose : pose.slice(0, -1) + ',"t":' + t + '}')
+// Two actions in the same animation frame can arrive in either order.
+// Only those extra changes need a tie breaker. Keep the actual frame time
+// for interpolation, including when the page is no longer drawing.
+const stamped = (pose, t, order) => fitPose(t === undefined ? pose :
+  pose.slice(0, -1) + (order ? ',"o":' + order : '') + ',"t":' + t + '}')
 // Most steps are taken upright and on dry ground. Saying so would fill more than half of them.
 const usual = { crouch: 0, depth: 0, upper: false, roof: false, jumping: false, swimming: false, climbing: false }
 const needless = new RegExp(`,"(${Object.keys(usual).join('|')})":(0|false)(?=[,}])`, 'g')
@@ -350,13 +357,14 @@ export const shorten = step => step.replace(needless, '')
 export const fitPose = raw => raw.length <= 420 ? raw : shorten(raw).replace('{', '{"q":1,')
 // Steps can overtake each other. Their clock starts anew every 100 seconds, so after a long rest, or
 // after a cut that a link may survive for 75, it would take new ones for old.
-const overtaken = (t, last, now) => !!last && t !== last.t && now - last.at < 20000 && (last.t - t + 100000) % 100000 < 20000
+const overtaken = (t, order, last, now) => !!last && now - last.at < 20000 &&
+  (t === last.t ? order < last.order : (last.t - t + 100000) % 100000 < 20000)
 
 // What a host passes on to the others: only what has been checked, but written the way it
 // came. Otherwise they would not see what somebody holds.
 export function passOn(raw, pose = readPosition(raw)) {
   if (!pose) return
-  const sent = JSON.parse(raw), { fish, bend, floatX, floatZ, sparkler, reaching, t, breakfast, breakfastDay,
+  const sent = JSON.parse(raw), { fish, bend, floatX, floatZ, sparkler, reaching, t, o, breakfast, breakfastDay,
     tapes, gear, shoes, gloves, gaiters, padded, ...out } = pose
   const g = gearMark(pose)
   if (g) out.g = g
@@ -510,7 +518,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     const link = room.links.get(0)
     if (!link?.ready || !(sure ? link.conn.open : canSend(link.conn))) return false
     // Send the current feet position first, even between regular pose ticks.
-    link.conn.send(stamped(JSON.stringify(sample()), time()))
+    sendPose(link, JSON.stringify(sample()), Date.now())
     link.conn.send(message)
     return true
   }
@@ -518,7 +526,10 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
   const time = () => clock && Math.round(clock()) % 100000
   // A hasty step may get lost, except for the first.
   function sendPose(link, message, now, hasty) {
-    const step = stamped(message, link.stamp = time())
+    const frame = time()
+    link.sentOrder = frame == null || frame !== link.stamp ? 0 : link.sentOrder + Number(message !== link.lastPose)
+    link.stamp = frame
+    const step = stamped(message, frame, link.sentOrder)
     link.unsure = hasty && link.lastPose !== undefined && !!link.conn.hurry?.(shorten(step))
     if (!link.unsure) link.conn.send(step)
     link.lastSend = now
@@ -531,7 +542,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
       link.sendConditions = false
     } else if (!r.host && r.edits) {
       // A newly fitted part can take effect before the next movement tick.
-      if (story()) link.conn.send(stamped(JSON.stringify(sample()), time()))
+      if (story()) sendPose(link, JSON.stringify(sample()), Date.now())
       link.conn.send('sky ' + JSON.stringify(r.edits))
       r.edits = null
     }
@@ -809,10 +820,14 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
     }
     // A step goes on in the way it came. If the last one before a rest may have got lost, it comes
     // again, and goes on again.
-    function relay(recipient, { id, step, t, hasty }) {
+    function relay(recipient, { id, step, t, order, hasty }) {
       const last = recipient.sent.get(id), now = Date.now()
-      if (last?.step === step && (last.sure || hasty)) return
-      const text = 'from ' + id + ' ' + stamped(step, t), sure = !hasty || !last || !recipient.conn.hurry?.(shorten(text))
+      if (last?.step === step) {
+        if (last.sure || hasty && now - last.at < 200) return
+        // Confirm the last hop even if the sender's tab stopped ticking.
+        hasty = false
+      }
+      const text = 'from ' + id + ' ' + stamped(step, t, order), sure = !hasty || !last || !recipient.conn.hurry?.(shorten(text))
       // Without a channel for steps every second one is enough, and pump sends the last.
       if (sure && hasty && last && now - last.at < 29) return
       if (sure) recipient.conn.send(text)
@@ -1257,7 +1272,7 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
               // Give every recipient the same checked pose before the mark.
               for (const other of r.links.values()) {
                 if (other !== link && other.ready && other.conn.open)
-                  relay(other, { id: source, step: link.step, t: link.t, hasty: false })
+                  relay(other, { id: source, step: link.step, t: link.t, order: link.order, hasty: false })
               }
             }
             broadcast('rally ' + (at ? JSON.stringify(at) : 'off'), source, true)
@@ -1436,18 +1451,20 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         const step = host && passOn(data, pose)
         // What they do is judged by where they were when they did it, which comes in order.
         if (host && !hasty) link.pose = step
-        const now = Date.now()
+        const now = Date.now(), order = pose.o ?? 0
+        if (order) delete pose.o
         const last = link.times.get(source)
-        if (overtaken(pose.t, last, now)) return
-        // A page in another tab says the same again and again, with a clock that stands still.
-        if (!last || last.t !== pose.t || now - last.at >= 100000) link.times.set(source, { t: pose.t, at: now })
+        if (overtaken(pose.t, order, last, now)) return
+        // Don't extend the ordering window on a paused frame's heartbeat.
+        if (!last || last.t !== pose.t || last.order !== order || now - last.at >= 100000)
+          link.times.set(source, { t: pose.t, order, at: now })
         if (!host && source) return show(pose, false, source)
         link.lastSeen = Date.now()
         const first = !link.ready
         link.ready = true
         if (!host && first) r.things = null
         if (host) {
-          Object.assign(link, { step, t: pose.t, hasty, dial: pose.dial })
+          Object.assign(link, { step, t: pose.t, order, hasty, dial: pose.dial })
           // A guest has already waited for its own movement tick. Forward
           // the first change in this interval without waiting a second time.
           // If a step was followed by a jump or hand change, relay it too.
@@ -1593,7 +1610,8 @@ export function walkParty({ makePeer, loadPeer, sample, receive, removed, change
         // for the last step, in case it got lost.
         // Between two pictures of a slow page nobody has stopped or moved on, only turned perhaps.
         const same = link.stamp !== undefined && time() === link.stamp
-        if (message === link.lastPose ? now - link.lastSend > (link.unsure && !same ? 100 : 1900) : !(now - link.stepped < 36)) {
+        const repeat = link.unsure ? same ? 200 : 100 : 1900
+        if (message === link.lastPose ? now - link.lastSend >= repeat : !(now - link.stepped < 36)) {
           sendPose(link, message, now)
           if (!same) link.stepped = now
         }

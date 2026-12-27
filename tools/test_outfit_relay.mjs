@@ -4,7 +4,7 @@ import { heldItem } from '../src/pocket.js'
 import { deckId } from '../src/tapeList.js'
 import { poseActions, position, walkParty } from '../src/walkParty.js'
 import { walkPeer } from '../src/walkPeer.js'
-import { internet, until } from './coopNetwork.mjs'
+import { internet, until, wait } from './coopNetwork.mjs'
 import { ownTime } from './ownTime.mjs'
 
 const { test } = ownTime()
@@ -19,7 +19,7 @@ function page(net, name, initial) {
   const me = { seen: new Map() }
   me.party = walkParty({
     makePeer: (id, pass, lead) => walkPeer(Peer, id, pass, { Socket, ...lead }),
-    clock: Date.now, sample: () => position(s, player),
+    clock: () => me.frame ?? Date.now(), sample: () => position(s, player),
     changed(state, code) { if (code) me.code = code },
     onWays(ways) { me.ways = ways },
     onThrow(origin, slot) { me.thrown = { origin, slot } },
@@ -135,4 +135,45 @@ for (const server of [false, true]) test(`four players see each other's clothes 
     net.close()
     play('explore')
   }
+})
+
+// A movement frame and an inventory click can share the same browser
+// timestamp. WebRTC is free to deliver the click before that frame.
+for (const hop of ['guest', 'host']) test(`delayed movement from the ${hop} cannot undo a same-frame item change`, async t => {
+  const net = internet(), host = page(net, 'host'), guest = page(net, 'guest'), friend = page(net, 'friend')
+  t.after(() => {
+    for (const p of [host, guest, friend]) p.party.leave()
+    net.close()
+  })
+  host.party.start()
+  await until(() => host.code)
+  guest.party.start(host.code)
+  await until(() => host.seen.size === 1)
+  friend.party.start(host.code)
+  await until(() => friend.seen.size === 2)
+  await wait(100)
+  const slot = guest.party.slot, delayed = []
+  net.lost = (text, who) => {
+    if (who !== hop || !text.includes('"x":1125,') || text.includes('"hat"')) return false
+    delayed.push(text)
+    return true
+  }
+  guest.frame = Date.now()
+  guest.change({ x: 1125 })
+  guest.change({ hat: 'cap' })
+  await until(() => friend.seen.get(slot)?.hat === 'cap')
+  assert.equal(delayed.length, 1)
+  const to = hop === 'guest' ? 'host' : 'friend'
+  const wire = [...net.wires].find(w => w.open && w.owner === to && w.other.owner === hop)
+  wire.steps.onmessage({ data: delayed[0] })
+  await wait(10)
+  for (const viewer of [host, friend]) sees(viewer, guest, { x: 1125, hat: 'cap' })
+
+  // The final change can be the last frame rendered before a tab hides.
+  // Even losing both quick hops must not leave the old hat until the idle heartbeat.
+  await wait(100)
+  net.lost = () => true
+  guest.change({ hat: null, gear: { neck: 'whistle' } })
+  await wait(280)
+  for (const viewer of [host, friend]) sees(viewer, guest, { x: 1125, hat: null, gear: { neck: 'whistle' } })
 })
