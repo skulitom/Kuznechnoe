@@ -10,12 +10,13 @@ import { readHeights } from './townData.mjs'
 
 const H = sampler(readHeights()), Batch = batchesFor(H)
 const scene = new Scene(), props = streetProps(scene, H, []), finish = props.beginBatch()
-const gravel = new Batch(), other = new Batch()
+const gravel = new Batch(), solid = new Batch(), other = new Batch()
 gagarinaCourt({
-  ...props, H, gravel, solid: other, asphalt: other, apron: other, footway: other,
+  ...props, H, gravel, solid, asphalt: other, apron: other, footway: other,
   data: { buildings: [] }, strip() {}, roadLookup: { blocked: () => true },
 })
 finish()
+solid.finish(scene)
 const sand = gravel.finish(scene)
 
 function top([x, z], expected, object = scene) {
@@ -43,5 +44,17 @@ test('each end of the monkey bars has its own footing under a level rail', () =>
     top(p, H(bars.x, bars.z) + 2.014)
     // Look down outside the hanging rungs.
     top(bars.point(u, Math.sign(w) * .552), H(...p) + .082)
+  }
+})
+
+test('the yellow slide legs reach the slope without breaking through the chute', () => {
+  const slide = site(988.46, -59.01, 4.37, 1.22, 1.14), base = H(slide.x, slide.z)
+  for (const side of [-1, 1]) {
+    const [x, z] = slide.point(2.27, side * .328)
+    const ray = new Raycaster(new Vector3(x - .2, H(x, z) + .01, z), new Vector3(1, 0, 0), 0, .2)
+    assert.ok(ray.intersectObject(scene).length)
+    // The downhill edge of the crossbar is the tightest fit.
+    for (const u of [2.27, 2.3128])
+      top(slide.point(u, side * .328), base + .692 - (u - 1.995) * .301 / .517)
   }
 })

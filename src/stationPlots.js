@@ -1,4 +1,5 @@
 import { stationSlide, swingSeats } from './playgroundPlan.js'
+import { slideChute, slideSteps } from './slideModel.js'
 import * as T from 'three'
 import { gardenAngle, gardenPoint, gardenRoofs, gardenFences, gardenTracks, playYard, stationPaths, yardPoles, washingLines } from './stationGardens.js'
 import { railCottages } from './railCottages.js'
@@ -492,32 +493,26 @@ export function growStationGardens({ H, plants, roadLookup, strip, gravel }) {
 
 export function playground({ H, frame, rod, solid, strip, gravel }, slideSite, swingSite, hoopSite) {
   const mount = ({ xz, angle }) => {
-    const y = H(...xz)
-    const { local: p, box } = frame(xz[0], y, xz[1], angle)
-    function ground(x, z) {
-      const a = p(x, 0, z)
-      a.y = H(a.x, a.z) - 0.08
-      return a
-    }
-    return { p, box, ground }
+    return frame(xz[0], H(...xz), xz[1], angle)
   }
   const red = 0x994e37, ochre = 0xd2a03f, steel = 0x645f54
-  // Small steel slide with a ladder and a lip that levels out at the foot.
-  const { p, box, ground } = mount(slideSite)
-  box(...stationSlide.deck, ochre)
-  for (const rung of stationSlide.steps) box(...rung, 0x706a59)
-  for (const k of [-0.37, 0.37]) {
-    rod(ground(-1.85, k), p(-1.23, 1.86, k), 0.039, red)
-    rod(ground(-0.79, k), p(-0.79, 1.86, k), 0.039, red)
-    rod(p(-1.23, 1.86, k), p(-0.79, 1.86, k), 0.037, ochre)
-    rod(ground(1.27, k), p(1.27, 0.3, k), 0.035, red)
+  // Run the ladder through the tread ends on the same incline at both
+  // sites. Only the buried length varies with the ground.
+  const slide = mount(slideSite), { local: p, box, on } = slide
+  slideSteps(stationSlide, box, ochre, 0x706a59, 0x9a9079)
+  for (const z of [-stationSlide.side, stationSlide.side]) {
+    const y = on(-1.85, -.08, z).y - p(0, 0, 0).y
+    rod(p(-1.85 + y / 3, y, z), p(-1.23, 1.86, z), .039, red)
+    rod(on(-.79, -.08, z), p(-.79, 1.86, z), .039, red)
+    rod(p(-1.25, 1.86, z), p(-.77, 1.86, z), .037, ochre)
+    rod(p(-1.49, 1.08, z), p(-.79, .75, z), .02, red)
+    for (const x of [-1.23, -.79]) {
+      rod(p(x, 1.86, z - .045), p(x, 1.86, z + .045), .022, steel)
+    }
   }
-  const { chute: profile, half } = stationSlide
-  for (let i = 1; i < profile.length; i++) {
-    const [a, h] = profile[i - 1], [b, y] = profile[i]
-    solid.face([p(a,h,-half), p(a,h,half), p(b,y,half), p(b,y,-half)], 0xb3b2a9)
-    for (const k of [-half, half]) rod(p(a, h + 0.035, k), p(b, y + 0.035, k), 0.056, red)
-  }
+  slideChute(stationSlide, slide, solid, rod, 1.27, {
+    bed: 0xc3c5bf, shoulder: 0x999b93, side: 0x873e2e, lip: 0xb76342, frame: red,
+  })
 
   const swing = mount(swingSite)
   const iron = 0x46423d, zinc = 0x999181
@@ -525,9 +520,9 @@ export function playground({ H, frame, rod, solid, strip, gravel }, slideSite, s
   for (const x of [-1.32, 1.32]) {
     // On the steeper plot the feet differ in height by 30 cm. Join the
     // spreader to the actual legs while keeping the bar and seats level.
-    const apex = swing.p(x, 2.23, 0)
+    const apex = swing.local(x, 2.23, 0)
     const ends = [-.69, .69].map(z => {
-      const foot = swing.ground(x, z)
+      const foot = swing.on(x, -.08, z)
       rod(foot, apex, .047, steel)
       return foot.clone().lerp(apex, 1 - 1.3 / (apex.y - foot.y))
     })
@@ -542,19 +537,19 @@ export function playground({ H, frame, rod, solid, strip, gravel }, slideSite, s
       swing.box(seat, .4835, i * .106, .56, .048, .098, [0xc78b34, ochre, 0xdba547][i + 1])
     for (const x of [seat - .24, seat + .24]) {
       swing.box(x, .446, 0, .052, .027, .293, iron)
-      const joint = swing.p(x, .706, 0)
+      const joint = swing.local(x, .706, 0)
       for (const s of [-1, 1]) {
-        const toe = swing.p(x, .506, s * .117)
+        const toe = swing.local(x, .506, s * .117)
         swing.box(x, .505, s * .117, .047, .014, .047, steel)
         rod(toe, joint, .011, steel)
       }
-      rod(swing.p(x, .67, 0), swing.p(x, .74, 0), .024, red)
-      rod(joint, swing.p(x, 2.116, 0), .016, iron)
+      rod(swing.local(x, .67, 0), swing.local(x, .74, 0), .024, red)
+      rod(joint, swing.local(x, 2.116, 0), .016, iron)
       swing.box(x, 2.194, 0, .069, .196, .13, steel)
-      rod(swing.p(x - .05, 2.116, 0), swing.p(x + .05, 2.116, 0), .032, zinc)
+      rod(swing.local(x - .05, 2.116, 0), swing.local(x + .05, 2.116, 0), .032, zinc)
     }
     const line = [-1, 1].map(z => {
-      const q = swing.p(seat, 0, z)
+      const q = swing.local(seat, 0, z)
       return [q.x, q.z]
     })
     strip(gravel, line, .73, .027, 0x91775e, 2)
@@ -570,14 +565,14 @@ export function playground({ H, frame, rod, solid, strip, gravel }, slideSite, s
     hoop.box(s * .29, 2.88, .148, .034, .387, .004, 0xd9ccae)
     hoop.box(0, 2.88 + s * .21, .148, .614, .033, .004, 0xd9ccae)
     hoop.box(0, 2.92 + s * .278, .034, .96, .05, .044, steel)
-    rod(hoop.p(0, 2.29, 0), hoop.p(s * .439, 2.64, .03), .022, steel)
+    rod(hoop.local(0, 2.29, 0), hoop.local(s * .439, 2.64, .03), .022, steel)
     for (const y of [2.642, 3.198])
-      rod(hoop.p(s * .439, y, .14), hoop.p(s * .439, y, .158), .019, zinc)
+      rod(hoop.local(s * .439, y, .14), hoop.local(s * .439, y, .158), .019, zinc)
   }
   hoop.box(0, 2.632, .165, .176, .148, .04, red)
   for (const x of [-.059, .059])
-    rod(hoop.p(x, 2.586, .18), hoop.p(x, 2.68, .228), .014, red)
-  basket(hoop.p, solid, red)
+    rod(hoop.local(x, 2.586, .18), hoop.local(x, 2.68, .228), .014, red)
+  basket(hoop.local, solid, red)
 }
 
 // One continuous rolled ring. Share vertices across the bends so the

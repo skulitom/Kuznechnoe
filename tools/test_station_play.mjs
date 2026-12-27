@@ -48,3 +48,10 @@ test('both baskets have a continuous rim and a clear path through the net', () =
   // The braces and swing fixtures must not register as new street poles.
   assert.equal(posts.length, 2 * 4)
 })
+
+test('the steel slides meet the deck and keep the worn lane above the crossbar', () => {
+  for (const site of [playYard[0], playYard[3]]) {
+    for (const [u, y] of [[-1.08, 1.3175], [-.76, 1.32], [.325, .8], [1.27, .31576], [1.87, .22056]])
+      assert.ok(Math.abs(2 - below(site, u, 2, 0, 2) - y) < .001)
+  }
+})

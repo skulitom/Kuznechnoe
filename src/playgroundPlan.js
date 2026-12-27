@@ -18,7 +18,7 @@ export const stationSlide = {
   rail: [[-1.85, 0], [-1.23, 1.899], [-.79, 1.899]], side: .37,
 }
 
-function profile(points, u) {
+export function slideProfile(points, u) {
   if (u <= points[0][0]) return points[0][1]
   for (let i = 1; i < points.length; i++) {
     const [a, h] = points[i - 1], [b, y] = points[i]
@@ -41,7 +41,7 @@ export function slideLandings([x, z, a], { deck, steps, chute, half, rim, rail, 
   // A single surface prevents the foot margin from spanning multiple narrow rungs.
   add([...edge(-1), ...edge(1).reverse()], (X, Z) => {
     const u = along(X, Z), v = (Z - z) * c - (X - x) * s
-    if (u >= last) return base + profile(chute, u) + (Math.abs(v) >= half - .03 ? rim : 0)
+    if (u >= last) return base + slideProfile(chute, u) + (Math.abs(v) >= half - .03 ? rim : 0)
     if (u >= first) return base + deck[1] + deck[4] / 2
     const i = Math.round((u - steps[0][0]) / (steps[1][0] - steps[0][0]))
     const rung = steps[Math.max(0, Math.min(steps.length - 1, i))]
@@ -50,7 +50,7 @@ export function slideLandings([x, z, a], { deck, steps, chute, half, rim, rail, 
   const lo = rail[0][0], hi = rail.at(-1)[0]
   for (const v of [-side, side]) {
     const railSite = site(...point((lo + hi) / 2, v), hi - lo, .08, a)
-    add(railSite.ring, (X, Z) => base + profile(rail, along(X, Z)))
+    add(railSite.ring, (X, Z) => base + slideProfile(rail, along(X, Z)))
   }
 }
 

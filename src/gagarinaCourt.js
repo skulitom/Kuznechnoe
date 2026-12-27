@@ -1,6 +1,7 @@
 import { Color } from 'three'
 import { site } from './allotmentPlan.js'
 import { courtSlide, slideLandings } from './playgroundPlan.js'
+import { slideChute, slideSteps } from './slideModel.js'
 import { paving } from './paving.js'
 import { elevations } from './frontage.js'
 import { forkRim } from './gagarinaFork.js'
@@ -378,32 +379,29 @@ export function gagarinaCourt({
   patch(gravel, play, 0.041, 0xd6b479, 4.45)
   // Yellow slide with rolled sides, a small deck and rung ladder.
   {
-    const { box, local } = base(slide)
+    const stand = base(slide), { box, local, on } = stand
     const beam = (a, b, r, c) => rod(local(...a), local(...b), r, c)
-    const face = (v, w, y, h, c) =>
-      solid.face([local(v[0], v[1], y), local(w[0], w[1], y), local(w[0], w[1], h), local(v[0], v[1], h)], c)
+    slideSteps(courtSlide, box, 0x845936, amber, 0xf2c451)
     for (const s of [-1, 1]) {
-      for (const a of [-0.67, 0.43]) box(a, 1.021, s * 0.5, 0.088, 2.416, 0.088, green)
-      beam([-0.67, 2.18, s * 0.5], [0.43, 2.18, s * 0.5], 0.036, red)
-      for (let j = 0; j < 6; j++) box(-0.582 + j * 0.178, 1.876, s * 0.5, 0.081, 0.546, 0.048, amber)
-      beam([-1.341, 0.014, s * 0.413], [-0.71, 1.49, s * 0.413], 0.048, green)
-      beam([-0.73, 2.18, s * 0.488], [-1.389, 0.79, s * 0.488], 0.033, red)
-      beam([-1.389, 0.79, s * 0.488], [-1.285, 0.12, s * 0.414], 0.03, red)
-      beam([2.27, 0.01, s * 0.328], [2.27, 0.543, s * 0.328], 0.041, green)
-    }
-    box(...courtSlide.deck, 0x845936)
-    for (const rung of courtSlide.steps) box(...rung, amber)
-    const { chute, half } = courtSlide
-    for (let j = 1; j < chute.length; j++) {
-      const p = chute[j - 1],
-        q = chute[j]
-      face(p, q, -half, half, 0xf3c648)
-      for (const s of [-half, half]) {
-        const tip = ([u, y]) => local(u, y + 0.18, s)
-        solid.face([local(...p, s), local(...q, s), tip(q), tip(p)], amber)
-        rod(tip(p), tip(q), 0.026, amber)
+      const z = s * courtSlide.side
+      for (const a of [-.67, .43]) {
+        box(a, 1.011, z, .088, 2.396, .088, green)
+        box(a, 2.218, z, .098, .022, .098, metal)
+        for (const h of [1.52, 2.18])
+          beam([a, h, z], [a, h, s * .556], .018, metal)
       }
+      beam([-.67, 2.18, z], [.43, 2.18, z], .036, red)
+      box(-.12, 1.6, z, 1.03, .06, .071, green)
+      for (let j = 0; j < 6; j++) box(-.565 + j * .178, 1.89, z, .081, .542, .048, amber)
+      const stair = s * .413, grip = s * .488
+      rod(on(-1.341, -.08, stair), local(-.71, 1.49, stair), .048, green)
+      beam([-.696, 2.18, grip], [-1.389, .79, grip], .033, red)
+      beam([-1.389, .805, grip], [-1.285, .12, s * .463], .03, red)
+      beam([-.66, .96, z], [.26, 1.49, z], .024, green)
     }
+    slideChute(courtSlide, stand, solid, rod, 2.27, {
+      bed: 0xf3c648, shoulder: 0xe7af29, side: 0xd6981c, lip: 0xf5ca52, frame: green,
+    })
   }
   {
     const { box, local } = base(frameBars)
