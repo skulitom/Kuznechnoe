@@ -46,13 +46,28 @@ function entrance(u, finish, before, after) {
   }))
   return { front, steps }
 }
+// No. 6А has an open entry on the left and an enclosed bay on the right.
+// Heights are relative to the house, including over the sloping bank.
+function boardPorch(l, r, deep) {
+  const open = l + 1.2
+  return {
+    l, r, deep, high: 2.15, rise: .95, door: 'steel',
+    open, entry: (l + open) / 2, floor: .008,
+    posts: [[l, deep], [open, deep], [r, deep], [l, .05]], postWidth: .1,
+    rail: { width: .14, depth: deep + .13, top: .96 },
+    treads: [0, 1].map(i => ({
+      mid: deep + .17 + .33 * i, y: -.15 * (1 + i), width: 1.34, depth: .35, thickness: .035, lip: .02,
+    })),
+    stake: { u: r + 5.4, w: 1.5, radius: .035 },
+  }
+}
 export const longHouses = [
   // 6А. The southern half is ochre, the northern half whitish. A board porch near the south end.
   {
     ...place(171779346, 94.7, 33.9, 9.3, 19.7, 21.8, 12.2, 26.36), eaves: 2.95, ridge: 5.75, coat: [[0, 11.2, cream], [11.2, 21.8, ochre]], ends: [ochre, cream], back: ochre,
     front: [...row(1.1, 9.1, 4, 1.05, 'brown'), ...row(12.1, 15, 2, 1.05, 'brown'), [20.3, 21.2, 1.05, 2.2, 'brown']],
     right: [[8.2, 9.05, 1, 2.05, 'brown']], left: [[5.4, 6.4, .95, 2.2, 'white']], rear: row(1.6, 19, 6, 1.05, 'white'),
-    porch: { l: 15.6, r: 18.4, deep: 2.3, high: 2.15, rise: .95, door: 'steel' }, skirt: true, pipe: [12.6, .9], chimneys: [], moss: .08,
+    porch: boardPorch(15.6, 18.4, 2.3), skirt: true, pipe: [12.6, .9], chimneys: [], moss: .08,
   },
   // 8. Cream plaster, white windows and a mossy roof. The red door is in the south end.
   {
@@ -104,6 +119,20 @@ const annexRing = h => {
   return [[u, w], [U, w], [U, W], [u, W]].map(p => h.at(...p))
 }
 const porchRing = ({ at, porch: { l, r, deep } }) => [[l, 0], [r, 0], [r, deep], [l, deep]].map(p => at(...p))
+function porchObstacles({ at, base, a, porch }) {
+  const { l, r, deep, open, entry, floor, posts, postWidth, rail, treads, stake } = porch
+  const footprint = (u, w, width, depth) => site(...at(u, w), width, depth, a).ring
+  return [
+    { ring: footprint((open + r) / 2, deep / 2, r - open, deep) },
+    ...posts.map(([u, w]) => ({ ring: footprint(u, w, postWidth, postWidth) })),
+    { ring: footprint(l, deep / 2, rail.width, rail.depth), top: () => base + rail.top },
+    { ring: footprint(entry, deep / 2, open - l, deep), top: () => base + floor },
+    ...treads.map(({ mid, y, width, depth, thickness, lip }) => ({
+      ring: footprint(entry, mid + lip, width, depth), top: () => base + y + thickness / 2,
+    })),
+    { ring: footprint(stake.u, stake.w, 2 * stake.radius, 2 * stake.radius) },
+  ]
+}
 
 // ----- Cottages and sheds on the plots -----
 // The same table as on Zelyonaya. Footprints that are not plain rectangles on the map get one here.
@@ -335,7 +364,8 @@ export function southObstacles() {
   }))
   return [
     ...strips, ...roadSheds.map(({ ring }) => ({ ring })), ...roadUnmapped.map(([, ring]) => ({ ring })),
-    ...longHouses.flatMap(h => [h.annex && { ring: annexRing(h) }, h.porch && { ring: porchRing(h) }].filter(Boolean)),
+    ...longHouses.filter(h => h.annex).map(h => ({ ring: annexRing(h) })),
+    ...longHouses.filter(h => h.porch).flatMap(porchObstacles),
     ...longHouses.flatMap(h => (h.steps ?? []).map(({ l, r, from, to, y }) => ({
       ring: [h.at(l, from), h.at(r, from), h.at(r, to), h.at(l, to)], top: () => h.base + y,
     }))),

@@ -35,6 +35,7 @@ export const wings = [
 export const lane = [[17.9, -40.2], [23.7, -44.8], [31, -50.6], [37.6, -55.9]]
 export const path = [[36.8, -55.3], [48.1, -59.8], [58.6, -67.2], [69.3, -74.1], [73.2, -76.6]]
 export const parking = [38.6, -52.9]
+export const parkingRadius = .035
 
 // Openings as left, right, sill and head. Rooms on three floors fill the north
 // end of No. 10. The gym has one row of tall windows, high above the ground.
@@ -44,6 +45,10 @@ export const hallWindows = [
   ...[16.1, 20.55, 25, 29.45, 33.9].map(u => [u, u + 2.35, 3.6, 6.1, 'gym']),
 ]
 export const hallDoor = [5.9, 7.05, 0.05, 2.45]
+export const hallPorch = {
+  l: hallDoor[0] - .75, r: hallDoor[1] + .45, depth: 1.5, top: .03,
+  posts: [hallDoor[0] - .7, hallDoor[1] + .4], offset: 1.38, radius: .045,
+}
 // No photograph shows the far side or the ends. They repeat the same rows.
 export const hallBack = [
   ...[1.6, 6.05, 10.5, 14.95, 19.4].map(u => [u, u + 2.35, 3.6, 6.1, 'gym']),
@@ -152,5 +157,15 @@ export function pineRoadObstacles(data) {
     const [x, z] = line[i], run = hypot(X - x, Z - z), a = (X - x) / run * r, b = (Z - z) / run * r
     return { ring: [[x - b, z + a], [X - b, Z + a], [X + b, Z - a], [x + b, z - a]], height }
   })
-  return [...wall(gabions, 0.5, 1.6), ...road ? wall(railPosts(road), 0.07, 0.74) : [], ...wings.map(place => ({ ring: rect(place).map(p => place.at(...p)) }))]
+  const { l, r, depth, top, posts, offset, radius } = hallPorch
+  const post = ([x, z], r) => ({
+    ring: Array.from({ length: 8 }, (_, i) => [x + r * Math.cos(i * Math.PI / 4), z + r * Math.sin(i * Math.PI / 4)]),
+  })
+  return [
+    ...wall(gabions, 0.5, 1.6), ...road ? wall(railPosts(road), 0.07, 0.74) : [],
+    ...wings.map(place => ({ ring: rect(place).map(p => place.at(...p)) })),
+    { ring: [hall.at(l, 0), hall.at(r, 0), hall.at(r, depth), hall.at(l, depth)], top: () => hall.base + top },
+    ...posts.map(u => post(hall.at(u, offset), radius)),
+    post(parking, parkingRadius),
+  ]
 }

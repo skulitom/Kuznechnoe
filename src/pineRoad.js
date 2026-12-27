@@ -7,7 +7,7 @@ import { slate, slateRun, slateWidth } from './fireStation.js'
 import { dandelion } from './treePlacement.js'
 import { roofSnow } from './roofSnow.js'
 import {
-  beside, empty, emptyOpenings, gabions, growth, hall, hallBack, hallDoor, hallId, hallWindows, onPineRoad, parking, pineRoad, railPosts, wings,
+  beside, empty, emptyOpenings, gabions, growth, hall, hallBack, hallDoor, hallId, hallPorch, hallWindows, onPineRoad, parking, parkingRadius, pineRoad, railPosts, wings,
 } from './pineRoadPlan.js'
 
 const { PI, hypot, min, max, ceil, round } = Math
@@ -251,14 +251,14 @@ export function pineRoadside({ data, frame, H, scene, rod, solid, tops, plants, 
     roof(hall, n => new T.Color(1.2 + 0.14 * n, 1.22 + 0.14 * n, 1.26 + 0.14 * n))
     sign(front, hallDoor, tiles.door)
     // A dark red canopy on boards, a step and the drainpipe beside it.
-    const p = front.local, [l, r] = [hallDoor[0] - 0.75, hallDoor[1] + 0.45]
-    solid.face([p(l, 2.68, 1.5), p(r, 2.68, 1.5), p(r, 3.12, 0.02), p(l, 3.12, 0.02)], 0x7b4640)
-    solid.face([p(l, 2.55, 1.5), p(r, 2.55, 1.5), p(r, 2.69, 1.5), p(l, 2.69, 1.5)], 0x5a322d)
-    for (const u of [l + 0.05, r - 0.05]) {
-      solid.face([p(u, 2.55, 1.5), p(u, 2.68, 1.5), p(u, 3.12, 0), p(u, 2.5, 0)], 0x6b3b35)
-      rod(p(u, -0.2, 1.38), p(u, 2.56, 1.38), 0.045, 0x5d4334)
+    const p = front.local, { l, r, depth, top, posts, offset, radius } = hallPorch
+    solid.face([p(l, 2.68, depth), p(r, 2.68, depth), p(r, 3.12, 0.02), p(l, 3.12, 0.02)], 0x7b4640)
+    solid.face([p(l, 2.55, depth), p(r, 2.55, depth), p(r, 2.69, depth), p(l, 2.69, depth)], 0x5a322d)
+    for (const u of posts) {
+      solid.face([p(u, 2.55, depth), p(u, 2.68, depth), p(u, 3.12, 0), p(u, 2.5, 0)], 0x6b3b35)
+      rod(p(u, -0.2, offset), p(u, 2.56, offset), radius, 0x5d4334)
     }
-    front.box((l + r) / 2, -0.12, 0.75, r - l, 0.3, 1.5, 0x9b968c)
+    front.box((l + r) / 2, top - .15, depth / 2, r - l, .3, depth, 0x9b968c)
     for (const u of [0.22, 13.9, L - 0.22]) {
       rod(p(u, 0.2, 0.12), p(u, eaves - 0.7, 0.12), 0.055, 0x9aa09f)
       rod(p(u, eaves - 0.7, 0.12), p(u, eaves - 0.25, hall.lap - 0.05), 0.055, 0x9aa09f)
@@ -282,7 +282,7 @@ export function pineRoadside({ data, frame, H, scene, rod, solid, tops, plants, 
     }
     face(wings[0], 0, 0, 0).box(8, 5.5, -3.4, 0.7, 1.5, 0.7, 0x94604c)
     const [x, z] = parking, post = frame(x, H(x, z), z, hall.a + PI / 2 + 0.2)
-    rod(post.local(0, -0.2, 0), post.local(0, 2.8, 0), 0.035, 0xa9afae)
+    rod(post.local(0, -0.2, 0), post.local(0, 2.8, 0), parkingRadius, 0xa9afae)
     sign(post, [-0.32, 0.32, 2.1, 2.74], tiles.parking, 0.05)
     solid.face(quad(post, -0.32, 0.32, 2.1, 2.74, 0.04), 0x9aa09f)
   }

@@ -174,8 +174,8 @@ export function southRoadside({ data, frame, H, V, scene, rod, cable, solid, top
     rod(on(0, l - .2), on(0, r + .2), .045, 0x7d7a72)
   }
   // Dark planks, a sheet door and a little gabled hood.
-  function porch(h, f, { l, r, deep, high, rise, door }) {
-    const p = f.local, m = (l + r) / 2, wood = tone(0xa89a86, 1.9), low = -1.08, open = l + 1.2
+  function porch(f, { l, r, deep, high, rise, door, open, entry, floor, posts, postWidth, rail, treads, stake }) {
+    const p = f.local, m = (l + r) / 2, wood = tone(0xa89a86, 1.9), low = -1.08
     // The boards already show on both sides. A second copy in the same
     // plane used to make the grain flicker when looking into the porch.
     const side = (a, b, w, up = high) => {
@@ -186,11 +186,10 @@ export function southRoadside({ data, frame, H, V, scene, rod, cable, solid, top
     side(v => p(l, v, 0), v => p(l, v, deep), deep, .92)
     side(v => p(r, v, deep), v => p(r, v, 0), deep)
     side(v => p(open, v, 0), v => p(open, v, deep), deep)
-    const entry = (l + open) / 2
     f.box(entry, -.42, deep / 2, open - l - .04, .84, deep, 0x8d8475)
-    boards.face([p(l, .008, deep), p(open, .008, deep), p(open, .008, 0), p(l, .008, 0)], wood, [0, .2, .5, .2, .5, .98, 0, .98])
-    for (const [u, v] of [[l, deep], [open, deep], [r, deep], [l, .05]]) f.box(u, (high + low) / 2, v, .1, high - low, .1, 0x8f8372)
-    f.box(l, .93, deep / 2, .14, .06, deep + .13, 0x857a69)
+    boards.face([p(l, floor, deep), p(open, floor, deep), p(open, floor, 0), p(l, floor, 0)], wood, [0, .2, .5, .2, .5, .98, 0, .98])
+    for (const [u, v] of posts) f.box(u, (high + low) / 2, v, postWidth, high - low, postWidth, 0x8f8372)
+    f.box(l, rail.top - .03, deep / 2, rail.width, .06, rail.depth, 0x857a69)
     for (const u of [l, r]) f.box(u, high - .05, deep / 2, .1, .12, deep, 0x857a69)
     f.box(m, high - .05, deep, r - l + .1, .12, .1, 0x857a69)
     // Set the steel door ahead of the projecting cement foot. Its latch
@@ -215,14 +214,13 @@ export function southRoadside({ data, frame, H, V, scene, rod, cable, solid, top
     }
     rod(p(m, peak + .018, 0), p(m, peak + .018, deep + .32), .056, 0x87857b)
     // The ground drops about 46 cm from the threshold in the survey.
-    for (let i = 0; i < 2; i++) {
-      const tread = -.15 * (1 + i), mid = deep + .17 + .33 * i
-      f.box(entry, (tread + low) / 2, mid, 1.3, tread - low, .33, 0x8f897c)
-      f.box(entry, tread, mid + .02, 1.34, .035, .35, 0xaaa193)
+    for (const { mid, y, width, depth, thickness, lip } of treads) {
+      f.box(entry, (y + low) / 2, mid, 1.3, y - low, .33, 0x8f897c)
+      f.box(entry, y, mid + lip, width, thickness, depth, 0xaaa193)
     }
     // Washing on a line from the porch to a stake beyond the corner, and an old tyre.
-    const from = p(r, 1.86, deep - .1), to = p(r + 5.4, 1.8, 1.5)
-    rod(to.clone().setY(H(to.x, to.z) - .3), to.clone().setY(to.y + .1), .035, 0x8b8070)
+    const from = p(r, 1.86, deep - .1), to = p(stake.u, 1.8, stake.w)
+    rod(to.clone().setY(H(to.x, to.z) - .3), to.clone().setY(to.y + .1), stake.radius, 0x8b8070)
     rod(from, to, .006, 0xd8d5cc)
     for (const [t, wide, drop, tint] of [[.14, .85, .62, 0xe29a86], [.44, .72, .66, 0x5d5f86], [.66, .8, .54, 0xe6dfcf]]) {
       const a = from.clone().lerp(to, t), b = from.clone().lerp(to, t + wide / from.distanceTo(to)), pts = [a.clone().setY(a.y - drop), b.clone().setY(b.y - drop * .92), b, a]
@@ -296,7 +294,7 @@ export function southRoadside({ data, frame, H, V, scene, rod, cable, solid, top
     }
     for (const piece of h.roofs ?? [{ l: 0, r: h.length }]) roof(h, f, piece, h.moss)
     if (h.annex) annex(h, h.annex.front ? f : back, h.annex)
-    if (h.porch) porch(h, f, h.porch)
+    if (h.porch) porch(f, h.porch)
     // A strip of slate over the foot of the south gable, and a thin iron flue.
     if (h.skirt) {
       const e = face(h, h.length, 0, -PI / 2), on = (s, u) => e.local(u, h.eaves - .1 + .42 * s / .8, .78 * (1 - s / .8))
