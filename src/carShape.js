@@ -157,7 +157,7 @@ class Part {
   // From one side straight across to the other.
   span(a, b) { this.put([a, b, ...[b, a].map(([u, h, w]) => [u, h, -w])], paint) }
   block([a, b, c], [d, e, f], skin, how = 'add') {
-    for (const side of [[4, 5, 7, 6], [1, 0, 2, 3], [6, 7, 3, 2], [5, 1, 3, 7], [0, 4, 6, 2]]) this[how](side.map(i => [i & 1 ? d : a, i & 2 ? e : b, i & 4 ? f : c]), skin)
+    for (const side of [[4, 5, 7, 6], [1, 0, 2, 3], [6, 7, 3, 2], [5, 1, 3, 7], [0, 4, 6, 2], [0, 1, 5, 4]]) this[how](side.map(i => [i & 1 ? d : a, i & 2 ? e : b, i & 4 ? f : c]), skin)
   }
   // Rings of [radius, depth, skin] around an axis, from the inside out. The last closes in a point.
   turn(place, rings, sides, how) {
@@ -293,7 +293,7 @@ export function shell(body, far) {
   const base = wide - belt, posts = [], rear = tall ? .86 : .93
   const stand = (u, w, U, W, skin) => posts.push({ foot: [u, lid(body, u, w) - .012, w], head: [U, roofAt(body, U, W) - .012, W], skin })
   const screen = (e, f, from, to, wrap, side) => stand(from - e * wrap * curve(f, 3), f * base * bend(from), to - e * .4 * wrap * curve(f, 3), f * roof * .97, side ? paint : pane)
-  const steps = far ? [0, 1] : [0, .05, .5, .92, 1]
+  const steps = far ? [0, 1] : [0, .05, .5, .963, 1]
   for (const f of far ? [0, .93, 1] : [0, .5, .93, 1]) screen(1, f, cowl[0], brow[0], .2, f > .9)
   panes.forEach(([a, b, c, d, door], i) => {
     stand(a, base * bend(a), b, roof, door ? seam : pane)
@@ -310,32 +310,62 @@ export function shell(body, far) {
   for (let j = 1; j < posts.length; j++) {
     const { skin } = posts[j - 1]
     for (let k = 1; k < steps.length; k++) {
-      const [s, t] = [steps[k - 1], steps[k]], frame = !far && (k === 1 && skin === pane ? trim : k === 4 && paint)
-      part.add([lean(posts[j], s), lean(posts[j - 1], s), lean(posts[j - 1], t), lean(posts[j], t)], frame || skin, !frame && skin === pane && [[2, s], [3, s], [3, t], [2, t]])
+      const [s, t] = [steps[k - 1], steps[k]], frame = !far && skin === pane && (k === 1 || k === 4)
+      part.add([lean(posts[j], s), lean(posts[j - 1], s), lean(posts[j - 1], t), lean(posts[j], t)], frame ? trim : skin, !frame && skin === pane && [[2, s], [3, s], [3, t], [2, t]])
     }
     const p = posts[j].head, q = posts[j - 1].head
     part.add([p, q, inner(q, .87), inner(p, .87)], paint)
     part.add([inner(p, .87), inner(q, .87), inner(q, .5), inner(p, .5)], paint)
     part.span(inner(p, .5), inner(q, .5))
   }
-  if (body.spare) part.turn((s, a, d) => [.06 - nose - d, 1.02 + s * sin(a), s * cos(a)], [[r, 0, rubber], [r, .17, trim], [.9 * r, .2, trim], [0, .2]], far ? 8 : 16, 'put')
+  if (body.spare) {
+    const rings = [[r, 0, rubber], [r, .17, trim], [.9 * r, .2, trim]]
+    if (!far) rings.push([.67 * r, .194, white])
+    rings.push([0, far ? .2 : .18])
+    part.turn((s, a, d) => [.06 - nose - d, 1.02 + s * sin(a), s * cos(a)], rings, far ? 8 : 16, 'put')
+  }
   if (far) return part.finish()
+
+  // Each resting blade follows the two lower windscreen panels. Use their
+  // actual corners so the blades stay on the glass even on a steep van cab.
+  const screenEdges = posts.slice(0, 3).map(post => [lean(post, steps[1]), lean(post, steps[2])])
+  for (let j = 0; j < 2; j++) {
+    const [[a, A], [b, B]] = screenEdges.slice(j)
+    const at = (f, t, lift) => a.map((v, k) =>
+      mix(mix(v, A[k], t), mix(b[k], B[k], t), f) + (k === 2 ? 0 : lift))
+    const blade = (f, offset) => at(f, .25 - (j + f) * .095 + offset, .006)
+    const l = j ? 0 : .21, r = j ? .81 : 1
+    part.add([blade(r, 0), blade(l, 0), blade(l, .052), blade(r, .052)], rubber)
+    if (!j) part.add([at(.34, -.052, .011), at(.26, -.052, .011), at(.96, .181, .011), at(1, .135, .011)], trim)
+  }
 
   // Mirrors, handles and plates.
   const root = body.mirror, ledge = along(body.edge, root), casing = square ? trim : paint
   const [stern, bow] = [[-.05, 0], [.06, .024]].map(([d, t]) => [[wide - .03, .04 + t], [wide + .155 - t, .04 + t], [wide + .15 - 2 * t, .165 - t], [wide - .03, .165 - 2 * t]].map(([w, h]) => [root + d, ledge + h, w]))
   for (let i = 0; i < 4; i++) part.add([stern[i], stern[(i + 1) % 4], bow[(i + 1) % 4], bow[i]].reverse(), casing)
   part.add([...bow].reverse(), casing)
-  part.add(stern, pane)
+  // Recess the glass into its rubber seal. Frost follows the edges
+  // of the mirror in winter, independently of the height of the car.
+  const mirror = stern.map(([u, h, w]) => [u + .005, mix(h, ledge + .102, .16), mix(w, wide + .06, .1)])
+  for (let i = 0; i < 4; i++) {
+    const next = (i + 1) % 4
+    part.add([stern[i], stern[next], mirror[next], mirror[i]], trim)
+  }
+  part.add(mirror, pane, [[2, 0], [3, 0], [3, 1], [2, 1]])
   part.block([root - .03, ledge - .03, wide - .13], [root + .03, ledge + .06, wide], trim)
   for (const door of body.doors.slice(1)) {
     const u = door + .09, h = along(rims[5], u) - .06, w = flank(u, h)
-    part.block([u, h, w - .02], [u + .15, h + .026, w + .016], casing)
+    // A shadow under the pull, cut to the curve of the door skin.
+    const recess = (d, y) => [u + d, h + y, flank(u + d, h + y) + .003]
+    part.add([recess(.014, -.017), recess(.136, -.017), recess(.15, .02), recess(0, .02)], trim)
+    part.block([u, h, w - .02], [u + .15, h + .026, w + .02], square && !clad ? chrome : casing)
   }
   // The front plate is on the bumper, the rear one between the lamps if there is room.
-  const [, , , , under, above] = rims.map(rim => rim[3]), at = body.spare ? rims[1][3] : under
-  for (const [e, x, X, h] of [[1, nose, nose, rims[1][0][1] + .02], [-1, -at[0], body.spare ? -at[0] : -above[0], body.spare ? at[1] + .02 : (under[1] + above[1]) / 2 - .056]]) {
-    const edge = d => [[0, .26], [0, -.26], [.112, -.26], [.112, .26]].map(([H, w]) => [e * ((H ? X : x) + d), h + H, e * w]), face = edge(.008), back = edge(-.03)
+  const under = rims[4][3], above = rims[5][3]
+  const rearPlate = body.spare ? [-1, nose, nose, rims[1][3][1] + .02]
+    : [-1, -under[0], -above[0], (under[1] + above[1]) / 2 - .056]
+  for (const [e, x, X, h] of [[1, nose, nose, rims[1][0][1] + .02], rearPlate]) {
+    const edge = d => [[0, .26], [0, -.26], [.112, -.26], [.112, .26]].map(([H, w]) => [e * ((H ? X : x) + d), h + H, e * w]), face = edge(.008), back = edge(square ? -.065 : -.03)
     part.put(face, white, [[0, 0], [1, 0], [1, 1], [0, 1]].map(c => patch(plate, ...c)))
     for (let i = 0; i < 4; i++) part.put([face[(i + 1) % 4], face[i], back[i], back[(i + 1) % 4]], black)
   }
