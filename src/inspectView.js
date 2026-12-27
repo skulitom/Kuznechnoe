@@ -4,7 +4,7 @@ export function inspectionView() {
   const state = {}
   const clamp = (x, limit) => limit ? Math.max(-limit, Math.min(x, limit)) : 0
   function reset() {
-    Object.assign(state, { yaw: 0, pitch: 0, zoom: 1, panX: 0, panY: 0 })
+    Object.assign(state, { yaw: 0, pitch: 0, zoom: 1, panX: 0, panY: 0, lit: false })
   }
   reset()
   function turn(x, y) {
@@ -21,6 +21,7 @@ export function inspectionView() {
   function key(k) {
     const step = Math.PI / 12
     switch (k) {
+      case 'l': state.lit = !state.lit; break
       case 'arrowleft': turn(-step, 0); break
       case 'arrowright': turn(step, 0); break
       case 'arrowup': turn(0, -step); break

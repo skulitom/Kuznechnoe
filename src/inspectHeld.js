@@ -5,7 +5,7 @@ import { inspectToken } from './inspectToken.js'
 import { fieldNotes } from './fieldNotes.js'
 import { isPaper } from './paperPlan.js'
 import { paperView } from './paperView.js'
-import { ChevronLeft, ChevronRight, FolderOpen, Minus, Plus, RotateCcw, X, Scan, Move3d } from 'lucide'
+import { ChevronLeft, ChevronRight, FolderOpen, Lightbulb, Minus, Plus, RotateCcw, X, Scan, Move3d } from 'lucide'
 import { folderTitle } from './paperIndex.js'
 import { tr } from './language.js'
 import { inspectSnapshot, inspectedId } from './inspectModel.js'
@@ -60,6 +60,8 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
           <span role="status"></span>
           <button data-trace aria-keyshortcuts="E" hidden>${tr('Снять оттиск', 'Trace stamp')} · E</button>
         </aside><div>
+        ${original === 'token' ? '' : button('inspect-light', Lightbulb, sheet ?
+          tr('На просвет', 'Hold to light') : tr('Боковой свет', 'Side light'), 'L')}
         ${button('zoom-out', Minus, tr('Отдалить', 'Zoom out'))}
         <output>100%</output>
         ${button('zoom-in', Plus, tr('Приблизить', 'Zoom in'))}
@@ -78,6 +80,8 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
     const panel = box.querySelector('[data-inspection]'), surface = panel.querySelector('canvas')
     const counter = panel.querySelector('output'), paper = panel.querySelector('.inspectPaper')
     const guidance = panel.querySelector('.inspectDock > span')
+    const light = panel.querySelector('[data-inspect-light]')
+    if (light) light.onclick = () => key('l')
     const minus = panel.querySelector('[data-zoom-out]'), plus = panel.querySelector('[data-zoom-in]')
     const cycle = panel.querySelector('.inspectCycle'), heading = panel.querySelector('h2')
     const dock = panel.querySelector('.traceDock'), trace = dock.querySelector('[data-trace]')
@@ -190,6 +194,10 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
     }
     function redraw() {
       const { yaw, pitch, zoom, panX, panY } = view.state
+      if (light && light.getAttribute('aria-pressed') !== String(view.state.lit)) {
+        light.setAttribute('aria-pressed', String(view.state.lit))
+        panel.toggleAttribute('data-lit', view.state.lit)
+      }
       Object.assign(panel.dataset, { zoom, yaw, pitch })
       counter.textContent = Math.round(zoom * 100) + '%'
       if (sheet) {
@@ -220,6 +228,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       if (sheet && pages.key(k)) return true
       if (sheet && pages.browsing) return false
       if (token?.key(k) || control?.key(k) || menu?.key(k)) return true
+      if (k === 'l' && !light) return false
       if (k === 'escape' || k === 'r') {
         box.close()
         return true
@@ -316,7 +325,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       if (!active) return false
       if (e.code === 'BracketLeft') k = '['
       if (e.code === 'BracketRight') k = ']'
-      if (e.repeat && (k === 'r' || k === 'escape' || k === 'c' || k === 'e' || k === 'f') || active.key(k)) e.preventDefault()
+      if (e.repeat && ['r', 'escape', 'c', 'e', 'f', 'l'].includes(k) || active.key(k)) e.preventDefault()
       return true
     },
   }

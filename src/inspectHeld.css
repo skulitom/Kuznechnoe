@@ -176,6 +176,17 @@ dialog.inspection::backdrop {
 }
 /* Light through the stock leaves a faint reversed impression. */
 .inspectPaper.looseSheet .verso > :not(:first-child) { opacity: .14 }
+[data-inspection][data-lit] .inspectStage {
+  background: radial-gradient(ellipse at 23% 47%, #ffe6a025, transparent 65%);
+}
+[data-lit] .inspectStage:has(.looseSheet) {
+  background: radial-gradient(ellipse closest-side, #fff5bcaf, #ffd07348 68%, transparent);
+}
+[data-lit] .inspectPaper.looseSheet > svg {
+  filter: drop-shadow(0 0 15px #ffdf8e55) sepia(.23) brightness(1.07);
+}
+[data-lit] .looseSheet .verso > :not(:first-child) { opacity: .58 }
+.looseSheet .showThrough { mix-blend-mode: multiply; opacity: .24 }
 .paperControls:not([hidden]) {
   display: flex;
   align-items: center;
@@ -245,6 +256,20 @@ dialog.inspection::backdrop {
   margin-left: 8px;
   background: #285357;
   color: var(--mint);
+}
+.inspection [data-inspection] [data-inspect-light] {
+  color: #ffda91;
+  background: #ffda9114;
+}
+.inspection [data-inspection] [data-inspect-light][aria-pressed=true] {
+  background: #ffda91;
+  color: #273943;
+}
+@media (width < 365px), (height < 475px) {
+  .inspectDock > div { gap: 3px }
+  .inspectDock output { width: 45px; font-size: 13px }
+  .inspection [data-inspection] .inspectDock button { width: 36px; height: 36px }
+  .inspection [data-inspection] [data-reset-view] { margin-left: 0 }
 }
 .inspection [data-inspection] button:disabled { opacity: .42 }
 @media (hover: hover) {
