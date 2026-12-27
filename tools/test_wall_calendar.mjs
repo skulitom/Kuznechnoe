@@ -3,8 +3,10 @@ import test from 'node:test'
 import * as T from 'three'
 import { flatStep } from '../src/flatPlan.js'
 import { play } from '../src/gameMode.js'
+import { english, toggleLanguage } from '../src/language.js'
 import { pocket } from '../src/pocket.js'
 import { spot } from '../src/teaPlan.js'
+import { townPaper } from '../src/townPaper.js'
 import { calendarAt, calendarSound, calendarTarget, calendarView, pinnedTrains } from '../src/wallCalendar.js'
 import { installCanvas } from './pageParts.mjs'
 
@@ -200,4 +202,44 @@ test('the joined fax leaves chalk on the answering leaf only, even beside a gran
   show(s)
   assert.equal(book.userData.chalk, line)
   assert.equal(second.userData.chalk, undefined)
+})
+
+test('the six radio keys print left to right on the same leaf in the study and in Inspect', t => {
+  const before = english
+  t.after(() => { if (before !== english) toggleLanguage() })
+  if (english) toggleLanguage()
+  const s = room(), scene = new T.Scene(), show = calendarView(scene, true)
+  s.watch.day = 4
+  s.wallChalk = { day: 2, strip: 'joined', line: [1, 258] }
+  s.routine = { knocked: true, signalKeys: 0 }
+  show(s)
+  const [book, first, second] = scene.children[0].children
+  const original = book.material
+  s.routine.signalKeys = 13
+  show(s)
+  assert.notEqual(book.material, original)
+  assert.equal(book.userData.signalKeys, 13)
+  s.calendar = { day: 4, count: 2, etchings: [null, [2, 259]] }
+  show(s)
+  const pinned = second.material
+  assert.ok(!book.visible && !first.userData.signalKeys)
+  assert.equal(second.userData.signalKeys, 13)
+  show(s)
+  assert.equal(second.material, pinned)
+
+  const inspect = () => townPaper('calendarLeaf', s, s)
+  assert.match(inspect().front, /стук, пауза, стук, стук, пауза, пауза/)
+  toggleLanguage()
+  const { front, back } = inspect()
+  assert.match(front, /knock, pause, knock, knock, pause, pause/)
+  assert.match(front, /M1 0h.01L2 1/)
+  assert.match(front, /M2 0h.01L3 1/)
+  assert.doesNotMatch(back, /M1 0h.01L2 1|knock/)
+  assert.match(back, /61543963/)
+  s.watch.day++
+  show(s)
+  assert.equal(book.userData.signalKeys, 13)
+  assert.equal(second.userData.signalKeys, 0)
+  assert.doesNotMatch(inspect().front, /M1 0h.01L2 1|knock/)
+  assert.match(inspect().front, /M2 0h.01L3 1/)
 })

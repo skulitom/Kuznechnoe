@@ -17,6 +17,8 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm test
+      - run: npm test -- terrain grit field ground_memory tree_kinds wood_plants world_assets shared_programs
+      - run: npm test -- performance
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'

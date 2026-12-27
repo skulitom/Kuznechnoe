@@ -227,6 +227,17 @@ def exercise(p):
     p.keyboard.press('r')
     p.wait_for_selector('[data-inspection][data-item=tracing-call]')
     assert p.locator('[data-paper-compare]').is_hidden()
+    p.click('[data-paper-index]')
+    bulbs = p.locator('.paperRows [data-variant]:has([data-paper-bulb])')
+    assert bulbs.evaluate_all('rows => rows.map(r => r.dataset.variant)') == ['duplicate', 'tracing-call']
+    p.click('.paperRows [data-examine=duplicate]')
+    p.click('[data-inspect-light]')
+    p.keyboard.press('f')
+    p.wait_for_selector('[data-paper-side=back] .showThrough')
+    assert 'Solnishko' in p.get_attribute('.looseSheet > svg', 'aria-label')
+    assert p.locator('[data-paper-compare]').is_visible()
+    p.click('[data-paper-index]')
+    p.click('.paperRows [data-examine=tracing-call]')
     p.click('[data-inspect-light]')
     p.click('[data-zoom-in]')
     p.click('[data-paper-compare]')
@@ -236,22 +247,26 @@ def exercise(p):
     p.wait_for_selector('[data-lit][data-zoom="1.25"]')
     assert 'door-sketch' not in state(p)['phone'].get('learned', [])
     p.keyboard.press('c')
-    # Pointer deltas are in screen pixels. Derive them from the artwork, even
-    # when the window is wider than the two sheets.
-    x, y, dx, dy = p.locator('.looseSheet > svg').evaluate("""svg => {
-        const m = svg.getScreenCTM()
-        const t = svg.querySelector('[data-overlay-sheet]').transform.baseVal.getItem(0).matrix
-        return [m.e + m.a * 210, m.f + m.d * 160, -t.e * m.a, -t.f * m.d]
-    }""")
-    p.mouse.move(x, y)
+    # Use the two marks a player sees, independent of the starting offset.
+    def centre(selector):
+        box = p.locator('.looseSheet ' + selector).first.bounding_box()
+        return box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+
+    p.mouse.move(*centre('[data-cross]'))
     p.mouse.down()
-    p.mouse.move(x + dx, y + dy, steps=6)
+    p.mouse.move(*centre('[data-ring]'), steps=6)
     p.mouse.up()
     p.wait_for_selector('[data-overlay=matched]')
     until(p, "s.phone.learned.includes('door-sketch')")
+    p.wait_for_function("getComputedStyle(document.querySelector('[data-overlay-reveal]')).opacity === '1'")
+    assert p.locator('[data-overlay-reveal] [data-door-tag]').count() == 2
     assert state(p)['phone']['held'] == 'tracing-call'
     p.click('[data-paper-compare]')
     p.wait_for_selector('[data-inspection][data-zoom="1.25"]')
+    p.click('[data-paper-index]')
+    p.wait_for_selector('.paperRows')
+    assert not bulbs.count()
+    p.keyboard.press('Escape')
     p.keyboard.press('r')
     p.wait_for_selector('[data-inspection]', state='detached')
     objectives(p, [clock_in])

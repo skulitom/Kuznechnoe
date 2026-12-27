@@ -1,9 +1,9 @@
-import { Hand, RotateCcw, Undo2 } from 'lucide'
+import { Hand, Lightbulb, RotateCcw, Undo2 } from 'lucide'
 import { bagArt } from './bagArt.js'
 import { tr } from './language.js'
 import { comparisonId, loopSites } from './loopIds.js'
 import { comparisonFor } from './loopNotes.js'
-import { folderName, paperGroups, paperNames } from './paperPlan.js'
+import { doorPapers, folderName, paperGroups, paperNames } from './paperPlan.js'
 
 // A new reverse can appear on a sheet the player has read already.
 export function doubleSided(id, bag) {
@@ -26,6 +26,9 @@ export const folderTitle = () => tr(...folderName)
 // every page here would draw canvases and could reveal an unread clue.
 export function paperIndex(bag, held, icon, { current, walking } = {}) {
   const groups = paperGroups(bag.papers)
+  // The set may have been tuned after both sheets were filed. Leave
+  // the unread filter alone and point out the new use on the two rows.
+  const light = bag.canMatchDoors && !bag.knows('door-sketch') && tr('На просвет', 'Hold to light')
   let total = 0, unread = 0
   function row(id) {
     total++
@@ -33,12 +36,14 @@ export function paperIndex(bag, held, icon, { current, walking } = {}) {
     if (face) unread++
     const hint = face === 'front' ? tr('Не прочитано', 'Unread') : tr('Не прочитан оборот', 'Unread back')
     const mark = face ? `<i data-unread="${face}" title="${hint}" role="img" aria-label="${hint}">${face === 'back' ? icon(RotateCcw, 15) : ''}</i>` : ''
+    const clue = light && doorPapers.includes(id)
+    const bulb = clue ? `<i data-paper-bulb title="${light}" aria-hidden="true">${icon(Lightbulb, 17)}</i>` : ''
     const inHand = id === held
     const hand = inHand ? tr('Убрать', 'Put away') : tr('Взять в руку', 'Hold')
     return `<div data-variant="${id}">
       <button type="button" data-examine="${id}" ${current === id ? 'aria-current="true"' : ''}
-        aria-label="${tr('Осмотреть', 'Inspect')} · ${name}${face ? ' · ' + hint : ''}">
-        ${bagArt({ id })}<span>${name}</span>${mark}
+        aria-label="${tr('Осмотреть', 'Inspect')} · ${name}${face ? ' · ' + hint : ''}${clue ? ' · ' + light : ''}">
+        ${bagArt({ id })}<span>${name}</span>${bulb}${mark}
       </button>
       ${current ? '' : `<button type="button" data-hold="${id}" aria-pressed="${inHand}"
         title="${hand}" aria-label="${hand} · ${name}" ${walking ? '' : 'disabled'}>${icon(inHand ? Undo2 : Hand, 18)}</button>`}

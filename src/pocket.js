@@ -11,7 +11,7 @@ import { archiveIds, knownActions } from './noteIds.js'
 import { comparisonId, fullLoop, loopBits, loopSites } from './loopIds.js'
 import { readChalk, readSighting, setSignal, traceStrip } from './observerPlan.js'
 import { readClaim, nextClaim, readPencil } from './claimPlan.js'
-import { dailyPapers, isPaper, looseIds, paperIds, paperSlot, stripId } from './paperPlan.js'
+import { dailyPapers, doorPapers, isPaper, looseIds, paperIds, paperSlot, stripId } from './paperPlan.js'
 import { cats, albumCats, visitors } from './cats.js'
 import { periods } from './conditions.js'
 import { hiders } from './hiders.js'
@@ -1086,7 +1086,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   // Tuning the set is enough, even while the reply is still shown as pending.
   const canMatchDoors = () => (claim.stage === 'return' || claim.stage === 'sent') &&
-    paperSeen('duplicate') && paperSeen('tracing-call')
+    doorPapers.every(id => paperSeen(id))
   // When inspection files a discovery, let its own transaction commit both.
   function markPaperSeen(id, back = false, commit) {
     if (!hasPaper(id) || typeof back !== 'boolean') return false

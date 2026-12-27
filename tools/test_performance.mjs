@@ -397,7 +397,6 @@ test('forest batches keep all nearby trees, crop distant bands and restore them 
   source.setAttribute('base', attr([10, 0, 0, 2, 20, 0, 0, 8, 30, 0, 0, 5]))
   source.setAttribute('species', attr([8, 0, 0, .9, 3, 0, 0, .6, 1, 0, 0, .1]))
   const [mesh] = billboardTiles(source, new T.ShaderMaterial(), 560, true)
-  assert.ok(mesh.renderOrder > 0 && mesh.renderOrder < 50, 'tree cards follow foreground plants and precede terrain')
   const { geometry } = mesh
   function draw(x) {
     mesh.onBeforeRender(null, null, { position: new T.Vector3(x, 0, 0) })

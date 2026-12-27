@@ -148,14 +148,32 @@ export function verges(scene, sown, season, plants, overcast, breeze, tiles) {
     return billboards(geo, mat, new T.Box3(new T.Vector3().fromArray(box), new T.Vector3().fromArray(box, 3)), high)
   })
   scene.add(...patches)
+  return vergeVisibility(patches, tiles, season)
+}
+
+// The enclosing sphere can reach around a whole street corner. Only
+// draw a tile if at least one root could be within the shader's 140 m.
+// Leave the two metres between checks and a little for float rounding.
+// A lake reflection has the same horizontal camera position.
+export function vergeVisibility(patches, tiles, season) {
   const looked = new T.Vector3(Infinity)
   let grows
-  return (camera) => {
-    const green = season.value.z < 0.5
+  return camera => {
+    const green = season.value.z < .5
     if (green === grows && looked.distanceToSquared(camera.position) < 4) return
     grows = green
     looked.copy(camera.position)
-    for (const patch of patches)
-      patch.visible = green && patch.geometry.boundingSphere.distanceToPoint(looked) <= 142
+    const { x, z } = looked
+    for (let i = 0; i < patches.length; i++) {
+      const patch = patches[i]
+      if (!green || patch.geometry.boundingSphere.distanceToPoint(looked) > 142) {
+        patch.visible = false
+        continue
+      }
+      const { box } = tiles[i]
+      const dx = Math.max(0, box[0] - x, x - box[3])
+      const dz = Math.max(0, box[2] - z, z - box[5])
+      patch.visible = dx * dx + dz * dz <= 142.01 ** 2
+    }
   }
 }

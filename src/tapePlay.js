@@ -64,8 +64,9 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
   const part = (u, up) => ({ x: deck.x + u * cos(deck.a), y: deck.y + up, z: deck.z - u * sin(deck.a) })
   function target() {
     if (s.tapes) return { act: s.tapes.stage === 'look' && !(waiting > 0) ? 'chosen' : 'wait', tape: chosen(), off: 0 }
-    if (!free() || waiting > 0 || s.seat && deck.by === null && far(deck) > 1.3) return
+    if (!free() || waiting > 0) return
     const loose = deskTape()
+    if (s.seat && deck.by === null && far(deck) > 1.3) return loose
     // Something to press while one stands still with it. On the way nothing covers the view, and on
     // a seat the button is for getting up.
     if (mine()) return loose ?? (s.food === deckId && !s.seat && !(deck.swap > 0) && still > 0.5 && choices().length ? { act: 'choose', off: 0.13 } : undefined)
@@ -84,7 +85,7 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
   // On the desk it is out of reach from the next room.
   const walled = p => p.home && (s.stairStep !== flatStep || flatRoom(s.x, s.z) !== 'cactus')
   function deskTape() {
-    if (s.seat || s.stairStep !== flatStep || flatRoom(s.x, s.z) !== 'cactus') return
+    if (s.seat && !s.seat.chair || s.stairStep !== flatStep || flatRoom(s.x, s.z) !== 'cactus') return
     let best
     for (const at of caseSpots) {
       const off = offBy(at)

@@ -86,6 +86,28 @@ test('inventory can hold and stow, inspection only selects, and browsing never r
   assert.deepEqual(bag.state(), before)
 })
 
+test('matching bulbs point back to previously read sheets without changing the unread filter', () => {
+  const bag = {
+    papers: ['duplicate', 'tracing-call', 'tracing-air'], paperSeen: () => true,
+    canMatchDoors: false, knows: () => false,
+  }
+  const render = current => paperIndex(bag, null, icon, { current })
+  assert.doesNotMatch(render(), /data-paper-bulb/)
+  bag.canMatchDoors = true
+  for (const current of [undefined, 'duplicate']) {
+    const html = render(current)
+    const marked = rows(html).filter(([, row]) => row.includes('data-paper-bulb'))
+    assert.deepEqual(marked.map(([id]) => id), ['duplicate', 'tracing-call'])
+    assert.ok(marked.every(([, row]) => row.includes(tr('На просвет', 'Hold to light'))))
+    assert.doesNotMatch(html, /data-filter-papers|data-unread/)
+  }
+  bag.paperSeen = (id, back) => !(id === 'duplicate' && back)
+  assert.match(render(), /data-unread="back"/)
+  bag.knows = id => id === 'door-sketch'
+  assert.doesNotMatch(render(), /data-paper-bulb/)
+  assert.match(render(), /data-unread="back"/)
+})
+
 test('front, reverse and fully read marks follow actual inspection and the filter disappears when done', () => {
   const strip = stripId('Volt')
   const bag = pocket(undefined, () => ({ getItem: () => null, setItem() {} }), null)

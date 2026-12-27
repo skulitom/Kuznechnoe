@@ -2,6 +2,7 @@ import { story } from './gameMode.js'
 import { leaves } from './doorAudio.js'
 import { casements } from './flatPlan.js'
 import { lampNames } from './flatLamps.js'
+import { drapeCovers } from './drapes.js'
 
 // Everybody on a walk sees the same doors, windows and lamps. One digit each: shut,
 // open, or open towards the street. A lamp is 1 while it is the other way from its usual.
@@ -53,7 +54,10 @@ export function sharedDoors(s, now = () => performance.now()) {
       if (settle) s[door.at] = +(way > 0)
     } else if (lampOf(i)) (s.lamps ??= {})[lampOf(i)] = way > 0
     else {
-      const sash = (s.windows ??= {})[sashes[i - doors.length]] ??= { open: false, swing: 0 }
+      const name = sashes[i - doors.length]
+      // An older window request can arrive after a friend drew the curtains.
+      if (!settle && way && drapeCovers(s, name)) return
+      const sash = (s.windows ??= {})[name] ??= { open: false, swing: 0 }
       sash.open = way > 0
       if (settle) sash.swing = way
     }

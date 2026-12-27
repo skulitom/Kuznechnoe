@@ -1,6 +1,6 @@
 import { CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from 'three'
 import { story } from './gameMode.js'
-import { bed } from './observerPlan.js'
+import { bed, returnedSignal } from './observerPlan.js'
 import { observerProps } from './observerProps.js'
 
 // The oldest cuts are nearly rubbed away. Every morning another pair turns
@@ -56,6 +56,7 @@ export function observerView(scene) {
     }
     site ??= make(scene)
     site.root.visible = true
+    site.root.userData.showSpoon(!!returnedSignal(s))
     if (counted !== s.watch.day) {
       counted = s.watch.day
       countDays(site.map.image.getContext('2d'), counted)

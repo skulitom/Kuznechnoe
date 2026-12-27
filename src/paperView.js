@@ -89,6 +89,7 @@ export function paperView({ panel, box, paper, view, redraw, s, bag, bins, readO
     const { x, y, matched, failed } = pair.state
     layer.setAttribute('transform', `translate(${x} ${y})`)
     panel.dataset.overlay = matched ? 'matched' : 'open'
+    if (matched) panel.removeAttribute('data-watermark')
     const message = failed ? tr('Не удалось сохранить. Сдвиньте лист ещё раз.', 'Couldn’t save. Slide again.')
       : matched ? tr('Две бирки', 'Two tags') : ''
     if (status.textContent !== message) status.textContent = message
@@ -135,8 +136,11 @@ export function paperView({ panel, box, paper, view, redraw, s, bag, bins, readO
     flip.classList.toggle('unread', !!faces.back && !bag.paperSeen(id, true))
     panel.dataset.paperSide = back ? 'back' : 'front'
     flip.textContent = back ? tr('На лицевую', 'Show front') : tr('Перевернуть', 'Turn over')
-    const watermark = lit && !failed && doorSheet(id, bag)
-    compare.hidden = !watermark || !bag.canMatchDoors
+    // The TV sketch is a clue of its own. Keep it legible when the
+    // duplicate turns over, even with the lamp on.
+    const through = lit && !failed && doorSheet(id, bag)
+    const watermark = through && !back
+    compare.hidden = !through || !bag.canMatchDoors
     compare.textContent = id === 'duplicate' ? tr('Наложить кальку', 'Overlay tracing') : tr('Наложить копию', 'Overlay duplicate')
     controls.hidden = !failed && flip.hidden && use.hidden && compare.hidden && !status.textContent
     const html = back && faces.back || faces.front
@@ -168,8 +172,11 @@ export function paperView({ panel, box, paper, view, redraw, s, bag, bins, readO
     get browsing() { return !!index },
     get hint() {
       if (pair && !pair.state.matched) return tr('Совместите крестики с кольцами', 'Slide the crosses into the rings')
-      if (!view.state.lit && panel.hasAttribute('data-watermark')) return matchMedia('(pointer: coarse)').matches
-        ? tr('Нажмите на лампочку', 'Tap the bulb to see through the paper') : tr('На просвет · L', 'Hold to light · L')
+      if (!view.state.lit && panel.hasAttribute('data-watermark')) {
+        if (panel.closest('.padded')) return tr('На просвет · X', 'Hold to light · X')
+        if (matchMedia('(pointer: coarse)').matches) return tr('Нажмите на лампочку', 'Tap the bulb to see through the paper')
+        return tr('На просвет · L', 'Hold to light · L')
+      }
     },
     get aligning() { return !!pair && !pair.state.matched },
     slide(dx, dy) {
@@ -193,7 +200,7 @@ export function paperView({ panel, box, paper, view, redraw, s, bag, bins, readO
       const option = !failed && action()
       use.hidden = !option
       use.textContent = option?.name ?? ''
-      panel.toggleAttribute('data-watermark', !failed && doorSheet(id, bag))
+      panel.toggleAttribute('data-watermark', !failed && doorSheet(id, bag) && !bag.knows('door-sketch'))
       turn(false)
       redraw()
     },

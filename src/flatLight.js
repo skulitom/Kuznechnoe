@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { drapeAmount, drapes } from './drapes.js'
 import { powered } from './powerCut.js'
 import { lampNames, lampOn, lamps } from './flatLamps.js'
 import { openings, roomAt, rooms } from './flatPlan.js'
@@ -90,6 +91,8 @@ export const lights = {
   balcony: { vertical: false, at: 8.16, a: 3.5, b: 6.04, mean: 1.35, sun: { at: 8.13, from: 3.52, to: 6.02, sill: 1.01, head: 2.26, bars: [4.34, 5.223], net: 1 } },
 }
 
+const curtains = Object.fromEntries(drapes.map((c, i) => [c.name, i]))
+
 const sky = ({ timeOfDay = 'daytime', weather = 'clear', season }, white) => {
   if (white) return [0.31, 0.37, 0.5]
   if (timeOfDay === 'night') return season === 3 ? [0.075, 0.105, 0.19] : [0.045, 0.068, 0.13]
@@ -133,12 +136,18 @@ export function flatLight() {
   const data = new Uint16Array(4 * size[0] * size[1]), sums = new Float32Array(3 * size[0] * size[1])
   const map = new T.DataTexture(data, ...size, T.RGBAFormat, T.HalfFloatType)
   map.minFilter = map.magFilter = T.LinearFilter
-  const uniforms = { flatLight: { value: map }, flatSun: { value: new T.Vector4() }, flatBeam: { value: new T.Vector3() }, flatPools: { value: new T.Vector3() }, flatCandles: { value: new T.Vector3() } }
+  const uniforms = { flatLight: { value: map }, flatSun: { value: new T.Vector4() }, flatBeam: { value: new T.Vector3() }, flatDrapes: { value: new T.Vector3() }, flatPools: { value: new T.Vector3() }, flatCandles: { value: new T.Vector3() } }
   let before, fir
   function update(state, ray) {
     const { timeOfDay = 'daytime', weather = 'clear', season } = state, white = whiteNight(state)
     const on = lampNames.map(name => lampOn(state, name))
-    const key = [timeOfDay, weather, season === 3, powered(state), white, ray ? ray.x : 0, ...on].join()
+    // Move the direct sun patch with the cloth, and refresh the much
+    // softer reflected light at intervals as the opening narrows.
+    const drawn = uniforms.flatDrapes.value
+    for (let i = 0; i < drapes.length; i++) drawn.setComponent(i, drapeAmount(state, drapes[i]))
+    const diffuse = i => Math.round(drawn.getComponent(i) * 32) / 32
+    const key = [timeOfDay, weather, season === 3, powered(state), white, ray ? ray.x : 0, ...on,
+      diffuse(0), diffuse(1), diffuse(2)].join()
     if (key === before) return false
     before = key
     for (const _ of survey());
@@ -154,7 +163,12 @@ export function flatLight() {
       }
     }
     const day = sky(state, white)
-    for (const name in lights) add(found.windows[name], day)
+    for (const name in lights) {
+      const i = curtains[name]
+      // More light is transmitted by the thin yellow kitchen print.
+      const dim = i == null ? 0 : diffuse(i) * (name === 'kitchen' ? .43 : .58)
+      add(found.windows[name], dim ? day.map(v => v * (1 - dim)) : day)
+    }
     lampNames.forEach((name, i) => on[i] && add(found.lamps[name], lamps[name].tint))
     if (season === 3 && powered(state)) add(fir ??= spread('living', (x, d) => 1 / (1 + ((x - tree[0][0]) ** 2 + (d - tree[0][1]) ** 2) / 1.7), 0.35, 1, tree), garland)
     const half = T.DataUtils.toHalfFloat, one = half(1), faint = [0.014, 0.017, 0.026]
@@ -194,11 +208,16 @@ const warmth = name => vec(...lamps[name].tint.map(v => v * lamps[name].power))
 // The light close to a small lamp. A candle in the same room takes its place while that is off.
 const pool = (name, k) => `pool=vec4(${bulb(name)},flatPools.${k});warm=${warmth(name)};`
 const flame = (name, k) => `if(pool.w==0.){pool=vec4(${bulb(name)},flatCandles.${k});warm=${warmth(name)};bare=1.;}`
-const glass = name => { const { from, to, sill, head, bars, net, at } = lights[name].sun; return `sash=${vec(from, sill, to, head)};bars=${vec(...bars, net, at)};` }
+const glass = name => {
+  const { from, to, sill, head, bars, net, at } = lights[name].sun, i = curtains[name]
+  const opening = `sash=${vec(from, sill, to, head)};bars=${vec(...bars, net, at)};`
+  if (i == null) return opening
+  return opening + `sash.xz=mix(sash.xz,vec2(${f(drapes[i].seam)}),flatDrapes[${i}]);bars.z*=smoothstep(0.,.05,sash.z-sash.x);`
+}
 const doorway = (x, y) => { const { at, a, b } = gaps.find(({ rooms: q }) => q.includes(x) && q.includes(y)); return `door=${vec(a, b, at, 1)};` }
 
 export const flatLightGLSL = {
-  head: `uniform sampler2D flatLight; uniform vec4 flatSun; uniform vec3 flatBeam, flatPools, flatCandles; uniform float flatBulb;
+  head: `uniform sampler2D flatLight; uniform vec4 flatSun; uniform vec3 flatBeam, flatDrapes, flatPools, flatCandles; uniform float flatBulb;
     float edge(float a, float soft, float v) { return smoothstep(a - soft, a + soft, v); }
   `,
   // Needs `p`, a point on the plan with its height, and gives `lit` and `field`.

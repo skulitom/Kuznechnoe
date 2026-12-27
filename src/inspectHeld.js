@@ -10,7 +10,7 @@ import { folderTitle } from './paperIndex.js'
 import { tr } from './language.js'
 import { inspectSnapshot, inspectedId } from './inspectModel.js'
 import { previewFrames } from './previewFrames.js'
-import { inspectionView, inspectGestures } from './inspectView.js'
+import { inspectionView, inspectGestures, inspectPad } from './inspectView.js'
 import { mapperId } from './mapperPlan.js'
 import { bagArt } from './bagArt.js'
 import { story } from './gameMode.js'
@@ -313,9 +313,8 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
     open,
     get active() { return !!active },
     close() { active?.box.close() },
-    steer(direction) {
-      if (active?.pages?.aligning && !active.pages.browsing) return active.key('arrow' + direction)
-    },
+    get focusScope() { return active?.panel.querySelector('.paperIndex') ?? active?.panel },
+    press(button, direction) { return inspectPad(active, button, direction) },
     sync() {
       if (!active) return
       if (!active.box.open || !active.panel.isConnected) active.end()

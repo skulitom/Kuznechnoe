@@ -622,6 +622,21 @@ recipes.printer = { level: .093, reach: 6, seconds: 3 / printerRate, paint(w, r)
     puff(w, rate, r, { at: at + .311, attack: .002, length: .08, decay: 78, hertz: 770, level: i === 2 ? .79 : .4 })
   }
 } }
+// Chair legs drag with a little give in the frame, then settle on the rug.
+recipes.chair = { level: .067, reach: 9, seconds: .48, paint(w, r) {
+  puff(w, rate, r, { at: .008, attack: .09, length: .34, decay: 7, hertz: 265, rough: .64, level: .83 })
+  creak(w, rate, r, { at: .025, length: .318, from: 82, to: 43, hertz: [295, 620, 910], level: .25, q: 3 })
+  strike(w, rate, r, { at: .346, level: .21, soft: .006, modes: [[135, 1, 36], [378, .29, 56]] })
+} }
+// Soft cloth under the small taps of loose rings gathering on the pole.
+recipes.curtain = { level: .054, reach: 8, seconds: .94, paint(w, r) {
+  puff(w, rate, r, { at: .008, attack: .29, length: .77, decay: 4, hertz: 1650, rough: .38, level: .42 })
+  puff(w, rate, r, { at: .136, attack: .32, length: .74, decay: 7, hertz: 530, rough: .5, level: .71 })
+  for (let i = 0; i < 9; i++) {
+    const t = i / 8, at = .1 + .72 * (1 - (1 - t) ** 1.42) + .012 * r()
+    strike(w, rate, r, { at, level: .026 + .033 * r(), modes: [[1460, 1, 100], [3220, .38, 150]] })
+  }
+} }
 export const forageSounds = Object.keys(recipes)
 
 function* forageSamples(context, kind) {

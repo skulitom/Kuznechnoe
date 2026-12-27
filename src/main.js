@@ -213,6 +213,9 @@ import { tapePlay } from './tapePlay.js'
 import { waterPlay } from './waterPlay.js'
 import { household } from './household.js'
 import { kitchenStores, kitchenTarget } from './kitchenStore.js'
+import { chairTarget } from './chairPlan.js'
+import { drapeTarget } from './drapes.js'
+import { furnishings } from './furnishings.js'
 import { yardGate } from './yardGate.js'
 import { fortPlay } from './fortPlay.js'
 import { eyelids } from './eyelids.js'
@@ -233,6 +236,8 @@ import './shiftCarbon.css'
 import { copyPaper, copyTitle, useCopy } from './carbonStop.js'
 import './carbonStop.css'
 import { sketchTarget } from './readSketch.js'
+import { openWriterRadio, writerRadioTarget } from './writerRadio.js'
+import './writerRadio.css'
 import { wallWords } from './notePlan.js'
 import { wallDetail } from './notes.js'
 import { chalkReply } from './chalkReply.js'
@@ -653,7 +658,7 @@ let player,
   kitchen,
   tea,
   music,
-  plumbing, fixtures,
+  plumbing, fixtures, furniture,
   fort,
   campfire,
   fluff,
@@ -2404,6 +2409,8 @@ const providers = [
   },
   // Look at a handle to move the front, or at the contents to take them.
   () => s.stairStep === flatStep && kitchenTarget(s, walkEye(), offBy),
+  () => s.stairStep === flatStep && chairTarget(s, offBy),
+  () => s.stairStep === flatStep && drapeTarget(s, walkEye(), offBy),
   () => {
     if (Math.abs(s.x - yardGate.x) > 5 || Math.abs(s.z - yardGate.z) > 5) return
     const what = yardGate.action(s, walkEye(), world?.terrain ?? H)
@@ -2440,6 +2447,7 @@ const providers = [
   loadTray.target,
   samovar.target,
   () => railwayTarget(s, bag, walkEye, offBy),
+  () => writerRadioTarget(s, walkEye, offBy),
   () => sketchTarget(s, walkEye, offBy),
   () => grandma?.target(),
   () => garmentOffer(s, walkEye, offBy),
@@ -2617,7 +2625,7 @@ function offer() {
   return choose(providers)
 }
 // Friends see a hand go out to whatever is opened, taken, lit or stroked.
-const handled = new Set(['anomaly', 'hatch', 'calendar', 'thread', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'dish', 'tea', 'tape', 'fort', 'fixture', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip', 'paw'])
+const handled = new Set(['anomaly', 'hatch', 'calendar', 'thread', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'writerRadio', 'quarry', 'feeder', 'shift', 'parcel', 'rope', 'pal', 'duty', 'bin', 'plant', 'hearth', 'dish', 'tea', 'tape', 'fort', 'fixture', 'lamp', 'water', 'burs', 'animal', 'secret', 'find', 'tin', 'seeds', 'lump', 'strip', 'paw'])
 function reachOut(left = useTime, door) {
   if (!friends?.others.length || !world?.sight) return
   const { from, way, distance } = world.sight()
@@ -3265,6 +3273,9 @@ function interact(expected) {
       belt.show(1800)
       tell(tr('Латунный жетон · В сумке', 'Brass token · In your bag'))
     }
+  } else if (kind === 'writerRadio') {
+    const valid = () => !turningDay && !friends.waiting && writerRadioTarget(s, walkEye, offBy)
+    if (valid()) openWriterRadio({ s, bag, modal, walkDialog, valid, sound: id => ambience.forage(id, at, .42) })
   } else if (kind === 'sketch') {
     if (turningDay || friends.waiting || sketchTarget(s, walkEye, offBy)?.what !== what) return
     const page = wallDetail(what, s), id = 'tracing-' + what.id
@@ -3317,7 +3328,8 @@ function interact(expected) {
   else if (kind === 'tape') tapes(music.use(what))
   else if (kind === 'fort') dirty = !!fort.use(what) || dirty
   else if (kind === 'fixture') {
-    if (!fixtures.use(what)) refuse()
+    const piece = ['pull', 'tuck', 'draw', 'part'].includes(what.act) ? furniture : fixtures
+    if (!piece.use(what)) refuse()
     dirty = true
   }
   else if (kind === 'water') useWater(what)
@@ -3460,7 +3472,7 @@ function syncDoor() {
   if (key.textContent !== press) key.textContent = press
   button.classList.toggle('pad', press === 'X')
   button.toggleAttribute('hidden', !here || gliding || cuppa?.act === 'wait' || tape?.act === 'wait' || strip === 'busy' || !!world?.cats.petting)
-  button.classList.toggle('inspect', !!is('instrument') || !!is('anomaly') || !!is('sketch') || !!is('quarry') || action === 'diagram' || action === 'tv' || action === 'computer')
+  button.classList.toggle('inspect', !!is('instrument') || !!is('anomaly') || !!is('sketch') || !!is('writerRadio') || !!is('quarry') || action === 'diagram' || action === 'tv' || action === 'computer')
   button.classList.toggle('rocket', sunPacks.includes(action) || action === 'pickup' || action === 'can')
   button.classList.toggle('gather', !!(strip || paw || bin || is('feeder') || is('shift') || is('parcel') || plant || burs || dish || cuppa || tape || build || lump || fixture || light || wet || duty || hearth || pal || help || find || is('banknote') || tin || load || slippery || soothing || feeding))
   button.classList.toggle('buy', !!ware)
@@ -3588,6 +3600,9 @@ function syncDoor() {
     const name = friends.others.length ? tr('Взять свой жетон', 'Take your token · one each')
       : tr('Взять шахтёрский жетон', 'Take the mine token')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(HandHelping, 17) + name
+  } else if (is('writerRadio')) {
+    const name = tr('Осмотреть приёмник', 'Inspect the radio')
+    if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(Hand, 17) + name
   } else if (is('sketch')) {
     const name = here.what.scribble ? tr('Прочитать надпись', 'Read scribble') : tr('Прочитать записку', 'Read note')
     if (button.querySelector('span').textContent !== name) button.querySelector('span').innerHTML = icon(NotebookPen, 17) + name
@@ -3677,6 +3692,10 @@ function syncDoor() {
   } else if (fixture) {
     const { act, index, open } = fixture, store = kitchenStores[index]
     const name = act === 'gate' ? open ? tr('Закрыть калитку', 'Close gate') : tr('Открыть калитку', 'Open gate')
+      : act === 'pull' ? tr('Отодвинуть стул', 'Pull out chair')
+      : act === 'tuck' ? tr('Задвинуть стул', 'Tuck chair in')
+      : act === 'draw' ? tr('Задёрнуть шторы', 'Close curtains')
+      : act === 'part' ? tr('Раздвинуть шторы', 'Open curtains')
       : act === 'take' ? tr('Взять ', 'Take the ') + tr(...food(store.item).ask)
       : store.hinge ? act === 'open' ? tr('Открыть шкафчик', 'Open cupboard') : tr('Закрыть шкафчик', 'Close cupboard')
       : act === 'open' ? tr('Выдвинуть ящик', 'Open drawer') : tr('Задвинуть ящик', 'Close drawer')
@@ -4932,7 +4951,8 @@ function navigate(groundStep, preview) {
   }
   function leaf(by) {
     if (!by) return
-    const page = [modal, ...modal.querySelectorAll('*')].find(n => n.scrollHeight > n.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(n).overflowY))
+    const box = inspector.focusScope ?? modal
+    const page = [box, ...box.querySelectorAll('*')].find(n => n.scrollHeight > n.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(n).overflowY))
     page?.scrollBy(0, by * 1100)
   }
   function nextItem(by, things) {
@@ -4944,8 +4964,9 @@ function navigate(groundStep, preview) {
   }
   function press(b) {
     if (lids.dozing) return lids.wake()
-    if (inspector.active && ['menu', 'b', 'y'].includes(b)) return inspector.close()
-    const box = modal.open ? modal : menuOpen() && el(menus[menuOpen()])
+    const way = directions[b]
+    if (inspector.press(b, way)) return
+    const box = inspector.focusScope ?? (modal.open ? modal : menuOpen() && el(menus[menuOpen()]))
     if (b === 'menu') {
       if (modal.open) return modal.close()
       openMenu(menuOpen() ? null : 'settings')
@@ -4958,8 +4979,6 @@ function navigate(groundStep, preview) {
       return focusOn(modal)
     }
     if (box) {
-      const way = directions[b]
-      if (way && inspector.steer(b)) return
       const at = document.activeElement
       if (way?.[0] && at?.type === 'range' && box.contains(at)) {
         way[0] < 0 ? at.stepDown() : at.stepUp()
@@ -5360,6 +5379,7 @@ async function start(resumeView) {
     ...homeMessages('tape') })
   fort = fortPlay({ s, player, offBy, friends: company, slot: mySlot, guest,
     ...homeMessages('sofa'), empty: () => putInHand(null), sound: ambience.forage })
+  furniture = furnishings({ s, guest, slot: mySlot, others: company, reduced, sound: ambience.forage, ...homeMessages('furniture') })
   fixtures = household({ s, guest, slot: mySlot, others: company, terrain: world?.terrain ?? H, reduced,
     ...homeMessages('household'), sound: ambience.forage, fits: room,
     // Foil, cups and cartons go into the same bundle as the packaging left after a meal.
@@ -5631,7 +5651,7 @@ async function start(resumeView) {
     summits: () => summits,
     walked: () => mapper,
     tea: () => tea,
-    home: () => ({ tape: music, sofa: fort, water: plumbing, household: fixtures, snow: snowmen, bikes: cycling, ...(grandma && { grandma }) }),
+    home: () => ({ tape: music, sofa: fort, water: plumbing, household: fixtures, furniture, snow: snowmen, bikes: cycling, ...(grandma && { grandma }) }),
     onThing(thing) {
       if (thing.k === 'burs' && !thing.legs) wild.settled(thing.s)
       if (thing.legs && thing.by !== friends.slot && !document.hidden) ambience.forage('toss', along(thing, 0, {}))
@@ -6110,6 +6130,7 @@ async function start(resumeView) {
         fort: fort.status(),
         water: plumbing.status(),
         household: fixtures.row(),
+        furniture: furniture.row(),
         snowmen: snowmen.status(),
         campfire: campfire.status(),
         toss: tosses.status(),

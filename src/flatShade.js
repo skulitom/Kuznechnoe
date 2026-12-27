@@ -1,4 +1,4 @@
-import { furniture } from './flatPlan.js'
+import { chairs, furniture } from './flatPlan.js'
 import { away } from './sheet.js'
 
 export function floorShade(surface) {
@@ -40,7 +40,9 @@ export function floorShade(surface) {
       g.filter = 'blur(' + blur + 'px)'
       g.fillStyle = 'rgba(0,0,0,.24)'
       let i = 0
-      for (const [l, a, r, b] of Object.values(furniture)) {
+      for (const [name, [l, a, r, b]] of Object.entries(furniture)) {
+        // Movable chairs cast their own shadows at their current positions.
+        if (chairs.some(c => c.name === name)) continue
         g.fillRect(30 + l * 34, 310 - b * 34, (r - l) * 34, (b - a) * 34)
         if (++i % 6 === 0) {
           g.getImageData(0, 0, 1, 1)

@@ -114,7 +114,9 @@
   color: #293542;
   background: #ffd68e;
 }
-.paperIndex [data-unread] { margin-left: auto; color: #ffce82; flex: none }
+.paperIndex [data-paper-bulb], .paperIndex [data-unread] { margin-left: auto; color: #ffce82; flex: none }
+.paperIndex [data-paper-bulb] { display: flex; color: #ffe3a5 }
+.paperIndex [data-paper-bulb] + [data-unread] { margin-left: 0 }
 .paperIndex [data-unread=front], .slot [data-unread=front] {
   display: block;
   background: #ffd189;

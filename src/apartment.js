@@ -8,7 +8,8 @@ import { flatHeight as H, flatEntry, balconyPlant, ficus as loungePlant, radiato
 import { fabrics, weaves } from './flatFabrics.js'
 import { kitchen, passage } from './flatKitchen.js'
 import { cloth, flatPaint } from './flatPaint.js'
-import { armchair, bedrooms, books, chair, entrance, livingRoom } from './flatRooms.js'
+import { armchair, bedrooms, books, entrance, livingRoom } from './flatRooms.js'
+import { chairView } from './chairView.js'
 import { softShapes } from './flatSoft.js'
 import { floorShade } from './flatShade.js'
 import { study, studyBedding } from './flatStudy.js'
@@ -16,6 +17,8 @@ import { prints, textiles } from './flatTextiles.js'
 import { tiles, wetPatterns } from './flatTiles.js'
 import { tvCabinet } from './tvCabinet.js'
 import { flatWindows, pane, rearWindow } from './flatWindows.js'
+import { drapes } from './drapes.js'
+import { drapeView } from './drapeView.js'
 import { sofaCushions } from './fortView.js'
 import { teaThings } from './teaView.js'
 import { kitchenStoreModel } from './kitchenStoreModel.js'
@@ -50,15 +53,17 @@ function lighting(material, lights, bulb = 0) {
   material.userData.cabin = true
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, lights, { flatBulb: { value: bulb } })
-    shader.vertexShader = 'varying vec3 vFlat;\n' + shader.vertexShader.replace('#include <project_vertex>', `
+    shader.vertexShader = 'uniform vec3 flatOffset; varying vec3 vFlat;\n' + shader.vertexShader.replace('#include <project_vertex>', `
       #ifdef USE_INSTANCING
         vFlat = (instanceMatrix * vec4(transformed,1.)).xyz;
       #else
         vFlat = transformed;
       #endif
+      vFlat += flatOffset;
       #include <project_vertex>
     `)
-    shader.fragmentShader = 'varying vec3 vFlat; uniform sampler2D shadeMap;\n' + flatLightGLSL.head +
+    const count = lights.chairShadows.value.length
+    shader.fragmentShader = `varying vec3 vFlat; uniform sampler2D shadeMap; uniform vec4 chairShadows[${count}];\n` + flatLightGLSL.head +
       shader.fragmentShader.replace('#include <opaque_fragment>', `
         vec3 p=vec3(vFlat.xy,-vFlat.z);
         float divider = p.z < -.62 ? 3.245 : ${rooms.foyer[2]};
@@ -85,7 +90,14 @@ function lighting(material, lights, bulb = 0) {
         float shade=.65+.35*smoothstep(.0,.34,min(p.y,${H}-p.y));
         if(p.y<.04 || p.y>${H}-.04) shade=.72+.28*smoothstep(.0,.38,min(side,ends));
         else shade*=.8+.2*smoothstep(.0,.25,max(side,ends));
-        if(p.y<.04) shade*=texture2D(shadeMap,(vec2(30.,202.)+p.xz*34.)/vec2(256.,512.)).r;
+        if(p.y<.04) {
+          shade*=texture2D(shadeMap,(vec2(30.,202.)+p.xz*34.)/vec2(256.,512.)).r;
+          for(int i=0; i<${count}; i++) {
+            vec4 seat=chairShadows[i];
+            vec2 q=(p.xz-seat.xy)*seat.zw;
+            shade*=.62+.38*smoothstep(.08,2.45,dot(q,q));
+          }
+        }
         #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
         // Raised wallpapers, told apart by the hue of the paper: fine squiggles
         // in the hall, combed swirls in Nyusha's room, a woven grid by the
@@ -430,19 +442,13 @@ function* shell(kit) {
     depthWrite: false,
     side: T.DoubleSide,
   })
-  // Bronze panels in the lounge, rust damask in the study and the printed
-  // yellow curtains of the kitchen. Each is [cloth, folds, from, to, hem].
-  for (const [x, d, w, panels] of [
-    [1.54, 7.94, 3, [['bronze', 8, -0.02, 0.72, 0.025], ['bronze', 8, 2.37, 3.1, 0.025]]],
-    [4.98, -4.239, 2.5, [['brocade', 6, 3.72, 4.27, 0.045], ['brocade', 6, 5.7, 6.24, 0.045]]],
-    [1.7, -5.175, 2.06, [['suns', 2, 0.76, 0.935, 0.36], ['suns', 9, 1.8, 2.73, 0.36]]],
-  ]) {
+  // The rails stay in place. The net behind them follows the sash.
+  for (const { name, x, d, w, rail } of drapes) {
     yield
-    // The rail of the lounge hangs right under the ceiling.
-    const front = d < 0 ? 1 : -1, rail = front < 0 ? 2.57 : 2.46
+    const front = d < 0 ? 1 : -1
     cylinder(x, rail, d, 0.018, w + 0.1, iron, 0, half)
     for (const s of [-1, 1]) oval(x + s * (w / 2 + 0.06), rail, d, 0.034, 0.03, 0.03, iron)
-    if (x !== 1.7) {
+    if (name !== 'kitchen') {
       // Plain tulle: to the floor in the lounge, to the desk in the study.
       const net = d < 0 ? 2.255 : 2.56, low = d < 0 ? 0.835 : 0.07, h = rail - 0.055 - low, y = low + h / 2
       if (front < 0) {
@@ -455,15 +461,8 @@ function* shell(kit) {
         }
       }
       kit.label(sheer, x + net * 0.193, y, d - front * 0.068, net * 0.385, h, 0, front, prints.voile)
-      kit.veils.push({ name: front < 0 ? 'living' : 'computer', map: sheer.map, x: x - net * 0.193, y,
+      kit.veils.push({ name, map: sheer.map, x: x - net * 0.193, y,
         d: d - front * 0.068, w: net * 0.385, h, front, uv: prints.voile })
-    }
-    for (const [key, folds, from, to, hem, tint] of panels) {
-      // Run the cloth so that its face looks into the room.
-      const [u, v] = front > 0 ? [to, from] : [from, to]
-      const width = Math.abs(to - from)
-      kit.drape(key, [u, d], [v, d], rail - 0.03, hem, { folds, depth: 0.032, tint, loose: key === 'bronze' ? 1 : 0, part: key === 'suns' ? [0, Math.min(1, width * 1.07)] : [0, 1] })
-      for (let i = 0; i <= folds; i++) cylinder(from + (width * i) / folds, rail - 0.015, d, 0.024, 0.009, iron, 0, half)
     }
   }
 }
@@ -717,13 +716,17 @@ function* arrange(kit, root, surface, glass) {
 
 // The flat is furnished in steps, so that a walk can go on in between.
 export function* furnishFlat(root, surface, patterns = flatPatterns(surface)) {
-  const light = flatLight(), lights = { ...light.uniforms, shadeMap: { value: floorShade(surface) } }
+  const light = flatLight(), seats = chairView()
+  const lights = {
+    ...light.uniforms, shadeMap: { value: floorShade(surface) },
+    chairShadows: { value: seats.shadows }, flatOffset: { value: new T.Vector3() },
+  }
   lights.shadeMap.value.wrapS = lights.shadeMap.value.wrapT = T.RepeatWrapping
   const maps = { map: flatPaint(surface), ...patterns }
   const glass = { mist: { value: 0 }, cloth: { value: curtain.from } }
   const pending = []
   const kit = fittings(root, maps, lights, { sides: 12, ball: [10, 7] }, pending)
-  Object.assign(kit, { weave: maps.weave, wet: maps.glaze, light: material => lighting(material, lights), chair })
+  Object.assign(kit, { weave: maps.weave, wet: maps.glaze, light: material => lighting(material, lights) })
   const layout = arrange(kit, root, surface, glass)
   yield
   // Finish each group before laying out the next, so only one group of
@@ -740,10 +743,13 @@ export function* furnishFlat(root, surface, patterns = flatPatterns(surface)) {
   }
   yield* kit.finishSteps()
   yield
+  const showDrapes = drapeView(root, group => fittings(group, maps, lights, { sides: 12 }))
+  yield
   const showWindows = flatWindows(root, group => fittings(group, maps, lights), kit.veils)
   yield
   const showTea = teaThings(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }), material => lighting(material, lights))
   yield
+  yield* seats.furnish(root, group => fittings(group, maps, { ...lights, flatOffset: { value: group.position } }, { sides: 12, ball: [10, 7] }))
   const showStores = kitchenStoreModel(root, group => fittings(group, maps, lights, { sides: 12, ball: [10, 7] }), material => lighting(material, lights))
   yield
   const showBeds = studyBedding(root, group => fittings(group, maps, lights))
@@ -766,6 +772,8 @@ export function* furnishFlat(root, surface, patterns = flatPatterns(surface)) {
       plants.finish()
     }
     showWindows(state)
+    showDrapes(state)
+    seats.update(state)
     showStores(state)
     if (state.tea) showTea(state.tea, time)
     showSofa(state.fort, time)

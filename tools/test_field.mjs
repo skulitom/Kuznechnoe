@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { blooming, fieldPlan, flowers, houseDistance, landCover, openFlowers, planted, plotGap, plotKey, plotOf, side, tuftsPerPlot, turnOf } from '../src/fieldPlan.js'
 import { fieldView, flowerShape, mostWalkers } from '../src/fieldView.js'
+import { vergeVisibility } from '../src/verges.js'
 import { grassTrail } from '../src/grassTrail.js'
 import { spareView } from '../src/waterVisibility.js'
 import { flowerHeads } from '../src/flowerHeads.js'
@@ -289,6 +290,32 @@ test('a wider view reveals the new flowers after a season changed out of sight',
   assert.deepEqual(look(0), [front[0]])
   // The second row now belongs to another flower.
   assert.deepEqual(look(-Math.PI / 2), [front[0], spring[0]])
+})
+
+test('roadside grass skips the empty corners of long tiles and keeps two metres for movement', () => {
+  const tiles = [
+    { box: [-80, 0, 150, 80, 1, 151] }, // sphere reaches us but the street is too far
+    { box: [-80, 0, 141.99, 80, 1, 143] },
+    { box: [-160, 0, -160, -101, 1, -101] }, // nearest point is a corner
+  ]
+  const patches = tiles.map(({ box }) => {
+    const bounds = new T.Box3(new T.Vector3().fromArray(box), new T.Vector3().fromArray(box, 3))
+    return { geometry: { boundingSphere: bounds.getBoundingSphere(new T.Sphere()) } }
+  })
+  const season = { value: new T.Vector3() }, camera = { position: new T.Vector3() }
+  const update = vergeVisibility(patches, tiles, season)
+  const visible = z => {
+    camera.position.z = z
+    update(camera)
+    return patches.map(p => p.visible)
+  }
+  assert.deepEqual(visible(0), [false, true, false])
+  assert.deepEqual(visible(1.999), [false, true, false])
+  assert.deepEqual(visible(12), [true, true, false])
+  season.value.z = 1
+  assert.deepEqual(visible(12), [false, false, false])
+  season.value.z = 0
+  assert.deepEqual(visible(-10), [false, false, true])
 })
 
 test('grass switches between the same two meshes through steps and reversals', () => {

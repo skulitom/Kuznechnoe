@@ -12,6 +12,7 @@ import { layOut, sketches } from './notePlan.js'
 import { wallDetail } from './notes.js'
 import { doubleSided } from './paperIndex.js'
 import { carbonLabel } from './pencil.js'
+import { calendarChalk, signalMarks } from './wallCalendar.js'
 
 const ink = '#243e50', blue = '#265787', red = '#ab422c'
 const text = (y, value, size = 18, fill = ink, x = 170) =>
@@ -25,10 +26,25 @@ function sheet(id, body, paper = '#f8edce', height = 390) {
     ${body}</svg>`
 }
 
-const scratch = (line, x, y, width) => carbonLabel(line).replace('class="carbonLabel"',
-  `class="paperPencil" color="#124d78" x="${x}" y="${y}" width="${width}" height="${width / 4}"`)
+const scratch = (line, x, y, width, color = '#124d78') => carbonLabel(line).replace('class="carbonLabel"',
+  `class="paperPencil" color="${color}" x="${x}" y="${y}" width="${width}" height="${width / 4}"`)
 
-function calendar(id, { count, empty = 0, etchings }) {
+function signalRow(keys) {
+  const dots = signalMarks(keys)
+  const words = dots.map(({ hit }) => hit ? tr('стук', 'knock') : tr('пауза', 'pause')).join(', ')
+  return `<path d="M18 256h67m170 0h67" stroke="${ink}" stroke-width="2"/>
+    <svg x="98" y="247" width="144" height="18" viewBox="-96 -12 192 24" role="img"
+      aria-label="${words}" stroke="#156963" stroke-width="3.5">
+      ${dots.map(({ x, y, hit }) => `<circle cx="${x}" cy="${y}" r="7.5" fill="${hit ? '#156963' : 'none'}"/>`).join('')}
+    </svg>`
+}
+
+function calendar(id, { count, day, empty = 0, etchings }, s) {
+  const chalk = day === s.watch?.day ? calendarChalk(s) : undefined
+  const keys = chalk && s.routine.signalKeys
+  const month = chalk ? text(40, tr('ИЮНЬ', 'JUNE'), 26, '#f8edce', 55) +
+    '<path d="M105 10v40" stroke="#f8edce" stroke-width="2"/>' + scratch(chalk, 121, 8, 192, '#9ffff0')
+    : text(40, tr('И Ю Н Ь', 'J U N E'), 27, '#f8edce')
   const train = `<g fill="${ink}">
     <path d="M-40 0v-18h3v-4h21v4h3v15h3v-10h5v-3h14v3h4v10h3v-10h22V0z"/>
     <path fill="#f8edce" d="M-37-15h6v5h-6zm15 0h6v5h-6z"/>
@@ -40,10 +56,10 @@ function calendar(id, { count, empty = 0, etchings }) {
     <path d="M-44 4h88m-88 5h88" stroke="${ink}"/>${empty & (1 << i) ? '' : train}</g>`).join('')
   return sheet(id, `<path fill="${ink}" d="M0 0h340v58H0z"/>
     <path d="M5 4h330" stroke="#f8edce" stroke-width="2" stroke-dasharray="8 6"/>
-    ${text(40, tr('И Ю Н Ь', 'J U N E'), 27, '#f8edce')}
+    ${month}
     <text font-family="Georgia,serif" font-size="225" fill="${red}" x="170" y="231">14</text>
-    <path fill="#f8edce" d="M216 175h14v6h-14z"/>${rule(248)}
-    ${text(282, tr('ВТОРНИК', 'TUESDAY'), 30)}${text(310, time, 17, red)}${line}
+    <path fill="#f8edce" d="M216 175h14v6h-14z"/>${keys ? signalRow(keys) : rule(248)}
+    ${text(keys ? 289 : 282, tr('ВТОРНИК', 'TUESDAY'), 30)}${text(keys ? 314 : 310, time, 17, red)}${line}
     ${etchings?.at(-1) ? `<g transform="rotate(-7 170 211)">
       <path fill="#f9efce" stroke="#bd9c67" d="M65 185h212l-4 53H66Z"/>${scratch(etchings.at(-1), 71, 187, 198)}</g>` : ''}`)
 }
@@ -202,7 +218,7 @@ export function townPaper(id, s, bag) {
   if (id === 'impressions') return loop(id, bag)
   if (id.startsWith('strip')) return strip(id)
   if (id === 'coupons') return { front: coupon(id, bag.hatchMask) }
-  if (id === 'calendarLeaf') return { front: calendar(id, bag.calendar),
+  if (id === 'calendarLeaf') return { front: calendar(id, bag.calendar, s),
     ...(doubleSided(id, bag) && { back: quarryTrain(id, s, bag) }) }
   if (id === 'ownerNote') return { front: sheet(id, `${text(54, tr('Спасибо за Тишку!', 'Thanks for finding Tishka!'), 18, blue)}
     <path stroke="${red}" stroke-width="2" stroke-dasharray="3 5" d="M31 77h278M31 246h278"/>

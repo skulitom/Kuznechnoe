@@ -1,9 +1,10 @@
 import { claimStamp } from './claimPaper.js'
 import { tr } from './language.js'
 import { carbonLabel } from './pencil.js'
+import { doorPapers } from './paperPlan.js'
 import { paperOverlay } from './paperOverlay.js'
 
-export const doorSheet = (id, bag) => (id === 'duplicate' || id === 'tracing-call') &&
+export const doorSheet = (id, bag) => doorPapers.includes(id) &&
   ['pending', 'return', 'sent'].includes(bag.claimStage) && bag.paperSeen(id)
 
 export function matchDoors(bag) {
@@ -39,7 +40,7 @@ export function doorOverlay(bag, only) {
 }
 
 function beams(bag) {
-  const tags = [137, 283].map(x => `<g transform="translate(${x} 138) rotate(${x < 210 ? -5 : 4})">
+  const tags = [137, 283].map(x => `<g data-door-tag="" transform="translate(${x} 138) rotate(${x < 210 ? -5 : 4})">
     <path d="M-16-8L0-17L16-8M14 6q9 6 1 15" stroke="#926027" stroke-width="1.3"/>
     <circle cy="-17" r="2.5" fill="#f6b44a"/>
     <path d="M-17-9H17V11H-17Z" fill="#fff5c9" stroke-width="1.6"/>
@@ -59,7 +60,7 @@ function duplicate(bag) {
     <path d="M57 55v213M363 55v213" stroke="#688797" stroke-width="6" stroke-dasharray=".1 14"/>
     <path d="M68 45v230M352 45v230" stroke="#7e9fa5" stroke-width="1" stroke-dasharray="3 4"/>
     <path d="M86 94H334M86 219H334M86 222H334" stroke-width="1" opacity=".62"/>
-    ${targets.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="10" stroke-width="3"/>`).join('')}
+    ${targets.map(([x, y]) => `<circle data-ring="" cx="${x}" cy="${y}" r="10" stroke-width="3"/>`).join('')}
     <g stroke="none">
       <path fill="#7e9ca0" d="M104 105l64-6 7 8-1 104-68-2zM250 106l8-7 57 5 1 106-64-1z"/>
       <path fill="#fffef8" d="M104 105l64-6-1 106-63 4z"/>
@@ -79,7 +80,7 @@ function tracing(reveal) {
     <path d="M76 54H344V266H76Z" fill="#fff2c5" fill-opacity=".25" stroke="#ead9a7" stroke-width="1"/>
     <path d="${grid}" stroke="#407896" stroke-width=".65" opacity=".23"/>
     <path d="M77 54h267M76 54v212" stroke="#fff9dc" stroke-width="1.5"/>
-    ${targets.map(([x, y]) => `<path d="M${x - 6} ${y}h12m-6-6v12" stroke="#b33a24" stroke-width="3"/>`).join('')}
+    ${targets.map(([x, y]) => `<path data-cross="" d="M${x - 6} ${y}h12m-6-6v12" stroke="#b33a24" stroke-width="3"/>`).join('')}
     ${bulb}
     <path d="M104 105l64-6-1 106-63 4zM168 99l7 8-1 104-68-2M111 111l50-5-1 93-49 3z"/>
     <path d="M115 114l42-4-1 85-41 3zM120 126l8-9m-8 16 5-6" stroke-width="1" opacity=".6"/>
