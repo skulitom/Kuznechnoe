@@ -445,7 +445,7 @@ const channels = { tv: 'study', lounge: 'lounge' }
 function readHandoff(text, show) {
   if (typeof text !== 'string' || !text || text.length > (show ? 180 : 400) || /[\x00-\x1f]/.test(text)) return
   if (show) return { near: true }
-  const [, what, token, body] = /^(ask|ready|send|done|no|cancel) ([0-9a-f]{16})(?: (.+))?$/.exec(text) ?? []
+  const [, what, token, body] = /^(ask|ready|send|done|no|cancel|check) ([0-9a-f]{16})(?: (.+))?$/.exec(text) ?? []
   if (!what || (what !== 'no' && !!body !== (what === 'ask'))) return
   // Once a bag has paid, the other one must be able to accept or reject
   // the delivery even if somebody has stepped away in the meantime.

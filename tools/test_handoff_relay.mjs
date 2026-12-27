@@ -89,6 +89,10 @@ for (const server of [false, true]) test('only the two players hear the exchange
   assert.ok(two.party.handoff(a, 'done ' + token))
   await until(() => one.messages.length === 3)
   assert.deepEqual(two.messages[3], ['send ' + token, a, 42])
+  assert.ok(one.party.handoff(b, 'check ' + token))
+  await until(() => two.messages.length === 5)
+  assert.deepEqual(two.messages[4], ['check ' + token, a, 42])
+  assert.equal(one.party.handoff(b, 'check ' + token + ' ' + rocket), false)
   for (const bad of [ask, 'send ' + token]) {
     assert.equal(one.party.handoff(a, bad), false)
     assert.equal(one.party.handoff(4, bad), false)

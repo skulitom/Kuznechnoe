@@ -208,13 +208,84 @@ test('a repeated delivery is acknowledged once per request and paid only once, i
   messages.length = 0
   a.now = performance.now() + 9000
   a.exchange.step()
-  assert.deepEqual(a.notices, ['unknown'])
+  assert.deepEqual(a.notices, ['waiting'])
+  assert.match(messages[0][1], /^check /)
+  finish()
+  assert.deepEqual(a.notices, ['waiting', 'confirmed'])
+  assert.deepEqual(a.gestures, [], 'no phantom handshake long after the payment')
   b.exchange.receive(ask, 0)
   b.exchange.receive(sent, 0)
   finish()
   assert.equal(a.load().roubles, 1000)
   assert.equal(b.load().roubles, 1500)
   assert.deepEqual(b.notices, ['received'])
+})
+
+test('a late rejected payment and a lost refusal both refund the sender, even after eight seconds', () => {
+  for (const lost of [false, true]) {
+    const { a, b, deliver, messages, finish } = pair()
+    assert.ok(a.exchange.give(1, 'roubles', 250))
+    deliver()
+    deliver()
+    assert.equal(a.load().roubles, 1000)
+    a.now = b.now = performance.now() + 9000
+    a.exchange.step()
+    b.exchange.step()
+    assert.equal(a.exchange.give(1, 'roubles', 1000), false, 'keep the original refund intact')
+    if (lost) {
+      // The delivery reaches an already expired reservation. Lose both
+      // its immediate refusal and the expiry note, but keep the check.
+      deliver()
+      messages.splice(1)
+    }
+    finish()
+    assert.equal(a.load().roubles, 1250)
+    assert.equal(b.load().roubles, 1250)
+    assert.equal(a.notices.at(-1), 'expired')
+    assert.ok(a.exchange.give(1, 'roubles', 100))
+    finish()
+    assert.equal(b.load().roubles, 1350)
+  }
+})
+
+test('even after another gift, replaying the first offer cannot grant it twice', () => {
+  const { a, b, deliver, finish } = pair()
+  assert.ok(a.exchange.give(1, 'roubles', 250))
+  const ask = deliver()
+  deliver()
+  const sent = deliver()
+  finish()
+  assert.ok(a.exchange.give(1, 'roubles', 100))
+  finish()
+  b.exchange.receive(ask, 0)
+  b.exchange.receive(sent, 0)
+  finish()
+  assert.equal(a.load().roubles, 900)
+  assert.equal(b.load().roubles, 1600)
+  assert.equal(b.gestures.length, 2)
+})
+
+test('receipt checks never pay a new visitor or infer a refund from silence', () => {
+  const { a, b, messages, deliver } = pair()
+  assert.ok(a.exchange.give(1, 'roubles', 250))
+  deliver()
+  deliver()
+  deliver()
+  messages.length = 0
+  a.visits.set(1, {})
+  const stranger = walker(1)
+  stranger.party = { slot: 1, handoff: () => assert.fail('a stranger cannot answer a receipt check') }
+  a.now = performance.now() + 9000
+  a.exchange.step()
+  const check = messages.shift()[1]
+  assert.match(check, /^check /)
+  stranger.exchange.receive(check, 0)
+  a.now += 90000
+  a.exchange.step()
+  assert.deepEqual(a.notices, ['waiting', 'unknown'])
+  assert.equal(a.load().roubles, 1000)
+  assert.equal(b.load().roubles, 1500)
+  assert.equal(stranger.load().roubles, 1250)
 })
 
 for (const relay of [false, true]) test('hands and real bags agree across ' + (relay ? 'a relay in Tuesday Again' : 'direct links in Explore'), async t => {

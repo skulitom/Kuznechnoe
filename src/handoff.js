@@ -7,6 +7,10 @@ import { palReach } from './pals.js'
 
 const cash = 'roubles'
 const lifetime = 8000
+// The connection can recover for over a minute. Ask for the outcome only,
+// never resend the actual payment after the other player has disappeared.
+const receiptWindow = 90000
+const refusalReasons = new Set(['bag', 'hand', 'can', 'snowball', 'unlinked', 'far', 'busy', 'wallet', 'missing', 'expired'])
 const ticket = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), n => n.toString(16).padStart(2, '0')).join('')
 
 // No coordinates, flight, inventory totals or sender-supplied player numbers.
@@ -47,7 +51,19 @@ export function withinHands(s, player, friend) {
 // if the reply was lost after collection, refunding would duplicate the gift.
 export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed, notify, approach = () => {}, blocked = () => false, now = () => performance.now() }) {
   let incoming, outgoing
+  // More than one receipt per friend: a delayed packet from an earlier
+  // gift can arrive after a subsequent one on a different route.
   const receipts = new Map()
+  const key = (slot, id) => slot + ' ' + id
+  function reply(offer, reason) {
+    const outcome = { slot: offer.slot, id: offer.id, reason }
+    receipts.set(key(offer.slot, offer.id), outcome)
+    if (receipts.size > 512) receipts.delete(receipts.keys().next().value)
+    return answer(outcome)
+  }
+  function answer(outcome) {
+    return send(outcome.reason ? 'no' : 'done', outcome, outcome.reason)
+  }
   const visit = slot => friends.visit(slot)
   const close = p => !blocked() && !s.handoff && withinHands(s, player, p)
   const nearbyFriend = slot => friends.awake.find(p => p.slot === slot)
@@ -64,6 +80,7 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
     })).sort((a, b) => a.distance - b.distance)
   }
   function give(slot, k, amount, expected = visit(slot)) {
+    if (outgoing?.waiting) return fail('waiting', slot)
     if (outgoing || incoming || s.handoff) return fail('busy', slot)
     if (!expected || expected !== visit(slot) || !near(slot)) return fail('far', slot)
     const item = k === cash ? { k, amount } : tosses.gift(k)
@@ -83,26 +100,32 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
     return tosses.refuses(item)
   }
   function settle(result) {
-    const { slot, item, paid } = outgoing
+    const { slot, item, paid, waiting, visit: intended } = outgoing
     outgoing = null
     if (result === 'done') {
-      friends.playHandoff(friends.slot, slot, item)
-      friends.showHandoff(slot, isCash(item) ? cash : JSON.stringify(item))
+      // A late receipt can arrive across town, or after a slot changed hands.
+      if (!waiting && intended === visit(slot) && near(slot)) {
+        friends.playHandoff(friends.slot, slot, item)
+        friends.showHandoff(slot, isCash(item) ? cash : JSON.stringify(item))
+      }
     } else if (paid && result !== 'unknown') {
       if (isCash(item)) {
         if (!bag.refundRoubles(item.amount)) result = 'unknown'
       } else pickedUp({ ...item, to: friends.slot }, true)
     }
     if (paid) changed(item)
-    notify(result, slot, item)
+    notify(result === 'done' && (waiting || intended !== visit(slot)) ? 'confirmed' : result, slot, item)
   }
   function receive(text, slot) {
-    const [, what, id, body] = /^(ask|ready|send|done|no|cancel) ([0-9a-f]{16})(?: (.+))?$/.exec(text) ?? []
+    const [, what, id, body] = /^(ask|ready|send|done|no|cancel|check) ([0-9a-f]{16})(?: (.+))?$/.exec(text) ?? []
     if (!what || slot === friends.slot) return
     const same = offer => offer?.slot === slot && offer.id === id
-    const receipt = receipts.get(slot)
+    const receipt = receipts.get(key(slot, id))
+    // An unknown check could have been intended for a previous occupant
+    // of this slot. Silence here is safer than refunding a collected gift.
+    if (what === 'check' || receipt && what === 'send') return receipt && answer(receipt)
     if (what === 'ask') {
-      if (same(receipt)) return
+      if (receipt) return
       const item = readGift(body)
       if (!item) return
       if (same(incoming)) return send('ready', incoming)
@@ -114,22 +137,20 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
     } else if (what === 'cancel') {
       if (same(incoming)) incoming = null
     } else if (what === 'send') {
-      if (same(receipt)) return send('done', receipt)
-      if (!same(incoming)) return send('no', { slot, id }, 'expired')
+      if (!same(incoming)) return reply({ slot, id }, 'expired')
       const ask = incoming, { item } = ask
       incoming = null
       const reason = current(ask) ? refuses(item) : 'far'
-      if (reason) return send('no', ask, reason)
+      if (reason) return reply(ask, reason)
       if (isCash(item)) {
-        if (!bag.receiveRoubles(item.amount)) return send('no', ask, 'wallet')
+        if (!bag.receiveRoubles(item.amount)) return reply(ask, 'wallet')
       } else pickedUp({ ...item, to: friends.slot })
-      receipts.set(slot, { slot, id })
-      send('done', ask)
+      reply(ask)
       friends.playHandoff(slot, friends.slot, item)
       changed(item)
       notify('received', slot, item)
     } else if (same(outgoing)) {
-      if (what === 'no') return settle(['bag', 'hand', 'can', 'snowball', 'unlinked', 'far', 'busy', 'wallet', 'missing'].includes(body) ? body : 'offline')
+      if (what === 'no') return settle(refusalReasons.has(body) ? body : 'offline')
       if (what === 'done' && outgoing.paid) return settle('done')
       if (what !== 'ready' || outgoing.paid) return
       const { item } = outgoing
@@ -143,13 +164,32 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
       const friend = nearbyFriend(slot)
       approach(friend.told ?? friend)
       outgoing.paid = true
-      outgoing.until = now() + lifetime
+      outgoing.until = now() + receiptWindow
+      outgoing.checkAt = now() + lifetime
       if (!send('send', outgoing)) settle('offline')
     }
   }
   function step() {
-    if (incoming && now() >= incoming.until) incoming = null
-    if (outgoing && now() >= outgoing.until) settle(outgoing.paid ? 'unknown' : 'offline')
+    if (!incoming && !outgoing) return
+    const time = now()
+    if (incoming && (time >= incoming.until || incoming.visit !== visit(incoming.slot))) {
+      reply(incoming, 'expired')
+      incoming = null
+    }
+    if (!outgoing) return
+    if (time >= outgoing.until) return settle(outgoing.paid ? 'unknown' : 'offline')
+    if (!outgoing.paid) {
+      if (outgoing.visit !== visit(outgoing.slot)) return settle('offline')
+      return
+    }
+    if (time < outgoing.checkAt) return
+    if (!outgoing.waiting) {
+      outgoing.waiting = true
+      changed(outgoing.item)
+      notify('waiting', outgoing.slot)
+    }
+    outgoing.checkAt = time + lifetime
+    send('check', outgoing)
   }
   return {
     give, nearby, available, receive, step,
