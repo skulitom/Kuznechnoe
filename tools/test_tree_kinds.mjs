@@ -8,7 +8,7 @@ import { surveyWoods } from '../src/mushroomPlan.js'
 
 import * as T from 'three'
 import { timber, timberMesh } from '../src/undergrowth.js'
-import { batchBox, batchReach } from '../src/spatialBatches.js'
+import { batchBox, batchReach, billboardTiles } from '../src/spatialBatches.js'
 import { forestRuins } from '../src/forestRuins.js'
 
 const raw = readFileSync(new URL('../public/geo/trees.bin', import.meta.url))
@@ -129,6 +129,52 @@ test('the corners of a spray hold every twig, needle and leaf of its picture', (
         }
     }
   }
+})
+
+test('a turn culls parts of a dense stand while keeping its crowns, distance bands and shadows', () => {
+  const source = new T.InstancedBufferGeometry(), bases = [], species = []
+  // Three groups in one 560 m square, the first two in the same half.
+  for (let i = 0; i < 7200; i++) {
+    const band = Math.floor(i / 3) % 3
+    bases.push([-550, -420, -10][i % 3], 0, -110 + i % 80, 12)
+    species.push(band === 0 ? 8 : 1, i / 8192, .5, band === 1 ? .1 : .8)
+  }
+  const attr = data => new T.InstancedBufferAttribute(new Float32Array(data), 4)
+  source.setAttribute('base', attr(bases))
+  source.setAttribute('species', attr(species))
+  const material = new T.ShaderMaterial(), tiles = billboardTiles(source, material, 560, true)
+  assert.equal(billboardTiles(source, material, 560).length, 1, 'other billboards keep their original tiles')
+  const camera = new T.PerspectiveCamera(72, 1.6, .12, 6300)
+  function seen(x, direction) {
+    camera.position.set(x, 2, -70)
+    camera.lookAt(x + direction, 2, -70)
+    camera.updateMatrixWorld()
+    const view = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    let count = 0
+    for (const tile of tiles) if (tile.intersectsFrustum(view)) {
+      tile.onBeforeRender(null, null, camera)
+      count += tile.geometry.instanceCount
+    }
+    return count
+  }
+  assert.equal(seen(-300, 1), 2400)
+  assert.equal(seen(-300, -1), 4800)
+  assert.equal(seen(-1960, 1), 1600 + 800 + 800, 'only the far band reaches from the last two groups')
+  const ids = new Set()
+  for (const tile of tiles) {
+    tile.onBeforeShadow()
+    const { base, species } = tile.geometry.attributes
+    for (let j = 0; j < tile.geometry.instanceCount; j++) {
+      const i = species.getY(j) * 8192
+      assert.equal(base.getX(j), bases[4 * i])
+      assert.equal(base.getZ(j), bases[4 * i + 2])
+      assert.ok(!ids.has(i))
+      assert.ok(batchBox(tile).containsPoint(new T.Vector3(base.getX(j), 12, base.getZ(j))))
+      ids.add(i)
+    }
+  }
+  assert.equal(ids.size, 7200)
+  assert.equal(seen(-300, 1), 2400)
 })
 
 test('a distant grove keeps complete limbs and restores all bark for zoom and shadows', () => {

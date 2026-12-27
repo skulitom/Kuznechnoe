@@ -279,16 +279,29 @@ export function billboards(geo, material, bounds, height) {
   mesh.matrixAutoUpdate = false
   return mesh
 }
-export function billboardTiles(source, material, span, forest = false) {
-  const { base } = source.attributes
+
+// A gap between houses can reveal one corner of a stand with thousands
+// of tree and shrub cards. Split only dense stands, down to a quarter
+// of the usual 560 m width, to keep draw calls low across open country.
+function* stands(base, span, forest, rows) {
   const cells = new Map()
-  for (let i = 0; i < base.count; i++) {
+  const count = rows ? rows.length : base.count
+  for (let j = 0; j < count; j++) {
+    const i = rows ? rows[j] : j
     const key = cellKey(base.getX(i), base.getZ(i), span)
     if (!cells.has(key)) cells.set(key, [])
     cells.get(key).push(i)
   }
+  for (const cell of cells.values()) {
+    if (forest && cell.length > 3600 && span > 140) yield* stands(base, span / 2, forest, cell)
+    else yield cell
+  }
+}
+
+export function billboardTiles(source, material, span, forest = false) {
+  const { base } = source.attributes
   const meshes = []
-  for (const indices of cells.values()) {
+  for (const indices of stands(base, span, forest)) {
     // The forest shader already clips individual trees. Put the longest
     // ranges first so a whole band can be skipped without a buffer upload.
     let list = indices, farCount, trees
