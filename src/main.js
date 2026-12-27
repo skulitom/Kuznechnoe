@@ -5231,7 +5231,7 @@ async function start(resumeView) {
   })
   outage = powerCut({ state: s, reduced, send: (left, age) => friends.dark(left, age) })
   const rooms = world && drawnRooms(world.surfaces)
-  const reactions = itemReactions(world, () => friends.slot, ambience.splashInPool)
+  const reactions = itemReactions(world, () => friends.slot, ambience.splashInPool, (kind, at) => friends?.notice(kind, at))
   snow = snowPlay(s, player, ambience.snowEffect, reduced, rooms, reactions.snow)
   if (world) spray = sprayPaint({
     s, player, view: world.spray, surfaces: world.surfaces, found: new Set(),
@@ -5552,7 +5552,7 @@ async function start(resumeView) {
     sketch,
     doing: () => doingNow({ hidden: document.hidden, mode: s.mode, dialog: modal.open && (['railMap', 'computer', 'phone'].find(kind => modal.classList.contains(kind)) ?? 'page'),
       page: phone.page, belt: belt.opened, menu: menuOpen(), fov: s.fov, lens: s.binoculars, moving: Math.hypot(player.velocity().x, player.velocity().z) > .3 }),
-    world, s, player, sledding: () => sledding, ropes: () => ropes, belaying: () => belaying, dialog, modal, icon, tell, startHost, travel, reduced, points,
+    world, s, player, indoors, sledding: () => sledding, ropes: () => ropes, belaying: () => belaying, dialog, modal, icon, tell, startHost, travel, reduced, points,
     onHandoff: (text, slot) => handoff?.receive(text, slot),
     onShowHandoff: (text, from, to) => handoff?.show(text, from, to),
     onAid(what, friend, token) {

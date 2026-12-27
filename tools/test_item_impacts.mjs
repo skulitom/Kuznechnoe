@@ -19,7 +19,7 @@ const player = {
 }
 
 // Every group hears the same event, at the place and time of contact.
-function listeners() {
+function listeners(notice) {
   const hear = () => ({ events: [], disturb(event) { this.events.push(event) } })
   const world = { residents: hear(), cats: hear(), birds: hear(), animals: hear(), crickets: hear(), glowworms: hear(),
     snakes: hear(), insects: hear(), dragonflies: hear(), groundLife: hear() }
@@ -35,7 +35,7 @@ function listeners() {
     }
     return world.cats.events
   }
-  return { reactions: itemReactions(world), check }
+  return { reactions: itemReactions(world, undefined, undefined, notice), check }
 }
 
 function throwing(k, impact) {
@@ -112,7 +112,7 @@ test('a friend’s firecracker scares animals where the fuse runs out, and a par
 })
 
 test('a rocket scares animals at launch and again over the town, never while the fuse burns', () => {
-  const { reactions, check } = listeners()
+  const seen = [], { reactions, check } = listeners((...cue) => seen.push(cue))
   const show = fireworks({ s: walk(), sound: reactions.firework })
   const shot = { x: 1, y: 2, z: 3, yaw: 0, angle: 1.4, seed: 7, at: 0, fuse: true }
   show.receive(shot)
@@ -121,22 +121,43 @@ test('a rocket scares animals at launch and again over the town, never while the
   check()
   show.step(.1)
   check(['blast', shot])
+  assert.deepEqual(seen, [], 'walkers wait for the burst')
   show.step(ascent)
   const [launch, burst] = check(['blast', shot], ['blast', peak])
   assert.ok(burst.radius > launch.radius)
+  show.step(.5)
+  assert.deepEqual(seen, [['firework', peak]])
+  assert.ok(peak.y > shot.y + 60)
 })
 
 test('a snowball startles animals where it bursts, and footsteps leave them alone', () => {
-  const { reactions, check } = listeners(), s = { ...walk(), season: 3, snowball: true }
+  const seen = [], { reactions, check } = listeners((...cue) => seen.push(cue)), s = { ...walk(), season: 3, snowball: true }
   const snow = snowPlay(s, player, undefined, false, undefined, reactions.snow)
   snow.puff({ x: s.x, y: 2, z: s.z })
   assert.equal(snow.use(), 'throw')
   snow.step(.05)
   check()
+  assert.deepEqual(seen, [])
   snow.step(.5)
   const hit = snow.bursts.at(-1)
   assert.ok(hit.z < s.z)
   check(['impact', hit])
+  assert.deepEqual(seen, [['snow', hit]])
+  assert.equal(hit.by, 'me')
+})
+
+test('a relayed snowball lets walkers distinguish a direct hit from a nearby impact, once', () => {
+  const seen = [], { reactions } = listeners((...cue) => seen.push(cue))
+  const snow = snowPlay({ ...walk(), season: 3 }, player, undefined, false, undefined, reactions.snow)
+  const thrower = { slot: 0, x: 6, y: 2, z: 4, yaw: Math.PI, pitch: 0, crouch: 0 }
+  const target = { ...thrower, slot: 1, z: 6 }
+  snow.receive(thrower, 0)
+  snow.step(.2, [thrower, target])
+  const [hit] = snow.bursts
+  assert.ok(hit.hit && hit.y > target.y + 1 && hit.outZ < 0)
+  assert.deepEqual([hit.by, hit.target], [0, 1])
+  snow.step(.5, [thrower, target])
+  assert.deepEqual(seen, [['snow', hit]])
 })
 
 test('water from the pistol startles animals only when it splashes down', () => {

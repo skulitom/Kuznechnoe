@@ -48,7 +48,7 @@ const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) ===
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ journal, bagSaved, keepSky, watch, world, s, player, ground, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onWake, onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onHandoff, onShowHandoff, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, onTrail, trailNow, tea, home = () => ({}), doing = () => null, onWords, onNear = () => {}, letGo, lockMouse }) {
+export function together({ journal, bagSaved, keepSky, watch, world, s, player, ground, indoors = () => false, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onWake, onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onHandoff, onShowHandoff, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, onTrail, trailNow, tea, home = () => ({}), doing = () => null, onWords, onNear = () => {}, letGo, lockMouse }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
@@ -186,6 +186,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     waving = waveDuration
     reply = 0
     party.wave()
+    greetNearby('wave', party.slot)
     home().grandma?.wave()
     invalidate()
   }
@@ -260,13 +261,41 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
   // Whether a step of theirs shows. From afar the usual few frames a second are enough.
   const plain = p => reduced || world.software || s.mode !== 'walk' || Math.hypot(p.x - s.x, p.z - s.z) * (s.fov ?? 73) < 4500
   // The floor under the feet of those close by, and the eyes they may look back at.
-  const eye = { x: 0, y: 0, z: 0 }, close = { ground: player.footing, snowDepth: world?.nature?.snowDepth, eye }, far = { eye }
-  function near(p, camera) {
-    if (!camera) return {}
+  const eye = {}, close = { ground: player.footing, snowDepth: world?.nature?.snowDepth, people: others, blocked: player.snowBlocked }, far = {}
+  const outside = p => p.roof || !indoors(p.x, p.z)
+  function near(p, camera, entry) {
+    if (!camera || Math.hypot(p.x - camera.x, p.z - camera.z) >= 24) return far
     eye.x = camera.x
     eye.z = camera.z
     eye.y = camera.y + eyeHeight(s)
-    return Math.hypot(p.x - camera.x, p.z - camera.z) < 24 ? close : far
+    eye.slot = party.slot
+    close.eye = s.hid || s.seat?.lying || s.swimming ? null : eye
+    close.cold = !reduced && s.season === 3 && !p.warm
+    if (close.cold) {
+      // Do not probe every shop, train and stairwell each idle frame.
+      if (entry.roomX !== p.x || entry.roomZ !== p.z || entry.roof !== p.roof) {
+        entry.roomX = p.x
+        entry.roomZ = p.z
+        entry.roof = p.roof
+        entry.outside = outside(p)
+      }
+      close.cold = entry.outside
+    }
+    return close
+  }
+  function notice(kind, at) {
+    if (reduced || !others.length || s.mode !== 'walk' || document.hidden) return
+    for (const p of others) {
+      if (p.slot === at.slot || Math.hypot(p.x - s.x, p.z - s.z) >= 24) continue
+      if (kind === 'firework' && !outside(p)) continue
+      visitors.get(p.slot).avatar.notice(kind, p, at, player.snowBlocked)
+    }
+  }
+  function greetNearby(kind, slot, p) {
+    if (!others.length || (p ?? s).hid) return
+    const { x, z } = p ?? s
+    const y = p ? p.y + (p.seatYaw == null ? 1.7 - p.crouch : .88) : player.surface(x, z) + s.jump + eyeHeight(s)
+    notice(kind, { x, y, z, slot })
   }
   function showFriends(y) {
     const wet = s.immersion > .03, below = s.onShoulders && others.find(p => !p.onShoulders && Math.hypot(p.x - s.x, p.z - s.z) < 1)
@@ -501,6 +530,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
         greet(what, slot, to)
         return invalidate()
       }
+      if (what === 'whistle') greetNearby(what, slot, p)
       if (what === 'whistle' || signalGrade(what)) entry.calling = 2.4
       else if (what !== 'hand' && what !== 'held' && what !== 'tear') for (const each of [slot, to]) if (each !== party.slot && visitors.has(each)) visitors.get(each).strike = strikeTime
       if (what === 'bur' && to === party.slot && s.worn?.length) {
@@ -720,6 +750,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       const entry = visitors.get(slot)
       if (entry.incoming) return
       entry.incoming = waveDuration
+      greetNearby('wave', slot, p)
       home().grandma?.wave(p)
       world.residents?.wave(p)
       if (!waving) reply = 5
@@ -1379,7 +1410,9 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     get sound() {
       return others.some(p => Math.hypot(p.x - s.x, p.z - s.z) < maxEarshot + 6) ? party.sound : null
     },
+    notice,
     sign(what, to) {
+      if (what === 'whistle') greetNearby(what, party.slot)
       const entry = visitors.get(to)
       if (greetings.includes(what)) greet(what, party.slot, to)
       else if (entry && what !== 'bur' && what !== 'found' && !signalGrade(what)) entry.strike = strikeTime
@@ -1519,6 +1552,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
           invalidate()
         }
       }
+      s.friendMotion = false
       s.palAim = null
       const turned = doors.changes()
       // The last words of a friend who has gone can still be read.
@@ -1605,7 +1639,9 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
             const other = participant(entry.greeting?.other ?? p.upTo)
             there = { ...there, up, palAim: palAim(p, other), strikeAge: entry.greeting ? strikeTime - entry.strike : Infinity }
           }
-          entry.avatar.update(even ? { ...there } : sledding()?.shown(p) ?? there, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), entry.strike ? Math.sin(Math.PI * entry.strike / strikeTime) : 0, heavy().hands(p) ?? belaying()?.hands(p, entry.avatar.root.position) ?? home().sofa?.hands(p) ?? home().tape?.hands(p) ?? home().snow?.hands(p) ?? sledding()?.pushing(p) ?? null, even ? 0 : entry.every, near(p, camera))
+          entry.avatar.update(even ? { ...there } : sledding()?.shown(p) ?? there, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), entry.strike ? Math.sin(Math.PI * entry.strike / strikeTime) : 0, heavy().hands(p) ?? belaying()?.hands(p, entry.avatar.root.position) ?? home().sofa?.hands(p) ?? home().tape?.hands(p) ?? home().snow?.hands(p) ?? sledding()?.pushing(p) ?? null, even ? 0 : entry.every, near(p, camera, entry))
+          if (entry.avatar.reacting && camera && !p.hid &&
+              (s.x - p.x) * Math.sin(s.yaw) + (s.z - p.z) * Math.cos(s.yaw) > -.45) s.friendMotion = true
           if (plain(p) && (entry.moving > 0 || p.sparkTime || p.lit || p.eating || p.blowing || p.pet != null)) invalidate()
           entry.moving -= dt
         }
