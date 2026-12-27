@@ -176,12 +176,13 @@ export function drawStretches(renderer, scene, land, software = false, lake = nu
   function seen(room, i, mesh, inside = false) {
     const { boxes } = room, margin = cuts && moves(boxes, 6 * i)
     for (let k = 0; k < cuts; k++) if (inmost(boxes, 6 * i, cutting[k]) + margin < 0) return false
-    return !revision || mesh.isLineSegments || !covered(room, i, mesh, inside)
+    // Keep the hardware hill-query budget for the solid surfaces.
+    return !revision || mesh.isLineSegments || (inside && !software && mesh.material.transparent) || !covered(room, i, mesh, inside)
   }
   // Bound the work of measuring newly encountered lists, even on software.
-  function roomOf(geometry, ground) {
+  function roomOf(geometry, ground, strips) {
     const { index, attributes: { position } } = geometry, room = rooms.get(geometry)?.get(index)
-    const step = ground ? (index.count < least ? coarseStep : groundStep) : (software ? groundStep : ordinary)
+    const step = ground ? (index.count < least ? coarseStep : groundStep) : (software || strips ? groundStep : ordinary)
     if (room || index.count < 2 * step || !atHand(position) || !atHand(index)) return room
     if (measured >= measurements) open = true
     else {
@@ -193,13 +194,18 @@ export function drawStretches(renderer, scene, land, software = false, lake = nu
 
   function follow(mesh, cables) {
     const { geometry, onBeforeRender: before, onAfterRender: after } = mesh, { drawRange, attributes: { position } } = geometry
-    const ground = mesh.material.userData.terrain
+    const { material } = mesh, ground = material.userData.terrain
+    // Footpaths, junctions and streams each span the map. Draw their
+    // visible runs in order, still inside the same transparency pass and
+    // any stream visibility query. Keep two-pass glass in one piece.
+    const strips = material.transparent && (material.userData.pavement || material.userData.still) &&
+      (material.side !== T.DoubleSide || material.forceSinglePass) && !geometry.groups.length
     // What was chosen, from which list of faces, and in which round.
     let list, room, chosen = 0, start = 0, count = Infinity, original
-    const split = ground || (software && !mesh.material.transparent && !geometry.groups.length)
+    const split = ground || strips || (software && !material.transparent && !geometry.groups.length)
     // Long street batches can cross the view many times. On software
     // a few more draws cost less than transforming the hidden blocks.
-    const gaps = cables ? 2 : !split ? 0 : software ? 8 : 1
+    const gaps = cables ? 2 : !split ? 0 : software ? 8 : strips ? 4 : 1
     const extra = gaps ? new Int32Array(2 * gaps) : null
     let used = 0
     // Keep the longest gaps in street order without allocating per view.
@@ -217,7 +223,7 @@ export function drawStretches(renderer, scene, land, software = false, lake = nu
     }
     function choose() {
       open = false
-      if (list !== geometry.index || !room) room = cables || roomOf(geometry, ground)
+      if (list !== geometry.index || !room) room = cables || roomOf(geometry, ground, strips)
       list = geometry.index
       const all = room ? room.behind.length : 0, step = room?.step ?? ordinary
       let first = 0, last = all

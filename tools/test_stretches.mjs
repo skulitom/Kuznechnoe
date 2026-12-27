@@ -405,3 +405,50 @@ test('a winding street keeps every visible crossing and skips the eight longest 
     ranges.length = 0
   }
 })
+
+test('transparent paths and creeks keep their visible runs in order inside a single pass', () => {
+  const camera = new T.PerspectiveCamera(60, 1, .1, 400), step = 3 * 256
+  const paving = { userData: { pavement: true } }
+  const creek = { userData: { still: true }, side: T.DoubleSide, forceSinglePass: true }
+  const both = { ...paving, side: T.DoubleSide }
+  for (const software of [false, true]) for (const options of [paving, creek, both]) {
+    const scene = new T.Scene(), geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute([
+      -1, 0, -40, 1, 0, -40, 1, 1, -40, -1, 0, 40, 1, 0, 40, 1, 1, 40,
+    ], 3))
+    // Three visible runs of one, two and three strips, with two long gaps.
+    const front = i => i < 1 || (i >= 11 && i < 13) || i >= 22
+    geo.setIndex(Array.from({ length: 25 * step }, (_, i) => i % 3 + (front(Math.floor(i / step)) ? 0 : 3)))
+    const material = new T.MeshLambertMaterial({ transparent: true, ...options })
+    const mesh = new T.Mesh(geo, material), { renderer } = painter(scene), events = []
+    scene.add(mesh)
+    mesh.onBeforeRender = () => events.push('begin')
+    mesh.onAfterRender = () => events.push('end')
+    renderer.renderBufferDirect = () => {
+      const { start, count } = geo.drawRange
+      events.push([start / step, Math.min(geo.index.count - start, count) / step])
+    }
+    let checks = 0
+    drawStretches(renderer, scene, { revision: 1, hidden() { checks++; return false } }, software)
+    function draw(yaw, target = null) {
+      camera.rotation.y = yaw
+      camera.updateMatrixWorld()
+      renderer.target = target
+      renderer.info.render.frame++
+      const args = [renderer, scene, camera, geo, material, null]
+      mesh.onBeforeRender(...args)
+      renderer.renderBufferDirect(camera, scene, geo, material, mesh, null)
+      mesh.onAfterRender(...args)
+      assert.deepEqual(geo.drawRange, { start: 0, count: Infinity })
+      return events.splice(0)
+    }
+    const full = ['begin', [0, 25], 'end']
+    const forward = options === both ? full : ['begin', [0, 1], [11, 2], [22, 3], 'end']
+    assert.deepEqual(draw(0), forward)
+    if (!software) assert.equal(checks, 2, 'only the ends ask about hills')
+    assert.deepEqual(draw(.01), forward)
+    assert.deepEqual(draw(Math.PI, {}), full, 'other render targets keep the whole list')
+    if (options !== both) assert.deepEqual(draw(Math.PI), software ? ['begin', [1, 10], [13, 9], 'end'] : ['begin', [1, 21], 'end'])
+    assert.deepEqual(draw(0), forward)
+  }
+})
