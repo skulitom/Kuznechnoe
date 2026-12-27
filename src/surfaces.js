@@ -78,40 +78,58 @@ function bound(box, b, { array: p }, index, e, i, end) {
 export function surfaces(scene, root = scene) {
   // Doors, trains, cats and people have a transform of their own. They stop
   // the spray, but paint would stay behind in the air when they move.
-  const shared = new WeakMap(), moving = new Map()
-  let known = new Map(), revision = 0
+  const shared = new WeakMap()
+  let known = new Map(), moving = new Map(), revision = 0
   // What has been found but not measured yet, with the middle of it and how far it reaches.
   const later = new Map()
   let work = null, ready = false, local = [], listed = false, round = null
   const m = new Matrix4(), middle = new Vector3()
 
-  function list() {
-    listed = true
+  function* list() {
     // Keep measurements only for the same shape in the same place. A
     // whole room can leave the scene without its children losing a parent.
-    const previous = known
-    known = new Map()
-    moving.clear()
+    const kept = new Map(), mobile = new Map()
     later.clear()
-    local = []
-    // Hidden things too, which the scene otherwise leaves for later.
-    scene.updateMatrixWorld(true)
-    scene.traverse(o => {
+    let visited = 0
+    function visit(o) {
+      visited++
       if (!o.isMesh) return
-      const old = previous.get(o)
+      const old = known.get(o)
       if (old && old.geometry === o.geometry && o.matrixWorld.equals(old.place ?? still)) {
-        known.set(o, old)
+        kept.set(o, old)
         return
       }
       // Its corners move, though it stays where it is, like the cushions of a sofa.
-      if (o.userData.shifts) return moving.set(o, false)
+      if (o.userData.shifts) return mobile.set(o, false)
       const fixed = o.matrixWorld.equals(still)
       if (!fixed && roomy(o) && !held(o)) return later.set(o, null)
       if (!solid(o)) return
       // Litter has a place of its own as well, and never leaves it.
       if (fixed || !o.matrixAutoUpdate) later.set(o, null)
-      else if (!o.isInstancedMesh && !held(o)) moving.set(o, alive(o))
-    })
+      else if (!o.isInstancedMesh && !held(o)) mobile.set(o, alive(o))
+    }
+    // Include hidden rooms, but only update and visit a few groups at
+    // a time. Keep each group together and publish the new list at once.
+    if (scene.isScene) {
+      scene.updateWorldMatrix(false, false, true)
+      for (const child of scene.children.slice()) {
+        if (child.parent !== scene) continue
+        child.updateMatrixWorld(true)
+        child.traverse(visit)
+        if (visited >= 256) {
+          visited = 0
+          yield
+        }
+      }
+    } else {
+      // The filtered view from groundSheets supplies its own traversal.
+      scene.updateMatrixWorld(true)
+      scene.traverse(visit)
+    }
+    known = kept
+    moving = mobile
+    local = []
+    listed = true
   }
   // Three normally does this union all at once on the first draw. The
   // walking search also visits hidden rows, sometimes thousands of copies
@@ -162,7 +180,7 @@ export function surfaces(scene, root = scene) {
   function* measure(circle) {
     let done = 0
     if (!listed) {
-      list()
+      yield* list()
       yield
     }
     const found = []
@@ -345,20 +363,22 @@ export function surfaces(scene, root = scene) {
       out[o + 20] = nz
       out[o + 21] = kind
     }
-    for (const { mesh, box, index, blocks, place, shape, fine, flipped } of neighbourhood(x0, z0, x1, z1)) {
+    for (const { mesh, geometry, box, index, blocks, place, shape, fine, flipped } of neighbourhood(x0, z0, x1, z1)) {
       if (mesh.material.userData.net && !nets) continue
       const g = shape ?? mesh.geometry, kind = (mesh.material.side === DoubleSide ? twoSided : 0) + (place ? unpainted : 0)
       let visible
       if (!rocky && mesh.material.userData.rock) continue
       for (const b of blocks) {
         if (apart(box, b)) continue
-        visible ??= shown(mesh, root)
-        if (!visible) break
-        // A door has swung. The next pass finds it where it is now.
-        if (place && !mesh.matrixWorld.equals(place)) {
-          known.delete(mesh)
-          local = []
-          break
+        if (visible === undefined) {
+          visible = shown(mesh, root)
+          if (!visible) break
+          // A group may have moved or changed shape during a refresh.
+          if (mesh.geometry !== geometry || !mesh.matrixWorld.equals(place ?? still)) {
+            known.delete(mesh)
+            local = []
+            break
+          }
         }
         // Fixed outdoor meshes may use a local origin too. Only the room
         // furnishings have their own walking rules here.

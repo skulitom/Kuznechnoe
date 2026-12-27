@@ -155,6 +155,35 @@ test('furnishings arriving mid-search are included and detached rows stop catchi
   assert.equal(index.size, 0)
 })
 
+test('a scene refresh yields between groups, keeping the last complete list until the new one is ready', () => {
+  const scene = new T.Scene(), index = surfaces(scene), room = new T.Group()
+  const panel = wall(1)
+  panel.matrixAutoUpdate = false
+  room.add(panel)
+  scene.add(room)
+  for (let i = 0; i < 600; i++) scene.add(new T.Group())
+  const door = wall(1)
+  door.position.x = 2
+  scene.add(door)
+  const front = x => cast(everything(index), x, 1, 0, 0, 0, -1, 5)
+  assert.equal(index.prepare(0), false)
+  assert.equal(door.matrixWorld.elements[12], 0, 'later groups have not been visited yet')
+  index.prepare(Infinity)
+  assert.ok(front(0) && front(2))
+  room.position.x = 4
+  index.refresh()
+  index.prepare(0)
+  assert.equal(front(0), undefined, 'no stale wall at the old origin')
+  assert.ok(front(2), 'a moving door near the end of the list stays solid')
+  // Another room arrives before the list finishes. Restart with the whole scene.
+  scene.remove(door)
+  scene.add(wall(1))
+  index.refresh()
+  index.prepare(Infinity)
+  assert.ok(front(0) && front(4))
+  assert.equal(front(2), undefined)
+})
+
 test('big instance rows yield before publishing either their sphere or their collision boxes', () => {
   const scene = new T.Scene()
   const row = new T.InstancedMesh(new T.BoxGeometry(), solid(), 4500)
