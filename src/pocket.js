@@ -8,6 +8,7 @@ import { watchParts } from './watchPlan.js'
 import { toolOf } from './fitPlan.js'
 import { breakfastDishes, glass } from './teaPlan.js'
 import { archiveIds, knownActions } from './noteIds.js'
+import { fullLoop, loopBits } from './loopIds.js'
 import { readClaim, nextClaim, readPencil } from './claimPlan.js'
 import { cats, albumCats, visitors } from './cats.js'
 import { periods } from './conditions.js'
@@ -544,6 +545,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let checkedDate = story() && Number.isInteger(data.checkedDate) && data.checkedDate > 0 && data.checkedDate <= 999999 ? data.checkedDate : 0
   let threadMask = story() && Number.isInteger(data.threadMask) && data.threadMask > 0 &&
     data.threadMask < 1 << threadParts.length ? data.threadMask : 0
+  let loopMask = story() && Number.isInteger(data.loopMask) && data.loopMask > 0 &&
+    data.loopMask <= fullLoop && (data.loopMask & loopBits.echo) ? data.loopMask : 0
   let watchGrade = noticedRepeat && [1, 2].includes(data.watchGrade) ? data.watchGrade : 0
   // Older saves used the same stage for a sheet in transit and an exposed token.
   if (claim.stage === 'sent' && claim.mark && !noticedRepeat) claim.stage = 'return'
@@ -1077,6 +1080,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(calendar && { calendar }),
       ...(watchGrade && { watchGrade }),
       ...(threadMask && { threadMask }),
+      ...(loopMask && { loopMask }),
       ...(learned.size && { learned: [...learned] }),
       ...(focusLead && { focusLead }),
       ...(linked && { archive: [...archive] }),
@@ -1426,6 +1430,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       claim.stage = 'return'
       noticedRepeat = knewDate
       if (!knewFold) learned.delete('fold')
+      return false
+    },
+    get loopMask() { return story() ? loopMask : 0 },
+    traceLoop(id) {
+      if (!story() || typeof id !== 'string' || !Object.hasOwn(loopBits, id) || (loopMask & loopBits[id])) return false
+      const before = loopMask
+      loopMask |= loopBits.echo | loopBits[id]
+      if (save(true)) return true
+      loopMask = before
       return false
     },
     get threadMask() { return threadMask },
