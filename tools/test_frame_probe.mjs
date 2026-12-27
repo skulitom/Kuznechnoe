@@ -69,7 +69,7 @@ test('GPU probes read only available times after sampling and release pending or
 })
 
 const run = Function('window', 'document', 'performance', 'requestAnimationFrame', 'setTimeout', 'KeyboardEvent',
-  'render_game_to_text', 'return (' + readFileSync(new URL('hitchProbe.js', import.meta.url), 'utf8') + ')')
+  'render_game_to_text', 'PointerEvent', 'return (' + readFileSync(new URL('hitchProbe.js', import.meta.url), 'utf8') + ')')
 
 test('station weather timings follow the first submitted draw through skipped frames and a pending fence', async () => {
   for (const diagnostics of [false, true]) {
@@ -189,4 +189,17 @@ test('action diagnostics observe late fences without moving the next input or co
   }
   for (const failure of ['fence', 'wait', 'empty'])
     await assert.rejects(visit('quarry', true, failure), /zoom redraw/)
+})
+
+test('software spin samples keep following the eye when the compass misses a draw', async () => {
+  let clock = 0, angle = 0
+  const canvas = { dispatchEvent(event) { angle += Math.sign(event.movementX) * 5 } }
+  const document = { querySelector: selector => selector === '#world' ? canvas : {} }
+  const play = run({ walkReady: 0 }, document, { now: () => clock }, done => done(clock += 16),
+    null, null, () => JSON.stringify({ heading: angle }), class {
+      constructor(type, { movementX }) { this.movementX = movementX }
+    })
+  const { results: { spins } } = await play({ scenario: 'spins' })
+  assert.deepEqual(spins.headings, [90, 180, 270, 360, ...Array(2).fill([270, 180, 90, 0, 90, 180, 270, 360]).flat()])
+  assert.equal(spins.gaps.length, 120)
 })
