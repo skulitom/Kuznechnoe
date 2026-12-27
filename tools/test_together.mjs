@@ -5,7 +5,7 @@ import { nearbyThing } from '../src/fireworks.js'
 import { handoffGrace } from '../src/tossPlan.js'
 import { invitation, inviteText, poseActions, position, readPosition, walkParty } from '../src/walkParty.js'
 import { longestCut } from '../src/powerCut.js'
-import { wavePose, waveDuration } from '../src/wave.js'
+import { localWave, wavePose, waveDuration } from '../src/wave.js'
 import { trailWalker } from '../src/trailWalker.js'
 import { eyeHeight, walker } from '../src/walk.js'
 import { roofField } from '../src/roofWalk.js'
@@ -1427,6 +1427,15 @@ test('waves rise, sweep in both directions and return to rest, or hold still wit
   assert.deepEqual(wavePose(0.5, true), { lift: 1, swing: 0 })
   assert.equal(wavePose(0, true), null)
   assert.equal(wavePose(0, false), null)
+})
+
+test('a still local wave only needs the first and last picture', () => {
+  const wave = localWave(null, waveDuration, true, 3)
+  for (let i = 1; i < 114; i++) assert.equal(localWave(wave, waveDuration - i / 60, true, 3), wave)
+  assert.equal(localWave(wave, 0, true, 3), null)
+  assert.notEqual(localWave(wave, 1, false, 3), wave)
+  assert.equal(localWave(wave, 1, true, 4).slot, 4)
+  assert.deepEqual(localWave({ five: true, slot: 3 }, 1, true, 3), wave)
 })
 
 test('the guest spawns only on the first pose, never on movement or a later update', (t) => {

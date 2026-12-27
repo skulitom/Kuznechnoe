@@ -15,7 +15,7 @@ import { trailWalker } from './trailWalker.js'
 import { heldItem } from './pocket.js'
 import { finderWalk } from './pocketFinder.js'
 import { markerColor, partySize } from './partyPlayers.js'
-import { waveDuration, wavePose } from './wave.js'
+import { localWave, waveDuration, wavePose } from './wave.js'
 import { greetings, strikeTime } from './pals.js'
 import { palAim } from './palMotion.js'
 import { handoffPair } from './handoffAim.js'
@@ -1513,8 +1513,11 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       }
       if (waving) {
         waving = s.mode === 'walk' && !busy() ? Math.max(0, waving - dt) : 0
-        s.wave = waving ? { ...wavePose(waving, reduced), slot: party.slot } : null
-        invalidate()
+        const pose = localWave(s.wave, waving, reduced, party.slot)
+        if (pose !== s.wave) {
+          s.wave = pose
+          invalidate()
+        }
       }
       s.palAim = null
       const turned = doors.changes()

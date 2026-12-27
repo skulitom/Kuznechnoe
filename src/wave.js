@@ -17,6 +17,14 @@ export function wavePose(remaining, reduced) {
   return { lift, swing: Math.sin((t - 0.32) * 10) * lift }
 }
 
+// In reduced motion the local glove stays in exactly one pose for the
+// whole greeting. Keep the timer running without repainting the town.
+export function localWave(previous, remaining, reduced, slot) {
+  if (remaining <= 0) return null
+  if (reduced && previous && !previous.five && previous.slot === slot) return previous
+  return { ...wavePose(remaining, reduced), slot }
+}
+
 // The right hand is at the wrist, palm facing -Z. Keep the index
 // parallel to the hand's Y axis so it points right through the marker.
 const pointingPose = {
