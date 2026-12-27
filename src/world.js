@@ -907,7 +907,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     thread.visible = !!at && at.foot
     reeds(breeze.value, camera.position.x, camera.position.z)
     lilies(camera.position.x, camera.position.z)
-    lake.tick(time, state, software ? lakeAt : null)
+    lake.tick(time, state, software ? lakeAt : null, frames?.slow)
     // The sun still sees the full shadow frustum, even on a misty day.
     limitHaze(camera, mode === 'walk' && !(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) ? climate.air.value.x : 0)
     const flat = updateStairs.furnish.at
@@ -1085,6 +1085,11 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // The first turn in Tuesday can reveal the whole study, its windows
     // and the hall before a background upload has even started.
     const home = (warmDesktop || waking) && indoors.find(room => room.make === updateStairs.furnish)
+    // Start decoding the portraits while the room builders run. Taking
+    // the first generator step immediately would skip still-loading images.
+    const landing = home?.at.getWorldPosition(new T.Vector3())
+    const here = landing && { mode: 'walk', x: landing.x, z: landing.z }
+    const posters = here && showActivities.preparePosters(here, s, warmDesktop)
     firstRoom = !!home && waking
     if (roomAtStart(updateMarket.furnish, opening, approach)) await stocked
     for (const room of indoors) {
@@ -1101,10 +1106,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     for (const object of finds) queue.add(object, () => 0)
     const details = home && surfacesOf([cats.prepareHome(), nextDoor.prepareWindow()])
     if (home) {
-      const position = home.at.getWorldPosition(new T.Vector3())
-      const here = { mode: 'walk', x: position.x, z: position.z }
       showCooking.prepare(s.season, here)
-      const posters = showActivities.preparePosters(here, s)
       if (posters) details.push(...await inTurns(posters, rest, 8))
       details.push(...await inTurns(showActivities.prepareNotes(here), rest, 8))
       for (const mesh of details) queue.add(mesh, () => 0)

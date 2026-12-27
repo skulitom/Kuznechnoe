@@ -2026,12 +2026,16 @@ test('software walking fades to reflected sky inland and draws a fresh shoreline
     xr: {}, shadowMap: {}, state: { buffers: { depth: { setMask() {} } } },
     render() { draws++ },
   }
-  function draw(state = {}, software = true) {
-    lake.tick(++time, { mode: 'walk', ...camera.position, ...state }, software ? banks : null)
+  function draw(state = {}, software = true, slow = false) {
+    lake.tick(++time, { mode: 'walk', ...camera.position, ...state }, software ? banks : null, slow)
     mirror.onBeforeRender(renderer, scene, camera)
     mirror.onAfterRender(renderer)
     return [draws, weight.value]
   }
+  season.value.z = 1
+  assert.deepEqual(draw(), [0, 1])
+  season.value.z = 0
+  assert.deepEqual(draw({ waterLevel: 10 }, true, true), [0, 0], 'a slow thaw skips even the first mirror')
   assert.deepEqual(draw(), [1, 0], 'warm up once behind the loading screen')
   for (let i = 0; i < 4; i++) {
     camera.rotation.y += .4
@@ -2066,6 +2070,14 @@ test('software walking fades to reflected sky inland and draws a fresh shoreline
   assert.deepEqual(draw(), [7, 0])
   away = 0
   assert.deepEqual(draw(), [8, 1], 'thawed shore')
+  assert.deepEqual(draw({}, true, true), [8, 0], 'a slow walk uses the sky at the waterline')
+  const wet = { waterLevel: 10, immersion: .8, swimPace: .6 }
+  assert.deepEqual(draw(wet, true, true), [8, 0], 'no extra town draw while swimming')
+  assert.deepEqual(mirror.material.uniforms.swimmer.value.toArray(), [40, 30, .8, .6])
+  assert.deepEqual(draw({ mode: 'aerial' }, true, true), [9, 1], 'other views keep a fresh mirror')
+  camera.position.x++
+  camera.updateMatrixWorld()
+  assert.deepEqual(draw(wet, false), [10, 1], 'hardware draws the reflected waterline')
 })
 
 test('a cached courtyard mirror cannot lend its water pixels to the next visit upstairs', () => {

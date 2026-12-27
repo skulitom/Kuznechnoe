@@ -58,7 +58,7 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
   const last = new T.Matrix4(), offset = new T.Matrix4()
   let lastFov = 0, lastNear, lastAspect, playerLevel = null, relight = false
   const findMirror = pondFinder(lakes)
-  let warmed = false, walking = false, lastPlane, lastTime = -Infinity, now = 0
+  let warmed = false, walking = false, skyOnly = false, lastPlane, lastTime = -Infinity, now = 0
   lake.onBeforeRender = function (renderer, scene, camera) {
     // The lake and stream shaders replace the entire reflection with ice.
     // Skip the second town render and start with a fresh mirror on thaw.
@@ -67,10 +67,10 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
       testStream = false
       return
     }
-    // The first hidden picture still warms the reflection programs. Away
-    // from the bank a software walk can then skip drawing the town twice.
-    // Invalidate the cached pose even when returning to the same spot.
-    if (warmed && !u.mirrorWeight.value) {
+    // Warm once behind the loading screen, except when a slow device
+    // has already switched to sky (e.g. the first thaw after a winter
+    // start). Invalidate the cached pose even at the same spot.
+    if (skyOnly || warmed && !u.mirrorWeight.value) {
       lastFov = 0
       lastTime = -Infinity
       testStream = false
@@ -148,13 +148,18 @@ export function water(scene, lakes, shore, season, small, streams, overcast, tra
     mirrors: [lake, creek.mesh],
     // What is planted on Okunovka once its shore is known.
     grow: cover => growOnBed(u.bed.value, cover),
-    tick: (t, state, banks) => {
+    tick: (t, state, banks, slow = false) => {
       u.clock.value = t
       walking = state.mode === 'walk' && !state.target
       now = t
       playerLevel = state.mode === 'walk' ? state.waterLevel : null
       u.mirrorWeight.value = 1
-      if (banks && walking && playerLevel == null && season.value.z !== 1) {
+      // A cold mirror near the bank can stall even an already linked
+      // shader. Use the same rippled sky and treeline as inland on a slow
+      // software walk, including while swimming. The bed and wakes remain.
+      skyOnly = slow && walking
+      if (skyOnly) u.mirrorWeight.value = 0
+      else if (banks && walking && playerLevel == null && season.value.z !== 1) {
         const { x, z } = state
         const shore = banks.shore(x, z), creek = streams.nearest(x, z, 1)
         const away = Math.min(shore?.away ?? Infinity, creek ? creek.dist - creek.width : Infinity)

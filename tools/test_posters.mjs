@@ -83,6 +83,14 @@ test('the flat prepares only its landing poster and never waits for a late portr
   assert.equal(prepared[0].material.map, map)
   assert.equal(map.version, version, 'the first view reuses the sheet including missing strips')
 
+  const { value: samples } = update.prepare(door, state, true).next()
+  assert.equal(samples.length, 2)
+  assert.equal(samples[0], prepared[0])
+  assert.ok(samples[1].material.isMeshLambertMaterial)
+  assert.equal(samples[1].material.map, map)
+  assert.equal(map.version, version, 'the street sample reuses the same painting')
+  assert.equal(images.length, posters.length)
+
   const later = new Scene(), visit = postersView(later, false)
   assert.deepEqual(visit.prepare(door, state).next(), { done: true, value: [] })
   assert.equal(later.children.length, 0)

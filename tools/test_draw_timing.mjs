@@ -105,6 +105,23 @@ test('software draws coalesce until the latest fence clears, without holding the
   assert.equal(frames.busy('walk'), false)
 })
 
+test('lightweight reflections require sustained slow software draws and stay steady on recovery', async () => {
+  let time = 0
+  const frames = softwareFrames(() => time)
+  async function draw(ms) {
+    const done = Promise.resolve()
+    frames.sent(done)
+    time += ms
+    await done
+    return frames.slow
+  }
+  assert.equal(await draw(750), false)
+  assert.equal(await draw(20), false)
+  assert.equal(await draw(125), false)
+  assert.equal(await draw(150), true)
+  assert.equal(await draw(20), true)
+})
+
 test('software startup follows new uploads only while the camera settles', async () => {
   const memory = { geometries: 1, textures: 1 }
   const frames = softwareFrames()

@@ -54,10 +54,15 @@ export function drawTiming(s, world, reduced) {
 // catch up. Leave input and simulation running and submit the latest view
 // as soon as the last one is done. Explicit draws (e.g. a manual time step)
 // can overtake it, so only the newest completion can open the gate.
-export function softwareFrames() {
-  let pending, previous, sky
+export function softwareFrames(now = () => performance.now()) {
+  let pending, previous, sky, slow = 0
   return {
+    // Two consecutive software draws below eight frames a second leave
+    // little room to render the whole town again in a reflection. Keep
+    // the lighter water for this visit so it never flickers in and out.
+    get slow() { return slow >= 2 },
     sent(done, weather) {
+      const start = now()
       previous = pending
       pending = done
       sky = weather
@@ -65,7 +70,10 @@ export function softwareFrames() {
         if (pending === done) pending = previous = undefined
         if (previous === done) previous = undefined
       }
-      done.then(clear, clear)
+      done.then(() => {
+        if (slow < 2 && pending === done) slow = now() - start >= 125 ? slow + 1 : 0
+        clear()
+      }, clear)
     },
     busy(mode, weather) {
       if (!pending || mode !== 'walk' && mode !== 'aerial') return false

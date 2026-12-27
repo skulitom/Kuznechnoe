@@ -159,12 +159,12 @@ export function postersView(scene, still) {
   }
   // Start the portraits while the flat is furnished. If they are late,
   // leave the sheet to the usual walk without delaying the first picture.
-  function prepare({ mode, x, z }, state) {
+  function prepare({ mode, x, z }, state, street = false) {
     if (mode !== 'walk' || !sheets.some(p => p.indoors && nearby(p, x, z))) return
     if (!g) open()
-    return finish(x, z, state)
+    return finish(x, z, state, street)
   }
-  function* finish(x, z, state) {
+  function* finish(x, z, state, street) {
     if (!portraits.every(image => image.complete)) return []
     if (!map) {
       for (let i = 0; i < posters.length; i++) {
@@ -173,7 +173,12 @@ export function postersView(scene, still) {
       }
       show(x, z)
     }
-    return meshes.filter((mesh, i) => sheets[i].indoors && mesh.visible)
+    const samples = meshes.filter((mesh, i) => sheets[i].indoors && mesh.visible)
+    // All exterior papers share one lit material, distinct from the
+    // landing's. Warm a single copy without revealing a distant poster.
+    const outside = street && meshes.find((_, i) => !sheets[i].indoors)
+    if (outside) samples.push(outside)
+    return samples
   }
   function update(state) {
     const { x, z, mode } = state
