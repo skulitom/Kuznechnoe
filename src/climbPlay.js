@@ -27,7 +27,8 @@ export function climbPlay({ s, player, sound = () => {}, hint = () => {}, strain
         pad: tr('Стик вверх — лезть · A — рывок · B — отпустить', 'Stick up to climb · A to leap · B to let go'),
         keys: tr('W — лезть · Пробел — рывок · C — отпустить', 'W climb · Space leap · C let go'),
       }[hand()], 5000, 2)
-    } else if (kind === 'over') sound('heave', s)
+    } else if (kind === 'grip') sound('hold', s)
+    else if (kind === 'over') sound('heave', s)
     else if (kind === 'leap') sound('heave', s, .7)
     else if (kind === 'kick') sound('kick', s, .7 + .3 * random())
     else if (kind === 'hang') sound('cord', s, .8)

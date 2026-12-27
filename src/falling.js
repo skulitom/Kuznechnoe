@@ -7,15 +7,19 @@ export const bends = 7.6, buckles = 12.2, sprawls = 16.6
 // Snow, moss and sand take a part of it. `sink` is how deep the boots go in.
 export const felt = (speed, sink = 0) => speed / (1 + 4 * sink)
 
-export function landing(speed, sink) {
+export function landing(speed, sink, padGrade = 0) {
   const hit = felt(speed, sink)
+  // Pads take time off the new limp only. The impact, loss of footing
+  // and injury are still determined by the surface and the fall.
+  const limp = hit > buckles ? Math.min(16, 3 + 1.6 * (hit - buckles)) : 0
+  const relief = padGrade === 2 ? 6 : padGrade === 1 ? 3 : 0
   return {
     hit,
     // How far the view dips, in metres.
     dip: clamp((hit - bends) * .032, 0, .2),
     // How long the knees stay bent, and for how long the walker limps, in seconds.
     bent: hit > buckles ? .25 + .03 * (hit - buckles) : 0,
-    limp: hit > buckles ? Math.min(16, 3 + 1.6 * (hit - buckles)) : 0,
+    limp: Math.max(0, limp - relief),
     flat: hit > sprawls,
   }
 }

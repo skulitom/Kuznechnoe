@@ -733,6 +733,14 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   let bumped = 0
   // Whether the arms have given out and still need a rest. 2 once that has been said.
   let spent = 0
+  // One wrap can take the strain of two climbing leaps. Count uses so a
+  // newly made or upgraded pair works without restarting the walk.
+  const leapCost = .12
+  let gripsUsed = 0
+  function gripsLeft() {
+    const grade = s.wrapGrade
+    return grade === 1 || grade === 2 ? Math.max(0, grade - gripsUsed) : 0
+  }
   // After a hard landing: how deep the view dips and since when, how long the knees stay bent, and
   // whether the air already rushes past.
   let dip = 0, dipped = 1, buckled = 0, rushing = false
@@ -1274,19 +1282,20 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       return tell('off')
     }
     if (!(c.lift > .3) && !(Math.abs(c.side) > .3)) return release()
-    if (s.arms < .12) return tell('weak')
+    if (s.arms < leapCost) return tell('weak')
     const l = Math.hypot(c.side, Math.max(0, c.lift)), side = c.side / l, lift = Math.max(0, c.lift) / l
     release(0)
     vx = c.nz * side * 3.1 + c.nx * .35
     vz = -c.nx * side * 3.1 + c.nz * .35
     vy = 3.4 + 2.6 * lift
-    s.arms -= .12
+    s.arms -= leapCost
     leapt = { dx: -c.nx, dz: -c.nz, age: 0 }
     tell('leap')
   }
   // Along the wall, up and down.
   function clamber(dt, right, back, run, crouch) {
     const c = s.climb, { x, y, z, lean, turn, rest } = c
+    const used = gripsUsed
     slidFrom = null
     // Whoever came here with bent knees still holds the key for a moment.
     if (!crouch) c.bent = false
@@ -1377,6 +1386,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         c.rest = true
         break
       }
+      // Only catch an exhausted grip. Let a belay take the fall as usual.
+      if (!s.arms && !s.tied && gripsLeft()) {
+        gripsUsed++
+        s.arms = 2 * leapCost
+        tell('grip')
+      }
       if (!s.arms) {
         release(1.2)
         spent = 1
@@ -1386,7 +1401,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     updateWater(surface(s.x, s.z))
     // Nothing has to be drawn again while the climber rests. Tired arms tremble, and a tree sways.
-    return s.climb !== c || going || s.crouch > 0 || c.rest !== rest || c.slipped > 1 || Math.abs(c.sway) > .001 || !reduced && s.arms < .3 ||
+    return s.climb !== c || going || gripsUsed !== used || s.crouch > 0 || c.rest !== rest || c.slipped > 1 || Math.abs(c.sway) > .001 || !reduced && s.arms < .3 ||
       c.limbs.some(limb => limb.t < 1 || limb.bark && !reduced) ||
       Math.abs(c.x - x) + Math.abs(c.y - y) + Math.abs(c.z - z) + Math.abs(c.lean - lean) + Math.abs(c.turn - turn) > 1e-5
   }
@@ -1674,6 +1689,12 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       // The arms recover quickly on firm ground.
       if (!s.jump) s.arms = Math.min(1, s.arms + .3 * dt)
       if (s.arms > .5) spent = 0
+      changed = true
+    }
+    // Resting against the trunk, in a rope loop or on somebody's shoulders
+    // cannot renew the wraps. Stand and recover strength first.
+    if (gripsUsed && s.arms === 1 && !s.jump && !vy && !grip && !pulling && !s.onShoulders && !s.swimming && !s.wading && !s.ride) {
+      gripsUsed = 0
       changed = true
     }
     // Careful steps on to an edge, however gently the stick is pushed: turn round and climb down.
@@ -2189,7 +2210,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
               soft.land(-vy)
               impact?.(-vy, soft.ground.kind, sink)
             }
-            const { dip: deep, bent, limp, flat } = landing(-vy, sink)
+            const { dip: deep, bent, limp, flat } = landing(-vy, sink, s.padGrade)
             rushing = false
             dip = reduced ? 0 : deep
             dipped = 0
@@ -2197,7 +2218,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
               tell(flat ? 'flat' : 'thud')
               vy = 0
               if (flat && rock) {
-                sprawl(limp)
+                sprawl(Math.max(s.limp, limp))
                 return true
               }
               buckled = bent
@@ -2407,6 +2428,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     },
     giveWay,
     waterAt,
+    get gripsLeft() { return gripsLeft() },
     get climbing() { return !!grip || pulling || !!s.hang || !!s.climb },
     blockedAt: (x, z, y) => obstacle(x, z, true, y),
     // Carried along by the ice, or down a wet stone, with both feet still.

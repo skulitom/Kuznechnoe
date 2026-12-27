@@ -59,6 +59,27 @@ test('a landing bends the knees, makes them give way or lays the walker on the b
   assert.deepEqual([sore(0), sore(2), sore(9), sore()], [0, .5, 1, 0])
 })
 
+test('knee pads shorten only the new limp by three or six seconds, including after a sprawl', () => {
+  const fall = (height, padGrade, old = 0) => {
+    const { s, go, kinds } = visitor(height, { z: -2, yaw: Math.PI, padGrade })
+    s.limp = old
+    assert.ok(go(5, 0, -1, { run: true, until: () => kinds().some(k => k === 'thud' || k === 'flat') }))
+    assert.equal(!!s.seat?.fallen, height === 9)
+    return s.limp
+  }
+  for (const height of [6, 9]) {
+    const plain = fall(height)
+    assert.ok(plain > 6)
+    for (const grade of [1, 2]) assert.ok(Math.abs(fall(height, grade) - (plain - 3 * grade)) < .001)
+  }
+  assert.ok(fall(9, 2, 16) > 11, 'a second landing cannot shorten an earlier limp')
+  for (const speed of [0, buckles, buckles + .01, 16, 25]) for (const sink of [0, .12]) {
+    const plain = landing(speed, sink)
+    assert.deepEqual(landing(speed, sink, 2), { ...plain, limp: Math.max(0, plain.limp - 6) })
+    assert.deepEqual(landing(speed, sink, 3), plain)
+  }
+})
+
 test('whoever falls far lies there for a moment, gets up, limps, and walks it off', () => {
   const { s, p, go, kinds } = visitor(9, { z: -2, yaw: Math.PI })
   assert.equal(p.surface(s.x, s.z), 9)
