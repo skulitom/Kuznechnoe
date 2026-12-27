@@ -62,7 +62,7 @@ export function findSeat(rows, s, surface, blocked, other, nearby = []) {
     const exit = exits.find(clear)
     if (!exit) continue
     nearest = { ...spot, y, yaw: Math.atan2(sin(yaw), cos(yaw)), pitch: row.pitch, exit }
-    if (!row.ice && row.room !== 'toilet') nearest.comfortable = true
+    if (!row.ice && !row.roof && row.room !== 'toilet' && row.comfortable !== false) nearest.comfortable = true
     if (row.winter != null) nearest.winter = row.winter
     range = d
   }

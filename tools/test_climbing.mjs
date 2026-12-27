@@ -298,6 +298,37 @@ test('Strong Arms and Second Wind affect climbing effort and recovery alongside 
   assert.deepEqual(climb({ secondWind: 30, strongArms: 45, dehydrated: 45, feverish: 30, dazed: 5 }, true), climb({}, true))
 })
 
+test('a comfortable seat restores tired arms and Second Wind doubles recovery there too', t => {
+  t.after(() => play('explore'))
+  play('tuesday')
+  const { s, p } = visitor(8)
+  s.arms = .1
+  s.seat = { comfortable: true }
+  p.step(.5, 0, 0, false)
+  assert.ok(Math.abs(s.arms - .25) < 1e-9)
+  s.secondWind = 30
+  p.step(.5, 0, 0, false)
+  assert.ok(Math.abs(s.arms - .55) < 1e-9)
+  s.seat = { fallen: true }
+  p.step(.5, 0, 0, false)
+  assert.ok(Math.abs(s.arms - .55) < 1e-9)
+})
+
+test('Strong Arms reduces both the cost and minimum stamina for a climbing leap', t => {
+  t.after(() => play('explore'))
+  play('tuesday')
+  const { s, p, go, kinds } = visitor(8)
+  p.jump()
+  assert.ok(go(6, 0, -1, { until: () => s.climb && s.jump > 1.5 }))
+  s.arms = .1
+  p.jump()
+  assert.equal(kinds().at(-1), 'weak')
+  s.strongArms = 45
+  p.jump()
+  assert.equal(kinds().at(-1), 'leap')
+  assert.ok(Math.abs(s.arms - (.1 - .12 * .7)) < 1e-9)
+})
+
 test('own hands and boots are drawn on the holds and hidden everywhere else', () => {
   const scene = new T.Scene(), draw = climbView(scene), camera = new T.PerspectiveCamera(), group = scene.getObjectByName('climbing')
   const { s, p, go } = visitor(6)

@@ -1253,7 +1253,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     s.onShoulders = flung = false
     leapt = null
     c.wait = below
-    s.arms = Math.max(0, s.arms - cost)
+    s.arms = Math.max(0, s.arms - cost * climbingEffort(s))
     tell('grab')
     return true
   }
@@ -1297,13 +1297,14 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       return tell('off')
     }
     if (!(c.lift > .3) && !(Math.abs(c.side) > .3)) return release()
-    if (s.arms < leapCost) return tell('weak')
+    const cost = leapCost * climbingEffort(s)
+    if (s.arms < cost) return tell('weak')
     const l = Math.hypot(c.side, Math.max(0, c.lift)), side = c.side / l, lift = Math.max(0, c.lift) / l
     release(0)
     vx = c.nz * side * 3.1 + c.nx * .35
     vz = -c.nx * side * 3.1 + c.nz * .35
     vy = 3.4 + 2.6 * lift
-    s.arms -= leapCost
+    s.arms -= cost
     leapt = { dx: -c.nx, dz: -c.nz, age: 0 }
     tell('leap')
   }
@@ -1396,7 +1397,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
         break
       }
       if (event?.slip) {
-        s.arms = Math.max(0, s.arms - .07)
+        s.arms = Math.max(0, s.arms - .07 * effort)
         tell('slip')
       }
       if (!s.arms && c.rope) {
@@ -1639,6 +1640,10 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       if (!s.jump) onFootfall?.(0, true)
     }
   }
+  function restArms(dt) {
+    s.arms = Math.min(1, s.arms + .3 * armRecovery(s) * dt)
+    if (s.arms > .5) spent = 0
+  }
   function step(dt, right, back, run, onFootfall, crouch = false, others) {
     if (story()) {
       s.sprinting = false
@@ -1686,7 +1691,13 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
       }
       // In the snow the arms and legs go from side to side, and a step gets up.
       if (s.seat.snow) s.aside = right
-      if (s.seat.snow ? Math.abs(back) < 0.5 : Math.hypot(right, back) < 0.1) return changed
+      if (s.seat.snow ? Math.abs(back) < 0.5 : Math.hypot(right, back) < 0.1) {
+        if (s.arms < 1 && s.seat.comfortable && !s.seatMotion && story()) {
+          restArms(dt)
+          changed = true
+        }
+        return changed
+      }
       toggleSeat()
     }
     if (s.hang) {
@@ -1709,8 +1720,7 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
     }
     if (s.arms < 1) {
       // The arms recover quickly on firm ground.
-      if (!s.jump) s.arms = Math.min(1, s.arms + .3 * armRecovery(s) * dt)
-      if (s.arms > .5) spent = 0
+      if (!s.jump) restArms(dt)
       changed = true
     }
     // Resting against the trunk, in a rope loop or on somebody's shoulders

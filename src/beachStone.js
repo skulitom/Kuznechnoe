@@ -73,7 +73,7 @@ export function slabSeats(terrain) {
     const middle = (from + to) / 2, end = (to - from) / 2 - 0.34, base = terrain(...at)
     const level = u => base + slab.height(u, 0)
     const [x, z] = slab.world(middle, 0)
-    return { x, z, a: angle, width: to - from, y: level(middle), back, pitch: 0, edge: depth / 2 - 0.2,
-      slope: end > 0 ? (level(middle + end) - level(middle - end)) / (2 * end) : 0 }
+    return { x, z, a: angle, width: to - from, y: level(middle), back, pitch: 0, comfortable: false,
+      edge: depth / 2 - 0.2, slope: end > 0 ? (level(middle + end) - level(middle - end)) / (2 * end) : 0 }
   })
 }

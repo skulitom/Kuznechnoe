@@ -231,9 +231,11 @@ test('Second Wind takes five uninterrupted seconds on a seat and runs down after
   const chair = extra => findSeat([{ ...row, ...extra }], s, () => 0, () => false)
   const bench = chair()
   const toilet = chair({ room: 'toilet' })
+  const slab = chair({ comfortable: false })
+  const plank = chair({ roof: true })
   const bed = findBed([{ head: { x: -1, z: -1 }, feet: { x: 1, z: -1 }, exits: [] }], s, () => false)
-  assert.ok(bench && toilet && bed)
-  for (const seat of [toilet, { ...bench, fallen: true }, { ...bed, woken: true }, { snow: true }]) {
+  assert.ok(bench && toilet && bed && slab && plank)
+  for (const seat of [toilet, slab, plank, { ...bench, fallen: true }, { ...bed, woken: true }, { snow: true }]) {
     s.seat = seat
     aid.step(10)
     assert.equal(s.secondWind, 0)

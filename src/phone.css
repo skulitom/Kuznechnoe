@@ -1163,6 +1163,10 @@ div.slot {
   padding-bottom: 6px;
   gap: 5px;
 }
+#firstAid > span:has(> :nth-child(7)) {
+  flex-wrap: wrap;
+  max-width: min(40vw, 185px);
+}
 #firstAid .bleed { color: #ffad95 }
 #firstAid i {
   position: absolute;
@@ -1450,6 +1454,21 @@ div.slot {
 }
 .effectStrip:has(> :nth-child(7)) {
   gap: 3px;
+}
+/* Two even rows keep each icon large enough to recognize on a busy walk. */
+.effectStrip:has(> :nth-child(10)) {
+  display: grid;
+  grid-template-rows: repeat(2, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+.effectStrip:has(> :nth-child(10)) .effect {
+  width: min(100%, clamp(22px, 5dvh - 7px, 32px));
+}
+.mirrorStatus:not([open]) summary:has(.effect:nth-child(10)) {
+  padding-block: 5px;
+  gap: 4px;
 }
 @media (width < 840px), (height < 640px) {
   .mirrorStatus:not([open]) summary {

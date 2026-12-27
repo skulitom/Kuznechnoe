@@ -206,7 +206,7 @@ A snack restores 4 HP immediately and supplies up to 12 HP as you walk. A cooked
 | Frozen | Severe cold prevents sprinting and can drain HP. | Get to shelter or a campfire and have hot tea or fish soup. |
 | Broken bone | A hard landing slows you by 30% for 60 seconds. | Milk, kefir or tvorog takes 30 seconds off recovery. |
 | Burned | Severe heat prevents sprinting and can drain HP. | Leave the heat and have ice cream or a cold drink. |
-| Shocked | Trying to climb live equipment briefly stops you. For 8 seconds your grip and arm recovery are halved, and the flashlight can cut out. A wet shock costs 8 HP. | Work gloves prevent the effect. Live equipment stays off limits. |
+| Shocked | Trying to climb live equipment briefly stops you. For 8 seconds your grip and arm recovery are halved, and the flashlight can cut out. A wet shock costs 8 HP. | Work gloves or Grounded prevent the effect. Live equipment stays off limits. |
 | Splintered | Teleporting by map or carbon copy while Infected or Shocked leaves a second you walking ahead. You land safely, but the map needs 30 seconds before another trip. | Sit on a bench for 5 seconds to settle the split. Wait for infection or shock to pass before your next trip. |
 | Ringing ears | Close firecrackers, rocket bursts and quarry blasts muffle nearby sounds for 12 seconds. | Keep your distance. An ushanka cuts the duration in half. |
 | Nettle sting | Brushing nettles weakens grip and arm recovery by 25% for 75 seconds. If you’re also Shocked, only the stronger penalty applies. | Wear gaiters or apply a plantain leaf. A friend can help. |
@@ -217,8 +217,21 @@ A snack restores 4 HP immediately and supplies up to 12 HP as you walk. A cooked
 | Contaminated | Spend 8 seconds in an active hot or cold aisle in the Fold workshop and your maximum HP starts dropping by 1 per second, down to 80. | Wear the copper-lined coat. Leave the aisle to stop the loss. Your limit returns to 100 after 60 seconds away or a shower at home. You can travel by map at the reduced limit. |
 | Disoriented | Turning on the Fold dial makes the compass drift for 20 seconds. Look for the question mark on the pointer. | Check the map for your true heading. With reduced motion the compass holds a fixed offset. |
 | Feverish | After a minute of untreated infection, climbing costs 25% more effort and you become more sensitive to heat and cold for the last 30 seconds. | Lingonberries or berry mors prevent the fever or end it early. |
+
+#### Temporary benefits
+
+Different benefits work together. For example, pelmeni give you both Tank and Strong Arms. Another serving refreshes the timers and replenishes Tank up to 25 HP. You still get just one portion of healing.
+
+| Effect | What happens | How to get it |
+| --- | --- | --- |
 | Haste | Walk and run 20% faster for 20 seconds. | Eat a bar of chocolate or drink home-brewed coffee. |
 | Tank | Gain 25 temporary HP that absorb damage first and expire after 45 seconds. | Eat pelmeni, borscht, shchi or fish cooked over a campfire. |
+| Strong Arms | Climbing uses 30% less arm stamina for 45 seconds. | Eat pelmeni, fish soup, campfire fish or a sausage cooked over a fire. |
+| Night Vision | For 90 seconds you can see more detail in shadows at night. The effect is gentler on bright summer nights. | Eat blueberries or drink herbal tea. |
+| Lightfoot | Your footsteps are half as loud for 60 seconds. Most wildlife lets you get 40% closer on foot. Loud landings and splashes can still startle animals. | Eat wild strawberries or raspberries. |
+| Second Wind | Arm stamina recovers twice as fast. The boost lasts 30 seconds after you get up. | Rest for 5 uninterrupted seconds on a bench, chair, sofa, train seat or bed. |
+| Grounded | Clears Shocked and blocks shocks for 60 seconds, even when Soaked. | Choose **Grounding pulse** on the return line meter in the duty room at Kuznechnaya substation. |
+| Attuned | For 45 seconds, you can see floating loops of carbon paper. Look around you, outside the Fold workshop, at the quarry scales and on the station platform. | Recover from Splintered after teleporting. Sit for 5 seconds or let the 30-second timer run out. |
 
 ### Short walks for watching animals
 
