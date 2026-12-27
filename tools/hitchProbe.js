@@ -3,9 +3,10 @@
 async ({scenario, entrance, finger, courtyard, upstairs}) => {
   const frame = () => new Promise(requestAnimationFrame)
   const state = () => {
-    const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight} = JSON.parse(render_game_to_text())
+    const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight, weather, elevation} = JSON.parse(render_game_to_text())
     const view = {mode, heading, x, z, timeOfDay, shop}
     if (scenario === 'flat') Object.assign(view, {room: apartment.room, flashlight})
+    if (scenario === 'station') Object.assign(view, {weather, elevation})
     return view
   }
   const key = (key, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {
@@ -45,6 +46,51 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     key('w', true)
     await hold(2250)
     key('w', false)
+  }
+
+  // A game-loop tick can skip the scene while the previous frame is still
+  // on the GPU. Fence the first real draw after the click, without waiting
+  // on the graphics driver or interrupting the rAF measurements.
+  async function switchWeather(name, weather) {
+    const gl = document.querySelector('#world').getContext('webgl2')
+    const button = document.querySelector('#menu [data-weather="' + weather + '"]')
+    if (!button || button.closest('[hidden]') || button.disabled) throw Error('Unavailable weather: ' + weather)
+    let mark, submitMs, redrawMs, started
+    function poll() {
+      if (!mark) return
+      const status = gl.clientWaitSync(mark, 0, 0)
+      if (status === gl.TIMEOUT_EXPIRED) setTimeout(poll, 4)
+      else redrawMs = status === gl.WAIT_FAILED ? NaN : performance.now() - started
+    }
+    await measure(name, async step => {
+      window.walkProfiler = {
+        begin() {}, updated() {}, submit() {}, end() {}, ...profile,
+        submitted(info, canvas) {
+          profile?.submitted(info, canvas)
+          if (!info.calls || submitMs != null) return
+          submitMs = performance.now() - started
+          mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+          gl.flush()
+          setTimeout(poll, 4)
+        },
+      }
+      try {
+        started = performance.now()
+        button.click()
+        for (let i = 0; i < 12 || redrawMs == null; i++) {
+          await step()
+          if (submitMs != null && !mark || Number.isNaN(redrawMs) || gl.isContextLost())
+            throw Error('Failed to measure ' + name + ' redraw')
+          if (redrawMs == null && performance.now() - started > 60000) throw Error('Missing ' + name + ' redraw')
+        }
+      } finally {
+        if (profile) window.walkProfiler = profile
+        else delete window.walkProfiler
+        if (mark) gl.deleteSync(mark)
+        mark = null
+      }
+    })
+    Object.assign(results[name], {submitMs, redrawMs})
   }
 
   if (['turn', 'spins', 'weave', 'market'].includes(scenario)) {
@@ -135,6 +181,19 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
       await hold(1200)
     })
     await measure('entry', (_, hold) => enterShop(hold))
+  } else if (scenario === 'station') {
+    for (const [name, control] of [['outbound', 'w'], ['return', 's']]) {
+      await measure(name, async (_, hold) => {
+        key(control, true)
+        await hold(4000)
+        key(control, false)
+        await hold(400)
+      })
+    }
+    document.querySelector('#season').click()
+    await switchWeather('storm', 'thunderstorm')
+    await switchWeather('clear', 'clear')
+    await switchWeather('storm-repeat', 'thunderstorm')
   } else if (scenario === 'storefront') {
     // Face the entrance from the clear lane behind the parked cars. Keep
     // looking at the shop while crossing its frontage in both directions.

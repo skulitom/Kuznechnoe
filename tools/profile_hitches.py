@@ -17,6 +17,7 @@ looking = ('turn', 'spins', 'weave', 'market')
 entrance = '61.12283027,29.88452301,311.6177,1.2,68'  # Pyaterochka
 upstairs = '61.12212793,29.88260168,211.8,12,73,25'  # Nyusha’s room
 starts = {
+    'station': '61.11328590,29.87463406,144.7967,4,72',  # railPoint(20, 0)
     'storefront': '61.12280941,29.88457157,311.6177,4,72',
     'flat': '61.12220847,29.88232697,111.8,4,72',
     'spins': views['town'],
@@ -196,6 +197,32 @@ def validate(scenario, data):
                 and outside['shop']['door'] == 0, f'Expected closed shop door: {outside}')
         require(inside['shop']['door'] == 1 and inside['shop']['inside'] and distance(outside, inside) > 5,
                 f'Did not walk through the shop door: {inside}')
+    elif scenario == 'station':
+        switches = [('storm', 'thunderstorm'), ('clear', 'clear'), ('storm-repeat', 'thunderstorm')]
+        require(list(rows) == ['outbound', 'return', 'storm', 'clear', 'storm-repeat'], 'Incomplete station route')
+        require(start['weather'] == 'clear', 'Expected clear weather at the station')
+        # Follow the middle of the upper deck, about 15 m along the
+        # platform and back. Keep a full step of slack for slow frames.
+        angle = math.radians(start['heading'])
+        turn = {'x': start['x'] + 15.2 * math.sin(angle), 'z': start['z'] - 15.2 * math.cos(angle)}
+        for name, row in rows.items():
+            for key in ('start', 'end'):
+                point = row[key]
+                far = (name, key) in (('outbound', 'end'), ('return', 'start'))
+                require(point['mode'] == 'walk' and abs(point['elevation'] - 11.55) < .1
+                        and abs(point['heading'] - start['heading']) < 1 and distance(point, turn if far else start) < 1,
+                        f'{name} missed the upper platform at {key}: {point}')
+            if name in ('outbound', 'return'):
+                require(len(row['gaps']) >= 44 and row['start']['weather'] == row['end']['weather'] == 'clear',
+                        f'Incomplete {name} platform walk')
+        previous = 'clear'
+        for name, weather in switches:
+            row = rows[name]
+            require(row['start']['weather'] == previous and row['end']['weather'] == weather
+                    and distance(row['start'], row['end']) < .1, f'{name} weather did not switch in place')
+            require(len(row['gaps']) >= 12 and 0 <= row['submitMs'] <= row['redrawMs'] <= sum(row['gaps']) + 1
+                    and row['redrawMs'] > 0, f'Invalid {name} redraw timing')
+            previous = weather
     elif scenario == 'storefront':
         # In town coordinates, clockwise from north. A 100 ms movement
         # step can carry the walker up to 38 cm past the requested turn.
@@ -237,7 +264,10 @@ def compare(report, baseline, fields, tolerance):
         require(name in baseline['samples'], f'Baseline missing {name}')
         previous = baseline['samples'][name]
         require(previous['settings'] == sample['settings'], f'{name} baseline uses different renderer, viewport or CPU settings')
-        for field in fields:
+        defaults = ['p95', 'p99', 'max']
+        if 'redrawMs' in sample['median']:
+            defaults.append('redrawMs')
+        for field in fields or defaults:
             value, before = sample['median'][field], previous['median'][field]
             require(math.isfinite(before) and before >= 0, f'Invalid baseline for {name}/{field}')
             limit = before * (1 + tolerance / 100)
@@ -248,9 +278,10 @@ def compare(report, baseline, fields, tolerance):
 
 def gap_failures(report, limit):
     # One pause matters even if the median of several runs stays low.
-    return [{'sample': name, 'run': i, 'max': row['metrics']['max']}
+    return [{'sample': name, 'run': i, field: row['metrics'][field]}
             for name, sample in report['samples'].items()
-            for i, row in enumerate(sample['runs'], 1) if row['metrics']['max'] >= limit]
+            for i, row in enumerate(sample['runs'], 1)
+            for field in ('max', 'redrawMs') if row['metrics'].get(field, 0) >= limit]
 
 
 def measure(browser, base, args):
@@ -272,6 +303,10 @@ def measure(browser, base, args):
                     record = samples.setdefault(name, {'settings': current, 'runs': []})
                     require(record['settings'] == current, f'{name} renderer changed between runs')
                     timings = metrics(row['gaps'])
+                    if 'redrawMs' in row:
+                        timings['redrawMs'] = row['redrawMs']
+                        print(f"  First weather frame submitted at {row['submitMs']:.1f} ms, "
+                              f"completed by {row['redrawMs']:.1f} ms", file=sys.stderr)
                     if args.diagnostics:
                         worst = row['slowest'] = breakdown(row)
                         print("  Longest gap (ms) " + ' '.join(f"{part} {worst[part]:.1f}"
@@ -290,7 +325,7 @@ def measure(browser, base, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', nargs='?', default='http://127.0.0.1:5177/', help='Build folder or URL')
-    parser.add_argument('--case', choices=starts, action='append', help='Repeat to select cases. Spins, weave, market, storefront and flat are opt-in.')
+    parser.add_argument('--case', choices=starts, action='append', help='Repeat to select cases. Spins, weave, market, storefront, station and flat are opt-in.')
     parser.add_argument('--device', choices=screens, action='append', help='By default both')
     launch = parser.add_mutually_exclusive_group()
     launch.add_argument('--channel', help='Use chrome for the installed browser')
@@ -303,9 +338,9 @@ def main():
     parser.add_argument('--output', type=Path, help='JSON report file, otherwise stdout')
     parser.add_argument('--baseline', type=Path, help='A previous JSON report')
     parser.add_argument('--tolerance', type=float, default=20, help='Allowed increase in percent')
-    parser.add_argument('--gap-limit-ms', type=float, help='Require every measured frame interval to be below this limit')
+    parser.add_argument('--gap-limit-ms', type=float, help='Require every frame interval and station weather redraw to be below this limit')
     parser.add_argument('--metric', action='append', choices=('median', 'p95', 'p99', 'max', 'over33', 'over50'),
-                        help='Compare these fields, default p95, p99 and max')
+                        help='Compare these fields, default p95, p99, max and station weather redraws')
     args = parser.parse_args()
     if args.runs < 1 or args.timeout < 1 or not 1 <= args.mobile_cpu < math.inf or not 0 <= args.tolerance < math.inf:
         parser.error('Runs, timeout and CPU slowdown must be at least one. Tolerance must be non-negative.')
@@ -321,7 +356,7 @@ def main():
                                     args=['--mute-audio']) as browser:
                 report = measure(browser, base, args)
         if args.baseline:
-            report['comparison'] = compare(report, baseline, args.metric or ['p95', 'p99', 'max'], args.tolerance)
+            report['comparison'] = compare(report, baseline, args.metric, args.tolerance)
         pauses = []
         if args.gap_limit_ms is not None:
             pauses = gap_failures(report, args.gap_limit_ms)
@@ -335,8 +370,9 @@ def main():
         if failed:
             print('Regressions:', ', '.join(failed), file=sys.stderr)
         for pause in pauses:
+            field = 'redrawMs' if 'redrawMs' in pause else 'max'
             print(f"{pause['sample']} run {pause['run']} reached the gap limit "
-                  f"({pause['max']} ms >= {args.gap_limit_ms} ms)", file=sys.stderr)
+                  f"({field} {pause[field]} ms >= {args.gap_limit_ms} ms)", file=sys.stderr)
         return int(bool(failed or pauses))
     except (Error, OSError, AssertionError, KeyError, ValueError, TypeError) as error:
         print(f'No valid benchmark: {error}', file=sys.stderr)

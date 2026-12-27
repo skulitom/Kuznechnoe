@@ -1,9 +1,8 @@
 import { beam } from './atmosphere.js'
 import { roomLevel } from './powerCut.js'
 
-// The shops and the station hall are lit the same at every hour, so their programs know nothing
-// of lamps. Only a power cut darkens them, and then a flashlight has to shine in there too. That
-// takes other programs, which are prepared when the first storm gathers and cost nothing before.
+// The shops and station hall keep the same lighting until the power dips.
+// Fit the lamps with the room so a storm changes only their brightness.
 export const lamplit = group => {
   group.userData.lamplit = true
   return group
@@ -14,12 +13,14 @@ function inside(object) {
   return !!o?.userData.lamplit
 }
 
-export function roomLamps(flashlight) {
+export function roomLamps(flashlight, prepare) {
   const wired = new WeakSet(), level = { value: 1 }
-  let gathered = false
   function wire(material) {
-    if (wired.has(material) || material.userData.late || material.userData.held || material.isShaderMaterial) return
+    if (!material || wired.has(material) || material.userData.late || material.userData.held || material.isShaderMaterial) return
     wired.add(material)
+    // The scene's child-added hook runs before its own material setup.
+    // Preserve the existing program key and reuse the hall's flashlight.
+    prepare(material)
     const before = material.onBeforeCompile, key = material.customProgramCacheKey
     if (material.userData.cabin) material.userData.bare = 'bareColor'
     material.customProgramCacheKey = function () { return key.call(this) + '-lamps' }
@@ -35,18 +36,13 @@ export function roomLamps(flashlight) {
           ${shone ? '' : 'gl_FragColor.rgb += beamLight(bareColor) * max(1. - gl_FragColor.rgb, 0.);'}`)
     }
   }
-  const visit = object => { for (const material of [object.material].flat()) if (material) wire(material) }
   return {
-    // Rooms fitted out after the storm began.
-    added(object) { if (gathered && object.material && inside(object)) visit(object) },
-    wired: material => wired.has(material),
-    // True once, when the programs have to be changed.
-    gather(scene, state) {
-      level.value = roomLevel(state)
-      if (gathered || state.weather !== 'thunderstorm') return false
-      gathered = true
-      scene.traverse(room => { if (room.userData.lamplit) room.traverse(object => { if (inside(object)) visit(object) }) })
-      return true
+    added(object) {
+      const { material } = object
+      if (!material || !inside(object)) return
+      if (Array.isArray(material)) material.forEach(wire)
+      else wire(material)
     },
+    update(state) { level.value = roomLevel(state) },
   }
 }

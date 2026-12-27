@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { throughRoute, easeBends } from './railRoute.js'
-import { cellKey, cullByBox, outsideView, viewSlope } from './spatialBatches.js'
+import { cellKey, cullByBox, edgeDetail, outsideView, viewSlope } from './spatialBatches.js'
 import { platformWays, railLocal } from './stationPlan.js'
 import { trackPosition, spur } from './levelCrossing.js'
 
@@ -176,9 +176,14 @@ function trackSection(Batch) {
     }
   }
   block(.247, -.045, .033, 0, 2.68, 0x898279)
-  for (const w of [-.76, .76]) {
-    steelRail(section, (t, u, h) => [t, h, w - u])
-    block(.196, .032, .053, w, .312, 0x47372f)
+  // Every sleeper keeps both continuous rails. Share two shorter lists
+  // of faces for cells too far away to resolve the clips or base plates.
+  const rails = [-.76, .76]
+  for (const w of rails) steelRail(section, (t, u, h) => [t, h, w - u])
+  const distant = section.index.length
+  for (const w of rails) block(.196, .032, .053, w, .312, 0x47372f)
+  const medium = section.index.length
+  for (const w of rails) {
     for (const offset of [-.114, .114]) {
       block(.072, .053, .089, w + offset, .044, 0x604b3c)
       block(.052, .089, .106, w + offset * .78, .088, 0x856550)
@@ -189,7 +194,8 @@ function trackSection(Batch) {
   geo.setAttribute('position', new T.Float32BufferAttribute(section.vertices.used, 3))
   geo.setAttribute('color', new T.Float32BufferAttribute(section.colours.used, 3))
   geo.computeVertexNormals()
-  return geo
+  const prefix = n => new T.BufferAttribute(geo.index.array.subarray(0, n), 1)
+  return { geo, plates: prefix(medium), steel: prefix(distant) }
 }
 
 function trackMaterial(assets) {
@@ -232,7 +238,7 @@ function trackMaterial(assets) {
 }
 
 function detailCells(scene, Batch, assets, cells) {
-  const template = trackSection(Batch), material = trackMaterial(assets)
+  const { geo: template, plates, steel } = trackSection(Batch), material = trackMaterial(assets)
   const tiles = [], near = new T.Group()
   scene.add(near)
   for (const values of cells.values()) {
@@ -250,6 +256,7 @@ function detailCells(scene, Batch, assets, cells) {
     geo.boundingSphere = bounds.getBoundingSphere(new T.Sphere())
     const mesh = new T.Mesh(geo, material)
     cullByBox(mesh, bounds)
+    edgeDetail(mesh, plates, 26, steel, 66, bounds)
     mesh.receiveShadow = true
     mesh.matrixAutoUpdate = false
     near.add(mesh)

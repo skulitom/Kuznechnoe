@@ -1580,6 +1580,28 @@ test('track fittings follow the viewer while walking height stays continuous acr
     assert.equal(mesh.geometry.attributes.across.count, mesh.geometry.instanceCount)
   }
   assert.equal(sleepers, 960)
+  // A cell chooses one shared list using the nearest joint. Turning
+  // back or zooming must restore the small fasteners on both rails.
+  const lens = new THREE.PerspectiveCamera(90, 1)
+  function detail(mesh, metres, software = false) {
+    const { center } = mesh.geometry.boundingSphere
+    lens.position.copy(center)
+    lens.position.z += metres + 2
+    mesh.onBeforeRender({ software, domElement: { height: 540 } }, scene, lens)
+    return mesh.geometry.index
+  }
+  const full = tiles[0].geometry.index, plates = detail(tiles[0], 32), steel = detail(tiles[0], 75)
+  assert.equal(steel.count / 3, 54, 'the sleeper and two full steel profiles')
+  assert.ok(steel.count < plates.count && plates.count < full.count / 2)
+  assert.deepEqual(steel.array, full.array.slice(0, steel.count))
+  assert.equal(detail(tiles[1], 40, true), steel)
+  assert.equal(detail(tiles[1], 18, true), plates)
+  tiles[1].onBeforeShadow()
+  assert.equal(tiles[1].geometry.index, full)
+  assert.equal(detail(tiles[0], 2), full)
+  lens.zoom = 4
+  lens.updateProjectionMatrix()
+  assert.equal(detail(tiles[0], 75), full)
   for (const x of [0, 95.9, 96, 193, 420, 600]) {
     track.update(new THREE.Vector3(x, 7, 0))
     const visible = near.children.filter(m => m.visible)
