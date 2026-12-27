@@ -278,7 +278,12 @@ export function deli(kit) {
 function baking(kit, x, y) {
   const { box, produce, print } = kit
   const { front, back: rear } = glassCase, long = (rear - front - 0.1) / 3
-  for (const [i, id] of ['pies', 'chebureki', 'buns'].entries()) {
+  const trays = [
+    ['pies', 'pirozhok', [0.13, 0.07, 0.075]],
+    ['chebureki', 'cheburek', [0.13, 0.05, 0.125]],
+    ['buns', 'bulochka', [0.095, 0.075, 0.09]],
+  ]
+  for (const [i, [id, sold, size]] of trays.entries()) {
     const d = front + 0.05 + (i + 0.5) * long
     box(x, y + 0.006, d, 0.3, 0.012, long - 0.03, 0xdfe4e1)
     for (const k of [-1, 1]) box(x, y + 0.02, d + k * (long / 2 - 0.018), 0.3, 0.03, 0.008, 0xc7cecb)
@@ -286,7 +291,6 @@ function baking(kit, x, y) {
     for (let j = 0; j < n; j++) for (const k of [0, 1]) {
       if ((j * 3 + k * 5 + i) % 13 === 6) continue
       const z = d + (j - (n - 1) / 2) * (long - 0.09) / n, u = x + (k - 0.5) * 0.14, tan = [0xc98238, 0xd69a4c, 0xbf7330][(j + k * 2 + i) % 3]
-      const [sold, price, size] = { pies: ['pirozhok', 35, [0.13, 0.07, 0.075]], chebureki: ['cheburek', 70, [0.13, 0.05, 0.125]], buns: ['bulochka', 28, [0.095, 0.075, 0.09]] }[id]
       offered(kit, sold, [u, y + 0.01, z], size, () => {
         if (id === 'pies') {
           produce(u, y + 0.04, z, 0.066, 0.03, 0.036, tan)
@@ -298,7 +302,7 @@ function baking(kit, x, y) {
           produce(u, y + 0.036, z, 0.046, 0.032, 0.042, tan)
           produce(u, y + 0.054, z, 0.03, 0.018, 0.028, j % 2 ? 0x3a3532 : 0xf7ead0)
         }
-      }, { price, open: true })
+      }, { open: true })
     }
     print(id, x + 0.162, y + 0.045, d, 0.15, 0.075, 1, 0)
   }

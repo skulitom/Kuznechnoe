@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { pastryPrices } from './classicRange.js'
 import { retailCourt } from './retailCourt.js'
 import { paving } from './paving.js'
 import {
@@ -466,7 +467,7 @@ const goods = [
       ['Батон', 42, 0xe59b50],
       ['Калач', 55, 0xc47932],
       ['Ржаной', 47, 0x8b4b22],
-      ['Булочки', 28, 0xdb853f],
+      ['Булочки', pastryPrices.bulochka, 0xdb853f],
     ],
   ],
 ]

@@ -1,3 +1,4 @@
+import { pastryPrices } from './classicRange.js'
 import { away } from './sheet.js'
 
 // Signs, posters and dials for the station grocery, all on one sheet.
@@ -247,11 +248,11 @@ export function grocerPrint(surface, parts) {
       text(words, w / 2, 96, '900 74px Arial', color, w - 20)
       text('50 кг', w / 2, 176, 'bold 50px Arial', color, w - 20)
     })
-    for (const [id, words, price] of [['pies', 'Пирожки', 35], ['chebureki', 'Чебуреки', 70], ['buns', 'Булочки', 28]]) at(id, (w, h) => {
+    for (const [id, words, pastry] of [['pies', 'Пирожки', 'pirozhok'], ['chebureki', 'Чебуреки', 'cheburek'], ['buns', 'Булочки', 'bulochka']]) at(id, (w, h) => {
       rect(0, 0, w, h, '#fffbe9')
       rect(0, 0, w, 7, '#d8a62c')
       text(words, w / 2, 29, 'bold 25px Arial', '#2c3338', w - 14)
-      text(price + ' ₽', w / 2, 59, 'bold 29px Arial', '#b2372c', w - 14)
+      text(pastryPrices[pastry] + ' ₽', w / 2, 59, 'bold 29px Arial', '#b2372c', w - 14)
     })
     at('kvass', (w, h) => {
       rect(0, 0, w, h, '#e3b23c')

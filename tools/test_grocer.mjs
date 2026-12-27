@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
+import { installCanvas, paint } from './pageParts.mjs'
 import { readHeights, readTown } from './townData.mjs'
 import { sampler } from '../src/paving.js'
 import { walker } from '../src/walk.js'
@@ -11,6 +12,10 @@ import { humMap } from '../src/townHums.js'
 import { doorWatch } from '../src/doorAudio.js'
 import { classicPrint } from '../src/classicPrint.js'
 import { cards } from '../src/classicRange.js'
+import { food } from '../src/foodPlan.js'
+import { allStalls } from '../src/wares.js'
+import { shopPrint } from '../src/sunPrint.js'
+import { grocerPrint } from '../src/grocerPrint.js'
 import { bay, levels, loose, stock } from '../src/grocerStock.js'
 import { grocer } from '../src/grocer.js'
 import {
@@ -290,4 +295,24 @@ test('everything on sale exists, fits its shelf and stays inside the walls', () 
         assert.ok(-max.z > r.front + 0.02 && -min.z < r.back - 0.02, `${mesh.name} at ${min.x.toFixed(2)} ${(-max.z).toFixed(2)}`)
     }
   })
+})
+
+test('the pastry signs match the prices charged at both counters', () => {
+  const { root, update } = openShop()
+  update(root.position, { mode: 'walk' })
+  const { goods } = allStalls().find(shop => shop.parent === root.children.at(-1))
+  assert.equal(food('bulochka').price, 70)
+  installCanvas()
+  const labels = []
+  const context = new Proxy(paint, { get: (g, key) => key === 'fillText' ? text => labels.push(text) : g[key] })
+  const surface = (w, h, draw) => { draw(context); return new THREE.Texture() }
+  grocerPrint(surface)
+  for (const [id, name] of [['bulochka', 'Булочки'], ['cheburek', 'Чебуреки'], ['pirozhok', 'Пирожки']]) {
+    const prices = goods.filter(ware => ware.id === id).map(ware => ware.price)
+    assert.deepEqual([...new Set(prices)], [food(id).price], id)
+    assert.equal(labels[labels.indexOf(name) + 1], food(id).price + ' ₽', id)
+  }
+  shopPrint(surface)
+  for (const [id, name] of [['bulochka', 'Булочка'], ['pirozhok', 'Пирожок'], ['sloyka', 'Слойка'], ['vatrushka', 'Ватрушка']])
+    assert.ok(labels.some(label => String(label).replace(/\s+/g, ' ') === name + ' ' + food(id).price + ' ₽'), id)
 })

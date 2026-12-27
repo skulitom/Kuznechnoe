@@ -277,13 +277,17 @@ export const classics = {
   },
 }
 
+// The trays at Solnishko and the station grocery have their own signs.
+// Both counters and the street market display the same prices as the till.
+export const pastryPrices = { bulochka: 70, vatrushka: 85, pirozhok: 65, sloyka: 75, cheburek: 95 }
+
 // Price cards for goods sold without a wrapper.
 export const cards = {
   borodinsky: ['Бородинский', 'Хлеб ржаной', 54],
   darnitsky: ['Дарницкий', 'Хлеб формовой', 46],
   nareznoy: ['Батон', 'Нарезной', 48],
   kirpich: ['Белый кирпичик', 'Хлеб пшеничный', 42],
-  bublik: ['Бублик', 'с маком', 24],
+  bublik: ['Бублик', 'с маком', 50],
   semerenko: ['Яблоки', 'Семеренко', 119],
   aport: ['Яблоки', 'Апорт', 109],
   mandarin: ['Мандарины', 'Абхазия', 149],

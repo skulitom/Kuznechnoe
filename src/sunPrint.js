@@ -1,6 +1,6 @@
 import { owlFront, petardFront } from './crackerArt.js'
 import { rocketPrint } from './rocketPrint.js'
-import { cards } from './classicRange.js'
+import { cards, pastryPrices } from './classicRange.js'
 import { away, tools } from './sheet.js'
 
 // What each label says: name, colours, words, a smaller line, its motif, and whether it is a narrow one.
@@ -33,10 +33,10 @@ const labels = [
   ['darnitsky', '#ffd64c', '#953223', cards.darnitsky[2] + ' ₽'],
   ['toyPrice', '#fff3cd', '#5f4332', '350 ₽'],
   ['way', '#287357', '#fffbea', '←   ВЫХОД'],
-  ['cake', '#fff2da', '#b23527', 'Ватрушка   45 ₽'],
-  ['bun', '#fff2da', '#b23527', 'Булочка   39 ₽'],
-  ['pie', '#fff2da', '#b23527', 'Пирожок   42 ₽'],
-  ['puff', '#fff2da', '#b23527', 'Слойка   55 ₽'],
+  ['cake', '#fff2da', '#b23527', 'Ватрушка   ' + pastryPrices.vatrushka + ' ₽'],
+  ['bun', '#fff2da', '#b23527', 'Булочка   ' + pastryPrices.bulochka + ' ₽'],
+  ['pie', '#fff2da', '#b23527', 'Пирожок   ' + pastryPrices.pirozhok + ' ₽'],
+  ['puff', '#fff2da', '#b23527', 'Слойка   ' + pastryPrices.sloyka + ' ₽'],
   ['candy', '#167857', '#fffde1', 'Мятные'],
   ['game', '#488c9d', '#fff4cb', 'Мозаика', '120 ДЕТАЛЕЙ', 'sun'],
   ['blocks', '#d94b2b', '#fff7c9', 'Кубики', 'АЗБУКА', 'sun'],

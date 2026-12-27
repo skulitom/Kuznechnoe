@@ -1,4 +1,4 @@
-import { cards, classics } from './classicRange.js'
+import { cards, classics, pastryPrices } from './classicRange.js'
 import { range } from './marketRange.js'
 import { mushrooms, poisonous } from './mushroomPlan.js'
 import { parts } from './partPlan.js'
@@ -107,11 +107,11 @@ mandarin | мандарин | mandarin | bite 3
 lemon | лимон | lemon | bite 3
 tomato | помидор | tomato | bite 3
 cucumber | огурец | cucumber | bite 3
-vatrushka | ватрушка/ватрушку | vatrushka curd bun | bite 4 | 45
-bulochka | булочка/булочку | sweet bun | bite 4 | 39
-pirozhok | пирожок | little pie | bite 3 | 42
-sloyka | слойка/слойку | puff pastry | bite 4 | 55
-cheburek | чебурек | cheburek | bite 4 | 70
+vatrushka | ватрушка/ватрушку | vatrushka curd bun | bite 4
+bulochka | булочка/булочку | sweet bun | bite 4
+pirozhok | пирожок | little pie | bite 3
+sloyka | слойка/слойку | puff pastry | bite 4
+cheburek | чебурек | cheburek | bite 4
 kruzhka | кружка холодного кваса/кружку холодного кваса | mug of cold kvass | drink 4 | 35
 soktomat | стакан томатного сока | glass of tomato juice | drink 3 | 30
 sokyabloko | стакан яблочного сока | glass of apple juice | drink 3 | 30
@@ -300,7 +300,7 @@ const each = { semerenko: 18, aport: 16, mandarin: 12, lemon: 17, tomato: 24, cu
 const priced = new Map([
   ...Object.values(classics).flatMap(items => Object.entries(items).map(([id, item]) => [id, item[2]])),
   ...Object.entries(range).flatMap(([family, items]) => Object.entries(items).map(([id, item]) => [family + '-' + id, item[3]])),
-  ...Object.entries(cards).map(([id, item]) => [id, item[2]]), ...Object.entries(each),
+  ...Object.entries(cards).map(([id, item]) => [id, item[2]]), ...Object.entries(pastryPrices), ...Object.entries(each),
 ])
 
 const capital = text => text.replace(/^[«]?\p{L}/u, first => first.toUpperCase())
