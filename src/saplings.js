@@ -154,6 +154,15 @@ export function saplings(scene, groups, H, season, rand, small, overcast) {
   groundShade(scene, H, groups, overcast)
   for (const [kind, trees] of groups.entries()) {
     const { geometry, far, outline } = seedling(kind, rand)
+    // Each triangle is either wood or foliage. Share three bare indices
+    // across all patches so winter leaves never reach the vertex shader.
+    let indexFor
+    if (kind) {
+      const bare = new Map(), blade = geometry.attributes.blade.array
+      for (const index of [geometry.index, far, outline])
+        bare.set(index, new T.BufferAttribute(index.array.filter(i => !blade[i]), 1))
+      indexFor = index => season.value?.z > .5 ? bare.get(index) : index
+    }
     const mat = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
     mat.userData.unpainted = true
     // Hide deciduous leaves in both the colour and shadow passes.
@@ -227,8 +236,7 @@ export function saplings(scene, groups, H, season, rand, small, overcast) {
         patch.receiveShadow = true
         patch.customDepthMaterial = depth
         boundInstances(patch)
-        // Keep the stand's shared detail range for hardware and zoomed views.
-        edgeDetail(patch, far, 118, outline, 245, mesh.boundingSphere)
+        edgeDetail(patch, far, 118, outline, 245, mesh.boundingSphere, indexFor)
         scene.add(patch)
       }
     }

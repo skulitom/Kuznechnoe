@@ -1,8 +1,9 @@
-import { Vector3 } from 'three'
+import { Box2, Vector3, Vector4 } from 'three'
 import { pathGLSL, wornPaths } from './wornPaths.js'
 
 export const mostWalkers = 6
 const steps = 12
+const pressRadius = .78
 const byScene = new WeakMap()
 const grounded = p => p && !p.jump && !p.jumping && !p.roof && !p.swimming && !p.climbing &&
   !p.seat && p.seatYaw == null && !p.onShoulders && p.busy !== 'away'
@@ -13,17 +14,27 @@ export function grassTrail(scene) {
   if (byScene.has(scene)) return byScene.get(scene)
   const row = count => ({ value: Array.from({ length: count }, () => new Vector3()) })
   const walkers = row(mostWalkers), bends = row(steps)
+  const bounds = new Box2(), pressBounds = { value: new Vector4(1, 1, -1, -1) }
   const previous = new WeakMap(), paths = wornPaths(scene)
   let count = 0, elapsed = 0, eye
 
   function draw(people, position) {
     eye = position
+    bounds.makeEmpty()
     let n = 0
     for (const p of people) {
-      if (grounded(p)) walkers.value[n++].set(p.x, p.z, 1)
+      if (grounded(p)) bounds.expandByPoint(walkers.value[n++].set(p.x, p.z, 1))
       if (n === mostWalkers) break
     }
     if (n < mostWalkers) walkers.value[n].z = 0
+    // Most roots can skip both loops. Include fading bends after a walker
+    // leaves and allow a centimetre for rounding world coordinates to floats.
+    for (let i = 0; i < count; i++) bounds.expandByPoint(bends.value[i])
+    if (bounds.isEmpty()) pressBounds.value.set(1, 1, -1, -1)
+    else {
+      const { min, max } = bounds.expandByScalar(pressRadius + .01)
+      pressBounds.value.set(min.x, min.y, max.x, max.y)
+    }
   }
 
   function follow(p, near, reduced) {
@@ -73,7 +84,7 @@ export function grassTrail(scene) {
     return true
   }
 
-  const trail = { step, draw, paths, uniforms: { walkers, bends, ...paths.uniforms } }
+  const trail = { step, draw, paths, uniforms: { walkers, bends, pressBounds, ...paths.uniforms } }
   byScene.set(scene, trail)
   return trail
 }
@@ -83,25 +94,31 @@ export function grassTrail(scene) {
 export const partGLSL = `
   ${pathGLSL}
   uniform vec3 walkers[${mostWalkers}], bends[${steps}];
+  uniform vec4 pressBounds;
   void pressStem(vec2 foot, vec3 at, inout vec2 push, inout float down){
     vec2 d=foot-at.xy;
     float r2=dot(d,d);
-    if(r2>=.78*.78)return;
-    float weight=(1.-smoothstep(.1,.78,sqrt(r2)))*smoothstep(0.,1.,at.z);
+    const float radius=${pressRadius};
+    if(r2>=radius*radius)return;
+    float weight=(1.-smoothstep(.1,radius,sqrt(r2)))*smoothstep(0.,1.,at.z);
     push+=d*inversesqrt(max(.0001,r2))*weight;
     down=max(down,weight);
   }
   vec3 parted(vec2 foot,float high,float range){
     if(range>=18.)return vec3(0.,0.,1.);
     vec2 push=vec2(0.); float down=0.;
-    for(int i=0;i<${mostWalkers};i++){
-      if(walkers[i].z==0.)break;
-      pressStem(foot,walkers[i],push,down);
+    if(all(greaterThanEqual(foot,pressBounds.xy))&&all(lessThanEqual(foot,pressBounds.zw))){
+      for(int i=0;i<${mostWalkers};i++){
+        if(walkers[i].z==0.)break;
+        pressStem(foot,walkers[i],push,down);
+      }
+      for(int i=0;i<${steps};i++){
+        if(bends[i].z==0.)break;
+        pressStem(foot,bends[i],push,down);
+      }
     }
-    for(int i=0;i<${steps};i++){
-      if(bends[i].z==0.)break;
-      pressStem(foot,bends[i],push,down);
-    }
-    down=max(down,1.47*wornPath(foot))*(1.-smoothstep(15.,18.,range));
+    down=max(down,1.47*wornPath(foot));
+    if(down==0.)return vec3(0.,0.,1.);
+    down*=1.-smoothstep(15.,18.,range);
     return vec3(push*(.57*high*down/max(.7,length(push))),1.-.62*down);
   }`

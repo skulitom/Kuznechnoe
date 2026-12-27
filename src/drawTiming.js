@@ -27,9 +27,16 @@ export function drawTiming(s, world, reduced) {
       // return to rest once, including on an otherwise static software view.
       if (gesturing && !gesture()) return true
       if (gesture() && gap > (world?.software ? 100 : 32)) return true
-      if (raining(s.weather) || s.weather === 'snow' || splinterAge(s) != null) return gap > (world?.software ? 85 : 28)
+      const weatherGap = world?.software ? 85 : 28
+      if (splinterAge(s) != null) return gap > weatherGap
+      // Once a scene takes longer to draw than its animation interval,
+      // avoid starting the next background draw at the first opportunity
+      // to open a door or switch on a light. Input bypasses animationDue.
+      if (raining(s.weather) || s.weather === 'snow')
+        return gap > weatherGap && !(world?.frames?.overloaded && world.frames.deferBackground(weatherGap))
       if (!world?.software) return gap > 65
-      return s.mode === 'walk' && gap > 100 && (s.samovarHot || s.teaLiftWarm || inShop(s.x, s.z) || world.movingWindows)
+      return s.mode === 'walk' && gap > 100 && (s.samovarHot || s.teaLiftWarm || inShop(s.x, s.z) || world.movingWindows) &&
+        !(world.frames?.overloaded && world.frames.deferBackground(100))
     },
     drawn(time, dirty) {
       lastFrame = time

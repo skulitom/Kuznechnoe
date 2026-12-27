@@ -60,6 +60,9 @@ export function actionPrompt(s, find, shelf, missing) {
     checked = -Infinity
     if (expected && !sameOffer(expected, current)) return
     if ((shown?.kind === 'ware' || current?.kind === 'ware') && shown?.what !== current?.what) return
+    // A pulled drawer can reveal a second action at the same screen point.
+    // Never take the contents on a press that was still showing the handle.
+    if (shown?.kind === 'fixture' && !sameOffer(shown, current)) return
     // A second friend can cross the reticle between a paint and a tap.
     // Poses change continuously, but the visit belongs to this player.
     if (directed(shown) || directed(current)) {
@@ -87,6 +90,7 @@ export function focusPosition(offer, project, width, height) {
 const objects = new Set(['anomaly', 'calendar', 'cat', 'animal', 'banknote', 'token', 'slip', 'claim', 'tune', 'railway', 'sketch', 'grandma', 'strand', 'feeder', 'shift', 'parcel', 'shoes', 'dressings', 'find', 'plant', 'strip', 'tin'])
 function tappable(offer) {
   if (!offer?.at || !offer.what) return false
+  if (offer.kind === 'fixture') return true
   const { kind, what, id } = offer
   return objects.has(kind) || kind === 'cycle' || kind === 'seat' || kind === 'lamp' || kind === 'carbonDoor' || kind === 'samovar' || kind === 'teaLift' || kind === 'coachGlass' || kind === 'loadHatch' ||
     kind === 'action' && what === 'pickup' && id != null
@@ -102,6 +106,10 @@ export function tappedOffer(offer, mark, { clientX, clientY }) {
 
 export function sameOffer(first, next) {
   if (!tappable(first) || !tappable(next) || first.kind !== next.kind) return false
+  if (first.kind === 'fixture') {
+    const a = first.what, b = next.what
+    return a.act === b.act && a.index === b.index && a.open === b.open && a.out === b.out
+  }
   if (first.kind === 'cycle') return first.what.id === next.what.id
   if (first.kind === 'coachGlass') return first.what === next.what && first.act === next.act && first.seat === next.seat
   if (first.kind === 'carbonDoor' || first.kind === 'samovar' || first.kind === 'teaLift' || first.kind === 'loadHatch')

@@ -96,23 +96,26 @@ export function kitchenBlocked(s, x, d) {
 }
 
 // Both a host and a visitor can be standing in the path of the front.
-export function kitchenClear(s, index, others = []) {
+export function kitchenClear(s, index, others = [], opening = !s[kitchenStores[index].open]) {
   const store = kitchenStores[index]
+  if (!opening && !store.hinge) return true
   for (const pose of [s, ...others]) {
     const p = local(pose)
     if (!p) continue
     if (!store.hinge) {
-      if (!s[store.open] && hits(store, 1, p.x, p.d)) return false
+      if (hits(store, 1, p.x, p.d)) return false
     } else for (let i = 1; i <= 12; i++) if (hits(store, i / 12, p.x, p.d)) return false
   }
   return true
 }
 
-export function advanceKitchen(s, dt, reduced = false) {
+export function advanceKitchen(s, dt, reduced = false, others) {
   let changed = false
-  for (const store of kitchenStores) {
+  for (let i = 0; i < kitchenStores.length; i++) {
+    const store = kitchenStores[i]
     const at = s[store.at] ?? 0, end = +!!s[store.open]
-    if (at === end) continue
+    // Someone can walk in front of the drawer after the handle was pulled.
+    if (at === end || !kitchenClear(s, i, others, end)) continue
     const step = reduced ? 1 : dt / (store.hinge ? .38 : .27)
     s[store.at] = end ? Math.min(1, at + step) : Math.max(0, at - step)
     changed = true
