@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { bodyShape, boneNames, hatModel } from './bodyShape.js'
 import { torchHand } from './busyModel.js'
 import { findsHand } from './carryHand.js'
+import { marks } from './claimPlan.js'
 import { isCracker } from './crackerPlan.js'
 import { fluffLeft, puffs } from './dandelion.js'
 import { dialId } from './dialPlan.js'
@@ -15,6 +16,7 @@ import { gestureGlove } from './handModel.js'
 import { addCuff } from './handWool.js'
 import { isHat } from './hats.js'
 import { helmetGeometry } from './helmet.js'
+import { packTag } from './luggageCheck.js'
 import { mapperModel, mapperPicture, syncMappers } from './mapperModel.js'
 import { mapperId } from './mapperPlan.js'
 import { sodaIds } from './marketProducts.js'
@@ -57,8 +59,14 @@ export function inspectSnapshot(s, bag, id = inspectedId(s)) {
     snap[id] = s[id] ?? 1
     if (id === 'clocks') snap.fluff = s.fluff ?? puffs
     if (id === 'burs') snap.burDry = !!s.burDry
-  } else if (id === 'backpack') snap.receiver = receiverSnapshot(s, bag)
-  else if (id === 'light') {
+  } else if (id === 'backpack') {
+    snap.receiver = receiverSnapshot(s, bag)
+    if (story() && bag?.bay) {
+      const mark = bag.claim?.mark ?? s.claimMark
+      snap.luggageTag = true
+      snap.claimMark = marks.includes(mark) ? mark : null
+    }
+  } else if (id === 'light') {
     snap.lightGrade = s.lightGrade ?? bag?.craftGrade?.(id) ?? 0
     snap.flashCell = story() && bag?.flashCell === true
   } else if (id === 'helmet') snap.helmet = heldHelmet(s) ?? 1
@@ -354,6 +362,7 @@ function inHand(s, id) {
   if (id === 'backpack') {
     const pack = packModel(false)
     if (s.receiver) pack.add(strappedReceiver(s.receiver))
+    if (story() && s.luggageTag) pack.add(packTag(s.claimMark))
     return pack
   }
   if (['coat', 'legs', 'hands', 'felt', 'rubber', 'studs'].includes(id)) return clothes(id, s)

@@ -182,3 +182,15 @@ test('the watch and night print keep personal observations after the loose parts
   assert.ok(saved.includes('watch-pads') && saved.includes('post-line'))
   assert.ok(!saved.includes('watch-pins'))
 })
+
+test('the brass loop precedes the first hand delivery in the inspector and phone archive', () => {
+  play('tuesday')
+  const bag = { linked: true, bay: true, knows: () => false }
+  assert.deepEqual(keys(fieldNotes({}, bag, 'backpack')), ['bag-tag'])
+  bag.knows = id => id === 'bag-pull'
+  const pages = discoveryList({}, bag)
+  assert.deepEqual(keys(pages.find(row => row.id === 'backpack').notes), ['bag-tag', 'bag-pull'])
+  assert.deepEqual(savedDiscoveries(ids(pages)), pages)
+  play('explore')
+  assert.deepEqual(fieldNotes({}, bag, 'backpack'), [])
+})

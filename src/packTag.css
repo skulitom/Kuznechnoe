@@ -1,0 +1,132 @@
+.inspection [data-inspection] button[data-pack-tag] {
+  position: absolute;
+  background: transparent;
+  border-radius: 18%;
+  min-height: 32px;
+  min-width: 28px;
+}
+.inspection [data-inspection] button[data-pack-tag][hidden],
+.inspection [data-inspection]:not(.paperOnly) [data-pack-tag] span { display: none }
+.inspection [data-inspection] button[data-pack-tag]:is(:hover,:focus-visible) {
+  box-shadow: 0 0 14px #ffcc6878;
+  outline: 2px solid #ffe9bc;
+  background: #fff1d321;
+}
+.inspection .paperOnly button[data-pack-tag] {
+  top: 38%;
+  left: 57%;
+  transform: rotate(7deg);
+  width: 48px;
+  height: 62px;
+}
+.paperOnly [data-pack-tag] span {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  background: linear-gradient(110deg,#ffdf8e,#d5a250);
+  color: #623d1c;
+  border-radius: 7px;
+  border: 3px double #98642e;
+  padding: 4px;
+  font: 12px monospace;
+}
+.paperOnly [data-pack-tag] span::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #86552b;
+}
+.tagSlip {
+  width: min(94%, 395px);
+  max-height: 95%;
+  overflow: auto;
+  padding: 10px 18px 18px;
+  background: #fae7c5;
+  color: #443222;
+  border-radius: 9px;
+  box-shadow: 0 14px 35px #0005;
+  border-top: 6px solid #c18a3c;
+}
+.tagSlip .tagHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: bold 19px monospace;
+  color: #893630;
+  border-bottom: 1px dashed #775434;
+  padding-bottom: 5px;
+}
+.inspection [data-inspection] .tagSlip button[data-close-tag] {
+  margin-left: auto;
+  background: #825d3015;
+}
+.inspection [data-inspection] .tagSlip p {
+  margin: 10px 0;
+  color: #563e26;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.inspection [data-inspection] .tagSlip button[data-pull-luggage] {
+  display: grid;
+  grid-template-columns: 38px 1fr 24px;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  margin-top: 6px;
+  background: #225551;
+  color: #fff6dd;
+  font-weight: 650;
+  border-radius: 8px;
+  padding: 6px 9px;
+  white-space: normal;
+}
+.tagSlip [data-pull-luggage] svg:first-child { width: 34px; height: 34px }
+.tagSlip [data-pull-luggage] span { justify-self: start; text-align: left }
+.tagSlip [data-pull-luggage] small { color: #ffdd9e; white-space: nowrap }
+.inspection [data-inspection] .tagSlip button[data-pull-luggage]:is(:hover,:focus-visible) { background: #336e67 }
+@media (prefers-reduced-motion: no-preference) {
+  [data-delivered] { animation: tagStamp .3s ease-out }
+  @keyframes tagStamp { from { opacity: .3; transform: translateY(-12px) } }
+}
+
+.tagTimes {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 4px;
+  margin-top: 12px;
+  font: bold clamp(12px, 3.2vw, 14px) monospace;
+  color: #305876;
+}
+.tagTimes span {
+  padding: 2px 4px;
+  border: 1px solid;
+  white-space: nowrap;
+  transform: rotate(-2deg);
+}
+.tagTimes span:last-child { color: #893630; transform: rotate(2deg) }
+@media (height <= 475px) and (width >= 560px) {
+  .tagSlip { width: min(94%, 610px); padding: 5px 14px 12px }
+  .tagSlip .tagHead { padding-bottom: 1px }
+  .tagTimes { margin-top: 7px }
+  .inspection [data-inspection] .tagSlip p { margin: 6px 0 0; font-size: 14px }
+  .tagParcels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px }
+  .inspection [data-inspection] .tagSlip button[data-pull-luggage] {
+    grid-template-columns: 32px 1fr 20px;
+    padding: 3px 7px;
+    min-height: 44px;
+    font-size: 14px;
+  }
+}
+@media (height < 550px) and (width < 560px) {
+  .tagSlip { padding: 5px 10px 10px }
+  .tagTimes { margin-top: 7px }
+  .inspection [data-inspection] .tagSlip p { font-size: 14px; margin: 6px 0 }
+  .inspection [data-inspection] .tagSlip button[data-pull-luggage] {
+    min-height: 44px;
+    margin-top: 4px;
+    padding-block: 4px;
+  }
+}

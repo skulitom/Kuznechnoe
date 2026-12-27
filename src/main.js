@@ -242,7 +242,7 @@ import { binKey, collectionPanel, collectionStop, postmarkButton } from './colle
 import { notebookInsert, receiptPanel } from './routeSlip.js'
 import './routeSlip.css'
 import './collection.css'
-import { boardFreight, freightPaper } from './freightRide.js'
+import { boardFreight, collectParcel, freightPaper } from './freightRide.js'
 import './freightLabel.css'
 import './postmarkDesk.css'
 import { openPostmarks } from './postmarkDesk.js'
@@ -2489,7 +2489,7 @@ function openCollection(bin, paid, reserved) {
       openCollection(bin, button.dataset.stamp, panel.querySelector('input[value=night]')?.checked)
       return
     }
-    const hadSlip = bag.receipt, hadExpress = !!bag.postmarks.express, hadBox = !!bag.freight
+    const hadSlip = bag.receipt, hadExpress = !!bag.postmarks.express, hadBox = bag.freight?.source
     const nightOnly = panel.querySelector('input[value=night]')?.checked === true
     const flash = !!pending || !!id && !!panel.querySelector('input[value=flash]:checked')
     if (flash) {
@@ -2502,7 +2502,7 @@ function openCollection(bin, paid, reserved) {
         'Dispatch failed. The supplies are still in your bag.'))
       if ((s.food || heldItem(s)) === id) putInHand(null)
     } else if (button.hasAttribute('data-reclaim')) {
-      if (!parcel || !fits(s, bag, parcel.id) || !bag.collect(source, parcel.id, gear))
+      if (!parcel || !fits(s, bag, parcel.id) || !collectParcel(bag, source, parcel.id, gear, collectionBins))
         return fail(tr('Проверь место в сумке. Отправление осталось в баке.', 'Check your bag space. The bin still has your parcel.'))
     } else return
     const early = flash || id && !nightOnly && expressAvailable(s, bag) && bag.expedite(s.overnight.gear)
@@ -2529,7 +2529,7 @@ function openCollection(bin, paid, reserved) {
       return
     }
     modal.close()
-    if (!hadBox && bag.freight) {
+    if (bag.freight && hadBox !== bag.freight.source) {
       const label = freightPaper(s, bag, collectionBins)
       if (label) {
         const blocked = returnBlocked('freight')
@@ -3845,6 +3845,17 @@ function navigate(groundStep, preview) {
     return paid
   }
   inspector = itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced, mapPicture: () => mapper?.picture(),
+    clink: () => ambience.forage('clink', s, .45),
+    pullLuggage(id) {
+      if (!story() || turningDay || friends.waiting || s.mode !== 'walk' || !bag.neural || !bag.pack || !bag.bay || bag.luggageUsed)
+        return tr('Бирка не отзывается.', 'No answer from the tag.')
+      if (!fits(s, bag, id)) return tr('Освободи место в рюкзаке.', 'Make room in your backpack.')
+      if (!bag.pullLuggage(id, s.overnight?.gear))
+        return tr('Выдача не удалась. Посылка в баке.', 'Delivery failed. Your parcel is still at the bin.')
+      ambience.forage('clunk', s)
+      friends.moved(true)
+      dirty = true
+    },
     equip() {
       if (turningDay || friends.waiting || s.mode !== 'walk' || !bag.installChip()) return false
       showCompass()

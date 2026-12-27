@@ -1,12 +1,12 @@
 export const knownActions = [
   'seal', 'install', 'carry', 'marker', 'compass', 'hook', 'wire', 'dial', 'map', 'receiver',
-  'rail', 'slip', 'posted', 'duplicate', 'bin', 'tape', 'watch', 'light', 'cuff', 'home-tea', 'vatrushka', 'fold', 'post-line', 'watch-pads', 'watch-pins', 'roll-back', 'carbon-ride', 'freight', 'flash-cell', 'flash-post',
+  'rail', 'slip', 'posted', 'duplicate', 'bin', 'tape', 'watch', 'light', 'cuff', 'home-tea', 'vatrushka', 'fold', 'post-line', 'watch-pads', 'watch-pins', 'roll-back', 'carbon-ride', 'freight', 'flash-cell', 'flash-post', 'bag-pull',
 ]
 
 // The phone stores keys, never translated strings.
 export const archiveIds = [
   ...knownActions, 'window', 'cups', 'thread', 'reverse',
   'loop-wire', 'loop-pin', 'loop-coil', 'same-date', 'slow-hand', 'slow-hand-2', 'receipt', 'brass', 'paths', 'summit', 'stamp-watch', 'stamp-karta', 'stamp-pogoda',
-  'post-night', 'post-express', 'post-match', 'luggage',
+  'post-night', 'post-express', 'post-match', 'luggage', 'bag-tag',
   'dispatch', 'rock', 'pulse', 'print', 'counterfoil', 'carbon-copy', 'outbound', 'return', 'range', 'cushion', 'lining', 'cold-ticket', 'heat-ticket', 'balance',
 ]

@@ -560,6 +560,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let postmarks = readPostmarks(linked && data.postmarks)
   let matched = !!(postmarks.night && postmarks.express && data.matched === true)
   let bay = matched && railway === 3 && data.bay === true
+  let luggageUsed = bay && data.luggageUsed === true
   let freight = bay && validStack(data.freight?.id, 1) && validSource(data.freight.source)
     ? { id: data.freight.id, source: data.freight.source } : undefined
   const capacity = bay ? 5 : 4
@@ -656,15 +657,16 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   // Both sides of the transfer go into one save. A failed write must leave
   // the original order, quantity and collection point available for retry.
-  function transfer(parcel, amount, dest) {
+  function transfer(parcel, amount, dest, issueTag = false) {
     const { id } = parcel, previous = parcels, past = delivered, before = stackSize(id), tracked = received.has(id)
     const hadReceipt = receipt, previousMarks = postmarks, previousBox = freight
     carry(id, amount, !!amount)
-    if (amount && parcel.ready) {
+    // Only a physical collection point can stamp a receipt or issue a ride.
+    if (amount && parcel.ready && dest) {
       delivered = true
       if (parcel.overnight) {
         receipt = true
-        if (bay && !freight) freight = { id, source: parcel.source }
+        if (issueTag) freight = { id, source: parcel.source }
       }
       // Older parcels can be ready with no record of the service used.
       if (parcel.overnight !== undefined) {
@@ -698,14 +700,35 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     expressUsed = false
     return false
   }
-  function collect(source, id = parcels[0]?.id, gear) {
+  function mergedStack({ id, count: units }) {
+    if (lent.has(id)) return
+    const here = stackSize(id), n = here + units
+    if (!validStack(id, n) || looseFinds.includes(id) && !forage) return
+    if (packable.has(id) && foodCount({ foods, portions }) - count(id, here) + count(id, n) > roomFor) return
+    return n
+  }
+  function collect(source, id = parcels[0]?.id, gear, canTag = () => !freight) {
     const parcel = parcels.find(p => p.id === id)
-    if (!active(gear) || !parcel || !validSource(source) || lent.has(id)) return false
+    if (!active(gear) || !parcel || !validSource(source)) return false
     if (parcel.ready ? source === parcel.source : source !== parcel.source) return false
-    const here = stackSize(id), n = here + parcel.count
-    if (!validStack(id, n) || looseFinds.includes(id) && !forage) return false
-    if (packable.has(id) && foodCount({ foods, portions }) - count(id, here) + count(id, n) > roomFor) return false
-    return transfer(parcel, n, source)
+    const n = mergedStack(parcel)
+    if (!n) return false
+    const issueTag = bay && parcel.overnight && canTag(parcel.source, freight?.source)
+    return transfer(parcel, n, source, issueTag)
+  }
+  const overnightParcel = p => p.ready && p.overnight === true
+  function pullLuggage(id, gear) {
+    if (!active(gear) || !bay || !pack || packedBag || luggageUsed) return false
+    const parcel = parcels.find(p => p.id === id && overnightParcel(p))
+    const n = parcel && mergedStack(parcel)
+    if (!n) return false
+    const known = learned.has('bag-pull')
+    luggageUsed = true
+    learned.add('bag-pull')
+    if (transfer(parcel, n)) return true
+    luggageUsed = false
+    if (!known) learned.delete('bag-pull')
+    return false
   }
   function matchPostmarks() {
     if (!story() || !neural || matched || !postmarks.night || !postmarks.express) return false
@@ -909,6 +932,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     else learned.add('carry')
     layout.delete('helmet')
     expressUsed = false
+    luggageUsed = false
     // A parcel that arrived early stays an express delivery even if left until morning.
     for (const parcel of parcels) if (!parcel.ready) {
       delete parcel.nightOnly
@@ -1002,6 +1026,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(earnings.size && { earnings: earningsCopy(earnings) }),
       ...(earningsBonus && { earningsBonus }),
       ...(expressUsed && { expressUsed }),
+      ...(luggageUsed && { luggageUsed }),
       ...(flashCell && { flashCell }),
       ...(delivered && { delivered }),
       ...(receipt && { receipt }),
@@ -1537,6 +1562,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get postmarks() { return readPostmarks(postmarks) },
     get matched() { return matched },
     get bay() { return bay },
+    get luggage() { return parcels.filter(overnightParcel).map(parcelCopy) },
+    get luggageUsed() { return luggageUsed },
+    pullLuggage,
     get freight() { return freight && { ...freight } },
     useFreight(source, gear) {
       if (!active(gear) || !bay || !freight || source !== freight.source) return false

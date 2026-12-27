@@ -5,6 +5,13 @@ import { story } from './gameMode.js'
 import { titleOf } from './items.js'
 import { tr } from './language.js'
 
+// A removed opening strands its tag. Reissue it only with a new night
+// delivery between two known openings, in the same save as the parcel.
+export function collectParcel(bag, source, id, gear, bins) {
+  const live = key => bins?.some(b => binKey(b) === key)
+  return bag.collect(source, id, gear, (sender, held) => live(source) && live(sender) && (!held || !live(held)))
+}
+
 // Look up the original opening again on each visit. The number on a bin
 // can change when new buildings are added. Never travel to saved coordinates.
 export function freightStop(s, bag, bins) {

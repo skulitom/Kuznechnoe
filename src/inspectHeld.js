@@ -1,3 +1,4 @@
+import { packTagControl } from './packTag.js'
 import { inspectToken } from './inspectToken.js'
 import { fieldNotes } from './fieldNotes.js'
 import { ChevronLeft, ChevronRight, Minus, Plus, RotateCcw, X, Scan, Move3d } from 'lucide'
@@ -18,7 +19,7 @@ import { inspectCombine, receiverName } from './inspectCombine.js'
 export const canInspect = s => s.mode === 'walk' && inspectedId(s) && !s.crackerLit && !s.sparkTime &&
   !s.tapes && !s.ride && !s.climb && !s.hang && !s.wave && !s.binoculars && !(s.fling < Infinity)
 
-export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced, equip, mapPicture, combine }) {
+export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced, equip, mapPicture, combine, pullLuggage, clink }) {
   let active
   function open(original = inspectedId(s)) {
     if (active || !original) return
@@ -69,7 +70,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
     const cycle = panel.querySelector('.inspectCycle'), heading = panel.querySelector('h2')
     const dock = panel.querySelector('.traceDock'), trace = dock.querySelector('[data-trace]')
     const status = dock.querySelector('[role=status]')
-    let width, height, frames, back, id, subject, image, marked, menu, token
+    let width, height, frames, back, id, subject, image, marked, menu, token, luggage
     const facts = panel.querySelector('.inspectFacts')
     function updateFacts() {
       const notes = fieldNotes(s, bag, id)
@@ -116,6 +117,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       frames = null
       paper.hidden = false
       panel.classList.add('paperOnly')
+      luggage?.position(null, true)
       if (marked || story() && id === 'coat') {
         paper.insertAdjacentHTML('beforeend', inspectionDrawing(id, subject))
         back = paper.lastElementChild
@@ -128,6 +130,8 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       // The previous frame can still be in flight, even at the same angle.
       frames?.stop()
       menu?.dispose()
+      luggage?.dispose()
+      luggage = null
       id = panel.dataset.item = choice.id
       const dated = id === 'watch' && story() && s.watch?.day
       const title = heading.textContent = receiverName(s, id, bag) + (dated ? ' · ' + storyDate() : '')
@@ -157,6 +161,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
         return
       }
       subject = inspectSnapshot(s, bag, id)
+      if (subject.luggageTag) luggage = packTagControl({ panel, bag, mark: subject.claimMark, icon, pullLuggage, updateFacts, clink })
       image = id === mapperId && mapPicture?.()
       menu = inspectCombine({ panel, s, bag, icon, combine, id, redraw, close: closeChild })
       if (frames) redraw()
@@ -176,6 +181,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       if (token) return token.draw(view.state)
       if (frames) {
         reveal(false)
+        luggage?.position(null)
         frames.draw({ kind: 'item', subject, width, height, ...view.state }, image)
       } else if (back) {
         const face = paperPlate(id, view.state, width, height)
@@ -185,7 +191,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       if (!paper.hidden) paper.style.transform = `translate(${panX * 100}%, ${panY * 100}%) scale(${zoom})`
     }
     function key(k) {
-      if (token?.key(k) || menu?.key(k)) return true
+      if (token?.key(k) || luggage?.key(k) || menu?.key(k)) return true
       if (k === 'escape' || k === 'r') {
         box.close()
         return true
@@ -218,10 +224,11 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       frames?.stop()
       menu?.dispose()
       token?.dispose()
+      luggage?.dispose()
       if (nested) {
         modal.removeEventListener('close', closeChild)
         box.remove()
-        if (token && modal.open) combine?.refresh?.()
+        if ((token || luggage && bag.luggageUsed) && modal.open) combine?.refresh?.()
       } else panel.remove()
     }
     let sealed = bag.tokenOpen, worn = bag.neural
@@ -246,11 +253,14 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
     minus.onclick = () => key('-')
     plus.onclick = () => key('+')
     inspectGestures(surface, view, redraw)
-    if (original !== 'token') frames = previewFrames(surface, (visible, frame) => {
+    if (original !== 'token') frames = previewFrames(surface, (visible, frame, tag) => {
       paper.hidden = true
       // A worker may still be drawing the last angle when the next drag starts.
-      if (visible && frame.width === width && frame.height === height &&
-        Object.keys(view.state).every(key => frame[key] === view.state[key])) reveal(true)
+      if (frame.width === width && frame.height === height &&
+        Object.keys(view.state).every(key => frame[key] === view.state[key])) {
+        if (visible) reveal(true)
+        luggage?.position(tag)
+      }
     }, failed)
     show(first)
     observer.observe(surface)

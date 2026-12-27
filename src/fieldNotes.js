@@ -118,6 +118,12 @@ function observed(s, bag, keep) {
   note(knows('receiver'), 'backpack', 'receiver', ['На лямке', 'On the strap'],
     ['Стоит остановить кассету, и приёмник на лямке ловит сигнал. Руки свободны. У рюкзака появился слух.',
       'Stop the tape and the receiver on the strap picks up signals. Hands free. My backpack can hear now.'])
+  note(bag.bay, 'backpack', 'bag-tag', ['На подкладке', 'On the lining'],
+    ['Бирка из кассы пришлась впору петельке на рюкзаке. С приходом ночной почты она тихонько звякает.',
+      'The station tag fits the loop on my backpack. It gives a little clink when the night post arrives.'])
+  note(knows('bag-pull'), 'backpack', 'bag-pull', ['Выдача багажа', 'Baggage claim'],
+    ['Посылку выдала подкладка. Коробка осталась в баке. Бирка остыла до утра.',
+      'The lining handed me my parcel. The box stayed behind. The tag has gone cold until morning.'])
   note(knows('dial'), dialId, 'dial', ['Первый контакт', 'First contact'],
     ['Радиодеталь встала в гнездо. На приборе ожил переключатель.', 'A radio part clicked into the socket. A switch on the instrument came to life.'])
   note(bag.noted?.devices?.has(mapperId), mapperId, 'paths', ['Мои шаги', 'Footsteps'],

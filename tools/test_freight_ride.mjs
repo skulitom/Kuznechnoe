@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { pocket } from '../src/pocket.js'
 import { binKey, collectionNote } from '../src/collection.js'
-import { boardFreight, freightStop, freightPaper } from '../src/freightRide.js'
+import { boardFreight, collectParcel, freightStop, freightPaper } from '../src/freightRide.js'
 import { play } from '../src/gameMode.js'
 
 const a = { i: 7, x: 1185.41, z: 114.23, y: .75, r: .32 }
@@ -89,4 +89,59 @@ test('coordinates alone cannot create a route, and Explore never has a return la
   play('explore')
   assert.equal(freightPaper(s, bag, [a]), '')
   assert.ok(boardFreight(s, bag, [a], player, []).error)
+})
+
+test('a vanished opening is replaced by the next valid night delivery, in one retryable save', () => {
+  const old = { id: 'buratino', source: '12,34' }
+  const { load, storage } = file({ freight: old })
+  const bag = load(), bins = [b, a]
+  const collect = () => collectParcel(bag, dest, 'alenka', true, bins)
+  assert.ok(bag.deposit('alenka', from))
+  bag.nextDay()
+  assert.equal(freightStop(s, bag, bins), undefined)
+  storage.full = true
+  assert.equal(collect(), false)
+  assert.deepEqual(bag.freight, old)
+  assert.deepEqual(load().freight, old)
+  assert.equal(bag.portions('alenka'), 0)
+  assert.ok(bag.parcel.ready)
+  storage.full = false
+  assert.ok(collect())
+  assert.equal(collect(), false)
+  const restored = load()
+  assert.equal(restored.portions('alenka'), 2)
+  assert.deepEqual(restored.freight, { id: 'alenka', source: from })
+  assert.equal(freightStop(s, restored, bins), a)
+  assert.ok(boardFreight(s, restored, bins, player, []).at)
+  assert.ok(boardFreight(s, load(), bins, player, []).error)
+})
+
+test('a usable tag stays put and a missing list or defunct sender cannot reissue a tag', () => {
+  const old = { id: 'buratino', source: '12,34' }
+  for (const bins of [undefined, [], [a], [b], [a, b, { x: .12, z: .34 }]]) {
+    const { load } = file({ freight: old })
+    const bag = load()
+    assert.ok(bag.deposit('alenka', from))
+    bag.nextDay()
+    assert.ok(collectParcel(bag, dest, 'alenka', true, bins))
+    assert.equal(load().portions('alenka'), 2)
+    assert.deepEqual(load().freight, old)
+  }
+  const { load } = file(), bag = load()
+  assert.ok(bag.deposit('alenka', old.source))
+  bag.nextDay()
+  assert.ok(collectParcel(bag, dest, 'alenka', true, [a, b]))
+  assert.equal(load().freight, undefined)
+})
+
+test('a recall or express parcel cannot reissue a missing freight address', () => {
+  const old = { id: 'alenka', source: '12,34' }
+  const { load } = file({ freight: old }), bag = load()
+  assert.ok(bag.deposit('alenka', from))
+  assert.ok(collectParcel(bag, from, 'alenka', true, [a, b]))
+  assert.deepEqual(load().freight, old)
+  assert.ok(bag.deposit('alenka', from) && bag.expedite())
+  bag.nextDay()
+  assert.ok(collectParcel(bag, dest, 'alenka', true, [a, b]))
+  assert.deepEqual(load().freight, old)
 })
