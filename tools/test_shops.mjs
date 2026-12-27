@@ -462,9 +462,21 @@ function measure(shop, scene, update) {
   const street = root.position.clone().add(new THREE.Vector3(32, 0, 0))
   update(street, state)
   assert.equal(root.children.length, before, 'a passing walker does not build the shop in one frame')
-  update(root.position, state)
+  const look = (u, d) => {
+    const [x, z] = shop.point(u, d)
+    update(new THREE.Vector3(x, shop.level + 1.77, z), state)
+  }
+  const rear = () => look((shop.room.left + shop.room.right) / 2, shop.room.back + 5)
+  rear()
+  assert.equal(root.children.length, before, 'the road behind the shop leaves fitting to the queue')
+  if (shop === milka) look(4.95, milkaPlan.long + 1.5) // veranda door in the back wall
+  else look(shop.doors[0].middle, -1.5)
   assert.equal(root.children.length, before + 1, 'fitted on the approach')
   const interior = root.children.at(-1)
+  assert.ok(interior.visible)
+  rear()
+  assert.equal(interior.visible, shop === milka, 'only the café has rear glazing')
+  look((shop.room.left + shop.room.right) / 2, shop.room.back - 0.25)
   assert.ok(interior.visible)
   update(far, state)
   assert.ok(!interior.visible)

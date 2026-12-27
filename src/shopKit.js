@@ -196,7 +196,7 @@ export function shopRoom(root, fill, range, reach) {
     return inside
   }, root, reach)
   furnish.sent = () => { ready = true }
-  function show(distance, close) {
+  function show(distance, close, hidden = false) {
     if (!ready && close) {
       // A jump straight inside can overtake even the nearest room.
       furnish()
@@ -207,7 +207,7 @@ export function shopRoom(root, fill, range, reach) {
       started = true
       inSlices(furnish.ahead())
     }
-    if (inside) inside.visible = ready && distance < range ** 2
+    if (inside) inside.visible = ready && !hidden && distance < range ** 2
     return inside?.visible
   }
   return { furnish, show }
@@ -225,15 +225,33 @@ export function shopInside({ scene, local, angle }, { along, sill, room, doors: 
   scene.add(root)
   const shade = new T.MeshBasicMaterial({ color: dusk }), dim = sheets(dark, shade)
   root.add(dim)
-  const shop = shopRoom(root, furnish, 54, 60 + Math.abs(middle))
-  // Include both ends of a long building and a few steps outside its doors.
-  const close = Math.hypot(Math.max(middle - room.left, room.right - middle), room.back) + 3
+  const range = 54, shop = shopRoom(root, furnish, range, 60 + Math.abs(middle))
+  const c = Math.cos(angle), s = Math.sin(angle)
+  const panes = dark.map(([x, , z, width, , turn = 0]) => ({ x, z, half: width / 2, nx: Math.sin(turn), nz: Math.cos(turn) }))
   return {
     root, shade,
     furnish: shop.furnish,
     update(eye) {
       const distance = eye.distanceToSquared(centre)
-      dim.visible = !shop.show(distance, distance < close ** 2)
+      let close = false, hidden = false
+      if (distance < range ** 2) {
+        const dx = eye.x - root.position.x, dz = eye.z - root.position.z
+        const x = c * dx + s * dz, z = c * dz - s * dx, y = eye.y - root.position.y
+        // Finish in one go only on the shop floor or a few steps from a
+        // door or window. A long building can span a road behind the shop.
+        const floor = y > -1 && y < 4
+        close = floor && x > room.left - 0.5 && x < room.right + 0.5 && -z > room.front - 0.5 && -z < room.back + 0.5
+        hidden = -z > room.back + 0.5
+        for (const pane of panes) {
+          const u = x - pane.x, w = z - pane.z
+          const out = u * pane.nx + w * pane.nz
+          // Even from behind, an end door can give a view into the room.
+          if (out < -0.5) continue
+          hidden = false
+          if (floor && out < 3.5 && Math.abs(u * pane.nz - w * pane.nx) < pane.half + 3) close = true
+        }
+      }
+      dim.visible = !shop.show(distance, close, hidden)
     },
   }
 }
