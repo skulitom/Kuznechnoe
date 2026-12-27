@@ -14,59 +14,104 @@ export function drawParts(g) {
   }
   const box = (x, y, w, h, tint) => { g.fillStyle = tint; g.fillRect(x, y, w, h) }
   const disc = (x, y, r, tint, wide = r) => { g.fillStyle = tint; g.beginPath(); g.ellipse(x, y, wide, r, 0, 0, 2 * PI); g.fill() }
-  const wheel = (rim, face, holes, shape) => {
-    box(0, 0, cell, cell, '#1b1c1e')
-    disc(64, 64, 60, rim)
-    disc(64, 64, 53, face)
+  const fade = (y, h, ...stops) => {
+    const fill = g.createLinearGradient(0, y, 0, y + h)
+    stops.forEach((c, i) => fill.addColorStop(i / (stops.length - 1), c))
+    return fill
+  }
+  // Pressed steel, slotted trims and alloys share a rolled rim and a recessed
+  // hub. Keep the small hardware on the sheet, including the shadow of each lug.
+  const alloy = fade(4, 120, '#edf0ef', '#a0a5a9', '#626569', '#c3c6c6')
+  function wheel(holes, opening, face = alloy) {
+    box(0, 0, cell, cell, '#141519')
+    disc(64, 64, 59, alloy)
+    disc(64, 64, 56, '#44474b')
+    disc(64, 65, 53, fade(12, 106, '#1d2025', '#6d7274', '#d8d8d6'))
+    disc(64, 64, 48, face)
     for (let i = 0; i < holes; i++) {
       g.save()
       g.translate(64, 64)
       g.rotate(2 * PI * i / holes)
-      shape()
+      opening()
       g.restore()
     }
-    disc(64, 64, 13, '#5d6166')
-    disc(64, 64, 10, '#a7abb0')
+    disc(64, 64, 25, '#565a60')
+    disc(64, 65, 23, fade(42, 46, '#6e7478', '#c5c8c7'))
+    for (let i = 0; i < 5; i++) {
+      const x = 64 + 17 * sin(2 * PI * i / 5), y = 64 + 17 * cos(2 * PI * i / 5)
+      disc(x, y, 4.3, '#353638')
+      disc(x, y, 2.6, '#959a9b')
+      disc(x, y - 1.3, 1, '#e8e7de', 1.9)
+    }
+    disc(64, 64, 11, '#44484b')
+    disc(64, 63, 9, fade(54, 18, '#eceeef', '#797e82'))
   }
-  at(steel, () => wheel('#8d9095', '#74777c', 12, () => disc(0, -37, 6, '#17181a')))
-  at(1, () => wheel('#b9bcc0', '#a4a8ad', 8, () => { box(-5, -48, 10, 20, '#2a2c2f'); disc(0, -28, 5, '#2a2c2f') }))
-  at(2, () => wheel('#c3c6ca', '#1f2023', 6, () => { box(-7, -56, 14, 50, '#b4b8bd'); box(-1, -52, 2, 34, '#8a8e94') }))
-  // Narrow here, and round on the car, where a lamp is wider than high.
-  const glow = (x, y, r, wide) => ['#5f666b', '#bcc2c5', '#d5d9d9', '#f7f7f2'].forEach((tint, i) => disc(x, y, r * (1 - .22 * i), tint, wide * (1 - .22 * i)))
+  at(steel, () => wheel(12, () => {
+    disc(0, -36, 7, '#a8aaab')
+    disc(0, -37, 6.2, '#17181a')
+  }, fade(16, 96, '#94989c', '#606467', '#858688')))
+  at(1, () => wheel(8, () => {
+    box(-6, -47, 12, 15, '#4c4e53')
+    box(-5, -45, 10, 14, '#1e2024')
+    disc(0, -31, 5, '#1e2024')
+  }))
+  at(2, () => wheel(6, () => {
+    box(-8, -51, 16, 37, '#868a8e')
+    box(-6, -50, 12, 34, '#babec1')
+    box(-4, -47, 2, 24, '#e1e3e3')
+  }, '#222527'))
+
+  // The lamp cells stretch around the wing. Narrow reflectors become round
+  // in the glass, with a fluted lens over each indicator and reversing light.
+  function lampBowl(x, y, r, w) {
+    disc(x, y, r, '#12171b', w)
+    disc(x, y, r - 5, fade(y - r, r * 2, '#dbdedd', '#717880', '#e8eae7'), w - 2)
+    disc(x, y, r - 11, fade(y - r, r * 2, '#393f43', '#9da4aa', '#f8f7ea'), w - 4)
+    disc(x, y, r * .32, '#dfe0cf', w * .33)
+    disc(x - 2, y - .45 * r, r * .08, '#ffffffb0', w * .45)
+  }
+  const amber = ['#8a4114', '#ffb74e', '#c2691d']
+  const red = ['#811217', '#e33c32', '#831420']
+  const clear = ['#787e80', '#f4f3e7', '#acb1b1']
+  function lens(x, y, w, h, tints) {
+    box(x, y, w, h, fade(y, h, ...tints))
+    for (let k = 2; k < w; k += 5) box(x + k, y, 1, h, '#28190e44')
+    box(x, y + 3, w, 2, '#fff8d166')
+    box(x, y + h - 4, w, 2, '#29171566')
+  }
   at(lamp, () => {
-    box(0, 0, cell, cell, '#8b9297')
-    box(0, 0, cell, 7, '#26292b')
-    glow(26, 68, 50, 19)
-    glow(72, 68, 50, 19)
-    box(98, 7, 30, cell, '#c98436')
+    box(0, 0, cell, cell, '#282b2d')
+    box(4, 9, 92, 112, fade(9, 112, '#a3a7a7', '#4f5559', '#c7c9c8'))
+    lampBowl(27, 65, 51, 21)
+    lampBowl(72, 65, 51, 21)
+    lens(99, 9, 26, 112, amber)
   })
   at(square, () => {
-    box(0, 0, cell, cell, '#c4c9cb')
-    box(0, 0, cell, 5, '#26292b')
-    box(6, 12, 88, 108, '#dfe3e2')
-    for (let i = 0; i < 9; i++) box(8 + i * 10, 12, 2, 108, '#a9afb1')
-    box(98, 0, 30, cell, '#d98f33')
+    box(0, 0, cell, cell, '#292b2c')
+    lens(7, 10, 88, 109, clear)
+    lens(98, 10, 27, 109, amber)
   })
   at(round, () => {
     box(0, 0, cell, cell, '#1d1f21')
-    glow(62, 70, 52, 36)
-    box(20, 0, 88, 14, '#d98f33')
+    lampBowl(62, 70, 55, 36)
+    lens(20, 2, 88, 13, amber)
   })
   at(tail, () => {
-    box(0, 0, cell, cell, '#5c1312')
-    box(8, 9, 112, 62, '#ae211e')
-    box(8, 76, 50, 42, '#d8d3c8')
-    box(62, 76, 58, 42, '#c4702a')
+    box(0, 0, cell, cell, '#421315')
+    lens(8, 9, 112, 62, red)
+    lens(8, 76, 50, 42, clear)
+    lens(62, 76, 58, 42, amber)
   })
   at(post, () => {
-    box(0, 0, cell, cell, '#5c1312')
-    box(8, 9, 112, 49, '#ae211e')
-    box(8, 63, 112, 25, '#c4702a')
-    box(8, 93, 112, 25, '#d8d3c8')
+    box(0, 0, cell, cell, '#421315')
+    lens(8, 9, 112, 49, red)
+    lens(8, 63, 112, 25, amber)
+    lens(8, 93, 112, 25, clear)
   })
   at(slats, () => {
     box(0, 0, cell, cell, '#17191b')
-    for (let i = 0; i < 6; i++) box(0, 8 + i * 21, cell, 7, '#7e8388')
+    for (let i = 0; i < 4; i++) box(18 + i * 31, 0, 3, cell, '#383d40')
+    for (let y = 8; y < cell; y += 21) box(0, y, cell, 8, fade(y, 8, '#c2c5c5', '#525559'))
   })
   at(mesh, () => {
     box(0, 0, cell, cell, '#1c1e20')
@@ -83,7 +128,8 @@ export function drawParts(g) {
   // The marks stay blank.
   at(plate, () => {
     box(0, 0, cell, cell, '#24272a')
-    box(4, 10, 120, 108, '#c9cac8')
+    box(4, 10, 120, 108, fade(10, 108, '#babcba', '#e2e1d9'))
+    for (const x of [10, 118]) disc(x, 64, 7, '#575b5e', 1.6)
     box(98, 18, 2, 92, '#55585b')
   })
 }
