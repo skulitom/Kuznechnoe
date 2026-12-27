@@ -84,18 +84,25 @@ function write({ x, y, z, k, n, r, dial, t, a, s, w, b, g, by, to, legs }, fine)
     ...(legs?.length && { legs: legs.map(leg => leg.map((v, i) => i === (leg.length === 5 ? 3 : 6) ? Math.round(v * 1000) / 1000 : Math.round(v * fine) / fine)) }),
   })
 }
+// A direct exchange carries the same portion, fitted dial or skewer as a
+// thrown item, but never a position, owner or flight path.
+export function validContents({ k, r, dial, t }) {
+  if (!isThing(k) || dial !== undefined && (k !== dialId || !validDial(dial))) return false
+  if (t !== undefined && !(isSkewer(k) && Number.isFinite(t) && t >= 0 && t <= 1)) return false
+  const rest = most(k)
+  return rest ? Number.isFinite(r) && r >= (isFood(k) ? 1 : 0) && r <= rest &&
+    (k === 'sparklers' || Number.isInteger(r)) : r === undefined
+}
+
 export function readThing(raw) {
   let p
   try { p = JSON.parse(raw) } catch { return }
   if (!p || typeof p !== 'object') return
   const { x, y, z, k, n = 1, r, dial, t: toast, a = 0, s, w, b, g, by, to, legs = [] } = p, inside = (v, low, high) => Number.isFinite(v) && v >= low && v <= high
-  if (dial !== undefined && (k !== dialId || !validDial(dial))) return
   if (isHat(k) && n !== 1) return
-  if (!isThing(k) || !inside(x, bounds.west, bounds.east) || !inside(z, bounds.north, bounds.south) || !inside(y, -50, 300) || !inside(a, -7, 7) ||
+  if (!validContents(p) || !inside(x, bounds.west, bounds.east) || !inside(z, bounds.north, bounds.south) || !inside(y, -50, 300) || !inside(a, -7, 7) ||
       !Number.isInteger(n) || !inside(n, 1, 3) || !Number.isSafeInteger(s) || s < 0 || (by !== undefined && !inside(by, 0, 9)) || (to !== undefined && ![0, 1, 2, 3].includes(to)) || (b !== undefined && !(Number.isInteger(b) && inside(b, 0, 400))) || (g !== undefined && !(isGlass(k) && Number.isInteger(g) && inside(g, 1, mostNumbers / 5))) ||
-      !Array.isArray(legs) || legs.flat().length > mostNumbers || (toast !== undefined && !(isSkewer(k) && inside(toast, 0, 1)))) return
-  const rest = most(k), whole = k !== 'sparklers'
-  if (rest ? !inside(r, isFood(k) ? 1 : 0, rest) || (whole && !Number.isInteger(r)) : r !== undefined) return
+      !Array.isArray(legs) || legs.flat().length > mostNumbers) return
   let time = 0
   for (const leg of legs) {
     if (!Array.isArray(leg) || ![5, 7, 10].includes(leg.length) || !leg.every(v => inside(v, -160, 160))) return

@@ -18,7 +18,7 @@ const emptyHanded = p => !(p.lens || p.rocket || p.snowball || p.sparkler || p.c
 
 // What E does with the friend you are looking at. Nothing has to be learnt:
 // what is in the two hands decides it.
-export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign, sound = () => {}, pick = () => {}, spend = () => {} }) {
+export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign, give, sound = () => {}, pick = () => {}, spend = () => {} }) {
   let left = 0, strike = 0
   s.offer = null
   s.raised = s.strike = 0
@@ -65,7 +65,7 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
     if (friend.ride != null) return
     if (!mine) {
       const thing = tosses().inHand()
-      return thing && !thing.lit && !s.seat?.lying && !(single(thing.k) && friend.food === thing.k) ? { friend, act: 'give', k: thing.k } : undefined
+      return thing && !thing.lit && !s.sparkTime && !s.handoff && !s.seat?.lying && !(single(thing.k) && friend.food === thing.k) ? { friend, act: 'give', k: thing.k } : undefined
     }
     // Not through the shower curtain.
     if (emptyHanded(friend) && !s.seat && !friend.lying && !inTub(friend)) return { friend, act: 'five' }
@@ -85,7 +85,7 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
   function use(to = target()) {
     if (!to) return
     const { friend, act } = to
-    if (act !== 'found') approach(friend)
+    if (act !== 'found' && act !== 'give') approach(friend)
     if (asks.includes(act)) {
       s.offer = act
       left = offerTime
@@ -107,7 +107,7 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
       bag.eatFood('thermos')
       s.foodLeft--
       sound('pour', s)
-    } else tosses().give(friend)
+    } else give(friend.slot, to.k)
     return act
   }
   // Both hands have met.
@@ -144,5 +144,5 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, tosses, sign,
     else if (s.wave?.five) s.wave = null
     return moving || strike > 0
   }
-  return { target, use, met, step, cancel() { s.offer = null } }
+  return { target, use, met, step, approach, cancel() { s.offer = null } }
 }

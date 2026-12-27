@@ -1,0 +1,162 @@
+import { story } from './gameMode.js'
+import { mouthful } from './foragePlan.js'
+import { deckId } from './tapeList.js'
+import { dialId } from './dialPlan.js'
+import { validContents } from './tossPlan.js'
+import { palReach } from './pals.js'
+
+const cash = 'roubles'
+const lifetime = 8000
+const ticket = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), n => n.toString(16).padStart(2, '0')).join('')
+
+// No coordinates, flight, inventory totals or sender-supplied player numbers.
+export function readGift(text) {
+  if (typeof text !== 'string' || text.length > 180) return
+  let item
+  try { item = JSON.parse(text) } catch { return }
+  if (!item || typeof item.k !== 'string') return
+  const { k, amount, n = 1, dial } = item
+  if (k === cash) {
+    if (story() && Number.isSafeInteger(amount) && amount > 0 && Object.keys(item).length === 2) return { k, amount }
+    return
+  }
+  if (Object.keys(item).some(key => !['k', 'r', 'n', 't', 'dial'].includes(key))) return
+  if (!Number.isInteger(n) || n < 1 || n > (mouthful[k] ?? 1)) return
+  if (k === deckId || k === 'sparklers' && item.r !== 0 || k === dialId && dial === undefined) return
+  if (validContents(item)) return item
+}
+
+export function withinHands(s, player, friend) {
+  if (!friend || s.mode !== 'walk' || s.hid || s.swimming || s.jump || s.onShoulders || player.climbing ||
+      s.ride || s.seat?.lying || s.seat?.cycle || s.hang || s.sparkTime || s.crackerLit > 0 ||
+      friend.hid || friend.swimming || friend.jumping || friend.onShoulders || friend.climbing ||
+      friend.ride != null || friend.lying || friend.cycle || friend.busy === 'away' || friend.busy === 'map') return false
+  const { x, y, z } = friend.told ?? friend, dx = x - s.x, dz = z - s.z
+  const distance = Math.hypot(dx, dz), feet = player.surface(s.x, s.z)
+  if (!(distance <= palReach && Math.abs(y - feet) <= 1.1)) return false
+  for (let d = .12; d < distance; d += .12) {
+    const u = d / distance
+    if (player.snowBlocked(s.x + dx * u, feet + 1 + (y - feet) * u, s.z + dz * u)) return false
+  }
+  return true
+}
+
+// The receiver checks room before the sender parts with anything, then
+// checks it again when the actual delivery arrives. One exchange per player.
+// Reliable links already retry in order. A missing receipt is not a refusal:
+// if the reply was lost after collection, refunding would duplicate the gift.
+export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed, notify, approach = () => {}, blocked = () => false, now = () => performance.now() }) {
+  let incoming, outgoing
+  const receipts = new Map()
+  const visit = slot => friends.visit(slot)
+  const close = p => !blocked() && !s.handoff && withinHands(s, player, p)
+  const nearbyFriend = slot => friends.awake.find(p => p.slot === slot)
+  const near = slot => close(nearbyFriend(slot))
+  const current = offer => offer.visit === visit(offer.slot) && now() < offer.until && near(offer.slot)
+  const send = (what, offer, extra = '') => friends.handoff(offer.slot, what + ' ' + offer.id + (extra ? ' ' + extra : ''))
+  const isCash = item => item.k === cash
+  function available(k) {
+    return k === cash ? story() : !!tosses.gift(k)
+  }
+  function nearby() {
+    return friends.awake.filter(close).map(p => ({
+      slot: p.slot, visit: visit(p.slot), name: friends.nameOf(p.slot), distance: Math.hypot(s.x - p.x, s.z - p.z),
+    })).sort((a, b) => a.distance - b.distance)
+  }
+  function give(slot, k, amount, expected = visit(slot)) {
+    if (outgoing || incoming || s.handoff) return fail('busy', slot)
+    if (!expected || expected !== visit(slot) || !near(slot)) return fail('far', slot)
+    const item = k === cash ? { k, amount } : tosses.gift(k)
+    if (!item || !readGift(JSON.stringify(item)) || k === cash && amount > bag.roubles) return fail('missing', slot)
+    outgoing = { slot, id: ticket(), item, visit: expected, until: now() + lifetime }
+    if (send('ask', outgoing, JSON.stringify(item))) return true
+    outgoing = null
+    return fail('offline', slot)
+  }
+  function fail(reason, slot) {
+    notify(reason, slot)
+    return false
+  }
+  function refuses(item) {
+    if (isCash(item)) return !bag.canReceiveRoubles(item.amount) && 'wallet'
+    if (item.k === 'snowball' && s.season !== 3) return 'missing'
+    return tosses.refuses(item)
+  }
+  function settle(result) {
+    const { slot, item, paid } = outgoing
+    outgoing = null
+    if (result === 'done') {
+      friends.playHandoff(friends.slot, slot, item)
+      friends.showHandoff(slot, isCash(item) ? cash : JSON.stringify(item))
+    } else if (paid && result !== 'unknown') {
+      if (isCash(item)) {
+        if (!bag.refundRoubles(item.amount)) result = 'unknown'
+      } else pickedUp({ ...item, to: friends.slot }, true)
+    }
+    if (paid) changed(item)
+    notify(result, slot, item)
+  }
+  function receive(text, slot) {
+    const [, what, id, body] = /^(ask|ready|send|done|no|cancel) ([0-9a-f]{16})(?: (.+))?$/.exec(text) ?? []
+    if (!what || slot === friends.slot) return
+    const same = offer => offer?.slot === slot && offer.id === id
+    const receipt = receipts.get(slot)
+    if (what === 'ask') {
+      if (same(receipt)) return
+      const item = readGift(body)
+      if (!item) return
+      if (same(incoming)) return send('ready', incoming)
+      const ask = { id, slot, item, visit: visit(slot), until: now() + lifetime }
+      const reason = (incoming || outgoing || s.handoff) ? 'busy' : !near(slot) ? 'far' : refuses(item)
+      if (reason) return send('no', ask, reason)
+      incoming = ask
+      if (!send('ready', ask)) incoming = null
+    } else if (what === 'cancel') {
+      if (same(incoming)) incoming = null
+    } else if (what === 'send') {
+      if (same(receipt)) return send('done', receipt)
+      if (!same(incoming)) return send('no', { slot, id }, 'expired')
+      const ask = incoming, { item } = ask
+      incoming = null
+      const reason = current(ask) ? refuses(item) : 'far'
+      if (reason) return send('no', ask, reason)
+      if (isCash(item)) {
+        if (!bag.receiveRoubles(item.amount)) return send('no', ask, 'wallet')
+      } else pickedUp({ ...item, to: friends.slot })
+      receipts.set(slot, { slot, id })
+      send('done', ask)
+      friends.playHandoff(slot, friends.slot, item)
+      changed(item)
+      notify('received', slot, item)
+    } else if (same(outgoing)) {
+      if (what === 'no') return settle(['bag', 'hand', 'can', 'snowball', 'unlinked', 'far', 'busy', 'wallet', 'missing'].includes(body) ? body : 'offline')
+      if (what === 'done' && outgoing.paid) return settle('done')
+      if (what !== 'ready' || outgoing.paid) return
+      const { item } = outgoing
+      const here = current(outgoing)
+      if (!here || !(isCash(item) ? bag.giveRoubles(item.amount) : tosses.handOver(item))) {
+        send('cancel', outgoing)
+        return settle(here ? 'missing' : 'far')
+      }
+      // The same short, collision-checked step as a high five. Only move
+      // once the other player has room and the gift is still available.
+      const friend = nearbyFriend(slot)
+      approach(friend.told ?? friend)
+      outgoing.paid = true
+      outgoing.until = now() + lifetime
+      if (!send('send', outgoing)) settle('offline')
+    }
+  }
+  function step() {
+    if (incoming && now() >= incoming.until) incoming = null
+    if (outgoing && now() >= outgoing.until) settle(outgoing.paid ? 'unknown' : 'offline')
+  }
+  return {
+    give, nearby, available, receive, step,
+    get active() { return friends.active && friends.awake.length > 0 },
+    show(text, from, to) {
+      const item = text === cash ? story() && { k: cash } : readGift(text)
+      if (item) friends.playHandoff(from, to, item)
+    },
+  }
+}

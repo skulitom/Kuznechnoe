@@ -831,3 +831,91 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
 .phone .apps:has([data-app=notebook]) { height: 49%; gap: clamp(4px, 1dvh, 9px) }
 .phone .apps [data-app=notebook] i { background: linear-gradient(140deg, #50b094, #196065) }
 .phone .apps [data-app=summits] i { background: linear-gradient(140deg, #88b8e1, #395f81) }
+
+/* Hand a single item or a chosen sum to someone within reach. */
+.inventoryBag .packMeter .giveMoney,
+.inventoryBag button[data-give]:not(.giveMoney) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: var(--highlight);
+}
+.inventoryBag .packMeter .giveMoney {
+  color: #f8da95;
+  background: #f8da9512;
+  border: 1px solid #f8da9566;
+  padding: 5px 8px;
+  min-height: 34px;
+  border-radius: 10px;
+}
+.inventoryBag .giveMoney .roubles { border: 0; padding: 0 }
+.giveMenu h3 {
+  font-size: 16px;
+  margin: 3px 28px 13px 2px;
+}
+.giveMenu label {
+  display: block;
+  font-weight: 600;
+  margin: 10px 0 6px;
+  font-size: 13px;
+  color: #c9e4e2;
+}
+.giveMenu label span { float: right; color: #f8da95 }
+.giveMenu :is(input,select) {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  padding: 8px 9px;
+  margin-top: 5px;
+  font: inherit;
+  font-size: 16px;
+  color: #fff;
+  color-scheme: dark;
+  border: 1px solid #acd9d966;
+  background: #0d2c34;
+  border-radius: 9px;
+}
+.giveAmounts { display: flex; gap: 5px; flex-wrap: wrap }
+.giveMenu .giveAmounts button {
+  flex: auto;
+  padding: 7px 4px;
+  border-radius: 8px;
+  background: #d9ffff12;
+  color: #f8da95;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.giveMenu p { font-size: 13px; margin: 6px 0; color: #ffdfb6 }
+.giveMenu p:empty, .giveAmounts:empty { display: none }
+.giveMenu form button[type=submit] {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 6px;
+  border-radius: 10px;
+  background: var(--highlight);
+  color: #0d2c34;
+  font-weight: 700;
+}
+.giveMenu form button[type=submit]:enabled:hover { background: #b7f2db }
+
+.giveMenu .cardWindow { overflow-y: auto; overflow-x: hidden }
+.giveMenu .cardFlow { height: auto; columns: auto }
+.giveMenu :is(button, select, input):focus-visible { outline-offset: -2px }
+@media (height < 420px) {
+  .giveMenu h3 { margin: 2px 32px 5px 2px }
+  .giveMenu label { margin: 5px 0 }
+  .giveMenu :is(input, select) { margin-top: 2px; padding: 5px 8px }
+  .giveMenu form button[type=submit] { margin-top: 6px; padding: 8px 6px }
+}
+@media (height < 420px) and (width >= 500px) {
+  .giveMenu:has(input) { width: 480px }
+  .giveMenu form:has(input) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 8px;
+    align-items: end;
+  }
+  .giveMenu form > :not(label) { grid-column: 1 / -1 }
+}

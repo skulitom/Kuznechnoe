@@ -17,6 +17,7 @@ import { finderWalk } from './pocketFinder.js'
 import { markerColor, partySize } from './partyPlayers.js'
 import { waveDuration, wavePose } from './wave.js'
 import { strikeTime } from './pals.js'
+import { handoffTime } from './handoffMotion.js'
 import { signalGrade } from './catSignal.js'
 import { canShare, sparkCatcher } from './sparkShare.js'
 import { readPlanted, writePlanted } from './fireworks.js'
@@ -46,7 +47,7 @@ const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) ===
 // it loads, so that joining takes no longer than the network needs.
 export const networking = () => Promise.all([import('peerjs'), import('./walkPeer.js')])
 
-export function together({ journal, bagSaved, keepSky, watch, world, s, player, ground, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onWake, onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, onTrail, trailNow, tea, home = () => ({}), doing = () => null, onWords, onNear = () => {}, letGo, lockMouse }) {
+export function together({ journal, bagSaved, keepSky, watch, world, s, player, ground, sketch, sledding = () => {}, ropes, belaying, dialog, modal, icon, tell, startHost, travel, reduced, points, invalidate, onConditions, onThrow, onPaint, nextPaint, onBlast, onLightning, darkness, onDark, onDawn = turn => turn(), onWake, onTown = () => {}, onRocket, onCracker, onSound, onSign, onAid, onHandoff, onShowHandoff, onBur, onStick, onBlow, onFeed, onPickup, onReturn, onThing, onSpark, onTV, onFire, fires, heavy, angels, summits, walked = () => null, onTrail, trailNow, tea, home = () => ({}), doing = () => null, onWords, onNear = () => {}, letGo, lockMouse }) {
   let mode = 'idle', pass, guestCode = '', host = false, last
   let waving = 0, reply = 0, alone
   // Friends who come back after a refresh are not announced one by one.
@@ -474,6 +475,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       const p = others.find(o => o.slot === slot)
       if (p && p.busy !== 'away' && Math.hypot(p.x - s.x, p.z - s.z) < maxEarshot) onSound?.(cue, p)
     },
+    onHandoff, onShowHandoff,
     onAid(what, slot, token) {
       const friend = !away && others.find(p => p.slot === slot)
       if (friend && onAid?.(what, friend, token)) invalidate()
@@ -683,6 +685,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       if (!others.length) finder.shared = null
       const entry = visitors.get(slot)
       entry.avatar.update(null)
+      entry.handoff = entry.visit = null
       entry.incoming = 0
       entry.pace.clear()
       seeOff(slot)
@@ -818,6 +821,26 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
         return walked()?.save() !== false && sketch?.save?.() !== false &&
           keepWorld(true) && journal.save() && bagSaved()
       } })
+  }
+  // Keep this short gesture on the visitor, outside the snapshots that
+  // replace a walker's pose every few frames. Both reach for the same beat.
+  function playHandoff(from, to, item) {
+    const who = slot => slot === party.slot ? s : others.find(p => p.slot === slot)
+    const a = who(from), b = who(to)
+    if (!a || !b) return
+    const toward = Math.atan2(a.x - b.x, a.z - b.z)
+    for (const slot of [from, to]) {
+      const own = slot === party.slot, person = own ? s : visitors.get(slot)
+      if (!own) person.incoming = person.pickup = 0
+      else s.use = null
+      person.handoff = { ...item, age: 0, giving: slot === from, yaw: slot === from ? toward : toward + Math.PI }
+    }
+    invalidate()
+  }
+  function animateHandoff(person, dt) {
+    if (!person.handoff) return
+    if ((person.handoff.age += dt) >= handoffTime) person.handoff = null
+    invalidate()
   }
   // Who leaves and who leads from now on. If that is me, no number of mine could show it.
   function crown() {
@@ -1308,6 +1331,8 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     beacon: party.beacon,
     trail: party.trail,
     aid: party.aid,
+    handoff: party.handoff, showHandoff: party.showHandoff, playHandoff,
+    visit: slot => visitors.get(slot)?.visit,
     // Don't occupy the link when everybody is across town. Allow a
     // little travel since the last pose, even for a running friend.
     get sound() {
@@ -1434,6 +1459,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
           joinedDay = undefined
         }
       }
+      animateHandoff(s, dt)
       framed = timeline()
       keeping -= dt
       if (keeping < 0) keepWorld()
@@ -1495,6 +1521,8 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       laden = camera && !s.crouch && others.some(p => p.onMe) ? laden + dt : 0
       for (const p of others) {
         const entry = visitors.get(p.slot), { even } = entry
+        if (entry.handoff) entry.moving = Math.max(entry.moving, .35)
+        animateHandoff(entry, dt)
         // Nor can they be seen from above.
         if (!camera && p.hid) entry.avatar.root.visible = false
         if (entry.calling > 0) {
@@ -1515,7 +1543,9 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
           entry.five = Math.max(0, Math.min(1, (entry.five ?? 0) + (p.up === 'five' ? 5 : -5) * dt))
           if (entry.strike || entry.five % 1) invalidate()
           // The figure compares them with the frame before.
-          const seen = world.swaying?.(p) ?? p, there = morning.question?.by === p.slot ? { ...seen, drowsy: true } : seen
+          const seen = world.swaying?.(p) ?? p
+          const there = entry.handoff ? { ...seen, handoff: entry.handoff, busy: undefined, use: undefined }
+            : morning.question?.by === p.slot ? { ...seen, drowsy: true } : seen
           entry.avatar.update(even ? { ...there } : sledding()?.shown(p) ?? there, dt, p.slot, camera, false, wavePose(entry.incoming, reduced) ?? (entry.five ? { lift: entry.five, swing: 0, five: true } : null), entry.pickup, points.arm(p.slot), age, p.pet == null ? null : world.cats.at(p.pet), Math.sin(Math.PI * entry.strike / strikeTime), heavy().hands(p) ?? belaying()?.hands(p, entry.avatar.root.position) ?? home().sofa?.hands(p) ?? home().tape?.hands(p) ?? home().snow?.hands(p) ?? sledding()?.pushing(p) ?? null, even ? 0 : entry.every, near(p, camera))
           if (plain(p) && (entry.moving > 0 || p.sparkTime || p.lit || p.eating || p.blowing || p.pet != null)) invalidate()
           entry.moving -= dt

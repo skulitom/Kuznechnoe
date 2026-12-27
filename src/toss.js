@@ -18,7 +18,7 @@ import { blowTime, puffs } from './dandelion.js'
 import { strewTime } from './feedPlan.js'
 import { layTime } from './remedy.js'
 import { stokeTime } from './campfire.js'
-import { along, canPickUp, flingTime, gliders, handoffGrace, knocks, loft, mostNumbers, power, share, speedOf, standing, tapTime } from './tossPlan.js'
+import { along, canPickUp, flingTime, gliders, handoffGrace, isThing, knocks, loft, mostNumbers, power, share, speedOf, standing, tapTime } from './tossPlan.js'
 import { hand, meets, rebound } from './rooms.js'
 import { leavesAt, throwWay } from './throwPose.js'
 import { sizeOf, solidThings } from './solid.js'
@@ -508,6 +508,28 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     sound(landing(thing.k), at, .35)
     return thing.k
   }
+  // Snapshot just one transferable item. Re-read it at payment time: the
+  // player may have eaten, dropped or equipped it while waiting for a reply.
+  function gift(k) {
+    if (!isThing(k) || !quiet() || held !== undefined || s.fling < Infinity || k === deckId || bag.lent?.has(k)) return
+    if (isHat(k)) return bag.hats(k) ? { k } : undefined
+    const own = inHand(), mine = k === own?.k
+    if (mine && eating()) return
+    const thing = mine ? own : one(k)
+    if (!thing || thing.lit || k === 'sparklers' && thing.r > 0) return
+    if (isFood(k) && !(bag.portions(k) >= thing.r)) return
+    if (isCan(k) && !bag.cans.has(k) || k === 'lens' && !bag.lenses || k === 'snowball' && !s.hasSnowball) return
+    return thing
+  }
+  function handOver(thing) {
+    const { k } = thing, fresh = gift(k)
+    if (!fresh || !['n', 'r', 'dial', 't'].every(key => fresh[key] === thing[key])) return false
+    if (isHat(k)) return bag.dropHat(k, true)
+    const mine = inHand()?.k === k, next = part(thing)
+    if (mine) hold(next ?? null)
+    if (isFind(k)) bag.save()
+    return true
+  }
   // Into the hands of the friend in front of you, and to their feet if they
   // have no room for it. `given` is something that was not in the hand itself.
   function give(friend, given) {
@@ -843,7 +865,7 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     return { item: k === 'rockets' ? 'rocket' : k === 'sparklers' ? 'sparkler' : k, gained: { [k]: n } }
   }
   return {
-    press, release, cancel, step, changed, refuses, give, put, collect, inHand, bin, opening, tidy, empties, top, aimed, solid,
+    press, release, cancel, step, changed, refuses, give, gift, handOver, put, collect, inHand, bin, opening, tidy, empties, top, aimed, solid,
     get charging() { return held !== undefined },
     // Whatever is drawn is measured a little at a time, ahead of a throw and
     // while something new lies near.

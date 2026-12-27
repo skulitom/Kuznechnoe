@@ -1,0 +1,255 @@
+import assert from 'node:assert/strict'
+import { play } from '../src/gameMode.js'
+import { handoffPlay, readGift, withinHands } from '../src/handoff.js'
+import { palPlay } from '../src/pals.js'
+import { pocket } from '../src/pocket.js'
+import { tossPlay } from '../src/toss.js'
+import { position, walkParty } from '../src/walkParty.js'
+import { walkPeer } from '../src/walkPeer.js'
+import { internet, until } from './coopNetwork.mjs'
+import { ownTime } from './ownTime.mjs'
+
+const { test } = ownTime()
+
+function walker(i) {
+  const s = { mode: 'walk', season: 3, x: 20 + i, z: 0, yaw: 0, pitch: 0, jump: 0, crouch: 0,
+    immersion: 0, fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity, burs: 0 }
+  const player = { climbing: false, onRoof: false, surface: () => 10, snowBlocked: () => false }
+  let record = JSON.stringify({ currency: 2, roubles: 1250 })
+  const store = { getItem: () => record, setItem(k, v) { record = v } }
+  const load = () => pocket(undefined, () => store, null)
+  const bag = load()
+  const p = { s, player, bag, load, store, seen: new Map(), visits: new Map(), gestures: [], notices: [], changes: [] }
+  const tosses = tossPlay({ s, player, bag, hold(k) { s.food = k }, drops: () => new Map(),
+    send: () => assert.fail('no ground drop'), fits: () => !p.full })
+  const friends = {
+    get slot() { return p.party?.slot ?? i }, active: true,
+    get awake() { return [...p.seen.values()] },
+    visit: slot => p.visits.get(slot), nameOf: n => 'Player ' + n,
+    handoff: (...args) => p.party.handoff(...args),
+    playHandoff: (...args) => p.gestures.push(args),
+    showHandoff: (...args) => p.party.showHandoff(...args),
+  }
+  p.pose = () => position(s, player)
+  p.hear = (pose, first, slot) => {
+    p.seen.set(slot, { ...pose, slot })
+    if (!p.visits.has(slot)) p.visits.set(slot, {})
+  }
+  player.blockedAt = () => !!p.obstacle
+  player.stepTo = to => Object.assign(s, to)
+  p.pals = palPlay({ s, player, bag, friends: () => friends.awake, tosses: () => tosses,
+    give: (...args) => p.exchange.give(...args) })
+  p.exchange = handoffPlay({ s, player, bag, friends, tosses, pickedUp: tosses.collect,
+    approach: p.pals.approach, changed: item => p.changes.push(item), notify: result => p.notices.push(result),
+    blocked: () => !!p.busy, now: () => p.now ?? performance.now() })
+  return p
+}
+
+function pair() {
+  play('tuesday')
+  const a = walker(0), b = walker(1), messages = []
+  for (const [p, other, slot] of [[a, b, 0], [b, a, 1]]) {
+    p.hear(other.pose(), true, 1 - slot)
+    p.party = { slot, showHandoff() {}, handoff(to, text) {
+      assert.equal(to, 1 - slot)
+      if (p.offline) return false
+      messages.push([other, text, slot])
+      return true
+    } }
+  }
+  function deliver() {
+    const [who, text, from] = messages.shift()
+    who.exchange.receive(text, from)
+    return text
+  }
+  function finish() {
+    for (let i = 0; i < 10 && messages.length; i++) deliver()
+    assert.equal(messages.length, 0)
+  }
+  return { a, b, deliver, finish, messages }
+}
+
+test('only a nearby visible friend in the same visit can receive an offer', () => {
+  const { a, b, messages } = pair(), { exchange, s, player } = a
+  const [friend] = exchange.nearby()
+  assert.equal(friend.distance, 1)
+  a.visits.set(1, {})
+  assert.equal(exchange.give(1, 'roubles', 50, friend.visit), false)
+  const p = a.seen.get(1)
+  for (const invalid of [{ x: 23.1 }, { y: 11.2 }, { hid: true }, { busy: 'map' }, { busy: 'away' },
+    { told: { ...p, x: 25 } }, { swimming: true }, { ride: 0 }]) {
+    assert.equal(withinHands(s, player, { ...p, ...invalid }), false)
+  }
+  player.snowBlocked = x => x > s.x + .4 && x < b.s.x - .3
+  assert.equal(exchange.give(1, 'roubles', 50), false)
+  assert.equal(messages.length, 0)
+  assert.equal(a.bag.roubles, 1250)
+})
+
+test('no invented item, hot sparkler, unusable portion, fractional money or Explore cash', () => {
+  play('tuesday')
+  for (const item of [null, {}, { k: 'snowball', n: 2 }, { k: 'sparklers', r: 3 }, { k: 'alenka', r: 0 },
+    { k: 'cap', to: 2 }, { k: 'lens', r: 1 }, { k: 'money' }, { k: 'roubles', amount: 20, n: 1 },
+    ...[0, -1, 1.5, '50', 2 ** 53, null].map(amount => ({ k: 'roubles', amount }))]) {
+    assert.equal(readGift(JSON.stringify(item)), undefined, JSON.stringify(item))
+  }
+  assert.deepEqual(readGift('{"k":"sparklers","r":0}'), { k: 'sparklers', r: 0 })
+  const { a } = pair()
+  assert.equal(a.exchange.give(1, 'roubles', 1251), false)
+  assert.equal(a.exchange.give(1, 'missing'), false)
+  play('explore')
+  assert.equal(a.exchange.available('roubles'), false)
+  assert.equal(a.exchange.give(1, 'roubles', 50), false)
+  assert.equal(readGift('{"k":"roubles","amount":10}'), undefined)
+})
+
+test('the Give prompt only steps in on acceptance and never steps over an obstacle', () => {
+  for (const obstacle of [true, false]) {
+    const { a, b, deliver, finish } = pair()
+    Object.assign(b.s, { x: a.s.x, z: -2.7 })
+    a.hear(b.pose(), false, 1)
+    a.obstacle = obstacle
+    a.bag.buyFood('alenka', 4)
+    Object.assign(a.s, { food: 'alenka', foodLeft: 4, pitch: .1 })
+    assert.equal(a.pals.use(), 'give')
+    deliver()
+    assert.equal(a.s.z, 0)
+    assert.equal(a.bag.portions('alenka'), 4)
+    finish()
+    assert.equal(a.s.z, obstacle ? 0 : -1.35)
+    assert.equal(a.bag.portions('alenka'), 0)
+    assert.equal(b.bag.portions('alenka'), 4)
+  }
+})
+
+test('a whole packed item leaves other held things alone, including a worn hat', () => {
+  const { a, b, finish } = pair()
+  a.bag.takeHat('cap', false)
+  const wore = a.bag.hat
+  a.bag.buyFood('buratino', 3)
+  Object.assign(a.s, { food: 'buratino', foodLeft: 3 })
+  assert.ok(a.exchange.give(1, 'cap'))
+  finish()
+  assert.equal(a.bag.hats('cap'), 0)
+  assert.equal(b.bag.hats('cap'), 1)
+  assert.equal(a.bag.hat, wore)
+  assert.equal(a.s.food, 'buratino')
+  assert.ok(a.exchange.give(1, 'buratino'))
+  finish()
+  assert.equal(a.s.food, null)
+  assert.equal(a.load().portions('buratino'), 0)
+  assert.equal(b.load().portions('buratino'), 3)
+  assert.deepEqual(b.gestures.at(-1), [0, 1, { k: 'buratino', r: 3 }])
+})
+
+test('no payment before acceptance, even on simultaneous offers and a duplicate prompt', () => {
+  const { a, b, finish } = pair()
+  assert.ok(a.exchange.give(1, 'roubles', 100))
+  assert.equal(a.exchange.give(1, 'roubles', 100), false)
+  assert.ok(b.exchange.give(0, 'roubles', 250))
+  finish()
+  for (const p of [a, b]) {
+    assert.equal(p.bag.roubles, 1250)
+    assert.equal(p.notices.at(-1), 'busy')
+    assert.equal(p.gestures.length, 0)
+  }
+})
+
+test('a full bag, a last-second change of mind, or a changed portion keeps the gift with its owner', () => {
+  const { a, b, deliver, finish } = pair()
+  a.bag.buyFood('alenka', 4)
+  b.full = true
+  assert.ok(a.exchange.give(1, 'alenka'))
+  finish()
+  assert.equal(a.notices.at(-1), 'bag')
+  assert.equal(a.bag.portions('alenka'), 4)
+  b.full = false
+  assert.ok(a.exchange.give(1, 'alenka'))
+  deliver()
+  deliver()
+  assert.equal(a.bag.portions('alenka'), 0)
+  b.full = true
+  finish()
+  assert.equal(a.load().portions('alenka'), 4)
+  b.full = false
+  assert.ok(a.exchange.give(1, 'alenka'))
+  deliver()
+  a.bag.eatFood('alenka')
+  finish()
+  assert.equal(a.load().portions('alenka'), 3)
+  assert.equal(b.bag.portions('alenka'), 0)
+  assert.deepEqual(b.gestures, [])
+})
+
+test('payment rolls back on explicit rejection after walking away, losing the connection before send or failing to save', () => {
+  for (const why of ['far', 'offline', 'wallet', 'expired']) {
+    const { a, b, deliver, finish } = pair()
+    assert.ok(a.exchange.give(1, 'roubles', 1250))
+    deliver()
+    if (why === 'offline') a.offline = true
+    deliver()
+    if (why === 'far') b.s.x += 5
+    if (why === 'wallet') b.store.setItem = () => { throw Error('full') }
+    if (why === 'expired') { b.now = performance.now() + 9000; b.exchange.step() }
+    finish()
+    assert.equal(a.load().roubles, 1250, why)
+    assert.equal(b.load().roubles, 1250, why)
+    assert.deepEqual(a.gestures, [])
+  }
+})
+
+test('a repeated delivery is acknowledged once per request and paid only once, including a lost receipt', () => {
+  const { a, b, deliver, messages, finish } = pair()
+  assert.ok(a.exchange.give(1, 'roubles', 250))
+  const ask = deliver(), ready = deliver()
+  a.exchange.receive(ready, 1)
+  assert.equal(messages.length, 1)
+  const sent = deliver()
+  messages.length = 0
+  a.now = performance.now() + 9000
+  a.exchange.step()
+  assert.deepEqual(a.notices, ['unknown'])
+  b.exchange.receive(ask, 0)
+  b.exchange.receive(sent, 0)
+  finish()
+  assert.equal(a.load().roubles, 1000)
+  assert.equal(b.load().roubles, 1500)
+  assert.deepEqual(b.notices, ['received'])
+})
+
+for (const relay of [false, true]) test('hands and real bags agree across ' + (relay ? 'a relay in Tuesday Again' : 'direct links in Explore'), async t => {
+  play(relay ? 'tuesday' : 'explore')
+  const net = internet()
+  if (relay) net.strict.add('host')
+  const all = ['host', 'one', 'two'].map((name, i) => {
+    const p = walker(i), { Peer, Socket } = net.on(name)
+    p.party = walkParty({
+      makePeer: (id, pass, lead) => walkPeer(Peer, id, pass, { Socket, ...lead }),
+      sample: p.pose, receive: p.hear, clock: Date.now,
+      changed(state, code) { if (code) p.code = code },
+      removed(slot) { p.visits.delete(slot); p.seen.delete(slot) },
+      onHandoff: p.exchange.receive, onShowHandoff: p.exchange.show,
+    })
+    t.after(() => p.party.leave())
+    return p
+  })
+  const [host, a, b] = all
+  host.party.start()
+  await until(() => host.code)
+  for (const g of [a, b]) g.party.start(host.code)
+  await until(() => all.every(p => p.seen.size === 2), 10000)
+  a.bag.buyFood('alenka', 4)
+  assert.ok(a.exchange.give(b.party.slot, 'alenka'))
+  await until(() => host.gestures.length === 1)
+  assert.equal(a.load().portions('alenka'), 0)
+  assert.equal(b.load().portions('alenka'), 4)
+  for (const p of all) assert.deepEqual(p.gestures, [[a.party.slot, b.party.slot, { k: 'alenka', r: 4 }]])
+  if (!relay) return
+  assert.ok(b.exchange.give(a.party.slot, 'roubles', 379))
+  await until(() => host.gestures.length === 2)
+  assert.equal(a.load().roubles, 1629)
+  assert.equal(b.load().roubles, 871)
+  assert.deepEqual(a.gestures[1], b.gestures[1])
+  assert.deepEqual(host.gestures[1], [b.party.slot, a.party.slot, { k: 'roubles' }])
+  assert.deepEqual(host.changes, [])
+})

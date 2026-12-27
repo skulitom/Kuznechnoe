@@ -11,6 +11,7 @@ import { craftStep, lensLimit } from './craftPlan.js'
 import { carried, pockets, shared, titleOf } from './items.js'
 import { changeWear, fits, lostPlay } from './lostPlan.js'
 import { palPlay } from './pals.js'
+import { handoffPlay } from './handoff.js'
 import { helpUp } from './helpUp.js'
 import { belayPlay } from './belay.js'
 import { movables, sizeOf } from './solid.js'
@@ -611,7 +612,7 @@ let player,
   fireworkShow,
   petards,
   tosses, collectionBins,
-  pals,
+  pals, handoff,
   helping,
   belaying,
   finds, banknotes,
@@ -2998,7 +2999,7 @@ function interact(expected) {
     tell(sign(surface ? [Footprints, surface] : [Footprints], tr(...shoeNotes[s.shoes])))
     return
   }
-  if (handled.has(kind) || kind === 'action' && what !== 'computer' && what !== 'diagram') reachOut(kind === 'animal' ? 1.6 : useTime, kind === 'action')
+  if (handled.has(kind) && !(kind === 'pal' && what.act === 'give' && what.k !== deckId) || kind === 'action' && what !== 'computer' && what !== 'diagram') reachOut(kind === 'animal' ? 1.6 : useTime, kind === 'action')
   if (kind === 'action') {
     if (what === 'pickup') return pickUp(id)
     if (what === 'can') {
@@ -3431,7 +3432,7 @@ function syncDoor() {
   } else if (pal || find) {
     const verb = find && (isRare(find.id) || isTape(find.id) || find.id === dialId || strandKind(find.id)) ? tr('Взять ', 'Take the ') + tr(...food(find.id).ask) : find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider'), [mapperId]: tr('Взять прибор', 'Take the device') }[find.id]
       : pal.act === 'found' ? tr('Нашёл!', 'Found you!') : pal.act === 'five' ? tr('Дать пять', 'High five') : pal.act === 'clink' ? tr('Чокнуться', 'Clink') : pal.act === 'bur' ? tr('Снять репей', 'Pick off a bur') : pal.act === 'leaf' ? tr('Приложить подорожник · ', 'Plantain leaf for ') + friends.nameOf(pal.friend.slot)
-        : pal.act === 'pour' ? tr('Налить чаю', 'Pour some tea') : tr('Отдать ', 'Give ') + tr(...askFor(pal.k))
+        : pal.act === 'pour' ? tr('Налить чаю', 'Pour some tea') : tr('Отдать ', 'Give ') + tr(...askFor(pal.k)) + ' · ' + friends.nameOf(pal.friend.slot)
     const name = find && story() && friends.others.length ? verb + tr(' · каждому', ' · one each') : verb
     if (button.querySelector('span').textContent !== name)
       button.querySelector('span').innerHTML = icon(isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId || find?.id === dialId || strandKind(find?.id) ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, 17) + name
@@ -4214,7 +4215,7 @@ function navigate(groundStep, preview) {
   inspectButton.innerHTML = icon(Scan, 23)
   inspectButton.setAttribute('aria-label', tr('Осмотреть', 'Inspect'))
   inspectButton.onclick = examine
-  phone = makePhone({ modal, bag, s, icon, preview, releaseMouse: cursor.release, inspectItem: inspector.open, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, handleCopy, rideInParcel, toggleFlashlight, flashlightButton, bins: () => collectionBins,
+  phone = makePhone({ modal, bag, s, icon, preview, handoff: () => handoff, releaseMouse: cursor.release, inspectItem: inspector.open, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, handleCopy, rideInParcel, toggleFlashlight, flashlightButton, bins: () => collectionBins,
     gearChanged(sound) {
       if (sound) ambience.forage(sound, s, sound === 'rip' ? .32 : 1)
       s.pack = bag.pack
@@ -5410,6 +5411,8 @@ async function start(resumeView) {
     doing: () => doingNow({ hidden: document.hidden, mode: s.mode, dialog: modal.open && (['railMap', 'computer', 'phone'].find(kind => modal.classList.contains(kind)) ?? 'page'),
       page: phone.page, belt: belt.opened, menu: menuOpen(), fov: s.fov, lens: s.binoculars, moving: Math.hypot(player.velocity().x, player.velocity().z) > .3 }),
     world, s, player, sledding: () => sledding, ropes: () => ropes, belaying: () => belaying, dialog, modal, icon, tell, startHost, travel, reduced, points,
+    onHandoff: (text, slot) => handoff?.receive(text, slot),
+    onShowHandoff: (text, from, to) => handoff?.show(text, from, to),
     onAid(what, friend, token) {
       const handled = care?.receive(what, friend, token)
       if (handled && what === 'ask' && aid.status().dressings && !care.pending) {
@@ -5522,7 +5525,30 @@ async function start(resumeView) {
     },
   })
   care = aid && aidTogether({ s, player, aid, friends: () => friends.awake, send: friends.aid })
-  pals = palPlay({ s, player, bag, friends: () => friends.awake, slot: () => friends.slot, tosses: () => tosses, sign: friends.sign, sound: ambience.forage,
+  handoff = handoffPlay({ s, player, bag, friends, tosses, pickedUp,
+    approach: friend => pals.approach(friend),
+    blocked: () => turningDay || friends.waiting || world?.cats.petting || !!fort?.carrying() || snowmen?.rolling || document.hidden,
+    changed(item) {
+      if (item.k !== 'roubles') friends.moved(true)
+      phone?.refresh()
+      dirty = true
+    },
+    notify(result, slot, item) {
+      if (result === 'received' || result === 'done') {
+        const cash = item.k === 'roubles', amount = cash ? money(item.amount) : titleOf(item.k) + (item.n > 1 ? ' × ' + item.n : '')
+        ambience.forage(cash ? 'rustle' : 'grasp', s)
+        const name = friends.nameOf(slot)
+        tell(result === 'received' ? name + ' → ' + amount : amount + ' → ' + name)
+      } else if (result === 'far') tell(tr('Подойди ближе к другу.', 'Move closer to your friend.'))
+      else if (result === 'busy') tell(tr('Руки заняты. Попробуй ещё раз.', 'Hands full. Try again in a moment.'))
+      else if (result === 'missing') tell(tr('Проверь, что осталось в сумке.', 'Check what’s left in your bag.'))
+      else if (result === 'unknown') tell(tr('Нет подтверждения. Уточни у друга перед повторной передачей.', 'No receipt. Check with your friend before sending again.'), 6000)
+      else if (result === 'wallet') tell(tr('Не удалось сохранить перевод.', 'Couldn’t save the transfer.'))
+      else if (['bag', 'hand', 'can', 'snowball', 'unlinked'].includes(result)) tell(tr('Друг не может взять эту вещь. Она осталась у тебя.', 'Your friend can’t carry that. You kept it.'))
+      else tell(tr('Передать не удалось. Проверьте соединение.', 'Couldn’t give this. Check your connection.'))
+    },
+  })
+  pals = palPlay({ s, player, bag, give: handoff.give, friends: () => friends.awake, slot: () => friends.slot, tosses: () => tosses, sign: friends.sign, sound: ambience.forage,
     spend() {
       remedy.spend()
       bag.unlock('plantain')
@@ -5720,6 +5746,7 @@ async function start(resumeView) {
       if (s.mode !== 'walk' || (s.passenger.left -= dt) <= 0) s.passenger = null
       dirty = true
     }
+    handoff.step()
     if (inspector?.active) inspector.sync()
     if (syncTube && !syncTube()) syncTube = undefined
     if (friends.waiting) {

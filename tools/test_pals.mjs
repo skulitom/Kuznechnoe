@@ -102,11 +102,11 @@ test('a whistle is blown again and again, and a thermos runs out of tea but stay
 })
 
 function pair(me = {}, other = {}) {
-  const s = { ...walker(), ...me }, sent = [], signed = [], met = [], others = [friend(other)], bag = pocket(() => {}, shelf)
+  const s = { ...walker(), ...me }, sent = [], offered = [], signed = [], met = [], others = [friend(other)], bag = pocket(() => {}, shelf)
   const drops = new Map()
   const tosses = tossPlay({ s, player, bag, rooms: null, hold: id => { s.food = id }, drops: () => drops, friends: () => others, send: item => { sent.push(item); return true } })
-  const pals = palPlay({ s, player, bag, friends: () => others, slot: () => 0, tosses: () => tosses, sign: (...a) => signed.push(a), sound: k => met.push(k), pick: () => { s.burs++ } })
-  return { s, bag, sent, signed, met, others, pals, tosses }
+  const pals = palPlay({ s, player, bag, friends: () => others, slot: () => 0, tosses: () => tosses, give: (...a) => offered.push(a), sign: (...a) => signed.push(a), sound: k => met.push(k), pick: () => { s.burs++ } })
+  return { s, bag, sent, offered, signed, met, others, pals, tosses }
 }
 
 test('what is in the two hands decides what E does with a friend', () => {
@@ -184,9 +184,14 @@ test('a high five needs both hands, and happens once', () => {
 })
 
 test('things are handed over in one piece, and tea is poured from the thermos', () => {
-  const { s, bag, sent, pals } = pair({ food: 'buratino', foodLeft: 3, mealAge: Infinity })
+  const { s, bag, sent, offered, pals, tosses } = pair({ food: 'buratino', foodLeft: 3, mealAge: Infinity })
   bag.buyFood('buratino', 3)
   assert.equal(pals.use(), 'give')
+  assert.deepEqual(offered, [[1, 'buratino']])
+  assert.equal(bag.portions('buratino'), 3, 'kept until the other player is ready')
+  assert.equal(sent.length, 0, 'a direct handoff creates no ground item')
+  // The directed throw still used by pouring tea retains its old flight.
+  tosses.give(friend())
   assert.equal(bag.portions('buratino'), 0)
   const item = readThing(writeThing({ ...sent[0], by: 0 }))
   assert.deepEqual([item.k, item.r, item.to, item.by], ['buratino', 3, 1, 0])

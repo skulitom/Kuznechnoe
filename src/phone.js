@@ -1,3 +1,4 @@
+import { giveMenu, wireGift } from './giveMenu.js'
 import { previewWalker } from './previewWalker.js'
 import { fittingRoom } from './fittingRoom.js'
 import { beaconView, finderView, organizerView } from './fieldTools.js'
@@ -268,7 +269,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, turnStamp, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, handleCopy, rideInParcel, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, callCat, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
+export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, turnStamp, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, handleCopy, rideInParcel, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, handoff, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, callCat, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
   let page, basePage, reading, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
   // The same Lucide shapes recur in slots, actions and the live mirror.
@@ -607,9 +608,12 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       : keyed ? tr('ПКМ — действия · R — осмотреть · Двойной щелчок — взять', 'Right-click for actions · R to inspect · Double-click to take')
       : tr('Перетаскивай вещи между сумкой и снаряжением.', 'Drag items between your bag and equipment.')
     const bench = workshop()
+    const wallet = !s.watch ? '' : walking && handoff?.()?.active
+      ? `<button class="giveMoney" data-give="roubles" aria-label="${tr('Передать деньги', 'Give roubles')} · ${money(bag.roubles)}" title="${tr('Передать деньги', 'Give roubles')}">${icon(HeartHandshake, 16)}<span class="roubles">${money(bag.roubles)}</span></button>`
+      : `<span class="roubles">${money(bag.roubles ?? 0)}</span>`
     const meter = `<div class="packMeter">${icon(Backpack, 20)}<b>${title}</b>
           <progress value="${used}" max="${capacity}" aria-label="${title}"></progress><span>${used} / ${capacity}</span>
-          ${s.watch ? `<span class="roubles">${money(bag.roubles ?? 0)}</span>` : ''}
+          ${wallet}
           ${craft ? `<button data-craft>${icon(Hammer, 15)}${tr('Сборка', 'Craft')}${freshRecipes.size ?
             `<small data-new-recipes>${freshRecipes.size}</small>` : ''}</button>` : ''}
         </div>`
@@ -648,6 +652,11 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     const planted = s.planted.length, aimed = planted && aimedRocket()
     const action = (data, label, key, off = disabled) =>
       `<button ${data} ${off}>${label}${key ? `<span class="hotkey"> · ${key}</span>` : ''}</button>`
+    const give = k => {
+      const exchange = handoff?.()
+      return !disabled && !isPaper(k) && exchange?.active && exchange.available(k)
+        ? action(`data-give="${k}"`, icon(HeartHandshake, 16) + tr('Передать', 'Give')) : ''
+    }
     const extras = {
       lens: () => [action('data-use="lens"', s.binoculars ? tr('Опустить', 'Lower') : tr('Посмотреть', 'Look through'), 'B')],
       [dialId]: () => [action('data-use="dial"', tr('Открыть', 'Open'))],
@@ -669,7 +678,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         ${isTape(i.id) && s.deck?.mine ? `<button data-tape="${tapeNumber(i.id)}" ${disabled || (music()?.handy() ? '' : 'disabled')}>${tr('Вставить', 'Put in')}</button>`
           : `<button data-hold="${i.id}" aria-pressed="${i.held}" ${disabled}>${i.held ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')}</button>`}
         ${isPart(i.id) && s.deck?.mine ? `<button class="lay" data-fit="${i.id}" aria-label="${tr('Вставить', 'Put in')}" title="${tr('Вставить', 'Put in')}" ${disabled || (music()?.handy() ? '' : 'disabled')}>${icon(Plug, 17)}</button>` : ''}
-        ${examineButton(i.id, true)}
+        ${examineButton(i.id, true)}${give(i.id)}
         ${isPaper(i.id) ? '' : `<button class="lay" data-put="${i.id}" aria-label="${tr('Положить', 'Put down')}" title="${tr('Положить', 'Put down')}" ${disabled}>${icon(ArrowDownToLine, 17)}</button>`}</div>`).join('')}</div>
     </div>` : ''
     const card = group.length > 1 ? '' : group.map(item => {
@@ -684,7 +693,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
           <div><b>${item.name}</b><small>${item.use}</small>${note}</div>
         </div><div class="itemActions"><button class="take" data-clip="${item.id}" data-equip="${item.wear}" ${limited ? 'disabled' : ''}>
           ${same ? tr('Уже надето', 'Already equipped') : tr('Надеть', 'Equip')}</button>
-          ${hat ? action(`data-put="${item.id}"`, tr('Положить', 'Drop'), 'Z') : ''}${examineButton(item.id)}</div></div>`
+          ${hat ? give(item.id) : ''}${hat ? action(`data-put="${item.id}"`, tr('Положить', 'Drop'), 'Z') : ''}${examineButton(item.id)}</div></div>`
       }
       const none = item.count === 0 && !item.held, verb = verbOf(item.id, bag), deck = item.id === deckId
       const compatible = Object.entries(clips()).filter(([, options]) => options.includes(item.id)).map(([place]) => place)
@@ -700,7 +709,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         ${none || deck && bag.receiver ? '' : `<button class="take" data-hold="${item.id}" ${disabled}>${item.held
           ? s.sparkTime && item.id === 'sparklers' ? tr('Потушить', 'Put out') : tr('Убрать', 'Put away')
           : tr('Взять в руку', 'Take in hand')}${item.key ? `<span class="hotkey"> · ${item.key}</span>` : ''}</button>`}
-        ${none ? '' : examineButton(item.id)}
+        ${none ? '' : examineButton(item.id) + give(item.id)}
         ${verb ? action(`data-eat="${item.id}"`, verb) : ''}
         ${isPart(item.id) && s.deck?.mine ? action(`data-fit="${item.id}"`, tr('Вставить', 'Put in'), '', disabled || (music()?.handy() ? '' : 'disabled')) : ''}
         ${none || isPaper(item.id) || deck && bag.receiver ? '' : action(`data-put="${item.id}"`, deck ? tr('Поставить', 'Put down') : tr('Положить', 'Put down'), item.held ? 'Z' : '')}
@@ -861,6 +870,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     </section>`
   }
   function cell(id) {
+    if (id === 'roubles') return modal.querySelector('.giveMoney')
     if (id === deckId && bag.receiver) return modal.querySelector('.mirrorWear summary[data-equipped="backpack"]')
     return modal.querySelector(`[data-item="${id}"]`) ?? modal.querySelector(`.mirrorWear summary[data-equipped="${id}"]`)
   }
@@ -907,6 +917,21 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     const first = menu.querySelector('.cardFlow button:enabled') ?? menu.querySelector('button')
     first.focus({ preventScroll: true })
     return menu
+  }
+  function showGift(k) {
+    const exchange = handoff?.()
+    if (!exchange?.active || !exchange.available(k)) return
+    const people = exchange.nearby(), id = k === 'roubles' ? k : chosen, balance = bag.roubles
+    const root = modal.querySelector('.screen')
+    closeActions(false)
+    root.querySelector('.inventoryBag').insertAdjacentHTML('beforeend',
+      menuPanel(giveMenu(k, balance, people), id, tr('Передать другу', 'Give to a friend')))
+    const menu = root.querySelector('.itemMenu')
+    menu.classList.add('giveMenu')
+    sizeInventory(root)
+    const form = menu.querySelector('form')
+    if (form) wireGift(form, k, people, balance, exchange.give, () => modal.close())
+    else menu.querySelector('button').focus({ preventScroll: true })
   }
   function examine(id) {
     if (!id || !inspectItem) return
@@ -1176,6 +1201,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       }
       if (b.type === 'submit' && b.form) return
       if (b.hasAttribute('data-close-actions')) return closeActions()
+      if (b.dataset.give) return showGift(b.dataset.give)
       if (b.dataset.examine) return examine(b.dataset.examine)
       if (b.hasAttribute('data-inspect-token')) return examine('token')
       if (b.hasAttribute('data-today')) {
