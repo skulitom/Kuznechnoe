@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { speaking } from './speaking.js'
 import { walkerAttention } from './attention.js'
 import { restingGrip } from './restingGrip.js'
 import { winterIdle } from './winterIdle.js'
@@ -189,7 +190,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   const [left, right] = limbs
   const attention = walkerAttention(), adjust = restingGrip()
   const winter = winterIdle({ limbs, hips, chest, reachFor, attach, shadowed })
-  let reaction, restGrip, neck = 0
+  const voice = speaking()
+  let reaction, speech, restGrip, neck = 0
   // Where a rope ends.
   root.userData.fists = [left.fist, right.fist]
   const cloth = [
@@ -1250,13 +1252,16 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       thrill: Math.max(p.jumping ? Math.max(0, falling) : 0, flip > .02 && flip < .98 ? .6 : 0), under: sunk > .4 ? 1 : 0,
       asleep: doing === 'away' ? share : p.drowsy ? 1 : p.lying && p.sweep == null ? smooth(idle, 14, 17) : 0,
     }, still)
+    if (speech) view.face.open = Math.max(view.face.open, speech.open)
+    if (speech || reaction?.brow) view.face.brow = Math.max(view.face.brow, reaction?.brow ?? 0, speech?.brow ?? 0)
     if (reaction?.flinch) view.face.closed = Math.max(view.face.closed, reaction.flinch)
   }
   function update(p, dt, slot = 0, camera, instant, wave, pickup = 0, aim = null, age = Infinity, cat = null, strike = 0, grasp = null, every = 40, around = {}) {
     if (bicycle) bicycle.visible = false
     if (!p) {
       root.visible = false
-      previous = reaction = null
+      previous = reaction = speech = null
+      voice.reset()
       neck = 0
       restGrip = adjust(0, null)
       attention.reset()
@@ -1430,12 +1435,13 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       sorely < .01 && !pickup && !knees && flung >= swingTime && !p.grip && p.food !== rodId
     restGrip = adjust(dt, p, slot, attentive && !!around.people && carrying && !gait.going)
     reaction = attention.step(dt, p, around, attentive && !!around.people, !restGrip)
-    const inspect = reaction ? 0 : restGrip?.look ?? 0
+    speech = voice.step(dt, attentive && !!around.people && !reaction?.flinch)
+    const inspect = reaction || speech ? 0 : restGrip?.look ?? 0
     // Ease across an interruption, such as a whistle mid-glance.
     const turnTo = .82 * (reaction?.yaw ?? 0) - .26 * inspect
     neck = attentive ? T.MathUtils.lerp(neck, turnTo, ease(19)) : 0
     if (Math.abs(neck) < .001) neck = 0
-    const glance = (reaction?.pitch ?? 0) - .35 * (reaction?.flinch ?? 0) - .48 * inspect
+    const glance = (speech?.pitch ?? 0) + (reaction?.pitch ?? 0) + (reaction?.nod ?? 0) - .35 * (reaction?.flinch ?? 0) - .48 * inspect
     head.rotation.x += (glance + tilt + (p.low ? .56 : 0) - T.MathUtils.lerp(nod, down, bows) * .63 * room - duck * (kneels || stretch || bows ? .3 : -.3) + .8 * (.05 * pace + .15 * rush) - head.rotation.x) * blend
     squared += ((busy ? 1 : .55) - squared) * ease(9)
     const { turn: aside_, twist, roll } = onFeet ? gait.hips : { turn: 0, twist: 0, roll: 0 }
@@ -1458,10 +1464,11 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     }
     if (reaction) {
       chest.rotation.y += .18 * reaction.yaw
-      chest.rotation.x += .08 * reaction.flinch
+      chest.rotation.x += .08 * reaction.flinch + .2 * reaction.nod
       chest.rotation.z += (slot % 2 ? .08 : -.08) * reaction.flinch
       head.rotation.z = -.07 * reaction.flinch
     }
+    if (speech) head.rotation.z += speech.tilt
     if (exchange && !reduced) {
       // A small answering nod just after taking the gift.
       const { giving, age } = p.handoff
@@ -1854,9 +1861,9 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
       : camera.riding || Math.hypot(camera.x - pos.x, camera.z - pos.z, camera.y - pos.y) > (rides ? .2 : seated ? .45 : .55))
   }
   return { root, chest, head, limbs, face: view.face, view, update, touch, wear, fluff, dust, reachFor,
-    notice: attention.notice,
+    notice: attention.notice, say: voice.say,
     get warming() { return winter.moving },
-    get reacting() { return !!(reaction || neck || restGrip || winter.moving) },
+    get reacting() { return !!(reaction || speech || neck || restGrip || winter.moving) },
     // Where the light in their hand comes out.
     lamp: () => shining && root.visible ? shining.children[0].userData.lens.localToWorld(lens.set(0, .0905, 0)) : null,
     // `force` is 0 for a gentle toss and 1 for all their strength.
