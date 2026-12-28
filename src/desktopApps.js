@@ -105,7 +105,10 @@ export function software(os) {
     const canvas = make('canvas'), g = canvas.getContext('2d', { willReadFrequently: true })
     const studio = make('div', 'pcStudio'), tools = make('div', 'pcTools'), sizes = make('div', 'pcSizes'), easel = make('div', 'pcEasel'), palette = make('div', 'pcPalette')
     const past = []
-    let tool = 'brush', size = 4, colour = colours[0], touched = false
+    let tool = 'brush', size = 4, colour = colours[0]
+    // Undo can move away from the saved drawing as well as back to it.
+    // Drawing again after undo must get a fresh revision, even at the same depth.
+    let revision = 0, current = 0, saved = 0
     canvas.width = 480
     canvas.height = 320
     g.fillStyle = '#fff'
@@ -118,20 +121,26 @@ export function software(os) {
     }
     const label = () => w.rename((file?.name ?? tr('Без имени', 'Untitled')) + ' — ' + tr('Рисование', 'Paint'))
     async function save(rename) {
+      const writing = current
       const done = await keep(file, 'picture', canvas.toDataURL('image/png'), rename)
       if (!done) return false
       file = done
       w.id = 'file' + file.id
-      touched = false
+      saved = writing
       label()
       return true
     }
     const remember = () => {
-      past.push(g.getImageData(0, 0, canvas.width, canvas.height))
+      past.push({ pixels: g.getImageData(0, 0, canvas.width, canvas.height), revision: current })
       if (past.length > 14) past.shift()
-      touched = true
+      current = ++revision
     }
-    const undo = () => past.length && g.putImageData(past.pop(), 0, 0)
+    function undo() {
+      const previous = past.pop()
+      if (!previous) return
+      g.putImageData(previous.pixels, 0, 0)
+      current = previous.revision
+    }
     os.menubar(w, [
       [tr('Файл', 'File'), () => [
         [tr('Создать', 'New'), () => paint()],
@@ -139,7 +148,7 @@ export function software(os) {
         [tr('Сохранить', 'Save'), () => save()],
         [tr('Сохранить как…', 'Save as…'), () => save(true)],
         [tr('Сделать фоном рабочего стола', 'Set as desktop background'), async () => {
-          if ((!file || touched) && !(await save())) return
+          if ((!file || current !== saved) && !(await save())) return
           files.background = file.id
           os.backdrop()
         }],
@@ -215,9 +224,10 @@ export function software(os) {
       const from = point(e)
       remember()
       if (tool === 'fill') return flood(...from.map((v, i) => Math.max(0, Math.min(i ? canvas.height - 1 : canvas.width - 1, Math.floor(v)))))
-      const before = past.at(-1)
+      const before = past.at(-1).pixels
       let last = from
       function stroke(e) {
+        if (current === saved) current = ++revision // Ctrl+S during a stroke
         const to = point(e)
         g.strokeStyle = tool === 'rubber' ? '#fff' : colour
         g.lineWidth = tool === 'rubber' ? size * 2.4 : size
@@ -253,7 +263,7 @@ export function software(os) {
     studio.append(side, easel)
     w.body.append(studio, palette)
     w.leaving = async () => {
-      if (!touched) return true
+      if (current === saved) return true
       const answer = await os.ask({ title: tr('Рисование', 'Paint'), icon: 'warn', text: tr('Сохранить изменения в рисунке?', 'Save the changes to this drawing?'), buttons: yesNo() })
       return answer === 'no' || (answer === 'yes' && save())
     }
