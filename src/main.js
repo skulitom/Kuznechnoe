@@ -28,7 +28,7 @@ import { summitPlay } from './summits.js'
 import { mapperPlay } from './mapperPlay.js'
 import { canSet, dialId, sockets } from './dialPlan.js'
 import { aidTogether } from './aidTogether.js'
-import { fitAt, workbench } from './retrofit.js'
+import { benchOffer, fitAt, fitLabels, workbench } from './retrofit.js'
 import { firstAid } from './firstAid.js'
 import { fieldLabel, fieldOffer } from './fieldActions.js'
 import { aidSign } from './aidView.js'
@@ -1036,6 +1036,12 @@ function openDial() {
   cursor.release()
   dial.sync()
   openMenu('season')
+}
+function retrofit(id) {
+  if (turningDay || friends.waiting || !fitAt(s, walkEye, bag, id)) return false
+  ambience.forage('upend', s)
+  dirty = true
+  return true
 }
 function fitDial(part) {
   if (!dial || s.mode !== 'walk' || s.dial === undefined) return
@@ -2672,7 +2678,7 @@ const providers = [
   () => world?.ship.action(s, walkEye) && { kind: 'secret', what: true, off: 0 },
   () => {
     const what = strands?.target()
-    return what && located('strand', what, what, .1)
+    return what && benchOffer(located('strand', what, what, .1), s, walkEye, bag, handsAvailable)
   },
   () => {
     const what = finds?.target()
@@ -3276,7 +3282,13 @@ function interact(expected, picked) {
       : tr('Стик вперёд — ехать, назад — тормоз', 'Stick forward to pedal, back to brake'), 5500, 2)
     return
   }
-  if (kind === 'strand') return strands.fire(what)
+  if (kind === 'strand') {
+    if (intent !== 'retrofit') return strands.fire(what)
+    if (!retrofit(id)) return refuse()
+    prompt.clear()
+    reachOut()
+    return
+  }
   if (kind === 'grandma') {
     if (grandma.use(what, id)) reachOut()
     return
@@ -3824,6 +3836,23 @@ function takeFind({ id, day }, origin) {
   take(id, { [id]: 1 }, origin)
 }
 function actionLabel(here, menu = false) {
+  if (here.kind === 'strand') {
+    if (here.intent === 'retrofit')
+      return [tr(...fitLabels[here.id]), Hand, here.id === 'felt' ? { garment: 'felt' } : { item: 'lens' }]
+    const site = here.what
+    const fit = here.bench ? tr(' · I — верстак', ' · I for workbench') : ''
+    const name = {
+      wire: tr('Протянуть провод', 'Run the wire'),
+      span: tr('Проложить мостки', 'Lay the footbridge'),
+      survey: s.surveyOn ? tr('Остановить самописец', 'Stop the recorder') + fit : tr('Включить самописец', 'Start the recorder'),
+      rescue: tr('Подтянуться к другу', 'Reel in beside friend'),
+      anchor: tr('Подтянуться', 'Reel yourself in'),
+      a: tr('Нажать · I', 'Press · I'), b: tr('Нажать · II', 'Press · II'),
+      latch: tr('Отодвинуть засов', 'Pull the bolt'),
+      fold: s.foldOn ? tr('Вернуть стул', 'Put the chair back') + fit : tr('Повернуть ручку', 'Turn the dial'),
+    }[site.act]
+    return [name, Hand, { item: strands.toolFor(site) }]
+  }
   if (here.kind === 'market') return grocerLabel(here.what)
   if (here.kind === 'specimen') return [tr('Показать Степану', 'Show Stepan') + ' · ' + titleOf(here.what),
     HandHelping, { item: here.what }]
@@ -3894,7 +3923,7 @@ function syncDoor() {
   button.classList.toggle('bench', !!cycle || !!seat || !!bed || !!bar || !!edge || !!rope || !!belay || !!snowy || !!lift)
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
-  const site = is('strand'), pair = is('shoes'), garment = is('garment')
+  const pair = is('shoes'), garment = is('garment')
   const contextual = here && actionLabel(here)
   if (contextual) {
     showOffer(...contextual)
@@ -3926,20 +3955,6 @@ function syncDoor() {
     const name = (wearing ? tr('Снять', 'Take off') : tr('Примерить', 'Try on')) + ' · ' + tr(...item)
     const symbol = pair.hat ? PersonStanding : !pair.layer ? Footprints : pair.id === 'hands' ? Hand : PersonStanding
     showOffer(name, symbol, { garment: pair.id })
-  } else if (site) {
-    const bench = (site.act === 'survey' || site.act === 'fold') && workbench(s, walkEye)
-    const fit = bench && !bag.fitted(bench) ? tr(' · I — доработка', ' · I to upgrade') : ''
-    const name = {
-      wire: tr('Протянуть провод', 'Run the wire'),
-      span: tr('Проложить мостки', 'Lay the footbridge'),
-      survey: s.surveyOn ? tr('Остановить самописец', 'Stop the recorder') + fit : tr('Включить самописец', 'Start the recorder'),
-      rescue: tr('Подтянуться к другу', 'Reel in beside friend'),
-      anchor: tr('Подтянуться', 'Reel yourself in'),
-      a: tr('Нажать · I', 'Press · I'), b: tr('Нажать · II', 'Press · II'),
-      latch: tr('Отодвинуть засов', 'Pull the bolt'),
-      fold: s.foldOn ? tr('Вернуть стул', 'Put the chair back') + fit : tr('Повернуть ручку', 'Turn the dial'),
-    }[site.act]
-    showOffer(name, Hand, { item: strands.toolFor(site) })
   } else if (lift) {
     const name = lift.act === 'train' ? tr('Прицепиться сзади', 'Hold on behind') : lift.act === 'behind' ? tr('Сесть сзади', 'Sit behind') : tr('Сесть на санки', 'Sit on the sled')
     showOffer(name, lift.act === 'train' ? Disc : Sled, { item: lift.act === 'train' ? discId : undefined })
@@ -4779,12 +4794,7 @@ function navigate(groundStep, preview) {
     },
     slot: mySlot,
     bench: () => workbench(s, walkEye),
-    retrofit(id) {
-      if (fitAt(s, walkEye, bag, id)) {
-        ambience.forage('upend', s)
-        dirty = true
-      }
-    },
+    retrofit,
     turnStamp() {
       if (turningDay || friends.waiting || !story() || !bag.neural || !bag.postmarks.night || bag.postmarks.express) return false
       // The phone shows the blue print before the player lifts the corner.

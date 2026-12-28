@@ -25,7 +25,7 @@ import { paperBearing } from './routeSlip.js'
 import { isPaper } from './paperPlan.js'
 import { filterPapers, folderTitle, paperIndex, unreadFace } from './paperIndex.js'
 import './collection.css'
-import { dies, improvements } from './retrofit.js'
+import { canFit, dies, fitLabels, improvements } from './retrofit.js'
 import { dayContext, objectivesTitle } from './questTracker.js'
 import { showWatch, storyDate } from './storyClock.js'
 import { gearCells, pocketMirror } from './pocketMirror.js'
@@ -561,16 +561,16 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
     const id = bench?.()
     if (!id) return ''
     const glass = id === 'lens', fitted = bag.fitted(id)
-    const canFit = glass ? bag.lenses > 0 : bag.hasPair('felt')
+    const ready = canFit(bag, id)
     const title = glass ? tr('Бинокль', 'Binoculars') : tr(...shoeNames.felt)
     const missing = glass ? tr('Принесите бинокль.', 'Bring binoculars.') :
       tr('Принесите тапочки из «Одежды +» на Юбилейной, 3.', 'Bring slippers from Odezhda + at 3 Yubileynaya.')
-    const label = glass ? tr('Нанести шкалу', 'Etch the lenses') : tr('Подшить сугробы', 'Sew in the snowdrifts')
+    const label = tr(...fitLabels[id])
     return `<section class="item">
       <div class="entry"><div class="benchPreview">${glass ? itemPicture('lens') : garmentArt('felt', slot(), fitted)}
       ${icon(fitted ? Check : glass ? Target : Snowflake, 17)}</div><div><b>${title} · 7–20</b>
-      <small>${tr(...(fitted ? improvements : dies)[id])}</small>${canFit || fitted ? '' : `<small>${missing}</small>`}</div></div>
-      ${canFit && !fitted ? `<div class="itemActions"><button data-retrofit="${id}">${label}</button></div>` : ''}
+      <small>${tr(...(fitted ? improvements : dies)[id])}</small>${ready || fitted ? '' : `<small>${missing}</small>`}</div></div>
+      ${ready && !fitted ? `<div class="itemActions"><button data-retrofit="${id}">${label}</button></div>` : ''}
     </section>`
   }
   let entries = []

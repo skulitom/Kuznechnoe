@@ -2,6 +2,7 @@
 import math
 import sys
 from playwright.sync_api import sync_playwright
+from test_context_home import choose
 from test_strand import browser, errors, go, state, take, until, visit
 
 
@@ -20,6 +21,7 @@ def in_reach(p):
     until(p, "s.phone.held==='potato'")
     assert state(p)['condition']['dressings'] == 1
     print('Bandaged one cut and changed boots in the bog without losing either selection.', flush=True)
+    workshops(p, quick=True)
 
 
 def shop(p, x, z, tx, tz, pitch):
@@ -95,7 +97,10 @@ def exercise(p):
     p.keyboard.press('Escape')
     until(p, "!s.stuck && s.shoes==='rubber'")
     print('Dressings and footwear passed')
+    workshops(p)
 
+
+def workshops(p, quick=False):
     go(p, 435, -108.5, 435.5, -110, 20)
     take(p, 'rocket')
     until(p, "s.phone.held==='nitka'")
@@ -112,9 +117,17 @@ def exercise(p):
     p.keyboard.press('i')
     bench = p.locator('.fieldNotes')
     assert 'Two eyepieces' in bench.inner_text() and 'granite' not in bench.inner_text()
-    p.click('[data-retrofit=lens]')
+    if quick:
+        p.keyboard.press('Escape')
+        choose(p)
+        p.keyboard.press('Escape')
+        until(p, 's.strand.survey && !s.sighted')
+        choose(p).locator('[data-intent=retrofit]').click()
+        until(p, "s.strand.survey && s.phone.held==='nitka'")
+    else:
+        p.click('[data-retrofit=lens]')
+        p.keyboard.press('Escape')
     until(p, "s.sighted && !s.phone.learned.includes('measured')")
-    p.keyboard.press('Escape')
     print('Bridge and recorder passed')
     go(p, 438, -99, 437, -100.6, 6)
     until(p, "s.strand.target==='wire'")
@@ -134,7 +147,14 @@ def exercise(p):
     p.keyboard.press('i')
     assert bench.locator('.benchPreview svg.garmentArt').is_visible()
     assert 'White stitches' in bench.inner_text() and 'landings' not in bench.inner_text()
-    p.click('[data-retrofit=felt]')
+    if quick:
+        p.keyboard.press('Escape')
+        choose(p).locator('[data-intent=retrofit]').click()
+        until(p, "s.strand.on && s.phone.held==='kryuk'")
+        p.keyboard.press('i')
+        bench.filter(has_text='landings').wait_for()
+    else:
+        p.click('[data-retrofit=felt]')
     p.click('[data-wear=feet] summary')
     p.click('[data-shoes=felt]')
     p.wait_for_selector('[data-shoes=felt][aria-pressed=true]')

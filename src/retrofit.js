@@ -1,5 +1,6 @@
 import { foldButton, foldInside } from './foldRoomPlan.js'
 import { story } from './gameMode.js'
+import { choices } from './offers.js'
 import { surveyPoint, surveyTurn } from './surveyPlan.js'
 
 // The switch is shared. Each walker fits their own equipment, without
@@ -16,6 +17,25 @@ export function workbench(s, eye) {
 
 export function fitAt(s, eye, bag, id) {
   return !!id && workbench(s, eye) === id && bag.retrofit(id)
+}
+
+export const fitLabels = {
+  lens: ['Нанести шкалу', 'Etch the lenses'],
+  felt: ['Подшить сугробы', 'Sew in the snowdrifts'],
+}
+export const canFit = (bag, id) => id === 'lens' ? bag.lenses > 0 : id === 'felt' && bag.hasPair(id)
+
+// Keep the shared switch first. Only the player standing on the working
+// side of their own running machine can choose the personal upgrade.
+export function benchOffer(target, s, eye, bag, available) {
+  const { what } = target
+  if (what.act !== 'survey' && what.act !== 'fold') return target
+  const survey = what.act === 'survey', on = survey ? s.surveyOn : s.foldOn
+  const control = { ...target, subject: what, intent: on ? 'stop' : 'start' }
+  const id = survey ? 'lens' : 'felt'
+  if (!on || workbench(s, eye) !== id || bag.fitted(id)) return control
+  if (!canFit(bag, id) || !available()) return { ...control, bench: true }
+  return choices([control, { ...target, subject: what, intent: 'retrofit', id }])
 }
 
 export const dies = {

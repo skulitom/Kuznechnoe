@@ -5,10 +5,11 @@ import subprocess
 import sys
 
 from test_bin_route import get_up
+from test_context_home import choose
 from test_crew_carbon_door import seed
 from test_crew_samovar import aim
 from test_crew_wake import morning
-from test_strand import browser, errors, state, sync_playwright, take, until, visit
+from test_strand import browser, errors, go, state, sync_playwright, take, until, visit
 
 
 def line():
@@ -82,6 +83,25 @@ def together(host, guest, sites):
     assert not learned(guest) and not g['phone']['neural']
     assert math.hypot(g['x'] - arrived['x'], g['z'] - arrived['z']) >= 1
     print('A helper supplied focus across the cut. Only the passenger moved and made a note.', flush=True)
+
+    # A live workbench is shared, but its tooling is personal. An old
+    # choice cannot switch the recorder back on or alter either player's gear.
+    go(host, 948, -1523.15, 947, -1524, 32)
+    take(host, 'start the recorder')
+    until(guest, 's.strand.survey')
+    go(guest, 948.38, -1524.24, 947, -1524, 31)
+    panel = choose(guest)
+    assert 'Etch the lenses' in panel.inner_text()
+    take(host, 'stop the recorder')
+    until(guest, '!s.strand.survey')
+    panel.locator('[data-intent=retrofit]').click()
+    until(guest, '!s.strand.survey && !s.sighted')
+    take(host, 'start the recorder')
+    until(guest, 's.strand.survey')
+    choose(guest).locator('[data-intent=retrofit]').click()
+    until(guest, "s.strand.survey && s.sighted && !s.phone.learned.includes('measured')")
+    until(host, 's.strand.survey && !s.sighted')
+    print('A stopped recorder rejected an old choice. Restarting let only the guest etch their lenses.', flush=True)
 
 
 def exercise(pw, friends):

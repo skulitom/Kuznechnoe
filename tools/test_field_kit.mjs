@@ -8,7 +8,7 @@ import { changeWear } from '../src/lostPlan.js'
 import { resolveChoice } from '../src/offers.js'
 import { pharmacy } from '../src/pharmacyPlan.js'
 import { pocket } from '../src/pocket.js'
-import { fitAt, workbench } from '../src/retrofit.js'
+import { benchOffer, fitAt, workbench } from '../src/retrofit.js'
 import { sharedDoors, readDoor, readDoors } from '../src/sharedDoors.js'
 import { surveyPoint } from '../src/surveyPlan.js'
 import { treadOf } from '../src/tread.js'
@@ -146,6 +146,45 @@ test('on ice, shop grips and crafted cleats remain distinct and require a stop',
   assert.ok(changeWear(s, bag, 'feet', grips.what))
   assert.equal(aim(), undefined)
   assert.equal(resolveChoice(aim(), cleats), undefined)
+})
+
+test('the switch remains primary and stale choices cannot toggle it or alter the wrong item', () => {
+  const bag = save()(), s = { mode: 'walk', x: surveyPoint.x + 1, z: surveyPoint.z + .5 }
+  const eye = () => surveyPoint.y + .3
+  const at = (what, free = true) => benchOffer({ kind: 'strand', what, off: .01 }, s, eye, bag, () => free)
+  const start = at(surveyPoint)
+  assert.equal(start.intent, 'start')
+  assert.equal(start.more, undefined)
+  s.surveyOn = true
+  const stop = at(surveyPoint)
+  assert.equal(stop.intent, 'stop')
+  assert.equal(resolveChoice(stop, start), undefined)
+  const upgrade = stop.more[0]
+  assert.equal(upgrade.id, 'lens')
+  assert.equal(bag.fitted('lens'), false, 'looking at the machine never alters gear')
+  assert.equal(resolveChoice(at(surveyPoint, false), upgrade), undefined)
+  assert.equal(at({ act: 'wire' }).more, undefined)
+  s.surveyOn = false
+  assert.equal(resolveChoice(at(surveyPoint), upgrade), undefined)
+  assert.equal(resolveChoice(at(surveyPoint), stop), undefined)
+  s.surveyOn = true
+  s.x += 4
+  assert.equal(resolveChoice(at(surveyPoint), upgrade), undefined)
+  s.x -= 4
+  bag.useLens()
+  assert.equal(at(surveyPoint).more, undefined)
+  bag.takeLens()
+  assert.ok(fitAt(s, eye, bag, resolveChoice(at(surveyPoint), upgrade).id))
+  assert.equal(at(surveyPoint).more, undefined)
+  const what = { ...foldButton, act: 'fold' }
+  const fold = () => benchOffer({ kind: 'strand', what }, s, () => what.y + .5, bag, () => true)
+  Object.assign(s, { x: what.x, z: what.z - 1.3, foldOpen: true, foldOn: true })
+  assert.equal(fold().more, undefined, 'bring the slippers first')
+  bag.tryPair('felt')
+  assert.equal(fold().more[0].id, 'felt')
+  assert.equal(resolveChoice(fold(), upgrade), undefined)
+  play('explore')
+  assert.equal(fold().more, undefined)
 })
 
 test('a live bench fits the item in this bag only, even if a friend threw the switch', () => {

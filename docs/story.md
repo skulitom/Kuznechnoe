@@ -775,8 +775,9 @@ side an upside-down chair belongs on. The edge holds.
 
 **Who has been using this machine?** A stitched sole and a snowflake on the case match the
 felt slippers in the clothes shop. The recorder in the quarry has a plate in the same metal
-showing two eyepieces with fine ticks. Near either running machine, Inventory offers to
-alter a matching item. Only the owner gets the change. The first notes describe the new soles
+showing two eyepieces with fine ticks. On the working side of a running machine, hold **E**
+to alter the matching item or open Inventory. Tapping **E** still works the shared switch.
+Only the owner gets the change. The first notes describe the new soles
 and the marks on the glass. For a second observation, see a distance appear in the binoculars
 or make a landing on stone that would normally cut your feet. A high enough fall still hurts.
 
