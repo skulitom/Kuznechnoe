@@ -513,7 +513,8 @@ the insert. Leave all three comparisons optional, including for **One passenger*
 
 **Playable, optional.** The night receipt names the item you posted and the two bins
 you used. Check the passenger count. One. An empty chair on the stamp. Turn the
-sheet over for a separate observation in the phone. Twenty-three exercise books,
+sheet over for a separate observation in the phone. The route card can compare the legs
+of the chair with the dents only once its owner has seen both sides. Twenty-three exercise books,
 four dents in an empty place and a picture of the school. Hold it to the light.
 
 The map picks up two broken lines in the same ink. On the back of the receipt,
@@ -577,8 +578,10 @@ themselves. Give them time to notice what the morning repaired.
    and the striped poles are drawn on the front. The school route is on the reverse. Read the
    blue copy from the cliff summit notebook. Either sheet can come first. The crew gets each lead
    when someone opens that sheet, even if two different people do the reading. An unopened sheet
-   stays in its owner's folder through dawn. The recorder can supply bearings. It is possible to
-   find the cairn without it.
+   stays in its owner's folder through dawn. If a friend opens the route while I'm holding an
+   unread sheet, I can still examine mine or simply put it away. The shared journal credits
+   the crew until I do my own reading. A lead links to the actual paper in my own folder.
+   The recorder can supply bearings. It is possible to find the cairn without it.
 2. Sign a summit notebook. A ₽2,500 stamp bought at a working bin makes that summit a permanent
    return stop. Look at the punched ticket. The bin prints the same transfer sketch, a green box
    opposite yellow post 01. The person who opens the green work-order box at Rovnoye needs a stamp. Take the

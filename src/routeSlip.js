@@ -84,9 +84,16 @@ function receipt(bits, s, bearingTo, bag) {
   const way = !tin && collectionInk(s, bag) ? collectionTurn(s) : null
   const at = tin ? cliff : way?.at ?? surveyPoint
   const place = tin ? tr('Обрыв', 'Cliff') : way?.title ?? tr('Самописец', 'Recorder')
+  const detail = bag.paperSeen?.('receipt') && bag.paperSeen('receipt', true)
+    ? tr('На обороте четыре вмятины. Как раз столько ножек у стула на печати.',
+      'Four dents on the back. Just as many legs on the chair in the stamp.')
+    : s.sharedJournal && !bag.paperSeen?.('receipt')
+      ? tr('В бригаде прочли квитанцию. Между самописцем и пирамидкой камней — красные флажки.',
+        'Someone in the crew read the receipt. Red flags between the recorder and a cairn.')
+      : tr('На печати пустой стул. На рисунке два флажка между самописцем и пирамидкой камней.',
+        'An empty chair on the stamp. Two flags between the recorder and a cairn.')
   return slip(freight(), tr('Посылок — 1. Пассажиров — 1.', 'Parcels 1 · Passengers 1'),
-    tr('Вместо подписи четыре вмятины. От самописца копия уехала на восток в зелёной жестянке.',
-      'Four dents for a signature. The copy left the recorder heading east in a green tin.'),
+    detail,
     ridgeSketch() + (bearingTo ? `<span class="ridgeBearing"><span>${place}</span><span>${bearingTo(at, true)}</span></span>` : ''))
 }
 

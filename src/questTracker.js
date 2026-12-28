@@ -278,6 +278,7 @@ export function dayPlan(bits, s, bag, limit = 2) {
     leads.set(task, { task, after: 0, text, detail, paper })
     if (paper === s?.paper) held = task
   }
+  const holdingUnread = id => s?.paper === id && bag?.hasPaper?.(id) && !bag.paperSeen?.(id)
   // Place can rank known leads. Only an interaction can supply a new one.
   // Routes can be shared. Conversations with Grandma are personal.
   const visits = bag ? bag.visits : { met: current(met), tea: current(tea), mark: current(mark), inside: current(inside) }
@@ -462,6 +463,7 @@ export function dayPlan(bits, s, bag, limit = 2) {
       : ['На квитанции от самописца к жестянке на обрыве тянется ряд красных флажков.',
         'On the receipt a line of red flags runs from the recorder to the tin on the cliff.'],
       ['Проверить жестянку', 'Check the tin'])
+    if (bag.hasPaper?.('receipt')) leads.get(task).paper = 'receipt'
   }
   if (bag && knowsRoute(bits) && !bag.stampCount && current(issued)) {
     if (area === 'bins' || area === 'cliff') order.unshift('stamp')
@@ -478,6 +480,7 @@ export function dayPlan(bits, s, bag, limit = 2) {
       ['Второй экземпляр требует подпись пассажира в тетради. Подойдёт любая вершина.',
         'The carbon copy calls for the passenger’s signature in a summit notebook. Any summit will do.'],
       ['Расписаться в тетради', 'Sign the notebook'])
+    if (leads.has('stamp') && bag.hasPaper?.('summitCopy')) leads.get('stamp').paper = 'summitCopy'
   }
   if (!home && (brew || show || ask))
     add(0, ask ? bench : show ? hook : met,
@@ -522,6 +525,7 @@ export function dayPlan(bits, s, bag, limit = 2) {
       ['У телевизора уже отметились. В общей описи появились баки.', 'Someone clocked in at the TV. Bins appeared on the shared manifest.'],
       bag.issued ? ['Проверить, где щёлкнули крышки', 'Check the lids that answered'] :
         ['Проверить баки у телевизора', 'Check the bins by the TV'])
+    if (leads.get('dispatch').after === clues.copy && bag.hasPaper?.('summitCopy')) leads.get('dispatch').paper = 'summitCopy'
   }
   const stage = quarryStage(bits, bag)
   if (stage && workOrders[stage]) {
@@ -532,7 +536,7 @@ export function dayPlan(bits, s, bag, limit = 2) {
     const after = { down: clues.dispatch, wait: notch, collect: notch, meter: clues.weighed }[stage]
     if (close || bag.stampCount && (stage === 'collect' || stage !== 'wait' && area !== 'flat' && !station)) order.unshift('quarry')
     else order.push('quarry')
-    const paper = unreadShift(stage, bag)
+    const paper = holdingUnread('workOrder') ? 'workOrder' : unreadShift(stage, bag)
     if (paper) examine('quarry', paper)
     else if (stage === 'printer' && !bag.claim?.mark) {
       add('quarry', 0, ['На второй ленте штамп «На дом · факс».', 'The second strip is stamped “Home printer”.'], text)
@@ -636,11 +640,13 @@ export function dayPlan(bits, s, bag, limit = 2) {
     else if (area === 'bench' || station || area === 'flat' && stage === 'printer') order.push('railway')
     else order.unshift('railway')
   }
-  if (bag?.receipt && !current(clues.receipt)) {
+  // A friend can open the route while I'm still holding my own copy.
+  // Give me the chance to read it. Putting it away keeps the crew's lead.
+  if (bag?.receipt && (!current(clues.receipt) || holdingUnread('receipt'))) {
     examine('receipt', 'receipt')
     order.unshift('receipt')
   }
-  if (!current(clues.copy) && bag?.hasPaper?.('summitCopy')) {
+  if ((!current(clues.copy) || holdingUnread('summitCopy')) && bag?.hasPaper?.('summitCopy')) {
     if (leads.get(survey)?.after === clues.receipt) leads.delete(survey)
     leads.delete(clues.copy)
     examine('insert', 'summitCopy')
@@ -733,9 +739,11 @@ export function questRows(bits, s, bag) {
       : tick === mark ? tr('Узнать клеймо у бабушки', 'Ask Grandma about the stamp')
       : tick === wire ? tr('Найти ракету с проволокой', 'Find the wire rocket')
       : tick === hook ? tr('Найти крюк', 'Find the hook')
-      : tick === clues.receipt && s?.sharedJournal && !bag?.receipt
+      : tick === clues.dispatch && s?.sharedJournal && !bag?.paperSeen?.('workOrder')
+      ? tr('В бригаде прочли наряд', 'Crew read the shift order')
+      : tick === clues.receipt && s?.sharedJournal && !bag?.paperSeen?.('receipt')
       ? tr('Бригада получила ночную квитанцию', 'Crew received the night receipt')
-      : tick === clues.copy && s?.sharedJournal
+      : tick === clues.copy && s?.sharedJournal && !bag?.paperSeen?.('summitCopy')
         ? tr('Бригада нашла второй экземпляр', 'Crew found the carbon copy') : tr(...notes[tick])
     rows.unshift({ text, done: true })
   }
@@ -751,6 +759,7 @@ export function dayContext(s, bag) {
     s.watch?.day, bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.benchTicket, bag.knows('roll-back'), bag.tracingCount, bag.counterfoil, bag.paperSeen?.('counterfoil'), bag.roubles >= stampPrice,
     bag.hasPaper?.('waybill'), bag.hasPaper?.('workOrder'), bag.hasPaper?.('duplicate'), bag.hasPaper?.('reply'),
     s.paper, bag.hasPaper?.('summitCopy'), bag.paperSeen?.('rubbing'), bag.paperSeen?.('meterStrip'),
+    bag.paperSeen?.('receipt'), bag.paperSeen?.('summitCopy'), bag.paperSeen?.('workOrder'),
     bag.claimStage === 'copy' && bag.paperSeen?.('duplicate', true), bag.needsFax, bag.hasPaper?.('fax'), bag.hasPaper?.('envelope'),
     bag.claimStage, bag.knows('post-line'), bag.paperSeen?.('postmarks'), bag.tokenOpen, bag.railway, bag.paperSeen?.('railTicket'), bag.matched, bag.bay, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.receipt, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.knows('hook-knot'), bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, s.partForecast?.id, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),

@@ -6,6 +6,7 @@ import { pocket, stampPrice } from '../src/pocket.js'
 import { clues, questBits } from '../src/questTracker.js'
 import { collectionPanel } from '../src/collection.js'
 import { travelPaper } from '../src/travelPaper.js'
+import { readPaper } from '../src/paperReading.js'
 import { routeRecord, ridgeSketch, notebookInsert, paperBearing } from '../src/routeSlip.js'
 import { dispatchPoint, trail } from '../src/quarryPath.js'
 import { topOf, tops } from '../src/summitPlan.js'
@@ -39,6 +40,29 @@ test('no paper leaks before installation, and the two partial records have disti
     assert.match(notebookInsert(false), english ? /Take a copy/ : /Взять копию/)
     assert.match(notebookInsert(true), english ? /Hold your copy/ : /Достать копию/)
     assert.match(note(all), /0 \/ 12/)
+    toggleLanguage()
+  }
+})
+
+test('the phone only compares the chair legs with the dents after I turn over my own receipt', () => {
+  for (let i = 0; i < 2; i++) {
+    const bag = load({ neural: true, issued: true, food: { alenka: 1 } })
+    const s = { ...state(clues.receipt), sharedJournal: true }
+    const slip = () => routeRecord(s, bag)
+    const crew = english ? /crew/ : /бригаде/
+    const back = english ? /Four dents/ : /четыре вмятины/
+    assert.match(slip(), crew)
+    assert.doesNotMatch(slip(), back)
+    assert.ok(bag.deposit('alenka', 'a'))
+    bag.nextDay()
+    assert.ok(bag.collect('b'))
+    assert.match(slip(), crew)
+    assert.ok(readPaper('receipt', bag, 2))
+    assert.doesNotMatch(slip(), crew)
+    assert.doesNotMatch(slip(), back)
+    assert.match(slip(), english ? /empty chair/ : /пустой стул/)
+    assert.ok(readPaper('receipt', bag, 2, true))
+    assert.match(slip(), back)
     toggleLanguage()
   }
 })

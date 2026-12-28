@@ -802,6 +802,51 @@ test('a crew receipt opens the quarry without skipping my first lid, parcel or p
   assert.ok(bag.receipt && bag.postmarks.night && !bag.postmarks.express)
 })
 
+test('receiving a crew discovery while holding my own unread sheet lets me look or put it away', t => {
+  const bag = walk(t, { issued: true, neural: true, food: { alenka: 1 } })
+  const s = { x: 1188, z: 115, sharedJournal: true, watch: { day: 4 }, overnight: { gear: true }, discoveries: 1 | clues.receipt }
+  const track = mountQuest({ app, s, bag, icon: () => '' })
+  const hud = () => {
+    track(s.discoveries)
+    return app.querySelector('#questList').textContent
+  }
+  const row = task => dayPlan(s.discoveries, s, bag, Infinity).find(x => x.task === task)
+  assert.ok(bag.deposit('alenka', 'a'))
+  bag.nextDay()
+  assert.ok(bag.collect('b'))
+  s.paper = 'receipt'
+  assert.match(hud(), /Examine the night receipt/)
+  s.paper = null
+  assert.match(hud(), /Crew received/)
+  s.paper = 'receipt'
+  assert.ok(row('receipt') && !bag.paperSeen('receipt'))
+  assert.ok(readPaper('receipt', bag, 4))
+  assert.match(hud(), /Check the departure point/)
+  assert.doesNotMatch(hud(), /Crew received/)
+  assert.match(daySheet(s, bag, () => '', () => '100 m', []), /data-examine="receipt"/)
+  s.discoveries |= clues.copy
+  assert.equal(row('stamp').paper, undefined)
+  assert.ok(bag.takePaper('summitCopy'))
+  s.paper = 'summitCopy'
+  assert.match(hud(), /Examine the insert/)
+  s.paper = null
+  assert.match(hud(), /Crew found the carbon copy/)
+  assert.equal(row('stamp').paper, 'summitCopy')
+  s.paper = 'summitCopy'
+  assert.ok(readPaper('summitCopy', bag, 4))
+  assert.match(hud(), /Read the carbon copy/)
+  s.discoveries |= clues.dispatch
+  assert.ok(bag.takePaper('workOrder'))
+  s.paper = 'workOrder'
+  assert.match(hud(), /Inspect the work order/)
+  s.paper = null
+  assert.match(hud(), /Crew read the shift order/)
+  s.paper = 'workOrder'
+  assert.match(hud(), /Inspect the work order/)
+  assert.ok(readPaper('workOrder', bag, 4))
+  assert.match(hud(), /Read the shift order/)
+})
+
 test('a new crew member at home gets a personal lid lead but no borrowed postmark or sketch', t => {
   const bag = walk(t, { neural: true })
   const s = { x: 1211, z: 94, sharedJournal: true, neural: true, overnight: { gear: true },
