@@ -180,15 +180,16 @@ def friends(pw):
     for p in (host, guest):
         p.evaluate("at=>{location.hash='walk='+at}", desk)
     host.wait_for_timeout(500)
-    # The guest puts the aerial in, and the host has the same receiver on the desk.
-    in_hand(guest, 'ferrit')
-    until(guest, "m.offer==='fit'")
-    guest.keyboard.press('e')
+    # The guest chooses a packed aerial, and the host has the same
+    # receiver on the desk. Leave the guest's hands as they were.
+    before = state(guest)['food']['held']
+    choose(guest).locator('[data-intent=fit-ferrit]').click()
     until(guest, "m.stage==='fit'")
     host.wait_for_timeout(500)
     shot(host, 'a-friend-at-it')
     for p in (host, guest):
         until(p, "m.fit==='ferrit'&&m.by===null&&!m.stage")
+    assert state(guest)['food']['held'] == before
     host.wait_for_timeout(400)
     shot(host, 'the-same-for-the-host')
     # The host puts the coil in instead, and gets the aerial. The guest has lost it for good.
