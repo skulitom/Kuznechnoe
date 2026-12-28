@@ -208,8 +208,42 @@ test('keys, a finger and the buttons reach the game once each', () => {
   input.release('KeyW')
   input.stick.x = -0.5
   assert.deepEqual([input.read().x, input.read().y], [0.5, 0])
+  for (const code of ['Space', 'KeyE', 'Digit4']) input.press(code)
   input.clear()
-  assert.deepEqual([input.read().x, input.read().y], [0, 0])
+  assert.deepEqual(input.read(), { x: 0, y: 0, act: false, second: false, choose: undefined })
+})
+
+test('a second finger can press an action without stealing the stick, and only completed taps act', () => {
+  const input = controls(), held = new Set()
+  const canvas = { setPointerCapture: id => held.add(id), hasPointerCapture: id => held.has(id) }
+  const finger = (pointerId, clientX, type, timeStamp = 0) => ({ currentTarget: canvas, pointerId, clientX, clientY: 10, type, timeStamp })
+  input.touch(finger(0, 10))
+  input.slide(finger(0, 28))
+  input.touch(finger(1, 220))
+  input.slide(finger(1, 170))
+  input.lift(finger(1, 220, 'pointerup', 50))
+  input.second()
+  assert.deepEqual(input.read(), { x: 0.4, y: 0, act: false, second: true, choose: undefined })
+  input.lift(finger(0, 10, 'pointerup', 100))
+  assert.equal(input.read().act, false, 'returning to the start of a slide is not a tap')
+  for (const type of ['pointercancel', 'lostpointercapture', 'pointerup']) {
+    input.touch(finger(2, 50))
+    input.lift(finger(2, 50, type, 40))
+    assert.equal(input.read().act, type === 'pointerup')
+    assert.equal(input.read().act, false)
+  }
+  input.touch(finger(3, 40))
+  input.lift(finger(3, 100, 'pointerup', 80))
+  assert.equal(input.read().act, false, 'moved between samples')
+  input.touch(finger(4, 40))
+  input.slide(finger(4, 85))
+  held.clear()
+  assert.equal(input.read().x, 0)
+  input.touch(finger(5, 40))
+  input.clear()
+  input.slide(finger(5, 85))
+  input.lift(finger(5, 40, 'pointerup', 70))
+  assert.deepEqual(input.read(), { x: 0, y: 0, act: false, second: false, choose: undefined })
 })
 
 test('a game speaks the language of the page, which can change after its module has run', t => {

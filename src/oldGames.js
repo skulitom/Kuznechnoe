@@ -23,7 +23,16 @@ const keys = {
 // Which way the held keys and the finger point, and what has been pressed since the last look.
 export function controls() {
   const down = new Set(), stick = { x: 0, y: 0 }
-  let act = false, second = false, choose
+  const travel = 45, tapRadius = travel / 4
+  let act = false, second = false, choose, finger
+  function releaseStick() {
+    finger = undefined
+    stick.x = stick.y = 0
+  }
+  function captured() {
+    if (finger && !finger.canvas.hasPointerCapture(finger.id)) releaseStick()
+    return finger
+  }
   return {
     down, stick,
     press(code) {
@@ -37,11 +46,36 @@ export function controls() {
     act() { act = true },
     second() { second = true },
     release: code => down.delete(code),
+    // A finger that slides is a stick. A short, completed tap presses.
+    touch(e) {
+      if (captured()) return
+      const canvas = e.currentTarget
+      canvas.setPointerCapture(e.pointerId)
+      finger = { canvas, id: e.pointerId, x: e.clientX, y: e.clientY, began: e.timeStamp, slid: false }
+    },
+    slide(e) {
+      if (captured()?.id !== e.pointerId) return
+      const dx = e.clientX - finger.x, dy = finger.y - e.clientY
+      finger.slid ||= Math.hypot(dx, dy) > tapRadius
+      if (finger.slid) {
+        stick.x = Math.max(-1, Math.min(1, dx / travel))
+        stick.y = Math.max(-1, Math.min(1, dy / travel))
+      }
+    },
+    lift(e) {
+      if (captured()?.id !== e.pointerId) return
+      if (e.type === 'pointerup' && !finger.slid && e.timeStamp - finger.began < 350 &&
+          Math.hypot(e.clientX - finger.x, e.clientY - finger.y) <= tapRadius) act = true
+      releaseStick()
+    },
     clear() {
       down.clear()
-      stick.x = stick.y = 0
+      releaseStick()
+      act = second = false
+      choose = undefined
     },
     read() {
+      captured()
       const sum = axis => Math.max(-1, Math.min(1, stick[axis] + [...down].reduce((n, code) => n + (keys[code][0] === axis ? keys[code][1] : 0), 0)))
       const now = { x: sum('x'), y: sum('y'), act, second, choose }
       act = second = false
@@ -85,11 +119,13 @@ export function play(os, id, name) {
   ]]])
   function button(label, press) {
     const b = make('button', 'pcButton', label)
-    b.onpointerdown = e => {
+    function push(e) {
       e.preventDefault()
       press()
       canvas.focus({ preventScroll: true })
     }
+    b.onpointerdown = push
+    b.onclick = e => { if (!e.detail) push(e) }
     row.append(b)
   }
   row.append(line)
@@ -152,21 +188,10 @@ export function play(os, id, name) {
       return e.button ? input.second() : game.press((e.clientX - box.left - (box.width - wide * k) / 2) / k, (e.clientY - box.top - (box.height - tall * k) / 2) / k)
     }
     if (e.pointerType === 'mouse') return e.button ? input.second() : input.act()
-    // A finger that slides is a stick, and one that only taps presses.
-    const from = [e.clientX, e.clientY], began = e.timeStamp
-    let slid = false
-    canvas.setPointerCapture(e.pointerId)
-    canvas.onpointermove = e => {
-      const dx = (e.clientX - from[0]) / 45, dy = (from[1] - e.clientY) / 45
-      slid ||= Math.hypot(dx, dy) > 0.25
-      if (slid) Object.assign(input.stick, { x: Math.max(-1, Math.min(1, dx)), y: Math.max(-1, Math.min(1, dy)) })
-    }
-    canvas.onlostpointercapture = e => {
-      canvas.onpointermove = null
-      input.stick.x = input.stick.y = 0
-      if (!slid && e.timeStamp - began < 350) input.act()
-    }
+    input.touch(e)
   }
+  canvas.onpointermove = input.slide
+  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = input.lift
   w.sketch = (to, x, y, a, b, rect) => {
     rect('#000', x, y + 20, a, b - 52)
     const high = Math.min(b - 56, (a - 8) * tall / wide), wide2 = high * wide / tall
