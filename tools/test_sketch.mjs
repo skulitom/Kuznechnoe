@@ -351,6 +351,27 @@ test('what is kept for the next visit and for a refresh comes back as it was', (
   }
 })
 
+test('a damaged map entry never blocks the next saved line or makes a new drawing disappear', () => {
+  const dot = writeRun([0, 0])
+  const broken = { toString: null }
+  for (const mark of [1234, ['Anna'], broken]) {
+    const book = sketchBook({ mark })
+    const id = book.begin(8, 5)
+    assert.ok(book.mine(id))
+    assert.ok(sketchBook(book.mineToKeep).lines.has(id))
+  }
+  const book = sketchBook({ mark: 'Anna', lines: [
+    [1234567, dot], [['Anna000'], dot], [broken, dot],
+    ['Anna001', dot, '2'], ['Anna002', dot, broken],
+    ['Anna003', dot + 'W0W0'.repeat(60000)], ['Anna004', dot, 2],
+  ], rubbed: [broken, 'Anna0051'] })
+  book.bringBack({ numbers: [broken, 'Vera2'], lines: [['Vera111', dot]] })
+  assert.deepEqual([...book.lines.keys()], ['Anna001', 'Anna002', 'Anna004', 'Vera111'])
+  assert.equal(book.number('Vera111'), 2)
+  assert.deepEqual(book.mineToKeep.lines, [['Anna001', dot], ['Anna002', dot], ['Anna004', dot, 2]])
+  assert.deepEqual(book.mineToKeep.rubbed, ['Anna0051'])
+})
+
 test('what was rubbed out in the moment before a refresh stays away', () => {
   const walk = new Walk(dice(19)), host = walk.add(), guest = walk.add(), third = walk.add()
   const theirs = draw(guest.book, [[0, 0], [5, 5]]), mine = draw(host.book, [[9, 9], [20, 9]])

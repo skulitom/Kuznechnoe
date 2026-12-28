@@ -84,7 +84,7 @@ export function tracer(add, fine) {
 
 // `kept` is what mineToKeep gave on the last visit, if there was one.
 export function sketchBook(kept) {
-  let own = /^[\w-]{4}$/.test(kept?.mark) ? kept.mark : newMark(), begun = new Set()
+  let own = typeof kept?.mark === 'string' && /^[\w-]{4}$/.test(kept.mark) ? kept.mark : newMark(), begun = new Set()
   const lines = new Map(), gone = new Map(), numbers = new Map([[own, 0]]), links = new WeakMap()
   let here = new Set([own]), version = 1, borrowed = false
   const markOf = id => id.slice(0, markLong)
@@ -457,17 +457,26 @@ export function sketchBook(kept) {
     // Whatever comes out of the browser's storage may have been written by another version.
     bringBack(from) {
       for (const name of Array.isArray(from?.numbers) ? from.numbers.slice(0, 200) : []) {
+        if (typeof name !== 'string') continue
         const [, who, n] = /^([\w-]{4})([0-3])$/.exec(name) ?? []
         if (who && who !== own) numbers.set(who, +n)
       }
       let sum = used().points
       for (const item of Array.isArray(from?.lines) ? from.lines.slice(0, inAll.lines) : []) {
-        const [id, run, turn = 0] = Array.isArray(item) ? item : [], points = /^[\w-]{7}$/.test(id) && !lines.has(id) && readRun(run)
-        if (!points || (sum += points.length / 2) > inAll.points) continue
-        append(put(id, turn > 0 && turn <= lastTurn && turn % 2 === 0 ? turn : 0), points)
+        if (!Array.isArray(item)) continue
+        const [id, run, turn] = item
+        if (typeof id !== 'string' || !/^[\w-]{7}$/.test(id) || lines.has(id)) continue
+        // Six characters for the first point, then four each. A broken
+        // line must not spend the space needed by the rest of the map.
+        if (typeof run !== 'string' || run.length > 2 + 4 * (inAll.points - sum)) continue
+        const points = readRun(run)
+        if (!points) continue
+        sum += points.length / 2
+        append(put(id, Number.isInteger(turn) && turn > 0 && turn <= lastTurn && turn % 2 === 0 ? turn : 0), points)
         if (!numbers.has(markOf(id))) numbers.set(markOf(id), 0)
       }
       for (const item of Array.isArray(from?.rubbed) ? from.rubbed.slice(0, 300) : []) {
+        if (typeof item !== 'string') continue
         const [, id, turn] = /^([\w-]{7})([\w-])$/.exec(item) ?? []
         if (id && !lines.has(id) && worth.get(turn) % 2) gone.set(id, worth.get(turn))
       }
