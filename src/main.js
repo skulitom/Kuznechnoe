@@ -732,7 +732,8 @@ function freeCursor() {
   resumeLook = cursor.release()
 }
 function walkDialog(html, kind) {
-  freeCursor()
+  // A live update can redraw the panel. Keep the capture state from when it opened.
+  if (!modal.open) freeCursor()
   dialog(html, kind)
 }
 function dialog(html, kind = '') {
@@ -2794,7 +2795,7 @@ function checkPostmarks(bin) {
 function openCollection(bin, paid, reserved) {
   const source = binKey(bin)
   const blockedAtLid = s.benchFare === 'held' && returnBlocked(true)
-  dialog(collectionPanel(bin, bag, icon, tosses.empties(), s, friends.sharedStory, paid, reserved), 'collection')
+  walkDialog(collectionPanel(bin, bag, icon, tosses.empties(), s, friends.sharedStory, paid, reserved), 'collection')
   const panel = modal.querySelector('.collectionPanel')
   if (panel) bag.learn('bin')
   modal.setAttribute('aria-label', tr('Пункт сбора', 'Collection point'))

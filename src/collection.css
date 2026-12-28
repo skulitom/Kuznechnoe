@@ -61,7 +61,26 @@
   color: var(--faint);
 }
 dialog.glass.collection { width: min(92vw, 445px); padding: clamp(17px, 4vw, 28px) }
+/* Keep Close in reach when a full backpack or the summit desk needs more room. */
+dialog.glass.collection:has(.collectionStamp) {
+  max-height: none;
+  overflow: hidden;
+  padding: 0;
+}
+.collectionPanel:has(.collectionStamp) {
+  max-height: calc(100dvh - 24px);
+  padding: 0 clamp(13px, 3.5vw, 24px) 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: 60px;
+  scrollbar-width: none;
+}
+.collectionPanel:has(.collectionStamp)::-webkit-scrollbar { display: none }
 .collectionStamp {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #13292d;
   display: flex;
   gap: 9px;
   align-items: center;
@@ -70,12 +89,16 @@ dialog.glass.collection { width: min(92vw, 445px); padding: clamp(17px, 4vw, 28p
   text-transform: uppercase;
   font-size: 12px;
   font-weight: 650;
-  padding: 2px 28px 15px 0;
+  padding: 14px 32px 13px 0;
   border-bottom: 1px dashed #f5d59b70;
 }
 .collectionPanel h2 { margin: 16px 0 8px; font-size: 22px }
 .collectionPanel p { margin: 8px 0 16px; font-size: 14px; line-height: 1.48 }
 .sendStacks { display: grid; gap: 7px }
+@media (min-width: 680px) {
+  dialog.glass.collection:has([data-send-stack]:nth-child(3)) { width: min(92vw, 700px) }
+  .sendStacks:has([data-send-stack]:nth-child(3)) { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
 .collectionPanel [data-send-stack], .parcelLine {
   display: flex;
   align-items: center;
@@ -208,7 +231,8 @@ dialog.glass.collection { width: min(92vw, 445px); padding: clamp(17px, 4vw, 28p
 @media (max-width: 400px) {
   .binSort:has([value=flash]) label { padding-inline: 0; font-size: 12px }
   .binSort:has([value=flash]) svg { display: none }
-  dialog.glass.collection:has(.binSort) { padding: 13px }
+}
+@media (max-width: 400px), (max-height: 800px) {
   .collectionPanel:has(.binSort) h2 { margin: 9px 0 5px; font-size: 19px }
   .binTimetable { margin: 8px 0 }
   .collectionPanel:has(.binSort) p { margin: 7px 0; font-size: 13px; line-height: 1.3 }
