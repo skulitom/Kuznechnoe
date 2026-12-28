@@ -57,7 +57,46 @@ def desktop_size(value):
     return int(width), int(height)
 
 
-def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, require_gpu=False, viewport=None):
+def save_recording(page, path):
+    # Stop before identifying the renderer. Even that query can wait
+    # several seconds for the driver and show up as a spurious freeze.
+    page.evaluate("""async () => {
+      if (document.pointerLockElement) {
+        document.exitPointerLock()
+        for (let i = 0; i < 30 && document.pointerLockElement; i++) await new Promise(requestAnimationFrame)
+        if (document.pointerLockElement) throw Error('Could not release the mouse')
+      }
+      const el = id => document.getElementById(id)
+      if (el('settingsMenu').hidden) el('settings').click()
+      el('tuning').click()
+      el('tab-display').click()
+      if (el('recordFreezes').getAttribute('aria-checked') !== 'true') throw Error('Recorder stopped')
+      el('recordFreezes').click()
+    }""")
+    with page.expect_download() as download:
+        page.locator('#saveFreezes').click()
+    report = json.loads(download.value.path().read_text(encoding='utf-8'))
+    require(isinstance(report, dict) and report.get('version') == 1 and isinstance(report.get('events'), list)
+            and report.get('total', -1) >= len(report['events'])
+            and all(isinstance(event, dict) and math.isfinite(event['durationMs']) and event['durationMs'] >= 0
+                    for event in report['events']),
+            'Invalid freeze report')
+    # Keep the whole export, but do not grade the time spent changing settings.
+    # A software draw can finish after several short animation callbacks.
+    playing = [event for event in report['events'] if not event.get('settingsOpen')]
+    longest = max(playing, key=lambda event: event['durationMs'], default=None)
+    summary = {'file': path.name, 'retained': len(report['events']), 'total': report['total']}
+    if longest:
+        summary.update(maxRecordedMs=longest['durationMs'], kind=longest['kind'], frame=longest['frame'])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open('x', encoding='utf-8') as file:
+        json.dump(report, file, indent=2)
+    print(f"  Saved {len(report['events'])} freeze events to {path}", file=sys.stderr)
+    return summary
+
+
+def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, require_gpu=False, viewport=None,
+          *, recording=None):
     mobile = device == 'mobile'
     width, height = viewport or screens[device]
     page = browser.new_page(viewport={'width': width, 'height': height},
@@ -102,13 +141,6 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
             }""")
         page.goto(base + '?' + query + '&lang=en#walk=' + starts[scenario], wait_until='commit')
         page.wait_for_function('window.walkReady !== undefined')
-        if require_gpu:
-            renderer = page.evaluate('''() => {
-              const gl = document.querySelector('#world').getContext('webgl2')
-              const debug = gl.getExtension('WEBGL_debug_renderer_info')
-              return debug && gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)
-            }''')
-            check_gpu(renderer)
         finger = None
         if scenario in looking + snacks or (scenario in returns and not mobile):
             if mobile:
@@ -129,13 +161,20 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
         result = page.wait_for_function('window.measurement', polling=250).json_value()
         if errors or 'error' in result:
             raise ValueError(errors or result['error'])
+        if recording:
+            result['recording'] = save_recording(page, recording)
+            if errors:
+                raise ValueError(errors)
         # A query can wait for queued graphics work. Keep it out of the measured frames.
-        result['renderer'] = page.evaluate('''() => {
+        result['renderer'] = page.evaluate('''requireGPU => {
           const gl = document.querySelector('#world').getContext('webgl2')
           if (!gl || gl.isContextLost()) throw Error('Lost WebGL context')
           const debug = gl.getExtension('WEBGL_debug_renderer_info')
+          if (!debug && requireGPU) return null
           return gl.getParameter(debug ? debug.UNMASKED_RENDERER_WEBGL : gl.RENDERER)
-        }''')
+        }''', require_gpu)
+        if require_gpu:
+            check_gpu(result['renderer'])
         return result
     finally:
         page.close()
@@ -480,29 +519,42 @@ def compare(report, baseline, fields, tolerance):
     return checks
 
 
-gap_metrics = ('max', 'redrawMs', 'maxDrawMs', 'maxGpuMs')
+gap_metrics = ('max', 'redrawMs', 'maxDrawMs', 'maxGpuMs', 'maxRecordedMs')
 
 
 def gap_failures(report, limit):
     # One pause matters even if the median of several runs stays low.
-    return [{'sample': name, 'run': i, field: row['metrics'][field]}
-            for name, sample in report['samples'].items()
-            for i, row in enumerate(sample['runs'], 1)
-            for field in gap_metrics if row['metrics'].get(field, 0) >= limit]
+    failures = [{'sample': name, 'run': i, field: row['metrics'][field]}
+                for name, sample in report['samples'].items()
+                for i, row in enumerate(sample['runs'], 1)
+                for field in gap_metrics if row['metrics'].get(field, 0) >= limit]
+    for item in report.get('recordings', []):
+        if item.get('maxRecordedMs', 0) >= limit:
+            failures.append({key: item[key] for key in ('sample', 'run', 'maxRecordedMs')})
+    return failures
 
 
-def measure(browser, base, args):
+def measure(browser, base, args, freeze_reports=None):
     samples = {}
+    recordings = []
     for run in range(args.runs):
         for device in dict.fromkeys(args.device or screens):
             viewport = args.desktop_size if device == 'desktop' else screens[device]
             settings = {'viewport': list(viewport), 'cpu': args.mobile_cpu if device == 'mobile' else 1}
             for scenario in dict.fromkeys(args.case or default_cases):
                 label = f'{device}/{scenario}'
+                recording = None
+                if freeze_reports and scenario in returns:
+                    recording = freeze_reports / f'{device}-{scenario}-{run + 1}.json'
+                    require(not recording.exists(), f'Freeze report already exists at {recording}')
+                    require(not args.output or recording.resolve() != args.output.resolve(),
+                            'Write the benchmark and freeze report to different files')
                 print(f'Run {run + 1}/{args.runs} {label}', file=sys.stderr, flush=True)
                 data = visit(browser, base, scenario, device, settings['cpu'], args.timeout,
-                             args.diagnostics, args.require_gpu, viewport)
+                             args.diagnostics, args.require_gpu, viewport, recording=recording)
                 validate(scenario, data)
+                if recording:
+                    recordings.append({'sample': label, 'run': run + 1, **data['recording']})
                 current = {**settings, 'renderer': data['renderer']}
                 if args.diagnostics:
                     current['diagnostics'] = True
@@ -541,7 +593,10 @@ def measure(browser, base, args):
         common = set.intersection(*(set(r['metrics']) for r in runs))
         sample['median'] = {k: statistics.median(r['metrics'][k] for r in runs)
                             for k in runs[0]['metrics'] if k in common}
-    return {'schema': 1, 'browser': browser.version, 'build': args.build, 'samples': samples}
+    report = {'schema': 1, 'browser': browser.version, 'build': args.build, 'samples': samples}
+    if recordings:
+        report['recordings'] = recordings
+    return report
 
 
 def main():
@@ -555,7 +610,10 @@ def main():
     launch.add_argument('--channel', help='Use chrome for the installed browser')
     launch.add_argument('--executable-path', help='Path to an installed Chromium executable')
     parser.add_argument('--mobile-cpu', type=float, default=4, help='Mobile CPU slowdown factor')
-    parser.add_argument('--diagnostics', action='store_true', help='Record frame details, software draw completions and selected action redraws')
+    capture = parser.add_mutually_exclusive_group()
+    capture.add_argument('--diagnostics', action='store_true', help='Record frame details, software draw completions and selected action redraws')
+    capture.add_argument('--freeze-reports', type=Path, metavar='DIR',
+                         help='Save in-game JSON reports from resume and pause-resume visits')
     parser.add_argument('--require-gpu', action='store_true', help='Reject known software or undisclosed renderers')
     parser.add_argument('--runs', type=int, default=1)
     parser.add_argument('--timeout', type=int, default=180, help='Seconds per load or scenario')
@@ -566,6 +624,8 @@ def main():
     parser.add_argument('--metric', action='append', choices=('median', 'p95', 'p99', 'max', 'over33', 'over50'),
                         help='Compare these fields, default p95, p99, max and measured redraws')
     args = parser.parse_args()
+    if args.freeze_reports and not any(key in returns for key in args.case or ()):
+        parser.error('--freeze-reports needs --case resume or --case pause-resume')
     if args.runs < 1 or args.timeout < 1 or not 1 <= args.mobile_cpu < math.inf or not 0 <= args.tolerance < math.inf:
         parser.error('Runs, timeout and CPU slowdown must be at least one. Tolerance must be non-negative.')
     if args.gap_limit_ms is not None and not 0 < args.gap_limit_ms < math.inf:
@@ -578,7 +638,7 @@ def main():
         with sync_playwright() as pw:
             with pw.chromium.launch(headless=True, channel=args.channel, executable_path=args.executable_path,
                                     args=['--mute-audio']) as browser:
-                report = measure(browser, base, args)
+                report = measure(browser, base, args, args.freeze_reports)
         if args.baseline:
             report['comparison'] = compare(report, baseline, args.metric, args.tolerance)
         pauses = []

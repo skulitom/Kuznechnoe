@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import profile_hitches as profile
 
@@ -254,6 +254,25 @@ class TestHitches(unittest.TestCase):
                 profile.check_gpu(value)
         profile.check_gpu('ANGLE (NVIDIA, GeForce)')
 
+    def test_requiring_a_gpu_does_not_drain_the_queue_before_the_walk(self):
+        browser = MagicMock()
+        page = browser.new_page.return_value
+        steps = []
+
+        def evaluate(script, *_):
+            if 'WEBGL_debug_renderer_info' in script:
+                steps.append('renderer')
+                return 'Mesa llvmpipe'
+
+        page.evaluate.side_effect = evaluate
+        page.wait_for_function.return_value.json_value.side_effect = lambda: steps.append('walk') or {}
+        with patch.object(profile, 'save_recording', side_effect=lambda *_: steps.append('save')), \
+                self.assertRaisesRegex(ValueError, 'Hardware renderer required'):
+            profile.visit(browser, 'https://example.test/', 'resume', 'desktop', 1, 60, require_gpu=True,
+                          recording=Path('trial.json'))
+        self.assertEqual(steps, ['walk', 'save', 'renderer'])
+        page.close.assert_called_once()
+
     def test_percentiles_and_strict_counts(self):
         gaps = [16] * 94 + [33.34, 33.35, 45, 50.000000001, 51, 1500]
         self.assertEqual(profile.metrics(gaps[::-1]), {
@@ -467,6 +486,60 @@ class TestHitches(unittest.TestCase):
         report = {'samples': {'desktop/flat/first': {'runs': rows}}}
         self.assertEqual(profile.gap_failures(report, 1000), [
             {'sample': 'desktop/flat/first', 'run': 2, 'max': 1000}])
+
+    def test_recordings_use_the_display_download_and_keep_empty_reports(self):
+        page = MagicMock()
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stderr(io.StringIO()):
+            source = Path(folder) / 'download'
+            data = dict(version=1, total=0, events=[])
+            source.write_text(json.dumps(data))
+            page.expect_download.return_value.__enter__.return_value.value.path.return_value = source
+            target = Path(folder) / 'captures' / 'desktop-resume-1.json'
+            summary = profile.save_recording(page, target)
+            self.assertNotIn('maxRecordedMs', summary)
+            page.locator.assert_called_once_with('#saveFreezes')
+            self.assertEqual(json.loads(target.read_text()), data)
+            with self.assertRaises(FileExistsError):
+                profile.save_recording(page, target)
+            source.write_text('{}')
+            with self.assertRaises(ValueError):
+                profile.save_recording(page, target)
+
+    def test_saved_draw_crosses_limit_even_with_shorter_animation_gaps(self):
+        page = MagicMock()
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stderr(io.StringIO()):
+            source = Path(folder) / 'download'
+            source.write_text(json.dumps(dict(version=1, total=3, events=[
+                dict(kind='callback', frame=2, durationMs=1700, settingsOpen=True),
+                dict(kind='draw completion', frame=13, durationMs=1019.6),
+                dict(kind='callback', frame=16, durationMs=981.9),
+            ])))
+            page.expect_download.return_value.__enter__.return_value.value.path.return_value = source
+            summary = profile.save_recording(page, Path(folder) / 'walk.json')
+            self.assertEqual((summary['kind'], summary['frame']), ('draw completion', 13))
+            label = 'mobile/pause-resume'
+            report = {'samples': {label: {'runs': [{'metrics': {'max': 988.4}}]}},
+                      'recordings': [{'sample': label, 'run': 1, **summary}]}
+            self.assertEqual(profile.gap_failures(report, 1000),
+                             [{'sample': label, 'run': 1, 'maxRecordedMs': 1019.6}])
+            self.assertEqual(profile.gap_failures(report, 1020), [])
+
+    def test_cli_saves_separate_recordings_only_for_settings_walks(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(profile, 'sync_playwright') as runner, \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            runner.return_value.__enter__.return_value.chromium.launch.return_value.__enter__.return_value.version = 'test'
+            options = ['profile_hitches.py', 'https://example.test', '--freeze-reports', folder]
+            for extra in [[], ['--case', 'night'], ['--case', 'resume', '--diagnostics']]:
+                with patch('sys.argv', options + extra), self.assertRaises(SystemExit):
+                    profile.main()
+            runner.assert_not_called()
+            cases = ['--case', 'resume', '--case', 'night', '--case', 'pause-resume']
+            with patch('sys.argv', options + cases + ['--runs', '2']), patch.object(profile, 'validate'), \
+                    patch.object(profile, 'visit', return_value={'renderer': 'test', 'results': {}, 'recording': {}}) as visit:
+                self.assertEqual(profile.main(), 0)
+            self.assertEqual([call.kwargs['recording'] for call in visit.call_args_list], [
+                Path(folder) / f'{device}-{case}-{run}.json' if case != 'night' else None
+                for run in (1, 2) for device in profile.screens for case in ('resume', 'night', 'pause-resume')])
 
     def test_cli_regression_and_failed_scenario(self):
         start = walk(profile.starts['night'])

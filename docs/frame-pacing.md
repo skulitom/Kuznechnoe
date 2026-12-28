@@ -75,6 +75,12 @@ The two food cases seed the same two unopened packs in each fresh context. They 
 
 The `resume` and `pause-resume` cases toggle the in-game recorder. With `--diagnostics` the benchmark takes over recording to avoid measuring the same frame twice. Omit that flag to exercise the recorder itself.
 
+To save the game's reports for both returns in installed Chrome, use
+`python tools/profile_hitches.py dist --device desktop --case resume --case pause-resume --channel chrome --require-gpu --freeze-reports captures --output walk.json`.
+The runner stops the recorder and clicks **Save freeze report** after the timed walk, before asking the driver for its name. Each visit produces a file such as `captures/desktop-resume-1.json`. Use a fresh directory for another run. The runner leaves existing reports intact. Run `--diagnostics` separately to measure first redraws.
+
+With `--freeze-reports`, the benchmark also checks `--gap-limit-ms` against the longest retained interval outside Settings, including draw completions. Look in `recordings` for the file, frame, event kind and `maxRecordedMs`. The game saves only intervals of at least 250 ms and retains the latest 100 events. A missing maximum means no qualifying event was saved. The benchmark continues to check the full set of measured frame gaps independently.
+
 For `--case inventory`, compare the callback gaps for the first visit and the repeat. An open panel can suspend 3D drawing, so these phases do not require a new scene submission.
 
 With `--diagnostics`, every `night`, `resume`, `pause-resume`, `actions`, `tuesday-actions`, `stairs`, `swim`, `quarry`, `stadium`, `church` and `storm-shop` phase also measures from the first input to the first 3D scene submission (`submitMs`) and observed GPU completion (`redrawMs`). The WebGL fence includes queued work and polling delay. A skipped draw does not count. A submission must occur within its phase, but completion may follow the next input. The runner checks outstanding fences after all phases, leaving input durations and frame intervals unchanged. This measures the first new frame, which may precede the full gesture or dive. The map uses a 2D canvas, so `bridge` only checks frame intervals and game state.
