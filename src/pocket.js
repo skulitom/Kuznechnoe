@@ -47,6 +47,7 @@ import { allGarments, baseLayers, garments, originals, summerTee, wornGarment } 
 import { noteValues } from './roublePlan.js'
 import { hatForSlot, hatIds, isHat } from './hats.js'
 import { crew, story, ownKey } from './gameMode.js'
+import { progressRecord } from './progressRecord.js'
 import { badges, collected, goals, sealed } from './badges.js'
 import { readEntry, tops } from './summitPlan.js'
 
@@ -263,9 +264,10 @@ function readCarbonStop(site) {
 // now and how many it takes.
 export function pocket(notify = () => {}, storage = () => localStorage, tab = offlineTab(), counted = () => {}, slot = () => 0, onRecipes = () => {}) {
   const key = ownKey('pocket.v1')
+  const progress = progressRecord(key, storage)
   let data, saved = true
   try {
-    data = JSON.parse(storage().getItem(key) ?? 'null')
+    data = JSON.parse(progress.read())
   } catch {
     data = null
     saved = false
@@ -1542,17 +1544,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (queuedPrint) snapshot.queuedPrint = queuedPrint
     if (printout) snapshot.printout = printout
     const record = JSON.stringify(snapshot)
-    try {
-      storage().setItem(key, record)
-      saved = true
-    } catch {
-      saved = false
-      if (required) {
-        for (const id of found) recipes.delete(id)
-        return false
-      }
+    saved = progress.write(record)
+    if (!saved && required) {
+      for (const id of found) recipes.delete(id)
+      return false
     }
-    if (tab) {
+    if (tab && !progress.changed) {
       try {
         tab.setItem(key, record)
       } catch {
@@ -2795,6 +2792,9 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     get saved() {
       return saved
+    },
+    get changedElsewhere() {
+      return progress.changed
     },
   }
 }

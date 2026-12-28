@@ -116,6 +116,56 @@ test('standalone phone can recover a tab save if local storage disappears on rel
   assert.equal(after.saved, false)
 })
 
+test('a failed first read cannot replace a packed bag with a new walk', () => {
+  const previous = JSON.stringify({ steps: 41238, pack: true, seen: ['Ryzhik'] })
+  for (const failures of [1, 2, Infinity]) {
+    let raw = previous, missed = 0
+    const storage = () => ({
+      getItem() {
+        if (missed++ < failures) throw new Error('unavailable')
+        return raw
+      },
+      setItem(_, value) { raw = value },
+    })
+    const bag = pocket(undefined, storage, null)
+    bag.petCat('Busya')
+    if (failures === 1) {
+      assert.equal(bag.steps, 41238)
+      assert.equal(bag.saved, true)
+      assert.ok(JSON.parse(raw).petted.includes('Busya'))
+    } else {
+      assert.equal(bag.saved, false)
+      assert.equal(bag.save(), false)
+      assert.equal(raw, previous)
+    }
+  }
+})
+
+test('an older walk cannot save over a newer bag from another tab', () => {
+  let raw = JSON.stringify({ steps: 42 })
+  const storage = () => ({ getItem: () => raw, setItem: (_, value) => { raw = value } })
+  const open = () => pocket(undefined, storage, null)
+  const a = open(), b = open()
+  a.petCat('Busya')
+  const saved = raw
+  b.petCat('Ryzhik')
+  assert.equal(b.saved, false)
+  assert.equal(b.changedElsewhere, true)
+  assert.equal(b.save(), false)
+  assert.equal(raw, saved)
+  const c = open()
+  c.petCat('Ryzhik')
+  assert.equal(c.saved, true)
+  assert.deepEqual(new Set(JSON.parse(raw).petted), new Set(['Busya', 'Ryzhik']))
+  raw = null
+  const fresh = open()
+  fresh.petCat('Busya')
+  assert.ok(raw)
+  raw = null
+  assert.equal(fresh.save(), false)
+  assert.equal(raw, null)
+})
+
 test('an introduction is saved once for each neighbour, including on a second walk', () => {
   let value = JSON.stringify({ greeted: ['Not a neighbour', 'pavel', null] }), writes = 0
   const open = () => pocket(undefined, () => ({ getItem: () => value, setItem: (_, v) => { value = v; writes++ } }))

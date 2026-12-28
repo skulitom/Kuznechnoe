@@ -903,7 +903,9 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
        </div>`
     root.innerHTML = `<div class="phoneStatus"><time></time><span></span>${icon(Signal, 15)}${icon(BatteryFull, 19)}</div>
       ${content}
-      ${bag.saved ? '' : `<div class="unsaved">${tr('Прогресс только на эту сессию', 'Progress kept for this session only')}</div>`}
+      ${bag.saved ? '' : `<div class="unsaved">${bag.changedElsewhere
+          ? tr('Сохранение изменилось. Прогресс в этой вкладке не записан.', 'Save changed. Progress in this tab is unsaved.')
+          : tr('Прогресс только на эту сессию', 'Progress kept for this session only')}</div>`}
       <button class="gesture" data-app="${home ? 'close' : 'home'}"
         aria-label="${home ? tr('Закрыть', 'Close') : tr('Домой', 'Home')}"></button>`
     if (previous) {
