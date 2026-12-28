@@ -144,7 +144,9 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
       if (same(incoming)) return send('ready', incoming)
       const ask = { id, slot, item, visit: visit(slot), until: now() + lifetime }
       const reason = (incoming || outgoing || s.handoff) ? 'busy' : !near(slot) ? 'far' : refuses(item)
-      if (reason) return send('no', ask, reason)
+      // A delayed copy of the offer must not become payable after "no"
+      // has gone out, even if the bag or distance has since changed.
+      if (reason) return reply(ask, reason)
       incoming = ask
       if (!send('ready', ask)) incoming = null
     } else if (what === 'cancel') {

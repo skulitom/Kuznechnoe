@@ -261,6 +261,33 @@ test('a full bag, a last-second change of mind, or a changed portion keeps the g
   assert.deepEqual(b.gestures, [])
 })
 
+test('a duplicate offer cannot turn a refusal in flight into a second payment or item', () => {
+  for (const cash of [true, false]) {
+    const { a, b, deliver, messages, finish } = pair()
+    if (!cash) a.bag.buyFood('alenka')
+    const offer = () => cash ? a.exchange.give(1, 'roubles', 100) : a.exchange.give(1, 'alenka')
+    assert.ok(offer())
+    if (cash) b.s.x += 5
+    else b.full = true
+    const ask = deliver(), refusal = messages.shift()
+    assert.match(refusal[1], /^no /)
+    if (cash) b.s.x -= 5
+    else b.full = false
+    // The same request arrives on a faster route before the original
+    // refusal reaches the sender. The visitor now has room and is near.
+    b.exchange.receive(ask, 0)
+    if (messages.length) deliver()
+    messages.push(refusal)
+    finish()
+    assert.deepEqual([a.load().roubles, b.load().roubles], [1250, 1250])
+    assert.deepEqual([a.load().portions('alenka'), b.load().portions('alenka')], [cash ? 0 : 4, 0])
+    assert.ok(offer(), 'a deliberate new offer can still be accepted')
+    finish()
+    assert.deepEqual([a.load().roubles, b.load().roubles], cash ? [1150, 1350] : [1250, 1250])
+    assert.deepEqual([a.load().portions('alenka'), b.load().portions('alenka')], [0, cash ? 0 : 4])
+  }
+})
+
 test('payment rolls back on explicit rejection after walking away, losing the connection before send or failing to save', () => {
   for (const why of ['far', 'offline', 'wallet', 'expired']) {
     const { a, b, deliver, finish } = pair()
