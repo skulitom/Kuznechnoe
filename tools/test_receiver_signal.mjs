@@ -13,7 +13,7 @@ import { tapePlay } from '../src/tapePlay.js'
 
 function listen({ mounted = false, reduced = false, game = 'tuesday' } = {}) {
   play(game)
-  const s = { mode: 'walk', x: phoneAt.x, z: phoneAt.z + .8, yaw: 0, season: 3, timeOfDay: 'morning', weather: 'clear' }
+  const s = { mode: 'walk', x: phoneAt.x, z: phoneAt.z - .8, yaw: 0, season: 3, timeOfDay: 'morning', weather: 'clear' }
   const bag = mounted ? { receiver: true, lent: new Set([deckId]) } : undefined
   let now = 0
   const music = tapePlay({ s, reduced, bag, player: { surface: () => phoneAt.y - .62 },
@@ -79,11 +79,32 @@ test('the strap follows the pips even when the bars already read full, and clear
   assert.notDeepEqual(bars(), lit)
   s.dutyLine.lit = 0
   assert.deepEqual(bars(), plain)
+  assert.ok(meter.children.every(b => !b.classList.lit), 'full reception must leave gaps between pips')
   s.dutyLine.lit = .2
   assert.notDeepEqual(bars(), plain)
   assert.ok(apply(s.deck, 'play'))
   assert.deepEqual(bars(), plain)
   assert.ok(meter.hidden)
+})
+
+test('the strap holds the dawn answer until the listener gets up, then gives it once', () => {
+  const { s, step, music } = listen({ mounted: true })
+  Object.assign(s, { seat: { bed: true }, lastCall: [2, 3, 1] })
+  music.dawn()
+  const read = seconds => {
+    let n = 0, lit = false
+    for (let i = 0; i < seconds * 20; i++) {
+      step()
+      if (!lit && s.deck.air?.line) n++
+      lit = !!s.deck.air?.line
+    }
+    return n
+  }
+  assert.equal(read(4), 0)
+  s.seat = null
+  assert.equal(read(15), 6)
+  assert.equal(read(15), 0)
+  assert.ok(!s.deck.answering)
 })
 
 test('the desk replay needs a listener and stops when they leave', () => {

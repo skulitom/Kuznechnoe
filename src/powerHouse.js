@@ -6,7 +6,7 @@ import { feederState, feederSupply } from './feeder.js'
 import { feederModel } from './feederModel.js'
 import { helmetGeometry } from './helmet.js'
 import { crops, feeders, outCrops, outSize, powerPrint, powerSigns, size } from './powerPrint.js'
-import { bench, boards, cabinets, chair, couch, desk, dialTurn, directPhone, entry, farBoards, farChair, farPanels, height, helmets, inner, keyDesk, keys, lengthways, mainEntry, mainOpening, opening, panels, phone, poles, powerHouse, racks, room, shelf, shell, sill, teaTable, windows } from './powerHousePlan.js'
+import { bench, boards, cabinets, chair, couch, desk, dialTurn, directPhone, entry, farBoards, farChair, farPanels, height, helmets, inner, keyDesk, keys, lampBanks, lengthways, mainEntry, mainOpening, opening, panels, phone, poles, powerHouse, racks, room, shelf, shell, sill, teaTable, windows } from './powerHousePlan.js'
 import { printer } from './sheet.js'
 import { batch } from './shopBatch.js'
 import { blade, doorBlocks, lamplight, leafGroup, pierced, sheets, shopGlass, shopInside } from './shopKit.js'
@@ -287,6 +287,10 @@ function wiring(kit) {
 }
 
 // ----- Duty room -----
+// Viewed from the desk, in the same order as the lamps on the exchange.
+const dialLamps = lampBanks.map((n, bank) => Array.from({ length: n }, (_, i) =>
+  (lampBanks.slice(0, bank).reduce((a, b) => a + b, 0) + bank + i - 7.5) * .025))
+
 function dutyRoom(kit) {
   const { box, cylinder, print } = kit, f = room.front, w = 5.55, back = 3.4
   // The desk is drawn from the side of whoever sits at it, with its middle at the origin.
@@ -307,6 +311,12 @@ function dutyRoom(kit) {
   // The clock, the wire radio and a warning left on its hook.
   cylinder(4.78, 2.4, f + 0.03, 0.21, 0.06, 0x6d6f70, PI / 2)
   print('clock', 4.78, 2.4, f + 0.063, 0.4, 0.4, 0, 1)
+  if (story()) {
+    box(4.78, 2.16, f + .015, .018, .1, .016, 0x69665b)
+    box(4.78, 2.12, f + .02, .446, .064, .04, 0x36534a)
+    for (const x of [-.211, .211]) cylinder(4.78 + x, 2.12, f + .041, .005, .004, 0xc59e67, PI / 2)
+    for (const x of dialLamps.flat()) cylinder(4.78 - x, 2.12, f + .041, .012, .005, 0x182d29, PI / 2)
+  }
   box(0.82, 1.9, f + 0.05, 0.26, 0.26, 0.1, 0xcdbf9f)
   print('speaker', 0.82, 1.9, f + 0.103, 0.25, 0.25, 0, 1)
   tube(kit, [[0.82, 1.77, f + 0.02], [0.82, 1, f + 0.012], [0.8, 0.3, f + 0.012]], 0.004, 0x3a3530, 5)
@@ -809,10 +819,39 @@ function telephone(group, map) {
 }
 // The hands of the clock follow the hour of the day.
 const hours = { morning: [7, 20], daytime: [13, 10], evening: [19, 40], night: [1, 25] }
+function callLamps(group) {
+  const face = new T.MeshBasicMaterial({ color: 0xffbf53 })
+  face.userData.cabin = true
+  const lights = new T.InstancedMesh(new T.CircleGeometry(.009, 10), face, dialLamps.flat().length)
+  lights.position.set(4.78, 2.12, -(room.front + .045))
+  lights.rotation.y = PI
+  lights.boundingSphere = new T.Sphere(new T.Vector3(), .23)
+  lights.visible = false
+  group.add(lights)
+  const move = new T.Matrix4()
+  let last = 0
+  return counts => {
+    const state = counts ? counts[0] + counts[1] * 8 + counts[2] * 64 : 0
+    if (last === state) return
+    last = state
+    lights.visible = !!state
+    if (!state) return
+    lights.count = 0
+    for (let bank = 0; bank < counts.length; bank++) for (let i = 0; i < counts[bank]; i++)
+      lights.setMatrixAt(lights.count++, move.makeTranslation(dialLamps[bank][i], 0, 0))
+    lights.instanceMatrix.needsUpdate = true
+  }
+}
 export function clockHands(group) {
   const flat = new T.MeshBasicMaterial({ color: 0x222222 }), hub = new T.Group(); hub.position.set(4.78, 2.4, -(room.front + 0.068)); hub.rotation.y = PI; group.add(hub)
   const hands = [[0.1, 0.012], [0.15, 0.008]].map(([long, w]) => { const hand = new T.Mesh(new T.PlaneGeometry(w, long).translate(0, long / 2 - 0.02, 0), flat); hub.add(hand); return hand })
-  return ({ timeOfDay, dutyLine }) => { const [h, m] = hours[dutyLine?.hour ?? timeOfDay] ?? hours.daytime; hands[0].rotation.z = -(h % 12 + m / 60) * PI / 6; hands[1].rotation.z = -m * PI / 30 }
+  const lamps = story() ? callLamps(group) : null
+  return ({ timeOfDay, dutyLine }) => {
+    const [h, m] = hours[dutyLine?.hour ?? timeOfDay] ?? hours.daytime
+    hands[0].rotation.z = -(h % 12 + m / 60) * PI / 6
+    hands[1].rotation.z = -m * PI / 30
+    lamps?.(dutyLine?.lamps)
+  }
 }
 
 // The town adds the flashlight and the like to whatever joins it, so the rooms are finished before that.

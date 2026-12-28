@@ -164,8 +164,20 @@ function observed(s, bag, keep) {
   note(knows('tape'), deckId, 'tape', ['Смена кассеты', 'Tape swap'],
     ['При замене старая кассета возвращается в карман. Музыку слышат все рядом.', 'The old cassette comes back to my pocket. Everyone nearby hears the new one.'])
   note(knows('receiver'), 'backpack', 'receiver', ['На лямке', 'On the strap'],
-    ['Стоит остановить кассету, и приёмник на лямке ловит сигнал. Руки свободны. У рюкзака появился слух.',
-      'Stop the tape and the receiver on the strap picks up signals. Hands free. My backpack can hear now.'])
+    ['Приёмник держится на лямке. Обе руки свободны. До кнопок по-прежнему дотягиваюсь.',
+      'The receiver clips to the strap. Both hands free. I can still reach the buttons.'])
+  note(knows('signal'), deckId, 'signal', ['Зелёный глазок', 'Green eye'],
+    ['Кассета стоит, а глазок светится. Чем сильнее сигнал, тем ярче свет.',
+      'The tape is still. The green eye lights up with the signal. Brighter in some places.'])
+  note(knows('three-banks'), deckId, 'three-banks', ['Три группы', 'Three groups'],
+    ['У телефона три серии гудков. Под часами им отвечают лампочки. Четыре гнезда, ещё четыре, потом шесть.',
+      'Three bursts on the phone. Little lights under the clock keep count. Four sockets, four more, then six.'])
+  note(knows('return-call'), deckId, 'return-call', ['Второй ответ', 'Second answer'],
+    ['Во втором ответе изменилась середина. Настенные часы с ней согласились. За окном осталось прежнее время суток.',
+      'The middle group changed the second time round. The wall clock agreed with it. The sky outside stuck to its story.'])
+  note(knows('dawn-call'), deckId, 'dawn-call', ['Сообщение с утра', 'Morning message'],
+    ['Утром приёмник повторил первый ответ. Плёнка даже не шевельнулась.',
+      'This morning the receiver repeated the first answer. The tape never moved.'])
   note(bag.bay, 'backpack', 'bag-tag', ['На подкладке', 'On the lining'],
     ['Бирка из кассы пришлась впору петельке на рюкзаке. С приходом ночной почты она тихонько звякает.',
       'The station tag fits the loop on my backpack. It gives a little clink when the night post arrives.'])

@@ -3,7 +3,7 @@ import { flatRoom } from './stairPlan.js'
 import { fitIds, fitting, handling, reception, toolOf } from './fitPlan.js'
 import { isPart } from './partPlan.js'
 import { stepTones } from './powerHousePlan.js'
-import { receiverSignal } from './receiverSignal.js'
+import { receiverSignal, signalLevel } from './receiverSignal.js'
 import { apply, beats, caseSpots, deckId, fresh, home, listening, playing, reach, reaches, readDeck, readDeed, swapping, tapeIds, wind, within, writeDeck, writeDeed } from './tapePlan.js'
 import { isTape, tapeNumber } from './tapeList.js'
 
@@ -458,15 +458,29 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     if (deck.air && deck.bagged) for (const kind in deck.air) if (deck.air[kind] < 0.5) deck.air[kind] = 0
     // The eye blinks with whoever is on the line, for those who play without sound.
     if (deck.air) deck.air.line = +(s.dutyLine?.lit > 0)
+    if (bag?.neural && deck.air) {
+      if (mine() && !deck.bagged && !bag.knows('signal') && signalLevel(deck) > .35) bag.learn('signal')
+      if (s.dutyLine?.listened && !bag.knows('three-banks')) bag.learn('three-banks')
+      if (s.lastCall && !bag.knows('return-call')) bag.learn('return-call')
+    }
     if (replay) {
-      if (deck.air && deck.home && !walled(deck) && far(deck) < reach) {
+      // The clipped player survives the night on its owner. Let everyone
+      // who heard the full call catch their own echo beside that same set.
+      const strap = deck.receiver || mounted(holder)
+      const close = strap ? !s.seat && (mine() || far(deck) < reach && abs(deck.y - feet()) < 2.2 &&
+        (s.stairStep !== flatStep || flatRoom(s.x, s.z) === flatRoom(deck.x, deck.z)))
+        : deck.home && !walled(deck) && far(deck) < reach
+      if (deck.air && close) {
         replay.started = true
-        if (stepTones(s, replay, dt, sound, deck)) replay = undefined
-        else if (replay.lit > 0) deck.air.line = 1
+        if (stepTones(s, replay, dt, sound, deck)) {
+          if (bag?.neural) bag.learn('dawn-call')
+          replay = undefined
+        } else if (replay.lit > 0) deck.air.line = 1
       } else if (replay.started) replay = undefined
     }
+    deck.answering = !!(replay?.started || s.dutyLine)
     const sweep = signal(deck, replay?.started ? replay : s.dutyLine, dt)
-    const eyed = deck.air ? max(...Object.values(deck.air)) : 0, blinks = (sweep || abs(eyed - shown) > 0.015) && far(deck) < 12
+    const eyed = signalLevel(deck), blinks = (sweep || abs(eyed - shown) > 0.015) && far(deck) < 12
     if (blinks || !eyed) shown = eyed
     if (s.tapes) browse(dt)
     const up = s.tapesUp

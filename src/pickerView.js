@@ -1,9 +1,10 @@
 import * as T from 'three'
 import { tr, english } from './language.js'
-import { groups } from './powerHousePlan.js'
+import { groups, lampBanks } from './powerHousePlan.js'
 import { mushrooms } from './mushroomPlan.js'
 import { pickerModel } from './pickerModel.js'
 import { pickerLine, pickerLines } from './pickerLines.js'
+import { clues } from './questTracker.js'
 import { strandKind } from './strandTools.js'
 import { stash } from './pickerPlan.js'
 
@@ -73,7 +74,7 @@ export function exchangeFace(g, season, item, counts, seated = false) {
   label(name.toUpperCase(), 605, 183, 'bold 40px monospace', red, 470)
   for (let i = 0; i < 2; i++) label(words[i], 605, 273 + i * 78, 'italic bold 50px Georgia, serif', ink, 477)
   for (let bank = 0; bank < 3; bank++) {
-    const n = [4, 4, 6][bank]
+    const n = lampBanks[bank]
     for (let i = 0; i < n; i++) {
       const x = 165 + bank * 275 + (i - (n - 1) / 2) * 43
       disc(x, 519, 20, '#132e28')
@@ -94,7 +95,7 @@ const fieldNotes = [
   [['Опенку не звонить.', 'Трубку берёт вся родня.', 'До ужина не отделаться.'], ['Never ring a honey fungus.', 'The whole family picks up.', 'You’ll be there till supper.']],
   [['Просверлил две лунки.', 'В одну кашлянул.', 'Из другой пожелали здоровья.'], ['Drilled two holes in the ice.', 'Coughed into one.', 'The other said bless you.']],
 ]
-export function fieldSlip(g, season, seated = false, recording = false) {
+export function fieldSlip(g, season, seated = false, recording = false, chipped = false) {
   g.fillStyle = paper
   g.fillRect(0, 0, 900, 600)
   g.fillStyle = '#476e8038'
@@ -106,10 +107,14 @@ export function fieldSlip(g, season, seated = false, recording = false) {
   g.fillText(tr('ВТ   /   ЖУРНАЛ ВЫЗОВОВ', 'TUE   /   CALL LOG'), 101, 105)
   g.fillStyle = ink
   g.font = 'italic 52px Georgia, serif'
-  const note = recording ? [
+  const note = recording && chipped ? [
     tr('Карьер «Ровное». Смена № 7.', 'Rovnoye quarry. Shift seven.'),
     tr('Из гранита вынули образец.', 'They took a sample of granite.'),
     tr('Мой почерк. Изнутри.', 'My handwriting. On the inside.'),
+  ] : recording ? [
+    tr('Карьер «Ровное». Смена № 7.', 'Rovnoye quarry. Shift seven.'),
+    tr('Часы пошли назад.', 'Clock running backwards.'),
+    tr('Опоздал на час раньше.', 'I was late an hour early.'),
   ] : seated ? [
     tr('В 7:20 звонил стул.', 'A chair rang at 7:20.'),
     tr('Спрашивал вас по росту.', 'Asked for you by height.'),
@@ -138,7 +143,7 @@ export function pickerView(scene, ground, prepare) {
     back.colorSpace = T.SRGBColorSpace
     back.anisotropy = 4
     paint = (...args) => {
-      fieldSlip(slip.getContext('2d'), args[0], args[3], args[4])
+      fieldSlip(slip.getContext('2d'), args[0], args[3], args[4], args[5])
       back.needsUpdate = true
       exchangeFace(canvas.getContext('2d'), ...args)
       map.needsUpdate = true
@@ -180,10 +185,11 @@ export function pickerView(scene, ground, prepare) {
     man.userData.pose(pose.time, pose.interest, pose.point, !!item, pose.speaking)
     post.position.set(at.board.x, ground(at.board.x, at.board.z), at.board.z)
     post.rotation.y = at.yaw
-    const key = [s.season, s.timeOfDay, s.weather, item, s.foldOn, s.surveyOn, english].join()
+    const chipped = !!(s.discoveries & (clues.left | clues.right))
+    const key = [s.season, s.timeOfDay, s.weather, item, s.foldOn, s.surveyOn, chipped, english].join()
     if (stamp !== key) {
       stamp = key
-      paint(s.season, item, groups(s), s.foldOn, s.surveyOn)
+      paint(s.season, item, groups(s), s.foldOn, s.surveyOn, chipped)
     }
   }
 }

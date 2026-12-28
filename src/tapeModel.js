@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { merge, part } from './foodParts.js'
 import { late } from './liquid.js'
 import { fitIds } from './fitPlan.js'
-import { signalAngle, signalColor } from './receiverSignal.js'
+import { signalAngle, signalColor, signalLevel } from './receiverSignal.js'
 import { plain } from './foodParts.js'
 import { partShape } from './partModel.js'
 import { cassettes, playing, side, swapping } from './tapePlan.js'
@@ -194,7 +194,7 @@ export function innards(deck) {
   const t = deck.swap > 0 ? swapping - deck.swap : Infinity
   return { open: t === Infinity ? 0 : smooth(t, 0.38, 0.62) * (1 - smooth(t, 1.9, 2.1)), inside: t < 0.8 ? deck.old ?? deck.tape : t < 1.6 ? null : deck.tape, down: deck.on && t > 2.58, travel: deck.on ? smooth(t, 2.5, 2.58) : 0, runs: playing(deck),
     fit: deck.fit ?? null, ...(deck.air?.line && deck.shimmer != null && { shimmer: deck.shimmer }),
-    eye: deck.air ? 0.12 + 0.88 * Math.sqrt(max(...Object.values(deck.air))) : 0 }
+    eye: deck.air ? 0.12 + 0.88 * Math.sqrt(signalLevel(deck)) : 0 }
 }
 
 // Both faces use the same material. During reception only the rim picks up

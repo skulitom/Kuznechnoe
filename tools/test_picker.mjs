@@ -150,7 +150,8 @@ test('the two specimens and the changed field slip read in both languages', () =
   for (let i = 0; i < 2; i++) {
     for (const id of [hookId, wireId]) for (const on of [true, false]) exchangeFace(g, 1, id, [1, 1, 1], on)
     fieldSlip(g, 1, true)
-    fieldSlip(g, 1, true, true)
+    assert.match(fieldSlip(g, 1, true, true), /Часы пошли назад|Clock running backwards/)
+    assert.match(fieldSlip(g, 1, true, true, true), /образец|sample of granite/)
     toggleLanguage()
   }
   for (const word of ['ГРИБ СИДЯЧИЙ', 'BACKWARDS MOREL', 'ДОЖДЕВИК ПАРНЫЙ', 'A chair rang at 7:20.', 'В 7:20 звонил стул.', 'Rovnoye quarry. Shift seven.', 'Карьер «Ровное». Смена № 7.'])

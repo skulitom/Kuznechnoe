@@ -267,7 +267,9 @@ export function carried(s, bag, settle = true) {
     // With a part in it, it is something else.
     const tool = id === deckId && toolOf(id, s.deck?.fit)
     all.push({ ...foodItem(id, bag), held: s.food === id, ...tool && { name: tr(...tool.name) },
-      ...tool?.far && { shape: Radio, use: tr('Остановите кассету и слушайте.', 'Stop the tape and listen.') } })
+      ...tool?.far && { shape: Radio, use: bag.knows?.('signal')
+        ? tr('Когда лента стоит, глазок показывает силу сигнала.', 'With the tape stopped, the lamp shows signal strength.')
+        : tr('Красный огонёк у клавиш. Рядом ещё один глазок, зелёный.', 'A red light by the keys. A second eye in green.') } })
   }
   // Preserve the identity of each empty, including bottles of different
   // drinks. Capacity and key assignment still count just the one slot.

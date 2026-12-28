@@ -6615,7 +6615,7 @@ async function start(resumeView) {
         kitchen: kitchen.status(),
         tea: tea.status(),
         music: music.status(),
-        ...(s.dutyLine && { line: { group: s.dutyLine.group, left: s.dutyLine.left, hour: s.dutyLine.hour } }),
+        ...(s.dutyLine && { line: { group: s.dutyLine.group, left: s.dutyLine.left, hour: s.dutyLine.hour, lamps: s.dutyLine.lamps } }),
         fort: fort.status(),
         water: plumbing.status(),
         household: fixtures.row(),

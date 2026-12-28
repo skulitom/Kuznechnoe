@@ -10,6 +10,13 @@ const ink = sweep.map(color => '#' + color.getHexString())
 export const signalColor = turn => sweep[Math.floor(turn * sweep.length) % sweep.length]
 export const signalAngle = step => -2 * Math.PI * step / sweep.length
 
+// Near the telephone the carrier alone can peg the meter. During a
+// transmission give the pauses as much room as the pips, even on mute.
+export function signalLevel(deck) {
+  const a = deck.air
+  return !a ? 0 : deck.answering ? a.line || 0 : Math.max(a.line || 0, a.call || 0, a.stone || 0, a.bin || 0)
+}
+
 // Line identity survives the gaps between pips. The normal range readings
 // can be strong even in complete silence, so they never trigger a sweep.
 export function receiverSignal(reduced) {
@@ -32,7 +39,7 @@ export function receiverMeter(meter) {
   let lastBars = -1, lastStep
   return s => {
     const air = s.mode === 'walk' && s.deck?.receiver && s.deck.air
-    const bars = air ? Math.ceil(4 * Math.sqrt(Math.max(air.line || 0, air.call || 0, air.stone || 0, air.bin || 0))) : -1
+    const bars = air ? Math.ceil(4 * Math.sqrt(signalLevel(s.deck))) : -1
     const step = air?.line ? s.deck.shimmer : undefined
     if (bars === lastBars && step === lastStep) return
     lastBars = bars

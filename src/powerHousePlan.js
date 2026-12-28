@@ -219,8 +219,11 @@ const moving = ['dutyPhoneSwing', 'dutyDialSwing', 'dutyPhoneOpen', 'dutyDialOpe
 // With an aerial listening beside the telephone the line is not dead, and whoever lifts the receiver
 // is heard. Nobody speaks. There are short tones in three groups, over and over: as many as the
 // number of the season, of the time of day and of the weather that somebody has chosen.
-const beside = 4, atPhone = p => hypot(p.x - phoneAt.x, p.z - phoneAt.z) < 3.2
-export const onLine = s => !!s.deck?.air && hypot(s.deck.x - phoneAt.x, s.deck.z - phoneAt.z) < beside && Math.abs(s.deck.y - phoneAt.y) < 2.5
+const beside = 4
+const atPhone = p => hypot(p.x - phoneAt.x, p.z - phoneAt.z) < 3.2 && inDutyRoom(p.x, p.z)
+export const onLine = s => !!s.deck?.air && hypot(s.deck.x - phoneAt.x, s.deck.z - phoneAt.z) < beside &&
+  Math.abs(s.deck.y - phoneAt.y) < 2.5 && inDutyRoom(s.deck.x, s.deck.z)
+export const lampBanks = [4, periods.length, skies.length]
 export const groups = s => [s.season + 1, max(0, periods.indexOf(s.timeOfDay)) + 1, max(0, skies.indexOf(s.weather)) + 1]
 // Return true in the gap after the last group.
 export function stepTones(s, line, dt, sound, at) {
@@ -228,11 +231,21 @@ export function stepTones(s, line, dt, sound, at) {
   if ((line.wait -= dt) > 0) return
   if (line.left > 0) {
     sound('pip', at)
+    // Count what actually sounded. Leave the three banks lit in the
+    // pause between answers, including the changed middle group.
+    if (!line.lamps || line.restart) {
+      line.lamps = [0, 0, 0]
+      line.restart = false
+    }
+    line.lamps[line.group]++
     line.lit = 0.2
     line.left--
     line.wait += 0.42
   } else {
-    if (++line.group === 3) return true
+    if (++line.group === 3) {
+      line.restart = true
+      return true
+    }
     line.left = line.hour && line.group === 1 ? periods.indexOf(line.hour) + 1 : (line.tones ?? groups(s))[line.group]
     line.wait += line.group ? 0.9 : 2.4
   }
@@ -247,12 +260,17 @@ function speak(s, dt, sound, dial) {
   }
   s.dutyCall = 0
   const line = s.dutyLine
+  if (line.group === -1) line.local = atPhone(s)
+  else if (line.local && !atPhone(s)) line.local = false
   if (!stepTones(s, line, dt, sound, phoneAt)) return
+  if (line.local) line.listened = true
   line.group = -1
   if (!line.tones) return
-  if (!line.hour) line.hour = line.tones[1] === 1 ? 'night' : 'morning'
-  else {
-    if (atPhone(s)) s.lastCall = line.tones
+  if (!line.hour) {
+    line.firstLocal = line.local
+    line.hour = line.tones[1] === 1 ? 'night' : 'morning'
+  } else {
+    if (line.firstLocal && line.local) s.lastCall = line.tones
     delete line.hour
     line.tones = null
   }
@@ -260,6 +278,7 @@ function speak(s, dt, sound, dial) {
 // The dial runs round by itself and stops. Whoever leaves puts the receiver down.
 export function advanceHouse(s, dt, reduced, friends = [], sound = () => {}, dial) {
   const before = moving.map(key => s[key]).join(), hour = s.dutyLine?.hour, busy = s.dutyLine?.full
+  const lit = s.dutyLine?.lit > 0
   if (s.dutyPhoneOpen && ![s, ...friends].some(atPhone)) s.dutyPhoneOpen = false
   if (!s.dutyPhoneOpen) s.dutyDialOpen = s.dutyDialled = false
   const go = (key, open, rate) => {
@@ -273,7 +292,8 @@ export function advanceHouse(s, dt, reduced, friends = [], sound = () => {}, dia
   if (s.dutyDialSwing === 1) { s.dutyDialOpen = false; s.dutyDialled = true; s.dutyCall = ringing }
   speak(s, dt, sound, dial)
   if (s.dutyCall) s.dutyCall = s.dutyPhoneOpen ? max(0, s.dutyCall - dt) : 0
-  return before !== moving.map(key => s[key]).join() || hour !== s.dutyLine?.hour || busy !== s.dutyLine?.full
+  return before !== moving.map(key => s[key]).join() || hour !== s.dutyLine?.hour || busy !== s.dutyLine?.full ||
+    lit !== (s.dutyLine?.lit > 0)
 }
 // How far round the dial is while three figures are dialled: up to the stop and back, slower.
 export const figures = [7, 3, 9]

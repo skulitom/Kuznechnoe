@@ -3,6 +3,7 @@ import { breakfastDishes } from './teaPlan.js'
 
 export const knownActions = [
   'dial-hour', 'dial-sky', 'dial-leaf', 'dial-year', 'west-gate',
+  'signal', 'three-banks', 'return-call', 'dawn-call',
   'tuned', 'addressed', 'pinned-date', 'hook-knot', 'wire-stamp', 'line-tag', 'mail-clock',
   'outbound', 'return', 'wagon-leaf', 'sample', 'spill', 'blank-granite', 'blank-press', 'ivory-mark', 'balance-mark', 'wagon-mark', 'proof-clock', 'spare-place', 'quiet-room',
   'carbon-door', 'samovar', 'tea-lift', 'class-seat', 'zero-load', 'seat-ride', 'granite', 'ink-ride', 'granite-run', 'day-press', 'measured', 'soft-step', 'sight-step', 'direct-line',

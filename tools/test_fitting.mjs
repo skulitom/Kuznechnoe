@@ -107,7 +107,7 @@ test('the hands take the old part out first', () => {
 // ----- The telephone -----
 function call(more = {}, time = 30, dial, watch = () => {}) {
   const lit = []
-  const s = { mode: 'walk', x: phoneAt.x, z: phoneAt.z + 0.8, season: 1, timeOfDay: 'evening', weather: 'rain', dutyPhoneOpen: true, deck: { x: phoneAt.x + 1, y: phoneAt.y, z: phoneAt.z, air: { call: 0 } }, ...more }, heard = []
+  const s = { mode: 'walk', x: phoneAt.x, z: phoneAt.z - 0.8, season: 1, timeOfDay: 'evening', weather: 'rain', dutyPhoneOpen: true, deck: { x: phoneAt.x + 1, y: phoneAt.y, z: phoneAt.z, air: { call: 0 } }, ...more }, heard = []
   for (let t = 0; t < time; t += 0.05) {
     const changed = advanceHouse(s, 0.05, false, [], kind => heard.push([kind, t]), dial)
     watch(s, changed)
@@ -194,6 +194,47 @@ test('a friend can keep the line open without bringing the tones home to a dista
   }
   assert.ok(changed && s.dutyPhoneOpen && !s.dutyLine.hour)
   assert.equal(s.lastCall, undefined)
+})
+test('the wall lamps count the transmitted pips, clear on hang-up and stay out of Explore', () => {
+  const group = new Group(), tick = clockHands(group), lights = group.children[1], sets = []
+  const { s } = call({}, 23, sockets.length, (s, changed) => {
+    if (!changed) return
+    tick(s)
+    const row = s.dutyLine?.lamps
+    if (!row) return
+    assert.equal(lights.count, row[0] + row[1] + row[2])
+    assert.ok(lights.visible)
+    if (s.dutyLine.group === 2 && !s.dutyLine.left && s.dutyLine.lit > 0) sets.push(row.slice())
+  })
+  assert.deepEqual(sets, [[2, 3, 3], [2, 1, 3]])
+  useHouse(s, { act: 'hang' })
+  advanceHouse(s, .05, false)
+  tick(s)
+  assert.ok(!lights.visible)
+  play('explore')
+  const quiet = new Group()
+  clockHands(quiet)(s)
+  assert.equal(quiet.children.length, 1)
+  play('tuesday')
+})
+
+test('a friend in the room can keep the line open, but a passerby or late arrival misses the echo', () => {
+  const street = phoneAt.z + 1.8
+  const { s } = call({ z: street }, 0)
+  for (let i = 0; i < 500; i++) {
+    if (s.dutyLine?.hour) s.z = phoneAt.z - .8
+    advanceHouse(s, .05, false, [phoneAt], undefined, sockets.length)
+  }
+  assert.ok(s.dutyLine?.listened)
+  assert.ok(!s.dutyLine.firstLocal)
+  assert.equal(s.lastCall, undefined)
+  s.deck.z = street
+  assert.ok(!onLine(s))
+  advanceHouse(s, .05, false, [phoneAt], undefined, sockets.length)
+  assert.equal(s.dutyLine, undefined)
+  s.z = street
+  advanceHouse(s, .05, false)
+  assert.ok(!s.dutyPhoneOpen)
 })
 function listen(seconds = 24) {
   const { s } = call({}, 0), heard = [], lit = []

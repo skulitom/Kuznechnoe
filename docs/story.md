@@ -695,6 +695,10 @@ He classifies a hook as a Backwards Morel. With either yard tool he can point to
 After someone switches on the pearl, show him the same thing again. This time he points at you.
 He may know exactly what is going on. He may have found a new specimen.
 
+Check the back of his exchange. With the quarry recorder running he complains of being late
+an hour early. Only after a real cut at the scales can his log mention the sample. On the front,
+watch the three rows of bulbs. Try changing just one setting on the Forecast near his post.
+
 ### Tomorrow's Forecast
 
 Follow the handset signs from the buzzer gate through the corridor to the old telephone.
@@ -946,21 +950,30 @@ be made again. The longer return call below can ring the ivory set on ordinary m
 
 **Playable, optional.** Fit a ferrite rod or copper coil to the cassette player. In Inspect the receiver
 can be attached to a worn backpack, leaving both hands free. Tapes can still be swapped and played.
-For the experiment, let the receiver listen near the powered telephone with the tape stopped.
-Lift the handset. Three groups of tones describe
-the season, hour and weather. With all three controls available, stay for the second answer.
+Attaching it earns a note about the strap. The green eye gets a separate observation when it
+actually picks up a signal. Stop the tape. Follow the stronger light to the powered telephone.
+The ferrite aerial hears it from much farther away if you turn and face it.
+
+Lift the black handset with the receiver in the room. A plate below the clock counts each
+group of tones as it sounds. The spaces between them are visible even at full reception.
+Four sockets, four more, six. They match Stepan’s exchange. The first group follows the season,
+the second follows the hour and the last follows the weather. With all three controls available,
+stay for the second answer.
 
 Watch the wall clock. If the call began in the morning, the answer comes at night. Otherwise it comes
 in the morning. The light outside the window hasn't changed.
 
-Go home and sleep. At dawn listen to the fitted player at the desk. Its lamp and sound give the
-original counts once, even if the sky has since changed. This echo is local to the session. Reloading
-loses it. Moving the player, leaving or starting a tape can cut it short.
+Anyone in the room who heard both complete sets can bring the first answer home. Go to sleep.
+At dawn approach the fitted player on the cactus room desk. If someone kept the set on their
+strap overnight it answers as the listener gets up beside it. Its lamp and sound give the original
+counts once, even if the sky has since changed. Only the complete echo earns the last note.
+This echo is local to the session. Reloading loses it. Taking the set off the desk, leaving
+earshot or starting a tape can cut it short. A missed call can be tried again.
 
 Hanging up early is a valid way to leave the scene. Nobody has to agree on what answered. The line goes quiet.
 The boundary stays put and there is still a town to go walking in.
 
-[Handset](../src/powerHousePlan.js) · [Deck](../src/tapePlay.js) · [Fittings test](../tools/test_fitting.mjs) · [Backpack test](../tools/test_mounted_receiver.py)
+[Handset](../src/powerHousePlan.js) · [Deck](../src/tapePlay.js) · [Fittings test](../tools/test_fitting.mjs) · [Return call](../tools/test_return_call.py) · [Backpack test](../tools/test_mounted_receiver.py)
 
 ## Where you leave it
 
