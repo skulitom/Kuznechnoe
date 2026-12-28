@@ -12,21 +12,24 @@ import { drawGear } from './previewGear.js'
 function section(draw, kit) {
   const points = [], normals = [], indices = [], colours = [], clips = []
   const point = new T.Vector3(), paint = new T.Color()
-  function add(shape, color, x = 0, y = 0, z = 0, rz = 0, rx = 0, ry = 0) {
+  function add(shape, color, x = 0, y = 0, z = 0, rz = 0, rx = 0, ry = 0, scale = 1) {
     const matrix = new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, rz)).setPosition(x, y, z)
+    if (scale !== 1) matrix.scale(point.setScalar(scale))
     const varied = typeof color === 'function'
-    if (!varied) paint.setHex(color)
+    if (color != null && !varied) paint.setHex(color)
     const { index, attributes } = shape
     // Preserve smooth normals across the rounded fabric and hard edges on
     // tools. A shared vertex is transformed and stored only once.
     const base = points.length / 3
-    for (let i = 0; i < index.count; i++) indices.push(base + index.getX(i))
+    if (index) for (let i = 0; i < index.count; i++) indices.push(base + index.getX(i))
+    else for (let i = 0; i < attributes.position.count; i++) indices.push(base + i)
     for (let i = 0; i < attributes.position.count; i++) {
       point.fromBufferAttribute(attributes.position, i).applyMatrix4(matrix)
       points.push(point.x, point.y, point.z)
       point.fromBufferAttribute(attributes.normal, i).transformDirection(matrix)
       normals.push(point.x, point.y, point.z)
       if (varied) paint.setHex(color(i))
+      else if (color == null) paint.fromBufferAttribute(attributes.color, i)
       colours.push(paint.r, paint.g, paint.b)
     }
   }
@@ -324,7 +327,7 @@ export function dressedWalker(initial) {
     face(kit, [slot, pose.helmet, pose.hat])
     body(kit, [slot, kit.coat, pose.top, kit.gloves, kit.bareHands])
     legs(kit, [pose.bottom, kit.pair, kit.padded, kit.gaiters])
-    gear(kit, [kit.gear, pose.pack, pose.torch, kit.receiver, kit.held, pose.way, pose.can, pose.finds])
+    gear(kit, [slot, kit.gear, pose.pack, pose.torch, kit.receiver, kit.held, pose.way, pose.can, pose.finds])
   }
   update(initial)
   return {

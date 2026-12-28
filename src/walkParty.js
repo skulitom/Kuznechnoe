@@ -7,6 +7,7 @@ import { cleanWords, readName, writeName } from './names.js'
 import { bounds } from './walk.js'
 import { longestCut } from './powerCut.js'
 import { baseLayers, bottomIds, topIds } from './garments.js'
+import { apparelIds } from './apparel.js'
 import { isHat } from './hats.js'
 import { readHelmet } from './powerHousePlan.js'
 import { readScreen } from './screenPlan.js'
@@ -124,6 +125,7 @@ const ups = [...greetings, 'hand', 'belay', 'tied']
 const held = s => ({
   ...(s.lens && { lens: true, ...(s.binoculars && { looking: true }) }),
   ...(s.snowball && { snowball: true }),
+  ...(s.apparel && { apparel: apparelIds.indexOf(s.apparel) }),
   ...(s.rocket && { rocket: true }),
   ...(s.sparkler && { sparkTime: round(s.sparkTime || 0), ...(s.reaching && { stroke: s.stroke }) }),
   ...(s.can && { can: canIds.indexOf(s.can), ...(s.spraying && { spray: round(s.spraying) }) }),
@@ -295,6 +297,8 @@ export function readPosition(raw, short, relayed = false) {
       pose.eating = true
       if (p.more === true) pose.more = true
     }
+  } else if (Number.isInteger(p.apparel) && apparelIds[p.apparel]) {
+    pose.apparel = apparelIds[p.apparel]
   } else if (inside(p.sparkTime, 0, sparkLife)) {
     pose.sparkler = true
     pose.sparkTime = p.sparkTime
@@ -392,7 +396,7 @@ export function passOn(raw, pose = readPosition(raw)) {
   if (tapes) out.eating = true
   if (breakfastDay) out.b = breakfastDay * 4 + breakfast
   if (warm) out.w = 1
-  for (const key of ['can', 'cracker', 'finds', 'food', 'line', 'use', 'cycle', 'top', 'bottom']) if (key in out) out[key] = sent[key]
+  for (const key of ['can', 'cracker', 'finds', 'food', 'apparel', 'line', 'use', 'cycle', 'top', 'bottom']) if (key in out) out[key] = sent[key]
   if (pose.pot) {
     out.pot = sent.pot
     if (pose.pot.ready) out.ready = true
@@ -403,7 +407,7 @@ export function passOn(raw, pose = readPosition(raw)) {
 // Compare validated poses only. A continuous change in aim, position,
 // crouch depth or a burning fuse must not consume the extra action packet.
 const actionKeys = ['jumping', 'onShoulders', 'swimming', 'climbing', 'lying', 'woken', 'ride', 'heels', 'disc', 'lean',
-  'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'line', 'fish',
+  'lens', 'looking', 'snowball', 'rocket', 'can', 'cracker', 'lit', 'finds', 'food', 'apparel', 'line', 'fish',
   'eating', 'left', 'tapes', 'roasting', 'blowing', 'sparkler', 'reaching', 'pet', 'pack', 'receiver', 'watchTier', 'dial', 'up', 'upTo', 'hold', 'torch',
   'canvas', 'top', 'bottom', 'hat', 'helmet', 'packedHelmet', 'pc', 'hid', 'sore', 'busy', 'breakfast', 'breakfastDay', 'warm']
 function changedAction(a, b) {

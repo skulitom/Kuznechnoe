@@ -91,6 +91,10 @@
 #belt button > svg {
   margin-top: 3px;
 }
+#belt .garmentArt, #bagButton .garmentArt {
+  width: 26px;
+  height: 26px;
+}
 #belt b {
   font-size: 13px;
   font-weight: 660;

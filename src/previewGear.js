@@ -1,4 +1,6 @@
 import { PlaneGeometry, RingGeometry } from 'three'
+import { isApparel } from './apparel.js'
+import { apparelGeometry } from './apparelModel.js'
 import { isPaper } from './paperPlan.js'
 import { paperCut, paperStock } from './paperStock.js'
 
@@ -184,7 +186,7 @@ function backpack(p, receiver) {
   }
 }
 
-export function drawGear(part, { pose, gear, held, receiver }) {
+export function drawGear(part, { pose, gear, held, receiver, slot }) {
   function clipped(id, x, y, z) {
     if (!id || id === held) return
     part.mark(id)
@@ -214,5 +216,7 @@ export function drawGear(part, { pose, gear, held, receiver }) {
   if (pose.torch) drawTool(part, 'light', -.31, .80, -.16, pose)
   else clipped(gear.light, -.16, 1.248, -.156)
   if (isPaper(held)) drawSheet(part, held)
+  // The same folded piece, turned outward under the lowered hand's thumb.
+  else if (isApparel(held)) part.add(apparelGeometry(held, slot), null, .184, .738, -.165, Math.PI, 1.42, 0, .8)
   else if (held && !(held === 'light' && pose.torch)) drawTool(part, held, .31, .80, -.16, pose)
 }

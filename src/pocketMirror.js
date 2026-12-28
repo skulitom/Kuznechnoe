@@ -1,3 +1,4 @@
+import { apparelName, isApparel } from './apparel.js'
 import { tokenArt } from './collection.js'
 import { craftArt } from './craftArt.js'
 import { craftStep, projectIds } from './craftPlan.js'
@@ -16,7 +17,7 @@ import { equipmentPortrait, garmentArt } from './equipmentPortrait.js'
 import { heldBy } from './fortPlan.js'
 import { story } from './gameMode.js'
 import { allGarments, garments, outfitIds, wornGarment } from './garments.js'
-import { hatColor, hatIds, hatNames, hatNotes, wornHat } from './hats.js'
+import { hatColor, hatIds, hatNotes, wornHat } from './hats.js'
 import { baseResistance, outdoorMinimum, resistance, resistanceNote, sprintPenalty } from './resistance.js'
 import { carried, titleOf } from './items.js'
 import { deckId } from './tapeList.js'
@@ -25,7 +26,7 @@ import { packedGear, space } from './lostPlan.js'
 import { jacketColor } from './partyPlayers.js'
 import { heldHelmet, helmets } from './powerHousePlan.js'
 import { layTime, smartTime } from './remedy.js'
-import { canChangeShoes, layerNames, layerNotes, linedName, shoeNames, shoeNotes, shoeRack, starterPairs } from './shoes.js'
+import { canChangeShoes, layerNotes, shoeNames, shoeNotes, shoeRack, starterPairs } from './shoes.js'
 
 export const mirrorTitle = () => tr('Зеркальце', 'Pocket mirror')
 
@@ -234,8 +235,8 @@ function gearArt(helmet, shoes) {
 }
 
 const basic = {
-  starterGloves: [['Шерстяные перчатки', 'Wool gloves'], ['Мягкая шерсть, полосатые манжеты.', 'Soft wool with striped cuffs.']],
-  starterBoots: [['Коричневые ботинки', 'Brown boots'], shoeNotes.street],
+  starterGloves: [apparelName('starterGloves'), ['Мягкая шерсть, полосатые манжеты.', 'Soft wool with striped cuffs.']],
+  starterBoots: [apparelName('starterBoots'), shoeNotes.street],
   token: [['Шахтёрский жетон', 'Miner’s token'], ['Латунь · 7–20', 'Brass · 7–20']],
   watch: [['Наручные часы', 'Wristwatch'], ['Показывают время.', 'Shows the current time.']],
   light: [['Фонарик', 'Flashlight'], ['Светит, пока закреплён на куртке. Нажмите F.', 'Clip to your jacket and press F to use.']],
@@ -243,8 +244,8 @@ const basic = {
   backpack: [['Рюкзак', 'Backpack'], ['В рюкзаке ещё десять мест для вещей.', 'Your backpack adds ten spaces for items.']],
 }
 const lined = (id, bag) => id === 'coat' && bag?.fitted('coat')
-const gearName = (id, bag) => lined(id, bag) ? tr(...linedName) : tr(...(allGarments[id]?.name ?? craftStep(id, bag?.craftGrade?.(id))?.name ?? basic[id]?.[0] ?? layerNames[id] ?? shoeNames[id] ?? hatNames[id]))
-export const inspectionName = id => allGarments[id] || basic[id] || layerNames[id] || shoeNames[id] ? gearName(id) : titleOf(id)
+const gearName = (id, bag) => tr(...(apparelName(id, bag) ?? craftStep(id, bag?.craftGrade?.(id))?.name ?? basic[id][0]))
+export const inspectionName = id => isApparel(id) || basic[id] ? gearName(id) : titleOf(id)
 function gearNote(id, bag) {
   if (allGarments[id]) return story() && garments[id] ? tr(...resistanceNote(id)) : ''
   if (id === 'helmet' && story()) return tr('Смягчает удары камней и защищает от ошеломления.', 'Cushions falling rocks and keeps you from getting dazed.')
@@ -261,7 +262,7 @@ export function gearCells(s, bag, slot) {
   return packedGear(s, bag).map(entry => {
     const { id, wear } = entry
     const art = id === 'token' ? tokenArt : lightArt(id, bag) || garmentArt(id, slot, bag.hasLayer(id)) || gearArt(helmets[s.packedHelmet - 1], id)(wear)
-    const item = { ...entry, name: gearName(id, bag), use: gearNote(id, bag), art }
+    const item = { ...entry, name: gearName(id, bag), use: gearNote(id, bag), art, key: bag.slotFor(id), held: id === s.apparel }
     return { ...item, items: [item] }
   })
 }
@@ -365,8 +366,8 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
       ${rows.map(([id, shape, place, item, note, actions = '', picture, tool]) =>
         `<details class="mirrorWear" name="mirror" data-wear="${id}">
           <summary class="${item ? 'worn' : 'vacant'}" ${tool ? `data-equipped="${tool}"` : ''}
-            ${tool && bag.slotFor(tool) ? `data-key="${bag.slotFor(tool)}"` : ''} aria-label="${place} · ${item || empty}" title="${item || empty}">
-            ${tool && bag.slotFor(tool) ? `<kbd class="hotkey">${bag.slotFor(tool)}</kbd>` : ''}
+            ${tool && !isApparel(tool) && bag.slotFor(tool) ? `data-key="${bag.slotFor(tool)}"` : ''} aria-label="${place} · ${item || empty}" title="${item || empty}">
+            ${tool && !isApparel(tool) && bag.slotFor(tool) ? `<kbd class="hotkey">${bag.slotFor(tool)}</kbd>` : ''}
             <span>${place}</span>${item ? picture || draw(id) : icon(shape, 28)}<b>${item || empty}</b>
             ${item ? icon(Check, 12) : ''}
           </summary>

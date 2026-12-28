@@ -16,7 +16,7 @@ function pack(t, data = {}) {
   const s = { mode: 'walk', planted: [] }
   const cells = bag => {
     const worn = Object.values(bag.wornTools())
-    const list = pockets(s, bag).filter(item => !worn.includes(item.id)).concat(gearCells(s, bag, 0))
+    const list = pockets(s, bag).filter(item => !item.wear && !worn.includes(item.id)).concat(gearCells(s, bag, 0))
     return inventoryGrid(list, space(bag), bag).map(item => item?.slot ?? null)
   }
   return { s, cells, load }
@@ -74,7 +74,7 @@ test('both starter pieces stow before a shop visit and survive reload and midnig
   assert.equal(saved.bottom, 'baseBottom')
   assert.equal(saved.state().wardrobe, undefined)
   assert.equal(cells(saved)[6], 'starterJacket')
-  assert.equal(saved.itemAt('7'), undefined)
+  assert.equal(saved.itemAt('7'), 'starterJacket')
   assert.equal(cells(saved)[19], 'starterTrousers')
   saved.nextDay()
   const again = load()
@@ -99,7 +99,7 @@ for (const mode of ['tuesday', 'explore']) {
       assert.equal(changeWear(s, bag, place, null), false)
       bag.moveCells([id, at])
       assert.equal(cells(bag).filter(item => item === id).length, 1)
-      assert.equal(bag.slotFor(id), undefined)
+      assert.equal(bag.slotFor(id), at === 7 ? '8' : undefined)
     }
     const again = load()
     assert.ok(again.bareHands && again.socks)
@@ -119,13 +119,13 @@ for (const mode of ['tuesday', 'explore']) {
   })
 }
 
-test('unworn clothes keep their pocket on reload and swap without taking a hotkey', t => {
+test('unworn clothes keep their quick slot on reload and release it when worn', t => {
   const { s, cells, load } = pack(t, { wardrobe: ['puffer', 'teal', 'jeans'], outfit: { top: 'teal', bottom: 'jeans' } })
   const bag = load()
   assert.ok(changeWear(s, bag, 'legs', null))
   bag.moveCells(['puffer', 19], ['jeans', 5])
   assert.equal(cells(bag)[5], 'jeans')
-  assert.equal(bag.itemAt('6'), undefined)
+  assert.equal(bag.itemAt('6'), 'jeans')
   const again = load()
   assert.equal(cells(again)[19], 'puffer')
   assert.equal(cells(again)[5], 'jeans')

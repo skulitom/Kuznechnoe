@@ -40,6 +40,8 @@ import './together.css'
 import { talking } from './talk.js'
 
 const el = (id) => document.getElementById(id)
+// A quick slot can contain several things. Animate a swap within the slot too.
+const inHand = p => p.food || heldItem(p)
 // Hanging, climbing and cooking come as lists and objects, new ones with every pose.
 const same = (a, b) => a === b || typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b)
 
@@ -698,7 +700,8 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
         if (gap < 400) entry.every += (gap - entry.every) * .12
         entry.steppedAt = now
         entry.moving = 0.64
-        if (old && ((p.lens && !old.lens) || (p.rocket && !old.rocket) || (p.sparkler && !old.sparkler) || (p.snowball && !old.snowball) || (p.can && p.can !== old.can) || (p.cracker && p.cracker !== old.cracker) || (p.finds && p.finds !== old.finds) || (p.food && p.food !== old.food))) {
+        const item = inHand(p)
+        if (old && item && item !== inHand(old)) {
           entry.incoming = 0
           if (!reduced) entry.pickup = .3
         }
@@ -1601,7 +1604,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
       if (s.mode === 'walk') {
         // Looking around doesn't move the feet. Also get jumps and item
         // changes out promptly when already walking, once per simulation frame.
-        const action = actionChanged(s, player, s.finds || s.food || heldItem(s))
+        const action = actionChanged(s, player, inHand(s))
         if (action || s.yaw !== yaw || s.pitch !== pitch || (s.food && s.line?.drifting)) party.moved(action)
         yaw = s.yaw
         pitch = s.pitch

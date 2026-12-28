@@ -111,6 +111,7 @@ function pair(me = {}, other = {}, options = {}) {
 
 test('what is in the two hands decides what E does with a friend', () => {
   assert.equal(pair().pals.target().act, 'five')
+  assert.equal(pair({}, { apparel: 'pompom' }).pals.target(), undefined, 'their hand is full')
   assert.equal(pair({ yaw: 2 }).pals.target(), undefined, 'only somebody in front')
   assert.equal(pair({}, { z: -3.2 }).pals.target(), undefined, 'and close')
   // Someone who has just joined stands a few steps away. E walks up to them.

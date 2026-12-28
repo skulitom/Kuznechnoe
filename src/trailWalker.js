@@ -9,7 +9,7 @@ import { wornHat } from './hats.js'
 import { helmets } from './powerHousePlan.js'
 import { openHand } from './wave.js'
 import { laserMount } from './laserMount.js'
-import { binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, handoffHands, leftPinch, letOpen, rocketHand, sprayHand, teaSteam, tears } from './carryHand.js'
+import { apparelHand, binocularHands, carryHand, crackerHand, findsHand, fishHand, foodHand, handoffHands, leftPinch, letOpen, rocketHand, sprayHand, teaSteam, tears } from './carryHand.js'
 import { handoffEdge, handoffPose } from './handoffMotion.js'
 import { handHeight } from './handoffAim.js'
 import { palHeight, palPush } from './palMotion.js'
@@ -170,7 +170,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   // Made when somebody first points.
   let finger
   let snowball, rocket, wand, spark, binoculars, burnt = 0
-  const bangers = {}, gathered = {}, meals = {}
+  const bangers = {}, gathered = {}, meals = {}, clothes = {}
   const tins = new Map()
   for (const side of [-1, 1]) {
     const arm = group(chest),
@@ -1209,7 +1209,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
   function feel(p, dt, { slot, wave, aim, carrying, now, grasp, strike, still, eye }) {
     moods ??= feelings(slot + 1, reduced)
     // Nobody who moves or looks about is asleep.
-    const doesNow = [p.x, p.z, p.yaw, p.pitch, p.seatYaw, p.busy, p.food, p.sweep].join()
+    const doesNow = [p.x, p.z, p.yaw, p.pitch, p.seatYaw, p.busy, p.food || p.apparel, p.sweep].join()
     idle = doesNow === was ? idle + dt : 0
     was = doesNow
     const yawNow = root.rotation.y + hips.rotation.y + chest.rotation.y + head.rotation.y, pitchNow = chest.rotation.x + head.rotation.x, prone = p.lying || p.swimming && treading < .5
@@ -1430,10 +1430,12 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
     // Turn the back and the arm on the same frame. Nothing stays in a hand
     // that has just thrown it, even if word of that comes later.
     const cord = p.food === sledId
-    const carrying = !exchange && !cycling && !handsFull(doing) && !(flung < swingTime) && !(grasp && p.food === deckId) && !!(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food && !cord && !(rides && isSled(p.food))) && !wave && !p.climbing && !p.swimming
+    const item = p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food || p.apparel
+    const carrying = !!item && !exchange && !cycling && !handsFull(doing) && !(flung < swingTime) && !(grasp && p.food === deckId) &&
+      !cord && !(rides && isSled(p.food)) && !wave && !p.climbing && !p.swimming
     drawn += ((carrying && p.pull || 0) - drawn) * ease(12)
     // The hands need the chest to face ahead. Else the turn goes through the whole back.
-    const busy = !!(exchange || grasp || aim || wave || stoop || cast || p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food || engaged || stretch)
+    const busy = !!(exchange || grasp || aim || wave || stoop || cast || item || engaged || stretch)
     // Look with the eyes first, then the neck and shoulders. Active
     // gestures, aiming and exchanges keep full control of the pose.
     const attentive = !own && !still && (onFeet || now === 'seated') && immersion < .05 &&
@@ -1704,6 +1706,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
             fore.add(palm)
           }
           if (p.food && !meals[p.food]) fore.add(meals[p.food] = shadowed(foodHand(p.food)))
+          if (p.apparel && !clothes[p.apparel]) fore.add(clothes[p.apparel] = shadowed(apparelHand(p.apparel, slot)))
           if (p.food) {
             // A gulp takes a moment, and a new bottle is full at once.
             if (p.food !== previous?.food || p.left > poured || reduced) poured = p.left
@@ -1752,7 +1755,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
             seat(wand)
             spark.update(p.sparkTime, reduced)
           }
-          const cupped = p.snowball ? snowball : p.finds && gathered[p.finds]
+          const cupped = p.snowball ? snowball : p.apparel ? clothes[p.apparel] : p.finds && gathered[p.finds]
           if (previous?.food !== p.food || previous?.finds !== p.finds) raise = held = 0
           // Follow the bite closely, but ease down if a friend stops mid-sip.
           const up = p.food ? meal.raise : p.eating || p.blowing || p.finds === 'leaves' && p.sore === 3 ? 1 : p.finds === 'leaves' ? strike : flicking(p) ? 1 : 0
@@ -1794,6 +1797,7 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
         for (const id in bangers) bangers[id].visible = carrying && p.cracker === id
         for (const id in gathered) gathered[id].visible = carrying && p.finds === id
         for (const id in meals) meals[id].visible = carrying && p.food === id
+        for (const id in clothes) clothes[id].visible = carrying && p.apparel === id
         if (cast) castSnow(p)
         else if (snowball?.visible) drawSnow()
         else if ((flung < swingTime || (drawn > .01 && !p.lens)) && !flicking(p) && !wave && !p.climbing && !p.swimming) throwing(limbs[1])

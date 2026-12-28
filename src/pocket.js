@@ -36,7 +36,8 @@ import { places } from './places.js'
 import { toolClips } from './wornTools.js'
 import { ropeId } from './ropePlan.js'
 import { discId, sledId } from './sledPlan.js'
-import { hatRack, shoeRack, layerRack, liningWire, starterPairs } from './shoes.js'
+import { apparelIds, isApparel } from './apparel.js'
+import { hatRack, shoeRack, liningWire, starterPairs } from './shoes.js'
 import { allGarments, baseLayers, garments, originals, wornGarment } from './garments.js'
 import { noteValues } from './roublePlan.js'
 import { hatForSlot, hatIds, isHat } from './hats.js'
@@ -107,9 +108,8 @@ export const themes = {
 // the mushrooms, fish, radio parts, rare rockets and cassettes, and everything empty.
 export const slotKeys = '1234567890'
 export const slotOf = id => isPaper(id) ? paperSlot(id) : isRest(id) ? 'rests' : isTape(id) ? 'tapes' : isMushroom(id) ? 'mushrooms' : isFish(id) ? 'fish' : isPart(id) ? 'parts' : isRare(id) ? 'rares' : id
-const kept = new Set(['lens', 'rockets', 'sparklers', 'snowball', ...canIds, ...crackerIds, ...findOrder, ...foodIds.map(slotOf), ...paperIds.map(slotOf)])
-const gearSlots = new Set(['helmet', 'watch', 'light', 'backpack', 'token', ...hatIds, ...Object.keys(allGarments),
-  ...Object.values(starterPairs), ...shoeRack.map(p => p.id), ...layerRack.map(p => p.id)])
+const kept = new Set(['lens', 'rockets', 'sparklers', 'snowball', ...canIds, ...crackerIds, ...findOrder, ...foodIds.map(slotOf), ...paperIds.map(slotOf), ...apparelIds])
+const gearSlots = new Set(['helmet', 'watch', 'light', 'backpack', 'token', ...apparelIds])
 const validPlace = (id, pos) => (kept.has(id) || gearSlots.has(id)) && Number.isInteger(pos) && pos >= 0 && pos < 100
 const equipment = new Set(['whistle', 'thermos', rodId, ropeId, sledId, discId])
 const isDigit = digit => typeof digit === 'string' && /^[0-9]$/.test(digit)
@@ -195,6 +195,7 @@ function readPostmarks(data) {
 }
 
 export function heldItem(s) {
+  if (s.apparel) return s.apparel
   if (s.paper) return s.paper
   if (s.can) return s.can
   if (s.cracker) return s.cracker
@@ -295,11 +296,11 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function packHat(id) {
     hats.set(id, (hats.get(id) ?? 0) + 1)
   }
-  function unpackHat(id) {
+  function unpackHat(id, replacement) {
     if (hats.get(id) > 1) hats.set(id, hats.get(id) - 1)
     else {
       hats.delete(id)
-      layout.delete(id)
+      swapCell(hats.has(replacement) ? null : replacement, id)
     }
   }
   function numbers(from) {
@@ -317,8 +318,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   for (const [id, pos] of Object.entries(data.layout ?? {})) {
     if (!validPlace(id, pos) || pos < slotKeys.length && !gearSlots.has(id) ||
         Object.values(slots).includes(slotKeys[pos]) || [...layout.values()].includes(pos)) continue
-    layout.set(id, pos)
-    delete slots[id]
+    // Before clothing could be held, a numbered cell was only a position.
+    if (isApparel(id) && slotKeys[pos]) slots[id] = slotKeys[pos]
+    else {
+      layout.set(id, pos)
+      delete slots[id]
+    }
   }
   let carrying = []
   const owner = digit => Object.keys(slots).find(id => slots[id] === digit)
@@ -376,12 +381,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       const worn = clips.worn()
       for (const id of layout.keys()) {
         if (!gearSlots.has(id)) continue
-        const packed = isHat(id) ? hats.has(id) : id === 'token' ? hasToken && !neural : id === 'helmet' ? state?.packedHelmet : id === 'backpack' ? packedBag :
-          id === 'watch' || id === 'light' ? worn[id] !== id :
-          id === starterPairs.hands ? wornPair('hands') !== id :
-          id === starterPairs.feet ? wornPair('feet') !== id :
-          allGarments[id] ? ownsGarment(id) && wornGarment(outfit, allGarments[id].slot) !== id :
-          layers.has(id) && !wearing.has(id) || pairs.has(id) && shoes !== id
+        const packed = isApparel(id) ? here.includes(id) : id === 'token' ? hasToken && !neural :
+          id === 'helmet' ? state?.packedHelmet : id === 'backpack' ? packedBag : worn[id] !== id
         if (!packed) moved = layout.delete(id)
       }
     }
@@ -418,7 +419,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
         if (displaced) delete slots[displaced]
         for (const item of Object.keys(chosen)) if (chosen[item] === digit) delete chosen[item]
       }
-      if (digit && !gearSlots.has(id)) slots[id] = chosen[id] = digit
+      if (digit && kept.has(id)) slots[id] = chosen[id] = digit
       else layout.set(id, pos)
     }
     save()
@@ -960,8 +961,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   // A swap from a menu or the shop uses the same pocket as a drag.
   function swapCell(before, id) {
-    const pos = layout.get(id)
+    const pos = layout.get(id), key = slots[id]
     if (layout.delete(id) && before) layout.set(before, pos)
+    if (key) {
+      delete slots[id]
+      if (before) slots[before] = key
+    }
   }
   function wearGarment(part, id) {
     if (part !== 'top' && part !== 'bottom') return false
@@ -1556,7 +1561,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     wearHat(id) {
       const previous = onHead()
       if (previous === id || id !== null && !hats.has(id)) return false
-      if (id) unpackHat(id)
+      if (id) unpackHat(id, previous)
       if (previous) packHat(previous)
       hat = id
       save()
@@ -2181,7 +2186,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     toggleLayer(id) {
       if (!story() || !layers.has(id)) return false
       if (id === 'hands') return wearPair('hands', wearing.has(id) ? null : id)
-      if (!wearing.delete(id)) wearing.add(id)
+      if (!wearing.delete(id)) {
+        swapCell(null, id)
+        wearing.add(id)
+      }
       save()
       return true
     },

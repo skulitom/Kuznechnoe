@@ -1,11 +1,11 @@
 import { Hook, Spool } from './strandIcons.js'
 import { folderName, paperNames } from './paperPlan.js'
-import { FileText, BoomBox, CloudSun, MapPinned, Radio, CassetteTape, CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
+import { Footprints, Hand, HardHat, Shirt, ShieldCheck, FileText, BoomBox, CloudSun, MapPinned, Radio, CassetteTape, CircuitBoard, FishingRod, Apple, Bean, Carrot, Coffee, CookingPot, EggFried, Fish, Nut, Salad, Soup, Volleyball, Wheat, Send, NotebookText, Disc3, Bell, Tornado, Droplets, CircleDashed, Lollipop, CakeSlice, Binoculars, Bomb, Candy, Cherry, Cookie, Croissant, CupSoda, Flame, Flower, Grape, Ham, IceCreamCone, Leaf, Megaphone, Milk, PartyPopper, Rocket, Trash2, Snowflake, Sparkles, SprayCan, FlameKindling } from 'lucide'
 import { crackerIds, crackerKinds } from './crackerPlan.js'
 import { treats } from './cookPlan.js'
 import { food, isDish, isRest, keeps, left } from './foodPlan.js'
 import { findOrder, isFind, mouthful } from './foragePlan.js'
-import { hatNames } from './hats.js'
+import { apparelName, packedApparel } from './apparel.js'
 import { story } from './gameMode.js'
 import { recoveryNote } from './provisions.js'
 import { Mushroom } from './mushroomIcon.js'
@@ -172,7 +172,7 @@ const tastes = {
   pepper: ['Хрустит! А можно начинить рисом на кухне', 'Crunchy! Or stuff it with rice in the kitchen'],
 }
 // The name of anything one can pick, buy or cook.
-export const titleOf = id => tr(...(hatNames[id] ?? kinds[id]?.[1] ?? food(id).name))
+export const titleOf = id => tr(...(apparelName(id) ?? kinds[id]?.[1] ?? food(id).name))
 function recoveryHint(id) {
   const note = story() && recoveryNote(id)
   return note ? ' ' + tr(...note) : ''
@@ -215,6 +215,8 @@ export function verbOf(id, bag) {
   return way in verbs && bag.portions(id) > keeps(id) ? tr(...verbs[way]) : null
 }
 
+const apparelShape = { head: HardHat, coat: Shirt, hands: Hand, legs: ShieldCheck, feet: Footprints }
+
 // Everything on the player, in the order of the number keys. This also gives new
 // things their numbers. Whatever has none, because all ten are taken, comes last.
 export function carried(s, bag, settle = true) {
@@ -248,6 +250,9 @@ export function carried(s, bag, settle = true) {
     const inHand = isRest(s.food), [id] = inHand ? [s.food] : rests, empties = rests.reduce((n, id) => n + bag.amount(id), 0)
     all.push({ id, held: inHand, food: true, rest: 1, portions: 1, count: empties > 1 ? empties : null, shape: Trash2, colour: '#b9c2bd',
       name: empties > 1 && !inHand ? tr('Пустые упаковки', 'Empties') : tr(...food(id).name), use: tr('Бросьте в урну или другу.', 'Throw it in a bin, or to a friend.') })
+  }
+  for (const item of packedApparel(bag)) {
+    all.push({ ...item, name: tr(...apparelName(item.id, bag)), shape: apparelShape[item.wear], held: s.apparel === item.id })
   }
   if (settle) bag.settle([...new Set(all.map(i => slotOf(i.id)))], s)
   const place = i => i.key ? slotKeys.indexOf(i.key) : slotKeys.length

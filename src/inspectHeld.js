@@ -232,6 +232,8 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       if (k === 'l' && !light) return false
       if (k === 'escape' || k === 'r') {
         box.close()
+        // A number key can arrive before the browser's queued close event.
+        closed()
         return true
       }
       if (cycle && !cycle.hidden) {

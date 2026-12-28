@@ -15,7 +15,7 @@ export const signs = ['whistle', 'five', 'clink', 'bur', 'found', 'leaf', 'hand'
 export const greetings = ['five', 'clink']
 
 const drinks = id => !!id && !isRest(id) && food(id).way === 'drink'
-const emptyHanded = p => !(p.lens || p.rocket || p.snowball || p.sparkler || p.can || p.cracker || p.finds || p.food || p.pot && p.swimming)
+const emptyHanded = p => !heldItem(p) && !(p.pot && p.swimming)
 
 // Shared by offers of an item and the moment hands or bottles touch.
 function inReach(s, player, friend, reach = palReach) {

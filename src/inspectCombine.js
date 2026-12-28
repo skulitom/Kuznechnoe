@@ -123,7 +123,7 @@ function pairing(s, bag, a, b, combine, testing = false) {
 // carried() keeps individual tapes and parts distinct and includes clipped
 // tools. The rest of the clothing can be worn or stowed, never both.
 export function combineChoices(s, bag, id, combine) {
-  const items = carried(s, bag, false).filter(item => item.count !== 0 && !isRest(item.id))
+  const items = carried(s, bag, false).filter(item => !item.wear && item.count !== 0 && !isRest(item.id))
   for (const key of bag.rests()) items.push({ id: key, name: inspectionName(key), count: bag.amount(key) })
   if (combine.craft && isRest(id)) for (const key of projectIds) {
     if (key === 'light') continue // already in gear

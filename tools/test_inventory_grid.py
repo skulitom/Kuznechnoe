@@ -115,6 +115,36 @@ def grid(p, touch=False):
     assert not p.locator('.movingItem').count() and not errors, errors
 
 
+def hold_apparel(p):
+    """Select from the number row or item actions without changing the outfit."""
+    for place, piece in [('head', 'pompom'), ('coat', 'starterJacket')]:
+        wear = p.locator(f'[data-wear={place}] summary')
+        cell = p.locator('.slots > .slot:nth-child(8)')
+        wear.drag_to(cell, steps=8)
+        assert cell.get_attribute('data-item') == piece
+        assert cell.get_attribute('data-key') == '8'
+        p.keyboard.press('Tab')
+        p.keyboard.press('8')
+        p.wait_for_selector(f'#belt [data-item={piece}][aria-pressed=true]')
+        p.keyboard.press('r')
+        p.wait_for_selector(f'[data-inspection][data-item={piece}]')
+        p.keyboard.press('Escape')
+        p.wait_for_selector('#dialog[open]', state='hidden')
+        p.keyboard.press('0')
+        p.wait_for_function("JSON.parse(render_game_to_text()).phone.held === null")
+        p.keyboard.press('Tab')
+        cell.click(button='right')
+        p.click(f'.itemActions [data-hold={piece}]')
+        p.wait_for_selector(f'#belt [data-item={piece}][aria-pressed=true]')
+        p.keyboard.press('Tab')
+        assert not wear.get_attribute('data-equipped')
+        cell.dblclick()
+        assert wear.get_attribute('data-equipped') == piece
+        p.wait_for_function("JSON.parse(render_game_to_text()).phone.held === null")
+        assert not cell.get_attribute('data-item')
+    assert not errors, errors
+
+
 if __name__ == '__main__':
     with sync_playwright() as pw:
         b, c = browser(pw)
@@ -125,6 +155,7 @@ if __name__ == '__main__':
             p.wait_for_function("document.querySelector('#eyelids').style.getPropertyValue('--shut')==='0'")
             p.keyboard.press('i')
             grid(p)
+            hold_apparel(p)
             portrait = p.query_selector('canvas.equipmentPortrait')
             p.keyboard.press('Escape')
             p.keyboard.press('i')

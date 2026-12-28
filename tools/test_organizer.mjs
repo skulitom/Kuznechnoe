@@ -81,12 +81,12 @@ test('manual drags and key changes take priority until the player recalls a set 
   const { bag, load } = kit(t, { layers: ['coat'] }, 'tuesday')
   assert.ok(bag.saveKeySet(1))
   bag.moveCells(['coat', 18])
-  assert.equal(bag.activeKeySet, 1)
+  assert.equal(bag.activeKeySet, 0)
   bag.moveCells(['rockets', 19], ['coat', 1])
   const back = load()
   assert.equal(back.activeKeySet, 0)
   assert.equal(back.position('rockets'), 19)
-  assert.equal(back.position('coat'), 1)
+  assert.equal(back.itemAt('2'), 'coat')
   const worn = back.wornTools()
   assert.ok(back.recallKeySet(1))
   assert.deepEqual(back.wornTools(), worn)
@@ -143,7 +143,7 @@ test('a new morning keeps the plan and never restores spent or lost supplies', t
 })
 
 test('bad save data, out-of-range requests and edits of returned objects cannot alter shortcuts', t => {
-  const bad = { 1: { lens: '0', rockets: '0', sparklers: 1, junk: '3', coat: '4' }, 2: { rockets: '1' } }
+  const bad = { 1: { lens: '0', rockets: '0', sparklers: 1, junk: '3', backpack: '4' }, 2: { rockets: '1' } }
   const { bag } = kit(t, { crafts: { organizer: 1 }, keySets: bad, activeKeySet: 2 })
   assert.equal(bag.activeKeySet, 0)
   bag.keySet(1).lens = '8'

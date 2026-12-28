@@ -3,15 +3,16 @@ import { isDevice, isRest } from './foodPlan.js'
 import { carried } from './items.js'
 import { isPaper } from './paperPlan.js'
 import { story } from './gameMode.js'
-import { allGarments, baseLayers, outfitIds, wornGarment } from './garments.js'
+import { allGarments, baseLayers, wornGarment } from './garments.js'
 import { dialId } from './dialPlan.js'
 import { hookId, wireId } from './strandTools.js'
 import { hookSpots, wireSpots } from './strandSites.js'
 import { mapperSpot } from './mapperPlan.js'
 import { angle, desk, heldHelmet, inDutyRoom, level, powerHouse, toggleHelmet } from './powerHousePlan.js'
 import { slotOf } from './pocket.js'
-import { canChangeShoes, layerRack, shoeRack, starterPairs } from './shoes.js'
-import { hatIds, isHat } from './hats.js'
+import { canChangeShoes, layerRack, shoeRack } from './shoes.js'
+import { packedApparel } from './apparel.js'
+import { isHat } from './hats.js'
 import { discId, isSled, sledId } from './sledPlan.js'
 import { deckId, isTape } from './tapeList.js'
 import { field, seats } from './stadiumPlan.js'
@@ -56,37 +57,22 @@ function pocketSpace(bag) {
 }
 export const space = bag => pocketSpace(bag) + (bag.pack ? 10 : 0)
 
-// Wearables have no in-hand action or number key. Their original ownership
-// records also represent them in the bag, so stowing never mints a copy.
+// Keep a single record per item, including any clothes on the quick bar.
 export function packedGear(s, bag, worn = bag.wornTools()) {
   const items = []
   const add = (id, wear = id) => items.push({ id, slot: id, wear, count: null })
   if (heldHelmet(s) && !s.helmet) add('helmet', 'head')
-  for (const id of hatIds) {
-    const count = bag.hats(id)
-    if (count) items.push({ id, slot: id, wear: 'head', count })
-  }
   if (bag.hasPack && !bag.pack) add('backpack', 'back')
   if (bag.hasToken && !worn.ear) add('token', 'ear')
   if (worn.watch !== 'watch') add('watch')
   if (!worn.light) add('light')
-  for (const { id } of layerRack) if (bag.hasLayer(id) && !bag.layer(id)) add(id)
-  for (const place of ['hands', 'feet']) {
-    const id = starterPairs[place]
-    if (bag.wornPair && bag.wornPair(place) !== id) add(id, place)
-  }
-  for (const part of ['top', 'bottom']) {
-    const wornId = wornGarment(bag, part)
-    for (const id of outfitIds[part]) if (bag.ownsGarment?.(id) && wornId !== id) add(id, part === 'top' ? 'coat' : 'legs')
-  }
-  for (const { id } of shoeRack) if (bag.hasPair(id) && bag.shoes !== id) add(id, 'feet')
-  return items
+  return items.concat(packedApparel(bag))
 }
 // A clip carries one actual item. Spare binoculars share a place in the bag.
 function stored(items, gear) {
   const worn = Object.values(gear), seen = new Set()
-  return items.filter(({ id, slot, count, held }) => {
-    if (light(id) || count === 0 && !held || seen.has(slot)) return false
+  return items.filter(({ id, slot, count, held, wear }) => {
+    if (wear || light(id) || count === 0 && !held || seen.has(slot)) return false
     if (worn.includes(id) && !(count > 1)) return false
     seen.add(slot)
     return true

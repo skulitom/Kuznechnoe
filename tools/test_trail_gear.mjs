@@ -6,6 +6,8 @@ import { packModel } from '../src/packModel.js'
 import { whistle } from '../src/whistleModel.js'
 import { trailWalker } from '../src/trailWalker.js'
 import { wool } from '../src/handWool.js'
+import { apparelIds } from '../src/apparel.js'
+import { apparelGeometry } from '../src/apparelModel.js'
 import { workGloves } from '../src/trailGear.js'
 import { sceneOutput } from '../src/sceneOutput.js'
 import { installCanvas } from './pageParts.mjs'
@@ -93,6 +95,28 @@ test('new and previously used grips follow work gloves without recolouring share
   assert.equal(hand().material, wool)
   show({}, wave)
   assert.equal(hand().material, wool)
+})
+
+test('a friend holds one hat or folded garment and frees the right hand when it goes away', () => {
+  const { walker, show } = dressed(), { fore, fist } = walker.limbs[1]
+  const hands = () => fore.children.filter(node => node.visible && node.userData.item)
+  for (const apparel of apparelIds) {
+    show({ apparel, hat: null })
+    const grips = hands()
+    assert.equal(grips.length, 1, apparel)
+    const item = grips[0].userData.item
+    assert.equal(item.geometry, apparelGeometry(apparel, 0))
+    assert.ok(!fist.visible)
+    const box = new T.Box3().setFromObject(item, true)
+    assert.ok(box.max.z < -.12 && box.min.y > .9, apparel)
+    show({ apparel, busy: 'bag' })
+    assert.equal(hands().length, 0)
+    show({ apparel })
+    assert.equal(hands()[0], grips[0])
+  }
+  show({})
+  assert.ok(fist.visible)
+  assert.equal(hands().length, 0)
 })
 
 test('a whistle swings by its cord only in the hand that moved it', () => {

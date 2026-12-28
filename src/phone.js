@@ -1,3 +1,4 @@
+import { isApparel } from './apparel.js'
 import { giveMenu, wireGift } from './giveMenu.js'
 import { previewWalker } from './previewWalker.js'
 import { fittingRoom } from './fittingRoom.js'
@@ -579,7 +580,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
           ${daySheet(s, bag, icon, bearingTo, bins?.())}
         </section>` }
     }
-    entries = pockets(s, bag, items).concat(gearCells(s, bag, slot()))
+    entries = pockets(s, bag, items.filter(i => !i.wear)).concat(gearCells(s, bag, slot()))
     const keyed = matchMedia('(pointer: fine)').matches, walking = s.mode === 'walk'
     // Number keys follow the tool even while it is clipped to the walker.
     // Spare binoculars still share a single cell in the bag.
@@ -659,6 +660,9 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     const planted = s.planted.length, aimed = planted && aimedRocket()
     const action = (data, label, key, off = disabled) =>
       `<button ${data} ${off}>${label}${key ? `<span class="hotkey"> · ${key}</span>` : ''}</button>`
+    const hold = item => `<button class="take" data-hold="${item.id}" ${disabled}>${item.held
+      ? s.sparkTime && item.id === 'sparklers' ? tr('Потушить', 'Put out') : tr('Убрать', 'Put away')
+      : tr('Взять в руку', 'Take in hand')}${item.key ? `<span class="hotkey"> · ${item.key}</span>` : ''}</button>`
     const give = k => {
       const exchange = handoff?.()
       return !disabled && !isPaper(k) && exchange?.active && exchange.available(k)
@@ -697,8 +701,9 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         const note = !hat ? fieldNote(false, item.id) : s.helmet ? `<small>${tr('Сначала снимите каску.', 'Take off your helmet first.')}</small>` : ''
         return `<div class="item"><div class="entry">${item.art}
           <div><b>${item.name}</b><small>${item.use}</small>${note}</div>
-        </div><div class="itemActions"><button class="take" data-clip="${item.id}" data-equip="${item.wear}" ${limited ? 'disabled' : ''}>
+        </div><div class="itemActions"><button class="${isApparel(item.id) ? '' : 'take'}" data-clip="${item.id}" data-equip="${item.wear}" ${limited ? 'disabled' : ''}>
           ${same ? tr('Уже надето', 'Already equipped') : tr('Надеть', 'Equip')}</button>
+          ${isApparel(item.id) ? hold(item) : ''}
           ${hat ? give(item.id) : ''}${hat ? action(`data-put="${item.id}"`, tr('Положить', 'Drop'), 'Z') : ''}${examineButton(item.id)}</div></div>`
       }
       const none = item.count === 0 && !item.held, verb = verbOf(item.id, bag), deck = item.id === deckId
@@ -712,9 +717,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         ${item.id === 'lens' && s.sighted ? `<small>7–20 · ${tr(...improvements.lens)}</small>` : ''}</div>
       </div>${deck ? player(disabled) : item.id === dialId ? socketRows(bag, icon, disabled) : ''}
       <div class="itemActions">
-        ${none || deck && bag.receiver ? '' : `<button class="take" data-hold="${item.id}" ${disabled}>${item.held
-          ? s.sparkTime && item.id === 'sparklers' ? tr('Потушить', 'Put out') : tr('Убрать', 'Put away')
-          : tr('Взять в руку', 'Take in hand')}${item.key ? `<span class="hotkey"> · ${item.key}</span>` : ''}</button>`}
+        ${none || deck && bag.receiver ? '' : hold(item)}
         ${none ? '' : examineButton(item.id) + give(item.id)}
         ${verb ? action(`data-eat="${item.id}"`, verb) : ''}
         ${isPart(item.id) && s.deck?.mine ? action(`data-fit="${item.id}"`, tr('Вставить', 'Put in'), '', disabled || (music()?.handy() ? '' : 'disabled')) : ''}

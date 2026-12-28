@@ -6,6 +6,7 @@ import { meetingPoint } from './palView.js'
 import { banknotes } from './roubleNote.js'
 import { isHat } from './hats.js'
 import { hatModel } from './bodyShape.js'
+import { apparelKey, apparelModel } from './apparelModel.js'
 import { contactTime, pickupView } from './pickupView.js'
 import { snowArm } from './snowArm.js'
 import { hanging } from './discModel.js'
@@ -47,7 +48,7 @@ export { wool }
 
 // These are the same however a thing looks. The others close on the thing
 // itself, so each kind of thing has its own glove.
-const shared = new Set(['cup', 'serve', 'ball', 'barrel', 'box', 'lighter', 'tin', 'bar', 'flick', 'trigger'])
+const shared = new Set(['cup', 'serve', 'fold', 'ball', 'barrel', 'box', 'lighter', 'tin', 'bar', 'flick', 'trigger'])
 const gloves = {}
 const gloveFor = (key, way, item, frame, sizes = []) => gloves[key] ??= glove(way, item && feel(item, frame), ...sizes)
 // Where the forearm joins the hand that wears a glove, and the way it goes on.
@@ -79,6 +80,11 @@ const loose = { fingers: [[.14, .3, .2, -.06], [.2, .34, .22, -.02], [.26, .38, 
 const opened = pose => [between(pose, loose, .5), loose]
 export const letOpen = (hand, f) => flex(hand.children[0], 'open', opened, 2 * f)
 export const rocketHand = () => carryHand('fist', rocketModel(), 'rocket')
+export function apparelHand(id, slot) {
+  const hand = carryHand('fold', apparelModel(id, slot))
+  hand.userData.level = true
+  return hand
+}
 const canGrip = -.098, canRadius = .0325
 // The middle and end joints of the index finger bend together while the
 // thumb and the other fingers keep their grip on the can.
@@ -552,8 +558,8 @@ export function carryView(camera, ball) {
     for (const id in snacks) snacks[id].visible = false
     return inLeft = helpers[kind]
   }
-  let fist, palm, wand, spark, binoculars, sheet
-  const tins = new Map(), gathered = {}, meals = {}, snacks = {}, papers = {}
+  let fist, palm, wand, spark, binoculars, sheet, folded
+  const tins = new Map(), gathered = {}, meals = {}, snacks = {}, papers = {}, clothes = {}
   const make = {
     rocket() { if (!fist) group.add(fist = rocketHand()) },
     sparkler() {
@@ -575,6 +581,11 @@ export function carryView(camera, ball) {
       if (!['clocks', 'leaves', 'sticks', 'burs'].includes(id)) gathered[id].rotation.y = .5
     },
     meal(id) { if (!meals[id]) group.add(meals[id] = foodHand(id)) },
+    apparel(id, slot) {
+      const key = apparelKey(id, slot)
+      if (!clothes[key]) group.add(clothes[key] = apparelHand(id, slot))
+      folded = clothes[key]
+    },
     paper(id, s) {
       const cut = paperCut(id)
       if (!papers[cut]) group.add(papers[cut] = carryHand(['edge', cut === 'strip', .0014], paperModel(id, s), 'paper-' + cut))
@@ -859,7 +870,8 @@ export function carryView(camera, ball) {
     const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can, cracker = s.cracker, finds = s.finds, meal = s.food, paper = s.paper
     camera.userData.nozzle = null
     leftWay = 'left'
-    const follow = !reduced && !cracker && !finds && !meal && !paper && play?.release < swingTime
+    const apparel = s.apparel
+    const follow = !reduced && !cracker && !finds && !meal && !paper && !apparel && play?.release < swingTime
     other.visible = false
     rummage?.hide()
     if (bits) bits.visible = false
@@ -929,7 +941,7 @@ export function carryView(camera, ball) {
     }
     if (lowering) lowering.age = play.lift
     pickup.reset()
-    const bare = !(rocket || sparkler || can || cracker || finds || meal || paper || s.lens)
+    const bare = !(rocket || sparkler || can || cracker || finds || meal || paper || apparel || s.lens)
     group.visible = visible && (!bare || !!s.snowball || follow)
     if (pole.at != null && (!group.visible || meal !== rodId)) {
       pole.at = undefined
@@ -954,6 +966,11 @@ export function carryView(camera, ball) {
     if (paper) {
       make.paper(paper, s)
       sheet.visible = true
+    }
+    if (folded) folded.visible = false
+    if (apparel) {
+      make.apparel(apparel, slot)
+      folded.visible = true
     }
     sleeves(s.worn)
     if (bare) make.palm()
@@ -1051,6 +1068,11 @@ export function carryView(camera, ball) {
       } else mouth.set(.033, .021 + .058 * (swipe - .5), .006)
       spot.sub(mouth.applyQuaternion(other.quaternion).multiplyScalar(size))
       other.position.set(-h * .62 * wide, -h * (wait ? 1.02 + .56 * low : 1.62), -.43).lerp(spot, up)
+    } else if (apparel) {
+      // Turn the top fold towards the eye. The fingers stay underneath.
+      group.scale.setScalar(h * Math.min(apparel === 'rubber' || apparel === 'brim' ? 2.05 : 2.48, camera.aspect * 1.87))
+      group.position.set(h * camera.aspect * .68, h * (-.56 + .18 * narrow), -.46)
+      group.rotation.set(isHat(apparel) ? .12 : .4, -.47 + .25 * narrow, -.06)
     } else if (paper) {
       group.scale.setScalar(h * Math.min(2.99, camera.aspect * 3.64))
       group.position.set(h * camera.aspect * (.63 - .025 * narrow), h * (-.57 + .15 * narrow), -.43)
@@ -1394,7 +1416,7 @@ export function carryView(camera, ball) {
       group.position.z += .03 * arc
     }
     // The item leaves the hand as the arm comes forward, and the fingers open.
-    const shown = s.lens ? binoculars : rocket ? fist : sparkler ? wand : can ? tins.get(s.can) : cracker ? bangers[cracker] : finds ? gathered[finds] : meal ? meals[meal] : paper ? sheet : palm
+    const shown = s.lens ? binoculars : rocket ? fist : sparkler ? wand : can ? tins.get(s.can) : cracker ? bangers[cracker] : finds ? gathered[finds] : meal ? meals[meal] : paper ? sheet : apparel ? folded : palm
     if (shown?.userData.item) shown.userData.item.visible = way === 'flick' || !gone && (shown !== palm || !!s.snowball || follow) && !(meal && !s.foodLeft && meals[meal].userData.way === 'bite')
     // At point-blank range the simulated ball can burst before the
     // fingers open. Only show the latest throw while it still exists.

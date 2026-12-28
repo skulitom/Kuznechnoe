@@ -338,7 +338,8 @@ test('a guest changing clothes without walking is seen by the host and the other
 test('two guests trade their actual starter hats across dawn and the host sees both changes', async () => {
   function guest() {
     const p = person({ mode: 'walk', season: 3 }, { onPickup(item) {
-      p.toss.collect(item)
+      const { item: hat } = p.toss.collect(item)
+      if (hat && !p.bag.hat) assert.ok(p.bag.wearHat(hat))
       p.party.moved(true)
     } })
     let saved

@@ -2,6 +2,7 @@ import './belt.css'
 import { Backpack, X } from 'lucide'
 import { pockets } from './items.js'
 import { heldItem } from './pocket.js'
+import { garmentArt } from './equipmentPortrait.js'
 import { tr } from './language.js'
 
 // The things you carry, along the bottom of a walk. It comes up when something
@@ -11,6 +12,7 @@ import { tr } from './language.js'
 export function makeBelt({ root, s, bag, icon, touch, pick, uses = () => [], openBag }) {
   let timer, drawn, trigger, recent, finger, over, opened = false, gains = {}
   const visible = () => root.classList.contains('show')
+  const clothing = item => item?.wear && garmentArt(item.id, bag.jacketSlot, bag.hasLayer(item.id))
   function release() {
     over?.classList.remove('over')
     over = finger = undefined
@@ -45,7 +47,7 @@ export function makeBelt({ root, s, bag, icon, touch, pick, uses = () => [], ope
         const { id, slot, key, shape, name, colour, count, held } = item, more = gained(item)
         return `<button data-item="${id}" data-slot="${slot}" aria-pressed="${held}" title="${name}" aria-label="${name}${count === null ? '' : ', ' + count}"
         ${touch() || !key ? '' : `aria-keyshortcuts="${key}"`} ${colour ? `style="--paint:${colour}"` : ''}>
-        ${key ? `<kbd>${key}</kbd>` : ''}${icon(shape, 22)}${held ? `<b>${name}</b>` : ''}
+        ${key ? `<kbd>${key}</kbd>` : ''}${clothing(item) || icon(shape, 22)}${held ? `<b>${name}</b>` : ''}
         ${count === null ? '' : `<span>${count}</span>`}${more ? `<em>+${more}</em>` : ''}</button>`
       }).join('') +
       (touch() || more ? `<button data-bag aria-haspopup="dialog" aria-label="${tr('Открыть инвентарь', 'Open inventory')}">${icon(Backpack, 20)}${more ? '+' + more : ''}</button>` : '') + '</div>'
@@ -126,7 +128,7 @@ export function makeBelt({ root, s, bag, icon, touch, pick, uses = () => [], ope
     if (b.dataset.look === look) return
     const held = !opened && look !== 'bag' && pockets(s, bag).find(i => i.held)
     b.dataset.look = look
-    b.innerHTML = icon(opened ? X : held?.shape ?? Backpack)
+    b.innerHTML = clothing(held) || icon(opened ? X : held?.shape ?? Backpack)
     b.style.setProperty('--paint', held?.colour ?? '')
   }
   return {

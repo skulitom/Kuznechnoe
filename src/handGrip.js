@@ -370,6 +370,12 @@ export const grips = {
     pose: { fingers: [[.2, .24, .12, -.04], [.22, .25, .12, 0], [.25, .26, .14, .03], [.3, .28, .16, .08]], thumb: [.12, .3, .72, .12, .14] },
     place: lay({ at: [0, -.063, .064], faces: [0, 1, .32], fingers: [0, .32, -1] }), arm: elbow,
   }),
+  // Fingers support a folded garment from underneath, with the thumb
+  // hooked over its edge. Every cut rests on the same plane at y = -.035.
+  fold: () => ({
+    pose: { fingers: [[.078, .058, .048, -.081], [.059, .058, .04, -.018], [.067, .05, .04, .045], [.103, .05, .048, .126]], thumb: [.75, .76, .97, .85, .67] },
+    place: lay({ at: [.004, -.036, .004], faces: [0, 1, 0], fingers: [-.62, 0, -.78] }), arm: elbow,
+  }),
   // A hollow palm for berries.
   cup: () => ({
     pose: { fingers: [[.42, .5, .3, 0], [.46, .52, .32, 0], [.5, .56, .34, 0], [.56, .6, .36, .02]], thumb: [.12, .62, .75, .12, .2] },

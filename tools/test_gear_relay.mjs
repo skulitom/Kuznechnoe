@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import test from 'node:test'
 import { play } from '../src/gameMode.js'
+import { apparelIds } from '../src/apparel.js'
 import { keepGroup, lastGroup } from '../src/resume.js'
 import { dressPosition, invitation, passOn, poseActions, position, readPosition, shorten, walkParty } from '../src/walkParty.js'
 
@@ -44,6 +45,29 @@ test('both games share bare hands and socks without revealing pocket contents', 
       assert.ok(changed({ ...standing, ...state }, player))
     }
   }
+})
+
+test('held clothes travel separately from the outfit and use a checked number at every hop', () => {
+  for (const mode of ['explore', 'tuesday']) {
+    play(mode)
+    const changed = poseActions()
+    changed(standing, player)
+    for (const [index, apparel] of apparelIds.entries()) {
+      const state = { apparel, hat: null, bareHands: true }
+      const packet = shorten(wire(state))
+      assert.equal(JSON.parse(packet).apparel, index)
+      const relayed = passOn(packet, readPosition(packet, true))
+      assert.deepEqual(readPosition(relayed), { ...bare, ...state })
+      assert.equal(JSON.parse(relayed).apparel, index)
+      assert.ok(changed(state, player, apparel))
+      assert.ok(!changed(state, player, apparel))
+    }
+    assert.ok(changed(standing, player))
+  }
+  for (const apparel of ['cap', '0', -1, apparelIds.length, .5]) {
+    assert.deepEqual(JSON.parse(passOn(JSON.stringify({ ...bare, apparel }))), bare)
+  }
+  assert.deepEqual(readPosition(wire({ apparel: 'pompom', lens: true })), { ...bare, lens: true })
 })
 
 test('gear rejects invalid indices, duplicate clips and story-only slots in exploration', () => {
