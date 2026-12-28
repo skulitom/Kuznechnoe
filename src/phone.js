@@ -17,6 +17,7 @@ import './craftBook.css'
 import './fieldTools.css'
 import { animateGrid, gridPositions, inventoryGrid, inventoryDrag, nextCell, sizeCards, placeMenu, inspectionTarget } from './inventoryGrid.js'
 import { guide } from './inventoryGuide.js'
+import { indexButton, indexState, showIndex } from './inventoryIndex.js'
 import { moveButton, movingSlot } from './inventoryMove.js'
 import { choiceIndex } from './stackInput.js'
 import { daySheet } from './daySheet.js'
@@ -642,7 +643,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
             `<small data-new-recipes>${freshRecipes.size}</small>` : ''}</button>` : ''}
         </div>`
     const footer = bench ? `<div class="fieldNotes">${bench}</div>` : '<div class="slotGuide"></div>'
-    return { title, cells, meter, footer, saved: bag.saved, get html() {
+    return { title, grid, cells, meter, footer, saved: bag.saved, get html() {
       return `<div class="inventoryMirror"></div>
         <section class="inventoryBag" aria-label="${title}">
           ${meter}<div class="slots">${cells.join('')}</div>${footer}
@@ -880,7 +881,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       : `${view === 'wallpaper' ? lakeWallpaper(bag.wallpaper) : ''}<div class="phoneTitle">
          <button data-app="home" aria-label="${tr('Назад', 'Back')}">${icon(ChevronLeft, 22)}</button>
          <h2>${planning ? objectivesTitle() : title}</h2>
-         ${view === 'inventory' && s.watch && s.overnight ? `<button data-today aria-pressed="${planning}">
+         ${view === 'inventory' && !planning ? indexButton(icon) : ''}
+         ${view === 'inventory' && s.watch && s.overnight ? `<button data-today aria-pressed="${planning}" aria-label="${planning ? title : objectivesTitle()}">
            ${planning ? icon(Backpack, 16) + title : icon(ListChecks, 16) + objectivesTitle()}</button>` : ''}
        </div>
        <div class="phoneList" tabindex="0" aria-label="${title}">
@@ -925,7 +927,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   }
   function sizeInventory(root) {
     const menu = modal.querySelector('.itemMenu')
-    if (menu) placeMenu(menu, cell(menu.dataset.actions))
+    if (menu?.dataset.actions) placeMenu(menu, cell(menu.dataset.actions))
     sizeCards(root)
   }
   function select(id) {
@@ -946,10 +948,31 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   function closeActions(focus = true) {
     const menu = modal.querySelector('.itemMenu')
     if (!menu) return false
-    const target = cell(menu.dataset.actions)
+    const target = cell(menu.dataset.actions ?? chosen) ?? modal.querySelector('[data-bag-index]')
     menu.remove()
     if (focus) target?.focus({ preventScroll: true })
     return true
+  }
+  const indexOrigins = new WeakMap()
+  function dismissItem() {
+    const origin = indexOrigins.get(modal.querySelector('.itemMenu'))
+    if (!origin) return closeActions()
+    findItem(origin)
+    return true
+  }
+  function findItem(state) {
+    if (!lastBag?.grid || planning) return
+    const root = modal.querySelector('.screen')
+    stopMoving(false)
+    closeActions(false)
+    root.querySelector('details[open]')?.removeAttribute('open')
+    showIndex(root, lastBag.grid, icon, (id, item) => {
+      const origin = { ...indexState(modal), typing: false, at: item }
+      closeActions(false)
+      select(id)
+      const menu = showActions(id, item)
+      if (menu) indexOrigins.set(menu, origin)
+    }, closeActions, state)
   }
   function openActions(tile) {
     if (!tile) return
@@ -971,9 +994,10 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     root.querySelector('.inventoryBag').insertAdjacentHTML('beforeend', menuPanel(itemActions(place, variant), id, place.name, cell(id)?.classList.contains('slot')))
     sizeInventory(root)
     const menu = root.querySelector('.itemMenu')
-    const first = menu.querySelector('.stackChoices [aria-pressed=true]') ?? menu.querySelector('.paperRows [data-examine]') ?? menu.querySelector('.cardFlow button:enabled') ?? menu.querySelector('button')
+    const sheet = id === 'papers' && variant && menu.querySelector(`.paperRows [data-examine="${variant}"]`)
+    const first = sheet || menu.querySelector('.stackChoices [aria-pressed=true]') || menu.querySelector('.paperRows [data-examine]') || menu.querySelector('.cardFlow button:enabled') || menu.querySelector('button')
     first.focus({ preventScroll: true })
-    if (first.dataset.variant) first.scrollIntoView({ block: 'nearest' })
+    if (sheet || first.dataset.variant) first.scrollIntoView({ block: 'nearest' })
     return menu
   }
   function showGift(k) {
@@ -1133,12 +1157,12 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     root.addEventListener('pointerdown', e => {
       keyboardPick = false
       if (moving && !e.target.closest('.placing, .moveMeter')) stopMoving(false)
-      if (!e.target.closest('.itemMenu')) closeActions(false)
+      if (!e.target.closest('.itemMenu, [data-bag-index]')) closeActions(false)
     }, true)
     root.addEventListener('focusin', e => {
       if (moving && e.target.closest('.placing, .moveMeter')) return
       stopMoving(false)
-      if (!e.target.closest('.itemMenu')) closeActions(false)
+      if (!e.target.closest('.itemMenu, [data-bag-index]')) closeActions(false)
       if (e.target.matches('.slot[data-item]') && e.target.dataset.item !== chosen) select(e.target.dataset.item)
     })
     inventoryDrag(root, (from, to) => drop(from, to, true))
@@ -1153,6 +1177,10 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       if (moving) return finishMove(event.target.closest('.slot'))
       const b = event.target.closest('button')
       if (!b || b.closest('.cardNav')) return
+      if (b.hasAttribute('data-bag-index')) {
+        if (root.querySelector('.bagIndex')) return closeActions()
+        return findItem({ typing: matchMedia('(pointer: fine)').matches })
+      }
       if (b.dataset.moveSlot) return startMoving(b.dataset.moveSlot)
       if (b.dataset.barActions) return openActions(cell(b.dataset.barActions))
       if (b.dataset.barInspect) return examine(b.dataset.barInspect)
@@ -1352,7 +1380,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         return
       }
       if (b.type === 'submit' && b.form) return
-      if (b.hasAttribute('data-close-actions')) return closeActions()
+      if (b.hasAttribute('data-close-actions')) return dismissItem()
       if (b.dataset.give) return showGift(b.dataset.give)
       if (b.dataset.examine) return examine(b.dataset.examine)
       if (b.hasAttribute('data-inspect-token')) return examine('token')
@@ -1566,11 +1594,14 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     if (page !== 'inventory') return
     const list = modal.querySelector('.phoneList'), from = list.contains(document.activeElement) && document.activeElement
     const [key, value] = from && Object.entries(from.dataset).find(([key]) => ['music', 'put', 'tape', 'item', 'hold', 'shoes', 'return', 'socket', 'fit', 'app'].includes(key)) || [], { scrollTop } = list
+    const index = indexState(modal)
     const gift = modal.querySelector('.giveMenu')
     const face = modal.querySelector('.deckFace[data-tape-index]')
-    const actions = modal.querySelector('.itemMenu')?.dataset.actions
+    const previous = modal.querySelector('.itemMenu')
+    const actions = previous?.dataset.actions
     const variant = modal.querySelector('.stackChoices [aria-pressed=true]')?.dataset.variant
     render('inventory')
+    if (index) return findItem(index)
     if (gift) {
       modal.querySelector('.inventoryBag').append(gift)
       sizeInventory(modal.querySelector('.screen'))
@@ -1579,6 +1610,11 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       return
     }
     const menu = actions && showActions(actions, variant)
+    const origin = indexOrigins.get(previous)
+    if (origin) {
+      if (!menu) return findItem(origin)
+      indexOrigins.set(menu, origin)
+    }
     if (face && !quietUI()) {
       const playing = modal.querySelector('.deckFace.rolling')
       if (playing && (!face.classList.contains('rolling') || face.dataset.tapeIndex !== playing.dataset.tapeIndex)) {
@@ -1641,6 +1677,11 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     if (e.isComposing || e.target?.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName)) return
     const menu = modal.querySelector('.itemMenu')
     if (moving) return moving.key(e, finishMove)
+    if (!planning && e.code === 'Slash' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault()
+      if (!e.repeat) findItem({ typing: true })
+      return
+    }
     if (e.code === 'KeyM' && !e.altKey && !e.ctrlKey && !e.metaKey && !planning &&
         (menu?.querySelector('[data-move-slot]') || e.target.closest?.('.slot[data-item]'))) {
       e.preventDefault()
@@ -1648,7 +1689,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       return
     }
     if (navigateBag(e, menu)) return
-    if (e.key === 'Escape' && closeActions()) {
+    if (e.key === 'Escape' && dismissItem()) {
       e.preventDefault()
       return
     }
@@ -1735,7 +1776,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       } else render('inventory', '[data-craft]')
       return true
     }
-    if (stopMoving() || closeActions()) return true
+    if (stopMoving() || dismissItem()) return true
     if (planning) {
       planning = false
       render('inventory', '[data-today]')

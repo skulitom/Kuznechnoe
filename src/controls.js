@@ -35,6 +35,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         [keys('R'), tr('осмотреть предмет в руке. Поворачивайте мышью, приближайте колесом. L — подсветка', 'inspect what you’re holding. Drag to turn, scroll to zoom. L for light')],
         [keys('[ ]'), tr('листать стопку в руке, при осмотре — весь инвентарь', 'step through the held stack, or all items in Inspect')],
         [keys('I') + ' / ' + keys('Tab'), tr('открыть или закрыть инвентарь', 'open or close inventory')],
+        [keys('/'), tr('в инвентаре — найти предмет, в том числе в стопке', 'in Inventory, find an item, even inside a stack')],
         [keys('M'), tr('в инвентаре — переместить предмет. Выберите ячейку, затем Enter', 'in Inventory, move an item. Choose a slot, then press Enter')],
         [keys('Q'), tr('вернуться к предыдущему предмету или освободить руки', 'swap with the previous item or empty hands')],
         [keys('Z'), tr('телефон и текущее время', 'phone and current time')],

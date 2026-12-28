@@ -1,0 +1,173 @@
+.phoneTitle [data-bag-index] {
+  margin-left: auto;
+  flex: none;
+  color: var(--highlight);
+}
+.phoneTitle [data-bag-index] kbd { display: none }
+@media (min-width: 660px) and (pointer: fine) {
+  .phoneTitle [data-bag-index] {
+    width: auto;
+    padding: 0 9px;
+    border-radius: 12px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .phoneTitle [data-bag-index] kbd { display: inline; font-size: 12px }
+}
+.phoneTitle [data-bag-index]:last-child { margin-right: 48px }
+.phoneTitle [data-bag-index] + button[data-today] { margin-left: 0; margin-right: 48px }
+@media (max-width: 390px) {
+  .screen[data-page=inventory] .phoneTitle:has([data-bag-index]) { gap: 4px }
+  .phoneTitle [data-bag-index] + button[data-today] { padding-inline: 5px }
+  .phoneTitle [data-bag-index] + button[data-today] svg { display: none }
+}
+@media (max-width: 369px) {
+  .screen[data-page=inventory] .phoneTitle:has([data-bag-index] + [data-today]) { padding-left: 6px }
+  .screen[data-page=inventory] .phoneTitle:has([data-bag-index] + [data-today]) h2 {
+    min-width: 0;
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .phoneTitle [data-bag-index] + button[data-today] {
+    font-size: 0;
+    width: 44px;
+    padding: 0;
+    gap: 0;
+    justify-content: center;
+  }
+  .phoneTitle [data-bag-index] + button[data-today] svg { display: block }
+}
+
+.itemMenu.bagIndex {
+  inset: max(8px, (100% - 536px) / 2) 8px auto;
+  margin: 0 auto;
+  width: min(674px, 100%);
+  max-height: min(536px, 100% - 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.bagQuery {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 10px;
+  border-radius: 11px;
+  background: #06171b63;
+  color: var(--highlight);
+}
+.bagQuery input {
+  background: transparent;
+  border: 0;
+  min-width: 0;
+  padding: 11px 0;
+  flex: 1;
+  color: white;
+  font: inherit;
+  color-scheme: dark;
+  font-size: 16px;
+}
+.bagQuery input:focus { outline: none }
+.bagQuery:focus-within { box-shadow: 0 0 0 2px var(--highlight) }
+.bagQuery input::placeholder { color: #c1d5d8 }
+.bagQuery [role=status] {
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.phone .bagQuery button {
+  min-width: 42px;
+  min-height: 42px;
+  border-radius: 11px;
+  background: #ffffff0d;
+}
+.bagEmpty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px 0;
+  color: #abcacc;
+}
+.bagResults {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 3px;
+  scroll-padding: 3px;
+}
+.phone .bagResults button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px 9px;
+  min-width: 0;
+  border: 1px solid #d8fff514;
+  border-radius: 13px;
+  background: #f1fbff0b;
+}
+.bagResults button u {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 44px;
+  color: var(--paint);
+}
+.phone .bagResults button u svg { width: 43px; height: 43px }
+.bagResults button b {
+  font-size: 12px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.bagResults button :is(kbd, small), .bagResults button > svg {
+  position: absolute;
+  top: 4px;
+  font-size: 11px;
+  line-height: 1.2;
+  font-weight: 680;
+  border: none;
+  padding: 2px 3px;
+  background: #153038;
+}
+.bagResults button kbd { left: 4px; color: #dbebee }
+.bagResults button small { right: 4px; color: var(--highlight); border-radius: 6px }
+.bagResults button > svg { top: 25px; right: 4px; width: 21px; height: 19px; border-radius: 6px; color: var(--ink); background: var(--sun) }
+.phone .bagResults button:has(> svg) { border-color: var(--sun) }
+.bagIndex:has(input:focus) .bagResults button[data-first],
+.phone .bagResults button:focus-visible { outline: 2px solid var(--highlight); outline-offset: 0; background: #6ce3d425 }
+@media (hover: hover) {
+  .phone .bagResults button:hover { border-color: var(--highlight); background: #6ce3d420 }
+}
+@media (max-width: 420px) {
+  .itemMenu.bagIndex { padding: 8px }
+  .bagResults { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px }
+  .bagQuery { gap: 6px }
+  .bagQuery [role=status] { font-size: 11px }
+}
+@media (max-width: 344px) {
+  .phone .bagResults button { padding-inline: 1px }
+  .bagResults button b { font-size: 11px; letter-spacing: -.16px }
+}
+@media (max-height: 420px) {
+  .itemMenu.bagIndex { padding: 7px; gap: 5px }
+  .bagResults { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)) }
+  .phone .bagResults button { gap: 3px; padding: 4px 2px 7px }
+  .bagResults button u, .phone .bagResults button u svg { height: 34px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .phoneMotion .bagIndex { animation: findInBag .14s ease-out }
+}
+@keyframes findInBag {
+  from { opacity: .55; transform: translateY(5px) }
+}

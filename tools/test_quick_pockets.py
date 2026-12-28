@@ -112,6 +112,21 @@ def exercise(p):
     assert p.get_attribute(tile, 'data-front') == choices[0]
     held(choices[0])
     print('Move, cancel and return to a shortcut passed.', flush=True)
+    p.keyboard.press('/')
+    p.wait_for_selector('.bagIndex input:focus')
+    p.keyboard.type('1 chan')
+    assert p.locator('[data-result]:visible').count() == 1
+    p.keyboard.press('Enter')
+    assert p.locator('[data-variant=lisichka][aria-pressed=true]').count()
+    assert state(p)['phone']['stackPicks']['mushrooms'] == choices[0]
+    held(choices[0])
+    p.keyboard.press('Escape')
+    assert p.locator('[data-result=lisichka]:focus').count()
+    assert p.input_value('.bagIndex input') == '1 chan'
+    p.keyboard.press('Escape')
+    assert not p.locator('.bagIndex').count()
+    assert p.get_attribute(tile, 'data-key') == '1'
+    print('Inventory search, exact match and Back passed.', flush=True)
     assert not errors, errors
 
 
