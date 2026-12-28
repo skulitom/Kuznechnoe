@@ -12,7 +12,7 @@ import { gastronom } from '../src/gastronomPlan.js'
 import { foodModel } from '../src/foodModel.js'
 import { isSkewer } from '../src/firePlan.js'
 import { fishIds, isFish, rodId } from '../src/fishPlan.js'
-import { again, count, dishIds, edible, fireIds, food, foodIds, fromFire, isDish, isFood, isRest, keeps, left, mealPose, mealTime, openTime, remainder, remains, roomFor, sealed, swallow } from '../src/foodPlan.js'
+import { again, count, dishIds, edible, fireIds, food, foodIds, fromFire, isDish, isFood, isRest, keeps, left, mealPose, mealTime, openTime, pinchAt, remainder, remains, roomFor, sealed, swallow } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { play } from '../src/gameMode.js'
 import { forageSounds } from '../src/forageSound.js'
@@ -344,6 +344,23 @@ test('the seal breaks once, before the first mouthful, and glasses arrive open',
     assert.ok(meals.use())
     run(3)
     assert.deepEqual(heard.filter(name => ['uncap', 'fizz', 'wrapper'].includes(name)), cue ? [cue] : [], id)
+  }
+})
+
+test('a flexible packet rustles once per pinch, including repeated bites', () => {
+  for (const id of ['chips-crab', 'mishka', 'monpanse', 'sweets-oreo']) {
+    const { meals, heard, tasted } = shopper(id)
+    meals.buy()
+    meals.press()
+    const soft = id === 'chips-crab' || id === 'mishka'
+    const count = () => heard.filter(k => k === 'rustle').length
+    meals.step(openTime + pinchAt - .001)
+    assert.equal(count(), 0)
+    meals.step(.01)
+    assert.equal(count(), Number(soft))
+    for (let i = 0; i < 10; i++) meals.step(.1)
+    assert.equal(count(), soft ? 2 : 0)
+    assert.equal(tasted.length, 2)
   }
 })
 

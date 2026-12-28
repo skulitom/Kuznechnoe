@@ -11,7 +11,7 @@ import { sweets } from './sweetModel.js'
 import { produce } from './produceModel.js'
 import { bakedGood } from './bakeryModel.js'
 import { dishModel, inTins, openTin } from './dishModel.js'
-import { food, glasses, plated } from './foodPlan.js'
+import { food, glasses, pinchAt, plated, sealBreak, openTime, softPacket } from './foodPlan.js'
 import { foil, gloss, merge, milky, oval, paperBack, part, plain, smeared, solid, swatch } from './foodParts.js'
 import { cap, seal, spout, spread, tinLining, tinTop, tubPrint } from './packageDetails.js'
 import { arrange, deliRoll, foldedPack, milkCarton, outside, sweetTin } from './packetModel.js'
@@ -458,21 +458,51 @@ export function foodModel(id) {
   }
   if (way === 'bag') {
     const whole = mesh(packed, pack.label, pack.skin), torn = new T.Group(), boxed = pack.shape === 'block' || pack.shape === 'disc'
-    if (pack.shape === 'disc') mesh(torn, sweetTin(), gloss())
+    const skinOnly = new T.Group()
+    torn.add(skinOnly)
+    if (pack.shape === 'disc') mesh(skinOnly, sweetTin(), gloss())
     else {
       const { skin } = cut(pack.label, { axis: 'y', way: 1, share: boxed ? .02 : .1, teeth: boxed ? 0 : .004, open: true })
-      mesh(torn, skin, outside(pack.skin))
-      mesh(torn, skin, foil())
+      mesh(skinOnly, skin, outside(pack.skin))
+      mesh(skinOnly, skin, foil())
     }
     packed.add(torn)
+    const snack = piece(id)
+    if (!snack.boundingBox) snack.computeBoundingBox()
+    const edge = (snack.boundingBox.max.x - snack.boundingBox.min.x) * .31
     const bits = Array.from({ length: portions }, (_, i) => {
-      const m = mesh(torn, piece(id), plain())
+      const m = mesh(torn, snack, plain())
       arrange(m, i, portions, size, pack.shape, id)
       return m
     })
     lips.set(offset[0], offset[1] + h * .45, 0)
+    // A foil packet gives under the hand. Keep the grip still as the free
+    // end draws in, leaving the sweets inside undisturbed.
+    let previous = 0
+    function squeeze(age) {
+      const t = age < 0 ? age + openTime - sealBreak : age - pinchAt
+      const pressure = T.MathUtils.smoothstep(t, -.12, 0) * (1 - T.MathUtils.smoothstep(t, 0, .17))
+      if (pressure === previous) return
+      previous = pressure
+      whole.scale.set(1 - .052 * pressure, 1 - .035 * pressure, 1 + .16 * pressure)
+      whole.position.set(-offset[0] * (1 - whole.scale.x), (h / 2 - offset[1]) * (1 - whole.scale.y), 0)
+      skinOnly.scale.copy(whole.scale)
+      skinOnly.position.copy(whole.position)
+    }
     return {
-      group, hold, lips, piece: () => new T.Mesh(piece(id), plain()), show(left, open) {
+      group, hold, lips, animate: softPacket(id) ? squeeze : undefined, piece: () => new T.Mesh(snack, plain()),
+      // Sample the actual sweet, right down to the last one. Long pieces
+      // are pinched near the end sticking out of the pack.
+      pick(index, at, offset) {
+        const bit = bits[index]
+        if (!bit) return
+        const deep = pack.shape !== 'disc' && bit.position.y < h * .82
+        if (deep) offset.set(0, bit.position.y - h * .82, 0)
+        else offset.set(edge, 0, 0).applyQuaternion(bit.quaternion)
+        at.copy(bit.position).add(packed.position).add(inner.position).sub(offset)
+        return bit
+      },
+      show(left, open) {
         whole.visible = !open
         torn.visible = open
         bits.forEach((bit, i) => { bit.visible = i < left })

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { carryView } from '../src/carryHand.js'
-import { again, food, mealTime, openTime, sealBreak, sealGrip, swallow } from '../src/foodPlan.js'
+import { again, food, mealTime, openTime, pinchAt, sealBreak, sealGrip, swallow } from '../src/foodPlan.js'
 import { lumpDrop, lumpTime } from '../src/teaPlan.js'
 import { installCanvas } from './pageParts.mjs'
 
@@ -115,6 +115,49 @@ test('a wrapper stays between the fingers until it actually tears away', () => {
     const after = frame(id, .52 - openTime)
     assert.ok(after.bit.visible && after.other.at.distanceTo(after.lips) > .04)
   }
+})
+
+test('a pinch takes the actual piece in the pack, even on the last dip and between frames', () => {
+  for (const aspect of [16 / 9, .46]) {
+    const frame = eating(aspect)
+    for (const id of ['chips-crab', 'mishka', 'sosiski', 'solomka', 'monpanse']) {
+      const { portions } = food(id)
+      for (const round of [0, 1, portions - 1]) {
+        const before = frame(id, pinchAt - .00001, round)
+        const { pick } = before.hand.userData
+        const piece = pick(portions - round - 1, new T.Vector3(), new T.Vector3())
+        assert.ok(piece.visible && !before.bit.visible, id)
+        const start = piece.matrixWorld.clone()
+        const { bit } = frame(id, pinchAt + .00001, round)
+        assert.ok(!piece.visible && bit.visible)
+        assert.equal(bit.geometry, piece.geometry)
+        assert.ok(start.elements.every((x, i) => Math.abs(x - bit.matrixWorld.elements[i]) < .0001), id)
+        for (const age of [swallow.bag - .00001, swallow.bag, .62, .78]) {
+          frame(id, age, round)
+          assert.ok(!piece.visible)
+          assert.equal(bit.visible, age < .76)
+        }
+      }
+    }
+  }
+})
+
+test('the packet yields under the pinch and recovers even if the motion is interrupted', () => {
+  const frame = eating(), id = 'chips-onion'
+  const { hand } = frame(id, 0)
+  const scales = () => {
+    const sizes = []
+    hand.userData.item.traverseVisible(o => { if (o.scale.z !== 1) sizes.push(o.scale.z) })
+    return sizes
+  }
+  assert.deepEqual(scales(), [])
+  frame(id, pinchAt)
+  assert.ok(scales().some(z => z > 1.1))
+  frame(id, .5)
+  assert.deepEqual(scales(), [])
+  frame(id, pinchAt)
+  frame(id, pinchAt, 0, true)
+  assert.deepEqual(scales(), [])
 })
 
 test('the bare spoon or fork reaches into the food and brings the loaded tip to the mouth', () => {

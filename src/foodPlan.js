@@ -1,4 +1,4 @@
-import { cards, classics, pastryPrices } from './classicRange.js'
+import { cards, classics, packs, pastryPrices } from './classicRange.js'
 import { drinkProtection } from './exposure.js'
 import { range } from './marketRange.js'
 import { mushrooms, poisonous } from './mushroomPlan.js'
@@ -305,6 +305,11 @@ const priced = new Map([
   ...Object.entries(cards).map(([id, item]) => [id, item[2]]), ...Object.entries(pastryPrices), ...Object.entries(each),
 ])
 
+// The same flexible packaging that crinkles in the hand and under a pinch.
+const soft = new Set(Object.values(classics).flatMap(items =>
+  Object.keys(items).filter(id => packs[items[id][3]]?.shape === 'pillow')))
+export const softPacket = id => soft.has(id) || /^(chips-|snack-|hanging-|korochki$)/.test(id)
+
 const capital = text => text.replace(/^[«]?\p{L}/u, first => first.toUpperCase())
 const foods = new Map(menu.trim().split('\n').map(line => {
   const [id, russian, english, meal, price] = line.split(' | '), [name, accusative = name] = russian.split('/'), [way, portions] = meal.split(' ')
@@ -407,7 +412,7 @@ export const edible = id => foods.get(id).way in mealTime
 // earlier moment, where the hands are in the same place.
 export const mealTime = { drink: 1.9, bite: 1.55, bag: 1.25, blow: 1.3, fold: 1.05, soap: 1.3, squirt: .5, pop: 1.7 }
 export const swallow = { drink: 1.05, bite: .42, bag: .3, blow: .26, fold: .62, soap: .26, squirt: .09, pop: .52 }
-export const openTime = .72, sealGrip = .27, sealBreak = .42
+export const openTime = .72, sealGrip = .27, sealBreak = .42, pinchAt = .26
 export const again = { drink: { at: 1.34, to: .46 }, bite: { at: 1.12, to: .1435 }, bag: { at: .82, to: 0 }, blow: { at: 9, to: 0 }, fold: { at: 9, to: 0 }, soap: { at: 1, to: .25 }, squirt: { at: .36, to: .08 }, pop: { at: 9, to: 0 } }
 // What is served in a glass or a mug.
 export const glasses = new Set(['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza', 'gazirovka', 'flask-tea', 'mors', 'travyanoy', ...dishIds.filter(id => foods.get(id).way === 'drink')])
@@ -461,6 +466,6 @@ export function mealPose(way, age, round = 0) {
   if (way === 'fold') return { ...still, reach: ease(age, 0, .26) * (1 - ease(age, .74, mealTime.fold)), twist: ease(age, .28, .56) }
   // For the next piece the hand goes straight from the mouth to the packet.
   return { ...still, raise: (round ? 1 : ease(age, 0, .2)) * (1 - ease(age, .95, mealTime.bag)),
-    dip: round ? 1 : ease(age, 0, .24), carry: round && age < .3 ? 1 - ease(age, 0, .26) : ease(age, .32, .7),
-    away: ease(age, .82, mealTime.bag), piece: age > .26 && age < .76, chew: ease(age, .72, .84) * (1 - ease(age, 1.1, mealTime.bag)) }
+    dip: round ? 1 : ease(age, 0, .24), carry: round && age < .3 ? 1 - ease(age, 0, pinchAt) : ease(age, .32, .7),
+    away: ease(age, .82, mealTime.bag), piece: age > pinchAt && age < .76, chew: ease(age, .72, .84) * (1 - ease(age, 1.1, mealTime.bag)) }
 }

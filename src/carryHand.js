@@ -38,7 +38,7 @@ import { foodModel, morsel } from './foodModel.js'
 import { gloss } from './foodParts.js'
 import { lumpDrop, lumpTime } from './teaPlan.js'
 import { paperCut, paperModel, printSheet } from './paperHand.js'
-import { food, isFood, mealPose, mealTime, openTime, plated, remainder, remains, sealBreak, sealed, swallow } from './foodPlan.js'
+import { food, isFood, mealPose, mealTime, openTime, pinchAt, plated, remainder, remains, sealBreak, sealed, swallow } from './foodPlan.js'
 import { lasts, lineOut, rodId, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
 import { deckId } from './tapeList.js'
@@ -296,8 +296,8 @@ function squeezed({ fingers: [[a, b, c, side], ...rest], thumb }) {
 // mouth, and `userData.show` opens the pack and takes the bites.
 let ready
 export function foodHand(id) {
-  const { group: model, hold: [kind, ...sizes], rim, lips, closure, show, piece, crumb, rod, cord, animate } = foodModel(id), { way, portions } = food(id)
-  const plate = kind === 'plate', about = { id, kind: kind === 'pinch' ? 'grip' : kind, lips, closure, way, piece, crumb, portions, rod, show, animate }
+  const { group: model, hold: [kind, ...sizes], rim, lips, closure, show, piece, pick, crumb, rod, cord, animate } = foodModel(id), { way, portions } = food(id)
+  const plate = kind === 'plate', about = { id, kind: kind === 'pinch' ? 'grip' : kind, lips, closure, way, piece, pick, crumb, portions, rod, show, animate }
   // Fit a full pack, but only the rim of a dish. All recipes on the same
   // crockery share a glove, whatever is served on it.
   if (!rim) show(portions, false)
@@ -622,12 +622,14 @@ export function carryView(camera, ball) {
     group.position.z += pose.z * amount
     group.quaternion.premultiply(handTurn.setFromEuler(euler.set(pose.pitch * amount, pose.yaw * amount, pose.roll * amount)))
   }
+  const snackTurn = new T.Quaternion().setFromEuler(new T.Euler(.4, .5, .3))
+  const present = new T.Quaternion().setFromEuler(new T.Euler(1, -.15, .58))
   // A piece out of the packet, between the finger and thumb of the left hand.
   // The same hand opens a new pack.
   function snackHand(id, make = () => new T.Group(), grip = 'pinch') {
     if (!snacks[id]) {
       const bit = make()
-      bit.rotation.set(.4, .5, .3)
+      bit.quaternion.copy(snackTurn)
       bit.position.y = .006
       snacks[id] = leftHand(grip, bit)
       snacks[id].userData.bit = bit
@@ -1104,7 +1106,7 @@ export function carryView(camera, ball) {
       group.position.set(h * camera.aspect * (.63 - .025 * narrow), h * (-.57 + .15 * narrow), -.43)
       group.rotation.set(.13, -.24, -.09)
     } else if (meal) {
-      const { kind, way, lips, closure, show, piece, crumb, portions } = meals[meal].userData, age = s.mealAge ?? Infinity
+      const { kind, way, lips, closure, show, piece, pick, crumb, portions } = meals[meal].userData, age = s.mealAge ?? Infinity
       const eating = age < mealTime[way], now = reduced || !eating ? Infinity : age, jaw = eating ? .008 * Math.sin(15 * age) : 0
       const { raise, tug, chew, dip, carry, away, piece: held, reach, twist, open } = mealPose(way, now, s.mealRound)
       const long = way === 'rocket', size = h * Math.min(long ? 2.15 : 2.45, camera.aspect * (long ? 2.6 : 3.1)), flat = kind === 'plate', side = kind !== 'wrap', wide = Math.min(1, camera.aspect), level = plated(meal) && flat, even = Math.max(.12, Math.min(.85, .14 + .8 * (s.pitch || 0)))
@@ -1153,7 +1155,10 @@ export function carryView(camera, ball) {
         group.position.x -= h * .14 * tilt
         group.position.y += h * .05 * tilt
         group.quaternion.slerp(mealTurn.setFromEuler(euler.set(.3, .1, .24)), tilt)
-        snackHand(meal, piece).visible = age >= .16 && age < strewAt
+        const handful = snackHand(meal, piece)
+        handful.position.set(0, .006, 0)
+        handful.quaternion.copy(snackTurn)
+        handful.visible = age >= .16 && age < strewAt
         other.visible = true
         other.scale.setScalar(size)
         spot.copy(lips).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
@@ -1324,28 +1329,43 @@ export function carryView(camera, ball) {
           bit.visible = held || !!tool
           bit.userData.loaded?.(held)
           spot.copy(lips)
+          const source = pick?.(s.foodLeft - Number(age < swallow.bag), spot, tip)
           if (tool) {
             spot.x += .017 * scoop
             spot.y -= level ? .064 : .069
-          } else spot.y -= .014 * scoop
+          } else if (!source) spot.y -= .014 * scoop
           spot.multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
           other.position.set(-h * .75 * wide, -h * 1.7, -.4)
-          if (first && !tool) other.position.copy(spot).add(tip.set(-h * wide * .29, h * .15, .02))
-          other.position.lerp(spot, dip).lerp(mouth.set(-h * .04, -h * .55, -.207), carry)
+          if (first && !tool) {
+            other.position.copy(lips).multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
+            other.position.add(mouth.set(-h * wide * .29, h * .15, .02))
+          }
+          other.position.lerp(spot, dip).lerp(mouth.set(-h * .04, -h * (source ? .435 : .55), -.207), carry)
           other.position.x -= h * wide * ((returning ? .22 : .14) * arc + .08 * inwards)
-          other.position.y += h * ((returning ? .18 : .28) * arc + .26 * inwards)
+          other.position.y += h * ((returning ? .18 : source ? .37 : .28) * arc + .26 * inwards)
           other.position.z -= .047 * inwards
           other.position.lerp(mouth.set(-h * .78 * wide, -h * 1.7, -.4), away)
           other.position.x -= h * wide * .12 * down
           other.position.z -= .055 * down
           other.rotation.set(-.22 - .13 * scoop + .48 * carry - .4 * away, .25 - .38 * carry + .15 * arc,
             -.82 + .27 * scoop + .32 * carry - .28 * away)
-          if (tool) {
+          if (source) {
+            // The fingers close just before the stock changes. Transfer the
+            // piece in the same pose so there is never a second copy in view.
+            const loosen = (first ? smooth(age, 0, .11) : 1) * (1 - smooth(age, .13, pinchAt)) + smooth(age, .72, .8)
+            letOpen(inLeft.children[0], .32 * loosen)
+            if (held) {
+              source.visible = false
+              bit.quaternion.copy(other.quaternion).invert().multiply(group.quaternion).multiply(source.quaternion)
+                .slerp(present, smooth(age, .31, .57))
+              bit.position.copy(tip).applyQuaternion(handTurn.copy(source.quaternion).invert()).applyQuaternion(bit.quaternion)
+            }
+          } else if (tool) {
             // The cutlery mesh cancels the usual slant of a sweet. Work
             // backwards from its tip to place the pinching fingers.
             mealTurn.setFromEuler(euler.set(-.27 - 1.08 * carry + .16 * scoop, .06, .48 + .24 * carry))
             bit.quaternion.copy(other.quaternion).invert().multiply(mealTurn)
-              .multiply(handTurn.setFromEuler(euler.set(.4, .5, .3)))
+              .multiply(snackTurn)
             tip.set(0, -tool, 0).applyQuaternion(mealTurn).add(mouth.copy(bit.position).applyQuaternion(other.quaternion))
             other.position.addScaledVector(tip, -size * dip * (1 - away))
           }
