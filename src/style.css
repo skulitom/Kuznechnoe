@@ -1097,15 +1097,33 @@ dialog.gallery {
   #grandmaCaption { max-width: min(82vw, 540px); padding: 6px 10px; font-size: 14px }
 }
 /* On a short device the backpack and flashlight are beside this line. */
-@media (pointer: coarse) and (max-width: 520px) and (max-height: 800px),
+@media (pointer: coarse) and (max-width: 520px) and (max-height: 820px),
        (pointer: coarse) and (max-width: 730px) and (max-height: 520px) {
   #grandmaCaption {
     left: calc(50% - 26px);
     max-width: min(540px, 100vw - 80px);
   }
 }
-@media (pointer: coarse) and (max-width: 370px) and (max-height: 520px) {
-  #app #shopDoor { left: calc(50% - 26px); max-width: calc(100vw - 80px) }
+/* Touch actions sit near the middle of a phone. Leave the speaker's face
+   between them and the words, with room for the friends row above. */
+@media (pointer: coarse) and (orientation: portrait) {
+  .readingDialogue #grandmaCaption { --clearance: min(70%, 100% - var(--safe) - 182px) }
+  .readingDialogue:has(#walkFriend:not([hidden])) #grandmaCaption { --clearance: min(70%, 100% - var(--safe) - 232px) }
+}
+@media (pointer: coarse) and (orientation: portrait) and (min-height: 601px) and (max-height: 820px) and (max-width: 520px) {
+  #app[data-mode='walk'] #controls { top: max(31%, var(--safe) + 160px) }
+  #app:not(:has(#walkFriend:not([hidden]))) #grandmaCaption {
+    --clearance: min(71%, 100% - var(--safe) - 150px);
+    left: 50%;
+    max-width: calc(100vw - 32px);
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 400px) {
+  #grandmaCaption { --clearance: min(69%, 100% - var(--safe) - 116px) }
+}
+@media (pointer: coarse) and (max-width: 520px) and (max-height: 720px) {
+  /* Only shift actions wide enough to reach the flashlight. */
+  #app #shopDoor { translate: min(0px, 50vw - 64px - 50%) 0; max-width: calc(100vw - 80px) }
 }
 #app:is(.readingDialogue, .readingChat) :is(#status, #questTracker) { visibility: hidden }
 #status {
@@ -1798,7 +1816,7 @@ dialog.gallery {
   }
 }
 /* So far down, a message stands beside the round buttons. */
-@media (max-width: 500px) and (max-height: 780px) {
+@media (max-width: 520px) and (max-height: 940px) {
   #app[data-mode='walk']:has(#walkFriend:not([hidden])) #status {
     max-width: calc(100vw - 126px);
   }

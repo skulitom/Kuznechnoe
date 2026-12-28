@@ -461,7 +461,7 @@ const canvas = el('world'),
 const mySlot = () => friends?.slot ?? 0
 const bag = pocket(award, undefined, undefined, found, mySlot, recipesFound)
 // A short screen has room for one line of feedback at a time.
-const shortView = matchMedia('(max-height: 460px), (max-width: 520px) and (max-height: 700px) and (pointer: coarse)')
+const shortView = matchMedia('(max-height: 460px), (max-width: 520px) and (max-height: 820px) and (pointer: coarse)')
 function shareView() {
   el('app').classList.toggle('readingDialogue', shortView.matches && !el('grandmaCaption').hidden)
 }
