@@ -87,8 +87,12 @@ says nothing. See [the last delivery](#where-you-leave-it).
 **A corner for Grandma.** Her recipe was in the computer all along. Solnishko sells flour.
 Two handfuls of blueberries in the little pan make a square pie. Four pieces, four corners.
 Hold the berries at the stove, or try them with the flour in Inspect. You can make it without
-ever reading the recipe. Take a piece for a friend, or wrap one up for a dark walk. The berries
-still help you see at night. Nothing goes on the checklist.
+ever reading the recipe. Give one to a friend, or keep one for a dark walk.
+The berries still help you see at night.
+
+Offer a whole piece to Grandma. She puts out her hand, takes three small bites and nods.
+She gets a corner. Once each morning is enough from any one person. Nothing goes on the
+checklist.
 
 [The tin](../src/berryPie.js) · [The shopping trip](../tools/test_berry_pie.py)
 

@@ -5,6 +5,7 @@ import { flatStep } from '../src/flatPlan.js'
 import { grandmaStops as stops, isGrandmaPosition } from '../src/grandmaPaths.js'
 import { grandmaPlay } from '../src/grandmaPlay.js'
 import { grandmaSync } from '../src/grandmaSync.js'
+import { pocket } from '../src/pocket.js'
 import { foodIds } from '../src/foodPlan.js'
 import { passOn, position } from '../src/walkParty.js'
 
@@ -242,4 +243,38 @@ test('a guest alone in Nyusha’s room sees the same stroke, and can interrupt b
   run(.5)
   assert.equal(guest.pose.act, 'watch')
   assert.equal(s.grandma.act, 'watch')
+})
+
+test('a guest shares a whole slice, with a single personal receipt and a shared gesture', () => {
+  for (const kept of [false, true]) {
+    const p = stops.study, q = stops.bedroom
+    const s = { x: p.x, y: p.y, z: p.z, slot: 1, mode: 'walk', stairStep: flatStep,
+      yaw: Math.atan2(p.x - q.x, p.z - q.z), pitch: .8, timeOfDay: 'morning', season: 1, weather: 'clear',
+      food: 'home-pie', foodLeft: 3, mealAge: Infinity, fling: Infinity, jump: 0, crouch: 0, immersion: 0 }
+    const h = { ...s, slot: 0, food: null, mode: 'aerial', x: 10, z: 30 }
+    const queue = [], sent = [], bag = pocket(undefined, null, null)
+    bag.buyFood(s.food, 3)
+    const guest = grandmaPlay({ s, bag, slot: () => 1, guest: () => true, aid: { status: () => ({}) },
+      eye: () => s.y + 1.66, ask: text => !!queue.push(text), hold: id => { s.food = id }, changed() {}, sound() {} })
+    const host = grandmaPlay({ s: h, friends: () => [s], send: text => sent.push(text), sound() {} })
+    const wire = position(s, { surface: () => s.y, climbing: false, onRoof: false })
+    const visitor = JSON.parse(passOn(JSON.stringify(wire)))
+    assert.ok(guest.use('pie'))
+    assert.equal(bag.portions(s.food), 3)
+    assert.ok(!host.requested(queue[0], { ...visitor, left: 1 }, s.slot))
+    assert.ok(!host.requested(queue[0], { ...visitor, eating: true }, s.slot))
+    assert.ok(!host.requested(queue[0], { ...visitor, food: 0 }, s.slot))
+    assert.ok(host.requested(queue[0], visitor, s.slot))
+    assert.ok(!host.requested(queue[0], visitor, s.slot))
+    assert.equal(h.grandma.act, 'taste')
+    if (kept) s.food = null
+    const receipt = sent.pop()
+    assert.ok(!guest.match(receipt.replace('taste', 'wave')))
+    assert.ok(guest.match(receipt) && guest.match(receipt))
+    assert.equal(s.grandma.act, 'taste')
+    assert.equal(s.food, null)
+    assert.equal(bag.portions('home-pie'), kept ? 3 : 0)
+    assert.equal(bag.gaveCorner, !kept)
+    assert.ok(!bag.visits)
+  }
 })

@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { digits, makeReady, posedJoints } from './handShape.js'
+import { pieId } from './berryPie.js'
+import { foodModel } from './foodModel.js'
 import { mushroomGeometry } from './mushroomModel.js'
 
 const { sin, cos, PI, min, max, sqrt } = Math
@@ -446,6 +448,37 @@ export function grandmaModel() {
   // Sit by the pillow, lift both feet clear of Nyusha, then settle
   // against the far side. Reverse the same motion to get up.
   const smooth = T.MathUtils.smoothstep
+  let corner
+  const twist = new T.Quaternion(), up = new T.Vector3(0, 1, 0)
+  // Catch it on the palm, turn the cut edge towards the lips and finish
+  // with a little nod. Use the same three bites as a walker holding it.
+  function taste(t, breath) {
+    const receive = smooth(t, 0, .1), lower = smooth(t, .8, 1)
+    const at = t < .4 ? .28 : t < .63 ? .51 : .74
+    const lift = smooth(t, at - .125, at - .018) * (1 - smooth(t, at, at + .105))
+    const left = t < .28 ? 3 : t < .51 ? 2 : t < .74 ? 1 : 0
+    const bite = smooth(t, at - .055, at - .02) * (1 - smooth(t, at, at + .028))
+    head.rotation.x += .11 * receive * (1 - lower) + .105 * lift + .18 * sin(PI * lower)
+    head.rotation.y *= 1 - lift
+    head.morphTargetInfluences[0] = max(head.morphTargetInfluences[0], bite)
+    if (!corner) {
+      corner = foodModel(pieId)
+      corner.group.rotation.y = -PI / 2
+      torso.add(corner.group)
+    }
+    corner.group.visible = t >= .083 && left > 0
+    if (left) corner.show(left)
+    const angle = 1.94 * smooth(t, .105, .21)
+    const reach = receive * (1 - smooth(t, .11, .21))
+    wrist.set(0, -.089, .15).applyQuaternion(head.quaternion).add(head.position)
+    const p = corner.group.position
+    p.set(-.114 + .044 * reach, 1.095 + .062 * reach + breath - .096 * (1 - receive + lower),
+      .362 + .168 * reach - .082 * (1 - receive + lower)).lerp(wrist, lift)
+    p.z -= corner.lips.x * lift
+    p.y -= corner.lips.y
+    const palm = right(p.x - .074 * sin(angle), p.y - .033, p.z - .074 * cos(angle), PI / 2, 0, parts.open)
+    palm.quaternion.premultiply(twist.setFromAxisAngle(up, angle))
+  }
   const hip = new T.Vector3()
   function lieDown(t, fraction) {
     const sit = smooth(fraction, 0, .29), turn = smooth(fraction, .43, .68)
@@ -503,6 +536,7 @@ export function grandmaModel() {
       turn, act === 'listen' ? .18 : .021 * sin(t * 1.36), 'YXZ')
     eyes.scale.y = sin(t * 1.59 + .34 * sin(t * 2.17)) > .996 ? .1 : 1
     head.morphTargetInfluences[0] = reduced || act === 'sleep' ? 0 : max(0, min(1, speaking))
+    if (corner) corner.group.visible = false
     tea.visible = act === 'offer' && cup
     roll.visible = act === 'offer' && !cup
     spoon.visible = act === 'stir'
@@ -541,6 +575,9 @@ export function grandmaModel() {
         right(-.34, 1.32 + breath, .195, .15, wave, parts.open, PI)
         break
       }
+      case 'taste':
+        taste(reduced ? .39 : progress, breath)
+        break
       case 'offer':
         if (cup) {
           right(-.17, 1.053 + .12 * a, .347 + .09 * a, PI / 2, -PI / 2)

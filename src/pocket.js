@@ -519,6 +519,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   let mounted = story() && pack && !packedBag && data.receiver === true
   const attached = () => mounted && pack && !packedBag && lent.has(deckId)
   let care = story() && data.care
+  let gaveCorner = story() && data.gaveCorner === true
   let visits = story() ? readVisits(data.visits ?? data.kerchief) : null
   let neural = story() && data.neural === true
   let linked = neural || story() && data.linked === true
@@ -1250,6 +1251,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (!story()) return
     queuedPrint = printout = undefined
     tin.clear()
+    gaveCorner = false
     for (const id of dailyPapers) {
       if (id === 'fax' && learned.has('addressed')) continue
       papers.delete(id)
@@ -1364,6 +1366,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(care && { care }),
       ...(flask && { flask: { ...flask } }),
       ...(visits && { visits }),
+      ...(gaveCorner && { gaveCorner }),
       ...(story() && { neural, issued, hasToken }),
       ...(morning && { morning }),
       ...(fitted.size && { fitted: [...fitted] }),
@@ -2092,6 +2095,19 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       issued = true
       save()
       return true
+    },
+    // A bite already taken out of the top piece is not a present. Keep
+    // this small courtesy separate from conversations and their leads.
+    get gaveCorner() { return gaveCorner },
+    giveCorner() {
+      const count = portions(pieId), whole = food(pieId).portions
+      if (!story() || gaveCorner || lent.has(pieId) || count < whole || count % whole) return false
+      gaveCorner = true
+      carry(pieId, count - whole)
+      if (save(!!storage)) return true
+      gaveCorner = false
+      carry(pieId, count)
+      return false
     },
     get visits() { return visits },
     rememberGrandma(act) {

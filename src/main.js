@@ -3692,6 +3692,7 @@ function syncDoor() {
     const name = act === 'tea' ? tr('Чокнуться с бабушкой', 'Toast Grandma')
       : act === 'show' ? tr('Показать бабушке', 'Show Grandma')
       : act === 'help' ? tr('Попросить бабушку перевязать', 'Ask Grandma for a bandage')
+      : act === 'pie' ? tr('Угостить бабушку пирогом', 'Give Grandma a slice')
       : act === 'sew' ? tr('Спросить бабушку про 7–20', 'Ask Grandma about 7–20')
       : tr('Поздороваться с бабушкой', 'Greet Grandma')
     showOffer(name, act === 'tea' ? CupSoda : act === 'help' ? Bandage : HandHelping)
@@ -5762,7 +5763,7 @@ async function start(resumeView) {
     },
     release(id) { if (selection.temporary === id) finishTool() },
     folded: () => aid?.applyEffect('disoriented'), eye: () => walkEye() + s.jump, friends: () => friends, sound: ambience.forage, reduced }) : null
-  grandma = onFoot() ? grandmaPlay({ s, bag, aid, nyusha: () => world.cats.nyusha, eye: walkEye, sound: ambience.forage, friends: company,
+  grandma = onFoot() ? grandmaPlay({ s, bag, aid, hold: putInHand, nyusha: () => world.cats.nyusha, eye: walkEye, sound: ambience.forage, friends: company,
     speak: ambience.speak,
     guest, slot: mySlot, reduced, ...homeMessages('grandma'),
     terrain: world?.H, feet: () => player.surface(s.x, s.z) + s.jump, gather: wild.gather, leave: () => leaveRussula(friends),

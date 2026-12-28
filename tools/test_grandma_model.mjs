@@ -246,3 +246,29 @@ test('sit by the pillow, swing both legs clear of Nyusha and get up with glasses
   assert.deepEqual(nap(0), snapshot(meshes(model, { act: 'sleep', progress: .4, reduced: true, time: 5 })))
   assert.deepEqual(snapshot(meshes(model)), rest)
 })
+
+test('her palm supports the slice, each bitten edge reaches her smile, and she puts her hand down empty', () => {
+  const model = grandmaModel(), idle = meshes(model), before = snapshot(idle)
+  const face = idle.find(m => m.morphTargetInfluences), body = new Set(idle)
+  const at = (progress, extra) => meshes(model, { act: 'taste', progress, time: progress * 5.6, ...extra })
+  const slice = pose => pose.filter(m => !body.has(m))
+  assert.equal(slice(at(0)).length, 0)
+  const receive = at(.1), piece = bounds(slice(receive))
+  const hand = receive.find(m => body.has(m) && m.position.z > .4)
+  assert.ok(hand)
+  const top = bounds([hand])
+  assert.ok(top.intersectsBox(piece) && piece.max.y > top.min.y)
+  let last = Infinity
+  for (const t of [.28, .51, .74]) {
+    const pose = at(t - .018, { turn: -.45, tilt: -.07 })
+    const bite = bounds(slice(pose))
+    const mouth = new Vector3(0, -.089, .15).applyMatrix4(face.matrixWorld)
+    assert.ok(bite.distanceToPoint(mouth) < .014)
+    assert.ok(face.morphTargetInfluences[0] > .85)
+    assert.ok(bite.max.z - bite.min.z < last)
+    last = bite.max.z - bite.min.z
+  }
+  assert.equal(slice(at(.82)).length, 0)
+  assert.deepEqual(snapshot(at(.1, { reduced: true })), snapshot(at(.75, { reduced: true })))
+  assert.deepEqual(snapshot(meshes(model)), before)
+})

@@ -3,8 +3,8 @@ import { story } from './gameMode.js'
 import { grandmaStops, isGrandmaPosition } from './grandmaPaths.js'
 import { partySize } from './partyPlayers.js'
 
-const gestures = ['idle', 'wave', 'knit', 'stir', 'watch', 'listen', 'offer', 'point', 'mend', 'shush', 'stroke', 'sleep']
-const requests = ['greet', 'show', 'tea', 'help', 'sew']
+const gestures = ['idle', 'wave', 'knit', 'stir', 'watch', 'listen', 'offer', 'point', 'mend', 'shush', 'stroke', 'sleep', 'taste']
+const requests = ['greet', 'show', 'tea', 'help', 'sew', 'pie']
 const beat = .2
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a))
 const round = n => Math.round(n * 1000) / 1000
@@ -29,6 +29,7 @@ function readFrame(text, outing) {
   try { list = JSON.parse(text) } catch { return }
   if (!Array.isArray(list) || list.length !== 12 && list.length !== 15) return
   const [stop, x, z, yaw, turn, tilt, walk, stride, act, progress, cup, time, reply, key, by] = list
+  if (act === 'taste' && cup || reply === 'pie' && act !== 'taste') return
   if (act === 'stroke' && (stop !== 'cat' || distance({ x, z }, grandmaStops.cat) > .005)) return
   if (act === 'sleep' && (stop !== 'quilt' || distance({ x, z }, grandmaStops.quilt) > .005 ||
       Math.abs(angle(yaw - grandmaStops.quilt.yaw)) > .005 || walk || cup)) return

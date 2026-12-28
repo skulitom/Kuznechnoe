@@ -22,6 +22,7 @@ function visit(data = {}, nyusha) {
   const effects = [], sound = id => effects.push(id), bag = load(), aid = firstAid({ s, bag, sound })
   const actions = []
   const grandma = grandmaPlay({ s, bag, aid, sound, nyusha, eye: () => s.y + (s.seat ? 1.31 : 1.66), friends: () => [], slot: () => 0,
+    hold(id) { s.food = id; s.foodLeft = id ? 3 : 0 },
     changed: (act, pocket) => actions.push([act, !!pocket]) })
   const g = s.grandma
   s.yaw = Math.atan2(s.x - g.x, s.z - g.z)
@@ -304,4 +305,51 @@ test('standing by the lamp, she lets me use the monitor and still answers when I
   assert.ok(!grandma.target())
   s.yaw = Math.atan2(s.x - g.x, s.z - g.z)
   assert.equal(grandma.target()?.what, 'greet')
+})
+
+test('a quiet corner for Grandma, once per morning and separate from her conversation', () => {
+  const { advance, bag, doIt, g, grandma, s, actions, load } = visit()
+  const id = 'home-pie'
+  bag.buyFood(id, 6)
+  Object.assign(s, { food: id, foodLeft: 3, mealAge: .1 })
+  assert.notEqual(grandma.target()?.what, 'pie')
+  s.mealAge = Infinity
+  doIt('pie')
+  assert.equal(g.act, 'taste')
+  assert.equal(g.cup, false)
+  assert.deepEqual(actions, [['pie', false]])
+  assert.equal(bag.portions(id), 3)
+  assert.equal(s.food, id)
+  assert.ok(!bag.visits)
+  assert.equal(load().gaveCorner, true)
+  assert.equal(load().portions(id), 3)
+  assert.ok(!grandma.use('greet') && !grandma.use('pie'))
+  advance(5)
+  assert.notEqual(g.act, 'taste')
+  assert.notEqual(grandma.target()?.what, 'pie')
+  assert.ok(!bag.giveCorner())
+  bag.nextDay()
+  assert.equal(bag.gaveCorner, false)
+  assert.equal(bag.portions(id), 0)
+  bag.buyFood(id, 3)
+  doIt('pie')
+  assert.equal(s.food, null)
+  assert.equal(load().portions(id), 0)
+})
+
+test('keep a partly eaten piece and never charge for a failed offer', () => {
+  const { bag, grandma, s } = visit()
+  const id = 'home-pie'
+  bag.buyFood(id, 5)
+  Object.assign(s, { food: id, foodLeft: 2 })
+  assert.ok(!grandma.use('pie') && !bag.giveCorner())
+  s.foodLeft = 3
+  assert.ok(!grandma.use('pie'))
+  assert.equal(bag.portions(id), 5)
+  assert.ok(!bag.gaveCorner)
+  const full = pocket(() => {}, () => ({ getItem: () => null, setItem() { throw Error('full') } }), null)
+  full.buyFood(id, 3)
+  assert.ok(!full.giveCorner())
+  assert.equal(full.portions(id), 3)
+  assert.ok(!full.gaveCorner)
 })

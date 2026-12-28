@@ -1,5 +1,6 @@
 import { nearComputer } from './computer.js'
-import { isDevice } from './foodPlan.js'
+import { pieId } from './berryPie.js'
+import { food, isDevice } from './foodPlan.js'
 import { beds, flatStep } from './flatPlan.js'
 import { story } from './gameMode.js'
 import { grandmaForage } from './grandmaForage.js'
@@ -35,11 +36,11 @@ const tasks = {
 const strokeSeconds = 6, catVisit = 24
 const pillow = spot(beds.find(b => b.room === 'nyusha').head)
 const byPillow = p => distance(p, pillow) < .45
-const responses = { greet: 'wave', show: 'point', tea: 'offer', help: 'offer', sew: 'mend' }
+const responses = { greet: 'wave', show: 'point', tea: 'offer', help: 'offer', sew: 'mend', pie: 'taste' }
 
 // The walker in the bed still has to be able to get up with a single press.
 export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = () => 'resting', friends = () => [], guest = () => false, slot = () => 0, reduced, send, ask,
-  terrain, feet = () => s.y, gather, leave }) {
+  terrain, feet = () => s.y, gather, leave, hold }) {
   const pose = s.grandma = {}
   const outing = terrain && grandmaForage({ s, pose, terrain, feet, friends, gather, leave, reduced })
   let route, previous, dwell, next, interruption, attention, greeting, nearby, resting, listening
@@ -133,16 +134,33 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = 
     respond(greetingAct(), null, 1.9, p)
     greeting = 22
   }
+  const size = food(pieId).portions
+  const offering = () => s.food === pieId && s.foodLeft === size && !Number.isFinite(s.mealAge) &&
+    !bag.gaveCorner && !bag.lent.has(pieId) && bag.portions(pieId) >= size && bag.portions(pieId) % size === 0
+  function give() {
+    if (!offering() || !bag.giveCorner()) return false
+    hold(bag.portions(pieId) ? pieId : null, 'stow')
+    changed('pie')
+    return true
+  }
   function perform(act, visitor, by) {
     if (!story() || !Object.hasOwn(responses, act) || !near(visitor)) return false
     const p = visitor || s
     if (act === 'tea' && !tea(p) || act === 'show' && !device(p) || act === 'sew' && !canAsk()) return false
     if (attention?.who != null && attention.duration - attention.remaining < .65) return false
+    if (pose.act === 'taste' && act !== 'help') return false
+    if (act === 'pie' && (visitor ? visitor.food !== pieId || visitor.left !== size || visitor.eating : !give())) return false
     respond(act === 'greet' ? greetingAct() : responses[act], by,
-      act === 'sew' ? 3.7 : act === 'greet' ? 2 : 2.8, p, act !== 'help')
+      act === 'pie' ? 5.6 : act === 'sew' ? 3.7 : act === 'greet' ? 2 : 2.8, p, act !== 'help' && act !== 'pie')
     return true
   }
   function acknowledge(act) {
+    if (act === 'pie') {
+      // Only the giver spends a piece. They may have started eating it
+      // while waiting for the other end to answer.
+      if (guest()) give()
+      return
+    }
     if (act === 'help' && !aid.receive()) return
     const before = bag.visits
     const visits = bag.rememberGrandma(act)
@@ -173,6 +191,8 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = 
     if (off > .16 || across > 1) return
     const visits = bag.visits
     const act = aid.status().bleeding ? 'help'
+      : pose.act === 'taste' ? null
+      : offering() ? 'pie'
       : tea(s) && !visits?.tea ? 'tea'
       : device(s) && !visits?.mark ? 'show'
       : canAsk() && (bag.linked || visits?.mark) && !visits?.inside ? 'sew'
