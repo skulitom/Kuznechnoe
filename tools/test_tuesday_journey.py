@@ -161,12 +161,15 @@ def weigh(p, line, prior_load=None):
     works(p, 'use the scales', 'scale')
     p.click('[data-chip=right]')
     assert '19.960 kg' in p.text_content('[data-works=scale] output')
+    assert p.get_attribute('.worksPage .sealPen path', 'd') == line
+    seal = p.locator('.worksPage .returnSeal').inner_html()
     p.click('[data-leave]')
     until(p, 's.mouseLocked')
     sleep(p, 4)
     at_printer(p)
     take(p, 'take return ticket')
     assert '19.960 kg' in read_sheet(p, 'benchTicket')
+    assert p.locator('.looseSheet .returnSeal').inner_html() == seal
     p.click('[data-paper-action]')
     until(p, "s.phone.benchTicket==='held'")
     p.wait_for_selector('[data-inspection]', state='detached')

@@ -63,6 +63,10 @@ export function duplicateSketch() {
     </svg>`
 }
 
+export const printerTray = `<path d="M62 58V42h90v16m-91 2h92l14 17v25H47V77zM48 77h118M66 96h82m-85 0-8 20h104l-10-20"/>
+    <path d="M68 69h35m13 0h13M77 105h50"/>
+    <circle cx="147" cy="86" r="3" fill="currentColor"/>`
+
 // A small rubber stamp and the player's own pencil stroke are separate
 // impressions. Only the three known dies can contribute shapes to the SVG.
 const dies = [
@@ -78,6 +82,10 @@ function stamp(die, x, y, scale = 1) {
 export function claimStamp(mark, x, y, scale = 1) {
   const die = dies.find(([key]) => key === mark)
   return die ? stamp(die, x, y, scale) : ''
+}
+export function claimLabel(mark) {
+  const die = dies.find(([key]) => key === mark)
+  return die ? tr(die[1], die[2]) : ''
 }
 
 function face(title, height, stock, scene) {

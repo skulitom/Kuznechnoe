@@ -592,8 +592,12 @@ themselves. Give them time to notice what the morning repaired.
    previously earned map stops can shorten the return.
 3. The control block reads 20 kg. Chip an edge. One cut takes 20 g, the other 40 g. A nearby partner
    makes it possible to leave both cuts. Take a last look at the number before sleep.
+   The seal has a bite out of the same edge as the stone. The little printer drawing first
+   appeared on the unplugged TV. Beside it is the stamp from the envelope and any line the
+   player drew. Leave it to them to recognise it. The phone keeps this view until dawn.
 4. Go back on foot or inspect the return fax, tear off the 7–20 ticket and board at a lid to return to
-   the scales. The granite is whole. The strip of paper still has yesterday's lower reading.
+   the scales. The same bitten seal is on the half left behind when the ticket tears.
+   Compare with a friend. Identical bites, different signatures. The granite is whole. The strip of paper still has yesterday's lower reading.
    Everyone can take a rubbing. A personal stamp and a rubbing put the scales on the map.
 5. Read the old substation's stamp on the scale strip. Align the strips at its duty meter. The same pulse leaves the quarry at
    **23:59:59** and arrives in town at **06:00**. The new strip bears the home printer stamp

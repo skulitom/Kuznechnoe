@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import { boardBench } from '../src/benchTicket.js'
+import { boardBench, returnSeal } from '../src/benchTicket.js'
 import { collectionNote, collectionPanel } from '../src/collection.js'
 import { arrivalView } from '../src/foldRoom.js'
 import { play } from '../src/gameMode.js'
@@ -10,7 +10,7 @@ import { pocket } from '../src/pocket.js'
 import { benchFare, clues, dayContext, dayPlan, overnight } from '../src/questTracker.js'
 import { worksPaper } from '../src/worksPaper.js'
 import { nextSheet } from '../src/worksTray.js'
-import { shiftRecord } from '../src/quarryShift.js'
+import { shiftRecord, worksSheet } from '../src/quarryShift.js'
 import { scalePoint } from '../src/quarryPath.js'
 import { returnObstacle, returnStop } from '../src/returnVisit.js'
 import { readTown, readHeights } from './townData.mjs'
@@ -65,6 +65,36 @@ test('only a sealed, developed sample issues the matching slip, alongside the ex
   play('explore')
   assert.equal(benchFare(morning, bag), undefined)
   assert.ok(!bag.changeTicket('held', true))
+})
+
+test('the clamp and the printer keep the same torn seal and each reader sees their own return mark', () => {
+  const pine = disk({ claim: { mark: 'pine' }, pencil: [10, 54, -1, 260, 290] }).load()
+  const fish = disk({ claim: { mark: 'fish' } }).load()
+  const old = disk().load()
+  const copies = new Set()
+  for (const cut of [clues.left, clues.right, clues.left | clues.right]) {
+    const bits = order | cut
+    const seal = returnSeal(bits, pine)
+    copies.add(seal)
+    assert.match(seal, /M10 0h.01L54 0M4 1h.01L34 1/)
+    assert.ok(worksSheet('scale', bits, pine).includes(seal))
+    assert.ok(shiftRecord({ ...state(pine), discoveries: bits }, pine).includes(seal))
+    assert.doesNotMatch(worksSheet('scale', order, pine), /returnSeal/)
+    const ticket = who => worksPaper('benchTicket', { discoveries: bits | clues.developed }, who).front
+    for (const who of [pine, fish, old]) {
+      const wholeSeal = returnSeal(bits, who)
+      const inner = wholeSeal.slice(wholeSeal.indexOf('>') + 1)
+      assert.ok(ticket(who).includes(inner))
+      assert.ok(worksSheet('scale', bits, who).includes(wholeSeal))
+    }
+    assert.match(ticket(fish), /Fish|Рыба/)
+    assert.doesNotMatch(ticket(fish), /sealPen|Pine|Ёлка/)
+    assert.doesNotMatch(ticket(old), /sealPen|Fish|Рыба|Pine|Ёлка|undefined/)
+  }
+  assert.equal(copies.size, 3)
+  assert.doesNotMatch(returnSeal(morning, { claim: { mark: 'moon' }, pencil: ['oops'] }), /sealPen|oops/)
+  assert.ok(pine.changeTicket('held'))
+  assert.doesNotMatch(worksPaper('benchTicket', state(pine), pine).front, /returnSeal/)
 })
 
 test('boarding is personal, rechecked at the bin, and safe to retry on a full landing or failed save', () => {

@@ -1,7 +1,7 @@
 import { Fish, Moon, TreePine } from 'lucide'
 import { binOffer } from './binActions.js'
 import { binKey, channels, marks } from './claimPlan.js'
-import { duplicateSketch, lidPaper } from './claimPaper.js'
+import { claimLabel as label, duplicateSketch, lidPaper, printerTray } from './claimPaper.js'
 import { tr } from './language.js'
 import { choices } from './offers.js'
 import { carbonLabel, drawPencil, pencilStrip } from './pencil.js'
@@ -14,9 +14,7 @@ function testPage(icon, mark) {
   const alt = tr('Листок с моей меткой над лотком принтера', 'A sheet with my mark above a printer tray')
   return `<svg viewBox="0 0 214 124" fill="none" stroke="currentColor" stroke-width="2.6"
     stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${alt}">
-    <path d="M62 58V42h90v16m-91 2h92l14 17v25H47V77zM48 77h118M66 96h82m-85 0-8 20h104l-10-20"/>
-    <path d="M68 69h35m13 0h13M77 105h50"/>
-    <circle cx="147" cy="86" r="3" fill="currentColor"/>
+    ${printerTray}
     <g class="claimTestPage">
       <path fill="#22483f" d="M72 6h56l13 13v37H72z"/>
       <path d="M129 7v13h10m-33 15h21m-21 10h15"/>
@@ -27,9 +25,7 @@ function testPage(icon, mark) {
 const address = filled => tr('Обратный адрес', 'Return address') + (filled ? ' · ' + tr('Дом', 'Home') : '  ____')
 
 const icons = [Moon, TreePine, Fish]
-const names = [['Месяц', 'Moon'], ['Ёлка', 'Pine'], ['Рыба', 'Fish']]
 export const claimSymbol = (icon, mark, size = 25) => icon(icons[marks.indexOf(mark)], size)
-const label = mark => tr(...names[marks.indexOf(mark)])
 const impression = (icon, mark) => `<b>${claimSymbol(icon, mark)}${label(mark)}</b>`
 const file = () => `<button data-fold>${tr('Убрать', 'Put away')}</button>`
 

@@ -1,7 +1,7 @@
 import { benchDistance } from './quarryPath.js'
 import { lineDrawing } from './lineDrawing.js'
 import { sampleWagon } from './wagonNumbers.js'
-import { ticketDrawing } from './benchTicket.js'
+import { returnSeal, ticketDrawing } from './benchTicket.js'
 import { copyLandscape } from './carbonStop.js'
 import { claimStamp } from './claimPaper.js'
 import { food } from './foodPlan.js'
@@ -149,8 +149,9 @@ function ticket(bag, bits) {
     return sheet('benchTicket', draw(108) + trip(225) + punch +
       stamp(punched ? tr('Погашен', 'Used') : tr('1 поездка', 'One ride'), 275), '#bcd9d1', 324)
   }
-  return sheet('benchTicket', row(130, '23:59 · ' + mark(bits), mass(bits)) +
-    row(165, tr('Свидетели', 'Witnesses'), '0 / 1') + draw(186) +
+  return sheet('benchTicket', row(116, '23:59 · ' + mark(bits), mass(bits)) +
+    row(140, tr('Свидетели', 'Witnesses'), '0 / 1') +
+    place(returnSeal(bits, bag), 30, 149, 280, 54) + draw(204) +
     `<rect x="20" y="292" width="300" height="148" fill="#bcd9d1"/>
      <path d="M20 292h300" stroke="${ink}" stroke-width="3" stroke-dasharray="3 6"/>` +
     trip(327) + stamp(tr('Оторвать', 'Tear off')))

@@ -17,9 +17,14 @@ const title = () => tr('Моя пометка', 'My pencil mark')
 const ink = line => `<path stroke="currentColor" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"
   fill="none" d="${strokes(line)}"/>`
 
-export function carbonLabel(line) {
+export function pencilInk(line) {
   const digits = readPencil(line)
-  return digits ? `<svg class="carbonLabel" role="img" aria-label="${title()}" viewBox="-2 -2 260 68">${ink(digits)}</svg>` : ''
+  return digits ? ink(digits) : ''
+}
+
+export function carbonLabel(line) {
+  const path = pencilInk(line)
+  return path ? `<svg class="carbonLabel" role="img" aria-label="${title()}" viewBox="-2 -2 260 68">${path}</svg>` : ''
 }
 
 export function pencilStrip(icon, hint = tr('Пометка на конверте · по желанию', 'Pencil mark · optional')) {

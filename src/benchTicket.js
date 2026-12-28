@@ -1,6 +1,30 @@
 import { tr } from './language.js'
-import { benchFare } from './questTracker.js'
+import { benchFare, clues } from './questTracker.js'
 import { benchLanding } from './returnVisit.js'
+import { claimLabel, claimStamp, printerTray } from './claimPaper.js'
+import { pencilInk } from './pencil.js'
+
+// The bites belong to the shared sample. The carbon on each side of
+// the night comes from the reader's own envelope.
+export function returnSeal(bits, bag) {
+  const mark = bag.claim?.mark
+  const die = claimStamp(mark, 36, 29, .66)
+  const line = die && pencilInk(bag.pencil)
+  const label = [claimLabel(mark) || '7–20', line && tr('Моя пометка', 'My pencil mark'),
+    tr('Лоток принтера', 'Printer tray')].filter(Boolean).join(' · ')
+  return `<svg class="returnSeal" viewBox="0 0 300 58" color="#24517d" role="img" aria-label="${label}">
+    <path d="M2 2H298V15${bits & clues.right ? 'l-9 7 9 7-9 7 9 7' : 'V43'}V56H2V38${bits & clues.left ? 'l10-9-10-9' : 'V20'}Z"
+      fill="#c9dfd6" stroke="#4d8186" stroke-width="1.6"/>
+    <path d="M66 6v46m172-46v46" stroke="#49818a" stroke-dasharray="2 3"/>
+    ${die || '<text x="36" y="35" text-anchor="middle" font-size="16" fill="currentColor">7–20</text>'}
+    ${line ? `<g class="sealPen" transform="translate(75 11) scale(.54)">${line}</g>` : ''}
+    <path d="M75 46H227l-5-5m5 5-5 5" stroke="#a0412f" fill="none" stroke-width="1.7"/>
+    <g transform="translate(220 4) scale(.4)" stroke="currentColor" fill="none" stroke-width="4"
+      stroke-linecap="round" stroke-linejoin="round">
+      ${printerTray}<path d="M72 54V6h56l13 13v35ZM129 7v13h10M84 24h25m-25 13h43"/>
+    </g>
+  </svg>`
+}
 
 // The two jaws leave the same bites in the edge of the passenger stub.
 export const ticketDrawing = (left, right) => `<svg viewBox="0 0 320 84" fill="none" stroke="currentColor" stroke-width="1.7"
