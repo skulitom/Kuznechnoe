@@ -1,3 +1,4 @@
+import { batches, pieId, pieNeeds, squares } from './berryPie.js'
 import { cookTime, dishOf, recipes, takes } from './cookPlan.js'
 import { food, foodCount, left, roomFor } from './foodPlan.js'
 import { flatStep, furniture } from './flatPlan.js'
@@ -35,7 +36,11 @@ export function heatingBeat(before, age, end) {
 export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, offBy = () => Infinity }) {
   const bowl = spot(feast.at, feast.height + .06)
   let cooked = 0
-  s.pot = null
+  function batch(ready) {
+    return { dish: pieId, age: ready ? cookTime.pan : 0, ready: !!ready, pieces: ready || squares }
+  }
+  const tin = bag.tin?.state
+  s.pot = tin ? batch(tin === 'baking' ? 0 : tin) : null
 
   function near() {
     if (s.mode !== 'walk' || s.seat || s.wave || s.binoculars || s.stairStep !== flatStep || flatRoom(s.x, s.z) !== 'kitchen') return false
@@ -43,6 +48,21 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
       const dx = x - s.x, dz = z - s.z, far = Math.hypot(dx, dz)
       return far < 1.45 && (dx * -Math.sin(s.yaw) + dz * -Math.cos(s.yaw)) / far > .62
     })
+  }
+  function baking() {
+    if (!near()) return 'away'
+    if (s.pot) return 'busy'
+    if (!batches(bag, pieNeeds)) return 'missing'
+    return 'ready'
+  }
+  function bake() {
+    if (baking() !== 'ready' || !bag.tin.mix()) return false
+    s.pot = batch(0)
+    if (s.finds === 'blueberries' || s.food === 'muka') {
+      const id = s.finds || s.food
+      hold(bag.stackSize(id) ? id : null)
+    }
+    return true
   }
   function larder() {
     if (dishOf(s.food)) return s.food
@@ -61,6 +81,11 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
     if (!near()) return
     if (s.pot) return s.pot.ready ? { dish: s.pot.dish, ready: true } : undefined
     if (s.food === 'thermos') return s.foodLeft < food('thermos').portions ? { flask: true, dish: 'thermos' } : undefined
+    const marked = bag.markedDish === pieId && !dishOf(s.food)
+    if (s.finds === 'blueberries' || marked) {
+      if (baking() === 'ready') return { from: 'blueberries', dish: pieId }
+      return marked ? { dish: pieId, missing: true } : undefined
+    }
     const from = larder()
     if (from) return { from, dish: dishOf(from) }
     if (bag.markedDish) return { dish: bag.markedDish, missing: true }
@@ -78,6 +103,13 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
     }
     if (ready) {
       if (foodCount(bag) >= roomFor || !fits(dish)) return 'full'
+      if (dish === pieId) {
+        if (!bag.tin.take()) return 'full'
+        if (--s.pot.pieces === 0) s.pot = null
+        hold(dish, 'reach', portions.pan)
+        sound('dish', portions.pan)
+        return { taken: dish }
+      }
       bag.buyFood(dish)
       if (shared) sound('clink', bowl)
       else {
@@ -87,6 +119,7 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
       hold(dish, 'reach', shared ? bowl : portions[recipes.get(dish).on])
       return { taken: dish }
     }
+    if (dish === pieId) return bake() ? { started: dish } : undefined
     bag.eatFood(from, takes(from, left(from, bag.portions(from))))
     s.pot = { dish, age: 0, ready: false }
     if (s.food === from) hold(bag.portions(from) ? from : null)
@@ -102,6 +135,7 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
       const pourAt = cookTime.kettle * .7
       if (on === 'kettle' && before < pourAt && pot.age >= pourAt && pot.age < cookTime.kettle) sound('pour', at)
       if (pot.age >= cookTime[on]) {
+        if (pot.dish === pieId) bag.tin.finish()
         pot.ready = true
         cooked++
         if (on !== 'kettle') sound('clink', at)
@@ -110,5 +144,8 @@ export function cookPlay({ s, bag, hold, sound = () => {}, fits = () => true, of
     // The steam only moves for somebody who is there to see it.
     return s.stairStep === flatStep && Math.hypot(spots.pot.x - s.x, spots.pot.z - s.z) < 7
   }
-  return { target, helping, use, step, status: () => ({ pot: s.pot && { ...s.pot }, offer: target() ?? null, cooked }) }
+  function dawn() {
+    s.pot = null
+  }
+  return { target, helping, use, step, baking, bake, dawn, status: () => ({ pot: s.pot && { ...s.pot }, offer: target() ?? null, cooked }) }
 }

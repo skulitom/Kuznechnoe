@@ -11,6 +11,7 @@ import { mapperId } from './mapperPlan.js'
 import { deckId, isTape, tapeFoods, tapeIds } from './tapeList.js'
 import { discId, discPrice, sledId } from './sledPlan.js'
 import { popperId } from './popperPlan.js'
+import { pieId } from './berryPie.js'
 import { rareFoods, rareIds } from './rarePlan.js'
 
 // Everything in the shops that a walker can use. Most of it is eaten or drunk
@@ -374,6 +375,10 @@ foods.set(dialId, { id: dialId, name: ['Прогноз на завтра', 'Tomo
 foods.set(hookId, { id: hookId, name: ['Крюк наоборот', 'Backwards Hook'], ask: ['крюк', 'hook'], way: 'strand', portions: 1, price: 0 })
 foods.set(wireId, { id: wireId, name: ['Ракета с ниткой', 'Wire Rocket'], ask: ['ракету с ниткой', 'wire rocket'], way: 'strand', portions: 1, price: 0 })
 export const keeps = id => id === 'thermos' ? 1 : 0
+// Keep new foods at the end. Their indices travel in shared walks.
+foods.set(pieId, { id: pieId, name: ['Кусок черничного пирога', 'Blueberry pie slice'],
+  ask: ['кусок черничного пирога', 'a slice of blueberry pie'], way: 'bite', portions: 3, price: 0 })
+
 export const warmCup = (id, left) => drinkProtection(id) === 'cold' && left > keeps(id)
 export const isDevice = id => id === mapperId || id === dialId || !!strandKind(id)
 export const single = id => id === 'thermos' || id === 'whistle' || id === rodId || id === sledId || id === discId || id === ropeId || id === deckId || isDevice(id) || isTape(id)
@@ -389,7 +394,7 @@ export const food = id => foods.get(id)
 export const isDish = id => id.startsWith('home-')
 export const dishIds = foodIds.filter(isDish)
 // Eaten with a spoon or a fork from a plate held level.
-export const plated = id => id === 'uha' || isDish(id)
+export const plated = id => id === 'uha' || isDish(id) && id !== pieId
 // Toasted on a stick or baked in the coals of a campfire.
 export const fromFire = id => id.startsWith('fire-')
 export const fireIds = foodIds.filter(fromFire)

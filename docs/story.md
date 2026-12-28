@@ -84,6 +84,14 @@ says nothing. See [the last delivery](#where-you-leave-it).
 
 [At the table](../src/teaPlay.js) · [First sip](../src/firstAid.js) · [Sharing](../tools/test_tea.mjs)
 
+**A corner for Grandma.** Her recipe was in the computer all along. Solnishko sells flour.
+Two handfuls of blueberries in the little pan make a square pie. Four pieces, four corners.
+Hold the berries at the stove, or try them with the flour in Inspect. You can make it without
+ever reading the recipe. Take a piece for a friend, or wrap one up for a dark walk. The berries
+still help you see at night. Nothing goes on the checklist.
+
+[The tin](../src/berryPie.js) · [The shopping trip](../tools/test_berry_pie.py)
+
 **On the way out.** There is writing on another landing, a corner of cream paper caught in a bin
 lid and an old television opposite the flat. Nobody tells the player which one to look at.
 The lid is the first chance to send something of your own through town. See [the first delivery](#the-first-delivery).

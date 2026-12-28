@@ -189,4 +189,5 @@ export default `
 60 150 200 pogoda
 82 350 97 kryuk
 107 372 107 nitka
+28 60 25 home-pie
 `

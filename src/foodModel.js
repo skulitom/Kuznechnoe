@@ -306,7 +306,7 @@ const packFor = id => homely[id] ? homeJar(id) : familyOf(id) ? classicPack(id) 
 // Which way things are held: a bottle or cup in the fist, a bar or a packet
 // by its edge, and a warm bun between the thumb and the fingers.
 const upright = new Set(['onion', 'lasunka', 'lakomka', 'sovcup', 'stakan', 'fruktovoe', 'semerenko', 'aport', 'mandarin', 'tomato', 'lemon', 'petushok', 'ledenets'])
-const flat = new Set(['kalitka', 'chernichnik', 'slivochnaya', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek'])
+const flat = new Set(['kalitka', 'chernichnik', 'home-pie', 'slivochnaya', 'vatrushka', 'bulochka', 'pirozhok', 'sloyka', 'cheburek'])
 const holds = { glass: .4, pet: .33, milk: .36, tin: .5, tub: .45, gable: .42, block: .42, pillow: .42, pyramid: .3, soda: .42 }
 
 // What can be seen through its bottle: the glass, the drink, and how much of

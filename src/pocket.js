@@ -11,6 +11,7 @@ import { archiveIds, knownActions } from './noteIds.js'
 import { comparisonId, fullLoop, loopBits, loopSites } from './loopIds.js'
 import { readChalk, readSighting, setSignal, traceStrip } from './observerPlan.js'
 import { readClaim, nextClaim, readPencil, validBin } from './claimPlan.js'
+import { pieId, pieTin } from './berryPie.js'
 import { readPrint } from './homePrint.js'
 import { dailyPapers, doorPapers, isPaper, looseIds, paperIds, paperSlot, stripId } from './paperPlan.js'
 import { cats, albumCats, visitors } from './cats.js'
@@ -830,6 +831,11 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (findOrder.includes(id)) return forage?.[id] ?? savedFind(id)
     return portions(id)
   }
+  const tin = pieTin(data.pie, {
+    stackSize, bites: food(pieId).portions, save: () => save(!!storage),
+    canUse: id => !lent.has(id) && (id !== 'blueberries' || !!forage),
+    carry: (id, n) => carry(id, n, received.has(id)),
+  })
   function learnRecipes() {
     const found = discoverRecipes(available, recipes, meals, lent, stackSize('sticks'))
     for (const id of found) recipes.add(id)
@@ -1243,6 +1249,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function nextDay() {
     if (!story()) return
     queuedPrint = printout = undefined
+    tin.clear()
     for (const id of dailyPapers) {
       if (id === 'fax' && learned.has('addressed')) continue
       papers.delete(id)
@@ -1364,6 +1371,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(recipes.size && { recipes: available.filter(id => recipes.has(id)) }),
       ...(solved.size && { summitSketches: [...solved] }),
       ...(markedDish && { markedDish }),
+      ...(tin.state && { pie: tin.state }),
       ...(cleatsOff && { cleatsOff }),
       ...(partPins.length && { partPins: [...partPins] }),
       ...clips.saved(),
@@ -2368,7 +2376,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get stampCount() { return stamped.size },
     stampTop,
     stackSize, binCapacity, canDeposit, deposit, expedite: gear => expedite(gear), collect, recycle, recycleEmpties,
-    bindForage, atRisk, nextDay,
+    bindForage, atRisk, nextDay, tin,
     equipment: id => equipment.has(id),
     save: () => save(true),
     keepForage() {

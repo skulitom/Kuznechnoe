@@ -28,6 +28,7 @@ import { canIds, sprayReach } from './sprayPlan.js'
 import { crackerIds } from './crackerPlan.js'
 import { readCracker } from './crackers.js'
 import { readCue } from './nearbySound.js'
+import { pieId, squares } from './berryPie.js'
 import { food, foodIds, isDevice, isDish, isRest, mealTime } from './foodPlan.js'
 import { isSkewer } from './firePlan.js'
 import { readLine, rodId, writeLine } from './fishPlan.js'
@@ -195,7 +196,8 @@ export function position(s, player) {
     ...(s.hid && { hid: true }),
     ...(soreness(s) && { sore: soreness(s) }),
     ...(s.petting != null && { pet: s.petting }),
-    ...(s.pot && { pot: foodIds.indexOf(s.pot.dish), ...(s.pot.ready && { ready: true }) }),
+    ...(s.pot && { pot: foodIds.indexOf(s.pot.dish), ...(s.pot.ready && { ready: true }),
+      ...(s.pot.dish === pieId && s.pot.ready && { pieces: s.pot.pieces }) }),
     ...(b && { b }),
     depth: round(s.immersion),
     upper: !!s.sunUpper,
@@ -310,7 +312,11 @@ export function readPosition(raw, short, relayed = false) {
     }
   }
   // What they have on the cooker at home.
-  if (Number.isInteger(p.pot) && foodIds[p.pot] && isDish(foodIds[p.pot])) pose.pot = { dish: foodIds[p.pot], ready: p.ready === true }
+  if (Number.isInteger(p.pot) && foodIds[p.pot] && isDish(foodIds[p.pot])) {
+    pose.pot = { dish: foodIds[p.pot], ready: p.ready === true }
+    if (pose.pot.dish === pieId && pose.pot.ready && Number.isInteger(p.pieces) && p.pieces >= 1 && p.pieces <= squares)
+      pose.pot.pieces = p.pieces
+  }
   if (marked) {
     pose.breakfast = p.b % 4
     pose.breakfastDay = Math.floor(p.b / 4)
@@ -402,6 +408,7 @@ export function passOn(raw, pose = readPosition(raw)) {
   if (pose.pot) {
     out.pot = sent.pot
     if (pose.pot.ready) out.ready = true
+    if (pose.pot.pieces) out.pieces = pose.pot.pieces
   }
   return JSON.stringify(out)
 }

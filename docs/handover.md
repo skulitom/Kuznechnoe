@@ -21,6 +21,8 @@ faithful to their sources. New ways of getting somewhere belong to what the walk
   [Notepad printout](../src/homePrint.js) local to that player. It never starts an objective.
   [Walk the first outing](../tools/test_first_walk.mjs) with `npm test -- first_walk mail_notice bin_lids`
   for all four places, both doors and the approaches to the shop.
+- [Bake the pie](../tools/test_berry_pie.py) checks a trip out for flour and berries. Use
+  `--hand` for the stove instead of Inspect. Both work without opening any story thread.
 - [The five-morning journey](../tools/test_tuesday_journey.py) starts from an empty save.
   It uses walk links for long approaches and plays the discoveries, inventory and sleep in the game.
   [Two personal choices](../tools/test_crew_room_proof.py) uses `--friends` to check both players.

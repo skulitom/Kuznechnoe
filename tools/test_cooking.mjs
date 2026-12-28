@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
+import { pieId, pieNeeds, squares } from '../src/berryPie.js'
 import { neighbourhoodCats, cats } from '../src/cats.js'
 import { roomLight } from '../src/atmosphere.js'
 import { cookPlay, feast, stove } from '../src/cooking.js'
@@ -43,9 +44,15 @@ function cook(...shopping) {
 test('everything that needs cooking has a dish, and every dish can be made', () => {
   for (const id of foodIds) if (food(id).way === 'cook') assert.ok(dishOf(id), id)
   assert.deepEqual([...recipes.keys()].sort(), [...dishIds].sort())
-  for (const { dish, on, goods, ask } of recipes.values()) {
+  for (const { dish, on, goods, ask, needs } of recipes.values()) {
     assert.ok(cookTime[on] >= 3 && cookTime[on] <= 8 && ask.every(Boolean) && goods.length, dish)
-    for (const id of goods) assert.ok(isFood(id) && !isDish(id) && dishOf(id) === dish, id)
+    if (needs) {
+      assert.equal(dish, pieId)
+      assert.deepEqual(goods, ['blueberries', 'muka'])
+      assert.equal(dishOf('blueberries'), dish)
+      assert.equal(dishOf('muka'), 'home-pancakes')
+      assert.deepEqual(needs, { blueberries: 6, muka: 1 })
+    } else for (const id of goods) assert.ok(isFood(id) && !isDish(id) && dishOf(id) === dish, id)
     if (on !== 'kettle') assert.ok(cooking(dish).food.getAttribute('position').count > 20, dish)
   }
   for (const id of treats) assert.ok((edible(id) || isFish(id)) && !isDish(id) && morsel(id).isMesh, id)
@@ -54,12 +61,20 @@ test('everything that needs cooking has a dish, and every dish can be made', () 
 test('the shopping becomes a hot dinner on the cooker', () => {
   const [l, front, r, back] = furniture.oven
   assert.ok(stove[0] > l && stove[0] < r && stove[1] > front && stove[1] < back, 'the prompt is at the cooker')
-  for (const { dish, on, goods: [id] } of recipes.values()) {
-    const { s, bag, kitchen, meals, heard, run } = cook('mishka', id), { portions } = food(id), used = takes(id, portions)
+  for (const { dish, on, goods: [id], needs, makes } of recipes.values()) {
+    const bought = needs ? 'muka' : id
+    const { s, bag, kitchen, meals, heard, run } = cook('mishka', bought)
+    const { portions } = food(bought), used = takes(bought, portions)
+    if (needs) {
+      s.finds = id
+      s[id] = pieNeeds.blueberries
+      bag.bindForage(s)
+    }
     assert.equal(flatRoom(s.x, s.z), 'kitchen')
     assert.deepEqual(kitchen.target(), { from: id, dish })
     assert.deepEqual(kitchen.use(), { started: dish })
-    assert.equal(bag.portions(id), portions - used)
+    assert.equal(bag.portions(bought), portions - used)
+    if (needs) assert.equal(s[id], 0)
     assert.ok(!kitchen.target() && !kitchen.use(), 'it has to cook first')
     run(cookTime[on] - .2)
     assert.ok(!s.pot.ready)
@@ -71,7 +86,8 @@ test('the shopping becomes a hot dinner on the cooker', () => {
     assert.equal(heard.at(-1), 'dish')
     assert.equal(s.food, dish)
     assert.equal(s.foodLeft, food(dish).portions)
-    assert.equal(s.pot, null)
+    if (makes) assert.equal(s.pot.pieces, squares - 1)
+    else assert.equal(s.pot, null)
     // It is served open, and goes down like anything else.
     assert.ok(meals.press())
     assert.ok(s.mealAge >= 0)

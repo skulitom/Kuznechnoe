@@ -210,6 +210,29 @@ function chernichnik() {
     flesh: (y, z) => y > -.006 && abs(z + .006) < .031 ? 0x551933 : 0xecc684 }
 }
 
+// One corner of the square family pie. The two cut edges show the jam
+// between the shortcrust and the lattice. Four rotations fit the same pan.
+function blueberryPie() {
+  const pieces = [
+    block(.06, .013, .06, (x, y, z) => shade(0xf6cb80, 0x9b4e20,
+      .22 * bake(x, y, z) + (y < -.005 || x > .028 || z > .028 ? .62 : 0))).translate(0, -.008, 0),
+    block(.058, .009, .058, (x, y, z) => shade(0x341037, 0x982052, bake(x, y, z))).translate(0, .002, 0),
+  ]
+  const crust = (width, long, height) => block(width, height, long,
+    (x, y, z) => shade(0xffdb89, 0xa54511, bake(x, y, z) * (y > .001 ? 1 : .5)), { soft: .002 })
+  pieces.push(crust(.006, .06, .02).translate(.027, .001, 0), crust(.055, .006, .02).translate(-.0025, .001, .027))
+  for (let i = 0; i < 9; i++) {
+    const x = -.021 + (i % 3) * .018, z = -.021 + Math.floor(i / 3) * .018
+    const berry = shade(0x462366, 0x20203e, scatter(i + 3))
+    pieces.push(oval(x, .006, z, .006, .004 + scatter(i) * .002, .0065, berry, [0, i, 0], .29))
+  }
+  for (const offset of [-.012, .006]) {
+    pieces.push(crust(.0055, .057, .005).translate(offset, .009, -.001))
+    pieces.push(crust(.057, .0055, .005).translate(-.001, .011, offset))
+  }
+  return { size: [.06, .029, .06], skin: merge(pieces), flesh: y => y < -.001 ? 0xeec377 : 0x6a1a4e }
+}
+
 function creamBun() {
   // A piping nozzle leaves curling ridges below the powdered lid.
   const skin = pastry(44, 44, [
@@ -333,7 +356,7 @@ function cheburek() {
 
 const recipes = {
   pirozhok, sloyka, cheburek,
-  kalitka, chernichnik, slivochnaya: creamBun, vatrushka, bulochka: sweetBun,
+  kalitka, chernichnik, 'home-pie': blueberryPie, slivochnaya: creamBun, vatrushka, bulochka: sweetBun,
   borodinsky: () => tinLoaf(0x884421, 0x481e10, 0x81593e, true),
   darnitsky: () => tinLoaf(0xb06530, 0x6e2f11, 0xb08e63, false),
   kirpich: () => tinLoaf(0xeaa254, 0xaf5319, 0xf4dda2, false),

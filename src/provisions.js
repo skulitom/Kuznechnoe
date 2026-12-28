@@ -15,7 +15,7 @@ for (const [effect, foods] of Object.entries({
   brokenBone: 'treugolnik steklo prosto domik petmol piskar kefirchik finkefir tvorog',
   bleeding: 'gematogen',
   strongArms: 'home-pelmeni uha fire-sausage fire-fish fire-chunks',
-  nightVision: 'blueberries travyanoy',
+  nightVision: 'blueberries travyanoy home-pie',
   lightfoot: 'berries raspberries',
 })) {
   for (const id of foods.split(' ')) {

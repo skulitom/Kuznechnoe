@@ -1,3 +1,4 @@
+import { pieId, pieNeeds, squares } from './berryPie.js'
 import { food } from './foodPlan.js'
 import { goodMushrooms } from './mushroomPlan.js'
 
@@ -28,6 +29,11 @@ const list = [
 ]
 export const recipes = new Map(list.map(([dish, on, goods, ...ask]) => [dish, { dish, on, goods: goods.split(' '), ask }]))
 const uses = new Map(list.flatMap(([dish, , goods]) => goods.split(' ').map(id => [id, dish])))
+// Flour alone still makes pancakes. Bringing the fruit to the pan is
+// how you ask for the other recipe without a menu or a bookmark.
+recipes.set(pieId, { dish: pieId, on: 'pan', goods: Object.keys(pieNeeds), needs: pieNeeds,
+  makes: squares, ask: ['Испечь черничный пирог', 'Bake a blueberry pie'] })
+uses.set('blueberries', pieId)
 export const dishOf = id => uses.get(id)
 
 // Seconds on the cooker. Nobody wants to wait for a real pot of borscht.

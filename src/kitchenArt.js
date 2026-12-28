@@ -12,6 +12,15 @@ export function addKitchenArt(add) {
   const butter = path(gold, 'M19 17 29 14 32 20 22 23Z', '#ba7223') + line(cream, 'M21 17 28 15')
   const sprig = line(green, 'M23 18 29 22M24 15 25 19 20 20M27 17 27 21 23 23', 2.4)
 
+  add('home-pie', turn(-8,
+    path('#d4803a', 'M4 18 22 9 44 17V32L26 42 4 33Z') +
+    paint('#f8ce80', 'M5 22 26 31V40L5 32Z') +
+    path('#52214d', 'M4 18 22 8 44 16V24L26 34 4 26Z') +
+    path('#684385', 'M4 18 22 8 44 16 26 28Z') +
+    oval('#322353', 14, 18, 3, 2.4) + oval('#322353', 31, 15, 3, 2.3) +
+    line('#f4b362', 'M5 18 22 9 43 16M10 15L33 24M17 12L39 20M11 21L29 11M19 24L36 14', 2.8) +
+    line(cream, 'M7 28 15 31M16 32 19 33', 1.6)))
+
   // Faceted glasses. The spoon and highlight stay visible at belt size.
   const glass = (id, liquid, top, garnish) => add('home-' + id,
     path('#a7e2da', 'M7 11Q23 5 39 11L35 39Q23 46 11 39Z') +

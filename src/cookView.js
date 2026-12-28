@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { pieId, squares } from './berryPie.js'
 import { cookTime, recipes } from './cookPlan.js'
 import { feast, hob, jug, serving, stove } from './cooking.js'
 import { cooking, saladBowl } from './dishModel.js'
@@ -45,7 +46,18 @@ export function cookView(scene, reduced) {
       const mine = on === 'pan' && !slot, [u, v] = mine ? serving.pan : rings[slot]
       group.position.set(u, hob, -v)
       const { food, height } = cooking(dish)
-      inside.add(new T.Mesh(food, plain()))
+      const dishMesh = new T.Mesh(food, plain())
+      inside.add(dishMesh)
+      if (dish === pieId) {
+        let pieces = squares
+        fill = (done, count = squares) => {
+          if (count !== pieces) {
+            pieces = count
+            dishMesh.geometry = cooking(dish, count).food
+          }
+          if (!reduced) dishMesh.scale.y = .68 + .32 * T.MathUtils.smoothstep(done, .05, .97)
+        }
+      }
       if (on === 'pot') group.add(new T.Mesh(pot ??= enamel(), gloss()))
       // Friends bring their own pan.
       else if (!mine) group.add(new T.Mesh(solid([[0, 0], [0, .098], [.046, .117], [.046, .1125], [.0015, .096], [.001, 0]], 0x2a2626, 40), gloss()))
@@ -87,7 +99,7 @@ export function cookView(scene, reduced) {
       if (!cook) continue
       const place = shown[slot] ??= { ...furnish(cook.dish, slot), from: time - (cook.age ?? 0) }
       const { on, group, inside, fill, mouth } = place, done = cook.ready ? 1 : Math.min(.97, (cook.age ?? time - place.from) / cookTime[on])
-      fill(done)
+      fill(done, cook.pieces)
       // A gentle boil.
       if (on !== 'kettle') inside.position.y = cook.ready || reduced ? 0 : .0011 * Math.sin(time * 19) * Math.sin(time * 7.3)
       inside.rotation.y = on === 'pot' && !cook.ready && !reduced ? .05 * Math.sin(time * 1.4) : 0

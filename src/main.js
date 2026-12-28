@@ -1962,6 +1962,7 @@ function nightPasses(turn, automatic, resumedDay) {
       letGo()
       putInHand(null)
       bag.nextDay()
+      kitchen?.dawn()
       selection.clear()
       s.pack = bag.pack
       if (!s.neural) delete s.helmet
@@ -4561,6 +4562,13 @@ function navigate(groundStep, preview) {
     },
     combine: { attachReceiver: () => strapReceiver(true), detachReceiver: () => strapReceiver(false),
       canLine, craft,
+      baking: () => kitchen.baking(),
+      bake() {
+        if (turningDay || friends.waiting || !kitchen.bake()) return false
+        dirty = true
+        friends.moved(true)
+        return true
+      },
       skewer(from) {
         if (turningDay || friends.waiting || !campfire.skewer(from)) return false
         friends.moved(true)

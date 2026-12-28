@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { bakedGood } from './bakeryModel.js'
+import { pieId, squares } from './berryPie.js'
 import { can, glass, preserve } from './preserves.js'
 export { inTins } from './preserves.js'
 import { crockery, fork, insideBowl, insidePlate, spoon } from './dishWare.js'
@@ -426,7 +428,12 @@ const frying = {
   'home-mushrooms': () => strewn(34, .084, (x, z, i) => slice(x, .0085 + .007 * (i % 2), z, i * 2.3, .3 * sin(i * 1.9), 1.15, i)),
   'home-potatoes': () => strewn(30, .084, (x, z, i) => wedge(x, .0085 + .008 * (i % 2), z, i * 2.3, .15 * sin(i * 1.9), 1, i)),
 }
-export function cooking(id) {
+function piePan(count) {
+  const piece = bakedGood(pieId).skin
+  return Array.from({ length: count }, (_, i) => piece.clone().translate(.031, .0165, .031).rotateY(i * PI / 2))
+}
+export function cooking(id, count = squares) {
+  if (id === pieId) return { food: once(id + count, () => merge(piePan(count))), height: .032 }
   const y = .074, [color, bits = () => []] = boiling[id] ?? []
   return { food: once(id + ' cooking', () => merge(frying[id]?.() ?? [smooth(y, .0735, color), ...bits(1, y + .001, .064)])), height: frying[id] ? .02 : y }
 }

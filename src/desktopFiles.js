@@ -9,8 +9,8 @@ const starters = () => [
     'Добро пожаловать!\n\nЭтот компьютер стоит у окна в комнате с телевизором.\nТелевизор можно оставить включённым, он не мешает.\n\nЗаписки и рисунки сохраняются в папке «Мои документы».\nОни остаются только на этом устройстве.',
     'Welcome!\n\nThis computer stands by the window in the room with the TV.\nYou can leave the TV on while you use it.\n\nNotes and drawings are kept in My Documents.\nThey stay on this device only.') },
   { id: 2, kind: 'text', name: tr('Пирог с черникой', 'Blueberry pie'), data: tr(
-    'Мука — 2 стакана\nМасло — 150 г\nСахар — полстакана\nЯйцо — 1\nЧерника — сколько принесли из леса\n\nТесто убрать в холод на полчаса. Печь 40 минут.',
-    'Flour, 2 cups\nButter, 150 g\nSugar, half a cup\nEgg, 1\nBlueberries, as many as came back from the woods\n\nChill the dough for half an hour. Bake for 40 minutes.') },
+    'Мука — 2 стакана\nМасло — 150 г\nСахар — полстакана\nЯйцо — 1\nЧерника — сколько принесли из леса\n\nТесто убрать в холод на полчаса. Печь 40 минут.\n\nМасло, сахар и яйца у меня есть. Мука кончилась. В маленькую сковородку идут две горсти черники. Делим на четыре. Мне с краешку!\nБабушка',
+    'Flour, 2 cups\nButter, 150 g\nSugar, half a cup\nEgg, 1\nBlueberries, as many as came back from the woods\n\nChill the dough for half an hour. Bake for 40 minutes.\n\nI’ve got butter, sugar and eggs. We’re out of flour. Two handfuls of berries fit my little pan. Cut it in four. I get a corner!\nGrandma.') },
 ]
 const sound = file => file && Number.isInteger(file.id) && typeof file.name === 'string' && typeof file.data === 'string' &&
   (file.kind === 'text' || (file.kind === 'picture' && file.data.startsWith('data:image/png;base64,')))

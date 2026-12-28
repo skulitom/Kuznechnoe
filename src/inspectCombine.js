@@ -1,4 +1,5 @@
 import { ArrowRight, Check, Play, Plus, Backpack, ChevronLeft, ChevronRight, Combine, Footprints, HardHat, Package, X } from 'lucide'
+import { pieId, pieNeeds, squares } from './berryPie.js'
 import { itemPicture } from './craftMaterials.js'
 import { tokenArt } from './collection.js'
 import { craftArt } from './craftArt.js'
@@ -37,6 +38,16 @@ const scraps = new Set(hidden.flatMap(id => {
 function pairing(s, bag, a, b, combine, testing = false) {
   const mismatch = tr('Не подходит', 'Doesn’t fit')
   const walk = tr('Только на прогулке', 'Only while walking')
+  if (combine.bake && combine.baking && ((a === 'muka' && b === 'blueberries') || (b === 'muka' && a === 'blueberries'))) {
+    if (s.mode !== 'walk') return { reason: walk }
+    const available = combine.baking()
+    if (available === 'away') return { reason: tr('У плиты дома', 'By the stove at home') }
+    if (available === 'busy') return { reason: tr('Плита занята', 'Stove in use') }
+    if (available !== 'ready') return { reason: tr('Черника', 'Blueberries') + ' · ' + bag.stackSize('blueberries') + '/' + pieNeeds.blueberries }
+    return { action: 'bake', result: tr('Черничный пирог', 'Blueberry pie'),
+      effect: tr('Черника', 'Blueberries') + ' × ' + pieNeeds.blueberries + ' + ' + tr('мука', 'flour') +
+        ' → ' + squares + tr(' куска', ' slices') }
+  }
   if (combine.skewer && (a === 'sticks' || b === 'sticks')) {
     const part = a === 'sticks' ? b : a
     if (onStick[part]) {
@@ -171,6 +182,7 @@ export function joinPair(s, bag, id, selected, combine) {
     combine.craft(plan.project, plan.fit, plan.part, plan.base)
   if (!plan.action || plan.action !== selected.action || plan.part !== selected.part ||
       plan.back !== selected.back || plan.fit !== selected.fit) return false
+  if (plan.action === 'bake') return combine.bake()
   if (plan.action === 'skewer') return combine.skewer(plan.part)
   if (plan.action === 'craft') return plan.project === selected.project && plan.base === selected.base &&
     combine.craft(plan.project, plan.fit, plan.part, plan.base)
@@ -244,6 +256,7 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
     const pair = first + icon(Plus, 14) + (selected.art || picture(selected.id))
     const result = selected.action === 'craft' ? craftArt(selected.project, selected.fit)
       : selected.action === 'experiment' ? '<b>?</b>'
+      : selected.action === 'bake' ? picture(pieId)
       : selected.action === 'skewer' ? '<i class="skewerPreview">' + picture(selected.part) + '</i>'
       : selected.action === 'insert' ? icon(Play, 21) : icon(Check, 21)
     return pair + icon(ArrowRight, 16) + result +
@@ -259,6 +272,7 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
     const action = menu.querySelector('[data-join]')
     action.disabled = !selected
     action.textContent = selected?.action === 'insert' ? tr('Играть', 'Play')
+      : selected?.action === 'bake' ? tr('Испечь', 'Bake')
       : selected?.action === 'skewer' ? tr('Насадить', 'Skewer')
       : selected?.action === 'craft' ? tr('Собрать', 'Craft')
       : selected?.action === 'experiment' ? tr('Пробовать', 'Try')
