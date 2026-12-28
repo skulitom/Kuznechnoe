@@ -2177,6 +2177,11 @@ function endPress() {
   if (fishing?.release()) dirty = true
   letGo()
 }
+function cancelPress() {
+  if (lobbing) tosses.cancel()
+  lobbing = false
+  letGo()
+}
 // Only an exact item ever reaches the hand. A shortcut, the wheel and
 // the belt all start at the same picture, including for a mixed slot.
 function openStack(slot) {
@@ -4982,9 +4987,7 @@ function navigate(groundStep, preview) {
   function cancelSpark() {
     if (sparkPointer == null) return
     sparkPointer = undefined
-    if (lobbing) tosses.cancel()
-    lobbing = false
-    letGo()
+    cancelPress()
   }
   window.addEventListener('pointerup', e => {
     if (sparkPointer !== e.pointerId) return
@@ -5519,7 +5522,12 @@ function navigate(groundStep, preview) {
     if (b === 'rt' || b === 'lt') sketch.lift()
     if (b === 'a') keys.delete('swimFast')
     else if (b === 'b') keys.delete('padDuck')
-    else if (b === 'lt') throwIt()
+    // A disconnected or replaced pad releases its buttons for cleanup.
+    // Only a release on the same controller can throw or cast.
+    else if (!pad.on || pad.switched) {
+      if (b === 'lt') tosses.cancel()
+      if (b === 'rt') cancelPress()
+    } else if (b === 'lt') throwIt()
     else if (b === 'rt') endPress()
   }
   // Every frame, in menus too.

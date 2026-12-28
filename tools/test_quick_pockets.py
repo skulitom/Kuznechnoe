@@ -144,6 +144,40 @@ def exercise(p):
     assert not p.locator('.bagIndex').count()
     assert p.get_attribute(tile, 'data-key') == '1'
     print('Inventory search, exact match and Back passed.', flush=True)
+
+    # Losing a controller is not a command to let go of the item.
+    p.keyboard.press('Escape')
+    p.keyboard.press('3')
+    held('alenka')
+    before = state(p)['toss']['thrown']
+    pad(6)
+    assert state(p)['toss']['charging']
+    p.evaluate('testPad.connected = false')
+    until(p, '!s.toss.charging')
+    held('alenka')
+    assert state(p)['toss']['thrown'] == before
+    p.evaluate('testPad.connected = true')
+    pad(6, False)
+
+    # A second pad takes over while the first is aiming with RT.
+    p.keyboard.press('4')
+    held('myach')
+    p.evaluate("""() => {
+      window.otherPad = { ...structuredClone(testPad), index: 1 }
+      navigator.getGamepads = () => [testPad, otherPad]
+    }""")
+    pad(7)
+    assert state(p)['toss']['charging']
+    p.evaluate('otherPad.buttons[10].pressed = true')
+    until(p, '!s.toss.charging')
+    pad(7, False)
+    held('myach')
+    assert state(p)['toss']['thrown'] == before
+    # A new press and release on the original pad still launches once.
+    pad(7)
+    pad(7, False)
+    assert state(p)['toss']['thrown'] == before + 1
+    print('Unplugging or switching pads cancelled aiming. A deliberate release threw once.', flush=True)
     assert not errors, errors
 
 
@@ -153,8 +187,8 @@ if __name__ == '__main__':
         try:
             c.add_init_script("""{
               localStorage['kuznechnoe.pocket.v1'] = JSON.stringify({
-                food: {bely:1, lisichka:2, openok:1, okun:1, shchuka:1, alenka:3},
-                slots: {mushrooms:'1', fish:'2', alenka:'3'}
+                food: {bely:1, lisichka:2, openok:1, okun:1, shchuka:1, alenka:3, myach:1},
+                slots: {mushrooms:'1', fish:'2', alenka:'3', myach:'4'}
               })
               window.testPad = {mapping:'standard', connected:true, index:0, axes:[0,0,0,0],
                 buttons:Array.from({length:16},()=>({value:0,pressed:false}))}
