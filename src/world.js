@@ -1182,6 +1182,11 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // The desktop's hidden hand draws need the finished programs too.
     progress.prepare?.('surfaces')
     await meanwhile(Promise.all([queue.begin(software || !coarse || firstRoom), painting?.dry()]))
+    // Stopping a canvas worker can make the page wait for every queued
+    // draw. All the ordered sheets are here, including the desktop rooms.
+    // Retire the painters before submitting the opening views. Their
+    // finished bitmaps can still be uploaded in the usual order.
+    painting?.close()
     performance.mark('loading-uploads')
     progress.prepare?.('textures')
     await inTurns(sized(scene), breathe, batch)
@@ -1216,16 +1221,16 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       // Somebody above the town is going to set out from the last of these places.
       const eye = () => s.mode === 'walk' ? camera.position : arrival.destination ?? places.at(-1) ?? camera.position
       await drawLater(renderer, scene, camera, queue, () => nearestFirst(streets, eye()), indoors, eye)
-      painting?.close()
       // Hands and feet find the furniture from now on too.
       seen.refresh()
     }
     // The fence for the opening view only covers draws submitted before
     // it. On foot, let the first input go ahead of distant streets and
     // rooms. A map or aerial start can still use this time to send them.
-    if (small) painting?.close()
-    else if (firstTurn) openingUploads = upload
-    else upload()
+    if (!small) {
+      if (firstTurn) openingUploads = upload
+      else upload()
+    }
   }
   if (small && !software) {
     keepOnCard(gl, scene)

@@ -67,6 +67,9 @@ def open_view(mobile=False, fallback=False):
         page.wait_for_selector('#mainMenu #menuExplore', timeout=load_timeout)
     loaded(page, timeout=load_timeout)
     if not fallback:
+        # Stopping a canvas worker can block the page behind queued graphics work.
+        for worker in page.workers:
+            assert not Path(urlsplit(worker.url).path).name.startswith("paintWorker"), "Paint worker still running at handover"
         # The photographs for the shelves of the market come after everything else.
         page.wait_for_function("""() => ['lemonade', 'korochki'].every(name =>
             performance.getEntriesByName(new URL('textures/'+name+'.jpg', location.href).href)

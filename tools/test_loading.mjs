@@ -223,7 +223,7 @@ test('finished sheets are handed on once, a few at a time, and never painted aga
   assert.deepEqual(painted, [])
 })
 
-test('a software desktop stages one completed sheet per pause within its total allowance', () => {
+test('a software desktop can still stage one sheet per pause after the painter stops', async () => {
   const { work, workers: [worker] } = shop({ hands: 1 }), sent = [], closed = []
   const maps = [new T.Texture(), new T.Texture(), new T.Texture(), new T.Texture()]
   const next = stagePaint({ initTexture(map) { sent.push(map); map.onUpdate() } }, work, 3e6)
@@ -233,6 +233,10 @@ test('a software desktop stages one completed sheet per pause within its total a
   worker.sent.forEach(([id], i) => worker.onmessage({ data: [id, {
     width: [2000, 3000, 1000, 500][i], height: 1000, close() { closed.push(i) },
   }] }))
+  await work.dry()
+  work.close()
+  assert.ok(worker.gone)
+  assert.deepEqual(closed, [])
   next()
   assert.deepEqual(sent, [maps[0]])
   next()
@@ -242,7 +246,6 @@ test('a software desktop stages one completed sheet per pause within its total a
   assert.deepEqual(sent, [maps[0], maps[2]])
   assert.deepEqual(closed, [0, 2])
   assert.equal(maps[3].image.width, 500)
-  work.close()
 })
 
 test('a painter waits for its photographs, in a worker and on the page', async () => {
