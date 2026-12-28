@@ -150,8 +150,11 @@ test('the two handsets leave the paper and its five-castor shadow in clear view'
       continue
     }
     assert.ok(!paper.visible)
+    const pilot = scene.getObjectByName('ivory pilot').material.color
+    assert.equal(pilot.getHex(), 0x66ffbf)
     s.direct = { answered: true, up: 1 }
     update(eye, s)
+    assert.equal(pilot.getHex(), 0xffdc82)
     scene.updateMatrixWorld()
     assert.ok(paper.visible)
     for (const [x, z] of [[0, 0], [0, -43], [-31, 38], [31, 38]]) {

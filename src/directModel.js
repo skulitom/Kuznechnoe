@@ -5,6 +5,8 @@ import { desk, directPhone } from './powerHousePlan.js'
 // Millimetres on the desk, facing the chair. The switchboard has supplied
 // the shadow of a chair. There is nothing between the bulb and the paper.
 const ivory = 0xe5dabc, brass = 0xb17b33, brown = 0x633d27, green = 0x327962
+// A waiting call and an answered one look the same on both ends of the line.
+export const lineLight = answered => answered ? 0xffdc82 : 0x66ffbf
 const block = (x, y, z, w, h, d, tint) => part(new T.BoxGeometry(w, h, d), tint).translate(x, y, z)
 const disc = (x, y, z, radius, depth, color) =>
   part(new T.CylinderGeometry(radius, radius, depth, 22), color).translate(x, y, z)
@@ -82,7 +84,7 @@ export function directModel(group) {
     lamp.scale.y = ease(t, .41, .73)
     cast.visible = t > .65
     cast.scale.setScalar(ease(t, .65, 1))
-    light.material.color.setHex(call ? call.answered ? 0xffdc82 : 0x66ffbf : s.feederOn ? 0x55a280 : 0x62493c)
+    light.material.color.setHex(call ? lineLight(call.answered) : s.feederOn ? 0x55a280 : 0x62493c)
     if (call?.shake) light.material.color.multiplyScalar(1 + .35 * call.shake)
   }
 }

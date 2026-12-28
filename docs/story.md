@@ -1024,7 +1024,8 @@ already knows the answer. An unaddressed visit still produces only the envelope 
 jammed controls to investigate yet.
 
 Each sketch has a way back. Answer the ivory phone and the same green eye lights on the
-shade. Read the waybill and a red six-spoked wheel appears beside the weight. The
+shade. At either end of the line it turns amber as the chair casts its shadow. Read
+the waybill and a red six-spoked wheel appears beside the weight. The
 counterweight on the real wheel carries the two veins and the number of grams chipped off.
 Scratch the granite and the hanging paper picks up that exact line on the next print.
 If you pinned a sketch, it changes in place as you find the other half. Once the control

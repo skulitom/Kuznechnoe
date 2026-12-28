@@ -314,8 +314,15 @@ test('the press shows the actual drawing and every control can be seen from each
     check({ ...parts, slip: ['carbon slip', 'pencil mark'] }, { cue })
     assert.ok(item(cue).visible)
   }
+  const pilot = item('telephone eye').material.color
+  assert.equal(pilot.getHex(), 0x66ffbf)
+  check(parts, { cue: null, beam: 1.4 })
+  assert.equal(pilot.getHex(), 0xffdc82)
+  check(parts, { beam: 0 })
+  assert.equal(pilot.getHex(), 0x66ffbf)
   check({ ...parts, out: ['fifth castor'] },
     { cue: null, stamps: 3, lit: true, receipt: 1, rise: 1, filed: true })
+  assert.equal(pilot.getHex(), 0xffdc82)
   assert.ok(item('CRT 06:01').visible && !item('CRT 05:59').visible && !item('balance-mark').visible)
   check({ ...parts, in: ['fifth castor'] }, { slide: 0, out: false })
   assert.ok(!item('CRT 06:01').visible && !item('CRT 05:59').visible)

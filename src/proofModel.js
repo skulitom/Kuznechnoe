@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { timeStamp } from './deskCarbon.js'
-import { chairShadow } from './directModel.js'
+import { chairShadow, lineLight } from './directModel.js'
 import { merge, part } from './foodParts.js'
 import { metalwork } from './throughTrainModel.js'
 
@@ -87,7 +87,7 @@ function die(key) {
     box(0, -2, -4, 328, 99, 1, 0x857864)
     handset(card, -82, dark)
     handset(card, 82, 0xfff4da)
-    rod([83, 1, 4], [83, 1, 7], 7, 0x40d283)
+    rod([83, 1, 4], [83, 1, 7], 7, lineLight(false))
   }
   return card
 }
@@ -153,7 +153,7 @@ export function proofModel({ root, sheet, furniture, receipt, clock, crank, flyw
   ]), 143, 196, 78)
   const bulb = add(shade, 'light switch', new T.SphereGeometry(15, 12, 10), 0, -15, 0, new T.MeshBasicMaterial())
   const eye = add(shade, 'telephone eye', new T.SphereGeometry(6, 8, 6), 0, 15, 0,
-    new T.MeshBasicMaterial({ color: 0x73ffc3 }))
+    new T.MeshBasicMaterial())
   const cast = add(sheet, 'shadow on the rug', chairShadow(), 43, 12, 218,
     new T.MeshBasicMaterial({ vertexColors: true }))
   cast.scale.set(.65, 1, .5)
@@ -186,6 +186,7 @@ export function proofModel({ root, sheet, furniture, receipt, clock, crank, flyw
     for (const [id, card] of Object.entries(cards)) card.visible = p?.cue === id
     if (p?.cue && !cards[p.cue]) cards[p.cue] = add(root, p.cue, die(p.cue), 0, 1553, 218)
     const light = p?.lit || p?.beam > 0
+    eye.material.color.setHex(lineLight(light))
     for (const [i, display] of readouts.entries())
       display.visible = !!p && p.slide > .18 && i === +light
     bulb.material.color.setHex(light ? 0xfff5a9 : 0xba9669)
