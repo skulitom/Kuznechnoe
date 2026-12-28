@@ -209,6 +209,18 @@ test('street and shop share a strip limit even when WebGL queues copies instantl
   assert.equal(draws.length, 2)
 })
 
+test('desktop asks for distant programs after the opening view without revealing an unpainted room', () => {
+  const requests = [], room = { surfaces: [new T.Mesh(), new T.Mesh()], make() {}, sent: () => assert.fail('not uploaded') }
+  const queue = { add: (mesh, when) => requests.push([mesh, when(mesh)]) }
+  queueRoomAtStart(room, queue, { near: false, mode: 'walk', small: true })
+  assert.deepEqual(requests, [])
+  queueRoomAtStart(room, queue, { near: false, mode: 'walk', small: false })
+  assert.deepEqual(requests, room.surfaces.map(mesh => [mesh, 1]))
+  requests.length = 0
+  queueRoomAtStart(room, queue, { near: true, mode: 'walk', small: false })
+  assert.deepEqual(requests, room.surfaces.map(mesh => [mesh, 0]))
+})
+
 test('a turn from the flat never interrupts the nearby shop’s stock upload', async t => {
   globalThis.HTMLCanvasElement = Sheet
   t.after(() => { delete globalThis.HTMLCanvasElement })

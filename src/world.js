@@ -1012,11 +1012,9 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   queue ??= programQueue(renderer, camera, lightsOf(scene))
   // Without a graphics card a second picture would take longer than the programs that the first one lacks.
   if (software) queue.whole = true
-  // The furniture of the rooms, the cats and the things for the pockets. Any of this would
-  // stop the walk for as long as it takes, so it is made a step at a time, whenever the page
-  // has nothing else to do. Whoever comes near earlier gets the rest at once. A phone has
-  // less memory, so there each thing waits until it is needed, and a room until somebody is on
-  // the way to it.
+  // Desktop builds these models in slices and links their programs during
+  // loading. The larger uploads still follow in order of distance. On a
+  // phone a room waits until somebody is on the way to it.
   const later = small ? [] : [...rooms, ...cats.models, ...shopperViews, lovers.furnish, showNewYear.furnish, showCrackers.furnish, showFireworks.furnish, showHearths.furnish, hands]
   // A mirror would draw the lake shore once more.
   const known = new Set(lake.mirrors)
@@ -1134,8 +1132,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     if (roomAtStart(updateMarket.furnish, opening, approach)) await stocked
     for (const room of indoors) {
       const near = room === home || inSight(room)
-      // Without the workers the page would paint the goods in the middle of the walk.
-      if (!near && painting?.open) continue
+      // A worker can still be painting the sheets while the graphics
+      // card links the programs. No shelf needs to be visible yet.
       await inTurns(room.ahead(), rest, 8)
       if (room === home) room.make.arrange(s)
       queueRoomAtStart(room, queue, { near, mode: s.mode, small, flat: updateStairs.furnish })
@@ -1183,7 +1181,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
         }
         samples.push(...finds, ...effects)
         await inTurns(gesture.warm(gestures), rest, 8)
-      } else if (home) samples.push(...home.surfaces)
+      } else if (home) samples.push(...home.surfaces, ...effects)
       if (home) samples.push(...details)
       await inTurns(drawFirstRoom(renderer, scene, camera, samples), rest, 8)
       await drawn(gl, 20000)
@@ -1334,7 +1332,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // Wait for the opening view too. Keep later automatic paints out of its queue.
     async shown() {
       if (frames) await openingView(frames, renderer.info.memory)
-      else await meanwhile(drawn(gl, firstRoom ? 60000 : 3000))
+      else await meanwhile(drawn(gl, firstRoom || !coarse ? 60000 : 3000))
       firstRoom = false
     },
     frames,

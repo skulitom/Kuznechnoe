@@ -268,9 +268,12 @@ export function roomAtStart({ at, reach }, { mode, x, z }, extra = 0) {
 export function queueRoomAtStart(room, queue, { near, mode, small, flat }) {
   // Collect even the distant rooms before the street list takes their geometry.
   const { surfaces } = room
-  if (!near) return
-  for (const object of surfaces) queue.add(object, () => 0)
-  if (mode === 'walk' && (small || room.make === flat)) room.sent?.()
+  if (!near && small) return
+  // Desktop has already built these models. Link their programs behind
+  // the loading screen, after the ones needed for the opening view.
+  // Sheet and buffer uploads still follow the walker in drawLater.
+  for (const object of surfaces) queue.add(object, () => near ? 0 : 1)
+  if (near && mode === 'walk' && (small || room.make === flat)) room.sent?.()
 }
 
 // Finish pending canvas work in idle slices before showing the shelves.
