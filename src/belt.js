@@ -1,7 +1,7 @@
 import './belt.css'
 import { Backpack, X } from 'lucide'
 import { itemPicture } from './craftMaterials.js'
-import { pockets } from './items.js'
+import { pockets, quickItems } from './items.js'
 import { heldItem } from './pocket.js'
 import { garmentArt } from './equipmentPortrait.js'
 import { tr } from './language.js'
@@ -33,7 +33,7 @@ export function makeBelt({ root, s, bag, icon, touch, pick, reduced = () => fals
     drawn = ''
   }
   function draw() {
-    const all = pockets(s, bag).filter(i => i.count !== 0 || i.held)
+    const all = quickItems(s, bag).filter(i => i.count !== 0 || i.held)
     const gained = item => item.items.reduce((n, i) => n + (gains[i.id] ?? 0), 0)
     const loose = all.filter(i => !i.key)
     recent = touch() ? (loose.find(i => i.held) ?? loose.find(i => i.slot === recent))?.slot : undefined

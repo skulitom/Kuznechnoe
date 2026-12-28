@@ -15,7 +15,7 @@ import './daySheet.css'
 import './fittingRoom.css'
 import './craftBook.css'
 import './fieldTools.css'
-import { inventoryGrid, inventoryDrag, sizeCards, placeMenu, inspectionTarget, packedCells } from './inventoryGrid.js'
+import { inventoryGrid, inventoryDrag, sizeCards, placeMenu, inspectionTarget } from './inventoryGrid.js'
 import { daySheet } from './daySheet.js'
 import { paperBearing } from './routeSlip.js'
 import { isPaper } from './paperPlan.js'
@@ -152,7 +152,7 @@ import './catTrack.css'
 import { badges, chapters, riddles, sealed } from './badges.js'
 import { posterOf } from './posterPlan.js'
 import { album, rumours, slotKey, slotKeys, themes } from './pocket.js'
-import { carried, kindName, pockets, verbOf } from './items.js'
+import { carried, kindName, packedCells, pockets, verbOf } from './items.js'
 import { fitIds } from './fitPlan.js'
 import { food } from './foodPlan.js'
 import { dialId } from './dialPlan.js'
@@ -598,8 +598,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     }
     entries = pockets(s, bag, items.filter(i => !i.wear)).concat(gearCells(s, bag, slot()))
     const keyed = matchMedia('(pointer: fine)').matches, walking = s.mode === 'walk'
-    const worn = Object.values(bag.wornTools())
-    const packed = packedCells(entries, bag, worn)
+    const packed = packedCells(entries, bag)
     if (!entries.some(i => i.slot === chosen)) chosen = (!chosen && entries.find(i => i.held) || packed[Math.min(chosenAt, packed.length - 1)])?.slot
     chosenAt = Math.max(0, packed.findIndex(i => i.slot === chosen))
     const paint = item => item.colour ? `style="--paint:${item.colour}"` : ''
@@ -618,8 +617,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     const capacity = space(bag), grid = inventoryGrid(packed, capacity, bag)
     const cells = grid.map((item, i) => {
       const key = item ? item.key : slotKeys[i]
-      const available = item || !worn.includes(bag.itemAt(key))
-      return tile(keyed && available ? key : null, item)
+      return tile(keyed ? key : null, item)
     })
     const note = !walking ? tr('Предметы можно взять в руки на прогулке.', 'You can take items in hand on a walk.')
       : keyed ? tr('ПКМ — действия · R — осмотреть · Двойной щелчок — взять', 'Right-click for actions · R to inspect · Double-click to take')
@@ -1595,8 +1593,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     }
     if (!digit) return
     e.preventDefault()
-    const target = e.target?.closest?.('.mirrorWear[open]')?.querySelector('[data-equipped]')?.dataset.equipped ?? chosen
-    if (!e.repeat && target) renumber(target, digit)
+    if (!e.repeat && chosen && !e.target?.closest?.('.mirrorWear') && modal.querySelector('.slot[aria-pressed=true]'))
+      renumber(chosen, digit)
   }
   function close() {
     if (!timer || isOpen()) return false

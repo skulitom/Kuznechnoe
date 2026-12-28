@@ -13,7 +13,7 @@ import { forageLevel, forageSound, forageSounds, glassSounds } from '../src/fora
 import { readTown } from './townData.mjs'
 import { footing } from '../src/footing.js'
 import { heldItem, pocket } from '../src/pocket.js'
-import { carried } from '../src/items.js'
+import { quickItems } from '../src/items.js'
 import { snowPlay } from '../src/snowPlay.js'
 import { staffClothes } from '../src/staffPlan.js'
 import { inShop } from '../src/marketPlan.js'
@@ -448,7 +448,7 @@ test('burdock cannot snare explorers, airborne walkers, map arrivals or friends 
 test('a handful goes in the hand like any other item', () => {
   const s = { mode: 'walk', x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, jump: 0, immersion: 0, season: 1, berries: 2, burs: 1 }
   const bag = pocket(undefined, none)
-  assert.equal(carried(s, bag).at(-1).slot, 'burs')
+  assert.deepEqual(quickItems(s, bag).map(i => [i.slot, i.key]), [['berries', '1'], ['burs', '2']])
   assert.ok(isFind('burs') && !isFind('rockets'))
   const player = { surface: () => 7, snowBlocked: () => false, waterAt: none, velocity: () => ({ x: 0, z: 0 }), climbing: false, onRoof: false }
   const snow = snowPlay(s, player)

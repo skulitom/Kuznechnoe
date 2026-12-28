@@ -8,10 +8,10 @@ function hands(seed = {}) {
   const bag = pocket(undefined, () => ({ getItem: () => JSON.stringify(seed), setItem() {} }))
   const s = { mode: 'walk', planted: [] }, snow = snowPlay(s, {})
   const history = handHistory(s, bag)
-  function take(item) {
+  function take(item, temporary = false) {
     history.sync()
     snow.takeInHand(item)
-    history.sync()
+    history.sync(temporary)
   }
   return { s, bag, history, take, recall: history.recall }
 }
@@ -28,6 +28,27 @@ test('empty hands swap back and forth with the first item or an explicitly stowe
   s.lens = false // Lowering binoculars with B bypasses the quick slots.
   assert.equal(recall(), 'lens')
   history.clear()
+  assert.equal(recall(), null)
+})
+
+test('briefly using a neck tool preserves the selected item, empty hands and the Q pair', () => {
+  const { take, history, recall } = hands({ food: { alenka: 1, whistle: 1 }, rockets: 3 })
+  take('rocket')
+  take('alenka')
+  take('lens', true)
+  assert.equal(history.temporary, 'lens')
+  assert.equal(recall(), 'alenka')
+  take(recall())
+  assert.equal(history.temporary, null)
+  assert.equal(recall(), 'rockets')
+  take(null)
+  take('whistle', true)
+  assert.equal(recall(), null)
+  take(recall())
+  assert.equal(recall(), 'alenka')
+  take('whistle', true)
+  take('rocket')
+  assert.equal(history.temporary, null)
   assert.equal(recall(), null)
 })
 

@@ -1,15 +1,5 @@
 import { slotKeys } from './pocket.js'
 
-// Number keys follow clipped tools. Spare binoculars still share a
-// single unnumbered cell in the bag.
-export function packedCells(entries, bag, worn) {
-  return entries.flatMap(item => {
-    if (!worn.includes(item.id)) return [item]
-    if (item.id !== 'lens' || bag.lenses <= 1) return []
-    return [{ ...item, count: bag.lenses - 1, held: false, key: undefined }]
-  })
-}
-
 // Keep empty destinations. Items exempt from the weight limit still need
 // visible cells when every ordinary place is occupied.
 export function inventoryGrid(items, capacity, bag) {

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { play } from '../src/gameMode.js'
-import { pockets } from '../src/items.js'
+import { quickItems } from '../src/items.js'
 import { pocket } from '../src/pocket.js'
 import { inventoryDrag, inventoryGrid, menuPosition, inspectionTarget } from '../src/inventoryGrid.js'
 import { gearCells } from '../src/pocketMirror.js'
@@ -15,8 +15,7 @@ function pack(t, data = {}) {
   const load = () => pocket(undefined, storage)
   const s = { mode: 'walk', planted: [] }
   const cells = bag => {
-    const worn = Object.values(bag.wornTools())
-    const list = pockets(s, bag).filter(item => !item.wear && !worn.includes(item.id)).concat(gearCells(s, bag, 0))
+    const list = quickItems(s, bag).filter(item => !item.wear).concat(gearCells(s, bag, 0))
     return inventoryGrid(list, space(bag), bag).map(item => item?.slot ?? null)
   }
   return { s, cells, load }
@@ -26,10 +25,10 @@ test('a stack can be moved off the number row, swapped and bound again across re
   const { cells, load } = pack(t)
   const bag = load()
   assert.equal(cells(bag).length, 20)
-  assert.equal(bag.itemAt('2'), 'rockets')
+  assert.equal(bag.itemAt('1'), 'rockets')
   bag.moveCells(['rockets', 19])
   assert.equal(cells(bag)[19], 'rockets')
-  assert.equal(bag.itemAt('2'), undefined)
+  assert.equal(bag.itemAt('1'), undefined)
   const back = load()
   assert.equal(cells(back)[19], 'rockets')
   assert.equal(back.slotFor('rockets'), undefined)
@@ -40,6 +39,16 @@ test('a stack can be moved off the number row, swapped and bound again across re
   assert.equal(cells(load())[19], 'rockets')
   assert.equal(back.itemAt('3'), 'sparklers')
   assert.equal(back.rockets, 2)
+})
+
+test('spare binoculars keep their numbered cell while the neck pair stays equipped', t => {
+  const { cells, load } = pack(t, { lenses: 2 })
+  const bag = load()
+  assert.equal(bag.wornTools().neck, 'lens')
+  assert.equal(cells(bag)[0], 'lens')
+  bag.assignSlot('lens', '7')
+  assert.equal(cells(load())[6], 'lens')
+  assert.equal(cells(load()).filter(id => id === 'lens').length, 1)
 })
 
 test('packed equipment occupies the selected cell, can move between rows and leaves no phantom binding', t => {

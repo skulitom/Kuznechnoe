@@ -91,7 +91,9 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
   const items = touch
     ? []
     : [
+        [keys(tr('СКМ', 'Middle-click')), tr('бинокль или свисток на шее', 'use binoculars or a whistle worn around your neck')],
         [keys('B'), tr('бинокль', 'binoculars')],
+        [keys('[ ]'), tr('достать или убрать предмет с пояса или бедра', 'draw or stow your belt or hip tool')],
         [keys('Y'), tr('бенгальский огонь', 'sparkler')],
         [keys('X'), tr('ракета', 'rocket')],
         [keys('K'), tr('поставить или поджечь ракету, сменить толщину линии или выбрать кассету', 'plant or light a rocket, change spray width or choose a cassette')],

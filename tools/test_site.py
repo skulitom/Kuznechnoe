@@ -691,35 +691,37 @@ def inventory(mobile=False):
     step(300)
     shot('mobile-bar' if mobile else 'bar')
     seen = p.evaluate('window.beltSeen')
-    assert seen == [['lens', 'rockets', 'sparklers'], ['+6', '+6']], seen
+    assert seen == [['rockets', 'sparklers'], ['+6', '+6']], seen
     assert held() in ('rockets', 'sparklers'), held()
     p.wait_for_selector('#belt.show', state='detached')
     if mobile:
+        other = 'rockets' if held() == 'sparklers' else 'sparklers'
+        tile = f'#belt [data-item={other}]'
         use('#bagButton')
-        use('#belt [data-item=lens]')
-        assert held() == 'lens'
-        use('#belt [data-item=lens]')
+        use(tile)
+        assert held() == other
+        use(tile)
         assert held() is None
         # Or choose in one gesture from the backpack, even as the belt is fading.
         p.locator('#bagButton').hover()
         p.mouse.down()
-        lens = p.locator('#belt.show [data-item=lens]').bounding_box()
-        p.mouse.move(lens['x'] + lens['width'] / 2, lens['y'] + lens['height'] / 2)
+        box = p.locator(tile).bounding_box()
+        p.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
         p.mouse.up()
-        assert held() == 'lens'
-        use('#belt [data-item=lens]')
+        assert held() == other
+        use(tile)
         assert held() is None
         # The bar is about to go away by itself. Called up by hand it stays longer.
         use('#bagButton')
         use('#belt [data-bag]')
     else:
-        for k, item in (('1', 'lens'), ('3', 'sparklers'), ('2', 'rockets'), ('2', None)):
+        for k, item in (('3', None), ('1', 'rockets'), ('2', 'sparklers'), ('2', None)):
             key(k)
             assert held() == item, (k, held())
         # The wheel goes along the same bar, and the hand is empty between the last thing and the first.
         size, wide = p.viewport_size, state()['verticalFov']
         p.mouse.move(size['width'] * .5, size['height'] * .4)
-        for way, item in ((1, 'lens'), (1, 'rockets'), (1, 'sparklers'), (1, None), (1, 'lens'), (-1, None), (-1, 'sparklers'), (1, None)):
+        for way, item in ((1, 'rockets'), (1, 'sparklers'), (1, None), (1, 'rockets'), (-1, None), (-1, 'sparklers'), (1, None)):
             p.mouse.wheel(0, 120 * way)
             p.wait_for_function('was => (JSON.parse(render_game_to_text()).phone.held ?? null) === was', arg=item)
         assert abs(state()['verticalFov'] - wide) < .01
@@ -745,9 +747,9 @@ def inventory(mobile=False):
         slot.drag_to(p.locator('.slot[data-key="7"]'), steps=6)
         assert slot.get_attribute('data-key') == '7'
         # A number swaps with whatever had it.
-        key('1')
-        assert slot.get_attribute('data-key') == '1' and p.locator('[data-equipped=lens]').get_attribute('data-key') == '7'
         key('2')
+        assert slot.get_attribute('data-key') == '2' and p.locator('.slot[data-item=sparklers]').get_attribute('data-key') == '7'
+        assert not p.locator('[data-equipped=lens]').get_attribute('data-key')
         p.locator('.slot[data-item=rockets]').dblclick()
     step(300)
     assert held() == 'rockets' and not p.locator('#dialog').is_visible()
@@ -836,8 +838,9 @@ def inventory(mobile=False):
     use('#shopDoor') if mobile else key('e')
     step(600)
     assert held() == 'petards', held()
-    # The first free number: the binoculars were moved off 1 on a keyboard.
-    assert state()['phone']['shortcuts'][:4] == (['lens', 'rockets', 'sparklers', 'petards'] if mobile else ['petards', 'rockets', 'sparklers', None]), state()['phone']['shortcuts']
+    # On the keyboard the earlier swap left 1 open and sparklers on 7.
+    expected = ['rockets', 'sparklers', 'petards'] if mobile else ['petards', 'rockets', None, None, None, None, 'sparklers']
+    assert state()['phone']['shortcuts'] == expected + [None] * (10 - len(expected)), state()['phone']['shortcuts']
     fire()
     assert state()['crackers']['lit'], state()['crackers']
     fire()
@@ -1444,6 +1447,11 @@ with sync_playwright() as pw:
         assert p.locator('[data-project]').count() == 0
         key('Escape')
         assert p.locator('[data-page=inventory] .slots').is_visible()
+        assert state()['phone']['shortcuts'] == [None] * 10
+        assert not p.locator('[data-equipped=lens]').get_attribute('data-key')
+        click('[data-wear=neck] summary')
+        click('[data-wear=neck] [data-clip=""]')
+        assert p.locator('.slot[data-item=lens]').get_attribute('data-key') == '1'
         key('i')
         expect(True)
         key('1')
@@ -1462,6 +1470,13 @@ with sync_playwright() as pw:
         expect(True)
         key('q')
         assert state()['phone']['held'] is None
+        key('i')
+        expect(False)
+        click('[data-wear=neck] summary')
+        click('[data-wear=neck] [data-clip=lens]')
+        assert state()['phone']['shortcuts'] == [None] * 10
+        key('i')
+        expect(True)
         if args.smoke:
             # First free the mouse and reveal the view switcher, then open the main menu.
             key('Escape')

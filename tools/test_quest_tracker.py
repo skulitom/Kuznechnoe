@@ -54,7 +54,10 @@ def exercise(p):
         page.locator('#questTracker').wait_for()
         assert page.locator('#questTracker button span').inner_text() == 'Objectives'
         # Reread a stowed paper directly without swapping out the binoculars.
-        page.keyboard.press('1')
+        page.keyboard.press('i')
+        page.click('[data-equipped=lens]')
+        page.click('[data-inspect=lens]')
+        page.click('[data-hold=lens]')
         until(page, "s.phone.held==='lens'")
         page.keyboard.press('i')
         page.locator('.slot[data-item=fax]').hover()
@@ -64,7 +67,7 @@ def exercise(p):
         page.wait_for_selector('[data-inspection]', state='detached')
         assert state(page)['phone']['held'] == 'lens'
         page.click('#dismiss')
-        page.keyboard.press('1')
+        page.keyboard.press('0')
         until(page, "!s.phone.held")
         objectives(page, ['Investigate the meaning of the mysterious fax'])
 

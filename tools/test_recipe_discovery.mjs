@@ -109,7 +109,7 @@ test('a new stick is recorded even without a free number, with no repeated write
   const { bag, load, notices, writes } = kit('explore')
   const s = { sticks: 0 }
   bag.bindForage(s)
-  const row = ['lens', 'light', 'watch', 'alenka', 'prosto', 'buratino', 'sgush', 'mishka', 'smetana', 'baikal']
+  const row = ['rockets', 'sparklers', 'berries', 'alenka', 'prosto', 'buratino', 'sgush', 'mishka', 'smetana', 'baikal']
   bag.settle(row, s)
   const before = writes()
   s.sticks++

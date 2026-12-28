@@ -27,6 +27,7 @@ import { popperId } from './popperPlan.js'
 import { isRare, rareIds } from './rarePlan.js'
 import { tr } from './language.js'
 import { heldItem, slotKeys, slotOf } from './pocket.js'
+import { inPockets } from './wornTools.js'
 import { cassettes, deckId } from './tapeList.js'
 import { cans } from './sprayPlan.js'
 
@@ -259,24 +260,39 @@ export function carried(s, bag, settle = true) {
   return all.map(i => ({ ...i, slot: slotOf(i.id), key: bag.slotFor(slotOf(i.id)) })).sort((a, b) => place(a) - place(b))
 }
 
+// Worn tools stay in the full list for inspection and item actions. The
+// number row, wheel and controller cycle through the same loose stacks.
+export function packedCells(entries, bag, worn = Object.values(bag.wornTools())) {
+  return entries.filter(item => inPockets(item.id, worn, bag.lenses)).map(item =>
+    item.id === 'lens' && worn.includes('lens') ? { ...item, count: bag.lenses - 1 } : item)
+}
+
+export const quickItems = (s, bag) => packedCells(pockets(s, bag), bag)
+
 // Keep exact items (even within one quick slot) and treat empty hands as a
 // selection. Check stock only on recall: a previous item might have been used.
 export function handHistory(s, bag) {
-  let current = null, previous = null
-  function sync() {
+  let current = null, previous = null, temporary = null
+  function sync(borrow = false) {
     const next = s.food || heldItem(s) || null
+    // A glance through the binoculars or a whistle leaves both Q selections
+    // intact. Explicitly choosing another item ends the temporary action.
+    if (borrow && next !== current) temporary = next
+    if (temporary && next === temporary) return
+    temporary = null
     if (next === current) return
     previous = current
     current = next
   }
   function recall() {
     sync()
-    if (!previous || previous === deckId && bag.receiver) return null
-    const present = isRest(previous) ? bag.rests().includes(previous)
-      : carried(s, bag, false).some(i => i.id === previous && i.count !== 0)
-    return present ? previous : null
+    const id = temporary ? current : previous
+    if (!id || id === deckId && bag.receiver) return null
+    const present = isRest(id) ? bag.rests().includes(id)
+      : carried(s, bag, false).some(i => i.id === id && i.count !== 0)
+    return present ? id : null
   }
-  return { sync, recall, clear() { current = previous = null } }
+  return { sync, recall, get temporary() { return temporary }, clear() { current = previous = temporary = null } }
 }
 
 // The same by number: one place for each, with what is in the hand on top, or else the whole kind.

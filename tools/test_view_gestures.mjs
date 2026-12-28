@@ -5,6 +5,21 @@ import { touchLook } from '../src/touch.js'
 
 const finger = (pointerId, clientX = 0, clientY = 0) => ({ pointerId, clientX, clientY, button: 0, shiftKey: false })
 
+test('a middle click on a walk survives a wobble, but a drag, cancellation or map pan never uses neck gear', () => {
+  const g = viewGestures(), press = { ...finger(1), button: 1 }, walk = { middle: true }
+  g.down(press, walk)
+  assert.equal(g.up(finger(1, 3, 4)).middle, true)
+  g.down(press, walk)
+  assert.equal(g.drag(finger(1, 12)).dx, 12)
+  assert.equal(g.up(press), undefined)
+  g.down(press, walk)
+  g.cancel(press)
+  assert.equal(g.up(press), undefined)
+  g.down(press)
+  assert.ok(g.drag(finger(1, 12), true).pan)
+  assert.equal(g.up(press), undefined)
+})
+
 test('a pin tolerates a little wobble, but a drag pans from the original contact and never taps', () => {
   const g = viewGestures(), pin = {}
   g.down(finger(1), { pin })

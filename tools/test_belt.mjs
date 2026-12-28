@@ -41,19 +41,20 @@ test('a tap keeps the bar open, including after a pickup, and another closes it'
 })
 
 test('slide from the backpack and release to choose, even while another finger is moving', t => {
-  const { button, root, s, belt, pointer, picked } = walk(t)
+  const { button, root, s, belt, pointer, picked, bag } = walk(t)
+  bag.takeRockets(1)
   s.binoculars = true
   pointer('down')
   assert.ok(!s.binoculars && !belt.opened && root.classList.contains('show'))
-  const [lens, bag] = root.querySelectorAll('button')
-  pointer('move', lens)
-  assert.ok(lens.classList.contains('over'))
-  pointer('up', bag, 2)
+  const [rocket, inventory] = root.querySelectorAll('button')
+  pointer('move', rocket)
+  assert.ok(rocket.classList.contains('over'))
+  pointer('up', inventory, 2)
   assert.deepEqual(picked, [])
-  pointer('up', lens)
+  pointer('up', rocket)
   button.fire('click', { detail: 1 })
-  assert.ok(!lens.classList.contains('over') && !belt.opened)
-  assert.deepEqual(picked, ['lens'])
+  assert.ok(!rocket.classList.contains('over') && !belt.opened)
+  assert.deepEqual(picked, ['rockets'])
   for (const cancel of ['up', 'cancel']) {
     pointer('down')
     pointer(cancel, app)
@@ -61,13 +62,29 @@ test('slide from the backpack and release to choose, even while another finger i
   }
   pointer('down')
   pointer('up', root.querySelectorAll('button').at(-1))
-  assert.deepEqual(picked, ['lens', 'inventory'])
+  assert.deepEqual(picked, ['rockets', 'inventory'])
+})
+
+test('equipped tools stay off the belt even on pickup and in hand', t => {
+  for (const touch of [true, false]) {
+    const { bag, s, belt, items } = walk(t, touch)
+    bag.buyFood('verevka')
+    s.food = 'verevka'
+    belt.show(2400, { verevka: 1 })
+    assert.deepEqual(items(), [])
+    assert.ok(bag.clip('belt', null))
+    belt.sync()
+    assert.deepEqual(items(), ['verevka'])
+    assert.ok(bag.clip('belt', 'verevka'))
+    belt.sync()
+    assert.deepEqual(items(), [])
+  }
 })
 
 test('only touch keeps the last unnumbered item handy, without moving any number key', t => {
   for (const touch of [true, false]) {
     const { bag, s, belt, items } = walk(t, touch)
-    for (const id of ['alenka', 'buratino', 'steklo', 'chips-crab', 'udochka', 'verevka', 'ledyanka', 'magnitofon', 'tetrad']) bag.buyFood(id)
+    for (const id of ['alenka', 'buratino', 'steklo', 'chips-crab', 'udochka', 'babaev', 'ledyanka', 'magnitofon', 'tetrad', 'sushki']) bag.buyFood(id)
     belt.show()
     const ten = items()
     assert.equal(ten.length, 10)

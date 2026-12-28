@@ -33,7 +33,7 @@ import { openGround } from './outskirts.js'
 import { completeSet, imprintDigits, matchingPunch } from './imprintPlan.js'
 import { deckId, isTape, secretTapes } from './tapeList.js'
 import { places } from './places.js'
-import { toolClips } from './wornTools.js'
+import { inPockets, toolClips } from './wornTools.js'
 import { ropeId } from './ropePlan.js'
 import { discId, sledId } from './sledPlan.js'
 import { apparelIds, isApparel } from './apparel.js'
@@ -381,10 +381,14 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // Called with everything carried now, each time someone looks at the numbers.
   function settle(here, state) {
     let moved = false
+    // Keep a player's preferred numbers and saved sets, but never reserve
+    // a digit for a tool already on the body or mounted on the backpack.
+    const worn = wornTools()
+    const equipped = Object.values(worn)
+    here = here.filter(id => inPockets(id, equipped, lenses))
     // A returned helmet, a garment worn from a shop shelf, or lost gear
     // after midnight must not reserve a number in an otherwise empty bag.
     if (layout.size) {
-      const worn = clips.worn()
       for (const id of layout.keys()) {
         if (!gearSlots.has(id)) continue
         const packed = isApparel(id) ? here.includes(id) : id === 'token' ? hasToken && !neural :
@@ -545,6 +549,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   if (!hasOriginal() && !outfit.top) outfit.top = summerTee.id
   const clips = toolClips(data.clips, id => id === 'lens' ? lenses > 0 : id === 'watch' || id === 'light' || meals.has(id), save)
+  function wornTools(incoming) {
+    const worn = clips.worn(incoming)
+    if (neural) worn.ear = 'token'
+    if (attached()) worn.strap = deckId
+    return worn
+  }
   const hasPair = id => id === 'street' ? hasOriginal() : id === 'trainers' ? hasSummer() : pairs.has(id)
   const streetShoes = () => hasOriginal() ? 'street' : 'trainers'
   let shoes = data.shoes === 'socks' || hasPair(data.shoes) ? data.shoes : streetShoes()
@@ -2192,12 +2202,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     keepForage() {
       if (received.size || foundStick()) save()
     },
-    wornTools(incoming) {
-      const worn = clips.worn(incoming)
-      if (neural) worn.ear = 'token'
-      if (attached()) worn.strap = deckId
-      return worn
-    },
+    wornTools,
     clip(place, id, accept) {
       if (place !== 'ear') return clips.clip(place, id, neural && accept
         ? (a, b) => accept({ ...a, ear: 'token' }, { ...b, ear: 'token' }) : accept)

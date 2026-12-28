@@ -32,11 +32,13 @@ test('the June outfit is comfortable at noon and leaves the full bag and first s
   assert.equal(resistance({ ...walk, hat: bag.hat, top: bag.top, shoes: bag.shoes }).affected, false)
   assert.equal(space(bag), 20)
   assert.deepEqual(kinds(walk, bag), [])
-  assert.equal(pockets(walk, bag).find(item => item.id === 'lens').key, '1')
+  assert.equal(pockets(walk, bag).find(item => item.id === 'lens').key, undefined)
+  assert.equal(bag.itemAt('1'), undefined)
   for (const [place, piece] of [['coat', 'starterJacket'], ['feet', 'starterBoots'], ['hands', 'starterGloves']])
     assert.equal(changeWear(walk, bag, place, piece), false)
   for (const [place, piece] of [['coat', 'summerTee'], ['feet', 'trainers']]) {
     assert.ok(changeWear(walk, bag, place, null))
+    assert.equal(pockets(walk, bag).find(item => item.id === piece).key, '1')
     assert.deepEqual(kinds(walk, load()).map(i => i.id), [piece])
     assert.ok(changeWear(walk, bag, place, piece))
   }

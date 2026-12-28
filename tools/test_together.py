@@ -27,7 +27,7 @@ def open_game(url, mobile=False, motion='reduce', bag='{"food":{"alenka":4,"bura
         has_touch=mobile, is_mobile=mobile, reduced_motion=motion, accept_downloads=False)
     p.set_default_timeout(38000)
     ignore_real_mouse(p)
-    # Something to eat and drink in the bag. Its number key is 2.
+    # Something to eat and drink in the bag.
     p.add_init_script(f"localStorage['kuznechnoe.pocket.v1'] ??= '{bag}'")
     p.on('pageerror', lambda exc: errors.append(str(exc)[:120]))
     p.on('websocket', lambda sock: sockets.append(urlsplit(sock.url).hostname))
@@ -546,7 +546,7 @@ def pigeon_walk():
             until(p, "t.players?.length===1")
         guest.evaluate(f"location.hash='{spot(1103.9, -128, 100, 22)}'")
         until(host, "Math.hypot(t.players[0].x-1103.9,t.players[0].z+128)<1")
-        host.keyboard.press('2')
+        take(host, 'semechki')
         guest.locator('#bagButton').tap()
         guest.locator('#belt [data-item=semechki]').tap()
         for p in pages:
@@ -674,13 +674,13 @@ def firework_walk():
             burst(host, guest, spot, spot['id'])
             if i < len(spots) - 1:
                 # Rare rockets share one key and take turns.
-                host.keyboard.press('2')
+                take(host, 'rares')
                 until(host, "s.food.held?.startsWith('raketa-')")
                 want = spots[len(spots) - 2 - i]['id']
                 for _ in range(5):
                     if state(host)['food']['held'] == want:
                         break
-                    host.keyboard.press('2')
+                    take(host, 'rares')
                     host.wait_for_timeout(150)
         go(guest, open_x + 5, open_z + 9, 0, 20)
         guest.touchscreen.tap(195, 330)
@@ -723,7 +723,7 @@ def popper_walk():
         # Face to face on the snow, two and a half metres apart.
         guest.evaluate("location.hash='walk=61.12226861,29.88216738,180,3,60'")
         until(host, "Math.hypot(t.players[0].x-s.x,t.players[0].z-s.z)<3")
-        host.keyboard.press('2')
+        take(host, 'hlopushka')
         until(host, "s.food.held==='hlopushka'")
         guest.locator('#bagButton').tap()
         guest.locator('#belt [data-item=hlopushka]').tap()
@@ -1143,7 +1143,7 @@ def sledding_walk():
         for n in range(4):
             if 'Прицепиться сзади' in host.locator('#shopDoor').inner_text():
                 break
-            host.keyboard.press('2')
+            take(host, 'ledyanka')
             host.wait_for_timeout(400)
         assert 'Прицепиться сзади' in host.locator('#shopDoor').inner_text()
         host.mouse.click(560, 320)
@@ -1434,7 +1434,7 @@ with sync_playwright() as pw:
         shot(guest, 'seated-wave')
         # The free place goes first, with a friend in view and food in hand.
         until(guest, "!t.friendWaving")
-        guest.keyboard.press('2')
+        take(guest, 'alenka')
         until(host, "!!t.friend?.food")
         guest.locator('#shopDoor.bench').tap()
         until(host, "Number.isFinite(t.friend?.seatYaw)")
@@ -1442,7 +1442,7 @@ with sync_playwright() as pw:
         for page in (host, guest):
             until(page, "s.phone.earned.includes('sideBySide')")
         # Both have something without getting up.
-        host.keyboard.press('2')
+        take(host, 'alenka')
         until(guest, "!!t.friend?.food")
         for page, friend in ((host, guest), (guest, host)):
             before = state(page)['food']
@@ -1463,7 +1463,7 @@ with sync_playwright() as pw:
             assert after['seated'] and after['food']['goes'] > before['goes'], after['food']
         for page in (host, guest):
             while state(page)['food']['held']:
-                page.keyboard.press('2')
+                take(page, 'alenka')
                 page.wait_for_timeout(300)
         print('Seated meal passed', flush=True)
         host.keyboard.press('Space')

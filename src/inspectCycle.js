@@ -1,6 +1,6 @@
 import { wornGarment } from './garments.js'
-import { inventoryGrid, packedCells } from './inventoryGrid.js'
-import { carried, pockets } from './items.js'
+import { inventoryGrid } from './inventoryGrid.js'
+import { carried, packedCells, pockets } from './items.js'
 import { packedGear, space } from './lostPlan.js'
 
 // Follow the visible grid, including custom placements past the quick keys.

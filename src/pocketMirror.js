@@ -285,8 +285,15 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
       use = `<button data-light aria-pressed="${!!s.flashlight}">${s.flashlight ? tr('Выключить', 'Switch off') : tr('Включить', 'Switch on')}</button>`
       if (bag.craftGrade?.('laser')) use += `<button data-laser aria-pressed="${!!s.laserOn}" ${walking}>${s.laserOn ? tr('Убрать указку', 'Stow laser') : tr('Взять указку', 'Use laser')}</button>`
       hint = gearNote(id, bag)
-    } else if (id === 'lens') use = `<button data-use="lens" ${walking}>${s.binoculars ? tr('Опустить', 'Lower') : tr('Посмотреть', 'Look through')}</button>`
+    } else if (id === 'lens') {
+      hint = tr('Нажмите колёсико мыши или B.', 'Middle-click or press B.')
+      use = `<button data-use="lens" ${walking}>${s.binoculars ? tr('Опустить', 'Lower') : tr('Посмотреть', 'Look through')}</button>`
+    }
     else if (id && !basic[id]) {
+      if (id === 'whistle') {
+        hint = tr('Нажмите колёсико мыши, чтобы свистнуть.', 'Middle-click to whistle.')
+        use = `<button data-eat="whistle" ${walking}>${tr('Свистнуть', 'Whistle')}</button>`
+      }
       if (wrist || place === 'map') use = `<button data-use="${wrist ? 'dial' : 'map'}" ${walking}>${wrist ? tr('Открыть прогноз', 'Open forecast') : tr('Открыть карту', 'Open map')}</button>`
       use += `<button data-draw="${id}" ${walking}>${s.food === id ? tr('Убрать', 'Put away') : tr('Взять в руку', 'Take in hand')}</button>`
     }
@@ -370,14 +377,15 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
       tokenArt, gear.ear]] : []),
   ]
   const label = tr('Экипировка', 'Wearables')
+  const keys = { neck: gear.neck === 'lens' ? 'B' : '', watch: 'T', light: 'F', map: 'M', belt: '[', hip: ']', back: bag.receiver ? 'P' : '' }
   return `<div class="mirrorHeading"><b>${label}</b><span>${rows.filter(row => row[3]).length} / ${rows.length}</span></div>
     <section class="mirrorWardrobe" aria-label="${label}">
       ${portraitReady ? '<svg class="equipmentPortrait"></svg>' : equipmentPortrait({ s, bag, slot, helmet, hurt, resting, gear })}
       ${rows.map(([id, shape, place, item, note, actions = '', picture, tool]) =>
         `<details class="mirrorWear" name="mirror" data-wear="${id}">
           <summary class="${item ? 'worn' : 'vacant'}" ${tool ? `data-equipped="${tool}"` : ''}
-            ${tool && !isApparel(tool) && bag.slotFor(tool) ? `data-key="${bag.slotFor(tool)}"` : ''} aria-label="${place} · ${item || empty}" title="${item || empty}">
-            ${tool && !isApparel(tool) && bag.slotFor(tool) ? `<kbd class="hotkey">${bag.slotFor(tool)}</kbd>` : ''}
+            aria-label="${place} · ${item || empty}" title="${item || empty}">
+            ${tool && keys[id] ? `<kbd class="hotkey">${keys[id]}</kbd>` : ''}
             <span>${place}</span>${item ? picture || draw(id) : icon(shape, 28)}<b>${item || empty}</b>
             ${item ? icon(Check, 12) : ''}
           </summary>

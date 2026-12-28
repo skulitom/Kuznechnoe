@@ -4,8 +4,10 @@ import { mapperId } from './mapperPlan.js'
 import { ropeId } from './ropePlan.js'
 import { hookId, wireId } from './strandTools.js'
 
-// A clip points to an item in the bag. Moving it never creates an extra
-// copy or changes the number key. A missing tool cannot be used from here.
+// A clip holds one actual item. A spare pair of binoculars still needs
+// a pocket and can have its own number.
+export const inPockets = (id, worn, lenses) => !worn.includes(id) || id === 'lens' && lenses > 1
+
 export const clips = () => ({
   neck: ['lens', 'whistle'],
   belt: story() ? [hookId, ropeId, wireId, 'thermos'] : [ropeId],

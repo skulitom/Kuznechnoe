@@ -10,7 +10,7 @@ import { pocket, slotKeys } from '../src/pocket.js'
 function kit(t, data = {}, mode = 'explore') {
   play(mode)
   t.after(() => play('explore'))
-  let record = JSON.stringify({ crafts: { organizer: 2 }, rockets: 1, ...data }), fail = false
+  let record = JSON.stringify({ crafts: { organizer: 2 }, clips: { neck: null }, rockets: 1, ...data }), fail = false
   const storage = () => ({ getItem: () => record, setItem(_, text) {
     if (fail) throw Error('Storage unavailable')
     record = text
@@ -75,6 +75,20 @@ test('a missing stack frees the key, only the active upgraded set reclaims it on
     assert.equal(back.sparklers, 3)
     assert.equal(load().rockets, 2)
   }
+})
+
+test('a saved number stays available while its binoculars are worn', t => {
+  const { s, bag, load } = kit(t)
+  assert.ok(bag.saveKeySet(1))
+  assert.equal(bag.keySet(1).lens, '1')
+  assert.ok(bag.clip('neck', 'lens'))
+  bag.takeSparklers(1)
+  carried(s, bag)
+  bag.assignSlot('lens', '2')
+  assert.equal(bag.activeKeySet, 1)
+  assert.ok(bag.recallKeySet(1))
+  assert.deepEqual(load().state().slots, { sparklers: '1', rockets: '2' })
+  assert.equal(bag.wornTools().neck, 'lens')
 })
 
 test('manual drags and key changes take priority until the player recalls a set again', t => {

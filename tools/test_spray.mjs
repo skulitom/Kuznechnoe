@@ -74,8 +74,10 @@ test('found cans take the first free number and are still there on the next visi
   const s = { planted: [] }
   bag.cans.add('sprayBlue')
   carried(s, bag)
-  assert.deepEqual(Array.from('123', bag.itemAt), ['lens', 'sprayBlue', undefined])
-  bag.assignSlot('sprayBlue', '1')
+  assert.deepEqual(Array.from('123', bag.itemAt), ['sprayBlue', undefined, undefined])
+  assert.ok(bag.clip('neck', null))
+  carried(s, bag)
+  assert.equal(bag.itemAt('2'), 'lens')
   bag.assignSlot('lens', '5')
   assert.deepEqual(Array.from('125', bag.itemAt), ['sprayBlue', undefined, 'lens'])
   bag.step()

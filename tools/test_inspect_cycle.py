@@ -5,7 +5,9 @@ from test_bin_route import browser, errors, get_up, state, sync_playwright, unti
 def exercise(p):
     get_up(p)
     key = p.keyboard.press
-    key('1')
+    assert state(p)['phone']['shortcuts'][0] is None  # Old binding for the worn binoculars.
+    key('8')
+    until(p, "s.phone.held==='summitCopy'")
     key('7')
     until(p, "s.phone.held==='alenka'")
     before = state(p)['phone']
@@ -60,7 +62,7 @@ def exercise(p):
     after = state(p)['phone']
     assert after['held'] == before['held'] and after['shortcuts'] == before['shortcuts']
     key('q')
-    until(p, "s.phone.held==='lens'")
+    until(p, "s.phone.held==='summitCopy'")
 
     # The same controls work over Inventory, starting from a paper this time.
     key('Tab')
@@ -74,7 +76,7 @@ def exercise(p):
     assert panel.evaluate('el => el.scrollWidth <= el.clientWidth')
     key('r')
     panel.wait_for(state='detached')
-    until(p, "s.phone.page==='inventory' && s.phone.held==='lens'")
+    until(p, "s.phone.page==='inventory' && s.phone.held==='summitCopy'")
     assert not errors, errors
 
 

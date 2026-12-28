@@ -17,7 +17,7 @@ test('number keys cover all ten slots while leaving browser shortcuts and form i
 })
 
 test('inventory slots are stable across stock changes, exchange numbers and survive a reload', () => {
-  let data = JSON.stringify({ rockets: 4 })
+  let data = JSON.stringify({ rockets: 4, clips: { neck: null } })
   const storage = () => ({ getItem: () => data, setItem: (_, value) => { data = value } })
   const bag = pocket(undefined, storage)
   const s = { planted: [] }
@@ -39,7 +39,7 @@ test('inventory slots are stable across stock changes, exchange numbers and surv
   data = JSON.stringify({ rockets: 4, slots: { lens: '1', rockets: '1', sparklers: '2', snowball: '4', petards: 8 } })
   const mended = pocket(undefined, storage)
   carried(s, mended)
-  assert.deepEqual(Array.from('1234', mended.itemAt), ['lens', 'rockets', undefined, undefined])
+  assert.deepEqual(Array.from('1234', mended.itemAt), ['rockets', undefined, undefined, undefined])
 })
 
 test('phone logs each petted cat once, independent of steps and discoveries', () => {

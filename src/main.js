@@ -8,7 +8,7 @@ import './quickShapes.js'
 import { badges, sealed } from './badges.js'
 import { album, heldItem, pocket, slotKey, slotKeys } from './pocket.js'
 import { craftStep, lensLimit } from './craftPlan.js'
-import { carried, handHistory, pockets, shared, titleOf } from './items.js'
+import { carried, handHistory, quickItems, shared, titleOf } from './items.js'
 import { changeWear, fits, fitsSkewer, lostPlay, tryOnPair } from './lostPlan.js'
 import { restingGrip } from './restingGrip.js'
 import { palPlay } from './pals.js'
@@ -2014,7 +2014,7 @@ function pickupTarget() {
 }
 const selection = handHistory(s, bag)
 let lastSheet
-function putInHand(item, pickup, origin) {
+function putInHand(item, pickup, origin, temporary = false) {
   if (item !== 'fax' && isPaper(item)) lastSheet = item
   if (item) stowLaser()
   if (item && s.seat?.cycle) cycling.park()
@@ -2024,7 +2024,7 @@ function putInHand(item, pickup, origin) {
   // The lens and snowballs can also change hands outside this function.
   selection.sync()
   snow.takeInHand(item, pickup, origin)
-  selection.sync()
+  selection.sync(temporary)
   meals?.held()
   tosses?.changed()
   nibbling = false
@@ -2097,7 +2097,26 @@ function toggleItem(id) {
   if (isCan(id)) return holdCan(id)
   // Nothing left of that. The bar shows what there is.
   if (id === 'snowball' ? !s.hasSnowball : isCracker(id) ? !bag.crackers(id) : !bag[id === 'lens' ? 'lenses' : id]) return belt.show()
-  take(id === 'rockets' ? 'rocket' : id === 'sparklers' ? 'sparkler' : id)
+  take(handItem(id))
+}
+const handItem = id => id === 'rockets' ? 'rocket' : id === 'sparklers' ? 'sparkler' : id
+function finishTool() {
+  const item = handItem(selection.recall())
+  putInHand(item, item ? 'swap' : 'stow')
+}
+const canDrawTool = () => canThrow() && !turningDay && !s.crackerLit && !tosses.charging &&
+  !(s.fling < Infinity) && !s.tapes && !underMe() && !s.seat?.cycle
+function useNeck() {
+  if (!canDrawTool()) return
+  if (s.binoculars || s.lens || s.gear.neck === 'lens') return useLens()
+  if (s.gear.neck !== 'whistle' || s.swimming || player.climbing || meals.eating()) return
+  if (s.food !== 'whistle') putInHand('whistle', 'pocket', undefined, true)
+  if (meals.use()) dirty = true
+  else if (selection.temporary === 'whistle') finishTool()
+}
+function useLoop(place) {
+  const tool = s.gear[place]
+  if (tool && canDrawTool()) toggleItem(tool)
 }
 function swapHand() {
   if (!canThrow() || turningDay || s.crackerLit || tosses.charging || s.fling < Infinity || s.tapes) return
@@ -4181,9 +4200,10 @@ function useLens(keepHeld = false) {
   if (!s.binoculars && !bag.lenses) return belt.show()
   if (s.binoculars) {
     lowerLens()
-    if (!keepHeld) s.lens = false
+    if (selection.temporary === 'lens') finishTool()
+    else if (!keepHeld) s.lens = false
   } else {
-    putInHand('lens')
+    putInHand('lens', 'pocket', undefined, s.gear.neck === 'lens')
     belt.hide()
     s.binoculars = { fov: s.fov, autoLens: s.autoLens }
     s.autoLens = false
@@ -4646,7 +4666,7 @@ function navigate(groundStep, preview) {
     if (s.tapes) return leafTapes(Math.sign(by))
     // Nothing leaves the hand in the middle of a press. While the paint flows, it gets another cap.
     if (e.buttons & 3) return s.can && changeNozzle(-Math.sign(by))
-    nextItem(by, pockets(s, bag))
+    nextItem(by, quickItems(s, bag))
   }
   el('nozzle').onclick = () => changeNozzle()
   el('mixtape').innerHTML = icon(CassetteTape, 21)
@@ -4709,6 +4729,14 @@ function navigate(groundStep, preview) {
       if (s.mode === 'walk' && mouse && e.button === 0 && paused()) return lockMouse()
       if (e.button === 2 && document.pointerLockElement === canvas) return
       const walking = layer === canvas && s.mode === 'walk'
+      if (walking && e.pointerType === 'mouse' && e.button === 1) {
+        // Suppress browser autoscroll. An unlocked drag still turns the view.
+        e.preventDefault()
+        if (paused()) return lockMouse()
+        if (document.pointerLockElement !== canvas) canvas.setPointerCapture(e.pointerId)
+        gestures.down(e, { middle: true })
+        return
+      }
       const viewTouch = walking && !mouse
       const draw = s.sparkler || s.can
       const spark = walking && !gestures.active && (fishing.urgent || mouse && draw) && e.button === 0
@@ -4771,6 +4799,10 @@ function navigate(groundStep, preview) {
       const f = gestures.up(e)
       if (layer === map && sketch.up(e)) return
       if (!f) return
+      if (f.middle) {
+        if (e.button !== 1 || route || menuOpen()) return
+        return useNeck()
+      }
       if (f.viewTouch && !f.spark) {
         if (f.focus) {
           if (sameOffer(f.focus, touchFocus(e))) interact(f.focus)
@@ -4900,11 +4932,18 @@ function navigate(groundStep, preview) {
       e.preventDefault()
       return
     }
+    if (s.mode === 'walk' && !route && !menuOpen() && !e.ctrlKey && !e.metaKey && !e.altKey &&
+        !e.isComposing && !e.defaultPrevented && !e.target.isContentEditable && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) &&
+        (e.code === 'BracketLeft' || e.code === 'BracketRight')) {
+      e.preventDefault()
+      if (!e.repeat) useLoop(e.code === 'BracketLeft' ? 'belt' : 'hip')
+      return
+    }
     const digit = s.mode === 'walk' && !route && slotKey(e)
     if (digit) {
       e.preventDefault()
       if (e.repeat) return
-      const id = pockets(s, bag).find(i => i.key === digit)?.slot
+      const id = quickItems(s, bag).find(i => i.key === digit)?.slot
       if (!id) return heldItem(s) && !world.cats.petting ? take(null) : belt.show()
       toggleItem(id)
       return
@@ -5112,7 +5151,7 @@ function navigate(groundStep, preview) {
     else if (b === 'ls') keys.has('padRun') ? keys.delete('padRun') : keys.add('padRun')
     else if (b === 'rs') useLens()
     // Without number keys every kind has its turn. Only the cassettes share one place.
-    else if (b === 'lb' || b === 'rb') nextItem(b === 'rb' ? 1 : -1, pockets(s, bag).flatMap(i => i.slot === 'tapes' ? i : i.items))
+    else if (b === 'lb' || b === 'rb') nextItem(b === 'rb' ? 1 : -1, quickItems(s, bag).flatMap(i => i.slot === 'tapes' ? i : i.items))
     else if (b === 'lt') windUp()
     else if (b === 'rt') primaryAction()
     else if (b === 'up') toggleFlashlight()
@@ -5996,6 +6035,7 @@ async function start(resumeView) {
   const followLight = skyClock()
   const answerMail = mailCall(() => collectionAvailable() && !menuOpen())
   const update = (dt, time, now) => {
+    if (selection.temporary === 'whistle' && s.food === 'whistle' && !meals.eating()) finishTool()
     if (s.paper && !bag.hasPaper(s.paper) || s.apparel && !inPocket(bag, s.apparel)) putInHand(null, 'stow')
     if (syncRelay && !syncRelay()) syncRelay = undefined
     if (s.lidResponse) {
@@ -6284,7 +6324,7 @@ async function start(resumeView) {
         computer: { state: pc?.state ?? 'off', using: usingComputer(), nearby: canUseComputer(), programs: pc?.programs ?? [], game: pc?.playing?.status },
         outing: outing.status(),
         phone: { page: phone.page, ...bag.state(), ...(bag.claimStage && { claim: bag.claim }), hat: wornHat(s), resistance: resistance(s), parcel: bag.parcel, parcels: bag.parcels, roubles: bag.roubles, binoculars: !!s.binoculars,
-          held: heldItem(s) ?? null, shortcuts: (list => Array.from(slotKeys, key => list.find(i => i.key === key)?.slot))(pockets(s, bag)),
+          held: heldItem(s) ?? null, shortcuts: (list => Array.from(slotKeys, key => list.find(i => i.key === key)?.slot))(quickItems(s, bag)),
           nearbySecret: world?.ship.action(s, walkEye) ? 'granite' : null },
         rockShip: world?.ship.status(),
         season: seasons[s.season],

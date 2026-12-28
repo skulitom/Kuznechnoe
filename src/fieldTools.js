@@ -2,7 +2,7 @@ import { ArrowUp, Check, FlagTriangleRight, House, LockKeyhole, PackageOpen, Sav
 import { itemPicture } from './craftMaterials.js'
 import { catLandmark } from './catTrack.js'
 import { craftArt } from './craftArt.js'
-import { kindName, pockets, shared, titleOf } from './items.js'
+import { kindName, quickItems, shared, titleOf } from './items.js'
 import { tr } from './language.js'
 import { album, slotKeys } from './pocket.js'
 
@@ -12,7 +12,7 @@ const keyName = id => id === 'rests' ? tr('Пустые упаковки', 'Empt
 const setName = n => tr('Набор ', 'Set ') + n
 
 export function organizerView(s, bag, icon, replace = 0) {
-  const held = new Map(pockets(s, bag).map(item => [item.slot, item]))
+  const held = new Map(quickItems(s, bag).map(item => [item.slot, item]))
   const capacity = bag.craftGrade('organizer')
   const strip = keys => `<div class="keyStrip">${[...slotKeys].map(key => {
     const id = Object.keys(keys).find(k => keys[k] === key)

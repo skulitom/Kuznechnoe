@@ -61,8 +61,9 @@ def put_down(p, item):
     p.click('#dismiss')
 
 
-def held(p):
-    return {slot['id'] if isinstance(slot, dict) else slot for slot in state(p)['phone']['shortcuts'] if slot}
+def lenses(p):
+    # The save omits the default one pair. Worn binoculars do not need a number.
+    return state(p)['phone'].get('lenses', 1)
 
 
 def browser(pw, mobile=False, motion='reduce'):
@@ -78,14 +79,14 @@ def alone(pw):
     for item in ('lens', 'alenka'):
         put_down(p, item)
     until(p, 's.toss.lying.length===2')
-    assert lying(p) == ['alenka', 'lens'] and 'lens' not in held(p), state(p)['phone']
+    assert lying(p) == ['alenka', 'lens'] and lenses(p) == 0, state(p)['phone']
     p.click('#settings')
     shot(p, 'menu')
     p.keyboard.press('Escape')
     p.close(run_before_unload=True)
 
     p = visit(c, yard)
-    assert lying(p) == ['alenka', 'lens'] and 'lens' not in held(p), 'the next visit'
+    assert lying(p) == ['alenka', 'lens'] and lenses(p) == 0, 'the next visit'
     p.evaluate("location.hash='walk=" + bed + "'")
     p.wait_for_selector('#shopDoor.bench')
     print('beside the bed:', p.inner_text('#shopDoor'), flush=True)
@@ -117,12 +118,13 @@ def alone(pw):
     shot(p, 'opening')
     p.wait_for_timeout(1400)
     now = state(p)
-    assert not lying(p) and now['lying'] and 'lens' in held(p), (now['toss'], now['phone']['shortcuts'])
+    assert not lying(p) and now['lying'] and lenses(p) == 1, now['toss']
+    assert 'lens' not in now['phone']['shortcuts']
     assert not now['line'] and not p.locator('dialog[open]').count(), 'it is shown and not told'
     shot(p, 'morning')
     p.close(run_before_unload=True)
     p = visit(c, yard)
-    assert not lying(p) and 'lens' in held(p)
+    assert not lying(p) and lenses(p) == 1
     b.close()
     print('Alone passed', flush=True)
 

@@ -1,54 +1,55 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { foodIds } from '../src/foodPlan.js'
-import { carried, foodItem, pockets, shared, verbOf } from '../src/items.js'
+import { carried, foodItem, quickItems, shared, verbOf } from '../src/items.js'
 import { canIds } from '../src/sprayPlan.js'
 import { crackerIds } from '../src/crackerPlan.js'
 import { findOrder } from '../src/foragePlan.js'
 import { pocket, slotKeys, slotOf } from '../src/pocket.js'
 
 const bare = () => pocket(undefined, () => ({ getItem: () => null, setItem() {} }))
-const ids = (s, bag) => carried(s, bag).map(i => i.id)
+const ids = (s, bag) => quickItems(s, bag).map(i => i.id)
 
-test('the bar lists only what you carry, in the order of the number keys', () => {
+test('the bar lists loose items in the order of the number keys', () => {
   const bag = bare(), s = { planted: [] }
-  assert.deepEqual(ids(s, bag), ['lens'])
+  assert.deepEqual(ids(s, bag), [])
+  assert.deepEqual(carried(s, bag).map(i => [i.id, i.key]), [['lens', undefined]])
   bag.takeRockets(6)
-  assert.deepEqual(ids(s, bag), ['lens', 'rockets'])
+  assert.deepEqual(ids(s, bag), ['rockets'])
   bag.takeCrackers('owls', 4)
-  assert.deepEqual(ids(s, bag), ['lens', 'rockets', 'owls'])
-  assert.deepEqual(carried(s, bag).map(i => i.count), [null, 6, 4])
+  assert.deepEqual(ids(s, bag), ['rockets', 'owls'])
+  assert.deepEqual(quickItems(s, bag).map(i => i.count), [6, 4])
   bag.assignSlot('owls', '1')
-  assert.deepEqual(ids(s, bag), ['owls', 'rockets', 'lens'])
+  assert.deepEqual(ids(s, bag), ['owls', 'rockets'])
 })
 
-const keys = (s, bag) => Object.fromEntries(carried(s, bag).map(i => [i.slot, i.key]))
+const keys = (s, bag) => Object.fromEntries(quickItems(s, bag).map(i => [i.slot, i.key]))
 
 test('a new thing takes the first free number and nothing else moves', () => {
   const bag = bare(), s = { planted: [] }
   bag.takeCrackers('owls', 4)
-  assert.deepEqual(keys(s, bag), { lens: '1', owls: '2' })
+  assert.deepEqual(keys(s, bag), { owls: '1' })
   bag.takeRockets(1)
-  assert.deepEqual(keys(s, bag), { lens: '1', owls: '2', rockets: '3' })
+  assert.deepEqual(keys(s, bag), { owls: '1', rockets: '2' })
   s.hasSnowball = true
-  assert.deepEqual(keys(s, bag), { lens: '1', owls: '2', rockets: '3', snowball: '4' })
+  assert.deepEqual(keys(s, bag), { owls: '1', rockets: '2', snowball: '3' })
   // The owls are gone. Their number waits for whatever comes next.
   for (let i = 0; i < 4; i++) bag.useCracker('owls')
-  assert.deepEqual(keys(s, bag), { lens: '1', rockets: '3', snowball: '4' })
+  assert.deepEqual(keys(s, bag), { rockets: '2', snowball: '3' })
   bag.buyFood('alenka')
-  assert.deepEqual(keys(s, bag), { lens: '1', alenka: '2', rockets: '3', snowball: '4' })
+  assert.deepEqual(keys(s, bag), { alenka: '1', rockets: '2', snowball: '3' })
   // More of the same stays put, and so does the number of a rocket standing in the snow.
   bag.takeRockets(5)
   s.berries = 3
   while (bag.useRocket()) s.planted = [{}]
-  assert.deepEqual(keys(s, bag), { lens: '1', alenka: '2', rockets: '3', snowball: '4', berries: '5' })
+  assert.deepEqual(keys(s, bag), { alenka: '1', rockets: '2', snowball: '3', berries: '4' })
 })
 
 test('ten different things have ten numbers, and the next one waits until one is free', () => {
   const bag = bare(), s = { planted: [], berries: 2, burs: 1 }
   bag.takeRockets(1)
   bag.takeSparklers(1)
-  for (const id of ['alenka', 'buratino', 'steklo', 'chips-crab', 'udochka']) bag.buyFood(id)
+  for (const id of ['alenka', 'buratino', 'steklo', 'chips-crab', 'udochka', 'tetrad']) bag.buyFood(id)
   const all = keys(s, bag)
   assert.deepEqual(Object.values(all).sort(), [...slotKeys].sort(), 'one each')
   bag.buyFood('magnitofon')
@@ -61,7 +62,7 @@ test('ten different things have ten numbers, and the next one waits until one is
   bag.buyFood('udochka')
   keys(s, bag)
   bag.assignSlot('udochka', '1')
-  assert.deepEqual([keys(s, bag).udochka, keys(s, bag).lens], ['1', undefined])
+  assert.deepEqual([keys(s, bag).udochka, keys(s, bag).rockets], ['1', undefined])
   bag.assignSlot('udochka', all.berries)
   assert.deepEqual([keys(s, bag).udochka, keys(s, bag).berries], [all.berries, '1'])
 })
@@ -70,20 +71,20 @@ test('a bag from before, where everything gathered had one number, is sorted out
   const old = { slots: { lens: '1', rockets: '2', sparklers: '3', finds: '4' }, rockets: 6, sparklers: 6, food: { alenka: 4, udochka: 1, 'tape-moon': 1, 'tape-rain': 1, bely: 1, lisichka: 3 } }
   const bag = pocket(undefined, () => ({ getItem: () => JSON.stringify(old), setItem() {} })), s = { planted: [], berries: 5 }
   const now = keys(s, bag)
-  assert.deepEqual([now.lens, now.rockets, now.sparklers], ['1', '2', '3'])
-  assert.deepEqual(['berries', 'alenka', 'udochka', 'tapes', 'mushrooms'].map(slot => now[slot]).sort(), ['4', '5', '6', '7', '8'])
+  assert.deepEqual([now.lens, now.rockets, now.sparklers], [undefined, '2', '3'])
+  assert.deepEqual(['berries', 'alenka', 'udochka', 'tapes', 'mushrooms'].map(slot => now[slot]).sort(), ['1', '4', '5', '6', '7'])
 })
 
 test('kinds that share a number are one place in the bar', () => {
   const bag = bare(), s = { planted: [], food: 'lisichka' }
   for (const id of ['bely', 'lisichka', 'lisichka', 'tape-moon', 'tape-rain', 'buratino']) bag.buyFood(id)
-  const list = pockets(s, bag), at = slot => list.find(i => i.slot === slot)
-  assert.deepEqual(list.map(i => i.slot).sort(), ['buratino', 'lens', 'mushrooms', 'tapes'])
+  const list = quickItems(s, bag), at = slot => list.find(i => i.slot === slot)
+  assert.deepEqual(list.map(i => i.slot).sort(), ['buratino', 'mushrooms', 'tapes'])
   assert.ok(shared('mushrooms') && !shared('buratino'))
   assert.deepEqual([at('mushrooms').id, at('mushrooms').held, at('mushrooms').count, at('mushrooms').items.length], ['lisichka', true, 3, 2])
   assert.deepEqual([at('tapes').held, at('tapes').count, at('tapes').name], [false, 2, 'Кассеты'])
   assert.deepEqual([at('buratino').count, at('buratino').items.length], [null, 1])
-  assert.equal(new Set(list.map(i => i.key)).size, 4)
+  assert.equal(new Set(list.map(i => i.key)).size, 3)
 })
 
 test('food says what a button would do with it, and nothing else pretends to be food', () => {
@@ -95,6 +96,7 @@ test('food says what a button would do with it, and nothing else pretends to be 
 
 test('a number chosen by hand comes back with the thing while it is free', () => {
   const bag = bare(), s = { planted: [] }
+  assert.ok(bag.clip('neck', null))
   bag.takeRockets(1)
   keys(s, bag)
   bag.assignSlot('rockets', '7')
@@ -112,7 +114,7 @@ test('a number chosen by hand comes back with the thing while it is free', () =>
 test('each gathered kind has its own number, and only one thing is in hand', () => {
   const bag = bare(), s = { planted: [], burs: 3, blueberries: 6, finds: 'burs' }
   const list = carried(s, bag)
-  assert.deepEqual(list.map(i => [i.id, i.slot, i.key]), [['lens', 'lens', '1'], ['blueberries', 'blueberries', '2'], ['burs', 'burs', '3']])
+  assert.deepEqual(list.map(i => [i.id, i.slot, i.key]), [['blueberries', 'blueberries', '1'], ['burs', 'burs', '2'], ['lens', 'lens', undefined]])
   assert.deepEqual(list.filter(i => i.held).map(i => i.id), ['burs'])
 })
 
@@ -120,9 +122,9 @@ test('shopping follows what was gathered, and an open pack says how much is left
   const bag = bare(), s = { planted: [], berries: 2, food: 'steklo' }
   for (const id of ['alenka', 'steklo', 'steklo', 'chips-crab']) bag.buyFood(id)
   bag.eatFood('steklo')
-  const list = carried(s, bag).slice(1)
+  const list = quickItems(s, bag)
   assert.deepEqual(list.map(i => [i.id, i.slot, i.key, i.count, i.held]),
-    [['berries', 'berries', '2', 2, false], ['alenka', 'alenka', '3', null, false], ['steklo', 'steklo', '4', 2, true], ['chips-crab', 'chips-crab', '5', null, false]])
+    [['berries', 'berries', '1', 2, false], ['alenka', 'alenka', '2', null, false], ['steklo', 'steklo', '3', 2, true], ['chips-crab', 'chips-crab', '4', null, false]])
   assert.match(list[2].use, /3 .* 4/)
   assert.ok(!/\d/.test(list[1].use), 'nothing to say about a whole one')
   for (const id of foodIds) {
@@ -133,7 +135,7 @@ test('shopping follows what was gathered, and an open pack says how much is left
 
 test('a burning last sparkler and planted rockets still show', () => {
   const bag = bare()
-  assert.deepEqual(ids({ planted: [{}], sparkler: true, sparkTime: 9 }, bag), ['lens', 'rockets', 'sparklers'])
+  assert.deepEqual(ids({ planted: [{}], sparkler: true, sparkTime: 9 }, bag), ['rockets', 'sparklers'])
 })
 
 test('everything that can be carried has a name, a picture and a use', () => {

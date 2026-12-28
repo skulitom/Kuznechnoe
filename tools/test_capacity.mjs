@@ -17,17 +17,21 @@ function visit(t, data = {}, game = 'tuesday') {
   return { bag, load, s, groceries }
 }
 
-test('worn binoculars have a number on a new walk, but need no storage', t => {
+test('binoculars only use storage and a number while stowed', t => {
   const { bag, load, s } = visit(t)
   assert.deepEqual(kinds(s, bag), [])
-  assert.equal(pockets(s, bag)[0].key, '1')
+  assert.equal(pockets(s, bag)[0].key, undefined)
   bag.assignSlot('lens', '8')
+  assert.equal(bag.itemAt('8'), undefined)
   assert.ok(changeClip(s, bag, 'neck', null))
   assert.equal(kinds(s, bag).length, 1)
+  assert.equal(bag.slotFor('lens'), '1')
+  bag.assignSlot('lens', '8')
   assert.equal(kinds(s, load()).length, 1)
-  assert.ok(changeClip(s, bag, 'neck', 'lens'))
-  assert.equal(kinds(s, load()).length, 0)
   assert.equal(load().itemAt('8'), 'lens')
+  assert.ok(changeClip(s, bag, 'neck', 'lens'))
+  assert.equal(kinds(s, bag).length, 0)
+  assert.equal(load().itemAt('8'), undefined)
   assert.equal(changeClip(s, bag, 'neck', 'whistle'), false)
   assert.equal(changeClip(s, bag, 'belt', 'lens'), false)
 })
@@ -192,12 +196,15 @@ test('an old map clips once, the forecast shares the wrist, and a thermos uses a
   assert.equal(bag.wornTools().hip, 'thermos')
   assert.equal(bag.wornTools().belt, 'verevka')
   assert.deepEqual(kinds(s, bag), [])
-  const map = pockets(s, bag).find(i => i.id === 'karta')
+  const mapKey = () => pockets(s, bag).find(i => i.id === 'karta').key
+  assert.equal(mapKey(), undefined)
   assert.equal(changeWear(s, bag, 'map', null), true)
   assert.equal(load().wornTools().map, undefined)
+  assert.ok(mapKey())
   assert.equal(changeWear(s, bag, 'map', 'pogoda'), false)
   assert.equal(changeWear(s, bag, 'map', 'karta'), true)
-  assert.equal(load().slotFor('karta'), map.key)
+  assert.equal(mapKey(), undefined)
+  assert.equal(load().slotFor('karta'), undefined)
   assert.equal(changeWear(s, bag, 'watch', 'pogoda'), true)
   assert.equal(changeWear(s, bag, 'hip', null), true)
   assert.deepEqual(kinds(s, load()).map(i => i.id), ['thermos', 'watch'])
