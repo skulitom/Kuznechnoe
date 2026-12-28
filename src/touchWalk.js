@@ -53,13 +53,17 @@ export function touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpO
     tapped = canStay() ? e.timeStamp : -Infinity
     keys.add('touchCrouch')
   }
-  duck.onpointercancel = e => {
-    if (e.pointerId === duckId) tapped = -Infinity
-  }
-  duck.onlostpointercapture = e => {
+  duck.onpointerup = e => {
     if (e.pointerId !== duckId) return
+    stay = duck.hasPointerCapture(duckId) && e.timeStamp - tapped < 250
     duckId = undefined
-    stay = e.timeStamp - tapped < 250
+  }
+  function cancelDuck() {
+    duckId = undefined
+    stay = false
+  }
+  duck.onpointercancel = duck.onlostpointercapture = e => {
+    if (e.pointerId === duckId) cancelDuck()
   }
   duck.onclick = e => {
     if (e.detail) return
@@ -69,6 +73,12 @@ export function touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpO
   // Sample after movement so even the shortest tap gets one step. A walker
   // who creeps into deep water does not want to dive straight to the bottom.
   function stepped() {
+    // A pointer can be taken away before gotpointercapture. In that case
+    // the old button never gets a lostpointercapture or even a pointerup.
+    if (stickId != null && !stick.hasPointerCapture(stickId)) centre()
+    if (duckId != null && !duck.hasPointerCapture(duckId)) cancelDuck()
+    if (swimId != null && !jump.hasPointerCapture(swimId)) stopSwim()
+    if (throwId != null && !hurl.hasPointerCapture(throwId)) disarm()
     if (duckId == null && (!stay || s.climb || s.hang || s.seat || s.swimming && !swam)) keys.delete('touchCrouch')
     swam = !!s.swimming
   }
@@ -88,10 +98,12 @@ export function touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpO
     jump.setPointerCapture(swimId)
     keys.add('swimFast')
   }
-  jump.onlostpointercapture = e => {
-    if (e.pointerId !== swimId) return
+  function stopSwim() {
     swimId = undefined
     keys.delete('swimFast')
+  }
+  jump.onpointercancel = jump.onlostpointercapture = e => {
+    if (e.pointerId === swimId) stopSwim()
   }
   jump.onclick = e => {
     if (!e.detail) pressJump()
@@ -106,13 +118,16 @@ export function touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpO
   }
   hurl.onpointerup = e => {
     if (throwId !== e.pointerId) return
+    if (!hurl.hasPointerCapture(throwId)) return disarm()
     throwId = undefined
     throwIt()
   }
-  hurl.onpointercancel = hurl.onlostpointercapture = e => {
-    if (throwId !== e.pointerId) return
+  function disarm() {
     throwId = undefined
     cancelThrow()
+  }
+  hurl.onpointercancel = hurl.onlostpointercapture = e => {
+    if (throwId === e.pointerId) disarm()
   }
   hurl.onclick = e => {
     if (e.detail || throwId != null) return
@@ -130,16 +145,15 @@ export function touchWalk({ el, modal, keys, s, paddling, grasp, interact, jumpO
     if (swimId != null && jump.hasPointerCapture(swimId)) jump.releasePointerCapture(swimId)
     if (throwId != null) {
       if (hurl.hasPointerCapture(throwId)) hurl.releasePointerCapture(throwId)
-      throwId = undefined
-      cancelThrow()
+      disarm()
     }
     // Keep only a tapped crouch through a map visit. Never latch a held thumb.
     if (!keepWalk || !stay || duckId != null) {
       stay = swam = false
       keys.delete('touchCrouch')
     }
-    duckId = swimId = undefined
-    keys.delete('swimFast')
+    duckId = undefined
+    stopSwim()
   }
   return { move, release, stepped }
 }

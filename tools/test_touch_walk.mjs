@@ -13,9 +13,13 @@ function button() {
     node.held = null
   }
   node.down = (pointerId, timeStamp = 0) => node.onpointerdown({ pointerId, timeStamp, preventDefault() {}, clientX: 80, clientY: 90 })
-  node.up = (pointerId, timeStamp = 0) => {
+  node.lose = (pointerId, timeStamp = 0) => {
     node.releasePointerCapture(pointerId)
     node.onlostpointercapture({ pointerId, timeStamp })
+  }
+  node.up = (pointerId, timeStamp = 0) => {
+    node.onpointerup?.({ pointerId, timeStamp })
+    node.lose(pointerId, timeStamp)
   }
   return node
 }
@@ -44,7 +48,6 @@ test('only the finger that started a throw can release it, even with two fingers
   hurl.onclick({ detail: 0 })
   assert.equal(hurl.held, 0)
   assert.deepEqual(actions, ['aim'])
-  hurl.onpointerup({ pointerId: 0 })
   hurl.up(0)
   hurl.onclick({ detail: 1 })
   assert.deepEqual(actions, ['aim', 'throw'])
@@ -55,17 +58,57 @@ test('only the finger that started a throw can release it, even with two fingers
 test('lost capture, a cancelled gesture or a view change disarms the throw', () => {
   const { hurl, touch, actions } = controls()
   hurl.down(1)
-  hurl.up(1) // Capture lost without a pointerup on the button.
+  hurl.lose(1)
   hurl.down(2)
   hurl.onpointerup({ pointerId: 1 })
   hurl.onpointercancel({ pointerId: 2 })
-  hurl.up(2)
+  hurl.lose(2)
   hurl.down(3)
   touch.release(true)
   assert.equal(hurl.held, null)
   hurl.onpointerup({ pointerId: 3 })
   hurl.onlostpointercapture({ pointerId: 3 })
   assert.deepEqual(actions, ['aim', 'cancel', 'aim', 'cancel', 'aim', 'cancel'])
+})
+
+test('losing a pending capture needs no later event to release the thumb', () => {
+  const { stick, duck, jump, hurl, s, keys, touch, actions } = controls()
+  s.swimming = true
+  stick.down(0)
+  stick.drag(0, 0, 70)
+  duck.down(1)
+  jump.down(2)
+  hurl.down(3)
+  touch.stepped()
+  assert.ok(keys.has('stickRun') && keys.has('touchCrouch') && keys.has('swimFast'))
+  // Capture can move away before gotpointercapture. The old control
+  // then gets neither lostpointercapture nor the final pointerup.
+  stick.releasePointerCapture(0)
+  jump.releasePointerCapture(2)
+  hurl.releasePointerCapture(3)
+  touch.stepped()
+  assert.deepEqual(touch.move, [0, 0])
+  assert.deepEqual([...keys], ['touchCrouch'])
+  duck.releasePointerCapture(1)
+  touch.stepped()
+  assert.equal(keys.size, 0)
+  assert.deepEqual(actions, ['aim', 'cancel'])
+  hurl.down(4)
+  hurl.up(4)
+  assert.deepEqual(actions, ['aim', 'cancel', 'aim', 'throw'])
+})
+
+test('an interrupted tap cannot latch crouch or throw even if it ends on the button', () => {
+  const { duck, hurl, touch, keys, actions } = controls()
+  duck.down(0)
+  duck.lose(0, 30)
+  touch.stepped()
+  assert.ok(!keys.has('touchCrouch'))
+  hurl.down(1)
+  hurl.releasePointerCapture(1)
+  hurl.onpointerup({ pointerId: 1 })
+  touch.stepped()
+  assert.deepEqual(actions, ['aim', 'cancel'])
 })
 
 test('only the steering thumb moves the stick, and the rim holds a run until it comes back inside', () => {
