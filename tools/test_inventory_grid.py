@@ -170,7 +170,10 @@ if __name__ == '__main__':
             p.keyboard.press('Escape')
             p.reload()
             loaded(p)
-            p.wait_for_function("document.querySelector('#eyelids').style.getPropertyValue('--shut')==='0'")
+            # A resumed walk can skip the wake-up animation, leaving the
+            # eyelids at their CSS default with no inline property.
+            p.wait_for_function("""() => JSON.parse(render_game_to_text()).mode === 'walk' &&
+                Number(getComputedStyle(document.querySelector('#eyelids')).getPropertyValue('--shut')) === 0""")
             p.keyboard.press('i')
             assert p.get_attribute('.slot[data-item=rockets]', 'data-key') == '7'
             grid(p, touch=True)
