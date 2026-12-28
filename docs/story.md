@@ -628,7 +628,10 @@ same yellow paint on its cuff as the pull ring on the step beside the through li
    The clock reads **06:00**. If you returned a scratched sample, *your* line is already on
    the proof, even if the calendar at home hasn't printed it yet. Check the wall at dawn.
    The press can run again. Each passenger sees their own mark and keeps their own notes.
-4. The second bell calls the empties back to the station. Leave the question open of
+4. Completing a print in person puts the press on the Map of Tomorrow. With the map equipped,
+   use the pin or the list in Objectives to come back, facing the lever. Seeing a friend's print
+   leaves your map alone. They can still flag a train down for you.
+5. The second bell calls the empties back to the station. Leave the question open of
    where the rest of the print run goes.
 
 [Stops](../src/pressSidingPlan.js) · [Spills](../src/graniteTrail.js) ·

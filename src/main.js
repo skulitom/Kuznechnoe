@@ -1272,10 +1272,10 @@ function pins() {
       // Only the places somebody has come to are on the map of the story.
       const equipped = mapEquipped(bag)
       const there = p => p.id === 'carbon' ? equipped && views.overWalk
-        : !onFoot() || !!p.summit || !!p.bench || bag.visited.has(p.id) || mapper.known(...p.pose)
+        : !onFoot() || !!p.summit || !!p.bench || !!p.press || bag.visited.has(p.id) || mapper.known(...p.pose)
       for (const p of all) {
         if (!there(p)) p.node.hidden = true
-        p.node.toggleAttribute('data-teleport', equipped && (p.id === 'carbon' || !!p.summit || !!p.bench || bag.visited.has(p.id)))
+        p.node.toggleAttribute('data-teleport', equipped && (p.id === 'carbon' || !!p.summit || !!p.bench || !!p.press || bag.visited.has(p.id)))
       }
       return { ...guide.layout(s, all.filter(there), walkSpot(), friends.shown, views.spot, views.selected, views.marked, bag.signed), ...(onFoot() && { fog: mapper.fog() }) }
     }
@@ -1821,7 +1821,7 @@ function returnTo(id, via) {
   if (rail && (bag.railway !== 3 || !bag.neural || id !== 'station' && id !== 'home')) return
   const blocked = (map ? blockedOnEntry : blockedInBag) || returnBlocked()
   if (blocked) return blocked
-  const at = returnLanding(id, bag, player, friends.others)
+  const at = returnLanding(id, bag, player, friends.others, friends.slot)
   if (!at) return tr('Здесь пока нельзя встать.', 'No safe place to stand here right now.')
   const previous = bag.seatReturn
   if (rail && id === 'station') {
@@ -2008,7 +2008,9 @@ const direct = directLine({ s, bag, eye: walkEye, offBy, sound: (...args) => amb
 const teaLift = teaLiftPlay({ s, bag, eye: walkEye, offBy, travel, sound: (...args) => ambience.forage(...args) })
 const coach = coachPlay({ s, bag, eye: walkEye, offBy, travel,
   blocked: () => returnBlocked('coach'), sound: (...args) => ambience.forage(...args) })
-const siding = sidingPlay({ s, bag, eye: walkEye, offBy, sound: (...args) => ambience.forage(...args) })
+const siding = sidingPlay({ s, bag, eye: walkEye, offBy, sound: (...args) => ambience.forage(...args),
+  onProof() { drawPins = pins() },
+})
 const loadTray = hatchPlay({ s, eye: walkEye, offBy, sound: (...args) => ambience.forage(...args) })
 function trailTarget() {
   if (bag.tishkaTrail === wholeTrail || s.mode !== 'walk' || s.tear || s.wave || s.binoculars || s.swimming || player.climbing) return
@@ -4072,12 +4074,15 @@ function detail(p) {
   const revisit = views.overWalk && returnStop(p.id, bag)
   const nearby = p.nearby && places.find((place) => place.id === p.nearby)
   bar.className = 'detail glass'
-  const transfer = p.summit || p.bench
+  const transfer = p.summit || p.bench || p.press
   const picture = transfer ? `<div class="summitStamp">${icon(p.icon, 33)}7–20</div>`
     : `<button id="photo" aria-label="${tr('Увеличить картинку', 'Enlarge picture')} · ${nameOf(p)}">
     <img src="${photoURL(p.photos[0])}" alt="${nameOf(p)}">${p.photos.length > 1
       ? `<span class="photoCount">${icon(Images, 15)}${p.photos.length}</span>` : icon(Scan, 17)}</button>`
-  const description = !transfer ? tr(p.aboutRu, p.about) : p.bench && revisit
+  const description = !transfer ? tr(p.aboutRu, p.about) : p.press
+    ? revisit ? tr('Обратный адрес отпечатался и на карте.', 'The return address rubbed off on the map.')
+      : tr('Оттиск есть. Для поездки надень карту.', 'Proof on file. Equip the map to travel.')
+    : p.bench && revisit
     ? tr('Спуск по наряду. Проезд бесплатный.', 'Shift transfer. No fare due.') : revisit
     ? tr('Проезд оплачен. Действителен каждый вторник.', 'Fare paid. Valid every Tuesday.')
     : tr('Проезд оплачен. Надень карту для поездки.', 'Fare paid. Equip your map to travel.')

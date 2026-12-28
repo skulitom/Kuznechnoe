@@ -1,10 +1,11 @@
-import { Mountain, Scale } from 'lucide'
+import { Mountain, Printer, Scale } from 'lucide'
 import { indoors } from './ambience.js'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
 import { mapperId } from './mapperPlan.js'
 import { places } from './places.js'
 import { heldItem } from './pocket.js'
+import { pressLandings, pressMachine, sidingLanding } from './pressSidingPlan.js'
 import { scalePoint } from './quarryPath.js'
 import { stairBay, stairEntry, stairPoint } from './stairPlan.js'
 import { cairnRadius, tops } from './summitPlan.js'
@@ -14,6 +15,11 @@ import { inStudy } from './television.js'
 // These are outdoor approaches. The map pin itself may be on a building,
 // across a ravine or hundreds of metres from the footpath.
 const stops = new Map(places.map(p => [p.id, p]))
+const bend = pressLandings(1)[0]
+const press = {
+  id: 'press', press: true, shortRu: 'Пресс', ru: 'Пресс на повороте', name: 'Siding press', label: 'Siding press',
+  icon: Printer, walk: [bend.x, bend.z], pose: [pressMachine.x, pressMachine.z],
+}
 const bench = {
   id: 'bench', bench: true, shortRu: 'Весовая', ru: 'Весовая', name: 'Quarry scales', label: 'Quarry scales',
   icon: Scale, walk: [scalePoint.x, scalePoint.z + 1.2], pose: [scalePoint.x, scalePoint.z], tilt: .36,
@@ -26,6 +32,7 @@ const home = { id: 'home', shortRu: 'Домой', name: 'Home', walk: stairPoint
 export const mapEquipped = bag => story() && bag.neural && bag.portions(mapperId) > 0 && bag.wornTools().map === mapperId
 
 function learned(id, bag) {
+  if (id === press.id) return bag.knows?.('day-press') ? press : undefined
   if (id === home.id) return bag.visits?.inside ? home : undefined
   if (id === bench.id) return bag.weighbill && bag.stampCount ? bench : undefined
   const top = summits.get(id)
@@ -46,6 +53,7 @@ export function summitStops(bag) {
   if (!story() || !bag.neural) return []
   const list = (bag.stamped ?? []).map(id => summits.get('top-' + id)).filter(Boolean)
   if (learned(bench.id, bag)) list.push(bench)
+  if (learned(press.id, bag)) list.push(press)
   return list
 }
 
@@ -76,8 +84,14 @@ export function returnObstacle(s, player, health, carrying, ticket = false) {
     return ticket ? tr('Для посадки встань на твёрдую землю.', 'Stand on firm ground to board.') : tr('Карта и полы не ладят. Встаньте на твёрдую землю на улице.', 'The map insists on firm ground outside.')
 }
 
-export function returnLanding(id, bag, player, others) {
-  return landing(returnStop(id, bag), player, others)
+export function returnLanding(id, bag, player, others, slot) {
+  const stop = returnStop(id, bag)
+  if (stop === press) {
+    const at = sidingLanding(1, player, others, slot)
+    if (at) return { x: at.x, z: at.z, yaw: at.yaw, pitch: at.pitch, stairStep: 0 }
+    return
+  }
+  return landing(stop, player, others)
 }
 
 // A punched transfer brings one person to the bench without adding a map pin.

@@ -18,7 +18,7 @@ test.afterEach(() => {
   play('explore')
 })
 
-function visit() {
+function visit(onProof) {
   const s = { mode: 'walk', watch: { day: 1 }, ...pressPoint(pressBoard, .45, 0, 1.08), yaw: pressBoard.yaw, pitch: .32 }
   let raw = '{}'
   const load = () => pocket(undefined, () => ({ getItem: () => raw, setItem: (_, next) => { raw = next } }), null)
@@ -29,7 +29,7 @@ function visit() {
     const dot = (x * Math.sin(s.yaw) + z * Math.cos(s.yaw)) * Math.cos(s.pitch) + y * Math.sin(s.pitch)
     return Math.acos(Math.min(1, dot / Math.hypot(x, y, z)))
   }
-  const siding = sidingPlay({ s, bag, eye, offBy, sound: name => sounds.push(name) })
+  const siding = sidingPlay({ s, bag, eye, offBy, sound: name => sounds.push(name), onProof })
   const player = {
     surface: (x, z) => x === s.x && z === s.z && s.seat ? s.seat.y : x > 1000 ? pressMachine.y : pressBoard.y,
     start: (x, z) => ({ x, z }),
@@ -118,7 +118,8 @@ test('a proof carries the pending scratch before dawn, the same stroke afterward
 })
 
 test('a neighbour can operate the press without writing my notebook', () => {
-  const { s, step, target, peer, bag } = visit()
+  let updates = 0
+  const { s, step, target, peer, bag, use } = visit(() => updates++)
   Object.assign(s, pressLandings(1)[0])
   const p = peer(target().at)
   step(.1, [p])
@@ -127,6 +128,25 @@ test('a neighbour can operate the press without writing my notebook', () => {
   assert.equal(s.pressCycle, 1)
   assert.ok(!bag.knows('day-press'))
   assert.equal(target().act, 'print')
+  assert.equal(updates, 0)
+  assert.ok(use())
+  step(4)
+  assert.equal(updates, 1)
+  assert.ok(use())
+  step(4)
+  assert.equal(updates, 1)
+})
+
+test('the back of the cast iron blocks a reach, including a remote hand', () => {
+  const { s, step, target, peer, use } = visit()
+  Object.assign(s, pressLandings(1)[0])
+  const shown = target()
+  const behind = pressPoint(pressMachine, .4, 0, -1.21)
+  Object.assign(s, behind, { yaw: pressMachine.yaw + Math.PI, pitch: .31 })
+  assert.ok(!target())
+  assert.ok(!use(shown))
+  step(.2, [{ ...peer(shown.at), ...behind }])
+  assert.equal(s.pressCycle, undefined)
 })
 
 test('different seats have separate landing places and no one lands inside a blocked spot', () => {

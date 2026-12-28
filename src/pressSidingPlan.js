@@ -37,3 +37,19 @@ const station = [0, 1.06, -1.06, 2.12, -2.12, 3.18, -3.18, 4.24, -4.24, 5.3].map
 export function pressLandings(direction) {
   return direction === 1 ? bend : station
 }
+
+// A step belongs to the person whose feet are on it. Keep each passenger's
+// preferred place free until everyone has come down from the wagon.
+export function sidingLanding(direction, player, others, slot = 0) {
+  const landings = pressLandings(direction)
+  const near = (p, q) => Math.hypot(p.x - q.x, p.z - q.z) < 1
+  const free = p => {
+    if (!p) return false
+    if (others.some(q => near(p, q) || q.told && near(p, q.told))) return false
+    const at = player.start(p.x, p.z, 0)
+    return !at.error && at.x === p.x && at.z === p.z && Math.abs(player.surface(p.x, p.z) - p.y) < .65
+  }
+  if (free(landings[slot])) return landings[slot]
+  const reserved = new Set(others.filter(p => (p.told ?? p).seatYaw != null).map(p => p.slot))
+  return landings.find((p, i) => !reserved.has(i) && free(p))
+}

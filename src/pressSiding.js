@@ -1,7 +1,7 @@
 import { useTime } from './busyPlan.js'
 import { food, mealTime } from './foodPlan.js'
 import { tr } from './language.js'
-import { pressBoard, pressExit, pressLandings, pressMachine, pressPoint } from './pressSidingPlan.js'
+import { pressBoard, pressExit, pressMachine, pressPoint, sidingLanding } from './pressSidingPlan.js'
 import { callShunter } from './pressTrain.js'
 
 const bell = site => pressPoint(site, .45, 1.35, -.21)
@@ -23,21 +23,9 @@ export function sidingLabel({ act, what }) {
   return what === 1 ? tr('Вызвать товарный', 'Flag down a freight train') : tr('Вызвать порожняк', 'Call the empties')
 }
 
-// A step belongs to the person whose feet are on it. Keep each passenger's
-// preferred place free until everyone has come down from the wagon.
-export function sidingLanding(direction, player, others, slot) {
-  const landings = pressLandings(direction)
-  const free = p => {
-    if (others.some(q => near(p, q, 1) || q.told && near(p, q.told, 1))) return false
-    const at = player.start(p.x, p.z, 0)
-    return at.x === p.x && at.z === p.z && Math.abs(player.surface(p.x, p.z) - p.y) < .65
-  }
-  if (free(landings[slot])) return landings[slot]
-  const reserved = new Set(others.filter(p => (p.told ?? p).seatYaw != null).map(p => p.slot))
-  return landings.find((p, i) => !reserved.has(i) && free(p))
-}
+export { sidingLanding }
 
-export function sidingPlay({ s, bag, eye, offBy, sound }) {
+export function sidingPlay({ s, bag, eye, offBy, sound, onProof }) {
   let day, phase, reaching = 0, printing = false
   function target() {
     if (!s.watch || s.mode !== 'walk' || s.watch.day !== day || s.seatMotion || s.target || s.binoculars || s.pc) return
@@ -60,7 +48,7 @@ export function sidingPlay({ s, bag, eye, offBy, sound }) {
       if (off < (boarding ? .95 : .29) && (boarding || canCall(order)))
         return { kind: 'siding', what, act: boarding ? 'board' : 'ring', at, off }
     }
-    if (near(s, lever, 2.55) && Math.abs(eye() - lever.y) < 1.45 && (s.pressCycle == null || s.pressCycle === 1)) {
+    if (near(s, lever, 2.55) && onStep(s, pressMachine) && Math.abs(eye() - lever.y) < 1.45 && (s.pressCycle == null || s.pressCycle === 1)) {
       const off = Math.min(offBy(lever), offBy(throat), offBy(tray))
       if (off < .26) return { kind: 'siding', what: 'lever', act: 'print', at: lever, off }
     }
@@ -142,7 +130,7 @@ export function sidingPlay({ s, bag, eye, offBy, sound }) {
       hands |= bit
       if (reaching & bit) continue
       if (direction && canCall(s.shunt)) ring(direction)
-      if (!direction && near(s, lever, 20) && (s.pressCycle == null || s.pressCycle === 1)) print(false)
+      if (!direction && onStep(p, pressMachine) && near(s, lever, 20) && (s.pressCycle == null || s.pressCycle === 1)) print(false)
     }
     reaching = hands
     if (phase !== s.shunt?.phase) {
@@ -180,7 +168,7 @@ export function sidingPlay({ s, bag, eye, offBy, sound }) {
       for (const beat of [.37, .56, .9]) {
         if (last < beat && s.pressCycle >= beat) sound(beat === .9 ? 'clink' : 'clunk', lever, .6)
       }
-      if (s.pressCycle === 1 && printing) bag.learn('day-press')
+      if (s.pressCycle === 1 && printing && bag.learn('day-press')) onProof?.()
       dirty = true
     }
     return dirty

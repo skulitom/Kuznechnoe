@@ -9,6 +9,7 @@ import { mapperId } from '../src/mapperPlan.js'
 import { partySize } from '../src/partyPlayers.js'
 import { places } from '../src/places.js'
 import { pocket } from '../src/pocket.js'
+import { pressLandings } from '../src/pressSidingPlan.js'
 import { returnLanding, returnObstacle, returnStop, returnStops } from '../src/returnVisit.js'
 import { stairEntry, stairPoint } from '../src/stairPlan.js'
 import { walkingTerrain } from '../src/terrainPlan.js'
@@ -55,6 +56,28 @@ test('each named place unlocks only with a personal visit and an equipped map', 
   play('explore')
   assert.equal(returnStop('power', restored), undefined)
   assert.deepEqual(returnStops(restored), [])
+})
+
+test('only my own proof puts the bend on an equipped map, with four places facing the press', () => {
+  const { bag, player } = visit({ neural: true, food: { [mapperId]: 1 } })
+  assert.equal(returnStop('press', bag), undefined)
+  bag.learn('granite-run')
+  assert.equal(returnStop('press', bag), undefined)
+  assert.ok(bag.learn('day-press'))
+  assert.equal(returnStops(bag).filter(p => p.press).length, 1)
+  const spots = pressLandings(1)
+  const again = visit(bag.state()).bag
+  for (let i = 0; i < 4; i++) {
+    const at = returnLanding('press', again, player, [], i)
+    const { x, z, pitch, yaw } = spots[i]
+    assert.deepEqual(at, { x, z, pitch, yaw, stairStep: 0 })
+  }
+  const moved = returnLanding('press', again, player, [{ ...spots[0], told: spots[1] }], 1)
+  assert.equal(moved.z, spots[2].z)
+  assert.ok(again.clip('map', null))
+  assert.equal(returnLanding('press', again, player, [], 0), undefined)
+  play('explore')
+  assert.equal(returnStop('press', bag), undefined)
 })
 
 test('a shared pin and a friend’s device never grant a personal teleport', () => {
