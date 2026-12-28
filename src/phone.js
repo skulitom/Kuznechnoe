@@ -593,7 +593,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
   function syncDeck() {
     if (page === 'inventory' && isOpen() && shownDeck !== deckState()) refresh()
   }
-  let lastBag, keyboardPick, guided, moving
+  let lastBag, keyboardPick, guided, moving, cancelDrag
   function inventory(used, items) {
     shownDeck = deckState()
     if (planning) {
@@ -799,6 +799,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
     if (page === 'craft' && !reading) freshRecipes.clear()
   }
   function render(view, focus, garment, landed) {
+    cancelDrag?.()
     stopMoving(false)
     fitting?.dispose()
     fitting = undefined
@@ -967,6 +968,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
   }
   function findItem(state) {
     if (!lastBag?.grid || planning) return
+    cancelDrag?.()
     const root = modal.querySelector('.screen')
     stopMoving(false)
     closeActions(false)
@@ -1093,6 +1095,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
   function startMoving(id) {
     const source = cell(id)
     if (!source?.matches('.slot[data-item]')) return
+    cancelDrag?.()
     closeActions(false)
     select(id)
     moving = movingSlot(source, icon)
@@ -1174,7 +1177,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
       if (!e.target.closest('.itemMenu, [data-bag-index]')) closeActions(false)
       if (e.target.matches('.slot[data-item]') && e.target.dataset.item !== chosen) select(e.target.dataset.item)
     })
-    inventoryDrag(root, (from, to) => drop(from, to, true))
+    cancelDrag = inventoryDrag(root, (from, to) => drop(from, to, true))
     root.addEventListener('toggle', event => {
       if (event.target.matches('.mirrorStatus, .mirrorWear')) sizeCards(root)
       if (event.target.matches('.craftAction details')) {
@@ -1708,7 +1711,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
       return
     }
     if (navigateBag(e, menu)) return
-    if (e.key === 'Escape' && dismissItem()) {
+    if (e.key === 'Escape' && (cancelDrag?.() || dismissItem())) {
       e.preventDefault()
       return
     }
@@ -1770,6 +1773,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
   }
   function close() {
     if (!timer || isOpen()) return
+    cancelDrag?.()
+    cancelDrag = undefined
     read()
     // Reopening the phone must not mark later discoveries as read.
     stopMoving(false)
@@ -1824,6 +1829,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
       return deep()
     },
     number,
+    cancelDrag: () => cancelDrag?.(),
     refresh,
     syncDeck,
     isOpen,

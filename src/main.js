@@ -4680,6 +4680,7 @@ function navigate(groundStep, preview) {
   // A held thumb or drag belongs to the view where it started.
   releaseControls = (keepWalk = false) => {
     shortcut.cancel()
+    phone?.cancelDrag()
     sparkPointer = undefined
     lobbing = false
     letGo()

@@ -87,6 +87,14 @@ export function inventoryDrag(root, drop) {
   root.onpointercancel = root.onlostpointercapture = e => {
     if (drag?.pointer === e.pointerId) clear()
   }
+  // The browser can still deliver a release and click to the captured
+  // tile after focus leaves or a different input takes over the bag.
+  return () => {
+    if (!drag) return false
+    suppress = drag.pointer
+    clear()
+    return true
+  }
 }
 
 // Chromium dispatches focusin but assigning element.onfocusin has no

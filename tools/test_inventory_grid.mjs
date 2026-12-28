@@ -307,7 +307,7 @@ test('plain clicks skip drag hit testing and an unchanged target stays highlight
     classList: { add() {}, remove() {} },
   }
   const root = {
-    addEventListener() {}, append() {}, contains: () => true, querySelector: () => tile,
+    addEventListener(type, listener) { this[type] = listener }, append() {}, contains: () => true, querySelector: () => tile,
     getBoundingClientRect: () => ({ left: 0, top: 0 }),
   }
   globalThis.document = {
@@ -315,7 +315,7 @@ test('plain clicks skip drag hit testing and an unchanged target stays highlight
     createElement: () => ({ style: {}, setAttribute() {}, remove() {} }),
   }
   t.after(() => { delete globalThis.document })
-  inventoryDrag(root, (from, to) => drops.push([from, to]))
+  const cancel = inventoryDrag(root, (from, to) => drops.push([from, to]))
   const press = { pointerId: 1, isPrimary: true, target: tile, clientX: 1, clientY: 1 }
   root.onpointerdown(press)
   root.onpointermove({ ...press, clientX: 4 })
@@ -326,6 +326,22 @@ test('plain clicks skip drag hit testing and an unchanged target stays highlight
   root.onpointerup({ ...press, clientX: 20 })
   assert.deepEqual(highlights, ['over', '-over'])
   assert.deepEqual(drops, [[tile, target]])
+  // Focus or the active input can change before capture ends.
+  root.onpointerdown(press)
+  root.onpointermove({ ...press, clientX: 18 })
+  assert.equal(cancel(), true)
+  assert.equal(cancel(), false)
+  root.onpointerup({ ...press, clientX: 20 })
+  assert.deepEqual(highlights, ['over', '-over', 'over', '-over'])
+  assert.equal(drops.length, 1)
+  let blocked = 0
+  const click = { pointerId: 1, detail: 1, preventDefault() { blocked++ }, stopPropagation() {} }
+  root.click(click)
+  assert.equal(blocked, 1)
+  root.onpointerdown(press)
+  root.onpointerup(press)
+  root.click(click)
+  assert.equal(blocked, 1)
 })
 
 test('arrow navigation follows visible positions and skips empty rows without reordering', () => {

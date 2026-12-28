@@ -3,6 +3,35 @@ from game_start import loaded
 from test_strand import browser, errors, sync_playwright, visit
 
 
+def interrupt_drag(p):
+    def center(selector):
+        box = p.locator(selector).bounding_box()
+        return box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+
+    cells = p.locator('.slots > .slot')
+    before = cells.evaluate_all('tiles => tiles.map(t => t.dataset.item)')
+    for action in ('blur', 'Escape', 'm'):
+        p.mouse.move(*center('.slots .slot[data-item=alenka]'))
+        p.mouse.down()
+        try:
+            p.mouse.move(*center('.slots > .slot:last-child'), steps=4)
+            assert p.locator('.movingItem').count() == 1
+            if action == 'blur':
+                p.evaluate("window.dispatchEvent(new FocusEvent('blur'))")
+            else:
+                p.keyboard.press(action)
+            assert not p.locator('.movingItem, .slot.lifting, .slot.over').count()
+        finally:
+            p.mouse.up()
+            if action == 'blur':
+                p.evaluate("window.dispatchEvent(new FocusEvent('focus'))")
+        assert cells.evaluate_all('tiles => tiles.map(t => t.dataset.item)') == before
+        assert not p.locator('.itemMenu').count()
+        if action == 'm':
+            assert p.locator('.slots.placing').count() == 1
+            p.keyboard.press('Escape')
+
+
 def grid(p, touch=False):
     def slot(n):
         return f'.slots > .slot:nth-child({n})'
@@ -54,6 +83,8 @@ def grid(p, touch=False):
         p.keyboard.press('Shift+Tab')
     assert p.locator('.slots > .slot').count() == 20
     assert p.locator('.slots > .slot[data-key]').count() <= 10
+    if not touch:
+        interrupt_drag(p)
     for name in ['rockets', 'alenka', 'sparklers']:
         p.click(item(name))
         if p.locator('.itemMenu').is_visible():
