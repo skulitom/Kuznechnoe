@@ -19,9 +19,21 @@ export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device 
     over?.classList.remove('over')
     over = finger = undefined
   }
+  // The backpack has its own space. On narrow touch screens only the
+  // shortcut strip scrolls. Keep a deliberate swipe through count updates.
+  function revealHand(left = 0, follow = true) {
+    const row = root.querySelector('.beltItems')
+    if (!row || !(row.scrollWidth > row.clientWidth)) return
+    const hand = follow && row.querySelector('[aria-pressed=true]')
+    if (hand && (hand.offsetLeft < left || hand.offsetLeft + hand.offsetWidth > left + row.clientWidth))
+      left = hand.offsetLeft - (row.clientWidth - hand.offsetWidth) / 2
+    row.scrollLeft = left
+  }
   function expanded(manual) {
+    const opening = manual && !opened
     opened = manual
     root.classList.toggle('expanded', manual)
+    if (opening && touch()) revealHand()
     if (!trigger) return
     trigger.setAttribute('aria-expanded', visible())
     button(trigger)
@@ -58,14 +70,16 @@ export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device 
       i.items.map(member => [member.id, member.count])]), more, device(), ways.map(u => [u.key, u.name])])
     if (look === drawn) return
     const active = items.find(item => item.held), next = active?.id
-    const swapped = next && next !== lastHeld && !reduced()
+    const changed = next !== lastHeld
+    const swapped = next && changed && !reduced()
+    const left = opened && touch() ? root.querySelector('.beltItems')?.scrollLeft : undefined
     lastHeld = next
     root.classList.toggle('still', reduced())
     drawn = look
     root.setAttribute('aria-label', tr('Предметы', 'Items'))
     root.innerHTML = caption(active) + (ways.length ? `<div class="uses">${ways.map(({ key, shape, name }, n) =>
       `<button data-use="${n}" aria-label="${name}">${touch() ? '' : `<kbd>${key}</kbd>`}${icon(shape, 16)}${name}</button>`).join('')}</div>` : '') +
-      '<div class="things">' + items.map(item => {
+      '<div class="things"><div class="beltItems">' + items.map(item => {
         const { id, slot, key, shape, colour, held } = item, more = gained(item)
         const front = frontItem(item), mixed = item.items.length > 1
         const count = mixed ? front.count : item.count
@@ -74,8 +88,9 @@ export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device 
         ${mixed ? 'data-stack aria-haspopup="dialog"' : ''} ${touch() || !key ? '' : `aria-keyshortcuts="${key}"`} ${colour ? `style="--paint:${colour}"` : ''}>
         ${key ? `<kbd>${key}</kbd>` : ''}${clothing(item) || itemPicture(id) || icon(shape, 22)}${layers(item, icon)}${portions(front)}
         ${count === null ? '' : `<span>${count}</span>`}${more ? `<em>+${more}</em>` : ''}</button>`
-      }).join('') +
+      }).join('') + '</div>' +
       (touch() || more ? `<button data-bag aria-haspopup="dialog" aria-label="${tr('Открыть инвентарь', 'Open inventory')}">${icon(Backpack, 20)}${more ? '+' + more : ''}</button>` : '') + '</div>'
+    if (left != null) revealHand(left, changed)
   }
   function show(ms = 2400, gained = {}, manual = false) {
     if (s.mode !== 'walk') return

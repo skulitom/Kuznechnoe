@@ -1020,10 +1020,8 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
   background: var(--highlight);
   color: #0f3035;
 }
-@media (max-height: 480px) {
-  .itemMenu:has(.stackPicker) .cardFlow { min-height: auto }
-  .stackChoices { grid-template-columns: repeat(4, minmax(0, 1fr)) }
-  .stackSelection { position: sticky; bottom: 0; background: #14363f }
+.stackChoices:not(:has(> :nth-child(3))) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .giveMenu h3, .givePath { display: flex; align-items: center; gap: 7px }
@@ -1248,6 +1246,76 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
   font-size: 12px;
   min-height: 34px;
   padding: 4px 9px;
+}
+.stackFront u { display: none }
+/* In landscape keep the same 3 × 3 order as the walk picker. The
+   illustration and actions stay put while a long collection scrolls. */
+@media (max-height: 480px) and (min-width: 470px) {
+  .itemMenu:has(.stackPicker) { width: 648px; padding: 9px }
+  .stackPicker {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 33%);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 6px 10px;
+  }
+  .stackTitle { grid-column: 1 / -1 }
+  .stackChoices {
+    align-content: start;
+    gap: 4px;
+    grid-auto-rows: clamp(48px, (100dvh - 168px) / 3, 72px);
+  }
+  .phone .stackChoices button { padding: 2px; gap: 1px }
+  .inventoryBag .stackChoices button > svg { width: 27px; height: 27px }
+  .stackChoices button span {
+    font-size: 11px;
+    line-height: 1.1;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  .stackSelection {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    justify-content: safe center;
+    padding: 2px 3px 2px 10px;
+    border: none;
+    border-left: 1px solid #c4fff326;
+    overflow-y: auto;
+  }
+  .stackFront {
+    display: grid;
+    grid-template-columns: minmax(44px, 27%) minmax(0, 1fr);
+    gap: 5px;
+    margin-bottom: 4px;
+  }
+  .stackFront u { display: grid; grid-row: span 2; color: var(--paint) }
+  .inventoryBag .stackFront u svg { width: 100%; height: auto }
+  .stackFront button { justify-self: start }
+  .stackSelection > div { justify-content: center }
+  .phone .stackSelection [data-hold] { flex-basis: 100% }
+}
+@media (min-width: 470px) and (max-height: 342px) {
+  .stackChoices button span { -webkit-line-clamp: 1 }
+  .inventoryBag .stackChoices button > svg { width: 23px; height: 23px }
+  .phone .stackSelection button { min-height: 38px }
+  .phone .stackSelection [data-hold] { flex-basis: 65px }
+}
+@media (min-width: 470px) and (max-height: 480px) {
+  .stackChoices:not(:has(> :nth-child(7))) {
+    grid-auto-rows: minmax(64px, 1fr);
+    align-content: stretch;
+  }
+  .inventoryBag .stackChoices:not(:has(> :nth-child(4))) button > svg {
+    width: 56%;
+    max-width: 80px;
+    height: 54%;
+  }
+  .stackChoices:not(:has(> :nth-child(4))) button span {
+    font-size: 13px;
+    -webkit-line-clamp: 3;
+  }
 }
 .stackFront kbd { font-size: 11px }
 .stackFront button[aria-pressed=true] {

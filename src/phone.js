@@ -705,7 +705,9 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       const current = ready.id === pick.id
       const makeFirst = current ? tr('Выбран для быстрого доступа', 'Ready for quick access') : tr('Выбрать для быстрого доступа', 'Make ready for quick access')
       const shortcut = place.key && matchMedia('(pointer: fine)').matches ? `<kbd>${place.key}</kbd>` : ''
-      const selection = `<section class="stackFront"><b>${itemLabel(pick)}</b>
+      const selection = `<section class="stackFront">
+          <u aria-hidden="true" ${paint(pick)}>${itemPicture(pick.id) || icon(pick.shape, 34)}</u>
+          <b>${itemLabel(pick)}</b>
           <button data-set-front="${pick.id}" aria-pressed="${current}" aria-label="${makeFirst}" title="${makeFirst}">
             ${icon(Bookmark, 16)}${current ? tr('Выбрано', 'Ready') : tr('Выбрать', 'Set ready')}${shortcut}
           </button></section>
