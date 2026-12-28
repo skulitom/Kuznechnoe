@@ -30,7 +30,8 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
   }
 
   const hasRoom = id => foodCount(bag) < roomFor && fits(id)
-  function stow(id) {
+  function stow(id, packKey) {
+    if (packKey != null) return fits(id) && bag.takeEmpty(id, packKey)
     if (!hasRoom(id)) return false
     bag.buyFood(id)
     return true

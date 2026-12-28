@@ -327,8 +327,12 @@ always work. A missed experiment can wait for any later Tuesday.
 - **In the mail.** Use an activated lid for one eligible stack per slot. Before delivery, recall it
   at the sending lid. After delivery, try a different lid. Start with one slot, gain one per Forecast
   stage and one from the station. Money and recorded discoveries survive separately.
-- **For money.** Spare empties earn ₽5 apiece with the service active. The fifth of the day earns
-  a one-time ₽2,500 bonus. The next fax itemises paid disposal. A parcel is a separate transaction.
+- **For money.** Look down. A bottle and a tin beside the steps. Two cartons, a bottle and
+  another tin across the square. These are the same packages that were lying there yesterday.
+  Each player can pick them up, even on their first walk. Keep a part for a project, or take
+  the spare empties to a working lid. Five roubles each. The fifth in one day earns a ₽2,500
+  bonus. That's a summit stamp, with ₽25 left over. The next fax itemises paid disposal.
+  Uncollected empties and fresh ones look exactly alike in the morning.
 - **On paper.** The printer issues yesterday's statement and current collection notice separately.
   Those two sheets clear with the first fax at dawn. An unposted envelope, a duplicate, unspent
   tickets and collected evidence survive. Reading a receipt again never pays twice.
@@ -337,7 +341,7 @@ always work. A missed experiment can wait for any later Tuesday.
   useful for more than storage.
 
 [Morning inventory and receipts](../src/pocket.js) · [Slots](../src/wornTools.js) ·
-[Lids](../src/toss.js) · [Return line](../src/feeder.js) · [Map stops](../src/returnVisit.js)
+[Street finds](../tools/test_street_packs.mjs) · [Lids](../src/toss.js) · [Return line](../src/feeder.js) · [Map stops](../src/returnVisit.js)
 
 ### What Grandma recognises
 

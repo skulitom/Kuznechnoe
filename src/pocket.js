@@ -10,7 +10,7 @@ import { breakfastDishes, glass } from './teaPlan.js'
 import { archiveIds, knownActions } from './noteIds.js'
 import { comparisonId, fullLoop, loopBits, loopSites } from './loopIds.js'
 import { readChalk, readSighting, setSignal, traceStrip } from './observerPlan.js'
-import { readClaim, nextClaim, readPencil } from './claimPlan.js'
+import { readClaim, nextClaim, readPencil, validBin } from './claimPlan.js'
 import { dailyPapers, doorPapers, isPaper, looseIds, paperIds, paperSlot, stripId } from './paperPlan.js'
 import { cats, albumCats, visitors } from './cats.js'
 import { periods } from './conditions.js'
@@ -701,6 +701,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // Convert pre-banknote wallets once at the clothing exchange rate.
   const balance = story() && Number.isSafeInteger(data.roubles) && data.roubles > 0 ? data.roubles : 0
   let roubles = data.currency === 2 ? balance : Math.min(Number.MAX_SAFE_INTEGER, balance * 250)
+  const swept = new Set(story() && Array.isArray(data.swept) ? data.swept.slice(0, 256).filter(validBin) : [])
   let recycled = story() && Number.isInteger(data.recycled) && data.recycled > 0 ? Math.min(cleanupGoal, data.recycled) : 0
   let pendingEarnings = readEarnings(data.pendingEarnings), earnings = readEarnings(data.earnings)
   let pendingBonus = readBonus(pendingEarnings, data.pendingBonus), earningsBonus = readBonus(earnings, data.earningsBonus)
@@ -1224,6 +1225,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     pendingBonus = 0
     breakfast = 0
     recycled = 0
+    swept.clear()
     issuedHats.clear()
     const worn = inField()
     if (!worn.has('light')) flashCell = false
@@ -1333,6 +1335,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(issuedHats.size && { issuedHats: [...issuedHats] }),
       ...(roubles && { currency: 2, roubles }),
       ...(recycled && { recycled }),
+      ...(swept.size && { swept: [...swept] }),
       ...(seed !== undefined && { noteSeed: seed }),
       ...(banknotes && { banknotes: { ...banknotes } }),
       ...(tracking() && { ledger: ledgerRecord() }),
@@ -2436,6 +2439,21 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       }
       save()
       return true
+    },
+    // The spot and the empty travel in the same save. Selling the empty
+    // or changing the weather cannot put another copy on the pavement.
+    swept: key => swept.has(key),
+    takeEmpty(id, key) {
+      if (!story() || !validBin(key) || swept.has(key) || food(id)?.way !== 'rest') return false
+      const before = portions(id), undo = clips.beforePickup(id)
+      swept.add(key)
+      meals.set(id, before + 1)
+      if (save(true)) return true
+      swept.delete(key)
+      if (before) meals.set(id, before)
+      else meals.delete(id)
+      undo?.()
+      return false
     },
     // Only purchases from shelves debit the wallet. Foraging, gifts and
     // returns still use buyFood, with no price attached.

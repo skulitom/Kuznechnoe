@@ -74,7 +74,7 @@ export function foragePosition(plant) {
 
 // `more` finds what lies about in the forest near a place, and `basket` puts
 // a mushroom or a part in with the food if there is room. What is `behind` a trunk is out of reach.
-export function foragePlay({ s, player, rooms, plants, fits = () => true, more = () => [], basket = () => false, behind = () => false, clothes = [], friends = () => [], touch = () => {}, drawn,
+export function foragePlay({ s, player, rooms, plants, fits = () => true, more = () => [], basket = () => false, swept = () => false, behind = () => false, clothes = [], friends = () => [], touch = () => {}, drawn,
   sound = () => {}, send = () => {}, stick = () => {}, leave, blow = () => {}, onStuck = () => {}, onCaught = () => {},
   onSnag = () => {}, onFreed = () => {}, tasted = () => {}, random = Math.random }) {
   const picked = new Map(), loose = [], brushed = new Map()
@@ -96,7 +96,7 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
     revision++
     return true
   }
-  const taken = p => p.kind === 'part' && day() < firstMorning(p.food) ? 1 : picked.get(p)?.mask ?? 0
+  const taken = p => p.kind === 'part' && (day() < firstMorning(p.food) || p.packKey && swept(p.packKey)) ? 1 : picked.get(p)?.mask ?? 0
   const left = p => ripe(p, s.season) & ~taken(p)
   function around() {
     if (hypot(s.x - from.x, s.z - from.z) > 3) {
@@ -151,7 +151,7 @@ export function foragePlay({ s, player, rooms, plants, fits = () => true, more =
     if (!p) return
     if (p.food) {
       if (!left(p)) return
-      if (!basket(p.food)) return 'full'
+      if (!basket(p.food, p.packKey)) return 'full'
       picked.set(p, { mask: 1, time })
       revision++
       sound(p.kind === 'part' ? 'clink' : 'pluck', p)

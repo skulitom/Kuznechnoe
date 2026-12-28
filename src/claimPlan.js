@@ -2,7 +2,7 @@ const keys = [2, 5, 8]
 const bands = ['moon', 'pine', 'fish']
 // Coordinates survive reordering the list of openings.
 export const binKey = ({ x, z }) => Math.round(x * 100) + ',' + Math.round(z * 100)
-const validBin = value => typeof value === 'string' && /^-?\d{1,8},-?\d{1,8}$/.test(value)
+export const validBin = value => typeof value === 'string' && /^-?\d{1,8},-?\d{1,8}$/.test(value)
 export const channels = Object.freeze(keys)
 export const marks = Object.freeze(bands)
 export const channelFor = mark => keys[bands.indexOf(mark)]

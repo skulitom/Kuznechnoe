@@ -105,7 +105,8 @@ import { isPart, partIds } from './partPlan.js'
 import { mushroomView } from './mushroomModel.js'
 import { appleView } from './appleTree.js'
 import { partGeometry } from './partModel.js'
-import { bottleSpots, partField, partSpots } from './partField.js'
+import { lyingPack } from './litterModel.js'
+import { emptySpots, partField, partSpots } from './partField.js'
 import { woodPlants } from './woodPlants.js'
 import { boulderPlants, knollField } from './knollPlants.js'
 import { birdCherries } from './birdCherry.js'
@@ -656,8 +657,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   })
   const showMushrooms = mushroomView(scene, camera, shade.centre, mushrooms, season, small)
   let paving
-  const parts = partField(H, (x, y, z) => paving && drawnGround(paving, x, y, z), [...partSpots(), ...bottleSpots(data)])
-  const showParts = mushroomView(scene, camera, shade.centre, parts, season, small, { geometry: id => isPart(id) ? partGeometry(id) : lyingBottle(id), first: partIds[0], name: 'parts ', most: 12, lean: .05 })
+  const parts = partField(H, (x, y, z) => paving && drawnGround(paving, x, y, z), [...partSpots(), ...emptySpots(data)])
+  const showParts = mushroomView(scene, camera, shade.centre, parts, season, small, { geometry: id => isPart(id) ? partGeometry(id) : lyingPack(id) ?? lyingBottle(id), first: partIds[0], name: 'parts ', most: 12, lean: .05 })
   const orchard = appleView(scene, camera, apples, season, small)
   const groundEffects = groundLife(scene, { season, floor, climbs, roofed, reduced, camera, breeze, roads, terrain: H })
   const puddles = standingPools(season)

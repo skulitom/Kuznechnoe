@@ -1,6 +1,6 @@
 """Play one save all the way from breakfast to the press, with no progress or items seeded.
 
-Only the daily scatter of banknotes is fixed. Walk links skip the long walks.
+Walk links skip the long walks. Nothing relies on where the banknotes landed.
 Actions, inventory, discoveries, fares, the train and dawn all run through the game.
 """
 from playwright.sync_api import sync_playwright
@@ -19,6 +19,31 @@ from test_quarry_shift import close_sheet, read_sheet, works
 from test_ridge_route import inspect_paper
 from test_strand import go, state, stow_paper, take, until
 from test_thread_line import sleep
+
+
+def bring_empties(p):
+    # The first two are beside the front steps. Across the square, a tin
+    # lies just behind the second carton. Leave a sixth empty for later.
+    finds = [
+        (1206.336, 87.085, 'tushonka', 'tin'),
+        (1205.869, 86.845, 'buratino', 'bottle'),
+        (1186.101, 112.956, 'domik', 'carton'),
+        (1187.041, 113.403, 'petmol', 'carton'),
+        (1187.077, 113.612, 'goroshek', 'tin'),
+    ]
+    for x, z, item, kind in finds:
+        start = dict(x=1204.94, z=86.38, y=1.77) if x > 1200 else dict(x=1186.62, z=111.7, y=1.77)
+        aim(p, start, dict(x=x, z=z, y=.035))
+        until(p, f"s.forage.aimed==='rest-{item}'")
+        take(p, 'empty ' + kind)
+        until(p, f"s.phone.food['rest-{item}']===1")
+    open_bin(p)
+    assert state(p)['phone']['roubles'] == 0
+    assert '+2,525 ₽' in p.inner_text('[data-tidy]')
+    p.click('[data-tidy]')
+    until(p, 's.phone.roubles===2525')
+    assert len(saved(p)['swept']) == 5
+    print('Five discarded packs from two stops. The fifth paid the daily bonus.', flush=True)
 
 
 def first_delivery(p):
@@ -42,11 +67,12 @@ def first_delivery(p):
     go(p, 1190.0, 113.816, 1189.498, 114.930, 40)
     take(p, 'activate bins')
     until(p, 's.phone.issued')
-    go(p, 1249, 69.9, 1249, 69, 63)
-    take(p, 'pick up')
-    until(p, 's.phone.roubles===5000')
+    bring_empties(p)
     send_stack(p, 'home-pancakes')
     sleep(p, 3)
+    account = saved(p)
+    assert account['earningsBonus'] == 2500 and not account.get('swept')
+    assert sum(r['amount'] for r in account['earnings']) == 25
     collect_stack(p)
     inspect_paper(p, 'receipt', 'Passengers 1')
     assert state(p)['food']['bag']['home-pancakes'] == 5
@@ -65,10 +91,10 @@ def sign_summit(p):
     p.click('[data-shut]')
     open_bin(p)
     p.click('[data-stamp="cliff"]')
-    until(p, 's.phone.roubles===2500')
+    until(p, 's.phone.roubles===25')
     p.click('#dismiss')
     inspect_paper(p, 'summitPass', '1 / 12')
-    print('The money from the pavement paid for one summit stamp.', flush=True)
+    print('The recycling paid for one summit stamp with 25 roubles left.', flush=True)
 
 
 def weigh(p, line):
@@ -150,5 +176,5 @@ def play(p):
 
 if __name__ == '__main__':
     with sync_playwright() as pw:
-        with story_crew(pw, dict(noteSeed=37)) as crew:
+        with story_crew(pw) as crew:
             play(crew[0])

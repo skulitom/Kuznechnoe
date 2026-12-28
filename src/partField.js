@@ -1,4 +1,5 @@
-import { emptyBottles } from './glassPlan.js'
+import { binKey } from './claimPlan.js'
+import { streetPack } from './streetPacks.js'
 import { collection, junkBox, litter, oldSet } from './litterPlan.js'
 import { market, yardBins } from './novostroyekPlan.js'
 import { binSpots, shopPoint } from './shopPlan.js'
@@ -51,9 +52,18 @@ export function partSpots(day = tuesday) {
   return all
 }
 
-// Empty glass bottles among the litter, to pick up like the parts.
-export const bottleSpots = data => litter(data).filter(p => p.kind === 'bottle').map(({ x, z, turn, shade }) => (
-  { kind: 'part', food: emptyBottles[Math.floor(shade * 97) % emptyBottles.length], x, z, yaw: turn, seed: shade, size: 1, crop: 1 }))
+// On a walk only the glass can be picked up. In the story the collection
+// service also takes the clean scraps, once per spot per walker each morning.
+export function emptySpots(data, all = story()) {
+  const spots = []
+  for (const p of litter(data)) {
+    const food = streetPack(p.kind, p.shade, all)
+    if (food) spots.push({ kind: 'part', food, x: p.x, z: p.z, yaw: p.turn, seed: p.shade,
+      size: 1, crop: 1, ...(all && { packKey: binKey(p) }) })
+  }
+  return spots
+}
+export const bottleSpots = data => emptySpots(data, false)
 
 // The parts near a place. `ground` is the height of the land, and `drawn` that of the paving on
 // it, which is only known once the town is there.

@@ -24,12 +24,13 @@ def saved(p):
 
 
 @contextmanager
-def story_crew(pw, host_bag, guest_bag=None):
+def story_crew(pw, host_bag=None, guest_bag=None):
     b, town = browser(pw)
     pages = []
     try:
         if guest_bag is None:
-            seed_story(town, host_bag)
+            if host_bag is not None:
+                seed_story(town, host_bag)
             p = visit(town, '?game=tuesday&lang=en')
             pages.append(p)
             get_up(p)

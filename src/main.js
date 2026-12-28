@@ -3834,7 +3834,7 @@ function syncDoor() {
       raspberry: tr('Сорвать малину', 'Pick a raspberry'), dandelion: tr('Сорвать одуванчик', 'Pick a dandelion'), plantain: tr('Сорвать подорожник', 'Pick a plantain leaf'),
       burdock: tr('Оторвать репьи', 'Pull off burs'), branch: tr('Поднять палку', 'Pick up a stick'),
     }[plant.kind]
-    showOffer(name, { strawberry: Cherry, raspberry: Cherry, lingonberry: Cherry, blueberry: Grape, dandelion: Flower, plantain: Plantain, branch: FlameKindling, mushroom: Mushroom, apple: Apple, part: isPart(plant?.food) ? CircuitBoard : BottleWine }[plant?.kind] ?? Leaf, { item: burs ? 'burs' : plant.food || wildItems[plant.kind] })
+    showOffer(name, { strawberry: Cherry, raspberry: Cherry, lingonberry: Cherry, blueberry: Grape, dandelion: Flower, plantain: Plantain, branch: FlameKindling, mushroom: Mushroom, apple: Apple, part: isPart(plant?.food) ? CircuitBoard : food(plant?.food)?.kind === 'bottle' ? BottleWine : Trash2 }[plant?.kind] ?? Leaf, { item: burs ? 'burs' : plant.food || wildItems[plant.kind] })
   } else if (hearth) {
     const { act, count, need, id } = hearth
     const name = act === 'lay' ? tr('Сложить костёр', 'Build a campfire')
@@ -5568,7 +5568,7 @@ async function start(resumeView) {
     } else aid?.taste(id)
     if (fromFire(id)) bag.unlock('campfire')
   }
-  wild = foragePlay({ s, player, rooms, fits: room, blow: fluff.blow, plants: world?.forage ?? [], more: world?.litter, basket: id => meals.stow(id), behind: world?.woods.between, clothes: staffClothes(),
+  wild = foragePlay({ s, player, rooms, fits: room, blow: fluff.blow, plants: world?.forage ?? [], more: world?.litter, basket: (id, key) => meals.stow(id, key), swept: bag.swept, behind: world?.woods.between, clothes: staffClothes(),
     friends: () => friends.others, touch: (slot, point) => friends.touch(slot, point),
     sound: handSound, send: shot => friends.throwBur(shot), stick: (slot, bur, seed) => friends.stickBur(slot, bur, seed),
     leave: thing => friends.toss({ ...thing, legs: null }), tasted,

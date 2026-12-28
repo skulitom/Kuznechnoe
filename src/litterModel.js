@@ -6,6 +6,7 @@ import { collection, collectionWalks, containers, junkBox, litter, newBins, oldS
 import { junkBoxParts, oldSetParts } from './partModel.js'
 import { outlineDistance } from './outline.js'
 import { roadIndex } from './roads.js'
+import { streetPack, wrapping } from './streetPacks.js'
 import { boundFurniture, cellKey } from './spatialBatches.js'
 
 const { PI, sin } = Math
@@ -110,8 +111,8 @@ const tints = {
   can: [0xb9bec1, 0xb0483a, 0x4a7a58], carton: [0xc4a273, 0xe0ddd0, 0x7f9fb8], bag: [0xe6e6e1, 0x34373b, 0x7fa5c4], butt: [0xe8dfc9, 0xcf9a58],
 }
 const lying = (g, r) => g.rotateZ(PI / 2).translate(0, r, 0)
-export function scrap(kind, shade) {
-  const list = tints[kind], color = list[Math.floor(shade * 97) % list.length], bend = .6 + .8 * shade
+export function scrap(kind, shade, index = Math.floor(shade * 97) % tints[kind].length) {
+  const color = tints[kind][index], bend = .6 + .8 * shade
   if (kind === 'paper') return part(new T.IcosahedronGeometry(.036 + .02 * shade, 0).scale(1, .7, .85).translate(0, .025, 0), (x, y, z) => shaded(color, x * z > 0 ? 1 : .88))
   if (kind === 'wrapper') return merge([
     sheet([[-.07, .012, .035], [0, .004 + .022 * bend, .04], [0, .006 + .02 * bend, -.035], [-.075, .008, -.03]], color),
@@ -130,6 +131,29 @@ export function scrap(kind, shade) {
     return merge(sack(r, color, 7 * shade)).translate(0, .5 * r, 0)
   }
   return part(lying(new T.CylinderGeometry(.0045, .0045, .03, 5), .0045), color)
+}
+
+// Retain the scatter's outline and colour. The open end, folded seam or
+// torn foil catches the light from standing height, even at the darker lids.
+export function lyingPack(id) {
+  const pack = wrapping.get(id)
+  if (!pack) return
+  const { kind, index } = pack, body = scrap(kind, .5, index)
+  const foil = 0xd5d9d6, cream = 0xf5eacd
+  if (kind === 'can') {
+    const end = (x, z, r, color) => part(lying(new T.CylinderGeometry(r, r, .004, 12), .028).translate(x, 0, z), color)
+    return merge([body, end(-.056, .004, .027, foil), end(.058, 0, .027, foil),
+      end(.059, 0, .022, 0x4d4944), end(-.057, .004, .021, 0x939a9d),
+      part(lying(new T.CylinderGeometry(.0315, .0315, .012, 12), .028).translate(-.001, 0, .002), cream)])
+  }
+  if (kind === 'carton') return merge([body,
+    block(-.033, .056, 0, .057, .003, .065, cream, 0, .05),
+    block(-.032, .058, 0, .035, .002, .016, tints.carton[index], 0, .05),
+    block(.074, .034, 0, .008, .014, .087, cream, 0, -.4),
+    block(.038, .06, 0, .01, .003, .086, cream, 0, .05)])
+  return merge([body,
+    sheet([[-.079, .014, .035], [-.061, .016, .036], [-.065, .013, -.03], [-.082, .009, -.03]], foil),
+    sheet([[-.034, .022, .018], [-.003, .028, .02], [-.003, .028, -.021], [-.034, .022, -.015]], cream)])
 }
 
 // Snow settles on whatever faces upwards, and is brushed off here and there. Small things go
@@ -199,8 +223,8 @@ export function drawLitter({ scene, data, H, material, season, lay }) {
   }))
   const roads = roadIndex([...data.roads, ...collectionWalks(data)]), groups = new Map()
   for (const { x, z, kind, turn: way, shade } of litter(data)) {
-    // Bottles are drawn one by one, because they can be picked up.
-    if (kind === 'bottle') continue
+    // Pickups belong to the nearby instanced view and disappear individually.
+    if (streetPack(kind, shade)) continue
     const group = cellKey(x, z, 416)
     const under = paving.find(([ring, , west, east, north, south]) => x >= west && x <= east && z >= north && z <= south && Math.abs(ring[0][0] - x) < 30 && Math.abs(ring[0][1] - z) < 30 && outlineDistance(ring, x, z) > 0)
     const y = H(x, z) + (under ? under[1] : roads.blocked(x, z, null, 0) ? .066 : .012)
