@@ -36,11 +36,11 @@ export function tickets(s, bag, icon, bearingTo, obstacle) {
 function storageNote(s, bag) {
   if (!s.neural || !s.overnight.gear) return tr('В полночь спишут припасы. Память списать не удалось.',
     'Midnight claims loose supplies. Memory proved harder to confiscate.')
-  return bag.noted.devices.has(dialId)
-    ? tr('Припасы на завтра сдай в бак. Каждая починка прибора с подстанции добавляет одно место.',
-      'Deposit supplies in a bin for tomorrow. Each repair to the substation device adds one more slot.')
-    : tr('В полночь припасы в сумке спишут. Баки в опись не входят.',
+  return bag.knows('bin') || bag.delivered || bag.parcel
+    ? tr('В полночь припасы в сумке спишут. Баки в опись не входят.',
       'Midnight confiscates loose supplies. The bins have diplomatic immunity.')
+    : tr('В полночь припасы в сумке спишут. Квитанций не выдаём.',
+      'Midnight confiscates loose supplies. No receipts issued.')
 }
 
 function skyline(night) {
@@ -66,7 +66,8 @@ function leads(s, bag, icon, bearingTo) {
       ? `<button type="button" data-focus-lead="${task}" aria-pressed="${pinned}" title="${pinned ? tr('Открепить цель', 'Unpin objective') : label}"
           aria-label="${label} · ${title}">${icon(Pin, 17)}</button>` : ''
     const inspectLink = inspect ? `<button type="button" class="leadInspect" data-examine="${inspect}">
-      ${bagArt({ id: inspect }) || icon(Scan, 17)}${tr('Осмотреть прибор', 'Inspect the device')}</button>` : paperLink(paper ?? leadSheet(task, bag), bag, icon(Scan, 17))
+      ${bagArt({ id: inspect }) || icon(Scan, 17)}${inspect === dialId ? tr('Осмотреть прибор', 'Inspect the device')
+        : tr('Осмотреть', 'Inspect') + ' · ' + titleOf(inspect)}</button>` : paperLink(paper ?? leadSheet(task, bag), bag, icon(Scan, 17))
     const art = task === 'post-line' ? meterSketch() : ''
     const way = task === 'post-line' || task === feeder ? `<small>${dutyBearing(s, bearingTo)}</small>` : ''
     // Keep the active instruction, bearings and paper controls in sight.

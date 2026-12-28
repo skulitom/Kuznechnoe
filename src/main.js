@@ -2976,6 +2976,7 @@ function connectFeeder() {
   dirty = true
 }
 function useFeeder(what) {
+  friends.discover(clues.meter)
   const sound = id => ambience.forage(id, feederAt, .55)
   if (what === 'connect') connectFeeder()
   else sound('clink')
@@ -3545,7 +3546,6 @@ function interact(expected) {
     readInstrument(what, s, modal, walkDialog)
   } else if (kind === 'feeder') {
     if (turningDay || feederTarget(s, walkEye())?.what !== what) return
-    friends.discover(clues.meter)
     if (quarryStage(s.discoveries, bag) === 'meter') openWorks('meter', at)
     else useFeeder(what)
   } else if (kind === 'shift') {
@@ -5918,7 +5918,8 @@ async function start(resumeView) {
       const tv = shiftAt(world.H)
       if (s.mode === 'walk' && Math.hypot(s.x - tv.x, s.z - tv.z) < 9)
         s.lidResponse = clockInLids(collectionBins, tv)
-    } else if (before.limit < s.overnight.limit && s.neural && s.overnight.gear)
+    } else if (before.limit < s.overnight.limit && s.neural && s.overnight.gear &&
+      (bag.knows('bin') || bag.parcel || bag.delivered))
       tell(tr('Бак стал больше внутри. Мест для посылок · ', 'The bin grew on the inside. Parcel slots · ') + bag.binCapacity(s.overnight.limit, true), 5500)
     if (phone?.page === 'inventory') phone.refresh()
   }

@@ -6,6 +6,7 @@ import { play } from '../src/gameMode.js'
 import { imprintDigits } from '../src/imprintPlan.js'
 import { inspectModel, inspectSnapshot } from '../src/inspectModel.js'
 import { inspectionView } from '../src/inspectView.js'
+import { wireId } from '../src/strandTools.js'
 import { dialId } from '../src/dialPlan.js'
 
 installCanvas()
@@ -23,8 +24,11 @@ test('inspection plates are confined to story models and stay off the other item
     const ordinary = inspectModel(inspectSnapshot({ watch: { time: '06:05', day: 7 } }, { noticedRepeat: true }, 'watch'))
     assert.deepEqual(marks(ordinary.root), [])
     ordinary.dispose()
-    for (const id of [...imprintDigits.keys(), 'light', 'alenka']) {
+    for (const id of [...imprintDigits.keys(), 'light', 'alenka', wireId]) {
       const item = inspectModel(inspectSnapshot({}, { linked: true }, id))
+      let reel = 0
+      item.root.traverse(o => { if (o.userData.reel) reel++ })
+      assert.equal(reel, Number(mode === 'tuesday' && id === wireId))
       assert.equal(marks(item.root).length, Number(mode === 'tuesday' && imprintDigits.has(id)))
       item.dispose()
     }
@@ -33,9 +37,10 @@ test('inspection plates are confined to story models and stay off the other item
 
 test('the stamped face is hidden on opening and reachable from the keyboard without panning', () => {
   play('tuesday')
-  for (const id of imprintDigits.keys()) {
+  for (const id of [...imprintDigits.keys(), wireId]) {
     const item = inspectModel({ inspectId: id, watch: { imprint: true }, dial: 3 })
-    const [mark] = marks(item.root)
+    let [mark] = marks(item.root)
+    if (id === wireId) item.root.traverse(o => { if (o.userData.reel) mark = o })
     const size = new Box3().setFromObject(item.root, true).getSize(new Vector3())
     item.root.scale.setScalar(2 / Math.max(size.x, size.y, size.z))
     const direction = new Vector3()

@@ -29,12 +29,29 @@ def stow_paper(p):
     until(p, '!s.phone.held')
 
 
+def reel_plate(p):
+    p.keyboard.press('r')
+    tool = p.locator('[data-inspection][data-item=nitka]')
+    tool.wait_for()
+    assert 'wire-stamp' not in state(p)['phone'].get('learned', [])
+    assert not p.locator('[data-trace]:visible').count()
+    for _ in range(12):
+        p.keyboard.press('ArrowRight')
+    tool.locator('[data-fact=wire-stamp]').wait_for()
+    assert 'opposite banks' in tool.inner_text()
+    assert not p.locator('[data-trace]:visible').count()
+    p.keyboard.press('r')
+    tool.wait_for(state='detached')
+    until(p, "s.phone.learned?.includes('wire-stamp') && s.phone.held==='nitka'")
+
+
 def tools(p, guest=None, *, pockets=False):
     other = guest or p
     go(p, 435, -108.5, 435.5, -110, 20)
     take(p, 'rocket')
     until(p, "s.phone.held==='nitka'")
     if pockets:
+        reel_plate(p)
         p.keyboard.press('7')
         until(p, "s.phone.held==='alenka'")
     go(p, 438, -99, 437, -100.6, 6)

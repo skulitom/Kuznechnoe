@@ -47,7 +47,7 @@ export function questBits(s, bag) {
   if (bag.issued) bits |= issued
   // A sheet in a closed folder hasn't told anyone where it came from.
   // Older walks already had the route before the post office kept postmarks.
-  if (bag.receipt && (!bag.postmarks?.night || bag.paperSeen('receipt'))) bits |= clues.receipt
+  if (bag.receipt && (bag.paperSeen?.('receipt') || !bag.postmarks?.night)) bits |= clues.receipt
   if (bag.paperSeen?.('summitCopy')) bits |= clues.copy
   if (visits?.met) bits |= met
   if (visits?.tea) bits |= tea
@@ -369,12 +369,8 @@ export function dayPlan(bits, s, bag, limit = 2) {
         ['Найти плату под дождём', 'Find the board in the rain'],
         ['Найти трансформатор под дождём', 'Find the transformer in the rain']][n])
     else add(next, !ready && n === 2 && current(clues.ice) ? clues.ice : last,
-      !ready ? clue : !current(issued)
-        ? ['Деталь в сумке. Вставь её в свободное гнездо.', 'The part is in your bag. Fit it to the empty socket.']
-      : current(next) ? ['Деталь в сумке. Установи её в свой прибор. Место в баке уже есть.',
-        'The part fits your device. The extra bin slot is already open.']
-      : ['Деталь в сумке. Вставь её в прибор, чтобы в баке стало на одно место больше.',
-        'The part is in your bag. Fit it to the device to add a slot to the bins.'],
+      !ready ? clue : ['Контакты на детали в сумке как раз под это гнездо.',
+        'The pins on the part in my bag line up with the empty socket.'],
       ready ? [['Вставить конденсатор', 'Fit the capacitor'], ['Вставить плату', 'Fit the circuit board'], ['Вставить трансформатор', 'Fit the transformer']][n] : notes[next])
     if (bag && !raining) leads.get(next).inspect = dialId
   }
@@ -414,10 +410,13 @@ export function dayPlan(bits, s, bag, limit = 2) {
       pressed ? ['Горит одна лампа. Найди вторую кнопку во дворе.', 'One light is on. Find the other yard switch.']
         : current(clues.meter) ? ['На бирке два жёлтых кружка, I и II. Во дворе на рычагах такая же краска.',
           'Two yellow circles on the tag, I and II. The yard handles have the same paint.']
-        : ['Во дворе две кнопки. Красные клеммы можно замкнуть проводом.', 'There are two yard switches. Wire can bridge the red terminals.'],
+        : current(power) ? ['Обе лампы во дворе опять погасли.', 'Both yard lights are out again.']
+        : ['От катушки за гаражами красный кабель тянется к столбику во дворе.',
+          'A red cable runs from the reel behind the garages to a post in the yard.'],
       current(power) ? ['Снова включить двор', 'Restore yard power'] : notes[power])
     else if (!open) add(latch, current(power) ? power : wire,
-      ['Дотянись с мостика или зацепись за синее кольцо снизу.', 'Reach from the walkway or catch the blue ring from below.'],
+      ['Ступени загорелись одна за другой. Над ставней синее кольцо.',
+        'The steps lit up one by one. There’s a blue ring above the shutter.'],
       current(latch) ? ['Снова открыть защёлку', 'Release the latch again'] : notes[latch])
     else add(room, latch, ['Вернись вниз. Теперь можно пройти под ставней.', 'Head back down. You can walk through the shutter now.'])
   }
@@ -442,12 +441,22 @@ export function dayPlan(bits, s, bag, limit = 2) {
       : ['У работающего самописца загляни в инвентарь. Пригодится бинокль.', 'Check Inventory by the running recorder. Bring binoculars.'],
       s.surveyOn ? ['Настроить бинокль', 'Refit the binoculars'] : ['Запустить самописец', 'Restart the recorder'])
   }
-  if (current(wire) && !current(span) && (!bag || own(wireId))) add(span, wire,
-    ['На болотной тропе ищи красные клеммы по обе стороны воды.', 'Look for matching red contacts across the water on the marsh path.'])
-  if (!current(survey) && (bits & (wire | mark))) add(survey, current(mark) ? mark : wire,
+  const sketch = bag ? bag.knows('wire-stamp') : current(wire)
+  if (own(wireId) && !sketch && (!current(span) || !current(survey) && !current(mark))) {
+    add('reel', 0, ['Проволока намотана на медь. А под пальцами сзади четыре латунных винта.',
+      'Copper windings. Four little brass screws under my fingers on the back.'],
+    ['Осмотреть катушку ракеты', 'Examine the rocket reel'])
+    leads.get('reel').inspect = wireId
+    order.push('reel')
+  }
+  if (sketch && !current(span) && (!bag || own(wireId))) add(span, 0,
+    ['На бирке катушки — два берега в камышах. По красной клемме на каждом.',
+      'The plate on the reel shows two banks lined with reeds. A red contact on each bank.'])
+  if (!current(survey) && (sketch || current(mark))) add(survey, current(mark) ? mark : 0,
     current(mark) ? ['Бабушка видела ящик с такой же меткой у карьера.',
       'Grandma saw a box with the same mark by the quarry.']
-      : ['На ракете указаны красные клеммы у карьера.', 'The wire rocket lists red terminals at the quarry.'])
+      : ['На катушке нарисован край карьера. На ящике часы слева, красная клемма посередине.',
+        'The plate shows a quarry rim. A box with a clock on the left and a red contact in the middle.'])
   if (s && bag && current(clues.receipt) && !current(clues.copy)) {
     const close = receiptAtCliff(bits, s)
     const task = close ? clues.copy : survey
@@ -665,7 +674,7 @@ export function questRows(bits, s, bag) {
 export function dayContext(s, bag) {
   return [neighbourhood(s), s.sharedJournal, bag.flashCell, bag.flashCell && flashAvailable(s, bag), bag.knows('bin'), bag.knows('bin') && !bag.parcel && bag.revision, bag.focusLead, canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
     bag.paperSeen?.('rubbing', true), bag.paperSeen?.('calendarLeaf', true), bag.knows('wagon-leaf'),
-    bag.knows('sample'), bag.knows('spill'), bag.knows('granite-run'), bag.knows('blank-press'), bag.knows('day-press') && bag.revision, s.roomProof?.cue, s.roomProof?.stamps, s.roomProof?.filed,
+    bag.knows('wire-stamp'), bag.knows('sample'), bag.knows('spill'), bag.knows('granite-run'), bag.knows('blank-press'), bag.knows('day-press') && bag.revision, s.roomProof?.cue, s.roomProof?.stamps, s.roomProof?.filed,
     s.watch?.day, bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.benchTicket, bag.knows('roll-back'), bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
     bag.hasPaper?.('waybill'), bag.hasPaper?.('workOrder'), bag.hasPaper?.('duplicate'), bag.hasPaper?.('reply'),
     bag.hasPaper?.('summitCopy'), bag.paperSeen?.('rubbing'), bag.paperSeen?.('meterStrip'),

@@ -144,6 +144,9 @@ function observed(s, bag, keep) {
       'One flash under the lid and my parcel was ready at another bin. The meter was still at the substation.'])
   note(knows('hook'), hookId, 'hook', ['Синее кольцо', 'Blue ring'],
     ['Крюк зацепился, а подтянуло меня. Кольцо держится крепче, чем кажется.', 'The hook caught and I was the one reeled in. The ring is sturdier than it looks.'])
+  note(knows('wire-stamp'), wireId, 'wire-stamp', ['Под катушкой', 'Back of the reel'],
+    ['Латунная бирка. В камышах на двух берегах — красные клеммы. Рядом уступы карьера и ящик с часами. В середине опять красный фарфор.',
+      'Brass plate. Two red contacts in the reeds on opposite banks. Beside them, a stepped quarry and a box with a clock. The same red porcelain in the middle.'])
   note(knows('wire'), wireId, 'wire', ['Красные клеммы', 'Red terminals'],
     ['Целюсь в одну клемму. Свободный конец провода сам находит вторую.', 'I aim at one terminal. The loose end of the wire finds the other.'])
   note(knows('tape'), deckId, 'tape', ['Смена кассеты', 'Tape swap'],

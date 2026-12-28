@@ -1,3 +1,5 @@
+import { wireId } from './strandTools.js'
+import { reelDrawing } from './reelPlate.js'
 import { imprintDigits } from './imprintPlan.js'
 
 const ink = '#263c3c', black = '#15272d', white = '#fffbe1', steel = '#c3c9bd'
@@ -133,7 +135,7 @@ function coatBack({ lined, hatchMask }) {
 
 export function inspectionDrawing(id, subject = {}) {
   const draw = id === 'watch' ? watch : id === 'karta' ? mapBack : id === 'pogoda' ? dialBase : null
-  const image = id === 'coat' ? coatBack(subject) : draw?.(imprintDigits.get(id))
+  const image = id === wireId ? reelDrawing() : id === 'coat' ? coatBack(subject) : draw?.(imprintDigits.get(id))
   if (!image) return ''
   return `<svg viewBox="0 0 360 360" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" text-anchor="middle"
     font-size="12" font-family="monospace" font-weight="700" stroke-linejoin="round" stroke-linecap="round">${image}</svg>`

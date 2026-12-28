@@ -77,7 +77,7 @@ export function collectionNote(s, bag, icon, bearingTo, bins = []) {
     p.nightOnly ? tr('Только ночью · Выдача в 06:00 в другом баке.', 'Night only · Collect at a different bin at 06:00.')
       : p.ready ? tr('Доставлено во все остальные баки. Забрать можно один раз.', 'Delivered to all other bins. Collect once.')
       : tr('Выдача в другом баке с 06:00. До отправки можно вернуть.', 'Delivery at 06:00 to a different bin. Recall before pickup.'), p))
-  if (parcels.length < capacity) {
+  if (parcels.length < capacity && (bag.knows('bin') || parcels.length || bag.delivered || bag.receipt)) {
     const fast = expressAvailable(s, bag)
     const label = fast ? tr('Линия карьера · 7–20', 'Quarry line · 7–20') : tr('Ночной сбор', 'Night collection')
     sent.push(row(label + ' · ' + parcels.length + '/' + capacity,

@@ -385,6 +385,12 @@ test('friends unlock storage together but each fits the parts that match their o
   assert.match(garages().join(' '), /own wire rocket/)
   assert.doesNotMatch(todo(265, -126).join(' '), /Link the banks/)
   bag.buyFood(wireId)
+  assert.doesNotMatch(todo(265, -126).join(' '), /Link the banks|quarry mark/)
+  assert.ok(lead.learn('wire-stamp'))
+  assert.doesNotMatch(todo(265, -126).join(' '), /Link the banks|quarry mark/)
+  const reel = dayPlan(bits, { x: 265, z: -126 }, bag, Infinity).find(row => row.task === 'reel')
+  assert.equal(reel.inspect, wireId)
+  assert.ok(bag.learn('wire-stamp'))
   assert.match(todo(265, -126)[0], /Link the banks/)
 })
 
@@ -636,6 +642,10 @@ test('a late start and a shared carbon copy cannot skip a personal visit to the 
   const s = { x: 1188, z: 115, watch: { late: true }, overnight: { gear: true, limit: 1 } }
   const solo = walk(t, { neural: true, issued: true, food: { alenka: 1 } })
   assert.equal(dayPlan(1, s, solo)[0].text[1], 'Check the lids that answered')
+  const service = () => collectionNote({ ...s, neural: true }, solo, () => '', () => '', [])
+  assert.doesNotMatch(service(), /Night collection|Pickup|Delivery/)
+  assert.ok(solo.learn('bin'))
+  assert.match(service(), /Night collection/)
   const bag = walk(t, { neural: true })
   s.sharedJournal = true
   const copy = 1 | clues.copy

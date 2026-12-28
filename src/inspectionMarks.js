@@ -2,10 +2,13 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mapperId } from './mapperPlan.js'
 import { dialId } from './dialPlan.js'
+import { wireId } from './strandTools.js'
+import { paintReel } from './reelPlate.js'
 import { imprintDigits } from './imprintPlan.js'
 
 // Coordinates are millimetres on the case, before centring the object in the viewer.
 const plates = new Map([
+  [wireId, { width: 74, depth: 3, at: [0, 199, -46], metal: '#bc8f4b' }],
   ['watch', { width: 38, depth: 8, at: [0, 0, -67], metal: '#bfc3bc' }],
   [mapperId, { width: 52, depth: 1, at: [-37, 57.5, -23.8], metal: '#d6b878' }],
   [dialId, { width: 55, depth: 3, at: [0, 6, 0], metal: '#eddcb0' }],
@@ -17,6 +20,10 @@ function enamel(id, { metal }) {
   canvas.width = 512
   canvas.height = 240
   const c = canvas.getContext('2d'), ink = '#263c3c', red = '#8e3524'
+  if (id === wireId) {
+    paintReel(c)
+    return label(canvas)
+  }
   const box = (x, y, w, h, r, color) => {
     c.beginPath()
     c.roundRect(x, y, w, h, r)
@@ -94,6 +101,10 @@ function enamel(id, { metal }) {
     c.fillRect(rand() * 512, rand() * 240, rand() * (i % 17 ? 4 : 45), .5 + rand() * 2)
   }
   c.restore()
+  return label(canvas)
+}
+
+function label(canvas) {
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
@@ -106,7 +117,8 @@ export function attachInspectionMark(body, id) {
   const mount = body.children[0], { width, depth, metal, at } = plate, height = width * 240 / 512
   plate.print ??= new T.MeshPhongMaterial({ map: enamel(id, plate), alphaTest: .5, shininess: 10, specular: 0x131311 })
   const mark = new T.Mesh(new T.PlaneGeometry(width / 1000, height / 1000), plate.print)
-  mark.userData.imprint = true
+  if (id === wireId) mark.userData.reel = true
+  else mark.userData.imprint = true
   mark.position.fromArray(at).multiplyScalar(.001)
   if (id === 'watch') mark.quaternion.copy(mount.quaternion).invert()
   if (id === dialId) mark.rotateX(Math.PI / 2)

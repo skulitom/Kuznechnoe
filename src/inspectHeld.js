@@ -1,3 +1,4 @@
+import { wireId } from './strandTools.js'
 import { dialId } from './dialPlan.js'
 import { forecastButton } from './forecastButton.js'
 import { packTagControl } from './packTag.js'
@@ -108,6 +109,9 @@ export function itemInspector({ s, bag, modal, icon, dialog, reduced, equip, map
       read(0)
     }
     function reveal(clear) {
+      if (story() && id === wireId && clear && !bag.knows('wire-stamp')) {
+        if (bag.learn('wire-stamp', true)) updateFacts()
+      }
       if (!marked) return
       dock.hidden = !clear
       if (!clear) {
@@ -131,7 +135,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, reduced, equip, map
       paper.hidden = false
       panel.classList.add('paperOnly')
       control?.position(null, true, view.state)
-      if (marked || story() && id === 'coat') {
+      if (marked || story() && (id === 'coat' || id === wireId)) {
         paper.insertAdjacentHTML('beforeend', inspectionDrawing(id, subject))
         back = paper.lastElementChild
         back.classList.add('inspectBack')

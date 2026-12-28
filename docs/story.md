@@ -701,6 +701,12 @@ clear of its handle. The ring stays where it is and the player goes to it. Behin
 the Wire Rocket. Aim at either pink eye in the yard. The rocket finds the other one. The steps blink
 in sequence as the player climbs.
 
+A red cable runs from the reel to the first yard terminal. Turn the rocket around in Inspect.
+Four screws hold a brass plate against its back. The left half has a pair of red insulators on
+opposite banks among the reeds. On the right, the same porcelain sits beside the clock at the
+quarry recorder. Only the person looking at this plate gets those two leads. Both installations
+work for someone who finds them independently. Grandma can recognise the recorder another way.
+
 Aim at a ring or contact and use the prompt. The hook or rocket comes out of the player’s pocket
 for the shot, then the previous selection returns. For a free shot or a rescue, select the tool first.
 
@@ -717,7 +723,8 @@ a canvas jacket with a copper coil. Wear it into the hot and cold aisles and try
 Each coupon pays ₽2,500. Both together improve thermal protection. The switches and room
 belong to the shared town and reset at dawn.
 
-**Duty meter.** The yard supply or a running quarry recorder makes the return connection available.
+**Duty meter.** The contacts I and II and the garage sketch are on the relay panel. Matching
+the paper strips at the same meter leaves the garage sketch undiscovered. The yard supply or a running quarry recorder makes the return connection available.
 Complete it for local power and express service. The drive gate, shutter and meter are three different
 experiments. A player can make a call on ordinary mains without solving the meter.
 

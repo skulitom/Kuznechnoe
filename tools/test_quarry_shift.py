@@ -111,6 +111,7 @@ def exercise(p, midnight=False):
 
     meter(p)
     works(p, 'compare strips', 'meter')
+    assert 'Look behind the garages' not in p.text_content('#questList')
     p.click(f'[data-shift="{direction}"]')
     assert not p.locator('[data-aligned]').count()
     assert state(p)['phone']['weighbill'] == 1

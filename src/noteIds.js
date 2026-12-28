@@ -2,7 +2,7 @@ import { comparisonId, loopNoteIds, loopSites } from './loopIds.js'
 import { breakfastDishes } from './teaPlan.js'
 
 export const knownActions = [
-  'tuned', 'addressed', 'pinned-date', 'hook-knot',
+  'tuned', 'addressed', 'pinned-date', 'hook-knot', 'wire-stamp',
   'outbound', 'return', 'wagon-leaf', 'sample', 'spill', 'blank-granite', 'blank-press', 'ivory-mark', 'balance-mark', 'wagon-mark', 'proof-clock', 'spare-place', 'quiet-room',
   'carbon-door', 'samovar', 'tea-lift', 'class-seat', 'zero-load', 'seat-ride', 'granite', 'ink-ride', 'granite-run', 'day-press', 'sight-step', 'direct-line',
   'seal', 'install', 'carry', 'marker', 'compass', 'hook', 'wire', 'dial', 'map', 'receiver',
