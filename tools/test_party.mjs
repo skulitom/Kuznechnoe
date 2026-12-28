@@ -6,6 +6,7 @@ import { installCanvas } from './pageParts.mjs'
 
 installCanvas()
 const { passOn, poseActions, position, readPosition, shorten, walkParty } = await import('../src/walkParty.js')
+const { lobbySeats } = await import('../src/lobbySeats.js')
 const { pocket } = await import('../src/pocket.js')
 const { play } = await import('../src/gameMode.js')
 const { storyClock } = await import('../src/storyClock.js')
@@ -79,6 +80,99 @@ async function group(...people) {
 }
 after(() => {
   for (const party of walks) party.leave()
+})
+
+const sky = { season: 1, weather: 'mist', timeOfDay: 'morning' }
+function waiting(name) {
+  const me = { name, seen: new Set(), received: [] }
+  const lobby = me.lobby = lobbySeats({ party: () => me.party, name: () => me.name, changed() {} })
+  const changed = state => { me.state = state }
+  me.party = walkParty({ makePeer, lobby, changed })
+  me.load = () => {
+    lobby.progress(1)
+    me.party.enter({
+      changed, sample: () => position(base, player), receive: (p, first, slot) => me.seen.add(slot),
+      conditions: () => sky, onConditions: value => { me.sky = value },
+      homeNow: () => ['morning'], onHome: row => me.received.push(row),
+    })
+  }
+  walks.push(me.party)
+  return me
+}
+
+test('the lobby carries names and progress before either town and keeps the same seats for the first morning', async () => {
+  const host = waiting('Таня'), guest = waiting('Max'), other = waiting('Лев')
+  try {
+    await host.party.start()
+    host.lobby.plan(3)
+    host.lobby.toggle()
+    host.lobby.progress(.41)
+    await guest.party.start(host.party.session.code)
+    await other.party.start(host.party.session.code)
+    await until(() => guest.lobby.players().get(2)?.[0] === 'Лев')
+    const identity = guest.party.session
+    assert.equal(guest.lobby.size, 3)
+    assert.deepEqual(guest.lobby.players().get(0), ['Таня', 41, true])
+    guest.lobby.plan(4)
+    assert.equal(guest.lobby.size, 3)
+    guest.lobby.toggle()
+    guest.load()
+    await until(() => host.lobby.players().get(1)?.[2])
+    assert.deepEqual(host.lobby.players().get(1), ['Max', 100, true])
+    assert.equal(guest.seen.size, 0)
+    assert.deepEqual(guest.received, [])
+    host.load()
+    await until(() => guest.received.length && host.seen.has(1))
+    assert.equal(host.seen.size, 1)
+    assert.deepEqual(guest.received, ['morning'])
+    assert.deepEqual(guest.sky, sky)
+    assert.deepEqual(guest.party.session, identity)
+    other.load()
+    await until(() => other.received.length && guest.seen.has(2))
+    assert.deepEqual(other.received, ['morning'])
+    host.lobby.plan(4)
+    assert.equal(host.lobby.ready, false)
+  } finally {
+    for (const p of [other, guest, host]) p.party.leave()
+  }
+})
+
+test('a departing lobby guest frees a seat without leaving their name or readiness behind', async () => {
+  const host = waiting('Al'), guest = waiting('Max'), next = waiting('Jo')
+  try {
+    await host.party.start()
+    guest.lobby.toggle()
+    await guest.party.start(host.party.session.code)
+    await until(() => host.lobby.players().get(1)?.[2])
+    for (const text of ['[3,[]]', '["<b>",90,false]', '["A",999,true]', '["A",1,1]', 'null', '{'])
+      host.lobby.match(text, 1)
+    assert.deepEqual(host.lobby.players().get(1), ['Max', 0, true])
+    guest.party.leave()
+    await until(() => host.lobby.players().size === 1)
+    await next.party.start(host.party.session.code)
+    await until(() => host.lobby.players().get(1)?.[0] === 'Jo')
+    assert.deepEqual(host.lobby.players().get(1), ['Jo', 0, false])
+  } finally {
+    for (const p of [guest, next, host]) p.party.leave()
+  }
+})
+
+test('a loading late arrival still gets the sky and the first snapshot from a running walk', async () => {
+  const host = person({}, { conditions: () => sky, homeNow: () => ['late'] }), guest = waiting('Alex')
+  try {
+    await host.party.start()
+    await guest.party.start(host.code)
+    await until(() => guest.state === 'connected')
+    await new Promise(done => setTimeout(done, 220))
+    assert.equal(host.seen.size, 0)
+    guest.load()
+    await until(() => guest.received.length)
+    assert.deepEqual(guest.sky, sky)
+    assert.deepEqual(guest.received, ['late'])
+  } finally {
+    guest.party.leave()
+    host.party.leave()
+  }
 })
 
 test('a shared walk pools Tishka clues on joining, after a find and for late arrivals', async () => {
