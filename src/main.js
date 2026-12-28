@@ -319,6 +319,7 @@ import { crackerPlay } from './crackers.js'
 import { foragePlay, foragePosition } from './forage.js'
 import { likesOf } from './animalPlan.js'
 import { animalLabel, animalOffer } from './animalActions.js'
+import { palLabel, palOffer } from './palActions.js'
 import { foodPlay } from './foodPlay.js'
 import { toyPlay } from './toyPlay.js'
 import { popperPlay } from './popperPlay.js'
@@ -337,7 +338,7 @@ import { instrumentLabel, instrumentTarget, readInstrument } from './instrumentP
 import './instrumentPaper.css'
 import { Mushroom } from './mushroomIcon.js'
 import { dandelionPlay } from './dandelion.js'
-import { remedyPlay } from './remedy.js'
+import { layTime, remedyPlay } from './remedy.js'
 import { wildlife } from './wildlife.js'
 import { itemReactions } from './disturbance.js'
 import { pigeonInView, seedPlay } from './seedPlay.js'
@@ -2154,6 +2155,7 @@ function canUsePocketTool(id) {
 function handsAvailable() {
   return canUseTool() && !friends.waiting && !selection.temporary && !s.binoculars && !s.cast && !s.offer && !s.tied &&
     !s.ride && !s.hold && !s.hang && !s.onShoulders && !s.swimming && !player.climbing &&
+    !s.handoff && !(s.laying < layTime) &&
     !s.sparkTime && !s.spraying && !s.roasting && !s.wave && !s.laserOn && !tosses.usingItem &&
     (!s.line || s.line.stage === 'ready') && !player.reeling
 }
@@ -2671,11 +2673,9 @@ const providers = [
     return what?.act === 'roll' && !pals?.target()?.back && { kind: 'lump', what, off: what.off }
   },
   () => care?.target(),
-  () => {
-    const what = !s.ride && pals?.target()
-    return what && { kind: 'pal', what, visit: friends.visit(what.friend.slot), off: Math.max(0, offBy(ground(what.friend, 1.1)) - .35) }
-  },
-  () => remedy?.ready() && { kind: 'leaf', what: true, off: near },
+  () => !s.ride && pals && palOffer(pals.options(handsAvailable), friends.visit,
+    friend => Math.max(0, offBy(ground(friend, 1.1)) - .35)),
+  () => s.finds === 'leaves' && leafOffer(),
   // Next to a bin a bottle on the ground goes first while you look at the bottle, but no seat does.
   () => {
     if (story() && (!canReachBin() || isRest(s.food) || !s.hasToken && s.claimStage !== 'sent')) return
@@ -2749,6 +2749,7 @@ const providers = [
     const what = snowmen?.target()
     return what?.act === 'start' && { kind: 'lump', what, off: .05 }
   },
+  () => s.finds !== 'leaves' && leafOffer(),
   () => !s.seat && pocketCast(),
   () => !s.seat && s.food !== seedId && scatterOffer(),
   // Only when there is nothing else to do.
@@ -2757,6 +2758,9 @@ const providers = [
     return what && { kind: 'snow', what, off: Infinity }
   },
 ]
+function leafOffer() {
+  if (remedy?.ready(true) && handsAvailable()) return { kind: 'leaf', what: true, intent: 'soothe', subject: s.sore, off: near }
+}
 function scatterOffer() {
   if (!seeds?.target(true) || !handsAvailable()) return
   const held = s.food === seedId
@@ -3215,6 +3219,9 @@ function showClaim(kind, what, at) {
 
 function interact(expected, picked) {
   if (s.mode !== 'walk' || world.cats.petting || modal.open) return
+  // Choosing a row closes the dialog between two multiplayer samples.
+  // Refresh our hands now or the offer still sees a busy player.
+  if (picked && friends.others.length) friends.remember()
   const { kind, what, id, stock, at } = prompt.action(expected, picked) ?? {}
   dirty = true
   if (!kind) return
@@ -3594,7 +3601,10 @@ function interact(expected, picked) {
   }
   else if (kind === 'bin') tosses.tidy()
   else if (kind === 'plant') gather(what, at)
-  else if (kind === 'leaf') layLeaf()
+  else if (kind === 'leaf') {
+    if (s.finds !== 'leaves') putInHand('leaves', 'pocket', undefined, true)
+    layLeaf()
+  }
   else if (kind === 'hearth') tend(what)
   else if (kind === 'ware') shop(stock, at)
   else if (kind === 'dish') cook(what)
@@ -3762,6 +3772,7 @@ function takeFind({ id, day }, origin) {
   take(id, { [id]: 1 }, origin)
 }
 function actionLabel(here, menu = false) {
+  if (here.kind === 'pal') return palLabel(here, friends.nameOf)
   if (here.kind === 'cat' || here.kind === 'animal') return animalLabel(here)
   if (here.kind === 'hearth') return fireLabel(here, menu)
   return homeLabel(here, menu)
@@ -3801,7 +3812,7 @@ function syncDoor() {
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
   const site = is('strand'), pair = is('shoes'), garment = is('garment')
-  if (cat || beast || hearth || dish || is('flask') || is('refill') || here?.subject === 'kettle' || here?.subject === 'sink') {
+  if (pal || cat || beast || hearth || dish || is('flask') || is('refill') || here?.subject === 'kettle' || here?.subject === 'sink') {
     showOffer(...actionLabel(here))
   } else if (cycle) {
     const name = cycle === 'park' ? tr('Слезть с велосипеда', 'Park bicycle') : tr('Сесть на велосипед', 'Ride bicycle')
@@ -3888,15 +3899,10 @@ function syncDoor() {
   } else if (help) {
     const name = help.act === 'give' ? tr('Подать руку · ', 'Give a hand to ') + friends.nameOf(help.friend.slot) : help.act === 'take' ? tr('Взяться за руку', 'Take the hand') : tr('Убрать руку', 'Take your hand back')
     showOffer(name, HandHelping)
-  } else if (pal || find) {
-    const verb = find && (isRare(find.id) || isTape(find.id) || find.id === dialId || strandKind(find.id)) ? tr('Взять ', 'Take the ') + tr(...food(find.id).ask) : find ? { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider'), [mapperId]: tr('Взять прибор', 'Take the device') }[find.id]
-      : pal.act === 'found' ? tr('Нашёл!', 'Found you!')
-        : pal.act === 'five' ? (pal.cancel ? tr('Опустить руку', 'Lower hand') : pal.back ? tr('Ответить на «дай пять»', 'High five back') : tr('Дать пять', 'High five')) + ' · ' + friends.nameOf(pal.friend.slot)
-        : pal.act === 'clink' ? (pal.cancel ? tr('Опустить напиток', 'Lower drink') : pal.back ? tr('Чокнуться в ответ', 'Clink back') : tr('Чокнуться', 'Clink')) + ' · ' + friends.nameOf(pal.friend.slot)
-        : pal.act === 'bur' ? tr('Снять репей', 'Pick off a bur') : pal.act === 'leaf' ? tr('Приложить подорожник · ', 'Plantain leaf for ') + friends.nameOf(pal.friend.slot)
-        : pal.act === 'pour' ? tr('Налить чаю · ', 'Pour tea · ') + friends.nameOf(pal.friend.slot) : tr('Отдать ', 'Give ') + tr(...askFor(pal.k)) + ' · ' + friends.nameOf(pal.friend.slot)
-    const name = find && story() && friends.others.length ? verb + tr(' · каждому', ' · one each') : verb
-    showOffer(name, isRare(find?.id) ? Rocket : isTape(find?.id) ? CassetteTape : find?.id === sledId ? Sled : find?.id === discId ? Disc : find?.id === 'backpack' ? Backpack : find?.id === 'whistle' ? Megaphone : find?.id === mapperId || find?.id === dialId || strandKind(find?.id) ? HandHelping : find || pal.act === 'pour' ? Coffee : pal.act === 'clink' ? CupSoda : pal.act === 'bur' ? Leaf : pal.act === 'leaf' ? Plantain : pal.act === 'five' || pal.act === 'found' ? Hand : HandHelping, { item: find?.id || pal?.k })
+  } else if (find) {
+    const verb = (isRare(find.id) || isTape(find.id) || find.id === dialId || strandKind(find.id)) ? tr('Взять ', 'Take the ') + tr(...food(find.id).ask) : { backpack: tr('Взять рюкзак', 'Take the backpack'), whistle: tr('Взять свисток', 'Take the whistle'), thermos: tr('Взять термос', 'Take the thermos'), [sledId]: tr('Взять санки', 'Take the sled'), [discId]: tr('Взять ледянку', 'Take the snow slider'), [mapperId]: tr('Взять прибор', 'Take the device') }[find.id]
+    const name = story() && friends.others.length ? verb + tr(' · каждому', ' · one each') : verb
+    showOffer(name, isRare(find.id) ? Rocket : isTape(find.id) ? CassetteTape : find.id === sledId ? Sled : find.id === discId ? Disc : find.id === 'backpack' ? Backpack : find.id === 'whistle' ? Megaphone : find.id === mapperId || find.id === dialId || strandKind(find.id) ? HandHelping : Coffee, { item: find.id })
   } else if (is('slip') || is('claim') || is('tune') || is('railway')) {
     const name = is('railway') ? railwayLabel(here.what, bag) : claimLabel(here.kind, s.claimStage, here.what, bag, s.paper)
     showOffer(name, NotebookPen)
@@ -6128,7 +6134,8 @@ async function start(resumeView) {
       else tell(tr('Передать не удалось. Проверьте соединение.', 'Couldn’t give this. Check your connection.'))
     },
   })
-  pals = palPlay({ s, player, bag, visit: friends.visit, give: handoff.give, pour: handoff.pour, friends: () => friends.awake, slot: () => friends.slot, tosses: () => tosses, sign: friends.sign, sound: ambience.forage,
+  pals = palPlay({ s, player, bag, visit: friends.visit, give: handoff.give, pour: handoff.pour, canPour: handoff.canPour,
+    friends: () => friends.awake, slot: () => friends.slot, tosses: () => tosses, sign: friends.sign, sound: ambience.forage,
     spend() {
       remedy.spend()
       bag.unlock('plantain')
@@ -6255,6 +6262,7 @@ async function start(resumeView) {
     fluff, quarry, snow, treads, spray,
   }, {
     blackOut, putInHand, tapeFailed,
+    get borrowed() { return selection.temporary },
     get nibbling() { return nibbling },
     get compareModel() { return compareModel },
     get flying() { return !!flight },
@@ -6305,6 +6313,7 @@ async function start(resumeView) {
   const update = (dt, time, now) => {
     if (selection.temporary === 'whistle' && s.food === 'whistle' && !meals.eating()) finishTool()
     if (selection.temporary === seedId && s.food === seedId && !seeds.throwing()) finishTool()
+    if (selection.temporary === 'leaves' && s.finds === 'leaves' && s.laying >= layTime) finishTool()
     if (selection.temporary === rodId && s.food === rodId && fishing.line.stage === 'ready') finishTool()
     if (s.paper && !bag.hasPaper(s.paper) || s.apparel && !inPocket(bag, s.apparel)) putInHand(null, 'stow')
     if (syncRelay && !syncRelay()) syncRelay = undefined

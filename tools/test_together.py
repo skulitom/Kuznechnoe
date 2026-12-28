@@ -176,9 +176,22 @@ def handoff_walk():
         until(guest, "s.food.held==='flask-tea' && s.food.left===3")
         until(host, "s.food.held==='thermos' && s.food.left===3")
         for page in pages:
+            page.evaluate('advanceTime(1600)')
+        take(host, 'alenka')
+        host.locator('#shopDoor').filter(has_text='Give').wait_for()
+        host.locator('#shopDoor > small:visible').wait_for()
+        host.keyboard.down('e')
+        host.wait_for_selector('.walkOptions')
+        host.keyboard.up('e')
+        host.locator('.walkOptions [data-intent=pour]').click()
+        until(guest, "s.food.bag['flask-tea']===6")
+        until(host, "s.food.held==='alenka' && s.food.left===4 && s.food.bag.thermos===2")
+        check(host, 8)
+        check(guest, 0)
+        for page in pages:
             assert not any(item['k'] == 'flask-tea' for item in state(page)['toss']['lying'])
         assert not errors, errors
-        print('Handed a bar both ways and poured tea', flush=True)
+        print('Handed a bar both ways and poured tea from a held and a pocket thermos', flush=True)
     finally:
         for page in pages:
             page.context.browser.close()

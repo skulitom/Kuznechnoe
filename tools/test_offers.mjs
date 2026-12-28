@@ -4,6 +4,7 @@ import * as T from 'three'
 import { actionPrompt, choices, choose, focusPosition, sameOffer, tappedOffer } from '../src/offers.js'
 import { aimedWare, stall, takeWare, warePosition } from '../src/wares.js'
 import { foodPlay } from '../src/foodPlay.js'
+import { palOffer } from '../src/palActions.js'
 
 test('an explicit choice survives reordering but never switches ingredients or recipients', () => {
   const s = { mode: 'walk' }, friend = {}
@@ -281,6 +282,20 @@ test('a pocket action cannot change targets or start on a press meant for someth
   assert.equal(prompt.action(), current)
   for (current of [undefined, { ...cast, subject: { ...hole } }, { ...cast, intent: 'cast' },
     { ...cast, kind: 'fish' }, { kind: 'seat', what: {} }]) assert.equal(prompt.action(), undefined)
+})
+
+test('an open choice cannot spend tea on a replacement visitor or a different slot', () => {
+  let who = {}, friend = { slot: 0 }
+  const choose = () => palOffer([{ act: 'five', friend }, { act: 'pour', friend, pocket: true }], () => who, () => .1)
+  const prompt = actionPrompt(walker(), choose)
+  const picked = prompt.update(0).more[0]
+  friend = { slot: 0, x: .2 }
+  assert.equal(prompt.action(undefined, picked).what.friend, friend)
+  friend = { slot: 1 }
+  assert.equal(prompt.action(undefined, picked), undefined)
+  friend = { slot: 0 }
+  who = {}
+  assert.equal(prompt.action(undefined, picked), undefined)
 })
 
 test('pressing Give never changes the friend or the item between the prompt and input', () => {

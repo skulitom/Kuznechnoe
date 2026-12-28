@@ -109,6 +109,26 @@ function pair(me = {}, other = {}, options = {}) {
   return { s, bag, sent, offered, signed, met, others, pals, tosses }
 }
 
+test('a pocket leaf can treat a sore hand but never gets in the way of a reply', () => {
+  const { pals, others, signed, s } = pair({ leaves: 1 }, { sore: 1 })
+  const choices = () => pals.options(() => true)
+  assert.deepEqual(choices().map(o => o.act), ['leaf', 'five'])
+  assert.deepEqual(pals.options(() => false).map(o => o.act), ['five'])
+  others[0].up = 'five'
+  assert.deepEqual(choices().map(o => o.act), ['five'])
+  delete others[0].up
+  others[0].sore = 3
+  assert.deepEqual(choices().map(o => o.act), ['five'])
+  others[0].sore = 1
+  s.leaves = 0
+  assert.deepEqual(choices().map(o => o.act), ['five'])
+  s.leaves = 1
+  assert.equal(pals.use(choices()[0]), 'leaf')
+  assert.deepEqual(signed, [['leaf', 1]])
+  const blocked = pair({ leaves: 1 }, { sore: 1 }, { player: { ...player, snowBlocked: () => true } })
+  assert.ok(!blocked.pals.options(() => true).some(o => o.act === 'leaf'))
+})
+
 test('what is in the two hands decides what E does with a friend', () => {
   assert.equal(pair().pals.target().act, 'five')
   assert.equal(pair({}, { apparel: 'pompom' }).pals.target(), undefined, 'their hand is full')

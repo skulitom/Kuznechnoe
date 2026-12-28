@@ -18,7 +18,7 @@ export function walkChoices({ button, modal, show, icon, device, shortcut, promp
       if (!extra.hidden) extra.hidden = true
       return
     }
-    extra.hidden = false
+    if (extra.hidden) extra.hidden = false
     const hint = tr('Зажать', 'Hold')
     if (extra.dataset.hint !== hint) {
       extra.dataset.hint = hint

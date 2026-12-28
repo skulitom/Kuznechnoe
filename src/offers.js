@@ -13,14 +13,20 @@ export function choose(providers) {
   return best
 }
 
-const directed = offer => offer?.kind === 'pal' && ['give', 'pour', 'five', 'clink'].includes(offer.what.act)
+const directed = offer => offer?.kind === 'pal'
+function samePal(a, b) {
+  return directed(a) && directed(b) && a.visit === b.visit &&
+    a.what.friend.slot === b.what.friend.slot && a.what.act === b.what.act && a.what.k === b.what.k &&
+    !!a.what.cancel === !!b.what.cancel && !!a.what.pocket === !!b.what.pocket
+}
 const tying = offer => offer?.kind === 'rope' && offer.what.act === 'tie'
 
 // A pocket action names what will happen and, where it matters, the exact
 // object or person it belongs to. A stale button must never spend a different
 // supply, switch recipients or fall through to an unrelated action.
 export function sameIntent(a, b) {
-  return !!a?.intent && a.kind === b?.kind && a.intent === b.intent && a.subject === b.subject
+  return !!a?.intent && a.kind === b?.kind && a.intent === b.intent && a.subject === b.subject &&
+    (!directed(a) || samePal(a, b))
 }
 
 // Only the first action competes with other objects in the scene. The
@@ -101,9 +107,7 @@ export function actionPrompt(s, find, shelf, missing) {
     // A second friend can cross the reticle between a paint and a tap.
     // Poses change continuously, but the visit belongs to this player.
     if (directed(shown) || directed(current)) {
-      if (!directed(shown) || !directed(current) || shown.visit !== current.visit ||
-          shown.what.friend.slot !== current.what.friend.slot || shown.what.act !== current.what.act ||
-          shown.what.k !== current.what.k || !!shown.what.cancel !== !!current.what.cancel) return
+      if (!samePal(shown, current)) return
     }
     return current
   }

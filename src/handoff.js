@@ -70,11 +70,15 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
   function give(slot, k, amount, expected = visit(slot)) {
     return offer(slot, k === cash ? { k, amount } : tosses.gift(k), expected)
   }
-  const canPour = () => s.food === 'thermos' && s.foodLeft > 1 && tosses.gift('thermos')?.r === bag.portions('thermos')
-  function pour(slot) {
+  function canPour(pocket = false) {
+    const left = bag.portions('thermos')
+    if (left <= 1 || (pocket ? s.food === 'thermos' : s.food !== 'thermos' || s.foodLeft !== left)) return false
+    return tosses.gift('thermos')?.r === left
+  }
+  function pour(slot, pocket = false) {
     // A serving is a full cup to the recipient, one measure to the owner.
     const cup = { k: 'flask-tea', r: food('flask-tea').portions }
-    return offer(slot, canPour() && cup, visit(slot), true)
+    return offer(slot, canPour(pocket) && cup, visit(slot), pocket ? 'pocket' : 'held')
   }
   function offer(slot, item, expected, tea = false) {
     if (outgoing?.waiting) return fail('waiting', slot)
@@ -98,8 +102,8 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
   function debit({ item, tea }) {
     if (isCash(item)) return bag.giveRoubles(item.amount)
     if (!tea) return tosses.handOver(item)
-    if (!canPour() || !bag.pourTea()) return false
-    s.foodLeft = bag.portions('thermos')
+    if (!canPour(tea === 'pocket') || !bag.pourTea()) return false
+    if (s.food === 'thermos') s.foodLeft = bag.portions('thermos')
     return true
   }
   function settle(result) {
@@ -200,7 +204,7 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
     send('check', outgoing)
   }
   return {
-    give, pour, nearby, available, receive, step,
+    give, pour, canPour, nearby, available, receive, step,
     get active() { return friends.active && friends.awake.length > 0 },
     show(text, from, to) {
       const item = text === cash ? story() && { k: cash } : readGift(text)

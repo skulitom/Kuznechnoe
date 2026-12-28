@@ -79,7 +79,7 @@ export function remedyPlay({ s, player, near = () => [], friends = () => [], sou
     for (const p of near()) if (hypot(p.x - s.x, p.z - s.z) < brushes(p, s.season)) return hurt('sting')
   }
 
-  const ready = () => s.smart > 0 && s.finds === 'leaves' && s.leaves > 0 && s.laying >= layTime && free()
+  const ready = (pocket = false) => s.smart > 0 && (pocket || s.finds === 'leaves') && s.leaves > 0 && s.laying >= layTime && free()
   // Lay a leaf on your own hand. 'well' means that nothing hurts.
   function lay() {
     if (s.finds !== 'leaves' || !s.leaves || s.laying < layTime || !free()) return

@@ -104,6 +104,19 @@ test('the last bite finishes before the empty hand closes and the use timer expi
   assert.equal(s.finds, null)
 })
 
+test('the last borrowed leaf stays under the control of hand history', () => {
+  const { s, game, page } = setup()
+  Object.assign(s, { finds: 'leaves', leaves: 0, laying: Infinity })
+  page.borrowed = 'leaves'
+  page.putInHand = item => { s.finds = item }
+  const step = simulation(game, page)
+  step(.05, 50)
+  assert.equal(s.finds, 'leaves')
+  page.borrowed = null
+  step(.05, 100)
+  assert.equal(s.finds, null)
+})
+
 test('the page only loses or regains power on crossing the threshold', () => {
   const { s, game, page } = setup()
   const levels = [.7, .4, .3, 1], changes = []

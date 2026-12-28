@@ -40,7 +40,7 @@ export function withinHands(s, player, friend, reach) {
 
 // What E does with the friend you are looking at. Nothing has to be learnt:
 // what is in the two hands decides it.
-export function palPlay({ s, player, bag, friends, slot = () => 0, visit = slot => slot, tosses, sign, give, pour, sound = () => {}, pick = () => {}, spend = () => {} }) {
+export function palPlay({ s, player, bag, friends, slot = () => 0, visit = slot => slot, tosses, sign, give, pour, canPour, sound = () => {}, pick = () => {}, spend = () => {} }) {
   let left = 0, invited, drink, completed
   s.offer = s.offerTo = null
   s.strikeAge = Infinity
@@ -75,23 +75,36 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, visit = slot 
     }
     return best
   }
-  function target() {
+  const target = () => options()[0]
+  function options(pockets) {
     const hiding = spotted()
-    if (hiding) return { friend: hiding, act: 'found' }
+    if (hiding) return [{ friend: hiding, act: 'found' }]
     const friend = facing()
-    if (!friend || s.handoff || s.strikeAge < strikeTime) return
-    if (partner(friend) && greetings.includes(s.offer)) return { friend, act: s.offer, cancel: true, back: true }
-    if (completed?.slot === friend.slot && completed.visit === visit(friend.slot) && completed.act === friend.up) return
-    if (greetings.includes(friend.up) && !forMe(friend)) return
+    if (!friend || s.handoff || s.strikeAge < strikeTime) return []
+    if (partner(friend) && greetings.includes(s.offer)) return [{ friend, act: s.offer, cancel: true, back: true }]
+    if (completed?.slot === friend.slot && completed.visit === visit(friend.slot) && completed.act === friend.up) return []
+    if (greetings.includes(friend.up) && !forMe(friend)) return []
     const mine = !heldItem(s)
     const ready = available(s) && available(friend) && inReach(s, player, friend)
     const clink = ready && toast(friend)
-    if (clink && friend.up === 'clink') return { friend, act: 'clink', back: true }
+    if (clink && friend.up === 'clink') return [{ friend, act: 'clink', back: true }]
     // What is in the hand is put away for it.
-    if (ready && friend.up === 'five') return { friend, act: 'five', back: true }
+    if (ready && friend.up === 'five') return [{ friend, act: 'five', back: true }]
     // Next to somebody on a bench you sit down first, whatever you carry. From
     // there you can still clink, hand things over and pick off burs.
-    if (friend.seatYaw != null && !friend.lying && player.seatAction(friends())) return
+    if (friend.seatYaw != null && !friend.lying && player.seatAction(friends())) return []
+    const first = usual(friend, mine, ready, clink)
+    const list = first ? [first] : []
+    // An invitation still takes one tap to answer. Keep a deliberate
+    // handoff first, too, and never reach through the wall behind it.
+    if (!ready || friend.up || !pockets?.() || !withinHands(s, player, friend)) return list
+    if (friend.sore && friend.sore < 3 && s.leaves && first?.act !== 'leaf') {
+      list.splice(!first || first.act === 'five' ? 0 : 1, 0, { friend, act: 'leaf', pocket: true })
+    }
+    if (canPour?.(true)) list.push({ friend, act: 'pour', pocket: true })
+    return list
+  }
+  function usual(friend, mine, ready, clink) {
     if (clink) return { friend, act: 'clink', back: false }
     if (friend.sore && friend.sore < 3 && s.finds === 'leaves' && s.leaves) return { friend, act: 'leaf' }
     if (friend.burs && (mine || s.finds === 'burs')) return { friend, act: 'bur' }
@@ -144,7 +157,7 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, visit = slot 
       sign('leaf', friend.slot)
       sound('soothe', friend)
       spend()
-    } else if (act === 'pour') pour(friend.slot)
+    } else if (act === 'pour') pour(friend.slot, to.pocket)
     else give(friend.slot, to.k)
     return act
   }
@@ -208,5 +221,5 @@ export function palPlay({ s, player, bag, friends, slot = () => 0, visit = slot 
     else if (s.wave?.five) s.wave = null
     return moving
   }
-  return { target, use, met, step, approach, cancel }
+  return { target, options, use, met, step, approach, cancel }
 }

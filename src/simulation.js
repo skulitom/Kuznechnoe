@@ -91,7 +91,9 @@ export function simulation(game, page) {
     if (campfire.step(dt) && scene()) dirty = true
     ambience.hearth(campfire.nearest())
     if (game.fluff.step(dt) && scene()) dirty = true
-    if (emptyHand(s)) page.putInHand(null)
+    // A borrowed leaf has a previous selection to restore, even after the
+    // last one is spent. Clearing it here would erase that hand history.
+    if (emptyHand(s) && page.borrowed !== s.finds) page.putInHand(null)
 
     if (game.quarry.step(dt, schedule && !page.covered) && !game.reduced) dirty = true
     if (world?.puddles?.step(dt, s.mode === 'walk' && !game.reduced)) dirty = true

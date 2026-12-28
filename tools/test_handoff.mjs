@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { food } from '../src/foodPlan.js'
 import { play } from '../src/gameMode.js'
 import { handoffPlay, readGift, withinHands } from '../src/handoff.js'
 import { palPlay } from '../src/pals.js'
@@ -38,7 +39,8 @@ function walker(i) {
   player.blockedAt = () => !!p.obstacle
   player.stepTo = to => Object.assign(s, to)
   p.pals = palPlay({ s, player, bag, friends: () => friends.awake, tosses: () => tosses,
-    give: (...args) => p.exchange.give(...args), pour: slot => p.exchange.pour(slot) })
+    give: (...args) => p.exchange.give(...args), pour: (...args) => p.exchange.pour(...args),
+    canPour: pocket => p.exchange.canPour(pocket) })
   p.exchange = handoffPlay({ s, player, bag, friends, tosses, pickedUp: tosses.collect,
     approach: p.pals.approach, poured: () => { p.poured = (p.poured ?? 0) + 1 },
     changed: item => p.changes.push(item), notify: result => p.notices.push(result),
@@ -131,6 +133,26 @@ function teaPair() {
   a.hear(b.pose(), false, 1)
   return pairOfWalkers
 }
+
+test('a pocket thermos can pour one cup without replacing a gift or paying for a refused one', () => {
+  for (const refused of [false, true]) {
+    const { a, b, finish } = teaPair()
+    a.bag.buyFood('alenka', 3)
+    Object.assign(a.s, { food: 'alenka', foodLeft: 3 })
+    b.full = refused
+    const list = a.pals.options(() => true)
+    assert.deepEqual(list.map(o => o.act), ['give', 'pour'])
+    assert.equal(a.pals.use(list[1]), 'pour')
+    finish()
+    assert.equal(a.load().portions('thermos'), refused ? 4 : 3)
+    assert.equal(b.load().portions('flask-tea'), refused ? 0 : food('flask-tea').portions)
+    assert.equal(a.s.food, 'alenka')
+    assert.equal(a.s.foodLeft, 3)
+    assert.equal(a.bag.portions('alenka'), 3)
+    a.bag.lent.add('thermos')
+    assert.deepEqual(a.pals.options(() => true).map(o => o.act), ['give'])
+  }
+})
 
 test('pouring tea serves a full cup, keeps the flask in hand, and never tosses it', () => {
   const { a, b, finish } = teaPair()
