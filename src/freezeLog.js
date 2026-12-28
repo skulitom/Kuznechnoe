@@ -159,11 +159,15 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
       stopTracing ??= traceTransfers(renderer.getContext?.(), now, transfer)
       return traceDraws(renderer, current, now, mirror)
     },
-    submitted(info, pixels) {
+    submitted(info, { width, height }) {
       phase('renderMs')
       current.calls = info.calls
       current.triangles = info.triangles
-      current.pixels = pixels.width * pixels.height
+      // The viewport can change before this draw finishes. Equal pixel
+      // counts can frame different streets in landscape and portrait.
+      current.renderWidth = width
+      current.renderHeight = height
+      current.pixels = width * height
     },
     // Reuse an existing software fence. Its delay includes the queue
     // and browser polling. It is not the execution time of a shader.

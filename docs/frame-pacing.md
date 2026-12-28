@@ -119,7 +119,7 @@ The probe measures elapsed time between successive `requestAnimationFrame` callb
 
 To repeat a desktop recording at a particular window size, use the same `--desktop-size WIDTHxHEIGHT` on the baseline and candidate. Both `profile_hitches.py` and `profile_tuesday.py` accept it, as well as `--channel chrome` for a local Chrome installation. For example, `python tools/profile_hitches.py dist --case resume --desktop-size 1920x1080 --device desktop --channel chrome --require-gpu --diagnostics --gap-limit-ms 1000` tests a return from Settings. Leave off `--desktop-size` for the usual 1280 × 720 window. Mobile keeps its original viewport.
 
-These dimensions describe the page in CSS pixels. The freeze report counts rendered pixels, which can differ with device pixel ratio, resolution settings and automatic scaling. A pixel count alone cannot establish a window's width and height.
+These dimensions describe the page in CSS pixels. In a freeze report, `renderWidth` and `renderHeight` describe the 3D view in rendered pixels when the draw was submitted. Device pixel ratio, resolution settings and automatic scaling can change those dimensions. Older reports give only the product, `pixels`, which cannot establish the aspect ratio.
 
 Add `--diagnostics` to **both** commands to record where time goes. This requires builds with the game loop and renderer probes. Older builds still work with ordinary timing. Add `--require-gpu` to reject hidden renderer names and known software devices. Verify the reported renderer as that check cannot identify every driver.
 
@@ -143,7 +143,7 @@ Use ordinary timing to confirm a change since the diagnostics themselves add som
 
 Open **Settings → Display** and turn on **Record freezes**. Reproduce the pause, then return to the same tab. The **Save freeze report (JSON)** button shows the event count and the longest interval currently in the file. Recording starts after loading. Turning it off stops collection and preserves the report until the page reloads. Nothing is sent automatically.
 
-The report keeps the 100 most recent events of 250 ms or longer. It includes rounded in-game positions and headings, sky and season, selected actions, timing phases, draw counts and pixels. It excludes names, chat, key presses and saved progress. Review the file before sharing.
+The report keeps the 100 most recent events of 250 ms or longer. It includes rounded in-game positions and headings, sky and season, selected actions, timing phases, draw counts and the dimensions of the rendered view. It excludes screenshots, names, chat, key presses and saved progress. Review the file before sharing.
 
 `settingsOpen` marks a frame that started in Settings. For ten seconds after returning, `sinceSettingsMs` measures from the first recorded frame back, which has a value of zero. If `settingsViaPause` is present, the player visited Settings from the Escape menu and the timer starts when play resumes. These optional fields describe when the frame started, even if a slow draw finished several seconds later.
 

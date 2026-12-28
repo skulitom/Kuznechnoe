@@ -9,7 +9,7 @@ function setup(inSettings) {
   const state = { mode: 'walk', x: 10, z: 6, yaw: 0, season: 2, weather: 'clear', name: 'private' }
   const log = freezeLog(state, () => time, undefined, inSettings)
   const advance = ms => { time += ms }
-  function paint(done) {
+  function paint(done, pixels = { width: 200, height: 150 }) {
     const p = log.active
     p.begin()
     advance(10)
@@ -17,7 +17,7 @@ function setup(inSettings) {
     advance(5)
     p.submit({ wrist: true })
     advance(20)
-    p.submitted({ triangles: 700, calls: 20 }, { width: 200, height: 150 })
+    p.submitted({ triangles: 700, calls: 20 }, pixels)
     if (done) p.pending(done)
     p.end()
   }
@@ -49,7 +49,31 @@ test('the opt-in recorder attributes a long interval to the preceding frame and 
   assert.equal(e.prepareMs, 5)
   assert.equal(e.renderMs, 20)
   assert.equal(e.pixels, 30000)
+  assert.equal(e.renderWidth, 200)
+  assert.equal(e.renderHeight, 150)
   assert.equal(JSON.stringify(events).includes('private'), false)
+})
+
+test('a late completion keeps the size at submission even after the display rotates', async () => {
+  const { log, paint, advance } = setup()
+  log.ready(true)
+  log.set(true)
+  const view = { width: 1920, height: 911, label: 'private' }
+  const done = Promise.resolve()
+  paint(done, view)
+  Object.assign(view, { width: 911, height: 1920 })
+  advance(310)
+  paint(undefined, view)
+  await done
+  advance(310)
+  paint()
+  const { events } = log.report()
+  assert.deepEqual(events.map(e => [e.kind, e.renderWidth, e.renderHeight, e.pixels]), [
+    ['callback', 1920, 911, 1749120],
+    ['draw completion', 1920, 911, 1749120],
+    ['callback', 911, 1920, 1749120],
+  ])
+  assert.ok(!JSON.stringify(events).includes('private'))
 })
 
 test('a pause is dated from the first frame back from Settings, including a late completion', async () => {
