@@ -14,9 +14,13 @@ from profile_walk import serve, views
 
 default_cases = ('turn', 'sprint', 'shop', 'night')
 looking = ('turn', 'spins', 'power', 'weave', 'market')
+snacks = ('actions', 'tuesday-actions')
+porch = '61.12222657,29.88245054,111.801,15.255,65'  # the missing-cat poster at the front door
 entrance = '61.12283027,29.88452301,311.6177,1.2,68'  # Pyaterochka
 upstairs = '61.12212793,29.88260168,211.8,12,73,25'  # Nyusha’s room
 starts = {
+    **dict.fromkeys(snacks, porch),
+    'resume': '61.120568,29.881136,238,4,56',  # southwest walk after Settings
     'swim': '61.13662290,29.84476526,180,9,67',  # Okunovka Beach
     'quarry': '61.12962299,29.83262015,295,8,72',  # upper rim
     'bridge': '61.12395962,29.86519540,239.7,4,72',  # marsh footbridge
@@ -64,7 +68,20 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
           })
           observer.observe(document, {childList: true, subtree: true})
         }""")
-        page.goto(base + '?season=summer&sky=clear&time=daytime&lang=en#walk=' + starts[scenario], wait_until='commit')
+        query = 'season=summer&sky=clear&time=daytime'
+        if scenario in ('actions', 'resume'):
+            query = 'season=summer&sky=overcast&time=night'
+        elif scenario == 'tuesday-actions':
+            query = 'game=tuesday'
+        if scenario in snacks:
+            # A fresh browser context for each visit. Both packs must be
+            # unopened on every run, including repeats of the benchmark.
+            page.add_init_script("""if (self === top && location.protocol.startsWith('http')) {
+              const story = new URLSearchParams(location.search).get('game') === 'tuesday'
+              const pocket = 'kuznechnoe.' + (story ? 'tuesday.v2.' : '') + 'pocket.v1'
+              localStorage.setItem(pocket, JSON.stringify({food:{stakan:4, lakomka:4}, slots:{stakan:'1', lakomka:'2'}}))
+            }""")
+        page.goto(base + '?' + query + '&lang=en#walk=' + starts[scenario], wait_until='commit')
         page.wait_for_function('window.walkReady !== undefined')
         if require_gpu:
             renderer = page.evaluate('''() => {
@@ -74,7 +91,7 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
             }''')
             check_gpu(renderer)
         finger = None
-        if scenario in looking:
+        if scenario in looking + snacks or (scenario == 'resume' and not mobile):
             if mobile:
                 page.evaluate("""() => document.querySelector('#world').addEventListener('pointerdown',
                   e => window.finger = {id:e.pointerId, x:e.clientX, y:e.clientY}, {once:true})""")
@@ -166,11 +183,17 @@ def check_view(state, link):
 
 def validate(scenario, data):
     start, rows = data['start'], data['results']
-    require(start['mode'] == 'walk' and start['timeOfDay'] == 'daytime', f'Expected daytime walk: {start}')
+    hour = {'actions': 'night', 'resume': 'night', 'tuesday-actions': 'morning'}.get(scenario, 'daytime')
+    require(start['mode'] == 'walk' and start['timeOfDay'] == hour, f'Expected {hour} walk: {start}')
     check_view(start, starts[scenario])
+    if scenario in snacks or scenario == 'resume':
+        sky = 'clear' if scenario == 'tuesday-actions' else 'overcast'
+        for point in [start, *(row['end'] for row in rows.values())]:
+            require(point['season'] == 'Summer' and point['weather'] == sky and point['timeOfDay'] == hour,
+                    f'Changed test conditions: {point}')
     for name, row in rows.items():
         require(row['end']['mode'] == 'walk' and len(row['gaps']) >= 10, f'Incomplete {name} sample')
-        if scenario in ('swim', 'quarry', 'stadium', 'church', 'storm-shop') and 'frames' in row:
+        if scenario in ('swim', 'quarry', 'stadium', 'church', 'storm-shop', 'resume') + snacks and 'frames' in row:
             # A slow first draw may finish after the next input.
             # Only submission must be inside the first interval with a draw.
             first = next((i for i, frame in enumerate(row['frames']) if frame['calls']), None)
@@ -343,6 +366,40 @@ def validate(scenario, data):
                     f'{visit} missed the flat or flashlight')
             require(not outside['end']['room'] and not outside['end']['flashlight'],
                     f'{visit} did not return to the courtyard with the light off')
+    elif scenario == 'resume':
+        require(set(rows) == {'first', 'first-return', 'repeat', 'repeat-return'}, 'Incomplete walk after Settings')
+        pitch, fov = map(float, starts[scenario].split(',')[-2:])
+        for point in [start, *(row['end'] for row in rows.values())]:
+            require(abs(point['fov'] - fov) < .1 and abs(point['pitch'] - pitch) < 1,
+                    f'Unexpected view after Settings: {point}')
+        angle = math.radians(start['heading'])
+        for visit in ('first', 'repeat'):
+            turn, end = rows[visit]['end'], rows[visit + '-return']['end']
+            dx, dz = turn['x'] - start['x'], turn['z'] - start['z']
+            forward = dx * math.sin(angle) - dz * math.cos(angle)
+            side = dx * math.cos(angle) + dz * math.sin(angle)
+            require(6 < forward < 9 and abs(side) < .5 and distance(start, end) < 1.25,
+                    f'Wrong {visit} route after Settings: {turn}, {end}')
+            for point in (turn, end):
+                require(abs(point['heading'] - start['heading']) < 1, 'Unexpected turn after Settings')
+    elif scenario in snacks:
+        expected = {'poster'} | {f'{phase}-{food}' for phase in ('hold', 'open', 'bite', 'stow')
+                                 for food in ('stakan', 'lakomka')}
+        require(set(rows) == expected, 'Incomplete poster and food actions')
+        require(not start['heard'] and not start['held'] and rows['poster']['pose']['tearing'] == 'Tishka',
+                'Did not tear off a Tishka strip')
+        for name, row in rows.items():
+            end = row['end']
+            require(distance(start, end) < .5 and end['heard'] and not end['tearing'] and not end['eating'],
+                    f'Unfinished {name} at the poster: {end}')
+            if name == 'poster':
+                continue
+            phase, food = name.split('-')
+            held = None if phase == 'stow' else food
+            left = {'hold': 4, 'open': 3, 'bite': 2, 'stow': 0}[phase]
+            require(end['held'] == held and end['left'] == left, f'Missed {name}: {end}')
+            if phase in ('open', 'bite'):
+                require(row['pose']['eating'] and row['pose']['held'] == food, f'Missing {name} animation')
     elif scenario == 'night':
         require(rows['night']['inputAfterReadyMs'] >= 3000, 'Premature night switch')
         end = rows['night']['end']

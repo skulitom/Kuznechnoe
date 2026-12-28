@@ -193,14 +193,14 @@ test('action diagnostics observe late fences without moving the next input or co
       profile?.end()
       done(clock)
     }
-    const document = { querySelector: () => ({ getContext: () => gl }) }
+    const document = { querySelector: () => ({ getContext: () => gl, dispatchEvent: browser.dispatchEvent }) }
     const play = run(browser, document, {now}, frame, callback => polls.push(callback), class {},
-      () => JSON.stringify({phone: {}, together: {}}))
-    const { results } = await play({scenario})
+      () => JSON.stringify({phone: {}, together: {}, posters: {}, food: {}}), class {})
+    const { results } = await play({scenario, finger: {id: 1, x: 120, y: 240}})
     assert.equal(released, fences)
     assert.equal(browser.walkProfiler, undefined)
     const timed = diagnostics && scenario !== 'bridge'
-    assert.equal(fences, timed ? 4 : 0)
+    assert.equal(fences, timed ? scenario.endsWith('actions') ? 9 : 4 : 0)
     for (const [i, row] of Object.values(results).entries()) {
       if (timed) {
         assert.deepEqual(row.frames.slice(0, 3).map(f => f.calls), [0, 0, 1])
@@ -210,10 +210,11 @@ test('action diagnostics observe late fences without moving the next input or co
     }
     return { inputs, intervals: Object.values(results).map(row => row.gaps.length) }
   }
-  for (const scenario of ['swim', 'quarry', 'stadium', 'bridge']) {
+  for (const scenario of ['swim', 'quarry', 'stadium', 'bridge', 'actions', 'tuesday-actions']) {
     const plain = await visit(scenario, false)
     assert.deepEqual(await visit(scenario, true), plain)
     if (scenario === 'quarry') assert.deepEqual(plain.intervals, [13, 13, 13, 13])
+    if (scenario.endsWith('actions')) assert.deepEqual(plain.intervals, [26, 13, 26, 19, 11, 13, 26, 19, 11])
   }
   for (const failure of ['fence', 'wait', 'empty'])
     await assert.rejects(visit('quarry', true, failure), /zoom redraw/)

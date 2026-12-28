@@ -3,10 +3,17 @@
 async ({scenario, entrance, finger, courtyard, upstairs}) => {
   const frame = () => new Promise(requestAnimationFrame)
   const gestures = scenario === 'stadium' || scenario === 'church'
+  const snacks = scenario === 'actions' || scenario === 'tuesday-actions'
   const state = () => {
     const game = JSON.parse(render_game_to_text())
     const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight, weather, elevation} = game
     const view = {mode, heading, x, z, timeOfDay, shop}
+    if (snacks || scenario === 'resume') Object.assign(view, {weather, season: game.season})
+    if (scenario === 'resume') Object.assign(view, {fov: game.verticalFov, pitch: game.pitchDown})
+    if (snacks) Object.assign(view, {
+      heard: !!game.phone.heard?.includes('Tishka'), tearing: game.posters.tearing,
+      held: game.phone.held, eating: game.food.eating, left: game.food.left,
+    })
     if (scenario === 'flat') Object.assign(view, {room: apartment.room, flashlight})
     if (scenario === 'storm-shop') Object.assign(view, {weather, flashlight})
     if (scenario === 'station') Object.assign(view, {weather, elevation})
@@ -16,14 +23,15 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     return view
   }
   const key = (key, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {
-    key, code: key === 'Shift' ? 'ShiftLeft' : 'Key' + key.toUpperCase(), bubbles: true, cancelable: true
+    key, code: key === 'Shift' ? 'ShiftLeft' : /^[0-9]$/.test(key) ? 'Digit' + key : 'Key' + key.toUpperCase(),
+    bubbles: true, cancelable: true
   }))
   function tap(name) {
     key(name, true)
     key(name, false)
   }
   const start = state(), results = {}, profile = window.walkProfiler
-  const action = profile && (gestures || scenario === 'storm-shop' || scenario === 'swim' || scenario === 'quarry')
+  const action = profile && (gestures || snacks || ['resume', 'storm-shop', 'swim', 'quarry'].includes(scenario))
   const completions = []
   async function measure(name, play, delay = 0, response = action && firstDraw(name)) {
     const gaps = [], origin = state(), frames = profile && []
@@ -216,6 +224,74 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
       if (pass === 'first') {
         for (let i = 0; i < 12; i++) await turn(frame)
         for (let i = 0; i < 12; i++) await frame()
+      }
+    }
+  } else if (snacks) {
+    const canvas = document.querySelector('#world')
+    const pointer = (type, buttons = 0) => canvas.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, cancelable: true, pointerType: finger ? 'touch' : 'mouse',
+      pointerId: finger?.id ?? 1, isPrimary: true, button: 0, buttons,
+      clientX: finger?.x ?? innerWidth / 2, clientY: finger?.y ?? innerHeight / 2,
+    }))
+    // Reuse the active touch ID for pointer capture, without a lingering drag.
+    if (finger) pointer('pointercancel')
+    function bite() {
+      pointer('pointerdown', 1)
+      pointer('pointerup')
+      if (!finger) canvas.dispatchEvent(new MouseEvent('mouseup', {bubbles: true, button: 0}))
+    }
+    async function act(name, press, length) {
+      let pose
+      await measure(name, async (_, hold) => {
+        press()
+        await hold(400)
+        pose = state()
+        await hold(length - 400)
+      })
+      results[name].pose = pose
+    }
+    await act('poster', () => tap('e'), 2600)
+    for (const [slot, food] of [['1', 'stakan'], ['2', 'lakomka']]) {
+      await act('hold-' + food, () => tap(slot), 1300)
+      await act('open-' + food, bite, 2600)
+      await act('bite-' + food, bite, 1900)
+      await act('stow-' + food, () => tap(slot), 1100)
+    }
+  } else if (scenario === 'resume') {
+    const locked = !!document.pointerLockElement
+    if (locked) {
+      document.exitPointerLock()
+      for (let i = 0; i < 30 && document.pointerLockElement; i++) await frame()
+      if (document.pointerLockElement) throw Error('Could not release the mouse')
+    }
+    if (document.querySelector('#settingsMenu').hidden) document.querySelector('#settings').click()
+    await frame()
+    document.querySelector('#tuning').click()
+    document.querySelector('#tab-display').click()
+    const record = document.querySelector('#recordFreezes')
+    record.click()
+    if (record.getAttribute('aria-checked') !== 'true') throw Error('Freeze recording did not start')
+    for (let i = 0; i < 10; i++) await frame()
+    // Include the first frame after closing Settings, before taking a step.
+    for (const pass of ['first', 'repeat']) {
+      for (const go of ['w', 's']) {
+        const name = pass + (go === 's' ? '-return' : '')
+        await measure(name, async (step, hold) => {
+          if (name === 'first') {
+            document.querySelector('#dismiss').click()
+            await step()
+            if (locked) {
+              const world = document.querySelector('#world')
+              world.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, pointerType: 'mouse', button: 0}))
+              for (let i = 0; i < 30 && document.pointerLockElement !== world; i++) await step()
+              if (document.pointerLockElement !== world) throw Error('Did not resume the walk')
+            }
+          }
+          key(go, true)
+          await hold(1950)
+          key(go, false)
+          await hold(450)
+        })
       }
     }
   } else if (scenario === 'sprint') {

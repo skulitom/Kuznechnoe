@@ -22,6 +22,39 @@ def sample(end, gap=16):
 
 
 class TestHitches(unittest.TestCase):
+    def test_resume_requires_two_walks_after_settings_in_the_same_weather(self):
+        start = dict(walk(profile.starts['resume']), season='Summer', timeOfDay='night', weather='overcast', fov=56, pitch=4)
+        turn = dict(start, x=start['x'] - 6.45, z=start['z'] + 4.03)
+        rows = {name: sample((start if 'return' in name else turn).copy())
+                for name in ('first', 'first-return', 'repeat', 'repeat-return')}
+        data = {'start': start, 'results': rows}
+        profile.validate('resume', data)
+        for phase, invalid in [('first', start), ('repeat', dict(heading=0)), ('first-return', turn),
+                               ('repeat-return', dict(weather='clear')), ('first', dict(fov=74)), ('repeat', dict(pitch=18))]:
+            with patch.dict(rows[phase]['end'], invalid), self.assertRaises(ValueError):
+                profile.validate('resume', data)
+
+    def test_poster_and_two_unopened_packs_in_each_mode(self):
+        for name, hour, sky in [('actions', 'night', 'overcast'), ('tuesday-actions', 'morning', 'clear')]:
+            start = dict(walk(profile.porch), timeOfDay=hour, season='Summer', weather=sky, held=None, heard=False)
+            empty = dict(start, heard=True, tearing=None, eating=False, left=0)
+            rows = {'poster': dict(sample(empty.copy()), pose={'tearing': 'Tishka'})}
+            for food in ('stakan', 'lakomka'):
+                for phase, left in [('hold', 4), ('open', 3), ('bite', 2), ('stow', 0)]:
+                    end = dict(empty, held=food if left else None, left=left)
+                    rows[phase + '-' + food] = dict(sample(end), pose=dict(end, eating=phase in ('open', 'bite')))
+            data = {'start': start, 'results': rows}
+            profile.validate(name, data)
+            for point, invalid in [(start, dict(heard=True)), (start, dict(timeOfDay='daytime')),
+                                   (rows['poster']['pose'], dict(tearing=None)), (rows['poster']['end'], dict(heard=False)),
+                                   (rows['hold-stakan']['end'], dict(left=3)), (rows['open-stakan']['pose'], dict(eating=False)),
+                                   (rows['bite-lakomka']['end'], dict(left=3)), (rows['stow-lakomka']['end'], dict(held='lakomka'))]:
+                with patch.dict(point, invalid), self.assertRaises(ValueError):
+                    profile.validate(name, data)
+            del rows['open-lakomka']
+            with self.assertRaises(ValueError):
+                profile.validate(name, data)
+
     def test_swim_needs_shallows_dive_and_dry_land(self):
         start = dict(walk(profile.starts['swim']), wading=False, swimming=False, diving=False, eye=1.77)
         deep = dict(start, swimming=True, z=start['z'] + 12, eye=.34)
