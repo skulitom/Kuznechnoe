@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { digits, makeReady, posedJoints } from './handShape.js'
 import { pieId } from './berryPie.js'
 import { foodModel } from './foodModel.js'
+import { returnKnot } from './returnKnot.js'
 import { mushroomGeometry } from './mushroomModel.js'
 
 const { sin, cos, PI, min, max, sqrt } = Math
@@ -34,8 +35,8 @@ function piece() {
   // Partial turns follow the silhouette of the dress underneath the apron.
   const turn = (tint, profile, depth = 1, half = PI, steps = 18) =>
     paint(new T.LatheGeometry(profile.map(([y, r]) => new T.Vector2(r, y)), steps, -half, 2 * half).scale(1, 1, depth), tint)
-  const ring = (tint, x, y, z, r, width, flat = true) =>
-    paint(new T.TorusGeometry(r, width, 5, 20).rotateX(flat ? PI / 2 : 0).translate(x, y, z), tint)
+  const ring = (tint, x, y, z, r, width, flat = true, steps = 20) =>
+    paint(new T.TorusGeometry(r, width, 5, steps).rotateX(flat ? PI / 2 : 0).translate(x, y, z), tint)
   return { oval, tube, rod, turn, ring, paint, add: g => list.push(g), finish: () => mergeGeometries(list) }
 }
 
@@ -304,12 +305,12 @@ function glass() {
 // Each willow strip passes over the stakes where its neighbour passes under.
 // The origin is the centre of the handle, so the basket swings from her grip.
 function basket() {
-  const { turn, tube, ring, oval, finish } = piece()
-  const edge = 0x985323, wick = 0xe6ad57
+  const { turn, tube, ring, oval, paint, finish } = piece()
+  const edge = 0x985323, wick = 0xe6ad57, stakes = 18
   turn(0x7e431c, [[-.3, 0], [-.3, .108], [-.153, .15], [-.153, .137], [-.267, .1], [-.267, 0]], .83, PI, 16)
   for (let i = 0; i < 6; i++) {
     const y = -.3 + .024 * i, r = .109 + .007 * i
-    const band = turn(i % 2 ? wick : 0xd18c3e, [[y, r], [y + .011, r + .008], [y + .024, r + .007]], .83, PI, 24)
+    const band = turn(i % 2 ? wick : 0xd18c3e, [[y, r], [y + .011, r + .008], [y + .024, r + .007]], .83, PI, stakes)
     const p = band.attributes.position
     for (let k = 0; k < p.count; k++) {
       const scale = (k + i) % 2 ? .98 : 1.025
@@ -317,9 +318,13 @@ function basket() {
     }
     band.computeVertexNormals()
   }
-  ring(edge, 0, -.296, 0, .108, .008).scale(1, 1, .83)
-  ring(edge, 0, -.153, 0, .15, .009).scale(1, 1, .83)
+  ring(edge, 0, -.296, 0, .108, .008, true, stakes).scale(1, 1, .83)
+  ring(edge, 0, -.153, 0, .15, .009, true, stakes).scale(1, 1, .83)
   tube(edge, .011, [0, -.157, -.126], [0, -.042, -.097], [0, 0, 0], [0, -.042, .097], [0, -.157, .126])
+  // The little bow rides with the basket and shares its one draw call.
+  const yarn = (colour, radius, ...path) =>
+    paint(new T.TubeGeometry(new T.CatmullRomCurve3(path.map(vector)), path.length + 1, radius, 3), colour)
+  returnKnot(yarn, 0, -.088, .132, .0012)
   for (const side of sides) oval(leaf, .046 * side, -.223, .013, .08, .04, .091, .28 * side, 6)
   return finish()
 }

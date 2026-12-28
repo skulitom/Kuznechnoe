@@ -196,6 +196,16 @@ test('tea, the hook and the mark follow the actual conversation', t => {
   assert.deepEqual(todo(), ['Follow the quarry mark'])
 })
 
+test('a hook found after an ordinary toast lets a walker choose who to ask', t => {
+  const bag = registered(t), s = { x: 1211, z: 94 }
+  bag.rememberGrandma('tea')
+  bag.buyFood(hookId)
+  const text = () => dayPlan(questBits(s, bag), s, bag, 100).map(goal => goal.text[1])
+  assert.ok(!text().some(line => line.includes('Grandma')), 'no unexplained instruction on pickup')
+  bag.rememberGrandma('show')
+  assert.ok(text().includes('Follow the quarry mark'), 'a spontaneous conversation still works')
+})
+
 test('a single switch is enough to explain the search for the other one', t => {
   const bag = registered(t)
   const s = { x: 427, z: -97, strandA: true }

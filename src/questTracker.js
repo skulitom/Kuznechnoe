@@ -278,15 +278,15 @@ export function dayPlan(bits, s, bag, limit = 2) {
   // Routes can be shared. Conversations with Grandma are personal.
   const visits = bag ? bag.visits : { met: current(met), tea: current(tea), mark: current(mark), inside: current(inside) }
   const ask = knows && visits?.mark && !visits.inside
-  const show = visits?.tea && !visits.mark && (bag ? own(hookId) : current(hook))
+  const heard = visits?.tea && !visits.mark && (!bag || bag.knows('hook-knot'))
+  const show = heard && (bag ? own(hookId) : current(hook))
   const brew = visits?.met && !visits.tea
   if (home) {
     if (ask) add(inside, bench,
       ['На приборе метка 7–20. Бабушка уже видела такую у карьера.',
         'The machine is stamped 7–20. Grandma recognised that mark from the quarry.'])
-    if (show) add(mark, hook, bag && !bag.knows('hook-knot') ? ['На крюке чей-то узелок. Может, бабушка узнает?',
-      'Somebody tied a knot on the hook. Would Grandma recognise it?'] : ['На крюке узелок, о котором говорила бабушка.',
-      'The hook has the knot Grandma described.'])
+    if (show) add(mark, hook, ['Две петельки, как бабушка и говорила. Красная и белая.',
+      'Two loops, just as Grandma said. One red, one cream.'])
     if (brew) add(tea, met, bag?.portions('home-tea') ?
       ['Чай уже у меня. Бабушка ждёт.', 'I have the tea. Grandma is waiting.'] : s?.tea?.breakfast & 1 ?
       ['Бабушка уже налила чай. Возьми стакан со стола и посиди с ней.',
@@ -299,7 +299,7 @@ export function dayPlan(bits, s, bag, limit = 2) {
       'Someone in your group found a map by the old TV across from home. Check there for your own.'] :
       ['В прошлый раз карта лежала у старого телевизора напротив дома.', 'Last time the map was by the old TV across from home.'],
       ['Найти свою карту', 'Find your own map'])
-  if (visits?.tea && !visits.mark && (!bag || bag.knows('hook-knot')) && (bag ? !bag.noted.devices.has(hookId) : !current(hook))) add(hook, tea,
+  if (heard && (bag ? !bag.noted.devices.has(hookId) : !current(hook))) add(hook, tea,
     ['За чаем бабушка рассказала о крюке с её узелком у синего кольца во дворе.',
       'Over tea, Grandma mentioned a hook with her knot on it, near the blue ring in the yard.'])
   const station = area === 'station' || area === 'yard'

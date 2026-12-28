@@ -75,6 +75,8 @@ def tools(p, guest=None, *, pockets=False):
     until(p, 's.strand.opened')
     if pockets:
         until(other, "s.phone.held==='alenka'")
+        assert 'hook-latch' in state(other)['phone']['learned']
+        assert 'hook' not in state(other)['phone']['learned']
     print('Latch open', flush=True)
     go(other, 438, -99, 423, -97.4, -13)
     until(other, "s.strand.target==='anchor'")
@@ -82,6 +84,7 @@ def tools(p, guest=None, *, pockets=False):
     until(other, "Math.hypot(s.x-423,s.z+98.6)<.2 && !s.strand.reeling")
     if pockets:
         until(other, "s.phone.held==='alenka'")
+        assert 'hook' in state(other)['phone']['learned']
     print('Reeled up', flush=True)
     go(p, 423, -90.4, 423, -88.6, 18)
     until(p, "s.strand.target==='fold'")

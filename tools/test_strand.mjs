@@ -133,7 +133,8 @@ test('an explicit selection cancels a pocket shot, and a selected hook still fir
 
 test('the two tools work in either order, only on impact, and the line retracts', () => {
   for (const first of ['wire', 'latch']) {
-    const { s, aim, fire, target, wait } = visit(418, -97)
+    const facts = []
+    const { s, aim, fire, target, wait } = visit(418, -97, { learned: id => facts.push(id) })
     for (const act of [first, first === 'wire' ? 'latch' : 'wire']) {
       const at = act === 'wire' ? strandSites[1] : site(act)
       aim(at, act === 'wire' ? wireId : hookId)
@@ -146,6 +147,7 @@ test('the two tools work in either order, only on impact, and the line retracts'
       wait(45)
       assert.equal(s.cast, null)
       assert.ok(act === 'wire' ? s.strandPower : s.strandLatch)
+      assert.deepEqual(facts.splice(0), [act === 'wire' ? 'wire' : 'hook-latch'])
     }
     assert.equal(s.foldSlide, 1)
     assert.ok(s.foldOpen)
@@ -153,7 +155,8 @@ test('the two tools work in either order, only on impact, and the line retracts'
 })
 
 test('a raised ring reels the walker over the deck, steering releases and power loss drops them', () => {
-  const { s, player, fire, aim, wait, target } = visit()
+  const facts = []
+  const { s, player, fire, aim, wait, target } = visit(438, -99, { learned: id => facts.push(id) })
   aim(site('anchor'), hookId)
   assert.equal(target(), undefined)
   aim(site('wire'), wireId)
@@ -163,6 +166,7 @@ test('a raised ring reels the walker over the deck, steering releases and power 
   aim(site('anchor'), hookId)
   assert.ok(fire(site('anchor')))
   wait(22)
+  assert.deepEqual(facts, ['wire', 'hook'])
   assert.ok(player.reeling && s.x < 438 && s.x > 423 && s.jump > 0)
   player.step(.05, 1, 0, false)
   assert.ok(!player.reeling)

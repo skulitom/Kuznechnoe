@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { gloss, merge, part, solid } from './foodParts.js'
 import { flow } from './liquid.js'
+import { returnKnot } from './returnKnot.js'
 import { blue, red, steel, iron, enamel, brass, copper } from './strandFinish.js'
 
 const { PI, sin, cos } = Math
@@ -9,6 +10,21 @@ const ring = (r, wire, color, n = 24) => part(new T.TorusGeometry(r, wire, 5, n)
 const band = (y, r, wire, color) => ring(r, wire, color).rotateX(PI / 2).translate(0, y, 0)
 const bar = (w, h, d, color) => part(new T.BoxGeometry(w, h, d), color)
 const metres = parts => merge(parts).scale(.001, .001, .001)
+
+// A raised shop number on both castings. Part of the handle, so the
+// tool on the ground, in the hand and under the lens has the same mark.
+function foundryMark() {
+  const pieces = [bar(35, 13, 3, brass).translate(0, 130, 22)]
+  for (const [x, digit] of [[-12, '7'], [-4, '-'], [4, '2'], [12, '0']]) {
+    const glyph = { 7: 'abc', '-': 'g', 2: 'abged', 0: 'abcdef' }[digit]
+    for (const segment of glyph) {
+      const slot = 'abcdefg'.indexOf(segment)
+      const dx = [0, 2.5, 2.5, 0, -2.5, -2.5, 0][slot], dy = [4, 2, -2, -4, -2, 2, 0][slot]
+      pieces.push(bar(dx ? 1.35 : 6, dx ? 5 : 1.35, .8, iron).translate(x + dx, 130 + dy, 23.8))
+    }
+  }
+  return pieces
+}
 
 // Turned profiles are in millimetres. The grip sits 71 mm into the glove.
 function handle(paint, neck) {
@@ -19,6 +35,7 @@ function handle(paint, neck) {
     solid([[136, 16], [138, 19], [neck, 19], [neck, 0]], enamel, 20),
     band(145, 19, 1.5, steel),
     bar(10, 9, 12, steel).translate(-18, 129, 0),
+    ...foundryMark(),
   ]
   for (let i = 0; i < 8; i++)
     parts.push(solid([[0, 18], [1, 19], [10, 19], [11, 18]], i === 1 ? paint : iron, 16).translate(0, 16 + 11 * i, 0))
@@ -108,6 +125,11 @@ function shapes(kind) {
     for (let i = -3; i <= 3; i++)
       body.push(bar(i % 2 ? 4 : 8, 1.8, 1, iron).translate(-17, 199 + i * 9, 50))
   } else {
+    const thread = (colour, radius, ...path) => {
+      const curve = new T.CatmullRomCurve3(path.map(p => new T.Vector3(...p)))
+      body.push(part(new T.TubeGeometry(curve, path.length * 2, radius, 5), colour))
+    }
+    returnKnot(thread, 0, 221, -36, 1, -1)
     body.push(
       solid([[222, 0], [222, 18], [229, 23], [235, 23], [235, 0]], enamel, 20),
       bar(20, 90, 5, steel).translate(0, 187, -30),

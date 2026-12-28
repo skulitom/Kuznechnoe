@@ -49,10 +49,10 @@ function observed(s, bag, keep) {
   note(visits?.tea, 'grandma', 'cups', ['Чай на двоих', 'Tea for two'],
     ['Выпили с бабушкой чаю. На её стакане старый подстаканник.', 'We had tea together. Grandma still uses that old metal glass holder.'])
   note(knows('hook-knot'), 'grandma', 'hook-knot', ['Узелок', 'The knot'],
-    ['Бабушка узнала на крюке у синего кольца во дворе свой узелок.',
-      'Grandma spotted her knot on the hook by the blue ring in the yard.'])
+    ['За чаем речь зашла о возврате. На крюке у синего кольца во дворе бабушкины две петельки.',
+      'We got to talking about returns over tea. Grandma tied two loops on the hook by the blue ring in the yard.'])
   note(visits?.mark, 'grandma', 'thread', ['Знакомая метка', 'A familiar mark'],
-    ['Бабушка узнала метку. Такую же видела у карьера на ящике.', 'Grandma recognised the mark. She saw another one on a box by the quarry.'])
+    ['Бабушка вязала возврат для 7–20. На ящике у карьера видела то же клеймо.', 'Grandma tied up returns for 7–20. She saw the same stamp on a box by the quarry.'])
   note(visits?.inside, 'grandma', 'reverse', ['Домой', 'Home'],
     ['Бабушка помнит, как на 7–20 отмечали обратный путь. На карте появился наш подъезд.', 'Grandma remembers how they marked the return trip at 7–20. Our front steps have a mark of their own.'])
 
@@ -144,11 +144,20 @@ function observed(s, bag, keep) {
       'One flash under the lid and my parcel was ready at another bin. The meter was still at the substation.'])
   note(knows('hook'), hookId, 'hook', ['Синее кольцо', 'Blue ring'],
     ['Крюк зацепился, а подтянуло меня. Кольцо держится крепче, чем кажется.', 'The hook caught and I was the one reeled in. The ring is sturdier than it looks.'])
+  note(knows('hook-latch'), hookId, 'hook-latch', ['Щёлк', 'Click'],
+    ['Крюк дёрнул щеколду наверху. Я остался на месте. Щеколда — нет.',
+      'The hook tugged the latch overhead. I stayed where I was. The latch didn’t.'])
+  note(knows('hook-brace'), hookId, 'hook-brace', ['С плеча', 'Lean on me'],
+    ['Крюк зацепился за подставленное плечо. Подтянуло меня. Хорошо, что товарищ присел.',
+      'The hook caught a shoulder. Good thing my friend crouched and braced. I went sailing over.'])
   note(knows('wire-stamp'), wireId, 'wire-stamp', ['Под катушкой', 'Back of the reel'],
     ['Латунная бирка. В камышах на двух берегах — красные клеммы. Рядом уступы карьера и ящик с часами. В середине опять красный фарфор.',
       'Brass plate. Two red contacts in the reeds on opposite banks. Beside them, a stepped quarry and a box with a clock. The same red porcelain in the middle.'])
   note(knows('wire'), wireId, 'wire', ['Красные клеммы', 'Red terminals'],
     ['Целюсь в одну клемму. Свободный конец провода сам находит вторую.', 'I aim at one terminal. The loose end of the wire finds the other.'])
+  note(knows('wire-survey'), wireId, 'wire-survey', ['На расстоянии', 'Long reach'],
+    ['Ящик на краю карьера щёлкнул, когда провод коснулся красной кнопки. До кнопки ещё идти и идти.',
+      'The box at the quarry clicked when the wire struck the red button. Quite a walk saved.'])
   note(knows('tape'), deckId, 'tape', ['Смена кассеты', 'Tape swap'],
     ['При замене старая кассета возвращается в карман. Музыку слышат все рядом.', 'The old cassette comes back to my pocket. Everyone nearby hears the new one.'])
   note(knows('receiver'), 'backpack', 'receiver', ['На лямке', 'On the strap'],

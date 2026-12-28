@@ -15,6 +15,16 @@ const keys = rows => rows.map(row => row.id)
 const ids = pages => pages.flatMap(page => keys(page.notes))
 const bagFrom = data => pocket(() => {}, () => ({ getItem: () => JSON.stringify(data), setItem() {} }), null)
 
+test('each strand tool describes only the effects of this walker’s successful casts', () => {
+  play('tuesday')
+  const bag = bagFrom({ neural: true })
+  assert.ok(bag.learn('hook-latch') && bag.learn('wire-survey'))
+  assert.deepEqual(keys(fieldNotes({}, bag, 'kryuk')), ['hook-latch'])
+  assert.deepEqual(keys(fieldNotes({}, bag, 'nitka')), ['wire-survey'])
+  assert.ok(bag.learn('hook-brace'))
+  assert.deepEqual(keys(fieldNotes({}, bag, 'kryuk')), ['hook-latch', 'hook-brace'])
+})
+
 test('a saved observation can open a personal sheet offline and reverts to its text when the sheet expires', () => {
   play('tuesday')
   const bag = { linked: true, neural: false, archive: ['slip', 'rock'], hasPaper: id => id === 'fax' }

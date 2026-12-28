@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Group, MeshLambertMaterial, Vector3 } from 'three'
+import { Box3, Color, Group, MeshLambertMaterial, Vector3 } from 'three'
+import { strandModel } from '../src/strandModel.js'
+import { wool } from '../src/returnKnot.js'
 import { catModel } from '../src/catModel.js'
 import { albumCats } from '../src/cats.js'
 import { grandmaStops } from '../src/grandmaPaths.js'
@@ -98,6 +100,25 @@ test('Grandma bends at the waist to stroke Nyusha on her bed and stands back up'
   assert.ok(Math.max(...reach) - Math.min(...reach) > .04)
   assert.ok(heights[0] - heights[12] > .1 && heights[24] - heights[12] > .1)
   assert.equal(hand.geometry, rest.get(hand))
+})
+
+test('the yard hook and basket both carry the two loops with the pale end cut short', () => {
+  const model = grandmaModel(), rest = meshes(model)
+  const willow = meshes(model, { basket: true }).find(m => !rest.includes(m))
+  const hook = strandModel('hook').children[0], point = new Vector3(), tint = new Color()
+  function extent(mesh, thread) {
+    const { color, position } = mesh.geometry.attributes, bounds = new Box3()
+    for (let i = 0; i < color.count; i++) {
+      if (tint.fromBufferAttribute(color, i).getHex() === thread) bounds.expandByPoint(point.fromBufferAttribute(position, i))
+    }
+    return bounds
+  }
+  for (const handle of [hook, willow]) {
+    const [red, pale] = wool.map(thread => extent(handle, thread))
+    assert.ok(red.max.x - red.min.x > .026 && pale.max.x - pale.min.x > .026)
+    assert.ok(red.intersectsBox(pale) && red.min.y < pale.min.y - .009)
+    assert.ok(handle === hook ? red.min.z < -.035 : red.max.z > .132)
+  }
 })
 
 test('the russula leaves the ground in her hand and rides home in the swinging basket', () => {

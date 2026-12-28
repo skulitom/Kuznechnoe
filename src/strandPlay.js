@@ -96,8 +96,11 @@ export function strandPlay({ s, player, learned, eye, friends, sound, reduced, f
     }
     return best
   }
-  function hit(site) {
-    if (site.act === 'rescue') reelBeside(site, s, player, friends().awake ?? [])
+  function hit(site, cast = false) {
+    // A moving shoulder can withdraw and a landing can become occupied
+    // in flight. Only the effect that actually happened goes in the phone.
+    let fact
+    if (site.act === 'rescue' && reelBeside(site, s, player, friends().awake ?? [])) fact = 'hook-brace'
     if (site.act === 'a') s.strandA = true
     if (site.act === 'b') s.strandB = true
     if (site === surveyPoint) s.surveyOn = !s.surveyOn
@@ -108,9 +111,15 @@ export function strandPlay({ s, player, learned, eye, friends, sound, reduced, f
       s.foldOn = !s.foldOn
       if (s.foldOn) folded?.()
     }
-    if (site.act === 'anchor' && (!site.powered || s.strandPower))
-      player.reelTo(site.land, landing(site))
+    if (site.act === 'anchor' && (!site.powered || s.strandPower) &&
+        player.reelTo(site.land, landing(site))) fact = 'hook'
     sync()
+    if (cast) {
+      if (site.act === 'latch') fact = 'hook-latch'
+      if (site === surveyPoint) fact = 'wire-survey'
+      if (site.act === 'wire' || site.act === 'span') fact = 'wire'
+      if (fact) learned?.(fact)
+    }
     if (site === button || site === surveyPoint) sound('upend', site)
     else if (arched(site) || site.act === 'anchor') sound('membrane', site, .65)
     else sound('clunk', site, .7)
@@ -163,10 +172,7 @@ export function strandPlay({ s, player, learned, eye, friends, sound, reduced, f
     shot.age += dt
     const elapsed = shot.age - duration, hold = edge ? 1.2 : .24
     if (before < duration && elapsed >= 0) {
-      if (site) {
-        hit(site)
-        learned?.(kind)
-      }
+      if (site) hit(site, true)
       else if (edge) sound('membrane', shot.to)
       else sound('clunk', shot.to, .24)
     }

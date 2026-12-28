@@ -88,7 +88,8 @@ test('aim and fire at a friend away from the fixed rings, with a clear shot and 
   for (const withdraw of [false, true]) {
     const { s, p, other } = field()
     const group = { awake: [other], others: [other], moved() {} }
-    const game = strandPlay({ s, player: p, friends: () => group, sound() {},
+    const facts = []
+    const game = strandPlay({ s, player: p, friends: () => group, sound() {}, learned: id => facts.push(id),
       eye: () => p.surface(s.x, s.z) + eyeHeight(s) + s.jump })
     const clear = p.snowBlocked
     p.snowBlocked = (x, y, z) => z < -4 && z > -5
@@ -103,6 +104,7 @@ test('aim and fire at a friend away from the fixed rings, with a clear shot and 
       game.step(.05)
       p.step(.05, 0, 0, false, undefined, false, group.others)
     }
+    assert.deepEqual(facts, withdraw ? [] : ['hook-brace'])
     assert.equal(!!s.stuck, withdraw)
     assert.equal(s.z < -12, !withdraw)
     assert.ok(!p.reeling && !s.cast)

@@ -436,8 +436,12 @@ always work. A missed experiment can wait for any later Tuesday.
 ### What Grandma recognises
 
 **Optional.** An ordinary first breakfast earns a toast. Raise a glass again after registering
-with the service and she remembers her knot on the hook by the blue ring. Only hearing this
-earns the lead. Show her a device and she recognises the mark on a box by the quarry. Once the
+with the service and the conversation turns to returns. She used to tie up the returned tools.
+She remembers two loops on the hook by the blue ring. Only hearing this earns the lead.
+If the player finds the hook first they can still show it to her unprompted. Look at the back
+of the reel. Two loops of wool, the pale end cut short. Find the same knot on her mushroom basket.
+The shop number is cast into both tools just above the grip. Show her a device and she
+recognises that number from a box by the quarry. Once the
 player knows the mark or has linked up, a workshop discovery lets them ask about 7–20. She shows how the way home was marked.
 The front door becomes a map stop.
 

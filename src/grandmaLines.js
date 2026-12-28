@@ -39,8 +39,8 @@ export function breakfastCue(s, bag) {
 
 export const grandmaLines = {
   askKettle: ['Поставь чайник, а? И свой стакан принеси.', 'Put the kettle on, would you? Bring your glass.'],
-  askHook: ['У синего кольца во дворе крюк с моим узелком. Покажешь?', 'There’s a hook by the blue ring in the yard. My knot’s on it. Show me?'],
-  askQuarry: ['У карьера на ящике такая же метка. Семь-двадцать.', 'Same mark on a box by the quarry. Seven-twenty.'],
+  askHook: ['Вернулось, говоришь? На крюке у синего кольца во дворе две петельки мои.', 'Came back, did it? See that hook by the blue ring in the yard? My two loops.'],
+  askQuarry: ['Семь-двадцать. Я им возврат вязала. На ящике у карьера такое же клеймо.', 'Seven-twenty. I used to tie up their returns. Same stamp on the box by the quarry.'],
   wave: ['А, вот и ты!', 'Ah, there you are!'],
   help: ['Дай-ка я перевяжу. Вот так. Не туго?', 'Let me bandage that. There. Too tight?'],
   toast: ['Ну, за здоровье!', 'To your health!'],

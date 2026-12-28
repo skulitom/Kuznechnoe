@@ -40,7 +40,8 @@ test('a wire shot from the lookout and a walk down to reset it by hand', () => {
   player.reset()
   player.step(.05, 0, 0, false)
   const eye = () => player.surface(s.x, s.z) + s.jump + eyeHeight(s)
-  const game = strandPlay({ s, player, eye, friends: () => ({ others: [], moved() {} }), sound() {} })
+  const facts = []
+  const game = strandPlay({ s, player, eye, learned: id => facts.push(id), friends: () => ({ others: [], moved() {} }), sound() {} })
   const distance = () => Math.hypot(s.x - x, s.z - z)
   s.pitch = Math.atan2(eye() - y, distance())
   assert.equal(game.target(), undefined)
@@ -52,12 +53,14 @@ test('a wire shot from the lookout and a walk down to reset it by hand', () => {
   assert.ok(!s.surveyOn)
   for (let i = 0; i < 25; i++) game.step(.05)
   assert.ok(s.surveyOn)
+  assert.deepEqual(facts.splice(0), ['wire-survey'])
   s.food = undefined
   for (let i = 0; i < 120 && distance() > 1.2; i++) player.step(.035, 0, -1, false)
   assert.ok(distance() <= 1.2 && !surveyBlocks(s.x, s.z))
   s.pitch = Math.atan2(eye() - y, distance())
   assert.ok(game.fire(surveyPoint))
   assert.equal(s.surveyOn, false)
+  assert.deepEqual(facts, [], 'turning it off by hand teaches no wire use')
 })
 
 test('a pulse lifts the samples, a held switch keeps them up and the porcelain aligns with the target', () => {
