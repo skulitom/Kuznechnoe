@@ -1118,7 +1118,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // A software desktop can prepare the flat at the first step too,
     // without drawing the whole street behind the aerial picture.
     const flatStart = warmDesktop ? first : start
-    if (warmDesktop) prepareLamps(climate)
+    if (software) prepareLamps(climate)
     if (warmMist) await gatherMist.prepare()
     // A direct walk link can bypass all the time normally available to
     // furnish on approach. On a roomy software desktop, stage the fixed
@@ -1130,7 +1130,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     const indoors = small ? nearby.filter(inSight) : later.map(madeLater)
     // A turn on the staircase can reveal the flat before a background
     // upload finishes, even when the walk began out on the street.
-    const { home, here } = flatAtStart(indoors, updateStairs.furnish, !coarse || waking)
+    // Even with touch controls a software driver can take several
+    // seconds on the first view through the door. Only use a flat
+    // already selected by the distance and memory checks above.
+    const { home, here } = flatAtStart(indoors, updateStairs.furnish, !coarse || software || waking)
     // Start decoding the portraits while the room builders run. Taking
     // the first generator step immediately would skip still-loading images.
     const posters = here && showActivities.preparePosters(here, s, !coarse)
@@ -1177,7 +1180,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // Canvas paint runs on the same device as software WebGL. Finish
     // queued sheets while loading instead of competing with a walk.
     if (software) for (const strokes of unpainted()) await inTurns(strokes, rest, 8)
-    firstTurn = firstRoom || warmDesktop && s.mode === 'walk' && !s.target
+    firstTurn = firstRoom || software && s.mode === 'walk' && !s.target
     if (software || !coarse || firstRoom) {
       if (!small) await inTurns(sendBuffers(renderer, camera, streets), rest, 8)
       const samples = warmDesktop ? firstDraws(renderer, scene, known) : []
