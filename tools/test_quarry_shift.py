@@ -10,6 +10,7 @@ from test_strand import browser, errors, go, state, take, until, visit
 def works(p, action, kind):
     take(p, action)
     p.wait_for_selector(f'dialog[open] [data-works="{kind}"]')
+    until(p, '!s.mouseLocked')
 
 
 def read_sheet(p, item):

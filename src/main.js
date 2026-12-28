@@ -2771,7 +2771,7 @@ function collectionAvailable() {
 }
 
 function stationDesk(what) {
-  openRailway({ s, bag, what, modal, dialog, icon, receivePaper,
+  openRailway({ s, bag, what, modal, dialog: walkDialog, icon, receivePaper,
     sound: id => ambience.forage(id, what), blocked: () => turningDay || friends.waiting })
 }
 
@@ -2825,7 +2825,7 @@ function travelPaperAction(id) {
       if (!label) return
       const blocked = returnBlocked('freight')
       const title = tr('Обратная тара', 'Returnable packaging')
-      dialog(`<section class="collectionPanel slipPrinter"><h2>${title}</h2>${label}</section>`, 'collection')
+      walkDialog(`<section class="collectionPanel slipPrinter"><h2>${title}</h2>${label}</section>`, 'collection')
       modal.setAttribute('aria-label', title)
       const board = modal.querySelector('[data-freight-ride]')
       board.onclick = () => {
@@ -2842,7 +2842,7 @@ function checkPostmarks(bin) {
     !s.seat && tosses.opening() === bin
   if (!valid()) return modal.close()
   openPostmarks({
-    bag, icon, modal, dialog, valid, bins: collectionBins, sound: id => ambience.forage(id, bin),
+    bag, icon, modal, dialog: walkDialog, valid, bins: collectionBins, sound: id => ambience.forage(id, bin),
     onMatch() {
       if (!valid() || !bag.matchPostmarks()) return false
       dirty = true
@@ -2955,7 +2955,7 @@ function useFeeder(what) {
   const sound = id => ambience.forage(id, feederAt, .55)
   if (what === 'connect') connectFeeder()
   else sound('clink')
-  syncRelay = openRelay({ s, bag, modal, dialog, sound,
+  syncRelay = openRelay({ s, bag, modal, dialog: walkDialog, sound,
     valid: () => !turningDay && !friends.waiting && !!feederTarget(s, walkEye()),
     connect: connectFeeder,
     ground: () => aid?.applyEffect('grounded'),
@@ -2997,7 +2997,7 @@ function openWorks(kind, at) {
     dirty = true
   }
   ambience.forage(kind === 'scale' ? 'clunk' : 'rustle', at, .7)
-  dialog('<div class="worksPage"></div>', 'quarryWorks')
+  walkDialog('<div class="worksPage"></div>', 'quarryWorks')
   const page = modal.querySelector('.worksPage')
   const spare = () => kind === 'scale' && s.sharedJournal && spareJaw(bits, friends.others)
   function render() {
