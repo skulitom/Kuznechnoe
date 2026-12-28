@@ -1242,7 +1242,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
       modal.close()
     }
   }
-  function acceptLink() {
+  function acceptLink(confirmed = false) {
     if (!world || !location.hash.startsWith('#together=')) return false
     const token = readInvite(location.hash), code = token?.ticket
     if (code && (gameOfCode(code) !== game || token.crew !== crew) && !party.active) {
@@ -1255,6 +1255,11 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     if (!party.active) {
       guestCode = code || ''
       mode = code ? 'idle' : 'invalid'
+      if (confirmed && token && !privateCopy) {
+        begin(token.code)
+        if (!gate && mode !== 'connected') open()
+        return true
+      }
     }
     open()
     return true

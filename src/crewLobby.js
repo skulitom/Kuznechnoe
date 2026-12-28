@@ -2,7 +2,7 @@ import { ArrowLeft, Check, Copy, Pencil, RefreshCw, UserRoundPlus, UsersRound } 
 import { crew, discarded, discardStory, gameLink } from './gameMode.js'
 import { crewStartKey, readInvite } from './crewSave.js'
 import { keepGroup, lastLobby } from './resume.js'
-import { loadWalkPeer, networkNotice, partyErrors, wireInvite } from './partyInvite.js'
+import { inviteNotice, loadWalkPeer, networkNotice, partyErrors, wireInvite } from './partyInvite.js'
 import { walkParty } from './walkParty.js'
 import { lobbySeats } from './lobbySeats.js'
 import { markerColor, partySize } from './partyPlayers.js'
@@ -14,7 +14,7 @@ import { lakeside } from './menuLandscape.js'
 import './crewLobby.css'
 
 // The player has chosen a shared save, but no part of its world is needed
-// yet. Only a local host action or a resumed seat may connect immediately.
+// yet. Only a local host/join action or a resumed seat can connect immediately.
 export function crewLobby({ app, icon, start }) {
   if (!crew || window.localViews?.length || start === 'solo') return
   const invite = location.hash.startsWith('#together=') && readInvite(location.hash)
@@ -136,8 +136,7 @@ export function crewLobby({ app, icon, start }) {
     const everyone = seats.ready && count >= seats.size && others.every(p => p[2])
     const loaded = seats.percent === 100 && others.every(p => p[1] === 100)
     const message = error || (waiting
-      ? tr('Вас пригласили играть вместе. Входите, только если доверяете ведущему. При прямом подключении друзья могут видеть IP-адреса друг друга.',
-        'You’re invited to play together. Only join a host you trust. Friends on a direct connection can see each other’s IP addresses.')
+      ? inviteNotice()
       : mode === 'returning' ? tr('Восстанавливаем связь…', 'Reconnecting…')
       : mode === 'connecting' ? tr('Подключаемся…', 'Connecting…')
       : everyone && loaded ? tr('Начинаем вместе…', 'Starting together…')
@@ -246,7 +245,7 @@ export function crewLobby({ app, icon, start }) {
   if (back) {
     if (host) seats.plan(back.waiting)
     party.start(back.code, back)
-  } else if (host) connect()
+  } else if (host || start === 'join') connect()
   return {
     party, status, sync, loading,
     get open() { return seats.open },

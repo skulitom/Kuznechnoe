@@ -103,6 +103,55 @@
 }
 #mainMenu .menuActions button.primary svg:first-child { fill: currentColor }
 #mainMenu .menuActions button.primary:hover { background: #ffe2a6 }
+.coopActions { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 5px }
+#mainMenu .coopActions button { padding: 11px 12px; gap: 9px; min-width: 0; font-size: clamp(16px, 1.2vw, 20px) }
+#mainMenu .coopActions button small { font-size: 12px }
+#mainMenu .coopActions svg:last-child { display: none }
+#mainMenu .coopActions #menuJoin { box-shadow: inset 0 0 0 1px #ffefce38 }
+#mainMenu .coopActions #menuJoin > svg { color: #ffcf78 }
+@media (max-width: 1300px) {
+  #mainMenu .coopActions button { padding-inline: 10px; gap: 7px }
+  #mainMenu .coopActions button > svg { width: 18px }
+}
+@media (max-width: 375px) {
+  #mainMenu .coopActions button > svg { display: none }
+  #mainMenu .coopActions button small { font-size: 11px }
+}
+.joinPage { width: min(100%, 438px) }
+.joinPage #menuBack { float: none; margin-bottom: 26px }
+#joinTitle { font-size: clamp(36px, 6vw, 74px); letter-spacing: -.055em; line-height: 1.08; margin: 0 0 22px }
+#joinFriend {
+  display: grid;
+  padding: clamp(15px, 3vw, 23px);
+  border-radius: 20px;
+  background: #0b2630ee;
+  border: 1px solid #e5f1e333;
+  box-shadow: 0 18px 48px #07182044;
+}
+#joinFriend label { font-size: 14px; font-weight: 600; margin-bottom: 8px }
+.joinField { display: flex; gap: 6px; min-width: 0 }
+#joinFriend input, #joinFriend button {
+  border-radius: 10px;
+  padding-inline: 12px;
+  min-height: 46px;
+}
+#joinFriend input {
+  color: inherit;
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+  background: #081e26;
+  border: 1px solid #e5f1e338;
+}
+#joinFriend input::placeholder { color: #a5babb }
+#joinFriend input[aria-invalid=true] { border-color: #f0967b }
+#pasteInvite { background: #35545b; color: #fff6df; font-size: 13px; gap: 5px }
+#joinTarget { display: flex; align-items: center; gap: 7px; font-size: 13px; margin: 8px 0 19px; color: #bdd0cf }
+#joinTarget.valid { color: #96edc6 }
+#joinTarget.problem { color: #ffc0ae }
+#joinFriend p { font-size: 13px; line-height: 1.48; margin: 16px 0; color: #c6d8d5 }
+#mainMenu #acceptInvite { background: #ffcf78; color: #102a34; font-weight: 720; gap: 10px; min-height: 50px }
+#mainMenu #acceptInvite:is(:hover,:focus-visible) { background: #ffe2a6 }
 #mainMenu :is(.resumeWalk, .resumeGame) { margin-bottom: 20px }
 #mainMenu .resumeWalk span { flex: 1; display: flex; align-items: center; justify-content: space-between }
 #mainMenu .resumeWalk small { margin: 0; padding: 3px 7px; border: 1px solid #102c3555; border-radius: 5px }
@@ -163,10 +212,11 @@
   #mainMenu :is(.resumeWalk, .resumeGame) { margin-bottom: 12px }
 }
 @media (max-height: 460px) and (orientation: landscape) {
-  /* Pair Load and Start together so the bottom row stays on screen with a save. */
+  /* Keep the two co-op actions side by side even with a saved story. */
   #mainMenu .menuActions, #mainMenu .menuTools { width: min(100%, 420px) }
   #mainMenu .menuActions:has(#menuTogether) { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  #menuContinue, #menuNewGame { grid-column: 1 / -1 }
+  #menuContinue, .coopActions { grid-column: 1 / -1 }
+  #mainMenu .coopActions button small { display: none }
   #mainMenu .menuActions:has(#menuSave) { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   #mainMenu .menuActions:has(#menuSave) #menuNewGame { grid-column: auto }
   #mainMenu .menuActions:has(#menuSave) button:not(#menuContinue) { padding-inline: 10px; gap: 7px; font-size: 15px }
@@ -176,6 +226,14 @@
   #frontTitle { margin-block: 0 10px }
   #mainMenu .freeWalk small { display: none }
   #mainMenu .menuBody { align-items: center }
+  .joinPage { display: grid; grid-template-columns: minmax(128px, 1fr) minmax(310px, 1.8fr); width: min(100%, 800px); gap: 12px }
+  .joinPage #menuBack { margin: 0; justify-self: start }
+  #joinTitle { grid-column: 1; align-self: center; font-size: clamp(34px, 6vw, 48px) }
+  #joinFriend { grid-row: 1 / 3; grid-column: 2; padding: 12px }
+  #joinFriend button, #joinFriend input { min-height: 38px }
+  #mainMenu #acceptInvite { min-height: 40px }
+  #joinFriend p, #joinTarget { font-size: 12px; margin: 6px 0 9px }
+  #joinFriend label { margin-bottom: 4px }
 }
 @media (max-height: 350px) and (orientation: landscape) {
   #mainMenu .menuBody { padding-block: 9px }

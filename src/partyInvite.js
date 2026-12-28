@@ -13,6 +13,11 @@ export async function loadWalkPeer() {
   return (id, pass, lead) => walkPeer(Peer, id, pass, { page, ...lead })
 }
 
+export const inviteNotice = () => tr(
+  'Входите, только если доверяете ведущему. При прямом подключении друзья могут видеть IP-адреса друг друга.',
+  'Only join a host you trust. Friends on a direct connection can see each other’s IP addresses.',
+)
+
 export const networkNotice = () => tr(
   'Друзья находят друг друга через PeerJS, HiveMQ и EMQX и играют напрямую, поэтому могут видеть IP-адреса друг друга. Если сети не дают соединиться напрямую, игра идёт через HiveMQ или EMQX в зашифрованном виде. Приглашайте только тех, кому доверяете.',
   'Friends find each other through PeerJS, HiveMQ and EMQX and play over a direct link, so they may see each other’s IP addresses. If your networks allow no direct link, play goes through HiveMQ or EMQX, encrypted. Invite only people you trust.',

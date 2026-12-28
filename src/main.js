@@ -6306,7 +6306,8 @@ async function start(resumeView, intent, lobby) {
   } else if (!resumeView) {
     // An invitation is answered in bed, too.
     if (onFoot() && !location.hash.startsWith('#walk=')) inOwnBed(!location.hash && !hadGroup())
-    openLocation()
+    // A title-screen join to an ordinary walk connects after the first frame.
+    if (intent !== 'join') openLocation()
     // An incomplete walk link or a point outside town left us above the
     // landscape. The story has no aerial controls to start a walk from here.
     if (onFoot() && s.mode === 'aerial') inOwnBed(true)
@@ -6844,6 +6845,7 @@ async function start(resumeView, intent, lobby) {
   closeTips()
   friends.loaded()
   el('loading').remove()
+  if (!lobby && intent === 'join') friends.acceptLink(true)
   freezes.ready(world?.software)
   if (primed) {
     waking = false
@@ -6860,7 +6862,7 @@ function begin(interrupted) {
   if (interrupted?.sky) Object.assign(s, interrupted.sky)
   reduced = quietUI()
   el('app').classList.toggle('quietCues', tuning.calm)
-  const intent = crew && takeStart()
+  const intent = takeStart()
   const lobby = crewLobby({ app: el('app'), icon, start: intent })
   closeTips = lobby ? () => {} : tipReader(el('tip'))
   start(interrupted?.view, intent, lobby).catch(e => failed(e, lobby))

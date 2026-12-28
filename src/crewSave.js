@@ -1,4 +1,4 @@
-import { crew, crewAt, gameLink, ownKey, storyKey } from './gameMode.js'
+import { crew, crewAt, game, gameLink, gameOfCode, ownKey, storyKey } from './gameMode.js'
 import { clues, previousDiscoveries, questMask } from './questTracker.js'
 import { invitation } from './walkParty.js'
 
@@ -11,6 +11,19 @@ export function readInvite(text) {
   const id = crewAt({ hash: '#together=' + ticket })
   const pass = invitation(id ? ticket.split('~')[0] : ticket)
   return pass && { ...pass, crew: id, ticket }
+}
+
+// Join was pressed on our own title screen. Use only the invitation,
+// never the address it was copied from. Keep the key out of the query.
+export function joinInvite(text, browser = window) {
+  const token = readInvite(text)
+  if (!token) return false
+  const url = new URL(gameLink(gameOfCode(token.code), 'together=' + token.ticket, browser.location.href))
+  // Even a first visit to Explore needs a navigation, not just a new hash.
+  url.searchParams.set('play', '1')
+  try { browser.sessionStorage.setItem(crewStartKey, 'join.' + token.ticket) } catch { /* Confirm on arrival. */ }
+  browser.location.assign(url.href)
+  return true
 }
 
 export function hosted(browser = window) {
@@ -48,6 +61,11 @@ export function takeStart(browser = window) {
   try {
     const intent = browser.sessionStorage.getItem(crewStartKey)
     browser.sessionStorage.removeItem(crewStartKey)
+    if (intent?.startsWith('join.')) {
+      const hash = browser.location.hash
+      const invite = hash === '#together=' + intent.slice(5) && readInvite(hash)
+      return invite && invite.crew === crew && gameOfCode(invite.code) === game ? 'join' : false
+    }
     if (!crew || browser.location.hash) return false
     if (intent === 'host.' + crew) return 'host'
     return intent === 'solo.' + crew && 'solo'

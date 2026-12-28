@@ -1,5 +1,6 @@
-import { ArrowLeft, ChevronRight, FolderOpen, Globe, MessagesSquare, Play, Plus, Save, Settings, Trees, UserRound, UsersRound } from 'lucide'
+import { ArrowLeft, ChevronRight, FolderOpen, Globe, Link2, MessagesSquare, Play, Plus, Save, Settings, Trees, UserRound, UsersRound } from 'lucide'
 import { openCrew } from './crewSave.js'
+import { menuJoin } from './menuJoin.js'
 import { crew, enterGame, game, gameLink } from './gameMode.js'
 import { toggleLanguage, tr } from './language.js'
 import { menuSaves, saveClock } from './menuSaves.js'
@@ -35,10 +36,15 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
   const interrupted = paused ? null : resumeGame()
   const active = paused || interrupted ? game : null
   const inStory = active === 'tuesday'
-  let saves, current, listing = false, deletedOriginal = false
+  let saves, current, listing = false, joining = false, deletedOriginal = false
   const button = (id, shape, label, note, attrs = '', end = ChevronRight) =>
     `<button id="${id}" ${attrs}>${icon(shape, 22)}<span>${label}${note ? '<small>' + note + '</small>' : ''}</span>${icon(end, 17)}</button>`
   function draw() {
+    if (joining) {
+      menuJoin(body, icon)
+      menu.scrollTop = 0
+      return
+    }
     saves = menuSaves()
     current = inStory ? saves.find(row => row.id === crew) : saves[0]
     const showContinue = inStory ? paused : !!current
@@ -70,7 +76,10 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
           ${paused && inStory ? button('menuSave', Save, tr('Сохранить игру', 'Save game'), '', 'aria-haspopup="dialog"') : ''}
           ${button('menuNewGame', current || active ? Plus : Play, tr('Новая игра', 'New game'), current || inStory ? '' : tr('В одиночку', 'Solo story'))}
           ${button('menuLoad', FolderOpen, tr('Загрузить игру', 'Load game'), '', saves.length ? '' : 'disabled')}
-          ${multiplayer ? button('menuTogether', UsersRound, tr('Начать вместе', 'Start together'), tr('Лобби на 2–4 игроков', 'Lobby for 2–4 players')) : ''}
+          ${multiplayer ? `<div class="coopActions">
+            ${button('menuTogether', UsersRound, tr('Начать вместе', 'Start together'), tr('Лобби на 2–4 игроков', 'Lobby for 2–4 players'))}
+            ${button('menuJoin', Link2, tr('Войти', 'Join'), tr('Ссылка или код', 'Link or code'))}
+          </div>` : ''}
         </div>
         ${active === 'explore' ? '' : '<div class="menuActions freeWalk">' + button('menuExplore', Trees, tr('Просто гулять', 'Explore'), tr('Свободная прогулка', 'Free roam')) + '</div>'}`}
       <div class="menuTools">
@@ -127,9 +136,13 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
       })
       case 'menuNewGame': return saves.length || inStory || deletedOriginal || crew ? openCrew() : launch('tuesday')
       case 'menuTogether': return openCrew(null, true)
+      case 'menuJoin':
+        joining = true
+        draw()
+        return
       case 'menuExplore': return launch('explore')
       case 'menuLoad': return list(true)
-      case 'menuBack': return list(false)
+      case 'menuBack': return back()
       case 'menuSettings': return settings()
       case 'pauseDialogue': return dialogue.read()
       case 'menuLanguage':
@@ -140,7 +153,11 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
     }
   }
   function back() {
-    if (listing) list(false)
+    if (joining) {
+      joining = false
+      draw()
+      menu.querySelector('#menuJoin').focus()
+    } else if (listing) list(false)
     else if (paused) launch(game)
   }
   menu.onkeydown = e => {
@@ -149,7 +166,7 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
       if (!e.repeat) back()
       return
     }
-    if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return
+    if (joining || !['ArrowDown', 'ArrowUp'].includes(e.key)) return
     e.preventDefault()
     const choices = [...menu.querySelectorAll('button:not(:disabled)')]
     const i = choices.indexOf(document.activeElement)
@@ -157,5 +174,5 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
   }
   draw()
   menu.querySelector('.menuActions button').focus({ preventScroll: true })
-  return { back, get depth() { return listing ? 2 : 1 } }
+  return { back, get depth() { return listing || joining ? 2 : 1 } }
 }

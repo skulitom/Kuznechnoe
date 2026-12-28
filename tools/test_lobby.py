@@ -86,6 +86,33 @@ def exercise(browser, play):
     host.click('[data-size="2"]')
     host.click('#readyWalk')
 
+    if not play:
+        # A pasted invite is a deliberate Join action. Opening a friend's
+        # link directly (below) must still wait for consent.
+        joiner = visit('?lang=en', phone=True)
+        joiner.click('#menuJoin')
+        joiner.fill('#joinCode', 'K2-incomplete')
+        joiner.click('#acceptInvite')
+        assert joiner.get_attribute('#joinCode', 'aria-invalid') == 'true'
+        joiner.keyboard.press('Escape')
+        assert joiner.evaluate("document.activeElement.id === 'menuJoin'")
+        joiner.keyboard.press('Enter')
+        ticket = urlsplit(link).fragment.split('=')[1]
+        joiner.fill('#joinCode', 'K1-' + ticket[3:].split('~')[0])
+        assert 'Explore' in joiner.inner_text('#joinTarget')
+        joiner.fill('#joinCode', ticket)
+        assert 'Tuesday Again' in joiner.inner_text('#joinTarget')
+        joiner.fill('#joinName', 'Alex')
+        assert not host.locator('.lobbySeat[data-slot]').count()
+        joiner.keyboard.press('Enter')
+        host.wait_for_selector('.lobbySeat[data-slot="1"]:has-text("Alex")')
+        assert not urlsplit(joiner.url).fragment
+        joiner.click('#leaveWalk')
+        joiner.wait_for_selector('#mainMenu')
+        joiner.close()
+        host.wait_for_selector('.lobbySeat.vacant')
+        print('Pasting a code on the title screen joined the right lobby in one step.')
+
     guest = visit('#' + urlsplit(link).fragment, phone=True)
     guest.wait_for_selector('#crewLobby #joinWalk')
     assert not host.locator('.lobbySeat[data-slot]').count()

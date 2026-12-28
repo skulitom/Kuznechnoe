@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test, { afterEach } from 'node:test'
 import { loadPreferences, savePreference } from '../src/conditions.js'
 import { savedStoryWatch, storyClock } from '../src/storyClock.js'
-import { crewCalendar, discoveryLog, hosted, openCrew, readInvite, recordCrew, takeStart } from '../src/crewSave.js'
+import { crewCalendar, discoveryLog, hosted, joinInvite, openCrew, readInvite, recordCrew, takeStart } from '../src/crewSave.js'
 import { crewAt, gameAt, gameLink, ownKey, play } from '../src/gameMode.js'
 import { questMask } from '../src/questTracker.js'
 import { inviteText } from '../src/walkParty.js'
@@ -107,6 +107,36 @@ test('a fresh invite selects its own save even when the recipient has another on
     assert.equal(crewAt({ search: '?crew=' + one, hash: '#together=' + old }), '')
   }
   for (const bad of [code + '~abc', ticket + '~' + one, ticket.replace('K2', 'K1')]) assert.equal(readInvite(bad), null)
+})
+
+test('a pasted invitation opens our own copy and only confirms that exact invitation once', () => {
+  for (const ticket of [code, code + '~' + one, code.replace('K2', 'K1')]) {
+    const b = visitor()
+    assert.equal(joinInvite(' https://elsewhere.test/foo#together=' + ticket + ' ', b), true)
+    assert.equal(b.location.origin + b.location.pathname, 'https://example.test/Kuznechnoe/')
+    assert.equal(b.location.hash, '#together=' + ticket)
+    assert.equal(b.location.searchParams.get('play'), '1')
+    assert.equal(b.location.searchParams.get('lang'), 'en')
+    assert.ok(!b.location.search.includes(ticket))
+    play(gameAt(b.location), crewAt(b.location))
+    assert.equal(takeStart(b), 'join')
+    assert.equal(takeStart(b), false)
+    joinInvite(ticket, b)
+    b.location.hash = b.location.hash.replace('aaaa', 'bbbb')
+    assert.equal(takeStart(b), false)
+    b.location.hash = 'together=' + ticket
+    assert.equal(takeStart(b), false)
+  }
+})
+
+test('incomplete or unconfirmed invitations never connect automatically', () => {
+  const b = visitor()
+  assert.equal(joinInvite(code + '~not-a-save', b), false)
+  assert.equal(b.location.href, site)
+  b.sessionStorage.setItem = () => { throw new Error('blocked') }
+  assert.ok(joinInvite(code + '~' + two, b))
+  play(gameAt(b.location), crewAt(b.location))
+  assert.equal(takeStart(b), false)
 })
 
 test('only a local choice can start hosting, once and for the matching save', () => {
