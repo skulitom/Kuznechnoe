@@ -3524,7 +3524,7 @@ function interact(expected, picked) {
     prompt.clear()
     friends.moved(true)
   } else if (kind === 'samovar') {
-    if (turningDay || friends.waiting || !samovar.use(prompt.shown)) return
+    if (turningDay || friends.waiting || !samovar.use(picked ?? prompt.shown)) return
     reachOut()
     prompt.clear()
     friends.moved(true)
@@ -3780,6 +3780,10 @@ function takeFind({ id, day }, origin) {
   take(id, { [id]: 1 }, origin)
 }
 function actionLabel(here, menu = false) {
+  if (here.kind === 'samovar') {
+    const item = here.act === 'thermos' ? 'thermos' : ['fill', 'heat'].includes(here.act) ? 'flask' : undefined
+    return [samovarLabel(here.act), Coffee, { item }]
+  }
   if (here.sheet) return [sheetLabel(here), here.intent === 'inspect' ? ScanSearch : NotebookPen, { item: here.sheet }]
   if (here.kind === 'pal') return palLabel(here, friends.nameOf)
   if (here.kind === 'cat' || here.kind === 'animal') return animalLabel(here)
@@ -3922,9 +3926,8 @@ function syncDoor() {
     showOffer(name, NotebookPen)
   } else if (is('direct')) {
     showOffer(directLabel(here.act), here.act === 'answer' ? Phone : PhoneOff)
-  } else if (is('samovar') || is('teaLift')) {
-    const name = is('teaLift') ? teaLiftLabel(here.act) : samovarLabel(here.act)
-    showOffer(name, Coffee, { item: here.act === 'thermos' ? 'thermos' : undefined })
+  } else if (is('teaLift')) {
+    showOffer(teaLiftLabel(here.act), Coffee)
   } else if (is('stride')) {
     showOffer(strideLabel(here.metres), Footprints, { item: 'lens' })
   } else if (is('roomReply')) {

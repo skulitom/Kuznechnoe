@@ -4,6 +4,7 @@ import { needsTea, refillTea } from './flask.js'
 import { food, mealTime } from './foodPlan.js'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
+import { choices, resolveChoice } from './offers.js'
 import { onSamovarSide, samovarStamp, samovarTap, samovarTarget } from './samovarPlan.js'
 
 const words = {
@@ -18,17 +19,22 @@ export const samovarLabel = act => tr(...words[act])
 // The glass is always there for a quick drink. The beach thermos is
 // for sharing. The crafted flask keeps its own supply of drinking water.
 function order(s, bag, what) {
-  if (!s.samovarHot) return 'turn'
-  if (what === 'glass') return 'drink'
-  // Holding the thermos chooses it first. In a pocket it can wait until
-  // the trail flask is hot and full.
+  if (!s.samovarHot) return ['turn']
+  if (what === 'glass') return ['drink']
+  // A quick tap favours the flask unless the thermos is in hand. Both
+  // containers can be reached directly without changing that hand.
+  const actions = []
   const capacity = bag.craftGrade('flask')
-  if (capacity && s.food !== 'thermos') {
+  if (capacity) {
     const water = bag.flask
-    if (water?.kind === 'cool') return 'heat'
-    if (!water || water.left < capacity) return 'fill'
+    if (water?.kind === 'cool') actions.push('heat')
+    else if (!water || water.left < capacity) actions.push('fill')
   }
-  return needsTea(s, bag) ? 'thermos' : 'drink'
+  if (needsTea(s, bag)) {
+    if (s.food === 'thermos') actions.unshift('thermos')
+    else actions.push('thermos')
+  }
+  return actions.length ? actions : ['drink']
 }
 
 export function samovarPlay({ s, bag, eye, offBy, sound }) {
@@ -36,14 +42,14 @@ export function samovarPlay({ s, bag, eye, offBy, sound }) {
   function target() {
     if (!s.thermal || s.offer || s.fling < Infinity || s.food && s.mealAge < mealTime[food(s.food)?.way]) return
     const part = samovarTarget(s, eye, offBy)
-    if (part) return { ...part, act: order(s, bag, part.what) }
+    if (part) return choices(order(s, bag, part.what).map(act => ({ ...part, act, intent: act, subject: part.what })))
   }
 
   function use(shown) {
     // A friend can light the brass between the tap and the next frame.
     // A cold handle must never become an unasked-for change of water.
     if (shown?.kind !== 'samovar' || s.samovarPour || s.samovarRattle) return false
-    const part = target()
+    const part = resolveChoice(target(), shown)
     if (!part || part.what !== shown.what || part.act !== shown.act) return false
     const { act } = part
     if (act === 'turn') {

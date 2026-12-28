@@ -5,6 +5,7 @@ import subprocess
 import sys
 
 from test_bin_route import get_up
+from test_context_home import choose
 from test_crew_wake import morning
 from test_paper_train import no_objectives
 from test_strand import browser, errors, go, state, sync_playwright, take, until, visit
@@ -75,12 +76,17 @@ def alone(p, plan):
     until(p, 's.flashlight && s.samovar.hot')
     p.keyboard.press('7')
     until(p, "s.phone.held==='alenka'")
-    pour(p, 'refill thermos')
+    p.locator('#shopDoor:visible', has_text='Fill flask with hot water').wait_for()
+    choose(p).locator('[data-intent=thermos]').click()
+    until(p, 's.samovar.pouring')
+    until(p, '!s.samovar.pouring')
     assert state(p)['phone']['food'] == {'thermos': 7, 'alenka': 2}
     assert state(p)['phone']['held'] == 'alenka'
-    drink(p)
+    assert not state(p).get('flask')
     p.keyboard.press('f')
     until(p, '!s.flashlight && s.samovar.hot')
+    aim(p, plan['host'], plan['glass'])
+    drink(p)
     until(p, '!s.samovar.hot')
     assert state(p)['thermal']['drink'] == 'cold'
     no_objectives(p)
@@ -149,7 +155,7 @@ def exercise(pw, friends):
             together(host, guest, plan)
         else:
             town.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= JSON.stringify({
-                food:{thermos:2, alenka:2}, slots:{alenka:'7'}})""")
+                crafts:{flask:2}, food:{thermos:2, alenka:2}, slots:{alenka:'7'}})""")
             p = visit(town, '?game=tuesday&lang=en')
             pages.append(p)
             alone(p, plan)

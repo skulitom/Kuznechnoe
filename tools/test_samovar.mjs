@@ -206,6 +206,31 @@ test('a missing or borrowed thermos cannot accept an earlier refill offer', () =
   assert.ok(!s.samovarPour && !bag.knows('samovar'))
 })
 
+test('both containers are available at the same tap, and a choice cannot follow the eye to the glass', () => {
+  const { s, bag, play, light, tick, face } = counter({
+    crafts: { flask: 2 }, flask: { kind: 'cool', left: 1 }, food: { thermos: 2, alenka: 2 },
+  })
+  Object.assign(s, { food: 'alenka', foodLeft: 2, mealAge: Infinity })
+  light()
+  const heat = play.target(), [tea] = heat.more
+  assert.equal(heat.act, 'heat')
+  assert.equal(tea.act, 'thermos')
+  face(samovarGlass)
+  assert.equal(play.target().more, undefined)
+  assert.ok(!play.use(tea))
+  face(samovarTap)
+  assert.ok(play.use(tea))
+  assert.deepEqual(bag.flask, { kind: 'cool', left: 1 })
+  assert.equal(bag.portions('thermos'), 7)
+  assert.equal(s.food, 'alenka')
+  assert.equal(s.foodLeft, 2)
+  tick(1)
+  assert.ok(!play.use(tea))
+  assert.equal(play.target().more, undefined)
+  assert.ok(play.use(heat))
+  assert.deepEqual(bag.flask, { kind: 'hot', left: 1 })
+})
+
 test('the empty beach thermos can be refilled and immediately pour a friend a serving', () => {
   const { s, bag, light, use, load } = counter()
   assert.ok(!bag.refillThermos())
