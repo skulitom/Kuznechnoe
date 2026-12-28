@@ -16,8 +16,9 @@ const fromCliff = [redLine, ...benches]
 const up = [...trail.slice(1)].reverse().concat(front)
 const road = [p(826.5, -1216.9), p(860.1, -1199.9), p(822.8, -1000.6), p(799.8, -951.7),
   p(689.1, -649.3), p(652.6, -466.9), p(581.2, -383.7), p(580.1, -118.6)]
-const fork = benches[4]
-const homeward = [front, benches[6], fork, ...road]
+// Both lines use the same lip between the fork and the case in both
+// directions. Skipping one bend would make the other line appear closer.
+const homeward = [...benches.slice(4).reverse(), ...road]
 const uphill = homeward.slice().reverse()
 const viaRecorder = [redLine, ...benches.slice(0, 5), ...road]
 const dist = (s, a) => Math.hypot(s.x - a.x, s.z - a.z)
@@ -33,8 +34,12 @@ function following(s, points, width, reach = 2) {
     const d = Math.hypot(s.x - a.x - t * x, s.z - a.z - t * z)
     if (d > nearest) continue
     nearest = d
+    // A circular hand-off can put the turn behind the walker again a
+    // step later. Cross a line on the approach, with room to cut the
+    // inside corner. The last target still requires an actual arrival.
     if (t === 0 && d > 3) next = a
-    else next = dist(s, b) < reach ? points[i + 1] : b
+    else if (i + 1 === points.length) next = dist(s, b) < reach ? undefined : b
+    else next = d < 1.5 * reach && (1 - t) * Math.hypot(x, z) < reach ? points[i + 1] : b
   }
   if (next) return { at: next, distance: nearest }
 }

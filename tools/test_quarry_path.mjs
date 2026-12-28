@@ -178,3 +178,27 @@ test('the live bearings take ordinary shoes around the lip and back out between 
     follow(season, front(scalePoint), buzzerGate, dutyApproach, 730)
   }
 })
+
+test('the paper never points back round the hairpin when the next step cuts the bend', () => {
+  const recorder = { x: 953, z: -1519 }, fork = { x: 580.1, z: -118.6 }
+  const rim = front(dispatchPoint), scales = front(scalePoint)
+  for (const [start, goal, next] of [
+    [rim, buzzerGate, dutyApproach], [scales, buzzerGate, dutyApproach], [recorder, buzzerGate, dutyApproach],
+    [recorder, rim, rimApproach], [fork, rim, rimApproach],
+  ]) for (const step of [.15, .37, .49, .72, 1.03]) {
+    const s = { ...start }, passed = new Set()
+    let target
+    for (let j = 0; j < 12500 && distance(s, goal) >= 2; j++) {
+      const { at } = next(s)
+      if (at !== target) {
+        assert.ok(!passed.has(at), 'Doubled back to ' + [at.x, at.z] + ' at ' + [s.x, s.z])
+        passed.add(at)
+        target = at
+      }
+      const amount = Math.min(1, step / distance(s, at))
+      s.x += (at.x - s.x) * amount
+      s.z += (at.z - s.z) * amount
+    }
+    assert.ok(distance(s, goal) < 2)
+  }
+})
