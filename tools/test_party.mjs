@@ -191,6 +191,40 @@ test('a lobby guest in the original host’s seat sees everyone after the lead c
   }
 })
 
+test('an invite from a loaded save shows its real waiting seats before a new friend has a pose', async () => {
+  let size = 3, host
+  const board = lobbySeats({
+    party: () => host.party, name: () => 'Max', changed() {},
+    inTown: {
+      size: () => size,
+      player: n => n === 0 ? ['Max', 100, true] : n === 1 ? ['Jo', 100, false] : undefined,
+    },
+  })
+  host = person({}, { waitingLobby: board })
+  const first = person({}), guest = waiting('Лев')
+  try {
+    await group(host, first)
+    guest.lobby.progress(.37)
+    await guest.party.start(host.code)
+    await until(() => guest.lobby.players().get(1)?.[0] === 'Jo')
+    await until(() => board.players().get(2)?.[0] === 'Лев')
+    assert.equal(guest.lobby.size, 3)
+    assert.deepEqual(guest.lobby.players().get(0), ['Max', 100, true])
+    assert.deepEqual(board.players().get(2), ['Лев', 37, false])
+    assert.equal(host.seen.size, 1)
+    board.match('playing', 2, true)
+    guest.lobby.match('playing', 1, true)
+    guest.lobby.match('playing', 0, false)
+    assert.ok(!board.playing && !guest.lobby.playing)
+    size = 4
+    await until(() => guest.lobby.size === 4)
+    guest.party.leave()
+    await until(() => board.players().size === 2)
+  } finally {
+    for (const p of [guest, first, host]) p.party.leave()
+  }
+})
+
 test('a loading late arrival sees the friends already standing still before spawning beside the host', async () => {
   const host = person({}, { conditions: () => sky, homeNow: () => ['late'] }), guest = waiting('Alex')
   const first = person({ x: base.x + 1 }), second = person({ x: base.x - 1 })
@@ -198,7 +232,9 @@ test('a loading late arrival sees the friends already standing still before spaw
     await group(host, first, second)
     await guest.party.start(host.code)
     await until(() => guest.state === 'connected')
-    await new Promise(done => setTimeout(done, 220))
+    await until(() => guest.lobby.playing)
+    assert.equal(guest.received.length, 0)
+    assert.equal(guest.seen.size, 0)
     assert.equal(host.seen.size, 2)
     guest.load()
     await until(() => guest.received.length)

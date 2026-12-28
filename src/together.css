@@ -579,13 +579,15 @@ dialog.together {
 .together .crewSize {
   display: flex;
   gap: 6px;
-  margin-bottom: 18px;
+  margin-top: 12px;
+  font-size: 14px;
   align-items: center;
 }
 .crewSize span { margin-right: auto; }
 .crewSize button {
   width: 44px;
   height: 42px;
+  flex: none;
   border-radius: 12px;
   background: #ffffff14;
   font-weight: 650;
@@ -594,11 +596,21 @@ dialog.together {
   background: var(--sun);
   color: var(--ink);
 }
-.companion .voted { color: var(--sun); }
-.together > #readyWalk {
-  width: 100%;
-}
+.companion .voted { color: #95ebbc; font-weight: 680 }
+.together #readyWalk { width: 100% }
 .together #readyWalk, .together #readyWalk + .inviteBar { margin-top: 12px; }
+.waitingGroup .groupControls small { line-height: 1.4; margin-top: 11px }
+@media (max-height: 650px) {
+  .waitingGroup .groupControls small { margin-top: 7px; line-height: 1.3 }
+  .waitingGroup :is(.pairActions, .crewSize), .waitingGroup #readyWalk, .waitingGroup #readyWalk + .inviteBar { margin-top: 8px }
+  .waitingGroup .partyCount { margin-bottom: 6px }
+}
+@media (max-height: 510px) and (min-width: 550px) {
+  .waitingGroup .groupControls > :first-child { margin-top: 0 }
+  .waitingGroup .crewSize { font-size: 13px }
+  .waitingGroup .crewSize button { width: 39px; height: 39px }
+  .waitingGroup .companion { gap: 8px; padding-inline: 6px }
+}
 .together .own div { min-width: 0; }
 .together #dismiss[hidden] { display: none; }
 .together .storyCard {

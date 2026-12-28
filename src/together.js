@@ -5,6 +5,7 @@ import { crewCalendar, hosted, openCrew, readInvite, recordCrew, takeStart } fro
 import { pullout } from './flatPlan.js'
 import { studySleeper } from './flatSeats.js'
 import { crewStart } from './crewStart.js'
+import { lobbySeats } from './lobbySeats.js'
 import { storySaves } from './storySaves.js'
 import { morningCups, questMask } from './questTracker.js'
 import { closeInviteQR, inviteBar, loadWalkPeer, localAddress, partyErrors, wireInvite } from './partyInvite.js'
@@ -387,7 +388,20 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
   // When the last picture was begun. In some browsers the timeline runs on between two of them.
   const timeline = () => document.timeline?.currentTime ?? performance.now()
   let framed = timeline()
+  // Inviting from an existing save keeps this world. Friends may still
+  // be loading theirs, so include their seats even before the first pose.
+  const waitingLobby = crew && journal ? lobbySeats({
+    party: () => party, name: () => tuning.name, changed: updateArrivals,
+    inTown: {
+      size: () => host && !lobby?.open ? gate.waiting : 0,
+      player(slot) {
+        if (slot === party.slot) return [tuning.name, 100, gate.voted(slot)]
+        if (others.some(p => p.slot === slot)) return [names.get(slot) ?? '', 100, gate.voted(slot)]
+      },
+    },
+  }) : null
   const hooks = {
+    waitingLobby,
     // PeerJS probes WebRTC on import. Keep that work out of solo walks.
     loadPeer: async () => {
       const makePeer = await loadWalkPeer()
@@ -763,6 +777,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     changed(next, code, why) {
       const was = mode
       mode = next
+      if (!party.active) waitingLobby?.reset()
       if (!party.active || next === 'connecting' || next === 'returning') finder.reset()
       pass = code
       // Whoever comes after the last friend has left for good does not know of any hiding.
@@ -1015,7 +1030,8 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
   }
   // Their own name, which friends see. It is kept a moment after the last letter.
   const nameField = () => `<input id="ownName" maxlength="${longest}" placeholder="${tr('Ваше имя', 'Your name')}" aria-label="${tr('Ваше имя', 'Your name')}" autocomplete="nickname" autocapitalize="words" enterkeyhint="done" spellcheck="false">`
-  const drawn = () => JSON.stringify([mode, gate?.row(), others.map(p => p.slot), party.lead, party.heir, [...ways], [...names], newest, s.hid])
+  const drawn = () => JSON.stringify([mode, gate?.row(), others.map(p => p.slot), party.lead, party.heir, [...ways], [...names], newest, s.hid,
+    waitingLobby?.open && Array.from(waitingLobby.players(), ([slot, row]) => [slot, row[2]])])
   function listenToName(field) {
     let timer, before
     const save = () => {
@@ -1057,32 +1073,53 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
       row.querySelector('.partyFace').innerHTML = portrait(person.slot, person)
     }
   }
+  const groupSlots = () => [party.slot, ...(waitingLobby?.open ? party.guests : others.map(p => p.slot))].sort()
+  // While a friend loads, show the same intention on both sides. Only
+  // crewStart can count the actual vote after the world has arrived.
+  const willing = (slot, board) => board?.get(slot)?.[2] ?? gate?.voted(slot)
+  function updateArrivals() {
+    if (!inParty() || !waitingLobby.open) return
+    redraw()
+    // Progress reports must leave focus, the invite and the host's name alone.
+    for (const [slot, [name, percent]] of waitingLobby.players()) {
+      const label = modal.querySelector(`.companion[data-slot="${slot}"] .arriving`)
+      if (!label) continue
+      label.textContent = name || playerName(slot)
+      label.nextElementSibling.textContent = loadingTown(percent)
+    }
+  }
+  const loadingTown = n => tr('Загрузка ', 'Loading ') + n + '%'
   function roster() {
-    return [party.slot, ...others.map(p => p.slot)].sort().map(slot => {
+    const preparing = waitingLobby?.open ? waitingLobby.players() : null
+    return groupSlots().map(slot => {
       const me = slot === party.slot
       const role = [me && tr('Вы', 'You'), slot === party.lead && tr('Ведущий', 'Host'), !me && connection(slot)].filter(Boolean).join(' · ').replace(/^./, letter => letter.toUpperCase())
       const person = others.find(p => p.slot === slot)
-      const status = gate?.waiting ? gate.voted(slot) ? tr('Готово', 'Ready') : tr('Ждём', 'Waiting') : proximity(person)
+      const arriving = !me && !person && preparing?.get(slot)
+      const name = arriving ? `<span class="arriving">${arriving[0] || playerName(slot)}</span>` : playerName(slot)
+      const ready = willing(slot, preparing)
+      const status = gate?.waiting ? ready ? tr('Готово', 'Ready') : tr('Ждём', 'Waiting') : proximity(person)
+      const face = me ? portrait(slot, s) : person ? portrait(slot, person) : seatPortrait(slot)
       return `<div class="companion${me ? ' own' : ''}" data-slot="${slot}">
-        <span class="partyHead" style="--dye:${markerColor(slot)}"><span class="partyFace">${portrait(slot, person ?? s)}</span>${number(slot)}</span>
-        <div>${me ? nameField() : playerName(slot)}<small>${role}</small></div>
-        <b class="${gate?.voted(slot) ? 'voted' : ''}">${status}</b>
+        <span class="partyHead" style="--dye:${markerColor(slot)}"><span class="partyFace">${face}</span>${number(slot)}</span>
+        <div>${me ? nameField() : name}<small>${arriving ? loadingTown(arriving[1]) : role}</small></div>
+        <b class="${ready ? 'voted' : ''}">${status}</b>
       </div>`
     }).join('')
   }
   const gathered = () => {
-    // Match numbered seats to the markers in the world. A tick is an actual
-    // readiness vote. A vacant seat never assumes a specific future slot.
-    const slots = [party.slot, ...others.map(p => p.slot)].sort()
+    // A vacant seat never assumes a specific future slot.
+    const slots = groupSlots()
+    const preparing = waitingLobby?.open ? waitingLobby.players() : null
     const count = slots.length, total = gate?.waiting ? Math.max(gate.waiting, count) : partySize
     const previous = inParty() && modal.querySelector('.partySeats')
     const occupied = previous && new Set([...previous.querySelectorAll('i')].map(seat => seat.dataset.seat))
     const seats = `<span class="partySeats" aria-hidden="true">${slots.map(slot => {
       const joined = occupied && !occupied.has(String(slot + 1))
-      return `<i data-seat="${slot + 1}"${joined ? ' class="joined"' : ''} style="--jacket:${markerColor(slot)}">${gate?.waiting && gate.voted(slot) ? icon(Check, 12) : ''}</i>`
+      return `<i data-seat="${slot + 1}"${joined ? ' class="joined"' : ''} style="--jacket:${markerColor(slot)}">${gate?.waiting && willing(slot, preparing) ? icon(Check, 12) : ''}</i>`
     }).join('')}${'<i></i>'.repeat(Math.max(0, total - count))}</span>`
     if (gate?.waiting) {
-      const voted = [party.slot, ...others.map(p => p.slot)].filter(gate.voted).length
+      const voted = slots.filter(n => willing(n, preparing)).length
       return tr('Готовы', 'Ready to start') + seats + '<b>' + voted + ' / ' + total + '</b>'
     }
     return `${mode === 'waiting' ? tr('Ждём друзей', 'Waiting for friends')
@@ -1148,20 +1185,21 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
               'Local link. On another device, choose Join and paste the link there.')
           : tr('По ссылке можно войти до конца игры. Делитесь только с друзьями.',
               'This invite works until the walk ends. Only share it with friends.')
-      const invite = host && others.length + 1 < partySize
+      const invite = host && groupSlots().length < partySize
       if (gate?.waiting === 1) {
         content = '<p role="status">' + tr('Сверяем записи…', 'Checking in with the host…') + '</p>' + end
       } else if (gate?.waiting) {
         const yes = gate.voted(party.slot)
         const size = host ? `<div class="crewSize" role="group" aria-label="${tr('Число игроков', 'Players')}">
-          <span>${tr('Игроков', 'Players')}</span>${[2, 3, 4].map(n =>
+          <span>${tr('Мин. игроков', 'Minimum players')}</span>${[2, 3, 4].map(n =>
             `<button data-size="${n}" aria-pressed="${gate.waiting === n}">${n}</button>`).join('')}</div>` : ''
-        content = `${size}<div class="partyCount" role="status">${gathered()}</div>
-          <div class="partyRoster">${roster()}</div>
-          <small>${tr('Начнём, когда все будут готовы. Улики общие, а ключевые вещи каждый берёт для себя.', 'The story starts when everyone is here and ready. Clues are shared. Each player can pick up their own set of key items.')}</small>
-          ${action('readyWalk', Check, yes ? tr('Подождите', 'Undo ready') : tr('Можно начинать', 'I’m ready'), yes ? 'quiet' : 'accent')}
+        content = `<div class="liveGroup waitingGroup"><div class="groupMembers">
+          <div class="partyCount" role="status">${gathered()}</div>
+          <div class="partyRoster">${roster()}</div></div><div class="groupControls">${size}
+          <small>${tr('Начнём, когда все будут готовы. Улики общие, ключевые вещи у каждого свои.', 'We start when everyone’s ready. Clues are shared. Each player gets their own key items.')}</small>
+          ${action('readyWalk', Check, yes ? tr('Отменить готовность', 'Undo ready') : tr('Можно начинать', 'I’m ready'), yes ? 'quiet' : 'accent')}
           ${invite ? inviteBar(icon) : ''}
-          <div class="pairActions">${end}</div>`
+          <div class="pairActions">${end}</div></div></div>`
       } else content = `<div class="liveGroup"><div class="groupMembers">
         <div class="partyCount" role="status">${gathered()}</div>
         <div class="partyRoster">${roster()}</div>

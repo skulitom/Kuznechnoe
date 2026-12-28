@@ -492,12 +492,15 @@ const inReach = (a, b) => a && b && a.busy !== 'away' && b.busy !== 'away' &&
 export function walkParty(game) {
   // A story lobby can find friends while the town is still being built.
   // Keep this peer and its authenticated seats when the game takes over.
-  const { loadPeer, lobby } = game
+  const { loadPeer, lobby: initialLobby } = game
+  // An existing crew save can open its own waiting room after loading.
+  // It uses the same seat reports, without deferring world messages.
+  const seats = () => initialLobby?.open ? initialLobby : game.waitingLobby?.open ? game.waitingLobby : null
   // If the host disappears, wait this long before the lowest number
   // takes over, then a quarter as long again for each other friend.
   const { calm = 25000 } = game
   let { makePeer } = game
-  let loading = !!lobby
+  let loading = !!initialLobby
   let room = null
   // The number of whoever is at this place. Places are only for the wire.
   const number = place => room?.faces[place] ?? place
@@ -837,7 +840,7 @@ export function walkParty(game) {
         return fail(reason)
       }
       visits.set(link.id, (visits.get(link.id) ?? 0) + 1)
-      if (lobby?.open) lobby.left(number(link.id))
+      seats()?.left(number(link.id))
       for (const { conn, sent, standing } of r.links.values()) {
         for (const topic of ['planted', 'worn', 'name']) standing.delete(topic + link.id)
         // A departure must precede any new occupant reusing this slot.
@@ -986,7 +989,7 @@ export function walkParty(game) {
           tellWays()
           // Tell a running host that its first sky and pose may be too
           // early, even if our town finishes before the next 40 ms tick.
-          if (host || lobby?.open) pump()
+          if (host || seats()) pump()
           return
         }
         if (r.links.get(link.id) !== link) return
@@ -1028,7 +1031,7 @@ export function walkParty(game) {
             }
             link.loading = preparing
           }
-          if (lobby?.open) lobby.match(data.slice(8), number(link.id))
+          seats()?.match(data.slice(8), number(link.id), !preparing)
           return
         }
         if (loading || link.loading) return
@@ -1705,6 +1708,7 @@ export function walkParty(game) {
       }
       const clothes = writeWorn(game.worn?.() ?? []), called = writeName(game.named?.())
       const reach = host || r.peer?.line?.list.some(s => s.open)
+      const lobby = seats()
       function stand(link, id, list, topic) {
         if (!list || (link.standing.get(topic + id) ?? '[]') === list) return
         link.conn.send((id === r.slot ? '' : 'from ' + id + ' ') + topic + ' ' + list)
@@ -1727,9 +1731,9 @@ export function walkParty(game) {
         if (!canSend(conn)) continue
         // Small, ordered updates also keep the invitation alive during
         // a slow download. The regular first pose still starts world sync.
-        if ((lobby?.open || link.loading) && !(now < link.nextLobby)) {
+        if ((lobby || link.loading) && !(now < link.nextLobby)) {
           link.nextLobby = now + 150
-          const text = 'lobby ' + (loading ? '0 ' : '1 ') + (lobby?.open ? lobby.row() : '')
+          const text = 'lobby ' + (loading ? '0 ' : '1 ') + (lobby ? lobby.row() : host ? 'playing' : '')
           if (text !== link.lobby || !link.ready && now - link.lobbyAt >= 1800) {
             conn.send(text)
             link.lobby = text

@@ -214,6 +214,17 @@ def exercise(browser, play):
             p.wait_for_selector('#crewLobby', state='detached')
             assert not p.evaluate("document.getElementById('app').inert")
         morning([host, guest], 1)
+        # An invite can outlive the lobby. A late friend must not be
+        # asked for a vote or be told to wait for the host to arrive.
+        late = visit('?lang=en#' + urlsplit(link).fragment, phone=True)
+        late.click('#crewLobby #joinWalk')
+        late.wait_for_selector('#lobbyStatus:has-text("already playing")')
+        assert not late.is_visible('#readyWalk') and not late.is_visible('.lobbyPlan')
+        assert not late.locator('.lobbySeat.vacant').count()
+        late.click('#leaveWalk')
+        late.wait_for_selector('#mainMenu')
+        late.close()
+        print('A late arrival saw the walk in progress and left before loading the town.')
         host.keyboard.press('Escape')
         host.wait_for_selector('#settingsMenu #currentGroup')
         assert host.inner_text('#groupCount') == '2 / 4'

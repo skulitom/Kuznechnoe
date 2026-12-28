@@ -89,7 +89,9 @@ export function crewLobby({ app, icon, start }) {
     const waiting = !host && mode === 'idle'
     const error = failure || partyErrors()[mode]
     const players = seats.players(), count = players.size
-    const showing = !waiting && !error && (host || mode === 'connected') && count > 0
+    const connected = !host && mode === 'connected'
+    const playing = connected && seats.playing
+    const showing = !error && (host || connected) && players.has(party.lead)
     const plan = $('.lobbyPlan')
     plan.hidden = !showing
     plan.querySelector('div').hidden = !host
@@ -108,9 +110,12 @@ export function crewLobby({ app, icon, start }) {
       ? inviteNotice()
       : mode === 'returning' ? tr('Восстанавливаем связь…', 'Reconnecting…')
       : mode === 'connecting' ? tr('Подключаемся…', 'Connecting…')
+      : playing ? tr('Друзья уже играют. Вы присоединитесь, как только загрузится посёлок.',
+        'Your friends are already playing. You’ll join when the town loads.')
+      : connected && !showing ? tr('Сверяемся с ведущим…', 'Checking in with the host…')
       : preparation(players, slot, seats.size))
     if (info.textContent !== message) info.textContent = message
-    ready.hidden = !!error || waiting
+    ready.hidden = !!error || waiting || playing
     ready.setAttribute('aria-pressed', String(seats.ready))
     ready.querySelector('span').textContent = seats.ready ? tr('Отменить готовность', 'Undo ready') : tr('Можно начинать', 'I’m ready')
     join.hidden = !waiting || !!error
@@ -125,6 +130,7 @@ export function crewLobby({ app, icon, start }) {
   function status(next, code) {
     const was = mode
     mode = next
+    if (next === 'connecting' || next === 'returning') seats.reset()
     if (party.active) host = party.schedulesBlasts
     if (code && code !== pass) {
       closeInviteQR()
