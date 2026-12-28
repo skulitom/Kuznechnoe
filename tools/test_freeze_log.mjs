@@ -86,6 +86,51 @@ test('only the last hundred events stay in the tab', () => {
   assert.equal(events[0].frame, 10)
 })
 
+test('the recorder distinguishes a stall within a draw and keeps only anonymous counts', () => {
+  const { log, state, paint, advance } = setup()
+  const info = { programs: [], memory: { textures: 0 } }
+  const renderer = {
+    info, shadowMap: { enabled: true, needsUpdate: true },
+    getRenderTarget: () => null,
+    renderBufferDirect(camera, scene, geometry, material, object, group) {
+      assert.equal(this, renderer)
+      assert.equal(group, 2)
+      if (material.userData.held) {
+        info.programs.push({ name: 'private' })
+        info.memory.textures++
+        advance(6430)
+      } else advance(12)
+    },
+  }
+  const original = renderer.renderBufferDirect
+  log.ready(false)
+  log.set(true)
+  Object.assign(state, { food: 'private', mealAge: -.1, pitch: Math.PI / 6 })
+  const p = log.active
+  p.begin()
+  p.updated()
+  p.submit()
+  const restore = p.trace(renderer)
+  for (const held of [false, true, false]) {
+    renderer.renderBufferDirect({}, {}, {}, { userData: { held } }, { name: 'private' }, 2)
+  }
+  restore()
+  assert.equal(renderer.renderBufferDirect, original)
+  p.submitted({ calls: 3, triangles: 6 }, { width: 1920, height: 911 })
+  p.end()
+  paint()
+  const [row] = log.report().events
+  assert.equal(row.renderMs, 6454)
+  assert.ok(row.food && row.eating && !row.tearing && row.shadows)
+  assert.equal(row.pitch, 30)
+  assert.equal(row.programDelta, 1)
+  assert.equal(row.textureDelta, 1)
+  assert.deepEqual(row.slowDraw, {
+    ms: 6430, pass: 'screen', held: true, instanced: false, newProgram: true, newTexture: true,
+  })
+  assert.ok(!JSON.stringify(row).includes('private'))
+})
+
 test('a paused or hidden game and the external benchmark break the interval', () => {
   const { log, advance, state } = setup()
   let paused = false

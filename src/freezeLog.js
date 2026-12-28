@@ -3,6 +3,38 @@
 const limit = 250, capacity = 100
 const ms = value => Math.round(value * 10) / 10
 
+// Keep measurements inside the render call. A slow draw can be waiting
+// for work from earlier in the frame, so report where the wait was seen.
+// Never query the driver or retain a mesh, a shader or an item name.
+function traceDraws(renderer, frame, now) {
+  const { info, renderBufferDirect: draw } = renderer
+  const programs = info.programs.length, textures = info.memory.textures
+  frame.shadows = !!(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate)
+  let longest = 8
+  renderer.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
+    const before = info.programs.length, maps = info.memory.textures
+    const start = now()
+    draw.call(this, camera, scene, geometry, material, object, group)
+    const elapsed = now() - start
+    if (elapsed > longest) {
+      longest = elapsed
+      frame.slowDraw = {
+        ms: ms(elapsed),
+        pass: !scene ? 'shadow' : renderer.getRenderTarget() ? 'offscreen' : 'screen',
+        held: !!(material.userData.held || material.userData.late),
+        instanced: !!object.isInstancedMesh,
+        newProgram: info.programs.length > before,
+        newTexture: info.memory.textures > maps,
+      }
+    }
+  }
+  return () => {
+    renderer.renderBufferDirect = draw
+    frame.programDelta = info.programs.length - programs
+    frame.textureDelta = info.memory.textures - textures
+  }
+}
+
 export function freezeLog(state, now = () => performance.now(), notify) {
   const entries = []
   let enabled = false, renderer, start, current, previous, serial = 0, total = 0
@@ -36,6 +68,7 @@ export function freezeLog(state, now = () => performance.now(), notify) {
       current.watch = !!features?.wrist
       current.particles = !!(features?.shells?.length || features?.poppers?.length)
     },
+    trace(renderer) { return traceDraws(renderer, current, now) },
     submitted(info, pixels) {
       phase('renderMs')
       current.calls = info.calls
@@ -56,7 +89,9 @@ export function freezeLog(state, now = () => performance.now(), notify) {
       Object.assign(current, {
         mode: s.mode, season: s.season, weather: s.weather, time: s.timeOfDay,
         x: Math.round(s.x), z: Math.round(s.z), heading: Math.round(-s.yaw * 180 / Math.PI),
-        fov: Math.round(s.fov), moving: !!(previous && (currentX !== s.x || currentZ !== s.z)),
+        fov: Math.round(s.fov), pitch: Math.round((s.pitch ?? 0) * 180 / Math.PI),
+        tearing: !!s.tear, food: !!s.food, eating: !!s.food && Number.isFinite(s.mealAge),
+        moving: !!(previous && (currentX !== s.x || currentZ !== s.z)),
         turning: !!(previous && (yaw !== s.yaw || pitch !== s.pitch)),
         waving: !!s.wave, swimming: !!s.swimming, crouching: !!s.crouch,
         binoculars: !!s.binoculars, flashlight: !!s.flashlight, climbing: !!s.climb,
