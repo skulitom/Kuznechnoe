@@ -9,13 +9,26 @@ export function stick(x = 0, y = 0, bend = 1) {
   const out = Math.min(1, (size - rest) / (1 - rest)) ** bend / size
   return [x * out, y * out]
 }
+// An embedded game may expose the API but block it by Permissions Policy.
+// Treat that as a disconnect and avoid triggering a violation every frame.
+function standardPads(read = () => navigator.getGamepads?.() ?? []) {
+  let pads
+  try {
+    pads = read()
+  } catch (error) {
+    if (error.name === 'SecurityError') return null
+    throw error
+  }
+  return Array.from(pads).filter(p => p?.connected && p.mapping === 'standard')
+}
 // Whether there is one that the game understands. Browsers only tell after its first button.
-export const plugged = (read = () => navigator.getGamepads?.() ?? []) => Array.from(read()).some(p => p?.connected && p.mapping === 'standard')
-export function gamepad(read = () => navigator.getGamepads?.() ?? []) {
-  let index = null, previous = new Map(), held = []
+export const plugged = read => !!standardPads(read)?.length
+export function gamepad(read) {
+  let index = null, previous = new Map(), held = [], denied = false
   return () => {
-    const all = Array.from(read()).filter(p => p?.connected && p.mapping === 'standard')
-    if (!all.length) {
+    const all = denied ? [] : standardPads(read)
+    if (!all?.length) {
+      if (!all) denied = true
       const released = held
       held = []
       previous.clear()

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { gamepad, stick } from '../src/gamepad.js'
+import { gamepad, plugged, stick } from '../src/gamepad.js'
 import { mouseLook, walkLens } from '../src/mouseLook.js'
 import { firm } from '../src/tread.js'
 import { eyeHeight, walker } from '../src/walk.js'
@@ -127,6 +127,29 @@ test('a button goes down once and comes up once, also when the pad is pulled out
   const gone = poll()
   assert.equal(gone.on, false)
   assert.deepEqual(gone.released, ['a'])
+})
+
+test('a browser blocking gamepads leaves controls available and releases held buttons once', () => {
+  const p = pad()
+  let denied = false, errors = 0
+  const read = () => {
+    if (!denied) return [p]
+    errors++
+    throw new DOMException('Gamepad access denied by policy', 'SecurityError')
+  }
+  const poll = gamepad(read)
+  assert.ok(poll().on)
+  p.buttons[0].pressed = true
+  p.axes[1] = -1
+  assert.deepEqual(poll().pressed, ['a'])
+  denied = true
+  const gone = poll()
+  assert.equal(gone.on, false)
+  assert.deepEqual(gone.move, [0, 0])
+  assert.deepEqual(gone.released, ['a'])
+  assert.deepEqual(poll().released, [])
+  assert.equal(errors, 1, 'do not trigger another policy violation every frame')
+  assert.equal(plugged(read), false)
 })
 
 test('an unknown layout is left alone, and the pad in use counts', () => {
