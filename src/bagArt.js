@@ -1,3 +1,4 @@
+import { addKitchenArt } from './kitchenArt.js'
 import { cassettes } from './tapeList.js'
 
 // Opaque enamel, paper labels and a little light from the upper left.
@@ -157,10 +158,15 @@ for (const [id, colour] of Object.entries(caps)) {
     (id === 'muhomor' ? dot(30, 12, 2.8, ivory) + dot(21, 19, 2.6, ivory) + dot(36, 20, 2, ivory) : '')
   add(id, turn(-13, stem + cap))
 }
-add('lisichka ryzhik', turn(14, stem +
+add('lisichka', turn(14, stem +
   shape('#f9b53b', 'M17 28Q6 25 5 16Q2 8 10 9Q13 2 23 8Q34 4 37 12Q48 11 39 21L27 31 29 42 19 42Z', '#93502e') +
   paint('#dd7a32', 'M8 13Q17 14 17 11Q24 16 31 12L39 15Q25 27 8 13') +
   line('#ffec94', 'M8 18Q19 21 23 31V39M36 19 27 25', 2)))
+
+add('ryzhik', turn(-8, stem +
+  shape('#f19037', 'M4 15C5 6 18 4 28 6Q47 8 44 19Q43 28 29 28Q5 29 4 15Z', '#893f21') +
+  line('#ad4d21', 'M9 14C10 4 46 8 38 16C31 24 9 22 9 14ZM17 14Q25 9 31 14Q23 19 17 14Z', 2) +
+  line('#ffd580', 'M9 20Q20 27 36 22', 2)))
 
 add('semerenko aport', turn(8, shape('#9ac249', 'M24 14C2 2 2 30 13 40Q19 46 24 42C43 48 51 3 24 14Z') +
   paint('#68973a', 'M39 17Q43 37 28 42L18 39Q33 39 39 17') +
@@ -241,6 +247,8 @@ for (const [ids, glass, soda] of [['buratino chernoburatino dushes kremsoda', '#
     shape(ivory, 'M13 22Q22 24 35 22V35Q25 37 13 35Z', '#874a26') +
     paint(red, 'M14 30 34 25V29L14 34Z') + dot(24, 29, 5, red) + dot(24, 29, 2.5, brass)))
 }
+
+addKitchenArt(add)
 
 export function bagArt(item) {
   const id = item?.id

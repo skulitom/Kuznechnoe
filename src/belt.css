@@ -207,3 +207,28 @@
     bottom: 124px;
   }
 }
+
+#belt .bagArt, #bagButton .bagArt {
+  width: 29px;
+  height: 29px;
+  margin: 0;
+  filter: drop-shadow(0 2px 2px #00151b52);
+}
+#belt .things button:has(.bagArt) { padding-inline: 9px }
+#belt .things button:has(.bagArt) kbd { left: 3px; top: 2px }
+#belt .things button:has(.bagArt) :is(kbd, span) {
+  z-index: 1;
+  text-shadow: 0 0 3px #041921;
+}
+#belt .things button[aria-pressed=true] :is(kbd, span) { text-shadow: none }
+@media (prefers-reduced-motion: no-preference) {
+  #belt .swapped > svg { animation: takeInHand .18s ease-out }
+}
+@keyframes takeInHand {
+  from { transform: translateY(4px) rotate(-9deg) scale(.85) }
+}
+#belt.still, #belt.still.show { transition: none }
+#belt.still em { animation: none }
+@media (prefers-reduced-motion: reduce) {
+  #belt em { animation: none }
+}

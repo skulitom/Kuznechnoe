@@ -691,18 +691,28 @@ const keyboard = walkKeyboard({ s, modal, canvas, keys, tuning, hint })
 const { standStill } = keyboard
 const wrist = wristGlance(el('app'), s, bag)
 
-const belt = makeBelt({ root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, uses: heldActions, openBag: () => phone.open('inventory') })
+const belt = makeBelt({ reduced: () => reduced, root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, uses: heldActions, openBag: () => phone.open('inventory') })
 // Words are for keys, and for what somebody would be stuck without. The rest is a sign.
-function tell(text, ms = 3300) {
+const demo = { cycle: 'bike', climb: 'climb', rod: 'cast', icerod: 'down', reel: 'reel', icereel: 'reel' }
+function showLine(text, cue, translate) {
+  const line = el('status')
+  putLine(line, text, icon, translate)
+  const drawing = cue && text && gesturePicture(cue)
+  if (drawing) {
+    line.dataset.cue = cue
+    line.insertAdjacentHTML('afterbegin', drawing)
+  } else if (line.dataset.cue) delete line.dataset.cue
+}
+function tell(text, ms = 3300, cue) {
   clearTimeout(toastTimer)
-  putLine(el('status'), text, icon, t)
+  showLine(text, cue, t)
   toastTimer = setTimeout(() => (el('status').hidden = true), ms)
 }
 // A tip worth showing only until the player knows it.
 function hint(id, text, ms, times = 1) {
   if (document.hidden || learned(id, times)) return
   learn(id)
-  tell(text, ms)
+  tell(text, ms, demo[id])
 }
 // The same as a sign: what helps here, or what is missing.
 const tip = (id, shapes, words, ms = 3000, times = 3) => hint(id, sign(shapes, words), ms, times)

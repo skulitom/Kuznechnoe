@@ -1,3 +1,4 @@
+import { food, isRest } from './foodPlan.js'
 import { bagArt } from './bagArt.js'
 import { craftArt } from './craftArt.js'
 
@@ -14,6 +15,16 @@ const tile = (angle, art) => `<svg class="materialArt" xmlns="http://www.w3.org/
   <g transform="rotate(${angle} 24 24)">${art}</g></svg>`
 
 const parts = {
+  core: tile(12,
+    shape('#ffe4a4', 'M8 10Q24 3 40 10Q23 24 39 38Q25 45 9 38Q24 24 8 10Z') +
+    line('#86b545', 'M10 11Q22 5 38 11M11 37Q23 43 37 37', 4) +
+    line(ink, 'M24 10L26 3', 3) + oval(21, 23, 1.5, 3, ink)),
+  peel: tile(-14,
+    shape(gold, 'M9 9Q24 2 40 10Q45 17 27 21Q9 26 35 30L40 39Q17 42 9 32Q1 20 26 15Q17 12 9 15Z') +
+    line(white, 'M12 11Q21 7 33 11M13 26Q14 34 33 35', 2)),
+  tube: tile(28,
+    shape(red, 'M12 9Q25 2 36 9L36 40Q23 46 12 40Z') + oval(24, 9, 12, 4, ink, gold) +
+    line(gold, 'M13 22L35 14M13 32L35 24M17 40L35 34', 4)),
   carton: tile(-10,
     shape('#9eccdb', 'M8 14 14 7V3H26L36 7 40 16V40L30 45 8 41Z') +
     shape(white, 'M8 14 30 18V45L8 41Z') +
@@ -84,4 +95,12 @@ const parts = {
 export function materialArt(kind) {
   if (Object.hasOwn(parts, kind)) return parts[kind]
   return craftArt(kind, 1)
+}
+
+// Reuse the same silhouette on the belt, in the bag and at a work surface.
+// Unknown scraps have no drawing. They must never be treated as a crafted tool.
+export function itemPicture(id) {
+  const kind = typeof id === 'string' && isRest(id) && food(id)?.kind
+  if (kind && Object.hasOwn(parts, kind)) return parts[kind].replace('class="materialArt"', 'class="bagArt"')
+  return bagArt({ id })
 }
