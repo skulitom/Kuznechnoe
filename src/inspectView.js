@@ -45,7 +45,9 @@ export function inspectPad(active, button, direction) {
     active.box.close()
     return true
   }
-  if (!active.pages || active.pages.browsing) return false
+  if (active.pages?.browsing) return false
+  if (button === 'lb' || button === 'rb') return active.key(button === 'lb' ? 'pageup' : 'pagedown')
+  if (!active.pages) return false
   if (direction && active.pages.aligning) return active.key('arrow' + button)
   if (button === 'x') {
     active.key('l')

@@ -15,6 +15,10 @@ def exercise(p):
     panel.locator('[data-inspect-next]').click()
     assert panel.get_attribute('data-item') == other
     p.keyboard.press('PageDown')
+    assert panel.get_attribute('data-item') not in (first, other)
+    p.keyboard.press('PageUp')
+    assert panel.get_attribute('data-item') == other
+    p.keyboard.press('[')
     assert panel.get_attribute('data-item') == first
     assert state(p)['food']['held'] == first
     p.keyboard.press('c')

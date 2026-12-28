@@ -29,40 +29,38 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
   let active
   function open(original = inspectedId(s)) {
     if (active || !original) return
-    const sheet = isPaper(original)
-    if (sheet && (!story() || !bag.hasPaper(original))) return
+    if (isPaper(original) && (!story() || !bag.hasPaper(original))) return
     const nested = modal.open
-    const first = inspectChoice(bag, original), view = inspectionView()
+    const first = inspectChoice(s, bag, original), view = inspectionView()
     const label = tr('Осмотреть', 'Inspect')
-    const hint = !sheet ? tr('Тяните, чтобы повернуть. Колесо или два пальца меняют масштаб.',
+    const objectHint = tr('Тяните, чтобы повернуть. Колесо или два пальца меняют масштаб.',
       'Drag to rotate. Scroll or pinch to zoom.')
-      : matchMedia('(pointer: coarse)').matches
-        ? tr('Двойное касание или щипок для увеличения', 'Double-tap or pinch to zoom')
-        : tr('Двойной щелчок или колесо для увеличения', 'Double-click or scroll to zoom')
+    const paperHint = matchMedia('(pointer: coarse)').matches
+      ? tr('Двойное касание или щипок для увеличения', 'Double-tap or pinch to zoom')
+      : tr('Двойной щелчок или колесо для увеличения', 'Double-click or scroll to zoom')
+    const sideLight = tr('Боковой свет', 'Side light')
     const button = (attr, shape, text, keys = '') => `<button data-${attr} title="${text}${keys && ' · ' + keys.split(' ')[0]}"
       aria-label="${text}"${keys && ` aria-keyshortcuts="${keys}"`}>${icon(shape, 20)}</button>`
     const html = `<section data-inspection>
       <div class="inspectTop"><div class="inspectTitle">${icon(Scan, 21)}<h2 aria-live="polite" aria-atomic="true"></h2></div>
-        ${first.total > 1 ? `<div class="inspectCycle" role="group" aria-label="${tr('В этой ячейке', 'In this slot')}">
-          ${button('inspect-prev', ChevronLeft, tr('Предыдущий предмет', 'Previous item'), 'PageUp [')}
-          ${sheet ? `<button data-paper-index aria-expanded="false" title="${folderTitle()}" aria-label="${folderTitle()}">
-            ${icon(FolderOpen, 18)}<span data-inspect-position></span></button>` : '<span data-inspect-position></span>'}
-          ${button('inspect-next', ChevronRight, tr('Следующий предмет', 'Next item'), 'PageDown ]')}
-        </div>` : ''}
         <div data-combine-host></div>
+        <div class="inspectCycle" role="group" aria-label="${tr('Инвентарь', 'Inventory')}">
+          ${button('inspect-prev', ChevronLeft, tr('Предыдущий предмет', 'Previous item'), 'PageUp [')}
+          <span data-inspect-position></span>
+          ${button('inspect-next', ChevronRight, tr('Следующий предмет', 'Next item'), 'PageDown ]')}
+        </div>
         ${button('close-inspection', X, tr('Закрыть', 'Close'))}</div>
       <div class="inspectStage">
         <div class="inspectPaper" aria-hidden="true"></div>
-        <canvas aria-label="${hint}" tabindex="0"></canvas>
+        <canvas tabindex="0"></canvas>
       </div>
       <aside class="inspectFacts" hidden></aside>
-      <div class="inspectDock"><span>${hint}</span>
+      <div class="inspectDock"><span></span>
         <aside class="traceDock" hidden>
           <span role="status"></span>
           <button data-trace aria-keyshortcuts="E" hidden>${tr('Снять оттиск', 'Trace stamp')} · E</button>
         </aside><div>
-        ${original === 'token' ? '' : button('inspect-light', Lightbulb, sheet ?
-          tr('На просвет', 'Hold to light') : tr('Боковой свет', 'Side light'), 'L')}
+        ${button('inspect-light', Lightbulb, sideLight, 'L')}
         ${button('zoom-out', Minus, tr('Отдалить', 'Zoom out'))}
         <output>100%</output>
         ${button('zoom-in', Plus, tr('Приблизить', 'Zoom in'))}
@@ -82,15 +80,14 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
     const counter = panel.querySelector('output'), paper = panel.querySelector('.inspectPaper')
     const guidance = panel.querySelector('.inspectDock > span')
     const light = panel.querySelector('[data-inspect-light]')
-    if (light) light.onclick = () => key('l')
+    light.onclick = () => key('l')
     const minus = panel.querySelector('[data-zoom-out]'), plus = panel.querySelector('[data-zoom-in]')
     const cycle = panel.querySelector('.inspectCycle'), heading = panel.querySelector('h2')
     const dock = panel.querySelector('.traceDock'), trace = dock.querySelector('[data-trace]')
     const status = dock.querySelector('[role=status]')
-    let width, height, frames, back, id, subject, image, marked, menu, token, control
+    let width, height, frames, back, id, subject, image, marked, menu, token, control, pages
+    let refreshBag = false
     const facts = panel.querySelector('.inspectFacts')
-    const pages = sheet && paperView({ panel, box, paper, view, redraw, s, bag, bins, readOrder, paperAction, nested,
-      icon, surface, pick: next => show(inspectChoice(bag, next)) })
     function updateFacts() {
       const notes = fieldNotes(s, bag, id)
       facts.hidden = !notes.length
@@ -145,13 +142,20 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       redraw()
     }
     const closeChild = () => box.close()
-    function show(choice) {
+    function retireItem() {
       // The previous frame can still be in flight, even at the same angle.
       frames?.stop()
       menu?.dispose()
       control?.dispose()
-      control = null
+      token?.dispose()
+      pages?.dispose()
+      if (token || control || pages) refreshBag = true
+      menu = control = token = pages = null
+    }
+    function show(choice) {
+      retireItem()
       id = panel.dataset.item = choice.id
+      const sheet = isPaper(id)
       const dated = id === 'watch' && story() && s.watch?.day
       const title = heading.textContent = receiverName(s, id, bag) + (dated ? ' · ' + storyDate() : '')
       if (dated) {
@@ -160,59 +164,67 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
         if ((bag.threadMask & 2) && bag.watchGrade < 2) bag.learn('watch-pins')
       }
       box.setAttribute('aria-label', label + ' · ' + title)
-      if (cycle) {
-        cycle.hidden = choice.total === 1
-        cycle.querySelector('[data-inspect-position]').textContent = choice.position + ' / ' + choice.total
-        heading.setAttribute('aria-label', title + ', ' + choice.position + tr(' из ', ' of ') + choice.total)
-      }
+      cycle.hidden = choice.total <= 1
+      const position = choice.position + ' / ' + choice.total
+      cycle.querySelector('[data-inspect-position]').innerHTML = sheet && id !== 'fax'
+        ? `<button data-paper-index aria-expanded="false" title="${folderTitle()}" aria-label="${folderTitle()}">
+            ${icon(FolderOpen, 18)}${position}</button>` : position
+      heading.setAttribute('aria-label', title + ', ' + choice.position + tr(' из ', ' of ') + choice.total)
+      const lightLabel = sheet ? tr('На просвет', 'Hold to light') : sideLight
+      light.hidden = id === 'token'
+      light.title = lightLabel + ' · L'
+      light.setAttribute('aria-label', lightLabel)
       view.key('home')
-      dock.hidden = trace.hidden = true
+      dock.hidden = trace.hidden = facts.hidden = true
+      status.textContent = ''
+      status.removeAttribute('data-traced')
       marked = story() && imprintDigits.has(id)
       back = null
       paper.hidden = false
       paper.classList.remove('reversed')
-      if (sheet) return pages.show(id)
+      if (sheet) pages = paperView({ panel, box, paper, view, redraw, s, bag, bins, readOrder, paperAction, nested,
+        icon, surface, pick: next => show(inspectChoice(s, bag, next)) })
+      inspectGestures(surface, view, redraw, sheet, pages?.slide)
+      if (pages) return pages.show(id)
       const picture = nested && modal.querySelector(`[data-equipped="${id}"] svg, .slot[data-item="${id}"] svg`)
       if (picture) paper.replaceChildren(picture.cloneNode(true))
       else paper.innerHTML = garmentArt(id, bag?.jacketSlot) || bagArt({ id }) || icon(Move3d, 60)
       updateFacts()
       if (id === 'token') {
         token = inspectToken({ panel, bag, equip, reduced })
-        return
+        return redraw()
       }
       subject = inspectSnapshot(s, bag, id)
       if (subject.luggageTag) control = packTagControl({ panel, bag, mark: subject.claimMark, icon, pullLuggage, updateFacts, clink })
       if (story() && id === dialId && forecast && bag.neural) control = forecastButton({ panel, s, bag, forecast, updateFacts })
       image = id === mapperId && mapPicture?.()
       menu = inspectCombine({ panel, s, bag, icon, combine, id, close: () => box.close('combined') })
+      if (frames === undefined) frames = previewFrames(surface, present, failed)
       if (frames) redraw()
       else failed()
     }
     function step(direction) {
-      if (sheet) pages.closeIndex()
-      show(inspectChoice(bag, id, direction))
+      show(inspectChoice(s, bag, id, direction))
       return true
     }
     function redraw() {
       const { yaw, pitch, zoom, panX, panY } = view.state
-      if (light && light.getAttribute('aria-pressed') !== String(view.state.lit)) {
+      if (light.getAttribute('aria-pressed') !== String(view.state.lit)) {
         light.setAttribute('aria-pressed', String(view.state.lit))
         panel.toggleAttribute('data-lit', view.state.lit)
       }
       Object.assign(panel.dataset, { zoom, yaw, pitch })
       counter.textContent = Math.round(zoom * 100) + '%'
-      if (sheet) {
-        const text = pages.hint || (zoom > 1 ? tr('Перетащите лист, чтобы прочитать края', 'Drag to move the sheet') : hint)
-        if (guidance.textContent !== text) {
-          guidance.textContent = text
-          surface.setAttribute('aria-label', text)
-        }
+      const text = !pages ? objectHint : pages.hint || (zoom > 1 ? tr('Перетащите лист, чтобы прочитать края', 'Drag to move the sheet') : paperHint)
+      if (guidance.textContent !== text) {
+        guidance.textContent = text
+        surface.setAttribute('aria-label', text)
       }
       minus.disabled = zoom <= 1
       plus.disabled = zoom >= 6
       if (!width || !height) return
       if (token) return token.draw(view.state)
-      if (sheet) pages.draw(width, height)
+      if (pages) pages.draw(width, height)
       else if (frames) {
         reveal(false)
         control?.position(null)
@@ -226,17 +238,17 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       if (!paper.hidden) paper.style.transform = `translate(${panX * 100}%, ${panY * 100}%) scale(${zoom})`
     }
     function key(k) {
-      if (sheet && pages.key(k)) return true
-      if (sheet && pages.browsing) return false
+      if (pages?.key(k)) return true
+      if (pages?.browsing) return false
       if (token?.key(k) || control?.key(k) || menu?.key(k)) return true
-      if (k === 'l' && !light) return false
+      if (k === 'l' && light.hidden) return false
       if (k === 'escape' || k === 'r') {
         box.close()
         // A number key can arrive before the browser's queued close event.
         closed()
         return true
       }
-      if (cycle && !cycle.hidden) {
+      if (!cycle.hidden) {
         if (k === '[' || k === 'pageup') return step(-1)
         if (k === ']' || k === 'pagedown') return step(1)
       }
@@ -267,15 +279,12 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       active = null
       box.removeEventListener('close', closed)
       observer.disconnect()
-      frames?.stop()
-      menu?.dispose()
-      token?.dispose()
-      control?.dispose()
+      retireItem()
       if (nested) {
         modal.removeEventListener('close', closeChild)
         box.remove()
         // The bag defers its refresh while the inspection is still on top.
-        if ((token || control || sheet || box.returnValue === 'combined') && modal.open) combine?.refresh?.()
+        if ((refreshBag || box.returnValue === 'combined') && modal.open) combine?.refresh?.()
       } else panel.remove()
     }
     let sealed = bag.tokenOpen, worn = bag.neural
@@ -285,7 +294,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       worn = bag.neural
       updateFacts()
     }
-    active = { panel, key, box, nested, end, syncToken, pages, id: original }
+    active = { panel, key, box, nested, end, syncToken, original, get pages() { return pages } }
     box.addEventListener('close', closed)
     if (nested) {
       modal.addEventListener('close', closeChild, { once: true })
@@ -293,14 +302,11 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
     }
     panel.querySelector('[data-close-inspection]').onclick = () => box.close()
     panel.querySelector('[data-reset-view]').onclick = () => key('home')
-    if (cycle) {
-      cycle.querySelector('[data-inspect-prev]').onclick = () => step(-1)
-      cycle.querySelector('[data-inspect-next]').onclick = () => step(1)
-    }
+    cycle.querySelector('[data-inspect-prev]').onclick = () => step(-1)
+    cycle.querySelector('[data-inspect-next]').onclick = () => step(1)
     minus.onclick = () => key('-')
     plus.onclick = () => key('+')
-    inspectGestures(surface, view, redraw, sheet, pages?.slide)
-    if (!sheet && original !== 'token') frames = previewFrames(surface, (visible, frame, tag) => {
+    function present(visible, frame, tag) {
       paper.hidden = true
       // A worker may still be drawing the last angle when the next drag starts.
       if (frame.width === width && frame.height === height &&
@@ -308,7 +314,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
         if (visible) reveal(true)
         control?.position(tag)
       }
-    }, failed)
+    }
     show(first)
     observer.observe(surface)
     surface.focus({ preventScroll: true })
@@ -322,9 +328,9 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
     sync() {
       if (!active) return
       if (!active.box.open || !active.panel.isConnected) active.end()
-      else if (active.id === 'token' && !bag.hasToken) active.box.close()
-      else if (isPaper(active.id) && !bag.hasPaper(active.panel.dataset.item)) active.box.close()
-      else if (!active.nested && (s.mode !== 'walk' || inspectedId(s) !== active.id)) active.box.close()
+      else if (active.panel.dataset.item === 'token' && !bag.hasToken) active.box.close()
+      else if (active.pages && !bag.hasPaper(active.panel.dataset.item)) active.box.close()
+      else if (!active.nested && (s.mode !== 'walk' || inspectedId(s) !== active.original)) active.box.close()
       else active.syncToken()
     },
     key(e, k) {

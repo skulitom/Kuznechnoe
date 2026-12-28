@@ -126,7 +126,7 @@ dialog.inspection::backdrop {
   color: var(--mint);
 }
 [data-inspect-position] {
-  min-width: 50px;
+  min-width: 86px;
   text-align: center;
   font-size: 15px;
   font-weight: 640;
@@ -285,6 +285,7 @@ dialog.inspection::backdrop {
   color: #ffda91;
   background: #ffda9114;
 }
+.inspection [data-inspection] [data-inspect-light][hidden] { display: none }
 .inspection [data-inspection] [data-inspect-light][aria-pressed=true] {
   background: #ffda91;
   color: #273943;

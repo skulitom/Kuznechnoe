@@ -1,12 +1,12 @@
 # Paper interactions in Tuesday Again
 
-**Take a sheet with E, inspect it with R and put it away with Z.** Use **F** to turn a sheet over. Double-click or double-tap the small print for a closer look. Drag to move the magnified sheet. Double-click or double-tap again to fit the same side. The wheel, pinch gesture and zoom buttons also work.
+**Take a sheet with E and inspect it with R.** Close Inspect with **R** or **Esc**. Press the sheet’s quick key or an empty slot’s number to put it away. Use **F** to turn a sheet over. Double-click or double-tap the small print for a closer look. Drag to move the magnified sheet. Double-click or double-tap again to fit the same side. The wheel, pinch gesture and zoom buttons also work.
 
 The bulb (**L**) changes the light in Inspect. Raised edges catch side light on 3D objects in either mode. On paper it brings up faint ink from the other side once that face has been read. It never operates the flashlight in the walk. **Home** resets the view. On a controller, **X** changes the light on a sheet and **B** steps back through the folder, comparison and inspector.
 
-Open **Papers** in inventory or press the page counter in Inspect. The [folder](../src/paperIndex.js) groups sheets by subject. **Unread** filters the list to papers with an amber dot (front) or curved arrow (back). A bulb marks two papers that can now be compared. It disappears after the match and leaves the unread count alone. A new stamp or comparison can make a side unread again. Older saves start with no sides marked as read.
+Open **Papers** in Inventory or select the folder icon while inspecting a sheet. The [folder](../src/paperIndex.js) groups sheets by subject. **Unread** filters the list to papers with an amber dot (front) or curved arrow (back). A bulb marks two papers that can now be compared. It disappears after the match and leaves the unread count alone. A new stamp or comparison can make a side unread again. Older saves start with no sides marked as read.
 
-Browsing the list leaves clues undiscovered. Choose a title to inspect it, or use `[` and `]` to read adjacent sheets. Opening a paper from Inventory, Objectives or Field Notes leaves the player's hands alone. The hand button in Inventory holds or stows that sheet.
+Browsing the list leaves clues undiscovered. Choose a title to inspect it. Use the arrows beside the name, `[` and `]`, or **Page Up** and **Page Down** to browse the full inventory, including individual sheets. On a controller, use **LB** and **RB**. Inspecting a paper from Inventory, Objectives or Field Notes leaves the player’s hands alone. The hand button in Inventory holds or stows that sheet.
 
 ## Start at the printer
 

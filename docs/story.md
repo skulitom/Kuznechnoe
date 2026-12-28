@@ -66,13 +66,13 @@ the button. **Take fax** lifts the loose sheet into the right hand. The player c
 A pencil hangs by a length of string in the picture. Reading the fax earns **Investigate the meaning
 of the mysterious fax**. Someone who went outside first can start at a lid. Their account of events
 must still make sense if they have never seen the fax. Taking the sheet alone records neither the date
-nor an objective. Put it away with Z or its quick key and inspect it again from inventory. Each player
-has their own copy, even with full pockets. At dawn the sheet resets with the printer and the discovery
-stays. The fax keeps its own key. Other sheets share the **Papers** slot. Open that slot or press
-the page counter in Inspect to browse the folder. Choose **Unread** to find new papers. A curved
+nor an objective. Press its quick key or an empty slot’s number to put it away. Inspect it again from
+inventory. Each player has their own copy, even with full pockets. At dawn the sheet resets with the
+printer and the discovery stays. The fax keeps its own key. Other sheets share the **Papers** slot.
+Open that slot or select the folder icon while inspecting a sheet. Choose **Unread** to find new papers. A curved
 arrow marks a back still to read. Opening the list leaves discoveries and the player's hands alone.
-Use `[` and `]` to read adjacent sheets, **F** to turn one over and the hand icon in the inventory
-to hold one. The [paper interaction map](paper-interactions.md)
+Use `[` and `]` to browse the whole inventory, **F** to turn a sheet over and the hand icon in
+Inventory to hold one. The [paper interaction map](paper-interactions.md)
 tracks the individual sources, records and controls.
 
 ### Morning two · Leave something behind

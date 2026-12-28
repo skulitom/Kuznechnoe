@@ -168,7 +168,15 @@ export function paperView({ panel, box, paper, view, redraw, s, bag, bins, readO
     }
   }
   return {
-    closeIndex,
+    dispose() {
+      closeIndex()
+      controls.remove()
+      paper.classList.remove('looseSheet')
+      paper.setAttribute('aria-hidden', 'true')
+      delete panel.dataset.paperSide
+      delete panel.dataset.watermark
+      delete panel.dataset.overlay
+    },
     get browsing() { return !!index },
     get hint() {
       if (pair && !pair.state.matched) return tr('Совместите крестики с кольцами', 'Slide the crosses into the rings')

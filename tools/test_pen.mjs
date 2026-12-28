@@ -244,9 +244,13 @@ test('keys take the pens, but only the bare ones', t => {
   assert.equal(key('x', { metaKey: true }), false)
   assert.equal(key('m'), false)
   p.stroke(across, right)
+  assert.equal(key('z'), false, 'plain Z opens the phone')
   assert.equal(key('z', { ctrlKey: true, shiftKey: true }), false)
   assert.equal(p.lines, 1)
   assert.ok(key('z', { ctrlKey: true }))
+  assert.equal(p.lines, 0)
+  p.stroke(across, right)
+  assert.ok(key('z', { metaKey: true }))
   assert.equal(p.lines, 0)
 })
 

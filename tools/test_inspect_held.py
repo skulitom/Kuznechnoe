@@ -110,9 +110,14 @@ def inventory(p):
 
 
 def touch(p):
+    # Let the phone release the cursor. Losing it directly pauses the story.
+    p.keyboard.press('z')
+    until(p, "s.phone.page==='home' && !s.mouseLocked")
     session = p.context.new_cdp_session(p)
     session.send('Emulation.setTouchEmulationEnabled', {'enabled': True, 'maxTouchPoints': 2})
     p.set_viewport_size({'width': 390, 'height': 730})
+    p.keyboard.press('z')
+    until(p, "!s.phone.page && !s.mouseLocked")
     p.keyboard.press('7')
     until(p, "s.phone.held==='alenka'")
     p.click('#inspectHeld')
@@ -123,6 +128,13 @@ def touch(p):
         points = [{'id': i, 'x': x + dx, 'y': y} for i, dx in enumerate([-radius, radius])] if radius else []
         session.send('Input.dispatchTouchEvent', {'type': event, 'touchPoints': points})
     assert float(panel.get_attribute('data-zoom')) > 1
+    for action, item in [('next', 'sprayRed'), ('prev', 'alenka')]:
+        box = p.locator(f'[data-inspect-{action}]').bounding_box()
+        point = {'x': box['x'] + box['width'] / 2, 'y': box['y'] + box['height'] / 2}
+        session.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [point]})
+        session.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+        p.wait_for_selector(f'[data-inspection][data-item={item}][data-zoom="1"]')
+        assert state(p)['phone']['held'] == 'alenka'
     panel.locator('[data-close-inspection]').click()
     p.wait_for_selector('#dialog[open]', state='detached')
     assert state(p)['food']['bag'] == {'alenka': 2}
@@ -155,8 +167,6 @@ def exercise(p):
     assert rockets['held'] and rockets['rockets'] == 2 and not rockets['planted']
     p.keyboard.press('k')
     until(p, 's.fireworks.rockets === 1 && s.fireworks.planted.length === 1')
-    p.evaluate('document.exitPointerLock()')
-    until(p, '!s.mouseLocked')
     touch(p)
     assert not errors, errors
 

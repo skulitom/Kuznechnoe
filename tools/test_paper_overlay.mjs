@@ -112,9 +112,19 @@ test('the pad shares the keyboard back stack and leaves folder navigation free',
   active.pages.browsing = true
   assert.equal(inspectPad(active, 'down', [0, 1]), false)
   assert.equal(inspectPad(active, 'x'), false)
+  assert.equal(inspectPad(active, 'rb'), false)
   assert.ok(inspectPad(active, 'b'))
   active.pages.browsing = false
   assert.ok(inspectPad(active, 'b'))
   assert.ok(inspectPad(active, 'menu'))
   assert.deepEqual(keys, ['l', 'focus', 'arrowleft', 'escape', 'escape', 'close'])
+})
+
+test('shoulder buttons browse objects and papers in either direction', () => {
+  const keys = []
+  const active = { key(k) { keys.push(k); return true } }
+  assert.ok(inspectPad(active, 'rb'))
+  active.pages = { browsing: false }
+  assert.ok(inspectPad(active, 'lb'))
+  assert.deepEqual(keys, ['pagedown', 'pageup'])
 })

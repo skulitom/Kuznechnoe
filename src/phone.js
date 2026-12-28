@@ -15,7 +15,7 @@ import './daySheet.css'
 import './fittingRoom.css'
 import './craftBook.css'
 import './fieldTools.css'
-import { inventoryGrid, inventoryDrag, sizeCards, placeMenu, inspectionTarget } from './inventoryGrid.js'
+import { inventoryGrid, inventoryDrag, sizeCards, placeMenu, inspectionTarget, packedCells } from './inventoryGrid.js'
 import { daySheet } from './daySheet.js'
 import { paperBearing } from './routeSlip.js'
 import { isPaper } from './paperPlan.js'
@@ -582,14 +582,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     }
     entries = pockets(s, bag, items.filter(i => !i.wear)).concat(gearCells(s, bag, slot()))
     const keyed = matchMedia('(pointer: fine)').matches, walking = s.mode === 'walk'
-    // Number keys follow the tool even while it is clipped to the walker.
-    // Spare binoculars still share a single cell in the bag.
     const worn = Object.values(bag.wornTools())
-    const packed = entries.flatMap(item => {
-      if (!worn.includes(item.id)) return [item]
-      if (item.id !== 'lens' || bag.lenses <= 1) return []
-      return [{ ...item, count: bag.lenses - 1, held: false, key: undefined }]
-    })
+    const packed = packedCells(entries, bag, worn)
     if (!entries.some(i => i.slot === chosen)) chosen = (!chosen && entries.find(i => i.held) || packed[Math.min(chosenAt, packed.length - 1)])?.slot
     chosenAt = Math.max(0, packed.findIndex(i => i.slot === chosen))
     const paint = item => item.colour ? `style="--paint:${item.colour}"` : ''
