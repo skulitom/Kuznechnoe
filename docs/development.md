@@ -3,6 +3,8 @@
 [Run locally](../README.md#run-locally) covers setup and [choosing a check](../README.md#choose-a-check) covers the test runner.
 Run the examples below from the repository root.
 
+For player-facing changes, the [visual UI audit](visual-ui-audit.md) maps screens to source files and identifies where illustrations or motion could simplify interactions.
+
 ## Where to start
 
 [main.js](../src/main.js) connects the page, input and game state.
