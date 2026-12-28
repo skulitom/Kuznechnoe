@@ -33,16 +33,35 @@ export async function captureMouse(canvas) {
 // Remember which releases came from the game (a map, phone or other panel)
 // even if that panel has already closed by the time the event arrives.
 export function walkCursor(canvas, page = document) {
-  let captured = false
+  let captured = false, suspended = false
+  function release() {
+    if (page.pointerLockElement !== canvas) return false
+    captured = false
+    page.exitPointerLock()
+    return true
+  }
   return {
     release() {
-      if (page.pointerLockElement !== canvas) return false
-      captured = false
-      page.exitPointerLock()
-      return true
+      suspended = false
+      return release()
+    },
+    // A second panel may open before the first close event, or while
+    // reacquiring the mouse. Keep the original walk's capture either way.
+    suspend() {
+      if (release()) suspended = true
+    },
+    resume(allowed) {
+      if (!allowed) suspended = false
+      // exitPointerLock can finish after the last panel closes.
+      if (!suspended || page.pointerLockElement === canvas) return false
+      suspended = false
+      // Shift+Tab from the first button can leave hasFocus() false even
+      // while the walk is receiving the Tab that put the bag away.
+      return !page.pointerLockElement && !page.hidden
     },
     changed() {
       const lost = captured && !page.pointerLockElement
+      if (lost) suspended = false
       captured = page.pointerLockElement === canvas
       return lost && !page.hidden && page.hasFocus()
     },

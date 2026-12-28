@@ -281,8 +281,8 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, turnStamp, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, quietUI = () => reduced, aid, returnTo, travelBlock, handleCopy, rideInParcel, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, handoff, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, callCat, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
-  let page, basePage, reading, resumeLook, timer, catTab, chosen, chosenAt = 0
+export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStamp, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, quietUI = () => reduced, aid, returnTo, travelBlock, handleCopy, rideInParcel, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, handoff, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, callCat, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
+  let page, basePage, reading, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
   // The same Lucide shapes recur in slots, actions and the live mirror.
   // Cache only the immutable SVG, never item labels, counts or state.
@@ -1118,7 +1118,6 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     // Start from what is in your hand.
     chosen = undefined
     chosenAt = 0
-    resumeLook = releaseMouse?.()
     dialog(`<div class="screen"></div>`, 'phone')
     const root = modal.querySelector('.screen')
     cardSize?.disconnect()
@@ -1758,7 +1757,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       renumber(chosen, digit)
   }
   function close() {
-    if (!timer || isOpen()) return false
+    if (!timer || isOpen()) return
     read()
     // Reopening the phone must not mark later discoveries as read.
     stopMoving(false)
@@ -1771,7 +1770,6 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     fitting?.dispose()
     fitting = undefined
     timer = null
-    return resumeLook
   }
   const deep = () => isOpen() && (planning || !!moving || page !== basePage || !!modal.querySelector('.itemMenu'))
   function back() {

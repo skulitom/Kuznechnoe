@@ -38,6 +38,47 @@ test('only a browser release of the focused walk counts as Escape', () => {
   assert.equal(cursor.changed(), false)
 })
 
+test('two quick panels return the mouse once, even when the last closes before release', () => {
+  const canvas = {}
+  const page = { pointerLockElement: canvas, hasFocus: () => true, exitPointerLock() {} }
+  const cursor = walkCursor(canvas, page)
+  cursor.changed()
+  cursor.suspend()
+  assert.equal(cursor.resume(true), false)
+  page.pointerLockElement = null
+  assert.equal(cursor.changed(), false)
+  cursor.suspend()
+  assert.equal(cursor.resume(true), true)
+  assert.equal(cursor.resume(true), false)
+
+  // The requested lock came through over a newly opened sheet.
+  cursor.suspend()
+  page.pointerLockElement = canvas
+  cursor.changed()
+  cursor.suspend()
+  page.pointerLockElement = null
+  assert.equal(cursor.changed(), false)
+  assert.equal(cursor.resume(true), true)
+})
+
+test('closing a panel preserves a free cursor and respects leaving the walk or tab', () => {
+  const canvas = {}
+  const page = { pointerLockElement: null, hasFocus: () => true, exitPointerLock() { this.pointerLockElement = null } }
+  const cursor = walkCursor(canvas, page)
+  cursor.suspend()
+  assert.equal(cursor.resume(true), false)
+  for (const stop of [() => cursor.release(), () => cursor.resume(false), () => { page.hidden = true }]) {
+    page.pointerLockElement = canvas
+    cursor.changed()
+    cursor.suspend()
+    stop()
+    assert.equal(cursor.changed(), false)
+    assert.equal(cursor.resume(true), false)
+    page.hidden = false
+    assert.equal(cursor.resume(true), false)
+  }
+})
+
 test('mouse capture retries without raw movement only if unsupported', async () => {
   const calls = []
   await captureMouse({

@@ -25,7 +25,7 @@ import { inspectCombine, receiverName } from './inspectCombine.js'
 export const canInspect = s => s.mode === 'walk' && inspectedId(s) && !s.crackerLit && !s.sparkTime &&
   !s.tapes && !s.ride && !s.climb && !s.hang && !s.wave && !s.binoculars && !(s.fling < Infinity)
 
-export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced, equip, mapPicture, combine, pullLuggage, clink, forecast, bins, paperAction, readOrder }) {
+export function itemInspector({ s, bag, modal, icon, dialog, reduced, equip, mapPicture, combine, pullLuggage, clink, forecast, bins, paperAction, readOrder }) {
   let active
   function open(original = inspectedId(s)) {
     if (active || !original) return
@@ -72,10 +72,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       box.className = 'glass inspection'
       box.innerHTML = html
       modal.append(box)
-    } else {
-      freeCursor()
-      dialog(html, 'inspection')
-    }
+    } else dialog(html, 'inspection')
     const panel = box.querySelector('[data-inspection]'), surface = panel.querySelector('canvas')
     const counter = panel.querySelector('output'), paper = panel.querySelector('.inspectPaper')
     const guidance = panel.querySelector('.inspectDock > span')

@@ -559,6 +559,8 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced, 
       return true
     },
     enter(into) {
+      // A second visit can arrive before the dialog's first close event.
+      if (holder) this.exit()
       holder = into
       holder.append(root)
       heard()
@@ -571,11 +573,13 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced, 
       for (const w of windows) w.wake?.()
     },
     exit() {
+      if (!holder) return false
       clearInterval(this.minute)
       watch.disconnect()
       closeMenus()
       root.remove()
       holder = null
+      return true
     },
   }
 }

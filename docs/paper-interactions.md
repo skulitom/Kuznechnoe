@@ -106,6 +106,8 @@ Jump to [home and the first delivery](#home-and-the-first-delivery), [post and t
 
 ## Regression checks
 
+[Switching panels at the quarry](../tools/test_paper_cursor.py) goes straight from a shift order to Inventory, the phone or another inspection. The cursor must stay free while reading. Closing the last panel restores mouse-look only if the walk had it before the first panel opened.
+
 [Local printing](../tools/test_home_print.mjs) covers private text, wrapping, save failure and the roller mark. [The study walkthrough](../tools/test_home_print.py) prints a recipe, changes the page and checks the next morning. Add `--friends` to have two players use the same computer and printer.
 
 [Folder tests](../tools/test_paper_folder.mjs) cover personal saves and grouped slots. [Index tests](../tools/test_paper_index.mjs) check the filter and both languages. [Read markers](../tools/test_paper_reading.mjs) cover changed sides, failed writes and dawn. [Gesture tests](../tools/test_inspect_view.mjs) cover zooming, panning and turning. [Travel tests](../tools/test_travel_paper.mjs) check that reading does not spend a ticket. [Instrument tests](../tools/test_instrument_paper.mjs) check how to aim at fixed cards.

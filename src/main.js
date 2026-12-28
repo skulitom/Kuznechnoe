@@ -756,13 +756,8 @@ function hint(id, text, ms, times = 1) {
 }
 // The same as a sign: what helps here, or what is missing.
 const tip = (id, shapes, words, ms = 3000, times = 3) => hint(id, sign(shapes, words), ms, times)
-let resumeLook = false
-function freeCursor() {
-  resumeLook = cursor.release()
-}
 function walkDialog(html, kind) {
-  // A live update can redraw the panel. Keep the capture state from when it opened.
-  if (!modal.open) freeCursor()
+  if (!modal.open) cursor.suspend()
   dialog(html, kind)
 }
 function dialog(html, kind = '') {
@@ -873,7 +868,7 @@ function settingsPage() {
 function help() {
   const activity = s.seat?.cycle ? 'roam' : s.swimming || s.food === rodId ? 'water' : s.climb ? 'climb' :
     s.ride || s.hasSnowball ? 'winter' : friends?.others.length ? 'company' : story() ? 'walk' : 'roam'
-  dialog(controlSheet({ icon, touch: !finePointer(), mode: s.mode, pad: plugged(), activePad: padded, activity,
+  walkDialog(controlSheet({ icon, touch: !finePointer(), mode: s.mode, pad: plugged(), activePad: padded, activity,
     tale: onFoot(), mapped: canMap() }), 'controls')
   controlDemos(modal)
 }
@@ -4567,7 +4562,7 @@ function navigate(groundStep, preview) {
       blockedInBag = returnBlocked()
       freightBlocked = bag.freight && returnBlocked('freight')
     }
-    dialog(html, kind)
+    walkDialog(html, kind)
     if (kind === 'phone') teacher.did('phone')
   }
   function strapReceiver(attach) {
@@ -4618,7 +4613,7 @@ function navigate(groundStep, preview) {
   forecast = partForecast({ s, bag, nearby: (x, z, r) => world?.spareParts(x, z, r) ?? [],
     taken: p => wild.taken(p), blocked: () => turningDay || friends.waiting,
     sound: () => { ambience.forage('clink', s, .45); dirty = true } })
-  inspector = itemInspector({ s, bag, modal, forecast, icon, dialog, freeCursor, reduced, mapPicture: () => mapper?.picture(),
+  inspector = itemInspector({ s, bag, modal, forecast, icon, dialog: walkDialog, reduced, mapPicture: () => mapper?.picture(),
     paperAction, bins: () => collectionBins,
     readOrder() {
       if (!turningDay && !friends.waiting && quarryStage(s.discoveries, bag) === 'rim') {
@@ -4683,7 +4678,7 @@ function navigate(groundStep, preview) {
   inspectButton.innerHTML = icon(Scan, 23)
   inspectButton.setAttribute('aria-label', tr('Осмотреть', 'Inspect'))
   inspectButton.onclick = examine
-  phone = makePhone({ modal, bag, s, icon, preview, quietUI, handoff: () => handoff, releaseMouse: cursor.release, inspectItem: inspector.open, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, travelBlock: () => blockedInBag || returnBlocked(), handleCopy, rideInParcel, toggleFlashlight, flashlightButton, bins: () => collectionBins,
+  phone = makePhone({ modal, bag, s, icon, preview, quietUI, handoff: () => handoff, inspectItem: inspector.open, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, travelBlock: () => blockedInBag || returnBlocked(), handleCopy, rideInParcel, toggleFlashlight, flashlightButton, bins: () => collectionBins,
     gearChanged(sound) {
       if (s.apparel && !inPocket(bag, s.apparel)) putInHand(null, 'stow')
       if (sound) ambience.forage(sound, s, sound === 'rip' ? .32 : 1)
@@ -4730,7 +4725,6 @@ function navigate(groundStep, preview) {
     else dirty = true
   })
   showRailMap = () => {
-    freeCursor()
     const title = tr('Схема электрички', 'Commuter rail map')
     showPanel(`<div class="railHeading">${icon(TrainFront, 21)}${title}
       <button id="railZoom" class="round"></button></div>
@@ -4754,7 +4748,6 @@ function navigate(groundStep, preview) {
   }
   // The notebook from a cairn. The page is written anew when somebody signs it, here or on a friend's screen.
   showNotebook = top => {
-    freeCursor()
     ambience.forage('clunk', s)
     showPanel('<div class="held"></div>', 'notebook')
     modal.setAttribute('aria-label', tr('Тетрадь на вершине', 'Summit notebook'))
@@ -4767,7 +4760,6 @@ function navigate(groundStep, preview) {
   }
   // The computer stays as it was left, and shows its screen to the room.
   showComputer = () => {
-    freeCursor()
     pc ??= desktop({
       watch: s.watch,
       printPage: s.watch && (page => {
@@ -4800,23 +4792,24 @@ function navigate(groundStep, preview) {
   modal.addEventListener('cancel', e => {
     if (phone.isOpen() && phone.page === 'craft' && phone.back()) e.preventDefault()
   })
+  function resumeWalk() {
+    if (cursor.resume(s.mode === 'walk' && !pauseMenu && !menuOpen())) lockMouse()
+    else dirty = true
+  }
   modal.addEventListener('close', () => {
-    if (modal.classList.contains('computer')) {
-      pc.exit()
+    if (!usingComputer() && pc?.exit()) {
       world.monitor.show(pc.on && pc.sketch)
       dirty = true
     }
     keyboard.sync()
-    if (pauseMenu) return
-    const resume = phone.close() || resumeLook
-    resumeLook = false
-    if (s.mode !== 'walk' || modal.open) return
+    phone.close()
+    // A queued close can belong to the previous use of the same dialog.
+    if (modal.open) return
+    resumeWalk()
+    if (pauseMenu || s.mode !== 'walk') return
     // Focus goes back to the button that opened the panel, where Space would
     // open it again instead of jumping.
     setTimeout(() => modal.open || document.activeElement?.blur())
-    if (resume && !menuOpen()) lockMouse()
-    // With the cursor still free, the view says how to go on.
-    else dirty = true
   })
   document.addEventListener('pointerlockchange', () => {
     keyboard.sync()
@@ -4827,11 +4820,13 @@ function navigate(groundStep, preview) {
       gestures.reset()
       document.activeElement?.blur()
       lockWorks = dirty = true
-      if (s.mode !== 'walk' || modal.open || pauseMenu) cursor.release()
+      if (s.mode !== 'walk' || pauseMenu) cursor.release()
+      else if (modal.open) cursor.suspend()
     } else {
       releaseControls(views.overWalk)
       lockAsked = 0
       if (s.mode === 'walk' && !modal.open) {
+        if (!escaped) resumeWalk()
         document.body.classList.remove('clean')
         if (escaped && onFoot() && !pauseMenu && !menuOpen() && !belt.opened && !s.tapes &&
           !(friends.active && friends.talk.state().open)) openMainMenu()
@@ -4947,6 +4942,7 @@ function navigate(groundStep, preview) {
       if (s.mode === 'walk' && mouse && e.button === 0) {
         const empty = !heldItem(s), locked = document.pointerLockElement === canvas
         if (!spark) primaryAction(locked ? undefined : null)
+        if (modal.open) return
         points = empty && !heldItem(s) && !s.seat?.cycle
         if (document.pointerLockElement === canvas) return
         lockMouse()
@@ -5103,10 +5099,7 @@ function navigate(groundStep, preview) {
     }
     if (k === 'f1') {
       e.preventDefault()
-      if (!e.repeat) {
-        freeCursor()
-        help()
-      }
+      if (!e.repeat) help()
       return
     }
     // Use the same visible rows as the D-pad instead of steering the walk behind the menu.

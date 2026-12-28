@@ -75,6 +75,20 @@ test('returning to the computer immediately refreshes a clock that was idle', t 
   assert.equal(stamp(), 'Tue, 14 Jun 17:00')
 })
 
+test('stepping right back in at the desk leaves no second clock running after departure', t => {
+  const watch = storyClock({ localStorage: { getItem: () => null } })
+  const { clock, leave, resume } = atComputer(t, watch)
+  resume()
+  watch.step(250, false)
+  t.mock.timers.tick(250)
+  assert.equal(clock.textContent, '11:00')
+  assert.equal(leave(), true)
+  assert.equal(leave(), false)
+  watch.step(250, false)
+  t.mock.timers.tick(250)
+  assert.equal(clock.textContent, '11:00')
+})
+
 test('Explore keeps local time in the tray and in Notepad', t => {
   toggleLanguage()
   t.after(toggleLanguage)
