@@ -8,6 +8,7 @@ import { oldSet } from './litterPlan.js'
 import { lampAt } from './mapperPlan.js'
 import { readerMount, replayTV, shiftAt } from './shiftReader.js'
 import { shiftTube } from './shiftReaderTube.js'
+import { circuitDrawing, circuitLight, circuitMesh, circuitReach, signalStrength } from './storyCircuit.js'
 import { brass, enamel, iron, steel } from './strandFinish.js'
 import { surveyPlate } from './surveyBox.js'
 
@@ -61,6 +62,16 @@ function carbon(mark) {
   ]).scale(.001, .001, .001)
 }
 
+// The enamel conducts from the pilot to the slot. The same pair of
+// contacts appears on the bin lids as the brass tally reaches its stop.
+function contacts() {
+  const { line, finish } = circuitDrawing(190, 1.08)
+  line([77, 25, 77, 14, 63, 0, 12, 0, -1, 13, -25, 13], 3)
+  line([90, 34, 90, 17, 68, -5, 3, -5, -9, -17], 3.5)
+  line([31, 0, 19, 12, 9, 12], 2.5, 57)
+  return circuitMesh('reader circuit', finish().translate(0, 0, .005), circuitLight())
+}
+
 function reader(scene, ground, prepare) {
   const root = new T.Group(), face = new T.Group()
   root.position.copy(shiftAt(ground))
@@ -75,7 +86,8 @@ function reader(scene, ground, prepare) {
   lamp.name = 'shift light'
   lamp.position.set(.076, .043, .009)
   lamp.scale.z = .6
-  face.add(tag, lamp)
+  const circuit = contacts()
+  face.add(tag, lamp, circuit)
   root.add(new T.Mesh(housing(), paint), face)
   scene.add(root)
   const scraps = new Map()
@@ -101,17 +113,18 @@ function reader(scene, ground, prepare) {
       root.add(tube)
     } else tube.userData.setLamp(lit)
   }
-  return { root, tag, light: lamp.material.color, impression, broadcast }
+  return { root, tag, light: lamp.material.color, circuit, impression, broadcast }
 }
 
 export function shiftReaderView(scene, ground, prepare, reduced) {
   let model, active, since, lastMark
   return (s, time) => {
-    const near = story() && s.mode === 'walk' && Math.hypot(s.x - oldSet.x, s.z - oldSet.z) < 38
+    const distance = Math.hypot(s.x - oldSet.x, s.z - oldSet.z)
+    const near = story() && s.mode === 'walk' && distance < 38
     if (model) model.root.visible = near
     if (!near) return
     model ??= reader(scene, ground, prepare)
-    const { tag, light } = model, on = !!s.overnight?.gear
+    const { tag, light, circuit } = model, on = !!s.overnight?.gear
     const tuned = replayTV(s)
     model.broadcast(tuned, s)
     const mark = s.claimStage === 'copy' && !s.neural ? s.claimMark : undefined
@@ -124,6 +137,14 @@ export function shiftReaderView(scene, ground, prepare, reduced) {
       active = on
     }
     const u = on ? Math.min(1, (time - since) / .36) : 0
+    circuit.visible = !!s.neural && distance < circuitReach && !s.sheltered
+    if (circuit.visible) {
+      const ink = circuit.material.uniforms
+      ink.amber.value = on ? 0 : 1
+      ink.power.value = (on ? .87 : .57) * signalStrength(distance)
+      ink.front.value = on ? u * 1.24 : .48
+      ink.pulse.value = on && u < 1 ? u : 2
+    }
     tag.position.x = -.053 + .106 * u * u * (3 - 2 * u)
     if (tuned) light.setHex(0xb0ffdf)
     else if (on && !mark) light.setHex(0x89e7a3)

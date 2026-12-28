@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import * as T from 'three'
 import { drawBinLids, lidMounts } from '../src/binLids.js'
+import { binCircuitView } from '../src/binCircuit.js'
 import { binReplyView, clockInLids, knockBeats, tickLids } from '../src/binReply.js'
 import { openings } from '../src/bins.js'
 import { binKey } from '../src/claimPlan.js'
@@ -90,7 +91,7 @@ function yard(reduced = false) {
     scene.updateMatrixWorld()
     return scene.children.filter(m => !m.isInstancedMesh && m.visible)
   }
-  return { a, b, update, mounts: lidMounts(scene), station: mount(railPoint(...stationBins[0])) }
+  return { a, b, scene, update, mounts: lidMounts(scene), station: mount(railPoint(...stationBins[0])) }
 }
 
 const at = (sheet, mount) => new T.Vector3().setFromMatrixPosition(sheet.matrixWorld)
@@ -156,6 +157,78 @@ function cover({ mesh, index }) {
   mesh.getMatrixAt(index, matrix)
   return matrix
 }
+
+test('only a nearby walker wearing the chip sees the service, even with shared power and a reply', () => {
+  const { scene, a, b } = yard()
+  const show = binCircuitView(scene, false)
+  const s = { mode: 'walk', ...approach(a, 1), neural: true, overnight: { gear: true }, replyFrom: b.key }
+  const lit = (patch = {}) => {
+    show({ ...s, ...patch }, 3)
+    return scene.children.filter(m => m.visible && m.name.endsWith('circuit'))
+  }
+  assert.equal(lit({ neural: false, hasToken: true, lidResponse: clockInLids([a, b], a) }).length, 0)
+  assert.equal(lit({ overnight: { gear: false } }).length, 0)
+  const active = lit()
+  assert.ok(active.length && active.every(m => m.material.depthTest && !m.material.depthWrite))
+  const ink = active[0].material.uniforms, full = ink.power.value
+  lit(approach(a, 3.5))
+  assert.ok(ink.power.value > 0 && ink.power.value < full)
+  show(s, 4, a.pose.elements[13] + 8)
+  assert.ok(active.every(m => !m.visible))
+  for (const patch of [{ neural: false }, { sheltered: true }, { mode: 'map' }, { x: -9000 }]) {
+    assert.equal(lit(patch).length, 0)
+    assert.deepEqual(lit(), active)
+  }
+  play('explore')
+  assert.equal(lit().length, 0)
+})
+
+test('the personal mark follows deliverable mail and clears on collection', () => {
+  const { scene, a } = yard()
+  const show = binCircuitView(scene, true)
+  const s = { mode: 'walk', ...approach(a, 1), neural: true, overnight: { gear: true } }
+  const faces = () => scene.children.filter(m => m.visible && m.name === 'bin circuit')
+  show(s, 0)
+  const plain = faces()[0].geometry
+  const patterns = new Set()
+  for (const claimMark of ['fish', 'pine', 'moon']) {
+    show({ ...s, claimMark, replyFrom: a.key }, 1)
+    const [sender, other] = faces()
+    assert.equal(sender.geometry, plain)
+    assert.equal(sender.material.uniforms.amber.value, 0)
+    assert.equal(other.material.uniforms.amber.value, 1)
+    assert.ok(other.geometry.index.count > plain.index.count)
+    patterns.add(other.geometry)
+    show({ ...s, claimMark, replyFrom: '*' }, 3)
+    assert.equal(faces()[0].geometry, other.geometry)
+  }
+  assert.equal(patterns.size, 3)
+  show(s, 6)
+  assert.ok(faces().every(m => m.geometry === plain && !m.material.uniforms.amber.value))
+})
+
+test('the light travels with each hinge in turn and stays steady with reduced motion', () => {
+  for (const reduced of [false, true]) {
+    const { scene, a, b, update } = yard(reduced)
+    const show = binCircuitView(scene, reduced)
+    const lidResponse = clockInLids([a, b], a)
+    const state = { mode: 'walk', ...approach(a, 1), neural: true, overnight: { gear: true }, lidResponse, replyFrom: undefined }
+    function frame(age) {
+      lidResponse.age = age
+      update(state)
+      show(state, age)
+      const lids = scene.children.filter(m => m.visible && m.name === 'lid circuit')
+      assert.deepEqual(lids.map(l => l.matrix), [cover(a), cover(b)])
+      return lids.map(l => l.material.uniforms.front.value)
+    }
+    const first = frame(.65), second = frame(1.23)
+    if (reduced) assert.deepEqual(first, second)
+    else {
+      assert.ok(first[0] > 0 && first[1] <= 0)
+      assert.ok(second[0] > first[0] && second[1] > 0)
+    }
+  }
+})
 
 function approach(mount, distance) {
   const { x, z } = new T.Vector3(0, 0, distance).applyMatrix4(mount.pose)

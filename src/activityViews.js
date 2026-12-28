@@ -4,6 +4,7 @@ import { anomalyView } from './anomalyView.js'
 import { splinterView } from './splinterView.js'
 import { freightArrivalView } from './freightArrival.js'
 import { binReplyView } from './binReply.js'
+import { binCircuitView } from './binCircuit.js'
 import { foldRoomView, chairView, arrivalView } from './foldRoom.js'
 import { hatchView } from './thermalHatches.js'
 import { strandShots } from './strandPlay.js'
@@ -60,6 +61,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker, calm, snowDe
   const showSplinter = splinterView(scene, reduced || calm)
   const showAnomalies = anomalyView(scene, reduced || calm)
   const showReply = binReplyView(scene, reduced)
+  const showCircuits = binCircuitView(scene, reduced)
   const showToken = tokenView(scene, reduced)
   const showDutyCable = dutyCableView(scene, floor)
   const showCloud = localCloud(scene, reduced)
@@ -92,6 +94,7 @@ function storyViews(scene, camera, reduced, prepare, floor, picker, calm, snowDe
     showTrail(state)
     showShift(state, time)
     showReply(state)
+    showCircuits(state, time, camera.position.y)
     showBox(state, time)
     showCarbon(state, time)
     showSplinter(state, slot, player)

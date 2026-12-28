@@ -253,7 +253,18 @@ The four squared sheets elsewhere offer a tracing. Only the dated sketch counts 
    after activation once linked. Wear it in the map slot and return to a place you have visited.
    The map has been recording footsteps since before its owner knew to look for it.
 
+Anyone can hear a lid knock. Only a player wearing the insert sees fine amber tracks in the
+reader's enamel. When the tally slides, the circuit closes in green and two lids answer in turn.
+After activation the same lines spread over the hinge and down the sides of the containers
+as the wearer approaches. A lid that can hand out their parcel glows amber. On the flat
+metal the light draws the moon, pine or fish from their first envelope. The sender's lid
+stays green unless it can issue a different parcel. Collect the last one and the mark goes out.
+Step away or remove the insert and the paint looks ordinary again. The glow is personal,
+even if a friend ran the switch. The paper still works on its own and seeing a trace
+earns no discovery. See [the plan for how the town answers](discovery.md#when-the-town-answers).
+
 [Claims](../src/claimPlan.js) · [TV and slips](../src/claimDesk.js) · [Desk paper](../src/deskCarbon.js) ·
+[Circuit light](../src/binCircuit.js) · [Lid checks](../tools/test_bin_lids.mjs) ·
 [Printer](../src/mineToken.js) · [Service](../src/shiftReader.js) · [Phone](../src/fieldNotes.js) ·
 [Objectives](../src/questTracker.js) · [Solo test](../tools/test_bin_route.py) · [Co-op test](../tools/test_crew_paper.py)
 

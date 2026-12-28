@@ -125,19 +125,27 @@ test('the pilot changes and the brass tag slides across, or snaps into place wit
     const s = { ...position, overnight: { gear: false } }
     show({ ...s, neural: false }, 0)
     const tag = scene.getObjectByName('brass tally'), lamp = scene.getObjectByName('shift light')
+    const circuit = scene.getObjectByName('reader circuit')
+    assert.equal(circuit.visible, false)
     const colour = () => lamp.material.color.getHex()
     const dark = colour(), left = tag.position.x
     show(s, .25)
+    assert.ok(circuit.visible && circuit.material.uniforms.amber.value)
     const amber = colour()
     assert.notEqual(amber, dark)
     s.overnight.gear = true
     show(s, 1)
+    assert.ok(circuit.visible && !circuit.material.uniforms.amber.value)
     assert.notEqual(colour(), amber)
     show(s, 1.18)
     if (!reduced) assert.ok(Math.abs(tag.position.x) < .001)
     else assert.equal(tag.position.x, -left)
     show(s, 2)
     assert.equal(tag.position.x, -left)
+    show({ ...s, neural: false }, 3)
+    assert.equal(circuit.visible, false)
+    show({ ...s, x: s.x + 10 }, 4)
+    assert.equal(circuit.visible, false)
   }
 })
 

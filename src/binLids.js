@@ -69,28 +69,30 @@ export function drawBinLids(scene, data, H, bins, material) {
   if (!story()) return
   const cells = new Map(), lips = []
   mounts.set(scene, lips)
-  function lip([x, z], turn, depth, height, level = H(x, z)) {
+  function lip([x, z], turn, depth, height, face = 'flat', level = H(x, z)) {
     const key = cellKey(x, z, 256)
     if (!cells.has(key)) cells.set(key, [])
     const pose = new T.Matrix4().makeRotationY(-turn)
       .setPosition(x - Math.sin(turn) * depth, level + height, z + Math.cos(turn) * depth)
-    const mount = { x, z, key: binKey({ x, z }), pose }
+    const mount = { x, z, key: binKey({ x, z }), pose, face, depth }
     cells.get(key).push(mount)
     lips.push(mount)
   }
-  for (const { x, z, a, height, lift, depth } of bins) lip([x, z], a, depth / 2, height + lift)
-  for (const { x, z, a, height, depth, lift, rimRise } of containers) lip([x, z], a, depth / 2 + .025, height + lift + rimRise)
-  for (const { x, z, a, rim } of urns) lip([x, z], a, .19, rim)
-  for (const i of openBins) lip(shopPoint(binSpots[i], 49.533), shopAngle + Math.PI, .607, 1.33)
-  for (const p of yardBins) lip(market.point(...p), market.a, .59, marketLift + 1.222)
-  for (const [x, z, a] of litterBins) lip([x, z], a, .209, .726)
-  for (const { x, z, a } of [centreBin, forestBin]) lip([x, z], a, .21, centreLift + .746)
+  for (const { x, z, a, height, lift, depth, kind } of bins)
+    lip([x, z], a, depth / 2, height + lift, kind === 'urn' || kind === 'white' ? 'stone' : 'box')
+  for (const { x, z, a, height, depth, lift, rimRise } of containers)
+    lip([x, z], a, depth / 2 + .025, height + lift + rimRise, 'container')
+  for (const { x, z, a, rim } of urns) lip([x, z], a, .19, rim, 'round')
+  for (const i of openBins) lip(shopPoint(binSpots[i], 49.533), shopAngle + Math.PI, .607, 1.33, 'shop')
+  for (const p of yardBins) lip(market.point(...p), market.a, .59, marketLift + 1.222, 'market')
+  for (const [x, z, a] of litterBins) lip([x, z], a, .209, .726, 'stop')
+  for (const { x, z, a } of [centreBin, forestBin]) lip([x, z], a, .21, centreLift + .746, 'garden')
   for (const { x, z, a } of court) lip([x, z], a, .208, .652)
-  for (const [u, w, h] of stationBins) lip(railPoint(u, w), bearing, .208, h + .699, datum)
+  for (const [u, w, h] of stationBins) lip(railPoint(u, w), bearing, .208, h + .699, 'flat', datum)
   for (const p of data.beach?.waste_disposal ?? []) lip(containerPoint(p), -.24, .435, 1.094)
   lip([litterBin.x, litterBin.z], litterBin.a, .19, platformHeight + .694)
-  lip(grocerPoint(2.095, -.57), grocerAngle, .244, .674, lot.level)
-  lip(clubPoint(...hallBin), club.angle, .195, .004, 22.43)
+  lip(grocerPoint(2.095, -.57), grocerAngle, .244, .674, 'flat', lot.level)
+  lip(clubPoint(...hallBin), club.angle, .195, .004, 'flat', 22.43)
   lip(grounds, .35, .37, .684)
   const street = streetLine(data.roads)
   if (street) {
