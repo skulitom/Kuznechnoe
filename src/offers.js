@@ -14,6 +14,7 @@ export function choose(providers) {
 }
 
 const directed = offer => offer?.kind === 'pal' && ['give', 'pour', 'five', 'clink'].includes(offer.what.act)
+const tying = offer => offer?.kind === 'rope' && offer.what.act === 'tie'
 
 // While walking, an ordinary glance can reuse the last answer for 100 ms.
 // Check a turn immediately, then limit full searches during a continuous pan.
@@ -60,6 +61,13 @@ export function actionPrompt(s, find, shelf, missing) {
     checked = -Infinity
     if (expected && !sameOffer(expected, current)) return
     if ((shown?.kind === 'ware' || current?.kind === 'ware') && shown?.what !== current?.what) return
+    // A small step at a cliff can change "Tie" into "Climb down". Never
+    // spend the rope or go over the edge on a press meant for the other.
+    if (tying(shown) || tying(current)) {
+      if (!tying(shown) || !tying(current) || shown.what.rope.x !== current.what.rope.x ||
+          shown.what.rope.z !== current.what.rope.z) return
+    }
+    if ((shown?.kind === 'strand' || current?.kind === 'strand') && !sameOffer(shown, current)) return
     // A pulled drawer can reveal a second action at the same screen point.
     // Never take the contents on a press that was still showing the handle.
     if (shown?.kind === 'fixture' && !sameOffer(shown, current)) return

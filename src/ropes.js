@@ -1,7 +1,7 @@
 import { furthest, knotHigh, ropePath, ropeSpot } from './ropePath.js'
 import { longestRope, mostRopes, readKnot, readRope, ropeId, writeKnot, writeRope } from './ropePlan.js'
 
-// Ropes that hang down the rocks. Whoever stands at an edge with one in the hand ties it to a tree
+// Ropes that hang down the rocks. Whoever stands at an edge with one in the bag ties it to a tree
 // close behind, and everybody can climb it until somebody takes it back at the tree. The host looks
 // after them, as after the campfires. A guest asks, and pays at once. What is refused, or never
 // answered by an older host, comes back.
@@ -11,7 +11,9 @@ const patience = 2.5
 // who climbs on a rope from above keeps it `busy`, see belay.js.
 const handy = 1.9, close = 1.5
 
-export function ropePlay({ s = {}, player, trees = () => [], faces, friends = () => [], busy = () => false, fits = () => true, guest = () => false, send = () => {}, ask = () => false, gain = () => {}, spend = () => {}, lose = spend }) {
+export function ropePlay({ s = {}, player, trees = () => [], faces, friends = () => [], busy = () => false,
+  canTie = () => s.food === ropeId, fits = () => true, guest = () => false, send = () => {}, ask = () => false,
+  gain = () => {}, spend = () => {}, lose = spend }) {
   const own = new Map(), asked = [], late = []
   let away = null, next = 1, revision = 0, stepped = 0
   const near = (r, p, reach) => hypot(r.x - p.x, r.z - p.z) < reach && abs(r.y - p.y) < 6
@@ -129,14 +131,18 @@ export function ropePlay({ s = {}, player, trees = () => [], faces, friends = ()
     for (const way of hung()) {
       if (busy(way.path)) continue
       const { rope, path, id } = way, X = path.lip.x - s.x, Z = path.lip.z - s.z
-      // At the edge above it, looking out.
-      if (hypot(X, Z) < close && abs(path.lip.y - y) < 1.6 && dx * path.dx + dz * path.dz > 0.2) return { act: 'down', id, path }
+      // The quarry slopes down to the lip. Allow a step from the high side
+      // without extending the reach from below or across the gap.
+      const above = y - path.lip.y
+      if (hypot(X, Z) < close && above > -1.6 && above < 2 && dx * path.dx + dz * path.dz > 0.2) return { act: 'down', id, path }
       // One step away from it at most.
       if (by(s.x, y, s.z, 1.4) === path && dx * path.dx + dz * path.dz < 0.5) return { act: 'up', id, path }
       const tx = rope.x - s.x, tz = rope.z - s.z, far = hypot(tx, tz)
       if (far < handy && abs(rope.y - knotHigh - y) < 1 && (dx * tx + dz * tz) / (far || 1) > 0.6) return { act: 'untie', id, rope }
     }
-    if (s.food !== ropeId || ropes().size >= mostRopes) return
+    // Keep climbing and retrieving a rope ahead of placing another. Checking
+    // stock first also skips the terrain search on walks without a rope.
+    if (!canTie() || ropes().size >= mostRopes) return
     const found = around()
     if (found?.rope && !hung().some(({ rope }) => hypot(rope.x - found.rope.x, rope.z - found.rope.z) < 1)) return { act: 'tie', ...found }
   }
@@ -152,7 +158,7 @@ export function ropePlay({ s = {}, player, trees = () => [], faces, friends = ()
     if (what.act === 'bare' || what.act === 'level') return what.act
     if (what.act === 'up' || what.act === 'down') return player.takeRope(what.path) && what.act
     if (what.act === 'untie') return use({ id: what.id }) && 'untie'
-    if (!use(what.rope)) return
+    if (what.act !== 'tie' || !what.rope || target()?.rope !== what.rope || !use(what.rope)) return
     spend()
     return 'tie'
   }

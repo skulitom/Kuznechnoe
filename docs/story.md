@@ -502,8 +502,11 @@ one part each still have to fit them to an instrument. Socket order matters.
 
 A personal hook can be found beyond the old TV or by the bathhouse bins. Its curved head hangs just
 clear of its handle. The ring stays where it is and the player goes to it. Behind the garages, take
-the Wire Rocket. Fire at either pink eye in the yard. The rocket finds the other one. The steps blink
+the Wire Rocket. Aim at either pink eye in the yard. The rocket finds the other one. The steps blink
 in sequence as the player climbs.
+
+Aim at a ring or contact and use the prompt. The hook or rocket comes out of the player’s pocket
+for the shot, then the previous selection returns. For a free shot or a rescue, select the tool first.
 
 The shutter needs power and the blue latch, in either order. For power, thread the pink contacts
 or throw both gold hand switches. For the latch, hook the blue eye or reach it from the powered
@@ -652,9 +655,9 @@ clicks. No ticket, insert or piece of paperwork is needed here.
    hot just long enough to turn to the glass. Anyone on the passenger side can supply the light.
 2. Aim at the glass for a drink. It takes the edge off a chill and gives the usual temporary
    cold resistance. Everyone gets a turn. The sugar is still waiting for its train.
-3. Aim at the tap to fill a crafted trail flask or heat the cold water already in it. Hold the
-   beach thermos there to refill it with tea for friends on the road. Neither action empties
-   anyone else's container. The glass remains available even with cold water worth saving.
+3. Aim at the tap to fill a crafted trail flask or heat the cold water already in it. Once the
+   flask is hot and full, or if there is no flask, the tap offers to refill a beach thermos in
+   the player’s pocket. Hold the thermos to fill it first. The glass always offers a drink.
 
 The first successful drink or fill earns a personal observation for the flashlight. Seeing steam
 alone earns nothing. Dawn clears the warmth and the water in the crafted flask. The flask, the

@@ -29,28 +29,42 @@ def stow_paper(p):
     until(p, '!s.phone.held')
 
 
-def tools(p, guest=None):
+def tools(p, guest=None, *, pockets=False):
     other = guest or p
     go(p, 435, -108.5, 435.5, -110, 20)
     take(p, 'rocket')
     until(p, "s.phone.held==='nitka'")
+    if pockets:
+        p.keyboard.press('7')
+        until(p, "s.phone.held==='alenka'")
     go(p, 438, -99, 437, -100.6, 6)
     until(p, "s.strand.target==='wire'")
     p.keyboard.press('e')
     until(other, 's.strand.power')
+    if pockets:
+        until(p, "s.phone.held==='alenka'")
+        p.keyboard.press('q')
+        until(p, "s.phone.held==='nitka'")
     print('Power on', flush=True)
     go(other, 937.7, -159.9, 937.7, -161.4, 24)
     take(other, 'hook')
     until(other, "s.phone.held==='kryuk'")
+    if pockets:
+        other.keyboard.press('7')
+        until(other, "s.phone.held==='alenka'")
     go(other, 418, -97, 421.15, -92.54, -13)
     until(other, "s.strand.target==='latch'")
     other.keyboard.press('e')
     until(p, 's.strand.opened')
+    if pockets:
+        until(other, "s.phone.held==='alenka'")
     print('Latch open', flush=True)
     go(other, 438, -99, 423, -97.4, -13)
     until(other, "s.strand.target==='anchor'")
     other.keyboard.press('e')
     until(other, "Math.hypot(s.x-423,s.z+98.6)<.2 && !s.strand.reeling")
+    if pockets:
+        until(other, "s.phone.held==='alenka'")
     print('Reeled up', flush=True)
     go(p, 423, -90.4, 423, -88.6, 18)
     until(p, "s.strand.target==='fold'")
@@ -62,7 +76,8 @@ def tools(p, guest=None):
 
 def test(pw):
     b, c = browser(pw)
-    c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= '{"neural":true}'""")
+    c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= JSON.stringify({
+        neural:true, food:{alenka:2}, slots:{alenka:'7'}})""")
     p = visit(c, '?game=tuesday&lang=en')
     guest = None
     try:
@@ -80,14 +95,14 @@ def test(pw):
             guest = visit(c2, '?lang=en&game=tuesday#' + code)
             guest.click('#joinWalk')
             guest.wait_for_selector('dialog[open]', state='hidden')
-        tools(p, guest)
+        tools(p, guest, pockets=not pair)
         if not pair:
             p.reload(timeout=120000)
             loaded(p)
             until(p, "s.strand.on && s.strand.opened && s.food.bag.kryuk && s.food.bag.nitka")
             p.click('#settings')
             p.click('#putBack')
-            until(p, "!s.strand.on && !s.strand.power && !s.strand.opened && s.food.bag.kryuk && s.food.bag.nitka")
+            until(p, "!s.strand.on && !s.strand.power && !s.strand.opened && !s.food.bag.kryuk && !s.food.bag.nitka")
             print('Reload and morning passed', flush=True)
     except Exception:
         for w in (p, guest):

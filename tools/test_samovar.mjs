@@ -152,6 +152,60 @@ test('cold water changes only on a deliberate heat action, even as another playe
   assert.deepEqual(bag.flask, { kind: 'hot', left: 2 })
 })
 
+test('a hot tap tops up a pocket thermos without changing the hand or taking a sip', () => {
+  const { s, bag, light, play, use, tick, load } = counter({ food: { thermos: 3, alenka: 2 } })
+  assert.equal(play.target().act, 'turn')
+  light()
+  const refill = play.target()
+  assert.equal(refill.act, 'thermos')
+  Object.assign(s, { food: 'alenka', foodLeft: 2, mealAge: 0 })
+  assert.ok(!play.use(refill), 'wait until the current bite is finished')
+  s.mealAge = Infinity
+  assert.ok(use('thermos'))
+  assert.equal(load().portions('thermos'), 7)
+  assert.equal(bag.portions('alenka'), 2)
+  assert.equal(s.food, 'alenka')
+  assert.equal(s.foodLeft, 2)
+  assert.ok(s.samovarPour && !s.thermal.drink)
+  tick(1)
+  assert.equal(play.target().act, 'drink')
+  assert.ok(!play.use(refill), 'a stale refill cannot turn into a drink')
+})
+
+test('the glass still serves tea and the trail flask has priority over a pocket thermos', () => {
+  const { s, bag, use, tick, light, face } = counter({
+    crafts: { flask: 2 }, flask: { kind: 'cool', left: 1 }, food: { thermos: 1 },
+  })
+  light()
+  face(samovarGlass)
+  assert.ok(use('drink'))
+  tick(1)
+  face(samovarTap)
+  assert.ok(use('heat'))
+  tick(1)
+  assert.ok(use('fill'))
+  tick(1)
+  assert.equal(bag.portions('thermos'), 1)
+  assert.ok(use('thermos'))
+  assert.equal(bag.portions('thermos'), 7)
+  assert.deepEqual(bag.flask, { kind: 'hot', left: 2 })
+  assert.ok(!s.food && !s.foodLeft)
+})
+
+test('a missing or borrowed thermos cannot accept an earlier refill offer', () => {
+  const { bag, play, light, s } = counter({ food: { thermos: 1 } })
+  light()
+  const refill = play.target()
+  bag.eatFood('thermos')
+  assert.ok(!play.use(refill))
+  bag.borrow('thermos')
+  bag.eatFood('thermos')
+  assert.equal(play.target().act, 'drink')
+  assert.ok(!play.use(refill))
+  assert.equal(bag.portions('thermos'), 6)
+  assert.ok(!s.samovarPour && !bag.knows('samovar'))
+})
+
 test('the empty beach thermos can be refilled and immediately pour a friend a serving', () => {
   const { s, bag, light, use, load } = counter()
   assert.ok(!bag.refillThermos())
@@ -193,6 +247,12 @@ test('a failed save gives no water, animation or discovery', () => {
   assert.equal(a.s.foodLeft, 2)
   assert.equal(a.bag.portions('thermos'), 2)
   assert.ok(!a.bag.knows('samovar') && !a.s.samovarPour)
+  const b = counter({ food: { thermos: 3 } })
+  b.light()
+  b.block(true)
+  assert.ok(!b.use('thermos'))
+  assert.equal(b.bag.portions('thermos'), 3)
+  assert.ok(!b.bag.knows('samovar') && !b.s.samovarPour)
 })
 
 test('decline stale poses, light through the counter, wrong floors, and every Explore interaction', () => {

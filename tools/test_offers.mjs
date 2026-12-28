@@ -223,6 +223,34 @@ test('a vanished pickup, a stale tap and a map visit cannot carry a target forwa
   assert.equal(prompt.update(3), drop)
 })
 
+test('a rope prompt cannot turn into a descent or spend a rope at another tree', () => {
+  const tie = x => ({ kind: 'rope', what: { act: 'tie', rope: { x, z: 2 } } })
+  const edge = { kind: 'edge', what: true }
+  let target = edge
+  const prompt = actionPrompt(walker(), () => target)
+  prompt.update(0)
+  target = tie(1)
+  assert.equal(prompt.action(), undefined)
+  prompt.update(120)
+  target = tie(1)
+  assert.equal(prompt.action(), target)
+  for (const other of [tie(2), edge, { kind: 'rope', what: { act: 'down' } }, undefined]) {
+    target = other
+    assert.equal(prompt.action(), undefined)
+  }
+})
+
+test('E only fires at the ring that was shown', () => {
+  const ring = () => ({ kind: 'strand', what: { act: 'anchor' }, at: spot })
+  let target = ring()
+  const prompt = actionPrompt(walker(), () => target)
+  assert.equal(prompt.action(), undefined)
+  prompt.update(0)
+  assert.equal(prompt.action(), target)
+  target = ring()
+  assert.equal(prompt.action(), undefined)
+})
+
 test('pressing Give never changes the friend or the item between the prompt and input', () => {
   const visit = {}, show = (slot, k = 'alenka', act = 'give', who = visit) =>
     ({ kind: 'pal', visit: who, what: { act, k, friend: { slot } } })

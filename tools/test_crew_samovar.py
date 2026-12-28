@@ -73,6 +73,11 @@ def alone(p, plan):
     cold_tap(p)
     p.keyboard.press('f')
     until(p, 's.flashlight && s.samovar.hot')
+    p.keyboard.press('7')
+    until(p, "s.phone.held==='alenka'")
+    pour(p, 'refill thermos')
+    assert state(p)['phone']['food'] == {'thermos': 7, 'alenka': 2}
+    assert state(p)['phone']['held'] == 'alenka'
     drink(p)
     p.keyboard.press('f')
     until(p, '!s.flashlight && s.samovar.hot')
@@ -143,6 +148,8 @@ def exercise(pw, friends):
             guest.click('#readyWalk')
             together(host, guest, plan)
         else:
+            town.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= JSON.stringify({
+                food:{thermos:2, alenka:2}, slots:{alenka:'7'}})""")
             p = visit(town, '?game=tuesday&lang=en')
             pages.append(p)
             alone(p, plan)

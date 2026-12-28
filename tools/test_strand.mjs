@@ -23,12 +23,12 @@ const ground = sampler(raw)
 const site = act => strandSites.find(p => p.act === act)
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
-function visit(x = 438, z = -99) {
+function visit(x = 438, z = -99, pockets) {
   const s = { mode: 'walk', season: 1, x, z, yaw: 0, pitch: 0, jump: 0, crouch: 0, immersion: 0, bob: 0, fling: Infinity, foodLeft: 1 }
   const player = walker(town, s, true, ground)
   const eye = () => player.surface(s.x, s.z) + eyeHeight(s)
   const friends = () => ({ moved() {}, others: [] })
-  const game = strandPlay({ s, player, eye, friends, sound() {}, reduced: false })
+  const game = strandPlay({ s, player, eye, friends, sound() {}, reduced: false, ...pockets })
   function aim(at, id) {
     s.food = id
     s.yaw = Math.atan2(s.x - at.x, s.z - at.z)
@@ -43,6 +43,93 @@ function visit(x = 438, z = -99) {
   game.step(0)
   return { s, player, aim, wait, ...game }
 }
+
+test('the interaction borrows the right pocket tool through impact and retraction, then restores the hand', () => {
+  const draws = [], returns = []
+  let previous
+  const { s, player, aim, fire, target, toolFor, wait, clear } = visit(418, -97, {
+    canBorrow: id => id === hookId || id === wireId,
+    borrow(id) {
+      previous = s.food
+      s.food = id
+      draws.push(id)
+      return true
+    },
+    release(id) {
+      assert.equal(s.cast, null)
+      clear()
+      returns.push(id)
+      s.food = previous
+    },
+  })
+  for (const [at, id, held] of [[strandSites[1], wireId, null], [site('latch'), hookId, 'alenka']]) {
+    aim(at, held)
+    assert.equal(target(), at)
+    assert.equal(toolFor(at), id)
+    assert.equal(s.food, held)
+    assert.equal(fire(), false, 'a free shot never draws a tool')
+    assert.ok(fire(at))
+    assert.equal(fire(at), false)
+    assert.equal(s.food, id)
+    wait(2)
+    assert.ok(s.cast && s.cast[3] < 1)
+    assert.equal(readPosition(passOn(JSON.stringify(position(s, player)))).food, id)
+    wait(45)
+    assert.equal(s.food, held)
+  }
+  assert.ok(s.foldOpen)
+  assert.deepEqual(draws, [wireId, hookId])
+  assert.deepEqual(returns, draws)
+})
+
+test('a stale pocket prompt cannot draw a missing tool, aim through a wall, or fire a miss', () => {
+  const at = site('wire')
+  let owned = true, draws = 0
+  const { s, aim, target, fire, player } = visit(438, -99, {
+    canBorrow: id => owned && id === wireId,
+    borrow() { draws++; return false },
+  })
+  aim(at)
+  assert.equal(target(), at)
+  owned = false
+  assert.equal(fire(at), false)
+  owned = true
+  s.yaw += Math.PI
+  assert.equal(fire(at), false)
+  aim(at)
+  const blocked = player.snowBlocked
+  player.snowBlocked = () => true
+  assert.equal(fire(at), false)
+  player.snowBlocked = blocked
+  assert.equal(draws, 0)
+  assert.equal(fire(at), false, 'the hand can still refuse the draw')
+  assert.equal(draws, 1)
+  assert.ok(!s.cast && !s.strandPower)
+  play('explore')
+  assert.equal(target(), undefined)
+  assert.equal(fire(at), false)
+  assert.equal(draws, 1)
+})
+
+test('an explicit selection cancels a pocket shot, and a selected hook still fires normally', () => {
+  const { s, aim, fire, target, wait } = visit(438, -99, {
+    canBorrow: id => id === wireId,
+    borrow(id) { s.food = id; return true },
+    release() { assert.fail('the player already switched tools') },
+  })
+  aim(site('wire'), hookId)
+  assert.equal(target(), site('wire'))
+  assert.ok(fire())
+  assert.equal(s.food, hookId)
+  wait(60)
+  assert.ok(!s.strandPower)
+  assert.ok(fire(site('wire')))
+  assert.equal(s.food, wireId)
+  s.food = 'alenka'
+  wait(30)
+  assert.equal(s.food, 'alenka')
+  assert.ok(!s.cast && !s.strandPower)
+})
 
 test('the two tools work in either order, only on impact, and the line retracts', () => {
   for (const first of ['wire', 'latch']) {
@@ -110,7 +197,8 @@ test('walking toward a ring while firing still carries the walker up', () => {
 })
 
 test('both hand switches work independently, the high catch cannot be taken from below', () => {
-  const host = visit(410, -99), guest = visit(444, -99)
+  const host = visit(410, -99, { canBorrow: () => true, borrow() { assert.fail('hand action') } })
+  const guest = visit(444, -99)
   const left = sharedDoors(host.s), right = sharedDoors(guest.s)
   const start = left.row()
   host.aim(site('a'))
@@ -130,6 +218,7 @@ test('both hand switches work independently, the high catch cannot be taken from
   assert.equal(host.target(), undefined)
   host.player.standOnRoof(foldRoom.balcony)
   host.aim(site('latch'))
+  assert.equal(host.toolFor(host.target()), undefined)
   assert.ok(host.fire(site('latch')))
   assert.ok(s.foldOpen)
   const saved = left.row()

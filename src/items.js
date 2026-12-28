@@ -160,7 +160,7 @@ const tastes = {
   'home-mushrooms': ['С лучком и сметаной! Сами собирали', 'With onion and sour cream! You picked them yourself'],
   ledyanka: ['На горке нажмите, чтобы сесть, и ещё раз, чтобы поехать. Сядьте за другом, и получится паровозик', 'Press at the top of a hill to sit down, and again to go. Sit down behind a friend to make a train'],
   sanki: ['На горке нажмите, чтобы сесть, и ещё раз, чтобы поехать. Друг может сесть сзади', 'Press at the top of a hill to sit down, and again to go. A friend can sit behind'],
-  verevka: ['Встаньте у края обрыва рядом с деревом, посмотрите вниз и привяжите. Снять её можно у дерева', 'Stand at the edge of a cliff with a tree close by, look over and tie it on. Take it back at the tree'],
+  verevka: ['Посмотрите за край обрыва, оставив дерево за спиной. Выберите «Привязать верёвку» прямо из кармана. Снять её можно у дерева', 'Look over a cliff with a tree behind you. Choose “Tie the rope” straight from your pocket. Take it back at the tree'],
   udochka: ['Встаньте на берегу, держите кнопку и отпустите. Когда поплавок уйдёт под воду, нажмите и держите', 'Stand on a shore, hold the button and let go. When the float goes under, press and hold'],
   'fire-fish': ['Подержите над огнём, пока кожа не подрумянится', 'Hold it over the fire until the skin browns'],
   'fire-chunks': ['Подержите над огнём, пока не подрумянятся', 'Hold them over the fire until they brown'],
@@ -277,8 +277,8 @@ export function handHistory(s, bag) {
   let current = null, previous = null, temporary = null
   function sync(borrow = false) {
     const next = s.food || heldItem(s) || null
-    // A glance through the binoculars or a whistle leaves both Q selections
-    // intact. Explicitly choosing another item ends the temporary action.
+    // A contextual tool or neck accessory leaves both Q selections intact.
+    // Explicitly choosing another item ends the temporary action.
     if (borrow && next !== current) temporary = next
     if (temporary && next === temporary) return
     temporary = null

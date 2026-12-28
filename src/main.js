@@ -2111,10 +2111,17 @@ function finishTool() {
   const item = handItem(selection.recall())
   putInHand(item, item ? 'swap' : 'stow')
 }
-const canUseNeck = () => canThrow() && !turningDay && !s.crackerLit && !tosses.charging &&
+const canUseTool = () => canThrow() && !turningDay && !s.crackerLit && !tosses.charging &&
   !(s.fling < Infinity) && !s.tapes && !underMe() && !s.seat?.cycle
+// E may use a tool from any pocket. Never interrupt an ongoing action or
+// replace the player's selection just to display a prompt.
+function canUsePocketTool(id) {
+  return bag.portions(id) > 0 && canUseTool() && !s.binoculars && !s.cast && !s.offer && !s.tied &&
+    !s.sparkTime && !s.spraying && !s.roasting && !s.wave && !s.laserOn && !tosses.usingItem &&
+    (!s.line || s.line.stage === 'ready') && !player.reeling
+}
 function useNeck() {
-  if (!canUseNeck()) return
+  if (!canUseTool()) return
   if (s.binoculars || s.gear.neck === 'lens' || !s.gear.neck && s.lens) return useLens()
   if (s.gear.neck !== 'whistle' || s.swimming || player.climbing || meals.eating()) return
   if (s.food !== 'whistle') putInHand('whistle', 'pocket', undefined, true)
@@ -3504,7 +3511,7 @@ function interact(expected) {
     syncJump()
   }
 }
-// Tie the rope in the hand to the tree behind, take hold of one that hangs, or take it back.
+// Tie a rope to the tree behind, take hold of one that hangs, or take it back.
 function useRope(what) {
   if (what?.act === 'untie' && (bag.portions(ropeId) || !fits(s, bag, ropeId))) return refuse()
   const done = ropes.act(what)
@@ -3664,7 +3671,7 @@ function syncDoor() {
       latch: tr('Отодвинуть засов', 'Pull the bolt'),
       fold: s.foldOn ? tr('Вернуть стул', 'Put the chair back') + fit : tr('Повернуть ручку', 'Turn the dial'),
     }[site.act]
-    showOffer(name, Hand)
+    showOffer(name, Hand, { item: strands.toolFor(site) })
   } else if (lift) {
     const name = lift.act === 'train' ? tr('Прицепиться сзади', 'Hold on behind') : lift.act === 'behind' ? tr('Сесть сзади', 'Sit behind') : tr('Сесть на санки', 'Sit on the sled')
     showOffer(name, lift.act === 'train' ? Disc : Sled)
@@ -3715,7 +3722,7 @@ function syncDoor() {
     showOffer(directLabel(here.act), here.act === 'answer' ? Phone : PhoneOff)
   } else if (is('samovar') || is('teaLift')) {
     const name = is('teaLift') ? teaLiftLabel(here.act) : samovarLabel(here.act)
-    showOffer(name, Coffee)
+    showOffer(name, Coffee, { item: here.act === 'thermos' ? 'thermos' : undefined })
   } else if (is('stride')) {
     showOffer(strideLabel(here.metres), Footprints, { item: 'lens' })
   } else if (is('siding')) {
@@ -3848,7 +3855,7 @@ function syncDoor() {
     showOffer(name, hat ? HardHat : 'light dark'.includes(duty.act) ? Lightbulb : duty.act === 'hang' ? PhoneOff : Phone)
   } else if (rope) {
     const name = { tie: tr('Привязать верёвку', 'Tie the rope'), untie: tr('Снять верёвку', 'Take the rope'), up: tr('Лезть по верёвке', 'Climb the rope'), down: tr('Спуститься по верёвке', 'Go down the rope') }[rope.act]
-    showOffer(name, Rope, { pose: rope.act })
+    showOffer(name, Rope, { pose: rope.act, item: rope.act === 'tie' ? ropeId : undefined })
   } else if (belay) {
     const who = belay.friend ? friends.nameOf(belay.friend.slot) : ''
     const name = { belay: tr('Страховать · ', 'Belay ') + who, tie: tr('Привязаться · держит ', 'Tie in · held by ') + who, untie: tr('Отвязаться', 'Untie'), rest: tr('Отпустить верёвку', 'Let go of the rope') }[belay.act]
@@ -5586,10 +5593,11 @@ async function start(resumeView) {
     soft: deepSnow,
     send: text => friends.tellAngel(text), ask: text => friends.askAngel(text), empty: () => putInHand(null), sound: ambience.forage, puff: snow.puff })
   ropes = ropePlay({ s, player, trees: world?.nature.trunks, faces: world?.nature.rock.faces, friends: company, busy: path => belaying?.busy(path), guest,
+    canTie: () => canUsePocketTool(ropeId),
     send: text => friends?.tellRope(text), ask: text => friends.askRope(text), gain: () => bag.buyFood(ropeId),
     spend() {
       bag.eatFood(ropeId)
-      putInHand(null)
+      if (s.food === ropeId) putInHand(null)
     }, lose: () => bag.eatFood(ropeId) })
   mapper = onFoot() ? mapperPlay({ s, data, bag, friends: () => friends?.shown ?? [], company, things: () => friends ? [...friends.drops.values()] : [] }) : null
   summits = summitPlay({ s, player, bag, friends: company, guest, name: () => tuning.name,
@@ -5628,6 +5636,12 @@ async function start(resumeView) {
   snow.men = snowmen
   s.pack = bag.pack
   strands = onFoot() ? strandPlay({ s, player, learned: id => bag.learn(id),
+    canBorrow: canUsePocketTool,
+    borrow(id) {
+      putInHand(id, 'pocket', undefined, true)
+      return s.food === id
+    },
+    release(id) { if (selection.temporary === id) finishTool() },
     folded: () => aid?.applyEffect('disoriented'), eye: () => walkEye() + s.jump, friends: () => friends, sound: ambience.forage, reduced }) : null
   grandma = onFoot() ? grandmaPlay({ s, bag, aid, nyusha: () => world.cats.nyusha, eye: walkEye, sound: ambience.forage, friends: company,
     speak: ambience.speak,

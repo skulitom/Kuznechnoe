@@ -868,6 +868,7 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
   return {
     press, release, cancel, step, changed, refuses, give, gift, handOver, put, collect, inHand, bin, opening, tidy, empties, top, aimed, solid,
     get charging() { return held !== undefined },
+    get usingItem() { return eating() },
     // Whatever is drawn is measured a little at a time, ahead of a throw and
     // while something new lies near.
     get needed() { return waiting || held !== undefined || !!inHand() },

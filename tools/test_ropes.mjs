@@ -48,7 +48,8 @@ function climb(rock = cliff(), { trees = grove, at = { x: 0, z: -.4, yaw: PI }, 
   player.start(at.x, at.z, at.yaw, false, true)
   Object.assign(s, { yaw: at.yaw, pitch: .5 })
   const bag = { count: 1 }
-  play = ropePlay({ s, player, trees: near(trees), faces: rock.faces, gain: () => bag.count++, spend() { bag.count--; s.food = null }, ...rest })
+  play = ropePlay({ s, player, trees: near(trees), faces: rock.faces, canTie: () => bag.count > 0,
+    gain: () => bag.count++, spend() { bag.count--; if (s.food === ropeId) s.food = null }, ...rest })
   s.food = ropeId
   const run = (time, back = 0, fast = false, until = () => false) => {
     let t = 0
@@ -94,6 +95,59 @@ test('it is tied to a stout tree close behind whoever looks over the edge', () =
   assert.equal(ropeSpot(at, rock, near([{ x: 0, z: -.7 - furthest, foot: 12, r: .2 }])), 'bare')
   const low = cliff(1.6)
   assert.ok(!ropeSpot({ ...at, y: 1.6 }, low, near([{ x: .4, z: -3, foot: 1.6, r: .2 }]))?.rope, `less than ${least} m needs no rope`)
+})
+
+test('a pocket rope can be tied with empty hands or another item selected, exactly once', () => {
+  for (const held of [null, 'alenka']) {
+    const { play, bag, s } = climb()
+    s.food = held
+    const here = play.target()
+    assert.equal(here.act, 'tie')
+    assert.equal(s.food, held)
+    assert.equal(play.act(here), 'tie')
+    assert.equal(play.act(here), undefined)
+    assert.equal(play.target().act, 'down')
+    assert.deepEqual([bag.count, s.food, play.ropes.length], [0, held, 1])
+  }
+})
+
+test('a pocket rope needs a free walker, the same valid edge and a rope still in stock', () => {
+  const { play, bag, s, look } = climb()
+  s.food = null
+  const offer = play.target()
+  for (const field of ['swimming', 'hold', 'seat', 'binoculars', 'jump', 'ride', 'onShoulders']) {
+    s[field] = true
+    assert.equal(play.target(), undefined, field)
+    assert.equal(play.act(offer), undefined)
+    s[field] = false
+  }
+  look(0)
+  assert.equal(play.target(), undefined)
+  assert.equal(play.act(offer), undefined)
+  assert.equal(bag.count, 1)
+  look(PI)
+  bag.count = 0
+  assert.equal(play.target(), undefined)
+  assert.equal(play.act(offer), undefined)
+  assert.equal(play.ropes.length, 0)
+  const bare = climb(cliff(), { trees: [] })
+  bare.s.food = null
+  assert.equal(bare.play.target(), undefined)
+})
+
+test('a sloping approach can reach the rope from above but not from a lower shelf or a distant edge', () => {
+  const rock = cliff(), s = { mode: 'walk', x: 0, z: -.4, yaw: PI }
+  let height = 13.75
+  const play = ropePlay({ s, faces: rock.faces, player: { surface: () => height, floor: rock.floorAt } })
+  play.restore([writeRope({ id: 1, x: 0, y: 12 + knotHigh, z: -3, yaw: PI, length: longestRope })])
+  assert.equal(play.target().act, 'down')
+  height = 10.25
+  assert.equal(play.target(), undefined)
+  height = 14.2
+  assert.equal(play.target(), undefined)
+  height = 12
+  s.z = -1.9
+  assert.equal(play.target(), undefined)
 })
 
 test('down and up a wall without a single hold, slowly or in one long run', () => {
@@ -192,8 +246,10 @@ function pair() {
 
 test('friends see the same rope, also those who come later', () => {
   const p = pair()
+  p.guest.s.food = 'alenka'
   assert.equal(p.guest.play.act(p.guest.play.target()), 'tie')
   assert.equal(p.guest.bag.count, 0, 'paid at once')
+  assert.equal(p.guest.s.food, 'alenka')
   p.deliver()
   assert.deepEqual(p.guest.play.ropes, p.host.play.ropes)
   assert.equal(p.host.play.ropes.length, 1)

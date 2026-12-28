@@ -4,14 +4,14 @@ import { rescueSites, reelBeside } from './strandRescue.js'
 import { surveyPoint } from './surveyPlan.js'
 import { bridgeEnds } from './wireCrossing.js'
 import { openGround } from './outskirts.js'
-import { reach, strandKind } from './strandTools.js'
+import { hookId, reach, strandKind, wireId } from './strandTools.js'
 import { practiceRings, rescueRings, strandSites, wireEnds } from './strandSites.js'
 
 const { cos, sin, hypot, min, max } = Math
 const button = { ...foldButton, act: 'fold' }
 const outdoor = [...practiceRings, ...rescueRings, ...bridgeEnds, surveyPoint]
 const targets = [...strandSites, button]
-const operatedBy = { rescue: 'hook', latch: 'hook', anchor: 'hook', wire: 'wire', span: 'wire', survey: 'wire' }
+const operatedBy = { rescue: hookId, latch: hookId, anchor: hookId, wire: wireId, span: wireId, survey: wireId }
 const landing = site => site.land.y ?? (site.powered ? foldRoom.balcony : foldRoom.y)
 const wire = { kind: 'wire', from: wireEnds[0], to: wireEnds[1], wire: true }
 const span = { kind: 'wire', from: bridgeEnds[0], to: bridgeEnds[1], wire: true }
@@ -34,7 +34,8 @@ export function traceStrand(from, to, blocked, arc = false) {
   return { to }
 }
 
-export function strandPlay({ s, player, learned, eye, friends, sound, reduced, folded }) {
+export function strandPlay({ s, player, learned, eye, friends, sound, reduced, folded,
+  canBorrow = () => false, borrow, release }) {
   let shot
   const feet = () => player.surface(s.x, s.z) + s.jump
   const start = () => ({ x: s.x, y: eye(), z: s.z })
@@ -68,22 +69,29 @@ export function strandPlay({ s, player, learned, eye, friends, sound, reduced, f
       case 'fold': return s.foldOpen
     }
   }
-  function target() {
+  // The latch and recorder can also be operated by hand at close range.
+  const toolFor = site => hand(site, between(start(), site)) ? undefined : operatedBy[site.act]
+  function target(fromPocket = true) {
     if (!free()) return
-    const yard = close(), kind = strandKind(s.food)
-    const friendsInReach = kind === 'hook' && friends().awake?.length && rescueSites(s, player, friends().awake)
+    const yard = close()
+    // A friend's shoulder is only a target when deliberately aiming the hook.
+    const friendsInReach = s.food === hookId && friends().awake?.length && rescueSites(s, player, friends().awake)
     if (!yard && !friendsInReach?.length && !outdoor.some(byRing)) return
     const fixed = yard ? targets : outdoor, from = start(), c = cos(s.pitch)
     let best, score = -1
     for (const site of friendsInReach?.length ? fixed.concat(friendsInReach) : fixed) {
       const { act, x, y, z } = site, d = between(from, site)
       if (!d || !available(site)) continue
-      const touch = hand(site, d)
-      if (!touch && (!kind || kind !== operatedBy[act] || d > reach[kind])) continue
+      const touch = hand(site, d), tool = operatedBy[act]
+      if (!touch && (!tool || d > reach[strandKind(tool)])) continue
+      const packed = !touch && tool !== s.food
+      if (packed && !fromPocket) continue
       const dot = (-(x - s.x) * sin(s.yaw) * c - (y - from.y) * sin(s.pitch) - (z - s.z) * cos(s.yaw) * c) / d
-      if (dot < (touch ? .76 : cos(.067 + min(.26, .42 / d))) || dot <= score) continue
+      // An accessory in the bag must never steal a hand action or a held shot.
+      const rank = packed ? dot : 1 + dot
+      if (dot < (touch ? .76 : cos(.067 + min(.26, .42 / d))) || rank <= score || packed && !canBorrow(tool)) continue
       if (traceStrand(from, site, player.snowBlocked, !touch && arched(site)).to !== site) continue
-      score = dot
+      score = rank
       best = site
     }
     return best
@@ -110,18 +118,23 @@ export function strandPlay({ s, player, learned, eye, friends, sound, reduced, f
   }
   function fire(expected) {
     if (!free()) return false
-    const from = start(), kind = strandKind(s.food), site = target()
+    // Only the interaction on a specific, still-valid site can draw a tool.
+    // A free shot always uses the player's selection, including on a miss.
+    const from = start(), site = target(!!expected)
     if (expected && expected !== site && !(site?.act === 'rescue' && expected.act === 'rescue' && site.slot === expected.slot)) return false
     if (site && hand(site, between(from, site))) {
       hit(site)
       return true
     }
+    const tool = site && operatedBy[site.act], borrowed = tool && tool !== s.food ? tool : null
+    if (borrowed && (!borrow?.(borrowed) || s.food !== borrowed)) return false
+    const kind = strandKind(s.food)
     if (!kind) return false
     const length = reach[kind], flat = length * cos(s.pitch)
     const miss = { x: s.x - flat * sin(s.yaw), y: from.y - length * sin(s.pitch), z: s.z - flat * cos(s.yaw) }
     const { to, edge } = site ? { to: site } : traceStrand(from, miss, player.snowBlocked)
     const duration = .16 + between(from, to) / 54
-    shot = { kind, site, edge, to, age: 0, duration }
+    shot = { kind, site, edge, to, age: 0, duration, borrowed }
     s.cast = [to.x, to.y, to.z, 0, arched(site) ? -2 : -1]
     sound(kind === 'wire' ? 'unspool' : 'windIn', s)
     friends().moved(true)
@@ -129,7 +142,9 @@ export function strandPlay({ s, player, learned, eye, friends, sound, reduced, f
   }
   function clear() {
     if (!shot) return
+    const { borrowed } = shot
     shot = s.cast = null
+    if (borrowed && s.food === borrowed) release?.(borrowed)
     friends().moved(true)
   }
   function step(dt) {
@@ -163,7 +178,7 @@ export function strandPlay({ s, player, learned, eye, friends, sound, reduced, f
     }
     return true
   }
-  return { step, target, fire, clear }
+  return { step, target, toolFor, fire, clear }
 }
 
 // Only the appearance of another person's cast travels with their pose.

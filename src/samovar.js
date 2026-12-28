@@ -19,14 +19,16 @@ export const samovarLabel = act => tr(...words[act])
 function order(s, bag, what) {
   if (!s.samovarHot) return 'turn'
   if (what === 'glass') return 'drink'
-  if (s.food === 'thermos') return s.foodLeft < food('thermos').portions ? 'thermos' : 'drink'
+  // Holding the thermos chooses it first. In a pocket it can wait until
+  // the trail flask is hot and full.
   const capacity = bag.craftGrade('flask')
-  if (capacity) {
+  if (capacity && s.food !== 'thermos') {
     const water = bag.flask
     if (water?.kind === 'cool') return 'heat'
     if (!water || water.left < capacity) return 'fill'
   }
-  return 'drink'
+  const left = bag.portions('thermos')
+  return left > 0 && left < food('thermos').portions && !bag.lent.has('thermos') ? 'thermos' : 'drink'
 }
 
 export function samovarPlay({ s, bag, eye, offBy, sound }) {
@@ -52,8 +54,10 @@ export function samovarPlay({ s, bag, eye, offBy, sound }) {
     if (act === 'fill' && !bag.topUpHotWater()) return false
     if (act === 'heat' && !bag.heatFlask()) return false
     if (act === 'thermos') {
-      if (s.foodLeft !== bag.portions('thermos') || !bag.refillThermos()) return false
-      s.foodLeft = bag.portions('thermos')
+      const held = s.food === 'thermos'
+      if (held && s.foodLeft !== bag.portions('thermos')) return false
+      if (!bag.refillThermos()) return false
+      if (held) s.foodLeft = bag.portions('thermos')
     }
     drinking = act === 'drink'
     if (drinking) sip(s.thermal, 'flask-tea')
