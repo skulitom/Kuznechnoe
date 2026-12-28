@@ -8,33 +8,38 @@ const c = Math.cos(stairBay.angle), s = Math.sin(stairBay.angle)
 const across = [c, s], back = [s, -c]
 const stride = .12, margin = stride + .08
 
-// Any line to the street has to leave this room first. Treat every door
-// and window as open from floor to ceiling. Leave the irregular hall and
-// its foyer to the ordinary outdoor tests.
+// Treat every door and window as open from floor to ceiling.
+function framed({ vertical, at, a, b }) {
+  const box = new Box3()
+  for (const edge of [a, b]) {
+    const [x, z] = stairPoint(halfWidth + (vertical ? at : edge), -flatDepth - (vertical ? edge : at))
+    box.expandByPoint(new Vector3(x, floor, z))
+    box.expandByPoint(new Vector3(x, floor + flatHeight, z))
+  }
+  return { vertical, at, a, b, box: box.expandByScalar(.08) }
+}
+const windows = Object.fromEntries(Object.entries(windowSpans).map(([name, { from, to }]) => {
+  const [, a, r, b] = rooms[name]
+  return [name, framed(from[0] === to[0] ? { vertical: true, at: r, a: from[1], b: to[1] }
+    : { vertical: false, at: from[1] < 0 ? a : b, a: from[0], b: to[0] })]
+}))
+
+// Any line to the street has to leave this room first.
 function exits(name) {
   const [l, a, r, b] = rooms[name]
   const gaps = openings.filter(o => o.vertical
     ? (o.at === l || o.at === r) && o.b > a && o.a < b
-    : (o.at === a || o.at === b) && o.b > l && o.a < r).map(o => ({ ...o }))
-  const win = windowSpans[name]
-  if (win) {
-    const { from, to } = win
-    if (from[0] === to[0]) gaps.push({ vertical: true, at: r, a: from[1], b: to[1] })
-    else gaps.push({ vertical: false, at: from[1] < 0 ? a : b, a: from[0], b: to[0] })
-  }
-  for (const gap of gaps) {
-    const { vertical, at, a, b } = gap
-    const box = new Box3()
-    for (const edge of [a, b]) {
-      const [x, z] = stairPoint(halfWidth + (vertical ? at : edge), -flatDepth - (vertical ? edge : at))
-      box.expandByPoint(new Vector3(x, floor, z))
-      box.expandByPoint(new Vector3(x, floor + flatHeight, z))
-    }
-    gap.box = box.expandByScalar(.08)
-  }
+    : (o.at === a || o.at === b) && o.b > l && o.a < r).map(framed)
+  if (windows[name]) gaps.push(windows[name])
   return gaps
 }
-const gaps = Object.fromEntries(['living', 'nyusha', 'balcony', 'cactus', 'kitchen', 'computer'].map(name => [name, exits(name)]))
+const gaps = Object.fromEntries(['living', 'nyusha', 'balcony', 'cactus', 'kitchen', 'computer', 'bath', 'toilet', 'passage'].map(name => [name, exits(name)]))
+// The hall opens into an irregular foyer. Ignore the internal partitions
+// there and keep every view out of the flat, including the stairwell.
+gaps.hall = [...Object.values(windows), framed(openings.find(o => o.vertical && o.at === flatEntry.x))]
+// Only the outer walls must clear the near plane for this test. The
+// study is set back a little from the kitchen on the courtyard side.
+const shell = [flatEntry.x, rooms.computer[1], rooms.hall[2], rooms.balcony[3]]
 
 // Two planes through the eye and the jambs. Widen the gap in both
 // directions to include all eye positions within one stride. A line
@@ -74,7 +79,7 @@ export function flatSight() {
       const name = roomAt(u, d)
       if (gaps[name]) {
         // A wall cut by the near plane cannot be trusted.
-        const [l, a, r, b] = rooms[name], lens = camera.projectionMatrix.elements
+        const [l, a, r, b] = name === 'hall' ? shell : rooms[name], lens = camera.projectionMatrix.elements
         const near = camera.near * Math.hypot(1, (1 + Math.abs(lens[8])) / lens[0], (1 + Math.abs(lens[9])) / lens[5])
         if (Math.min(u - l, r - u, d - a, b - d, y, flatHeight - y) > near + margin) {
           if (room === name && Math.hypot(eye.x - x, eye.z - z) <= stride) return false

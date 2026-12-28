@@ -34,7 +34,7 @@ function wallBoxes() {
 test('every rejected direction from a furnished room meets the opaque boxes of the flat', () => {
   const boxes = wallBoxes()
   const lens = camera(), flat = flatSight(), ray = new T.Ray()
-  for (const name of ['living', 'nyusha', 'balcony', 'cactus', 'kitchen', 'computer']) {
+  for (const name of Object.keys(rooms)) {
     const [l, a, r, b] = rooms[name], u = (l + r) / 2, d = (a + b) / 2
     assert.ok(flat.update(point(u, d), lens))
     let hidden = 0
@@ -52,6 +52,26 @@ test('every rejected direction from a furnished room meets the opaque boxes of t
       }
     }
     assert.ok(hidden >= 20, name)
+  }
+})
+
+test('the hall keeps the entrance and every window through both ends of the walk', () => {
+  const lens = camera(), flat = flatSight()
+  const edges = [[0, -.5], [0, .5], ...Object.values(windowSpans).flatMap(({ from, to }) => [from, to])]
+  for (const [u, d] of [[1.58, .1], [2.58, .15], [4.5, .03], [1.7, 1.01]]) {
+    lens.position.copy(point(u, d))
+    assert.ok(flat.update(lens.position, lens))
+    for (const edge of edges) {
+      const end = point(...edge)
+      lens.lookAt(end)
+      lens.updateMatrixWorld()
+      assert.ok(!flat.closed(lens))
+      const far = lens.position.clone().lerp(end, 150)
+      assert.ok(!flat.hidden(new T.Box3(far, far)), 'an open path to ' + edge)
+    }
+    const plaster = point(u + 100, d)
+    assert.ok(flat.hidden(new T.Box3(plaster, plaster)))
+    assert.ok(!flat.hidden(new T.Box3(point(u + 1, d), point(u + 1, d))))
   }
 })
 
