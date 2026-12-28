@@ -184,7 +184,6 @@ import {
   ShowerHead,
   Droplets,
   Toilet,
-  BoomBox,
   Sofa,
   Tent,
   Square,
@@ -221,6 +220,7 @@ import { snowPlay } from './snowPlay.js'
 import { groundMemory } from './groundMemory.js'
 import { sandPrints } from './sandPrints.js'
 import { tapePlay } from './tapePlay.js'
+import { tapeLabel, tapeOffer } from './tapeActions.js'
 import { waterPlay } from './waterPlay.js'
 import { household } from './household.js'
 import { kitchenStores, kitchenTarget } from './kitchenStore.js'
@@ -230,7 +230,7 @@ import { furnishings } from './furnishings.js'
 import { yardGate } from './yardGate.js'
 import { fortPlay } from './fortPlay.js'
 import { eyelids } from './eyelids.js'
-import { cassettes, readDeck } from './tapePlan.js'
+import { readDeck } from './tapePlan.js'
 import { deckId, isTape, tapeNumber } from './tapeList.js'
 import { toolOf } from './fitPlan.js'
 import { advanceSample, discoveryLog } from './crewSave.js'
@@ -2730,10 +2730,7 @@ const providers = [
     if (bowl) return stoveOffer(kitchen, handsAvailable)
     return s.stairStep === flatStep && tea && teaOffer(s, bag, tea, handsAvailable)
   },
-  () => {
-    const what = music?.target()
-    return what && { kind: 'tape', what, off: what.off }
-  },
+  () => music && tapeOffer(music.options(handsAvailable), s.deck),
   () => s.stairStep === flatStep && kitchen && stoveOffer(kitchen, handsAvailable),
   () => {
     const what = !s.seat && fort?.target()
@@ -3805,6 +3802,7 @@ function actionLabel(here, menu = false) {
     const item = id && (menu || act === 'show') ? ' · ' + titleOf(id) : ''
     return [name + item, act === 'tea' ? CupSoda : act === 'help' ? Bandage : HandHelping, { item: id }]
   }
+  if (here.kind === 'tape') return tapeLabel(here.what, s.deck.fit, menu)
   if (here.kind === 'samovar') {
     const item = here.act === 'thermos' ? 'thermos' : ['fill', 'heat'].includes(here.act) ? 'flask' : undefined
     return [samovarLabel(here.act), Coffee, { item }]
@@ -4028,13 +4026,6 @@ function syncDoor() {
         : act === 'lift' ? s.fort.list[n].at === 'home' ? tr('Снять подушку с дивана', 'Take the cushion off') : tr('Взять подушку', 'Take the cushion')
           : piece.at === 'up' ? tr('Поставить', 'Stand it up') : piece.at === 'roof' ? tr('Положить сверху', 'Lay it across') : tr('Положить', 'Lay it down')
     showOffer(name, act === 'in' ? Tent : Sofa, { pose: piece && act !== 'in' && act !== 'lift' ? 'place' : null })
-  } else if (tape) {
-    const { act } = tape, title = cassettes[tape.tape]?.title, called = title && tr(`«${title[0]}»`, `“${title[1]}”`)
-    const name = act === 'chosen' || act === 'insert' ? tr('Вставить ', 'Put in ') + called : act === 'tape' ? tr('Взять кассету ', 'Take ') + called
-      : act === 'fit' ? tr('Вставить ', 'Put in the ') + tr(...food(tape.piece).ask) : act === 'unfit' ? tr('Вынуть ', 'Take out the ') + tr(...food(tape.piece).ask)
-      : act === 'take' ? tr('Взять ', 'Take the ') + tr(...(toolOf(deckId, s.deck.fit) ?? food(deckId)).ask) : act === 'choose' ? tr('Выбрать кассету', 'Choose a cassette')
-        : act === 'stop' ? tr('Остановить кассету', 'Stop the tape') : tr('Включить кассету', 'Play the tape')
-    showOffer(name, act === 'stop' ? Square : act === 'play' ? Play : act === 'take' ? BoomBox : act === 'fit' || act === 'unfit' ? CircuitBoard : CassetteTape, { item: tape.piece })
   } else if (is('carton')) {
     showOffer(tr('Взять пустой пакет из-под молока', 'Take the empty milk carton'), Hand, { item: kitchenCarton.food })
   } else if (fixture) {
@@ -5815,8 +5806,12 @@ async function start(resumeView) {
   collectionBins = openBins
   const ringing = { call: [phoneAt], stone: [markAt], bin: openBins }, quiet = { ...ringing, call: [] }
   const inTheAir = () => feederSupply(s) > .5 && !s.dutyPhoneOpen ? ringing : quiet
-  music = tapePlay({ s, player, bag, offBy, reduced, sound: ambience.forage, eye: () => walkEye() + (s.jump || 0), touch: rooms && ((...ray) => rooms.touch(...ray)), changed: deckTip, places: inTheAir, hold: putInHand, pile: () => tosses?.solid,
+  music = tapePlay({ s, player, bag, offBy, reduced, sound: ambience.forage, eye: () => walkEye() + (s.jump || 0), touch: rooms && ((...ray) => rooms.touch(...ray)), changed: deckTip, places: inTheAir, pile: () => tosses?.solid,
     drops: () => friends?.drops ?? [], friends: company, slot: mySlot, guest,
+    hold(id, source, origin, temporary) {
+      if (!id && selection.temporary === deckId) finishTool()
+      else putInHand(id, source, origin, temporary)
+    },
     ...homeMessages('tape') })
   fort = fortPlay({ s, player, offBy, friends: company, slot: mySlot, guest,
     ...homeMessages('sofa'), empty: () => putInHand(null), sound: ambience.forage })
@@ -6349,6 +6344,7 @@ async function start(resumeView) {
     if (selection.temporary === seedId && s.food === seedId && !seeds.throwing()) finishTool()
     if (selection.temporary === 'leaves' && s.finds === 'leaves' && s.laying >= layTime) finishTool()
     if (selection.temporary === rodId && s.food === rodId && fishing.line.stage === 'ready') finishTool()
+    if (selection.temporary === deckId && !music.changing) selection.keep()
     if (selection.temporary === discId && s.food === discId && !s.ride) finishTool()
     if (s.paper && !bag.hasPaper(s.paper) || s.apparel && !inPocket(bag, s.apparel)) putInHand(null, 'stow')
     if (syncRelay && !syncRelay()) syncRelay = undefined

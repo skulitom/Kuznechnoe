@@ -7,6 +7,7 @@ import math
 import sys
 from playwright.sync_api import sync_playwright
 from pointer import ignore_real_mouse
+from test_context_home import choose
 
 base = next((arg for arg in sys.argv[1:] if not arg.startswith('--')), 'https://example.test/Kuznechnoe/')
 out = Path('.cache/fitting')
@@ -59,6 +60,8 @@ def in_hand(p, item):
     """Straight from the inventory. The parts share one place there."""
     p.keyboard.press('i')
     p.click(f'.slot[data-item={"parts" if item != "magnitofon" else item}]', button='right')
+    if item != 'magnitofon':
+        p.click(f'.phoneList [data-variant={item}]')
     p.click(f'.phoneList [data-hold={item}]')
     until(p, f"s.food.held==='{item}'")
 
@@ -82,15 +85,17 @@ def alone(pw):
     p.wait_for_timeout(600)
     now = state(p)
     assert now['music']['fit'] is None and now['music']['home'] and now['food']['held'] == 'lampa', now['music']
-    # The aerial does. Both hands are at it, and the player is back on the desk afterwards.
-    in_hand(p, 'ferrit')
-    until(p, "m.offer==='fit'")
-    p.keyboard.press('e')
+    # Fit the aerial from a pocket. Both hands are at it, then the valve
+    # comes back and Q still returns to the previous empty selection.
+    choose(p).locator('[data-intent=fit-ferrit]').click()
     until(p, "m.stage==='fit'")
     for i in range(4):
         p.wait_for_timeout(260)
         shot(p, f'goes-in-{i}')
     until(p, "m.fit==='ferrit'&&!m.stage&&m.by===null")
+    until(p, "s.food.held==='lampa'")
+    p.keyboard.press('q')
+    until(p, "!s.food.held && m.offer!=='fit'")
     p.wait_for_timeout(500)
     shot(p, 'on-the-desk')
     assert 'ferrit' not in p.evaluate("Object.keys(JSON.parse(localStorage['kuznechnoe.tuesday.v2.pocket.v1']).food)")
@@ -124,13 +129,15 @@ def alone(pw):
     p.click('[data-fit=""]')
     until(p, 'm.fit===null&&m.air===null')
     p.keyboard.press('Escape')
-    p.click('.slot[data-item=parts]', button='right')
-    p.click('.phoneList [data-fit=katushka]')
-    until(p, "m.fit==='katushka'")
-    p.click('.phoneList [data-fit=dinamik]')
-    until(p, "m.fit==='dinamik'&&m.air===null")
-    p.click('.phoneList [data-fit=ferrit]')
-    until(p, "m.fit==='ferrit'")
+    # A fitted part leaves the stack, so its own action sheet closes.
+    # Re-open the stack and deliberately choose the next picture.
+    for item in ('katushka', 'dinamik', 'ferrit'):
+        p.click('.slot[data-item=parts]', button='right')
+        p.click(f'.phoneList [data-variant={item}]')
+        p.click(f'.phoneList [data-fit={item}]')
+        until(p, f"m.fit==='{item}'")
+        if item == 'dinamik':
+            until(p, 'm.air===null')
     p.click('#dismiss')
     # In the duty room somebody answers.
     p.evaluate("at=>{location.hash='walk='+at}", at_phone())

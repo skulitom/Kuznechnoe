@@ -17,6 +17,8 @@ import { walkFoley } from '../src/walkFoley.js'
 import { ownKey, play as playGame } from '../src/gameMode.js'
 import { apply, beats, caseSpots, cassettes, fresh, home, playing, readDeck, readDeed, side, swapping, wind, writeDeck, writeDeed } from '../src/tapePlan.js'
 import { tapePlay } from '../src/tapePlay.js'
+import { tapeOffer, tapeLabel } from '../src/tapeActions.js'
+import { resolveChoice } from '../src/offers.js'
 import { sizeOf, solidThings } from '../src/solid.js'
 import { tapeSpots } from '../src/tapeSpots.js'
 import { hidden } from '../src/tapeTunes.js'
@@ -743,6 +745,69 @@ test('the player stands on what lies about, and comes down with it', () => {
 
 // ----- Parts, in the story -----
 playGame('tuesday')
+test('only a reachable deck offers its other controls and a choice names the current fitting', () => {
+  const me = person(), { s, bag, play } = me
+  for (const id of ['ferrit', 'dinamik', 'lampa', 'alenka']) bag.buyFood(id)
+  me.hold('alenka')
+  me.look(speaker(home))
+  const find = () => tapeOffer(play.options(() => true), s.deck)
+  const controls = find()
+  assert.equal(controls.intent, 'play')
+  assert.deepEqual(play.options(() => false), [play.target()])
+  const fit = controls.more.find(o => o.intent === 'fit-ferrit')
+  assert.ok(fit && controls.more.some(o => o.intent === 'take'))
+  assert.ok(!controls.more.some(o => o.intent === 'fit-lampa'))
+  assert.equal(s.food, 'alenka')
+  me.look(handle(home))
+  assert.equal(resolveChoice(find(), fit).what.piece, 'ferrit')
+  s.deck.fit = 2
+  assert.equal(resolveChoice(find(), fit), undefined, 'a different part would be removed')
+  const replace = find().more.find(o => o.intent === 'fit-ferrit')
+  assert.match(tapeLabel(replace.what, s.deck.fit, true)[0], /→/)
+  bag.eatFood('ferrit')
+  assert.equal(resolveChoice(find(), replace), undefined)
+  assert.equal(play.use(replace.what), 'refused')
+  assert.equal(s.food, 'alenka')
+  assert.equal(s.deck.by, null)
+  me.look(caseSpots.find(at => !play.taken(at.tape)))
+  assert.equal(find().what.act, 'tape')
+  assert.ok(!find().more)
+  s.stairStep = 0
+  assert.equal(find(), undefined)
+})
+
+test('fitting from a pocket draws the deck for the change and puts it back again', () => {
+  const me = person(), { s, bag, play } = me
+  bag.buyFood('dinamik')
+  me.look(speaker(home))
+  const options = play.options(() => true)
+  const part = options.find(o => o.act === 'fit')
+  assert.equal(part.piece, 'dinamik')
+  assert.equal(play.use(part), 'take')
+  assert.ok(play.changing && s.tapes.stage === 'fit' && s.food === deckId)
+  assert.equal(bag.portions('dinamik'), 0)
+  me.run(3)
+  assert.ok(!play.changing && s.deck.home && s.deck.by === null)
+  assert.equal(s.deck.fit, 2)
+  assert.equal(s.food, null)
+})
+
+test('a guest who no longer owns a fitting returns the shared deck unchanged', () => {
+  const { people: [host, guest], run } = walk(2)
+  guest.bag.buyFood('ferrit')
+  guest.look(speaker(home))
+  const fit = guest.play.options(() => true).find(o => o.piece === 'ferrit')
+  assert.equal(guest.play.use(fit), 'take')
+  assert.ok(guest.play.changing)
+  guest.bag.eatFood('ferrit')
+  run(1)
+  same(host, guest)
+  assert.equal(host.s.deck.fit, null)
+  assert.equal(host.s.deck.by, null)
+  assert.ok(host.s.deck.home && !guest.play.changing)
+  assert.equal(guest.bag.portions('ferrit'), 0)
+})
+
 test('a part goes into the player on the desk in both hands, and another one takes its place', () => {
   const me = person({ places: () => ({ call: [{ x: 0, z: 0 }] }) }), { s, bag, play } = me
   for (const id of ['ferrit', 'katushka', 'lampa']) bag.buyFood(id)

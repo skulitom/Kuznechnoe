@@ -52,6 +52,17 @@ test('briefly using a neck tool preserves the selected item, empty hands and the
   assert.equal(recall(), null)
 })
 
+test('walking off with a temporary tool commits it to the Q pair', () => {
+  const { history, take, recall } = hands({ food: { alenka: 2, whistle: 1 } })
+  take('alenka')
+  take('whistle', true)
+  history.keep()
+  assert.equal(history.temporary, null)
+  assert.equal(recall(), 'alenka')
+  take(recall())
+  assert.equal(recall(), 'whistle')
+})
+
 test('remember two different items on one quick key and ignore repeated pickups', () => {
   const { take, recall, bag } = hands({ food: { 'tape-cat': 1, 'tape-moon': 1 } })
   take('tape-cat')

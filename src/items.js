@@ -319,7 +319,12 @@ export function handHistory(s, bag) {
       : carried(s, bag, false).some(i => i.id === id && i.count !== 0)
     return present ? id : null
   }
-  return { sync, recall, get temporary() { return temporary }, clear() { current = previous = temporary = null } }
+  // Walking off with a device during a change makes it the new selection.
+  function keep() {
+    temporary = null
+    sync()
+  }
+  return { sync, recall, keep, get temporary() { return temporary }, clear() { current = previous = temporary = null } }
 }
 
 // Never reorder the choices when drawing one. The front of a stack follows

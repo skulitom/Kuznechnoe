@@ -53,6 +53,7 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
   const taken = i => bag?.portions(tapeIds[i]) > 0 || deck.tape === i || deck.old === i || [...drops()].some(([, d]) => d.k === tapeIds[i])
   const inHand = () => isTape(s.food) ? tapeNumber(s.food) : -1
   const heldPart = () => isPart(s.food) ? s.food : undefined
+  const owned = id => bag?.portions(id) && !bag.lent?.has(id)
   // The cassettes to choose from, the next one after that in the player first.
   function choices() {
     const list = tapeIds.map((id, i) => i).filter(i => i !== deck.tape && bag?.portions(tapeIds[i]) > 0), first = list.findIndex(i => i > deck.tape)
@@ -81,6 +82,26 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     const [act] = parts.map(([act, at]) => [act, offBy(at)]).sort((a, b) => a[1] - b[1])[0]
     const off = max(0, middle - size / 2)
     return loose && loose.off < off ? loose : { act, off, ...(act === 'insert' && { tape: own }), ...(act === 'fit' && { piece }), ...(act === 'unfit' && { piece: fitIds[deck.fit] }) }
+  }
+  // The speaker, handle and door stay directly aimable. Once the player
+  // itself wins the aim check, its other controls are within reach too.
+  function options(available) {
+    const first = target()
+    if (!first) return []
+    const list = [first]
+    if (s.tapes || first.act === 'tape' || deck.by !== null || !available()) return list
+    const add = (act, piece) => {
+      if (first.act !== act || first.piece !== piece) list.push({ act, piece, off: first.off })
+    }
+    add(deck.on ? 'stop' : 'play')
+    add('take')
+    if (choices().length > +(first.act === 'insert')) add('choose')
+    if (toolOf(deckId, deck.fit)) add('unfit', fitIds[deck.fit])
+    for (const id of fitIds) {
+      const n = fitting(deckId, id)
+      if (n !== undefined && n !== deck.fit && owned(id)) add('fit', id)
+    }
+    return list
   }
   // On the desk it is out of reach from the next room.
   const walled = p => p.home && (s.stairStep !== flatStep || flatRoom(s.x, s.z) !== 'cactus')
@@ -127,13 +148,19 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
       changed('swap')
     } else if (act === 'take') {
       lend()
-      hold(deckId, 'reach', origin)
+      hold(deckId, 'reach', origin, !!back)
       changed('take')
-      const { then } = next ?? {}
-      if (then === 'choose') open()
-      else if (then === 'insert') insert(next.tape)
-      else if (then === 'fit' || then === 'unfit') refit(next.piece)
+      const pending = next
       next = undefined
+      // The host may have answered after the visitor gave the part away,
+      // or after the player on the desk changed. Leave it where it was.
+      if (pending) {
+        const { then, tape, piece, fit, playing } = pending
+        if (then === 'choose') open()
+        else if (then === 'insert' && playing === deck.tape && owned(tapeIds[tape])) insert(tape)
+        else if ((then === 'fit' || then === 'unfit') && fit === deck.fit) refit(piece)
+        if (!s.tapes && !(waiting > 0)) restore()
+      }
     } else if (act === 'put' || act === 'give') {
       s.tapes = back = null
       lend()
@@ -154,7 +181,7 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
   function refit(piece, hands = true) {
     if (!mine() || waiting > 0 || deck.swap > 0) return
     const n = piece === undefined ? undefined : fitting(deckId, piece)
-    if (piece !== undefined && (n === undefined || !bag?.portions(piece))) return 'refused'
+    if (piece !== undefined && (n === undefined || !owned(piece))) return 'refused'
     if (piece === undefined ? deck.fit === null : n === deck.fit) return
     atHand = hands
     return act(...piece === undefined ? ['unfit'] : ['fit', n])
@@ -189,14 +216,14 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
       sound('shuffle', caseSpots[found.tape], 1)
       return 'tape'
     }
-    if (found.act === 'fit' && fitting(deckId, found.piece) === undefined) return 'refused'
+    if (found.act === 'fit' && (fitting(deckId, found.piece) === undefined || !owned(found.piece))) return 'refused'
     if (found.act === 'fit' && fitting(deckId, found.piece) === deck.fit) return
     if (['choose', 'insert', 'fit', 'unfit'].includes(found.act)) {
       if (mine()) return found.act === 'choose' ? open() : insert(found.tape)
       // It is taken in both hands for that, and put back afterwards.
       const { home, x, y, z, a } = deck
       back = { home, x, y, z, a }
-      next = { then: found.act, tape: found.tape, piece: found.act === 'fit' ? found.piece : undefined }
+      next = { then: found.act, tape: found.tape, piece: found.act === 'fit' ? found.piece : undefined, fit: deck.fit, playing: deck.tape }
       return act('take')
     }
     if (found.act === 'take') {
@@ -532,7 +559,8 @@ export function tapePlay({ s, player, bag, offBy, touch, pile = () => {}, drops 
     return match(writeDeck(next), !morning && !bag?.lent?.has(deckId))
   }
   return {
-    target, use, press, flip, more, cancel, put, give, place, requested, match, step, mine, receiver, chosen, taken, handy, toggle, change, choices, refit: piece => handy() ? refit(piece, false) : undefined,
+    target, options, use, press, flip, more, cancel, put, give, place, requested, match, step, mine, receiver, chosen, taken, handy, toggle, change, choices, refit: piece => handy() ? refit(piece, false) : undefined,
+    get changing() { return !!s.tapes || waiting > 0 },
     row: () => writeDeck(deck),
     // As solid as anything else that stands about. Nothing stays on its handle.
     box: () => deck.by === null && { x: deck.x, y: deck.y, z: deck.z, a: deck.a + Math.PI / 2, top: deck.y + 0.2, u: 0.155, v: 0.045, round: true, solid: true },
