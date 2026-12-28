@@ -10,16 +10,22 @@ def interrupt_drag(p):
 
     cells = p.locator('.slots > .slot')
     before = cells.evaluate_all('tiles => tiles.map(t => t.dataset.item)')
-    for action in ('blur', 'Escape', 'm'):
+    for action in ('capture', 'blur', 'Escape', 'm'):
+        if action == 'capture':
+            tile = p.locator('.slots .slot[data-item=alenka]')
+            tile.evaluate("b => b.addEventListener('pointerdown', e => b.testPointer = e.pointerId, {once: true})")
         p.mouse.move(*center('.slots .slot[data-item=alenka]'))
         p.mouse.down()
         try:
+            if action == 'capture':
+                tile.evaluate('b => b.releasePointerCapture(b.testPointer)')
             p.mouse.move(*center('.slots > .slot:last-child'), steps=4)
-            assert p.locator('.movingItem').count() == 1
-            if action == 'blur':
-                p.evaluate("window.dispatchEvent(new FocusEvent('blur'))")
-            else:
-                p.keyboard.press(action)
+            if action != 'capture':
+                assert p.locator('.movingItem').count() == 1
+                if action == 'blur':
+                    p.evaluate("window.dispatchEvent(new FocusEvent('blur'))")
+                else:
+                    p.keyboard.press(action)
             assert not p.locator('.movingItem, .slot.lifting, .slot.over').count()
         finally:
             p.mouse.up()

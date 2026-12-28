@@ -38,6 +38,14 @@ export function inventoryDrag(root, drop) {
     drag.over?.classList.remove('over')
     drag = null
   }
+  function captured(e) {
+    if (!drag || e.pointerId !== drag.pointer) return false
+    if (drag.tile.isConnected && drag.tile.hasPointerCapture(e.pointerId)) return true
+    // A capture taken before the first move can disappear without a
+    // lostpointercapture. A later hover must not revive that drag.
+    clear()
+    return false
+  }
   root.addEventListener('click', e => {
     if (suppress === e.pointerId && e.detail) {
       e.preventDefault()
@@ -55,8 +63,7 @@ export function inventoryDrag(root, drop) {
     tile.setPointerCapture(e.pointerId)
   }
   root.onpointermove = e => {
-    if (e.pointerId !== drag?.pointer) return
-    if (!drag.tile.isConnected) return clear()
+    if (!captured(e)) return
     if (!drag.ghost && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return
     // Hit-test before moving the ghost or changing highlights. A write
     // between geometry reads can force another layout on every pointer move.
@@ -77,7 +84,7 @@ export function inventoryDrag(root, drop) {
     if (over !== drag.tile) over?.classList.add('over')
   }
   root.onpointerup = e => {
-    if (e.pointerId !== drag?.pointer) return
+    if (!captured(e)) return
     if (!drag.ghost) return clear()
     const { tile } = drag, to = destination(e)
     clear()

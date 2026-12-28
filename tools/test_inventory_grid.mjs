@@ -303,7 +303,9 @@ test('plain clicks skip drag hit testing and an unchanged target stays highlight
   let hits = 0
   const target = { classList: { add: tag => highlights.push(tag), remove: tag => highlights.push('-' + tag) } }
   const tile = {
-    isConnected: true, closest: () => tile, setPointerCapture() {}, querySelector() {},
+    isConnected: true, closest: () => tile, querySelector() {},
+    setPointerCapture(id) { this.captured = id },
+    hasPointerCapture(id) { return this.captured === id },
     classList: { add() {}, remove() {} },
   }
   const root = {
@@ -342,6 +344,20 @@ test('plain clicks skip drag hit testing and an unchanged target stays highlight
   root.onpointerup(press)
   root.click(click)
   assert.equal(blocked, 1)
+  // Losing the pointer before its first move sends no lostpointercapture.
+  // Even moving over the grid again with the mouse up must do nothing.
+  const before = hits
+  root.onpointerdown(press)
+  tile.captured = null
+  root.onpointermove({ ...press, clientX: 18 })
+  assert.equal(cancel(), false)
+  assert.equal(hits, before)
+  root.onpointerdown(press)
+  root.onpointermove({ ...press, clientX: 18 })
+  tile.captured = null
+  root.onpointerup({ ...press, clientX: 20 })
+  assert.equal(drops.length, 1)
+  assert.equal(cancel(), false)
 })
 
 test('arrow navigation follows visible positions and skips empty rows without reordering', () => {
