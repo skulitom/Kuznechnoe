@@ -739,6 +739,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     haze: eye => eye === camera ? climate.air.value.x : 0,
     outdoors: materials.outdoors,
   })
+  // A new material can arrive long after the last street upload.
+  // Keep checking first draws while the player explores.
   queue?.guard(scene)
   const updateSky = skyUpdates(lake, renderer.shadowMap)
   const gatherMist = mistOver(climate, async () => {
@@ -1014,8 +1016,6 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   upTo = Infinity
   // Without parallel compilation the queue first checks the programs submitted above.
   queue ??= programQueue(renderer, camera, lightsOf(scene))
-  // Without a graphics card a second picture would take longer than the programs that the first one lacks.
-  if (software) queue.whole = true
   // Desktop builds these models in slices and links their programs during
   // loading. The larger uploads still follow in order of distance. On a
   // phone a room waits until somebody is on the way to it.
@@ -1198,7 +1198,6 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       painting?.close()
       // Hands and feet find the furniture from now on too.
       seen.refresh()
-      queue.whole = true
     })
   }
   if (small && !software) {

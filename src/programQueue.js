@@ -11,12 +11,14 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
   const gl = renderer.getContext()
   // Each material on each kind of thing: how soon it is needed, and its programs once they have been
   // asked for. Zero stands for the first picture, and whatever a picture had to do without comes before that.
-  const known = new Map(), waiting = new Set(), missed = new Set()
-  const seen = new Set(), making = new Set(), lanes = Math.max(4, cores)
+  // Keep checking materials for the whole walk. A spent effect or an old
+  // visitor must not stay in memory just because we saw it once.
+  const known = new WeakMap(), waiting = new Set(), missed = new Set()
+  const seen = new WeakSet(), making = new Set(), lanes = Math.max(4, cores)
   let left = [], asked = [], sorted = true, loading = true, going = false
 
   // `when` works out how soon a thing is needed.
-  function add(object, when) {
+  function add(object, when, onScreen = false) {
     // A thing without a shape takes another program, which nobody needs. It is asked for once it has one.
     if (!shaped(object)) return
     const kind = programKind(object)
@@ -25,7 +27,7 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
       if (!known.has(material)) known.set(material, new Map())
       const kinds = known.get(material)
       let entry = kinds.get(kind)
-      if (entry && (entry.programs || entry.when <= 0)) continue
+      if (entry && (entry.ready || entry.programs || entry.when <= 0)) continue
       soon ??= when(object)
       if (!entry) {
         kinds.set(kind, entry = { material, object, when: soon })
@@ -35,7 +37,7 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
       entry.when = Math.min(entry.when, soon)
       sorted = false
     }
-    if (!loading && !going && left.length) finish()
+    if (!loading && !going && left.length) finish(onScreen)
   }
   // Whether a thing can be drawn without waiting.
   const there = ({ material }) => material.isMaterial ? !waiting.has(material) : !material.some(one => waiting.has(one))
@@ -45,6 +47,12 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
       seen.add(program)
       making.add(program)
     }
+  }
+  function ready(entry) {
+    entry.ready = true
+    entry.programs = null
+    if (missed.delete(entry) && !loading) self.news = true
+    if ([...known.get(entry.material).values()].every(({ ready }) => ready)) waiting.delete(entry.material)
   }
   // Look over what has been finished in the meantime. That happens about in the order in which they were
   // asked for, so it is enough to ask about the oldest ones. Each question may be a trip to the graphics card.
@@ -61,9 +69,7 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
     }
     asked = asked.filter(entry => {
       if (entry.programs.some(program => making.has(program))) return true
-      entry.ready = true
-      if (missed.delete(entry) && !loading) self.news = true
-      if ([...known.get(entry.material).values()].every(({ ready }) => ready)) waiting.delete(entry.material)
+      ready(entry)
       return false
     })
   }
@@ -84,15 +90,23 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
   // Ask for the next ones, for a few milliseconds.
   function ask(time = 20) {
     const end = performance.now() + time
-    let any = false, entry
     // The ground, the shadows and the views of the trees ask for programs of their own.
     note(renderer.info.programs)
     settle(end)
+    submit(end)
+  }
+  // Linking is asynchronous. A new material often shares a program
+  // already checked for another mesh, so it can be in the next frame
+  // without a trip to the graphics card to ask about it again.
+  function submit(end) {
+    let any = false, entry
     while (performance.now() < end && (entry = next())) {
       compile(entry)
+      entry.object = null
       entry.programs = [...renderer.properties.get(entry.material).programs.values()]
       note(entry.programs)
-      asked.push(entry)
+      if (entry.programs.some(program => making.has(program))) asked.push(entry)
+      else ready(entry)
       any = true
     }
     if (any) gl.flush()
@@ -135,10 +149,17 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
   // The others in the pauses of the visit, and later whatever joins it. This does not wait for frames,
   // because slow ones would hold it up and a page in the background gets none. Nor does it ask about programs
   // while the graphics card is busy with something else.
-  async function finish() {
+  async function finish(onScreen = false) {
     if (going) return
     going = true
     try {
+      if (onScreen) {
+        // A first sighting comes from inside renderer.render. Let Three
+        // restore its draw state before compiling. Send the request now,
+        // but only check the result after the current picture is through.
+        await Promise.resolve()
+        if (!self.whole) submit(performance.now() + 2)
+      }
       while (left.length > 0 || asked.length > 0) {
         await calm(gl, rest)
         ask(2)
@@ -155,7 +176,7 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
     const kind = programKind(object)
     let entry = known.get(material)?.get(kind)
     if (!entry) {
-      add(object, () => -1)
+      add(object, () => -1, true)
       entry = known.get(material)?.get(kind)
     }
     if (!entry || entry.ready) return false

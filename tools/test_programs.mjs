@@ -320,6 +320,66 @@ test('whatever nobody has asked for yet comes first when it turns up in a pictur
   assert.deepEqual(card.asked, ['wall', 'shelf', 'cat'])
 })
 
+test('after the queue drains, a new action links outside the draw and checks the answer only once the frame finishes', async t => {
+  const { rest, next } = visit(t), card = pretendCard(), queue = programQueue(card, null, null, 4, rest)
+  const wall = thing('wall'), food = thing('ice cream'), strip = thing('strip')
+  queue.guard(scene)
+  queue.add(wall, () => 0)
+  queue.ask(Infinity)
+  card.work()
+  queue.ask(Infinity)
+  await queue.complete()
+  assert.equal(await next(), false)
+  for (const item of [food, strip]) {
+    queue.news = false
+    const before = card.asked.length
+    assert.equal(picture(card, [wall, item, item]), 'wall')
+    assert.equal(card.asked.length, before, 'never compile inside a render')
+    card.behind = 3
+    await Promise.resolve()
+    assert.equal(card.asked.length, before + 1)
+    const program = card.info.programs.at(-1)
+    assert.equal(program.name, item.material.name)
+    for (let i = 0; i < 3; i++) {
+      await next()
+      assert.equal(program.looked, 0)
+      assert.equal(queue.news, false)
+    }
+    card.work()
+    await next()
+    assert.equal(program.looked, 1)
+    assert.ok(queue.news && queue.there(item))
+    assert.equal(picture(card, [wall, item]), 'wall,' + item.material.name)
+    assert.equal(await next(), false)
+  }
+})
+
+test('a new material using a checked program can appear next frame even on a busy card', async t => {
+  const { rest, next } = visit(t), card = pretendCard(), queue = programQueue(card, null, null, 4, rest)
+  const first = thing('paper'), second = thing('other paper')
+  queue.guard(scene)
+  queue.add(first, () => 0)
+  queue.ask(Infinity)
+  card.work()
+  queue.ask(Infinity)
+  await queue.complete()
+  const linked = card.properties.get(first.material).programs, compile = card.compile
+  card.compile = root => {
+    compile.call(card, root)
+    card.properties.get(second.material).programs = linked
+    card.info.programs.pop()
+  }
+  card.behind = 10
+  assert.equal(picture(card, [second]), '')
+  await Promise.resolve()
+  assert.equal(await next(), false, 'no extra fence or polling')
+  assert.equal(card.behind, 10)
+  assert.ok(queue.news && queue.there(second))
+  assert.equal(card.info.programs[0].looked, 1)
+  card.behind = 0
+  assert.equal(picture(card, [second]), 'other paper')
+})
+
 test('each material of a thing and each kind of thing waits for its own program', async () => {
   const card = pretendCard(), queue = programQueue(card, null, null, 4), wall = thing('wall'), row = new T.InstancedMesh(wall.geometry, wall.material, 3), house = thing('door')
   house.material = [wall.material, house.material]
