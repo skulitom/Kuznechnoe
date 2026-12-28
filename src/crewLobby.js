@@ -7,6 +7,7 @@ import { walkParty } from './walkParty.js'
 import { lobbySeats } from './lobbySeats.js'
 import { partySize } from './partyPlayers.js'
 import { lobbyRoster, preparation } from './lobbyRoster.js'
+import { showWave, waveButton, waveKey } from './lobbyWave.js'
 import { longest } from './names.js'
 import { tune, tuning } from './tuning.js'
 import { tr } from './language.js'
@@ -53,7 +54,10 @@ export function crewLobby({ app, icon, start }) {
       <div class="lobbyInvite">${inviteBar(icon)}</div>
       <p id="lobbyStatus" role="status"></p>
       <button id="joinWalk" class="lobbyAction">${icon(UsersRound)}${tr('Войти в лобби', 'Join lobby')}</button>
-      <button id="readyWalk" class="lobbyAction">${icon(Check, 21)}<span></span></button>
+      <div class="lobbyActions">
+        <button id="readyWalk" class="lobbyAction">${icon(Check, 21)}<span></span></button>
+        ${waveButton(icon)}
+      </div>
       <button id="retryLobby" class="lobbyAction">${icon(RefreshCw)}${tr('Повторить', 'Try again')}</button>
       <details><summary>${tr('Как устроено подключение', 'How friends connect')}</summary>${networkNotice()}</details>
     </div>
@@ -68,7 +72,11 @@ export function crewLobby({ app, icon, start }) {
   const field = $('#ownName'), roster = lobbyRoster($('.lobbyRoster'), icon)
   const ready = $('#readyWalk'), join = $('#joinWalk'), retry = $('#retryLobby')
   const progress = $('.lobbyLoading'), bar = $('[role=progressbar]')
-  const seats = lobbySeats({ party: () => party, name: () => field.value, changed: draw })
+  const wave = $('#waveLobby')
+  const seats = lobbySeats({
+    party: () => party, name: () => field.value, changed: draw,
+    waved: (slot, name) => showWave(main, icon, slot, name, slot === party.slot),
+  })
   const party = walkParty({ loadPeer: loadWalkPeer, lobby: seats, changed: status })
   let mode = 'idle', pass, gate, failure, leaving = false, timer, timerVotes
   field.value = tuning.name
@@ -116,6 +124,7 @@ export function crewLobby({ app, icon, start }) {
       : preparation(players, slot, seats.size))
     if (info.textContent !== message) info.textContent = message
     ready.hidden = !!error || waiting || playing
+    wave.hidden = !showing || count < 2 || mode !== 'connected'
     ready.setAttribute('aria-pressed', String(seats.ready))
     ready.querySelector('span').textContent = seats.ready ? tr('Отменить готовность', 'Undo ready') : tr('Можно начинать', 'I’m ready')
     join.hidden = !waiting || !!error
@@ -163,6 +172,7 @@ export function crewLobby({ app, icon, start }) {
     e.stopImmediatePropagation()
     if (document.getElementById('inviteQR')?.open) return
     if (e.type !== 'keydown' || e.isComposing || e.repeat) return
+    waveKey(e, wave)
     if (e.key === 'Escape' || e.key === 'Enter' && e.target === field) {
       e.preventDefault()
       if (e.target === field) field.blur()
@@ -186,6 +196,7 @@ export function crewLobby({ app, icon, start }) {
   window.addEventListener('pagehide', preserve, { signal: events.signal })
   window.addEventListener('pageshow', e => { if (e.persisted) location.reload() }, { signal: events.signal })
   $('#leaveWalk').onclick = leave
+  wave.onclick = () => party.lobbyWave()
   join.onclick = connect
   retry.onclick = () => {
     if (!failure) return connect()

@@ -6,6 +6,7 @@ import { pullout } from './flatPlan.js'
 import { studySleeper } from './flatSeats.js'
 import { crewStart } from './crewStart.js'
 import { lobbySeats } from './lobbySeats.js'
+import { showWave, waveButton, waveKey } from './lobbyWave.js'
 import { storySaves } from './storySaves.js'
 import { morningCups, questMask } from './questTracker.js'
 import { closeInviteQR, inviteBar, loadWalkPeer, localAddress, partyErrors, wireInvite } from './partyInvite.js'
@@ -392,6 +393,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
   // be loading theirs, so include their seats even before the first pose.
   const waitingLobby = crew && journal ? lobbySeats({
     party: () => party, name: () => tuning.name, changed: updateArrivals,
+    waved: (slot, name) => showWave(modal, icon, slot, name, slot === party.slot),
     inTown: {
       size: () => host && !lobby?.open ? gate.waiting : 0,
       player(slot) {
@@ -992,6 +994,9 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     b.setAttribute('aria-haspopup', 'dialog')
     b.onclick = open
     if (el('currentGroup')) el('currentGroup').onclick = open
+    if (waitingLobby) modal.addEventListener('keydown', e => {
+      if (inParty() && waitingLobby.open) waveKey(e, el('waveLobby'))
+    })
     el('tools').prepend(b)
     const shared = document.createElement('div')
     shared.id = 'sharedConditions'
@@ -1139,6 +1144,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     own.before(...rows.slice(0, at))
     own.after(...rows.slice(at + 1))
     modal.querySelector('.partyCount').innerHTML = gathered()
+    if (el('waveLobby')) el('waveLobby').hidden = !party.guests.length
     onPage = drawn()
   }
   function open() {
@@ -1197,7 +1203,10 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
           <div class="partyCount" role="status">${gathered()}</div>
           <div class="partyRoster">${roster()}</div></div><div class="groupControls">${size}
           <small>${tr('Начнём, когда все будут готовы. Улики общие, ключевые вещи у каждого свои.', 'We start when everyone’s ready. Clues are shared. Each player gets their own key items.')}</small>
-          ${action('readyWalk', Check, yes ? tr('Отменить готовность', 'Undo ready') : tr('Можно начинать', 'I’m ready'), yes ? 'quiet' : 'accent')}
+          <div class="lobbyActions">
+            ${action('readyWalk', Check, yes ? tr('Отменить готовность', 'Undo ready') : tr('Можно начинать', 'I’m ready'), yes ? 'quiet' : 'accent')}
+            ${waitingLobby?.open ? waveButton(icon) : ''}
+          </div>
           ${invite ? inviteBar(icon) : ''}
           <div class="pairActions">${end}</div></div></div>`
       } else content = `<div class="liveGroup"><div class="groupMembers">
@@ -1227,6 +1236,11 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     if (gate?.waiting) {
       el('dismiss').hidden = true
       if (el('readyWalk')) el('readyWalk').onclick = () => gate.toggle()
+      const wave = el('waveLobby')
+      if (wave) {
+        wave.hidden = !party.guests.length
+        wave.onclick = () => party.lobbyWave()
+      }
       for (const option of modal.querySelectorAll('[data-size]')) option.onclick = () => gate.size(Number(option.dataset.size))
     }
     if (el('newCrew')) el('newCrew').onclick = () => openCrew(null, true)

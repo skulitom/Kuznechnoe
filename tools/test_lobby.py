@@ -119,6 +119,7 @@ def exercise(browser, play):
     host.set_viewport_size({'width': 960, 'height': 650})
     host.click('[data-size="2"]')
     host.click('#readyWalk')
+    assert not host.is_visible('#waveLobby')
 
     if not play:
         # A pasted invite is a deliberate Join action. Opening a friend's
@@ -180,6 +181,10 @@ def exercise(browser, play):
     assert host.inner_text('#lobbyReady b') == '1'
     portrait = host.query_selector('.lobbySeat[data-slot="1"] i')
     host.focus('#ownName')
+    host.keyboard.press('End')
+    host.keyboard.press('v')
+    assert host.input_value('#ownName') == 'Maxv' and not host.inner_text('.lobbyGreeting')
+    host.keyboard.press('Backspace')
     guest.click('#readyWalk')
     host.wait_for_selector('.lobbySeat[data-slot="1"] b.confirmed')
     assert host.inner_text('#lobbyReady b') == '2'
@@ -187,6 +192,19 @@ def exercise(browser, play):
     assert 'still loading' in host.inner_text('#lobbyStatus')
     host.keyboard.press('Escape')
     assert host.is_visible('#crewLobby') and host.input_value('#ownName') == 'Max'
+    guest.emulate_media(reduced_motion='reduce')
+    host.keyboard.press('v')
+    guest.wait_for_selector('.lobbySeat[data-slot="0"] .lobbyHello')
+    assert guest.eval_on_selector('.lobbyHello svg', 'el => getComputedStyle(el).animationName === "none"')
+    assert 'Max' in guest.inner_text('.lobbyGreeting')
+    guest.emulate_media(reduced_motion='no-preference')
+    host.focus('#ownName')
+    guest.click('#waveLobby')
+    host.wait_for_selector('.lobbySeat[data-slot="1"] .lobbyHello')
+    assert host.evaluate("document.activeElement.id === 'ownName'")
+    assert host.inner_text('#lobbyReady b') == '2' and 'Вера' in host.inner_text('.lobbyGreeting')
+    host.keyboard.press('Escape')
+    host.wait_for_selector('.lobbyHello', state='detached')
     for p in (host, guest):
         p.keyboard.press('i')
         assert p.evaluate("""() => !!window.releaseTown && !document.pointerLockElement &&
@@ -219,7 +237,7 @@ def exercise(browser, play):
         late = visit('?lang=en#' + urlsplit(link).fragment, phone=True)
         late.click('#crewLobby #joinWalk')
         late.wait_for_selector('#lobbyStatus:has-text("already playing")')
-        assert not late.is_visible('#readyWalk') and not late.is_visible('.lobbyPlan')
+        assert not late.is_visible('#readyWalk') and not late.is_visible('#waveLobby') and not late.is_visible('.lobbyPlan')
         assert not late.locator('.lobbySeat.vacant').count()
         late.click('#leaveWalk')
         late.wait_for_selector('#mainMenu')
@@ -255,6 +273,29 @@ def exercise(browser, play):
         guest.click('#leaveWalk')
         print('Leaving handed over the same invitation and restored the solo Esc menu.')
     else:
+        # The planned size is a minimum. Two more friends can arrive
+        # before launch, and everyone should see the same numbered wave.
+        extra = []
+        for slot, name in [(2, 'Nat'), (3, 'Шура')]:
+            friend = visit('#' + urlsplit(link).fragment, phone=slot == 3)
+            friend.fill('#ownName', name)
+            friend.click('#joinWalk')
+            host.wait_for_selector(f'.lobbySeat[data-slot="{slot}"]:has-text("{name}")')
+            extra.append(friend)
+        for p in (host, guest, *extra):
+            p.wait_for_selector('#lobbyCount:has-text("4 / 4")')
+            assert not p.is_visible('#inviteLink')
+        extra[-1].click('#waveLobby')
+        for p in (host, guest, extra[0]):
+            p.wait_for_selector('.lobbySeat[data-slot="3"] .lobbyHello')
+            assert 'Шура' in p.inner_text('.lobbyGreeting')
+        for friend in extra:
+            friend.click('#leaveWalk')
+            friend.wait_for_selector('#mainMenu')
+            friend.close()
+        host.wait_for_selector('#lobbyCount:has-text("2 / 2")')
+        assert host.input_value('#inviteLink') == link
+        print('Four players shared a wave. The original invite came back when a seat opened.')
         guest.click('#leaveWalk')
         guest.wait_for_selector('#mainMenu')
         host.wait_for_selector('.lobbySeat.vacant')

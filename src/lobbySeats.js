@@ -1,6 +1,8 @@
 import { cleanName } from './names.js'
 import { partySize } from './partyPlayers.js'
 
+export const lobbyWaveMs = 2000
+
 const validSize = n => Number.isInteger(n) && n >= 2 && n <= partySize
 const validSlot = n => Number.isInteger(n) && n >= 0 && n < partySize
 const validPlayer = p => Array.isArray(p) && p.length === 3 && typeof p[0] === 'string' &&
@@ -9,8 +11,9 @@ const validPlayer = p => Array.isArray(p) && p.length === 3 && typeof p[0] === '
 // While the world loads there are no poses. Friends send only their own
 // name, progress and intention to play. The host assigns the seats. These
 // updates never count as votes in crewStart or as changes to the story.
-export function lobbySeats({ party, name, changed, inTown }) {
+export function lobbySeats({ party, name, changed, inTown, waved }) {
   let size = 2, ready = false, percent = 0, others = new Map(), open = true, playing = false
+  const nextWave = new Map()
   // A host inviting from a loaded save already has a vote and may
   // already know some guests by their in-world names and votes.
   const planned = () => inTown ? inTown.size() : size
@@ -31,6 +34,17 @@ export function lobbySeats({ party, name, changed, inTown }) {
     get ready() { return ready },
     get percent() { return percent },
     players,
+    // A greeting is momentary. It never enters a seat report, a vote
+    // or the data saved when the page refreshes.
+    wave(slot) {
+      const now = performance.now()
+      if (!open || playing || now < (nextWave.get(slot) ?? 0)) return false
+      const seats = players()
+      if (!seats.has(slot) || seats.size < 2) return false
+      nextWave.set(slot, now + lobbyWaveMs)
+      waved?.(slot, seats.get(slot)[0])
+      return true
+    },
     row: () => JSON.stringify(party().schedulesBlasts ? [planned(), [...players()]] : mine()),
     match(text, slot, loaded) {
       // Only an authenticated host can label an invite as a late join.
@@ -58,6 +72,7 @@ export function lobbySeats({ party, name, changed, inTown }) {
           next.set(row[0], row[1])
         }
         if (!next.has(slot) || !next.has(party().slot)) return
+        for (const n of nextWave.keys()) if (!next.has(n)) nextWave.delete(n)
         playing = false
         size = n
         others = next
@@ -65,10 +80,12 @@ export function lobbySeats({ party, name, changed, inTown }) {
       changed()
     },
     left(slot) {
+      nextWave.delete(slot)
       others.delete(slot)
       changed()
     },
     reset() {
+      nextWave.clear()
       others.clear()
       playing = false
     },
@@ -87,6 +104,7 @@ export function lobbySeats({ party, name, changed, inTown }) {
     progress(value) { percent = Math.max(percent, Math.round(value * 100)) },
     close() {
       open = false
+      nextWave.clear()
       others.clear()
     },
   }

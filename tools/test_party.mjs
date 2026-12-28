@@ -5,7 +5,7 @@ import * as T from 'three'
 import { installCanvas } from './pageParts.mjs'
 
 installCanvas()
-const { passOn, poseActions, position, readPosition, shorten, walkParty } = await import('../src/walkParty.js')
+const { invitation, passOn, poseActions, position, readPosition, shorten, walkParty } = await import('../src/walkParty.js')
 const { lobbySeats } = await import('../src/lobbySeats.js')
 const { preparation } = await import('../src/lobbyRoster.js')
 const { pocket } = await import('../src/pocket.js')
@@ -85,8 +85,10 @@ after(() => {
 
 const sky = { season: 1, weather: 'mist', timeOfDay: 'morning' }
 function waiting(name) {
-  const me = { name, seen: new Set(), received: [] }
-  const lobby = me.lobby = lobbySeats({ party: () => me.party, name: () => me.name, changed() {} })
+  const me = { name, seen: new Set(), received: [], waves: [] }
+  const lobby = me.lobby = lobbySeats({
+    party: () => me.party, name: () => me.name, changed() {}, waved: slot => me.waves.push(slot),
+  })
   const changed = state => { me.state = state }
   me.party = walkParty({ makePeer, lobby, changed })
   me.load = () => {
@@ -150,6 +152,39 @@ test('the lobby carries names and progress before either town and keeps the same
     assert.deepEqual(other.received, ['morning'])
     host.lobby.plan(4)
     assert.equal(host.lobby.ready, false)
+  } finally {
+    for (const p of [other, guest, host]) p.party.leave()
+  }
+})
+
+test('lobby waves reach the other seats once without posing, voting or letting a guest speak for another', async () => {
+  const host = waiting('Max'), guest = waiting('Jo'), other = waiting('Лев')
+  try {
+    await host.party.start()
+    assert.equal(host.party.lobbyWave(), false)
+    const { code } = host.party.session
+    let link
+    hosts.get(invitation(code).id).once('connection', conn => { link = conn })
+    await guest.party.start(code)
+    await other.party.start(code)
+    await until(() => guest.lobby.players().size === 3 && other.lobby.players().get(1)?.[0] === 'Jo')
+    const before = host.lobby.row()
+    for (const text of ['lobby-wave 0', 'lobby-wave 2', 'lobby-wave!', 'lobby-wave ']) link.emit('data', text)
+    assert.deepEqual(host.waves, [])
+    assert.ok(guest.party.lobbyWave())
+    assert.equal(guest.party.lobbyWave(), false)
+    await until(() => other.waves.length)
+    link.emit('data', 'lobby-wave')
+    assert.ok(host.party.lobbyWave())
+    await until(() => guest.waves.length === 2)
+    for (const p of [host, guest, other]) {
+      assert.deepEqual(p.waves, [1, 0])
+      assert.equal(p.seen.size, 0)
+      assert.equal(p.lobby.ready, false)
+    }
+    assert.equal(host.lobby.row(), before)
+    other.lobby.close()
+    assert.equal(other.party.lobbyWave(), false)
   } finally {
     for (const p of [other, guest, host]) p.party.leave()
   }

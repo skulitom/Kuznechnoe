@@ -709,6 +709,15 @@ export function walkParty(game) {
         link.conn.send(source ? 'from ' + source + ' ' + message : message)
     }
   }
+  // A wave works before either friend has sent a pose. Only the host
+  // attaches a seat number. The sender already saw their own wave.
+  function waveInLobby(slot, source) {
+    if (room?.state !== 'connected' || !seats()?.wave(slot)) return false
+    for (const link of room.links.values()) {
+      if (link !== source && canSend(link.conn)) link.conn.send(room.host ? 'lobby-wave ' + slot : 'lobby-wave')
+    }
+    return true
+  }
   // Only the two walkers concerned need the exchange. A guest goes via
   // the host, who supplies the actual source just as for ordinary steps.
   function sendTo(text, to, source = 0, pose) {
@@ -1014,6 +1023,14 @@ export function walkParty(game) {
           return
         }
         if (!host && data.startsWith('term ')) return void (r.term = readTerm(Number(data.slice(5))))
+        if (data.startsWith('lobby-wave')) {
+          if (host && data === 'lobby-wave') waveInLobby(number(link.id), link)
+          if (!host && /^lobby-wave [0-3]$/.test(data)) {
+            const slot = +data.at(-1)
+            if (slot !== number(r.slot)) waveInLobby(slot, link)
+          }
+          return
+        }
         // The invite and seat have already been checked. A guest can
         // announce only their own preparation, never another seat's.
         if (data.startsWith('lobby ')) {
@@ -2137,6 +2154,7 @@ export function walkParty(game) {
     handoff: (to, text) => handoff(to, text),
     showHandoff: (to, text) => handoff(to, text, true),
     wave: () => broadcast('wave'),
+    lobbyWave: () => waveInLobby(number(room?.slot ?? 0)),
     sound: cue => broadcast('cue ' + cue),
     say: text => broadcast('say ' + cleanWords(text), 0, true),
     sign: (what, to) => broadcast('sign ' + what + (to === undefined ? '' : ' ' + to), 0, true),

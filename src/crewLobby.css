@@ -119,18 +119,18 @@
 }
 .lobbySeat:has(b.confirmed) { background: #1a4247 }
 .lobbySeat i {
+  position: relative;
   border-radius: 50%;
   display: grid;
   width: 46px;
   height: 46px;
   place-items: center;
-  overflow: hidden;
   flex: none;
   background: linear-gradient(#0c2730, #0c2730) padding-box,
     conic-gradient(var(--dye) var(--filled), #49616a 0) border-box;
   border: 2px solid transparent;
 }
-.lobbySeat i svg { max-width: 100% }
+.lobbySeat i > svg { max-width: 100%; border-radius: inherit }
 .lobbySeat > div { min-width: 0; flex: 1 }
 .lobbySeat strong {
   display: block;
