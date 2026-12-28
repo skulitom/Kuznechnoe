@@ -120,8 +120,17 @@ def exercise(browser, play):
     guest.click('#joinWalk')
     host.wait_for_selector('.lobbySeat[data-slot="1"]:has-text("Вера")')
     guest.wait_for_selector('.lobbySeat[data-slot="0"]:has-text("Max") b.confirmed')
+    host.wait_for_selector('#lobbyStatus:has-text("Waiting for Вера")')
+    assert host.inner_text('#lobbyReady b') == '1'
+    portrait = host.query_selector('.lobbySeat[data-slot="1"] i')
+    host.focus('#ownName')
     guest.click('#readyWalk')
     host.wait_for_selector('.lobbySeat[data-slot="1"] b.confirmed')
+    assert host.inner_text('#lobbyReady b') == '2'
+    assert portrait.evaluate("p => p.isConnected && document.activeElement.id === 'ownName'")
+    assert 'still loading' in host.inner_text('#lobbyStatus')
+    host.keyboard.press('Escape')
+    assert host.is_visible('#crewLobby') and host.input_value('#ownName') == 'Max'
     for p in (host, guest):
         p.keyboard.press('i')
         assert p.evaluate("""() => !!window.releaseTown && !document.pointerLockElement &&
@@ -133,6 +142,7 @@ def exercise(browser, play):
         host.evaluate('releaseTown()')
         host.wait_for_selector('#loading', state='detached', timeout=480000)
         assert host.is_visible('#crewLobby') and state(host)['watch']['time'] == '06:00'
+        host.wait_for_selector('#lobbyStatus:has-text("Вера")')
         print('The host finished loading and the clock remained at 06:00.', flush=True)
         # Finishing the download alone cannot release the group. The
         # guest's early Ready should count, and the host can still undo.

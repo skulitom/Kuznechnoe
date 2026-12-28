@@ -85,6 +85,19 @@
   gap: 8px;
 }
 .lobbyPlan { margin-bottom: 12px; font-size: 16px }
+#lobbyReady {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: auto;
+  padding: 5px 9px;
+  font-size: 13px;
+  color: var(--faint);
+  border-radius: 22px;
+  background: #b5ced017;
+  font-variant-numeric: tabular-nums;
+}
+#lobbyReady.confirmed { color: #a3efc6; background: #85e9b21a }
 .lobbyPlan div { display: flex; gap: 3px; background: #071c23; border-radius: 12px; padding: 3px }
 #crewLobby [data-size] {
   min-height: 34px;
@@ -104,6 +117,7 @@
   padding: 6px 14px 6px 9px;
   border-radius: 12px;
 }
+.lobbySeat:has(b.confirmed) { background: #1a4247 }
 .lobbySeat i {
   border-radius: 50%;
   display: grid;
@@ -112,8 +126,9 @@
   place-items: center;
   overflow: hidden;
   flex: none;
-  background: #0c2730;
-  border: 1.5px solid var(--dye);
+  background: linear-gradient(#0c2730, #0c2730) padding-box,
+    conic-gradient(var(--dye) var(--filled), #49616a 0) border-box;
+  border: 2px solid transparent;
 }
 .lobbySeat i svg { max-width: 100% }
 .lobbySeat > div { min-width: 0; flex: 1 }
@@ -123,7 +138,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.lobbySeat small { font-size: 12px; display: block; color: var(--faint); margin-top: 1px }
+.lobbySeat small {
+  display: block;
+  font-size: 12px;
+  color: var(--faint);
+  margin-top: 1px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .lobbySeat label { cursor: text; display: flex; align-items: center; gap: 4px; color: var(--faint) }
 #crewLobby #ownName {
   width: 100%;
@@ -147,6 +171,17 @@
   font-weight: 540;
 }
 .lobbySeat b.confirmed { color: #95ebbc; font-weight: 720 }
+@media (prefers-reduced-motion: no-preference) {
+  #crewLobby:not(.quiet) .lobbySeat { transition: background .25s ease }
+  #crewLobby:not(.quiet) .lobbySeat[data-slot] { animation: arriveInLobby .26s ease-out }
+  #crewLobby:not(.quiet) .lobbySeat b.confirmed svg { animation: checkInLobby .22s ease-out }
+}
+@keyframes arriveInLobby {
+  from { opacity: .2; transform: translateY(4px) }
+}
+@keyframes checkInLobby {
+  from { opacity: .2; transform: scale(.6) }
+}
 .lobbySeat.vacant {
   border: 1px dashed #e5f1e345;
   min-height: 56px;
@@ -167,7 +202,7 @@
   text-overflow: ellipsis;
   padding: 0 12px;
 }
-#lobbyStatus { color: #d6e7e4; font-size: 14px; line-height: 1.43; margin: 14px 0 }
+#lobbyStatus { overflow-wrap: anywhere; color: #d6e7e4; font-size: 14px; line-height: 1.43; margin: 14px 0 }
 #lobbyStatus.problem { color: #ffb79d }
 #crewLobby .lobbyAction {
   width: 100%;
@@ -230,6 +265,18 @@
   #lobbyStatus { margin: 11px 0; font-size: 13px }
   #crewLobby .lobbyAction { min-height: 48px }
 }
+@media (max-width: 440px), (max-height: 610px) {
+  .lobbyPlan:has([role=group]:not([hidden])) #lobbyReady span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .lobbyPlan { gap: 5px; font-size: 14px }
+  #lobbyReady { gap: 3px; padding: 4px 6px }
+  #crewLobby [data-size] { min-width: 36px }
+}
 @media (max-height: 610px) and (min-width: 550px) {
   #crewLobby .lobbyPage {
     width: min(90%, 860px);
@@ -287,6 +334,7 @@
   #lobbyTitle { font-size: 32px }
   .lobbyGroup, .lobbyLoading { grid-column: 1 / -1; min-width: 0 }
 }
+#crewLobby.quiet .lobbyLoading i { transition: none }
 @media (prefers-reduced-motion: reduce) {
   .lobbyLoading i { transition: none }
 }

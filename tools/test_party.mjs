@@ -7,6 +7,7 @@ import { installCanvas } from './pageParts.mjs'
 installCanvas()
 const { passOn, poseActions, position, readPosition, shorten, walkParty } = await import('../src/walkParty.js')
 const { lobbySeats } = await import('../src/lobbySeats.js')
+const { preparation } = await import('../src/lobbyRoster.js')
 const { pocket } = await import('../src/pocket.js')
 const { play } = await import('../src/gameMode.js')
 const { storyClock } = await import('../src/storyClock.js')
@@ -99,6 +100,23 @@ function waiting(name) {
   walks.push(me.party)
   return me
 }
+
+test('the lobby distinguishes a missing friend, a ready vote and an unfinished download, even beyond the planned group size', () => {
+  const players = new Map([[1, ['Max', 100, true]]])
+  const message = () => preparation(players, 1, 2)
+  const missing = message()
+  players.set(0, ['Jo', 100, true])
+  const start = message()
+  assert.notEqual(start, missing)
+  players.set(3, ['Вера', 39, false])
+  const preparing = message()
+  assert.match(preparing, /Вера/)
+  players.set(3, ['Вера', 39, true])
+  assert.match(message(), /Вера/)
+  assert.notEqual(message(), preparing)
+  players.set(3, ['Вера', 100, true])
+  assert.equal(message(), start)
+})
 
 test('the lobby carries names and progress before either town and keeps the same seats for the first morning', async () => {
   const host = waiting('Таня'), guest = waiting('Max'), other = waiting('Лев')

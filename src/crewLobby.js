@@ -1,12 +1,12 @@
-import { ArrowLeft, Check, Copy, Pencil, RefreshCw, UserRoundPlus, UsersRound } from 'lucide'
+import { ArrowLeft, Check, CheckCheck, Copy, Pencil, RefreshCw, UsersRound } from 'lucide'
 import { crew, discarded, discardStory, gameLink } from './gameMode.js'
 import { crewStartKey, readInvite } from './crewSave.js'
 import { keepGroup, lastLobby } from './resume.js'
 import { inviteNotice, loadWalkPeer, networkNotice, partyErrors, wireInvite } from './partyInvite.js'
 import { walkParty } from './walkParty.js'
 import { lobbySeats } from './lobbySeats.js'
-import { markerColor, partySize } from './partyPlayers.js'
-import { seatPortrait } from './equipmentPortrait.js'
+import { partySize } from './partyPlayers.js'
+import { lobbyRoster, preparation } from './lobbyRoster.js'
 import { longest } from './names.js'
 import { tune, tuning } from './tuning.js'
 import { tr } from './language.js'
@@ -27,6 +27,7 @@ export function crewLobby({ app, icon, start }) {
   const own = tr('Ваше имя', 'Your name')
   const main = document.createElement('main')
   main.id = 'crewLobby'
+  main.classList.toggle('quiet', tuning.calm)
   main.setAttribute('aria-labelledby', 'lobbyTitle')
   main.innerHTML = lakeside() + `<div class="lobbyPage">
     <button id="leaveWalk">${icon(ArrowLeft, 17)}${tr('В главное меню', 'Main menu')}</button>
@@ -37,8 +38,9 @@ export function crewLobby({ app, icon, start }) {
     <div class="lobbyGroup">
       <div class="lobbyPlan">
         <b id="lobbyCount"></b>
-        <div role="group" aria-label="${tr('Число игроков', 'Group size')}">
-          ${[2, 3, 4].map(n => `<button data-size="${n}">${n}</button>`).join('')}
+        <span id="lobbyReady">${icon(CheckCheck, 16)}<span>${tr('Готовы', 'Ready')}</span><b></b></span>
+        <div role="group" aria-label="${tr('Сколько игроков ждать', 'Wait for at least how many players?')}">
+          ${[2, 3, 4].map(n => `<button data-size="${n}" title="${tr('Ждать не менее ' + n + ' игроков', 'Wait for at least ' + n + ' players')}">${n}</button>`).join('')}
         </div>
       </div>
       <div class="lobbyRoster">
@@ -68,14 +70,12 @@ export function crewLobby({ app, icon, start }) {
   app.inert = true
   document.body.append(main)
   const $ = selector => main.querySelector(selector)
-  const field = $('#ownName'), roster = $('.lobbyRoster'), me = $('.mine')
-  const portraits = Array.from({ length: partySize }, (_, n) => seatPortrait(n))
+  const field = $('#ownName'), roster = lobbyRoster($('.lobbyRoster'), icon)
   const ready = $('#readyWalk'), join = $('#joinWalk'), retry = $('#retryLobby')
   const progress = $('.lobbyLoading'), bar = $('[role=progressbar]')
-  const yes = icon(Check, 15) + tr('Готово', 'Ready')
   const seats = lobbySeats({ party: () => party, name: () => field.value, changed: draw })
   const party = walkParty({ loadPeer: loadWalkPeer, lobby: seats, changed: status })
-  let mode = 'idle', pass, gate, lastRoster, failure, leaving = false, timer, timerVotes
+  let mode = 'idle', pass, gate, failure, leaving = false, timer, timerVotes
   field.value = tuning.name
   function saveName() {
     clearTimeout(timer)
@@ -93,59 +93,30 @@ export function crewLobby({ app, icon, start }) {
     if (!seats.open || leaving) return
     const waiting = !host && mode === 'idle'
     const error = failure || partyErrors()[mode]
-    const friends = seats.players(), count = friends.size
-    const total = Math.max(count, seats.size)
-    const choosing = host && !error
+    const players = seats.players(), count = players.size
+    const showing = !waiting && !error && (host || mode === 'connected') && count > 0
     const plan = $('.lobbyPlan')
-    plan.hidden = waiting || !!error
-    plan.querySelector('div').hidden = !choosing
+    plan.hidden = !showing
+    plan.querySelector('div').hidden = !host
     for (const b of plan.querySelectorAll('button')) b.setAttribute('aria-pressed', String(+b.dataset.size === seats.size))
-    $('#lobbyCount').textContent = tr('Игроки', 'Players') + ' · ' + count + ' / ' + total
-    const showing = !waiting && !error && (host || mode === 'connected')
+    $('#lobbyCount').textContent = tr('Игроки', 'Players') + ' · ' + count + ' / ' + Math.max(count, seats.size)
+    const votes = [...players.values()].filter(p => p[2]).length
+    $('#lobbyReady b').textContent = votes
+    $('#lobbyReady').classList.toggle('confirmed', votes > 0)
     const slot = host || party.slot !== party.lead ? party.slot : 1
-    friends.delete(slot)
-    const layout = JSON.stringify([showing, host, slot, party.lead, total, [...friends]])
-    if (layout !== lastRoster) {
-      lastRoster = layout
-      for (const row of [...roster.children]) if (row !== me) row.remove()
-      me.style.order = slot
-      me.style.setProperty('--dye', markerColor(slot))
-      me.querySelector('i').innerHTML = portraits[slot]
-      me.querySelector('small').textContent = host ? tr('Вы · Ведущий', 'You · Host') : tr('Вы', 'You')
-      if (showing) {
-        for (const [n, [name, loaded, willing]] of friends) {
-          const detail = [n === party.lead ? tr('Ведущий', 'Host') : '', loaded < 100 ? tr('Загрузка ', 'Loading ') + loaded + '%' : ''].filter(Boolean).join(' · ')
-          roster.insertAdjacentHTML('beforeend', `<div class="lobbySeat" data-slot="${n}" style="order:${n};--dye:${markerColor(n)}">
-            <i>${portraits[n]}</i><div><strong>${name || tr('Игрок ', 'Player ') + (n + 1)}</strong>${detail ? `<small>${detail}</small>` : ''}</div>
-            <b class="${willing ? 'confirmed' : ''}">${willing ? yes : tr('Ждём', 'Waiting')}</b></div>`)
-        }
-        for (let i = friends.size + 1; i < total; i++) {
-          roster.insertAdjacentHTML('beforeend', `<div class="lobbySeat vacant">
-            <i>${icon(UserRoundPlus, 20)}</i>${tr('Ждём друга', 'Waiting for a friend')}</div>`)
-        }
-      }
-    }
-    const voted = me.querySelector('b')
-    voted.hidden = !showing
-    voted.classList.toggle('confirmed', seats.ready)
-    voted.innerHTML = seats.ready ? yes : tr('Ждём', 'Waiting')
+    roster({ players, slot, lead: party.lead, host, showing, size: seats.size, percent: seats.percent, ready: seats.ready })
     $('.lobbyInvite').hidden = !host || !pass || !!error || count === partySize
     const info = $('#lobbyStatus')
     info.classList.toggle('problem', !!error)
-    const others = [...friends.values()]
-    const everyone = seats.ready && count >= seats.size && others.every(p => p[2])
-    const loaded = seats.percent === 100 && others.every(p => p[1] === 100)
     const message = error || (waiting
       ? inviteNotice()
       : mode === 'returning' ? tr('Восстанавливаем связь…', 'Reconnecting…')
       : mode === 'connecting' ? tr('Подключаемся…', 'Connecting…')
-      : everyone && loaded ? tr('Начинаем вместе…', 'Starting together…')
-      : everyone ? tr('Все готовы. Посёлок ещё загружается.', 'Everyone’s ready. The town is still loading.')
-      : tr('Начнём, когда все будут готовы и посёлок загрузится.', 'We’ll start when everyone’s ready and the town has loaded.'))
+      : preparation(players, slot, seats.size))
     if (info.textContent !== message) info.textContent = message
     ready.hidden = !!error || waiting
     ready.setAttribute('aria-pressed', String(seats.ready))
-    ready.querySelector('span').textContent = seats.ready ? tr('Подождите', 'Undo ready') : tr('Можно начинать', 'I’m ready')
+    ready.querySelector('span').textContent = seats.ready ? tr('Отменить готовность', 'Undo ready') : tr('Можно начинать', 'I’m ready')
     join.hidden = !waiting || !!error
     retry.hidden = !error
   }
@@ -235,6 +206,10 @@ export function crewLobby({ app, icon, start }) {
     const was = seats.percent
     seats.progress(value)
     if (was === seats.percent && progress.querySelector('span').textContent === label) return
+    if (was !== seats.percent) {
+      $('.mine').style.setProperty('--filled', seats.percent + '%')
+      if (seats.percent === 100) draw()
+    }
     progress.querySelector('span').textContent = label
     progress.querySelector('b').textContent = seats.percent + '%'
     bar.setAttribute('aria-valuenow', seats.percent)
