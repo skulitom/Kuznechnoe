@@ -54,6 +54,7 @@ test('the personal print, a worn map and the insert are required, even in a shar
 test('a copied stop belongs to the traveller through dawn, then pays for one trip only', () => {
   const { load } = disk()
   let bag = load()
+  assert.ok(!notes(bag)?.includes('carbon-copy'))
   assert.deepEqual(useCopy('copy', '', here, bag, flat, []), { copied: true })
   assert.ok(Object.isFrozen(bag.carbonStop))
   assert.equal(disk().load().carbonStop, undefined)

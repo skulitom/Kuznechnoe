@@ -2,7 +2,7 @@ import * as T from 'three'
 import { part, merge } from './foodParts.js'
 import { story } from './gameMode.js'
 import { clues } from './questTracker.js'
-import { dispatchPoint, scalePoint, trail } from './quarryPath.js'
+import { benchDrop, dispatchPoint, scalePoint, trail } from './quarryPath.js'
 import { brass, enamel, iron, steel } from './strandFinish.js'
 import { tareView } from './tareView.js'
 import { surveyPlate } from './surveyBox.js'
@@ -68,6 +68,26 @@ function legs(at, floor, dx, depths, top) {
   return parts
 }
 
+// Both are ordinary enamel surveying plates. Look back uphill from
+// the scales and the arrow changes direction. The figure does not.
+function levelPlate(up) {
+  const [m, cm] = benchDrop.split('.')
+  const h = up ? .022 : -.022
+  return merge([
+    face(0, 0, 0, .245, .067, gold),
+    face(0, 0, .001, .236, .059, ivory),
+    line(-.093, -h, -.093, h, .002, .007, red),
+    ...sides.map(side => line(-.093, h, -.093 + side * .016, h * .16, .002, .007, red)),
+    number(m, -.034, 0, .002, .041),
+    line(.005, -.014, .001, -.026, .002, .006, ink),
+    number(cm, .044, 0, .002, .041),
+    line(.083, -.019, .083, .007, .002, .0045, ink),
+    line(.083, .007, .095, -.008, .002, .0045, ink),
+    line(.095, -.008, .107, .007, .002, .0045, ink),
+    line(.107, .007, .107, -.019, .002, .0045, ink),
+  ])
+}
+
 function board(floor) {
   const parts = [
     ...legs(dispatchPoint, floor, .26, [-.144], -.31),
@@ -76,6 +96,7 @@ function board(floor) {
     box(0, -.335, -.11, .785, .036, .245, rim),
     box(0, -.02, -.012, .70, .43, .021, enamel),
     surveyPlate().translate(0, .26, -.015),
+    levelPlate(false).translate(-.183, -.277, .001),
     face(-.149, -.02, .001, .019, .373, steel),
     face(.096, -.021, .001, .44, .006, steel),
   ]
@@ -146,6 +167,7 @@ function casework(floor) {
     box(0, .372, -.26, 1.08, .022, .52, steel),
     box(0, .385, -.207, .30, .012, .06, ink),
     surveyPlate().translate(0, -.35, -.016),
+    levelPlate(true).translate(-.303, .325, -.012),
     box(0, .146, -.046, .319, .407, .074, rim),
     box(0, .316, -.002, .241, .023, .024, brass),
     disc(0, .125, -.012, .151, .036, iron, 36), disc(0, .125, .01, .139, .016, brass, 36),

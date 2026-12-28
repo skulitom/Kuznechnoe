@@ -97,7 +97,12 @@ def exercise(p):
     assert not phone.get('counterfoil') and phone['roubles'] == 5
     p.keyboard.press('Enter')
     until(p, 's.phone.counterfoil===true && s.phone.roubles===2505')
-    assert '+2,500 ₽' in read_sheet(p, 'counterfoil')
+    until(p, "s.phone.held==='counterfoil'")
+    assert 'counterfoil' not in state(p)['phone']['archive']
+    assert 'carbon-copy' not in state(p)['phone']['archive']
+    content = read_sheet(p, 'counterfoil')
+    assert '+2,500 ₽' in content and '↑ 40.05 m' in content
+    until(p, "s.phone.archive.includes('counterfoil')")
     close_sheet(p)
     p.wait_for_selector('dialog[open]', state='hidden')
 

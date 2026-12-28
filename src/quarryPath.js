@@ -1,9 +1,15 @@
 import { story } from './gameMode.js'
+import { tr } from './language.js'
 import { teaLower, teaUpper } from './teaLiftPlan.js'
 
 // Panel centres, 1.2 m above the feet. Both cases face south.
 export const dispatchPoint = { x: 583, y: 46.06, z: -1326, yaw: 0 }
 export const scalePoint = { x: 573, y: 6.01, z: -1483, yaw: 0 }
+
+// The two cases have the same working height. Use the difference on
+// their plates and on both pieces of signed paperwork.
+export const benchDrop = (dispatchPoint.y - scalePoint.y).toFixed(2)
+export const benchDistance = () => tr(benchDrop.replace('.', ',') + ' м', benchDrop + ' m')
 
 // Pass the lip on the west, then follow the slope back towards the bench.
 export const trail = [

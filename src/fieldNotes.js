@@ -1,3 +1,4 @@
+import { benchDrop } from './quarryPath.js'
 import { sampleWagon } from './wagonNumbers.js'
 import { dialId, matchingClock } from './dialPlan.js'
 import { story } from './gameMode.js'
@@ -223,9 +224,9 @@ function observed(s, bag, keep) {
       'The notebook above the school was one shadow short. The chair stayed on the paper. I was on the slope above Rovnoye.'])
   note(bag.stampCount, mapperId, 'summit', ['Горный маршрут', 'Summit line'],
     ['Подпись в тетради и оплаченный штамп дают постоянную остановку на карте.', 'My signature in a summit book and a paid stamp make a permanent stop on the map.'])
-  note(bag.counterfoil, mapperId, 'carbon-copy', ['Копирка', 'Carbon paper'],
-    ['В сгибе карты синяя копирка с весовой. Осталось место ровно для одной остановки. Даже если до неё ещё целая ночь.',
-      'There’s blue carbon paper from the scales in the fold of my map. Room for one stop, even overnight.'])
+  note(bag.carbonStop || knows('carbon-ride') || bag.archive?.includes('carbon-copy'), mapperId, 'carbon-copy', ['Копирка', 'Carbon paper'],
+    ['Снял оттиск места. На карте появилась новая остановка. Прямо под ногами.',
+      'I took an impression of the ground. A new stop appeared on the map. Right under my feet.'])
   note(knows('carbon-ride'), mapperId, 'carbon-ride', ['Чистый лист', 'Blank again'],
     ['Я снова на месте, а копия исчезла. Бумага чистая, можно снять ещё один оттиск.',
       'Back where I stood. The copy is gone. The paper is ready for another impression.'])
@@ -257,8 +258,9 @@ function observed(s, bag, keep) {
     ['С карьера списали 18 часов. Кузнечному выдали один вторник. Подпись моя.', 'The quarry was debited 18 hours. Kuznechnoe was issued one Tuesday. My handwriting.'])
   note(knows('roll-back') || bag.counterfoil, 'shift', 'roll-back', ['На пальцах', 'Carbon fingers'],
     ['На обороте накладной три вмятины. Теперь у меня на пальцах три синих значка.', 'Three dents on the back of the waybill. I now have three blue symbols on my fingertips.'])
-  note(bag.counterfoil, 'shift', 'counterfoil', ['Подъём № 7', 'Lift 7'],
-    ['Ход клети — ноль. Ход поверхности — 40,05 м вверх. Что тогда стоит на месте?', 'Cage travel zero. Surface travel 40.05 m upwards. Which one is standing still?'])
+  note(bag.paperSeen?.('counterfoil'), 'shift', 'counterfoil', ['Подъём № 7', 'Lift 7'],
+    [`Ход клети — ноль. Ход поверхности — ${benchDrop.replace('.', ',')} м вверх. Что тогда стоит на месте?`,
+      `Cage travel zero. Surface travel ${benchDrop} m upwards. Which one is standing still?`])
   note(knows('direct-line'), 'shift', 'direct-line', ['Прямая линия', 'Direct line'],
     ['Белый телефон в дежурке. Вместо гудка из него вылезла настольная лампа. На листке тень кресла на пяти колёсиках. Самого кресла нет.',
       'The ivory phone in the duty room grew a desk lamp. A chair with five little wheels cast a shadow on the paper. No chair.'])

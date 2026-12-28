@@ -195,6 +195,8 @@ const unreadPapers = {
     ['Как только линии совпали, счётчик выдал вторую ленту.', 'As soon as the lines met, the meter spat out a second strip.']],
   waybill: [['Осмотреть накладную', 'Inspect the waybill'],
     ['И опять синяя копия.', 'More blue carbon.']],
+  counterfoil: [['Проверить корешок', 'Check the counterfoil'],
+    ['Вернули деньги за проезд. А кого везли?', 'A fare refund. Who was the passenger?']],
 }
 
 const workOrders = {
@@ -540,6 +542,10 @@ export function dayPlan(bits, s, bag, limit = 2) {
         ['Вернуться к весам по талону', 'Take the return ticket to a bin'])
     } else add('quarry', after || 0, detail, text)
   }
+  if (bag?.counterfoil && !bag.paperSeen?.('counterfoil') && (stage === 'filed' || s?.paper === 'counterfoil')) {
+    examine('counterfoil', 'counterfoil')
+    order.push('counterfoil')
+  }
   if (stage === 'filed' && !bag.counterfoil) {
     const ready = bag.tracingCount === 3
     if (area === 'flat' || ready) order.unshift('imprint')
@@ -742,7 +748,7 @@ export function dayContext(s, bag) {
     bag.paperSeen?.('meterStrip', true), bag.knows('line-tag'), bag.knows('direct-line'), !!s.direct, s.direct?.answered,
     !!s.seat?.wagon, !!s.seatMotion?.wagon, !!s.roomProof, s.pressCycle != null && s.pressCycle < 1,
     bag.knows('wire-stamp'), bag.knows('sample'), bag.knows('spill'), bag.knows('granite-run'), bag.knows('blank-press'), bag.knows('day-press') && bag.revision, s.roomProof?.cue, s.roomProof?.stamps, s.roomProof?.filed,
-    s.watch?.day, bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.benchTicket, bag.knows('roll-back'), bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
+    s.watch?.day, bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.benchTicket, bag.knows('roll-back'), bag.tracingCount, bag.counterfoil, bag.paperSeen?.('counterfoil'), bag.roubles >= stampPrice,
     bag.hasPaper?.('waybill'), bag.hasPaper?.('workOrder'), bag.hasPaper?.('duplicate'), bag.hasPaper?.('reply'),
     s.paper, bag.hasPaper?.('summitCopy'), bag.paperSeen?.('rubbing'), bag.paperSeen?.('meterStrip'),
     bag.claimStage === 'copy' && bag.paperSeen?.('duplicate', true), bag.needsFax, bag.hasPaper?.('fax'), bag.hasPaper?.('envelope'),

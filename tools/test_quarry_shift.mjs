@@ -6,7 +6,7 @@ import { english, toggleLanguage } from '../src/language.js'
 import { pocket } from '../src/pocket.js'
 import { feederAt } from '../src/powerHousePlan.js'
 import { clues, dayPlan, quarryStage } from '../src/questTracker.js'
-import { dispatchPoint, scalePoint, trail } from '../src/quarryPath.js'
+import { benchDrop, dispatchPoint, scalePoint, trail } from '../src/quarryPath.js'
 import { matchStep, nextPost, shiftRecord, spareJaw, syncSpareJaw, worksLabel, worksSheet, worksTarget } from '../src/quarryShift.js'
 import { readPaper } from '../src/paperReading.js'
 import { worksPaper } from '../src/worksPaper.js'
@@ -271,6 +271,21 @@ test('the order is personal until read and earnings expire without erasing other
   bag = load()
   assert.ok(!bag.hasPaper('earnings') && bag.hasPaper('workOrder'))
   assert.ok(inspect() && shared)
+})
+
+test('the order measures the actual descent, the lift slip measures the same distance upwards', () => {
+  assert.equal(benchDrop, (dispatchPoint.y - scalePoint.y).toFixed(2))
+  assert.equal(benchDrop, '40.05')
+  for (const en of [false, true]) {
+    if (english !== en) toggleLanguage()
+    const depth = en ? '40.05 m' : '40,05 м'
+    const order = worksPaper('workOrder', {}, {}).front
+    const sent = worksPaper('counterfoil', {}, {}).front
+    assert.ok(order.includes('−' + depth))
+    assert.ok(!order.includes('↑ ' + depth))
+    assert.ok(sent.includes('↑ ' + depth))
+    assert.ok(sent.includes(en ? '0.00 m' : '0,00 м'))
+  }
 })
 
 test('each proof has localized, self-contained artwork without awarding anything', () => {

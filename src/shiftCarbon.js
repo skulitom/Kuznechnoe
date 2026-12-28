@@ -1,3 +1,4 @@
+import { benchDistance } from './quarryPath.js'
 import { worksGesture } from './worksGesture.js'
 import { tr } from './language.js'
 import { completeSet, imprintDigits, punchOrder } from './imprintPlan.js'
@@ -43,9 +44,11 @@ const hint = () => tr('Синие следы от клейм. Два на зад
 export function carbonNote(bag) {
   const order = bag.weighbill === 3 && (bag.knows?.('roll-back') || bag.counterfoil)
   if (!bag.tracingCount && !order) return ''
-  const heading = bag.counterfoil ? tr('Корешок · Подъём № 7', 'Counterfoil · Lift 7') : tr('Оттиски · 7–20', 'Rubbings · 7–20')
-  const text = bag.counterfoil ? tr('По корешку клеть стояла на месте. А поверхность поднялась на 40,05 м. За лишнего пассажира вернули ',
-    'The slip says the cage stood still. The surface rose 40.05 m. Excess fare refunded · ') + money(stampPrice)
+  const read = bag.counterfoil && bag.paperSeen?.('counterfoil')
+  const heading = read ? tr('Корешок · Подъём № 7', 'Counterfoil · Lift 7')
+    : bag.counterfoil ? tr('Корешок · 7–20', 'Counterfoil · 7–20') : tr('Оттиски · 7–20', 'Rubbings · 7–20')
+  const text = read ? tr('Ход клети · 0 м. Ход поверхности · ↑ ', 'Cage travel · 0 m. Surface travel · ↑ ') + benchDistance()
+    : bag.counterfoil ? tr('Возврат за проезд · ', 'Fare refunded · ') + money(stampPrice)
     : !order ? tr('Под скрещёнными молотками выбито «7–20».', 'Under the crossed hammers, a tiny “7–20”.')
     : completeSet(bag.tracings) ? tr('Оттиски подходят к накладной. Корешок остался в принтере у дивана.',
       'The rubbings fit the waybill. Its counterfoil is still in the printer by the sofa bed.') : hint()

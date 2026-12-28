@@ -594,9 +594,15 @@ themselves. Give them time to notice what the morning repaired.
 6. Turn the waybill over. Inspect the physical markings on the map, Forecast and watch.
    Rotate each item, zoom to at least 1.5× and take a rubbing. Fit the three tracings to the pins
    at the printer. In that order they read **2, 8, 6**. Print the counterfoil.
-   The cage travelled zero metres. The surface rose 40.05 m.
-   The accounts office refunds ₽2,500. With the map worn, a carbon stop can now bring the player back once
-   to a place of their own choosing.
+   The accounts office refunds ₽2,500. Check the fare. Only reading the slip records the
+   two measurements. The cage travelled zero metres. The surface rose 40.05 m.
+
+   Look again at the little enamel plates on the machines. The one on the green box
+   points down 40.05 m, the other points up. The work order has the same descent.
+   It is the surveyed height difference between the two instruments. Leave the arithmetic
+   to the player. The map stamp on the slip and the outline of a pin on its reverse are
+   a second clue. With the map worn, take an impression of any safe spot. Only making
+   a copy puts it in the notebook. It buys one return trip, even after sleeping.
 
 A player can conclude that the quarry is running the day, or that it has simply found a way to
 invoice somebody for it. Keep the ledger precise enough to support both readings.

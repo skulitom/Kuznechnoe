@@ -1,3 +1,4 @@
+import { benchDistance } from './quarryPath.js'
 import { lineDrawing } from './lineDrawing.js'
 import { sampleWagon } from './wagonNumbers.js'
 import { ticketDrawing } from './benchTicket.js'
@@ -219,9 +220,9 @@ export function worksPaper(id, s, bag, bins) {
     case 'waybill': return waybill(bits, bag)
     case 'counterfoil': return {
       front: sheet(id, row(133, tr('Клеть №7', 'Cage 7'), '23:59:59') +
-        row(168, tr('Ход клети', 'Cage travel'), tr('0.00 м', '0.00 m')) +
+        row(168, tr('Ход клети', 'Cage travel'), tr('0,00 м', '0.00 m')) +
         row(203, tr('Поднято', 'Load raised'), tr('Кузнечное', 'Kuznechnoe')) +
-        row(238, tr('Поверхность', 'Surface'), tr('↑ 40.05 м', '↑ 40.05 m')) +
+        row(238, tr('Поверхность', 'Surface'), '↑ ' + benchDistance()) +
         row(273, tr('Прибытие', 'Arrival'), '06:00:00') + rule(287) +
         row(322, tr('Возврат', 'Refund'), '+' + money(stampPrice)) +
         stamp(tr('Карта · 1 рейс', 'Map · One trip'), 378, blue), '#d9e6d9'),

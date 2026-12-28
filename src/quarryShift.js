@@ -1,7 +1,7 @@
 import { worksGesture } from './worksGesture.js'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
-import { dispatchPoint, scalePoint, trail } from './quarryPath.js'
+import { benchDistance, dispatchPoint, scalePoint, trail } from './quarryPath.js'
 import { benchFare, clues, quarryStage, unreadShift } from './questTracker.js'
 import { reverseTab } from './shiftCarbon.js'
 import { rimApproach } from './haulRoute.js'
@@ -104,14 +104,15 @@ export function shiftRecord(s, bag, bearingTo) {
 
 export function orderSketch() {
   const points = trail.map(p => [93 + (p.x - dispatchPoint.x) * 2.6 + (dispatchPoint.z - p.z), 29 + (dispatchPoint.z - p.z) * .30])
-  return `<svg class="pitSketch" viewBox="0 0 342 110" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+  return `<svg class="pitSketch" viewBox="0 0 342 110" role="img"
+    aria-label="${tr('Жёлтые столбики. Спуск к весам ', 'Yellow posts. Descent to the scales ')}${benchDistance()}" fill="none" stroke="currentColor" stroke-width="2">
     <path stroke="#987456" d="M6 46h102l19 13h42l17 13h44l16 15h91M6 51h100l19 13h42l17 13h44l16 15h93"/>
     <path d="M77 24V11h29v13M84 23v-5h9v5m5-5h4M212 72v-21h25v21m-23-17h20m-12 3v11"/>
     <polyline points="${points.join(' ')}" stroke="#a5452b" stroke-width="2.8" stroke-linejoin="round"/>
     ${points.slice(1,-1).map(([x,y]) => `<circle cx="${x}" cy="${y}" r="3.6" stroke-width="1.4" fill="#efb638"/>`).join('')}
-    <path d="M49 19H24l5-4m-5 4 5 4M313 49v31m-4-26 4-5 4 5m-8 21 4 5 4-5"/>
+    <path d="M49 19H24l5-4m-5 4 5 4M324 49v31m-5-6 5 6 5-6"/>
     <g fill="currentColor" stroke="none" font-family="monospace" font-weight="bold" font-size="13">
-      <text x="8" y="23">${tr('З','W')}</text><text x="117" y="26">7–20</text><text x="257" y="69">−40 ${tr('м','m')}</text>
+      <text x="8" y="23">${tr('З','W')}</text><text x="117" y="26">7–20</text><text x="315" y="68" text-anchor="end">−${benchDistance()}</text>
       <text x="10" y="75">01</text><text x="159" y="103">${number(trail.length-2)}</text>
     </g></svg>`
 }
