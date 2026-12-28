@@ -6,24 +6,21 @@ import { tr } from './language.js'
 // One glance per row. Doors, tills and seats have a prompt of their own, and
 // each item says what it does in the inventory.
 const keys = (list) => list.split(' ').map((k) => `<kbd>${k}</kbd>`).join('')
-const rows = (list) =>
-  `<dl>${list.map(([how, what]) => `<div><dt>${how}</dt><dd>${what}</dd></div>`).join('')}</dl>`
-
 export function controlSheet({ icon, touch, mode, pad = false, tale = false, mapped = true, activity = 'roam', activePad = false }) {
   const click = tr('ЛКМ', 'Click'), wheel = tr('Колесо', 'Wheel'), space = tr('Пробел', 'Space')
   const walk = touch
     ? [
-        [tr('Джойстик', 'Stick'), tr('идти, до упора — бежать', 'walk, all the way to run')],
+        [tr('Джойстик', 'Stick'), tr('идти, до упора — бежать', 'walk, all the way to run'), 'stick'],
         [tr('Провести пальцем', 'Swipe'), tr('осмотреться', 'look around')],
         [tr('Рюкзак', 'Backpack'), tr('коснитесь или ведите палец к предмету', 'tap or slide to an item')],
-        [tr('Коснуться', 'Tap'), tr('действие предмета, пустой рукой — показать', 'use the item, or point with an empty hand')],
-        [tr('Осмотреть', 'Inspect'), tr('поверните предмет пальцем, разведите два пальца, чтобы приблизить. Нажмите на лампочку для подсветки', 'drag to turn, spread two fingers to zoom. Tap the bulb for light')],
-        [tr('Бросить', 'Throw'), tr('бросить предмет, держите — дальше', 'throw the item, hold for more power')],
+        [tr('Коснуться', 'Tap'), tr('действие предмета, пустой рукой — показать', 'use the item, or point with an empty hand'), 'tap'],
+        [tr('Осмотреть', 'Inspect'), tr('ведите пальцем для поворота, разведите два пальца для зума. Лампочка — свет', 'drag to turn, spread two fingers to zoom. Tap the bulb for light')],
+        [tr('Бросить', 'Throw'), tr('держите, чтобы бросить дальше', 'hold to throw farther'), 'throw'],
         [tr('Два пальца', 'Pinch'), tr('приблизить', 'zoom')],
-        [tr('Прыжок', 'Jump'), tr('и вперёд, чтобы забраться на уступ, дерево или лестницу', 'and move forward to get up on a ledge, a tree or a ladder')],
-        [tr('Присесть', 'Crouch'), tr('держите или коснитесь; в воде нырнуть, с дерева спрыгнуть', 'hold it or tap it; dives in water, lets go of a tree')],
-        [tr('Телефон', 'Phone'), tr('на экране видно время', 'see the current time on the screen')],
-        [tr('Облачко', 'Speech bubble'), tr('сказать что-нибудь друзьям', 'say something to friends')],
+        [tr('Прыжок', 'Jump'), tr('вперёд и прыжок — залезть на уступ, дерево, лестницу', 'move forward to climb a ledge, tree or ladder'), 'jump'],
+        [tr('Присесть', 'Crouch'), tr('держите или коснитесь; в воде нырнуть, с дерева спрыгнуть', 'hold it or tap it; dives in water, lets go of a tree'), 'crouch'],
+        [tr('Телефон', 'Phone'), tr('посмотреть время', 'check the time')],
+        [tr('Облачко', 'Speech bubble'), tr('чат с друзьями', 'chat with friends')],
       ]
     : [
         [keys('W A S D'), tr('идти', 'walk')],
@@ -32,7 +29,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         [keys('C'), tr('присесть, в воде нырнуть', 'crouch, dive in water')],
         [keys('E'), tr('открыть, взять, купить, сесть, погладить', 'open, take, buy, sit, pet')],
         [keys(click), tr('действие предмета, пустой рукой — показать', 'use the item, or point with an empty hand')],
-        [keys(tr('ПКМ', 'Right-click')), tr('бросить предмет, держите — дальше', 'throw the item, hold for more power')],
+        [keys(tr('ПКМ', 'Right-click')), tr('держите, чтобы бросить дальше', 'hold to throw farther')],
         [keys('1') + '–' + keys('0'), tr('достать или убрать предмет. Пустая ячейка освободит руки', 'take out or put away an item. An empty slot frees your hands')],
         [keys(wheel), tr('следующий предмет, в бинокле — ближе и дальше', 'next item, or zoom through the binoculars')],
         [keys('R'), tr('осмотреть предмет в руке. Поворачивайте мышью, приближайте колесом. L — подсветка', 'inspect what you’re holding. Drag to turn, scroll to zoom. L for light')],
@@ -112,7 +109,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         [keys('X'), tr('то, что в подсказке', 'what the prompt says')],
         [keys('Y'), tr('телефон и текущее время', 'phone and current time')],
         [keys('RT'), tr('действие предмета, пустой рукой — показать', 'use the item, or point with an empty hand')],
-        [keys('LT'), tr('бросить предмет, держите — дальше', 'throw the item, hold for more power')],
+        [keys('LT'), tr('держите, чтобы бросить дальше', 'hold to throw farther')],
         [keys('LB RB'), tr('другой предмет или пустая рука. При осмотре — листать инвентарь', 'another item or empty hands. In Inspect, browse your inventory')],
         [keys('↑'), tr('фонарик', 'flashlight')],
         [keys('↓'), tr('помахать', 'wave')],
@@ -228,7 +225,13 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
   const panels = topics.map(([id, title, , pose, ideas], i) =>
     `<section id="tips-${id}" aria-label="${title}"${i ? ' hidden' : ''}>${demo(pose)}<ul>${ideas.map(note => `<li>${note}</li>`).join('')}</ul></section>`)
   const guide = `<div class="controlGuide"><div class="activityKeys">${buttons.join('')}</div>${panels.join('')}</div>`
-  const demos = `<div class="gestureKeys">${demo('walk')}${demo('jump')}${demo('hold')}</div>`
+  const rows = list => `<dl>${list.map(([how, what, pose]) => {
+    const control = hand === 'touch' && pose
+      ? `<button type="button" class="controlDemo" title="${tr('Повторить показ', 'Replay gesture')}">${gesturePicture(pose)}${how}</button>`
+      : how
+    return `<div><dt>${control}</dt><dd>${what}</dd></div>`
+  }).join('')}</dl>`
+  const demos = hand === 'touch' ? '' : `<div class="gestureKeys">${demo('walk')}${demo('jump')}${demo('hold')}</div>`
   // Keep the current view first. Other controls and ideas are there when asked for.
   const sections = [
     ['walk', Footprints, tr('Прогулка', 'Walk'), walk],

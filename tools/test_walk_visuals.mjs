@@ -83,7 +83,10 @@ test('Things to try opens the relevant pictured activity and keeps the other not
     assert.equal(sheet.match(/<li>/g).length, 37)
     assert.equal(sheet.match(/<section [^>]+ hidden>/g).length, 7)
     assert.match(sheet, /class="controlDemo"/)
-    if (touch) assert.doesNotMatch(sheet, /<kbd>|Shift|WASD/)
+    if (touch) {
+      assert.doesNotMatch(sheet, /<kbd>|Shift|WASD|gestureKeys/)
+      assert.equal(sheet.match(/<dt><button type="button" class="controlDemo"/g).length, 5)
+    } else assert.match(sheet, /gestureKeys/)
   }
 })
 

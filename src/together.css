@@ -494,6 +494,12 @@ dialog.together {
   background: var(--jacket);
   color: #0d2934;
 }
+@media (prefers-reduced-motion: no-preference) {
+  #app:not(.quietCues) .partySeats .joined { animation: fillSeat .24s ease-out }
+}
+@keyframes fillSeat {
+  from { transform: scale(.76); opacity: .55 }
+}
 .partySeats i:empty { border: 1px dashed #a1c1c6 }
 .partySeats svg {
   position: absolute;

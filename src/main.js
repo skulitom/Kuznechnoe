@@ -427,7 +427,10 @@ const btn = (id, shape, label, cls = 'round glass') =>
   icon(shape) +
   '</button>'
 const { sin, cos, atan2, hypot, round } = Math
-let reduced = tuning.calm || matchMedia('(prefers-reduced-motion: reduce)').matches
+// Camera settings are sampled at startup. Interface cues can respond immediately.
+const systemCalm = matchMedia('(prefers-reduced-motion: reduce)')
+const quietUI = () => tuning.calm || systemCalm.matches
+let reduced = quietUI()
 const compact = () => innerWidth < 760
 const local = window.localViews || []
 const needle = compass(el('compass'))
@@ -702,7 +705,7 @@ const keyboard = walkKeyboard({ s, modal, canvas, keys, tuning, hint })
 const { standStill } = keyboard
 const wrist = wristGlance(el('app'), s, bag)
 
-const belt = makeBelt({ reduced: () => reduced, root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, uses: heldActions, openBag: () => phone.open('inventory') })
+const belt = makeBelt({ reduced: quietUI, root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, uses: heldActions, openBag: () => phone.open('inventory') })
 // Words are for keys, and for what somebody would be stuck without. The rest is a sign.
 const demo = { cycle: 'bike', climb: 'climb', rod: 'cast', icerod: 'down', reel: 'reel', icereel: 'reel' }
 function showLine(text, cue, translate) {
@@ -1519,7 +1522,7 @@ function pickStart(point) {
   sketch?.take(null)
   views.pick(point ? player.start(...point, 25, false, true) : null)
   sync()
-  if (views.spot && !reduced) el('spawn').animate([
+  if (views.spot && !quietUI()) el('spawn').animate([
     { translate: '0 -7px', opacity: .6 }, { translate: '0 0', opacity: 1 },
   ], { duration: 180, easing: 'ease-out' })
   startBar()
@@ -4494,7 +4497,7 @@ function navigate(groundStep, preview) {
   inspectButton.innerHTML = icon(Scan, 23)
   inspectButton.setAttribute('aria-label', tr('Осмотреть', 'Inspect'))
   inspectButton.onclick = examine
-  phone = makePhone({ modal, bag, s, icon, preview, handoff: () => handoff, releaseMouse: cursor.release, inspectItem: inspector.open, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, travelBlock: () => blockedInBag || returnBlocked(), handleCopy, rideInParcel, toggleFlashlight, flashlightButton, bins: () => collectionBins,
+  phone = makePhone({ modal, bag, s, icon, preview, quietUI, handoff: () => handoff, releaseMouse: cursor.release, inspectItem: inspector.open, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, travelBlock: () => blockedInBag || returnBlocked(), handleCopy, rideInParcel, toggleFlashlight, flashlightButton, bins: () => collectionBins,
     gearChanged(sound) {
       if (s.apparel && !inPocket(bag, s.apparel)) putInHand(null, 'stow')
       if (sound) ambience.forage(sound, s, sound === 'rip' ? .32 : 1)
@@ -6442,7 +6445,7 @@ async function start(resumeView) {
 let closeTips
 function begin(interrupted) {
   if (interrupted?.sky) Object.assign(s, interrupted.sky)
-  reduced = tuning.calm || matchMedia('(prefers-reduced-motion: reduce)').matches
+  reduced = quietUI()
   el('app').classList.toggle('quietCues', tuning.calm)
   closeTips = tipReader(el('tip'))
   start(interrupted?.view).catch(failed)

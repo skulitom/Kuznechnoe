@@ -2820,8 +2820,17 @@ dialog.preferences {
   margin-bottom: 10px;
 }
 .controlDemo .walkPicture { width: 25px; height: 25px }
+.controls dt .controlDemo {
+  width: 100%;
+  padding-inline: 4px;
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+}
+.controls dt .walkPicture { flex: none }
+.controls dl > div:has(.controlDemo) { padding-block: 2px }
 .controlDemo svg:last-child { flex: none; color: #8ae4d4 }
 @media (max-width: 600px) {
+  dialog.controls:not(.preferences) { max-height: min(94dvh, 100dvh - 2 * var(--safe)) }
   .activityKeys button, .gestureKeys button {
     flex-direction: column;
     padding: 6px 2px;

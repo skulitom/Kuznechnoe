@@ -274,7 +274,7 @@ const visitClues = {
   snowNight: ['Ночь и снег', 'Night + snow', CloudSnow],
 }
 
-export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, turnStamp, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, aid, returnTo, travelBlock, handleCopy, rideInParcel, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, handoff, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, callCat, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
+export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspectItem, turnStamp, craft, toggleLaser, toggleViewer, flaskAction, finder, atGrocer, returnContainers, sellFish, reduced, quietUI = () => reduced, aid, returnTo, travelBlock, handleCopy, rideInParcel, bins, slot = () => 0, bench, retrofit, fitDial, openDial, bag, s, toggleFlashlight, flashlightButton, gearChanged, useLens, toggleItem, putDown, handoff, consume, music, playMusic, changeTape, fitPart, rocketAction, aimedRocket, catLocations, callCat, quarry, level, showOnMap, openMap, mapped = () => true, preview = previewWalker({ s, bag, slot, reduced }) }) {
   let page, basePage, reading, resumeLook, timer, catTab, chosen, chosenAt = 0
   let unlocked = false, planning = false
   // The same Lucide shapes recur in slots, actions and the live mirror.
@@ -817,8 +817,8 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     const home = view === 'home'
     if (home && s.watch && root.dataset.page !== 'home') bag.observeDate?.(s.watch.day)
     root.dataset.page = view
-    root.classList.toggle('phoneMotion', !reduced)
-    root.classList.toggle('craftMotion', view === 'craft' && !reduced)
+    root.classList.toggle('phoneMotion', !quietUI())
+    root.classList.toggle('craftMotion', view === 'craft' && !quietUI())
     if (view === 'craft') {
       lastFinder = null
       const filtered = root.querySelector('[data-ready-only][aria-pressed=true]')
@@ -829,7 +829,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       return
     }
     if (view === 'wardrobe') {
-      fitting = fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearChanged })
+      fitting = fittingRoom({ root, s, bag, slot, icon, reduced: quietUI(), garment, gearChanged })
       return
     }
     // After visiting Home, even an app first opened by a shortcut goes back here.
@@ -1093,13 +1093,14 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       const b = event.target.closest('button')
       if (!b || b.closest('.cardNav')) return
       if (b.dataset.variant) {
+        if (b.getAttribute('aria-pressed') === 'true') return
         const picker = b.closest('.stackPicker')
         const place = entries.find(i => i.slot === picker.closest('.itemMenu').dataset.actions)
         if (!place?.items.some(i => i.id === b.dataset.variant)) return refresh()
         picker.querySelector('[aria-pressed=true]').setAttribute('aria-pressed', 'false')
         b.setAttribute('aria-pressed', 'true')
         picker.querySelector('.stackSelection').innerHTML = itemActions(place, b.dataset.variant, true)
-        if (!reduced) b.querySelector('svg')?.animate([{ transform: 'translateY(3px) scale(.9)' }, { transform: 'none' }], { duration: 180 })
+        if (!quietUI()) b.querySelector('svg')?.animate([{ transform: 'translateY(3px) scale(.9)' }, { transform: 'none' }], { duration: 180 })
         return
       }
       if (b.hasAttribute('data-filter-papers')) return filterPapers(b)
@@ -1310,7 +1311,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         const target = root.querySelector(`.dayLeads [data-focus-lead="${key}"]`) ??
           root.querySelector('.dayLeads [data-focus-lead]') ?? root.querySelector('[data-today]')
         target.focus({ preventScroll: true })
-        if (!reduced && bag.focusLead === key) target.classList.add('freshPin')
+        if (!quietUI() && bag.focusLead === key) target.classList.add('freshPin')
         target.closest('li')?.scrollIntoView({ block: 'nearest' })
         return
       }
@@ -1445,7 +1446,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         const before = bag.dial
         fitDial(b.dataset.socket || undefined)
         refresh()
-        if (!reduced && bag.dial > before) modal.querySelector(`[data-part-seat="${b.dataset.socket}"]`)?.classList.add('seated')
+        if (!quietUI() && bag.dial > before) modal.querySelector(`[data-part-seat="${b.dataset.socket}"]`)?.classList.add('seated')
         return
       }
       if (use === 'dial') {
@@ -1506,7 +1507,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       return
     }
     const menu = actions && showActions(actions, variant)
-    if (face && !reduced) {
+    if (face && !quietUI()) {
       const playing = modal.querySelector('.deckFace.rolling')
       if (playing && (!face.classList.contains('rolling') || face.dataset.tapeIndex !== playing.dataset.tapeIndex)) {
         playing.classList.add('started')
