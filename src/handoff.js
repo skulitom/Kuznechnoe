@@ -3,6 +3,7 @@ import { food } from './foodPlan.js'
 import { mouthful } from './foragePlan.js'
 import { deckId } from './tapeList.js'
 import { dialId } from './dialPlan.js'
+import { isHat } from './hats.js'
 import { validContents } from './tossPlan.js'
 import { withinHands } from './pals.js'
 
@@ -99,15 +100,19 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
     if (item.k === 'snowball' && s.season !== 3) return 'missing'
     return tosses.refuses(item)
   }
-  function debit({ item, tea }) {
+  function debit(offer) {
+    const { item, tea } = offer
     if (isCash(item)) return bag.giveRoubles(item.amount)
+    // Only packed hats can be given away. Keep the sender's cell local
+    // in case the friend moves away before the delivery arrives.
+    if (isHat(item.k)) offer.hatCell = { key: bag.slotFor(item.k), pos: bag.position(item.k) }
     if (!tea) return tosses.handOver(item)
     if (!canPour(tea === 'pocket') || !bag.pourTea()) return false
     if (s.food === 'thermos') s.foodLeft = bag.portions('thermos')
     return true
   }
   function settle(result) {
-    const { slot, item, tea, paid, waiting, visit: intended } = outgoing
+    const { slot, item, tea, hatCell, paid, waiting, visit: intended } = outgoing
     outgoing = null
     if (result === 'done') {
       // A late receipt can arrive across town, or after a slot changed hands.
@@ -123,7 +128,7 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
         if (s.food === 'thermos') s.foodLeft = bag.portions('thermos')
       } else {
         // If the flask was already refilled or put down, keep the loose cup.
-        pickedUp({ ...item, to: friends.slot }, true)
+        pickedUp({ ...item, to: friends.slot, hatCell }, true)
       }
     }
     if (paid) changed(item)

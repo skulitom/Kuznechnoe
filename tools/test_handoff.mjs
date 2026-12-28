@@ -356,6 +356,46 @@ test('a failed save on either side cannot copy or erase a gift across reloads', 
   }
 })
 
+test('a refused hat goes back in its own pocket without changing clothes or moving another item', () => {
+  for (const cell of [7, 20]) for (const reused of [false, true]) {
+    const { a, b, deliver, finish } = pair()
+    a.bag.wearHat(null)
+    a.bag.takeHat('cap', false)
+    a.bag.moveCells(['cap', cell])
+    assert.ok(a.exchange.give(1, 'cap'))
+    deliver()
+    deliver()
+    a.bag.settle([])
+    if (reused) a.bag.moveCells(['lens', cell])
+    b.busy = true
+    finish()
+    for (const bag of [a.bag, a.load()]) {
+      assert.equal(bag.hat, null)
+      assert.equal(bag.hats('cap'), 1)
+      const item = reused ? 'lens' : 'cap'
+      if (cell === 7) assert.equal(bag.slotFor(item), '8')
+      else assert.equal(bag.position(item), cell)
+      if (reused) {
+        assert.notEqual(bag.slotFor('cap'), '8')
+        assert.notEqual(bag.position('cap'), cell)
+      }
+    }
+  }
+})
+
+test('a bare head can still take a returned hat when the bag filled up during delivery', () => {
+  const { a, b, deliver, finish } = pair()
+  a.bag.wearHat(null)
+  a.bag.takeHat('cap', false)
+  assert.ok(a.exchange.give(1, 'cap'))
+  deliver()
+  deliver()
+  a.full = b.busy = true
+  finish()
+  assert.equal(a.load().hat, 'cap')
+  assert.equal(a.bag.hats('cap'), 0)
+})
+
 test('a repeated delivery is acknowledged once per request and paid only once, including a lost receipt', () => {
   const { a, b, deliver, messages, finish } = pair()
   assert.ok(a.exchange.give(1, 'roubles', 250))

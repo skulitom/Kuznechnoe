@@ -862,8 +862,9 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     const { k = 'rockets', n = 1, r, dial, t = 0, age = 0 } = thing
     if (isHat(k)) {
       // A bare head is a spare place when the last pocket is full.
-      const equipped = !s.helmet && !bag.hat && (returned || !fits(k))
-      if (bag.takeHat(k, equipped, required) === false) return false
+      const cell = returned && thing.hatCell
+      const equipped = !s.helmet && !bag.hat && (returned && !cell || !fits(k))
+      if (bag.takeHat(k, equipped, required, cell) === false) return false
       if (!returned) sound('grasp', s)
       return { item: equipped ? null : k, equipped, gained: { [k]: 1 } }
     }

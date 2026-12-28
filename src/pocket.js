@@ -1766,11 +1766,19 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       save()
       return true
     },
-    takeHat(id, equip, required = false) {
+    takeHat(id, equip, required = false, cell) {
       if (!isHat(id)) return false
       const previous = hat, count = hats.get(id)
       if (equip && !onHead()) hat = id
-      else packHat(id)
+      else {
+        packHat(id)
+        // A late refusal must not evict a new occupant of the old cell.
+        if (cell && !count && !slots[id] && !layout.has(id)) {
+          const { key, pos } = cell
+          if (key && !owner(key) && ![...layout.values()].includes(slotKeys.indexOf(key))) slots[id] = key
+          if (pos != null && ![...layout.values()].includes(pos)) layout.set(id, pos)
+        }
+      }
       if (save(required)) return true
       hat = previous
       if (count) hats.set(id, count)
