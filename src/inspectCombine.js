@@ -4,7 +4,7 @@ import { itemPicture } from './craftMaterials.js'
 import { tokenArt } from './collection.js'
 import { craftArt } from './craftArt.js'
 import { canCraft, craftStep, matchesPart, projectIds } from './craftPlan.js'
-import { dialId, sockets } from './dialPlan.js'
+import { dialId, socketMarks, sockets } from './dialPlan.js'
 import { garmentArt } from './equipmentPortrait.js'
 import { onStick, skewerFor } from './firePlan.js'
 import { fitting, fitIds, toolOf } from './fitPlan.js'
@@ -119,7 +119,7 @@ function pairing(s, bag, a, b, combine, testing = false) {
     if (pos < bag.dial) return { reason: tr('Уже установлено', 'Already fitted') }
     if (pos !== bag.dial || s.dial !== bag.dial) return { reason: tr('Не тот разъём', 'Wrong socket') }
     if (s.mode !== 'walk') return { reason: walk }
-    const result = [tr('Часы', 'Time'), tr('Погода', 'Weather'), tr('Время года', 'Season')][pos]
+    const result = tr(...socketMarks[pos])
     return { action: 'socket', part, result }
   }
   if (host !== deckId) return { reason: mismatch }

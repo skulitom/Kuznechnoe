@@ -98,11 +98,33 @@ function transfers() {
   }
   for (const x of [27, 55]) rect(x, 57, 6, 1.2, ivory)
   rect(55, 57, 1.2, 6, ivory)
-  for (const x of sockets) {
+  for (const [i, x] of sockets.entries()) {
     rect(x, 26, 38, 18, ivory, 3)
     rect(x, 26.7, 36, 16, '#32544d', 2)
     rect(x, 27, 31, 10, '#101d1a', 2)
-    for (let k = -3; k <= 3; k++) rect(x + 3 * k, 23.5, 1.7, 2.5, '#bf975d')
+    // Echo the sleeve, etched underside and four leads of the actual
+    // radio parts. Each brass catch covers its mark when fitted.
+    if (i === 0) {
+      rect(x, 27, 15, 8, '#365c85', 1.5)
+      stamp(x, 27, '470', 'bold 6px monospace', ivory, 13)
+      for (const d of [-11, 11]) {
+        disk(x + d, 27, 2.5, '#dfb671')
+        rect(x + d, 27, 1.8, 3.6, '#152321')
+      }
+    } else if (i === 1) {
+      rect(x, 27, 28, 8, '#724c2b', 1)
+      for (const d of [-10, -5, 0, 5, 10]) {
+        const end = d % 10 ? 26 : 29
+        rect(x + d, (end + 23) / 2, 1.1, end - 23, '#f3ab68')
+        disk(x + d, end, 1.5, '#ffce89')
+      }
+    } else {
+      for (const [k, color] of ['#d14c34', '#e3c364', '#537db0', '#5e9763'].entries()) {
+        const u = x + (k - 1.5) * 6.6
+        rect(u, 27, 4.5, 8, color, 1)
+        disk(u, 26, 1.5, '#14231f')
+      }
+    }
   }
   // The other side of the same transfer sheet.
   c.translate(0, -384 / scale)

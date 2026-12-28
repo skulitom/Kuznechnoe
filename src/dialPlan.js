@@ -2,6 +2,8 @@
 // Saves keep the actual parts. Friends only need the length of the row.
 export const dialId = 'pogoda'
 export const sockets = ['kondensator', 'plata', 'transformator']
+export const socketMarks = [['Часы', 'Clock'], ['Облако', 'Cloud'], ['Листок', 'Leaf']]
+export const contacts = [['470 · Два гнезда', '470 · Two pins'], ['Медные дорожки', 'Copper tracks'], ['Четыре цвета', 'Four colours']]
 export const validDial = n => Number.isInteger(n) && n >= 0 && n <= sockets.length
 export function readSockets(parts) {
   if (!Array.isArray(parts)) return []
@@ -15,6 +17,29 @@ export function sharedDial(mine, others) {
 }
 const needs = new Map([['timeOfDay', 1], ['weather', 2], ['season', 3], ['event', 3]])
 export const canSet = (level, key) => validDial(level) && level >= needs.get(key)
+
+// A guest sends a request first. Only the sky returned by the host can
+// answer it. A new morning, ordinary clock ticks and a friend's unprompted
+// edits don't give the local player an experiment they never tried.
+export function dialTrials(s, bag, now = () => performance.now()) {
+  const facts = new Map([['timeOfDay', 'dial-hour'], ['weather', 'dial-sky'], ['season', 'dial-leaf'], ['event', 'dial-year']])
+  const pending = new Map()
+  return {
+    request(key, value) {
+      pending.delete(key)
+      if (bag.neural && facts.has(key) && s[key] !== value && (key !== 'event' || value === 'new-year'))
+        pending.set(key, { value, day: s.watch?.day, until: now() + 8000 })
+    },
+    confirm(changes) {
+      for (const [key, asked] of pending) {
+        if (!Object.hasOwn(changes, key)) continue
+        pending.delete(key)
+        if (bag.neural && asked.day === s.watch?.day && now() < asked.until &&
+            changes[key] === asked.value && s[key] !== asked.value) bag.learn(facts.get(key))
+      }
+    },
+  }
+}
 
 // A repair carried over by the crew can change the slots before I
 // ever visit the desk. Only compare the two marks once I've seen both.

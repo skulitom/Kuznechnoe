@@ -12,6 +12,7 @@ import { findPond } from './forestPondPlan.js'
 import { quarryDistance } from './quarry.js'
 import { partySize } from './partyPlayers.js'
 import { camps } from './firePlan.js'
+import { crossedDrive } from './substationPlan.js'
 
 const { hypot, max, min } = Math
 
@@ -79,6 +80,7 @@ export function outings({ s, player, bag, data, friends, snow, quarry, also = ()
       return 0
     }
     if (moved < .1) return 0
+    if (s.neural && !s.ride && !s.jump && !bag.knows('west-gate') && crossedDrive(s, walk.at)) bag.learn('west-gate')
     walk.at = [round(x), round(z)]
     return moved
   }

@@ -78,6 +78,11 @@ export function sketch(g, id, caption) {
     line('M166 156L298 155M223 171L232 153M252 171L242 153')
     line('M209 85l-30 -1 10 -6m-10 6l9 6M261 85l32 -3 -10 -6m10 6l-9 7', red)
   } else if (id === 'ice') {
+    // A second landmark still visible when the fishing hole has thawed.
+    line('M18 103q-1-36-7-53m8 43q7-45 12-48m-9 49q12-30 27-34M19 86l-8-15m11 0 13-17', '#587355', 2.7)
+    stroke('M33 104l6-67 8 1-6 67Z', '#93613f', ink, 1.8)
+    stroke('M37 56l2-19 8 1-2 19Z', '#ed591d', ink, 1.8)
+    line('M10 101l44 5', shade, 2)
     stroke('M19 147Q35 114 162 116T301 146Q285 172 145 172T19 147Z', '#c3dfeb', shade, 1.7)
     line('M36 139l35 -1m155 15l52 -2m-109 12l30 -1', cream)
     stroke('M63 72L152 70L151 146L65 148Z', '#658971')

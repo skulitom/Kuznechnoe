@@ -1,8 +1,9 @@
 import { collectToken } from './tokenFixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { canSet, dialId, readSockets, sharedDial, sockets } from '../src/dialPlan.js'
-import { dialMenu } from '../src/dialMenu.js'
+import { canSet, contacts, dialId, dialTrials, readSockets, sharedDial, sockets } from '../src/dialPlan.js'
+import { dialMenu, socketRows } from '../src/dialMenu.js'
+import { tr } from '../src/language.js'
 import { dawnConditions, loadPreferences, savePreference } from '../src/conditions.js'
 import { storyClock } from '../src/storyClock.js'
 import { play } from '../src/gameMode.js'
@@ -12,7 +13,7 @@ import { level, powerHouse } from '../src/powerHousePlan.js'
 import { oldSet } from '../src/litterPlan.js'
 import { partField, partSpots } from '../src/partField.js'
 import { foragePlay } from '../src/forage.js'
-import { foodCount, foodIds, roomFor, single } from '../src/foodPlan.js'
+import { food, foodCount, foodIds, roomFor, single } from '../src/foodPlan.js'
 import { passOn, position, readPosition, walkParty } from '../src/walkParty.js'
 import { tossPlay } from '../src/toss.js'
 import { readThing, writeThing } from '../src/tossPlan.js'
@@ -124,6 +125,48 @@ test('parts click in and come back one at a time, with one save per operation', 
   assert.equal(bag.fitDial(), false)
   assert.deepEqual(readSockets([sockets[0], {}, sockets[2]]), [sockets[0]])
   for (const value of [null, 2, '0', {}, sockets.toReversed()]) assert.deepEqual(readSockets(value), [])
+})
+
+test('a vacant socket describes its contacts until there is a part to compare', () => {
+  const bag = pocket(undefined, null, null)
+  bag.takeDial()
+  for (const [i, id] of sockets.entries()) {
+    const rows = () => socketRows(bag, () => '', '')
+    assert.ok(rows().includes(tr(...contacts[i])))
+    assert.ok(!rows().includes(tr(...food(id).name)))
+    bag.buyFood(id)
+    assert.ok(rows().includes(tr(...food(id).name)))
+    assert.ok(bag.fitDial(id))
+  }
+})
+
+test('a dial entry needs a local trial and an actual change, including a confirmed guest edit', () => {
+  let time = 0
+  const s = { ...stand, weather: 'clear', watch: { day: 2 }, timeOfDay: 'morning', event: 'none' }
+  const earned = [], bag = { neural: true, learn: id => earned.push(id) }
+  const { request, confirm } = dialTrials(s, bag, () => time)
+  confirm({ timeOfDay: 'night' })
+  request('season', 1)
+  confirm({ season: 1 })
+  request('season', 2)
+  confirm({ season: 1 })
+  confirm({ season: 2 })
+  request('timeOfDay', 'night')
+  s.watch.day++
+  confirm({ timeOfDay: 'night' })
+  request('weather', 'mist')
+  time += 12000
+  confirm({ weather: 'mist' })
+  request('weather', 'rain')
+  bag.neural = false
+  confirm({ weather: 'rain' })
+  assert.deepEqual(earned, [])
+  bag.neural = true
+  request('timeOfDay', 'night')
+  request('weather', 'rain')
+  confirm({ weather: 'rain', timeOfDay: 'night', event: 'new-year' })
+  confirm({ weather: 'rain' })
+  assert.deepEqual(earned, ['dial-hour', 'dial-sky'])
 })
 
 test('the whole walk can use the best device, only while someone carries it', () => {

@@ -242,11 +242,14 @@ for (const [id, colour] of [['rockets', red], ['raketa-iva', brass], ['raketa-sv
 const pins = line(ink, 'M17 28V43M24 28V43M31 28V43', 3.6) + line(steel, 'M17 28V43M24 28V43M31 28V43')
 add('lampa', turn(20, pins + box(13, 4, 22, 30, 10, '#9ed0db') +
   line(brass, 'M19 28V14L24 22 29 14V28', 3) + box(12, 26, 24, 9, 2, iron) + line(light, 'M16 17V13Q16 9 21 7M15 29H23', 2)))
-add('kondensator', turn(17, pins + box(14, 6, 20, 27, 3, blue) +
+add('kondensator', turn(17, line(ink, 'M20 28V43M28 28V43', 4.5) + line(steel, 'M20 28V43M28 28V43', 2.3) +
+  box(14, 6, 20, 27, 3, '#365c85') +
   line(mint, 'M18 10V28', 3) + line(steel, 'M15 8H32', 3) + line(ivory, 'M24 18H29M26.5 15V21', 2)))
 add('tranzistor', turn(-22, pins + box(12, 9, 24, 21, 10, steel) + box(9, 24, 30, 7, 3, iron) +
   line(light, 'M16 21Q14 12 23 12', 3) + dot(30, 19, 2.5, red)))
-add('transformator', turn(12, box(6, 8, 36, 33, 3, iron) + box(11, 15, 26, 19, 2, ink) +
+add('transformator', turn(12,
+  repeat([red, brass, blue, mint], (colour, i) => line(colour, `M${15 + i * 6} 11l${i * 2 - 3} -8`, 3)) +
+  box(6, 8, 36, 33, 3, iron) + box(11, 15, 26, 19, 2, ink) +
   box(14, 11, 20, 25, 3, '#b96639') + line(brass, 'M16 15H32M16 19H32M16 23H32M16 27H32M16 31H32', 2.4) +
   line(steel, 'M8 11H12M36 11H40M8 38H12M36 38H40', 2)))
 add('rezistory', turn(35, repeat([16, 31], x => line(steel, `M${x} 2V46`, 2.4) + box(x - 6, 10, 12, 28, 5, '#ebbd73') +

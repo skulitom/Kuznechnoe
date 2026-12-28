@@ -139,6 +139,13 @@ function inDrive({ x, z }) {
   const [u, w] = atDrive(x, z)
   return Math.abs(u) < driveGate.travel && Math.abs(w) < .65
 }
+// The walk log samples every quarter second. A sprint can clear the
+// threshold between samples. Intersect the step with the actual gap.
+export function crossedDrive(s, [x, z]) {
+  if (!story() || Math.abs(s.x - driveGate.x) > 8 || Math.abs(s.z - driveGate.z) > 8) return false
+  const [a, b] = atDrive(x, z), [u, w] = atDrive(s.x, s.z)
+  return b !== w && b * w <= 0 && Math.abs(a + (u - a) * b / (b - w)) + .3 <= driveGap(s)
+}
 function advanceDrive(s, dt, reduced, friends) {
   const target = +driveOpen(s), old = s.driveSlide ?? target
   if (!target && old && (inDrive(s) || friends.some(inDrive))) return false

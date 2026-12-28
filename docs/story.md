@@ -699,14 +699,28 @@ Follow the handset signs from the buzzer gate through the corridor to the old te
 The small yard door gives another way in. The instrument on the desk takes ordinary radio parts,
 one at a time. Anyone who went through the bins first may already have one.
 
+Look along the lower edge of the case. A blue 470 between two contacts, copper tracks,
+then four colours in a row. Turn the board over. Hold the transformer with the red wire
+on the left. A pocketed match gets a name in the repair menu. Another way to find one
+is to try the worn button while inspecting the instrument. The machine predicts a patch
+of rain exactly one component wide. A dry forecast only covers the next 140 metres.
+
 | Socket | First nearby opportunity | What the player can try |
 | --- | --- | --- |
 | Hour | Capacitor by the phone | Set night and try the sliding drive gate. |
 | Weather | Circuit board outside the drive gate | Walk back in a storm. An actual power cut releases the gate. |
 | Season | Transformer by the pond willows | Revisit the water in winter. The last socket also enables New Year. |
 
-In daylight the corridor and room circuits together release the drive gate. The board can be reached
-from the road too. The best available instrument sets the crew's control level. Three people carrying
+There are two gates. The duty room sketch shows the sliding halves of the west drive.
+A crescent on its live panel matches the pencil moon. In daylight the corridor and room
+circuits together release it. Crossing the opening in either direction counts. The board
+can be reached from the road too. The pond drawing hangs at the smaller entrance to the east.
+It shows both a winter fishing hole and the orange stake that is still there in June.
+Each tracing can be held up beside the repair lead if that player took a copy.
+
+The best available instrument sets the crew's control level. The phone records an experiment
+for the person who actually changes the sky, including a guest once the host answers.
+Three people carrying
 one part each still have to fit them to an instrument. Socket order matters.
 
 ### The bridge that watches you

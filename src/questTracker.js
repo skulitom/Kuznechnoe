@@ -320,25 +320,34 @@ export function dayPlan(bits, s, bag, limit = 2) {
     const ready = own(sockets[n]) && bag?.dial === n
     const raining = !ready && s?.partForecast?.id === sockets[n]
     if ((ready || raining) && area !== 'bridge') order.unshift(next)
-    const clue = [
-      ['На первом гнезде значок часов. Нужен конденсатор.', 'The first socket has a clock on it. A capacitor would fit.'],
-      ['На втором гнезде значок погоды. Не хватает платы.', 'The weather control has an empty slot for a circuit board.'],
-      current(clues.ice)
-        ? ['На рисунке у ворот снежинка, как на приборе. Подпись — «Пруд на Зелёной».',
-          'The gate sketch shows a snowflake and an arrow. The caption reads “Zelyonaya pond.”']
-        : ['Последнее гнездо отвечает за времена года. Нужен трансформатор.',
-          'The season control has one socket left. It takes a transformer.'],
-    ][n]
     if (raining) add(next, last,
       ['На оттиске капли летят вверх. Судя по прогнозу, дождь идёт над одной деталью.',
         'The drops on the print are going up. The whole shower fits over one part.'],
       [['Найти конденсатор под дождём', 'Find the capacitor in the rain'],
         ['Найти плату под дождём', 'Find the board in the rain'],
         ['Найти трансформатор под дождём', 'Find the transformer in the rain']][n])
-    else add(next, !ready && n === 2 && current(clues.ice) ? clues.ice : last,
-      !ready ? clue : ['Контакты на детали в сумке как раз под это гнездо.',
-        'The pins on the part in my bag line up with the empty socket.'],
-      ready ? [['Вставить конденсатор', 'Fit the capacitor'], ['Вставить плату', 'Fit the circuit board'], ['Вставить трансформатор', 'Fit the transformer']][n] : notes[next])
+    else if (ready) add(next, last,
+      ['Контакты на детали в сумке как раз под это гнездо.', 'The contacts on the part in my bag line up with the empty socket.'],
+      [['Вставить конденсатор', 'Fit the capacitor'], ['Вставить плату', 'Fit the circuit board'], ['Вставить трансформатор', 'Fit the transformer']][n])
+    else if (n === 1 && current(clues.shift) && !bag?.knows('west-gate')) {
+      add(next, clues.shift, ['На рисунке в дежурке две створки разъехались в стороны. Над ними месяц. На приборе теперь работают часы.',
+        'In the duty room sketch, two halves slide apart under a crescent moon. The clock works now.'],
+        ['Проверить раздвижные ворота', 'Try the sliding gate'])
+      leads.get(next).paper = 'tracing-shift'
+    } else if (n === 2 && current(clues.ice)) {
+      add(next, clues.ice, ['На рисунке у ворот — рыбацкий ящик на льду. На берегу оранжевый колышек. Подпись — «Пруд на Зелёной».',
+        'On the gate sketch there’s a fishing box on the ice and an orange stake on the bank. “Zelyonaya pond.”'],
+        ['Найти колышек у пруда', 'Find the stake by the pond'])
+      leads.get(next).paper = 'tracing-ice'
+    } else add(next, last, [
+      ['На синей вставке между двумя контактами выбито «470». Кнопку рядом затёрли до блеска.',
+        'Between two contacts, a blue plate stamped “470”. Someone’s worn the red button smooth.'],
+      ['Под облаком пустая прорезь. На дне тонкие медные дорожки.',
+        'A thin slot under the cloud. Copper tracks along the bottom.'],
+      ['Последнее деление — листок. В гнезде четыре цвета. Красный, жёлтый, синий, зелёный.',
+        'A leaf at the last stop. Four colours in the socket. Red, yellow, blue, green.'],
+    ][n], bag ? [['Осмотреть гнездо часов', 'Check the clock socket'], ['Осмотреть гнездо с облаком', 'Check the weather symbol'],
+      ['Осмотреть гнездо с листком', 'Check the leaf socket']][n] : notes[next])
     if (bag && !raining) leads.get(next).inspect = dialId
   }
   const proofs = bag?.postmarks
@@ -726,7 +735,7 @@ export function questRows(bits, s, bag) {
 
 export function dayContext(s, bag) {
   return [neighbourhood(s), s.sharedJournal, bag.flashCell, bag.flashCell && flashAvailable(s, bag), bag.knows('bin'), bag.knows('bin') && !bag.parcel && bag.revision, bag.focusLead, canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
-    bag.paperSeen?.('rubbing', true), bag.paperSeen?.('calendarLeaf', true), bag.knows('wagon-leaf'),
+    bag.paperSeen?.('rubbing', true), bag.paperSeen?.('calendarLeaf', true), bag.knows('wagon-leaf'), bag.knows('west-gate'),
     bag.paperSeen?.('meterStrip', true), bag.knows('line-tag'), bag.knows('direct-line'), !!s.direct, s.direct?.answered,
     !!s.seat?.wagon, !!s.seatMotion?.wagon, !!s.roomProof, s.pressCycle != null && s.pressCycle < 1,
     bag.knows('wire-stamp'), bag.knows('sample'), bag.knows('spill'), bag.knows('granite-run'), bag.knows('blank-press'), bag.knows('day-press') && bag.revision, s.roomProof?.cue, s.roomProof?.stamps, s.roomProof?.filed,

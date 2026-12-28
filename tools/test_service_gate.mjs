@@ -7,7 +7,7 @@ import { sampler } from '../src/paving.js'
 import { powerHouse, useHouse } from '../src/powerHousePlan.js'
 import { sharedDoors } from '../src/sharedDoors.js'
 import { serviceGate } from '../src/serviceGate.js'
-import { advancePowerDoor, driveGap, powerDoorBlocked, yardDrive } from '../src/substationPlan.js'
+import { advancePowerDoor, crossedDrive, driveGap, powerDoorBlocked, yardDrive } from '../src/substationPlan.js'
 import { walker } from '../src/walk.js'
 
 const town = readTown(), H = sampler(readHeights())
@@ -28,6 +28,18 @@ test('the drive stays fenced in Explore and starts closed in Tuesday', () => {
     assert.ok(s.z < z && s.z > z - .7)
     assert.ok(p.start(x, z, 0).error)
   }
+})
+
+test('only crossing the open drive counts, even when a sprint skips the threshold', () => {
+  play('tuesday')
+  const s = { x, z: z + 1, timeOfDay: 'night' }
+  assert.ok(crossedDrive(s, [x, z - 1.3]))
+  assert.ok(crossedDrive({ ...s, z: z - 1 }, [x, z + 1]))
+  assert.ok(!crossedDrive(s, [x, s.z + 1]))
+  assert.ok(!crossedDrive({ ...s, x: x + 3 }, [x + 3, z - 1]))
+  assert.ok(!crossedDrive({ ...s, driveSlide: .1 }, [x, z - 1]))
+  play('explore')
+  assert.ok(!crossedDrive(s, [x, z - 1]))
 })
 
 test('the clear opening follows the moving leaves, keeping the sides solid', () => {

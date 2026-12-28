@@ -906,6 +906,43 @@ test('a numbered solo save has personal memories, even when the player left a ma
   assert.doesNotMatch(rows[0].detail[1], /group/)
 })
 
+test('both gate sketches can be read early, in either order, without naming unseen spares', t => {
+  const bag = registered(t)
+  const s = { x: 457, z: -104, timeOfDay: 'morning', overnight: {} }
+  const update = () => { s.discoveries = questBits(s, bag) | clues.ice | clues.shift }
+  const lead = () => dayPlan(s.discoveries, s, bag)[0]
+  const page = () => daySheet(s, bag, () => '', () => '')
+  assert.ok(bag.takeDial())
+  update()
+  assert.match(lead().detail[1], /470/)
+  assert.doesNotMatch(page(), /capacitor|circuit board|transformer|stake by|sliding gate/)
+  bag.buyFood(sockets[0])
+  assert.match(lead().text[1], /capacitor/)
+  assert.ok(bag.fitDial(sockets[0]))
+  update()
+  assert.match(lead().text[1], /sliding gate/)
+  assert.doesNotMatch(page(), /data-examine="tracing-/)
+  assert.ok(bag.takePaper('tracing-shift'))
+  assert.match(page(), /data-examine="tracing-shift"[^]*data-examine="pogoda"/)
+  bag.learn('west-gate')
+  assert.match(lead().detail[1], /Copper tracks/)
+  assert.doesNotMatch(page(), /sliding gate|circuit board/)
+  bag.buyFood(sockets[1])
+  assert.ok(bag.fitDial(sockets[1]))
+  update()
+  assert.match(lead().detail[1], /fishing box.*orange stake/)
+  assert.doesNotMatch(page(), /transformer|data-examine="tracing-ice"/)
+  assert.ok(bag.takePaper('tracing-ice'))
+  assert.match(page(), /data-examine="tracing-ice"/)
+  bag.buyFood(sockets[2])
+  assert.match(lead().text[1], /transformer/)
+  assert.doesNotMatch(page(), /stake by|sliding gate/)
+  s.discoveries = questBits(s, bag)
+  bag.eatFood(sockets[2])
+  assert.match(lead().detail[1], /Red, yellow, blue, green/)
+  assert.doesNotMatch(page(), /transformer|Zelyonaya/)
+})
+
 test('rain is a personal repair lead only while a real component is marked', t => {
   const bag = registered(t)
   assert.ok(bag.takeDial())

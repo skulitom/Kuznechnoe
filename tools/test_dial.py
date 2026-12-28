@@ -10,6 +10,13 @@ out.mkdir(exist_ok=True, parents=True)
 parts = ['kondensator', 'plata', 'transformator']
 
 
+def experiments(p):
+    return set(p.evaluate("""() => Object.keys(localStorage)
+        .filter(k => k.endsWith('.pocket.v1'))
+        .flatMap(k => JSON.parse(localStorage[k]).learned || [])
+        .filter(k => k.startsWith('dial-'))"""))
+
+
 def carry(context, stage=None):
     food = {part: 1 for part in parts}
     saved = {'food': food, 'neural': True}
@@ -56,10 +63,12 @@ def alone(pw):
             until(p, f's.dial.mine==={i+1}')
             assert part not in state(p)['food']['bag']
             shot(p, f'stage-{i+1}')
+        assert not experiments(p)
         p.click('#menu [data-time=night]')
         p.click('#menu [data-weather=mist]')
         p.click('#menu [data-season="3"]')
         p.click('#menu [data-event=new-year]')
+        assert experiments(p) == {'dial-hour', 'dial-sky', 'dial-leaf', 'dial-year'}
         assert p.locator('#visitTree').is_hidden()
         p.keyboard.press('Escape')
         p.keyboard.press('i')
@@ -145,6 +154,9 @@ def friends(pw):
     host.click('#menu [data-socket=plata]')
     guest.click('#menu [data-weather=mist]')
     until(host, "s.weather==='mist'")
+    until(guest, "s.weather==='mist'")
+    assert experiments(guest) == {'dial-hour', 'dial-sky'}
+    assert not experiments(host)
     guest.reload(timeout=120000)
     loaded(guest)
     until(guest, "s.dial.mine===-1 && s.dial.shared===2 && s.weather==='mist'")

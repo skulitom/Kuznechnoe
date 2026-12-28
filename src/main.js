@@ -1238,10 +1238,12 @@ function header(keepSearch = false) {
     const key = event ? 'event' : weather ? 'weather' : time ? 'timeOfDay' : 'season'
     if (dial && !canSet(dial.level(), key)) return
     const value = weather === 'overcast' && s.weather === weather ? 'clear' : event || weather || time || Number(season)
+    dial?.request(key, value)
     if (dial && !friends.schedulesBlasts) return friends.changeCondition(key, value)
     if (key === 'timeOfDay') s.watch?.set(value)
     savePreference(key, value)
     if (value !== s[key]) {
+      dial?.confirm({ [key]: value })
       s[key] = value
       showConditions()
       friends.changeCondition(key, value)
@@ -6103,6 +6105,7 @@ async function start(resumeView) {
     darkness: () => outage.now,
     onDark: (left, age) => outage.receive(left, age),
     onConditions(changes) {
+      dial?.confirm(changes)
       if (changes.timeOfDay && friends?.schedulesBlasts) s.watch?.set(changes.timeOfDay)
       if (crew && friends.schedulesBlasts) {
         for (const [key, value] of Object.entries(changes)) if (s[key] !== value) savePreference(key, value)

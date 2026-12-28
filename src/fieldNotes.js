@@ -174,6 +174,17 @@ function observed(s, bag, keep) {
       'The lining handed me my parcel. The box stayed behind. The tag has gone cold until morning.'])
   note(knows('dial'), dialId, 'dial', ['Первый контакт', 'First contact'],
     ['Радиодеталь встала в гнездо. На приборе ожил переключатель.', 'A radio part clicked into the socket. A switch on the instrument came to life.'])
+  note(knows('dial-hour'), dialId, 'dial-hour', ['Стрелки', 'Hands'],
+    ['Перевёл часы на приборе. Телефон и солнце послушно сверились.', 'I set the clock. My phone and the sun both fell into line.'])
+  note(knows('dial-sky'), dialId, 'dial-sky', ['Облако', 'Cloud'],
+    ['Сменил погоду. Посёлок принял мой прогноз за распоряжение.', 'I changed the weather. The town took my forecast as an order.'])
+  note(knows('dial-leaf'), dialId, 'dial-leaf', ['Листок', 'Leaf'],
+    ['Щелчок, и за окном другое время года. Берёзы отнеслись к этому серьёзно.', 'One click and the season changed. The birches took it very seriously.'])
+  note(knows('dial-year'), dialId, 'dial-year', ['Праздничная кнопка', 'Public holiday'],
+    ['Включил Новый год. Заодно выяснилось, кто отвечает за праздники.', 'I switched on New Year. Apparently I’m in charge of public holidays.'])
+  note(knows('west-gate'), 'shift', 'west-gate', ['Западные ворота', 'West gate'],
+    ['Прошёл через раздвижные ворота подстанции. На щитке месяц, перечёркнутая молния и пара лампочек.',
+      'I walked through the sliding gate at the substation. On the panel, a moon, a crossed-out bolt of lightning and a pair of bulbs.'])
   note(matchingClock(bag), dialId, 'clock-slot', ['Знакомые часы', 'The same clock'],
     ['Первое деление на приборе, второе место под крышкой бака. У часов даже стрелки стоят одинаково.',
       'First mark on the dial, second slot under the bin lid. Even the hands of the little clocks agree.'])

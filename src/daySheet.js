@@ -72,7 +72,8 @@ function leads(s, bag, icon, bearingTo) {
           aria-label="${label} · ${title}">${icon(Pin, 17)}</button>` : ''
     const inspectLink = inspect ? `<button type="button" class="leadInspect" data-examine="${inspect}">
       ${bagArt({ id: inspect }) || icon(Scan, 17)}${inspect === dialId ? tr('Осмотреть прибор', 'Inspect the device')
-        : tr('Осмотреть', 'Inspect') + ' · ' + titleOf(inspect)}</button>` : paperLink(paper ?? leadSheet(task, bag), bag, icon(Scan, 17))
+        : tr('Осмотреть', 'Inspect') + ' · ' + titleOf(inspect)}</button>` : ''
+    const sheet = paperLink(paper ?? (!inspect && leadSheet(task, bag)), bag, icon(Scan, 17))
     const art = task === 'post-line' ? meterSketch() : ''
     const way = task === 'post-line' || task === feeder ? `<small>${dutyBearing(s, bearingTo)}</small>` : ''
     // Keep the active instruction, bearings and paper controls in sight.
@@ -81,7 +82,7 @@ function leads(s, bag, icon, bearingTo) {
     const heading = secondary
       ? `<details class="dayRecord" data-record="lead-${task}"><summary><b>${title}</b>${icon(ChevronDown, 16)}</summary>${note}</details>`
       : `<b>${title}</b>${note}`
-    return `<li${pin ? ' class="pinnable"' : ''}>${heading}${art}${way}${inspectLink}${pin}</li>`
+    return `<li${pin ? ' class="pinnable"' : ''}>${heading}${art}${way}${sheet}${inspectLink}${pin}</li>`
   }
   return `<ol class="dayLeads">${plan.slice(0, 2).map(row).join('')}</ol>
     ${plan.length > 2 ? `<details class="otherLeads">

@@ -1,5 +1,5 @@
 import { Clock3, Cloud, Leaf, Plug, UsersRound } from 'lucide'
-import { canSet, dialId, sharedDial, sockets } from './dialPlan.js'
+import { canSet, contacts, dialId, dialTrials, sharedDial, sockets } from './dialPlan.js'
 import { itemPicture } from './craftMaterials.js'
 import { food } from './foodPlan.js'
 import { tr } from './language.js'
@@ -7,11 +7,12 @@ import { tr } from './language.js'
 export const socketSymbols = [Clock3, Cloud, Leaf]
 export function socketRows(bag, icon, disabled) {
   return sockets.slice(0, bag.dial + 1).map((id, i) => {
-    const insert = i === bag.dial
+    const insert = i === bag.dial, missing = insert && !bag.portions(id)
     const action = insert ? tr('Вставить', 'Put in') : tr('Вынуть', 'Take out')
     return `<div class="deckFace fitted">${icon(socketSymbols[i], 19)}
-      <i class="partSeat ${insert ? 'vacant' : ''}" data-part-seat="${id}">${itemPicture(id) || icon(Plug, 18)}</i><span>${tr(...food(id).name)}</span>
-      ${i < bag.dial - 1 ? '' : `<button data-socket="${insert ? id : ''}" ${disabled || (insert && !bag.portions(id) ? 'disabled' : '')}>${action}</button>`}</div>`
+      <i class="partSeat ${insert ? 'vacant' : ''}" data-part-seat="${id}">${missing ? icon(Plug, 18) : itemPicture(id)}</i>
+      <span>${tr(...(missing ? contacts[i] : food(id).name))}</span>
+      ${i < bag.dial - 1 ? '' : `<button data-socket="${insert ? id : ''}" ${disabled || (missing ? 'disabled' : '')}>${action}</button>`}</div>`
   }).join('')
 }
 
@@ -42,8 +43,8 @@ export function dialMenu({ s, bag, menu, company, close, icon }) {
     const strip = socketSymbols.map((symbol, i) => `<i class="${i < best ? 'on' : ''}">${icon(symbol, 17)}</i>`).join('')
     panel.innerHTML = `<div>${shared ? icon(UsersRound, 17) : ''}<strong>${tr(...food(dialId).name)}</strong>${strip}</div>
       ${next ? `<button data-socket="${next}" ${ready ? '' : 'disabled'}>${icon(Plug, 18)}
-        ${ready ? tr('Вставить ', 'Put in the ') + tr(...food(next).ask) : tr(...food(next).name)}
+        ${ready ? tr('Вставить ', 'Put in the ') + tr(...food(next).ask) : tr(...contacts[own])}
         ${icon(socketSymbols[own], 18)}</button>` : ''}`
   }
-  return { sync, level }
+  return { sync, level, ...dialTrials(s, bag) }
 }
