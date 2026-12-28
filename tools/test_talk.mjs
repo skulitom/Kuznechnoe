@@ -27,7 +27,7 @@ function walkWithSight(sight, ...friends) {
     return Object.assign(tags.get(slot), { at: { x: p.x, y: p.y + 2.2, z: p.z }, face: { x: p.x, y: p.y + 1.7, z: p.z } })
   }
   const talk = talking({ s, modal: { open: false }, hud, icon: () => '', sight, others, nameOf: slot => 'Friend' + slot, number: slot => `<i>${slot + 1}</i>`, tagOf,
-    me: () => 0, send: text => sent.push(text), sound() {}, letGo: () => count.let++, lockMouse: () => count.lock++, invalidate: () => count.drawn++, connected: () => !s.cut })
+    me: () => 0, send: text => sent.push(text), sound() {}, letGo: () => count.let++, lockMouse: () => count.lock++, invalidate: () => count.drawn++, connected: () => !s.cut, subtitleScale: () => s.scale ?? 1 })
   talk.mount()
   const heard = app.querySelector('#heard')
   const key = (k, code = 'Key' + k.toUpperCase(), more) => {
@@ -44,6 +44,22 @@ function walkWithSight(sight, ...friends) {
     under: () => parseFloat(heard.style['--under']),
   }
 }
+
+test('the reading preference extends both overhead speech and offscreen messages without slowing typing controls', () => {
+  const { s, say, go, lines, tagOf, key, talk } = walk([1], [2, 9])
+  s.scale = 2
+  say(1, 'Рядом')
+  say(2, 'Далеко')
+  go(.5)
+  key('u')
+  go(9.5)
+  assert.equal(talk.state().open, '')
+  assert.deepEqual(tagOf(1).said, ['Рядом'])
+  assert.deepEqual(lines(), ['Далеко'])
+  go(1.2)
+  assert.deepEqual(tagOf(1).said, [])
+  assert.deepEqual(lines(), [])
+})
 
 test('U and a digit call a phrase, and the digits are for things again afterwards', () => {
   const { key, sent, talk, go, lines } = walk([1])

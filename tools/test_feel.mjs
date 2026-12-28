@@ -186,6 +186,12 @@ test('settings are kept, and a name is cleaned before it is shown', async () => 
   Object.assign(window, { localStorage: store, sessionStorage: store, location: { protocol: 'https:', search: '' } })
   const { tune, tuning, tuningSheet, shown } = await import('../src/tuning.js')
   assert.deepEqual([tuning.look, tuning.lens, tuning.invert, tuning.stride, tuning.name], [1.7, 96, true, false, 'Аня x'])
+  assert.equal(tuning.subtitles, 1)
+  tune('subtitles', 2.5)
+  assert.equal(kept.get('kuznechnoe.subtitles'), '2.5')
+  assert.equal(shown('subtitles'), '250%')
+  assert.match(tuningSheet({ sound: false }), /id="panel-display"[^]*?aria-valuetext="250%" data-tune="subtitles"/)
+  tune('subtitles', 1)
   assert.equal(tuning.footsteps, .8)
   tune('footsteps', .55)
   assert.equal(kept.get('kuznechnoe.footsteps'), '0.55')
@@ -222,9 +228,9 @@ test('settings are kept, and a name is cleaned before it is shown', async () => 
 test('only field of view previews the scene while dragging a settings slider', async t => {
   globalThis.window ??= {}
   const { tuning, tuningRange, tune } = await import('../src/tuning.js')
-  const { look, volume, footsteps, resolution, lens } = tuning
+  const { look, volume, footsteps, resolution, lens, subtitles } = tuning
   t.after(() => {
-    for (const [key, value] of Object.entries({ look, volume, footsteps, resolution, lens })) tune(key, value)
+    for (const [key, value] of Object.entries({ look, volume, footsteps, resolution, lens, subtitles })) tune(key, value)
   })
   const effects = [], controls = {
     sound: (volume, steps) => effects.push(['sound', volume, steps]),
@@ -245,6 +251,9 @@ test('only field of view previews the scene while dragging a settings slider', a
   drag('volume', .45, .5)
   drag('footsteps', .35)
   assert.deepEqual(effects.splice(0), [['sound', .45, footsteps], ['sound', .5, footsteps], ['sound', .5, .35]])
+  const duration = drag('subtitles', 1.5, 2, 3)
+  assert.equal(duration.nextElementSibling.textContent, '300%')
+  assert.equal(duration.ariaValueText, '300%')
   const scale = drag('resolution', .9, .85, .75)
   assert.equal(scale.nextElementSibling.textContent, '75%')
   assert.deepEqual(effects, [])

@@ -14,9 +14,9 @@ const most = 3 // lines at the top
 const dark = () => document.body.classList.contains('clean')
 const writing = place => /^(INPUT|TEXTAREA|SELECT)$/.test(place.tagName)
 // What lies over the view. Nobody can read words behind it.
-const panes = '#walkFriend, #talkPanel, #status, nav, #tools, #controls, #joystick, #jump, #belt, #shopDoor, #bottom'
+const panes = '#walkFriend, #talkPanel, #status, #grandmaCaption, nav, #tools, #controls, #joystick, #jump, #belt, #shopDoor, #bottom'
 
-export function talking({ s, modal, hud, icon, sight, others, nameOf, number, tagOf, me, send, sound, letGo, lockMouse, invalidate, connected = () => true }) {
+export function talking({ s, modal, hud, icon, sight, others, nameOf, number, tagOf, me, send, sound, letGo, lockMouse, invalidate, connected = () => true, subtitleScale = () => 1 }) {
   const app = hud.parentNode, status = document.getElementById('status')
   // Either '', 'list' or 'field'.
   let open = '', unused = 0, locked = false, deaf = 0
@@ -263,10 +263,11 @@ export function talking({ s, modal, hud, icon, sight, others, nameOf, number, ta
     }
     if (open === 'list' && (unused += dt) > patience) close()
     // Nothing is missed while a page covers the view.
-    const age = modal.open ? 0 : dt
+    const age = modal.open || dark() ? 0 : dt / subtitleScale()
     for (const [slot, friend] of said) {
       const p = others.find(o => o.slot === slot)
-      if (friend.words.some(w => (w.left -= age) <= 0)) friend.words = friend.words.filter(w => w.left > 0)
+      for (const word of friend.words) word.left -= age
+      if (friend.words.some(w => w.left <= 0)) friend.words = friend.words.filter(w => w.left > 0)
       if (p && friend.words.length) {
         // It takes a moment to change places, so nothing flickers while one looks around.
         const over = overhead(p, friend, dt, feet)

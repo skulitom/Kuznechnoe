@@ -34,7 +34,7 @@ function visit(load, reduced = false) {
     return decoded
   }
   const player = dialogue(s, decode, () => !room.muted && { context }, {
-    pickerPose: room.picker, reduced,
+    pickerPose: room.picker, reduced, subtitleScale: () => room.scale ?? 1,
     covered: () => room.open,
     caption(who, text) { room.who = who; room.text = text },
   })
@@ -190,6 +190,21 @@ test('even the shortest reply has time to read, with or without audio, in both l
       }
     }
   }
+})
+
+test('changing duration while paused stretches only the unread part of a line', () => {
+  const { speak, step, room } = visit()
+  room.muted = true
+  speak('wave')
+  step(2)
+  room.open = true
+  step(60)
+  room.scale = 3
+  room.open = false
+  step(10)
+  assert.equal(room.text, grandmaLines.wave[0])
+  step(1)
+  assert.equal(room.text, undefined)
 })
 
 test('inventory and hidden tabs spend no reading time and do not start the voice again', async t => {

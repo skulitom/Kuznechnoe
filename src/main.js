@@ -5610,7 +5610,7 @@ async function start(resumeView) {
     if (muted !== undefined && !menuOpen() && !modal.open && !pauseMenu)
       tell(sign([muted ? VolumeX : Volume2], muted ? tr('Звуки игры выключены', 'Game sounds off') : tr('Звуки игры включены', 'Game sounds on')), 1400)
   }, () => walkEye() + s.jump, underfoot, world?.puddles, onFoot() && {
-    pickerPose: world.picker?.pose, reduced,
+    pickerPose: world.picker?.pose, reduced, subtitleScale: () => tuning.subtitles,
     covered: () => document.hidden || modal.open || menuOpen() || !!el('loading') || turningDay || document.body.classList.contains('clean'),
     caption(who, words) {
       const label = el('grandmaCaption')

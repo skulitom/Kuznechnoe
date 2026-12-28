@@ -23,7 +23,7 @@ function speaking(samples, rate, time) {
 
 // A reply replaces a greeting, never the other way round. The actor, words,
 // take and button all belong to the same turn, even during a slow download.
-export function dialogue(s, decode, output, { covered, caption, pickerPose, reduced }) {
+export function dialogue(s, decode, output, { covered, caption, pickerPose, reduced, subtitleScale = () => 1 }) {
   let recording, turn, waves = 0, help = 0
   function stopAudio() {
     if (!turn?.audio) return
@@ -142,7 +142,7 @@ export function dialogue(s, decode, output, { covered, caption, pickerPose, redu
       }
       // A menu, a hidden tab and a paused game cost no reading time.
       if (!turn.shown) show(turn)
-      if ((turn.left -= dt) <= 0) {
+      if ((turn.left -= dt / subtitleScale()) <= 0) {
         stop()
         return true
       }

@@ -173,7 +173,7 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     invalidate()
   }
   const talk = talking({ s, modal, hud, icon, sight: world?.sight, others, nameOf: playerName, number, tagOf: slot => visitors.get(slot).tag,
-    me: () => party.slot, sound: onWords, letGo, lockMouse, invalidate, connected: () => mode === 'connected',
+    me: () => party.slot, sound: onWords, subtitleScale: () => tuning.subtitles, letGo, lockMouse, invalidate, connected: () => mode === 'connected',
     send(text) {
       party.say(text)
       greetNearby('talk', party.slot)

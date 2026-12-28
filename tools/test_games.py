@@ -115,6 +115,9 @@ def title(pw):
         p.click('#menuSettings')
         p.fill('[data-tune=name]', 'Lida')
         p.click('#tab-display')
+        duration = p.locator('[data-tune=subtitles]')
+        duration.press('ArrowRight')
+        assert duration.get_attribute('aria-valuetext') == '150%'
         p.click('[data-tune=compass]')
         p.click('[data-tune=labels]')
         p.focus('[data-tune=resolution]')
@@ -213,6 +216,7 @@ def title(pw):
         p.click('#tuning')
         assert p.input_value('[data-tune=name]') == 'Lida'
         assert p.input_value('[data-tune=resolution]') == '0.6'
+        assert p.input_value('[data-tune=subtitles]') == '1.5'
         for key in ('enabled', 'compass', 'labels'):
             assert p.get_attribute(f'[data-tune={key}]', 'aria-checked') == 'false'
         print('Title settings, retired progress and two independent story saves passed.', flush=True)

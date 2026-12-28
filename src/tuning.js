@@ -3,7 +3,10 @@ import { tr } from './language.js'
 import { cleanName, longest } from './names.js'
 
 // What a player sets to taste. Kept like the other preferences, as kuznechnoe.<name>.
-const ranges = { look: [.3, 2.5, .1, 1], lens: [80, 115, 1, 96], resolution: [.6, 1, .05, 1], volume: [0, 1, .05, 1], footsteps: [0, 1, .05, .8] }
+const ranges = {
+  look: [.3, 2.5, .1, 1], lens: [80, 115, 1, 96], resolution: [.6, 1, .05, 1],
+  subtitles: [1, 3, .5, 1], volume: [0, 1, .05, 1], footsteps: [0, 1, .05, .8],
+}
 const flags = ['invert', 'swipe', 'stride', 'calm']
 export const tuning = {}
 for (const [key, [low, high, , usual]] of Object.entries(ranges)) {
@@ -34,6 +37,7 @@ export function tuningRange(input, { lens, sound, resize }) {
   input.oninput = () => {
     tune(key, +input.value)
     input.nextElementSibling.textContent = shown(key)
+    input.ariaValueText = shown(key)
     if (key === 'lens') {
       input.previousElementSibling?.querySelector('.lensAngle path')?.setAttribute('d', lensShape(tuning.lens))
       lens(tuning.lens)
@@ -55,6 +59,7 @@ export function tuningSheet({ touch, sound, enabled = true, labels = true, fulls
       ? tr('Без покачивания и тряски после перезагрузки', 'Reload to apply changes to sway and camera shake')
       : tr('Без покачивания камеры и тряски', 'Reduce sway and camera shake')],
     resolution: [tr('Разрешение 3D', '3D resolution'), tr('Снизьте для более плавной игры', 'Lower this for smoother play')],
+    subtitles: [tr('Длительность субтитров', 'Subtitle duration'), tr('Диалоги и чат', 'Conversations and chat')],
     fullscreen: [tr('Полный экран', 'Fullscreen')],
     labels: [tr('Названия мест', 'Place names'), tr('На карте и на виде сверху', 'On the map and in 3D view')],
     compass: [tr('Компас на прогулке', 'Walking compass')],
@@ -69,7 +74,7 @@ export function tuningSheet({ touch, sound, enabled = true, labels = true, fulls
     const [name, note] = names[key], words = `<span>${diagram}${name}${note ? `<small>${note}</small>` : ''}</span>`
     if (!ranges[key]) return `<button role="switch" aria-checked="${state[key]}" data-tune="${key}">${words}<i class="switch"></i></button>`
     const [low, high, step] = ranges[key]
-    return `<label>${words}<input type="range" min="${low}" max="${high}" step="${step}" value="${tuning[key]}" data-tune="${key}"><output>${shown(key)}</output></label>`
+    return `<label>${words}<input type="range" min="${low}" max="${high}" step="${step}" value="${tuning[key]}" aria-valuetext="${shown(key)}" data-tune="${key}"><output>${shown(key)}</output></label>`
   }
   const called = `<label><span>${tr('Ваше имя', 'Your name')}<small>${tr('Его видят друзья на прогулке', 'Friends on a walk see it')}</small></span><input type="text" maxlength="${longest}" value="${tuning.name}" data-tune="name" autocomplete="nickname" spellcheck="false"></label>`
   const recording = freezes ? `
@@ -82,7 +87,7 @@ export function tuningSheet({ touch, sound, enabled = true, labels = true, fulls
     </button>` : ''
   const groups = [
     ['controls', tr('Управление', 'Controls'), called + ['look', 'invert', touch ? 'swipe' : 'stride', 'lens'].map(row).join('')],
-    ['display', tr('Экран', 'Display'), ['resolution', ...(fullscreen == null ? [] : ['fullscreen']), 'labels', 'compass', 'calm'].map(row).join('') + recording],
+    ['display', tr('Экран', 'Display'), ['resolution', 'subtitles', ...(fullscreen == null ? [] : ['fullscreen']), 'labels', 'compass', 'calm'].map(row).join('') + recording],
   ]
   if (sound) groups.push(['audio', tr('Звук', 'Sound'), ['enabled', 'volume', 'footsteps'].map(row).join('')])
   const tabs = groups.map(([key, name], i) =>
