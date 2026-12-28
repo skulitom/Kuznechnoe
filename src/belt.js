@@ -17,6 +17,7 @@ export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device 
   const clothing = item => item?.wear && garmentArt(item.id, bag.jacketSlot, bag.hasLayer(item.id))
   function release() {
     over?.classList.remove('over')
+    root.classList.remove('sliding')
     over = finger = undefined
   }
   // The backpack has its own space. On narrow touch screens only the
@@ -24,7 +25,7 @@ export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device 
   function revealHand(left = 0, follow = true) {
     const row = root.querySelector('.beltItems')
     if (!row || !(row.scrollWidth > row.clientWidth)) return
-    const hand = follow && row.querySelector('[aria-pressed=true]')
+    const hand = follow && (row.querySelector('[aria-pressed=true]') ?? row.querySelector('em')?.closest('button'))
     if (hand && (hand.offsetLeft < left || hand.offsetLeft + hand.offsetWidth > left + row.clientWidth))
       left = hand.offsetLeft - (row.clientWidth - hand.offsetWidth) / 2
     row.scrollLeft = left
@@ -46,19 +47,32 @@ export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device 
     gains = {}
     drawn = ''
   }
-  function caption(place) {
-    if (!place) return ''
+  // Buying or receiving an item need not put it into the hand. If the
+  // stack shows a different item, show the actual pickup beside the hand.
+  function receipt(items) {
+    const tucked = items.flatMap(place => place.items.filter(i => i.id !== place.id && gains[i.id]))
+    if (!tucked.length) return ''
+    const amount = tucked.reduce((n, i) => n + gains[i.id], 0)
+    const labels = tucked.map(i => '+' + gains[i.id] + ' ' + itemLabel(i)).join(', ')
+    const pictures = tucked.slice(0, 3).map(i => itemPicture(i.id) || icon(i.shape, 20)).join('')
+    const only = tucked.length === 1 ? tucked[0] : null
+    const name = only ? `<strong>${itemLabel(only)}</strong>` : ''
+    const hint = only?.key && device() === 'keys' ? `<small>${tr('Зажмите', 'Hold')} <kbd>${only.key}</kbd></small>` : ''
+    return `<div class="beltPickup" role="status" title="${labels}" aria-label="${labels}">+${amount}${pictures}${name}${hint}</div>`
+  }
+  function caption(place, incoming) {
+    if (!place) return incoming && `<div class="beltLead">${incoming}</div>`
     const item = frontItem(place), group = place.items
     const amount = item.count == null ? '' : ' ×' + item.count
     const position = group.length > 1 ? `<small>${icon(Layers, 14)} ${group.indexOf(item) + 1} / ${group.length}</small>` : ''
     const key = device() === 'pad' ? 'LB / RB' : device() === 'keys' && place.key
-    const hint = position && key ? `<small>${tr('Зажмите', 'Hold')} <kbd>${key}</kbd></small>` : ''
-    const arrows = position && device() === 'keys' ? '<kbd>[</kbd><kbd>]</kbd>' : ''
-    return `<div class="beltLead">${icon(Hand, 15)}<strong>${itemLabel(item)}${amount}</strong>${position}${arrows}${hint}</div>`
+    const hint = !incoming && position && key ? `<small>${tr('Зажмите', 'Hold')} <kbd>${key}</kbd></small>` : ''
+    const arrows = !incoming && position && device() === 'keys' ? '<kbd>[</kbd><kbd>]</kbd>' : ''
+    return `<div class="beltLead">${icon(Hand, 15)}<strong>${itemLabel(item)}${amount}</strong>${position}${arrows}${hint}${incoming}</div>`
   }
   function draw(manual = opened) {
     const all = quickItems(s, bag).filter(i => i.count !== 0 || i.held)
-    const gained = item => item.items.reduce((n, i) => n + (gains[i.id] ?? 0), 0)
+    const gained = item => item.items.some(i => gains[i.id])
     const loose = all.filter(i => !i.key)
     recent = touch() ? (loose.find(i => i.held) ?? loose.find(i => i.slot === recent))?.slot : undefined
     const items = all.filter(i => i.key || i.held || gained(i) || i.slot === recent), more = all.length - items.length, ways = uses(manual)
@@ -66,21 +80,21 @@ export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device 
       root.innerHTML = ''
       return false
     }
-    const look = JSON.stringify([items.map(i => [i.id, i.key, i.count, i.held, i.name, i.rest, gained(i),
-      i.items.map(member => [member.id, member.count])]), more, device(), ways.map(u => [u.key, u.name])])
+    const look = JSON.stringify([items.map(i => [i.id, i.key, i.count, i.held, i.name, i.rest,
+      i.items.map(member => [member.id, member.count, gains[member.id]])]), more, device(), ways.map(u => [u.key, u.name])])
     if (look === drawn) return
     const active = items.find(item => item.held), next = active?.id
     const changed = next !== lastHeld
     const swapped = next && changed && !reduced()
-    const left = opened && touch() ? root.querySelector('.beltItems')?.scrollLeft : undefined
+    const left = finger == null && touch() ? root.querySelector('.beltItems')?.scrollLeft ?? 0 : undefined
     lastHeld = next
     root.classList.toggle('still', reduced())
     drawn = look
     root.setAttribute('aria-label', tr('Предметы', 'Items'))
-    root.innerHTML = caption(active) + (ways.length ? `<div class="uses">${ways.map(({ key, shape, name }, n) =>
+    root.innerHTML = caption(active, receipt(items)) + (ways.length ? `<div class="uses">${ways.map(({ key, shape, name }, n) =>
       `<button data-use="${n}" aria-label="${name}">${touch() ? '' : `<kbd>${key}</kbd>`}${icon(shape, 16)}${name}</button>`).join('')}</div>` : '') +
       '<div class="things"><div class="beltItems">' + items.map(item => {
-        const { id, slot, key, shape, colour, held } = item, more = gained(item)
+        const { id, slot, key, shape, colour, held } = item, more = gains[id]
         const front = frontItem(item), mixed = item.items.length > 1
         const count = mixed ? front.count : item.count
         const label = (mixed ? stackLabel(item) : itemLabel(item)) + (count == null ? '' : ', ' + count) + portionLabel(front)
@@ -90,11 +104,11 @@ export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device 
         ${count === null ? '' : `<span>${count}</span>`}${more ? `<em>+${more}</em>` : ''}</button>`
       }).join('') + '</div>' +
       (touch() || more ? `<button data-bag aria-haspopup="dialog" aria-label="${tr('Открыть инвентарь', 'Open inventory')}">${icon(Backpack, 20)}${more ? '+' + more : ''}</button>` : '') + '</div>'
-    if (left != null) revealHand(left, changed)
+    if (left != null) revealHand(left, changed || !visible())
   }
-  function show(ms = 2400, gained = {}, manual = false) {
+  function show(ms = 2400, gained, manual = false) {
     if (s.mode !== 'walk') return
-    gains = visible() ? { ...gains, ...gained } : gained
+    gains = gained || {}
     if (draw(manual) === false) return hide()
     root.classList.add('show')
     expanded(manual)
@@ -128,6 +142,8 @@ export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device 
       b.setPointerCapture(e.pointerId)
       finger = e.pointerId
       if (!opened) {
+        // While sliding, all cells must be within reach of one finger.
+        root.classList.add('sliding')
         beforeOpen()
         show()
       }

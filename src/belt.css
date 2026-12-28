@@ -170,22 +170,22 @@
   #belt {
     bottom: 34px;
   }
-  /* Keep both rows within the gap below the stick and jump buttons.
-     A full row can scroll, with the inventory button always in reach. */
+  /* Keep both rows between the stick and jump buttons. Only spread all
+     the items out during a continuous slide from the backpack. */
   #belt.expanded {
     bottom: 22px;
   }
-  #belt.expanded > div {
+  #belt:not(.sliding) > div {
     flex-wrap: nowrap;
     justify-content: safe center;
     overflow-x: auto;
     scrollbar-width: none;
   }
-  #belt.expanded .things {
+  #belt:not(.sliding) .things {
     overflow: visible;
     align-items: center;
   }
-  #belt.expanded .beltItems {
+  #belt:not(.sliding) .beltItems {
     display: flex;
     position: relative;
     gap: inherit;
@@ -198,17 +198,17 @@
     scroll-snap-type: x proximity;
     border-radius: 13px;
   }
-  #belt.expanded .things button {
+  #belt:not(.sliding) .things button {
     flex: none;
     scroll-snap-align: start;
   }
-  #belt.expanded [data-bag] {
+  #belt:not(.sliding) [data-bag] {
     background: #264145;
     border: 1px solid #91dbcf40;
     color: var(--highlight);
     min-height: 46px;
   }
-  #belt.expanded .uses button {
+  #belt:not(.sliding) .uses button {
     min-width: max-content;
     height: 36px;
     gap: 4px;
@@ -327,4 +327,33 @@
 @media (pointer: coarse) and (min-width: 521px) {
   #app:has(#belt.show) #shopDoor { bottom: 122px }
   #app:has(#belt.show .uses) #shopDoor { bottom: 160px }
+}
+
+/* A different item joined the same stack. Leave the held picture and
+   number alone and identify what arrived on the same line as the hand. */
+#belt .beltPickup {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--highlight);
+  font-weight: 720;
+  white-space: nowrap;
+}
+#belt .beltLead > :is(small, strong) + .beltPickup {
+  border-left: 1px solid #a5e9e347;
+  margin-left: 4px;
+  padding-left: 9px;
+  max-width: 55%;
+}
+#belt .beltPickup:has(svg + svg) { flex: none; max-width: none }
+@media (max-height: 520px) and (max-width: 580px) and (orientation: landscape) and (pointer: coarse) {
+  #belt .beltLead:has(.beltPickup) > small { display: none }
+  #belt .beltLead:has(.beltPickup) { gap: 3px; padding-inline: 0 }
+  #belt .beltLead .beltPickup { padding-left: 5px; margin-left: 0; gap: 2px }
+  #belt .beltLead .beltPickup svg { width: 18px; height: 18px }
+}
+#belt .beltPickup svg { flex: none; width: 22px; height: 22px }
+@media (prefers-reduced-motion: no-preference) {
+  #belt:not(.still) .beltPickup { animation: gain .18s ease-out }
 }
