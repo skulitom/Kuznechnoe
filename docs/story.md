@@ -371,6 +371,10 @@ themselves. Give them time to notice what the morning repaired.
 2. Sign a summit notebook. A ₽2,500 stamp bought at a working bin makes that summit a permanent
    return stop. The person who opens the green work-order box at Rovnoye needs a stamp. Take the
    order and inspect it to share the route with the crew. Follow the yellow posts west to Bench 7.
+   The transfer bearing follows the exposed benches from the recorder. A straight line across the
+   pit ends below a ledge. Coming the other way from the scales, the meter bearing counts the
+   yellow posts backwards, then follows the haul road between the ponds. The sugar lift and
+   previously earned map stops can shorten the return.
 3. The control block reads 20 kg. Chip an edge. One cut takes 20 g, the other 40 g. A nearby partner
    makes it possible to leave both cuts. Take a last look at the number before sleep.
 4. Go back on foot or inspect the return fax, tear off the 7–20 ticket and board at a lid to return to
@@ -390,7 +394,8 @@ themselves. Give them time to notice what the morning repaired.
 A player can conclude that the quarry is running the day, or that it has simply found a way to
 invoice somebody for it. Keep the ledger precise enough to support both readings.
 
-[Route and gates](../src/questTracker.js) · [Lower bench](../src/quarryPath.js) ·
+[Route and gates](../src/questTracker.js) · [Bench turns](../src/haulRoute.js) ·
+[Walking tests](../tools/test_quarry_path.mjs) · [Lower bench](../src/quarryPath.js) ·
 [Weighing and printout](../src/quarryShift.js) · [Ticket](../src/benchTicket.js) ·
 [Inspection marks](../src/imprintPlan.js) · [Cage](../src/shiftCarbon.js) ·
 [Carbon stop](../src/carbonStop.js) · [Playtest](../tools/test_quarry_shift.py)

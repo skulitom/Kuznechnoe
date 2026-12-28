@@ -47,11 +47,13 @@ test('the bearing waits for a turned postmark and follows the live meter lead wh
 test('the front approach reaches the buzzer from the garage lane in both languages', () => {
   const lane = dutyApproach({ x: 568, z: -78 }).at
   assert.ok(lane.x > 537 && lane.z < -116.9)
-  for (const from of [home, lane, { x: 573, z: -1483 }]) {
+  for (const from of [home, lane]) {
     assert.equal(dutyApproach(from).at, buzzerGate)
     assert.match(dutyBearing(from, precise), /Калитка со звонком · front-bearing/)
   }
   toggleLanguage()
+  const bench = { x: 573, z: -1483 }
+  assert.match(dutyBearing(bench, () => '23 m'), /Yellow post 10 · 23 m/)
   const outside = point(powerPoint(0, 1.4))
   assert.match(dutyBearing(outside, precise), /Buzzer gate · front-bearing/)
   assert.equal(powerAction({ ...outside, mode: 'walk', yaw: -powerEntry.angle }), 'buzz')

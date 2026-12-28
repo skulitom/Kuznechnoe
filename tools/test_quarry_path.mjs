@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { buzzerGate, dutyApproach } from '../src/dutyRoute.js'
+import { rimApproach } from '../src/haulRoute.js'
 import { footing } from '../src/footing.js'
 import { play } from '../src/gameMode.js'
 import { injuries } from '../src/injury.js'
@@ -11,6 +13,7 @@ import { dispatchPoint, quarryBlocks, scalePoint, trail } from '../src/quarryPat
 import { returnLanding, returnStop, returnStops } from '../src/returnVisit.js'
 import { snowCatch, snowField } from '../src/snowDepth.js'
 import { cairnRadius, topOf } from '../src/summitPlan.js'
+import { surveyBlocks } from '../src/surveyPlan.js'
 import { treadOf } from '../src/tread.js'
 import { eyeHeight, walker } from '../src/walk.js'
 import { trunkRadius } from '../src/woodFloorPlan.js'
@@ -51,7 +54,7 @@ function visitor(season) {
     assert.ok(distance(s, point) <= .35, `Season ${season} stopped at ${s.x}, ${s.z} short of ${point.x}, ${point.z}`)
     assert.equal(health.status().health, 100)
   }
-  return { s, player, walk }
+  return { s, player, walk, health }
 }
 
 test('the exposed slope is marked both ways, clear of the quarry lip', () => {
@@ -147,5 +150,31 @@ test('four separate map arrivals face the scale and can reach it in every season
       assert.ok((dx * Math.sin(at.yaw) + dz * Math.cos(at.yaw)) / Math.hypot(dx, dz) > .99)
       others.push(at)
     }
+  }
+})
+
+test('the live bearings take ordinary shoes around the lip and back out between the ponds', () => {
+  const cliff = topOf('cliff')
+  const approaches = [{ x: cliff.x - 1.35, z: cliff.z }, { x: 953, z: -1519 }]
+  // Follow each reading from where the walker really ended up. A hand-picked
+  // starting position at every turn would hide the drop at the back of the rim.
+  function follow(season, from, to, reading, seconds) {
+    const { s, player, health } = visitor(season)
+    Object.assign(s, from)
+    player.reset()
+    let next
+    for (let i = 0; i < seconds * 10 && distance(s, to) >= 2; i++) {
+      if (i % 2 === 0) next = reading(s)?.at
+      assert.ok(next, 'Lost the bearing at ' + [s.x, s.z])
+      s.yaw = Math.atan2(s.x - next.x, s.z - next.z)
+      player.step(.1, 0, -1, false)
+      assert.ok(!s.swimming && !s.wading && !s.stuck && !player.climbing && !quarryBlocks(s.x, s.z) && !surveyBlocks(s.x, s.z))
+    }
+    assert.ok(distance(s, to) < 2, 'Stopped in season ' + season + ' at ' + [s.x, s.z] + ' heading for ' + [next.x, next.z])
+    assert.equal(health.status().health, 100)
+  }
+  for (const season of [0, 1, 2, 3]) {
+    follow(season, approaches[season % 2], front(dispatchPoint), rimApproach, 315)
+    follow(season, front(scalePoint), buzzerGate, dutyApproach, 730)
   }
 })

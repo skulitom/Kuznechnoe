@@ -1,3 +1,4 @@
+import { pondApproach } from './haulRoute.js'
 import { tr } from './language.js'
 import { entry, feederAt, inner, powerHouse } from './powerHousePlan.js'
 import { powerClearing, powerPoint } from './substationPlan.js'
@@ -31,6 +32,8 @@ export function dutyApproach(s) {
   const { x, z } = s
   if (powerHouse.inside(x, z)) return inside(...powerHouse.coords(x, z))
   if (!powerClearing(x, z)) {
+    const way = pondApproach(s)
+    if (way) return way
     // Skirt the pond end of the fence before turning down the garage lane.
     if (x > 527 && x < 625 && z > -116)
       return { at: { x: 540, z: -119 }, title: tr('Проезд вдоль гаражей', 'Garage lane') }

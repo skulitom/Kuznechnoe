@@ -3,6 +3,7 @@ import { tr } from './language.js'
 import { dispatchPoint, scalePoint, trail } from './quarryPath.js'
 import { benchFare, clues, quarryStage } from './questTracker.js'
 import { reverseTab } from './shiftCarbon.js'
+import { rimApproach } from './haulRoute.js'
 import { dutyApproach } from './dutyRoute.js'
 
 const notches = clues.left | clues.right
@@ -63,13 +64,15 @@ export function shiftRecord(s, bag, bearingTo) {
   if (!s.watch || !stage) return ''
   let at, title, text
   if (stage === 'rim') {
-    at = dispatchPoint
-    title = rim()
+    const way = rimApproach(s)
+    at = way?.at ?? dispatchPoint
+    title = way?.title ?? rim()
     text = tr('Пересадка для рабочих. Наряды в зелёном ящике у камней.', 'Crew transfer. Orders in the green box by the cairn.')
   } else if (stage === 'down' || stage === 'collect') {
     const n = nextPost(s)
-    at = trail[n]
-    title = !n ? rim() : n === trail.length - 1 ? scale() : tr('Жёлтый столбик ', 'Yellow post ') + number(n)
+    const way = !n && rimApproach(s)
+    at = way?.at ?? trail[n]
+    title = way ? way.title : !n ? rim() : n === trail.length - 1 ? scale() : tr('Жёлтый столбик ', 'Yellow post ') + number(n)
     text = tr('У обрыва сначала на запад. По столбикам вниз, к весовой.', 'At the rim go west first. Take the marked path down to the scales.')
     if (stage === 'collect') text += ' · ' + mark(bits) + ' / ' + mass(bits)
     if (benchFare(bits, bag) === 'held') text += tr(' · Талон 7–20. От любого бака до весовой, один рейс.',
