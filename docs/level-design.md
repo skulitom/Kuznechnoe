@@ -106,6 +106,11 @@ walk links for long distances. It leaves the banknotes where they fall. Two stop
 through recycling alone. The test moves the actual items, uses the train, turns the wheel and
 sleeps on the sofa bed between walks. The [paired version](../tools/test_crew_room_proof.py)
 starts with the evidence to let two players leave the same chair in different positions.
+The [freight-first walk](../tools/test_freight_first.py) takes the train before breakfast.
+Scratch a mark in the stone and ride the empty wagons back. After registering the printer,
+try the lamp and the wheel at the press before finding either punch. Wire the phones before
+the walk to school. The desk can put an idle tool away. Check the stone again after weighing
+it and send the print with the chair tucked in.
 [Leave one at home](../tools/test_first_outing.py) to check that the flat remains ordinary for them.
 
 ### Take three wrong turns on purpose

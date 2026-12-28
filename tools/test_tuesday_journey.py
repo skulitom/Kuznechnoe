@@ -111,6 +111,7 @@ def first_delivery(p):
 
 def sign_summit(p):
     school_ride(p)
+    assert not state(p)['phone'].get('held')
     go(p, 1191.65, -1498, 1193, -1498, 39)
     take(p, 'open the tin')
     p.click('[data-carbon]')
@@ -127,7 +128,7 @@ def sign_summit(p):
     print('The recycling paid for one summit stamp with 25 roubles left.', flush=True)
 
 
-def weigh(p, line):
+def weigh(p, line, prior_load=None):
     go(p, 583, -1324.5, 583, -1326, 21)
     take(p, 'take shift order')
     inspect_paper(p, 'workOrder', 'Yellow posts')
@@ -155,7 +156,13 @@ def weigh(p, line):
     until(p, 's.phone.weighbill===1')
     inspect_paper(p, 'rubbing', '19.960 kg', '20.000 kg')
     ride_scales([p])
-    scratch(p)
+    if prior_load is None:
+        scratch(p)
+    else:
+        p.click('[data-layer="2"]')
+        assert 'Home fax' in p.get_attribute('[data-rock] svg', 'aria-label')
+        assert saved(p)['loadInk'] == prior_load and not state(p)['loadHatch']['pending']
+        p.click('#dismiss')
     meter(p)
     works(p, 'compare strips', 'meter')
     p.click('[data-shift="1"]')

@@ -60,7 +60,10 @@ export function openRubbing(held, id, { bag, sound, back, valid, onSolved }) {
   }
   function drag(e) {
     if (!here() || !page.hasPointerCapture(e.pointerId) || !take.hidden) return
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(page.getScreenCTM().inverse())
+    const point = page.createSVGPoint()
+    point.x = e.clientX
+    point.y = e.clientY
+    const p = point.matrixTransform(page.getScreenCTM().inverse())
     if (p.x < 0 || p.x > 340 || p.y < 0 || p.y > 154) return lift()
     shade(Math.round(p.x), Math.round(p.y))
   }

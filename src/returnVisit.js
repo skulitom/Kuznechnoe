@@ -69,7 +69,7 @@ export function returnStops(bag) {
   return list
 }
 
-// The return fold can stow idle tools. A live line, loose cargo and a
+// The return fold and the school desk can stow idle tools. A live line, loose cargo and a
 // parcel in somebody's hands still take priority.
 export const foldTool = id => !!strandKind(id) || id === dialId
 
@@ -83,7 +83,7 @@ export function returnObstacle(s, player, health, carrying, ticket = false) {
       : ticket === 'coach' || ticket === 'calendar' || ticket === 'school' ? tr('Место за тобой. Сначала отдохни и поправься.', 'Your seat is safe. Rest and recover first.')
       : ticket ? tr('Бак принимает только целых свидетелей. Сначала поправься.',
       'The bin only accepts witnesses in one piece. Recover first.') : tr('Карта перевозит только целых пассажиров. Сначала отдохните и поправьтесь.', 'The map requires intact passengers. Rest and recover first.')
-  const occupied = heldItem(s) && !s.paper && s.food !== mapperId && !(ticket === 'proof' && foldTool(s.food))
+  const occupied = heldItem(s) && !s.paper && s.food !== mapperId && !((ticket === 'proof' || ticket === 'school') && foldTool(s.food))
   if (s.hold || carrying || s.cast || s.fling < Infinity || s.tied || s.offer || s.binoculars || occupied)
     return ticket === 'proof' ? tr('Освободи руки. Сгиб подождёт.', 'Free your hands first. The fold will wait.')
       : ticket ? tr('Сначала освободи руки. Талон подождёт.', 'Free your hands first. The ticket can wait.') : tr('Ручная кладь запрещена. Для себя карта сделала исключение.', 'Empty hands only. The map has made an exception for itself.')

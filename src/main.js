@@ -3648,7 +3648,7 @@ function writeNotebook(by) {
         const ride = roll.board(summits, player, friends.others, friends.slot, () => returnBlocked('school'))
         if (!ride?.at) return ride?.error
         modal.close()
-        if (s.paper === 'receipt') putInHand(null, 'stow')
+        if (s.paper === 'receipt' || foldTool(s.food)) putInHand(null, 'stow')
         ambience.forage('rip', s, .5)
         travel(ride.at)
         bag.learn('class-seat')

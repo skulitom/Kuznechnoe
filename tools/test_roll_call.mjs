@@ -119,3 +119,16 @@ test('four arriving together keep separate reservations even if two places were 
   })
   assert.deepEqual(stops, [0, 4, 5, 3])
 })
+
+test('the school seat accepts a pocketable tool after a visit to the phones, but no live wire', () => {
+  const { s, roll, book, board } = setup()
+  assert.ok(roll.move(8) && roll.aligned && roll.sign(book))
+  s.food = 'nitka'
+  s.cast = true
+  assert.ok(board()?.error)
+  delete s.cast
+  s.food = 'home-tea'
+  assert.ok(board()?.error)
+  s.food = 'nitka'
+  assert.ok(board()?.at)
+})
