@@ -380,6 +380,7 @@ import './relay.css'
 import { expressAvailable, flashAvailable, feederLabel, feederReading, feederState, feederSupply } from './feeder.js'
 import { feederAt, feederTarget, heldHelmet, helmets, houseAction, phoneAt, powerHouse, useHouse } from './powerHousePlan.js'
 import { inGrocer, grocerDoor, openAllDay } from './grocerPlan.js'
+import { grocerLabel, grocerOffer } from './grocerActions.js'
 import { inTicketOffice, ticketAction, useTicketDoor } from './ticketPlan.js'
 import { inSunShop, sunAction, useSunDoor, sunStatus, sunPacks, sunFloor, crackerStand, popperStand, rocketStand } from './sunPlan.js'
 import { shopPoint } from './shopPlan.js'
@@ -2717,6 +2718,7 @@ const providers = [
     return { at, off: Math.max(0, offBy(at) - .2) }
   }, near),
   shelfOffer,
+  () => grocerOffer(s, bag, walkEye, offBy, handsAvailable),
   // The taps, the shower and the toilet. The kettle is offered from anywhere near it, so the sink
   // beside it goes first.
   () => {
@@ -3621,6 +3623,7 @@ function interact(expected, picked) {
   }
   else if (kind === 'hearth') tend(what)
   else if (kind === 'ware') shop(stock, at)
+  else if (kind === 'market') phone.open(what)
   else if (kind === 'dish') cook(what)
   else if (kind === 'tea') serveTea()
   else if (kind === 'tape') tapes(music.use(what))
@@ -3791,6 +3794,7 @@ function takeFind({ id, day }, origin) {
   take(id, { [id]: 1 }, origin)
 }
 function actionLabel(here, menu = false) {
+  if (here.kind === 'market') return grocerLabel(here.what)
   if (here.kind === 'grandma') {
     const { what: act, id } = here
     const name = act === 'tea' ? tr('Чокнуться с бабушкой', 'Toast Grandma')

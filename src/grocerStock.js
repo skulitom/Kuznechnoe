@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { bags, bonnet, chest, cooler, counter, crates, deli as glassCase, entry, greens, rack, radiators, roadWindow, sacks, shell, store } from './grocerPlan.js'
+import { bags, bonnet, chest, cooler, counter, counterTop, crates, deli as glassCase, entry, greens, rack, radiators, roadWindow, sacks, scales, shell, store, till } from './grocerPlan.js'
 import { loaf as shape, loafSize } from './loaves.js'
 import { iceBaskets, shopkeeper } from './sunStock.js'
 
@@ -390,9 +390,9 @@ export function serving(kit) {
   box(end - 0.03, 1.01, (rear + back) / 2, 0.11, 0.04, back - rear, 0xdde8ee)
   box(end + 0.004, 0.52, (rear + back) / 2, 0.02, 0.8, back - rear - 0.14, laminate)
 
-  const top = 1.03
+  const top = counterTop
   // Counter scales with a dial on both sides and a pan on each arm.
-  const s = 8.6, d = 2.42
+  const { x: s, d } = scales
   box(s, top + 0.06, d, 0.56, 0.1, 0.26, 0xdfe4e1)
   box(s, top + 0.015, d, 0.6, 0.03, 0.29, 0x9aa3a3)
   for (const k of [-1, 1]) {
@@ -405,11 +405,11 @@ export function serving(kit) {
   print('dial', s, top + 0.46, d + 0.052, 0.34, 0.34, 0, 1)
   for (let i = 0; i < 3; i++) cylinder(s + 0.15 + i * 0.045, top + 0.183 + i * 0.004, d - 0.02 + (i % 2) * 0.04, 0.019 - i * 0.003, 0.036 - i * 0.006, 0xc9a24d)
   // Till.
-  const t = 7.78
+  const t = till.x
   box(t, top + 0.075, 2.44, 0.4, 0.15, 0.4, 0xd8d3c2)
   box(t, top + 0.18, 2.38, 0.36, 0.08, 0.24, 0xc7c1ae, 0, -0.2)
-  box(t, top + 0.27, 2.26, 0.3, 0.13, 0.07, 0x4c5054)
-  print('till', t, top + 0.275, 2.223, 0.26, 0.078)
+  box(t, top + 0.27, till.d, 0.3, 0.13, 0.07, 0x4c5054)
+  print('till', t, top + 0.275, till.d - .037, 0.26, 0.078)
   for (let i = 0; i < 6; i++) for (let k = 0; k < 4; k++)
     box(t - 0.14 + i * 0.048, top + 0.226 + k * 0.008, 2.34 + k * 0.04, 0.036, 0.018, 0.03, i > 4 ? red : white)
   // Abacus and a saucer for change.

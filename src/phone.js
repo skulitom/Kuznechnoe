@@ -845,6 +845,10 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
       root.innerHTML = craftBook(s, bag, icon, reading, bearingTo, atGrocer?.(), finder, freshRecipes)
       if (filtered) root.querySelector('[data-ready-only]:enabled')?.setAttribute('aria-pressed', 'true')
       const target = (focus && root.querySelector(focus)) || root.querySelector('[data-craft-back]')
+      if (basePage === 'craft') {
+        root.querySelector('[data-craft-back]').setAttribute('aria-label', tr('К прилавку', 'Back to the counter'))
+        root.querySelector('.returnSlip')?.scrollIntoView({ block: 'nearest' })
+      }
       target.focus({ preventScroll: true })
       return
     }
@@ -1111,11 +1115,12 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
     if (view === 'wardrobe' && !garment) return
     if (isOpen()) return render(view, view === 'inventory' ? '.slot[aria-pressed=true]' : undefined, garment)
     if (modal.open) return
-    if (view === 'cookbook') {
-      reading = 'cookbook'
+    const counter = view === 'creel' || view === 'ledger'
+    if (counter || view === 'cookbook') {
+      reading = view
       view = 'craft'
     }
-    basePage = view === 'craft' ? 'inventory' : view
+    basePage = view === 'craft' && !counter ? 'inventory' : view
     planning = false
     // Start from what is in your hand.
     chosen = undefined
@@ -1213,7 +1218,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
       }
       if (b.hasAttribute('data-filter-papers')) return filterPapers(b)
       if (b.hasAttribute('data-craft')) return render('craft')
-      if (b.hasAttribute('data-craft-back')) return back()
+      if (b.hasAttribute('data-craft-back')) return basePage === 'craft' ? modal.close() : back()
       if (b.dataset.ingredient) return ingredientClue(b.closest('[data-project]'), b)
       if (b.hasAttribute('data-ready-only')) {
         b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'))

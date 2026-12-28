@@ -24,6 +24,10 @@ export const deli = { left: 1.5, right: 2.42, front: 0.24, back: 2.72 }
 export const bonnet = { left: 2.48, right: 4.12, front: 2.08, back: 2.78 }
 export const chest = { left: 4.2, right: 6.5, front: 2.1, back: 2.84 }
 export const counter = { left: 6.55, right: 9.6, front: 2.08, back: 2.72 }
+// In counter coordinates. The labels face the customer's side of the aisle.
+export const counterTop = 1.03
+export const scales = { x: 8.6, d: 2.42 }
+export const till = { x: 7.78, d: 2.26 }
 export const radiators = [{ left: 4.02, right: 4.54, front: 0.2, back: 0.4 }, { left: 8.1, right: 9.04, front: 0.2, back: 0.4 }]
 // Beyond the counter nothing is known, so the rest is a guess.
 export const rack = { left: 9.7, right: 11, front: 0.2, back: 0.66 }
