@@ -2,11 +2,12 @@ import { collectToken } from './tokenFixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { play } from '../src/gameMode.js'
-import { foodIds } from '../src/foodPlan.js'
+import { food, foodIds, roomFor } from '../src/foodPlan.js'
 import { pockets, quickItems } from '../src/items.js'
-import { changeClip, changeWear, fits, kinds, packedGear, roomToDress, space, tryOnPair } from '../src/lostPlan.js'
+import { changeClip, changeWear, collectRockets, fits, kinds, packedGear, roomToDress, space, tryOnPair } from '../src/lostPlan.js'
 import { inventoryGrid } from '../src/inventoryGrid.js'
 import { pocket } from '../src/pocket.js'
+import { rareIds } from '../src/rarePlan.js'
 
 function visit(t, data = {}, game = 'tuesday') {
   play(game)
@@ -17,6 +18,68 @@ function visit(t, data = {}, game = 'tuesday') {
   const groceries = n => foodIds.slice(0, n).forEach(id => bag.buyFood(id))
   return { bag, load, s, groceries }
 }
+
+test('standing rockets stay put until there is room to take them back', t => {
+  const { bag, load, s, groceries } = visit(t)
+  const first = {}, second = { rare: 1 }, third = { rare: 2 }
+  s.planted = [first, second, third]
+  groceries(space(bag))
+  assert.equal(collectRockets(s, bag, first), false)
+  assert.equal(collectRockets(s, bag), false)
+  assert.deepEqual(s.planted, [first, second, third])
+  assert.equal(bag.rockets, 0)
+  bag.eatFood(foodIds[0], bag.portions(foodIds[0]))
+  assert.equal(collectRockets(s, bag), false, 'one pocket cannot take both kinds')
+  assert.deepEqual(collectRockets(s, bag, first), { rockets: 1 })
+  assert.deepEqual(s.planted, [second, third])
+  assert.equal(collectRockets(s, bag, first), false, 'the old target is gone')
+  assert.equal(collectRockets(s, bag), false)
+  bag.eatFood(foodIds[1], bag.portions(foodIds[1]))
+  assert.deepEqual(collectRockets(s, bag), { [rareIds[0]]: 1, [rareIds[1]]: 1 })
+  assert.deepEqual(s.planted, [])
+  assert.equal(kinds(s, bag).length, space(bag))
+  const saved = load()
+  assert.equal(saved.rockets, 1)
+  for (const id of rareIds.slice(0, 2)) assert.equal(saved.portions(id), 1)
+})
+
+test('a full bag can still recover every rocket into existing stacks', t => {
+  const { bag, load, s, groceries } = visit(t, { rockets: 1 }, 'explore')
+  groceries(space(bag) - 2)
+  bag.buyFood(rareIds[0])
+  s.planted = [{}, {}, { rare: 1 }, { rare: 1 }, { rare: 2 }]
+  assert.equal(kinds(s, bag).length, space(bag))
+  assert.deepEqual(collectRockets(s, bag), { rockets: 2, [rareIds[0]]: 2, [rareIds[1]]: 1 })
+  assert.equal(collectRockets(s, bag), false)
+  const saved = load()
+  assert.equal(saved.rockets, 3)
+  assert.equal(saved.portions(rareIds[0]), 3)
+  assert.equal(saved.portions(rareIds[1]), 1)
+  assert.equal(kinds(s, saved).length, space(saved))
+})
+
+test('a stack that cannot survive a reload leaves the entire row of rockets outside', t => {
+  for (const data of [{ rockets: Number.MAX_SAFE_INTEGER }, { food: { [rareIds[0]]: roomFor } }]) {
+    const { bag, s } = visit(t, data)
+    s.planted = [{}, { rare: 1 }]
+    const before = bag.state()
+    assert.equal(collectRockets(s, bag), false)
+    assert.deepEqual(s.planted, [{}, { rare: 1 }])
+    assert.deepEqual(bag.state(), before)
+  }
+})
+
+test('rare rockets share the shopping bag limit, ordinary rockets do not', t => {
+  const { bag, s } = visit(t)
+  bag.buyFood('alenka', (roomFor - 1) * food('alenka').portions)
+  const first = { rare: 2 }, second = { rare: 2 }, regular = {}
+  s.planted = [first, second, regular]
+  assert.equal(collectRockets(s, bag), false)
+  assert.deepEqual(collectRockets(s, bag, first), { [rareIds[1]]: 1 })
+  assert.deepEqual(collectRockets(s, bag, regular), { rockets: 1 })
+  assert.equal(collectRockets(s, bag, second), false)
+  assert.deepEqual(s.planted, [second])
+})
 
 test('binoculars only use storage and a number while stowed', t => {
   const { bag, load, s } = visit(t)

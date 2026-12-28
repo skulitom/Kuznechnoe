@@ -16,6 +16,7 @@ import { isHat } from './hats.js'
 import { discId, isSled, sledId } from './sledPlan.js'
 import { deckId, isTape } from './tapeList.js'
 import { field, seats } from './stadiumPlan.js'
+import { rareIds } from './rarePlan.js'
 
 const { sin, cos, hypot } = Math
 
@@ -143,7 +144,8 @@ export function tryOnPair(s, bag, place, id) {
 }
 
 export function fits(s, bag, ...ids) {
-  const here = new Set(kinds(s, bag).map(item => item.slot))
+  // Checking space must not rearrange the shortcuts or write the bag.
+  const here = new Set(kinds(s, bag, carried(s, bag, false)).map(item => item.slot))
   const limit = Math.max(space(bag), here.size)
   const worn = new Set(Object.values(bag.wornTools(ids)))
   for (const id of ids) {
@@ -152,6 +154,20 @@ export function fits(s, bag, ...ids) {
     here.add(slotOf(id))
   }
   return here.size <= limit
+}
+
+// The space freed by planting a rocket may have been filled on the walk.
+// Take back the one in reach, or the whole row from the inventory.
+export function collectRockets(s, bag, one) {
+  if (!s.planted.length || one && !s.planted.includes(one)) return false
+  const gained = {}
+  for (const p of one ? [one] : s.planted) {
+    const id = p.rare ? rareIds[p.rare - 1] : 'rockets'
+    gained[id] = (gained[id] ?? 0) + 1
+  }
+  if (!fits(s, bag, ...Object.keys(gained)) || !bag.takeStanding(gained)) return false
+  s.planted = one ? s.planted.filter(p => p !== one) : []
+  return gained
 }
 
 // A skewer takes a slot, but using the last stick or the last food in a

@@ -14,7 +14,7 @@ import { stackPress, stepAlong } from './stackInput.js'
 import { quickPicker } from './quickPicker.js'
 import { walkChoices } from './walkChoices.js'
 import { homeLabel, sinkOffer, stoveOffer, teaOffer } from './homeActions.js'
-import { changeWear, fits, fitsSkewer, lostPlay, tryOnPair } from './lostPlan.js'
+import { changeWear, collectRockets, fits, fitsSkewer, lostPlay, tryOnPair } from './lostPlan.js'
 import { restingGrip } from './restingGrip.js'
 import { palPlay } from './pals.js'
 import { handoffPlay } from './handoff.js'
@@ -2378,13 +2378,6 @@ function takePack(kind) {
   bag.takeSparklers(pack)
   take(kind === 'rockets' ? 'rocket' : 'sparkler', { rockets: pack, sparklers: pack }, origin)
 }
-// Takes back one that stands ready to be lit.
-function pickUpRocket(planted) {
-  const id = rareIds[planted.rare - 1]
-  if (id) bag.buyFood(id)
-  else bag.takeRockets(1)
-  take(id ?? 'rocket', { [id ?? 'rockets']: 1 }, ground(planted, rocketGrip))
-}
 // The host can confirm a catch after the object has already flown on. A rejected
 // placement has no physical pickup, and may not even have a position.
 function dropOrigin(thing) {
@@ -2533,19 +2526,14 @@ function rocketAction(action) {
     if (!s.sparkler && !bag.sparklers) return belt.show()
     return take(s.sparkler ? null : 'sparkler')
   }
-  if (action === 'collect') {
-    const rares = s.planted.filter(p => p.rare).map(p => rareIds[p.rare - 1]), count = s.planted.length - rares.length
-    if (!s.planted.length) return
-    s.planted = []
-    if (count) bag.takeRockets(count)
-    for (const id of rares) bag.buyFood(id)
-    dirty = true
-    return belt.show(2400, { ...(count && { rockets: count }), ...Object.fromEntries(rares.map(id => [id, 1])) })
-  }
   const planted = action === 'hold' && fireworkShow.target()
-  if (planted) {
-    fireworkShow.take(planted)
-    return pickUpRocket(planted)
+  if (planted || action === 'collect') {
+    if (!s.planted.length) return
+    const gained = collectRockets(s, bag, planted)
+    if (!gained) return refuse()
+    dirty = true
+    if (planted) return take(rareIds[planted.rare - 1] ?? 'rocket', gained, ground(planted, rocketGrip))
+    return belt.show(2400, gained)
   }
   const rare = isRare(s.food) && s.food
   const ready = bag.rockets ? 'rocket' : rareIds.find(id => bag.portions(id))
@@ -3851,7 +3839,7 @@ function writeNotebook(by) {
   ;(reading ? lines : sign ?? shut).focus({ preventScroll: true })
 }
 function takeFind({ id, day }, origin) {
-  if (id !== 'backpack' && !fits(s, bag, id)) return refuse()
+  if (isRare(id) ? !meals.hasRoom(id) : id !== 'backpack' && !fits(s, bag, id)) return refuse()
   ambience.forage('toss', s)
   if (id === 'backpack') {
     bag.takePack()

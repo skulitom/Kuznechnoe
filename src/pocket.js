@@ -2739,6 +2739,19 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       if (meals.has(id)) save()
     },
     get rockets() { return rockets },
+    // Restore a mixed row in one write. Check every stack before adding any.
+    takeStanding(gained) {
+      const stacks = Object.entries(gained)
+      let rare = 0
+      for (const [id, n] of stacks) {
+        if (!Number.isSafeInteger(n) || n <= 0 || !Number.isSafeInteger(stackSize(id) + n)) return false
+        if (isRare(id)) rare += n
+        else if (id !== 'rockets') return false
+      }
+      if (rare && foodCount({ foods, portions }) + rare > roomFor) return false
+      for (const [id, n] of stacks) carry(id, stackSize(id) + n)
+      return save()
+    },
     takeRockets(count, required = false) {
       if (!Number.isSafeInteger(count) || count < 1) return
       return changeStock('rockets', count, required)
