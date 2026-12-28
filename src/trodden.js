@@ -50,7 +50,7 @@ export function readCells(text) {
 
 export function trodden({ storage = () => localStorage } = {}) {
   const key = ownKey('walked.v1'), seen = new Uint8Array(side * side), order = []
-  let unsaved = 0, lastAt = new Map()
+  let unsaved = 0, lastAt = new Map(), stored = null
   function add(cells) {
     let fresh = 0
     for (const at of cells) if (!seen[at]) {
@@ -61,9 +61,14 @@ export function trodden({ storage = () => localStorage } = {}) {
     unsaved += fresh
     return fresh > 0
   }
-  try {
-    for (const part of JSON.parse(storage().getItem(key) ?? '[]')) add(readCells(part) ?? [])
-  } catch { /* A map that cannot be read starts empty. */ }
+  function load(text) {
+    if (text === stored) return
+    let parts
+    try { parts = JSON.parse(text) } catch { /* Keep exploring with the cells we have. */ }
+    if (Array.isArray(parts)) for (const part of parts) add(readCells(part) ?? [])
+    stored = text
+  }
+  try { load(storage().getItem(key)) } catch { /* Retry when saving. */ }
   unsaved = 0
   // Somebody stands there. `who` tells walkers apart, so that standing still costs nothing.
   function mark(x, z, who = 0) {
@@ -91,7 +96,13 @@ export function trodden({ storage = () => localStorage } = {}) {
     save() {
       if (!unsaved) return true
       try {
-        storage().setItem(key, JSON.stringify(writeCells(order)))
+        // Another walk may have explored a different road. Seen squares
+        // only accumulate, so combine the two maps before writing either.
+        const store = storage()
+        load(store.getItem(key))
+        const text = JSON.stringify(writeCells(order))
+        store.setItem(key, text)
+        stored = text
         unsaved = 0
         return true
       } catch { return false }

@@ -74,6 +74,38 @@ test('each game has a map of its own, and it is still there tomorrow', () => {
   store.clear()
 })
 
+test('walks in different tabs and a temporarily unreadable map keep all explored cells', () => {
+  let raw = null, denied = false
+  const storage = () => ({
+    getItem() {
+      if (denied) throw new Error('busy')
+      return raw
+    },
+    setItem: (_, value) => { raw = value },
+  })
+  const open = () => trodden({ storage })
+  const a = open(), b = open()
+  a.mark(-528, 42)
+  b.mark(833, 785)
+  assert.ok(a.save() && b.save())
+  assert.ok(open().known(-528, 42))
+  assert.ok(open().known(833, 785))
+  const previous = raw
+  denied = true
+  const c = open()
+  c.mark(111, 234)
+  assert.equal(c.save(), false)
+  assert.equal(raw, previous)
+  denied = false
+  assert.ok(c.save())
+  const again = open()
+  for (const at of [[-528, 42], [833, 785], [111, 234]]) {
+    assert.ok(again.known(...at))
+    assert.ok(c.known(...at))
+  }
+  assert.equal(new Set(again.order).size, again.order.length)
+})
+
 test('the device lies by the old television, clear of everything else, and only in the story', () => {
   const { x, z } = mapperSpot, far = p => Math.hypot(p.x - x, p.z - z)
   assert.ok(far(oldSet) < .6 && far(junkBox) < 2)
