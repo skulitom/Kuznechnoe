@@ -17,6 +17,28 @@ def sample():
 
 
 class TuesdayTest(unittest.TestCase):
+    def test_first_step_in_explore_needs_movement_at_the_expected_time_and_place(self):
+        data = sample()
+        phases = data['phases']
+        phases['walk'] = phases.pop('stand')
+        point = dict(mode='walk', heading=238, seated=False, dialog=False, season='Summer',
+                     weather='overcast', timeOfDay='night', x=1139, z=271)
+        data['start'] = point
+        phases['walk']['end'] = dict(point, x=1137, z=272)
+        for name, direction in [('right', 1), ('left', -1)]:
+            prior = phases['walk' if name == 'right' else 'right']['end']
+            turns = [(prior['heading'] + direction * math.degrees(1.6 * i)) % 360 for i in range(1, 5)]
+            phases[name].update(headings=turns, end=dict(prior, heading=turns[-1]))
+        self.assertEqual(check(data, explore=True), 32)
+        with self.assertRaises(ValueError):
+            check(data)
+        for change in (dict(day=1), dict(weather='clear'), dict(timeOfDay='morning'), dict(x=1136), dict(seated=True)):
+            with self.assertRaises(ValueError):
+                check(dict(data, start=dict(point, **change)), explore=True)
+        phases['walk']['end'] = point
+        with self.assertRaisesRegex(ValueError, 'move'):
+            check(data, explore=True)
+
     def test_limit_covers_queued_graphics_and_each_interval(self):
         data = sample()
         self.assertEqual(check(data), 32)
@@ -48,6 +70,8 @@ class TuesdayTest(unittest.TestCase):
         data['controlMs'] = data['submitMs'] + 1
         with self.assertRaises(ValueError):
             check(data)
+        with self.assertRaises(ValueError):
+            check(dict(sample(), redrawMs=math.inf))
 
     def test_keys_must_move_and_turn_the_player(self):
         data = sample()

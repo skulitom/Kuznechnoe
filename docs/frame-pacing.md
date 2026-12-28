@@ -17,7 +17,7 @@ To catch any pause of a second or longer on the flat route, run
 `python tools/profile_hitches.py dist --case flat --device desktop --runs 3 --gap-limit-ms 1000`.
 This optional limit checks every run, including outliers that disappear from the median. You can combine it with a baseline or use it alone. The report lists each failing sample, run number and measured interval or redraw time under `gapLimit.failures`.
 
-## Check a fresh Tuesday Again game
+## Check the first movement in Tuesday Again or Explore
 
 Run the desktop startup check separately from the walk cases.
 
@@ -26,6 +26,8 @@ python tools/profile_tuesday.py http://127.0.0.1:5177/ --gap-limit-ms 1000 --out
 ```
 
 The runner clicks **New game** in an empty browser context. At the instant the loading screen is removed it checks that the player is in bed in the study at 06:00 on day one with all 900 seconds remaining and no dialog open. It presses W immediately for 780 ms of simulation time, then turns with L and J for 6.4 seconds each. It checks movement and standing, the room and each quarter turn.
+
+Use `python tools/profile_tuesday.py dist --explore --gap-limit-ms 1000 --output explore.json` to start outside on the same summer night street as the `resume` case. This presses W before any Settings interaction or graphics device query. The first phase is `walk`, and `controlMs` measures the time until the first change in position. Both modes query the graphics device after the timed turns, so the query cannot hide graphics work still queued at the end of loading.
 
 The report records time from navigation to loading screen removal (`loadingMs`). From that point it measures when the first update accepts W and leaves the bed (`controlMs`), the first moving scene submission (`submitMs`) and observed GPU completion (`redrawMs`). A WebGL fence includes any earlier queued work and polling delay. It cannot confirm physical display time. Each phase records real animation frame intervals. The optional limit fails with exit 1 if any interval or the first redraw reaches the threshold. Invalid runs exit 2. Add `--require-gpu` to reject software rendering. Use `--executable-path /usr/bin/chromium` for a local browser and `--timeout` to change the default 600-second timeout.
 

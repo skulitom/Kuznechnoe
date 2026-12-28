@@ -1,4 +1,4 @@
-"""Measure the first controlled frames of a fresh desktop Tuesday Again game."""
+"""Measure the first controlled frames of a fresh desktop Tuesday Again game or Explore walk."""
 import argparse
 import json
 import math
@@ -8,7 +8,7 @@ from pathlib import Path
 from playwright.sync_api import Error, sync_playwright
 
 from pointer import ignore_real_mouse
-from profile_hitches import check_gpu, distance, metrics, require, screens
+from profile_hitches import check_gpu, check_view, distance, metrics, require, screens, starts
 from profile_walk import serve
 
 
@@ -23,9 +23,9 @@ probe = """(() => {
   ready.observe(document, {childList: true, subtree: true})
 
   function state() {
-    const {mode, seated, x, z, heading, apartment, watch, timeOfDay} = JSON.parse(render_game_to_text())
+    const {mode, seated, x, z, heading, apartment, watch, season, weather, timeOfDay} = JSON.parse(render_game_to_text())
     return {mode, seated, x, z, heading, room: apartment?.room, day: watch?.day,
-      time: watch?.time, left: watch?.left, timeOfDay, dialog: !!document.querySelector('dialog[open]')}
+      time: watch?.time, left: watch?.left, timeOfDay, season, weather, dialog: !!document.querySelector('dialog[open]')}
   }
   async function play() {
     const started = performance.now(), start = state(), phases = {}
@@ -35,7 +35,10 @@ probe = """(() => {
     window.walkProfiler = {
       begin() {}, submit() {}, end() {},
       updated() {
-        if (controlMs == null && !state().seated) controlMs = performance.now() - started
+        if (controlMs != null) return
+        const current = state()
+        if (start.seated ? !current.seated : current.x !== start.x || current.z !== start.z)
+          controlMs = performance.now() - started
       },
       submitted(info) {
         if (!info.calls || controlMs == null || submitMs != null) return
@@ -51,7 +54,8 @@ probe = """(() => {
         }, 4)
       },
     }
-    for (const [name, key, duration] of [['stand', 'w', 780], ['right', 'l', 6400], ['left', 'j', 6400]]) {
+    const first = start.seated ? 'stand' : 'walk'
+    for (const [name, key, duration] of [[first, 'w', 780], ['right', 'l', 6400], ['left', 'j', 6400]]) {
       const gaps = [], headings = []
       const press = type => window.dispatchEvent(new KeyboardEvent(type,
         {key, code: 'Key' + key.toUpperCase(), bubbles: true, cancelable: true}))
@@ -79,20 +83,30 @@ probe = """(() => {
 })()"""
 
 
-def check(data):
+def check(data, explore=False):
     start, phases = data['start'], data['phases']
-    require(start['seated'] and start['timeOfDay'] == 'morning' and start['day'] == 1
-            and start['time'] == '06:00' and start['left'] == 900, f'Unexpected opening: {start}')
-    require(0 <= data.get('controlMs', -1) <= data.get('submitMs', -1) <= data.get('redrawMs', -1) and data['redrawMs'] > 0,
+    first = 'walk' if explore else 'stand'
+    if explore:
+        check_view(start, starts['resume'])
+        require(not start['seated'], f'Unexpected seat: {start}')
+    else:
+        require(start['seated'] and start['timeOfDay'] == 'morning' and start['day'] == 1
+                and start['time'] == '06:00' and start['left'] == 900, f'Unexpected opening: {start}')
+    require(0 <= data.get('controlMs', -1) <= data.get('submitMs', -1) <= data.get('redrawMs', -1) < math.inf
+            and data['redrawMs'] > 0,
             'First scene did not finish drawing')
     require(0 < data.get('loadingMs', 0) < math.inf, 'Missing loading time')
     data['startupMs'] = data['loadingMs'] + data['redrawMs']
-    require(distance(start, phases['stand']['end']) > .6, 'W did not move the player')
+    require(distance(start, phases[first]['end']) > .6, 'W did not move the player')
     for point in [start, *(phase['end'] for phase in phases.values())]:
-        require(point['mode'] == 'walk' and point['room'] == 'computer' and not point['dialog'],
-                f'Expected the study with no dialog: {point}')
+        require(point['mode'] == 'walk' and not point['dialog'], f'Expected a walk with no dialog: {point}')
+        if explore:
+            require(point['season'] == 'Summer' and point['weather'] == 'overcast' and point['timeOfDay'] == 'night'
+                    and point.get('day') is None, f'Expected an Explore walk on a summer night: {point}')
+        else:
+            require(point['room'] == 'computer', f'Expected the study: {point}')
     previous = start
-    for name, direction in [('stand', 0), ('right', 1), ('left', -1)]:
+    for name, direction in [(first, 0), ('right', 1), ('left', -1)]:
         phase = phases[name]
         end = phase['end']
         require(not end['seated'], f'Still seated after {name}')
@@ -110,6 +124,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', nargs='?', default='http://127.0.0.1:5177/', help='Build folder or URL')
     parser.add_argument('--executable-path')
+    parser.add_argument('--explore', action='store_true', help='Start on the summer night street used by the resume case')
     parser.add_argument('--require-gpu', action='store_true', help='Reject software rendering')
     parser.add_argument('--timeout', type=int, default=600, help='Timeout in seconds')
     parser.add_argument('--gap-limit-ms', type=float, help='Require all intervals and first redraw below this limit')
@@ -130,13 +145,17 @@ def main():
             page.on('pageerror', lambda e: errors.append(str(e)))
             page.set_default_timeout(args.timeout * 1000)
             page.add_init_script(probe)
-            page.goto(base + '?lang=en', wait_until='commit')
-            page.click('#menuNewGame')
+            if args.explore:
+                page.goto(base + '?season=summer&sky=overcast&time=night&lang=en#walk=' + starts['resume'],
+                          wait_until='commit')
+            else:
+                page.goto(base + '?lang=en', wait_until='commit')
+                page.click('#menuNewGame')
             data = page.wait_for_function('window.result', polling=250).json_value()
             require(not errors and 'error' not in data, errors or data.get('error'))
         if args.require_gpu:
             check_gpu(data['renderer'])
-        worst = check(data)
+        worst = check(data, args.explore)
         text = json.dumps(data, indent=2, allow_nan=False) + '\n'
         if args.output:
             args.output.write_text(text, encoding='utf-8')
