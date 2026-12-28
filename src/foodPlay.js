@@ -15,7 +15,7 @@ const crunchy = id => crisp.has(id) || /^(chips|snack|hanging)-/.test(id) || /^s
 // press is one go, and holding on carries on to the last bite in the bag.
 export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, tasted = () => {}, after = () => null, aim = aimedWare, fits = () => true, blow = () => {}, pop = () => {} }) {
   let bought = 0, spent = 0, goes = 0
-  let finishing = false, ready = 0, afterSugar = false
+  let finishing = false, ready = 0, afterSugar = false, nextPack = null
   s.food ??= null
   s.foodLeft = 0
   s.mealAge = Infinity
@@ -57,6 +57,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
   // Call after something else has been taken in hand.
   function held() {
     afterSugar = false
+    nextPack = null
     if (!finishing) s.mealMore = false
     ready = 0
     s.mealAge = Infinity
@@ -82,6 +83,22 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     const rest = remainder(id)
     if (rest) bag.buyFood(rest)
     return bag.portions(id) ? id : after(id) ?? rest
+  }
+  // Save the empty with the last bite, even if the player switches hands
+  // or reloads before the animation lowers the pack. Only the grip waits.
+  function swallowOne(id) {
+    if (!bag.eatFood(id)) return false
+    s.foodLeft--
+    if (!s.foodLeft) nextPack = finished(id)
+    return true
+  }
+  function lowerPack() {
+    // A recipe or handoff may have used the empty in the meantime.
+    const next = nextPack && bag.portions(nextPack) ? nextPack : null
+    if (next !== s.food) s.mealMore = false
+    finishing = true
+    hold(next)
+    finishing = false
   }
   // One mouthful for a cat, or for whoever has the other `likes`.
   const canShare = () => !eating() && !busy() && !(s.fling < Infinity)
@@ -131,7 +148,11 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
       return s.mealMore && ready > .4 && !!use()
     }
     if (busy()) {
-      held()
+      if (s.foodLeft) held()
+      else {
+        release()
+        lowerPack()
+      }
       return true
     }
     const id = s.food, { way } = food(id), before = s.mealAge, loop = again[way]
@@ -160,19 +181,14 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
       return true
     }
     if (way === 'pop') {
-      if (passed(swallow.pop) && bag.eatFood(id)) {
-        s.foodLeft--
+      if (passed(swallow.pop) && swallowOne(id)) {
         // The tube stays in the hand for a moment, also when there are more.
         s.foodStays = !bag.portions(id)
         goes++
         pop()
       }
       if (s.mealAge < mealTime.pop) return true
-      const next = finished(id)
-      finishing = true
-      hold(next)
-      finishing = false
-      if (next !== id) s.mealMore = false
+      lowerPack()
       return true
     }
     if (way === 'blow') {
@@ -186,9 +202,8 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     if (way === 'bag' && passed(pinchAt) && softPacket(id)) sound('rustle', s, .18)
     if (way !== 'drink' && passed(way === 'bag' ? .72 : swallow.bite)) sound(crunchy(id) ? 'crunch' : 'munch', s)
     const lumps = id === 'home-tea' ? bag.teaLumps : undefined
-    if (passed(swallow[way]) && bag.eatFood(id)) {
-      s.foodLeft--
-      s.foodStays = !s.foodLeft && staysInHand(id) && !bag.portions(id) && !after(id)
+    if (passed(swallow[way]) && swallowOne(id)) {
+      s.foodStays = !s.foodLeft && staysInHand(id) && nextPack === remainder(id)
       goes++
       tasted(id, lumps)
     }
@@ -199,14 +214,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     if (s.mealAge < mealTime[way]) return true
     // The next one of these comes out of the bag, if there is another.
     if (s.foodLeft) s.mealAge = Infinity
-    else {
-      const next = finished(id)
-      finishing = true
-      hold(next)
-      finishing = false
-      // Holding on does not start on something else.
-      if (next !== id) s.mealMore = false
-    }
+    else lowerPack()
     return true
   }
   // Lean back a little to drink, and nod as a bite comes off.

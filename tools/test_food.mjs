@@ -347,6 +347,41 @@ test('the seal breaks once, before the first mouthful, and glasses arrive open',
   }
 })
 
+test('changing hands after the final bite, sip or pop keeps the empty through a reload', () => {
+  for (const id of ['alenka', 'buratino', popperId]) {
+    const { s, bag, meals, snow, run, saved } = shopper(id)
+    const rest = remainder(id)
+    bag.buyFood(id, 1)
+    snow.takeInHand(id)
+    meals.held()
+    assert.ok(meals.use())
+    run(swallow[food(id).way] - s.mealAge + .05)
+    assert.equal(bag.portions(id), 0)
+    assert.ok(meals.eating())
+    snow.takeInHand('lens')
+    meals.held()
+    run(3)
+    assert.ok(s.lens)
+    assert.equal(bag.portions(rest), 1, id)
+    assert.equal(shopper(id, saved).bag.portions(rest), 1, id)
+  }
+})
+
+test('a swim after the last sip leaves a real bottle in hand, never the spent drink', () => {
+  const { s, bag, meals, snow, run } = shopper('buratino')
+  bag.buyFood('buratino', 1)
+  snow.takeInHand('buratino')
+  meals.held()
+  meals.use()
+  run(swallow.drink + .05)
+  s.swimming = true
+  run(2)
+  s.swimming = false
+  assert.equal(s.food, 'rest-buratino')
+  assert.equal(s.foodLeft, 1)
+  assert.equal(bag.portions(s.food), 1)
+})
+
 test('a flexible packet rustles once per pinch, including repeated bites', () => {
   for (const id of ['chips-crab', 'mishka', 'monpanse', 'sweets-oreo']) {
     const { meals, heard, tasted } = shopper(id)
