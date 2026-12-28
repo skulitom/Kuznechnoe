@@ -1,20 +1,48 @@
 import { Footprints, Box, Map as MapIcon, Sparkles, Hand, ChevronDown, Gamepad2, RotateCcw } from 'lucide'
 import { gesturePicture } from './walkPictures.js'
 import { itemPicture } from './craftMaterials.js'
+import { rodId } from './fishPlan.js'
 import { tr } from './language.js'
+import { ropeId } from './ropePlan.js'
+import { isSled } from './sledPlan.js'
+
+// Use the prompt the player saw. Opening Controls must never search the
+// world again, draw the item or give away a discovery in Tuesday Again.
+export function controlActivity(s, offer, company, tale) {
+  if (s.seat?.cycle) return 'roam'
+  if (s.swimming || s.line && s.line.stage !== 'ready') return 'water'
+  if (s.climb) return 'climb'
+  if (s.ride) return 'winter'
+  const { kind, what } = offer ?? {}
+  if (kind === 'cast' || kind === 'fish') return 'water'
+  if (kind === 'rope' || kind === 'edge' || kind === 'tin') return 'climb'
+  if (kind === 'cycle' || kind === 'bar') return 'roam'
+  if (['help', 'pal', 'belay', 'aidFriend'].includes(kind) || kind === 'strand' && what?.act === 'rescue') return 'company'
+  if (['sled', 'downhill', 'snow', 'lump', 'cleats'].includes(kind) || kind === 'footwear' && offer.subject !== 'bog') return 'winter'
+  if (['animal', 'plant', 'hearth', 'leaf', 'burs'].includes(kind)) return 'wild'
+  if (['cat', 'paw', 'seeds', 'bandage'].includes(kind)) return 'walk'
+  if (['dish', 'tea', 'water', 'flask', 'refill', 'tape', 'ware', 'market', 'lamp', 'bed', 'grandma'].includes(kind) ||
+      kind === 'action' && (what === 'tv' || what === 'computer')) return 'home'
+  if (s.food === rodId) return 'water'
+  if (s.food === ropeId) return 'climb'
+  if (s.hasSnowball || isSled(s.food)) return 'winter'
+  return company ? 'company' : tale ? 'walk' : 'roam'
+}
 
 // One glance per row. Doors, tills and seats have a prompt of their own, and
 // each item says what it does in the inventory.
 const keys = (list) => list.split(' ').map((k) => `<kbd>${k}</kbd>`).join('')
 export function controlSheet({ icon, touch, mode, pad = false, tale = false, mapped = true, activity = 'roam', activePad = false }) {
   const click = tr('ЛКМ', 'Click'), wheel = tr('Колесо', 'Wheel'), space = tr('Пробел', 'Space')
+  const action = hint => '<span data-walk-action>' + hint + '</span>'
+  const interact = action(tr('выполнить действие из подсказки. Зажмите для выбора', 'use the shown action. Hold for other choices'))
   const walk = touch
     ? [
         [tr('Джойстик', 'Stick'), tr('идти, до упора — бежать', 'walk, all the way to run'), 'stick'],
         [tr('Провести пальцем', 'Swipe'), tr('осмотреться', 'look around')],
         [tr('Рюкзак', 'Backpack'), tr('коснитесь или ведите палец к предмету. Значок стопки откроет выбор', 'tap or slide to an item. Tap a stack to see its contents')],
         [tr('Коснуться', 'Tap'), tr('действие предмета, пустой рукой — показать', 'use the item, or point with an empty hand'), 'tap'],
-        [tr('Действие', 'Action'), tr('коснитесь подсказки. Удерживайте для выбора', 'tap the prompt. Hold it for other actions')],
+        [tr('Действие', 'Action'), action(tr('коснитесь подсказки. Удерживайте для выбора', 'tap the prompt. Hold it for other actions'))],
         [tr('Осмотреть', 'Inspect'), tr('ведите пальцем для поворота, разведите два пальца для зума. Лампочка — свет', 'drag to turn, spread two fingers to zoom. Tap the bulb for light')],
         [tr('Бросить', 'Throw'), tr('держите, чтобы бросить дальше', 'hold to throw farther'), 'throw'],
         [tr('Два пальца', 'Pinch'), tr('приблизить', 'zoom')],
@@ -28,7 +56,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         [keys('Shift'), tr('бежать, плыть быстрее', 'run, swim faster')],
         [keys(space), tr('прыгнуть, забраться на уступ или дерево', 'jump, get up on a ledge or a tree')],
         [keys('C'), tr('присесть, в воде нырнуть', 'crouch, dive in water')],
-        [keys('E'), tr('выполнить действие из подсказки. Зажмите для выбора', 'use the shown action. Hold for other choices')],
+        [keys('E'), interact],
         [keys(click), tr('действие предмета, пустой рукой — показать', 'use the item, or point with an empty hand')],
         [keys(tr('ПКМ', 'Right-click')), tr('держите, чтобы бросить дальше', 'hold to throw farther')],
         [keys('1') + '–' + keys('0'), tr('достать или убрать. Зажмите цифру для выбора из стопки', 'draw or stow. Hold a number to choose from its stack')],
@@ -109,7 +137,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         [tr('Правый стик', 'Right stick'), tr('осмотреться, нажать — бинокль или свисток на шее', 'look around, press for binoculars or the equipped whistle')],
         [keys('A'), tr('прыгнуть, забраться на уступ или дерево', 'jump, get up on a ledge or a tree')],
         [keys('B'), tr('присесть, спрыгнуть с дерева, в воде нырнуть', 'crouch, let go of a tree, dive in water')],
-        [keys('X'), tr('выполнить действие из подсказки. Зажмите для выбора', 'use the shown action. Hold for other choices')],
+        [keys('X'), interact],
         [keys('Y'), tr('телефон и текущее время', 'phone and current time')],
         [keys('RT'), tr('действие предмета, пустой рукой — показать', 'use the item, or point with an empty hand')],
         [keys('LT'), tr('держите, чтобы бросить дальше', 'hold to throw farther')],
@@ -125,6 +153,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         [keys('Menu'), tr('меню', 'menu')],
       ]
     : []
+  const hand = activePad && pad ? 'pad' : touch ? 'touch' : 'keys'
   const topics = [
     ['roam', tr('В пути', 'Outdoors'), 'bike', 'bike', [
       touch || pad
@@ -137,11 +166,13 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
     ]],
     ['home', tr('Дома', 'At home'), 'home-tea', 'tap', [
       tr('В магазинах можно купить еду и напитки: посмотрите на полку, потом съешьте или выпейте покупку где угодно.', 'You can buy food and drinks in the shops: look at a shelf, then eat or drink wherever you like.'),
-      tr('Крупу, пельмени, чай и овощи приготовьте на плите в квартире: дом Новостроек, 4. Колбасой и рыбой угостите кошку.', 'Cook grains, pelmeni, tea and vegetables on the stove in the flat at 4 Novostroyek. Share sausage and fish with a cat.'),
+      tr('В квартире на Новостроек, 4 посмотрите на плиту. Если в рюкзаке есть продукты для нескольких блюд, выберите, что приготовить. У чайника можно наполнить термос.',
+        'Face the stove at 4 Novostroyek. If your ingredients make several dishes, choose what to cook. Refill your thermos at the kettle.'),
       tr('В той же квартире работают телевизор и компьютер: порисуйте или сыграйте в «Сапёра».', 'The TV and the computer in the same flat both work: draw a picture or play Minesweeper.'),
-      tale ? tr('Если у прибора пустое гнездо, возьмите подходящую деталь в руку и попробуйте её вставить.',
-        'If a device has an empty socket, hold a matching part and try fitting it.')
-        : tr('Радиодетали валяются у мусорных баков. Некоторые подходят к другим вещам, и вместе получается новый инструмент: возьмите деталь в руку и попробуйте вставить.', 'Radio parts lie about by the bins. Some of them fit other things, and the two become a new tool: hold a part and try to put it in.'),
+      tale ? tr('Посмотрите на магнитофон на столе. Если в рюкзаке есть подходящая деталь, её можно установить на месте.',
+        'Look at the cassette player on the desk. If you have a matching part in your bag, you can fit it there.')
+        : tr('Радиодетали валяются у мусорных баков. Подойдите к магнитофону на столе, чтобы установить подходящую деталь из рюкзака.',
+          'Radio parts lie about by the bins. At the cassette player on the desk you can fit a matching part from your bag.'),
       ...tale ? [] : [
         tr('Всё, что вы сдвинули, положили или построили, останется на месте и в следующий раз. Захотите вернуть всё как было — лягте на кровать в квартире и поспите до утра или выберите «Вернуть всё на места» в меню.', 'Whatever you have moved, put down or built is still there the next time you come. To put everything back, lie down on a bed in the flat and sleep until morning, or choose Put everything back in the menu.'),
         tr('В меню погоды есть «Новый год» с ёлкой и салютом.', 'The season menu has a New Year event with a tree and fireworks.'),
@@ -157,11 +188,13 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
           'Spotted something? Free up a hand to point it out to friends.'),
         tr('Надетые вещи освобождают место в рюкзаке. Нажмите «Эффекты», чтобы увидеть в зеркальце травмы и бонусы снаряжения.',
           'Equipping an item frees up bag space. Select Status effects to see injuries and gear bonuses in the pocket mirror.'),
-        tr('Сначала остановите кровь. Перекус поможет восстановить силы на ходу, а домашний чай или горячее блюдо подействуют дольше.',
-          'Stop the bleeding first. A snack helps you recover as you walk. Tea from home or a cooked meal lasts longer.'),
+        tr('Если идёт кровь, посмотрите под ноги и перевяжите порез. Перекус поможет восстановить силы на ходу. Домашний чай и горячая еда действуют дольше.',
+          'If you are bleeding, look down at your feet to use a dressing. A snack helps you recover as you walk. Tea from home or a cooked meal lasts longer.'),
       ] : [],
-      tr('Кошки, секреты и подсказки к ним — в телефоне.', 'Cats, secrets and their clues are in your phone.'),
-      tr('Купите пакет семечек и насыпьте горсть у магазина или во дворе: слетятся голуби. Стойте спокойно, и их станет больше. Семечки можно и погрызть самому.', 'Buy a packet of sunflower seeds and scatter a handful by a shop or in a courtyard, and the pigeons will come. Stand still and more of them join in. You can eat the seeds yourself, too.'),
+      tr('Кошки и секреты — в телефоне. У кошки можно выбрать угощение из рюкзака. Если оно уже в руке, кошка заметит его сразу.',
+        'Cats and secrets are in your phone. Near a cat you can choose a treat from your bag. A treat in your hand comes first.'),
+      tr('С пакетиком семечек в рюкзаке посмотрите на голубей на земле. Насыпьте горсть и постойте тихо, чтобы слетелись ещё.',
+        'With sunflower seeds in your bag, face pigeons on the ground. Scatter a handful and stand still to draw more of them over.'),
       tr('В настройках можно изменить скорость взгляда, поле зрения, громкость и имя, которое видят друзья. Геймпад тоже работает.', 'Settings change how fast you look around, the field of view, the volume and the name friends see. A gamepad works too.'),
     ]],
     ['wild', tr('В лесу', 'Woods'), 'lisichka', 'jump', [
@@ -171,7 +204,8 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
       tr('В лесу лежат упавшие деревья, валуны и пни: через них можно перешагнуть, залезть на них или присесть отдохнуть. Кое-где дерево упало через ручей, и по нему можно перейти.', 'Fallen trees, boulders and stumps lie in the forest: step over them, climb on top or sit down for a rest. Here and there a tree has fallen across a brook, and you can cross on it.'),
     ]],
     ['water', tr('У воды', 'Fishing'), 'udochka', 'cast', [
-      tr('Удочку продают в «Вулкане» и «Эвересте». На берегу посмотрите на воду и нажмите E, чтобы забросить удочку из кармана. Следите за поплавком: чаще всего клюёт щука. Зимой ловят со льда, лунки уже есть: у пляжа Окунёвки, на пруду у Зелёной улицы и ниже дороги к церкви. Рыбу можно отпустить или поджарить на костре.', 'Vulkan and Everest sell a fishing rod. Face the water or an ice hole and press E to fish with a rod from your pocket. Watch the float: pike are the most common catch. In winter fish through the holes in the ice: off Okunovka beach, on the pond by Zelyonaya Street and below the road to the church. Let the fish go, or roast it over a campfire.'),
+      tr('Удочки продают в «Вулкане» и «Эвересте». Посмотрите на воду или лунку. Удочка может лежать в рюкзаке. Когда поплавок уйдёт под воду, подсекайте. У самого берега можно отпустить и рыбу из рюкзака. Зимой ищите лунки у Окунёвки, на пруду у Зелёной улицы и ниже дороги к церкви.',
+        'Vulkan and Everest sell fishing rods. Face the water or an ice hole with a rod in your bag. Strike when the float goes under. At the water’s edge you can also release a fish from your bag. Winter holes are at Okunovka, the pond by Zelyonaya Street and below the road to the church.'),
       tr('Зайдите в озеро, чтобы поплыть. Зимой по льду можно ходить, но он скользкий.', 'Walk into a lake to swim. In winter you can cross the ice, but it is slippery.'),
     ]],
     ['climb', tr('Высота', 'Climbing'), 'verevka', 'climb', [
@@ -187,13 +221,16 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
     ['winter', tr('Снег', 'Snow'), 'ledyanka', 'crouch', [
       tr('Зимой посмотрите на рыхлый снег у ног, чтобы слепить снежок.', 'In winter, look down at loose snow in a drift to make a snowball.'),
       tr('Из снежка можно скатать ком, а из трёх комов — снеговика. Руки ему сделайте из палок, нос из моркови, глаза из репьёв. Большой ком поднимут только двое.', 'Roll a snowball along the ground until it is big, and stack three of those into a snowman. Use sticks for arms, a carrot for the nose and burs for the eyes. It takes two people to lift a big one.'),
-      tr('Ледянку можно купить в «Вулкане» или найти зимой на горке. Нажмите, чтобы сесть, и ещё раз, чтобы оттолкнуться: ' + (touch ? 'стик в сторону — поворачивать, назад — тормозить' : 'A и D — поворачивать, S — тормозить') + '. Подойдите сзади к другу, чтобы прицепиться паровозиком или разогнать его. А где-то на окраине прячутся настоящие санки.', 'Vulkan sells a snow slider, and in winter some lie on the hills. ' + (touch ? 'Tap to sit down and tap again to push off: steer with the stick and pull it back to brake' : 'Click to sit down and click again to push off: A and D steer, S brakes') + '. Walk up behind a friend to hold on in a train or to give them a push. And somewhere on the edge of town a real sled is waiting to be found.'),
+      tr('Ледянку можно купить в «Вулкане» или найти на горке. Остановитесь и посмотрите вниз по склону, чтобы сесть. Оттолкнитесь, когда будете готовы. ' +
+        (hand === 'keys' ? 'A и D — поворачивать, S — тормозить.' : 'Стик в сторону — поворачивать, назад — тормозить.') + ' Сзади можно прицепиться к другу или подтолкнуть его.',
+        'Buy a snow slider at Vulkan or find one on a hill. Stand still and look downhill to sit down. Push off when ready. ' +
+        (hand === 'keys' ? 'A and D steer, S brakes.' : 'Steer with the stick and pull back to brake.') + ' Walk up behind a friend to join a train or give them a push.'),
     ]],
     ['company', tr('Друзья', 'Friends'), 'sparklers', 'throw', [
       tr('Кнопка «Вместе» приглашает на прогулку до трёх друзей.', 'Together invites up to three friends on your walk.'),
       tr('Всё, что в руке, можно бросить другу: он поднимет.', 'Whatever is in your hand can be thrown to a friend, who can pick it up.'),
-      tr('Посмотри на друга и ' + (touch ? 'коснись «Отдать»' : 'нажми E') + ', чтобы передать предмет в руке. В инвентаре выбери «Передать»' + (tale ? ' или нажми на баланс, чтобы передать рубли.' : '.'),
-        'Face a friend and ' + (touch ? 'tap Give' : 'press E') + ' to hand over what you’re holding. In your inventory, choose Give on an item' + (tale ? ' or tap your balance to give roubles.' : '.')),
+      tr('Посмотрите на друга, чтобы передать предмет из руки или угостить чаем из термоса в рюкзаке. В инвентаре выберите «Передать»' + (tale ? ' или нажмите на баланс, чтобы передать рубли.' : '.'),
+        'Face a friend to hand over what you’re holding or share tea from a packed thermos. In Inventory, choose Give on an item' + (tale ? ' or tap your balance to give roubles.' : '.')),
       tr('Друг не может залезть на последний уступ? Посмотрите на него сверху и подайте руку.', 'A friend can’t get up the last ledge? Look down at them from the top and give them a hand.'),
       tr('С верхней страховкой не страшно сорваться. Повесьте верёвку, встаньте в шаге от неё и возьмите её в руки, а друг внизу привяжется и полезет по ней.', 'With a rope from above a fall is nothing to fear. Hang one up, stand a pace beside it and take hold of it. Then a friend ties in below and climbs up on it.'),
       tr('Ракеты, огни, петарды и хлопушки бесплатно лежат на втором этаже «Солнышка».', 'Rockets, sparklers, firecrackers and party poppers are free upstairs at Solnishko.'),
@@ -203,7 +240,6 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
     ]],
   ]
   // Each button shows one short action. Keep the full reference below it.
-  const hand = activePad && pad ? 'pad' : touch ? 'touch' : 'keys'
   const moves = {
     bike: [tr('Педали', 'Pedal'), 'W', tr('Стик вперёд', 'Stick up')],
     walk: [tr('Идти', 'Walk'), 'WASD', tr('Стик', 'Stick')],
@@ -253,8 +289,15 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
   return `<h2>${tr('Управление', 'Controls')}</h2><div class="sheet">${sheet.join('')}</div>`
 }
 
-export function controlDemos(modal) {
+export function controlDemos(modal, example) {
   const sheet = modal.querySelector('.sheet')
+  // Action labels can contain another player's name. Keep them plain text.
+  if (example?.label) for (const row of sheet.querySelectorAll('[data-walk-action]')) {
+    const verb = document.createElement('b')
+    verb.textContent = example.label
+    row.replaceChildren(verb)
+    if (example.more) row.append(tr(' · зажмите для выбора', ' · hold for other choices'))
+  }
   sheet.onclick = event => {
     const button = event.target.closest('[data-activity], .controlDemo')
     if (!button) return

@@ -84,6 +84,13 @@ def exercise(p):
         hold_touch(p)
         p.locator('#dismiss').tap()
     else:
+        p.locator('#shopDoor > small:visible').wait_for()
+        p.keyboard.press('F1')
+        assert p.locator('[data-walk-action]').first.inner_text() == 'Fill flask · hold for other choices'
+        p.locator('#dialog summary').filter(has_text='Things to try').click()
+        assert p.locator('#tips-home').is_visible()
+        p.keyboard.press('Escape')
+        assert state(p)['water']['sink'] and not state(p)['flask']
         choose(p)
         p.keyboard.press('Escape')
     until(p, '!s.flask')

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { places } from '../src/places.js'
-import { controlSheet } from '../src/controls.js'
+import { controlActivity, controlSheet } from '../src/controls.js'
 import { plugged } from '../src/gamepad.js'
 import { toggleLanguage } from '../src/language.js'
 
@@ -18,6 +18,25 @@ test('a tip stops once it is learned and is remembered on the next visit', () =>
   learn('fuse')
   assert(learned('swim') && learned('fuse', 2))
   assert.deepEqual(JSON.parse(store.get('kuznechnoe.hints.v1')), { walk: 1, fuse: 2, swim: 1 })
+})
+
+test('Things to try follows the visible action before a spare item or a general topic', () => {
+  const s = { food: 'udochka', line: { stage: 'ready' } }
+  for (const [kind, activity] of Object.entries({
+    cycle: 'roam', rope: 'climb', cast: 'water', fish: 'water', water: 'home',
+    flask: 'home', dish: 'home', tape: 'home', hearth: 'wild', leaf: 'wild',
+    pal: 'company', cat: 'walk', bandage: 'walk', downhill: 'winter', cleats: 'winter',
+  })) assert.equal(controlActivity(s, { kind }, true, true), activity, kind)
+  assert.equal(controlActivity({}, { kind: 'strand', what: { act: 'rescue' } }), 'company')
+  assert.equal(controlActivity({ climb: true }, { kind: 'leaf' }), 'climb')
+  assert.equal(controlActivity({ ride: {} }, { kind: 'cat' }), 'winter')
+  assert.equal(controlActivity({ seat: { cycle: {} } }, { kind: 'pal' }), 'roam')
+  assert.equal(controlActivity({ line: { stage: 'playing' } }, { kind: 'pal' }), 'water')
+  assert.equal(controlActivity(s), 'water')
+  assert.equal(controlActivity({ food: 'verevka' }), 'climb')
+  assert.equal(controlActivity({}, undefined, true, true), 'company')
+  assert.equal(controlActivity({}, undefined, false, true), 'walk')
+  assert.equal(controlActivity({}), 'roam')
 })
 
 test('phones never hear about keys', () => {

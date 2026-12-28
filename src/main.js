@@ -412,7 +412,7 @@ import { english, toggleLanguage, t, tr, nameOf, labelOf, streetName } from './l
 import { places } from './places.js'
 import { sources, sphereViewer } from './photos.js'
 import { makeGallery } from './gallery.js'
-import { controlDemos, controlSheet } from './controls.js'
+import { controlActivity, controlDemos, controlSheet } from './controls.js'
 import { learn, learned } from './hints.js'
 import { badgeLine, foundLine, lessons, lineUp } from './lessons.js'
 import { mistiness } from './groundMist.js'
@@ -896,11 +896,13 @@ function readDialogue() {
   dialoguePanel(modal, walkDialog, icon(MessagesSquare, 23), recent)
 }
 function help() {
-  const activity = s.seat?.cycle ? 'roam' : s.swimming || s.food === rodId ? 'water' : s.climb ? 'climb' :
-    s.ride || s.hasSnowball ? 'winter' : friends?.others.length ? 'company' : story() ? 'walk' : 'roam'
+  const button = el('shopDoor')
+  const here = s.mode === 'walk' && !button.hidden && prompt.shown
+  const example = here && { label: button.querySelector('span').textContent, more: here.more }
+  const activity = controlActivity(s, here, friends?.others.length, story())
   walkDialog(controlSheet({ icon, touch: !finePointer(), mode: s.mode, pad: plugged(), activePad: padded, activity,
     tale: onFoot(), mapped: canMap() }), 'controls')
-  controlDemos(modal)
+  controlDemos(modal, example)
 }
 const gallery = makeGallery({ dialog, btn, el })
 function pageLanguage() {
