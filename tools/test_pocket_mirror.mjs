@@ -84,6 +84,8 @@ test('temporary benefits show only while active, even with protective gear equip
   assert.deepEqual(effectNames(view()), [])
   aid.taste('thermos')
   assert.deepEqual(effectNames(view()), ['Walking recovery · 60 HP', 'Warmed up'])
+  assert.match(view(), /Bleeding pauses recovery/)
+  assert.doesNotMatch(view(), /expires at dawn|midnight/i)
   aid.step(60)
   assert.deepEqual(effectNames(view()), ['Walking recovery · 60 HP'])
 })

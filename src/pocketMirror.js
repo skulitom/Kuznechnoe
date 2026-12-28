@@ -424,8 +424,8 @@ export function pocketMirror({ s, bag, aid, icon, slot, used, items = carried(s,
     : minimum ? tr('Сейчас нужно', 'Needed here') + ' · ' + (exposure === 'cold' ? coldLabel : heatLabel) + ' ' + minimum
     : tr('Комфортная температура.', 'Comfortable temperature.')
   if (h?.foodRecovery) temporary.unshift([Heart, tr('Восстановление на ходу', 'Walking recovery') + ' · ' + h.foodRecovery + tr(' ед. здоровья', ' HP'),
-    tr('Еда пополняет запас. При кровотечении расход приостановлен. Остаток списывается утром.',
-      'Food tops up the reserve. Bleeding pauses recovery. Unused credit expires at dawn.')])
+    tr('Сытное блюдо заменяет меньший запас. При кровотечении восстановление приостановлено.',
+      'A heartier meal replaces a smaller reserve. Bleeding pauses recovery.')])
   for (const { id, shape, benefit } of timedSigns) {
     const seconds = h?.effects?.[id]
     if (!seconds) continue

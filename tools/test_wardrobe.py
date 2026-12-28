@@ -34,6 +34,7 @@ def shop(p):
     buy = wardrobe(p)
     assert '50,000 ₽' in buy.inner_text()
     assert 'Cold +2 · Heat −2' in p.inner_text('.fittingDetail')
+    assert 'wardrobe' in p.inner_text('.fittingDetail') and 'midnight' not in p.inner_text('.fittingDetail')
     p.click('[data-garment=teal]')
     assert '12,500 ₽' in buy.inner_text()
     assert state(p)['phone']['roubles'] == 68750
@@ -54,6 +55,7 @@ def shop(p):
     assert after['cold'] == before['cold'] + 3 and after['heat'] == before['heat'] - 2
     p.click('[data-garment=hoodieOrange]')
     assert buy.is_disabled() and '12,500 ₽' in p.inner_text('.fittingDetail')
+    assert 'empties' not in p.inner_text('.fittingDetail')
     p.keyboard.press('Escape')
     p.keyboard.press('i')
     p.wait_for_selector('.inventoryMirror .equipmentPortrait')

@@ -85,11 +85,12 @@ export function fittingRoom({ root, s, bag, slot, icon, reduced, garment, gearCh
     const available = canChangeShoes(s)
     const room = roomToDress(s, bag, part, item.id ?? selected)
     note.textContent = !available ? tr('Переоденься, стоя на земле.', 'Stand on the ground to change clothes.')
-      : short ? tr(`Не хватает ${short}. Ищи купюры или сдавай пустую тару.`,
-        `You need ${short} more. Find banknotes or recycle empties.`)
+      : short ? tr(`Не хватает ${short}.`, `You need ${short} more.`) +
+        (bag.knows('bin') ? tr(' За пустую тару в баках платят.', ' The bins pay for empties.') :
+          bag.craftGrade('ledger') === 2 ? tr(' У станции принимают тару.', ' The station grocery takes empties.') : '')
       : !room ? tr('Освободи место в карманах для снятой вещи.', 'Free a pocket for the clothes you’re taking off.')
       : s.canvas && part === 'top' ? tr('Верх виден без брезентовой куртки. Сними её в инвентаре.', 'Your canvas jacket covers this top. Take it off in Inventory.')
-      : buy ? tr('Купленная одежда останется у тебя после полуночи.', 'You keep purchased clothes after midnight.')
+      : buy ? tr('Покупка останется в твоём гардеробе.', 'A permanent addition to your wardrobe.')
       : on ? tr('Выбери другую вещь, чтобы примерить её.', 'Select another piece to try it on.')
       : tr('Переодеться можно в инвентаре.', 'You can change clothes in Inventory.')
     action.disabled = on || !available || !room || !!short
