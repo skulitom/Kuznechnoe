@@ -65,12 +65,15 @@ const fields = { season: 'season', weather: 'sky', timeOfDay: 'time', event: 'ev
 const own = key => prefix + (key in fields ? ownName(key) : key)
 
 export function readPreference(key, browser = window) {
+  const name = own(key)
+  // A full store can still return the value from before a failed write.
+  // The tab copy holds the choice this player actually made.
   try {
-    const value = browser.localStorage.getItem(own(key))
+    const value = browser.sessionStorage.getItem(name)
     if (value !== null) return value
   } catch { /* Storage may be blocked. */ }
   try {
-    return browser.sessionStorage.getItem(own(key))
+    return browser.localStorage.getItem(name)
   } catch { return null }
 }
 
@@ -101,17 +104,17 @@ export function loadPreferences(browser = window) {
 // Only call for explicit menu choices. Never save another player's settings,
 // a link preview, or the markers temporarily shown by a search.
 export function savePreference(key, value, browser = window) {
+  const name = own(key)
   const text = key === 'season' ? seasonIds[value] : String(value)
   let saved = false
   try {
-    browser.localStorage.setItem(own(key), text)
+    browser.localStorage.setItem(name, text)
     saved = true
   } catch { /* Fall back to the tab if persistent storage is unavailable. */ }
-  if (!saved || browser.location.protocol === 'file:') {
-    try {
-      browser.sessionStorage.setItem(own(key), text)
-    } catch { /* Settings still work in memory. */ }
-  }
+  try {
+    if (!saved || browser.location.protocol === 'file:') browser.sessionStorage.setItem(name, text)
+    else browser.sessionStorage.removeItem(name)
+  } catch { /* Settings still work in memory. */ }
 
   // A stale query parameter would win again on refresh. Keep the walk
   // coordinates and unrelated parameters without adding a history entry.

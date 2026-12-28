@@ -13,7 +13,7 @@ import { stairPoint, halfWidth } from '../src/stairPlan.js'
 import { flatDepth } from '../src/flatPlan.js'
 import { shopPoint } from '../src/shopPlan.js'
 import { bogLake } from '../src/volkovskoye.js'
-import { events, periods, skies, readConditions, shareConditions, loadPreferences, savePreference } from '../src/conditions.js'
+import { events, periods, skies, readConditions, shareConditions, loadPreferences, readPreference, savePreference } from '../src/conditions.js'
 import { atmosphere, lightScene } from '../src/atmosphere.js'
 import { rocketStand } from '../src/sunPlan.js'
 import { readTown } from './townData.mjs'
@@ -147,7 +147,7 @@ test('copied walks reproduce all 192 environments regardless of the recipient’
 function settingsBrowser() {
   const store = () => {
     const data = new Map()
-    return { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)) }
+    return { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)), removeItem: key => data.delete(key) }
   }
   const location = new URL('https://example.test/Kuznechnoe/?other=1#walk=1,2,3')
   const history = { replaceState(_, title, url) { location.href = url.href } }
@@ -173,6 +173,29 @@ test('only explicit choices are remembered and editing a shared view survives re
   assert.deepEqual(loadPreferences(browser), { ...personal, weather: 'mist' })
   for (const [key, value] of Object.entries(start)) savePreference(key, value, browser)
   assert.deepEqual(loadPreferences(browser), start)
+})
+
+test('a failed settings write keeps the newer choice in this tab until the next successful save', () => {
+  const browser = settingsBrowser(), other = { ...settingsBrowser(), localStorage: browser.localStorage }
+  const before = { nature: 'on', labels: true, resolution: 1, name: 'A' }
+  const chosen = { nature: 'off', labels: false, resolution: .6, name: 'Valentina' }
+  for (const [key, value] of Object.entries(before)) savePreference(key, value, browser)
+  const write = browser.localStorage.setItem
+  browser.localStorage.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') }
+  for (const [key, value] of Object.entries(chosen)) {
+    savePreference(key, value, browser)
+    assert.equal(readPreference(key, browser), String(value))
+    assert.equal(readPreference(key, other), String(before[key]))
+  }
+  assert.equal(loadPreferences(browser).labels, false)
+  browser.localStorage.setItem = write
+  for (const [key, value] of Object.entries(before)) {
+    savePreference(key, value, browser)
+    assert.equal(readPreference(key, browser), String(value))
+    assert.equal(browser.sessionStorage.getItem('kuznechnoe.' + key), null)
+    savePreference(key, chosen[key], other)
+    assert.equal(readPreference(key, browser), String(chosen[key]))
+  }
 })
 
 test('invalid preferences, disabled storage and standalone tab recovery are safe', () => {
