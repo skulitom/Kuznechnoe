@@ -60,8 +60,9 @@ function liquidMaterial(color, opacity, uniforms, side) {
       ${froth}`).replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
       ${top ? `
       normal = normalize(vRise);
-      diffuseColor.rgb = mix(diffuseColor.rgb * 1.3 + .012, head, step(.0005, foam));
-      diffuseColor.a = foam > .0005 ? 1. : min(1., diffuseColor.a * 1.05);` : `
+      float cover = smoothstep(0., .002, foam);
+      diffuseColor.rgb = mix(diffuseColor.rgb * 1.3 + .012, head, cover);
+      diffuseColor.a = mix(min(1., diffuseColor.a * 1.05), 1., cover);` : `
       // Less of it to look through towards the sides, and a bright line where
       // it climbs the glass.
       float facing = abs(dot(normal, normalize(vViewPosition)));
@@ -143,7 +144,7 @@ export function drinkIn(key, { outline, wall = .0022, brim = outline.at(-1)[0], 
   top.renderOrder = 1
   body.renderOrder = 2
   group.add(top, body)
-  let share = 1, known
+  let share = 1, known, swell = 0
   top.onBeforeRender = () => {
     if (fizzy) uniforms.fizz.value = flow.still ? 0 : flow.time
     world.setFromMatrixPosition(top.matrixWorld)
@@ -154,12 +155,17 @@ export function drinkIn(key, { outline, wall = .0022, brim = outline.at(-1)[0], 
     rise.set(x, 1, z).applyMatrix3(turn.setFromMatrix4(top.matrixWorld).transpose()).normalize()
     if (known === share && rise.distanceToSquared(level) < 1e-8) return
     known = share
-    level.set(rise.x, rise.y, rise.z, surface(share, rise.y))
+    level.set(rise.x, rise.y, rise.z, surface(share, rise.y) + swell * Math.max(0, rise.y))
   }
-  function set(left) {
+  function set(left, froth = 0) {
     share = left
     top.visible = body.visible = left > .002
-    uniforms.foam.value = foam * (.25 + .75 * left)
+    // As pressure escapes, a light head forms in the neck and subsides.
+    // Move the visible surface without changing how much is in the vessel.
+    const head = fizzy && left === 1 && !flow.still ? froth * Math.min(.008, .4 * (brim - full)) : 0
+    if (swell !== head * .55) known = null
+    swell = head * .55
+    uniforms.foam.value = foam * (.25 + .75 * left) + head
     uniforms.film.value = left < 1 ? film : 0
     if (!top.visible) {
       level.set(0, 1, 0, -1)

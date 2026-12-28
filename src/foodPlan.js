@@ -310,6 +310,10 @@ const soft = new Set(Object.values(classics).flatMap(items =>
   Object.keys(items).filter(id => packs[items[id][3]]?.shape === 'pillow')))
 export const softPacket = id => soft.has(id) || /^(chips-|snack-|hanging-|korochki$)/.test(id)
 
+// The same sealed bottles hiss and foam when opened.
+export const fizzy = new Set(['buratino', 'kremsoda', 'sayany', 'pepsi', 'dushes', 'baikal', 'tarhun', 'chernoburatino', 'borjomi', 'ess4', 'ess17', 'narzan', 'nikola', 'ochakovo'])
+
+
 const capital = text => text.replace(/^[«]?\p{L}/u, first => first.toUpperCase())
 const foods = new Map(menu.trim().split('\n').map(line => {
   const [id, russian, english, meal, price] = line.split(' | '), [name, accusative = name] = russian.split('/'), [way, portions] = meal.split(' ')
@@ -448,7 +452,8 @@ export function mealPose(way, age, round = 0) {
   if (age < 0) {
     // The other hand comes to the top of the pack, turns or tears it, and goes.
     const p = age + openTime
-    return { ...still, reach: ease(p, 0, .26) * (1 - ease(p, .5, openTime)), twist: ease(p, sealGrip, .48), open: p > sealBreak }
+    return { ...still, reach: ease(p, 0, .26) * (1 - ease(p, .5, openTime)), twist: ease(p, sealGrip, .48), open: p > sealBreak,
+      froth: way === 'drink' ? pulse(p, sealGrip, sealBreak + .045, openTime) : 0 }
   }
   if (way === 'drink') return { ...still, raise: ease(age, 0, .45) * (1 - ease(age, 1.36, mealTime.drink)), tug: pulse(age, .62, .72, .86) + pulse(age, .98, 1.08, 1.22) }
   if (way === 'bite') {

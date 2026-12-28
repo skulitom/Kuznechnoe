@@ -1717,7 +1717,8 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
             meals[p.food].userData.animate?.(p.eating && !reduced ? clock : Infinity)
             if (way === 'strand') meals[p.food].userData.item.userData.setActive(!!p.cast, p.cast?.[4], reduced)
             if (way === 'dial') meals[p.food].userData.item.userData.setSlots(p.dial)
-            meals[p.food].userData.show(food(p.food).way === 'drink' ? poured : p.left, p.eating && meal.open, (p.toast ?? 0) / 20)
+            if (way === 'drink') meals[p.food].userData.show(poured, p.eating && meal.open, meal.froth)
+            else meals[p.food].userData.show(p.left, p.eating && meal.open, (p.toast ?? 0) / 20)
             if (p.food === 'flask-tea') teaSteam(meals[p.food], reduced ? 0 : .53 * Math.min(1, poured) * (1 - meal.raise))
           }
           puffed = p.blowing ? puffed + dt : 0

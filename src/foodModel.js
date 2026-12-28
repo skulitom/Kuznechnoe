@@ -11,7 +11,7 @@ import { sweets } from './sweetModel.js'
 import { produce } from './produceModel.js'
 import { bakedGood } from './bakeryModel.js'
 import { dishModel, inTins, openTin } from './dishModel.js'
-import { food, glasses, pinchAt, plated, sealBreak, openTime, softPacket } from './foodPlan.js'
+import { fizzy, food, glasses, pinchAt, plated, sealBreak, openTime, softPacket } from './foodPlan.js'
 import { foil, gloss, merge, milky, oval, paperBack, part, plain, smeared, solid, swatch } from './foodParts.js'
 import { cap, seal, spout, spread, tinLining, tinTop, tubPrint } from './packageDetails.js'
 import { arrange, deliRoll, foldedPack, milkCarton, outside, sweetTin } from './packetModel.js'
@@ -327,7 +327,7 @@ export const drinks = {
 const fullTo = { glass: .865, pet: .9, milk: .9, soda: .774 }
 function drinkFor(id, shape, [w, h]) {
   const [, color, opacity, film] = drinks[id], outline = shape === 'soda' ? sodaOutline.map(([y, r]) => [y * h, r]) : outlines[shape].map(([y, r]) => [y * h, r * w])
-  return drinkIn(shape, { outline, brim: shape === 'soda' ? h * .95 : h, full: h * fullTo[shape], color, opacity, film, fizzy: shape !== 'milk' && id !== 'shipovnik' })
+  return drinkIn(shape, { outline, brim: shape === 'soda' ? h * .95 : h, full: h * fullTo[shape], color, opacity, film, fizzy: fizzy.has(id) })
 }
 // A paper label is as wide as its print, so it leaves the back of the bottle
 // to be seen through. It is turned a little to show the drink beside it.
@@ -438,9 +438,9 @@ export function foodModel(id) {
     if (shape === 'soda') rim.y -= .045 * h
     lips.copy(closure?.at ?? rim)
     return {
-      group, hold, lips, closure, show(left, open) {
+      group, hold, lips, closure, show(left, open, froth) {
         lips.copy(!open && closure ? closure.at : rim)
-        seen?.set(left / portions)
+        seen?.set(left / portions, froth)
         if (lid) lid.visible = !open
         if (inside) {
           const [layer] = inside.children, up = .08 + .84 * left / portions

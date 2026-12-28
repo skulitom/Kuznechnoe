@@ -12,7 +12,7 @@ import { gastronom } from '../src/gastronomPlan.js'
 import { foodModel } from '../src/foodModel.js'
 import { isSkewer } from '../src/firePlan.js'
 import { fishIds, isFish, rodId } from '../src/fishPlan.js'
-import { again, count, dishIds, edible, fireIds, food, foodIds, fromFire, isDish, isFood, isRest, keeps, left, mealPose, mealTime, openTime, pinchAt, remainder, remains, roomFor, sealed, swallow } from '../src/foodPlan.js'
+import { again, count, dishIds, edible, fireIds, food, foodIds, fromFire, isDish, isFood, isRest, keeps, left, mealPose, mealTime, openTime, pinchAt, remainder, remains, roomFor, sealed, sealGrip, swallow } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { play } from '../src/gameMode.js'
 import { forageSounds } from '../src/forageSound.js'
@@ -789,7 +789,7 @@ test('the juice spout stays on the carton and the condensed milk tin empties', (
 test('bubbles rise in carbonated drinks and stay still with reduced motion', t => {
   const saved = { ...flow }
   t.after(() => Object.assign(flow, saved))
-  for (const id of ['gazirovka', 'kruzhka', 'kremsoda', 'home-tea', 'steklo']) {
+  for (const id of ['gazirovka', 'kruzhka', 'kremsoda', 'home-tea', 'steklo', 'polustrovo', 'istochnik']) {
     const m = foodModel(id)
     m.show(food(id).portions, false)
     let surface
@@ -803,6 +803,36 @@ test('bubbles rise in carbonated drinks and stay still with reduced motion', t =
       surface.onBeforeRender()
       assert.equal(shader.uniforms.fizz.value, sparkling ? still ? 0 : 21 : -1, id)
     }
+  }
+})
+
+test('only a fresh carbonated bottle foams at the twist and settles before the first sip', t => {
+  const saved = { ...flow }
+  t.after(() => Object.assign(flow, saved))
+  for (const id of ['buratino', 'tarhun', 'nikola', 'istochnik', 'steklo']) {
+    const camera = new T.PerspectiveCamera(60, 1.7, .1, 100)
+    const draw = carryView(camera, new T.Mesh()), count = food(id).portions, shader = { uniforms: {}, vertexShader: '', fragmentShader: '' }
+    const display = (age, left, still) => draw({ food: id, foodLeft: left, mealAge: age, fling: Infinity },
+      { lift: 1, release: 9 }, true, 0, still)
+    display(Infinity, count, false)
+    let surface
+    camera.children[0].traverseVisible(o => { if (o.isMesh && o.onBeforeRender !== T.Object3D.prototype.onBeforeRender) surface = o })
+    surface.material.onBeforeCompile(shader)
+    const sample = (age, left = count, still = false) => {
+      flow.still = still
+      display(age, left, still)
+      surface.onBeforeRender()
+      return { foam: shader.uniforms.foam.value, level: shader.uniforms.level.value.w }
+    }
+    const low = sample(sealGrip - openTime)
+    assert.equal(low.foam, 0)
+    const high = sample(-.25), sparkling = !['istochnik', 'steklo'].includes(id)
+    assert.equal(high.foam > .003, sparkling, id)
+    assert.equal(high.level > low.level, sparkling, id)
+    assert.deepEqual(sample(0), low)
+    assert.equal(sample(-.25, count - 1).foam, 0)
+    assert.deepEqual(sample(-.25, count, true), low)
+    assert.deepEqual(sample(Infinity), low)
   }
 })
 

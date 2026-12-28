@@ -336,9 +336,9 @@ export function foodHand(id) {
     if (rim) show(portions, false)
     about.level = plate && plated(id)
   }
-  if (!['skewer', 'grip', 'pinch', 'rod', 'fish', 'cord', 'handle', 'coil', 'bar'].includes(kind)) about.show = (left = portions, eating = false) => {
+  if (!['skewer', 'grip', 'pinch', 'rod', 'fish', 'cord', 'handle', 'coil', 'bar'].includes(kind)) about.show = (left = portions, eating = false, froth) => {
     // The cup goes back on the flask between drinks.
-    show(left, eating || (id !== 'thermos' && left < portions))
+    show(left, eating || (id !== 'thermos' && left < portions), froth)
     model.visible = left > 0 || way !== 'bite'
   }
   // Food on a stick stands in the hand like a bottle, a whistle lies across it.
@@ -1163,12 +1163,13 @@ export function carryView(camera, ball) {
     } else if (meal) {
       const { kind, way, lips, closure, show, piece, pick, crumb, portions } = meals[meal].userData, age = s.mealAge ?? Infinity
       const eating = age < mealTime[way], now = reduced || !eating ? Infinity : age, jaw = eating ? .008 * Math.sin(15 * age) : 0
-      const { raise, tug, chew, dip, carry, away, piece: held, reach, twist, open } = mealPose(way, now, s.mealRound)
+      const { raise, tug, chew, dip, carry, away, piece: held, reach, twist, open, froth } = mealPose(way, now, s.mealRound)
       const long = way === 'rocket', size = h * Math.min(long ? 2.15 : 2.45, camera.aspect * (long ? 2.6 : 3.1)), flat = kind === 'plate', side = kind !== 'wrap', wide = Math.min(1, camera.aspect), level = plated(meal) && flat, even = Math.max(.12, Math.min(.85, .14 + .8 * (s.pitch || 0)))
       meals[meal].userData.animate?.(now)
       if (way === 'strand') meals[meal].userData.item.userData.setActive(!!s.cast, s.cast?.[4], reduced, s.quarryPulse)
       if (way === 'dial') meals[meal].userData.item.userData.setSlots(s.dial)
-      show(way === 'drink' ? remains(s.foodLeft, age) : s.foodLeft, eating && open, s.toasts?.[meal])
+      if (way === 'drink') show(remains(s.foodLeft, age), eating && open, froth)
+      else show(s.foodLeft, eating && open, s.toasts?.[meal])
       // The last wisps fade as the rim comes up to the eye.
       if (meal === 'flask-tea') teaSteam(meals[meal], reduced ? 0 : .53 * Math.min(1, s.foodLeft) * (1 - raise))
       // The empty bottle or packet goes down before the next one comes up.
