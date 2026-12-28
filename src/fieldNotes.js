@@ -60,9 +60,10 @@ function observed(s, bag, keep) {
   note(knows('posted') || ['posted', 'copy'].includes(bag.claimStage), 'bin', 'posted', ['Ответный стук', 'A knock back'],
     ['Конверт упал на дно. Отозвался другой бак.', 'The envelope hit the bottom. A different bin answered.'])
   note(knows('duplicate') || bag.claimStage === 'copy', 'bin', 'duplicate', ['Второй экземпляр', 'Duplicate'],
-    bag.hasPaper?.('duplicate') && !bag.paperSeen?.('duplicate', true)
-      ? ['Моя метка и чей-то след лапы на сгибе.', 'My mark and somebody’s paw print on the fold.']
-      : ['Та же метка. Бак скопировал конверт и бесплатно дорисовал телевизор.', 'Same mark. The bin copied the envelope and threw in a sketch of a TV for free.'])
+    ['Моя метка и чей-то след лапы на сгибе.', 'My mark and somebody’s paw print on the fold.'])
+  note(bag.paperSeen?.('duplicate', true), 'bin', 'cat-sketch', ['На обороте', 'On the back'],
+    ['Кот на телевизоре у «Солнышка». Бак скопировал мой конверт и бесплатно дорисовал кота.',
+      'A cat on the TV by Solnishko. The bin copied my envelope and threw in the cat for free.'])
   note(knows('tuned'), 'bin', 'tuned', ['Пустая строка', 'Blank line'],
     ['Нашёл на телевизоре свой знак. На экране принтер. В графе «Обратный адрес» пусто.',
       'Tuned the TV to my mark. A printer on the screen. The return address was blank.'])

@@ -14,7 +14,7 @@ export const knownActions = [
 
 // The phone stores keys, never translated strings.
 export const archiveIds = [
-  ...knownActions, 'window', 'cups', 'thread', 'reverse', 'coach-print', 'coach-pair', 'granite-proof',
+  ...knownActions, 'cat-sketch', 'window', 'cups', 'thread', 'reverse', 'coach-print', 'coach-pair', 'granite-proof',
   'loop-wire', 'loop-pin', 'loop-coil', 'same-date', 'slow-hand', 'slow-hand-2', 'receipt', 'class-list', 'brass', 'paths', 'summit', 'stamp-watch', 'stamp-karta', 'stamp-pogoda',
   'post-night', 'post-express', 'post-match', 'luggage', 'clock-slot',
   'dispatch', 'rock', 'pulse', 'circuit', 'print', 'counterfoil', 'carbon-copy', 'wagon-stamp', 'range', 'cushion', 'lining', 'cold-ticket', 'heat-ticket', 'balance', ...loopNoteIds,

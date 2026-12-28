@@ -1,13 +1,29 @@
 import './inspectToken.css'
 import { tr } from './language.js'
+import { claimStamp } from './claimPaper.js'
+import { readerTracks } from './readerTracks.js'
 
 const tag = 'M14 61L62 10H160L209 61V187L165 232H56L14 187Z M111 32a11 11 0 1 0 .01 0'
 const slot = 'M47 88h127v92l-22 22H69l-22-22Z'
 const hammer = 'M-5 42L-4-27H-26L-20-44H17L35-34L12-27H5L4 42Z'
 const ear = 'M-14 18C-34-2-17-32 6-27C27-23 31 1 13 12C2 19 10 28-6 27C-12 26-14 22-14 18ZM-12 2C-18-14 0-24 10-14Q22-5 6 4L0 14M-9 11C-13 6-6 3-8-1'
 
+function foil(mark) {
+  const traces = []
+  readerTracks((points, r) => {
+    traces.push(`<polyline points="${points.join(' ')}"/>
+      <circle cx="${points.at(-2)}" cy="${points.at(-1)}" r="${r}" fill="#254840"/>`)
+  })
+  const ink = claimStamp(mark, 78, 168, .28)
+  return `<g class="tagFoil">
+    <g transform="translate(101 182) scale(.54 -.54)" stroke="#fbd37c" fill="none"
+        stroke-linejoin="round" stroke-linecap="round" stroke-width="2.3">${traces.join('')}</g>
+    ${ink ? `<circle cx="78" cy="168" r="10.3" fill="#f1d481"/>${ink}` : ''}
+  </g>`
+}
+
 // Two sides of one solid tag. The cover slides up to the brass stop.
-function brass(reverse) {
+function brass(reverse, mark) {
   const name = reverse ? 'inside' : 'outside'
   const sides = `<path fill="url(#brass-${name})" fill-rule="evenodd" stroke="#ffefb7" stroke-width="1.7" d="${tag}"/>
     <path d="M21 65L65 17H157L202 65V184L162 225H59L21 184Z" stroke="#6c3a1b" stroke-width="2.1" fill="none"/>
@@ -17,7 +33,7 @@ function brass(reverse) {
   const rivets = [41, 181].flatMap(x => [73, 178].map(y => `<g transform="translate(${x} ${y})">
     <circle cy="2" r="4" fill="#fff5c3"/><circle r="4" fill="#774122"/>
     <path d="M-2 2L2-2" stroke="#e7b169" stroke-width="1.7"/></g>`)).join('')
-  const pins = [66, 153].flatMap(x => [105, 120, 135, 150, 165].map(y =>
+  const pins = [59, 157].flatMap(x => [105, 120, 135, 150, 165].map(y =>
     `<path fill="#f5d281" d="M${x} ${y}h5v6h-5z"/>`)).join('')
   const lid = `<path d="${slot}" stroke="#764121" stroke-width="2" fill="url(#brass-${name})"/>
     <g transform="translate(111 136) rotate(-17) scale(.95)">
@@ -39,13 +55,14 @@ function brass(reverse) {
     <rect x="58" y="97" width="105" height="80" rx="10" fill="#151f20"/>
     ${pins}
     <g class="tagContacts">
-      <rect x="71" y="100" width="82" height="74" rx="9" fill="#355b51" stroke="#b4bc76" stroke-width="1.4"/>
+      <path d="M65 100h92v86l-10 10H75l-10-10Z" fill="#355b51" stroke="#b4bc76" stroke-width="1.4"/>
       <path d="M72 110H85L96 120M72 153H86L97 142M152 111H135L126 120M152 164H141L125 148M72 130H95M152 130H119" fill="none" stroke="#abbb74" stroke-width="1.3"/>
       <rect x="93" y="113" width="36" height="47" rx="12" fill="#112829" stroke="#d6bf71" stroke-width="1.7"/>
       <g transform="translate(112 136) scale(.45)" fill="none" stroke="#e8edb9" stroke-width="3.4" stroke-linecap="round">
         <path d="${ear}"/>
         <path d="M-31 -8v16" stroke-width="7"/>
       </g>
+      ${foil(mark)}
       <circle class="tagIndicator" cx="111" cy="154" r="3" fill="#b4ffe8"/>
     </g>
     <g class="tagLid">${lid}</g>` :
@@ -97,7 +114,7 @@ export function inspectToken({ panel, bag, equip, reduced }) {
   paper.hidden = false
   paper.setAttribute('aria-hidden', 'false')
   paper.classList.add('tokenPaper')
-  paper.innerHTML = `<div class="tokenDisc">${brass(false)}${rim()}${brass(true)}</div>`
+  paper.innerHTML = `<div class="tokenDisc">${brass(false)}${rim()}${brass(true, bag.claim?.mark)}</div>`
   const disc = paper.firstElementChild, latch = disc.querySelector('.tagCatch')
   const track = disc.querySelector('.tagTrack')
   disc.classList.toggle('still', calm)

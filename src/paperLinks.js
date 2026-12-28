@@ -3,7 +3,7 @@ import { tr } from './language.js'
 import { paperNames } from './paperPlan.js'
 
 const observations = {
-  slip: 'fax', addressed: 'fax', tuned: 'duplicate', duplicate: 'duplicate', fold: 'reply',
+  slip: 'fax', addressed: 'fax', tuned: 'duplicate', duplicate: 'duplicate', 'cat-sketch': 'duplicate', fold: 'reply',
   'post-night': 'postmarks', 'post-line': 'postmarks', 'post-express': 'postmarks', 'post-match': 'postmarks',
   luggage: 'luggageTag', 'bag-tag': 'luggageTag', 'tag-ring': 'luggageTag', freight: 'freight', receipt: 'receipt', 'class-list': 'receipt', 'class-seat': 'receipt', summit: 'summitPass', 'carbon-copy': 'carbonCopy',
   dispatch: 'workOrder', rock: 'rubbing', 'zero-load': 'rubbing', pulse: 'meterStrip', circuit: 'meterStrip', print: 'waybill', 'roll-back': 'waybill',

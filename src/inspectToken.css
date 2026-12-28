@@ -31,6 +31,13 @@
 .tokenDisc:not(.still) .tagLid { transition: transform .39s .15s cubic-bezier(.23, .87, .37, 1) }
 .tokenDisc:not(.still) .tagCatch { transition: transform .15s }
 .tokenDisc.unsealed:not(.still) .tagIndicator { animation: tagWarm 1.55s ease-in-out alternate infinite }
+.tokenDisc.unsealed:not(.still) .tagFoil polyline {
+  animation: tagTrace .82s .33s ease-out;
+}
+@keyframes tagTrace {
+  35% { stroke: #fff6ce; stroke-width: 3.3 }
+  64% { stroke: #bcffda }
+}
 @keyframes tagWarm {
   from { fill: #41695c }
   to { fill: #edffce; filter: drop-shadow(0 0 6px #c3ffe4) }

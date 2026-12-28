@@ -85,7 +85,8 @@ in any order.
   Can a player tell which lid just swallowed something?
 - **TV, printer and token.** When the duplicate goes in at home, let a scan line catch on the
   edge of the real roller. On the next visit to the unplugged set, catch it again in the picture
-  of the registered desk. Repeat the bin's branching pattern under the token catch.
+  of the registered desk. **Playable** under the token catch are the envelope mark and
+  [the three tracks](../src/readerTracks.js) that light up in the reader's enamel.
 - **Sending and collecting.** Let a line of light slip through the punched holes in a waiting
   ticket and leave a corresponding impression on the next collection notice. Try an overnight
   parcel, an express parcel and a recall. Can the sender tell which shipment survived dawn?

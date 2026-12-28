@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import test from 'node:test'
+import { claimStamp } from '../src/claimPaper.js'
+import { readerTracks } from '../src/readerTracks.js'
 import { play } from '../src/gameMode.js'
 import { inspectionView } from '../src/inspectView.js'
 import { pocket } from '../src/pocket.js'
@@ -54,7 +56,21 @@ function setup(t, reduced, initial = { hasToken: true }) {
     send('pointerup', x)
   }
   api.draw(view.state)
-  return { api, bag, rotate, drag, load, listeners, dialog, stage, strip: dock.strip }
+  return { api, bag, rotate, drag, load, listeners, dialog, stage, paper, strip: dock.strip }
+}
+
+for (const mark of ['moon', 'pine', 'fish', undefined]) {
+  test(`the insert repeats the TV reader's branch beside this player's imprint (${mark ?? 'old ticket'})`, t => {
+    const { paper, bag } = setup(t, true, { hasToken: true, claim: { stage: 'sent', mark } })
+    const [exterior, reverse] = paper.innerHTML.split('tagSide inside')
+    assert.doesNotMatch(exterior, /tagFoil/)
+    assert.match(reverse, /tagFoil/)
+    assert.equal(reverse.match(/<polyline /g).length, 3)
+    readerTracks(points => assert.ok(reverse.includes(`points="${points.join(' ')}"`)))
+    for (const die of ['moon', 'pine', 'fish'])
+      assert.equal(reverse.includes(claimStamp(die, 78, 168, .28)), die === mark)
+    assert.ok(!bag.tokenOpen && !bag.linked)
+  })
 }
 
 test('the catch only works from behind and requires a second, deliberate input to wear the insert', t => {

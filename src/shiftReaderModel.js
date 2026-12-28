@@ -6,6 +6,7 @@ import { merge, part } from './foodParts.js'
 import { story } from './gameMode.js'
 import { oldSet } from './litterPlan.js'
 import { lampAt } from './mapperPlan.js'
+import { readerTracks } from './readerTracks.js'
 import { readerMount, replayTV, shiftAt } from './shiftReader.js'
 import { shiftTube } from './shiftReaderTube.js'
 import { circuitDrawing, circuitLight, circuitMesh, circuitReach, signalStrength } from './storyCircuit.js'
@@ -66,9 +67,7 @@ function carbon(mark) {
 // contacts appears on the bin lids as the brass tally reaches its stop.
 function contacts() {
   const { line, finish } = circuitDrawing(190, 1.08)
-  line([77, 25, 77, 14, 63, 0, 12, 0, -1, 13, -25, 13], 3)
-  line([90, 34, 90, 17, 68, -5, 3, -5, -9, -17], 3.5)
-  line([31, 0, 19, 12, 9, 12], 2.5, 57)
+  readerTracks(line)
   return circuitMesh('reader circuit', finish().translate(0, 0, .005), circuitLight())
 }
 

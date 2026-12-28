@@ -314,7 +314,8 @@ The four squared sheets elsewhere offer a tracing. Only the dated sketch counts 
    the one you used can answer. The paper stays visible if you missed the sound. Once a morning
    is enough for the knock.
 2. **The duplicate.** Try a different lid. Look at the copy and see every wobble. A paw print
-   marks the folded corner. Turn it over. There's Vintik on top of a television, the row of bins
+   marks the folded corner. The notebook can remember this much without the drawing, even
+   after the insert comes out. Turn it over for a second observation. There's Vintik on top of a television, the row of bins
    and the Solnishko stamp. Only seeing this side puts the sketch in Objectives. Anyone who
    recognised the spot can try the set as soon as they see their own mark.
 3. **The unplugged set.** Turn the knob until its symbol matches the paper. A test picture resolves
@@ -344,13 +345,16 @@ The four squared sheets elsewhere offer a tracing. Only the dated sketch counts 
 7. **Second sheet.** With the reply in hand or stowed, choose **Lay on desk** at the printer or from Inspect
    there. Lift the folded corner. The second date reading can happen right here. Something metal
    clinks against the desk. Pick up the mine token marked **7–20**. Operate the catch on the
-   model in Inspect. The engraving inside shows where the insert goes. The player decides when
-   to wear it behind the ear.
+   model in Inspect. Beneath the cover, a tiny copy of the player's envelope mark next to
+   three gold tracks. Look closely at the fork in the long one. The ear engraving suggests
+   a place for the insert. The player decides when to wear it.
 8. **The first sync.** The phone keeps a notebook. Discoveries come from use and evidence. The link
    brings out a previously invisible stamp on the back of the ordinary watch. With the insert
    removed the last sync is still readable. The next morning provides a way to recover a lost
    token at home. A friend can demonstrate the route without consuming anyone else's copy.
-9. **Back to the set.** Aim at the brass reader on top of the TV to activate the bins. The loose
+9. **Back to the set.** The brass has the number from below the tuning knob. In the
+   reader on top, the three tracks under the token catch appear again, fork and all.
+   Aim at the reader to activate the bins. The loose
    circuit board is a separate part. One player can bring the service online for the crew.
    Each user needs their own link.
 
