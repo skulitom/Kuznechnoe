@@ -283,7 +283,7 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
   column-fill: auto;
   overflow-wrap: anywhere;
 }
-.cardFlow :is(.entry, .groceries > div, .deckFace, .mirrorNotes > div, .mirrorGear > div, button) {
+.cardFlow :is(.entry, .deckFace, .mirrorNotes > div, .mirrorGear > div, button) {
   break-inside: avoid;
 }
 .cardFlow h3 {
@@ -669,7 +669,7 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
   background: linear-gradient(155deg, #214952, #102e35);
   box-shadow: 0 8px 38px #001018aa, 0 1px 4px #00101855;
 }
-.itemMenu:has(.groceries) {
+.itemMenu:has(.stackPicker) {
   width: 428px;
 }
 .itemMenu:not(.paged) .cardWindow {
@@ -726,22 +726,6 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
   margin-left: auto;
   font-weight: 500;
   opacity: .84;
-}
-.itemMenu .groceries > div {
-  gap: 5px;
-  flex-wrap: wrap;
-  padding-block: 4px;
-  border-top: 1px solid #d7ffff26;
-}
-.itemMenu .groceries > div > span {
-  flex: 1 0 calc(100% - 32px);
-}
-.itemMenu .groceries button {
-  flex: 1;
-}
-.itemMenu .groceries .lay {
-  min-width: 34px;
-  flex: 0 0 40px;
 }
 .phone .itemMenu [data-examine] {
   color: var(--highlight);
@@ -920,4 +904,134 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
     align-items: end;
   }
   .giveMenu form > :not(label) { grid-column: 1 / -1 }
+}
+
+/* The selection stays within reach even in landscape or with a full tape collection. */
+.itemMenu:has(.stackPicker) .cardWindow {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.itemMenu:has(.stackPicker) .cardFlow {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  columns: auto;
+}
+.stackPicker {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 8px;
+}
+.stackTitle {
+  padding: 3px 34px 4px 3px;
+  font-size: 16px;
+}
+.stackTitle span {
+  margin-left: 6px;
+  color: var(--highlight);
+  font-size: 13px;
+}
+.stackPicker small {
+  display: block;
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.stackChoices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 6px;
+  min-height: 76px;
+  padding: 3px;
+}
+.phone .stackChoices button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 6px 2px;
+  gap: 3px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.18;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  background: #efffff0c;
+}
+.stackChoices button span {
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.stackChoices button > svg {
+  flex: none;
+  color: var(--paint);
+}
+.phone .stackChoices button[aria-pressed=true] {
+  border-color: var(--highlight);
+  background: #6ce3d425;
+}
+.stackChoices button[aria-pressed=true]::after {
+  content: '';
+  width: 5px;
+  height: 9px;
+  border: solid var(--highlight);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  position: absolute;
+  right: 7px;
+  top: 5px;
+}
+.stackChoices button b, .stackChoices button i {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  background: #103138ea;
+  border-radius: 5px;
+  padding: 2px;
+  font-size: 11px;
+  color: var(--sun);
+}
+.stackChoices button i { top: 23px; display: flex }
+.stackSelection {
+  padding: 6px 2px 2px;
+  border-top: 1px solid #c4fff326;
+}
+.stackSelection > b {
+  font-size: 14px;
+  color: var(--highlight);
+}
+.stackSelection > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.phone .stackSelection button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  border-radius: 11px;
+  background: #ffffff15;
+  font-size: 13px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 5px 9px;
+}
+.phone .stackSelection :is([data-hold], [data-tape]) {
+  flex: 1;
+  background: var(--highlight);
+  color: #0f3035;
+}
+@media (max-height: 480px) {
+  .itemMenu:has(.stackPicker) .cardFlow { min-height: auto }
+  .stackChoices { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .stackSelection { position: sticky; bottom: 0; background: #14363f }
 }

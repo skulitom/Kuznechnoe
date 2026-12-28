@@ -135,8 +135,8 @@ export function craftBook(s, bag, icon, reading, bearing, inside, finder, fresh 
       if (!have) missing.push(kind)
       const count = have ? '1/1' : '0/1'
       const picture = `<span>${materialArt(kind)}<small>${have ? icon(Check, 12) : ''}${count}</small></span>`
-      if (have) return `<div class="craftPart supplied" data-supplied="${kind}">${picture}${name}</div>`
-      return `<button class="craftPart needed" data-ingredient="${kind}" aria-expanded="false" aria-controls="clue-${id}"
+      if (have) return `<div class="craftPart supplied" data-supplied="${kind}" title="${name}">${picture}${name}</div>`
+      return `<button class="craftPart needed" data-ingredient="${kind}" aria-expanded="false" aria-controls="clue-${id}" title="${name}"
         aria-label="${name} · ${count} · ${tr('Где найти?', 'Where to find it')}" data-hint="${tr(...materials[kind][1])}">
         ${picture}<i aria-hidden="true">?</i>${name}</button>`
     }
@@ -239,10 +239,13 @@ export function rollView(bag, icon) {
     if (!next) return ''
     const parts = reserved.get(id)
     const locked = !parts && reserved.size >= limit
-    const material = kind => tr(...materials[kind][0])
-    const detail = parts ? parts.map(({ kind, part }) =>
-      `<span class="${part ? 'keptPart' : ''}">${part ? icon(Check, 14) : tr('Нужно · ', 'Need · ')}${material(kind)}</span>`
-    ).join('') : [usedContainer(next.base) && material(next.base), material(next.material)].filter(Boolean).join(' + ')
+    const needs = parts ?? [usedContainer(next.base) && next.base, next.material].filter(Boolean).map(kind => ({ kind }))
+    const detail = needs.map(({ kind, part }) => {
+      const state = part ? tr('Отложено', 'Kept') : tr('Нужно', 'Need')
+      const label = state + ' · ' + tr(...materials[kind][0])
+      return `<span class="${part ? 'keptPart' : ''}" role="img" aria-label="${label}" title="${label}">
+        ${materialArt(kind)}${part ? icon(Check, 13) : ''}</span>`
+    }).join('')
     return `<button data-pin-project="${id}" aria-pressed="${!!parts}" ${locked ? 'disabled' : ''}>
       ${craftArt(id, grade + 1)}<span><b>${tr(...tools[id])}</b><small>${detail}</small></span>
       ${icon(Pin, 18)}</button>`
@@ -251,15 +254,19 @@ export function rollView(bag, icon) {
   const list = [...reserved.keys(), ...available.filter(id => bag.knowsRecipe(id) && !reserved.has(id))].map(project).join('')
   const empty = available.every(bag.knowsRecipe) ? tr('Всё собрано.', 'All projects complete.') :
     tr('Найдите новые материалы, чтобы открыть ещё рецепты.', 'Find new materials to discover more recipes.')
-  return `<div class="fieldTool">
-    <div class="toolIntro">${craftArt('roll', limit)}
-      <p>${tr('Нажмите на проект, чтобы закрепить его или снять отметку. Пенал защищает упаковки при массовой сдаче тары. Их по-прежнему можно использовать и отдавать друзьям.',
-        'Select a project to pin or unpin it. Bulk returns skip the empties marked with a check. You can still use them or give them to friends.')}</p>
-    </div>
-    <h3>${tr('Закреплено', 'Pinned')}<small>${reserved.size} / ${limit}</small></h3>
-    <p role="status">${!list ? empty : limit === 1 ?
-      tr('Сохраняется тара для следующего шага.', 'Keep empties for the next step.') :
-      tr('Сначала откладываем на следующий шаг каждого проекта, затем на улучшения.', 'The roll saves parts for each next step before setting any aside for upgrades.')}</p>
+  const slots = Array.from({ length: limit }, (_, i) => {
+    const id = [...reserved.keys()][i]
+    return `<span>${id ? craftArt(id, bag.craftGrade(id) + 1) : icon(Pin, 16)}</span>`
+  }).join('')
+  return `<div class="fieldTool rollTool">
+    <h3>${tr('Закреплено', 'Pinned')}<span class="pinSlots" aria-hidden="true">${slots}</span><small>${reserved.size} / ${limit}</small></h3>
+    <details><summary>${icon(Check, 16)}${tr('Сохраняется при сдаче тары', 'Kept on bulk returns')}</summary>
+      <p>${tr('Закрепите проект нажатием. Тару с галочкой можно использовать и отдавать друзьям.',
+        'Tap a project to pin or unpin. You can still use or give away checked items.')}
+        ${limit === 2 ? tr('Сначала откладываем на следующий шаг каждого проекта, затем на улучшения.',
+          'The next step of each project takes priority over upgrades.') : ''}</p>
+    </details>
+    <p role="status">${!list ? empty : ''}</p>
     <div class="partChoices">${list}</div></div>`
 }
 
@@ -269,11 +276,14 @@ export function flaskView(s, bag, icon) {
   const enabled = flaskOptions(s, bag)
   const name = !water ? tr('Пустая фляга', 'Empty flask') : hot ? tr('Горячая вода', 'Hot water') : tr('Холодная вода', 'Cool water')
   const option = (action, shape, label) => `<button data-flask="${action}" ${enabled[action] ? '' : 'disabled'}>${icon(shape, 17)}${label}</button>`
+  const charges = Array.from({ length: grade }, (_, i) =>
+    `<i class="${i < water?.left ? 'filled' : ''}">${icon(hot ? Flame : Droplet, 17)}</i>`).join('')
   return `<div class="fieldTool flaskTool">
     <article class="keySet">
-      <div class="toolIntro">${craftArt('flask', grade)}<div>
+      <div class="toolIntro"><span class="canteen ${hot ? 'heated' : ''}" aria-hidden="true">
+        ${craftArt('flask', grade)}<span>${charges}</span></span><div>
         <h3>${name}<small>${water?.left ?? 0} / ${grade}</small></h3>
-        <p>${!water ? tr('Наполните флягу, пока открыт кран.', 'Fill while the tap is running.') : hot ?
+        <p>${!water ? tr('Откройте кран на кухне.', 'Run the kitchen tap.') : hot ?
           tr('Защита от холода +1 · 60 с', 'Cold resistance +1 · 60 s') :
           tr('Защита от жары +1 · 60 с', 'Heat resistance +1 · 60 s')}</p></div></div>
       <div class="keyActions">
@@ -282,7 +292,7 @@ export function flaskView(s, bag, icon) {
         ${option('drink', Droplet, tr('Выпить', 'Drink'))}
       </div>
     </article>
-    <p role="status">${tr('Наберите воду у крана на кухне квартиры. Согреть воду можно у вскипевшего чайника или у костра. Утром фляга снова пуста.',
-      'Fill at the running kitchen tap in the flat. Heat the water at a campfire or by the kettle after it boils. The flask starts each morning empty.')}</p>
+    <p role="status">${tr('Наберите воду из крана на кухне. Согрейте у вскипевшего чайника или костра. Утром фляга пуста.',
+      'Fill at the running kitchen tap. Heat by a boiling kettle or campfire. The flask empties each morning.')}</p>
   </div>`
 }

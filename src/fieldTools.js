@@ -1,5 +1,5 @@
-import { ArrowUp, Check, FlagTriangleRight, House, PackageOpen, Save, Tent, UserRound } from 'lucide'
-import { bagArt } from './bagArt.js'
+import { ArrowUp, Check, FlagTriangleRight, House, LockKeyhole, PackageOpen, Save, Tent, UserRound, UsersRound } from 'lucide'
+import { itemPicture } from './craftMaterials.js'
 import { catLandmark } from './catTrack.js'
 import { craftArt } from './craftArt.js'
 import { kindName, pockets, shared, titleOf } from './items.js'
@@ -18,7 +18,7 @@ export function organizerView(s, bag, icon, replace = 0) {
     const id = Object.keys(keys).find(k => keys[k] === key)
     const item = held.get(id)
     const label = id ? keyName(id) + (item ? '' : tr(' · Нет с собой', ' · Missing')) : tr('Пусто', 'Unassigned')
-    const art = item && (item.art || bagArt(item) || icon(item.shape, 24))
+    const art = item ? item.art || itemPicture(item.id) || icon(item.shape, 24) : itemPicture(id)
     return `<div class="${id && !item ? 'keyMissing' : ''}" title="${escape(label)}" aria-label="${key} · ${escape(label)}">
       <kbd>${key}</kbd>${art || (id ? icon(PackageOpen, 22) : '')}</div>`
   }).join('')}</div>`
@@ -42,8 +42,8 @@ export function organizerView(s, bag, icon, replace = 0) {
   }
   return `<div class="fieldTool">
     <div class="toolIntro">${craftArt('organizer', capacity)}<p>${tr('Назначьте цифры в инвентаре и сохраните набор здесь. В инвентаре нажмите клавишу рядом с названием набора.',
-      'Arrange your number keys in Inventory and save a set here. To apply it in Inventory, press the key beside its name.')}
-      ${capacity === 2 ? tr('Если вещь вернётся, она снова займёт свою клавишу.', 'When a missing item returns, it gets its saved key back.') : ''}</p></div>
+      'Save your Inventory shortcuts. Use the bracket key beside a set to apply it in Inventory.')}
+      ${capacity === 2 ? tr('Если вещь вернётся, она снова займёт свою клавишу.', 'Returning items recover their saved key.') : ''}</p></div>
     <h3>${tr('Текущие клавиши', 'Current keys')}</h3>${strip(now)}
     ${Array.from({ length: capacity }, (_, i) => card(i + 1)).join('')}
     <p role="status">${empty ? tr('Сначала назначьте цифру в инвентаре.', 'Assign a number key in Inventory first.') : ''}</p>
@@ -62,9 +62,9 @@ function targetRow(s, icon, entry, active, owner, symbol) {
   const { id, count } = entry
   const here = entry.distance < 1
   return `<button data-track="${id}" aria-pressed="${active?.id === id}">
-    <i>${icon(symbol, 21)}</i>
+    <i>${entry.kind === 'drop' && itemPicture(entry.k) || icon(symbol, 21)}</i>
     <span><b>${escape(nameOf(entry))}${count > 1 ? ' × ' + count : ''}</b>
-      <em>${owner} · ${escape(catLandmark(entry))}</em></span>
+      <em>${entry.kind === 'beacon' ? icon(entry.shared ? UsersRound : LockKeyhole, 14) : ''}${owner} · ${escape(catLandmark(entry))}</em></span>
     <strong>${here ? tr('Рядом', 'Nearby') : metres(entry.distance)}</strong>
     <u style="transform:rotate(${here ? 0 : angle(s, entry)}rad)">${here ? icon(Check, 18) : icon(ArrowUp, 20)}</u>
   </button>`
@@ -88,7 +88,7 @@ export function finderView(s, bag, icon, finder) {
     <div class="finderRows">${items.map(row).join('')}</div>` : ''
   return `<div class="fieldTool">
     <div class="toolIntro">${craftArt('finder', grade)}<p>${tr('Выберите цель. Стрелка указывает прямо на неё. Путь в обход стен и воды выбирайте сами.',
-      'Choose a target. The arrow points straight to it. Look for a way around walls and water.')}</p></div>
+      'Choose a target. The arrow points straight through walls and water.')}</p></div>
     ${stopButton(active)}
     ${all.length ? group(tr('Друзья', 'Friends'), all.filter(e => e.kind === 'friend')) +
       group(tr('Оброненные вещи', 'Dropped items'), all.filter(e => e.kind === 'drop')) : `<p role="status">${empty}</p>`}

@@ -19,7 +19,7 @@ export function ingredientClue(card, button) {
   const show = button && current !== button
   const clue = card.querySelector('.craftClue')
   clue.classList.remove('restored')
-  clue.textContent = show ? button.dataset.hint : ''
+  clue.textContent = show ? button.title + ' · ' + button.dataset.hint : ''
   if (show) {
     card.querySelector('details').open = false
     button.setAttribute('aria-expanded', 'true')
@@ -35,6 +35,7 @@ export function refreshCraft(root, render) {
   const cardId = active.closest('[data-project]')?.dataset.project
   const notes = body.querySelectorAll('.craftAction details[open], .craftHints[open]')
   const missing = body.querySelectorAll('[data-ingredient]')
+  const dishes = body.querySelectorAll('[data-recipe][open]')
   const stamp = root.querySelector('.craftStamp')
   render('craft')
   if (stamp) {
@@ -42,6 +43,14 @@ export function refreshCraft(root, render) {
     root.querySelector('.craftResult')?.append(stamp)
   }
   const card = id => root.querySelector(`[data-project="${id}"]`)
+  for (const dish of dishes) {
+    const panel = root.querySelector(`[data-recipe="${dish.dataset.recipe}"]`)
+    if (panel) {
+      panel.classList.add('restored')
+      panel.open = true
+      if (dish.contains(active)) panel.querySelector('summary').focus({ preventScroll: true })
+    }
+  }
   for (const note of notes) {
     const id = note.closest('[data-project]')?.dataset.project
     const target = id ? card(id)?.querySelector('details') : root.querySelector('.craftHints')

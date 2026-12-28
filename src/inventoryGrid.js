@@ -160,7 +160,7 @@ export function placeMenu(menu, anchor) {
     top: rect.top - area.top, bottom: rect.bottom - area.top,
   }
   const flow = menu.querySelector('.cardFlow')
-  if (flow.offsetHeight > flow.parentNode.clientHeight) menu.classList.add('paged')
+  if (!menu.querySelector('.stackPicker') && flow.offsetHeight > flow.parentNode.clientHeight) menu.classList.add('paged')
   else if (nav) {
     flow.style.translate = ''
     flow.onfocusin = null

@@ -1,5 +1,6 @@
-import { Bookmark, Coffee, CookingPot, MapPin, Utensils } from 'lucide'
+import { Bookmark, ChevronDown, Coffee, CookingPot, MapPin, Utensils } from 'lucide'
 import { apteka, entry as pharmacyDoor } from './aptekaPlan.js'
+import { bagArt } from './bagArt.js'
 import { cookTime, recipes } from './cookPlan.js'
 import { craftArt } from './craftArt.js'
 import { count, food } from './foodPlan.js'
@@ -44,19 +45,22 @@ export function recipeBox(bag, icon, bearing) {
   function card(recipe) {
     const { dish, goods, on, owned, servings } = recipe
     const marked = bag.markedDish === dish
-    const items = servings ? owned.map(id => titleOf(id) + ' × ' + kitchenYield(bag, id)) : goods.map(titleOf)
-    const material = items.length > 2 ?
-      `<details><summary>${tr('Любой из ', 'Any of ')}${items.length}</summary>${items.join(' · ')}</details>` :
-      `<p>${items.join(servings ? ' · ' : tr(' или ', ' or '))}</p>`
+    const items = servings ? owned : goods
+    const label = marked ? tr('Убрать закладку', 'Remove bookmark') : tr('Отметить', 'Bookmark')
+    const bookmark = grade === 2 ? `<button data-dish="${dish}" aria-pressed="${marked}"
+      title="${label}" aria-label="${label} · ${titleOf(dish)}">${icon(Bookmark, 18)}</button>` : ''
+    const material = items.map(id => `<li>${bagArt({ id })}${titleOf(id)}${servings ? ' × ' + kitchenYield(bag, id) : ''}</li>`).join('')
     return `<article>
-      <h3>${icon(vessel[on], 18)}${titleOf(dish)}<small>${cookTime[on]}${tr(' с', ' s')}</small></h3>
-      ${material}
-      ${!servings && grade === 2 ? supply(recipe, icon, bearing) : ''}
-      <div class="recipeActions">
-        ${servings ? `<b>${tr('Порций', 'Servings')} · ${servings}</b>` : ''}
-        ${grade === 2 ? `<button data-dish="${dish}" aria-pressed="${marked}">${icon(Bookmark, 14)}
-          ${marked ? tr('Убрать закладку', 'Remove bookmark') : tr('Отметить', 'Bookmark')}</button>` : ''}
-      </div>
+      <details data-recipe="${dish}">
+        <summary>${bagArt({ id: dish })}<span>${titleOf(dish)}
+          <small>${icon(vessel[on], 15)}${cookTime[on]}${tr(' с', ' s')}
+            ${servings ? `<b>${tr('Порций', 'Servings')} · ${servings}</b>` : ''}</small></span>${icon(ChevronDown, 15)}
+        </summary>
+        ${items.length > 1 ? `<p>${tr('Любой из ', 'Any one of ')}${items.length}</p>` : ''}
+        <ul>${material}</ul>
+        ${!servings && grade === 2 ? supply(recipe, icon, bearing) : ''}
+      </details>
+      ${bookmark}
     </article>`
   }
   const marked = cards.find(c => c.dish === bag.markedDish)

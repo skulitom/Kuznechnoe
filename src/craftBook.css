@@ -449,7 +449,25 @@ dialog.glass.phone:has(.craftCards > article:only-child) { width: min(700px, 95v
   gap: 8px;
   flex-wrap: wrap;
 }
-.guideEntries h3 { font-size: 15px; margin-bottom: 8px }
+.guideEntries { align-items: start; gap: 7px }
+.guideEntries article { padding: 0 }
+.guideEntries details { padding: 0 10px }
+.guideEntries details[open] { padding-bottom: 12px }
+.guideEntries summary { margin-inline: -10px }
+.guideEntries summary > i { flex: none; position: relative }
+.guideEntries summary > i > svg:last-child {
+  position: absolute;
+  right: -3px;
+  bottom: 0;
+  padding: 2px;
+  width: 20px;
+  height: 20px;
+  color: #16353a;
+  background: #ffe1ac;
+  border-radius: 50%;
+}
+.guideEntries summary small { display: block; margin-top: 4px }
+.guidePostcard { border-radius: 8px }
 .craftJournal h3 svg { color: var(--highlight) }
 .craftJournal small { margin-left: auto; font-size: 13px; font-weight: 500; color: #ffda98 }
 .ledgerBook { max-width: 730px; margin: auto }
@@ -665,4 +683,37 @@ dialog.glass.phone:has(.craftCards > article:only-child) { width: min(700px, 95v
 @keyframes craftFill {
   from { clip-path: inset(0 var(--remaining, 50%) 0 0) }
   to { clip-path: inset(0) }
+}
+
+/* The first few projects keep their full workbench. A larger catalogue
+   still offers one-tap crafting and hints, with room for one open drawing. */
+.craftCards:has(> :nth-child(5)) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, clamp(128px, 40vw, 166px)), 1fr));
+  gap: 9px;
+}
+.craftCards article:has(.craftAction details[open]) { grid-column: 1 / -1 }
+@container (max-width: 244px) {
+  .craftCards .craftTitle { padding: 9px; min-height: 96px; align-items: start }
+  .craftTitle > .craftArt { position: absolute; right: 6px; top: 4px; width: 50px; height: 50px }
+  .craftLevel { min-height: 43px; padding-right: 45px; gap: 4px }
+  .craftLevel meter { width: 27px }
+  .craftCards h3 { font-size: 14px; margin: 4px 0 2px; text-wrap: balance }
+  .craftBenefit { font-size: 12px }
+  .craftCost { padding: 8px; gap: 2px; grid-template-columns: 1fr 14px 1fr }
+  .craftCost > svg { width: 14px }
+  .craftPart { font-size: 0 }
+  .craftPart > span { padding: 1px 0 8px; margin: 0 }
+  .craftPart > span > svg { width: 34px; height: 34px }
+  .craftPart small { bottom: 0; right: 1px; padding: 0 3px }
+  .craftPart i { top: 1px; left: 0; color: #ffd28a; background: #163139 }
+  .craftAction { padding: 0 7px 7px; grid-template-columns: 45px 1fr }
+  .craftAction summary { width: 41px; gap: 0; font-size: 0 }
+  .craftAction summary svg:last-child { display: none }
+  .phone .craftAction button, .craftAction strong {
+    white-space: normal;
+    text-align: center;
+    font-size: 12px;
+    gap: 3px;
+  }
+  .craftCards .craftClue:not(:empty) { margin: 0 7px 7px; padding: 6px }
 }

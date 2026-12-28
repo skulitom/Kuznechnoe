@@ -1,10 +1,13 @@
-import { Backpack, BadgeRussianRuble, Circle, CircleCheck, MapPin, NotebookPen, Store } from 'lucide'
+import { Backpack, BadgeRussianRuble, Check, ChevronDown, Circle, CircleCheck, MapPin, NotebookPen, Store } from 'lucide'
 import { bagArt } from './bagArt.js'
 import { craftArt } from './craftArt.js'
+import { materialArt } from './craftMaterials.js'
+import { food } from './foodPlan.js'
 import { fishPrices, mixedBonus } from './fishMarket.js'
 import { titleOf } from './items.js'
 import { entry, grocerPoint } from './grocerPlan.js'
 import { nameOf, tr } from './language.js'
+import { landmarkArt } from './landmarkArt.js'
 import { lost } from './lostPlan.js'
 import { money } from './money.js'
 import { places } from './places.js'
@@ -30,10 +33,15 @@ export function creelView(bag, icon, bearing, inside, selected = []) {
   const selection = !selected.length ? tr('Выберите рыбу', 'Select a fish') :
     !amount ? tr('Выберите 1 или 3 вида', 'Choose 1 or 3 species') :
     mixed ? tr('Рыбное ассорти', 'Mixed order') + ' · +' + money(mixedBonus) : titleOf(selected[0])
+  const catchTray = grade === 2 ? `<div class="catchTray">${[0, 1, 2].map(i => {
+    const id = selected[i]
+    return id ? `<span data-catch="${id}" title="${titleOf(id)}">${bagArt({ id })}${icon(CircleCheck, 14)}</span>` : `<span>${i + 1}</span>`
+  }).join('')}<strong>${mixed ? icon(CircleCheck, 18) : ''} +${money(mixedBonus)}</strong></div>` : ''
   return `<div class="fieldTool creelTool">
-    <div class="toolIntro">${craftArt('creel', grade)}<p>${tr('Выберите одну рыбу из рюкзака. Продать её можно в магазине у станции.',
-      'Sell a fish from your bag at the station grocery.')}
-      ${grade === 2 ? tr('За 3 разных вида сразу получите ещё ', 'For 3 different species together, earn an extra ') + money(mixedBonus) + '.' : ''}</p></div>
+    <div class="toolIntro">${craftArt('creel', grade)}
+      <div><p>${grade === 2 ? tr('Продайте 1 рыбу или 3 разных вида с доплатой.', 'Sell 1 fish or 3 different species for a bonus.') :
+        tr('Продайте рыбу из рюкзака в магазине у станции.', 'Sell a fish from your bag at the station grocery.')}</p>${catchTray}</div>
+    </div>
     <h3>${icon(Store, 18)}${localShop()}<small>${inside ? tr('Вы здесь', 'You’re here') : bearing(grocery)}</small></h3>
     <div class="marketRows">${Object.keys(fishPrices).map(option).join('')}</div>
     <div class="marketTotal">
@@ -46,12 +54,23 @@ export function creelView(bag, icon, bearing, inside, selected = []) {
 
 export function moneyBook(bag, icon, bearing, inside) {
   const book = bag.ledger
-  const row = (label, value) => `<div><dt>${label}</dt><dd>${money(value)}</dd></div>`
+  const row = (label, value, total = false) => value || total ?
+    `<div><dt>${label}</dt><dd>${money(value)}</dd></div>` : ''
   const amount = bag.returnValue, kept = bag.keptEmpties(true)
+  const returns = () => {
+    const totals = { bottle: 0, jar: 0, tin: 0 }
+    for (const [id, n] of bag.partsRoll().spare) {
+      const kind = food(id).kind
+      if (Object.hasOwn(totals, kind)) totals[kind] += n
+    }
+    return Object.entries(totals).map(([kind, n]) =>
+      `<span>${materialArt(kind)}×${n}</span>`).join('')
+  }
   const slip = bag.craftGrade('ledger') === 2 ? `<section class="returnSlip">
     <h3>${icon(Store)}${localShop()}<small>${inside ? tr('Вы здесь', 'You’re here') : bearing(grocery)}</small></h3>
-    <p>${tr('Сдать пустые бутылки, банки и жестянки по ', 'Return empty bottles, jars and tins for ')}${containerRate}${tr(' ₽ за штуку.', ' ₽ each.')}
-      ${kept ? tr('В пенале', 'Kept for crafting') + ' · ' + kept : ''}</p>
+    <div class="returnBins" aria-hidden="true">${returns()}</div>
+    <p>${tr('Бутылки, банки и жестянки · ', 'Bottles, jars and tins · ')}${money(containerRate)}
+      ${kept ? `<b>${icon(Check, 15)}${tr('Для сборки', 'Kept for crafting')} · ${kept}</b>` : ''}</p>
     <button data-cash-in="${amount}" ${inside && amount ? '' : 'disabled'}>${tr('Сдать', 'Return')} · ${amount / containerRate} × ${containerRate} ₽ = ${amount} ₽</button>
     <p role="status">${!amount ? tr('Нет подходящей тары.', 'No eligible containers.') :
       inside ? tr('Сдавайте только то, что не понадобится для сборки.', 'Keep any you still need for crafting.') :
@@ -61,7 +80,7 @@ export function moneyBook(bag, icon, bearing, inside) {
     <h3>${icon(BadgeRussianRuble)}${tr('В кошельке', 'Wallet')}<strong>${money(bag.roubles)}</strong></h3>
     <p>${tr('Движение денег с первой записи', 'Wallet activity since you made the ledger')}</p>
     <div class="ledgerTotals"><dl>
-      ${row(tr('Получено', 'Earned'), book.earned)}
+      ${row(tr('Получено', 'Earned'), book.earned, true)}
       ${row(tr('Банкноты', 'Banknotes'), book.banknotes)}
       ${row(tr('Переработка', 'Recycling'), book.recycling)}
       ${row(tr('Сдача тары', 'Container returns'), book.returns)}
@@ -69,7 +88,7 @@ export function moneyBook(bag, icon, bearing, inside) {
       ${row(tr('Возвраты', 'Refunds'), book.refunds)}
       ${book.received ? row(tr('От друзей', 'From friends'), book.received) : ''}
     </dl><dl>
-      ${row(tr('Потрачено', 'Spent'), book.spent)}
+      ${row(tr('Потрачено', 'Spent'), book.spent, true)}
       ${row(tr('Покупки', 'Shopping'), book.shopping)}
       ${row(tr('Одежда', 'Clothing'), book.garments)}
       ${row(tr('Сборы', 'Fees'), book.fees)}
@@ -118,7 +137,11 @@ export function townGuide(s, bag, icon, bearing) {
   const distance = item => Math.hypot(item.x - s.x, item.z - s.z)
   const nearest = (a, b) => distance(a) - distance(b)
   const nearby = [...entries].sort(nearest)
-  const note = (shape, title, spot, text, aside) => `<article><h3>${icon(shape, 17)}${title}<small>${bearing(spot)}</small></h3><p>${text}</p>${aside ? `<p class="guideAside">${tr(...aside)}</p>` : ''}</article>`
+  const note = (shape, title, spot, text, aside) => {
+    const sketch = spot.place ? `<i>${landmarkArt(spot.place.id)}${icon(shape, 15)}</i>` :
+      bagArt({ id: spot.id }) || (spot === grocery ? materialArt('tetrad') : icon(shape, 25))
+    return `<article><details><summary>${sketch}<span>${title}<small>${bearing(spot)}</small></span>${icon(ChevronDown, 16)}</summary><p>${text}</p>${aside ? `<p class="guideAside">${tr(...aside)}</p>` : ''}</details></article>`
+  }
   const landmark = spot => {
     const { place } = spot
     return note(place.icon || MapPin, nameOf(place), spot, tr(place.aboutRu, place.about), localNotes[place.id])

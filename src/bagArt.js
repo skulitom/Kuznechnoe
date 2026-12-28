@@ -194,10 +194,21 @@ add('snowball', dot(24, 25, 19, '#81bad3', ink) + dot(22, 22, 16, '#ddf1fc') +
   line(light, 'M10 20Q13 9 25 9', 4) + line('#a2cfdf', 'M18 32 21 34M30 30 33 27M30 15H32', 2.5))
 add('burs', leaves + repeat([0, 30, 60, 90, 120, 150], a => turn(a, line('#72994d', 'M24 5V43', 3))) +
   dot(24, 24, 13, '#809749', '#475634') + dot(21, 20, 8, '#b7c361') + line('#637837', 'M15 24 17 22M26 20 28 18M22 29 24 27', 2.5))
-add('shchuryonok shchuka okun plotva lesch yorsh', turn(-21,
-  shape('#87ac92', 'M3 15 13 21Q30 3 45 23Q33 42 13 28L3 34 6 24Z') +
-  paint('#fce2ac', 'M13 27Q26 31 43 23Q33 40 13 27') + shape('#dc7840', 'M18 17 20 10 30 13Z M24 26 17 30 20 23Z') +
-  line(pine, 'M33 16Q28 24 33 31M23 17 25 20M17 20 19 22') + dot(37, 22, 3.5, ivory, ink) + dot(38, 22, 2, ink)))
+// Species differ in profile as well as colour, even in the three-slot creel.
+const pike = 'M2 15 11 21Q26 11 39 20L46 24 43 27Q29 34 11 27L2 33 5 24Z'
+const roundFish = 'M3 15 13 21Q30 3 45 23Q33 42 13 28L3 34 6 24Z'
+const spines = 'M15 19 15 11 19 13 22 7 25 11 29 7 31 15Z'
+function fish(id, profile, scales, fin, dorsal, marks) {
+  add(id, turn(-21, shape(scales, profile) +
+    paint('#fce2ac', 'M13 27Q26 30 43 23Q33 34 13 27') + shape(fin, dorsal + ' M24 26 17 30 20 23Z') +
+    marks + line(iron, 'M33 18Q28 24 33 29') + dot(37, 22, 3.5, ivory, ink) + dot(38, 22, 2, ink)))
+}
+fish('shchuryonok', pike, '#b4c670', '#859845', 'M12 20L13 12 22 17Z', line('#557245', 'M16 20l2 5M21 19l2 5M26 18l2 4'))
+fish('shchuka', pike, '#66804a', brass, 'M12 20L13 12 22 17Z', line('#efcf71', 'M16 23h1M21 20h1M24 24h1M27 19h1', 2.5))
+fish('okun', roundFish, '#9fbd69', '#ef6735', spines, line('#335853', 'M16 19l2 4M21 15l2 8M26 13l2 8', 2.6))
+fish('plotva', roundFish, '#b4d2d8', '#fb6045', 'M18 17 20 10 30 13Z', line(light, 'M16 22L26 18'))
+fish('lesch', 'M2 13 13 20Q28 -2 45 23Q32 48 13 28L2 35 6 24Z', '#deb06a', '#926447', 'M20 15 18 5 29 12Z', line('#fae7ac', 'M16 20l8 -4M19 24l9 -5'))
+fish('yorsh', roundFish, '#ba9967', '#818450', spines, line(iron, 'M15 22h1M19 18h1M22 21h1M25 16h1M28 23h1', 2.3))
 add('sanki', turn(-16, line(ink, 'M6 29H35Q43 29 41 22M6 39H34Q45 39 43 32M12 22V36M31 23V37', 4.5) +
   line(blue, 'M6 29H35Q43 29 41 22M6 39H34Q45 39 43 32M12 22V36M31 23V37', 2.5) +
   line(red, 'M10 26V10H17V17', 3.5) + shape(brass, 'M7 21 15 14H38L33 24H7Z') +
