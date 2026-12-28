@@ -546,7 +546,12 @@ def grocery(mobile=False):
     road = state()['elevation']
     walk_key('w', 5.3)
     assert shop()['inside'] and .05 < state()['elevation'] - road < .2, (road, state())
-    assert p.locator('#address').inner_text() in ('Продукты у станции', 'Station grocery')
+    # The address strip is hidden and stops updating while the mouse turns
+    # the camera. Free it, then wait for the visible label to catch up.
+    if state().get('mouseLocked'):
+        key('Escape')
+        expect(False)
+    p.locator('#address').filter(has_text=re.compile(r'^(Продукты у станции|Station grocery)$')).wait_for(state='visible')
     shot(prefix + 'grocery')
     start = state()
     walk_key('d', 5.4)
