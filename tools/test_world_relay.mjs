@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { lobbySeats } from '../src/lobbySeats.js'
 import { sharedDoors } from '../src/sharedDoors.js'
 import { position, walkParty } from '../src/walkParty.js'
 import { walkPeer } from '../src/walkPeer.js'
@@ -7,6 +8,50 @@ import { ownTime } from './ownTime.mjs'
 
 const { test } = ownTime()
 const player = { surface: () => 10, climbing: false, onRoof: false }
+
+test('lobby seats survive a direct link going silent while only the host has loaded', async t => {
+  const net = internet()
+  t.after(() => net.close())
+  function open(name) {
+    const { Peer, Socket } = net.on(name)
+    const page = { snapshots: [] }
+    const lobby = page.lobby = lobbySeats({ party: () => page.party, name: () => name, changed() {} })
+    const hooks = {
+      changed() {},
+      onWays(ways) { page.way = [...ways.values()][0]?.way },
+    }
+    page.party = walkParty({ ...hooks, lobby, makePeer: (id, pass, lead) => walkPeer(Peer, id, pass, { Socket, ...lead }) })
+    page.load = () => {
+      lobby.progress(1)
+      page.party.enter({
+        ...hooks, clock: Date.now, receive() {},
+        sample: () => position({ x: 0, z: 0, yaw: 0, pitch: 0, crouch: 0, immersion: 0, jump: 0 }, player),
+        homeNow: () => ['morning'], onHome: row => page.snapshots.push(row),
+      })
+    }
+    t.after(() => page.party.leave())
+    return page
+  }
+  const host = open('host'), guest = open('guest')
+  host.party.start()
+  guest.party.start(host.party.session.code)
+  await until(() => guest.lobby.players().get(0)?.[0] === 'host')
+  assert.equal(guest.way, 'direct')
+  const seat = guest.party.session
+  host.load()
+  net.strict.add('guest')
+  guest.lobby.progress(.62)
+  guest.lobby.toggle()
+  await until(() => host.way === 'server' && host.lobby.players().get(1)?.[2], 12000)
+  assert.deepEqual(host.lobby.players().get(1), ['guest', 62, true])
+  assert.deepEqual(guest.snapshots, [])
+  guest.load()
+  await until(() => guest.snapshots.length)
+  net.strict.delete('guest')
+  await until(() => guest.way === 'direct' && host.way === 'direct', 60000)
+  assert.deepEqual(guest.snapshots, ['morning'])
+  assert.deepEqual(guest.party.session, seat)
+})
 
 function walk(t, server = false) {
   const net = internet(), pages = []
