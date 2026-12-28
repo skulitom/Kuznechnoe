@@ -1180,8 +1180,10 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // Canvas paint runs on the same device as software WebGL. Finish
     // queued sheets while loading instead of competing with a walk.
     if (software) for (const strokes of unpainted()) await inTurns(strokes, rest, 8)
-    firstTurn = firstRoom || software && s.mode === 'walk' && !s.target
     if (software || !coarse || firstRoom) {
+      // A linked program may still wait for its first visible pixels.
+      // Cover both sides of the opening street before giving control.
+      firstTurn = firstRoom || s.mode === 'walk' && !s.target
       if (!small) await inTurns(sendBuffers(renderer, camera, streets), rest, 8)
       const samples = warmDesktop ? firstDraws(renderer, scene, known) : []
       samples.push(...actions)
