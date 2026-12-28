@@ -10,7 +10,50 @@ import { fileStore, tidyName } from '../src/desktopFiles.js'
 import { calculator, levels, minefield } from '../src/desktopGames.js'
 import { flatDepth, flatStep, monitor } from '../src/flatPlan.js'
 import { forageSounds } from '../src/forageSound.js'
+import { pointerDrag } from '../src/pointerDrag.js'
 import { halfWidth, rise, stairBay, stairPoint } from '../src/stairPlan.js'
+
+test('a window or brush follows the finger that picked it up and stops on interruption', () => {
+  const surface = new EventTarget(), captured = new Set(), moves = []
+  surface.setPointerCapture = id => captured.add(id)
+  surface.hasPointerCapture = id => captured.has(id)
+  pointerDrag(surface, e => {
+    if (e.clientX < 0) return // a window button, or the paint bucket
+    return step => moves.push([e.pointerId, step.clientX])
+  })
+  function send(type, pointerId, clientX, other = {}) {
+    surface.dispatchEvent(Object.assign(new Event(type), { pointerId, clientX, buttons: 1, button: 0, ...other }))
+    if (['pointerup', 'pointercancel', 'lostpointercapture'].includes(type)) captured.delete(pointerId)
+  }
+  send('pointerdown', 0, 2)
+  send('pointerdown', 1, 200)
+  send('pointermove', 1, 201)
+  send('pointerup', 1, 202)
+  send('pointermove', 0, 4)
+  send('pointercancel', 0, 5)
+  send('pointermove', 0, 6)
+  assert.deepEqual(moves, [[0, 4]])
+
+  send('pointerdown', 2, 3)
+  captured.delete(2) // another element took capture before the first move
+  send('pointermove', 2, 8)
+  send('pointerdown', 2, 3)
+  captured.delete(2)
+  send('pointerdown', 3, 20)
+  send('lostpointercapture', 2, 7)
+  send('pointermove', 3, 30)
+  send('pointerup', 3, 31)
+  send('pointerdown', 4, -1)
+  send('pointerdown', 5, 3, { button: 2 })
+  assert.equal(captured.size, 0)
+  assert.deepEqual(moves, [[0, 4], [3, 30]])
+
+  // Releasing left while right stays down can fire a move instead of up.
+  send('pointerdown', 6, 1)
+  send('pointermove', 6, 2, { pointerType: 'mouse', buttons: 2 })
+  send('pointermove', 6, 3)
+  assert.equal(moves.length, 2)
+})
 
 const look = (u, d, heading, pitch) => {
   const [x, z] = stairPoint(halfWidth + u, -flatDepth - d)

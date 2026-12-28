@@ -4,6 +4,7 @@ import { fileStore } from './desktopFiles.js'
 import { image, make, picture } from './desktopIcons.js'
 import { cover, meadow, within } from './desktopView.js'
 import { english, tr } from './language.js'
+import { pointerDrag } from './pointerDrag.js'
 import { oldNames, screens } from './screenPlan.js'
 import { storyDate } from './storyClock.js'
 
@@ -81,18 +82,16 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced, 
     arrange()
   }
   function drag(handle, w, act) {
-    handle.addEventListener('pointerdown', e => {
-      if (e.button || w.full || e.target.closest('button')) return
+    pointerDrag(handle, e => {
+      if (w.full || e.target.closest('button')) return
       e.preventDefault()
       raise(w)
       const from = spot(e), was = { ...w }
-      handle.setPointerCapture(e.pointerId)
-      handle.onpointermove = e => {
+      return e => {
         const [x, y] = spot(e)
         act(was, x - from[0], y - from[1])
         place(w)
       }
-      handle.onlostpointercapture = () => { handle.onpointermove = null }
     })
   }
   function open({ id, name, icon, width, height, fixed, plain }) {

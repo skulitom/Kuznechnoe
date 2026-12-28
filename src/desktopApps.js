@@ -3,6 +3,7 @@ import { printWindow } from './notepadPrint.js'
 import { calculator, levels, minefield } from './desktopGames.js'
 import { image, make } from './desktopIcons.js'
 import { tr } from './language.js'
+import { pointerDrag } from './pointerDrag.js'
 import { oldNames } from './screenPlan.js'
 
 const yesNo = () => [['yes', tr('Да', 'Yes')], ['no', tr('Нет', 'No')], [null, tr('Отмена', 'Cancel')]]
@@ -201,10 +202,8 @@ export function software(os) {
       for (let i = 0; i < seen.length; i++) if (seen[i]) d[i] = ink
       g.putImageData(sheet, 0, 0)
     }
-    canvas.onpointerdown = e => {
-      if (e.button) return
+    pointerDrag(canvas, e => {
       e.preventDefault()
-      canvas.setPointerCapture(e.pointerId)
       const point = e => {
         const b = canvas.getBoundingClientRect()
         return [(e.clientX - b.left) * canvas.width / b.width, (e.clientY - b.top) * canvas.height / b.height]
@@ -232,9 +231,11 @@ export function software(os) {
         last = to
       }
       stroke(e)
-      canvas.onpointermove = e => { for (const step of e.getCoalescedEvents?.() ?? [e]) stroke(step) }
-      canvas.onlostpointercapture = () => { canvas.onpointermove = null }
-    }
+      return e => {
+        const steps = e.getCoalescedEvents?.()
+        for (const step of steps?.length ? steps : [e]) stroke(step)
+      }
+    })
     w.frame.addEventListener('keydown', e => {
       if (!(e.ctrlKey || e.metaKey) || (e.code !== 'KeyZ' && e.code !== 'KeyS')) return
       e.preventDefault()
