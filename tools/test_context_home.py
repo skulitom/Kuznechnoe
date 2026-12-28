@@ -122,6 +122,10 @@ def exercise(p):
     until(p, "s.flask.kind==='hot' && s.tea.hot")
     take(p, 'brew the tea')
     until(p, "s.tea.pot && s.phone.held==='alenka'")
+    # The teapot is full at the start of the pour. The kettle keeps the
+    # action prompt until it returns to the counter, even beside the pan.
+    p.evaluate('advanceTime(3500)')
+    until(p, "s.tea.pot && !s.tea.busy")
     print('Boil, refill a pocket thermos, heat water and make tea.', flush=True)
     at(p, by_pan, pan)
     if '--touch' in sys.argv:
