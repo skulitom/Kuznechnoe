@@ -48,6 +48,11 @@ blast or train should prevent them from picking up the story later.
 two on the bed and two on the floor. There is no objective pointing outside. The calendar has a small
 gap in the red ink of the 4. A little goods train is printed at the foot of the page.
 
+Everyone starts in a striped summer T-shirt, trousers and canvas trainers, with bare hands and head.
+The coat rack by the front door holds each player's jacket, gloves, boots and hat. Taking them is
+optional and puts them in pockets. On older saves the rack holds the two summer pieces instead.
+The player chooses what to wear, even when the season changes.
+
 **Kitchen.** Grandma has made enough tea and food for the people here. Let her get on with her day.
 She spends time with the cat, tends a farm on her phone, sometimes goes foraging and sleeps in Nyusha's
 room at night. Nobody owes her a conversation. Unclaimed plates follow the current season, even if someone changes it during breakfast.
