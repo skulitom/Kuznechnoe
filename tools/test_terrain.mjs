@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { groundTiles } from '../src/groundTiles.js'
-import { terrainSurface } from '../src/terrainSurface.js'
+import { groundUV, terrainSurface } from '../src/terrainSurface.js'
 import { terrainMeshes } from '../src/terrainMeshes.js'
 
 const n = 12, dim = 14 * n + 1
@@ -11,18 +11,24 @@ test('texture coordinates give the shader town metres from the south-west corner
   const tiles = groundTiles(new Int16Array(29 * 29), { carve: () => null })
   assert.match(terrainSurface, /vec2 m=vMapUv\*5600\.;/)
   assert.match(terrainSurface, /vec2 town=m-vec2\(2800\.\);/)
-  for (const { position, uv } of tiles) for (let i = 0; i < uv.length / 2; i++) {
-    assert.ok(Math.abs(uv[2 * i] * 5600 - 2800 - position[3 * i]) < .001)
-    assert.ok(Math.abs(uv[2 * i + 1] * 5600 - 2800 + position[3 * i + 2]) < .001)
+  assert.ok(groundUV.includes('#define MAP_UV ((vec2(position.x, -position.z) + 2800.) / 5600.)'))
+  for (const { position, uv } of tiles) {
+    assert.equal(uv, undefined)
+    for (let i = 0; i < position.length; i += 3) {
+      const u = Math.fround((position[i] + 2800) / 5600)
+      const v = Math.fround((2800 - position[i + 2]) / 5600)
+      assert.ok(Math.abs(u * 5600 - 2800 - position[i]) < .001)
+      assert.ok(Math.abs(v * 5600 - 2800 + position[i + 2]) < .001)
+    }
   }
 })
 
 function tile(cut = false, rows = n) {
   const plane = new T.PlaneGeometry(400, 400, n, rows).rotateX(-Math.PI / 2)
-  const { position, normal, uv } = plane.attributes, faces = plane.index.array
+  const { position, normal } = plane.attributes, faces = plane.index.array
   // The first square belongs to a separate bank on a cut tile.
   return {
-    position: position.array, normal: normal.array, uv: uv.array,
+    position: position.array, normal: normal.array,
     box: [-200, -1, -200, 200, 1, 200], sphere: [0, 0, 0, 283],
     index: cut && faces.subarray(6), wet: cut && new Float32Array(position.count),
     banks: cut ? [{ box: [-200, -1, -200, -160, 1, -160], index: faces.subarray(0, 6) }] : [],
@@ -121,7 +127,9 @@ test('a bank and its tile share their corners and the same grove bytes, with or 
   assert.equal(grove.array, bytes)
   assert.ok(grove.normalized)
   assert.equal(next.geometry.attributes.grove, undefined)
-  for (const key of ['position', 'uv', 'normal', 'wet', 'fillDepth', 'grove'])
+  assert.equal(main.geometry.attributes.uv, undefined)
+  assert.equal(bank.geometry.attributes.uv, undefined)
+  for (const key of ['position', 'normal', 'wet', 'fillDepth', 'grove'])
     assert.equal(bank.geometry.attributes[key], main.geometry.attributes[key], key)
 })
 

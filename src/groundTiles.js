@@ -8,14 +8,13 @@ import { coarseStep, gridFaces, roomsAlong, terrainLevels } from './stretches.js
 function surveyBuffers(points) {
   return {
     positions: new Float32Array(points * 3),
-    uv: new Float32Array(points * 2),
     normals: new Float32Array(points * 3),
   }
 }
 
 // Adjacent tiles calculate normals from the same neighbours on the original
 // height grid, including the samples across the tile boundary.
-function surveyTile(heights, dim, { n, cell }, row, col, { positions, normals, uv }) {
+function surveyTile(heights, dim, { n, cell }, row, col, { positions, normals }) {
   const g = new T.BufferGeometry()
   for (let j = 0, k = 0; j <= n; j++)
     for (let i = 0; i <= n; i++, k++) {
@@ -25,8 +24,6 @@ function surveyTile(heights, dim, { n, cell }, row, col, { positions, normals, u
       positions[k * 3] = x * cell - terrainHalf
       positions[k * 3 + 1] = heights[q] * 0.01
       positions[k * 3 + 2] = z * cell - terrainHalf
-      uv[k * 2] = x / (dim - 1)
-      uv[k * 2 + 1] = 1 - z / (dim - 1)
       const a = (heights[q - 1] ?? 0) - (heights[q + 1] ?? 0),
         b = cell * 200,
         c = (heights[q - dim] ?? 0) - (heights[q + dim] ?? 0),
@@ -37,7 +34,6 @@ function surveyTile(heights, dim, { n, cell }, row, col, { positions, normals, u
     }
   g.setAttribute('position', new T.BufferAttribute(positions, 3))
   g.setAttribute('normal', new T.BufferAttribute(normals, 3))
-  g.setAttribute('uv', new T.BufferAttribute(uv, 2))
   return g
 }
 
@@ -91,16 +87,14 @@ export function groundTiles(heights, streams, infill, measuring = false) {
       const g = surveyTile(heights, dim, grid, row, col, survey)
       const banks = []
       const index = streams.carve(row, col, g, null, banks)
-      const { position, normal, uv, wet } = g.attributes
+      const { position, normal, wet } = g.attributes
       // Plain tiles keep the survey buffers. Only reuse them when carving
-      // has copied all three into longer arrays.
-      if (position.array.buffer === survey.positions.buffer || normal.array.buffer === survey.normals.buffer ||
-          uv.array.buffer === survey.uv.buffer) survey = null
+      // has copied both into longer arrays.
+      if (position.array.buffer === survey.positions.buffer || normal.array.buffer === survey.normals.buffer) survey = null
       const { box, sphere } = bounds(position.array)
       tiles.push({
         position: position.array,
         normal: normal.array,
-        uv: uv.array,
         wet: index && wet.array,
         fill: groundMasks(row, col, position.array, infill),
         index: index && index.array,
@@ -122,7 +116,7 @@ export function groundTiles(heights, streams, infill, measuring = false) {
 // The memory behind the tiles, to hand over instead of copying it.
 export function buffersOf(tiles) {
   const found = new Set()
-  for (const { position, normal, uv, wet, fill, index, rooms, middleRooms, coarseRooms, banks } of tiles)
-    for (const array of [position, normal, uv, wet, fill, index, rooms, middleRooms, coarseRooms, ...banks.flatMap(bank => [bank.index, bank.rooms])]) if (array) found.add(array.buffer)
+  for (const { position, normal, wet, fill, index, rooms, middleRooms, coarseRooms, banks } of tiles)
+    for (const array of [position, normal, wet, fill, index, rooms, middleRooms, coarseRooms, ...banks.flatMap(bank => [bank.index, bank.rooms])]) if (array) found.add(array.buffer)
   return [...found]
 }

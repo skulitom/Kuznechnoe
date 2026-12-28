@@ -8,7 +8,7 @@ import { forestFloor } from './treeShade.js'
 import { litterMap, fallenLeaves } from './forestFloor.js'
 import { groveGLSL } from './creekWood.js'
 import { courtOnGround, courtThaw } from './courtWinter.js'
-import { terrainSurface } from './terrainSurface.js'
+import { groundUV, terrainSurface } from './terrainSurface.js'
 import * as T from 'three'
 import { tileBounds } from './terrainGrid.js'
 import { terrainMeshes } from './terrainMeshes.js'
@@ -45,7 +45,7 @@ export function turf(scene, heights, ground, season, assets, cover, tracks, shad
   const surface = (s) => {
     courtOnGround(s, season, assets)
     minerals(s, assets)
-    s.vertexShader =
+    s.vertexShader = groundUV +
       'attribute float wet; attribute vec4 grove; attribute vec4 fillDepth; varying float bankWet,sandFill; varying vec4 stand; varying vec3 woodland;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',

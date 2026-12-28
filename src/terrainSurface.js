@@ -5,6 +5,14 @@ import { lakeFloor } from './lakeWoods.js'
 import { meadowShader } from './railMarsh.js'
 import { thinSnow } from './junctionSnow.js'
 
+// Every ground vertex, including a carved bank, is in town coordinates.
+// Derive its map lookup before interpolation and keep Three's map transform.
+// The worker and graphics card can both skip the second copy of the grid.
+export const groundUV = `
+#undef MAP_UV
+#define MAP_UV ((vec2(position.x, -position.z) + 2800.) / 5600.)
+`
+
 // The order matters. Local lawns set the mown fraction before autumn and snow.
 // Exposed rock and sand then limit how far grass and leaf litter can spread.
 export const terrainSurface = `

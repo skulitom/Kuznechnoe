@@ -359,13 +359,14 @@ test('the ground is whole: tiles meet at their edges and every list of faces sta
   assert.equal(shaped.length, 14 * 14)
   // A carved tile can give the scratch buffers back. No finished tile
   // should then be overwritten by the one that follows.
-  for (const name of ['position', 'normal', 'uv'])
+  for (const name of ['position', 'normal'])
     assert.equal(new Set(shaped.map(tile => tile[name].buffer)).size, shaped.length, name)
   const side = (Math.sqrt(heights.length) - 1) / 14 + 1
   const corner = (tile, row, col) => [...tile.position.slice((row * side + col) * 3, (row * side + col) * 3 + 3)]
   for (let i = 0; i < shaped.length; i++) {
     const tile = shaped[i], points = tile.position.length / 3
-    assert.ok(tile.normal.length === points * 3 && tile.uv.length === points * 2 && (!tile.fill || tile.fill.length === points * 4))
+    assert.equal(tile.uv, undefined)
+    assert.ok(tile.normal.length === points * 3 && (!tile.fill || tile.fill.length === points * 4))
     assert.ok(!tile.index || tile.wet.length === points, 'a tile with its own faces knows where it is wet')
     for (const list of [tile.index, ...tile.banks.map(bank => bank.index)]) if (list) assert.ok(list.every(k => k < points))
     if (i % 14 < 13 && !tile.index && !shaped[i + 1].index) for (const row of [0, side >> 1, side - 1])

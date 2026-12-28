@@ -24,7 +24,6 @@ export function terrainMeshes(scene, dim, grounds, uses, software = false) {
       const g = new T.BufferGeometry()
       g.setAttribute('position', new T.BufferAttribute(shape.position, 3))
       g.setAttribute('normal', new T.BufferAttribute(shape.normal, 3))
-      g.setAttribute('uv', new T.BufferAttribute(shape.uv, 2))
       g.setAttribute('wet', shape.wet ? new T.BufferAttribute(shape.wet, 1) : dry)
       g.setAttribute('fillDepth', shape.fill ? new T.BufferAttribute(shape.fill, 4, true) : blank)
       const near = shape.index ? new T.BufferAttribute(shape.index, 1) : fine

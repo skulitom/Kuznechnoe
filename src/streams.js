@@ -325,10 +325,10 @@ export function channels(data, H, roads, planTrails) {
     for (const [i, j] of squares)
       if (!cut[key(col * tileCells + i, row * tileCells + j)]) quad(j * side + i, side)
     const positions = new Float32Array(count * 3),
-      uv = new Float32Array(count * 2),
+      uv = g.attributes.uv && new Float32Array(count * 2),
       wet = new Float32Array(count)
     positions.set(g.attributes.position.array)
-    uv.set(g.attributes.uv.array)
+    if (uv) uv.set(g.attributes.uv.array)
     const streamStart = cursor
     // Each fine cell has its own vertices. Write neighbouring cells
     // consecutively so a busy tile can draw just the banks in view.
@@ -372,8 +372,10 @@ export function channels(data, H, roads, planTrails) {
           }
           positions[3 * k] = x
           positions[3 * k + 2] = z
-          uv[k * 2] = x / terrainSize + 0.5
-          uv[k * 2 + 1] = 0.5 - z / terrainSize
+          if (uv) {
+            uv[k * 2] = x / terrainSize + 0.5
+            uv[k * 2 + 1] = 0.5 - z / terrainSize
+          }
           if (i < n && j < n) quad(k, n + 1)
           k++
         }
@@ -388,7 +390,7 @@ export function channels(data, H, roads, planTrails) {
     }
     const normal = g.attributes.normal.array
     g.setAttribute('position', new T.BufferAttribute(positions, 3))
-    g.setAttribute('uv', new T.BufferAttribute(uv, 2))
+    if (uv) g.setAttribute('uv', new T.BufferAttribute(uv, 2))
     g.setAttribute('wet', new T.BufferAttribute(wet, 1))
     g.setIndex(new T.BufferAttribute(idx, 1))
     indexedNormals(g, normal, streamStart)
