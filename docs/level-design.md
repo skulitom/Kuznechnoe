@@ -49,7 +49,17 @@ the writer picked for them.
 | Study | I let my machine take the duplicate. The backing shot out under the lamp. | Toggle the desk lamp here. Try it at the set. Have a friend do it from home. |
 | Wall by the TV | I tore the railway strip off my signed receipt and pinned it up. | Catch the printed train before it leaves. Compare an early leaf with a late one. |
 | Hall | I found a pair of handles by shining through two sheets. | See which of the names in the picture is on this handle. Find the other end outside. |
-| Quarry | I chipped a block. The scales lost the weight. My rubbing shows the weight came back overnight. | Where did the weight come from? Try the same time on the duty meter. |
+| At my ear | I opened the token. The fork in the brass looks like one by the tuning knob. | Take it back to the set. Listen for the reply. |
+| Bedside | [I wore the whistle. My friend carried theirs.](../tools/test_crew_manifest.py) Only one came through. | Put the map on its clip for the next trip. Does the bag itself behave like its contents? |
+| Collection | I collected a parcel and the receipt lists a passenger. The picture on the back has a gap in the row of exercise books. | Try the school. Or take the bearing on the front to the quarry. |
+| Summit | [I opened the insert. My friend read the receipt.](../tools/test_crew_route.py) We can both see the connection. | Look for the green box and yellow 01 on a punched ticket. Can I find them without my friend's directions? |
+| Quarry | I chipped a block. The clamp stayed shut. The display says 20 kg again. My rubbing still has the lower reading. | Where did the weight come from? Try the same time on the duty meter. |
+| Duty desk | The strip has my mark under a printer. I turned it over. There are two handsets. | Either take the strip home or stay by the telephone. Can I make both lamps answer at once? |
+| Garages | I followed the red wire. There's a plate under the reel. | Turn it around. Which other places would take this wire? |
+| Changing room | I turned the jacket over and saw four pale buttonholes around a worn circle. | [Have someone fit the last part](../tools/test_crew_lining.py) while I watch the stitches. Take it out again. |
+| Station | My ticket punches frame two times on the platform sign. There are three letters in the red impression. | Look through the punched holes from the other side. What will the ticket tray accept? |
+| Freight yard | I found a wagon number on the back of the quarry strip or on a torn calendar leaf. | Try both ends of the wagon. Compare the cut from the first layer with the block on the scales. |
+| Through line | The second layer shows a glove and a ring. I found the same chips beside the rails. | Follow the spill. Look for the glove, find the same yellow paint on the step and pull the ring. Can I call a train for someone else? |
 | Siding | I marked a stone and rode with the freight. The same mark came through the rollers. | Look at the third layer again after signing a delivery. Does the press know the same address? |
 | Press | Wheels appeared under the shadow. The screen went dark when I tucked the chair in. | Pull the chair back out. Decide which version to post. |
 | Home again | I asked the press to send this print. A slip is clipped to the real chair. | Turn it over. Does the time on the seal come before the two punches or after? |
@@ -58,6 +68,11 @@ Keep the differences personal. One person can operate a shared lamp or call a tr
 pushing their partner through the mystery. Watch a pair play through the same morning with a
 different amount of information. If the faster player can use the slower one as a second pair
 of eyes, the two are still playing together.
+
+One more test starts before anyone has seen a lid. Have breakfast, check the recovery
+entry, walk to the [clothes shop](../tools/test_wardrobe.py) and try on the red puffer.
+Listen to what the interfaces are telling you about tomorrow. The shop can know the
+price. It has no reason to warn a customer about midnight.
 
 Try a breakfast with different habits. Leave one glass untouched. Give the other player time
 to notice the sugar bowl on their own. Sweet tea is handy for a climb even if they never give
