@@ -2,15 +2,19 @@
 // what this walk opened before replacing it with a snapshot of its own.
 export function progressRecord(key, storage) {
   let expected = null, changed = false
-  function read() {
-    expected = storage().getItem(key) ?? null
+  function read(resuming) {
+    const current = storage().getItem(key) ?? null
+    // A refresh can restore a different snapshot from this tab. Only
+    // replace a nonempty record if it matches the one we actually resumed.
+    expected = current === null ? null : resuming ?? current
     changed = false
-    return expected
+    return current
   }
   return {
-    read() {
+    read(resuming) {
       // A brief failure while opening a saved game needn't start it over.
-      try { return read() } catch { return read() }
+      expected = null
+      try { return read(resuming) } catch { return read(resuming) }
     },
     get changed() { return changed },
     write(value) {

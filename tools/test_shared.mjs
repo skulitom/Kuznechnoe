@@ -248,3 +248,37 @@ test('a second tab that nobody touches does not put an old town over a newer one
   two.keep({ items: ['old'] })
   assert.deepEqual(townBook(tab()('navigate')).last(), { items: ['new'] })
 })
+
+test('a busy store cannot reset the private town, even on a forced save', () => {
+  for (const misses of [1, 2, Infinity]) {
+    const { tab } = browserOf(), first = tab()('navigate'), other = tab()('navigate')
+    const home = { doors: '102', items: ['hat'] }
+    assert.ok(townBook(first).keep(home))
+    const read = other.localStorage.getItem
+    let calls = 0
+    other.localStorage.getItem = key => {
+      if (calls++ < misses) throw new Error('busy')
+      return read(key)
+    }
+    const walking = townBook(other)
+    const now = walking.last()
+    walking.begin(now)
+    assert.equal(walking.keep({ ...now, fires: 'lit' }, undefined, true), misses === 1)
+    assert.deepEqual(townBook(first).last(), misses === 1 ? { ...home, fires: 'lit' } : home)
+  }
+})
+
+test('a guest can refresh the shared town without writing an older private one back', () => {
+  const { tab } = browserOf(), guest = tab(), owner = tab()
+  const mine = { doors: '102' }, shared = { doors: '001', own: mine, watch: '2 50' }
+  const visit = townBook(guest('navigate'))
+  assert.ok(visit.keep(shared, mine))
+  const newer = townBook(owner('navigate'))
+  newer.begin(newer.last())
+  assert.ok(newer.keep({ doors: '010' }))
+  const resumed = townBook(guest('reload'))
+  assert.deepEqual(resumed.last(), shared)
+  resumed.begin(mine)
+  assert.equal(resumed.keep(shared, mine, true), false)
+  assert.deepEqual(townBook(owner('navigate')).last(), { doors: '010' })
+})

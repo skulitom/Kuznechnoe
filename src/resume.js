@@ -1,5 +1,6 @@
 import { closedGame, crew, game, gameOfCode, ownKey, plainVisit, resumeKey, returningTab, story } from './gameMode.js'
 import { openGround } from './outskirts.js'
+import { progressRecord } from './progressRecord.js'
 import { partySize } from './partyPlayers.js'
 import { lastStep } from './stairPlan.js'
 import { fitPose, invitation, passOn, readConditionsMessage, readFaces, readTerm } from './walkParty.js'
@@ -161,9 +162,22 @@ export function lastPlace(browser = window) {
 // a refresh, which may be the town of a walk with friends. The player's own town is there for every
 // later visit too.
 export function townBook(browser = window) {
+  const home = progressRecord(ownKey(homeKey), () => browser.localStorage)
   let known, saved = true
   return {
-    last: (back = returned(browser)) => back && read(townKey, browser) || read(homeKey, browser, 'localStorage') || {},
+    last(back = returned(browser)) {
+      const tab = back && read(townKey, browser)
+      // A friend's town carries our private one in 'own'. The tab's
+      // sketch is stored separately from the private town on disk.
+      const { own, sketch, ...town } = tab || {}
+      try {
+        const text = home.read(tab ? JSON.stringify(own ?? town) : undefined)
+        return tab || JSON.parse(text) || {}
+      } catch {
+        saved = false
+        return tab || {}
+      }
+    },
     // How the town is as this page begins. As long as nothing changes here, another tab may have
     // something newer to say.
     begin(own) { known = JSON.stringify(own) },
@@ -172,10 +186,7 @@ export function townBook(browser = window) {
       const text = JSON.stringify(own)
       if (force || !saved || text !== known) {
         known = text
-        try {
-          browser.localStorage.setItem(ownKey(homeKey), text)
-          saved = true
-        } catch { saved = false }
+        saved = home.write(text)
       }
       return saved
     },
