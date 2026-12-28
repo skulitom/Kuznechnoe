@@ -51,6 +51,7 @@ Each case starts in a fresh browser context. Unless specified below, the walk st
 | `resume` | On an overcast summer night, open Settings → Display, enable freeze recording and close the dialog. The first sample starts at dismissal. Walk forward about 7.5 metres, back and repeat, checking the direction, weather and return position. |
 | `actions` | On an overcast summer night, tear off a Tishka strip at the front door. Take out, unwrap, bite and put away each of two ice creams. Check the strip animation, the new entry in the phone, both eating animations and the portions left after each bite. |
 | `tuesday-actions` | Repeat the same actions in Tuesday Again, using the story’s clear summer morning. The two unopened packs and their shortcut keys exist only in the test context. |
+| `stairs` | On an overcast summer night, walk from the poster to the entrance, open both doors and climb to the flat. Walk down the hall to the study doorway and back outside. Repeat on foot. Check the top landing, the hall and the courtyard on both visits. |
 | `flat` | Use walk links to visit Nyusha’s room from the courtyard twice. Switch the flashlight on upstairs and off before each return. Check both locations and the light on every leg. Compare the 12-frame samples for `first`, `first-return`, `repeat` and `repeat-return` separately. |
 | `swim` | Walk into the shallows at Okunovka Beach. Swim into deep water, hold C to dive, surface and swim backwards onto dry land. Check immersion, eye height and movement. |
 | `quarry` | Raise and lower binoculars twice on the upper rim of the Western quarry. Verify each change in field of view and the original position and heading. |
@@ -65,12 +66,12 @@ Run the optional shore, quarry, map and gesture checks together with
 These cases use keyboard input, including on a touch viewport. The map case includes both opening and closing in each sample.
 
 For the walk after Settings and the front door actions in both games, run
-`python tools/profile_hitches.py dist --case resume --case actions --case tuesday-actions --device desktop --diagnostics --gap-limit-ms 1000 --timeout 600`.
+`python tools/profile_hitches.py dist --case resume --case actions --case tuesday-actions --case stairs --device desktop --diagnostics --gap-limit-ms 1000 --timeout 600`.
 The two food cases seed the same two unopened packs in each fresh context. They drive the normal poster interaction, numbered shortcuts and primary action. The first bite includes opening the wrapper.
 
 The `resume` case toggles the in-game recorder. With `--diagnostics` the benchmark takes over recording to avoid measuring the same frame twice. Omit that flag to exercise the recorder itself.
 
-With `--diagnostics`, every `resume`, `actions`, `tuesday-actions`, `swim`, `quarry`, `stadium`, `church` and `storm-shop` phase also measures from the first input to the first 3D scene submission (`submitMs`) and observed GPU completion (`redrawMs`). The WebGL fence includes queued work and polling delay. A skipped draw does not count. A submission must occur within its phase, but completion may follow the next input. The runner checks outstanding fences after all phases, leaving input durations and frame intervals unchanged. This measures the first new frame, which may precede the full gesture or dive. The map uses a 2D canvas, so `bridge` only checks frame intervals and game state.
+With `--diagnostics`, every `resume`, `actions`, `tuesday-actions`, `stairs`, `swim`, `quarry`, `stadium`, `church` and `storm-shop` phase also measures from the first input to the first 3D scene submission (`submitMs`) and observed GPU completion (`redrawMs`). The WebGL fence includes queued work and polling delay. A skipped draw does not count. A submission must occur within its phase, but completion may follow the next input. The runner checks outstanding fences after all phases, leaving input durations and frame intervals unchanged. This measures the first new frame, which may precede the full gesture or dive. The map uses a 2D canvas, so `bridge` only checks frame intervals and game state.
 
 To check for pauses while walking past the shop, run
 `python tools/profile_hitches.py dist --case storefront --device desktop --diagnostics --gap-limit-ms 1000`.

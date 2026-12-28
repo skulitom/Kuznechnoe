@@ -8,8 +8,12 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     const game = JSON.parse(render_game_to_text())
     const {mode, heading, x, z, timeOfDay, shop, apartment, flashlight, weather, elevation} = game
     const view = {mode, heading, x, z, timeOfDay, shop}
-    if (snacks || scenario === 'resume') Object.assign(view, {weather, season: game.season})
+    if (snacks || scenario === 'resume' || scenario === 'stairs') Object.assign(view, {weather, season: game.season})
     if (scenario === 'resume') Object.assign(view, {fov: game.verticalFov, pitch: game.pitchDown})
+    if (scenario === 'stairs') Object.assign(view, {
+      pitch: game.pitchDown, room: apartment.room, door: apartment.door,
+      step: game.stairwell.step, front: game.stairwell.door,
+    })
     if (snacks) Object.assign(view, {
       heard: !!game.phone.heard?.includes('Tishka'), tearing: game.posters.tearing,
       held: game.phone.held, eating: game.food.eating, left: game.food.left,
@@ -31,7 +35,7 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
     key(name, false)
   }
   const start = state(), results = {}, profile = window.walkProfiler
-  const action = profile && (gestures || snacks || ['resume', 'storm-shop', 'swim', 'quarry'].includes(scenario))
+  const action = profile && (gestures || snacks || ['resume', 'stairs', 'storm-shop', 'swim', 'quarry'].includes(scenario))
   const completions = []
   async function measure(name, play, delay = 0, response = action && firstDraw(name)) {
     const gaps = [], origin = state(), frames = profile && []
@@ -411,6 +415,87 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
         await hold(400) // let the walker come to rest before checking the return
       })
       results[pass].turnaround = turnaround
+    }
+  } else if (scenario === 'stairs') {
+    // Follow the landings in test_doorstep in both directions. No walk
+    // links, time overrides or fixed number of frames per metre.
+    const canvas = document.querySelector('#world')
+    const landing = [1215.516, 90.202], bottom = [1211.797, 88.714]
+    const stairs = [landing, bottom, [1212.332, 87.377], [1216.051, 88.865], landing, bottom]
+    const hall = [[1213.54, 95.195], [1214.428, 93.461], [1214.753, 92.352]]
+    const rad = Math.PI / 180, part = n => Math.min(28, Math.max(-28, n))
+    let px = finger?.x, py = finger?.y
+    function aim(view, heading, pitch) {
+      const yaw = ((heading - view.heading + 540) % 360 - 180) * rad
+      const tilt = (pitch - view.pitch) * rad
+      if (finger) {
+        px -= yaw * innerWidth / 1.7
+        py -= tilt * innerWidth / (1.7 * .75)
+        canvas.dispatchEvent(new PointerEvent('pointermove', {
+          bubbles: true, pointerId: finger.id, pointerType: 'touch', clientX: px, clientY: py,
+        }))
+        return
+      }
+      let dx = Math.round(yaw / .0023), dy = Math.round(tilt / .0023)
+      while (dx || dy) {
+        canvas.dispatchEvent(new PointerEvent('pointermove', {
+          bubbles: true, pointerType: 'mouse', movementX: part(dx), movementY: part(dy),
+        }))
+        dx -= part(dx)
+        dy -= part(dy)
+      }
+    }
+    async function walk(step, hold, path, heading, pitch) {
+      let moving = false
+      try {
+        for (const [x, z] of path) {
+          // Allow a slow real frame to finish. Only time spent taking
+          // actual steps counts against the stuck-walker check.
+          let remaining = 6000
+          for (;;) {
+            const view = state()
+            if (Math.hypot(x - view.x, z - view.z) < .2) break
+            if (remaining <= 0) throw Error('Missed waypoint ' + [x, z] + ' at ' + [view.x, view.z, view.step])
+            aim(view, Math.atan2(x - view.x, view.z - z) / rad, 17)
+            if (!moving) {
+              moving = true
+              key('w', true)
+            }
+            remaining -= await step()
+          }
+        }
+      } finally {
+        if (moving) key('w', false)
+      }
+      await hold(320)
+      for (let i = 0; i < 3; i++) {
+        aim(state(), heading, pitch)
+        await step()
+      }
+      await hold(480)
+    }
+    for (const pass of ['first', 'repeat']) {
+      await measure(pass + '-up', async (step, hold) => {
+        await walk(step, hold, [[1209.32, 87.72]], 111.8, 14)
+        if (!state().front) {
+          tap('e')
+          await hold(1150)
+        }
+        await walk(step, hold, stairs.slice(4).reverse(), 21.8, 17)
+        await walk(step, hold, stairs.slice(0, 4).reverse(), 201.8, 19)
+      })
+      await measure(pass + '-in', async (step, hold) => {
+        if (!state().door) {
+          tap('e')
+          await hold(1150)
+        }
+        await walk(step, hold, hall.slice().reverse(), 292, 21)
+      })
+      await measure(pass + '-out', async (step, hold) => {
+        await walk(step, hold, hall, 21.8, 19)
+        await walk(step, hold, stairs, 291.8, 16)
+        await walk(step, hold, [[1207.146, 86.854], [1204.94, 86.38]], 111.8, 15)
+      })
     }
   } else if (scenario === 'flat') {
     // Visit the exact same upstairs view twice. Measure the action and

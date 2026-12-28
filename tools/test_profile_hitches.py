@@ -22,6 +22,25 @@ def sample(end, gap=16):
 
 
 class TestHitches(unittest.TestCase):
+    def test_stairs_requires_both_climbs_a_flat_visit_and_a_return_to_the_yard(self):
+        start = dict(walk(profile.porch), season='Summer', timeOfDay='night', weather='overcast',
+                     step=0, door=0, front=0, room=None)
+        landing = dict(start, front=1, step=24, x=1215.52, z=90.2)
+        hall = dict(landing, door=1, x=1213.58, z=95.11, room='hall')
+        yard = dict(start, front=1, door=1, x=1204.91, z=86.36)
+        rows = {f'{trip}-{leg}': sample(point.copy()) for trip in ('first', 'repeat')
+                for leg, point in [('up', landing), ('in', hall), ('out', yard)]}
+        data = {'start': start, 'results': rows}
+        profile.validate('stairs', data)
+        for leg, invalid in [('first-up', dict(step=8)), ('repeat-up', dict(front=0)),
+                             ('first-in', dict(room=None)), ('repeat-in', dict(x=1215.2)),
+                             ('first-out', dict(step=24)), ('repeat-out', dict(x=1209))]:
+            with patch.dict(rows[leg]['end'], invalid), self.assertRaises(ValueError):
+                profile.validate('stairs', data)
+        del rows['repeat-up']
+        with self.assertRaises(ValueError):
+            profile.validate('stairs', data)
+
     def test_resume_requires_two_walks_after_settings_in_the_same_weather(self):
         start = dict(walk(profile.starts['resume']), season='Summer', timeOfDay='night', weather='overcast', fov=56, pitch=4)
         turn = dict(start, x=start['x'] - 6.45, z=start['z'] + 4.03, fov=73)

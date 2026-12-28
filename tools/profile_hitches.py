@@ -13,13 +13,14 @@ from profile_walk import serve, views
 
 
 default_cases = ('turn', 'sprint', 'shop', 'night')
-looking = ('turn', 'spins', 'power', 'weave', 'market')
+looking = ('turn', 'spins', 'power', 'weave', 'market', 'stairs')
 snacks = ('actions', 'tuesday-actions')
 porch = '61.12222657,29.88245054,111.801,15.255,65'  # the missing-cat poster at the front door
 entrance = '61.12283027,29.88452301,311.6177,1.2,68'  # Pyaterochka
 upstairs = '61.12212793,29.88260168,211.8,12,73,25'  # Nyusha’s room
 starts = {
     **dict.fromkeys(snacks, porch),
+    'stairs': porch,
     'resume': '61.120568,29.881136,238,4,56',  # southwest walk after Settings
     'swim': '61.13662290,29.84476526,180,9,67',  # Okunovka Beach
     'quarry': '61.12962299,29.83262015,295,8,72',  # upper rim
@@ -69,7 +70,7 @@ def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, requ
           observer.observe(document, {childList: true, subtree: true})
         }""")
         query = 'season=summer&sky=clear&time=daytime'
-        if scenario in ('actions', 'resume'):
+        if scenario in ('actions', 'resume', 'stairs'):
             query = 'season=summer&sky=overcast&time=night'
         elif scenario == 'tuesday-actions':
             query = 'game=tuesday'
@@ -183,17 +184,17 @@ def check_view(state, link):
 
 def validate(scenario, data):
     start, rows = data['start'], data['results']
-    hour = {'actions': 'night', 'resume': 'night', 'tuesday-actions': 'morning'}.get(scenario, 'daytime')
+    hour = {'actions': 'night', 'resume': 'night', 'stairs': 'night', 'tuesday-actions': 'morning'}.get(scenario, 'daytime')
     require(start['mode'] == 'walk' and start['timeOfDay'] == hour, f'Expected {hour} walk: {start}')
     check_view(start, starts[scenario])
-    if scenario in snacks or scenario == 'resume':
+    if scenario in snacks or scenario in ('resume', 'stairs'):
         sky = 'clear' if scenario == 'tuesday-actions' else 'overcast'
         for point in [start, *(row['end'] for row in rows.values())]:
             require(point['season'] == 'Summer' and point['weather'] == sky and point['timeOfDay'] == hour,
                     f'Changed test conditions: {point}')
     for name, row in rows.items():
         require(row['end']['mode'] == 'walk' and len(row['gaps']) >= 10, f'Incomplete {name} sample')
-        if scenario in ('swim', 'quarry', 'stadium', 'church', 'storm-shop', 'resume') + snacks and 'frames' in row:
+        if scenario in ('swim', 'quarry', 'stadium', 'church', 'storm-shop', 'resume', 'stairs') + snacks and 'frames' in row:
             # A slow first draw may finish after the next input.
             # Only submission must be inside the first interval with a draw.
             first = next((i for i, frame in enumerate(row['frames']) if frame['calls']), None)
@@ -356,6 +357,17 @@ def validate(scenario, data):
             require(14 < along < 16 and abs(depth) < .5, f'{name} missed the storefront turnaround: {turn}')
             require(distance(origin, start) < 1 and distance(end, start) < 1,
                     f'{name} did not return to the entrance: {end}')
+    elif scenario == 'stairs':
+        trips = ('first', 'repeat')
+        require(set(rows) == {f'{trip}-{leg}' for trip in trips for leg in ('up', 'in', 'out')}, 'Incomplete stair route')
+        require(not start['front'] and not start['door'], 'Expected two closed doors')
+        for trip in trips:
+            up, inside, yard = (rows[f'{trip}-{leg}']['end'] for leg in ('up', 'in', 'out'))
+            require(up['front'] and up['step'] == 24 and not up['room'], f'Missed the top landing: {up}')
+            require(inside['door'] and inside['room'] == 'hall' and
+                    distance(inside, dict(x=1213.54, z=95.195)) < .6, f'Missed the study doorway: {inside}')
+            require(not yard['step'] and not yard['room'] and distance(yard, dict(x=1204.94, z=86.38)) < .6,
+                    f'Did not walk back outside: {yard}')
     elif scenario == 'flat':
         for visit in ('first', 'repeat'):
             inside, outside = rows[visit], rows[visit + '-return']
