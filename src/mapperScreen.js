@@ -38,11 +38,11 @@ export function mapperScreen(data, record) {
     return { x: (left + right) / 2, z: (top + bottom) / 2, scale: min(w / across, w / (right - left + 90), h / (bottom - top + 90)) }
   }
   // Draws what has changed since the last time, and says whether anything has.
-  function draw(s, friends = [], dt = 0) {
+  function draw(s, friends = [], dt = 0, overlay) {
     const replaying = age < replayTime + 1
     age += dt
     const { order } = record, n = age < replayTime ? Math.ceil(order.length * ease(age / replayTime)) : order.length
-    const now = [Math.round(2 * s.x), Math.round(2 * s.z), Math.round(24 * s.yaw), n, ...friends.map(p => Math.round(p.x) + ' ' + Math.round(p.z))].join()
+    const now = [Math.round(2 * s.x), Math.round(2 * s.z), Math.round(24 * s.yaw), n, !!overlay, ...friends.map(p => Math.round(p.x) + ' ' + Math.round(p.z))].join()
     if (!replaying && now === shown) return false
     shown = now
     fog.show(n)
@@ -80,6 +80,7 @@ export function mapperScreen(data, record) {
     c.strokeStyle = '#8fe0d02e'
     c.lineWidth = 1 / scale
     c.stroke()
+    if (age >= replayTime) overlay?.(c, scale, true)
     const place = (x, z) => c.setTransform(1, 0, 0, 1, w / 2 + (x - view.x) * scale, h / 2 + (z - view.z) * scale)
     for (const p of friends) {
       place(p.x, p.z)

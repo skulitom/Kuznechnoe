@@ -45,6 +45,7 @@ import { dialMenu } from './dialMenu.js'
 import { mapperId } from './mapperPlan.js'
 import { foldTool, mapEquipped, returnLanding, returnObstacle, returnStop, summitStops } from './returnVisit.js'
 import { notebookPage } from './notebookPage.js'
+import { insertRoll } from './rollPage.js'
 import { insertSketch } from './summitSketch.js'
 import { discoveryList } from './fieldNotes.js'
 import { topOf } from './summitPlan.js'
@@ -3598,6 +3599,8 @@ function useRope(what) {
 }
 function writeNotebook(by) {
   const id = modal.dataset.top, top = topOf(id), held = modal.querySelector('.held'), page = held.querySelector('ol')
+  // The receipt sits on top. Lift it to see a friend's new line.
+  if (by === 'friend' && !page) return
   // Whoever is reading further up stays there while a friend writes.
   const place = by === 'friend' && page.scrollTop + page.clientHeight < page.scrollHeight - 8 ? page.scrollTop : null, reading = !!page && document.activeElement === page
   held.innerHTML = notebookPage({ top, level: player.surface(top.x, top.z), entries: summits.entries(id), mine: summits.mine, ready: summits.ready(id), named: !!tuning.name })
@@ -3605,6 +3608,25 @@ function writeNotebook(by) {
   insertSketch(held, id, bag, canRead, kind => ambience.forage(kind, s), () => {
     if (story()) receivePaper('summitSketch', ground(top, .6))
   })
+  if (onFoot() && id === 'school') {
+    const day = s.watch?.day
+    insertRoll(held, {
+      s, bag, book: summits, back: () => writeNotebook(), sound: kind => ambience.forage(kind, s, .6),
+      valid: () => canRead() && modal.dataset.top === id && s.watch?.day === day && summits.target() === top,
+      board(roll) {
+        const ride = roll.board(summits, player, friends.others, friends.slot, () => returnBlocked('school'))
+        if (!ride?.at) return ride?.error
+        modal.close()
+        if (s.paper === 'receipt') putInHand(null, 'stow')
+        ambience.forage('rip', s, .5)
+        travel(ride.at)
+        bag.learn('class-seat')
+        prompt.clear()
+        friends.moved(true)
+        ambience.forage('clink', s, .6)
+      },
+    })
+  }
   if (onFoot() && id === 'cliff' && bag.neural) {
     held.querySelector('h2').insertAdjacentHTML('afterend',
       '<div class="paperFold">' + notebookInsert(bag.hasPaper('summitCopy')) + '</div>')

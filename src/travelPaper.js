@@ -5,6 +5,7 @@ import { boxStamp } from './freightLabel.js'
 import { titleOf } from './items.js'
 import { tr } from './language.js'
 import { binNumber, postmarkPrint } from './postmarkDesk.js'
+import { className, classRunDrawing } from './rollDrawing.js'
 import { holes, passName, railSketch, sign } from './railwayLead.js'
 import { ridgeSketch, seat, transferSketch } from './routeSlip.js'
 import { seatSlip } from './seatSlip.js'
@@ -143,7 +144,10 @@ function post(bag, bins) {
 
 export function travelPaper(id, s, bag, bins = []) {
   switch (id) {
-    case 'receipt': return { front: receipt() }
+    case 'receipt': return {
+      front: receipt(),
+      back: sheet(className(), classRunDrawing() + folio(), '#f5efdb'),
+    }
     case 'postmarks': return post(bag, bins)
     case 'freight': return bag.freight && { front: tags(bag, bins, true) }
     case 'railTicket': return { front: ticket(bag), ...(bag.railway === 3 && { back: seatSlip(bag) }) }

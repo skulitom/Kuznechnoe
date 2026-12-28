@@ -1,3 +1,4 @@
+import { collectionInk, collectionTurn } from './collectionRun.js'
 import { tr } from './language.js'
 import { money } from './money.js'
 import { stampPrice } from './pocket.js'
@@ -78,10 +79,11 @@ export function ridgeSketch() {
   </svg>`
 }
 
-function receipt(bits, s, bearingTo) {
+function receipt(bits, s, bearingTo, bag) {
   const tin = receiptAtCliff(bits, s)
-  const at = tin ? cliff : surveyPoint
-  const place = tin ? tr('Обрыв', 'Cliff') : tr('Самописец', 'Recorder')
+  const way = !tin && collectionInk(s, bag) ? collectionTurn(s) : null
+  const at = tin ? cliff : way?.at ?? surveyPoint
+  const place = tin ? tr('Обрыв', 'Cliff') : way?.title ?? tr('Самописец', 'Recorder')
   return slip(freight(), tr('Посылок — 1. Пассажиров — 1.', 'Parcels 1 · Passengers 1'),
     tr('Вместо подписи четыре вмятины. От самописца копия уехала на восток в зелёной жестянке.',
       'Four dents for a signature. The copy left the recorder heading east in a green tin.'),
@@ -148,7 +150,7 @@ export function routeRecord(s, bag, bearingTo) {
   const bits = s.discoveries
   if (!s.watch || !bag.neural) return ''
   if (knowsRoute(bits)) return pass(bag)
-  if (bits & clues.receipt) return receipt(bits, s, bearingTo)
+  if (bits & clues.receipt) return receipt(bits, s, bearingTo, bag)
   if (bits & clues.copy) return copy()
   return ''
 }

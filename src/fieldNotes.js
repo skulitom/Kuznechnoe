@@ -165,6 +165,9 @@ function observed(s, bag, keep) {
     ['На карте уже нарисована дорога, по которой я сюда пришёл.', 'The map already shows the route I took to get here.'])
   note(knows('map'), mapperId, 'map', ['Знакомые места', 'Familiar places'],
     ['Карта в своём гнезде переносит меня к знакомым меткам.', 'With the map equipped, I can jump to pins for places I’ve visited.'])
+  note(knows('class-seat'), 'shift', 'class-seat', ['Двадцать четвёртый', 'Number 24'],
+    ['В тетради над школой не хватало одной тени. Стул остался на бумаге. Я оказался на склоне над «Ровным».',
+      'The notebook above the school was one shadow short. The chair stayed on the paper. I was on the slope above Rovnoye.'])
   note(bag.stampCount, mapperId, 'summit', ['Горный маршрут', 'Summit line'],
     ['Подпись в тетради и оплаченный штамп дают постоянную остановку на карте.', 'My signature in a summit book and a paid stamp make a permanent stop on the map.'])
   note(bag.counterfoil, mapperId, 'carbon-copy', ['Копирка', 'Carbon paper'],

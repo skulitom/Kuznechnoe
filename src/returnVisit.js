@@ -80,7 +80,7 @@ export function returnObstacle(s, player, health, carrying, ticket = false) {
   if (health !== (s.maxHealth ?? 100) || s.hurtRest || s.arms < 1 || s.limp > 0 || s.smart > 0)
     return ticket === 'proof' ? tr('Помятых не сгибать. Сперва поправься.', 'Do not fold damaged goods. Recover first.')
       : ticket === 'freight' ? tr('Тара хрупкая. Сначала поправься.', 'Fragile cargo. Recover first.')
-      : ticket === 'coach' || ticket === 'calendar' ? tr('Место за тобой. Сначала отдохни и поправься.', 'Your seat is safe. Rest and recover first.')
+      : ticket === 'coach' || ticket === 'calendar' || ticket === 'school' ? tr('Место за тобой. Сначала отдохни и поправься.', 'Your seat is safe. Rest and recover first.')
       : ticket ? tr('Бак принимает только целых свидетелей. Сначала поправься.',
       'The bin only accepts witnesses in one piece. Recover first.') : tr('Карта перевозит только целых пассажиров. Сначала отдохните и поправьтесь.', 'The map requires intact passengers. Rest and recover first.')
   const occupied = heldItem(s) && !s.paper && s.food !== mapperId && !(ticket === 'proof' && foldTool(s.food))

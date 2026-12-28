@@ -14,7 +14,7 @@ export const benches = [
 const redLine = p(cliff.x - 1.35, cliff.z)
 const fromCliff = [redLine, ...benches]
 const up = [...trail.slice(1)].reverse().concat(front)
-const road = [p(826.5, -1216.9), p(860.1, -1199.9), p(822.8, -1000.6), p(799.8, -951.7),
+export const road = [p(826.5, -1216.9), p(860.1, -1199.9), p(822.8, -1000.6), p(799.8, -951.7),
   p(689.1, -649.3), p(652.6, -466.9), p(581.2, -383.7), p(580.1, -118.6)]
 // Both lines use the same lip between the fork and the case in both
 // directions. Skipping one bend would make the other line appear closer.
@@ -25,7 +25,7 @@ const dist = (s, a) => Math.hypot(s.x - a.x, s.z - a.z)
 
 // One bearing at a time on the paper, only while the walker is near this
 // line. The direction comes from the destination. No saved waypoint index.
-function following(s, points, width, reach = 2) {
+export function following(s, points, width, reach = 2, turn = reach) {
   let nearest = width, next
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1], b = points[i]
@@ -39,7 +39,7 @@ function following(s, points, width, reach = 2) {
     // inside corner. The last target still requires an actual arrival.
     if (t === 0 && d > 3) next = a
     else if (i + 1 === points.length) next = dist(s, b) < reach ? undefined : b
-    else next = d < 1.5 * reach && (1 - t) * Math.hypot(x, z) < reach ? points[i + 1] : b
+    else next = d < 1.5 * turn && (1 - t) * Math.hypot(x, z) < turn ? points[i + 1] : b
   }
   if (next) return { at: next, distance: nearest }
 }

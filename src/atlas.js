@@ -567,6 +567,7 @@ export function atlas(canvas, data, H, redraw = () => {}) {
       }
       c.stroke()
     }
+    layout.fog?.overlay?.(c, s)
     c.save()
     c.setTransform(d, 0, 0, d, 0, 0)
     mapText(c, point, s, runs.filter(run => visible(run.line)), numbers, peaks, layout)

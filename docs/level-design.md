@@ -144,6 +144,14 @@ Go round the shop railing at ground level. Going the other way through the gap b
 allow eleven seconds to the row of four. The narrow way is optional. Going the long way round
 the trees adds another seven seconds. Listen for the same knock on either approach.
 
+From Vintik, walk the [first collection](../tools/test_collection_run.mjs). Let the receipt
+point to the next turn. In summer the 903 m to the school notebook took about four minutes.
+Six ordinary map stops break up the journey. At the fork, try turning west by the gate.
+The blue path continues past the stadium to the recorder. A walker starting by the stadium
+took a little over six minutes on that route. From the school, [taking the seat](../src/rollCall.js)
+saves the long walk to the quarry. The trip ends high enough to see the benches and far
+enough back for the last walk to count. Both routes work with street shoes in every season.
+
 The summer walking simulation took about **2 min 6 s** from the recorder to the green case,
 and **7 min 42 s** from the scales to the substation buzzer. Those are moving times with ordinary
 shoes, the correct turns and no stops. They say very little about how long someone puzzling over

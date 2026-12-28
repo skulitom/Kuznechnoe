@@ -444,6 +444,41 @@ the insert. Leave all three comparisons optional, including for **One passenger*
 [Paper model](../src/anomalyView.js) · [Slip](../src/loopDesk.js) · [Notes](../src/loopNotes.js) ·
 [Personal impressions](../tools/test_loop_save.mjs) · [Alignment and recovery](../tools/test_loop_desk.mjs)
 
+### Number 24
+
+**Playable, optional.** The night receipt lists one passenger. Where they should have
+signed, the clerk has drawn a chair. Turn the sheet over. Twenty-three exercise books,
+four dents in an empty place and a picture of the school. Hold it to the light.
+
+The map picks up two broken lines in the same ink. The blue one goes past the running
+track, crosses a siding and follows the benches down to the recorder at Rovnoye. The
+yellow one stops on a rock above the school. Both lines run over the dark parts of
+the map. Only walking there fills in the ground.
+
+On the rock, take the notebook out of its tin. Two entries from a Tuesday in May.
+
+> 12.10 · 23 of us. Good view. You can hear the bell from here. — Class 6B
+>
+> 12.25 · I have been here since morning, watching you count. — Number 24
+
+Lay the receipt over the page. Drag the red chair, tap a place or use the arrow keys.
+The little lamp can change sides. Put the chair on the marks and a line appears.
+*My shadow’s late again.* Fit the shadow instead. A stamp falls.
+
+> Number 24. Present.
+
+The class has been counted. A signature adds the player to the ordinary notebook.
+Someone who has signed before can leave that line alone. Choose **Take seat 24**
+to arrive on the slope above Rovnoye. The last sixty metres are yours to walk.
+Next time the chair is already in place. Nobody has used up the ticket.
+
+Once a friend has found the receipt, anyone wearing an insert can lay the plan
+on the notebook. They each move their own chair, sign for themselves and choose
+when to go. Only the owner of a receipt has its drawing to follow on the map.
+
+[The collection run](../src/collectionRun.js) · [The lamp](../src/rollPage.js) ·
+[Four seasons](../tools/test_collection_run.mjs) · [The notebook together](../tools/test_roll_call.py)
+
 ## Mining
 
 **Playable. What did they weigh?** The first proof is a piece of stone the players have damaged

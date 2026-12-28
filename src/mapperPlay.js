@@ -1,3 +1,4 @@
+import { collectionInk, drawCollection } from './collectionRun.js'
 import { mapperId, mapperSpot } from './mapperPlan.js'
 import { syncMappers } from './mapperModel.js'
 import { mapperScreen } from './mapperScreen.js'
@@ -11,6 +12,7 @@ import { walkedFog } from './walkedFog.js'
 const { hypot } = Math
 export function mapperPlay({ s, data, bag, friends = () => [], company = friends, things = () => [], model = { sync: syncMappers } }) {
   const record = trodden(), screen = mapperScreen(data, record), fog = walkedFog(record)
+  const onGlass = () => collectionInk(s, bag) ? drawCollection : undefined
   let saving = 5, resting = 0, near = false
   function step(dt, time) {
     s.mapper = bag.portions(mapperId) > 0
@@ -29,14 +31,14 @@ export function mapperPlay({ s, data, bag, friends = () => [], company = friends
     near = s.food === mapperId || company().some(p => (p.food === mapperId || p.busy === 'map') && hypot(p.x - s.x, p.z - s.z) < 12) || things().some(i => i.k === mapperId && hypot(i.x - s.x, i.z - s.z) < 12)
     // The one that nobody has picked up yet blinks as well.
     const waits = bag.neural && !bag.noted.devices.has(mapperId) && hypot(mapperSpot.x - s.x, mapperSpot.z - s.z) < 60
-    return model.sync({ canvas: screen.canvas, fresh: near && screen.draw(s, others, screen.replaying ? dt : gap) }, time) && (near || waits)
+    return model.sync({ canvas: screen.canvas, fresh: near && screen.draw(s, others, screen.replaying ? dt : gap, onGlass()) }, time) && (near || waits)
   }
   return {
     step,
     picture() {
       // The device can be inspected straight from its strap before it
       // has ever been visible to the world camera.
-      const fresh = screen.draw(s, friends())
+      const fresh = screen.draw(s, friends(), 0, onGlass())
       if (fresh) model.sync({ canvas: screen.canvas, fresh }, 0)
       return screen.canvas
     },
@@ -50,7 +52,7 @@ export function mapperPlay({ s, data, bag, friends = () => [], company = friends
     known: record.known,
     fog: () => {
       fog.show()
-      return { paint: fog.paint, known: record.known }
+      return { paint: fog.paint, known: record.known, overlay: onGlass() }
     },
     get squares() { return record.order.length },
     save: record.save, news: record.news, merge: record.merge,

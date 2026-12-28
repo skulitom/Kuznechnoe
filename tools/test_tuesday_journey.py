@@ -16,6 +16,7 @@ from test_crew_samovar import aim
 from test_feeder import meter
 from test_quarry_shift import close_sheet, read_sheet, works
 from test_ridge_route import inspect_paper
+from test_roll_call import school_ride
 from test_strand import go, state, stow_paper, take, until
 from test_tare import journey as ride_scales
 
@@ -93,13 +94,18 @@ def first_delivery(p):
     assert account['earningsBonus'] == 2500 and not account.get('swept')
     assert sum(r['amount'] for r in account['earnings']) == 25
     collect_stack(p)
-    inspect_paper(p, 'receipt', 'Passengers 1')
+    assert 'Passengers 1' in read_sheet(p, 'receipt')
+    p.keyboard.press('f')
+    p.locator('.looseSheet > svg').filter(has_text='Class 6B').wait_for()
+    close_sheet(p)
+    stow_paper(p)
     assert state(p)['food']['bag']['home-pancakes'] == 5
     print('Found a mine check and posted breakfast overnight. That earned the receipt.', flush=True)
     return line
 
 
 def sign_summit(p):
+    school_ride(p)
     go(p, 1191.65, -1498, 1193, -1498, 39)
     take(p, 'open the tin')
     p.click('[data-carbon]')

@@ -12,7 +12,7 @@ export function doubleSided(id, bag) {
   if (id === 'postmarks') return !!bag.postmarks.night
   if (id === 'earnings') return bag.earnings.length > 4
   if (id === 'impressions') return loopSites.some(site => bag.knows(comparisonId(site)) && comparisonFor(site, bag))
-  return id === 'duplicate' || id === 'rubbing' || id === 'waybill' || id === 'counterfoil' || id.startsWith('strip')
+  return id === 'duplicate' || id === 'receipt' || id === 'rubbing' || id === 'waybill' || id === 'counterfoil' || id.startsWith('strip')
 }
 
 export function unreadFace(id, bag) {
