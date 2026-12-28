@@ -1224,12 +1224,23 @@ export function walker(data, s, reduced, floor, terrain = floor, handrails = [],
   function roomBeside(low, high) {
     const inside = ({ x, z, y }) => hasStairs && inStairs(x, z) || inRoom(x, z, y)
     if (inside(low) || inside(high) || standAt(low.x, low.z, high.y + .4) > low.y + .7) return
+    // Both the hand and the pull towards a free spot beside it need a
+    // clear route at the lip. A tall ridge is still solid above the range
+    // in which we look for a roof to stand on.
+    function blocked(x, z, top) {
+      const dx = x - low.x, dz = z - low.z, steps = Math.ceil(Math.hypot(dx, dz) / .2)
+      for (let i = 1; i < steps; i++) {
+        const a = low.x + dx * i / steps, b = low.z + dz * i / steps, base = supportSurface(a, b)
+        if (base > top + .4 || roofs(a, b, high.y + 2, base) > top + .4 || obstacle(a, b, true, top + .1)) return true
+      }
+      return false
+    }
+    if (blocked(high.x, high.z, high.y)) return
     const dx = high.x - low.x, dz = high.z - low.z, far = Math.hypot(dx, dz) || 1, ux = dx / far, uz = dz / far
     for (const [on, aside] of [[.1, .66], [.1, -.66], [.5, .5], [.5, -.5], [.72, 0], [-.1, .8], [-.1, -.8]]) {
       const x = high.x + ux * on - uz * aside, z = high.z + uz * on + ux * aside, top = standAt(x, z, high.y + .5)
       if (top < high.y - .6 || top - low.y < .3 || obstacle(x, z, true, top + .1) || waterAt(x, z)) continue
-      // Nothing that stands higher is in the way there.
-      if ([.25, .5, .75].some(t => standAt(low.x + (x - low.x) * t, low.z + (z - low.z) * t, high.y + 2) > top + .4)) continue
+      if (blocked(x, z, top)) continue
       return { x, z, top }
     }
   }

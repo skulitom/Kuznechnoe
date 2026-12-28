@@ -25,11 +25,12 @@ function block(tall) {
   } }
 }
 // Two friends, each with a page of their own: the first is on top and the second at the foot.
-function pair(tall = 2.1, { high = {}, low = {} } = {}) {
+function pair(tall = 2.1, { high = {}, low = {}, buildings = [], terrain } = {}) {
   const rock = block(tall), wire = []
+  const level = terrain ?? rock.level
   const page = (slot, at) => {
     const s = { mode: 'walk', season: 1, weather: 'clear', pitch: .6, fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity, immersion: 0, crouch: 0, ...at }
-    const player = walker({ buildings: [], lakes: [], roads: [] }, s, false, rock.level, rock.level, [], null, { chance: () => .5, rock: { near: () => true, faces: rock.faces, wet: () => 0 } })
+    const player = walker({ buildings, lakes: [], roads: [] }, s, false, level, level, [], null, { chance: () => .5, rock: { near: () => true, faces: rock.faces, wet: () => 0 } })
     player.start(at.x, at.z, at.yaw, false, true)
     Object.assign(s, { pitch: .6, ...at })
     const me = { slot, s, player, sounds: [] }
@@ -69,6 +70,36 @@ test('a hand is in reach of a friend who is a step too high, and nowhere else', 
     // Never inside the block: its edge is halfway between them.
     if (hands.y < high.y) assert.ok(hands.z > .42, `${up}: ${hands.z}`)
   }
+})
+
+test('a friend cannot pull somebody through a solid wall between two clear footholds', () => {
+  const wall = [[-3, -.05], [3, -.05], [3, .05], [-3, .05]]
+  const positions = { high: { z: -.62 }, low: { z: .6 } }
+  const clear = pair(1.8, positions)
+  assert.equal(clear.top.help.target()?.act, 'give')
+  const { top, foot } = pair(1.8, { ...positions, buildings: [[1, wall]] })
+  assert.ok(inReach(foot.pose(), top.pose()))
+  assert.equal(top.help.target()?.act, undefined)
+  top.s.offer = 'hand'
+  assert.equal(foot.help.target()?.act, undefined)
+  assert.equal(foot.player.takeHand(top.pose()), false)
+})
+
+test('a ridge higher than both friends cannot be crossed by holding out a hand', () => {
+  const terrain = (x, z) => abs(z) < .14 ? 5 : z < 0 ? 1.8 : 0
+  const { top, foot } = pair(1.8, { high: { z: -.62 }, low: { z: .6 }, terrain })
+  assert.equal(top.help.target()?.act, undefined)
+  assert.equal(foot.player.takeHand(top.pose()), false)
+})
+
+test('a clear handhold still leads around an obstruction on the way to one landing', () => {
+  const positions = { high: { z: -.62 }, low: { z: .6 } }
+  const landing = ({ top, foot }) => foot.player.roomBeside(foot.pose(), top.pose())
+  assert.ok(landing(pair(1.8, positions)).x > .5)
+  const post = [[.52, -.1], [.72, -.1], [.72, .06], [.52, .06]]
+  const p = pair(1.8, { ...positions, buildings: [[1, post]] })
+  assert.equal(p.top.help.target()?.act, 'give')
+  assert.ok(landing(p).x < -.5)
 })
 
 test('somebody at the foot of a smooth wall takes the hand and stands on top beside the friend', () => {
