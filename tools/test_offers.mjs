@@ -285,6 +285,46 @@ test('a rope prompt cannot turn into a descent or spend a rope at another tree',
   }
 })
 
+test('a new rope in view cannot replace a climb, a descent or a retrieval on the same press', () => {
+  const rope = (act, id) => ({ kind: 'rope', what: { act, id } })
+  for (const act of ['up', 'down', 'untie']) {
+    const pressed = rope(act, 1)
+    let target = pressed
+    const prompt = actionPrompt(walker(), () => target)
+    prompt.update(0)
+    target = rope(act, 1)
+    assert.equal(prompt.action(), target)
+    for (const next of [rope(act, 2), rope(act === 'up' ? 'down' : 'up', 1), { kind: 'edge', what: true }]) {
+      target = next
+      assert.equal(prompt.action(), undefined)
+      assert.equal(prompt.action(undefined, pressed), undefined)
+    }
+  }
+})
+
+test('a help or belay press follows the named climber through movement but never changes partners', () => {
+  for (const [kind, act] of [['help', 'give'], ['help', 'take'], ['belay', 'belay'], ['belay', 'tie']]) {
+    const first = {}
+    const show = (slot, visit = first) => ({ kind, visit, what: { act, friend: { slot } } })
+    let target
+    const prompt = actionPrompt(walker(), () => target)
+    for (const next of [show(2), show(1, {}), { kind, what: { act: 'rest' } }, { kind: 'edge', what: true }]) {
+      const pressed = target = show(1)
+      prompt.update(0)
+      target = show(1)
+      assert.equal(prompt.action(), target)
+      assert.equal(prompt.action(undefined, pressed), target)
+      target = next
+      assert.equal(prompt.action(), undefined)
+      prompt.update(200)
+      assert.equal(prompt.action(undefined, pressed), undefined)
+    }
+    target = { kind, what: { act: 'rest' } }
+    prompt.update(400)
+    assert.equal(prompt.action(), target)
+  }
+})
+
 test('E only fires at the ring that was shown', () => {
   const ring = () => ({ kind: 'strand', what: { act: 'anchor' }, at: spot })
   let target = ring()

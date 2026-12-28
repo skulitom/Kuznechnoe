@@ -13,14 +13,17 @@ export function choose(providers) {
   return best
 }
 
-const directed = offer => offer?.kind === 'pal'
+const directed = offer => offer?.kind === 'pal' || offer?.kind === 'help' || offer?.kind === 'belay'
 function samePal(a, b) {
-  return directed(a) && directed(b) && a.visit === b.visit &&
-    a.what.friend.slot === b.what.friend.slot && a.what.act === b.what.act && a.what.k === b.what.k &&
+  return directed(a) && a.kind === b?.kind && a.visit === b.visit &&
+    a.what.friend?.slot === b.what.friend?.slot && a.what.act === b.what.act && a.what.k === b.what.k &&
     !!a.what.cancel === !!b.what.cancel && !!a.what.pocket === !!b.what.pocket
 }
-const tying = offer => offer?.kind === 'rope' && offer.what.act === 'tie'
-const sameTree = (a, b) => tying(a) && tying(b) && a.what.rope.x === b.what.rope.x && a.what.rope.z === b.what.rope.z
+function sameRope(a, b) {
+  if (a?.kind !== 'rope' || b?.kind !== 'rope' || a.what.act !== b.what.act) return false
+  if (a.what.act !== 'tie') return a.what.id === b.what.id
+  return a.what.rope.x === b.what.rope.x && a.what.rope.z === b.what.rope.z
+}
 
 // A pocket action names what will happen and, where it matters, the exact
 // object or person it belongs to. A stale button must never spend a different
@@ -94,7 +97,7 @@ export function actionPrompt(s, find, shelf, missing) {
     if ((shown?.kind === 'ware' || current?.kind === 'ware') && shown?.what !== current?.what) return
     // A small step at a cliff can change "Tie" into "Climb down". Never
     // spend the rope or go over the edge on a press meant for the other.
-    if ((tying(shown) || tying(current)) && !sameTree(shown, current)) return
+    if ((shown?.kind === 'rope' || current?.kind === 'rope') && !sameRope(shown, current)) return
     if ((shown?.kind === 'strand' || current?.kind === 'strand') && !sameOffer(shown, current)) return
     // A pulled drawer can reveal a second action at the same screen point.
     // Never take the contents on a press that was still showing the handle.
@@ -139,7 +142,7 @@ function tappable(offer) {
 function sameButton(first, next) {
   if (!next || next.intent || first.kind !== next.kind || first.id !== next.id) return false
   if (tappable(first) || tappable(next)) return sameOffer(first, next)
-  if (tying(first) || tying(next)) return sameTree(first, next)
+  if (first.kind === 'rope') return sameRope(first, next)
   if (directed(first)) return samePal(first, next)
   if (first.kind === 'bin' && first.at !== next.at) return false
   if (first.what === next.what) return true

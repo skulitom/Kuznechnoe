@@ -2708,12 +2708,12 @@ const providers = [
   // A hand down to a friend, or theirs.
   () => {
     const what = helping?.target()
-    return what && { kind: 'help', what, off: 0 }
+    return what && { kind: 'help', what, visit: what.friend && friends.visit(what.friend.slot), off: 0 }
   },
   // The rope that holds a friend who climbs. It goes before a rope to climb on.
   () => {
     const what = belaying?.target()
-    return what && { kind: 'belay', what, off: { rest: 0, untie: roomy }[what.act] ?? near }
+    return what && { kind: 'belay', what, visit: what.friend && friends.visit(what.friend.slot), off: { rest: 0, untie: roomy }[what.act] ?? near }
   },
   // The tin in a cairn on one of the tops.
   () => {
