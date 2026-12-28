@@ -56,7 +56,7 @@ import { looseRock } from './looseRock.js'
 import { climbPlay, tired } from './climbPlay.js'
 import { climbLog } from './climbLog.js'
 import { snowmanPlay } from './snowmen.js'
-import { snowLabel, snowOffer } from './snowActions.js'
+import { snowLabel, snowOffer, winterLabel, winterOffer } from './snowActions.js'
 import { footing, softGround } from './footing.js'
 import { treadOf, wetnessOf } from './tread.js'
 import { onRink } from './centralPlan.js'
@@ -78,7 +78,7 @@ import { ropePlay } from './ropes.js'
 import { ropeId } from './ropePlan.js'
 import { Rope } from './ropeIcon.js'
 import { Disc } from './discIcon.js'
-import { discId, sledId } from './sledPlan.js'
+import { discId, isSled, sledId } from './sledPlan.js'
 import { Sled } from './sledIcon.js'
 import { fish, rodId } from './fishPlan.js'
 import { bareIce, byHoles } from './icePlan.js'
@@ -2775,10 +2775,7 @@ const providers = [
   () => !s.seat && pocketCast(),
   () => !s.seat && s.food !== seedId && scatterOffer(),
   // Only when there is nothing else to do.
-  () => {
-    const what = angels?.target()
-    return what && { kind: 'snow', what, off: Infinity }
-  },
+  () => s.season === 3 && winterOffer(s, bag, player, sledding, handsAvailable, angels?.target()),
 ]
 function leafOffer() {
   if (remedy?.ready(true) && handsAvailable()) return { kind: 'leaf', what: true, intent: 'soothe', subject: s.sore, off: near }
@@ -3664,11 +3661,17 @@ function interact(expected, picked) {
     if (pocket) putInHand(seedId, 'pocket', undefined, true)
     if (!seeds.use(pocket) && pocket) finishTool()
   }
-  else if (kind === 'sled') {
-    const pocket = what.act === 'train' && s.food !== discId
-    if (pocket) putInHand(discId, 'pocket', undefined, true)
-    if (!sledding.join(what)) {
-      if (pocket && selection.temporary === discId) finishTool()
+  else if (kind === 'cleats') {
+    if (!bag.wearCleats(what === 'fit')) return refuse()
+    ambience.forage('clip', s, .45)
+    prompt.clear()
+  }
+  else if (kind === 'sled' || kind === 'downhill') {
+    const item = kind === 'downhill' ? what : what.act === 'train' ? discId : null
+    const pocket = item && s.food !== item
+    if (pocket) putInHand(item, 'pocket', undefined, true)
+    if (!(kind === 'downhill' ? sledding.sitDown() : sledding.join(what))) {
+      if (pocket) releasePocketItem(item)
       return
     }
     el('status').hidden = true
@@ -3826,6 +3829,7 @@ function actionLabel(here, menu = false) {
     return [samovarLabel(here.act), Coffee, { item }]
   }
   if (here.kind === 'lump') return snowLabel(here)
+  if (here.kind === 'snow' || here.kind === 'downhill' || here.kind === 'cleats') return winterLabel(here)
   if (here.sheet) return [sheetLabel(here), here.intent === 'inspect' ? ScanSearch : NotebookPen, { item: here.sheet }]
   if (here.kind === 'claim') return [claimLabel('claim', s.claimStage, here.what, bag), NotebookPen]
   if (here.kind === 'discard') return [tr('Выбросить ', 'Bin the ') + tr(...food(here.what).ask), Trash2, { item: here.what }]
@@ -4087,9 +4091,6 @@ function syncDoor() {
   } else if (edge) {
     const name = tr('Слезть', 'Climb down')
     showOffer(name, Mountain)
-  } else if (snowy) {
-    const name = tr('Упасть в снег', 'Fall back in the snow')
-    showOffer(name, Snowflake)
   } else if (bed) {
     const name = story() ? tr('Спать до утра', 'Sleep until morning') : tr('Спать до утра', 'Sleep until morning')
     showOffer(name, MoonStar)
@@ -6363,7 +6364,7 @@ async function start(resumeView) {
     if (selection.temporary === 'leaves' && s.finds === 'leaves' && s.laying >= layTime) finishTool()
     if (selection.temporary === rodId && s.food === rodId && fishing.line.stage === 'ready') finishTool()
     if (selection.temporary === deckId && !music.changing) selection.keep()
-    if (selection.temporary === discId && s.food === discId && !s.ride) finishTool()
+    if (isSled(selection.temporary) && s.food === selection.temporary && !s.ride) finishTool()
     if (s.paper && !bag.hasPaper(s.paper) || s.apparel && !inPocket(bag, s.apparel)) putInHand(null, 'stow')
     if (syncRelay && !syncRelay()) syncRelay = undefined
     if (s.lidResponse) {

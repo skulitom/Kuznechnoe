@@ -3,6 +3,8 @@ import test from 'node:test'
 import * as T from 'three'
 import { discInHand, discModel } from '../src/discModel.js'
 import { sledPlay } from '../src/sledding.js'
+import { winterOffer } from '../src/snowActions.js'
+import { resolveChoice } from '../src/offers.js'
 import { rushLevel, sledReach, sledRate, sledSounds, sledTone, sledWave } from '../src/sledSound.js'
 import { position, readPosition } from '../src/walkParty.js'
 import { arms, behindBack, discId, grasp, isSled, shoveOf, sledId, touch, trail, ahead, behind, chase, maxTrack, ride, ropeLong, sledAt, speedOf, tow, trackLife, trackLog, tumbles } from '../src/sledPlan.js'
@@ -328,6 +330,84 @@ function hill(count, k = .16, drawn) {
   }
 }
 const apart = (a, b) => hypot(a.x - b.x, a.z - b.z)
+
+test('a stationary walker can choose a packed ride on a clear downhill run, without pushing off', () => {
+  const { everybody: [{ s, player, play }], run } = hill(1)
+  const bag = { portions: () => 1, lent: new Set() }
+  const aim = angel => winterOffer(s, bag, player, play, () => true, angel)
+  s.food = 'alenka'
+  assert.equal(aim(), undefined, 'looking straight ahead')
+  s.pitch = .53
+  const offer = aim()
+  assert.equal(offer.what, discId)
+  assert.equal(offer.more[0].what, sledId)
+  assert.equal(s.food, 'alenka')
+  assert.equal(play.sitDown(), false)
+  bag.lent.add(discId)
+  assert.equal(resolveChoice(aim(), offer), undefined)
+  assert.equal(aim().what, sledId)
+  s.food = sledId
+  bag.lent.clear()
+  assert.equal(aim().what, sledId)
+  s.food = null
+  const angel = aim({ angel: {} })
+  assert.equal(angel.kind, 'snow', 'keep the snow angel available with empty hands')
+  assert.equal(resolveChoice(angel, offer).what, discId)
+  s.food = discId
+  assert.equal(play.sitDown(), 'sit')
+  run(.7)
+  assert.ok(s.ride?.disc && s.ride.own && play.status().held)
+  assert.equal(play.status().far, 0)
+  assert.equal(aim(), undefined)
+})
+
+test('a blocked slope, stair, cliff, roof or sprint is never advertised as a sled run', () => {
+  for (const k of [0, -.2, .8]) {
+    const { s, play } = hill(1, k).everybody[0]
+    s.pitch = .53
+    assert.equal(play.downhill(), false)
+  }
+  const { s, player, play } = hill(1).everybody[0]
+  s.pitch = .53
+  player.onRoof = true
+  assert.equal(play.downhill(), false)
+  player.onRoof = false
+  player.sled.stops = (x, z) => z < -1.5
+  assert.equal(play.downhill(), false)
+  player.sled.stops = () => false
+  player.snowDepth = () => 0
+  assert.equal(play.downhill(), false)
+  player.snowDepth = () => .14
+  assert.equal(play.downhill(), true)
+  player.velocity = () => ({ x: 0, z: -2 })
+  assert.equal(play.downhill(), false)
+  s.food = discId
+  assert.equal(play.sitDown(), false)
+  assert.equal(play.press(), 'go', 'a running start remains a deliberate click')
+})
+
+test('look at your feet when still on ice to change the current cleat setting', () => {
+  const { s, player, play } = hill(1).everybody[0]
+  const bag = { craftGrade: id => id === 'cleats' && 2, portions: () => 0 }
+  const aim = () => winterOffer(s, bag, player, play, () => true)
+  Object.assign(s, { onIce: true, pitch: .8, cleatsGrade: 0 })
+  assert.equal(aim(), undefined)
+  s.pitch = 1.2
+  const fit = aim()
+  assert.equal(fit.what, 'fit')
+  s.cleatsGrade = 2
+  assert.equal(aim().what, 'unclip')
+  assert.equal(resolveChoice(aim(), fit), undefined)
+  player.velocity = () => ({ x: .8, z: .3 })
+  assert.equal(aim(), undefined)
+  player.velocity = () => ({ x: 0, z: 0 })
+  s.onIce = false
+  assert.equal(aim(), undefined)
+  player.sled.ice = () => true
+  assert.equal(aim().what, 'unclip', 'rink or frozen stream')
+  player.onRoof = true
+  assert.equal(aim(), undefined)
+})
 
 test('friends are drawn a moment late, but push from where they are', () => {
   const game = hill(2, 0), [a, b] = game.everybody

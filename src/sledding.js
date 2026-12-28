@@ -104,6 +104,25 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
     return to?.act === 'train' ? join(to) && 'train' : mount()
   }
 
+  // Only suggest sitting down when stopped at the head of a run. Test
+  // short sections to avoid treating one high step as a snowy slope.
+  function downhill() {
+    if (!winter() || !free() || s.jump || s.seatMotion || player.onRoof || s.onIce || s.pitch < .4 ||
+        groundAt(s.x, s.z) !== 'snow' || target()) return false
+    const v = player.velocity()
+    if (hypot(v.x, v.z) >= .3) return false
+    const f = ahead(s.yaw), start = player.sled.level(s.x, s.z)
+    let y = start
+    for (let i = 1; i <= 4; i++) {
+      const x = s.x + f.x * i, z = s.z + f.z * i
+      const level = player.sled.level(x, z)
+      if (level > y + .08 || level < y - .5 || groundAt(x, z) !== 'snow' ||
+          player.sled.stops(x, z, level) || player.snowDepth?.(x, z) < .02) return false
+      y = level
+    }
+    return start - y >= .4
+  }
+
   // A friend's sled with room behind them, right here and no faster than your legs.
   function target(pocketDisc = false) {
     if (!free() || s.jump) return
@@ -448,7 +467,8 @@ export function sledPlay({ s, player, friends = () => [], slot = () => 0, indoor
   }
 
   return {
-    press, target, join, drive, step, sleds, tracks: log, trackHeight,
+    press, target, join, drive, step, sleds, tracks: log, trackHeight, downhill,
+    sitDown: () => isSled(s.food) && downhill() && mount(),
     get time() { return time },
     // Put a friend on the sled where it is drawn, rather than where the last
     // message had them.
