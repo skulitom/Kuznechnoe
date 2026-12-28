@@ -120,7 +120,11 @@ def hold_apparel(p):
     for place, piece in [('head', 'pompom'), ('coat', 'starterJacket')]:
         wear = p.locator(f'[data-wear={place}] summary')
         cell = p.locator('.slots > .slot:nth-child(8)')
-        wear.drag_to(cell, steps=8)
+        loose = p.locator('.slots > .slot:nth-child(18)')
+        wear.drag_to(loose, steps=8)
+        assert loose.get_attribute('data-item') == piece
+        loose.focus()
+        p.keyboard.press('8')
         assert cell.get_attribute('data-item') == piece
         assert cell.get_attribute('data-key') == '8'
         p.keyboard.press('Tab')

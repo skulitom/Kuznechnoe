@@ -1657,7 +1657,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
   }
   function renumber(id, digit) {
     const source = cell(id)
-    if (!source?.matches('.slot[data-item]') || source.hasAttribute('data-wear-only') && !allGarments[id]) return
+    if (!source?.matches('.slot[data-item]') || source.hasAttribute('data-wear-only') && !isApparel(id)) return
     const dest = source.parentElement.children[slotKeys.indexOf(digit)]
     if (dest && dest !== source) drop(source, dest)
   }
