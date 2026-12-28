@@ -22,11 +22,15 @@ def away(p):
     until(p, '!s.computer.using')
 
 
-def waiting(p):
+def waiting(p, stage=None):
     p.click('.pcPrintActions button:first-child')
     p.wait_for_selector('.pcPrint', state='detached')
     assert state(p)['apartment']['printer'] == 'printout'
-    assert not state(p)['phone'].get('claim')
+    claim = state(p)['phone'].get('claim')
+    if stage is None:
+        assert not claim
+    else:
+        assert claim['stage'] == stage
 
 
 def printed(p, text, replace=False):
@@ -65,7 +69,7 @@ def recipe(p):
     away(p)
 
 
-def note(p):
+def note(p, stage=None):
     desk(p)
     p.locator('.pcIcons .pcTile').filter(has_text='Notepad').dblclick()
     paper = p.locator('.pcWindow.front textarea')
@@ -74,11 +78,26 @@ def note(p):
     paper.press('Control+p')
     p.locator('.pcPages button').last.click()
     assert words in p.locator('.pcProof svg').text_content()
-    waiting(p)
+    waiting(p, stage)
     paper.fill('Changed after printing')
     away(p)
     assert words not in str(state(p))
     return words
+
+
+def leave_blank(p):
+    # The TV is tuned, the carbon is here and we know the date repeats.
+    # Neither a night at home nor another job in the tray supplies an address.
+    sleep(p, 3)
+    assert state(p)['phone']['claim']['stage'] == 'tuned'
+    assert not state(p)['apartment']['printer']
+    words = note(p, 'tuned')
+    printed(p, words)
+    pocket = saved(p)
+    assert 'duplicate' in pocket['papers'] and 'fax' not in pocket['papers']
+    assert 'addressed' not in pocket['learned']
+    assert not state(p)['apartment']['calendar'] and not state(p)['apartment']['printer']
+    print('Another morning, another shopping list. The address is still blank.', flush=True)
 
 
 def exercise(pages):
@@ -116,8 +135,12 @@ def exercise(pages):
     ordinary(p)
     print('Read the same date on a fresh page. Still no claim, calendar or objective.', flush=True)
 
-    tune_tv(p, draw=True, porch=True)
-    print('The first signed fax has the same roller nick as the recipe.')
+    tune_tv(p, draw=True, porch=True, before_feed=leave_blank)
+    sleep(p, 4)
+    pocket = saved(p)
+    assert {'fax', 'duplicate'} <= set(pocket['papers']) and 'printout' not in pocket
+    assert not state(p)['apartment']['calendar']
+    print('The signed fax stayed in the folder. The ordinary sheet cleared at dawn.')
 
 
 if __name__ == '__main__':

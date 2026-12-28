@@ -422,9 +422,10 @@ always work. A missed experiment can wait for any later Tuesday.
   the spare empties to a working lid. Five roubles each. The fifth in one day earns a ₽2,500
   bonus. That's a summit stamp, with ₽25 left over. The next fax itemises paid disposal.
   Uncollected empties and fresh ones look exactly alike in the morning.
-- **On paper.** The printer issues yesterday's statement and current collection notice separately.
-  Those two sheets clear with the first fax at dawn. An unposted envelope, a duplicate, unspent
-  tickets and collected evidence survive. Reading a receipt again never pays twice.
+- **On paper.** The signed fax stays in the folder with its original pencil mark. Keep it folded
+  for a week if you like. The railway strip will still be there to pin up. The daily statement,
+  collection notice and loose Notepad printout clear at dawn. An unposted envelope, a duplicate,
+  unspent tickets and collected evidence survive. Reading a receipt again never pays twice.
 - **Express.** A live return line or a prepared flashlight can provide a same-day shipment once
   per day for eligible cargo. Compare its postmark with an overnight one. The two services are
   useful for more than storage.
