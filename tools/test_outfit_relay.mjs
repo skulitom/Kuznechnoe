@@ -47,14 +47,14 @@ for (const server of [false, true]) test(`four players see each other's clothes 
   if (server) net.strict.add('host')
   const coat = {
     canvas: true, bottom: 'jeans', hat: 'cap', pack: true, gloves: true, gaiters: true,
-    shoes: 'felt', padded: true, gear: { neck: 'lens', watch: 'pogoda', hip: 'thermos', light: 'light', map: 'karta', ear: 'token' },
+    shoes: 'felt', padded: true, gear: { neck: 'lens', watch: 'pogoda', light: 'light', map: 'karta', ear: 'token' },
   }
   const host = page(net, 'host', { top: 'teal', hat: 'brim' })
   const guest = page(net, 'guest', {
     ...coat, gear: { ...coat.gear, strap: deckId }, top: 'puffer', food: 'alenka', foodLeft: 2, flashlight: true, receiver: true, neural: true,
   })
   const late = page(net, 'late', { top: 'stripeKnit', bottom: 'trousers', hat: null, lens: true })
-  const fourthLook = { gear: { hip: 'verevka' }, helmet: 1, shoes: 'studs', rocket: true }
+  const fourthLook = { gear: { watch: 'watch' }, helmet: 1, shoes: 'studs', rocket: true }
   const fourth = page(net, 'fourth', fourthLook)
   const all = [host, guest, late, fourth]
   let back
@@ -82,7 +82,7 @@ for (const server of [false, true]) test(`four players see each other's clothes 
       dropped = true
       return true
     }
-    const gear = { belt: 'thermos', neck: 'whistle', light: 'light', ear: 'token' }
+    const gear = { neck: 'whistle', light: 'light', ear: 'token' }
     guest.change({ gear: { ...gear, strap: deckId } })
     await until(() => [host, late, fourth].every(p => p.seen.get(guest.party.slot)?.gear?.neck === 'whistle'))
     assert.equal(dropped, !server)

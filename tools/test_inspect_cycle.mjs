@@ -10,7 +10,7 @@ function inventory(data = {}) {
   return { bag, read: () => saved }
 }
 
-const startingGear = ['pompom', 'lens', 'starterJacket', 'starterGloves', 'starterTrousers', 'starterBoots', 'light', 'watch']
+const startingGear = ['pompom', 'starterJacket', 'starterGloves', 'starterTrousers', 'starterBoots', 'lens', 'light', 'watch']
 
 function checkCycle(s, bag, expected) {
   const total = expected.length
@@ -63,8 +63,8 @@ test('story papers, mounted receiver and token are reachable, with no reading or
     pack: true, receiver: true, layers: ['coat'], wearing: ['coat'] })
   bag.borrow('magnitofon')
   const before = read()
-  checkCycle({ paper: 'workOrder' }, bag, ['fax', 'summitCopy', 'workOrder', 'token', 'pompom', 'lens', 'coat',
-    'starterGloves', 'starterTrousers', 'starterBoots', 'backpack', 'magnitofon', 'light', 'watch'])
+  checkCycle({ paper: 'workOrder' }, bag, ['fax', 'summitCopy', 'workOrder', 'token', 'pompom', 'coat',
+    'starterGloves', 'starterTrousers', 'starterBoots', 'lens', 'backpack', 'magnitofon', 'light', 'watch'])
   assert.equal(read(), before)
   assert.equal(bag.paperSeen('workOrder'), false)
 })

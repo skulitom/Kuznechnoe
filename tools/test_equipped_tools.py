@@ -1,4 +1,4 @@
-"""Use equipped gear without borrowing a quick number or disturbing the Q selection."""
+"""Use neck gear directly and recover previously clipped tools as numbered pocket items."""
 import sys
 from test_bin_route import browser, errors, get_up, state, sync_playwright, until, visit
 
@@ -19,11 +19,14 @@ def exercise(p):
         p.wait_for_selector('.slots')
         assert not p.locator('[data-equipped][data-key]').count()
         assert p.locator('.slot[data-key]').count() == 10
-        assert not p.locator('.slot[data-item=verevka], .slot[data-item=thermos]').count()
+        assert not p.locator('[data-wear=belt], [data-wear=hip]').count()
+        for digit, item in [('3', 'verevka'), ('4', 'thermos')]:
+            assert p.locator(f'.slot[data-item={item}][data-key="{digit}"]').count() == 1
 
     before = phone()['shortcuts']
     assert before[0] == 'rockets' and before[6] == 'alenka', before
-    assert set(before) == {None, 'rockets', 'alenka', 'whistle'}, before
+    assert before[2:4] == ['verevka', 'thermos'], before
+    assert set(before) == {None, 'rockets', 'alenka', 'whistle', 'verevka', 'thermos'}, before
     key('1')
     key('7')
     held('alenka')
@@ -41,11 +44,14 @@ def exercise(p):
     print('Binoculars and Q passed.', flush=True)
 
     key('[')
+    key(']')
+    held('rockets')
+    key('3')
     held('verevka')
-    assert not p.locator('#belt [data-item=verevka]').count()
-    key(']')
+    assert p.locator('#belt [data-item=verevka][aria-pressed=true]').count() == 1
+    key('4')
     held('thermos')
-    key(']')
+    key('4')
     held(None)
     assert phone()['shortcuts'] == before
     inventory()
@@ -61,7 +67,7 @@ def exercise(p):
     until(p, 's.food.held==="alenka"')
     assert phone()['shortcuts'] == after
     assert not errors, errors
-    print('Belt and hip tools, swapping clips and whistling passed.')
+    print('Pocket tools, changing neck gear and whistling passed.')
 
 
 def touch(p):
@@ -70,7 +76,10 @@ def touch(p):
     bag.tap()
     actions = p.locator('#belt .uses')
     actions.get_by_role('button', name='Binoculars').wait_for()
-    assert not p.locator('#belt .things [data-item=lens], #belt .things [data-item=verevka]').count()
+    assert actions.get_by_role('button').count() == 1
+    items = p.locator('#belt .things')
+    assert not items.locator('[data-item=lens]').count()
+    assert items.locator('[data-item=verevka], [data-item=thermos]').count() == 2
     assert actions.evaluate('row => row.scrollWidth <= row.clientWidth')
     assert p.locator('#belt').evaluate("""bar => ['#joystick','#jump','#duck'].every(id =>
         document.querySelector(id).getBoundingClientRect().bottom <= bar.getBoundingClientRect().top)""")
@@ -79,7 +88,7 @@ def touch(p):
     until(p, 's.phone.binoculars')
     bag.tap()
     until(p, '!s.phone.binoculars')
-    actions.get_by_role('button', name='Knotted rope').tap()
+    items.locator('[data-item=verevka]').tap()
     until(p, 's.food.held==="verevka"')
     assert not errors, errors
     print('Touch gear controls passed.')

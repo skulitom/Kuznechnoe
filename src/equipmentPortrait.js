@@ -383,21 +383,9 @@ const tools = {
     <path fill="#db5136" d="M14 8H25L26 21Q35 34 21 37Q10 38 10 28Q10 24 14 21Z"/>
     <path stroke="#ffc265" stroke-width="3" d="M17 11V19M14 29Q14 25 18 25" fill="none"/>
     <path d="M20 16H24V20H20Z"/>`,
-  kryuk: `<path d="M20 34L20 17Q6 5 19 4Q26 4 25 10" fill="none" stroke-width="8"/>
-    <path d="M20 34L20 17Q6 5 19 4Q26 4 25 10" fill="none" stroke="#c0d2cf" stroke-width="4"/>
-    <circle cx="20" cy="23" r="10" fill="#4c98b7"/><circle cx="20" cy="23" r="5" fill="#d09c56"/>`,
-  nitka: `<path fill="#ffe2a5" d="M16 37V17H12L20 2L28 17H24V37Z"/>
-    <rect x="9" y="13" width="22" height="18" rx="3" fill="#c15e37"/>
-    <path d="M10 18H30M10 26H30M16 22L23 20" stroke="#ffc15e" stroke-width="3"/>`,
-  verevka: `<g fill="none" stroke-width="5">
-    <ellipse cx="20" cy="20" rx="12" ry="16" stroke="#f48243"/>
-    <ellipse cx="20" cy="20" rx="6" ry="14" stroke="#ffb768"/>
-    <path d="M21 23Q35 24 34 37" stroke="#eb8141"/>
-    <path d="M7 21H33" stroke="#9d482c"/>
-  </g>`,
 }
 
-function kit({ neck, light, belt, hip, watch, map }, on) {
+function kit({ neck, light, watch, map }, on) {
   const clip = (item, x, y, scale, angle) => {
     if (!item) return ''
     const art = Object.hasOwn(tools, item) ? tools[item] : `<g transform="translate(-4 -4)">${bagArt({ id: item })}</g>`
@@ -408,8 +396,5 @@ function kit({ neck, light, belt, hip, watch, map }, on) {
     ${clip(neck, 112, 149, .81, -4)}
     ${!on ? clip(light, 142, 128, .61, 4) : ''}
     ${clip(watch, 62, 158, .69, 38)}
-    ${clip(map, 91, 174, .67, 9)}
-    ${belt || hip ? '<path fill="#80533a" d="M66 190Q106 198 151 186L152 193Q112 206 65 197Z"/><path fill="#eeb866" d="M107 192H123V202H107Z"/>' : ''}
-    ${clip(belt, 86, 206, .89, 10)}
-    ${clip(hip, 142, 206, .94, -11)}`
+    ${clip(map, 91, 174, .67, 9)}`
 }

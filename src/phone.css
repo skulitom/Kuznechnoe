@@ -1538,16 +1538,15 @@ div.slot {
     background: radial-gradient(ellipse, #90e0b321, transparent 72%);
     pointer-events: none;
   }
-  .mirrorWear:nth-of-type(6n + 2) { --row: 1 }
-  .mirrorWear:nth-of-type(6n + 3) { --row: 2 }
-  .mirrorWear:nth-of-type(6n + 4) { --row: 3 }
-  .mirrorWear:nth-of-type(6n + 5) { --row: 4 }
-  .mirrorWear:nth-of-type(6n + 6) { --row: 5 }
+  .mirrorWear:nth-of-type(5n + 2) { --row: 1 }
+  .mirrorWear:nth-of-type(5n + 3) { --row: 2 }
+  .mirrorWear:nth-of-type(5n + 4) { --row: 3 }
+  .mirrorWear:nth-of-type(5n + 5) { --row: 4 }
   .mirrorWear summary {
-    top: calc(var(--row, 0) * (var(--high) + var(--space)));
+    top: calc(var(--row, 0) * (var(--figure) - var(--high)) / 4);
     left: 0;
   }
-  .mirrorWear:nth-of-type(n + 7) summary {
+  .mirrorWear:nth-of-type(n + 6) summary {
     left: auto;
     right: 0;
   }

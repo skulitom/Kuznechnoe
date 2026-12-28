@@ -158,7 +158,8 @@ test('wearable slots leave empty spaces visible and only offer gear the walker o
   const start = view()
   assert.match(start, /class="mirrorStatus" name="mirror"/)
   assert.match(start, /aria-keyshortcuts="V"/)
-  assert.equal(start.match(/data-wear=/g).length, 12)
+  assert.equal(start.match(/data-wear=/g).length, 10)
+  assert.doesNotMatch(start, /data-wear="(belt|hip)"/)
   assert.match(start, /Head · Pom-pom hat/)
   assert.match(start, /Top · Original jacket/)
   assert.match(start, /Legs · Original trousers/)
@@ -310,9 +311,10 @@ test('a clipped map and forecast have their own controls while the watch still s
   assert.match(html, /data-wear="watch"[^>]*>\s*<summary[^>]*data-equipped="pogoda"[^>]*aria-label="Watch · Tomorrow’s Forecast"/)
   assert.match(html, /data-watch>[\s\S]*data-use="dial"/)
   assert.match(html, /data-use="map"/)
-  for (const tool of ['karta', 'pogoda', 'thermos']) {
+  assert.doesNotMatch(html, /data-equipped="thermos"|data-draw=/)
+  for (const tool of ['karta', 'pogoda']) {
     assert.equal(html.split(`data-equipped="${tool}"`).length, 2)
-    assert.ok(html.includes(`data-inspect="${tool}"`) && html.includes(`data-draw="${tool}"`))
+    assert.ok(html.includes(`data-inspect="${tool}"`))
   }
   s.mode = 'map'
   assert.match(view(), /data-use="map" disabled/)

@@ -68,15 +68,16 @@ test('slide from the backpack and release to choose, even while another finger i
 test('equipped tools stay off the belt even on pickup and in hand', t => {
   for (const touch of [true, false]) {
     const { bag, s, belt, items, root } = walk(t, touch)
-    bag.buyFood('verevka')
-    s.food = 'verevka'
-    belt.show(2400, { verevka: 1 })
+    bag.useLens()
+    bag.buyFood('whistle')
+    s.food = 'whistle'
+    belt.show(2400, { whistle: 1 })
     assert.deepEqual(items(), [])
     assert.equal(root.classList.contains('show'), touch, 'no empty bar on desktop')
-    assert.ok(bag.clip('belt', null))
+    assert.ok(bag.clip('neck', null))
     belt.show()
-    assert.deepEqual(items(), ['verevka'])
-    assert.ok(bag.clip('belt', 'verevka'))
+    assert.deepEqual(items(), ['whistle'])
+    assert.ok(bag.clip('neck', 'whistle'))
     belt.sync()
     assert.deepEqual(items(), [])
   }

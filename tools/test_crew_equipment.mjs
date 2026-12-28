@@ -139,13 +139,14 @@ test('a late arrival shares the mission and unlocked bins, but claims each visib
   assert.equal(host.capacity(), 3)
   assert.equal(guest.capacity(), 3)
 
-  for (const slot of ['map', 'belt', 'hip']) assert.ok(guest.bag.clip(slot, null))
+  assert.ok(guest.bag.clip('map', null))
   for (const client of [host, guest]) client.bag.nextDay(client.s.overnight)
   const back = open(1)
   assert.equal(back.log.bits, host.log.bits)
   for (const id of tools) {
-    host.check(id, false)
-    assert.equal(host.bag.portions(id), 1)
+    const loose = id === hookId || id === wireId
+    host.check(id, loose)
+    assert.equal(host.bag.portions(id), loose ? 0 : 1)
     assert.equal(back.bag.portions(id), 0)
     back.take(id)
     assert.equal(back.bag.portions(id), 1)

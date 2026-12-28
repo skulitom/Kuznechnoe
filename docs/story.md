@@ -305,8 +305,9 @@ always work. A missed experiment can wait for any later Tuesday.
 ### What crosses a morning
 
 - **On the body.** The insert's transfer layer follows worn gear. A worn backpack comes through.
-  Ordinary contents disappear at dawn. The starter watch, torch and binoculars get their own exceptions. Loose devices can be recovered at their usual sites. The hook
-  and rocket fit the belt or hip. Forecast competes with the watch for the wrist.
+  The starter watch, torch and binoculars get their own exceptions. Forecast competes with the
+  watch for the wrist. The rope, thermos, hook and Wire Rocket go in pockets and reset at dawn
+  with other loose items. The player can find the devices again at their usual sites.
 - **In the mail.** Use an activated lid for one eligible stack per slot. Before delivery, recall it
   at the sending lid. After delivery, try a different lid. Start with one slot, gain one per Forecast
   stage and one from the station. Money and recorded discoveries survive separately.

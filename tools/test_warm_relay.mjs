@@ -84,7 +84,7 @@ test('a guest can warm up or cool off between two movement ticks and a neighbour
   const guest = { ...here, thermal: freshExposure(), watch: { day: 999999 }, tea: { breakfast: 3, placemat: true },
     pack: true, receiver: true, neural: true, watchTier: 2, mapper: true, dial: 3, hat: 'ushanka', packedHelmet: 2,
     top: 'teal', bottom: 'jeans', flashlight: true, food: 'home-tea', foodLeft: 1, busy: 'phone',
-    pot: { dish: 'home-borsch', ready: true }, use: { x: 570.9, y: 6.065, z: -1483 }, gear: { light: 'light', hip: 'thermos' } }
+    pot: { dish: 'home-borsch', ready: true }, use: { x: 570.9, y: 6.065, z: -1483 }, gear: { light: 'light', watch: 'pogoda' } }
   function send() {
     const raw = fitPose(JSON.stringify({ ...position(guest, player), t: Date.now() % 100000 }))
     assert.ok(raw.length <= 432)
@@ -103,6 +103,6 @@ test('a guest can warm up or cool off between two movement ticks and a neighbour
     const seen = readPosition(message.slice(7))
     assert.equal(seen.warm, warm || undefined)
     assert.equal(seen.breakfastDay, 999999)
-    assert.equal(seen.gear.hip, 'thermos')
+    assert.equal(seen.gear.watch, 'pogoda')
   }
 })

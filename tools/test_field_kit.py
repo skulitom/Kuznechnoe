@@ -23,7 +23,9 @@ def workwear(p):
 
     p.keyboard.press('i')
     p.wait_for_selector('.mirrorWardrobe')
-    assert p.locator('.mirrorWardrobe [data-wear]').count() == 12
+    assert set(p.locator('.mirrorWardrobe [data-wear]').evaluate_all('rows => rows.map(row => row.dataset.wear)')) == {
+        'head', 'neck', 'coat', 'hands', 'legs', 'feet', 'back', 'light', 'watch', 'map', 'ear'
+    }
     for slot, effect, item, _ in layers:
         summary = f'[data-wear={slot}] summary'
         button = f'[data-layer={slot}]'
@@ -39,7 +41,7 @@ def workwear(p):
         p.wait_for_selector(f'{summary}[title="{item}"]')
     p.keyboard.press('Escape')
     until(p, "s.canvas && s.gloves && s.gaiters && s.shoes==='felt'")
-    print('Workwear and twelve equipment slots passed')
+    print('Workwear and equipment slots passed')
 
 
 def exercise(p):

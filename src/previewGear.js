@@ -212,12 +212,6 @@ export function drawGear(part, kit) {
     part.ring(0x512e25, -.309, .93, -.05, radius, radius - .001, .052, 1.15, 8, 0, .21)
     clipped(gear.watch, -.309, .942, -.05 - radius * 1.15)
   }
-  if (gear.belt || gear.hip) {
-    part.box(leather, 0, .865, -.137, .39, .047, .047)
-    part.box(brass, 0, .865, -.163, .076, .056, .014)
-    clipped(gear.hip, -.157, .801, -.162)
-    clipped(gear.belt, .157, .801, -.162)
-  }
   clipped(gear.map, .113, 1.005, -.158)
   if (pose.torch) drawTool(part, 'light', -.31, .80, -.16, pose)
   else clipped(gear.light, -.16, 1.248, -.156)

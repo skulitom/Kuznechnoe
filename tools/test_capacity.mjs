@@ -5,6 +5,7 @@ import { play } from '../src/gameMode.js'
 import { foodIds } from '../src/foodPlan.js'
 import { pockets, quickItems } from '../src/items.js'
 import { changeClip, changeWear, fits, kinds, packedGear, roomToDress, space, tryOnPair } from '../src/lostPlan.js'
+import { inventoryGrid } from '../src/inventoryGrid.js'
 import { pocket } from '../src/pocket.js'
 
 function visit(t, data = {}, game = 'tuesday') {
@@ -36,19 +37,17 @@ test('binoculars only use storage and a number while stowed', t => {
   assert.equal(changeClip(s, bag, 'belt', 'lens'), false)
 })
 
-test('a mounted cassette player, wrist device and both occupied loops leave all ten numbers free', t => {
+test('a mounted cassette player, map and wrist device leave all ten numbers free', t => {
   const { s, bag } = visit(t, {
-    pack: true, receiver: true, food: { karta: 1, pogoda: 1, kryuk: 1, nitka: 1 },
-    clips: { watch: 'pogoda' }, slots: { magnitofon: '1', lens: '2', kryuk: '3', nitka: '4', pogoda: '5', karta: '6' },
+    pack: true, receiver: true, food: { karta: 1, pogoda: 1 },
+    clips: { watch: 'pogoda' }, slots: { magnitofon: '1', lens: '2', pogoda: '5', karta: '6' },
   })
   bag.borrow('magnitofon')
   assert.deepEqual(bag.wornTools(), {
-    neck: 'lens', watch: 'pogoda', map: 'karta', light: 'light', belt: 'kryuk', hip: 'nitka', strap: 'magnitofon',
+    neck: 'lens', watch: 'pogoda', map: 'karta', light: 'light', strap: 'magnitofon',
   })
   assert.deepEqual(quickItems(s, bag), [])
   assert.equal(bag.state().slots, undefined)
-  assert.ok(bag.clip('belt', null))
-  assert.deepEqual(quickItems(s, bag).map(i => [i.id, i.key]), [['kryuk', '1']])
 })
 
 test('the pouch enlarges pockets and backpack without losing the slot for a stowed pack', t => {
@@ -134,37 +133,40 @@ test('hats swap at capacity, keep their counts overnight and never displace a he
   assert.equal(load().hats('pompom'), 0)
 })
 
-test('free loops work at capacity, and new lightweight devices do not push a rope into the bag', t => {
-  const { bag, load, s, groceries } = visit(t)
-  groceries(20)
-  assert.ok(fits(s, bag, 'verevka'))
-  bag.buyFood('verevka')
-  assert.equal(bag.wornTools().belt, 'verevka')
-  assert.equal(changeClip(s, bag, 'belt', null), false)
-  assert.ok(fits(s, bag, 'kryuk', 'nitka', 'karta', 'pogoda'))
-  bag.buyFood('kryuk')
-  bag.buyFood('nitka')
-  assert.deepEqual(load().wornTools(), { watch: 'watch', light: 'light', neck: 'lens', belt: 'verevka', hip: 'kryuk' })
-  assert.equal(kinds(s, load()).length, 20)
-  assert.equal(changeClip(s, bag, 'belt', 'nitka'), false, 'no storage for the displaced rope')
-  assert.ok(changeClip(s, bag, 'hip', 'verevka'), 'exchange the two worn tools')
-  assert.deepEqual(load().wornTools(), { watch: 'watch', light: 'light', neck: 'lens', belt: 'kryuk', hip: 'verevka' })
-  assert.ok(changeClip(s, bag, 'belt', null), 'the hook also fits when stowed')
-  assert.equal(kinds(s, bag).length, 20)
+test('handheld tools use ordinary pockets and shortcuts, even with old belt and hip assignments', t => {
+  const { bag, load, s } = visit(t, {
+    food: { verevka: 1, thermos: 4, kryuk: 1, nitka: 1 },
+    clips: { belt: 'kryuk', hip: 'nitka', watch: 'watch' },
+    slots: { verevka: '4', thermos: '7' },
+  })
+  assert.deepEqual(bag.wornTools(), { neck: 'lens', light: 'light', watch: 'watch' })
+  const tools = ['kryuk', 'nitka', 'thermos', 'verevka']
+  assert.deepEqual(kinds(s, bag).map(i => i.id).sort(), tools)
+  const keys = Object.fromEntries(quickItems(s, bag).map(i => [i.id, i.key]))
+  assert.deepEqual(keys, { verevka: '4', thermos: '7', kryuk: '1', nitka: '2' })
+  for (const item of tools) {
+    for (const slot of ['belt', 'hip', 'neck', 'watch', 'map', 'light']) assert.equal(changeWear(s, bag, slot, item), false)
+  }
+  const next = load()
+  assert.deepEqual(next.state().clips, { watch: 'watch' })
+  assert.equal(next.portions('thermos'), 4)
+  for (const id of tools) assert.equal(next.itemAt(keys[id]), id)
 })
 
-test('a full bag cannot accept a rope if the loops are occupied or intentionally empty', t => {
-  const { bag, load, s, groceries } = visit(t, { food: { kryuk: 1, nitka: 1 } })
+test('all four handheld tools need space, but an older overfull save keeps every item accessible', t => {
+  const { bag, s, groceries } = visit(t, { clips: { belt: 'verevka', hip: 'thermos' }, food: { verevka: 1, thermos: 4 } })
+  groceries(18)
+  assert.equal(kinds(s, bag).length, space(bag))
+  assert.ok(fits(s, bag, 'karta', 'pogoda'))
+  for (const id of ['kryuk', 'nitka']) assert.equal(fits(s, bag, id), false)
   groceries(20)
-  assert.equal(fits(s, bag, 'verevka'), false)
-  assert.ok(changeClip(s, bag, 'hip', null))
-  assert.equal(fits(s, load(), 'verevka'), false)
-  bag.takePack()
-  assert.ok(fits(s, bag, 'verevka'))
-  bag.buyFood('verevka')
-  assert.equal(kinds(s, bag).length, 21)
-  assert.ok(changeClip(s, bag, 'hip', 'verevka'))
-  assert.equal(kinds(s, bag).length, 20)
+  assert.equal(kinds(s, bag).length, 22)
+  const cells = inventoryGrid(quickItems(s, bag), space(bag), bag)
+  assert.equal(new Set(cells.map(cell => cell.id)).size, 22)
+  assert.ok(fits(s, bag, 'alenka'))
+  assert.equal(fits(s, bag, 'kryuk'), false)
+  assert.ok(bag.takePack())
+  assert.ok(fits(s, bag, 'kryuk', 'nitka'))
 })
 
 test('only the first spare pair uses space, and a swap that needs a new slot is refused', t => {
@@ -197,20 +199,18 @@ test('Explore saves above the limit can rearrange gear without increasing their 
   assert.equal(kinds(s, bag).length, 23)
   assert.ok(changeClip(s, bag, 'neck', 'whistle'))
   assert.ok(!changeClip(s, bag, 'neck', null))
-  assert.ok(fits(s, bag, 'verevka'))
+  for (const id of ['verevka', 'thermos']) assert.equal(fits(s, bag, id), false)
+  assert.ok(bag.takePack())
   bag.buyFood('verevka')
-  assert.equal(kinds(s, bag).length, 23)
-  assert.ok(changeClip(s, bag, 'hip', 'verevka'))
-  assert.equal(kinds(s, bag).length, 23)
+  assert.equal(kinds(s, bag).length, 24)
+  assert.equal(changeClip(s, bag, 'hip', 'verevka'), false)
 })
 
-test('an old map clips once, the forecast shares the wrist, and a thermos uses a spare loop', t => {
+test('an old map clips once and the forecast shares the wrist without moving pocket tools', t => {
   const { bag, load, s } = visit(t, { food: { karta: 1, pogoda: 1, thermos: 4, verevka: 1 } })
   assert.equal(bag.wornTools().map, 'karta')
   assert.equal(bag.wornTools().watch, 'watch')
-  assert.equal(bag.wornTools().hip, 'thermos')
-  assert.equal(bag.wornTools().belt, 'verevka')
-  assert.deepEqual(kinds(s, bag), [])
+  assert.deepEqual(kinds(s, bag).map(i => i.id).sort(), ['thermos', 'verevka'])
   const mapKey = () => pockets(s, bag).find(i => i.id === 'karta').key
   assert.equal(mapKey(), undefined)
   assert.equal(changeWear(s, bag, 'map', null), true)
@@ -221,11 +221,9 @@ test('an old map clips once, the forecast shares the wrist, and a thermos uses a
   assert.equal(mapKey(), undefined)
   assert.equal(load().slotFor('karta'), undefined)
   assert.equal(changeWear(s, bag, 'watch', 'pogoda'), true)
-  assert.equal(changeWear(s, bag, 'hip', null), true)
-  assert.deepEqual(kinds(s, load()).map(i => i.id), ['thermos', 'watch'])
+  assert.deepEqual(kinds(s, load()).map(i => i.id).sort(), ['thermos', 'verevka', 'watch'])
   assert.equal(changeWear(s, bag, 'watch', 'watch'), true)
-  assert.equal(changeWear(s, bag, 'belt', 'thermos'), true)
-  assert.deepEqual(kinds(s, load()).map(i => i.id), ['verevka'])
+  assert.deepEqual(kinds(s, load()).map(i => i.id).sort(), ['thermos', 'verevka'])
   assert.equal(load().portions('thermos'), 4)
 })
 

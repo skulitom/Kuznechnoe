@@ -6,7 +6,8 @@ from test_bin_route import browser, collect_stack, errors, go, send_stack, state
 def exercise(p):
     p.wait_for_function("document.querySelector('#eyelids').style.getPropertyValue('--shut')==='0'")
     p.keyboard.press('i')
-    assert not p.locator('.slot[data-item=lens], .slot[data-item=nitka], .slot[data-item=kryuk]').count()
+    assert not p.locator('.slot[data-item=lens]').count()
+    assert p.locator('.slot[data-item=nitka], .slot[data-item=kryuk]').count() == 2
     assert p.locator('.slot[data-item=pogoda]').count() == 1
     assert 'felt' in state(p)['phone']['pairs']
     used = p.locator('.packMeter progress')
@@ -50,12 +51,10 @@ def exercise(p):
         p.click('[data-wear=light] summary')
     p.click('[data-light]')
     until(p, 's.flashlight')
-    p.click('[data-wear=hip] summary')
-    p.click('[data-wear=hip] [data-clip=kryuk]')
-    assert 'Hook' in p.get_attribute('[data-wear=hip] summary', 'title')
-    for item in ['alenka', 'rockets']:
+    for item in ['alenka', 'rockets', 'kryuk', 'nitka']:
         p.click(f'.slot[data-item={item}]', button='right')
         p.wait_for_selector(f'.itemMenu [data-hold={item}]')
+        assert not p.locator('.itemMenu [data-clip]').count()
         assert not p.locator('[data-protect], [data-send-stack]').count()
         p.keyboard.press('Escape')
     p.click('[data-today]')
@@ -75,12 +74,12 @@ def exercise(p):
     assert [after[k] for k in ('season', 'weather', 'timeOfDay', 'event')] == ['Summer', 'clear', 'morning', 'none']
     assert after['watch']['time'].startswith('06:') and after['phone']['parcel']['ready']
     assert not after['flashlight'] and after['shoes'] == 'rubber'
-    # The chip reaches the worn boots, map and two clipped tools, not the spare gear in the pack.
+    # The chip preserves the worn boots and map. Both yard tools are loose supplies.
     assert after['phone']['pairs'] == ['rubber']
-    assert after['phone']['food'] == {'karta': 1, 'kryuk': 1, 'nitka': 1}
+    assert after['phone']['food'] == {'karta': 1}
     assert after['dial']['mine'] == -1 and after['phone']['dialParts'] == ['kondensator']
     assert not after['fireworks']['rockets'] and not after['fireworks']['sparklers']
-    assert after['phone']['pack'] and after['phone']['clips']['hip'] == 'kryuk'
+    assert after['phone']['pack']
     assert after['condition']['health'] == 100 and not errors, errors
     print('The watch, flashlight, swapped clips, paused inventory, bin collection and morning reset passed.')
 
@@ -90,7 +89,7 @@ def exercise(p):
         until(p, '!s.seated')
     assert after['tea']['breakfast'] == 3 and after['tea']['cups'] == [0, 0, 0, 0, 0], after['tea']
     assert after['phone']['morning']['kept'] == ['alenka']
-    assert after['phone']['morning']['lost'] == 4
+    assert after['phone']['morning']['lost'] == 6
     x, z = 1211.041, 94.120
     g = state(p)['grandma']
     yaw = math.degrees(math.atan2(g['x'] - x, z - g['z'])) % 360

@@ -33,7 +33,7 @@ function colours(mesh) {
 
 test('a companion wears one skin of equipment, shared with neither the first-person view nor another player', () => {
   const { walker, show } = dressed(), other = dressed()
-  const gear = { neck: 'lens', watch: 'pogoda', map: 'karta', light: 'light', hip: 'nitka', belt: 'kryuk', ear: 'token' }
+  const gear = { neck: 'lens', watch: 'pogoda', map: 'karta', light: 'light', ear: 'token' }
   const outfit = { gear, gloves: true, gaiters: true, shoes: 'felt', padded: true, pack: true, receiver: 'linked' }
   const model = show(outfit), original = model.geometry
   assert.equal(model.skeleton, walker.view.skeleton)
@@ -68,12 +68,20 @@ test('a tool moves off its clip into the hand and goes back without a second cop
     ['light', 'light', { torch: true }],
     ['map', 'karta', { busy: 'map' }],
     ['watch', 'pogoda', { food: 'pogoda', left: 1 }],
-    ['belt', 'kryuk', { food: 'kryuk', left: 1 }],
-    ['hip', 'nitka', { food: 'nitka', left: 1 }],
   ]) {
     const gear = { [place]: id }, clip = show({ gear }).geometry
     assert.equal(show({ gear, ...inUse }), null, id)
     assert.equal(show({ gear }).geometry, clip)
+  }
+})
+
+test('a companion carries pocket tools only in hand, even with stale clip data', () => {
+  const { walker, show } = dressed()
+  const gear = { belt: 'kryuk', hip: 'nitka' }
+  assert.equal(show({ gear }), null)
+  for (const food of ['kryuk', 'nitka', 'verevka', 'thermos']) {
+    assert.equal(show({ gear, food, left: 1 }), null)
+    assert.equal(walker.limbs[1].fore.children.filter(node => node.visible && node.userData.item).length, 1, food)
   }
 })
 

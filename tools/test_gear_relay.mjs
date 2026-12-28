@@ -8,7 +8,7 @@ import { dressPosition, invitation, passOn, poseActions, position, readPosition,
 
 const player = { surface: () => 53.812, onRoof: false, climbing: false }
 const standing = { x: 1245.913, z: -1352.02, jump: 0, crouch: 0, yaw: -3.122, pitch: -1.507, immersion: 0 }
-const gear = { light: 'light', watch: 'watch', neck: 'lens', map: 'karta', belt: 'verevka', hip: 'thermos', ear: 'token' }
+const gear = { light: 'light', watch: 'watch', neck: 'lens', map: 'karta', ear: 'token' }
 const worn = { gear, shoes: 'felt', gloves: true, gaiters: true, padded: true }
 const wire = fields => JSON.stringify(position({ ...standing, ...fields }, player))
 const bare = position(standing, player)
@@ -18,8 +18,7 @@ test.afterEach(() => play('explore'))
 test('only visible equipment survives a step and a second hop', () => {
   for (const fields of [
     {}, worn, { shoes: 'studs' }, { shoes: 'rubber' }, { gloves: true }, { gaiters: true },
-    { gear: { watch: 'pogoda', neck: 'whistle', belt: 'kryuk', hip: 'nitka' } },
-    { gear: { belt: 'thermos', hip: 'verevka' } }, { gear: { belt: 'nitka', hip: 'kryuk' } },
+    { gear: { watch: 'pogoda', neck: 'whistle' } },
   ]) {
     const raw = wire({ ...fields, roubles: 48000, gear: { ...fields.gear, strap: 'magnitofon', pocket: 'private' } })
     const sent = JSON.parse(raw)
@@ -59,7 +58,7 @@ test('summer clothes travel on story steps without changing older outfit numbers
   // A conflicting extra shoe flag must not displace an equipped special pair.
   assert.deepEqual(readPosition(JSON.stringify({ ...bare, g: (1 << 20) | (1 << 19) | 2 })), { ...bare, shoes: 'rubber' })
   play('explore')
-  const expected = { ...bare, bareHands: true, hat: null, gear: { light: 'light', watch: 'watch', neck: 'lens', belt: 'verevka' } }
+  const expected = { ...bare, bareHands: true, hat: null, gear: { light: 'light', watch: 'watch', neck: 'lens' } }
   assert.deepEqual(readPosition(packet), expected)
   assert.deepEqual(readPosition(wire(outfit)), expected)
 })
@@ -87,17 +86,33 @@ test('held clothes travel separately from the outfit and use a checked number at
   assert.deepEqual(readPosition(wire({ apparel: 'pompom', lens: true })), { ...bare, lens: true })
 })
 
-test('gear rejects invalid indices, duplicate clips and story-only slots in exploration', () => {
+test('old belt and hip marks disappear on relay without shifting nearby equipment bits', () => {
+  const loops = (1 << 12) | (4 << 15), retained = (1 << 10) | (1 << 18)
+  for (const mode of ['explore', 'tuesday']) {
+    play(mode)
+    const old = JSON.stringify({ ...bare, g: loops | retained })
+    assert.deepEqual(readPosition(old), { ...bare, bareHands: true, gear: { watch: 'watch' } })
+    assert.deepEqual(JSON.parse(passOn(old)), { ...bare, g: retained })
+    assert.deepEqual(JSON.parse(wire({ gear: { belt: 'verevka', hip: 'thermos' } })), bare)
+  }
+})
+
+test('pocket tools are visible to friends only when held', () => {
+  for (const food of ['kryuk', 'nitka', 'verevka', 'thermos']) {
+    const packet = shorten(wire({ food, foodLeft: 1, gear: { hip: food } }))
+    assert.deepEqual(readPosition(passOn(packet, readPosition(packet, true))), { ...bare, food, left: 1 })
+  }
+})
+
+test('gear rejects invalid indices and story-only slots in exploration', () => {
   for (const g of ['7', 1.5, -2, 1 << 21, 16, 3 << 8, 3 << 10, 5 << 12, 7 << 15]) {
     const raw = JSON.stringify({ ...bare, g, gloves: true, gear, receiver: 'linked' })
     assert.deepEqual(readPosition(raw), bare)
     assert.deepEqual(JSON.parse(passOn(raw)), bare)
   }
-  const duplicate = JSON.stringify({ ...bare, g: (1 << 12) | (1 << 15) })
-  assert.deepEqual(readPosition(duplicate), { ...bare, gear: { belt: 'verevka' } })
   const fromStory = wire(worn)
   play('explore')
-  const expected = { ...bare, gear: { light: 'light', watch: 'watch', neck: 'lens', belt: 'verevka' } }
+  const expected = { ...bare, gear: { light: 'light', watch: 'watch', neck: 'lens' } }
   assert.deepEqual(readPosition(fromStory), expected)
   assert.deepEqual(readPosition(wire(worn)), expected)
 })

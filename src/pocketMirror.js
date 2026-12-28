@@ -5,7 +5,7 @@ import { craftStep, projectIds } from './craftPlan.js'
 import {
   PanelsTopLeft, Navigation, PackageOpen, Search, FlagTriangleRight, Fish, CookingPot, ShoppingBasket,
   Backpack, Bandage, BicepsFlexed, Binoculars, BookOpen, Check, Crosshair, PawPrint, ChevronDown, CircleCheck, Coffee, Droplet, Ear, Flower2,
-  Flashlight, Footprints, Hand, HardHat, Heart, HeartCrack, Hourglass, IceCreamCone, Leaf, Link, MapPinned, Thermometer, Wallet, Watch, ShieldCheck, Shirt, Snowflake, Sun, Waves,
+  Flashlight, Footprints, Hand, HardHat, Heart, HeartCrack, Hourglass, IceCreamCone, Leaf, MapPinned, Thermometer, Wallet, Watch, ShieldCheck, Shirt, Snowflake, Sun, Waves,
 } from 'lucide'
 import { effectName, temperatureSign, timedSigns } from './aidView.js'
 import { armSaving, hastePercent, reliefSeconds, restSeconds, tankHP } from './ailments.js'
@@ -294,7 +294,6 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
         use = `<button data-eat="whistle" ${walking}>${tr('Свистнуть', 'Whistle')}</button>`
       }
       if (wrist || place === 'map') use = `<button data-use="${wrist ? 'dial' : 'map'}" ${walking}>${wrist ? tr('Открыть прогноз', 'Open forecast') : tr('Открыть карту', 'Open map')}</button>`
-      use += `<button data-draw="${id}" ${walking}>${s.food === id ? tr('Убрать', 'Put away') : tr('Взять в руку', 'Take in hand')}</button>`
     }
     const inspect = id && !basic[id] ? `<button data-inspect="${id}">${wrist ? tr('Детали прибора', 'Device parts') : tr('Об этом предмете', 'Item actions')}</button>` : ''
     const face = wrist && id ? '<div class="watchFace" data-watch></div>' : ''
@@ -354,21 +353,18 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
     return ['head', HardHat, label, hat && gearName(hat), note, actions.length ? `<div class="mirrorPairs">${actions.join('')}</div>` : '',
       hat && garmentArt(hat), hat]
   }
-  const loop = story() ? tr('Крепление для инструмента или термоса.', 'Holds a tool or a thermos flask.') : tr('Место для верёвки.', 'Clip a rope here.')
   const rows = [
     headwear(),
-    accessory('neck', tr('Шея', 'Neck'), Binoculars, tr('Для бинокля или свистка.', 'Hang binoculars or a whistle here.')),
     clothing('coat', tr('Верх', 'Top'), Shirt, 'top'),
     clothing('hands', tr('Руки', 'Hands'), Hand),
     clothing('legs', tr('Ноги', 'Legs'), ShieldCheck, 'bottom'),
     clothing('feet', tr('Обувь', 'Feet'), Footprints),
+    accessory('neck', tr('Шея', 'Neck'), Binoculars, tr('Для бинокля или свистка.', 'Hang binoculars or a whistle here.')),
     equipment('back', Backpack, tr('Спина', 'Back'), 'backpack', bag.hasPack, bag.pack, tr('Поищите рюкзак у старого костра.', 'Look for a backpack by the old campfire.')),
     accessory('light', tr('Фонарь', 'Light'), Flashlight),
     accessory('watch', tr('Часы', 'Watch'), Watch),
     story() ? accessory('map', tr('Карта', 'Map'), MapPinned) :
       ['pocket', Wallet, tr('Карман', 'Pocket'), null, ''],
-    accessory('belt', tr('Пояс', 'Belt'), Link, loop),
-    accessory('hip', tr('Бедро', 'Hip'), Link, loop),
     ...(bag.tokenOpen ? [['ear', Ear, tr('Ухо', 'Ear'), gear.ear && gearName('token'), '',
       bag.hasToken ? `<div class="mirrorPairs">${gear.ear ? `<button data-clip="">${tr('Снять', 'Unclip')}</button>` :
         bag.linked ? `<button data-clip="token">${tr('Закрепить', 'Equip')}</button>` :
@@ -376,7 +372,7 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
       tokenArt, gear.ear]] : []),
   ]
   const label = tr('Экипировка', 'Wearables')
-  const keys = { neck: gear.neck === 'lens' ? 'B' : '', watch: 'T', light: 'F', map: 'M', belt: '[', hip: ']', back: bag.receiver ? 'P' : '' }
+  const keys = { neck: gear.neck === 'lens' ? 'B' : '', watch: 'T', light: 'F', map: 'M', back: bag.receiver ? 'P' : '' }
   return `<div class="mirrorHeading"><b>${label}</b><span>${rows.filter(row => row[3]).length} / ${rows.length}</span></div>
     <section class="mirrorWardrobe" aria-label="${label}">
       ${portraitReady ? '<svg class="equipmentPortrait"></svg>' : equipmentPortrait({ s, bag, slot, helmet, hurt, resting, gear })}

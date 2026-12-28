@@ -613,6 +613,9 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
     min-height: 0;
     background: radial-gradient(ellipse, #90e0b321, transparent 72%);
   }
+  .inventoryMirror .mirrorWear:is([data-wear=watch], [data-wear=map], [data-wear=pocket]) {
+    grid-column: span 2;
+  }
   .inventoryMirror .mirrorWear summary {
     width: 100%;
     position: relative;

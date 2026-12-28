@@ -331,7 +331,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       else if (active.dataset.shoes) focus = '[data-shoes="' + active.dataset.shoes + '"]'
       else if (active.closest('.mirrorWear')) {
         const row = active.closest('.mirrorWear')
-        const key = ['clip', 'layer', 'piece', 'light', 'draw', 'inspect', 'use', 'examine', 'put'].find(k => active.hasAttribute('data-' + k))
+        const key = ['clip', 'layer', 'piece', 'light', 'inspect', 'use', 'examine', 'put'].find(k => active.hasAttribute('data-' + k))
         focus = detail(row) + (key ? ' [data-' + key + '="' + active.getAttribute('data-' + key) + '"]' : ' summary')
       } else focus = '[data-bandage]'
     }
@@ -725,8 +725,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
           ${hat ? give(item.id) : ''}${hat ? action(`data-put="${item.id}"`, tr('Положить', 'Drop')) : ''}${examineButton(item.id)}</div></div>`
       }
       const none = item.count === 0 && !item.held, verb = verbOf(item.id, bag), deck = item.id === deckId
-      const compatible = Object.entries(clips()).filter(([, options]) => options.includes(item.id)).map(([place]) => place)
-      const clip = !worn.includes(item.id) && (compatible.find(place => !bag.wornTools()[place]) ?? compatible[0])
+      const clip = !worn.includes(item.id) && Object.entries(clips()).find(([, options]) => options.includes(item.id))?.[0]
       return `<div class="item">
       <div class="entry" ${paint(item)}>${itemPicture(item.id) || icon(item.shape, 32)}
         <div><b>${item.name}${item.count === null ? '' : ' × ' + item.count}</b>
@@ -1411,11 +1410,6 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         return showActions(b.dataset.inspect)
       }
       if (b.hasAttribute('data-clip')) return applyWear(b.dataset.equip || b.closest('.mirrorWear').dataset.wear, b.dataset.clip || null)
-      if (b.dataset.draw) {
-        if (bag.wornTools()[b.closest('.mirrorWear').dataset.wear] !== b.dataset.draw) return
-        modal.close()
-        return toggleItem(b.dataset.draw)
-      }
       if (b.dataset.piece) {
         const { outfit, piece } = b.dataset
         return applyWear(b.closest('.mirrorWear').dataset.wear, wornGarment(bag, outfit) === piece ? null : piece, undefined, outfit)

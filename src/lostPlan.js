@@ -7,7 +7,7 @@ import { allGarments, baseLayers, wornGarment } from './garments.js'
 import { dialId } from './dialPlan.js'
 import { hookId, wireId } from './strandTools.js'
 import { hookSpots, wireSpots } from './strandSites.js'
-import { mapperSpot } from './mapperPlan.js'
+import { mapperId, mapperSpot } from './mapperPlan.js'
 import { angle, desk, heldHelmet, inDutyRoom, level, powerHouse, toggleHelmet } from './powerHousePlan.js'
 import { slotOf } from './pocket.js'
 import { canChangeShoes, layerRack, shoeRack } from './shoes.js'
@@ -49,8 +49,9 @@ export const lost = [
 // The pouch adds to the walker's own pockets, even without a backpack.
 // Everything empty counts as one thing, and so do
 // all the mushrooms, all the fish, all the radio parts and all the rare rockets. The cassette player
-// has a handle, the map a clip, and cassettes hardly take any room, so they always fit. Whoever already carries more keeps it all.
-const light = id => id === 'snowball' || id === deckId || isDevice(id) || isTape(id) || isPaper(id)
+// has a handle, the map and forecast have clips, and cassettes hardly take any room.
+// Handheld devices take a regular pocket. Older saves above capacity keep everything.
+const light = id => id === 'snowball' || id === deckId || id === mapperId || id === dialId || isTape(id) || isPaper(id)
 function pocketSpace(bag) {
   const grade = bag.craftGrade?.('pouch')
   return 20 + (grade === 2 ? 5 : grade === 1 ? 2 : 0)

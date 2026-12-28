@@ -2112,19 +2112,15 @@ function finishTool() {
   const item = handItem(selection.recall())
   putInHand(item, item ? 'swap' : 'stow')
 }
-const canDrawTool = () => canThrow() && !turningDay && !s.crackerLit && !tosses.charging &&
+const canUseNeck = () => canThrow() && !turningDay && !s.crackerLit && !tosses.charging &&
   !(s.fling < Infinity) && !s.tapes && !underMe() && !s.seat?.cycle
 function useNeck() {
-  if (!canDrawTool()) return
+  if (!canUseNeck()) return
   if (s.binoculars || s.gear.neck === 'lens' || !s.gear.neck && s.lens) return useLens()
   if (s.gear.neck !== 'whistle' || s.swimming || player.climbing || meals.eating()) return
   if (s.food !== 'whistle') putInHand('whistle', 'pocket', undefined, true)
   if (meals.use()) dirty = true
   else if (selection.temporary === 'whistle') finishTool()
-}
-function useLoop(place) {
-  const tool = s.gear[place]
-  if (tool && canDrawTool()) toggleItem(tool)
 }
 function swapHand() {
   if (!canThrow() || turningDay || s.crackerLit || tosses.charging || s.fling < Infinity || s.tapes) return
@@ -2181,6 +2177,7 @@ function putDown(id, packed = false) {
 }
 // A mouthful straight from the bag. The rest of it stays in the hand.
 function consume(id) {
+  if (id === 'whistle' && s.gear.neck === id) return useNeck()
   if ((s.finds ?? s.food) !== id) take(id)
   primaryAction()
   letGo()
@@ -2334,16 +2331,10 @@ function examine() {
 // Context actions for the quick selection bar.
 function beltActions(manual) {
   const actions = heldActions()
-  // Only a deliberate tap on the backpack needs the touch alternatives to
-  // middle-click and the brackets. Leave the numbered item strip unchanged.
+  // A deliberate tap on the backpack also offers the middle-click action.
   if (!manual || finePointer()) return actions
   const { neck } = s.gear
   if (neck) actions.push({ shape: neck === 'lens' ? Binoculars : Megaphone, name: titleOf(neck), run: useNeck })
-  for (const place of ['belt', 'hip']) {
-    const tool = s.gear[place]
-    if (tool) actions.push({ shape: tool === ropeId ? Rope : tool === 'thermos' ? Coffee : Hand,
-      name: titleOf(tool), run: () => useLoop(place) })
-  }
   return actions
 }
 function heldActions() {
@@ -4962,13 +4953,6 @@ function navigate(groundStep, preview) {
     }
     if (s.mode === 'walk' && !route && friends.talk.key(e, k)) {
       e.preventDefault()
-      return
-    }
-    if (s.mode === 'walk' && !route && !menuOpen() && !e.ctrlKey && !e.metaKey && !e.altKey &&
-        !e.isComposing && !e.defaultPrevented && !e.target.isContentEditable && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) &&
-        (e.code === 'BracketLeft' || e.code === 'BracketRight')) {
-      e.preventDefault()
-      if (!e.repeat) useLoop(e.code === 'BracketLeft' ? 'belt' : 'hip')
       return
     }
     const digit = s.mode === 'walk' && !route && slotKey(e)

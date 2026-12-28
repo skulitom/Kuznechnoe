@@ -41,11 +41,10 @@ function clothing(id) {
 }
 
 // Use the same small tool shapes as the inventory, now relative to the
-// wearer's moving chest, belt, ear or left wrist.
+// wearer's moving chest, ear or left wrist.
 function attachment(place, id) {
   const { add, done } = bodyPieces()
-  const joint = place === 'watch' ? 'foreL' : place === 'ear' ? 'head' :
-    place === 'hip' || place === 'belt' ? 'hips' : 'chest'
+  const joint = place === 'watch' ? 'foreL' : place === 'ear' ? 'head' : 'chest'
   const [a, b, c] = restAt[joint]
   function bind(shape, colour, x, y, z, rz = 0, rx = 0, ry = 0) {
     const m = new T.Matrix4().makeRotationFromEuler(new T.Euler(rx, ry, rz)).setPosition(x + a, y + b, z + c)
@@ -71,14 +70,13 @@ function attachment(place, id) {
     drawRadio(part, 0, .211, .376, 1, {})
   } else if (place === 'light') drawTool(part, id, -.139, .336, -.145)
   else if (place === 'map') drawTool(part, id, .114, .157, -.147)
-  else drawTool(part, id, place === 'hip' ? -.145 : .145, -.108, -.154)
   return done()
 }
 
 // Cache only the finite set of individual pieces. Each walker has at
 // most one additional draw call, even with every clip occupied.
 const pieces = new Map()
-const places = ['ear', 'neck', 'watch', 'belt', 'hip', 'map', 'light']
+const places = ['ear', 'neck', 'watch', 'map', 'light']
 export function trailGear(view) {
   let mesh, shown = [], next = []
   function include(place, id) {

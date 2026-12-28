@@ -17,10 +17,10 @@ function inspectable(s, bag) {
   // Continue down the two wearable columns. A spare hat or pair of
   // binoculars already seen in the grid only needs one inspection page.
   const worn = [
-    s.helmet ? 'helmet' : bag.hat, tools.neck,
+    s.helmet ? 'helmet' : bag.hat,
     bag.layer('coat') ? 'coat' : wornGarment(bag, 'top'), bag.wornPair('hands'),
     bag.layer('legs') ? 'legs' : wornGarment(bag, 'bottom'), bag.wornPair('feet'),
-    bag.pack && 'backpack', tools.strap, tools.light, tools.watch, tools.map, tools.belt, tools.hip, tools.ear,
+    tools.neck, bag.pack && 'backpack', tools.strap, tools.light, tools.watch, tools.map, tools.ear,
   ]
   return [...new Set(ids.concat(worn.filter(Boolean)))]
 }
