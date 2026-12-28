@@ -12,7 +12,7 @@ import { flockful, handful, lieFor, lingers, middle, mostGuests, mostSeeds, perH
 import { food, remainder } from '../src/foodPlan.js'
 import { foodPlay } from '../src/foodPlay.js'
 import { pocket } from '../src/pocket.js'
-import { seedPlay } from '../src/seedPlay.js'
+import { pigeonInView, seedPlay } from '../src/seedPlay.js'
 import { invitation, position, walkParty } from '../src/walkParty.js'
 
 const { hypot, sin, cos } = Math
@@ -52,6 +52,28 @@ function feeder() {
   const run = time => { for (let t = 0; t < time - 1e-9; t += .05) { meals.step(.05); seeds.step(.05) } }
   return { s, bag, player, place, meals, seeds, sent, strewn, heard, run, hold }
 }
+
+test('pocket seeds are for a nearby pigeon on the ground and keep the empty packet in the bag', () => {
+  const { s, bag, seeds, run, hold, place } = feeder()
+  const bird = { kind: 'pigeon', x: s.x, z: s.z - 4, mode: 'stand' }
+  assert.ok(pigeonInView(s, [bird], () => .2))
+  assert.ok(!pigeonInView(s, [bird], () => .6))
+  for (const patch of [{ mode: 'fly' }, { flock: { ledge: true } }, { kind: 'crow' }, { x: s.x + 14 }])
+    assert.ok(!pigeonInView(s, [{ ...bird, ...patch }], () => 0))
+  bag.buyFood(seedId, 1)
+  assert.ok(!seeds.target() && seeds.target(true))
+  assert.ok(!seeds.use(true))
+  place.indoors = true
+  assert.ok(!seeds.target(true))
+  place.indoors = false
+  hold(seedId)
+  assert.ok(seeds.use(true))
+  run(strewTime + .1)
+  assert.equal(seeds.handfuls, 1)
+  assert.equal(s.food, seedId)
+  assert.equal(bag.portions(remainder(seedId)), 1)
+  assert.ok(!seeds.target(true))
+})
 
 test('one press throws one handful, and an empty packet is left after six', () => {
   const { s, bag, place, meals, seeds, sent, strewn, heard, run } = feeder()

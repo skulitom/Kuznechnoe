@@ -165,7 +165,11 @@ test('they scatter from a runner, and crowd round a hand with crumbs', () => {
   const hen = land.list.find(c => c.kind === 'hen' && hypot(c.x - cx, c.z - cz) < 1.9)
   s.yaw = Math.atan2(-(hen.x - cx), -(hen.z - cz))
   assert.equal(land.action(s)?.kind, 'hen')
-  assert.ok(land.feed(s) && land.scraps.length === 9)
+  s.food = null
+  const flockMate = land.action(s, kind => likesOf(kind).has(food))
+  assert.equal(flockMate.kind, 'hen')
+  assert.equal(land.feed(s, food, {}), null)
+  assert.ok(land.feed(s, food, flockMate) && land.scraps.length === 9)
   visit(land, s, 14, () => ({}))
   assert.ok(land.scraps.length < 4, `${land.scraps.length} crumbs are left`)
 })
@@ -369,12 +373,18 @@ test('something with meat in it makes a friend of the dog, whoever gives it', ()
   const face = () => { const c = theDog(land); s.yaw = Math.atan2(-(c.x - s.x), -(c.z - s.z)) }
   face()
   assert.equal(land.action(s), null, 'an empty hand is no use yet')
+  const hungryDog = land.action(s, kind => likesOf(kind).has(food))
+  assert.equal(hungryDog?.kind, 'dog')
+  assert.ok(!land.canPet(hungryDog))
   s.food = food
   assert.equal(land.action(s)?.kind, 'dog')
-  assert.ok(land.feed(s))
+  s.food = null
+  assert.equal(land.feed(s, food, {}), null)
+  assert.ok(land.feed(s, food, hungryDog))
   assert.ok(calm(land, s))
   face()
   assert.equal(land.action(s)?.kind, 'dog', 'it can be petted with an empty hand')
+  assert.ok(land.canPet(theDog(land)))
   assert.ok(land.pet(theDog(land)))
   // A friend gives it, and this player sees the portion go.
   const seen = livestock({ ground: flat, trees: { each() {} }, random: dice(2) }), me = { ...day, ...off(20) }, dog = () => theDog(seen)

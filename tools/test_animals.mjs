@@ -222,7 +222,12 @@ test('a cow comes for bread, and nobody walks through her', () => {
   const c = wild.action(s)
   assert.equal(c?.kind, 'cow')
   assert.ok(wild.blocks(c.x, c.z) && !wild.blocks(c.x + 2, c.z + 2))
-  assert.equal(wild.feed(s), c)
+  s.food = 'alenka'
+  assert.equal(wild.action(s), null)
+  assert.equal(wild.action(s, kind => eats(kind, 'borodinsky')), c)
+  assert.equal(wild.feed(s, 'borodinsky', {}), null)
+  assert.equal(wild.feed(s, 'borodinsky', c), c)
+  assert.equal(s.food, 'alenka')
   assert.equal(c.mode, 'eat')
 })
 

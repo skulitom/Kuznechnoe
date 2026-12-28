@@ -203,8 +203,8 @@ export function flock({ ground, random = Math.random }) {
   }
 
   // Would this flock take what the hand holds?
-  function hungry(s) {
-    if (s.mode !== 'walk' || !eats('hen', s.food)) return null
+  function hungry(s, accepts) {
+    if (s.mode !== 'walk') return null
     let best = null, least = 5
     for (const c of list) {
       const d = hypot(c.x - s.x, c.z - s.z)
@@ -212,7 +212,7 @@ export function flock({ ground, random = Math.random }) {
       least = d
       best = c
     }
-    return best
+    return best && (accepts ? accepts('hen') : eats('hen', s.food)) ? best : null
   }
 
   return {
@@ -256,8 +256,9 @@ export function flock({ ground, random = Math.random }) {
       return true
     },
     action: hungry,
-    feed(s) {
-      const c = hungry(s)
+    feed(s, food = s.food, expected) {
+      const c = hungry(s, () => eats('hen', food))
+      if (expected && c !== expected) return null
       if (c) strew({ ...s, y: ground(s.x, s.z) }, c.yard)
       return c
     },

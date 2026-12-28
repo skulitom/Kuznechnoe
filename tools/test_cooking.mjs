@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { pieId, pieNeeds, squares } from '../src/berryPie.js'
+import { animalLabel, animalOffer } from '../src/animalActions.js'
 import { neighbourhoodCats, cats } from '../src/cats.js'
 import { roomLight } from '../src/atmosphere.js'
 import { cookPlay, feast, stove } from '../src/cooking.js'
@@ -306,6 +307,31 @@ test('pots come and go in the flat, one for each cook', () => {
     draw(null, [], eye, 3)
     assert.equal(meshes(), 0)
   }
+})
+
+test('a stowed treat leaves Pet first, with one portion and the correct wrapper per pack', () => {
+  const { s, bag, meals, hold } = cook('sosiski', 'alenka', 'okun', 'sosiski')
+  const cat = { name: 'Ryzhik', ru: 'Рыжика' }
+  const offer = () => animalOffer({ kind: 'cat', what: cat, off: .05 }, meals, true)
+  hold('alenka')
+  const pet = offer()
+  assert.equal(pet.intent, 'pet')
+  assert.equal(pet.subject, cat)
+  assert.deepEqual(pet.more.map(o => o.id).sort(), ['okun', 'sosiski'])
+  const pack = pet.more.find(o => o.id === 'sosiski')
+  assert.equal(animalLabel(pack)[2].item, pack.id)
+  const before = s.foodLeft
+  for (let i = food(pack.id).portions; i; i--) assert.equal(meals.share(undefined, pack.id), pack.id)
+  assert.equal(bag.portions(pack.id), food(pack.id).portions)
+  assert.equal(bag.portions('rest-sosiski'), 1)
+  assert.equal(s.food, 'alenka')
+  assert.equal(s.foodLeft, before)
+  assert.ok(!meals.share(undefined, 'alenka'))
+  bag.lent.add('okun')
+  assert.ok(!meals.share(undefined, 'okun'))
+  hold('sosiski')
+  assert.equal(offer().id, 'sosiski')
+  assert.deepEqual(offer().more.map(o => o.intent), ['pet'])
 })
 
 test('a cat takes a treat from the hand, and only what it likes', () => {

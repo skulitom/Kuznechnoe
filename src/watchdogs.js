@@ -370,6 +370,7 @@ export function kennels({ ground, stand = ground, snowDepth, clear = () => true,
     say('gobble', c)
   }
   // The dog that this hand could feed or pet.
+  const canPet = c => trust.has(c.id) && !c.petted && c.place.kind !== 'hole'
   function reachable(q) {
     let best = null, least = Infinity
     for (const c of list) {
@@ -408,19 +409,20 @@ export function kennels({ ground, stand = ground, snowDepth, clear = () => true,
       }
       return list.length > 0
     },
-    action(s) {
+    action(s, accepts) {
       if (s.mode !== 'walk') return null
       const c = reachable(s)
-      return c && (eats('dog', s.food) || trust.has(c.id) && !c.petted && c.place.kind !== 'hole') ? c : null
+      return c && (canPet(c) || (accepts ? accepts('dog') : eats('dog', s.food))) ? c : null
     },
-    feed(s) {
+    feed(s, food = s.food, expected) {
       const c = reachable(s)
-      if (!c || !eats('dog', s.food)) return null
+      if (!c || expected && c !== expected || !eats('dog', food)) return null
       please(c, c.place.kind === 'hole' ? null : [s.x, s.z], 'me')
       return c
     },
+    canPet,
     pet(c) {
-      if (!trust.has(c.id)) return false
+      if (!canPet(c)) return false
       c.petted = 3.2
       say('whine', c, .6)
       return true

@@ -84,12 +84,26 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     return bag.portions(id) ? id : after(id) ?? rest
   }
   // One mouthful for a cat, or for whoever has the other `likes`.
-  const treat = (likes = treats) => s.food && likes.has(s.food) && s.foodLeft && !eating() && !busy() && !(s.fling < Infinity) ? s.food : null
-  function share(likes) {
-    const id = treat(likes)
+  const canShare = () => !eating() && !busy() && !(s.fling < Infinity)
+  const treat = (likes = treats, id = s.food) => id && likes.has(id) && !bag.lent.has(id) &&
+    (id === s.food ? s.foodLeft : bag.portions(id)) && canShare() ? id : null
+  // Ask only about a species in reach. Looking for a treat never draws it
+  // or makes the walker smell like food to the surrounding wildlife.
+  function snacks(likes = treats) {
+    if (!canShare() || s.strewing < strewTime) return []
+    const list = bag.foods().filter(id => treat(likes, id))
+    const at = list.indexOf(s.food)
+    if (at > 0) list.unshift(...list.splice(at, 1))
+    return list
+  }
+  function share(likes, picked) {
+    const id = treat(likes, picked)
+    const last = id && left(id, bag.portions(id)) === 1
     if (!id || !bag.eatFood(id)) return
-    s.foodLeft--
-    if (!s.foodLeft) hold(finished(id))
+    if (s.food === id) {
+      s.foodLeft--
+      if (!s.foodLeft) hold(finished(id))
+    } else if (last) finished(id)
     return id
   }
   // The same for something thrown. What comes into the hand after the last portion is returned,
@@ -201,7 +215,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
     return { pitch: food(s.food).way === 'drink' ? .022 * raise : -.009 * tug, roll: 0 }
   }
   return {
-    target, buy, stow, held, use, press, treat, share, spend, next: id => hold(id), release, step, eating, kick,
+    target, buy, stow, held, use, press, treat, snacks, share, spend, next: id => hold(id), release, step, eating, kick,
     status: () => {
       const at = target()?.ware
       return {

@@ -58,9 +58,10 @@ export function livestock(land, { yards = true } = {}) {
     },
     disturb: event => startle(list, event),
     whistle: dogs.whistle,
-    action: s => wild.action(s) ?? dogs.action(s) ?? hens.action(s),
-    feed(s) {
-      const before = hens.scraps.length, fed = wild.feed(s) ?? dogs.feed(s) ?? hens.feed(s)
+    action: (s, accepts) => wild.action(s, accepts) ?? dogs.action(s, accepts) ?? hens.action(s, accepts),
+    feed(s, food, expected) {
+      const before = hens.scraps.length
+      const fed = wild.feed(s, food, expected) ?? dogs.feed(s, food, expected) ?? hens.feed(s, food, expected)
       // The hand follows the walker's boots, the crumbs land on top.
       if (wild.snowFloor && hens.scraps.length > before) {
         const hand = level(s.x, s.z) + (s.snowLift || 0) + 1.1
@@ -69,6 +70,7 @@ export function livestock(land, { yards = true } = {}) {
       return fed
     },
     pet: c => dogs.pet(c),
+    canPet: c => c.kind === 'dog' && dogs.canPet(c),
     friendly: c => c.kind === 'dog' && dogs.friendly(c),
     get list() { return list },
     get voices() { return voices },

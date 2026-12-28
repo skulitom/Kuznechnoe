@@ -686,22 +686,23 @@ export function wildlife({ ground, snowDepth, where = () => true, trees, edges =
   }
 
   // Who would take something from this hand just now.
-  function action(s) {
-    if (s.mode !== 'walk' || !s.food || held) return null
+  function action(s, accepts) {
+    if (s.mode !== 'walk' || !s.food && !accepts || held) return null
     let best = null, least = Infinity
     for (const c of list) {
       if (c.alarm) continue
       const d = hypot(c.x - s.x, c.z - s.z), reach = c.kind === 'cow' ? 2.7 : 1.45
-      if (!eats(c.kind, s.food) || d > reach || d > least || c.mode === 'ball' || c.mode === 'eat' || c.mode === 'flee' || c.mode === 'trunk' || c.mode === 'carry' || c.pose.go > .5) continue
+      if (d > reach || d > least || c.mode === 'ball' || c.mode === 'eat' || c.mode === 'flee' || c.mode === 'trunk' || c.mode === 'carry' || c.pose.go > .5) continue
       if (-sin(s.yaw) * (c.x - s.x) - cos(s.yaw) * (c.z - s.z) < .3 * d) continue
+      if (!(accepts ? accepts(c.kind) : eats(c.kind, s.food))) continue
       least = d
       best = c
     }
     return best
   }
-  function feed(s) {
-    const c = action(s)
-    if (!c) return null
+  function feed(s, food = s.food, expected) {
+    const c = action(s, kind => eats(kind, food))
+    if (!c || expected && c !== expected) return null
     if (c.kind === 'squirrel') {
       held = c
       c.guest = 'me'

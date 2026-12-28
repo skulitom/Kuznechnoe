@@ -317,7 +317,8 @@ import { drawnGround } from './surfaces.js'
 import { drawnRooms } from './rooms.js'
 import { crackerPlay } from './crackers.js'
 import { foragePlay, foragePosition } from './forage.js'
-import { creatures, likesOf } from './animalPlan.js'
+import { likesOf } from './animalPlan.js'
+import { animalLabel, animalOffer } from './animalActions.js'
 import { foodPlay } from './foodPlay.js'
 import { toyPlay } from './toyPlay.js'
 import { popperPlay } from './popperPlay.js'
@@ -339,7 +340,8 @@ import { dandelionPlay } from './dandelion.js'
 import { remedyPlay } from './remedy.js'
 import { wildlife } from './wildlife.js'
 import { itemReactions } from './disturbance.js'
-import { seedPlay } from './seedPlay.js'
+import { pigeonInView, seedPlay } from './seedPlay.js'
+import { seedId } from './feedPlan.js'
 import { Plantain } from './plantainIcon.js'
 import { Snowballs } from './snowmanIcon.js'
 import { gesturePicture, thumbAction } from './walkPictures.js'
@@ -2152,7 +2154,7 @@ function canUsePocketTool(id) {
 function handsAvailable() {
   return canUseTool() && !friends.waiting && !selection.temporary && !s.binoculars && !s.cast && !s.offer && !s.tied &&
     !s.ride && !s.hold && !s.hang && !s.onShoulders && !s.swimming && !player.climbing &&
-    !s.sparkTime && !s.spraying && !s.roasting && !s.wave && !s.laserOn && !tosses.usingItem && !meals.eating() &&
+    !s.sparkTime && !s.spraying && !s.roasting && !s.wave && !s.laserOn && !tosses.usingItem &&
     (!s.line || s.line.stage === 'ready') && !player.reeling
 }
 function useNeck() {
@@ -2626,11 +2628,12 @@ const providers = [
   },
   () => {
     const what = world?.cats.action(s, player.surface)
-    return what && located('cat', what, ground(what, .2 + (what.snowLift || 0)))
+    if (what && handsAvailable()) return animalOffer(located('cat', what, ground(what, .2 + (what.snowLift || 0))), meals, true)
   },
   () => {
-    const beast = world?.animals.action(s), what = beast && (world.animals.friendly(beast) || meals?.treat(likesOf(beast.kind))) && beast
-    return what && located('animal', what, ground(what, { cow: 1.1, dog: .6 }[what.kind] ?? .15))
+    const what = world?.animals.action(s, kind => meals.snacks(likesOf(kind)).length)
+    if (what && handsAvailable()) return animalOffer(located('animal', what, ground(what, { cow: 1.1, dog: .6 }[what.kind] ?? .15)),
+      meals, what.kind === 'dog' && world.animals.canPet(what))
   },
   () => world?.ship.action(s, walkEye) && { kind: 'secret', what: true, off: 0 },
   () => {
@@ -2711,7 +2714,7 @@ const providers = [
     return what && { kind: 'fort', what, off: what.off }
   },
   // On a bench a step gets you up again, so the hand is free for the pigeons beside it.
-  () => s.seat && seeds?.target() && world?.birds.about('pigeon', s, 45) && { kind: 'seeds', what: true, off: 0 },
+  () => s.seat && scatterOffer(),
   () => {
     const what = snowmen?.target()
     return what && what.act !== 'start' && { kind: 'lump', what, off: what.off }
@@ -2739,7 +2742,7 @@ const providers = [
     const what = fishing?.action()
     return what && { kind: 'fish', what, off: near }
   },
-  () => !s.seat && seeds?.target() && { kind: 'seeds', what: true, off: near },
+  () => !s.seat && s.food === seedId && scatterOffer(),
   () => !s.seat && s.mode === 'walk' && !s.binoculars && s.worn?.length && { kind: 'burs', what: s.worn.length, off: near },
   // Looking down at the snow with a snowball in the hand, even with a friend standing close by.
   () => {
@@ -2747,12 +2750,19 @@ const providers = [
     return what?.act === 'start' && { kind: 'lump', what, off: .05 }
   },
   () => !s.seat && pocketCast(),
+  () => !s.seat && s.food !== seedId && scatterOffer(),
   // Only when there is nothing else to do.
   () => {
     const what = angels?.target()
     return what && { kind: 'snow', what, off: Infinity }
   },
 ]
+function scatterOffer() {
+  if (!seeds?.target(true) || !handsAvailable()) return
+  const held = s.food === seedId
+  if (held ? s.seat && !world.birds.about('pigeon', s, 45) : !pigeonInView(s, world.birds.list, offBy)) return
+  return { kind: 'seeds', what: true, intent: 'scatter', subject: seedId, off: s.seat ? 0 : near }
+}
 function pocketCast() {
   if (!fishing || !canUsePocketTool(rodId)) return
   const cast = fishing.castTarget()
@@ -3325,28 +3335,26 @@ function interact(expected, picked) {
     }
     stairDoor.use(s) || apartmentDoor.use(s) || player.openWindow() || useTicketDoor(s) || grocerDoor.use(s) || shopDoors.use(s) || useSunDoor(s) || useDoor(s)
   } else if (kind === 'cat') {
-    const treat = meals.treat()
-    if (!world.cats.pet(s, player.surface, treat)) return
-    if (treat) {
-      meals.share()
+    if (!world.cats.pet(s, player.surface, id)) return
+    if (id) {
+      meals.share(undefined, id)
       ambience.forage('munch', what, .3)
     }
     el('status').hidden = true
     const oldFriend = bag.petted.has(what.name)
     bag.petCat(what.name)
     if (oldFriend && what.name === 'Tishka') trailNews()
-    if (treat) bag.unlock('catTreat')
+    if (id) bag.unlock('catTreat')
   } else if (kind === 'animal') {
-    const likes = likesOf(what.kind)
-    if (!meals.treat(likes)) {
+    if (!id) {
       if (world.animals.pet(what)) {
         el('status').hidden = true
         bag.unlock('dog')
       }
       return
     }
-    if (!world.animals.feed(s)) return
-    meals.share(likes)
+    if (!world.animals.feed(s, id, what)) return
+    meals.share(likesOf(what.kind), id)
     if (what.kind !== 'hen' && what.kind !== 'dog') ambience.forage(what.kind === 'squirrel' ? 'patter' : 'munch', what, .3)
     el('status').hidden = true
   } else if (kind === 'secret') {
@@ -3612,7 +3620,11 @@ function interact(expected, picked) {
   else if (kind === 'lamp') toggleLamp(s, what.name)
   else if (kind === 'duty') useHouse(s, what)
   else if (kind === 'burs') takeOffBurs()
-  else if (kind === 'seeds') seeds.use()
+  else if (kind === 'seeds') {
+    const pocket = s.food !== seedId
+    if (pocket) putInHand(seedId, 'pocket', undefined, true)
+    if (!seeds.use(pocket) && pocket) finishTool()
+  }
   else if (kind === 'sled') {
     if (!sledding.join(what)) return
     el('status').hidden = true
@@ -3750,6 +3762,7 @@ function takeFind({ id, day }, origin) {
   take(id, { [id]: 1 }, origin)
 }
 function actionLabel(here, menu = false) {
+  if (here.kind === 'cat' || here.kind === 'animal') return animalLabel(here)
   if (here.kind === 'hearth') return fireLabel(here, menu)
   return homeLabel(here, menu)
 }
@@ -3788,7 +3801,7 @@ function syncDoor() {
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
   const site = is('strand'), pair = is('shoes'), garment = is('garment')
-  if (hearth || dish || is('flask') || is('refill') || here?.subject === 'kettle' || here?.subject === 'sink') {
+  if (cat || beast || hearth || dish || is('flask') || is('refill') || here?.subject === 'kettle' || here?.subject === 'sink') {
     showOffer(...actionLabel(here))
   } else if (cycle) {
     const name = cycle === 'park' ? tr('Слезть с велосипеда', 'Park bicycle') : tr('Сесть на велосипед', 'Ride bicycle')
@@ -4041,12 +4054,11 @@ function syncDoor() {
   } else if (bed) {
     const name = story() ? tr('Спать до утра', 'Sleep until morning') : tr('Спать до утра', 'Sleep until morning')
     showOffer(name, MoonStar)
-  } else if (cat || beast || seat || secret) {
-    const treat = cat ? meals?.treat() : beast ? meals?.treat(likesOf(beast.kind)) : null
-    const name = secret ? tr('Нажать на знак', 'Press the mark') : beast ? world.animals.friendly(beast) && !treat ? tr('Погладить ' + creatures[beast.kind].ru, 'Pet ' + creatures[beast.kind].en) : tr('Угостить ' + creatures[beast.kind].ru, 'Feed ' + creatures[beast.kind].en) : cat ? treat ? tr('Угостить ' + cat.ru, 'Give ' + cat.name + ' some') : tr('Погладить ' + cat.ru, 'Pet ' + cat.name)
+  } else if (seat || secret) {
+    const name = secret ? tr('Нажать на знак', 'Press the mark')
       : s.seat ? s.seat.tub ? tr('Выйти из ванны', 'Step out of the bath') : s.seat.lying ? tr('Встать', 'Get up') : tr('Встать', 'Stand up')
         : seat.lying ? tr('Прилечь', 'Lie down') : tr('Сесть', 'Sit down')
-    showOffer(name, secret ? CircleDot : cat || beast ? PawPrint : s.seat ? PersonStanding : seat.lying ? BedSingle : Armchair, { item: treat, pose: (cat || beast) && !treat ? 'pet' : null })
+    showOffer(name, secret ? CircleDot : s.seat ? PersonStanding : seat.lying ? BedSingle : Armchair)
   } else if (action) {
     const name =
       action === 'rockets' ? tr('Взять ракету', 'Take rocket') :
@@ -6292,6 +6304,7 @@ async function start(resumeView) {
   const answerCopy = copyCall(canHearLid)
   const update = (dt, time, now) => {
     if (selection.temporary === 'whistle' && s.food === 'whistle' && !meals.eating()) finishTool()
+    if (selection.temporary === seedId && s.food === seedId && !seeds.throwing()) finishTool()
     if (selection.temporary === rodId && s.food === rodId && fishing.line.stage === 'ready') finishTool()
     if (s.paper && !bag.hasPaper(s.paper) || s.apparel && !inPocket(bag, s.apparel)) putInHand(null, 'stow')
     if (syncRelay && !syncRelay()) syncRelay = undefined
