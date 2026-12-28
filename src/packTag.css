@@ -87,7 +87,7 @@
 .tagSlip [data-pull-luggage] small { color: #ffdd9e; white-space: nowrap }
 .inspection [data-inspection] .tagSlip button[data-pull-luggage]:is(:hover,:focus-visible) { background: #336e67 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-delivered] { animation: tagStamp .3s ease-out }
+  #app:not(.quietCues) [data-delivered] { animation: tagStamp .3s ease-out }
   @keyframes tagStamp { from { opacity: .3; transform: translateY(-12px) } }
 }
 
@@ -129,4 +129,24 @@
     margin-top: 4px;
     padding-block: 4px;
   }
+}
+
+.tagChecks, .tagChecks span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.tagChecks { margin-top: 10px }
+.tagChecks span {
+  color: #913c2b;
+  border: 1px dashed currentColor;
+  border-radius: 5px;
+  font-size: 13px;
+  padding: 4px 6px;
+}
+.tagChecks [data-equipped-tag] {
+  color: #245752;
+  border-style: solid;
+  background: #2255510c;
 }

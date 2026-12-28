@@ -1,4 +1,4 @@
-import { ArrowDownToLine, Package, X } from 'lucide'
+import { ArrowDownToLine, Backpack, Check, CircleDot, Moon, Package, X } from 'lucide'
 import { bagArt } from './bagArt.js'
 import { claimSymbol } from './claimDesk.js'
 import { quantity } from './collection.js'
@@ -46,6 +46,8 @@ export function packTagControl({ panel, bag, mark, icon, pullLuggage, updateFact
       : !parcels.length ? tr('Ночная почта ничего не доставила.', 'Nothing waiting from the night post.') : ''
     const offer = tr('Одна посылка в день. Хотите ехать обратно в коробке? Получите посылку у бака.',
       'One parcel per day. Collect at a bin instead for a ride back in the box.')
+    const check = (shape, name, ok) => `<span ${ok ? 'data-equipped-tag' : ''}>
+      ${icon(shape, 17)}${name}${ok ? icon(Check, 14) : ''}</span>`
     menu = document.createElement('div')
     menu.className = 'combineShade'
     menu.setAttribute('role', 'dialog')
@@ -54,6 +56,11 @@ export function packTagControl({ panel, bag, mark, icon, pullLuggage, updateFact
     menu.innerHTML = `<section class="tagSlip">
       <div class="tagHead">${mark ? claimSymbol(icon, mark) : icon(Package, 24)}<b>${tr('Ночная почта', 'Night post')}</b>
         <button type="button" data-close-tag aria-label="${tr('Закрыть', 'Close')}">${icon(X, 20)}</button></div>
+      <div class="tagChecks">
+        ${check(CircleDot, tr('Жетон', 'Token'), bag.neural)}
+        ${check(Backpack, tr('Рюкзак', 'Backpack'), bag.pack)}
+        ${check(Moon, tr('Сегодня', 'Today'), !bag.luggageUsed)}
+      </div>
       ${!lock ? `<div class="tagTimes"><span>${storyDate(true)} · 23:59</span> → <span>${storyDate(true)} · 06:00</span></div>` : ''}
       <p role="status" ${bag.luggageUsed ? 'data-luggage-used' : ''}>${lock || offer}</p>
       <div class="tagParcels">${lock ? '' : parcels.map(({ id, count }) => `<button type="button" data-pull-luggage="${id}">

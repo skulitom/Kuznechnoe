@@ -1,3 +1,4 @@
+import { worksGesture } from './worksGesture.js'
 import { tr } from './language.js'
 import { completeSet, imprintDigits, punchOrder } from './imprintPlan.js'
 import { money } from './money.js'
@@ -119,6 +120,7 @@ function assembly(bag, press) {
 
 export function reversePage(bag, press = carbonPress(bag)) {
   const sheet = bag.counterfoil ? counterfoil() : `<div class="punchCard">
+    ${bag.tracings.length ? worksGesture(true) : ''}
     <div class="carbonAssembly">${assembly(bag, press)}</div>
     <div class="punchStatus" aria-live="polite" id="punchFeed">${feed(press)}</div>
     ${completeSet(bag.tracings)

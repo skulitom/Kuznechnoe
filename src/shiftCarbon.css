@@ -175,8 +175,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .carbonTab.folded::after { transform-origin: bottom right; transition: transform .18s }
   .carbonTab.folded:is(:hover,:focus-visible)::after { transform: scale(1.14) }
-  .punchGuide [data-fresh] b { animation: carbonPress .22s ease-out }
-  .punchGuide [data-miss] { animation: carbonSlip .2s ease-out }
+  #app:not(.quietCues) .punchGuide [data-fresh] b { animation: carbonPress .22s ease-out }
+  #app:not(.quietCues) .punchGuide [data-miss] { animation: carbonSlip .2s ease-out }
   @keyframes carbonSlip {
     30% { transform: translateX(-4px) }
     65% { transform: translateX(4px) }

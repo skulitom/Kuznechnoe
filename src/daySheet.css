@@ -189,6 +189,7 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.dayRides [data-rail] .guidePostcard { width: 36px; height: auto; border-radius: 5px }
 .dayRides button svg { flex: none; color: var(--highlight) }
 .dayRides button svg:last-child { margin-left: auto }
 .inventoryBag .dayRides button small { font-size: 12px; margin-top: 1px }
@@ -217,4 +218,74 @@
 }
 @media (max-width: 345px), (max-height: 560px) and (max-width: 839px) {
   .phoneTitle button[data-today] svg { display: none }
+}
+
+/* The paper in a lead is the same small drawing as the one in its folder. */
+:is(.daySheet, .fieldNotebook) .leadInspect .bagArt, .dayRides h3 .bagArt, .dayRecord summary .bagArt {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+:is(.daySheet, .fieldNotebook) button.leadInspect { padding-block: 5px; text-align: left }
+.daySheet .dayLeads > li:has([data-focus-lead][aria-pressed=true])::before {
+  background: #f2cd8019;
+  border-color: #ffda9475;
+  color: #ffda94;
+}
+.dayRecord { margin: 6px 0 }
+.dayLeads .dayRecord { margin: 0 }
+.dayRecord summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  min-height: 42px;
+  background: #80cabe0d;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--highlight);
+}
+.dayLeads .dayRecord summary { padding: 0 5px 0 0; background: none; color: inherit }
+.dayRecord summary > svg:last-child { flex: none; margin-left: auto }
+.dayRecord[open] summary > svg:last-child { transform: rotate(180deg) }
+.dayRecord summary::-webkit-details-marker { display: none }
+.dayRecord summary:is(:hover,:focus-visible) { background: #80cabe1c }
+.dayRecord summary:focus-visible { outline: 2px solid var(--sun); outline-offset: -2px }
+.dayRecord[data-record=loose] summary { color: #ffdc94 }
+.dayRecord .supplyStrip {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.dayRecord .supplyStrip svg { width: 25px; height: 25px }
+.dayRecord .supplyStrip + svg:last-child { margin-left: 0 }
+.dayRecord[data-record=shift] summary { border: 1px dashed #b8d8cf4d }
+.travelMarks {
+  display: flex;
+  gap: 5px;
+  margin: 9px 0 6px;
+  flex-wrap: wrap;
+}
+.travelMarks span {
+  display: inline-flex;
+  gap: 4px;
+  padding: 5px 7px;
+  background: #7be2c712;
+  color: #abe4d9;
+  border-radius: 8px;
+  font-size: 12px;
+  align-items: center;
+}
+.daySheet .dayRides small.travelBlock { color: #ffdb91 }
+.daySheet .dayRides small.travelBlock:empty { display: none }
+@media (prefers-reduced-motion: no-preference) {
+  #app:not(.quietCues) .daySheet .freshPin[aria-pressed=true] svg { animation: setLeadPin .24s ease-out }
+  @keyframes setLeadPin {
+    from { transform: translate(3px, -5px) rotate(-22deg) }
+    64% { transform: translate(-1px, 1px) rotate(-41deg) }
+  }
 }

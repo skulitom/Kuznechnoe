@@ -5,7 +5,9 @@ export function landmarkArt(id) {
   const crag = ['stone', 'school-rock', 'lovers-rock', 'town-stone'].includes(id)
   const rail = ['station', 'rail', 'crossing'].includes(id)
   const path = ['hike', 'ruins', 'volkovskoye', 'almaz'].includes(id)
-  const scene = water ? '<path fill="#3982a1" d="M0 25H64V44H0Z"/><path stroke="#b3e7e7" stroke-width="2" d="M13 29H30M25 34H52M6 40H25"/>' :
+  const scene = id === 'power' ? '<path fill="none" stroke="#2b424d" stroke-width="2" d="M22 42L30 3L39 42M28 13H17L29 8M31 7L45 13H32M14 22H47M23 33L34 22M36 33L26 22"/><path stroke="#42596d" d="M0 17L17 13M45 13L64 18M0 26L15 22M47 22L64 27"/>' :
+    id === 'beach' ? '<path fill="#4b94a7" d="M0 23H64V37H0Z"/><path fill="#ffce77" d="M0 29Q12 23 64 35V44H0Z"/><path d="M30 18L25 35" stroke="#424347" stroke-width="2"/><path fill="#e45c43" d="M14 16Q33 -4 44 22Z"/><path fill="#fff6df" d="M23 18L33 8L36 20Z"/>' :
+    water ? '<path fill="#3982a1" d="M0 25H64V44H0Z"/><path stroke="#b3e7e7" stroke-width="2" d="M13 29H30M25 34H52M6 40H25"/>' :
     quarry ? '<path fill="#5b6673" d="M0 14L22 24L40 22L64 14V44H0Z"/><path fill="#364354" d="M0 19L20 30L46 28L64 22V44H0Z"/><path fill="#639594" d="M7 38L44 33L64 32V44H14Z"/>' :
     crag ? '<path fill="#627581" d="M8 42L22 12L42 8L59 42Z"/><path fill="#314855" d="M24 42L42 8L59 42Z"/><path fill="#3b775a" d="M0 35L16 39L59 35L64 44H0Z"/>' :
     id === 'stadium' ? '<path fill="#af6548" d="M5 34L22 20H44L61 34Z"/><path fill="#70b26f" d="M11 32L22 22H44L55 32Z"/><path fill="none" stroke="#fef8d9" stroke-width="2" d="M17 31V17H43V31"/>' :

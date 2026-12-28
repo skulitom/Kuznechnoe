@@ -1,3 +1,6 @@
+import { landmarkArt } from './landmarkArt.js'
+import { bagArt } from './bagArt.js'
+import { travelMarks } from './travelMarks.js'
 import { claimSymbol } from './claimDesk.js'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
@@ -116,23 +119,22 @@ function windowSeat(bag, bearingTo) {
   return `<small>${seat} · ${status}</small>`
 }
 
-export function railwayNote(s, bag, bearingTo) {
+export function railwayNote(s, bag, bearingTo, icon = () => '', obstacle) {
   if (!s.watch || !active(bag, s) || !bag.railway && !bag.matched) return ''
   const approach = () => {
     const { title, at } = railApproach(s, bag.railway, ticketTrays, boards)
     return bearingTo ? title + ' · ' + bearingTo(at, true) : title
   }
   if (bag.railway === 3) {
-    const ride = (id, name) => `<button type="button" data-rail data-return="${id}" ${s.mode === 'walk' ? '' : 'disabled'}>${name}</button>`
-    return `<section class="dayRides"><h3>${passName()}</h3>
+    const ride = (id, name) => `<button type="button" data-rail data-return="${id}" ${s.mode === 'walk' ? '' : 'disabled'}>${landmarkArt(id === 'station' ? 'station' : 'town')}<span>${name}</span></button>`
+    return `<section class="dayRides"><h3>${bagArt({ id: 'railTicket' })}${passName()}</h3>
       <div>${ride('station', tr('На станцию', 'To the station'))}${ride('home', tr('К подъезду', 'To your doorstep'))}</div>
       ${windowSeat(bag, bearingTo)}
       ${bag.matched && !bag.bay ? `<small>${approach()}</small>` : ''}
       ${bag.bay ? `<small>${tr('Багажная бирка · +1 место в баке', 'Luggage tag · +1 bin slot')}</small>` : ''}
       ${bag.bay && bag.pack && !bag.luggageUsed && bag.luggage?.length && s.mode === 'walk'
         ? `<button type="button" data-examine="backpack">${tr('Звенит бирка на рюкзаке', 'The tag on your backpack is ringing')}</button>` : ''}
-      <small role="status">${tr('Мгновенный проезд без карты. Выйди на улицу, отдохни и освободи руки.',
-        'Instant travel without a map. Stand outside, rested and empty-handed.')}</small></section>`
+      ${travelMarks(icon, false, obstacle)}</section>`
   }
   return `<section class="daySaves"><h3>${approach()}</h3>
     ${bag.railway === 1 ? railSketch() : bag.railway === 2 ? overlay() + direction() : tr(...railwayTask(bag, s).detail)}</section>`

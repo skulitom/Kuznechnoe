@@ -217,3 +217,11 @@
   margin-inline: 8px;
   font: bold 13px monospace;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  #app:not(.quietCues) .stampDesk .routePaid strong { animation: punchSummit .27s ease-out }
+  @keyframes punchSummit {
+    from { opacity: 0; transform: rotate(-10deg) scale(1.28) }
+    66% { transform: scale(.95) }
+  }
+}

@@ -144,7 +144,7 @@ dialog.glass.quarryWorks {
   .worksPage section { font-size: 14px }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .worksPage .endRoll, .worksPage [data-aligned] { animation: feedStrip .44s ease-out }
+  #app:not(.quietCues) .worksPage :is(.endRoll, [data-aligned]) { animation: feedStrip .44s ease-out }
   @keyframes feedStrip { from { clip-path: inset(0 0 96% 0); transform: translateY(-8px) } }
 }
 
@@ -180,4 +180,42 @@ dialog.glass.quarryWorks {
   font: 550 13px/1.35 system-ui, sans-serif;
   margin-top: 3px;
   display: block;
+}
+
+/* Mark only the jaw the player is considering. Leave the granite uncut. */
+.worksPage section:has([data-chip=left]:enabled:is(:hover,:focus-visible)) .jawLeft,
+.worksPage section:has([data-chip=right]:enabled:is(:hover,:focus-visible)) .jawRight {
+  stroke: #fff3c9;
+  stroke-width: 2;
+}
+.worksPage .worksGesture {
+  margin: 8px 0;
+  font-size: 14px;
+  color: inherit;
+}
+.worksGesture summary {
+  width: fit-content;
+  cursor: pointer;
+  padding: 8px 4px;
+  font-weight: 600;
+}
+.worksGesture > div {
+  display: flex;
+  gap: 12px;
+  padding: 6px 9px;
+  align-items: center;
+  color: #253b3c;
+  background: #f7eed3;
+  border-radius: 4px;
+}
+.worksGesture svg { flex: none; width: min(40%, 112px) }
+@media (prefers-reduced-motion: no-preference) {
+  #app:not(.quietCues) .worksGesture[open] .moveTrace { animation: matchTrace 1s ease-in-out }
+  #app:not(.quietCues) .worksGesture[open] .moveRubbing { animation: fitRubbing 1s ease-in-out }
+  @keyframes matchTrace {
+    from, 20% { transform: translateX(30px) }
+  }
+  @keyframes fitRubbing {
+    from, 20% { transform: translateY(24px) }
+  }
 }

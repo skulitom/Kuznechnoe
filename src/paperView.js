@@ -54,7 +54,12 @@ export function paperView({ panel, box, paper, view, redraw, s, bag, bins, readO
     const next = button?.dataset.examine
     if (!next || !bag.hasPaper(next)) return
     closeIndex()
-    if (next !== id) pick(next)
+    if (next !== id) {
+      pick(next)
+      // Animate only an explicit selection. Zoom, rotation and the lamp all
+      // redraw the sheet and must leave the player's view alone.
+      paper.firstElementChild?.classList.add('fromFolder')
+    }
   }
   if (folder) folder.onclick = () => {
     if (index) return closeIndex()

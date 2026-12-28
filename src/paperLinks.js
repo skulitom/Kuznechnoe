@@ -1,3 +1,4 @@
+import { bagArt } from './bagArt.js'
 import { tr } from './language.js'
 import { paperNames } from './paperPlan.js'
 
@@ -32,5 +33,5 @@ export function leadSheet(task, bag) {
 // from an entry in the notebook or a lead supplied by a crewmate.
 export function paperLink(id, bag, icon) {
   if (!id || !bag.hasPaper?.(id)) return ''
-  return `<button type="button" class="leadInspect" data-examine="${id}">${icon}${tr('Осмотреть', 'Inspect')} · ${tr(...paperNames[id])}</button>`
+  return `<button type="button" class="leadInspect" data-examine="${id}">${bagArt({ id }) || icon}${tr('Осмотреть', 'Inspect')} · ${tr(...paperNames[id])}</button>`
 }

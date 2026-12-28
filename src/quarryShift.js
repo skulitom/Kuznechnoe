@@ -1,3 +1,4 @@
+import { worksGesture } from './worksGesture.js'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
 import { dispatchPoint, scalePoint, trail } from './quarryPath.js'
@@ -122,8 +123,10 @@ function block(bits, restored) {
       <path d="M3 2h4v2H3zm8 5h3v3h-3z" fill="#c4b2a0"/><path d="M4 8h2v3H4zm9-6h2v2h-2z" fill="#424b54"/>
     </pattern></defs>
     <path fill="#223f42" d="M38 86h264l-10 9H48zM98 95h144v11H98z"/>
-    <path fill="#386582" d="M45 23H15v53h30l6-8V32Z"/><path fill="#b3462b" d="M295 23h30v53h-30l-6-8V32Z"/>
-    <path stroke="#fff0c6" stroke-width="4" d="M29 43v13M306 43v13m8-13v13"/>
+    <g class="jawLeft"><path fill="#386582" d="M45 23H15v53h30l6-8V32Z"/>
+      <path stroke="#fff0c6" stroke-width="4" d="M29 43v13"/></g>
+    <g class="jawRight"><path fill="#b3462b" d="M295 23h30v53h-30l-6-8V32Z"/>
+      <path stroke="#fff0c6" stroke-width="4" d="M306 43v13m8-13v13"/></g>
     <path fill="#aaa89c" d="M64 32l15-15h181l16 15Z"/>
     <path fill="#777775" stroke="#37474a" stroke-width="2"
       d="M64 32H276V42${right ? 'l-16 7 16 6 -16 7 16 6' : 'v26'}V85H64V63${left ? 'l16-9-16-10' : 'V44'}Z"/>
@@ -153,7 +156,7 @@ function weighing(bits, bag, shared) {
   if (!(bits & clues.dispatch)) return `<p>${tr('Под стеклом гранит. Обе кнопки заблокированы. Для пуска нужен наряд.', 'Granite under glass. Both jaws locked. Shift order required.')}</p>`
   const ready = !!(bits & clues.developed), chipped = bits & notches
   const live = block(bits, ready) + `<output>${mass(ready ? 0 : bits)}</output>`
-  if (!chipped) return live + `<p>${tr('Гранит · Контрольная проба. Выбери, с какого края отколоть кусок.', 'Granite · Control block. Choose which edge to chip.')}</p>
+  if (!chipped) return live + `<p>${tr('Гранит · Отколоть край', 'Granite · Chip one edge')}</p>
     <div class="jaws"><button data-chip="left">I · ${tr('Слева', 'Left')}</button><button data-chip="right">II · ${tr('Справа', 'Right')}</button></div>`
   if (!ready) return live + `<p>${tr('Скол', 'Cut')} ${mark(bits)} · −${grams(bits)} ${tr('г', 'g')}</p>
     <em>${tr('Зажим опечатан до 06:00. Копия на домашний факс. Откуда у весов мой номер?', 'Clamp sealed until 06:00. Copy to home fax. How did the scales get my number?')}</em>
@@ -186,7 +189,7 @@ function meter(bits, bag, step) {
       <path d="M0 41H${y}${line}H340" transform="translate(0 109) scale(1 -1)" stroke="#2a6383"/>
     </svg><div>${tr('Подстанция', 'Substation')}<b>${matched ? '06:00:00' : '––:––:––'}</b></div></div>
     ${matched ? `<p data-aligned>${tr('Копия на домашний принтер.', 'Copy sent to home printer.')}</p>`
-      : `<p>${tr('Подведи нижний след под верхний. Сколы должны совпасть.', 'Slide the lower trace under the upper one. Match the notches.')}</p>
+      : `${worksGesture(false)}
       <div class="stripDrive"><button data-shift="-1" ${slot === 0 ? 'disabled' : ''}>${tr('← Влево', '← Left')}</button>
         <b aria-live="polite">${slot + 1} / 7</b>
         <button data-shift="1" ${slot === 6 ? 'disabled' : ''}>${tr('Вправо →', 'Right →')}</button></div>`}`

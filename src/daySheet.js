@@ -1,7 +1,9 @@
+import { bagArt } from './bagArt.js'
+import { travelMarks } from './travelMarks.js'
 import { periodName, storyDate } from './storyClock.js'
 import { claimNote } from './claimDesk.js'
 import { railwayNote } from './railwayLead.js'
-import { ArrowUpRight, CloudRain, Check, ChevronDown, House, UsersRound, Map as MapFold, MapPin, Mountain, MoonStar, Pin, Scan, Sunrise } from 'lucide'
+import { ArrowUpRight, CloudRain, Check, ChevronDown, House, UsersRound, MapPin, MoonStar, Package, Pin, Scan, Sunrise } from 'lucide'
 import { tr } from './language.js'
 import { dayPlan, feeder, personalFinds } from './questTracker.js'
 import { dutyBearing } from './dutyRoute.js'
@@ -17,20 +19,18 @@ import { routeRecord } from './routeSlip.js'
 import { meterSketch } from './postmarkDesk.js'
 import { leadSheet, paperLink } from './paperLinks.js'
 
-export function tickets(s, bag, icon, bearingTo) {
+export function tickets(s, bag, icon, bearingTo, obstacle) {
   if (!s.watch || !bag.neural || !bag.portions(mapperId)) return ''
   const rides = returnStops(bag).map(stop => {
     const { id, walk: [x, z] } = stop
     return `<button data-return="${id}" ${s.mode === 'walk' ? '' : 'disabled'}>
-      ${icon(id === 'home' ? House : stop.summit ? Mountain : MapPin, 18)}
+      ${icon(id === 'home' ? House : stop.icon || MapPin, 18)}
       <span>${tr(stop.shortRu, stop.name)}<small>${bearingTo({ x, z })}</small></span>${icon(ArrowUpRight, 16)}</button>`
   }).join('')
   const note = !mapEquipped(bag) ? tr('Закрепи карту в снаряжении для телепортации.', 'Equip the map to teleport.')
-    : !rides ? tr('Карта запоминает места, куда ты дошёл пешком.', 'Your map remembers places you reach on foot.')
-    : tr('Выбери место здесь или на карте. Выйди на улицу, отдохни и освободи руки. Карту можно оставить.',
-      'Choose a place here or on the map. Stand outside, rested and empty-handed. You can hold the map.')
-  return `<section class="dayRides"><h3>${icon(MapFold, 17)}${tr('Телепортация', 'Teleport')}</h3>
-    ${rides ? `<div>${rides}</div>` : ''}<small role="status">${note}</small></section>`
+    : tr('Карта запоминает места, куда ты дошёл пешком.', 'Your map remembers places you reach on foot.')
+  return `<section class="dayRides"><h3>${bagArt({ id: mapperId })}${tr('Телепортация', 'Teleport')}</h3>
+    ${rides ? `<div>${rides}</div>${travelMarks(icon, true, obstacle)}` : `<small role="status">${note}</small>`}</section>`
 }
 
 function storageNote(s, bag) {
@@ -59,17 +59,23 @@ function skyline(night) {
 
 function leads(s, bag, icon, bearingTo) {
   const plan = dayPlan(s.discoveries ?? 0, s, bag, Infinity)
-  function row({ task, text, detail, inspect }) {
+  function row({ task, text, detail, inspect }, index) {
     const title = tr(...text), pinned = bag.focusLead === String(task)
     const label = tr('Закрепить цель', 'Pin objective')
     const pin = task !== 'token' && (plan.length > 1 || pinned)
       ? `<button type="button" data-focus-lead="${task}" aria-pressed="${pinned}" title="${pinned ? tr('Открепить цель', 'Unpin objective') : label}"
           aria-label="${label} · ${title}">${icon(Pin, 17)}</button>` : ''
     const inspectLink = inspect ? `<button type="button" class="leadInspect" data-examine="${inspect}">
-      ${icon(Scan, 17)}${tr('Осмотреть прибор', 'Inspect the device')}</button>` : paperLink(leadSheet(task, bag), bag, icon(Scan, 17))
+      ${bagArt({ id: inspect }) || icon(Scan, 17)}${tr('Осмотреть прибор', 'Inspect the device')}</button>` : paperLink(leadSheet(task, bag), bag, icon(Scan, 17))
     const art = task === 'post-line' ? meterSketch() : ''
     const way = task === 'post-line' || task === feeder ? `<small>${dutyBearing(s, bearingTo)}</small>` : ''
-    return `<li${pin ? ' class="pinnable"' : ''}><b>${title}</b><small>${tr(...detail)}</small>${art}${way}${inspectLink}${pin}</li>`
+    // Keep the active instruction, bearings and paper controls in sight.
+    const note = `<small>${tr(...detail)}</small>`
+    const secondary = index === 1 && !pinned && !way
+    const heading = secondary
+      ? `<details class="dayRecord" data-record="lead-${task}"><summary><b>${title}</b>${icon(ChevronDown, 16)}</summary>${note}</details>`
+      : `<b>${title}</b>${note}`
+    return `<li${pin ? ' class="pinnable"' : ''}>${heading}${art}${way}${inspectLink}${pin}</li>`
   }
   return `<ol class="dayLeads">${plan.slice(0, 2).map(row).join('')}</ol>
     ${plan.length > 2 ? `<details class="otherLeads">
@@ -78,7 +84,30 @@ function leads(s, bag, icon, bearingTo) {
     </details>` : ''}`
 }
 
-export function daySheet(s, bag, icon, bearingTo, bins) {
+function overnight(s, bag, icon) {
+  if (!bag.noticedRepeat || !(bag.knows('carry') || bag.delivered)) return ''
+  function group(ids, id, label) {
+    if (!ids.length) return ''
+    const pictures = ids.slice(0, 5).map(id => bagArt({ id }) || icon(Package, 22)).join('')
+    return `<details class="dayRecord" data-record="${id}">
+      <summary>${label} · ${ids.length}
+        <span class="supplyStrip" aria-hidden="true">${pictures}${ids.length > 5 ? '+' + (ids.length - 5) : ''}</span>
+        ${icon(ChevronDown, 15)}</summary>
+      <small>${ids.map(titleOf).join(', ')}</small>
+    </details>`
+  }
+  return `<section class="daySaves">
+    <h3>${icon(MoonStar, 16)}${tr('До утра', 'Overnight')}</h3>
+    ${group(bag.parcels.map(parcel => parcel.id), 'sent', tr('В почте', 'In the mail'))}
+    ${group(bag.atRisk(), 'loose', tr('Под списание', 'At risk'))}
+    <small>${storageNote(s, bag)}</small>
+    ${bag.knows('carry') ? `<small class="dayGear">${s.neural ? icon(Check, 16) : ''}${gearNote(s)}</small>` : ''}
+  </section>`
+}
+
+export function daySheet(s, bag, icon, bearingTo, bins, travelBlock) {
+  const obstacle = s.mode === 'walk' && bag.neural && (bag.railway === 3 || mapEquipped(bag)) && travelBlock?.()
+  const record = shiftRecord(s, bag, bearingTo) + carbonNote(bag)
   const unclaimed = s.sharedJournal ? personalFinds(s.discoveries, bag) : []
   const dawn = bag.noticedRepeat && bag.morning
   const note = dawn && (dawn.lost || dawn.kept.length)
@@ -107,15 +136,12 @@ export function daySheet(s, bag, icon, bearingTo, bins) {
       ${unclaimed.map(({ id, at }) => `<small><b>${titleOf(id)}</b> · ${at}</small>`).join('')}
     </section>` : ''}
     ${routeRecord(s, bag, bearingTo)}
-    ${shiftRecord(s, bag, bearingTo)}
-    ${carbonNote(bag)}
+    ${bag.counterfoil && record ? `<details class="dayRecord" data-record="shift">
+      <summary>${bagArt({ id: 'counterfoil' })}${tr('Смена · 7–20', 'Shift · 7–20')}${icon(ChevronDown, 16)}</summary>
+      ${record}</details>` : record}
     ${copyPaper(s, bag)}
     ${collectionNote(s, bag, icon, bearingTo, bins)}
-    ${railwayNote(s, bag, bearingTo)}
-    ${tickets(s, bag, icon, bearingTo)}
-    ${bag.noticedRepeat && (bag.knows('carry') || bag.delivered) ? `<section class="daySaves">
-      <h3>${icon(MoonStar, 16)}${tr('До утра', 'Overnight')}</h3>
-      <small>${storageNote(s, bag)}</small>
-      ${bag.knows('carry') ? `<small class="dayGear">${s.neural ? icon(Check, 16) : ''}${gearNote(s)}</small>` : ''}
-    </section>` : ''}`
+    ${railwayNote(s, bag, bearingTo, icon, obstacle)}
+    ${tickets(s, bag, icon, bearingTo, obstacle)}
+    ${overnight(s, bag, icon)}`
 }

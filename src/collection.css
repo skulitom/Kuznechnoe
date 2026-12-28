@@ -163,8 +163,11 @@ dialog.glass.collection { width: min(92vw, 445px); padding: clamp(17px, 4vw, 28p
 .binSort label:has(:checked) { color: #14333b; background: #9de6d9 }
 .binSort label:has(:focus-visible) { outline: 2px solid #ffda94; outline-offset: 2px }
 .binSchedule { display: block; margin: 9px 3px 12px; font-size: 13px; color: #bdd1d1 }
-.binSchedule span + span, .binSort:has([value=night]:checked) + .binSchedule span:first-child { display: none }
-.binSort:has([value=night]:checked) + .binSchedule span + span { display: inline }
+.binSchedule [data-pickup] { display: none }
+.binSort:has([value=first]:checked) + .binSchedule [data-pickup=first],
+.binSort:has([value=night]:checked) + .binSchedule [data-pickup=night],
+.binSort:has([value=flash]:checked) + .binSchedule [data-pickup=flash] { display: block }
+.binSchedule .binTimetable { margin: 0 0 4px; font-weight: 650 }
 .binBay, .nightHold { color: #9de6d9 }
 
 .binTimetable {
@@ -188,8 +191,6 @@ dialog.glass.collection { width: min(92vw, 445px); padding: clamp(17px, 4vw, 28p
   .binTimetable .binExamples .bagArt { width: 19px }
 }
 .binSort:has([value=flash]) { grid-template-columns: repeat(3, minmax(0,1fr)) }
-.binSort:has([value=flash]:checked) + .binSchedule span:first-child { display: none }
-.binSort:has([value=flash]:checked) + .binSchedule span:nth-child(3) { display: inline }
 .parcelLine:has([data-use-flash]) { flex-wrap: wrap }
 .parcelLine:has([data-use-flash]) b { flex: 1 }
 .collectionPanel [data-use-flash] {
@@ -221,4 +222,47 @@ dialog.glass.collection { width: min(92vw, 445px); padding: clamp(17px, 4vw, 28p
   width: min(29%, 104px);
   height: 25px;
   margin: -5px 0 -5px auto;
+}
+
+.parcelSeal {
+  background: #fff0c710;
+  border-radius: 8px;
+  border: 1px dashed #f2c28466;
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.parcelSeal .bagArt { width: 34px; height: 34px }
+.parcelSeal i {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffda94;
+  color: #173339;
+}
+.parcelSeal[data-ready] i { background: #94ecd2 }
+.collectionNote .parcelSeal { margin-right: 4px }
+.returnTicks { display: flex; align-items: center; gap: 4px; margin-top: 5px }
+.returnTicks i {
+  width: 18px;
+  height: 13px;
+  background: #092428;
+  display: grid;
+  place-items: center;
+  border: 1px solid #6bb7ad66;
+  border-radius: 4px;
+}
+.returnTicks i:not(:empty) { background: #9de6d9; color: #12383b }
+@media (max-width: 390px) {
+  .collectionPanel .parcelLine { gap: 7px; padding-inline: 6px }
+  .parcelLine > small { max-width: 26% }
+  .collectionPanel [data-reclaim] { padding-inline: 7px }
 }
