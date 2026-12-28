@@ -27,6 +27,19 @@ const first = iceHoles[0], away = (a, b) => hypot(a.x - b.x, a.z - b.z)
 // Somebody `far` steps south of a hole, looking at it.
 const beside = (hole, far = 1) => ({ x: hole.x, z: hole.z + far, yaw: 0 })
 
+test('a rod in a pocket can reach a free hole from the box but never another angler’s line', () => {
+  const friends = []
+  const { s, play } = angler({ state: { food: null, seat: iceSeats[0] }, friends })
+  assert.equal(play.castTarget().subject, first)
+  friends.push({ line: 'waiting', floatX: first.x, floatZ: first.z })
+  assert.equal(play.castTarget(), undefined)
+  friends.length = 0
+  s.yaw = Math.PI
+  assert.equal(play.castTarget(), undefined)
+  Object.assign(s, beside(first, iceReach + .1))
+  assert.equal(play.castTarget(), undefined)
+})
+
 function angler({ hole = first, far = 1, state = {}, friends = [], seed = 1, room = true, turned } = {}) {
   const s = { mode: 'walk', ...beside(hole, far), pitch: .5, season: 3, weather: 'clear', timeOfDay: 'daytime', food: rodId, foodLeft: 1, fling: Infinity, ...state }
   const bag = new Map(), heard = [], splashes = [], player = { surface: (x, z) => water(x, z)?.level ?? 0, climbing: false, waterAt: water, wallAt: () => false }, random = dice(seed)

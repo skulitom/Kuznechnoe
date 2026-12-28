@@ -251,6 +251,19 @@ test('E only fires at the ring that was shown', () => {
   assert.equal(prompt.action(), undefined)
 })
 
+test('a pocket action cannot change targets or start on a press meant for something else', () => {
+  const hole = { x: 1, z: 2 }
+  const cast = { kind: 'cast', what: 'ice', intent: 'lower', subject: hole }
+  let current = cast
+  const prompt = actionPrompt(walker(), () => current)
+  assert.equal(prompt.action(), undefined)
+  prompt.update(0)
+  current = { ...cast }
+  assert.equal(prompt.action(), current)
+  for (current of [undefined, { ...cast, subject: { ...hole } }, { ...cast, intent: 'cast' },
+    { ...cast, kind: 'fish' }, { kind: 'seat', what: {} }]) assert.equal(prompt.action(), undefined)
+})
+
 test('pressing Give never changes the friend or the item between the prompt and input', () => {
   const visit = {}, show = (slot, k = 'alenka', act = 'give', who = visit) =>
     ({ kind: 'pal', visit: who, what: { act, k, friend: { slot } } })

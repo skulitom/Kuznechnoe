@@ -165,6 +165,27 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
       if (water?.depth > .05 && ground() - water.level < 5) return { x, z, level: water.level }
     }
   }
+  // Only suggest a pocket rod at the water's edge. Use a few cheap water
+  // probes before tracing a cast past walls and decks. On ice, remember the
+  // particular hole, since a friend can take it between frames.
+  function castTarget() {
+    if (line.stage !== 'ready' || line.ice !== (s.season === 3) || busy() || s.jump || s.ride ||
+        s.seat?.lying || s.seat?.snow || s.seat?.tub || s.seat?.woken || s.seat?.fallen ||
+        s.hold || s.fling < Infinity || s.food === rodId || isFish(s.food) || s.pitch < -.08) return
+    if (line.ice) {
+      const hole = spot(0)
+      if (hole) return { kind: 'cast', what: 'ice', intent: 'lower', subject: hole }
+      return
+    }
+    if (s.pitch > 1.15) return
+    const dx = -sin(s.yaw), dz = -cos(s.yaw)
+    for (let d = 1; d <= 6; d++) {
+      if (!wet(s.x + d * dx, s.z + d * dz)) continue
+      const at = spot(0)
+      if (at?.far <= 8) return { kind: 'cast', what: 'water', intent: 'cast' }
+      break
+    }
+  }
   // A fish in the hand that can be let go here.
   function action() {
     if (line.stage === 'caught') return line.id
@@ -376,7 +397,7 @@ export function fishPlay({ s, player, bag, friends = () => [], hold = () => {}, 
     return others || !(line.stage === 'waiting' && age > 1.2 || line.stage === 'caught' && age > (line.ice ? quiet : 4))
   }
   return {
-    line, press, release, rest, step, action, letGo, keep,
+    line, press, release, rest, step, action, letGo, keep, castTarget,
     get cue() { return cue() },
     get tension() { return tension() },
     // A finger on the screen acts at once, instead of waiting to see if it moves.

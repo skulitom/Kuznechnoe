@@ -161,7 +161,7 @@ const tastes = {
   ledyanka: ['На горке нажмите, чтобы сесть, и ещё раз, чтобы поехать. Сядьте за другом, и получится паровозик', 'Press at the top of a hill to sit down, and again to go. Sit down behind a friend to make a train'],
   sanki: ['На горке нажмите, чтобы сесть, и ещё раз, чтобы поехать. Друг может сесть сзади', 'Press at the top of a hill to sit down, and again to go. A friend can sit behind'],
   verevka: ['Посмотрите за край обрыва, оставив дерево за спиной. Выберите «Привязать верёвку» прямо из кармана. Снять её можно у дерева', 'Look over a cliff with a tree behind you. Choose “Tie the rope” straight from your pocket. Take it back at the tree'],
-  udochka: ['Встаньте на берегу, держите кнопку и отпустите. Когда поплавок уйдёт под воду, нажмите и держите', 'Stand on a shore, hold the button and let go. When the float goes under, press and hold'],
+  udochka: ['E у воды — забросить, у лунки — опустить леску. Для дальнего заброса возьмите удочку и удерживайте кнопку', 'Press E by water to cast or at an ice hole to lower the line. For a longer cast, hold the rod and wind up'],
   'fire-fish': ['Подержите над огнём, пока кожа не подрумянится', 'Hold it over the fire until the skin browns'],
   'fire-chunks': ['Подержите над огнём, пока не подрумянятся', 'Hold them over the fire until they brown'],
   'fire-mushroom': ['Подержите над огнём, пока не подрумянится', 'Hold it over the fire until it browns'],

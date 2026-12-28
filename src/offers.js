@@ -16,6 +16,13 @@ export function choose(providers) {
 const directed = offer => offer?.kind === 'pal' && ['give', 'pour', 'five', 'clink'].includes(offer.what.act)
 const tying = offer => offer?.kind === 'rope' && offer.what.act === 'tie'
 
+// A pocket action names what will happen and, where it matters, the exact
+// object or person it belongs to. A stale button must never spend a different
+// supply, switch recipients or fall through to an unrelated action.
+export function sameIntent(a, b) {
+  return !!a?.intent && a.kind === b?.kind && a.intent === b.intent && a.subject === b.subject
+}
+
 // While walking, an ordinary glance can reuse the last answer for 100 ms.
 // Check a turn immediately, then limit full searches during a continuous pan.
 // At a shelf even a small correction can point at a different pack, so in
@@ -60,6 +67,7 @@ export function actionPrompt(s, find, shelf, missing) {
     const current = find()
     checked = -Infinity
     if (expected && !sameOffer(expected, current)) return
+    if ((shown?.intent || current?.intent) && !sameIntent(shown, current)) return
     if ((shown?.kind === 'ware' || current?.kind === 'ware') && shown?.what !== current?.what) return
     // A small step at a cliff can change "Tie" into "Climb down". Never
     // spend the rope or go over the edge on a press meant for the other.
@@ -120,6 +128,7 @@ export function tappedOffer(offer, mark, { clientX, clientY }) {
 
 export function sameOffer(first, next) {
   if (!tappable(first) || !tappable(next) || first.kind !== next.kind) return false
+  if ((first.intent || next.intent) && !sameIntent(first, next)) return false
   if (first.kind === 'fixture') {
     const a = first.what, b = next.what
     return a.act === b.act && a.index === b.index && a.open === b.open && a.out === b.out

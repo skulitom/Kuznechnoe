@@ -2143,7 +2143,11 @@ const canUseTool = () => canThrow() && !turningDay && !s.crackerLit && !tosses.c
 // E may use a tool from any pocket. Never interrupt an ongoing action or
 // replace the player's selection just to display a prompt.
 function canUsePocketTool(id) {
-  return bag.portions(id) > 0 && canUseTool() && !s.binoculars && !s.cast && !s.offer && !s.tied &&
+  return bag.portions(id) > 0 && handsAvailable()
+}
+function handsAvailable() {
+  return canUseTool() && !friends.waiting && !selection.temporary && !s.binoculars && !s.cast && !s.offer && !s.tied &&
+    !s.ride && !s.hold && !s.hang && !s.onShoulders && !s.swimming && !player.climbing &&
     !s.sparkTime && !s.spraying && !s.roasting && !s.wave && !s.laserOn && !tosses.usingItem &&
     (!s.line || s.line.stage === 'ready') && !player.reeling
 }
@@ -2712,6 +2716,8 @@ const providers = [
     return what && what.act !== 'start' && { kind: 'lump', what, off: what.off }
   },
   () => inBed() && { kind: 'bed', what: true, off: roomy },
+  // A seated angler can look down to cast, or look up to stand.
+  () => s.seat && s.pitch > .2 && pocketCast(),
   () => {
     const what = s.seat || player?.seatAction(friends?.others)
     return what && { kind: 'seat', what, at: s.seat ? null : what, off: roomy }
@@ -2739,12 +2745,18 @@ const providers = [
     const what = snowmen?.target()
     return what?.act === 'start' && { kind: 'lump', what, off: .05 }
   },
+  () => !s.seat && pocketCast(),
   // Only when there is nothing else to do.
   () => {
     const what = angels?.target()
     return what && { kind: 'snow', what, off: Infinity }
   },
 ]
+function pocketCast() {
+  if (!fishing || !canUsePocketTool(rodId)) return
+  const cast = fishing.castTarget()
+  if (cast) return { ...cast, off: near }
+}
 function offer() {
   if (s.mode !== 'walk' || !player) return
   if (s.seat?.wagon) return siding.target()
@@ -3196,6 +3208,13 @@ function interact(expected) {
   dirty = true
   if (!kind) return
   if (what === 'busy') return
+  if (kind === 'cast') {
+    putInHand(rodId, 'pocket', undefined, true)
+    useRod()
+    if (fishing.line.stage === 'swing') fishing.release()
+    prompt.clear()
+    return
+  }
   if (kind === 'cycle') {
     if (what === 'park') cycling.park()
     else if (!cycling.mount(what.id)) return refuse()
@@ -3826,6 +3845,8 @@ function syncDoor() {
   } else if (feeding) {
     const name = tr('Насыпать семечек', 'Scatter seeds')
     showOffer(name, Bird, { pose: 'seeds' })
+  } else if (is('cast')) {
+    showOffer(is('cast') === 'ice' ? tr('Опустить леску в лунку', 'Lower the line') : tr('Забросить удочку', 'Cast the line'), FishIcon, { item: rodId })
   } else if (slippery) {
     const name = tr('Отпустить ', 'Let the ') + tr(fish[slippery].name[1], fish[slippery].name[2] + ' go')
     showOffer(name, FishIcon, { item: slippery })
@@ -5037,7 +5058,7 @@ function navigate(groundStep, preview) {
   }
   el('belt').onwheel = canvas.onwheel
   function jumpOrStand() {
-    if (s.seat?.tub || inBed()) player.toggleSeat(friends.others)
+    if (s.seat?.tub || inBed() || s.seat && prompt.shown?.kind === 'cast') player.toggleSeat(friends.others)
     else if (s.seat) interact()
     else if (!belaying?.clings()) player.jump()
     syncJump()
@@ -6265,6 +6286,7 @@ async function start(resumeView) {
   const answerCopy = copyCall(canHearLid)
   const update = (dt, time, now) => {
     if (selection.temporary === 'whistle' && s.food === 'whistle' && !meals.eating()) finishTool()
+    if (selection.temporary === rodId && s.food === rodId && fishing.line.stage === 'ready') finishTool()
     if (s.paper && !bag.hasPaper(s.paper) || s.apparel && !inPocket(bag, s.apparel)) putInHand(null, 'stow')
     if (syncRelay && !syncRelay()) syncRelay = undefined
     if (s.lidResponse) {

@@ -57,6 +57,25 @@ function angler({ state = {}, waterAt = lake, surface = (x, z) => waterAt(x, z)?
   return { s, bag, heard, origins, splashes, play, run, until, cast, bring }
 }
 
+test('a pocket cast is offered only at a reachable shore and never replaces a held fish', () => {
+  const state = { food: 'alenka' }
+  const { s, play } = angler({ state })
+  assert.equal(play.castTarget().what, 'water')
+  assert.equal(s.food, 'alenka')
+  assert.equal(play.line.stage, 'ready')
+  for (const invalid of [{ food: rodId }, { food: 'okun' }, { yaw: Math.PI }, { pitch: -.5 },
+    { pitch: 1.4 }, { swimming: true }, { seat: { lying: true } }, { ride: {} }, { jump: .1 }, { z: 8 }]) {
+    assert.equal(angler({ state: { ...state, ...invalid } }).play.castTarget(), undefined)
+  }
+  assert.equal(angler({ state, wallAt: (x, y, z) => z < -1 }).play.castTarget(), undefined)
+  assert.equal(angler({ state, surface: () => 4 }).play.castTarget(), undefined, 'water under a deck')
+  s.food = rodId
+  assert.equal(play.press(), 'swing')
+  assert.ok(play.release())
+  s.food = null
+  assert.equal(play.castTarget(), undefined)
+})
+
 test('even at full cast the bite carries from the float and the strike sounds in hand', () => {
   const t = angler({ seed: 3 })
   t.cast(1.3)
