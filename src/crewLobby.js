@@ -20,7 +20,8 @@ export function crewLobby({ app, icon, start }) {
   if (!crew || window.localViews?.length || start === 'solo') return
   const invite = location.hash.startsWith('#together=') && readInvite(location.hash)
   const back = !location.hash && !start && lastLobby()
-  if (start !== 'host' && invite?.crew !== crew && !back) return
+  const askHost = !location.hash && !start && !back && new URLSearchParams(location.search).get('play') === 'lobby'
+  if (start !== 'host' && invite?.crew !== crew && !back && !askHost) return
   let host = back ? back.host : !invite
   const guestCode = invite?.code || back?.code
   const own = tr('Ваше имя', 'Your name')
@@ -53,7 +54,8 @@ export function crewLobby({ app, icon, start }) {
       </div>
       <div class="lobbyInvite">${inviteBar(icon)}</div>
       <p id="lobbyStatus" role="status"></p>
-      <button id="joinWalk" class="lobbyAction">${icon(UsersRound)}${tr('Войти в лобби', 'Join lobby')}</button>
+      <button id="joinWalk" class="lobbyAction">${icon(UsersRound)}${host
+        ? tr('Создать приглашение', 'Create invite') : tr('Войти в лобби', 'Join lobby')}</button>
       <div class="lobbyActions">
         <button id="readyWalk" class="lobbyAction">${icon(Check, 21)}<span></span></button>
         ${waveButton(icon)}
@@ -94,12 +96,12 @@ export function crewLobby({ app, icon, start }) {
   }
   function draw() {
     if (!seats.open || leaving) return
-    const waiting = !host && mode === 'idle'
+    const waiting = mode === 'idle'
     const error = failure || partyErrors()[mode]
     const players = seats.players(), count = players.size
     const connected = !host && mode === 'connected'
     const playing = connected && seats.playing
-    const showing = !error && (host || connected) && players.has(party.lead)
+    const showing = !waiting && !error && (host || connected) && players.has(party.lead)
     const plan = $('.lobbyPlan')
     plan.hidden = !showing
     plan.querySelector('div').hidden = !host
@@ -114,7 +116,9 @@ export function crewLobby({ app, icon, start }) {
     if ($('.lobbyInvite').hidden) closeInviteQR()
     const info = $('#lobbyStatus')
     info.classList.toggle('problem', !!error)
-    const message = error || (waiting
+    const message = error || (waiting && host
+      ? tr('Отправьте приглашение только тем, кому доверяете.', 'Share your invite only with friends you trust.')
+      : waiting
       ? inviteNotice()
       : mode === 'returning' ? tr('Восстанавливаем связь…', 'Reconnecting…')
       : mode === 'connecting' ? tr('Подключаемся…', 'Connecting…')
@@ -153,8 +157,9 @@ export function crewLobby({ app, icon, start }) {
   function connect() {
     failure = null
     field.blur()
-    if (invite) {
-      const url = new URL(gameLink('tuesday', 'together=' + invite.ticket))
+    if (invite || askHost) {
+      const url = new URL(invite ? gameLink('tuesday', 'together=' + invite.ticket) : location.href)
+      url.searchParams.delete('play')
       url.hash = ''
       try { history.replaceState(history.state, '', url) } catch { /* Local file. */ }
     }
@@ -182,6 +187,7 @@ export function crewLobby({ app, icon, start }) {
   function preserve() {
     if (leaving || discarded) return
     saveName()
+    if (mode === 'idle') return
     if (party.active) {
       keepGroup({ ...party.session, lobby: true, waiting: seats.size })
       party.pause()
@@ -203,7 +209,7 @@ export function crewLobby({ app, icon, start }) {
     // Retrying the town is already a choice to resume. Keep the same
     // seat through pagehide without another trip through the title.
     const url = new URL(location.href)
-    url.searchParams.set('play', '1')
+    url.searchParams.set('play', askHost && mode === 'idle' ? 'lobby' : '1')
     try { history.replaceState(history.state, '', url) } catch { /* Local file. */ }
     location.reload()
   }
@@ -234,7 +240,7 @@ export function crewLobby({ app, icon, start }) {
   if (back) {
     if (host) seats.plan(back.waiting)
     party.start(back.code, back)
-  } else if (host || start === 'join') connect()
+  } else if (start === 'host' || start === 'join') connect()
   return {
     party, status, sync, loading,
     get open() { return seats.open },

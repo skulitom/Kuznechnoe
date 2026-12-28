@@ -357,6 +357,27 @@ def exercise(browser, play):
         host.wait_for_selector('#mainMenu')
         assert host.is_disabled('#menuLoad') and not host.locator('#menuResume').count()
         print('The invitation survived refresh and retry. Leaving created no save.')
+        # A browser may refuse to carry a local choice through navigation.
+        # The address can request a lobby, but even reloading it cannot host.
+        host.evaluate("""() => {
+            Object.defineProperty(window, 'sessionStorage', {
+                get() { throw new DOMException('Storage blocked', 'SecurityError') }
+            })
+        }""")
+        host.click('#menuTogether')
+        host.wait_for_selector('#crewLobby #joinWalk:has-text("Create invite")')
+        host.evaluate("sessionStorage.removeItem('triedGraphics')")
+        host.reload()
+        host.wait_for_selector('#retryLobby')
+        host.click('#retryLobby')
+        host.wait_for_selector('#crewLobby #joinWalk:has-text("Create invite")')
+        assert not host.is_visible('#inviteLink') and not host.is_visible('#readyWalk')
+        host.click('#joinWalk')
+        host.wait_for_selector('#inviteLink')
+        assert 'play=' not in host.url and host.input_value('#inviteLink') != link
+        host.click('#leaveWalk')
+        host.wait_for_selector('#mainMenu')
+        print('Without tab storage, Start together waited in the lobby for host confirmation.')
     assert not errors, errors
 
 

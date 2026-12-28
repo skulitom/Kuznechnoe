@@ -49,12 +49,16 @@ export const newCrewId = () => Array.from(crypto.getRandomValues(new Uint8Array(
 export function openCrew(id, together = false, browser = window) {
   id ??= newCrewId()
   const url = new URL(gameLink('tuesday', '', browser.location.href))
+  let launch = '1'
   if (id) {
     if (!valid(id)) return
     url.searchParams.set('crew', id)
-    try { browser.sessionStorage.setItem(crewStartKey, (together ? 'host.' : 'solo.') + id) } catch { /* Open Together manually. */ }
+    try { browser.sessionStorage.setItem(crewStartKey, (together ? 'host.' : 'solo.') + id) } catch {
+      // An address may request the lobby screen, never permission to host.
+      if (together) launch = 'lobby'
+    }
   }
-  url.searchParams.set('play', '1')
+  url.searchParams.set('play', launch)
   browser.location.assign(url.href)
 }
 export function takeStart(browser = window) {

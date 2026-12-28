@@ -139,6 +139,17 @@ test('incomplete or unconfirmed invitations never connect automatically', () => 
   assert.equal(takeStart(b), false)
 })
 
+test('without tab storage Start together still requests a lobby but cannot authorize hosting', () => {
+  const b = visitor()
+  b.sessionStorage.setItem = () => { throw new Error('blocked') }
+  openCrew(one, true, b)
+  assert.equal(b.location.search, '?lang=en&game=tuesday&crew=' + one + '&play=lobby')
+  play(gameAt(b.location), crewAt(b.location))
+  assert.equal(takeStart(b), false)
+  openCrew(two, false, b)
+  assert.equal(b.location.searchParams.get('play'), '1')
+})
+
 test('only a local choice can start hosting, once and for the matching save', () => {
   const b = visitor()
   for (const host of [true, false]) {

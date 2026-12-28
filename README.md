@@ -310,7 +310,7 @@ Nearby friends’ steps, landings, wrappers, bites and sips come from their dire
 
 В главном меню «Снова вторник» выберите **Начать вместе**, чтобы открыть лобби для 2–4 игроков. Из игры кнопка **Вместе → Новая игра вместе** создаст отдельное сохранение. Чтобы продолжить текущую историю, выберите **Пригласить в эту игру** или **Продолжить вместе**.
 
-- **Ведущий** выбирает, скольких игроков ждать, и отправляет друзьям одну ссылку. Если вы рядом, покажите друзьям QR-код. Держите вкладку открытой.
+- **Ведущий** выбирает, скольких игроков ждать, и отправляет друзьям одну ссылку. Если браузер не запомнил ваш выбор, нажмите **Создать приглашение** в лобби. Если вы рядом, покажите друзьям QR-код. Держите вкладку открытой.
 - **Гость** открывает ссылку и нажимает **Войти в лобби**. Можно также нажать **Войти** в главном меню и вставить ссылку или код. Перед подключением появится название игры.
 - Пока загружается посёлок, укажите имя и нажмите **Можно начинать**. Нажмите **V** или коснитесь ладони, чтобы помахать друзьям. **Отменить готовность** даёт вам ещё время. Утро начнётся, когда все соберутся, подтвердят готовность и у каждого загрузится посёлок.
 - После обновления страницы нажмите **Вернуться в лобби** или **Продолжить игру**. Во время игры нажмите **Esc → Моя группа**, чтобы увидеть друзей. Улики общие, вещи у каждого свои.
@@ -319,7 +319,7 @@ Nearby friends’ steps, landings, wrappers, bites and sips come from their dire
 
 Choose **Tuesday Again → Start together** for a lobby of 2–4 players. In the game, **Together → New game together** opens a separate save. To keep the current story, choose **Invite into this story** or **Continue together**.
 
-- **As host**, choose how many people to wait for. Send one private link to up to three friends or let them scan the QR code on your screen. Keep the tab open.
+- **As host**, choose how many people to wait for. If your browser couldn’t remember your choice, select **Create invite** in the lobby. Send one private link to up to three friends or let them scan the QR code on your screen. Keep the tab open.
 - **As a guest**, open the link and choose **Join lobby**, or choose **Join** on the title screen and paste the link or code. Check the game shown before you join.
 - While the town loads, set your name, press **V** or tap the hand to wave, and select **I’m ready**. Use **Undo ready** if you need more time. Each player’s ring shows their loading progress. The morning starts once everyone is present, ready and finished loading.
 - After a refresh, choose **Return to lobby** or **Resume game**. During the story, use **Esc → Current group** to check on friends. Discoveries update everyone’s checklist. Each player keeps their own bag. If the walk has ended, the host can reopen the shared save in the same browser and send a new invite.
