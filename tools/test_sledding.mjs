@@ -4,6 +4,7 @@ import * as T from 'three'
 import { discInHand, discModel } from '../src/discModel.js'
 import { sledPlay } from '../src/sledding.js'
 import { winterOffer } from '../src/snowActions.js'
+import { fieldOffer } from '../src/fieldActions.js'
 import { resolveChoice } from '../src/offers.js'
 import { rushLevel, sledReach, sledRate, sledSounds, sledTone, sledWave } from '../src/sledSound.js'
 import { position, readPosition } from '../src/walkParty.js'
@@ -332,9 +333,9 @@ function hill(count, k = .16, drawn) {
 const apart = (a, b) => hypot(a.x - b.x, a.z - b.z)
 
 test('a stationary walker can choose a packed ride on a clear downhill run, without pushing off', () => {
-  const { everybody: [{ s, player, play }], run } = hill(1)
+  const { everybody: [{ s, play }], run } = hill(1)
   const bag = { portions: () => 1, lent: new Set() }
-  const aim = angel => winterOffer(s, bag, player, play, () => true, angel)
+  const aim = angel => winterOffer(s, bag, play, () => true, angel)
   s.food = 'alenka'
   assert.equal(aim(), undefined, 'looking straight ahead')
   s.pitch = .53
@@ -387,9 +388,9 @@ test('a blocked slope, stair, cliff, roof or sprint is never advertised as a sle
 })
 
 test('look at your feet when still on ice to change the current cleat setting', () => {
-  const { s, player, play } = hill(1).everybody[0]
-  const bag = { craftGrade: id => id === 'cleats' && 2, portions: () => 0 }
-  const aim = () => winterOffer(s, bag, player, play, () => true)
+  const { s, player } = hill(1).everybody[0]
+  const bag = { craftGrade: id => id === 'cleats' && 2, hasPair: () => false }
+  const aim = () => fieldOffer(s, bag, player, null, () => true)
   Object.assign(s, { onIce: true, pitch: .8, cleatsGrade: 0 })
   assert.equal(aim(), undefined)
   s.pitch = 1.2

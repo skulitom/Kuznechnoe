@@ -260,6 +260,7 @@ export function injuries({ s, sound = () => {}, saved, useFood = () => 0 }) {
 
   return {
     impact, step, reset, bandage, rest, applyEffect, clearEffect, nourish,
+    get bleeding() { return bleed > 0 },
     status: () => ({ health: health(), ...effects.snapshot(true), ...(exposure && { exposure }), cut, bruised, bleeding: bleed > 0, bandaged, recovering: wait > 0, restSeconds: seconds() }),
     record: () => hp === 100 && !effects.active ? null : { health: hp, ...effects.snapshot(false), ...(exposure && { exposure }), cut, bruised, bleed, bandaged, wait },
   }

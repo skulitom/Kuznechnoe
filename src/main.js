@@ -30,6 +30,7 @@ import { canSet, dialId, sockets } from './dialPlan.js'
 import { aidTogether } from './aidTogether.js'
 import { fitAt, workbench } from './retrofit.js'
 import { firstAid } from './firstAid.js'
+import { fieldLabel, fieldOffer } from './fieldActions.js'
 import { aidSign } from './aidView.js'
 import { layerNames, layerNotes, linedName, shoeOffer, shoeNames, shoeNotes, shoeRack } from './shoes.js'
 import { hatNames, hatNotes, isHat, wornHat } from './hats.js'
@@ -2776,7 +2777,8 @@ const providers = [
   () => !s.seat && pocketCast(),
   () => !s.seat && s.food !== seedId && scatterOffer(),
   // Only when there is nothing else to do.
-  () => s.season === 3 && winterOffer(s, bag, player, sledding, handsAvailable, angels?.target()),
+  () => fieldOffer(s, bag, player, aid, handsAvailable),
+  () => s.season === 3 && winterOffer(s, bag, sledding, handsAvailable, angels?.target()),
 ]
 function leafOffer() {
   if (remedy?.ready(true) && handsAvailable()) return { kind: 'leaf', what: true, intent: 'soothe', subject: s.sore, off: near }
@@ -3663,6 +3665,17 @@ function interact(expected, picked) {
     if (pocket) putInHand(seedId, 'pocket', undefined, true)
     if (!seeds.use(pocket) && pocket) finishTool()
   }
+  else if (kind === 'bandage') {
+    if (!aid.bandage()) return refuse()
+    prompt.clear()
+  }
+  else if (kind === 'footwear') {
+    if (!changeWear(s, bag, 'feet', what)) return refuse()
+    if (s.apparel === what) putInHand(null, 'stow')
+    ambience.forage('rip', s, .32)
+    friends.moved(true)
+    prompt.clear()
+  }
   else if (kind === 'cleats') {
     if (!bag.wearCleats(what === 'fit')) return refuse()
     ambience.forage('clip', s, .45)
@@ -3831,7 +3844,8 @@ function actionLabel(here, menu = false) {
     return [samovarLabel(here.act), Coffee, { item }]
   }
   if (here.kind === 'lump') return snowLabel(here)
-  if (here.kind === 'snow' || here.kind === 'downhill' || here.kind === 'cleats') return winterLabel(here)
+  if (here.kind === 'snow' || here.kind === 'downhill') return winterLabel(here)
+  if (here.kind === 'cleats' || here.kind === 'footwear' || here.kind === 'bandage') return fieldLabel(here)
   if (here.sheet) return [sheetLabel(here), here.intent === 'inspect' ? ScanSearch : NotebookPen, { item: here.sheet }]
   if (here.kind === 'claim') return [claimLabel('claim', s.claimStage, here.what, bag), NotebookPen]
   if (here.kind === 'discard') return [tr('Выбросить ', 'Bin the ') + tr(...food(here.what).ask), Trash2, { item: here.what }]

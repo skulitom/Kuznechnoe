@@ -31,6 +31,7 @@ export function firstAid({ s, bag, sound }) {
   const n = bag.care?.dressings
   let dressings = Number.isInteger(n) && n >= 0 && n <= supply ? n : supply
   let reserved
+  const canBandage = () => !reserved && s.mode === 'walk' && !s.swimming && !s.climb && dressings > 0 && patient.bleeding
   const status = () => ({ ...patient.status(), dressings, ...(energy && { foodRecovery: Math.ceil(energy) }) })
   const save = () => {
     const injury = patient.record()
@@ -126,8 +127,9 @@ export function firstAid({ s, bag, sound }) {
       save()
       return true
     },
+    canBandage,
     bandage() {
-      if (reserved || s.mode !== 'walk' || s.swimming || s.climb || !dressings || !patient.bandage()) return false
+      if (!canBandage() || !patient.bandage()) return false
       dressings--
       save()
       return true

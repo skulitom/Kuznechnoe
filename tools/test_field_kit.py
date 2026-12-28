@@ -1,7 +1,25 @@
-"""Tuesday inventory, treatment, two shared switches and fitting ordinary items in a real browser."""
+"""Tuesday treatment, footwear and workbenches. Use --context for walk actions."""
 import math
+import sys
 from playwright.sync_api import sync_playwright
-from test_strand import browser, errors, go, take, until, visit
+from test_strand import browser, errors, go, state, take, until, visit
+
+
+def in_reach(p):
+    until(p, 's.condition.bleeding')
+    p.keyboard.press('1')
+    p.keyboard.press('7')
+    until(p, "s.phone.held==='alenka'")
+    take(p, 'bandage cut')
+    until(p, "s.condition.bandaged && s.condition.dressings===1 && s.phone.held==='alenka'")
+    go(p, 1522, -609, 1497, -609, -22)
+    until(p, "s.stuck==='bog' && s.shoes==='felt'")
+    take(p, 'rubber boots')
+    until(p, "!s.stuck && s.shoes==='rubber' && s.phone.held==='alenka'")
+    p.keyboard.press('q')
+    until(p, "s.phone.held==='potato'")
+    assert state(p)['condition']['dressings'] == 1
+    print('Bandaged one cut and changed boots in the bog without losing either selection.', flush=True)
 
 
 def shop(p, x, z, tx, tz, pitch):
@@ -135,9 +153,21 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         b, c = browser(pw)
         try:
-            c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= JSON.stringify({
-                neural:true, care:{injury:{health:72,cut:true,bleed:15},dressings:2}})""")
-            exercise(visit(c, '?game=tuesday&lang=en'))
+            if '--context' in sys.argv:
+                c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= JSON.stringify({
+                    neural:true, care:{injury:{health:72,cut:true,bleed:15},dressings:2},
+                    shoes:'felt',pairs:['felt','rubber'],food:{alenka:3,potato:2},slots:{potato:'1',alenka:'7'}})""")
+                p = visit(c, '?game=tuesday&lang=en#walk=61.1241128,29.880542,0,72,65')
+                try:
+                    in_reach(p)
+                except Exception:
+                    s = state(p)
+                    print(s['condition'], s['stuck'], s['shoes'], s['phone']['held'], p.locator('#shopDoor').text_content(), errors)
+                    raise
+            else:
+                c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= JSON.stringify({
+                    neural:true, care:{injury:{health:72,cut:true,bleed:15},dressings:2}})""")
+                exercise(visit(c, '?game=tuesday&lang=en'))
             assert not errors, errors
         finally:
             b.close()

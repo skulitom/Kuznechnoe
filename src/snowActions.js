@@ -1,23 +1,12 @@
-import { Footprints, Snowflake } from 'lucide'
+import { Snowflake } from 'lucide'
 import { discId, sledId } from './sledPlan.js'
 import { choices } from './offers.js'
 import { tr } from './language.js'
 import { titleOf } from './items.js'
 
-// At the feet, after every aimed object and the fishing hole. Never
-// offer to unclip the player's cleats while they are moving on the ice.
-export function winterOffer(s, bag, player, sledding, available, angel) {
+export function winterOffer(s, bag, sledding, available, angel) {
   const snow = angel && { kind: 'snow', what: angel, off: Infinity }
-  if (s.season !== 3 || s.mode !== 'walk' || s.seat || s.jump || s.seatMotion || s.pitch < .4) return snow
-  // onIce covers lake water. The rink and frozen streams also have an
-  // ice surface, except when a bridge or roof supports the player.
-  if (s.onIce || s.pitch >= 1.05 && !player.onRoof && player.sled.ice(s.x, s.z)) {
-    if (s.pitch < 1.05 || !bag.craftGrade('cleats') || !available()) return snow
-    const v = player.velocity()
-    if (Math.hypot(v.x, v.z) >= .3) return snow
-    const what = s.cleatsGrade ? 'unclip' : 'fit'
-    return { kind: 'cleats', what, intent: what, subject: 'ice', off: Infinity }
-  }
+  if (s.season !== 3 || s.mode !== 'walk' || s.seat || s.jump || s.seatMotion || s.onIce || s.stuck || s.pitch < .4) return snow
   const gear = [discId, sledId].filter(id => bag.portions(id) && !bag.lent.has(id))
   if (!gear.length || !available() || !sledding?.downhill()) return snow
   if (s.food === sledId) gear.reverse()
@@ -29,7 +18,6 @@ export function winterOffer(s, bag, player, sledding, available, angel) {
 
 export function winterLabel({ kind, what }) {
   if (kind === 'snow') return [tr('Упасть в снег', 'Fall back in the snow'), Snowflake]
-  if (kind === 'cleats') return [what === 'fit' ? tr('Надеть ледоступы', 'Fit cleats') : tr('Снять ледоступы', 'Remove cleats'), Footprints]
   return [what === discId ? tr('Сесть на ледянку', 'Sit on the snow slider') :
     tr('Сесть на санки', 'Sit on the sled'), Snowflake, { item: what }]
 }
