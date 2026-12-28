@@ -159,7 +159,7 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
       if (reason) return reply(ask, reason)
       if (isCash(item)) {
         if (!bag.receiveRoubles(item.amount)) return reply(ask, 'wallet')
-      } else pickedUp({ ...item, to: friends.slot })
+      } else if (pickedUp({ ...item, to: friends.slot }, false, true) === false) return reply(ask, 'wallet')
       reply(ask)
       friends.playHandoff(slot, friends.slot, item)
       changed(item)
@@ -171,7 +171,7 @@ export function handoffPlay({ s, player, bag, friends, tosses, pickedUp, changed
       const here = current(outgoing)
       if (!here || !debit(outgoing)) {
         send('cancel', outgoing)
-        return settle(here ? 'missing' : 'far')
+        return settle(!here ? 'far' : bag.saved === false ? 'wallet' : 'missing')
       }
       // The same short, collision-checked step as a high five. Only move
       // once the other player has room and the gift is still available.

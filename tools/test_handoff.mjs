@@ -4,6 +4,7 @@ import { play } from '../src/gameMode.js'
 import { handoffPlay, readGift, withinHands } from '../src/handoff.js'
 import { palPlay } from '../src/pals.js'
 import { pocket } from '../src/pocket.js'
+import { canIds } from '../src/sprayPlan.js'
 import { tossPlay } from '../src/toss.js'
 import { position, walkParty } from '../src/walkParty.js'
 import { walkPeer } from '../src/walkPeer.js'
@@ -302,6 +303,56 @@ test('payment rolls back on explicit rejection after walking away, losing the co
     assert.equal(a.load().roubles, 1250, why)
     assert.equal(b.load().roubles, 1250, why)
     assert.deepEqual(a.gestures, [])
+  }
+})
+
+test('a failed save on either side cannot copy or erase a gift across reloads', () => {
+  for (const [id, add, amount] of [
+    ['alenka', bag => bag.buyFood('alenka', 3), bag => bag.portions('alenka')],
+    ['fire-sausage', bag => bag.buyFood('fire-sausage', 2), bag => bag.portions('fire-sausage')],
+    ['cap', bag => bag.takeHat('cap', false), bag => bag.hats('cap')],
+    ['lens', () => {}, bag => bag.lenses],
+    ['rockets', bag => bag.takeRockets(1), bag => bag.rockets],
+    ['sparklers', bag => bag.takeSparklers(1), bag => bag.sparklers],
+    ['petards', bag => bag.takeCrackers('petards', 1), bag => bag.crackers('petards')],
+    [canIds[0], bag => bag.cans.add(canIds[0]), bag => Number(bag.cans.has(canIds[0]))],
+  ]) for (const side of ['sender', 'receiver']) {
+    const { a, b, deliver, finish } = pair()
+    add(a.bag)
+    if (id === 'cap') {
+      a.bag.moveCells(['cap', 7])
+      b.bag.wearHat(null)
+      b.full = true // Their only room for a gift is on their head.
+    }
+    if (id === 'fire-sausage') {
+      a.bag.keepToast(id, .42)
+      a.s.toasts = { [id]: .42 }
+      b.s.toasts = {}
+    }
+    const quantities = () => [a.bag, b.bag, a.load(), b.load()].map(amount)
+    const before = quantities()
+    if (id === 'alenka') Object.assign(a.s, { food: id, foodLeft: 3 })
+    assert.ok(a.exchange.give(1, id), id)
+    deliver()
+    const failed = side === 'sender' ? a : b
+    const write = failed.store.setItem
+    failed.store.setItem = () => { throw Error('full') }
+    finish()
+    assert.deepEqual(quantities(), before, id + ' ' + side)
+    assert.deepEqual([a.gestures, b.gestures], [[], []])
+    assert.equal(a.notices.at(-1), 'wallet')
+    if (side === 'sender' && id === 'alenka') assert.equal(a.s.food, id)
+    if (id === 'fire-sausage') assert.equal(b.s.toasts[id], undefined)
+    if (id === 'cap') {
+      if (side === 'sender') assert.equal(a.bag.slotFor(id), '8')
+      assert.equal(b.bag.hat, null)
+      b.full = false
+    }
+    failed.store.setItem = write
+    assert.ok(a.exchange.give(1, id))
+    finish()
+    assert.deepEqual(quantities(), [0, before[0] + before[1], 0, before[0] + before[1]], id)
+    if (id === 'fire-sausage') assert.equal(b.load().toast(id), .42)
   }
 })
 

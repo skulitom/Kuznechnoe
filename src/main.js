@@ -2377,8 +2377,10 @@ function dropOrigin(thing) {
   return ground(thing, thing.w ? .65 * half : half + (thing.lift ?? 0))
 }
 // Something thrown or put down is in the bag now, whoever it came from.
-function pickedUp(thing, returned = false) {
-  const { item, gained, burning, equipped } = tosses.collect(thing, returned)
+function pickedUp(thing, returned = false, required = false) {
+  const result = tosses.collect(thing, returned, required)
+  if (!result) return false
+  const { item, gained, burning, equipped } = result
   if (isHat(thing.k)) {
     friends.moved(true)
     phone?.refresh()

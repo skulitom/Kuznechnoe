@@ -285,10 +285,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const hasOriginal = () => homeKit !== 'summer'
   const hasSummer = () => homeKit !== 'original'
   const cans = known(data.cans, canIds)
-  for (const change of ['add', 'delete']) cans[change] = id => {
+  for (const change of ['add', 'delete']) cans[change] = (id, required = false) => {
+    const had = cans.has(id)
     const done = Set.prototype[change].call(cans, id)
-    save()
-    return done
+    if (save(required)) return done
+    Set.prototype[had ? 'add' : 'delete'].call(cans, id)
+    return false
   }
   // Everybody starts with a pair of binoculars. Those left lying in the town stay there, see
   // keepsakes in main.js.
@@ -900,6 +902,16 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     else if (crackerIds.includes(id)) crackers[id] = amount
     else if (amount) meals.set(id, amount)
     else meals.delete(id)
+  }
+  // A handoff must save its debit or receipt before telling the other
+  // player. Ordinary local pickups can still work without storage.
+  function changeStock(id, delta, required) {
+    const before = stackSize(id), next = before + delta
+    if (required && (!Number.isSafeInteger(next) || next < 0)) return false
+    carry(id, Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, next)))
+    if (save(required)) return true
+    carry(id, before)
+    return false
   }
   // Both sides of the transfer go into one save. A failed write must leave
   // the original order, quantity and collection point available for retry.
@@ -1754,30 +1766,43 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       save()
       return true
     },
-    takeHat(id, equip) {
+    takeHat(id, equip, required = false) {
       if (!isHat(id)) return false
+      const previous = hat, count = hats.get(id)
       if (equip && !onHead()) hat = id
       else packHat(id)
-      save()
-      return true
+      if (save(required)) return true
+      hat = previous
+      if (count) hats.set(id, count)
+      else hats.delete(id)
+      return false
     },
-    dropHat(id, packed) {
+    dropHat(id, packed, required = false) {
       if (!isHat(id) || (packed ? !hats.has(id) : onHead() !== id)) return false
+      const previous = hat, pos = layout.get(id), key = slots[id]
       if (packed) unpackHat(id)
       else hat = null
-      save()
-      return true
+      if (save(required)) return true
+      if (packed) packHat(id)
+      else hat = previous
+      if (pos != null) layout.set(id, pos)
+      if (key) slots[id] = key
+      return false
     },
-    takeLens() {
-      clips.beforePickup('lens')
+    takeLens(required = false) {
+      const undo = clips.beforePickup('lens')
       lenses++
-      save()
+      if (save(required)) return true
+      lenses--
+      undo?.()
+      return false
     },
-    useLens() {
+    useLens(required = false) {
       if (!lenses) return false
       lenses--
-      save()
-      return true
+      if (save(required)) return true
+      lenses++
+      return false
     },
     get breakfast() { return breakfast },
     takeBreakfast(id) {
@@ -2549,28 +2574,20 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       save()
     },
     get sparklers() { return sparklers },
-    takeSparklers(count) {
+    takeSparklers(count, required = false) {
       if (!Number.isSafeInteger(count) || count < 1) return
-      sparklers = Math.min(Number.MAX_SAFE_INTEGER, sparklers + count)
-      save()
+      return changeStock('sparklers', count, required)
     },
-    useSparkler() {
-      if (!sparklers) return false
-      sparklers--
-      save()
-      return true
+    useSparkler(required = false) {
+      return !!sparklers && changeStock('sparklers', -1, required)
     },
     crackers: id => crackers[id] ?? 0,
-    takeCrackers(id, count) {
+    takeCrackers(id, count, required = false) {
       if (!isCracker(id) || !Number.isSafeInteger(count) || count < 1) return
-      crackers[id] = Math.min(Number.MAX_SAFE_INTEGER, crackers[id] + count)
-      save()
+      return changeStock(id, count, required)
     },
-    useCracker(id) {
-      if (!crackers[id]) return false
-      crackers[id]--
-      save()
-      return true
+    useCracker(id, required = false) {
+      return !!crackers[id] && changeStock(id, -1, required)
     },
     // Food is counted in bites and sips, so an open bottle stays open.
     foods,
@@ -2581,14 +2598,18 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     get dial() { return meals.has(dialId) ? dialParts.length : undefined },
     // Finding the same instrument restores its repairs. An explicit level
     // instead describes the actual instrument handed over by a friend.
-    takeDial(level = neural ? dialParts.length : 0) {
+    takeDial(level = neural ? dialParts.length : 0, required = false) {
       if (meals.has(dialId) || !validDial(level)) return false
-      clips.beforePickup(dialId)
+      const undo = clips.beforePickup(dialId), before = dialParts, known = notes.devices.has(dialId)
       meals.set(dialId, 1)
       notes.devices.add(dialId)
       dialParts = sockets.slice(0, level)
-      save()
-      return true
+      if (save(required)) return true
+      meals.delete(dialId)
+      dialParts = before
+      if (!known) notes.devices.delete(dialId)
+      undo?.()
+      return false
     },
     fitDial(part) {
       if (!meals.has(dialId)) return false
@@ -2636,22 +2657,24 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       undo?.()
       return false
     },
-    buyFood(id, portions = food(id)?.portions) {
+    buyFood(id, portions = food(id)?.portions, required = false, toast) {
       if (!food(id)) return
+      const known = notes.devices.has(id), before = toasts[id]
       if (strandKind(id) || story() && isDevice(id)) {
-        if (meals.has(id)) return
+        if (meals.has(id)) return false
         notes.devices.add(id)
       }
-      clips.beforePickup(id)
-      meals.set(id, (meals.get(id) ?? 0) + portions)
-      save()
+      const undo = clips.beforePickup(id)
+      if (isSkewer(id) && toast != null) toasts[id] = Math.round(toast * 1000) / 1000
+      if (changeStock(id, portions, required)) return required ? true : undefined
+      if (!known) notes.devices.delete(id)
+      if (isSkewer(id)) toasts[id] = before
+      undo?.()
+      return false
     },
-    eatFood(id, portions = 1) {
+    eatFood(id, portions = 1, required = false) {
       if (!meals.has(id)) return false
-      if (meals.get(id) > portions) meals.set(id, meals.get(id) - portions)
-      else meals.delete(id)
-      save()
-      return true
+      return changeStock(id, -portions, required)
     },
     lent,
     borrow(id) {
@@ -2673,16 +2696,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       if (meals.has(id)) save()
     },
     get rockets() { return rockets },
-    takeRockets(count) {
+    takeRockets(count, required = false) {
       if (!Number.isSafeInteger(count) || count < 1) return
-      rockets = Math.min(Number.MAX_SAFE_INTEGER, rockets + count)
-      save()
+      return changeStock('rockets', count, required)
     },
-    useRocket() {
-      if (!rockets) return false
-      rockets--
-      save()
-      return true
+    useRocket(required = false) {
+      return !!rockets && changeStock('rockets', -1, required)
     },
     state,
     unlock,

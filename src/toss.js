@@ -329,30 +329,36 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     if (k === 'sparklers') return bag.sparklers ? { k, r: 0 } : undefined
     if (k === 'lens' ? bag.lenses : k === 'rockets' ? bag.rockets : k === 'snowball' ? s.hasSnowball : isCan(k) ? bag.cans.has(k) : bag.crackers(k)) return { k }
   }
-  // One leaves the bag. Says what the hand holds next.
-  function part({ k, n = 1, r }) {
-    if (k === 'lens') bag.useLens()
+  // One leaves the bag. A handoff can fail to save (false), whereas a
+  // successful transfer can leave the hand empty (null).
+  function part({ k, n = 1, r }, required = false) {
+    let removed = true, next = null
+    if (k === 'lens') removed = bag.useLens(required)
     else if (k === 'rockets') {
-      bag.useRocket()
-      return bag.rockets ? 'rocket' : null
+      removed = bag.useRocket(required)
+      if (bag.rockets) next = 'rocket'
     } else if (k === 'sparklers') {
       if (r) s.sparkTime = s.sparkReach = 0
-      else bag.useSparkler()
-      return bag.sparklers ? 'sparkler' : null
-    } else if (isCan(k)) bag.cans.delete(k)
+      else removed = bag.useSparkler(required)
+      if (bag.sparklers) next = 'sparkler'
+    } else if (isCan(k)) removed = bag.cans.delete(k, required)
     else if (isCracker(k)) {
-      bag.useCracker(k)
-      return bag.crackers(k) ? k : null
+      removed = bag.useCracker(k, required)
+      if (bag.crackers(k)) next = k
     } else if (isFind(k)) {
       s[k] -= n
+      if (required && !bag.save()) {
+        s[k] += n
+        return false
+      }
       if (k === 'clocks') s.fluff = s.clocks ? puffs : 0
       return s[k] ? k : null
     } else if (isFood(k)) {
-      bag.eatFood(k, r)
+      removed = bag.eatFood(k, r, required)
       // Standing at a bin, the next empty one comes to hand.
-      return bag.portions(k) ? k : isRest(k) ? bag.rests()[0] ?? null : k === 'samolyotik' && bag.portions('tetrad') ? 'tetrad' : null
+      next = bag.portions(k) ? k : isRest(k) ? bag.rests()[0] ?? null : k === 'samolyotik' && bag.portions('tetrad') ? 'tetrad' : null
     } else if (k === 'snowball') s.hasSnowball = false
-    return null
+    return required && !removed ? false : next
   }
 
   function press() {
@@ -524,10 +530,10 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
   function handOver(thing) {
     const { k } = thing, fresh = gift(k)
     if (!fresh || !['n', 'r', 'dial', 't'].every(key => fresh[key] === thing[key])) return false
-    if (isHat(k)) return bag.dropHat(k, true)
-    const mine = inHand()?.k === k, next = part(thing)
+    if (isHat(k)) return bag.dropHat(k, true, true)
+    const mine = inHand()?.k === k, next = part(thing, true)
+    if (next === false) return false
     if (mine) hold(next ?? null)
-    if (isFind(k)) bag.save()
     return true
   }
   // Into the hands of the friend in front of you, and to their feet if they
@@ -852,25 +858,31 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
     if (k === 'snowball') return s.hasSnowball && 'snowball'
   }
   // Into the bag. Says what to hold, and what to show in the bar.
-  function collect(thing, returned = false) {
+  function collect(thing, returned = false, required = false) {
     const { k = 'rockets', n = 1, r, dial, t = 0, age = 0 } = thing
     if (isHat(k)) {
       // A bare head is a spare place when the last pocket is full.
       const equipped = !s.helmet && !bag.hat && (returned || !fits(k))
-      bag.takeHat(k, equipped)
+      if (bag.takeHat(k, equipped, required) === false) return false
       if (!returned) sound('grasp', s)
       return { item: equipped ? null : k, equipped, gained: { [k]: 1 } }
     }
-    if (k === 'lens') bag.takeLens()
-    else if (k === 'rockets') bag.takeRockets(1)
+    let added = true
+    if (k === 'lens') added = bag.takeLens(required)
+    else if (k === 'rockets') added = bag.takeRockets(1, required)
     else if (k === 'sparklers') {
       const burning = (r || 0) - age
       if (r) return { item: burning > 0 ? 'sparkler' : null, burning: max(0, burning), gained: {} }
-      bag.takeSparklers(1)
-    } else if (isCan(k)) bag.cans.add(k)
-    else if (isCracker(k)) bag.takeCrackers(k, 1)
+      added = bag.takeSparklers(1, required)
+    } else if (isCan(k)) added = bag.cans.add(k, required)
+    else if (isCracker(k)) added = bag.takeCrackers(k, 1, required)
     else if (isFind(k)) {
+      const before = s[k]
       s[k] = min(handful[k], s[k] + n)
+      if (required && !bag.save()) {
+        s[k] = before
+        return false
+      }
       // A catch that goes straight into the bag leaves the dandelion
       // or bur already in the hand as it was.
       if (thing.asked === undefined || thing.to !== undefined || s.finds !== k) {
@@ -878,17 +890,13 @@ export function tossPlay({ s, player, bag, rooms, hold, recycled = () => {}, sto
         if (k === 'burs') s.burDry = !!r
       }
     } else if (isFood(k)) {
-      if (k === dialId) bag.takeDial(dial)
-      else bag.buyFood(k, r)
-      if (isSkewer(k)) {
-        if (s.toasts) s.toasts[k] = t
-        bag.keepToast(k, t)
-      }
-    }
-    else if (k === 'snowball') {
+      added = k === dialId ? bag.takeDial(dial, required) : bag.buyFood(k, r, required, t)
+    } else if (k === 'snowball') {
       if (s.season !== 3) return { item: null, gained: {} }
       s.hasSnowball = true
     }
+    if (required && !added) return false
+    if (isSkewer(k) && s.toasts) s.toasts[k] = t
     // A catch already sounded at contact. Returning an unsent item is silent.
     if (thing.k && !returned && thing.asked === undefined && thing.to === undefined && !isCan(k)) sound('grasp', s)
     return { item: k === 'rockets' ? 'rocket' : k === 'sparklers' ? 'sparkler' : k, gained: { [k]: n } }
