@@ -62,6 +62,7 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced, 
   }
   function arrange() {
     const top = front()
+    const returning = top?.editor && !top.frame.classList.contains('front')
     for (const w of windows) {
       w.frame.hidden = !!w.small
       w.frame.classList.toggle('front', w === top)
@@ -74,6 +75,7 @@ export function desktop({ sound, hearing, toggleSound, leave, changed, reduced, 
       }
       w.wake?.()
     }
+    if (returning) top.editor.focus({ preventScroll: true })
   }
   function raise(w) {
     if ((question && question !== w) || (front() === w && !w.small)) return

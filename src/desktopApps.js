@@ -95,6 +95,7 @@ export function software(os) {
       paper.value.split('\n').slice(0, Math.floor((b - 26) / 16)).forEach((line, i) => rect('#5b6470', x + 5, y + 28 + 16 * i, Math.min(a - 12, line.length * 6), 2.5))
     }
     label()
+    w.editor = paper
     paper.focus({ preventScroll: true })
   }
 
@@ -115,12 +116,24 @@ export function software(os) {
     g.fillRect(0, 0, canvas.width, canvas.height)
     g.lineCap = g.lineJoin = 'round'
     if (file) {
+      // Until the PNG is decoded, the white canvas is only a placeholder.
+      w.body.inert = true
       const old = new Image()
-      old.onload = () => g.drawImage(old, 0, 0)
+      old.onload = () => {
+        g.drawImage(old, 0, 0)
+        w.body.inert = false
+        if (w.frame.classList.contains('front')) canvas.focus({ preventScroll: true })
+      }
+      old.onerror = () => {
+        const visible = w.frame.isConnected && w.frame.classList.contains('front')
+        w.close(true)
+        if (visible) os.ask({ title: tr('Рисование', 'Paint'), icon: 'warn', text: tr('Не удалось открыть рисунок.', 'Couldn’t open the drawing.') })
+      }
       old.src = file.data
     }
     const label = () => w.rename((file?.name ?? tr('Без имени', 'Untitled')) + ' — ' + tr('Рисование', 'Paint'))
     async function save(rename) {
+      if (w.body.inert) return false
       const writing = current
       const done = await keep(file, 'picture', canvas.toDataURL('image/png'), rename)
       if (!done) return false
@@ -217,6 +230,7 @@ export function software(os) {
     }
     pointerDrag(canvas, e => {
       e.preventDefault()
+      canvas.focus({ preventScroll: true })
       const point = e => {
         const b = canvas.getBoundingClientRect()
         return [(e.clientX - b.left) * canvas.width / b.width, (e.clientY - b.top) * canvas.height / b.height]
@@ -257,6 +271,7 @@ export function software(os) {
       else save()
     })
     canvas.setAttribute('aria-label', tr('Лист для рисования', 'Drawing'))
+    canvas.tabIndex = 0
     const side = make('div', 'pcSide')
     side.append(tools, sizes)
     easel.append(canvas)
@@ -273,6 +288,8 @@ export function software(os) {
       g.drawImage(canvas, 0, 0, wide, Math.min(b - 64, 320), x + 62, y + 24, wide, Math.min(b - 64, 320))
     }
     label()
+    w.editor = canvas
+    canvas.focus({ preventScroll: true })
   }
 
   function mines() {

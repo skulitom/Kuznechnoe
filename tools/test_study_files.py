@@ -31,15 +31,15 @@ def exercise(p):
 
     icons.filter(has_text='Paint').press('Enter')
     canvas = p.locator('.pcEasel canvas')
-    menu = p.locator('.pcWindow.front .pcMenubar button').first
     close = p.locator('.pcWindow.front .shut')
     canvas.click(position={'x': 45, 'y': 45})
     first = canvas.evaluate('c => c.toDataURL()')
     canvas.click(position={'x': 110, 'y': 80})
     assert canvas.evaluate('c => c.toDataURL()') != first
-    menu.press('Control+s')
+    # Shortcuts go to the canvas, even with another editor behind it.
+    p.keyboard.press('Control+s')
     name('Lake')
-    menu.press('Control+z')
+    p.keyboard.press('Control+z')
     assert canvas.evaluate('c => c.toDataURL()') == first
     close.click()
     yes.click()
@@ -50,10 +50,21 @@ def exercise(p):
     note.press('Control+s')
     p.locator('.pcWindow:has(textarea) .shut').press('Enter')
     icons.filter(has_text='My Documents').press('Enter')
-    files.filter(has_text='Lake').press('Enter')
-    p.wait_for_function("data => document.querySelector('.pcEasel canvas')?.toDataURL() === data", arg=first)
+    lake = files.filter(has_text='Lake')
+    # Open and hit Save in the same turn, before the PNG can load. A second
+    # open checks the file itself, not just the delayed on-screen image.
+    lake.evaluate("""tile => {
+        tile.click()
+        document.querySelector('.pcEasel canvas').dispatchEvent(
+            new KeyboardEvent('keydown', { bubbles: true, ctrlKey: true, code: 'KeyS' }))
+    }""")
+    drawn = "data => document.querySelector('.pcEasel canvas')?.toDataURL() === data"
+    p.wait_for_function(drawn, arg=first)
+    close.click()
+    lake.press('Enter')
+    p.wait_for_function(drawn, arg=first)
     canvas.click(position={'x': 70, 'y': 60})
-    menu.press('Control+z')
+    p.keyboard.press('Control+z')
     close.click()
     assert not yes.count() and not canvas.count()
     files.filter(has_text='Route').press('Enter')
