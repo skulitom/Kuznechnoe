@@ -159,3 +159,53 @@ export function placeMenu(menu, anchor) {
   menu.style.left = left + 'px'
   menu.style.top = top + 'px'
 }
+
+// Skip gaps without compacting anything. Up/down aim for the same column
+// in the next occupied row, and left/right read across the page.
+export function nextCell(cells, current, direction, columns = 5) {
+  const from = cells.indexOf(current)
+  if (direction === 'home' || from < 0) return cells.find(Boolean)
+  if (direction === 'end') return cells.findLast(Boolean)
+  if (direction === 'right') return cells.slice(from + 1).find(Boolean) ?? current
+  if (direction === 'left') return cells.slice(0, from).findLast(Boolean) ?? current
+  const step = direction === 'up' ? -columns : columns
+  const column = from % columns
+  for (let row = from - column + step; row >= 0 && row < cells.length; row += step) {
+    for (let d = 0; d < columns; d++) {
+      if (column >= d && cells[row + column - d]) return cells[row + column - d]
+      if (column + d < columns && cells[row + column + d]) return cells[row + column + d]
+    }
+  }
+  return current
+}
+
+// Record the positions before the DOM patch. Only the art travels, so the
+// next drag, focus target and hover hit tests use the final cells immediately.
+export function gridPositions(grid) {
+  return new Map([...grid.querySelectorAll('.slot[data-item]')].map(tile => [
+    tile.dataset.item, { x: tile.offsetLeft, y: tile.offsetTop, front: tile.dataset.front },
+  ]))
+}
+
+export function animateGrid(grid, previous, landed) {
+  if (!previous) return
+  const moves = []
+  for (const tile of grid.querySelectorAll('.slot[data-item]')) {
+    const id = tile.dataset.item, from = previous.get(id)
+    const x = from && from.x - tile.offsetLeft, y = from && from.y - tile.offsetTop
+    if (from && !x && !y && from.front === tile.dataset.front) continue
+    const art = tile.querySelector('u')
+    if (art) moves.push({ art, x, y, slide: (x || y) && id !== landed })
+  }
+  for (const { art, x, y, slide } of moves) {
+    const frames = slide ? [
+      { transform: `translate(${x}px, ${y}px) scale(.87)`, zIndex: 2 },
+      { transform: 'none', zIndex: 2 },
+    ] : [
+      { transform: 'scale(.78)', opacity: .66 },
+      { transform: 'scale(1.07)', opacity: 1, offset: .65 },
+      { transform: 'none', opacity: 1 },
+    ]
+    art.animate?.(frames, { duration: slide ? 190 : 165, easing: 'cubic-bezier(.22,.75,.28,1)' })
+  }
+}

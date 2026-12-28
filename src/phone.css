@@ -810,10 +810,6 @@ dialog.phone::backdrop {
   outline: 2px solid var(--highlight);
   outline-offset: 2px;
 }
-.phoneList .slotHint {
-  margin: 13px 4px 4px;
-  text-align: center;
-}
 .slots {
   display: grid;
   grid-template-columns: repeat(5, 1fr);

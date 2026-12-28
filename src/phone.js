@@ -15,7 +15,9 @@ import './daySheet.css'
 import './fittingRoom.css'
 import './craftBook.css'
 import './fieldTools.css'
-import { inventoryGrid, inventoryDrag, sizeCards, placeMenu, inspectionTarget } from './inventoryGrid.js'
+import { animateGrid, gridPositions, inventoryGrid, inventoryDrag, nextCell, sizeCards, placeMenu, inspectionTarget } from './inventoryGrid.js'
+import { guide } from './inventoryGuide.js'
+import { choiceIndex } from './stackInput.js'
 import { daySheet } from './daySheet.js'
 import { paperBearing } from './routeSlip.js'
 import { isPaper } from './paperPlan.js'
@@ -90,6 +92,7 @@ import {
   MapPinned,
   UsersRound,
   Hand,
+  Bookmark,
   Sofa,
   ChevronsUp,
   RotateCcw,
@@ -587,7 +590,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   function syncDeck() {
     if (page === 'inventory' && isOpen() && shownDeck !== deckState()) refresh()
   }
-  let lastBag
+  let lastBag, keyboardPick, guided
   function inventory(used, items) {
     shownDeck = deckState()
     if (planning) {
@@ -598,7 +601,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         </section>` }
     }
     entries = pockets(s, bag, items.filter(i => !i.wear)).concat(gearCells(s, bag, slot()))
-    const keyed = matchMedia('(pointer: fine)').matches, walking = s.mode === 'walk'
+    const keyed = matchMedia('(pointer: fine)').matches
     const packed = packedCells(entries, bag)
     if (!entries.some(i => i.slot === chosen)) chosen = (!chosen && entries.find(i => i.held) || packed[Math.min(chosenAt, packed.length - 1)])?.slot
     chosenAt = Math.max(0, packed.findIndex(i => i.slot === chosen))
@@ -613,9 +616,11 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       const name = (folder ? folderTitle() : mixed ? stackLabel(item) : itemLabel(item)) +
         (count === null ? '' : ', ' + count) + portionLabel(front) +
         (held ? tr(' · В руке', ' · In hand') : '') + (fresh ? tr(' · Не прочитано', ' · Unread') : '')
+      const hint = key && mixed ? tr('Зажмите ' + key + ' на прогулке для выбора', 'Hold ' + key + ' on a walk to choose') : ''
       return `<button class="slot ${held ? 'held' : ''}" ${key ? `data-key="${key}"` : ''} data-item="${slot}" ${mixed ? `data-front="${item.id}"` : ''} aria-haspopup="dialog" aria-keyshortcuts="R Shift+F10" ${item.wear ? 'data-wear-only' : ''}
-        aria-pressed="false" title="${name}" aria-label="${name}">${key ? `<kbd>${key}</kbd>` : ''}
+        aria-pressed="false" title="${hint ? name + ' · ' + hint : name}" aria-label="${name}">${key ? `<kbd>${key}</kbd>` : ''}
         <u ${paint(item)}>${item.art || itemPicture(folder ? slot : item.id) || icon(shape, 25)}</u>
+        <b class="slotName">${folder ? folderTitle() : front.source || front.name}</b>
         ${layers(item, icon)}${held ? `<i class="slotHand" aria-hidden="true">${icon(Hand, 13)}</i>` : ''}
         ${fresh ? '<i data-unread="front"></i>' : ''}${count === null ? '' : `<span>${count}</span>`}${portions(front)}</button>`
     }
@@ -625,9 +630,6 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       const key = item ? item.key : slotKeys[i]
       return tile(keyed ? key : null, item)
     })
-    const note = !walking ? tr('Предметы можно взять в руки на прогулке.', 'You can take items in hand on a walk.')
-      : keyed ? tr('ПКМ — действия · R — осмотреть · Двойной щелчок — взять', 'Right-click for actions · R to inspect · Double-click to take')
-      : tr('Перетаскивай вещи между сумкой и снаряжением.', 'Drag items between your bag and equipment.')
     const bench = workshop()
     const wallet = !s.watch ? '' : walking && handoff?.()?.active
       ? `<button class="giveMoney" data-give="roubles" aria-label="${tr('Передать деньги', 'Give roubles')} · ${money(bag.roubles)}" title="${tr('Передать деньги', 'Give roubles')}">${icon(HeartHandshake, 16)}<span class="roubles">${money(bag.roubles)}</span></button>`
@@ -638,7 +640,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
           ${craft ? `<button data-craft>${icon(Hammer, 15)}${tr('Сборка', 'Craft')}${freshRecipes.size ?
             `<small data-new-recipes>${freshRecipes.size}</small>` : ''}</button>` : ''}
         </div>`
-    const footer = bench ? `<div class="fieldNotes">${bench}</div>` : `<small class="slotHint">${note}</small>`
+    const footer = bench ? `<div class="fieldNotes">${bench}</div>` : '<div class="slotGuide"></div>'
     return { title, cells, meter, footer, saved: bag.saved, get html() {
       return `<div class="inventoryMirror"></div>
         <section class="inventoryBag" aria-label="${title}">
@@ -648,11 +650,13 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   }
   // Keep the live grid and portrait in place on moves, key assignments and
   // incoming items. A different bag or a page change needs a fresh layout.
-  function updateGrid(root, before, after) {
+  function updateGrid(root, before, after, landed) {
     if (!before?.cells || !after?.cells || before.title !== after.title || before.saved !== after.saved) return false
     const grid = root.querySelector('.slots')
     if (!grid) return false
     closeActions(false)
+    const moved = before.cells.length !== after.cells.length || before.cells.some((html, i) => html !== after.cells[i])
+    const positions = moved && !quietUI() && gridPositions(grid)
     if (before.meter !== after.meter) grid.previousElementSibling.outerHTML = after.meter
     if (before.footer !== after.footer) grid.nextElementSibling.outerHTML = after.footer
     const cells = grid.children
@@ -661,6 +665,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       if (html !== before.cells[i]) cells[i].outerHTML = html
     })
     select(chosen)
+    animateGrid(grid, positions, landed)
     return true
   }
   // Generate only the actions for the requested cell, on demand.
@@ -694,21 +699,27 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     // doesn't equip, drop or give anything, even when the list changes remotely.
     if (group.length > 1) {
       const pick = group.find(i => i.id === variant) ?? frontItem(place)
-      const selection = `<b>${itemLabel(pick)}</b>${pick.taste ? `<small>${pick.taste}</small>` : ''}
-          <div>${isTape(pick.id) && s.deck?.mine
-            ? action(`data-tape="${tapeNumber(pick.id)}"`, icon(Plug, 16) + tr('Вставить', 'Put in'), '', disabled || (music()?.handy() ? '' : 'disabled'))
-            : `<button data-hold="${pick.id}" aria-pressed="${pick.held}" ${disabled}>${icon(Hand, 16)}${pick.held ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')}</button>`}
+      const remembered = bag.rememberedItem(chosen)
+      const ready = group.find(i => i.id === remembered) ?? group[0]
+      const current = ready.id === pick.id
+      const makeFirst = current ? tr('Выбран для быстрого доступа', 'Ready for quick access') : tr('Выбрать для быстрого доступа', 'Make ready for quick access')
+      const shortcut = place.key && matchMedia('(pointer: fine)').matches ? `<kbd>${place.key}</kbd>` : ''
+      const selection = `<section class="stackFront"><b>${itemLabel(pick)}</b>
+          <button data-set-front="${pick.id}" aria-pressed="${current}" aria-label="${makeFirst}" title="${makeFirst}">
+            ${icon(Bookmark, 16)}${current ? tr('Выбрано', 'Ready') : tr('Выбрать', 'Set ready')}${shortcut}
+          </button></section>
+          <div><button data-hold="${pick.id}" aria-pressed="${pick.held}" ${disabled}>${icon(Hand, 16)}${pick.held ? tr('Убрать', 'Put away') : tr('Взять', 'Hold')}</button>
+          ${isTape(pick.id) && s.deck?.mine ? action(`data-tape="${tapeNumber(pick.id)}"`, icon(Plug, 16) + tr('Вставить', 'Put in'), '', disabled || (music()?.handy() ? '' : 'disabled')) : ''}
           ${isPart(pick.id) && s.deck?.mine ? `<button data-fit="${pick.id}" aria-label="${tr('Вставить', 'Put in')}" title="${tr('Вставить', 'Put in')}" ${disabled || (music()?.handy() ? '' : 'disabled')}>${icon(Plug, 17)}</button>` : ''}
           ${examineButton(pick.id, true)}${give(pick.id)}
           <button data-put="${pick.id}" aria-label="${tr('Положить', 'Put down')}" title="${tr('Положить', 'Put down')}" ${disabled}>${icon(ArrowDownToLine, 17)}</button></div>`
       if (selectionOnly) return selection
-      const tip = chosen === 'tapes' && s.deck?.mine ? tr('Магнитофон может остаться в рюкзаке.', 'The player can stay in the bag.')
-        : ''
+      const tip = chosen === 'tapes' && s.deck?.mine ? tr('Магнитофон может остаться в рюкзаке.', 'The player can stay in the bag.') : ''
       return `<div class="stackPicker">
         <div class="stackTitle"><b>${kindName(chosen)}</b>${layers(place, icon)}${tip ? `<small>${tip}</small>` : ''}</div>
         <div class="stackChoices">${group.map(i =>
           `<button data-variant="${i.id}" aria-pressed="${pick === i}" ${paint(i)}>
-          ${stackPicture(i, icon)}</button>`).join('')}</div>
+          ${stackPicture(i, icon)}${ready === i ? `<em title="${tr('Быстрый доступ', 'Quick access')}">${icon(Bookmark, 13)}</em>` : ''}</button>`).join('')}</div>
         <div class="stackSelection" aria-live="polite">
           ${selection}
         </div></div>`
@@ -732,7 +743,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       const clip = !worn.includes(item.id) && Object.entries(clips()).find(([, options]) => options.includes(item.id))?.[0]
       return `<div class="item">
       <div class="entry" ${paint(item)}>${itemPicture(item.id) || icon(item.shape, 32)}
-        <div><b>${item.name}${item.count === null ? '' : ' × ' + item.count}</b>
+        <div><b>${itemLabel(item)}${item.count === null ? '' : ' × ' + item.count}</b>
           ${worn.includes(item.id) ? `<small class="onWalker">${tr('На себе · Место в сумке не требуется', 'Equipped · Uses no bag space')}</small>` : ''}
           <small>${item.use}</small>${clip ? fieldNote(false) : ''}
         ${item.id === 'lens' && s.sighted ? `<small>7–20 · ${tr(...improvements.lens)}</small>` : ''}</div>
@@ -782,7 +793,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     if (page === 'achievements') fresh.clear()
     if (page === 'craft' && !reading) freshRecipes.clear()
   }
-  function render(view, focus, garment) {
+  function render(view, focus, garment, landed) {
     fitting?.dispose()
     fitting = undefined
     if (view !== page) read()
@@ -800,7 +811,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     const kinds = items ? inPockets(s, bag, items).length : 0
     const before = lastBag
     lastBag = view === 'inventory' ? inventory(kinds, items) : undefined
-    if (previous && updateGrid(root, before, lastBag)) {
+    if (previous && updateGrid(root, before, lastBag, landed)) {
       tick(items, kinds)
       if (focus) root.querySelector(focus)?.focus({ preventScroll: true })
       return
@@ -915,9 +926,17 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
   function select(id) {
     chosen = id
     const previous = modal.querySelector('.slot[aria-pressed=true]')
-    if (previous && previous.dataset.item === id) return
-    previous?.setAttribute('aria-pressed', 'false')
-    if (id) modal.querySelector(`.slot[data-item="${id}"]`)?.setAttribute('aria-pressed', 'true')
+    const target = id && modal.querySelector(`.slot[data-item="${id}"]`)
+    if (previous !== target) {
+      previous?.setAttribute('aria-pressed', 'false')
+      target?.setAttribute('aria-pressed', 'true')
+    }
+    const bar = modal.querySelector('.slotGuide')
+    if (!bar) return
+    const item = target && entries.find(i => i.slot === id)
+    if (guided === item && bar.childElementCount) return
+    guided = item
+    bar.innerHTML = guide(item, icon, { walking: s.mode === 'walk', inspect: !!inspectItem })
   }
   function closeActions(focus = true) {
     const menu = modal.querySelector('.itemMenu')
@@ -1013,6 +1032,10 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     const top = modal.querySelector('.phoneList').scrollTop
     render('inventory', detail(row) + ' summary')
     modal.querySelector('.phoneList').scrollTop = top
+    if (!quietUI()) modal.querySelector(detail(row) + ' summary')?.animate?.([
+      { transform: 'scale(.92)', boxShadow: 'inset 0 0 0 2px var(--highlight)' },
+      { transform: 'none', boxShadow: 'inset 0 0 0 0 transparent' },
+    ], { duration: 260, easing: 'ease-out' })
     return true
   }
   function open(view = 'home', garment) {
@@ -1064,11 +1087,16 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       e.preventDefault()
       if (!planning) openActions(e.target.closest(tiles))
     }
+    root.addEventListener('pointermove', e => {
+      if (e.movementX || e.movementY) keyboardPick = false
+    })
     root.addEventListener('pointerdown', e => {
+      keyboardPick = false
       if (!e.target.closest('.itemMenu')) closeActions(false)
     }, true)
     root.addEventListener('focusin', e => {
       if (!e.target.closest('.itemMenu')) closeActions(false)
+      if (e.target.matches('.slot[data-item]') && e.target.dataset.item !== chosen) select(e.target.dataset.item)
     })
     const position = tile => Array.prototype.indexOf.call(tile.parentElement.children, tile)
     inventoryDrag(root, (from, to) => {
@@ -1083,7 +1111,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       if (to.dataset.item) moves.push([to.dataset.item, position(from)])
       bag.moveCells(...moves)
       chosen = id
-      render('inventory', `[data-item="${id}"]`)
+      render('inventory', `[data-item="${id}"]`, undefined, id)
     })
     root.addEventListener('toggle', event => {
       if (event.target.matches('.mirrorStatus, .mirrorWear')) sizeCards(root)
@@ -1095,12 +1123,26 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     root.onclick = (event) => {
       const b = event.target.closest('button')
       if (!b || b.closest('.cardNav')) return
-      if (b.dataset.variant) {
+      if (b.dataset.barActions) return openActions(cell(b.dataset.barActions))
+      if (b.dataset.barInspect) return examine(b.dataset.barInspect)
+      if (b.dataset.barHold) {
+        modal.close()
+        return toggleItem(b.dataset.barHold)
+      }
+      if (b.dataset.setFront) {
         if (b.getAttribute('aria-pressed') === 'true') return
+        bag.rememberItem(b.dataset.setFront)
+        return refresh()
+      }
+      if (b.dataset.variant) {
+        if (b.getAttribute('aria-pressed') === 'true') {
+          if (event.detail === 2 && event.pointerType !== 'touch') b.closest('.stackPicker').querySelector('[data-hold]:enabled')?.click()
+          return
+        }
         const picker = b.closest('.stackPicker')
         const place = entries.find(i => i.slot === picker.closest('.itemMenu').dataset.actions)
         if (!place?.items.some(i => i.id === b.dataset.variant)) return refresh()
-        picker.querySelector('[aria-pressed=true]').setAttribute('aria-pressed', 'false')
+        picker.querySelector('[data-variant][aria-pressed=true]').setAttribute('aria-pressed', 'false')
         b.setAttribute('aria-pressed', 'true')
         picker.querySelector('.stackSelection').innerHTML = itemActions(place, b.dataset.variant, true)
         if (!quietUI()) b.querySelector('svg')?.animate([{ transform: 'translateY(3px) scale(.9)' }, { transform: 'none' }], { duration: 180 })
@@ -1460,6 +1502,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         return consume(b.dataset.eat)
       }
       if (b.dataset.hold) {
+        if (b.closest('.stackPicker') && !carried(s, bag, false).some(i => i.id === b.dataset.hold)) return refresh()
         modal.close()
         return toggleItem(b.dataset.hold)
       }
@@ -1531,9 +1574,41 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     chosen = id
     render('inventory', `[data-item="${id}"], [data-equipped="${id}"]`)
   }
+  function navigateBag(e, menu) {
+    if (planning || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return
+    const variant = e.target.closest?.('.stackChoices button[data-variant]')
+    const tile = !menu && e.target.closest?.('.slot[data-item]')
+    if (!(variant || tile)) return
+    if (variant && e.key === 'Enter') {
+      e.preventDefault()
+      if (!e.repeat) {
+        if (variant.getAttribute('aria-pressed') !== 'true') variant.click()
+        menu.querySelector('[data-hold]:enabled')?.click()
+      }
+      return true
+    }
+    if (!/^(Arrow(Up|Down|Left|Right)|Home|End)$/.test(e.key)) return
+    e.preventDefault()
+    keyboardPick = true
+    const way = e.key.replace('Arrow', '').toLowerCase()
+    if (tile) {
+      const grid = [...tile.parentNode.children].map(b => b.dataset.item ? b : null)
+      nextCell(grid, tile, way)?.focus({ preventScroll: true })
+    } else {
+      const grid = variant.parentElement, buttons = [...grid.querySelectorAll('[data-variant]')]
+      const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length
+      const next = buttons[choiceIndex(buttons.indexOf(variant), buttons.length, columns, way)]
+      next.focus({ preventScroll: true })
+      next.scrollIntoView({ block: 'nearest' })
+      if (next.getAttribute('aria-pressed') !== 'true') next.click()
+    }
+    return true
+  }
   function number(e) {
     if (page !== 'inventory' || modal.querySelector('[data-inspection]')) return
     if (e.isComposing || e.target?.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName)) return
+    const menu = modal.querySelector('.itemMenu')
+    if (navigateBag(e, menu)) return
     if (e.key === 'Escape' && closeActions()) {
       e.preventDefault()
       return
@@ -1578,11 +1653,10 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     }
     if (plain && e.code === 'KeyR' && inspectItem) {
       e.preventDefault()
-      const menu = modal.querySelector('.itemMenu')
       if (!menu && modal.querySelector('[data-inspect-token]:enabled:is(:hover,:focus-visible)')) return examine('token')
-      const variant = menu?.querySelector('[data-variant]:hover') ?? menu?.querySelector('[data-variant]:focus-within') ?? menu?.querySelector('.stackChoices [aria-pressed=true]')
+      const variant = (!keyboardPick ? menu?.querySelector('[data-variant]:hover') : null) ?? menu?.querySelector('[data-variant]:focus-within') ?? menu?.querySelector('.stackChoices [aria-pressed=true]')
       if (menu?.dataset.actions === 'papers' && !variant) return
-      const tile = menu ? null : modal.querySelector('.slot[data-item]:hover, .mirrorWear summary[data-equipped]:hover')
+      const tile = menu ? null : (keyboardPick ? null : modal.querySelector('.slot[data-item]:hover, .mirrorWear summary[data-equipped]:hover'))
         ?? e.target?.closest?.('.slot[data-item], .mirrorWear summary[data-equipped]') ?? modal.querySelector('.mirrorWear[open] summary')
       return examine(inspectionTarget(entries, menu?.dataset.actions ?? chosen, tile?.dataset, variant?.dataset.variant))
     }
@@ -1592,14 +1666,15 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
     }
     if (!digit) return
     e.preventDefault()
-    if (!e.repeat && chosen && !e.target?.closest?.('.mirrorWear') && modal.querySelector('.slot[aria-pressed=true]'))
+    if (!menu?.querySelector('.stackPicker') && !e.repeat && chosen && !e.target?.closest?.('.mirrorWear') && modal.querySelector('.slot[aria-pressed=true]'))
       renumber(chosen, digit)
   }
   function close() {
     if (!timer || isOpen()) return false
     read()
     // Reopening the phone must not mark later discoveries as read.
-    page = undefined
+    page = guided = undefined
+    keyboardPick = false
     clearInterval(timer)
     lastBag = lastMirror = undefined
     cardSize?.disconnect()

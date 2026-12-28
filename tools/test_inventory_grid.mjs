@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { play } from '../src/gameMode.js'
 import { quickItems } from '../src/items.js'
 import { pocket } from '../src/pocket.js'
-import { inventoryDrag, inventoryGrid, menuPosition, inspectionTarget } from '../src/inventoryGrid.js'
+import { inventoryDrag, inventoryGrid, menuPosition, inspectionTarget, nextCell } from '../src/inventoryGrid.js'
 import { gearCells } from '../src/pocketMirror.js'
 import { changeWear, space } from '../src/lostPlan.js'
 
@@ -225,4 +225,22 @@ test('plain clicks skip drag hit testing and an unchanged target stays highlight
   root.onpointerup({ ...press, clientX: 20 })
   assert.deepEqual(highlights, ['over', '-over'])
   assert.deepEqual(drops, [[tile, target]])
+})
+
+test('arrow navigation follows visible positions and skips empty rows without reordering', () => {
+  const slots = ['a', null, 'b', null, 'c', ...Array(5).fill(null), null, 'd', null, 'e', null, 'f']
+  const go = (id, way) => nextCell(slots, id, way)
+  assert.equal(go('a', 'left'), 'a')
+  assert.equal(go('a', 'right'), 'b')
+  assert.equal(go('b', 'right'), 'c')
+  assert.equal(go('a', 'down'), 'd')
+  assert.equal(go('b', 'down'), 'd')
+  assert.equal(go('c', 'down'), 'e')
+  assert.equal(go('e', 'down'), 'f')
+  assert.equal(go('f', 'up'), 'd')
+  assert.equal(go('c', 'right'), 'd')
+  assert.equal(go('a', 'end'), 'f')
+  assert.equal(go('e', 'home'), 'a')
+  assert.equal(go('f', 'down'), 'f')
+  assert.equal(nextCell([], null, 'right'), undefined)
 })

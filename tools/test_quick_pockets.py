@@ -83,7 +83,10 @@ def exercise(p):
     assert p.get_attribute(tile, 'data-front') == choices[1]
     p.click(tile)
     assert p.get_attribute('[data-variant][aria-pressed=true]', 'data-variant') == choices[1]
-    p.click(f'[data-variant="{choices[0]}"]')
+    p.keyboard.press('Home')
+    assert p.get_attribute('[data-variant][aria-pressed=true]', 'data-variant') == choices[0]
+    p.click(f'[data-set-front="{choices[0]}"]')
+    assert state(p)['phone']['stackPicks']['mushrooms'] == choices[0]
     held(choices[1])
     p.click(f'[data-hold="{choices[0]}"]')
     held(choices[0])

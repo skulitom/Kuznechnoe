@@ -160,13 +160,6 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
     border-color: var(--highlight);
     box-shadow: inset 0 0 0 1px var(--highlight);
   }
-  .inventoryBag .slotHint {
-    margin-bottom: 0;
-    text-align: left;
-    line-height: 1.55;
-    padding: 0 3px;
-    color: #a5bfc3;
-  }
 }
 .inventoryBag .itemActions button {
   flex-basis: auto;
@@ -260,9 +253,6 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
 .movingItem svg {
   width: 100%;
   height: 100%;
-}
-.inventoryBag .slotHint {
-  margin: 11px 0 0;
 }
 .itemMenu, .statusPane {
   display: flex;
@@ -392,10 +382,6 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
   .inventoryBag:has(.slots) {
     padding: 12px 16px;
   }
-  .inventoryBag .slotHint {
-    align-self: start;
-    font-size: 12px;
-  }
 }
 @media (840px <= width < 1010px) and (min-height: 560px) {
   .inventoryBag:has(.slots) {
@@ -423,7 +409,7 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
   .screen[data-page=inventory] {
     border-radius: 16px;
   }
-  .screen[data-page=inventory] :is(.phoneStatus, .gesture, .slotHint) {
+  .screen[data-page=inventory] :is(.phoneStatus, .gesture) {
     display: none;
   }
   .phone:has([data-page=inventory]) #dismiss {
@@ -1007,7 +993,7 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
   padding: 6px 2px 2px;
   border-top: 1px solid #c4fff326;
 }
-.stackSelection > b {
+.stackFront > b {
   font-size: 14px;
   color: var(--highlight);
 }
@@ -1158,4 +1144,133 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
   .slotHand { bottom: 2px; left: 2px }
   .slotLayers svg, .slotHand svg { width: 11px; height: 11px }
   .slotPortions { left: 30%; right: 30%; bottom: 4px; height: 3px }
+}
+
+/* Keep the grid usable at 30 slots in landscape. Add names only where
+   there is room for both the drawing and two lines of type. */
+.inventoryBag .slot { container: pocket / size }
+.inventoryBag .slot .slotName { display: none }
+@container pocket (min-width: 68px) and (min-height: 86px) {
+  .inventoryBag .slot .slotName {
+    display: -webkit-box;
+    position: absolute;
+    bottom: 5px;
+    width: 95%;
+    color: #d4e7e8;
+    font-size: clamp(10px, 13cqw, 12px);
+    font-weight: 560;
+    line-height: 1.1;
+    text-align: center;
+    white-space: normal;
+    overflow: hidden;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .inventoryBag .slot[aria-pressed=true] .slotName { color: var(--highlight) }
+  .inventoryBag .slot u, .inventoryBag .slot u:has(.bagArt) {
+    inset: max(8%, 10px) 12% 34px;
+    width: auto;
+  }
+  .inventoryBag .slot u svg { max-width: 65px }
+  .inventoryBag .slot :is(span, .slotHand, .slotPortions, [data-unread]) { bottom: 34px }
+  .inventoryBag .slot span { border-radius: 5px; background: #071a20c2; padding: 2px 3px; right: 3px; font-size: 11px }
+}
+.slotGuide {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: #e0f1f1;
+}
+.slotGuide:empty { display: none }
+.inventoryBag:has(.itemMenu) .slotGuide { visibility: hidden }
+.slotGuide > strong {
+  margin-right: auto;
+  font-size: 14px;
+  line-height: 1.15;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.slotGuide > small {
+  color: var(--highlight);
+  font-weight: 660;
+  padding: 0 6px;
+  font-size: 12px;
+}
+.slotGuide > small, .phone .slotGuide > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 5px;
+  white-space: nowrap;
+}
+.phone .slotGuide > button {
+  min-width: 40px;
+  min-height: 36px;
+  background: #dcfff413;
+  padding: 5px 10px;
+  font-size: 13px;
+  border-radius: 11px;
+}
+.phone .slotGuide [data-bar-hold] { background: var(--highlight); color: #0d2830 }
+.phone .slotGuide button b { display: inline; font-size: 13px }
+.slotGuide kbd { font-size: 11px; opacity: .9 }
+@media (pointer: coarse) {
+  .slotGuide kbd, .phone .slotGuide button b { display: none }
+  .phone .slotGuide > button { min-width: 44px; min-height: 44px }
+}
+@media (max-height: 700px) and (max-width: 839px), (max-height: 559px) {
+  .slotGuide { display: none }
+}
+@media (min-width: 840px) and (min-height: 560px) {
+  .slotGuide { margin-top: 9px }
+}
+@media (hover: hover) {
+  .phone .slotGuide > button:hover { filter: brightness(1.12) }
+  .inventoryBag button.slot:hover { border-color: #a1ebdd9c }
+}
+
+.stackFront {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.stackFront > b { font-weight: 650; overflow-wrap: anywhere }
+.phone .stackFront button {
+  flex: none;
+  font-size: 12px;
+  min-height: 34px;
+  padding: 4px 9px;
+}
+.stackFront kbd { font-size: 11px }
+.stackFront button[aria-pressed=true] {
+  background-color: #ffce6814;
+  color: var(--sun);
+}
+.stackChoices button em {
+  position: absolute;
+  display: flex;
+  top: 4px;
+  left: 4px;
+  color: var(--sun);
+  pointer-events: none;
+}
+.stackChoices button:has(b) em { top: 22px }
+.stackChoices button:has(i) em { top: 4px; left: auto; right: 17px }
+.stackFront [aria-pressed=true] svg, .stackChoices button em svg { fill: currentColor }
+@media (pointer: coarse) {
+  .phone .stackFront button { min-height: 42px }
+}
+@media (hover: hover) {
+  .phone .stackChoices button:hover, .phone .stackFront button:hover { background-color: #78e6d324 }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .phoneMotion .stackChoices button { transition: border-color .12s, background-color .12s }
 }
