@@ -626,15 +626,19 @@ def firework_walk():
     spots, (open_x, open_z) = plan['spots'], plan['open']
     def go(page, x, z, bearing, tilt):
         page.evaluate(f"location.hash='walk={61.123 - z / 111430:.7f},{29.86 + x / 53890:.7f},{bearing:.1f},{tilt},65'")
-        until(page, f"Math.hypot(s.x-({x}),s.z-({z}))<.8")
-        page.wait_for_timeout(300)
+        # Consecutive approaches can be less than .8 m apart. Wait for
+        # the new direction too, including turns across north.
+        until(page, f"Math.hypot(s.x-({x}),s.z-({z}))<.8 && Math.cos((s.heading-({bearing}))*Math.PI/180)>.9998 && Math.abs(s.pitchDown-({tilt}))<1")
     def find(page, spot):
         # From a step away, facing the way that it leans.
         for turn in (0, .5, -.5, 1, -1):
             a = spot['a'] + turn
             go(page, spot['x'] - math.sin(a) * 1.6, spot['z'] - math.cos(a) * 1.6, 180 - math.degrees(a), 36)
-            if page.evaluate("()=>{const d=document.querySelector('#shopDoor');return !d.hidden&&d.innerText.includes('Взять ракету «')}"):
+            try:
+                page.locator('#shopDoor').filter(has_text='Взять ракету «').wait_for(state='visible', timeout=2000)
                 return
+            except TimeoutError:
+                continue
         raise AssertionError('nothing at ' + str(spot))
     def burst(lighter, friend, spot, name):
         for p in (lighter, friend):
@@ -678,23 +682,22 @@ def firework_walk():
         go(host, open_x, open_z, 0, 20)
         shot(host, 'firework-hand')
         for i, spot in enumerate(reversed(spots)):
-            until(host, f"s.food.held==='{spot['id']}'") if not i else host.evaluate("0")
+            if i:
+                # The number draws or stows the pictured rocket. Brackets
+                # cycle through the remaining rockets in that same pocket.
+                take(host, 'rares')
+                until(host, "s.food.held?.startsWith('raketa-')")
+                for _ in range(len(spots) - i - 1):
+                    if state(host)['food']['held'] == spot['id']:
+                        break
+                    host.keyboard.press(']')
+            until(host, f"s.food.held==='{spot['id']}'")
             host.mouse.click(560, 340)
             until(host, f"s.fireworks.planted.length===1&&s.fireworks.planted[0].rare==={spot['rare']}&&!s.food.held")
             until(guest, f"t.players[0].planted?.[0]?.rare==={spot['rare']}")
             host.wait_for_timeout(500)
             host.mouse.click(560, 340)
             burst(host, guest, spot, spot['id'])
-            if i < len(spots) - 1:
-                # Rare rockets share one key and take turns.
-                take(host, 'rares')
-                until(host, "s.food.held?.startsWith('raketa-')")
-                want = spots[len(spots) - 2 - i]['id']
-                for _ in range(5):
-                    if state(host)['food']['held'] == want:
-                        break
-                    take(host, 'rares')
-                    host.wait_for_timeout(150)
         go(guest, open_x + 5, open_z + 9, 0, 20)
         guest.touchscreen.tap(195, 330)
         until(guest, f"s.fireworks.planted[0]?.rare==={spots[1]['rare']}&&!s.food.held")

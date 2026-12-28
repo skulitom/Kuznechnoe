@@ -115,10 +115,10 @@ stopped working. The host now prepares a private goodbye for each guest as they 
 relays when ending the walk. Refreshing or passing the lead still lets the walk continue. A complete loss of all
 connections can still leave friends waiting.
 
-**Two browser checks depend on how busy the computer is.** During a long reload a guest can take over. The
+**Reloading and fireworks under load.** During a long reload a guest can take over. The
 `--refresh` check in [test_together.py](../tools/test_together.py) checks that one host remains, the original
-invite is unchanged and the other player hears the end. The `--fireworks` check can still
-look for a rocket too soon.
+invite is unchanged and the other player hears the end. The `--fireworks` check waits for the player to
+face each rocket and see the pickup prompt. It uses `]` to cycle through the rockets in one pocket.
 
 **Three new sounds have not been judged by ear:** the phone buzzing, the quiet "ouch" and the hiss on the television.
 Only the owner can do that.
