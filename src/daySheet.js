@@ -59,14 +59,14 @@ function skyline(night) {
 
 function leads(s, bag, icon, bearingTo) {
   const plan = dayPlan(s.discoveries ?? 0, s, bag, Infinity)
-  function row({ task, text, detail, inspect }, index) {
+  function row({ task, text, detail, inspect, paper }, index) {
     const title = tr(...text), pinned = bag.focusLead === String(task)
     const label = tr('Закрепить цель', 'Pin objective')
     const pin = task !== 'token' && (plan.length > 1 || pinned)
       ? `<button type="button" data-focus-lead="${task}" aria-pressed="${pinned}" title="${pinned ? tr('Открепить цель', 'Unpin objective') : label}"
           aria-label="${label} · ${title}">${icon(Pin, 17)}</button>` : ''
     const inspectLink = inspect ? `<button type="button" class="leadInspect" data-examine="${inspect}">
-      ${bagArt({ id: inspect }) || icon(Scan, 17)}${tr('Осмотреть прибор', 'Inspect the device')}</button>` : paperLink(leadSheet(task, bag), bag, icon(Scan, 17))
+      ${bagArt({ id: inspect }) || icon(Scan, 17)}${tr('Осмотреть прибор', 'Inspect the device')}</button>` : paperLink(paper ?? leadSheet(task, bag), bag, icon(Scan, 17))
     const art = task === 'post-line' ? meterSketch() : ''
     const way = task === 'post-line' || task === feeder ? `<small>${dutyBearing(s, bearingTo)}</small>` : ''
     // Keep the active instruction, bearings and paper controls in sight.

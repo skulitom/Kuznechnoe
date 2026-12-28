@@ -96,8 +96,9 @@ def exercise(p, midnight=False):
     assert weight in log and '20.000 kg' in log
     p.click('[data-rubbing]')
     until(p, 's.phone.weighbill===1')
+    objective(p, 'Examine the scale strip')
     roll = read_sheet(p, 'rubbing')
-    assert weight in roll and '20.000 kg' in roll
+    assert weight in roll and '20.000 kg' in roll and 'Old substation' in roll
     p.keyboard.press('f')
     p.locator('.looseSheet > svg').filter(has_text='61543963').wait_for()
     assert state(p)['phone']['weighbill'] == 1

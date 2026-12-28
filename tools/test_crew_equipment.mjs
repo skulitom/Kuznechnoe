@@ -13,6 +13,7 @@ import { lostView } from '../src/lostModel.js'
 import { lostPlay } from '../src/lostPlan.js'
 import { mapperId } from '../src/mapperPlan.js'
 import { mineToken, tokenTarget } from '../src/mineToken.js'
+import { readPaper } from '../src/paperReading.js'
 import { cleanupBonus, pocket, recyclingRate, stampPrice } from '../src/pocket.js'
 import { level, powerHouse } from '../src/powerHousePlan.js'
 import { clues, dayPlan, knowsRoute, overnight, personalFinds, questBits, questMask } from '../src/questTracker.js'
@@ -206,6 +207,9 @@ test('a receipt and a notebook copy from different walkers unlock a shared route
   assert.equal(host.log.bits & clues.receipt, 0)
   assert.ok(host.bag.collect(destination))
   host.discover()
+  assert.equal(guest.log.bits & clues.receipt, 0)
+  assert.ok(readPaper('receipt', host.bag, 2))
+  host.discover()
   assert.ok(guest.log.bits & clues.receipt)
   assert.equal(guest.bag.receipt, false)
   assert.equal(guest.bag.roubles, 0)
@@ -219,7 +223,11 @@ test('a receipt and a notebook copy from different walkers unlock a shared route
   const notebook = summitPlay({ s: guest.s, bag: guest.bag, player: { surface: () => 0 } })
   assert.ok(notebook.sign(notebook.target().id))
   assert.equal(stamp(guest), false)
-  guest.gate.discover(clues.copy)
+  assert.ok(guest.bag.takePaper('summitCopy'))
+  guest.discover()
+  assert.ok(!knowsRoute(host.log.bits))
+  assert.ok(readPaper('summitCopy', guest.bag, 2))
+  guest.discover()
   assert.ok(knowsRoute(host.log.bits))
   assert.equal(host.log.bits, guest.log.bits)
 

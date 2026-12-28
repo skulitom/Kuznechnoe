@@ -490,8 +490,9 @@ the insert. Leave all three comparisons optional, including for **One passenger*
 
 ### Number 24
 
-**Playable, optional.** The night receipt lists one passenger. Where they should have
-signed, the clerk has drawn a chair. Turn the sheet over. Twenty-three exercise books,
+**Playable, optional.** The night receipt names the item you posted and the two bins
+you used. Check the passenger count. One. Where they should have signed, the clerk
+has drawn a chair. Turn the sheet over. Twenty-three exercise books,
 four dents in an empty place and a picture of the school. Hold it to the light.
 
 The map picks up two broken lines in the same ink. On the back of the receipt,
@@ -517,7 +518,7 @@ Someone who has signed before can leave that line alone. Choose **Take seat 24**
 to arrive on the slope above Rovnoye. The last sixty metres are yours to walk.
 Next time the chair is already in place. Nobody has used up the ticket.
 
-Once a friend has found the receipt, anyone wearing an insert can lay the plan
+Once a friend has read the receipt, anyone wearing an insert can lay the plan
 on the notebook. They each move their own chair, sign for themselves and choose
 when to go. Only the owner of a receipt has its drawing to follow on the map.
 
@@ -551,11 +552,15 @@ is needed to keep a drawing. Everyone can make one.
 **Playable. What did they weigh?** The first proof is a piece of stone the players have damaged
 themselves. Give them time to notice what the morning repaired.
 
-1. Collect an overnight parcel away from its sender. Keep the receipt. Unfold the insert in the
-   cliff summit notebook. The two clues work in either order. The recorder can supply bearings.
-   It is possible to find the cairn without it.
+1. Collect an overnight parcel away from its sender. Read the receipt. The little green instrument
+   and the striped poles are drawn on the front. The school route is on the reverse. Read the
+   blue copy from the cliff summit notebook. Either sheet can come first. The crew gets each lead
+   when someone opens that sheet, even if two different people do the reading. An unopened sheet
+   stays in its owner's folder through dawn. The recorder can supply bearings. It is possible to
+   find the cairn without it.
 2. Sign a summit notebook. A ₽2,500 stamp bought at a working bin makes that summit a permanent
-   return stop. The person who opens the green work-order box at Rovnoye needs a stamp. Take the
+   return stop. Look at the punched ticket. The bin prints the same transfer sketch, a green box
+   opposite yellow post 01. The person who opens the green work-order box at Rovnoye needs a stamp. Take the
    order and inspect it to share the route with the crew. Follow the yellow posts west to Bench 7.
    The transfer bearing follows the exposed benches from the recorder. A straight line across the
    pit ends below a ledge. Coming the other way from the scales, the meter bearing counts the
@@ -566,9 +571,10 @@ themselves. Give them time to notice what the morning repaired.
 4. Go back on foot or inspect the return fax, tear off the 7–20 ticket and board at a lid to return to
    the scales. The granite is whole. The strip of paper still has yesterday's lower reading.
    Everyone can take a rubbing. A personal stamp and a rubbing put the scales on the map.
-5. Align the strips at the duty meter in the old substation. The same pulse leaves the quarry at
-   **23:59:59** and arrives in town at **06:00**. Its return address carries the same mark as the first envelope.
-   At home take the waybill and inspect it. The quantity shipped is **−18 hours**. The quantity
+5. Read the old substation's stamp on the scale strip. Align the strips at its duty meter. The same pulse leaves the quarry at
+   **23:59:59** and arrives in town at **06:00**. The new strip bears the home printer stamp
+   and the first envelope mark. The phone only suggests the meter and printer after the respective
+   readings. Someone who recognises either machine can go straight there. At home take the waybill and inspect it. The quantity shipped is **−18 hours**. The quantity
    received is **+1 Tuesday**.
 6. Turn the waybill over. Inspect the physical markings on the map, Forecast and watch.
    Rotate each item, zoom to at least 1.5× and take a rubbing. Fit the three tracings to the pins

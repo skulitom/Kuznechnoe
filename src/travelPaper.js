@@ -44,9 +44,19 @@ const chair = () => `<g transform="rotate(-7 170 155)" color="${red}">
   <circle cx="170" cy="155" r="60" fill="none" stroke="currentColor" stroke-dasharray="4 3"/>
   ${place(seat, 106, 100, 98)}</g>`
 
-function receipt() {
-  return sheet(tr('Ночная смена', 'Night shift'), chair() +
-    text(259, tr('Посылок 1 · Пассажиров 1', 'Parcels 1 · Passengers 1')) +
+function receipt(bag, bins) {
+  // The consignment is ordinary. The extra passenger belongs to that
+  // particular trip, even if the player has since emptied the bag.
+  const run = bag.postmarks?.night
+  const cargo = run && titleOf(run.id)
+  const docket = !run ? '' : text(238, cargo, Math.min(16, 445 / cargo.length), green) +
+    text(117, '23:59', 16, blue, 56) + text(117, '06:00', 16, blue, 284) +
+    text(198, '№' + binNumber(bins, run.source), 16, blue, 56) +
+    text(198, '№' + binNumber(bins, run.dest), 16, blue, 284) +
+    claimStamp(bag.claim?.mark, 56, 152, .61) +
+    `<path d="M249 153h54m-9-8 9 8-9 8" stroke="${blue}" fill="none" stroke-width="2.5"/>`
+  return sheet(tr('Ночная смена', 'Night shift'), chair() + docket +
+    text(265, tr('Посылок 1 · Пассажиров 1', 'Parcels 1 · Passengers 1')) +
     place(ridgeSketch(), 285, 300, 89) + folio())
 }
 
@@ -164,7 +174,7 @@ function post(bag, bins) {
 export function travelPaper(id, s, bag, bins = []) {
   switch (id) {
     case 'receipt': return {
-      front: receipt(),
+      front: receipt(bag, bins),
       back: sheet(className(), classRunDrawing() + folio(), '#f5efdb'),
     }
     case 'postmarks': return post(bag, bins)

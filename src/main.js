@@ -2945,7 +2945,6 @@ function openCollection(bin, paid, reserved) {
         return fail(tr('Проверь место в сумке. Отправление осталось в баке.', 'Check your bag space. The bin still has your parcel.'))
     } else return
     const early = flash || id && !nightOnly && expressAvailable(s, bag) && bag.expedite(s.overnight.gear)
-    if (!hadSlip && bag.receipt) friends.discover(clues.receipt)
     ambience.forage('clunk', bin)
     friends.moved(true)
     dirty = true
@@ -3680,7 +3679,6 @@ function writeNotebook(by) {
     held.querySelector('[data-carbon]').onclick = () => {
       if (!canRead() || !bag.neural) return
       if (!receivePaper('summitCopy', ground(top, .6))) return
-      friends.discover(clues.copy)
       modal.close()
     }
   }

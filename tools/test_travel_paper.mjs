@@ -57,7 +57,10 @@ test('a carried receipt, pass, luggage tag and freight tag keep independent life
     assert.match(front, /^<svg /)
     assert.doesNotMatch(front, /button|data-freight-ride|data-return|data-stamp=/)
   }
-  assert.match(travelPaper('receipt', {}, bag).front, /096°/)
+  const slip = travelPaper('receipt', {}, bag, bins).front
+  assert.match(slip, /096°/)
+  assert.match(slip, /№026[^]*№009/)
+  assert.match(slip, /Алёнка|Алёнк|Аленка/)
   assert.match(travelPaper('summitPass', {}, bag).front, /1 \/ 12/)
   assert.match(travelPaper('freight', {}, bag, bins).front, /026/)
   assert.deepEqual(bag.state(), before)

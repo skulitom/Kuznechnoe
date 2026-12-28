@@ -121,6 +121,7 @@ dialog.glass.quarryWorks {
 .worksPage p[role=status] { color: #ffcdaf }
 .worksPage [data-works=meter] [data-operate] { border: 1px solid #b6d2bd70 }
 .stampDesk .transferNote { color: #ffdf9c }
+.stampDesk .transferNote svg { display: block; width: min(100%, 218px); margin: 5px auto 0; color: #e1eee9 }
 .shiftStub {
   margin: -7px 0 13px;
   border-top: 1px dashed #a66742;

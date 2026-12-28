@@ -51,6 +51,8 @@ def arrival(p):
 
 def exercise(p):
     collect_overnight(p)
+    p.locator('#questList').filter(has_text='Examine the night receipt').wait_for(state='attached')
+    assert 'departure point' not in p.text_content('#questList')
     inspect_paper(p, 'receipt', 'Passengers 1', '096°')
     today(p)
     slip(p, '096°')
@@ -61,6 +63,8 @@ def exercise(p):
     take(p, 'open the tin')
     assert 'Take a copy' in p.inner_text('[data-carbon]')
     p.click('[data-carbon]')
+    p.locator('#questList').filter(has_text='Examine the insert from the tin').wait_for(state='attached')
+    assert 'Sign the notebook' not in p.text_content('#questList')
     inspect_paper(p, 'summitCopy', 'Carbon copy')
     take(p, 'open the tin')
     assert 'Hold your copy' in p.inner_text('[data-carbon]')
@@ -78,6 +82,7 @@ def exercise(p):
     assert '2,500 ₽' in p.inner_text('[data-stamp="cliff"]')
     p.click('[data-stamp="cliff"]')
     assert 'Cliff beyond the quarry' in p.text_content('.routePaid')
+    assert '257°' in p.text_content('.stampDesk .transferNote')
     until(p, 's.phone.roubles===25')
     assert not p.locator('[data-stamp="cliff"]').count()
     p.click('#dismiss')

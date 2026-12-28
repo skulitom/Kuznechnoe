@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { ownKey, play } from '../src/gameMode.js'
 import { comparisonId } from '../src/loopIds.js'
+import { discoveryList } from '../src/fieldNotes.js'
+import { clues, dayPlan, knowsRoute, questBits } from '../src/questTracker.js'
 import { readPaper } from '../src/paperReading.js'
 import { pocket } from '../src/pocket.js'
 
@@ -22,6 +24,35 @@ function file(seed = {}) {
   }
   return { storage, load: () => pocket(undefined, () => storage, null) }
 }
+
+test('a closed or unsaved receipt cannot tell the crew the route, in either reading order', () => {
+  const s = { x: 1188, z: 114, watch: { day: 3 } }
+  const gear = { ...linked, delivered: true, receipt: true, papers: ['summitCopy'],
+    postmarks: { night: { id: 'alenka', source: '100,200', dest: '300,400' } } }
+  const bits = bag => questBits(s, bag)
+  const pages = bag => dayPlan(bits(bag), s, bag, Infinity).map(row => row.paper).filter(Boolean)
+  const seen = bag => discoveryList(s, bag).flatMap(p => p.notes.map(note => note.id)).includes('receipt')
+  for (const id of ['receipt', 'summitCopy']) {
+    const { load, storage } = file(gear), bag = load()
+    const other = id === 'receipt' ? 'summitCopy' : 'receipt'
+    assert.deepEqual(pages(bag), ['summitCopy', 'receipt'])
+    assert.ok(!seen(bag))
+    storage.full = true
+    assert.ok(!readPaper(id, bag, 3))
+    assert.equal(bits(bag) & (clues.receipt | clues.copy), 0)
+    storage.full = false
+    assert.ok(readPaper(id, bag, 3))
+    assert.equal(seen(bag), id === 'receipt')
+    assert.deepEqual(pages(bag), [other])
+    bag.nextDay()
+    const next = load()
+    assert.deepEqual(pages(next), [other])
+    assert.ok(!knowsRoute(bits(next)))
+    assert.ok(readPaper(other, next, 4))
+    assert.ok(knowsRoute(bits(load())) && seen(load()))
+    assert.ok(!next.paperSeen('receipt', true))
+  }
+})
 
 test('older saves have no read marks and each actual face only needs one write', () => {
   const { load, storage } = file({ ...linked, weighbill: 3, tracings: ['karta', 'pogoda', 'watch'],

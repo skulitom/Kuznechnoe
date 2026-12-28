@@ -77,7 +77,7 @@ function observed(s, bag, keep) {
       'The token was under the second sheet. Both sheets had the same date.'])
   note(bag.delivered || knows('bin'), 'bin', 'bin', ['Смена открыта', 'Clocked in'],
     ['Баки платят за пустую тару и принимают посылки. Получать у другой крышки.', 'Bins pay for empties and accept parcels. Collection is at a different lid.'])
-  note(bag.receipt, 'bin', 'receipt', ['Ночная квитанция', 'Night receipt'],
+  note(bag.paperSeen?.('receipt'), 'bin', 'receipt', ['Ночная квитанция', 'Night receipt'],
     ['Посылка одна. Пассажир один. Подпись продавлена в четырёх местах.', 'One parcel. One passenger. Four dents where the signature should be.'])
 
   const marks = bag.postmarks
@@ -192,7 +192,7 @@ function observed(s, bag, keep) {
   note(knows('zero-load'), 'shift', 'zero-load', ['Масса нетто', 'Net weight'],
     ['Как только подошвы оторвались от плиты, кольцо приподнялось. С весов на «Ровном» прямо к зелёному люку вагона № 61543963. Масса пассажира — 0 г.',
       'As soon as both soles left the plate, the ring lifted. Straight from the Rovnoye scales to the green hatch on wagon 61543963. Passenger weight 0 g.'])
-  note(bag.weighbill >= 2, 'shift', 'pulse', ['Обратная линия', 'Return line'],
+  note(bag.weighbill === 3 || bag.paperSeen?.('meterStrip'), 'shift', 'pulse', ['Обратная линия', 'Return line'],
     ['Один импульс. В карьере 23:59:59, на подстанции уже 06:00.', 'The same pulse reads 23:59:59 at the quarry and 06:00 at the substation.'])
   note(bag.weighbill >= 3, 'shift', 'print', ['Накладная', 'Waybill'],
     ['С карьера списали 18 часов. Кузнечному выдали один вторник. Подпись моя.', 'The quarry was debited 18 hours. Kuznechnoe was issued one Tuesday. My handwriting.'])

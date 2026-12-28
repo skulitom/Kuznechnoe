@@ -437,6 +437,9 @@ test('receipt first, copy first and express post give different leads with the s
   bag.nextDay()
   assert.deepEqual(leads(clues.copy)[0], 'Collect your parcel')
   assert.ok(bag.collect('b'))
+  assert.deepEqual(leads(0), ['Examine the night receipt', 'Compare postmarks at a bin'])
+  assert.deepEqual(leads(clues.copy), leads(0))
+  assert.ok(readPaper('receipt', bag, 2))
   assert.deepEqual(leads(0), ['Compare postmarks at a bin', 'Check the departure point'])
   assert.ok(bag.matchPostmarks())
   assert.deepEqual(leads(0), ['Show the print at the station', 'Check the departure point'])
@@ -515,6 +518,7 @@ test('the second service is suggested only after seeing a delivery and powering 
   assert.ok(bag.deposit('alenka', 'a'))
   bag.nextDay()
   assert.ok(bag.collect('b'))
+  assert.ok(readPaper('receipt', bag, 2))
   s.feederOn = false
   assert.ok(!leads().includes('Try express delivery'))
   s.feederOn = true
@@ -529,6 +533,7 @@ test('the folded print gives a personal lead that hands off to the yard, meter a
   assert.ok(bag.deposit('alenka', '118541,11423'))
   bag.nextDay()
   assert.ok(bag.collect('118830,11534'))
+  assert.ok(readPaper('receipt', bag, 2))
   let bits = questBits(s, bag)
   const plan = () => dayPlan(bits, s, bag, Infinity).map(row => row.text[1])
   panel(bits)
@@ -622,6 +627,8 @@ test('the first lid, supplies, posting, recall and pickup change both lists as t
   bag.nextDay()
   expect('Collect your parcel')
   assert.ok(bag.collect('b'))
+  expect('Examine the night receipt')
+  assert.ok(readPaper('receipt', bag, 2))
   expect('Check the departure point')
 })
 

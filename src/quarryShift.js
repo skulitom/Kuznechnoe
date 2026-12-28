@@ -2,7 +2,7 @@ import { worksGesture } from './worksGesture.js'
 import { story } from './gameMode.js'
 import { tr } from './language.js'
 import { dispatchPoint, scalePoint, trail } from './quarryPath.js'
-import { benchFare, clues, quarryStage } from './questTracker.js'
+import { benchFare, clues, quarryStage, unreadShift } from './questTracker.js'
 import { reverseTab } from './shiftCarbon.js'
 import { rimApproach } from './haulRoute.js'
 import { dutyApproach } from './dutyRoute.js'
@@ -62,7 +62,7 @@ export function nextPost(s) {
 
 export function shiftRecord(s, bag, bearingTo) {
   const bits = s.discoveries, stage = quarryStage(bits, bag)
-  if (!s.watch || !stage) return ''
+  if (!s.watch || !stage || unreadShift(stage, bag)) return ''
   let at, title, text
   if (stage === 'rim') {
     const way = rimApproach(s)

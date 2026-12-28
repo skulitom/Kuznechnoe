@@ -166,6 +166,8 @@ test('the next bearing advances around the lip without pointing back midway betw
   assert.match(expect(morning, { x: 1200, z: 100 }, dispatchPoint), /waypoint/)
   assert.match(expect(morning, scalePoint, scalePoint), /waypoint/)
   bag.fileWeighing()
+  assert.equal(expect(read, scalePoint), '')
+  assert.ok(readPaper('rubbing', bag, 3))
   assert.match(expect(read, scalePoint, trail.at(-2)), /waypoint/)
   assert.match(expect(read, { x: 458, z: -104.4 }, feederAt), /waypoint/)
 })

@@ -44,7 +44,10 @@ export function questBits(s, bag) {
   const visits = bag.visits, devices = bag.noted.devices, level = bag.dial
   let bits = 0
   if (bag.issued) bits |= issued
-  if (bag.receipt) bits |= clues.receipt
+  // A sheet in a closed folder hasn't told anyone where it came from.
+  // Older walks already had the route before the post office kept postmarks.
+  if (bag.receipt && (!bag.postmarks?.night || bag.paperSeen('receipt'))) bits |= clues.receipt
+  if (bag.paperSeen?.('summitCopy')) bits |= clues.copy
   if (visits?.met) bits |= met
   if (visits?.tea) bits |= tea
   if (visits?.mark) bits |= mark
@@ -93,7 +96,7 @@ const notes = {
   [clues.call]: ['Прочитать записку у ящиков', 'Read the note by the mailboxes'],
   [clues.shift]: ['Изучить рисунок в дежурке', 'Study the duty room sketch'],
   [clues.ice]: ['Изучить рисунок у ворот', 'Study the gate sketch'],
-  [clues.receipt]: ['Получить ночную квитанцию', 'Collect the night receipt'],
+  [clues.receipt]: ['Осмотреть ночную квитанцию', 'Examine the night receipt'],
   [clues.copy]: ['Прочитать второй экземпляр', 'Read the carbon copy'],
   [clues.dispatch]: ['Прочитать наряд', 'Read the shift order'],
   [clues.left]: ['Сколоть левый край', 'Chip the left edge'],
@@ -164,25 +167,50 @@ export function benchFare(bits, bag) {
       bag.benchTicket !== 'used') return bag.benchTicket || 'tray'
 }
 
+// Only the lead waits for a reading. Someone who recognises a place can
+// walk there and use the apparatus without first opening the phone.
+export function unreadShift(stage, bag) {
+  if (stage === 'rim' && bag.hasPaper?.('workOrder')) return 'workOrder'
+  if (stage === 'printer' && bag.hasPaper?.('waybill')) return 'waybill'
+  const id = stage === 'meter' ? 'rubbing' : stage === 'printer' ? 'meterStrip' : null
+  if (id && bag.hasPaper?.(id) && !bag.paperSeen(id)) return id
+}
+
+const unreadPapers = {
+  receipt: [['Осмотреть ночную квитанцию', 'Examine the night receipt'],
+    ['Из бака вместе с посылкой вылезла длинная квитанция. Что там насчитали?',
+      'A very long receipt came out with my parcel. What did they charge me for?']],
+  summitCopy: [['Рассмотреть вкладыш из жестянки', 'Examine the insert from the tin'],
+    ['Между страницами лежала синяя копия. На пальцах осталась краска.',
+      'A carbon copy between the pages. I’ve got blue ink on my fingers.']],
+  workOrder: [['Осмотреть наряд', 'Inspect the work order'],
+    ['На бланке из ящика печать карьера.', 'The form from the box carries the quarry seal.']],
+  rubbing: [['Рассмотреть ленту с весов', 'Examine the scale strip'],
+    ['Камень цел. А на бумаге остался вчерашний вес.', 'The stone is whole. The paper still has yesterday’s weight.']],
+  meterStrip: [['Рассмотреть ленту счётчика', 'Examine the meter strip'],
+    ['Как только линии совпали, счётчик выдал вторую ленту.', 'As soon as the lines met, the meter spat out a second strip.']],
+  waybill: [['Осмотреть накладную', 'Inspect the waybill'],
+    ['И опять синяя копия.', 'More blue carbon.']],
+}
+
 const workOrders = {
   rim: [['Проверить пересадку', 'Check the transfer'],
-    ['На обороте билета указан край карьера «Ровное». Ищи зелёный ящик у каменной пирамидки.',
-      'The ticket lists a transfer at the rim of Rovnoye quarry. Look for the green box beside the cairn.']],
+    ['Под остановками на билете — пересадка на «Ровном». Зелёный ящик и жёлтый столбик с номером 01.',
+      'Below the stops on the pass there’s a transfer at Rovnoye. A green box and a yellow post marked 01.']],
   down: [['Спуститься к весовой', 'Find the scales'],
     ['По наряду спуск начинается на западе. Следуй вдоль жёлтых столбиков. На весах лежит контрольная проба.',
       'The shift order sends you west first. Follow the yellow posts down to the test block on the scales.']],
   wait: [['Оставить пробу до утра', 'Leave the sample overnight'],
-    ['Камень взвешен. Сравни показания после сна или полуночи. Перевод стрелок смену не закроет.',
-      'The scales have your reading. Compare after sleep or midnight. Moving the hands won’t end the shift.']],
+    ['Зажим опечатан до шести. Утром можно будет сравнить вес.', 'The clamp is sealed until six. I can compare the weight in the morning.']],
   collect: [['Сверить вес', 'Check the weight'],
     ['Смена кончилась. Возьми оттиск ленты на весовой. От края карьера иди по жёлтым столбикам.',
       'The shift is over. Copy the strip at the scales. Follow the yellow posts from the quarry rim.']],
   meter: [['Сопоставить две ленты', 'Match the two strips'],
-    ['На ленте указан счётчик обратной линии. Он напротив телефона в дежурке старой подстанции.',
-      'The strip names the return meter opposite the telephone in the old substation’s duty room.']],
+    ['На оттиске с весов штамп старой подстанции. В дежурке есть счётчик с такой же лентой.',
+      'The old substation stamped the scale strip. There’s a meter in the duty room that takes the same paper.']],
   printer: [['Проверить принтер дома', 'Check the printer at home'],
-    ['На обеих лентах один получатель. Принтер на столе у дивана, где ты просыпаешься.',
-      'Both strips name the same recipient. The printer beside the sofa bed where you wake up.']],
+    ['На второй ленте под знаком принтера — моя метка с конверта.',
+      'Under the printer stamp on the second strip I found my envelope mark.']],
 }
 
 function canPost(s, bag) {
@@ -273,6 +301,10 @@ export function dayPlan(bits, s, bag, limit = 2) {
   const needFelt = bag ? current(room) && !bag.fitted('felt') : false
   function add(task, after, detail, text = notes[task]) {
     leads.set(task, { task, after, text, detail })
+  }
+  function examine(task, paper) {
+    const [text, detail] = unreadPapers[paper]
+    leads.set(task, { task, after: 0, text, detail, paper })
   }
   // Place can rank known leads. Only an interaction can supply a new one.
   // Routes can be shared. Conversations with Grandma are personal.
@@ -461,7 +493,7 @@ export function dayPlan(bits, s, bag, limit = 2) {
   // A friend's receipt opens the route, but this walker's first parcel
   // still needs its own lid, dispatch and collection.
   const firstPost = !bag?.delivered && !bag?.receipt && (s?.sharedJournal || !current(clues.receipt))
-  const needReceipt = current(clues.copy) && !current(clues.receipt)
+  const needReceipt = current(clues.copy) && !current(clues.receipt) && !bag?.receipt
   const unmarked = proofs && unmarkedMail(bag, proofs)
   const store = !firstPost && canStore(s, bag)
   if (current(issued) && bag?.neural && (firstPost || needReceipt || unmarked && bag.knows('bin')) && !bag.parcel && !store) {
@@ -499,10 +531,10 @@ export function dayPlan(bits, s, bag, limit = 2) {
     const after = { down: clues.dispatch, wait: notch, collect: notch, meter: clues.weighed }[stage]
     if (close || bag.stampCount && (stage === 'collect' || stage !== 'wait' && area !== 'flat' && !station)) order.unshift('quarry')
     else order.push('quarry')
-    if (stage === 'printer' && bag.hasPaper?.('waybill')) {
-      add('quarry', 0, ['Синяя копия.', 'Blue carbon.'], ['Осмотреть накладную', 'Inspect the waybill'])
-    } else if (stage === 'rim' && bag.hasPaper?.('workOrder')) {
-      add('quarry', 0, ['Печать карьера.', 'Quarry seal.'], ['Осмотреть наряд', 'Inspect the work order'])
+    const paper = unreadShift(stage, bag)
+    if (paper) examine('quarry', paper)
+    else if (stage === 'printer' && !bag.claim?.mark) {
+      add('quarry', 0, ['На второй ленте штамп «На дом · факс».', 'The second strip is stamped “Home printer”.'], text)
     } else if (riding) {
       add('quarry', 0, ['На талоне вместо адреса отправителя — весовая. На месте кассы нарисован бак.',
         'The sender’s address is the quarry scales. The ticket office looks suspiciously like a bin.'],
@@ -580,6 +612,16 @@ export function dayPlan(bits, s, bag, limit = 2) {
     add('railway', 0, train.detail, train.text)
     order.unshift('railway')
   }
+  if (bag?.receipt && !current(clues.receipt)) {
+    examine('receipt', 'receipt')
+    order.unshift('receipt')
+  }
+  if (!current(clues.copy) && bag?.hasPaper?.('summitCopy')) {
+    if (leads.get(survey)?.after === clues.receipt) leads.delete(survey)
+    leads.delete(clues.copy)
+    examine('insert', 'summitCopy')
+    order.unshift('insert')
+  }
   const press = pressLead(s, bag)
   if (press) {
     const [id, text, detail] = press
@@ -614,6 +656,7 @@ export function dayContext(s, bag) {
     bag.knows('blank-press'), bag.knows('day-press') && bag.revision, s.roomProof?.cue, s.roomProof?.stamps, s.roomProof?.filed,
     s.watch?.day, bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.benchTicket, bag.knows('roll-back'), bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
     bag.hasPaper?.('waybill'), bag.hasPaper?.('workOrder'), bag.hasPaper?.('duplicate'), bag.hasPaper?.('reply'),
+    bag.hasPaper?.('summitCopy'), bag.paperSeen?.('rubbing'), bag.paperSeen?.('meterStrip'),
     bag.claimStage === 'copy' && bag.paperSeen?.('duplicate', true), bag.needsFax, bag.hasPaper?.('fax'), bag.hasPaper?.('envelope'),
     bag.claimStage, bag.knows('post-line'), bag.tokenOpen, bag.railway, bag.matched, bag.bay, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.receipt, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.knows('hook-knot'), bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, s.partForecast?.id, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),

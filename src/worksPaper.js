@@ -1,5 +1,6 @@
 import { ticketDrawing } from './benchTicket.js'
 import { copyLandscape } from './carbonStop.js'
+import { claimStamp } from './claimPaper.js'
 import { food } from './foodPlan.js'
 import { punchOrder } from './imprintPlan.js'
 import { tr } from './language.js'
@@ -183,12 +184,14 @@ export function worksPaper(id, s, bag, bins) {
     case 'rubbing': return {
       front: sheet(id, row(133, '23:59 · ' + mark(bits), mass(bits)) + trace(bits) +
         row(294, '06:00', mass(0)) + row(324, tr('Открывали', 'Opened'), '0 ×') +
-        stamp(tr('Счётчик дежурки', 'Duty room meter'), 384, blue)),
+        text(170, 354, tr('Старая подстанция', 'Old substation'), 16, 'middle', rust) +
+        stamp(tr('Счётчик дежурки', 'Duty room meter'), 394, blue)),
       back: sheet(id, netWeight(), '#ebe0c2'),
     }
     case 'meterStrip': return face(row(133, tr('Весовая ', 'Scales ') + mark(bits), '23:59:59') +
       trace(bits, true) + row(298, tr('Подстанция', 'Substation'), '06:00:00') +
-      stamp(tr('На дом · факс', 'Home printer')))
+      stamp(tr('На дом · факс', 'Home printer'), 348) +
+      claimStamp(bag.claim?.mark, 287, 382, .77) + signature(bag))
     case 'waybill': return waybill(bits, bag)
     case 'counterfoil': return {
       front: sheet(id, row(133, tr('Клеть №7', 'Cage 7'), '23:59:59') +

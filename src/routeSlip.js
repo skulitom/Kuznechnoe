@@ -174,8 +174,7 @@ export function stampDesk(s, bag, paid) {
     ${punches(bag)}
     <p>${message}</p>
     ${stamped.length && !(s.discoveries & clues.dispatch) ? '<p class="transferNote">' +
-      tr('Пересадка · Край карьера «Ровное». Наряды у каменной пирамидки.',
-        'Transfer · Rim of Rovnoye quarry. Shift orders beside the cairn.') + '</p>' : ''}
+      tr('Пересадка · Край карьера «Ровное».', 'Transfer · Rim of Rovnoye quarry.') + transferSketch() + '</p>' : ''}
     ${available.map(id => id === paid
       ? `<div class="routePaid" role="status"><span>${tr(...topOf(id).name)} · −${money(stampPrice)}</span><strong>${tr('Пробито', 'Punched')}</strong></div>`
       : `<button type="button" data-stamp="${id}" ${bag.roubles < stampPrice ? 'disabled' : ''}>

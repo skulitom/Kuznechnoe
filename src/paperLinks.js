@@ -5,7 +5,7 @@ import { paperNames } from './paperPlan.js'
 const observations = {
   slip: 'fax', addressed: 'fax', tuned: 'duplicate', duplicate: 'duplicate', fold: 'reply',
   'post-night': 'postmarks', 'post-line': 'postmarks', 'post-express': 'postmarks', 'post-match': 'postmarks',
-  luggage: 'luggageTag', freight: 'freight', 'class-seat': 'receipt', summit: 'summitPass', 'carbon-copy': 'carbonCopy',
+  luggage: 'luggageTag', freight: 'freight', receipt: 'receipt', 'class-seat': 'receipt', summit: 'summitPass', 'carbon-copy': 'carbonCopy',
   dispatch: 'workOrder', rock: 'rubbing', 'zero-load': 'rubbing', pulse: 'meterStrip', print: 'waybill', 'roll-back': 'waybill',
   counterfoil: 'counterfoil', outbound: 'railTicket', return: 'railTicket', rail: 'railTicket',
   'carbon-echo': 'impressions', 'carbon-station': 'impressions', 'carbon-scales': 'impressions',
@@ -24,7 +24,7 @@ export function leadSheet(task, bag) {
     if (stage === 'posted' || stage === 'copy' || stage === 'tuned') return 'duplicate'
     if (stage === 'pending' || stage === 'return') return bag.hasPaper?.('reply') ? 'reply' : bag.hasPaper?.('fax') ? 'fax' : 'duplicate'
   }
-  if (task === 'quarry') return ['waybill', 'meterStrip', 'rubbing', 'workOrder', 'benchTicket'].find(id => bag.hasPaper?.(id))
+  if (task === 'quarry') return ['waybill', 'meterStrip', 'rubbing', 'workOrder', 'benchTicket', 'summitPass'].find(id => bag.hasPaper?.(id))
   if (task === 'imprint') return 'waybill'
   if (task === 'railway') return 'railTicket'
   if (task === 'post-line' || task === 'post') return 'postmarks'
