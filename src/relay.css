@@ -75,7 +75,8 @@ dialog.glass.relay { width: min(94vw, 434px); padding: clamp(15px, 4vw, 26px) }
 .relayPanel [data-charge-light] svg { width: 46px; display: block; margin: auto }
 .relayPanel button[data-charge-light] { background: #ffe5a8; color: #403b2b; line-height: 1.1 }
 .relayPanel [data-charge-light]:disabled { opacity: 1; background: #c3e7d7; cursor: default }
-.relayPanel[data-charged] .relayRay { fill: #fff }
+.relayPanel:not([data-charged]) [data-charge-light] .flashStamp,
+.relayPanel[data-charged] [data-charge-light] svg:first-child { display: none }
 .relayPanel [hidden] { display: none }
 .relayPanel [data-charge-light]:not([hidden]) { display: block }
 .relayCard {

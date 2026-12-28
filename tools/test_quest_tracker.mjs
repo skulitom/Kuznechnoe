@@ -334,6 +334,9 @@ test('home, roadside and yard give local leads from the same discoveries', t => 
 
 test('a local fitting and an active bin both need a real supply in hand', t => {
   const bag = registered(t)
+  bag.buyFood('alenka')
+  bag.nextDay()
+  assert.ok(bag.knows('carry-loss'))
   bag.takeDial(0)
   const bits = questBits({}, bag)
   const s = { x: 462, z: -107, watch: { late: false }, overnight: { limit: 0, gear: true } }
@@ -762,6 +765,23 @@ test('a late start and a shared carbon copy cannot skip a personal visit to the 
   assert.deepEqual(active(), ['Check the morning post'])
   bag.nextDay()
   assert.deepEqual(active(), ['Collect your parcel'])
+})
+
+test('collecting an express parcel before my first night cannot predict an empty pocket', t => {
+  const s = { x: 1188, z: 115, watch: { late: true }, overnight: { gear: true, limit: 1 } }
+  const bag = walk(t, { neural: true, issued: true, food: { alenka: 2 } })
+  const reminder = () => dayPlan(questBits(s, bag), s, bag, Infinity).find(row => row.task === 'store')
+  assert.ok(bag.learn('bin') && bag.deposit('alenka', 'a') && bag.expedite())
+  assert.ok(bag.collect('b') && bag.delivered && !bag.receipt)
+  assert.equal(reminder(), undefined)
+  bag.nextDay()
+  assert.ok(bag.knows('carry-loss') && !bag.portions('alenka'))
+  assert.equal(reminder(), undefined)
+  bag.buyFood('alenka')
+  assert.match(reminder().detail[1], /my pockets.*23:59/)
+  assert.equal(reminder().after, 0)
+  s.watch.late = false
+  assert.equal(reminder(), undefined)
 })
 
 test('a crew receipt opens the quarry without skipping my first lid, parcel or pickup', t => {

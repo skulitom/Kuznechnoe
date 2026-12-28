@@ -453,7 +453,9 @@ the post after a personal look under an active lid.
   in the same order as the instrument. A luggage tag adds a suitcase. Show only available slots.
   Anyone who opens the lid can notice the clock. To recognise it from the Forecast, a walker
   also needs their own look at the instrument. Save the line about one bin and many openings
-  for someone who has actually received a parcel. Money and recorded discoveries survive separately.
+  for someone who has actually received a parcel. Only a walker who has both collected a parcel
+  and lost something from a pocket can make the connection at closing time.
+  Money and recorded discoveries survive separately.
 - **For money.** Look down. A bottle and a tin beside the steps. Two cartons, a bottle and
   another tin across the square. These are the same packages that were lying there yesterday.
   Each player can pick them up, even on their first walk. Keep a part for a project, or take
@@ -468,9 +470,18 @@ the post after a personal look under an active lid.
   per day for eligible cargo. Compare its postmark with an overnight one. The two services are
   useful for more than storage.
 
+**A pocketful of current.** Look under any working lid. A red lightning bolt in a circle,
+an envelope beside it. Hold the flashlight up to the live meter. The beam comes back
+with the same two marks. Check the glass in Inspect. Two people can take the experiment
+home. Sleep with one light clipped on and the other in a pocket, both inserts in place.
+Both lights are there at six. Only one has the stamp. With the line down, try the marked
+light under the lid. Watch the glass after the parcel leaves. Anyone who spent the charge
+before bed has yet to try the experiment.
+
 [Morning inventory and receipts](../src/pocket.js) · [The 06:00 list](../src/daySheet.js) ·
 [Pack differently](../tools/test_crew_manifest.py) · [What the wearer can infer](../tools/test_morning_manifest.mjs) · [Slots](../src/wornTools.js) ·
-[Street finds](../tools/test_street_packs.mjs) · [Lids](../src/toss.js) · [Return line](../src/feeder.js) · [Map stops](../src/returnVisit.js)
+[Street finds](../tools/test_street_packs.mjs) · [Lids](../src/toss.js) · [Return line](../src/feeder.js) ·
+[Flash post](../tools/test_flash_post.mjs) · [From the meter to a lid](../tools/test_feeder.py) · [Map stops](../src/returnVisit.js)
 
 ### What Grandma recognises
 

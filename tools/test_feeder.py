@@ -31,12 +31,18 @@ def exercise(p):
     p.wait_for_selector('.relayPanel[data-live]')
     assert p.locator('.relayCard [data-on]').count() == 2
     assert p.locator('[data-charge-light]').is_enabled()
+    assert not p.locator('[data-charge-light] .flashStamp').is_visible()
     assert not p.locator('[data-reserve]').is_visible()
     p.click('[data-charge-light]')
     until(p, 's.phone.flashCell')
     assert p.locator('[data-charge-light]').is_disabled()
     assert 'Your express run is complete' in p.inner_text('[data-reading]')
-    assert 'Morning reserve' in p.inner_text('[data-reserve]')
+    stamp = p.locator('[data-charge-light] .flashStamp')
+    assert stamp.is_visible()
+    seal = stamp.get_attribute('aria-label')
+    assert 'lightning bolt' in seal and 'envelope' in seal
+    assert 'red lightning bolt' in p.inner_text('[data-reserve]')
+    assert 'morning' not in p.inner_text('[data-reserve]').lower()
     p.click('#dismiss')
     take(p, 'check return line')
     p.wait_for_selector('.relayPanel[data-live][data-charged]')
@@ -58,6 +64,7 @@ def exercise(p):
     until(p, "s.phone.held==='receipt'")
     stow_paper(p)
     open_bin(p)
+    assert p.locator('.collectionStamp .flashStamp').get_attribute('aria-label') == seal
     flash = p.locator('.binSort input[value=flash]')
     assert not flash.is_checked()
     flash.check()

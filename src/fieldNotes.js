@@ -166,8 +166,14 @@ function observed(s, bag, keep) {
     ['В кассе на самоваре проступило 06:01. От света фонарика вскипела вода. Сахар поднялся над блюдцем. Кажется, ему тоже пора в дорогу.',
       'At the ticket window the stamp changed to 06:01. A flashlight boiled the water. The sugar cube lifted off its saucer. It must have a train to catch.'])
   note(knows('flash-cell'), 'light', 'flash-cell', ['Минус один', 'Minus one'],
-    ['У счётчика луч ушёл обратно в фонарь. На стекле проступил штамп срочной почты. Под прищепкой заряд доживает до утра.',
-      'The meter sent the beam back into the flashlight. An express stamp appeared on the glass. Clipped on, it holds the charge overnight.'])
+    ['У счётчика луч ушёл обратно в фонарь. На стекле проступили красная молния и конверт.',
+      'The meter sent the beam back into the flashlight. A red lightning bolt and an envelope appeared on the glass.'])
+  note(knows('flash-held'), 'light', 'flash-held', ['На прищепке', 'Clipped on'],
+    ['Шесть утра. Фонарь на прищепке, штамп на месте. Заряд тоже.',
+      'Six o’clock. The flashlight is still clipped on. The stamp stayed. So did the charge.'])
+  note(knows('flash-faded'), 'light', 'flash-faded', ['В кармане', 'In my pocket'],
+    ['На ночь убрал фонарь в карман. Утром стекло чистое. Заряд пропал.',
+      'I put the flashlight in my pocket for the night. Clean glass this morning. No charge.'])
   note(knows('flash-post'), 'light', 'flash-post', ['Вспышка', 'Flash post'],
     ['Одна вспышка под крышкой, и посылку уже выдают в другом баке. Счётчик остался на подстанции.',
       'One flash under the lid and my parcel was ready at another bin. The meter was still at the substation.'])

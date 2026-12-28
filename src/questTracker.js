@@ -224,7 +224,8 @@ function canPost(s, bag) {
   return bag.atRisk().some(id => bag.canDeposit(id, limit, gear))
 }
 
-const canStore = (s, bag) => !!(s?.watch?.late && s.overnight?.gear && bag?.neural && canPost(s, bag))
+const canStore = (s, bag) => !!(s?.watch?.late && s.overnight?.gear && bag?.neural &&
+  (bag.delivered || bag.receipt) && bag.knows('carry-loss') && canPost(s, bag))
 
 // Some older deliveries carry no record of the service used. Keep the
 // receipt and route intact. A fresh pickup can supply a missing print.
@@ -501,7 +502,7 @@ export function dayPlan(bits, s, bag, limit = 2) {
   const firstPost = !bag?.delivered && !bag?.receipt && (s?.sharedJournal || !current(clues.receipt))
   const needReceipt = current(clues.copy) && !current(clues.receipt) && !bag?.receipt
   const unmarked = proofs && unmarkedMail(bag, proofs)
-  const store = !firstPost && canStore(s, bag)
+  const store = canStore(s, bag)
   if (current(issued) && bag?.neural && (firstPost || needReceipt || unmarked && bag.knows('bin')) && !bag.parcel && !store) {
     if (area === 'bins' || area === 'flat' && s?.sharedJournal && firstPost) order.unshift('dispatch')
     else order.push('dispatch')
@@ -583,8 +584,8 @@ export function dayPlan(bits, s, bag, limit = 2) {
   }
   if (store) {
     order.unshift('store')
-    add('store', issued, ['Полночь проверяет сумки. Сдай припасы в бак, а утром забери из другого.',
-      'Midnight inspects bags. Deposit supplies in a bin and collect them from a different one tomorrow.'],
+    add('store', 0, ['Из карманов у меня уже пропадали вещи. На крышке бака выемка в 23:59.',
+      'Things have gone missing from my pockets before. The lid says pickup at 23:59.'],
       ['Сдать припасы в бак', 'Leave supplies in a bin'])
   }
   if (current(issued) && proofs && !bag.matched) {

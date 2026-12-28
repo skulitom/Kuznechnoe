@@ -1,6 +1,6 @@
 import { lineDrawing } from './lineDrawing.js'
 import { durations } from './ailments.js'
-import { feederState, feederReading, lightReserve } from './feeder.js'
+import { feederState, feederReading, flashStamp, lightReserve } from './feeder.js'
 import { hasLight } from './wornTools.js'
 import { tr } from './language.js'
 
@@ -52,7 +52,7 @@ export function relayPanel() {
           <path d="M12 14V26M25 13V27M31 13V27M37 13V27M50 7V33" stroke="#94aa99" stroke-width="3"/>
           <path d="M16 11H22" stroke="#d64a37" stroke-width="4"/>
           <path class="relayRay" d="M58 12L69 5V35L58 28Z" fill="#ffca68"/>
-        </svg><span></span>
+        </svg>${flashStamp()}<span></span>
       </button>
     </div>
     <div class="relayCard">

@@ -1305,6 +1305,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     swept.clear()
     issuedHats.clear()
     const worn = inField()
+    if (flashCell && neural) learned.add(worn.has('light') ? 'flash-held' : 'flash-faded')
     if (!worn.has('light')) flashCell = false
     if (!neural) hasToken = false
     layout.delete('helmet')

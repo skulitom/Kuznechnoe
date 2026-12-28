@@ -42,14 +42,27 @@ export function feederReading(s, bag) {
   if (!s.neural || !s.overnight?.gear) return power + tr(' Телефон работает.', ' The phone works.')
   return power + (bag.expressUsed
     ? tr(' Твой срочный рейс выполнен. Счёт выставлен на завтра.', ' Your express run is complete. Tomorrow gets the bill.')
-    : tr(' Тебе положен один срочный рейс из любого бака.', ' One express run available at any bin.'))
+    : tr(' На табло один срочный рейс.', ' One express run on the board.'))
+}
+
+// Same two impressions as the ink on the lens in Inspect.
+export function flashStamp() {
+  return `<svg class="flashStamp" viewBox="0 0 48 24" width="38" height="19" role="img"
+    aria-label="${tr('Молния в кружке и конверт', 'A circled lightning bolt and an envelope')}">
+    <rect width="48" height="24" fill="#ffefbc" rx="2"/>
+    <circle cx="12" cy="12" r="8.5" fill="none" stroke="#ac3424" stroke-width="2"/>
+    <path fill="#ac3424" d="M15.5 5 7.5 13H11L9 19 16.5 11H13Z"/>
+    <path stroke="#1d3f4b" stroke-width="2" fill="none" d="M25 6H44V18H25ZM25 6 34.5 13 44 6"/>
+  </svg>`
 }
 
 export function lightReserve(s, bag) {
   if (!bag.flashCell || !s.neural || !s.overnight?.gear || !story()) return ''
-  if (!hasLight(bag)) return tr('Фонарь снят. К утру заряд пропадёт.', 'Light unclipped. The charge will be gone by morning.')
-  if (flashAvailable(s, bag)) return tr('Фонарь заряжен. Одна вспышка у бака отправит посылку без тока от карьера.',
-    'Light charged. One flash at a bin can send a parcel without quarry power.')
-  return tr('Резерв на утро. Пока линия карьера отключена, вспышка заменит ток. Не снимай фонарь на ночь.',
-    'Morning reserve. One flash can power a bin while the quarry line is off. Keep the light clipped on overnight.')
+  if (!hasLight(bag)) return bag.knows('flash-faded')
+    ? tr('Фонарь снят. В прошлый раз в кармане штамп исчез.', 'Light unclipped. Last time the stamp faded in my pocket.')
+    : tr('Фонарь снят. Штамп ещё виден.', 'Light unclipped. The stamp is still there.')
+  if (bag.knows('flash-post') && flashAvailable(s, bag)) return tr('Хватит ещё на одну вспышку у бака.',
+    'Enough for one more flash under a lid.')
+  return tr('На стекле фонаря проступил штамп. Красная молния и конверт.',
+    'A stamp on the lens. A red lightning bolt and an envelope.')
 }

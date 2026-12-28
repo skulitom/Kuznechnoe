@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { binKey, collectionNote, collectionPanel } from '../src/collection.js'
-import { flashAvailable, feederReading } from '../src/feeder.js'
+import { flashAvailable, feederReading, flashStamp, lightReserve } from '../src/feeder.js'
+import { relayPanel } from '../src/relay.js'
 import { fieldNotes } from '../src/fieldNotes.js'
 import { play } from '../src/gameMode.js'
 import { pocket } from '../src/pocket.js'
@@ -40,6 +41,8 @@ test('one negative charge travels with a worn light, never with the shared line 
   assert.ok(bag.flashCell && flashAvailable(s, bag))
   assert.ok(!flashAvailable({ ...s, neural: false }, bag))
   assert.ok(!flashAvailable({ ...s, overnight: { gear: false } }, bag))
+  assert.equal(collectionNote(s, bag, () => '', () => '6 m', [a, b]), '')
+  assert.ok(bag.learn('bin'))
   assert.match(collectionNote(s, bag, () => '', () => '6 m', [a, b]), /№001/)
   assert.ok(bag.clip('light', null))
   assert.ok(!flashAvailable(s, bag) && !bag.flashPost('alenka', source))
@@ -50,6 +53,38 @@ test('one negative charge travels with a worn light, never with the shared line 
   assert.ok(peer.clip('ear', null))
   peer.nextDay()
   assert.ok(!peer.flashCell)
+})
+
+test('the meter echoes the mark under a lid. Only a charged night earns a personal observation', () => {
+  const first = file(), second = file(), offline = file()
+  const worn = first.load(), loose = second.load(), disconnected = offline.load()
+  assert.ok(relayPanel().includes(flashStamp()))
+  assert.ok(panel(loose).includes(flashStamp()))
+  for (const bag of [worn, loose, disconnected]) {
+    assert.ok(bag.chargeLight(true))
+    assert.deepEqual(notes(bag).filter(id => id.startsWith('flash-')), ['flash-cell'])
+  }
+  assert.ok(loose.clip('light', null))
+  assert.ok(disconnected.clip('ear', null))
+  for (const bag of [worn, loose, disconnected]) bag.nextDay()
+  const result = f => notes(f.load()).filter(id => id === 'flash-held' || id === 'flash-faded')
+  assert.deepEqual(result(first), ['flash-held'])
+  assert.deepEqual(result(second), ['flash-faded'])
+  assert.deepEqual(result(offline), [])
+  assert.ok(first.load().flashCell && !second.load().flashCell)
+  const again = second.load()
+  assert.ok(again.clip('light', 'light') && again.chargeLight(true))
+  assert.ok(again.clip('light', null))
+  assert.match(lightReserve(s, again), /штамп исчез|stamp faded/)
+  assert.equal(again.portions('alenka'), 0)
+  again.buyFood('alenka')
+  assert.ok(again.clip('light', 'light') && again.flashPost('alenka', source))
+  again.nextDay()
+  assert.deepEqual(result(second), ['flash-faded'])
+  assert.ok(again.chargeLight(true))
+  assert.match(lightReserve(s, again), /вспышку у бака|flash under a lid/)
+  again.nextDay()
+  assert.deepEqual(result(second).sort(), ['flash-faded', 'flash-held'])
 })
 
 test('first pickup, night and a stored flash are distinct. Dispatch still needs a different collection point', () => {

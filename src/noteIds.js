@@ -2,7 +2,7 @@ import { comparisonId, loopNoteIds, loopSites } from './loopIds.js'
 import { breakfastDishes } from './teaPlan.js'
 
 export const knownActions = [
-  'carry-worn', 'carry-loss',
+  'carry-worn', 'carry-loss', 'flash-held', 'flash-faded',
   'watch-two', 'watch-three', 'watch-together',
   'dial-hour', 'dial-sky', 'dial-leaf', 'dial-year', 'west-gate',
   'signal', 'three-banks', 'return-call', 'dawn-call',

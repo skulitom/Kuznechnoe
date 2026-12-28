@@ -9,7 +9,7 @@ import { binKey } from './claimPlan.js'
 import { titleOf } from './items.js'
 import { money } from './money.js'
 import { recyclingRate, cleanupBonus, cleanupGoal } from './pocket.js'
-import { expressAvailable, flashAvailable } from './feeder.js'
+import { expressAvailable, flashAvailable, flashStamp } from './feeder.js'
 import { food } from './foodPlan.js'
 import { foldedPostmark, meterSketch } from './postmarkDesk.js'
 import { clues, followPostmark, unmarkedMail } from './questTracker.js'
@@ -105,8 +105,9 @@ export function collectionNote(s, bag, icon, bearingTo, bins = []) {
   }
   if (s.benchFare === 'held') sent.unshift(row(tr('Обратный талон', 'Return ticket'),
     tr('Один рейс до весовой.', 'One ride to the quarry scales.')))
-  if (bag.flashCell) sent.unshift(row(tr('Фонарь · Заряд 1', 'Flashlight · 1 charge'),
-    bag.expressUsed ? tr('Срочный рейс уже был. Заряд остался.', 'Express has run. Charge held in reserve.')
+  if (bag.flashCell && knowsMail(bag)) sent.unshift(row(tr('Фонарь · Заряд 1', 'Flashlight · 1 charge'),
+    !bag.knows('flash-post') ? tr('На стекле и под крышкой одна и та же молния.', 'The same lightning bolt on the lens and under the lid.')
+      : bag.expressUsed ? tr('Срочный рейс уже был. Заряд остался.', 'Express has run. Charge held in reserve.')
       : s.feederOn ? tr('Линия под током. Заряд про запас.', 'Line live. Charge held in reserve.')
         : flashAvailable(s, bag) ? tr('Срочная почта без тока.', 'Express post without mains power.')
           : tr('Закрепи фонарь на одежде.', 'Clip on the flashlight.')))
@@ -201,7 +202,7 @@ export function collectionPanel(b, bag, icon, empties, s, together = false, paid
       ${flash && !p.ready && !p.nightOnly ? `<button data-use-flash="${p.id}">${icon(Flashlight, 16)}${tr('Вспышка · Отправить срочно', 'Flash · Send express')}</button>` : ''}</div>`
   })
   return `<section class="collectionPanel">
-    <div class="collectionStamp">${icon(Stamp, 21)} ${tr('Ночная смена', 'Night shift')} · ${String(b.i + 1).padStart(3, '0')}${carbonLabel(bag.pencil)}</div>
+    <div class="collectionStamp">${flashStamp()} ${tr('Ночная смена', 'Night shift')} · ${String(b.i + 1).padStart(3, '0')}${carbonLabel(bag.pencil)}</div>
     <h2>${together ? tr('Мои посылки', 'My parcels') : tr('Пункт сбора', 'Collection point')}
       <small>${slots(icon, capacity, parcels.length, bag.bay)}${parcels.length} / ${capacity}</small></h2>
     ${together ? `<small>${tr('Бак общий. Места, посылки и рубли у каждого свои.', 'Shared bin. Separate slots, parcels and roubles.')}</small>` : ''}
