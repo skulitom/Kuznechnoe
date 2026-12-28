@@ -226,7 +226,7 @@ test('dropping a worn or packed hat leaves the hands alone and only spends a suc
   assert.equal(toss.inHand().k, 'lens')
 })
 
-test('Z lays anything down where you look, without a throw, and it can be picked up again', () => {
+test('items placed where you look land without a throw and can be picked up again', () => {
   const spots = [['rockets', 'rocket', t => t.bag.takeRockets(1)], ['lens', 'lens', () => {}], ...crackerIds.map(id => [id, id, t => t.bag.takeCrackers(id, 1)]), ...cans.map(({ id }) => [id, id, t => t.bag.cans.add(id)]),
     ...findIds.map(id => [id, id, t => { t.s[id] = 2 }]), ...foodIds.filter(id => id !== deckId).map(id => [id, id, t => t.bag.buyFood(id)])]
   for (const [kind, item, give] of spots) for (const from of ['hand', 'bag']) {

@@ -49,6 +49,17 @@ def find(p):
     until(p, 's.mapper.mine')
 
 
+def put_down(p):
+    p.keyboard.press('i')
+    if p.locator('[data-equipped=karta]').count():
+        p.click('[data-equipped=karta]', button='right')
+        p.click('[data-inspect=karta]')
+    else:
+        p.click('.slot[data-item=karta]', button='right')
+    p.click('[data-put=karta]')
+    p.click('#dismiss')
+
+
 def modes(p):
     """The choice of views. While somebody walks, it is out of the way in any case."""
     return p.evaluate("document.querySelector('nav').hidden?0:document.querySelectorAll('nav button').length")
@@ -126,7 +137,7 @@ def alone(pw):
     p.keyboard.press('Escape')
     until(p, "s.mode==='walk'")
     # Put down, it is gone from the menu, and picked up it is back.
-    p.keyboard.press('z')
+    put_down(p)
     until(p, '!s.mapper.opens')
     assert modes(p) == 0
     p.wait_for_timeout(500)
@@ -225,7 +236,7 @@ def friends(pw):
     guest.wait_for_timeout(1000)
     shot(guest, 'shared-map')
     # The host puts it down, and the map of the guest closes again.
-    host.keyboard.press('z')
+    put_down(host)
     until(guest, "!s.mapper.opens&&s.mode==='walk'")
     # Each of them can find one.
     find(guest)

@@ -2,7 +2,7 @@
 from playwright.sync_api import sync_playwright
 from game_start import loaded
 from test_bin_route import exercise as collect_overnight, open_bin, seed_route
-from test_strand import browser, errors, go, state, take, until, visit
+from test_strand import browser, errors, go, state, stow_paper, take, until, visit
 
 
 def today(p):
@@ -37,8 +37,7 @@ def inspect_paper(p, item, *expected):
         assert phrase in paper.text_content()
     p.keyboard.press('r')
     p.wait_for_selector('[data-inspection]', state='detached')
-    p.keyboard.press('z')
-    until(p, '!s.phone.held')
+    stow_paper(p)
 
 
 def arrival(p):

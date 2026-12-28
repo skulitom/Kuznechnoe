@@ -239,7 +239,8 @@ test('the four starter hats have names, effects and a drop action in either lang
       const html = view(slot)
       assert.equal(inspectionName(id), hatNames[id][language])
       assert.ok(html.includes(`data-equipped="${id}"`))
-      assert.ok(html.includes(`data-put="${id}" aria-keyshortcuts="Z"`))
+      assert.ok(html.includes(`data-put="${id}"`))
+      assert.doesNotMatch(html, /data-put="[^"]+"[^>]*aria-keyshortcuts/)
       assert.ok(html.includes(hatNotes[id][language]))
       assert.doesNotMatch(html, /%/)
     }

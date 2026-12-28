@@ -35,7 +35,8 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         [keys(wheel), tr('следующий предмет, в бинокле — ближе и дальше', 'next item, or zoom through the binoculars')],
         [keys('R'), tr('осмотреть предмет в руке. Поворачивайте мышью, приближайте колесом. L — подсветка', 'inspect what you’re holding. Drag to turn, scroll to zoom. L for light')],
         [keys('I') + ' / ' + keys('Tab'), tr('открыть или закрыть инвентарь', 'open or close inventory')],
-        [keys('Q'), tr('телефон и текущее время', 'phone and current time')],
+        [keys('Q'), tr('вернуться к предыдущему предмету или освободить руки', 'swap with the previous item or empty hands')],
+        [keys('Z'), tr('телефон и текущее время', 'phone and current time')],
         ...(mapped ? [[keys('M'), tr('карта и обратно', 'map and back')]] : []),
         [keys('F'), tr('фонарик', 'flashlight')],
         [keys('V'), tr('помахать, в инвентаре — посмотреть эффекты', 'wave, or open Status effects in Inventory')],
@@ -81,7 +82,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
           [keys(tr('ПКМ', 'Right-drag')), tr('рисовать; все на прогулке видят рисунок', 'draw; everybody on the walk sees it')],
           [keys('P'), tr('карандаш в руку: рисует левая кнопка, правая двигает карту', 'take the pen: the left button draws, the right one moves the map')],
           [keys('X'), tr('ластик', 'rubber')],
-          [keys('Z'), tr('отменить', 'undo')],
+          [keys('Ctrl Z'), tr('отменить', 'undo')],
         ]),
   ]
   const items = touch
@@ -91,7 +92,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         [keys('Y'), tr('бенгальский огонь', 'sparkler')],
         [keys('X'), tr('ракета', 'rocket')],
         [keys('K'), tr('поставить или поджечь ракету, сменить толщину линии или выбрать кассету', 'plant or light a rocket, change spray width or choose a cassette')],
-        [keys('Z'), tr('положить то, что в руке: на землю, на стол или на другую вещь', 'put down what you hold, on the ground, a table or another thing')],
+        [keys(tr('ПКМ', 'Right-click')), tr('в инвентаре выберите «Положить», чтобы аккуратно положить предмет', 'choose Put down in Inventory to place an item gently')],
         [keys('P'), tr('включить или остановить магнитофон, даже в рюкзаке', 'play or stop the cassette player, even in the bag')],
         [keys('O'), tr('своё видео у телевизора', 'your own video at the TV')],
         [keys('J') + keys('L'), tr('повернуть камеру', 'turn the camera')],

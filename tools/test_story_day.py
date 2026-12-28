@@ -1,6 +1,6 @@
 """One near-midnight save. Check the watch, stow a snack in a bin and collect it after waking."""
 import math
-from test_bin_route import browser, collect_stack, errors, go, send_stack, state, sync_playwright, until, visit
+from test_bin_route import browser, collect_stack, errors, go, send_stack, state, stow_paper, sync_playwright, until, visit
 
 
 def exercise(p):
@@ -114,8 +114,7 @@ def exercise(p):
     print('Grandma recognised an earlier discovery. Returned to the front steps with the map.')
     collect_stack(p)
     until(p, "s.phone.held==='receipt'")
-    p.keyboard.press('z')
-    until(p, '!s.phone.held')
+    stow_paper(p)
     p.wait_for_selector('dialog[open]', state='hidden')
     go(p, 437, -99, 437, -100.6, 6)
     p.keyboard.press('i')

@@ -16,6 +16,19 @@ def take(p, item):
     p.keyboard.press('e')
 
 
+def stow_paper(p):
+    phone = state(p)['phone']
+    paper = phone['held']
+    folder = 'fax' if paper == 'fax' else 'papers'
+    if folder in phone['shortcuts']:
+        p.keyboard.press('1234567890'[phone['shortcuts'].index(folder)])
+    else:
+        p.keyboard.press('i')
+        p.click(f'.slot[data-item={folder}]', button='right')
+        p.click(f'[data-hold={paper}]')
+    until(p, '!s.phone.held')
+
+
 def tools(p, guest=None):
     other = guest or p
     go(p, 435, -108.5, 435.5, -110, 20)

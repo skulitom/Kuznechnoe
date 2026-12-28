@@ -8,7 +8,7 @@ import './quickShapes.js'
 import { badges, sealed } from './badges.js'
 import { album, heldItem, pocket, slotKey, slotKeys } from './pocket.js'
 import { craftStep, lensLimit } from './craftPlan.js'
-import { carried, pockets, shared, titleOf } from './items.js'
+import { carried, handHistory, pockets, shared, titleOf } from './items.js'
 import { changeWear, fits, fitsSkewer, lostPlay, tryOnPair } from './lostPlan.js'
 import { restingGrip } from './restingGrip.js'
 import { palPlay } from './pals.js'
@@ -474,7 +474,7 @@ function trailNews(id, shared = false) {
   phone?.trailChanged()
   // A clue needs visible words. Ordinary achievement signs only speak them.
   lines.news(() => {
-    const keys = lastHand() === 'keys' ? 'Q → ' : ''
+    const keys = lastHand() === 'keys' ? 'Z → ' : ''
     if (canAnswerTishka(bag)) return keys + nextTrailLead(bag)
     const clue = shared ? tr('Друг нашёл следы Тишки.', 'A friend found a clue about Tishka.') :
       id ? trailDetail(id) : nextTrailLead(bag)
@@ -1041,7 +1041,7 @@ function header(keepSearch = false) {
       </div>
       ${row('goMainMenu', House, tr('Главное меню', 'Main menu'), icon(ChevronRight, 17))}
       ${story() ? row('storySaves', NotebookTabs, tr('Сохранения', 'Story saves'), '', 'aria-haspopup="dialog"') : ''}
-      ${row('menuPhone', Smartphone, tr('Телефон', 'Phone'), key('Q'), 'class="onWalk" aria-keyshortcuts="Q"')}
+      ${row('menuPhone', Smartphone, tr('Телефон', 'Phone'), key('Z'), 'class="onWalk" aria-keyshortcuts="Z"')}
       <div class="menuPair">
         ${row('help', Keyboard, tr('Управление', 'Controls'), key('F1'), 'aria-keyshortcuts="F1" aria-haspopup="dialog"')}
         ${row('tuning', SlidersHorizontal, tr('Настройки', 'Settings'), '', 'aria-haspopup="dialog"')}
@@ -1065,11 +1065,11 @@ function header(keepSearch = false) {
     <div class="glass zoom">${btn('plus', Plus, 'Zoom in', 'round')}${btn('minus', Minus, 'Zoom out', 'round')}</div>
     ${btn('reset', House, 'Reset view')}
     ${btn('locate', LocateFixed, tr('Моя позиция', 'My position'))}
-    ${btn('phoneButton', Smartphone, tr('Телефон · Q', 'Phone · Q'))}
+    ${btn('phoneButton', Smartphone, tr('Телефон · Z', 'Phone · Z'))}
     ${btn('bagButton', Backpack, tr('Предметы', 'Items'))}
     ${btn('flashlight', Flashlight, tr('Фонарик', 'Flashlight'))}`
   friends.mount()
-  el('phoneButton').setAttribute('aria-keyshortcuts', 'Q')
+  el('phoneButton').setAttribute('aria-keyshortcuts', 'Z')
   el('phoneButton').setAttribute('aria-haspopup', 'dialog')
   el('phoneButton').onclick = () => phone.open()
   el('bagButton').setAttribute('aria-controls', 'belt')
@@ -1895,6 +1895,7 @@ function nightPasses(turn, automatic, resumedDay) {
       letGo()
       putInHand(null)
       bag.nextDay()
+      selection.clear()
       s.pack = bag.pack
       if (!s.neural) delete s.helmet
       delete s.packedHelmet
@@ -1973,6 +1974,7 @@ function trailTarget() {
 function pickupTarget() {
   return friends && (tosses?.aimed() ?? nearbyThing(friends.drops, s, player, friends.slot) ?? tosses?.top())
 }
+const selection = handHistory(s, bag)
 let lastSheet
 function putInHand(item, pickup, origin) {
   if (item !== 'fax' && isPaper(item)) lastSheet = item
@@ -1981,7 +1983,10 @@ function putInHand(item, pickup, origin) {
   if (s.binoculars) lowerLens()
   friends.stopWave()
   campfire?.release()
+  // The lens and snowballs can also change hands outside this function.
+  selection.sync()
   snow.takeInHand(item, pickup, origin)
+  selection.sync()
   meals?.held()
   tosses?.changed()
   nibbling = false
@@ -2055,6 +2060,12 @@ function toggleItem(id) {
   // Nothing left of that. The bar shows what there is.
   if (id === 'snowball' ? !s.hasSnowball : isCracker(id) ? !bag.crackers(id) : !bag[id === 'lens' ? 'lenses' : id]) return belt.show()
   take(id === 'rockets' ? 'rocket' : id === 'sparklers' ? 'sparkler' : id)
+}
+function swapHand() {
+  if (!canThrow() || turningDay || s.crackerLit || tosses.charging || s.fling < Infinity || s.tapes) return
+  const id = selection.recall()
+  if (id) toggleItem(id)
+  else if (heldItem(s)) take(null)
 }
 function holdCan(id, pickup, origin) {
   putInHand(id, pickup, origin)
@@ -2263,7 +2274,7 @@ function heldActions() {
   return [
     (held || on || touch) && { key: pad ? held ? 'RT' : '▸' : 'P', shape: on ? Square : Play, name: on ? tr('Остановить', 'Stop') : tr('Включить', 'Play'), run: playMusic },
     held !== touch && music.choices().length > 0 && { key: pad ? '◂ ▸' : 'K', shape: CassetteTape, name: tr('Кассета', 'Cassette'), run: () => tapes(music.change(1)) },
-    held !== touch && { key: pad ? 'LT' : 'Z', shape: ArrowDownToLine, name: tr('Поставить', 'Put down'), run: putDeck },
+    held !== touch && { key: pad ? 'LT' : tr('ПКМ', 'RMB'), shape: ArrowDownToLine, name: tr('Поставить', 'Put down'), run: putDeck },
   ].filter(Boolean)
 }
 function deckTip(done, back) {
@@ -4762,12 +4773,12 @@ function navigate(groundStep, preview) {
     // Plain Tab toggles the bag. Other pages and Shift+Tab keep focus navigation.
     const bagTab = k === 'tab' && s.mode === 'walk' && !e.shiftKey && !e.defaultPrevented &&
       !e.isComposing && (modal.open ? phone.page === 'inventory' : !menuOpen())
-    if ((k === 'q' || k === 'i' || bagTab) && !e.ctrlKey && (!modal.open || phone.isOpen()) &&
+    if ((k === 'z' || k === 'i' || bagTab) && !e.ctrlKey && !e.isComposing && (!modal.open || phone.isOpen()) &&
         !e.target.isContentEditable && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
       e.preventDefault()
       if (!e.repeat) {
-        if (phone.isOpen() && (k === 'q' || phone.page === 'inventory')) modal.close()
-        else phone.open(k === 'q' ? 'home' : 'inventory')
+        if (phone.isOpen() && (k === 'z' || phone.page === 'inventory')) modal.close()
+        else phone.open(k === 'z' ? 'home' : 'inventory')
       }
       return
     }
@@ -4825,15 +4836,15 @@ function navigate(groundStep, preview) {
       return
     }
     if (s.mode === 'walk' && !e.ctrlKey && !e.isComposing && !e.target.isContentEditable &&
-      !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && ['x', 'z', 'k', 'r', 'y'].includes(k)) {
-      if (k === 'r') {
+      !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && ['x', 'q', 'k', 'r', 'y'].includes(k)) {
+      if (k === 'r' || k === 'q') {
+        if (e.defaultPrevented || route || menuOpen()) return
         e.preventDefault()
-        if (!e.repeat) examine()
+        if (!e.repeat) k === 'r' ? examine() : swapHand()
         return
       }
       if (e.repeat) return
       if (k === 'k' && s.can) changeNozzle()
-      else if (k === 'z') putDown()
       else if (k === 'k' && s.tapes) putDeck()
       else if (k === 'k' && (s.food === deckId || isTape(s.food))) leafTapes(1)
       else rocketAction({ k: 'launch', x: 'hold', y: 'sparkler' }[k])

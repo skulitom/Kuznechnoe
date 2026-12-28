@@ -182,7 +182,7 @@ def title(pw):
         assert not p.locator('#mainMenu').count()
         p.wait_for_function('!!document.pointerLockElement')
         # Opening the phone frees the mouse without pausing the story.
-        p.keyboard.press('q')
+        p.keyboard.press('z')
         p.wait_for_selector('#dialog[open]')
         p.wait_for_function('!document.pointerLockElement')
         assert not p.locator('#mainMenu').count()

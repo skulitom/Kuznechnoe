@@ -28,7 +28,7 @@ def inspect(p, label, at=None):
 def mystery(p, outside):
     if not outside:
         follow(p)
-    p.keyboard.press('q')
+    p.keyboard.press('z')
     p.locator('[data-app=cats]').click()
     p.locator('[data-tishka-answer=bell]').click()
     assert p.locator('[data-tishka] [role=status]').inner_text()

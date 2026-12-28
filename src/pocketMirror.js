@@ -331,7 +331,7 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
     if (heldHelmet(s)) choices.push('helmet')
     const actions = hat ? [
       `<button data-clip="">${tr('Снять', 'Take off')}</button>`,
-      `<button data-put="${hat}" aria-keyshortcuts="Z" ${walking}>${tr('Положить', 'Drop')}<span class="hotkey"> · Z</span></button>`,
+      `<button data-put="${hat}" ${walking}>${tr('Положить', 'Drop')}</button>`,
     ] : []
     for (const id of choices) actions.push(`<button data-clip="${id}" title="${gearNote(id)}">${tr('Надеть · ', 'Put on · ')}${gearName(id)}</button>`)
     const note = hat ? gearNote(hat) : !story() && !choices.length && tr('На старой подстанции можно взять каску.', 'Look for a helmet at the old substation.')

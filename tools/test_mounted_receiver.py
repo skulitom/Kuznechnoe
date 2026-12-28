@@ -52,7 +52,6 @@ def exercise(p):
     assert cells.count() == before - 1
 
     back_action(p, '[data-inspect=magnitofon]')
-    p.keyboard.press('z')
     one_deck(p, True)
     assert not p.locator('.itemMenu [data-put=magnitofon]').count()
     toggle = p.locator('.itemMenu [data-music="0"]')

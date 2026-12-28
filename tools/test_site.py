@@ -979,7 +979,7 @@ def map_places(mobile=False):
     if mobile:
         press('#phoneButton')
     else:
-        key('KeyQ')
+        key('KeyZ')
     press('[data-app="summits"]')
     press('[data-peak="lovers"]')
     step(50)
@@ -1126,7 +1126,7 @@ def back_and_refresh(mobile=False):
         back("!document.querySelector('#dialog').open")
         press('#phoneButton')
     else:
-        key('KeyQ')
+        key('KeyZ')
     finger('#dismiss')
     if mobile:
         # The last two apps should fit even on a phone held sideways.
@@ -1220,7 +1220,7 @@ def pet_cat(mobile=False):
         p.locator('#phoneButton').tap()
         p.locator('[data-app=cats]').tap(timeout=20000 * busy)
     else:
-        key('q')
+        key('z')
         click('[data-app=cats]')
     def album():
         return p.locator('[data-cat]').evaluate_all('cards => cards.map(c => c.dataset.cat)')
@@ -1242,7 +1242,7 @@ def pet_cat(mobile=False):
     assert all(p.locator('[data-cat]').evaluate_all('lines => lines.map(l => !l.hidden && l.textContent.length > 15)'))
     assert not p.locator('[data-find]:visible').count()
     assert not p.locator('[data-cats=hiders]').count()
-    key('q')
+    key('z')
     tear_strip(mobile)
 
 
@@ -1267,11 +1267,11 @@ def tear_strip(mobile=False):
         p.locator('[data-app=cats]').tap()
         p.locator('[data-cats=hiders]').tap()
     else:
-        key('q')
+        key('z')
         click('[data-app=cats]')
         click('[data-cats=hiders]')
     assert p.locator('[data-cat]').evaluate_all('cards => cards.map(c => c.dataset.cat)') == ['Vintik']
-    key('q')
+    key('z')
 
 
 def free_cursor():
@@ -1451,6 +1451,17 @@ with sync_playwright() as pw:
         key('0')
         assert state()['phone']['held'] is None
         assert state()['phone']['shortcuts'][0] == 'lens'
+        key('q')
+        assert state()['phone']['held'] == 'lens'
+        key('z')
+        expect(False)
+        assert state()['phone']['page'] == 'home'
+        key('q')
+        assert state()['phone']['page'] == 'home' and state()['phone']['held'] == 'lens'
+        key('z')
+        expect(True)
+        key('q')
+        assert state()['phone']['held'] is None
         if args.smoke:
             # First free the mouse and reveal the view switcher, then open the main menu.
             key('Escape')

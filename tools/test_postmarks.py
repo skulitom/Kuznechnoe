@@ -1,7 +1,7 @@
 """Compare two dispatches, or turn a night stamp at the bin (--night) or on the phone (--copy)."""
 import sys
 from game_start import loaded
-from test_bin_route import browser, collect_stack, errors, get_up, go, open_bin, state, sync_playwright, take, until, visit
+from test_bin_route import browser, collect_stack, errors, get_up, go, open_bin, state, stow_paper, sync_playwright, take, until, visit
 from test_feeder import meter
 
 
@@ -157,8 +157,7 @@ def exercise(p):
     assert '+1 bin slot' in p.locator('.looseSheet > svg').text_content()
     p.keyboard.press('r')
     p.wait_for_selector('[data-inspection]', state='detached')
-    p.keyboard.press('z')
-    until(p, '!s.phone.held')
+    stow_paper(p)
     p.click('#settings')
     p.click('#putBack')
     until(p, 's.watch.day===3 && s.seated')

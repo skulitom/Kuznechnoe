@@ -704,7 +704,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         </div><div class="itemActions"><button class="${isApparel(item.id) ? '' : 'take'}" data-clip="${item.id}" data-equip="${item.wear}" ${limited ? 'disabled' : ''}>
           ${same ? tr('Уже надето', 'Already equipped') : tr('Надеть', 'Equip')}</button>
           ${isApparel(item.id) ? hold(item) : ''}
-          ${hat ? give(item.id) : ''}${hat ? action(`data-put="${item.id}"`, tr('Положить', 'Drop'), 'Z') : ''}${examineButton(item.id)}</div></div>`
+          ${hat ? give(item.id) : ''}${hat ? action(`data-put="${item.id}"`, tr('Положить', 'Drop')) : ''}${examineButton(item.id)}</div></div>`
       }
       const none = item.count === 0 && !item.held, verb = verbOf(item.id, bag), deck = item.id === deckId
       const compatible = Object.entries(clips()).filter(([, options]) => options.includes(item.id)).map(([place]) => place)
@@ -721,7 +721,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         ${none ? '' : examineButton(item.id) + give(item.id)}
         ${verb ? action(`data-eat="${item.id}"`, verb) : ''}
         ${isPart(item.id) && s.deck?.mine ? action(`data-fit="${item.id}"`, tr('Вставить', 'Put in'), '', disabled || (music()?.handy() ? '' : 'disabled')) : ''}
-        ${none || isPaper(item.id) || deck && bag.receiver ? '' : action(`data-put="${item.id}"`, deck ? tr('Поставить', 'Put down') : tr('Положить', 'Put down'), item.held ? 'Z' : '')}
+        ${none || isPaper(item.id) || deck && bag.receiver ? '' : action(`data-put="${item.id}"`, deck ? tr('Поставить', 'Put down') : tr('Положить', 'Put down'))}
         ${(extras[item.id]?.() ?? []).join('')}
         ${clip ? action(`data-clip="${item.id}" data-equip="${clip}"`, tr('Закрепить', 'Equip'), '', '') : ''}
       </div>
@@ -1535,22 +1535,6 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       const tile = menu ? null : modal.querySelector('.slot[data-item]:hover, .mirrorWear summary[data-equipped]:hover')
         ?? e.target?.closest?.('.slot[data-item], .mirrorWear summary[data-equipped]') ?? modal.querySelector('.mirrorWear[open] summary')
       return examine(inspectionTarget(entries, menu?.dataset.actions ?? chosen, tile?.dataset, variant?.dataset.variant))
-    }
-    if (plain && e.code === 'KeyZ' && s.mode === 'walk') {
-      const head = modal.querySelector('.mirrorWear[data-wear="head"][open] summary')
-      if (head) {
-        if (isHat(head.dataset.equipped)) {
-          putDown(head.dataset.equipped)
-          refresh()
-        }
-        return
-      }
-      const place = entries.find(i => i.slot === chosen)
-      if (place?.id === deckId && bag.receiver) return
-      if (place && place.items.length === 1 && (!place.wear || isHat(place.id)) && (place.count !== 0 || place.held)) {
-        putDown(place.id, true)
-        refresh()
-      }
     }
     if (plain && e.code === 'KeyP') {
       playMusic()

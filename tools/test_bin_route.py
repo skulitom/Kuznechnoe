@@ -1,7 +1,7 @@
 """Activate bins at the old TV, recycle empties and collect an overnight delivery at a different bin."""
 import sys
 from playwright.sync_api import sync_playwright
-from test_strand import browser, errors, go, state, take, until, visit
+from test_strand import browser, errors, go, state, stow_paper, take, until, visit
 
 
 def seed_route(c):
@@ -65,8 +65,7 @@ def tune_tv(p, after_fax=None, draw=False):
     until(p, "s.phone.claim?.stage==='slip'")
     p.keyboard.press('r')
     p.wait_for_selector('[data-inspection]', state='detached')
-    p.keyboard.press('z')
-    until(p, "!s.phone.held")
+    stow_paper(p)
     if after_fax:
         after_fax(p)
     go(p, 1185.890, 112.987, 1185.412, 114.232, 17.55)

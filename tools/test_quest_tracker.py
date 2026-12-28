@@ -1,6 +1,6 @@
 """Follow a fresh Tuesday through the first new morning. Check both lists along the way."""
 import sys
-from test_bin_route import at_desk, browser, errors, get_up, go, install_chip, lay_reply, state, sync_playwright, take, take_token, tune_tv, turn_token, until, visit
+from test_bin_route import at_desk, browser, errors, get_up, go, install_chip, lay_reply, state, stow_paper, sync_playwright, take, take_token, tune_tv, turn_token, until, visit
 
 
 def objectives(p, expected):
@@ -38,7 +38,7 @@ def exercise(p):
     p.click('#dismiss')
     assert not state(p)['watch']['noticed']
     objectives(p, [])
-    p.keyboard.press('q')
+    p.keyboard.press('z')
     date = p.inner_text('.phoneClock b')
     assert date == 'Tue, 14 Jun'
     assert not p.locator('[data-app=notebook]').count()
@@ -80,7 +80,7 @@ def exercise(p):
     assert not state(p)['watch']['noticed']
     assert p.locator('#shopDoor').filter(has_text='mine token').is_hidden()
     if '--phone' in sys.argv:
-        p.keyboard.press('q')
+        p.keyboard.press('z')
         assert p.inner_text('.phoneClock b') == date
         p.click('#dismiss')
         until(p, "s.watch.noticed && s.phone.claim.stage==='return'")
@@ -107,7 +107,7 @@ def exercise(p):
     assert p.get_attribute('.returnUnder .carbonLabel path', 'd') == line
     assert p.locator('.unfolded .mineToken').is_visible()
     p.click('[data-fold]')
-    p.keyboard.press('q')
+    p.keyboard.press('z')
     assert p.inner_text('.phoneClock b') == date
     p.click('#dismiss')
     objectives(p, ['Look beside the printer'])
@@ -123,7 +123,7 @@ def exercise(p):
     p.click('#dismiss')
     objectives(p, ['Try on the insert'])
     install_chip(p)
-    p.keyboard.press('q')
+    p.keyboard.press('z')
     p.click('[data-app=notebook]')
     assert p.locator('[data-observation]').first.get_attribute('data-observation') == 'install'
     assert p.locator('[data-observation=duplicate]').count() == 1
@@ -138,7 +138,7 @@ def exercise(p):
     assert p.locator('#compass[hidden]').count()
     p.click('#dismiss')
     objectives(p, ['Put the token back on'])
-    p.keyboard.press('q')
+    p.keyboard.press('z')
     p.click('[data-app=notebook]')
     p.wait_for_selector('[data-notebook-offline]')
     assert p.locator('[data-observation=duplicate]').count() == 1
@@ -204,8 +204,7 @@ def exercise(p):
     p.wait_for_selector('.slot[data-item=papers]')
     assert not p.locator('.slot[data-item=papers] [data-unread]').count()
     p.click('#dismiss')
-    p.keyboard.press('z')
-    until(p, '!s.phone.held')
+    stow_paper(p)
     objectives(p, [clock_in])
     go(p, *tv)
     p.locator('#shopDoor').filter(has_text='device').wait_for()

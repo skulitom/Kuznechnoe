@@ -259,6 +259,26 @@ export function carried(s, bag, settle = true) {
   return all.map(i => ({ ...i, slot: slotOf(i.id), key: bag.slotFor(slotOf(i.id)) })).sort((a, b) => place(a) - place(b))
 }
 
+// Keep exact items (even within one quick slot) and treat empty hands as a
+// selection. Check stock only on recall: a previous item might have been used.
+export function handHistory(s, bag) {
+  let current = null, previous = null
+  function sync() {
+    const next = s.food || heldItem(s) || null
+    if (next === current) return
+    previous = current
+    current = next
+  }
+  function recall() {
+    sync()
+    if (!previous || previous === deckId && bag.receiver) return null
+    const present = isRest(previous) ? bag.rests().includes(previous)
+      : carried(s, bag, false).some(i => i.id === previous && i.count !== 0)
+    return present ? previous : null
+  }
+  return { sync, recall, clear() { current = previous = null } }
+}
+
 // The same by number: one place for each, with what is in the hand on top, or else the whole kind.
 export function pockets(s, bag, all = carried(s, bag)) {
   const stacks = new Map()

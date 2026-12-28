@@ -126,6 +126,11 @@ def hold_apparel(p):
         p.keyboard.press('Tab')
         p.keyboard.press('8')
         p.wait_for_selector(f'#belt [data-item={piece}][aria-pressed=true]')
+        p.keyboard.press('1')
+        p.wait_for_function("JSON.parse(render_game_to_text()).phone.held === 'lens'")
+        for target in (piece, 'lens', piece):
+            p.keyboard.press('q')
+            p.wait_for_selector(f'#belt [data-item={target}][aria-pressed=true]')
         p.keyboard.press('r')
         p.wait_for_selector(f'[data-inspection][data-item={piece}]')
         p.keyboard.press('Escape')

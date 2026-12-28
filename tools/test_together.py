@@ -1018,7 +1018,7 @@ def music_walk():
         same(host, guest, tape=2, by=0)
         take(host, 'magnitofon')
         until(host, "s.food.held==='magnitofon'")
-        host.keyboard.press('z')
+        host.mouse.click(560, 340, button='right')
         same(host, guest, tape=2, by=None)
         assert not music(guest)['home']
         shot(host, 'music-beach')

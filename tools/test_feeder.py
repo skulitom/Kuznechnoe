@@ -1,5 +1,5 @@
 """Follow a registered delivery through the substation and the next morning."""
-from test_bin_route import browser, collect_stack, errors, get_up, go, open_bin, send_stack, state, sync_playwright, take, until, visit
+from test_bin_route import browser, collect_stack, errors, get_up, go, open_bin, send_stack, state, stow_paper, sync_playwright, take, until, visit
 
 
 def meter(p):
@@ -56,8 +56,7 @@ def exercise(p):
     get_up(p)
     collect_stack(p)
     until(p, "s.phone.held==='receipt'")
-    p.keyboard.press('z')
-    until(p, '!s.phone.held')
+    stow_paper(p)
     open_bin(p)
     flash = p.locator('.binSort input[value=flash]')
     assert not flash.is_checked()

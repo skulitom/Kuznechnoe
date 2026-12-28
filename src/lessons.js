@@ -63,7 +63,7 @@ const kinds = {
 export const foundLine = (kind, name, count, goal) => kind === 'missing' ? tr('Пропажа нашлась · ', 'Found at last · ') + name
   : kind === 'poster' ? name + tr(' · приметы в телефоне', ' · the details are in your phone') : `${name} · ${count} ${tr('из', 'of')} ${goal} ${tr(...kinds[kind])}`.trim()
 // The first achievement also says where they are kept.
-const kept = { keys: [': Q', ': Q'], pad: [': Y', ': Y'], touch: [' справа', ', on the right'] }
+const kept = { keys: [': Z', ': Z'], pad: [': Y', ': Y'], touch: [' справа', ', on the right'] }
 export function badgeLine([ru, en], first, hand, secret) {
   const name = secret ? tr('Тайное достижение · ' + ru, 'Secret achievement · ' + en) : tr('Достижение · ' + ru, 'Achievement · ' + en)
   return !first ? name : name + (/[!?]$/.test(name) ? ' ' : '. ') + tr('Остальные — в телефоне', 'The rest are in your phone') + tr(...kept[hand])
@@ -100,7 +100,7 @@ const words = {
     pad: ['Нажать левый стик — бежать', 'Press the left stick to run'],
   },
   phone: {
-    keys: ['Q — телефон', 'Q for your phone'],
+    keys: ['Z — телефон', 'Z for your phone'],
     touch: ['Телефон — справа', 'Your phone is on the right'],
     pad: ['Y — телефон', 'Y for your phone'],
   },

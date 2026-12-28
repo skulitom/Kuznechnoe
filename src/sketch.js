@@ -140,10 +140,10 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
 
   // The tools take the place of the bar below the map.
   function show() {
-    const button = (id, shape, key, name, pressed) => `<button id="${id}" class="round" title="${name} · ${key}" aria-label="${name}" aria-keyshortcuts="${key}"${pressed == null ? '' : ` aria-pressed="${pressed}"`}>${icon(shape, 20)}</button>`
+    const button = (id, shape, key, name, pressed) => `<button id="${id}" class="round" title="${name} · ${key}" aria-label="${name}" aria-keyshortcuts="${key === 'Ctrl+Z' ? 'Control+Z Meta+Z' : key}"${pressed == null ? '' : ` aria-pressed="${pressed}"`}>${icon(shape, 20)}</button>`
     bar.className = 'sketchBar glass'
     bar.innerHTML = button('pen', PencilLine, 'P', tr('Карандаш', 'Pen'), tool === 'pen') + button('rubber', Eraser, 'X', tr('Ластик', 'Rubber'), tool === 'rubber') +
-      button('undoSketch', Undo2, 'Z', tr('Отменить', 'Undo')) + '<div><b></b><small></small></div>' +
+      button('undoSketch', Undo2, 'Ctrl+Z', tr('Отменить', 'Undo')) + '<div><b></b><small></small></div>' +
       `<button id="rubMine" class="pill quiet"${tool === 'rubber' ? '' : ' hidden'}>${tr('Стереть всё моё', 'Clear my lines')}</button>` +
       `<button id="penAway" class="round" title="${tr('Готово', 'Done')} · Esc" aria-label="${tr('Готово', 'Done')}">${icon(Check, 21)}</button>`
     el('pen').onclick = () => take('pen')
@@ -351,7 +351,7 @@ export function sketchMap({ s, chart, icon, bar, reduced, mouse, padded, friends
     lift: () => hand?.pad && end(),
     key(e, k) {
       const control = e.ctrlKey || e.metaKey
-      if (k === 'z' && !e.shiftKey) undo()
+      if (control && k === 'z' && !e.shiftKey) undo()
       else if (control) return false
       else if (k === 'p' || k === 'x') e.repeat || take(tool === (k === 'p' ? 'pen' : 'rubber') ? null : k === 'p' ? 'pen' : 'rubber')
       else return false

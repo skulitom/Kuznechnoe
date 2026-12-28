@@ -51,7 +51,7 @@ def exercise(p):
     p.wait_for_selector('#loading', state='detached', timeout=200000)
     get_up(p)
     check_absent(p, 0)
-    p.keyboard.press('q')
+    p.keyboard.press('z')
     p.click('#dismiss')
     sleep(p, 2)
     check_absent(p, 1)
