@@ -631,7 +631,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
       return tile(keyed ? key : null, item)
     })
     const bench = workshop()
-    const wallet = !s.watch ? '' : walking && handoff?.()?.active
+    const wallet = !s.watch ? '' : s.mode === 'walk' && handoff?.()?.active
       ? `<button class="giveMoney" data-give="roubles" aria-label="${tr('Передать деньги', 'Give roubles')} · ${money(bag.roubles)}" title="${tr('Передать деньги', 'Give roubles')}">${icon(HeartHandshake, 16)}<span class="roubles">${money(bag.roubles)}</span></button>`
       : `<span class="roubles">${money(bag.roubles ?? 0)}</span>`
     const meter = `<div class="packMeter">${icon(Backpack, 20)}<b>${title}</b>
