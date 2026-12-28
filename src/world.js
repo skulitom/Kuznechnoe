@@ -959,7 +959,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     }
     const profile = window.walkProfiler ?? features.diagnostics?.recording
     profile?.submit(features)
-    const stop = profile?.trace?.(renderer)
+    const stop = profile?.trace?.(renderer, lake.target)
     try {
       if (gesture) {
         const quiet = frames.slow && mode === 'walk' && !at && !indoors && !others.length &&

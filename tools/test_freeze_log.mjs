@@ -132,6 +132,45 @@ test('the recorder distinguishes a stall within a draw and keeps only anonymous 
   assert.ok(!JSON.stringify(row).includes('private'))
 })
 
+test('the recorder isolates the nested reflection before the screen counters resume', () => {
+  const { log, advance, paint } = setup()
+  const mirror = { name: 'private' }, info = { programs: [], memory: { textures: 0 }, render: {} }
+  let target = null
+  const renderer = {
+    info, shadowMap: {}, getRenderTarget: () => target,
+    render() {
+      if (target) {
+        advance(346)
+        Object.assign(info.render, { calls: 800, triangles: 2500000 })
+        return 42
+      }
+      target = mirror
+      assert.equal(this.render(), 42)
+      target = null
+      advance(15)
+      info.render.calls += 63
+    },
+  }
+  const original = renderer.render
+  log.ready(false)
+  log.set(true)
+  const p = log.active
+  p.begin()
+  p.updated()
+  p.submit()
+  const restore = p.trace(renderer, mirror)
+  renderer.render()
+  restore()
+  p.submitted(info.render, { width: 640, height: 304 })
+  p.end()
+  paint()
+  const [frame] = log.report().events
+  assert.equal(renderer.render, original)
+  assert.equal(frame.calls, 863)
+  assert.equal(frame.renderMs, 361)
+  assert.deepEqual(frame.reflection, { ms: 346, calls: 800, triangles: 2500000 })
+})
+
 test('slow WebGL calls are timed only while recording, including a sheet sent between frames', t => {
   const { log, advance, paint } = setup()
   const oldBitmap = globalThis.ImageBitmap

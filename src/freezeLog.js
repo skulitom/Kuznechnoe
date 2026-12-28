@@ -42,10 +42,20 @@ function traceTransfers(gl, now, note) {
 // Keep measurements inside the render call. A slow draw can be waiting
 // for work from earlier in the frame, so report where the wait was seen.
 // Never query the driver or retain a mesh, a shader or an item name.
-function traceDraws(renderer, frame, now) {
-  const { info, renderBufferDirect: draw } = renderer
+function traceDraws(renderer, frame, now, mirror) {
+  const { info, render, renderBufferDirect: draw } = renderer
   const programs = info.programs.length, textures = info.memory.textures
   frame.shadows = !!(renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate)
+  // The nested town draw resets Three's counters. Capture them on
+  // return, before the rest of the main view adds to them again.
+  if (mirror) renderer.render = function (...args) {
+    if (renderer.getRenderTarget() !== mirror) return render.apply(this, args)
+    const start = now()
+    const result = render.apply(this, args)
+    const { calls, triangles } = info.render
+    frame.reflection = { ms: ms(now() - start), calls, triangles }
+    return result
+  }
   let longest = 8
   renderer.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
     const before = info.programs.length, maps = info.memory.textures
@@ -65,6 +75,7 @@ function traceDraws(renderer, frame, now) {
     }
   }
   return () => {
+    if (mirror) renderer.render = render
     renderer.renderBufferDirect = draw
     frame.programDelta = info.programs.length - programs
     frame.textureDelta = info.memory.textures - textures
@@ -115,9 +126,9 @@ export function freezeLog(state, now = () => performance.now(), notify) {
       current.watch = !!features?.wrist
       current.particles = !!(features?.shells?.length || features?.poppers?.length)
     },
-    trace(renderer) {
+    trace(renderer, mirror) {
       stopTracing ??= traceTransfers(renderer.getContext?.(), now, transfer)
-      return traceDraws(renderer, current, now)
+      return traceDraws(renderer, current, now, mirror)
     },
     submitted(info, pixels) {
       phase('renderMs')
