@@ -83,9 +83,16 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
   // The thing wears only this material for a moment. A copy made with Object.create would leave it alone, but
   // the browser reads whatever others are made from more slowly, and each picture reads every thing again.
   function compile({ material, object }) {
+    const previous = !loading && renderer.properties.get(material)?.currentProgram
     const own = object.material
     object.material = material
     try { renderer.compile(alone(object), camera, lit) } finally { object.material = own }
+    // Three leaves the newly requested program on the material. A mesh
+    // already in view can then read its uniforms before the queue does.
+    // Make Three select the right program again on the next real draw.
+    const props = renderer.properties.get(material)
+    if (previous && props.currentProgram !== previous) material.needsUpdate = true
+    return [...props.programs.values()]
   }
   // Ask for the next ones, for a few milliseconds.
   function ask(time = 20) {
@@ -101,9 +108,8 @@ export function programQueue(renderer, camera, lit, cores = navigator.hardwareCo
   function submit(end) {
     let any = false, entry
     while (performance.now() < end && (entry = next())) {
-      compile(entry)
+      entry.programs = compile(entry)
       entry.object = null
-      entry.programs = [...renderer.properties.get(entry.material).programs.values()]
       note(entry.programs)
       if (entry.programs.some(program => making.has(program))) asked.push(entry)
       else ready(entry)

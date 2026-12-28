@@ -354,6 +354,43 @@ test('after the queue drains, a new action links outside the draw and checks the
   }
 })
 
+test('a visible pane keeps its checked program while another use of its glass is linking', async t => {
+  const { rest, next } = visit(t), card = pretendCard(), queue = programQueue(card, null, null, 4, rest)
+  const pane = thing('glass'), shelf = new T.Mesh(pane.geometry.clone().deleteAttribute('normal'), pane.material)
+  // Three stores the current program on the material. Compiling sets it
+  // even when nothing has been drawn yet. Changing vertex normals alone
+  // does not prompt Three to look for a different program at draw time.
+  const props = { programs: new Map() }, key = g => g.attributes.normal ? 'window' : 'case'
+  card.properties.get = () => props
+  card.compile = root => root.traverse(({ geometry }) => {
+    const slot = key(geometry)
+    props.currentProgram = card.make(slot)
+    props.programs.set(slot, props.currentProgram)
+  })
+  card.renderBufferDirect = (camera, scene, geometry, material) => {
+    if (props.version !== material.version) {
+      props.currentProgram = props.programs.get(key(geometry))
+      props.version = material.version
+    }
+    assert.equal(props.currentProgram.looked, 1, 'drawing must not ask the driver for unchecked uniforms')
+    card.drawn.push(props.currentProgram.name)
+  }
+  queue.guard(scene)
+  queue.add(pane, () => 0)
+  queue.ask(Infinity)
+  card.work()
+  queue.ask(Infinity)
+  await queue.complete()
+  assert.equal(picture(card, [pane, shelf]), 'window')
+  await Promise.resolve()
+  assert.equal(props.currentProgram.name, 'case')
+  assert.equal(props.currentProgram.looked, 0)
+  assert.equal(picture(card, [pane, shelf]), 'window')
+  card.work()
+  await next()
+  assert.ok(queue.there(shelf) && queue.news)
+})
+
 test('a new material using a checked program can appear next frame even on a busy card', async t => {
   const { rest, next } = visit(t), card = pretendCard(), queue = programQueue(card, null, null, 4, rest)
   const first = thing('paper'), second = thing('other paper')
