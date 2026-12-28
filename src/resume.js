@@ -88,11 +88,21 @@ export function keepForLater(s, browser = window, closing = true) {
   }
 }
 
+function waitingLobby(group) {
+  return !!crew && group?.lobby === true && [2, 3, 4].includes(group.waiting) && gameOfCode(group.code) === game
+}
+
+// The title needs a label, never the invitation or the player's identity.
+function sessionLabel(group) {
+  return waitingLobby(group) ? { together: true, lobby: { host: group.host, size: group.waiting } }
+    : { together: !!group }
+}
+
 export function resumeGame(browser = window) {
   if (returned(browser)) {
     const place = read(placeKey, browser), view = exploreView(place)
-    const together = !!savedGroup(browser)
-    if (together || view || walk(place)) return { together, view }
+    const group = savedGroup(browser)
+    if (group || view || walk(place)) return { ...sessionLabel(group), view }
   }
   if (!plainVisit(new URL(browser.location.href))) return null
   const saved = closedGame(browser)
@@ -101,7 +111,7 @@ export function resumeGame(browser = window) {
   const view = exploreView(saved.place)
   if (!saved.group && !view && !walk(saved.place)) return null
   const sky = !story() && readConditionsMessage(JSON.stringify(saved.sky), true)
-  return { together: !!saved.group, view, at: saved.at, sky }
+  return { ...sessionLabel(saved.group), view, at: saved.at, sky }
 }
 
 // Re-read on click. The story might have been deleted or the same player
@@ -195,9 +205,7 @@ export const hadGroup = (browser = window) => returned(browser) && !!savedGroup(
 // Only a refresh or a deliberate Resume can reclaim a waiting seat.
 // An ongoing walk still restores its town and pose through lastGroup.
 export function lastLobby(browser = window) {
-  if (!returned(browser) || !crew) return
-  const group = savedGroup(browser)
-  if (group?.lobby === true && [2, 3, 4].includes(group.waiting) && gameOfCode(group.code) === game) return lastGroup(browser)
+  if (returned(browser) && waitingLobby(savedGroup(browser))) return lastGroup(browser)
 }
 
 // Read it once. A copy of the tab must not turn up as the same walker.

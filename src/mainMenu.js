@@ -51,7 +51,11 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
     const recent = !listing && dialogue?.title()
     if (!saves.length) listing = false
     const title = tr('Снова вторник', 'Tuesday Again')
-    const session = interrupted && [
+    const lobby = interrupted?.lobby
+    const resumeLabel = lobby ? tr('Вернуться в лобби', 'Return to lobby') : tr('Продолжить игру', 'Resume game')
+    const session = lobby ? [
+      title, lobby.host ? tr('Ведущий', 'Host') : tr('Гость', 'Guest'), lobby.size + tr(' игрока', ' players'),
+    ].join(' · ') : interrupted && [
       inStory ? title : tr('Просто гулять', 'Explore'),
       interrupted.together ? tr('Вместе', 'Together') : tr('В одиночку', 'Solo'),
       crew && slotName({ id: crew }),
@@ -68,7 +72,7 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
       ${listing ? `<button id="menuBack">${icon(ArrowLeft)}${tr('Назад', 'Back')}</button>
         <h2>${tr('Загрузить игру', 'Load game')}</h2>
         <div class="menuActions savedGames">${rows.join('')}</div>`
-        : `${interrupted ? '<div class="menuActions resumeGame">' + button('menuResume', Play, tr('Продолжить игру', 'Resume game'), session, '', interrupted.together ? UsersRound : UserRound) + '</div>' : ''}
+        : `${interrupted ? '<div class="menuActions resumeGame">' + button('menuResume', Play, resumeLabel, session, '', interrupted.together ? UsersRound : UserRound) + '</div>' : ''}
         ${paused && active === 'explore' ? '<div class="menuActions resumeWalk">' + button('menuExplore', Play, tr('Продолжить прогулку', 'Resume exploring'), 'Esc') + '</div>' : ''}
         <h2>${title}</h2>
         <div class="menuActions">
@@ -166,7 +170,13 @@ export function mainMenu({ app, icon, begin, language, settings, multiplayer, pa
       if (!e.repeat) back()
       return
     }
-    if (joining || !['ArrowDown', 'ArrowUp'].includes(e.key)) return
+    if (joining) return
+    if (e.target.closest('.coopActions') && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      e.preventDefault()
+      menu.querySelector(e.key === 'ArrowRight' ? '#menuJoin' : '#menuTogether').focus()
+      return
+    }
+    if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return
     e.preventDefault()
     const choices = [...menu.querySelectorAll('button:not(:disabled)')]
     const i = choices.indexOf(document.activeElement)

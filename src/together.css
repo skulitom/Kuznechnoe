@@ -351,7 +351,7 @@ dialog.together {
 .together label.ownName {
   display: grid;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 .companion b {
   margin-left: auto;
@@ -361,13 +361,54 @@ dialog.together {
   font-variant-numeric: tabular-nums;
   color: #d1eeee;
 }
-.together form {
-  border-top: 1px solid #ffffff28;
-  padding-top: 18px;
-  margin-top: 18px;
-  display: grid;
-  gap: 10px;
+.togetherEntry .hostChoice {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  margin-top: 7px;
+  border-radius: 14px;
+  background: #ffffff12;
+  font-weight: 650;
+  font-size: 15px;
+  white-space: normal;
+  text-align: left;
 }
+.togetherEntry .hostChoice:first-of-type {
+  color: #ffe2a6;
+  background: #ffcf7817;
+  box-shadow: inset 0 0 0 1px #ffcf7847;
+}
+.togetherEntry .hostChoice:is(:hover,:focus-visible) { background: #ffffff22 }
+.hostChoice span { flex: 1 }
+.hostChoice svg:first-child { color: var(--sun) }
+.togetherEntry .hostChoice small {
+  margin-top: 3px;
+  line-height: 1.35;
+  font-size: 13px;
+  color: #c6d8d5;
+  font-weight: 450;
+}
+.together #inviteForm {
+  border-top: 1px solid #ffffff28;
+  padding-top: 14px;
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.together #inviteForm label { margin-bottom: 8px }
+.together #inviteForm :is(input,button) { min-height: 44px }
+.together #pasteInvite { padding: 0 12px; border-radius: 12px }
+.together #pasteInvite:hover { background: #46666d }
+.together #joinTarget { margin: 7px 0 11px; font-weight: 470 }
+.together #joinTarget.valid + #joinWalk { background: var(--sun); color: var(--ink) }
+.together #joinTarget.valid + #joinWalk:hover { background: #ffe2a6 }
+.together #joinWalk:disabled { opacity: .6; cursor: progress }
+.together #invitation[aria-invalid=true] { border-color: #f0967b }
+.together .networkInfo { color: #b5cccb; font-size: 12px; line-height: 1.45 }
+.together .networkInfo small { margin-top: 14px; line-height: inherit }
+.networkInfo summary { cursor: pointer; padding-top: 8px; color: #d7eeed }
+.networkInfo details[open] summary { padding-bottom: 6px }
 .together label {
   font-weight: 600;
   font-size: 14px;
@@ -428,7 +469,6 @@ dialog.together {
   margin-top: 10px;
   color: white;
 }
-.together #hostWalk.accent,
 .together #openFriends {
   width: 100%;
   color: #14272b;
@@ -458,6 +498,42 @@ dialog.together {
   .partyHead { width: 38px; height: 38px }
   .together .pairActions { gap: 6px }
   .together .pairActions button { padding-inline: 10px; gap: 6px; font-size: 13px }
+  .togetherEntry .hostChoice { gap: 8px; padding: 10px }
+}
+@media (max-height: 620px) and (max-width: 549px) {
+  dialog.together:has(.togetherEntry) { padding-block: 14px 10px }
+  .together:has(.togetherEntry) h2 { margin-bottom: 10px }
+  .togetherEntry label.ownName { margin-bottom: 8px; gap: 6px }
+  .togetherEntry .hostChoice { padding: 7px 9px; gap: 7px }
+  .togetherEntry .hostChoice small { font-size: 12px; margin-top: 2px }
+  .together #inviteForm { padding-top: 9px; margin-top: 9px }
+  .together #joinTarget { margin: 6px 0 8px }
+  .together .networkInfo small { margin-top: 8px }
+  .networkInfo summary { padding-top: 5px }
+}
+@media (max-height: 610px) and (min-width: 550px) {
+  dialog.together:has(.togetherEntry) {
+    width: min(96vw, 840px);
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 12px);
+    padding: 16px;
+  }
+  .togetherEntry { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 22px }
+  .togetherEntry:has(.hostChoice) > div:first-child { grid-row: span 2 }
+  .togetherEntry > #hostWalk.quiet { grid-column: 1; grid-row: 2; margin-top: 0 }
+  .togetherEntry:has(> #hostWalk) #inviteForm { grid-row: span 2 }
+  .togetherEntry .networkInfo { grid-column: 2 }
+  .togetherEntry:has(> #hostWalk) .networkInfo { grid-column: 1 / -1 }
+  .together #inviteForm { margin: 0; padding: 0; border: 0; align-content: start }
+}
+@media (max-height: 370px) and (min-width: 550px) {
+  dialog.together:has(.togetherEntry) { padding: 10px 14px }
+  .together:has(.togetherEntry) h2 { font-size: 20px; margin: 2px 0 12px }
+  .togetherEntry { column-gap: 12px }
+  .togetherEntry .hostChoice { padding: 7px 9px; gap: 7px; font-size: 14px }
+  .togetherEntry .hostChoice small { font-size: 12px }
+  .together .networkInfo small { margin-top: 6px }
+  .networkInfo summary { padding-top: 3px }
 }
 @media (max-height: 650px) {
   .together:has(.liveGroup) h2 { margin-bottom: 12px }
@@ -519,7 +595,7 @@ dialog.together {
   color: var(--ink);
 }
 .companion .voted { color: var(--sun); }
-.together > :is(#readyWalk, #newCrew) {
+.together > #readyWalk {
   width: 100%;
 }
 .together #readyWalk, .together #readyWalk + .inviteBar { margin-top: 12px; }

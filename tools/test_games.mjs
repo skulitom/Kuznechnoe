@@ -285,10 +285,12 @@ test('only the returning lobby takes the waiting seats before a world exists', (
     const group = { code: 'K2-' + secret, host, slot: host ? 0 : 2, me: 'c'.repeat(32), waiting: 4 }
     const browser = visitor('reload', url)
     keepGroup(group, browser)
+    assert.equal(resumeGame(browser).lobby, undefined)
     assert.equal(lastLobby(browser), undefined, 'a regular walk uses its own resume path')
     assert.equal(lastGroup(browser).slot, group.slot)
     keepGroup({ ...group, lobby: true }, browser)
-    assert.ok(resumeGame(browser).together)
+    assert.deepEqual(resumeGame(browser).lobby, { host, size: 4 })
+    assert.doesNotMatch(JSON.stringify(resumeGame(browser)), new RegExp(secret))
     const restored = lastLobby(browser)
     for (const key of Object.keys(group)) assert.equal(restored[key], group[key])
     assert.equal(lastGroup(browser), null)

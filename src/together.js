@@ -1,4 +1,4 @@
-import { UsersRound, Check, CircleX, Crown, Footprints, UserRoundPlus, LogOut, Hand, EyeOff } from 'lucide'
+import { UsersRound, Check, CircleX, Crown, LogOut, Hand, EyeOff } from 'lucide'
 import { tr } from './language.js'
 import { crew, discarded, enterGame, game, gameOfCode, story } from './gameMode.js'
 import { crewCalendar, hosted, openCrew, readInvite, recordCrew, takeStart } from './crewSave.js'
@@ -7,7 +7,9 @@ import { studySleeper } from './flatSeats.js'
 import { crewStart } from './crewStart.js'
 import { storySaves } from './storySaves.js'
 import { morningCups, questMask } from './questTracker.js'
-import { closeInviteQR, inviteBar, loadWalkPeer, localAddress, networkNotice, partyErrors, wireInvite } from './partyInvite.js'
+import { closeInviteQR, inviteBar, loadWalkPeer, localAddress, partyErrors, wireInvite } from './partyInvite.js'
+import { togetherEntry } from './togetherEntry.js'
+import { wireJoin } from './inviteField.js'
 import { dressPosition, poseActions, position, walkParty } from './walkParty.js'
 import { eyeHeight } from './walk.js'
 import { friendsWalk } from './walkLink.js'
@@ -344,7 +346,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
   const naming = () => !!document.activeElement && document.activeElement === el('ownName')
   const inParty = () => modal.open && modal.classList.contains('together') && !modal.classList.contains('saves')
   const showing = () => inParty() && !naming()
-  const label = () => tr('Гулять вместе', 'Walk together')
+  const label = () => journal ? tr('Играть вместе', 'Play together') : tr('Гулять вместе', 'Walk together')
 
   const errors = () => partyErrors(expired)
   // A guest starts out beside the friend who invited them. After that, finding
@@ -1110,11 +1112,6 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     const title = '<h2>' + icon(UsersRound, 24) + heading + '</h2>'
     const action = (id, shape, text, style = 'accent') =>
       '<button id="' + id + '" class="pill ' + style + '">' + icon(shape, 17) + text + '</button>'
-    const info = journal ? tr('У каждого свой рюкзак. Начните новую игру с общей целью или пригласите друзей в текущую.',
-      'Everyone keeps their own bag. Start a new story with shared objectives or invite friends into this one.') : tr(
-      'До четырёх человек в одной прогулке. У каждого своя карта и камера. Любой может менять время года, погоду и время суток для всей группы.',
-      'Walk together with up to four people. Everyone has their own map and camera. Anyone can change the season, weather and time of day for the group.',
-    )
     // Whoever leads can also leave the walk to a friend.
     const heir = gate?.waiting ? undefined : party.heir
     const end = heir !== undefined
@@ -1185,42 +1182,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
         '</p>' +
         action('leaveWalk', LogOut, tr('Отмена', 'Cancel'), 'quiet')
     } else {
-      const err = errors()[mode]
-      const paste = tr('Ссылка или код приглашения', 'Invitation link or code')
-      content =
-        (err ? '<p class="pairError" role="alert">' + err + '</p>' : '') +
-        '<p>' +
-        info +
-        '</p>' +
-        '<label class="ownName">' + tr('Ваше имя для друзей', 'Your name for friends') + nameField() + '</label>' +
-        (journal && !guestCode ? action('newCrew', UsersRound, tr('Начать новую игру вместе', 'New game together')) : '') +
-        (guestCode
-          ? ''
-          : action(
-              'hostWalk',
-              UserRoundPlus,
-              journal ? crew ? tr('Продолжить вместе', 'Continue together') : tr('Пригласить в эту игру', 'Invite into this story')
-                : standalone ? tr('Создать приглашение', 'Create invite') : tr('Пригласить друзей', 'Invite friends'),
-              journal ? 'quiet' : 'accent',
-            )) +
-        '<form id="inviteForm"><label for="invitation">' +
-        (guestCode
-          ? tr('Вас пригласили на прогулку', 'You’re invited for a walk')
-          : tr('Есть приглашение?', 'Have an invite?')) +
-        '</label>' +
-        '<input id="invitation" placeholder="' +
-        paste +
-        '" aria-label="' +
-        paste +
-        '" autocomplete="off" spellcheck="false" maxlength="2048" required>' +
-        action('joinWalk', Footprints, tr('Присоединиться', 'Join walk'), guestCode ? 'accent' : 'quiet') +
-        '</form>' +
-        (guestCode
-          ? action('hostWalk', UserRoundPlus, tr('Начать свою прогулку', 'Start a different walk'), 'quiet')
-          : '') +
-        '<small>' +
-        networkNotice() +
-        '</small>'
+      content = togetherEntry({ icon, name: nameField(), story: !!journal, shared: !!crew, invited: !!guestCode, error: errors()[mode] })
     }
     dialog(title + content, 'together')
     onPage = drawn()
@@ -1245,19 +1207,11 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     if (el('invitation')) {
       const field = el('invitation')
       field.value = guestCode
-      field.oninput = () => field.setCustomValidity('')
-      el('inviteForm').onsubmit = (e) => {
-        e.preventDefault()
-        const token = readInvite(field.value)
-        if (!token) {
-          field.setCustomValidity(errors().invalid)
-          field.reportValidity()
-          return
-        }
+      wireJoin(el('inviteForm'), field, el('joinWalk'), token => {
         // Friends play the game of whoever invites them. The invitation is there again after that.
         if (gameOfCode(token.code) !== game || token.crew !== crew) return enterGame(gameOfCode(token.code), 'together=' + token.ticket)
         begin(token.code)
-      }
+      })
     }
     if (el('inviteLink')) wireInvite(icon, ticket(pass))
     else closeInviteQR()

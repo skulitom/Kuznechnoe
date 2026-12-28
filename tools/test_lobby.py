@@ -76,6 +76,11 @@ def exercise(browser, play):
         return p
 
     host = visit('?lang=en')
+    host.focus('#menuTogether')
+    host.keyboard.press('ArrowRight')
+    assert host.evaluate("document.activeElement.id === 'menuJoin'")
+    host.keyboard.press('ArrowLeft')
+    assert host.evaluate("document.activeElement.id === 'menuTogether'")
     host.click('#menuTogether')
     host.wait_for_selector('#crewLobby #inviteLink')
     host.wait_for_function('!!window.releaseTown')
@@ -253,6 +258,7 @@ def exercise(browser, play):
             }
         })()""")
         host.reload()
+        assert 'Return to lobby' in host.inner_text('#menuResume')
         host.click('#menuResume')
         host.wait_for_selector('#retryLobby')
         assert 'WebGL 2' in host.inner_text('#lobbyStatus') and not host.is_visible('#readyWalk')
