@@ -3,11 +3,13 @@ import { travelMarks } from './travelMarks.js'
 import { periodName, storyDate } from './storyClock.js'
 import { claimNote } from './claimDesk.js'
 import { railwayNote } from './railwayLead.js'
-import { ArrowUpRight, CloudRain, Check, ChevronDown, House, UsersRound, MapPin, MoonStar, Package, Pin, Scan, Sunrise } from 'lucide'
+import { ArrowUpRight, Backpack, CloudRain, Footprints, HardHat, Check, ChevronDown, House, UsersRound, MapPin, MoonStar, Package, Pin, Scan, Sunrise } from 'lucide'
 import { tr } from './language.js'
 import { dayPlan, feeder, personalFinds } from './questTracker.js'
 import { dutyBearing } from './dutyRoute.js'
-import { chipCard, collectionNote, gearNote } from './collection.js'
+import { chipCard, collectionNote, gearNote, knowsMail } from './collection.js'
+import { inspectionName } from './pocketMirror.js'
+import { garmentArt } from './equipmentPortrait.js'
 import { dialId, matchingClock } from './dialPlan.js'
 import { mapEquipped, returnStops } from './returnVisit.js'
 import { titleOf } from './items.js'
@@ -36,12 +38,19 @@ export function tickets(s, bag, icon, bearingTo, obstacle) {
 }
 
 function storageNote(s, bag) {
-  if (!s.neural || !s.overnight.gear) return tr('В полночь спишут припасы. Память списать не удалось.',
+  if (!s.neural) return tr('Связи с жетоном нет.', 'Token offline.')
+  if (!bag.knows('carry-loss')) {
+    if (!s.overnight.gear || !knowsMail(bag)) return tr('Что в полночь станет с моими карманами?',
+      'What will still be in my pockets after midnight?')
+    if (!matchingClock(bag)) return tr('К полуночи посылка должна быть в баке. Сверю поутру.',
+      'In the bin by midnight. I’ll check the contents in the morning.')
+  }
+  if (!s.overnight.gear) return tr('В полночь спишут припасы. Память списать не удалось.',
     'Midnight claims loose supplies. Memory proved harder to confiscate.')
   if (matchingClock(bag))
-    return tr('В полночь содержимое сумки спишут. У второго места в баке такие же часы, как на приборе с подстанции.',
-      'Loose supplies expire at midnight. The clock on the second bin slot matches the one on the substation instrument.')
-  return bag.knows('bin') || bag.delivered || bag.parcel
+    return tr('У второго места в баке такие же часы, как на приборе с подстанции.',
+      'The clock on the second bin slot matches the one on the substation instrument.')
+  return knowsMail(bag)
     ? tr('В полночь припасы в сумке спишут. Баки в опись не входят.',
       'Midnight confiscates loose supplies. The bins have diplomatic immunity.')
     : tr('В полночь припасы в сумке спишут. Квитанций не выдаём.',
@@ -91,24 +100,45 @@ function leads(s, bag, icon, bearingTo) {
     </details>` : ''}`
 }
 
+function nightArt(id, icon) {
+  const symbol = id === 'backpack' ? Backpack : id === 'helmet' ? HardHat : id === 'rubber' || id === 'studs' ? Footprints : Package
+  return bagArt({ id }) || garmentArt(id, 0, true) || icon(symbol, 22)
+}
+
+function lastDawn(dawn, icon) {
+  if (!dawn || !dawn.worn?.length && !dawn.kept.length && !dawn.lost) return ''
+  const rows = [
+    ['worn', tr('На мне', 'Still on me'), dawn.worn],
+    ['kept', tr('В почте', 'In the mail'), dawn.kept],
+    ['missing', tr('Пропало', 'Missing'), dawn.missing],
+  ].filter(([key, , ids]) => ids?.length || key === 'missing' && dawn.lost)
+  const count = rows.map(([, label, ids]) => label + ' ' + (ids?.length ?? dawn.lost)).join(' · ')
+  return `<details class="dayRecord lastDawn" data-record="morning">
+    <summary>${icon(Sunrise, 20)}<span><b>${tr('Сегодня в 06:00', 'This morning · 06:00')}</b>${count}</span>${icon(ChevronDown, 16)}</summary>
+    ${rows.map(([key, label, ids]) => `<div class="dawnList" data-dawn="${key}"><b>${label}</b>
+      ${ids?.length ? ids.map(id => `<span>${nightArt(id, icon)}${inspectionName(id)}</span>`).join('') :
+        tr('В старой описи только число.', 'The old manifest only lists a count.')}</div>`).join('')}
+  </details>`
+}
+
 function overnight(s, bag, icon) {
   if (!bag.noticedRepeat || !(bag.knows('carry') || bag.delivered)) return ''
   function group(ids, id, label) {
     if (!ids.length) return ''
-    const pictures = ids.slice(0, 5).map(id => bagArt({ id }) || icon(Package, 22)).join('')
+    const pictures = ids.slice(0, 5).map(id => nightArt(id, icon)).join('')
     return `<details class="dayRecord" data-record="${id}">
       <summary>${label} · ${ids.length}
         <span class="supplyStrip" aria-hidden="true">${pictures}${ids.length > 5 ? '+' + (ids.length - 5) : ''}</span>
         ${icon(ChevronDown, 15)}</summary>
-      <small>${ids.map(titleOf).join(', ')}</small>
+      <small>${ids.map(inspectionName).join(', ')}</small>
     </details>`
   }
   return `<section class="daySaves">
     <h3>${icon(MoonStar, 16)}${tr('До утра', 'Overnight')}</h3>
     ${group(bag.parcels.map(parcel => parcel.id), 'sent', tr('В почте', 'In the mail'))}
-    ${group(bag.atRisk(), 'loose', tr('Под списание', 'At risk'))}
+    ${group(bag.atRisk(s), 'loose', bag.knows('carry-loss') ? tr('Под списание', 'At risk') : tr('В карманах', 'In my pockets'))}
     <small>${storageNote(s, bag)}</small>
-    ${bag.knows('carry') ? `<small class="dayGear">${s.neural ? icon(Check, 16) : ''}${gearNote(s)}</small>` : ''}
+    ${bag.knows('carry-worn') ? `<small class="dayGear">${s.neural ? icon(Check, 16) : ''}${gearNote(s)}</small>` : ''}
   </section>`
 }
 
@@ -116,13 +146,6 @@ export function daySheet(s, bag, icon, bearingTo, bins, travelBlock) {
   const obstacle = s.mode === 'walk' && bag.neural && (bag.railway === 3 || mapEquipped(bag)) && travelBlock?.()
   const record = shiftRecord(s, bag, bearingTo) + carbonNote(bag)
   const unclaimed = s.sharedJournal && bag.linked ? personalFinds(s.discoveries, bag) : []
-  const dawn = bag.linked && bag.morning
-  const note = dawn && (dawn.lost || dawn.kept.length)
-    ? `<div class="lastDawn">${icon(Sunrise, 19)}<span><b>${tr('С утра', 'This morning')}</b>${[
-        dawn.kept.length && tr('Сохранено — ', 'Kept ') + dawn.kept.map(titleOf).join(', '),
-        dawn.lost && tr('Списано за ночь · ' + dawn.lost,
-          dawn.lost === 1 ? 'Midnight claimed one stack' : `Midnight claimed ${dawn.lost} stacks`),
-      ].filter(Boolean).join(' · ')}</span></div>` : ''
   return `<section class="daySlip">
       <div><b>${storyDate()}</b>
         <strong>${periodName(s.timeOfDay)}</strong></div>
@@ -130,7 +153,7 @@ export function daySheet(s, bag, icon, bearingTo, bins, travelBlock) {
     </section>
     ${chipCard(s, bag, icon)}
     ${claimNote(bag, icon)}
-    ${note}
+    ${lastDawn(bag.linked && bag.knows('carry') && bag.morning, icon)}
     ${leads(s, bag, icon, bearingTo)}
     ${bag.neural && bag.dial >= 0 && s.partForecast ? `<section class="dayRides">
       <h3>${icon(CloudRain, 17)}${tr('Местный прогноз', 'Local forecast')}</h3>

@@ -80,7 +80,7 @@ test('a delivery waits through later mornings and merges once with new supplies'
   assert.ok(bag.deposit('home-tea', b, 1))
   assert.equal(bag.portions('home-tea'), 0)
   bag.nextDay(dawn)
-  assert.deepEqual(bag.morning, { kept: ['alenka', 'home-tea'], lost: 1 })
+  assert.deepEqual(bag.morning, { kept: ['alenka', 'home-tea'], lost: 1, missing: ['buratino'] })
   assert.equal(bag.parcel.ready, true)
   assert.equal(bag.collect(a), false)
   load().nextDay(dawn)
@@ -143,7 +143,7 @@ test('picked supplies keep their exact count through collection and reloading un
   assert.deepEqual(saved.parcels, [])
   saved.nextDay(dawn)
   assert.equal(restored.blueberries, 0)
-  assert.deepEqual(load().morning, { kept: [], lost: 1 })
+  assert.deepEqual(load().morning, { kept: [], lost: 1, missing: ['blueberries'] })
 })
 
 test('the grocery cap refuses the whole stack and a later collection can use an open packet', () => {

@@ -93,13 +93,20 @@ def exercise(p):
         until(p, '!s.seated')
     assert after['tea']['breakfast'] == 3 and after['tea']['cups'] == [0, 0, 0, 0, 0], after['tea']
     assert after['phone']['morning']['kept'] == ['alenka']
-    assert after['phone']['morning']['lost'] == 6
+    manifest = after['phone']['morning']
+    assert set(manifest['worn']) == {'backpack', 'karta', 'rubber'}
+    assert manifest['lost'] == 7
+    assert set(manifest['missing']) == {'felt', 'pogoda', 'nitka', 'kryuk', 'rockets', 'sparklers', 'buratino'}
     face(p, 'sew')
     assert not state(p)['strand']['survey']
     p.keyboard.press('e')
     until(p, 's.grandma.visits?.inside')
     p.keyboard.press('i')
     p.click('[data-today]')
+    p.click('[data-record=morning] summary')
+    assert 'Alyonka' in p.inner_text('[data-dawn=kept]')
+    assert 'Rubber boots' in p.inner_text('[data-dawn=worn]')
+    assert 'Felt slippers' in p.inner_text('[data-dawn=missing]')
     assert 'Alyonka' in p.locator('.collectionNote').first.inner_text()
     assert p.inner_text('.daySlip b') == 'TUE, 14 JUN'
     p.click('[data-return=home]')

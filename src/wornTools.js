@@ -1,6 +1,12 @@
 import { story } from './gameMode.js'
 import { dialId } from './dialPlan.js'
 import { mapperId } from './mapperPlan.js'
+import { layerRack, shoeRack } from './shoes.js'
+
+// Things whose return actually depends on wearing them. Don't credit the
+// token with the starter kit, the wardrobe or a borrowed tape player.
+export const nightGear = ['backpack', 'helmet', 'whistle', mapperId, dialId,
+  ...layerRack.map(item => item.id), ...shoeRack.map(item => item.id)]
 
 // A clip holds one actual item. A spare pair of binoculars still needs
 // a pocket and can have its own number.

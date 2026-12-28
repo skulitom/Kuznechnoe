@@ -431,6 +431,18 @@ always work. A missed experiment can wait for any later Tuesday.
 
 ### What crosses a morning
 
+**Try it with a friend.** Clip a whistle to your neck and put the map in your bag. Ask the
+other walker to do the opposite. Leave a plate of blini in the post with the other walker.
+Wake up together. Open **Objectives** and unfold the little sunrise marked **06:00**. Both
+phones have a line for the whistle. Read the headings. Where did breakfast go?
+
+The insert compares what went to bed with what turned up at six. Only the wearer gets
+the comparison. Turning it off leaves the post office to track its own parcels. The list
+is a record of the crossing, so a returned item stays on it when you put it away.
+An empty pocket proves nothing about loss. A starter watch coming back proves nothing
+about the insert. Let one night teach either, both or neither. A late reminder can mention
+the post after a personal look under an active lid.
+
 - **On the body.** The insert's transfer layer follows worn gear. A worn backpack comes through.
   The starter watch, torch and binoculars get their own exceptions. Forecast competes with the
   watch for the wrist. The rope, thermos, hook and Wire Rocket go in pockets and reset at dawn
@@ -456,7 +468,8 @@ always work. A missed experiment can wait for any later Tuesday.
   per day for eligible cargo. Compare its postmark with an overnight one. The two services are
   useful for more than storage.
 
-[Morning inventory and receipts](../src/pocket.js) · [Slots](../src/wornTools.js) ·
+[Morning inventory and receipts](../src/pocket.js) · [The 06:00 list](../src/daySheet.js) ·
+[Pack differently](../tools/test_crew_manifest.py) · [What the wearer can infer](../tools/test_morning_manifest.mjs) · [Slots](../src/wornTools.js) ·
 [Street finds](../tools/test_street_packs.mjs) · [Lids](../src/toss.js) · [Return line](../src/feeder.js) · [Map stops](../src/returnVisit.js)
 
 ### What Grandma recognises

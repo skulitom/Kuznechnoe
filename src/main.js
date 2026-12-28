@@ -290,7 +290,7 @@ import { canRest, cans, canTall, isCan, nozzles } from './sprayPlan.js'
 import { fireworks, grip as rocketGrip, nearbyThing } from './fireworks.js'
 import { thick, tossPlay } from './toss.js'
 import { openings } from './bins.js'
-import { binKey, collectionPanel, collectionStop } from './collection.js'
+import { binKey, collectionPanel, collectionStop, nightNotice } from './collection.js'
 import { notebookInsert } from './routeSlip.js'
 import './routeSlip.css'
 import './collection.css'
@@ -2007,7 +2007,7 @@ function nightPasses(turn, automatic, resumedDay) {
       if (modal.open) modal.close()
       letGo()
       putInHand(null)
-      bag.nextDay()
+      bag.nextDay(s)
       kitchen?.dawn()
       selection.clear()
       s.pack = bag.pack
@@ -6474,12 +6474,9 @@ async function start(resumeView, intent, lobby) {
     if (s.watch) followLight(s, dt, !friends.schedulesBlasts, reduced || turningDay || document.hidden)
     if (s.watch && !turningDay) {
       if (s.routine.step(dt, friends.schedulesBlasts)) dirty = true
-      if (bag.knows('carry') && !warnedTonight && s.watch.late) {
-        const { limit, gear } = s.overnight
-        const loose = bag.atRisk()
-        if (loose.length) tell(loose.some(id => bag.canDeposit(id, limit, gear))
-          ? tr('Скоро полночь. Бак ещё принимает посылки на завтра.', 'Midnight is due. The bin is still taking parcels for tomorrow.')
-          : tr('Скоро полночь. Содержимое сумки отойдёт вечности.', 'Midnight is due. Your bag’s contents will be donated to eternity.'), 6000)
+      if (!warnedTonight && s.watch.late) {
+        const notice = nightNotice(s, bag)
+        if (notice) tell(notice, 6000)
       }
       warnedTonight = s.watch.late
     }

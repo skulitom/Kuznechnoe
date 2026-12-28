@@ -15,6 +15,7 @@ import { foldedPostmark, meterSketch } from './postmarkDesk.js'
 import { clues, followPostmark, unmarkedMail } from './questTracker.js'
 import { stampDesk } from './routeSlip.js'
 import { tr } from './language.js'
+import { nightGear } from './wornTools.js'
 
 export { binKey, tokenArt }
 
@@ -53,8 +54,24 @@ export function chipCard(s, bag, icon) {
 }
 
 export function gearNote(s) {
-  return s.neural ? tr('Жетон надет. Снаряжение в описи.', 'Token worn. Equipment on the manifest.')
-    : tr('В полночь снаряжение исчезнет.', 'Gear resets at midnight.')
+  return s.neural ? tr('Жетон на месте. Надетое едет со мной.', 'Token in place. What I wear travels with me.')
+    : tr('Жетон снят. Опись приостановлена.', 'Token removed. Manifest suspended.')
+}
+
+export const knowsMail = bag => bag.knows('bin') || bag.parcel || bag.delivered || bag.receipt
+
+export function nightNotice(s, bag) {
+  if (!bag.neural || !bag.knows('carry')) return ''
+  const loose = bag.atRisk(s)
+  if (!loose.length) return ''
+  if (bag.knows('carry-worn') && loose.some(id => nightGear.includes(id)))
+    return tr('Скоро полночь. Проверь застёжки. У карманов плохая память.',
+      'Midnight is due. Check your clasps. Pockets have short memories.')
+  const { gear, limit } = s.overnight
+  if (gear && knowsMail(bag) && loose.some(id => bag.canDeposit(id, limit, gear)))
+    return tr('Скоро полночь. Бак ещё принимает посылки на завтра.', 'Midnight is due. The bin is still taking parcels for tomorrow.')
+  return bag.knows('carry-loss') ? tr('Скоро полночь. Карманы опять сдадут всё без описи.',
+    'Midnight is due. Pockets will surrender their contents without a receipt.') : ''
 }
 
 function parcelPicture(p, icon) {
@@ -78,7 +95,7 @@ export function collectionNote(s, bag, icon, bearingTo, bins = []) {
     p.nightOnly ? tr('Только ночью · Выдача в 06:00 в другом баке.', 'Night only · Collect at a different bin at 06:00.')
       : p.ready ? tr('Доставлено во все остальные баки. Забрать можно один раз.', 'Delivered to all other bins. Collect once.')
       : tr('Выдача в другом баке с 06:00. До отправки можно вернуть.', 'Delivery at 06:00 to a different bin. Recall before pickup.'), p))
-  if (parcels.length < capacity && (bag.knows('bin') || parcels.length || bag.delivered || bag.receipt)) {
+  if (parcels.length < capacity && knowsMail(bag)) {
     const fast = expressAvailable(s, bag)
     const label = fast ? tr('Линия карьера · 7–20', 'Quarry line · 7–20') : tr('Ночной сбор', 'Night collection')
     sent.push(row(label + ' · ' + parcels.length + '/' + capacity,

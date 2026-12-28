@@ -37,9 +37,15 @@ function observed(s, bag, keep) {
     ['Шкала поворачивается вместе со мной. Север остаётся на месте.', 'The scale turns when I do. North stays put.'])
   note(knows('marker'), 'token', 'marker', ['Метки', 'Pointing'],
     ['Мы с друзьями видим, куда показываем. Можно договориться без слов.', 'We can see where each other is pointing. No shouting required.'])
-  note(knows('carry'), 'token', 'carry', ['Что вернулось', 'What came back'],
-    ['Утром со мной вернулось надетое снаряжение. Поле заканчивается на подкладке карманов.',
-      'I woke up wearing the gear I had on. The field stops at the pocket lining.'])
+  note(knows('carry'), 'token', 'carry', ['В шесть', 'Six o’clock'],
+    ['Снова шесть утра. За ухом всё ещё тепло. Жетон на месте.',
+      'Six again. Still warm behind my ear. The token came through.'])
+  note(knows('carry-worn'), 'token', 'carry-worn', ['При мне', 'Still on me'],
+    ['Всё, что было на мне, вернулось вместе со мной. Даже застёжки не расстегнулись.',
+      'Everything I wore came through with me. Even the clasps stayed shut.'])
+  note(knows('carry-loss'), 'token', 'carry-loss', ['Недостача', 'Shortfall'],
+    ['Вечером в карманах что-то было. Утром не досчитался. У жетона в описи есть пропавшие вещи.',
+      'Lighter pockets this morning. The token kept a list of what went missing.'])
   note(knows('tea-lift'), 'token', 'tea-lift', ['Сахарный подъёмник', 'The sugar lift'],
     ['На весовой от тепла поднялась клеть с кусочком сахара. На краю карьера я опять увидел ту же клеть. Сахар приехал первым.',
       'At the scales, a little heat sent a sugar cube up the shaft. I saw the same cage at the rim. The sugar got there first.'])

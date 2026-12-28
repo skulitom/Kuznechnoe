@@ -37,7 +37,7 @@ import { openGround } from './outskirts.js'
 import { completeSet, imprintDigits, matchingPunch } from './imprintPlan.js'
 import { deckId, isTape, secretTapes } from './tapeList.js'
 import { places } from './places.js'
-import { inPockets, toolClips } from './wornTools.js'
+import { inPockets, nightGear, toolClips } from './wornTools.js'
 import { ropeId } from './ropePlan.js'
 import { discId, sledId } from './sledPlan.js'
 import { apparelIds, isApparel } from './apparel.js'
@@ -731,8 +731,14 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     ? { id: data.freight.id, source: data.freight.source } : undefined
   const capacity = bay ? 5 : 4
   let morning
-  if (story() && Number.isSafeInteger(data.morning?.lost) && data.morning.lost >= 0 && data.morning.lost <= supplies.length)
+  if (linked && Number.isSafeInteger(data.morning?.lost) && data.morning.lost >= 0 && data.morning.lost <= supplies.length + nightGear.length) {
     morning = { lost: data.morning.lost, kept: [...known(data.morning.kept, supplies)].slice(0, capacity) }
+    const worn = known(data.morning.worn, nightGear)
+    if (worn.size) morning.worn = [...worn]
+    const missing = known(data.morning.missing, [...supplies, ...nightGear].filter(id => !worn.has(id)))
+    // Older phones kept only a count. Never guess which items were lost.
+    if (missing.size && missing.size === morning.lost) morning.missing = [...missing]
+  }
   let parcels = readParcels(data, capacity), delivered = story() && data.delivered === true
   let receipt = linked && data.receipt === true
   let weighbill = linked && [1, 2, 3].includes(data.weighbill) ? data.weighbill : 0
@@ -863,11 +869,22 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // Capture the clips once, before removing anything can cause another
   // tool to slide automatically into a vacant slot.
   const inField = () => new Set(neural ? Object.values(clips.worn()) : [])
-  function atRisk() {
+  function crossing(s = {}) {
+    const worn = [], loose = []
+    const item = (id, on) => (neural && on ? worn : loose).push(id)
+    if (pack) item('backpack', !packedBag)
+    if (s.helmet || s.packedHelmet) item('helmet', s.helmet)
+    for (const id of layers) item(id, wearing.has(id))
+    for (const id of pairs) item(id, shoes === id)
+    for (const id of inField()) if (nightGear.includes(id) && !lent.has(id)) worn.push(id)
+    return { worn, loose }
+  }
+  function atRisk(s) {
     if (!story()) return []
     const worn = inField()
     return [...meals.keys(), ...findOrder, ...fireworks].filter(id =>
       !lent.has(id) && !isRest(id) && id !== deckId && !worn.has(id) && stackSize(id) > 0)
+      .concat(crossing(s).loose)
   }
   function canDeposit(id, limit, gear) {
     return parcels.length < binCapacity(limit, gear) && !parcels.some(p => p.id === id) &&
@@ -1263,7 +1280,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     return false
   }
 
-  function nextDay() {
+  function nextDay(s) {
     if (!story()) return
     queuedPrint = printout = undefined
     tin.clear()
@@ -1290,7 +1307,6 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     const worn = inField()
     if (!worn.has('light')) flashCell = false
     if (!neural) hasToken = false
-    else learned.add('carry')
     layout.delete('helmet')
     expressUsed = false
     luggageUsed = false
@@ -1311,7 +1327,24 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       parcel.ready = true
       parcel.overnight = true
     }
-    morning = { kept: parcels.map(p => p.id), lost: atRisk().length }
+    // Take the reading before an emptied clip can choose another item.
+    // The phone had no connection on nights without the insert.
+    // A parcel already in the post still has its own tracking slip.
+    const kept = parcels.map(p => p.id)
+    morning = kept.length ? { kept, lost: 0 } : undefined
+    if (neural) {
+      const returned = crossing(s).worn, missing = atRisk(s)
+      morning = { kept, lost: missing.length }
+      learned.add('carry')
+      if (returned.length) {
+        morning.worn = returned
+        learned.add('carry-worn')
+      }
+      if (missing.length) {
+        morning.missing = missing
+        learned.add('carry-loss')
+      }
+    }
     received.clear()
 
     // Clocking in opens the bins. Only the wearer's own chip carries gear.

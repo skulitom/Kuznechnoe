@@ -49,19 +49,30 @@
   max-width: 190px;
   align-self: flex-end;
 }
-.daySheet .lastDawn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 12px 3px;
+.daySheet .lastDawn { margin: 12px 3px }
+.daySheet .lastDawn summary {
   font-size: 13px;
+  font-weight: 500;
   color: var(--faint);
 }
 .daySheet .lastDawn b { display: block }
-.daySheet .lastDawn svg, .daySheet .lastDawn b {
+.daySheet .lastDawn summary svg, .daySheet .lastDawn summary b {
   flex: none;
   color: #ffda94;
 }
+.dawnList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 12px;
+  padding: 8px;
+  font-size: 13px;
+  border-bottom: 1px solid #ffffff15;
+}
+.dawnList b { width: 100%; color: var(--highlight) }
+.dawnList[data-dawn=missing] b { color: #ffda94 }
+.dawnList span { display: flex; align-items: center; gap: 5px; overflow-wrap: anywhere }
+.daySheet .dawnList svg { width: 24px; height: 24px; flex: none }
 :is(.dayLeads, .otherLeads ol) {
   display: grid;
   padding: 0;

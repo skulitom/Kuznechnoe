@@ -30,11 +30,11 @@ import { dayContext, objectivesTitle } from './questTracker.js'
 import { showWatch, storyDate } from './storyClock.js'
 import { gearCells, pocketMirror } from './pocketMirror.js'
 import { isHat, wornHat } from './hats.js'
-import { clips } from './wornTools.js'
+import { clips, nightGear } from './wornTools.js'
 import { blastCooldown } from './quarry.js'
 import { garmentArt } from './equipmentPortrait.js'
 import { itemPicture } from './craftMaterials.js'
-import { shoeNames, canChangeShoes, isStarterPair } from './shoes.js'
+import { shoeNames, canChangeShoes } from './shoes.js'
 import { allGarments, wornGarment } from './garments.js'
 import { winds } from './compass.js'
 import {
@@ -575,9 +575,9 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
   }
   let entries = []
   function fieldNote(worn, id) {
-    if (allGarments[id] || isStarterPair(id) || !s.neural || !s.watch || !bag.knows('carry')) return ''
+    if (!nightGear.includes(id) || !s.neural || !s.watch || !bag.knows('carry-worn')) return ''
     return `<small class="fieldState">${worn
-      ? tr('В поле чипа', 'In the chip field')
+      ? tr('Со мной до утра', 'Stays with me overnight')
       : tr('Надень до полуночи, чтобы сохранить.', 'Equip to carry through midnight.')}</small>`
   }
   function examineButton(id, compact = false) {
@@ -750,7 +750,7 @@ export function makePhone({ modal, dialog, icon: drawIcon, inspectItem, turnStam
       <div class="entry" ${paint(item)}>${itemPicture(item.id) || icon(item.shape, 32)}
         <div><b>${itemLabel(item)}${item.count === null ? '' : ' × ' + item.count}</b>
           ${worn.includes(item.id) ? `<small class="onWalker">${tr('На себе · Место в сумке не требуется', 'Equipped · Uses no bag space')}</small>` : ''}
-          <small>${item.use}</small>${clip ? fieldNote(false) : ''}
+          <small>${item.use}</small>${clip ? fieldNote(false, item.id) : ''}
         ${item.id === 'lens' && s.sighted ? `<small>7–20 · ${tr(...improvements.lens)}</small>` : ''}</div>
       </div>${deck ? player(disabled) : item.id === dialId ? socketRows(bag, icon, disabled) : ''}
       <div class="itemActions">

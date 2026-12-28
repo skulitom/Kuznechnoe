@@ -300,12 +300,13 @@ test('the dawn record counts loose stacks once and survives eating the saved foo
   assert.ok(bag.collect('b', 'alenka', true))
   bag.eatFood('alenka', 2)
   const saved = load()
-  assert.deepEqual(saved.morning, { lost: 4, kept: ['alenka'] })
+  assert.deepEqual(saved.morning, { lost: 4, kept: ['alenka'], worn: ['whistle', 'karta'],
+    missing: ['rockets', 'berries', 'buratino', 'kryuk'] })
   assert.ok(!saved.noted.devices.has('kryuk'))
   assert.ok(saved.noted.devices.has('karta'))
   assert.deepEqual(saved.atRisk(true), [])
   saved.nextDay({ gear: true, limit: 1 })
-  assert.deepEqual(load().morning, { lost: 0, kept: [] })
+  assert.deepEqual(load().morning, { lost: 0, kept: [], worn: ['whistle', 'karta'] })
 })
 
 test('the two clock faces use town time even on the last tick of the day', t => {
