@@ -163,6 +163,8 @@ export const keys = [
 export const phone = { u: -0.62, v: -0.02, turn: 0.3 }
 export const dialling = 4.6, ringing = 17
 export const phoneAt = at(desk.x - phone.u, desk.top + 0.09, desk.d - phone.v)
+export const directPhone = { u: -.86, v: .2 }
+export const directAt = at(desk.x - directPhone.u, desk.top + .115, desk.d - directPhone.v - .015)
 
 export const feederAt = at(2.75, 1.84, 3.33)
 const tagAt = at(2.75, 1.625, 3.33)

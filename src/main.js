@@ -259,6 +259,7 @@ import { teaLiftLabel, teaLiftPlay } from './teaLift.js'
 import { coachLabel, coachPlay } from './coachGlass.js'
 import { hatchLabel, hatchPlay, openLoad, ridePrint, trainLabel } from './loadHatch.js'
 import { strideLabel, surveyOffer, surveyStride } from './surveyStep.js'
+import { directLabel, directLine } from './directLine.js'
 import { sidingLabel, sidingPlay } from './pressSiding.js'
 import { pressBlocks } from './pressSidingPlan.js'
 import { loadHatch, nearHatch } from './loadHatchPlan.js'
@@ -2002,6 +2003,7 @@ function tapeFailed(at) {
 }
 const walkEye = () => player.surface(s.x, s.z) + eyeHeight(s)
 const samovar = samovarPlay({ s, bag, eye: walkEye, offBy, sound: (...args) => ambience.forage(...args) })
+const direct = directLine({ s, bag, eye: walkEye, offBy, sound: (...args) => ambience.forage(...args) })
 const teaLift = teaLiftPlay({ s, bag, eye: walkEye, offBy, travel, sound: (...args) => ambience.forage(...args) })
 const coach = coachPlay({ s, bag, eye: walkEye, offBy, travel,
   blocked: () => returnBlocked('coach'), sound: (...args) => ambience.forage(...args) })
@@ -2543,6 +2545,7 @@ const providers = [
   },
   () => hatchTarget(s, walkEye, offBy),
   () => !care?.pending && aid?.target(offBy),
+  direct.target,
   () => instrumentTarget(s, walkEye(), world, offBy),
   // The telephone and the helmets in the control house of the substation.
   () => {
@@ -3350,6 +3353,10 @@ function interact(expected) {
     if (!action) return
     prompt.clear()
     friends.moved(true)
+  } else if (kind === 'direct') {
+    if (turningDay || friends.waiting || !direct.use(prompt.shown)) return
+    prompt.clear()
+    friends.moved(true)
   } else if (kind === 'samovar') {
     if (turningDay || friends.waiting || !samovar.use(prompt.shown)) return
     reachOut()
@@ -3697,6 +3704,8 @@ function syncDoor() {
   } else if (is('anomaly')) {
     const name = traceLabel(here.what, s.loopMask)
     showOffer(name, NotebookPen)
+  } else if (is('direct')) {
+    showOffer(directLabel(here.act), here.act === 'answer' ? Phone : PhoneOff)
   } else if (is('samovar') || is('teaLift')) {
     const name = is('teaLift') ? teaLiftLabel(here.act) : samovarLabel(here.act)
     showOffer(name, Coffee)
@@ -6114,6 +6123,7 @@ async function start(resumeView) {
     back.sync()
     watchComputer()
     if (simulate(dt, time, now, redraw.lastFrame)) dirty = true
+    if (direct.step(dt, reduced, turningDay)) dirty = true
     const riding = s.seat?.wagon
     if (siding.step(dt, world?.freight, player, friends.awake, friends.slot, turningDay)) {
       dirty = true

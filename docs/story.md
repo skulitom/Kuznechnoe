@@ -649,6 +649,23 @@ Someone who skips the flat experiment can recognise the stamp here first.
 [Counter](../src/samovarPlan.js) · [Samovar](../src/samovarView.js) · [Interaction](../src/samovar.js) ·
 [Cold and refills](../tools/test_samovar.mjs) · [Solo and co-op](../tools/test_crew_samovar.py)
 
+## A chair on the line
+
+**Playable.** Connect the duty meter, lift the black handset and dial. Watch the ivory phone next
+to it. It starts ringing **before the last digit**. A second tap and a green eye stay in the
+player's line of sight. If somebody hangs up the black phone the light still waits.
+
+Answer the ivory phone. The receiver settles on the blotter. A green reading lamp grows out of
+its cradle and throws the shadow of an office chair onto the paper. Count the castors. Look between
+the bulb and the paper. The handset can go back now.
+
+One person can dial and another answer. Everyone present can take their own call. Only the listener
+gets the observation. Leaving the room or waking up puts the phone back. A missed call can always
+be made again. The longer return call below can ring the ivory set on ordinary mains too.
+
+[Telephone](../src/directLine.js) · [Lamp](../src/directModel.js) ·
+[Signals and sightlines](../tools/test_direct_line.mjs) · [Playtest](../tools/test_crew_direct_line.py)
+
 ## The return call
 
 **Playable, optional.** Fit a ferrite rod or copper coil to the cassette player. In Inspect the receiver

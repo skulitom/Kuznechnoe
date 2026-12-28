@@ -93,7 +93,7 @@ function tappable(offer) {
   if (!offer?.at || !offer.what) return false
   if (offer.kind === 'fixture') return true
   const { kind, what, id } = offer
-  return objects.has(kind) || kind === 'cycle' || kind === 'seat' || kind === 'lamp' || kind === 'carbonDoor' || kind === 'samovar' || kind === 'teaLift' || kind === 'coachGlass' || kind === 'loadHatch' || kind === 'siding' ||
+  return objects.has(kind) || kind === 'cycle' || kind === 'seat' || kind === 'lamp' || kind === 'carbonDoor' || kind === 'direct' || kind === 'samovar' || kind === 'teaLift' || kind === 'coachGlass' || kind === 'loadHatch' || kind === 'siding' ||
     kind === 'action' && what === 'pickup' && id != null
 }
 
@@ -113,7 +113,7 @@ export function sameOffer(first, next) {
   }
   if (first.kind === 'cycle') return first.what.id === next.what.id
   if (first.kind === 'coachGlass') return first.what === next.what && first.act === next.act && first.seat === next.seat
-  if (first.kind === 'carbonDoor' || first.kind === 'samovar' || first.kind === 'teaLift' || first.kind === 'loadHatch' || first.kind === 'siding')
+  if (first.kind === 'carbonDoor' || first.kind === 'direct' || first.kind === 'samovar' || first.kind === 'teaLift' || first.kind === 'loadHatch' || first.kind === 'siding')
     return first.what === next.what && first.act === next.act
   if (first.kind === 'action') return first.id === next.id
   if (first.kind === 'strand' && first.what.act === 'rescue') return next.what.act === 'rescue' && first.what.slot === next.what.slot

@@ -1,10 +1,12 @@
 import { lightLevel } from './daylight.js'
+import { directModel } from './directModel.js'
+import { story } from './gameMode.js'
 import * as T from 'three'
 import { feederState, feederSupply } from './feeder.js'
 import { feederModel } from './feederModel.js'
 import { helmetGeometry } from './helmet.js'
 import { crops, feeders, outCrops, outSize, powerPrint, powerSigns, size } from './powerPrint.js'
-import { bench, boards, cabinets, chair, couch, desk, dialTurn, entry, farBoards, farChair, farPanels, height, helmets, inner, keyDesk, keys, lengthways, mainEntry, mainOpening, opening, panels, phone, poles, powerHouse, racks, room, shelf, shell, sill, teaTable, windows } from './powerHousePlan.js'
+import { bench, boards, cabinets, chair, couch, desk, dialTurn, directPhone, entry, farBoards, farChair, farPanels, height, helmets, inner, keyDesk, keys, lengthways, mainEntry, mainOpening, opening, panels, phone, poles, powerHouse, racks, room, shelf, shell, sill, teaTable, windows } from './powerHousePlan.js'
 import { printer } from './sheet.js'
 import { batch } from './shopBatch.js'
 import { blade, doorBlocks, lamplight, leafGroup, pierced, sheets, shopGlass, shopInside } from './shopKit.js'
@@ -346,9 +348,9 @@ function dutyDesk(kit) {
   tube(kit, [[tea + 0.036, top + 0.06, td], [tea + 0.07, top + 0.056, td], [tea + 0.068, top + 0.026, td], [tea + 0.036, top + 0.016, td]], 0.004, 0xb9b4a2, 6)
   cylinder(0.32, top + 0.03, 0.26, 0.016, 0.06, 0x26221e); produce(0.32, top + 0.07, 0.26, 0.018, 0.018, 0.018, 0x5a2f22)
   // The direct line has no dial: a pale set beside the black one.
-  const px = -0.86, pd = 0.2, ivory = 0xd9cfb4
+  const { u: px, v: pd } = directPhone, ivory = 0xd9cfb4
   moulded(kit, [[top + 0.075, px, pd + 0.02, 0.05, 0.03], [top + 0.07, px, pd + 0.015, 0.078, 0.055], [top + 0.045, px, pd, 0.094, 0.082], [top, px, pd - 0.005, 0.1, 0.095]], ivory)
-  tube(kit, handset(px, top + 0.1, pd + 0.015, 0), t => 0.012 + 0.014 * abs(2 * t - 1) ** 3, ivory, 10)
+  if (!story()) tube(kit, handset(px, top + 0.1, pd + 0.015, 0), t => 0.012 + 0.014 * abs(2 * t - 1) ** 3, ivory, 10)
 }
 // The bow of a receiver from one ear to the other, lying across the set.
 const handset = (x, y, d, turn, long = 0.1) => Array.from({ length: 13 }, (_, i) => {
@@ -798,7 +800,10 @@ function telephone(group, map) {
   grip.finish()
   return state => {
     const up = state.dutyPhoneSwing || 0, e = up * up * (3 - 2 * up)
-    receiver.position.set(-0.2 * e, 0.1 * sin(e * PI) - 0.108 * e, -0.03 * e); receiver.rotation.set(0, 0.5 * e, 0)
+    // Leave room for the second instrument's call slip.
+    const beside = story()
+    receiver.position.set((beside ? .19 : -.2) * e, .1 * sin(e * PI) - .108 * e, (beside ? .245 : -.03) * e)
+    receiver.rotation.set(0, 0.5 * e, 0)
     wheel.rotation.z = dialTurn(state.dutyDialSwing || 0) * (state.dutyDialOpen ? 1 : 0)
   }
 }
@@ -829,6 +834,7 @@ function* furnish(site, surface, lights, signal) {
   yield* parts.steps()
   const hats = rack(group), call = telephone(group, map), tick = clockHands(group), shine = shades(group)
   const meter = feederModel(group)
+  const direct = story() && directModel(group)
   group.traverse(({ material }) => { if (material) inHouse(material, lights) })
   if (signal) {
     const plates = keys.flatMap(({ spots }, i) => spots.map(([x, y, d, nx, nd]) => {
@@ -841,6 +847,7 @@ function* furnish(site, surface, lights, signal) {
   return (state, worn, power) => {
     hats.forEach((hat, i) => { hat.visible = !worn.includes(i + 1) })
     call(state); tick(state)
+    if (direct) direct(state)
     meter?.(feederState(state))
     const [a, b] = keys.map(key => (state[key.at] || 0) * power), c = 0.22 + 0.78 * power
     lights.value.set(a, b, lightLevel(state, daylight), c); shine(a, b, c)

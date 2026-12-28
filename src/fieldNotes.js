@@ -182,6 +182,9 @@ function observed(s, bag, keep) {
     ['На обороте накладной три вмятины. Теперь у меня на пальцах три синих значка.', 'Three dents on the back of the waybill. I now have three blue symbols on my fingertips.'])
   note(bag.counterfoil, 'shift', 'counterfoil', ['Подъём № 7', 'Lift 7'],
     ['Ход клети — ноль. Ход поверхности — 40,05 м вверх. Что тогда стоит на месте?', 'Cage travel zero. Surface travel 40.05 m upwards. Which one is standing still?'])
+  note(knows('direct-line'), 'shift', 'direct-line', ['Прямая линия', 'Direct line'],
+    ['Белый телефон в дежурке. Вместо гудка из него вылезла настольная лампа. На листке тень кресла на пяти колёсиках. Самого кресла нет.',
+      'The ivory phone in the duty room grew a desk lamp. A chair with five little wheels cast a shadow on the paper. No chair.'])
   note(knows('granite'), 'rail', 'granite', ['Срез породы', 'Cross section'],
     ['Верхний слой — весовая в полночь. Чуть глубже — наша комната в шесть утра. У четвёрки скол, как на календаре.',
       'The top layer shows the scales at midnight. A little deeper, our room at six. Even the 4 has the same chip as our calendar.'])
