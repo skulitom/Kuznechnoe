@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { lastStep } from '../src/stairPlan.js'
+import { openGround } from '../src/outskirts.js'
+import { front, lastStep, stairPoint, stairStep } from '../src/stairPlan.js'
 import { friendsWalk, readWalkLink, shareWalk, walkCoordinates } from '../src/walkLink.js'
 
 const page = 'https://example.test/town/?lang=en&game=tuesday&crew=aabbccddeeff&weather=mist#together=old'
@@ -29,6 +30,18 @@ test('offline copying gives coordinates, and a move to Friends uses the short fo
   assert.equal(at.fov, undefined)
 })
 
+test('sharing the edge of a lane never rounds the destination off the walking map', () => {
+  for (const [x, z] of [[443.0209936764752, 1958.8876456593905], [-731.5947, -2505.4757], [93.8, 2786]]) {
+    const s = { ...outside, x, z }
+    assert.ok(openGround(x, z))
+    for (const hash of [friendsWalk(s), new URL(shareWalk(page, s).text).hash]) {
+      const at = readWalkLink(hash)
+      assert.ok(openGround(at.x, at.z), hash)
+      assert.ok(Math.hypot(at.x - x, at.z - z) < .07)
+    }
+  }
+})
+
 test('the sixth field preserves stair treads and the upper floor of Solnishko', () => {
   const stairs = '#walk=61.12212793,29.88260168,212,12.00,73.00,'
   for (const floor of [2, 25, lastStep + 1]) {
@@ -36,6 +49,7 @@ test('the sixth field preserves stair treads and the upper floor of Solnishko', 
     assert.equal(at.stairStep, floor - 1)
     assert.equal(at.upper, false)
     assert.equal(new URL(shareWalk(page, { ...outside, ...at }).text).hash, stairs + floor)
+    assert.equal(readWalkLink(friendsWalk({ ...outside, ...at })).stairStep, floor - 1)
   }
   for (const floor of [0, 1.5, lastStep + 2]) assert.equal(readWalkLink(stairs + floor), undefined)
   const shop = readWalkLink('#walk=61.12246520,29.88209237,21,12,60,2')
@@ -43,6 +57,18 @@ test('the sixth field preserves stair treads and the upper floor of Solnishko', 
   assert.equal(shop.stairStep, 0)
   const link = shareWalk(page, { ...outside, ...shop, sunUpper: shop.upper })
   assert.equal(readWalkLink(new URL(link.text).hash).upper, true)
+  assert.equal(readWalkLink(friendsWalk({ ...outside, ...shop, sunUpper: true })).upper, true)
+  const edge = shareWalk(page, { ...outside, x: 1191.8, z: 63.6, sunUpper: true })
+  assert.equal(readWalkLink(new URL(edge.text).hash).upper, true)
+})
+
+test('rounding right beside a riser keeps the walker on the same tread', () => {
+  const [x, z] = stairPoint(-1.24, -front - .00005)
+  const s = { ...outside, x, z, stairStep: stairStep(x, z, 15) }
+  for (const hash of [friendsWalk(s), new URL(shareWalk(page, s).text).hash]) {
+    const at = readWalkLink(hash)
+    assert.equal(stairStep(at.x, at.z, at.stairStep), s.stairStep)
+  }
 })
 
 test('unrelated and malformed links are ignored and camera limits apply', () => {
