@@ -270,9 +270,11 @@ export function dayPlan(bits, s, bag, limit = 2) {
   function add(task, after, detail, text = notes[task]) {
     leads.set(task, { task, after, text, detail })
   }
+  let held
   function examine(task, paper) {
     const [text, detail] = unreadPapers[paper]
     leads.set(task, { task, after: 0, text, detail, paper })
+    if (paper === s?.paper) held = task
   }
   // Place can rank known leads. Only an interaction can supply a new one.
   // Routes can be shared. Conversations with Grandma are personal.
@@ -515,7 +517,7 @@ export function dayPlan(bits, s, bag, limit = 2) {
     const riding = stage === 'collect' && area !== 'bench' && benchFare(bits, bag) === 'held'
     const close = area === 'bench' || riding || stage === 'meter' && station || stage === 'printer' && area === 'flat'
     const [text, detail] = workOrders[stage]
-    const notch = bits & clues.left || bits & clues.right
+    const notch = bits & (clues.left | clues.right)
     const after = { down: clues.dispatch, wait: notch, collect: notch, meter: clues.weighed }[stage]
     if (close || bag.stampCount && (stage === 'collect' || stage !== 'wait' && area !== 'flat' && !station)) order.unshift('quarry')
     else order.push('quarry')
@@ -552,7 +554,7 @@ export function dayPlan(bits, s, bag, limit = 2) {
       'Same sender, same recipient, same date. Different bin.'],
       ['Забрать отправление', 'Collect your parcel'])
   } else if (bag?.parcel && (!bag.receipt || unmarked)) {
-    if (s?.sharedJournal && firstPost && area === 'bins') order.unshift('parcel')
+    if (area === 'bins' || area === 'flat') order.unshift('parcel')
     else order.push('parcel')
     add('parcel', 0, ['На крышке стоит 06:00. Ночная почта приходит в другой бак. Можно поспать дома или погулять до полуночи.',
       'The lid says 06:00. After the night pickup, a different bin gets the parcel. Sleep at home or stay out until midnight.'],
@@ -595,6 +597,13 @@ export function dayPlan(bits, s, bag, limit = 2) {
         ['Рассмотреть ночной штамп', 'Examine the night postmark'])
     }
   }
+  // A bin has several services, the duty desk has several mechanisms.
+  // Put the piece of paper this one just produced ahead of an unrelated
+  // repair or optional service. Turning it over may lead somewhere else.
+  if (area === 'bins' && !store && !bag?.parcel && !leads.has('dispatch') && !proofs?.express &&
+      bag?.signed.size && (stage === 'rim' || leads.has('stamp'))) order.unshift(stage === 'rim' ? 'quarry' : 'stamp')
+  if (stage === 'printer' && area === 'station' && (!circuit || !unanswered)) order.unshift('quarry')
+  if (area === 'flat' && bag?.stampCount && stage === 'wait' && !store) order.unshift('quarry')
   const load = freightLead(bag)
   if (load) {
     leads.set(load.task, { ...load, after: 0 })
@@ -606,6 +615,7 @@ export function dayPlan(bits, s, bag, limit = 2) {
   if (train) {
     add('railway', 0, train.detail, train.text)
     if (load && (area === 'siding' || area === 'railway' && load.task === 'spill')) order.push('railway')
+    else if (area === 'bench' || station || area === 'flat' && stage === 'printer') order.push('railway')
     else order.unshift('railway')
   }
   if (bag?.receipt && !current(clues.receipt)) {
@@ -651,6 +661,8 @@ export function dayPlan(bits, s, bag, limit = 2) {
     if (area === 'siding' || task === 'little-room' || retry) order.unshift(task)
     else order.push(task)
   }
+  // A sheet currently held gets a look even on a crowded route.
+  if (held && !s.direct) order.unshift(held)
   // Ranking can never introduce a task the player hasn't uncovered.
   const tasks = [...new Set(order)].filter(id => leads.has(id))
   if (bag?.focusLead) {
@@ -662,6 +674,19 @@ export function dayPlan(bits, s, bag, limit = 2) {
     if (index > 0) tasks.unshift(...tasks.splice(index, 1))
   }
   return tasks.slice(0, limit).map(id => leads.get(id))
+}
+
+// The phone keeps every lead. A second line on the walk is useful when
+// it follows from the same observation or belongs to the same errand.
+function sameErrand(a, b) {
+  if (a.task === 'dispatch' && b.task === tea) return true
+  if (a.after === clues.receipt && ['post', 'post-line'].includes(b.task)) return true
+  if ([dial, hour, weather, season].includes(a.task) && b.task === wire) return true
+  if (a.after && a.after === b.after) return true
+  if ([power, wire, latch, room, feeder, 'reel'].includes(a.task))
+    return [power, wire, latch, room, feeder, 'reel'].includes(b.task)
+  if (['post', 'stamp', 'parcel', 'store'].includes(a.task)) return ['post', 'stamp', 'parcel', 'store'].includes(b.task)
+  return false
 }
 
 export function questRows(bits, s, bag) {
@@ -682,9 +707,15 @@ export function questRows(bits, s, bag) {
     [clues.receipt, clues.copy].includes(todo[1]?.after)
   const prior = first.after || (crewPost && todo[1].after)
   const tick = (prior & bits) && !todo.some(open => open.task === prior) && prior
-  const rows = todo.map(row => ({ text: tr(...row.text), done: false }))
+  const rows = todo.filter(row => !bag || row === first || sameErrand(first, row))
+    .map(row => ({ text: tr(...row.text), done: false }))
   if (tick) {
-    const text = tick === clues.receipt && s?.sharedJournal && !bag?.receipt
+    const text = tick === (clues.left | clues.right)
+      ? tr('Сколоть оба края', 'Chip both edges')
+      : tick === mark ? tr('Узнать клеймо у бабушки', 'Ask Grandma about the stamp')
+      : tick === wire ? tr('Найти ракету с проволокой', 'Find the wire rocket')
+      : tick === hook ? tr('Найти крюк', 'Find the hook')
+      : tick === clues.receipt && s?.sharedJournal && !bag?.receipt
       ? tr('Бригада получила ночную квитанцию', 'Crew received the night receipt')
       : tick === clues.copy && s?.sharedJournal
         ? tr('Бригада нашла второй экземпляр', 'Crew found the carbon copy') : tr(...notes[tick])
@@ -701,7 +732,7 @@ export function dayContext(s, bag) {
     bag.knows('wire-stamp'), bag.knows('sample'), bag.knows('spill'), bag.knows('granite-run'), bag.knows('blank-press'), bag.knows('day-press') && bag.revision, s.roomProof?.cue, s.roomProof?.stamps, s.roomProof?.filed,
     s.watch?.day, bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.benchTicket, bag.knows('roll-back'), bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
     bag.hasPaper?.('waybill'), bag.hasPaper?.('workOrder'), bag.hasPaper?.('duplicate'), bag.hasPaper?.('reply'),
-    bag.hasPaper?.('summitCopy'), bag.paperSeen?.('rubbing'), bag.paperSeen?.('meterStrip'),
+    s.paper, bag.hasPaper?.('summitCopy'), bag.paperSeen?.('rubbing'), bag.paperSeen?.('meterStrip'),
     bag.claimStage === 'copy' && bag.paperSeen?.('duplicate', true), bag.needsFax, bag.hasPaper?.('fax'), bag.hasPaper?.('envelope'),
     bag.claimStage, bag.knows('post-line'), bag.tokenOpen, bag.railway, bag.paperSeen?.('railTicket'), bag.matched, bag.bay, s.tea?.breakfast, !!bag.portions('home-tea'), bag.hasToken, bag.neural, bag.issued, bag.delivered, bag.receipt, bag.parcels.map(p => p.id + Number(p.ready)).join(' '), bag.visits?.met, bag.visits?.tea, bag.knows('hook-knot'), bag.visits?.mark, bag.visits?.inside, !!bag.portions(hookId), bag.dial, s.partForecast?.id, !!bag.portions(sockets[bag.dial]), !!bag.lenses, bag.hasPair('felt'),
     bag.noted.devices.has(mapperId), bag.noted.devices.has(hookId), bag.noted.devices.has(wireId),

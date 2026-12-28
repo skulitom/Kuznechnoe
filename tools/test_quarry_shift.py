@@ -117,7 +117,10 @@ def exercise(p, midnight=False):
     assert state(p)['phone']['weighbill'] == 1
     p.click(f'[data-shift="{direction}"]')
     until(p, 's.phone.weighbill===2')
+    objective(p, 'Examine the meter strip')
+    assert p.locator('#questList li:not(.done)').all_text_contents() == ['Examine the meter strip']
     assert 'Home printer' in read_sheet(p, 'meterStrip')
+    objective(p, 'Check the printer at home')
     assert 'meter contacts' not in p.text_content('#questList')
     p.keyboard.press('f')
     p.locator('.looseSheet .lineDrawing').wait_for()

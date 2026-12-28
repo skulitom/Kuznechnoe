@@ -522,6 +522,62 @@ test('the cost and first ticket are grounded in this walker’s own signatures a
   assert.deepEqual(leads(), ['Check the transfer'])
 })
 
+test('coming back to the lids with a signature follows the pass even on a live line', t => {
+  const bag = walk(t, { issued: true, neural: true, signed: ['school'], food: { alenka: 2 } })
+  const s = { x: 1188, z: 115, feederOn: true }
+  const bits = () => questBits(s, bag) | (bag.paperSeen('summitCopy') ? clues.copy : 0)
+  const plan = () => dayPlan(bits(), s, bag, Infinity).map(row => row.text[1])
+  const walkList = () => questRows(bits(), s, bag).filter(row => !row.done).map(row => row.text)
+  bag.rememberGrandma('tea')
+  bag.learn('hook-knot')
+  assert.ok(bag.deposit('alenka', 'a'))
+  assert.deepEqual(walkList(), ['Check the morning post'])
+  bag.nextDay()
+  assert.ok(bag.collect('b'))
+  assert.deepEqual(walkList(), ['Examine the night receipt'])
+  assert.ok(readPaper('receipt', bag, 2))
+  assert.equal(plan()[0], 'Try express delivery')
+  assert.ok(bag.takePaper('summitCopy'))
+  assert.deepEqual(walkList(), ['Examine the insert from the tin'])
+  assert.ok(readPaper('summitCopy', bag, 2))
+  assert.ok(bag.recycle(5, true))
+  assert.equal(walkList()[0], 'Punch a ticket at a bin')
+  assert.ok(bag.stampTop('school', true, true))
+  assert.deepEqual(walkList(), ['Check the transfer'])
+  assert.ok(plan().includes('Try express delivery'))
+  assert.ok(plan().includes('Search by the blue ring'))
+  assert.ok(bag.focusOn('post'))
+  assert.equal(walkList()[0], 'Try express delivery')
+  assert.ok(bag.focusOn(''))
+  assert.equal(walkList()[0], 'Check the transfer')
+})
+
+test('the scale, the meter and the phones follow the side of the strip I saw', t => {
+  const bag = walk(t, { issued: true, neural: true, delivered: true, signed: ['school'], stamped: ['school'] })
+  const s = { x: 573, z: -1481, sharedJournal: true }
+  let bits = 1 | 512 | 1024 | clues.receipt | clues.copy | clues.dispatch | clues.left | clues.right
+  const hud = () => questRows(bits, s, bag)
+  const active = () => hud().filter(row => !row.done).map(row => row.text)
+  assert.deepEqual(hud()[0], { text: 'Chip both edges', done: true })
+  assert.deepEqual(active(), ['Leave the sample overnight'])
+  bits |= clues.developed | clues.weighed
+  assert.ok(bag.fileWeighing(1))
+  s.paper = 'rubbing'
+  assert.deepEqual(active(), ['Examine the scale strip'])
+  assert.ok(readPaper('rubbing', bag, 4))
+  assert.deepEqual(active(), ['Match the two strips'])
+  Object.assign(s, { x: 458, z: -104, paper: 'meterStrip' })
+  assert.ok(bag.fileWeighing(2))
+  assert.deepEqual(active(), ['Examine the meter strip'])
+  assert.ok(readPaper('meterStrip', bag, 4))
+  assert.deepEqual(active(), ['Check the printer at home'])
+  assert.ok(readPaper('meterStrip', bag, 4, true))
+  assert.deepEqual(active(), ['Check the meter contacts'])
+  assert.ok(dayPlan(bits, s, bag, Infinity).some(row => row.task === 'quarry'))
+  Object.assign(s, { x: 1211, z: 94 })
+  assert.deepEqual(active(), ['Check the printer at home'])
+})
+
 test('an earlier group fitting neither spends someone else’s refit nor hides their other bench', t => {
   const bag = registered(t), other = registered(t)
   const box = { x: 947, z: -1524, surveyOn: true, foldOn: true }

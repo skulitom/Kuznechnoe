@@ -31,6 +31,10 @@ runs the place, what they are preserving, and whether anyone is still at the oth
 - Earn each objective through a find, an action or a conversation. Keep it brief. Let the System speak
   like a tired municipal clerk who has processed this particular impossibility before. Put the joke on
   the paperwork. Give Grandma and Stepan their own interests.
+- Follow what is in the player's hands. At a bin, a signed summit copy takes precedence over trying
+  express delivery. At the duty desk, focus on the new strip. Read its face and the trail leads
+  home. Turn it over and there is something else to try right here. Keep the other leads in the phone
+  where a player can pin one. A completion tick should help explain the current investigation.
 - The boundary stays in place, including after any ending and in Explore. It follows the actual
   [walkable edge](../src/outskirts.js) with its road and path extensions. Every new route opens inside it.
   Keep the cause, the people responsible and the meaning of the last scene open to interpretation.
