@@ -1166,7 +1166,6 @@ export function carryView(camera, ball) {
       const { raise, tug, chew, dip, carry, away, piece: held, reach, twist, open, froth } = mealPose(way, now, s.mealRound)
       const long = way === 'rocket', size = h * Math.min(long ? 2.15 : 2.45, camera.aspect * (long ? 2.6 : 3.1)), flat = kind === 'plate', side = kind !== 'wrap', wide = Math.min(1, camera.aspect), level = plated(meal) && flat, even = Math.max(.12, Math.min(.85, .14 + .8 * (s.pitch || 0)))
       meals[meal].userData.animate?.(now)
-      if (way === 'strand') meals[meal].userData.item.userData.setActive(!!s.cast, s.cast?.[4], reduced, s.quarryPulse)
       if (way === 'dial') meals[meal].userData.item.userData.setSlots(s.dial)
       if (way === 'drink') show(remains(s.foodLeft, age), eating && open, froth)
       else show(s.foodLeft, eating && open, s.toasts?.[meal])
@@ -1177,7 +1176,18 @@ export function carryView(camera, ball) {
       group.scale.setScalar(size)
       group.position.set(h * camera.aspect * ((side ? .64 : .6) - .05 * narrow), h * ((flat ? -.52 : side ? -.46 : -.6) + .17 * narrow), -.43)
       group.quaternion.setFromEuler(euler.set(level ? even : flat ? .62 : .1, side ? -.12 : -.3, level ? .2 : side ? .05 : .1))
-      if (meal === 'home-tea' && s.tea?.spoon < lumpTime && !eating && !reduced) {
+      if (way === 'strand') {
+        meals[meal].userData.item.userData.setActive(s.cast, camera.position, reduced, s.quarryPulse)
+        // Brace as the line runs out. A small give at the wrist cushions
+        // the launch and the returning catch. The guide follows this pose.
+        const brace = reduced ? 0 : smooth(s.cast?.[3] ?? 0, 0, .68)
+        const yieldAtWrist = 4 * brace * (1 - brace)
+        group.position.x -= h * camera.aspect * .092 * brace
+        group.position.y += h * (.085 * brace + .047 * yieldAtWrist)
+        group.position.z += .018 * yieldAtWrist - .052 * brace
+        group.rotation.x += .09 * yieldAtWrist - .43 * brace
+        group.rotation.z += .055 * brace
+      } else if (meal === 'home-tea' && s.tea?.spoon < lumpTime && !eating && !reduced) {
         // Keep the cube between finger and thumb until it is over the rim.
         // Drop in the glass's frame so the sugar follows a turn of the wrist.
         const t = s.tea.spoon, release = lumpDrop - .115

@@ -1715,7 +1715,10 @@ export function trailWalker(reduced = false, own = false, coat, { hatless = fals
             if (p.food !== previous?.food || p.left > poured || reduced) poured = p.left
             else poured += (p.left - poured) * (1 - Math.exp(-7 * dt))
             meals[p.food].userData.animate?.(p.eating && !reduced ? clock : Infinity)
-            if (way === 'strand') meals[p.food].userData.item.userData.setActive(!!p.cast, p.cast?.[4], reduced)
+            if (way === 'strand') {
+              const eye = p.cast && { x: p.x, y: p.y + 1.68 - (p.crouch || 0), z: p.z }
+              meals[p.food].userData.item.userData.setActive(p.cast, eye, reduced)
+            }
             if (way === 'dial') meals[p.food].userData.item.userData.setSlots(p.dial)
             if (way === 'drink') meals[p.food].userData.show(poured, p.eating && meal.open, meal.froth)
             else meals[p.food].userData.show(p.left, p.eating && meal.open, (p.toast ?? 0) / 20)

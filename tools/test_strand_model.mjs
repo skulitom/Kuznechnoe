@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Box3, Mesh, PerspectiveCamera, Scene, Vector3 } from 'three'
-import { flow } from '../src/liquid.js'
 import { strandInHand, strandModel, strandMuzzle, strandView } from '../src/strandModel.js'
 
 const bounds = group => {
@@ -17,7 +16,7 @@ const close = (a, b) => assert.ok(a.distanceTo(b) < 1e-5, `${a.toArray()} vs ${J
 
 for (const kind of ['hook', 'wire']) {
   test(`${kind} stands upright and fits the same handle in the fist`, () => {
-    const tool = strandModel(kind), { group, hold, animate, show } = strandInHand(kind)
+    const tool = strandModel(kind), { group, hold, show } = strandInHand(kind)
     const rest = bounds(tool), grip = bounds(group), shape = shapes(tool)
     assert.ok(Math.abs(rest.min.y) < .0001)
     assert.ok(rest.max.y > .33 && rest.max.y < .41)
@@ -34,37 +33,40 @@ for (const kind of ['hook', 'wire']) {
     const pose = () => body.children.map(o => o.quaternion.toArray())
     const seated = pose()
     body.traverseVisible(o => { if (o.isMesh) assert.ok(!o.material.isMeshBasicMaterial) })
-    const old = { ...flow }
-    try {
-      flow.time = 2
-      show(1)
-      assert.deepEqual(bounds(group), grip)
-      animate()
-      assert.deepEqual(bounds(group), grip)
-      assert.deepEqual(pose(), seated)
-      group.userData.setActive(true)
-      assert.ok(shapes(group).length < shape.length)
-      assert.equal(shapes(tool).length, shape.length)
-      flow.still = false
-      animate()
-      const turned = pose()
-      assert.notDeepEqual(turned, seated)
-      assert.deepEqual(bounds(tool), rest)
-      const guide = strandMuzzle(group, kind)
-      const home = body.children.map(o => o.position.toArray())
-      group.userData.setActive(true, .5)
-      assert.notDeepEqual(body.children.map(o => o.position.toArray()), home)
-      close(guide, strandMuzzle(group, kind))
-      flow.still = true
-      flow.time = 3
-      animate()
-      assert.deepEqual(pose(), turned)
-      group.userData.setActive(false)
-      assert.deepEqual(body.children.map(o => o.position.toArray()), home)
-      assert.equal(shapes(group).length, shape.length)
-    } finally {
-      Object.assign(flow, old)
-    }
+    show(1)
+    assert.deepEqual(bounds(group), grip)
+    assert.deepEqual(pose(), seated)
+    const eye = new Vector3(0, 1.7, 0)
+    const cast = (distance, fraction, contact = -1, reduced = false) =>
+      group.userData.setActive([0, 1.7, -distance, fraction, contact], eye, reduced)
+    cast(12, 0)
+    assert.equal(shapes(group).length, shape.length)
+    cast(12, .5)
+    assert.ok(shapes(group).length < shape.length)
+    assert.equal(shapes(tool).length, shape.length)
+    const halfway = pose()
+    assert.notDeepEqual(halfway, seated)
+    assert.deepEqual(bounds(tool), rest)
+    const guide = strandMuzzle(group, kind)
+    const home = body.children.map(o => o.position.toArray())
+    cast(12, 1)
+    const taut = pose()
+    assert.notDeepEqual(taut, halfway)
+    cast(12, 1, .5)
+    assert.deepEqual(pose(), taut)
+    assert.notDeepEqual(body.children.map(o => o.position.toArray()), home)
+    close(guide, strandMuzzle(group, kind))
+    cast(12, .5)
+    assert.deepEqual(pose(), halfway)
+    // The same six metres remain when the walker has been pulled halfway.
+    eye.z = -6
+    cast(12, 1)
+    assert.deepEqual(pose(), halfway)
+    cast(12, 1, -1, true)
+    assert.deepEqual(pose(), seated)
+    group.userData.setActive(null)
+    assert.deepEqual(body.children.map(o => o.position.toArray()), home)
+    assert.equal(shapes(group).length, shape.length)
   })
 }
 
@@ -114,6 +116,32 @@ test('wire rises two metres over the chord, with matching flight and stationary 
   update([shot])
   assert.equal(line.geometry, second.children[0].geometry)
   assert.ok(bounds(line).max.y < 3.1)
+})
+
+test('both tools brace at full extension and follow the same wrist path on the way back', async () => {
+  const { installCanvas } = await import('./pageParts.mjs')
+  installCanvas()
+  const { carryView } = await import('../src/carryHand.js')
+  const { hookId, wireId } = await import('../src/strandTools.js')
+  const camera = new PerspectiveCamera(60, 16 / 9, .02, 50), hold = carryView(camera, new Mesh())
+  const [arm] = camera.children
+  for (const food of [hookId, wireId]) {
+    function wrist(out, still = false) {
+      const cast = out == null ? null : [0, 0, -15, out, -1]
+      hold({ food, cast, foodLeft: 1, mealAge: Infinity, fling: Infinity },
+        { lift: 1, release: 9 }, true, 1, still)
+      return arm.position.clone()
+    }
+    const rest = wrist(null)
+    close(rest, wrist(0))
+    const half = wrist(.5), taut = wrist(1)
+    assert.ok(taut.z < rest.z - .04 && taut.y > rest.y)
+    close(taut, wrist(1))
+    close(half, wrist(.5))
+    close(rest, wrist(0))
+    close(rest, wrist(1, true))
+    close(rest, wrist(null))
+  }
 })
 
 test('the launch point follows the line guide on desktop and portrait before the camera is drawn', async () => {

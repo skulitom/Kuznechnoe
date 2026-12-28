@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { gloss, merge, part, solid } from './foodParts.js'
-import { flow } from './liquid.js'
 import { returnKnot } from './returnKnot.js'
 import { blue, red, steel, iron, enamel, brass, copper } from './strandFinish.js'
 
@@ -161,13 +160,14 @@ export function strandModel(kind) {
   reel.position.y = wire ? .199 : .189
   pin.position.set(-.014, .129, 0)
   group.add(shell(model.handle), reel, guide, pin, head)
-  let active = false
-  group.userData.tick = (seconds, reduced = false) => {
-    if (active && !reduced) reel.rotation[wire ? 'y' : 'z'] = seconds * 10
-  }
-  group.userData.setActive = (away, contact, reduced, pulse) => {
-    active = away
-    head.visible = !away
+  // The geared reel turns with the length of line paid out.
+  // A taut line stops it. Pulling the walker toward an anchor winds it
+  // back in even while the head stays latched at full extension.
+  group.userData.setActive = (cast, eye, reduced, pulse) => {
+    head.visible = !cast || cast[3] === 0
+    const contact = cast?.[4]
+    const length = cast && !reduced ? cast[3] * Math.hypot(cast[0] - eye.x, cast[1] - eye.y, cast[2] - eye.z) : 0
+    reel.rotation[wire ? 'y' : 'z'] = length * (wire ? .4 : -.5)
     // A little telltale pops out even when the far end is out of sight.
     pin.position.x = -.014 - (pulse ? .018 : contact >= 0 ? .018 * (reduced ? 1 : sin(PI * contact)) : 0)
   }
@@ -178,9 +178,8 @@ export function strandInHand(kind) {
   const group = new T.Group(), tool = strandModel(kind)
   tool.position.y = -.071
   group.add(tool)
-  group.userData.tick = tool.userData.tick
   group.userData.setActive = tool.userData.setActive
-  return { group, hold: ['wrap'], lips: new T.Vector3(), show() {}, animate: () => group.userData.tick(flow.time, flow.still) }
+  return { group, hold: ['wrap'], lips: new T.Vector3(), show() {} }
 }
 
 // The hand has already moved but the renderer has not yet propagated its

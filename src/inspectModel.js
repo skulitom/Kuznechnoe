@@ -461,7 +461,7 @@ function inHand(s, id) {
       button.position.set(.041, .116, .033)
       group.children[0].add(button)
     }
-    group.userData.setActive?.(!!s.cast, s.cast?.[4], true, s.quarryPulse)
+    group.userData.setActive?.(s.cast, null, true, s.quarryPulse)
     show(remaining, remaining < portions && id !== 'thermos', s.toasts?.[id], false)
     // Show the whole sled or coil, including what trails behind the grip.
     if (['plate', 'cord', 'handle', 'coil'].includes(grip) || id === 'tarelka' || id === 'samolyotik') group.rotateX(.95)

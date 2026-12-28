@@ -66,7 +66,6 @@ export function lostView(scene, reduced = false) {
       inner.add(tape)
     } else if (strandKind(id)) {
       const tool = strandModel(strandKind(id))
-      group.userData.tick = tool.userData.tick
       group.userData.tool = tool
       inner.add(strandRest(strandKind(id), up), tool)
     } else if (id === dialId) {
@@ -115,10 +114,7 @@ export function lostView(scene, reduced = false) {
       const it = near ? place(spot) : shown.get(spot)
       if (it) it.visible = near
       if (near && it.userData.hinge) it.userData.hinge(available, time, Math.hypot(x - eye.x, z - eye.z))
-      if (near && it.userData.tool) {
-        it.userData.tool.visible = available
-        if (available) it.userData.tick(time, reduced)
-      }
+      if (near && it.userData.tool) it.userData.tool.visible = available
       if (near) it.userData.glow?.userData.shine(time, Math.hypot(x - eye.x, z - eye.z))
     }
   }
