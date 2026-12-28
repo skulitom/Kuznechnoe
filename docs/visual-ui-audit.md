@@ -2,6 +2,42 @@
 
 Kuznechnoe · Explore and Tuesday Again · [Baseline 944cecdf](https://github.com/skulitom/Kuznechnoe/tree/944cecdf) · Design recommendations
 
+## Implementation pass
+
+The 50 entries below cover 10 first priorities, 28 follow-ups and 12 places to preserve. This pass keeps a short name or verb with pictures when similar items or actions could be confused. It retains optional explanations, exact prices, consequences and the words of the story. The [original recommendations](#baseline-recommendations) below describe the earlier build.
+
+| Area | What to look for in the game |
+| --- | --- |
+| Inventory, belt and inspection | Pick a named variant once and use its shared controls. Check the selected item on the belt and the pair, result and returned part in Combine. Unknown experiments show a question mark. Papers still have a separate index. |
+| Crafting and food | Larger sets use compact cards with direct actions, material pictures and expandable details. The first craft stays large. All 20 dishes and 45 possible inputs have art. The recipe box opens one dish for ingredient options and suppliers. |
+| Gear and pocket tools | Compare clothing protection before changing. Look for the exposure threshold, dial sockets, cassette controls, pin slots, checked empties, flask level, fish selection tray and illustrated field tools. |
+| Walk and activities | World prompts use the current offer, including shop goods, food preparation, animals, placement, fishing, climbing and freight actions. Try the replay buttons in Controls and the activity groups in Things to try. |
+| Phone and map | Open a medal chapter, read a cat hint once above the silhouettes, check summit marks or expand a nearby landmark. Compare the start pin, route stops, place details and photo counts. |
+| Tuesday Again | Look for earned paper thumbnails, unread corners, parcel stamps, overnight summaries, travel checks and mechanical demonstrations. Story text, puzzles and evidence gates remain authoritative. |
+| Menus and playing together | Resume shows the group type. The current save has a marker. The lens setting shows the viewing angle. The lobby shows numbered seats and actual votes. A gift previews its recipient before sending. |
+| Study computer | Saved pictures appear on file tiles. The games have illustrated guides alongside the written instructions. |
+
+### Measured panel heights after the pass
+
+Same units and in-memory states as the [baseline](#evidence). Each overview starts with its details closed. Opening a chapter, dish or activity reveals additional content. The crafting lists include every known project with the Ready filter off.
+
+| Panel | Touch EN | Touch RU | Desktop EN | Desktop RU |
+| --- | ---: | ---: | ---: | ---: |
+| Tuesday Again, 25 projects | 4.02 | 4.02 | 1.69 | 1.69 |
+| Explore, 21 projects | 3.41 | 3.41 | 1.69 | 1.69 |
+| Recipe box, 20 dishes | 2.16 | 2.19 | 1.27 | 1.27 |
+| Achievements, chapter overview | 1.00 | 1.04 | 1.00 | 1.02 |
+| Parts roll, 20 projects | 1.20 | 1.27 | 1.00 | 1.00 |
+| Town guide | 1.00 | 1.00 | 1.00 | 1.00 |
+| Summits | 2.10 | 2.16 | 2.06 | 2.12 |
+| Cats | 1.05 | 1.05 | 1.01 | 1.01 |
+
+All nine mushrooms fit on one page at 390 × 844. Selecting the last mushroom leaves one Hold action targeting that species. At short landscape heights the choices can scroll above the actions. The eight touch activity groups in Things to try range from 1.00 to 1.16 screens in English and 1.00 to 1.24 in Russian.
+
+The measurements cover the 27 sample states at both sizes in both languages. They do not cover a full story playthrough or a live multiplayer session. For regression checks, use `npm test -- craft_visuals walk_visuals story_visuals pocket_mirror phone_date gallery route` in addition to the [checks below](#checks-for-implementation).
+
+## Baseline recommendations
+
 **Start with the inventory stack.** On a phone, nine edible mushrooms take two pages. Each has the same symbol and another Hold button. The game already has artwork for all nine. Chanterelle and saffron milk cap share a drawing, so both need names. Show a named selection grid with one action area for the chosen item. Carry that same picture through the belt, prompt and workbench. The player should recognize the thing they picked up wherever they use it.
 
 **Separate browsing from using.** The new crafting card works well for one project. Showing 25 full cards makes it the longest mobile list in this sample. Reuse the card when a player chooses a project from a compact index. Apply that pattern to dishes, medals and summits.
