@@ -71,7 +71,7 @@ import { wristGlance } from './wristGlance.js'
 import './wristGlance.css'
 import { canInspect, itemInspector } from './inspectHeld.js'
 import './inspectHeld.css'
-import { tune, tuning, tuningRange, tuningSheet, tuningTabs } from './tuning.js'
+import { freezeSummary, tune, tuning, tuningRange, tuningSheet, tuningTabs } from './tuning.js'
 import { dialoguePanel, dialogueTitle } from './dialoguePanel.js'
 import { fishPlay } from './fishing.js'
 import { cyclePlay } from './cycling.js'
@@ -828,8 +828,11 @@ document.addEventListener('fullscreenchange', () => {
 })
 
 const freezes = freezeLog(s, undefined, count => {
-  const output = el('freezeCount')
-  if (output) output.textContent = String(count)
+  const output = modal.open && el('freezeCount')
+  if (output) {
+    output.textContent = String(count)
+    el('freezeLongest').textContent = freezeSummary(freezes.longestMs)
+  }
 }, () => modal.open && modal.classList.contains('preferences'))
 document.addEventListener('visibilitychange', freezes.reset)
 

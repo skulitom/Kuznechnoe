@@ -1380,6 +1380,8 @@ with sync_playwright() as pw:
         click('#tab-display')
         record = p.locator('#recordFreezes')
         assert record.get_attribute('aria-checked') == 'false'
+        longest = p.locator('#freezeLongest')
+        assert longest.inner_text() == 'Пока нет записей'
         record.click()
         assert record.get_attribute('aria-checked') == 'true'
         # Deliberate delay in the test page only. The report must cover
@@ -1395,6 +1397,10 @@ with sync_playwright() as pw:
         with p.expect_download() as saved:
             click('#saveFreezes')
         report = json.loads(saved.value.path().read_text(encoding='utf-8'))
+        duration = max(e['durationMs'] for e in report['events'])
+        amount = int(duration + .5) / 1000 if duration >= 1000 else duration
+        expected = f'{amount:g}'.replace('.', ',') + (' с' if duration >= 1000 else ' мс')
+        assert longest.inner_text().endswith(expected)
         assert any(e['kind'] == 'callback' and e['durationMs'] >= 250
                    and e.get('settingsOpen') for e in report['events'])
         click('#dismiss')

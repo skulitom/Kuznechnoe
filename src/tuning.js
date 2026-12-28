@@ -56,6 +56,15 @@ export function subtitleDuration() {
   return slider('subtitles', `<span>${tr('Длительность субтитров', 'Subtitle duration')}<small>${tr('Диалоги и чат', 'Conversations and chat')}</small></span>`)
 }
 
+export function freezeSummary(ms) {
+  if (!ms) return tr('Пока нет записей', 'No pauses recorded yet')
+  const duration = String(ms >= 1000 ? Math.round(ms) / 1000 : ms)
+  return tr(
+    `Самая долгая пауза ${duration.replace('.', ',')} ${ms >= 1000 ? 'с' : 'мс'}`,
+    `Longest interval ${duration} ${ms >= 1000 ? 's' : 'ms'}`,
+  )
+}
+
 export function tuningSheet({ touch, sound, enabled = true, labels = true, fullscreen, playing, freezes, icons = {} }) {
   const state = { ...tuning, enabled, labels, fullscreen }
   const names = {
@@ -90,7 +99,8 @@ export function tuningSheet({ touch, sound, enabled = true, labels = true, fulls
       <span>${tr('Запись зависаний', 'Record freezes')}<small>${tr('От 250 мс. До 100 событий за сеанс, только на устройстве.', '250 ms or longer. Up to 100 events, kept on this device for this session.')}</small></span>
       <i class="switch"></i>
     </button>
-    <button id="saveFreezes"><span>${tr('Скачать отчёт (JSON)', 'Save freeze report (JSON)')}</span>
+    <button id="saveFreezes"><span>${tr('Скачать отчёт (JSON)', 'Save freeze report (JSON)')}
+      <small id="freezeLongest">${freezeSummary(freezes.longestMs)}</small></span>
       <output id="freezeCount">${freezes.count}</output>
     </button>` : ''
   const groups = [

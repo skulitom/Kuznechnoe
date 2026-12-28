@@ -130,7 +130,7 @@ Use ordinary timing to confirm a change since the diagnostics themselves add som
 
 ## Record a freeze during a walk
 
-Open **Settings → Display** and turn on **Record freezes**. Reproduce the pause, then return to the same tab and choose **Save freeze report (JSON)**. Recording starts after loading. Turning it off stops collection and preserves the report until the page reloads. Nothing is sent automatically.
+Open **Settings → Display** and turn on **Record freezes**. Reproduce the pause, then return to the same tab. The **Save freeze report (JSON)** button shows the event count and the longest interval currently in the file. Recording starts after loading. Turning it off stops collection and preserves the report until the page reloads. Nothing is sent automatically.
 
 The report keeps the 100 most recent events of 250 ms or longer. It includes rounded in-game positions and headings, sky and season, selected actions, timing phases, draw counts and pixels. It excludes names, chat, key presses and saved progress. Review the file before sharing.
 

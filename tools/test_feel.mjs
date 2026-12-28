@@ -269,6 +269,22 @@ test('settings are kept, and a name is cleaned before it is shown', async () => 
   }
 })
 
+test('Display shows the longest interval in the report in either language', async t => {
+  globalThis.window ??= {}
+  const { tuningSheet, freezeSummary } = await import('../src/tuning.js')
+  const language = await import('../src/language.js')
+  const { toggleLanguage, english } = language
+  t.after(() => { if (language.english !== english) toggleLanguage() })
+  if (english) toggleLanguage()
+  const freezes = { enabled: false, count: 3, longestMs: 3427 }
+  assert.match(tuningSheet({ freezes }), /id="freezeLongest">[^<]*3,427 с</)
+  assert.match(freezeSummary(351.4), /351,4 мс/)
+  toggleLanguage()
+  assert.match(tuningSheet({ freezes }), /id="freezeLongest">Longest interval 3.427 s</)
+  assert.equal(freezeSummary(351.4), 'Longest interval 351.4 ms')
+  assert.equal(freezeSummary(0), 'No pauses recorded yet')
+})
+
 test('only field of view previews the scene while dragging a settings slider', async t => {
   globalThis.window ??= {}
   const { tuning, tuningRange, tune } = await import('../src/tuning.js')

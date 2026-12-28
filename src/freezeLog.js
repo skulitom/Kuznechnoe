@@ -199,6 +199,11 @@ export function freezeLog(state, now = () => performance.now(), notify, inSettin
     get active() { return enabled && renderer ? profile : null },
     get recording() { return current ? profile : null },
     get count() { return entries.length },
+    // Show the longest interval still in the export. Only the open
+    // settings panel needs this, never the normal frame loop.
+    get longestMs() {
+      return entries.reduce((max, event) => Math.max(max, event.durationMs), 0)
+    },
     reset,
     report() {
       return { version: 1, thresholdMs: limit, renderer, total, events: entries.slice() }

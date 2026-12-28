@@ -145,10 +145,14 @@ test('only the last hundred events stay in the tab', () => {
   const { log, paint, advance } = setup()
   log.ready(false)
   log.set(true)
+  assert.equal(log.longestMs, 0)
   for (let i = 0; i < 110; i++) {
     paint()
-    advance(500)
+    if (i === 100) assert.equal(log.longestMs, 4035)
+    advance(i === 0 ? 4000 : 500)
   }
+  log.set(false)
+  assert.equal(log.longestMs, 535)
   const { total, events } = log.report()
   assert.equal(total, 109)
   assert.equal(events.length, 100)
