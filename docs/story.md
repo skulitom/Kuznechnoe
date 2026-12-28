@@ -35,6 +35,9 @@ runs the place, what they are preserving, and whether anyone is still at the oth
   express delivery. At the duty desk, focus on the new strip. Read its face and the trail leads
   home. Turn it over and there is something else to try right here. Keep the other leads in the phone
   where a player can pin one. A completion tick should help explain the current investigation.
+  Sharing tea is a separate invitation from the knock at the bins. At the garages,
+  a crew's rocket lead and the contacts on a spare capacitor belong to separate devices.
+  Try holding the Forecast there, then putting it away.
 - The boundary stays in place, including after any ending and in Explore. It follows the actual
   [walkable edge](../src/outskirts.js) with its road and path extensions. Every new route opens inside it.
   Keep the cause, the people responsible and the meaning of the last scene open to interpretation.
