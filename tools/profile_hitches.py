@@ -46,9 +46,16 @@ frame_probe = Path(__file__).with_name('frameProbe.js').read_text(encoding='utf-
 probe = Path(__file__).with_name('hitchProbe.js').read_text(encoding='utf-8')
 
 
-def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, require_gpu=False):
+def desktop_size(value):
+    width, _, height = value.lower().partition('x')
+    if not (width.isdecimal() and height.isdecimal() and int(width) > 0 and int(height) > 0):
+        raise argparse.ArgumentTypeError('Use positive dimensions, for example 1920x1080')
+    return int(width), int(height)
+
+
+def visit(browser, base, scenario, device, cpu, timeout, diagnostics=False, require_gpu=False, viewport=None):
     mobile = device == 'mobile'
-    width, height = screens[device]
+    width, height = viewport or screens[device]
     page = browser.new_page(viewport={'width': width, 'height': height},
                             is_mobile=mobile, has_touch=mobile, reduced_motion='no-preference')
     try:
@@ -463,12 +470,13 @@ def measure(browser, base, args):
     samples = {}
     for run in range(args.runs):
         for device in dict.fromkeys(args.device or screens):
-            settings = {'viewport': list(screens[device]), 'cpu': args.mobile_cpu if device == 'mobile' else 1}
+            viewport = args.desktop_size if device == 'desktop' else screens[device]
+            settings = {'viewport': list(viewport), 'cpu': args.mobile_cpu if device == 'mobile' else 1}
             for scenario in dict.fromkeys(args.case or default_cases):
                 label = f'{device}/{scenario}'
                 print(f'Run {run + 1}/{args.runs} {label}', file=sys.stderr, flush=True)
                 data = visit(browser, base, scenario, device, settings['cpu'], args.timeout,
-                             args.diagnostics, args.require_gpu)
+                             args.diagnostics, args.require_gpu, viewport)
                 validate(scenario, data)
                 current = {**settings, 'renderer': data['renderer']}
                 if args.diagnostics:
@@ -513,6 +521,8 @@ def main():
     parser.add_argument('build', nargs='?', default='http://127.0.0.1:5177/', help='Build folder or URL')
     parser.add_argument('--case', choices=starts, action='append', help='Repeat to select cases. Defaults to turn, sprint, shop and night.')
     parser.add_argument('--device', choices=screens, action='append', help='By default both')
+    parser.add_argument('--desktop-size', type=desktop_size, default=screens['desktop'], metavar='WIDTHxHEIGHT',
+                        help='Desktop viewport in CSS pixels, default 1280x720')
     launch = parser.add_mutually_exclusive_group()
     launch.add_argument('--channel', help='Use chrome for the installed browser')
     launch.add_argument('--executable-path', help='Path to an installed Chromium executable')

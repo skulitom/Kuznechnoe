@@ -1,4 +1,5 @@
 """Browser-free checks for the hitch benchmark. Run python tools/test_profile_hitches.py."""
+import argparse
 import contextlib
 import io
 import json
@@ -22,6 +23,23 @@ def sample(end, gap=16):
 
 
 class TestHitches(unittest.TestCase):
+    def test_desktop_viewport_only_affects_the_desktop_pass(self):
+        size = profile.desktop_size('1920x911')
+        self.assertEqual(size, (1920, 911))
+        for value in ('0x720', '1280x0', '-1x100', '42', '900x', '12.5x7', '1280x720x2'):
+            with self.assertRaises(argparse.ArgumentTypeError):
+                profile.desktop_size(value)
+        start = walk(profile.starts['night'])
+        data = dict(start=start, results={'night': sample(dict(start, timeOfDay='night'))}, renderer='test')
+        args = SimpleNamespace(runs=1, case=['night'], device=None, timeout=60, desktop_size=size, mobile_cpu=4,
+                               require_gpu=False, diagnostics=False, build='test')
+        with patch.object(profile, 'visit', return_value=data) as visit, contextlib.redirect_stderr(io.StringIO()):
+            report = profile.measure(SimpleNamespace(version='test'), '', args)
+        self.assertEqual([call.args[-1] for call in visit.call_args_list], [size, profile.screens['mobile']])
+        self.assertEqual(report['samples']['desktop/night']['settings']['viewport'], [1920, 911])
+        self.assertEqual(report['samples']['mobile/night']['settings']['viewport'], [390, 844])
+        self.assertEqual(profile.screens['desktop'], (1280, 720))
+
     def test_stairs_requires_both_climbs_a_flat_visit_and_a_return_to_the_yard(self):
         start = dict(walk(profile.porch), season='Summer', timeOfDay='night', weather='overcast',
                      step=0, door=0, front=0, room=None)
@@ -125,7 +143,7 @@ class TestHitches(unittest.TestCase):
         data = dict(start=start, results=rows, renderer='test')
         # The first input has 960 ms of recorded intervals. Its drawing finishes later.
         rows['zoom']['redrawMs'] = 1000
-        args = SimpleNamespace(runs=1, case=['quarry'], device=['desktop'], timeout=60,
+        args = SimpleNamespace(runs=1, case=['quarry'], device=['desktop'], timeout=60, desktop_size=(1280, 720),
                                require_gpu=False, diagnostics=True, build='test')
         with patch.object(profile, 'visit', return_value=data), contextlib.redirect_stderr(io.StringIO()):
             report = profile.measure(SimpleNamespace(version='test'), '', args)
@@ -147,7 +165,7 @@ class TestHitches(unittest.TestCase):
         frames = [dict(frame, calls=1, drawMs=14), dict(frame, calls=1, drawMs=1050)] + [frame] * 58
         row = dict(sample(end), frames=frames)
         data = dict(start=start, results={'sprint': row}, renderer='test')
-        args = SimpleNamespace(runs=1, case=['sprint'], device=['desktop'], timeout=60,
+        args = SimpleNamespace(runs=1, case=['sprint'], device=['desktop'], timeout=60, desktop_size=(1280, 720),
                                require_gpu=False, diagnostics=True, build='test')
         with patch.object(profile, 'visit', return_value=data), contextlib.redirect_stderr(io.StringIO()):
             report = profile.measure(SimpleNamespace(version='test'), '', args)
@@ -178,7 +196,7 @@ class TestHitches(unittest.TestCase):
         frames = [dict(frame, gpu=10), dict(frame, gpu=1001)] + [frame] * 58
         row = dict(sample(dict(start, z=start['z'] + 28)), frames=frames)
         data = dict(start=start, results={'sprint': row}, renderer='test')
-        args = SimpleNamespace(runs=1, case=['sprint'], device=['desktop'], timeout=60,
+        args = SimpleNamespace(runs=1, case=['sprint'], device=['desktop'], timeout=60, desktop_size=(1280, 720),
                                require_gpu=False, diagnostics=True, build='test')
 
         def measure():
@@ -450,6 +468,7 @@ class TestHitches(unittest.TestCase):
             self.assertFalse(checks['desktop/night/p99']['regression'])
             self.assertEqual(invoke(16, *args, end=start), (2, ''))
             self.assertEqual(invoke(16, *args, renderer='Software'), (2, ''))
+            self.assertEqual(invoke(16, *args, '--desktop-size', '1920x911'), (2, ''))
             baseline = json.loads(file.read_text())
             baseline['samples']['desktop/night']['settings']['cpu'] = 4
             file.write_text(json.dumps(baseline))

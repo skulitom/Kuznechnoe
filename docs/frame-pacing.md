@@ -107,6 +107,10 @@ The probe measures elapsed time between successive `requestAnimationFrame` callb
 
 ## Locate the slow frames
 
+To repeat a desktop recording at a particular window size, use the same `--desktop-size WIDTHxHEIGHT` on the baseline and candidate. Both `profile_hitches.py` and `profile_tuesday.py` accept it, as well as `--channel chrome` for a local Chrome installation. For example, `python tools/profile_hitches.py dist --case resume --desktop-size 1920x1080 --device desktop --channel chrome --require-gpu --diagnostics --gap-limit-ms 1000` tests a return from Settings. Leave off `--desktop-size` for the usual 1280 × 720 window. Mobile keeps its original viewport.
+
+These dimensions describe the page in CSS pixels. The freeze report counts rendered pixels, which can differ with device pixel ratio, resolution settings and automatic scaling. A pixel count alone cannot establish a window's width and height.
+
 Add `--diagnostics` to **both** commands to record where time goes. This requires builds with the game loop and renderer probes. Older builds still work with ordinary timing. Add `--require-gpu` to reject hidden renderer names and known software devices. Verify the reported renderer as that check cannot identify every driver.
 
 For each phase, `frames[i]` accompanies `gaps[i]`. Times are in milliseconds. The `slowest` record shows the longest interval and its zero-based index.

@@ -8,7 +8,7 @@ from pathlib import Path
 from playwright.sync_api import Error, sync_playwright
 
 from pointer import ignore_real_mouse
-from profile_hitches import check_gpu, check_view, distance, metrics, require, screens, starts
+from profile_hitches import check_gpu, check_view, desktop_size, distance, metrics, require, screens, starts
 from profile_walk import serve
 
 
@@ -123,7 +123,11 @@ def check(data, explore=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', nargs='?', default='http://127.0.0.1:5177/', help='Build folder or URL')
-    parser.add_argument('--executable-path')
+    launch = parser.add_mutually_exclusive_group()
+    launch.add_argument('--channel', help='Use chrome for the installed browser')
+    launch.add_argument('--executable-path')
+    parser.add_argument('--desktop-size', type=desktop_size, default=screens['desktop'], metavar='WIDTHxHEIGHT',
+                        help='Desktop viewport in CSS pixels, default 1280x720')
     parser.add_argument('--explore', action='store_true', help='Start on the summer night street used by the resume case')
     parser.add_argument('--require-gpu', action='store_true', help='Reject software rendering')
     parser.add_argument('--timeout', type=int, default=600, help='Timeout in seconds')
@@ -136,9 +140,9 @@ def main():
         parser.error('Timeout and limits must be positive and finite')
     try:
         base = args.build if args.build.startswith(('http://', 'https://')) else serve(args.build)
-        with sync_playwright() as pw, pw.chromium.launch(headless=True, executable_path=args.executable_path,
-                                                        args=['--mute-audio']) as browser:
-            width, height = screens['desktop']
+        with sync_playwright() as pw, pw.chromium.launch(headless=True, channel=args.channel,
+                                                        executable_path=args.executable_path, args=['--mute-audio']) as browser:
+            width, height = args.desktop_size
             page = browser.new_page(viewport={'width': width, 'height': height}, reduced_motion='no-preference')
             ignore_real_mouse(page)
             errors = []
@@ -153,6 +157,7 @@ def main():
                 page.click('#menuNewGame')
             data = page.wait_for_function('window.result', polling=250).json_value()
             require(not errors and 'error' not in data, errors or data.get('error'))
+            data['viewport'] = [width, height]
         if args.require_gpu:
             check_gpu(data['renderer'])
         worst = check(data, args.explore)
