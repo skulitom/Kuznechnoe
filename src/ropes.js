@@ -11,22 +11,26 @@ const patience = 2.5
 // who climbs on a rope from above keeps it `busy`, see belay.js.
 const handy = 1.9, close = 1.5
 
-export function ropePlay({ s = {}, player, trees = () => [], faces, friends = () => [], busy = () => false,
+export function ropePlay({ s = {}, player, bag, trees = () => [], faces, friends = () => [], busy = () => false,
   canTie = () => s.food === ropeId, fits = () => true, guest = () => false, send = () => {}, ask = () => false,
   gain = () => {}, spend = () => {}, lose = spend }) {
   const own = new Map(), asked = [], late = []
-  let away = null, next = 1, revision = 0, stepped = 0
+  let away = null, next = 1, revision = 0, stepped = 0, receivedList = false
   const near = (r, p, reach) => hypot(r.x - p.x, r.z - p.z) < reach && abs(r.y - p.y) < 6
   function forget() {
     away = null
+    receivedList = false
     revision++
     late.length = 0
     // A rope that was not tied after all goes back into the bag.
-    for (const { tie } of asked.splice(0)) if (tie) gain()
+    for (const { tie, release } of asked.splice(0)) {
+      release?.()
+      if (tie) gain()
+    }
   }
   function ropes() {
     if (guest()) return away ??= new Map()
-    if (away) forget()
+    if (away || asked.length || late.length) forget()
     return own
   }
   function apply(deed, pose, tell = send) {
@@ -52,8 +56,10 @@ export function ropePlay({ s = {}, player, trees = () => [], faces, friends = ()
       if (deed.id) gain()
       return true
     }
-    if (asked.length > 3 || !ask(writeKnot(deed))) return false
-    asked.push({ tie: !deed.id, left: patience })
+    if (bag?.incoming.has(ropeId) || asked.length > 3 || !ask(writeKnot(deed))) return false
+    // A rope on a tree or the initial list proves this host knows ropes.
+    // Only an older, silent host needs the provisional refund on a timer.
+    asked.push({ tie: !deed.id, left: receivedList || deed.id ? Infinity : patience, release: bag?.reserve(ropeId) })
     return true
   }
   function receive(text) {
@@ -64,13 +70,19 @@ export function ropePlay({ s = {}, player, trees = () => [], faces, friends = ()
       const old = late.shift()
       if (old) return void (text === 'yes' && (old.tie ? lose : gain)())
       const act = asked.shift()
+      act?.release?.()
       // Tied: it is out of the bag already. Taken: here it is.
       if (act && act.tie === (text === 'no')) gain()
       return
     }
     if (!guest()) return
     // The first word on a new line. Nobody answers there what was asked on the old one.
-    if (text === 'all') return void forget()
+    if (text === 'all') {
+      forget()
+      receivedList = true
+      ropes()
+      return
+    }
     // The guest may become the host after any delivered message. Keep
     // the change to the cliff and its payment together through takeover.
     const receipt = text.startsWith('yes ')
@@ -218,6 +230,7 @@ export function ropePlay({ s = {}, player, trees = () => [], faces, friends = ()
       ropes()
       for (const act of asked) act.left -= dt
       while (asked[0]?.left <= 0) {
+        asked[0].release?.()
         late.push(asked[0])
         if (asked.shift().tie) gain()
       }

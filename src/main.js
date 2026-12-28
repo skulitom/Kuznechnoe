@@ -3763,7 +3763,7 @@ function interact(expected, picked) {
 }
 // Tie a rope to the tree behind, take hold of one that hangs, or take it back.
 function useRope(what) {
-  if (what?.act === 'untie' && (bag.portions(ropeId) || !fits(s, bag, ropeId))) return refuse()
+  if (what?.act === 'untie' && (bag.portions(ropeId) || !meals.hasRoom(ropeId))) return refuse()
   const done = ropes.act(what)
   if (done === 'bare') tip('bareRope', [Rope, TreePine], tr('Верёвку привязывают к дереву у края', 'The rope is tied to a tree near the edge'))
   else if (done === 'level') tip('levelRope', [Rope, MountainSnow], tr('Верёвку спускают с края обрыва', 'The rope goes over the edge of a cliff'))
@@ -5965,7 +5965,7 @@ async function start(resumeView, intent, lobby) {
   angels = angelPlay({ s, player, reduced, friends: company, fires: campfire.around, guest,
     soft: deepSnow,
     send: text => friends.tellAngel(text), ask: text => friends.askAngel(text), empty: () => putInHand(null), sound: ambience.forage, puff: snow.puff })
-  ropes = ropePlay({ s, player, trees: world?.nature.trunks, faces: world?.nature.rock.faces, friends: company, busy: path => belaying?.busy(path), guest,
+  ropes = ropePlay({ s, player, bag, trees: world?.nature.trunks, faces: world?.nature.rock.faces, friends: company, busy: path => belaying?.busy(path), guest,
     canTie: () => canUsePocketTool(ropeId),
     send: text => friends?.tellRope(text), ask: text => friends.askRope(text), gain: () => bag.buyFood(ropeId),
     spend() {

@@ -2,12 +2,15 @@ import { collectToken } from './tokenFixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { play } from '../src/gameMode.js'
-import { food, foodIds, roomFor } from '../src/foodPlan.js'
+import { food, foodCount, foodIds, roomFor } from '../src/foodPlan.js'
+import { foodPlay } from '../src/foodPlay.js'
 import { pockets, quickItems } from '../src/items.js'
 import { changeClip, changeWear, collectRockets, fits, kinds, packedGear, roomToDress, space, tryOnPair } from '../src/lostPlan.js'
 import { inventoryGrid } from '../src/inventoryGrid.js'
 import { pocket } from '../src/pocket.js'
 import { rareIds } from '../src/rarePlan.js'
+import { ropeId } from '../src/ropePlan.js'
+import { ropePlay } from '../src/ropes.js'
 
 function visit(t, data = {}, game = 'tuesday') {
   play(game)
@@ -18,6 +21,64 @@ function visit(t, data = {}, game = 'tuesday') {
   const groceries = n => foodIds.slice(0, n).forEach(id => bag.buyFood(id))
   return { bag, load, s, groceries }
 }
+
+test('a rope in transit keeps the last pocket and cannot be collected or handed over twice', t => {
+  for (const outcome of ['yes gone 1', 'no', 'leave', 'all', 'adopt']) {
+    const { s, bag, load, groceries } = visit(t)
+    groceries(space(bag) - 1)
+    let guest = true
+    const asks = []
+    const ropes = ropePlay({ s, bag, guest: () => guest, ask: text => asks.push(text), gain: () => bag.buyFood(ropeId) })
+    const meals = foodPlay({ s, bag, fits: id => fits(s, bag, id) })
+    ropes.receive('all')
+    assert.ok(meals.hasRoom(ropeId))
+    assert.equal(ropes.act({ act: 'untie', id: 1 }), 'untie')
+    for (const dt of [0, 4]) {
+      ropes.step(dt)
+      assert.equal(meals.hasRoom(ropeId), false)
+      assert.equal(meals.hasRoom(foodIds[21]), false)
+      assert.ok(meals.hasRoom(foodIds[0]), 'can still add to an existing stack')
+      assert.equal(changeWear(s, bag, 'watch', null), false)
+      assert.ok(!ropes.act({ act: 'untie', id: 2 }))
+      assert.equal(bag.portions(ropeId), 0)
+    }
+    assert.deepEqual(asks, ['take 1'])
+    assert.equal(kinds(s, load()).length, space(bag) - 1, 'no phantom pickup in a save')
+    if (outcome === 'leave') {
+      guest = false
+      ropes.step(.1)
+    } else if (outcome === 'adopt') ropes.adopt()
+    else ropes.receive(outcome)
+    const taken = outcome === 'yes gone 1'
+    assert.equal(bag.incoming.size, 0)
+    assert.equal(meals.hasRoom(foodIds[21]), !taken)
+    assert.equal(bag.portions(ropeId), Number(taken))
+    assert.equal(load().portions(ropeId), Number(taken))
+  }
+})
+
+test('a returning rope counts towards the shopping limit until the host settles the request', t => {
+  for (const reply of ['yes', 'no', 'silent', 'all']) {
+    const { s, bag, load } = visit(t)
+    bag.buyFood('alenka', (roomFor - 1) * food('alenka').portions)
+    bag.buyFood(ropeId)
+    const ropes = ropePlay({ s, bag, guest: () => true, ask: () => true, gain: () => bag.buyFood(ropeId) })
+    const meals = foodPlay({ s, bag, fits: id => fits(s, bag, id) })
+    if (reply !== 'silent') ropes.receive('all')
+    assert.ok(ropes.use({ x: 0, y: 12, z: -3, yaw: 3, length: 30 }))
+    bag.eatFood(ropeId)
+    assert.equal(meals.hasRoom('alenka'), false)
+    assert.equal(foodCount(bag), roomFor)
+    ropes.step(3)
+    if (reply !== 'silent') {
+      assert.equal(bag.portions(ropeId), 0, 'slow reply from a host that knows ropes')
+      ropes.receive(reply)
+    }
+    assert.equal(bag.incoming.size, 0)
+    assert.equal(meals.hasRoom('alenka'), reply === 'yes')
+    assert.equal(load().portions(ropeId), Number(reply !== 'yes'))
+  }
+})
 
 test('standing rockets stay put until there is room to take them back', t => {
   const { bag, load, s, groceries } = visit(t)

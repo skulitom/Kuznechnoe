@@ -1,5 +1,5 @@
 import { camps, logsAt } from './firePlan.js'
-import { foodCount, isDevice, isRest, left, roomFor } from './foodPlan.js'
+import { foodCount, isDevice, isRest, left, roomFor, single } from './foodPlan.js'
 import { carried } from './items.js'
 import { isPaper } from './paperPlan.js'
 import { story } from './gameMode.js'
@@ -71,20 +71,27 @@ export function packedGear(s, bag, worn = bag.wornTools()) {
   return items.concat(packedApparel(bag))
 }
 // A clip carries one actual item. Spare binoculars share a place in the bag.
-function stored(items, gear) {
+function stored(items, gear, bag) {
   const worn = Object.values(gear), seen = new Set()
-  return items.filter(({ id, slot, count, held, wear }) => {
+  const packed = items.filter(({ id, slot, count, held, wear }) => {
     if (wear || light(id) || count === 0 && !held || seen.has(slot)) return false
     if (worn.includes(id) && !(count > 1)) return false
     seen.add(slot)
     return true
   })
+  // Outstanding requests can share an existing stack just like a pickup.
+  for (const [id] of bag.incoming ?? []) {
+    const slot = slotOf(id)
+    if (!seen.has(slot)) packed.push({ id, slot })
+    seen.add(slot)
+  }
+  return packed
 }
-export const kinds = (s, bag, items = carried(s, bag)) => stored(items, bag.wornTools()).concat(packedGear(s, bag))
+export const kinds = (s, bag, items = carried(s, bag)) => stored(items, bag.wornTools(), bag).concat(packedGear(s, bag))
 
 export function changeClip(s, bag, place, id) {
   const items = carried(s, bag)
-  const size = gear => stored(items, gear).length + packedGear(s, bag, gear).length
+  const size = gear => stored(items, gear, bag).length + packedGear(s, bag, gear).length
   return bag.clip(place, id, (before, after) => size(after) <= Math.max(space(bag), size(before)))
 }
 
@@ -149,6 +156,7 @@ export function fits(s, bag, ...ids) {
   const limit = Math.max(space(bag), here.size)
   const worn = new Set(Object.values(bag.wornTools(ids)))
   for (const id of ids) {
+    if (bag.incoming?.has(id) && single(id)) return false
     if (light(id) || isRest(id)) continue
     if (worn.delete(id) && !(id === 'lens' ? bag.lenses : bag.amount(id))) continue
     here.add(slotOf(id))

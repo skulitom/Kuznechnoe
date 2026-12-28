@@ -425,7 +425,14 @@ const unwrapped = new Set([...glasses, popperId, ...rareIds, deckId, mapperId, d
 export const sealed = (id, left) => left === foods.get(id).portions && !unwrapped.has(id)
 // As much as fits in one shopping bag.
 export const roomFor = 99
-export const foodCount = bag => bag.foods().reduce((n, id) => isDevice(id) ? n : n + count(id, bag.portions(id)), 0)
+export function foodCount(bag) {
+  let total = bag.foods().reduce((n, id) => isDevice(id) ? n : n + count(id, bag.portions(id)), 0)
+  for (const [id, n] of bag.incoming ?? []) if (foods.has(id) && !isDevice(id)) {
+    const have = bag.portions(id)
+    total += count(id, have + n) - count(id, have)
+  }
+  return total
+}
 
 // Portions of one kind are kept as a single number. The last of them are in
 // the one that is open.

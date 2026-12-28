@@ -855,6 +855,19 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const foods = () => [...meals.keys()].filter(id => !isRest(id))
   const rests = () => [...meals.keys()].filter(isRest).reverse()
   const portions = id => meals.get(id) ?? 0
+  // Room for a guest's purchase or refund until the host replies. These
+  // are not possessions yet and never belong in a save or on a shortcut.
+  const incoming = new Map()
+  function reserve(id, n = 1) {
+    incoming.set(id, (incoming.get(id) ?? 0) + n)
+    return () => {
+      if (!n) return
+      const rest = incoming.get(id) - n
+      if (rest) incoming.set(id, rest)
+      else incoming.delete(id)
+      n = 0
+    }
+  }
   function stackSize(id) {
     if (id === 'rockets') return rockets
     if (id === 'sparklers') return sparklers
@@ -971,7 +984,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (lent.has(id)) return
     const here = stackSize(id), n = here + units
     if (!validStack(id, n) || looseFinds.includes(id) && !forage) return
-    if (packable.has(id) && foodCount({ foods, portions }) - count(id, here) + count(id, n) > roomFor) return
+    if (packable.has(id) && foodCount({ foods, portions, incoming }) - count(id, here) + count(id, n) > roomFor) return
     return n
   }
   function collect(source, id = parcels[0]?.id, gear, canTag = () => !freight) {
@@ -2604,6 +2617,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return !!crackers[id] && changeStock(id, -1, required)
     },
     // Food is counted in bites and sips, so an open bottle stays open.
+    incoming, reserve,
     foods,
     // Empty bottles, tins and wrappers, the latest first.
     rests,
@@ -2748,7 +2762,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
         if (isRare(id)) rare += n
         else if (id !== 'rockets') return false
       }
-      if (rare && foodCount({ foods, portions }) + rare > roomFor) return false
+      if (rare && foodCount({ foods, portions, incoming }) + rare > roomFor) return false
       for (const [id, n] of stacks) carry(id, stackSize(id) + n)
       return save()
     },
