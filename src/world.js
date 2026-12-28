@@ -216,10 +216,11 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // a core each for terrain and paint. Terrain work ends before play.
   const alone = software || !!window.bundledAssets
   const warmDesktop = software && !coarse
-  // If the first view already uses summer mist, start with its real
-  // half-float map. Changing the sampler format a few steps into a walk
-  // can make the driver specialise the outdoor shaders all over again.
-  const warmMist = warmDesktop || misty
+  // Keep one set of outdoor programs on desktop. Switching to a
+  // summer night otherwise links hundreds of variants during the
+  // walk, then changes the sampler format when the survey arrives.
+  // On touch screens still defer the survey for a clear start.
+  const warmMist = !coarse || misty
   const roomy = warmDesktop && navigator.deviceMemory >= 8
   const spareCores = roomy && navigator.hardwareConcurrency >= 4 && !window.bundledAssets
   const painting = spareCores ? paintShop(undefined, 1) : alone ? null : paintShop()
@@ -1121,7 +1122,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // A software desktop can prepare the flat at the first step too,
     // without drawing the whole street behind the aerial picture.
     const flatStart = warmDesktop ? first : start
-    if (software) prepareLamps(climate)
+    if (software || !coarse) prepareLamps(climate)
     if (warmMist) await gatherMist.prepare()
     // A direct walk link can bypass all the time normally available to
     // furnish on approach. On a roomy software desktop, stage the fixed

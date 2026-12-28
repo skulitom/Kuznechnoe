@@ -235,7 +235,7 @@ export function roomLight(state, x, y, z) {
 
 const stormLight = new T.Color(.75, .85, 1.1)
 
-// A new texture format can make the software driver specialise every lit
+// A new texture format can make the graphics driver specialise every lit
 // material again. Bind the actual sheets before the first outdoor draws.
 // The clock and the sky still decide when any of these effects are seen.
 export function prepareLamps({ streetMap, profiles, windowTime }) {
