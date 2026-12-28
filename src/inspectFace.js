@@ -11,7 +11,7 @@ export function plateInFrame(facing, corners) {
 export function visiblePlate(plane, camera) {
   if (!plane) return false
   const normal = new Vector3(0, 0, 1).transformDirection(plane.matrixWorld)
-  const { width, height } = plane.geometry.parameters
+  const { width, height } = plane.userData?.stitches ?? plane.geometry.parameters
   const corners = []
   for (const x of [-.5, .5]) for (const y of [-.5, .5])
     corners.push(new Vector3(width * x, height * y, 0).applyMatrix4(plane.matrixWorld).project(camera))
@@ -23,9 +23,10 @@ export function visiblePlate(plane, camera) {
 export function paperPlate(id, { yaw, pitch, zoom, panX, panY }, width, height) {
   const facing = id === dialId ? -Math.sin(pitch) : -Math.cos(yaw) * Math.cos(pitch)
   const edge = .76 * Math.min(width, height) * zoom / 360
-  const [cx, cy] = id === mapperId ? [46, 80] : [0, 0]
+  const [cx, cy] = id === mapperId ? [46, 80] : id === 'coat' ? [0, 49] : [0, 0]
+  const halfHeight = id === 'coat' ? 32 : 20
   const corners = []
-  for (const x of [-42, 42]) for (const y of [-20, 20])
+  for (const x of [-42, 42]) for (const y of [-halfHeight, halfHeight])
     corners.push({ x: 2 * (panX + (cx + x) * edge / width), y: 2 * (panY + (cy + y) * edge / height) })
   return { back: facing > 0, clear: plateInFrame(facing, corners) }
 }

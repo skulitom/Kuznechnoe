@@ -348,7 +348,13 @@ function observed(s, bag, keep) {
     ['У жёлтой рейки свёл два полукруга в бинокле и перешагнул на другой уступ.',
       'Two half circles met in the binoculars. One step put me beside the next yellow staff.'])
   note(knows('cuff'), 'coat', 'cuff', ['След на рукаве', 'On my sleeve'],
-    ['На талоне и на спине куртки одинаковый завиток. На талоне он из меди.', 'The same curl on the ticket and on the back of the jacket. The one on the ticket is copper.'])
+    ['На латунном талоне три витка медной проволоки. Сверху и снизу по стежку.', 'Three turns of copper wire on the brass ticket. A stitch at the top and another at the bottom.'])
+  note(knows('pale-stitches'), 'coat', 'pale-stitches', ['На спине', 'On the back'],
+    ['У вышитого листка четыре бледные петельки. Между обрывками медной нити круглый след.',
+      'Four pale buttonholes by an embroidered leaf. A circle worn into the cloth between two broken copper threads.'])
+  note(knows('four-stitches'), 'coat', 'four-stitches', ['У листка', 'Beside the leaf'],
+    ['Красная, жёлтая, синяя, зелёная. Ниже из шва торчат два медных конца.',
+      'Red, yellow, blue, green. Two ends of copper wire poke through the seam just below.'])
   note(bag.fitted?.('coat'), 'coat', 'lining', ['Медный шов', 'Copper seam'],
     ['Витки легли точно между строчками на спине. К ним даже провод не подвели.',
       'The coil fits exactly between the two rows of stitches on the back. Nothing is wired to it.'])

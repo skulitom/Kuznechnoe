@@ -84,13 +84,14 @@ export function itemInspector({ s, bag, modal, icon, dialog, reduced, equip, map
     const dock = panel.querySelector('.traceDock'), trace = dock.querySelector('[data-trace]')
     const status = dock.querySelector('[role=status]')
     let width, height, frames, back, id, subject, image, marked, menu, token, control, pages
-    let refreshBag = false
+    let refreshBag = false, waitingForView = false
     const facts = panel.querySelector('.inspectFacts')
-    function updateFacts() {
+    function updateFacts(prefer) {
       const notes = fieldNotes(s, bag, id)
       facts.hidden = !notes.length
       if (!notes.length) return
-      let index = notes.length - 1
+      let index = notes.findIndex(note => note.id === prefer)
+      if (index < 0) index = notes.length - 1
       const arrows = notes.length > 1
       facts.innerHTML = (arrows ? button('fact-prev', ChevronLeft, tr('Предыдущая заметка', 'Previous note')) : '') +
         '<div aria-live="polite"><b></b><span></span></div>' +
@@ -108,9 +109,16 @@ export function itemInspector({ s, bag, modal, icon, dialog, reduced, equip, map
       }
       read(0)
     }
+    const fourColours = () => !!(bag.neural && combine?.canLine?.())
+    function observation() {
+      if (id === wireId) return 'wire-stamp'
+      if (id === 'coat' && !subject.lined) return subject.seasonStitches ? 'four-stitches' : 'pale-stitches'
+    }
     function reveal(clear) {
-      if (story() && id === wireId && clear && !bag.knows('wire-stamp')) {
-        if (bag.learn('wire-stamp', true)) updateFacts()
+      waitingForView = clear && !!menu?.showing
+      if (story() && clear && !waitingForView) {
+        const note = observation()
+        if (note && !bag.knows(note) && bag.learn(note, true)) updateFacts(note)
       }
       if (!marked) return
       dock.hidden = !clear
@@ -146,6 +154,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, reduced, equip, map
     function retireItem() {
       // The previous frame can still be in flight, even at the same angle.
       frames?.stop()
+      waitingForView = false
       menu?.dispose()
       control?.dispose()
       token?.dispose()
@@ -196,6 +205,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, reduced, equip, map
         return redraw()
       }
       subject = inspectSnapshot(s, bag, id)
+      if (id === 'coat' && story() && !subject.lined) subject.seasonStitches = fourColours()
       if (subject.luggageTag) control = packTagControl({ panel, bag, mark: subject.claimMark, icon, pullLuggage, updateFacts, clink })
       if (story() && id === dialId && forecast && bag.neural) control = forecastButton({ panel, s, bag, forecast, updateFacts })
       image = id === mapperId && mapPicture?.()
@@ -289,7 +299,18 @@ export function itemInspector({ s, bag, modal, icon, dialog, reduced, equip, map
       } else panel.remove()
     }
     let sealed = bag.tokenOpen, worn = bag.neural
-    function syncToken() {
+    function syncItem() {
+      // A friend can fit or take out the transformer while the coat is turning.
+      if (id === 'coat' && subject.seasonStitches !== undefined) {
+        const live = fourColours()
+        if (subject.seasonStitches !== live) {
+          subject = { ...subject, seasonStitches: live }
+          if (frames) redraw()
+          else if (back) { back.remove(); failed() }
+        }
+      }
+      menu?.syncLine()
+      if (waitingForView && !menu?.showing) reveal(true)
       if (!token || sealed === bag.tokenOpen && worn === bag.neural) return
       sealed = bag.tokenOpen
       worn = bag.neural
@@ -297,7 +318,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, reduced, equip, map
     }
     // A nearby desk can open a sheet straight from the bag. A later hand
     // change still ends the inspection, just as it does when using R.
-    active = { panel, key, box, nested, end, syncToken, hand: inspectedId(s), get pages() { return pages } }
+    active = { panel, key, box, nested, end, syncItem, hand: inspectedId(s), get pages() { return pages } }
     box.addEventListener('close', closed)
     if (nested) {
       modal.addEventListener('close', closeChild, { once: true })
@@ -312,7 +333,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, reduced, equip, map
     function present(visible, frame, tag) {
       paper.hidden = true
       // A worker may still be drawing the last angle when the next drag starts.
-      if (frame.width === width && frame.height === height &&
+      if (frame.subject === subject && frame.width === width && frame.height === height &&
         Object.keys(view.state).every(key => frame[key] === view.state[key])) {
         if (visible) reveal(true)
         control?.position(tag)
@@ -334,7 +355,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, reduced, equip, map
       else if (active.panel.dataset.item === 'token' && !bag.hasToken) active.box.close()
       else if (active.pages && !bag.hasPaper(active.panel.dataset.item)) active.box.close()
       else if (!active.nested && (s.mode !== 'walk' || inspectedId(s) !== active.hand)) active.box.close()
-      else active.syncToken()
+      else active.syncItem()
     },
     key(e, k) {
       if (!active) return false

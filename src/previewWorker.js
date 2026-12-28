@@ -70,7 +70,7 @@ function render({ kind, game, english: en, subject, width, height, yaw, pitch = 
     if (item) {
       view.plate = view.tag = null
       figure.root.traverse(o => {
-        if (o.userData.imprint || o.userData.reel) view.plate = o
+        if (o.userData.imprint || o.userData.reel || o.userData.stitches) view.plate = o
         if (o.userData.inspectFace) view.tag = o
       })
     }

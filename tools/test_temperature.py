@@ -2,7 +2,6 @@
 from playwright.sync_api import sync_playwright
 from test_bin_route import get_up
 from test_strand import browser, errors, go, state, take, tools, until, visit
-from test_watch_rate import inspect_pair
 
 
 def seek(p, link):
@@ -56,7 +55,17 @@ def exercise(p):
     until(p, "s.thermal.zone==='cold' && s.phone.resistance.affected && s.phone.learned.includes('cuff')")
     assert not state(p)['thermal']['hatchMask']
     p.keyboard.press('i')
-    panel = inspect_pair(p, '[data-equipped=coat]', 'coat')
+    p.locator('[data-equipped=coat]').hover()
+    p.keyboard.press('r')
+    panel = p.locator('[data-inspection][data-item=coat]')
+    panel.locator('[data-fact=cuff]').wait_for()
+    assert 'copper wire' in panel.inner_text()
+    assert 'four-stitches' not in state(p)['phone']['learned']
+    for _ in range(12):
+        p.keyboard.press('ArrowRight')
+    panel.locator('[data-fact=four-stitches]').wait_for()
+    assert 'pale-stitches' not in state(p)['phone']['learned']
+    panel.locator('[data-combine]').click()
     row = panel.locator('[data-pair=katushka]')
     assert row.is_enabled()
     row.click()

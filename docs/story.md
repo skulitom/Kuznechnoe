@@ -785,10 +785,18 @@ Only the owner gets the change. The first notes describe the new soles
 and the marks on the glass. For a second observation, see a distance appear in the binoculars
 or make a landing on stone that would normally cut your feet. A high enough fall still hurts.
 
-A linked player with full season control can line
-a canvas jacket with a copper coil. Wear it into the hot and cold aisles and try both hatches.
-Each coupon pays ₽2,500. Both together improve thermal protection. The switches and room
-belong to the shared town and reset at dawn.
+**The two aisles.** Try taking a ticket with an ordinary sleeve. The brass has three
+copper turns between two stitches. This is all the person at the hatch knows. A canvas
+jacket at the clothes shop has a circular wear mark on the back. Turn it over in Inspect.
+A leaf and four buttonholes are sewn into the patch. Try watching the back while a friend
+fits the transformer. The four threads take the colours of the last socket, in order.
+Take the part out again. A player working alone can compare the two views on separate visits.
+
+A linked player with full season control can line the jacket with a copper coil.
+Wear it into the hot and cold aisles and try both hatches. Each coupon pays ₽2,500 and
+colours a stitch at one end of the coil. Both together improve thermal protection.
+The lining stays in place even without the Forecast. The switches and room belong to the
+shared town and reset at dawn.
 
 **Duty meter.** The contacts I and II and the garage sketch are on the relay panel. Matching
 the paper strips at the same meter leaves the garage sketch undiscovered. The yard supply or a running quarry recorder makes the return connection available.
@@ -797,7 +805,8 @@ experiments. A player can make a call on ordinary mains without solving the mete
 
 [Stepan](../src/pickerPlan.js) · [Sockets](../src/dialPlan.js) · [Finds](../src/partField.js) ·
 [Drive gate](../src/substationPlan.js) · [Yard](../src/strandPlay.js) · [Hatches](../src/thermalHatches.js) ·
-[Forecast test](../tools/test_dial.py) · [Yard test](../tools/test_strand.py)
+[Forecast test](../tools/test_dial.py) · [Yard test](../tools/test_strand.py) ·
+[Two aisles](../tools/test_temperature.py) · [A friend at the dial](../tools/test_crew_lining.py)
 
 ## Railway
 

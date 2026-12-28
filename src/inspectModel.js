@@ -6,7 +6,7 @@ import { findsHand } from './carryHand.js'
 import { marks } from './claimPlan.js'
 import { isCracker } from './crackerPlan.js'
 import { fluffLeft, puffs } from './dandelion.js'
-import { dialId } from './dialPlan.js'
+import { dialId, seasonContacts } from './dialPlan.js'
 import { rodId } from './fishPlan.js'
 import { foodModel, foodPhoto, foodPhotos } from './foodModel.js'
 import { merge, part, plain } from './foodParts.js'
@@ -177,7 +177,7 @@ function garment(id, playerSlot = 0) {
 
 // A frayed copper thread at either end of a curved wear mark in the canvas.
 // The new winding sits between them, under the same two retaining stitches.
-function liningPatch({ lined, hatchMask }) {
+function liningPatch({ lined, hatchMask, seasonStitches }) {
   const copper = 0xc06a35, stitch = 0xf2d096
   const pieces = [
     part(new RoundedBoxGeometry(146, 122, 13, 1, 6), 0x665637),
@@ -190,10 +190,22 @@ function liningPatch({ lined, hatchMask }) {
       .map(([a, b, z]) => new T.Vector3(sign * a, sign * b, z))
     pieces.push(part(new T.TubeGeometry(new T.CatmullRomCurve3(end), 10, 2.8, 6), copper))
     for (let i = -4; i <= 4; i++) {
+      if (sign > 0 && Math.abs(i) <= 2) continue
       pieces.push(part(new T.BoxGeometry(9, 2, 2).translate(i * 14, sign * 54, 7), stitch))
     }
     const pin = sign < 0 ? (hatchMask & 1) && 0x8ccbdd : (hatchMask & 2) && 0xe8652d
     pieces.push(part(new T.BoxGeometry(7, 21, 4).translate(0, sign * 38, lined ? 15 : 9), pin || stitch))
+  }
+  // A leaf sewn next to four buttonholes. The active season circuit
+  // colours their threads in the same order as the transformer leads.
+  const leaf = new T.Shape()
+  leaf.moveTo(0, -11).quadraticCurveTo(-13, 0, 0, 11).quadraticCurveTo(13, 0, 0, -11)
+  pieces.push(part(new T.ShapeGeometry(leaf).rotateZ(-.7).translate(-53, 34, 7), stitch),
+    part(new T.BoxGeometry(1.9, 14, 1.5).rotateZ(-.7).translate(-55, 32, 8), 0x594625))
+  for (const [i, dye] of seasonContacts.entries()) {
+    const x = (i - 1.5) * 16
+    pieces.push(part(new T.BoxGeometry(12, 8, 2).translate(x, 54, 7), lined || seasonStitches ? dye : stitch),
+      part(new T.BoxGeometry(5, 2, 2).translate(x, 54, 8), 0x3b301e))
   }
   if (lined) {
     for (const r of [33, 39, 45]) pieces.push(part(new T.TorusGeometry(r, 3, 7, 32).translate(0, 0, 10),
@@ -201,6 +213,7 @@ function liningPatch({ lined, hatchMask }) {
   }
   const patch = new T.Mesh(merge(pieces).scale(.001, .001, .001), plain())
   patch.name = lined ? liningWire : 'stitches'
+  if (!lined) patch.userData.stitches = { width: .146, height: .122 }
   patch.position.set(0, 1.09, .1435)
   patch.rotation.x = -.03
   return patch

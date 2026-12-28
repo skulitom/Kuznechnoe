@@ -88,8 +88,10 @@ function pairing(s, bag, a, b, combine, testing = false) {
   if (a === 'coat' || b === 'coat') {
     const part = a === 'coat' ? b : a
     if (part !== liningWire || !story() || !bag.neural || !bag.hasLayer('coat') || !bag.portions(part) ||
-        bag.lent.has(part) || !combine.fitCoat || !combine.canLine?.()) return { reason: mismatch }
+        bag.lent.has(part) || !combine.fitCoat) return { reason: mismatch }
     if (bag.fitted('coat')) return { reason: tr('Уже установлено', 'Already fitted') }
+    if (!combine.canLine?.()) return { reason: bag.knows('pale-stitches') || bag.knows('four-stitches')
+      ? tr('Петельки у листка бесцветные', 'The stitches by the leaf are pale') : mismatch }
     if (s.mode !== 'walk') return { reason: walk }
     return { action: 'fitCoat', part, result: tr(...linedName) }
   }
@@ -208,7 +210,8 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
   host.innerHTML = `<button data-combine aria-label="${title}" aria-keyshortcuts="C" title="${title} · C"
     aria-expanded="false">${icon(Combine, 19)}<span>${title} · C</span></button>`
   const toggle = host.firstElementChild
-  let menu, observer, frame, page, pages, selected, choices, covered, feedback
+  let menu, observer, frame, page, pages, selected, choices, covered, feedback, line
+  const liningAvailable = () => (id === 'coat' || id === liningWire) && !!(bag.neural && combine.canLine?.())
   const active = () => panel.isConnected && panel.closest('dialog')?.open && panel.dataset.item === id
   const turn = by => {
     if (page + by < 0 || page + by >= pages) return
@@ -293,6 +296,7 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
     page = 0
     selected = null
     feedback = ''
+    line = liningAvailable()
     choices = combineChoices(s, bag, id, combine)
     menu = document.createElement('div')
     menu.className = 'combineShade'
@@ -357,6 +361,23 @@ export function inspectCombine({ panel, s, bag, icon, combine, id, close }) {
   }
   toggle.onclick = open
   return {
+    get showing() { return !!menu },
+    syncLine() {
+      if (!menu || !active()) return
+      const live = liningAvailable()
+      if (live === line) return
+      line = live
+      const focused = document.activeElement?.dataset.pair
+      choices = combineChoices(s, bag, id, combine)
+      selected = choices.find(item => item.id === selected?.id && item.action)
+      feedback = ''
+      draw()
+      if (focused) {
+        const target = [...menu.querySelectorAll('[data-pair]:enabled')].find(b => b.dataset.pair === focused)
+          ?? menu.querySelector('[data-pair-close]')
+        target.focus({ preventScroll: true })
+      }
+    },
     key(k) {
       if (!menu && k !== 'c') return false
       if (!menu) open()

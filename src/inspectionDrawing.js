@@ -1,3 +1,4 @@
+import { seasonContacts } from './dialPlan.js'
 import { wireId } from './strandTools.js'
 import { reelDrawing } from './reelPlate.js'
 import { imprintDigits } from './imprintPlan.js'
@@ -111,7 +112,7 @@ function dialBase(digit) {
   `
 }
 
-function coatBack({ lined, hatchMask }) {
+function coatBack({ lined, hatchMask, seasonStitches }) {
   const copper = '#db7837'
   return `<g stroke="#503b27" stroke-width="4">
     <path fill="#b5975a" d="M133 43L80 66Q61 76 54 116L24 284L78 297L100 181L89 322Q180 334 271 322L260 181L282 297L336 284L306 116Q299 76 280 66L227 43Z"/>
@@ -121,7 +122,15 @@ function coatBack({ lined, hatchMask }) {
   </g>
   <g transform="translate(180 229) scale(.52)">
     ${rect(-73,-61,146,122,6,'#665637')}
-    <path d="M-61 -54H61M-61 54H61" stroke="#f2d096" stroke-dasharray="8 6" stroke-width="2"/>
+    <path d="M-61 -54H-37M37 -54H61M-61 54H61" stroke="#f2d096" stroke-dasharray="8 6" stroke-width="2"/>
+    <g transform="translate(-53 -34) rotate(40)">
+      <path d="M0-11Q-13 0 0 11Q13 0 0-11" fill="#f2d096"/>
+      ${line('M0 -4V10','#594625',2)}
+    </g>
+    ${seasonContacts.map((dye, i) => {
+      const x = (i - 1.5) * 16
+      return rect(x-6,-58,12,8,1,lined || seasonStitches ? dye : '#f2d096') + rect(x-2.5,-55,5,2,0,'#3b301e')
+    }).join('')}
     <circle r="39" fill="none" stroke="#423620" stroke-width="12"/>
     ${repeat([-1,1], sign => `<g transform="scale(${sign} ${-sign})">
       <circle cx="57" cy="18" r="6" fill="none" stroke="#c59f54" stroke-width="4"/>

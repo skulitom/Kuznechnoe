@@ -1,6 +1,7 @@
 // The sockets are wired in series. Only the end of the row can be changed.
 // Saves keep the actual parts. Friends only need the length of the row.
 export const dialId = 'pogoda'
+export const seasonContacts = Object.freeze(['#d14c34', '#e3c364', '#537db0', '#5e9763'])
 export const sockets = ['kondensator', 'plata', 'transformator']
 export const socketMarks = [['Часы', 'Clock'], ['Облако', 'Cloud'], ['Листок', 'Leaf']]
 export const contacts = [['470 · Два гнезда', '470 · Two pins'], ['Медные дорожки', 'Copper tracks'], ['Четыре цвета', 'Four colours']]

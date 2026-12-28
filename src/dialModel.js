@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { seasonContacts } from './dialPlan.js'
 import { gloss, merge, part, solid } from './foodParts.js'
 import { late } from './liquid.js'
 import { lampGlow } from './mapperModel.js'
@@ -119,7 +120,7 @@ function transfers() {
         disk(x + d, end, 1.5, '#ffce89')
       }
     } else {
-      for (const [k, color] of ['#d14c34', '#e3c364', '#537db0', '#5e9763'].entries()) {
+      for (const [k, color] of seasonContacts.entries()) {
         const u = x + (k - 1.5) * 6.6
         rect(u, 27, 4.5, 8, color, 1)
         disk(u, 26, 1.5, '#14231f')

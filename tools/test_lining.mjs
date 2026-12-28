@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Color, Raycaster, Vector3 } from 'three'
-import { canSet, sharedDial } from '../src/dialPlan.js'
+import { Color, OrthographicCamera, Raycaster, Vector3 } from 'three'
+import { canSet, seasonContacts, sharedDial } from '../src/dialPlan.js'
+import { fieldNotes, savedDiscoveries } from '../src/fieldNotes.js'
 import { play } from '../src/gameMode.js'
 import { combineChoices, joinPair, receiverName } from '../src/inspectCombine.js'
+import { inspectionDrawing } from '../src/inspectionDrawing.js'
+import { paperPlate, visiblePlate } from '../src/inspectFace.js'
 import { inspectModel, inspectSnapshot } from '../src/inspectModel.js'
 import { pocket } from '../src/pocket.js'
 import { liningWire } from '../src/shoes.js'
@@ -24,6 +27,56 @@ function walker(data = {}) {
   const link = () => assert.ok(collectToken(bag) && bag.installChip())
   return { load, bag, others, s, row, join, link, fail() { storage.setItem = () => { throw Error('quota') } } }
 }
+
+test('the ticket, the pale thread and the live thread are separate discoveries', () => {
+  const { bag, row, link, load, others } = walker()
+  link()
+  assert.ok(bag.learn('cuff'))
+  const notes = () => fieldNotes({}, load(), 'coat')
+  assert.deepEqual(notes().map(n => n.id), ['cuff'])
+  assert.doesNotMatch(notes()[0].detail, /jacket|куртк/i)
+  bag.tryLayer('coat')
+  bag.buyFood(liningWire)
+  assert.doesNotMatch(row('coat', liningWire).reason, /бесцветные|pale/)
+  assert.ok(bag.learn('pale-stitches'))
+  assert.match(row('coat', liningWire).reason, /бесцветные|pale/)
+  others.push({ dial: 3 })
+  assert.equal(row('coat', liningWire).action, 'fitCoat')
+  assert.deepEqual(notes().map(n => n.id), ['cuff', 'pale-stitches'])
+  assert.ok(bag.learn('four-stitches'))
+  others.pop()
+  assert.match(row(liningWire, 'coat').reason, /бесцветные|pale/)
+  assert.deepEqual(notes(), savedDiscoveries(['cuff', 'pale-stitches', 'four-stitches'])[0].notes)
+})
+
+test('the season colours appear in order on the reverse, in 3D and on paper', () => {
+  for (const seasonStitches of [false, true]) {
+    const { root, dispose } = inspectModel({ inspectId: 'coat', seasonStitches })
+    const patch = root.getObjectByName('stitches')
+    const { color, position } = patch.geometry.attributes
+    const dye = new Color(), holes = new Map()
+    for (let i = 0; i < color.count; i++) {
+      const hex = '#' + dye.fromBufferAttribute(color, i).getHexString()
+      if (seasonContacts.includes(hex)) holes.set(hex, position.getX(i))
+    }
+    const colours = seasonStitches ? seasonContacts : []
+    assert.deepEqual([...holes.keys()].sort((a, b) => holes.get(a) - holes.get(b)), colours)
+    const drawing = inspectionDrawing('coat', { seasonStitches })
+    assert.deepEqual(seasonContacts.filter(hex => drawing.includes(hex)).sort((a, b) => drawing.indexOf(a) - drawing.indexOf(b)), colours)
+    const camera = new OrthographicCamera(-1, 1, 1, -1, .1, 10)
+    camera.position.z = 5
+    camera.updateMatrixWorld()
+    for (const [yaw, zoom, clear] of [[0, 1, false], [Math.PI, 1, true], [Math.PI, 50, false]]) {
+      root.rotation.y = yaw
+      root.updateMatrixWorld(true)
+      camera.zoom = zoom
+      camera.updateProjectionMatrix()
+      assert.equal(visiblePlate(patch, camera), clear)
+      assert.equal(paperPlate('coat', { yaw, zoom, pitch: 0, panX: 0, panY: 0 }, 640, 480).clear, clear)
+    }
+    dispose()
+  }
+})
 
 test('a worn or pocketed jacket accepts one personal winding in either order after the last socket', () => {
   for (const worn of [true, false]) {
