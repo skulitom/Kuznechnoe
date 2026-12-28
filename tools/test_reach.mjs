@@ -44,6 +44,13 @@ test('a dropped bottle stays in its world pose as the hand approaches and is gri
       close(frame.turn.angleTo(rotation), 0)
       close(frame.scale.x, 1)
     }
+    for (const t of [.09, .105, contactTime]) {
+      const frame = draw(t, at)
+      close(frame.turn.angleTo(rotation), 0)
+      // The model moves into arm's reach but its apparent size stays put.
+      const depth = v => -camera.worldToLocal(v.clone()).z
+      close(frame.scale.x / depth(frame.item), 1 / depth(origin))
+    }
     const mid = draw(contactTime, at), goal = origin.clone().project(camera), projected = mid.item.clone().project(camera)
     close(goal.x, projected.x)
     close(goal.y, projected.y)
@@ -54,6 +61,32 @@ test('a dropped bottle stays in its world pose as the hand approaches and is gri
     close(end.item.distanceTo(draw(1).item), 0)
     close(end.scale.x, rest.scale.x)
     close(end.turn.angleTo(draw(1).turn), 0)
+  }
+})
+
+test('picking up a bottle end-on keeps the sleeve continuous and turns without flipping', () => {
+  const item = { food: 'nikola', foodLeft: 6 }
+  for (const aspect of [16 / 9, .46]) {
+    const { camera, draw, arm } = rig(aspect), upper = arm.children[1]
+    const rest = draw(1, null, item)
+    for (const angle of [.72, 3.2, 3.34, 4.68]) {
+      const rotation = new T.Quaternion().setFromEuler(new T.Euler(-Math.PI / 2, angle + camera.rotation.y, 0, 'YXZ'))
+      const at = { ...camera.localToWorld(new T.Vector3(-.22 * aspect, -.1, -1.7)), rotation }
+      let prev = draw(contactTime, at, item)
+      close(prev.turn.angleTo(rotation), 0)
+      const end = upper.localToWorld(new T.Vector3(0, -upper.geometry.parameters.height / 2, 0))
+      assert.ok(camera.worldToLocal(end).z >= -camera.near)
+      for (let n = 1; n <= 62; ++n) {
+        const next = draw(contactTime + n / 250, at, item)
+        assert.ok(next.turn.angleTo(prev.turn) < .15)
+        prev = next
+      }
+      draw(.17, at, item)
+      const interrupted = draw(1, null, item)
+      close(interrupted.turn.angleTo(rest.turn), 0)
+      close(interrupted.item.distanceTo(rest.item), 0)
+      close(upper.scale.y, 1)
+    }
   }
 })
 

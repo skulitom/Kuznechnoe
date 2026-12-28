@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { carrySway, paperGlance, pickupPose, pickupTime } from './carryMotion.js'
+import { carrySway, liftAge, paperGlance, pickupPose, pickupTime, pickupWeight } from './carryMotion.js'
 import { handoffEdge, handoffPose, handoffTime } from './handoffMotion.js'
 import { palHeight, palPush } from './palMotion.js'
 import { meetingPoint } from './palView.js'
@@ -500,11 +500,12 @@ export function carryView(camera, ball) {
   const hands = cameraHands(), group = new HandGroup(hands)
   group.visible = false
   camera.add(group)
+  const upperLength = .752, upperStart = .314
   function forearm(parent) {
     const arm = new T.Group()
     // Extend the same taper past the edge on wide, cross-body throws.
     for (const [y, length, top, bottom] of [
-      [-.18, .27, .057, .084], [-.69, .752, .084, .114],
+      [-.18, .27, .057, .084], [-upperStart - upperLength / 2, upperLength, .084, .114],
     ]) {
       const mesh = new T.Mesh(new T.CylinderGeometry(top, bottom, length, 24), sleeve)
       mesh.position.y = y
@@ -515,7 +516,11 @@ export function carryView(camera, ball) {
     parent.add(arm)
     return arm
   }
-  const arm = forearm(group)
+  const arm = forearm(group), upper = arm.children[1]
+  function extendSleeve(length) {
+    upper.scale.y = length / upperLength
+    upper.position.y = -upperStart - length / 2
+  }
   // Burs that friends have thrown show on the sleeve.
   const caught = []
   function sleeves(worn = []) {
@@ -607,9 +612,19 @@ export function carryView(camera, ball) {
   // as far as the wrist allows.
   const ways = Object.fromEntries(Object.entries({ right: [.46, -.62, .64], side: [.81, -.43, .4], left: [-.48, -.66, .58], reel: [-.8, -.5, .34], low: [-.3, -.84, .46] }).map(([id, way]) => [id, new T.Vector3(...way).normalize()]))
   const handTurn = new T.Quaternion(), mealTurn = new T.Quaternion(), toElbow = new T.Vector3(), elbow = new T.Vector3(), down = new T.Vector3(0, -1, 0), wristBend = .6
-  function bendArm(arm, hand, way, most = wristBend) {
+  function bendArm(arm, hand, way, most = wristBend, reaching = 0) {
     elbow.copy(hand.userData.elbow).applyQuaternion(hand.quaternion)
-    toElbow.copy(ways[way]).applyQuaternion(handTurn.copy(arm.parent.quaternion).invert())
+    toElbow.copy(ways[way])
+    if (reaching) {
+      // The hand may be sideways or upside down at contact. Aim back at
+      // the shoulder even then, and extend only the far end of the sleeve.
+      const wrist = tip.copy(arm.position).multiplyScalar(group.scale.x).applyQuaternion(group.quaternion).add(group.position)
+      spot.set(.24, -.31, .09).sub(wrist)
+      extendSleeve(Math.max(upperLength, spot.length() / group.scale.x - upperStart))
+      toElbow.lerp(spot.normalize(), reaching).normalize()
+      most += (Math.PI - most) * reaching
+    }
+    toElbow.applyQuaternion(handTurn.copy(arm.parent.quaternion).invert())
     const bent = elbow.angleTo(toElbow)
     handTurn.setFromUnitVectors(toElbow, elbow)
     if (bent > most) toElbow.applyQuaternion(mealTurn.identity().slerp(handTurn, 1 - most / bent))
@@ -895,6 +910,7 @@ export function carryView(camera, ball) {
   let pointing, lowering, tucked
   function draw(s, play, visible, slot, reduced, sleeveFromPoint) {
     hands.dress(slot, s)
+    if (upper.scale.y !== 1) extendSleeve(upperLength)
     const rocket = !!s.rocket, sparkler = !!s.sparkler, can = !!s.can, cracker = s.cracker, finds = s.finds, meal = s.food, paper = s.paper
     camera.userData.nozzle = null
     leftWay = 'left'
@@ -1557,7 +1573,9 @@ export function carryView(camera, ball) {
       free *= release ? 1 - smooth(thrown, 0, release) : 0
     }
     free *= (1 - smooth(back, 0, .27)) * (1 - Math.max(s.canReach || 0, s.sparkReach || 0, s.roastReach || 0))
-    const entry = free && age < pickupTime && pickupPose(age, play.pickup, steady)
+    const lifting = free && age < pickupTime
+    const phase = lifting && play.pickup === 'reach' && !paper ? liftAge(age, pickupWeight(s.lens ? 'lens' : meal, s.foodLeft)) : age
+    const entry = lifting && pickupPose(phase, play.pickup, steady)
     const origin = entry && play.pickupOrigin
     if (!entry || age >= contactTime + .025 || !data.frame || play.pickup === 'more') pointing = null
     else if (sleeveFromPoint?.visible) pointing = sleeveFromPoint
@@ -1602,7 +1620,7 @@ export function carryView(camera, ball) {
     }
     if (entry) {
       offset(entry, free, h, camera.aspect)
-      if (origin || pointing) pickup.reach(group, shown, origin, age, play.pickup, free, pointing)
+      if (origin || pointing) pickup.reach(group, shown, origin, phase, play.pickup, free, pointing)
     }
     if (rest) offset(rest, free, group.scale.x, 1)
     if (swayWeight) offset(drift, swayWeight, h, Math.min(1, camera.aspect))
@@ -1616,7 +1634,7 @@ export function carryView(camera, ball) {
     group.rotation.x -= .36 * (1 - lift)
     arm.position.copy(shown.userData.wrist).applyQuaternion(shown.quaternion)
     // The wrist whips over as the arm swings through.
-    if (shown !== palm) bendArm(arm, shown, meals[meal]?.userData.kind === 'bar' ? 'side' : 'right', wristBend + .55 * smooth(thrown, 0, .08))
+    if (shown !== palm) bendArm(arm, shown, meals[meal]?.userData.kind === 'bar' ? 'side' : 'right', wristBend + .55 * smooth(thrown, 0, .08), pickup.turn)
     if (pointing) pickup.sleeve(group, arm, pointing, age, free)
     if (other.visible) {
       leftArm.position.copy(inLeft.userData.wrist)

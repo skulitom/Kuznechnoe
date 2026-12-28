@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { carryView } from '../src/carryHand.js'
-import { pickupTime } from '../src/carryMotion.js'
+import { contactTime, liftAge, pickupTime, pickupWeight } from '../src/carryMotion.js'
 import { food, openTime } from '../src/foodPlan.js'
 import { snowPlay } from '../src/snowPlay.js'
 import { installCanvas } from './pageParts.mjs'
@@ -52,6 +52,22 @@ test('the fingers close on a shelf pickup before drawing it in, while a pocket i
       }
     }
   }
+})
+
+test('a full bottle lifts more slowly than its empty shell without delaying contact or the next action', () => {
+  const frame = hands(), id = 'nikola', full = food(id).portions
+  const load = pickupWeight(id, full), empty = pickupWeight('rest-' + id, 0)
+  assert.ok(load > pickupWeight(id, 1) && pickupWeight(id, 1) > empty)
+  assert.ok(pickupWeight('rest-buratino', 0) > empty)
+  for (const weight of [load, empty, pickupWeight('chips-crab')]) {
+    for (const t of [0, contactTime, pickupTime]) assert.equal(liftAge(t, weight), t)
+    for (let t = .01; t <= pickupTime; t += .01) assert.ok(liftAge(t, weight) > liftAge(t - .01, weight))
+  }
+  const held = (foodLeft, t, from = 'reach') => frame({ food: id, foodLeft }, t, from)
+  same(held(full, contactTime), held(1, contactTime))
+  assert.ok(held(full, .235).at.z < held(1, .235).at.z - .025)
+  same(held(full, .235, 'pocket'), held(1, .235, 'pocket'))
+  same(held(full, pickupTime), held(1, pickupTime))
 })
 
 test('adding to a handful reaches out without dropping or reopening the occupied hand', () => {

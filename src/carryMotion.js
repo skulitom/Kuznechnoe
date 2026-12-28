@@ -1,9 +1,38 @@
 import { smooth } from './throwPose.js'
+import { food, softPacket } from './foodPlan.js'
+import { isGlass } from './glassPlan.js'
 
 // Seconds since a change of grip. A new pack can come out after .4 seconds.
 export const pickupTime = .36
 // A glance after the grip is complete. It never delays input.
 export const paperGlance = .84
+
+export const contactTime = .115
+
+// Relative heft in the hand. An empty carton keeps almost none of the
+// weight of its contents. Glass and the steel flask are still substantial.
+export function pickupWeight(id, left) {
+  if (id === 'lens') return .78
+  const item = food(id)
+  if (!item) return .5
+  const kind = item.of ?? id, { way, portions } = food(kind)
+  if (way === 'drink') {
+    const shell = kind === 'thermos' ? .52 : isGlass(kind) ? .34 : .08
+    const fill = item.of ? 0 : Math.max(0, Math.min(1, (left ?? portions) / portions))
+    return shell + (1 - shell) * fill
+  }
+  if (item.of) return isGlass(id) ? .34 : .1
+  if (softPacket(id)) return .12
+  if (isGlass(id) || way === 'dial' || way === 'strand') return .74
+  return .5
+}
+
+// Only the loaded part of a reach changes pace. Both ends and the instant
+// of contact stay fixed, even for a tap followed immediately by a throw.
+export function liftAge(age, weight) {
+  const f = smooth(age, .14, pickupTime)
+  return age + (.5 - weight) * .046 * 4 * f * (1 - f)
+}
 
 // The hand reaches out for a shelf or a find. Close the fingers before
 // pulling back. An occupied palm only makes a short trip for the next bunch.

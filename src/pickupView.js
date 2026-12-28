@@ -1,23 +1,38 @@
-import { Matrix4, Quaternion, Vector3 } from 'three'
+import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three'
 import { smooth } from './throwPose.js'
+import { contactTime } from './carryMotion.js'
+
+export { contactTime }
+
+// On the sightline just before the fingers finish closing.
+const aligned = .085
+const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle))
 
 // The world item has already been collected. Its held model takes its
 // place immediately, while the glove travels to it and closes around it.
-export const contactTime = .115
 export function pickupView(camera) {
   const target = new Vector3(), pose = new Matrix4(), inverse = new Matrix4()
   const saved = new Matrix4(), q = new Quaternion(), rotation = new Quaternion(), scale = new Vector3()
   const up = new Vector3(0, 1, 0), wrist = new Vector3(), grip = new Quaternion()
-  let loose
+  const halfway = new Quaternion()
+  let loose, previous, roll, turn = 0
+  function save(item) {
+    if (loose) return
+    loose = item
+    item.updateMatrix()
+    saved.copy(item.matrix)
+  }
   // Restore the model before its next animation, including when a throw,
   // another pickup, or leaving the walk interrupts the reach.
   function reset() {
+    turn = 0
     if (loose) {
       saved.decompose(loose.position, loose.quaternion, loose.scale)
       loose = null
     }
   }
-  function aim(group, origin, age, more, free, entering) {
+  function aim(group, origin, age, source, free, entering) {
+    const more = source === 'more'
     camera.updateWorldMatrix(true, false)
     target.copy(origin).applyMatrix4(camera.matrixWorldInverse)
     const depth = -target.z, lens = camera.projectionMatrix.elements
@@ -27,11 +42,13 @@ export function pickupView(camera) {
     // away smoothly gives control back to the ordinary pickup animation.
     const weight = free * (1 - smooth(Math.max(Math.abs(u), Math.abs(v)), .94, 1.28))
     if (!weight) return 0
-    const extend = smooth(age, 0, contactTime)
+    const extend = smooth(age, 0, origin.rotation && !more ? aligned : contactTime)
     const lift = smooth(age, .14, .34), hit = Math.min(.61, Math.max(.42, depth))
     target.multiplyScalar(hit / depth)
     const amount = weight * (more ? extend : 1) * (1 - lift)
     group.position.lerp(target, amount)
+    // Clear the shelf before bringing the object in towards the body.
+    if (source === 'reach') group.position.y += .08 * hit / lens[5] * 4 * lift * amount
     // Turn across the body on long reaches so the forearm clears the grip.
     group.quaternion.premultiply(q.setFromAxisAngle(up, (.4 + Math.atan(-u / lens[0]) * .85) * amount))
     if (entering && !more && age < contactTime) {
@@ -44,16 +61,44 @@ export function pickupView(camera) {
   }
   function reach(group, hand, origin, age, source, free, pointing) {
     const more = source === 'more'
-    const weight = origin && aim(group, origin, age, more, free, !pointing)
-    const trayRotation = hand.userData.item?.userData.paper && origin?.rotation
-    if (weight && trayRotation) {
-      // Meet the page flat on the tray. Bringing it within arm's length
-      // must preserve its apparent size until the wrist starts to turn.
-      const flat = weight * (1 - smooth(age, contactTime, .31))
+    const weight = origin && aim(group, origin, age, source, free, !pointing)
+    const resting = !more && origin?.rotation
+    if (weight && resting) {
+      // Turn the wrist to meet a bottle on its side or a page on a tray.
+      // Preserve its apparent size on the original sightline until gripped.
+      const flat = weight * (1 - smooth(age, contactTime, .32))
       const depth = -target.copy(origin).applyMatrix4(camera.matrixWorldInverse).z
       group.scale.lerp(scale.setScalar(Math.min(1, .61 / depth)), flat)
-      camera.getWorldQuaternion(q).invert().multiply(rotation.copy(trayRotation))
-      group.quaternion.slerp(q, flat * smooth(age, 0, .085))
+      camera.getWorldQuaternion(q).invert().multiply(rotation.copy(resting)).multiply(grip.copy(hand.quaternion).invert())
+      // A bottle can be gripped from any side. Approach it from the
+      // shoulder and roll the label around to face us during the lift.
+      const round = hand.userData.closure?.round
+      if (previous !== origin) {
+        roll = 0
+        if (round) {
+          const { wrist } = hand.userData
+          target.set(.75, -.71, .8).applyQuaternion(rotation.copy(q).invert())
+          const delta = Math.atan2(target.x, target.z) - Math.atan2(wrist.x, wrist.z)
+          // Limit the wrist twist about the bottle axis. Keep the label
+          // moving the same short way around as the fingers let it turn.
+          const yaw = wrap(2 * Math.atan2(q.y, q.w))
+          const twist = MathUtils.clamp(wrap(yaw + delta), -1.6, 1.6)
+          roll = MathUtils.clamp(twist - yaw, -Math.PI, Math.PI)
+        }
+      }
+      if (round) q.multiply(rotation.setFromAxisAngle(up, roll))
+      // A moving wrist can pass the half-turn and reverse the shortest
+      // path. Keep the same intermediate orientation for the whole lift.
+      if (previous !== origin) {
+        previous = origin
+        halfway.identity().slerp(q, .5)
+      }
+      turn = flat * smooth(age, 0, aligned)
+      group.quaternion.slerp(halfway, turn).slerp(q.slerp(halfway, 1 - turn), turn)
+      if (round && turn) {
+        save(hand.userData.item)
+        loose.quaternion.premultiply(rotation.setFromAxisAngle(up, -roll * turn))
+      }
     }
     if (more || age >= contactTime || !hand.userData.item) return
     grip.copy(group.quaternion).multiply(hand.quaternion)
@@ -71,9 +116,7 @@ export function pickupView(camera) {
       group.position.copy(wrist).addScaledVector(target, -group.scale.x)
     }
     if (!weight && !pointing) return
-    loose = hand.userData.item
-    loose.updateMatrix()
-    saved.copy(loose.matrix)
+    save(hand.userData.item)
     if (!weight) {
       // Empty fingers until the hand reaches the pocket.
       loose.scale.multiplyScalar(1 - .999 * free * (1 - smooth(age, .07, contactTime)))
@@ -92,7 +135,7 @@ export function pickupView(camera) {
     } else q.multiply(grip)
     pose.compose(target, q, scale).multiply(saved)
     pose.decompose(target, q, scale)
-    const grasp = weight * (1 - smooth(age, trayRotation ? .085 : .045, contactTime))
+    const grasp = weight * (1 - smooth(age, resting ? aligned : .045, contactTime))
     loose.position.lerp(target, grasp)
     loose.quaternion.slerp(q, grasp)
     loose.scale.lerp(scale, grasp)
@@ -104,5 +147,5 @@ export function pickupView(camera) {
     q.copy(group.quaternion).invert().multiply(pointing.quaternion)
     arm.quaternion.slerp(q, free * (1 - smooth(age, 0, contactTime)))
   }
-  return { reset, reach, sleeve }
+  return { reset, reach, sleeve, get turn() { return turn } }
 }

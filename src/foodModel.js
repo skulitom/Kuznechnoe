@@ -347,7 +347,7 @@ function bottleCap(shape, lid, base, height) {
   const centre = geometry.boundingBox.getCenter(new T.Vector3())
   const at = centre.clone()
   at.y += base
-  return { geometry, centre, at, lid, foil: shape === 'milk' }
+  return { geometry, centre, at, lid, foil: shape === 'milk', round: shape !== 'block' }
 }
 
 // `show(left, open)` takes the portions still in this one. `hold` is the way
