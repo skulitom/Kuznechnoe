@@ -11,6 +11,8 @@ import { doorWatch } from '../src/doorAudio.js'
 import { swingDoor } from '../src/swingDoor.js'
 import { openShops, shopAt, shopDoors, standingOpen } from '../src/openShops.js'
 import { shopFronts } from '../src/shopFronts.js'
+import { sceneOutput } from '../src/sceneOutput.js'
+import { roomLamps } from '../src/roomLamps.js'
 import * as pharmacyPlan from '../src/pharmacyPlan.js'
 import * as umkaPlan from '../src/umkaPlan.js'
 import * as milkaPlan from '../src/milkaPlan.js'
@@ -454,6 +456,14 @@ test('both planks of each café veranda step meet the walk surface along their f
 
 function measure(shop, scene, update) {
   const root = scene.children.find(o => o.isGroup), state = { mode: 'walk', ...opened() }
+  // The street can already have linked every exterior program when
+  // the shelving and counters arrive. Watch for shared materials.
+  const output = sceneOutput({}), lamps = roomLamps({}, output.prepare)
+  output.attach(scene, lamps.added)
+  const exterior = new Map()
+  root.traverse(({ material }) => {
+    if (material) for (const m of [material].flat()) exterior.set(m, m.customProgramCacheKey())
+  })
   const [x, z] = shop.point(0, 0)
   assert.ok(Math.hypot(root.position.x - x, root.position.z - z) < 1e-6 && Math.abs(root.position.y - shop.level) < 1e-6)
   const far = root.position.clone().add(new THREE.Vector3(80, 0, 0))
@@ -472,6 +482,8 @@ function measure(shop, scene, update) {
   if (shop === milka) look(4.95, milkaPlan.long + 1.5) // veranda door in the back wall
   else look(shop.doors[0].middle, -1.5)
   assert.equal(root.children.length, before + 1, 'fitted on the approach')
+  for (const [material, key] of exterior)
+    assert.equal(material.customProgramCacheKey(), key, shop.title[1] + ' changes an exterior program on approach')
   const interior = root.children.at(-1)
   assert.ok(interior.visible)
   rear()
