@@ -416,7 +416,11 @@ test('turns in the supermarket skip only stock outside the view or behind solid 
   renderer.software = false
   renderer.renderBufferDirect(camera, scene, frame.geometry, frame.material, frame, null)
   const ready = check(1.7, 1.77, .3, 0)
-  assert.ok(ready > cold && ready > 900000)
+  // A few visible packs by the door should not keep a long row behind
+  // the wall. The checks above trace all eight corners of each omission.
+  assert.ok(ready > cold && ready > 1400000)
+  assert.ok(check(1.7, 1.77, -1, 0) > 1250000)
+  assert.ok(check(1.7, 1.77, 1, 0) > 1450000)
   assert.ok(check(12.9, 1.77, 10, -Math.PI / 2) > 900000)
   check(12.9, 1.12, 10, Math.PI / 2, -.32, 3)
   check(8, 2.55, 10, -.7, -.22, 1, false)

@@ -12,7 +12,7 @@ function runs(mesh, sections, whole, start, end) {
   const height = (max.y + min.y) * .5
   const w = Math.max(-min.x, max.x), h = (max.y - min.y) * .5, d = Math.max(-min.z, max.z)
   const a = mesh.instanceMatrix.array
-  let box
+  let box, group
   const low = new Vector3(), high = new Vector3()
   for (let i = start; i < end; i++) {
     const p = i * 16
@@ -23,12 +23,24 @@ function runs(mesh, sections, whole, start, end) {
       box = new Box3()
       box.start = i
       sections.push(box)
+      group = box
+    } else if (i - group.start >= 6) {
+      // A single visible packet near the door can keep an entire row
+      // in the picture. Subdivide long rows, keeping short ones intact.
+      if (!box.parts) box.parts = [Object.assign(box.clone().expandByScalar(.003), { start: box.start })]
+      group = new Box3()
+      group.start = i
+      box.parts.push(group)
     }
     const dx = w * Math.abs(a[p]) + h * Math.abs(a[p + 4]) + d * Math.abs(a[p + 8])
     const dy = w * Math.abs(a[p + 1]) + h * Math.abs(a[p + 5]) + d * Math.abs(a[p + 9])
     const dz = w * Math.abs(a[p + 2]) + h * Math.abs(a[p + 6]) + d * Math.abs(a[p + 10])
     box.min.min(low.set(x - dx, y - dy, z - dz))
     box.max.max(high.set(x + dx, y + dy, z + dz))
+    if (box !== group) {
+      group.min.min(low.addScalar(-.003))
+      group.max.max(high.addScalar(.003))
+    }
   }
   whole.union(box.expandByScalar(.003))
 }
@@ -110,14 +122,21 @@ export function* marketSight(stock, fixtures, backs, cashiers) {
         mesh.count = 0
         return
       }
-      for (let i = sections.length - 1; i >= 0; i--) {
-        const box = sections[i]
-        if (box.start >= full) continue
-        // A batch may straddle a wall even when its last runs are indoors.
-        const blocked = street && (enclosed || room.containsBox(box)) && (closed || missesEntrance(box, eye))
-        if (!blocked && frustum.intersectsBox(box) && !(solid && behind(box, eye, clearance, backs))) break
-        mesh.count = box.start
+      // Only open a section if it might be visible. If every smaller
+      // group was hidden, continue with the preceding section.
+      function trimEnd(boxes) {
+        for (let j = boxes.length - 1; j >= 0; j--) {
+          const box = boxes[j]
+          if (box.start >= full) continue
+          // A batch may straddle a wall even when its last runs are indoors.
+          const blocked = street && (enclosed || room.containsBox(box)) && (closed || missesEntrance(box, eye))
+          if (!blocked && frustum.intersectsBox(box) && !(solid && behind(box, eye, clearance, backs)) &&
+              (!box.parts || trimEnd(box.parts))) return true
+          mesh.count = box.start
+        }
+        return false
       }
+      trimEnd(sections)
     }
     mesh.onAfterRender = () => { mesh.count = full }
   }
