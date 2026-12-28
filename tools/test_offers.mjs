@@ -117,6 +117,31 @@ test('recomputing a seat or light is safe only while its place and action stay t
 
 const walker = () => ({ mode: 'walk', yaw: 0, pitch: 0, x: 0, z: 0, jump: 0, crouch: 0, bob: 0 })
 
+test('a finger released after a repaint still belongs to the button that was pressed', () => {
+  const lid = {}, root = { kind: 'bin', what: true, at: lid }
+  const tie = x => ({ kind: 'rope', what: { act: 'tie', rope: { x, z: 2 } } })
+  const tap = { kind: 'water', intent: 'open', subject: {}, what: { tap: 'sink' } }
+  for (const [first, replacement] of [
+    [root, { ...root, at: {} }],
+    [tap, { ...tap, intent: 'close' }],
+    [{ kind: 'ware', what: { id: 'apple' } }, { kind: 'ware', what: { id: 'apple' } }],
+    [{ kind: 'action', what: 'computer' }, { kind: 'action', what: 'tv' }],
+    [tie(3), tie(4)],
+    [{ kind: 'rope', what: { act: 'up', id: 1 } }, { kind: 'rope', what: { act: 'up', id: 2 } }],
+  ]) {
+    let current = first
+    const prompt = actionPrompt(walker(), () => current)
+    const down = prompt.update(0)
+    current = { ...first }
+    prompt.update(120)
+    assert.equal(prompt.action(undefined, down), current)
+    current = replacement
+    prompt.update(240)
+    assert.equal(prompt.action(undefined, down), undefined)
+    assert.equal(prompt.action(), replacement, 'a fresh keyboard press still works')
+  }
+})
+
 test('the first turn finds a target immediately, a long sweep bounds searches and the last frame catches up', () => {
   const s = walker()
   let searches = 0

@@ -69,6 +69,10 @@ def exercise(p):
         panel = choose(p)
         assert panel.locator('button[data-intent=boil]').count() == 1
         assert state(p)['phone']['food']['thermos'] == 2
+        p.keyboard.press('End')
+        assert panel.locator('button').last.evaluate('b=>b===document.activeElement')
+        p.keyboard.press('Home')
+        assert panel.locator('button').first.evaluate('b=>b===document.activeElement')
         p.keyboard.press('ArrowDown')
         p.keyboard.press('Enter')
     until(p, 's.tea.boil!==null')

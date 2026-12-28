@@ -15,7 +15,11 @@ export function walkChoices({ button, modal, show, icon, device, shortcut, promp
   function sync(here) {
     const count = here?.more?.length ?? 0
     if (!count) {
-      if (!extra.hidden) extra.hidden = true
+      if (!extra.hidden) {
+        extra.hidden = true
+        extra.replaceChildren()
+        delete extra.dataset.hint
+      }
       return
     }
     if (extra.hidden) extra.hidden = false
@@ -27,8 +31,10 @@ export function walkChoices({ button, modal, show, icon, device, shortcut, promp
     }
   }
   function open(origin) {
-    if (!available() || !sameIntent(origin, prompt.action())) return
-    const list = [origin, ...origin.more]
+    if (!available()) return
+    const current = prompt.action()
+    if (!current?.more || !sameIntent(origin, current)) return
+    const list = [current, ...current.more]
     const title = tr('Что сделать?', 'Choose an action')
     show(`<section class="walkOptions" data-device="${device()}">
       <h2>${icon(Layers, 18)}${title}</h2><div></div></section>`, 'walkChoices')
@@ -64,9 +70,13 @@ export function walkChoices({ button, modal, show, icon, device, shortcut, promp
     if (digit || k === 'e') {
       e.preventDefault()
       if (!e.repeat) (digit ? list[digit === '0' ? 9 : +digit - 1] : list.find(b => b === document.activeElement))?.click()
+    } else if (k === 'home' || k === 'end') {
+      e.preventDefault()
+      list.at(k === 'home' ? 0 : -1)?.focus()
     } else if (k === 'arrowup' || k === 'arrowdown') {
       e.preventDefault()
-      const index = list.indexOf(document.activeElement) + (k === 'arrowup' ? -1 : 1)
+      const at = list.indexOf(document.activeElement)
+      const index = k === 'arrowup' ? Math.max(0, at) - 1 : at + 1
       list[(index + list.length) % list.length]?.focus()
     }
   }
@@ -90,9 +100,10 @@ export function walkChoices({ button, modal, show, icon, device, shortcut, promp
   button.onclick = e => {
     const press = e.detail && down
     down = undefined
-    if (press?.origin?.more) {
-      if (press.tap && available()) extra.contains(e.target) ? open(press.origin) : use(press.origin)
-    } else if (!press || !prompt.shown?.more) use()
+    if (!press) return use()
+    if (!press.origin || !available()) return
+    if (!press.origin.more) return use(press.origin)
+    if (press.tap) extra.contains(e.target) ? open(press.origin) : use(press.origin)
   }
   return { active, key, start, sync }
 }

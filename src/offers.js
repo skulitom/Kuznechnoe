@@ -20,6 +20,7 @@ function samePal(a, b) {
     !!a.what.cancel === !!b.what.cancel && !!a.what.pocket === !!b.what.pocket
 }
 const tying = offer => offer?.kind === 'rope' && offer.what.act === 'tie'
+const sameTree = (a, b) => tying(a) && tying(b) && a.what.rope.x === b.what.rope.x && a.what.rope.z === b.what.rope.z
 
 // A pocket action names what will happen and, where it matters, the exact
 // object or person it belongs to. A stale button must never spend a different
@@ -84,16 +85,16 @@ export function actionPrompt(s, find, shelf, missing) {
   function action(expected, picked) {
     const current = find()
     checked = -Infinity
-    if (picked) return resolveChoice(current, picked)
+    if (picked?.intent) return resolveChoice(current, picked)
+    // A pointer can stay down across several repaints, even on a single
+    // action. Check the original target as well as the last painted one.
+    if (picked && !sameButton(picked, current)) return
     if (expected && !sameOffer(expected, current)) return
     if ((shown?.intent || current?.intent) && !sameIntent(shown, current)) return
     if ((shown?.kind === 'ware' || current?.kind === 'ware') && shown?.what !== current?.what) return
     // A small step at a cliff can change "Tie" into "Climb down". Never
     // spend the rope or go over the edge on a press meant for the other.
-    if (tying(shown) || tying(current)) {
-      if (!tying(shown) || !tying(current) || shown.what.rope.x !== current.what.rope.x ||
-          shown.what.rope.z !== current.what.rope.z) return
-    }
+    if ((tying(shown) || tying(current)) && !sameTree(shown, current)) return
     if ((shown?.kind === 'strand' || current?.kind === 'strand') && !sameOffer(shown, current)) return
     // A pulled drawer can reveal a second action at the same screen point.
     // Never take the contents on a press that was still showing the handle.
@@ -133,6 +134,19 @@ function tappable(offer) {
   const { kind, what, id } = offer
   return objects.has(kind) || kind === 'cycle' || kind === 'seat' || kind === 'lamp' || kind === 'carbonDoor' || kind === 'direct' || kind === 'samovar' || kind === 'teaLift' || kind === 'coachGlass' || kind === 'loadHatch' || kind === 'siding' ||
     kind === 'action' && what === 'pickup' && id != null
+}
+
+function sameButton(first, next) {
+  if (!next || next.intent || first.kind !== next.kind || first.id !== next.id) return false
+  if (tappable(first) || tappable(next)) return sameOffer(first, next)
+  if (tying(first) || tying(next)) return sameTree(first, next)
+  if (directed(first)) return samePal(first, next)
+  if (first.kind === 'bin' && first.at !== next.at) return false
+  if (first.what === next.what) return true
+  if (first.kind === 'ware' || !first.what || !next.what || typeof first.what !== 'object' || typeof next.what !== 'object') return false
+  // Some targets, such as the rope and the bars, recalculate the
+  // available move each frame. Their usual reach checks still apply.
+  return first.what.act === next.what.act && first.what.slot === next.what.slot && first.what.id === next.what.id
 }
 
 // Read the ring the player can see. It has no box while a menu or belt hides
