@@ -260,11 +260,12 @@
   }
 }
 
+/* These icons are already outlined. Filtering each SVG can stall the
+   first item change while the browser paints the moving toolbar. */
 #belt .bagArt, #bagButton .bagArt {
   width: 29px;
   height: 29px;
   margin: 0;
-  filter: drop-shadow(0 2px 2px #00151b52);
 }
 #belt .things button:has(.bagArt) { padding-inline: 9px }
 #belt .things button:has(.bagArt) kbd { left: 3px; top: 2px }
