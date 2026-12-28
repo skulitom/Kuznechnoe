@@ -6313,7 +6313,8 @@ async function start(resumeView, intent, lobby) {
   }
   friends.resume(intent)
   // An invitation or returning group needs the live loop to synchronise.
-  let waking = s.seat?.woken && !location.hash && !friends.active && !friends.waiting && !modal.open
+  const solo = () => !friends.active && !friends.waiting && !modal.open
+  let waking = s.seat?.woken && !location.hash && solo()
   const track = journal && mountQuest({ app: el('app'), icon, s, bag })
   back ??= pageHistory()
   back.sync()
@@ -6824,7 +6825,11 @@ async function start(resumeView, intent, lobby) {
   }
   if (!early) await world?.ready(s, waking || !!lobby)
   lobby?.loading(.96, tr('Готовим первый кадр…', 'Preparing the first view…'))
-  if (waking || lobby) loop.prime()
+  // A fence for the opening view cannot cover later automatic draws.
+  // Keep a solo walk at its initial pose until the player has control.
+  // Leave the map, guided travel and live sessions ticking as before.
+  const primed = waking || lobby || s.mode === 'walk' && !s.target && solo()
+  if (primed) loop.prime()
   else loop.start()
   if (await world?.complete()) {
     dirty = true
@@ -6839,7 +6844,7 @@ async function start(resumeView, intent, lobby) {
   friends.loaded()
   el('loading').remove()
   freezes.ready(world?.software)
-  if (waking || lobby) {
+  if (primed) {
     waking = false
     loop.start()
   }
