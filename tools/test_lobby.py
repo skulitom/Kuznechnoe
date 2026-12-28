@@ -57,6 +57,15 @@ def exercise(browser, play):
         p.add_init_script("""(() => {
             window.RTCPeerConnection = undefined
             localStorage['kuznechnoe.resolution'] = '0.6'
+            // No real clipboard or share sheet, even on a phone.
+            Object.defineProperty(navigator, 'share', {value: async data => { window.sharedInvite = data }})
+            Object.defineProperty(navigator, 'clipboard', {value: {
+                readText: async () => window.clipped,
+                writeText: async text => {
+                    if (window.denyCopy) throw Error('Clipboard disabled')
+                    window.clipped = text
+                },
+            }})
             const load = window.fetch.bind(window)
             window.fetch = (...args) => {
                 if (!String(args[0]).includes('geo/town.json')) return load(...args)
@@ -72,6 +81,26 @@ def exercise(browser, play):
     host.wait_for_function('!!window.releaseTown')
     link = host.input_value('#inviteLink')
     assert re.fullmatch('together=K2-[0-9a-f]{32}-[0-9a-f]{32}~[0-9a-f]{12}', urlsplit(link).fragment)
+    ticket = urlsplit(link).fragment.split('=')[1]
+    assert host.evaluate('!window.sharedInvite && !window.clipped')
+    host.click('#shareInvite')
+    if host.is_visible('#showInviteQR'):
+        assert host.evaluate('sharedInvite.url') == link
+        host.click('#showInviteQR')
+        host.wait_for_selector('#inviteQR div svg path')
+        host.keyboard.press('Escape')
+        host.wait_for_selector('#inviteQR', state='detached')
+        assert host.is_visible('#crewLobby')
+    else:
+        assert host.evaluate('sharedInvite.text') == ticket
+    host.click('#copyInvite')
+    assert host.evaluate('window.clipped') == link
+    host.evaluate('window.denyCopy = true')
+    host.click('#copyInvite')
+    assert host.evaluate("""() => {
+        const field = document.getElementById('inviteLink')
+        return field === document.activeElement && field.selectionStart === 0 && field.selectionEnd === field.value.length
+    }""")
     host.fill('#ownName', 'Max')
     host.click('#readyWalk')
     host.click('[data-size="4"]')
@@ -97,10 +126,10 @@ def exercise(browser, play):
         joiner.keyboard.press('Escape')
         assert joiner.evaluate("document.activeElement.id === 'menuJoin'")
         joiner.keyboard.press('Enter')
-        ticket = urlsplit(link).fragment.split('=')[1]
         joiner.fill('#joinCode', 'K1-' + ticket[3:].split('~')[0])
         assert 'Explore' in joiner.inner_text('#joinTarget')
-        joiner.fill('#joinCode', ticket)
+        joiner.evaluate('text => window.clipped = text', ticket)
+        joiner.click('#pasteInvite')
         assert 'Tuesday Again' in joiner.inner_text('#joinTarget')
         joiner.fill('#joinName', 'Alex')
         assert not host.locator('.lobbySeat[data-slot]').count()

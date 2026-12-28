@@ -420,7 +420,7 @@ dialog.together {
 .together > :is(#readyWalk, #newCrew) {
   width: 100%;
 }
-.together #readyWalk, .together #readyWalk + #inviteLink { margin-top: 12px; }
+.together #readyWalk, .together #readyWalk + .inviteBar { margin-top: 12px; }
 .together .own div { min-width: 0; }
 .together #dismiss[hidden] { display: none; }
 .together .storyCard {

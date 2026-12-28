@@ -1,4 +1,4 @@
-import { Check } from 'lucide'
+import { Check, Copy, QrCode, Share2, X } from 'lucide'
 import { tr } from './language.js'
 import { page } from './pageVersion.js'
 import { inviteText } from './walkParty.js'
@@ -44,17 +44,101 @@ export const partyErrors = expired => ({
   ended: expired ? tr('Ведущий не вернулся. Прогулка закончилась.', 'The host didn’t come back. The walk is over.') : tr('Ведущий завершил прогулку.', 'The host ended the walk.'),
 })
 
-export function wireInvite(field, copy, icon, ticket) {
-  field.value = inviteText(location.href, ticket)
+// Links to a local file or the host's own computer won't open on a
+// friend's phone. The Friends edition can still use the raw ticket.
+export const localAddress = () => /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|0\.0\.0\.0)$/.test(location.hostname)
+const shareable = () => /^https?:$/.test(location.protocol) && !localAddress()
+const copyLabel = () => location.protocol === 'file:' ? tr('Скопировать код', 'Copy code') : tr('Скопировать ссылку', 'Copy link')
+const copyText = icon => icon(Copy, 16) + `<span>${copyLabel()}</span><span>${tr('Копировать', 'Copy')}</span>`
+const el = id => document.getElementById(id)
+
+export function inviteBar(icon) {
+  const share = tr('Поделиться приглашением', 'Share invite')
+  const scan = tr('Показать QR-код', 'Show QR code')
+  return `<div class="inviteBar">
+    <input id="inviteLink" aria-label="${tr('Приглашение', 'Invitation')}" readonly spellcheck="false">
+    <button id="copyInvite" title="${copyLabel()}" aria-live="polite">${copyText(icon)}</button>
+    ${typeof globalThis.navigator?.share === 'function' ? `<button id="shareInvite" aria-label="${share}" title="${share}">${icon(Share2, 18)}</button>` : ''}
+    ${shareable() ? `<button id="showInviteQR" aria-haspopup="dialog" aria-label="${scan}" title="${scan}">${icon(QrCode, 19)}</button>` : ''}
+  </div>`
+}
+
+export function closeInviteQR() {
+  const qr = el('inviteQR')
+  if (qr?.open) qr.close()
+}
+
+// A separate native dialog keeps the code still while the roster changes.
+// The private invitation never goes to an external QR service.
+async function showCode(field, icon, link) {
+  const qr = document.createElement('dialog')
+  qr.id = 'inviteQR'
+  qr.setAttribute('aria-labelledby', 'scanTitle')
+  qr.innerHTML = `<button aria-label="${tr('Закрыть', 'Close')}" autofocus>${icon(X, 19)}</button>
+    <h2 id="scanTitle">${tr('Играть вместе', 'Play together')}</h2>
+    <div role="img" aria-label="${tr('QR-код приглашения', 'Invitation QR code')}"></div>
+    <p>${tr('Наведите камеру телефона на код, затем откройте ссылку. Показывайте код только друзьям.',
+      'Scan with your phone’s camera, then open the link. Only show this code to friends.')}</p>`
+  const parent = field.closest('dialog')
+  const close = () => qr.close()
+  qr.querySelector('button').onclick = close
+  qr.onkeydown = e => e.stopPropagation()
+  qr.onclick = e => {
+    if (e.target !== qr) return
+    const b = qr.getBoundingClientRect()
+    if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) close()
+  }
+  qr.onclose = () => {
+    parent?.removeEventListener('close', close)
+    qr.remove()
+  }
+  parent?.addEventListener('close', close)
+  document.body.append(qr)
+  qr.showModal()
+  try {
+    const { renderSVG } = await import('uqr')
+    if (qr.open) qr.querySelector('div').innerHTML = renderSVG(link, { ecc: 'M', border: 4 })
+  } catch {
+    qr.querySelector('div').remove()
+    qr.querySelector('p').textContent = tr('Не удалось открыть QR-код. Скопируйте ссылку.', 'QR code unavailable. Copy the link instead.')
+  }
+}
+
+export function wireInvite(icon, ticket) {
+  const field = el('inviteLink'), copy = el('copyInvite'), share = el('shareInvite'), qr = el('showInviteQR')
+  const link = inviteText(location.href, ticket)
+  const original = copyText(icon)
+  field.value = link
   field.onclick = () => field.select()
-  copy.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(field.value)
-      copy.innerHTML = icon(Check, 17) + tr('Скопировано', 'Copied')
-    } catch {
+  let action = 0
+  function feedback(id, copied) {
+    if (action !== id || !field.isConnected || field.value !== link) return
+    if (copied) copy.innerHTML = icon(Check, 17) + tr('Скопировано', 'Copied')
+    else {
       field.focus()
       field.select()
-      copy.textContent = tr('Выделено · Ctrl+C', 'Selected · Copy manually')
+      copy.textContent = tr('Выделено', 'Selected')
+    }
+    setTimeout(() => {
+      if (action === id && field.value === link) copy.innerHTML = original
+    }, 2500)
+  }
+  copy.innerHTML = original
+  copy.onclick = async () => {
+    const id = ++action
+    try {
+      await navigator.clipboard.writeText(link)
+      feedback(id, true)
+    } catch { feedback(id, false) }
+  }
+  if (share) share.onclick = async () => {
+    const id = ++action
+    copy.innerHTML = original
+    try {
+      await navigator.share(shareable() ? { url: link } : { text: ticket })
+    } catch (error) {
+      if (error?.name !== 'AbortError') feedback(id, false)
     }
   }
+  if (qr) qr.onclick = () => showCode(field, icon, link)
 }

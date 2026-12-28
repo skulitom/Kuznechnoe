@@ -1,4 +1,4 @@
-import { UsersRound, Check, CircleX, Copy, Crown, Footprints, UserRoundPlus, LogOut, Hand, EyeOff } from 'lucide'
+import { UsersRound, Check, CircleX, Crown, Footprints, UserRoundPlus, LogOut, Hand, EyeOff } from 'lucide'
 import { tr } from './language.js'
 import { crew, discarded, enterGame, game, gameOfCode, story } from './gameMode.js'
 import { crewCalendar, hosted, openCrew, readInvite, recordCrew, takeStart } from './crewSave.js'
@@ -7,7 +7,7 @@ import { studySleeper } from './flatSeats.js'
 import { crewStart } from './crewStart.js'
 import { storySaves } from './storySaves.js'
 import { morningCups, questMask } from './questTracker.js'
-import { loadWalkPeer, networkNotice, partyErrors, wireInvite } from './partyInvite.js'
+import { closeInviteQR, inviteBar, loadWalkPeer, localAddress, networkNotice, partyErrors, wireInvite } from './partyInvite.js'
 import { dressPosition, poseActions, position, walkParty } from './walkParty.js'
 import { eyeHeight } from './walk.js'
 import { friendsWalk } from './walkLink.js'
@@ -337,7 +337,6 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
 
   const standalone = location.protocol === 'file:'
   const privateCopy = !!window.localViews?.length
-  const localAddress = /^(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)$/.test(location.hostname)
   // While somebody types their name into the dialog it is neither closed nor drawn anew.
   const naming = () => !!document.activeElement && document.activeElement === el('ownName')
   const inParty = () => modal.open && modal.classList.contains('together') && !modal.classList.contains('saves')
@@ -822,7 +821,7 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
         settling = performance.now() + 2600
         catNews = 0
         if (gate?.waiting) open()
-        else if (showing()) modal.close()
+        else if (showing() && !el('inviteQR')?.open) modal.close()
         if (away) {
           // What they have planted and what clings to them is told anew.
           standing.clear()
@@ -1104,11 +1103,10 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     }
     let content = ''
     if (mode === 'connected' || mode === 'waiting') {
-      const copy = standalone ? tr('Скопировать код', 'Copy code') : tr('Скопировать ссылку', 'Copy invite link')
       const hint = standalone
         ? tr('Передайте друзьям файл Kuznechnoe-Friends.html и этот код. Откройте «Вместе» и вставьте код.',
             'Send your friends Kuznechnoe-Friends.html and this code. Each friend can paste it into Together.')
-        : localAddress
+        : localAddress()
           ? tr('Локальная ссылка. На другом устройстве вставьте её в меню «Вместе» в версии для друзей.',
               'This link opens here only. On another device, paste it into Together in the Friends edition.')
           : tr('Отправьте одну ссылку трём друзьям. Не закрывайте эту вкладку.',
@@ -1125,14 +1123,14 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
           <div class="partyRoster">${roster()}</div>
           <small>${tr('Начнём, когда все будут готовы. Улики общие, а ключевые вещи каждый берёт для себя.', 'The story starts when everyone is here and ready. Clues are shared. Each player can pick up their own set of key items.')}</small>
           ${action('readyWalk', Check, yes ? tr('Подождите', 'Undo ready') : tr('Можно начинать', 'I’m ready'), yes ? 'quiet' : 'accent')}
-          ${invite ? '<input id="inviteLink" aria-label="' + copy + '" readonly>' : ''}
-          <div class="pairActions">${invite ? action('copyInvite', Copy, copy, 'quiet') : ''}${end}</div>`
+          ${invite ? inviteBar(icon) : ''}
+          <div class="pairActions">${end}</div>`
       } else content = `<div class="partyCount">${gathered()}</div>
         <div class="partyRoster">${roster()}</div>
         ${newest && newest !== page ? '<p class="newerPage">' + tr('Вышла новая версия игры. Обновите страницу, прогулка продолжится.', 'A newer version is out. Reload the page and the walk carries on.') + '</p>' : ''}
         ${mode === 'connected' ? `<button id="hide" class="hideAway" role="switch" aria-checked="${!!s.hid}">${icon(EyeOff)}<span>${tr('Я прячусь', 'I’m hiding')}</span><i class="switch"></i></button>` : ''}
-        ${invite ? '<p>' + hint + '</p><input id="inviteLink" aria-label="' + copy + '" readonly>' : ''}
-        <div class="pairActions">${invite ? action('copyInvite', Copy, copy) : ''}${end}</div>
+        ${invite ? '<p>' + hint + '</p>' + inviteBar(icon) : ''}
+        <div class="pairActions">${end}</div>
         ${heir === undefined ? '' : '<small id="heir"></small>'}
         <small>${mode === 'waiting'
           ? tr('Можно гулять, пока ждёте друзей. Приглашение действует до конца прогулки.',
@@ -1220,11 +1218,8 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
         begin(token.code)
       }
     }
-    if (el('inviteLink')) {
-      const field = el('inviteLink'),
-        copy = el('copyInvite')
-      wireInvite(field, copy, icon, ticket(pass))
-    }
+    if (el('inviteLink')) wireInvite(icon, ticket(pass))
+    else closeInviteQR()
     if (el('heir')) el('heir').textContent = tr('Если уйдёте, дальше поведёт ', 'If you leave, ') + playerName(heir) + tr('.', ' leads on.')
     if (el('leaveWalk'))
       el('leaveWalk').onclick = () => {

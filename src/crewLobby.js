@@ -1,8 +1,8 @@
-import { ArrowLeft, Check, CheckCheck, Copy, Pencil, RefreshCw, UsersRound } from 'lucide'
+import { ArrowLeft, Check, CheckCheck, Pencil, RefreshCw, UsersRound } from 'lucide'
 import { crew, discarded, discardStory, gameLink } from './gameMode.js'
 import { crewStartKey, readInvite } from './crewSave.js'
 import { keepGroup, lastLobby } from './resume.js'
-import { inviteNotice, loadWalkPeer, networkNotice, partyErrors, wireInvite } from './partyInvite.js'
+import { closeInviteQR, inviteBar, inviteNotice, loadWalkPeer, networkNotice, partyErrors, wireInvite } from './partyInvite.js'
 import { walkParty } from './walkParty.js'
 import { lobbySeats } from './lobbySeats.js'
 import { partySize } from './partyPlayers.js'
@@ -22,8 +22,6 @@ export function crewLobby({ app, icon, start }) {
   if (start !== 'host' && invite?.crew !== crew && !back) return
   let host = back ? back.host : !invite
   const guestCode = invite?.code || back?.code
-  const standalone = location.protocol === 'file:'
-  const copy = standalone ? tr('Скопировать код', 'Copy code') : tr('Скопировать ссылку', 'Copy link')
   const own = tr('Ваше имя', 'Your name')
   const main = document.createElement('main')
   main.id = 'crewLobby'
@@ -52,10 +50,7 @@ export function crewLobby({ app, icon, start }) {
           <b></b>
         </div>
       </div>
-      <div class="lobbyInvite">
-        <input id="inviteLink" aria-label="${tr('Приглашение', 'Invite')}" readonly>
-        <button id="copyInvite">${icon(Copy, 16)}${copy}</button>
-      </div>
+      <div class="lobbyInvite">${inviteBar(icon)}</div>
       <p id="lobbyStatus" role="status"></p>
       <button id="joinWalk" class="lobbyAction">${icon(UsersRound)}${tr('Войти в лобби', 'Join lobby')}</button>
       <button id="readyWalk" class="lobbyAction">${icon(Check, 21)}<span></span></button>
@@ -106,6 +101,7 @@ export function crewLobby({ app, icon, start }) {
     const slot = host || party.slot !== party.lead ? party.slot : 1
     roster({ players, slot, lead: party.lead, host, showing, size: seats.size, percent: seats.percent, ready: seats.ready })
     $('.lobbyInvite').hidden = !host || !pass || !!error || count === partySize
+    if ($('.lobbyInvite').hidden) closeInviteQR()
     const info = $('#lobbyStatus')
     info.classList.toggle('problem', !!error)
     const message = error || (waiting
@@ -131,9 +127,9 @@ export function crewLobby({ app, icon, start }) {
     mode = next
     if (party.active) host = party.schedulesBlasts
     if (code && code !== pass) {
-      if (pass) $('#copyInvite').innerHTML = icon(Copy, 16) + copy
+      closeInviteQR()
       pass = code
-      wireInvite($('#inviteLink'), $('#copyInvite'), icon, code + '~' + crew)
+      wireInvite(icon, code + '~' + crew)
     }
     if (next === 'ended' && was === 'returning') failure = partyErrors(true).ended
     draw()
@@ -159,6 +155,7 @@ export function crewLobby({ app, icon, start }) {
   // Escape, WASD and the other shortcuts belong to the lobby until launch.
   function keys(e) {
     e.stopImmediatePropagation()
+    if (document.getElementById('inviteQR')?.open) return
     if (e.type !== 'keydown' || e.isComposing || e.repeat) return
     if (e.key === 'Escape' || e.key === 'Enter' && e.target === field) {
       e.preventDefault()
@@ -238,6 +235,7 @@ export function crewLobby({ app, icon, start }) {
       draw()
     },
     finish() {
+      closeInviteQR()
       saveName()
       seats.close()
       clearInterval(timerVotes)

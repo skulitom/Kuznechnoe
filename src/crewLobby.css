@@ -191,17 +191,7 @@
   background: transparent;
 }
 .lobbySeat.vacant i { height: 40px; margin-inline: -1px; background: none; border: 0 }
-.lobbyInvite { display: flex; gap: 6px; margin-top: 14px }
-#crewLobby #inviteLink {
-  min-width: 0;
-  flex: 1;
-  background: #081f26;
-  font-size: 13px;
-  border: 1px solid var(--line);
-  color: #d6e7e4;
-  text-overflow: ellipsis;
-  padding: 0 12px;
-}
+.lobbyInvite { margin-top: 14px }
 #lobbyStatus { overflow-wrap: anywhere; color: #d6e7e4; font-size: 14px; line-height: 1.43; margin: 14px 0 }
 #lobbyStatus.problem { color: #ffb79d }
 #crewLobby .lobbyAction {
@@ -242,7 +232,6 @@
   #crewLobby::before { background: linear-gradient(0deg, #061c25f5, #0b232cd4 40%, #091f29a1 72%, #0a212a61) }
   #crewLobby .lobbyPage { margin-inline: auto }
   .lobbyGroup { padding: 14px; border-radius: 16px }
-  #crewLobby #copyInvite { padding: 0 10px; font-size: 13px }
   #crewLobby .lobbyHeading div { color: #ffdda0 }
 }
 @media (max-height: 854px) {
@@ -314,7 +303,7 @@
   .lobbyGroup { padding-block: 6px }
   .lobbyPlan, #lobbyStatus { margin-block: 0 5px }
   .lobbyInvite { margin-block: 5px }
-  #crewLobby #inviteLink, #crewLobby #copyInvite { min-height: 36px }
+  #crewLobby .inviteBar > :is(input, button) { min-height: 36px }
   #crewLobby .lobbyAction { min-height: 42px }
   #lobbyStatus { font-size: 12px; line-height: 1.3 }
 }
