@@ -71,8 +71,12 @@ test('nobody can say more than the pages of the others let through', () => {
 })
 
 test('words stay long enough to be read, and not much longer', () => {
-  assert.ok(readingTime('Да') > 3 && readingTime('Да') < 5)
-  assert.ok(readingTime('я'.repeat(longestWords)) > 9 && readingTime('я'.repeat(longestWords)) < 13)
+  assert.ok(readingTime('Да') >= 5 && readingTime('Да') <= 6)
+  assert.ok(readingTime('я'.repeat(longestWords)) > 13 && readingTime('я'.repeat(longestWords)) <= 16)
+  const words = 'Came back, did it? See that hook by the blue ring in the yard? My two loops.'
+  assert.ok(readingTime(words) >= 10)
+  assert.ok(readingTime(words) > readingTime(words.replaceAll('?', ',')))
+  assert.ok(readingTime('! '.repeat(60)) <= 16)
 })
 
 test('somebody out of sight is said to be where one has to look', () => {

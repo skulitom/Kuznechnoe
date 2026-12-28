@@ -5604,7 +5604,7 @@ async function start(resumeView) {
       tell(sign([muted ? VolumeX : Volume2], muted ? tr('Звуки игры выключены', 'Game sounds off') : tr('Звуки игры включены', 'Game sounds on')), 1400)
   }, () => walkEye() + s.jump, underfoot, world?.puddles, onFoot() && {
     pickerPose: world.picker?.pose, reduced,
-    covered: () => document.hidden || modal.open || menuOpen() || !!el('loading'),
+    covered: () => document.hidden || modal.open || menuOpen() || !!el('loading') || turningDay || document.body.classList.contains('clean'),
     caption(who, words) {
       const label = el('grandmaCaption')
       label.hidden = !words
@@ -6424,7 +6424,7 @@ async function start(resumeView) {
       else if (tap.age >= .36 && tap.age - dt < .36) ambience.forage(tap.pull ? 'clink' : 'knock', tap.at, .55)
       dirty = true
     }
-    if (ambience.stepDialogue?.()) dirty = true
+    if (ambience.stepDialogue?.(dt)) dirty = true
     forecast?.step()
     if (s.watch) syncNotebook()
     updateMeter(s)

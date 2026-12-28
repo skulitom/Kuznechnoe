@@ -37,8 +37,12 @@ export function allowance(most = 3, every = 1600) {
     return true
   }
 }
-// Seconds that words stay.
-export const readingTime = words => min(11, 3.6 + .065 * words.length)
+// Visible seconds for dialogue and chat. Allow time to look up from the
+// action, then ten characters a second with a breath between sentences.
+export function readingTime(words) {
+  const pauses = words.match(/[.!?…]+\s/g)?.length ?? 0
+  return min(16, max(5.5, 2.5 + words.length / 10 + pauses * .4))
+}
 
 // Lines no wider than `width`, as `measure` sees them.
 export function wrapWords(words, width, measure) {

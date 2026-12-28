@@ -1473,7 +1473,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   function sync() {
     const wanted = state.mode === 'walk' && !muted && !away && !paused && !document.hidden
     if (!wanted) {
-      if (muted && !away && !document.hidden && state.mode === 'walk') voices?.mute()
+      if (state.mode === 'walk') voices?.mute()
       else voices?.stop()
       if (active) {
         active = false

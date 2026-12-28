@@ -3,6 +3,7 @@ import { breakfastLines, grandmaLines } from './grandmaLines.js'
 import { english, tr } from './language.js'
 import { pickerLines } from './pickerLines.js'
 import { watchPost } from './pickerPlan.js'
+import { readingTime } from './words.js'
 
 // At breakfast Grandma uses the same wordless invitations and toast.
 const mealSounds = { forEveryone: 'greet', byNapkin: 'askKettle', breakfast: 'greet', poured: 'askKettle', plate: 'hello', together: 'toast' }
@@ -37,7 +38,7 @@ export function dialogue(s, decode, output, { covered, caption, pickerPose, redu
     if (!turn) return
     stopAudio()
     if (turn.button) turn.button.setAttribute('aria-pressed', 'false')
-    else caption()
+    else if (turn.shown) caption()
     turn = null
   }
   function mute() {
@@ -46,13 +47,17 @@ export function dialogue(s, decode, output, { covered, caption, pickerPose, redu
     stopAudio()
     turn.silent = true
   }
-  function present(line) {
-    if (s.mode !== 'walk' || line.english !== english) return false
-    if (line.button) return line.button.isConnected && !line.button.closest('[hidden]') && line.button.closest('dialog')?.open
-    if (covered()) return false
-    const { at, picker } = line
-    if (picker ? at !== watchPost(s.season) : !at?.visible || at.act === 'sleep') return false
-    return Math.hypot(at.x - s.x, at.z - s.z) <= (picker ? 11 : 8)
+  function current({ button, english: language, day, picker, at }) {
+    if (s.mode !== 'walk' || language !== english || day !== s.watch?.day) return false
+    if (button) return button.isConnected && !button.closest('[hidden]') && button.closest('dialog')?.open
+    return picker ? at === watchPost(s.season) : at && at.act !== 'sleep'
+  }
+  function nearby({ at, picker }) {
+    return (picker || at.visible) && Math.hypot(at.x - s.x, at.z - s.z) <= (picker ? 11 : 8)
+  }
+  function show(line) {
+    line.shown = true
+    caption(line.picker ? tr('Степан Фомич', 'Stepan Fomich') : tr('Бабушка', 'Grandma'), line.words)
   }
   function place({ at, audio }) {
     const { context, gain, pan } = audio
@@ -71,7 +76,8 @@ export function dialogue(s, decode, output, { covered, caption, pickerPose, redu
     })
     const buffer = await recording
     if (turn !== line || line.silent) return
-    if (!present(line)) return stop()
+    if (!current(line)) return stop()
+    if (!line.button && (covered() || !nearby(line))) return mute()
     const out = output()
     if (!out || !buffer || performance.now() >= line.until) return mute()
     const { context, master } = out
@@ -86,9 +92,7 @@ export function dialogue(s, decode, output, { covered, caption, pickerPose, redu
     if (line.face) line.audio.samples = buffer.getChannelData(0)
     place(line)
     source.start(start, offset, duration)
-    // A chirrup lasts only a few syllables. Keep the text up for reading.
-    const end = performance.now() + duration * 1000
-    line.until = line.button ? end : Math.max(line.until, end + 450)
+    if (line.button) line.until = performance.now() + duration * 1000
   }
   function speak(key, button) {
     if (button && turn?.button === button) return stop()
@@ -96,8 +100,10 @@ export function dialogue(s, decode, output, { covered, caption, pickerPose, redu
     const picker = Object.hasOwn(pickerLines, key)
     const at = button ? null : picker ? watchPost(s.season) : s.grandma
     const face = reduced || button ? null : picker ? pickerPose : s.grandma
-    const line = { at, face, picker, button, english }
-    if (!present(line)) return
+    const line = { at, face, picker, button, english, day: s.watch?.day }
+    if (!current(line) || !button && !nearby(line)) return
+    const hidden = !button && covered()
+    if (hidden && aside.has(key)) return
     if (key === 'wave') key = greetings[waves++ % greetings.length]
     if (key === 'help') key = dressings[help++ % dressings.length]
     const words = tr(...(picker ? pickerLines[key] : grandmaLines[key] ?? breakfastLines(s.tea)[key]))
@@ -106,17 +112,44 @@ export function dialogue(s, decode, output, { covered, caption, pickerPose, redu
     stop()
     turn = line
     if (button) button.setAttribute('aria-pressed', 'true')
-    else caption(picker ? tr('Степан Фомич', 'Stepan Fomich') : tr('Бабушка', 'Grandma'), words)
-    line.until = performance.now() + Math.max(2300, words.length * 66)
+    else {
+      line.words = words
+      line.left = readingTime(words)
+      // A confirmed answer can arrive behind the phone. Show it once the
+      // view is clear, without playing a voice from an earlier moment.
+      if (hidden) return mute()
+      show(line)
+    }
+    // A slow download must not start a gesture long after its cue.
+    line.until = performance.now() + 2500
     if (output() && take) play(line, take).catch(() => {
       if (turn === line) mute()
     })
   }
-  function step() {
+  function step(dt = 0) {
     if (!turn) return false
-    if (!present(turn) || performance.now() >= turn.until) {
+    if (!current(turn) || turn.button && performance.now() >= turn.until) {
       stop()
       return true
+    }
+    if (!turn.button) {
+      if (covered()) {
+        if (!turn.shown) return false
+        mute()
+        caption()
+        turn.shown = false
+        return true
+      }
+      // A menu, a hidden tab and a paused game cost no reading time.
+      if (!turn.shown) show(turn)
+      if ((turn.left -= dt) <= 0) {
+        stop()
+        return true
+      }
+      if (!turn.silent && !nearby(turn)) {
+        mute()
+        return true
+      }
     }
     const { audio, face } = turn
     if (!audio) return false

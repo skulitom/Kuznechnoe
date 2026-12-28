@@ -8,6 +8,7 @@ import { english, toggleLanguage, tr } from '../src/language.js'
 import { pickerLines } from '../src/pickerLines.js'
 import { watchPost } from '../src/pickerPlan.js'
 import { breakfastDishes } from '../src/teaPlan.js'
+import { readingTime } from '../src/words.js'
 
 test.afterEach(() => { if (english) toggleLanguage() })
 const ready = () => new Promise(resolve => setImmediate(resolve))
@@ -104,8 +105,10 @@ test('a confirmed reply supersedes a greeting, keeps the right words and moves h
   assert.equal(s.grandma.speaking, 0)
   s.x += 10
   step()
-  assert.equal(room.text, undefined)
+  assert.equal(room.text, grandmaLines.greet[0], 'leaving earshot stops the sound, not the subtitle')
   assert.equal(stops.length, 1)
+  step(15)
+  assert.equal(room.text, undefined)
 })
 
 test('both languages share one buffer with separate gestures for each character', async () => {
@@ -159,13 +162,97 @@ test('a long clue remains readable after the short sound and mouth animation fin
   assert.ok(s.grandma.speaking > 0 && player.playing)
   now = 3200
   context.currentTime += 3.2
-  step()
+  step(3.2)
   assert.equal(player.playing, false)
   assert.equal(s.grandma.speaking, 0)
   assert.equal(room.text, tr(...grandmaLines.sew))
-  now = 8000
-  step()
+  now = 6200
+  step(3)
+  assert.equal(room.text, tr(...grandmaLines.sew))
+  step(4)
   assert.equal(room.text, undefined)
+})
+
+test('even the shortest reply has time to read, with or without audio, in both languages', async () => {
+  for (const muted of [false, true]) {
+    for (const pair of [grandmaLines.toast, pickerLines.pickerIce]) {
+      for (let lang = 0; lang < 2; lang++) {
+        const { s, speak, step, room } = visit()
+        room.muted = muted
+        if (pair === pickerLines.pickerIce) Object.assign(s, watchPost(s.season))
+        speak(pair === grandmaLines.toast ? 'toast' : 'pickerIce')
+        await ready()
+        step(5)
+        assert.equal(room.text, pair[lang])
+        step(2)
+        assert.equal(room.text, undefined)
+        toggleLanguage()
+      }
+    }
+  }
+})
+
+test('inventory and hidden tabs spend no reading time and do not start the voice again', async t => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const { s, speak, step, room, starts, stops, samples } = visit()
+  samples.fill(.18)
+  speak('askHook')
+  await ready()
+  step(.2)
+  assert.ok(s.grandma.speaking > 0)
+  room.open = true
+  step(2)
+  assert.equal(room.text, undefined)
+  assert.equal(s.grandma.speaking, 0)
+  assert.equal(stops.length, 1)
+  now += 60000
+  step(60)
+  room.open = false
+  step(.1)
+  step(readingTime(grandmaLines.askHook[0]) - .4)
+  assert.equal(room.text, grandmaLines.askHook[0])
+  assert.equal(starts.length, 1)
+  step(.2)
+  assert.equal(room.text, undefined)
+})
+
+test('a one-off reply while the phone covers the view is readable after it closes, even if decode was pending', async () => {
+  const { s, speak, step, room, starts } = visit()
+  Object.assign(s, watchPost(s.season))
+  speak('pickerCap')
+  room.open = true
+  await ready()
+  step(20)
+  room.open = false
+  step(.1)
+  assert.equal(room.text, pickerLines.pickerCap[0])
+  room.open = true
+  speak('pickerRing')
+  assert.equal(room.text, undefined)
+  step(20)
+  room.open = false
+  step(.1)
+  assert.equal(room.text, pickerLines.pickerRing[0])
+  assert.deepEqual(starts, [])
+})
+
+test('a covered line never follows the player into a new day or a different view', () => {
+  for (const change of ['day', 'map', 'language']) {
+    const { s, speak, step, room } = visit()
+    s.watch = { day: 1 }
+    speak('askQuarry')
+    room.open = true
+    step(1)
+    if (change === 'day') s.watch.day++
+    if (change === 'map') s.mode = 'map'
+    if (change === 'language') toggleLanguage()
+    step(1)
+    s.mode = 'walk'
+    room.open = false
+    step(.2)
+    assert.equal(room.text, undefined)
+  }
 })
 
 test('only the visible speaker moves, and reduced motion keeps both still', async () => {
