@@ -3,7 +3,9 @@ import { itemPicture } from './craftMaterials.js'
 import { catLandmark } from './catTrack.js'
 import { craftArt } from './craftArt.js'
 import { kindName, quickItems, shared, titleOf } from './items.js'
+import { food } from './foodPlan.js'
 import { tr } from './language.js'
+import { itemLabel } from './stackView.js'
 import { album, slotKeys } from './pocket.js'
 
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
@@ -13,26 +15,39 @@ const setName = n => tr('Набор ', 'Set ') + n
 
 export function organizerView(s, bag, icon, replace = 0) {
   const held = new Map(quickItems(s, bag).map(item => [item.slot, item]))
-  const capacity = bag.craftGrade('organizer')
-  const strip = keys => `<div class="keyStrip">${[...slotKeys].map(key => {
-    const id = Object.keys(keys).find(k => keys[k] === key)
-    const item = held.get(id)
-    const label = id ? keyName(id) + (item ? '' : tr(' · Нет с собой', ' · Missing')) : tr('Пусто', 'Unassigned')
-    const art = item ? item.art || itemPicture(item.id) || icon(item.shape, 24) : itemPicture(id)
-    return `<div class="${id && !item ? 'keyMissing' : ''}" title="${escape(label)}" aria-label="${key} · ${escape(label)}">
-      <kbd>${key}</kbd>${art || (id ? icon(PackageOpen, 22) : '')}</div>`
+  const capacity = bag.craftGrade('organizer'), ready = bag.keyPicks()
+  // The picture on a saved card belongs to that set, even when the hand
+  // or the other set shows a different item from the same pocket.
+  const choice = (slot, picks) => {
+    const place = held.get(slot), id = picks.get(slot)
+    const item = id ? place?.items.find(i => i.id === id) : place
+    if (!id || slot === 'papers') return { item, name: keyName(slot), picture: item?.id ?? slot }
+    const of = food(id)?.of
+    const name = item ? itemLabel(item) : titleOf(id) + (of ? ' · ' + titleOf(of) : '')
+    return { item, name, picture: id }
+  }
+  const strip = (keys, picks) => `<div class="keyStrip">${[...slotKeys].map(key => {
+    const slot = Object.keys(keys).find(k => keys[k] === key)
+    const { item, name, picture } = slot ? choice(slot, picks) : {}
+    const changed = item && (item.key !== key || picks.has(slot) && picks.get(slot) !== ready.get(slot))
+    const mark = slot && !item ? 'keyMissing' : changed ? 'keyChanged' : ''
+    const note = !item ? tr(' · Нет с собой', ' · Missing') : changed ? tr(' · Сменится', ' · Will change') : ''
+    const label = escape(slot ? name + note : tr('Пусто', 'Unassigned'))
+    const art = item?.art || itemPicture(picture) || (item ? icon(item.shape, 24) : '')
+    return `<div class="${mark}" data-picture="${picture ?? ''}" title="${label}" aria-label="${key} · ${label}">
+      <kbd>${key}</kbd>${art || (slot ? icon(PackageOpen, 22) : '')}</div>`
   }).join('')}</div>`
   const now = Object.fromEntries([...held].filter(([, i]) => i.key).map(([id, i]) => [id, i.key]))
   const empty = !Object.keys(now).length
   const card = n => {
-    const stored = bag.keySet(n)
+    const stored = bag.keySet(n), picks = bag.keyPicks(n)
     const active = stored && bag.activeKeySet === n
-    const missing = Object.keys(stored || {}).filter(id => !held.has(id))
+    const missing = Object.keys(stored || {}).map(slot => choice(slot, picks)).filter(i => !i.item)
     const changing = stored && replace === n
     return `<article class="keySet">
       <h3>${setName(n)}<kbd>${n === 1 ? '[' : ']'}</kbd>${active ? `<small>${icon(Check, 15)}${tr('Выбран', 'Selected')}</small>` : ''}</h3>
-      ${stored ? strip(stored) : `<p>${tr('Здесь можно сохранить текущие клавиши.', 'Save your current number keys here.')}</p>`}
-      ${missing.length ? `<p>${tr('Нет с собой · ', 'Missing · ')}${escape(missing.map(keyName).join(', '))}</p>` : ''}
+      ${stored ? strip(stored, picks) : `<p>${tr('Здесь можно сохранить текущие клавиши.', 'Save your current number keys here.')}</p>`}
+      ${missing.length ? `<p>${tr('Нет с собой · ', 'Missing · ')}${escape(missing.map(i => i.name).join(', '))}</p>` : ''}
       <div class="keyActions">
         ${changing ? `<button data-keep-keys="${n}">${tr('Отмена', 'Cancel')}</button>` :
           stored ? `<button data-recall-keys="${n}">${tr('Применить', 'Apply')}</button>` : ''}
@@ -41,10 +56,10 @@ export function organizerView(s, bag, icon, replace = 0) {
       </div></article>`
   }
   return `<div class="fieldTool">
-    <div class="toolIntro">${craftArt('organizer', capacity)}<p>${tr('Назначьте цифры в инвентаре и сохраните набор здесь. В инвентаре нажмите клавишу рядом с названием набора.',
-      'Save your Inventory shortcuts. Use the bracket key beside a set to apply it in Inventory.')}
+    <div class="toolIntro">${craftArt('organizer', capacity)}<p>${tr('Набор запоминает предмет для каждой цифры. Стрелки показывают, что изменится.',
+      'Each set remembers the ready item on each key. Arrows show what will change.')}
       ${capacity === 2 ? tr('Если вещь вернётся, она снова займёт свою клавишу.', 'Returning items recover their saved key.') : ''}</p></div>
-    <h3>${tr('Текущие клавиши', 'Current keys')}</h3>${strip(now)}
+    <h3>${tr('Текущие клавиши', 'Current keys')}</h3>${strip(now, ready)}
     ${Array.from({ length: capacity }, (_, i) => card(i + 1)).join('')}
     <p role="status">${empty ? tr('Сначала назначьте цифру в инвентаре.', 'Assign a number key in Inventory first.') : ''}</p>
   </div>`

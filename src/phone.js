@@ -1330,6 +1330,9 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
         const save = !!b.dataset.saveKeys, n = Number(b.dataset.saveKeys || b.dataset.recallKeys || b.dataset.keepKeys)
         const body = root.querySelector('.craftJournal'), top = body.scrollTop
         const confirm = save && bag.keySet(n) && !b.hasAttribute('data-replace')
+        const row = () => body.querySelectorAll(save
+          ? `.keySet:has([data-save-keys="${n}"]) .keyStrip > div` : '.fieldTool > .keyStrip > div')
+        const before = [...row()].map(cell => cell.dataset.picture)
         let message = '', ok = false
         if (!b.dataset.keepKeys && !confirm) {
           carried(s, bag)
@@ -1338,7 +1341,9 @@ export function makePhone({ modal, dialog, icon: drawIcon, releaseMouse, inspect
             save ? tr('Набор сохранён.', 'Set saved.') : tr('Клавиши назначены.', 'Shortcuts applied.')
         }
         body.innerHTML = organizerView(s, bag, icon, confirm ? n : 0)
-        if (ok) body.querySelector(`[data-save-keys="${n}"]`)?.closest('.keySet').querySelector('.keyStrip')?.classList.add('toolChanged')
+        if (ok) row().forEach((cell, i) => {
+          if (cell.dataset.picture && cell.dataset.picture !== before[i]) cell.classList.add('toolChanged')
+        })
         body.querySelector('[role=status]').textContent = message
         body.scrollTop = top
         const key = save || b.dataset.keepKeys ? 'save' : 'recall'

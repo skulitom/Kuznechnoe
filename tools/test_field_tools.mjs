@@ -88,3 +88,26 @@ test('the temporary dial turns relative to the walker, reserves height for the u
   dial(s, null)
   assert.equal(root.hidden, true)
 })
+
+test('the organizer previews both saved pictures and marks an exhausted choice inside a live stack', () => {
+  toggleLanguage()
+  const s = scene(), saved = {
+    crafts: { organizer: 2 }, food: { bely: 1, lisichka: 1 }, slots: { mushrooms: '1' },
+    keySets: { 1: { mushrooms: '1' }, 2: { mushrooms: '1' } },
+    keyPicks: { 1: { mushrooms: 'bely' }, 2: { mushrooms: 'lisichka' } },
+  }
+  const bag = pocket(undefined, () => ({ getItem: () => JSON.stringify(saved), setItem() {} }), null)
+  const cards = () => organizerView(s, bag, icon).split('<article class="keySet">').slice(1)
+  const [one, two] = cards()
+  assert.match(one, /1 · Cep/)
+  assert.match(two, /1 · Chanterelle/)
+  assert.doesNotMatch(one, /keyChanged/)
+  assert.match(two, /class="keyChanged" data-picture="lisichka"/)
+  assert.ok(bag.recallKeySet(2))
+  assert.doesNotMatch(cards()[1], /keyChanged/)
+  bag.eatFood('lisichka')
+  const [first, second] = cards()
+  assert.doesNotMatch(first, /Missing/)
+  assert.match(second, /Missing · Chanterelle/)
+  assert.match(second, /class="keyMissing"/)
+})

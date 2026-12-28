@@ -316,10 +316,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   // Ready items follow their stack through moves and saved layouts. A
   // preference never grants an item or reserves a pocket or number.
-  const stackPicks = new Map()
-  for (const [slot, id] of Object.entries(data.stackPicks ?? {})) {
-    if ((food(id) || isPaper(id)) && slot !== id && slotOf(id) === slot) stackPicks.set(slot, id)
+  function readPicks(raw, keys) {
+    const picks = new Map()
+    for (const [slot, id] of Object.entries(raw ?? {})) {
+      if (typeof id !== 'string' || keys && !keys[slot]) continue
+      if ((food(id) || isPaper(id)) && slot !== id && slotOf(id) === slot) picks.set(slot, id)
+    }
+    return picks
   }
+  let stackPicks = readPicks(data.stackPicks)
   function rememberItem(id) {
     if (!meals.has(id) && !hasPaper(id)) return false
     const slot = slotOf(id)
@@ -370,24 +375,40 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     fillKeys(displaced)
     return true
   }
+  // Record what each number will draw, even when a different item is in
+  // hand. Default to the same order as the bag, including recent empties.
+  function readyPicks() {
+    const picks = new Map()
+    for (const id of [...foods(), ...rests(), ...paperIds.filter(hasPaper)]) {
+      const slot = slotOf(id)
+      if (slot !== id && slots[slot] && (!picks.has(slot) || id === stackPicks.get(slot))) picks.set(slot, id)
+    }
+    return picks
+  }
   function changeKeySet(n, record) {
     if (!Number.isInteger(n) || n < 1 || n > (crafts.get('organizer') ?? 0)) return false
-    const previous = keySets.get(n), active = activeKeySet, keys = slots, cells = layout
+    const previous = keySets.get(n), active = activeKeySet, keys = slots, cells = layout, ready = stackPicks
     if (record) {
       const set = numbers(slots)
       if (!Object.keys(set).length) return false
-      keySets.set(n, set)
+      keySets.set(n, { keys: set, picks: readyPicks() })
     } else {
       if (!previous) return false
       slots = { ...slots }
       layout = new Map(layout)
-      restoreKeys(previous)
+      restoreKeys(previous.keys)
+      // A missing choice is shown on the card. Leave the current choice
+      // usable until the player has the saved one and applies the set.
+      stackPicks = new Map(ready)
+      for (const [slot, id] of previous.picks)
+        if (meals.has(id) || hasPaper(id)) stackPicks.set(slot, id)
     }
     activeKeySet = n
     if (save(true)) return true
     if (previous) keySets.set(n, previous)
     else keySets.delete(n)
     activeKeySet = active
+    stackPicks = ready
     slots = keys
     layout = cells
     return false
@@ -412,7 +433,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     }
     carrying = here
     for (const id of Object.keys(slots)) if (!here.includes(id)) moved = delete slots[id]
-    if (activeKeySet && crafts.get('organizer') === 2 && restoreKeys(keySets.get(activeKeySet))) moved = true
+    if (activeKeySet && crafts.get('organizer') === 2 && restoreKeys(keySets.get(activeKeySet).keys)) moved = true
     // Loose finds can arrive even when every number is already assigned.
     if (fillKeys(here) || moved || foundStick()) save()
   }
@@ -535,7 +556,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   const keySets = new Map()
   for (let n = 1; n <= (crafts.get('organizer') ?? 0); n++) {
     const set = numbers(data.keySets?.[n])
-    if (Object.keys(set).length) keySets.set(n, set)
+    if (Object.keys(set).length) keySets.set(n, { keys: set, picks: readPicks(data.keyPicks?.[n], set) })
   }
   let activeKeySet = keySets.has(data.activeKeySet) ? data.activeKeySet : 0
   let beacon = crafts.has('beacon') && beaconAt(data.beacon) || null
@@ -791,6 +812,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     if (foundStick()) learnRecipes()
   }
   const foods = () => [...meals.keys()].filter(id => !isRest(id))
+  const rests = () => [...meals.keys()].filter(isRest).reverse()
   const portions = id => meals.get(id) ?? 0
   function stackSize(id) {
     if (id === 'rockets') return rockets
@@ -1288,6 +1310,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   }
   function state() {
     const sheets = loosePapers(), marks = savedFaces()
+    const savedPicks = [...keySets].filter(([, set]) => set.picks.size)
     return {
       steps,
       seen: [...petted],
@@ -1303,7 +1326,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       ...(layout.size && { layout: Object.fromEntries(layout) }),
       ...(Object.keys(slots).some(id => kept.has(id)) && { slots: numbers(slots) }),
       ...(Object.keys(chosen).some(id => kept.has(id)) && { chosen: numbers(chosen) }),
-      ...(keySets.size && { keySets: Object.fromEntries([...keySets].map(([n, set]) => [n, { ...set }])) }),
+      ...(keySets.size && { keySets: Object.fromEntries([...keySets].map(([n, set]) => [n, { ...set.keys }])) }),
+      ...(savedPicks.length && { keyPicks: Object.fromEntries(savedPicks.map(([n, set]) => [n, Object.fromEntries(set.picks)])) }),
       ...(activeKeySet && { activeKeySet }),
       ...(beacon && { beacon: { ...beacon } }),
       ...(lenses !== 1 && { lenses }),
@@ -1606,7 +1630,8 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       if (layout.delete(id)) save()
     },
     itemAt: owner,
-    keySet: n => keySets.has(n) ? { ...keySets.get(n) } : null,
+    keySet: n => keySets.has(n) ? { ...keySets.get(n).keys } : null,
+    keyPicks: n => n === undefined ? readyPicks() : new Map(keySets.get(n)?.picks),
     get activeKeySet() { return activeKeySet },
     get beacon() { return beacon },
     saveBeacon(at) {
@@ -2409,7 +2434,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     // Food is counted in bites and sips, so an open bottle stays open.
     foods,
     // Empty bottles, tins and wrappers, the latest first.
-    rests: () => [...meals.keys()].filter(isRest).reverse(),
+    rests,
     portions,
     amount: id => meals.has(id) ? count(id, meals.get(id)) : 0,
     get dial() { return meals.has(dialId) ? dialParts.length : undefined },

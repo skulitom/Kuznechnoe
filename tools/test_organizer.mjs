@@ -186,3 +186,74 @@ test('failed saves restore the prior sets, active choice and every grid position
   assert.deepEqual(bag.state(), before)
   assert.deepEqual(load().state(), before)
 })
+
+test('each set remembers its own ready choice on the same number, independently of the hand and later moves', t => {
+  const { bag, s, load } = kit(t, { food: { bely: 1, lisichka: 2, openok: 1, 'rest-pepsi': 1, 'rest-buratino': 1 } })
+  const key = bag.slotFor('mushrooms')
+  s.food = 'openok'
+  const empty = bag.rests()[0]
+  assert.ok(bag.saveKeySet(1))
+  assert.equal(bag.keyPicks(1).get('mushrooms'), 'bely')
+  assert.equal(bag.keyPicks(1).get('rests'), empty)
+  bag.rememberItem('lisichka')
+  bag.rememberItem('rest-pepsi')
+  assert.ok(bag.saveKeySet(2))
+  bag.keyPicks(1).set('mushrooms', 'openok')
+  bag.state().keyPicks[2].mushrooms = 'openok'
+  const back = load()
+  back.moveCells(['mushrooms', 12])
+  assert.ok(back.recallKeySet(1))
+  assert.equal(back.slotFor('mushrooms'), key)
+  assert.equal(back.rememberedItem('rests'), empty)
+  assert.equal(back.rememberedItem('mushrooms'), 'bely')
+  const drawn = () => pockets(s, back).find(i => i.slot === 'mushrooms').id
+  assert.equal(drawn(), 'openok', 'applying a set never changes hands')
+  s.food = null
+  assert.equal(drawn(), 'bely')
+  assert.ok(back.recallKeySet(2))
+  assert.equal(drawn(), 'lisichka')
+  assert.equal(load().rememberedItem('rests'), 'rest-pepsi')
+  back.rememberItem('openok')
+  assert.equal(drawn(), 'openok', 'automatic number assignment respects later manual picks')
+  assert.equal(load().rememberedItem('mushrooms'), 'openok')
+  assert.ok(back.recallKeySet(2))
+  assert.equal(drawn(), 'lisichka')
+})
+
+test('old, damaged and unavailable set choices leave working items alone and cannot grant stock', t => {
+  const { s, bag, load } = kit(t, {
+    food: { bely: 1, lisichka: 1 }, stackPicks: { mushrooms: 'lisichka' },
+    keySets: { 1: { mushrooms: '5' }, 2: { mushrooms: '6', fish: '7' } },
+    keyPicks: { 2: { mushrooms: 'openok', rests: 'rest-pepsi', fish: 'bely' }, 3: { mushrooms: 'bely' } },
+  })
+  assert.ok(bag.recallKeySet(1))
+  assert.equal(bag.rememberedItem('mushrooms'), 'lisichka')
+  assert.ok(bag.recallKeySet(2))
+  assert.deepEqual(bag.state().keyPicks, { 2: { mushrooms: 'openok' } })
+  assert.equal(load().rememberedItem('mushrooms'), 'lisichka')
+  assert.equal(bag.slotFor('mushrooms'), '6')
+  assert.equal(bag.amount('openok'), 0)
+  assert.equal(bag.amount('rest-pepsi'), 0)
+  bag.buyFood('openok')
+  carried(s, bag)
+  assert.ok(bag.recallKeySet(2))
+  assert.equal(bag.rememberedItem('mushrooms'), 'openok')
+  bag.moveCells(['mushrooms', 14])
+  assert.ok(bag.saveKeySet(2))
+  assert.equal(load().state().keyPicks, undefined)
+})
+
+test('a failed overwrite or recall rolls back both pictures and keys', t => {
+  const { bag, load, block } = kit(t, { food: { bely: 1, lisichka: 1 } })
+  assert.ok(bag.saveKeySet(1))
+  bag.rememberItem('lisichka')
+  bag.assignSlot('mushrooms', '7')
+  assert.ok(bag.saveKeySet(2))
+  const before = bag.state()
+  block()
+  assert.equal(bag.saveKeySet(1), false)
+  assert.deepEqual(bag.state(), before)
+  assert.equal(bag.recallKeySet(1), false)
+  assert.deepEqual(bag.state(), before)
+  assert.deepEqual(load().state(), before)
+})

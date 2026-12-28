@@ -52,7 +52,22 @@
 .keyStrip > div:has(> kbd:only-child) { background: #bdd9da08; border: 1px dashed #bdd9da26 }
 .keyStrip > div:has(> kbd:only-child) kbd { color: #96aeaf }
 .keyStrip svg { width: 100%; height: 100%; max-width: 30px; color: #fafbf8 }
+.keyStrip :is(.keyChanged, .keyMissing) { position: relative }
+.keyStrip .keyChanged {
+  background: #73fbd11c;
+  box-shadow: inset 0 0 0 1px #7ff3d999;
+  color: var(--highlight);
+}
+.keyStrip :is(.keyChanged, .keyMissing)::after {
+  content: '↑';
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  font: 700 14px/1 'Onest Variable', sans-serif;
+}
 .keyStrip .keyMissing { background: #efb87612; color: #f3c790 }
+.keyStrip .keyMissing::after { content: '×' }
+.keySet .keyActions { flex-wrap: wrap }
 .keyStrip .keyMissing svg { color: inherit; opacity: .65; filter: grayscale(1) }
 .fieldTool .keyStrip + p { margin-top: 10px; color: #ffd395 }
 .keyActions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px }
