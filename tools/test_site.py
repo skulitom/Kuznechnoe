@@ -1426,14 +1426,20 @@ with sync_playwright() as pw:
         shot("walk")
         assert not start["crouching"] and start["eyeHeight"] == 1.77
         # Help opened from a walk needs a free cursor, then returns it to the walk.
+        def check_backdrop():
+            assert p.locator('#dialog').evaluate("e => getComputedStyle(e, '::backdrop').backdropFilter") == 'none'
+
         key('F1')
         expect(False)
         assert p.locator('#dialog details[open] summary').inner_text() == 'Walk'
+        if p.locator('#app.software').count():
+            check_backdrop()
         click('#dismiss')
         expect(True)
         key('Tab')
         expect(False)
         assert p.locator('[data-page=inventory] .slots').is_visible()
+        check_backdrop()
         key('Shift+Tab')
         assert p.locator('[data-page=inventory] .slots').is_visible()
         key('Tab')
@@ -1464,6 +1470,8 @@ with sync_playwright() as pw:
         key('z')
         expect(False)
         assert state()['phone']['page'] == 'home'
+        if p.locator('#app.software').count():
+            check_backdrop()
         key('q')
         assert state()['phone']['page'] == 'home' and state()['phone']['held'] == 'lens'
         key('z')

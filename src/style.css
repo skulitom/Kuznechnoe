@@ -2685,7 +2685,8 @@ dialog.preferences {
 .software #murk,
 .software .glass,
 .software #status,
-.software .pin span {
+.software .pin span,
+#app.software dialog::backdrop {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }

@@ -1095,8 +1095,9 @@ div.slot {
     top: 38px;
   }
 }
-/* The 3D scene already dims behind the phone. Avoid a full-screen filter
-   when the phone itself fills most of a touch display. */
+/* Use a darker tint without filtering the moving scene on touch
+   displays and on software graphics. */
+.software dialog.phone::backdrop { background: #051625a6 }
 @media (pointer: coarse) {
   dialog.phone::backdrop {
     backdrop-filter: none;
