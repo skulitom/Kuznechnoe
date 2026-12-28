@@ -114,6 +114,7 @@ For each phase, `frames[i]` accompanies `gaps[i]`. Times are in milliseconds. Th
 - `outside` is the remainder of the longest gap outside that callback. It can include other tasks, frame scheduling and waiting for the graphics pipeline.
 - `calls`, `triangles` and `pixels` describe the main render counters and drawing buffer. Separate graphics passes may reset Three.js counters.
 - `gpu` is elapsed GPU time for the main render, where the WebGL timer extension is available. It overlaps CPU work. A missing, pending or disjoint measurement is null. Up to 512 queries are issued per visit, including warm-up. The probe reads available results only after the last measured frame.
+- `maxGpuMs` is the longest available GPU render in a phase. This can belong to a different frame than the longest callback gap. Check `slowest.gpuIndex` to find that frame and `slowest.gpuSamples` for coverage. A phase with no valid timer results omits the metric. The gap limit checks every observed render, and the default baseline comparison includes this metric when both reports have it.
 
 Use ordinary timing to confirm a change since the diagnostics themselves add some overhead.
 

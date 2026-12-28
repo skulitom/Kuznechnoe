@@ -137,12 +137,17 @@ def check_gpu(renderer):
 def breakdown(row):
     frames, gaps = row['frames'], row['gaps']
     require(len(frames) == len(gaps), 'Incomplete frame diagnostics')
+    # A driver can take seconds on a different draw from the callback
+    # with the largest gap. Use the same queries, read after the route.
+    gpu = {i: f['gpu'] for i, f in enumerate(frames) if f['gpu'] is not None}
+    require(all(math.isfinite(t) and t >= 0 for t in gpu.values()), 'Invalid GPU timer sample')
+    peak = max(gpu, key=gpu.get, default=None)
     worst = max(range(len(gaps)), key=gaps.__getitem__)
     parts = ('update', 'prepare', 'render', 'finish')
     frame = frames[worst]
     return {'index': worst, 'gap': gaps[worst], **frame,
             'outside': max(0, gaps[worst] - sum(frame[p] for p in parts)),
-            'gpuSamples': sum(f['gpu'] is not None for f in frames)}
+            'gpuSamples': len(gpu), 'gpuIndex': peak, 'maxGpuMs': gpu.get(peak)}
 
 
 def draw_times(row):
@@ -430,8 +435,9 @@ def compare(report, baseline, fields, tolerance):
         defaults = ['p95', 'p99', 'max']
         if 'redrawMs' in sample['median']:
             defaults.append('redrawMs')
-        if 'maxDrawMs' in sample['median'] and 'maxDrawMs' in previous['median']:
-            defaults.append('maxDrawMs')
+        for field in ('maxDrawMs', 'maxGpuMs'):
+            if field in sample['median'] and field in previous['median']:
+                defaults.append(field)
         for field in fields or defaults:
             require(field in previous['median'], f'Baseline missing {name}/{field}')
             value, before = sample['median'][field], previous['median'][field]
@@ -442,7 +448,7 @@ def compare(report, baseline, fields, tolerance):
     return checks
 
 
-gap_metrics = ('max', 'redrawMs', 'maxDrawMs')
+gap_metrics = ('max', 'redrawMs', 'maxDrawMs', 'maxGpuMs')
 
 
 def gap_failures(report, limit):
@@ -482,6 +488,10 @@ def measure(browser, base, args):
                             timings['maxDrawMs'] = max(times)
                             print(f"  {len(times)} completed software draws, slowest {max(times):.1f} ms", file=sys.stderr)
                         worst = row['slowest'] = breakdown(row)
+                        if worst['gpuSamples']:
+                            timings['maxGpuMs'] = worst['maxGpuMs']
+                            print(f"  Slowest measured GPU render {worst['maxGpuMs']:.1f} ms "
+                                  f"at frame index {worst['gpuIndex']}", file=sys.stderr)
                         print("  Longest gap (ms) " + ' '.join(f"{part} {worst[part]:.1f}"
                               for part in ('update', 'prepare', 'render', 'finish', 'outside')) +
                               f"   GPU samples {worst['gpuSamples']}/{len(row['gaps'])}", file=sys.stderr)
@@ -514,7 +524,7 @@ def main():
     parser.add_argument('--output', type=Path, help='JSON report file, otherwise stdout')
     parser.add_argument('--baseline', type=Path, help='A previous JSON report')
     parser.add_argument('--tolerance', type=float, default=20, help='Allowed increase in percent')
-    parser.add_argument('--gap-limit-ms', type=float, help='Require every frame interval and measured redraw to be below this limit')
+    parser.add_argument('--gap-limit-ms', type=float, help='Require frame intervals, redraws and measured GPU renders below this limit')
     parser.add_argument('--metric', action='append', choices=('median', 'p95', 'p99', 'max', 'over33', 'over50'),
                         help='Compare these fields, default p95, p99, max and measured redraws')
     args = parser.parse_args()

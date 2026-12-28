@@ -172,6 +172,36 @@ class TestHitches(unittest.TestCase):
         with self.assertRaises(ValueError):
             profile.breakdown(row)
 
+    def test_gpu_timer_catches_a_late_render_even_if_the_callbacks_were_fast(self):
+        start = walk(profile.starts['sprint'])
+        frame = dict(update=1, prepare=2, render=4, finish=3, gpu=None, calls=1)
+        frames = [dict(frame, gpu=10), dict(frame, gpu=1001)] + [frame] * 58
+        row = dict(sample(dict(start, z=start['z'] + 28)), frames=frames)
+        data = dict(start=start, results={'sprint': row}, renderer='test')
+        args = SimpleNamespace(runs=1, case=['sprint'], device=['desktop'], timeout=60,
+                               require_gpu=False, diagnostics=True, build='test')
+
+        def measure():
+            with patch.object(profile, 'visit', return_value=data), contextlib.redirect_stderr(io.StringIO()):
+                return profile.measure(SimpleNamespace(version='test'), '', args)
+
+        report = measure()
+        self.assertEqual(profile.gap_failures(report, 1000), [
+            dict(sample='desktop/sprint', run=1, maxGpuMs=1001)])
+        self.assertEqual(report['samples']['desktop/sprint']['median']['maxGpuMs'], 1001)
+        self.assertEqual(row['slowest']['index'], 0)
+        self.assertEqual(row['slowest']['gpuIndex'], 1)
+        frames[1]['gpu'] = 19
+        baseline = measure()
+        self.assertTrue(profile.compare(report, baseline, None, 20)['desktop/sprint/maxGpuMs']['regression'])
+        for invalid in [float('nan'), -1, float('inf')]:
+            with patch.dict(frames[1], gpu=invalid), self.assertRaisesRegex(ValueError, 'GPU timer'):
+                measure()
+        frames[0]['gpu'] = frames[1]['gpu'] = None
+        unavailable = measure()
+        self.assertNotIn('maxGpuMs', unavailable['samples']['desktop/sprint']['median'])
+        self.assertNotIn('desktop/sprint/maxGpuMs', profile.compare(report, unavailable, None, 20))
+
     def test_renderer_check_rejects_hidden_and_software_devices(self):
         for value in (None, '', 'Mesa llvmpipe', 'ANGLE (SwiftShader Device)', 'Microsoft Basic Render Driver'):
             with self.assertRaises(ValueError):
