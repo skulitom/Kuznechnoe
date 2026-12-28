@@ -3,6 +3,7 @@ import test from 'node:test'
 import { EventEmitter } from 'node:events'
 import * as T from 'three'
 import { campfirePlay, stokeTime } from '../src/campfire.js'
+import { fireLabel, fireOffer } from '../src/fireActions.js'
 import { readTown } from './townData.mjs'
 import {
   addStick, aimsAt, bakeTime, burn, camps, campFires, canAdd, coalTime, done, glow, golden, hot, light, log, logsAt, makeFire, most, need, onStick, readDeed, readFire,
@@ -191,6 +192,49 @@ function camper(party = {}, state = {}) {
   return { s, bag, player, fire, meals, toss, lying, heard, hold, wait, act, sticks, face, saved: () => JSON.parse(saved) }
 }
 const offer = c => c.fire.target()?.act
+
+test('a hearth can use exact pocket ingredients without making every clearing a kitchen', () => {
+  const { s, fire, bag, face, hold, wait } = camper()
+  const hearth = fire.fires.get(1)
+  s.sticks = 2
+  for (const id of ['borodinsky', 'darnitsky', 'potato', 'alenka']) bag.buyFood(id)
+  hold('alenka')
+  assert.deepEqual(fire.options(true), [])
+  face(hearth)
+  assert.deepEqual(fire.options(true).map(o => o.act), ['add'])
+  Object.assign(hearth, { wood: 5, lit: true, heat: 1 })
+  wait(.25)
+  const list = fire.options(true)
+  assert.deepEqual(list.map(o => o.act), ['add', 'skewer', 'skewer', 'bury'])
+  const offered = fireOffer(list, at => ({ at, off: .05 }))
+  const [one, two] = offered.more
+  assert.notEqual(fireLabel(one, true)[0], fireLabel(two, true)[0])
+  assert.equal(one.subject, hearth)
+  assert.equal(one.intent, 'borodinsky')
+  assert.equal(fireLabel(one)[2].item, one.intent)
+  const bury = list.find(o => o.act === 'bury')
+  const bread = list.find(o => o.from === 'borodinsky')
+  bag.lent.add('potato')
+  assert.ok(!fire.options(true).some(o => o.act === 'bury'))
+  assert.ok(!fire.use(bury))
+  assert.equal(hearth.potatoes.length, 0)
+  bag.lent.delete('potato')
+  assert.equal(fire.use(bury).act, 'bury')
+  assert.equal(s.food, 'alenka')
+  assert.equal(hearth.potatoes.length, 1)
+  assert.equal(bag.portions('potato'), 0)
+  const before = bag.portions('borodinsky'), other = bag.portions('darnitsky')
+  s.yaw += Math.PI
+  assert.ok(!fire.use(bread))
+  assert.equal(bag.portions('borodinsky'), before)
+  face(hearth)
+  assert.equal(fire.use(bread).gained, 'fire-bread')
+  assert.equal(bag.portions('borodinsky'), before - 1)
+  assert.equal(bag.portions('darnitsky'), other)
+  assert.equal(s.sticks, 1)
+  assert.equal(s.food, 'fire-bread')
+  assert.ok(!fire.options(true).some(o => o.act === 'skewer'))
+})
 
 test('a fire is laid stick by stick, lit and fed', () => {
   const c = camper()

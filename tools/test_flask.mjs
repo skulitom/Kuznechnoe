@@ -143,7 +143,7 @@ test('a boiled kettle warms the stored serving without taking any tea or replaci
 test('the current shared fire must still be hot, nearby and on the same level', () => {
   const { s, bag, options, use } = kitchen({ flask: { kind: 'cool', left: 2 } })
   const [x, z] = camps[0], player = { surface: () => 20 }
-  Object.assign(s, { x: x + 1.6, z, stairStep: 0 })
+  Object.assign(s, { x: x + 1.6, z, stairStep: 0, yaw: Math.PI / 2, pitch: .75, jump: 0, bob: 0 })
   const fires = campfirePlay({ s, player, bag, guest: () => true })
   Object.defineProperty(s, 'flaskFire', { get: () => fires.canHeatFlask })
   const fire = { ...makeFire(1, x, 20, z), lit: true, heat: 1, wood: 4 }
@@ -151,6 +151,10 @@ test('the current shared fire must still be hot, nearby and on the same level', 
   assert.equal(use('heat'), false)
   assert.ok(fires.receive(writeFire(fire)))
   assert.ok(options().heat)
+  assert.equal(fires.options(true)[0].act, 'heat')
+  s.yaw += Math.PI
+  assert.deepEqual(fires.options(true), [])
+  s.yaw -= Math.PI
   s.x += 3
   assert.equal(use('heat'), false)
   s.x -= 3
@@ -161,6 +165,7 @@ test('the current shared fire must still be hot, nearby and on the same level', 
   assert.ok(fires.receive(writeFire(fire)))
   assert.ok(options().heat)
   assert.ok(fires.receive('gone 1'))
+  assert.deepEqual(fires.options(true), [])
   assert.equal(use('heat'), false)
   assert.ok(fires.receive(writeFire(fire)))
   const before = writeFire(fires.fires.get(1))

@@ -311,6 +311,7 @@ import { shiftAt, shiftTarget } from './shiftReader.js'
 import { withstands } from './glassPlan.js'
 import { newOpenings } from './litterPlan.js'
 import { campfirePlay } from './campfire.js'
+import { fireLabel, fireOffer } from './fireActions.js'
 import { along, askFor } from './tossPlan.js'
 import { drawnGround } from './surfaces.js'
 import { drawnRooms } from './rooms.js'
@@ -342,7 +343,7 @@ import { seedPlay } from './seedPlay.js'
 import { Plantain } from './plantainIcon.js'
 import { Snowballs } from './snowmanIcon.js'
 import { gesturePicture, thumbAction } from './walkPictures.js'
-import { walkPrompt, firePrompt, freightPrompt } from './walkPrompt.js'
+import { walkPrompt, freightPrompt } from './walkPrompt.js'
 import { itemPicture } from './craftMaterials.js'
 import { lineText, lineWords, putLine, sign } from './lineSign.js'
 import { nudge } from './nudge.js'
@@ -2249,8 +2250,8 @@ function serveTea() {
   dirty = true
   if (result === 'full') return refuse()
 }
-function tend() {
-  const result = campfire.use()
+function tend(what) {
+  const result = campfire.use(what)
   if (!result) return
   dirty = true
   if (result.no) return refuse()
@@ -2682,11 +2683,10 @@ const providers = [
     const what = !s.seat && wild?.target()
     return what && located('plant', what, foragePosition(what))
   },
-  () => {
-    const what = campfire?.target()
-    if (what?.fire) return located('hearth', what, ground(what.fire, .15), .2)
-    return what && { kind: 'hearth', what, off: near }
-  },
+  () => campfire && handsAvailable() && fireOffer(campfire.options(true), fire => {
+    const at = ground(fire, .15)
+    return { at, off: Math.max(0, offBy(at) - .2) }
+  }, near),
   shelfOffer,
   // The taps, the shower and the toilet. The kettle is offered from anywhere near it, so the sink
   // beside it goes first.
@@ -3587,7 +3587,7 @@ function interact(expected, picked) {
   else if (kind === 'bin') tosses.tidy()
   else if (kind === 'plant') gather(what, at)
   else if (kind === 'leaf') layLeaf()
-  else if (kind === 'hearth') tend()
+  else if (kind === 'hearth') tend(what)
   else if (kind === 'ware') shop(stock, at)
   else if (kind === 'dish') cook(what)
   else if (kind === 'tea') serveTea()
@@ -3750,6 +3750,7 @@ function takeFind({ id, day }, origin) {
   take(id, { [id]: 1 }, origin)
 }
 function actionLabel(here, menu = false) {
+  if (here.kind === 'hearth') return fireLabel(here, menu)
   return homeLabel(here, menu)
 }
 function syncDoor() {
@@ -3787,7 +3788,7 @@ function syncDoor() {
   button.classList.toggle('seated', !!s.seat)
   if (!ware) delete button.dataset.ware
   const site = is('strand'), pair = is('shoes'), garment = is('garment')
-  if (dish || is('flask') || is('refill') || here?.subject === 'kettle' || here?.subject === 'sink') {
+  if (hearth || dish || is('flask') || is('refill') || here?.subject === 'kettle' || here?.subject === 'sink') {
     showOffer(...actionLabel(here))
   } else if (cycle) {
     const name = cycle === 'park' ? tr('Слезть с велосипеда', 'Park bicycle') : tr('Сесть на велосипед', 'Ride bicycle')
@@ -3952,14 +3953,6 @@ function syncDoor() {
       burdock: tr('Оторвать репьи', 'Pull off burs'), branch: tr('Поднять палку', 'Pick up a stick'),
     }[plant.kind]
     showOffer(name, { strawberry: Cherry, raspberry: Cherry, lingonberry: Cherry, blueberry: Grape, dandelion: Flower, plantain: Plantain, branch: FlameKindling, mushroom: Mushroom, apple: Apple, part: isPart(plant?.food) ? CircuitBoard : food(plant?.food)?.kind === 'bottle' ? BottleWine : Trash2 }[plant?.kind] ?? Leaf, { item: burs ? 'burs' : plant.food || wildItems[plant.kind] })
-  } else if (hearth) {
-    const { act, count, need, id } = hearth
-    const name = act === 'lay' ? tr('Сложить костёр', 'Build a campfire')
-      : act === 'add' ? need ? tr('Добавить палку · ', 'Add a stick · ') + Math.min(count, need) + tr(' из ', ' of ') + need : tr('Подбросить палку', 'Add a stick')
-        : act === 'light' ? tr('Разжечь костёр', 'Light the campfire')
-          : act === 'skewer' ? id === 'fire-bread' ? tr('Насадить хлеб на палку', 'Put bread on a stick') : id === 'fire-mushroom' ? tr('Насадить гриб на палку', 'Put a mushroom on a stick') : id === 'fire-fish' || id === 'fire-chunks' ? tr('Насадить рыбу на палку', 'Put the fish on a stick') : tr('Насадить сосиску на палку', 'Put a sausage on a stick')
-            : act === 'bury' ? tr('Закопать картошку в угли', 'Bury the potato in the coals') : tr('Достать картошку', 'Take out a potato')
-    showOffer(name, act === 'light' ? Flame : FlameKindling, firePrompt(hearth, s.food))
   } else if (ware) {
     const name = tr('Купить ', 'Buy ') + tr(...food(ware.id).ask), price = money(ware.price)
     const portions = food(ware.id).portions - keeps(ware.id)

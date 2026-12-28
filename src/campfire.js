@@ -1,4 +1,5 @@
 import { eyeHeight } from './walk.js'
+import { flaskOptions } from './flask.js'
 import { handful } from './foragePlan.js'
 import {
   addStick, aimedGround, aimsAt, around, baked, bakeTime, burn, campFires, canAdd, coldLife, glow, golden, hot, isSkewer, light, logWood, makeFire,
@@ -78,23 +79,39 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     return place.at
   }
 
-  // What can be done with the fire in view, or where one could be built.
-  function target() {
-    if (busy()) return
+  // Clicking with sticks still only tends the fire. E can also reach into
+  // pockets, but only at an actual hearth, never on arbitrary open ground.
+  function options(pockets = false) {
+    if (busy()) return []
     const fire = aimed()
     if (fire) {
-      const id = skewerFor(s, bag, s.food)
-      if (id && (hot(fire) || fire.wood)) return { act: 'skewer', fire, id }
-      if (s.food === 'potato' && hot(fire) && fire.potatoes.length < mostPotatoes) return { act: 'bury', fire }
-      if (baked(fire)) return { act: 'dig', fire }
-      if (ready(fire)) return { act: 'light', fire }
-      if (s.sticks && canAdd(fire)) return { act: 'add', fire, count: sticksIn(fire), need: hot(fire) ? 0 : need }
-      return
+      const list = [], warm = hot(fire)
+      function prepare(from) {
+        if (from === 'potato') {
+          if (warm && fire.potatoes.length < mostPotatoes && bag.portions(from) && !bag.lent.has(from))
+            list.push({ act: 'bury', fire })
+          return
+        }
+        const id = skewerFor(s, bag, from)
+        if (id && (warm || fire.wood)) list.push({ act: 'skewer', fire, from, id })
+      }
+      prepare(s.food)
+      if (baked(fire)) list.push({ act: 'dig', fire })
+      if (ready(fire)) list.push({ act: 'light', fire })
+      const heat = pockets && warm && warms(fire, hypot(fire.x - s.x, fire.z - s.z)) && flaskOptions(s, bag).heat
+      if (heat && s.finds !== 'sticks') list.push({ act: 'heat', fire })
+      if (s.sticks && canAdd(fire)) list.push({ act: 'add', fire, count: sticksIn(fire), need: warm ? 0 : need })
+      if (heat && s.finds === 'sticks') list.push({ act: 'heat', fire })
+      if (pockets && (warm || fire.wood)) {
+        for (const from of bag.foods()) if (from !== s.food) prepare(from)
+      }
+      return list
     }
-    if (s.finds !== 'sticks' || !s.sticks || s.seat || s.jump || s.pitch < .42 || player.onRoof) return
+    if (s.finds !== 'sticks' || !s.sticks || s.seat || s.jump || s.pitch < .42 || player.onRoof) return []
     const at = spot()
-    return at && { act: 'lay', ...at }
+    return at ? [{ act: 'lay', ...at }] : []
   }
+  const target = () => options()[0]
 
   // One of these happens to a fire, whoever does it. The host decides.
   function apply(deed) {
@@ -171,8 +188,11 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
   }
   function use(job = target()) {
     if (!job) return
-    const { act, fire, id } = job
-    if (act === 'skewer') return onStick[s.food] === id && skewer(s.food) ? { act, gained: id } : { act, no: true }
+    const { act, fire, id, from } = job
+    if (busy() || act === 'heat' || fire && fire !== aimed()) return
+    if (act === 'skewer') return (hot(fire) || fire.wood) && onStick[from] === id && skewer(from) ? { act, gained: id } : { act, no: true }
+    if (act === 'bury' && (!bag.portions('potato') || bag.lent.has('potato'))) return
+    if ((act === 'add' || act === 'lay') && !s.sticks) return
     if (act === 'dig' && !fits('fire-potato')) return { act, no: true }
     const deed = act === 'lay' ? { act, x: job.x, z: job.z } : { act, id: fire.id, fire }
     if (guest()) {
@@ -182,7 +202,7 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     pay[act]?.()
     if (act === 'lay' || act === 'add') s.stoking = 0
     // The next potato comes out of the bag.
-    if (act === 'bury') hold(bag.portions('potato') ? 'potato' : null)
+    if (act === 'bury' && s.food === 'potato') hold(bag.portions('potato') ? 'potato' : null)
     if (act === 'lay') built++
     // A guest gets it when the host says so.
     const gained = guest() ? undefined : granted(act)
@@ -344,7 +364,7 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
     return moving
   }
   return {
-    target, use, skewer, stoke, press, release, after, step, receive, requested, news, keep, rekindle, adopt, fresh,
+    target, options, use, skewer, stoke, press, release, after, step, receive, requested, news, keep, rekindle, adopt, fresh,
     get fires() { return fires() },
     // Recheck the actual fire at the moment the flask is used. A friend
     // may have left the walk or the coals may have gone out in the meantime.
