@@ -336,6 +336,20 @@ function paperLabel(name) {
   return part(new T.CylinderGeometry(r, r, tall, 20, 1, true, -wide / w, 2 * wide / w).translate(0, labelled[shape] * h + tall / 2, 0).rotateY(.36))
 }
 
+// Keep the cap geometry in the pack's coordinates. Its centre is both the
+// pivot while the fingers turn it and the point they take away with them.
+function bottleCap(shape, lid, base, height) {
+  // On the tall lemonade bottles the red cap is part of the photograph.
+  const geometry = shape === 'soda' ? cap('pet', .0296, .045 * height, .955 * height, 0xc0291f)
+    : ['pet', 'milk', 'glass', 'block'].includes(shape) && lid?.geometry
+  if (!geometry) return
+  if (!geometry.boundingBox) geometry.computeBoundingBox()
+  const centre = geometry.boundingBox.getCenter(new T.Vector3())
+  const at = centre.clone()
+  at.y += base
+  return { geometry, centre, at, lid, foil: shape === 'milk' }
+}
+
 // `show(left, open)` takes the portions still in this one. `hold` is the way
 // that the hand takes it, and for upright things how far they reach towards the
 // wrist. The fingers find its outline themselves. `lips` goes to the mouth.
@@ -418,9 +432,14 @@ export function foodModel(id) {
       opened = mesh(packed, cut(pack.label, { axis: 'y', way: 1, share: shape === 'soda' ? .045 : .05, teeth: shape === 'soda' ? 0 : .003, open: true }).skin, skin)
     }
     if (shape === 'soda') whole.renderOrder = opened.renderOrder = 3
-    lips.set(shape === 'gable' ? -.41 * w : 0, h / 2 + offset[1], shape === 'block' ? .008 : 0)
+    const closure = bottleCap(shape, lid, offset[1] - h / 2, h)
+    const rim = new T.Vector3(shape === 'gable' ? -.41 * w : 0, h / 2 + offset[1], shape === 'block' ? .008 : 0)
+    if (shape === 'block') rim.y += .013
+    if (shape === 'soda') rim.y -= .045 * h
+    lips.copy(closure?.at ?? rim)
     return {
-      group, hold, lips, show(left, open) {
+      group, hold, lips, closure, show(left, open) {
+        lips.copy(!open && closure ? closure.at : rim)
         seen?.set(left / portions)
         if (lid) lid.visible = !open
         if (inside) {

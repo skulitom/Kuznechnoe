@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { carryView } from '../src/carryHand.js'
-import { again, food, mealTime, swallow } from '../src/foodPlan.js'
+import { again, food, mealTime, openTime, sealBreak, sealGrip, swallow } from '../src/foodPlan.js'
 import { lumpDrop, lumpTime } from '../src/teaPlan.js'
 import { installCanvas } from './pageParts.mjs'
 
@@ -23,7 +23,7 @@ function eating(aspect = 16 / 9) {
     const hand = right.children.find(o => o.visible && o.userData.lips)
     const bit = other.visible && other.children.find(o => o.visible && o.userData.bit).userData.bit
     const pose = node => ({ at: node.position.clone(), turn: node.quaternion.clone() })
-    return { right: pose(right), other: other.visible && pose(other), bit,
+    return { right: pose(right), other: other.visible && pose(other), bit, hand,
       lips: hand.userData.lips.clone().applyMatrix4(hand.matrixWorld), height: .43 / camera.projectionMatrix.elements[5] }
   }
 }
@@ -72,6 +72,48 @@ test('the cap turns under the fingers and both gulps pivot at the lips', () => {
     const next = frame(drink, 0, 0, false, drink === id ? 1 : 0)
     same(idle.right, next.right, drink)
     assert.equal(next.other, false)
+  }
+})
+
+test('one cap turns on the neck, leaves with the fingers and resets for an unopened drink', () => {
+  for (const aspect of [16 / 9, .46]) {
+    const frame = eating(aspect)
+    for (const id of ['buratino', 'nikola', 'juice-apple', 'steklo', 'tarhun']) {
+      const at = t => frame(id, t - openTime)
+      const { hand, bit } = at(sealGrip - .01), cap = hand.userData.closure
+      assert.ok(!bit.visible && (!cap.lid || cap.lid.visible), id)
+      // A crown, foil and a screw top all turn on the axis of their own neck.
+      const centre = () => cap.centre.clone().applyMatrix4(bit.matrixWorld)
+      const neck = () => cap.at.clone().applyMatrix4(hand.matrixWorld)
+      for (const t of [sealGrip + .02, sealBreak - .001, sealBreak + .00001]) {
+        const { other } = at(t)
+        assert.ok(other.at.distanceTo(neck()) < .00001, id)
+        if (cap.lid || t > sealBreak) {
+          assert.ok(bit.visible && !cap.lid?.visible, id)
+          assert.equal(bit.geometry, cap.geometry)
+          assert.ok(centre().distanceTo(other.at) < 1e-6, id)
+          const up = new T.Vector3(0, 1, 0)
+          assert.ok(up.clone().transformDirection(bit.matrixWorld).angleTo(up.transformDirection(hand.matrixWorld)) < .001, id)
+        }
+      }
+      const pulled = at(.54)
+      assert.ok(bit.visible && centre().distanceTo(pulled.other.at) < 1e-6)
+      assert.ok(centre().distanceTo(neck()) > .025)
+      assert.ok(!frame(id, .15).other)
+      assert.ok(!frame(id, -.34, 0, true).other)
+      at(sealGrip - .01)
+      assert.ok(!bit.visible && (!cap.lid || cap.lid.visible))
+    }
+  }
+})
+
+test('a wrapper stays between the fingers until it actually tears away', () => {
+  const frame = eating()
+  for (const id of ['alenka', 'chips-crab']) {
+    const before = frame(id, sealBreak - openTime - .001)
+    assert.ok(!before.bit.visible && before.other.at.distanceTo(before.lips) < 1e-6)
+    const after = frame(id, .52 - openTime)
+    assert.ok(after.bit.visible && after.other.at.distanceTo(after.lips) > .04)
   }
 })
 

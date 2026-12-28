@@ -35,9 +35,10 @@ import { blowTime, breathAt, breathFor, fluffLeft, puffBelow, puffReach } from '
 import { steamer } from './kitchenSpace.js'
 import { flow } from './liquid.js'
 import { foodModel, morsel } from './foodModel.js'
+import { gloss } from './foodParts.js'
 import { lumpDrop, lumpTime } from './teaPlan.js'
 import { paperCut, paperModel, printSheet } from './paperHand.js'
-import { food, isFood, mealPose, mealTime, openTime, plated, remainder, remains, sealed, swallow } from './foodPlan.js'
+import { food, isFood, mealPose, mealTime, openTime, plated, remainder, remains, sealBreak, sealed, swallow } from './foodPlan.js'
 import { lasts, lineOut, rodId, rodPose } from './fishPlan.js'
 import { iceRodPose, nodOf } from './icePlan.js'
 import { deckId } from './tapeList.js'
@@ -295,8 +296,8 @@ function squeezed({ fingers: [[a, b, c, side], ...rest], thumb }) {
 // mouth, and `userData.show` opens the pack and takes the bites.
 let ready
 export function foodHand(id) {
-  const { group: model, hold: [kind, ...sizes], rim, lips, show, piece, crumb, rod, cord, animate } = foodModel(id), { way, portions } = food(id)
-  const plate = kind === 'plate', about = { id, kind: kind === 'pinch' ? 'grip' : kind, lips, way, piece, crumb, portions, rod, show, animate }
+  const { group: model, hold: [kind, ...sizes], rim, lips, closure, show, piece, crumb, rod, cord, animate } = foodModel(id), { way, portions } = food(id)
+  const plate = kind === 'plate', about = { id, kind: kind === 'pinch' ? 'grip' : kind, lips, closure, way, piece, crumb, portions, rod, show, animate }
   // Fit a full pack, but only the rim of a dish. All recipes on the same
   // crockery share a glove, whatever is served on it.
   if (!rim) show(portions, false)
@@ -623,12 +624,12 @@ export function carryView(camera, ball) {
   }
   // A piece out of the packet, between the finger and thumb of the left hand.
   // The same hand opens a new pack.
-  function snackHand(id, make = () => new T.Group()) {
+  function snackHand(id, make = () => new T.Group(), grip = 'pinch') {
     if (!snacks[id]) {
       const bit = make()
       bit.rotation.set(.4, .5, .3)
       bit.position.y = .006
-      snacks[id] = leftHand('pinch', bit)
+      snacks[id] = leftHand(grip, bit)
       snacks[id].userData.bit = bit
     }
     helper(null)
@@ -1103,7 +1104,7 @@ export function carryView(camera, ball) {
       group.position.set(h * camera.aspect * (.63 - .025 * narrow), h * (-.57 + .15 * narrow), -.43)
       group.rotation.set(.13, -.24, -.09)
     } else if (meal) {
-      const { kind, way, lips, show, piece, crumb, portions } = meals[meal].userData, age = s.mealAge ?? Infinity
+      const { kind, way, lips, closure, show, piece, crumb, portions } = meals[meal].userData, age = s.mealAge ?? Infinity
       const eating = age < mealTime[way], now = reduced || !eating ? Infinity : age, jaw = eating ? .008 * Math.sin(15 * age) : 0
       const { raise, tug, chew, dip, carry, away, piece: held, reach, twist, open } = mealPose(way, now, s.mealRound)
       const long = way === 'rocket', size = h * Math.min(long ? 2.15 : 2.45, camera.aspect * (long ? 2.6 : 3.1)), flat = kind === 'plate', side = kind !== 'wrap', wide = Math.min(1, camera.aspect), level = plated(meal) && flat, even = Math.max(.12, Math.min(.85, .14 + .8 * (s.pitch || 0)))
@@ -1281,20 +1282,39 @@ export function carryView(camera, ball) {
         if (opening) {
           // The fingers turn about the cap, or pull the seam to the left
           // only once the paper comes free. A tin's target includes the handle.
-          const paper = tears(meal), peel = smooth(twist, .54, 1), turn = paper ? 0 : brace
-          snackHand('', tornStrip).visible = open && paper
-          spot.copy(lips)
+          const paper = tears(meal), peel = smooth(age + openTime, sealBreak, .515), slant = 1.05
+          if (closure) {
+            // One mesh at a time. During the turn, replace the fixed lid
+            // with the same geometry pivoting between finger and thumb.
+            const cap = snackHand('bottle cap', () => new T.Mesh(closure.geometry, gloss()), ['pinch', .014])
+            cap.visible = closure.lid ? twist > 0 : open
+            if (cap.visible) {
+              if (closure.lid) closure.lid.visible = false
+              cap.geometry = closure.geometry
+              cap.rotation.set(0, 0, slant)
+              cap.position.copy(closure.centre).negate().applyQuaternion(cap.quaternion)
+            }
+          } else snackHand('', tornStrip).visible = open && paper
+          spot.copy(closure ? closure.at : lips)
           if (tool) spot.add(tip.set(.008, -.052, 0))
           spot.multiplyScalar(size).applyQuaternion(group.quaternion).add(group.position)
           other.position.set(-h * .75 * wide, -h * 1.7, -.4)
-          if (bag && !tool) other.position.lerp(mouth.copy(spot).add(tip.set(-h * wide * .29, h * .15, .02)), twist)
-          spot.x -= h * wide * (paper ? .24 : .035) * peel
+          if (bag && !tool) other.position.lerp(mouth.copy(spot).add(tip.set(-h * wide * .29, h * .15, .02)), peel)
+          spot.x -= h * wide * (paper ? .24 : closure ? .14 : .035) * peel
           spot.y += h * (paper ? .085 : .15) * peel
           other.position.lerp(spot, reach)
           const arc = 4 * reach * (1 - reach)
           other.position.y += h * .25 * arc
           other.position.z -= .06 * arc
-          other.rotation.set(-.22 + .25 * peel * reach, .25 - turn * 1.19, -.82 + .28 * brace)
+          other.rotation.set(-.22 + .25 * peel * reach, .25 - (paper ? 0 : brace * 1.19), -.82 + .28 * brace)
+          if (closure) {
+            // Stay square to the neck until the seal lets go, then turn
+            // the top towards us on the way back. Foil peels off.
+            const turn = (closure.foil ? .16 : 1.22) * twist
+            mealTurn.copy(group.quaternion).multiply(handTurn.setFromEuler(euler.set(.57 * peel, turn - 1.04, -slant - .19 * peel)))
+            other.quaternion.slerp(mealTurn, reach)
+            letOpen(inLeft.children[0], .43 * (1 - smooth(age + openTime, .09, .25)))
+          }
         } else {
           // Scoop with the end of the utensil, then lift it clear of the near
           // rim and level it out at the mouth. Keep the empty handle in hand.

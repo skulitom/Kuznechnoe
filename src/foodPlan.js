@@ -407,7 +407,7 @@ export const edible = id => foods.get(id).way in mealTime
 // earlier moment, where the hands are in the same place.
 export const mealTime = { drink: 1.9, bite: 1.55, bag: 1.25, blow: 1.3, fold: 1.05, soap: 1.3, squirt: .5, pop: 1.7 }
 export const swallow = { drink: 1.05, bite: .42, bag: .3, blow: .26, fold: .62, soap: .26, squirt: .09, pop: .52 }
-export const openTime = .72
+export const openTime = .72, sealGrip = .27, sealBreak = .42
 export const again = { drink: { at: 1.34, to: .46 }, bite: { at: 1.12, to: .1435 }, bag: { at: .82, to: 0 }, blow: { at: 9, to: 0 }, fold: { at: 9, to: 0 }, soap: { at: 1, to: .25 }, squirt: { at: .36, to: .08 }, pop: { at: 9, to: 0 } }
 // What is served in a glass or a mug.
 export const glasses = new Set(['kruzhka', 'soktomat', 'sokyabloko', 'sokbereza', 'gazirovka', 'flask-tea', 'mors', 'travyanoy', ...dishIds.filter(id => foods.get(id).way === 'drink')])
@@ -443,7 +443,7 @@ export function mealPose(way, age, round = 0) {
   if (age < 0) {
     // The other hand comes to the top of the pack, turns or tears it, and goes.
     const p = age + openTime
-    return { ...still, reach: ease(p, 0, .26) * (1 - ease(p, .5, openTime)), twist: ease(p, .27, .48), open: p > .42 }
+    return { ...still, reach: ease(p, 0, .26) * (1 - ease(p, .5, openTime)), twist: ease(p, sealGrip, .48), open: p > sealBreak }
   }
   if (way === 'drink') return { ...still, raise: ease(age, 0, .45) * (1 - ease(age, 1.36, mealTime.drink)), tug: pulse(age, .62, .72, .86) + pulse(age, .98, 1.08, 1.22) }
   if (way === 'bite') {

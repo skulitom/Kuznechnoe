@@ -315,9 +315,8 @@ export const grips = {
       thumb: { at: around(r, 262, .012), faces: [.14, 0, -.99] },
     })
   },
-  // Finger and thumb hold something no thicker than a pencil.
-  pinch(touch) {
-    const r = thickness(touch, 0, .012, .002)
+  // Most pinches are thin. A bottle cap needs room between the pads.
+  pinch(touch, r = thickness(touch, 0, .012, .002)) {
     return pinch(rod(r), r)
   },
   // By the edge of a packet, a bar or a slice: the fingers lie flat behind it

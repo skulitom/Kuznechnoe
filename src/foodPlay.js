@@ -1,5 +1,5 @@
 import { eyeHeight } from './walk.js'
-import { again, edible, food, foodCount, keeps, left, mealPose, mealTime, openTime, plated, remainder, roomFor, sealed, single, staysInHand, swallow } from './foodPlan.js'
+import { again, edible, food, foodCount, keeps, left, mealPose, mealTime, openTime, plated, remainder, roomFor, sealed, sealGrip, single, staysInHand, swallow } from './foodPlan.js'
 import { aimedWare, restock, takeWare } from './wares.js'
 import { story } from './gameMode.js'
 import { treats } from './cookPlan.js'
@@ -180,7 +180,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
       if (s.mealAge >= mealTime.blow) s.mealAge = Infinity
       return true
     }
-    if (passed(.27 - openTime)) sound(way === 'drink' ? fizzy.has(id) ? 'fizz' : 'uncap' : tins.has(id) ? 'uncap' : 'wrapper', s)
+    if (passed(sealGrip - openTime)) sound(way === 'drink' ? fizzy.has(id) ? 'fizz' : 'uncap' : tins.has(id) ? 'uncap' : 'wrapper', s)
     if (way === 'drink' && passed(.5)) sound('sip', s)
     if (way === 'bag' && plated(id) && passed(.27)) sound('clink', s, .4)
     if (way !== 'drink' && passed(way === 'bag' ? .72 : swallow.bite)) sound(crunchy(id) ? 'crunch' : 'munch', s)
