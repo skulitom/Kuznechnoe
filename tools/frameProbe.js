@@ -2,8 +2,8 @@
 // graphics work inside a measured frame or infer GPU time from CPU time.
 (gl, now = () => performance.now()) => {
   const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2')
-  const queries = []
-  let frame, last, stamp, pending
+  const queries = [], completions = []
+  let frame, started, last, stamp, pending
   if (timer) gl.getParameter(timer.GPU_DISJOINT_EXT) // clear an earlier disjoint
   function mark(name) {
     const end = now()
@@ -14,7 +14,7 @@
     begin(time) {
       stamp = time
       frame = { update: 0, prepare: 0, render: 0, finish: 0, gpu: null, calls: 0, triangles: 0 }
-      last = now()
+      started = last = now()
     },
     updated() { mark('update') },
     submit() {
@@ -35,12 +35,20 @@
       frame.triangles = info.triangles
       frame.pixels = canvas.width * canvas.height
     },
+    // A software draw can outlive several callbacks. Follow the game's
+    // own fence, keeping its result with the callback that submitted it.
+    pending(done) {
+      if (!frame.calls) return
+      const row = frame, start = started
+      completions.push(done.then(() => { row.drawMs = now() - start }, () => { row.drawMs = null }))
+    },
     end() { mark('finish') },
     sample(time) {
       if (!frame || time !== stamp) throw Error('Missing game loop diagnostics for this frame')
       return frame
     },
-    close() {
+    async close() {
+      if (completions.length) await Promise.all(completions)
       if (!timer) return
       // Results are read once, after the last measured interval. Unavailable
       // samples, or a clock reset at any point in the run, leave gpu null.

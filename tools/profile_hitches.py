@@ -127,6 +127,18 @@ def breakdown(row):
             'gpuSamples': sum(f['gpu'] is not None for f in frames)}
 
 
+def draw_times(row):
+    # Software frames reuse the game's completion fence. A standard GPU
+    # or an older build may expose only timer queries or no timing at all.
+    frames = row['frames']
+    times = [frame['drawMs'] for frame in frames if 'drawMs' in frame]
+    if times:
+        require(all('drawMs' in frame for frame in frames if frame['calls'])
+                and all(t is not None and math.isfinite(t) and t >= 0 for t in times),
+                'Incomplete draw completion timings')
+    return times
+
+
 def metrics(gaps):
     # Nearest-rank percentiles. Round off sub-microsecond subtraction noise
     # before counting strict thresholds such as 50.00000000001 ms.
@@ -347,6 +359,8 @@ def compare(report, baseline, fields, tolerance):
         defaults = ['p95', 'p99', 'max']
         if 'redrawMs' in sample['median']:
             defaults.append('redrawMs')
+        if 'maxDrawMs' in sample['median'] and 'maxDrawMs' in previous['median']:
+            defaults.append('maxDrawMs')
         for field in fields or defaults:
             require(field in previous['median'], f'Baseline missing {name}/{field}')
             value, before = sample['median'][field], previous['median'][field]
@@ -357,12 +371,15 @@ def compare(report, baseline, fields, tolerance):
     return checks
 
 
+gap_metrics = ('max', 'redrawMs', 'maxDrawMs')
+
+
 def gap_failures(report, limit):
     # One pause matters even if the median of several runs stays low.
     return [{'sample': name, 'run': i, field: row['metrics'][field]}
             for name, sample in report['samples'].items()
             for i, row in enumerate(sample['runs'], 1)
-            for field in ('max', 'redrawMs') if row['metrics'].get(field, 0) >= limit]
+            for field in gap_metrics if row['metrics'].get(field, 0) >= limit]
 
 
 def measure(browser, base, args):
@@ -389,6 +406,10 @@ def measure(browser, base, args):
                         print(f"  First 3D frame submitted at {row['submitMs']:.1f} ms, "
                               f"completed by {row['redrawMs']:.1f} ms", file=sys.stderr)
                     if args.diagnostics:
+                        times = draw_times(row)
+                        if times:
+                            timings['maxDrawMs'] = max(times)
+                            print(f"  {len(times)} completed software draws, slowest {max(times):.1f} ms", file=sys.stderr)
                         worst = row['slowest'] = breakdown(row)
                         print("  Longest gap (ms) " + ' '.join(f"{part} {worst[part]:.1f}"
                               for part in ('update', 'prepare', 'render', 'finish', 'outside')) +
@@ -399,7 +420,10 @@ def measure(browser, base, args):
                           file=sys.stderr)
     for sample in samples.values():
         runs = sample['runs']
-        sample['median'] = {k: statistics.median(r['metrics'][k] for r in runs) for k in runs[0]['metrics']}
+        # A quiet phase can have no new software draws on one visit.
+        common = set.intersection(*(set(r['metrics']) for r in runs))
+        sample['median'] = {k: statistics.median(r['metrics'][k] for r in runs)
+                            for k in runs[0]['metrics'] if k in common}
     return {'schema': 1, 'browser': browser.version, 'build': args.build, 'samples': samples}
 
 
@@ -412,7 +436,7 @@ def main():
     launch.add_argument('--channel', help='Use chrome for the installed browser')
     launch.add_argument('--executable-path', help='Path to an installed Chromium executable')
     parser.add_argument('--mobile-cpu', type=float, default=4, help='Mobile CPU slowdown factor')
-    parser.add_argument('--diagnostics', action='store_true', help='Record frame details and swim, quarry, stadium, church and storm-shop redraw times')
+    parser.add_argument('--diagnostics', action='store_true', help='Record frame details, software draw completions and selected action redraws')
     parser.add_argument('--require-gpu', action='store_true', help='Reject known software or undisclosed renderers')
     parser.add_argument('--runs', type=int, default=1)
     parser.add_argument('--timeout', type=int, default=180, help='Seconds per load or scenario')
@@ -451,7 +475,7 @@ def main():
         if failed:
             print('Regressions:', ', '.join(failed), file=sys.stderr)
         for pause in pauses:
-            field = 'redrawMs' if 'redrawMs' in pause else 'max'
+            field = next(key for key in gap_metrics if key in pause)
             print(f"{pause['sample']} run {pause['run']} reached the gap limit "
                   f"({field} {pause[field]} ms >= {args.gap_limit_ms} ms)", file=sys.stderr)
         return int(bool(failed or pauses))

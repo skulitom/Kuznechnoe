@@ -360,7 +360,7 @@ async ({scenario, entrance, finger, courtyard, upstairs}) => {
   }
   if (profile) {
     delete window.walkProfiler
-    profile.close()
+    await profile.close()
   }
   for (const finish of completions) await finish()
   return {start, results}

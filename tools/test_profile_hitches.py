@@ -86,6 +86,29 @@ class TestHitches(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'zoom redraw'):
             profile.validate('quarry', data)
 
+    def test_slow_software_draw_after_a_fast_start_fails_even_with_short_callbacks(self):
+        start = walk(profile.starts['sprint'])
+        end = dict(start, z=start['z'] + 28)
+        frame = dict(update=1, prepare=0, render=0, finish=0, gpu=None, calls=0)
+        frames = [dict(frame, calls=1, drawMs=14), dict(frame, calls=1, drawMs=1050)] + [frame] * 58
+        row = dict(sample(end), frames=frames)
+        data = dict(start=start, results={'sprint': row}, renderer='test')
+        args = SimpleNamespace(runs=1, case=['sprint'], device=['desktop'], timeout=60,
+                               require_gpu=False, diagnostics=True, build='test')
+        with patch.object(profile, 'visit', return_value=data), contextlib.redirect_stderr(io.StringIO()):
+            report = profile.measure(SimpleNamespace(version='test'), '', args)
+        self.assertEqual(profile.gap_failures(report, 1000), [
+            dict(sample='desktop/sprint', run=1, maxDrawMs=1050)])
+        self.assertEqual(report['samples']['desktop/sprint']['median']['maxDrawMs'], 1050)
+        for invalid in [None, -1, float('inf')]:
+            with patch.dict(frames[1], drawMs=invalid), self.assertRaisesRegex(ValueError, 'completion'):
+                profile.draw_times(row)
+        del frames[1]['drawMs']
+        with self.assertRaisesRegex(ValueError, 'completion'):
+            profile.draw_times(row)
+        del frames[0]['drawMs']
+        self.assertEqual(profile.draw_times(row), [])
+
     def test_diagnostics_follow_the_longest_interval(self):
         frame = dict(update=1, prepare=2, render=4, finish=3, gpu=None)
         row = dict(gaps=[15, 44, 19], frames=[frame, dict(frame, render=33, gpu=24), frame])

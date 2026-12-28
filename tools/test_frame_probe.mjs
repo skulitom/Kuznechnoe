@@ -50,6 +50,34 @@ test('frame diagnostics keep update, preparation, submission and final work sepa
   profile.close()
 })
 
+test('late software draws keep their own start time across skipped frames and the end of the route', async () => {
+  let time = 20, finish
+  const trace = probe({ getExtension: () => null }, () => time)
+  trace.begin(1)
+  trace.updated()
+  trace.submit()
+  time += 10
+  trace.submitted({ calls: 2, triangles: 3200 }, { width: 200, height: 180 })
+  trace.pending(new Promise(resolve => { finish = resolve }))
+  trace.end()
+  const first = trace.sample(1)
+  time += 12
+  trace.begin(2)
+  trace.updated()
+  trace.end()
+  const skipped = trace.sample(2)
+  let closed = false
+  const closing = trace.close().then(() => { closed = true })
+  await Promise.resolve()
+  assert.equal(closed, false)
+  time = 1040
+  finish()
+  await closing
+  assert.equal(first.drawMs, 1020)
+  assert.equal(first.render, 10)
+  assert.equal(skipped.drawMs, undefined)
+})
+
 test('GPU probes read only available times after sampling and release pending or disjoint queries', () => {
   for (const ready of [true, false]) for (const disjoint of [true, false]) {
     const gl = timer(), trace = probe(gl)
