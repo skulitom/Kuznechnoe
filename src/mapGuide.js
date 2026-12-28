@@ -1,4 +1,5 @@
 import { Search, X, Signpost, CornerDownLeft } from 'lucide'
+import { previewURL } from './assets.js'
 import { tr, english } from './language.js'
 import { searchIndex, mapScale, labelSpace } from './mapLayout.js'
 import './map.css'
@@ -11,13 +12,14 @@ export function mapGuide(places, chart, icon, invalidate) {
   const meter = document.getElementById('mapScale')
   const sorted = [...places].sort((a, b) => order(a) - order(b))
   const lookup = searchIndex(sorted, chart.streets)
-  let selected, input, list, clear
+  let selected, input, list, clear, thumbnails
   const name = p => tr(p.shortRu || p.ru, p.name)
   function updateClear() {
     clear.hidden = !input.value && list.hidden
     root.querySelector('kbd').hidden = !clear.hidden
   }
   function close() {
+    thumbnails?.disconnect()
     list.hidden = true
     input.setAttribute('aria-expanded', 'false')
     input.removeAttribute('aria-activedescendant')
@@ -51,6 +53,16 @@ export function mapGuide(places, chart, icon, invalidate) {
     input = root.querySelector('input')
     list = root.querySelector('#mapResults')
     clear = root.querySelector('button')
+    // An empty search includes the entire town. Only request thumbnails
+    // for the few options in view, never the whole photo catalogue.
+    thumbnails?.disconnect()
+    thumbnails = new window.IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting || list.hidden || !list.contains(target)) continue
+        thumbnails.unobserve(target)
+        target.src = previewURL(target.dataset.preview)
+      }
+    }, { root: list })
     let results, index
     function active(i) {
       if (!results.length) return
@@ -64,6 +76,7 @@ export function mapGuide(places, chart, icon, invalidate) {
     function resultsForQuery() {
       results = lookup(input.value)
       index = -1
+      thumbnails.disconnect()
       list.replaceChildren()
       // Keep the address under a Russian place name, or show the other language for a bilingual search.
       const latin = /[a-z]/i.test(input.value)
@@ -72,6 +85,14 @@ export function mapGuide(places, chart, icon, invalidate) {
         row.id = 'result-' + i
         row.setAttribute('role', 'option')
         row.innerHTML = icon(p.icon || Signpost, 18) + '<div><b></b><small></small></div>' + icon(CornerDownLeft, 14)
+        if (p.photos?.length) {
+          const image = document.createElement('img')
+          image.alt = ''
+          image.decoding = 'async'
+          image.dataset.preview = p.photos[0]
+          row.prepend(image)
+          thumbnails.observe(image)
+        }
         row.querySelector('b').textContent = name(p)
         const address = p.shortRu && p.shortRu !== p.ru && !latin
         row.querySelector('small').textContent = english || address ? p.ru : p.name

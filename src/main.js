@@ -1517,6 +1517,9 @@ function pickStart(point) {
   sketch?.take(null)
   views.pick(point ? player.start(...point, 25, false, true) : null)
   sync()
+  if (views.spot && !reduced) el('spawn').animate([
+    { translate: '0 -7px', opacity: .6 }, { translate: '0 0', opacity: 1 },
+  ], { duration: 180, easing: 'ease-out' })
   startBar()
 }
 function startBar() {
@@ -1524,11 +1527,13 @@ function startBar() {
   const message = t(pickError || 'Select a spot on the map')
   const origin = walkSpot()
   const distance = spot && origin ? round(hypot(origin.x - spot.x, origin.z - spot.z)) : null
-  const hint = distance == null ? tr('Нажмите на карту для переноса', 'Select to move pin') :
+  const hint = distance == null ? tr('Перенести отметку', 'Select to move pin') :
     distance + tr(' м по прямой', ' m straight line')
+  const elevation = spot && round(H(spot.x, spot.z))
+  const height = spot && `<span aria-label="${elevation}${tr(' м над уровнем моря', ' m elevation')}" role="img">${icon(Mountain, 14)}${elevation}${tr(' м', ' m')}</span>`
   bar.className = 'walkStart glass'
   bar.innerHTML = `<div aria-live="polite"><b>${spot ? (spot.offset ? tr('Ближайшее свободное место', 'Nearby open ground') : streetName(world.roads.street(spot.x, spot.z)) || tr('Точка старта', 'Starting point')) : message}</b>
-    <small>${spot ? round(H(spot.x, spot.z)) + tr(' м над ур. моря · ', ' m elevation · ') + hint : tr('Сдвиньте или приблизьте карту', 'Drag to pan or zoom in for precision')}</small></div>
+    <small>${spot ? height + ' · ' + hint : icon(Hand, 14) + tr('Сдвиньте или приблизьте карту', 'Pan or zoom for precision')}</small></div>
     ${spot ? '<button class="pill accent" id="confirmWalk">' + icon(Footprints, 16) + t('Walk here') + '</button>' : ''}
     ${btn('cancelPick', X, 'Cancel selection', 'round')}`
   if (spot) el('confirmWalk').onclick = () => switchMode('walk')
@@ -4007,13 +4012,16 @@ function detail(p) {
   const transfer = p.summit || p.bench
   const picture = transfer ? `<div class="summitStamp">${icon(p.icon, 33)}7–20</div>`
     : `<button id="photo" aria-label="${tr('Увеличить картинку', 'Enlarge picture')} · ${nameOf(p)}">
-    <img src="${photoURL(p.photos[0])}" alt="${nameOf(p)}">${icon(Scan, 17)}</button>`
+    <img src="${photoURL(p.photos[0])}" alt="${nameOf(p)}">${p.photos.length > 1
+      ? `<span class="photoCount">${icon(Images, 15)}${p.photos.length}</span>` : icon(Scan, 17)}</button>`
   const description = !transfer ? tr(p.aboutRu, p.about) : p.bench && revisit
     ? tr('Спуск по наряду. Проезд бесплатный.', 'Shift transfer. No fare due.') : revisit
     ? tr('Проезд оплачен. Действителен каждый вторник.', 'Fare paid. Valid every Tuesday.')
     : tr('Проезд оплачен. Надень карту для поездки.', 'Fare paid. Equip your map to travel.')
+  const about = transfer || onFoot() ? `<p>${description}</p>` :
+    `<details class="placeAbout"><summary>${icon(p.icon || MapPin, 15)}${tr('О месте', 'About this place')}${icon(ChevronDown, 15)}</summary><p>${description}</p></details>`
   bar.innerHTML = `${picture}
-    <section><h2>${tr(p.shortRu, p.name)}</h2>${!english && p.shortRu === p.ru ? '' : `<small lang="ru">${p.ru}</small>`}<p>${description}</p>
+    <section><h2>${tr(p.shortRu, p.name)}</h2>${!english && p.shortRu === p.ru ? '' : `<small lang="ru">${p.ru}</small>`}${about}
     <div class="actions">
     ${onFoot() ? '' : '<button id="walkHere" class="accent pill">' + icon(Footprints, 16) + t('Walk here') + '</button>'}
     ${revisit ? '<button id="returnHere" class="accent pill">' + icon(MapPin, 16) + tr('Переместиться сюда', 'Teleport here') + '</button>' : ''}
@@ -4024,6 +4032,12 @@ function detail(p) {
       (nearby ? '<button id="nearby" class="pill">' + icon(nearby.icon, 16) + labelOf(nearby) + '</button>' : '')}
     </div></section>${btn('close', X, 'Close place', 'round')}`
   if (!transfer) el('photo').onclick = () => gallery(p)
+  const notes = bar.querySelector('.placeAbout')
+  if (notes && s.mode === 'map') notes.ontoggle = () => {
+    if (!notes.open || !notes.isConnected || views.selected !== p) return
+    chart.reveal(p.pose[0], p.pose[1], el('mapGuide').getBoundingClientRect().bottom, bar.getBoundingClientRect().top)
+    dirty = true
+  }
   if (el('walkHere')) el('walkHere').onclick = () => walkFrom(p)
   if (revisit) el('returnHere').onclick = () => {
     if (s.mode !== 'map' || !views.overWalk || views.selected !== p || friends.waiting || turningDay) return

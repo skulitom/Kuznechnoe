@@ -87,3 +87,18 @@ test('switching language keeps playback and the sampled height profile', t => {
   assert.equal(route.d, 450)
   assert.equal(route.speed, 2)
 })
+
+test('illustrated stop labels and profile marks use the same distances as seek', () => {
+  const { bar, route, stops } = panel()
+  const cards = bar.innerHTML.match(/<svg [^>]*class="guidePostcard"[^]*?<\/svg>/g)
+  assert.equal(cards.length, trip.stops.length)
+  assert.equal(new Set(cards).size, cards.length)
+  const marks = [...bar.innerHTML.matchAll(/class="profileStop" style="left:([0-9.]+)%"/g)]
+  assert.deepEqual(marks.map(m => Number(m[1])), trip.stops.map(({ d }) => 100 * d / trip.length))
+  for (const [i, button] of stops.entries()) {
+    button.onclick()
+    route.update(0)
+    assert.equal(route.d, trip.stops[i].d)
+    assert.equal(button['aria-pressed'], 'true')
+  }
+})

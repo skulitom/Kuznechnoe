@@ -132,7 +132,6 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
           'Press E by a bicycle outside Solnishko to ride or park. W pedals, Shift goes faster, A/D steer and S brakes. Press S again to reverse. Click to ring the bell.'),
       tr('На пляже Окунёвки есть турник: повисните и подтягивайтесь. Сделайте шаг, чтобы отпустить.', 'There are pull-up bars on Okunovka beach. Hang on and pull yourself up, then take a step to let go.'),
       tr('В посёлке спрятаны три баллончика краски.', 'Three cans of spray paint are hidden around town.'),
-      tr('В настройках можно изменить скорость взгляда, поле зрения, громкость и имя, которое видят друзья. Геймпад тоже работает.', 'Settings change how fast you look around, the field of view, the volume and the name friends see. A gamepad works too.'),
     ]],
     ['home', tr('Дома', 'At home'), 'home-tea', 'tap', [
       tr('В магазинах можно купить еду и напитки: посмотрите на полку, потом съешьте или выпейте покупку где угодно.', 'You can buy food and drinks in the shops: look at a shelf, then eat or drink wherever you like.'),
@@ -140,13 +139,13 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
       tr('В той же квартире работают телевизор и компьютер: порисуйте или сыграйте в «Сапёра».', 'The TV and the computer in the same flat both work: draw a picture or play Minesweeper.'),
       tale ? tr('Если у прибора пустое гнездо, возьмите подходящую деталь в руку и попробуйте её вставить.',
         'If a device has an empty socket, hold a matching part and try fitting it.')
-      : tr('Радиодетали валяются у мусорных баков. Некоторые подходят к другим вещам, и вместе получается новый инструмент: возьмите деталь в руку и попробуйте вставить.', 'Radio parts lie about by the bins. Some of them fit other things, and the two become a new tool: hold a part and try to put it in.'),
+        : tr('Радиодетали валяются у мусорных баков. Некоторые подходят к другим вещам, и вместе получается новый инструмент: возьмите деталь в руку и попробуйте вставить.', 'Radio parts lie about by the bins. Some of them fit other things, and the two become a new tool: hold a part and try to put it in.'),
       ...tale ? [] : [
         tr('Всё, что вы сдвинули, положили или построили, останется на месте и в следующий раз. Захотите вернуть всё как было — лягте на кровать в квартире и поспите до утра или выберите «Вернуть всё на места» в меню.', 'Whatever you have moved, put down or built is still there the next time you come. To put everything back, lie down on a bed in the flat and sleep until morning, or choose Put everything back in the menu.'),
         tr('В меню погоды есть «Новый год» с ёлкой и салютом.', 'The season menu has a New Year event with a tree and fireworks.'),
       ],
     ]],
-    ['walk', tr('Прогулка', 'Walk'), 'walk', 'walk', [
+    ['walk', tr('Азбука', 'Basics'), 'walk', 'walk', [
       ...tale ? [
         tr('В одиночку инвентарь ставит время на паузу. С друзьями часы общие и продолжают идти.',
           'Inventory pauses the clock when you’re alone. With friends the clock keeps running for everyone.'),
@@ -160,6 +159,8 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
           'Stop the bleeding first. A snack helps you recover as you walk. Tea from home or a cooked meal lasts longer.'),
       ] : [],
       tr('Кошки, секреты и подсказки к ним — в телефоне.', 'Cats, secrets and their clues are in your phone.'),
+      tr('Купите пакет семечек и насыпьте горсть у магазина или во дворе: слетятся голуби. Стойте спокойно, и их станет больше. Семечки можно и погрызть самому.', 'Buy a packet of sunflower seeds and scatter a handful by a shop or in a courtyard, and the pigeons will come. Stand still and more of them join in. You can eat the seeds yourself, too.'),
+      tr('В настройках можно изменить скорость взгляда, поле зрения, громкость и имя, которое видят друзья. Геймпад тоже работает.', 'Settings change how fast you look around, the field of view, the volume and the name friends see. A gamepad works too.'),
     ]],
     ['wild', tr('В лесу', 'Woods'), 'lisichka', 'jump', [
       tr('Летом поспевают ягоды: черника по всему лесу под соснами и ёлками, земляника на опушках, малина у лесных дорожек. Осенью краснеет брусника. На лужайках одуванчики, у сараев лопух. На Юбилейной и Пионерской стоят яблони: нижние яблоки достанете с земли, за верхними подпрыгните или встаньте другу на плечи.', 'Berries ripen in summer: blueberries all over the forest under the pines and firs, strawberries at wood edges, raspberries by forest paths. Lingonberries turn red in autumn. Dandelions grow on lawns and burdock by the sheds. There are apple trees on Yubileynaya and Pionerskaya: pick the low apples from the ground, and jump or stand on a friend’s shoulders for the rest.'),
@@ -193,7 +194,6 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
         'Face a friend and ' + (touch ? 'tap Give' : 'press E') + ' to hand over what you’re holding. In your inventory, choose Give on an item' + (tale ? ' or tap your balance to give roubles.' : '.')),
       tr('Друг не может залезть на последний уступ? Посмотрите на него сверху и подайте руку.', 'A friend can’t get up the last ledge? Look down at them from the top and give them a hand.'),
       tr('С верхней страховкой не страшно сорваться. Повесьте верёвку, встаньте в шаге от неё и возьмите её в руки, а друг внизу привяжется и полезет по ней.', 'With a rope from above a fall is nothing to fear. Hang one up, stand a pace beside it and take hold of it. Then a friend ties in below and climbs up on it.'),
-      tr('Купите пакет семечек и насыпьте горсть у магазина или во дворе: слетятся голуби. Стойте спокойно, и их станет больше. Семечки можно и погрызть самому.', 'Buy a packet of sunflower seeds and scatter a handful by a shop or in a courtyard, and the pigeons will come. Stand still and more of them join in. You can eat the seeds yourself, too.'),
       tr('Ракеты, огни, петарды и хлопушки бесплатно лежат на втором этаже «Солнышка».', 'Rockets, sparklers, firecrackers and party poppers are free upstairs at Solnishko.'),
       tr('В лесу, у скал и на окраинах спрятаны пять видов редких ракет. Нашли одну? Дождитесь темноты и позовите друзей.', 'Five kinds of rare rockets are hidden in the woods, by the rocks and on the edge of town. When you find one, wait for dark and call your friends.') +
         (tale ? '' : tr(' Утром она снова будет на месте.', ' It returns the next morning.')),
@@ -208,7 +208,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
     jump: [tr('Прыжок', 'Jump'), space, 'A'],
     crouch: [tr('Присесть', 'Crouch'), 'C', 'B'],
     climb: [tr('Лезть', 'Climb'), 'W', tr('Стик вперёд', 'Stick up')],
-    cast: [tr('Заброс', 'Cast'), click, 'RT'],
+    cast: [tr('Держать и отпустить', 'Hold and release'), click, 'RT'],
     throw: [tr('Бросить', 'Throw'), tr('ПКМ', 'Right-click'), 'LT'],
     tap: [tr('Действие', 'Use'), click, 'RT'],
     hold: [tr('Удерживать', 'Hold'), click, 'RT'],
@@ -218,7 +218,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
     const input = hand === 'keys' ? keys(key) : hand === 'pad' ? stick : pose === 'bike' || pose === 'climb' ? stick : ''
     const shown = pose === 'walk' && hand !== 'keys' ? 'stick' : pose
     return `<button type="button" class="controlDemo" title="${tr('Повторить показ', 'Replay gesture')}">
-      ${gesturePicture(shown)}${input}${verb}${icon(RotateCcw, 13)}</button>`
+      ${gesturePicture(shown)}${input}<span>${verb}</span>${icon(RotateCcw, 13)}</button>`
   }
   topics.sort(([a], [b]) => (b === activity) - (a === activity))
   const buttons = topics.map(([id, title, art], i) =>

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { ArrowRight } from 'lucide'
+import { itemPicture } from '../src/craftMaterials.js'
 import { controlSheet } from '../src/controls.js'
 import { gameGuide } from '../src/gameGuide.js'
 import { toggleLanguage } from '../src/language.js'
@@ -37,8 +39,15 @@ test('preparation, completion and missing ingredients have separate signs', () =
   assert.equal(cook.result, dish)
   assert.ok(cookingPrompt({ dish, ready: true }).mark)
   assert.equal(cookingPrompt({ dish, missing: true }).mark, undefined)
-  const fire = firePrompt({ act: 'skewer', id: 'fire-fish' }, 'okun')
-  assert.match(gesturePicture(fire.pose), /<svg/)
+  const offer = { act: 'skewer', id: 'fire-fish' }
+  const fire = firePrompt(offer, 'okun')
+  assert.equal(fire.item, 'okun')
+  const label = { append() {} }
+  const show = walkPrompt(label, symbol => symbol === ArrowRight ? '→' : '?')
+  show('Skewer', null, fire)
+  assert.equal(label.innerHTML, itemPicture('okun') + '→' + gesturePicture('skewer'))
+  show('Skewer', null, firePrompt(offer, 'lisichka'))
+  assert.equal(label.innerHTML, gesturePicture('skewer'))
   assert.notEqual(firePrompt({ act: 'dig' }).mark, firePrompt({ act: 'bury' }).mark)
 })
 

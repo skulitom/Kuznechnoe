@@ -42,9 +42,10 @@ export function makeGallery({ dialog, btn, el }) {
   return function gallery(place, i = 0) {
     const { photos } = place, id = photos[i], many = photos.length > 1
     const caption = captions[id] ? tr(...captions[id]) : nameOf(place)
+    const counter = many ? `<span class="galleryIndex">${i + 1} / ${photos.length}</span>` : ''
     dialog(
       `<img class="hero" src="${photoURL(id)}" alt="${caption}">
-      <div class="caption"><div><b>${caption}</b><small>${tr('Трёхмерная реконструкция', '3D reconstruction')}</small></div>
+      <div class="caption"><div aria-live="polite"><b>${caption}</b><small>${tr('Трёхмерная реконструкция', '3D reconstruction')}</small></div>${counter}
       ${many ? btn('previous', ChevronLeft, 'Previous picture') + btn('next', ChevronRight, 'Next picture') : ''}</div>`,
       'gallery',
     )

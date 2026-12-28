@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowLeft, ArrowRight, Bell, Check } from 'lucide'
+import { onStick } from './firePlan.js'
 import { garmentArt } from './equipmentPortrait.js'
 import { itemPicture } from './craftMaterials.js'
 import { gesturePicture } from './walkPictures.js'
@@ -13,7 +14,7 @@ export function walkPrompt(label, icon) {
     last = { name, symbol, item, pose, garment, price, result, mark }
 
     const picture = garment && garmentArt(garment) || item && itemPicture(item) || pose && gesturePicture(pose) || symbol && icon(symbol, 18)
-    const product = result && itemPicture(result)
+    const product = result === 'skewer' ? gesturePicture('skewer') : result && itemPicture(result)
     const badge = mark && icon(mark, 15)
     label.innerHTML = (picture || '') + (badge || '') + (product ? icon(ArrowRight, 15) + product : '')
     label.append(name)
@@ -38,7 +39,9 @@ export function cookingPrompt(dish) {
 }
 
 export function firePrompt({ act, id }, held) {
-  if (act === 'skewer') return { pose: 'skewer', result: held }
+  // A swap can happen between two target searches. Only picture the raw
+  // ingredient if it actually makes the skewer named by this offer.
+  if (act === 'skewer') return onStick[held] === id ? { item: held, result: 'skewer' } : { pose: 'skewer' }
   if (act === 'bury' || act === 'dig') return { item: 'potato', pose: 'roast', mark: act === 'dig' ? Check : ArrowDown }
   if (act === 'light') return { pose: 'roast' }
   return { pose: 'sticks' }

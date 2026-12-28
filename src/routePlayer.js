@@ -1,5 +1,8 @@
 import { Footprints, Mountain, Move3d, Pause, Play, RotateCcw, Route, X } from 'lucide'
+import { landmarkArt } from './landmarkArt.js'
 import { t, tr } from './language.js'
+
+const stopArt = { Town: 'town', Substation: 'power', 'Rail crossing': 'rail', 'Forest road': 'hike', 'Lake road': 'lake', Beach: 'beach' }
 
 // Sample the terrain once. Changing the language only rebuilds the controls.
 function elevationProfile(trip, H) {
@@ -14,18 +17,20 @@ export function routePlayer({ trip, H, bar, icon, btn, exit, redraw }, { d, play
   const route = { d: Math.min(d, trip.length), playing, foot, speed: 1, show, update }
   const { low, hi, points } = elevationProfile(trip, H)
   const find = selector => bar.querySelector(selector)
-  let play, perspective, slider, distance, position, altitude, stops
+  let play, perspective, slider, distance, position, altitude, stops, currentStop, lastHeight
 
   function show() {
     bar.className = 'journey glass'
+    currentStop = lastHeight = undefined
     bar.innerHTML = `<div class="routeTop"><h2>${icon(Route)} ${t('Okunovka route')}</h2><span id="distance"></span>
       <button class="pill" id="perspective"></button>
       ${btn('end', X, 'Exit route', 'round')}</div>
-    <div class="stops">${trip.stops.map(({ label }, i) => '<button data-stop="' + i + '">' + t(label) + '</button>').join('')}</div>
+    <div class="stops">${trip.stops.map(({ label }, i) => `<button data-stop="${i}">${landmarkArt(stopArt[label])}${t(label)}</button>`).join('')}</div>
     <div class="player">
       <button class="round accent" id="play"></button><button id="speed">${route.speed}×</button>
       <div id="profile">
         <svg preserveAspectRatio="none" viewBox="0 0 480 41"><polygon points="0,41 ${points} 480,41" fill="#a0c8b9" opacity=".46"/><polyline points="${points}" fill="none" stroke="#e0eee6" stroke-width="1.3"/></svg>
+        ${trip.stops.map(({ d }) => `<i class="profileStop" style="left:${100 * d / trip.length}%" aria-hidden="true"></i>`).join('')}
         <div id="position"></div>
         <input type="range" title="${tr('Профиль высот', 'Elevation profile')}, ${low}–${hi} ${tr('м', 'metres')}" aria-label="${tr('Расстояние от начала маршрута', 'Distance along the beach route')}" min="0" step="1" max="${Math.round(trip.length)}"></div>
       <div id="altitude"></div></div>`
@@ -82,9 +87,16 @@ export function routePlayer({ trip, H, bar, icon, btn, exit, redraw }, { d, play
     distance.textContent = (route.d / 1000).toFixed(2) + ' / ' + (trip.length / 1000).toFixed(2) + tr(' км', ' km')
     slider.value = route.d
     position.style.left = (route.d / trip.length) * 100 + '%'
-    altitude.innerHTML = icon(Mountain, 16) + Math.round(H(pose.x, pose.z)) + tr(' м', ' m')
+    const metres = Math.round(H(pose.x, pose.z))
+    if (metres !== lastHeight) {
+      lastHeight = metres
+      altitude.innerHTML = icon(Mountain, 16) + metres + tr(' м', ' m')
+    }
     const stop = trip.stops.findLastIndex(({ d }) => d <= route.d + 0.5)
-    stops.forEach((button, i) => button.setAttribute('aria-pressed', i === stop))
+    if (stop !== currentStop) {
+      currentStop = stop
+      stops.forEach((button, i) => button.setAttribute('aria-pressed', i === stop))
+    }
     return pose
   }
   return route
