@@ -77,7 +77,16 @@ function crew() {
       assert.equal(finds.target()?.id === id, expected, id + ' pickup')
       draw(finds.spots, s, finds.gone, 0)
       const prop = scene.children.find(p => p.position.x === spot.x && p.position.z === spot.z)
-      assert.equal(!!prop?.visible && (prop.userData.tool?.visible ?? true), expected, id + ' model')
+      if (id === mapperId) {
+        // Everyone sees the stand. Only this walker's insert can lift the
+        // folded set and only this walker's pickup leaves the shoe empty.
+        const hinge = prop.getObjectByName('map hinge')
+        const [shoe, set] = hinge.children
+        assert.ok(prop.visible && prop.getObjectByName('TV test stand').visible && shoe.visible)
+        assert.equal(set.visible, !bag.noted.devices.has(id))
+        assert.equal(hinge.rotation.x < 0, !!bag.neural)
+        assert.equal(set.visible && hinge.rotation.x < 0, expected, 'map raised for this walker')
+      } else assert.equal(!!prop?.visible && (prop.userData.tool?.visible ?? true), expected, id + ' model')
     }
     function take(id) {
       check(id, true)
