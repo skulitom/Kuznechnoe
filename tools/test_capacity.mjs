@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { play } from '../src/gameMode.js'
 import { foodIds } from '../src/foodPlan.js'
-import { pockets } from '../src/items.js'
+import { pockets, quickItems } from '../src/items.js'
 import { changeClip, changeWear, fits, kinds, packedGear, roomToDress, space, tryOnPair } from '../src/lostPlan.js'
 import { pocket } from '../src/pocket.js'
 
@@ -34,6 +34,21 @@ test('binoculars only use storage and a number while stowed', t => {
   assert.equal(load().itemAt('8'), undefined)
   assert.equal(changeClip(s, bag, 'neck', 'whistle'), false)
   assert.equal(changeClip(s, bag, 'belt', 'lens'), false)
+})
+
+test('a mounted cassette player, wrist device and both occupied loops leave all ten numbers free', t => {
+  const { s, bag } = visit(t, {
+    pack: true, receiver: true, food: { karta: 1, pogoda: 1, kryuk: 1, nitka: 1 },
+    clips: { watch: 'pogoda' }, slots: { magnitofon: '1', lens: '2', kryuk: '3', nitka: '4', pogoda: '5', karta: '6' },
+  })
+  bag.borrow('magnitofon')
+  assert.deepEqual(bag.wornTools(), {
+    neck: 'lens', watch: 'pogoda', map: 'karta', light: 'light', belt: 'kryuk', hip: 'nitka', strap: 'magnitofon',
+  })
+  assert.deepEqual(quickItems(s, bag), [])
+  assert.equal(bag.state().slots, undefined)
+  assert.ok(bag.clip('belt', null))
+  assert.deepEqual(quickItems(s, bag).map(i => [i.id, i.key]), [['kryuk', '1']])
 })
 
 test('the pouch enlarges pockets and backpack without losing the slot for a stowed pack', t => {

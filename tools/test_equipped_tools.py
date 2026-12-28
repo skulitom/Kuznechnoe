@@ -1,4 +1,5 @@
 """Use equipped gear without borrowing a quick number or disturbing the Q selection."""
+import sys
 from test_bin_route import browser, errors, get_up, state, sync_playwright, until, visit
 
 
@@ -63,14 +64,38 @@ def exercise(p):
     print('Belt and hip tools, swapping clips and whistling passed.')
 
 
+def touch(p):
+    get_up(p)
+    bag = p.locator('#bagButton')
+    bag.tap()
+    actions = p.locator('#belt .uses')
+    actions.get_by_role('button', name='Binoculars').wait_for()
+    assert not p.locator('#belt .things [data-item=lens], #belt .things [data-item=verevka]').count()
+    assert actions.evaluate('row => row.scrollWidth <= row.clientWidth')
+    assert p.locator('#belt').evaluate("""bar => ['#joystick','#jump','#duck'].every(id =>
+        document.querySelector(id).getBoundingClientRect().bottom <= bar.getBoundingClientRect().top)""")
+    p.screenshot(path='.cache/equipped-tools-touch.png')
+    actions.get_by_role('button', name='Binoculars').tap()
+    until(p, 's.phone.binoculars')
+    bag.tap()
+    until(p, '!s.phone.binoculars')
+    actions.get_by_role('button', name='Knotted rope').tap()
+    until(p, 's.food.held==="verevka"')
+    assert not errors, errors
+    print('Touch gear controls passed.')
+
+
 if __name__ == '__main__':
     with sync_playwright() as pw:
         b, c = browser(pw)
         try:
+            mobile = '--touch' in sys.argv
+            if mobile:
+                c = b.new_context(has_touch=True, is_mobile=True, viewport={'width': 390, 'height': 760})
             c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= JSON.stringify({
                 rockets:2, food:{alenka:2, whistle:1, thermos:2, verevka:1},
                 clips:{neck:'lens', belt:'verevka', hip:'thermos'},
                 slots:{lens:'1', verevka:'3', thermos:'4', alenka:'7'}})""")
-            exercise(visit(c, '?game=tuesday&lang=en'))
+            (touch if mobile else exercise)(visit(c, '?game=tuesday&lang=en'))
         finally:
             b.close()

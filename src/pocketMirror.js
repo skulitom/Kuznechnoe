@@ -288,8 +288,7 @@ function wardrobe({ s, bag, slot, icon, hat, helmet, hurt, resting, portraitRead
     } else if (id === 'lens') {
       hint = tr('Нажмите колёсико мыши или B.', 'Middle-click or press B.')
       use = `<button data-use="lens" ${walking}>${s.binoculars ? tr('Опустить', 'Lower') : tr('Посмотреть', 'Look through')}</button>`
-    }
-    else if (id && !basic[id]) {
+    } else if (id && !basic[id]) {
       if (id === 'whistle') {
         hint = tr('Нажмите колёсико мыши, чтобы свистнуть.', 'Middle-click to whistle.')
         use = `<button data-eat="whistle" ${walking}>${tr('Свистнуть', 'Whistle')}</button>`

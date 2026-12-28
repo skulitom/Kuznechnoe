@@ -20,6 +20,7 @@ export function makeBelt({ root, s, bag, icon, touch, pick, reduced = () => fals
   }
   function expanded(manual) {
     opened = manual
+    root.classList.toggle('expanded', manual)
     if (!trigger) return
     trigger.setAttribute('aria-expanded', visible())
     button(trigger)
@@ -32,12 +33,16 @@ export function makeBelt({ root, s, bag, icon, touch, pick, reduced = () => fals
     gains = {}
     drawn = ''
   }
-  function draw() {
+  function draw(manual = opened) {
     const all = quickItems(s, bag).filter(i => i.count !== 0 || i.held)
     const gained = item => item.items.reduce((n, i) => n + (gains[i.id] ?? 0), 0)
     const loose = all.filter(i => !i.key)
     recent = touch() ? (loose.find(i => i.held) ?? loose.find(i => i.slot === recent))?.slot : undefined
-    const items = all.filter(i => i.key || i.held || gained(i) || i.slot === recent), more = all.length - items.length, ways = uses()
+    const items = all.filter(i => i.key || i.held || gained(i) || i.slot === recent), more = all.length - items.length, ways = uses(manual)
+    if (!all.length && !ways.length && !touch()) {
+      root.innerHTML = ''
+      return false
+    }
     const look = JSON.stringify([items.map(i => [i.id, i.key, i.count, i.held, i.name, gained(i)]), more, ways.map(u => [u.key, u.name])])
     if (look === drawn) return
     const next = items.find(item => item.held)?.id
@@ -60,7 +65,7 @@ export function makeBelt({ root, s, bag, icon, touch, pick, reduced = () => fals
   function show(ms = 2400, gained = {}, manual = false) {
     if (s.mode !== 'walk') return
     gains = visible() ? { ...gains, ...gained } : gained
-    draw()
+    if (draw(manual) === false) return hide()
     root.classList.add('show')
     expanded(manual)
     clearTimeout(timer)
@@ -70,7 +75,7 @@ export function makeBelt({ root, s, bag, icon, touch, pick, reduced = () => fals
     if (!b) return
     // Space should jump again, not press this button.
     b.blur()
-    if (b.dataset.use) uses()[b.dataset.use]?.run()
+    if (b.dataset.use) uses(opened)[b.dataset.use]?.run()
     else if (b.dataset.item) pick(b.dataset.slot)
     else {
       hide()
@@ -145,8 +150,7 @@ export function makeBelt({ root, s, bag, icon, touch, pick, reduced = () => fals
     get opened() { return opened },
     sync() {
       if (!visible()) return
-      if (s.mode === 'walk') draw()
-      else hide()
+      if (s.mode !== 'walk' || draw() === false) hide()
     },
   }
 }

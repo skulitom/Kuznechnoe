@@ -101,6 +101,7 @@ import {
   NotebookTabs,
   Smartphone,
   Backpack,
+  Binoculars,
   Coffee,
   Banknote,
   CupSoda,
@@ -706,7 +707,7 @@ const keyboard = walkKeyboard({ s, modal, canvas, keys, tuning, hint })
 const { standStill } = keyboard
 const wrist = wristGlance(el('app'), s, bag)
 
-const belt = makeBelt({ reduced: quietUI, root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, uses: heldActions, openBag: () => phone.open('inventory') })
+const belt = makeBelt({ reduced: quietUI, root: el('belt'), s, bag, icon, touch: () => !finePointer(), pick: toggleItem, uses: beltActions, openBag: () => phone.open('inventory') })
 // Words are for keys, and for what somebody would be stuck without. The rest is a sign.
 const demo = { cycle: 'bike', climb: 'climb', rod: 'cast', icerod: 'down', reel: 'reel', icereel: 'reel' }
 function showLine(text, cue, translate) {
@@ -2113,7 +2114,7 @@ const canDrawTool = () => canThrow() && !turningDay && !s.crackerLit && !tosses.
   !(s.fling < Infinity) && !s.tapes && !underMe() && !s.seat?.cycle
 function useNeck() {
   if (!canDrawTool()) return
-  if (s.binoculars || s.lens || s.gear.neck === 'lens') return useLens()
+  if (s.binoculars || s.gear.neck === 'lens' || !s.gear.neck && s.lens) return useLens()
   if (s.gear.neck !== 'whistle' || s.swimming || player.climbing || meals.eating()) return
   if (s.food !== 'whistle') putInHand('whistle', 'pocket', undefined, true)
   if (meals.use()) dirty = true
@@ -2329,6 +2330,20 @@ function examine() {
   else if (!heldItem(s)) belt.show()
 }
 // Context actions for the quick selection bar.
+function beltActions(manual) {
+  const actions = heldActions()
+  // Only a deliberate tap on the backpack needs the touch alternatives to
+  // middle-click and the brackets. Leave the numbered item strip unchanged.
+  if (!manual || finePointer()) return actions
+  const { neck } = s.gear
+  if (neck) actions.push({ shape: neck === 'lens' ? Binoculars : Megaphone, name: titleOf(neck), run: useNeck })
+  for (const place of ['belt', 'hip']) {
+    const tool = s.gear[place]
+    if (tool) actions.push({ shape: tool === ropeId ? Rope : tool === 'thermos' ? Coffee : Hand,
+      name: titleOf(tool), run: () => useLoop(place) })
+  }
+  return actions
+}
 function heldActions() {
   if (s.paper || s.apparel) return [{ key: lastHand() === 'pad' ? 'RT' : 'R', shape: Scan, name: tr('Осмотреть', 'Inspect'), run: examine }]
   if (!music?.mine()) return []
@@ -5161,7 +5176,7 @@ function navigate(groundStep, preview) {
     else if (b === 'b') keys.add('padDuck')
     else if (b === 'x') interact()
     else if (b === 'ls') keys.has('padRun') ? keys.delete('padRun') : keys.add('padRun')
-    else if (b === 'rs') useLens()
+    else if (b === 'rs') s.gear.neck || s.binoculars ? useNeck() : useLens()
     // Without number keys every kind has its turn. Only the cassettes share one place.
     else if (b === 'lb' || b === 'rb') nextItem(b === 'rb' ? 1 : -1, quickItems(s, bag).flatMap(i => i.slot === 'tapes' ? i : i.items))
     else if (b === 'lt') windUp()

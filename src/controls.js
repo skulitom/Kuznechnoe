@@ -12,7 +12,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
     ? [
         [tr('Джойстик', 'Stick'), tr('идти, до упора — бежать', 'walk, all the way to run'), 'stick'],
         [tr('Провести пальцем', 'Swipe'), tr('осмотреться', 'look around')],
-        [tr('Рюкзак', 'Backpack'), tr('коснитесь или ведите палец к предмету', 'tap or slide to an item')],
+        [tr('Рюкзак', 'Backpack'), tr('коснитесь для доступа к снаряжению или ведите палец к предмету', 'tap for equipped tools or slide to a pocket item')],
         [tr('Коснуться', 'Tap'), tr('действие предмета, пустой рукой — показать', 'use the item, or point with an empty hand'), 'tap'],
         [tr('Осмотреть', 'Inspect'), tr('ведите пальцем для поворота, разведите два пальца для зума. Лампочка — свет', 'drag to turn, spread two fingers to zoom. Tap the bulb for light')],
         [tr('Бросить', 'Throw'), tr('держите, чтобы бросить дальше', 'hold to throw farther'), 'throw'],
@@ -103,7 +103,7 @@ export function controlSheet({ icon, touch, mode, pad = false, tale = false, map
   const padded = pad
     ? [
         [tr('Левый стик', 'Left stick'), tr('идти, нажать — бежать', 'walk, press it to run')],
-        [tr('Правый стик', 'Right stick'), tr('осмотреться, нажать — бинокль', 'look around, press it for the binoculars')],
+        [tr('Правый стик', 'Right stick'), tr('осмотреться, нажать — бинокль или свисток на шее', 'look around, press for binoculars or the equipped whistle')],
         [keys('A'), tr('прыгнуть, забраться на уступ или дерево', 'jump, get up on a ledge or a tree')],
         [keys('B'), tr('присесть, спрыгнуть с дерева, в воде нырнуть', 'crouch, let go of a tree, dive in water')],
         [keys('X'), tr('то, что в подсказке', 'what the prompt says')],

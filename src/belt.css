@@ -52,7 +52,7 @@
   border-radius: 13px;
   background: #ffffff0f;
 }
-/* What can be done with the cassette player, above the things themselves. */
+/* Actions for what is held or worn, above the items in pockets. */
 #belt > div {
   display: flex;
   flex-wrap: wrap;
@@ -170,6 +170,31 @@
 @media (pointer: coarse) {
   #belt {
     bottom: 34px;
+  }
+  /* Keep both rows within the gap below the stick and jump buttons.
+     A full row can scroll, with the inventory button always in reach. */
+  #belt.expanded {
+    bottom: 22px;
+  }
+  #belt.expanded > div {
+    flex-wrap: nowrap;
+    justify-content: safe center;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #belt.expanded .things button {
+    flex: none;
+  }
+  #belt.expanded [data-bag] {
+    position: sticky;
+    right: 0;
+    background-color: #264145;
+  }
+  #belt.expanded .uses button {
+    min-width: max-content;
+    height: 36px;
+    gap: 4px;
+    padding: 0 6px;
   }
   #belt kbd {
     display: none;
