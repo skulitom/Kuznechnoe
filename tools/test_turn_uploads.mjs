@@ -438,3 +438,28 @@ test('the two study previews cover the back and both sides without turning the p
   assert.deepEqual(viewport, view)
   assert.ok(water.visible && eye.visible)
 })
+
+test('portrait previews also cover the street revealed as the first steps widen the lens', () => {
+  const scene = new T.Scene(), eye = new T.PerspectiveCamera(56, 390 / 844, .12, 900)
+  const water = new T.Object3D(), original = new T.Vector4(0, 0, 390, 844), viewport = original.clone()
+  eye.rotation.set(.07, 2.4, 0, 'YXZ')
+  scene.add(eye, water)
+  const orientation = eye.quaternion.clone(), previews = []
+  drawBehind({
+    getViewport: target => target.copy(viewport),
+    setViewport(v, ...args) { if (v.isVector4) viewport.copy(v); else viewport.set(v, ...args) },
+    render(town, lens) {
+      assert.ok(!water.visible && !eye.visible)
+      assert.ok(viewport.z < original.z && viewport.w < original.w)
+      assert.ok(lens.projectionMatrix.elements[0] < 1 / Math.sqrt(3))
+      previews.push(lens.getWorldDirection(new T.Vector3()))
+    },
+  }, scene, eye, [water], true)
+  assert.equal(previews.length, 3)
+  for (let i = 0; i < 360; i++) {
+    const angle = i * Math.PI / 180, direction = new T.Vector3(Math.sin(angle), 0, Math.cos(angle))
+    assert.ok(previews.some(forward => forward.dot(direction) >= .5))
+  }
+  assert.deepEqual(viewport, original)
+  assert.ok(water.visible && eye.visible && eye.quaternion.equals(orientation))
+})

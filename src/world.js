@@ -945,7 +945,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       firstTurn = false
       if (mode === 'walk' && !indoors && !at) {
         // Exercise the wet surfaces and storm sky as well as the rain
-        // particles in the two small loading views. Keep the player's
+        // particles in the small loading views. Keep the player's
         // weather, shelter map and simulation untouched.
         const storm = Object.create(state, { weather: { value: 'thunderstorm' } })
         try {

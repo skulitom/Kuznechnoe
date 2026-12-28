@@ -654,9 +654,8 @@ export function drawPart(renderer, scene, camera, part, target, basic) {
   }
 }
 
-// The back of the opening street can have materials whose first real
-// pixels are still expensive after a one-triangle draw. Make one small
-// picture facing the other way while the loading screen is still up.
+// A street can have materials whose first real pixels are still expensive
+// after a one-triangle draw. Sample them while the loading screen is up.
 export function drawBehind(renderer, scene, camera, mirrors, bothSides = false) {
   const behind = new PerspectiveCamera(92, 2.5, camera.near, camera.far)
   behind.layers.mask = camera.layers.mask
@@ -676,6 +675,12 @@ export function drawBehind(renderer, scene, camera, mirrors, bothSides = false) 
       behind.rotation.y += 2 * Math.PI / 3
     }
     renderer.render(scene, behind)
+    // A portrait view sees only a narrow strip in front. The first steps
+    // can uncover new road surfaces between that strip and the side views.
+    if (bothSides && camera.aspect < 1) {
+      behind.rotation.y += 2 * Math.PI / 3
+      renderer.render(scene, behind)
+    }
   } finally {
     renderer.setViewport(viewport)
     for (const object of hide) object.visible = true
