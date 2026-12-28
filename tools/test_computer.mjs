@@ -217,6 +217,85 @@ test('saving a still-open document after emptying the bin cannot replace a newer
   }
 })
 
+test('study computers in two tabs preserve unrelated work, scores and both edits to one note', () => {
+  let raw = null
+  const open = () => fileStore(() => ({ getItem: () => raw, setItem: (_, value) => { raw = value } }))
+  const a = open()
+  const note = { kind: 'text', name: 'Directions', data: 'Station' }
+  const { id } = a.save(note).file
+  const b = open()
+  const before = b.find(id)
+  a.save({ ...note, id, data: 'Left' })
+  const picture = a.save({ kind: 'picture', name: 'Lake', data: 'data:image/png;base64,AA==' }).file
+  a.background = picture.id
+  a.record('easy', 13)
+  const other = b.save({ ...note, name: 'Ticket' }).file
+  assert.notEqual(other.id, picture.id)
+  assert.equal(b.record('easy', 25), false)
+  const copy = b.save({ ...note, id, original: before.data, data: 'Right' }).file
+  assert.notEqual(copy.id, id)
+  assert.notEqual(copy.name, note.name)
+  b.save({ ...copy, original: copy.data, data: 'Far right' })
+  a.bin(other.id)
+  b.restore(other.id)
+  const c = open()
+  assert.equal(c.find(id).data, 'Left')
+  assert.equal(c.find(copy.id).data, 'Far right')
+  assert.equal(c.find(other.id).binned, undefined)
+  assert.equal(c.background, picture.data)
+  assert.equal(c.best('easy'), 13)
+  assert.equal(c.list().length, 6)
+})
+
+test('a failed read never lets the starter documents overwrite the real ones', () => {
+  let raw = null, denied = false
+  const open = () => fileStore(() => ({
+    getItem() {
+      if (denied) throw new Error('temporarily unavailable')
+      return raw
+    },
+    setItem: (_, value) => { raw = value },
+  }))
+  const note = { kind: 'text', name: 'Paper', data: 'Do not lose' }
+  const { id } = open().save(note).file
+  const saved = raw
+  denied = true
+  const a = open(), b = open()
+  assert.ok(a.save(note).unavailable)
+  a.record('easy', 10)
+  a.bin(1)
+  a.empty()
+  assert.equal(raw, saved)
+  denied = false
+  assert.ok(a.record('easy', 20))
+  const other = b.save({ ...note, data: 'Another' }).file
+  assert.equal(open().find(id).data, note.data)
+  assert.equal(open().find(other.id).data, 'Another')
+  assert.equal(open().best('easy'), 20)
+})
+
+test('emptying a full bin frees space without deleting another tab’s unseen files', () => {
+  let raw = null, limit = Infinity
+  const open = () => fileStore(() => ({
+    getItem: () => raw,
+    setItem(_, value) {
+      if (value.length > limit) throw new Error('quota')
+      raw = value
+    },
+  }))
+  const a = open()
+  const { id } = a.save({ kind: 'text', name: 'Bulky', data: '0'.repeat(5000) }).file
+  limit = raw.length
+  a.bin(id)
+  a.empty()
+  assert.equal(open().find(id), undefined)
+  a.bin(1)
+  const b = open()
+  b.bin(2)
+  a.empty()
+  assert.deepEqual(open().list(true).map(f => f.id), [2])
+})
+
 test('the computer has its sounds', () => {
   for (const kind of ['welcome', 'goodbye', 'notice']) assert.ok(forageSounds.includes(kind))
 })

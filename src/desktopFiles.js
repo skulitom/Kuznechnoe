@@ -19,19 +19,32 @@ export const tidyName = name => name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').t
 
 export function fileStore(storage = () => localStorage) {
   const key = ownKey('computer.v1').replace('tuesday.v2.', 'tuesday.')
-  let files, best = {}, background = null, issued = 2
-  try {
-    const saved = JSON.parse(storage().getItem(key))
-    files = saved.files.filter(sound).slice(0, most)
-    issued = Math.max(issued, Number.isSafeInteger(saved.issued) ? saved.issued : 0, ...files.map(f => f.id))
-    best = Object.fromEntries(Object.entries(saved.best ?? {}).filter(([, v]) => Number.isInteger(v) && v > 0))
-    background = Number.isInteger(saved.background) ? saved.background : null
-  } catch {
-    files = starters()
+  let files = starters(), best = {}, background = null, issued = 2, stored = null
+  // The computer also writes when a game finishes. A second tab may have
+  // saved a drawing since we booted, or the first read may have failed.
+  function read() {
+    let raw
+    try {
+      raw = storage().getItem(key)
+    } catch {
+      return false
+    }
+    if (raw === stored) return true
+    let saved
+    try { saved = JSON.parse(raw) } catch { /* a broken save starts fresh */ }
+    files = Array.isArray(saved?.files) ? saved.files.filter(sound).slice(0, most) : starters()
+    issued = Math.max(issued, Number.isSafeInteger(saved?.issued) ? saved.issued : 0, ...files.map(f => f.id))
+    best = Object.fromEntries(Object.entries(saved?.best ?? {}).filter(([, v]) => Number.isInteger(v) && v > 0))
+    background = Number.isInteger(saved?.background) ? saved.background : null
+    stored = raw
+    return true
   }
+  read()
   function keep() {
     try {
-      storage().setItem(key, JSON.stringify({ files, best, background, issued }))
+      const raw = JSON.stringify({ files, best, background, issued })
+      storage().setItem(key, raw)
+      stored = raw
       return true
     } catch {
       return false // Full, or not allowed. The files last until the page closes.
@@ -49,10 +62,17 @@ export function fileStore(storage = () => localStorage) {
     find,
     list: (binned = false) => files.filter(f => !!f.binned === binned).sort((a, b) => a.name.localeCompare(b.name)),
     // Returns the file, or a reason why it could not be saved.
-    save({ id, kind, name, data }) {
+    save({ id, kind, name, data, original }) {
       if (kind === 'text' && data.length > longest) return { full: true }
+      if (!read()) return { unavailable: true }
       const candidate = find(id)
-      const old = candidate?.kind === kind ? candidate : null
+      // Don't overwrite an edit made in a different window since opening.
+      const conflict = candidate && original !== undefined && candidate.data !== original && candidate.data !== data
+      if (conflict) {
+        const suffix = tr(' (копия)', ' (copy)')
+        name = name.slice(0, 40 - suffix.length).trimEnd() + suffix
+      }
+      const old = !conflict && candidate?.kind === kind ? candidate : null
       const before = old && { ...old }
       if (!old && files.length >= most) return { full: true }
       const file = old ?? { id: nextId(), kind }
@@ -65,28 +85,33 @@ export function fileStore(storage = () => localStorage) {
       return { full: true }
     },
     bin(id) {
+      if (!read()) return
       const file = find(id)
       if (file) file.binned = true
       if (background === id) background = null
       keep()
     },
     restore(id) {
+      if (!read()) return
       delete find(id)?.binned
       keep()
     },
-    empty() {
-      files = files.filter(f => !f.binned)
+    empty(binned = files.filter(f => f.binned)) {
+      if (!read()) return
+      const remove = new Set(binned.map(f => f.id))
+      files = files.filter(f => !f.binned || !remove.has(f.id))
       keep()
     },
     get background() { return find(background)?.data ?? null },
     get pictured() { return background },
     set background(id) {
+      if (!read()) return
       background = id
       keep()
     },
     best: level => best[level],
     record(level, seconds) {
-      if (best[level] <= seconds) return false
+      if (!read() || best[level] <= seconds) return false
       best[level] = seconds
       keep()
       return true

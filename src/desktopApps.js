@@ -19,7 +19,11 @@ export function software(os) {
       name = name && tidyName(name)
       if (!name) return
     }
-    const saved = files.save({ id: rename ? undefined : file?.id, kind, name, data })
+    const saved = files.save({ id: rename ? undefined : file?.id, kind, name, data, original: file?.data })
+    if (saved.unavailable) {
+      os.ask({ title: tr('Сохранить', 'Save'), icon: 'warn', text: tr('Не удаётся прочитать файлы. Попробуйте сохранить ещё раз.', 'Couldn’t read your files. Try saving again.') })
+      return
+    }
     if (saved.full) {
       os.ask({ title: tr('Сохранить', 'Save'), icon: 'warn', text: tr('Не хватает места. Удалите старые файлы и очистите корзину.', 'There isn’t enough space. Delete old files and empty the bin.') })
       return
@@ -448,10 +452,10 @@ export function software(os) {
       if (old) os.backdrop()
       os.refresh()
     }
-    async function clean() {
+    async function clean(binned) {
       const sure = await os.ask({ title: places.bin.name, icon: 'warn', text: tr('Удалить всё из корзины насовсем?', 'Permanently delete everything in the bin?'), buttons: [['yes', tr('Да', 'Yes')], [null, tr('Нет', 'No')]] })
       if (sure !== 'yes') return
-      files.empty()
+      files.empty(binned)
       os.refresh()
     }
     const restore = file => {
@@ -475,6 +479,7 @@ export function software(os) {
     }
     function show() {
       const { name, icon } = places[at], binned = files.list(true)
+      const documents = at === 'docs' ? files.list() : []
       w.rename(name)
       address.replaceChildren(image(icon, 16), make('span', '', name))
       back.disabled = !trail.length
@@ -484,16 +489,20 @@ export function software(os) {
         computer: () => [folder('docs'), folder('disk'), os.tile('floppy', tr('Дискета 3,5 (A:)', '3½ Floppy (A:)'), () => empty('a')), os.tile('disc', tr('Дисковод (D:)', 'CD Drive (D:)'), () => empty('d'))],
         disk: () => [folder('docs'), folder('games'), os.tile('folder', tr('Система', 'System'), () => os.ask({ title: tr('Система', 'System'), icon: 'warn', text: tr('Эти файлы нужны компьютеру. Лучше их не трогать.', 'The computer needs these files. Better leave them alone.') }))],
         games: () => ['notepad', 'paint', 'calc', 'mines', ...oldNames].map(key => os.tile(key, programs[key].name, programs[key].start)),
-        docs: () => files.list().map(file => fileTile(file, () => os.openFile(file), [
+        docs: () => documents.map(file => fileTile(file, () => os.openFile(file), [
           [tr('Открыть', 'Open'), () => os.openFile(file)], null, [tr('Удалить', 'Delete'), () => drop(file)]])),
         bin: () => binned.map(file => fileTile(file, () => restore(file), [[tr('Восстановить', 'Restore'), () => restore(file)]])),
       }
       const tiles = list[at]()
       grid.replaceChildren(...tiles)
       if (!tiles.length) grid.append(make('p', '', at === 'bin' ? tr('Корзина пуста.', 'The bin is empty.') : tr('Здесь пока ничего нет.', 'Nothing here yet.')))
-      const chosen = () => files.list().find((_, i) => grid.children[i]?.classList.contains('picked'))
+      const chosen = () => documents.find((_, i) => grid.children[i]?.classList.contains('picked'))
+      grid.onkeydown = e => {
+        const file = e.key === 'Delete' && documents[[...grid.children].indexOf(document.activeElement)]
+        if (file) drop(file)
+      }
       const jobs = at === 'bin'
-        ? [link('binFull', tr('Очистить корзину', 'Empty the bin'), clean), link('restart', tr('Восстановить всё', 'Restore everything'), () => {
+        ? [link('binFull', tr('Очистить корзину', 'Empty the bin'), () => clean(binned)), link('restart', tr('Восстановить всё', 'Restore everything'), () => {
           for (const file of binned) files.restore(file.id)
           os.refresh()
         })]
@@ -518,10 +527,6 @@ export function software(os) {
       show()
     }
     up.onclick = () => move(places[at].up)
-    grid.onkeydown = e => {
-      const file = e.key === 'Delete' && at === 'docs' && files.list()[[...grid.children].indexOf(document.activeElement)]
-      if (file) drop(file)
-    }
     grid.onclick = e => e.target === grid && grid.querySelector('.picked')?.classList.remove('picked')
     row.append(back, up, address)
     split.append(side, grid)
