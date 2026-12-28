@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { play } from '../src/gameMode.js'
 import { quickItems } from '../src/items.js'
 import { pocket } from '../src/pocket.js'
-import { inventoryDrag, inventoryGrid, menuPosition, inspectionTarget, nextCell } from '../src/inventoryGrid.js'
+import { inventoryDrag, inventoryGrid, menuPosition, inspectionTarget, nextCell, sizeCards } from '../src/inventoryGrid.js'
 import { gearCells } from '../src/pocketMirror.js'
 import { changeWear, space } from '../src/lostPlan.js'
 
@@ -227,6 +227,43 @@ test('actions open on the roomier side of the cell and fit against the screen ed
   assert.deepEqual(menuPosition(800, 500, card, right), { left: 371, top: 232 })
   assert.deepEqual(menuPosition(336, 276, card, left), { left: 8, top: 8 })
   assert.deepEqual(menuPosition(800, 500, card, null), { left: 240, top: 120 })
+})
+
+test('keyboard focus brings an action on the next card page into view, even after resizing', () => {
+  const events = new Set()
+  const nav = { dataset: {}, firstElementChild: {}, lastElementChild: {}, children: [{}, {}] }
+  const flow = {
+    style: {}, offsetWidth: 294, scrollWidth: 604, ownerDocument: {},
+    addEventListener(key, handler) { if (key === 'focusin') events.add(handler) },
+    removeEventListener(key, handler) { if (key === 'focusin') events.delete(handler) },
+    contains(target) { return !!target },
+    getBoundingClientRect() { return { left: 116 + (parseFloat(this.style.translate) || 0) } },
+  }
+  const card = { firstElementChild: flow, parentNode: { querySelector: () => nav } }
+  const measure = () => sizeCards({ querySelectorAll: () => [card] })
+  const focus = column => {
+    const target = { getBoundingClientRect: () => ({ left: flow.getBoundingClientRect().left + column * (flow.offsetWidth + 16) + 2 }) }
+    flow.ownerDocument.activeElement = target
+    for (const handle of events) handle({ target })
+  }
+  measure()
+  focus(1)
+  assert.equal(flow.style.translate, '-310px')
+  flow.offsetWidth = 255
+  flow.scrollWidth = 797
+  measure()
+  assert.equal(events.size, 1)
+  assert.equal(flow.style.translate, '-271px')
+  focus(2)
+  assert.equal(flow.style.translate, '-542px')
+  assert.ok(nav.lastElementChild.disabled)
+  focus(0)
+  assert.equal(flow.style.translate, '0px')
+  flow.scrollWidth = 255
+  measure()
+  assert.equal(events.size, 0)
+  assert.equal(flow.style.translate, '')
+  assert.ok(nav.hidden)
 })
 
 test('plain clicks skip drag hit testing and an unchanged target stays highlighted', t => {

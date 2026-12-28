@@ -1,3 +1,4 @@
+import { tr } from './language.js'
 import { slotKeys } from './pocket.js'
 
 // Keep empty destinations. Items exempt from the weight limit still need
@@ -88,6 +89,17 @@ export function inventoryDrag(root, drop) {
   }
 }
 
+// Chromium dispatches focusin but assigning element.onfocusin has no
+// effect. Replace the listener with the new column sizes on each reflow.
+const pageFocus = new WeakMap()
+function followFocus(flow, listener) {
+  const previous = pageFocus.get(flow)
+  if (previous) flow.removeEventListener('focusin', previous)
+  if (!listener) return pageFocus.delete(flow)
+  flow.addEventListener('focusin', listener)
+  pageFocus.set(flow, listener)
+}
+
 // Notes and stacked items can be longer than a phone screen. Page whole
 // controls across columns, without moving the slots or scrolling the dialog.
 export function sizeCards(root) {
@@ -101,13 +113,14 @@ export function sizeCards(root) {
     const width = column + 16
     if (flow.scrollWidth <= column + 2) {
       flow.style.translate = ''
-      flow.onfocusin = null
+      followFocus(flow)
       continue
     }
     if (!nav) {
       nav = document.createElement('div')
       nav.className = 'cardNav'
-      nav.innerHTML = '<button>‹</button><span></span><button>›</button>'
+      nav.innerHTML = `<button aria-label="${tr('Назад', 'Previous page')}">‹</button><span></span>
+        <button aria-label="${tr('Дальше', 'Next page')}">›</button>`
       pane.append(nav)
     }
     nav.hidden = false
@@ -123,8 +136,10 @@ export function sizeCards(root) {
     nav.onclick = e => {
       if (e.target.matches('button')) select(+nav.dataset.page + (e.target === nav.firstElementChild ? -1 : 1))
     }
-    flow.onfocusin = e => select(Math.floor((e.target.getBoundingClientRect().left - flow.getBoundingClientRect().left) / width))
-    select(+nav.dataset.page || 0)
+    const pageOf = target => Math.floor((target.getBoundingClientRect().left - flow.getBoundingClientRect().left) / width)
+    followFocus(flow, e => select(pageOf(e.target)))
+    const focused = flow.ownerDocument.activeElement
+    select(flow.contains(focused) ? pageOf(focused) : +nav.dataset.page || 0)
   }
 }
 
@@ -153,7 +168,7 @@ export function placeMenu(menu, anchor) {
   if (!menu.querySelector('.stackPicker') && flow.offsetHeight > flow.parentNode.clientHeight) menu.classList.add('paged')
   else if (nav) {
     flow.style.translate = ''
-    flow.onfocusin = null
+    followFocus(flow)
   }
   const { left, top } = menuPosition(area.width, area.height, menu.getBoundingClientRect(), cell)
   menu.style.left = left + 'px'

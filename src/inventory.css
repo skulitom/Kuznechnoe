@@ -1359,6 +1359,22 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
   background: #14363f;
 }
 .itemMenu:has(> [data-move-slot]) :is(.stackTitle, .paperHeading, .item .entry) { padding-right: 70px }
+/* Later pages can begin with a live control such as the last socket.
+   Keep the two fixed buttons beside the page arrows, clear of every page. */
+.itemMenu.paged > .cardNav:not([hidden]) {
+  order: -1;
+  margin-inline: 38px;
+  min-height: 32px;
+  gap: 6px;
+  white-space: nowrap;
+}
+.phone .itemMenu.paged:has(> .cardNav:not([hidden])) > :is(.closeActions, [data-move-slot]) {
+  top: 10px;
+}
+.phone .itemMenu.paged:has(> .cardNav:not([hidden])) > [data-move-slot] {
+  left: 6px;
+  right: auto;
+}
 .inventoryBag .packMeter[hidden] { display: none }
 .phone .moveMeter {
   display: flex;
