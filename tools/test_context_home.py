@@ -25,16 +25,47 @@ def choose(p):
     return p.locator('.walkOptions')
 
 
+def hold_touch(p):
+    p.locator('#shopDoor > small:visible').wait_for()
+    rect = p.locator('#shopDoor > span').bounding_box()
+    point = {'x': rect['x'] + rect['width'] / 2, 'y': rect['y'] + rect['height'] / 2}
+    finger = p.context.new_cdp_session(p)
+
+    def touch(event, *points):
+        finger.send('Input.dispatchTouchEvent', {'type': event, 'touchPoints': list(points)})
+
+    try:
+        touch('touchStart', point)
+        touch('touchMove', {'x': point['x'], 'y': point['y'] - 100})
+        p.wait_for_timeout(350)
+        touch('touchEnd')
+        assert not p.locator('.walkOptions').is_visible()
+        touch('touchStart', point)
+        p.wait_for_selector('.walkOptions')
+        touch('touchEnd')
+    finally:
+        finger.detach()
+    assert p.locator('.walkOptions').is_visible()
+    assert state(p)['water']['sink'] and not state(p)['flask']
+
+
 def choose_on_pad(p):
     def button(index, pressed):
         p.evaluate('([i, pressed]) => window.testPad.buttons[i].pressed = pressed', [index, pressed])
         p.evaluate("()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))")
 
-    p.locator('#shopDoor > small:visible').wait_for()
-    button(2, True)
-    p.wait_for_selector('.walkOptions[data-device=pad]')
-    button(2, False)
-    assert state(p)['phone']['food']['thermos'] == 2
+    def hold():
+        p.locator('#shopDoor > small:visible').wait_for()
+        button(2, True)
+        p.wait_for_selector('.walkOptions[data-device=pad]')
+        button(2, False)
+        assert state(p)['phone']['food']['thermos'] == 2
+
+    hold()
+    button(1, True)
+    button(1, False)
+    p.wait_for_selector('.walkOptions', state='hidden')
+    hold()
     for key in [13, 0]:
         button(key, True)
         button(key, False)
@@ -50,16 +81,21 @@ def exercise(p):
     until(p, "s.phone.held==='alenka'")
     take(p, 'turn on the tap')
     if '--touch' in sys.argv:
-        p.locator('#shopDoor > small:visible').tap()
-        p.wait_for_selector('.walkOptions')
+        hold_touch(p)
         p.locator('#dismiss').tap()
     else:
         choose(p)
         p.keyboard.press('Escape')
     until(p, '!s.flask')
-    take(p, 'fill flask')
+    if '--touch' in sys.argv:
+        p.locator('#shopDoor > span').filter(has_text='Fill flask').tap()
+    else:
+        take(p, 'fill flask')
     until(p, 's.flask?.left===2')
-    take(p, 'turn off the tap')
+    if '--touch' in sys.argv:
+        p.locator('#shopDoor > span').filter(has_text='Turn off the tap').tap()
+    else:
+        take(p, 'turn off the tap')
     until(p, "s.phone.held==='alenka' && !s.water.sink")
     print('Tap, cancel, fill and shut off the water.', flush=True)
     at(p, approach, kettle)

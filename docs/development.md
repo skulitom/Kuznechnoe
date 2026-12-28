@@ -47,6 +47,21 @@ Start with the feature module when changing a single rule.
 | Quarry blasts | [quarry.js](../src/quarry.js) schedules the event and calculates the tremor. [quarryAudio.js](../src/quarryAudio.js) generates the sound. | `npm test -- quarry` |
 | A walk with friends | [together.js](../src/together.js) connects the page to [walkParty.js](../src/walkParty.js) for messages and [walkPeer.js](../src/walkPeer.js) for connections. See [Together](together.md). | `npm test -- together rejoin friends_page` |
 
+## Trace an action on a walk
+
+1. Find the target in `providers` in [main.js](../src/main.js). Offer alternatives for that same target with [choices](../src/offers.js). The first entry sets the aim priority and the short press. Put an explicitly held item first when it fits. Check stock, loans and reservations without changing the bag.
+2. Give each option an `intent` and a stable `subject`. Reuse the same label and picture in `actionLabel` and the [hold menu](../src/walkChoices.js). On selection, `interact` asks the provider again. A different target, departed friend or missing supply should cancel the action.
+3. If the action needs the tool in hand, borrow it with `putInHand` and return it with `releasePocketItem`. [handHistory](../src/items.js) keeps both Q selections. For a direct transfer, spend only the chosen portion and leave the hand alone.
+
+Start with `npm test -- offers stack_input hand_history` and the affected feature suites. Follow the [browser safeguards](../AGENTS.md) for an in-game check. For example, run `python tools/test_context_home.py http://127.0.0.1:5177/ --touch` or replace `--touch` with `--pad`.
+
+| Interaction | Browser checks |
+| --- | --- |
+| Outdoors | [Rope](../tools/test_context_rope.py), [fishing](../tools/test_context_fishing.py), [campfire](../tools/test_context_fire.py), [animals](../tools/test_context_animals.py), [winter](../tools/test_context_winter.py) |
+| At home and in town | [Kitchen](../tools/test_context_home.py), [Grandma](../tools/test_context_grandma.py), [grocer](../tools/test_context_grocer.py), [Stepan](../tools/test_context_picker.py), [bins](../tools/test_context_bins.py), [carton](../tools/test_home_carton.py) with `--letter` |
+| Equipment and care | [Leaf](../tools/test_context_leaf.py), [footwear and workbenches](../tools/test_field_kit.py) with `--context`, [cassette player](../tools/test_fitting.py) with `--alone` |
+| Two players | [Recorder](../tools/test_crew_survey_step.py) and [cassette player](../tools/test_fitting.py) with `--friends`, [snowman](../tools/test_together.py) with `--snowman` |
+
 ## Trace a world download
 
 Start at `createWorld` in [world.js](../src/world.js). [worldAssets.js](../src/worldAssets.js) starts downloads together and gives materials texture handles immediately. Follow the first piece of code that needs actual pixels or data.
