@@ -7,7 +7,7 @@ import { flatDepth, flatStep, openings, rooms, windowSpans } from '../src/flatPl
 import { flatSight } from '../src/flatSight.js'
 import { exteriorScenery, ridgeCulling } from '../src/ridgeCulling.js'
 import { cullByBox } from '../src/spatialBatches.js'
-import { halfWidth, rise, stairBay, stairPoint } from '../src/stairPlan.js'
+import { halfWidth, rise, stairBay, stairLights, stairPoint } from '../src/stairPlan.js'
 import { stairwell } from '../src/stairwell.js'
 import { skipStill } from '../src/stillScene.js'
 
@@ -20,7 +20,10 @@ const camera = () => new T.PerspectiveCamera(73, 16 / 9, .12, 4300)
 function wallBoxes() {
   const scene = new T.Scene(), update = stairwell(scene, () => new T.Texture())
   update(point(4.75, 4.9), { season: 3, timeOfDay: 'night' }, 0)
-  const walls = update.furnish.at.wallBoxes
+  return squareBoxes(update.furnish.at.wallBoxes)
+}
+
+function squareBoxes(walls) {
   // Keep just the square-on boxes, in the coordinates of the actual model.
   const matrix = new T.Matrix4(), boxes = []
   walls.geometry.computeBoundingBox()
@@ -72,6 +75,64 @@ test('the hall keeps the entrance and every window through both ends of the walk
     const plaster = point(u + 100, d)
     assert.ok(flat.hidden(new T.Box3(plaster, plaster)))
     assert.ok(!flat.hidden(new T.Box3(point(u + 1, d), point(u + 1, d))))
+  }
+})
+
+const onStairs = (u, d, h) => point(u - halfWidth, d - flatDepth, h - flatStep * rise)
+
+test('the stairs keep the courtyard, all nine windows and the open door from the landing', () => {
+  const lens = camera(), flat = flatSight()
+  lens.position.copy(onStairs(-.7, 5.59, flatStep * rise + 1.61))
+  assert.ok(flat.update(lens.position, lens))
+  lens.lookAt(onStairs(-halfWidth, 5.59, flatStep * rise + 1.61))
+  lens.updateMatrixWorld()
+  assert.ok(flat.closed(lens))
+  for (const target of [
+    point(0, -.5), point(0, .5), onStairs(1.24, .07, 1),
+    ...stairLights.flatMap(({ half, low, high }) => [onStairs(-half, .1, low), onStairs(half, .1, high)]),
+  ]) {
+    lens.lookAt(target)
+    lens.updateMatrixWorld()
+    assert.ok(!flat.closed(lens))
+    const beyond = lens.position.clone().lerp(target, 100)
+    assert.ok(!flat.hidden(new T.Box3(beyond, beyond)))
+  }
+  for (const edge of [onStairs(halfWidth - .1, 4, 3), onStairs(.7, .2, 1), onStairs(0, 5, 15.65)]) {
+    flat.update(edge, lens)
+    assert.ok(!flat.active)
+  }
+})
+
+test('every view rejected on a flight or landing hits actual stair concrete or plaster', () => {
+  const scene = new T.Scene(), update = stairwell(scene, () => new T.Texture())
+  scene.updateMatrixWorld(true)
+  const hall = update.furnish.at.parent
+  const boxes = squareBoxes(hall.children.find(o => o.geometry?.type === 'BoxGeometry'))
+  const plaster = hall.children.find(o => o.geometry?.type === 'BufferGeometry')
+  const lens = camera(), flat = flatSight(), caster = new T.Raycaster(), ray = new T.Ray()
+  for (const [u, d, h] of [[.7, 1, 1.6], [.8, 3, 2.2], [-1.04, 5.83, 1.21], [-.5, 5.6, 6], [-.8, 3, 12.5]]) {
+    flat.update(onStairs(u, d, h), lens)
+    assert.ok(flat.active)
+    const x = u + .079, depth = d - .086
+    lens.position.copy(onStairs(x, depth, h))
+    assert.ok(!flat.update(lens.position, lens), 'reuse while stepping round the corner')
+    let hidden = 0
+    for (let i = 0; i < 180; i++) {
+      const dx = Math.cos(i * Math.PI / 90), dd = Math.sin(i * Math.PI / 90)
+      const far = onStairs(x + dx * 100, depth + dd * 100, h)
+      lens.lookAt(far)
+      lens.updateMatrixWorld()
+      if (!flat.hidden(new T.Box3(far, far)) && !flat.closed(lens)) continue
+      hidden++
+      for (const pitch of [-.6, 0, .6]) {
+        ray.origin.set(x, h, -depth)
+        ray.direction.set(dx, pitch, -dd).normalize()
+        if (boxes.some(box => ray.intersectsBox(box))) continue
+        caster.set(lens.position, ray.direction.clone().transformDirection(hall.matrixWorld))
+        assert.ok(caster.intersectObject(plaster).length, `unobstructed from ${u},${d},${h} at ${i}`)
+      }
+    }
+    assert.ok(hidden > 20)
   }
 })
 

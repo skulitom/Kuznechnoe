@@ -1,6 +1,6 @@
 import { Box3, Frustum, Matrix4, Vector3 } from 'three'
 import { flatDepth, flatEntry, flatHeight, flatStep, openings, roomAt, rooms, windowSpans } from './flatPlan.js'
-import { halfWidth, rise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
+import { back as stairBack, ceiling, halfWidth, pitch, rise, stairBay, stairLocal, stairPoint } from './stairPlan.js'
 
 const floor = stairBay.sill + flatStep * rise
 const c = Math.cos(stairBay.angle), s = Math.sin(stairBay.angle)
@@ -9,12 +9,12 @@ const across = [c, s], back = [s, -c]
 const stride = .12, margin = stride + .08
 
 // Treat every door and window as open from floor to ceiling.
-function framed({ vertical, at, a, b }) {
+function framed({ vertical, at, a, b, bottom = floor, top = floor + flatHeight }) {
   const box = new Box3()
   for (const edge of [a, b]) {
     const [x, z] = stairPoint(halfWidth + (vertical ? at : edge), -flatDepth - (vertical ? edge : at))
-    box.expandByPoint(new Vector3(x, floor, z))
-    box.expandByPoint(new Vector3(x, floor + flatHeight, z))
+    box.expandByPoint(new Vector3(x, bottom, z))
+    box.expandByPoint(new Vector3(x, top, z))
   }
   return { vertical, at, a, b, box: box.expandByScalar(.08) }
 }
@@ -36,7 +36,18 @@ function exits(name) {
 const gaps = Object.fromEntries(['living', 'nyusha', 'balcony', 'cactus', 'kitchen', 'computer', 'bath', 'toilet', 'passage'].map(name => [name, exits(name)]))
 // The hall opens into an irregular foyer. Ignore the internal partitions
 // there and keep every view out of the flat, including the stairwell.
-gaps.hall = [...Object.values(windows), framed(openings.find(o => o.vertical && o.at === flatEntry.x))]
+const entrance = framed(openings.find(o => o.vertical && o.at === flatEntry.x))
+gaps.hall = [...Object.values(windows), entrance]
+// Keep the entire courtyard face of the stairs open, including the
+// front door and all nine windows. Below the first landing the plaster
+// stops short, so also allow for both narrow rear corner joints.
+const bottom = stairBay.sill, stairs = [-2 * halfWidth, .18 - flatDepth, 0, stairBack - flatDepth]
+gaps.stairs = [
+  entrance,
+  framed({ vertical: false, at: stairs[1], a: stairs[0], b: stairs[2], bottom, top: bottom + ceiling }),
+  ...[stairs[0], stairs[2]].map(edge =>
+    framed({ vertical: false, at: stairs[3], a: edge, b: edge, bottom, top: bottom + pitch / 2 })),
+]
 // Only the outer walls must clear the near plane for this test. The
 // study is set back a little from the kitchen on the courtyard side.
 const shell = [flatEntry.x, rooms.computer[1], rooms.hall[2], rooms.balcony[3]]
@@ -75,13 +86,15 @@ export function flatSight() {
   function update(eye, camera) {
     const here = camera?.isPerspectiveCamera && stairLocal(eye.x, eye.z)
     if (here) {
-      const u = here[0] - halfWidth, d = -here[1] - flatDepth, y = eye.y - floor
-      const name = roomAt(u, d)
+      const u = here[0] - halfWidth, d = -here[1] - flatDepth
+      const name = roomAt(u, d) ?? 'stairs'
       if (gaps[name]) {
         // A wall cut by the near plane cannot be trusted.
-        const [l, a, r, b] = name === 'hall' ? shell : rooms[name], lens = camera.projectionMatrix.elements
+        const shaft = name === 'stairs', y = eye.y - (shaft ? bottom : floor)
+        const [l, a, r, b] = shaft ? stairs : name === 'hall' ? shell : rooms[name]
+        const lens = camera.projectionMatrix.elements
         const near = camera.near * Math.hypot(1, (1 + Math.abs(lens[8])) / lens[0], (1 + Math.abs(lens[9])) / lens[5])
-        if (Math.min(u - l, r - u, d - a, b - d, y, flatHeight - y) > near + margin) {
+        if (Math.min(u - l, r - u, d - a, b - d, y, (shaft ? ceiling : flatHeight) - y) > near + margin) {
           if (room === name && Math.hypot(eye.x - x, eye.z - z) <= stride) return false
           room = name
           x = eye.x
