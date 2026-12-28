@@ -1,4 +1,5 @@
 import { addKitchenArt } from './kitchenArt.js'
+import { addGroceries, addPlaythings, addSnacks, addTreats } from './groceryArt.js'
 import { cassettes } from './tapeList.js'
 
 // Opaque enamel, paper labels and a little light from the upper left.
@@ -96,7 +97,7 @@ for (const { id, shell, color } of cassettes) {
     shape(steel, 'M12 36 15 31H35L38 36Z') + dot(18, 34, 1, ink) + dot(32, 34, 1, ink)))
 }
 
-add('thermos flask-tea', turn(14, box(14, 5, 20, 37, 5, steel) + box(13, 13, 22, 26, 4, pine) +
+add('thermos', turn(14, box(14, 5, 20, 37, 5, steel) + box(13, 13, 22, 26, 4, pine) +
   box(14, 3, 20, 10, 3, '#a3aea9') + paint('#dce8d8', 'M16 5H27V12H16Z') +
   line(mint, 'M18 16V36', 3.5) + line(ivory, 'M16 7V10M18 17V22M18 40H25') +
   shape(ivory, 'M25 17 32 26 25 35 18 26Z') + paint(red, 'M25 20 29 27H26L25 31 24 27H21Z')))
@@ -168,24 +169,24 @@ add('ryzhik', turn(-8, stem +
   line('#ad4d21', 'M9 14C10 4 46 8 38 16C31 24 9 22 9 14ZM17 14Q25 9 31 14Q23 19 17 14Z', 2) +
   line('#ffd580', 'M9 20Q20 27 36 22', 2)))
 
-add('semerenko aport', turn(8, shape('#9ac249', 'M24 14C2 2 2 30 13 40Q19 46 24 42C43 48 51 3 24 14Z') +
+add('semerenko', turn(8, shape('#9ac249', 'M24 14C2 2 2 30 13 40Q19 46 24 42C43 48 51 3 24 14Z') +
   paint('#68973a', 'M39 17Q43 37 28 42L18 39Q33 39 39 17') +
   line(light, 'M12 23Q12 16 17 16', 3) + line('#73503b', 'M24 17 22 5', 3) +
   shape(pine, 'M24 12Q35 13 38 4Q27 3 24 12Z')))
-add('pirozhok bulochka nareznoy sloyka kalitka cheburek', turn(-28,
+add('nareznoy', turn(-28,
   shape('#dc8134', 'M3 25C2 8 44 5 45 23C46 41 3 41 3 25Z', '#75412d') +
   paint('#f7b550', 'M4 24Q8 11 27 12Q41 13 42 21C39 30 9 35 4 24Z') +
   line('#9e552f', 'M13 16 17 23M22 14 26 21M31 14 35 20', 3) +
   line('#ffe998', 'M10 18 13 23M19 15 22 21M28 14 31 19', 2.5)))
-add('lasunka stakan sovcup kopeek', turn(15,
+add('stakan', turn(15,
   shape('#e6a953', 'M11 18H37L32 43H17Z') + line('#935733', 'M16 20 32 37M14 30 24 41M25 21 34 30M33 23 18 37M25 21 16 29M33 32 24 42') +
   shape(ivory, 'M9 21Q6 17 11 14C10 1 35 0 37 13Q44 22 35 23L29 22Q23 27 20 22Q14 25 9 21Z') +
   line(light, 'M13 14Q15 8 23 7', 3)))
-add('alenka babaev vdohnov mishka sever gematogen', turn(22,
+add('alenka', turn(22,
   box(12, 4, 24, 40, 2, '#843f30') + line('#d27a46', 'M15 8H33M15 16H33M20 6V18M28 6V18', 2) +
   shape(red, 'M10 15 19 19 35 13 37 43H11Z') + shape(ivory, 'M11 15 19 19 35 13 33 19 20 23Z') +
   dot(24, 31, 6, brass, ink) + paint('#a53b2f', 'M24 26 28 32 24 35 20 32Z')))
-add('barbaris korovka karakum klyuchik belochka rakovye shapochka kiskis', turn(-26,
+add('barbaris', turn(-26,
   shape(red, 'M4 13 16 20H33L44 13 42 22 45 31 32 28H16L4 34 6 24Z') +
   dot(24, 24, 12, '#eb6459', ink) + paint(ivory, 'M14 29Q25 27 26 13L32 16Q30 31 19 34Z') +
   line('#ffd085', 'M15 22 19 17', 2.5)))
@@ -250,8 +251,8 @@ add('rezistory', turn(35, repeat([16, 31], x => line(steel, `M${x} 2V46`, 2.4) +
 add('ferrit', turn(38, box(19, 2, 10, 44, 2, iron) + box(15, 14, 18, 21, 1, '#ac5434') +
   line(brass, 'M17 17H31M17 20H31M17 23H31M17 26H31M17 29H31M17 32H31', 2) + line(steel, 'M21 5V12')))
 
-for (const [ids, glass, soda] of [['buratino chernoburatino dushes kremsoda', '#af5e21', '#fdb43a'],
-  ['tarhun sayany', '#317945', '#8ac755'], ['baikal ochakovo nikola', '#62372e', '#935035']]) {
+for (const [ids, glass, soda] of [['buratino', '#af5e21', '#fdb43a'],
+  ['tarhun', '#317945', '#8ac755'], ['baikal', '#62372e', '#935035']]) {
   add(ids, turn(19, shape(glass, 'M19 5H29V12C29 17 35 17 35 24V40Q35 45 24 45Q13 45 13 40V24C13 17 19 17 19 12Z') +
     paint(soda, 'M17 39V22Q17 19 21 16H27Q31 19 31 22V39Q25 44 17 39Z') +
     box(17, 3, 14, 5, 1, red) + line(ivory, 'M20 5H25M21 10V14L17 20M17 36V39', 2) +
@@ -259,6 +260,10 @@ for (const [ids, glass, soda] of [['buratino chernoburatino dushes kremsoda', '#
     paint(red, 'M14 30 34 25V29L14 34Z') + dot(24, 29, 5, red) + dot(24, 29, 2.5, brass)))
 }
 
+addGroceries(add)
+addSnacks(add)
+addTreats(add)
+addPlaythings(add)
 addKitchenArt(add)
 
 export function bagArt(item) {

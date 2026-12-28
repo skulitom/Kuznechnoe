@@ -19,3 +19,14 @@ test('every kitchen input, dish and discarded container has safe reusable art', 
   const mushrooms = [...recipes.values()].find(recipe => recipe.dish === 'home-mushrooms').goods
   assert.equal(new Set(mushrooms.map(itemPicture)).size, mushrooms.length)
 })
+
+test('the complete pocket catalogue has safe, distinct pictures for full and empty items', () => {
+  const art = new Map()
+  for (const id of foodIds) {
+    const svg = itemPicture(id)
+    assert.match(svg, /^<svg [^>]*class="bagArt"/, id)
+    assert.doesNotMatch(svg, /undefined|NaN|<script|<image|\sid="/, id)
+    assert.ok(!art.has(svg), id + ' shares a drawing with ' + art.get(svg))
+    art.set(svg, id)
+  }
+})

@@ -1,0 +1,300 @@
+// Tiny labels are read at about 24 px on the belt. Keep the shop's colour
+// and one large ingredient, with different silhouettes for tins, bottles,
+// cartons, packets and food that is already out of its wrapper.
+import { range } from './marketRange.js'
+
+const ink = '#25353b', ivory = '#fff4d4', white = '#fffef1', shade = '#13293240'
+const red = '#de422e', green = '#46944d', gold = '#ffbd40', brown = '#80431f', blue = '#478bc9'
+const shape = (fill, d, stroke = ink) => `<path fill="${fill}" stroke="${stroke}" d="${d}"/>`
+const paint = (fill, d) => shape(fill, d, 'none')
+const line = (stroke, d, w = 2) => `<path stroke="${stroke}" fill="none" stroke-width="${w}" d="${d}"/>`
+const oval = (fill, x, y, a, b = a, stroke = 'none') => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${fill}" stroke="${stroke}"/>`
+const tilt = (angle, art) => `<g transform="rotate(${angle} 24 24)">${art}</g>`
+const place = (x, y, size, art) => `<g transform="translate(${x} ${y}) scale(${size})">${art}</g>`
+const fruit = c => oval(c, 0, 1, 7, 6, brown) + line(white, 'M-4 1Q-4-2-2-2') +
+  paint(green, 'M0-4Q-1-11 7-9Q6-4 0-4')
+const fish = shape('#80bdcb', 'M-9-5-4-2Q3-9 10 0Q3 8-4 2L-9 5Z') + oval(ink, 5, -1, 1.2)
+const grain = oval(gold, -2, -3, 5.5, 3.5, brown) + oval('#ffe692', 2, 3, 5.5, 3.5, brown)
+const badges = {
+  apple: fruit('#fe5344'), green: fruit('#9bc247'), peach: fruit('#ff9c55'),
+  cherry: line(green, 'M-5 2 0-8 5 2') + oval('#dd2040', -4, 3, 4, 4, brown) + oval('#fc4963', 4, 2, 4, 4, brown),
+  tomato: oval('#ef4536', 0, 1, 7, 6, brown) + paint(green, 'M-6-6 0-4 4-8 3-4 7-2 1-2-2 1-2-3Z'),
+  orange: oval('#ff993e', 0, 0, 7, 7, brown) + line(ivory, 'M0-6V6M-5-3 5 3M5-3-5 3', 1.5),
+  milk: shape('#6accec', 'M0-8C-18 12 17 12 0-8Z', '#255272') + line(white, 'M-3 0V3'),
+  sweet: shape('#fc6b4a', 'M-8-6 0-1 8-6V6L0 1-8 6Z', brown) + oval(gold, 0, 0, 5, 5, brown),
+  chip: shape('#ffe979', 'M-7 3Q-4-11 7-5Q6 10-7 3Z', brown) + line(gold, 'M-4 2 2-4'),
+  crouton: shape('#d58435', 'M-8 2-3-7 8-3 4 6Z', brown) + line('#ffde84', 'M-5 1-2-4 5-2'),
+  ring: oval(gold, 0, 0, 7, 7, brown) + oval(ivory, 0, 0, 3, 3, brown),
+  cookie: oval('#c58239', 0, 0, 7, 7, brown) + paint(brown, 'M-4-4H-1V0H-4ZM2 0H5V3H2ZM-2 2H0V5H-2Z'),
+  cocoa: shape('#804729', 'M-7-5H7V6H-7Z', '#582a23') + line('#f4a25b', 'M-7 0H7M0-5V6', 1.6),
+  cheese: shape(gold, 'M-8 0 0-7 8-1V6H-8Z', brown) + line(brown, 'M-7 0H7') + oval(brown, -3, 3, 1.5) + oval(brown, 4, 2, 1),
+  star: shape('#ffb439', 'M0-8 2-3 8-3 4 1 5 7 0 4-5 7-4 1-8-3-2-3Z', brown),
+  seed: shape('#364048', 'M-7 4Q-9-3 6-7Q7 9-7 4Z') + line(white, 'M-3 3 3-4', 1.6),
+  leaf: shape('#6eaf52', 'M-7 4Q-7-6 7-7Q5 9-7 4Z', '#266947') + line(ivory, 'M-6 4 3-3', 1.6),
+  berry: fruit('#7261c2'),
+  meat: oval('#ed8573', 0, 0, 8, 5, brown) + oval(ivory, -3, 0, 2) + line('#ffcfab', 'M1-3 4 2'),
+  fish, grain,
+}
+
+// The torn label on an empty uses the same colours as the full container.
+const foils = new Map(Object.entries({
+  alenka: red, vafli: '#db9650', kisel: '#a33459', barbaris: '#c32546',
+  doshirak: '#da5335', kurochka: '#ffbe44', rollton: '#43914c', bigbon: '#613f34',
+  buratino: '#ec5027', tarhun: '#419445', baikal: '#66341d',
+  semerenko: '#86b545', aport: '#ec4a2e', mandarin: '#ff9635', lemon: '#fdd64b',
+}).map(([id, main]) => [id, { main, rim: ivory }]))
+export const wrapperColours = id => foils.get(id)
+const label = (id, main, mark, rim = ivory) => {
+  foils.set(id, { main, rim })
+  return oval(rim, 0, 0, 10, 9, ink) + badges[mark]
+}
+const packet = (c, badge) => tilt(-9,
+  shape(c, 'M6 4H42L39 12Q44 27 39 36L42 44H6L9 36Q4 23 9 12Z') +
+  paint(shade, 'M33 6H41L38 12Q42 25 38 36L41 43H29L34 34Q38 28 33 6Z') +
+  line(ink, 'M8 10H40M8 38H40') + line('#ffffff9c', 'M11 7H28M12 14 10 23M10 41H24') +
+  paint('#fff7cd80', 'M8 27Q24 14 40 20V25Q24 21 9 33Z') + place(24, 24, 1.12, badge))
+const bar = (c, badge) => tilt(18, shape(c, 'M11 4H37V44H11Z') +
+  paint(shade, 'M31 5H36V43H30Z') + line(ink, 'M12 9H36M12 39H36') +
+  line('#ffffffa0', 'M14 7H24M14 12V19M14 41H23') + paint(ivory, 'M12 27 36 17V22L12 33Z') +
+  place(24, 25, .9, badge))
+const bottle = (liquid, c, badge) => tilt(13,
+  shape('#c0ecdb', 'M18 6H30V15C30 18 36 18 36 25V40Q35 46 24 45Q13 46 12 40V25C12 18 18 18 18 15Z') +
+  paint(liquid, 'M19 12H29V16Q29 18 35 23V40Q29 47 13 41V24Q19 17 19 15Z') +
+  paint(shade, 'M28 13V17L32 24V43L35 40V24L29 16Z') +
+  shape(c, 'M17 4Q24 1 31 4V9H17Z') + shape(c, 'M12 23Q25 26 36 23V37Q26 40 12 37Z') +
+  place(24, 31, .81, badge) + line('#fffff9c9', 'M20 5H24M21 12V17L16 22M16 39V41', 2.4))
+const carton = (c, badge) => tilt(-7,
+  shape(c, 'M9 13 15 4 35 7 40 16V40L31 45 9 42Z') +
+  paint(shade, 'M31 16 35 7 40 16V40L31 45Z') +
+  shape(ivory, 'M9 13 15 4 35 7 31 16Z') + line(ink, 'M31 16V44M31 16H39M15 4 35 7', 1.6) +
+  oval(white, 21, 10, 5, 2, ink) + paint('#fff7c966', 'M10 39V30L30 21V30Z') +
+  place(20, 29, .97, badge) + line('#fff8', 'M12 17V23M34 22V32'))
+const tin = (c, badge) => tilt(-10,
+  shape('#aac3c7', 'M6 12H42V37Q26 46 6 37Z') + shape(c, 'M6 16Q24 24 42 16V34Q26 40 6 34Z') +
+  paint(shade, 'M32 14H41V36L33 39Z') + oval('#d7e4dc', 24, 12, 18, 5, ink) +
+  line('#748c96', 'M11 12Q19 16 36 12') + oval('#82928f', 27, 11, 3, 1.6, ink) +
+  place(23, 28, .88, badge) + line('#fff9', 'M10 20V31M37 20V30', 2))
+const jar = (c, badge) => tilt(8,
+  shape('#b6deda', 'M12 9H36V14Q41 18 41 22V37Q41 44 33 44H15Q7 44 7 37V22Q7 18 12 14Z') +
+  paint(c, 'M9 19Q24 22 39 19V39Q24 45 9 39Z') + shape(c, 'M10 6Q24 3 38 6V12H10Z') +
+  line('#ffffff99', 'M13 8H22M13 17Q10 19 11 29M11 36V38', 2.4) + place(25, 30, 1.03, badge))
+const tub = (c, badge) => tilt(9, shape(c, 'M5 13H43L36 39Q24 44 12 39Z') +
+  paint(shade, 'M32 15H42L35 39L28 41Z') + oval(ivory, 24, 13, 21, 7, ink) +
+  oval(c, 24, 12, 15, 4) + line(white, 'M14 11H24M11 21 14 33') + place(24, 30, 1, badge))
+
+export function addGroceries(add) {
+  function wrap(draw, products) {
+    for (const [id, [c, mark, rim]] of Object.entries(products)) add(id, draw(c, label(id, c, mark, rim)))
+  }
+
+  // These packs are chosen by flavour. Match their actual shelf artwork.
+  for (const [kind, marks] of [
+    ['chips', { crab: 'fish', onion: 'leaf', cheese: 'cheese', lime: 'green' }],
+    ['sweets', { pie: 'cocoa', banana: 'grain', cocoa: 'cocoa', wafers: 'crouton', chocolate: 'cocoa' }],
+    ['hanging', { peanuts: 'grain', cheesePuff: 'cheese', toast: 'crouton', garlic: 'leaf' }],
+  ]) {
+    for (const [key, [, , c]] of Object.entries(range[kind])) {
+      const id = kind + '-' + key
+      const mark = marks[key] || (kind === 'chips' ? 'chip' : 'cookie')
+      const draw = kind === 'sweets' && !['banana', 'pie', 'cocoa'].includes(key) ? bar : packet
+      add(id, draw(c, label(id, c, mark, kind === 'chips' ? '#fff3ad' : white)))
+    }
+  }
+  const rims = { 'Мой': '#fff3cc', 'Global Village': '#bee890', 'Красная цена': '#ffb19a', 'Добрый': '#ffe884', 'Любимый': '#ffe5cc' }
+  for (const [key, [brand, , c, , fruit]] of Object.entries(range.juice)) {
+    const id = 'juice-' + key
+    const accent = rims[brand] || (fruit === 'cherry' ? '#ff9ea0' : '#b6e680')
+    add(id, carton(c, label(id, c, fruit, accent)))
+  }
+  wrap(packet, {
+    sushki: ['#f5ad37', 'ring'], ptichka: ['#589cbd', 'sweet'], zefir: ['#ed87a1', 'sweet'],
+    limon: ['#ffdf44', 'orange'], kosichka: ['#d4843c', 'cheese'], krab: ['#ea4a37', 'fish'],
+    kirieshki: ['#d83f22', 'crouton'], kartofel: ['#eeac24', 'chip'], palochki: ['#ec7c2a', 'grain'],
+    semechki: ['#42515a', 'seed', gold], korochki: ['#8b3920', 'crouton'], 'snack-0': ['#e6c931', 'chip'],
+    'snack-2': ['#398048', 'crouton'], 'snack-3': ['#f9902b', 'cheese'], 'snack-4': ['#8bb439', 'leaf'],
+    rafinad: ['#7cc7de', 'star'], sosiski: ['#e99e83', 'meat'], askorbinka: ['#f2e242', 'orange'],
+    polosatik: ['#397bba', 'fish'], kalmar: ['#ab2466', 'fish'], fistashki: ['#608d39', 'grain'], arahis: ['#9e562b', 'grain'],
+    lastochka: ['#6b8eb1', 'sweet'], burevestnik: ['#365989', 'cocoa'], shkolnye: ['#da512a', 'star'],
+    trufel: ['#876236', 'cocoa'], grilyazh: ['#719f48', 'grain'], gusi: ['#c04737', 'sweet'],
+    kurabye: ['#e88e51', 'cookie'], ovsyanoe: ['#ca8f27', 'cookie'], pastila: ['#dd7e6a', 'apple'],
+    solomka: ['#efb649', 'grain'], finkefir: ['#2b9b8e', 'milk'],
+  })
+  wrap(bar, {
+    halva: ['#d39d5f', 'seed'], tvorog: ['#9bcbdc', 'milk'], massa: ['#6969a0', 'milk'],
+    syrok: ['#42689a', 'cocoa'], aleksandrov: ['#5e3229', 'cocoa', gold],
+    druzhba: ['#e9963b', 'cheese'], volna: ['#3d9ebc', 'cheese'], rossiysky: ['#d84128', 'cheese'],
+    gollandsky: ['#f8bf34', 'cheese'], kozinaki: ['#d48e24', 'seed'], shcherbet: ['#d47557', 'grain'],
+    tort: ['#e67692', 'cherry'], artek: ['#5fb0c1', 'crouton'], babaev: ['#612d26', 'cocoa', gold],
+    vdohnov: ['#29468c', 'star'], mishka: ['#559d89', 'cocoa'], sever: ['#87c7e5', 'star'], gematogen: ['#8a392c', 'grain'],
+  })
+  for (const [id, c, mark] of [['korovka', '#fcc75b', 'milk'], ['karakum', '#af622c', 'grain'],
+    ['klyuchik', '#bc8b28', 'star'], ['belochka', '#38894c', 'seed'], ['rakovye', '#be493f', 'fish'],
+    ['shapochka', '#d23a59', 'sweet'], ['kiskis', '#e2a875', 'cookie']]) {
+    add(id, tilt(-22, shape(c, 'M3 11 14 18H34L45 11 43 24 45 37 34 30H14L3 37 5 24Z') +
+      shape(c, 'M13 16Q24 8 35 16V32Q24 40 13 32Z') + place(24, 24, .92, label(id, c, mark))))
+  }
+  wrap(carton, {
+    prosto: ['#438fd3', 'milk'], domik: ['#dd473b', 'milk'], petmol: ['#504c9e', 'milk'],
+    piskar: ['#e5f3eb', 'milk', '#8ed8fa'], ryazhenka: ['#dc9a67', 'milk'], snezhok: ['#84b6e2', 'star'],
+  })
+  add('treugolnik', tilt(-8, shape('#f4ecd8', 'M5 33 21 4 43 34 19 44Z') +
+    paint('#519ec8', 'M9 27 17 13 36 27 41 34 19 42Z') + line(ink, 'M21 5 19 43') +
+    place(28, 29, .7, label('treugolnik', '#519ec8', 'milk'))))
+  for (const [id, liquid, c, mark] of [
+    ['pepsi', '#492921', '#164da6', 'star'], ['borjomi', '#8fcec2', '#227d58', 'leaf'],
+    ['ess4', '#558579', '#2794c0', 'milk'], ['ess17', '#669c97', '#9b3446', 'milk'],
+    ['narzan', '#a8d6d7', '#256885', 'star'], ['polustrovo', '#97d4d9', '#c8e6f7', 'milk'],
+    ['istochnik', '#d9f6ed', '#83aee5', 'leaf'], ['steklo', ivory, '#529bc3', 'milk'],
+    ['kefirchik', '#e1f4ee', green, 'milk'], ['shipovnik', '#a73622', '#fda03e', 'cherry'],
+    ['kremsoda', '#eebd71', '#f6df99', 'orange'], ['chernoburatino', '#82371a', '#d04032', 'star'],
+    ['dushes', '#f5c956', '#97b13a', 'green'], ['sayany', '#94a639', '#dbda6e', 'leaf'],
+    ['ochakovo', '#59280e', '#d9a02c', 'grain'], ['nikola', '#482615', '#bc3326', 'grain'],
+  ]) add(id, bottle(liquid, c, label(id, c, mark)))
+  wrap(tub, {
+    smetana: ['#4a9dc5', 'milk'], chudo: ['#f17f9e', 'cherry'], rastishka: ['#69ba49', 'apple'],
+    yantar: ['#dea82c', 'cheese'], viola: ['#4c6fb1', 'cheese'], ikorka: ['#d86734', 'fish'],
+  })
+  wrap(tin, {
+    sgush: ['#61bce6', 'milk'], varenka: ['#9c5224', 'milk'], kakao: ['#613d35', 'cocoa'],
+    kukuruza: ['#84ae49', 'grain'], tushonka: ['#ad362b', 'meat'], turist: ['#61713b', 'meat'],
+    shproty: ['#382e2a', 'fish', gold], kilka: ['#cc4528', 'fish'], saira: ['#3e80ad', 'fish'],
+    tresk: ['#cbb475', 'fish'], kapusta: ['#75bb69', 'leaf'], vetchina: ['#df7863', 'meat'], monpanse: ['#4563a7', 'sweet'],
+  })
+  wrap(jar, {
+    kabachok: ['#ca7025', 'leaf'], ogurtsy: ['#759c3f', 'green'], lecho: ['#c5421b', 'tomato'],
+    ikra: ['#ee5c22', 'fish'], honey: ['#eea52f', 'star'], jam: ['#b42950', 'cherry'],
+    gorchitsa: ['#bd8427', 'grain'], hren: ['#decf99', 'leaf'],
+    'dip-salsa': [range.dip.salsa[2], 'tomato'], 'dip-ranch': [range.dip.ranch[2], 'cheese'],
+  })
+}
+
+// Loose food has no label. Let the cut surface and the silhouette do
+// the work, including at the smallest six-row backpack size.
+export function addSnacks(add) {
+  const crust = '#8f4120', dough = '#f5aa48', sugar = '#ffeab9'
+  const bun = (top, crumb) => tilt(-16, oval(crust, 24, 27, 20, 14, ink) +
+    oval(top, 24, 23, 20, 14, ink) + line(sugar, 'M9 22Q12 14 21 13', 2.6) + crumb)
+  const pie = filling => bun(dough, oval(filling, 24, 23, 13, 9, brown) +
+    line('#ffffe4ac', 'M15 21Q19 17 24 17'))
+  add('pryanik', bun('#a9552d', line('#fcdbc3', 'M10 25Q12 16 20 18T30 16Q37 16 38 23M15 31Q22 28 32 30', 3)))
+  add('bulochka', bun(dough, line(crust, 'M15 29Q27 36 31 24T21 20Q15 24 24 25', 2.5)))
+  add('vatrushka', pie('#ffe29c'))
+  add('chernichnik', pie('#58448c') + oval('#887cca', 29, 20, 3) + oval('#9671bb', 18, 28, 2.3))
+  add('slivochnaya', bun('#e78643', line(ivory, 'M8 29Q20 21 26 25T40 21', 5)))
+  add('bublik', tilt(-23, oval(crust, 24, 26, 21, 15, ink) + oval(dough, 24, 23, 21, 15, ink) +
+    oval(crust, 24, 24, 10, 7, brown) + oval(ink, 24, 26, 8, 4) + line(sugar, 'M8 20Q13 11 23 12', 3)))
+  add('sloyka', tilt(-12, shape(dough, 'M7 10H41V37H7Z') + line(crust, 'M8 33H40M8 29H40M11 11 36 28M12 28 38 11') +
+    shape('#eb8027', 'M13 19 24 11 35 19 24 27Z', brown) + line(sugar, 'M17 19 24 14')))
+  add('cheburek', tilt(-25, shape('#df883a', 'M2 18Q24 14 46 18C42 43 6 43 2 18Z') +
+    line(sugar, 'M7 21Q21 41 40 21', 3) + line(crust, 'M12 22h2M22 27h2M26 20h2M32 24h1', 3)))
+  add('kalitka', tilt(-24, shape('#b76a37', 'M3 23 10 13 24 9 39 13 45 23 39 36 25 39 10 34Z') +
+    oval('#fae6a1', 24, 23, 15, 9, brown) + line(dough, 'M13 22H35M18 27H31', 2.4)))
+  const loaf = (c, side) => tilt(-10, shape(side, 'M5 16 17 6H35L43 11V33L30 42H6Z') +
+    shape(c, 'M6 40V24Q0 12 16 12Q33 11 29 23V42Z') +
+    line(ink, 'M30 24 43 14') + line('#ffffc15e', 'M16 9H32M10 20V32', 2.6) + oval(brown, 18, 25, 2))
+  add('borodinsky', loaf('#955334', '#512f27'))
+  add('darnitsky', loaf('#d19453', '#8d4b24'))
+  add('kirpich', loaf('#ffd884', '#bf7132'))
+
+  const cuts = (c, middle) => tilt(-24, shape(c, 'M13 10H34C49 10 49 39 34 39H13Z') +
+    line('#fff3d28f', 'M15 15H35', 3) + oval(middle, 14, 25, 10, 14, ink) +
+    oval('#fdd9a7', 12, 20, 2, 2.7) + oval(white, 17, 29, 2) + line('#6b281e', 'M26 12V37', 1.5))
+  add('doktor', cuts('#df7056', '#ffad94'))
+  add('lyubit', cuts('#b64830', '#ef856e'))
+  add('molochnaya', cuts('#e0a780', '#ffd2ac'))
+  add('servelat', cuts('#752d22', '#af5347'))
+  add('salo', tilt(10, shape('#a9613b', 'M5 16 29 8 43 14 42 34 14 41 5 34Z') +
+    shape(white, 'M5 15 30 8 43 14 14 22Z') + shape('#ffcfbb', 'M14 22 43 14V31L14 38Z') +
+    line('#cd614b', 'M15 28 42 21M16 34 41 27', 2.4)))
+  for (const [id, c] of [['seld', '#929eaa'], ['skumbria', '#4386a9']]) add(id, tilt(-27,
+    shape(c, 'M4 14 13 19Q31 7 45 23Q39 37 13 28L3 34 6 24Z') +
+    line(ink, 'M20 17 23 21M26 16 29 20M32 17 34 20') + line(ivory, 'M14 26Q24 30 37 26') +
+    oval(white, 39, 22, 3) + oval(ink, 40, 22, 1.6)))
+
+  add('tomato', place(24, 24, 2.5, badges.tomato))
+  add('mandarin', place(23, 24, 2.35, fruit('#ff8e2f')))
+  add('aport', place(23, 24, 2.35, badges.apple))
+  add('lemon', tilt(-24, shape('#f8d134', 'M4 22Q7 9 26 10L41 16 44 23C43 37 18 46 6 30L3 28Z') +
+    line(white, 'M10 22Q13 15 25 15', 3) + line('#da891e', 'M27 32h2M34 28h2', 2)))
+  add('cucumber', tilt(32, shape('#75af39', 'M14 10Q24-3 33 9C38 20 37 46 19 45Q10 43 15 33Q19 22 14 10Z') +
+    line('#386939', 'M28 10Q34 25 23 39', 4) + line('#d8e876', 'M19 11 21 20M21 28 19 35', 2)))
+  add('carrot', tilt(27, shape('#f8892f', 'M13 13Q24 7 35 13L26 43Q24 47 22 43Z') +
+    line(green, 'M17 4 24 10V3M24 11 31 4', 4) + line(brown, 'M15 18H23M31 24H24M19 31H24')))
+  add('onion', shape('#e8af51', 'M24 3C25 12 42 14 42 28C42 48 6 48 6 28Q6 17 19 11Z') +
+    line('#ab6532', 'M21 14Q9 33 23 41M26 12Q40 32 26 41') + line(ivory, 'M14 20Q9 26 13 31', 3))
+  for (const [id, c] of [['soktomat', '#db4937'], ['sokyabloko', '#c3d753'], ['sokbereza', '#eaf6e6'],
+    ['flask-tea', '#ac5332'], ['gazirovka', '#fa8a2b'], ['mors', '#a32051'], ['travyanoy', '#95a532'], ['kruzhka', '#8d4020']]) {
+    const mug = id === 'kruzhka' || id === 'travyanoy'
+    add(id, (mug ? line('#cee7db', 'M34 16Q52 19 34 31', 6) : '') + tilt(mug ? 0 : -8,
+      shape('#a4cfda', 'M6 10H37L33 39Q21 46 10 39Z') + paint(c, 'M8 15H35L31 38Q21 43 12 38Z') +
+      oval(mug ? ivory : c, 21.5, 12, 15.5, 5, ink) +
+      line('#ffffffa8', 'M12 18 14 35M17 20 18 37M31 19 29 34', 2.5)))
+  }
+  add('uha', shape('#b9e0de', 'M3 21Q9 53 39 37L45 21Z') +
+    oval('#eca02d', 24, 21, 21, 9, ink) + oval(white, 14, 19, 4, 2) +
+    line(ink, 'M29 23 42 4', 4) + line('#b4cfd7', 'M28 23 42 4') + place(23, 23, .95, fish))
+}
+
+export function addTreats(add) {
+  add('pirozhok', tilt(-24, shape('#c66a28', 'M3 25Q9 11 25 11T45 24Q39 39 22 38T3 25Z') +
+    paint('#fbb650', 'M5 24Q13 8 33 14L42 22Q19 34 5 24Z') + line('#914329', 'M9 23 16 18 23 23 29 17 39 22', 3)))
+  add('vafli', tilt(-21, shape('#db9650', 'M4 9H44V38H4Z') + shape(ivory, 'M4 18H44V30H4Z') +
+    line('#975127', 'M9 10 16 17M18 10 25 17M27 10 34 17M36 10 43 17M10 31 16 37M20 31 26 37M30 31 36 37')))
+  for (const [id, c, filling] of [['fruktovoe', '#ed5e46', '#fb604e'], ['sovcup', '#559dd0', ivory],
+    ['kopeek', '#ce3429', '#ffddb6'], ['lasunka', '#ac7f50', '#965129']]) {
+    foils.set(id, { main: c, rim: filling })
+    add(id, tilt(-8, shape(c, 'M8 15H40L35 40Q24 45 13 40Z') +
+      oval(filling, 24, 15, 16, 6, ink) + paint(filling, 'M10 15Q10 4 23 4Q35 4 38 15Z') +
+      line(white, 'M9 20Q23 27 39 20M13 10Q16 6 23 6', 2.6) + place(24, 32, .85, badges.star)))
+  }
+  for (const [id, c] of [['leningrad', '#543128'], ['lakomka', '#ad6946']]) {
+    foils.set(id, { main: c, rim: ivory })
+    add(id, tilt(19, line('#ebc989', 'M24 21V43', 6) +
+      shape(c, 'M12 29V12Q12 3 24 3Q36 3 36 12V29Q36 34 24 34Q12 34 12 29Z') +
+      line('#eeb887', 'M17 16V12Q17 8 21 8M16 27h3M24 23h3M29 13h2')))
+  }
+  for (const [id, c] of [['petushok', '#fe8428'], ['ledenets', '#e84663']]) add(id, tilt(21,
+    line('#ebb678', 'M24 18V45', 4) + (id === 'petushok'
+      ? shape(c, 'M9 20 4 14 10 11 13 5 19 9 21 7 24 21Q35 20 40 6Q48 16 34 27Q19 39 9 20Z') + oval(ink, 14, 14, 2)
+      : oval(c, 24, 15, 13, 13, ink) + line(ivory, 'M16 20Q8 4 28 7C40 11 29 28 21 20Q17 12 25 13', 3))))
+  add('hlopushka', tilt(28, shape(red, 'M12 8H36V39H12Z') + oval(ivory, 24, 8, 12, 4, ink) +
+    line(gold, 'M14 18 34 12M14 29 34 23M20 38 34 33', 4) + line(white, 'M24 39 30 45')))
+  // A toasted piece always keeps its skewer, even after it cools.
+  const skewer = line(ink, 'M24 3V45', 5) + line('#edb75d', 'M24 3V45', 2.5)
+  const cooked = {
+    bread: shape('#bb692c', 'M7 13Q9 1 24 6Q39 0 41 13L37 19V31H11V19Z') +
+      line('#754129', 'M14 15 20 24M22 13 28 23M30 14 36 21', 3),
+    sausage: oval('#d05a33', 24, 18, 9, 16, ink) + line(brown, 'M16 15 24 10M17 23 27 16M20 29 30 22', 3),
+    potato: oval('#bb8045', 24, 18, 16, 13, ink) + line(brown, 'M13 19h3M22 12h4M28 24h2', 3),
+    mushroom: shape('#ecc278', 'M19 13H29L31 30H17Z') + shape('#a14f29', 'M6 18Q24-10 42 18L31 23H17Z') +
+      line('#ffa947', 'M15 14Q21 8 28 9', 2.4),
+    fish: place(24, 18, 1.95, fish),
+    chunks: shape('#ffb170', 'M10 5 36 7 34 17H12ZM14 20H36L39 31 12 34Z') +
+      line(brown, 'M14 9 35 13M17 23 34 27', 2.6),
+  }
+  for (const [id, art] of Object.entries(cooked)) add('fire-' + id, tilt(26, skewer + art))
+}
+
+export function addPlaythings(add) {
+  add('myach', tilt(27, oval('#df523f', 24, 24, 19, 19, ink) +
+    shape('#65c9cb', 'M6 18Q24 31 42 18Q45 24 41 32Q24 42 7 32Q3 24 6 18Z') +
+    line(ivory, 'M7 20Q23 33 41 20M12 15Q14 10 22 9', 2.8)))
+  add('tetrad', tilt(-12, shape('#64a98b', 'M7 4H40V44H7Z') + shape(ivory, 'M8 39H40V44H8Z') +
+    line(ink, 'M12 5V39') + shape(white, 'M16 11H35V24H16Z') + line('#527889', 'M19 16H31M19 20H28', 1.5)))
+  add('samolyotik', shape('#d7edee', 'M2 21 46 5 33 40 21 31 12 42 12 27Z') +
+    shape(white, 'M16 28 46 5 33 40Z') + line(ink, 'M12 27 46 5') + paint('#7aa9b7', 'M13 38 16 30 20 31Z'))
+  add('tarelka', tilt(-22, oval('#af4022', 24, 27, 22, 10, ink) +
+    oval('#fb7232', 24, 22, 21, 10, ink) + oval(gold, 24, 21, 14, 6, '#bb4621') +
+    line(white, 'M10 19Q14 15 23 15')))
+  add('nevalyashka', tilt(-10, oval(red, 24, 31, 15, 14, ink) + oval('#e14730', 24, 16, 13, 13, ink) +
+    oval('#ffdfae', 24, 15, 9, 9, ink) + oval(ink, 21, 14, 1.5) + oval(ink, 27, 14, 1.5) +
+    line(red, 'M22 19H26') + oval(white, 10, 26, 4, 4, ink) + oval(white, 38, 26, 4, 4, ink) + oval(ivory, 24, 35, 3)))
+  add('yula', tilt(10, line('#add2df', 'M24 6V43', 4) + oval(red, 24, 6, 8, 4, ink) +
+    shape(blue, 'M4 26Q24 2 44 26Q24 53 4 26Z') + shape(gold, 'M4 25Q24 31 44 25L37 34Q25 39 11 34Z') +
+    line(ivory, 'M15 20 21 17')))
+  add('puzyri', tilt(-14, shape('#4789d5', 'M7 17H26V43H7Z') + shape(gold, 'M6 11H27V18H6Z') +
+    oval(ivory, 17, 30, 6) + oval('#a0efedad', 33, 12, 9, 9, white) +
+    oval('#ec8aeaaa', 36, 30, 6, 6, white) + line(white, 'M30 10 33 8M34 29h2')))
+  add('pistolet', tilt(-8, shape('#4bc0de', 'M4 11H39V24H24V31H16L14 42H4L9 24H4Z') +
+    shape('#fda725', 'M11 6H31V15H11ZM37 13H45V22H37Z') + line(ink, 'M11 20H26M9 37 11 30')))
+}
