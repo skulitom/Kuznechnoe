@@ -6,9 +6,10 @@ import { stairwell } from '../src/stairwell.js'
 import { tishkaClues, tishkaTarget } from '../src/tishkaPlan.js'
 import { tishkaTrail } from '../src/tishkaTrail.js'
 import { eyeHeight } from '../src/walk.js'
+import { play } from '../src/gameMode.js'
 import { pocket } from '../src/pocket.js'
 import { english, toggleLanguage } from '../src/language.js'
-import { trailBit, wholeTrail } from '../src/tishkaCase.js'
+import { stairThread, trailStops, trailBit, wholeTrail } from '../src/tishkaCase.js'
 import { tishkaNote, trailAction, trailDetail } from '../src/tishkaNotes.js'
 
 function lookingAt(clue, u, w) {
@@ -79,5 +80,37 @@ test('the album follows the physical evidence and keeps the reward secret until 
     assert.match(answer, /data-whistle-recipe/)
     assert.match(answer, /class="craftArt"/)
     assert.doesNotMatch(answer, /data-tishka-answer/)
+  }
+})
+
+test('the poster accepts a continuous thread from either end, one personal search at a time', t => {
+  t.after(() => play('explore'))
+  const bag = () => pocket(undefined, () => ({ getItem: () => null, setItem() {} }), null)
+  play('tuesday')
+  for (const order of [trailStops, [...trailStops].reverse()]) {
+    const me = bag(), friend = bag()
+    assert.equal(tishkaNote(me), '')
+    me.followTishka(wholeTrail)
+    assert.ok(!stairThread(me))
+    me.petCat('Tishka')
+    assert.doesNotMatch(tishkaNote(me), /data-tishka-answer|свисток|whistle/i)
+    assert.match(tishkaNote(me), /Пропал кот|porch poster/)
+    assert.ok(!me.answerTishka('wool'))
+    const line = stairThread(me)
+    assert.ok(!line.touch(order[2]) && !line.touch('unknown'))
+    assert.ok(line.touch(order[0]))
+    assert.ok(!line.touch(order[3]))
+    assert.ok(line.touch(order[1]) && line.touch(order[0]))
+    assert.ok(!line.has(order[1]) && !line.complete)
+    assert.ok(!me.markPoster(line) && !me.markPoster({ complete: true }))
+    for (const id of order.slice(1)) assert.ok(line.touch(id))
+    friend.followTishka(wholeTrail)
+    friend.petCat('Tishka')
+    assert.ok(line.complete && !friend.markPoster(line))
+    assert.ok(me.markPoster(line))
+    assert.ok(me.knowsRecipe('signal') && me.hasPaper('ownerNote'))
+    assert.ok(!me.markPoster(line) && !stairThread(me))
+    assert.ok(!friend.knowsRecipe('signal') && !friend.hasPaper('ownerNote'))
+    assert.match(tishkaNote(me), /data-examine="ownerNote"/)
   }
 })

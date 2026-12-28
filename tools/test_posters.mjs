@@ -16,6 +16,8 @@ import { signs } from '../src/pals.js'
 import { album, pocket, rumours } from '../src/pocket.js'
 import { rareIds } from '../src/rarePlan.js'
 import { secretTapes } from '../src/tapeList.js'
+import { play as mode } from '../src/gameMode.js'
+import { stairThread, trailStops } from '../src/tishkaCase.js'
 import { eyeHeight, walker } from '../src/walk.js'
 import { sampler } from '../src/paving.js'
 import { camps } from '../src/firePlan.js'
@@ -299,4 +301,36 @@ test('the readme gives away neither the cats nor the secret achievements', () =>
   const readme = readFileSync('README.md', 'utf8')
   for (const { name } of hiders) assert.ok(!readme.includes(name), name)
   for (const id of sealed) assert.ok(!readme.includes(`**${badges[id][1]}**`), id)
+})
+
+test('Tishka needs a personal mark on either poster, after finding the way and the cat', t => {
+  mode('tuesday')
+  t.after(() => mode('explore'))
+  for (const first of [porch, posterOf('Tishka')]) {
+    const { bag, s, player, play, wait } = at('Tishka')
+    if (first === porch) {
+      assert.ok(play.pull())
+      wait(tearing.gone)
+    }
+    bag.petCat('Tishka')
+    assert.ok(!play.target())
+    bag.followTishka(7)
+    const approach = p => {
+      const { s: pose, feet } = reader(p)
+      Object.assign(s, pose)
+      player.surface = () => feet
+    }
+    approach(first)
+    assert.equal(play.target(), first)
+    assert.ok(!play.pull())
+    s.binoculars = true
+    assert.ok(!play.target())
+    s.binoculars = false
+    const line = stairThread(bag)
+    for (const id of trailStops) line.touch(id)
+    assert.ok(bag.markPoster(line))
+    assert.ok(!play.target())
+    approach(first === porch ? posterOf('Tishka') : porch)
+    assert.ok(!play.target())
+  }
 })

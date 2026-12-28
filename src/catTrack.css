@@ -88,3 +88,12 @@
   color: #ffcf9a;
   line-height: 1.35;
 }
+
+.catCase .trailFindings span {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  width: 100%;
+}
+.catCase .trailFindings svg { width: 34px; flex-shrink: 0 }
+.catCase .trailFindings:empty { display: none }

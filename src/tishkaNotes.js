@@ -1,4 +1,6 @@
 import { tr } from './language.js'
+import { story } from './gameMode.js'
+import { clueDrawing } from './tishkaDrawing.js'
 import { craftArt } from './craftArt.js'
 import { canAnswerTishka, tishkaSeen, trailBit } from './tishkaCase.js'
 
@@ -23,6 +25,16 @@ const clues = {
 export const trailAction = id => tr(...clues[id].action)
 export const trailDetail = id => tr(...clues[id].detail)
 export function nextTrailLead(bag) {
+  if (story()) {
+    if (canAnswerTishka(bag)) return tr('А у подъезда всё ещё «Пропал кот».', 'The porch poster still says “Missing”.')
+    if (!bag.tishkaTrail) return bag.petted.has('Tishka') ?
+      tr('От двери до самого верха.', 'From the door to the very top.') :
+      tr('Ушёл вверх по лестнице.', 'Last seen going upstairs.')
+    if (!(bag.tishkaTrail & trailBit.prints)) return tr('Сырой след у двери.', 'A damp mark by the door.')
+    if (!(bag.tishkaTrail & trailBit.thread)) return tr('На первой площадке что-то краснеет.', 'A flash of red on the first landing.')
+    if (!(bag.tishkaTrail & trailBit.spool)) return tr('Между третьим и четвёртым. У окна.', 'Between the third and fourth floors. By the window.')
+    return tr('Наверху кто-то мурлычет.', 'Purring from upstairs.')
+  }
   const missing = Object.keys(clues).find(id => !(bag.tishkaTrail & trailBit[id]))
   if (missing) return tr(...clues[missing].lead)
   if (!bag.petted.has('Tishka')) return tr('Прислушайтесь на самом верху. Погладьте Тишку.', 'Listen at the top of the stairs. Give Tishka a stroke.')
@@ -41,6 +53,11 @@ export function tishkaNote(bag) {
     <button data-whistle-recipe>${tr('Сигнальный свисток', 'Signal whistle')}</button>
   </details>`
   const found = Object.keys(clues).filter(id => bag.tishkaTrail & trailBit[id])
+  if (story()) return `<section class="catCase" data-tishka>
+    <b>${title}</b>
+    <div class="trailFindings">${found.map(id => `<span>${clueDrawing(id)}${trailDetail(id)}</span>`).join('')}</div>
+    <p>${nextTrailLead(bag)}</p>
+  </section>`
   const answers = [
     ['bell', 'За бубенчиком', 'A bell'],
     ['wool', 'За красной ниткой', 'Red wool'],

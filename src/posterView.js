@@ -149,8 +149,10 @@ export function postersView(scene, still) {
       return mesh
     })
   }
-  function paintOne(i, { petted, heard, taken }) {
-    const { name } = posters[i], found = !!petted?.has(name), gone = tornOff(posters[i], !!heard?.has(name), taken?.get(name)), look = `${english} ${found} ${gone.length}`
+  function paintOne(i, { petted, heard, taken, tishkaReported }) {
+    const { name } = posters[i]
+    const found = name === 'Tishka' && tishkaReported != null ? tishkaReported : !!petted?.has(name)
+    const gone = tornOff(posters[i], !!heard?.has(name), taken?.get(name)), look = `${english} ${found} ${gone.length}`
     if (drawn[i] === look) return false
     drawn[i] = look
     paint(g, posters[i], i, portraits[i], found, gone)

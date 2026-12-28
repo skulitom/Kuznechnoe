@@ -156,6 +156,36 @@ an old fax again supplies no new date. No countdown or announcement of the loop.
 [Calendar](../src/wallCalendar.js) · [Thread](../src/threadLine.js) · [Breakfast](../src/teaPlan.js) ·
 [Grandma](../src/grandmaPlay.js) · [Interrupt her](../tools/test_town_routine.mjs) · [Three mornings test](../tools/test_recurring.py) · [First outing, solo and together](../tools/test_first_outing.py)
 
+### Damp paws
+
+**Playable, optional.** Someone has taped a missing-cat poster to the maroon door by the
+entrance. The strips say *Tishka*. The grey cat went out of the flat and turned **up** the
+stairs. Most visitors will be going down.
+
+There are damp prints on the porch. A twist of red wool catches on the rail at the top
+of the first flight. Between the third and fourth floors there's a wooden spool by the
+radiator. Little tooth marks. Go all the way up. Tishka has had a busy morning.
+
+Each find goes into the album. Friends can take different flights. Everyone has to meet
+Tishka themselves. Anyone who went straight to the cat can follow the same trail down.
+
+> The porch poster still says “Missing”.
+
+Either copy will do, including the one across town. Join the marks on the drawing of the
+nine flights. Start from either end. Backtrack to take out a stitch. A folded piece of
+paper peeps from behind the poster. Write **Found!** next to the route. Both copies now
+have the stamp. Keep the little thank-you note and turn it over. A tin and a cup make a
+whistle.
+
+> I called one. All the others came.
+
+Try calling a street cat you've met from the album. The whistle carries eighteen metres
+in the open. A second tone carries thirty-two. Nothing about this errand registers the
+printer or turns up in the main objectives.
+
+[On the stairs](../src/tishkaPlan.js) · [The poster](../src/tishkaPoster.js) ·
+[Two searches](../tools/test_tishka_poster.py) · [Marks and thread](../tools/test_tishka_trail.mjs)
+
 ### Somebody else is counting
 
 **Playable, optional.** One flight above the flat, someone has written that they hid the spoon.

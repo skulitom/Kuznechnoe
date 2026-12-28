@@ -1,5 +1,6 @@
 // A strip torn off the poster about a missing cat goes into the pocket, and what the owner knows
 // goes into the phone. The strip that is gone and the sound of it are there for friends too.
+import { canMarkPoster } from './tishkaCase.js'
 import { hangsBy, nextStrip, within } from './posterPlan.js'
 
 // The hand is at the paper, the strip gives, it has been looked at, and it is in the pocket.
@@ -15,10 +16,10 @@ export function posterPlay({ s, player, bag, sound = () => {}, sign = () => {} }
   function target() {
     if (s.tear || !free()) return
     const p = within(s, player.surface(s.x, s.z) + (s.jump || 0))
-    if (p && !bag.heard.has(p.name) && !bag.petted.has(p.name)) return p
+    if (p && (canMarkPoster(p.name, bag) || !bag.heard.has(p.name) && !bag.petted.has(p.name))) return p
   }
   function pull(p = target()) {
-    if (!p) return
+    if (!p || canMarkPoster(p.name, bag)) return
     s.tear = { name: p.name, poster: p, strip: nextStrip(p, taken.get(p.name)), age: 0 }
     return true
   }

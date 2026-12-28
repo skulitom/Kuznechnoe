@@ -86,7 +86,8 @@ import { posterPlay } from './posterPlay.js'
 import { cats as streetCats } from './cats.js'
 import { signalGrade, signalRange } from './catSignal.js'
 import { tishkaTarget } from './tishkaPlan.js'
-import { trailBit, wholeTrail, canAnswerTishka } from './tishkaCase.js'
+import { markTrail } from './tishkaPoster.js'
+import { trailBit, wholeTrail, canAnswerTishka, canMarkPoster } from './tishkaCase.js'
 import { nextTrailLead, trailAction, trailDetail } from './tishkaNotes.js'
 import { badgeIcons, makePhone } from './phone.js'
 import { previewWalker } from './previewWalker.js'
@@ -499,7 +500,7 @@ function trailNews(id, shared = false) {
   // A clue needs visible words. Ordinary achievement signs only speak them.
   lines.news(() => {
     const keys = lastHand() === 'keys' ? 'Z → ' : ''
-    if (canAnswerTishka(bag)) return keys + nextTrailLead(bag)
+    if (canAnswerTishka(bag)) return (story() ? '' : keys) + nextTrailLead(bag)
     const clue = shared ? tr('Друг нашёл следы Тишки.', 'A friend found a clue about Tishka.') :
       id ? trailDetail(id) : nextTrailLead(bag)
     return clue + ' · ' + keys + tr('Кошки', 'Cats')
@@ -641,6 +642,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get bareHands() { return bag.bareHands },
   get socks() { return bag.socks },
   get gaiters() { return story() && bag.layer('legs') },
+  get tishkaReported() { return story() ? bag.knowsRecipe('signal') : undefined },
   get dial() { return story() ? bag.dial : undefined }, mode: 'aerial', flashlight: false, petted: bag.petted, ...openAllDay, ...standingOpen }
 // Keep a new phone's view clear until Places is opened. Honour either saved choice.
 const savedStrip = readPreference('folded')
@@ -3320,7 +3322,25 @@ function interact(expected) {
     bag.discover('granite')
   } else if (kind === 'find') takeFind(what, at)
   else if (kind === 'tin') showNotebook(what)
-  else if (kind === 'strip') paperwork.pull(what)
+  else if (kind === 'strip' && canMarkPoster(what.name, bag)) {
+    const day = s.watch?.day
+    const atPoster = () => !turningDay && !friends.waiting && s.watch?.day === day && paperwork.target() === what
+    if (!atPoster()) return
+    markTrail({
+      bag, valid: () => modal.open && atPoster(), sound: id => ambience.forage(id, what),
+      open(html) {
+        walkDialog(html, 'threadPoster')
+        modal.setAttribute('aria-label', tr('По следам Тишки', 'On Tishka’s trail'))
+        return modal.querySelector('.threadSheet')
+      },
+      collect() {
+        modal.close()
+        receivePaper('ownerNote', what)
+        prompt.clear()
+        dirty = true
+      },
+    })
+  } else if (kind === 'strip') paperwork.pull(what)
   else if (kind === 'paw') {
     if (turningDay || friends.waiting || trailTarget() !== what) return
     if (!bag.followTishka(trailBit[what.id])) return tell(tr('Не удалось записать улику.', 'Couldn’t save the clue.'))
@@ -3783,7 +3803,8 @@ function syncDoor() {
     const name = trailAction(paw.id)
     showOffer(name, PawPrint)
   } else if (strip) {
-    const name = tr('Оторвать листочек', 'Tear off a strip')
+    const name = canMarkPoster(strip.name, bag) ? tr('Отметить путь Тишки', 'Trace Tishka’s trail') :
+      tr('Оторвать листочек', 'Tear off a strip')
     showOffer(name, NotebookPen)
   } else if (tin) {
     const name = tr('Открыть коробку', 'Open the tin')

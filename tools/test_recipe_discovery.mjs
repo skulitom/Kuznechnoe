@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { stairThread, trailStops } from '../src/tishkaCase.js'
 import { play } from '../src/gameMode.js'
 import { pocket } from '../src/pocket.js'
 import { remainder } from '../src/foodPlan.js'
@@ -195,11 +196,17 @@ test('Tishka’s trail teaches a single hidden recipe in both games, even on a r
       shared.petCat('Tishka')
     }
     assert.equal(shared.answerTishka('bell'), false)
+    const line = stairThread(shared)
+    if (mode === 'tuesday') {
+      assert.ok(!shared.answerTishka('wool'))
+      for (const stop of trailStops) assert.ok(line.touch(stop))
+    }
+    const finish = () => mode === 'tuesday' ? shared.markPoster(line) : shared.answerTishka('wool')
     block(true)
-    assert.equal(shared.answerTishka('wool'), false)
+    assert.equal(finish(), false)
     assert.equal(shared.knowsRecipe('signal'), false)
     block(false)
-    assert.ok(shared.answerTishka('wool'))
+    assert.ok(finish())
     assert.equal(load().answerTishka('wool'), false)
     assert.deepEqual(notices.filter(ids => ids.includes('signal')), [['signal']])
     const solved = load()

@@ -1,0 +1,110 @@
+dialog.glass.threadPoster {
+  width: min(90vw, 374px);
+  max-height: 94dvh;
+  padding: 0;
+  background:
+    linear-gradient(93deg, transparent 44%, #7e6a4626 48%, #fff8dc99 49%, transparent 54%),
+    linear-gradient(-2deg, transparent 46%, #927b5433 49%, #fff3c9cc 49.6%, transparent 54%),
+    #f5ebcb;
+  color: #3e3b38;
+  border: 1px solid #e7d6aa;
+  border-radius: 3px;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  box-shadow: 0 11px 54px #23160e77;
+}
+.threadPoster #dismiss { color: #524d3e; background: #fffbeb70 }
+.threadPoster :focus-visible {
+  outline: 2px solid #305b71;
+  outline-offset: 2px;
+}
+.threadTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 52px 0 19px;
+  min-height: 48px;
+  font: bold clamp(17px,5vw,21px) Georgia, serif;
+}
+.threadTitle strong { color: #982e20; text-transform: uppercase }
+.threadTitle i {
+  font-size: 19px;
+  color: #2b5161;
+  rotate: -6deg;
+  border-bottom: 1px solid #2b5161;
+}
+.threadSteps {
+  position: relative;
+  width: min(100%, max(195px, 81dvh - 100px));
+  margin: 0 auto;
+  touch-action: none;
+  user-select: none;
+}
+.threadSketch { display: block; width: 100% }
+.threadSketch [data-wool] { opacity: 0 }
+.threadSketch .drawn { opacity: 1 }
+.threadSteps [data-knot] {
+  width: 19%;
+  padding: 0;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: none;
+}
+.threadSteps [data-knot] svg { display: block; width: 100%; pointer-events: none }
+.threadSteps [data-knot][aria-pressed="true"] circle { stroke: #b22e19; stroke-width: 4; stroke-dasharray: none }
+.threadSteps [data-knot]:hover circle { fill: #fff6dc; stroke-width: 2 }
+.threadEnd {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 5px 14px;
+  text-align: center;
+  background: linear-gradient(90deg,#ac9973 50%,transparent 50%) 0 0/10px 1px repeat-x;
+  font: italic 600 16px Georgia, serif;
+}
+.threadEnd button:not([hidden]) {
+  padding: 8px 10px;
+  border: 2px solid #952e18;
+  border-radius: 6px;
+  background: #fef1cd;
+  color: #952e18;
+  font: normal bold 15px Georgia, serif;
+  rotate: -1deg;
+}
+.threadEnd button:hover { background: #fff8df }
+@media (prefers-reduced-motion: no-preference) {
+  .threadSketch [data-wool] { transition: opacity .17s }
+}
+@media (max-height: 428px) {
+  .threadEnd { min-height: 46px }
+  .threadTitle { min-height: 42px }
+}
+@media (max-width: 360px) {
+  .threadEnd, .threadEnd button:not([hidden]) { font-size: 14px }
+}
+
+.threadSheet { position: relative }
+.threadGift {
+  position: absolute;
+  top: 62px;
+  left: -21px;
+  padding: 9px 20px 9px 25px;
+  rotate: -12deg;
+  font: italic bold 15px Georgia, serif;
+  background: #fff5d9;
+  color: #8e3521;
+  box-shadow: 1px 2px 3px #54351559;
+  transform: translateX(calc(38px - 100%));
+  pointer-events: none;
+}
+.threaded .threadGift { transform: translateX(1px) }
+@media (prefers-reduced-motion: no-preference) {
+  .threadGift { transition: transform .28s ease-out }
+}
+@media (max-height: 430px) {
+  .threadGift { top: 46px }
+}

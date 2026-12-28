@@ -1,4 +1,5 @@
 import { tr } from './language.js'
+import { materialArt } from './craftMaterials.js'
 import { craftArt } from './craftArt.js'
 import { pelt } from './catCoat.js'
 import { hiders } from './hiders.js'
@@ -224,5 +225,13 @@ export function townPaper(id, s, bag) {
     <path stroke="${red}" stroke-width="2" stroke-dasharray="3 5" d="M31 77h278M31 246h278"/>
     <g transform="translate(0 70) scale(.92)">${portrait('Tishka')}</g>
     <g transform="translate(162 82) scale(3.2)">${craftArt('signal', 1)}</g>
-    ${text(281, tr('Сигнальный свисток', 'Signal whistle'), 21)}`, '#f6eddc', 314) }
+    ${text(281, tr('Сигнальный свисток', 'Signal whistle'), 21)}`, '#f6eddc', 314),
+    back: sheet(id, `${text(42, tr('Банка и стаканчик', 'A tin and a cup'), 21, blue)}
+      <g transform="translate(49 66) rotate(-8 39 39) scale(1.65)">${materialArt('tin')}</g>
+      <g transform="translate(205 68) rotate(8 39 39) scale(1.65)">${materialArt('cup')}</g>
+      <path stroke="${red}" fill="none" stroke-width="3" stroke-linecap="round"
+        d="M159 109h22m-11-11v22M90 155q0 32 39 35l-8-9m8 9-11 6M246 155q-5 34-34 32l6-9m-6 9 10 7"/>
+      <g transform="translate(132 151) scale(1.52)">${craftArt('signal', 1)}</g>
+      ${text(257, tr('Позвала одного.', 'I called one.'), 19, blue)}
+      ${text(284, tr('Пришли все остальные.', 'All the others came.'), 19, blue)}`, '#f6eddc', 314) }
 }

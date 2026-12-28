@@ -3,7 +3,7 @@ import { canCraft, craftAvailable, craftStep, discoverRecipes, hiddenRecipe, pro
 import { sortParts } from './partsRoll.js'
 import { completeTrace } from './graphite.js'
 import { sketches, sketchPairs, sketchProject } from './summitRiddles.js'
-import { canAnswerTishka, validTrail } from './tishkaCase.js'
+import { canAnswerTishka, markedRoute, validTrail } from './tishkaCase.js'
 import { beaconAt } from './beacon.js'
 import { watchParts } from './watchPlan.js'
 import { toolOf } from './fitPlan.js'
@@ -2178,7 +2178,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return false
     },
     answerTishka(answer) {
-      return answer === 'wool' && canAnswerTishka(this) && save(true, 'signal')
+      return !story() && answer === 'wool' && canAnswerTishka(this) && save(true, 'signal')
+    },
+    markPoster(line) {
+      return markedRoute(this, line) && save(true, 'signal')
     },
     solvedSketch: top => solved.has(top),
     answerSketch(top, answer) {
