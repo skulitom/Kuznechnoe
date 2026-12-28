@@ -81,8 +81,12 @@ def touch(p):
     assert not items.locator('[data-item=lens]').count()
     assert items.locator('[data-item=verevka], [data-item=thermos]').count() == 2
     assert actions.evaluate('row => row.scrollWidth <= row.clientWidth')
-    assert p.locator('#belt').evaluate("""bar => ['#joystick','#jump','#duck'].every(id =>
-        document.querySelector(id).getBoundingClientRect().bottom <= bar.getBoundingClientRect().top)""")
+
+    def clear_controls():
+        assert p.locator('#belt').evaluate("""bar => ['#joystick','#jump','#duck','#throw'].every(id =>
+            document.querySelector(id).getBoundingClientRect().bottom <= bar.getBoundingClientRect().top)""")
+
+    clear_controls()
     p.screenshot(path='.cache/equipped-tools-touch.png')
     actions.get_by_role('button', name='Binoculars').tap()
     until(p, 's.phone.binoculars')
@@ -90,6 +94,10 @@ def touch(p):
     until(p, '!s.phone.binoculars')
     items.locator('[data-item=verevka]').tap()
     until(p, 's.food.held==="verevka"')
+    bag.tap()
+    actions.get_by_role('button', name='Binoculars').wait_for()
+    p.locator('#belt.show .beltLead').wait_for()
+    clear_controls()
     assert not errors, errors
     print('Touch gear controls passed.')
 

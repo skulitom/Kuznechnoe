@@ -455,16 +455,24 @@ const canvas = el('world'),
   modal = el('dialog')
 const mySlot = () => friends?.slot ?? 0
 const bag = pocket(award, undefined, undefined, found, mySlot, recipesFound)
+// A short screen has room for one line of feedback at a time.
+const shortView = matchMedia('(max-height: 460px), (max-width: 520px) and (max-height: 600px) and (pointer: coarse)')
+function shareView() {
+  el('app').classList.toggle('readingDialogue', shortView.matches && !el('grandmaCaption').hidden)
+}
+shortView.addEventListener('change', shareView)
+const statusCovered = () => document.hidden || modal.open || !!el('loading') || el('app').classList.contains('readingDialogue') ||
+  document.body.classList.contains('clean') && !el('status').classList.contains('alone')
 // One hilltop can earn several things at once. They are told one after another.
 const lines = lineUp({
   read: () => lineText(el('status')),
   write(what, lesson) {
-    clearTimeout(toastTimer)
+    toastLeft = 0
     const cue = lesson === 'walk' && lastHand() !== 'keys' ? 'stick' : lesson
     showLine(what, cue)
   },
   // Nor does anybody read them in another tab.
-  covered: () => document.hidden || modal.open || !!el('loading') || document.body.classList.contains('clean'),
+  covered: statusCovered,
 })
 function recipesFound(ids) {
   phone?.learnedRecipes(ids)
@@ -723,7 +731,7 @@ let player,
   compareModel = false,
   fov = 73
 let route = null,
-  toastTimer,
+  toastLeft = 0,
   stripScroll = 0
 const keys = new WalkKeys()
 const keyboard = walkKeyboard({ s, modal, canvas, keys, tuning, hint })
@@ -751,9 +759,8 @@ function showLine(text, cue, translate) {
   } else if (line.dataset.cue) delete line.dataset.cue
 }
 function tell(text, ms = 3300, cue) {
-  clearTimeout(toastTimer)
   showLine(text, cue, t)
-  toastTimer = setTimeout(() => (el('status').hidden = true), ms)
+  toastLeft = ms / 1000
 }
 // A tip worth showing only until the player knows it.
 function hint(id, text, ms, times = 1) {
@@ -5618,6 +5625,7 @@ async function start(resumeView) {
       label.hidden = !words
       label.firstElementChild.textContent = who || ''
       label.lastElementChild.textContent = words || ''
+      shareView()
     },
   })
   climbs = climbLog({ s, player, bag })
@@ -6384,6 +6392,7 @@ async function start(resumeView) {
     if (!waking) input(dt)
     lines.step(dt)
     const status = el('status')
+    if (toastLeft > 0 && !statusCovered() && (toastLeft -= dt) <= 0) status.hidden = true
     if (!status.hidden && status.dataset.cue) {
       const cue = status.dataset.cue
       if (cue === 'bike' && (!s.seat?.cycle || Math.abs(s.seat.cycle.speed) > 1) ||

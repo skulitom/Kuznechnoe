@@ -1043,46 +1043,60 @@ dialog.gallery {
 .caption div {
   margin-right: auto;
 }
+/* Leave the same place for the action while the player looks around.
+   The quick bar raises both the prompt and the words above it. */
+:is(#shopDoor, #grandmaCaption) { --prompt-bottom: 112px }
+#app.locked :is(#shopDoor, #grandmaCaption) { --prompt-bottom: 72px }
 #grandmaCaption {
+  --speech-bottom: max(var(--clearance, 0px), var(--prompt-bottom) + 54px);
   position: absolute;
-  bottom: 166px;
+  bottom: var(--speech-bottom);
   left: 50%;
   transform: translateX(-50%);
   z-index: 3;
   pointer-events: none;
   width: max-content;
-  max-width: min(580px, 90vw);
+  max-width: min(600px, 90vw);
   text-align: center;
   text-wrap: balance;
-  font-size: clamp(15px, 1.3vw, 18px);
-  line-height: 1.42;
-  background: #0e2025ec;
+  font-size: clamp(16px, 1.35vw, 19px);
+  line-height: 1.4;
+  background: #0e2025f2;
   border-radius: 14px;
-  padding: 9px 17px;
+  padding: 9px 16px;
   box-shadow: 0 3px 16px #03141926;
 }
 #grandmaCaption b {
   color: var(--sun);
-  font-weight: 650;
+  font-weight: 680;
   margin-right: .35em;
+  white-space: nowrap;
 }
-#app.locked #grandmaCaption {
-  bottom: 126px;
+/* A very long prompt can wrap past its usual two lines. */
+@supports (bottom: anchor(--action top)) {
+  #shopDoor { anchor-name: --action }
+  #grandmaCaption {
+    bottom: max(var(--speech-bottom), anchor(--action top, 0px) + 8px);
+  }
+}
+/* On taller displays keep the baseline steady when the quick bar opens. */
+@media (pointer: fine) and (min-height: 630px) and (min-width: 680px) {
+  #grandmaCaption { --clearance: 220px }
+}
+@media (pointer: coarse) and (min-height: 521px) and (max-width: 1100px) {
+  #grandmaCaption { --clearance: 232px }
 }
 @media (pointer: coarse) and (max-width: 520px) {
-  #grandmaCaption {
-    bottom: 141px;
-    max-width: 84vw;
-    font-size: 14px;
-  }
+  #grandmaCaption { max-width: calc(100vw - 32px); font-size: 15px; padding: 8px 12px }
+}
+/* On short screens the sights and action bar take the lower half. */
+@media (max-height: 520px) {
+  #app.locked #grandmaCaption { --clearance: calc(50% + 20px) }
 }
 @media (max-height: 480px) {
-  #grandmaCaption {
-    max-width: min(70vw, 480px);
-    padding: 6px 10px;
-    font-size: 14px;
-  }
+  #grandmaCaption { max-width: min(82vw, 540px); padding: 6px 10px; font-size: 14px }
 }
+#app.readingDialogue :is(#status, #questTracker) { visibility: hidden }
 #status {
   position: absolute;
   left: 50%;
@@ -2321,7 +2335,7 @@ dialog.gallery {
   position: absolute;
   z-index: 4;
   left: 50%;
-  bottom: 112px;
+  bottom: var(--prompt-bottom);
   transform: translateX(-50%);
   min-height: 42px;
   height: auto;
@@ -2333,9 +2347,6 @@ dialog.gallery {
   box-shadow: 0 3px 18px #03141933;
   touch-action: manipulation;
 }
-#app.locked #shopDoor {
-  bottom: 72px;
-}
 /* Leave the switch visible near the bottom of a level view on approach. */
 @media (pointer: fine) and (min-width: 720px) {
   #shopDoor.switch {
@@ -2343,22 +2354,19 @@ dialog.gallery {
   }
 }
 @media (pointer: coarse) {
-  #shopDoor {
-    bottom: 96px;
-    min-height: 44px;
-  }
+  :is(#shopDoor, #grandmaCaption) { --prompt-bottom: 96px }
+  #shopDoor { min-height: 44px }
 }
 /* Clear of the stick and Jump on an upright phone. */
 @media (pointer: coarse) and (max-width: 520px) {
-  #shopDoor {
-    bottom: 238px;
-  }
+  :is(#shopDoor, #grandmaCaption) { --prompt-bottom: 238px }
 }
 /* Throw stands above Crouch there. */
 @media (pointer: coarse) and (max-width: 370px) {
-  #shopDoor {
-    bottom: 258px;
-  }
+  :is(#shopDoor, #grandmaCaption) { --prompt-bottom: 258px }
+}
+@media (pointer: coarse) and (max-height: 520px) and (orientation: landscape) {
+  :is(#shopDoor, #grandmaCaption) { --prompt-bottom: 120px }
 }
 #app:has(#shopDoor.seated) :is(#jump, #duck) {
   display: none;

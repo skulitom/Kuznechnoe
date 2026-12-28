@@ -86,7 +86,7 @@ export function makeBelt({ root, s, bag, icon, touch, pick, chooseStack, device 
     const active = items.find(item => item.held), next = active?.id
     const changed = next !== lastHeld
     const swapped = next && changed && !reduced()
-    const left = finger == null && touch() ? root.querySelector('.beltItems')?.scrollLeft ?? 0 : undefined
+    const left = finger == null ? root.querySelector('.beltItems')?.scrollLeft ?? 0 : undefined
     lastHeld = next
     root.classList.toggle('still', reduced())
     drawn = look

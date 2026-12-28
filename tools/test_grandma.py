@@ -67,7 +67,10 @@ def exercise(p, host=None):
         if host:
             until(host, "s.grandma.act==='" + ('offer' if act == 'tea' else 'point') + "'")
     assert state(p)['condition']['dressings'] == 3
+    caption = p.locator('#grandmaCaption')
+    assert 'quarry' in caption.inner_text()
     p.keyboard.press('i')
+    caption.wait_for(state='hidden')
     p.click('.mirrorStatus summary')
     assert not p.locator('[data-mirror-cloth], [data-kerchief]').count()
     print('Grandma remembers the visit, with no gift or extra menu', flush=True)
@@ -76,6 +79,9 @@ def exercise(p, host=None):
 def nyusha(p, host=None):
     p.keyboard.press('Escape')
     p.wait_for_selector('dialog[open]', state='hidden')
+    caption = p.locator('#grandmaCaption')
+    caption.wait_for()
+    assert 'quarry' in caption.inner_text()
     # Leave the path from the sofa clear. The room has three separate targets.
     p.evaluate("location.hash='walk=61.12212421,29.88263138,256.22,33.94,65,25'")
     until(p, "s.cat?.name==='Nyusha' && s.cat.canPet")

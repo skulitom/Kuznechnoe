@@ -27,18 +27,10 @@
 }
 /* Keep the E prompt above the name, shortcuts and contextual actions. */
 @media (pointer: fine) {
-  #app:has(#belt.show) #shopDoor {
-    bottom: 128px;
-  }
-  #app.locked:has(#belt.show) #shopDoor {
-    bottom: 110px;
-  }
-  #app:has(#belt.show .uses) #shopDoor {
-    bottom: 166px;
-  }
-  #app.locked:has(#belt.show .uses) #shopDoor {
-    bottom: 148px;
-  }
+  #app:has(#belt.show) :is(#shopDoor, #grandmaCaption) { --prompt-bottom: 128px }
+  #app.locked:has(#belt.show) :is(#shopDoor, #grandmaCaption) { --prompt-bottom: 110px }
+  #app:has(#belt.show .uses) :is(#shopDoor, #grandmaCaption) { --prompt-bottom: 166px }
+  #app.locked:has(#belt.show .uses) :is(#shopDoor, #grandmaCaption) { --prompt-bottom: 148px }
 }
 /* The street name and the bar take turns in the same place. */
 #app:has(#belt.show) #bottom.walkInfo {
@@ -181,7 +173,11 @@
     overflow-x: auto;
     scrollbar-width: none;
   }
+}
+@media (pointer: coarse), (max-width: 760px) {
+  /* One scrolling row, even in a narrow window with a mouse. */
   #belt:not(.sliding) .things {
+    flex-wrap: nowrap;
     overflow: visible;
     align-items: center;
   }
@@ -202,6 +198,8 @@
     flex: none;
     scroll-snap-align: start;
   }
+}
+@media (pointer: coarse) {
   #belt:not(.sliding) [data-bag] {
     background: #264145;
     border: 1px solid #91dbcf40;
@@ -224,10 +222,34 @@
     padding: 0 9px;
   }
 }
+/* With an item in hand the third row used to run into the touch
+   controls. Put its name beside its actions, leaving the stick still. */
+@media (pointer: coarse) and (orientation: portrait), (pointer: coarse) and (min-height: 521px) {
+  #belt:not(.sliding):has(.uses) {
+    bottom: 22px;
+    gap: 2px;
+    padding: 4px;
+  }
+  #belt:not(.sliding):has(.beltLead + .uses) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) fit-content(60%);
+    min-width: min(296px, 100vw - 24px);
+  }
+  #belt .things { grid-column: 1 / -1 }
+}
 @media (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
   #belt {
     bottom: 22px;
     max-width: calc(100vw - 250px);
+  }
+  /* Centre the strip in the gap between the stick and the buttons. */
+  #belt:not(.sliding) {
+    left: calc(50% - 26px);
+    max-width: calc(100vw - 272px);
+  }
+  #throw:not([hidden]) ~ #belt:not(.sliding) {
+    left: calc(50% - 60px);
+    max-width: calc(100vw - 340px);
   }
   #belt > div {
     gap: 3px;
@@ -235,9 +257,6 @@
   #belt .things button {
     min-width: 40px;
     padding: 0 7px;
-  }
-  #app:has(#belt.show .uses) #shopDoor {
-    bottom: 124px;
   }
 }
 
@@ -325,8 +344,10 @@
   #belt .things .slotLayers svg { width: 10px; height: 10px }
 }
 @media (pointer: coarse) and (min-width: 521px) {
-  #app:has(#belt.show) #shopDoor { bottom: 122px }
-  #app:has(#belt.show .uses) #shopDoor { bottom: 160px }
+  #app:has(#belt.show) :is(#shopDoor, #grandmaCaption) { --prompt-bottom: 122px }
+}
+@media (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
+  #app:has(#belt.show .uses) :is(#shopDoor, #grandmaCaption) { --prompt-bottom: 152px }
 }
 
 /* A different item joined the same stack. Leave the held picture and
