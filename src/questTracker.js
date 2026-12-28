@@ -1,3 +1,4 @@
+import { pressLeads } from './pressLeads.js'
 import { freightLead } from './freightLead.js'
 import { flashAvailable } from './feeder.js'
 import { railwayTask } from './railwayLead.js'
@@ -222,42 +223,6 @@ function canPost(s, bag) {
 }
 
 const canStore = (s, bag) => !!(s?.watch?.late && s.overnight?.gear && bag?.neural && canPost(s, bag))
-
-// A jam leaves a drawing in the press. A completed drawing can send a
-// walker back to the bend without exposing the other two experiments.
-function pressLead(s, bag) {
-  if (!bag?.knows?.('day-press')) {
-    if (bag?.neural && bag.knows?.('blank-press'))
-      return ['retry-press', ['Проверить пресс ещё раз', 'Try the siding press again'],
-        ['На конверте с пресса не было адреса. На моей копии он теперь есть.',
-          'The press gave me an unaddressed envelope. My copy has an address now.']]
-    return
-  }
-  if (bag.roomOrder) return
-  if (bag.roomPrint) {
-    if (!bag.roomPrint.seen) return ['return-room', ['Сверить кресло с оттиском', 'Compare the chair with the print'],
-      ['На спинке крошечного кресла появилась бумажка. А что на настоящем?',
-        'A slip of paper appeared on the back of the little chair. What about the real one?']]
-    return
-  }
-  const missing = {
-    'ivory-mark': !bag.knows('direct-line') && ['ivory-mark', ['Найти пару телефонов', 'Find the pair of phones'],
-      ['Вместо света пресс выдал рисунок. Телефоны стоят вплотную. Один чёрный, другой белый.',
-        'Instead of light the press gave me a drawing. Two phones side by side, one black and one ivory.']],
-    'balance-mark': !bag.weighbill && ['balance-mark', ['Найти весы с рисунка', 'Find the scales in the drawing'],
-      ['Кирки как на жетоне. На весах кусок гранита.', 'The same picks as on the token. A block of granite on the scales.']],
-    'wagon-mark': !(bag.loadInk || bag.loadPending) && ['wagon-mark', ['Найти вагон с зелёным люком', 'Find the wagon with a green hatch'],
-      ['На рисунке с пресса гвоздь рядом с маленьким люком. На борту красного вагона.',
-        'The press drew a nail beside a little hatch in the side of a red freight wagon.']],
-  }
-  if (missing[s?.roomProof?.cue]) return missing[s.roomProof.cue]
-  for (const [key, row] of Object.entries(missing)) if (row && bag.knows(key)) return row
-  if (bag.weighbill === 3 && bag.knows('direct-line') && (bag.loadInk || bag.loadPending) &&
-      !(s?.roomProof?.stamps === 3 && s.roomProof.filed))
-    return ['little-room', ['Проверить комнату на прессе', 'Test the room on the press'],
-      ['На весах списали часы. В дежурке есть тень кресла. На оттиске комнаты как раз не хватает кресла.',
-        'The scales deducted hours. The duty desk had a chair’s shadow. That’s what’s missing from the little room.']]
-}
 
 // Some older deliveries carry no record of the service used. Keep the
 // receipt and route intact. A fresh pickup can supply a missing print.
@@ -668,11 +633,23 @@ export function dayPlan(bits, s, bag, limit = 2) {
       ['Проверить пару телефонов', 'Try the paired phones'])
     if (circuit) leads.get('handsets').paper = 'meterStrip'
   }
-  const press = pressLead(s, bag)
-  if (press) {
-    const [id, text, detail] = press
-    add(id, 0, detail, text)
-    order.unshift(id)
+  // An unread reply or a die that just stuck takes precedence over
+  // the walker's pin. Other jamming controls remain separate, pinnable
+  // observations. They do not keep pushing a live experiment off the HUD.
+  let foreground
+  for (const lead of pressLeads(s, bag, stage)) {
+    const { task } = lead
+    const present = task === s?.roomProof?.cue || task === 'return-room' || task === 'night-room'
+    if (!present && task === 'ivory-mark' && (leads.has('handsets') || leads.has('circuit'))) continue
+    if (!present && task === 'wagon-mark' && leads.has('sample')) continue
+    leads.set(task, lead)
+    if (present) foreground = task
+    // The connection is freshest at home after signing, and near the
+    // train. Elsewhere it must not bury a ringing phone or a new receipt.
+    const retry = task === 'retry-press' && (area === 'railway' ||
+      area === 'flat' && !bag.parcel && !bag.receipt && !bag.knows('bin'))
+    if (area === 'siding' || task === 'little-room' || retry) order.unshift(task)
+    else order.push(task)
   }
   // Ranking can never introduce a task the player hasn't uncovered.
   const tasks = [...new Set(order)].filter(id => leads.has(id))
@@ -680,12 +657,31 @@ export function dayPlan(bits, s, bag, limit = 2) {
     const index = tasks.findIndex(id => String(id) === bag.focusLead)
     if (index > 0) tasks.unshift(...tasks.splice(index, 1))
   }
+  if (foreground) {
+    const index = tasks.indexOf(foreground)
+    if (index > 0) tasks.unshift(...tasks.splice(index, 1))
+  }
   return tasks.slice(0, limit).map(id => leads.get(id))
 }
 
 export function questRows(bits, s, bag) {
+  // Keep the print and the waking room quiet. The phone still has
+  // the full list, including any lead pinned before the lever came down.
+  if (s?.seat?.wagon || s?.seatMotion?.wagon || s?.pressCycle != null && s.pressCycle < 1) return []
   const todo = dayPlan(bits, s, bag)
-  const tick = todo.find(row => (row.after & bits) && !todo.some(open => open.task === row.after))?.after
+  const first = todo[0]
+  if (!first) return []
+  const only = () => [{ text: tr(...first.text), done: false }]
+  if (s?.roomProof) return first.task === s.roomProof.cue ? only() : []
+  if (first.task === 'return-room' || first.task === 'night-room') return only()
+  if (bag?.neural && bag.roomPrint?.seen && neighbourhood(s) === 'flat' && String(first.task) !== bag.focusLead) return []
+  if (['siding', 'spill', 'handsets', 'little-room'].includes(first.task)) return only()
+  // A tick belongs to the active experiment. The crew's receipt also
+  // explains why a newcomer and a friend can be on different mail steps.
+  const crewPost = s?.sharedJournal && ['dispatch', 'parcel'].includes(first.task) &&
+    [clues.receipt, clues.copy].includes(todo[1]?.after)
+  const prior = first.after || (crewPost && todo[1].after)
+  const tick = (prior & bits) && !todo.some(open => open.task === prior) && prior
   const rows = todo.map(row => ({ text: tr(...row.text), done: false }))
   if (tick) {
     const text = tick === clues.receipt && s?.sharedJournal && !bag?.receipt
@@ -701,6 +697,7 @@ export function dayContext(s, bag) {
   return [neighbourhood(s), s.sharedJournal, bag.flashCell, bag.flashCell && flashAvailable(s, bag), bag.knows('bin'), bag.knows('bin') && !bag.parcel && bag.revision, bag.focusLead, canStore(s, bag), s.season, s.timeOfDay, s.grandma?.basket, s.strandPower, s.strandWire, !!(s.strandA || s.strandB), !!(s.strandA && s.strandB), s.strandLatch, s.foldOn, s.surveyOn, s.feederOn, bag.expressUsed,
     bag.paperSeen?.('rubbing', true), bag.paperSeen?.('calendarLeaf', true), bag.knows('wagon-leaf'),
     bag.paperSeen?.('meterStrip', true), bag.knows('line-tag'), bag.knows('direct-line'), !!s.direct, s.direct?.answered,
+    !!s.seat?.wagon, !!s.seatMotion?.wagon, !!s.roomProof, s.pressCycle != null && s.pressCycle < 1,
     bag.knows('wire-stamp'), bag.knows('sample'), bag.knows('spill'), bag.knows('granite-run'), bag.knows('blank-press'), bag.knows('day-press') && bag.revision, s.roomProof?.cue, s.roomProof?.stamps, s.roomProof?.filed,
     s.watch?.day, bag.fitted('lens'), bag.fitted('felt'), bag.signed.size, bag.stampCount, bag.weighbill, bag.benchTicket, bag.knows('roll-back'), bag.tracingCount, bag.counterfoil, bag.roubles >= stampPrice,
     bag.hasPaper?.('waybill'), bag.hasPaper?.('workOrder'), bag.hasPaper?.('duplicate'), bag.hasPaper?.('reply'),

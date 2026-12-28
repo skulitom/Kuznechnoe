@@ -9,7 +9,7 @@ import { pocket } from '../src/pocket.js'
 import { sidingPlay, sidingLabel } from '../src/pressSiding.js'
 import { pressLandings, pressMachine, pressPoint } from '../src/pressSidingPlan.js'
 import { pressSidingView } from '../src/pressSidingView.js'
-import { dayPlan, questBits } from '../src/questTracker.js'
+import { dayPlan, questBits, questRows } from '../src/questTracker.js'
 import { controls } from '../src/roomProof.js'
 import { installCanvas } from './pageParts.mjs'
 
@@ -69,8 +69,10 @@ function atPress(initial = seed, slot = 0, reduced = false) {
 }
 
 test('visiting the bend never lists unseen errands. Each blocked control makes its own impression', () => {
-  const { p, aim, bag, press, tasks, load } = atPress({ neural: true, issued: true })
+  const { s, p, aim, bag, press, tasks, load } = atPress({ neural: true, issued: true })
   const ids = ['wagon-mark', 'balance-mark', 'ivory-mark']
+  const hud = () => questRows(questBits(s, bag), s, bag)
+  assert.deepEqual(hud(), [])
   for (const id of ids) assert.ok(!tasks().includes(id))
   for (const [key, act, id] of [['slip', 'fold', ids[0]], ['wheel', 'wind', ids[1]], ['lamp', 'light', ids[2]]]) {
     assert.ok(!tasks().includes(id))
@@ -78,12 +80,28 @@ test('visiting the bend never lists unseen errands. Each blocked control makes i
     assert.equal(p.cue, id)
     assert.equal(tasks()[0], id)
     assert.ok(load().knows(id))
+    assert.equal(hud().length, 1)
+    assert.ok(!hud()[0].done)
+    if (id === 'wagon-mark') assert.ok(bag.focusOn(id))
   }
+  assert.deepEqual(tasks().filter(id => ids.includes(id)).sort(), ids.slice().sort())
   assert.equal(p.stamps, 0)
   assert.ok(!p.filed && !p.lit && !bag.roomOrder)
   assert.equal(aim('lever').act, 'print')
   const read = fieldNotes({}, bag, 'rail')
   assert.deepEqual(savedDiscoveries(read.map(row => row.id))[0].notes, read)
+})
+
+test('the stuck wheel recognises my existing paper, even when I ignored the other two controls', () => {
+  for (const [weighbill, paper] of [[1, 'rubbing'], [2, 'meterStrip'], [2, 'waybill']]) {
+    const { s, bag, press, tasks } = atPress({ neural: true, issued: true, weighbill,
+      papers: paper === 'waybill' ? ['waybill'] : [] })
+    press('wheel', 'wind')
+    const [first] = dayPlan(questBits(s, bag), s, bag)
+    assert.equal(first.paper, paper)
+    assert.doesNotMatch(first.detail[1], /lamp|phone|stamp|roller|minute|substation|printer|wagon|morning/i)
+    assert.ok(!tasks().includes('wagon-mark') && !tasks().includes('ivory-mark'))
+  }
 })
 
 test('both orders work, stale pulls and a friend’s hand cannot file my version. Stepping away clears the machine', () => {
@@ -113,6 +131,7 @@ test('both orders work, stale pulls and a friend’s hand cannot file my version
     assert.equal(s.roomProof, p)
     assert.equal(p.rise, 1)
     assert.ok(!tasks().includes('little-room'))
+    assert.deepEqual(questRows(questBits(s, bag), s, bag), [])
     const send = aim('lever')
     assert.ok(!sameOffer(stale, send) && !use(stale))
     if (light) {
@@ -135,6 +154,8 @@ test('both orders work, stale pulls and a friend’s hand cannot file my version
     step()
     assert.ok(!s.roomProof && !s.pressInk && !s.pressCycle)
     assert.equal(bag.roomOrder.place, place)
+    assert.equal(tasks()[0], 'night-room')
+    assert.equal(questRows(questBits(s, bag), s, bag).length, 1)
   }
 })
 
@@ -191,6 +212,11 @@ test('a failed save can be retried. A scratch made later cannot change a room wh
   assert.deepEqual(load().loadInk, [1619])
   assert.deepEqual(load().roomPrint.line, ink)
   assert.equal(tasks()[0], 'return-room')
+  const home = { ...s, x: 1211, z: 94 }
+  const hud = () => questRows(questBits(home, bag), home, bag)
+  assert.equal(hud().length, 1)
+  assert.ok(bag.focusOn('dispatch') && !hud()[0].done)
+  assert.equal(dayPlan(questBits(home, bag), home, bag)[0].task, 'return-room')
   const sheet = bag.roomPrint
   assert.ok(!bag.openRoom(load().roomPrint))
   disk.full = true
@@ -198,6 +224,9 @@ test('a failed save can be retried. A scratch made later cannot change a room wh
   disk.full = false
   assert.ok(bag.openRoom(sheet) && load().knows('spare-place') && load().roomPrint.seen)
   assert.ok(!tasks().includes('return-room') && !load().knows('quiet-room'))
+  assert.ok(hud().length && bag.focusOn(''))
+  assert.deepEqual(hud(), [])
+  assert.ok(dayPlan(questBits(home, bag), home, bag).length)
   bag.nextDay()
   assert.deepEqual(load().roomPrint.line, ink)
 })

@@ -38,6 +38,7 @@ def turn(p, site, slot, tuck, torch=None, signature=None, sugar=None):
 
     press('lever', 'print')
     until(p, 's.pressSiding.proof?.stamps===0')
+    p.wait_for_selector('#questTracker', state='hidden')
     if torch:
         aim(torch, site['stops'][1], site['controls']['lamp'])
         torch.keyboard.press('f')
@@ -61,6 +62,7 @@ def turn(p, site, slot, tuck, torch=None, signature=None, sugar=None):
     place = 'in' if tuck else 'out'
     press('lever', 'send-' + place)
     until(p, 's.pressSiding.proof?.seal===1')
+    assert not p.locator('#questTracker').is_visible()
     expected = signature or (other if slot else line)
     order = dict(place=place, line=expected, seen=False)
     if sugar is not None and not tuck:
@@ -69,14 +71,21 @@ def turn(p, site, slot, tuck, torch=None, signature=None, sugar=None):
     print('Filed', place, 'in slot', slot, flush=True)
 
 
-def come_home(p, site, slot):
+def come_home(p, site, slot, *, revisit=False):
     aim(p, site['stops'][slot], site['controls']['bed'])
     use(p, 'home')
     until(p, "s.apartment?.room==='computer' && !s.seated && !s.pressSiding.proof")
+    if revisit:
+        p.wait_for_selector('#questTracker', state='hidden')
+    else:
+        p.locator('#questList').filter(has_text='Check the chair in the morning').wait_for(state='attached')
+        assert p.locator('#questList li').count() == 1
 
 
 def read(p, site, slot, tuck, signature, words='Tea?', address=None):
     at(p, site['home'][slot], site['reply'])
+    p.locator('#questList').filter(has_text='Compare the chair').wait_for(state='attached')
+    assert p.locator('#questList li').count() == 1
     take(p, 'read the slip on the chair')
     p.wait_for_selector('dialog.roomCard[open] [data-turn-reply]')
     button = p.locator('[data-turn-reply]')
@@ -99,13 +108,14 @@ def read(p, site, slot, tuck, signature, words='Tea?', address=None):
     assert ('quiet-room' if tuck else 'spare-place') in saved(p)['learned']
     p.keyboard.press('r')
     p.wait_for_selector('dialog.roomCard[open]', state='detached')
+    p.wait_for_selector('#questTracker', state='hidden')
     take(p, 'read the slip on the chair')
     p.click('[data-fold-reply]')
     dest = site['stops'][slot]
     until(p, f"Math.hypot(s.x-{dest['x']},s.z-{dest['z']})<.1 && !s.seated")
     use(p, 'print')
     until(p, 's.pressSiding.proof?.stamps===0')
-    come_home(p, site, slot)
+    come_home(p, site, slot, revisit=True)
     until(p, "s.pressSiding.print && document.querySelector('#shopDoor').textContent.includes('slip on the chair')")
     assert not saved(p).get('roomOrder')
     print('Read a signed reply, folded to the press and took a step back to the chair.', slot, flush=True)

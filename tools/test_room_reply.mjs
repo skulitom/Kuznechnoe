@@ -172,6 +172,11 @@ test('one signed address makes an earlier blank at the press worth revisiting, n
   assert.ok(!tasks({ neural: true }).includes('retry-press'))
   assert.equal(tasks({ ...blank, neural: true })[0], 'retry-press')
   assert.ok(!tasks({ neural: true, learned: ['blank-press', 'day-press'] }).includes('retry-press'))
+  const duty = { ...house, x: 460, z: -110, feederOn: true, direct: { answered: false } }
+  const bag = open({ ...blank, neural: true, issued: true })
+  const leads = dayPlan(questBits(duty, bag), duty, bag, 100).map(row => row.task)
+  assert.equal(leads[0], 'handsets', 'a ringing phone comes before an old blank from the press')
+  assert.ok(leads.includes('retry-press'))
 })
 
 test('the crease, the two possible replies and the tiny wagon number are legible on either language setting', () => {

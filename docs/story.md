@@ -935,7 +935,11 @@ player's room. Compare it with the room at home. There's nowhere to sit.
 
 The three experiments can be done in any order. Each has a separate control, a visible result and
 a way to try again. A jam brings up a little enamel picture where the next time would have been.
-Give the player a lead only after they have actually tried the control.
+Give the player a lead only after they have actually tried the control. On the press, leave
+the rest of the view clear. At a jam the only question on screen belongs to that drawing.
+Walk away and the phone keeps each unsolved sketch separately, even if someone else
+already knows the answer. An unaddressed visit still produces only the envelope and pencil. There are no
+jammed controls to investigate yet.
 
 | Touch | If it sticks | What changes |
 | --- | --- | --- |
@@ -964,7 +968,9 @@ Step on the quilt to get home. Once the landing is clear the fold puts an idle h
 or dial away. **The real chair is still bare.** Stay up, catch a train, or turn in.
 Only the next morning brings the slip. It is the one object the player asked the
 service to deliver. It travels with the moving backrest. The furniture, the floor and the real
-bedspread haven't changed.
+bedspread haven't changed. Going home leaves a single reminder to check the chair in the
+morning. Only the person who turns the paper over gets the observation. Give that player a quiet
+room to look around in afterwards. The other leads are still on the phone.
 
 The front shows the wagon number, the address, the position of the chair, the scratch and
 **05:58**. Turn the sheet over.
