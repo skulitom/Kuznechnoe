@@ -1,7 +1,7 @@
 import { Color } from 'three'
 import { story } from './gameMode.js'
 import { english, tr } from './language.js'
-import { fieldSlip } from './pickerView.js'
+import { callLogFields, fieldSlip } from './pickerView.js'
 import { feederAt, feederTarget } from './powerHousePlan.js'
 import { yardTag } from './yardTag.js'
 
@@ -62,10 +62,11 @@ export function readInstrument(what, s, modal, dialog) {
   let stamp
   function update() {
     if (!modal.open || !page.isConnected) return
-    const next = [s.season, s.foldOn, s.surveyOn, english].join()
+    const log = callLogFields(s)
+    const next = [...log, english].join()
     if (next !== stamp) {
       stamp = next
-      page.setAttribute('aria-label', fieldSlip(g, s.season, s.foldOn, s.surveyOn))
+      page.setAttribute('aria-label', fieldSlip(g, ...log))
     }
     requestAnimationFrame(update)
   }

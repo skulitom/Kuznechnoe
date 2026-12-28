@@ -95,6 +95,9 @@ const fieldNotes = [
   [['Опенку не звонить.', 'Трубку берёт вся родня.', 'До ужина не отделаться.'], ['Never ring a honey fungus.', 'The whole family picks up.', 'You’ll be there till supper.']],
   [['Просверлил две лунки.', 'В одну кашлянул.', 'Из другой пожелали здоровья.'], ['Drilled two holes in the ice.', 'Coughed into one.', 'The other said bless you.']],
 ]
+// The mounted paper and its close-up must change on the same discoveries.
+export const callLogFields = s => [s.season, s.foldOn, s.surveyOn, !!(s.discoveries & (clues.left | clues.right))]
+
 export function fieldSlip(g, season, seated = false, recording = false, chipped = false) {
   g.fillStyle = paper
   g.fillRect(0, 0, 900, 600)
@@ -142,10 +145,10 @@ export function pickerView(scene, ground, prepare) {
     const back = new T.CanvasTexture(slip)
     back.colorSpace = T.SRGBColorSpace
     back.anisotropy = 4
-    paint = (...args) => {
-      fieldSlip(slip.getContext('2d'), args[0], args[3], args[4], args[5])
+    paint = (s, item, log) => {
+      fieldSlip(slip.getContext('2d'), ...log)
       back.needsUpdate = true
-      exchangeFace(canvas.getContext('2d'), ...args)
+      exchangeFace(canvas.getContext('2d'), s.season, item, groups(s), s.foldOn)
       map.needsUpdate = true
     }
     const wood = new T.MeshLambertMaterial({ color: 0x835438 })
@@ -185,11 +188,11 @@ export function pickerView(scene, ground, prepare) {
     man.userData.pose(pose.time, pose.interest, pose.point, !!item, pose.speaking)
     post.position.set(at.board.x, ground(at.board.x, at.board.z), at.board.z)
     post.rotation.y = at.yaw
-    const chipped = !!(s.discoveries & (clues.left | clues.right))
-    const key = [s.season, s.timeOfDay, s.weather, item, s.foldOn, s.surveyOn, chipped, english].join()
+    const log = callLogFields(s)
+    const key = [s.timeOfDay, s.weather, item, ...log, english].join()
     if (stamp !== key) {
       stamp = key
-      paint(s.season, item, groups(s), s.foldOn, s.surveyOn, chipped)
+      paint(s, item, log)
     }
   }
 }

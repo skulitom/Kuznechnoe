@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { play } from '../src/gameMode.js'
 import { instrumentTarget, readInstrument } from '../src/instrumentPaper.js'
+import { english, toggleLanguage } from '../src/language.js'
 import { pickerBlocks, watchPost } from '../src/pickerPlan.js'
 import { feederAt, level, powerHouse } from '../src/powerHousePlan.js'
+import { clues } from '../src/questTracker.js'
 
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
@@ -46,7 +48,8 @@ test('the close-up follows the exchange live, and stops updating when closed', t
   t.after(() => { globalThis.requestAnimationFrame = original })
   let next, note
   globalThis.requestAnimationFrame = fn => { next = fn }
-  const g = { fillRect() {}, fillText() {} }
+  const drawn = []
+  const g = { fillRect() {}, fillText(text) { drawn.push(text) } }
   const page = { isConnected: true, getContext: () => g, setAttribute(_, text) { note = text } }
   const modal = { open: true, querySelector: () => page }, s = { season: 1 }
   readInstrument('calls', s, modal, () => {})
@@ -56,7 +59,22 @@ test('the close-up follows the exchange live, and stops updating when closed', t
   assert.match(note, /7:20/)
   s.surveyOn = true
   next()
-  assert.match(note, /гранита|granite/)
+  assert.match(note, /Часы пошли назад|Clock running backwards/)
+  assert.doesNotMatch(note, /гранита|granite/)
+  const initial = english
+  t.after(() => { if (english !== initial) toggleLanguage() })
+  for (const cut of [clues.left, clues.right]) {
+    s.discoveries = clues.dispatch | cut
+    next()
+    assert.match(note, english ? /sample of granite/ : /из гранита/i)
+    assert.equal(drawn.slice(-4, -1).join(' '), note)
+    toggleLanguage()
+    next()
+    assert.match(note, english ? /sample of granite/ : /из гранита/i)
+    s.discoveries = clues.dispatch
+    next()
+    assert.match(note, english ? /Clock running backwards/ : /Часы пошли назад/)
+  }
   modal.open = false
   const last = next
   next = undefined
