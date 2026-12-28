@@ -1034,9 +1034,10 @@ export function together({ journal, bagSaved, keepSky, watch, world, s, player, 
     const slots = [party.slot, ...others.map(p => p.slot)].sort()
     const count = slots.length, total = gate?.waiting ? Math.max(gate.waiting, count) : partySize
     const previous = inParty() && modal.querySelector('.partySeats')
+    const occupied = previous && new Set([...previous.querySelectorAll('i')].map(seat => seat.dataset.seat))
     const seats = `<span class="partySeats" aria-hidden="true">${slots.map(slot => {
-      const joined = previous && !previous.querySelector(`[data-seat="${slot}"]`)
-      return `<i data-seat="${slot}"${joined ? ' class="joined"' : ''} style="--jacket:${markerColor(slot)}">${slot + 1}${gate?.waiting && gate.voted(slot) ? icon(Check, 12) : ''}</i>`
+      const joined = occupied && !occupied.has(String(slot + 1))
+      return `<i data-seat="${slot + 1}"${joined ? ' class="joined"' : ''} style="--jacket:${markerColor(slot)}">${gate?.waiting && gate.voted(slot) ? icon(Check, 12) : ''}</i>`
     }).join('')}${'<i></i>'.repeat(Math.max(0, total - count))}</span>`
     if (gate?.waiting) {
       const voted = [party.slot, ...others.map(p => p.slot)].filter(gate.voted).length

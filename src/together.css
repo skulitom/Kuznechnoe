@@ -500,7 +500,8 @@ dialog.together {
 @keyframes fillSeat {
   from { transform: scale(.76); opacity: .55 }
 }
-.partySeats i:empty { border: 1px dashed #a1c1c6 }
+.partySeats [data-seat]::before { content: attr(data-seat) }
+.partySeats i:not([data-seat]) { border: 1px dashed #a1c1c6 }
 .partySeats svg {
   position: absolute;
   bottom: -3px;
