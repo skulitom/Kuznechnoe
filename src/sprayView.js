@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { cans, nozzles } from './sprayPlan.js'
+import { cans, nozzles, valveTime } from './sprayPlan.js'
 import { canModel } from './sprayTin.js'
 import { stamp } from './surfaces.js'
 
@@ -116,16 +116,17 @@ function mist(parent) {
   points.visible = false
   parent.add(points)
   const along = new T.Vector3(), side = new T.Vector3(), up = new T.Vector3()
-  return (from, to, id, time, width = 1) => {
+  return (from, to, id, time, width = 1, drift = 0) => {
     points.visible = !!from
     if (!from) return
+    points.material.opacity = .5 * (1 - drift)
     points.material.color.set(cans.find(c => c.id === id).paint)
     along.subVectors(to, from)
     const length = along.length()
     side.set(along.z, 0, -along.x).normalize()
     up.crossVectors(side, along).normalize()
     for (let i = 0; i < drops; i++) {
-      const cycle = time * (5 + i % 5) + i * .618, f = cycle % 1
+      const cycle = time * (5 + i % 5) + i * .618, f = drift + (1 - drift) * (cycle % 1)
       const a = i * 2.4 + Math.floor(cycle) * 17.3
       const spread = (.004 + .05 * f * length * width) * Math.sqrt((i * .381) % 1)
       const c = Math.cos(a) * spread, s = Math.sin(a) * spread
@@ -160,7 +161,10 @@ export function sprayView(scene, camera, height, others) {
     draw(state, friends, time, reduced) {
       const clock = reduced ? time * .3 : time
       const { nozzle } = camera.userData
-      if (state.spraying && nozzle) mine(nozzle, to.set(0, 0, -state.spraying), state.can, clock, nozzles[state.nozzle ?? 1].size)
+      const puff = !reduced && state.sprayPuff
+      const reach = state.spraying || puff
+      if (reach && nozzle) mine(nozzle, to.set(0, 0, -reach), state.can, clock,
+        nozzles[state.nozzle ?? 1].size, puff ? state.valveAge / valveTime : 0)
       else mine()
       theirs.forEach((cloud, i) => {
         const p = friends?.[i]

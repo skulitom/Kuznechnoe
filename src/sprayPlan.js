@@ -47,6 +47,7 @@ export const canTall = .205
 export const rattleBeat = .086
 // For so long it is in the hand before that.
 export const canRest = .15
+export const valveTime = .15 // a short squeeze can outlast a single dab
 
 // The can has to be close and near the centre of view. The caller still
 // checks that nothing stands in between.
@@ -60,7 +61,7 @@ export function aimedAt(s, eye, { x, y, z }) {
   return along > 0 && Math.sqrt(Math.max(0, d * d - along * along)) < .2
 }
 
-// Three caps for the nozzle. The middle one is fitted when a can is found.
+// Three settings on the nozzle. The collar starts in the middle.
 export const nozzles = [
   { size: .42, name: ['Тонкая линия', 'Thin line'] },
   { size: 1, name: ['Средняя линия', 'Medium line'] },

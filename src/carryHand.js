@@ -18,8 +18,8 @@ import { between, flex, glove } from './handModel.js'
 import { rocketModel } from './rocketModel.js'
 import { bundleModel } from './stickModel.js'
 import { embers, sparklerModel } from './sparklerView.js'
-import { canModel, nozzle } from './sprayTin.js'
-import { cans, isCan, rattleBeat } from './sprayPlan.js'
+import { canModel, capTurn, collarY, nozzle, selectorRing } from './sprayTin.js'
+import { cans, isCan, rattleBeat, valveTime } from './sprayPlan.js'
 import { crackerIds, crackerKinds, isCracker, strikeTime, throwTime } from './crackerPlan.js'
 import { findOrder, isFind, mouthful } from './foragePlan.js'
 import { crackerModel, prop } from './crackerModel.js'
@@ -92,6 +92,8 @@ const canGrip = -.098, canRadius = .0325
 // thumb and the other fingers keep their grip on the can.
 const pressValve = ({ fingers: [[a, b, c, side], ...rest], thumb }) =>
   [{ fingers: [[a, b + .06, c + .052, side], ...rest], thumb }]
+const liftValve = ({ fingers: [[a, b, c, side], ...rest], thumb }) =>
+  [{ fingers: [[a, Math.max(0, b - .26), c - .32, side], ...rest], thumb }]
 export function sprayHand(id) {
   // Turn the label towards the eye. The nozzle still points ahead.
   const can = canModel(id, false, .42)
@@ -102,14 +104,15 @@ export function sprayHand(id) {
   const [mitten] = hand.children, rest = mitten.geometry
   let pressure = 0
   hand.userData.nozzleY = y + canGrip
-  hand.userData.press = (spraying, reach, reduced) => {
+  hand.userData.press = (spraying, reach, reduced, tap = 0, lifted = 0) => {
     // The valve opens early in the reach and springs back as the arm lowers.
     const held = Number(!!spraying)
-    const next = reduced ? held : smooth(reach + .12 * held, .02, .82)
+    const next = reduced ? held : Math.max(tap, smooth(reach + .12 * held, .02, .82)) - lifted
     if (next === pressure && (next || mitten.geometry === rest)) return
     pressure = next
-    flex(mitten, 'valve', pressValve, pressure)
-    hand.userData.nozzleY = y + canGrip + can.userData.press(pressure)
+    if (pressure < 0) flex(mitten, 'adjust', liftValve, -pressure)
+    else flex(mitten, 'valve', pressValve, pressure)
+    hand.userData.nozzleY = y + canGrip + can.userData.press(Math.max(0, pressure))
   }
   return hand
 }
@@ -578,8 +581,10 @@ export function carryView(camera, ball) {
     lens() { if (!binoculars) group.add(binoculars = binocularHands(false)) },
     can(id) {
       if (tins.has(id)) return
-      tins.set(id, sprayHand(id))
-      group.add(tins.get(id))
+      const hand = sprayHand(id)
+      hand.userData.item.add(hand.userData.collar = selectorRing())
+      tins.set(id, hand)
+      group.add(hand)
     },
     cracker(id) { if (!bangers[id]) group.add(bangers[id] = crackerHand(id)) },
     finds(id) {
@@ -1055,12 +1060,20 @@ export function carryView(camera, ball) {
     } else if (can) {
       // Raise the tin towards the line of sight while the paint is flowing.
       const extend = reduced ? Number(!!s.spraying) : s.canReach ?? Number(!!s.spraying)
-      tins.get(s.can).userData.press(s.spraying, extend, reduced)
+      const hand = tins.get(s.can).userData
+      const adjust = reduced || thrown >= 0 ? 0 : smooth(s.capReach || 0, 0, 1) * (1 - smooth(pull, 0, .25))
+      const tap = reduced || !(s.valveAge < valveTime) ? 0 :
+        smooth(s.valveAge, 0, .034) * (1 - smooth(s.valveAge, .055, valveTime))
+      const dial = reduced ? s.nozzle : s.capDial ?? s.nozzle
+      const turn = capTurn * ((dial ?? 1) - 1)
+      hand.press(s.spraying, extend, reduced, tap, s.spraying || s.sprayPuff ? 0 : adjust)
+      hand.collar.position.y = collarY + hand.nozzleY - nozzle[1] - canGrip
+      hand.collar.rotation.y = turn - .42
       group.scale.setScalar(h * Math.min(2.45, camera.aspect * 3.1))
       group.position.set(h * camera.aspect * (.6 - .05 * narrow - .17 * extend), h * (-.6 + .17 * narrow + .1 * extend), -.43 - .1 * extend)
       // A few quick shakes to loosen the paint, in time with the rattle.
       const age = reduced ? 1 : s.canAge ?? 1
-      const shake = T.MathUtils.smoothstep(age, .06, .16) * (1 - T.MathUtils.smoothstep(age, .72, .92)) * (1 - extend)
+      const shake = T.MathUtils.smoothstep(age, .06, .16) * (1 - T.MathUtils.smoothstep(age, .72, .92)) * (1 - extend) * (1 - adjust)
       // The wrist turns just before each reversal of the can.
       const phase = Math.PI * (age - .12) / rattleBeat, beat = Math.cos(phase), lead = Math.sin(phase)
       group.position.x += h * shake * (.017 * lead - .01 * beat)
@@ -1068,6 +1081,32 @@ export function carryView(camera, ball) {
       group.position.z += .01 * shake * lead
       group.rotation.set(.1 - .16 * extend + shake * (.11 * beat - .04 * lead),
         .16 + .12 * extend, .13 - .05 * extend + shake * (.06 * beat - .03 * lead))
+      if (adjust) {
+        // Offer the collar to the other hand. The wrists share the turn
+        // while the spray opening stays fixed to the button.
+        const up = adjust * (1 - extend), size = group.scale.x
+        const wide = Math.min(1, camera.aspect)
+        group.position.lerp(spot.set(h * wide * .31, -h * .29, -.32), up)
+        group.rotation.x -= .08 * up
+        group.rotation.y -= (.45 + .6 * turn) * up
+        group.rotation.z += .15 * up
+        snackHand('nozzle', undefined, ['pinch', .013])
+        other.visible = true
+        other.scale.setScalar(size)
+        // The pads sit forward of the pinch pose's origin. Rotate
+        // their offset around the stem with the collar.
+        mealTurn.copy(group.quaternion).multiply(handTurn.setFromEuler(euler.set(0, turn + .39, 0)))
+        spot.set(-.021, .005, -.001).applyQuaternion(mealTurn)
+        spot.add(tip.set(0, canGrip + hand.collar.position.y, 0).applyQuaternion(group.quaternion))
+        spot.multiplyScalar(size).add(group.position)
+        const arc = 4 * adjust * (1 - adjust)
+        other.position.set(-h * .68 * wide, -h * 1.62, -.4).lerp(spot, adjust)
+        other.position.y += h * .35 * arc
+        other.position.z += .045 * arc
+        other.rotation.set(-.24, .26, -.77)
+        other.quaternion.slerp(mealTurn.multiply(handTurn.setFromEuler(euler.set(-.15, 0, -1.39))), adjust)
+        letOpen(inLeft.children[0], .38 * (1 - adjust))
+      }
     } else if (cracker) {
       const owl = cracker === 'owls', left = s.crackerLit || 0
       const lit = left > 0, since = lit ? reduced ? 1 : lighting : -1
@@ -1638,7 +1677,7 @@ export function carryView(camera, ball) {
     if (pointing) pickup.sleeve(group, arm, pointing, age, free)
     if (other.visible) {
       leftArm.position.copy(inLeft.userData.wrist)
-      bendArm(leftArm, inLeft, leftWay)
+      bendArm(leftArm, inLeft, leftWay, can ? 1.03 : wristBend)
     }
     if (meal === deckId && s.tapesUp > 0) choosing(s, h, narrow, h * Math.min(2.45, camera.aspect * 3.1))
     if (returning) group.position.y -= h * 1.4 * (1 - smooth(gift.age, handoffTime - .09, handoffTime))

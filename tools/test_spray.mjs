@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import * as T from 'three'
 import { aimedAt, canIds, cans, canTall, dabRadius, isCan, nozzles, packetDabs, paintLog, pickReach, rattleBeat, readPaint, sprayReach, writePaint } from '../src/sprayPlan.js'
-import { canModel, nozzle } from '../src/sprayTin.js'
+import { canModel, capTurn, nozzle } from '../src/sprayTin.js'
 import { unused } from '../src/shaderText.js'
 import { capSound, canRattle, sprayHiss } from '../src/ambience.js'
 import { workshops, workshopSlab } from '../src/garages.js'
@@ -632,6 +632,103 @@ test('the fingertip presses the button without moving the spray origin away from
   assert.equal(finger(), rest)
   draw(2, 0, true)
   assert.equal(button(), pressed)
+})
+
+test('a tap between frames still moves the valve and sends one fading puff, never a second dab', () => {
+  const { camera, spray, view, s } = painter()
+  const hold = carryView(camera, new T.Mesh())
+  const draw = (reduced = false) => {
+    hold(s, { lift: 1, release: 5 }, true, 0, reduced)
+    view.draw(s, [], s.valveAge, reduced)
+  }
+  s.can = 'sprayBlue'
+  spray.step(2)
+  draw()
+  const mist = camera.children.find(o => o.isPoints)
+  let tin
+  camera.traverseVisible(o => { if (o.userData.collar) tin = o.userData.item })
+  const down = () => tin.morphTargetInfluences[0]
+  assert.equal(down(), 0)
+  assert.ok(spray.press())
+  spray.release()
+  spray.step(.04)
+  draw()
+  assert.equal(s.spraying, 0)
+  assert.equal(down(), 1)
+  assert.ok(mist.visible)
+  const first = mist.material.opacity
+  spray.step(.05)
+  draw()
+  assert.ok(mist.visible && mist.material.opacity < first)
+  assert.ok(down() > 0 && down() < 1)
+  draw(true)
+  assert.equal(down(), 0)
+  assert.equal(mist.visible, false)
+  spray.step(.1)
+  draw()
+  assert.equal(down(), 0)
+  assert.equal(mist.visible, false)
+  assert.equal(view.paint.dabs, 1)
+})
+
+test('the fingers turn the collar, reverse mid-turn and get out of the way as soon as paint flows', () => {
+  for (const aspect of [16 / 9, 390 / 844]) {
+    const { camera, spray, s } = painter()
+    camera.aspect = aspect
+    camera.updateProjectionMatrix()
+    const hold = carryView(camera, new T.Mesh())
+    const [right, left] = camera.children.filter(c => !c.isPoints)
+    const draw = (reduced = false) => {
+      hold(s, { lift: 1, release: 5 }, true, 0, reduced)
+      camera.updateMatrixWorld(true)
+      const { item, collar } = right.children.find(c => c.visible && c.userData.collar).userData
+      const [jet] = item.children
+      assert.ok(jet.localToWorld(new T.Vector3(...nozzle)).distanceTo(camera.userData.nozzle) < 1e-6)
+      return collar
+    }
+    s.can = 'sprayRed'
+    spray.step(2)
+    const collar = draw(), neutral = collar.rotation.y
+    const contact = () => collar.matrixWorld.clone().invert().multiply(left.matrixWorld)
+    assert.ok(!left.visible && spray.change(1))
+    assert.equal(spray.nozzle, 2)
+    spray.step(.07)
+    draw()
+    assert.ok(left.visible)
+    assert.equal(collar.rotation.y, neutral)
+    spray.step(.065)
+    draw()
+    const grasp = contact()
+    spray.step(.05)
+    draw()
+    assert.ok(collar.rotation.y > neutral && collar.rotation.y < neutral + capTurn)
+    assert.ok(grasp.elements.every((v, i) => Math.abs(v - contact().elements[i]) < 1e-6))
+    const between = s.capDial
+    assert.ok(spray.change(-1))
+    assert.equal(s.capDial, between)
+    spray.step(.02)
+    assert.ok(s.capDial < between && s.capDial > 1)
+    draw(true)
+    assert.equal(collar.rotation.y, neutral)
+    assert.equal(left.visible, false)
+    assert.ok(spray.press())
+    spray.step(.12)
+    draw()
+    assert.ok(s.spraying && !left.visible)
+    assert.ok(spray.change(-1))
+    draw()
+    assert.equal(collar.rotation.y, neutral - capTurn)
+    assert.equal(left.visible, false)
+    spray.release()
+    spray.change(1)
+    spray.step(.14)
+    draw()
+    assert.ok(left.visible)
+    s.can = 'sprayGreen'
+    spray.step(.01)
+    assert.equal(draw().rotation.y, neutral)
+    assert.ok(!left.visible && !s.sprayPuff)
+  }
 })
 
 test('the nozzle leads the hand on wide and tall screens', () => {

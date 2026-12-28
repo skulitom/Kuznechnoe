@@ -1,5 +1,5 @@
 import { eyeHeight } from './walk.js'
-import { canRest, cans, canIds, canTall, aimedAt, dabAlpha, dabRadius, nozzles, packetDabs, paintLog, readPaint, sprayReach, writePaint } from './sprayPlan.js'
+import { canRest, valveTime, cans, canIds, canTall, aimedAt, dabAlpha, dabRadius, nozzles, packetDabs, paintLog, readPaint, sprayReach, writePaint } from './sprayPlan.js'
 import { cast, within } from './surfaces.js'
 
 const flow = 400 // dabs in a second, enough for a thin line drawn quickly
@@ -141,6 +141,9 @@ export function sprayPaint({ s, player, view, surfaces, found, blocked = () => f
       if (!hit || !stroke.hit || apart(hit, stroke.hit) > spacing * dabRadius(hit.distance, nozzle) || stroke.end !== stroke.corner)
         follow(stroke.corner, now, hit, hit?.distance)
     }
+    // Preserve the brief plume for a tap between frames. Never use it
+    // to lay paint or to extend a stroke on the wire.
+    if (s.valveAge < valveTime && s.spraying) s.sprayPuff = s.spraying
     pressed = false
     stroke = null
     s.spraying = 0
@@ -177,8 +180,30 @@ export function sprayPaint({ s, player, view, surfaces, found, blocked = () => f
       if (pressed) release()
       shown = s.can
       s.canAge = -canRest
+      s.sprayPuff = 0
+      s.valveAge = valveTime
+      s.capDial = s.nozzle = nozzle
+      s.capReach = 0
     } else if (!s.can || s.canAge > 1) return false
     s.canAge += dt
+    return true
+  }
+  // The width in use changes immediately. The other hand turns the
+  // collar to meet it, even if the wheel changes direction partway.
+  function adjust(dt) {
+    const tap = s.valveAge < valveTime
+    if (tap) {
+      s.valveAge += dt
+      if (s.valveAge >= valveTime) s.sprayPuff = 0
+    }
+    if (s.capDial === nozzle && !s.capReach) return tap
+    if (s.capDial === nozzle) s.capReach = max(0, s.capReach - dt / (pressed || s.sprayPuff ? .09 : .19))
+    else if (s.canAge > .1) {
+      const toCap = (1 - s.capReach) * .13
+      s.capReach = min(1, s.capReach + dt / .13)
+      const by = max(0, dt - toCap) / .105
+      s.capDial += max(-by, min(by, nozzle - s.capDial))
+    }
     return true
   }
   let refreshed = 0
@@ -210,6 +235,7 @@ export function sprayPaint({ s, player, view, surfaces, found, blocked = () => f
       changed = true
     }
     if (shake(dt)) changed = true
+    if (s.can && adjust(dt)) changed = true
     if (!ready()) return changed
     if (pressed && (!s.can || !free())) release()
     if (pressed) {
@@ -227,6 +253,9 @@ export function sprayPaint({ s, player, view, surfaces, found, blocked = () => f
       if (!s.can || !free()) return false
       shake(0)
       pressed = true
+      s.capDial = nozzle
+      s.sprayPuff = 0
+      s.valveAge = 0
       tokens = 2
       soaked = 0
       stroke = null
@@ -238,7 +267,9 @@ export function sprayPaint({ s, player, view, surfaces, found, blocked = () => f
     change(by) {
       const next = by ? max(0, min(nozzles.length - 1, nozzle + by)) : (nozzle + 1) % nozzles.length
       if (next === nozzle) return false
+      if (s.can) shake(0)
       s.nozzle = nozzle = next
+      if (pressed) s.capDial = next
       return true
     },
     get nozzle() { return nozzle },

@@ -528,8 +528,18 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
   let hiss, takes = 0
   const caps = [{ rate: 1.24, tone: 6400, gain: .1 }, { rate: 1, tone: 4300, gain: .15 }, { rate: .8, tone: 2300, gain: .21 }]
   function syncSpray() {
-    if (!!hiss === !!state.spraying) return
+    const open = state.spraying || state.can && state.sprayPuff && state.valveAge < .075
+    if (!hiss && !open) return
+    const cap = caps[state.nozzle ?? 1]
     const time = context.currentTime
+    if (hiss && open && hiss.cap !== cap) {
+      // Turning the collar mid-stroke changes the existing hiss.
+      hiss.src.playbackRate.setTargetAtTime(cap.rate, time, .03)
+      hiss.tone.frequency.setTargetAtTime(cap.tone, time, .03)
+      hiss.gain.gain.setTargetAtTime(cap.gain, time, .03)
+      hiss.cap = cap
+    }
+    if (hiss && open) return
     if (hiss) {
       // The pressure falls away rather than stopping dead.
       hiss.gain.gain.cancelScheduledValues(time)
@@ -539,7 +549,6 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
       hiss = null
       return
     }
-    const cap = caps[state.nozzle ?? 1]
     const src = context.createBufferSource(), gain = context.createGain(), tone = context.createBiquadFilter()
     src.buffer = noise()
     src.loop = true
@@ -555,7 +564,7 @@ export function walkAmbience(data, state, notify, earHeight = () => 0, ground = 
     src.connect(tone).connect(gain).connect(master)
     src.start(0, Math.random() * 1.9)
     playOnce(fireBuffers.valve ??= capSound(context, true))
-    hiss = { src, gain }
+    hiss = { src, gain, tone, cap }
   }
   // The nearest campfire, while there is one to hear.
   let blaze, burning

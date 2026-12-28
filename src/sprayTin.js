@@ -284,6 +284,33 @@ function opening(id) {
   return [new T.Mesh(hole[0], rings.dark), new T.Mesh(hole[1], rings[id])]
 }
 
+// A knurled collar below the jet, with enamel strokes of three widths.
+// Only the first-person tin needs this close-up detail.
+let collar
+export const collarY = .182
+export const capTurn = PI / 6
+export function selectorRing() {
+  if (!collar) {
+    const profile = [[9, -3.3], [11.9, -3.3], [13, -2.3], [13, 2.3], [11.9, 3.3], [9, 3.3]]
+    const shape = new T.LatheGeometry(profile.map(([r, y]) => new T.Vector2(r * .001, y * .001)), 96)
+    const p = shape.attributes.position, colors = [], c = new T.Color()
+    for (let i = 0; i < p.count; ++i) {
+      const j = Math.floor(i / profile.length), a = j > 48 ? j - 96 : j
+      const ridge = j % 2 && Math.abs(p.getY(i)) < .003
+      if (ridge) p.setXYZ(i, p.getX(i) * 1.06, p.getY(i), p.getZ(i) * 1.06)
+      const mark = a === 8 || Math.abs(a) < 2 || Math.abs(a + 8) < 4
+      c.setHex(mark ? 0xffc44a : 0x383b3b).multiplyScalar(ridge ? 1.15 : .72)
+      colors.push(c.r, c.g, c.b)
+    }
+    shape.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    shape.computeVertexNormals()
+    const material = new T.MeshPhongMaterial({ vertexColors: true, shininess: 20, specular: 0x35322b })
+    material.userData.unpainted = true
+    collar = { shape, material }
+  }
+  return new T.Mesh(collar.shape, collar.material)
+}
+
 // Turn the label without moving the nozzle.
 export function canModel(id, capped = false, turn = 0) {
   const tin = new T.Mesh(shapes[capped + ':' + turn] ??= shape(capped, turn / (2 * PI)), skin(id))
