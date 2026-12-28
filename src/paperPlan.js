@@ -51,7 +51,7 @@ const sections = [
     'tracing-ice': ['Копия · Двор', 'Tracing · Yard'],
   }],
 ]
-export const paperNames = Object.assign({ fax: ['Факс без подписи', 'Unsigned fax'] }, ...sections.map(([, names]) => names))
+export const paperNames = Object.assign({ fax: ['Факс · Вывоз', 'Collection fax'] }, ...sections.map(([, names]) => names))
 export const paperIds = Object.keys(paperNames)
 export const isPaper = id => typeof id === 'string' && Object.hasOwn(paperNames, id)
 export const paperSlot = id => id === 'fax' ? id : 'papers'

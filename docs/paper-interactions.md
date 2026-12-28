@@ -8,12 +8,16 @@ Open **Papers** in Inventory or select the folder icon while inspecting a sheet.
 
 Browsing the list leaves clues undiscovered. Choose a title to inspect it. Use the arrows beside the name, `[` and `]`, or **Page Up** and **Page Down** to browse the full inventory, including individual sheets. On a controller, use **LB** and **RB**. Inspecting a paper from Inventory, Objectives or Field Notes leaves the player’s hands alone. The hand button in Inventory holds or stows that sheet.
 
-## Start at the printer
+## Give the service an address
 
-In the study at 4 Novostroyek, choose **Take fax**. The tray empties. Carry the sheet outside and inspect it to see the bin drawing, date and two stamps. The first objective waits for that inspection. Starting at a bin still works.
+The printer in the study at 4 Novostroyek is idle. The first lead comes from an envelope outside.
+Follow the duplicate to the unplugged television. The correct channel shows a blank return
+address and a drawing of that sheet over a printer tray. At home, **Feed the duplicate** registers
+the machine. Now choose **Take fax**. Inspect the original mark and both stamps. An optional
+perforated railway strip at the bottom can be pinned beside the TV in the computer room.
 
 - [The printer](../src/mineToken.js) and [walk actions](../src/main.js) recheck the target. A failed pickup leaves a loose sheet available. The [tray](../src/worksTray.js) can hold more than one delivery.
-- [Paper IDs](../src/paperPlan.js) and [pocket](../src/pocket.js) distinguish loose sheets from evidence of a transaction. The original fax keeps its shortcut. Other papers share one [inventory](../src/items.js) slot and take no [pack capacity](../src/lostPlan.js). Daily printouts expire at dawn. Earned papers follow the player's receipt, ticket, discovery or other saved record. Explore has no story folder.
+- [Paper IDs](../src/paperPlan.js) and [pocket](../src/pocket.js) distinguish loose sheets from evidence of a transaction. The addressed fax keeps its shortcut. Other papers share one [inventory](../src/items.js) slot and take no [pack capacity](../src/lostPlan.js). The addressed fax stays in the folder across dawn. Daily accounts and mail notices expire. Earned papers follow the player's receipt, ticket, discovery or other saved record. Explore has no story folder.
 - [Stock sizes](../src/paperStock.js) are shared by the printer, [hand model](../src/paperHand.js) and inventory portrait. Each [grip](../src/carryHand.js) reuses a canvas for [printed forms](../src/paperPrint.js) and [town illustrations](../src/paperVignettes.js). The printer records how far the page has moved. The hand meets it there, turns it towards the player, then lowers it without blocking input. Reduced motion goes straight to the resting pose.
 - [The inspector](../src/paperView.js) selects [fax](../src/faxArt.js), [claim](../src/claimPaper.js), [travel](../src/travelPaper.js), [works](../src/worksPaper.js) or [town](../src/townPaper.js) artwork in English or Russian. In hand, pictures and personal pencil strokes help identify a sheet. Inspect reveals the words and measurements.
 - [Reading a face](../src/paperReading.js) can reveal a clue. Spending a ticket, posting an envelope or operating the press takes a separate action. The inspector offers actions for the held sheet only. A machine or desk checks the location again.
@@ -28,15 +32,17 @@ Jump to [home and the first delivery](#home-and-the-first-delivery), [post and t
 | --- | --- | --- |
 | [Bin envelope](../src/claimDesk.js) and [pencil](../src/pencil.js) | Hold the envelope at a lid. Choose **Mark and send** there with E or from Inspect. | The pencil opens. Posting consumes the envelope and keeps the drawing. |
 | [Duplicate at another lid](../src/claimDesk.js) | Take the matching duplicate from a different lid. | Inspect it to record the find. Turn it over for the sketch. The pencil line survives reload. |
-| [Unplugged TV](../src/claimDesk.js) and [lamp carbon](../src/deskCarbon.js) | Tune the set in place. | The stamp responds to the desk lamp and a friend's flashlight. |
-| [Two watermarks](../src/doorOverlay.js) | After tuning the set, inspect the duplicate and the 06:00 tracing in either order. Use the bulb on either, then **Overlay** (C). Slide the crosses into the rings with a drag, arrows or D-pad. | Matching adds a flashlight observation. **Separate** or Esc restores the previous view. Both sheets stay in the folder. |
+| [Unplugged TV](../src/claimDesk.js) and [lamp carbon](../src/deskCarbon.js) | Tune the set to the mark on the duplicate. | A blank return address. The next visit after registration shows the room and the lamp. |
+| [Signed fax](../src/faxArt.js) | Choose **Feed the duplicate** at the printer or from the held duplicate there. | Take the fax. Inspect to read it. The stamp on the desk copy responds to the lamp and a friend's torch. |
+| [Railway strip](../src/wallCalendar.js) | Hold the fax and inspect it in the computer room. Pin the calendar or leave it for later. | Only a pinned calendar can answer a spoon or take a train across the wall. |
+| [Two watermarks](../src/doorOverlay.js) | After feeding the printer, inspect the duplicate and the 06:00 tracing in either order. Use the bulb on either, then **Overlay** (C). Slide the crosses into the rings with a drag, arrows or D-pad. | Matching puts the tags on the handles and adds a flashlight observation. **Separate** or Esc restores the previous view. Both sheets stay in the folder. |
 | [Cupboard and porch tags](../src/carbonDoorView.js) | Knock, illuminate or pull the attached tag. | The lit doorway still checks the insert. The tag stays on the handle. |
 | [Second printer sheet](../src/mineToken.js) | Hold the marked reply beside the printer. Choose **Lay on desk** there with E or from Inspect. | Lift the fold there. The object underneath has its own pickup. |
 | [Morning earnings](../src/quarryShift.js) | Take the dated statement. Inspect the rows and bonus. | Dawn replaces it. Reopening it makes no payment. |
 | [Mail notice](../src/mailNotice.js) | Take the collection notice from the tray. | The notice uses current parcel records and distances. Collection stays at the bin. |
 | [Calendar leaves](../src/wallCalendar.js) | Tear off a leaf to hold it. The second leaf has a wagon sketch on the back. Scratch a line on the [granite sample](../src/loadHatch.js) and check both faces after dawn. | With the insert worn and a quarry rubbing, a marked train caught before 07:15 can take its passenger to Bench 7 once that day. Board at the pin or from the held page in Inspect. |
 | [Proof copy](../src/pressSiding.js) | Follow the spilled stone from the sample hatch to the yellow ring. Ride the freight to the bend, or walk there. Pull the lever on the press. | A miniature room unfolds over your latest granite scratch. Compare it to the wall calendar after dawn. The proof stays on the press. Each rider keeps their own drawing and observations. |
-| [Shelf tabs](../src/threadLine.js) | Read the label on the shelf. | The component is still the pickup. |
+| [Salvage packets](../src/threadLine.js) | Check the red thread across the open back of Vintik’s TV. | The component is still the pickup. |
 
 ### Post, travel and summits
 

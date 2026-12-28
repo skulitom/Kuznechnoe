@@ -28,7 +28,7 @@ test.afterEach(() => {
 
 const linked = { neural: true, issued: true, weighbill: 1 }
 const line = [1, 5611, 6445, -1, 777, 1201]
-const room = day => ({ ...spot([5.14, -1.65]), watch: { day }, mode: 'walk', stairStep: flatStep, arms: 1 })
+const room = day => ({ pinnedDate: true, ...spot([5.14, -1.65]), watch: { day }, mode: 'walk', stairStep: flatStep, arms: 1 })
 const notes = bag => fieldNotes({}, bag, 'rail').map(n => n.id)
 const id = 'calendarLeaf'
 function file(seed = {}) {
@@ -41,7 +41,7 @@ function file(seed = {}) {
 }
 
 test('an ungated experiment through dawn earns evidence on the leaf and leaves the phone alone', () => {
-  const { load } = file()
+  const { load } = file({ learned: ['pinned-date'] })
   let bag = load()
   const copy = [...line]
   assert.ok(bag.scratchLoad(copy))
@@ -191,7 +191,7 @@ test('a malformed mark, storage failure, missing evidence and Explore cannot cre
   assert.ok(!bag.scratchLoad(line) && !bag.loadPending)
   assert.ok(!bag.tearPage(1))
   for (const change of [{ weighbill: 0 }, { neural: false, linked: true }]) {
-    const early = file({ ...linked, ...change, loadInk: line }).load()
+    const early = file({ ...linked, ...change, loadInk: line, learned: ['pinned-date'] }).load()
     assert.ok(early.tearPage(2))
     assert.ok(!early.trainReady(2))
   }

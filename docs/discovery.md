@@ -81,11 +81,11 @@ in any order.
 ### 1. Follow the first piece of mail
 
 - **Before activation.** As the sample slip disappears under one lid, let its perforations
-  admit a row of pinpricks of daylight under the next. Try arriving late or skipping the fax.
+  admit a row of pinpricks of daylight under the next. Try arriving late or approaching from the rear.
   Can a player tell which lid just swallowed something?
-- **TV, printer and token.** When the player tunes the unplugged set, a scan line catches
-  on the edge of the desk in the picture. The same line catches on the real printer roller
-  at home. Repeat the bin's branching pattern under the token catch.
+- **TV, printer and token.** When the duplicate goes in at home, let a scan line catch on the
+  edge of the real roller. On the next visit to the unplugged set, catch it again in the picture
+  of the registered desk. Repeat the bin's branching pattern under the token catch.
 - **Sending and collecting.** Let a line of light slip through the punched holes in a waiting
   ticket and leave a corresponding impression on the next collection notice. Try an overnight
   parcel, an express parcel and a recall. Can the sender tell which shipment survived dawn?
@@ -94,7 +94,7 @@ in any order.
 
 | Scene | Proposed detail |
 | --- | --- |
-| [Three mornings](story.md#the-first-three-mornings) | Two rings spread across the tea. On the third morning the reflection in the study window ripples before the spoon moves. At the calendar, let the chipped 4 show through the next leaf. |
+| [Three mornings](story.md#the-first-three-mornings) | Two rings spread across the tea. After the player pins the railway strip, the reflected paper ripples before the spoon moves. Let the chipped 4 show through the next leaf. |
 | [The writer](story.md#somebody-else-is-counting) | Let a few grains of blue chalk climb the landing wall into the copied stroke. When the radio answers, the dust jumps in the player's six-key rhythm. |
 | [The short way](story.md#the-short-way) | In the flashlight beam the tag casts the shadow of the other door handle. Let it turn when the traveller pulls this one. |
 | [Worn gear](story.md#what-crosses-a-morning) | At first sync, follow a glint along the worn strap to its clasp. When fitting the watch, let the second hand's reflection fall behind as the day lengthens. |

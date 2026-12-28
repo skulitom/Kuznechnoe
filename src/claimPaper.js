@@ -7,7 +7,7 @@ export function lidPaper(bag, lid) {
   const { stage, source } = bag.claim
   if (!stage || stage === 'slip') return 'envelope'
   if (source === binKey(lid)) return
-  if (stage === 'posted' || stage === 'copy' || (stage === 'pending' || stage === 'return') && !bag.hasPaper('duplicate'))
+  if (stage === 'posted' || stage === 'copy' || ['tuned', 'pending', 'return'].includes(stage) && !bag.hasPaper('duplicate'))
     return 'duplicate'
 }
 

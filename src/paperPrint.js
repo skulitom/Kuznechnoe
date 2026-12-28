@@ -64,6 +64,24 @@ export function inkSheet(canvas, id, s, tray) {
     for (const stroke of carbonStrokes(mark))
       line(stroke.flatMap(([u, v]) => [x + scale * u, y - scale * v]), blue, 4.4 * scale)
   }
+  function signature(start, y) {
+    const scale = (w - start - 14) / 256
+    box(start, y + 13, w - start - 14, 1, steel)
+    let down = false
+    c.beginPath()
+    for (const point of readPencil(s.pencil) ?? []) {
+      if (point === -1) down = false
+      else {
+        const u = start + scale * (point % 256), v = y + scale * ((point >> 8) - 32)
+        if (down) c.lineTo(u, v)
+        else { c.moveTo(u, v); c.lineTo(u + .01, v) }
+        down = true
+      }
+    }
+    c.lineWidth = 1.9
+    c.strokeStyle = blue
+    c.stroke()
+  }
   function pencil(x, y, length) {
     c.save()
     c.translate(x, y)
@@ -84,6 +102,12 @@ export function inkSheet(canvas, id, s, tray) {
   }
   if (id === 'fax') {
     head()
+    const addressed = marks.includes(s.claimMark)
+    c.save()
+    if (addressed) {
+      c.translate(-5, 20)
+      c.scale(.64, .64)
+    }
     // The lid is propped open by the envelope. The cord trails off to the pencil.
     line([38, 116, 63, 111, 110, 116, 87, 124], '#cabfa7', 1, '#cabfa7')
     for (const x of [55, 83, 102]) ring(x, x === 102 ? 108 : 115, 3, blue, 3)
@@ -101,8 +125,33 @@ export function inkSheet(canvas, id, s, tray) {
     c.bezierCurveTo(109, 68, 118, 49, 128, 67)
     c.stroke()
     pencil(125, 65, 42)
-    seal(49, 153, 63, 35, '#305f93', -.07)
-    seal(118, 151, 63, 35, red, .07)
+    c.restore()
+    const row = addressed ? 125 : 153
+    seal(49, row, 63, 35, '#305f93', -.07)
+    seal(118, row - 2, 63, 35, red, .07)
+    if (addressed) {
+      ring(100, 62, 15, blue, 1.4)
+      die(s.claimMark, 100, 62, .43)
+      box(120, 59, 28, 4)
+      signature(84, 89)
+      for (let x = 14; x < w - 12; x += 6) box(x, 151, 3, 1, steel)
+      if (!s.pinnedDate) {
+        box(18, 156, 31, 26)
+        box(19, 163, 29, 18, ivory)
+        line([24, 169, 27, 166, 27, 178], red, 2.5)
+        line([41, 178, 41, 166, 34, 173, 44, 173], red, 2.5)
+        box(61, 177, 88, 1, steel)
+        box(66, 159, 20, 4)
+        for (let i = 0; i < 3; i++) {
+          const x = 63 + i * 29
+          box(x, i ? 166 : 162, 26, i ? 8 : 12)
+          ring(x + 5, 174, 2)
+          ring(x + 21, 174, 2)
+        }
+        box(61, 169, 29, 2, red)
+        box(65, 164, 5, 3, ivory)
+      }
+    }
   } else if (id === 'envelope') {
     const seam = '#b89761'
     line([0, h, w / 2, 17, w, h], seam, 1.8, '#f8e5bc')
@@ -118,22 +167,7 @@ export function inkSheet(canvas, id, s, tray) {
     const reply = id === 'reply', x = reply ? 40 : 31, y = reply ? 64 : 58
     ring(x, y, reply ? 29 : 21, steel, 1.4)
     if (!tray) die(s.claimMark, x, y, reply ? 1 : .64)
-    const start = x + 34, scale = (w - start - 14) / 256
-    box(start, y + 13, w - start - 14, 1, steel)
-    let down = false
-    c.beginPath()
-    for (const point of readPencil(s.pencil) ?? []) {
-      if (point === -1) down = false
-      else {
-        const u = start + scale * (point % 256), v = y + scale * ((point >> 8) - 32)
-        if (down) c.lineTo(u, v)
-        else { c.moveTo(u, v); c.lineTo(u + .01, v) }
-        down = true
-      }
-    }
-    c.lineWidth = 1.9
-    c.strokeStyle = blue
-    c.stroke()
+    signature(x + 34, y)
     if (reply) {
       rule(103, '#bc885d')
       seal(58, 140, 78, 41, red, -.07)

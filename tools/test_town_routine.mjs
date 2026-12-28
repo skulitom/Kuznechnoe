@@ -18,7 +18,7 @@ const yard = { x: oldSet.x + 10, z: oldSet.z, stairStep: null }
 
 function town({ tier = 0, host = true, reduced = false, row } = {}) {
   const watch = storyClock({ localStorage: { getItem: () => row, setItem() {} } }, () => tier)
-  const s = { watch, mode: 'walk', stairStep: flatStep, ...table, weather: 'clear', mains: 1 }
+  const s = { watch, pinnedDate: true, mode: 'walk', stairStep: flatStep, ...table, weather: 'clear', mains: 1 }
   const heard = [], shots = []
   let seconds = 0
   const sound = (name, at) => heard.push({ name, at, seconds })
@@ -60,6 +60,19 @@ test('06:14 follows the watch but the taps and the answering knock keep real tim
         assert.deepEqual(heard[i].at, name === 'knock' ? calendarAt : table)
       }
     }
+  }
+})
+
+test('ordinary mornings repeat the two taps, even after the third dawn, without any answering knock', () => {
+  const { watch, step, to, heard, routine, s } = town()
+  s.pinnedDate = false
+  for (const day of [1, 2, 3, 4]) {
+    if (day > 1) { watch.dawn(false); step(0) }
+    to(6, 14)
+    heard.length = 0
+    for (let i = 0; i < 330; i++) step(1 / 60)
+    assert.deepEqual(heard.map(hit => hit.name), ['glassTap', 'glassTap'])
+    assert.ok(!routine.knocked && !routine.lift && !routine.inkTravel)
   }
 })
 

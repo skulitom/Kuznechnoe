@@ -3,6 +3,7 @@ import test from 'node:test'
 import * as T from 'three'
 import { apartment } from '../src/apartment.js'
 import { drawTiming } from '../src/drawTiming.js'
+import { deskPaper } from '../src/deskCarbon.js'
 import { flatDepth, flatStep } from '../src/flatPlan.js'
 import { bedside, restingPlaces } from '../src/flatSeats.js'
 import { printerButton } from '../src/flatStudy.js'
@@ -29,7 +30,7 @@ test('the first frame in hand matches every sheet at the last visible roller pos
   const point = (mesh, i) => new T.Vector3().fromBufferAttribute(mesh.geometry.attributes.position, i).applyMatrix4(mesh.matrixWorld)
   const later = { neural: true, hasToken: true }
   for (const [id, change] of Object.entries({
-    fax: {}, reply: { claimStage: 'return', claimMark: 'pine' }, waybill: { ...later, weighbill: 2 },
+    fax: { needsFax: true }, reply: { claimStage: 'return', claimMark: 'pine' }, waybill: { ...later, weighbill: 2 },
     earnings: { ...later, hasEarnings: true }, mail: { ...later, hasMail: true }, benchTicket: { ...later, benchFare: 'tray' },
   })) {
     const s = { ...place(5.25, -2.8), ...change }, scene = new T.Scene(), show = tokenView(scene)
@@ -57,7 +58,7 @@ test('the first frame in hand matches every sheet at the last visible roller pos
   }
 })
 
-test('getting up is silent, the first approach is personal and does not itself read anything', () => {
+test('morning, shared progress and a tuned channel never address the printer', () => {
   const [bed] = restingPlaces(bedside).beds
   for (const exit of bed.exits) {
     const s = face(exit)
@@ -65,27 +66,81 @@ test('getting up is silent, the first approach is personal and does not itself r
       { mode: 'map' }, { stairStep: 0 }, { pc: true }, { target: {} }, { claimStage: 'slip' },
       { claimStage: 'posted' }, { hasToken: true }, { neural: true }])
       assert.equal(printerApproach({ ...s, ...change }), false)
+    for (const claimStage of ['', 'copy', 'tuned']) for (const day of [1, 3, 12]) {
+      const pose = { ...s, claimStage, claimMark: 'pine', watch: { day }, overnight: { gear: true } }
+      assert.equal(printerApproach(pose, 1000), false)
+      assert.equal(printerTarget(pose, () => floor + 1.62, () => 0), undefined)
+      const scene = new T.Scene()
+      tokenView(scene)(pose)
+      assert.equal(scene.children.length, 0)
+    }
+    s.claimStage = 'pending'
+    s.needsFax = true
     assert.ok(printerApproach(s, 1000))
-    assert.equal(s.claimStage, '')
+    assert.equal(s.claimStage, 'pending')
     assert.equal(printerApproach(s, 1010), false)
-    assert.equal(printerApproach({ ...s, watch: { day: 2 } }, 3000), false)
+    assert.equal(printerApproach({ ...s, hasFax: true, watch: { day: 2 } }, 3000), false)
     assert.ok(printerApproach({ ...s, hasToken: true, neural: true, weighbill: 2 }, 6000))
   }
   assert.equal(printerApproach(place(4.6, -1.45)), false)
   const s = place(5.2, -2.9)
   s.yaw += Math.PI
+  s.needsFax = true
   assert.ok(printerApproach(s))
   play('explore')
   assert.equal(printerApproach(place(5.2, -2.9)), false)
 })
 
+test('the duplicate goes into the slot, its backing crosses the keys, then a signed fax comes out', () => {
+  const s = { ...place(5.2, -2.9), claimStage: 'tuned', claimMark: 'pine', hasDuplicate: true,
+    watch: { day: 2 }, routine: { slide: 0 }, pencil: [50, 4001, 9501] }
+  const scene = new T.Scene(), show = tokenView(scene)
+  const target = () => printerTarget(s, () => floor + 1.62, () => 0)?.what
+  show(s)
+  assert.equal(scene.children.length, 0)
+  assert.equal(target(), 'duplicate')
+  s.mains = 0
+  assert.equal(target(), undefined)
+  s.mains = 1
+  for (const progress of [0, .2, .38, .55, .77, .98, 1]) {
+    s.feedingCopy = progress
+    show(s, progress * 1.56)
+    const input = scene.getObjectByName('return address')
+    const output = scene.getObjectByName('desk carbon')
+    assert.equal(input.visible, progress < .43)
+    assert.equal(!!output?.visible, progress >= .37)
+    if (!progress) assert.ok(input.position.distanceTo(printerTray) > .1)
+    if (progress === .38) {
+      assert.ok(input.position.distanceTo(printerTray) < .01)
+      assert.ok(output.position.distanceTo(printerTray) < .08)
+    }
+    if (progress === .77) {
+      assert.ok(output.position.y > floor + .88)
+      assert.ok(output.position.distanceTo(deskPaper) > .5)
+    }
+    if (progress === 1) assert.ok(output.position.distanceTo(deskPaper) < 1e-6)
+    assert.equal(printerApproach(s, 1000), false)
+    assert.equal(target(), undefined)
+  }
+  Object.assign(s, { feedingCopy: undefined, needsFax: true, claimStage: 'pending', mains: 0 })
+  show(s, 2)
+  assert.equal(target(), undefined)
+  assert.equal(s.printerFeed, undefined)
+  s.mains = 1
+  assert.ok(printerApproach(s, 2100))
+  show(s, 2.1)
+  assert.equal(s.printerFeed.id, 'fax')
+  assert.equal(target(), 'fax')
+  assert.equal(scene.children.find(c => c.userData.paper === 'fax').userData.mark, 'pine')
+})
+
 test('a marked return gets a fresh paper feed once on approach after waking', () => {
   const scene = new T.Scene(), show = tokenView(scene)
-  const s = place(5.2, -2.9)
+  const s = { ...place(5.2, -2.9), needsFax: true }
   assert.ok(printerApproach(s, 1000))
   show(s, 1)
   const [sheet] = scene.children, [lamp] = sheet.children
-  Object.assign(s, { checkedDate: 1, claimStage: 'pending', claimMark: 'fish' })
+  Object.assign(s, { needsFax: false, checkedDate: 1, claimStage: 'pending', claimMark: 'fish' })
   show(s, 3)
   assert.equal(sheet.getObjectByName('fish'), undefined)
   assert.equal(printerApproach(s, 3000), false)
@@ -115,14 +170,14 @@ test('a marked return gets a fresh paper feed once on approach after waking', ()
 })
 
 test('the reply can follow the first fax on the same day and only lifting it exposes the token', () => {
-  const s = { ...place(5.25, -2.8), watch: { day: 2 }, checkedDate: 1 }
+  const s = { ...place(5.25, -2.8), needsFax: true, watch: { day: 2 }, checkedDate: 1 }
   const scene = new T.Scene(), show = tokenView(scene), eye = () => floor + 1.62
   const atTray = () => printerTarget(s, eye, () => 0)?.kind
   const atLamp = () => tokenTarget({ ...s, ...place(4.5, -2.7), claimStage: s.claimStage }, eye, () => 0)
   assert.ok(printerApproach(s, 1000))
   show(s, 3)
   const [page] = scene.children, fax = page.geometry
-  Object.assign(s, { claimStage: 'return', claimMark: 'pine', mains: 0 })
+  Object.assign(s, { needsFax: false, claimStage: 'return', claimMark: 'pine', mains: 0 })
   show(s, 4)
   assert.equal(atTray(), undefined)
   assert.ok(!page.visible && !printerApproach(s, 4100))
@@ -236,7 +291,7 @@ test('a paid shift feeds one ordinary sheet alongside any other desk delivery', 
 })
 
 test('the green key stays put relative to the desk and its coloured edge sweeps once during transmission', () => {
-  const scene = new T.Scene(), show = tokenView(scene), s = place(5.2, -2.9)
+  const scene = new T.Scene(), show = tokenView(scene), s = { ...place(5.2, -2.9), needsFax: true }
   const flat = new T.Group()
   apartment(flat, () => new T.Texture())
   const [x, z] = stairPoint(halfWidth, -flatDepth)
@@ -278,7 +333,7 @@ test('the green key stays put relative to the desk and its coloured edge sweeps 
 
 test('software rendering retires the cue and reduced motion uses a stationary light and a fully fed sheet', () => {
   for (const reduced of [false, true]) {
-    const s = place(5.2, -2.9), scene = new T.Scene(), show = tokenView(scene, reduced)
+    const s = { ...place(5.2, -2.9), needsFax: true }, scene = new T.Scene(), show = tokenView(scene, reduced)
     const timing = drawTiming(s, { tv: {}, software: true, movingWindows: false }, reduced)
     assert.ok(printerApproach(s, 3000))
     show(s, 3)

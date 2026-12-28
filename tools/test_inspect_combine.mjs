@@ -294,7 +294,7 @@ test('the inspection copy carries the fitted components and keeps the original c
   play('tuesday')
   const s = { watch: { time: '07:42', day: 2 } }
   for (const grade of [0, 1, 2]) {
-    const snap = inspectSnapshot(s, { noticedRepeat: true, watchGrade: grade }, 'watch')
+    const snap = inspectSnapshot(s, { linked: true, noticedRepeat: true, watchGrade: grade }, 'watch')
     const { root, dispose } = inspectModel(structuredClone(snap))
     assert.equal(snap.watch.time, s.watch.time)
     assert.equal(snap.watch.day, s.watch.day)
@@ -364,6 +364,8 @@ test('opening the list never assigns a quick key, and a token only appears after
     assert.equal(bag.fileClaim(act, value), true)
   }
   assert.equal(bag.takeToken(), false)
+  assert.ok(bag.takePaper('duplicate', '14,4') && bag.fileClaim('feed'))
+  assert.ok(bag.takePaper('fax') && bag.readFax(1))
   bag.observeDate(1)
   bag.observeDate(2)
   assert.ok(!bag.takeToken() && bag.liftSlip(2))

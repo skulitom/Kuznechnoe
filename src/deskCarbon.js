@@ -2,6 +2,7 @@ import * as T from 'three'
 import { carbonInk } from './carbonInk.js'
 import { marks, readPencil } from './claimPlan.js'
 import { lampOn } from './flatLamps.js'
+import { studyPrinter } from './flatStudy.js'
 import { merge, part, plain } from './foodParts.js'
 import { story } from './gameMode.js'
 import { late } from './liquid.js'
@@ -11,6 +12,21 @@ import { inStudy } from './television.js'
 
 // Millimetres, face up, tucked just under the foot of the anglepoise.
 export const deskPaper = spot([3.86, -3.619], .7806)
+// The blue backing comes out of the very slot that took the duplicate.
+const feeder = spot([studyPrinter.x, studyPrinter.d + .072], .82)
+const lip = spot([studyPrinter.x, studyPrinter.d + .27], .82)
+function deliver(back, progress = 1) {
+  const out = T.MathUtils.smoothstep(progress, .37, .57)
+  const over = T.MathUtils.smoothstep(progress, .54, 1)
+  const air = Math.sin(Math.PI * over)
+  back.position.copy(feeder).lerp(lip, out).lerp(deskPaper, over)
+  // A little static lift clears the mouse and keyboard. The last
+  // corner settles beneath the foot of the lamp.
+  back.position.y += .115 * air
+  back.rotation.set(-Math.PI / 2 + .145 * air * Math.cos(over * 5),
+    Math.PI - stairBay.angle + .07 * air, -.046 * over - .13 * air, 'YXZ')
+}
+
 export function carbonStock() {
   const face = new T.Shape().moveTo(-88, -54).lineTo(88, -54).lineTo(88, 42)
     .lineTo(76, 54).lineTo(-88, 54).closePath()
@@ -89,9 +105,7 @@ export function tokenPrint() {
 function make(scene, mark, drawing) {
   const back = new T.Mesh(part(new T.BoxGeometry(182, 113, .6), 0x396575), plain())
   back.name = 'desk carbon'
-  back.position.copy(deskPaper)
   back.scale.setScalar(.001)
-  back.rotation.set(-Math.PI / 2, Math.PI - stairBay.angle, -.046, 'YXZ')
   const sheet = new T.Mesh(carbonStock(), plain())
   const paint = new T.MeshLambertMaterial({ userData: late })
   const signature = new T.Mesh(impression(mark, drawing), paint)
@@ -105,10 +119,11 @@ function make(scene, mark, drawing) {
 }
 
 export function deskCarbonView(scene) {
-  let paper, lastMark
+  let paper, lastMark, lastPosition
   return s => {
     const mark = story() && s.routine && inStudy(s) && s.claimMark
-    const show = marks.includes(mark) && (s.claimStage === 'pending' || s.claimStage === 'return' || s.claimStage === 'sent')
+    const show = marks.includes(mark) && (s.feedingCopy != null ? s.feedingCopy >= .37
+      : s.claimStage === 'pending' || s.claimStage === 'return' || s.claimStage === 'sent')
     if (paper) paper.back.visible = !!show
     if (!show) return
     // The drawing is fixed when posted. Read the defensive copy only once.
@@ -118,6 +133,11 @@ export function deskCarbonView(scene) {
       paper.signature.geometry = impression(mark, s.pencil)
     }
     lastMark = mark
+    const progress = s.feedingCopy ?? 1
+    if (lastPosition !== progress) {
+      lastPosition = progress
+      deliver(paper.back, progress)
+    }
     const { sheet, stamp, paint, received, posted } = paper
     const slide = T.MathUtils.smoothstep(s.routine.slide ?? 0, 0, 1), lit = lampOn(s, 'desk') || s.deskBeam
     sheet.position.set(3 + slide * 7, -6 - slide * 11, .55)

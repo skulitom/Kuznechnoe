@@ -79,6 +79,7 @@ export function inspectSnapshot(s, bag, id = inspectedId(s)) {
     if (snap.lined) snap.hatchMask = s.hatchMask ?? bag?.hatchMask ?? 0
   } else if (id === 'watch') {
     snap.watch = { time: s.watch?.time ?? new Date().toTimeString().slice(0, 5), day: s.watch?.day ?? 0 }
+    if (story() && bag?.linked) snap.watch.imprint = true
     if (story() && bag?.noticedRepeat && bag.watchGrade) snap.watch.grade = bag.watchGrade
     if (story() && (bag?.threadMask & 3)) snap.watch.thread = bag.threadMask & 3
   }
@@ -472,7 +473,7 @@ export function inspectModel(s) {
   const id = inspectedId(s), body = id && inHand(s, id)
   if (!body) return null
   if (story()) {
-    attachInspectionMark(body, id)
+    if (id !== 'watch' || s.watch?.imprint) attachInspectionMark(body, id)
     makerStamp(body, id)
   }
   const root = new T.Group(), release = isolate(body)

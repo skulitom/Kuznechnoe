@@ -1,4 +1,4 @@
-import { collectToken, deliver } from './tokenFixture.mjs'
+import { addressPrinter, collectToken, deliver } from './tokenFixture.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { app, newPage } from './smallPage.mjs'
@@ -65,10 +65,9 @@ test('both lists turn personal observations into objectives, even with the whole
   }
   update(questMask)
   assert.ok(panel.hidden)
-  assert.ok(bag.fileClaim('read'))
-  check('Investigate the meaning of the mysterious fax', 'Выяснить смысл загадочного факса')
-  const [fax] = dayPlan(questMask, s, bag)
-  assert.doesNotMatch([...fax.text, ...fax.detail].join(' '), /TV|token|chip|bin|repeat|телевизор|жетон|чип|бак|повтор/i)
+  assert.ok(!bag.takePaper('fax'))
+  assert.ok(bag.takePaper('envelope'))
+  check('Examine the envelope', 'Разобраться с конвертом')
   assert.ok(bag.fileClaim('pine', '118541,11423'))
   check('Find the source of the knock', 'Выяснить, откуда стучали')
   assert.ok(bag.takePaper('duplicate', '118830,11534'))
@@ -78,12 +77,18 @@ test('both lists turn personal observations into objectives, even with the whole
   check('Find the TV in the sketch', 'Найти телевизор с рисунка')
   bag.observeDate(1)
   assert.ok(bag.fileClaim('tune', 5))
+  check('Try the duplicate in a printer', 'Попробовать копию в принтере')
+  assert.ok(bag.fileClaim('feed'))
+  check('Check the printer tray', 'Проверить лоток')
+  assert.ok(bag.takePaper('fax'))
+  check('Examine the printout', 'Осмотреть распечатку')
+  assert.ok(bag.readFax(1))
   check('Check the date tomorrow', 'Завтра проверить дату')
   bag.nextDay()
   s.watch.day++
-  check('Compare the date with the broadcast', 'Сверить дату с кадром на экране')
+  check('Compare the dates on the slips', 'Сверить даты на листках')
   assert.ok(bag.observeDate(s.watch.day))
-  check('Check the printer shown on TV', 'Проверить принтер с экрана')
+  check('Check the tray again', 'Проверить лоток ещё раз')
 })
 
 test('starting at the lids never invents an earlier fax reading', t => {
@@ -94,7 +99,8 @@ test('starting at the lids never invents an earlier fax reading', t => {
   assert.ok(bag.fileClaim('tune', 2))
   const [row] = dayPlan(0, s, bag)
   assert.doesNotMatch(row.detail.join(' '), /fax|факс|repeat|повтор/i)
-  assert.ok(row.detail.every(line => line.includes('05:59')))
+  assert.doesNotMatch(row.detail.join(' '), /05:59|06:01|lamp|ламп/)
+  assert.match(row.detail[1], /return address is blank/)
   assert.equal(bag.noticedRepeat, false)
 })
 
@@ -156,6 +162,8 @@ test('tea, the hook and the mark follow the actual conversation', t => {
   bag.rememberGrandma('greet')
   assert.deepEqual(todo(), ['Share tea with Grandma'])
   bag.rememberGrandma('tea')
+  assert.deepEqual(todo(), [], 'a plain breakfast gave no hook clue')
+  bag.learn('hook-knot')
   assert.deepEqual(todo(), ['Search by the blue ring'])
   bag.buyFood(hookId)
   assert.deepEqual(todo(), ['Show Grandma the hook'])
@@ -320,6 +328,8 @@ test('a companion’s discovery cannot claim another player’s personal shortcu
   bag.rememberGrandma('greet')
   assert.match(personal(), /Share tea with Grandma/)
   bag.rememberGrandma('tea')
+  assert.doesNotMatch(personal(), /blue ring/)
+  bag.learn('hook-knot')
   assert.match(personal(), /blue ring/)
   bag.buyFood(hookId)
   assert.match(personal(), /Show Grandma/)
@@ -700,13 +710,15 @@ test('the objective links only to a sheet I still own and never reads it on rend
   const bag = walk(t)
   const s = { x: 1211, z: 94, timeOfDay: 'morning' }
   const sheet = () => daySheet(s, bag, () => '', () => '100 m', [])
+  assert.ok(addressPrinter(bag))
+  assert.doesNotMatch(sheet(), /data-examine="fax"/)
   assert.ok(bag.takePaper('fax'))
-  assert.doesNotMatch(sheet(), /data-examine="fax"/)
-  assert.ok(bag.readFax(1))
   assert.match(sheet(), /data-examine="fax"/)
+  assert.ok(!bag.paperSeen('fax'))
+  assert.ok(bag.readFax(1))
   bag.nextDay()
-  assert.doesNotMatch(sheet(), /data-examine="fax"/)
-  assert.equal(bag.claimStage, 'slip')
+  assert.match(sheet(), /data-examine="fax"/)
+  assert.equal(bag.claimStage, 'pending')
 })
 
 test('a real night print can be revisited after leaving the bin and through the next morning', t => {

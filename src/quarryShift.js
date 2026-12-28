@@ -83,7 +83,7 @@ export function shiftRecord(s, bag, bearingTo) {
   } else if (stage === 'wait') {
     title = scale() + ' · ' + mark(bits)
     text = mass(0) + ' → ' + mass(bits) + tr(' · Повторное взвешивание в 06:00.', ' · Reweigh at 06:00.') +
-      tr(' На квитанции номер домашнего факса.', ' My home fax number is on the docket.')
+      tr(' На квитанции моя метка из службы вывоза.', ' My collection mark is on the docket.')
   } else if (stage === 'meter') {
     const way = dutyApproach(s)
     at = way.at
@@ -159,7 +159,7 @@ function weighing(bits, bag, shared) {
   if (!chipped) return live + `<p>${tr('Гранит · Отколоть край', 'Granite · Chip one edge')}</p>
     <div class="jaws"><button data-chip="left">I · ${tr('Слева', 'Left')}</button><button data-chip="right">II · ${tr('Справа', 'Right')}</button></div>`
   if (!ready) return live + `<p>${tr('Скол', 'Cut')} ${mark(bits)} · −${grams(bits)} ${tr('г', 'g')}</p>
-    <em>${tr('Зажим опечатан до 06:00. Копия на домашний факс. Откуда у весов мой номер?', 'Clamp sealed until 06:00. Copy to home fax. How did the scales get my number?')}</em>
+    <em>${tr('Зажим опечатан до 06:00. Копия по обратному адресу. Опять моя метка.', 'Clamp sealed until 06:00. Copy to the return address. My mark again.')}</em>
     ${shared && chipped !== notches ? '<button data-second data-chip="' + (chipped === clues.left ? 'right' : 'left') + '" disabled></button>' : ''}`
   return live + `<div class="scaleLog">
     <div>23:59 · ${mark(bits)}<b>${mass(bits)}</b></div><div>06:00 · ${tr('Цел', 'Intact')}<b>${mass(0)}</b></div>

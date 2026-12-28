@@ -4,6 +4,7 @@ import * as T from 'three'
 import { flatStep } from '../src/flatPlan.js'
 import { play } from '../src/gameMode.js'
 import { english, toggleLanguage } from '../src/language.js'
+import { choose } from '../src/offers.js'
 import { pocket } from '../src/pocket.js'
 import { spot } from '../src/teaPlan.js'
 import { townPaper } from '../src/townPaper.js'
@@ -14,11 +15,34 @@ installCanvas()
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
 
-function file(saved = {}) {
+function file(saved = { learned: ['pinned-date'] }) {
   let text = JSON.stringify(saved)
   return () => pocket(undefined, () => ({ getItem: () => text, setItem: (_, value) => { text = value } }), null)
 }
-const room = () => ({ ...spot([5.14, -1.65]), watch: { day: 1 }, mode: 'walk', stairStep: flatStep })
+const room = () => ({ pinnedDate: true, ...spot([5.14, -1.65]), watch: { day: 1 }, mode: 'walk', stairStep: flatStep })
+
+test('a fresh wall remains bare until the tear-off is deliberately pinned to it', () => {
+  const s = { ...room(), pinnedDate: false }
+  const scene = new T.Scene(), show = calendarView(scene)
+  const aim = () => calendarTarget(s, () => s.y + 1.62, () => 0)
+  const load = file({ claim: { stage: 'return', mark: 'pine' },
+    papers: ['fax'], learned: ['addressed'] })
+  const bag = load()
+  assert.ok(!file({})().tearPage(1))
+  assert.ok(!bag.pinDate() && bag.readFax(1))
+  assert.ok(!bag.tearPage(1))
+  for (const day of [1, 2, 14]) {
+    s.watch.day = day
+    show(s)
+    assert.equal(scene.children.length, 0)
+    assert.equal(aim(), undefined)
+  }
+  assert.ok(bag.pinDate() && !bag.pinDate() && !load().canPinDate)
+  s.pinnedDate = load().pinnedDate
+  show(s)
+  assert.equal(aim().what, 'leaf')
+  assert.ok(scene.children.length)
+})
 
 test('a personal leaf can be taken once, survives a reload and confirms a date only on a different morning', () => {
   const load = file(), other = file()
@@ -47,7 +71,7 @@ test('a personal leaf can be taken once, survives a reload and confirms a date o
 
 test('bad wall records are ignored, and Explore leaves a story calendar alone', () => {
   for (const calendar of [null, 3, { day: 1, count: 3 }, { day: 5, count: 8 }, { day: 1.5, count: 1 }, { day: 7, count: '2' }]) {
-    const bag = file({ calendar })()
+    const bag = file({ calendar, learned: ['pinned-date'] })()
     assert.ok(!bag.calendar && !bag.noticedRepeat)
     assert.ok(!bag.tearPage(1.2) && !bag.tearPage(0))
     assert.ok(bag.tearPage(1))
@@ -74,6 +98,9 @@ test('aim at the paper in the study to take a page, with a fresh leaf above the 
   assert.equal(target().at, calendarAt)
   for (const over of [{ seat: {} }, { wave: true }, { mode: 'map' }, { stairStep: null }, { ...spot([4, -1.65]) }])
     assert.equal(target(over), undefined)
+  const tv = () => ({ kind: 'action', what: 'tv', off: 0 })
+  assert.equal(choose([() => target({}, .13), tv]).kind, 'calendar')
+  assert.equal(choose([() => target({}, .4), tv]).what, 'tv')
   assert.equal(target({}, .4), undefined)
   assert.ok(!bag.checkedDate && !first.visible)
   bag.tearPage(1)

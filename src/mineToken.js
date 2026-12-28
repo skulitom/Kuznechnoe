@@ -40,10 +40,10 @@ const returning = s => s.claimStage === 'return' || s.claimStage === 'pending' &
   s.watch?.day > s.checkedDate && marks.includes(s.claimMark)
 
 function printerPage(s) {
-  if (!story() || !inStudy(s)) return
+  if (!story() || !inStudy(s) || s.feedingCopy != null) return
   if (!s.neural && !s.hasToken && s.claimStage !== 'sent') {
+    if (s.needsFax) return s.hasFax ? undefined : 'slip'
     if (returning(s)) return s.hasReply ? undefined : 'return'
-    if (!s.hasFax) return 'slip'
     return
   }
   return nextSheet(s)
@@ -53,8 +53,8 @@ function printerPage(s) {
 const fedToday = (s, page) => s.printerDay === (s.watch?.day ?? 1) &&
   (page !== 'return' || s.printerReturnDay === s.printerDay)
 
-// First approach in this walk. Getting up from the sofa leaves the walker
-// facing away. Turning towards the desk or walking right beside it is enough.
+// A sheet already in transit can wake the printer on approach. Nothing
+// has an address here until the walker feeds a signed carbon into it.
 export function printerApproach(s, time = 0) {
   if (!story() || s.stairStep !== flatStep || s.seat || s.seatMotion || s.target || s.jump ||
       s.ride || s.onShoulders || s.binoculars || s.pc || !powered(s)) return false
@@ -63,9 +63,7 @@ export function printerApproach(s, time = 0) {
   const notice = s.hasMail && !s.hasNotice
   if (page === 'printer') {
     if (s.weighbill === 3 || s.printerCopy && (!(s.hasEarnings || notice) || s.printerDay === morning)) return false
-  } else if (page === 'earnings' || page === 'mail' || page === 'ticket' || page === 'return') {
-    if (fedToday(s, page)) return false
-  } else if (s.printerDay || s.claimStage) return false
+  } else if (fedToday(s, page)) return false
   const dx = s.x - trayX, dz = s.z - trayZ, d = Math.hypot(dx, dz)
   if (d > 2.15) return false
   if (d > 1.15 && dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw) < d * .5) return false
@@ -81,12 +79,15 @@ export function tokenTarget(s, eye, offBy) {
 }
 
 export function printerTarget(s, eye, offBy) {
+  if (s.feedingCopy != null) return
+  if (s.claimStage === 'tuned' && s.hasDuplicate && atDesk(s) && powered(s))
+    return deskTarget(s, eye, offBy, printerTray, studyPrinter.x, trayDepth, 'duplicate')
   // A pocketed reply can be laid back on the desk, even during a power cut.
   if (s.hasReply && atDesk(s) && returning(s))
     return deskTarget(s, eye, offBy, printerTray, studyPrinter.x, trayDepth, 'return')
   const page = printerPage(s)
   if (!page) return
-  if ((page === 'earnings' || page === 'mail' || page === 'ticket' || page === 'return') && !fedToday(s, page) && !powered(s)) return
+  if (page !== 'printer' && !fedToday(s, page) && !powered(s)) return
   return deskTarget(s, eye, offBy, printerTray, studyPrinter.x, trayDepth, page)
 }
 
@@ -105,7 +106,7 @@ function deskTarget(s, eye, offBy, at, along, from, page) {
   const off = offBy(at)
   if (page) {
     if (off < .05 + Math.atan2(.18, distance)) {
-      if (page === 'slip' || page === 'return') return { kind: 'slip', what: printerSheet(page), at, off }
+      if (page === 'slip' || page === 'return' || page === 'duplicate') return { kind: 'slip', what: printerSheet(page), at, off }
       return { kind: 'quarry', what: page, at, off }
     }
   } else if (off < .05 + Math.atan2(.115, distance)) return { kind: 'token', what: mineToken, at, off }
@@ -155,7 +156,7 @@ function buttonLight() {
 }
 
 export function tokenView(scene, reduced = false) {
-  let model, slip, copy, lamp, fedDay, fedPage, feeding, stamp
+  let model, slip, copy, lamp, fedDay, fedPage, feeding, stamp, input
   const showCarbon = deskCarbonView(scene)
   const showHandles = carbonDoorView(scene, reduced)
   const stock = {}
@@ -185,6 +186,20 @@ export function tokenView(scene, reduced = false) {
   return (s, time = 0) => {
     showCarbon(s)
     showHandles(s)
+    // The blue side of the very same sheet goes between the rollers first.
+    const loading = s.feedingCopy != null && s.feedingCopy < .43 && story() && inStudy(s)
+    if (input) input.visible = loading
+    if (loading) {
+      if (!input) {
+        input = new T.Mesh(paperShape('duplicate'), plain())
+        input.name = 'return address'
+        input.rotation.copy(tilt)
+        printSheet(input, 'duplicate', s)
+        scene.add(input)
+      }
+      input.position.copy(printerTray)
+      input.translateZ(-.106 * (1 - T.MathUtils.smoothstep(s.feedingCopy, .04, .43)))
+    }
     if (lamp) lamp.visible = false
     if (stamp) stamp.visible = false
     const visible = waiting(s)
@@ -205,7 +220,7 @@ export function tokenView(scene, reduced = false) {
     const received = second ? s.printerCopy : fedToday(s, page)
     if (!fed) {
       if (!received) {
-        if ((report || ticket || folded) && !powered(s)) return
+        if (!second && !powered(s)) return
         if (s.seat || s.seatMotion || s.pitch <= -.14 || Math.hypot(s.x - trayX, s.z - trayZ) > 2.15) return
         const heading = Math.atan2(s.x - trayX, s.z - trayZ)
         if (Math.cos(s.yaw - heading) <= .76) return

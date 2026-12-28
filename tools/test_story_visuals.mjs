@@ -67,7 +67,7 @@ test('parcel seals follow pickup and only permit retrieval at eligible lids', ()
 })
 
 test('evidence links show owned paper art without turning or reading a sheet', () => {
-  const bag = load({})
+  const bag = load({ claim: { stage: 'return', mark: 'pine' }, learned: ['addressed'] })
   assert.equal(paperLink('fax', bag, icon()), '')
   assert.ok(bag.takePaper('fax'))
   const art = bagArt({ id: 'fax' })

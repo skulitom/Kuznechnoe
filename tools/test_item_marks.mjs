@@ -32,17 +32,18 @@ function disk(seed = gear) {
   return { storage, load: () => pocket(undefined, () => storage, null) }
 }
 
-test('the wrist mark can predate installation, but cannot skip a visit or expose the other symbols', () => {
+test('the wrist mark needs the link and cannot expose the other symbols', () => {
   const { load } = disk({})
   const before = load()
   assert.equal(carbonNote(before), '')
-  assert.ok(before.traceImprint('watch'))
+  assert.equal(before.traceImprint('watch'), false)
   assert.equal(before.traceImprint('karta'), false)
   assert.equal(before.traceImprint('pogoda'), false)
   assert.equal(before.traceImprint('constructor'), false)
   before.nextDay()
   const bag = load()
-  assert.deepEqual(bag.tracings, ['watch'])
+  assert.deepEqual(bag.tracings, [])
+  assert.ok(disk({ neural: true }).load().traceImprint('watch'))
   assert.doesNotMatch(carbonNote(bag), /Map needle|Storm|Стрелка|Гроза/)
   assert.equal(dayPlan(bits, atHome, bag).length, 0)
   assert.equal(reverseTab(bag), '')

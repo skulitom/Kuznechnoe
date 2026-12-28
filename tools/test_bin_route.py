@@ -51,23 +51,24 @@ def lay_reply(p):
     p.click('[data-paper-action]')
 
 
-def tune_tv(p, after_fax=None, draw=False):
+def at_printer(p):
+    p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
+    until(p, "s.apartment?.room==='computer' && Math.abs(s.pitchDown - 32.83)<1")
+
+
+def silent_printer(p):
     at_desk(p)
     assert p.locator('#shopDoor').filter(has_text='mine token').is_hidden()
-    p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")
-    take(p, 'take fax')
-    until(p, "s.phone.held==='fax'")
-    assert not p.locator('#dialog[open]').count()
+    at_printer(p)
+    p.evaluate('async () => {for(let i=0;i<4;i++) await new Promise(requestAnimationFrame)}')
+    assert p.locator('#shopDoor').filter(has_text='fax').is_hidden()
+    assert p.locator('#shopDoor').filter(has_text='duplicate').is_hidden()
+    assert p.locator('#questTracker').is_hidden()
     assert not state(p)['phone'].get('claim')
-    p.keyboard.press('r')
-    slip = p.locator('.looseSheet svg').text_content()
-    assert '05:59' in slip and '06:01' in slip
-    until(p, "s.phone.claim?.stage==='slip'")
-    p.keyboard.press('r')
-    p.wait_for_selector('[data-inspection]', state='detached')
-    stow_paper(p)
-    if after_fax:
-        after_fax(p)
+
+
+def tune_tv(p, after_fax=None, draw=False, before_feed=None, pin=False):
+    silent_printer(p)
     go(p, 1185.890, 112.987, 1185.412, 114.232, 17.55)
     examine(p, 'envelope')
     p.click('[data-paper-action]')
@@ -97,8 +98,36 @@ def tune_tv(p, after_fax=None, draw=False):
     assert not lamp.count()
     assert state(p)['phone']['claim']['stage'] == 'copy'
     knob.press('ArrowRight')
-    p.wait_for_selector('.claimTube.lockedOn .claimFlash', state='attached')
+    p.wait_for_selector('.claimTube.lockedOn [data-blank-address]')
     assert knob.is_disabled() and 'Pine' in knob.get_attribute('aria-label')
+    assert 'Return address' in p.inner_text('.claimTube > small')
+    assert not lamp.count() and not stamp.count()
+    p.click('[data-fold]')
+    until(p, "s.phone.claim?.stage==='tuned'")
+    p.locator('#questList li').filter(has_text='Try the duplicate in a printer').wait_for()
+    at_printer(p)
+    if before_feed:
+        before_feed(p)
+    take(p, 'feed the duplicate')
+    examine(p, 'fax')
+    sheet = p.locator('.looseSheet > svg')
+    assert '05:59' in sheet.text_content() and '06:01' in sheet.text_content()
+    assert '4 Novostroyek' in sheet.locator('[data-address]').text_content()
+    assert sheet.locator('[data-tear-off]').count()
+    if draw:
+        assert sheet.locator('.carbonLabel path').get_attribute('d') == line
+    if pin:
+        p.click('[data-paper-action]')
+    else:
+        p.keyboard.press('r')
+    p.wait_for_selector('[data-inspection]', state='detached')
+    stow_paper(p)
+    if after_fax:
+        after_fax(p)
+    go(p, 1190.0, 113.816, 1189.498, 114.930, 40)
+    take(p, 'look at the tv screen')
+    p.wait_for_selector('.claimTube.lockedOn .claimFlash', state='attached')
+    assert not p.locator('[data-blank-address]').count()
     broadcast = p.inner_text('.claimTube > small')
     assert '05:59' in broadcast
     assert stamp.text_content() == '05:59' and lamp.get_attribute('aria-pressed') == 'false'

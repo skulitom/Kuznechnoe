@@ -11,7 +11,7 @@ import { dayPlan, questMask } from '../src/questTracker.js'
 import { changeWear, kinds, space } from '../src/lostPlan.js'
 import { foodIds } from '../src/foodPlan.js'
 import { shiftAt, shiftTarget } from '../src/shiftReader.js'
-import { collectToken } from './tokenFixture.mjs'
+import { acceptFax, collectToken } from './tokenFixture.mjs'
 
 function file(initial = {}) {
   let text = JSON.stringify(initial)
@@ -57,7 +57,7 @@ test('only an unanswered personal mark excludes the original lid', () => {
   assert.equal(load().replyFrom, undefined)
 })
 
-test('the slip is optional and there is no early pickup, even with a full crew journal', () => {
+test('printer registration is personal and there is no early pickup, even with a full crew journal', () => {
   for (const [i, mark] of marks.entries()) {
     const load = file(), bag = load()
     assert.deepEqual(dayPlan(questMask, {}, bag), [])
@@ -73,7 +73,7 @@ test('the slip is optional and there is no early pickup, even with a full crew j
     assert.ok(!second.fileClaim(mark, '31,21'))
     assert.ok(!second.fileClaim('copy', '22,-18'))
     assert.ok(!second.takeToken())
-    assert.ok(second.fileClaim('copy', '31,21'))
+    assert.ok(second.takePaper('duplicate', '31,21') && second.fileClaim('copy', '31,21'))
     assert.ok(!second.fileClaim('tune', channels[(i + 1) % 3]))
     assert.ok(!second.takeToken())
     assert.ok(!second.observeDate(1))
@@ -83,6 +83,11 @@ test('the slip is optional and there is no early pickup, even with a full crew j
     assert.deepEqual(back.claim, { stage: 'copy', source: '22,-18', mark })
     assert.ok(back.fileClaim('tune', channels[i]))
     assert.ok(!back.fileClaim('tune', channels[i]))
+    assert.deepEqual(load().claim, { stage: 'tuned', source: '22,-18', mark })
+    assert.ok(!back.takePaper('fax') && !back.takePaper('reply'))
+    assert.ok(back.fileClaim('feed') && !back.fileClaim('feed'))
+    assert.ok(!back.liftSlip(2) && !back.takePaper('reply'))
+    assert.ok(acceptFax(back))
     assert.deepEqual(load().claim, { stage: 'pending', mark })
     assert.ok(!back.takeToken())
     assert.ok(!load().observeDate(1))
@@ -140,6 +145,8 @@ test('a teammate clocking in never hides a personal clue or equips a second play
   assert.ok(!b.takeToken())
   assert.ok(b.observeDate(5) && !b.takeToken())
   assert.equal(target().kind, 'tune')
+  assert.ok(!b.liftSlip(5) && !b.fileClaim('feed'))
+  assert.ok(b.takePaper('duplicate', '13,14') && b.fileClaim('feed') && acceptFax(b, 5))
   assert.ok(b.liftSlip(5))
   assert.equal(target(), undefined)
   assert.ok(b.takeToken() && b.studyToken() && b.installChip())
@@ -217,6 +224,9 @@ test('a player who checked two dates before tuning still has to open the marked 
   assert.ok(!bag.liftSlip(2))
   assert.ok(bag.fileClaim('moon', '11,12') && bag.fileClaim('copy', '13,14') && bag.fileClaim('tune', 2))
   const back = load()
+  assert.equal(back.claimStage, 'tuned')
+  assert.ok(back.takePaper('duplicate', '13,14') && back.fileClaim('feed'))
+  assert.ok(!back.liftSlip(2) && acceptFax(back, 2))
   assert.equal(back.claimStage, 'return')
   assert.ok(!back.takeToken() && back.liftSlip(2) && back.takeToken())
   assert.ok(!load().liftSlip(3))
@@ -264,6 +274,8 @@ test('bins first: unsigned paper, the other lid, and the folded reply each survi
   assert.doesNotMatch(front, /СОЛНЫШКО/)
   assert.match(back, /СОЛНЫШКО/)
   assert.ok(copy.fileClaim('tune', 5))
+  assert.equal(load().claimStage, 'tuned')
+  assert.ok(copy.fileClaim('feed') && acceptFax(copy))
   assert.equal(copy.claimStage, 'pending')
   copy.nextDay()
   assert.ok(copy.takePaper('reply'))
@@ -308,6 +320,11 @@ test('a failed save leaves the envelope or the reply exactly where it was', () =
   assert.equal(bag.claimStage, 'posted')
   full = false
   assert.ok(readPaper('duplicate', bag, 1) && bag.fileClaim('tune', 8))
+  full = true
+  assert.ok(!bag.fileClaim('feed') && !bag.knows('addressed'))
+  assert.equal(bag.claimStage, 'tuned')
+  full = false
+  assert.ok(bag.fileClaim('feed') && acceptFax(bag))
   assert.ok(bag.takePaper('reply'))
   full = true
   assert.ok(!bag.liftSlip(2) && bag.hasPaper('reply') && !bag.noticedRepeat)

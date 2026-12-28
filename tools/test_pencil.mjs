@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { acceptFax } from './tokenFixture.mjs'
+import { faxArt } from '../src/faxArt.js'
 import { claimNote, firstLead } from '../src/claimDesk.js'
 import { pencilLimit, readPencil } from '../src/claimPlan.js'
 import { play } from '../src/gameMode.js'
@@ -55,9 +57,13 @@ test('the same private strokes recur on the duplicate, the still frame and the s
   }
   assert.ok(!copy.fileClaim('tune', 5) && copy.fileClaim('tune', 8))
   const tuned = load()
+  assert.equal(tuned.claimStage, 'tuned')
+  assert.ok(tuned.takePaper('duplicate', reply) && tuned.fileClaim('feed') && acceptFax(tuned))
   assert.equal(tuned.claimStage, 'pending')
   assert.ok(!tuned.takeToken() && !tuned.liftSlip(1))
-  assert.match(note(tuned), /05:59/)
+  assert.doesNotMatch(note(tuned), /deskStamp/)
+  assert.match(faxArt(tuned), /05:59/)
+  assert.ok(faxArt(tuned).includes(carbonLabel(sample)))
   assert.ok(note(tuned).includes(carbonLabel(sample)))
   tuned.nextDay()
   const second = load()
@@ -89,6 +95,7 @@ test('a failed write rolls back the claim, drawing and learned clue, leaving eac
     disk.full = false
     assert.ok(bag.fileClaim(...args))
   }
+  assert.ok(bag.takePaper('duplicate', reply) && bag.fileClaim('feed') && acceptFax(bag))
   disk.full = true
   assert.ok(!bag.liftSlip(2))
   assert.equal(bag.claimStage, 'pending')
@@ -109,6 +116,7 @@ test('old and new unstroked envelopes take the same route, without inventing a d
     assert.doesNotMatch(note(copy), /carbonLabel/)
     assert.doesNotMatch(firstLead(copy, 1).detail.join(' '), /мой рисунок|my drawing/i)
     assert.ok(copy.fileClaim('tune', 2))
+    assert.ok(copy.takePaper('duplicate', reply) && copy.fileClaim('feed') && acceptFax(copy))
     copy.observeDate(1)
     copy.nextDay()
     assert.ok(load().liftSlip(2))

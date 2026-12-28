@@ -20,7 +20,7 @@ const [hall, porch] = carbonDoors
 function visit(door, crouch = 0) {
   const [x, z] = stairPoint(-.78, 1.31)
   const s = {
-    mode: 'walk', claimMark: 'moon', claimStage: 'pending', flashlight: true, crouch, bob: 0,
+    mode: 'walk', doorSketch: true, claimMark: 'moon', claimStage: 'pending', flashlight: true, crouch, bob: 0,
     ...(door === hall ? { ...spot([4.64, .14]), stairStep: flatStep } : { x, z, y: stairBay.sill, stairStep: 0 }),
   }
   const dx = s.x - door.at.x, dz = s.z - door.at.z

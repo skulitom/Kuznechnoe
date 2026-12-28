@@ -153,6 +153,9 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         b, c = browser(pw)
         try:
+            if '--calendar' in sys.argv:
+                c.add_init_script("""localStorage['kuznechnoe.tuesday.v2.pocket.v1'] ??= JSON.stringify({
+                  learned:['pinned-date']})""")
             tremor = '--tremor' in sys.argv
             if tremor:
                 # At 09:46 there is time to get up before advancing to 09:59.

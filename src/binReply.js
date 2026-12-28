@@ -156,14 +156,14 @@ function lidsAndCollection(scene, reduced) {
         }
       }
     }
-    const slip = s && s.claimStage === 'slip'
-    const near = s && !ride && !response?.scheduled && (mount || slip || s.claimStage === 'posted') &&
-      approach(scene, s, source, s.claimStage ? undefined : mount)
+    const slip = s && (!s.claimStage || s.claimStage === 'slip') && !s.stairStep && !s.hasToken && !s.neural && !s.hasEnvelope
+    const near = s && !ride && !response?.scheduled && (mount || (slip && !ready) || s.claimStage === 'posted') &&
+      approach(scene, s, source)
     const frame = cover(s, source, ride, near)
     // The first bin faces away from the front steps. On the blind side the
     // folded flap peeks over the rim, with the seal facing up the stairs.
     let folded = false
-    if (!mount && near && slip && !s.hasEnvelope && !s.hasToken && !s.neural && !source && !response && !s.knock) {
+    if (!mount && near && slip && !source && !response && !s.knock) {
       const { pose, x, z } = near.mount
       if ((s.x - x) * pose.elements[8] + (s.z - z) * pose.elements[10] < 0) {
         mount = near.mount

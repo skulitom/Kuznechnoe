@@ -583,8 +583,11 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get sheltered() { return !player?.onRoof && indoors(this.x, this.z) },
   get hasToken() { return bag.hasToken },
   get receiver() { return bag.receiver },
-  get claimStage() { return bag.claimStage },
+  get claimStage() { return this.feedingCopy != null ? 'tuned' : bag.claimStage },
   get hasFax() { return bag.hasPaper('fax') },
+  get needsFax() { return this.feedingCopy == null && bag.needsFax },
+  get hasDuplicate() { return bag.hasPaper('duplicate') },
+  get pinnedDate() { return bag.pinnedDate },
   get hasEnvelope() { return bag.hasPaper('envelope') },
   get hasReply() { return bag.hasPaper('reply') },
   get replyFrom() {
@@ -595,6 +598,7 @@ const s = { ...pose(home()), ...loadPreferences(), get shoes() { return story() 
   get wallChalk() { return bag.wallChalk },
   get checkedDate() { return bag.checkedDate },
   get claimMark() { return bag.claim.mark },
+  get doorSketch() { return bag.knows('door-sketch') || bag.knows('carbon-door') },
   get coachPrint() { return bag.coachPrint },
   get pencil() { return bag.pencil },
   get calendar() { return bag.calendar },
@@ -3091,7 +3095,27 @@ function claimInReach(kind, what) {
   return printerTarget(s, walkEye, offBy)?.what === what
 }
 
+function feedDuplicate() {
+  if (!claimInReach('slip', 'duplicate')) return
+  if (!bag.fileClaim('feed')) return tell(tr('Копия не прошла. Попробуй ещё раз.', 'The sheet didn’t go through. Try again.'))
+  if (s.paper === 'duplicate') putInHand(null, 'stow')
+  if (!reduced) s.feedingCopy = 0
+  ambience.forage('rustle', printerTray)
+  prompt.clear()
+  dirty = true
+}
+
 function claimPaperAction(id) {
+  if (id === 'fax' && bag.canPinDate && inStudy(s)) return {
+    name: tr('Приколоть отрывной календарь к стене', 'Pin the tear-off calendar to the wall'),
+    run() {
+      if (!inStudy(s) || !bag.canPinDate) return
+      if (!bag.pinDate()) return tell(tr('Не удалось сохранить. Попробуй ещё раз.', 'Couldn’t save. Try again.'))
+      ambience.forage('rip', s)
+      dirty = true
+    },
+  }
+  if (id === 'duplicate' && claimInReach('slip', id)) return { name: claimUseLabel(id), run: feedDuplicate }
   if (id === 'envelope') {
     const lid = tosses.opening()
     if (claimInReach('claim', lid)) return {
@@ -3293,6 +3317,7 @@ function interact(expected) {
   else if (kind === 'railway') stationDesk(what)
   else if (kind === 'slip' || kind === 'claim' || kind === 'tune') {
     if (!claimInReach(kind, what)) return
+    if (kind === 'slip' && what === 'duplicate') return feedDuplicate()
     const id = kind === 'slip' ? what : kind === 'claim' && lidPaper(bag, what)
     if (!id) showClaim(kind, what, at)
     else if (!bag.hasPaper(id)) receivePaper(id, kind === 'slip' ? printerOrigin(s, id) : at, id === 'duplicate' ? binKey(what) : undefined)
@@ -6187,6 +6212,11 @@ async function start(resumeView) {
     syncFeeder()
     if (care?.step(dt)) dirty = true
     if (aid && !carePaused()) {
+      if (s.feedingCopy != null) {
+        s.feedingCopy += dt / 1.56
+        if (s.feedingCopy >= 1) s.feedingCopy = undefined
+        dirty = true
+      }
       if (printerApproach(s, time)) {
         ambience.forage('printer', printerTray)
         dirty = true
@@ -6390,6 +6420,7 @@ async function start(resumeView) {
               crouching: s.crouch > 0,
               trainCar: aboard(x, z)?.number ?? null,
               apartment: { room: !player.onRoof && flatRoom(x, z) || null, door: s.apartmentSwing || 0, action: apartmentDoor.action(s) || null,
+                printer: s.feedingCopy != null ? 'input' : s.printerFeed?.id ?? null, calendar: s.pinnedDate,
                 deskLamp: lampOn(s, 'desk'), deskBeam: !!s.deskBeam, carbonDoor: s.carbonDoor ?? null, carbonTap: s.carbonTap?.id ?? null,
                 window: windowAction(s) || null, windowsOpen: Object.keys(s.windows ?? {}).filter(name => s.windows[name].open) },
               stairwell: { inside: inStairs(x, z) && !player.onRoof, step: s.stairStep, door: s.stairSwing || 0, action: stairDoor.action(s) || null },

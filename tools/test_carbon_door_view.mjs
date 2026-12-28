@@ -17,15 +17,15 @@ test.afterEach(() => play('explore'))
 const [hall, porch] = carbonDoors
 const [x, z] = stairPoint(-.58, 1.05)
 const here = door => ({
-  mode: 'walk', claimMark: 'pine', claimStage: 'pending', pencil: [0, 63, -1, 191, 255],
+  mode: 'walk', doorSketch: true, claimMark: 'pine', claimStage: 'pending', pencil: [0, 63, -1, 191, 255],
   ...(door === hall ? { ...spot([5.08, -.04]), stairStep: flatStep } : { x, z, y: stairBay.sill, stairStep: 0 }),
 })
 
-test('both ends carry one personal drawing, only on the near side and after tuning', () => {
+test('both ends carry one personal drawing, only on the near side and after matching the papers', () => {
   let copies = 0
   const scene = new T.Scene(), show = tokenView(scene)
   const tag = () => scene.getObjectByName('door carbon')
-  for (const patch of [{ claimStage: 'copy' }, { claimMark: undefined }, { mode: 'map' }, { stairStep: 0 }]) {
+  for (const patch of [{ doorSketch: false }, { claimStage: 'copy' }, { claimMark: undefined }, { mode: 'map' }, { stairStep: 0 }]) {
     show({ ...here(hall), ...patch })
     assert.ok(!tag())
   }

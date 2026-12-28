@@ -61,9 +61,9 @@ test('each kind has a personal, printable face in both languages', t => {
 })
 
 test('loose papers share one assignable slot and each can be inspected while another is held', () => {
-  const { load } = file()
+  const { load } = file({ papers: ['fax'] }) // an older unsigned sheet
   const bag = load(), s = { mode: 'walk', paper: 'summitCopy' }
-  for (const id of ['fax', 'summitCopy', 'workOrder', 'tracing-air']) assert.ok(bag.takePaper(id))
+  for (const id of ['summitCopy', 'workOrder', 'tracing-air']) assert.ok(bag.takePaper(id))
   const entries = pockets(s, bag)
   const papers = folder(bag, s)
   assert.equal(entries.filter(item => item.slot === 'papers').length, 1)
@@ -87,7 +87,7 @@ test('loose papers share one assignable slot and each can be inspected while ano
 
 test('a full bag with every shortcut occupied still fits the complete paper folder', () => {
   const food = Object.fromEntries(foodIds.slice(0, 20).map(id => [id, 1]))
-  const { load } = file({ food })
+  const { load } = file({ food, learned: ['pinned-date'] })
   const bag = load(), s = { mode: 'walk' }
   const grid = bag => inventoryGrid(pockets(s, bag), space(bag), bag)
   const before = grid(bag).slice(0, 10).map(item => item.id)
@@ -160,6 +160,7 @@ test('the envelope, marked duplicate and reply survive only their own transactio
   storage.full = false
   assert.ok(readPaper('duplicate', bag, 2))
   assert.ok(bag.fileClaim('tune', channelFor('pine')))
+  assert.ok(bag.fileClaim('feed') && bag.takePaper('fax') && readPaper('fax', bag, 2))
   bag.nextDay()
   bag = load()
   assert.ok(bag.takePaper('reply') && readPaper('reply', bag, 3))

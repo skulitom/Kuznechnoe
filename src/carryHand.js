@@ -592,7 +592,8 @@ export function carryView(camera, ball) {
       if (!papers[cut]) group.add(papers[cut] = carryHand(['edge', cut === 'strip', .0014], paperModel(id, s), 'paper-' + cut))
       sheet = papers[cut]
       const { item } = sheet.userData
-      if (item.userData.paper !== id || item.userData.mark !== s.claimMark) printSheet(item, id, s)
+      if (item.userData.paper !== id || item.userData.mark !== s.claimMark ||
+          id === 'fax' && item.userData.pinnedDate !== s.pinnedDate) printSheet(item, id, s)
     },
     palm() {
       if (palm) return

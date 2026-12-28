@@ -39,7 +39,13 @@ test('a first morning greeting gets one invitation, and a sip in company counts 
   grandma.tasted(glass)
   grandma.tasted(glass)
   assert.ok(bag.visits.tea)
-  assert.deepEqual(lines, ['breakfast', 'askHook'])
+  assert.deepEqual(lines, ['breakfast', 'toast'])
+  assert.ok(!bag.knows('hook-knot'))
+  assert.ok(bag.learn('addressed'))
+  run(.8)
+  assert.ok(grandma.use('tea'))
+  assert.deepEqual(lines, ['breakfast', 'toast', 'askHook'])
+  assert.ok(bag.knows('hook-knot'))
 })
 
 test('Grandma points out the folded napkin only when greeted over a shared breakfast', () => {
@@ -68,7 +74,7 @@ test('later breakfasts get no announcement but a missed first toast is still pos
   assert.ok(bag.visits.tea)
   run(1)
   grandma.tasted(glass)
-  assert.deepEqual(lines, ['askHook'])
+  assert.deepEqual(lines, ['toast'])
 })
 
 test('the breakfast reply follows the plate and does not toast a walker in another room', () => {
@@ -87,7 +93,8 @@ test('the breakfast reply follows the plate and does not toast a walker in anoth
 })
 
 test('personal answers take precedence over the gesture and repeated toasts stay quiet', () => {
-  const { grandma, s, lines, run } = visit()
+  const { grandma, s, lines, run, bag } = visit()
+  bag.learn('addressed')
   assert.ok(!grandma.use('show'))
   assert.ok(grandma.use('greet'))
   run(.8)
@@ -109,7 +116,8 @@ test('personal answers take precedence over the gesture and repeated toasts stay
 })
 
 test('a later glass gets a toast instead of repeating the old hook clue', () => {
-  const { grandma, s, lines, run } = visit()
+  const { grandma, s, lines, run, bag } = visit()
+  bag.learn('addressed')
   s.food = glass
   assert.ok(grandma.use('tea'))
   run(13)
@@ -153,7 +161,9 @@ test('no second line after a quick toast, leaving or a new morning', () => {
 
 test('the workshop and a wound both allow a first visit without a greeting', () => {
   for (const act of ['sew', 'help']) {
-    const { grandma, s, lines, run } = visit()
+    const { grandma, s, lines, run } = visit({
+      bag: pocket(undefined, () => ({ getItem: () => JSON.stringify({ linked: act === 'sew' }), setItem() {} }), null),
+    })
     s.bleeding = act === 'help'
     s.workshopKnown = act === 'sew'
     assert.ok(grandma.use(act))
@@ -162,7 +172,7 @@ test('the workshop and a wound both allow a first visit without a greeting', () 
     s.bleeding = false
     s.food = glass
     assert.ok(grandma.use('tea'))
-    assert.equal(lines.at(-1), 'askHook')
+    assert.equal(lines.at(-1), act === 'sew' ? 'askHook' : 'toast')
   }
 })
 

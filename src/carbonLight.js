@@ -1,5 +1,5 @@
 import { beamMode } from './atmosphere.js'
-import { carbonDoors, carbonReady, onCarbonSide } from './carbonDoor.js'
+import { carbonDoors, carbonFiled, carbonReady, onCarbonSide } from './carbonDoor.js'
 import { deskPaper } from './deskCarbon.js'
 import { flatStep } from './flatPlan.js'
 import { tr } from './language.js'
@@ -38,7 +38,7 @@ const besideDesk = p => Math.abs(p.y - stairBay.sill - flatStep * rise) < 1 && f
 export function deskBeam(s, eye, others, reduced, watching) {
   if (s.mode !== 'walk' || !s.flashlight && !others.length) return false
   const home = inStudy(s)
-  if (!(home || watching) || !carbonReady(s)) return false
+  if (!(home || watching) || !carbonFiled(s)) return false
   return beamHitsStamp(s, eye, others, reduced, deskPaper, flatStep, besideDesk, home)
 }
 

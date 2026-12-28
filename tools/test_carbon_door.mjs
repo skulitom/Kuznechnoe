@@ -19,15 +19,16 @@ test.afterEach(() => play('explore'))
 const [hall, porch] = carbonDoors
 const [x, z] = stairPoint(-.78, 1.31)
 const here = door => ({
-  mode: 'walk', claimMark: 'pine', claimStage: 'sent', neural: true,
+  mode: 'walk', doorSketch: true, claimMark: 'pine', claimStage: 'sent', neural: true,
   ...(door === hall ? { ...spot([4.72, .18]), stairStep: flatStep } : { x, z, y: stairBay.sill, stairStep: 0 }),
 })
 const aim = (s, off = 0) => carbonTarget(s, () => s.y + 1.62, () => off)
 
-test('tuning reveals a personal pair of strips before the wearer can travel', () => {
+test('matching the drawings reveals a personal pair of strips before the wearer can travel', () => {
   for (const door of carbonDoors) {
     const s = { ...here(door), neural: false }
-    for (const claimStage of ['', 'slip', 'posted', 'copy']) assert.ok(!carbonReady({ ...s, claimStage }))
+    assert.equal(aim({ ...s, doorSketch: false }), undefined)
+    for (const claimStage of ['', 'slip', 'posted', 'copy', 'tuned']) assert.ok(!carbonReady({ ...s, claimStage }))
     for (const claimMark of ['', undefined, 'tree']) assert.ok(!aim({ ...s, claimMark }))
     for (const claimStage of ['pending', 'return', 'sent']) {
       for (const claimMark of ['fish', 'moon', 'pine']) {

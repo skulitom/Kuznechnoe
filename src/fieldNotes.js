@@ -47,19 +47,31 @@ function observed(s, bag, keep) {
     ['Бабушка дома. У Нюши в гостях, если спросить Нюшу.', 'Grandma’s home. Visiting Nyusha, according to Nyusha.'])
   note(visits?.tea, 'grandma', 'cups', ['Чай на двоих', 'Tea for two'],
     ['Выпили с бабушкой чаю. На её стакане старый подстаканник.', 'We had tea together. Grandma still uses that old metal glass holder.'])
+  note(knows('hook-knot'), 'grandma', 'hook-knot', ['Узелок', 'The knot'],
+    ['Бабушка узнала на крюке у синего кольца во дворе свой узелок.',
+      'Grandma spotted her knot on the hook by the blue ring in the yard.'])
   note(visits?.mark, 'grandma', 'thread', ['Знакомая метка', 'A familiar mark'],
     ['Бабушка узнала метку. Такую же видела у карьера на ящике.', 'Grandma recognised the mark. She saw another one on a box by the quarry.'])
   note(visits?.inside, 'grandma', 'reverse', ['Домой', 'Home'],
     ['Бабушка помнит, как на 7–20 отмечали обратный путь. На карте появился наш подъезд.', 'Grandma remembers how they marked the return trip at 7–20. Our front steps have a mark of their own.'])
 
-  note(knows('slip') || bag.claimStage === 'slip', 'bin', 'slip', ['Факс без подписи', 'Unsigned fax'],
-    ['Принято в 05:59. Отправлено в 06:01. Очень быстрая почта.', 'Received at 05:59. Posted at 06:01. Impressive service.'])
   note(knows('posted') || ['posted', 'copy'].includes(bag.claimStage), 'bin', 'posted', ['Ответный стук', 'A knock back'],
     ['Конверт упал на дно. Отозвался другой бак.', 'The envelope hit the bottom. A different bin answered.'])
   note(knows('duplicate') || bag.claimStage === 'copy', 'bin', 'duplicate', ['Второй экземпляр', 'Duplicate'],
     bag.hasPaper?.('duplicate') && !bag.paperSeen?.('duplicate', true)
       ? ['Моя метка и чей-то след лапы на сгибе.', 'My mark and somebody’s paw print on the fold.']
       : ['Та же метка. Бак скопировал конверт и бесплатно дорисовал телевизор.', 'Same mark. The bin copied the envelope and threw in a sketch of a TV for free.'])
+  note(knows('tuned'), 'bin', 'tuned', ['Пустая строка', 'Blank line'],
+    ['Нашёл на телевизоре свой знак. На экране принтер. В графе «Обратный адрес» пусто.',
+      'Tuned the TV to my mark. A printer on the screen. The return address was blank.'])
+  note(knows('addressed'), 'bin', 'addressed', ['Обратный адрес', 'Return address'],
+    ['Я сам подал копию в наш принтер. Теперь у службы вывоза есть обратный адрес.',
+      'I fed the duplicate into our printer myself. Now the collection service has a return address.'])
+  note(knows('slip') || bag.claimStage === 'slip', 'bin', 'slip', ['Факс', 'Fax'],
+    ['Принято в 05:59. Отправлено в 06:01. Очень быстрая почта.', 'Received at 05:59. Posted at 06:01. Impressive service.'])
+  note(knows('pinned-date'), 'bin', 'pinned-date', ['Поезд на полях', 'Train in the margin'],
+    ['Повесил листок с поездами у телевизора в комнате. У четвёрки отколот уголок.',
+      'I pinned the railway calendar by the TV in the study. The 4 has a chipped corner.'])
   note(knows('fold'), 'token', 'fold', ['Под сгибом', 'Under the fold'],
     ['Под вторым листом лежал жетон. На обоих листах одно и то же число.',
       'The token was under the second sheet. Both sheets had the same date.'])
@@ -103,7 +115,7 @@ function observed(s, bag, keep) {
   note(knows('watch-pins'), 'watch', 'watch-pins', ['Три контакта', 'Three contacts'],
     ['Три точки над циферблатом. Расстояние как раз под ножки транзистора.',
       'Three dots above the dial. Just the spacing of the transistor legs.'])
-  note(bag.noticedRepeat && bag.checkedDate, 'watch', 'same-date', ['Две отметки', 'Two readings'],
+  note((bag.linked || knows('addressed')) && bag.noticedRepeat && bag.checkedDate, 'watch', 'same-date', ['Две отметки', 'Two readings'],
     ['Вчера — вторник, 14 июня. Сегодня — вторник, 14 июня. Календарь доволен своей работой.',
       'Yesterday, Tuesday 14 June. Today, Tuesday 14 June. The calendar is pleased with itself.'])
   note(bag.watchGrade >= 1, 'watch', 'slow-hand', ['Двойной ход', 'Double tick'],

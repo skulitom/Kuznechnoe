@@ -15,6 +15,8 @@ import { heldItem, pocket } from '../src/pocket.js'
 test.beforeEach(() => play('tuesday'))
 test.afterEach(() => play('explore'))
 
+const addressed = { claim: { stage: 'return', mark: 'moon' }, learned: ['addressed'] }
+
 function file(initial = {}) {
   const records = new Map([[ownKey('pocket.v1'), JSON.stringify(initial)]])
   let ok = true
@@ -26,16 +28,16 @@ function file(initial = {}) {
 }
 
 test('a loose fax is a personal item with a grip and a key, never a read on pickup', () => {
-  const { load } = file()
+  const { load } = file(addressed)
   const bag = load(), s = { mode: 'walk' }
   const used = kinds(s, bag).length
   assert.ok(fits(s, bag, 'fax'))
   assert.equal(bag.readFax(1), false)
   assert.ok(bag.takePaper('fax'))
   assert.equal(bag.takePaper('fax'), false)
-  assert.equal(bag.claimStage, '')
+  assert.equal(bag.claimStage, 'pending')
   assert.equal(bag.checkedDate, 0)
-  assert.deepEqual(fieldNotes({}, bag, 'bin'), [])
+  assert.deepEqual(fieldNotes({}, bag, 'bin').map(row => row.id), ['addressed'])
   s.paper = 'fax'
   const tile = pockets(s, bag).find(cell => cell.id === 'fax')
   assert.ok(tile.held && tile.key)
@@ -46,7 +48,7 @@ test('a loose fax is a personal item with a grip and a key, never a read on pick
   assert.ok(later.hasPaper('fax'))
   assert.equal(later.slotFor('fax'), tile.key)
   assert.ok(later.readFax(1))
-  assert.equal(later.claimStage, 'slip')
+  assert.equal(later.claimStage, 'pending')
   assert.equal(later.checkedDate, 1)
   assert.equal(fieldNotes({}, later, 'bin').filter(n => n.id === 'slip').length, 1)
   const revision = later.revision
@@ -54,15 +56,15 @@ test('a loose fax is a personal item with a grip and a key, never a read on pick
   assert.equal(later.revision, revision)
   later.nextDay()
   const morning = load()
-  assert.ok(!morning.hasPaper('fax') && morning.knows('slip'))
-  assert.ok(!morning.readFax(2) && !morning.noticedRepeat)
-  assert.ok(morning.takePaper('fax') && morning.readFax(2))
+  assert.ok(morning.hasPaper('fax') && morning.knows('slip'))
+  assert.ok(morning.readFax(2) && !morning.noticedRepeat)
+  assert.ok(!morning.takePaper('fax') && morning.observeDate(2))
   assert.ok(load().noticedRepeat)
 })
 
 test('the stowed fax stays accessible when every pocket and quick key is full', () => {
   const food = Object.fromEntries(foodIds.slice(0, 20).map(id => [id, 1]))
-  const { load } = file({ food })
+  const { load } = file({ ...addressed, food })
   const bag = load(), s = { mode: 'walk' }
   const grid = bag => inventoryGrid(pockets(s, bag), space(bag), bag).map(i => i?.id)
   assert.equal(kinds(s, bag).length, space(bag))
@@ -74,11 +76,10 @@ test('the stowed fax stays accessible when every pocket and quick key is full', 
   assert.ok(cells.includes('fax') && Object.keys(food).every(id => cells.includes(id)))
 })
 
-test('reading after visiting a lid preserves the drawing and the later stage', () => {
-  const { load } = file()
+test('reading a legacy unsigned fax after visiting a lid preserves the drawing and the later stage', () => {
+  const { load } = file({ papers: ['fax'] })
   const bag = load()
   assert.ok(bag.fileClaim('pine', '1,2', [555, 56]))
-  assert.ok(bag.takePaper('fax'))
   assert.ok(bag.fileClaim('copy', '7,7'))
   assert.ok(bag.readFax(1))
   const after = load()
@@ -89,7 +90,7 @@ test('reading after visiting a lid preserves the drawing and the later stage', (
 })
 
 test('storage failure leaves the sheet in its last place and the date unearned', () => {
-  const { load, allow } = file()
+  const { load, allow } = file(addressed)
   const bag = load()
   allow(false)
   assert.equal(bag.takePaper('fax'), false)
@@ -99,7 +100,7 @@ test('storage failure leaves the sheet in its last place and the date unearned',
   allow(false)
   assert.equal(bag.readFax(1), false)
   for (const check of [bag, load()]) {
-    assert.equal(check.claimStage, '')
+    assert.equal(check.claimStage, 'pending')
     assert.equal(check.checkedDate, 0)
     assert.ok(check.hasPaper('fax') && !check.knows('slip'))
   }

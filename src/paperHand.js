@@ -95,6 +95,7 @@ export function printSheet(mesh, id, s, tray = false) {
   map.needsUpdate = true
   mesh.userData.paper = id
   mesh.userData.mark = s.claimMark
+  if (id === 'fax') mesh.userData.pinnedDate = s.pinnedDate
 }
 
 // Keep the pinch area still. The free edge bows as it clears the roller,

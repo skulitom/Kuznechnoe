@@ -3,7 +3,7 @@ import { oldSet } from './litterPlan.js'
 import { spot, tableTop, teapotAt } from './teaPlan.js'
 import { flatStep } from './flatPlan.js'
 import { gravelDeparture, morningCollection } from './storyClock.js'
-import { calendarSound, pinnedTrains } from './wallCalendar.js'
+import { calendarSound, calendarUp, pinnedTrains } from './wallCalendar.js'
 import { keyCount, keyInterval, returnedSignal } from './observerPlan.js'
 
 const kitchen = spot(teapotAt, tableTop)
@@ -49,8 +49,8 @@ export function townRoutine(s, bins, sound, quarry, reduced) {
     if (clink < radioEnd && home()) {
       const hits = beat => clink <= beat && clink + dt > beat
       if (hits(1.12) || hits(1.45)) sound('glassTap', kitchen, .72)
-      if (day > 1 && hits(replyAt())) sound('knock', calendarSound(s, this.paper), .42)
-      const keys = returnedSignal(s)?.keys
+      if (day > 1 && calendarUp(s) && hits(replyAt())) sound('knock', calendarSound(s, this.paper), .42)
+      const keys = calendarUp(s) && returnedSignal(s)?.keys
       if (keys) for (let i = 0; i < keyCount; i++) {
         if ((keys & 1 << i) && hits(radioStart + i * keyInterval)) sound('knock', calendarSound(s, this.paper), .24)
       }
@@ -74,14 +74,14 @@ export function townRoutine(s, bins, sound, quarry, reduced) {
     turnPage() { paper = 0 },
     get paper() { return reduced ? 1 : Math.min(1, paper / .65) },
     // The paper remembers the reply even when nobody was there to hear it.
-    get knocked() { return day > 1 && high >= breakfast && clink > replyAt() },
+    get knocked() { return calendarUp(s) && day > 1 && high >= breakfast && clink > replyAt() },
     get signalKeys() { return this.knocked ? returnedSignal(s)?.keys ?? 0 : 0 },
     get departed() { return high >= gravelDeparture },
     get collection() { return high >= morningCollection },
     get slide() { return high >= shot ? Math.min(1, slide / .8) : 0 },
-    get inkTravel() { return this.departed ? Math.min(1, train / 3.45) : 0 },
+    get inkTravel() { return calendarUp(s) && this.departed ? Math.min(1, train / 3.45) : 0 },
     get lift() {
-      if (day === 1 || reduced || !home()) return 0
+      if (!calendarUp(s) || day === 1 || reduced || !home()) return 0
       if (clink >= radioStart && clink < radioEnd && this.signalKeys) {
         const beat = (clink - radioStart) / keyInterval
         return this.signalKeys & 1 << Math.floor(beat) ? .16 * Math.sin(Math.PI * (beat % 1)) ** 2 : 0

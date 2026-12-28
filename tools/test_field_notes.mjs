@@ -127,6 +127,8 @@ test('an actual bag syncs newly learned facts only while the token is worn, even
   for (const [act, value] of [['read'], ['moon', '12,3'], ['copy', '14,4'], ['tune', 2]]) {
     assert.equal(bag.fileClaim(act, value), true)
   }
+  assert.ok(bag.takePaper('duplicate', '14,4') && bag.fileClaim('feed'))
+  assert.ok(bag.takePaper('fax') && bag.readFax(1))
   assert.ok(!bag.takeToken())
   bag.observeDate(1)
   bag.nextDay()

@@ -9,7 +9,7 @@ import { readPaper } from './paperReading.js'
 import { filterPapers, paperIndex } from './paperIndex.js'
 
 const contents = {
-  fax: () => ({ front: faxArt() }),
+  fax: (_id, _s, bag) => ({ front: faxArt(bag) }),
   envelope: claimPaper, duplicate: claimPaper, reply: claimPaper,
   receipt: travelPaper, postmarks: travelPaper, freight: travelPaper, railTicket: travelPaper,
   luggageTag: travelPaper, summitCopy: travelPaper, summitSketch: travelPaper, summitPass: travelPaper,

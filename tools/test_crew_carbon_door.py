@@ -11,7 +11,7 @@ from test_strand import browser, errors, go, state, sync_playwright, take, until
 
 
 def seed(context, linked):
-    save = dict(neural=linked, noticedRepeat=True, clips={'light': 'light'},
+    save = dict(neural=linked, noticedRepeat=True, learned=['door-sketch'], clips={'light': 'light'},
                 claim={'stage': 'sent', 'mark': 'pine'} if linked else {'stage': 'return', 'mark': 'fish'})
     context.add_init_script("""if (self === top && /^https?:$/.test(location.protocol)) {
         const crew = new URLSearchParams(location.search).get('crew') || location.hash.split('~')[1]

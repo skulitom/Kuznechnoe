@@ -632,6 +632,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // Older saves used the same stage for a sheet in transit and an exposed token.
   if (claim.stage === 'sent' && claim.mark && !noticedRepeat) claim.stage = 'return'
   const claimStage = () => (claim.stage === 'return' || claim.stage === 'sent') && !noticedRepeat ? 'pending' : claim.stage
+  const needsFax = () => claim.stage === 'return' && learned.has('addressed') && !paperSeen('fax')
   let railway = linked && [1, 2, 3].includes(data.railway) ? data.railway : 0
   let coachPrint = story() && [1, 2, 3].includes(data.coachPrint) ? data.coachPrint : 0
   const windowSeat = () => railway === 3 && coachPrint === 3
@@ -1036,7 +1037,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     return false
   }
   function traceImprint(id) {
-    if (!story() || !imprintDigits.has(id) || (id !== 'watch' && !portions(id))) return false
+    if (!story() || !imprintDigits.has(id) || (id === 'watch' ? !linked : !portions(id))) return false
     if (tracings.has(id)) return true
     tracings.add(id)
     if (save(true)) return true
@@ -1120,6 +1121,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   // face with the edition that was read, so rolling back a failed transaction
   // also restores the read mark. Only two bits per paper need to be saved.
   const editions = {
+    fax: () => Number(learned.has('addressed')),
     postmarks: back => back ? postmarks.night : matched || postmarks,
     railTicket: back => back ? coachPrint + (seatReturn ? seatReturn.overnight ? 8 : 4 : seatUsed ? 12 : 0)
       : railway + (matched ? 4 : 0),
@@ -1160,7 +1162,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function paperSeen(id, back = false) {
     return hasPaper(id) && typeof back === 'boolean' && seen(id, back)
   }
-  // Tuning the set is enough, even while the reply is still shown as pending.
+  // The blue sheet must have passed through a real printer first.
   const canMatchDoors = () => (claim.stage === 'return' || claim.stage === 'sent') &&
     doorPapers.every(id => paperSeen(id))
   // When inspection files a discovery, let its own transaction commit both.
@@ -1180,11 +1182,14 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
   function nextDay() {
     if (!story()) return
     for (const id of dailyPapers) {
+      if (id === 'fax' && learned.has('addressed')) continue
       papers.delete(id)
       seenFaces.delete(id)
     }
-    layout.delete('fax')
-    delete slots.fax
+    if (!papers.has('fax')) {
+      layout.delete('fax')
+      delete slots.fax
+    }
     flask = null
     earnings = pendingEarnings
     pendingEarnings = new Map()
@@ -1754,8 +1759,17 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return false
     },
     get calendar() { return calendar },
+    get pinnedDate() {
+      // Earlier deliveries came with the calendar already on the wall.
+      return !!calendar || learned.has('pinned-date') ||
+        !learned.has('addressed') && (claim.stage === 'return' || claim.stage === 'sent')
+    },
+    get canPinDate() { return learned.has('addressed') && paperSeen('fax') && !this.pinnedDate },
+    pinDate() {
+      return this.canPinDate && this.learn('pinned-date', true)
+    },
     tearPage(day, departed = false) {
-      if (!story() || !validDay(day) || day <= (calendar?.day ?? 0)) return false
+      if (!story() || !this.pinnedDate || !validDay(day) || day <= (calendar?.day ?? 0)) return false
       const before = calendar, date = checkedDate, repeat = noticedRepeat
       const count = Math.min(3, (calendar?.count ?? 0) + 1), bit = 1 << (count - 1)
       const empty = ((calendar?.empty ?? 0) & ~bit) | (departed ? bit : 0)
@@ -1778,7 +1792,7 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return noticedRepeat
     },
     liftSlip(day) {
-      if (!story() || hasToken || claim.stage !== 'return' || !validDay(day) ||
+      if (!story() || hasToken || claim.stage !== 'return' || needsFax() || !validDay(day) ||
           (!noticedRepeat && (!checkedDate || day <= checkedDate))) return false
       const knewDate = noticedRepeat, knewFold = learned.has('fold')
       noticedRepeat = true
@@ -1845,20 +1859,22 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       return from
     },
     get claimStage() { return claimStage() },
+    get needsFax() { return needsFax() },
     get canMatchDoors() { return canMatchDoors() },
     hasPaper, paperSeen, markPaperSeen,
     get papers() { return story() ? paperIds.filter(hasPaper) : [] },
     paperData: id => id === 'duplicate' && hasPaper(id) ? duplicateSource : undefined,
     takePaper(id, source) {
       if (!story() || !looseIds.includes(id) || hasPaper(id) || id.startsWith('strip')) return false
-      if (id === 'fax' && (hasToken || claim.stage === 'sent' || claimStage() === 'return')) return false
+      if (id === 'fax' && !needsFax()) return false
+      if (id === 'reply' && needsFax()) return false
       if (id === 'earnings' && !earnings.size || id === 'mail' && !this.hasMail) return false
       if (id === 'duplicate') {
         if (claim.stage === 'posted' && !nextClaim(claim, 'copy', source)) return false
         duplicateSource = validSource(source) ? source : undefined
       }
       papers.add(id)
-      if (hasPaper(id) && save(true)) return true
+      if (hasPaper(id) && save(!!storage)) return true
       papers.delete(id)
       if (id === 'duplicate') duplicateSource = undefined
       return false
@@ -1870,9 +1886,10 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
       const before = claim, read = learned.has('slip'), date = checkedDate, repeat = noticedRepeat
       if (!claim.stage) claim = nextClaim(claim, 'read')
       learned.add('slip')
-      const dated = recordDate(day)
+      // Re-reading a filed receipt is not a second, independent date.
+      const dated = !(paperSeen('fax') && learned.has('addressed')) && recordDate(day)
       const changed = !read || before !== claim || dated
-      if (markPaperSeen('fax', false, changed ? () => save(true) : undefined)) return true
+      if (markPaperSeen('fax', false, changed ? () => save(!!storage) : undefined)) return true
       if (!read) learned.delete('slip')
       claim = before
       checkedDate = date
@@ -1881,12 +1898,12 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     },
     get pencil() { return pencil?.slice() },
     fileClaim(action, value, drawing, day) {
-      if (!story() || hasToken) return false
+      if (!story() || hasToken || action === 'feed' && !hasPaper('duplicate')) return false
       const next = nextClaim(claim, action, value)
       if (!next) return false
       const previous = claim, oldLine = pencil, date = checkedDate, repeat = noticedRepeat
-      const note = next.stage === 'copy' ? 'duplicate' : next.stage
-      const remember = next.stage !== 'return' && !learned.has(note)
+      const note = action === 'feed' ? 'addressed' : next.stage === 'copy' ? 'duplicate' : next.stage
+      const remember = !learned.has(note)
       claim = next
       if (claim.stage === 'posted') pencil = readPencil(drawing)
       if (remember) learned.add(note)

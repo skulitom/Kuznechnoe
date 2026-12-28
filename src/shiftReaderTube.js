@@ -8,46 +8,57 @@ function frame(lit) {
   const bar = (x, y, width, height, tone = 190) => {
     for (let j = y; j < y + height; j++) field.fill(tone, j * w + x, j * w + x + width)
   }
-  // The window at dawn.
-  bar(20, 24, 34, 33)
-  bar(23, 27, 28, 27, 25)
-  for (let y = 0; y < 8; y++) {
-    const r = Math.round(Math.sqrt(64 - y * y))
-    bar(41 - r, 50 - y, 2 * r, 1, 220)
-  }
-  bar(23, 50, 28, 2)
-  bar(35, 27, 3, 26)
-  bar(23, 34, 28, 3)
-  bar(16, 57, 42, 3)
-  // The desk lamp bends at the elbow. Cast the beam behind the printer.
+  // The view from the chair. Match the desk in the flat and the drawing
+  // seen up close. Nothing in the fixed 05:59 row changes with the lamp.
   const white = 218
+  bar(16, 12, 55, 32, 120)
+  bar(18, 14, 51, 28, 28)
+  bar(42, 14, 2, 27, 120)
+  bar(18, 24, 51, 2, 120)
+  // The printer in front of the window.
+  bar(23, 31, 13, 12)
+  bar(25, 33, 9, 8, 5)
+  bar(17, 40, 24, 14)
+  bar(21, 46, 16, 6, 5)
+  bar(19, 43, 2, 2, 245)
+  bar(24, 49, 10, 8)
+  bar(20, 57, 18, 1)
+  // White monitor, little camera, two wooden speakers.
+  bar(49, 22, 29, 23, white)
+  bar(51, 25, 25, 18, 3)
+  bar(61, 19, 5, 3, 240)
+  bar(62, 45, 3, 5, white)
+  bar(58, 50, 11, 2, white)
+  for (const x of [43, 79]) {
+    bar(x, 37, 5, 14, 155)
+    bar(x + 1, 40, 3, 2, 15)
+    bar(x + 1, 45, 3, 4, 15)
+  }
+  bar(49, 55, 29, 4, 120)
+  bar(89, 52, 5, 3)
+  bar(86, 55, 11, 2, white)
+  // The beam falls on the carbon by the saucer, clear of the monitor.
   if (lit) {
-    for (let y = 0; y < 33; y++) bar(65, 25 + y, 10 + Math.floor(.6 * y), 1, 168 - y * 3)
-    bar(65, 58, 23, 2, 196)
+    for (let y = 0; y < 30; y++) bar(89 - Math.floor(.14 * y), 30 + y, 10 + Math.floor(.5 * y), 1, 175 - y * 3)
+    bar(87, 58, 21, 2, white)
   }
-  bar(61, 57, 11, 3, white)
-  for (let i = 0; i < 21; i++) {
-    bar(59 + Math.round(.30 * i), 37 + i, 3, 1, white)
-    bar(59 + Math.round(.48 * i), 37 - i, 3, 1, white)
+  bar(99, 55, 13, 3, white)
+  for (let i = 0; i < 22; i++) {
+    bar(98 + Math.round(.33 * i), 34 + i, 3, 1, white)
+    bar(98 + Math.round(.31 * i), 34 - i, 3, 1, white)
   }
-  bar(58, 35, 5, 5, white)
-  bar(60, 37, 1, 1, 0)
+  bar(94, 13, 13, 3, white)
+  bar(94, 15, 3, 6, white)
+  bar(97, 32, 5, 5, white)
+  bar(99, 34, 1, 1, 0)
   for (let i = 0; i < 12; i++) {
-    const edge = 30 - Math.floor(i * .6), height = 10 - Math.abs(i - 5)
-    bar(65 + i, edge - height, 1, height, white)
-    bar(65 + i, edge, 1, 2, lit ? white : 52)
+    const edge = 27 + Math.floor(i * .25), height = 10 - Math.abs(i - 5)
+    bar(88 + i, edge - height, 1, height, white)
+    bar(88 + i, edge, 1, 2, lit ? white : 52)
   }
-  // Printer and the sheet coming through the rollers.
-  bar(83, 27, 18, 15)
-  bar(85, 29, 14, 11, 45)
-  bar(87, 32, 10, 2)
-  bar(87, 36, 7, 2)
-  bar(75, 39, 34, 18)
-  bar(79, 44, 26, 10, 5)
-  bar(101, 46, 2, 2, 240)
-  bar(84, 48, 14, 10)
-  bar(82, 58, 18, 2)
-  bar(74, 60, 37, 2)
+  bar(14, 60, 100, 2)
+  bar(47, 58, 33, 7, 16)
+  bar(49, 58, 29, 1, 135)
   // 05:59. The picture never advances to the next minute.
   const digits = { 0: [7, 5, 5, 5, 7], 5: [7, 4, 7, 1, 7], 9: [7, 5, 7, 1, 7] }
   for (const [i, key] of [...'05:59'].entries()) {

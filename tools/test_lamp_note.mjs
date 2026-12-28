@@ -16,7 +16,7 @@ function file(seed) {
   return { db, load: () => pocket(undefined, () => db, null) }
 }
 
-test('the drawing needs two inspected fronts and the tuned set, in either order', () => {
+test('the drawing needs two inspected fronts and a registered printer, in either order', () => {
   for (const first of pair) {
     const bag = file({ claim: { stage: 'posted', source: '1,2', mark: 'pine' } }).load()
     assert.ok(bag.takePaper('duplicate', '3,4') && bag.takePaper('tracing-call'))
@@ -27,6 +27,8 @@ test('the drawing needs two inspected fronts and the tuned set, in either order'
     assert.ok(!bag.canMatchDoors && !bag.learn('door-sketch', true))
     if (first === 'duplicate') assert.ok(readPaper(other, bag, 1))
     else assert.ok(bag.fileClaim('tune', 5))
+    assert.ok(!bag.canMatchDoors && !bag.learn('door-sketch', true))
+    assert.ok(bag.fileClaim('feed'))
     assert.equal(bag.claimStage, 'pending')
     assert.ok(bag.canMatchDoors && !bag.knows('door-sketch'))
     assert.deepEqual(fieldNotes({}, bag, 'light'), [])

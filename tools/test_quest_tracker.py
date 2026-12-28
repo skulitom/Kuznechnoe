@@ -62,14 +62,14 @@ def exercise(p):
         page.keyboard.press('i')
         page.locator('.slot[data-item=fax]').hover()
         page.keyboard.press('r')
-        page.locator('.looseSheet svg').wait_for()
+        page.locator('.looseSheet > svg').wait_for()
         page.keyboard.press('Escape')
         page.wait_for_selector('[data-inspection]', state='detached')
         assert state(page)['phone']['held'] == 'lens'
         page.click('#dismiss')
         page.keyboard.press('0')
         until(page, "!s.phone.held")
-        objectives(page, ['Investigate the meaning of the mysterious fax'])
+        objectives(page, ['Check the date tomorrow'])
 
     line = tune_tv(p, read_fax, draw=True)
     assert not state(p)['watch']['noticed']
@@ -78,7 +78,7 @@ def exercise(p):
     p.click('#putBack')
     until(p, 's.watch.day===2 && s.seated')
     get_up(p)
-    p.locator('#questList li').filter(has_text='Compare the date with the broadcast').wait_for()
+    p.locator('#questList li').filter(has_text='Compare the dates on the slips').wait_for()
     at_desk(p)
     assert not state(p)['watch']['noticed']
     assert p.locator('#shopDoor').filter(has_text='mine token').is_hidden()
@@ -87,12 +87,12 @@ def exercise(p):
         assert p.inner_text('.phoneClock b') == date
         p.click('#dismiss')
         until(p, "s.watch.noticed && s.phone.claim.stage==='return'")
-        objectives(p, ['Check the printer shown on TV'])
+        objectives(p, ['Check the tray again'])
         assert p.locator('#shopDoor').filter(has_text='mine token').is_hidden()
     elif '--objectives' in sys.argv:
         p.keyboard.press('i')
         p.click('[data-today]')
-        p.locator('.dayLeads li b').filter(has_text='Check the printer shown on TV').wait_for()
+        p.locator('.dayLeads li b').filter(has_text='Check the tray again').wait_for()
         p.click('#dismiss')
         until(p, "s.watch.noticed && s.phone.claim.stage==='return'")
     p.evaluate("location.hash='walk=61.12214859,29.88247087,291.80,32.83,65,25'")

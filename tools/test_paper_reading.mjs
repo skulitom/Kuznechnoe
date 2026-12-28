@@ -42,7 +42,8 @@ test('older saves have no read marks and each actual face only needs one write',
 })
 
 test('invalid fields cannot manufacture ownership or pre-read a future pickup', () => {
-  const { load } = file({ papers: ['workOrder', 'summitCopy', 'tracing-ice'],
+  const { load } = file({ claim: { stage: 'return', mark: 'pine' }, learned: ['addressed'],
+    papers: ['workOrder', 'summitCopy', 'tracing-ice'],
     paperSeen: { workOrder: 4, summitCopy: '1', 'tracing-ice': true, waybill: 1, fax: 1, bad: 3 } })
   const bag = load()
   assert.equal(bag.state().paperSeen, undefined)

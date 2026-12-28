@@ -15,7 +15,7 @@ const inFront = s => (s.x - oldSet.x) * Math.sin(oldSet.a) - (s.z - oldSet.z) * 
 export function shiftTarget(s, ground, offBy) {
   if (!story() || s.mode !== 'walk' || s.seat || s.ride || s.jump || s.swimming || s.onShoulders ||
     s.hold || s.cast || s.binoculars || s.climb || Math.hypot(s.x - oldSet.x, s.z - oldSet.z) > 2.31) return
-  const tune = replayTV(s) || !s.neural && !s.hasToken && s.claimStage === 'copy'
+  const tune = replayTV(s) || !s.neural && !s.hasToken && (s.claimStage === 'copy' || s.claimStage === 'tuned')
   if (!tune && (!s.neural || s.overnight?.gear)) return
   let best
   function aim(at, radius) {

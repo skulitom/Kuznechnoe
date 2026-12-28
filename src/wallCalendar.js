@@ -8,7 +8,8 @@ import { inStudy } from './television.js'
 
 // The narrow strip of wall between the watercolour and the television.
 export const calendarAt = spot([6.28, -1.602], 1.73)
-const here = s => story() && s.watch?.day > 0 && inStudy(s)
+export const calendarUp = s => !!(s.pinnedDate || s.calendar)
+const here = s => story() && calendarUp(s) && s.watch?.day > 0 && inStudy(s)
 export function calendarTarget(s, eye, offBy) {
   if (!here(s) || s.seat || s.seatMotion || s.target || s.binoculars ||
       s.pc || s.jump || s.climb || s.onShoulders || s.wave || s.hold || s.ride) return
@@ -18,7 +19,10 @@ export function calendarTarget(s, eye, offBy) {
   const distance = Math.hypot(at.x - s.x, at.z - s.z, at.y - eye())
   if (distance > 1.9 || 6.28 - (stairLocal(s.x, s.z)[0] - halfWidth) < distance * .38) return
   const off = offBy(at)
-  if (off < .025 + Math.atan2(.125, distance)) return { kind: 'calendar', what: torn ? 'train' : 'leaf', at, off }
+  // Count the width of the paper as a hit. Otherwise looking at the date
+  // near either edge can switch on the TV beside it instead.
+  if (off < .025 + Math.atan2(.125, distance))
+    return { kind: 'calendar', what: torn ? 'train' : 'leaf', at, off: Math.max(0, off - Math.atan2(.096, distance)) }
 }
 
 export function calendarChalk(s) {

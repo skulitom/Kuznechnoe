@@ -178,7 +178,7 @@ export function itemInspector({ s, bag, modal, icon, dialog, freeCursor, reduced
       dock.hidden = trace.hidden = facts.hidden = true
       status.textContent = ''
       status.removeAttribute('data-traced')
-      marked = story() && imprintDigits.has(id)
+      marked = story() && imprintDigits.has(id) && (id !== 'watch' || bag.linked)
       back = null
       paper.hidden = false
       paper.classList.remove('reversed')

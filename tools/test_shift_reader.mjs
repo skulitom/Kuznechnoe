@@ -283,7 +283,12 @@ test('the desk light follows the switch across the walk while the picture stays 
   const version = map.version
   const light = (data, x, y) => data[4 * ((height - 1 - y) * width + x) + 1]
   // The white elbow and shade remain visible even with the bulb out.
-  assert.ok(light(dark, 60, 38) > 180 && light(dark, 71, 22) > 180)
+  assert.ok(light(dark, 98, 34) > 180 && light(dark, 93, 22) > 180)
+  // The same sightline as in the flat. White paper in the left slot,
+  // a black screen between two speakers, then the lamp on the right.
+  assert.ok(light(dark, 26, 50) > light(dark, 22, 50) + 100)
+  assert.ok(light(dark, 63, 38) < 50 && light(dark, 50, 38) > 180)
+  for (const x of [45, 81]) assert.ok(light(dark, x, 44) > light(dark, x, 46) + 85)
   press('computer')
   show(s, 1)
   assert.equal(map.version, version)
@@ -291,7 +296,7 @@ test('the desk light follows the switch across the walk while the picture stays 
   show(s, 2)
   const lit = map.image.data
   assert.equal(map.version, version + 1)
-  assert.ok(light(lit, 70, 36) > light(dark, 70, 36) + 100)
+  assert.ok(light(lit, 92, 36) > light(dark, 92, 36) + 100)
   const clock = data => data.subarray(0, (height - 68) * width * 4)
   assert.deepEqual(clock(lit), clock(dark))
   show({ ...s, mains: .59 }, 3)

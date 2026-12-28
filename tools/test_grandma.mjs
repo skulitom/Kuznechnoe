@@ -72,7 +72,7 @@ test('wake, wave, treat a new wound without another prompt, without taking away 
 
 test('both orders of the conversation, including a second way in, leave exactly one extra slot after a reload', () => {
   for (const order of [['tea', 'show'], ['show', 'tea'], ['sew', 'tea'], ['tea', 'sew']]) {
-    const { actions, aid, bag, doIt, load, s } = visit()
+    const { actions, aid, bag, doIt, load, s } = visit({ linked: true })
     assert.ok(!bag.visits)
     aid.impact(12, 'stone')
     assert.ok(aid.bandage())
@@ -101,7 +101,7 @@ test('both orders of the conversation, including a second way in, leave exactly 
 })
 
 test('a discovery from an earlier day can be discussed at home after the switches reset', () => {
-  const { bag, doIt, grandma, load, s } = visit({ kerchief: { met: true, tea: true, days: 1 } })
+  const { bag, doIt, grandma, load, s } = visit({ linked: true, kerchief: { met: true, tea: true, days: 1 } })
   assert.ok(!grandma.target())
   s.workshopKnown = true
   doIt('sew')
@@ -117,6 +117,7 @@ test('the host validates a visitor’s request against the shared discovery, wit
   assert.equal(grandma.requested(request, visitor, 1), false)
   s.workshopKnown = true
   assert.equal(grandma.requested(request, { ...visitor, x: s.x + 20 }, 1), false)
+  assert.notEqual(grandma.target()?.what, 'sew', 'a friend’s discovery cannot prompt the host about a workshop')
   assert.ok(grandma.requested(request, visitor, 1))
   assert.equal(grandma.requested(request, visitor, 1), false)
   assert.ok(!bag.visits)

@@ -45,8 +45,13 @@ blast or train should prevent them from picking up the story later.
 ### Morning one · An ordinary Tuesday
 
 **06:00, computer room, 4 Novostroyek.** Clear summer morning. In co-op everyone wakes together, up to
-two on the bed and two on the floor. There is no objective pointing outside. The calendar has a small
-gap in the red ink of the 4. A little goods train is printed at the foot of the page.
+two on the bed and two on the floor. The flat is just home. There is no errand waiting. The desk
+light works, the printer is idle and the computer keeps the same time as the phone. There is space
+on the wall beside the television. Leave it bare. Stay indoors all week if you like.
+
+**Rule for the flat.** A real household object has its ordinary place and use. Add a story effect
+only when a player can point to the action that brought it home. A friend's work outside, the
+number of mornings and a glance at the desk never register anyone with the collection service.
 
 Everyone starts in a striped summer T-shirt, trousers and canvas trainers, with bare hands and head.
 The coat rack by the front door holds each player's jacket, gloves, boots and hat. Taking them is
@@ -61,41 +66,35 @@ room at night. Nobody owes her a conversation. Unclaimed plates follow the curre
 | --- | --- | --- | --- |
 | Borscht | Pancakes | Stuffed peppers | Olivier salad |
 
-**Back at the desk.** As someone gets near the printer it wakes up. Listen for the feed and look at
-the button. **Take fax** lifts the loose sheet into the right hand. The player can walk away with it.
-**Inspect** (R on the keyboard) brings it close. Two ordinary office stamps are in an impossible order.
+**On the way out.** There is writing on another landing, a corner of cream paper caught in a bin
+lid and an old television opposite the flat. Nobody tells the player which one to look at.
+The lid is the first chance to send something of your own through town. See [the first delivery](#the-first-delivery).
 
-> 05:59　Received<br>
-> 06:01　Posted
-
-A pencil hangs by a length of string in the picture. Reading the fax earns **Investigate the meaning
-of the mysterious fax**. Someone who went outside first can start at a lid. Their account of events
-must still make sense if they have never seen the fax. Taking the sheet alone records neither the date
-nor an objective. Press its quick key or an empty slot’s number to put it away. Inspect it again from
-inventory. Each player has their own copy, even with full pockets. At dawn the sheet resets with the
-printer and the discovery stays. The fax keeps its own key. Other sheets share the **Papers** slot.
-Open that slot or select the folder icon while inspecting a sheet. Choose **Unread** to find new papers. A curved
-arrow marks a back still to read. Opening the list leaves discoveries and the player's hands alone.
-Use `[` and `]` to browse the whole inventory, **F** to turn a sheet over and the hand icon in
-Inventory to hold one. The [paper interaction map](paper-interactions.md)
-tracks the individual sources, records and controls.
+**Paper controls.** Press **R** to inspect a find and **F** to turn it over. The signed fax keeps
+its own shortcut. Other sheets share the **Papers** slot. The folder in Inspect has an **Unread**
+filter. A curved arrow means there is still a back to read. Browsing leaves the player's hands
+alone. Use `[` and `]` to browse the inventory, then the hand icon to hold a sheet. The
+[paper interaction map](paper-interactions.md) tracks each source, record and control.
 
 ### Morning two · Leave something behind
 
-The same gap in the 4. Tear off a page. The page underneath has it too. Compare an early tear with
-a late one. Pinned leaves keep the state of the train at the instant they were torn. A player who
-slept through yesterday's departure can catch it on a later Tuesday. The second leaf has a picture
-of a particular freight wagon on the back. See [the granite run](#the-granite-run).
+The sound in the kitchen is familiar. Was the table already marked by a wet glass yesterday?
+The phone can settle the date. Someone who stayed in the flat can notice a repeat without the game
+spelling it out. Someone who sent for a reply has another way to compare dates at the printer.
 
-Check the thread on the shelf beside the printer. The first component, a set of resistors, is now
-available. A tab stays torn once taken. It is possible to recognise the date without having done
-anything at the bins.
+If you chose to hang up the railway calendar, the red 4 has a chip missing. Tear off a page. The
+one underneath has the same chip. Compare an early tear with a late one. Pinned leaves keep the
+train as it was at the instant of the tear. Anyone who missed yesterday's departure can catch it
+on a later Tuesday. The second leaf has a freight wagon on the back. See [the granite run](#the-granite-run).
+
+Go around the back of Vintik's discarded television. In the opening left by the missing panel,
+a packet of resistors hangs on red thread between the pins. The paper stays torn once taken.
 
 ### Morning three · The answer comes first
 
-Listen from the study. Now the knock comes before the two taps of the spoon. The answering page
-moves with it. Three torn pages leave a comparison on the wall, even when nobody looked at a clock.
-The next part on the thread is a transistor. Ferrite follows on morning four.
+With the calendar up, the knock comes before the two taps of the spoon. The answering page moves.
+Three torn pages leave a comparison on the wall. An empty wall stays quiet. Another packet on the
+back of the discarded set holds a transistor. Ferrite follows on morning four.
 
 Once the date has been recognised, fit the resistors and then the transistor to a worn watch.
 The unmodified day lasts 15 minutes of play. The two upgrades give 30 and 45 minutes. The best
@@ -106,20 +105,20 @@ Show the hour on the phone or let the player raise the watch with **T**.
 
 | Town time | What repeats | What can be tested |
 | --- | --- | --- |
-| 06:14 | Two taps at the kitchen table | Offsets in real seconds from the cue are 1.12 and 1.45. No knock on day one. The answer arrives at 2.12 on day two, then at 0.45 from day three. |
-| 07:15 | The printed train departs | Removing the leaf first saves a train. Waiting leaves the little station time exposed. |
+| 06:14 | Two taps at the kitchen table | Offsets in real seconds from the cue are 1.12 and 1.45. Only a pinned calendar answers, starting at 2.12 on day two, then at 0.45 from day three. |
+| 07:15 | The train on a pinned calendar departs | Removing the leaf first saves a train. Waiting leaves the little station time exposed. |
 | 08:30 | A series of knocks passes between lids near the old TV | A sample slip ducks under one lid and appears under the next. Late arrivals can see it there until they post a drawing. Mail itself arrives at dawn. |
-| 10:00 | The quarry fires. A glass rattles in the flat. | After tuning, the paper under the desk lamp slips farther out. A late visitor sees it there. |
+| 10:00 | The quarry fires. A glass rattles in the flat. | After registration, the printer carbon under the lamp slips farther out. A late visitor sees it there. |
 | 12:20 | The supply dips | Watch the ink darken as the lights dim. Power never cuts out during this dip. |
 | Midnight or sleep | The crew wakes at home | The hour returns to 06:00 and the weather clears. A complete Forecast lets the crew keep the season. The date still says June. |
 
 Reading a date on two different mornings is personal evidence. A player can tear a page, check the
 phone or read dated paperwork. Walking past the calendar, hearing a knock or seeing a friend's progress
-doesn't count. No countdown or announcement of the loop.
+doesn't count. Reading an old fax again supplies no new date. No countdown or announcement of the loop.
 
 [Clock](../src/storyClock.js) · [Weather at dawn](../src/conditions.js) · [Routine](../src/townRoutine.js) ·
 [Calendar](../src/wallCalendar.js) · [Thread](../src/threadLine.js) · [Breakfast](../src/teaPlan.js) ·
-[Grandma](../src/grandmaPlay.js) · [Three mornings test](../tools/test_recurring.py)
+[Grandma](../src/grandmaPlay.js) · [Three mornings test](../tools/test_recurring.py) · [First outing, solo and together](../tools/test_first_outing.py)
 
 ### Somebody else is counting
 
@@ -158,8 +157,8 @@ Missing a sound or a morning costs nothing. The reply stays on the landing.
 **Between the stamps.** After that first copy appears, unfold the torn fax strip below
 the inscription on the landing. The blue receipt says **05:59**. The other half is
 above the blanket, under the inscription by the tally marks. The red postmark says
-**06:01**. Each points to the other. Start at either end, even long after the printer
-has stopped offering the original fax.
+**06:01**. Each points to the other. These are the writer's strips. The player can start at
+either wall without ever having received a fax of their own.
 
 Move the right half up or down until the torn edges meet. A registration circle closes,
 the two pieces of the player's drawing join and an impression appears in the middle
@@ -168,7 +167,7 @@ you’re home.” Listen in the study one morning. The answer has been coming be
 spoon since the third Tuesday.
 
 A little drawing of a calendar. “My four is chipped in the same place.” With the fax
-joined, the knock leaves your chalk mark beside **June** on the study calendar. It
+joined and the calendar pinned, the knock leaves your chalk mark beside **June**. It
 follows today's leaf onto its pins. Come home late and it will be waiting. At dawn
 it disappears from the old sheet. The next knock puts it on the new one. The train
 and any tracing under the date stay where you left them.
@@ -186,7 +185,7 @@ the set to discard the unsaved changes.
 
 The next morning the familiar knock and two taps at **06:14** are followed by the
 player’s rhythm. The first key falls in the space the answer occupied on Tuesday two.
-Watch the calendar leaf lift with each knock. Six circles appear below the date,
+With the calendar pinned, watch the leaf lift with each knock. Six circles appear below the date,
 filled where a key went down. A late visitor can still read them on today's leaf
 on the wall or in Inspect. Listening at the radio always works, even after the
 keys have stuck.
@@ -220,38 +219,52 @@ The four squared sheets elsewhere offer a tracing. Only the dated sketch counts 
 
 **Playable. The bin service is the tutorial.** The player supplies the evidence.
 
-1. **Under a lid.** Come down the front steps with the fax fresh in mind. The nearest bin
-   faces away. A seal peeks up over its far rim. The same trick works at other lids, and
-   someone who never read the fax can still take the envelope. With it in hand, use **Mark and send** at a lid
-   or inspect it there and choose the same action. Choose a
-   moon, a pine or a fish. Draw something crooked beside it if you like. The knock comes from
-   somewhere else. Take the duplicate from a different lid. Inspect it to see every wobble. On the
-   folded corner is a paw print. Turn it over. There's Vintik on top of a television, the row
-   of bins, and the Solnishko stamp. Only seeing this side puts the sketch in Objectives.
-   Anyone who already recognised the spot can try the set as soon as they see their own mark.
-2. **The unplugged set.** Find it opposite the flat. Turn the knob until its symbol matches the paper.
-   The picture resolves into the computer room. The bottom of the picture reads **Tue, 14 Jun 05:59**.
-   Someone who has yet to confirm the date gets a reason to check it tomorrow. Someone who already
-   recognised it can go straight back to the printer.
-3. **An optional experiment.** Press the lamp in the picture. Its light comes on at home. On the
-   desk, a perforated slip carries the player's own symbol and pencil line. In the dark its stamp
-   is blue **05:59**. In the light it is red **06:01**. The broadcast clock never moves. Let a friend
-   at home switch it back while the first player watches the screen. The lamp is shared. Each
-   impression belongs to its maker. Switching it earns no progress by itself.
-4. **Second sheet.** Take the reply. With it in hand, choose **Lay on desk** at the printer
-   or from Inspect there. Lift the folded corner. The second date reading can happen
-   right here. Something metal clinks against the desk. Pick up the mine token, marked **7–20**.
-   Inspect it with **R**. Operate the catch on the model. The engraving inside shows where the insert
-   goes. The player decides when to wear it behind the ear.
-5. **The first sync.** The phone keeps a notebook. Discoveries come from use and evidence. With the
-   insert removed the last sync is still readable. The next morning provides a way to recover a
-   lost token at home. A friend who finished first can demonstrate the route without consuming the
-   other player's copy.
-6. **Back to the set.** Aim at the brass reader on top of the TV to activate the bins. The
-   loose circuit board is a separate part. One player can bring the service online for the crew.
-   Each user needs their own link. The Map of Tomorrow beside the set can be picked up before or
-   after activation once linked. Wear it in the map slot and return to a place you have visited.
-   The map has been recording footsteps since before its owner knew to look for it.
+1. **Under a lid.** Coming down the front steps, the nearest bin faces away. A seal peeks up over
+   its far rim. The same trick works at other lids. Taking the envelope earns the first small
+   question. A pencil is tied to the bin. With the envelope in hand, use **Mark and send** at
+   the lid or from Inspect there. Choose a moon, a pine or a fish. Draw something crooked beside it
+   if you like. A knock comes from somewhere else.
+2. **The duplicate.** Try a different lid. Look at the copy and see every wobble. A paw print
+   marks the folded corner. Turn it over. There's Vintik on top of a television, the row of bins
+   and the Solnishko stamp. Only seeing this side puts the sketch in Objectives. Anyone who
+   recognised the spot can try the set as soon as they see their own mark.
+3. **The unplugged set.** Turn the knob until its symbol matches the paper. A test picture resolves
+   into a printer. A sheet with the player's symbol dips between its rollers. Along the bottom,
+   **Return address ____**. There is no view of home. Leave the channel open for as many mornings
+   as you like. Nothing will come out of the printer.
+4. **Self-addressed.** At the study printer, choose **Feed the duplicate** or do it in Inspect
+   with that paper in hand. The blue copy goes in. Its backing flies out and skims over the
+   keyboard, coming to rest under the lamp. The button shimmers. Three strokes feed out
+   a different sheet. This is the first time the service has a route back. It uses whichever
+   machine took the player's mark. Here that happens to be the one by the bed. The same route will
+   bring the reply, earnings, lost property and dispatch copies home.
+5. **The fax.** Take it and look close. There is your own drawing again, this time beside **Home, 4 Novostroyek**.
+   The drawing is personal, even if four people use this printer. The two stamps read **05:59
+   Received** and **06:01 Posted**. The first copy stays with the player. A strip below the perforation
+   bears a train and the red 14. Pin it to the study wall from Inspect, or leave it attached. A
+   folded reply waits for the next morning, or arrives straight away if the date has already been
+   confirmed on two separate days. Reading the signed copy matters in either case.
+6. **An optional experiment.** Before collecting the token, go back to the set. Now there's a picture
+   of the computer room at **Tue, 14 Jun 05:59**. Printer on the left, two speakers, a biscuit
+   on a saucer by the white lamp. Press the lamp in the picture. Its real bulb lights
+   at home. The impression left by the feeder carries the player's own symbol and pencil line.
+   In the dark its stamp is blue **05:59**. In the light it is red **06:01**. The broadcast clock
+   never moves. Let a friend at home switch the lamp back. The lamp is shared. The drawing stays
+   personal. A partner who stayed home can help with a torch without getting a delivery.
+7. **Second sheet.** With the reply in hand choose **Lay on desk** at the printer or from Inspect
+   there. Lift the folded corner. The second date reading can happen right here. Something metal
+   clinks against the desk. Pick up the mine token marked **7–20**. Operate the catch on the
+   model in Inspect. The engraving inside shows where the insert goes. The player decides when
+   to wear it behind the ear.
+8. **The first sync.** The phone keeps a notebook. Discoveries come from use and evidence. The link
+   brings out a previously invisible stamp on the back of the ordinary watch. With the insert
+   removed the last sync is still readable. The next morning provides a way to recover a lost
+   token at home. A friend can demonstrate the route without consuming anyone else's copy.
+9. **Back to the set.** Aim at the brass reader on top of the TV to activate the bins. The loose
+   circuit board is a separate part. One player can bring the service online for the crew.
+   Each user needs their own link. The Map of Tomorrow beside the set can be picked up once
+   linked. Wear it and return to a place you have visited. The map has been recording footsteps
+   since before its owner knew to look for it.
 
 Anyone can hear a lid knock. Only a player wearing the insert sees fine amber tracks in the
 reader's enamel. When the tally slides, the circuit closes in green and two lids answer in turn.
@@ -270,20 +283,21 @@ earns no discovery. See [the plan for how the town answers](discovery.md#when-th
 
 ### The short way
 
-**Playable. Optional, after tuning the set.** A piece of the same perforated stationery hangs
-from the white hall cupboard. Another is tied to the padlock on the maroon door beside the
-entrance. Both carry the player's mark, right down to a stray pencil stroke. Knock once.
-Something inside knocks back.
+**Playable, optional.** The white cupboard down the hall stays as it was until the player
+makes a particular drawing. The passage needs a linked traveller. Anyone who has matched
+the sheets can try the sound and light experiments first.
 
-**Two tags.** After tuning the set, try the bulb in Inspect on the duplicate. The paper
-shows two rings, a light bulb and **06:00**. Downstairs by the letterboxes, take a tracing of
-the drawing about the lights flickering. Under light, its two crosses sit beside **№ 7–20**.
-Either find can come first. Once the set is tuned and both fronts have been inspected, two
-bulbs appear in the Papers folder. Hold either sheet to the light and overlay the other one.
-Slide the crosses into the rings. Two tags catch a single beam. Both bear your stamp.
-This adds a [flashlight observation](../src/fieldNotes.js). The passage still works for anyone
-who finds it independently. [Alignment](../src/paperOverlay.js) · [Drawing](../src/doorOverlay.js) ·
-[Gesture tests](../tools/test_paper_overlay.mjs) · [Save tests](../tools/test_lamp_note.mjs)
+**Two tags.** Once the blue copy has gone through the printer, try the bulb in Inspect on the
+duplicate. The paper shows two rings, a light bulb and **06:00**. Downstairs by the letterboxes,
+take a tracing of the drawing about the lights flickering. Under light, its two crosses sit
+beside **№ 7–20**. Either find can come first. Inspect both fronts, hold either sheet to the
+light and overlay the other. Slide the crosses into the rings. Two tags catch a single beam.
+A strip of matching stationery now hangs from the cupboard and another from the padlock on
+the maroon door beside the entrance. Knock once. Something inside knocks back.
+
+[Flashlight observation](../src/fieldNotes.js) · [Alignment](../src/paperOverlay.js) ·
+[Drawing](../src/doorOverlay.js) · [Gesture tests](../tools/test_paper_overlay.mjs) ·
+[Save tests](../tools/test_lamp_note.mjs)
 
 1. Try a flashlight on the desk copy with the lamp off. The paper changes from blue **05:59**
    to red **06:01**. Someone at the unplugged TV can see it change with the switch still off.
@@ -325,9 +339,10 @@ always work. A missed experiment can wait for any later Tuesday.
 
 ### What Grandma recognises
 
-**Optional.** Share tea with her. She can recognise her own knot on the hook. Show her a device
-and she recognises the mark on the box by the quarry. Once the player has a lead on the workshop
-or has used the recorder or chamber, ask about 7–20. She shows how the way home was marked.
+**Optional.** An ordinary first breakfast earns a toast. Raise a glass again after registering
+with the service and she remembers her knot on the hook by the blue ring. Only hearing this
+earns the lead. Show her a device and she recognises the mark on a box by the quarry. Once the
+player knows the mark or has linked up, a workshop discovery lets them ask about 7–20. She shows how the way home was marked.
 The front door becomes a map stop.
 
 > At 7–20 we marked the way back like this. There’s our front door.
@@ -398,7 +413,7 @@ themselves. Give them time to notice what the morning repaired.
    the scales. The granite is whole. The strip of paper still has yesterday's lower reading.
    Everyone can take a rubbing. A personal stamp and a rubbing put the scales on the map.
 5. Align the strips at the duty meter in the old substation. The same pulse leaves the quarry at
-   **23:59:59** and arrives in town at **06:00**. Its addressee is the printer beside the bed.
+   **23:59:59** and arrives in town at **06:00**. Its return address carries the same mark as the first envelope.
    At home take the waybill and inspect it. The quantity shipped is **−18 hours**. The quantity
    received is **+1 Tuesday**.
 6. Turn the waybill over. Inspect the physical markings on the map, Forecast and watch.

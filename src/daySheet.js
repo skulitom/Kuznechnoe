@@ -108,8 +108,8 @@ function overnight(s, bag, icon) {
 export function daySheet(s, bag, icon, bearingTo, bins, travelBlock) {
   const obstacle = s.mode === 'walk' && bag.neural && (bag.railway === 3 || mapEquipped(bag)) && travelBlock?.()
   const record = shiftRecord(s, bag, bearingTo) + carbonNote(bag)
-  const unclaimed = s.sharedJournal ? personalFinds(s.discoveries, bag) : []
-  const dawn = bag.noticedRepeat && bag.morning
+  const unclaimed = s.sharedJournal && bag.linked ? personalFinds(s.discoveries, bag) : []
+  const dawn = bag.linked && bag.morning
   const note = dawn && (dawn.lost || dawn.kept.length)
     ? `<div class="lastDawn">${icon(Sunrise, 19)}<span><b>${tr('С утра', 'This morning')}</b>${[
         dawn.kept.length && tr('Сохранено — ', 'Kept ') + dawn.kept.map(titleOf).join(', '),

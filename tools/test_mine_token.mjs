@@ -214,9 +214,9 @@ test('the lamp foot leaves the transfer, pencil lifts and both timestamps legibl
   assert.ok(impression.min.y > -15, 'the signature line stays blank without a drawing')
 })
 
-test('the printer feeds a single slip when the player turns from bed to desk', () => {
+test('the registered printer feeds a single slip when the player turns from bed to desk', () => {
   const scene = new T.Scene(), show = tokenView(scene)
-  const s = { ...study(...beds[0].exits[0], printerTray), claimStage: '', watch: { day: 1 } }
+  const s = { ...study(...beds[0].exits[0], printerTray), claimStage: 'pending', needsFax: true, watch: { day: 1 } }
   show({ ...s, seat: { woken: true, lying: true } }, 1)
   show({ ...s, seatMotion: {} }, 2)
   show({ ...s, yaw: s.yaw + Math.PI }, 10)
@@ -253,7 +253,7 @@ test('the printer feeds a single slip when the player turns from bed to desk', (
 
 test('taking the fax empties the tray without hiding a reply due that morning', () => {
   const scene = new T.Scene(), show = tokenView(scene, true)
-  const s = { ...study(...beds[0].exits[0], printerTray), claimStage: '', watch: { day: 2 } }
+  const s = { ...study(...beds[0].exits[0], printerTray), claimStage: 'pending', needsFax: true, watch: { day: 2 } }
   show(s, 1)
   const paper = scene.children[0]
   assert.ok(paper.visible)
@@ -262,6 +262,7 @@ test('taking the fax empties the tray without hiding a reply due that morning', 
   show(s, 2)
   assert.ok(!paper.visible)
   assert.equal(target(s, printerTarget), undefined)
+  s.needsFax = false
   s.claimMark = 'pine'
   s.checkedDate = 1
   for (const stage of ['pending', 'return']) {
@@ -280,7 +281,7 @@ test('taking the fax empties the tray without hiding a reply due that morning', 
 })
 
 test('the cue works on resumed and later days, respects reduced motion and skips Explore', () => {
-  const s = { ...study(...beds[0].exits[0], printerTray), claimStage: '', watch: { day: 1 } }
+  const s = { ...study(...beds[0].exits[0], printerTray), claimStage: 'pending', needsFax: true, watch: { day: 1 } }
   for (const change of [{ watch: { day: 2 } }, { neural: true }, { hasToken: true }, null]) {
     const scene = new T.Scene(), show = tokenView(scene)
     if (change) show({ ...s, ...change, seat: { woken: true } }, 1)
@@ -299,7 +300,7 @@ test('the cue works on resumed and later days, respects reduced motion and skips
 
 test('a second sheet feeds on a walk home and stays available after reading it', () => {
   const scene = new T.Scene(), show = tokenView(scene)
-  const start = { ...study(...beds[0].exits[0], printerTray), claimStage: '', watch: { day: 1 } }
+  const start = { ...study(...beds[0].exits[0], printerTray), claimStage: 'pending', needsFax: true, watch: { day: 1 } }
   show({ ...start, seat: { woken: true } }, 0)
   show(start, 1)
   show(start, 3)
@@ -379,7 +380,7 @@ test('reduced motion shows the full page and the press remains usable after insp
 test('the printer repeats its three strokes on a later morning, only when looked at again', () => {
   play('tuesday')
   const scene = new T.Scene(), show = tokenView(scene)
-  const s = { ...study(...beds[0].exits[0], printerTray), claimStage: '', watch: { day: 1 } }
+  const s = { ...study(...beds[0].exits[0], printerTray), claimStage: 'pending', needsFax: true, watch: { day: 1 } }
   show(s, 0)
   show(s, 2)
   const paper = scene.children[0]

@@ -38,6 +38,10 @@
   font: bold clamp(10px, 2.9vw, 14px) monospace;
 }
 .claimCopy b svg { width: 28%; height: 80% }
+.claimAddress { display: grid; gap: 5px; justify-items: center; text-align: center }
+.claimAddress b { display: inline-flex; align-items: center; gap: 5px }
+.claimAddress small { font: 600 12px/1.25 monospace }
+.claimKey .claimAddress + .carbonLabel { max-width: 42% }
 .claimDesk p { margin: 20px 0; font-size: 15px; line-height: 1.5 }
 .claimActions button {
   display: grid;
@@ -127,10 +131,14 @@
 .claimTube.lockedOn span { opacity: 0; transition: opacity .4s; pointer-events: none }
 .claimPicture { position: absolute; top: 6%; width: 93%; height: 75% }
 .claimPicture > svg { display: block; width: 100%; height: 100% }
+@media (prefers-reduced-motion: no-preference) {
+  .claimPicture .claimTestPage { animation: pageIn 2.8s ease-in-out 2 }
+  @keyframes pageIn { 50%, 70% { transform: translateY(10px) } }
+}
 .claimPicture [data-desk-lamp] {
   position: absolute;
-  left: 36%;
-  top: 8%;
+  left: 68%;
+  top: 4%;
   width: 25%;
   height: 64%;
   border: 0;
@@ -199,7 +207,7 @@
 .claimFront small { color: #422515; font: bold 12px/1 monospace; letter-spacing: .05em }
 .claimPrint { color: #35557d; text-align: center; width: min(100%, 175px); margin: auto; font: bold 12px monospace }
 .inventoryBag .claimPrint { color: inherit }
-.claimPrint svg { display: block; width: 100%; height: auto; margin-bottom: 4px }
+.claimPrint > svg { display: block; width: 100%; height: auto; margin-bottom: 4px }
 @media (max-height: 493px) {
   dialog.glass.collection:has(.claimDesk) { padding: 12px 18px }
   .claimDesk h2 { font-size: 16px; margin-bottom: 9px }

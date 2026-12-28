@@ -1,3 +1,5 @@
+import { claimStamp } from './claimPaper.js'
+import { carbonLabel } from './pencil.js'
 import { tr } from './language.js'
 import { storyDate } from './storyClock.js'
 
@@ -45,9 +47,43 @@ function stamp(x, angle, ink, time, label) {
   </g>`
 }
 
-export function faxArt() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 440" width="340" height="440"
-      role="img" aria-label="${tr('Бак с конвертом и карандашом на бечёвке', 'Bin with an envelope and a pencil on a string')}"
+// The train is printed across a perforation. Only the player can move it
+// from this sheet to the bare patch of wall next to the study television.
+function tearOff() {
+  return `<g data-tear-off="" aria-label="${tr('Отрывной календарь', 'Tear-off calendar')}">
+    <path d="M25 354H316" stroke="#896e55" stroke-width="2" stroke-dasharray="4 4"/>
+    <path fill="#225064" d="M36 366h76v60H36z"/>
+    <path fill="#f8edce" d="M38 383h72v41H38z"/>
+    <text x="74" y="379" text-anchor="middle" font-size="13" fill="#f8edce">${tr('ИЮНЬ', 'JUNE')}</text>
+    <text x="74" y="418" text-anchor="middle" font-size="40" fill="#b53e2c">14</text>
+    <path fill="#f8edce" d="M96 407h5v3h-5z"/>
+    <g transform="translate(215 409) scale(1.9)">
+      <path d="M-40 0v-18h3v-4h21v4h3v15h3v-10h5v-3h14v3h4v10h3v-10h22V0z"/>
+      <path fill="#f8edce" d="M-37-15h6v5h-6zm15 0h6v5h-6z"/>
+      <path stroke="#f8edce" stroke-width="2" stroke-dasharray="2 4" d="M-7-8h19m7 0h18"/>
+      <path stroke="#ab422c" stroke-width="3" d="M-42-6h29"/>
+      ${[-35, -19, -6, 8, 20, 34].map(x => `<circle cx="${x}" r="3.5"/>`).join('')}
+      <path stroke="#243e50" fill="none" d="M-45 4h90m-90 3h90"/>
+    </g></g>`
+}
+
+export function faxArt(bag) {
+  const signed = bag?.knows?.('addressed'), pinned = signed && bag.pinnedDate
+  const header = signed ? tr('ОБРАТНЫЙ АДРЕС', 'RETURN ADDRESS') : tr('ВЫВОЗ', 'COLLECTION')
+  const description = signed ? tr('Моя метка рядом с рисунком бака. Обратный адрес — дом.',
+    'My mark beside the drawing of a bin. The return address is home.')
+    : tr('Бак с конвертом и карандашом на бечёвке', 'Bin with an envelope and a pencil on a string')
+  const image = signed ? `<g transform="translate(8 52) scale(.62)">${sketch}</g>
+    <g data-address="" color="#274f7a">
+      ${claimStamp(bag.claim.mark, 194, 156, .78)}
+      <text x="264" y="154" font-size="19" text-anchor="middle">${tr('Дом', 'Home')}</text>
+      <text x="264" y="173" font-size="11" text-anchor="middle">${tr('Новостроек, 4', '4 Novostroyek')}</text>
+      <svg x="167" y="190" width="138" height="38">${carbonLabel(bag.pencil)}</svg>
+      <path stroke="#274f7a" stroke-dasharray="4 3" d="M167 230H304"/>
+    </g>` : sketch
+  const height = pinned ? 354 : 440
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 ${height}" width="340" height="${height}" overflow="hidden"
+      role="img" aria-label="${description}"
       font-family="DejaVu Sans Mono, monospace" font-weight="bold" fill="#283d50">
     <path fill="#f7eed6" fill-rule="evenodd" d="M0 0H340V440H0Z${holes}"/>
     <path stroke="#aa8d61" opacity=".6" stroke-dasharray="3 3" d="M21 0v440M319 0v440"/>
@@ -56,11 +92,13 @@ export function faxArt() {
     <text x="306" y="37" text-anchor="end" font-size="15">№ 7–20</text>
     <path stroke="#283d50" stroke-width="2" d="M34 48h272M34 98h272"/>
     <path stroke="#283d50" d="M34 52h272M34 102h272"/>
-    <text x="170" y="86" text-anchor="middle" font-size="32" letter-spacing="2.5">${tr('ВЫВОЗ', 'COLLECTION')}</text>
-    ${sketch}
+    <text x="170" y="86" text-anchor="middle" font-size="${signed ? 24 : 32}" letter-spacing="2.5">${header}</text>
+    ${image}
+    <g transform="translate(0 ${signed ? -55 : 0})">
     ${stamp(103, -4, '#315f90', '05:59', tr('Принято', 'Received'))}
     ${stamp(237, 3, '#a24233', '06:01', tr('Отправлено', 'Posted'))}
-    <path stroke="#675f51" stroke-width="1.2" stroke-dasharray="2 2" d="M171 412h133"/>
+    </g>
+    ${signed ? (pinned ? '' : tearOff()) : '<path stroke="#675f51" stroke-width="1.2" stroke-dasharray="2 2" d="M171 412h133"/>'}
     <path opacity=".1" fill="#704e31" d="M0 211l112 8 228-2-215 5L0 219zM0 224l122-2 218-5v11l-96-5z"/>
     <path stroke="#fff9e9" opacity=".48" fill="none" d="M0 220l125 2 215-5"/>
   </svg>`

@@ -235,13 +235,13 @@ function approach(mount, distance) {
   return { x, z, yaw: Math.atan2(x - mount.pose.elements[12], z - mount.pose.elements[14]) }
 }
 
-test('only the envelope in view stirs on approach after the slip, then the sender stays shut', () => {
+test('only the envelope in view stirs on the first outing, then the sender stays shut', () => {
   const { a, b, update } = yard()
-  const slip = { claimStage: 'slip', replyFrom: undefined }
+  const slip = { claimStage: '', replyFrom: undefined }
   const closed = [cover(a), cover(b)]
   const both = () => [cover(a), cover(b)]
   const near = approach(a, 1.25)
-  for (const patch of [{ claimStage: '' }, { sheltered: true }, { ...approach(a, 6) }, { yaw: near.yaw + Math.PI }]) {
+  for (const patch of [{ stairStep: 25 }, { sheltered: true }, { ...approach(a, 6) }, { yaw: near.yaw + Math.PI }]) {
     update({ ...slip, ...near, ...patch })
     assert.deepEqual(both(), closed)
   }
@@ -251,7 +251,7 @@ test('only the envelope in view stirs on approach after the slip, then the sende
   const version = a.mesh.instanceMatrix.version
   update({ ...slip, ...near })
   assert.equal(a.mesh.instanceMatrix.version, version)
-  update(near)
+  update({ ...near, hasEnvelope: true })
   assert.deepEqual(both(), closed)
   const [copy] = update(approach(b, 1.25))
   assert.deepEqual(cover(a), closed[0])
@@ -264,7 +264,7 @@ test('only the envelope in view stirs on approach after the slip, then the sende
   assert.deepEqual(cover(still.a), closed[0])
 })
 
-test('the seal rises above the blind side of the real courtyard bin after reading the fax', () => {
+test('the seal rises above the blind side of the real courtyard bin on the way out', () => {
   for (const reduced of [false, true]) {
     const { mounts, update } = yard(reduced)
     const [x, z] = stairPoint(stairEntry.x, .21)
@@ -272,7 +272,7 @@ test('the seal rises above the blind side of the real courtyard bin after readin
     const yaw = Math.atan2(x - aheadX, z - aheadZ)
     const mount = mounts.find(m => Math.hypot(m.x - x, m.z - z) < 5)
     const closed = cover(mount)
-    const state = { x, z, yaw, claimStage: 'slip', replyFrom: undefined }
+    const state = { x, z, yaw, claimStage: '', replyFrom: undefined }
     const [paper] = update(state)
     assert.ok(paper, 'visible when leaving the building')
     const seal = new T.Vector3(-.009, .069, -.013).applyMatrix4(paper.matrixWorld)
@@ -282,7 +282,7 @@ test('the seal rises above the blind side of the real courtyard bin after readin
     assert.ok(ray.intersectObject(paper).length > 0)
     assert.ok(ray.intersectObject(mount.mesh).every(hit => hit.distance > seal.distanceTo(eye)))
     assert.equal(cover(mount).equals(closed), reduced)
-    for (const patch of [{ hasEnvelope: true }, { sheltered: true }, { claimStage: '' }, { hasToken: true },
+    for (const patch of [{ hasEnvelope: true }, { sheltered: true }, { stairStep: 25 }, { hasToken: true },
       { yaw: yaw + Math.PI }, { mode: 'map' }, { claimStage: 'copy' }]) {
       assert.equal(update({ ...state, ...patch }).length, 0)
       assert.deepEqual(update(state), [paper])
@@ -420,7 +420,7 @@ test('the morning sample goes from the TV end to the other rim and gives way to 
   const closed = cover(last)
   update({ ...state, ...approach(first, 1.25) })
   assert.deepEqual(cover(last), closed)
-  assert.ok(cover(first).elements.every((v, i) => v === Math.fround(first.pose.elements[i])))
+  assert.ok(cover(first).elements.some((v, i) => v !== Math.fround(first.pose.elements[i])), 'an unposted lid moves on approach')
   update({ ...state, ...approach(last, 1.25) })
   assert.notDeepEqual(cover(last), closed)
   assert.ok(onHinge(paper, last))

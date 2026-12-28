@@ -14,8 +14,12 @@ const hall = { id: 'hall', at: spot([5.95, -.057], 1.18), yaw: -stairBay.angle -
 const porch = { id: 'porch', at: porchPoint(-.55, .17, 1.24), yaw: -stairBay.angle }
 export const carbonDoors = [hall, porch]
 
-export const carbonReady = s => story() && marks.includes(s.claimMark) &&
+export const carbonFiled = s => story() && marks.includes(s.claimMark) &&
   (s.claimStage === 'pending' || s.claimStage === 'return' || s.claimStage === 'sent')
+
+// The impression on the desk can already catch light. Only matching
+// both drawings puts the corresponding strips on the two handles.
+export const carbonReady = s => carbonFiled(s) && !!s.doorSketch
 
 const inFront = ({ at, yaw }, s) => (s.x - at.x) * Math.sin(yaw) + (s.z - at.z) * Math.cos(yaw)
 const upstairs = spot([0, 0]).y

@@ -149,8 +149,10 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = 
     if (pocket) aid.enlarge()
     changed(act, pocket)
     if (act === 'tea') {
-      if (!before?.tea && !before?.mark) say('askHook', true)
-      else if (elapsed >= quietUntil) say('toast', true)
+      if (!before?.mark && (bag.linked || bag.knows?.('addressed')) && !bag.knows?.('hook-knot')) {
+        say('askHook', true)
+        bag.learn('hook-knot')
+      } else if ((!before?.tea && !before?.mark) || elapsed >= quietUntil) say('toast', true)
       return
     }
     if (act === 'greet' && s.watch?.day > 1) return
@@ -172,7 +174,7 @@ export function grandmaPlay({ s, bag, aid, eye, sound, speak, changed, nyusha = 
     const act = aid.status().bleeding ? 'help'
       : tea(s) && !visits?.tea ? 'tea'
       : device(s) && !visits?.mark ? 'show'
-      : canAsk() && !visits?.inside ? 'sew'
+      : canAsk() && (bag.linked || visits?.mark) && !visits?.inside ? 'sew'
       : tea(s) ? 'tea' : !visits?.met ? 'greet' : null
     if (!act) return
     return { kind: 'grandma', what: act, off, at: { x: pose.x, y: level + 1.22, z: pose.z } }

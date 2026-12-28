@@ -172,10 +172,12 @@ test('hand prints distinguish all papers and keep the personal strokes without t
   }
   const mine = { claimMark: 'moon', pencil: [0, 700, -1, 3000, 16000] }
   assert.equal(new Set(paperIds.map(id => print(id, mine))).size, paperIds.length)
-  for (const id of ['duplicate', 'reply']) {
+  for (const id of ['fax', 'duplicate', 'reply']) {
     assert.notEqual(print(id, mine), print(id, { ...mine, claimMark: 'fish' }))
     assert.notEqual(print(id, mine), print(id, { ...mine, pencil: [0, 4000] }))
     assert.equal(print(id, {}), print(id, { pencil: [-1, 10] }))
   }
-  assert.equal(print('fax', {}), print('fax', mine))
+  assert.notEqual(print('fax', {}), print('fax', mine))
+  assert.notEqual(print('fax', mine), print('fax', { ...mine, pinnedDate: true }))
+  assert.equal(print('fax', {}), print('fax', { pinnedDate: true }))
 })

@@ -2,7 +2,7 @@
 import json
 import subprocess
 
-from test_bin_route import examine
+from test_bin_route import at_printer, examine
 from test_crew_breakfast import at
 from test_crew_wake import morning
 from test_paper_train import no_objectives
@@ -19,7 +19,7 @@ def advance(host, guest, minute, event):
     }""", minute + 1)
     for p in (host, guest):
         until(p, f"t.status==='connected' && s.routine.{event}")
-        no_objectives(p)
+        assert state(p)['phone']['claim']['stage'] in ('copy', 'pending')
     watches = [state(p)['watch'] for p in (host, guest)]
     times = [int(w['time'][:2]) * 60 + int(w['time'][3:]) for w in watches]
     assert all(w['day'] == 1 and not w['noticed'] for w in watches), watches
@@ -70,16 +70,31 @@ def desk_plan():
     """], text=True))
 
 
+def claim(p, mark):
+    go(p, 1190.0, 113.816, 1189.498, 114.930, 40)
+    take(p, 'tune the tv')
+    assert p.get_attribute('.claimCarbon', 'aria-label') == mark.title()
+    knob = p.locator('[data-tune]')
+    knob.click()
+    knob.press('ArrowRight')
+    if mark == 'fish':
+        knob.press('ArrowRight')
+    p.wait_for_selector('.claimTube [data-blank-address]')
+    p.click('[data-fold]')
+    at_printer(p)
+    take(p, 'feed the duplicate')
+    examine(p, 'fax')
+    p.click('[data-paper-action]')
+    until(p, "s.apartment.calendar && s.phone.claim?.stage==='pending'")
+
+
 def desk_lamp(tv, study):
     place, switch, paper = desk_plan()
     at(study, place, switch)
     until(study, "s.apartment.room==='computer' && s.apartment.deskLamp===false")
+    assert not state(study)['apartment']['calendar']
     go(tv, 1190.0, 113.816, 1189.498, 114.930, 40)
-    take(tv, 'tune the tv')
-    assert tv.get_attribute('.claimCarbon', 'aria-label') == 'Pine'
-    knob = tv.locator('[data-tune]')
-    knob.click()
-    knob.press('ArrowRight')
+    take(tv, 'look at the tv screen')
     tv.wait_for_selector('.claimTube.lockedOn')
     lamp = '.claimTube [data-desk-lamp]'
     stamp = tv.inner_text('.claimTube > small')
@@ -124,17 +139,19 @@ def desk_lamp(tv, study):
 def exercise(host, guest):
     plan = calendar_plan()
     morning([host, guest], 1)
+    marks(host, guest)
+    claim(host, 'pine')
     tear_page(host, plan, 1)
     assert state(host)['routine']['pinnedTrains'] == 1
     assert not state(guest)['routine']['torn']
     advance(host, guest, 7 * 60 + 15, 'departed')
+    desk_lamp(host, guest)
+    claim(guest, 'fish')
     tear_page(guest, plan, 1)
     for p, mask in [(host, 1), (guest, 0)]:
         r = state(p)['routine']
         assert r['pages'] == 1 and r['pinnedTrains'] == mask and not r['collection'], r
     advance(host, guest, 8 * 60 + 30, 'collection')
-    marks(host, guest)
-    desk_lamp(host, guest)
     host.click('#settings')
     host.click('#putBack')
     guest.wait_for_selector('#dawnNote[data-state=open]:not([hidden])')

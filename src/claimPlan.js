@@ -13,7 +13,7 @@ export function readClaim(data, collected) {
   if (data?.stage === 'return' && bands.includes(data.mark)) return { stage: 'return', mark: data.mark }
   if (validBin(data?.source) && bands.includes(data.mark)) {
     const { source, mark } = data
-    return { source, mark, stage: data.stage === 'copy' ? 'copy' : 'posted' }
+    return { source, mark, stage: ['copy', 'tuned'].includes(data.stage) ? data.stage : 'posted' }
   }
   return { stage: data?.stage === 'slip' ? 'slip' : '' }
 }
@@ -25,6 +25,8 @@ export function nextClaim(claim, action, value) {
   if (action === 'copy' && claim.stage === 'posted' && validBin(value) && claim.source !== value)
     return { ...claim, stage: 'copy' }
   if (action === 'tune' && claim.stage === 'copy' && bands.includes(claim.mark) && value === channelFor(claim.mark))
+    return { ...claim, stage: 'tuned' }
+  if (action === 'feed' && claim.stage === 'tuned')
     return { stage: 'return', mark: claim.mark }
 }
 

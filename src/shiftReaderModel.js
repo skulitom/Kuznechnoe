@@ -127,7 +127,7 @@ export function shiftReaderView(scene, ground, prepare, reduced) {
     const { tag, light, circuit } = model, on = !!s.overnight?.gear
     const tuned = replayTV(s)
     model.broadcast(tuned, s)
-    const mark = s.claimStage === 'copy' && !s.neural ? s.claimMark : undefined
+    const mark = (s.claimStage === 'copy' || s.claimStage === 'tuned') && !s.neural ? s.claimMark : undefined
     if (mark !== lastMark) {
       model.impression(mark)
       lastMark = mark
@@ -148,7 +148,7 @@ export function shiftReaderView(scene, ground, prepare, reduced) {
     tag.position.x = -.053 + .106 * u * u * (3 - 2 * u)
     if (tuned) light.setHex(0xb0ffdf)
     else if (on && !mark) light.setHex(0x89e7a3)
-    else if (!s.neural && s.claimStage !== 'copy') light.setHex(0x433629)
+    else if (!s.neural && !mark) light.setHex(0x433629)
     else light.setHex(0xffb336).multiplyScalar(reduced ? 1 : .57 + .43 * lampAt(time))
   }
 }
