@@ -645,12 +645,28 @@ dialog.glass.phone:has([data-page=inventory])::backdrop { background: #061619a8 
   }
   .inventoryMirror .mirrorWardrobe {
     --high: clamp(35px, 12.5dvh, 50px);
+    /* Let longer labels borrow space from the portrait. */
+    grid-template-columns: 1fr 1fr minmax(0, 2.25fr) 1fr 1fr;
   }
   .inventoryMirror .mirrorWear summary {
     font-size: clamp(9px, 1.5vw, 11px);
   }
   .screen[data-page=inventory] .phoneList:has(.slots):has(.mirrorStatus[open]) {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (width < 480px) and (orientation: landscape) {
+  .inventoryMirror .mirrorWardrobe {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.55fr) repeat(2, minmax(0, 1fr));
+    column-gap: 2px;
+  }
+  /* Each slot still names the fitting in its details and accessible label. */
+  .inventoryMirror .mirrorWear summary span {
+    display: none;
+  }
+  .inventoryMirror .mirrorWear summary > svg:first-of-type {
+    max-width: 100%;
   }
 }
 

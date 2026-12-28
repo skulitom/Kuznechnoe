@@ -11,6 +11,25 @@ def wardrobe(p):
     return p.locator('[data-dress]')
 
 
+def landscape_labels(p):
+    p.wait_for_selector('.inventoryMirror .mirrorWear summary')
+    original = p.viewport_size
+    for width in (390, 480, 568):
+        p.set_viewport_size({'width': width, 'height': 320})
+        assert p.evaluate("""() => {
+            const figure = document.querySelector('.inventoryMirror .equipmentPortrait')
+            if (figure.getBoundingClientRect().width < 20) return false
+            return [...document.querySelectorAll('.inventoryMirror .mirrorWear summary')].every(slot => {
+                const label = slot.querySelector('span')
+                const box = slot.getBoundingClientRect(), text = label.getBoundingClientRect()
+                if (!slot.getAttribute('aria-label')?.includes(label.textContent)) return false
+                if (!text.width) return innerWidth < 480 && slot.querySelector('svg').getBoundingClientRect().width > 0
+                return text.left >= box.left - 1 && text.right <= box.right + 1
+            })
+        }"""), width
+    p.set_viewport_size(original)
+
+
 def pick_up_note(p):
     p.wait_for_function("""() => {
         const b = document.querySelector('#shopDoor')
@@ -59,6 +78,7 @@ def shop(p):
     p.keyboard.press('Escape')
     p.keyboard.press('i')
     p.wait_for_selector('.inventoryMirror .equipmentPortrait')
+    landscape_labels(p)
     assert not p.locator('[data-wardrobe], .fittingMirror').count()
     portrait = p.query_selector('.inventoryMirror canvas')
     p.click('[data-wear=coat] summary')
@@ -110,6 +130,7 @@ def explore(p):
     until(p, 's.phone.outfit.top==="stripeKnit" && s.phone.outfit.bottom==="jeans"')
     p.keyboard.press('Escape')
     p.keyboard.press('i')
+    landscape_labels(p)
     p.click('[data-wear=coat] summary')
     p.click('[data-piece=stripeKnit]')
     jumper = p.locator('.slot[data-item=stripeKnit]')
