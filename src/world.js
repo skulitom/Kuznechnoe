@@ -201,11 +201,11 @@ slimText(T.ShaderChunk)
 
 // `misty` says whether the visit begins with mist on the ground. `places` are where it begins and where
 // it is likely to go on, as far as that is known.
-export async function createWorld(canvas, townData, progress, misty = false, places = [], calm = false) {
+export async function createWorld(canvas, townData, progress, misty = false, places = [], calm = false, resolution = 1) {
   // Give a live lobby more opportunities to process input and messages
   // between batches. A loading screen can use the usual larger batches.
   const batch = progress.interactive ? 12 : undefined
-  const display = worldRenderer(canvas)
+  const display = worldRenderer(canvas, resolution)
   const { renderer, gl, scene, camera, drawNear, small, software, coarse } = display
   const { geography, statue, woodland, july } = landFiles(townData, progress.fetching)
   const images = worldPictures({ software, coarse, memory: navigator.deviceMemory, fetching: progress.fetching })

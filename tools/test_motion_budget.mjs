@@ -73,7 +73,7 @@ test('a stationary view restores even an ordinary slow-walk adjustment only once
   assert.equal(budget.frame(false, now += 400), false)
 })
 
-function display(t, { software = false, small = false, ratio = 1.5 } = {}) {
+function display(t, { software = false, small = false, ratio = 1.5, resolution = 1 } = {}) {
   let callback, now = 0
   const sizes = [], buffers = []
   const globals = { innerWidth: 800, innerHeight: 600, requestAnimationFrame: fn => { callback = fn } }
@@ -85,24 +85,30 @@ function display(t, { software = false, small = false, ratio = 1.5 } = {}) {
       else delete globalThis[key]
     })
   }
-  const canvas = { width: Math.floor(innerWidth * ratio), height: Math.floor(innerHeight * ratio), style: {} }
+  let logicalWidth = innerWidth, logicalHeight = innerHeight, scaleOnCard = (software ? .55 : ratio) * resolution
+  const canvas = { width: Math.floor(innerWidth * scaleOnCard), height: Math.floor(innerHeight * scaleOnCard), style: {} }
   const renderer = {
     domElement: canvas,
+    getSize: target => target.set(logicalWidth, logicalHeight),
+    getPixelRatio: () => scaleOnCard,
     setDrawingBufferSize(width, height, scale) {
       buffers.push(scale)
+      logicalWidth = width
+      logicalHeight = height
+      scaleOnCard = scale
       canvas.width = Math.floor(width * scale)
       canvas.height = Math.floor(height * scale)
       if (small || software) sizes.push(scale)
     },
     setViewport(x, y, w, h) {
       assert.deepEqual([x, y], [0, 0])
-      assert.equal(Math.round(w * ratio), Math.floor(w * ratio))
-      assert.equal(Math.round(h * ratio), Math.floor(h * ratio))
-      sizes.push(Math.floor(w * ratio) / innerWidth)
+      assert.equal(Math.round(w * scaleOnCard), Math.floor(w * scaleOnCard))
+      assert.equal(Math.round(h * scaleOnCard), Math.floor(h * scaleOnCard))
+      sizes.push(Math.floor(w * scaleOnCard) / innerWidth)
     },
   }
   const camera = { updateProjectionMatrix() {} }
-  const sizing = frameSizing({ renderer, camera, software, small, sharpest: () => ratio }, { refresh() {} })
+  const sizing = frameSizing({ renderer, camera, software, small, resolution, sharpest: () => ratio }, { refresh() {} })
   return {
     sizes, buffers, canvas, pixels: sizing.pixels,
     draw(state, ms = 33.34, overloaded = false) {
@@ -147,9 +153,27 @@ test('resolution scales the landscape and survives a resize on each kind of disp
     const view = display(t, options)
     view.resize(.8)
     view.resize()
+    globalThis.innerWidth += 4
+    view.resize()
     view.resize(1)
     const full = options.software ? .55 : 1.5
     assert.deepEqual(view.buffers, [full * .8, full * .8, full])
+  }
+})
+
+test('the opening lens uses the saved scale without clearing the canvas a second time', t => {
+  for (const options of [{}, { small: true }, { software: true }]) {
+    const view = display(t, { ...options, resolution: .8 })
+    const scale = (options.software ? .55 : 1.5) * .8
+    view.resize()
+    view.resize(.8)
+    assert.deepEqual(view.buffers, [])
+    assert.deepEqual(view.pixels, { width: Math.floor(800 * scale), height: Math.floor(600 * scale) })
+    globalThis.innerHeight = 640
+    view.resize()
+    view.resize()
+    assert.deepEqual(view.buffers, [scale])
+    assert.equal(view.pixels.height, Math.floor(640 * scale))
   }
 })
 
@@ -158,7 +182,8 @@ test('software rendering keeps its fixed pixel ratio without a frame counter', t
   view.resize()
   for (let i = 0; i < 120; i++) view.draw({ mode: 'walk', x: i / 4, z: 0, yaw: i, pitch: 0 })
   assert.equal(view.counting, false)
-  assert.deepEqual(view.sizes, [.55])
+  assert.deepEqual(view.sizes, [])
+  assert.deepEqual(view.pixels, { width: 440, height: 330 })
 })
 
 test('repeated turns change the desktop viewport without reallocating the canvas', t => {
@@ -248,14 +273,14 @@ test('only an overloaded software walk caps the drawing buffer and respects a lo
   view.resize()
   const walk = { mode: 'walk' }
   for (let i = 0; i < 20; i++) view.draw({ ...walk, yaw: i }, 70, true)
-  assert.deepEqual(view.buffers, [.55, .42])
+  assert.deepEqual(view.buffers, [.42])
   assert.deepEqual(view.pixels, { width: 336, height: 252 })
   view.draw({ mode: 'aerial' }, 70, true)
   view.draw(walk, 70, true)
   view.draw(walk)
-  assert.deepEqual(view.buffers, [.55, .42, .55, .42, .55])
+  assert.deepEqual(view.buffers, [.42, .55, .42, .55])
   view.resize(.6)
   view.draw(walk, 70, true)
   view.draw(walk)
-  assert.deepEqual(view.buffers.slice(5), [.55 * .6])
+  assert.deepEqual(view.buffers.slice(4), [.55 * .6])
 })

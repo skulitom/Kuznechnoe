@@ -5660,8 +5660,9 @@ async function start(resumeView, intent, lobby) {
   if (location.hash.startsWith('#together=') || hadGroup()) networking().catch(() => {})
   if (worldContext(canvas)) {
     const progress = loadingBar(el('loading'), { report: lobby?.loading })
-    world = await createWorld(canvas, townData, progress, mistiness(s) > 0, beginning(), reduced)
-    if (tuning.resolution !== 1) world.resize(tuning.resolution)
+    const scale = tuning.resolution
+    world = await createWorld(canvas, townData, progress, mistiness(s) > 0, beginning(), reduced, scale)
+    if (tuning.resolution !== scale) world.resize(tuning.resolution)
     if (world.software) el('app').classList.add('software')
     // A lost graphics card comes back with an empty picture, even when nobody moves.
     canvas.addEventListener('webglcontextlost', picture.clear)

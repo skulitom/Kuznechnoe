@@ -20,7 +20,7 @@ export function worldContext(canvas) {
   return canvas.getContext('webgl2', { ...options, antialias })
 }
 
-export function worldRenderer(canvas) {
+export function worldRenderer(canvas, resolution = 1) {
   const renderer = new T.WebGLRenderer({ canvas, context: canvas.getContext('webgl2') })
   // Reading the error logs of two hundred programs back from the graphics card holds up the
   // first frame. The site test asks for them, so a broken shader still fails before release.
@@ -34,7 +34,7 @@ export function worldRenderer(canvas) {
   const sharpest = () => Math.min(devicePixelRatio, small ? 1.6 : 1.75)
   // Give the canvas its size while the graphics card has nothing else to do. Later on
   // the page would have to wait for everything that has been sent there by then.
-  renderer.setDrawingBufferSize(innerWidth, innerHeight, software ? 0.55 : sharpest())
+  renderer.setDrawingBufferSize(innerWidth, innerHeight, (software ? .55 : sharpest()) * resolution)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(48, 1, 0.5, 6300)
   // The world frame never moves. Let each animated child update its own
@@ -42,7 +42,7 @@ export function worldRenderer(canvas) {
   scene.matrixAutoUpdate = false
   const drawNear = skipStill(scene)
   skipHidden(camera)
-  return { renderer, gl, scene, camera, drawNear, small, software, coarse, sharpest }
+  return { renderer, gl, scene, camera, drawNear, small, software, coarse, sharpest, resolution }
 }
 
 export function worldLights({ scene, renderer, small, software }) {
@@ -91,9 +91,10 @@ export function worldLights({ scene, renderer, small, software }) {
 
 // Start measuring only once the world is built. A gap between frames may
 // just mean that the camera stopped moving, so count browser frames too.
-export function frameSizing({ renderer, camera, software, small, sharpest }, lake) {
-  let full = sharpest(), resolution = 1
+export function frameSizing({ renderer, camera, software, small, sharpest, resolution = 1 }, lake) {
+  let full = sharpest() * resolution
   const budget = frameBudget(full)
+  const size = new T.Vector2()
   const pixels = { width: 0, height: 0 }
   let tick = 0, drawnTick = 0, frameTime
   if (!software) requestAnimationFrame(function count(time) {
@@ -162,7 +163,14 @@ export function frameSizing({ renderer, camera, software, small, sharpest }, lak
     resolution = scale
     full = sharpest() * resolution
     const ratio = software ? Math.min(limited ? .42 : .55, .55 * resolution) : budget.fit(full)
-    renderer.setDrawingBufferSize(innerWidth, innerHeight, small || software ? ratio : full)
+    // Writing even the same canvas dimensions clears and reallocates
+    // the backing store. Three keeps the logical size and scale locally.
+    // Still set up the lens and viewport on the first visit.
+    const scaleOnCard = small || software ? ratio : full
+    renderer.getSize(size)
+    if (size.x !== innerWidth || size.y !== innerHeight || renderer.getPixelRatio() !== scaleOnCard)
+      renderer.setDrawingBufferSize(innerWidth, innerHeight, scaleOnCard)
+    else if (pixels.width && pixels.height) return
     if (small || software) {
       pixels.width = renderer.domElement.width
       pixels.height = renderer.domElement.height
