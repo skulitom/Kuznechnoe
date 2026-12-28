@@ -228,7 +228,7 @@ test('a damaged or blocked record never sends anyone nowhere', () => {
 test('the loading bar only moves forward and ends full', async () => {
   const fill = { style: {} }, label = {}, bar = { firstElementChild: fill, setAttribute(name, value) { this[name] = value } }
   const root = { querySelector: q => q === 'span' ? label : bar }
-  const progress = loadingBar(root, async () => {})
+  const progress = loadingBar(root, { wait: async () => {} })
   const seen = [progress.value], files = []
   for (let i = 0; i < 10; i++) {
     const file = Promise.withResolvers()
@@ -256,6 +256,23 @@ test('the loading bar only moves forward and ends full', async () => {
   assert.equal(progress.value, 1)
   assert.equal(bar['aria-valuenow'], '100')
   assert.ok(label.textContent)
+})
+
+test('lobby progress leaves room for the first view and ignores late file reports while furnishing', async () => {
+  const label = {}, bar = { firstElementChild: { style: {} }, setAttribute() {} }
+  const root = { querySelector: q => q === 'span' ? label : bar }
+  const seen = [], pause = async () => {}
+  const progress = loadingBar(root, { wait: pause, pass: pause, report: (value, label) => seen.push({ value, label }) })
+  assert.equal(progress.interactive, true)
+  await progress.fetching(Promise.resolve())
+  await progress.stage('lights')
+  assert.equal(progress.value, 1)
+  assert.ok(seen.at(-1).value < 1)
+  for (const step of ['rooms', 'items', 'surfaces', 'textures', 'bedroom']) progress.prepare(step)
+  const count = seen.length
+  await progress.fetching(Promise.resolve())
+  assert.equal(seen.length, count)
+  assert.ok(seen.every(({ value, label }, i) => value < 1 && (!i || label && value > seen[i - 1].value)))
 })
 
 test('each visit reads on where the last one stopped', t => {

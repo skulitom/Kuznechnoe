@@ -5645,9 +5645,8 @@ async function start(resumeView, intent, lobby) {
   })
   if (location.hash.startsWith('#together=') || hadGroup()) networking().catch(() => {})
   if (worldContext(canvas)) {
-    const progress = loadingBar(el('loading'), undefined, undefined, lobby?.report)
+    const progress = loadingBar(el('loading'), { report: lobby?.loading })
     world = await createWorld(canvas, townData, progress, mistiness(s) > 0, beginning(), reduced)
-    lobby?.loading(.87, tr('Готовим квартиру…', 'Preparing the flat…'))
     if (tuning.resolution !== 1) world.resize(tuning.resolution)
     if (world.software) el('app').classList.add('software')
     // A lost graphics card comes back with an empty picture, even when nobody moves.
@@ -6810,7 +6809,7 @@ async function start(resumeView, intent, lobby) {
     )
   }
   if (!early) await world?.ready(s, waking || !!lobby)
-  lobby?.loading(.94, tr('Готовим первый кадр…', 'Preparing the first view…'))
+  lobby?.loading(.96, tr('Готовим первый кадр…', 'Preparing the first view…'))
   if (waking || lobby) loop.prime()
   else loop.start()
   if (await world?.complete()) {

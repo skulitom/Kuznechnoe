@@ -202,6 +202,9 @@ slimText(T.ShaderChunk)
 // `misty` says whether the visit begins with mist on the ground. `places` are where it begins and where
 // it is likely to go on, as far as that is known.
 export async function createWorld(canvas, townData, progress, misty = false, places = [], calm = false) {
+  // Give a live lobby more opportunities to process input and messages
+  // between batches. A loading screen can use the usual larger batches.
+  const batch = progress.interactive ? 12 : undefined
   const display = worldRenderer(canvas)
   const { renderer, gl, scene, camera, drawNear, small, software, coarse } = display
   const { geography, statue, woodland, july } = landFiles(townData, progress.fetching)
@@ -257,8 +260,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       dress(tile)
       queue.add(tile, () => 0)
     }
-    queue.ask(Infinity)
-  } else await inTurns(link(samples))
+    queue.ask(batch ?? Infinity)
+  } else await inTurns(link(samples), breathe, batch)
   await breathe()
 
   const { H, bog, paved, roads, streams, landKind, nearHouse } = walkingTerrain(raw, data)
@@ -284,7 +287,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     // What has been built since the last pause. All of it is looked through again now and then.
     if (queue) {
       for (; upTo < scene.children.length; upTo++) scene.children[upTo].traverse(list)
-      queue.ask()
+      queue.ask(batch)
     }
     if (!small) for (const sheet of painting?.collect() ?? []) renderer.initTexture(sheet)
     nextSheet?.()
@@ -483,7 +486,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     (x, z) => smallGrowth.has(x, z) || !!lying?.covers(x, z, .1),
     (x, z) => cliffRock.foothold(x, z, H),
     surveyed,
-  ), rest)
+  ), rest, batch)
   if (parallel) askViews(renderer)
   // Filed now, so that the first touch of a tree does not hold up a frame.
   climbs.treeAt(0, 0)
@@ -1061,6 +1064,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
   // The page has things of its own to do while the last programs compile and the last sheets
   // dry. It waits for them right before the first picture. `s` is where the visit begins.
   async function ready(s, waking = false) {
+    progress.prepare?.('rooms')
     // Lightning and grass worn by a second crossing are still invisible.
     // Asking for their first uniforms mid-walk can wait for the whole
     // street that went to the driver before them.
@@ -1140,7 +1144,8 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
       if (room === home) room.make.arrange(s)
       queueRoomAtStart(room, queue, { near, mode: s.mode, small, flat: updateStairs.furnish })
     }
-    if (start.mode === 'walk') await inTurns(arrival.grow(start), rest)
+    if (start.mode === 'walk') await inTurns(arrival.grow(start), rest, batch)
+    progress.prepare?.('items')
     // The pickup radius is larger than many houses. A desktop can warm
     // the small set of fixed finds for every street while loading.
     const finds = coarse ? [] : surfacesOf(await inTurns(showActivities.prepareFinds(s.lost), rest, 8))
@@ -1164,9 +1169,11 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
     scene.add(glass)
     for (const mesh of glass.children) queue.add(mesh, () => parallel ? 1 : 0)
     // The desktop's hidden hand draws need the finished programs too.
+    progress.prepare?.('surfaces')
     await meanwhile(Promise.all([queue.begin(software || !coarse || firstRoom), painting?.dry()]))
     performance.mark('loading-uploads')
-    await inTurns(sized(scene))
+    progress.prepare?.('textures')
+    await inTurns(sized(scene), breathe, batch)
     // Canvas paint runs on the same device as software WebGL. Finish
     // queued sheets while loading instead of competing with a walk.
     if (software) for (const strokes of unpainted()) await inTurns(strokes, rest, 8)
@@ -1185,6 +1192,7 @@ export async function createWorld(canvas, townData, progress, misty = false, pla
         await inTurns(gesture.warm(gestures), rest, 8)
       } else if (home) samples.push(...home.surfaces, ...effects)
       if (home) samples.push(...details)
+      progress.prepare?.('bedroom')
       await inTurns(drawFirstRoom(renderer, scene, camera, samples), rest, 8)
       await drawn(gl, 20000)
     }

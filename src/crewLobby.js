@@ -138,7 +138,7 @@ export function crewLobby({ app, icon, start }) {
       : mode === 'returning' ? tr('Восстанавливаем связь…', 'Reconnecting…')
       : mode === 'connecting' ? tr('Подключаемся…', 'Connecting…')
       : seats.ready && count >= seats.size && [...friends.values()].every(p => p[2])
-        ? tr('Все готовы. Ждём, пока посёлок загрузится у каждого.', 'Everyone’s ready. Waiting for the town to load for everyone.')
+        ? tr('Все готовы. Посёлок ещё загружается.', 'Everyone’s ready. The town is still loading.')
         : tr('Начнём, когда все будут готовы и у каждого загрузится посёлок.', 'We’ll start together once everyone’s ready and the town has loaded.'))
     if (info.textContent !== message) info.textContent = message
     ready.hidden = !!error || waiting
@@ -239,7 +239,6 @@ export function crewLobby({ app, icon, start }) {
     party, status, sync, loading,
     get open() { return seats.open },
     get size() { return seats.size },
-    report: (value, label) => loading(value * .84, label),
     loaded(hooks, votes) {
       gate = votes
       loading(1, tr('Посёлок загружен', 'Town loaded'))

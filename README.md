@@ -310,9 +310,13 @@ Nearby friends’ steps, landings, wrappers, bites and sips come from their dire
 
 Гуляйте компанией до четырёх человек. На сайте нажмите **Вместе → Пригласить друзей → Скопировать ссылку**. Отправьте одну ссылку друзьям и оставьте вкладку открытой. Каждый друг нажимает **Присоединиться**. В отдельном файле `Kuznechnoe-Friends.html` вместо ссылки используется код. Для игры нужен интернет и по одной копии файла на каждом устройстве.
 
-В режиме «Снова вторник» выберите **Вместе → Начать новую игру вместе**. Ведущий выбирает число игроков и отправляет приглашение. Когда все соберутся и нажмут **Можно начинать**, игра начнётся. Дела общие, вещи у каждого свои. Если вы закрыли вкладку, нажмите **Продолжить игру**, чтобы вернуться к друзьям. Если прогулка уже закончилась, ведущий открывает мир в **Сохранениях** на том же устройстве в том же браузере и отправляет новое приглашение.
+В главном меню «Снова вторник» выберите **Начать вместе**. Из игры откройте **Вместе → Начать новую игру вместе**. В лобби ведущий выбирает число игроков (от двух до четырёх) и отправляет друзьям одну ссылку. Каждый друг нажимает **Войти в лобби**. Пока загружается посёлок, можно указать имя и нажать **Можно начинать**. Кнопка **Подождите** отменяет готовность. Утро начнётся, когда все соберутся, подтвердят готовность и у каждого загрузится посёлок.
 
-In **Tuesday Again**, choose **Together → New game together**. Set the group size and share the invitation. Once the group is here and everyone has pressed **I’m ready**, the story starts. Discoveries update everyone’s checklist. Each player keeps their own bag. If the group has ended the walk, the host reopens the world under **Story saves** in the same browser on the same device and sends a new invite.
+Дела общие, вещи у каждого свои. Если вы закрыли вкладку во время игры, нажмите **Продолжить игру**, чтобы вернуться к друзьям. Если прогулка уже закончилась, ведущий открывает мир в **Сохранениях** на том же устройстве в том же браузере и отправляет новое приглашение.
+
+In the main menu, choose **Tuesday Again → Start together**. From a game, use **Together → New game together**. In the lobby the host chooses two to four players and shares one invite link. Each friend selects **Join lobby**. You can set your name and press **I’m ready** while the town loads. Use **Undo ready** if you need more time. The morning starts once everyone is present, ready and finished loading.
+
+Discoveries update everyone’s checklist. Each player keeps their own bag. If the group has ended the walk, the host reopens the world under **Story saves** in the same browser on the same device and sends a new invite.
 
 1. On the hosted site choose **Together → Invite friends → Copy invite link**. With the mouse captured, press Esc to see the controls. On smaller screens look for the two-person icon.
 2. Send the same link privately to up to three friends. Keep the original tab open. Each friend selects **Join walk** and starts near the host, in whichever of the two games the host is playing. You can copy the link again from **Together** while there is room.

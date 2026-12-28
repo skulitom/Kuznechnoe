@@ -11,9 +11,19 @@ const stages = {
 }
 const order = Object.keys(stages)
 
-export function loadingBar(root, wait = painted, pass = turn, report) {
+// A lobby shows the work that continues after the usual landscape bar
+// fills. The final few percent belong to the actual first frame.
+const preparation = {
+  rooms: [.78, () => tr('Обставляем комнаты…', 'Furnishing the rooms…')],
+  items: [.83, () => tr('Раскладываем вещи…', 'Placing items…')],
+  surfaces: [.86, () => tr('Готовим материалы…', 'Preparing materials…')],
+  textures: [.90, () => tr('Загружаем текстуры…', 'Loading textures…')],
+  bedroom: [.93, () => tr('Готовим квартиру…', 'Preparing the flat…')],
+}
+
+export function loadingBar(root, { wait = painted, pass = turn, report } = {}) {
   const bar = root.querySelector('[role=progressbar]'), fill = bar.firstElementChild
-  let files = 0, arrived = 0, built = 0, shown = 0
+  let files = 0, arrived = 0, built = 0, shown = 0, warming = false
   // The browser moves the bar by itself while the page is busy building, so
   // aim for the end of the stage and slow down on the way there.
   function draw(busy) {
@@ -22,10 +32,16 @@ export function loadingBar(root, wait = painted, pass = turn, report) {
     bar.setAttribute('aria-valuenow', String(Math.round(shown * 100)))
     fill.style.transitionDuration = busy ? '8s' : ''
     fill.style.transform = `scaleX(${shown.toFixed(4)})`
-    report?.(shown, root.querySelector('span').textContent)
+    if (!warming) report?.(shown * .75, root.querySelector('span').textContent)
   }
   return {
     get value() { return shown },
+    interactive: !!report,
+    prepare: report && (stage => {
+      warming = true
+      const [part, label] = preparation[stage]
+      report(part, label())
+    }),
     async fetching(file) {
       files++
       const result = await file
