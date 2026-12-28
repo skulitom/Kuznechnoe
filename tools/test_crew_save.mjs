@@ -242,6 +242,50 @@ test('the last shared morning is scoped to one save and independent of the priva
   assert.equal(crewCalendar(b).missed(13), false)
 })
 
+test('a busy store cannot reset the clock, discoveries or last visit when a crew resumes', () => {
+  play('tuesday', one)
+  for (const misses of [1, 2, 10]) {
+    const b = visitor(), before = b.localStorage.getItem
+    const set = (name, value) => b.localStorage.setItem(ownKey(name), value)
+    set('watch.v1', '6 150')
+    set('discoveries.v2', '5')
+    set('crewDay.v1', '8')
+    const attempts = new Map()
+    b.localStorage.getItem = key => {
+      attempts.set(key, (attempts.get(key) ?? 0) + 1)
+      if (attempts.get(key) <= misses) throw new Error('busy')
+      return before(key)
+    }
+    const clock = storyClock(b), log = discoveryLog(31, b), calendar = crewCalendar(b)
+    clock.step(20)
+    log.add(2)
+    calendar.enter(2)
+    b.localStorage.getItem = before
+    assert.equal(storyClock(b).row(), misses === 1 ? '6 210' : '6 150')
+    assert.equal(discoveryLog(31, b).bits, misses === 1 ? 7 : 5)
+    assert.equal(crewCalendar(b).missed(8), false)
+    assert.equal(crewCalendar(b).missed(9), true)
+    assert.equal(clock.saved, misses === 1)
+    assert.equal(log.saved, misses === 1)
+  }
+})
+
+test('an unavailable earlier journal cannot be shadowed by a fresh one', () => {
+  play('tuesday', one)
+  const b = visitor(), before = b.localStorage.getItem
+  const earlier = ownKey('discoveries.v1')
+  b.localStorage.setItem(earlier, '5')
+  b.localStorage.getItem = key => {
+    if (key === earlier) throw new Error('busy')
+    return before(key)
+  }
+  const log = discoveryLog(31, b)
+  b.localStorage.getItem = before
+  assert.ok(log.add(2))
+  assert.equal(log.saved, false)
+  assert.equal(discoveryLog(31, b).bits, 5)
+})
+
 test('blocked storage keeps discoveries in memory and opens the group without auto-hosting', () => {
   const b = visitor(), blocked = () => { throw new Error('blocked') }
   for (const key of ['sessionStorage', 'localStorage']) Object.defineProperty(b, key, { get: blocked })

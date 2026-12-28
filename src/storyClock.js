@@ -1,6 +1,7 @@
 import { canSet, dialId } from './dialPlan.js'
 import { ownKey, storyKey } from './gameMode.js'
 import { tr } from './language.js'
+import { progressRecord } from './progressRecord.js'
 
 // A save and a peer both describe the hands' position on the same 2700-tick
 // dial. A different watch changes the rate from now on, never the position.
@@ -37,7 +38,7 @@ export function savedStoryWatch(browser = window, key = storyKey + 'watch.v1') {
 const validTier = value => value === 1 || value === 2 ? value : 0
 
 export function storyClock(browser = window, equipped = () => 0, others = () => []) {
-  const key = ownKey('watch.v1')
+  const progress = progressRecord(ownKey('watch.v1'), () => browser.localStorage)
   let day, elapsed, last, saved = true, carry = 0
   function tier() {
     let best = validTier(equipped())
@@ -63,7 +64,10 @@ export function storyClock(browser = window, equipped = () => 0, others = () => 
   }
   function restore() {
     let text
-    try { text = browser.localStorage.getItem(key) } catch { /* Keep time in this tab. */ }
+    try {
+      text = progress.read()
+      saved = true
+    } catch { saved = false }
     if (!receive(text)) {
       day = 1
       elapsed = carry = 0
@@ -73,11 +77,8 @@ export function storyClock(browser = window, equipped = () => 0, others = () => 
   function save() {
     const text = row()
     if (text === last) return
-    try {
-      browser.localStorage.setItem(key, text)
-      last = text
-      saved = true
-    } catch { saved = false }
+    saved = progress.write(text)
+    if (saved) last = text
   }
   restore()
   return {

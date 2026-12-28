@@ -1,6 +1,7 @@
 import { crew, crewAt, game, gameLink, gameOfCode, ownKey, storyKey } from './gameMode.js'
 import { clues, previousDiscoveries, questMask } from './questTracker.js'
 import { invitation } from './walkParty.js'
+import { progressRecord } from './progressRecord.js'
 
 export const crewIndex = storyKey + 'groups.v1'
 export const crewStartKey = storyKey + 'start'
@@ -84,10 +85,10 @@ export function takeStart(browser = window) {
 // A guest keeps a private watch. Remember separately which morning their
 // own bag has seen in this particular shared save, across fresh invites.
 export function crewCalendar(browser = window) {
-  const key = ownKey('crewDay.v1')
+  const progress = progressRecord(ownKey('crewDay.v1'), () => browser.localStorage)
   let day = 0
   try {
-    const row = browser.localStorage.getItem(key)
+    const row = progress.read()
     if (/^[1-9]\d{0,5}$/.test(row)) day = Number(row)
   } catch { /* The current walk can still keep count. */ }
   return {
@@ -95,7 +96,7 @@ export function crewCalendar(browser = window) {
     enter(current) {
       if (!Number.isInteger(current) || current <= day || current > 999999) return
       day = current
-      try { browser.localStorage.setItem(key, String(day)) } catch { /* Keep it in memory. */ }
+      progress.write(String(day))
     },
   }
 }
@@ -117,21 +118,28 @@ function checkedProgress(bits) {
 }
 
 export function discoveryLog(mask, browser = window) {
-  const key = ownKey('discoveries.v2')
+  const progress = progressRecord(ownKey('discoveries.v2'), () => browser.localStorage)
+  const earlier = progressRecord(ownKey('discoveries.v1'), () => browser.localStorage)
   const valid = value => Number.isInteger(value) && value >= 0 && value <= 0xffffffff && ((value & mask) >>> 0) === value
   const validSnapshot = n => valid(n) && (mask !== questMask || n === checkedProgress(n))
-  let bits = 0, saved = true
+  let bits = 0, saved = true, loaded = false
   try {
-    const value = browser.localStorage.getItem(key)
-    const n = JSON.parse(value ?? browser.localStorage.getItem(ownKey('discoveries.v1')))
+    const value = progress.read()
+    const text = value ?? earlier.read()
+    loaded = true
+    const n = JSON.parse(text)
     if (valid(n)) bits = value == null && mask === questMask ? previousDiscoveries(n) : n
     if (mask === questMask) bits = checkedProgress(bits)
-  } catch { /* No previous discoveries. */ }
+  } catch { saved = false }
   function save() {
-    try {
-      browser.localStorage.setItem(key, JSON.stringify(bits))
-      saved = true
-    } catch { saved = false }
+    // Creating the new journal would also hide an unreadable old one.
+    if (!loaded) {
+      try {
+        if (earlier.read() != null) return false
+        loaded = true
+      } catch { return false }
+    }
+    saved = progress.write(JSON.stringify(bits))
     return saved
   }
   return {
