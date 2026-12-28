@@ -3396,7 +3396,7 @@ test('a shop and a street never send geometry in the same animation frame', asyn
   assert.deepEqual(draws, [[2, street.id], [3, shop.id]])
 })
 
-test('the room nearest to the walker is ready first, and no room waits for the streets', async () => {
+test('the room nearest to the walker is ready first, and no room waits for the streets', async t => {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(), log = []
   const thing = name => Object.assign(new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(9000 * 3), 3))), { name })
   const room = (name, x) => {
@@ -3412,6 +3412,10 @@ test('the room nearest to the walker is ready first, and no room waits for the s
   const rooms = [{ surfaces: [pocket] }, room('station shop', 700), room('market', 90), room('sun shop', 40)]
   scene.updateMatrixWorld()
   let frames = 0, most = 0
+  // The fake programs measure their work in frames. Use that clock for
+  // the upload budget too, so a busy test runner cannot spend the whole
+  // two milliseconds before the queue even asks for the first shop.
+  t.mock.method(performance, 'now', () => frames)
   const kept = new Map(), frame = () => new Promise(resolve => setImmediate(() => { frames++; resolve() }))
   const renderer = {
     info: { programs: [] }, properties: { get: material => kept.get(material) ?? {} }, getContext: () => ({ flush() {}, fenceSync: () => null }), domElement: new EventTarget(),
@@ -3440,7 +3444,10 @@ test('the room nearest to the walker is ready first, and no room waits for the s
   assert.deepEqual(indoors.filter(entry => entry.startsWith('ask')), ['ask sun shop', 'ask market', 'ask station shop', 'ask pocket'], 'the closest first')
   assert.ok(most <= 2, 'only a few at a time')
   assert.deepEqual(indoors.filter(entry => !/^(ask|ready)/.test(entry)), ['sun shop', 'station shop', 'market', 'pocket'])
-  for (const name of ['sun shop', 'market', 'station shop', 'pocket', 'street 2']) assert.ok(log.indexOf('ready ' + name) < log.indexOf(name), name)
+  for (const name of ['sun shop', 'market', 'station shop', 'pocket', 'street 2']) {
+    const ready = log.indexOf('ready ' + name)
+    assert.ok(ready >= 0 && ready < log.indexOf(name), name)
+  }
   assert.equal(log.filter(entry => entry.startsWith('street')).length, 30)
   assert.ok(log.indexOf('sun shop') < log.indexOf('street 5'))
   // The streets go on while a shop has to wait, and the others while one of them has to.
