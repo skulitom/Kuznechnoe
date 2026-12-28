@@ -79,14 +79,12 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
   }
   // The bottle or the wrapper stays in the hand, unless another one is waiting.
   function finished(id) {
-    const rest = remainder(id)
-    if (rest) bag.buyFood(rest)
-    return bag.portions(id) ? id : after(id) ?? rest
+    return bag.portions(id) ? id : after(id) ?? remainder(id)
   }
   // Save the empty with the last bite, even if the player switches hands
   // or reloads before the animation lowers the pack. Only the grip waits.
   function swallowOne(id) {
-    if (!bag.eatFood(id)) return false
+    if (!bag.usePortion(id, s.foodLeft === 1)) return false
     s.foodLeft--
     if (!s.foodLeft) nextPack = finished(id)
     return true
@@ -114,8 +112,8 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
   }
   function share(likes, picked) {
     const id = treat(likes, picked)
-    const last = id && left(id, bag.portions(id)) === 1
-    if (!id || !bag.eatFood(id)) return
+    const last = id && (s.food === id ? s.foodLeft : left(id, bag.portions(id))) === 1
+    if (!id || !bag.usePortion(id, last)) return
     if (s.food === id) {
       s.foodLeft--
       if (!s.foodLeft) hold(finished(id))
@@ -126,7 +124,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
   // and taken up with `next`.
   function spend(likes) {
     const id = treat(likes)
-    if (!id || !bag.eatFood(id)) return
+    if (!id || !bag.usePortion(id, s.foodLeft === 1)) return
     s.foodLeft--
     return s.foodLeft ? undefined : finished(id)
   }
@@ -173,9 +171,7 @@ export function foodPlay({ s, player, bag, inside, hold, sound = () => {}, taste
       if (s.mealAge >= mealTime.fold) {
         s.mealAge = Infinity
         s.mealMore = false
-        bag.eatFood(id)
-        bag.buyFood('samolyotik')
-        hold('samolyotik')
+        if (bag.usePortion(id)) hold('samolyotik')
       }
       return true
     }

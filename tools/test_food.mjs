@@ -367,6 +367,32 @@ test('changing hands after the final bite, sip or pop keeps the empty through a 
   }
 })
 
+test('a full save never removes the last portion or page without its replacement', () => {
+  for (const id of ['alenka', 'buratino', popperId, 'tetrad']) {
+    const { bag, meals, snow, run, saved } = shopper(id)
+    const result = id === 'tetrad' ? 'samolyotik' : remainder(id)
+    bag.buyFood(id, 1)
+    snow.takeInHand(id)
+    meals.held()
+    // The smaller record with neither item fits. The wrapper or plane
+    // makes the new record too large until the player frees some space.
+    const limit = saved.text.length, write = saved.setItem
+    saved.setItem = (key, text) => {
+      if (text.length > limit) throw Error('quota')
+      write(key, text)
+    }
+    assert.ok(meals.use())
+    run(3)
+    assert.equal(bag.portions(id), 0)
+    assert.equal(bag.portions(result), 1)
+    const back = shopper(id, saved).bag
+    assert.equal(back.portions(id) + back.portions(result), 1, id)
+    saved.setItem = write
+    bag.buyFood('bulochka')
+    assert.equal(shopper(id, saved).bag.portions(result), 1, id)
+  }
+})
+
 test('a swim after the last sip leaves a real bottle in hand, never the spent drink', () => {
   const { s, bag, meals, snow, run } = shopper('buratino')
   bag.buyFood('buratino', 1)

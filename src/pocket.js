@@ -26,7 +26,7 @@ import { isMushroom, mushroomIds } from './mushroomPlan.js'
 import { secrets } from './secrets.js'
 import { canIds } from './sprayPlan.js'
 import { crackerIds, isCracker } from './crackerPlan.js'
-import { count, dishIds, fireIds, food, foodCount, foodIds, isDevice, isRest, roomFor, single } from './foodPlan.js'
+import { count, dishIds, fireIds, food, foodCount, foodIds, isDevice, isRest, remainder, roomFor, single } from './foodPlan.js'
 import { findOrder, handful, mouthful } from './foragePlan.js'
 import { isPart, partIds } from './partPlan.js'
 import { isRare, rareIds } from './rarePlan.js'
@@ -2683,6 +2683,15 @@ export function pocket(notify = () => {}, storage = () => localStorage, tab = of
     eatFood(id, portions = 1, required = false) {
       if (!meals.has(id)) return false
       return changeStock(id, -portions, required)
+    },
+    // A last bite, sip or folded page can leave a longer save than the
+    // original. Never write an intermediate bag with both things missing.
+    usePortion(id, last) {
+      if (!meals.has(id)) return false
+      const result = id === 'tetrad' ? 'samolyotik' : last && remainder(id)
+      if (!result) return changeStock(id, -1)
+      carry(id, portions(id) - 1)
+      return changeStock(result, 1)
     },
     lent,
     borrow(id) {
