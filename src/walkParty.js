@@ -702,10 +702,10 @@ export function walkParty(game) {
     r.timer = setInterval(() => --left || ask(), 100)
     game.changed('idle', null)
   }
-  function broadcast(message, source = 0, reliable = false) {
+  function broadcast(message, source = 0, reliable = false, except) {
     if (!room) return
     for (const link of room.links.values()) {
-      if (link.ready && (!source || link.id !== source) && (reliable ? link.conn.open : canSend(link.conn)))
+      if (link !== except && link.ready && (!source || link.id !== source) && (reliable ? link.conn.open : canSend(link.conn)))
         link.conn.send(source ? 'from ' + source + ' ' + message : message)
     }
   }
@@ -962,6 +962,19 @@ export function walkParty(game) {
         if (conn.open) conn.send(reason)
         setTimeout(() => conn.close(), 200)
       }
+      // A guest can become the host between any two messages. Deliver a
+      // fire or rope change and its payment together to whoever asked.
+      // Older guests still get the broadcast followed by a separate yes.
+      function answer(prefix, text, allowed, use) {
+        let change
+        const tell = conn.metadata?.deedReceipts === true ? row => { change = row } : undefined
+        const done = allowed && use?.(text, JSON.parse(link.pose), number(link.id), tell)
+        if (done && change) {
+          broadcast(prefix + change, 0, true, link)
+          conn.send(prefix + 'yes ' + change)
+        } else conn.send(prefix + (done ? 'yes' : 'no'))
+        return done
+      }
       // A lasting link takes this along with its first greeting.
       if (!host && conn.lasting) conn.send('join ' + pass.key)
       conn.on('open', () => {
@@ -1089,9 +1102,7 @@ export function walkParty(game) {
           const now = Date.now()
           link.deeds = Math.min(8, (link.deeds ?? 8) + (now - (link.stoked ?? now)) * .005)
           link.stoked = now
-          const done = link.deeds >= 1 && game.onFire?.(data.slice(5), JSON.parse(link.pose))
-          if (done) link.deeds--
-          conn.send(done ? 'fire yes' : 'fire no')
+          if (answer('fire ', data.slice(5), link.deeds >= 1, game.onFire)) link.deeds--
           return
         }
         // Tie a rope, or take one back.
@@ -1099,9 +1110,7 @@ export function walkParty(game) {
           const now = Date.now()
           link.knots = Math.min(4, (link.knots ?? 4) + (now - (link.knotted ?? now)) * .001)
           link.knotted = now
-          const done = link.knots >= 1 && game.onRope?.(data.slice(5), JSON.parse(link.pose), number(link.id))
-          if (done) link.knots--
-          conn.send(done ? 'rope yes' : 'rope no')
+          if (answer('rope ', data.slice(5), link.knots >= 1, game.onRope)) link.knots--
           return
         }
         // Something to do with the kettle, the teapot or a glass at the table. The
@@ -1861,7 +1870,7 @@ export function walkParty(game) {
       const old = r.conn
       r.started = Date.now()
       // Says who is coming back. The invite itself is checked afterwards.
-      r.conn = peer.connect(pass.id, { serialization: 'raw', reliable: true, metadata: { me: r.me, slot: r.slot, ...(r.back && { face: number(r.slot) }) } })
+      r.conn = peer.connect(pass.id, { serialization: 'raw', reliable: true, metadata: { me: r.me, slot: r.slot, deedReceipts: true, ...(r.back && { face: number(r.slot) }) } })
       old?.close()
       attach(r.conn, peer)
     }

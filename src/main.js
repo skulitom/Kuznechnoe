@@ -6191,8 +6191,8 @@ async function start(resumeView, intent, lobby) {
     onPickup: pickedUp,
     // There was no room for it there.
     onReturn: thing => pickedUp(thing, true),
-    onFire(text, pose) {
-      if (pose) return campfire.requested(text, pose)
+    onFire(text, pose, tell) {
+      if (pose) return campfire.requested(text, pose, tell)
       const { gained } = campfire.receive(text) ?? {}
       if (gained) belt.show(2400, { [gained]: 1 })
     },

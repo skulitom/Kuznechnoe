@@ -569,9 +569,9 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
     },
     onPickup,
     onReturn,
-    onFire(text, pose) {
+    onFire(text, pose, slot, tell) {
       invalidate()
-      return onFire(text, pose)
+      return onFire(text, pose, tell)
     },
     fireNews: () => fires().news(),
     onAngel(text, pose) {
@@ -579,9 +579,9 @@ export function together({ lobby, journal, bagSaved, keepSky, watch, world, s, p
       return pose ? angels().requested(text, pose) : angels().receive(text)
     },
     angelNews: () => angels().snapshot(),
-    onRope(text, pose) {
+    onRope(text, pose, slot, tell) {
       invalidate()
-      return pose ? ropes().requested(text, pose) : ropes().receive(text)
+      return pose ? ropes().requested(text, pose, tell) : ropes().receive(text)
     },
     ropeNews: () => ropes().news(),
     onSummit(text, pose) {

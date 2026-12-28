@@ -232,12 +232,13 @@ test('one row says it all, and only a sound one is believed', () => {
 })
 
 // A host and a guest, joined by hand.
-function pair() {
+function pair(receipts = false) {
   const wire = [], host = climb(cliff(), { send: text => wire.push(text) })
   let online = true, answers = true
   const guest = climb(cliff(), { guest: () => online, ask(text) {
-    const done = host.play.requested(text, { x: guest.s.x, y: 12, z: guest.s.z })
-    if (answers) wire.push(done ? 'yes' : 'no')
+    const tell = receipts ? change => wire.push('yes ' + change) : undefined
+    const done = host.play.requested(text, { x: guest.s.x, y: 12, z: guest.s.z }, tell)
+    if (answers && !(receipts && done)) wire.push(done ? 'yes' : 'no')
     return true
   } })
   const deliver = () => { for (const text of wire.splice(0)) guest.play.receive(text) }
@@ -268,6 +269,25 @@ test('friends see the same rope, also those who come later', () => {
   p.leave()
   p.guest.play.step(.1)
   assert.equal(p.guest.play.ropes.length, 0)
+})
+
+test('taking over before or after the rope receipt keeps exactly one rope even after a timeout', () => {
+  for (const take of [false, true]) for (const late of [false, true]) for (const arrived of [false, true]) {
+    const p = pair(true), { play, bag } = p.guest
+    assert.equal(play.act(play.target()), 'tie')
+    if (take) {
+      p.deliver()
+      assert.equal(play.act({ act: 'untie', id: play.ropes[0].id }), 'untie')
+    }
+    assert.equal(p.wire.length, 1)
+    if (late) play.step(3)
+    if (arrived) p.deliver()
+    p.leave()
+    play.adopt()
+    p.deliver()
+    assert.equal(play.ropes.length, Number(take !== arrived))
+    assert.equal(play.ropes.length + bag.count, 1)
+  }
 })
 
 test('an older host never answers, and nobody loses a rope', () => {

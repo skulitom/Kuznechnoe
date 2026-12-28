@@ -641,6 +641,41 @@ test('a latecomer hears about every fire that is not cold, and lost requests are
   assert.equal(host.fire.requested('nonsense', host.s), false)
 })
 
+for (const act of ['lay', 'add', 'bury', 'dig']) test('the campfire and the cost of ' + act + ' reach the next host together', () => {
+  const { host, guest, link, post } = pair()
+  if (act === 'lay' || act === 'add') guest.sticks(1)
+  if (act === 'bury' || act === 'dig') {
+    const fire = burning(host)
+    if (act === 'dig') fire.potatoes.push(bakeTime)
+    else {
+      guest.bag.buyFood('potato', 1)
+      guest.hold('potato')
+    }
+  }
+  if (act !== 'lay') {
+    for (const text of host.fire.news()) guest.fire.receive(text)
+    guest.face(guest.fire.fires.get(1))
+  }
+  post.guest.length = 0
+  assert.equal(guest.fire.use()?.act, act)
+  assert.ok(host.fire.requested(post.host.shift(), guest.s, row => post.guest.push('yes ' + row)))
+  // Deliver only the next message before this player takes over.
+  const result = guest.fire.receive(post.guest.shift())
+  guest.fire.adopt()
+  link.on = false
+  if (act === 'lay' || act === 'add') {
+    assert.equal(guest.s.sticks, 0)
+    assert.equal([...guest.fire.fires.values()].filter(f => f.wood).length, 1)
+  } else if (act === 'bury') {
+    assert.equal(guest.bag.portions('potato'), 0)
+    assert.equal(guest.fire.fires.get(1).potatoes.length, 1)
+  } else {
+    assert.equal(guest.bag.portions('fire-potato'), food('fire-potato').portions)
+    assert.equal(guest.fire.fires.get(1).potatoes.length, 0)
+    assert.equal(result.gained, 'fire-potato')
+  }
+})
+
 test('when the host leaves, their fires burn on for whoever leads now', () => {
   const { host, guest, link } = pair(), lit = c => c.fire.news().slice(1).map(text => JSON.parse(text)).sort((a, b) => a.i - b.i)
   host.sticks(4)

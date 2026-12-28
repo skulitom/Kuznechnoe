@@ -29,18 +29,18 @@ export function ropePlay({ s = {}, player, trees = () => [], faces, friends = ()
     if (away) forget()
     return own
   }
-  function apply(deed, pose) {
+  function apply(deed, pose, tell = send) {
     if (deed.id) {
       const rope = own.get(deed.id)
       if (!rope || !near(rope, pose, 4) || used(rope)) return
       own.delete(deed.id)
-      send('gone ' + deed.id)
+      tell('gone ' + deed.id)
     } else {
       if (own.size >= mostRopes || !near(deed, pose, furthest + 3) || [...own.values()].some(r => hypot(r.x - deed.x, r.z - deed.z) < 1) || !fits(deed)) return
       // Rounded as it is sent, so that it hangs in the same place for everybody.
       const rope = readRope(writeRope({ id: next++, ...deed }))
       own.set(rope.id, rope)
-      send(writeRope(rope))
+      tell(writeRope(rope))
     }
     revision++
     return true
@@ -57,6 +57,7 @@ export function ropePlay({ s = {}, player, trees = () => [], faces, friends = ()
     return true
   }
   function receive(text) {
+    if (typeof text !== 'string') return
     if (text === 'yes' || text === 'no') {
       // On a bad line an answer may come after all. By then the rope is back in the bag, and one that
       // hangs on a tree leaves it again.
@@ -70,10 +71,16 @@ export function ropePlay({ s = {}, player, trees = () => [], faces, friends = ()
     if (!guest()) return
     // The first word on a new line. Nobody answers there what was asked on the old one.
     if (text === 'all') return void forget()
+    // The guest may become the host after any delivered message. Keep
+    // the change to the cliff and its payment together through takeover.
+    const receipt = text.startsWith('yes ')
+    if (receipt) text = text.slice(4)
     const gone = /^gone ([1-9]\d{0,9})$/.exec(text), rope = readRope(text)
     if (gone) ropes().delete(Number(gone[1]))
     else if (rope && (ropes().size < mostRopes || ropes().has(rope.id))) ropes().set(rope.id, rope)
+    else return
     revision++
+    if (receipt) receive('yes')
   }
   // The host has left, and this player looks after the ropes of the walk from here on.
   function adopt() {
@@ -176,9 +183,9 @@ export function ropePlay({ s = {}, player, trees = () => [], faces, friends = ()
   }
   return {
     use, receive, keep, adopt, fresh, target, tie, act, by,
-    requested(text, pose) {
+    requested(text, pose, tell) {
       const deed = readKnot(text)
-      return !!deed && !!apply(deed, pose)
+      return !!deed && !!apply(deed, pose, tell)
     },
     news: () => ['all', ...keep()],
     restore(texts) {

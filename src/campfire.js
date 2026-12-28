@@ -114,7 +114,7 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
   const target = () => options()[0]
 
   // One of these happens to a fire, whoever does it. The host decides.
-  function apply(deed) {
+  function apply(deed, tell = send) {
     if (deed.act === 'lay') {
       if (!spaced(deed) || !clear(deed.x, deed.z)) return false
       const mine = [...own.values()].filter(f => !f.old)
@@ -129,7 +129,7 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
       own.set(fire.id, fire)
       revision++
       sound('stick', fire)
-      send(writeFire(fire))
+      tell(writeFire(fire))
       return true
     }
     const fire = own.get(deed.id)
@@ -147,7 +147,7 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
       fire.potatoes.splice(i, 1)
     }
     noise(fire, before, act)
-    send(writeFire(fire))
+    tell(writeFire(fire))
     return true
   }
   function noise(fire, before, act) {
@@ -244,6 +244,7 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
   }
 
   function receive(text) {
+    if (typeof text !== 'string') return
     if (text === 'yes' || text === 'no') {
       const act = asked.shift()
       if (text === 'no') refund[act]?.()
@@ -260,7 +261,8 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
       revision++
       return list.delete(Number(gone[1]))
     }
-    const fire = readFire(text)
+    const receipt = text.startsWith('yes ')
+    const fire = readFire(receipt ? text.slice(4) : text)
     if (!fire) return
     const known = list.get(fire.id)
     if (!known && list.size > 40) return
@@ -275,12 +277,12 @@ export function campfirePlay({ s, player, bag, clear = () => true, drawn, hold =
       if (abs(heat - fire.heat) < .3) known.heat = heat
       noise(known, before, known.potatoes.length !== buried ? 'bury' : 'light')
     }
-    return true
+    return receipt ? receive('yes') : true
   }
   // Someone on the walk wants to do something to a fire.
-  function requested(text, { x, z }) {
+  function requested(text, { x, z }, tell) {
     const deed = readDeed(text), at = deed && (deed.act === 'lay' ? deed : own.get(deed.id))
-    return !!at && hypot(at.x - x, at.z - z) < 4.5 && apply(deed)
+    return !!at && hypot(at.x - x, at.z - z) < 4.5 && apply(deed, tell)
   }
   // Everything a friend who has just come needs to know.
   const news = () => ['all', ...[...own.values()].filter(f => !f.old || f.wood || f.coal || f.heat || f.potatoes.length).map(writeFire)]

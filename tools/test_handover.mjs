@@ -20,7 +20,7 @@ const { test } = ownTime()
 
 const player = { surface: () => 10, snowGround: () => 10, climbing: false, onRoof: false }
 // What of src/together.js matters here. `calm` is how long this page waits for a lost host.
-function page(net, name, x, calm) {
+function page(net, name, x, calm, older = false) {
   const { Peer, Socket } = net.on(name)
   const s = { mode: 'walk', x, z: 0, yaw: 0, pitch: 0, crouch: 0, immersion: 0, jump: 0, season: 3, weather: 'clear', fling: Infinity, mealAge: Infinity, eating: Infinity, blowing: Infinity }
   const me = { s, x, seen: new Map(), states: [], bag: 0, doors: sharedDoors(s) }, guest = () => !!me.party && !me.party.schedulesBlasts
@@ -30,15 +30,25 @@ function page(net, name, x, calm) {
   me.heavy = heavyPlay({ s, player, guest })
   me.angels = angelPlay({ s, player, guest, send: text => me.party.tellAngel(text), ask: text => me.party.askAngel(text) })
   me.party = walkParty({
-    calm, makePeer: (id, pass, lead) => walkPeer(Peer, id, pass, { Socket, ...lead }), clock: Date.now, sample: () => position(s, player),
+    calm, makePeer(id, pass, lead) {
+      const peer = walkPeer(Peer, id, pass, { Socket, ...lead })
+      if (older) {
+        const connect = peer.connect.bind(peer)
+        peer.connect = (to, options) => {
+          delete options.metadata.deedReceipts
+          return connect(to, options)
+        }
+      }
+      return peer
+    }, clock: Date.now, sample: () => position(s, player),
     receive: (p, first, slot) => me.seen.set(slot, p), removed: slot => me.seen.delete(slot),
     changed(state, code) {
       me.states.push(state)
       me.code = code ?? me.code
       if (!['connected', 'returning', 'waiting'].includes(state)) me.seen.clear()
     },
-    onFire: (text, pose) => pose ? me.fires.requested(text, pose) : me.fires.receive(text), fireNews: () => me.fires.news(),
-    onRope: (text, pose) => pose ? me.ropes.requested(text, pose) : me.ropes.receive(text), ropeNews: () => me.ropes.news(),
+    onFire: (text, pose, slot, tell) => pose ? me.fires.requested(text, pose, tell) : me.fires.receive(text), fireNews: () => me.fires.news(),
+    onRope: (text, pose, slot, tell) => pose ? me.ropes.requested(text, pose, tell) : me.ropes.receive(text), ropeNews: () => me.ropes.news(),
     onTea: (text, pose, slot) => pose ? me.tea.requested(text, pose, slot) : me.tea.match(text), teaNow: () => me.tea.row(),
     onHeavy: text => me.heavy.match(text), heavyNow: () => me.heavy.row(),
     onAngel: (text, pose) => pose ? me.angels.requested(text, pose) : me.angels.receive(text), angelNews: () => me.angels.news(),
@@ -55,6 +65,77 @@ function page(net, name, x, calm) {
   return me
 }
 const numbers = p => [...p.seen.keys()].sort()
+
+test('a relay delivers a new fire with its payment even when the guest immediately takes over', async () => {
+  const net = internet(), host = page(net, 'one', 500), guest = page(net, 'two', 501)
+  net.strict.add('one')
+  net.strict.add('two')
+  try {
+    host.party.start()
+    await until(() => host.code)
+    guest.party.start(host.code)
+    await until(() => host.seen.size && guest.seen.size)
+    const receive = guest.fires.receive, messages = []
+    guest.fires.receive = text => {
+      if (text !== 'all') messages.push(text)
+      return receive(text)
+    }
+    guest.s.sticks = 1
+    assert.equal(guest.fires.use({ act: 'lay', x: 502, z: 0 }).act, 'lay')
+    await until(() => guest.town().fires.length)
+    assert.equal(messages.length, 1)
+    assert.match(messages[0], /^yes /)
+    host.party.handOver()
+    await until(() => guest.news?.[2] && guest.party.lead === guest.party.slot, 9000)
+    assert.deepEqual(guest.news, [1, 0, true])
+    assert.equal(guest.s.sticks, 0)
+    assert.deepEqual(guest.town().fires, [[100, 1, false]])
+  } finally {
+    host.party.leave()
+    guest.party.leave()
+    net.close()
+  }
+})
+
+test('every delivered rope update leaves the next host with one rope across cliff and bag', async () => {
+  const net = internet(), host = page(net, 'one', 0), guest = page(net, 'two', 1), old = page(net, 'three', 2, false, true)
+  const pages = [host, guest, old]
+  const handovers = [], older = []
+  for (const p of [guest, old]) {
+    const receive = p.ropes.receive
+    p.ropes.receive = text => {
+      receive(text)
+      if (p === old) older.push(text)
+      else if (text !== 'all') handovers.push([p.bag, p.ropes.ropes.length])
+    }
+  }
+  try {
+    host.party.start()
+    await until(() => host.code)
+    guest.party.start(host.code)
+    old.party.start(host.code)
+    await until(() => pages.every(p => p.seen.size === 2))
+    const here = { x: 1, y: 10, z: 1 }
+    for (const p of [guest, old]) {
+      p.bag = 1
+      assert.ok(p.ropes.use({ ...here, y: 11, yaw: 0, length: 9 }, here))
+      p.bag--
+      await until(() => pages.every(player => player.ropes.ropes.length === 1))
+      assert.ok(p.ropes.use({ id: p.ropes.ropes[0].id }, here))
+      await until(() => pages.every(player => !player.ropes.ropes.length) && p.bag === 1)
+      if (p === guest) {
+        assert.deepEqual(handovers, [[0, 1], [1, 0]])
+        assert.ok(!older.includes('yes'), 'bystanders never receive a receipt')
+        older.length = 0
+      } else {
+        assert.deepEqual(older.slice(1), ['yes', 'gone 2', 'yes'])
+      }
+    }
+  } finally {
+    pages.forEach(p => p.party.leave())
+    net.close()
+  }
+})
 
 for (const [how, strict] of [['over direct links', []], ['through a server', ['one', 'two', 'three', 'four']]]) test(`the walk goes on when the host leaves, ${how}`, async () => {
   const net = internet(), all = ['one', 'two', 'three', 'four'].map((name, i) => page(net, name, 10 * i)), [one, two, three, four] = all
